@@ -28,6 +28,45 @@ check() {
     if covers 850; then
         expect 'HORN frame=850 player=PlyrCreeps ordinal=2 list=HornOfTauronDebuff active=0 remaining=0 mask=0'
     fi
+    if covers 885; then
+        expect 'TEST frame 885: power SpecialAbilityFortressHornOfErebor button Command_HornofHammerhand'
+    fi
+    if covers 900; then
+        expect 'TEST frame 900: power SpecialAbilityFortressHornOfErebor button Command_HornsoftheGate'
+    fi
+    if covers 884; then
+        expect 'HORN frame=884 player=Player_1 ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=884 player=PlyrCivilian ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=884 player=Player_1 ordinal=2 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=884 player=PlyrCivilian ordinal=1 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+    fi
+    if covers 895; then
+        expect 'HORN frame=895 player=Player_1 ordinal=0 list=BoromirGondorHornAntiCategory active=1 remaining=149 mask=2'
+        expect 'HORN frame=895 player=Player_1 ordinal=1 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=895 player=PlyrCivilian ordinal=0 list=BoromirGondorHornAntiCategory active=1 remaining=149 mask=2'
+        expect 'HORN frame=895 player=PlyrCreeps ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=895 player=Player_1 ordinal=2 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+    fi
+    if covers 910; then
+        expect 'HORN frame=910 player=Player_1 ordinal=0 list=BoromirGondorHornAntiCategory active=1 remaining=134 mask=2'
+        expect 'HORN frame=910 player=Player_1 ordinal=1 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=910 player=PlyrCivilian ordinal=0 list=BoromirGondorHornAntiCategory active=1 remaining=134 mask=2'
+        expect 'HORN frame=910 player=PlyrCreeps ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=910 player=Player_1 ordinal=2 list=BoromirGondorHornAntiCategory active=1 remaining=149 mask=2'
+        expect 'HORN frame=910 player=Player_1 ordinal=3 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=910 player=PlyrCivilian ordinal=1 list=BoromirGondorHornAntiCategory active=1 remaining=149 mask=2'
+        expect 'HORN frame=910 player=PlyrCreeps ordinal=1 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+    fi
+    if covers 1050; then
+        expect 'HORN frame=1050 player=Player_1 ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=1050 player=PlyrCivilian ordinal=0 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=1050 player=Player_1 ordinal=2 list=BoromirGondorHornAntiCategory active=1 remaining=9 mask=2'
+        expect 'HORN frame=1050 player=PlyrCivilian ordinal=1 list=BoromirGondorHornAntiCategory active=1 remaining=9 mask=2'
+    fi
+    if covers 1060; then
+        expect 'HORN frame=1060 player=Player_1 ordinal=2 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+        expect 'HORN frame=1060 player=PlyrCivilian ordinal=1 list=BoromirGondorHornAntiCategory active=0 remaining=0 mask=0'
+    fi
 }
 
 compare() {

@@ -60,3 +60,69 @@
 861 destroy PlyrCreeps FortressHornTarget 2
 861 destroy PlyrCreeps FortressHornTarget 1
 861 destroy PlyrCreeps FortressHornTarget 0
+870 fortress-horn-ally Player_1 FortressHornTarget 0 on
+870 create Player_1 RohanFortressCitadel 0 2700,2200,0
+870 create Player_1 FortressHornTarget 0 2940,2200,0
+870 create Player_1 FortressHornTarget 1 2700,1940,0
+870 create PlyrCivilian FortressHornTarget 0 2700,2400,0
+870 create PlyrCreeps FortressHornTarget 0 2500,2200,0
+870 create Player_1 AotREreborGateLeftFaction 0 1600,2200,0
+870 create Player_1 FortressHornTarget 2 1840,2200,0
+870 create Player_1 FortressHornTarget 3 1600,1940,0
+870 create PlyrCivilian FortressHornTarget 1 1600,2400,0
+870 create PlyrCreeps FortressHornTarget 1 1400,2200,0
+871 objupgrade Player_1 RohanFortressCitadel 0 Upgrade_RohanFortressHornsOfHammerhand
+871 objupgrade Player_1 AotREreborGateLeftFaction 0 Upgrade_DwarvenHornsoftheGate
+885 power Player_1 RohanFortressCitadel 0 SpecialAbilityFortressHornOfErebor
+900 power Player_1 AotREreborGateLeftFaction 0 SpecialAbilityFortressHornOfErebor
+884 fortress-horn-probe Player_1 FortressHornTarget 0 BoromirGondorHornAntiCategory
+884 fortress-horn-probe Player_1 FortressHornTarget 1 BoromirGondorHornAntiCategory
+884 fortress-horn-probe PlyrCivilian FortressHornTarget 0 BoromirGondorHornAntiCategory
+884 fortress-horn-probe PlyrCreeps FortressHornTarget 0 BoromirGondorHornAntiCategory
+884 fortress-horn-probe Player_1 FortressHornTarget 2 BoromirGondorHornAntiCategory
+884 fortress-horn-probe Player_1 FortressHornTarget 3 BoromirGondorHornAntiCategory
+884 fortress-horn-probe PlyrCivilian FortressHornTarget 1 BoromirGondorHornAntiCategory
+884 fortress-horn-probe PlyrCreeps FortressHornTarget 1 BoromirGondorHornAntiCategory
+895 fortress-horn-probe Player_1 FortressHornTarget 0 BoromirGondorHornAntiCategory
+895 fortress-horn-probe Player_1 FortressHornTarget 1 BoromirGondorHornAntiCategory
+895 fortress-horn-probe PlyrCivilian FortressHornTarget 0 BoromirGondorHornAntiCategory
+895 fortress-horn-probe PlyrCreeps FortressHornTarget 0 BoromirGondorHornAntiCategory
+895 fortress-horn-probe Player_1 FortressHornTarget 2 BoromirGondorHornAntiCategory
+895 fortress-horn-probe Player_1 FortressHornTarget 3 BoromirGondorHornAntiCategory
+895 fortress-horn-probe PlyrCivilian FortressHornTarget 1 BoromirGondorHornAntiCategory
+895 fortress-horn-probe PlyrCreeps FortressHornTarget 1 BoromirGondorHornAntiCategory
+910 fortress-horn-probe Player_1 FortressHornTarget 0 BoromirGondorHornAntiCategory
+910 fortress-horn-probe Player_1 FortressHornTarget 1 BoromirGondorHornAntiCategory
+910 fortress-horn-probe PlyrCivilian FortressHornTarget 0 BoromirGondorHornAntiCategory
+910 fortress-horn-probe PlyrCreeps FortressHornTarget 0 BoromirGondorHornAntiCategory
+910 fortress-horn-probe Player_1 FortressHornTarget 2 BoromirGondorHornAntiCategory
+910 fortress-horn-probe Player_1 FortressHornTarget 3 BoromirGondorHornAntiCategory
+910 fortress-horn-probe PlyrCivilian FortressHornTarget 1 BoromirGondorHornAntiCategory
+910 fortress-horn-probe PlyrCreeps FortressHornTarget 1 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe Player_1 FortressHornTarget 0 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe Player_1 FortressHornTarget 1 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe PlyrCivilian FortressHornTarget 0 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe PlyrCreeps FortressHornTarget 0 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe Player_1 FortressHornTarget 2 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe Player_1 FortressHornTarget 3 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe PlyrCivilian FortressHornTarget 1 BoromirGondorHornAntiCategory
+1050 fortress-horn-probe PlyrCreeps FortressHornTarget 1 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe Player_1 FortressHornTarget 0 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe Player_1 FortressHornTarget 1 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe PlyrCivilian FortressHornTarget 0 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe PlyrCreeps FortressHornTarget 0 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe Player_1 FortressHornTarget 2 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe Player_1 FortressHornTarget 3 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe PlyrCivilian FortressHornTarget 1 BoromirGondorHornAntiCategory
+1060 fortress-horn-probe PlyrCreeps FortressHornTarget 1 BoromirGondorHornAntiCategory
+1150 fortress-horn-ally Player_1 FortressHornTarget 0 off
+1151 destroy Player_1 RohanFortressCitadel 0
+1151 destroy Player_1 AotREreborGateLeftFaction 0
+1151 destroy Player_1 FortressHornTarget 3
+1151 destroy Player_1 FortressHornTarget 2
+1151 destroy Player_1 FortressHornTarget 1
+1151 destroy Player_1 FortressHornTarget 0
+1151 destroy PlyrCivilian FortressHornTarget 1
+1151 destroy PlyrCivilian FortressHornTarget 0
+1151 destroy PlyrCreeps FortressHornTarget 1
+1151 destroy PlyrCreeps FortressHornTarget 0
