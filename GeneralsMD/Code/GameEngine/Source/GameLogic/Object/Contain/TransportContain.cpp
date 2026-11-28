@@ -73,7 +73,6 @@ TransportContainModuleData::TransportContainModuleData()
 	m_healthRegen = 0.0f;
 	m_exitDelay = 0;
 	m_isDelayExitInAir = FALSE;
-	m_fadeFilter.m_rules = SpecialPowerObjectFilter::RULE_NONE;
 
 	//
 	// by default we say that transports can have infantry inside them, this will be totally
