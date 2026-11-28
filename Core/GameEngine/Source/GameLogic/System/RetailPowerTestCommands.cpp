@@ -6,6 +6,7 @@
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -44,6 +45,15 @@ void runPowerCommand(std::string_view action, Player* player, Object* object, co
 				button->getTextLabel().str(), button->getDescriptionLabel().str(),
 				BitIsSet(window->winGetStatus(), WIN_STATUS_ENABLED));
 		}
+		return;
+	}
+	if (action == "pw-skill")
+	{
+		player->addSkillPoints(std::atoi(argument));
+		const PlayerTemplate* faction = player->getPlayerTemplate();
+		std::fprintf(stderr, "PW skill frame=%u rank=%d points=%d skirmish=%d mp=%d limit=%d factionMP=%d\n",
+			frame, player->getRankLevel(), player->getSciencePurchasePoints(), TheGameLogic->isInSkirmishGame() ? 1 : 0,
+			player->usesRetailMultiplayerPowers() ? 1 : 0, TheGameLogic->getRankLevelLimit(), faction ? faction->getMaxLevelMP() : 0);
 		return;
 	}
 	if (action == "pw-rank")

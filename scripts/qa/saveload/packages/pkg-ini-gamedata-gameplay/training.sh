@@ -54,7 +54,7 @@ check() {
     fi
     if grep -q '^290 powerstate Player_1' "$out/commands.txt"; then
         if covers 290; then
-            grep -E '^TEST powerstate 290 Player_1 rank=3 ' "$log" || return 1
+            grep -E '^TEST powerstate 290 Player_1 rank=146 .* points=150 ' "$log" || return 1
         fi
         if covers 253; then
             awk '$2 == "hobbit-stealth-draw" && $4 == "GameDataFixtureCamouflage" && $3 >= 247 && $3 <= 253 {
