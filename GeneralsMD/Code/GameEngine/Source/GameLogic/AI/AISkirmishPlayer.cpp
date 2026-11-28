@@ -2973,6 +2973,10 @@ void AISkirmishPlayer::updateRetail()
 			const auto* upgrade = researchRequest.upgrade;
 			if (researchRange)
 				researchRequest.priority = rollRetailUpgradePriority(*researchRange, TRUE);
+			if (trace)
+				std::fprintf(stderr, "AI_UPGRADE_ADMIT\t%u\t%d\t%s\t%s\t%d\t%g\n", frame, playerIndex,
+					researchRequest.producer->getTemplate()->getName().str(), upgrade->getUpgradeName().str(),
+					static_cast<Int>(upgrade->getSkirmishAIHeuristic()), researchRequest.priority);
 			m_retailUpgradePlans.emplace(std::make_pair(researchRequest.producer->getID(), upgrade->getUpgradeName()),
 				RetailUpgradePlan{researchRequest.priority, TRUE});
 			upgrades.push_back(researchRequest);
