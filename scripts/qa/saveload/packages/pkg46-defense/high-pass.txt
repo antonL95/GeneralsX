@@ -1,8 +1,8 @@
 44 power-reveal - - 0
 45 create Player_1 GondorFarm 0 2180,3050,0
-45 create Player_2 MordorFighterHorde 0 1940,3100,0
-45 create Player_2 MordorFighterHorde 1 1950,3150,0
-45 create Player_2 MordorFighterHorde 2 1950,3200,0
+45 create Player_2 MordorFighterHorde 0 1830,3100,0
+45 create Player_2 MordorFighterHorde 1 1840,3150,0
+45 create Player_2 MordorFighterHorde 2 1840,3200,0
 95 create Player_2 Pkg46DefenseAnchor 0 1900,2760,0
 95 create Player_2 Pkg46DefenseAnchor 1 1900,2940,0
 95 create Player_2 Pkg46DefenseFootSoldier 0 2300,2450,0
