@@ -419,6 +419,7 @@ public:
 	void setConstructionCostPaid(UnsignedInt cost) { m_constructionCostPaid = static_cast<Int>(cost); }
 	Int getConstructionCostPaid() const { return m_constructionCostPaid; }
 	Real getRetailNearbyThreat(Real radius);
+	Real getRetailThreatValue() const;
 	void recordRetailThreatUpgrade(Int cost, Bool objectUpgrade);
 
   void setLayer( PathfindLayerEnum layer );
@@ -818,7 +819,6 @@ private:
 		UnsignedInt nextCheck = 0;
 	};
 	DominationState m_domination;
-	Real getRetailThreatValue() const;
 	Real m_retailNearbyThreat = 0.0f;
 	UnsignedInt m_retailThreatValidThrough = 0;
 	Real m_retailThreatBaseOverride = 0.0f;

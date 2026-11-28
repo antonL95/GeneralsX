@@ -84,8 +84,10 @@
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/ControlBar.h"
 
+#include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace
 {
@@ -147,11 +149,6 @@ constexpr Int RETAIL_FORTRESS_PERIOD_SECONDS = 5;
 constexpr UnsignedInt RETAIL_FORTRESS_RICH_ENEMY = 2000;
 constexpr Int RETAIL_FORTRESS_RICH_ODDS = 5;
 constexpr Int RETAIL_FORTRESS_POOR_ODDS = 10;
-
-Bool usesRetailUpgradeStrategy(const UpgradeTemplate& upgrade)
-{
-	return upgrade.getSkirmishAIHeuristic() < SkirmishUpgradeHeuristic::AntiCavalry;
-}
 
 Bool ownsRetailDozerFactory(const Player& player)
 {
@@ -379,6 +376,153 @@ Int combatKind(const ThingTemplate& type)
 {
 	const auto& threats = type.getRotWKObjectData().threatBreakdowns;
 	return threats.empty() ? -1 : threats.back().aiKindOf;
+}
+
+constexpr Int RETAIL_THREAT_CATEGORIES = 16;
+constexpr Int RETAIL_CREEP_THREAT_KIND = 4;
+constexpr Real RETAIL_BATTLE_SITE_RADIUS = 300.0f;
+constexpr Real RETAIL_BATTLE_SITE_REACH = 300.0f;
+constexpr Real RETAIL_BATTLE_SITE_MERGE = 600.0f;
+constexpr size_t RETAIL_BATTLE_SITE_LIMIT = 20;
+constexpr Real RETAIL_ANTI_SITE_RANGE = 600.0f;
+constexpr Real RETAIL_ANTI_SCAN_RANGE = 400.0f;
+constexpr Real RETAIL_ANTI_RUSH_SHARE = 0.25f;
+constexpr Real RETAIL_ANTI_FORCE_CHANCE = 0.0005f;
+
+struct RetailBattleSite
+{
+	Coord3D position;
+	Real total = 0.0f;
+	std::array<Real, RETAIL_THREAT_CATEGORIES> categories{};
+};
+
+struct RetailAntiStrategy
+{
+	KindOfType rushCounter;
+	KindOfType target;
+	KindOfType nearbyAlso;
+	Int category;
+};
+
+const RetailAntiStrategy* retailAntiStrategy(SkirmishUpgradeHeuristic heuristic)
+{
+	static const RetailAntiStrategy cavalry{KINDOF_PIKE, KINDOF_CAVALRY, KINDOF_CAVALRY, 3};
+	static const RetailAntiStrategy archer{KINDOF_CAVALRY, KINDOF_ARCHER, KINDOF_MONSTER, 1};
+	static const RetailAntiStrategy special{KINDOF_INFANTRY, KINDOF_PIKE, KINDOF_PIKE, 2};
+	static const RetailAntiStrategy infantry{KINDOF_ARCHER, KINDOF_INFANTRY, KINDOF_INFANTRY, 0};
+	switch (heuristic)
+	{
+		case SkirmishUpgradeHeuristic::AntiCavalry:
+			return &cavalry;
+		case SkirmishUpgradeHeuristic::AntiArcher:
+			return &archer;
+		case SkirmishUpgradeHeuristic::AntiSpecial:
+			return &special;
+		case SkirmishUpgradeHeuristic::AntiInfantry:
+			return &infantry;
+		default:
+			return nullptr;
+	}
+}
+
+Bool isRetailThreatContributor(const Object& object)
+{
+	return object.isKindOf(KINDOF_CAN_ATTACK) || object.isKindOf(KINDOF_HERO) || object.isKindOf(KINDOF_SUPPORT);
+}
+
+Real horizontalDistanceSquared(const Coord3D& a, const Coord3D& b)
+{
+	const Real dx = a.x - b.x;
+	const Real dy = a.y - b.y;
+	return dx * dx + dy * dy;
+}
+
+RetailBattleSite makeRetailBattleSite(const Player& player, const Coord3D& position)
+{
+	RetailBattleSite site;
+	site.position = position;
+	PartitionFilterPlayerAffiliation enemies(&player, ALLOW_ENEMIES, TRUE);
+	PartitionFilterAlive alive;
+	PartitionFilter* filters[] = { &enemies, &alive, nullptr };
+	SimpleObjectIterator* objects = ThePartitionManager->iterateObjectsInRange(
+		&position, RETAIL_BATTLE_SITE_RADIUS, FROM_CENTER_2D, filters, ITER_SORTED_BY_ID);
+	MemoryPoolObjectHolder holder(objects);
+	for (Object* object = objects->first(); object; object = objects->next())
+	{
+		if (!isRetailThreatContributor(*object))
+			continue;
+		const Real threat = object->getRetailThreatValue();
+		site.total += threat;
+		const Int kind = combatKind(*object->getTemplate());
+		if (kind >= 0 && kind < RETAIL_THREAT_CATEGORIES)
+			site.categories[kind] += threat;
+	}
+	return site;
+}
+
+void addRetailBattleSite(const Player& player, std::vector<RetailBattleSite>& sites, const Coord3D& position)
+{
+	for (;;)
+	{
+		if (sites.size() >= RETAIL_BATTLE_SITE_LIMIT)
+			sites.erase(sites.begin());
+		auto nearest = sites.end();
+		Real best = 0.0f;
+		for (auto site = sites.begin(); site != sites.end(); ++site)
+		{
+			const Real distance = horizontalDistanceSquared(site->position, position);
+			if (nearest == sites.end() || distance < best)
+			{
+				nearest = site;
+				best = distance;
+			}
+		}
+		if (nearest == sites.end() || best >= RETAIL_BATTLE_SITE_MERGE * RETAIL_BATTLE_SITE_MERGE)
+			break;
+		sites.erase(nearest);
+	}
+	sites.push_back(makeRetailBattleSite(player, position));
+}
+
+std::vector<RetailBattleSite> collectRetailBattleSites(const Player& player)
+{
+	std::vector<RetailBattleSite> sites;
+	const Team* defaultTeam = player.getDefaultTeam();
+	for (TeamPrototype* prototype : *player.getPlayerTeams())
+	{
+		for (DLINK_ITERATOR<Team> team = prototype->iterate_TeamInstanceList(); !team.done(); team.advance())
+		{
+			if (!team.cur() || team.cur() == defaultTeam)
+				continue;
+			for (DLINK_ITERATOR<Object> member = team.cur()->iterate_TeamMemberList(); !member.done(); member.advance())
+			{
+				const Object* unit = member.cur();
+				if (!unit || !isRetailThreatContributor(*unit))
+					continue;
+				const AIUpdateInterface* ai = unit->getAI();
+				const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+				if (!victim || victim->isKindOf(KINDOF_STRUCTURE) ||
+					combatKind(*victim->getTemplate()) == RETAIL_CREEP_THREAT_KIND ||
+					horizontalDistanceSquared(*victim->getPosition(), *unit->getPosition()) >
+						RETAIL_BATTLE_SITE_REACH * RETAIL_BATTLE_SITE_REACH)
+					continue;
+				addRetailBattleSite(player, sites, *victim->getPosition());
+				break;
+			}
+		}
+	}
+	return sites;
+}
+
+Int classifyRetailBattleSite(const RetailBattleSite& site)
+{
+	if (site.total == 0.0f)
+		return 0;
+	Int best = 0;
+	for (Int kind = 1; kind < RETAIL_THREAT_CATEGORIES; ++kind)
+		if (site.categories[kind] > site.categories[best])
+			best = kind;
+	return best;
 }
 
 void parseArmyMember(INI* ini, void* instance, void*, const void*)
@@ -2808,7 +2952,6 @@ void AISkirmishPlayer::updateRetail()
 	};
 	std::vector<UpgradeOrder> upgrades;
 	Int researchSlots = 0;
-	if (phase > 0)
 	{
 		const auto upgradeComplete = [&](const Object& producer, const UpgradeTemplate& upgrade) {
 			return upgrade.getUpgradeType() == UPGRADE_TYPE_PLAYER ? m_player->hasUpgradeComplete(&upgrade) :
@@ -2855,6 +2998,69 @@ void AISkirmishPlayer::updateRetail()
 			}
 			return state.open ? RetailUpgradeScore::Normal : RetailUpgradeScore::Reject;
 		};
+		std::optional<std::vector<RetailBattleSite>> battleSites;
+		const auto antiScore = [&](const Object& producer, const RetailAntiStrategy& rule) {
+			if (producer.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
+				producer.testStatus(OBJECT_STATUS_SUMMONING_REPLACEMENT))
+				return RetailUpgradeScore::Reject;
+			if (phase == 0)
+			{
+				if (!strategicEnemy)
+					return RetailUpgradeScore::Reject;
+				Int owned = 0;
+				Int counters = 0;
+				for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+				{
+					if (object->getControllingPlayer() != strategicEnemy || object->isEffectivelyDead())
+						continue;
+					++owned;
+					if (object->isKindOf(rule.rushCounter))
+						++counters;
+				}
+				return owned > 0 && INT_TO_REAL(counters) / INT_TO_REAL(owned) >= RETAIL_ANTI_RUSH_SHARE ?
+					RetailUpgradeScore::Reject : RetailUpgradeScore::Force;
+			}
+			const AIUpdateInterface* ai = producer.getAI();
+			const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+			if (victim && !victim->isKindOf(KINDOF_STRUCTURE) && victim->isKindOf(rule.target))
+				return RetailUpgradeScore::Force;
+			if (!battleSites)
+				battleSites = collectRetailBattleSites(*m_player);
+			const RetailBattleSite* site = nullptr;
+			Real best = RETAIL_ANTI_SITE_RANGE * RETAIL_ANTI_SITE_RANGE;
+			Real referenceX = producer.getPosition()->x;
+			Real referenceY = producer.getPosition()->y;
+			for (const RetailBattleSite& candidate : *battleSites)
+			{
+				if (victim)
+				{
+					const Coord3D& aim = *victim->getPosition();
+					if (candidate.position.z * aim.z + candidate.position.y * aim.y + aim.x * candidate.position.x < 0.0f)
+						continue;
+				}
+				referenceX -= candidate.position.x;
+				referenceY -= candidate.position.y;
+				const Real distance = referenceY * referenceY + referenceX * referenceX;
+				if (distance < best)
+				{
+					best = distance;
+					site = &candidate;
+				}
+			}
+			if (site)
+				return classifyRetailBattleSite(*site) == rule.category ? RetailUpgradeScore::Force : RetailUpgradeScore::Reject;
+			PartitionFilterPlayerAffiliation hostile(m_player, ALLOW_ENEMIES | ALLOW_NEUTRAL, TRUE);
+			PartitionFilterAlive alive;
+			PartitionFilter* filters[] = { &hostile, &alive, nullptr };
+			SimpleObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(
+				producer.getPosition(), RETAIL_ANTI_SCAN_RANGE, FROM_CENTER_2D, filters, ITER_SORTED_NEAR_TO_FAR);
+			MemoryPoolObjectHolder holder(nearby);
+			const Object* closest = nearby->first();
+			if (closest && (closest->isKindOf(rule.target) || closest->isKindOf(rule.nearbyAlso)))
+				return RetailUpgradeScore::Force;
+			return GameLogicRandomValueReal(0.0f, 1.0f) < RETAIL_ANTI_FORCE_CHANCE ?
+				RetailUpgradeScore::Force : RetailUpgradeScore::Reject;
+		};
 		const auto upgradeScore = [&](const Object& producer, const UpgradeTemplate& upgrade) {
 			switch (upgrade.getSkirmishAIHeuristic())
 			{
@@ -2864,6 +3070,11 @@ void AISkirmishPlayer::updateRetail()
 					return unlocksWantedUnit(producer, upgrade) ? RetailUpgradeScore::Important : RetailUpgradeScore::Normal;
 				case SkirmishUpgradeHeuristic::Fortress:
 					return fortressScore(producer, upgrade);
+				case SkirmishUpgradeHeuristic::AntiCavalry:
+				case SkirmishUpgradeHeuristic::AntiArcher:
+				case SkirmishUpgradeHeuristic::AntiSpecial:
+				case SkirmishUpgradeHeuristic::AntiInfantry:
+					return antiScore(producer, *retailAntiStrategy(upgrade.getSkirmishAIHeuristic()));
 				default:
 					return RetailUpgradeScore::Normal;
 			}
@@ -2879,10 +3090,10 @@ void AISkirmishPlayer::updateRetail()
 				continue;
 			const ProductionUpdateInterface* production = producer->getProductionUpdateInterface();
 			for (const ProductionEntry* entry = production->firstProduction(); entry; entry = production->nextProduction(entry))
-				if (entry->getProductionType() == PRODUCTION_UPGRADE && usesRetailUpgradeStrategy(*entry->getProductionUpgrade()))
+				if (entry->getProductionType() == PRODUCTION_UPGRADE)
 					++activeResearch;
 		}
-		researchSlots = (phase == 1 ? 1 : 3) - activeResearch;
+		researchSlots = phase == 0 ? 0 : (phase == 1 ? 1 : 3) - activeResearch;
 		UpgradeOrder forcedRequest;
 		UpgradeOrder importantRequest;
 		UpgradeOrder researchRequest;
@@ -2900,7 +3111,7 @@ void AISkirmishPlayer::updateRetail()
 			{
 				const CommandButton* button = set->getCommandButton(slot);
 				const UpgradeTemplate* upgrade = button ? button->getUpgradeTemplate() : nullptr;
-				if (!upgrade || !usesRetailUpgradeStrategy(*upgrade) ||
+				if (!upgrade ||
 					(button->getCommandType() != GUI_COMMAND_OBJECT_UPGRADE &&
 						(!research || button->getCommandType() != GUI_COMMAND_PLAYER_UPGRADE)) ||
 					button->getRequiredRank() > producer->getExperienceTracker()->getRank() ||
@@ -2934,9 +3145,15 @@ void AISkirmishPlayer::updateRetail()
 					auto [plan, inserted] = m_retailUpgradePlans.try_emplace(key);
 					if (inserted)
 					{
-						plan->second.priority = rollRetailUpgradePriority(rules->unitUpgradePriority, FALSE);
 						const Bool heuristic = upgrade->getSkirmishAIHeuristic() != SkirmishUpgradeHeuristic::Normal;
-						const RetailUpgradeScore score = heuristic ? upgradeScore(*producer, *upgrade) : RetailUpgradeScore::Normal;
+						if (phase == 0 && (!heuristic || upgradeScore(*producer, *upgrade) != RetailUpgradeScore::Force))
+						{
+							m_retailUpgradePlans.erase(plan);
+							continue;
+						}
+						plan->second.priority = rollRetailUpgradePriority(rules->unitUpgradePriority, FALSE);
+						const RetailUpgradeScore score = phase == 0 ? RetailUpgradeScore::Force :
+							heuristic ? upgradeScore(*producer, *upgrade) : RetailUpgradeScore::Normal;
 						if (score == RetailUpgradeScore::Reject)
 						{
 							m_retailUpgradePlans.erase(plan);
@@ -3374,7 +3591,7 @@ void AISkirmishPlayer::updateRetail()
 				const Bool research = producer->isKindOf(KINDOF_STRUCTURE);
 				const Bool unlock = unlocksArmy(upgrade);
 				if ((research && retailTuning.disableScienceUpgrading) ||
-					(usesRetailUpgradeStrategy(*upgrade) && (!research || phase != 0 || !unlock)) ||
+					(!research || phase != 0 || !unlock) ||
 					(needsArmy && !unlock))
 					continue;
 				if (m_player->getMoney()->countMoney() >= static_cast<UnsignedInt>(std::max(0, upgrade->calcCostToBuild(m_player))) &&
