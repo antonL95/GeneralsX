@@ -408,13 +408,15 @@ if [ "$fixture_mode" = training ]; then
                 ++checked
                 split($3, f, "="); split($5, u, "="); split($6, t, "="); split($7, m, "=")
                 if (u[2] + 0 > t[2] + 0 || u[2] + 0 > m[2] + 0) {
-                    printf "Player_1 command points over cap%s: used=%s total=%s maximum=%s frame=%s (%s)\n", tag, u[2], t[2], m[2], f[2], phase
-                    over = 1
+                    if (!over++) first = "used=" u[2] " total=" t[2] " maximum=" m[2] " frame=" f[2]
+                    if (u[2] + 0 > peak) { peak = u[2] + 0; peakFrame = f[2] }
                 }
             }
             END {
                 if (!checked) { printf "No Player_1 command point samples in %s\n", phase; exit 1 }
-                exit over
+                if (over)
+                    printf "Player_1 command points over cap%s: %s (%s, peak used=%d at frame %s, %d of %d samples over)\n", tag, first, phase, peak, peakFrame, over, checked
+                exit (over > 0)
             }
         ' "$out/$phase.log" >&2 || command_points_over=1
     done
