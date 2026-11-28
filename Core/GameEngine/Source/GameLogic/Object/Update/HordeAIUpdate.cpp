@@ -40,6 +40,43 @@ constexpr Real FORMATION_PATHFIND_DISTANCE = 120.0f;
 constexpr Real FORMATION_REPATH_DISTANCE = 30.0f;
 constexpr Real FORMATION_REFORM_ANGLE = PI / 6.0f;
 constexpr Int MAX_ADVANCE_ATTEMPTS = 2;
+constexpr Real BATTLE_MELEE_RANGE_FACTOR = 1.15f;
+constexpr UnsignedInt CONTACT_CHASE_EXTEND_SECONDS = 4;
+
+Bool hasMeleeWeapon(const Object* horde)
+{
+#if !RTS_GENERALS
+	const Weapon* weapon = horde ? horde->getCurrentWeapon() : nullptr;
+	const WeaponTemplate* weaponTemplate = weapon ? weapon->getTemplate() : nullptr;
+	return weaponTemplate && weaponTemplate->isMeleeWeapon();
+#else
+	return FALSE;
+#endif
+}
+
+Real battleGuardRange(const Object* horde)
+{
+#if !RTS_GENERALS
+	Real range = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_maxRetaliateDistance : 0.0f;
+	if (hasMeleeWeapon(horde))
+		range *= BATTLE_MELEE_RANGE_FACTOR;
+	return range;
+#else
+	return 0.0f;
+#endif
+}
+
+UnsignedInt battleChaseFrames(const Object* horde)
+{
+#if !RTS_GENERALS
+	UnsignedInt chaseFrames = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_guardChaseUnitFrames : 0;
+	if (hasMeleeWeapon(horde))
+		chaseFrames += (chaseFrames >> 1);
+	return chaseFrames;
+#else
+	return 0;
+#endif
+}
 
 #if RTS_ZEROHOUR
 UnsignedInt getCavalryLaunchFrames(const Object& anchor, const Locomotor& anchorLocomotor, const HordeContain& contain)
@@ -229,7 +266,7 @@ void HordeAIUpdate::respondToAttack(Object* attacker, Int maxShots, CommandSourc
 	if (m_order == NO_ORDER)
 	{
 		m_orderPosition = *getObject()->getPosition();
-		m_retaliationStartDistanceSquared = distanceSquared(m_orderPosition, *target->getPosition());
+		m_chaseGiveUpFrame = source == CMD_FROM_AI ? TheGameLogic->getFrame() + battleChaseFrames(getObject()) : 0;
 		m_attackSource = source;
 		m_maxShots = maxShots;
 		m_forceAttack = FALSE;
@@ -291,7 +328,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 			m_advanceAttempts = 0;
 			m_order = m_updatingAnchor ? NO_ORDER : command;
 			m_orderPosition = *getObject()->getPosition();
-			m_retaliationStartDistanceSquared = 0.0f;
+			m_chaseGiveUpFrame = (m_updatingAnchor && parms->m_cmdSource == CMD_FROM_AI)
+				? TheGameLogic->getFrame() + battleChaseFrames(getObject()) : 0;
 			m_attackSource = parms->m_cmdSource;
 			m_maxShots = parms->m_intValue;
 			m_forceAttack = command == AICMD_FORCE_ATTACK_OBJECT;
@@ -306,7 +344,7 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	m_advanceAttempts = 0;
 	m_order = NO_ORDER;
 	m_attackTarget = INVALID_ID;
-	m_retaliationStartDistanceSquared = 0.0f;
+	m_chaseGiveUpFrame = 0;
 	m_engaging = FALSE;
 	if (isGuardOrder(command) || command == AICMD_ATTACKMOVE_TO_POSITION ||
 		command == AICMD_ATTACK_POSITION || command == AICMD_HUNT)
@@ -639,7 +677,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_attackTarget = INVALID_ID;
 		if (m_order == AICMD_ATTACK_OBJECT || m_order == AICMD_FORCE_ATTACK_OBJECT)
 			m_order = NO_ORDER;
-		m_retaliationStartDistanceSquared = 0.0f;
+		m_chaseGiveUpFrame = 0;
 		m_engaging = FALSE;
 		privateIdle(m_attackSource);
 	}
@@ -665,16 +703,23 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool defend = autonomous && stances->getStance() == AttributeModifierRules::STANCE_BATTLE;
 	if (target && defend)
 	{
-		const Real authored = getHordeAIUpdateModuleData()->m_stopChaseDistance;
-		const Real meleeLeash = contain->getActiveFormation()->m_meleeAttackLeashDistance;
-		const Real radius = authored > 0.0f ? authored : (meleeLeash > 0.0f ? meleeLeash : horde->getVisionRange());
-		const Real retaliationFloor = authored > 0.0f ? 0.0f : m_retaliationStartDistanceSquared;
-		const Real pursuitLimitSquared = std::max(radius * radius, retaliationFloor);
-		if (radius > 0.0f && !hasRecentContact() && distanceSquared(m_orderPosition, *target->getPosition()) > pursuitLimitSquared)
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		if (m_chaseGiveUpFrame == 0)
+			m_chaseGiveUpFrame = frame + battleChaseFrames(horde);
+		if (horde->testStatus(OBJECT_STATUS_IS_MELEE_ATTACKING) || hasRecentContact())
+			m_chaseGiveUpFrame = std::max(m_chaseGiveUpFrame, frame + CONTACT_CHASE_EXTEND_SECONDS * LOGICFRAMES_PER_SECOND);
+		const Real guardRange = battleGuardRange(horde);
+		const Real targetLimit = guardRange + AI::getAdjustedVisionRangeForObject(horde, AI_VISIONFACTOR_MOOD);
+		const Bool expired = m_chaseGiveUpFrame > 0 && frame >= m_chaseGiveUpFrame;
+		const Bool targetOutside = targetLimit > 0.0f &&
+			distanceSquared(m_orderPosition, *target->getPosition()) > sqr(targetLimit);
+		const Bool selfOutside = guardRange > 0.0f &&
+			distanceSquared(m_orderPosition, *horde->getPosition()) > sqr(guardRange);
+		if (expired || targetOutside || selfOutside)
 		{
 			const Coord3D origin = m_orderPosition;
 			m_attackTarget = INVALID_ID;
-			m_retaliationStartDistanceSquared = 0.0f;
+			m_chaseGiveUpFrame = 0;
 			m_engaging = FALSE;
 			if (distanceSquared(*horde->getPosition(), origin) > 16.0f)
 				privateMoveToPosition(&origin, CMD_FROM_AI);
@@ -908,7 +953,8 @@ void HordeAIUpdate::crc(Xfer* xfer)
 	xfer->xferBool(&m_forceAttack);
 	xfer->xferBool(&m_engaging);
 	xferOrder(xfer);
-	xfer->xferReal(&m_retaliationStartDistanceSquared);
+	Real legacyRetaliationStartDistanceSquared = 0.0f;
+	xfer->xferReal(&legacyRetaliationStartDistanceSquared);
 	xfer->xferBool(&m_plannerOrder);
 	xfer->xferInt(&m_advanceAttempts);
 	xfer->xferCoord3D(&m_advanceOrigin);
@@ -944,7 +990,10 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 	if (version >= 2)
 		xferOrder(xfer);
 	if (version >= 3)
-		xfer->xferReal(&m_retaliationStartDistanceSquared);
+	{
+		Real legacyRetaliationStartDistanceSquared = 0.0f;
+		xfer->xferReal(&legacyRetaliationStartDistanceSquared);
+	}
 	if (version >= 4)
 	{
 		xfer->xferBool(&m_plannerOrder);
@@ -1000,7 +1049,9 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 			block->xferObjectID(&m_siegeDeployment.wall);
 			block->xferUnsignedInt(&m_siegeDeployment.nextFrame);
 			block->xferUser(&m_siegeDeployment.phase, sizeof(m_siegeDeployment.phase));
-		}, [this] { m_siegeDeployment = {}; } }
+		}, [this] { m_siegeDeployment = {}; } },
+		{"battle-chase-give-up", [this](Xfer* block) { block->xferUnsignedInt(&m_chaseGiveUpFrame); },
+			[this] { m_chaseGiveUpFrame = 0; }}
 	});
 }
 
