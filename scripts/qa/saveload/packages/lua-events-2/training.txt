@@ -43,3 +43,13 @@
 902 lua-events-state PlyrCreeps LuaEventsStationary 0
 920 objupgrade Player_1 LuaEventsBreath 0 LuaEventsCastBreath
 1080 lua-events-state PlyrCreeps LuaEventsStationary 0
+682 destroy Player_1 LuaEventsEnt 0
+732 destroy Player_1 LuaEventsGate 0
+732 destroy Player_1 LuaEventsCower 0
+732 destroy PlyrCreeps LuaEventsCower 0
+737 destroy Player_1 LuaEventsChant 0
+795 destroy Player_1 LuaEventsPanic 0
+795 destroy PlyrCreeps LuaEventsPanic 0
+795 destroy PlyrCreeps LuaEventsAura 0
+1081 destroy Player_1 LuaEventsBreath 0
+1081 destroy PlyrCreeps LuaEventsStationary 0
