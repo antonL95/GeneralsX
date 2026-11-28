@@ -1,3 +1,8 @@
+219 create Player_1 HordeChokeIdPadding 0 60,60,0
+219 create Player_1 HordeChokeIdPadding 1 80,60,0
+219 create Player_1 HordeChokeIdPadding 2 100,60,0
+219 create Player_1 HordeChokeIdPadding 3 120,60,0
+219 create Player_1 HordeChokeIdPadding 4 140,60,0
 220 hordespawn Player_1 HordeChokeGuardHorde 0 - 2380 2540 0
 220 create Player_1 HordeChokeSouthBlocker 0 2500,2440,0
 220 create Player_1 HordeChokeNorthBlocker 0 2620,2630,0
@@ -5,3 +10,8 @@
 611 destroy Player_1 HordeChokeGuardHorde 0
 611 destroy Player_1 HordeChokeSouthBlocker 0
 611 destroy Player_1 HordeChokeNorthBlocker 0
+611 destroy Player_1 HordeChokeIdPadding 0
+611 destroy Player_1 HordeChokeIdPadding 1
+611 destroy Player_1 HordeChokeIdPadding 2
+611 destroy Player_1 HordeChokeIdPadding 3
+611 destroy Player_1 HordeChokeIdPadding 4
