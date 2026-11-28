@@ -1,5 +1,5 @@
 200 create Player_1 FountainGuardReformHorde 0 3450,1000,0
-214 select Player_1 FountainGuardReformHorde 0
+215 select Player_1 FountainGuardReformHorde 0
 215 formation-message Player_1 FountainGuardReformHorde 0 on
 224 select Player_1 FountainGuardReformHorde 0
 225 move Player_1 FountainGuardReformHorde 0 - 3700 1000
@@ -31,7 +31,7 @@
 600 fg-reform-probe Player_1 FountainGuardReformHorde 0
 650 fg-reform-probe Player_1 FountainGuardReformHorde 0
 700 fg-reform-probe Player_1 FountainGuardReformHorde 0
-709 select Player_1 FountainGuardReformHorde 0
+710 select Player_1 FountainGuardReformHorde 0
 710 formation-message Player_1 FountainGuardReformHorde 0 off
 810 fg-reform-probe Player_1 FountainGuardReformHorde 0
 810 fg-banner-check Player_1 FountainGuardReformHorde 0
