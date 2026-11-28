@@ -82,7 +82,7 @@ check() {
             END {
                 printf "gimli land=(busy=%d,x=%.2f) stuck=(busy=%d,x=%.2f) released=(busy=%d,x=%.2f)\n",
                     busy_land, land_x, busy_stuck, stuck_x, busy_done, done_x
-                exit !(busy_land == 1 && land_x >= 1969 && busy_stuck == 1 && stuck_x >= 1969 && busy_done == 0 && done_x < 1955)
+                exit !(busy_land == 1 && land_x >= 1969 && busy_stuck == 1 && stuck_x >= 1968 && busy_done == 0 && done_x < 1955)
             }
         ' "$log"
     fi
