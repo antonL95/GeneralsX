@@ -2302,7 +2302,6 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real angle = fabs(headingError);
 	const Real maxSpeed = getMaxSpeedForCondition(damage, obj);
 	const Real radius = mounted && !travelTowardGoal ? getRetailTurnRadius(speed, maxSpeed) : 0.0f;
-	Real travelHeading = facing;
 	if (distance > 0.0f)
 	{
 		Real turnRate = getMaxTurnRate(damage);
@@ -2310,42 +2309,17 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 			turnRate = std::min(turnRate, speed / radius);
 		physics->setTurning(rotateObjAroundLocoPivot(obj, goalPos, turnRate));
 
-		const Real newFacing = obj->getOrientation();
-		const Real previousTravel = speed > 0.0f ? WWMath::Atan2Origin(velocity.y, velocity.x) : facing;
 		if (mounted)
 		{
 			if (speed <= 0.25f * maxSpeed)
 			{
+				const Real newFacing = obj->getOrientation();
 				const Real adjustedAngle = startingMountedTurn ? 2.0f * fabs(stdAngleDiff(goalHeading, newFacing)) : angle;
 				desiredSpeed *= std::max(0.0f, 1.0f - adjustedAngle / (PI / 4.0f));
 			}
-			if (travelTowardGoal)
-				travelHeading = goalHeading;
-			else
-			{
-				const Real lateral = fabs(Sin(angle));
-				if (m_template->m_fastTurnRadius > 0.0f && lateral > 0.0f)
-					desiredSpeed = std::min(desiredSpeed, maxSpeed * distance / (2.0f * m_template->m_fastTurnRadius * lateral));
-				const Real settleFrames = std::max(1.0f, 0.5f * framesPerRetailStep);
-				travelHeading = previousTravel + stdAngleDiff(newFacing, previousTravel) / settleFrames;
-			}
-		}
-		else
-		{
-			const Real retailTurn = turnRate * framesPerRetailStep;
-			const Real previousLead = stdAngleDiff(previousTravel, facing);
-			const Bool travelLeads = angle > retailTurn ||
-				(fabs(previousLead) > turnRate && previousLead * headingError > 0.0f);
-			if (travelLeads && angle > turnRate && turnRate > 0.0f && speed > 0.0f)
-			{
-				const Real remaining = fabs(stdAngleDiff(goalHeading, previousTravel));
-				const Real travelTurn = std::min(remaining, 2.0f * turnRate);
-				const Real nextTravel = previousTravel + (headingError > 0.0f ? travelTurn : -travelTurn);
-				const Real lead = stdAngleDiff(nextTravel, newFacing);
-				travelHeading = newFacing + std::clamp(lead, -0.5f * retailTurn, 0.5f * retailTurn);
-			}
-			else if (angle <= turnRate || speed == 0.0f || distance <= speed + acceleration)
-				travelHeading = newFacing;
+			const Real lateral = fabs(Sin(angle));
+			if (!travelTowardGoal && m_template->m_fastTurnRadius > 0.0f && lateral > 0.0f)
+				desiredSpeed = std::min(desiredSpeed, maxSpeed * distance / (2.0f * m_template->m_fastTurnRadius * lateral));
 		}
 	}
 	else
@@ -2360,10 +2334,8 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real scalarBefore = m_retailScalarSpeed;
 	advanceRetailScalarSpeed(obj, desiredSpeed);
 	const Real nextSpeed = std::min(distance, std::max(minimumTravelSpeed, steeredSpeed));
-	if (steeredSpeed < minimumTravelSpeed)
-		travelHeading = goalHeading;
 	physics->scrubVelocity2D(0.0f);
-	Coord3D direction{Cos(travelHeading), Sin(travelHeading), 0.0f};
+	Coord3D direction{Cos(goalHeading), Sin(goalHeading), 0.0f};
 	direction.scale(physics->getMass() * nextSpeed);
 	physics->applyMotiveForce(&direction);
 	updateRetailGait(obj, onPathDistToGoal, desiredSpeed + MIN_GAIT_SPEED < scalarBefore, scalarBefore);
