@@ -1,0 +1,5 @@
+320 create Player_2 UpgradeStrategyHall 0 2100,3480,0
+540 pkg44-upgrade Player_2 - 0 UpgradeStrategyUnlock
+540 pkg44-upgrade Player_2 - 0 UpgradeStrategyOil
+540 pkg44-upgrade Player_2 - 0 UpgradeStrategyFortress
+595 pkg44-upgrade Player_2 - 0 UpgradeStrategyFortress

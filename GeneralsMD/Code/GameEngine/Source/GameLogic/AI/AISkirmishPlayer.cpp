@@ -132,11 +132,34 @@ struct RetailPriorityRange
 	Real high;
 };
 
-Bool usesRetailUpgradePriority(const UpgradeTemplate& upgrade, Bool research)
+enum class RetailUpgradeScore
 {
-	const auto heuristic = upgrade.getSkirmishAIHeuristic();
-	return heuristic == SkirmishUpgradeHeuristic::Normal ||
-		(research && heuristic == SkirmishUpgradeHeuristic::Important);
+	Normal,
+	Important,
+	Force,
+	Reject
+};
+
+constexpr Real RETAIL_HEURISTIC_UNIT_UPGRADE_PRIORITY = 9999.0f;
+constexpr Real RETAIL_FORCED_RESEARCH_PRIORITY = -1.0f;
+constexpr Int RETAIL_FORTRESS_PERIOD_BASE = 7;
+constexpr Int RETAIL_FORTRESS_PERIOD_SECONDS = 5;
+constexpr UnsignedInt RETAIL_FORTRESS_RICH_ENEMY = 2000;
+constexpr Int RETAIL_FORTRESS_RICH_ODDS = 5;
+constexpr Int RETAIL_FORTRESS_POOR_ODDS = 10;
+
+Bool usesRetailUpgradeStrategy(const UpgradeTemplate& upgrade)
+{
+	return upgrade.getSkirmishAIHeuristic() < SkirmishUpgradeHeuristic::AntiCavalry;
+}
+
+Bool ownsRetailDozerFactory(const Player& player)
+{
+	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		if (object->getControllingPlayer() == &player && object->isKindOf(KINDOF_DOZER_FACTORY) &&
+			!object->isEffectivelyDead())
+			return TRUE;
+	return FALSE;
 }
 
 Real rollRetailUpgradePriority(const RetailPriorityRange& range, Bool research)
@@ -2791,12 +2814,60 @@ void AISkirmishPlayer::updateRetail()
 			return upgrade.getUpgradeType() == UPGRADE_TYPE_PLAYER ? m_player->hasUpgradeComplete(&upgrade) :
 				producer.hasUpgrade(&upgrade);
 		};
-		std::erase_if(m_retailUpgradePlans, [&](const auto& entry) {
+		const auto staleRequest = [&](const auto& entry) {
 			const Object* producer = TheGameLogic->findObjectByID(entry.first.first);
 			const UpgradeTemplate* upgrade = TheUpgradeCenter->findUpgrade(entry.first.second);
 			return !producer || producer->isEffectivelyDead() || producer->getControllingPlayer() != m_player ||
 				!upgrade || upgradeComplete(*producer, *upgrade);
-		});
+		};
+		std::erase_if(m_retailUpgradePlans, staleRequest);
+		std::erase_if(m_retailFortressStrategies, staleRequest);
+		Player* strategicEnemy = retailStrategicEnemy(*m_player);
+		const auto unlocksWantedUnit = [&](const Object& producer, const UpgradeTemplate& upgrade) {
+			const CommandSet* set = retailCommands(producer);
+			for (Int slot = 0; set && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
+			{
+				const CommandButton* button = set->getCommandButton(slot);
+				const ThingTemplate* unit = button ? button->getThingTemplate() : nullptr;
+				if (!unit || (button->getCommandType() != GUI_COMMAND_UNIT_BUILD &&
+					button->getCommandType() != GUI_COMMAND_SECONDARY_UNIT_BUILD))
+					continue;
+				const auto& needed = button->getNeededUpgrades();
+				if (std::find(needed.begin(), needed.end(), &upgrade) != needed.end() && armyWeight(*unit, FALSE) > 0.0f)
+					return TRUE;
+			}
+			return FALSE;
+		};
+		const auto fortressScore = [&](const Object& producer, const UpgradeTemplate& upgrade) {
+			auto& state = m_retailFortressStrategies[std::make_pair(producer.getID(), upgrade.getUpgradeName())];
+			if (state.nextFrame == 0 || state.nextFrame <= frame)
+			{
+				Int seconds = (RETAIL_FORTRESS_PERIOD_BASE - phase) * RETAIL_FORTRESS_PERIOD_SECONDS;
+				if (m_player->getPlayerDifficulty() > DIFFICULTY_NORMAL)
+					seconds -= RETAIL_FORTRESS_PERIOD_SECONDS;
+				state.nextFrame = frame + static_cast<UnsignedInt>(seconds) * LOGICFRAMES_PER_SECOND;
+				if (!state.open && strategicEnemy && ownsRetailDozerFactory(*strategicEnemy))
+				{
+					const Int odds = strategicEnemy->getMoney()->countMoney() > RETAIL_FORTRESS_RICH_ENEMY
+						? RETAIL_FORTRESS_RICH_ODDS : RETAIL_FORTRESS_POOR_ODDS;
+					state.open = GameLogicRandomValue(1, odds) == 1;
+				}
+			}
+			return state.open ? RetailUpgradeScore::Normal : RetailUpgradeScore::Reject;
+		};
+		const auto upgradeScore = [&](const Object& producer, const UpgradeTemplate& upgrade) {
+			switch (upgrade.getSkirmishAIHeuristic())
+			{
+				case SkirmishUpgradeHeuristic::Important:
+					return RetailUpgradeScore::Important;
+				case SkirmishUpgradeHeuristic::FactoryUnitUnlock:
+					return unlocksWantedUnit(producer, upgrade) ? RetailUpgradeScore::Important : RetailUpgradeScore::Normal;
+				case SkirmishUpgradeHeuristic::Fortress:
+					return fortressScore(producer, upgrade);
+				default:
+					return RetailUpgradeScore::Normal;
+			}
+		};
 		auto orderedProducers = producers;
 		std::sort(orderedProducers.begin(), orderedProducers.end(), [](const Object* a, const Object* b) {
 			return a->getID() < b->getID();
@@ -2808,10 +2879,12 @@ void AISkirmishPlayer::updateRetail()
 				continue;
 			const ProductionUpdateInterface* production = producer->getProductionUpdateInterface();
 			for (const ProductionEntry* entry = production->firstProduction(); entry; entry = production->nextProduction(entry))
-				if (entry->getProductionType() == PRODUCTION_UPGRADE && usesRetailUpgradePriority(*entry->getProductionUpgrade(), TRUE))
+				if (entry->getProductionType() == PRODUCTION_UPGRADE && usesRetailUpgradeStrategy(*entry->getProductionUpgrade()))
 					++activeResearch;
 		}
 		researchSlots = (phase == 1 ? 1 : 3) - activeResearch;
+		UpgradeOrder forcedRequest;
+		UpgradeOrder importantRequest;
 		UpgradeOrder researchRequest;
 		Int pendingResearch = 0;
 		for (Object* producer : orderedProducers)
@@ -2827,7 +2900,7 @@ void AISkirmishPlayer::updateRetail()
 			{
 				const CommandButton* button = set->getCommandButton(slot);
 				const UpgradeTemplate* upgrade = button ? button->getUpgradeTemplate() : nullptr;
-				if (!upgrade || !usesRetailUpgradePriority(*upgrade, research) ||
+				if (!upgrade || !usesRetailUpgradeStrategy(*upgrade) ||
 					(button->getCommandType() != GUI_COMMAND_OBJECT_UPGRADE &&
 						(!research || button->getCommandType() != GUI_COMMAND_PLAYER_UPGRADE)) ||
 					button->getRequiredRank() > producer->getExperienceTracker()->getRank() ||
@@ -2845,8 +2918,14 @@ void AISkirmishPlayer::updateRetail()
 					{
 						++pendingResearch;
 						upgrades.push_back({producer, upgrade, plan->second.priority, cost});
+						continue;
 					}
-					else if (cost <= money->countMoney() / (activeResearch + 1) &&
+					const RetailUpgradeScore score = upgradeScore(*producer, *upgrade);
+					if (score == RetailUpgradeScore::Force && !forcedRequest.producer)
+						forcedRequest = {producer, upgrade, RETAIL_FORCED_RESEARCH_PRIORITY, cost};
+					else if (score == RetailUpgradeScore::Important && !importantRequest.producer)
+						importantRequest = {producer, upgrade, 0.0f, cost};
+					else if (score == RetailUpgradeScore::Normal && cost <= money->countMoney() / (activeResearch + 1) &&
 						(!researchRequest.producer || cost < researchRequest.cost))
 						researchRequest = {producer, upgrade, 0.0f, cost};
 				}
@@ -2856,20 +2935,44 @@ void AISkirmishPlayer::updateRetail()
 					if (inserted)
 					{
 						plan->second.priority = rollRetailUpgradePriority(rules->unitUpgradePriority, FALSE);
-						const Real roll = GameLogicRandomValueReal(0.0f, 1.0f);
-						plan->second.admitted = rules->unitUpgradeChance > 0.0f && roll <= rules->unitUpgradeChance;
+						const Bool heuristic = upgrade->getSkirmishAIHeuristic() != SkirmishUpgradeHeuristic::Normal;
+						const RetailUpgradeScore score = heuristic ? upgradeScore(*producer, *upgrade) : RetailUpgradeScore::Normal;
+						if (score == RetailUpgradeScore::Reject)
+						{
+							m_retailUpgradePlans.erase(plan);
+							continue;
+						}
+						if (heuristic)
+							plan->second.priority = RETAIL_HEURISTIC_UNIT_UPGRADE_PRIORITY;
+						if (score == RetailUpgradeScore::Force)
+							plan->second.admitted = TRUE;
+						else
+						{
+							const Real roll = GameLogicRandomValueReal(0.0f, 1.0f);
+							plan->second.admitted = rules->unitUpgradeChance > 0.0f && roll <= rules->unitUpgradeChance;
+						}
 					}
 					if (plan->second.admitted)
 						upgrades.push_back({producer, upgrade, plan->second.priority, cost});
 				}
 			}
 		}
+		const RetailPriorityRange* researchRange = &rules->normalResearchPriority;
+		if (forcedRequest.producer)
+		{
+			researchRequest = forcedRequest;
+			researchRange = nullptr;
+		}
+		else if (importantRequest.producer)
+		{
+			researchRequest = importantRequest;
+			researchRange = &rules->importantResearchPriority;
+		}
 		if (researchRequest.producer && pendingResearch < researchSlots)
 		{
 			const auto* upgrade = researchRequest.upgrade;
-			const auto& range = upgrade->getSkirmishAIHeuristic() == SkirmishUpgradeHeuristic::Important
-				? rules->importantResearchPriority : rules->normalResearchPriority;
-			researchRequest.priority = rollRetailUpgradePriority(range, TRUE);
+			if (researchRange)
+				researchRequest.priority = rollRetailUpgradePriority(*researchRange, TRUE);
 			m_retailUpgradePlans.emplace(std::make_pair(researchRequest.producer->getID(), upgrade->getUpgradeName()),
 				RetailUpgradePlan{researchRequest.priority, TRUE});
 			upgrades.push_back(researchRequest);
@@ -3267,7 +3370,7 @@ void AISkirmishPlayer::updateRetail()
 				const Bool research = producer->isKindOf(KINDOF_STRUCTURE);
 				const Bool unlock = unlocksArmy(upgrade);
 				if ((research && retailTuning.disableScienceUpgrading) ||
-					(usesRetailUpgradePriority(*upgrade, research) && (!research || phase != 0 || !unlock)) ||
+					(usesRetailUpgradeStrategy(*upgrade) && (!research || phase != 0 || !unlock)) ||
 					(needsArmy && !unlock))
 					continue;
 				if (m_player->getMoney()->countMoney() >= static_cast<UnsignedInt>(std::max(0, upgrade->calcCostToBuild(m_player))) &&
@@ -4281,6 +4384,7 @@ void AISkirmishPlayer::newMap()
 	m_retailBuiltStructures.clear();
 	m_retailUnitPriorities.clear();
 	m_retailUpgradePlans.clear();
+	m_retailFortressStrategies.clear();
 
 	/* Get our proper build list. */
 	AsciiString mySide = m_player->getSide();
@@ -4618,7 +4722,39 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 		}},
 		{"skirmish-opening-base", [this](Xfer* x) {
 			x->xferInt(&m_retailBaseLayout);
-		}, [this] { m_retailBaseLayout = -1; }}
+		}, [this] { m_retailBaseLayout = -1; }},
+		{"skirmish-fortress-strategies", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailFortressStrategies.size());
+			x->xferUnsignedInt(&count);
+			const auto transfer = [x](ObjectID& object, AsciiString& name, RetailFortressStrategy& state) {
+				x->xferObjectID(&object);
+				x->xferAsciiString(&name);
+				x->xferUnsignedInt(&state.nextFrame);
+				x->xferBool(&state.open);
+			};
+			if (loading)
+			{
+				m_retailFortressStrategies.clear();
+				for (UnsignedInt i = 0; i < count; ++i)
+				{
+					std::pair<ObjectID, AsciiString> key;
+					RetailFortressStrategy state;
+					transfer(key.first, key.second, state);
+					m_retailFortressStrategies.emplace(std::move(key), state);
+				}
+			}
+			else
+			{
+				for (auto [key, state] : m_retailFortressStrategies)
+				{
+					ObjectID object = key.first;
+					AsciiString name = key.second;
+					transfer(object, name, state);
+				}
+			}
+		}, [this] {
+			m_retailFortressStrategies.clear();
+		}}
 	});
 }
 

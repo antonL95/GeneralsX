@@ -208,5 +208,11 @@ protected:
 		Bool admitted = FALSE;
 	};
 	std::map<std::pair<ObjectID, AsciiString>, RetailUpgradePlan> m_retailUpgradePlans;
+	struct RetailFortressStrategy
+	{
+		UnsignedInt nextFrame = 0;
+		Bool open = FALSE;
+	};
+	std::map<std::pair<ObjectID, AsciiString>, RetailFortressStrategy> m_retailFortressStrategies;
 
 };

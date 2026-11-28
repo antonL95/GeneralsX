@@ -158,7 +158,14 @@ extern const char *const TheUpgradeTypeNames[]; //Change above, change this!
 enum class SkirmishUpgradeHeuristic
 {
 	Normal = -1,
-	Important = 0
+	Important = 0,
+	BoilingOil,
+	FactoryUnitUnlock,
+	Fortress,
+	AntiCavalry,
+	AntiArcher,
+	AntiSpecial,
+	AntiInfantry
 };
 
 //-------------------------------------------------------------------------------------------------
