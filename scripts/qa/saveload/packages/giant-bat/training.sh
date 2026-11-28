@@ -1,5 +1,5 @@
 check() {
-    if covers 700; then
+    if covers 450; then
         grep -E '^TEST damage frame=[0-9]+ weapon=GiantBatPlowAttack nugget=0 .*victim=[0-9]+\(GiantBatFixtureFarm\) base=100\.00 scalar=1\.500 amount=150\.00 ' "$log" >/dev/null || return 1
         grep -E '^TEST damage frame=[0-9]+ weapon=GiantBatPlowAttack nugget=1 .*victim=[0-9]+\(GondorFighter\) base=125\.00 scalar=1\.000 amount=125\.00 ' "$log" >/dev/null || return 1
         grep -E '^TEST damage frame=[0-9]+ weapon=GiantBatPlowAttack nugget=0 .*victim=[0-9]+\(GondorFighter\) base=100\.00 scalar=1\.000 amount=100\.00 ' "$log" >/dev/null || return 1
