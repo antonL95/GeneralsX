@@ -347,6 +347,7 @@ public:
 	Int takeMapTreeBoxes(const Coord3D& position, Int capacity);
 	Int getMapTreeBoxes(const Coord3D& position) const;
 	Bool isMapTreeToppled(const Coord3D& position) const;
+	Bool getMapTreeFallDirection(const Coord3D& position, Coord2D& direction) const;
 	void toppleMapTree(const Coord3D& position, const Coord3D& harvesterPos);
 	std::uint64_t harvestMapTrees(const Coord3D& origin, Real radius, const FXList* fx);
 	void paintRetailTaint(const Coord3D& position, Real radius, ObjectID owner);
@@ -364,6 +365,7 @@ protected:
 
 	void xferMapTrees(Xfer* xfer);
 	void xferToppledMapTrees(Xfer* xfer);
+	void xferMapTreeFallDirections(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 	void xferRetailTaint(Xfer* xfer);
 	Bool hasImportedRiverUpdates() const;
@@ -406,7 +408,9 @@ protected:
 		Bool grabbable = FALSE;
 		Bool harvestable = FALSE;
 		Bool doTopple = FALSE;
+		Coord2D fallDirection = {0.0f, 0.0f};
 	};
+	static void fellMapTreeAwayFrom(MapTree& tree, const Coord3D& source);
 	void populateMapTreeMetadata();
 	size_t findBestMapTreeIndex(const Coord3D& origin, Real requestedRadius, Real maxDist2DSquared,
 		Bool onlyUpright, Bool grabbableOnly, Bool requireClub, const SpecialPowerObjectFilter* filter) const;

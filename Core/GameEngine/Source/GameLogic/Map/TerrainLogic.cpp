@@ -3214,7 +3214,7 @@ void TerrainLogic::notifyObjectMoved(Object* unit)
 			continue;
 		if (!ThePartitionManager->geomCollidesWithGeom(&pos, geom, angle, &tree.position, treeGeom, 0.0f))
 			continue;
-		tree.toppled = TRUE;
+		fellMapTreeAwayFrom(tree, pos);
 		if (TheTerrainVisual)
 			TheTerrainVisual->fellMapTree(tree.position, pos);
 	}
@@ -3390,13 +3390,35 @@ Bool TerrainLogic::isMapTreeToppled(const Coord3D& position) const
 	return tree && tree->toppled;
 }
 
+Bool TerrainLogic::getMapTreeFallDirection(const Coord3D& position, Coord2D& direction) const
+{
+	const MapTree* tree = findMapTree(position);
+	if (!tree || !tree->toppled || (tree->fallDirection.x == 0.0f && tree->fallDirection.y == 0.0f))
+		return FALSE;
+	direction = tree->fallDirection;
+	return TRUE;
+}
+
+void TerrainLogic::fellMapTreeAwayFrom(MapTree& tree, const Coord3D& source)
+{
+	tree.toppled = TRUE;
+	tree.fallDirection.x = tree.position.x - source.x;
+	tree.fallDirection.y = tree.position.y - source.y;
+	const Real length = std::sqrt(tree.fallDirection.x * tree.fallDirection.x + tree.fallDirection.y * tree.fallDirection.y);
+	if (length > 0.0f)
+	{
+		tree.fallDirection.x /= length;
+		tree.fallDirection.y /= length;
+	}
+}
+
 void TerrainLogic::toppleMapTree(const Coord3D& position, const Coord3D& harvesterPos)
 {
 	for (auto& tree : m_mapTrees)
 	{
 		if (tree.toppled || !(tree.position == position))
 			continue;
-		tree.toppled = TRUE;
+		fellMapTreeAwayFrom(tree, harvesterPos);
 		if (TheTerrainVisual)
 			TheTerrainVisual->fellMapTree(tree.position, harvesterPos);
 		return;
@@ -3595,6 +3617,13 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 				tree.toppled = FALSE;
 		}
 	};
+	const RetailSaveBlocks::Block<Xfer> treeFallDirections{
+		"toppled-tree-directions", [this](Xfer* block) { xferMapTreeFallDirections(block); }, [this]
+		{
+			for (auto& tree : m_mapTrees)
+				tree.fallDirection = {0.0f, 0.0f};
+		}
+	};
 	const RetailSaveBlocks::Block<Xfer> targetedTrees{
 		"targeted-tree-power-groups", [this](Xfer* block)
 		{
@@ -3619,6 +3648,7 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 			taint,
 			toppledTrees,
 			targetedTrees,
+			treeFallDirections,
 			{"river-water", [this](Xfer* block) { xferImportedRiverState(block); }, []
 				{
 					for (PolygonTrigger* river = PolygonTrigger::getFirstPolygonTrigger(); river; river = river->getNext())
@@ -3629,7 +3659,8 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 	}
 	else
 	{
-		RetailSaveBlocks::transferSection(xfer, loading, present, {fire, taint, toppledTrees, targetedTrees});
+		RetailSaveBlocks::transferSection(xfer, loading, present,
+			{fire, taint, toppledTrees, targetedTrees, treeFallDirections});
 	}
 }
 
@@ -3743,6 +3774,15 @@ void TerrainLogic::xferToppledMapTrees(Xfer* xfer)
 {
 	for (auto& tree : m_mapTrees)
 		xfer->xferBool(&tree.toppled);
+}
+
+void TerrainLogic::xferMapTreeFallDirections(Xfer* xfer)
+{
+	for (auto& tree : m_mapTrees)
+	{
+		xfer->xferReal(&tree.fallDirection.x);
+		xfer->xferReal(&tree.fallDirection.y);
+	}
 }
 
 void TerrainLogic::restoreLegacyMapTrees(const std::vector<Coord3D>& deletedTrees)

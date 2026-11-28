@@ -11,6 +11,8 @@
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/RetailWorldUI.h"
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
@@ -21,6 +23,11 @@
 
 namespace
 {
+constexpr Real TOPPLED_APPROACH_MIN = 0.5f;
+constexpr Real TOPPLED_APPROACH_MAX = 5.0f;
+constexpr Real TOPPLED_APPROACH_SHRINK = 0.5f;
+constexpr Int TOPPLED_APPROACH_ATTEMPTS = 5;
+
 Real distanceSquared(const Coord3D& first, const Coord3D& second)
 {
 	const Real x = first.x - second.x;
@@ -59,6 +66,23 @@ void WorkerAIUpdateModuleData::addRetailHarvestFields(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(fields);
+}
+
+Coord3D WorkerAIUpdate::retailHarvestApproach(Object* worker, const LocomotorSet& locomotors, const Coord3D& tree)
+{
+	Coord2D fall;
+	if (!TheTerrainLogic->getMapTreeFallDirection(tree, fall))
+		return tree;
+	Real scale = GameLogicRandomValueReal(TOPPLED_APPROACH_MIN, TOPPLED_APPROACH_MAX);
+	for (Int attempt = 0; attempt < TOPPLED_APPROACH_ATTEMPTS; ++attempt, scale *= TOPPLED_APPROACH_SHRINK)
+	{
+		Coord3D candidate = tree;
+		candidate.x += fall.x * scale;
+		candidate.y += fall.y * scale;
+		if (TheAI->pathfinder()->adjustDestination(worker, locomotors, &candidate))
+			return candidate;
+	}
+	return tree;
 }
 
 void WorkerAIUpdate::startRetailHarvest(const Coord3D* location)
@@ -149,7 +173,8 @@ Bool WorkerAIUpdate::updateRetailHarvest()
 					data->m_warehouseScanDistance, m_failedHarvestTrees, m_harvestTree))
 			{
 				m_harvestState = HARVEST_APPROACH;
-				aiMoveToPosition(&m_harvestTree, CMD_FROM_AI);
+				const Coord3D approach = retailHarvestApproach(worker, getLocomotorSet(), m_harvestTree);
+				aiMoveToPosition(&approach, CMD_FROM_AI);
 				break;
 			}
 			else

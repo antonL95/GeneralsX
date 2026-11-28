@@ -137,6 +137,7 @@ public:
 	virtual DozerAIInterface* getDozerAIInterface() override {return this;}
 	virtual const DozerAIInterface* getDozerAIInterface() const override {return this;}
 	void startRetailHarvest(const Coord3D* location);
+	static Coord3D retailHarvestApproach(Object* worker, const LocomotorSet& locomotors, const Coord3D& tree);
 
 	virtual SupplyTruckAIInterface* getSupplyTruckAIInterface() override {return this;}
 	virtual const SupplyTruckAIInterface* getSupplyTruckAIInterface() const override {return this;}
