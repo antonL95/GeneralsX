@@ -6,7 +6,7 @@
 240 fg-reform-probe Player_1 FountainGuardReformHorde 0
 269 fg-reform-probe Player_1 FountainGuardReformHorde 0
 270 select Player_1 FountainGuardReformHorde 0
-271 move Player_1 FountainGuardReformHorde 0 - 3550 1250
+271 move Player_1 FountainGuardReformHorde 0 - 3550 750
 271 fg-reform-probe Player_1 FountainGuardReformHorde 0
 272 fg-reform-probe Player_1 FountainGuardReformHorde 0
 273 fg-reform-probe Player_1 FountainGuardReformHorde 0
