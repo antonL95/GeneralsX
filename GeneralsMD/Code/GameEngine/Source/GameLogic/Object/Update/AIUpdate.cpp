@@ -6346,6 +6346,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferBool(&m_emotionFearAction);
 		}, [this] {
 			m_emotionFearAction = FALSE;
+		} },
+		{ "goal-path-index", [this](Xfer* x) {
+			x->xferInt(&m_nextGoalPathIndex);
+		}, [this] {
+			m_nextGoalPathIndex = -1;
 		} }
 	});
 }
