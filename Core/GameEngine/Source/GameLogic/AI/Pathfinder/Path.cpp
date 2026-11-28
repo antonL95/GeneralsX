@@ -24,6 +24,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/Path.h"
@@ -48,6 +49,15 @@ m_cpopValid(FALSE)
 	m_cpopOut.layer = LAYER_GROUND;
 	m_cpopOut.wallScaleTargetLayer = LAYER_INVALID;
 	m_cpopOut.posOnPath.zero();
+}
+
+namespace
+{
+Bool isFormationMemberRoute(const Object* obj)
+{
+	const HordeContain* horde = HordeContain::get(obj->getContainedBy());
+	return horde && horde->getMemberSlot(obj->getID()) >= 0 && obj->getAI()->getAIStateType() == AI_MOVE_TO;
+}
 }
 
 Path::~Path()
@@ -452,7 +462,8 @@ void Path::optimize( const Object *obj, LocomotorSurfaceTypeMask acceptableSurfa
 		}
 	}
 
-	if (obj && obj->getAI() && obj->getPhysics() && m_path && m_path->getNextOptimized())
+	if (obj && obj->getAI() && obj->getPhysics() && m_path && m_path->getNextOptimized() &&
+		!isFormationMemberRoute(obj))
 	{
 		const AIUpdateInterface* ai = obj->getAI();
 		const Locomotor* locomotor = ai->getCurLocomotor();
