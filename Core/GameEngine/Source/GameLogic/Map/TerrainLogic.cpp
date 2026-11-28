@@ -72,6 +72,7 @@
 
 #include "WWMath/plane.h"
 #include "WWMath/tri.h"
+#include "WWMath/wwmath.h"
 
 
 // GLOBALS ////////////////////////////////////////////////////////////////////////////////////////
@@ -3404,7 +3405,7 @@ void TerrainLogic::fellMapTreeAwayFrom(MapTree& tree, const Coord3D& source)
 	tree.toppled = TRUE;
 	tree.fallDirection.x = tree.position.x - source.x;
 	tree.fallDirection.y = tree.position.y - source.y;
-	const Real length = std::sqrt(tree.fallDirection.x * tree.fallDirection.x + tree.fallDirection.y * tree.fallDirection.y);
+	const Real length = WWMath::Sqrt(tree.fallDirection.x * tree.fallDirection.x + tree.fallDirection.y * tree.fallDirection.y);
 	if (length > 0.0f)
 	{
 		tree.fallDirection.x /= length;

@@ -4,7 +4,6 @@
 
 #if !RTS_GENERALS
 
-#include <cmath>
 #include <cstdio>
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -56,7 +55,7 @@ void handleTreeApproach(const RetailTestCommands::Context& ctx)
 	const Real dx = approach.x - tree.x;
 	const Real dy = approach.y - tree.y;
 	std::fprintf(stderr, "TEST tree-approach point frame=%u moved=%d near=%d\n", ctx.frame, dx != 0.0f || dy != 0.0f,
-		std::sqrt(dx * dx + dy * dy) <= APPROACH_LIMIT);
+		dx * dx + dy * dy <= APPROACH_LIMIT * APPROACH_LIMIT);
 }
 }
 
