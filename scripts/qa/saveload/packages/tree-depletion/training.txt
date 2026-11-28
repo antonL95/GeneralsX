@@ -194,7 +194,9 @@
 790 tree-depletion-state PlyrCreeps - 0 5 1813 44
 790 tree-depletion-state PlyrCreeps - 0 6 1824 41
 790 tree-depletion-state PlyrCreeps - 0 7 1890 39
+292 create PlyrCreeps TreeDepletionCommandCenter 0 100,100,0
 300 tree-depletion-devastate PlyrCreeps TreeDepletionDevastator 0 - 1850 45
+308 destroy PlyrCreeps TreeDepletionCommandCenter 0
 15 create PlyrCreeps TreeLothlorienBase08 0 1850,350,0
 15 create PlyrCreeps ElvenWoodTreeSeed 0 1850,500,0
 260 tree-depletion-selectable PlyrCreeps TreeLothlorienBase08 0
