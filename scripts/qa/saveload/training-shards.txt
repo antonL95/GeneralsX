@@ -153,7 +153,7 @@
 1 timed-upgrade-removal
 1 timed-special-ability-end
 1 patrol-goal-path
-1 spellbook-power-limit
+3 spellbook-power-limit
 4 spirit-of-zigur
 4 gwanthaur-abilities
 4 harad-hero-abilities
@@ -244,3 +244,6 @@
 4 weather-buttons
 4 weather-rain
 4 weather-winter
+3 giant-bat
+3 hc0016-turn
+3 transport-fade-default
