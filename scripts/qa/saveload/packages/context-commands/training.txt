@@ -1,6 +1,6 @@
 10 create Player_1 ContextTreeGrabber 0 425,2037,0
-10 create Player_1 MordorFighterHorde 0 1800,1200,0
-10 create PlyrCivilian ContextCaptureTargetA 0 1855,1255,0
+10 create Player_1 MordorFighterHorde 0 1800,950,0
+10 create PlyrCivilian ContextCaptureTargetA 0 1855,1005,0
 10 create Player_1 GuldurGreatSpider 0 2600,1200,0
 10 create PlyrCivilian ContextCaptureTargetB 0 2655,1255,0
 10 create Player_1 ArbiterofZigurHorde 0 1800,2800,0
