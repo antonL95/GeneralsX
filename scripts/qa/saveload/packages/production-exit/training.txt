@@ -4,7 +4,7 @@
 200 create Player_1 RivendellDunedainGathering 2 800,2800,0
 200 create Player_1 RivendellDormitory 0 2800,2200,0
 200 create Player_1 RivendellBreeLandEncampment 0 3300,2200,0
-200 create Player_1 GondorKnightHorde 0 1200,3100,0
+200 create Player_1 GondorKnightHorde 0 350,3200,0
 200 create Player_1 GondorStable 0 3700,1500,0
 201 cash Player_1 - 0 100000
 210 rally Player_1 ShireShirriffsQuarters 0 - 2050 2450
@@ -20,7 +20,7 @@
 216 production-exit-queue Player_1 RivendellDunedainGathering 2 ArnorRangerHorde
 217 production-exit-queue Player_1 GondorStable 0 GondorPinnathGelinRiderHorde
 250 production-exit-cavalry Player_1 GondorKnightHorde 0
-260 move Player_1 GondorKnightHorde 0 - 1600 3100
+260 move Player_1 GondorKnightHorde 0 - 750 3200
 500 production-exit-cavalry Player_1 GondorKnightHorde 0
 1273 production-exit-anchor Player_1 ArnorRangerHorde 2
 1274 destroy Player_1 RivendellDunedainGathering 2
