@@ -1,9 +1,9 @@
-170 create Player_1 GuardRetaliateRangedAlly 0 650,1680,0
-170 create PlyrCreeps GuardRetaliateRangedBait 0 870,1680,180
-190 create Player_1 GuardRetaliateRanged 0 650,1650,0
+170 create Player_1 GuardRetaliateRangedAlly 0 350,855,0
+170 create PlyrCreeps GuardRetaliateRangedBait 0 570,855,180
+190 create Player_1 GuardRetaliateRanged 0 350,825,0
 244 guard-retaliate-probe Player_1 GuardRetaliateRanged 0
 245 guard-retaliate-probe Player_1 GuardRetaliateRanged 0
-255 guard-retaliate-relocate PlyrCreeps GuardRetaliateRangedBait 0 1400,1650
+255 guard-retaliate-relocate PlyrCreeps GuardRetaliateRangedBait 0 1100,825
 265 guard-retaliate-probe Player_1 GuardRetaliateRanged 0
 270 destroy Player_1 GuardRetaliateRanged 0
 270 destroy Player_1 GuardRetaliateRangedAlly 0
