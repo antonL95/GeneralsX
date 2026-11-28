@@ -261,6 +261,13 @@ done
 diag=${PKGS1_DIAGNOSTICS:-"$save_frame,$((save_frame + 1))"}
 {
     printf '%s\n' "$diag" | tr ',' '\n' | awk -v end="$end" '/^[0-9]+$/ && $1 <= end {print $1, "snapshot-crc - - 0"; print $1, "logall - - 0"}'
+    if [ "$fixture_mode" = training ]; then
+        { printf '%s\n' "$diag" | tr ',' '\n'; seq 10 10 "$end"; } |
+            awk -v end="$end" -v objects="${PKGS1_COMMAND_POINT_OBJECTS:-}" '
+                /^[0-9]+$/ && $1 <= end && !seen[$1]++ {
+                    print $1, "cp-cap Player_1 - 0" (objects != "" && $1 % 50 == 0 ? " objects" : "")
+                }'
+    fi
     seq "${PKGS1_CRC_START_FRAME:-$save_frame}" "$end" | awk '{ print $1, "xpcrc - - 0" }'
     printf '%s quit - - 0\n' "$end"
 } >> "$out/commands.txt"
@@ -392,6 +399,27 @@ run continue start -file "$map"
 expect continue "TEST frame $end: quit"
 run resume resume -loadsave parity.sav
 expect resume "TEST frame $end: quit"
+
+command_points_over=0
+if [ "$fixture_mode" = training ]; then
+    for phase in continue resume; do
+        awk -v phase="$phase" -v tag="$shard_tag" '
+            /^TEST command-points frame=[0-9]+ player=Player_1 used=-?[0-9]+ total=-?[0-9]+ maximum=-?[0-9]+$/ {
+                ++checked
+                split($3, f, "="); split($5, u, "="); split($6, t, "="); split($7, m, "=")
+                if (u[2] + 0 > t[2] + 0 || u[2] + 0 > m[2] + 0) {
+                    printf "Player_1 command points over cap%s: used=%s total=%s maximum=%s frame=%s (%s)\n", tag, u[2], t[2], m[2], f[2], phase
+                    over = 1
+                }
+            }
+            END {
+                if (!checked) { printf "No Player_1 command point samples in %s\n", phase; exit 1 }
+                exit over
+            }
+        ' "$out/$phase.log" >&2 || command_points_over=1
+    done
+fi
+
 check_packages continue
 
 for phase in continue resume; do
@@ -409,3 +437,4 @@ paste "$out/continue.crc" "$out/resume.crc" | awk '
     $1 != $3 || $2 != $4 { if (!different++) print "First mismatch", $0 }
     END { print "Compared " NR " frames. Differences " different + 0; exit (different > 0) }
 '
+[ "$command_points_over" = 0 ]
