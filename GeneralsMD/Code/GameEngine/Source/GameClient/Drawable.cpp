@@ -94,6 +94,7 @@
 #include "GameClient/GameText.h"
 
 #include "WW3D2/ww3d.h"
+#include "WWMath/quat.h"
 
 #define VERY_TRANSPARENT_MATERIAL_PASS_OPACITY (0.001f)
 #define MATERIAL_PASS_OPACITY_FADE_SCALAR (0.8f)
@@ -2964,6 +2965,8 @@ void Drawable::draw()
 			}
 		}
 	}
+	if (!movement.duration)
+		applyRetailMotionSmoothing(transformMtx);
 	if (RetailFileLayers::enabled())
 		applyRetailPassengerTransform(transformMtx);
 	if (!isInstanceIdentity())
@@ -4486,7 +4489,10 @@ DrawableID Drawable::getID() const
 void Drawable::friend_bindToObject( Object *obj )
 {
 	if (m_object != obj)
+	{
 		m_retailPositionInterpolation.duration = 0;
+		m_retailMotionHistory.valid = FALSE;
+	}
 	m_object = obj;
 	if (getObject())
 	{
@@ -4655,6 +4661,90 @@ void Drawable::interpolateRetailPosition(const Coord3D& previous, const Coord3D&
 		now,
 		duration,
 	};
+}
+
+static Vector3 retailCatmullRom(const Vector3& p0, const Vector3& p1, const Vector3& p2, const Vector3& p3, Real t)
+{
+	const Real t2 = t * t;
+	const Real t3 = t2 * t;
+	Vector3 result;
+	for (Int axis = 0; axis < 3; ++axis)
+	{
+		result[axis] = 0.5f * (2.0f * p1[axis] + (p2[axis] - p0[axis]) * t +
+			(2.0f * p0[axis] - 5.0f * p1[axis] + 4.0f * p2[axis] - p3[axis]) * t2 +
+			(3.0f * p1[axis] - p0[axis] - 3.0f * p2[axis] + p3[axis]) * t3);
+	}
+	return result;
+}
+
+static Bool sameRotation(const Matrix3D& a, const Matrix3D& b)
+{
+	for (Int row = 0; row < 3; ++row)
+		for (Int column = 0; column < 3; ++column)
+			if (a[row][column] != b[row][column])
+				return FALSE;
+	return TRUE;
+}
+
+static Matrix3D interpolateRetailTransform(const Matrix3D& from, const Matrix3D& to, Real t)
+{
+	if (sameRotation(from, to))
+		return to;
+	const Real scale = Vector3(from[2][0], from[2][1], from[2][2]).Length();
+	Matrix3D unscaledFrom = from;
+	Matrix3D unscaledTo = to;
+	const Bool scaled = scale > 0.0f && fabs(scale - 1.0f) > 0.0001f;
+	if (scaled)
+	{
+		const Real inverse = 1.0f / scale;
+		for (Int row = 0; row < 3; ++row)
+			for (Int column = 0; column < 3; ++column)
+			{
+				unscaledFrom[row][column] *= inverse;
+				unscaledTo[row][column] *= inverse;
+			}
+	}
+	Quaternion rotation;
+	Slerp(rotation, Build_Quaternion(unscaledFrom), Build_Quaternion(unscaledTo), t);
+	Matrix3D result(true);
+	Build_Matrix3D(rotation, result);
+	if (scaled)
+		for (Int row = 0; row < 3; ++row)
+			for (Int column = 0; column < 3; ++column)
+				result[row][column] *= scale;
+	return result;
+}
+
+void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
+{
+	auto& history = m_retailMotionHistory;
+	const Matrix3D& logicTransform = *getTransformMatrix();
+	const Vector3 logicPosition = logicTransform.Get_Translation();
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (!history.valid || (frame != history.frame && frame != history.frame + 1))
+	{
+		history = {logicPosition, logicPosition, logicPosition, logicTransform, logicTransform, frame, TRUE};
+		return;
+	}
+	if (frame != history.frame)
+	{
+		history.earlier = history.previous;
+		history.previous = history.current;
+		history.current = logicPosition;
+		history.previousTransform = history.currentTransform;
+		history.currentTransform = logicTransform;
+		history.frame = frame;
+	}
+	if (history.previous == history.current && history.earlier == history.current &&
+		sameRotation(history.previousTransform, history.currentTransform))
+		return;
+
+	const Real t = TheFramePacer->getLogicFramePhase();
+	const Vector3 ahead = history.current + (history.current - history.previous);
+	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, ahead, t);
+	const Matrix3D rotation = interpolateRetailTransform(history.previousTransform, history.currentTransform, t);
+	transform = rotation;
+	transform.Set_Translation(position);
 }
 
 static void applyPassengerBone(const Object& carrier, const AsciiString& bone, Bool forceOrientation, Matrix3D& transform)
