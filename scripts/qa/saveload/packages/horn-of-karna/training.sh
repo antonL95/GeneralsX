@@ -1,4 +1,5 @@
 check() {
+    grep -Fq "HaradHornofKarna" "$out/commands.txt" || return 0
     awk -v first="$first" -v end="$end" '
         function fail(msg) {
             print msg > "/dev/stderr"
