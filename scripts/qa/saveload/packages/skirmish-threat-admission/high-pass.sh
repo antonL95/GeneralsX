@@ -17,5 +17,15 @@ check() {
             }
         fi
     done
+    if covers 330; then
+        grep "^TEST skirmish-threat-scan frame=3[23]0 " "$log" | awk -F"total=" '
+            NF == 2 { value[++n] = $2 + 0 }
+            END { exit !(n == 3 && value[1] == value[2] && value[3] > value[1]) }
+        ' || {
+            printf "Expected the shared scan to keep its first point within a retail frame and rescan later (%s)\n" "$phase" >&2
+            grep "^TEST skirmish-threat-scan " "$log" >&2
+            return 1
+        }
+    fi
     printf 'PASS threat admission admits the weak target and holds the strong one (%s)\n' "$phase"
 }
