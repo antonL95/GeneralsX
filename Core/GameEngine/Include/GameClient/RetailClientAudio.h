@@ -98,4 +98,11 @@ private:
 
 void animate(const Drawable& drawable, const char* clip, Real before, Real current,
 	Int frameCount, Bool first, Bool backwards, Bool loops);
+
+void parseAnimationSoundSettings(INI* ini);
+void resetAnimationCulling();
+void stepAnimationCulling(const Coord3D& microphone);
+void cullAnimationEntries(const Drawable& drawable);
+void forgetAnimationEntries(DrawableID drawable);
+std::size_t parkedAnimationEntries(DrawableID drawable);
 }

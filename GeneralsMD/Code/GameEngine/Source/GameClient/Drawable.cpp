@@ -560,6 +560,8 @@ Drawable::~Drawable()
 {
 	Int i;
 
+	RetailClientAudio::forgetAnimationEntries(getID());
+
 	if( m_constructDisplayString )
 		TheDisplayStringManager->freeDisplayString( m_constructDisplayString );
 	m_constructDisplayString = nullptr;

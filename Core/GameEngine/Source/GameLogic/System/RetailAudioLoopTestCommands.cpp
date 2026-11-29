@@ -12,6 +12,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/RetailClientAudio.h"
 #include "GameClient/RetailLargeGroupAudio.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
@@ -73,6 +74,46 @@ void traceAudioPicks(const char* name)
 	}
 }
 
+void traceAnimationCulling(Drawable& drawable)
+{
+	const Coord3D previous = *TheAudio->getListenerPosition();
+	const Coord3D origin = *drawable.getPosition();
+	const Coord3D orientation{0.0f, 1.0f, 0.0f};
+	const auto step = [&](Real x, Real z)
+	{
+		const Coord3D microphone{origin.x + x, origin.y, origin.z + z};
+		TheAudio->setListenerPosition(&microphone, &orientation);
+		RetailClientAudio::stepAnimationCulling(microphone);
+	};
+	const auto report = [&](const char* phase)
+	{
+		std::fprintf(stderr, "AUDIO CULL %s parked=%zu\n", phase,
+			RetailClientAudio::parkedAnimationEntries(drawable.getID()));
+	};
+	RetailClientAudio::resetAnimationCulling();
+	step(5000.0f, 0.0f);
+	RetailClientAudio::cullAnimationEntries(drawable);
+	report("far");
+	step(5060.0f, 0.0f);
+	report("moved60");
+	step(5062.0f, 0.0f);
+	report("moved62");
+	RetailClientAudio::resetAnimationCulling();
+	step(0.0f, 5000.0f);
+	RetailClientAudio::cullAnimationEntries(drawable);
+	report("above");
+	RetailClientAudio::resetAnimationCulling();
+	step(0.0f, 0.0f);
+	RetailClientAudio::cullAnimationEntries(drawable);
+	report("near");
+	drawable.setDrawableHidden(TRUE);
+	RetailClientAudio::cullAnimationEntries(drawable);
+	report("hidden");
+	drawable.setDrawableHidden(FALSE);
+	RetailClientAudio::resetAnimationCulling();
+	TheAudio->setListenerPosition(&previous, &orientation);
+}
+
 void handleAudioLoop(const RetailTestCommands::Context& ctx)
 {
 	const std::string_view cmd = ctx.action.substr(sizeof("audio-loop-") - 1);
@@ -91,6 +132,13 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 		const Coord3D* listener = TheAudio->getListenerPosition();
 		std::fprintf(stderr, "AUDIO LISTENER frame=%u camera=%.1f,%.1f,%.1f lookat=%.1f,%.1f,%.1f listener=%.1f,%.1f,%.1f\n",
 			ctx.frame, camera.x, camera.y, camera.z, lookAt.x, lookAt.y, lookAt.z, listener->x, listener->y, listener->z);
+		return;
+	}
+	if (cmd == "anim-dirty")
+	{
+		Object* unit = ctx.requireObject(true);
+		if (unit && unit->getDrawable() && TheAudio)
+			traceAnimationCulling(*unit->getDrawable());
 		return;
 	}
 	if (cmd == "picks")

@@ -48,6 +48,18 @@ struct ChargeCooldown
 std::map<AsciiString, CrowdResponse> crowdResponses;
 std::map<ObjectID, ChargeCooldown> chargeCooldowns;
 
+Real minMicrophoneDistanceToDirty = 0.0f;
+std::set<std::pair<DrawableID, std::size_t>> parkedEntries;
+Coord3D parkedReference{0.0f, 0.0f, 0.0f};
+
+Real distanceSquared(const Coord3D& a, const Coord3D& b)
+{
+	const Real x = a.x - b.x;
+	const Real y = a.y - b.y;
+	const Real z = a.z - b.z;
+	return x * x + y * y + z * z;
+}
+
 void parseCrowdSound(INI* ini, void* instance, void*, const void* field)
 {
 	const char* sound = ini->getNextToken();
@@ -362,6 +374,60 @@ void trace(const char* action, ObjectID owner, const AsciiString& sound)
 			TheGameLogic->getFrame(), static_cast<UnsignedInt>(owner), sound.str());
 }
 
+void parseAnimationSoundSettings(INI* ini)
+{
+	static const FieldParse fields[] = {
+		{"MinMicrophoneDistanceToDirty", INI::parseReal, nullptr, 0},
+		{nullptr, nullptr, nullptr, 0}
+	};
+	if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES)
+		throw INI_INVALID_DATA;
+	ini->initFromINI(&minMicrophoneDistanceToDirty, fields);
+}
+
+void resetAnimationCulling()
+{
+	parkedEntries.clear();
+}
+
+void stepAnimationCulling(const Coord3D& microphone)
+{
+	if (!parkedEntries.empty() &&
+		distanceSquared(microphone, parkedReference) > minMicrophoneDistanceToDirty * minMicrophoneDistanceToDirty)
+		parkedEntries.clear();
+	if (parkedEntries.empty())
+		parkedReference = microphone;
+}
+
+void cullAnimationEntries(const Drawable& drawable)
+{
+	if (!TheAudio)
+		return;
+	const Coord3D& microphone = *TheAudio->getListenerPosition();
+	const auto& entries = drawable.getTemplate()->getRotWKObjectData().clientBehaviors;
+	for (std::size_t index = 0; index < entries.size(); ++index)
+	{
+		const auto& audio = entries[index].audio;
+		if (!audio || audio->cues.empty())
+			continue;
+		const Real range = audio->animationRange;
+		if (drawable.isDrawableEffectivelyHidden() ||
+			(range > 0.0f && distanceSquared(*drawable.getPosition(), microphone) > range * range))
+			parkedEntries.emplace(drawable.getID(), index);
+	}
+}
+
+void forgetAnimationEntries(DrawableID drawable)
+{
+	parkedEntries.erase(parkedEntries.lower_bound({drawable, 0}),
+		parkedEntries.lower_bound({static_cast<DrawableID>(drawable + 1), 0}));
+}
+
+std::size_t parkedAnimationEntries(DrawableID drawable)
+{
+	return std::ranges::count(parkedEntries, drawable, &std::pair<DrawableID, std::size_t>::first);
+}
+
 void loadCrowdResponses()
 {
 	crowdResponses.clear();
@@ -541,23 +607,18 @@ void animate(const Drawable& drawable, const char* clip, Real before, Real curre
 	Int frameCount, Bool first, Bool backwards, Bool loops)
 {
 	const Object* object = drawable.getObject();
-	if (!object || !TheAudio || (!first && before == current))
+	if (!object || !TheAudio)
 		return;
-	const Coord3D* listener = TheAudio->getListenerPosition();
-	const Coord3D* position = drawable.getPosition();
+	cullAnimationEntries(drawable);
+	if (!first && before == current)
+		return;
 	const auto& flags = drawable.getModelConditionFlags();
-	for (const auto& entry : drawable.getTemplate()->getRotWKObjectData().clientBehaviors)
+	const auto& entries = drawable.getTemplate()->getRotWKObjectData().clientBehaviors;
+	for (std::size_t index = 0; index < entries.size(); ++index)
 	{
-		if (!entry.audio || entry.audio->cues.empty())
+		const auto& entry = entries[index];
+		if (!entry.audio || entry.audio->cues.empty() || parkedEntries.contains({drawable.getID(), index}))
 			continue;
-		const Real range = entry.audio->animationRange;
-		if (range > 0.0f && listener)
-		{
-			const Real x = position->x - listener->x;
-			const Real y = position->y - listener->y;
-			if (x * x + y * y > range * range)
-				continue;
-		}
 		for (const auto& cue : entry.audio->cues)
 		{
 			if (!cue.condition.matches(flags))

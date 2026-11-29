@@ -35,6 +35,7 @@
 #include "Common/INI.h"
 #include "GameLogic/FormationAssistant.h"
 #include "GameClient/RetailEva.h"
+#include "GameClient/RetailClientAudio.h"
 #include "GameClient/RetailLargeGroupAudio.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameClient/Snow.h"
@@ -575,6 +576,8 @@ static INIBlockParse findBlockParse(const char* token)
 			return RetailEva::parseSettings;
 		if (strcmp(token, "ScoredKillEvaAnnouncer") == 0)
 			return RetailEva::parseScoredKillAnnouncer;
+		if (strcmp(token, "AnimationSoundClientBehaviorGlobalSetting") == 0)
+			return RetailClientAudio::parseAnimationSoundSettings;
 		if (strcmp(token, "LargeGroupAudioMap") == 0)
 			return RetailLargeGroupAudio::parseMap;
 		if (stricmp(token, "Multisound") == 0)

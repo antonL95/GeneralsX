@@ -371,6 +371,7 @@ void AudioManager::reset()
 {
 	m_scriptAudio->reset();
 	RetailClientAudio::resetCrowdVoiceCooldowns();
+	RetailClientAudio::resetAnimationCulling();
 	m_multiAudioHandles.clear();
 	// clear out any adjusted volumes we might have set.
 	m_adjustedVolumes.clear();
@@ -484,6 +485,7 @@ void AudioManager::update()
 	Coord3D lookTo;
 	placeMicrophone(m_audioSettings->m_microphone, cameraPos, cameraPivot, TRUE, m_listenerOrientation, microphonePos, lookTo);
 	setListenerPosition( &microphonePos, &lookTo );
+	RetailClientAudio::stepAnimationCulling(microphonePos);
 
 
 	//Now determine if we would like to boost the volume based on the camera being close to the microphone!
