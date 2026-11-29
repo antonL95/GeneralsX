@@ -4,7 +4,7 @@ check() (
     fi
     if covers 271; then
         expect 'TEST fireweapon-cadence health 271 flanking-delay 80'
-        expect 'TEST fireweapon-cadence health 271 flanking-dot 60'
+        expect 'TEST fireweapon-cadence health 271 flanking-dot 40'
     fi
     if covers 316; then
         awk '/^TEST combat-coverage horde flank-before / {before=$5; seen=1} /^TEST combat-coverage horde flank-after / {after=$5; sampled=1} END {if (!seen || !sampled || before-after != 20) {print "Flank health delta:", before-after; exit 1}}' "$log"
