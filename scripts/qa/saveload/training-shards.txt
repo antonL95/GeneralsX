@@ -253,3 +253,7 @@
 5 spellbook-payloads-2
 5 spellbook-mordor
 4 exit-handoff
+5 spellbook-guldur
+5 spellbook-elves
+3 script-volume-override
+3 script-fade-freeze
