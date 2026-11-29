@@ -17,7 +17,7 @@ check() {
     census 400 RohanPeasant "$none" || return 1
     census 400 GuldurWraith 'count=3 contained=0 timed=3 rank=1 health=3000' || return 1
     census 400 MordorBalrog 'count=1 contained=0 timed=1 rank=10 health=5800' || return 1
-    census 400 WildGiantBatInterface 'count=1 contained=0 timed=0 rank=1 health=1500' || return 1
+    census 400 SummonRulesBat 'count=1 contained=0 timed=0 rank=1 health=1500' || return 1
     census 400 SpellBookDragonStrikeDragon 'count=1 contained=0 timed=0 rank=1 health=30000' || return 1
     census 1200 SpellBookDragonStrikeDragon "$none" || return 1
     if covers 1200; then
