@@ -191,6 +191,17 @@ int playerSide(lua_State* state)
 	return 1;
 }
 
+int capturingPlayerSide(lua_State* state)
+{
+	const Object* flag = getObject(state, 1);
+	const auto* player = flag ? getPlayer(TheGameLogic->findObjectByID(flag->getRetailCaptorID())) : nullptr;
+	if (player)
+		lua_pushstring(state, player->getSide().str());
+	else
+		lua_pushnil(state);
+	return 1;
+}
+
 enum class Recipients { Enemies, Allies, Units };
 
 template<Recipients recipients>
@@ -434,7 +445,7 @@ void bindLogicLua(LuaState& state)
 		{ "ObjectDescription", objectDescription },
 		{ "ObjectPlaySound", playSound },
 		{ "ObjectPlayerSide", playerSide },
-		{ "ObjectCapturingObjectPlayerSide", playerSide },
+		{ "ObjectCapturingObjectPlayerSide", capturingPlayerSide },
 		{ "ObjectBroadcastEventToEnemies", broadcast<Recipients::Enemies> },
 		{ "ObjectBroadcastEventToAllies", broadcast<Recipients::Allies> },
 		{ "ObjectBroadcastEventToUnits", broadcast<Recipients::Units> },

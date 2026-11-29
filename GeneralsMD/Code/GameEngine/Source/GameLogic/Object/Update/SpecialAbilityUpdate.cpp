@@ -689,6 +689,8 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
 		getSpecialAbilityUpdateModuleData()->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING)
 	{
 		Object* flag = TheGameLogic->findObjectByID(m_targetID);
+		if (flag && flag->isKindOf(KINDOF_CAPTUREFLAG) && flag->getRetailCaptorID() == getObject()->getID())
+			flag->setRetailCaptorID(INVALID_ID);
 		if (flag && flag->isKindOf(KINDOF_CAPTUREFLAG) && flag->getDrawable() &&
 			flag->getDrawable()->getModelConditionFlags().test(MODELCONDITION_START_CAPTURE))
 		{
@@ -1158,6 +1160,7 @@ void SpecialAbilityUpdate::startPreparation()
 			if (target && RetailFileLayers::enabled() && target->isKindOf(KINDOF_CAPTUREFLAG))
 			{
 				target->clearAndSetModelConditionState(MODELCONDITION_CANCEL_CAPTURE, MODELCONDITION_START_CAPTURE);
+				target->setRetailCaptorID(getObject()->getID());
 			}
       if (target)
       {
@@ -1660,6 +1663,7 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 			const Bool retailFlag = RetailFileLayers::enabled() && target->isKindOf(KINDOF_CAPTUREFLAG);
 			if (retailFlag)
 			{
+				target->setRetailCaptorID(INVALID_ID);
 				Real nearestDistance = 0.0f;
 				Object* linked = findLinkedBuilding(target, nearestDistance);
 				if (!linked)

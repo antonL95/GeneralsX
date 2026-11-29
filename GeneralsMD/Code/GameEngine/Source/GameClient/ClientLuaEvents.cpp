@@ -6,14 +6,12 @@
 #include "Common/File.h"
 #include "Common/FileSystem.h"
 #include "Common/Player.h"
-#include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LuaEventTables.h"
 #include "GameLogic/Module/AIUpdate.h"
-#include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Object.h"
 
 #include <cstdio>
@@ -44,17 +42,9 @@ std::string readScriptData(const char* path)
 
 const Player* capturingPlayer(const Object& object)
 {
-	if (!TheGameLogic || !object.getLogicModelConditions().test(MODELCONDITION_START_CAPTURE))
+	if (!TheGameLogic)
 		return nullptr;
-
-	const Object* captor = nullptr;
-	for (const Object* candidate = TheGameLogic->getFirstObject(); candidate; candidate = candidate->getNextObject())
-	{
-		const auto* ability = candidate->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
-		if (ability && ability->getCaptureTargetID() == object.getID() &&
-			(!captor || candidate->getID() < captor->getID()))
-			captor = candidate;
-	}
+	const Object* captor = TheGameLogic->findObjectByID(object.getRetailCaptorID());
 	return captor ? captor->getControllingPlayer() : nullptr;
 }
 

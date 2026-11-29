@@ -422,6 +422,8 @@ public:
 	Real getRetailThreatValue() const;
 	UnsignedInt getRetailLastOnceConversionFrame() const { return m_retailLastOnceConversionFrame; }
 	void setRetailLastOnceConversionFrame(UnsignedInt frame) { m_retailLastOnceConversionFrame = frame; }
+	ObjectID getRetailCaptorID() const { return m_retailCaptorID; }
+	void setRetailCaptorID(ObjectID captor) { m_retailCaptorID = captor; }
 	void recordRetailThreatUpgrade(Int cost, Bool objectUpgrade);
 
   void setLayer( PathfindLayerEnum layer );
@@ -826,6 +828,7 @@ private:
 	Real m_retailThreatBaseOverride = 0.0f;
 	Real m_retailThreatUpgradeCost = 0.0f;
 	UnsignedInt m_retailLastOnceConversionFrame = 0;
+	ObjectID m_retailCaptorID = INVALID_ID;
 	TemporarilyDefectUpdate* m_temporaryDefection = nullptr;
 	void setDominationState(const DominationState& state);
 	const ThingTemplate* m_mountedHeroIdentity = nullptr;

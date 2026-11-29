@@ -5525,6 +5525,7 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		(!emotion || !emotion->hasPromotionEmotions()) &&
 		m_retailThreatValidThrough == 0 && m_retailThreatBaseOverride == 0.0f && m_retailThreatUpgradeCost == 0.0f &&
 		m_retailLastOnceConversionFrame == 0 &&
+		m_retailCaptorID == INVALID_ID &&
 		(!m_rotwkPowerState || m_rotwkPowerState->reinvisibilityFrame == 0) &&
 		m_disabledTillFrame[DISABLED_USER_PARALYZED] == NEVER && m_disabledTillFrame[DISABLED_USER_FROZEN] == NEVER)
 	{
@@ -5604,6 +5605,9 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		{"once-conversion-frame", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_retailLastOnceConversionFrame);
 		}, [this] { m_retailLastOnceConversionFrame = 0; }},
+		{"capture-captor", [this](Xfer* x) {
+			x->xferObjectID(&m_retailCaptorID);
+		}, [this] { m_retailCaptorID = INVALID_ID; }},
 	});
 }
 
