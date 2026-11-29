@@ -19,8 +19,14 @@ check() {
         expect 'FORTRESS order 401 MirkwoodCitadel Command_PurchaseUpgradeMirkwoodFortressGarrison Upgrade_MirkwoodFortressGarrison available=1 frames=900'
     fi
 
-    awk -v phase="$phase" -v first="$first" -v end="$end" '
+    continued=$(awk '$1 == "SPAWN_ANGLE" && $2 >= 1295 && $4 && !seen[$3]++ { printf "%s %s %s ", $3, $2, $7 }' "$out/continue.log")
+    awk -v phase="$phase" -v first="$first" -v end="$end" -v continued="$continued" '
         BEGIN {
+            fields = split(continued, field, " ")
+            for (i = 1; i + 2 <= fields; i += 3) {
+                continued_birth[field[i]] = field[i + 1]
+                continued_identity[field[i]] = field[i + 2]
+            }
             mordor = "MordorFortressCitadel"
             slots[mordor] = 1
             slots["MirkwoodCitadel"] = 8
@@ -85,8 +91,13 @@ check() {
                     fail("missing observations", end, name)
                 if (phase == "continue" && (baseline[name] != 1 || birth[name] < order[name] + 900 || end - birth[name] < 90))
                     fail("expected spawn after research and at least 90 idle frames", birth[name], name)
-                if (phase == "resume" && birth[name] != first)
-                    fail("payload missing on first resumed frame", first, name)
+                if (phase == "resume") {
+                    expected = continued_birth[name] > first ? continued_birth[name] : first
+                    if (!continued_birth[name] || birth[name] != expected)
+                        fail(expected == first ? "payload missing on first resumed frame" : "replayed payload did not spawn on the continued frame", expected, name)
+                    if (identity[name] != continued_identity[name])
+                        fail("payload identity differs from the continued run", birth[name], name)
+                }
             }
             if (!flight_turns || !flew)
                 fail("expected idle circling", end, mordor)
