@@ -74,9 +74,21 @@ enum class RiderReformPhase
 	Settled,
 };
 
+constexpr Real RETAIL_LOGIC_STEP_FRAMES = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
+
+Bool isRiderTurningFirst(const Object& member, Real heading)
+{
+	const AIUpdateInterface* ai = member.getAI();
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	if (!locomotor)
+		return FALSE;
+	const BodyDamageType damage = member.getBodyModule()->getDamageState();
+	return locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(damage, &member) &&
+		fabs(stdAngleDiff(heading, member.getOrientation())) > 0.5f * locomotor->getMaxTurnRate(damage) * RETAIL_LOGIC_STEP_FRAMES;
+}
+
 RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real slotError)
 {
-	constexpr Real RETAIL_LOGIC_STEP_FRAMES = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
 	constexpr Real RETAIL_ARRIVAL_SPEED_FRACTION = 0.2f;
 	constexpr Real RETAIL_ARRIVAL_FACING = PI / 18.0f;
 	const AIUpdateInterface* ai = member.getAI();
@@ -86,8 +98,7 @@ RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real sl
 	const BodyDamageType damage = member.getBodyModule()->getDamageState();
 	const Real maxSpeed = locomotor->getMaxSpeedForCondition(damage, &member);
 	const Real facingError = fabs(stdAngleDiff(heading, member.getOrientation()));
-	const Real halfTurnStep = 0.5f * locomotor->getMaxTurnRate(damage) * RETAIL_LOGIC_STEP_FRAMES;
-	if (locomotor->getRetailScalarSpeed() <= 0.25f * maxSpeed && facingError > halfTurnStep)
+	if (isRiderTurningFirst(member, heading))
 		return RiderReformPhase::Turn;
 	const Real accelerationStep = locomotor->getMaxAcceleration(damage) * RETAIL_LOGIC_STEP_FRAMES * RETAIL_LOGIC_STEP_FRAMES;
 	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed * RETAIL_LOGIC_STEP_FRAMES);
@@ -2203,6 +2214,14 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		goal.facing = heading;
 		goal.speed = FAST_AS_POSSIBLE;
 		goal.distance = goal.error;
+		return TRUE;
+	}
+	if (cavalryAI && isRiderTurningFirst(*member, goal.facing))
+	{
+		goal.turnInPlace = TRUE;
+		goal.position = position;
+		goal.speed = 0.0f;
+		goal.distance = 0.0f;
 		return TRUE;
 	}
 	if (!goal.hordeMoving)
