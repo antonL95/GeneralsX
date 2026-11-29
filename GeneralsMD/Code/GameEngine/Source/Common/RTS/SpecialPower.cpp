@@ -497,7 +497,7 @@ Bool SpecialPowerTemplate::isUnlockedFor(const Player* player, ScienceType exclu
 		(data->m_requiredSciences.empty() || std::any_of(data->m_requiredSciences.begin(), data->m_requiredSciences.end(), owns));
 }
 
-Bool SpecialPowerStore::canUseSpecialPower( Object *obj, const SpecialPowerTemplate *specialPowerTemplate )
+Bool SpecialPowerStore::canUseSpecialPower( Object *obj, const SpecialPowerTemplate *specialPowerTemplate, UnsignedInt commandOptions )
 {
 
 	// sanity
@@ -514,7 +514,7 @@ Bool SpecialPowerStore::canUseSpecialPower( Object *obj, const SpecialPowerTempl
 		if (CreateAHeroSystem::selectedPowerRank(obj, button) > obj->getExperienceTracker()->getRank())
 			return FALSE;
 		if (button && (!button->isMountStateAllowed(obj) ||
-			(RetailFileLayers::enabled() && (!button->isRetailButtonUsable() || !button->isModelConditionAllowed(obj) || !button->isValidContainerForCommand(obj)))))
+			(RetailFileLayers::enabled() && ((!BitIsSet(commandOptions, COMMAND_OPTION_INTERNAL_AUTO) && !button->isRetailButtonUsable()) || !button->isModelConditionAllowed(obj) || !button->isValidContainerForCommand(obj)))))
 			return FALSE;
 	}
 

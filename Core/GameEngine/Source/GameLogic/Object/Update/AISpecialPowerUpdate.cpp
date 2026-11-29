@@ -1066,11 +1066,12 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		(BitIsSet(button->getOptions(), NEED_UPGRADE) && !HeroRoster::buttonUpgradesMet(button, player, source)))
 		return checkAgain;
 	const auto* module = source->getSpecialPowerModule(power);
+	const UnsignedInt castOptions = button->isRetailPassive() ? button->getOptions() | COMMAND_OPTION_INTERNAL_AUTO : button->getOptions();
 	const Bool targetAreaSummon = policy == "AI_SPECIAL_POWER_TARGETAOE_SUMMON";
 	if (module && targetAreaSummon)
 		orderSummonTowardVictim(*source, *module);
-	if (!module || !module->isReady() || !module->isRetailCastAllowed(button->getOptions()) ||
-		!TheSpecialPowerStore->canUseSpecialPower(source, power))
+	if (!module || !module->isReady() || !module->isRetailCastAllowed(castOptions) ||
+		!TheSpecialPowerStore->canUseSpecialPower(source, power, castOptions))
 		return checkAgain;
 
 	if (weaponToggle || policy == "AI_SPECIAL_POWER_TOGGLE_MOUNTED")
@@ -1322,7 +1323,7 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		reveal || captureCreep || selfBuff || selfDebuff || goblinPoison || enemyTypeKiller))
 		return checkAgain;
 
-	const UnsignedInt options = button->getOptions();
+	const UnsignedInt options = castOptions;
 	const Bool objectTarget = (options & COMMAND_OPTION_NEED_OBJECT_TARGET) != 0;
 	const Bool positionTarget = (options & NEED_TARGET_POS) != 0;
 	const Object* victim = nullptr;
@@ -1347,7 +1348,10 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	if (!objectTarget && !positionTarget && (always ||
 		(selfDebuff && source->getAI() && source->getAI()->isAttacking())))
 	{
-		if (button->isValidToUseOn(source, nullptr, nullptr, CMD_FROM_AI) &&
+		const Bool usable = button->isRetailPassive()
+			? TheActionManager->canDoSpecialPower(source, power, CMD_FROM_AI, options, FALSE)
+			: button->isValidToUseOn(source, nullptr, nullptr, CMD_FROM_AI);
+		if (usable &&
 			AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 			source->doSpecialPower(power, options);
 		return checkAgain;

@@ -208,7 +208,7 @@ public:
 	const SpecialPowerTemplate *getSpecialPowerTemplateByIndex( UnsignedInt index ); // for WorldBuilder
 
 	/// does the object (and therefore the player) meet all the requirements to use this power
-	Bool canUseSpecialPower( Object *obj, const SpecialPowerTemplate *specialPowerTemplate );
+	Bool canUseSpecialPower( Object *obj, const SpecialPowerTemplate *specialPowerTemplate, UnsignedInt commandOptions = 0 );
 
 	Int getNumSpecialPowers(); // for WorldBuilder
 

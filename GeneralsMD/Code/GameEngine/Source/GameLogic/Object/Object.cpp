@@ -6917,7 +6917,7 @@ void Object::doSpecialPower( const SpecialPowerTemplate *specialPowerTemplate, U
 	if (!fromScript && isDisabled())
 		return;
 
-	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate) == FALSE)
+	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate, commandOptions) == FALSE)
 		return;
 
 	// get the module and execute
@@ -6937,7 +6937,7 @@ void Object::doSpecialPowerAtObject( const SpecialPowerTemplate *specialPowerTem
 	if (!fromScript && isDisabled())
 		return;
 
-	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate) == FALSE)
+	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate, commandOptions) == FALSE)
 		return;
 
 	// get the module and execute
@@ -6957,7 +6957,7 @@ void Object::doSpecialPowerAtLocation( const SpecialPowerTemplate *specialPowerT
 	if (!fromScript && isDisabled())
 		return;
 
-	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate) == FALSE)
+	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate, commandOptions) == FALSE)
 		return;
 
 	// get the module and execute
@@ -6977,7 +6977,7 @@ void Object::doSpecialPowerUsingWaypoints( const SpecialPowerTemplate *specialPo
 	if (!fromScript && isDisabled())
 		return;
 
-	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate) == FALSE)
+	if (!forced && !fromScript && TheSpecialPowerStore->canUseSpecialPower(this, specialPowerTemplate, commandOptions) == FALSE)
 		return;
 
 	// get the module and execute
