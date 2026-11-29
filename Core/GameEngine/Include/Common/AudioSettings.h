@@ -32,6 +32,7 @@
 #include "Common/RetailScriptAudio.h"
 
 #include <array>
+#include <limits>
 
 enum { MAX_HW_PROVIDERS = 4 };
 
@@ -114,4 +115,31 @@ struct AudioSettings
 	Real m_zoomFadeDistanceForMaxEffect = 0.0f;
 	Real m_zoomFadeZeroEffectEdgeLength = 0.0f;
 	Real m_zoomFadeFullEffectEdgeLength = 0.0f;
+
+	struct MicrophonePlacement
+	{
+		Real preferredFractionCameraToGround = std::numeric_limits<Real>::quiet_NaN();
+		Real minDistanceToCamera = std::numeric_limits<Real>::quiet_NaN();
+		Real maxDistanceToCamera = std::numeric_limits<Real>::quiet_NaN();
+		Real pullTowardsTerrainLookAtPoint = std::numeric_limits<Real>::quiet_NaN();
+	};
+	struct LivingWorldView
+	{
+		MicrophonePlacement microphone;
+		Real zoomMinDistance = std::numeric_limits<Real>::quiet_NaN();
+		Real zoomMaxDistance = std::numeric_limits<Real>::quiet_NaN();
+		Real zoomSoundVolumePercentageAmount = std::numeric_limits<Real>::quiet_NaN();
+		Real zoomFadeDistanceForMaxEffect = std::numeric_limits<Real>::quiet_NaN();
+		Real zoomFadeZeroEffectEdgeLength = std::numeric_limits<Real>::quiet_NaN();
+		Real zoomFadeFullEffectEdgeLength = std::numeric_limits<Real>::quiet_NaN();
+	};
+	MicrophonePlacement m_microphone;
+	LivingWorldView m_livingWorld;
+
+	Int m_automaticSubtitleDurationMS = 8000;
+	Int m_automaticSubtitleWindowWidth = 320;
+	Int m_automaticSubtitleLines = 8;
+	RGBAColorInt m_automaticSubtitleWindowColor = {};
+	RGBAColorInt m_automaticSubtitleTextColor = {};
+	Real m_positionDeltaForReverbRecheck = 10.0f;
 };

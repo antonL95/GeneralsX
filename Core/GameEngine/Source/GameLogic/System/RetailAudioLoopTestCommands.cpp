@@ -13,6 +13,7 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/RetailLargeGroupAudio.h"
+#include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 
@@ -79,6 +80,17 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 	{
 		if (TheAudio && TheFileSystem)
 			traceAudioRequestFiles(ctx.argument);
+		return;
+	}
+	if (cmd == "listener")
+	{
+		if (!TheAudio || !TheTacticalView)
+			return;
+		const Coord3D camera = TheTacticalView->get3DCameraPosition();
+		const Coord3D& lookAt = TheTacticalView->getPosition();
+		const Coord3D* listener = TheAudio->getListenerPosition();
+		std::fprintf(stderr, "AUDIO LISTENER frame=%u camera=%.1f,%.1f,%.1f lookat=%.1f,%.1f,%.1f listener=%.1f,%.1f,%.1f\n",
+			ctx.frame, camera.x, camera.y, camera.z, lookAt.x, lookAt.y, lookAt.z, listener->x, listener->y, listener->z);
 		return;
 	}
 	if (cmd == "picks")

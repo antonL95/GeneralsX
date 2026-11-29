@@ -75,6 +75,7 @@
 #include "GameLogic/TerrainLogic.h"
 
 #include "WWMath/matrix3d.h"
+#include <cmath>
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -198,6 +199,40 @@ static const FieldParse audioSettingsFieldParseTable[] =
 	{ "ZoomFadeDistanceForMaxEffect", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeDistanceForMaxEffect) },
 	{ "ZoomFadeZeroEffectEdgeLength", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeZeroEffectEdgeLength) },
 	{ "ZoomFadeFullEffectEdgeLength", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeFullEffectEdgeLength) },
+	{ "MicrophonePreferredFractionCameraToGround", INI::parsePercentToReal, nullptr,
+		offsetof(AudioSettings, m_microphone) + offsetof(AudioSettings::MicrophonePlacement, preferredFractionCameraToGround) },
+	{ "MicrophoneMinDistanceToCamera", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_microphone) + offsetof(AudioSettings::MicrophonePlacement, minDistanceToCamera) },
+	{ "MicrophoneMaxDistanceToCamera", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_microphone) + offsetof(AudioSettings::MicrophonePlacement, maxDistanceToCamera) },
+	{ "MicrophonePullTowardsTerrainLookAtPointPercent", INI::parsePercentToReal, nullptr,
+		offsetof(AudioSettings, m_microphone) + offsetof(AudioSettings::MicrophonePlacement, pullTowardsTerrainLookAtPoint) },
+	{ "LivingWorldMicrophonePreferredFractionCameraToGround", INI::parsePercentToReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, microphone) + offsetof(AudioSettings::MicrophonePlacement, preferredFractionCameraToGround) },
+	{ "LivingWorldMicrophoneMinDistanceToCamera", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, microphone) + offsetof(AudioSettings::MicrophonePlacement, minDistanceToCamera) },
+	{ "LivingWorldMicrophoneMaxDistanceToCamera", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, microphone) + offsetof(AudioSettings::MicrophonePlacement, maxDistanceToCamera) },
+	{ "LivingWorldMicrophonePullTowardsTerrainLookAtPointPercent", INI::parsePercentToReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, microphone) + offsetof(AudioSettings::MicrophonePlacement, pullTowardsTerrainLookAtPoint) },
+	{ "LivingWorldZoomMinDistance", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomMinDistance) },
+	{ "LivingWorldZoomMaxDistance", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomMaxDistance) },
+	{ "LivingWorldZoomSoundVolumePercentageAmount", INI::parsePercentToReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomSoundVolumePercentageAmount) },
+	{ "LivingWorldZoomFadeDistanceForMaxEffect", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomFadeDistanceForMaxEffect) },
+	{ "LivingWorldZoomFadeZeroEffectEdgeLength", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomFadeZeroEffectEdgeLength) },
+	{ "LivingWorldZoomFadeFullEffectEdgeLength", INI::parseReal, nullptr,
+		offsetof(AudioSettings, m_livingWorld) + offsetof(AudioSettings::LivingWorldView, zoomFadeFullEffectEdgeLength) },
+	{ "AutomaticSubtitleDurationMS", INI::parseInt, nullptr, offsetof(AudioSettings, m_automaticSubtitleDurationMS) },
+	{ "AutomaticSubtitleWindowWidth", INI::parseInt, nullptr, offsetof(AudioSettings, m_automaticSubtitleWindowWidth) },
+	{ "AutomaticSubtitleLines", INI::parseInt, nullptr, offsetof(AudioSettings, m_automaticSubtitleLines) },
+	{ "AutomaticSubtitleWindowColor", INI::parseRGBAColorInt, nullptr, offsetof(AudioSettings, m_automaticSubtitleWindowColor) },
+	{ "AutomaticSubtitleTextColor", INI::parseRGBAColorInt, nullptr, offsetof(AudioSettings, m_automaticSubtitleTextColor) },
+	{ "PositionDeltaForReverbRecheck", INI::parseReal, nullptr, offsetof(AudioSettings, m_positionDeltaForReverbRecheck) },
 
 	{ nullptr, nullptr, nullptr, 0 }
 };
@@ -370,6 +405,50 @@ std::vector<AudioHandle> AudioManager::startMultiAudioChildren(const AudioEventR
 	return handles;
 }
 
+static Bool microphonePlacementAuthored(const AudioSettings::MicrophonePlacement& placement)
+{
+	return std::isfinite(placement.preferredFractionCameraToGround) && std::isfinite(placement.minDistanceToCamera)
+		&& std::isfinite(placement.maxDistanceToCamera) && std::isfinite(placement.pullTowardsTerrainLookAtPoint);
+}
+
+static void placeMicrophone(const AudioSettings::MicrophonePlacement& placement, const Coord3D& cameraPos,
+	const Coord3D& lookAt, Bool lookAtValid, const Coord3D& previousOrientation, Coord3D& microphonePos, Coord3D& orientation)
+{
+	const Real dx = cameraPos.x - lookAt.x;
+	const Real dy = cameraPos.y - lookAt.y;
+	const Real dz = cameraPos.z - lookAt.z;
+	const Real distanceSq = dx * dx + dy * dy + dz * dz;
+	Real scale = 1.0f;
+	if (microphonePlacementAuthored(placement) && distanceSq > 0.0f)
+	{
+		const Real fraction = placement.preferredFractionCameraToGround;
+		const Real minDistance = placement.minDistanceToCamera;
+		const Real maxDistance = placement.maxDistanceToCamera;
+		const Real preferredSq = fraction * fraction * distanceSq;
+		if (preferredSq >= maxDistance * maxDistance)
+			scale = maxDistance / sqrtf(distanceSq);
+		else if (distanceSq <= minDistance * minDistance)
+			scale = 1.0f;
+		else if (preferredSq <= minDistance * minDistance)
+			scale = minDistance / sqrtf(distanceSq);
+		else
+			scale = fraction;
+	}
+	microphonePos.set(cameraPos.x - dx * scale, cameraPos.y - dy * scale, cameraPos.z - dz * scale);
+	if (lookAtValid && microphonePlacementAuthored(placement))
+	{
+		const Real pull = placement.pullTowardsTerrainLookAtPoint;
+		microphonePos.x += (lookAt.x - microphonePos.x) * pull;
+		microphonePos.y += (lookAt.y - microphonePos.y) * pull;
+	}
+	orientation = previousOrientation;
+	if (dx != 0.0f || dy != 0.0f)
+	{
+		orientation.set(-dx, -dy, 0.0f);
+		orientation.normalize();
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 void AudioManager::update()
 {
@@ -398,52 +477,10 @@ void AudioManager::update()
 	if (!TheTacticalView)
 		return;
 	Coord3D cameraPivot = TheTacticalView->getPosition();
-	Real angle = TheTacticalView->getAngle();
-	Matrix3D rot = Matrix3D::Identity;
-	rot.Rotate_Z( angle );
-	Vector3 forward( 0, 1, 0 );
-	rot.mulVector3( forward );
-
-	const Real desiredHeightRel = m_audioSettings->m_microphoneDesiredHeightAboveTerrain;
-	const Real desiredHeightAbs = desiredHeightRel + cameraPivot.z;
-	const Real maxPercentage = m_audioSettings->m_microphoneMaxPercentageBetweenGroundAndCamera;
-
-	Coord3D lookTo;
-	lookTo.set(forward.X, forward.Y, forward.Z);
-
-	//Kris: At this point, the microphone is calculated to be at the ground position where the camera is looking at.
-	//Instead we want to move the microphone towards the camera. Hopefully, it'll be a desired altitude, but if it
-	//gets too close to the camera (or even past it), that would be undesirable. Therefore, we have a backup method
-	//of making sure we only go a certain percentage towards the camera or the desired height, whichever occurs first.
 	Coord3D cameraPos = TheTacticalView->get3DCameraPosition();
-	Coord3D groundToCameraVector;
-	groundToCameraVector.set( cameraPos );
-	groundToCameraVector.sub( cameraPivot );
-	Real bestScaleFactor;
-
-	if( cameraPos.z <= desiredHeightAbs || groundToCameraVector.z <= 0.0f )
-	{
-		//Use the percentage calculation!
-		bestScaleFactor = maxPercentage;
-	}
-	else
-	{
-		//Calculate the stopping position of the groundToCameraVector when we force z to be m_microphoneDesiredHeightAboveTerrain
-		Real zScale = desiredHeightRel / groundToCameraVector.z;
-
-		//Use the smallest of the two scale calculations
-		bestScaleFactor = MIN( maxPercentage, zScale );
-	}
-
-	//Now apply the best scalar to the ground-to-camera vector.
-	groundToCameraVector.scale( bestScaleFactor );
-
-	//Set the microphone to be the ground position adjusted for terrain plus the vector we just calculated.
 	Coord3D microphonePos;
-	microphonePos.set( cameraPivot );
-	microphonePos.add( groundToCameraVector );
-
-	//Viola! A properly placed microphone.
+	Coord3D lookTo;
+	placeMicrophone(m_audioSettings->m_microphone, cameraPos, cameraPivot, TRUE, m_listenerOrientation, microphonePos, lookTo);
 	setListenerPosition( &microphonePos, &lookTo );
 
 
