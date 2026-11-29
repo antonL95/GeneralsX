@@ -4,6 +4,7 @@
 #if RTS_ZEROHOUR
 #include <cstdio>
 #include "Common/Team.h"
+#include "Common/ThingTemplate.h"
 #include "Common/INI.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceLevelStore.h"
@@ -399,6 +400,22 @@ void teamHealthProbe(const RetailTestCommands::Context& ctx)
 	deleteInstance(team);
 	std::fprintf(stderr, "TEST map-unit-ops health frame=%u partial=%d match=%d reject=%d member-excluded=%d\n",
 		ctx.frame, partial, match, reject, memberExcluded);
+}
+
+void teamHealthKindProbe(const RetailTestCommands::Context& ctx)
+{
+	Object* object = ctx.requireObject();
+	if (!object)
+		return;
+	Team* original = object->getTeam();
+	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	object->setTemporaryTeam(team);
+	const Bool full = teamHealthCondition(team, 2, 100);
+	const Bool empty = teamHealthCondition(team, 2, 0);
+	object->setTemporaryTeam(original);
+	deleteInstance(team);
+	std::fprintf(stderr, "TEST map-unit-ops health-kind frame=%u object=%s full=%d empty=%d\n",
+		ctx.frame, object->getTemplate()->getName().str(), full, empty);
 }
 
 Bool veteranCondition(const char* owner, const char* type, Int comparison, Int rank)
@@ -881,6 +898,7 @@ void registerRetailMapUnitOpsTestCommands()
 	registerAction("map-unit-ops-team-xp", teamExperienceProbe);
 	registerAction("map-unit-ops-horde-remove", removeHordeMember);
 	registerAction("map-unit-ops-health", teamHealthProbe);
+	registerAction("map-unit-ops-health-kind", teamHealthKindProbe);
 	registerAction("map-unit-ops-threat", threatProbe);
 	registerAction("map-unit-ops-named-path", namedAttackPathProbe);
 	registerAction("map-unit-ops-guard-area", guardAreaProbe);

@@ -3268,7 +3268,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			for (auto member = team->iterate_TeamMemberList(); !member.done(); member.advance())
 			{
 				const Object* unit = member.cur();
-				if (unit->isKindOf(KINDOF_INERT) || unit->isKindOf(KINDOF_IGNORED_IN_GUI) || unit->isKindOf(KINDOF_REBUILD_HOLE))
+				if (unit->isKindOf(KINDOF_INERT) || unit->isKindOf(KINDOF_IGNORED_IN_GUI))
 					continue;
 				if (unit->isKindOf(KINDOF_HORDE))
 				{
