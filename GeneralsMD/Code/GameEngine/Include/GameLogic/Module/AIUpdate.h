@@ -511,6 +511,8 @@ public:
 
 	Bool isWaitingForPath() const {return m_waitingForPath;}
 	Bool isAttackPath() const {return m_isAttackPath;} ///< True if we have a path to an attack location.
+	UnsignedInt getApproachWaitUntil() const { return m_approachWaitUntil; }
+	void setApproachWaitUntil(UnsignedInt frame) { m_approachWaitUntil = frame; }
 	void cancelPath(); ///< Called if we no longer need the path.
 	Path* getPath() { return m_path; }				///< return the agent's current path
 	const Path* getPath() const { return m_path; }				///< return the agent's current path
@@ -914,6 +916,7 @@ private:
 	Bool m_hasArrivalFacing = FALSE;
 	Bool m_orientingAfterMove = FALSE;
 	UnsignedInt m_weaponMovementHoldUntil = 0;
+	UnsignedInt m_approachWaitUntil = 0;
 	Bool m_fadedInPortal = FALSE;
 	UnsignedInt m_rampageUntil = 0;
 	UnsignedInt m_rampageEjectFrame = 0;

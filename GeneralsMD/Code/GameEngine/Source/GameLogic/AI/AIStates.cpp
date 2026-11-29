@@ -2574,6 +2574,55 @@ static Real meleeApproachThreshold(const TAiData* tuning)
 	return tuning->m_meleeApproachDistance + std::max(0.0f, tuning->m_meleeApproachTolerance);
 }
 
+static constexpr Real approachReachRadius = 150.0f;
+static constexpr UnsignedInt approachWaitFrames = 10 * LOGICFRAMES_PER_SECOND;
+
+static Bool isApproachTargetReachable(Object* source, const Weapon* weapon, const Coord3D& target)
+{
+	const Real radius = std::max(approachReachRadius, weapon ? weapon->getAttackRange(source) : 0.0f);
+	return TheAI->pathfinder()->isNearTargetReachable(source, source->getAI()->getLocomotorSet(), target, radius);
+}
+
+static Bool findStandBackPoint(Object* source, Coord3D& goal)
+{
+	if (source->getLayer() != LAYER_GROUND && source->getLayer() != LAYER_INVALID)
+		return TRUE;
+
+	const LocomotorSet& locomotors = source->getAI()->getLocomotorSet();
+	const Coord3D target = goal;
+	const Coord3D& from = *source->getPosition();
+	const Real dx = target.x - from.x;
+	const Real dy = target.y - from.y;
+	const Real length = WWMath::SqrtfOrigin(dx * dx + dy * dy);
+	if (!(length > 0.0f))
+		return FALSE;
+	constexpr Real searchStep = 20.0f;
+	const Real forwardX = dx / length;
+	const Real forwardY = dy / length;
+	const Int steps = static_cast<Int>(length / searchStep) - 1;
+	Coord3D point = target;
+	for (Int step = 0; step < steps; ++step)
+	{
+		point.x -= forwardX * searchStep;
+		point.y -= forwardY * searchStep;
+		if (!TheAI->pathfinder()->clientSafeQuickDoesPathExist(locomotors, &from, &point, source))
+			continue;
+		const Real standBack = TheAI->getAiData()->m_castleSiegeStandBackDistance +
+			source->getGeometryInfo().getBoundingCircleRadius();
+		point.x -= forwardX * standBack;
+		point.y -= forwardY * standBack;
+		const Real remainingX = target.x - point.x;
+		const Real remainingY = target.y - point.y;
+		if (WWMath::SqrtfOrigin(remainingX * remainingX + remainingY * remainingY) + searchStep > length)
+			return FALSE;
+		TheAI->pathfinder()->adjustDestination(source, locomotors, &point);
+		point.z = TheTerrainLogic->getLayerHeight(point.x, point.y, source->getLayer());
+		goal = point;
+		return TRUE;
+	}
+	return FALSE;
+}
+
 static void updateMeleeAttacking(Object* source, const Weapon* weapon, Bool inRange)
 {
 	if (!weapon || !weapon->getTemplate()->isMeleeWeapon())
@@ -2644,6 +2693,25 @@ Bool AIAttackApproachTargetState::computePath()
 		if (canPursue(source, weapon, victim))
 		{
 			return false;  // break out, and do the pursuit state.
+		}
+		if (source->isKindOf(KINDOF_ATTACK_NEEDS_LINE_OF_SIGHT) && ai->isDoingGroundMovement())
+		{
+			Coord3D center;
+			victim->getGeometryInfo().getCenterPosition(*victim->getPosition(), center);
+			if (!isApproachTargetReachable(source, weapon, center))
+			{
+				if (!findStandBackPoint(source, center))
+				{
+					ai->setApproachWaitUntil(TheGameLogic->getFrame() + approachWaitFrames);
+					return true;
+				}
+				m_goalPosition = center;
+				setAdjustsDestination(false);
+				ai->requestPath(&m_goalPosition, TRUE);
+				m_waitingForPath = true;
+				m_stopIfInRange = true;
+				return true;
+			}
 		}
 		setAdjustsDestination(true);
 		const TAiData* tuning = TheAI->getAiData();
@@ -2776,6 +2844,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 	//CRCDEBUG_LOG(("AIAttackApproachTargetState::onEnter() - object %d", getMachineOwner()->getID()));
 	Object* source = getMachineOwner();
 	AIUpdateInterface* ai = source->getAI();
+	ai->setApproachWaitUntil(0);
 	if (source->isKindOf(KINDOF_PROJECTILE))
 	{
 		if (ai->getCurLocomotor())
@@ -2952,6 +3021,8 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 				return STATE_SUCCESS;
 			}
 		}
+		if (const UnsignedInt waitUntil = ai->getApproachWaitUntil(); waitUntil != 0)
+			return TheGameLogic->getFrame() > waitUntil ? STATE_FAILURE : STATE_CONTINUE;
 		const Bool onMeleeStagingPath = weapon && weapon->getTemplate()->isMeleeWeapon() &&
 			!ai->isAttackPath() &&
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);

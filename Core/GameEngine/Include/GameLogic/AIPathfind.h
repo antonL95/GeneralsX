@@ -149,6 +149,7 @@ public:
 
 	Bool clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool canReachZoneThroughPortals(const LocomotorSet& locomotorSet, const Object* obj, const Coord3D* from, const Coord3D* to);
+	Bool isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius);
 	Bool clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet, const Coord3D* from, const Coord3D* to, const Object* obj = nullptr);
 	Bool quickDoesPathExistToObject( const Object *obj, const Coord3D *from, const Object *target );
 	Bool slowDoesPathExist( Object *obj, const Coord3D *from,
@@ -345,6 +346,7 @@ protected:
 	static Int lineBlockedByObstacleCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int tightenPathCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 	static Int attackBlockedByObstacleCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
+	static Int nearTargetReachableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
  	static Int examineCellsCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
  	static Int groundCellsCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
  	static Int moveAlliesDestinationCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);

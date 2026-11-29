@@ -8714,3 +8714,56 @@ void Pathfinder::loadPostProcess()
 	if (m_hasLoadedReservations)
 		m_zoneManager.setZoneUpdateFrame(m_savedZoneUpdateFrame);
 }
+
+struct NearTargetReachStruct
+{
+	const Object* obj;
+	const LocomotorSet* locomotorSet;
+	PathfindLayerEnum layer;
+	Bool isCrusher;
+	Bool beforeFirstUsableCell;
+	Bool reached;
+};
+
+Int Pathfinder::nearTargetReachableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
+{
+	NearTargetReachStruct* d = static_cast<NearTargetReachStruct*>(userData);
+	if (to == nullptr || !pathfinder->validMovementPosition(d->isCrusher, d->locomotorSet->getValidSurfaces(), to))
+		return d->beforeFirstUsableCell ? 0 : 1;
+	d->beforeFirstUsableCell = FALSE;
+	Coord3D cellCenter;
+	pathfinder->adjustCoordToCell(to_x, to_y, TRUE, cellCenter, d->layer);
+	if (!pathfinder->clientSafeQuickDoesPathExist(*d->locomotorSet, d->obj->getPosition(), &cellCenter, d->obj))
+		return 0;
+	d->reached = TRUE;
+	return 1;
+}
+
+Bool Pathfinder::isNearTargetReachable(const Object* obj, const LocomotorSet& locomotorSet, const Coord3D& target, Real radius)
+{
+	if (obj == nullptr || obj->getAI() == nullptr)
+		return FALSE;
+	const PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(&target);
+	for (Int i = -1; i <= 1; ++i)
+	{
+		for (Int j = -1; j <= 1; ++j)
+		{
+			if (i == 0 && j == 0)
+				continue;
+			Coord3D start = target;
+			start.x += i * radius;
+			start.y += j * radius;
+			NearTargetReachStruct info;
+			info.obj = obj;
+			info.locomotorSet = &locomotorSet;
+			info.layer = layer;
+			info.isCrusher = obj->getCrusherLevel() > 0;
+			info.beforeFirstUsableCell = TRUE;
+			info.reached = FALSE;
+			iterateCellsAlongLine(start, target, layer, nearTargetReachableCallback, &info);
+			if (info.reached)
+				return TRUE;
+		}
+	}
+	return FALSE;
+}

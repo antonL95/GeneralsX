@@ -66,7 +66,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/BodyModule.h"
-#include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -451,50 +450,6 @@ void AIUpdateInterface::setGoalPositionClipped(const Coord3D* in, CommandSourceT
 	}
 }
 
-static Bool findCastleStandBackPoint(Object* source, const Object* victim, const LocomotorSet& locomotors, Coord3D& goal)
-{
-	const Real distance = TheAI->getAiData()->m_castleSiegeStandBackDistance;
-	if (!(distance > 0.0f) || source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) ||
-		(victim->getLayer() != LAYER_WALL && !victim->testStatus(OBJECT_STATUS_INSIDE_CASTLE) &&
-			!CastleBehavior::findForMember(*victim)))
-		return FALSE;
-
-	goal = *victim->getPosition();
-	if (source->getLayer() != LAYER_GROUND && source->getLayer() != LAYER_INVALID)
-		return TRUE;
-
-	const Coord3D& from = *source->getPosition();
-	const Real dx = goal.x - from.x;
-	const Real dy = goal.y - from.y;
-	const Real length = WWMath::SqrtfOrigin(dx * dx + dy * dy);
-	if (!(length > 0.0f))
-		return FALSE;
-	constexpr Real searchStep = 20.0f;
-	const Real forwardX = dx / length;
-	const Real forwardY = dy / length;
-	const Int steps = static_cast<Int>(length / searchStep) - 1;
-	Coord3D point = goal;
-	for (Int step = 0; step < steps; ++step)
-	{
-		point.x -= forwardX * searchStep;
-		point.y -= forwardY * searchStep;
-		if (!TheAI->pathfinder()->clientSafeQuickDoesPathExist(locomotors, &from, &point, source))
-			continue;
-		const Real standBack = distance + source->getGeometryInfo().getBoundingCircleRadius();
-		point.x -= forwardX * standBack;
-		point.y -= forwardY * standBack;
-		const Real remainingX = goal.x - point.x;
-		const Real remainingY = goal.y - point.y;
-		if (WWMath::SqrtfOrigin(remainingX * remainingX + remainingY * remainingY) + searchStep > length)
-			return FALSE;
-		TheAI->pathfinder()->adjustDestination(source, locomotors, &point);
-		point.z = TheTerrainLogic->getLayerHeight(point.x, point.y, source->getLayer());
-		goal = point;
-		return TRUE;
-	}
-	return FALSE;
-}
-
 void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 {
 	if (!m_waitingForPath) {
@@ -553,24 +508,9 @@ void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 		//CRCDEBUG_LOG(("AIUpdateInterface::doPathfind() - m_isAttackPath = FALSE after computeAttackPath()"));
 		m_isAttackPath = FALSE;
 		if (victim) {
-			Object* source = getObject();
-			if (isDoingGroundMovement() &&
-				findCastleStandBackPoint(source, victim, m_locomotorSet, m_requestedDestination))
-			{
-				ignoreObstacle(nullptr);
-				m_isFinalGoal = TRUE;
-				if (m_requestedDestination.x == source->getPosition()->x && m_requestedDestination.y == source->getPosition()->y)
-				{
-					destroyPath();
-					return;
-				}
-			}
-			else
-			{
-				m_requestedDestination = *victim->getPosition();
-				TheAI->pathfinder()->adjustToPossibleDestination(source, getLocomotorSet(), &m_requestedDestination);
-				ignoreObstacle(victim);
-			}
+			m_requestedDestination = *victim->getPosition();
+			TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &m_requestedDestination);
+			ignoreObstacle(victim);
 		}
 	}
 	computePath(pathfinder, &m_requestedDestination);
@@ -6312,6 +6252,11 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{ "approach-wait", [this](Xfer* x) {
+			x->xferUnsignedInt(&m_approachWaitUntil);
+		}, [this] {
+			m_approachWaitUntil = 0;
+		} },
 		{ "guard-team", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_teamToGuard);
 		}, [this] {
