@@ -87,10 +87,11 @@ void sampleExitHandoff(const RetailTestCommands::Context& ctx)
 				continue;
 			const Coord3D slot = horde->getMemberPosition(member->getID(), FALSE);
 			const AIUpdateInterface* ai = member->getAI();
-			std::fprintf(stderr, "TEST exit-handoff %u %s %u state=%d slotdist=%.1f moved=%.1f\n",
+			std::fprintf(stderr, "TEST exit-handoff %u %s %u state=%d slotdist=%.1f moved=%.1f pos=%.1f,%.1f pending=%d\n",
 				ctx.frame, producer->getTemplate()->getName().str(), static_cast<unsigned>(member->getID()),
 				ai ? static_cast<int>(ai->getCurrentStateID()) : -1, planarDistance(*member->getPosition(), slot),
-				planarDistance(*anchor->getPosition(), *producer->getPosition()));
+				planarDistance(*anchor->getPosition(), *producer->getPosition()), member->getPosition()->x,
+				member->getPosition()->y, horde->isPendingMember(member->getID()) ? 1 : 0);
 		}
 	}
 }
