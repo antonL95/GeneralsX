@@ -8,6 +8,7 @@ import re
 WEATHER = {"Dwarves": (373, 1), "Elves": (282, 1), "Men": (236, 4), "Rohan": (300, 4)}
 WEATHER_FRAMES = 900
 MAHUD_FRAMES = 600
+WORKTREE = Path(__file__).resolve().parents[2].name
 ALLEGIANCE = """5 player Player_1 - 0 -
 6 sweep-setup Player_1 - 0 -
 48 objupgrade Player_1 WildSpellBook 0 Upgrade_WildFortressGoblinTownTrigger
@@ -45,7 +46,7 @@ def prepare(directory):
         if side == "Dwarves":
             commands.append(["69", "sweep-spell", "Player_1", "DwarvesSpellBook", "9002", "Command_SpellBookDeepDelving"])
             commands.append([str(end + 1), "combatini", "-", "-", "0",
-                             "/app/engine/GeneralsX-slot2/scripts/qa/unbound_passive_spell.ini"])
+                             f"/app/engine/{WORKTREE}/scripts/qa/unbound_passive_spell.ini"])
             commands.append([str(end + 2), "sweep-spell", "Player_1", "DwarvesSpellBook", "9003", "Command_SpellBookDeepDelving"])
         commands.append([str(end + 10), "quit", "-", "-", "0", "-"])
         path.write_text("".join(" ".join(cmd) + "\n" for cmd in sorted(commands, key=lambda cmd: int(cmd[0]))))
