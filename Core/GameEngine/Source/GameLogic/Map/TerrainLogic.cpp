@@ -997,6 +997,7 @@ void TerrainLogic::reset()
 	m_mapTrees.clear();
 	clearTreePowerGroups();
 	m_retailTaint.clear();
+	m_loadedAuthoredRampLayers.clear();
 	m_retailFire.reset();
 	m_mapTreesBeforeLegacyLoad.clear();
 	m_legacyMapTreesHaveLedger = FALSE;
@@ -1601,7 +1602,9 @@ void TerrainLogic::syncAuthoredRamps(Object* object)
 		info.bridgeWidth = ramp.width;
 		info.bridgeObjectID = object->getID();
 		Bridge* bridge = newInstance(Bridge)(info, i);
-		const PathfindLayerEnum layer = TheAI->pathfinder()->addAuthoredRamp(bridge);
+		const auto saved = m_loadedAuthoredRampLayers.find(std::make_pair(object->getID(), i));
+		const PathfindLayerEnum layer = TheAI->pathfinder()->addAuthoredRamp(bridge,
+			saved != m_loadedAuthoredRampLayers.end() ? saved->second : LAYER_INVALID);
 		if (layer == LAYER_INVALID)
 		{
 			deleteInstance(bridge);
@@ -3598,6 +3601,44 @@ void TerrainLogic::xferRetailTaint(Xfer* xfer)
 	}
 }
 
+void TerrainLogic::xferAuthoredRampLayers(Xfer* xfer)
+{
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_loadedAuthoredRampLayers.clear();
+		UnsignedInt count = 0;
+		xfer->xferUnsignedInt(&count);
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			ObjectID owner = INVALID_ID;
+			Int index = 0;
+			Int layer = LAYER_INVALID;
+			xfer->xferObjectID(&owner);
+			xfer->xferInt(&index);
+			xfer->xferInt(&layer);
+			if (index < 0 || index > 1 || layer <= LAYER_GROUND || layer >= LAYER_WALL ||
+				!m_loadedAuthoredRampLayers.emplace(std::make_pair(owner, index), static_cast<PathfindLayerEnum>(layer)).second)
+				throw SC_INVALID_DATA;
+		}
+		return;
+	}
+	std::map<std::pair<ObjectID, Int>, PathfindLayerEnum> layers;
+	for (Bridge* bridge = m_bridgeListHead; bridge; bridge = bridge->getNext())
+		if (bridge->getAuthoredRampIndex() >= 0)
+			layers.emplace(std::make_pair(bridge->peekBridgeInfo()->bridgeObjectID, bridge->getAuthoredRampIndex()), bridge->getLayer());
+	UnsignedInt count = static_cast<UnsignedInt>(layers.size());
+	xfer->xferUnsignedInt(&count);
+	for (auto [key, layer] : layers)
+	{
+		ObjectID owner = key.first;
+		Int index = key.second;
+		Int value = layer;
+		xfer->xferObjectID(&owner);
+		xfer->xferInt(&index);
+		xfer->xferInt(&value);
+	}
+}
+
 void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
@@ -3610,6 +3651,9 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 	};
 	const RetailSaveBlocks::Block<Xfer> taint{
 		"terrain-taint", [this](Xfer* block) { xferRetailTaint(block); }, [this] { m_retailTaint.clear(); }
+	};
+	const RetailSaveBlocks::Block<Xfer> rampLayers{
+		"authored-ramp-layers", [this](Xfer* block) { xferAuthoredRampLayers(block); }, [this] { m_loadedAuthoredRampLayers.clear(); }
 	};
 	const RetailSaveBlocks::Block<Xfer> toppledTrees{
 		"toppled-trees", [this](Xfer* block) { xferToppledMapTrees(block); }, [this]
@@ -3647,6 +3691,7 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 		RetailSaveBlocks::transferSection(xfer, loading, present, {
 			fire,
 			taint,
+			rampLayers,
 			toppledTrees,
 			targetedTrees,
 			treeFallDirections,
@@ -3661,7 +3706,7 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 	else
 	{
 		RetailSaveBlocks::transferSection(xfer, loading, present,
-			{fire, taint, toppledTrees, targetedTrees, treeFallDirections});
+			{fire, taint, rampLayers, toppledTrees, targetedTrees, treeFallDirections});
 	}
 }
 
@@ -3864,6 +3909,7 @@ void TerrainLogic::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void TerrainLogic::loadPostProcess()
 {
+	m_loadedAuthoredRampLayers.clear();
 	if (RetailFileLayers::enabled())
 	{
 		restoreLegacyMapTrees({});

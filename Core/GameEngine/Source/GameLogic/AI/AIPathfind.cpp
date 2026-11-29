@@ -509,29 +509,28 @@ PathfindLayerEnum Pathfinder::addBridge(Bridge *theBridge)
 	return LAYER_GROUND;
 }
 
-PathfindLayerEnum Pathfinder::addAuthoredRamp(Bridge* bridge)
+PathfindLayerEnum Pathfinder::addAuthoredRamp(Bridge* bridge, PathfindLayerEnum preferred)
 {
-	for (Int i = LAYER_GROUND + 1; i < LAYER_WALL; ++i)
+	Int i = preferred > LAYER_GROUND && preferred < LAYER_WALL && m_layers[preferred].isUnused() ? preferred : LAYER_GROUND + 1;
+	while (i < LAYER_WALL && !m_layers[i].isUnused())
+		++i;
+	if (i >= LAYER_WALL)
+		return LAYER_INVALID;
+	const auto layer = static_cast<PathfindLayerEnum>(i);
+	if (!m_layers[i].init(bridge, layer))
+		return LAYER_INVALID;
+	bridge->setLayer(layer);
+	if (m_map)
 	{
-		if (!m_layers[i].isUnused())
-			continue;
-		const auto layer = static_cast<PathfindLayerEnum>(i);
-		if (!m_layers[i].init(bridge, layer))
-			return LAYER_INVALID;
-		bridge->setLayer(layer);
-		if (m_map)
+		m_layers[i].allocateCells(&m_extent);
+		m_layers[i].classifyCells();
+		if (m_isMapReady && !(TheGameState && TheGameState->isInLoadGame()))
 		{
-			m_layers[i].allocateCells(&m_extent);
-			m_layers[i].classifyCells();
-			if (m_isMapReady && !(TheGameState && TheGameState->isInLoadGame()))
-			{
-				rebuildRampGround(rampGroundCells(bridge));
-				m_zoneManager.setZoneUpdateFrame(TheGameLogic->getFrame());
-			}
+			rebuildRampGround(rampGroundCells(bridge));
+			m_zoneManager.setZoneUpdateFrame(TheGameLogic->getFrame());
 		}
-		return layer;
 	}
-	return LAYER_INVALID;
+	return layer;
 }
 
 void Pathfinder::removeAuthoredRamp(Bridge* bridge)
