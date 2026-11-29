@@ -195,6 +195,9 @@ static const FieldParse audioSettingsFieldParseTable[] =
   { "ZoomMinDistance",		INI::parseReal,									nullptr,							offsetof( AudioSettings, m_zoomMinDistance ) },
   { "ZoomMaxDistance",		INI::parseReal,									nullptr,							offsetof( AudioSettings, m_zoomMaxDistance ) },
   { "ZoomSoundVolumePercentageAmount",		INI::parsePercentToReal,	nullptr,		offsetof( AudioSettings, m_zoomSoundVolumePercentageAmount ) },
+	{ "ZoomFadeDistanceForMaxEffect", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeDistanceForMaxEffect) },
+	{ "ZoomFadeZeroEffectEdgeLength", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeZeroEffectEdgeLength) },
+	{ "ZoomFadeFullEffectEdgeLength", INI::parseReal, nullptr, offsetof(AudioSettings, m_zoomFadeFullEffectEdgeLength) },
 
 	{ nullptr, nullptr, nullptr, 0 }
 };
@@ -475,6 +478,52 @@ void AudioManager::update()
 
 	set3DVolumeAdjustment( m_zoomVolume );
 
+	m_viewFootprintValid = TheTacticalView->getScreenCornerWorldPointsAtZ(&m_viewFootprint[0], &m_viewFootprint[1],
+		&m_viewFootprint[2], &m_viewFootprint[3], cameraPivot.z) != PlaneClass::NO_INTERSECTION;
+	m_offscreenZoomAmount = 0.0f;
+	if (m_viewFootprintValid)
+	{
+		Real shortestEdgeSq = FLT_MAX;
+		for (Int corner = 0; corner < 4; ++corner)
+		{
+			const Coord3D& a = m_viewFootprint[corner];
+			const Coord3D& b = m_viewFootprint[(corner + 1) % 4];
+			shortestEdgeSq = MIN(shortestEdgeSq, (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+		}
+		const Real zeroEdge = m_audioSettings->m_zoomFadeZeroEffectEdgeLength;
+		const Real fullEdge = m_audioSettings->m_zoomFadeFullEffectEdgeLength;
+		if (shortestEdgeSq <= fullEdge * fullEdge)
+			m_offscreenZoomAmount = 1.0f;
+		else if (shortestEdgeSq < zeroEdge * zeroEdge)
+			m_offscreenZoomAmount = (zeroEdge - sqrtf(shortestEdgeSq)) / (zeroEdge - fullEdge);
+	}
+}
+
+Real AudioManager::getOffscreenZoomGain(const AudioEventInfo* info, const Coord3D* position) const
+{
+	if (!info || !position || !TheTacticalView || !m_viewFootprintValid || m_offscreenZoomAmount <= 0.0f
+		|| info->m_zoomedInOffscreenVolume == 1.0f)
+		return 1.0f;
+	ICoord2D screen;
+	if (TheTacticalView->worldToScreen(position, &screen))
+		return 1.0f;
+	Real distanceSq = FLT_MAX;
+	for (Int corner = 0; corner < 4; ++corner)
+	{
+		const Coord3D& a = m_viewFootprint[corner];
+		const Coord3D& b = m_viewFootprint[(corner + 1) % 4];
+		const Real edgeX = b.x - a.x;
+		const Real edgeY = b.y - a.y;
+		const Real lengthSq = edgeX * edgeX + edgeY * edgeY;
+		Real along = lengthSq > 0.0f ? ((position->x - a.x) * edgeX + (position->y - a.y) * edgeY) / lengthSq : 0.0f;
+		along = MAX(0.0f, MIN(1.0f, along));
+		const Real dx = a.x + edgeX * along - position->x;
+		const Real dy = a.y + edgeY * along - position->y;
+		distanceSq = MIN(distanceSq, dx * dx + dy * dy);
+	}
+	const Real fade = m_audioSettings->m_zoomFadeDistanceForMaxEffect;
+	const Real fraction = distanceSq < fade * fade ? sqrtf(distanceSq) / fade : 1.0f;
+	return 1.0f - fraction * m_offscreenZoomAmount * (1.0f - info->m_zoomedInOffscreenVolume);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -51,6 +51,19 @@ struct WeightedAudioName
 
 Int pickWeightedAudioName(const std::vector<WeightedAudioName>& names, Int previous = -1);
 
+enum AudioSubmixSlider CPP_11(: Int)
+{
+	ASS_SOUNDFX,
+	ASS_VOICE,
+	ASS_MUSIC,
+	ASS_AMBIENT,
+	ASS_MOVIE,
+	ASS_NONE,
+	ASS_COUNT
+};
+
+extern const char* const theAudioSubmixSliderNames[];
+
 // USEFUL DECLARATIONS ////////////////////////////////////////////////////////////////////////////
 enum AudioType CPP_11(: Int)
 {
@@ -146,6 +159,13 @@ public:
 	Real m_perFilePitchMax = 1.0f;
 	Real m_dryLevel = 1.0f;
 	Real m_reverbEffectLevel = 1.0f;
+	Int m_submixSlider = -1;
+	std::vector<std::pair<Int, Real>> m_sliderMultipliers;
+	Real m_zoomedInOffscreenVolume = 1.0f;
+	Real m_zoomedInOffscreenMinVolume = 1.0f;
+	Real m_zoomedInOffscreenOcclusion = 0.0f;
+
+	Int getSubmixSlider() const;
 
 
   // DynamicAudioEventInfo interfacing functions

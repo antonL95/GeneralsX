@@ -485,6 +485,16 @@ void MiniAudioManager::update()
 		if (m_reverb->setRoom(room, std::isfinite(gain) ? gain : 0.0f))
 			m_volumeHasChanged = TRUE;
 	}
+	for (Int slider = 0; slider < ASS_COUNT; ++slider)
+	{
+		const Real ducking = getSliderDucking(slider);
+		if (ducking != m_sliderDucking[slider])
+			m_volumeHasChanged = TRUE;
+		m_sliderDucking[slider] = ducking;
+	}
+	if (getOffscreenZoomAmount() > 0.0f || m_offscreenZoomApplied)
+		m_volumeHasChanged = TRUE;
+	m_offscreenZoomApplied = getOffscreenZoomAmount() > 0.0f;
 	setDeviceListenerPosition();
 	processRequestList();
 	processPlayingList();
@@ -1585,6 +1595,26 @@ void MiniAudioManager::advanceVirtualMusic(Real ms)
 	}
 }
 
+void MiniAudioManager::dumpAudioGains(const char* eventName) const
+{
+	for (const PlayingAudio *playing : m_playingSounds)
+	{
+		if (!playing || playing->m_requestStop || !playing->m_audioEventRTS)
+			continue;
+		AudioEventRTS *event = playing->m_audioEventRTS.Peek();
+		const AudioEventInfo *info = event->getAudioEventInfo();
+		if (!info || !std::strstr(event->getEventName().str(), eventName))
+			continue;
+		const Int slider = info->getSubmixSlider();
+		std::fprintf(stderr, "AUDIO GAIN event=%s slider=%s ducking=%.3f zoom=%.3f offscreen=%.3f gain=%.3f\n",
+			event->getEventName().str(), theAudioSubmixSliderNames[slider],
+			info->m_sliderMultipliers.empty() ? getSliderDucking(slider) : 1.0f, getOffscreenZoomAmount(),
+			event->isPositionalAudio() ? getOffscreenZoomGain(info, event->getCurrentPosition()) : 1.0f,
+			getEffectiveVolume(event));
+	}
+	std::fflush(stderr);
+}
+
 void MiniAudioManager::dumpAudioTraceStatus() const
 {
 	if (!m_traceEnabled)
@@ -2040,14 +2070,51 @@ Real MiniAudioManager::getEffectiveVolume(AudioEventRTS *event) const
 	const AudioEventInfo *info = event->getAudioEventInfo();
 	const Real gain = event->getVolume() * event->getVolumeShift() *
 		getScriptAudio().fadeMultiplier(event->getEventName());
-	if (info && info->m_soundType == AT_Music)
-		return gain * m_musicVolume;
-	if (info && (info->m_soundType == AT_Streaming || (info->m_type & ST_VOICE)))
-		return gain * m_speechVolume;
+	if (!info)
+		return gain * (event->isPositionalAudio() ? m_sound3DVolume : m_soundVolume);
+	const Int slider = info->getSubmixSlider();
+	Real routed = gain * getSliderVolume(event, slider);
+	if (info->m_sliderMultipliers.empty())
+		routed *= getSliderDucking(slider);
+	if (event->isPositionalAudio())
+		routed *= getOffscreenZoomGain(info, event->getCurrentPosition());
+	return routed;
+}
+
+Real MiniAudioManager::getSliderVolume(AudioEventRTS *event, Int slider) const
+{
 	const Bool positional = event->isPositionalAudio();
-	if ((event->isAmbient() || (info && info->m_soundType == AT_AmbientStream)) && m_ambientVolume >= 0.0f)
-		return gain * m_ambientVolume * (positional ? m_scriptSound3DVolume : m_scriptSoundVolume);
-	return gain * (positional ? m_sound3DVolume : m_soundVolume);
+	switch (slider)
+	{
+		case ASS_VOICE: return m_speechVolume;
+		case ASS_MUSIC: return m_musicVolume;
+		case ASS_MOVIE: return m_movieVolume;
+		case ASS_NONE: return 1.0f;
+		case ASS_AMBIENT:
+			if (m_ambientVolume >= 0.0f)
+				return m_ambientVolume * (positional ? m_scriptSound3DVolume : m_scriptSoundVolume);
+			break;
+		default:
+			break;
+	}
+	return positional ? m_sound3DVolume : m_soundVolume;
+}
+
+Real MiniAudioManager::getSliderDucking(Int slider) const
+{
+	Real ducking = 1.0f;
+	for (const PlayingAudio *playing : m_playingSounds)
+	{
+		if (!playing || playing->m_requestStop || !playing->m_audioEventRTS)
+			continue;
+		const AudioEventInfo *info = playing->m_audioEventRTS->getAudioEventInfo();
+		if (!info)
+			continue;
+		for (const auto& [ducked, multiplier] : info->m_sliderMultipliers)
+			if (ducked == slider)
+				ducking *= multiplier;
+	}
+	return MAX(0.0f, MIN(1.0f, ducking));
 }
 
 //-------------------------------------------------------------------------------------------------

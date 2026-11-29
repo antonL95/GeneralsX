@@ -123,6 +123,12 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 		}
 		return;
 	}
+	if (cmd == "gains")
+	{
+		if (TheAudio)
+			TheAudio->dumpAudioGains(ctx.argument);
+		return;
+	}
 	if (cmd == "status")
 	{
 		if (TheAudio)

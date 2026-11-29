@@ -181,6 +181,46 @@ void AudioEventInfo::parseAmbientStream(INI* ini)
 static void parseDelay( INI* ini, void *instance, void *store, const void* /*userData*/ );
 static void parsePitchShift( INI* ini, void *instance, void *store, const void* /*userData*/ );
 
+const char* const theAudioSubmixSliderNames[] =
+{
+	"SOUNDFX",
+	"VOICE",
+	"MUSIC",
+	"AMBIENT",
+	"MOVIE",
+	"NONE",
+	nullptr
+};
+static_assert(ARRAY_SIZE(theAudioSubmixSliderNames) == ASS_COUNT + 1, "Incorrect array size");
+
+Int AudioEventInfo::getSubmixSlider() const
+{
+	if (m_submixSlider >= 0)
+		return m_submixSlider;
+	if (m_type & ST_VOICE)
+		return ASS_VOICE;
+	switch (m_soundType)
+	{
+		case AT_Music: return ASS_MUSIC;
+		case AT_Streaming: return ASS_VOICE;
+		case AT_AmbientStream: return ASS_AMBIENT;
+		default: return ASS_SOUNDFX;
+	}
+}
+
+static void parseVolumeSliderMultiplier(INI* ini, void* instance, void*, const void*)
+{
+	const char* token = ini->getNextTokenOrNull(ini->getSepsColon());
+	if (!token || stricmp(token, "Slider") != 0)
+		throw INI_INVALID_DATA;
+	const Int slider = INI::scanIndexList(ini->getNextToken(ini->getSepsColon()), theAudioSubmixSliderNames);
+	token = ini->getNextTokenOrNull(ini->getSepsColon());
+	if (!token || stricmp(token, "Multiplier") != 0)
+		throw INI_INVALID_DATA;
+	const Real multiplier = INI::scanPercentToReal(ini->getNextToken(ini->getSepsColon()));
+	static_cast<AudioEventInfo*>(instance)->m_sliderMultipliers.emplace_back(slider, multiplier);
+}
+
 static void parsePerFilePitchShift(INI* ini, void* instance, void*, const void*)
 {
 	AudioEventInfo& info = *static_cast<AudioEventInfo*>(instance);
@@ -199,6 +239,11 @@ const FieldParse AudioEventInfo::m_audioEventInfo[] =
 {
 	{ "PlayPercent", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_playFraction) },
 	{ "DryLevel", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_dryLevel) },
+	{ "SubmixSlider", INI::parseIndexList, theAudioSubmixSliderNames, offsetof(AudioEventInfo, m_submixSlider) },
+	{ "VolumeSliderMultiplier", parseVolumeSliderMultiplier, nullptr, 0 },
+	{ "ZoomedInOffscreenVolumePercent", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_zoomedInOffscreenVolume) },
+	{ "ZoomedInOffscreenMinVolumePercent", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_zoomedInOffscreenMinVolume) },
+	{ "ZoomedInOffscreenOcclusionPercent", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_zoomedInOffscreenOcclusion) },
 	{ "ReverbEffectLevel", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_reverbEffectLevel) },
 	{ "PerFileVolumeShift", INI::parsePercentToReal, nullptr, offsetof(AudioEventInfo, m_perFileVolumeShift) },
 	{ "PerFilePitchShift", parsePerFilePitchShift, nullptr, 0 },

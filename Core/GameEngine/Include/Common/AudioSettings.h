@@ -110,5 +110,8 @@ struct AudioSettings
 
   //NOTE: The higher this value is, the lower normal sounds will be! If you specify a sound volume value of 25%, then sounds will play
 	//between 75% and 100%, not 100% to 125%!
-  Real m_zoomSoundVolumePercentageAmount;	//The amount of sound volume dedicated to zooming.
+  Real m_zoomSoundVolumePercentageAmount;
+	Real m_zoomFadeDistanceForMaxEffect = 0.0f;
+	Real m_zoomFadeZeroEffectEdgeLength = 0.0f;
+	Real m_zoomFadeFullEffectEdgeLength = 0.0f;
 };

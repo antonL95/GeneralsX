@@ -239,6 +239,7 @@ class AudioManager : public SubsystemInterface
 		virtual Int getMusicTrackCompletionCount( AudioHandle handle ) const { return 0; }
 		virtual void advanceVirtualMusic( Real ms ) {}
 		virtual void dumpAudioTraceStatus() const {}
+		virtual void dumpAudioGains(const char* eventName) const {}
 
 		void setTraceEnabled( Bool enabled ) { m_traceEnabled = enabled; }
 		Bool isTraceEnabled() const { return m_traceEnabled; }
@@ -326,6 +327,8 @@ class AudioManager : public SubsystemInterface
     virtual const AudioEventInfoHash & getAllAudioEvents() const { return m_allAudioEventInfo; }
 
 		Real getZoomVolume() const { return m_zoomVolume; }
+		Real getOffscreenZoomAmount() const { return m_offscreenZoomAmount; }
+		Real getOffscreenZoomGain(const AudioEventInfo* info, const Coord3D* position) const;
 	protected:
 
 		// Is the currently selected provider actually HW accelerated?
@@ -379,6 +382,9 @@ class AudioManager : public SubsystemInterface
 		Real m_systemSound3DVolume;
 		Real m_systemSpeechVolume;
 		Real m_zoomVolume;
+		Real m_offscreenZoomAmount = 0.0f;
+		Coord3D m_viewFootprint[4] = {};
+		Bool m_viewFootprintValid = FALSE;
 
 
 		AudioEventRTS *m_silentAudioEvent;

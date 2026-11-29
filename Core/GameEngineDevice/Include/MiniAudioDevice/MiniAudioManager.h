@@ -25,6 +25,7 @@
 #pragma once
 
 #include "Common/AsciiString.h"
+#include "Common/AudioEventInfo.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include <miniaudio.h>
@@ -160,6 +161,7 @@ public:
 	virtual Int getMusicTrackCompletionCount(AudioHandle handle) const override;
 	virtual void advanceVirtualMusic(Real ms) override;
 	virtual void dumpAudioTraceStatus() const override;
+	virtual void dumpAudioGains(const char* eventName) const override;
 	Bool killLowestPrioritySoundImmediately(AudioEventRTS *event);
 	AudioEventRTS *findLowestPrioritySound(AudioEventRTS *event);
 
@@ -194,6 +196,10 @@ protected:
 	const Coord3D *getCurrentPositionFromEvent(AudioEventRTS *event);
 	Bool isOnScreen(const Coord3D *pos) const;
 	Real getEffectiveVolume(AudioEventRTS *event) const;
+	Real getSliderVolume(AudioEventRTS *event, Int slider) const;
+	Real getSliderDucking(Int slider) const;
+	Real m_sliderDucking[ASS_COUNT] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+	Bool m_offscreenZoomApplied = FALSE;
 	void adjustReverbSends(PlayingAudio* audio);
 
 	// Looping functions
