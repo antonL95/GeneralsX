@@ -55,6 +55,24 @@ void reportBuff(const RetailTestCommands::Context& ctx)
 		body ? body->getHealth() : 0.0f, ctx.argument, remaining, AttributeModifiers::damageDealtFactor(target),
 		AttributeModifiers::damageTakenFactor(target, DAMAGE_SLASH), AttributeModifiers::speedFactor(target));
 }
+
+Int disabledFramesLeft(const Object* target, DisabledType type, UnsignedInt frame)
+{
+	if (!target->isDisabledByType(type))
+		return -1;
+	const UnsignedInt until = target->getDisabledUntil(type);
+	return until > frame ? static_cast<Int>(until - frame) : 0;
+}
+
+void reportDisabled(const RetailTestCommands::Context& ctx)
+{
+	Object* target = ctx.requireObject(false);
+	if (!target)
+		return;
+	std::fprintf(stderr, "SPELLPAYLOADS disabled frame=%u object=%.*s:%s:%d frozen=%d paralyzed=%d\n",
+		ctx.frame, static_cast<Int>(ctx.playerName.size()), ctx.playerName.data(), ctx.targetName, ctx.ordinal,
+		disabledFramesLeft(target, DISABLED_USER_FROZEN, ctx.frame), disabledFramesLeft(target, DISABLED_USER_PARALYZED, ctx.frame));
+}
 }
 #endif
 
@@ -65,6 +83,7 @@ void registerRetailSpellbookPayloadsTestCommands()
 #if !RTS_GENERALS
 	registerAction("spellbook-payloads-summon", reportSummon);
 	registerAction("spellbook-payloads-buff", reportBuff);
+	registerAction("spellbook-payloads-disabled", reportDisabled);
 #endif
 }
 }
