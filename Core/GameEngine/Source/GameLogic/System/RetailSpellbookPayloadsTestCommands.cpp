@@ -3,6 +3,7 @@
 
 #if !RTS_GENERALS
 #include <cstdio>
+#include <cstdlib>
 
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
@@ -13,6 +14,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/TerrainLogic.h"
 
 namespace
 {
@@ -73,6 +75,31 @@ void reportDisabled(const RetailTestCommands::Context& ctx)
 		ctx.frame, static_cast<Int>(ctx.playerName.size()), ctx.playerName.data(), ctx.targetName, ctx.ordinal,
 		disabledFramesLeft(target, DISABLED_USER_FROZEN, ctx.frame), disabledFramesLeft(target, DISABLED_USER_PARALYZED, ctx.frame));
 }
+
+void liftTarget(const RetailTestCommands::Context& ctx)
+{
+	Object* target = ctx.requireObject(true);
+	if (!target)
+		return;
+	Coord3D position = *target->getPosition();
+	position.z = TheTerrainLogic->getGroundHeight(position.x, position.y) + static_cast<Real>(std::atof(ctx.argument));
+	target->setPosition(&position);
+}
+
+void reportHeight(const RetailTestCommands::Context& ctx)
+{
+	Object* target = ctx.findObject(true);
+	if (!target)
+	{
+		std::fprintf(stderr, "SPELLPAYLOADS height frame=%u object=%.*s:%s:%d missing=1\n", ctx.frame,
+			static_cast<Int>(ctx.playerName.size()), ctx.playerName.data(), ctx.targetName, ctx.ordinal);
+		return;
+	}
+	const BodyModuleInterface* body = target->getBodyModule();
+	std::fprintf(stderr, "SPELLPAYLOADS height frame=%u object=%.*s:%s:%d height=%.1f health=%.1f\n",
+		ctx.frame, static_cast<Int>(ctx.playerName.size()), ctx.playerName.data(), ctx.targetName, ctx.ordinal,
+		target->getHeightAboveTerrain(), body ? body->getHealth() : 0.0f);
+}
 }
 #endif
 
@@ -84,6 +111,8 @@ void registerRetailSpellbookPayloadsTestCommands()
 	registerAction("spellbook-payloads-summon", reportSummon);
 	registerAction("spellbook-payloads-buff", reportBuff);
 	registerAction("spellbook-payloads-disabled", reportDisabled);
+	registerAction("spellbook-payloads-lift", liftTarget);
+	registerAction("spellbook-payloads-height", reportHeight);
 #endif
 }
 }
