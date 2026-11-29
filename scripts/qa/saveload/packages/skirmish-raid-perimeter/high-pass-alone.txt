@@ -9,8 +9,8 @@
 45 create PlyrCivilian SkirmishPerimeterBlocker 5 3035,2885,0
 45 create PlyrCivilian SkirmishPerimeterBlocker 6 2885,3035,0
 45 create PlyrCivilian SkirmishPerimeterBlocker 7 3035,3035,0
-45 create Player_2 SkirmishPerimeterRaidHorde 0 2510,2910,0
-45 create Player_2 SkirmishPerimeterRaidHorde 1 2530,2960,0
+45 create Player_2 SkirmishPerimeterRaidHorde 0 2370,2860,0
+45 create Player_2 SkirmishPerimeterRaidHorde 1 2390,2910,0
 80 skirmish-tactic-attack Player_2 SkirmishPerimeterRaidHorde 0 Player_1:SkirmishPerimeterOpenFarm:0
 80 skirmish-tactic-attack Player_2 SkirmishPerimeterRaidHorde 1 Player_1:SkirmishPerimeterOpenFarm:0
 81 skirmish-tactic-attack Player_2 SkirmishPerimeterRaidHorde 0 Player_1:SkirmishPerimeterOpenFarm:0
