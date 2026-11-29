@@ -1,11 +1,11 @@
 check() {
-	if covers 239; then
-		expect 'TEST cah profile frame=239 valid=1'
-		grep -E '^TEST cah state frame=239 template=CreateAHero profile=1 appearance=1 button=1 rank=7 xp=[0-9]+\.5 ready=[01] selected=1$' "$log"
+	if covers 236; then
+		expect 'TEST cah profile frame=236 valid=1'
+		grep -E '^TEST cah state frame=236 template=CreateAHero profile=1 appearance=1 button=1 rank=7 xp=[0-9]+\.5 ready=[01] selected=1$' "$log"
 	fi
-	if covers 243; then
-		before=$(sed -n 's/^TEST cah state frame=239 .* xp=\([0-9.]*\) .*/\1/p' "$log")
-		expect "TEST cah state frame=243 template=CreateAHeroScaled profile=1 appearance=1 button=1 rank=7 xp=$before ready=1 selected=1"
+	if covers 238; then
+		before=$(sed -n 's/^TEST cah state frame=236 .* xp=\([0-9.]*\) .*/\1/p' "$log")
+		expect "TEST cah state frame=238 template=CreateAHeroScaled profile=1 appearance=1 button=1 rank=7 xp=$before ready=1 selected=1"
 	fi
 	if covers 247; then
 		grep -E '^TEST cah state frame=247 template=CreateAHeroScaled profile=1 appearance=1 button=1 rank=7 xp=[0-9]+\.5 ready=1 selected=[01]$' "$log"
@@ -24,7 +24,7 @@ check() {
 }
 
 compare() {
-	before=$(sed -n 's/^TEST cah state frame=239 .* xp=\([0-9.]*\) .*/\1/p' "$out/continue.log")
+	before=$(sed -n 's/^TEST cah state frame=236 .* xp=\([0-9.]*\) .*/\1/p' "$out/continue.log")
 	for branch in continue resume; do
 		grep -E "^TEST cah state frame=247 template=CreateAHeroScaled .* rank=7 xp=$before ready=1 selected=[01]$" "$out/$branch.log"
 	done
