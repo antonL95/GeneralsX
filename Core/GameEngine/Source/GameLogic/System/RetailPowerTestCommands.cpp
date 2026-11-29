@@ -56,6 +56,15 @@ void runPowerCommand(std::string_view action, Player* player, Object* object, co
 			player->usesRetailMultiplayerPowers() ? 1 : 0, TheGameLogic->getRankLevelLimit(), faction ? faction->getMaxLevelMP() : 0);
 		return;
 	}
+	if (action == "pw-sleep")
+	{
+		if (object && object->getAI())
+		{
+			object->getAI()->setAttitude(ATTITUDE_SLEEP);
+			std::fprintf(stderr, "PW sleep frame=%u object=%s\n", frame, object->getTemplate()->getName().str());
+		}
+		return;
+	}
 	if (action == "pw-rank")
 	{
 		if (object)
@@ -170,7 +179,8 @@ void registerRetailPowerTestCommands()
 {
 #if !RTS_GENERALS
 	registerPrefix("pw-", [](const Context& ctx) {
-		runPowerCommand(ctx.action, ctx.player, ctx.action == "pw-rank" ? ctx.source : nullptr, ctx.argument, ctx.frame);
+		runPowerCommand(ctx.action, ctx.player, ctx.action == "pw-rank" || ctx.action == "pw-sleep" ? ctx.source : nullptr,
+			ctx.argument, ctx.frame);
 	});
 #endif
 }

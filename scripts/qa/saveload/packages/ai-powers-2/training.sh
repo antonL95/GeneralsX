@@ -168,7 +168,7 @@ check() {
             printf 'Expected archer training on the allied archer sample\n' >&2
             return 1
         fi
-        if ! grep -F 'TEST health 580 Player_2 AiPowers2FrenzyMarker 0 ' "$log" | grep -Fq ' pos=3202.4,1492.4'; then
+        if ! grep -F 'TEST health 580 Player_2 AiPowers2FrenzyMarker 0 ' "$log" | grep -Fq ' pos=492.4,3042.4'; then
             printf 'Expected battle frenzy on the allied sample during combat\n' >&2
             return 1
         fi
