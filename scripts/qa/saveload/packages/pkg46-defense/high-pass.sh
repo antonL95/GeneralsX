@@ -75,12 +75,18 @@ compare() {
             FILENAME != prefix || ARGC == 2 {
                 if ($1 == "AI_DEFENSE" && $2 == 124 && $3 == 4 && $4 in anchor && $5 == attacker && $6 == 2 && $8 > 0)
                     defended = 1
+                if ($1 == "AI_THREAT_ADMIT" && $2 == 124 && $3 == 4 && $4 == attacker)
+                    admitted = 1
                 if ($1 == "AI_TARGET_EXPIRE" && $2 == expiry && $3 == 4 && $5 == target)
                     expired = 1
             }
             END {
                 if (covered(124) && !defended) {
                     print "Missing medium defense response at frame 124 against " attacker
+                    bad = 1
+                }
+                if (covered(124) && admitted) {
+                    print "Defense response at frame 124 went through threat admission, which retail skips for DEFENSIVE requests"
                     bad = 1
                 }
                 if (expiry && covered(expiry) && !expired) {
