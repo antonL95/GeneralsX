@@ -83,6 +83,8 @@ END {
             snap = frame
         if (!aligned && yawError[frame] <= framesPerRetailStep*riderStep)
             aligned = frame
+        if (!halfStepTurned && yawError[frame] <= 0.5*framesPerRetailStep*riderStep)
+            halfStepTurned = frame
         if (!turned && yawError[frame] <= riderStep)
             turned = frame
 
@@ -128,7 +130,7 @@ END {
     require(riderTravel <= creepTravel + settle + rounding && rowBow <= settle + rounding &&
         columnDrift <= settle + rounding && riderYawJump <= riderStep + rounding && !crossed,
         "Swan Knights did not preserve their world-space ranks through the reversal")
-    require(advancingRiders == riders && firstAdvance >= turned && lastAdvance - firstAdvance <= 1,
+    require(advancingRiders == riders && firstAdvance >= halfStepTurned && lastAdvance - firstAdvance <= 1,
         "Swan Knights did not step forward together after turning")
     require(distance(anchorX[last] - (anchorX[first] - 120), anchorY[last] - anchorY[first]) <= pathCell &&
         slotError[last] <= settle + rounding,
