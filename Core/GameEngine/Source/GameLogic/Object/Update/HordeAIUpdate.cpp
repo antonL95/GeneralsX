@@ -646,7 +646,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			const Real heading = m_cavalryStartupHeading.value_or(facing);
 			const Bool anchorAligned = !m_cavalryStartupHeading || !locomotor ||
 				fabs(stdAngleDiff(heading, facing)) <= locomotor->getMaxTurnRate(horde->getBodyModule()->getDamageState());
-			if (anchorAligned && contain->isHeadingAligned(heading))
+			if (anchorAligned && contain->isHeadingAligned(heading, !m_cavalryStartupHeading.has_value()))
 			{
 				m_cavalryReforming = FALSE;
 				m_cavalryStartupHeading.reset();

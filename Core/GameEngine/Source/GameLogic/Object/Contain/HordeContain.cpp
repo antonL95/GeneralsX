@@ -70,9 +70,17 @@ namespace
 enum class RiderReformPhase
 {
 	Turn,
+	Hold,
 	Advance,
 	Settled,
 };
+
+Bool liesBehind(const Object& object, const Coord3D& point)
+{
+	const Coord3D& position = *object.getPosition();
+	const Coord3D& direction = *object.getUnitDirectionVector2D();
+	return (point.x - position.x) * direction.x + (point.y - position.y) * direction.y < 0.0f;
+}
 
 constexpr Real RETAIL_LOGIC_STEP_FRAMES = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
 
@@ -87,7 +95,8 @@ Bool isRiderTurningFirst(const Object& member, Real heading)
 		fabs(stdAngleDiff(heading, member.getOrientation())) > 0.5f * locomotor->getMaxTurnRate(damage) * RETAIL_LOGIC_STEP_FRAMES;
 }
 
-RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real slotError)
+RiderReformPhase getRiderReformPhase(const Object& member, Real heading, const Coord3D& slot, Real slotError,
+	Bool turnExempt, Bool reforming)
 {
 	constexpr Real RETAIL_ARRIVAL_SPEED_FRACTION = 0.2f;
 	constexpr Real RETAIL_ARRIVAL_FACING = PI / 18.0f;
@@ -98,8 +107,12 @@ RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real sl
 	const BodyDamageType damage = member.getBodyModule()->getDamageState();
 	const Real maxSpeed = locomotor->getMaxSpeedForCondition(damage, &member);
 	const Real facingError = fabs(stdAngleDiff(heading, member.getOrientation()));
-	if (isRiderTurningFirst(member, heading))
+	if (!turnExempt && isRiderTurningFirst(member, heading))
 		return RiderReformPhase::Turn;
+	if (!ai->isAttacking() && liesBehind(member, slot))
+		return RiderReformPhase::Hold;
+	if (!reforming)
+		return RiderReformPhase::Advance;
 	const Real accelerationStep = locomotor->getMaxAcceleration(damage) * RETAIL_LOGIC_STEP_FRAMES * RETAIL_LOGIC_STEP_FRAMES;
 	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed * RETAIL_LOGIC_STEP_FRAMES);
 	if (slotError >= arrival)
@@ -2198,31 +2211,30 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const HordeAIUpdate* cavalryAI = goal.hordeMoving && RetailFileLayers::enabled() &&
 		horde->isKindOf(KINDOF_CAVALRY) && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
-	if (cavalryAI && cavalryAI->isCavalryReforming())
+	if (cavalryAI)
 	{
-		const Real heading = cavalryAI->getCavalryStartupHeading().value_or(goal.facing);
-		const RiderReformPhase phase = getRiderReformPhase(*member, heading, goal.error);
+		const Bool reforming = cavalryAI->isCavalryReforming();
+		const Real heading = reforming ? cavalryAI->getCavalryStartupHeading().value_or(goal.facing) : goal.facing;
+		const Bool turnExempt = isBannerCarrier(member) && liesBehind(*horde, goal.slot);
+		const Bool startupTurn = reforming && cavalryAI->getCavalryStartupHeading().has_value();
+		const RiderReformPhase phase = startupTurn ? RiderReformPhase::Turn :
+			getRiderReformPhase(*member, heading, goal.slot, goal.error, turnExempt, reforming);
 		if (phase != RiderReformPhase::Advance)
 		{
 			goal.turnInPlace = TRUE;
 			goal.position = position;
-			goal.facing = phase == RiderReformPhase::Settled ? member->getOrientation() : heading;
+			goal.facing = phase == RiderReformPhase::Turn ? heading : member->getOrientation();
 			goal.speed = 0.0f;
 			goal.distance = 0.0f;
 			return TRUE;
 		}
-		goal.facing = heading;
-		goal.speed = FAST_AS_POSSIBLE;
-		goal.distance = goal.error;
-		return TRUE;
-	}
-	if (cavalryAI && isRiderTurningFirst(*member, goal.facing))
-	{
-		goal.turnInPlace = TRUE;
-		goal.position = position;
-		goal.speed = 0.0f;
-		goal.distance = 0.0f;
-		return TRUE;
+		if (reforming)
+		{
+			goal.facing = heading;
+			goal.speed = FAST_AS_POSSIBLE;
+			goal.distance = goal.error;
+			return TRUE;
+		}
 	}
 	if (!goal.hordeMoving)
 	{
