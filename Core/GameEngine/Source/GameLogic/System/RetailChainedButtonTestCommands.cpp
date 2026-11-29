@@ -70,12 +70,19 @@ void cmdChainTarget(const RetailTestCommands::Context& ctx)
 	if (!caster || !TheControlBar || !TheInGameUI)
 		return;
 	ctx.selectObject(caster);
+	const std::string_view selection = ctx.argument;
+	if (selection == "none")
+		TheInGameUI->deselectAllDrawables();
+	else if (selection != "-")
+		if (Object* other = ctx.findTarget(selection, true))
+			if (Drawable* draw = other->getDrawable())
+				TheInGameUI->selectDrawable(draw);
 	TheInGameUI->setGUICommand(nullptr);
 	TheControlBar->startChainedTargeting();
 	const CommandButton* pending = TheInGameUI->getGUICommand();
-	std::fprintf(stderr, "TEST chained-button-target frame=%u template=%s request=%u gui=%s\n",
+	std::fprintf(stderr, "TEST chained-button-target frame=%u template=%s request=%u gui=%s selected=%d\n",
 		ctx.frame, caster->getTemplate()->getName().str(), chainRequestFrame(caster),
-		pending ? pending->getName().str() : "-");
+		pending ? pending->getName().str() : "-", TheInGameUI->getSelectCount());
 }
 
 void cmdChainClick(const RetailTestCommands::Context& ctx)

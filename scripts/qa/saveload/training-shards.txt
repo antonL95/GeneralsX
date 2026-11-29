@@ -252,6 +252,7 @@
 5 spellbook-payloads
 5 spellbook-payloads-2
 5 spellbook-mordor
+5 ability-partials
 4 exit-handoff
 5 spellbook-guldur
 5 spellbook-elves
