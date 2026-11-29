@@ -111,8 +111,8 @@ struct WeaponNugget
 	Bool m_acceptDamageAdd = TRUE;
 	Real m_damageSpeed = 0.0f;
 	Real m_damageMaxHeight = 0.0f;
-	Real m_damageMaxHeightAboveTerrain = 0.0f;
-	Real m_damageTaperOff = 0.0f;
+	Real m_damageMaxHeightAboveTerrain = -1.0f;
+	Real m_damageTaperOff = -1.0f;
 	Real m_minRadius = 0.0f;
 	Bool m_cylinderAOE = FALSE;
 	Bool m_drainLife = FALSE;

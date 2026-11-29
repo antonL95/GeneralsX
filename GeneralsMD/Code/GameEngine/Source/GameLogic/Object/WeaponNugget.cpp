@@ -376,9 +376,9 @@ const char* nuggetTypeName(WeaponNuggetType type)
 	return "Nugget";
 }
 
-Real nuggetDamage(const WeaponNugget& nugget, Real scalar, const WeaponBonus& bonus)
+Real nuggetDamage(const WeaponNugget& nugget, Real damage, Real scalar, const WeaponBonus& bonus)
 {
-	const Real base = AttributeModifierRules::baseDamageWithAdd(nugget.m_damage * scalar, nugget.m_acceptDamageAdd,
+	const Real base = AttributeModifierRules::baseDamageWithAdd(damage * scalar, nugget.m_acceptDamageAdd,
 		bonus.getNuggetDamageAdd());
 	return base * bonus.getNuggetDamageMultiplier(nugget.m_damageType) * bonus.getField(WeaponBonus::DAMAGE);
 }
@@ -674,7 +674,7 @@ Real WeaponTemplate::estimateNuggetDamage(const Object* sourceObj, const Object*
 			continue;
 		if (!victimObj)
 		{
-			total += nuggetDamage(nugget, 1.0f, bonus);
+			total += nuggetDamage(nugget, nugget.m_damage, 1.0f, bonus);
 			continue;
 		}
 		if (!nugget.affects(sourceObj, victimObj))
@@ -683,7 +683,7 @@ Real WeaponTemplate::estimateNuggetDamage(const Object* sourceObj, const Object*
 		damageInfo.m_damageType = nugget.m_damageType;
 		damageInfo.m_deathType = nugget.m_deathType;
 		damageInfo.m_sourceID = sourceObj->getID();
-		damageInfo.m_amount = nuggetDamage(nugget, nugget.scalarFor(sourceObj, victimObj), bonus);
+		damageInfo.m_amount = nuggetDamage(nugget, nugget.m_damage, nugget.scalarFor(sourceObj, victimObj), bonus);
 		total += victimObj->estimateDamage(damageInfo);
 	}
 	return total;
@@ -1276,12 +1276,14 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 		return;
 	}
 
-	const auto capture = [&](const Object* victim, Bool killSelf) -> WeaponNuggetDamage
+	const auto capture = [&](const Object* victim, Bool killSelf, const Real* distance = nullptr) -> WeaponNuggetDamage
 	{
 		const Bool forceKill = nugget.m_hasForceKillObjectFilter && !victim->isEffectivelyDead() &&
 			nugget.m_forceKillObjectFilter.matchesObject(source, victim);
 		const Real scalar = nugget.scalarFor(source, victim);
-		Real amount = killSelf ? HUGE_DAMAGE_AMOUNT : nuggetDamage(nugget, scalar, bonus);
+		const Real base = distance ? WeaponNuggetRules::taperedDamage(nugget.m_damage, nugget.m_damageTaperOff,
+			nugget.m_minRadius, nugget.m_radius, *distance) : nugget.m_damage;
+		Real amount = killSelf ? HUGE_DAMAGE_AMOUNT : nuggetDamage(nugget, base, scalar, bonus);
 		if (!killSelf && nugget.m_flankingBonus != 0.0f && HordeContain::isFlanked(victim, source, FALSE))
 			amount *= 1.0f + nugget.m_flankingBonus;
 		const Player* player = source ? source->getControllingPlayer() : nullptr;
@@ -1374,7 +1376,18 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 				continue;
 		}
 
-		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF);
+		Real impactDistance = 0.0f;
+		if (iter)
+		{
+			const Real dx = curVictim->getPosition()->x - pos->x;
+			const Real dy = curVictim->getPosition()->y - pos->y;
+			const Real distanceSquared = dx * dx + dy * dy;
+			if (WeaponNuggetRules::aboveDamageHeightLimit(nugget.m_damageMaxHeightAboveTerrain, curVictim->getHeightAboveTerrain()) ||
+				WeaponNuggetRules::insideMinimumRadius(nugget.m_minRadius, distanceSquared))
+				continue;
+			impactDistance = std::sqrt(distanceSquared);
+		}
+		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
 		const UnsignedInt delay = fromQueue ? 0 : nugget.m_delayFrames;
 		const UnsignedInt damageFrame = TheGameLogic->getFrame() + delay;
 		Bool damaged = FALSE;

@@ -106,9 +106,29 @@ inline std::vector<unsigned int> dotTickOffsets(unsigned int delayFrames, unsign
 		ticks.push_back(delayFrames);
 		return ticks;
 	}
-	for (unsigned int elapsed = 0; elapsed < durationFrames; elapsed += intervalFrames)
+	for (unsigned int elapsed = 0; elapsed <= durationFrames; elapsed += intervalFrames)
 		ticks.push_back(delayFrames + elapsed);
 	return ticks;
+}
+
+constexpr float UNSET_DAMAGE_LIMIT = -1.0f;
+
+inline float taperedDamage(float damage, float taperOff, float minRadius, float radius, float distance)
+{
+	if (taperOff == UNSET_DAMAGE_LIMIT || radius <= minRadius)
+		return damage;
+	const float clamped = distance < minRadius ? minRadius : (distance > radius ? radius : distance);
+	return damage - (damage - taperOff) * ((clamped - minRadius) / (radius - minRadius));
+}
+
+inline bool aboveDamageHeightLimit(float limit, float heightAboveTerrain)
+{
+	return limit != UNSET_DAMAGE_LIMIT && heightAboveTerrain > limit;
+}
+
+inline bool insideMinimumRadius(float minRadius, float distanceSquared)
+{
+	return minRadius > 0.0f && distanceSquared < minRadius * minRadius;
 }
 
 inline float clampProjectileSpeed(float speed, float maxSpeed)

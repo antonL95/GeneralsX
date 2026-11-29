@@ -120,9 +120,12 @@ TEST(WeaponNuggetRulesTest, MatchingScalarsMultiply)
 TEST(WeaponNuggetRulesTest, DotTicksCoverTheDuration)
 {
 	const auto poison = WeaponNuggetRules::dotTickOffsets(0, 30, 450);
-	ASSERT_EQ(poison.size(), 15u);
+	ASSERT_EQ(poison.size(), 16u);
 	EXPECT_EQ(poison.front(), 0u);
-	EXPECT_EQ(poison.back(), 420u);
+	EXPECT_EQ(poison.back(), 450u);
+
+	const auto chill = WeaponNuggetRules::dotTickOffsets(0, 150, 450);
+	EXPECT_EQ(chill, (std::vector<unsigned int>{0u, 150u, 300u, 450u}));
 
 	const auto delayed = WeaponNuggetRules::dotTickOffsets(6, 15, 31);
 	ASSERT_EQ(delayed.size(), 3u);
@@ -130,6 +133,29 @@ TEST(WeaponNuggetRulesTest, DotTicksCoverTheDuration)
 
 	EXPECT_EQ(WeaponNuggetRules::dotTickOffsets(4, 0, 0), std::vector<unsigned int>{4u});
 	EXPECT_EQ(WeaponNuggetRules::dotTickOffsets(0, 30, 0), std::vector<unsigned int>{0u});
+}
+
+TEST(WeaponNuggetRulesTest, DamageTapersLinearlyToTheAuthoredEdgeDamage)
+{
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(7250.0f, -1.0f, 0.0f, 175.0f, 100.0f), 7250.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(7250.0f, 175.0f, 0.0f, 175.0f, 0.0f), 7250.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(7250.0f, 175.0f, 0.0f, 175.0f, 175.0f), 175.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(7250.0f, 175.0f, 0.0f, 175.0f, 100.0f), 7250.0f - 7075.0f * (100.0f / 175.0f));
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(7250.0f, 175.0f, 0.0f, 175.0f, 300.0f), 175.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(100.0f, 0.0f, 20.0f, 120.0f, 10.0f), 100.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(100.0f, 0.0f, 20.0f, 120.0f, 70.0f), 50.0f);
+	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(100.0f, 0.0f, 50.0f, 50.0f, 40.0f), 100.0f);
+}
+
+TEST(WeaponNuggetRulesTest, HeightAndMinimumRadiusLimitsOnlyApplyWhenAuthored)
+{
+	EXPECT_FALSE(WeaponNuggetRules::aboveDamageHeightLimit(-1.0f, 500.0f));
+	EXPECT_FALSE(WeaponNuggetRules::aboveDamageHeightLimit(1.0f, 1.0f));
+	EXPECT_TRUE(WeaponNuggetRules::aboveDamageHeightLimit(1.0f, 1.5f));
+	EXPECT_TRUE(WeaponNuggetRules::aboveDamageHeightLimit(0.0f, 0.1f));
+	EXPECT_FALSE(WeaponNuggetRules::insideMinimumRadius(0.0f, 0.0f));
+	EXPECT_TRUE(WeaponNuggetRules::insideMinimumRadius(30.0f, 29.0f * 29.0f));
+	EXPECT_FALSE(WeaponNuggetRules::insideMinimumRadius(30.0f, 30.0f * 30.0f));
 }
 
 TEST(WeaponNuggetRulesTest, ProjectileSpeedClampsOnlyWithAMaximum)
