@@ -4,8 +4,10 @@
 #include "Common/RetailINIStartup.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/Snow.h"
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
@@ -371,11 +373,13 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 	m_viewDistance = settings.maxViewDistance;
 	m_width = m_height = m_viewDistance;
 	const auto &sun = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay][0].lightPos;
-	if (sun.z >= -0.01f || !prepare(std::clamp(size, 256, 4096)))
+	Vector3 ray(sun.x, sun.y, sun.z);
+	const Bool lightning = TheSnowManager && TheSnowManager->getRetailLightningShadowRay(ray);
+	if (ray.Z >= -0.01f || !prepare(std::clamp(size, 256, 4096)))
 		return;
 
 	m_centre.Set(centre.X, centre.Y, std::max(centre.Z, settings.minTerrainHeight));
-	m_ray.Set(sun.x, sun.y, sun.z);
+	m_ray = ray;
 	m_ray.Normalize();
 	Vector3::Cross_Product(Vector3(0, 0, 1), m_ray, &m_right);
 	if (m_right.Length2() < 1e-6f)
@@ -462,6 +466,9 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 			static_cast<unsigned>(targetResult), static_cast<unsigned>(clearResult), shadowTrace.props, shadowTrace.trees,
 			shadowTrace.treeCutouts, shadowTrace.treeHash, shadowTrace.failures, static_cast<unsigned>(coordIndex),
 			static_cast<unsigned>(texTransform), static_cast<unsigned>(zBias), shadowTrace.casterStage1Mismatches);
+	if (tracingShadows() && TheW3DShadowManager)
+		std::fprintf(stderr, "[Retail Shadow] light game=%u lightning=%d ray=(%.3f,%.3f,%.3f) color=%08x\n",
+			TheGameLogic->getFrame(), lightning, m_ray.X, m_ray.Y, m_ray.Z, TheW3DShadowManager->getShadowColor());
 	if (target) target->Release();
 	if (depth) depth->Release();
 }

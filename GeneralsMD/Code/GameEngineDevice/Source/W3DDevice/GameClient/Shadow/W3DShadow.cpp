@@ -33,6 +33,7 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "WWLib/always.h"
+#include "GameClient/Snow.h"
 #include "GameClient/View.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/light.h"
@@ -262,6 +263,12 @@ void W3DShadowManager::setLightPosition(Int lightIndex, Real x, Real y, Real z)
 		return;	///@todo: Add support for multiple lights
 
 	LightPosWorld[lightIndex]=Vector3(x,y,z);
+}
+
+UnsignedInt W3DShadowManager::getShadowColor() const
+{
+	UnsignedInt lightning = 0;
+	return TheSnowManager && TheSnowManager->getRetailLightningShadowColor(lightning) ? lightning : m_shadowColor;
 }
 
 void W3DShadowManager::setTimeOfDay(TimeOfDay tod)

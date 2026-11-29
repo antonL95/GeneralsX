@@ -92,6 +92,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	if (TheGameClient)
 		lightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
 #endif
+	const float lightning = TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f;
 	const bool scaleLight = lightScale.red < 1.0f || lightScale.green < 1.0f || lightScale.blue < 1.0f;
 	const bool applyTaint = TheGlobalData->m_taintOn && TheTerrainLogic->hasRetailTaint();
 	const RGBColor &taintColor = TheGlobalData->m_taintColor;
@@ -212,6 +213,8 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 			RetailFX::writeMatrix(floats, inverseView);
 		else if (name == "Cloud")
 			floats[0] = cloud;
+		else if (name == "LightningColor")
+			floats[0] = {lightning, lightning, lightning, 0.0f};
 		else if (name == "ShadowInfo" && shadowReady)
 		{
 			RetailFX::writeMatrix(floats, worldToShadow);

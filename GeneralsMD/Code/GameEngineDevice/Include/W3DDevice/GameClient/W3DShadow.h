@@ -48,7 +48,7 @@ public:
 	void removeShadow(Shadow *shadow);	///< removed shadow from rendering system and frees its resources.
 	void removeAllShadows(); ///< Remove all shadows.
 	void setShadowColor(UnsignedInt color) { m_shadowColor=color;}	///<sets the shadow color and alpha, value in ARGB format.
-	UnsignedInt getShadowColor() { return m_shadowColor;}	///<gets the shadow color and alpha, value in ARGB format.
+	UnsignedInt getShadowColor() const;
 	void setLightPosition(Int lightIndex, Real x, Real y, Real z);	///<sets the position of a specific light source.
 	void setTimeOfDay(TimeOfDay tod);
 	void invalidateCachedLightPositions();	///<forces shadow volumes to update regardless of last lightposition

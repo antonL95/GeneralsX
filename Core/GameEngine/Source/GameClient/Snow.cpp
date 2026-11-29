@@ -47,6 +47,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <sstream>
 #include <string>
@@ -70,6 +71,44 @@ void SnowManager::init()
 	m_time = 0;
 
 	updateIniSettings();
+}
+
+template<typename Assign>
+static void readRetailKeyedValues(std::istringstream &row, Assign assign)
+{
+	std::string token;
+	while (row >> token)
+	{
+		if (token.size() <= 2 || token[1] != ':')
+			continue;
+		char *end = nullptr;
+		const Real value = std::strtof(token.c_str() + 2, &end);
+		if (end != token.c_str() + 2 && std::isfinite(value))
+			assign(std::toupper(static_cast<unsigned char>(token[0])), value);
+	}
+}
+
+static void readRetailColor(std::istringstream &row, RGBColor &color)
+{
+	readRetailKeyedValues(row, [&color](int key, Real channel) {
+		const Real scaled = std::clamp(channel / 255.0f, 0.0f, 1.0f);
+		if (key == 'R')
+			color.red = scaled;
+		else if (key == 'G')
+			color.green = scaled;
+		else if (key == 'B')
+			color.blue = scaled;
+	});
+}
+
+static void readRetailCoord(std::istringstream &row, Coord2D &coord)
+{
+	readRetailKeyedValues(row, [&coord](int key, Real value) {
+		if (key == 'X')
+			coord.x = value;
+		else if (key == 'Y')
+			coord.y = value;
+	});
 }
 
 static void loadRetailCloudEffect(WeatherSetting &weather)
@@ -132,30 +171,28 @@ static void loadRetailCloudEffect(WeatherSetting &weather)
 					weather.m_cloudScrollSpeed = speed;
 			}
 			else if (stricmp(name.c_str(), "DarkeningFactor") == 0)
+				readRetailColor(row, weather.m_cloudDarkeningFactor);
+			else if (stricmp(name.c_str(), "LightningShadowColor") == 0)
+				readRetailColor(row, weather.m_cloudLightningShadowColor);
+			else if (stricmp(name.c_str(), "LightningShadows") == 0 ||
+				stricmp(name.c_str(), "JitterLightningLightPosition") == 0)
 			{
-				RGBColor color = weather.m_cloudDarkeningFactor;
-				std::string token;
-				while (row >> token)
-				{
-					if (token.size() > 2 && token[1] == ':')
-					{
-						char *end = nullptr;
-						const Real channel = std::strtof(token.c_str() + 2, &end);
-						if (end != token.c_str() + 2 && std::isfinite(channel))
-						{
-							const Real scaled = std::clamp(channel / 255.0f, 0.0f, 1.0f);
-							const int key = std::toupper(static_cast<unsigned char>(token[0]));
-							if (key == 'R')
-								color.red = scaled;
-							else if (key == 'G')
-								color.green = scaled;
-							else if (key == 'B')
-								color.blue = scaled;
-						}
-					}
-				}
-				weather.m_cloudDarkeningFactor = color;
+				std::string value;
+				if (row >> value)
+					(stricmp(name.c_str(), "LightningShadows") == 0 ? weather.m_cloudLightningShadows :
+						weather.m_jitterCloudLightningPosition) = stricmp(value.c_str(), "Yes") == 0;
 			}
+			else if (stricmp(name.c_str(), "LightningFrequency") == 0 ||
+				stricmp(name.c_str(), "LightningShadowIntensity") == 0)
+			{
+				Real value = 0.0f;
+				if ((row >> value) && std::isfinite(value))
+					(stricmp(name.c_str(), "LightningFrequency") == 0 ? weather.m_cloudLightningFrequency :
+						weather.m_cloudLightningShadowIntensity) = value;
+			}
+			else if (strnicmp(name.c_str(), "LightningLightPosition", 22) == 0 && name.size() == 23 &&
+				name[22] >= '1' && name[22] <= '3')
+				readRetailCoord(row, weather.m_cloudLightningLightPositions[name[22] - '1']);
 			else if (stricmp(name.c_str(), "DarkeningRate") == 0)
 			{
 				Real value = 0.0f;
@@ -320,9 +357,7 @@ void SnowManager::updateRetailWeatherPresentation(Int state, UnsignedInt frame)
 
 	if (!preset.hasLightning)
 	{
-		m_lightningTicks = 0;
-		m_lightningRolls = 0;
-		m_lightningIntensity = 0.0f;
+		endRetailLightning();
 		return;
 	}
 
@@ -330,16 +365,24 @@ void SnowManager::updateRetailWeatherPresentation(Int state, UnsignedInt frame)
 		return;
 	m_lastWeatherPresentationFrame = frame;
 	ScopedVisualRandom random(TRUE);
+	const Real retailLightningIntensityCap = 0.9f;
 	if (m_lightningTicks > 0)
 	{
 		--m_lightningTicks;
 		if (m_lightningTicks == 0)
+			endRetailLightning();
+		else
 		{
-			m_lightningRolls = 0;
-			m_lightningIntensity = 0.0f;
+			if (weather.m_jitterCloudLightningIntensity)
+				m_lightningIntensity = std::min(weather.m_cloudLightningIntensity.getValue(), retailLightningIntensityCap);
+			if (weather.m_jitterCloudLightningPosition &&
+				GameClientRandomValueReal(0.0f, 1.0f) < weather.m_cloudLightningFrequency && m_lightningShadowActive)
+				pickRetailLightningShadowRay();
 		}
-		else if (weather.m_jitterCloudLightningIntensity)
-			m_lightningIntensity = weather.m_cloudLightningIntensity.getValue();
+		if (traceWeather)
+			std::fprintf(stderr, "TEST weather-lightning-light frame=%u active=%d intensity=%.3f shadow=%d color=%08X ray=%.3f,%.3f,%.3f\n",
+				frame, m_lightningTicks > 0, getRetailLightningIntensity(), m_lightningShadowActive, m_lightningShadowColor,
+				m_lightningShadowRay.X, m_lightningShadowRay.Y, m_lightningShadowRay.Z);
 		return;
 	}
 
@@ -353,7 +396,19 @@ void SnowManager::updateRetailWeatherPresentation(Int state, UnsignedInt frame)
 	if (!std::isfinite(ticks) || ticks < 1.0f || ticks >= static_cast<Real>(std::numeric_limits<UnsignedInt>::max()))
 		return;
 	m_lightningTicks = static_cast<UnsignedInt>(ticks);
-	m_lightningIntensity = weather.m_cloudLightningIntensity.getValue();
+	m_lightningIntensity = std::min(weather.m_cloudLightningIntensity.getValue(), retailLightningIntensityCap);
+	if (weather.m_cloudLightningShadows)
+	{
+		m_lightningShadowActive = TRUE;
+		pickRetailLightningShadowRay();
+		const Real strength = weather.m_cloudLightningShadowIntensity;
+		const Int base = static_cast<Int>((1.0f - strength) * 255.0f);
+		const auto channel = [strength, base](Real authored) {
+			return static_cast<UnsignedInt>(std::clamp(static_cast<Int>(authored * strength * 255.0f + static_cast<Real>(base)), 0, 255));
+		};
+		const RGBColor &shadow = weather.m_cloudLightningShadowColor;
+		m_lightningShadowColor = 0xff000000u | channel(shadow.red) << 16 | channel(shadow.green) << 8 | channel(shadow.blue);
+	}
 	if (traceWeather)
 		std::fprintf(stderr, "TEST weather-lightning frame=%u duration=%u intensity=%.3f\n",
 			frame, m_lightningTicks, m_lightningIntensity);
@@ -377,11 +432,47 @@ RGBColor SnowManager::getRetailCloudyLightScale() const
 	if (!m_retailWeather || !TheWeatherSetting)
 		return scale;
 	const RGBColor &factor = TheWeatherSetting->m_cloudDarkeningFactor;
-	const Real lightning = std::isfinite(m_lightningIntensity) ? std::clamp(m_lightningIntensity, 0.0f, 1.0f) : 0.0f;
-	scale.red = std::clamp(1.0f - m_cloudyDarkness * factor.red, 0.0f, 1.0f) + lightning;
-	scale.green = std::clamp(1.0f - m_cloudyDarkness * factor.green, 0.0f, 1.0f) + lightning;
-	scale.blue = std::clamp(1.0f - m_cloudyDarkness * factor.blue, 0.0f, 1.0f) + lightning;
+	scale.red = std::clamp(1.0f - m_cloudyDarkness * factor.red, 0.0f, 1.0f);
+	scale.green = std::clamp(1.0f - m_cloudyDarkness * factor.green, 0.0f, 1.0f);
+	scale.blue = std::clamp(1.0f - m_cloudyDarkness * factor.blue, 0.0f, 1.0f);
 	return scale;
+}
+
+Bool SnowManager::getRetailLightningShadowRay(Vector3 &ray) const
+{
+	if (m_lightningTicks == 0 || !m_lightningShadowActive)
+		return FALSE;
+	ray = m_lightningShadowRay;
+	return TRUE;
+}
+
+Bool SnowManager::getRetailLightningShadowColor(UnsignedInt &color) const
+{
+	if (m_lightningTicks == 0 || !m_lightningShadowActive)
+		return FALSE;
+	color = m_lightningShadowColor;
+	return TRUE;
+}
+
+void SnowManager::pickRetailLightningShadowRay()
+{
+	const auto &positions = TheWeatherSetting->m_cloudLightningLightPositions;
+	const Coord2D &position = positions[GameClientRandomValue(0, static_cast<Int>(positions.size()) - 1)];
+	const Real degrees = std::numbers::pi_v<Real> / 180.0f;
+	const Real tilt = position.x * degrees + std::numbers::pi_v<Real> * 0.5f;
+	const Real heading = position.y * degrees;
+	m_lightningShadowRay.Set(std::sin(tilt) * std::cos(heading), std::sin(tilt) * std::sin(heading), std::cos(tilt));
+	m_lightningShadowRay.Normalize();
+}
+
+void SnowManager::endRetailLightning()
+{
+	m_lightningTicks = 0;
+	m_lightningRolls = 0;
+	m_lightningIntensity = 0.0f;
+	m_lightningShadowActive = FALSE;
+	m_lightningShadowColor = 0;
+	m_lightningShadowRay.Set(0.0f, 0.0f, 0.0f);
 }
 
 void SnowManager::updateRetailCloudy()
@@ -462,9 +553,7 @@ void SnowManager::reset()
 	stopRetailWeatherSound();
 	m_weatherPreset = -1;
 	m_lastWeatherPresentationFrame = 0;
-	m_lightningTicks = 0;
-	m_lightningRolls = 0;
-	m_lightningIntensity = 0.0f;
+	endRetailLightning();
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
 	if (m_retailWeather)
 		resetRetailSpellRain();
@@ -585,6 +674,13 @@ static void parseCloudEffectField(INI* ini, void* instance, void*, const void*)
 	Parse(ini, instance, &(weather->*Member), nullptr);
 }
 
+template<std::size_t Index>
+static void parseLightningLightPosition(INI* ini, void* instance, void*, const void*)
+{
+	auto* weather = static_cast<WeatherSetting*>(instance);
+	INI::parseCoord2D(ini, instance, &weather->m_cloudLightningLightPositions[Index], nullptr);
+}
+
 static void parseCloudScrollSpeed(INI* ini, void* instance, void*, const void*)
 {
 	Real speed = 0.0f;
@@ -607,6 +703,14 @@ static const FieldParse retailCloudEffectFields[] =
 	{ "LightningIntensity", parseCloudEffectField<&WeatherSetting::m_cloudLightningIntensity, INI::parseGameClientRandomVariable>, nullptr, 0 },
 	{ "JitterLightningLightIntensity", parseCloudEffectField<&WeatherSetting::m_jitterCloudLightningIntensity, INI::parseBool>, nullptr, 0 },
 	{ "LightningFX", parseCloudEffectField<&WeatherSetting::m_cloudLightningFX, INI::parseAsciiString>, nullptr, 0 },
+	{ "LightningShadows", parseCloudEffectField<&WeatherSetting::m_cloudLightningShadows, INI::parseBool>, nullptr, 0 },
+	{ "JitterLightningLightPosition", parseCloudEffectField<&WeatherSetting::m_jitterCloudLightningPosition, INI::parseBool>, nullptr, 0 },
+	{ "LightningFrequency", parseCloudEffectField<&WeatherSetting::m_cloudLightningFrequency, INI::parseReal>, nullptr, 0 },
+	{ "LightningShadowColor", parseCloudEffectField<&WeatherSetting::m_cloudLightningShadowColor, INI::parseRGBColor>, nullptr, 0 },
+	{ "LightningShadowIntensity", parseCloudEffectField<&WeatherSetting::m_cloudLightningShadowIntensity, INI::parseReal>, nullptr, 0 },
+	{ "LightningLightPosition1", parseLightningLightPosition<0>, nullptr, 0 },
+	{ "LightningLightPosition2", parseLightningLightPosition<1>, nullptr, 0 },
+	{ "LightningLightPosition3", parseLightningLightPosition<2>, nullptr, 0 },
 	{ nullptr, nullptr, nullptr, 0 },
 };
 

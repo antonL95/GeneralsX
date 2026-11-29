@@ -95,6 +95,12 @@ class WeatherSetting : public Overridable
 		GameClientRandomVariable m_cloudLightningDuration{};
 		GameClientRandomVariable m_cloudLightningIntensity{};
 		Bool m_jitterCloudLightningIntensity = FALSE;
+		Bool m_jitterCloudLightningPosition = FALSE;
+		Bool m_cloudLightningShadows = FALSE;
+		Real m_cloudLightningFrequency = 0.0f;
+		RGBColor m_cloudLightningShadowColor = {};
+		Real m_cloudLightningShadowIntensity = 0.0f;
+		std::array<Coord2D, 3> m_cloudLightningLightPositions{};
 		AsciiString m_cloudLightningFX;
 
 		static void parseRetailPreset(INI* ini);
@@ -145,6 +151,9 @@ class SnowManager : public SubsystemInterface
 	Bool isRetailCloudyActive() const { return m_retailWeather && m_cloudyDarkness > 0.0f; }
 	Real getRetailCloudyDarkness() const { return m_retailWeather ? m_cloudyDarkness : 0.0f; }
 	RGBColor getRetailCloudyLightScale() const;
+	Real getRetailLightningIntensity() const { return m_lightningTicks > 0 ? m_lightningIntensity : 0.0f; }
+	Bool getRetailLightningShadowRay(Vector3 &ray) const;
+	Bool getRetailLightningShadowColor(UnsignedInt &color) const;
 
   protected :
 
@@ -184,6 +193,11 @@ class SnowManager : public SubsystemInterface
 	UnsignedInt m_lightningTicks = 0;
 	UnsignedInt m_lightningRolls = 0;
 	Real m_lightningIntensity = 0.0f;
+	Bool m_lightningShadowActive = FALSE;
+	Vector3 m_lightningShadowRay{};
+	UnsignedInt m_lightningShadowColor = 0;
+	void pickRetailLightningShadowRay();
+	void endRetailLightning();
 };
 
 extern SnowManager *TheSnowManager;  ///< the ray effects singleton external
