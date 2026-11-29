@@ -1564,11 +1564,8 @@ static Bool executeRetailPower(
 	const SpecialPowerTemplate* spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID(specialPowerID);
 	if (!spTemplate)
 		return FALSE;
-	if (spTemplate->getRequiredScience() != SCIENCE_INVALID)
-	{
-		if (!member->getControllingPlayer() || !member->getControllingPlayer()->hasScience(spTemplate->getRequiredScience()))
-			return FALSE;
-	}
+	if (!spTemplate->isUnlockedFor(member->getControllingPlayer()))
+		return FALSE;
 	SpecialPowerModuleInterface* mod = member->getSpecialPowerModule(spTemplate);
 	if (!mod)
 		return FALSE;
