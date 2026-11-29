@@ -427,6 +427,25 @@ void GameLogic::prepareNewGame( GameMode gameMode, GameDifficulty diff, Int rank
 
 }
 
+static void runRetailSpellBookTriggers(Object* book, const CommandButton* button, const Coord3D& location)
+{
+	const UnsignedInt options = button->getOptions();
+	if (!TheRetailCommandCatalog || BitIsSet(options, COMMAND_OPTION_NEED_OBJECT_TARGET))
+		return;
+	const Bool atLocation = BitIsSet(options, NEED_TARGET_POS);
+	for (const AsciiString& name : button->getCommandTriggers())
+	{
+		const CommandButton* triggered = name.isEmpty() ? nullptr : TheRetailCommandCatalog->findCommandButton(name);
+		const SpecialPowerTemplate* power = triggered ? triggered->getSpecialPowerTemplate() : nullptr;
+		if (!power)
+			continue;
+		if (!atLocation)
+			book->doSpecialPower(power, triggered->getOptions());
+		else if (triggered->getCommandType() == GUI_COMMAND_SPECIAL_POWER)
+			book->doSpecialPowerAtLocation(power, &location, INVALID_ANGLE, triggered->getOptions());
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** This message handles dispatches object command messages to the
   * appropriate objects.
@@ -665,6 +684,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 				book->doSpecialPowerAtLocation(power, &location, INVALID_ANGLE, options);
 			else
 				book->doSpecialPower(power, options);
+			runRetailSpellBookTriggers(book, button, location);
 			break;
 		}
 		case GameMessage::MSG_RETAIL_HORDE_COMMAND:
