@@ -1,4 +1,4 @@
-20 create Player_1 GoblinFissure 0 400,800,0
+20 create Player_1 GoblinFissure 0 1800,300,0
 25 objupgrade Player_1 GoblinFissure 0 Upgrade_WildFissureLevel2
 40 queuebutton Player_1 GoblinFissure 0 Command_ConstructWildGiantBat
 200 create PlyrCreeps GiantBatFixtureFarm 0 900,3250,0
@@ -16,4 +16,4 @@
 450 destroy PlyrCreeps GiantBatFixtureHero 0
 450 destroy PlyrCreeps GiantBatFixtureFarm 0
 450 destroy PlyrCreeps GondorFighterHorde 0
-1440 summon-rules-census Player_1 WildGiantBatInterface 0 600 400 800
+1440 summon-rules-census Player_1 WildGiantBatInterface 0 600 1800 300
