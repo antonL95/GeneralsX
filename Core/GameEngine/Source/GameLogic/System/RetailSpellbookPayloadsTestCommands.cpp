@@ -6,7 +6,9 @@
 
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
+#include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
@@ -34,6 +36,25 @@ void reportSummon(const RetailTestCommands::Context& ctx)
 		summon->getPosition()->x, summon->getPosition()->y, body ? body->getHealth() : 0.0f, body ? body->getMaxHealth() : 0.0f,
 		justBuilt, contain ? static_cast<Int>(contain->getContainCount()) : -1, lifeLeft);
 }
+
+void reportBuff(const RetailTestCommands::Context& ctx)
+{
+	Object* target = ctx.requireObject(false);
+	if (!target)
+		return;
+	const BodyModuleInterface* body = target->getBodyModule();
+	const AttributeModifierHelper* helper = target->getAttributeModifierHelper();
+	const Int list = AttributeModifiers::findList(AsciiString(ctx.argument));
+	Int remaining = -1;
+	if (helper && list >= 0)
+		for (const auto& entry : helper->getStack().active())
+			if (entry.list == list)
+				remaining = entry.endFrame == 0 ? 0 : static_cast<Int>(entry.endFrame - ctx.frame);
+	std::fprintf(stderr, "SPELLPAYLOADS buff frame=%u object=%.*s:%s:%d health=%.1f list=%s remaining=%d dealt=%.3f taken=%.3f speed=%.3f\n",
+		ctx.frame, static_cast<Int>(ctx.playerName.size()), ctx.playerName.data(), ctx.targetName, ctx.ordinal,
+		body ? body->getHealth() : 0.0f, ctx.argument, remaining, AttributeModifiers::damageDealtFactor(target),
+		AttributeModifiers::damageTakenFactor(target, DAMAGE_SLASH), AttributeModifiers::speedFactor(target));
+}
 }
 #endif
 
@@ -43,6 +64,7 @@ void registerRetailSpellbookPayloadsTestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("spellbook-payloads-summon", reportSummon);
+	registerAction("spellbook-payloads-buff", reportBuff);
 #endif
 }
 }
