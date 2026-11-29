@@ -794,6 +794,7 @@ public:
 	void attachToObjectBone(const Object* object, const AsciiString& bone);
 	void setRetailTargetMatrix(const Matrix3D* matrix) { setLocalTransform(matrix); m_retailHasTargetMatrix = TRUE; }
 	const Matrix3D* getRetailTargetMatrix() const { return m_retailHasTargetMatrix ? &m_localTransform : nullptr; }
+	const Matrix3D* getNonIdentityLocalTransform() const { return m_isLocalIdentity ? nullptr : &m_localTransform; }
 	void setRetailTargetEndpoint(const Coord3D& endpoint) { m_retailTargetEndpoint = endpoint; m_retailHasTargetEndpoint = TRUE; }
 	const Coord3D* getRetailTargetEndpoint() const { return m_retailHasTargetEndpoint ? &m_retailTargetEndpoint : nullptr; }
 

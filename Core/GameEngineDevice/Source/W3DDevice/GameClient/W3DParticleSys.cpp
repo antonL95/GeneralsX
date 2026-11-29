@@ -108,30 +108,31 @@ void renderModelParticles(RenderInfoClass& info, ParticleSystemManager::Particle
 				break;
 			Matrix3D transform(true);
 			const Matrix3D* target = system->getRetailTargetMatrix();
-			if (target)
-				transform = *target;
-			const Real angle = particle->getAngle();
-			const Real xy = particle->getAngleXY();
-			if (xy != 0.0f)
-				transform.Rotate_X(xy);
-			const Real modelAngleX = particle->getModelAngleX();
-			if (modelAngleX != 0.0f)
-				transform.Rotate_X(modelAngleX);
-			const Real modelAngleY = particle->getModelAngleY();
-			if (modelAngleY != 0.0f)
-				transform.Rotate_Y(modelAngleY);
+			if (const Matrix3D* local = system->getNonIdentityLocalTransform())
+				transform = *local;
+			const Real angle = -particle->getAngle();
 			const Int rotation = definition ? definition->getFXRotation() : ParticleSystemTemplate::ROTATION_Z;
 			if (rotation == ParticleSystemTemplate::ROTATION_X)
 				transform.Rotate_X(angle);
 			else if (rotation == ParticleSystemTemplate::ROTATION_Y)
 				transform.Rotate_Y(angle);
-			else if (rotation == ParticleSystemTemplate::ROTATION_Z || rotation == ParticleSystemTemplate::ROTATION_VIEW)
-				transform.Rotate_Z(target ? -angle : angle);
+			else if (rotation == ParticleSystemTemplate::ROTATION_Z)
+				transform.Rotate_Z(angle);
+			else if (rotation == ParticleSystemTemplate::ROTATION_VIEW)
+			{
+				const Vector3 axis(particle->m_vel.x, -particle->m_vel.y, particle->m_vel.z);
+				const Real length2 = axis.Length2();
+				if (length2 > 0.0f)
+				{
+					const Matrix3D base(transform);
+					Matrix3D::Multiply(base, Matrix3D(axis / WWMath::Sqrt(length2), angle), &transform);
+				}
+			}
 			transform.Scale(size.x, size.y, size.z);
 			transform.Set_Translation(Vector3(position->x, position->y, position->z));
 			if (traceOrientation && definition)
-				std::fprintf(stderr, "TEST particle-orientation frame=%u name=%s x-axis=%.5f,%.5f,%.5f\n",
-					TheGameClient->getFrame(), definition->getName().str(), transform[0][0], transform[1][0], transform[2][0]);
+				std::fprintf(stderr, "TEST particle-orientation frame=%u name=%s angle=%.5f x-axis=%.5f,%.5f,%.5f\n",
+					TheGameClient->getFrame(), definition->getName().str(), particle->getAngle(), transform[0][0], transform[1][0], transform[2][0]);
 			if (target && traceTargetMatrices)
 				std::fprintf(stderr, "TEST particle-model %u %s id=%d y-axis=%.5f,%.5f,%.5f\n",
 					TheGameClient->getFrame(), system->getTemplate()->getName().str(),

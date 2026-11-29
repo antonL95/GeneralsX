@@ -1,3 +1,4 @@
+import math
 import re
 
 render_env = {"PLAYTEST_PIN_DYNAMIC_LOD": "1", "GENERALSX_TEST_PARTICLE_ORIENTATION": "1"}
@@ -83,10 +84,18 @@ def check(log):
         if not first or not last or last[0] - first[0] < 0.4 or last[1] - first[1] < 0.9:
             raise RuntimeError(f"Particle angles did not advance for {axis}: {rotations}")
     axes = {}
-    for name, x, y, z in re.findall(
-        r"^TEST particle-orientation frame=40 name=(TestParticleRotation[XYV]) x-axis=([-\d.]+),([-\d.]+),([-\d.]+)$",
+    for name, angle, x, y, z in re.findall(
+        r"^TEST particle-orientation frame=40 name=(TestParticleRotation[XYV]) angle=([-\d.]+) x-axis=([-\d.]+),([-\d.]+),([-\d.]+)$",
         log, re.MULTILINE
     ):
-        axes[name[-1]] = (float(x), float(y), float(z))
-    if len(axes) != 3 or abs(axes["X"][0] - 1) > 0.01 or abs(axes["Y"][2]) < 0.1 or abs(axes["V"][1]) < 0.1:
-        raise RuntimeError(f"Drawable rotation axes did not render as expected: {axes}")
+        axes[name[-1]] = (float(angle), (float(x), float(y), float(z)))
+    expected = {
+        "X": lambda a: (1.0, 0.0, 0.0),
+        "Y": lambda a: (math.cos(a), 0.0, math.sin(a)),
+        "V": lambda a: (math.cos(a), 0.0, -math.sin(a)),
+    }
+    if len(axes) != 3 or any(
+        abs(axes[axis][0]) < 0.1 or max(abs(got - want) for got, want in zip(axes[axis][1], expected[axis](axes[axis][0]))) > 0.01
+        for axis in expected
+    ):
+        raise RuntimeError(f"Drawable rotation axes did not follow the retail basis: {axes}")
