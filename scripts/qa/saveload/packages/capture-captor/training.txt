@@ -6,7 +6,7 @@
 240 capture-captor-state PlyrCreeps CaptureFlag 0
 250 move Player_1 GondorForlong 0 - 470 1330
 256 capture-captor-state PlyrCreeps CaptureFlag 0
-260 power Player_1 GondorForlong 0 SpecialAbilityCaptureBuilding
-261 aim Player_1 GondorForlong 0 PlyrCreeps:CaptureFlag:1
+262 power Player_1 GondorForlong 0 SpecialAbilityCaptureBuilding
+263 aim Player_1 GondorForlong 0 PlyrCreeps:CaptureFlag:1
 500 capture-captor-state PlyrCreeps CaptureFlag 1
 900 capture-captor-state PlyrCreeps CaptureFlag 1

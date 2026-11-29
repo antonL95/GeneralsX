@@ -8,7 +8,7 @@
 232 fear-flag-enter Player_1 FearRecoveryUnit 0 PlyrCreeps:FearRecoverySource:0,false
 232 fear-flag-enter Player_1 FearRecoveryUnit 1 PlyrCreeps:FearRecoverySource:0,true
 236 fear-flag-enter Player_1 FearRecoveryUnit 2 PlyrCreeps:FearRecoverySource:0,true
-238 lua-fear-event Player_1 FearRecoveryCower 0 BeAfraidOfGateDamaged,PlyrCreeps:FearRecoverySource:0
+237 lua-fear-event Player_1 FearRecoveryCower 0 BeAfraidOfGateDamaged,PlyrCreeps:FearRecoverySource:0
 240 fear-recovery-state Player_1 FearRecoveryUnit 2
 240 fear-lock-probe Player_1 FearRecoveryCower 0
 240 create PlyrCreeps FearRecoveryRadiator 0 740,1950,0
@@ -19,12 +19,12 @@
 256 fear-recovery-state Player_1 FearRecoveryUnit 2
 256 fear-recovery-state Player_1 FearRecoveryUnit 1
 262 fear-recovery-state Player_1 FearRecoveryUnit 1
+262 fear-recovery-state Player_1 FearRecoveryHorde 0
 268 fear-recovery-state Player_1 FearRecoveryUnit 1
 274 fear-recovery-state Player_1 FearRecoveryUnit 1
-274 fear-recovery-state Player_1 FearRecoveryHorde 0
 276 fear-lock-probe Player_1 FearRecoveryCower 0
 280 fear-recovery-state Player_1 FearRecoveryUnit 1
 290 fear-recovery-state Player_1 FearRecoveryUnit 1
+300 fear-recovery-state Player_1 FearRecoveryUnit 0
 300 fear-recovery-state Player_1 FearRecoveryUnit 1
 330 fear-recovery-state Player_1 FearRecoveryUnit 2
-360 fear-recovery-state Player_1 FearRecoveryUnit 0
