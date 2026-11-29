@@ -449,7 +449,7 @@ RetailBattleSite makeRetailBattleSite(const Player& player, const Coord3D& posit
 	MemoryPoolObjectHolder holder(objects);
 	for (Object* object = objects->first(); object; object = objects->next())
 	{
-		if (!isRetailThreatContributor(*object))
+		if (!isRetailThreatContributor(*object) || player.getRelationship(object->getTeam()) != ENEMIES)
 			continue;
 		const Real threat = object->getRetailThreatValue();
 		site.total += threat;
@@ -3056,6 +3056,8 @@ void AISkirmishPlayer::updateRetail()
 				producer.getPosition(), RETAIL_ANTI_SCAN_RANGE, FROM_CENTER_2D, filters, ITER_SORTED_NEAR_TO_FAR);
 			MemoryPoolObjectHolder holder(nearby);
 			const Object* closest = nearby->first();
+			while (closest && closest->getControllingPlayer() == m_player)
+				closest = nearby->next();
 			if (closest &&(closest->isKindOf(rule.target) || closest->isKindOf(rule.nearbyAlso)))
 				return RetailUpgradeScore::Force;
 			return GameLogicRandomValueReal(0.0f, 1.0f) < RETAIL_ANTI_FORCE_CHANCE ?
