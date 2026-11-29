@@ -1670,7 +1670,7 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 		texture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 		texture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 		st = NEW W3DShadowTexture;
-		SET_REF_OWNER(st);
+		(void)SET_REF_OWNER(st);
 		st->Set_Name("");
 		st->setTexture(texture);
 	}
@@ -1690,7 +1690,7 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 			return nullptr;
 
 		st = NEW W3DShadowTexture;	// poolify
-		SET_REF_OWNER( st );
+		(void)SET_REF_OWNER( st );
 		st->Set_Name(texture_name);
 		m_W3DShadowTextureManager->addTexture( st );
 		st->setTexture(w3dTexture);
@@ -1797,7 +1797,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 			return nullptr;
 
 		st = NEW W3DShadowTexture;
-		SET_REF_OWNER( st );
+		(void)SET_REF_OWNER( st );
 		st->Set_Name(texture_name);
 		m_W3DShadowTextureManager->addTexture( st );
 		st->setTexture(w3dTexture);
@@ -1935,7 +1935,7 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 						return nullptr;
 
 					st = NEW W3DShadowTexture;	// poolify
-					SET_REF_OWNER( st );
+					(void)SET_REF_OWNER( st );
 					st->Set_Name(texture_name);
 					m_W3DShadowTextureManager->addTexture( st );
 					st->setTexture(w3dTexture);
@@ -2126,7 +2126,7 @@ W3DProjectedShadow* W3DProjectedShadowManager::createDecalShadow(Shadow::ShadowT
 			return nullptr;
 
 		st = NEW W3DShadowTexture;	// poolify
-		SET_REF_OWNER( st );
+		(void)SET_REF_OWNER( st );
 		st->Set_Name(texture_name);
 		m_W3DShadowTextureManager->addTexture( st );
 		st->setTexture(w3dTexture);
@@ -2653,7 +2653,7 @@ int W3DShadowTextureManager::createTexture(RenderObjClass *robj, const char *nam
 		goto Error;
 	}
 
-	SET_REF_OWNER( newTexture );
+	(void)SET_REF_OWNER( newTexture );
 	newTexture->Set_Name(name);
 
 	res=newTexture->init(robj);
