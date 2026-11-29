@@ -1,0 +1,74 @@
+250 science Player_1 - 0 SCIENCE_Devastation
+250 science Player_1 - 0 SCIENCE_BurningSands
+250 cmdtrigger-book-set Player_1 - 0 IsengardSpellBookCommandSet
+250 create PlyrCreeps SpellScorchMill 0 1900,1300,0
+250 create PlyrCreeps SpellScorchMill 1 1900,1490,0
+250 create PlyrCreeps SpellScorchMill 2 1900,1510,0
+250 create Player_1 SpellScorchMill 0 1800,1300,0
+250 create PlyrCreeps SpellScorchHall 0 2000,1300,0
+252 cash Player_1 - 0
+255 cmdtrigger-power Player_1 - 0 SpellBookDevastation
+260 cmdtrigger-cast Player_1 - 0 Command_SpellBookDevastation 1900 1300
+262 cash Player_1 - 0
+262 mapwide-object Player_1 SpellBookIsenDevastationCompromiseWeapon 0
+263 cmdtrigger-power Player_1 - 0 SpellBookDevastation
+270 cmdtrigger-cast Player_1 - 0 Command_SpellBookDevastation 1900 1300
+262 combat-partials-state PlyrCreeps SpellScorchMill 0 SpellBookIsenDevastation
+262 combat-partials-state PlyrCreeps SpellScorchMill 1 SpellBookIsenDevastation
+262 combat-partials-state PlyrCreeps SpellScorchMill 2 SpellBookIsenDevastation
+262 combat-partials-state Player_1 SpellScorchMill 0 SpellBookIsenDevastation
+262 combat-partials-state PlyrCreeps SpellScorchHall 0 SpellBookIsenDevastation
+300 combat-partials-state PlyrCreeps SpellScorchMill 0 SpellBookIsenDevastation
+300 combat-partials-state PlyrCreeps SpellScorchMill 1 SpellBookIsenDevastation
+300 combat-partials-state PlyrCreeps SpellScorchMill 2 SpellBookIsenDevastation
+300 combat-partials-state Player_1 SpellScorchMill 0 SpellBookIsenDevastation
+300 combat-partials-state PlyrCreeps SpellScorchHall 0 SpellBookIsenDevastation
+330 combat-partials-state PlyrCreeps SpellScorchMill 0 SpellBookIsenDevastation
+330 combat-partials-state PlyrCreeps SpellScorchMill 1 SpellBookIsenDevastation
+330 combat-partials-state PlyrCreeps SpellScorchMill 2 SpellBookIsenDevastation
+330 combat-partials-state Player_1 SpellScorchMill 0 SpellBookIsenDevastation
+330 combat-partials-state PlyrCreeps SpellScorchHall 0 SpellBookIsenDevastation
+1400 combat-partials-state PlyrCreeps SpellScorchMill 0 SpellBookIsenDevastation
+1400 combat-partials-state PlyrCreeps SpellScorchMill 1 SpellBookIsenDevastation
+1400 combat-partials-state PlyrCreeps SpellScorchMill 2 SpellBookIsenDevastation
+1400 combat-partials-state Player_1 SpellScorchMill 0 SpellBookIsenDevastation
+1400 combat-partials-state PlyrCreeps SpellScorchHall 0 SpellBookIsenDevastation
+580 cmdtrigger-book-set Player_1 - 0 AngmarSpellBookCommandSet
+585 create PlyrCreeps SpellScorchFoot 0 2600,1300,0
+585 create PlyrCreeps SpellScorchFoot 1 2600,1490,0
+585 create PlyrCreeps SpellScorchFoot 2 2600,1510,0
+585 create Player_1 SpellScorchHall 0 2700,1300,0
+585 create PlyrCreeps SpellScorchChampion 0 2620,1300,0
+598 create PlyrCreeps MordorMountainTroll 0 2600,1150,0
+598 create PlyrCreeps GoblinFighter 0 2500,1300,0
+590 cmdtrigger-power Player_1 - 0 SpellBookHaradSunstroke
+598 weatherstate - - 0
+600 cmdtrigger-cast Player_1 - 0 Command_SpellBookHaradBurningSands 2600 1300
+602 weatherstate - - 0
+602 mapwide-object Player_1 SunflareSunbeam 0
+603 cmdtrigger-power Player_1 - 0 SpellBookHaradSunstroke
+610 cmdtrigger-cast Player_1 - 0 Command_SpellBookHaradBurningSands 2600 1300
+599 combat-partials-state PlyrCreeps SpellScorchFoot 0 SunFlareTrollToStone
+599 combat-partials-state PlyrCreeps SpellScorchFoot 1 SunFlareTrollToStone
+599 combat-partials-state PlyrCreeps SpellScorchFoot 2 SunFlareTrollToStone
+599 combat-partials-state Player_1 SpellScorchHall 0 SunFlareTrollToStone
+599 combat-partials-state PlyrCreeps SpellScorchChampion 0 SunFlareTrollToStone
+599 combat-partials-state PlyrCreeps MordorMountainTroll 0 SunFlareTrollToStone
+599 combat-partials-state PlyrCreeps GoblinFighter 0 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps SpellScorchFoot 0 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps SpellScorchFoot 1 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps SpellScorchFoot 2 SunFlareTrollToStone
+604 combat-partials-state Player_1 SpellScorchHall 0 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps SpellScorchChampion 0 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps MordorMountainTroll 0 SunFlareTrollToStone
+604 combat-partials-state PlyrCreeps GoblinFighter 0 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps SpellScorchFoot 0 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps SpellScorchFoot 1 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps SpellScorchFoot 2 SunFlareTrollToStone
+620 combat-partials-state Player_1 SpellScorchHall 0 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps SpellScorchChampion 0 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps MordorMountainTroll 0 SunFlareTrollToStone
+620 combat-partials-state PlyrCreeps GoblinFighter 0 SunFlareTrollToStone
+1195 weatherstate - - 0
+1210 weatherstate - - 0
+1210 mapwide-object Player_1 SunflareSunbeam 0
