@@ -1,0 +1,20 @@
+200 create Player_1 IsengardSharku 0 1350,1850,0
+200 reveal Player_1 IsengardSharku 0
+201 hero-ability-rank Player_1 IsengardSharku 0 5
+202 hero-ability-select Player_1 IsengardSharku 0 -
+203 damage Player_1 IsengardSharku 0 1500
+203 create PlyrCreeps GondorArcher 0 1370,1850,0
+205 hero-ability-button Player_1 IsengardSharku 0 Command_SpecialAbilitySharkuManEater
+206 hero-ability-press Player_1 IsengardSharku 0 Command_SpecialAbilitySharkuManEater|GondorArcher
+240 hero-ability-probe Player_1 IsengardSharku 0 maneater_240|SpecialAbilityIsengardSharkuManEaterDrop
+260 hero-ability-probe Player_1 IsengardSharku 0 maneater_260|SpecialAbilityIsengardSharkuManEaterDrop
+260 hero-ability-probe PlyrCreeps GondorArcher 0 maneater_victim_260
+300 hero-ability-probe Player_1 IsengardSharku 0 maneater_300|SpecialAbilityIsengardSharkuManEaterDrop
+340 hero-ability-probe Player_1 IsengardSharku 0 maneater_340|SpecialAbilityIsengardSharkuManEaterDrop
+360 hero-ability-probe Player_1 IsengardSharku 0 maneater_360|SpecialAbilityIsengardSharkuManEaterDrop
+420 hero-ability-probe Player_1 IsengardSharku 0 maneater_drop|SpecialAbilityIsengardSharkuManEaterDrop
+420 hero-ability-probe Player_1 IsengardSharku 0 maneater_grab|SpecialAbilityIsengardSharkuManEaterGrab
+420 hero-ability-button Player_1 IsengardSharku 0 Command_SpecialAbilitySharkuManEater
+420 hero-ability-probe PlyrCreeps GondorArcher 0 maneater_victim_end
+430 destroy Player_1 IsengardSharku 0
+430 destroy PlyrCreeps GondorArcher 0

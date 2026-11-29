@@ -24,7 +24,12 @@ check() {
     require_line 295 '^TEST hero-ability-probe frame=295 tag=soultrap_enemy .* mods=GuldurChillOfGrave' gwanthaur-soultrap-debuff &&
     require_line 320 '^TEST hero-ability-press frame=320 .* button=Command_SpecialAbilityGwanthaurSacrifice .* accepted=1' gwanthaur-sacrifice-press &&
     require_line 350 '^TEST hero-ability-probe frame=350 tag=sacrifice_mid .* contain=1' gwanthaur-sacrifice-grab &&
-    require_line 450 '^TEST hero-ability-probe frame=450 tag=sacrifice_end .* ready=0' gwanthaur-sacrifice-recharge &&
+    require_line 400 '^TEST hero-ability-probe frame=400 tag=sacrifice_chain_400 .* hp=349[0-9]\.0/5500\.0 .* cond=[^ ]*EATING.* power=SpecialAbilityAngmarShadeEatMeDrop ready=1 ' gwanthaur-sacrifice-chain-waits &&
+    require_line 420 '^TEST hero-ability-probe frame=420 tag=sacrifice_chain_420 .* cond=[^ ]*UNPACKING' gwanthaur-sacrifice-chain-fling &&
+    require_line 450 '^TEST hero-ability-probe frame=450 tag=sacrifice_drop .* hp=459[0-9]\.0/5500\.0 .* power=SpecialAbilityAngmarShadeEatMeDrop ready=0 readyFrame=1195 ' gwanthaur-sacrifice-chain-heal &&
+    require_line 450 '^TEST hero-ability-probe frame=450 tag=sacrifice_victim_end .* alive=0' gwanthaur-sacrifice-chain-victim &&
+    require_line 450 '^TEST hero-ability-button frame=450 .* button=Command_SpecialAbilityGwanthaurSacrifice .* avail=4 enabled=0 ' gwanthaur-sacrifice-chain-button &&
+    require_line 450 '^TEST hero-ability-probe frame=450 tag=sacrifice_end .* power=SpecialAbilityAngmarShadeEatMeGrab ready=1 ' gwanthaur-sacrifice-source-ready &&
     require_line 470 '^TEST hero-ability-press frame=470 .* button=Command_SpecialAbilityGwanthaurReclamation .* accepted=1' gwanthaur-reclamation-press &&
     require_line 530 '^TEST hero-ability-probe frame=530 tag=reclamation_caster .* ready=0' gwanthaur-reclamation-recharge &&
     require_line 530 '^TEST hero-ability-probe frame=530 tag=reclamation_tower .* alive=0' gwanthaur-reclamation-kill &&

@@ -156,6 +156,7 @@
 3 spellbook-power-limit
 4 spirit-of-zigur
 4 gwanthaur-abilities
+4 chained-button
 4 harad-hero-abilities
 1 drag-preview-decals
 1 fortress-horn

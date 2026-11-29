@@ -12,10 +12,16 @@
 295 hero-ability-probe PlyrCreeps GondorFighter 0 soultrap_enemy
 318 destroy PlyrCreeps GondorFighter 0
 318 create PlyrCreeps GondorFighter 0 1725,1350,0
+318 damage Player_1 GuldurGwanthaur 0 2000
 320 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_pre|SpecialAbilityAngmarShadeEatMeGrab
 320 hero-ability-press Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurSacrifice|GondorFighter
 350 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_mid|SpecialAbilityAngmarShadeEatMeGrab
 350 hero-ability-probe PlyrCreeps GondorFighter 0 sacrifice_victim_mid
+400 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_chain_400|SpecialAbilityAngmarShadeEatMeDrop
+420 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_chain_420|SpecialAbilityAngmarShadeEatMeDrop
+450 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_drop|SpecialAbilityAngmarShadeEatMeDrop
+450 hero-ability-button Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurSacrifice
+450 hero-ability-probe PlyrCreeps GondorFighter 0 sacrifice_victim_end
 450 hero-ability-probe Player_1 GuldurGwanthaur 0 sacrifice_end|SpecialAbilityAngmarShadeEatMeGrab
 468 destroy PlyrCreeps GondorFighter 0
 468 create PlyrCreeps GondorBattleTower 0 1800,1350,0
