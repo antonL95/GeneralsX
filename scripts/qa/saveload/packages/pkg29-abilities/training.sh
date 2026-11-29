@@ -67,11 +67,7 @@ check() {
 		expect 'TEST pkg29 arrow cursor frame=200 armed=1 valid=1 cursor=Bombard'
 	fi
 	if covers 244; then
-		accepted=1
-		if [ "$phase" = resume ]; then
-			accepted=0
-		fi
-		expect "TEST pkg29 arrow frame=244 ready=0 accepted=$accepted firing=1 paralyzed=0"
+		expect 'TEST pkg29 arrow frame=244 ready=0 accepted=1 firing=1 paralyzed=0'
 		expect 'TEST pkg29 arrow health frame=244 owner=Player_1 hp=100000.000'
 	fi
 	if covers 360; then
