@@ -30,3 +30,11 @@ check() {
         done
     fi
 }
+
+compare() {
+    for phase in continue resume; do
+        awk -v first="$save_frame" '$1 == "WEATHERBUTTON" { split($2, f, "="); if (f[2] + 0 >= first) print }' \
+            "$out/$phase.log" > "$out/weather-buttons-$phase.txt"
+    done
+    diff -u "$out/weather-buttons-continue.txt" "$out/weather-buttons-resume.txt"
+}
