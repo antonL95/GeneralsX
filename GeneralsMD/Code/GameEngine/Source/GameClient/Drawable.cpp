@@ -4803,8 +4803,7 @@ void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 		return;
 
 	const Real t = TheFramePacer->getLogicFramePhase();
-	const Vector3 ahead = history.current + (history.current - history.previous);
-	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, ahead, t);
+	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, history.current, t);
 	const Matrix3D rotation = interpolateRetailTransform(history.previousTransform, history.currentTransform, t);
 	transform = rotation;
 	transform.Set_Translation(position);
