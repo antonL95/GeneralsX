@@ -1389,7 +1389,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 			const Real distanceSquared = dx * dx + dy * dy;
 			if (WeaponNuggetRules::insideMinimumRadius(nugget.m_minRadius, distanceSquared))
 				continue;
-			impactDistance = std::sqrt(distanceSquared);
+			impactDistance = WWMath::SqrtfOrigin(distanceSquared);
 		}
 		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
 		const UnsignedInt delay = fromQueue ? 0 : nugget.m_delayFrames;
