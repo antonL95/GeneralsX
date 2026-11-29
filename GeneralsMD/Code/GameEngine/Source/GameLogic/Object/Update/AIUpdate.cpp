@@ -85,6 +85,7 @@
 #include "GameLogic/Pathfinder/PathfindCell.h"
 
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/LuaScriptEngine.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TurretAI.h"
@@ -1201,6 +1202,12 @@ void AIUpdateInterface::queueLuaAllegiance(const Team& team)
 	wakeUpNow();
 }
 
+Bool AIUpdateInterface::checkLuaModelConditions()
+{
+	auto* lua = LuaScriptEngine::active();
+	return lua && lua->updateModelConditions(*getObject(), m_luaConditionSnapshot);
+}
+
 void AIUpdateInterface::wakeUpNow()
 {
 #ifdef SLEEPY_AI
@@ -1312,6 +1319,8 @@ UpdateSleepTime AIUpdateInterface::update()
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
+	if (checkLuaModelConditions())
+		subMachineSleep = UPDATE_SLEEP_NONE;
 	if (RetailFileLayers::enabled() && getAIUpdateModuleData()->m_fadeOnPortals)
 	{
 		Object* unit = getObject();
@@ -6363,6 +6372,12 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferInt(&m_nextGoalPathIndex);
 		}, [this] {
 			m_nextGoalPathIndex = -1;
+		} },
+		{ "lua-condition-snapshot", [this](Xfer* x) {
+			m_luaConditionSnapshot.xfer(x);
+			m_luaConditionSnapshotLoaded = TRUE;
+		}, [this] {
+			m_luaConditionSnapshotLoaded = FALSE;
 		} }
 	});
 }
@@ -6714,6 +6729,12 @@ Bool AIUpdateInterface::stanceAllowsChase(const Object* target) const
 void AIUpdateInterface::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
+
+	if (!m_luaConditionSnapshotLoaded)
+	{
+		m_luaConditionSnapshot = getObject()->getLogicModelConditions();
+		m_luaConditionSnapshotLoaded = TRUE;
+	}
 
 	if (m_burningDeathUntil && getObject()->getBodyModule()->getHealth() == 0.0f)
 	{

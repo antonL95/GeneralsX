@@ -31,6 +31,7 @@ namespace
 {
 constexpr char scriptPath[] = "Data\\Scripts\\Scripts.lua";
 constexpr char eventsPath[] = "Data\\Scripts\\ScriptEvents.xml";
+constexpr UnsignedInt firstModelEventFrame = 2;
 
 std::string readData(const char* path)
 {
@@ -96,12 +97,6 @@ struct EventList
 	std::vector<const ModelEvent*> modelEvents;
 };
 
-struct Registration
-{
-	const EventList* list;
-	LuaScriptEngine::ModelEventState modelEvents;
-};
-
 struct PushArgument
 {
 	lua_State* state;
@@ -143,12 +138,12 @@ public:
 	bool load(Xfer& crc) override;
 	void reset() override;
 	void clearObjects() override { m_objects.clear(); }
-	void registerObject(Object& object, ModelEventState state) override;
-	void finishObjectCreation(const Object& object) override;
+	void registerObject(Object& object) override;
 	void onDestroyed(Object& object) override;
 	bool dispatch(Object& object, std::string_view event, Argument second, Argument third) override;
 	bool dispatchScripted(Object& object, std::string_view event, Argument second, Argument third) override;
 	void modelConditionsChanged(Object& object, const ModelConditionFlags& previous) override;
+	Bool updateModelConditions(Object& object, ModelConditionFlags& snapshot) override;
 	void restoreHordeConditions() override;
 	void observe(const LuaDispatchObserver& observer, const std::function<void()>& trigger,
 		const LuaDispatchBefore* before);
@@ -161,8 +156,8 @@ private:
 		const LuaDispatchBefore* before;
 	};
 
-	const Registration* registeredObject(const Object& object) const;
-	const Registration* getRegistration(const Object& object) const;
+	const EventList* registeredList(const Object& object) const;
+	const EventList* getList(const Object& object) const;
 	bool invoke(Object& object, const EventList& list, std::string_view event, Argument second, Argument third);
 
 	std::string m_source;
@@ -170,7 +165,7 @@ private:
 	std::map<std::string, EventList, std::less<>> m_lists;
 	std::vector<ModelEvent> m_modelEvents;
 	std::set<std::string, std::less<>> m_scriptedEvents;
-	std::map<ObjectID, Registration> m_objects;
+	std::map<ObjectID, const EventList*> m_objects;
 	const Probe* m_probe = nullptr;
 };
 
@@ -244,7 +239,7 @@ void LogicLua::reset()
 		bindLogicLua(*m_state);
 }
 
-void LogicLua::registerObject(Object& object, ModelEventState state)
+void LogicLua::registerObject(Object& object)
 {
 	const auto* ai = object.getAIUpdateInterface();
 	auto list = ai ? m_lists.find(ai->getRetailLuaEventList().str()) : m_lists.end();
@@ -252,39 +247,31 @@ void LogicLua::registerObject(Object& object, ModelEventState state)
 	if (forced && list == m_lists.end())
 		list = m_lists.find("BaseScriptFunctions");
 	if (list != m_lists.end() || forced)
-		m_objects.emplace(object.getID(), Registration{list != m_lists.end() ? &list->second : nullptr, state});
+		m_objects.emplace(object.getID(), list != m_lists.end() ? &list->second : nullptr);
 }
 
-void LogicLua::finishObjectCreation(const Object& object)
+const EventList* LogicLua::registeredList(const Object& object) const
 {
 	const auto registered = m_objects.find(object.getID());
-	if (registered != m_objects.end())
-		registered->second.modelEvents = ModelEventState::Transitions;
+	return registered != m_objects.end() ? registered->second : nullptr;
 }
 
-const Registration* LogicLua::registeredObject(const Object& object) const
-{
-	const auto registered = m_objects.find(object.getID());
-	return registered != m_objects.end() ? &registered->second : nullptr;
-}
-
-const Registration* LogicLua::getRegistration(const Object& object) const
+const EventList* LogicLua::getList(const Object& object) const
 {
 	if (!m_state || object.isDestroyed() || (TheGameState && TheGameState->isInLoadGame()))
 		return nullptr;
-	return registeredObject(object);
+	return registeredList(object);
 }
 
 bool LogicLua::dispatch(Object& object, std::string_view event, Argument second, Argument third)
 {
-	const auto* registration = getRegistration(object);
-	return registration && registration->list && invoke(object, *registration->list, event, second, third);
+	const EventList* list = getList(object);
+	return list && invoke(object, *list, event, second, third);
 }
 
 void LogicLua::onDestroyed(Object& object)
 {
-	const auto* registration = getRegistration(object);
-	const EventList* list = registration ? registration->list : nullptr;
+	const EventList* list = getList(object);
 	m_objects.erase(object.getID());
 	if (list)
 		invoke(object, *list, "OnDestroyed", {}, {});
@@ -328,6 +315,9 @@ bool LogicLua::triggerModelEvent(Object& object, std::string_view name)
 		[name](const ModelEvent& rule) { return rule.name == name; });
 	if (event == m_modelEvents.end())
 		return false;
+	auto* ai = object.getAIUpdateInterface();
+	if (!ai)
+		return false;
 
 	const auto original = object.getLogicModelConditions();
 	auto active = original;
@@ -355,11 +345,13 @@ bool LogicLua::triggerModelEvent(Object& object, std::string_view name)
 		else
 			inactive.set(MODELCONDITION_FIRING_A);
 		object.clearAndSetModelConditionFlags(original, inactive);
+		ai->checkLuaModelConditions();
 	}
 	if (!object.isDestroyed() && !object.isEffectivelyDead())
 	{
 		const auto current = object.getLogicModelConditions();
 		object.clearAndSetModelConditionFlags(current, active);
+		ai->checkLuaModelConditions();
 	}
 	return true;
 }
@@ -371,19 +363,31 @@ bool LogicLua::dispatchScripted(Object& object, std::string_view event, Argument
 
 void LogicLua::modelConditionsChanged(Object& object, const ModelConditionFlags& previous)
 {
+	if (previous == object.getLogicModelConditions() || TheGameLogic->getFrame() < firstModelEventFrame)
+		return;
+	const EventList* list = getList(object);
+	if (!list || list->modelEvents.empty())
+		return;
+	if (auto* ai = object.getAIUpdateInterface())
+		ai->wakeForLuaModelConditions();
+}
+
+Bool LogicLua::updateModelConditions(Object& object, ModelConditionFlags& snapshot)
+{
 	const ModelConditionFlags current = object.getLogicModelConditions();
-	if (previous == current)
-		return;
-	const auto* registration = getRegistration(object);
-	if (!registration || !registration->list || registration->modelEvents != ModelEventState::Transitions || object.isEffectivelyDead())
-		return;
-	for (const ModelEvent* event : registration->list->modelEvents)
-	{
-		if (!event->matches(previous) && event->matches(current))
-			dispatch(object, event->name, {}, {});
-		if (object.isDestroyed() || object.isEffectivelyDead())
-			return;
-	}
+	if (snapshot == current)
+		return FALSE;
+	const EventList* list = TheGameLogic->getFrame() >= firstModelEventFrame ? getList(object) : nullptr;
+	if (list)
+		for (const ModelEvent* event : list->modelEvents)
+		{
+			if (object.isDestroyed() || object.isEffectivelyDead())
+				break;
+			if (event->matches(current) && !event->matches(snapshot))
+				dispatch(object, event->name, {}, {});
+		}
+	snapshot = current;
+	return object.getLogicModelConditions() != current;
 }
 
 void LogicLua::restoreHordeConditions()
@@ -428,8 +432,7 @@ void LogicLua::restoreHordeConditions()
 					object->setModelConditionState(static_cast<ModelConditionFlagType>(condition));
 				previous.set(condition, FALSE);
 			}
-		const auto* registration = registeredObject(*object);
-		const EventList* list = registration ? registration->list : nullptr;
+		const EventList* list = registeredList(*object);
 		if (!canRestoreUpgrades || !list)
 			continue;
 		const ModelConditionFlags current = object->getLogicModelConditions();

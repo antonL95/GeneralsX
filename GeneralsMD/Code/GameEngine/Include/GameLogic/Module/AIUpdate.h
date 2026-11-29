@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include "Common/ModelState.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIStateMachine.h"
@@ -360,6 +361,8 @@ public:
 	void setScriptedFearQuickRecovery(Bool quick) { m_scriptedFearQuickRecovery = quick; }
 	void queueLuaAllegiance(const Team& team);
 	UnsignedInt getLuaPendingTeam() const { return m_luaPendingTeam; }
+	Bool checkLuaModelConditions();
+	void wakeForLuaModelConditions() { wakeUpNow(); }
 	Bool areTurretsLinked() const { return getAIUpdateModuleData()->m_turretsLinked; }
 
 	// this is present solely for some transports to override, so that they can land before
@@ -915,6 +918,8 @@ private:
 	Int m_luaForbidPlayerCommands = SCRIPT_USES_INI;
 	Bool m_scriptedFearQuickRecovery = FALSE;
 	UnsignedInt m_luaPendingTeam = 0;
+	ModelConditionFlags m_luaConditionSnapshot;
+	Bool m_luaConditionSnapshotLoaded = TRUE;
 	Bool				m_isBlocked;
 	Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
 	Bool				m_upgradedLocomotors;
