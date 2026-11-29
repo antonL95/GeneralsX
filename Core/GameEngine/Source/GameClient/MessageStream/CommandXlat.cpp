@@ -2825,16 +2825,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 							msgType = issueAttackCommand( draw, type, command->getCommandType() );
 							break;
 #endif
-						case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
-						{
-							Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType( command->getSpecialPowerTemplate()->getSpecialPowerType() );
-							if( unit )
-								msgType = issueSpecialPowerCommand( command, type, draw, pos, unit );
-							break;
-						}
-						case GUI_COMMAND_SPECIAL_POWER://lorenzen
-							msgType = issueSpecialPowerCommand( command, type, draw, pos, nullptr );
-							break;
 						case GUI_COMMAND_FIRE_WEAPON:
 							msgType = issueFireWeaponCommand( command, type, draw, pos );
 							break;
