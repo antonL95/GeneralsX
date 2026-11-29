@@ -15,3 +15,4 @@
 56 audio-misc-broke Player_1 GondorWorker 0 GondorFarm 2450 1400
 60 audio-misc-transition-start - - 0 SoloMordorFade_LoadGame
 64 audio-misc-transition-stop - - 0 SoloMordorFade_LoadGame
+66 audio-misc-chat - - 0

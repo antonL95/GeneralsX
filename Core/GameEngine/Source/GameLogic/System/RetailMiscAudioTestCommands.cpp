@@ -21,6 +21,7 @@
 #include "GameClient/Keyboard.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameNetwork/ConnectionManager.h"
 
 #include <cstdio>
 #include <string_view>
@@ -172,6 +173,8 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		targetWithSpecialPower(ctx);
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
+	else if (cmd == "chat")
+		ConnectionManager::playIncomingChatNotification();
 	else if (cmd == "transition-start" && TheTransitionHandler)
 		TheTransitionHandler->setGroup(ctx.argument, TRUE);
 	else if (cmd == "transition-stop" && TheTransitionHandler)

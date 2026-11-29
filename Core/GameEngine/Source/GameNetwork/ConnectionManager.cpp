@@ -34,6 +34,7 @@
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
 #include "Common/LocalFileSystem.h"
+#include "Common/MiscAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
@@ -757,6 +758,7 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 	const Player *player = ThePlayerList->getPlayerFromSlotIndex(playerID);
 	if (!player)
 	{
+		playIncomingChatNotification();
 		TheInGameUI->message(L"%ls", unitext.str());
 		return;
 	}
@@ -770,10 +772,16 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		RGBColor rgb;
 		rgb.setFromInt(player->getPlayerColor());
 		TheInGameUI->messageColor(&rgb, L"%ls", unitext.str());
+		playIncomingChatNotification();
+	}
+}
 
-		// feedback for received chat messages in-game
-		AudioEventRTS audioEvent("GUICommunicatorIncoming");
-		TheAudio->addAudioEvent(&audioEvent);
+void ConnectionManager::playIncomingChatNotification()
+{
+	if (const MiscAudio* misc = TheAudio->getMiscAudio())
+	{
+		AudioEventRTS notification = misc->m_incomingChatNotification;
+		TheAudio->addAudioEvent(&notification);
 	}
 }
 
@@ -1856,10 +1864,7 @@ PlayerLeaveCode ConnectionManager::disconnectPlayer(Int slot) {
 	unicodeName = getPlayerName(slot);
 	if (!unicodeName.isEmpty() && m_connections[slot]) {
 		TheInGameUI->message("Network:PlayerLeftGame", unicodeName.str());
-
-		// People are boneheads. Also play a sound
-		static AudioEventRTS leftGameSound("GUIMessageReceived");
-		TheAudio->addAudioEvent(&leftGameSound);
+		playIncomingChatNotification();
 	}
 
 	if ((m_frameData[slot] != nullptr) && (m_frameData[slot]->getIsQuitting() == FALSE)) {

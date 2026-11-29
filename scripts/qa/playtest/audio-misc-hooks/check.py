@@ -36,3 +36,5 @@ def check(log):
     expected = {"PlaceBuilding": 3, "RallyPointSet": 1, "GUIClickDisabled": 1, "UnableToSetRallyPoint": 0, "TargetObject": 1}
     if counts != expected:
         raise RuntimeError(f"Queued MiscAudio events {counts} expected {expected}")
+    if queued(log, "GUIMessageReceived") != 1:
+        raise RuntimeError("The incoming chat notification was not queued from MiscAudio")

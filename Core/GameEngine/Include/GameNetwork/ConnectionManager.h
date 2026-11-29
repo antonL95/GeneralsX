@@ -118,6 +118,7 @@ public:
 	void flushConnections();
 
 	void processChat(NetChatCommandMsg *msg); // this actually needs to be public because it is frame-synchronized
+	static void playIncomingChatNotification();
 
 	void updateLoadProgress( Int progress );
 	void loadProgressComplete();
