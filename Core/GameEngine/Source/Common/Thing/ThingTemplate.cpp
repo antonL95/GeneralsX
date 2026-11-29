@@ -388,7 +388,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "EvaEventDieOwner", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaEventDieOwner) },
 	{ "EvaEventSecondDamageFarFromFirstOwner", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaEventSecondDamageFarFromFirstOwner) },
 	{ "EvaEventSecondDamageFarFromFirstScanRange", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.evaEventSecondDamageFarFromFirstScanRange) },
-	{ "EvaEventSecondDamageFarFromFirstTimeoutMS", INI::parseInt, nullptr, offsetof(ThingTemplate, m_rotwk.evaEventSecondDamageFarFromFirstTimeoutMS) },
+	{ "EvaEventSecondDamageFarFromFirstTimeoutMS", INI::parseDurationUnsignedInt, nullptr, offsetof(ThingTemplate, m_rotwk.evaEventSecondDamageFarFromFirstTimeout) },
 	{ "EvaOnFirstSightingEventEnemy", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaOnFirstSightingEventEnemy) },
 	{ "EvaOnFirstSightingEventNonEnemy", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.evaOnFirstSightingEventNonEnemy) },
 	{ "ExperienceScalarTable", INI::parseAsciiString, nullptr, offsetof(ThingTemplate, m_rotwk.experienceScalarTable) },

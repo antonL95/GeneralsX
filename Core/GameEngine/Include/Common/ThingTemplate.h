@@ -472,7 +472,7 @@ public:
 	{
 		Int voicePriority = 0;
 		UnsignedInt voiceAttackChargeTimeout = 0;
-		Int evaEventSecondDamageFarFromFirstTimeoutMS = 0;
+		UnsignedInt evaEventSecondDamageFarFromFirstTimeout = 0;
 		Int commandPoints = 0;
 		Int bountyValue = 0;
 		Int formationWidth = 0;

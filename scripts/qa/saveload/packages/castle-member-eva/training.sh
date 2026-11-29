@@ -1,4 +1,13 @@
 check() {
+    if covers 242; then
+        expect 'TEST castle-member-eva eva frame=242 event=CastleMemberEvaFirstHit played=1'
+    fi
+    if covers 253; then
+        expect 'TEST castle-member-eva eva frame=253 event=CastleMemberEvaFarHit played=0'
+    fi
+    if covers 258; then
+        expect 'TEST castle-member-eva eva frame=258 event=CastleMemberEvaFarHit played=1'
+    fi
     if covers 245; then
         expect 'TEST castle-member-eva eva frame=245 event=GenericEnemyUnitSighted played=1'
     fi

@@ -28,6 +28,7 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/ObjectIter.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CastleBehavior.h"
@@ -139,6 +140,7 @@ std::set<ObjectID> s_seenRings;
 std::set<ObjectID> s_seenEnemies;
 std::set<ObjectID> s_rubbleMembers;
 std::map<ObjectID, std::map<Int, UnsignedInt>> s_campDamage;
+std::map<ObjectID, UnsignedInt> s_secondDamageDeadlines;
 Settings s_settings;
 Settings s_defaultSettings;
 const Player *s_viewer = nullptr;
@@ -444,6 +446,7 @@ void transferRuntimeState(Xfer* xfer)
 void resetDamageHistory()
 {
 	s_campDamage.clear();
+	s_secondDamageDeadlines.clear();
 }
 
 void transferDamageHistory(Xfer* xfer)
@@ -477,12 +480,68 @@ void transferDamageHistory(Xfer* xfer)
 		if (!loading)
 			++camp;
 	}
+
+	UnsignedInt deadlineCount = static_cast<UnsignedInt>(s_secondDamageDeadlines.size());
+	xfer->xferUnsignedInt(&deadlineCount);
+	auto deadline = s_secondDamageDeadlines.cbegin();
+	for (UnsignedInt i = 0; i < deadlineCount; ++i)
+	{
+		ObjectID objectID = loading ? INVALID_ID : deadline->first;
+		UnsignedInt frame = loading ? 0 : deadline->second;
+		xfer->xferObjectID(&objectID);
+		xfer->xferUnsignedInt(&frame);
+		if (loading)
+			s_secondDamageDeadlines[objectID] = frame;
+		else
+			++deadline;
+	}
 }
 
 Bool isAuthoredEvent(const AsciiString& name)
 {
 	return name.isNotEmpty() && name.compareNoCase("None") != 0;
 }
+
+Bool isCoolingDownOrPending(const AsciiString& name, UnsignedInt frame)
+{
+	const AsciiString key = eventKey(name);
+	const Event* event = findEvent(key);
+	if (!event)
+		return FALSE;
+	const auto last = s_lastPlayed.find(key);
+	return (last != s_lastPlayed.end() && frame - last->second < event->repeat) ||
+		std::any_of(s_pending.begin(), s_pending.end(), [event](const Pending &pending) { return pending.event == event; });
+}
+
+#if !RTS_GENERALS
+void extendSecondDamageDeadline(const Object& object, UnsignedInt frame)
+{
+	const UnsignedInt timeout = object.getTemplate()->getRotWKObjectData().evaEventSecondDamageFarFromFirstTimeout;
+	if (!timeout)
+		return;
+	UnsignedInt& deadline = s_secondDamageDeadlines[object.getID()];
+	deadline = std::max(deadline, frame + timeout);
+}
+
+void blockSecondDamageNearby(const Object& damaged, UnsignedInt frame)
+{
+	const auto& data = damaged.getTemplate()->getRotWKObjectData();
+	if (data.evaEventSecondDamageFarFromFirstScanRange <= 0 || !isAuthoredEvent(data.evaEventDamagedOwner))
+	{
+		extendSecondDamageDeadline(damaged, frame);
+		return;
+	}
+	ObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(damaged.getPosition(),
+		data.evaEventSecondDamageFarFromFirstScanRange, FROM_BOUNDINGSPHERE_2D);
+	MemoryPoolObjectHolder hold(nearby);
+	for (const Object* object = nearby->first(); object; object = nearby->next())
+	{
+		if (object->getControllingPlayer() == damaged.getControllingPlayer() &&
+			object->getTemplate()->getRotWKObjectData().evaEventDamagedOwner.compareNoCase(data.evaEventDamagedOwner) == 0)
+			extendSecondDamageDeadline(*object, frame);
+	}
+}
+#endif
 
 Bool damagedByOtherThan(ObjectID castleID, Int playerIndex)
 {
@@ -904,15 +963,32 @@ void underAttack(Object &object, const DamageInfo &damage)
 		source->getDrawable()->getFullyObscuredByShroud())
 		name = &events.evaEventDamagedFromShroudedSourceOwner;
 
+	Bool substitutable = name != &events.evaEventDamagedByFireOwner;
 	if (member && member->isKeep())
 	{
 		const AsciiString &keepEvent = member->getUnderAttackEvaEventIfKeep();
 		if (isAuthoredEvent(keepEvent))
+		{
 			name = &keepEvent;
+			substitutable = FALSE;
+		}
 	}
 
-	queue(owner, name->isEmpty() ? AsciiString(object.isKindOf(KINDOF_STRUCTURE) ? "StructureUnderAttack" : "UnitUnderAttack") : *name,
-		object.getPosition(), object.friend_getRadarData() ? Ping::Attack : Ping::None);
+	AsciiString selected = name->isEmpty()
+		? AsciiString(object.isKindOf(KINDOF_STRUCTURE) ? "StructureUnderAttack" : "UnitUnderAttack")
+		: *name;
+	if (selected.compareNoCase("None") == 0)
+		return;
+
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const auto deadline = s_secondDamageDeadlines.find(object.getID());
+	if (substitutable && isAuthoredEvent(events.evaEventSecondDamageFarFromFirstOwner) &&
+		(deadline == s_secondDamageDeadlines.end() || deadline->second <= frame) &&
+		isCoolingDownOrPending(selected, frame))
+		selected = events.evaEventSecondDamageFarFromFirstOwner;
+
+	queue(owner, selected, object.getPosition(), object.friend_getRadarData() ? Ping::Attack : Ping::None);
+	blockSecondDamageNearby(object, frame);
 }
 #endif
 
