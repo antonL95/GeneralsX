@@ -32,6 +32,7 @@
 408 firetestweapon PlyrCreeps CombatCoverageTarget 0 BerethorSword,Player_1:CombatCoverageOverrideTarget:0
 409 fireweapon-cadence-health Player_1 CombatCoverageOverrideTarget 0 override-hit
 410 modapply PlyrCreeps CombatCoverageTarget 0 CombatCoverageStructureBounty
+410 combat-coverage-cash PlyrCreeps - 0 structure-before
 411 firetestweapon PlyrCreeps CombatCoverageTarget 0 CombatCoverageWound,Player_1:CombatCoverageStructure:0
 412 combat-coverage-cash PlyrCreeps - 0 structure-bounty
 439 fireweapon-cadence-health Player_1 CombatCoverageHealTarget 0 heal-pulsed
