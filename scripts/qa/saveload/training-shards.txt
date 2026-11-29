@@ -247,3 +247,4 @@
 3 giant-bat
 3 hc0016-turn
 3 transport-fade-default
+3 bat-claw
