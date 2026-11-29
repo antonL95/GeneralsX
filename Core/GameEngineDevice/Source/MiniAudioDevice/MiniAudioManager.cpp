@@ -585,6 +585,8 @@ void MiniAudioManager::resumeAudioFaded(AudioAffect which, UnsignedInt milliseco
 {
 	// GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
 	ScopedFPUGuard fpuGuard;
+	if (m_traceEnabled && milliseconds > 0)
+		std::fprintf(stderr, "AUDIO TRACE kind=resume-faded affect=%d ms=%u\n", static_cast<int>(which), milliseconds);
 	// GeneralsX @bugfix elmeriniemela 17/10/2026 Restart the sounds that pauseAudio() paused.
 	for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
 		PlayingAudio *playing = *it;

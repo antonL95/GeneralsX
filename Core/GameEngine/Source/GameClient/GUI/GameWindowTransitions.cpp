@@ -58,6 +58,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "Common/AudioAffect.h"
+#include "Common/AudioSettings.h"
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
 #include "Common/GlobalData.h"
@@ -289,7 +290,7 @@ namespace
 			{
 				if (m_fade)
 				{
-					const Int64 duration = static_cast<Int64>(m_frameLength) * MSEC_PER_SECOND / BaseFps;
+					const Int64 duration = static_cast<Int64>(std::max(0, m_audio->getAudioSettings()->m_fadeAudioFrames)) * MSEC_PER_SECOND / BaseFps;
 					const auto milliseconds = static_cast<UnsignedInt>(
 						std::min<Int64>(duration, std::numeric_limits<UnsignedInt>::max()));
 					m_audio->resumeAudioFaded(channels, milliseconds);

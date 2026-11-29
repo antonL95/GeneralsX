@@ -15,6 +15,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowTransitions.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
@@ -171,6 +172,10 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		targetWithSpecialPower(ctx);
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
+	else if (cmd == "transition-start" && TheTransitionHandler)
+		TheTransitionHandler->setGroup(ctx.argument, TRUE);
+	else if (cmd == "transition-stop" && TheTransitionHandler)
+		TheTransitionHandler->remove(ctx.argument, TRUE);
 }
 }
 #endif

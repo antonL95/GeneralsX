@@ -27,6 +27,9 @@ def check(log):
         raise RuntimeError("The object targeted special power was not issued")
     if "broke money=0" not in log:
         raise RuntimeError("The broke build did not empty the treasury")
+    fades = re.findall(r"AUDIO TRACE kind=resume-faded affect=\d+ ms=(\d+)", log)
+    if fades != ["2000"]:
+        raise RuntimeError(f"Unfrozen sounds faded over {fades} ms, expected TimeToFadeAudio 2000")
     if "disabled-click hit-parent=1" not in log:
         raise RuntimeError("The disabled child window did not reject the click")
     counts = {event: queued(log, event) for event in ("PlaceBuilding", "RallyPointSet", "GUIClickDisabled", "UnableToSetRallyPoint", "TargetObject")}
