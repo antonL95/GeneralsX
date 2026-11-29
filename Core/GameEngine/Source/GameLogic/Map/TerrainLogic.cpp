@@ -3408,12 +3408,6 @@ void TerrainLogic::fellMapTreeAwayFrom(MapTree& tree, const Coord3D& source)
 	tree.toppled = TRUE;
 	tree.fallDirection.x = tree.position.x - source.x;
 	tree.fallDirection.y = tree.position.y - source.y;
-	const Real length = WWMath::Sqrt(tree.fallDirection.x * tree.fallDirection.x + tree.fallDirection.y * tree.fallDirection.y);
-	if (length > 0.0f)
-	{
-		tree.fallDirection.x /= length;
-		tree.fallDirection.y /= length;
-	}
 }
 
 void TerrainLogic::toppleMapTree(const Coord3D& position, const Coord3D& harvesterPos)

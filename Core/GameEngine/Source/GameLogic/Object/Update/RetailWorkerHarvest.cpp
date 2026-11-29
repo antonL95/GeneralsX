@@ -68,8 +68,16 @@ void WorkerAIUpdateModuleData::addRetailHarvestFields(MultiIniFieldParse& p)
 	p.add(fields);
 }
 
-Coord3D WorkerAIUpdate::retailHarvestApproach(Object* worker, const LocomotorSet& locomotors, const Coord3D& tree)
+Bool WorkerAIUpdate::acceptsToppledApproach(Object* worker, const LocomotorSet& locomotors, Coord3D& candidate)
 {
+	return TheAI->pathfinder()->adjustDestination(worker, locomotors, &candidate) &&
+		!TheAI->pathfinder()->isPointOnWall(&candidate);
+}
+
+Coord3D WorkerAIUpdate::retailHarvestApproach(Object* worker, const LocomotorSet& locomotors, const Coord3D& tree, Int* rejected)
+{
+	if (rejected)
+		*rejected = 0;
 	Coord2D fall;
 	if (!TheTerrainLogic->getMapTreeFallDirection(tree, fall))
 		return tree;
@@ -79,8 +87,10 @@ Coord3D WorkerAIUpdate::retailHarvestApproach(Object* worker, const LocomotorSet
 		Coord3D candidate = tree;
 		candidate.x += fall.x * scale;
 		candidate.y += fall.y * scale;
-		if (TheAI->pathfinder()->adjustDestination(worker, locomotors, &candidate))
+		if (acceptsToppledApproach(worker, locomotors, candidate))
 			return candidate;
+		if (rejected)
+			++*rejected;
 	}
 	return tree;
 }
