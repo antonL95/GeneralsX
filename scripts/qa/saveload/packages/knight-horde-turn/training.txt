@@ -24,3 +24,4 @@
 390 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 440 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 540 knight-turn-probe Player_1 KnightHordeTurnHorde 0
+541 destroy Player_1 KnightHordeTurnHorde 0
