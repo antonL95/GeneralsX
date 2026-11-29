@@ -251,6 +251,9 @@ public:
 		return m_active && m_withinStartAbilityRange ? m_targetID : INVALID_ID;
 	}
 	const SpecialAbilityUpdateModuleData* getAuthoredAbilityData() const { return getSpecialAbilityUpdateModuleData(); }
+	const CommandButton* findChainedButton() const;
+	static const SpecialAbilityUpdate* findChainSource( const Object *obj, const SpecialPowerTemplate *power );
+	UnsignedInt getChainTargetRequestFrame() const { return m_chainTargetRequestFrame; }
 	Bool isChargeAttack() const { return m_active && getSpecialAbilityUpdateModuleData()->m_chargeAttackSpeedBoost; }
 	virtual Bool doesSpecialPowerHaveOverridableDestinationActive() const override { return false; } //Is it active now?
 	virtual Bool doesSpecialPowerHaveOverridableDestination() const override { return false; }	//Does it have it, even if it's not active?
@@ -293,6 +296,7 @@ protected:
 	Bool continuePreparation();	//Updates the preparation of ability -- like recalculating tracer lines.
 	virtual void triggerAbilityEffect();
 	void finishAbility();
+	void runChainedButton();
 
 	void validateSpecialObjects();
 
@@ -388,4 +392,6 @@ private:
 	UnsignedInt m_timedConditionEndFrame = 0;
 	Bool m_hasTargetPos = FALSE;
 	UnsignedInt m_customAnimationStartFrame = 0;
+	UnsignedInt m_commandOptions = 0;
+	UnsignedInt m_chainTargetRequestFrame = 0;
 };

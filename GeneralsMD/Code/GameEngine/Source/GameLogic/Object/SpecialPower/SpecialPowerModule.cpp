@@ -657,8 +657,8 @@ void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 		AutoHealBehavior::triggerRetailButtonHealing(getObject());
 	createViewObject(location);
 
-	// we won't be able to use the power for X number of frames now
-	startPowerRecharge();
+	if( !SpecialAbilityUpdate::findChainSource( getObject(), getSpecialPowerTemplate() ) )
+		startPowerRecharge();
 }
 
 //-------------------------------------------------------------------------------------------------

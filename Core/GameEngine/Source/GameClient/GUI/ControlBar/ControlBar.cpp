@@ -1706,6 +1706,7 @@ void ControlBar::update()
 	if (TheGlobalData->m_headless || !m_contextParent[ CP_MASTER ])
 		return;
 	getStarImage();
+	startChainedTargeting();
 	updateRadarAttackGlow();
 	if(m_controlBarSchemeManager)
 		m_controlBarSchemeManager->update();

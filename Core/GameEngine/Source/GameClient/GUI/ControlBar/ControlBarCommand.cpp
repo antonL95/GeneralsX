@@ -1474,6 +1474,12 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				return COMMAND_RESTRICTED;
 			// get special power module from the object to execute it
 			SpecialPowerModuleInterface *mod = obj->getSpecialPowerModule( command->getSpecialPowerTemplate() );
+			if( const SpecialAbilityUpdate *chainSource = SpecialAbilityUpdate::findChainSource( obj, command->getSpecialPowerTemplate() ) )
+			{
+				const CommandButton *chained = chainSource->findChainedButton();
+				if( SpecialPowerModuleInterface *chainedMod = chained ? obj->getSpecialPowerModule( chained->getSpecialPowerTemplate() ) : nullptr )
+					mod = chainedMod;
+			}
 
 			if( mod == nullptr )
 			{
@@ -1597,3 +1603,31 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 
 }
 
+
+void ControlBar::startChainedTargeting()
+{
+	if( !TheInGameUI || !TheGameLogic || TheInGameUI->getSelectCount() != 1 )
+		return;
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	const Drawable *draw = selected->empty() ? nullptr : selected->front();
+	const Object *obj = draw ? draw->getObject() : nullptr;
+	if( !obj || !obj->isLocallyControlled() )
+		return;
+	for( BehaviorModule **module = obj->getBehaviorModules(); *module; ++module )
+	{
+		SpecialPowerUpdateInterface *spu = (*module)->getSpecialPowerUpdateInterface();
+		if( !spu || !spu->isSpecialAbility() )
+			continue;
+		const SpecialAbilityUpdate *ability = dynamic_cast<const SpecialAbilityUpdate*>( *module );
+		const UnsignedInt requested = ability ? ability->getChainTargetRequestFrame() : 0;
+		if( requested == 0 || requested + 1 < TheGameLogic->getFrame() )
+			continue;
+		if( m_chainTargetObject == obj->getID() && m_chainTargetFrame == requested )
+			continue;
+		m_chainTargetObject = obj->getID();
+		m_chainTargetFrame = requested;
+		if( const CommandButton *button = ability->findChainedButton() )
+			TheInGameUI->setGUICommand( button );
+		return;
+	}
+}

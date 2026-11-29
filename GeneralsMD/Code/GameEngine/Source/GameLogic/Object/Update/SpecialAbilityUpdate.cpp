@@ -558,6 +558,7 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
   m_facingInitiated = false;
   m_facingComplete = false;
   m_withinStartAbilityRange = false;
+  m_commandOptions = commandOptions;
 
 //  getObject()->getControllingPlayer()->getAcademyStats()->recordSpecialPowerUsed( specialPowerTemplate );
 
@@ -2050,9 +2051,12 @@ void SpecialAbilityUpdate::finishAbility()
 			}
 		}
 	}
+	else if( data->m_chainedButton.isNotEmpty() )
+	{
+		runChainedButton();
+	}
 	else
 	{
-		//Clear any old AI before ending this special ability.
 		AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
 		if (ai)
 	  	ai->aiIdle(CMD_FROM_AI);
@@ -2064,6 +2068,46 @@ void SpecialAbilityUpdate::finishAbility()
 	//TheAudio->addAudioEvent(&event);
 
 	onExit( false );
+}
+
+const CommandButton* SpecialAbilityUpdate::findChainedButton() const
+{
+	const AsciiString& name = getSpecialAbilityUpdateModuleData()->m_chainedButton;
+	if( name.isEmpty() || !TheRetailCommandCatalog )
+		return nullptr;
+	return TheRetailCommandCatalog->findCommandButton( name );
+}
+
+const SpecialAbilityUpdate* SpecialAbilityUpdate::findChainSource( const Object *obj, const SpecialPowerTemplate *power )
+{
+	if( !obj || !power )
+		return nullptr;
+	for( BehaviorModule** module = obj->getBehaviorModules(); *module; ++module )
+	{
+		SpecialPowerUpdateInterface* spu = (*module)->getSpecialPowerUpdateInterface();
+		if( !spu || !spu->isSpecialAbility() )
+			continue;
+		const SpecialAbilityUpdate* ability = dynamic_cast<const SpecialAbilityUpdate*>( *module );
+		if( ability && ability->getTemplate() == power && ability->getSpecialAbilityUpdateModuleData()->m_chainedButton.isNotEmpty() )
+			return ability;
+	}
+	return nullptr;
+}
+
+void SpecialAbilityUpdate::runChainedButton()
+{
+	const CommandButton* button = findChainedButton();
+	if( !button )
+		return;
+	Object* self = getObject();
+	if( ( button->getOptions() & COMMAND_OPTION_NEED_TARGET ) == 0 )
+	{
+		self->doCommandButton( button, BitIsSet( m_commandOptions, COMMAND_FIRED_BY_SCRIPT ) ? CMD_FROM_SCRIPT : CMD_FROM_PLAYER );
+		return;
+	}
+	const Player* player = self->getControllingPlayer();
+	if( player && player->getPlayerType() == PLAYER_HUMAN )
+		m_chainTargetRequestFrame = TheGameLogic->getFrame();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2270,7 +2314,9 @@ void SpecialAbilityUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 		{"target-pos-flag", [this](Xfer* block) { block->xferBool(&m_hasTargetPos); }, [this] { m_hasTargetPos = FALSE; }},
 		{"custom-animation-start", [this](Xfer* block) {
 			block->xferUnsignedInt(&m_customAnimationStartFrame);
-		}, [this] { m_customAnimationStartFrame = 0; }}
+		}, [this] { m_customAnimationStartFrame = 0; }},
+		{"command-options", [this](Xfer* block) { block->xferUnsignedInt(&m_commandOptions); }, [this] { m_commandOptions = 0; }},
+		{"chain-target-request", [this](Xfer* block) { block->xferUnsignedInt(&m_chainTargetRequestFrame); }, [this] { m_chainTargetRequestFrame = 0; }}
 	});
 }
 

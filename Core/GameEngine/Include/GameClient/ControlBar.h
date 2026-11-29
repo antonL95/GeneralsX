@@ -1067,6 +1067,8 @@ protected:
 	GameWindow *m_contextParent[ NUM_CONTEXT_PARENTS ];		///< "parent" window for buttons that are part of the context sensitive interface
 	GameWindow *m_retailSelectionName = nullptr;
 	double m_retailAutoAbilityElapsedMs = 0.0;
+	ObjectID m_chainTargetObject = INVALID_ID;
+	UnsignedInt m_chainTargetFrame = 0;
 	GameWindow *m_retailPortrait = nullptr;
 	ObjectID m_retailPortraitObject = INVALID_ID;
 	GameWindow *m_retailResources = nullptr;
@@ -1125,6 +1127,7 @@ protected:
 	Int getRetailCommandCost(const CommandButton *command, const GameWindow *window) const;
 	void resetRetailCommandWindows();
 	void updateRetailHud();
+	void startChainedTargeting();
 	void updateRetailCounters();
 	void populateRetailUnderConstruction(Object *obj);
 	Bool toggleRetailTray(GameWindow *control, const CommandButton *command);
