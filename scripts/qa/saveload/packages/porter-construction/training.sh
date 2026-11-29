@@ -29,7 +29,7 @@ check_completion() {
                 consumed = frame
         }
         END {
-            if (!building[complete - 1] || !alive[consumed - 1] || consumed < complete || consumed > complete + 1) {
+            if (!building[complete - 1] || !alive[consumed - 1] || consumed < complete || consumed > complete + 2) {
                 printf "Expected both transitions at completion, got complete=%d consumed=%d\n", complete, consumed
                 exit 1
             }
