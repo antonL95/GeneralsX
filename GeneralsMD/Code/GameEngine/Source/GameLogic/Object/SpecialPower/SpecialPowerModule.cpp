@@ -1081,7 +1081,10 @@ void SpecialPowerModule::xferRetailBlocks( Xfer* xfer, Bool present )
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"requirements-pause", [this](Xfer* block) {
 			block->xferBool(&m_pausedByRequirements);
-		}, [this] { m_pausedByRequirements = FALSE; }}
+		}, [this] { m_pausedByRequirements = FALSE; }},
+		{"last-cast-accepted", [this](Xfer* block) {
+			block->xferBool(&m_lastCastAccepted);
+		}, [this] { m_lastCastAccepted = FALSE; }}
 	});
 }
 
