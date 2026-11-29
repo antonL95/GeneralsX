@@ -132,6 +132,7 @@ std::vector<ScoredKillAnnouncer> s_scoredKills;
 std::map<AsciiString, EventDefinition*> s_events;
 std::vector<Pending> s_pending;
 std::map<AsciiString, UnsignedInt> s_lastPlayed;
+std::map<AsciiString, UnsignedInt> s_cooldownExtensions;
 std::map<AsciiString, PlayedEvent> s_playedEvents;
 AudioEventRTS s_speech;
 UnsignedInt s_quietUntil = 0;
@@ -203,6 +204,24 @@ const Event* findEvent(const AsciiString& key)
 	return entry != s_events.end() && entry->second ? &entry->second->effective() : nullptr;
 }
 
+UnsignedInt cooldownEnd(const AsciiString& key, const Event& event)
+{
+	UnsignedInt end = 0;
+	const auto last = s_lastPlayed.find(key);
+	if (last != s_lastPlayed.end())
+		end = last->second + event.repeat;
+	const auto extension = s_cooldownExtensions.find(key);
+	if (extension != s_cooldownExtensions.end())
+		end = std::max(end, extension->second);
+	return end;
+}
+
+void markPlayed(const AsciiString& key, UnsignedInt frame)
+{
+	s_lastPlayed[key] = frame;
+	s_cooldownExtensions.erase(key);
+}
+
 void resetScoredKills()
 {
 	for (auto& rule : s_scoredKills)
@@ -224,6 +243,7 @@ void resetPlayback()
 {
 	resetRuntimeState();
 	s_lastPlayed.clear();
+	s_cooldownExtensions.clear();
 	s_viewer = nullptr;
 	s_speech.setPlayingHandle(0);
 }
@@ -497,6 +517,33 @@ void transferDamageHistory(Xfer* xfer)
 	}
 }
 
+void resetCooldownExtensions()
+{
+	s_cooldownExtensions.clear();
+}
+
+void transferCooldownExtensions(Xfer* xfer)
+{
+	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	if (loading)
+		resetCooldownExtensions();
+
+	UnsignedInt count = static_cast<UnsignedInt>(s_cooldownExtensions.size());
+	xfer->xferUnsignedInt(&count);
+	auto extension = s_cooldownExtensions.cbegin();
+	for (UnsignedInt i = 0; i < count; ++i)
+	{
+		AsciiString key = loading ? AsciiString() : extension->first;
+		UnsignedInt frame = loading ? 0 : extension->second;
+		xfer->xferAsciiString(&key);
+		xfer->xferUnsignedInt(&frame);
+		if (loading)
+			s_cooldownExtensions[key] = frame;
+		else
+			++extension;
+	}
+}
+
 Bool isAuthoredEvent(const AsciiString& name)
 {
 	return name.isNotEmpty() && name.compareNoCase("None") != 0;
@@ -508,8 +555,7 @@ Bool isCoolingDownOrPending(const AsciiString& name, UnsignedInt frame)
 	const Event* event = findEvent(key);
 	if (!event)
 		return FALSE;
-	const auto last = s_lastPlayed.find(key);
-	return (last != s_lastPlayed.end() && frame - last->second < event->repeat) ||
+	return frame < cooldownEnd(key, *event) ||
 		std::any_of(s_pending.begin(), s_pending.end(), [event](const Pending &pending) { return pending.event == event; });
 }
 
@@ -740,7 +786,8 @@ void xfer(Xfer* xfer, Bool present)
 			}
 		}, resetScoredKills},
 		{"eva-state", transferRuntimeState, resetRuntimeState},
-		{"eva-damage-history", transferDamageHistory, resetDamageHistory}
+		{"eva-damage-history", transferDamageHistory, resetDamageHistory},
+		{"eva-cooldown-extensions", transferCooldownExtensions, resetCooldownExtensions}
 	});
 }
 
@@ -770,9 +817,13 @@ void queue(const Player *recipient, const AsciiString &name, const Coord3D *posi
 		return;
 
 	const auto frame = TheGameLogic->getFrame();
-	const auto last = s_lastPlayed.find(key);
-	if (last != s_lastPlayed.end() && frame - last->second < event->repeat)
+	const UnsignedInt end = cooldownEnd(key, *event);
+	if (frame < end)
+	{
+		if (frame + event->quiet > end)
+			s_cooldownExtensions[key] = frame + event->quiet;
 		return;
+	}
 	if (std::any_of(s_pending.begin(), s_pending.end(), [event](const Pending &pending) { return pending.event == event; }))
 		return;
 	s_pending.push_back({event, name, frame, position ? *position : Coord3D{}, position != nullptr});
@@ -882,7 +933,7 @@ void update()
 	s_pending.erase(selected);
 	const Event &event = *pending.event;
 
-	s_lastPlayed[eventKey(pending.name)] = frame;
+	markPlayed(eventKey(pending.name), frame);
 	s_quietUntil = frame + event.quiet;
 	for (const AsciiString &name : event.blocks)
 	{
@@ -890,7 +941,7 @@ void update()
 		const Event* blocked = findEvent(key);
 		if (!blocked)
 			continue;
-		s_lastPlayed[key] = frame;
+		markPlayed(key, frame);
 		std::erase_if(s_pending, [blocked](const Pending &other) { return other.event == blocked; });
 	}
 

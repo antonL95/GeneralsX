@@ -50,3 +50,14 @@
 345 castle-member-eva-since - - 323 EnemyCampDestroyed
 350 destroy PlyrCreeps CastleMemberEvaAttacker 0
 350 destroy Player_1 CastleMemberEvaAttacker 0
+355 create Player_1 CastleMemberEvaQuietPost 0 3650,2950,0
+355 create PlyrCreeps CastleMemberEvaQuietAttacker 0 3670,2950,0
+360 castle-member-eva-damage PlyrCreeps CastleMemberEvaQuietAttacker 0 Player_1:CastleMemberEvaQuietPost:0
+365 castle-member-eva-since - - 355 CastleMemberEvaQuietHit
+375 castle-member-eva-damage PlyrCreeps CastleMemberEvaQuietAttacker 0 Player_1:CastleMemberEvaQuietPost:0
+400 castle-member-eva-damage PlyrCreeps CastleMemberEvaQuietAttacker 0 Player_1:CastleMemberEvaQuietPost:0
+430 castle-member-eva-since - - 395 CastleMemberEvaQuietHit
+470 castle-member-eva-damage PlyrCreeps CastleMemberEvaQuietAttacker 0 Player_1:CastleMemberEvaQuietPost:0
+475 castle-member-eva-since - - 465 CastleMemberEvaQuietHit
+480 destroy Player_1 CastleMemberEvaQuietPost 0
+480 destroy PlyrCreeps CastleMemberEvaQuietAttacker 0

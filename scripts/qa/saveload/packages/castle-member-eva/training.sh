@@ -43,4 +43,13 @@ check() {
     if covers 345; then
         expect 'TEST castle-member-eva since frame=345 event=EnemyCampDestroyed since=323 played=1'
     fi
+    if covers 365; then
+        expect 'TEST castle-member-eva since frame=365 event=CastleMemberEvaQuietHit since=355 played=1'
+    fi
+    if covers 430; then
+        expect 'TEST castle-member-eva since frame=430 event=CastleMemberEvaQuietHit since=395 played=0'
+    fi
+    if covers 475; then
+        expect 'TEST castle-member-eva since frame=475 event=CastleMemberEvaQuietHit since=465 played=1'
+    fi
 }
