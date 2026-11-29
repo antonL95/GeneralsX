@@ -1,98 +1,98 @@
-600 create Player_1 CastleStandBackPacked 0 300,3500,0
-600 create Player_1 CastleStandBackTarget 0 1400,2900,0
-600 create Player_1 CastleStandBackRing 0 1680,2900,0
-600 create Player_1 CastleStandBackRing 1 1677,2944,0
-600 create Player_1 CastleStandBackRing 2 1666,2987,0
-600 create Player_1 CastleStandBackRing 3 1649,3027,0
-600 create Player_1 CastleStandBackRing 4 1627,3065,0
-600 create Player_1 CastleStandBackRing 5 1598,3098,0
-600 create Player_1 CastleStandBackRing 6 1565,3127,0
-600 create Player_1 CastleStandBackRing 7 1527,3149,0
-600 create Player_1 CastleStandBackRing 8 1487,3166,0
-600 create Player_1 CastleStandBackRing 9 1444,3177,0
-600 create Player_1 CastleStandBackRing 10 1400,3180,0
-600 create Player_1 CastleStandBackRing 11 1355,3177,0
-600 create Player_1 CastleStandBackRing 12 1312,3166,0
-600 create Player_1 CastleStandBackRing 13 1272,3149,0
-600 create Player_1 CastleStandBackRing 14 1234,3127,0
-600 create Player_1 CastleStandBackRing 15 1201,3098,0
-600 create Player_1 CastleStandBackRing 16 1172,3065,0
-600 create Player_1 CastleStandBackRing 17 1150,3027,0
-600 create Player_1 CastleStandBackRing 18 1133,2987,0
-600 create Player_1 CastleStandBackRing 19 1122,2944,0
-600 create Player_1 CastleStandBackRing 20 1119,2900,0
-600 create Player_1 CastleStandBackRing 21 1122,2855,0
-600 create Player_1 CastleStandBackRing 22 1133,2812,0
-600 create Player_1 CastleStandBackRing 23 1150,2772,0
-600 create Player_1 CastleStandBackRing 24 1172,2734,0
-600 create Player_1 CastleStandBackRing 25 1201,2701,0
-600 create Player_1 CastleStandBackRing 26 1234,2672,0
-600 create Player_1 CastleStandBackRing 27 1272,2650,0
-600 create Player_1 CastleStandBackRing 28 1312,2633,0
-600 create Player_1 CastleStandBackRing 29 1355,2622,0
-600 create Player_1 CastleStandBackRing 30 1399,2619,0
-600 create Player_1 CastleStandBackRing 31 1444,2622,0
-600 create Player_1 CastleStandBackRing 32 1487,2633,0
-600 create Player_1 CastleStandBackRing 33 1527,2650,0
-600 create Player_1 CastleStandBackRing 34 1565,2672,0
-600 create Player_1 CastleStandBackRing 35 1598,2701,0
-600 create Player_1 CastleStandBackRing 36 1627,2734,0
-600 create Player_1 CastleStandBackRing 37 1649,2772,0
-600 create Player_1 CastleStandBackRing 38 1666,2812,0
-600 create Player_1 CastleStandBackRing 39 1677,2855,0
-602 castle-member-eva-link Player_1 CastleStandBackTarget 0 Player_1:CastleStandBackPacked:0
-604 collapse-site Player_1 CastleStandBackRing 0 Player_1:CastleStandBackRing:1 1680 2900
-905 create PlyrCreeps GondorFighter 0 500,2900,0
-905 create PlyrCreeps GondorFighter 1 1800,2900,180
-905 create PlyrCreeps GondorFighter 2 1400,2570,90
-920 attack PlyrCreeps GondorFighter 0 Player_1:CastleStandBackTarget:0
-920 attack PlyrCreeps GondorFighter 1 Player_1:CastleStandBackTarget:0
-920 attack PlyrCreeps GondorFighter 2 Player_1:CastleStandBackTarget:0
-1200 health PlyrCreeps GondorFighter 1
-1200 health PlyrCreeps GondorFighter 2
-1300 health PlyrCreeps GondorFighter 0
-1301 destroy PlyrCreeps GondorFighter 0
-1301 destroy PlyrCreeps GondorFighter 1
-1301 destroy PlyrCreeps GondorFighter 2
-1301 destroy Player_1 CastleStandBackTarget 0
-1301 destroy Player_1 CastleStandBackRing 0
-1301 destroy Player_1 CastleStandBackRing 1
-1301 destroy Player_1 CastleStandBackRing 2
-1301 destroy Player_1 CastleStandBackRing 3
-1301 destroy Player_1 CastleStandBackRing 4
-1301 destroy Player_1 CastleStandBackRing 5
-1301 destroy Player_1 CastleStandBackRing 6
-1301 destroy Player_1 CastleStandBackRing 7
-1301 destroy Player_1 CastleStandBackRing 8
-1301 destroy Player_1 CastleStandBackRing 9
-1301 destroy Player_1 CastleStandBackRing 10
-1301 destroy Player_1 CastleStandBackRing 11
-1301 destroy Player_1 CastleStandBackRing 12
-1301 destroy Player_1 CastleStandBackRing 13
-1301 destroy Player_1 CastleStandBackRing 14
-1301 destroy Player_1 CastleStandBackRing 15
-1301 destroy Player_1 CastleStandBackRing 16
-1301 destroy Player_1 CastleStandBackRing 17
-1301 destroy Player_1 CastleStandBackRing 18
-1301 destroy Player_1 CastleStandBackRing 19
-1301 destroy Player_1 CastleStandBackRing 20
-1301 destroy Player_1 CastleStandBackRing 21
-1301 destroy Player_1 CastleStandBackRing 22
-1301 destroy Player_1 CastleStandBackRing 23
-1301 destroy Player_1 CastleStandBackRing 24
-1301 destroy Player_1 CastleStandBackRing 25
-1301 destroy Player_1 CastleStandBackRing 26
-1301 destroy Player_1 CastleStandBackRing 27
-1301 destroy Player_1 CastleStandBackRing 28
-1301 destroy Player_1 CastleStandBackRing 29
-1301 destroy Player_1 CastleStandBackRing 30
-1301 destroy Player_1 CastleStandBackRing 31
-1301 destroy Player_1 CastleStandBackRing 32
-1301 destroy Player_1 CastleStandBackRing 33
-1301 destroy Player_1 CastleStandBackRing 34
-1301 destroy Player_1 CastleStandBackRing 35
-1301 destroy Player_1 CastleStandBackRing 36
-1301 destroy Player_1 CastleStandBackRing 37
-1301 destroy Player_1 CastleStandBackRing 38
-1301 destroy Player_1 CastleStandBackRing 39
-1301 destroy Player_1 CastleStandBackPacked 0
+560 create Player_1 CastleStandBackPacked 0 300,3500,0
+560 create Player_1 CastleStandBackTarget 0 1400,2900,0
+560 create Player_1 CastleStandBackRing 0 1680,2900,0
+560 create Player_1 CastleStandBackRing 1 1677,2944,0
+560 create Player_1 CastleStandBackRing 2 1666,2987,0
+560 create Player_1 CastleStandBackRing 3 1649,3027,0
+560 create Player_1 CastleStandBackRing 4 1627,3065,0
+560 create Player_1 CastleStandBackRing 5 1598,3098,0
+560 create Player_1 CastleStandBackRing 6 1565,3127,0
+560 create Player_1 CastleStandBackRing 7 1527,3149,0
+560 create Player_1 CastleStandBackRing 8 1487,3166,0
+560 create Player_1 CastleStandBackRing 9 1444,3177,0
+560 create Player_1 CastleStandBackRing 10 1400,3180,0
+560 create Player_1 CastleStandBackRing 11 1355,3177,0
+560 create Player_1 CastleStandBackRing 12 1312,3166,0
+560 create Player_1 CastleStandBackRing 13 1272,3149,0
+560 create Player_1 CastleStandBackRing 14 1234,3127,0
+560 create Player_1 CastleStandBackRing 15 1201,3098,0
+560 create Player_1 CastleStandBackRing 16 1172,3065,0
+560 create Player_1 CastleStandBackRing 17 1150,3027,0
+560 create Player_1 CastleStandBackRing 18 1133,2987,0
+560 create Player_1 CastleStandBackRing 19 1122,2944,0
+560 create Player_1 CastleStandBackRing 20 1119,2900,0
+560 create Player_1 CastleStandBackRing 21 1122,2855,0
+560 create Player_1 CastleStandBackRing 22 1133,2812,0
+560 create Player_1 CastleStandBackRing 23 1150,2772,0
+560 create Player_1 CastleStandBackRing 24 1172,2734,0
+560 create Player_1 CastleStandBackRing 25 1201,2701,0
+560 create Player_1 CastleStandBackRing 26 1234,2672,0
+560 create Player_1 CastleStandBackRing 27 1272,2650,0
+560 create Player_1 CastleStandBackRing 28 1312,2633,0
+560 create Player_1 CastleStandBackRing 29 1355,2622,0
+560 create Player_1 CastleStandBackRing 30 1399,2619,0
+560 create Player_1 CastleStandBackRing 31 1444,2622,0
+560 create Player_1 CastleStandBackRing 32 1487,2633,0
+560 create Player_1 CastleStandBackRing 33 1527,2650,0
+560 create Player_1 CastleStandBackRing 34 1565,2672,0
+560 create Player_1 CastleStandBackRing 35 1598,2701,0
+560 create Player_1 CastleStandBackRing 36 1627,2734,0
+560 create Player_1 CastleStandBackRing 37 1649,2772,0
+560 create Player_1 CastleStandBackRing 38 1666,2812,0
+560 create Player_1 CastleStandBackRing 39 1677,2855,0
+562 castle-member-eva-link Player_1 CastleStandBackTarget 0 Player_1:CastleStandBackPacked:0
+564 collapse-site Player_1 CastleStandBackRing 0 Player_1:CastleStandBackRing:1 1680 2900
+865 create PlyrCreeps GondorFighter 0 500,2900,0
+865 create PlyrCreeps GondorFighter 1 1800,2900,180
+865 create PlyrCreeps GondorFighter 2 1400,2570,90
+870 attack PlyrCreeps GondorFighter 0 Player_1:CastleStandBackTarget:0
+870 attack PlyrCreeps GondorFighter 1 Player_1:CastleStandBackTarget:0
+870 attack PlyrCreeps GondorFighter 2 Player_1:CastleStandBackTarget:0
+1150 health PlyrCreeps GondorFighter 1
+1150 health PlyrCreeps GondorFighter 2
+1150 health PlyrCreeps GondorFighter 0
+1160 destroy PlyrCreeps GondorFighter 0
+1160 destroy PlyrCreeps GondorFighter 1
+1160 destroy PlyrCreeps GondorFighter 2
+1160 destroy Player_1 CastleStandBackTarget 0
+1160 destroy Player_1 CastleStandBackRing 0
+1160 destroy Player_1 CastleStandBackRing 1
+1160 destroy Player_1 CastleStandBackRing 2
+1160 destroy Player_1 CastleStandBackRing 3
+1160 destroy Player_1 CastleStandBackRing 4
+1160 destroy Player_1 CastleStandBackRing 5
+1160 destroy Player_1 CastleStandBackRing 6
+1160 destroy Player_1 CastleStandBackRing 7
+1160 destroy Player_1 CastleStandBackRing 8
+1160 destroy Player_1 CastleStandBackRing 9
+1160 destroy Player_1 CastleStandBackRing 10
+1160 destroy Player_1 CastleStandBackRing 11
+1160 destroy Player_1 CastleStandBackRing 12
+1160 destroy Player_1 CastleStandBackRing 13
+1160 destroy Player_1 CastleStandBackRing 14
+1160 destroy Player_1 CastleStandBackRing 15
+1160 destroy Player_1 CastleStandBackRing 16
+1160 destroy Player_1 CastleStandBackRing 17
+1160 destroy Player_1 CastleStandBackRing 18
+1160 destroy Player_1 CastleStandBackRing 19
+1160 destroy Player_1 CastleStandBackRing 20
+1160 destroy Player_1 CastleStandBackRing 21
+1160 destroy Player_1 CastleStandBackRing 22
+1160 destroy Player_1 CastleStandBackRing 23
+1160 destroy Player_1 CastleStandBackRing 24
+1160 destroy Player_1 CastleStandBackRing 25
+1160 destroy Player_1 CastleStandBackRing 26
+1160 destroy Player_1 CastleStandBackRing 27
+1160 destroy Player_1 CastleStandBackRing 28
+1160 destroy Player_1 CastleStandBackRing 29
+1160 destroy Player_1 CastleStandBackRing 30
+1160 destroy Player_1 CastleStandBackRing 31
+1160 destroy Player_1 CastleStandBackRing 32
+1160 destroy Player_1 CastleStandBackRing 33
+1160 destroy Player_1 CastleStandBackRing 34
+1160 destroy Player_1 CastleStandBackRing 35
+1160 destroy Player_1 CastleStandBackRing 36
+1160 destroy Player_1 CastleStandBackRing 37
+1160 destroy Player_1 CastleStandBackRing 38
+1160 destroy Player_1 CastleStandBackRing 39
+1160 destroy Player_1 CastleStandBackPacked 0
