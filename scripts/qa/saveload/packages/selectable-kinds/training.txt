@@ -7,7 +7,7 @@
 230 selectable-kinds-probe Player_1 SelectableKindsAlways 0
 230 selectable-kinds-probe Player_1 SelectableKindsMoveOnly 0
 232 selectable-kinds-drag Player_1 TreeLothlorienBase08 0
-236 selectable-kinds-selected Player_1 TreeLothlorienBase08 0
+235 selectable-kinds-selected Player_1 TreeLothlorienBase08 0
 237 selectable-kinds-drag Player_1 SelectableKindsMoveOnly 0
 241 selectable-kinds-selected Player_1 SelectableKindsMoveOnly 0
 270 selectable-kinds-probe Player_1 TreeLothlorienBase08 0

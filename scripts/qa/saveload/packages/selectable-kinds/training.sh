@@ -7,7 +7,7 @@ check() {
             expect "TEST selectable-kinds $frame SelectableKindsMoveOnly object=1 click=0 drag=0"
         fi
     done
-    for frame in 236 276; do
+    for frame in 235 276; do
         if covers "$frame"; then
             expect "TEST selectable-kinds $frame TreeLothlorienBase08 selected=1"
         fi
