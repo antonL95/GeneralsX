@@ -1265,21 +1265,28 @@ void Drawable::inheritRetailOclFadeIn(const Drawable& parent)
 	m_oclFadeOut = FALSE;
 }
 
+Real Drawable::getStealthWaveOpacity() const
+{
+	if (m_stealthWaveFrames == 0 || TheGameClient == nullptr)
+		return m_stealthWaveActive ? std::clamp(m_stealthWaveMinimum, 0.0f, 1.0f) : m_effectiveStealthOpacity;
+	const UnsignedInt elapsed = TheGameClient->getFrame() - m_stealthBlendStartFrame;
+	const Real cycles = static_cast<Real>(elapsed) / m_stealthWaveFrames;
+	Real target = m_effectiveStealthOpacity;
+	if (m_stealthWaveActive)
+	{
+		const Real middle = (m_stealthWaveMinimum + m_stealthWaveMaximum) * 0.5f;
+		const Real amplitude = (m_stealthWaveMaximum - m_stealthWaveMinimum) * 0.5f;
+		const Real wave = middle + amplitude * WWMath::SinTrig(m_stealthWavePhase + 2.0f * WWMATH_PI * (elapsed % m_stealthWaveFrames) / m_stealthWaveFrames);
+		target = std::clamp(wave, 0.0f, 1.0f);
+	}
+	if (cycles >= 1.0f)
+		return target;
+	return m_stealthBlendStartOpacity + (target - m_stealthBlendStartOpacity) * cycles;
+}
+
 Real Drawable::getEffectiveOpacity() const
 {
-	Real stealthOpacity = m_effectiveStealthOpacity;
-	if (m_object && m_object->hasPowerInvisibility() && TheGameClient &&
-		(m_stealthLook == STEALTHLOOK_VISIBLE_FRIENDLY || m_stealthLook == STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED))
-	{
-		const UnsignedInt cycle = std::clamp(TheGlobalData->m_invisibilityOpacityCycleFrames,
-			LOGICFRAMES_PER_SECOND / 10u, LOGICFRAMES_PER_SECOND * 360u);
-		const UnsignedInt phase = (TheGameClient->getFrame() + static_cast<UnsignedInt>(m_object->getID())) % cycle;
-		const Real weight = 0.5f + 0.5f * WWMath::SinTrig(2.0f * WWMATH_PI * phase / cycle);
-		const Real minimum = TheGlobalData->m_invisibilityOpacityMin;
-		const Real maximum = TheGlobalData->m_invisibilityOpacityMax;
-		stealthOpacity = std::clamp(minimum + (maximum - minimum) * weight, 0.0f, 1.0f);
-	}
-	const Real opacity = m_explicitOpacity * stealthOpacity;
+	const Real opacity = m_explicitOpacity * getStealthWaveOpacity();
 	return m_oclFadeIn || m_oclFadeOut ? opacity * getRetailOclFadeOpacity() : opacity;
 }
 
@@ -1355,6 +1362,13 @@ void Drawable::imitateStealthLook( Drawable& otherDraw )
   m_hiddenByStealth = otherDraw.isDrawableEffectivelyHidden();
   m_stealthLook = otherDraw.getStealthLook();
   m_secondMaterialPassOpacity = otherDraw.getSecondMaterialPassOpacity();
+  m_stealthWaveMinimum = otherDraw.m_stealthWaveMinimum;
+  m_stealthWaveMaximum = otherDraw.m_stealthWaveMaximum;
+  m_stealthWavePhase = otherDraw.m_stealthWavePhase;
+  m_stealthBlendStartOpacity = otherDraw.m_stealthBlendStartOpacity;
+  m_stealthWaveFrames = otherDraw.m_stealthWaveFrames;
+  m_stealthBlendStartFrame = otherDraw.m_stealthBlendStartFrame;
+  m_stealthWaveActive = otherDraw.m_stealthWaveActive;
 
 }
 
@@ -2877,11 +2891,29 @@ void Drawable::validatePos() const
 #endif
 
 
+void Drawable::setStealthLook(StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames)
+{
+	if (look == m_stealthLook)
+		return;
+	const Real current = getStealthWaveOpacity();
+	setStealthLook(look);
+	m_stealthBlendStartOpacity = current;
+	m_stealthBlendStartFrame = TheGameClient ? TheGameClient->getFrame() : 0;
+	m_stealthWaveMinimum = waveMinimum;
+	m_stealthWaveMaximum = waveMaximum;
+	m_stealthWaveFrames = waveFrames;
+	m_stealthWaveActive = look == STEALTHLOOK_VISIBLE_FRIENDLY || look == STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED;
+	if (m_stealthWaveActive)
+		m_stealthWavePhase = GameClientRandomValueReal(0.0f, 2.0f * WWMATH_PI);
+}
+
 //=============================================================================
 void Drawable::setStealthLook(StealthLookType look)
 {
 	if (look != m_stealthLook)
 	{
+		m_stealthWaveFrames = 0;
+		m_stealthWaveActive = FALSE;
 
 		m_stealthOpacity = 1.0f;	//assume not transparent
 		switch (look)

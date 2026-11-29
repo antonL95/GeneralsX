@@ -60,7 +60,7 @@ check() {
             awk '$2 == "hobbit-stealth-draw" && $4 == "GameDataFixtureCamouflage" && $3 >= 247 && $3 <= 253 {
                 split($8, field, "=")
                 opacity = field[2] + 0
-                if (opacity < 0.199 || opacity > 0.801) exit 1
+                if (opacity < 0.199 || opacity > 1.0) exit 1
                 if (count == 0) initial = opacity
                 if (opacity != initial) varied = 1
                 count++

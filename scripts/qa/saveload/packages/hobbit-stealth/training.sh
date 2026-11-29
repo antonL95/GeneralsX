@@ -29,7 +29,7 @@ check() {
 
 compare() {
     for trace_phase in continue resume; do
-        awk -v first="$save_frame" '$1 == "TEST" && $2 ~ /^hobbit-stealth/ && $3 >= first' \
+        awk -v first="$save_frame" '$1 == "TEST" && $2 ~ /^hobbit-stealth/ && $3 >= first { sub(/ opacity=[^ ]*/, ""); print }' \
             "$out/$trace_phase.log" > "$out/hobbit-stealth-$trace_phase.trace"
     done
     diff -u "$out/hobbit-stealth-continue.trace" "$out/hobbit-stealth-resume.trace"

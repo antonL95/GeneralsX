@@ -1052,10 +1052,17 @@ UpdateSleepTime StealthUpdate::update()
 	if (draw)
 	{
 		StealthLookType stealthLook = calcStealthedStatusForPlayer( self, rts::getObservedOrLocalPlayer() );
-		draw->setStealthLook( stealthLook );
-		if (RetailFileLayers::enabled() && (stealthLook == STEALTHLOOK_VISIBLE_FRIENDLY ||
-			stealthLook == STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED) && !isDisguised() && !self->isKindOf(KINDOF_MINE))
-			draw->setEffectiveOpacity(0.0f, getFriendlyOpacity());
+		if (RetailFileLayers::enabled() && !isDisguised() && !self->isKindOf(KINDOF_MINE))
+		{
+			const StealthUpdateModuleData* data = getStealthUpdateModuleData();
+			if (self->hasPowerInvisibility())
+				draw->setStealthLook(stealthLook, TheGlobalData->m_invisibilityOpacityMin,
+					TheGlobalData->m_invisibilityOpacityMax, TheGlobalData->m_invisibilityOpacityCycleFrames);
+			else
+				draw->setStealthLook(stealthLook, data->m_friendlyOpacityMin, data->m_friendlyOpacityMax, data->m_pulseFrames);
+		}
+		else
+			draw->setStealthLook( stealthLook );
 	}
 
 	return calcSleepTime();

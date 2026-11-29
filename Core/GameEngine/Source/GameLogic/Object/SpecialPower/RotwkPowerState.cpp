@@ -208,14 +208,12 @@ void Object::updateRotwkPowerState()
 				!hidden ? STEALTHLOOK_NONE : friendly ?
 				(exposed ? STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED : STEALTHLOOK_VISIBLE_FRIENDLY) :
 				(exposed ? STEALTHLOOK_VISIBLE_DETECTED : STEALTHLOOK_INVISIBLE);
-			getDrawable()->setStealthLook(look);
-			if ((!stealth || !stealth->isDisguised()) &&
-				(look == STEALTHLOOK_VISIBLE_FRIENDLY || look == STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED))
-			{
-				const Real opacity = stealth ? stealth->getFriendlyOpacity() : TheGlobalData->m_stealthFriendlyOpacity;
-				getDrawable()->setEffectiveOpacity(0.0f, opacity);
-			}
-			else if (look == STEALTHLOOK_NONE && (!stealth || !stealth->isDisguised()))
+			if (!stealth || !stealth->isDisguised())
+				getDrawable()->setStealthLook(look, TheGlobalData->m_invisibilityOpacityMin,
+					TheGlobalData->m_invisibilityOpacityMax, TheGlobalData->m_invisibilityOpacityCycleFrames);
+			else
+				getDrawable()->setStealthLook(look);
+			if (look == STEALTHLOOK_NONE && (!stealth || !stealth->isDisguised()))
 				getDrawable()->setEffectiveOpacity(1.0f);
 		}
 	}

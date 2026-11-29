@@ -1,3 +1,11 @@
+expect_disguise_wave() {
+	awk -v frame="frame=$1" -v mounted="mounted=$2" -v disguised="disguised=$3" '$1 == "TEST" && $2 == "pkg29" && $3 == "disguise" && $4 == frame && $5 == "active=1" && $6 == mounted && $7 == disguised {
+		split($8, field, "=")
+		opacity = field[2] + 0
+		if (opacity >= 0.499 && opacity <= 1.0) found = 1
+	} END { exit !found }' "$log"
+}
+
 check() {
 	if covers 196; then
 		expect 'TEST pkg29 strafe cast frame=196 valid=0 ready=1'
@@ -31,13 +39,13 @@ check() {
 		expect 'TEST pkg29 disguise frame=213 active=0 mounted=0 disguised=0 opacity=1.000'
 	fi
 	if covers 244; then
-		expect 'TEST pkg29 disguise frame=244 active=1 mounted=0 disguised=0 opacity=0.673'
+		expect_disguise_wave 244 0 0 || return 1
 	fi
 	if covers 280; then
 		grep -E '^TEST pkg29 disguise frame=280 active=1 mounted=1 disguised=1 opacity=0\.[0-9]+$' "$log" || return 1
 		expect 'TEST pkg29 disguise frame=345 active=0 mounted=1 disguised=1 opacity=1.000'
 		expect 'TEST pkg29 disguise frame=670 active=0 mounted=1 disguised=0 opacity=1.000'
-		expect 'TEST pkg29 disguise frame=1010 active=1 mounted=1 disguised=1 opacity=0.977'
+		expect_disguise_wave 1010 1 1 || return 1
 		expect 'TEST pkg29 disguise frame=1170 active=0 mounted=0 disguised=0 opacity=1.000'
 	fi
 	if covers 1110; then

@@ -345,6 +345,7 @@ public:
 
 
 	void setStealthLook(StealthLookType look);
+	void setStealthLook(StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames);
 	StealthLookType getStealthLook() const { return m_stealthLook; }
 
 	void updateDrawableClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ); ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
@@ -569,6 +570,7 @@ public:
 	// note that this is not the 'get' inverse of setDrawableOpacity, since stealthing can also affect the effective opacity!
 	Real getEffectiveOpacity() const;
 	Real getRetailOclFadeOpacity() const;
+	Real getStealthWaveOpacity() const;
 	void setEffectiveOpacity( Real pulseFactor, Real explicitOpacity = -1.0f );
 
 	// this is for the add'l pass fx which operates completely independently of the stealth opacity effects. Draw() does the fading every frame.
@@ -720,6 +722,13 @@ private:
 	Real m_explicitOpacity;			///< opacity level. 1.0f == Solid/Opaque.
 	Real m_stealthOpacity;			///< <<minimum>> opacity due to stealth. pulse is between opaque and this
 	Real m_effectiveStealthOpacity;			///< opacity actually used to render with, after the pulse and stuff.
+	Real m_stealthWaveMinimum = 1.0f;
+	Real m_stealthWaveMaximum = 1.0f;
+	Real m_stealthWavePhase = 0.0f;
+	Real m_stealthBlendStartOpacity = 1.0f;
+	UnsignedInt m_stealthWaveFrames = 0;
+	UnsignedInt m_stealthBlendStartFrame = 0;
+	Bool m_stealthWaveActive = FALSE;
 
 	Real m_decalOpacityFadeTarget;
 	Real m_decalOpacityFadeRate;
