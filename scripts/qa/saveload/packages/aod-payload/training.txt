@@ -5,3 +5,4 @@
 244 aod-payload-count Player_1 - 0 RohanOathbreaker
 260 aod-payload-horde Player_1 RohanOathbreakerHordeSmall 0
 260 aod-payload-count Player_1 - 0 RohanOathbreaker
+261 destroy Player_1 RohanOathbreakerHordeSmall 0
