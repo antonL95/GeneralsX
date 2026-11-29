@@ -48,8 +48,29 @@ def check(log):
         log, re.MULTILINE
     ):
         swirl[name] = float(y)
-    if len(swirl) != 2 or abs(swirl["TestParticleSwirl"] - swirl["TestParticleSwirlControl"]) < 1:
-        raise RuntimeError(f"Swirly particle did not move sideways relative to its control: {swirl}")
+    if len(swirl) != 2 or abs(swirl["TestParticleSwirl"] - swirl["TestParticleSwirlControl"]) > 0.01:
+        raise RuntimeError(f"Swirly particle on an owner without MOVE_ONLY moved sideways: {swirl}")
+    track = {}
+    for frame, name, x, y, z in re.findall(
+        r"^TEST particle-live frame=(4[012]) id=\d+ name=(TestParticleSwirlControl|TestParticleSwirlTornado) .* xyz=([-\d.]+),([-\d.]+),([-\d.]+)",
+        log, re.MULTILINE
+    ):
+        track[(int(frame), name)] = (float(x), float(y), float(z))
+    for frame in (40, 41):
+        before = track.get((frame, "TestParticleSwirlTornado"))
+        after = track.get((frame + 1, "TestParticleSwirlTornado"))
+        control_before = track.get((frame, "TestParticleSwirlControl"))
+        control_after = track.get((frame + 1, "TestParticleSwirlControl"))
+        if not before or not after or not control_before or not control_after:
+            raise RuntimeError(f"Missing tornado swirl sample at frame {frame}: {track}")
+        steps = control_after[0] - control_before[0]
+        if steps < 0.5:
+            raise RuntimeError(f"Control particle did not advance between frames {frame} and {frame + 1}: {track}")
+        sideways_x = after[0] - before[0] - steps
+        sideways_y = after[1] - before[1] - steps
+        sideways = (sideways_x ** 2 + sideways_y ** 2) ** 0.5 / steps
+        if abs(sideways - 5.0) > 0.02 or abs(after[2] - before[2]) > 0.01:
+            raise RuntimeError(f"Tornado swirl step {sideways} is not four times the retail length estimate 1.25 of velocity (1, 1, 0): {track}")
     rotations = {}
     for frame, name, xy, z in re.findall(
         r"^TEST particle-rotation frame=(40|50) name=(TestParticleRotation[XYV]) xy=([-\d.]+) z=([-\d.]+)$",

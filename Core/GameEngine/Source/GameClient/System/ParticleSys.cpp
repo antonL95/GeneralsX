@@ -601,18 +601,13 @@ void Particle::draw(Real timeScale)
 		}
 		else if (DrawableID id = m_system->getAttachedDrawable())
 			owner = TheGameClient->findDrawableByID(id);
-		if (owner)
+		Coord3D tangent;
+		if (owner && owner->getSwirlTangent(m_pos, tangent))
 		{
-			Coord3D center = *owner->getPosition();
-			owner->findNearestBonePosition(m_pos, center);
-			Coord3D radial = {m_pos.x - center.x, m_pos.y - center.y, 0.0f};
-			const Real distance = radial.length();
-			if (distance > 0.0f)
-			{
-				const Real motion = 4.0f * m_vel.length() * timeScale / distance;
-				m_pos.x -= radial.y * motion;
-				m_pos.y += radial.x * motion;
-			}
+			const Real swirl = 4.0f * m_vel.lengthEstimate() * timeScale;
+			m_pos.x += tangent.x * swirl;
+			m_pos.y += tangent.y * swirl;
+			m_pos.z += tangent.z * swirl;
 		}
 	}
 

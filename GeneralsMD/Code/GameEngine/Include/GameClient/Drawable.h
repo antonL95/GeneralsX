@@ -504,7 +504,7 @@ public:
 
 	// this is a special-purpose call for W3DModelDraw. (srj)
 	Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const;
-	Bool findNearestBonePosition(const Coord3D& worldPos, Coord3D& nearestWorld) const;
+	Bool getSwirlTangent(const Coord3D& worldPos, Coord3D& tangent);
 
 	Bool getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos = nullptr) const;
 
@@ -766,6 +766,7 @@ private:
 
 	RefCountPtr<DynamicAudioEventRTS> m_ambientSound;		///< sound module for ambient sound (lazily allocated)
 	std::unique_ptr<RetailClientAudio::Loops> m_retailConditionAudio;
+	std::unique_ptr<struct DrawableSwirlBones> m_swirlBones;
 
 	Module** m_modules[NUM_DRAWABLE_MODULE_TYPES];
 

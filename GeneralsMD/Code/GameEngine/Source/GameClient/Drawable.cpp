@@ -893,28 +893,86 @@ Bool Drawable::getCurrentWorldspaceClientBonePositions(const char* boneName, Mat
 	return false;
 }
 
-Bool Drawable::findNearestBonePosition(const Coord3D& worldPos, Coord3D& nearestWorld) const
+struct DrawableSwirlBones
 {
-	Bool found = FALSE;
-	Real bestDistSq = 0.0f;
-	for (const DrawModule** dm = getDrawModules(); *dm; ++dm)
+	enum { MAX_BONES = 16 };
+	UnsignedInt frame;
+	Int count;
+	Matrix3D transforms[MAX_BONES];
+};
+
+Bool Drawable::getSwirlTangent(const Coord3D& worldPos, Coord3D& tangent)
+{
+	if (!isKindOf(KINDOF_MOVE_ONLY))
+		return FALSE;
+	const UnsignedInt frame = TheGameClient->getFrame();
+	if (!m_swirlBones)
 	{
-		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
-		Coord3D candidate;
-		if (!di || !di->clientOnly_findNearestBonePosition(worldPos, candidate))
-			continue;
-		const Real dx = worldPos.x - candidate.x;
-		const Real dy = worldPos.y - candidate.y;
-		const Real dz = worldPos.z - candidate.z;
-		const Real distSq = dx * dx + dy * dy + dz * dz;
-		if (!found || distSq < bestDistSq)
+		m_swirlBones = std::make_unique<DrawableSwirlBones>();
+		m_swirlBones->frame = frame;
+		m_swirlBones->count = 0;
+	}
+	else if (m_swirlBones->frame < frame)
+	{
+		m_swirlBones->frame = frame;
+		m_swirlBones->count = getCurrentClientBonePositions("B_TORNADO", 1, nullptr, m_swirlBones->transforms, DrawableSwirlBones::MAX_BONES);
+		if (m_swirlBones->count == 0)
 		{
-			found = TRUE;
-			bestDistSq = distSq;
-			nearestWorld = candidate;
+			m_swirlBones->transforms[0] = *getTransformMatrix();
+			m_swirlBones->count = 1;
 		}
 	}
-	return found;
+
+	const Coord3D* origin = getPosition();
+	const Real relX = worldPos.x - origin->x;
+	const Real relY = worldPos.y - origin->y;
+	const Real relZ = worldPos.z - origin->z;
+	Int nearest = -1;
+	Real best = 2000.0f;
+	for (Int i = 0; i < m_swirlBones->count; ++i)
+	{
+		const Matrix3D& bone = m_swirlBones->transforms[i];
+		const Real dx = relX - bone.Get_X_Translation();
+		const Real dy = relY - bone.Get_Y_Translation();
+		const Real dz = relZ - bone.Get_Z_Translation();
+		const Real ax = dx < 0.0f ? -dx : dx;
+		const Real ay = dy < 0.0f ? -dy : dy;
+		const Real az = dz < 0.0f ? -dz : dz;
+		Real low = ax < ay ? ax : ay;
+		Real high = ax < ay ? ay : ax;
+		Real second = az;
+		if (high < az)
+		{
+			second = high;
+			high = az;
+		}
+		if (low < second)
+			low = second;
+		const Real estimate = second * 0.25f + low * 0.34375f + high;
+		if (estimate < best)
+		{
+			best = estimate;
+			nearest = i;
+		}
+		else if (best + 100.0f < estimate)
+			break;
+	}
+	if (nearest < 0)
+		return FALSE;
+
+	const Matrix3D& bone = m_swirlBones->transforms[nearest];
+	Real toX = bone.Get_X_Translation() - relX;
+	Real toY = bone.Get_Y_Translation() - relY;
+	const Real length = WWMath::Sqrt(toX * toX + toY * toY);
+	if (length != 0.0f)
+	{
+		toX /= length;
+		toY /= length;
+	}
+	tangent.x = toY;
+	tangent.y = -toX;
+	tangent.z = 0.0f;
+	return TRUE;
 }
 
 void Drawable::setTerrainDecal(TerrainDecalType type)

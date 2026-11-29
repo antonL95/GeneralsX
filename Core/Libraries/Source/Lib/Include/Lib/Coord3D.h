@@ -35,6 +35,15 @@ struct Coord3D
 	Real length() const { return (Real)sqrt( x*x + y*y + z*z ); }
 	Real lengthSqr() const { return ( x*x + y*y + z*z ); }
 
+	Real lengthEstimate() const
+	{
+		const Real ax = x < 0.0f ? -x : x;
+		const Real ay = y < 0.0f ? -y : y;
+		const Real az = z < 0.0f ? -z : z;
+		const Real planar = ax < ay ? ay + ax * 0.25f : ax + ay * 0.25f;
+		return planar <= az ? az + planar * 0.25f : planar + az * 0.25f;
+	}
+
 	void normalize()
 	{
 		Real len = length();
