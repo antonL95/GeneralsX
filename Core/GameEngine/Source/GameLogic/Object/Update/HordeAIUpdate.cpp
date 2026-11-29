@@ -70,18 +70,6 @@ UnsignedInt getCavalryLaunchFrames(const Object& anchor, const Locomotor& anchor
 }
 #endif
 
-Bool exitHandsOverToFormation(const Object* anchor, const Object* member)
-{
-	const ObjectID producerID = member->getProducerID() != INVALID_ID ? member->getProducerID() : anchor->getProducerID();
-	const Object* producer = TheGameLogic->findObjectByID(producerID);
-	if (!producer)
-		return TRUE;
-	const Real dx = producer->getPosition()->x - member->getPosition()->x;
-	const Real dy = producer->getPosition()->y - member->getPosition()->y;
-	const Real reach = producer->getGeometryInfo().getBoundingCircleRadius() + member->getGeometryInfo().getBoundingCircleRadius();
-	return dx * dx + dy * dy > reach * reach;
-}
-
 Real distanceSquared(const Coord3D& a, const Coord3D& b)
 {
 	const Real x = a.x - b.x;
@@ -260,6 +248,8 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 {
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
+	if (HordeContain* contain = const_cast<HordeContain*>(HordeContain::get(getObject())))
+		contain->admitPendingMembers();
 	const auto command = parms->m_cmd;
 	if (m_siegeDeployment.carrier != INVALID_ID)
 	{
@@ -765,8 +755,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		AIUpdateInterface* ai = member->getAI();
 		if (!ai || member->isEffectivelyDead())
 			continue;
-		if (RetailFileLayers::enabled() && ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH &&
-			!exitHandsOverToFormation(horde, member))
+		if (contain->isPendingMember(member->getID()))
 			continue;
 #if RTS_ZEROHOUR
 		if (comboEnabled)

@@ -1076,6 +1076,18 @@ void HordeContain::addProducedMember(Object* member)
 	OpenContain::addToContain(member, FALSE);
 #endif
 	enableLoadSounds(TRUE);
+	if (member->getContainedBy() == getObject() && !isPendingMember(member->getID()))
+		m_pendingMembers.push_back(member->getID());
+}
+
+Bool HordeContain::isPendingMember(ObjectID id) const
+{
+	return std::find(m_pendingMembers.begin(), m_pendingMembers.end(), id) != m_pendingMembers.end();
+}
+
+void HordeContain::admitPendingMembers()
+{
+	m_pendingMembers.clear();
 }
 
 void HordeContain::addToContainList( Object *rider )
@@ -1212,6 +1224,7 @@ void HordeContain::onRemoving( Object *rider )
 		if (auto* banner = BannerCarrierUpdate::find(rider))
 			banner->applyMorph(AsciiString());
 	}
+	m_pendingMembers.erase(std::remove(m_pendingMembers.begin(), m_pendingMembers.end(), rider->getID()), m_pendingMembers.end());
 	const auto slot = m_memberSlots.find(rider->getID());
 	if (slot != m_memberSlots.end())
 	{
@@ -1286,6 +1299,14 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{"initial-payload-pending", [this](Xfer* x) { x->xferBool(&m_initialPayloadPending); },
 			[this] { m_initialPayloadPending = FALSE; }},
+		{"pending-members", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_pendingMembers.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+				m_pendingMembers.assign(count, INVALID_ID);
+			for (ObjectID& id : m_pendingMembers)
+				x->xferObjectID(&id);
+		}, [this] { m_pendingMembers.clear(); }},
 		{"amoeba-melee-target", [this](Xfer* x) { x->xferObjectID(&m_meleeTargetID); },
 			[this] { m_meleeTargetID = INVALID_ID; }},
 		{"amoeba-cell-history", [this, loading](Xfer* x) {
