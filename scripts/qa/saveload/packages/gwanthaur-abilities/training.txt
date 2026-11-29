@@ -5,11 +5,11 @@
 262 hero-ability-button Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurSacrifice
 262 hero-ability-button Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurReclamation
 262 hero-ability-button Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurExpulsion
-263 create PlyrCreeps GondorFighter 1 1750,1370,0
+263 create PlyrCreeps GwanthaurSoulTrapFighter 0 1750,1370,0
 265 hero-ability-press Player_1 GuldurGwanthaur 0 Command_SpecialAbilityGwanthaurSoulTrap 1750 1370
 295 hero-ability-probe Player_1 GuldurGwanthaur 0 soultrap_caster|SpecialAbilityGwanthaurSoulTrap
 295 hero-ability-world - - 0 soultrap_spawn|GuldurGwanthaurSoulTrap
-295 hero-ability-probe PlyrCreeps GondorFighter 0 soultrap_enemy
+295 hero-ability-probe PlyrCreeps GwanthaurSoulTrapFighter 0 soultrap_enemy
 318 destroy PlyrCreeps GondorFighter 0
 318 create PlyrCreeps GondorFighter 0 1725,1350,0
 318 damage Player_1 GuldurGwanthaur 0 2000
