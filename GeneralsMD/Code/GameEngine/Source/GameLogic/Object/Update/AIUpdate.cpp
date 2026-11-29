@@ -450,8 +450,7 @@ void AIUpdateInterface::setGoalPositionClipped(const Coord3D* in, CommandSourceT
 	}
 }
 
-static Bool findCastleStandBackPoint(PathfindServicesInterface& pathfinder, Object* source,
-	const Object* victim, const LocomotorSet& locomotors, Coord3D& goal)
+static Bool findCastleStandBackPoint(Object* source, const Object* victim, const LocomotorSet& locomotors, Coord3D& goal)
 {
 	const Real distance = TheAI->getAiData()->m_castleSiegeStandBackDistance;
 	if (!(distance > 0.0f) || source->isKindOf(KINDOF_HORDE) || HordeContain::getAnchor(source) ||
@@ -459,36 +458,40 @@ static Bool findCastleStandBackPoint(PathfindServicesInterface& pathfinder, Obje
 			!CastleBehavior::findForMember(*victim)))
 		return FALSE;
 
-	const Coord3D& from = *source->getPosition();
 	goal = *victim->getPosition();
+	if (source->getLayer() != LAYER_GROUND && source->getLayer() != LAYER_INVALID)
+		return TRUE;
+
+	const Coord3D& from = *source->getPosition();
 	const Real dx = goal.x - from.x;
 	const Real dy = goal.y - from.y;
 	const Real length = WWMath::SqrtfOrigin(dx * dx + dy * dy);
-	const Real standBack = distance + source->getGeometryInfo().getBoundingCircleRadius();
-	if (length <= standBack)
-	{
-		goal = from;
-		return TRUE;
-	}
-
-	Path* path = pathfinder.findClosestPath(source, locomotors, &from, &goal, FALSE, 0.2f, FALSE);
-	if (!path)
+	if (!(length > 0.0f))
 		return FALSE;
-
-	const Coord3D reachable = *path->getLastNode()->getPosition();
-	deleteInstance(path);
+	constexpr Real searchStep = 20.0f;
 	const Real forwardX = dx / length;
 	const Real forwardY = dy / length;
-	const Real progress = (reachable.x - from.x) * forwardX + (reachable.y - from.y) * forwardY;
-	if (progress < standBack + PATHFIND_CELL_SIZE_F)
-		goal = from;
-	else
+	const Int steps = static_cast<Int>(length / searchStep) - 1;
+	Coord3D point = goal;
+	for (Int step = 0; step < steps; ++step)
 	{
-		goal.x = reachable.x - forwardX * standBack;
-		goal.y = reachable.y - forwardY * standBack;
-		goal.z = TheTerrainLogic->getLayerHeight(goal.x, goal.y, source->getLayer());
+		point.x -= forwardX * searchStep;
+		point.y -= forwardY * searchStep;
+		if (!TheAI->pathfinder()->clientSafeQuickDoesPathExist(locomotors, &from, &point, source))
+			continue;
+		const Real standBack = distance + source->getGeometryInfo().getBoundingCircleRadius();
+		point.x -= forwardX * standBack;
+		point.y -= forwardY * standBack;
+		const Real remainingX = goal.x - point.x;
+		const Real remainingY = goal.y - point.y;
+		if (WWMath::SqrtfOrigin(remainingX * remainingX + remainingY * remainingY) + searchStep > length)
+			return FALSE;
+		TheAI->pathfinder()->adjustDestination(source, locomotors, &point);
+		point.z = TheTerrainLogic->getLayerHeight(point.x, point.y, source->getLayer());
+		goal = point;
+		return TRUE;
 	}
-	return TRUE;
+	return FALSE;
 }
 
 void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
@@ -551,7 +554,7 @@ void AIUpdateInterface::doPathfind( PathfindServicesInterface *pathfinder )
 		if (victim) {
 			Object* source = getObject();
 			if (isDoingGroundMovement() &&
-				findCastleStandBackPoint(*pathfinder, source, victim, m_locomotorSet, m_requestedDestination))
+				findCastleStandBackPoint(source, victim, m_locomotorSet, m_requestedDestination))
 			{
 				ignoreObstacle(nullptr);
 				m_isFinalGoal = TRUE;
