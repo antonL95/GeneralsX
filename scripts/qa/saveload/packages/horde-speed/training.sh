@@ -22,6 +22,11 @@ check() {
                 }
                 if (name in start) last[name] = start[name] + span
             }
+            if (name == "GondorKnightHorde" && !(name in launch_frame) && auth > 0 && speed >= auth - 0.01) {
+                launch_frame[name] = frame
+                launch_gap[name] = slot
+                launch_margin[name] = $13 - auth
+            }
             if (frame == 745 && name == "GondorKnightHorde") {
                 knights_turn_seen = 1
                 knights_turn_speed = speed
@@ -49,7 +54,14 @@ check() {
                 printf "%s average=%.1f authored=%.1f lowest=%.1f endslot=%.1f members=%d frames=%d-%d\n", name, average, authored[name], low[name], endslot[name], min_members[name], from[name], to[name]
                 if (to[name] != last[name] || to[name] <= from[name] || min_members[name] <= 0 || authored[name] <= 0) failed = 1
                 if (knights_turn_seen && from[name] != start[name]) failed = 1
-                if (average < 0.95 * authored[name] || low[name] < 0.95 * authored[name] || endslot[name] > 5.0) failed = 1
+                bound = 5.0
+                if (name in launch_frame) {
+                    bound = launch_gap[name] - launch_margin[name] * (last[name] - launch_frame[name]) / 30
+                    if (bound < 0) bound = 0
+                    bound += 1.0
+                }
+                printf "%s endslot_bound=%.2f\n", name, bound
+                if (average < 0.95 * authored[name] || low[name] < 0.95 * authored[name] || endslot[name] > bound) failed = 1
             }
             exit (seen != 2 || failed)
         }
