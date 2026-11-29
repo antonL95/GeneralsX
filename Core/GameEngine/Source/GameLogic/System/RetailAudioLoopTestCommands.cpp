@@ -141,6 +141,21 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 			traceAnimationCulling(*unit->getDrawable());
 		return;
 	}
+	if (cmd == "anim-hide" || cmd == "anim-parked")
+	{
+		Object* unit = ctx.requireObject(true);
+		if (!unit || !unit->getDrawable())
+			return;
+		if (cmd == "anim-hide")
+		{
+			RetailClientAudio::resetAnimationCulling();
+			unit->getDrawable()->setDrawableHidden(TRUE);
+		}
+		else
+			std::fprintf(stderr, "AUDIO CULL frames parked=%zu\n",
+				RetailClientAudio::parkedAnimationEntries(unit->getDrawable()->getID()));
+		return;
+	}
 	if (cmd == "picks")
 	{
 		if (TheAudio)

@@ -1418,6 +1418,9 @@ void Drawable::updateDrawable(Real timeScale)
 	m_shipRollStepPending = TRUE;
 	updateWadeConditions(*this, obj);
 
+	if (obj)
+		RetailClientAudio::cullAnimationEntries(*this);
+
 	if (RetailFileLayers::enabled())
 	{
 		if (!m_retailConditionAudio && RetailClientAudio::Loops::hasLoops(*this))
