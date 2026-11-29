@@ -2080,12 +2080,6 @@ ModuleData* PlayerUpgradeSpecialPower::friend_newModuleData(INI* ini)
 	return parsePowerData<PlayerUpgradeSpecialPowerModuleData>(ini, "PlayerUpgradeSpecialPower requires a defined SpecialPowerTemplate");
 }
 
-void PlayerUpgradeSpecialPower::onScienceUnlocked()
-{
-	if (getObject() == getObject()->getControllingPlayer()->getRetailSpellBook())
-		doSpecialPower(COMMAND_OPTION_INTERNAL_AUTO);
-}
-
 const std::vector<AsciiString>& PlayerUpgradeSpecialPower::getGrantedUpgradeNames() const
 {
 	return static_cast<const PlayerUpgradeSpecialPowerModuleData*>(getModuleData())->m_upgrades;

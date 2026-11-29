@@ -501,7 +501,6 @@ class PlayerUpgradeSpecialPower : public SpecialPowerModule
 public:
 	using SpecialPowerModule::SpecialPowerModule;
 	static ModuleData* friend_newModuleData(INI* ini);
-	void onScienceUnlocked() override;
 	const std::vector<AsciiString>& getGrantedUpgradeNames() const;
 
 protected:

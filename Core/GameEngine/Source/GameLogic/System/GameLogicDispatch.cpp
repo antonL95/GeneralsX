@@ -1542,91 +1542,6 @@ bool GameLogic::onDoWeaponAtLocation(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &
 	return true;
 }
 
-static void runRetailCommandTriggers(Object* source, const CommandButton* primaryButton, Object* targetObj, const Coord3D* targetPos, Int depth = 0)
-{
-	if (!RetailFileLayers::enabled() || !TheRetailCommandCatalog || !source || source->isEffectivelyDead() ||
-		!primaryButton || depth >= 4)
-		return;
-	const std::vector<AsciiString>& triggers = primaryButton->getCommandTriggers();
-	if (triggers.empty())
-		return;
-	for (const AsciiString& triggerName : triggers)
-	{
-		if (triggerName.isEmpty())
-			continue;
-		const CommandButton* triggered = TheRetailCommandCatalog->findCommandButton(triggerName);
-		if (!triggered || triggered == primaryButton || !triggered->isRetailButtonUsable() ||
-			!triggered->isModelConditionAllowed(source) || !triggered->isValidContainerForCommand(source))
-			continue;
-		Bool accepted = FALSE;
-		switch (triggered->getCommandType())
-		{
-			case GUI_COMMAND_SPECIAL_POWER:
-			case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
-			case GUI_COMMAND_SPECIAL_POWER_TOGGLE:
-			{
-				const CommandButton* effective = triggered->resolveRetailToggleButton(source);
-				const SpecialPowerTemplate* power = effective ? effective->getSpecialPowerTemplate() : nullptr;
-				if (!power || !effective->isModelConditionAllowed(source) || !effective->isValidContainerForCommand(source))
-					break;
-				SpecialPowerModuleInterface* mod = source->getSpecialPowerModule(power);
-				if (!mod)
-					break;
-				mod->resetLastCastAccepted();
-				const UnsignedInt options = effective->getOptions();
-				if (BitIsSet(options, COMMAND_OPTION_NEED_OBJECT_TARGET))
-				{
-					if (effective->isValidObjectTarget(source, targetObj))
-						source->doSpecialPowerAtObject(power, targetObj, options);
-				}
-				else if (BitIsSet(options, NEED_TARGET_POS))
-				{
-					const Coord3D* pos = targetPos ? targetPos : (targetObj ? targetObj->getPosition() : nullptr);
-					if (pos)
-						source->doSpecialPowerAtLocation(power, pos, INVALID_ANGLE, options);
-				}
-#if !RTS_GENERALS
-				else if (targetPos && power->hasRetailFlag(SpecialPowerTemplate::RETAIL_LIMIT_DISTANCE))
-				{
-					if (power->isValidRetailTarget(source, nullptr, targetPos, CMD_FROM_PLAYER))
-						source->doSpecialPowerAtLocation(power, targetPos, INVALID_ANGLE, options);
-				}
-#endif
-				else
-				{
-					source->doSpecialPower(power, options);
-				}
-				accepted = mod->wasLastCastAccepted();
-				break;
-			}
-			case GUI_COMMAND_OBJECT_UPGRADE:
-			case GUI_COMMAND_PLAYER_UPGRADE:
-			{
-				const UpgradeTemplate* upgrade = triggered->getUpgradeTemplate();
-				ProductionUpdateInterface* pu = upgrade ? source->getProductionUpdateInterface() : nullptr;
-				if (pu)
-				{
-					const Bool hadQueued = pu->isUpgradeInQueue(upgrade);
-					const Bool hadComplete = (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER)
-						? (source->getControllingPlayer() && source->getControllingPlayer()->hasUpgradeComplete(upgrade))
-						: source->hasUpgrade(upgrade);
-					const Bool queued = pu->queueUpgrade(upgrade);
-					const Bool hasQueued = pu->isUpgradeInQueue(upgrade);
-					const Bool hasComplete = (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER)
-						? (source->getControllingPlayer() && source->getControllingPlayer()->hasUpgradeComplete(upgrade))
-						: source->hasUpgrade(upgrade);
-					accepted = queued || (!hadQueued && hasQueued) || (!hadComplete && hasComplete);
-				}
-				break;
-			}
-			default:
-				break;
-		}
-		if (accepted && !triggered->getCommandTriggers().empty())
-			runRetailCommandTriggers(source, triggered, targetObj, targetPos, depth + 1);
-	}
-}
-
 enum RetailPowerDispatchMode
 {
 	RETAIL_POWER_NONE,
@@ -1726,7 +1641,10 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 #endif
 		if (RetailFileLayers::enabled())
 		{
-			executeRetailPower(source, specialPowerID, RETAIL_POWER_NONE, nullptr, nullptr, INVALID_ANGLE, nullptr, options);
+			const Player* owner = getMessagePlayer(msg);
+			const UnsignedInt castOptions = owner && source == owner->getRetailSpellBook()
+				? options | COMMAND_OPTION_INTERNAL_AUTO : options;
+			executeRetailPower(source, specialPowerID, RETAIL_POWER_NONE, nullptr, nullptr, INVALID_ANGLE, nullptr, castOptions);
 			const CommandButton* button = findRetailTriggerButton(source, specialPowerID);
 			if (button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER)
 				runRetailButtonTriggers({source->getID()}, button, RETAIL_POWER_NONE, nullptr, nullptr);
@@ -2476,14 +2394,7 @@ bool GameLogic::onQueueUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curren
 	{
 		if (RetailFileLayers::enabled() && TheRetailCommandCatalog)
 		{
-			struct UpgradeState
-			{
-				ObjectID id = INVALID_ID;
-				const CommandButton* button = nullptr;
-				Bool wasQueued = FALSE;
-				Bool hadUpgrade = FALSE;
-			};
-			std::vector<UpgradeState> states;
+			Bool anyAllowed = FALSE;
 			AIGroupPtr allowedGroup = TheAI->createGroup();
 			for (const ObjectID id : currentlySelectedGroup->getAllIDs())
 			{
@@ -2506,32 +2417,11 @@ bool GameLogic::onQueueUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curren
 				}
 				if (matchBtn && !matchBtn->isRetailButtonUsable())
 					continue;
-				ProductionUpdateInterface* pu = obj->getProductionUpdateInterface();
-				states.push_back(UpgradeState{
-					id,
-					matchBtn,
-					pu && pu->isUpgradeInQueue(upgradeT),
-					obj->hasUpgrade(upgradeT)
-				});
 				allowedGroup->add(obj);
+				anyAllowed = TRUE;
 			}
-			if (!states.empty())
-			{
+			if (anyAllowed)
 				allowedGroup->queueUpgrade( upgradeT );
-				for (const UpgradeState& st : states)
-				{
-					if (!st.button || st.button->getCommandTriggers().empty())
-						continue;
-					Object* obj = findObjectByID(st.id);
-					if (!obj)
-						continue;
-					ProductionUpdateInterface* pu = obj->getProductionUpdateInterface();
-					const Bool nowQueued = pu && pu->isUpgradeInQueue(upgradeT);
-					const Bool nowHas = obj->hasUpgrade(upgradeT);
-					if ((!st.wasQueued && nowQueued) || (!st.hadUpgrade && nowHas))
-						runRetailCommandTriggers(obj, st.button, nullptr, nullptr);
-				}
-			}
 #if RETAIL_COMPATIBLE_AIGROUP
 			TheAI->destroyGroup(allowedGroup);
 #else

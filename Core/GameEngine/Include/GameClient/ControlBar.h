@@ -1154,6 +1154,7 @@ public:
 	void inputRetailPowers(Int x, Int y, Bool click);
 	void clickRetailSpellButton(const CommandButton* button);
 	Bool targetRetailSpell(const CommandButton* button, Object* target, const Coord3D* position, Bool submit);
+	void issueRetailPurchase(const CommandButton* button, ScienceType science);
 	Int getRetailSlot(const GameWindow *window) const;
 	Int getRetailHeroIndex(const GameWindow *window) const;
 	const ThingTemplate *getRetailHero(const GameWindow *window) const;

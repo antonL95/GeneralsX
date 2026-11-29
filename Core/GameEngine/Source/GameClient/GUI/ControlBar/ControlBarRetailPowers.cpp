@@ -494,6 +494,14 @@ ScienceType storeScience(const Player* player, Int slot)
 	return button && !button->getScienceVec().empty() ? button->getScienceVec().front() : SCIENCE_INVALID;
 }
 
+const CommandButton* storeButtonFor(const Player* player, ScienceType science)
+{
+	for (Int slot = 0; slot < StoreSlots; ++slot)
+		if (storeScience(player, slot) == science)
+			return storeButton(player, slot);
+	return nullptr;
+}
+
 Int pendingCost(const Player* player, const ScienceVec& pending)
 {
 	Int cost = 0;
@@ -818,6 +826,26 @@ Bool ControlBar::targetRetailSpell(const CommandButton* button, Object* target, 
 	return valid;
 }
 
+void ControlBar::issueRetailPurchase(const CommandButton* button, ScienceType science)
+{
+	TheMessageStream->appendMessage(GameMessage::MSG_PURCHASE_SCIENCE)->appendIntegerArgument(science);
+	const Player* player = localPlayer();
+	const Object* book = player ? player->getRetailSpellBook() : nullptr;
+	if (!button || !book)
+		return;
+	for (const AsciiString& name : button->getCommandTriggers())
+	{
+		const CommandButton* triggered = name.isEmpty() ? nullptr : findCommandButton(name);
+		const SpecialPowerTemplate* power = triggered ? triggered->getSpecialPowerTemplate() : nullptr;
+		if (!power)
+			continue;
+		GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER);
+		msg->appendIntegerArgument(power->getID());
+		msg->appendIntegerArgument(triggered->getOptions());
+		msg->appendObjectIDArgument(book->getID());
+	}
+}
+
 void ControlBar::drawRetailPowers(GameWindow* window) const
 {
 	Player* player = localPlayer();
@@ -1010,10 +1038,7 @@ void ControlBar::inputRetailPowers(Int x, Int y, Bool click)
 	else if (accept.contains(x, y))
 	{
 		for (ScienceType science : m_retailPendingSciences)
-		{
-			GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_PURCHASE_SCIENCE);
-			msg->appendIntegerArgument(science);
-		}
+			issueRetailPurchase(storeButtonFor(player, science), science);
 		m_retailPendingSciences.clear();
 	}
 }

@@ -62,7 +62,6 @@ public:
 	virtual const SpecialPowerTemplate* getSpecialPowerTemplate() const = 0;
 	virtual ScienceType getRequiredScience() const = 0;
 	virtual void onSpecialPowerCreation() = 0;
-	virtual void onScienceUnlocked() {}
 	virtual void setReadyFrame( UnsignedInt frame ) = 0;
 	virtual void pauseCountdown( Bool pause ) = 0;
 	virtual void doSpecialPower( UnsignedInt commandOptions ) = 0;
