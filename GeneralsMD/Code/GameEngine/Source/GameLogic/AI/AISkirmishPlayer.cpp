@@ -525,6 +525,113 @@ Int classifyRetailBattleSite(const RetailBattleSite& site)
 	return best;
 }
 
+enum RetailThreatCategory : Int
+{
+	RETAIL_THREAT_INFANTRY = 0,
+	RETAIL_THREAT_PIKEMAN = 2,
+	RETAIL_THREAT_CAVALRY = 3,
+	RETAIL_THREAT_STRUCTURE = 6,
+	RETAIL_THREAT_SIEGE = 7,
+	RETAIL_THREAT_WALL = 9,
+	RETAIL_THREAT_BATTLE_TOWER = 11,
+};
+
+constexpr Real RETAIL_THREAT_WEAK_MATCH = 0.25f;
+constexpr Real RETAIL_THREAT_STRONG_MATCH = 1.5f;
+
+RetailBattleSite scanRetailTargetThreat(const Player& player, const Coord3D& position, Real radius)
+{
+	RetailBattleSite record;
+	record.position = position;
+	if (radius <= 0.0f)
+		return record;
+	PartitionFilterPlayerAffiliation enemies(&player, ALLOW_ENEMIES, TRUE);
+	PartitionFilterAlive alive;
+	PartitionFilter* filters[] = { &enemies, &alive, nullptr };
+	SimpleObjectIterator* objects = ThePartitionManager->iterateObjectsInRange(
+		&position, radius, FROM_CENTER_2D, filters, ITER_SORTED_BY_ID);
+	MemoryPoolObjectHolder holder(objects);
+	for (Object* object = objects->first(); object; object = objects->next())
+	{
+		if (!isRetailThreatContributor(*object) || object->isKindOf(KINDOF_STRUCTURE) ||
+			player.getRelationship(object->getTeam()) != ENEMIES)
+			continue;
+		const Real threat = object->getRetailThreatValue();
+		if (threat <= 0.0f)
+			continue;
+		record.total += threat;
+		const Int kind = combatKind(*object->getTemplate());
+		if (kind < 0)
+			record.total += threat;
+		else if (kind < RETAIL_THREAT_CATEGORIES)
+			record.categories[kind] += threat;
+	}
+	return record;
+}
+
+Real weighRetailTeamMember(RetailBattleSite& record, Int kind, Real threat)
+{
+	auto& buckets = record.categories;
+	Real* weak = nullptr;
+	std::array<Real*, 3> strong{};
+	switch (kind)
+	{
+		case RETAIL_THREAT_INFANTRY:
+			weak = &buckets[RETAIL_THREAT_CAVALRY];
+			strong = { &buckets[RETAIL_THREAT_PIKEMAN] };
+			break;
+		case RETAIL_THREAT_PIKEMAN:
+			weak = &buckets[RETAIL_THREAT_INFANTRY];
+			strong = { &buckets[RETAIL_THREAT_CAVALRY] };
+			break;
+		case RETAIL_THREAT_CAVALRY:
+			weak = &buckets[RETAIL_THREAT_PIKEMAN];
+			strong = { &buckets[RETAIL_THREAT_INFANTRY] };
+			break;
+		case RETAIL_THREAT_SIEGE:
+			weak = &buckets[RETAIL_THREAT_CAVALRY];
+			strong = { &buckets[RETAIL_THREAT_STRUCTURE], &buckets[RETAIL_THREAT_WALL], &buckets[RETAIL_THREAT_BATTLE_TOWER] };
+			break;
+		default:
+			return threat;
+	}
+	if (*weak > 0.0f)
+	{
+		*weak -= threat * RETAIL_THREAT_WEAK_MATCH;
+		return threat * RETAIL_THREAT_WEAK_MATCH;
+	}
+	for (Real* bucket : strong)
+		if (bucket && *bucket > 0.0f)
+		{
+			*bucket -= threat;
+			return threat * RETAIL_THREAT_STRONG_MATCH;
+		}
+	return threat;
+}
+
+AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const Player& player, const Object& target,
+	const std::vector<const Object*>& team)
+{
+	AISkirmishPlayer::RetailThreatAdmission result;
+	RetailBattleSite record = scanRetailTargetThreat(player, *target.getPosition(), retailTuning.defaultTargetThreatRadius);
+	const std::vector<RetailBattleSite> sites = collectRetailBattleSites(player);
+	const RetailBattleSite* largest = nullptr;
+	for (const RetailBattleSite& site : sites)
+		if (site.total > (largest ? largest->total : 0.0f))
+			largest = &site;
+	if (largest && largest->total > record.total)
+	{
+		record = *largest;
+		result.battleSite = TRUE;
+	}
+	result.required = record.total;
+	for (const Object* member : team)
+		if (member && isRetailThreatContributor(*member))
+			result.strength += weighRetailTeamMember(record, combatKind(*member->getTemplate()), member->getRetailThreatValue());
+	result.admitted = result.required <= result.strength;
+	return result;
+}
+
 void parseArmyMember(INI* ini, void* instance, void*, const void*)
 {
 	ini->getNextToken();
@@ -2425,6 +2532,12 @@ Player* AISkirmishPlayer::retailStrategicEnemy(const Player& player)
 const Player* AISkirmishPlayer::retailTargetBiasEnemy(Player* attackerOwner)
 {
 	return attackerOwner && attackerOwner->isSkirmishAIPlayer() ? retailStrategicEnemy(*attackerOwner) : nullptr;
+}
+
+AISkirmishPlayer::RetailThreatAdmission AISkirmishPlayer::evaluateRetailThreatAdmission(const Player& player,
+	const Object& target, const std::vector<const Object*>& team)
+{
+	return admitRetailTeamAgainstThreat(player, target, team);
 }
 
 Real AISkirmishPlayer::getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner)
@@ -4433,8 +4546,26 @@ void AISkirmishPlayer::updateRetail()
 			return rank(a.first) < rank(b.first);
 		});
 	}
+	if (target && !chosen->defense && !chosen->collector)
+	{
+		std::vector<const Object*> team;
+		for (const auto& entry : wave)
+		{
+			if (!eligible(*entry.first, target, objectiveOwner, *destination))
+				continue;
+			team.push_back(entry.first);
+			if (team.size() >= recruitLimit)
+				break;
+		}
+		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(*m_player, *target, team);
+		if (trace)
+			std::fprintf(stderr, "AI_THREAT_ADMIT\t%u\t%d\t%d\t%d\t%d\t%zu\t%a\t%a\n", frame, playerIndex, target->getID(),
+				admission.admitted, admission.battleSite, team.size(), admission.required, admission.strength);
+		if (!admission.admitted)
+			return;
+	}
 	Int committed = 0;
-	const auto issueOrder = [&](Object* unit, Bool collect) {
+	const auto issueOrder =[&](Object* unit, Bool collect) {
 		AIUpdateInterface* ai = unit->getAI();
 		Bool accepted;
 		if (target && !collect)

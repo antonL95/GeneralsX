@@ -35,6 +35,7 @@
 #include <map>
 #include <tuple>
 #include <set>
+#include <vector>
 
 class BuildListInfo;
 class SpecialPowerTemplate;
@@ -60,6 +61,15 @@ public:	 // AISkirmish specific methods.
 	static Real getRetailCombatChainModifier(const ThingTemplate& attacker, const ThingTemplate& target);
 	static const Player* retailTargetBiasEnemy(Player* attackerOwner);
 	static Real getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner);
+	struct RetailThreatAdmission
+	{
+		Bool admitted = TRUE;
+		Bool battleSite = FALSE;
+		Real required = 0.0f;
+		Real strength = 0.0f;
+	};
+	static RetailThreatAdmission evaluateRetailThreatAdmission(const Player& player, const Object& target,
+		const std::vector<const Object*>& team);
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius) override; ///< Calculates best pos for weapon given radius.
 
 public:	// AIPlayer interface methods.
