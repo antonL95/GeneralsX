@@ -1,4 +1,6 @@
 check() {
+    if covers 0; then expect 'TEST lua bulk condition frame=0 player=PlyrCreeps set=1' || return 1; fi
+    if covers 4; then expect 'TEST check-upgrade frame=4 found=0' || return 1; fi
     if covers 9; then expect 'TEST lua bulk condition frame=9 player=Player_1 set=0' || return 1; fi
     for frame in 220 245; do
         if covers "$frame"; then expect "TEST lua bulk condition frame=$frame player=Player_1 set=1" || return 1; fi
@@ -14,5 +16,8 @@ check() {
         expect 'TEST lua bulk condition frame=920 player=PlyrCreeps set=1' || return 1
         expect 'TEST check-upgrade frame=920 found=0' || return 1
     fi
-    if covers 921; then expect 'TEST check-upgrade frame=921 found=1' || return 1; fi
+    if covers 921; then expect 'TEST check-upgrade frame=921 found=0' || return 1; fi
+    if covers 922; then
+        [ "$(grep '^TEST check-upgrade frame=922 ' "$log" | tr '\n' ' ')" = 'TEST check-upgrade frame=922 found=1 TEST check-upgrade frame=922 found=1 ' ] || return 1
+    fi
 }
