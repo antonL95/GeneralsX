@@ -1126,14 +1126,21 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 
 	if (policy == "AI_SPECIAL_POWER_SOUL_FREEZE")
 	{
-		if (GameLogicRandomValueReal(0.0f, 1.0f) <= 0.5f || teamHasActivePower(*source, *power))
+		Team* team = source->getTeam();
+		if (GameLogicRandomValueReal(0.0f, 1.0f) <= 0.5f || !team)
+			return retailPolicyPoll;
+		const Object* reserved = team->findPowerReservation(power->getSpecialPowerType());
+		if (reserved && reserved != source)
 			return retailPolicyPoll;
 		const Real range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
 		const auto target = selectBattleFreezeLocation(*source, range);
 		if (!target)
 			return retailPolicyPoll;
 		const auto location = findSummonLocation(*source, *button, *power, *data, *target);
-		if (!location || !AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
+		if (!location)
+			return retailPolicyPoll;
+		team->reservePower(power->getSpecialPowerType(), source->getID());
+		if (!AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 			return retailPolicyPoll;
 		source->doSpecialPowerAtLocation(power, &*location, INVALID_ANGLE, button->getOptions());
 		return retailPolicyCooldown;

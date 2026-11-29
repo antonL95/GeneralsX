@@ -37,6 +37,8 @@
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/RetailSaveBlocks.h"
+#include "Common/RotwkDuration.h"
 #include "Common/SpecialPowerINI.h"
 #include "Common/ThingTemplate.h"
 #include "Common/WellKnownKeys.h"
@@ -2607,7 +2609,78 @@ void Team::updateGenericScripts()
 // ------------------------------------------------------------------------------------------------
 void Team::crc( Xfer *xfer )
 {
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, TRUE);
+}
 
+void Team::expirePowerReservations()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const UnsignedInt stale = RotwkDuration::engineFrames(900, LOGICFRAMES_PER_SECOND);
+	std::erase_if(m_powerReservations, [now, stale](const PowerReservation& reservation)
+	{
+		return (reservation.started && now > reservation.startFrame + reservation.duration) ||
+			now > reservation.reservedFrame + stale;
+	});
+}
+
+Object* Team::findPowerReservation(Int powerType)
+{
+	expirePowerReservations();
+	for (const PowerReservation& reservation : m_powerReservations)
+		if (reservation.powerType == powerType)
+			return TheGameLogic->findObjectByID(reservation.caster);
+	return nullptr;
+}
+
+void Team::reservePower(Int powerType, ObjectID caster)
+{
+	expirePowerReservations();
+	m_powerReservations.push_back({powerType, TheGameLogic->getFrame(), FALSE, 0, 0, caster});
+}
+
+void Team::startPowerReservation(ObjectID caster, Int powerType, UnsignedInt duration)
+{
+	expirePowerReservations();
+	for (PowerReservation& reservation : m_powerReservations)
+	{
+		if (reservation.caster != caster || reservation.powerType != powerType || reservation.started)
+			continue;
+		reservation.started = TRUE;
+		reservation.startFrame = TheGameLogic->getFrame();
+		reservation.duration = duration;
+		return;
+	}
+}
+
+void Team::removePowerReservations(ObjectID caster)
+{
+	std::erase_if(m_powerReservations, [caster](const PowerReservation& reservation)
+	{
+		return reservation.caster == caster;
+	});
+}
+
+void Team::xferRetailBlocks( Xfer *xfer, Bool present )
+{
+	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"ai-power-reservations", [this](Xfer* block)
+		{
+			UnsignedInt count = static_cast<UnsignedInt>(m_powerReservations.size());
+			block->xferUnsignedInt(&count);
+			if (block->getXferMode() == XFER_LOAD)
+				m_powerReservations.assign(count, PowerReservation{});
+			for (PowerReservation& reservation : m_powerReservations)
+			{
+				block->xferInt(&reservation.powerType);
+				block->xferUnsignedInt(&reservation.reservedFrame);
+				block->xferBool(&reservation.started);
+				block->xferUnsignedInt(&reservation.startFrame);
+				block->xferUnsignedInt(&reservation.duration);
+				block->xferObjectID(&reservation.caster);
+			}
+		}, [this] { m_powerReservations.clear(); }}
+	});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2655,7 +2728,7 @@ void Team::setNeedsOpenGate(ObjectID gateID, Bool needsOpen)
 void Team::xfer( Xfer *xfer )
 {
 
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 1;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2801,6 +2874,8 @@ void Team::xfer( Xfer *xfer )
 		for (ObjectID& gateID : m_neededOpenGates)
 			xfer->xferObjectID(&gateID);
 	}
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, version >= 4);
 }
 
 // ------------------------------------------------------------------------------------------------

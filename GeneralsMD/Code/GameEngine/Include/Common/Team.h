@@ -200,6 +200,17 @@ private:
 	std::vector<AsciiString> m_customStates;
 	std::vector<ObjectID> m_neededOpenGates;
 
+	struct PowerReservation
+	{
+		Int powerType = 0;
+		UnsignedInt reservedFrame = 0;
+		Bool started = FALSE;
+		UnsignedInt startFrame = 0;
+		UnsignedInt duration = 0;
+		ObjectID caster = INVALID_ID;
+	};
+	std::vector<PowerReservation> m_powerReservations;
+
 	Bool					m_enteredOrExited;  ///< True if a team member entered or exited a trigger area this frame.
 	Bool					m_active;						///< True if a team is complete.  False while members are being added.
 	Bool					m_created;					///< True when first activated.
@@ -240,6 +251,8 @@ protected:
 	virtual void crc( Xfer *xfer ) override;
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
+	void xferRetailBlocks( Xfer *xfer, Bool present );
+	void expirePowerReservations();
 
 public:
 
@@ -274,6 +287,10 @@ public:
 	Bool hasCustomState(const AsciiString& state) const;
 	void setCustomState(const AsciiString& state, Bool enabled);
 	void setNeedsOpenGate(ObjectID gateID, Bool needsOpen);
+	Object* findPowerReservation(Int powerType);
+	void reservePower(Int powerType, ObjectID caster);
+	void startPowerReservation(ObjectID caster, Int powerType, UnsignedInt duration);
+	void removePowerReservations(ObjectID caster);
 
 	/**
 		fill pAIGroup (which must be NONNULL) with the members of this team as a Group.

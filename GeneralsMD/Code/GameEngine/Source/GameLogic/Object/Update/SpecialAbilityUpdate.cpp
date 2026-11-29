@@ -724,6 +724,12 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
     getObject()->clearModelConditionFlags( m_rotwkConditions );
     m_rotwkConditions.clear();
   }
+  if( usesRotwkRules() && data->m_specialPowerTemplate && getObject()->getTeam() )
+  {
+    const UnsignedInt effectFrames = data->m_effectDuration / (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND);
+    getObject()->getTeam()->startPowerReservation( getObject()->getID(), data->m_specialPowerTemplate->getSpecialPowerType(),
+      RotwkDuration::engineFrames( RotwkDuration::retailFrames( effectFrames ), LOGICFRAMES_PER_SECOND ) );
+  }
 
 //  This is the althernate way to one-at-a-time BlackLotus' specials; we'll keep it commented her until Dustin decides, or until 12/10/02
 //  setBusy( FALSE );// My owner is no longer using me

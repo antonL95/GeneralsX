@@ -1134,6 +1134,8 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 			m_team->removeFrom_TeamMemberList(this);
 			m_team->getControllingPlayer()->becomingTeamMember(this, false);
 		}
+		if (RetailFileLayers::enabled())
+			m_team->removePowerReservations(getID());
 	}
 
 	// Switch //////////////////////////
