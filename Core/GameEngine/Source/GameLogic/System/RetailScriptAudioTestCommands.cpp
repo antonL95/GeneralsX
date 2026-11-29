@@ -207,6 +207,10 @@ void runMixAction(const RetailTestCommands::Context& ctx)
 		action = parseAction("AUDIO_SET_REVERB_SUPPRESSION_POLYGON", 525, {{9, fixtureArea}, {52, "", 0.25f}});
 	else if (kind == "immune")
 		action = parseAction("AUDIO_MAKE_SOUND_IMMUNE_TO_FADE", 441, {{59, fixtureSound}});
+	else if (kind == "subject")
+		action = parseAction("AUDIO_MAKE_SOUND_SUBJECT_TO_FADE", 442, {{59, fixtureSound}});
+	else if (kind == "all-subject")
+		action = parseAction("AUDIO_MAKE_ALL_SOUNDS_SUBJECT_TO_FADE", 443, {});
 	else if (kind == "fade")
 		action = parseAction("AUDIO_FADE_VOLUME", 417,
 			{{1, "", 1.0f}, {1, "", 0.25f}, {1, "", 0.1f}, {1, "", 0.25f}, {1, "", 0.1f}});

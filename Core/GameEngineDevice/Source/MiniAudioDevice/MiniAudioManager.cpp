@@ -823,14 +823,12 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 		if (event->isPositionalAudio()) {
 			audio->m_type = PAT_3DSample;
 			ma_sound_set_attenuation_model(sound, ma_attenuation_model_linear);
-			if (event->getAudioEventInfo()->m_type & ST_GLOBAL) {
-				ma_sound_set_min_distance(sound, TheAudio->getAudioSettings()->m_globalMinRange);
-				ma_sound_set_max_distance(sound, TheAudio->getAudioSettings()->m_globalMaxRange);
-			}
-			else {
-				ma_sound_set_min_distance(sound, event->getAudioEventInfo()->m_minDistance);
-				ma_sound_set_max_distance(sound, event->getAudioEventInfo()->m_maxDistance);
-			}
+			const Bool global = (event->getAudioEventInfo()->m_type & ST_GLOBAL) != 0;
+			const RetailPositionalGain::Range range = RetailPositionalGain::linearRange(
+				global ? TheAudio->getAudioSettings()->m_globalMinRange : event->getAudioEventInfo()->m_minDistance,
+				global ? TheAudio->getAudioSettings()->m_globalMaxRange : event->getAudioEventInfo()->m_maxDistance);
+			ma_sound_set_min_distance(sound, range.minDistance);
+			ma_sound_set_max_distance(sound, range.maxDistance);
 			const Coord3D *pos = event->getCurrentPosition();
 			if (pos) {
 				ma_sound_set_position(sound, pos->x, pos->y, pos->z);

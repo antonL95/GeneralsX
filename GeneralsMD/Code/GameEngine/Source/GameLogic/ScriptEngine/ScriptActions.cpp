@@ -7065,6 +7065,14 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			if (TheAudio)
 				TheAudio->getScriptAudio().makeFadeImmune(pAction->getParameter(0)->getString());
 			return;
+		case ScriptAction::AUDIO_MAKE_SOUND_SUBJECT_TO_FADE:
+			if (TheAudio)
+				TheAudio->getScriptAudio().makeFadeSubject(pAction->getParameter(0)->getString());
+			return;
+		case ScriptAction::AUDIO_MAKE_ALL_SOUNDS_SUBJECT_TO_FADE:
+			if (TheAudio)
+				TheAudio->getScriptAudio().clearFadeImmunity();
+			return;
 		case ScriptAction::AUDIO_FADE_VOLUME:
 			if (TheAudio)
 				TheAudio->getScriptAudio().fade(pAction->getParameter(0)->getReal(),

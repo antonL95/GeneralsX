@@ -85,6 +85,18 @@ void RetailScriptAudio::fade(Real start, Real target, Real attack, Real hold, Re
 	m_refreshFade = TRUE;
 }
 
+void RetailScriptAudio::makeFadeSubject(AsciiString name)
+{
+	name.toLower();
+	m_refreshFade |= m_fadeImmune.erase(name) != 0;
+}
+
+void RetailScriptAudio::clearFadeImmunity()
+{
+	m_refreshFade |= !m_fadeImmune.empty();
+	m_fadeImmune.clear();
+}
+
 void RetailScriptAudio::makeFadeImmune(AsciiString name)
 {
 	if (name.isEmpty())

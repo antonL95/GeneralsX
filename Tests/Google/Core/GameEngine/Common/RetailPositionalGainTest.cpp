@@ -29,4 +29,24 @@ TEST(RetailPositionalGain, SplitReproducesRetailGainThroughSpatializerClamp)
 		}
 }
 
+TEST(RetailPositionalGain, RangeKeepsRetailCutoffWhenMinIsNotBelowMax)
+{
+	const auto linear = [](const RetailPositionalGain::Range& range, float distance) {
+		const float clamped = distance < range.minDistance ? range.minDistance : (distance > range.maxDistance ? range.maxDistance : distance);
+		return 1.0f - (clamped - range.minDistance) / (range.maxDistance - range.minDistance);
+	};
+	const RetailPositionalGain::Range ordinary = RetailPositionalGain::linearRange(100.0f, 300.0f);
+	EXPECT_FLOAT_EQ(ordinary.minDistance, 100.0f);
+	EXPECT_FLOAT_EQ(linear(ordinary, 200.0f), 0.5f);
+	for (const float minDistance : { 300.0f, 500.0f })
+	{
+		const RetailPositionalGain::Range range = RetailPositionalGain::linearRange(minDistance, 300.0f);
+		EXPECT_LT(range.minDistance, range.maxDistance);
+		EXPECT_FLOAT_EQ(linear(range, 0.0f), 1.0f);
+		EXPECT_FLOAT_EQ(linear(range, 299.0f), 1.0f);
+		EXPECT_FLOAT_EQ(linear(range, 300.0f), 0.0f);
+		EXPECT_FLOAT_EQ(linear(range, 400.0f), 0.0f);
+	}
+}
+
 }

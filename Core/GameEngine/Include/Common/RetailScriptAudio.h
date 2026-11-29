@@ -22,6 +22,8 @@ public:
 	Bool updateFade(UnsignedInt frame, Bool clientFrameOnly);
 	void fade(Real start, Real target, Real attack, Real hold, Real release, UnsignedInt frame);
 	void makeFadeImmune(AsciiString name);
+	void makeFadeSubject(AsciiString name);
+	void clearFadeImmunity();
 	Real fadeMultiplier(AsciiString name) const;
 	void setRoom(const AsciiString& name);
 	Room getRoom() const { return m_room; }

@@ -21,7 +21,14 @@ check() {
             result=1
         fi
     fi
-    for assertion in '238 room' '239 polygon' '240 immune' '241 fade'; do
+    for assertion in '265 1.00' '267 0.25' '269 1.00' '270 0.25'; do
+        frame=${assertion% *}
+        immune=${assertion#* }
+        if covers "$frame"; then
+            expect "TEST script audio mix-state frame=$frame room=1 inside=0.25 outside=1.00 immune=$immune fade=0.25" || result=1
+        fi
+    done
+    for assertion in '238 room' '239 polygon' '240 immune' '241 fade' '260 fade' '266 subject' '268 immune' '269 all-subject'; do
         frame=${assertion% *}
         kind=${assertion#* }
         if covers "$frame"; then

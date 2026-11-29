@@ -1,7 +1,22 @@
 #pragma once
 
+#include <limits>
+
 namespace RetailPositionalGain
 {
+
+struct Range
+{
+	float minDistance;
+	float maxDistance;
+};
+
+inline Range linearRange(float minDistance, float maxDistance)
+{
+	if (minDistance < maxDistance || maxDistance <= 0.0f)
+		return { minDistance, maxDistance };
+	return { maxDistance * (1.0f - std::numeric_limits<float>::epsilon()), maxDistance };
+}
 
 struct Split
 {
