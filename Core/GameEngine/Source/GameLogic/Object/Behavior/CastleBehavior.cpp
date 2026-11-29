@@ -727,6 +727,7 @@ void CastleBehavior::unpack(Bool charge)
 	if (Drawable* drawable = packed->getDrawable())
 		drawable->setDrawableHidden(TRUE);
 	m_unpacked = TRUE;
+	RetailEva::castleUnpacked(*packed);
 
 	for (std::size_t i = 0; i < members.size(); ++i)
 	{

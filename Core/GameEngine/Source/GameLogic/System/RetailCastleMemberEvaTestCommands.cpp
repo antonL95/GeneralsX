@@ -77,6 +77,14 @@ void applyHit(const RetailTestCommands::Context& ctx)
 	target->attemptDamage(&damage);
 }
 
+void giveCastle(const RetailTestCommands::Context& ctx)
+{
+	Object* packed = ctx.requireObject();
+	Player* receiver = ctx.findPlayer(ctx.argument);
+	if (packed && receiver)
+		packed->setTeam(receiver->getDefaultTeam());
+}
+
 void probeEva(const RetailTestCommands::Context& ctx)
 {
 	UnsignedInt playedFrame = 0;
@@ -98,6 +106,7 @@ void registerRetailCastleMemberEvaTestCommands()
 	registerAction("castle-member-eva-construct", setConstruction);
 	registerAction("castle-member-eva-damage", applyHit);
 	registerAction("castle-member-eva-kill", applyHit);
+	registerAction("castle-member-eva-give", giveCastle);
 	registerAction("castle-member-eva-probe", probeEva);
 #endif
 }

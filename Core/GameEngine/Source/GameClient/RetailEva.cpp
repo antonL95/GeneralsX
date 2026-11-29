@@ -27,6 +27,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/Module/BodyModule.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CastleBehavior.h"
@@ -136,7 +137,10 @@ UnsignedInt s_quietUntil = 0;
 std::map<std::pair<ObjectID, UnsignedInt>, const SpecialPowerTemplate *> s_recharging;
 std::set<ObjectID> s_seenRings;
 std::set<ObjectID> s_seenEnemies;
-std::set<ObjectID> s_breachedCastles;
+std::set<ObjectID> s_rubbleMembers;
+std::map<ObjectID, std::map<Int, UnsignedInt>> s_campDamage;
+Settings s_settings;
+Settings s_defaultSettings;
 const Player *s_viewer = nullptr;
 
 void parseSideSound(INI *ini, void *, void *store, const void *)
@@ -210,7 +214,7 @@ void resetRuntimeState()
 	s_recharging.clear();
 	s_seenRings.clear();
 	s_seenEnemies.clear();
-	s_breachedCastles.clear();
+	s_rubbleMembers.clear();
 	s_quietUntil = 0;
 }
 
@@ -434,7 +438,76 @@ void transferRuntimeState(Xfer* xfer)
 
 	transferObjectIDSet(xfer, s_seenRings);
 	transferObjectIDSet(xfer, s_seenEnemies);
-	transferObjectIDSet(xfer, s_breachedCastles);
+	transferObjectIDSet(xfer, s_rubbleMembers);
+}
+
+void resetDamageHistory()
+{
+	s_campDamage.clear();
+}
+
+void transferDamageHistory(Xfer* xfer)
+{
+	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	if (loading)
+		resetDamageHistory();
+
+	UnsignedInt campCount = static_cast<UnsignedInt>(s_campDamage.size());
+	xfer->xferUnsignedInt(&campCount);
+	auto camp = s_campDamage.cbegin();
+	for (UnsignedInt i = 0; i < campCount; ++i)
+	{
+		ObjectID castleID = loading ? INVALID_ID : camp->first;
+		std::map<Int, UnsignedInt> attackers = loading ? std::map<Int, UnsignedInt>() : camp->second;
+		xfer->xferObjectID(&castleID);
+		UnsignedInt attackerCount = static_cast<UnsignedInt>(attackers.size());
+		xfer->xferUnsignedInt(&attackerCount);
+		auto attacker = attackers.cbegin();
+		for (UnsignedInt j = 0; j < attackerCount; ++j)
+		{
+			Int playerIndex = loading ? 0 : attacker->first;
+			UnsignedInt frame = loading ? 0 : attacker->second;
+			xfer->xferInt(&playerIndex);
+			xfer->xferUnsignedInt(&frame);
+			if (loading)
+				s_campDamage[castleID][playerIndex] = frame;
+			else
+				++attacker;
+		}
+		if (!loading)
+			++camp;
+	}
+}
+
+Bool isAuthoredEvent(const AsciiString& name)
+{
+	return name.isNotEmpty() && name.compareNoCase("None") != 0;
+}
+
+Bool damagedByOtherThan(ObjectID castleID, Int playerIndex)
+{
+	const auto camp = s_campDamage.find(castleID);
+	return camp != s_campDamage.end() && std::any_of(camp->second.begin(), camp->second.end(),
+		[playerIndex](const auto& attacker) { return attacker.first != playerIndex; });
+}
+
+Bool damagedRecentlyBy(ObjectID castleID, Int playerIndex, UnsignedInt timeout)
+{
+	const auto camp = s_campDamage.find(castleID);
+	if (camp == s_campDamage.end())
+		return FALSE;
+	const auto attacker = camp->second.find(playerIndex);
+	return attacker != camp->second.end() && TheGameLogic->getFrame() <= attacker->second + timeout;
+}
+
+Bool isAnotherMemberRubble(const Object& member, ObjectID castleID)
+{
+	return std::any_of(s_rubbleMembers.begin(), s_rubbleMembers.end(), [&member, castleID](ObjectID id)
+	{
+		const Object* other = id == member.getID() ? nullptr : TheGameLogic->findObjectByID(id);
+		const CastleMemberBehavior* otherMember = other ? CastleMemberBehavior::find(other) : nullptr;
+		return otherMember && otherMember->getCastleID() == castleID;
+	});
 }
 }
 
@@ -449,6 +522,7 @@ void load()
 	ini.loadFileDirectory("Data\\INI\\Default\\ScoredKillEvaAnnouncer", INI_LOAD_OVERWRITE, nullptr, 0);
 	ini.loadFileDirectory("Data\\INI\\ScoredKillEvaAnnouncer", INI_LOAD_OVERWRITE, nullptr, 0);
 	s_defaultScoredKills = s_scoredKills;
+	s_defaultSettings = s_settings;
 }
 
 void parseEvent(INI *ini)
@@ -493,21 +567,22 @@ void parseSettings(INI *ini)
 {
 	static const FieldParse fields[] = {
 		{ "EnemySightedMaxVoicePositionScanRange", INI::parseReal, nullptr, offsetof(Settings, sightRange) },
-		{ "EnemyCampDestroyedDamageTimeoutMS", INI::parseUnsignedInt, nullptr, offsetof(Settings, enemyCampTimeout) },
-		{ "FriendlyCampDestroyedDamageTimeoutMS", INI::parseUnsignedInt, nullptr, offsetof(Settings, friendlyCampTimeout) },
+		{ "EnemyCampDestroyedDamageTimeoutMS", INI::parseDurationUnsignedInt, nullptr, offsetof(Settings, enemyCampTimeout) },
+		{ "FriendlyCampDestroyedDamageTimeoutMS", INI::parseDurationUnsignedInt, nullptr, offsetof(Settings, friendlyCampTimeout) },
 		{ "MaxMillisecondsToKeepJumpToEvents", INI::parseUnsignedInt, nullptr, offsetof(Settings, jumpKeep) },
 		{ "MaxMillisecondsBeforeResettingLastJumpTo", INI::parseUnsignedInt, nullptr, offsetof(Settings, jumpReset) },
 		{ "MinDistanceBetweenJumpToEvents", INI::parseReal, nullptr, offsetof(Settings, jumpDistance) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
-	Settings settings;
-	ini->initFromINI(&settings, fields);
+	ini->initFromINI(&s_settings, fields);
 }
 
 void reset()
 {
 	resetPlayback();
+	resetDamageHistory();
 	s_scoredKills = s_defaultScoredKills;
+	s_settings = s_defaultSettings;
 	if (s_defaults)
 		s_defaults = static_cast<EventDefinition*>(s_defaults->deleteOverrides());
 	for (auto it = s_events.begin(); it != s_events.end();)
@@ -522,6 +597,8 @@ void reset()
 void unload()
 {
 	resetPlayback();
+	resetDamageHistory();
+	s_settings = s_defaultSettings = Settings{};
 	deleteInstance(s_defaults);
 	s_defaults = nullptr;
 	for (const auto& entry : s_events)
@@ -603,7 +680,8 @@ void xfer(Xfer* xfer, Bool present)
 				x->endBlock();
 			}
 		}, resetScoredKills},
-		{"eva-state", transferRuntimeState, resetRuntimeState}
+		{"eva-state", transferRuntimeState, resetRuntimeState},
+		{"eva-damage-history", transferDamageHistory, resetDamageHistory}
 	});
 }
 
@@ -829,7 +907,7 @@ void underAttack(Object &object, const DamageInfo &damage)
 	if (member && member->isKeep())
 	{
 		const AsciiString &keepEvent = member->getUnderAttackEvaEventIfKeep();
-		if (keepEvent.isNotEmpty() && keepEvent.compareNoCase("None") != 0)
+		if (isAuthoredEvent(keepEvent))
 			name = &keepEvent;
 	}
 
@@ -847,18 +925,7 @@ void destroyed(const Object &object)
 
 	const auto &data = object.getTemplate()->getRotWKObjectData();
 	if (owner == viewer)
-	{
 		queue(viewer, data.evaEventDieOwner, object.getPosition(), Ping::JumpOnly);
-		const CastleMemberBehavior *member = CastleMemberBehavior::find(&object);
-		if (member && member->countsForEvaCastleBreached() && member->getCastleID() != INVALID_ID)
-		{
-			const CastleBehavior *castle = TheGameLogic
-				? CastleBehavior::find(TheGameLogic->findObjectByID(member->getCastleID()))
-				: nullptr;
-			if ((!castle || castle->getKeep() != nullptr) && s_breachedCastles.insert(member->getCastleID()).second)
-				queue(viewer, "CastleBreached", object.getPosition(), Ping::JumpOnly);
-		}
-	}
 	else
 	{
 		const Relationship relationship = viewer->getRelationship(object.getTeam());
@@ -876,36 +943,67 @@ void destroyed(const Object &object)
 	}
 }
 
+void damaged(const Object& object, const DamageInfo& damage)
+{
+	const CastleMemberBehavior* member = CastleMemberBehavior::find(&object);
+	if (!member || !CastleBehavior::find(TheGameLogic->findObjectByID(member->getCastleID())))
+		return;
+	for (Int playerIndex = 0; playerIndex < MAX_PLAYER_COUNT; ++playerIndex)
+	{
+		if (damage.in.m_sourcePlayerMask & (1 << playerIndex))
+			s_campDamage[member->getCastleID()][playerIndex] = TheGameLogic->getFrame();
+	}
+}
+
+void bodyDamageStateChanged(const Object& object, BodyDamageType state)
+{
+	if (state < BODY_REALLYDAMAGED)
+	{
+		s_rubbleMembers.erase(object.getID());
+		return;
+	}
+	const CastleMemberBehavior* member = state == BODY_RUBBLE ? CastleMemberBehavior::find(&object) : nullptr;
+	if (!member || !member->countsForEvaCastleBreached())
+		return;
+	const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
+	if (viewer && object.getControllingPlayer() == viewer &&
+		CastleBehavior::find(TheGameLogic->findObjectByID(member->getCastleID())) &&
+		!isAnotherMemberRubble(object, member->getCastleID()))
+		queue(viewer, "CastleBreached", object.getPosition(), Ping::JumpOnly);
+	s_rubbleMembers.insert(object.getID());
+}
+
+void castleUnpacked(const Object& castle)
+{
+	s_campDamage.erase(castle.getID());
+}
+
 void castleDestroyed(const Object &castle, const Object *keep)
 {
-	s_breachedCastles.erase(castle.getID());
-	const Player *owner = keep && keep->getControllingPlayer() ? keep->getControllingPlayer() : castle.getControllingPlayer();
+	const Player *owner = castle.getControllingPlayer();
 	const Player *viewer = rts::getObservedOrLocalPlayer_Safe();
-	if (!owner || !viewer)
-		return;
-
-	const CastleMemberBehavior *member = keep ? CastleMemberBehavior::find(keep) : nullptr;
-	const Coord3D *position = keep ? keep->getPosition() : castle.getPosition();
-	AsciiString eventName;
-	if (owner == viewer)
+	if (owner && viewer)
 	{
-		eventName = member && member->getCampDestroyedOwnerEvaEvent().isNotEmpty()
-			? member->getCampDestroyedOwnerEvaEvent()
-			: AsciiString("CampDestroyed");
-	}
-	else
-	{
+		const CastleMemberBehavior *member = keep ? CastleMemberBehavior::find(keep) : nullptr;
+		const auto choose = [member](const AsciiString& (CastleMemberBehavior::*authored)() const, const char* fallback)
+		{
+			return member && (member->*authored)().isNotEmpty() ? (member->*authored)() : AsciiString(fallback);
+		};
 		const Relationship relationship = viewer->getRelationship(owner->getDefaultTeam());
-		if (relationship == ALLIES)
-			eventName = member && member->getCampDestroyedAllyEvaEvent().isNotEmpty()
-				? member->getCampDestroyedAllyEvaEvent()
-				: AsciiString("AllyCampDestroyed");
-		else if (relationship == ENEMIES)
-			eventName = member && member->getCampDestroyedAttackerEvaEvent().isNotEmpty()
-				? member->getCampDestroyedAttackerEvaEvent()
-				: AsciiString("EnemyCampDestroyed");
+		AsciiString eventName;
+		if (owner == viewer || relationship == ALLIES)
+		{
+			if (damagedByOtherThan(castle.getID(), owner->getPlayerIndex()))
+				eventName = owner == viewer
+					? choose(&CastleMemberBehavior::getCampDestroyedOwnerEvaEvent, "CampDestroyed")
+					: choose(&CastleMemberBehavior::getCampDestroyedAllyEvaEvent, "AllyCampDestroyed");
+		}
+		else if (relationship == ENEMIES &&
+			damagedRecentlyBy(castle.getID(), viewer->getPlayerIndex(), s_settings.enemyCampTimeout))
+			eventName = choose(&CastleMemberBehavior::getCampDestroyedAttackerEvaEvent, "EnemyCampDestroyed");
+		if (isAuthoredEvent(eventName))
+			queue(viewer, eventName, keep ? keep->getPosition() : castle.getPosition(), Ping::JumpOnly);
 	}
-	if (eventName.isNotEmpty() && eventName.compareNoCase("None") != 0)
-		queue(viewer, eventName, position, Ping::JumpOnly);
+	s_campDamage.erase(castle.getID());
 }
 }

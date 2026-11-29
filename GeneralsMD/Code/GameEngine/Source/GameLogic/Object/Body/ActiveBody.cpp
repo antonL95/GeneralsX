@@ -46,6 +46,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/RetailEva.h"
 #include "GameClient/ParticleSys.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -867,6 +868,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 				d->onBodyDamageStateChange( damageInfo, oldState, m_curDamageState );
 			}
+			RetailEva::bodyDamageStateChanged(*obj, m_curDamageState);
 
 			// @todo: This really feels like it should be in the TransitionFX lists.
 			if (m_curDamageState == BODY_DAMAGED)
@@ -1224,6 +1226,7 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 
 				d->onBodyDamageStateChange( damageInfo, oldState, m_curDamageState );
 			}
+			RetailEva::bodyDamageStateChanged(*getObject(), m_curDamageState);
 		}
 	}
 

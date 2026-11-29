@@ -2387,6 +2387,10 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	const ObjectID anchorID = anchor ? anchor->getID() : INVALID_ID;
 	if (body)
 		body->attemptDamage( damageInfo );
+
+	if (retail && damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING)
+		RetailEva::damaged(*this, *damageInfo);
+
 	if (retail && body && damageInfo->out.m_actualDamageClipped > 0.0f)
 	{
 		const Object* source = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);

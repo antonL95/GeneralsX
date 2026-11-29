@@ -28,4 +28,10 @@ check() {
     if covers 305; then
         expect 'TEST castle-member-eva eva frame=305 event=CampDestroyed played=1'
     fi
+    if covers 321; then
+        expect 'TEST castle-member-eva eva frame=321 event=EnemyCampDestroyed played=0'
+    fi
+    if covers 345; then
+        expect 'TEST castle-member-eva eva frame=345 event=EnemyCampDestroyed played=1'
+    fi
 }
