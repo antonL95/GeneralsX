@@ -201,6 +201,7 @@ public:
 	void removeTreeAt(const Coord3D& pos);
 	void fellTreeAt(const Coord3D& pos, const Coord3D& harvesterPos);
 	void sinkTreeAt(const Coord3D& pos);
+	void sinkTree(TTree& tree, const W3DTreeDrawModuleData& data, Real timeScale);
 	/// Remove trees that would be under a building.
 	void removeTreesForConstruction(
 		const Coord3D* pos,

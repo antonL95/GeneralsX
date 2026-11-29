@@ -50,7 +50,8 @@ enum
 	W3D_TOPPLE_OPTIONS_NONE			 = 0x00000000,
 	W3D_TOPPLE_OPTIONS_NO_BOUNCE = 0x00000001,  ///< do not bounce when hit the ground
 	W3D_TOPPLE_OPTIONS_NO_FX		 = 0x00000002,
-	W3D_TOPPLE_OPTIONS_SINK		 = 0x00000004
+	W3D_TOPPLE_OPTIONS_SINK		 = 0x00000004,
+	W3D_TOPPLE_OPTIONS_EMPTIED	 = 0x00000008
 };
 //-----------------------------------------------------------------------------
 //         Includes
@@ -1122,8 +1123,9 @@ void W3DTreeBuffer::updateVertexBuffer()
 			if (type<0 || type>=m_numTreeTypes || m_treeTypes[type].m_mesh == nullptr || m_treeTypes[type].m_data == nullptr) {
 				continue;
 			}
-			if (m_trees[curTree].pushAsideDelta==0.0f && m_trees[curTree].m_toppleState == TOPPLE_UPRIGHT) {
-				continue; // not toppling or pushed, no need to update. jba [7/11/2003]
+			if (m_trees[curTree].pushAsideDelta==0.0f && m_trees[curTree].m_toppleState == TOPPLE_UPRIGHT &&
+					!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
+				continue;
 			}
 			m_anyPushChanged = true;
 			if (!m_trees[curTree].visible) continue;
@@ -1505,21 +1507,33 @@ void W3DTreeBuffer::fellTreeAt(const Coord3D& pos, const Coord3D& harvesterPos)
 	}
 }
 
+void W3DTreeBuffer::sinkTree(TTree& tree, const W3DTreeDrawModuleData& data, Real timeScale)
+{
+	if (tree.m_sinkFramesLeft <= 0.0f) {
+		tree.treeType = DELETED_TREE_TYPE;
+		m_anythingChanged = true;
+	}
+	const Real sinkDistancePerFrame = (data.m_sinkFrames > 0) ? (data.m_sinkDistance / data.m_sinkFrames) : 0.0f;
+	tree.m_sinkFramesLeft -= timeScale;
+	tree.location.Z -= sinkDistancePerFrame * timeScale;
+	tree.m_mtx.Set_Translation(tree.location);
+	m_anyPushChanged = true;
+}
+
 void W3DTreeBuffer::sinkTreeAt(const Coord3D& pos)
 {
 	TTree* tree = findTreeAt(pos);
 	if (!tree)
 		return;
 	const W3DTreeDrawModuleData* data = m_treeTypes[tree->treeType].m_data;
-	if (data == nullptr || tree->m_toppleState == TOPPLE_UPRIGHT)
+	if (data == nullptr)
 	{
 		tree->treeType = DELETED_TREE_TYPE;
 		m_anythingChanged = true;
 		return;
 	}
-	tree->m_options |= W3D_TOPPLE_OPTIONS_SINK;
-	if (tree->m_toppleState == TOPPLE_DOWN)
-		tree->m_sinkFramesLeft = data->m_sinkFrames;
+	tree->m_options |= W3D_TOPPLE_OPTIONS_EMPTIED;
+	tree->m_sinkFramesLeft = data->m_sinkFrames;
 }
 
 TTree* W3DTreeBuffer::findTreeAt(const Coord3D& pos)
@@ -1966,15 +1980,9 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
 			updateTopplingTree(m_trees+curTree, timeScale);
 		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
-			if (moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK)) {
-				if (m_trees[curTree].m_sinkFramesLeft <= 0.0f) {
-					m_trees[curTree].treeType = DELETED_TREE_TYPE; // delete it. [7/11/2003]
-					m_anythingChanged = true; // need to regenerate trees. [7/11/2003]
-				}
-				const Real sinkDistancePerFrame = (moduleData->m_sinkFrames > 0) ? (moduleData->m_sinkDistance / moduleData->m_sinkFrames) : 0.0f;
-				m_trees[curTree].m_sinkFramesLeft -= timeScale;
-				m_trees[curTree].location.Z -= sinkDistancePerFrame * timeScale;
-				m_trees[curTree].m_mtx.Set_Translation(m_trees[curTree].location);
+			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
+					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
+				sinkTree(m_trees[curTree], *moduleData, timeScale);
 			}
 		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
 			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
@@ -1984,6 +1992,9 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 				m_trees[curTree].pushAsideDelta = 0.0f;
 				m_trees[curTree].pushAside = 0.0f;
 			}
+		}
+		if (BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
+			sinkTree(m_trees[curTree], *moduleData, timeScale);
 		}
 	}
 
@@ -2204,7 +2215,7 @@ void W3DTreeBuffer::applyTopplingForce( TTree *tree, const Coord3D* toppleDirect
 	tree->m_angularVelocity = toppleSpeed * d->m_initialVelocityPercent;
 	tree->m_angularAcceleration = toppleSpeed * d->m_initialAccelPercent;
 	tree->m_toppleState = TOPPLE_FALLING;
-	tree->m_options = options;
+	tree->m_options = options | (tree->m_options & W3D_TOPPLE_OPTIONS_EMPTIED);
 	Coord3D pos;
 	pos.set(tree->location.X, tree->location.Y, tree->location.Z);
 	FXList::doFXPos(d->m_toppleFX, &pos);
