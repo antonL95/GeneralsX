@@ -35,6 +35,7 @@ using CrowdSounds = std::map<AsciiString, AsciiString>;
 
 struct CrowdResponse
 {
+	std::size_t definition = 0;
 	Int weight = 100;
 	std::map<Int, CrowdSounds> thresholds;
 };
@@ -106,6 +107,7 @@ void parseCrowdResponse(INI* ini)
 	};
 	const AsciiString name(ini->getNextToken());
 	CrowdResponse response;
+	response.definition = crowdResponses.size();
 	ini->initFromINI(&response, fields);
 	if (!crowdResponses.emplace(name, std::move(response)).second)
 		throw INI_INVALID_DATA;
@@ -489,7 +491,10 @@ void playCrowdResponse(const std::list<Drawable*>& selection, CrowdOrder order, 
 		}
 	}
 
-	const auto winner = std::ranges::max_element(totals, {}, &WeightedKey::weight);
+	const auto winner = std::ranges::max_element(totals, [](const WeightedKey& a, const WeightedKey& b)
+	{
+		return a.weight < b.weight || (a.weight == b.weight && a.response->definition > b.response->definition);
+	});
 	if (winner == totals.end() || winner->weight <= 0)
 		return;
 

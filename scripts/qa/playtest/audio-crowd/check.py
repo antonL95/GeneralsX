@@ -14,6 +14,7 @@ def check(log):
         "AUDIO GROUP frame=140 attack=1",
         "AUDIO GROUP frame=158 selected=5",
         "AUDIO GROUP frame=178 selected=1",
+        "AUDIO GROUP frame=194 selected=6",
     ):
         if marker not in log:
             raise RuntimeError(f"Missing command trace: {marker}")
@@ -28,6 +29,7 @@ def check(log):
         (140, "DwarfMoveYellSingles"),
         (158, "JungleWargMoveLaughSingles"),
         (178, "OrcGroupMedium_SelectMS"),
+        (194, "DwarfGroupSmall_Select"),
     ):
         matched = sum(frame <= actual <= frame + 1 and event == expected for actual, event in requests)
         if matched != 1:
