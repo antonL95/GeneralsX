@@ -29,18 +29,18 @@ check() {
         expect 'TEST castle-member-eva eva frame=264 event=CastleMemberEvaKeepAttack played=1'
     fi
     if covers 274; then
-        expect 'TEST castle-member-eva eva frame=274 event=CastleBreached played=0'
+        expect 'TEST castle-member-eva since frame=274 event=CastleBreached since=270 played=0'
     fi
     if covers 284; then
-        expect 'TEST castle-member-eva eva frame=284 event=CastleBreached played=1'
+        expect 'TEST castle-member-eva since frame=284 event=CastleBreached since=280 played=1'
     fi
     if covers 305; then
-        expect 'TEST castle-member-eva eva frame=305 event=CampDestroyed played=1'
+        expect 'TEST castle-member-eva since frame=305 event=CampDestroyed since=295 played=1'
     fi
     if covers 321; then
-        expect 'TEST castle-member-eva eva frame=321 event=EnemyCampDestroyed played=0'
+        expect 'TEST castle-member-eva since frame=321 event=EnemyCampDestroyed since=318 played=0'
     fi
     if covers 345; then
-        expect 'TEST castle-member-eva eva frame=345 event=EnemyCampDestroyed played=1'
+        expect 'TEST castle-member-eva since frame=345 event=EnemyCampDestroyed since=323 played=1'
     fi
 }

@@ -92,6 +92,15 @@ void probeEva(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST castle-member-eva eva frame=%u event=%s played=%d\n",
 		ctx.frame, ctx.argument, played ? 1 : 0);
 }
+
+void probeEvaSince(const RetailTestCommands::Context& ctx)
+{
+	UnsignedInt playedFrame = 0;
+	const Bool played = RetailEva::getLastPlayed(AsciiString(ctx.argument), playedFrame) &&
+		playedFrame >= static_cast<UnsignedInt>(ctx.ordinal);
+	std::fprintf(stderr, "TEST castle-member-eva since frame=%u event=%s since=%d played=%d\n",
+		ctx.frame, ctx.argument, ctx.ordinal, played ? 1 : 0);
+}
 }
 #endif
 
@@ -108,6 +117,7 @@ void registerRetailCastleMemberEvaTestCommands()
 	registerAction("castle-member-eva-kill", applyHit);
 	registerAction("castle-member-eva-give", giveCastle);
 	registerAction("castle-member-eva-probe", probeEva);
+	registerAction("castle-member-eva-since", probeEvaSince);
 #endif
 }
 }
