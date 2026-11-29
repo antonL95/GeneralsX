@@ -1865,6 +1865,8 @@ void AIInternalMoveToState::onExit( StateExitType status )
 	// (This is why destructors should not do game logic)
 	if (ai) {
 		ai->friend_endingMove();
+		if (getID() == AI_MOVE_TO || getID() == AI_ATTACK_MOVE_TO)
+			ai->endMoveOrientation();
 		DEBUG_ASSERTLOG(obj->getTeam(), ("AIInternalMoveToState::onExit obj has null team."));
 		if (obj->getTeam() && ai->isDoingGroundMovement() && ai->getCurLocomotor() &&
 								ai->getCurLocomotor()->isUltraAccurate()) {
@@ -1888,6 +1890,8 @@ StateReturnType AIInternalMoveToState::update()
 
 	Object *obj = getMachineOwner();
 	AIUpdateInterface *ai = obj->getAI();
+	if ((getID() == AI_MOVE_TO || getID() == AI_ATTACK_MOVE_TO) && ai->isOrientingAfterMove())
+		return ai->stepMoveOrientation() ? STATE_CONTINUE : STATE_SUCCESS;
 
 	//Kris: 7/01/03 (Temporary debug hook for units not being able to leave maps)
 	Bool blah = FALSE;

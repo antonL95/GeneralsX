@@ -572,6 +572,8 @@ public:
 	Bool issueRetailPlannerAdvance(const Coord3D& position);
 	Bool issueRetailRingReturn(Object* citadel);
 	Bool stepMoveOrientation();
+	Bool isOrientingAfterMove() const { return m_orientingAfterMove; }
+	void endMoveOrientation() { if (m_orientingAfterMove) { m_orientingAfterMove = FALSE; m_hasArrivalFacing = FALSE; } }
 	Bool isReturningRetailRing() const { return m_retailRingReturn && getCurrentStateID() == AI_ENTER; }
 	Bool canAcceptRetailPlannerOrder(Bool attackObject) const;
 	Bool hasRetailPlannerAttack(const Object* target) const;
@@ -903,6 +905,7 @@ private:
 	UnsignedInt m_retailEngagedUntil = 0;
 	Real m_arrivalFacing = 0.0f;
 	Bool m_hasArrivalFacing = FALSE;
+	Bool m_orientingAfterMove = FALSE;
 	UnsignedInt m_weaponMovementHoldUntil = 0;
 	Bool m_fadedInPortal = FALSE;
 	UnsignedInt m_rampageUntil = 0;

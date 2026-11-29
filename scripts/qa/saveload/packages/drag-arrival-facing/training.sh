@@ -1,11 +1,11 @@
 check() {
     covers 257 || return 0
     awk '
-        $1 == "TEST" && $2 == "drag-formation-state" && $4 == "DragArrivalCw" && $3 == 253 {
-            cwStartSeen = 1
-            if ($9 != 0) cwStartBad = 1
-        }
         $1 == "TEST" && $2 == "drag-formation-state" && $4 == "DragArrivalCw" && $3 == 254 {
+            cwStartSeen = 1
+            if ($9 != 0 || $8 > 0.0 || $8 < -1.0) cwStartBad = 1
+        }
+        $1 == "TEST" && $2 == "drag-formation-state" && $4 == "DragArrivalCw" && $3 == 255 {
             cwSnapSeen = 1
             if ($9 != 1 || $8 > -1.47 || $8 < -1.67) cwSnapBad = 1
         }

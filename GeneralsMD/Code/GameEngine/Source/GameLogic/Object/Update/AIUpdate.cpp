@@ -2554,18 +2554,15 @@ Bool AIUpdateInterface::stepMoveOrientation()
 {
 	if (!m_hasArrivalFacing)
 		return FALSE;
-	if (!m_curLocomotor || m_curLocomotor->getMinSpeed() != 0.0f)
-	{
-		m_hasArrivalFacing = FALSE;
-		return FALSE;
-	}
 	Object* object = getObject();
-	if (stdAngleDiff(m_arrivalFacing, object->getOrientation()) < PI / 10.0f)
+	if (m_orientingAfterMove && stdAngleDiff(m_arrivalFacing, object->getOrientation()) < PI / 10.0f)
 	{
 		object->setOrientation(m_arrivalFacing);
 		m_hasArrivalFacing = FALSE;
+		m_orientingAfterMove = FALSE;
 		return FALSE;
 	}
+	m_orientingAfterMove = TRUE;
 	setLocomotorGoalOrientation(m_arrivalFacing);
 	return TRUE;
 }
@@ -3179,7 +3176,10 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	m_retailPlannerOrderActive = FALSE;
 	m_retailRingReturn = FALSE;
 	if (parms->m_cmdSource != CMD_FROM_AI)
+	{
 		m_hasArrivalFacing = FALSE;
+		m_orientingAfterMove = FALSE;
+	}
 
 #ifdef ALLOW_SURRENDER
 	// surrendered items have very limited options, and only via AI cmds
@@ -6340,6 +6340,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_hasArrivalFacing = FALSE;
 			m_arrivalFacing = 0.0f;
+		} },
+		{ "arrival-orienting", [this](Xfer* x) {
+			x->xferBool(&m_orientingAfterMove);
+		}, [this] {
+			m_orientingAfterMove = FALSE;
 		} },
 		{ "emotion-fear-action", [this](Xfer* x) {
 			x->xferBool(&m_emotionFearAction);
