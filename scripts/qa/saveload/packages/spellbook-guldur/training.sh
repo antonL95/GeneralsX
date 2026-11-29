@@ -35,6 +35,28 @@ SPELLPAYLOADS buff frame=755 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.
 SPELLPAYLOADS buff frame=770 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.0 list=GuldurChillOfGrave remaining=131 dealt=1.000 taken=1.000 speed=0.700
 SPELLPAYLOADS buff frame=900 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.0 list=GuldurChillOfGrave remaining=1 dealt=1.000 taken=1.000 speed=0.700
 SPELLPAYLOADS buff frame=900 object=Player_1:SpellGuldurChillFoot:0 health=100.0 list=GuldurChillOfGrave remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS height frame=240 object=PlyrCreeps:SpellGuldurDotSaveVictim:0 height=0.0 health=95.0
+SPELLPAYLOADS height frame=262 object=PlyrCreeps:SpellGuldurDotSaveVictim:0 height=0.0 health=90.0
+SPELLPAYLOADS height frame=300 object=PlyrCreeps:SpellGuldurDotSaveVictim:0 height=0.0 health=85.0
+SPELLPAYLOADS height frame=430 object=PlyrCreeps:SpellGuldurDotSaveVictim:0 height=0.0 health=60.0
+SPELLPAYLOADS height frame=460 object=PlyrCreeps:SpellGuldurDotSaveVictim:0 height=0.0 health=55.0
+SPELLPAYLOADS height frame=299 object=PlyrCreeps:SpellGuldurChillFoot:2 height=30.0 health=100.0
+SPELLPAYLOADS height frame=299 object=PlyrCreeps:SpellGuldurChillFoot:3 height=15.0 health=100.0
+SPELLPAYLOADS height frame=320 object=PlyrCreeps:SpellGuldurChillFoot:1 height=0.0 health=50.0
+SPELLPAYLOADS height frame=320 object=PlyrCreeps:SpellGuldurChillFoot:2 height=30.0 health=100.0
+SPELLPAYLOADS height frame=320 object=PlyrCreeps:SpellGuldurChillFoot:3 height=15.0 health=50.0
+SPELLPAYLOADS height frame=299 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=100.0
+SPELLPAYLOADS height frame=302 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=95.0
+SPELLPAYLOADS height frame=340 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=90.0
+SPELLPAYLOADS height frame=350 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=85.0
+SPELLPAYLOADS height frame=500 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=60.0
+SPELLPAYLOADS height frame=560 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=55.0
+SPELLPAYLOADS height frame=700 object=PlyrCreeps:SpellGuldurChillFoot:4 height=0.0 health=55.0
+SPELLPAYLOADS height frame=302 object=PlyrCreeps:SpellGuldurChillFoot:5 height=0.0 health=95.0
+SPELLPAYLOADS height frame=340 object=PlyrCreeps:SpellGuldurChillFoot:5 height=0.0 health=90.0
+SPELLPAYLOADS height frame=350 object=PlyrCreeps:SpellGuldurChillFoot:5 height=0.0 health=88.0
+SPELLPAYLOADS height frame=500 object=PlyrCreeps:SpellGuldurChillFoot:5 height=0.0 health=63.0
+SPELLPAYLOADS height frame=700 object=PlyrCreeps:SpellGuldurChillFoot:5 height=0.0 health=63.0
 EOF
 }
 
