@@ -32,6 +32,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
+#include <stdio.h>
 #include <stdlib.h>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -46,6 +47,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/ParticleSys.h"
+#include "GameClient/Snow.h"
 #include "GameClient/Color.h"
 #include "GameClient/View.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -1071,9 +1073,51 @@ void RTS3DScene::updatePlayerColorPasses()
 
 #define ZBias 0.0001f
 
+namespace
+{
+class ScopedLightningPulse
+{
+public:
+	ScopedLightningPulse(LightClass *light, Real pulse) : m_light(pulse > 0.0f ? light : nullptr)
+	{
+		if (!m_light)
+			return;
+		const Real ambientShare = 0.5f;
+		m_light->Get_Diffuse(&m_diffuse);
+		m_light->Get_Ambient(&m_ambient);
+		const Vector3 added(pulse, pulse, pulse);
+		m_light->Set_Diffuse(m_diffuse + added);
+		m_light->Set_Ambient(m_ambient + added * ambientShare);
+		static const Bool trace = std::getenv("GENERALSX_TEST_WEATHER_DRAW") != nullptr;
+		if (trace)
+		{
+			Vector3 diffuse, ambient;
+			m_light->Get_Diffuse(&diffuse);
+			m_light->Get_Ambient(&ambient);
+			std::fprintf(stderr, "TEST weather-lightning-scene frame=%u diffuse=%.3f ambient=%.3f\n",
+				TheGameLogic ? TheGameLogic->getFrame() : 0u, diffuse.X - m_diffuse.X, ambient.X - m_ambient.X);
+		}
+	}
+	~ScopedLightningPulse()
+	{
+		if (!m_light)
+			return;
+		m_light->Set_Diffuse(m_diffuse);
+		m_light->Set_Ambient(m_ambient);
+	}
+
+private:
+	LightClass *m_light;
+	Vector3 m_diffuse;
+	Vector3 m_ambient;
+};
+}
+
 //DECLARE_PERF_TIMER(NonTerrainRender)
 void RTS3DScene::Render(RenderInfoClass & rinfo)
 {
+	const ScopedLightningPulse lightningPulse(m_numGlobalLights > 0 ? m_globalLight[0] : nullptr,
+		TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f);
 	//USE_PERF_TIMER(NonTerrainRender)
 	DX8Wrapper::Set_Fog(FogEnabled, FogColor, FogStart, FogEnd);
 

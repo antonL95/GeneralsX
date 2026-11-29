@@ -72,3 +72,10 @@ def check(log):
     after = [entry for entry in calm if int(entry[0]) > min(ends)]
     if not after:
         raise RuntimeError("No shadow pass after a pulse ended")
+
+    scene = re.findall(r"^TEST weather-lightning-scene frame=(\d+) diffuse=([0-9.]+) ambient=([0-9.]+)$", log, re.MULTILINE)
+    if not scene:
+        raise RuntimeError("The pulse never reached the scene's first global light")
+    for frame, diffuse, ambient in scene:
+        if int(frame) not in pulse_frames or diffuse != "0.250" or ambient != "0.125":
+            raise RuntimeError(f"Scene light pulse at frame {frame}: {diffuse=} {ambient=}, expected 0.250 and 0.125 inside a pulse")

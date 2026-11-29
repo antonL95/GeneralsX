@@ -705,7 +705,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	std::array<Register, 3> point{{{}, {}, {1.0f, 0.0f, 0.0f, 0.0f}}};
 	unsigned numDirectional = 0;
 	const RGBColor weatherScale = TheSnowManager ? TheSnowManager->getRetailCloudyLightScale() : RGBColor{1.0f, 1.0f, 1.0f};
-	const float lightning = TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f;
 	bool havePoint = false;
 	for (Int i = 0; i < lights->Get_Light_Count(); ++i)
 	{
@@ -725,9 +724,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 			diffuseLight[0] *= weatherScale.red;
 			diffuseLight[1] *= weatherScale.green;
 			diffuseLight[2] *= weatherScale.blue;
-			if (numDirectional == 0)
-				for (int channel = 0; channel < 3; ++channel)
-					diffuseLight[channel] += lightning;
 			directional[numDirectional * 2] = diffuseLight;
 			directional[numDirectional * 2 + 1] = fromVector(lights->Get_Light_Direction(i));
 			++numDirectional;
@@ -737,8 +733,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	ambientLight[0] *= weatherScale.red;
 	ambientLight[1] *= weatherScale.green;
 	ambientLight[2] *= weatherScale.blue;
-	for (int channel = 0; channel < 3; ++channel)
-		ambientLight[channel] += lightning * 0.5f;
 
 	const bool alphaTest = normalMapped ? material.get<bool>("AlphaTestEnable", false) :
 		shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE;
