@@ -154,6 +154,7 @@ class AIPlayer : public MemoryPoolObject,
 public:
 
 	AIPlayer( Player *p );							///< constructor
+	static void applyTeamUnitThreatRank(const TeamPrototype* prototype, const ThingTemplate* thing, Object* unit);
 
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius); ///< Calculates best pos for weapon given radius.
 

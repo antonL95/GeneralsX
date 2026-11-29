@@ -5485,8 +5485,7 @@ Real Object::getRetailThreatValue() const
 	}
 	else
 	{
-		const Int rank = m_experienceTracker ? m_experienceTracker->getRetailStartingRank() : 1;
-		const Real rankScale = 0.8f + 0.2f * INT_TO_REAL(rank);
+		const Real rankScale = 0.8f + 0.2f * INT_TO_REAL(m_retailThreatRank);
 		threat = paidBase * rankScale + m_retailThreatUpgradeCost;
 		if (threat == 0.0f)
 			threat = authored * rankScale;
@@ -5526,6 +5525,7 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		m_retailThreatValidThrough == 0 && m_retailThreatBaseOverride == 0.0f && m_retailThreatUpgradeCost == 0.0f &&
 		m_retailLastOnceConversionFrame == 0 &&
 		m_retailCaptorID == INVALID_ID &&
+		m_retailThreatRank == 1 &&
 		(!m_rotwkPowerState || m_rotwkPowerState->reinvisibilityFrame == 0) &&
 		m_disabledTillFrame[DISABLED_USER_PARALYZED] == NEVER && m_disabledTillFrame[DISABLED_USER_FROZEN] == NEVER)
 	{
@@ -5608,6 +5608,9 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		{"capture-captor", [this](Xfer* x) {
 			x->xferObjectID(&m_retailCaptorID);
 		}, [this] { m_retailCaptorID = INVALID_ID; }},
+		{"team-unit-rank", [this](Xfer* x) {
+			x->xferInt(&m_retailThreatRank);
+		}, [this] { m_retailThreatRank = 1; }},
 	});
 }
 

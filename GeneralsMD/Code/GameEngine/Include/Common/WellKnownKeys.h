@@ -233,6 +233,14 @@ DEFINE_KEY(teamUnitMinCount7)
 */
 DEFINE_KEY(teamUnitMaxCount7)
 
+DEFINE_KEY(teamUnitExperienceLevel1)
+DEFINE_KEY(teamUnitExperienceLevel2)
+DEFINE_KEY(teamUnitExperienceLevel3)
+DEFINE_KEY(teamUnitExperienceLevel4)
+DEFINE_KEY(teamUnitExperienceLevel5)
+DEFINE_KEY(teamUnitExperienceLevel6)
+DEFINE_KEY(teamUnitExperienceLevel7)
+
 /**
 	Which: Team
 	Type: AsciiString

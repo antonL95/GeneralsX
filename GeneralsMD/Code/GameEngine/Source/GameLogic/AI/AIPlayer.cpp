@@ -1060,6 +1060,21 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 // ------------------------------------------------------------------------------------------------
 /** Invoked when a unit I am training comes into existence */
 // ------------------------------------------------------------------------------------------------
+void AIPlayer::applyTeamUnitThreatRank(const TeamPrototype* prototype, const ThingTemplate* thing, Object* unit)
+{
+	const TeamTemplateInfo* info = prototype ? prototype->getTemplateInfo() : nullptr;
+	if (!info)
+		return;
+	for (Int i = 0; i < info->m_numUnitsInfo; ++i)
+	{
+		if (TheThingFactory->findTemplate(info->m_unitsInfo[i].unitThingName) == thing)
+		{
+			unit->setRetailThreatRank(info->m_unitsInfo[i].experienceLevel);
+			return;
+		}
+	}
+}
+
 void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 {
 	Bool found = false;
@@ -1101,6 +1116,8 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 				// put new unit into the team under construction
 				if (team->m_team)
 					unit->setTeam( team->m_team );
+				if (team->m_team)
+					applyTeamUnitThreatRank(team->m_team->getPrototype(), order->m_thing, unit);
 				if (team->m_reinforcement) {
 					team->m_reinforcementID = unit->getID();
 				}

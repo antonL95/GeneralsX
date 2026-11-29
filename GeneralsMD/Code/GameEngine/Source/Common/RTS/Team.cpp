@@ -642,6 +642,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel1);
 		m_numUnitsInfo++;
 	}
 
@@ -652,6 +653,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel2);
 		m_numUnitsInfo++;
 	}
 
@@ -662,6 +664,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel3);
 		m_numUnitsInfo++;
 	}
 
@@ -672,6 +675,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel4);
 		m_numUnitsInfo++;
 	}
 
@@ -682,6 +686,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel5);
 		m_numUnitsInfo++;
 	}
 
@@ -692,6 +697,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel6);
 		m_numUnitsInfo++;
 	}
 
@@ -702,6 +708,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].minUnits = min;
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
+		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel7);
 		m_numUnitsInfo++;
 	}
 

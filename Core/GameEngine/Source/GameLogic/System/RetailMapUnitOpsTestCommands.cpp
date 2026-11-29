@@ -3,8 +3,11 @@
 
 #if RTS_ZEROHOUR
 #include <cstdio>
+#include "Common/Dict.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
+#include "Common/WellKnownKeys.h"
+#include "GameLogic/AIPlayer.h"
 #include "Common/INI.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceLevelStore.h"
@@ -105,7 +108,14 @@ void threatProbe(const RetailTestCommands::Context& ctx)
 		unit->setName("MapScriptThreatAnchor");
 		TheScriptEngine->addObjectToCache(unit);
 		enemy->getBodyModule()->setInitialHealth(50);
-		enemy->getExperienceTracker()->setRetailStartingRank(2);
+		Dict teamData;
+		teamData.setAsciiString(TheKey_teamUnitType1, enemy->getTemplate()->getName());
+		teamData.setInt(TheKey_teamUnitMinCount1, 1);
+		teamData.setInt(TheKey_teamUnitMaxCount1, 1);
+		teamData.setInt(TheKey_teamUnitExperienceLevel1, 2);
+		TeamPrototype* team = newInstance(TeamPrototype)(nullptr, "MapScriptThreatTeam", enemy->getControllingPlayer(), FALSE, &teamData, 0);
+		AIPlayer::applyTeamUnitThreatRank(team, enemy->getTemplate(), enemy);
+		deleteInstance(team);
 	}
 	const Real radius = ctx.frame == 242 ? 30.0f : 1.0f;
 	const Bool match = unitThreatCondition("MapScriptThreatAnchor", 2, 24.0f, radius);
