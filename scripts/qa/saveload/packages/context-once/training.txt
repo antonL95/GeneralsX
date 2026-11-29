@@ -1,27 +1,27 @@
-300 create Player_1 ContextOnceMover 0 850,1700,0
-300 create Player_1 ContextOnceAttacker 0 850,1800,0
-300 create PlyrCreeps ContextOnceVictim 0 900,1800,180
-300 create PlyrCivilian ContextOnceCaptureTarget 0 955,1905,0
-300 create Player_1 ContextOnceCapturer 0 900,1850,0
-300 create Player_1 ContextOnceCarrier 0 850,2000,0
-300 create Player_1 ContextOnceRider 0 800,2000,0
-300 create Player_1 ContextOnceFarm 0 1050,1700,0
-300 create Player_1 ContextOncePorter 0 980,1700,0
-300 create Player_1 ContextOnceTreeGrabber 0 850,1600,0
-305 damage Player_1 ContextOnceFarm 0 30
-310 context-once Player_1 ContextOnceMover 0 - 850 1650
-311 context-once Player_1 ContextOnceAttacker 0 PlyrCreeps:ContextOnceVictim:0
-312 context-once Player_1 ContextOnceCapturer 0 PlyrCivilian:ContextOnceCaptureTarget:0
-313 context-once Player_1 ContextOnceRider 0 Player_1:ContextOnceCarrier:0
-314 context-once Player_1 ContextOncePorter 0 Command_Repair@Player_1:ContextOnceFarm:0
-315 context-once Player_1 ContextOnceTreeGrabber 0 - 842 1609
-320 destroy Player_1 ContextOnceMover 0
-320 destroy Player_1 ContextOnceAttacker 0
-320 destroy PlyrCreeps ContextOnceVictim 0
-320 destroy PlyrCivilian ContextOnceCaptureTarget 0
-320 destroy Player_1 ContextOnceCapturer 0
-320 destroy Player_1 ContextOnceCarrier 0
-320 destroy Player_1 ContextOnceRider 0
-320 destroy Player_1 ContextOnceFarm 0
-320 destroy Player_1 ContextOncePorter 0
-320 destroy Player_1 ContextOnceTreeGrabber 0
+730 create Player_1 ContextOnceMover 0 850,1700,0
+730 create Player_1 ContextOnceAttacker 0 850,1800,0
+730 create PlyrCreeps ContextOnceVictim 0 900,1800,180
+730 create PlyrCivilian ContextOnceCaptureTarget 0 955,1905,0
+730 create Player_1 ContextOnceCapturer 0 900,1850,0
+730 create Player_1 ContextOnceCarrier 0 850,2000,0
+730 create Player_1 ContextOnceRider 0 800,2000,0
+730 create Player_1 ContextOnceFarm 0 1050,1700,0
+730 create Player_1 ContextOncePorter 0 980,1700,0
+730 create Player_1 ContextOnceTreeGrabber 0 850,1600,0
+735 damage Player_1 ContextOnceFarm 0 30
+740 context-once Player_1 ContextOnceMover 0 - 850 1650
+741 context-once Player_1 ContextOnceAttacker 0 PlyrCreeps:ContextOnceVictim:0
+742 context-once Player_1 ContextOnceCapturer 0 PlyrCivilian:ContextOnceCaptureTarget:0
+743 context-once Player_1 ContextOnceRider 0 Player_1:ContextOnceCarrier:0
+744 context-once Player_1 ContextOncePorter 0 Command_Repair@Player_1:ContextOnceFarm:0
+745 context-once Player_1 ContextOnceTreeGrabber 0 - 842 1609
+750 destroy Player_1 ContextOnceMover 0
+750 destroy Player_1 ContextOnceAttacker 0
+750 destroy PlyrCreeps ContextOnceVictim 0
+750 destroy PlyrCivilian ContextOnceCaptureTarget 0
+750 destroy Player_1 ContextOnceCapturer 0
+750 destroy Player_1 ContextOnceCarrier 0
+750 destroy Player_1 ContextOnceRider 0
+750 destroy Player_1 ContextOnceFarm 0
+750 destroy Player_1 ContextOncePorter 0
+750 destroy Player_1 ContextOnceTreeGrabber 0
