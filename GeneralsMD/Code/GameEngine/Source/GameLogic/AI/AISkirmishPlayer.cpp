@@ -3132,6 +3132,9 @@ void AISkirmishPlayer::updateRetail()
 					const Int odds = money->countMoney() + m_retailSavings > RETAIL_FORTRESS_RICH_FUNDS
 						? RETAIL_FORTRESS_RICH_ODDS : RETAIL_FORTRESS_POOR_ODDS;
 					state.open = GameLogicRandomValue(1, odds) == 1;
+					if (trace)
+						std::fprintf(stderr, "AI_FORTRESS_DRAW\t%u\t%d\t%s\t%s\t%d\n", frame, playerIndex,
+							producer.getTemplate()->getName().str(), upgrade.getUpgradeName().str(), odds);
 				}
 			}
 			return state.open ? RetailUpgradeScore::Normal : RetailUpgradeScore::Reject;
