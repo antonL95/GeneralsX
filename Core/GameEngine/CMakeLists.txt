@@ -87,6 +87,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/CommandButtonRules.h
     Include/GameLogic/CastleRules.h
     Include/GameLogic/RotwkLocomotorRules.h
+    Include/GameLogic/RotwkGroupFormationLayout.h
     Include/GameLogic/TerrainResourceRules.h
     Include/GameLogic/RetailEconomyRules.h
     Include/GameLogic/RetailStrategicChoice.h

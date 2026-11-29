@@ -61,6 +61,7 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
 #include "GameLogic/ObjectIter.h"
+#include "GameLogic/RotwkGroupFormationLayout.h"
 
 
 /**
@@ -1743,6 +1744,43 @@ Bool tryRotwkGroupCorridor(std::vector<RotwkGroupMove>& movers, const Coord3D& f
 }
 }
 
+Bool applyRotwkColumnLayout(const std::vector<Object*>& units, const Coord2D& start, const Coord2D& end)
+{
+	std::vector<Object*> ordered = units;
+	std::sort(ordered.begin(), ordered.end(), [](const Object* lhs, const Object* rhs) { return lhs->getID() < rhs->getID(); });
+	const TAiData* aiData = TheAI->getAiData();
+	const RotwkGroupFormationLayout::Params params = {aiData->m_formationColumns, aiData->m_formationColumnWidth,
+		aiData->m_formationRowDepth, aiData->m_formationSquadSpacing};
+	std::vector<RotwkGroupFormationLayout::Member> members;
+	members.reserve(ordered.size());
+	for (Object* unit : ordered)
+	{
+		RotwkGroupFormationLayout::Member member;
+		AIUpdateInterface* ai = unit->getAI();
+		const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+		member.hasLocomotor = locomotor != nullptr;
+		member.priority = locomotor ? locomotor->getFormationPriority() : RotwkLocomotorRules::NO_FORMATION_PRIORITY;
+		member.width = unit->getTemplate()->getRotWKObjectData().formationWidth;
+		member.depth = unit->getTemplate()->getRotWKObjectData().formationDepth;
+		member.x = unit->getPosition()->x;
+		member.y = unit->getPosition()->y;
+		Coord2D offset;
+		unit->getFormationOffset(&offset);
+		member.offsetX = offset.x;
+		member.offsetY = offset.y;
+		members.push_back(member);
+	}
+	if (!RotwkGroupFormationLayout::layout(members, params, start.x, start.y, end.x, end.y))
+		return FALSE;
+	const FormationID id = TheAI->getNextFormationID();
+	for (size_t index = 0; index < ordered.size(); ++index)
+	{
+		ordered[index]->setFormationID(members[index].placed ? id : NO_FORMATION_ID);
+		ordered[index]->setFormationOffset(Coord2D{members[index].offsetX, members[index].offsetY});
+	}
+	return TRUE;
+}
+
 Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType cmdSource, Bool& useIndividualGroundOrders)
 {
 	const Real REARRANGE_ANGLE = PI / 4.0f;
@@ -1783,6 +1821,25 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 		useIndividualGroundOrders = TRUE;
 		return FALSE;
 	}
+	const RotwkGroupMove* nearestToCenter = &movers.front();
+	Real nearestDistance = std::numeric_limits<Real>::max();
+	std::vector<Object*> layoutUnits;
+	for (const RotwkGroupMove& move : movers)
+	{
+		layoutUnits.push_back(move.object);
+		const Real distance = sqr(move.object->getPosition()->x - center.x) + sqr(move.object->getPosition()->y - center.y);
+		if (distance < nearestDistance)
+		{
+			nearestDistance = distance;
+			nearestToCenter = &move;
+		}
+	}
+	const Coord2D layoutStart = {nearestToCenter->object->getPosition()->x, nearestToCenter->object->getPosition()->y};
+	const Coord2D layoutEnd = {pos->x, pos->y};
+	const Bool columnLayout = applyRotwkColumnLayout(layoutUnits, layoutStart, layoutEnd);
+	Real headingX = 0.0f;
+	Real headingY = 0.0f;
+	RotwkGroupFormationLayout::heading(layoutStart.x, layoutStart.y, layoutEnd.x, layoutEnd.y, headingX, headingY);
 	Real rotation = 0.0f;
 	const Real travelX = pos->x - center.x;
 	const Real travelY = pos->y - center.y;
@@ -1812,18 +1869,27 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 		AIUpdateInterface* ai = obj->getAIUpdateInterface();
 		Real offsetX = obj->getPosition()->x - center.x;
 		Real offsetY = obj->getPosition()->y - center.y;
-		const Locomotor* locomotor = ai->getCurLocomotor();
-		if (locomotor && !locomotor->participatesInGroupFormation())
-			offsetX = offsetY = 0.0f;
-		const Real length = WWMath::SqrtfOrigin(offsetX * offsetX + offsetY * offsetY);
-		const Real maxLength = MAX_OFFSET_RADII * obj->getGeometryInfo().getBoundingCircleRadius();
-		if (length > maxLength && length > 0.0f)
+		if (columnLayout)
 		{
-			offsetX *= maxLength / length;
-			offsetY *= maxLength / length;
+			Coord2D slot;
+			obj->getFormationOffset(&slot);
+			RotwkGroupFormationLayout::toWorld(headingX, headingY, slot.x, slot.y, move.offset.x, move.offset.y);
 		}
-		move.offset.x = offsetX * cosRotation - offsetY * sinRotation;
-		move.offset.y = offsetX * sinRotation + offsetY * cosRotation;
+		else
+		{
+			const Locomotor* locomotor = ai->getCurLocomotor();
+			if (locomotor && !locomotor->participatesInGroupFormation())
+				offsetX = offsetY = 0.0f;
+			const Real length = WWMath::SqrtfOrigin(offsetX * offsetX + offsetY * offsetY);
+			const Real maxLength = MAX_OFFSET_RADII * obj->getGeometryInfo().getBoundingCircleRadius();
+			if (length > maxLength && length > 0.0f)
+			{
+				offsetX *= maxLength / length;
+				offsetY *= maxLength / length;
+			}
+			move.offset.x = offsetX * cosRotation - offsetY * sinRotation;
+			move.offset.y = offsetX * sinRotation + offsetY * cosRotation;
+		}
 		Coord3D& dest = move.destination;
 		dest.x = pos->x + move.offset.x;
 		dest.y = pos->y + move.offset.y;
@@ -1866,7 +1932,7 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 		rotwkGroupSegmentPassable(*representative, center, *pos);
 	if (allGround && representative && !openTerrainPass)
 	{
-		if (rotation == 0.0f)
+		if (rotation == 0.0f && !columnLayout)
 			departingGroup.clear();
 		pathfinder->setIgnoreObstacleID(INVALID_ID);
 		longestDistance = std::numeric_limits<Real>::max();
@@ -1925,7 +1991,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 	Bool tightenGroup = FALSE;
 
 	Bool isFormation = getMinMaxAndCenter( &min, &max, &center );
-	if (addWaypoint)
+	if (addWaypoint || RetailFileLayers::enabled())
   {
     isFormation = false;
   }

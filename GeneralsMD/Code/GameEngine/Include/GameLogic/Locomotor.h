@@ -314,6 +314,7 @@ public:
 	Real getMaxSpeedForCondition(BodyDamageType condition, const Object* obj = nullptr) const;
 	Real getBackingUpSpeed() const;
 	Bool participatesInGroupFormation() const { return m_template->m_rotwk.formationPriority != RotwkLocomotorRules::NO_FORMATION_PRIORITY; }
+	Int getFormationPriority() const { return m_template->m_rotwk.formationPriority; }
 	Real getTurnThresholdHighSpeed() const { return m_template->m_rotwk.turnThresholdHighSpeed; }
 	Real getSlowTurnRadius() const { return m_template->m_slowTurnRadius; }
 	Real getFastTurnRadius() const { return m_template->m_fastTurnRadius; }

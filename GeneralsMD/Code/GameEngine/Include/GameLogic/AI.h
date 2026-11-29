@@ -199,6 +199,10 @@ public:
 	Bool m_useFormations = TRUE;
 	Real m_formationEnemyDistance = 600.0f;
 	Real m_narrowPassageScale = 1.0f;
+	Int m_formationColumns = 0;
+	Real m_formationColumnWidth = 0.0f;
+	Real m_formationRowDepth = 0.0f;
+	Real m_formationSquadSpacing = 0.0f;
 	Bool m_allowForestFires = FALSE;
 	Bool m_useLowLodTrees = FALSE;
 	Real m_lowLodTreeScale = 0.55f;
@@ -347,6 +351,7 @@ protected:
 };
 
 extern AI *TheAI;												///< the Artificial Intelligence singleton
+Bool applyRotwkColumnLayout(const std::vector<Object*>& units, const Coord2D& start, const Coord2D& end);
 
 
 class Waypoint;

@@ -3165,7 +3165,7 @@ Bool Drawable::drawsAnyUIText()
 	else
 		m_groupNumber = nullptr;
 
-	if ( obj->getFormationID() != NO_FORMATION_ID )
+	if ( obj->getFormationID() != NO_FORMATION_ID && !RetailFileLayers::enabled() )
 		return TRUE;
 
 	return FALSE;
@@ -3585,7 +3585,7 @@ void Drawable::drawUIText()
 	}
 
 
-	if ( obj->getFormationID() != NO_FORMATION_ID )
+	if ( obj->getFormationID() != NO_FORMATION_ID && !RetailFileLayers::enabled() )
 	{
 		//draw an F, here
 		Coord3D p;

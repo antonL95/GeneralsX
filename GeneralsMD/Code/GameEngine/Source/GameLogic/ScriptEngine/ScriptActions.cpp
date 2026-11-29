@@ -75,6 +75,7 @@
 #include "GameLogic/BfmeScriptRules.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/RotwkGroupFormationLayout.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RetailTransportTeleportModules.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -7550,14 +7551,34 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			const Waypoint* waypoint = TheTerrainLogic->getClosestWaypointOnPath(&center, pAction->getParameter(1)->getString());
 			if (!waypoint)
 				return;
-			const Bool asTeam = pAction->getParameter(2)->getInt() != 0 || pAction->getParameter(3)->getInt() != 0;
+			const Bool columnLayout = pAction->getParameter(3)->getInt() != 0;
+			const Bool asTeam = pAction->getParameter(2)->getInt() != 0 || columnLayout;
+			std::vector<Object*> layoutUnits;
+			if (columnLayout)
+			{
+				for (auto member = team->iterate_TeamMemberList(); !member.done(); member.advance())
+				{
+					Object* unit = member.cur();
+					AIUpdateInterface* ai = unit->getAI();
+					if (ai && ai->getCurLocomotor() && !unit->isEffectivelyDead() && !unit->isKindOf(KINDOF_IMMOBILE) &&
+						!unit->isDisabledByType(DISABLED_HELD))
+						layoutUnits.push_back(unit);
+				}
+				if (layoutUnits.empty())
+					return;
+				applyRotwkColumnLayout(layoutUnits, Coord2D{0.0f, 0.0f}, Coord2D{RotwkGroupFormationLayout::NEW_GROUP_END_X, 0.0f});
+			}
 			for (auto member = team->iterate_TeamMemberList(); !member.done(); member.advance())
 			{
 				Object* unit = member.cur();
 				AIUpdateInterface* ai = unit->getAI();
 				if (!ai || unit->isEffectivelyDead())
 					continue;
+				if (columnLayout && std::find(layoutUnits.begin(), layoutUnits.end(), unit) == layoutUnits.end())
+					continue;
 				unit->leaveGroup();
+				if (asTeam && !columnLayout)
+					unit->setFormationID(NO_FORMATION_ID);
 				if (asTeam)
 					ai->aiAttackFollowWaypointPathAsTeam(waypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
 				else

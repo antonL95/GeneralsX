@@ -200,6 +200,10 @@ static const FieldParse TheAIFieldParseTable[] =
 	{ "UseFormations", INI::parseBool, nullptr, offsetof(TAiData, m_useFormations) },
 	{ "FormationEnemyDistance", INI::parseReal, nullptr, offsetof(TAiData, m_formationEnemyDistance) },
 	{ "NarrowPassageScale", INI::parseReal, nullptr, offsetof(TAiData, m_narrowPassageScale) },
+	{ "FormationColumns", INI::parseInt, nullptr, offsetof(TAiData, m_formationColumns) },
+	{ "FormationColumnWidth", INI::parseReal, nullptr, offsetof(TAiData, m_formationColumnWidth) },
+	{ "FormationRowDepth", INI::parseReal, nullptr, offsetof(TAiData, m_formationRowDepth) },
+	{ "FormationSquadSpacing", INI::parseReal, nullptr, offsetof(TAiData, m_formationSquadSpacing) },
 	{ "AllowForestFires", INI::parseBool, nullptr, offsetof(TAiData, m_allowForestFires) },
 	{ "UseLowLODTrees", INI::parseBool, nullptr, offsetof(TAiData, m_useLowLodTrees) },
 	{ "LowLodTreeScale", INI::parseReal, nullptr, offsetof(TAiData, m_lowLodTreeScale) },
@@ -1139,6 +1143,10 @@ void TAiData::crc( Xfer *xfer )
 		xfer->xferBool(&m_useFormations);
 		xfer->xferReal(&m_formationEnemyDistance);
 		xfer->xferReal(&m_narrowPassageScale);
+		xfer->xferInt(&m_formationColumns);
+		xfer->xferReal(&m_formationColumnWidth);
+		xfer->xferReal(&m_formationRowDepth);
+		xfer->xferReal(&m_formationSquadSpacing);
 		xfer->xferBool(&m_allowForestFires);
 		UnsignedInt count = static_cast<UnsignedInt>(m_attackPriorityDefinitions.size());
 		xfer->xferUnsignedInt(&count);

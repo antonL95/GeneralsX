@@ -4516,6 +4516,8 @@ StateReturnType AIFollowWaypointPathState::onEnter()
 			m_groupOffset.x = obj->getPosition()->x - center.x;
 			m_groupOffset.y = obj->getPosition()->y - center.y;
 		}
+		if (RetailFileLayers::enabled() && obj->getFormationID() != NO_FORMATION_ID)
+			obj->getFormationOffset(&m_groupOffset);
 	}
 	if (m_currentWaypoint==nullptr && m_moveAsGroup) {
 		m_currentWaypoint = obj->getTeam()->getCurrentWaypoint();
