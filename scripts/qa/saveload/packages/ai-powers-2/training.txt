@@ -211,10 +211,10 @@
 386 destroy Player_1 AiPowers3FearTarget 2
 386 destroy Player_1 AiPowers3FearBanner 0
 400 create Player_2 AiPowers3FreezeCaster 0 2800,1410,0
-400 create Player_2 AiPowers3FreezeCaster 1 2870,2390,0
+400 create Player_2 AiPowers3FreezeCaster 1 300,1000,0
 401 create Player_1 AiPowers3FreezeEnemy 0 2825,1410,0
-401 create Player_1 AiPowers3FreezeEnemy 1 2900,2390,0
-401 create Player_2 AiPowers3FreezeAlly 0 2900,2430,0
+401 create Player_1 AiPowers3FreezeEnemy 1 330,1000,0
+401 create Player_2 AiPowers3FreezeAlly 0 330,1040,0
 660 powers-fire-state Player_2 AiPowers3FreezeCaster 1 AiPowers3Freeze
 660 powers-fire-state Player_2 AiPowers3FreezeMarker 0
 660 health Player_2 AiPowers3FreezeMarker 0
