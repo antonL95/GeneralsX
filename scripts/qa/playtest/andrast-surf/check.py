@@ -46,3 +46,14 @@ def check(log):
             advanced += 1
     if advanced == 0:
         raise RuntimeError("No consecutive draws of the same wave to check the phase")
+
+
+def check_captures(output, frames):
+    from PIL import Image
+
+    box = (1100, 250, 1280, 450)
+    for frame in frames:
+        crop = Image.open(output / f"frame-{frame:04d}.png").convert("L").crop(box)
+        bright = sum(1 for value in crop.get_flattened_data() if value > 50)
+        if bright < 5:
+            raise RuntimeError(f"Frame {frame}: expected a white wave crest in {box}, saw {bright} pixels above luma 50")

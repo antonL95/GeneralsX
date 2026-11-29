@@ -946,7 +946,8 @@ Try improving the fit to vertical surfaces like cliffs.
 	//Force apply of render states so we can override them.
 	DX8Wrapper::Apply_Render_State_Changes();
 
-	if (TheTerrainRenderObject->getShroud())
+	const Bool shrouded = !authored && TheTerrainRenderObject->getShroud();
+	if (shrouded)
 	{
 		W3DShaderManager::setTexture(0,TheTerrainRenderObject->getShroud()->getShroudTexture());
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 1);
@@ -1002,7 +1003,7 @@ Try improving the fit to vertical surfaces like cliffs.
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
 
-	if (TheTerrainRenderObject->getShroud())
+	if (shrouded)
 	{
 		//we used the shroud shader, so reset it.
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_EQUAL);
