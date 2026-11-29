@@ -63,6 +63,8 @@ struct SlotCandidateInput
 	bool isMeleeOrContact = false;
 	bool baseReady = false;
 	bool outOfAmmo = false;
+	bool onlyAgainstMatch = false;
+	float onlyAgainstScore = 100000.0f;
 	bool preferredMatch = false;
 	float preferredScore = 1e10f;
 	bool hasOnlyInCondition = false;
@@ -78,6 +80,15 @@ inline SlotEvaluation evaluateSlotCandidate(const SlotCandidateInput& in)
 	out.movement = computeMovementNeeded(in.distance, in.minRange, in.attackRange, in.isMeleeOrContact);
 	out.randomScore = in.randomRoll;
 	out.ready = in.baseReady && in.distance >= in.minRange;
+
+	if (in.onlyAgainstMatch)
+	{
+		out.damage = in.onlyAgainstScore;
+		out.attackRange = in.onlyAgainstScore;
+		out.movement = 0.0f;
+		out.randomScore += 1.0f;
+		out.ready = !in.outOfAmmo && in.distance >= in.minRange;
+	}
 
 	if (in.preferredMatch)
 	{

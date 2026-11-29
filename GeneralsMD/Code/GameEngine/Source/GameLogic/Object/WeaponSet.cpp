@@ -1254,6 +1254,7 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 			candidate.isMeleeOrContact = weapon->isContactWeapon();
 			candidate.baseReady = weaponIsReady != FALSE;
 			candidate.outOfAmmo = status == OUT_OF_AMMO;
+			candidate.onlyAgainstMatch = KINDOFMASK_ANY_SET(m_curWeaponTemplateSet->getNthOnlyAgainstMask((WeaponSlotType)i)) != FALSE;
 			candidate.preferredMatch = preferredMatch != FALSE;
 			candidate.hasOnlyInCondition = hasOnlyInCondition != FALSE;
 			candidate.onlyInConditionMatched = onlyInConditionMatched != FALSE;

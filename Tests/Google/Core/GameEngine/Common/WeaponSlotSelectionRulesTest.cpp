@@ -163,6 +163,33 @@ TEST(WeaponSlotSelectionRulesTest, SharedReadyStatusHoldsSelectionWhenAnySlotBus
 	EXPECT_EQ(selectBestSlotWithSharedReady(primaryDisqualified, Criteria::PreferMostDamage, 0, true), 1);
 }
 
+TEST(WeaponSlotSelectionRulesTest, OnlyAgainstMatchOutranksAnUnrestrictedSlotButNotAPreference)
+{
+	SlotCandidateInput swoop;
+	swoop.slot = 0;
+	swoop.damage = 1.0f;
+	swoop.distance = 50.0f;
+	swoop.baseReady = true;
+
+	SlotCandidateInput claw = swoop;
+	claw.slot = 2;
+	claw.onlyAgainstMatch = true;
+	claw.baseReady = false;
+
+	const std::vector<SlotEvaluation> againstMonster = {evaluateSlotCandidate(claw), evaluateSlotCandidate(swoop)};
+	EXPECT_EQ(selectBestSlot(againstMonster, Criteria::PreferMostDamage), 2);
+	EXPECT_EQ(selectBestSlot(againstMonster, Criteria::PreferGrabOverDamage), 2);
+
+	swoop.preferredMatch = true;
+	const std::vector<SlotEvaluation> againstInfantryHero = {evaluateSlotCandidate(claw), evaluateSlotCandidate(swoop)};
+	EXPECT_EQ(selectBestSlot(againstInfantryHero, Criteria::PreferMostDamage), 0);
+
+	claw.outOfAmmo = true;
+	swoop.preferredMatch = false;
+	const std::vector<SlotEvaluation> clawEmpty = {evaluateSlotCandidate(claw), evaluateSlotCandidate(swoop)};
+	EXPECT_EQ(selectBestSlot(clawEmpty, Criteria::PreferMostDamage), 0);
+}
+
 TEST(WeaponSlotSelectionRulesTest, DualWeaponRangeAndCooldownDecisions)
 {
 	EXPECT_TRUE(isEnemyWithinDualWeaponRange(30.0f, 40.0f, 10.0f, 60.0f));

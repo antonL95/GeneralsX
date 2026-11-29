@@ -271,6 +271,7 @@ public:
 	inline const WeaponTemplate* getNth(WeaponSlotType n) const { return m_template[n]; }
 	inline UnsignedInt getNthCommandSourceMask(WeaponSlotType n) const { return m_autoChooseMask[n]; }
 	inline const KindOfMaskType& getNthPreferredAgainstMask(WeaponSlotType n) const { return m_preferredAgainst[n]; }
+	inline const KindOfMaskType& getNthOnlyAgainstMask(WeaponSlotType n) const { return m_onlyAgainst[n]; }
 	inline const ModelConditionFlags& getNthOnlyInCondition(WeaponSlotType n) const { return m_onlyInCondition[n]; }
 	Bool canTargetObject(WeaponSlotType slot, const Object* victim) const;
 
