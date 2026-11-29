@@ -57,6 +57,7 @@
 #include "Common/INIAudit.h"
 #include "Common/RetailFileLayers.h"
 #include "Common/FileSystem.h"
+#include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameMusic.h"
 #include "Common/GameSounds.h"
@@ -452,7 +453,8 @@ static void placeMicrophone(const AudioSettings::MicrophonePlacement& placement,
 //-------------------------------------------------------------------------------------------------
 void AudioManager::update()
 {
-	if (m_scriptAudio->updateFade(TheGameLogic ? TheGameLogic->getFrame() : 0))
+	const Bool clientFrameOnly = TheGameLogic && TheFramePacer && TheFramePacer->isTimeFrozen() && !TheGameLogic->isGamePaused();
+	if (m_scriptAudio->updateFade(TheGameLogic ? TheGameLogic->getFrame() : 0, clientFrameOnly))
 		m_volumeHasChanged = TRUE;
 	for (auto it = m_multiAudioHandles.begin(); it != m_multiAudioHandles.end();) {
 		MultiAudioGroup& group = it->second;

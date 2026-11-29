@@ -34,11 +34,11 @@ Real duration(Real seconds)
 }
 }
 
-Real RetailScriptAudio::Fade::at(UnsignedInt frame) const
+Real RetailScriptAudio::Fade::gain() const
 {
-	if (frame <= startFrame)
+	if (elapsedFrames == 0)
 		return start;
-	Real elapsed = static_cast<Real>(frame - startFrame) / LOGICFRAMES_PER_SECONDS_REAL;
+	Real elapsed = static_cast<Real>(elapsedFrames) / LOGICFRAMES_PER_SECONDS_REAL;
 	if (elapsed < attack)
 		return start + (target - start) * (elapsed / attack);
 	elapsed -= attack;
@@ -48,6 +48,14 @@ Real RetailScriptAudio::Fade::at(UnsignedInt frame) const
 	if (elapsed < release)
 		return target + (start - target) * (elapsed / release);
 	return start;
+}
+
+void RetailScriptAudio::Fade::advance(UnsignedInt frame, Bool clientFrameOnly)
+{
+	const UnsignedInt frames = frame > logicFrame ? frame - logicFrame : (clientFrameOnly ? 1u : 0u);
+	logicFrame = frame;
+	elapsedFrames = frames > std::numeric_limits<UnsignedInt>::max() - elapsedFrames
+		? std::numeric_limits<UnsignedInt>::max() : elapsedFrames + frames;
 }
 
 void RetailScriptAudio::reset()
@@ -60,9 +68,10 @@ void RetailScriptAudio::reset()
 	m_suppression.clear();
 }
 
-Bool RetailScriptAudio::updateFade(UnsignedInt frame)
+Bool RetailScriptAudio::updateFade(UnsignedInt frame, Bool clientFrameOnly)
 {
-	const Real gain = m_fade.at(frame);
+	m_fade.advance(frame, clientFrameOnly);
+	const Real gain = m_fade.gain();
 	const Bool changed = m_refreshFade || gain != m_fadeMultiplier;
 	m_fadeMultiplier = gain;
 	m_refreshFade = FALSE;
@@ -71,7 +80,7 @@ Bool RetailScriptAudio::updateFade(UnsignedInt frame)
 
 void RetailScriptAudio::fade(Real start, Real target, Real attack, Real hold, Real release, UnsignedInt frame)
 {
-	m_fade = {unitGain(start), unitGain(target), duration(attack), duration(hold), duration(release), frame};
+	m_fade = {unitGain(start), unitGain(target), duration(attack), duration(hold), duration(release), 0, frame};
 	m_fadeMultiplier = m_fade.start;
 	m_refreshFade = TRUE;
 }
@@ -147,17 +156,39 @@ Real RetailScriptAudio::suppressionAt(const Coord3D* position) const
 void RetailScriptAudio::xfer(Xfer* xfer)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	Bool fadeLoaded = FALSE;
+	const auto transferFadeShape = [this](Xfer* x) {
+		x->xferReal(&m_fade.start);
+		x->xferReal(&m_fade.target);
+		x->xferReal(&m_fade.attack);
+		x->xferReal(&m_fade.hold);
+		x->xferReal(&m_fade.release);
+	};
+	const auto restoreFade = [this, &fadeLoaded](UnsignedInt elapsedFrames, UnsignedInt logicFrame) {
+		fade(m_fade.start, m_fade.target, m_fade.attack, m_fade.hold, m_fade.release, logicFrame);
+		m_fade.elapsedFrames = elapsedFrames;
+		fadeLoaded = TRUE;
+	};
 	RetailSaveBlocks::transferSection(xfer, loading, TRUE, {
-		{"fade", [this, loading](Xfer* x) {
-			x->xferReal(&m_fade.start);
-			x->xferReal(&m_fade.target);
-			x->xferReal(&m_fade.attack);
-			x->xferReal(&m_fade.hold);
-			x->xferReal(&m_fade.release);
-			x->xferUnsignedInt(&m_fade.startFrame);
+		{"fade", [this, loading, &transferFadeShape, &restoreFade](Xfer* x) {
+			transferFadeShape(x);
+			UnsignedInt startFrame = m_fade.logicFrame > m_fade.elapsedFrames ? m_fade.logicFrame - m_fade.elapsedFrames : 0;
+			x->xferUnsignedInt(&startFrame);
 			if (loading)
-				fade(m_fade.start, m_fade.target, m_fade.attack, m_fade.hold, m_fade.release, m_fade.startFrame);
-		}, [this] { m_fade = {}; }},
+				restoreFade(0, startFrame);
+		}, [this, &fadeLoaded] {
+			if (!fadeLoaded)
+				m_fade = {};
+		}},
+		{"fade-elapsed", [this, loading, &transferFadeShape, &restoreFade](Xfer* x) {
+			transferFadeShape(x);
+			UnsignedInt elapsedFrames = m_fade.elapsedFrames;
+			UnsignedInt logicFrame = m_fade.logicFrame;
+			x->xferUnsignedInt(&elapsedFrames);
+			x->xferUnsignedInt(&logicFrame);
+			if (loading)
+				restoreFade(elapsedFrames, logicFrame);
+		}, nullptr},
 		{"fade-immunity", [this, loading](Xfer* x) {
 			UnsignedInt count = static_cast<UnsignedInt>(m_fadeImmune.size());
 			x->xferUnsignedInt(&count);

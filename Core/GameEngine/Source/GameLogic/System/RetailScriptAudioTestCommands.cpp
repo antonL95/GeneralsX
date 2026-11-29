@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <vector>
@@ -68,6 +69,9 @@ constexpr char fixtureUnitName[] = "AudioScriptFixtureNamedUnit";
 constexpr char fixtureSound[] = "AudioScriptFixtureSound";
 constexpr char fixtureArea[] = "AudioScriptFixtureArea";
 constexpr Int fixtureAreaHalfWidth = 16;
+constexpr char freezeFixtureSound[] = "AudioFadeFreezeFixture";
+UnsignedInt s_frozenUpdateTarget = 0;
+UnsignedInt s_frozenUpdates = 0;
 
 void ensureArea(const Object& unit)
 {
@@ -234,6 +238,34 @@ void probeMix(const RetailTestCommands::Context& ctx)
 		ctx.frame, mix.getRoom() == RetailScriptAudio::Cave, mix.suppressionAt(unit->getPosition()),
 		mix.suppressionAt(&outside), mix.fadeMultiplier(fixtureSound), gain);
 }
+
+void printFreezeFade(const char* stage, UnsignedInt frame, UnsignedInt update)
+{
+	std::fprintf(stderr, "TEST script audio freeze frame=%u stage=%s update=%u fade=%.3f\n", frame, stage, update,
+		TheAudio->getScriptAudio().fadeMultiplier(freezeFixtureSound));
+}
+
+void runScriptAction(const char* name, std::initializer_list<ScriptWireValue> parameters)
+{
+	ScriptAction* action = parseAction(name, 0, parameters);
+	TheScriptEngine->friend_executeAction(action);
+	deleteInstance(action);
+}
+
+void freezeFade(const RetailTestCommands::Context& ctx)
+{
+	runScriptAction("AUDIO_FADE_VOLUME",
+		{{1, "", 1.0f}, {1, "", 0.0f}, {1, "", 1.0f}, {1, "", 10.0f}, {1, "", 0.1f}});
+	printFreezeFade("before", ctx.frame, 0);
+	runScriptAction("FREEZE_TIME", {});
+	s_frozenUpdates = 0;
+	s_frozenUpdateTarget = static_cast<UnsignedInt>(std::max(1, std::atoi(ctx.argument)));
+}
+
+void probeFreezeFade(const RetailTestCommands::Context& ctx)
+{
+	printFreezeFade("after", ctx.frame, s_frozenUpdates);
+}
 }
 #endif
 
@@ -250,6 +282,25 @@ void registerRetailScriptAudioTestCommands()
 	registerAction("script-audio-override", probeVolumeOverride);
 	registerAction("script-audio-mix", runMixAction);
 	registerAction("script-audio-mix-state", probeMix);
+	registerAction("script-audio-freeze-fade", freezeFade);
+	registerAction("script-audio-freeze-probe", probeFreezeFade);
+#endif
+}
+
+void runFrozenUpdate(unsigned int frame)
+{
+#if !RTS_GENERALS
+	if (s_frozenUpdateTarget == 0)
+		return;
+	++s_frozenUpdates;
+	if (s_frozenUpdates == 1 || s_frozenUpdates == s_frozenUpdateTarget)
+		printFreezeFade("frozen", frame, s_frozenUpdates);
+	if (s_frozenUpdates < s_frozenUpdateTarget)
+		return;
+	s_frozenUpdateTarget = 0;
+	runScriptAction("UNFREEZE_TIME", {});
+#else
+	static_cast<void>(frame);
 #endif
 }
 }

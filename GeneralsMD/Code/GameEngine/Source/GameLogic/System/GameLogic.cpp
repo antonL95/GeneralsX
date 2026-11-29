@@ -4312,7 +4312,10 @@ void GameLogic::update()
 	TheFramePacer->setTimeFrozen(TheGameEngine->isTimeFrozen());
 
 	if (TheFramePacer->isTimeFrozen())
+	{
+		RetailTestCommands::runFrozenUpdate(now);
 		return;
+	}
 
 	RetailLogicBenchmark::FrameScope benchmarkFrameScope;
 

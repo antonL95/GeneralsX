@@ -19,7 +19,7 @@ public:
 	};
 
 	void reset();
-	Bool updateFade(UnsignedInt frame);
+	Bool updateFade(UnsignedInt frame, Bool clientFrameOnly);
 	void fade(Real start, Real target, Real attack, Real hold, Real release, UnsignedInt frame);
 	void makeFadeImmune(AsciiString name);
 	Real fadeMultiplier(AsciiString name) const;
@@ -36,8 +36,10 @@ private:
 		Real attack = 0.0f;
 		Real hold = 0.0f;
 		Real release = 0.0f;
-		UnsignedInt startFrame = 0;
-		Real at(UnsignedInt frame) const;
+		UnsignedInt elapsedFrames = 0;
+		UnsignedInt logicFrame = 0;
+		Real gain() const;
+		void advance(UnsignedInt frame, Bool clientFrameOnly);
 	};
 
 	void crc(Xfer*) override {}
