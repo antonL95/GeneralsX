@@ -1,5 +1,5 @@
 check() {
-    grep -q "horde-contact-member" "$out/commands.txt" || return 0
+    grep -q "horde-contact-state" "$out/commands.txt" || return 0
     failed=0
     for sample in 220:1 270:1 309:1 310:0 311:1 325:1 402:1 415:0; do
         frame=${sample%:*}
