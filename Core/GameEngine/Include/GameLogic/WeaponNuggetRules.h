@@ -121,6 +121,11 @@ inline float taperedDamage(float damage, float taperOff, float minRadius, float 
 	return damage - (damage - taperOff) * ((clamped - minRadius) / (radius - minRadius));
 }
 
+inline bool dotReplaces(float newFramesLeft, float newAmount, float oldFramesLeft, float oldAmount)
+{
+	return oldFramesLeft * oldAmount < newFramesLeft * newAmount;
+}
+
 inline bool aboveDamageHeightLimit(float limit, float heightAboveTerrain)
 {
 	return limit != UNSET_DAMAGE_LIMIT && heightAboveTerrain > limit;

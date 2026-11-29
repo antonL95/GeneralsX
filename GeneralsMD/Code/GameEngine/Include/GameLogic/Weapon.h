@@ -1040,6 +1040,7 @@ protected:
 		const WeaponBonus& bonus, Int nuggetIndex = -1, Bool dotTick = FALSE, Bool contactHit = FALSE,
 		RetailDamageFXTrigger launchTrigger = RETAIL_DAMAGE_FX_NONE, const Coord3D* impactVelocity = nullptr,
 		const WeaponTemplate* launchWeapon = nullptr, const WeaponNuggetDamage* capturedDamage = nullptr);
+	Bool claimDotRecord(ObjectID victimID, UnsignedInt frame, UnsignedInt endFrame, Real amount);
 	void setDelayedMetaImpact(const WeaponTemplate* weapon, Int index, UnsignedInt frame, ObjectID victimID,
 		const Coord3D& direction, Real amount, RetailDamageFXTrigger trigger);
 

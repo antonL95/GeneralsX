@@ -1376,14 +1376,18 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 				continue;
 		}
 
+		if (source && WeaponNuggetRules::aboveDamageHeightLimit(nugget.m_damageMaxHeight,
+			curVictim->getPosition()->z - source->getPosition()->z))
+			continue;
+		if (WeaponNuggetRules::aboveDamageHeightLimit(nugget.m_damageMaxHeightAboveTerrain, curVictim->getHeightAboveTerrain()))
+			continue;
 		Real impactDistance = 0.0f;
 		if (iter)
 		{
 			const Real dx = curVictim->getPosition()->x - pos->x;
 			const Real dy = curVictim->getPosition()->y - pos->y;
 			const Real distanceSquared = dx * dx + dy * dy;
-			if (WeaponNuggetRules::aboveDamageHeightLimit(nugget.m_damageMaxHeightAboveTerrain, curVictim->getHeightAboveTerrain()) ||
-				WeaponNuggetRules::insideMinimumRadius(nugget.m_minRadius, distanceSquared))
+			if (WeaponNuggetRules::insideMinimumRadius(nugget.m_minRadius, distanceSquared))
 				continue;
 			impactDistance = std::sqrt(distanceSquared);
 		}
@@ -1396,7 +1400,9 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 				curVictim->getID(), bonus, nuggetIndex, FALSE, contactHit, launchTrigger, impactVelocity, launchWeapon, &hit);
 		else
 			damaged = damage(curVictim, hit);
-		for (size_t tick = 1; tick < dotTicks.size() && TheWeaponStore; ++tick)
+		const Bool queueTicks = dotTicks.size() > 1 && TheWeaponStore &&
+			TheWeaponStore->claimDotRecord(curVictim->getID(), damageFrame, damageFrame + dotTicks.back(), hit.amount);
+		for (size_t tick = 1; queueTicks && tick < dotTicks.size(); ++tick)
 			TheWeaponStore->setDelayedDamage(this, curVictim->getPosition(), damageFrame + dotTicks[tick], sourceID,
 				curVictim->getID(), bonus, nuggetIndex, TRUE, FALSE, launchTrigger, impactVelocity, launchWeapon, &hit);
 		if (singleHit && damaged)

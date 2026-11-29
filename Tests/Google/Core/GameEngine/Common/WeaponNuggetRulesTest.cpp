@@ -147,6 +147,14 @@ TEST(WeaponNuggetRulesTest, DamageTapersLinearlyToTheAuthoredEdgeDamage)
 	EXPECT_FLOAT_EQ(WeaponNuggetRules::taperedDamage(100.0f, 0.0f, 50.0f, 50.0f, 40.0f), 100.0f);
 }
 
+TEST(WeaponNuggetRulesTest, ANewDotReplacesTheRecordOnlyWithMoreDamageLeft)
+{
+	EXPECT_TRUE(WeaponNuggetRules::dotReplaces(450.0f, 9.0f, 300.0f, 9.0f));
+	EXPECT_FALSE(WeaponNuggetRules::dotReplaces(300.0f, 9.0f, 300.0f, 9.0f));
+	EXPECT_FALSE(WeaponNuggetRules::dotReplaces(450.0f, 5.0f, 300.0f, 9.0f));
+	EXPECT_TRUE(WeaponNuggetRules::dotReplaces(450.0f, 7.0f, 300.0f, 9.0f));
+}
+
 TEST(WeaponNuggetRulesTest, HeightAndMinimumRadiusLimitsOnlyApplyWhenAuthored)
 {
 	EXPECT_FALSE(WeaponNuggetRules::aboveDamageHeightLimit(-1.0f, 500.0f));

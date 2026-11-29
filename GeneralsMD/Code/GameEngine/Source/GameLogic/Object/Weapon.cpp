@@ -2097,6 +2097,30 @@ void WeaponStore::setDelayedDamage(const WeaponTemplate *weapon, const Coord3D* 
 	m_weaponDDI.push_back(wi);
 }
 
+Bool WeaponStore::claimDotRecord(ObjectID victimID, UnsignedInt frame, UnsignedInt endFrame, Real amount)
+{
+	Bool found = FALSE;
+	UnsignedInt oldEnd = frame;
+	Real oldAmount = 0.0f;
+	for (const WeaponDelayedDamageInfo& queued : m_weaponDDI)
+	{
+		if (!queued.m_dotTick || queued.m_delayIntendedVictimID != victimID)
+			continue;
+		found = TRUE;
+		if (queued.m_delayDamageFrame > oldEnd)
+			oldEnd = queued.m_delayDamageFrame;
+		if (queued.m_capturedDamage)
+			oldAmount = queued.m_capturedDamage->amount;
+	}
+	if (found && !WeaponNuggetRules::dotReplaces(static_cast<Real>(endFrame - frame), amount,
+		static_cast<Real>(oldEnd - frame), oldAmount))
+		return FALSE;
+	m_weaponDDI.remove_if([victimID](const WeaponDelayedDamageInfo& queued) {
+		return queued.m_dotTick && queued.m_delayIntendedVictimID == victimID;
+	});
+	return TRUE;
+}
+
 void WeaponStore::setDelayedMetaImpact(const WeaponTemplate* weapon, Int index, UnsignedInt frame, ObjectID victimID,
 	const Coord3D& direction, Real amount, RetailDamageFXTrigger trigger)
 {
