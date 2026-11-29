@@ -270,6 +270,9 @@ void runTrial(const RetailTestCommands::Context& ctx, const ThingTemplate& type,
 		{
 			reason = "factory error " + std::to_string(static_cast<unsigned>(error));
 		}
+		if (object && !object->isDestroyed())
+			if (auto* ai = object->getAIUpdateInterface())
+				ai->checkLuaModelConditions();
 	}, &before);
 	if (object && object->getTemplate() == &type)
 		status = "created";

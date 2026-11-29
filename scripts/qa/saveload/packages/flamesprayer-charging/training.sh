@@ -12,7 +12,7 @@ prepare() {
 
 check_actor() {
     awk -v actor="$1" -v weapon="$2" -v toggle_on="$3" -v toggle_off="$4" \
-        -v charge_on="$5" -v charge_off="$6" -v shots="$7" -v first="$first" -v end="$end" \
+        -v charge_on="$5" -v charge_off="$6" -v shots="$7" -v level_on="$8" -v level_off="$9" -v first="$first" -v end="$end" \
         -v sample_start="$sample_start" -v sample_end="$sample_end" '
         BEGIN {
             count = split(shots, frames, " ")
@@ -24,8 +24,9 @@ check_actor() {
             frame = substr($3, 7) + 0
             toggle = (frame >= toggle_on && frame < toggle_off) + 0
             charging = (frame >= charge_on && frame < charge_off) + 0
-            if ($5 != "toggle=" toggle || $6 != "level2=" (1 - toggle) ||
-                $7 != "level3=" toggle || $8 != "charging=" charging || seen[frame]++) {
+            level = (frame >= level_on && frame < level_off) + 0
+            if ($5 != "toggle=" toggle || $6 != "level2=" (1 - level) ||
+                $7 != "level3=" level || $8 != "charging=" charging || seen[frame]++) {
                 print "Unexpected sample: " $0
                 failed = 1
             }
@@ -56,6 +57,6 @@ check_actor() {
 }
 
 check() {
-    check_actor RhunFlamesprayer FlamesprayerBoilerExceedSelfDamage 224 284 225 309 "228 258 288" &&
-        check_actor MorgulBurghash BurghashImmolationSelfDamage 229 290 230 314 "229 259 289"
+    check_actor RhunFlamesprayer FlamesprayerBoilerExceedSelfDamage 224 284 226 310 "228 258 288" 225 285 &&
+        check_actor MorgulBurghash BurghashImmolationSelfDamage 229 290 230 314 "229 259 289" 229 290
 }
