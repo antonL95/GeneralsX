@@ -3993,14 +3993,15 @@ void W3DModelDraw::applyScriptSubObjects(const std::vector<ScriptSubObjectAction
 void W3DModelDraw::resolveTransitionChain(ScriptedStateResult& result, const ModelConditionInfo*& newState,
 	const ModelConditionInfo*& nextState)
 {
-	constexpr Int MAX_TRANSITION_HOPS = 4;
 	const ModelConditionInfo* previousForTransition = newState;
 	nextState = newState->m_transitionSig == NO_TRANSITION ? newState : nullptr;
 	newState = result.transition;
 	result.transition = nullptr;
 
-	for (Int hop = 0; hop < MAX_TRANSITION_HOPS; ++hop)
+	std::vector<const ModelConditionInfo*> visited{previousForTransition};
+	for (;;)
 	{
+		visited.push_back(newState);
 		ScriptedStateResult transitionResult = evaluateStateScript(previousForTransition, newState, -1, 0.0f, TRUE);
 		result.subObjects.insert(result.subObjects.end(),
 			transitionResult.subObjects.begin(), transitionResult.subObjects.end());
@@ -4010,6 +4011,8 @@ void W3DModelDraw::resolveTransitionChain(ScriptedStateResult& result, const Mod
 		nextState = nullptr;
 		previousForTransition = newState;
 		newState = transitionResult.transition;
+		if (std::find(visited.begin(), visited.end(), newState) != visited.end())
+			break;
 	}
 }
 
