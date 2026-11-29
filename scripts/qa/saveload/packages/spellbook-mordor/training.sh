@@ -84,8 +84,15 @@ check() {
     if covers 401; then
         summon 400 $fire "pos=2200,2100 health=19995\\.0 max=20000\\.0 $rest" || return 1
         summon 401 $fire "pos=2200,2100 health=12745\\.0 max=20000\\.0 $rest" || return 1
+        summon 400 PlyrCreeps:SpellMordorFireTarget:1 "pos=2200,2000 health=20000\\.0 max=20000\\.0 $rest" || return 1
+        summon 401 PlyrCreeps:SpellMordorFireTarget:1 "pos=2200,2000 health=16792\\.9 max=20000\\.0 $rest" || return 1
+        expect "SPELLPAYLOADS height frame=401 object=PlyrCreeps:SpellMordorFireTarget:2 height=40.0 health=20000.0" || return 1
+    fi
+    if covers 300; then
+        expect "SPELLPAYLOADS height frame=300 object=PlyrCreeps:SpellMordorFireTarget:2 height=40.0 health=20000.0" || return 1
     fi
     if covers 420; then
+        expect "SPELLPAYLOADS height frame=420 object=PlyrCreeps:SpellMordorFireTarget:2 height=40.0 health=20000.0" || return 1
         summon 420 PlyrCreeps:SpellMordorFireFoot:0 "pos=2390,2100 health=100\\.0 max=100\\.0 $rest" || return 1
         summon 420 PlyrCreeps:SpellMordorFireFoot:1 'missing=1' || return 1
         summon 420 Player_1:SpellMordorFireFoot:0 'missing=1' || return 1

@@ -4,7 +4,11 @@
 250 create PlyrCreeps SpellGuldurFoot 0 1850,1300,0
 250 create Player_1 SpellGuldurFort 0 1900,1200,0
 250 create PlyrCreeps SpellGuldurFort 1 1730,1300,0
+250 science Player_1 - 0 SCIENCE_GuldurChill
+250 create PlyrCreeps SpellGuldurChillFoot 0 1950,1650,0
+250 create Player_1 SpellGuldurChillFoot 0 1900,1700,0
 255 combat-partials-ready Player_1 - 0 Command_SpellBookGuldurWither
+255 combat-partials-ready Player_1 - 0 Command_SpellBookGuldurChillOfGrave
 260 combat-partials-cast Player_1 - 0 Command_SpellBookGuldurWither 1900 1300
 261 spellbook-payloads-summon Player_1 GuldurWitherEgg 0
 262 spellbook-payloads-summon Player_1 GuldurWitherEgg 0
@@ -16,6 +20,18 @@
 268 combat-partials-state PlyrCreeps SpellGuldurFoot 0 GuldurWither
 268 combat-partials-state Player_1 SpellGuldurFort 0 GuldurWither
 268 combat-partials-state PlyrCreeps SpellGuldurFort 1 GuldurWither
+270 combat-partials-cast Player_1 - 0 Command_SpellBookGuldurChillOfGrave 1900 1650
+278 combat-partials-ready Player_1 - 0 Command_SpellBookGuldurChillOfGrave
+300 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+310 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+310 spellbook-payloads-buff Player_1 SpellGuldurChillFoot 0 GuldurChillOfGrave
+460 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
 600 combat-partials-state PlyrCreeps SpellGuldurFort 0 GuldurWither
+610 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+750 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+755 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+770 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+900 spellbook-payloads-buff PlyrCreeps SpellGuldurChillFoot 0 GuldurChillOfGrave
+900 spellbook-payloads-buff Player_1 SpellGuldurChillFoot 0 GuldurChillOfGrave
 1150 combat-partials-state PlyrCreeps SpellGuldurFort 0 GuldurWither
 1150 combat-partials-state PlyrCreeps SpellGuldurCitadel 0 GuldurWither

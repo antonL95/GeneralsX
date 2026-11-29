@@ -22,6 +22,19 @@ COMBATPARTIALS state frame=268 object=PlyrCreeps:SpellGuldurFort:1 health=5000.0
 COMBATPARTIALS state frame=600 object=PlyrCreeps:SpellGuldurFort:0 health=3000.0 max=5000.0 list=GuldurWither remaining=567 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1150 object=PlyrCreeps:SpellGuldurFort:0 health=3000.0 max=5000.0 list=GuldurWither remaining=17 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1150 object=PlyrCreeps:SpellGuldurCitadel:0 health=4000.0 max=5000.0 list=GuldurWither remaining=17 dealt=1.000 taken=1.000
+COMBATPARTIALS ready frame=255 button=Command_SpellBookGuldurChillOfGrave ready=1 readyFrame=250
+COMBATPARTIALS cast frame=270 button=Command_SpellBookGuldurChillOfGrave valid=1
+COMBATPARTIALS ready frame=278 button=Command_SpellBookGuldurChillOfGrave ready=0 readyFrame=5671
+SPELLPAYLOADS buff frame=300 object=PlyrCreeps:SpellGuldurChillFoot:0 health=100.0 list=GuldurChillOfGrave remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS buff frame=310 object=PlyrCreeps:SpellGuldurChillFoot:0 health=91.0 list=GuldurChillOfGrave remaining=591 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=310 object=Player_1:SpellGuldurChillFoot:0 health=100.0 list=GuldurChillOfGrave remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS buff frame=460 object=PlyrCreeps:SpellGuldurChillFoot:0 health=82.0 list=GuldurChillOfGrave remaining=441 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=610 object=PlyrCreeps:SpellGuldurChillFoot:0 health=73.0 list=GuldurChillOfGrave remaining=291 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=750 object=PlyrCreeps:SpellGuldurChillFoot:0 health=73.0 list=GuldurChillOfGrave remaining=151 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=755 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.0 list=GuldurChillOfGrave remaining=146 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=770 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.0 list=GuldurChillOfGrave remaining=131 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=900 object=PlyrCreeps:SpellGuldurChillFoot:0 health=64.0 list=GuldurChillOfGrave remaining=1 dealt=1.000 taken=1.000 speed=0.700
+SPELLPAYLOADS buff frame=900 object=Player_1:SpellGuldurChillFoot:0 health=100.0 list=GuldurChillOfGrave remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 EOF
 }
 
