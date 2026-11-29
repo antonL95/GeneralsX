@@ -58,6 +58,11 @@
 #include "Common/INIAudit.h"
 #include "Common/GameState.h"
 
+namespace
+{
+constexpr UnsignedInt FirstLuaConditionEventFrame = 2;
+}
+
 
 enum { TEMPLATE_HASH_SIZE = 12288 };
 
@@ -385,7 +390,16 @@ Object *ThingFactory::newObjectFromExactTemplate( const ThingTemplate *tmplate, 
 			lua->dispatch(*obj, "OnCreated");
 		CreateAHeroSystem::applyToHero(obj);
 		if (lua)
+		{
 			lua->finishObjectCreation(*obj);
+			if (TheGameLogic->getFrame() >= FirstLuaConditionEventFrame)
+			{
+				ModelConditionFlags withoutEnvironment = obj->getLogicModelConditions();
+				withoutEnvironment.set(MODELCONDITION_NIGHT, FALSE);
+				withoutEnvironment.set(MODELCONDITION_SNOW, FALSE);
+				lua->modelConditionsChanged(*obj, withoutEnvironment);
+			}
+		}
 	}
 
 	return obj;

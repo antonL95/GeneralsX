@@ -3633,7 +3633,15 @@ void Object::friend_bindToDrawable( Drawable *draw )
 				set.set(MODELCONDITION_SNOW, (TheGlobalData->m_weather == WEATHER_SNOWY) ? 1 : 0);
 			}
 		}
-		m_drawable->clearAndSetModelConditionFlags(clr, set);
+		if (RetailFileLayers::enabled())
+		{
+			const ModelConditionFlags previousConditions = m_logicModelConditions;
+			m_logicModelConditions.clearAndSet(clr, set);
+			m_drawable->clearAndSetModelConditionFlags(clr, set);
+			notifyLuaModelConditionChange(previousConditions);
+		}
+		else
+			m_drawable->clearAndSetModelConditionFlags(clr, set);
 	}
 
 	for (BehaviorModule** b = m_behaviors; *b; ++b)
