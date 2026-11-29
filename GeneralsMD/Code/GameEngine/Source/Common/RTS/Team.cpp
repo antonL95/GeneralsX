@@ -50,6 +50,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -1964,6 +1965,8 @@ void Team::updateState()
 		}
 		m_wasIdle = isIdle;
 	}
+	if (RetailFileLayers::enabled())
+		updateHealRequests();
 }
 
 // ------------------------------------------------------------------------
@@ -2661,9 +2664,101 @@ void Team::removePowerReservations(ObjectID caster)
 	});
 }
 
+namespace
+{
+Real healthDeficit(const Object& object)
+{
+	const BodyModuleInterface* body = object.getBodyModule();
+	if (!body || !(body->getMaxHealth() > 0.0f))
+		return 0.0f;
+	return body->getHealth() - body->getMaxHealth();
+}
+}
+
+void Team::updateHealRequests()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const UnsignedInt lifetime = RotwkDuration::engineFrames(3000, LOGICFRAMES_PER_SECOND);
+	std::erase_if(m_healRequests, [now, lifetime](const HealRequest& request)
+	{
+		return request.frame + lifetime < now;
+	});
+
+	Real total = 0.0f;
+	Real worst = -0x1.ffc008p-13f;
+	ObjectID worstID = INVALID_ID;
+	Int understrength = 0;
+	for (DLINK_ITERATOR<Object> iter = iterate_TeamMemberList(); !iter.done(); iter.advance())
+	{
+		Object* member = iter.cur();
+		const AIUpdateInterface* ai = member->getAI();
+		if (member->isDestroyed() || member->testStatus(OBJECT_STATUS_DESTROYED) || !ai || !ai->getCurrentVictim())
+			continue;
+		Real deficit = 0.0f;
+		const ContainModuleInterface* contain = HordeContain::get(member) ? member->getContain() : nullptr;
+		if (!contain)
+			deficit = healthDeficit(*member);
+		else
+		{
+			if (const ContainedItemsList* members = contain->getContainedItemsList())
+				for (const Object* unit : *members)
+					deficit += healthDeficit(*unit);
+			if (static_cast<Int>(contain->getContainCount()) < contain->getContainMax())
+				++understrength;
+		}
+		total += deficit;
+		if (deficit < worst)
+		{
+			worst = deficit;
+			worstID = member->getID();
+		}
+	}
+
+	constexpr Real moderateLoss = -1500.0f;
+	constexpr Real lightLoss = -50.0f;
+	constexpr Int fewUnderstrength = 4;
+	if (total < moderateLoss || understrength >= fewUnderstrength || total >= lightLoss || worstID == INVALID_ID)
+		return;
+	for (const HealRequest& request : m_healRequests)
+		if (request.object == worstID)
+			return;
+	m_healRequests.push_back({now, worstID});
+}
+
+Int Team::findHealRequest(Coord3D& position) const
+{
+	for (size_t index = 0; index < m_healRequests.size(); ++index)
+	{
+		if (const Object* object = TheGameLogic->findObjectByID(m_healRequests[index].object))
+		{
+			position = *object->getPosition();
+			return static_cast<Int>(index);
+		}
+	}
+	return -1;
+}
+
+void Team::removeHealRequest(Int index)
+{
+	if (index >= 0 && index < static_cast<Int>(m_healRequests.size()))
+		m_healRequests.erase(m_healRequests.begin() + index);
+}
+
 void Team::xferRetailBlocks( Xfer *xfer, Bool present )
 {
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"ai-heal-requests", [this](Xfer* block)
+		{
+			UnsignedInt count = static_cast<UnsignedInt>(m_healRequests.size());
+			block->xferUnsignedInt(&count);
+			if (block->getXferMode() == XFER_LOAD)
+				m_healRequests.assign(count, HealRequest{});
+			for (HealRequest& request : m_healRequests)
+			{
+				block->xferUnsignedInt(&request.frame);
+				block->xferObjectID(&request.object);
+			}
+		}, [this] { m_healRequests.clear(); }},
 		{"ai-power-reservations", [this](Xfer* block)
 		{
 			UnsignedInt count = static_cast<UnsignedInt>(m_powerReservations.size());

@@ -211,6 +211,13 @@ private:
 	};
 	std::vector<PowerReservation> m_powerReservations;
 
+	struct HealRequest
+	{
+		UnsignedInt frame = 0;
+		ObjectID object = INVALID_ID;
+	};
+	std::vector<HealRequest> m_healRequests;
+
 	Bool					m_enteredOrExited;  ///< True if a team member entered or exited a trigger area this frame.
 	Bool					m_active;						///< True if a team is complete.  False while members are being added.
 	Bool					m_created;					///< True when first activated.
@@ -253,6 +260,7 @@ protected:
 	virtual void loadPostProcess() override;
 	void xferRetailBlocks( Xfer *xfer, Bool present );
 	void expirePowerReservations();
+	void updateHealRequests();
 
 public:
 
@@ -291,6 +299,8 @@ public:
 	void reservePower(Int powerType, ObjectID caster);
 	void startPowerReservation(ObjectID caster, Int powerType, UnsignedInt duration);
 	void removePowerReservations(ObjectID caster);
+	Int findHealRequest(Coord3D& position) const;
+	void removeHealRequest(Int index);
 
 	/**
 		fill pAIGroup (which must be NONNULL) with the members of this team as a Group.

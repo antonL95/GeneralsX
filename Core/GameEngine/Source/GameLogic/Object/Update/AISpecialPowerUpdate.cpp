@@ -647,24 +647,19 @@ const Object* nearestPowerEnemy(const Object& source, Real range)
 	return closest;
 }
 
-const Object* selectAttackHealTarget(const Object& source, Real radius, Real range)
+const Object* selectAttackHealTarget(const Object& source, const Team& team, Real radius, Real range, Int& request)
 {
 	if (!(radius > 0.0f) || !std::isfinite(radius))
 		return nullptr;
 
-	const AIUpdateInterface* ai = source.getAI();
-	const Object* victim = combatVictim(source);
-	const Coord3D* intent = victim ? victim->getPosition() : nullptr;
-	if (ai && ai->getCurrentStateID() == AI_ATTACK_MOVE_TO)
-		intent = ai->getGoalPosition();
-	else if (!intent && ai)
-		intent = ai->getCurrentVictimPos();
-	if (!intent)
+	Coord3D wounded;
+	request = team.findHealRequest(wounded);
+	if (request < 0)
 		return nullptr;
 
 	constexpr Real attackRadiusFactor = 0.8f;
 	constexpr Real minorAxisWeight = 0.25f;
-	const Coord3D delta = *intent - *source.getPosition();
+	const Coord3D delta = wounded - *source.getPosition();
 	const Real x = std::abs(delta.x);
 	const Real y = std::abs(delta.y);
 	const Real z = std::abs(delta.z);
@@ -1135,11 +1130,15 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 			source->getTeam()->findPowerReservation(power->getSpecialPowerType()))
 			return retailPolicyPoll;
 		const Real range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
-		const Object* target = selectAttackHealTarget(*source, data->m_specialPowerRadius, range);
+		Int request = -1;
+		const Object* target = selectAttackHealTarget(*source, *source->getTeam(), data->m_specialPowerRadius, range, request);
 		if (!target)
 			return retailPolicyPoll;
 		const auto location = findSummonLocation(*source, *button, *power, *data, *target->getPosition());
-		if (!location || !AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
+		if (!location)
+			return retailPolicyPoll;
+		source->getTeam()->removeHealRequest(request);
+		if (!AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 			return retailPolicyPoll;
 		source->doSpecialPowerAtLocation(power, &*location, INVALID_ANGLE, button->getOptions());
 		return retailPolicyCooldown;
