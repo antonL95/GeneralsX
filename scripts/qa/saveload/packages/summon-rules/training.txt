@@ -40,6 +40,7 @@
 400 summon-rules-census Player_1 SummonRulesBat 0 1000 2000 1800
 400 summon-rules-census Player_1 SpellBookDragonStrikeDragon 0 2000 3200 2960
 401 destroy PlyrCreeps MordorMountainTroll 0
+401 destroy Player_1 SummonRulesBat 0
 430 modapply Player_1 GuldurOrcArcher 1 GuldurDarkPresence
 505 modapply Player_1 GuldurOrcArcher 1 GuldurDarkPresence
 580 modapply Player_1 GuldurOrcArcher 1 GuldurDarkPresence
@@ -71,8 +72,6 @@
 1200 summon-rules-census PlyrCreeps RohanPeasant 0 1000 2000 800
 1200 summon-rules-census Player_1 GuldurWraith 0 1000 2000 800
 1200 summon-rules-census Player_1 MordorBalrog 0 500 3300 800
-1200 summon-rules-census Player_1 SummonRulesBat 0 1000 2000 1800
 1200 summon-rules-census Player_1 SpellBookDragonStrikeDragon 0 2000 3200 2960
 1200 health Player_1 GuldurOrcArcher 0
 1200 health Player_1 GuldurOrcArcher 1
-1201 destroy Player_1 SummonRulesBat 0
