@@ -95,6 +95,7 @@ package_in_shard() {
 }
 
 packages=
+skipped=
 set --
 for directory in "$registry"/packages/*; do
     [ -d "$directory" ] || continue
@@ -107,6 +108,15 @@ for directory in "$registry"/packages/*; do
     fi
     if [ -n "$shard" ] && ! package_in_shard "$name"; then
         continue
+    fi
+    if [ "$mode" = retail-map ] && [ -f "$directory/retail-map.map" ]; then
+        needed=$(cat "$directory/retail-map.map")
+        requested=${PKGS1_RETAIL_MAP:?Retail map path required}
+        if [ "$(printf '%s' "$needed" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$requested" | tr '[:upper:]' '[:lower:]')" ]; then
+            printf 'Skipped package %s: it needs map %s, PKGS1_RETAIL_MAP is %s\n' "$name" "$needed" "$requested" >&2
+            skipped=1
+            continue
+        fi
     fi
     if [ "$mode" = spellbook ] && [ -z "$only" ]; then
         for file in "$directory"/training.ini "$directory"/training.txt "$directory"/training.cash; do
@@ -133,7 +143,7 @@ for directory in "$registry"/packages/*; do
         fi
     fi
 done
-if [ -z "$packages" ] && { [ "$mode" != zero-hour ] || [ -n "$only" ]; }; then
+if [ -z "$packages" ] && { [ -n "$only" ] || { [ "$mode" != zero-hour ] && [ -z "$skipped" ]; }; }; then
     printf 'No fixture package %s for %s\n' "${only:-${shard:+shard $shard}}" "$mode" >&2
     exit 2
 fi
@@ -422,7 +432,8 @@ if [ "$fixture_mode" = training ]; then
     done
 fi
 
-check_packages continue
+fixtures_failed=0
+check_packages continue || fixtures_failed=1
 
 for phase in continue resume; do
     awk -v first="$save_frame" -v last="$end" '
@@ -439,4 +450,4 @@ paste "$out/continue.crc" "$out/resume.crc" | awk '
     $1 != $3 || $2 != $4 { if (!different++) print "First mismatch", $0 }
     END { print "Compared " NR " frames. Differences " different + 0; exit (different > 0) }
 '
-[ "$command_points_over" = 0 ]
+[ "$command_points_over" = 0 ] && [ "$fixtures_failed" = 0 ]
