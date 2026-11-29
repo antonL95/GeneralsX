@@ -81,6 +81,7 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/RetailStrategicChoice.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/ControlBar.h"
@@ -2517,16 +2518,100 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 	return TRUE;
 }
 
-Player* AISkirmishPlayer::retailStrategicEnemy(const Player& player)
+AISkirmishPlayer* AISkirmishPlayer::retailAllianceLeader(const Player& player)
 {
+	std::vector<Player*> founders;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{
-		Player* candidate = ThePlayerList->getNthPlayer(i);
-		if (candidate && candidate != &player && candidate->isPlayableSide() && candidate->isPlayerActive() &&
-			player.getRelationship(candidate->getDefaultTeam()) == ENEMIES)
-			return candidate;
+		Player* member = ThePlayerList->getNthPlayer(i);
+		if (!member || !member->isPlayableSide() ||
+			(member->getPlayerType() != PLAYER_COMPUTER && !retailTuning.controlHumanSkirmishSides))
+			continue;
+		Player* founder = member;
+		for (Player* existing : founders)
+		{
+			if (member->getRelationship(existing->getDefaultTeam()) == ALLIES)
+			{
+				founder = existing;
+				break;
+			}
+		}
+		if (founder == member)
+			founders.push_back(member);
+		if (member == &player)
+		{
+			AIPlayer* ai = founder->getAIPlayer();
+			return ai && ai->isSkirmishAI() ? static_cast<AISkirmishPlayer*>(ai) : nullptr;
+		}
 	}
 	return nullptr;
+}
+
+Player* AISkirmishPlayer::retailStrategicEnemy(const Player& player)
+{
+	const AISkirmishPlayer* leader = retailAllianceLeader(player);
+	return leader && leader->m_retailStrategicTarget >= 0 ?
+		ThePlayerList->getNthPlayer(leader->m_retailStrategicTarget) : nullptr;
+}
+
+void AISkirmishPlayer::updateRetailStrategicEnemy(Bool trace)
+{
+	if (!m_retailStrategicListed)
+	{
+		m_retailStrategicListed = TRUE;
+		m_retailStrategicCandidates.clear();
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		{
+			Player* candidate = ThePlayerList->getNthPlayer(i);
+			if (candidate && candidate != m_player && candidate->isPlayableSide() &&
+				m_player->getRelationship(candidate->getDefaultTeam()) == ENEMIES)
+				m_retailStrategicCandidates.push_back(i);
+		}
+	}
+	Bool choose = m_retailStrategicTarget < 0;
+	std::erase_if(m_retailStrategicCandidates, [&](Int index) {
+		const Player* candidate = ThePlayerList->getNthPlayer(index);
+		if (candidate && !candidate->isPlayerDead())
+			return false;
+		choose = choose || index == m_retailStrategicTarget;
+		return true;
+	});
+	if (m_retailStrategicCandidates.empty())
+	{
+		m_retailStrategicTarget = -1;
+		return;
+	}
+	if (!choose)
+		return;
+	const auto baseOf = [](Player& player) {
+		Coord3D center;
+		center.zero();
+		if (AIPlayer* ai = player.getAIPlayer())
+			ai->getBaseCenter(&center);
+		if (center.x == 0.0f && center.y == 0.0f && center.z == 0.0f)
+		{
+			if (const Waypoint* start = retailPlayerStart(player))
+			{
+				center = *start->getLocation();
+				center.z = TheTerrainLogic->getGroundHeight(center.x, center.y);
+			}
+		}
+		return center;
+	};
+	const Coord3D home = baseOf(*m_player);
+	std::vector<RetailStrategicChoice::Candidate> scored;
+	for (Int index : m_retailStrategicCandidates)
+	{
+		const Coord3D base = baseOf(*ThePlayerList->getNthPlayer(index));
+		const Bool known = base.x != 0.0f || base.y != 0.0f || base.z != 0.0f;
+		scored.emplace_back(index, known ? tacticalDistance(home, base) : 0.0f);
+	}
+	const Int roll = RetailStrategicChoice::needsRoll(scored) ? GameLogicRandomValue(1, 100) : 0;
+	const Int chosen = RetailStrategicChoice::choose(scored, roll);
+	m_retailStrategicTarget = chosen;
+	if (trace)
+		std::fprintf(stderr, "AI_STRATEGIC_ENEMY\t%u\t%d\t%d\t%zu\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+			chosen, scored.size());
 }
 
 const Player* AISkirmishPlayer::retailTargetBiasEnemy(Player* attackerOwner)
@@ -2819,6 +2904,7 @@ void AISkirmishPlayer::updateRetail()
 		return type.isKindOf(KINDOF_ECONOMY_STRUCTURE) || (farm && type.isEquivalentTo(farm));
 	};
 	static const Bool trace = std::getenv("GENERALSX_SKIRMISH_AI_TRACE") != nullptr;
+	updateRetailStrategicEnemy(trace);
 	const Int playerIndex = m_player->getPlayerIndex();
 	Int farms = 0;
 	const GameDifficulty difficulty = m_player->getPlayerDifficulty();
@@ -4789,6 +4875,9 @@ void AISkirmishPlayer::newMap()
 	m_retailUnitPriorities.clear();
 	m_retailUpgradePlans.clear();
 	m_retailFortressStrategies.clear();
+	m_retailStrategicCandidates.clear();
+	m_retailStrategicTarget = -1;
+	m_retailStrategicListed = FALSE;
 
 	/* Get our proper build list. */
 	AsciiString mySide = m_player->getSide();
@@ -5187,6 +5276,20 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			}
 		}, [this] {
 			m_retailFortressStrategies.clear();
+		}},
+		{"skirmish-strategic-enemy", [this, loading](Xfer* x) {
+			x->xferBool(&m_retailStrategicListed);
+			x->xferInt(&m_retailStrategicTarget);
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailStrategicCandidates.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+				m_retailStrategicCandidates.assign(count, -1);
+			for (Int& index : m_retailStrategicCandidates)
+				x->xferInt(&index);
+		}, [this] {
+			m_retailStrategicCandidates.clear();
+			m_retailStrategicTarget = -1;
+			m_retailStrategicListed = FALSE;
 		}}
 	});
 }

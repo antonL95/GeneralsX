@@ -27,6 +27,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RetailGameTextTest.cpp
     GameEngine/Common/RetailTestCommandRegistryTest.cpp
     GameEngine/Common/INIMathTest.cpp
+    GameEngine/Common/RetailStrategicChoiceTest.cpp
     GameEngine/Common/INIPreprocessorTest.cpp
     GameEngine/Common/INILegacyLinesTest.cpp
     GameEngine/Common/BitFlagsCrcTest.cpp

@@ -197,6 +197,11 @@ protected:
 	};
 	RetailFarmRaid m_retailFarmRaid;
 	static Player* retailStrategicEnemy(const Player& player);
+	static AISkirmishPlayer* retailAllianceLeader(const Player& player);
+	void updateRetailStrategicEnemy(Bool trace);
+	std::vector<Int> m_retailStrategicCandidates;
+	Int m_retailStrategicTarget = -1;
+	Bool m_retailStrategicListed = FALSE;
 	Bool updateRetailFarmRaid(const std::vector<Object*>& soldiers, const Object* keep, Int phase,
 		UnsignedInt frame, Bool canStart, Bool trace);
 	UnsignedInt m_retailRoamNextFrame = 0;
