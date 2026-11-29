@@ -22,6 +22,7 @@
 250 production-exit-cavalry Player_1 GondorKnightHorde 0
 260 move Player_1 GondorKnightHorde 0 - 750 3200
 500 production-exit-cavalry Player_1 GondorKnightHorde 0
+501 destroy Player_1 GondorKnightHorde 0
 1273 production-exit-anchor Player_1 ArnorRangerHorde 2
 1274 destroy Player_1 RivendellDunedainGathering 2
 1284 production-exit-anchor Player_1 ArnorRangerHorde 2
