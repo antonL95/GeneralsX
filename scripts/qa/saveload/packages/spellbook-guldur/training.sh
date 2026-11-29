@@ -1,0 +1,34 @@
+check() {
+    grep -Fq 'Command_SpellBookGuldurWither' "$out/commands.txt" || return 0
+    while IFS= read -r line; do
+        frame=${line#*frame=}
+        frame=${frame%% *}
+        if covers "$frame"; then
+            expect "$line" > /dev/null || return 1
+        fi
+    done <<'EOF'
+COMBATPARTIALS ready frame=255 button=Command_SpellBookGuldurWither ready=1 readyFrame=250
+COMBATPARTIALS cast frame=260 button=Command_SpellBookGuldurWither valid=1
+SPELLPAYLOADS summon frame=261 object=Player_1:GuldurWitherEgg:0 missing=1
+SPELLPAYLOADS summon frame=262 object=Player_1:GuldurWitherEgg:0 pos=1900,1300 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=5
+SPELLPAYLOADS summon frame=264 object=Player_1:GuldurWitherEgg:0 pos=1900,1300 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=3
+COMBATPARTIALS state frame=264 object=PlyrCreeps:SpellGuldurFort:0 health=5000.0 max=5000.0 list=GuldurWither remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS ready frame=268 button=Command_SpellBookGuldurWither ready=0 readyFrame=16461
+COMBATPARTIALS state frame=268 object=PlyrCreeps:SpellGuldurFort:0 health=3000.0 max=5000.0 list=GuldurWither remaining=899 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=268 object=PlyrCreeps:SpellGuldurCitadel:0 health=4000.0 max=5000.0 list=GuldurWither remaining=899 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=268 object=PlyrCreeps:SpellGuldurFoot:0 health=5000.0 max=5000.0 list=GuldurWither remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=268 object=Player_1:SpellGuldurFort:0 health=5000.0 max=5000.0 list=GuldurWither remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=268 object=PlyrCreeps:SpellGuldurFort:1 health=5000.0 max=5000.0 list=GuldurWither remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=600 object=PlyrCreeps:SpellGuldurFort:0 health=3000.0 max=5000.0 list=GuldurWither remaining=567 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=1150 object=PlyrCreeps:SpellGuldurFort:0 health=3000.0 max=5000.0 list=GuldurWither remaining=17 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=1150 object=PlyrCreeps:SpellGuldurCitadel:0 health=4000.0 max=5000.0 list=GuldurWither remaining=17 dealt=1.000 taken=1.000
+EOF
+}
+
+compare() {
+    for phase in continue resume; do
+        awk -v first="$save_frame" '$1 == "SPELLPAYLOADS" || ($1 == "COMBATPARTIALS" && $2 == "state") { split($3, f, "="); if (f[2] + 0 >= first) print }' \
+            "$out/$phase.log" > "$out/spellbook-guldur-$phase.txt"
+    done
+    diff -u "$out/spellbook-guldur-continue.txt" "$out/spellbook-guldur-resume.txt"
+}

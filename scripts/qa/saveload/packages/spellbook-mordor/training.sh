@@ -66,6 +66,35 @@ check() {
         summon 320 Player_1:MordorUngolTrackerHorde_Summoned:1 'missing=1' || return 1
         trackers 320 || return 1
     fi
+    fire=PlyrCreeps:SpellMordorFireTarget:0
+    rest='justBuilt=0 contained=-1 lifeLeft=-1'
+    if covers 255; then
+        expect 'COMBATPARTIALS ready frame=255 button=Command_SpellBookRainOfFire ready=1 readyFrame=250' || return 1
+        expect 'COMBATPARTIALS cast frame=285 button=Command_SpellBookRainOfFire valid=1' || return 1
+    fi
+    if covers 293; then
+        expect 'COMBATPARTIALS ready frame=293 button=Command_SpellBookRainOfFire ready=0 readyFrame=21886' || return 1
+        summon 293 Player_1:SpellBookRainOfFire:0 "pos=2200,2100 health=1\\.0 max=1\\.0 $rest" || return 1
+        summon 293 Player_1:SpellBookRainOfFire:1 'missing=1' || return 1
+    fi
+    if covers 392; then
+        summon 362 $fire "pos=2200,2100 health=20000\\.0 max=20000\\.0 $rest" || return 1
+        summon 392 $fire "pos=2200,2100 health=20000\\.0 max=20000\\.0 $rest" || return 1
+    fi
+    if covers 401; then
+        summon 400 $fire "pos=2200,2100 health=19995\\.0 max=20000\\.0 $rest" || return 1
+        summon 401 $fire "pos=2200,2100 health=12745\\.0 max=20000\\.0 $rest" || return 1
+    fi
+    if covers 420; then
+        summon 420 PlyrCreeps:SpellMordorFireFoot:0 "pos=2390,2100 health=100\\.0 max=100\\.0 $rest" || return 1
+        summon 420 PlyrCreeps:SpellMordorFireFoot:1 'missing=1' || return 1
+        summon 420 Player_1:SpellMordorFireFoot:0 'missing=1' || return 1
+        summon 420 Player_1:SpellBookRainOfFire:0 "pos=2200,2100 health=1\\.0 max=1\\.0 $rest" || return 1
+    fi
+    if covers 600; then
+        summon 600 PlyrCreeps:SpellMordorFireFoot:0 "pos=2390,2100 health=100\\.0 max=100\\.0 $rest" || return 1
+        summon 600 Player_1:SpellBookRainOfFire:0 'missing=1' || return 1
+    fi
     if covers 1100; then
         state 1100 Player_1:SpellMordorFoot:0 '9[5-7][0-9]' 1.250 0.800 || return 1
         summon 1100 Player_1:MordorUngolTrackerHorde_Summoned:0 'pos=1900,1650 health=1\.0 max=1\.0 justBuilt=0 contained=3 lifeLeft=(99[0-9]|10[01][0-9])' || return 1
