@@ -289,6 +289,7 @@ private:
 		IS_IN_UPDATE										= 0x0400,
 		IS_STUNNED											= 0x0800,
 		KILL_WHEN_LANDING									= 0x1000,
+		HAS_FLOWN											= 0x2000,
 	};
 
 	/*
