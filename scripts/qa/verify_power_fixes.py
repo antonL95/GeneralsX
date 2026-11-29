@@ -18,8 +18,8 @@ ALLEGIANCE = """5 player Player_1 - 0 -
 66 neutralstate * MoriarGoblinLair 0 -
 66 sweep-unit Player_1 MoriarGoblinLair 9001 Command_ConstructGoblinFighterHordeFromDefectedLair
 100 powercrc - - 0 -
-1000 sweep-check Player_1 - 9001 -
-1010 quit - - 0 -
+1200 sweep-check Player_1 - 9001 -
+1210 quit - - 0 -
 """
 
 
@@ -69,7 +69,7 @@ def verify(directory):
         raise SystemExit("Allegiance kept the same owner")
     require(wild, r"^SWEEP 276 power frame=66 recharge=1 ")
     require(wild, rf"^SWEEP 9001 start frame=66 reason=issued eligibility=0 source={lair_id} set=NeutralGoblinLairCommandSet$")
-    require(wild, r"^SWEEP 9001 object frame=1000 id=\d+ complete=1 .* members=[1-9]\d* ")
+    require(wild, r"^SWEEP 9001 object frame=1200 id=\d+ complete=1 .* members=[1-9]\d* ")
 
     angmar = (directory / "Angmar.log").read_text(errors="replace")
     casts = []
@@ -79,7 +79,7 @@ def verify(directory):
         require(angmar, rf"^SWEEP {case_id} power frame=\d+ recharge=1 .* synchronousEffect=1$")
     for cast, locked in zip(casts, (1, 0)):
         frame = cast + MAHUD_FRAMES + 1
-        modes = re.findall(rf"^TEST horde mode {frame} \d+ .* locked=(\d+)$", angmar, re.MULTILINE)
+        modes = re.findall(rf"^TEST horde mode {frame} \d+ toggle=\d+ weapon=MahudHeadhunterBlowpipe\w+ .* locked=(\d+)$", angmar, re.MULTILINE)
         if len(modes) != 12 or any(int(mode) != locked for mode in modes):
             raise SystemExit(f"Unexpected Mahud weapon lock state at frame {frame}")
         print(f"All 12 Mahud members report locked={locked} at frame {frame}")
