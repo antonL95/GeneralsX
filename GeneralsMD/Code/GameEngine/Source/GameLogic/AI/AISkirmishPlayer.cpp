@@ -3104,7 +3104,6 @@ void AISkirmishPlayer::updateRetail()
 		};
 		std::erase_if(m_retailUpgradePlans, staleRequest);
 		std::erase_if(m_retailFortressStrategies, staleRequest);
-		Player* strategicEnemy = retailStrategicEnemy(*m_player);
 		const auto unlocksWantedUnit = [&](const Object& producer, const UpgradeTemplate& upgrade) {
 			const CommandSet* set = retailCommands(producer);
 			for (Int slot = 0; set && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
@@ -3144,13 +3143,11 @@ void AISkirmishPlayer::updateRetail()
 				return RetailUpgradeScore::Reject;
 			if (phase == 0)
 			{
-				if (!strategicEnemy)
-					return RetailUpgradeScore::Reject;
 				Int owned = 0;
 				Int counters = 0;
 				for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 				{
-					if (object->getControllingPlayer() != strategicEnemy || object->isEffectivelyDead())
+					if (object->getControllingPlayer() != m_player || object->isEffectivelyDead() || object->isKindOf(KINDOF_STRUCTURE))
 						continue;
 					++owned;
 					if (object->isKindOf(rule.rushCounter))
