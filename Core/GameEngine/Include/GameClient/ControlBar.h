@@ -1127,7 +1127,6 @@ protected:
 	Int getRetailCommandCost(const CommandButton *command, const GameWindow *window) const;
 	void resetRetailCommandWindows();
 	void updateRetailHud();
-	void startChainedTargeting();
 	void updateRetailCounters();
 	void populateRetailUnderConstruction(Object *obj);
 	Bool toggleRetailTray(GameWindow *control, const CommandButton *command);
@@ -1171,6 +1170,7 @@ public:
 	Bool hasRetailAutoAbility(const GameWindow* window) const;
 	Bool isRetailAutoAbilityOn(const GameWindow* window) const;
 	double getRetailAutoAbilityElapsedMs() const { return m_retailAutoAbilityElapsedMs; }
+	void startChainedTargeting();
 	Bool toggleRetailAutoAbility(const GameWindow* window);
 	void showRetailCommandTooltip(GameWindow *window) const;
 	Bool closeRetailTray();
