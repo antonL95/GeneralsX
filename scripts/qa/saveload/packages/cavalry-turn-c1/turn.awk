@@ -123,8 +123,8 @@ END {
         rowBow = max(rowBow, max(east[1] - west[1], east[2] - west[2]))
     }
     creepTravel = distance(anchorX[aligned] - anchorX[first], anchorY[aligned] - anchorY[first])
-    printf "Swan Knights snap=%d aligned=%d turned=%d anchor=%.3f rider=%.3f rider drift=%.3f bow=%.3f column drift=%.3f crossed=%d advance=%d..%d final error=%.3f\n",
-        snap, aligned, turned, creepTravel, riderTravel, riderDrift, rowBow, columnDrift, crossed, firstAdvance, lastAdvance, slotError[last]
+    printf "Swan Knights snap=%d aligned=%d turned=%d anchor=%.3f rider=%.3f rider drift=%.3f bow=%.3f column drift=%.3f crossed=%d advance=%d..%d half=%d final error=%.3f\n",
+        snap, aligned, turned, creepTravel, riderTravel, riderDrift, rowBow, columnDrift, crossed, firstAdvance, lastAdvance, halfStepTurned, slotError[last]
     require(snap && aligned > snap && turned >= aligned, "Cavalry did not snap then align its riders")
     require(creepTravel <= creep * (aligned - first + 1) + rounding, "Cavalry anchor exceeded startup creep during the turn")
     require(riderTravel <= creepTravel + settle + rounding && rowBow <= settle + rounding &&
