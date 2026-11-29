@@ -167,7 +167,6 @@ public:
 	virtual Bool isHeadingAligned(Real heading, Bool retailStep = TRUE) const { return TRUE; }
 	Bool areMembersAtFormationSlots() const;
 #if RTS_ZEROHOUR
-	Real getFormationWheelRate(Real radius) const;
 	UnsignedInt getFormationReformTravelFrames() const;
 #endif
 	void reassignSlotsByPosition();

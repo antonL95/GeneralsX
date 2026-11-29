@@ -2440,27 +2440,6 @@ void HordeContain::separateGroundMovement(const Object* member, Coord3D& movemen
 }
 
 #if RTS_ZEROHOUR
-Real HordeContain::getFormationWheelRate(Real radius) const
-{
-	const Coord3D& anchor = *getObject()->getPosition();
-	Real limit = FAST_AS_POSSIBLE;
-	for (const Object* member : getContainList())
-	{
-		const AIUpdateInterface* ai = member->getAI();
-		const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-		if (!locomotor || member->isEffectivelyDead() || ai->isAttacking() ||
-			(getMemberSlot(member->getID()) < 0 && !isBannerCarrier(member)))
-			continue;
-		const Coord3D slot = getMemberPosition(member->getID(), FALSE);
-		const Real reach = WWMath::SqrtfOrigin(sqr(slot.x - anchor.x) + sqr(slot.y - anchor.y));
-		const auto damage = member->getBodyModule()->getDamageState();
-		const Real speed = locomotor->getMaxSpeedForCondition(damage, member);
-		if (speed > 0.0f && radius + reach > 0.0f)
-			limit = std::min(limit, speed / (radius + reach));
-	}
-	return limit;
-}
-
 UnsignedInt HordeContain::getFormationReformTravelFrames() const
 {
 	Real frames = 0.0f;

@@ -78,35 +78,6 @@ UnsignedInt battleChaseFrames(const Object* horde)
 #endif
 }
 
-#if RTS_ZEROHOUR
-UnsignedInt getCavalryLaunchFrames(const Object& anchor, const Locomotor& anchorLocomotor, const HordeContain& contain)
-{
-	const BodyDamageType anchorDamage = anchor.getBodyModule()->getDamageState();
-	const Real anchorAcceleration = anchorLocomotor.getMaxAcceleration(anchorDamage);
-	const Real anchorMaxSpeed = anchorLocomotor.getMaxSpeedForCondition(anchorDamage, &anchor);
-	if (anchorAcceleration <= 0.0f || anchorMaxSpeed <= 0.0f)
-		return 0;
-	const Real launchSpeed = std::min(anchorMaxSpeed, anchorLocomotor.getRetailScalarSpeed() + anchorAcceleration);
-	Real frames = 0.0f;
-	for (const Object* member : *contain.getContainedItemsList())
-	{
-		const auto* ai = member->getAI();
-		const auto* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-		if (!locomotor || ai->isAttacking() || member->isEffectivelyDead() || contain.getMemberSlot(member->getID()) < 0)
-			continue;
-		const BodyDamageType damage = member->getBodyModule()->getDamageState();
-		const Real acceleration = locomotor->getMaxAcceleration(damage);
-		if (acceleration <= 0.0f)
-			continue;
-		const Real speed = std::min(launchSpeed, locomotor->getMaxSpeedForCondition(damage, member));
-		frames = std::max(frames, (speed - locomotor->getRetailScalarSpeed()) / acceleration);
-	}
-	const Real framesBeforeLaunch = WWMath::Ceil(std::min(frames, anchorMaxSpeed / anchorAcceleration)) - 1.0f;
-	return framesBeforeLaunch > 0.0f && framesBeforeLaunch < static_cast<Real>(std::numeric_limits<UnsignedInt>::max())
-		? static_cast<UnsignedInt>(framesBeforeLaunch) : 0;
-}
-#endif
-
 Real distanceSquared(const Coord3D& a, const Coord3D& b)
 {
 	const Real x = a.x - b.x;
@@ -657,20 +628,16 @@ UpdateSleepTime HordeAIUpdate::update()
 	{
 		m_cavalryTurn = turn;
 #if RTS_ZEROHOUR
-		if (m_cavalryLaunchFrames > 0)
-			--m_cavalryLaunchFrames;
 		if (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform())
 		{
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
 			m_cavalryTurn = 0.0f;
 			m_cavalryReforming = TRUE;
-			m_cavalryLaunchFrames = 0;
 			m_cavalryStartupHeading.reset();
 		}
 		if (!isMoving())
 		{
 			m_cavalryReforming = FALSE;
-			m_cavalryLaunchFrames = 0;
 			m_cavalryStartupHeading.reset();
 		}
 		else if (m_cavalryReforming)
@@ -682,7 +649,6 @@ UpdateSleepTime HordeAIUpdate::update()
 			if (anchorAligned && contain->isHeadingAligned(heading, FALSE))
 			{
 				m_cavalryReforming = FALSE;
-				m_cavalryLaunchFrames = locomotor ? getCavalryLaunchFrames(*horde, *locomotor, *contain) : 0;
 				m_cavalryStartupHeading.reset();
 			}
 		}
@@ -1057,8 +1023,6 @@ void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
 		{"cavalry-reforming", [this](Xfer* block) { block->xferBool(&m_cavalryReforming); },
 			[this] { m_cavalryReforming = FALSE; }},
-		{"cavalry-reform-launch", [this](Xfer* block) { block->xferUnsignedInt(&m_cavalryLaunchFrames); },
-			[this] { m_cavalryLaunchFrames = 0; }},
 		{"cavalry-startup-heading", [this](Xfer* block) {
 			Bool active = m_cavalryStartupHeading.has_value();
 			block->xferBool(&active);

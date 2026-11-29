@@ -45,7 +45,6 @@ public:
 	Bool isApproachingAttackTarget() const { return m_attackTarget != INVALID_ID && !m_engaging && isMoving(); }
 	Real getCavalryTurn() const { return m_cavalryTurn; }
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
-	Bool isPacingCavalryReform() const { return m_cavalryReforming || m_cavalryLaunchFrames > 0; }
 	std::optional<Real> getCavalryStartupHeading() const { return m_cavalryStartupHeading; }
 	void setCavalryStartupHeading(Real heading);
 	static Bool isReforming(const AIUpdateInterface* ai);
@@ -76,7 +75,6 @@ private:
 	UnsignedInt m_contactUntil = 0;
 	Real m_cavalryTurn = 0.0f;
 	Bool m_cavalryReforming = FALSE;
-	UnsignedInt m_cavalryLaunchFrames = 0;
 	std::optional<Real> m_cavalryStartupHeading;
 	UnsignedInt m_reformUntil = 0;
 	CommandSourceType m_attackSource = CMD_FROM_AI;
