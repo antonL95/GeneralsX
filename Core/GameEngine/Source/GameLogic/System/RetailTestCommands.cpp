@@ -1511,7 +1511,7 @@ struct SweepCase
 {
 	ObjectID source = INVALID_ID;
 	ObjectID result = INVALID_ID;
-	ObjectID previousObject = INVALID_ID;
+	std::vector<ObjectID> knownObjects;
 	std::vector<ObjectID> castTargets;
 	std::vector<Real> health;
 	std::vector<PlayerIndex> castOwners;
@@ -1595,12 +1595,26 @@ void sweepUnitRejection(Int id, Object* source, const ThingTemplate* thing, cons
 	sweepButtonRequirements(id, button, source);
 }
 
-ObjectID newestObject()
+std::vector<ObjectID> objectIds()
 {
-	ObjectID newest = INVALID_ID;
+	std::vector<ObjectID> ids;
 	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
-		newest = std::max(newest, object->getID());
-	return newest;
+		ids.push_back(object->getID());
+	std::sort(ids.begin(), ids.end());
+	return ids;
+}
+
+Bool isNewObject(const SweepCase& test, ObjectID id)
+{
+	return !std::binary_search(test.knownObjects.begin(), test.knownObjects.end(), id);
+}
+
+Bool hasNewObject(const SweepCase& test)
+{
+	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		if (isNewObject(test, object->getID()))
+			return TRUE;
+	return FALSE;
 }
 
 void sweepUpgradeCandidates(SweepCase& test, Object* source, const Player* player)
@@ -1880,7 +1894,7 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 		return;
 	}
 	test.source = source->getID();
-	test.previousObject = newestObject();
+	test.knownObjects = objectIds();
 	const CommandButton* button = buttonRequired ? sweepButton(source, command.structure.c_str()) : nullptr;
 	if (buttonRequired && !button)
 	{
@@ -1932,7 +1946,7 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 		issued = sweepCast(source, button, command, spell, test);
 		if (issued)
 		{
-			test.synchronousEffect = newestObject() > test.previousObject ||
+			test.synchronousEffect = hasNewObject(test) ||
 				(TheParticleSystemManager && TheParticleSystemManager->getParticleSystemCount() > test.particles);
 			for (std::size_t i = 0; !test.synchronousEffect && i < test.castTargets.size(); ++i)
 			{
@@ -2061,7 +2075,7 @@ void sweepObserve(const Command& command, Player* player, unsigned int frame)
 	{
 		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 		{
-			if (object->getControllingPlayer() == player && object->getID() > test.previousObject &&
+			if (object->getControllingPlayer() == player && isNewObject(test, object->getID()) &&
 				object->getTemplate() == test.thing && (!result || object->getID() < result->getID()))
 				result = object;
 		}
@@ -2134,7 +2148,7 @@ void sweepObserve(const Command& command, Player* player, unsigned int frame)
 				static_cast<Int>(test.particles) : 0;
 			std::fprintf(stderr, "SWEEP %d power frame=%u recharge=%d damage=%d healing=%d particles=%d newObjects=%d synchronousEffect=%d\n", id, frame,
 				module && module->getReadyFrame() > test.readyFrame, damage, healing, effects,
-				newestObject() > test.previousObject, test.synchronousEffect);
+				hasNewObject(test), test.synchronousEffect);
 		}
 		else if (test.upgrade)
 		{
@@ -2152,7 +2166,7 @@ void sweepObserve(const Command& command, Player* player, unsigned int frame)
 			{
 				for (const Object* replacement = TheGameLogic->getFirstObject(); replacement; replacement = replacement->getNextObject())
 				{
-					if (replacement->getID() <= test.previousObject || replacement->getControllingPlayer() != player ||
+					if (!isNewObject(test, replacement->getID()) || replacement->getControllingPlayer() != player ||
 						stricmp(replacement->getTemplate()->getName().str(), command.structure.c_str()) != 0)
 						continue;
 					std::fprintf(stderr, "ORDERS %d replacement=%s oldPresent=%d frame=%u\n", id,
