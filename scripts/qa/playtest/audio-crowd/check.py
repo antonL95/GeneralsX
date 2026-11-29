@@ -1,5 +1,7 @@
 import re
 
+render_env = {"GENERALSX_TRACE_RETAIL_AUDIO": "1"}
+
 engine_timeout = 450
 
 
