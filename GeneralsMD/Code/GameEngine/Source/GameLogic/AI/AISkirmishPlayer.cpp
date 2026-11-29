@@ -536,6 +536,7 @@ enum RetailThreatCategory : Int
 	RETAIL_THREAT_SIEGE = 7,
 	RETAIL_THREAT_WALL = 9,
 	RETAIL_THREAT_BATTLE_TOWER = 11,
+	RETAIL_THREAT_SPAM = 17,
 };
 
 constexpr Real RETAIL_THREAT_WEAK_MATCH = 0.25f;
@@ -567,6 +568,13 @@ RetailBattleSite scanRetailTargetThreat(const Player& player, const Coord3D& pos
 			record.total += threat;
 		else if (kind < RETAIL_THREAT_CATEGORIES)
 			record.categories[kind] += threat;
+		else if (kind == RETAIL_THREAT_SPAM)
+		{
+			const Player* owner = object->getControllingPlayer();
+			const Player* next = owner ? ThePlayerList->getNthPlayer(owner->getPlayerIndex() + 1) : nullptr;
+			if (next && next->getDefaultTeam() && player.getRelationship(next->getDefaultTeam()) == ENEMIES)
+				record.total += threat;
+		}
 	}
 	return record;
 }
@@ -626,9 +634,9 @@ AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const Playe
 		result.battleSite = TRUE;
 	}
 	result.required = record.total;
-	for (const Object* member : team)
-		if (member && isRetailThreatContributor(*member))
-			result.strength += weighRetailTeamMember(record, combatKind(*member->getTemplate()), member->getRetailThreatValue());
+	for (auto member = team.rbegin(); member != team.rend(); ++member)
+		if (*member && isRetailThreatContributor(**member))
+			result.strength += weighRetailTeamMember(record, combatKind(*(*member)->getTemplate()), (*member)->getRetailThreatValue());
 	result.admitted = result.required <= result.strength;
 	return result;
 }
