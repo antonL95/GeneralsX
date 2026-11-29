@@ -248,6 +248,7 @@
 859 create Player_1 AiPowers3AttackHealTarget 2 2840,1650,0
 860 attack Player_2 AiPowers3AttackHealCaster 0 Player_1:AiPowers3AttackHealTarget:0
 860 attack Player_2 AiPowers3AttackHealCaster 1 Player_1:AiPowers3AttackHealTarget:1
+861 damage Player_2 AiPowers3AttackHealCaster 0 200
 1080 powers-fire-state Player_2 AiPowers3AttackHealCaster 1 AiPowers3AttackHeal
 1080 powers-fire-state Player_2 AiPowers3AttackHealMarker 0
 1080 health Player_2 AiPowers3AttackHealMarker 0
