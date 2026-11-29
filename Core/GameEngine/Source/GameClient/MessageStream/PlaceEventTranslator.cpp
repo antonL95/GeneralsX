@@ -29,6 +29,7 @@
 
 #include "Common/BuildAssistant.h"
 #include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RetailFileLayers.h"
@@ -351,9 +352,8 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 					sound.setObjectID( builderObj->getID() );
 					TheAudio->addAudioEvent( &sound );
 
-					// play a can't do that sound (UI beep type sound)
-					static AudioEventRTS noCanDoSound( "NoCanDoSound" );
-					TheAudio->addAudioEvent( &noCanDoSound );
+					static AudioEventRTS badPlacementSound = TheAudio->getMiscAudio()->m_badBuildingPlacementSound;
+					TheAudio->addAudioEvent( &badPlacementSound );
 
 					// unhook the anchor so they can try again
 					TheInGameUI->setPlacementStart( nullptr );

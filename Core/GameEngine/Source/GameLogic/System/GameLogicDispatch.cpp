@@ -209,7 +209,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 			TheInGameUI->message( TheGameText->fetch( "GUI:RallyPointNoPath" ) );
 
 			// play the no can do sound
-			static AudioEventRTS rallyNotSet("UnableToSetRallyPoint");
+			static AudioEventRTS rallyNotSet = TheAudio->getMiscAudio()->m_unableToSetRallyPoint;
 			rallyNotSet.setPosition(&pos);
 			rallyNotSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
 			TheAudio->addAudioEvent(&rallyNotSet);
@@ -231,7 +231,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		TheInGameUI->message( info );
 
 		// play a sound for setting the rally point
-		static AudioEventRTS rallyPointSet("RallyPointSet");
+		static AudioEventRTS rallyPointSet = TheAudio->getMiscAudio()->m_rallyPointSet;
 		rallyPointSet.setPosition(&pos);
 		rallyPointSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
 		TheAudio->addAudioEvent(&rallyPointSet);
@@ -2571,9 +2571,9 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 																						constructorObject->getControllingPlayer() );
 	}
 
-	// place the sound for putting a building down
-
-	static AudioEventRTS placeBuilding("PlaceBuilding");
+	const MiscAudio *miscAudio = TheAudio->getMiscAudio();
+	AudioEventRTS placeBuilding = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT ?
+		miscAudio->m_buildingPlacementSound : miscAudio->m_wallPlacementSound;
 	placeBuilding.setObjectID(constructorObject->getID());
 	TheAudio->addAudioEvent( &placeBuilding );
 
@@ -2783,7 +2783,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 				TheInGameUI->message( TheGameText->fetch("GUI:TooManyBeacons") );
 
 				// play a sound
-				static AudioEventRTS aSound("BeaconPlacementFailed");
+				static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;
 				aSound.setPosition(&pos);
 				aSound.setPlayerIndex(msgPlayer->getPlayerIndex());
 				TheAudio->addAudioEvent(&aSound);
@@ -2852,7 +2852,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 		TheInGameUI->message( TheGameText->fetch("GUI:BeaconPlacementFailed") );
 
 		// play a sound
-		static AudioEventRTS aSound("BeaconPlacementFailed");
+		static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;
 		aSound.setPosition(&pos);
 		aSound.setPlayerIndex(msgPlayer->getPlayerIndex());
 		TheAudio->addAudioEvent(&aSound);

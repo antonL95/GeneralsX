@@ -49,6 +49,8 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/AudioEventRTS.h"
+#include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
 #include "Common/Language.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/GameWindow.h"
@@ -1465,13 +1467,10 @@ GameWindow *GameWindow::winPointInChild( Int x, Int y, Bool ignoreEnableCheck, B
 				{
 					return child->winPointInChild( x, y, ignoreEnableCheck, playDisabledSound );
 				}
-				else if( playDisabledSound )
+				else if( playDisabledSound && TheAudio )
 				{
-					AudioEventRTS disabledClick( "GUIClickDisabled" );
-					if( TheAudio )
-					{
-						TheAudio->addAudioEvent( &disabledClick );
-					}
+					AudioEventRTS disabledClick = TheAudio->getMiscAudio()->m_disabledButtonClicked;
+					TheAudio->addAudioEvent( &disabledClick );
 				}
 			}
 		}

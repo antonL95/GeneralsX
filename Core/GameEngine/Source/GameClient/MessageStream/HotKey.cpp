@@ -60,6 +60,8 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/GameText.h"
 #include "Common/AudioEventRTS.h"
+#include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
 //-----------------------------------------------------------------------------
 // DEFINES ////////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -183,19 +185,17 @@ Bool HotKeyManager::executeHotKey( const AsciiString& keyIn )
 			if (!TheControlBar || !TheControlBar->executeRetailTrayHotKey(key, win))
 				TheWindowManager->winSendSystemMsg(dispatch, GBM_SELECTED, (WindowMsgData)win, win->winGetWindowId());
 
- 			// here we make the same click sound that the GUI uses when you click a button
- 			AudioEventRTS buttonClick("GUIClick");
-
- 			if( TheAudio )
- 			{
- 				TheAudio->addAudioEvent( &buttonClick );
- 			}
+			if( TheAudio )
+			{
+				AudioEventRTS buttonClick = TheAudio->getMiscAudio()->m_enabledHotKeyPressed;
+				TheAudio->addAudioEvent( &buttonClick );
+			}
 			return TRUE;
  		}
 
-		AudioEventRTS disabledClick( "GUIClickDisabled" );
 		if( TheAudio )
 		{
+			AudioEventRTS disabledClick = TheAudio->getMiscAudio()->m_disabledHotKeyPressed;
 			TheAudio->addAudioEvent( &disabledClick );
 		}
 	}

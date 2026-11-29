@@ -53,6 +53,7 @@
 #include "Common/Language.h"
 #include "Common/Debug.h"
 #include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/Gadget.h"
@@ -103,10 +104,9 @@ static void doAudioFeedback(GameWindow *window)
 
 	if (lData->audioFeedback)
 	{
-		AudioEventRTS buttonClick("GUIComboBoxClick");
-
 		if( TheAudio )
 		{
+			AudioEventRTS buttonClick = TheAudio->getMiscAudio()->m_comboBoxClick;
 			TheAudio->addAudioEvent( &buttonClick );
 		}
 	}

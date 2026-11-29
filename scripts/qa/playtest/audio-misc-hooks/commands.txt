@@ -1,0 +1,8 @@
+10 audio-loop-trace - - 0 virtual
+11 audio-misc-fields - - 0
+12 create Player_1 GondorWorker 0 2520,1010,0
+12 create Player_1 GondorBarracks 0 2300,900,0
+20 audio-misc-build Player_1 GondorWorker 0 GondorFarm 2450 1150
+26 audio-misc-wall Player_1 GondorWorker 0 GondorFarm 2600 1250
+30 audio-misc-rally Player_1 GondorBarracks 0 - 2400 1050
+33 audio-misc-disabled-click - - 0
