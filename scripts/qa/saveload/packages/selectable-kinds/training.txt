@@ -14,11 +14,11 @@
 270 selectable-kinds-probe Player_1 SelectableKindsDrone 0
 270 selectable-kinds-probe Player_1 SelectableKindsAlways 0
 270 selectable-kinds-probe Player_1 SelectableKindsMoveOnly 0
-272 selectable-kinds-drag Player_1 TreeLothlorienBase08 0
-276 selectable-kinds-selected Player_1 TreeLothlorienBase08 0
 277 selectable-kinds-drag Player_1 SelectableKindsMoveOnly 0
 281 selectable-kinds-selected Player_1 SelectableKindsMoveOnly 0
-282 destroy Player_1 TreeLothlorienBase08 0
-282 destroy Player_1 SelectableKindsDrone 0
-282 destroy Player_1 SelectableKindsAlways 0
-282 destroy Player_1 SelectableKindsMoveOnly 0
+377 selectable-kinds-drag Player_1 TreeLothlorienBase08 0
+379 selectable-kinds-selected Player_1 TreeLothlorienBase08 0
+380 destroy Player_1 TreeLothlorienBase08 0
+380 destroy Player_1 SelectableKindsDrone 0
+380 destroy Player_1 SelectableKindsAlways 0
+380 destroy Player_1 SelectableKindsMoveOnly 0
