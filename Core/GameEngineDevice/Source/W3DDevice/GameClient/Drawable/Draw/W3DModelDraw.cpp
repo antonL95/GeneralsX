@@ -2821,14 +2821,19 @@ void W3DModelDraw::dispatchAnimationEvents()
 	const Int sample = static_cast<Int>(frame);
 	const Int previousSample = static_cast<Int>(previous);
 	const Bool newSample = first || sample != previousSample;
-	if (m_playingAnimationLuaEvents && newSample && sample >= 0 && sample < frameCount)
+	const Bool trace = TheGameLogic && std::getenv("GENERALSX_TEST_DRAWTRACE");
+	if (m_playingAnimationLuaEvents && sample >= 0 && sample < frameCount)
 		for (const auto& event : *m_playingAnimationLuaEvents)
 			if (!event.onStateEnter && event.frame == sample)
+			{
+				if (trace)
+					std::fprintf(stderr, "TEST lua-frame-event frame=%u id=%u pose=%d repeat=%d data=%s\n",
+						TheGameLogic->getFrame(), getDrawable()->getID(), sample, newSample ? 0 : 1, event.data.str());
 				dispatchDrawScriptEvent(event.data);
+			}
 
 	if (!m_playingAnimationFXEvents || !TheFXListStore)
 		return;
-	const Bool trace = TheGameLogic && std::getenv("GENERALSX_TEST_DRAWTRACE");
 	if (newSample && TheParticleSystemManager)
 	{
 		std::erase_if(m_timedAnimationParticles, [sample, trace](const TimedAnimationParticle& particle) {
