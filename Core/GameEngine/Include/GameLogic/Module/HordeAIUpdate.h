@@ -53,6 +53,7 @@ public:
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 private:
+	static Bool relaysContact(const Object* member, Object* other);
 	enum class SiegeDeploymentPhase { Follow, Wait, Board };
 	struct SiegeDeployment
 	{

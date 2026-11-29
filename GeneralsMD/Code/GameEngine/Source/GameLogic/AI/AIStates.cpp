@@ -2488,6 +2488,16 @@ static Real meleeApproachThreshold(const TAiData* tuning)
 	return tuning->m_meleeApproachDistance + std::max(0.0f, tuning->m_meleeApproachTolerance);
 }
 
+static void updateMeleeAttacking(Object* source, const Weapon* weapon, Bool inRange)
+{
+	if (!weapon || !weapon->getTemplate()->isMeleeWeapon())
+		return;
+	if (inRange)
+		source->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
+	else if (HordeContain::getAnchor(source))
+		source->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
+}
+
 Bool AIAttackApproachTargetState::computePath()
 {
 	Bool forceRepath = false;
@@ -2717,6 +2727,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 			if (RetailFileLayers::enabled() && weapon->isContactWeapon() &&
 				source->getLayer() == LAYER_WALL && victim->getLayer() == LAYER_GROUND)
 			{
+				updateMeleeAttacking(source, weapon, TRUE);
 				return STATE_SUCCESS;
 			}
 			Bool viewBlocked = false;
@@ -2726,9 +2737,11 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 			}
 			if (!viewBlocked)
 			{
+				updateMeleeAttacking(source, weapon, TRUE);
 				return STATE_SUCCESS;
 			}
 		}
+		updateMeleeAttacking(source, weapon, FALSE);
 
 		// Check here:  If we are a player, and we got to this state via an ai command (ie we auto-acquired),
 		// we don't want to chase the unit. isAllowedToChase is set when we are in a deploy and attack state (troop crawler).
@@ -2837,6 +2850,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		// Attacking an object.
 		if (weapon && weapon->isContactWeapon() && weapon->isWithinAttackRange(source, victim))
 		{
+			updateMeleeAttacking(source, weapon, TRUE);
 			return STATE_SUCCESS;
 		}
 		if (m_stopIfInRange && weapon && weapon->isWithinAttackRange(source, victim))
@@ -2848,6 +2862,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			}
 			if (!viewBlocked)
 			{
+				updateMeleeAttacking(source, weapon, TRUE);
 				return STATE_SUCCESS;
 			}
 		}
@@ -6127,6 +6142,7 @@ void AIAttackState::onExit( StateExitType status )
 	obj->clearStatus(MAKE_OBJECT_STATUS_MASK5(OBJECT_STATUS_IS_FIRING_WEAPON,
 		OBJECT_STATUS_IS_AIMING_WEAPON, OBJECT_STATUS_IS_ATTACKING, OBJECT_STATUS_IGNORING_STEALTH,
 		OBJECT_STATUS_RUNNING_DOWN_FROM_BEHIND));
+	obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 	obj->clearModelConditionState( MODELCONDITION_ATTACKING );
 
 	const Weapon* weapon = obj->getCurrentWeapon();

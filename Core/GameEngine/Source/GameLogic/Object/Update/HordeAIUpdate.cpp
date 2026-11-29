@@ -120,6 +120,14 @@ Object* liveTarget(ObjectID id)
 	return target && !target->isEffectivelyDead() ? target : nullptr;
 }
 
+Bool hasMeleeAttackingMember(const HordeContain& contain)
+{
+	const auto& members = *contain.getContainedItemsList();
+	return std::any_of(members.begin(), members.end(), [](const Object* member) {
+		return member->getAI() && member->testStatus(OBJECT_STATUS_IS_MELEE_ATTACKING);
+	});
+}
+
 Object* enemyHordeOrUnit(Object* target)
 {
 	if (Object* anchor = HordeContain::getAnchor(target))
@@ -213,16 +221,31 @@ void HordeAIUpdate::memberCollided(Object* member, Object* target)
 	if (!ai || ai->getModuleNameKey() != NAMEKEY("HordeAIUpdate"))
 		return;
 	auto* horde = static_cast<HordeAIUpdate*>(ai);
+	if (horde->m_attackTarget == INVALID_ID)
+		return;
 	if (horde->m_attackTarget != target->getID())
 	{
 		if (horde->hasRecentContact())
 			return;
 		const Object* targetAnchor = HordeContain::getAnchor(target);
-		if (!targetAnchor || horde->m_attackTarget != targetAnchor->getID())
+		if ((!targetAnchor || horde->m_attackTarget != targetAnchor->getID()) && !relaysContact(member, target))
 			return;
 	}
 	horde->m_contactTarget = horde->m_attackTarget;
 	horde->m_contactUntil = TheGameLogic->getFrame() + 3 * LOGICFRAMES_PER_SECOND;
+}
+
+Bool HordeAIUpdate::relaysContact(const Object* member, Object* other)
+{
+	Object* otherHorde = HordeContain::getAnchor(other);
+	if (!otherHorde)
+		otherHorde = other;
+	const HordeContain* otherContain = HordeContain::get(otherHorde);
+	auto* otherAI = otherHorde->getAI();
+	if (!otherContain || !otherAI || otherAI->getModuleNameKey() != NAMEKEY("HordeAIUpdate") ||
+		member->getRelationship(otherHorde) != ENEMIES)
+		return FALSE;
+	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContact() && hasMeleeAttackingMember(*otherContain);
 }
 
 Bool HordeAIUpdate::hasRecentContact() const
@@ -681,6 +704,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		m_engaging = FALSE;
 		privateIdle(m_attackSource);
 	}
+	if (m_engaging && target && hasMeleeWeapon(horde))
+		horde->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
+	else
+		horde->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 
 	const Bool refresh = (TheGameLogic->getFrame() + horde->getID()) % 8 == 0;
 	target = updateOrder(horde, target, refresh);
