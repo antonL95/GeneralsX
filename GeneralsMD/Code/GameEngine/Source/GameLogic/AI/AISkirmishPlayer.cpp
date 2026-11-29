@@ -3056,7 +3056,7 @@ void AISkirmishPlayer::updateRetail()
 				producer.getPosition(), RETAIL_ANTI_SCAN_RANGE, FROM_CENTER_2D, filters, ITER_SORTED_NEAR_TO_FAR);
 			MemoryPoolObjectHolder holder(nearby);
 			const Object* closest = nearby->first();
-			if (closest && (closest->isKindOf(rule.target) || closest->isKindOf(rule.nearbyAlso)))
+			if (closest &&(closest->isKindOf(rule.target) || closest->isKindOf(rule.nearbyAlso)))
 				return RetailUpgradeScore::Force;
 			return GameLogicRandomValueReal(0.0f, 1.0f) < RETAIL_ANTI_FORCE_CHANCE ?
 				RetailUpgradeScore::Force : RetailUpgradeScore::Reject;
@@ -3074,7 +3074,13 @@ void AISkirmishPlayer::updateRetail()
 				case SkirmishUpgradeHeuristic::AntiArcher:
 				case SkirmishUpgradeHeuristic::AntiSpecial:
 				case SkirmishUpgradeHeuristic::AntiInfantry:
-					return antiScore(producer, *retailAntiStrategy(upgrade.getSkirmishAIHeuristic()));
+				{
+					const RetailUpgradeScore score = antiScore(producer, *retailAntiStrategy(upgrade.getSkirmishAIHeuristic()));
+					if (trace)
+						std::fprintf(stderr, "AI_ANTI_SCORE\t%u\t%d\t%s\t%s\t%d\n", frame, playerIndex,
+							producer.getTemplate()->getName().str(), upgrade.getUpgradeName().str(), static_cast<Int>(score));
+					return score;
+				}
 				default:
 					return RetailUpgradeScore::Normal;
 			}
