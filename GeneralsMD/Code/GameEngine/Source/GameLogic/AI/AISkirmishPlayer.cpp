@@ -147,7 +147,7 @@ constexpr Real RETAIL_HEURISTIC_UNIT_UPGRADE_PRIORITY = 9999.0f;
 constexpr Real RETAIL_FORCED_RESEARCH_PRIORITY = -1.0f;
 constexpr Int RETAIL_FORTRESS_PERIOD_BASE = 7;
 constexpr Int RETAIL_FORTRESS_PERIOD_SECONDS = 5;
-constexpr UnsignedInt RETAIL_FORTRESS_RICH_ENEMY = 2000;
+constexpr UnsignedInt RETAIL_FORTRESS_RICH_FUNDS = 2000;
 constexpr Int RETAIL_FORTRESS_RICH_ODDS = 5;
 constexpr Int RETAIL_FORTRESS_POOR_ODDS = 10;
 
@@ -3128,9 +3128,9 @@ void AISkirmishPlayer::updateRetail()
 				if (m_player->getPlayerDifficulty() > DIFFICULTY_NORMAL)
 					seconds -= RETAIL_FORTRESS_PERIOD_SECONDS;
 				state.nextFrame = frame + static_cast<UnsignedInt>(seconds) * LOGICFRAMES_PER_SECOND;
-				if (!state.open && strategicEnemy && ownsRetailDozerFactory(*strategicEnemy))
+				if (!state.open && ownsRetailDozerFactory(*m_player))
 				{
-					const Int odds = strategicEnemy->getMoney()->countMoney() > RETAIL_FORTRESS_RICH_ENEMY
+					const Int odds = money->countMoney() + m_retailSavings > RETAIL_FORTRESS_RICH_FUNDS
 						? RETAIL_FORTRESS_RICH_ODDS : RETAIL_FORTRESS_POOR_ODDS;
 					state.open = GameLogicRandomValue(1, odds) == 1;
 				}
