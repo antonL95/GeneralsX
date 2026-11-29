@@ -48,6 +48,7 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
+#include "GameClient/ClientRandomValue.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Water.h"
 #include "GameLogic/GameLogic.h"
@@ -967,6 +968,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	TextureClass* previousTexture = nullptr;
 	Bool additive = FALSE;
 	Int waveQuads = 0;
+	const WaterTracksObj* firstWave = nullptr;
 	for (WaterTracksObj* mod = m_usedModules; mod; mod = mod->m_nextSystem)
 	{
 		if (mod->m_retailWave && rinfo.Camera.Cull_Sphere(mod->m_boundingSphere))
@@ -984,14 +986,19 @@ Try improving the fit to vertical surfaces like cliffs.
 		}
 		const Int next = mod->render(m_vertexBuffer, m_batchStart);
 		if (mod->m_retailWave && next != m_batchStart)
+		{
 			++waveQuads;
+			if (!firstWave)
+				firstWave = mod;
+		}
 		m_batchStart = next;
 	}
 	if (additive)
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 	static const bool trace = std::getenv("GENERALSX_TEST_STANDING_WAVE_DRAW") != nullptr;
 	if (trace && authored)
-		std::fprintf(stderr, "TEST map-standing-wave-draw frame=%u quads=%d\n", TheGameLogic->getFrame(), waveQuads);
+		std::fprintf(stderr, "TEST map-standing-wave-draw frame=%u quads=%d phase=%d at=%.2f,%.2f\n", TheGameLogic->getFrame(), waveQuads,
+			firstWave ? firstWave->m_elapsedMs : -1, firstWave ? firstWave->m_initStartPos.X : 0.0f, firstWave ? firstWave->m_initStartPos.Y : 0.0f);
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
 
@@ -1066,21 +1073,17 @@ void WaterTracksRenderSystem::loadRetailTracks(const WorldHeightMap &map)
 			point.Y >= extent.lo.y && point.Y <= extent.hi.y &&
 			TheTerrainLogic->isUnderwater(point.X, point.Y, &level);
 	};
+	static const bool trace = std::getenv("GENERALSX_TEST_STANDING_WAVE_DRAW") != nullptr;
+	Int segments = 0;
+	Int waves = 0;
+	Bool flip = FALSE;
 	for (const auto &area : map.getRetailStandingWaves())
 	{
 		if (area.texture.isEmpty() || area.texture.isNone() || area.finalWidth <= 0 ||
-			area.finalHeight <= 0 || area.distanceFromShore <= area.finalHeight ||
-			area.initialVelocity <= 0 || area.timeToFade <= 0 || area.timeToCompress < 0 ||
-			area.initialWidthFraction < 0 || area.initialHeightFraction < 0 || area.secondaryWaveOffset < 0)
+			area.finalHeight <= 0 || area.distanceFromShore <= 0 || area.initialVelocity <= 0 ||
+			area.timeToFade <= 0 || area.timeToCompress < 0 || area.initialWidthFraction < 0 ||
+			area.initialHeightFraction < 0 || area.secondaryWaveOffset < 0)
 			continue;
-		const Real velocity = area.initialVelocity * 0.001f;
-		const Real cycle = (area.distanceFromShore + 3.0f * area.finalHeight) / velocity;
-		if (cycle < 1.0f || cycle >= static_cast<Real>(std::numeric_limits<Int>::max()))
-			continue;
-		waveInfo info{0.0f, static_cast<Real>(area.finalHeight),
-			static_cast<Real>(area.distanceFromShore), velocity, area.timeToFade,
-			area.initialWidthFraction * 0.01f, area.initialHeightFraction * 0.01f, area.timeToCompress,
-			area.secondaryWaveOffset, area.texture.str(), nullptr};
 		for (std::size_t i = 1; i < area.points.size(); ++i)
 		{
 			const Vector2 from(area.points[i - 1].x, area.points[i - 1].y);
@@ -1089,46 +1092,50 @@ void WaterTracksRenderSystem::loadRetailTracks(const WorldHeightMap &map)
 			const Real length = span.Length();
 			if (!(length > 0.0f) || !std::isfinite(length))
 				continue;
-			const Int segments = static_cast<Int>(std::clamp(std::ceil(length / area.finalWidth), 1.0f,
-				static_cast<Real>(WaterTrackCapacity)));
-			const Vector2 normal(-span.Y / length, span.X / length);
-			info.m_finalWidth = length / segments;
-			for (Int segment = 0; segment < segments; ++segment)
+			++segments;
+			Vector2 middle = from + span * 0.5f;
+			Vector2 end = middle + Vector2(-span.Y / length, span.X / length);
+			if (findTrack(middle, end, WaveTypeOcean))
+				continue;
+			auto* track = bindTrack(WaveTypeOcean);
+			if (!track)
+				return;
+			flip = !flip;
+			const Int offset = static_cast<Int>(GameClientRandomValueReal(0.0f, 1.0f) * area.secondaryWaveOffset);
+			const Real distance = area.distanceFromShore * GameClientRandomValueReal(0.9f, 1.1f);
+			const Int fade = static_cast<Int>(area.timeToFade * GameClientRandomValueReal(0.5f, 1.1f));
+			const Real initialWidth = area.initialWidthFraction * 0.01f * GameClientRandomValueReal(0.5f, 1.0f) * area.finalWidth;
+			const Real initialHeight = area.initialHeightFraction * 0.01f * GameClientRandomValueReal(0.5f, 1.0f) * area.finalHeight;
+			const Real finalWidth = GameClientRandomValueReal(0.5f, 1.1f) * area.finalWidth;
+			const Real finalHeight = GameClientRandomValueReal(0.5f, 1.1f) * area.finalHeight;
+			const Int compress = static_cast<Int>(area.timeToCompress * GameClientRandomValueReal(0.5f, 1.1f));
+			const waveInfo info{finalWidth, finalHeight, distance, area.initialVelocity * 0.001f, fade,
+				initialWidth / finalWidth, 0.0f, compress, 0, area.texture.str(), nullptr};
+			track->init(info, middle, end, offset);
+			track->m_waveInitialHeight = initialHeight;
+			track->m_backSlowDownAcc = 2.0f * initialHeight / (track->m_timeToStop * track->m_timeToStop);
+			if (track->m_stageZeroTexture)
+				track->m_stageZeroTexture->Init();
+			Real level = 0.0f;
+			if (!track->m_stageZeroTexture || track->m_stageZeroTexture->Is_Missing_Texture() ||
+				!(track->m_timeToReachBeach > 0.0f) || track->m_totalMs < 1 ||
+				(!sample(track->m_startPos, level) && !sample(middle, level)))
 			{
-				const Vector2 origin = from + span * ((segment + 0.5f) / segments);
-				Vector2 direction = normal;
-				Real level = 0.0f;
-				if (!sample(origin - direction * info.m_waveDistance, level))
-				{
-					if (!sample(origin + direction * info.m_waveDistance, level))
-						continue;
-					direction = -direction;
-				}
-				const auto addWave = [&](Int offset, Bool flip)
-				{
-					auto* track = bindTrack(WaveTypeOcean);
-					if (!track)
-						return false;
-					track->init(info, origin, origin + direction, offset);
-					if (track->m_stageZeroTexture)
-						track->m_stageZeroTexture->Init();
-					if (!track->m_stageZeroTexture || track->m_stageZeroTexture->Is_Missing_Texture())
-					{
-						unbindTrack(track);
-						return true;
-					}
-					track->m_flipU = flip;
-					track->m_retailWave = WaterTracksObj::RetailWave{level, area.uvScroll, area.additive};
-					track->m_boundingSphere.Init(Vector3(origin.X, origin.Y, level),
-						info.m_waveDistance + info.m_finalWidth + track->m_waveInitialHeight);
-					return true;
-				};
-				const Bool flip = (segment % 2) != 0;
-				if (!addWave(0, flip) || (info.m_secondWaveTimeOffset > 0 && !addWave(info.m_secondWaveTimeOffset, !flip)))
-					return;
+				unbindTrack(track);
+				continue;
 			}
+			track->m_flipU = flip;
+			track->m_retailWave = WaterTracksObj::RetailWave{level, area.uvScroll, area.additive};
+			track->m_boundingSphere.Init(Vector3(middle.X, middle.Y, level), distance + finalWidth + finalHeight);
+			++waves;
+			if (trace)
+				std::fprintf(stderr, "TEST map-standing-wave-track area=%u from=%.2f,%.2f to=%.2f,%.2f mid=%.2f,%.2f offset=%d total=%d level=%.2f additive=%d texture=%s\n",
+					area.id, from.X, from.Y, to.X, to.Y, middle.X, middle.Y, offset, track->m_totalMs, level, area.additive ? 1 : 0, area.texture.str());
 		}
 	}
+	if (trace)
+		std::fprintf(stderr, "TEST map-standing-wave-load areas=%zu segments=%d waves=%d\n",
+			map.getRetailStandingWaves().size(), segments, waves);
 }
 
 void WaterTracksRenderSystem::loadTracks()

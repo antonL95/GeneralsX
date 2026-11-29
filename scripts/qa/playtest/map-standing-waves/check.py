@@ -8,6 +8,6 @@ render_env = {
 
 
 def check(log):
-    draws = re.findall(r"^TEST map-standing-wave-draw frame=(\d+) quads=(\d+)$", log, re.MULTILINE)
+    draws = re.findall(r"^TEST map-standing-wave-draw frame=(\d+) quads=(\d+)\b", log, re.MULTILINE)
     if not any(int(quads) > 0 for _, quads in draws):
         raise RuntimeError("The Andrast shoreline submitted no authored wave quads")
