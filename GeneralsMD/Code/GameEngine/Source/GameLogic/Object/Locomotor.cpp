@@ -3390,6 +3390,18 @@ void Locomotor::moveCavalryForward(Object* obj, PhysicsBehavior* physics, const 
 	const Real toGoal = WWMath::SqrtfOrigin(dx * dx + dy * dy);
 	const Real facing = obj->getOrientation();
 	const Real angle = toGoal > 0.05f ? stdAngleDiff(WWMath::Atan2Origin(dy, dx), facing) : 0.0f;
+	if (m_template->m_fastTurnRadius > 0.0f)
+	{
+		if (const HordeContain* formation = HordeContain::get(obj))
+		{
+			const Real wheelRate = formation->getFormationWheelRate(m_template->m_fastTurnRadius);
+			if (fabs(angle) > wheelRate)
+			{
+				turnRate = std::min(turnRate, wheelRate);
+				speed = std::min(speed, wheelRate * m_template->m_fastTurnRadius);
+			}
+		}
+	}
 	Real turn = std::clamp(angle, -turnRate, turnRate);
 	updateRetailTurnConditions(obj, angle);
 	if (m_template->m_appearance == LOCO_HORDE && distance > 20.0f && fabs(angle) > m_template->m_maxTurnWithoutReform)

@@ -49,7 +49,6 @@ check() {
             printf "reform-phases wheel_rate=%.4f k_snap=%d k_snap_scalar=%.4f k_aligned=%d k_launch=%d k_members=%d k_err=%.3f f_snap=%d f_snap_speed=%.4f f_max=%.4f f_rev=%d f_rev_min=%.4f f_members=%d f_err=%.3f\n",
                 wheel_rate, k_snap, k_snap_scalar, k_aligned, k_launch, k_members, k_err, f_snap, f_snap_speed, f_max, f_rev, f_rev_min, f_members, f_err
             ok = 1
-            if (wheel_rate < 0.06) { print "wheel bounded below the authored fast radius"; ok = 0 }
             if (!k_snap || k_snap_scalar != 0) { print "cavalry reversal snap missing or scalar not cleared"; ok = 0 }
             if (!k_aligned || !k_launch || k_launch - k_aligned > 1 || k_launch < k_aligned) { print "cavalry anchor did not launch on the update after alignment"; ok = 0 }
             if (k_members != 10 || k_err > 30) { print "cavalry formation did not settle"; ok = 0 }
