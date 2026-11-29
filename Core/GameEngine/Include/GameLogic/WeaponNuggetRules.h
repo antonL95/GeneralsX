@@ -150,4 +150,13 @@ inline bool rollHits(int rollFrom0To99, float hitPercentage)
 {
 	return static_cast<float>(rollFrom0To99) < hitPercentage;
 }
+
+constexpr float MODIFIER_NUGGET_MIN_SCAN_RADIUS = 1.0f;
+
+inline float modifierNuggetScanRadius(float radius, bool atObject)
+{
+	if (atObject)
+		return radius > 0.0f ? radius : 0.0f;
+	return radius > MODIFIER_NUGGET_MIN_SCAN_RADIUS ? radius : MODIFIER_NUGGET_MIN_SCAN_RADIUS;
+}
 }

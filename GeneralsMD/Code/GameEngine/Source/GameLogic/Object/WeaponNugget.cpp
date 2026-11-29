@@ -864,13 +864,14 @@ void WeaponTemplate::applyModifierNugget(const WeaponNugget& nugget, const Objec
 			std::fprintf(stderr, "TEST modifier nugget frame=%u weapon=%s list=%s victim=%u(%s)\n", TheGameLogic->getFrame(), m_name.str(),
 				nugget.m_attributeModifier.str(), static_cast<unsigned>(victim->getID()), victim->getTemplate()->getName().str());
 	};
-	if (nugget.m_radius <= 0.0f)
+	const Real radius = WeaponNuggetRules::modifierNuggetScanRadius(nugget.m_radius, primary != nullptr);
+	if (radius <= 0.0f)
 	{
 		if (primary)
 			affect(primary);
 		return;
 	}
-	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(pos, nugget.m_radius, FROM_BOUNDINGSPHERE_3D, nullptr, ITER_SORTED_BY_ID);
+	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(pos, radius, FROM_BOUNDINGSPHERE_3D, nullptr, ITER_SORTED_BY_ID);
 	MemoryPoolObjectHolder hold(iter);
 	for (Object* victim = iter->first(); victim; victim = iter->next())
 	{

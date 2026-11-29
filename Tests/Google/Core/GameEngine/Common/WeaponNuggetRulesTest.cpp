@@ -198,3 +198,13 @@ TEST(WeaponNuggetRulesTest, NoneWithMarketplaceNameMatchesOnlyTheMarketplace)
 	otherStructure.includedByName = false;
 	EXPECT_FALSE(WeaponNuggetRules::filterMatches(otherStructure));
 }
+
+TEST(WeaponNuggetRulesTest, ModifierNuggetScansAPositionalImpactAtLeastOneUnitWide)
+{
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(0.0f, false), 1.0f);
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(0.5f, false), 1.0f);
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(80.0f, false), 80.0f);
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(0.0f, true), 0.0f);
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(0.5f, true), 0.5f);
+	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(80.0f, true), 80.0f);
+}
