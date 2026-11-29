@@ -524,7 +524,10 @@ PathfindLayerEnum Pathfinder::addAuthoredRamp(Bridge* bridge)
 			m_layers[i].allocateCells(&m_extent);
 			m_layers[i].classifyCells();
 			if (m_isMapReady && !(TheGameState && TheGameState->isInLoadGame()))
+			{
+				rebuildRampGround(rampGroundCells(bridge));
 				m_zoneManager.setZoneUpdateFrame(TheGameLogic->getFrame());
+			}
 		}
 		return layer;
 	}
@@ -536,24 +539,14 @@ void Pathfinder::removeAuthoredRamp(Bridge* bridge)
 	const Int layer = bridge->getLayer();
 	if (layer <= LAYER_GROUND || layer >= LAYER_WALL)
 		return;
-	std::vector<ICoord2D> groundCells;
-	IRegion2D cells = {};
+	const IRegion2D cells = rampGroundCells(bridge);
 	if (m_map)
 	{
-		const Region2D* bounds = bridge->getBounds();
-		cells.lo.x = MAX(m_extent.lo.x, REAL_TO_INT_FLOOR(bounds->lo.x / PATHFIND_CELL_SIZE_F) - 1);
-		cells.hi.x = MIN(m_extent.hi.x, REAL_TO_INT_CEIL(bounds->hi.x / PATHFIND_CELL_SIZE_F) + 1);
-		cells.lo.y = MAX(m_extent.lo.y, REAL_TO_INT_FLOOR(bounds->lo.y / PATHFIND_CELL_SIZE_F) - 1);
-		cells.hi.y = MIN(m_extent.hi.y, REAL_TO_INT_CEIL(bounds->hi.y / PATHFIND_CELL_SIZE_F) + 1);
 		for (Int x = cells.lo.x; x <= cells.hi.x; ++x)
 			for (Int y = cells.lo.y; y <= cells.hi.y; ++y)
 			{
 				PathfindCell* cell = m_layers[layer].getCell(x, y);
-				if (!cell)
-					continue;
-				if (m_map[x][y].getType() == PathfindCell::CELL_BRIDGE_IMPASSABLE)
-					groundCells.push_back({x, y});
-				if (cell->getConnectLayer() == LAYER_INVALID)
+				if (!cell || cell->getConnectLayer() == LAYER_INVALID)
 					continue;
 				const Int target = cell->getConnectLayer();
 				PathfindCell* other = target == LAYER_GROUND ? &m_map[x][y] : m_layers[target].getCell(x, y);
@@ -562,16 +555,76 @@ void Pathfinder::removeAuthoredRamp(Bridge* bridge)
 			}
 	}
 	m_layers[layer].reset();
-	for (const ICoord2D& cell : groundCells)
-		m_map[cell.x][cell.y].setType(unlayeredGroundType(cell.x, cell.y));
-	if (!groundCells.empty())
-	{
-		for (Int other = LAYER_GROUND + 1; other <= LAYER_LAST; ++other)
-			if (!m_layers[other].isUnused())
-				m_layers[other].markGroundClearance(cells);
-	}
+	if (m_map)
+		rebuildRampGround(cells);
 	if (m_isMapReady && !(TheGameState && TheGameState->isInLoadGame()))
 		m_zoneManager.setZoneUpdateFrame(TheGameLogic->getFrame());
+}
+
+IRegion2D Pathfinder::rampGroundCells(const Bridge* bridge) const
+{
+	const Region2D* bounds = bridge->getBounds();
+	IRegion2D cells;
+	cells.lo.x = MAX(m_extent.lo.x, REAL_TO_INT_FLOOR(bounds->lo.x / PATHFIND_CELL_SIZE_F) - 1);
+	cells.hi.x = MIN(m_extent.hi.x, REAL_TO_INT_CEIL(bounds->hi.x / PATHFIND_CELL_SIZE_F) + 1);
+	cells.lo.y = MAX(m_extent.lo.y, REAL_TO_INT_FLOOR(bounds->lo.y / PATHFIND_CELL_SIZE_F) - 1);
+	cells.hi.y = MIN(m_extent.hi.y, REAL_TO_INT_CEIL(bounds->hi.y / PATHFIND_CELL_SIZE_F) + 1);
+	return cells;
+}
+
+Bool Pathfinder::footprintTouches(const Object* obj, const IRegion2D& cells) const
+{
+	std::vector<Region2D> areas;
+	std::vector<GeometryUpgrade::CollisionPart> parts;
+	if (GeometryUpgrade::collectCollisionParts(*obj, parts, TRUE))
+		for (const auto& part : parts)
+		{
+			Region2D bounds;
+			part.shape->get2DBounds(part.position, obj->getOrientation(), bounds);
+			areas.push_back(bounds);
+		}
+	Region2D bounds;
+	obj->getGeometryInfo().get2DBounds(*obj->getPosition(), obj->getOrientation(), bounds);
+	areas.push_back(bounds);
+	const auto* authored = RetailWallMesh::forObject(*obj);
+	if (authored && !authored->wall.empty())
+	{
+		Region2D wall = {authored->wall.front().asCoord2D(), authored->wall.front().asCoord2D()};
+		for (const auto& point : authored->wall)
+			wall.uniteWith(point.asCoord2D());
+		areas.push_back(wall);
+	}
+	for (const Region2D& area : areas)
+		if (REAL_TO_INT_FLOOR(area.hi.x / PATHFIND_CELL_SIZE_F) + 1 >= cells.lo.x &&
+			REAL_TO_INT_FLOOR(area.lo.x / PATHFIND_CELL_SIZE_F) - 1 <= cells.hi.x &&
+			REAL_TO_INT_FLOOR(area.hi.y / PATHFIND_CELL_SIZE_F) + 1 >= cells.lo.y &&
+			REAL_TO_INT_FLOOR(area.lo.y / PATHFIND_CELL_SIZE_F) - 1 <= cells.hi.y)
+			return TRUE;
+	return FALSE;
+}
+
+void Pathfinder::rebuildRampGround(const IRegion2D& cells)
+{
+	const Bool live = m_isMapReady && !(TheGameState && TheGameState->isInLoadGame());
+	std::vector<Object*> footprints;
+	if (live)
+		for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+			if (m_retailTrackedFootprints.contains(obj->getID()) && footprintTouches(obj, cells))
+				footprints.push_back(obj);
+	for (Object* obj : footprints)
+		classifyObjectFootprint(obj, FALSE, FALSE);
+	for (Int x = cells.lo.x; x <= cells.hi.x; ++x)
+		for (Int y = cells.lo.y; y <= cells.hi.y; ++y)
+		{
+			PathfindCell& cell = m_map[x][y];
+			if (cell.getType() == PathfindCell::CELL_BRIDGE_IMPASSABLE || cell.getType() == PathfindCell::CELL_CLEAR)
+				cell.setType(unlayeredGroundType(x, y));
+		}
+	for (Int other = LAYER_GROUND + 1; other <= LAYER_LAST; ++other)
+		if (!m_layers[other].isUnused())
+			m_layers[other].markGroundClearance(cells);
+	for (Object* obj : footprints)
+		classifyObjectFootprint(obj, TRUE, FALSE);
 }
 
 /**
@@ -820,6 +873,11 @@ void Pathfinder::classifyPinchedCells( const IRegion2D &cellBounds )
  */
 void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert )
 {
+	classifyObjectFootprint(obj, insert, TRUE);
+}
+
+void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateWalls )
+{
 	if (m_map == nullptr)
 		return;
 	const Bool retail = RetailFileLayers::enabled();
@@ -831,7 +889,7 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert )
 		if (castle && castle->isUnpacked())
 			return;
 	}
-	if (retail && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
+	if (updateWalls && retail && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
 	{
 		if (insert)
 			addWallPiece(obj);
@@ -915,7 +973,7 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert )
 #endif
 
 		removeUnitFromPathfindMap(obj);
-		if (obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)) {
+		if (updateWalls && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)) {
 			const Bool checkFalling = retail
 				? !obj->isDestroyed() && obj->isEffectivelyDead() && !isInactiveAuthoredWall(obj) && !(TheGameState && TheGameState->isInLoadGame())
 				: !m_layers[LAYER_WALL].isUnused();

@@ -355,6 +355,10 @@ protected:
 	void classifyObjectFootprint( Object *obj, Bool insert );	/** Classify the cells under the given object
 																																If 'insert' is true, object is being added
 																																If 'insert' is false, object is being removed */
+	void classifyObjectFootprint( Object *obj, Bool insert, Bool updateWalls );
+	void rebuildRampGround( const IRegion2D& cells );
+	IRegion2D rampGroundCells( const Bridge* bridge ) const;
+	Bool footprintTouches( const Object* obj, const IRegion2D& cells ) const;
 	void classifyPinchedCells( const IRegion2D &cellBounds );
 	void internal_classifyObjectFootprint( Object *obj, Bool insert );	/** Classify the cells under the given object
 																																If 'insert' is true, object is being added
