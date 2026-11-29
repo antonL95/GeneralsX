@@ -822,6 +822,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 	{
 		if (event->isPositionalAudio()) {
 			audio->m_type = PAT_3DSample;
+			ma_sound_set_attenuation_model(sound, ma_attenuation_model_linear);
 			if (event->getAudioEventInfo()->m_type & ST_GLOBAL) {
 				ma_sound_set_min_distance(sound, TheAudio->getAudioSettings()->m_globalMinRange);
 				ma_sound_set_max_distance(sound, TheAudio->getAudioSettings()->m_globalMaxRange);
@@ -1107,7 +1108,14 @@ void MiniAudioManager::freeAllMiniAudioHandles(void)
 void MiniAudioManager::adjustPlayingVolume(PlayingAudio *audio)
 {
 	if (!audio || !audio->m_audioEventRTS || !audio->m_sound) return;
-	ma_sound_set_volume(audio->m_sound, getEffectiveVolume(audio->m_audioEventRTS.Peek()));
+	if (audio->m_type == PAT_3DSample)
+	{
+		const RetailPositionalGain::Split gain = getPositionalGain(audio->m_audioEventRTS.Peek());
+		ma_sound_set_volume(audio->m_sound, gain.volume);
+		ma_sound_set_min_gain(audio->m_sound, gain.minGain);
+	}
+	else
+		ma_sound_set_volume(audio->m_sound, getEffectiveVolume(audio->m_audioEventRTS.Peek()));
 	adjustReverbSends(audio);
 }
 
@@ -2081,6 +2089,20 @@ Real MiniAudioManager::getEffectiveVolume(AudioEventRTS *event) const
 	if (event->isPositionalAudio())
 		routed *= getOffscreenZoomGain(info, event->getCurrentPosition());
 	return routed;
+}
+
+RetailPositionalGain::Split MiniAudioManager::getPositionalGain(AudioEventRTS *event) const
+{
+	const Real volume = getEffectiveVolume(event);
+	const AudioEventInfo *info = event ? event->getAudioEventInfo() : nullptr;
+	if (!info || m_muteReasonBits)
+		return { volume, 0.0f };
+	const Int slider = info->getSubmixSlider();
+	Real floor = info->m_minVolume * event->getVolumeShift() * getSliderVolume(event, slider) *
+		getOffscreenZoomGain(info->m_zoomedInOffscreenMinVolume, event->getCurrentPosition());
+	if (info->m_sliderMultipliers.empty())
+		floor *= getSliderDucking(slider);
+	return RetailPositionalGain::split(volume, floor);
 }
 
 Real MiniAudioManager::getSliderVolume(AudioEventRTS *event, Int slider) const

@@ -28,6 +28,7 @@
 #include "Common/AudioEventInfo.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
+#include "Common/RetailPositionalGain.h"
 #include <miniaudio.h>
 
 enum { MAXPROVIDERS = 64 };
@@ -196,6 +197,7 @@ protected:
 	const Coord3D *getCurrentPositionFromEvent(AudioEventRTS *event);
 	Bool isOnScreen(const Coord3D *pos) const;
 	Real getEffectiveVolume(AudioEventRTS *event) const;
+	RetailPositionalGain::Split getPositionalGain(AudioEventRTS *event) const;
 	Real getSliderVolume(AudioEventRTS *event, Int slider) const;
 	Real getSliderDucking(Int slider) const;
 	Real m_sliderDucking[ASS_COUNT] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};

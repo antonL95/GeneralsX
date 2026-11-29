@@ -330,6 +330,7 @@ class AudioManager : public SubsystemInterface
 		Real getZoomVolume() const { return m_zoomVolume; }
 		Real getOffscreenZoomAmount() const { return m_offscreenZoomAmount; }
 		Real getOffscreenZoomGain(const AudioEventInfo* info, const Coord3D* position) const;
+		Real getOffscreenZoomGain(Real zoomedInPercent, const Coord3D* position) const;
 	protected:
 
 		// Is the currently selected provider actually HW accelerated?

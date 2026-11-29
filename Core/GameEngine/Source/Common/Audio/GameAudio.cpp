@@ -542,8 +542,13 @@ void AudioManager::update()
 
 Real AudioManager::getOffscreenZoomGain(const AudioEventInfo* info, const Coord3D* position) const
 {
-	if (!info || !position || !TheTacticalView || !m_viewFootprintValid || m_offscreenZoomAmount <= 0.0f
-		|| info->m_zoomedInOffscreenVolume == 1.0f)
+	return info ? getOffscreenZoomGain(info->m_zoomedInOffscreenVolume, position) : 1.0f;
+}
+
+Real AudioManager::getOffscreenZoomGain(Real zoomedInPercent, const Coord3D* position) const
+{
+	if (!position || !TheTacticalView || !m_viewFootprintValid || m_offscreenZoomAmount <= 0.0f
+		|| zoomedInPercent == 1.0f)
 		return 1.0f;
 	ICoord2D screen;
 	if (TheTacticalView->worldToScreen(position, &screen))
@@ -564,7 +569,7 @@ Real AudioManager::getOffscreenZoomGain(const AudioEventInfo* info, const Coord3
 	}
 	const Real fade = m_audioSettings->m_zoomFadeDistanceForMaxEffect;
 	const Real fraction = distanceSq < fade * fade ? WWMath::Sqrt(distanceSq) / fade : 1.0f;
-	return 1.0f - fraction * m_offscreenZoomAmount * (1.0f - info->m_zoomedInOffscreenVolume);
+	return 1.0f - fraction * m_offscreenZoomAmount * (1.0f - zoomedInPercent);
 }
 
 //-------------------------------------------------------------------------------------------------

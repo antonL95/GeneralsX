@@ -128,7 +128,7 @@ public:
 
 	Real m_volume;						// Desired volume of this audio
 	Real m_volumeShift;				// Desired volume shift of the audio
-	Real m_minVolume;					// Clamped minimum value, useful when muting sound effects
+	Real m_minVolume = 0.0f;
 	Real m_playFraction = 1.0f;
 	Real m_pitchShiftMin;			// minimum pitch shift value
 	Real m_pitchShiftMax;			// maximum pitch shift value
