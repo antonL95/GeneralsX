@@ -829,7 +829,13 @@ void AIStateMachine::xfer( Xfer *xfer )
 	{
 		RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
 			{ "temp-state-locked", [this](Xfer* block) { block->xferBool(&m_temporaryStateLocked); },
-				[this] { m_temporaryStateLocked = FALSE; } }
+				[this] { m_temporaryStateLocked = FALSE; } },
+			{ "temp-state-primary-goal", [this](Xfer* block) {
+					block->xferBool(&m_primaryGoalSaved);
+					block->xferObjectID(&m_primaryGoalObjectID);
+					block->xferCoord3D(&m_primaryGoalPosition);
+				},
+				[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } }
 		});
 	}
 }
@@ -918,6 +924,7 @@ StateReturnType AIStateMachine::updateStateMachine()
 			temporaryState->onExit(EXIT_NORMAL);
 			m_temporaryState = nullptr;
 			m_temporaryStateLocked = FALSE;
+			restorePrimaryGoal();
 			if (RetailFileLayers::enabled() && temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
 				getCurrentStateID() == AI_MOVE_TO)
 			{
@@ -1010,6 +1017,48 @@ StateReturnType AIStateMachine::setTemporaryState( StateID newStateID, Int frame
 	return STATE_FAILURE;
 }
 
+void AIStateMachine::savePrimaryGoal()
+{
+	if (m_primaryGoalSaved)
+		return;
+	const Object* goal = getGoalObject();
+	m_primaryGoalObjectID = goal ? goal->getID() : INVALID_ID;
+	m_primaryGoalPosition = *getGoalPosition();
+	m_primaryGoalSaved = TRUE;
+}
+
+StateReturnType AIStateMachine::setTemporaryStateOverPrimary( StateID newStateID, Int frameLimitCoount )
+{
+	savePrimaryGoal();
+	const StateReturnType ret = setTemporaryState(newStateID, frameLimitCoount);
+	if (!m_temporaryState)
+		restorePrimaryGoal();
+	return ret;
+}
+
+void AIStateMachine::endTemporaryState()
+{
+	if (!m_primaryGoalSaved)
+		return;
+	if (m_temporaryState)
+	{
+		m_temporaryState->onExit(EXIT_RESET);
+		m_temporaryState = nullptr;
+		m_temporaryStateLocked = FALSE;
+	}
+	restorePrimaryGoal();
+}
+
+void AIStateMachine::restorePrimaryGoal()
+{
+	if (!m_primaryGoalSaved)
+		return;
+	m_primaryGoalSaved = FALSE;
+	setGoalObject(TheGameLogic->findObjectByID(m_primaryGoalObjectID));
+	setGoalPosition(&m_primaryGoalPosition);
+	m_primaryGoalObjectID = INVALID_ID;
+}
+
 //----------------------------------------------------------------------------------------------------------
 /**
  * Add a point to a simple path
@@ -1073,6 +1122,7 @@ void AIStateMachine::clear()
 		m_temporaryState->onExit(EXIT_RESET);
 		m_temporaryState = nullptr;
 		m_temporaryStateLocked = FALSE;
+		m_primaryGoalSaved = FALSE;
 	}
 #endif
 
@@ -1097,6 +1147,8 @@ StateReturnType AIStateMachine::resetToDefaultState()
 StateReturnType AIStateMachine::setState(StateID newStateID)
 {
 	StateID oldID = getCurrentStateID();
+	if (oldID != newStateID)
+		m_primaryGoalSaved = FALSE;
 	StateReturnType tmp = StateMachine::setState(newStateID);
 
 	AIUpdateInterface* ai = getOwner()->getAI();

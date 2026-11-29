@@ -160,6 +160,9 @@ public:
 
 	StateReturnType setTemporaryState( StateID newStateID, Int frameLimitCoount, Bool lockAcrossClear = FALSE );
 	StateID getTemporaryState() const {return m_temporaryState?m_temporaryState->getID():INVALID_STATE_ID;}
+	void savePrimaryGoal();
+	StateReturnType setTemporaryStateOverPrimary( StateID newStateID, Int frameLimitCoount );
+	void endTemporaryState();
 
 public:	// overrides.
 	virtual StateReturnType updateStateMachine() override;				///< run one step of the machine
@@ -183,6 +186,11 @@ private:
 	State									*m_temporaryState;
 	UnsignedInt						m_temporaryStateFramEnd;
 	Bool									m_temporaryStateLocked;
+	Bool									m_primaryGoalSaved = FALSE;
+	ObjectID							m_primaryGoalObjectID = INVALID_ID;
+	Coord3D								m_primaryGoalPosition = {};
+
+	void restorePrimaryGoal();
 };
 
 

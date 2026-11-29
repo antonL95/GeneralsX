@@ -6346,6 +6346,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_emotionFearAction = FALSE;
 		} },
+		{ "scripted-fear-quick-recovery", [this](Xfer* x) {
+			x->xferBool(&m_scriptedFearQuickRecovery);
+		}, [this] {
+			m_scriptedFearQuickRecovery = FALSE;
+		} },
 		{ "goal-path-index", [this](Xfer* x) {
 			x->xferInt(&m_nextGoalPathIndex);
 		}, [this] {
@@ -6434,10 +6439,11 @@ void AIUpdateInterface::finishFearMovement()
 {
 	const Bool emotionOwned = std::exchange(m_emotionFearAction, FALSE);
 	m_fearUntil = 0;
+	m_scriptedFearQuickRecovery = FALSE;
 	if (emotionOwned)
 	{
-		if (!isIdle() && !getObject()->isEffectivelyDead())
-			idleSelf(CMD_FROM_SCRIPT);
+		if (!getObject()->isEffectivelyDead())
+			getStateMachine()->endTemporaryState();
 		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(getObject())))
 			horde->endBacking();
 	}
@@ -6471,13 +6477,14 @@ void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt durat
 	if (m_fearUntil)
 		finishFearMovement();
 
-	idleSelf(CMD_FROM_SCRIPT);
 	m_preFearLocomotorSet = m_curLocomotorSet;
 	m_emotionFearAction = TRUE;
 	m_fearUntil = TheGameLogic->getFrame() + duration;
 	self->clearModelConditionState(MODELCONDITION_ENGAGED);
+	getStateMachine()->savePrimaryGoal();
 	if (cower)
 	{
+		getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(duration));
 		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
 			horde->beginBacking(&source, uncontrollable);
 		else
@@ -6491,7 +6498,7 @@ void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt durat
 	else
 	{
 		getStateMachine()->setGoalObject(TheGameLogic->findObjectByID(source.getID()));
-		getStateMachine()->setState(AI_MOVE_AWAY_FROM_REPULSORS);
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_AWAY_FROM_REPULSORS, static_cast<Int>(duration));
 	}
 	wakeUpNow();
 }
@@ -6511,7 +6518,9 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 		const auto* data = getAIUpdateModuleData();
 		const UnsignedInt low = data->m_minCowerTime;
 		const UnsignedInt high = data->m_maxCowerTime;
-		if (low && high > low)
+		if (m_scriptedFearQuickRecovery)
+			duration = low / 4;
+		else if (low && high > low)
 			duration = GameLogicRandomValue(low, high);
 		else if (low || high)
 			duration = std::max(low, high);
@@ -6562,7 +6571,14 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 	const Real travel = std::max(12.0f, getCurLocomotorSpeed() * duration);
 	goal.x += dx * travel;
 	goal.y += dy * travel;
-	aiMoveToPositionEvenIfSleeping(&goal, CMD_FROM_SCRIPT);
+	if (retail && !HordeContain::get(self))
+	{
+		getStateMachine()->savePrimaryGoal();
+		setGoalPositionClipped(&goal, CMD_FROM_SCRIPT);
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO, static_cast<Int>(duration));
+	}
+	else
+		aiMoveToPositionEvenIfSleeping(&goal, CMD_FROM_SCRIPT);
 	beginFear();
 	return TRUE;
 }

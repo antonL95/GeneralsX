@@ -263,4 +263,5 @@
 3 physics-rest-kill
 3 melee-contact-relay
 1 ramp-removal-cells
+5 fear-recovery
 5 capture-captor

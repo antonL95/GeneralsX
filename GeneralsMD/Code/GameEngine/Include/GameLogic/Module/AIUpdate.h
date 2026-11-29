@@ -357,6 +357,7 @@ public:
 
 	virtual const AsciiString& getRetailLuaEventList() const { return getAIUpdateModuleData()->m_luaEventsList; }
 	void setLuaForbidPlayerCommands(Bool forbidden) { m_luaForbidPlayerCommands = forbidden ? SCRIPT_FORBID : SCRIPT_ALLOW; }
+	void setScriptedFearQuickRecovery(Bool quick) { m_scriptedFearQuickRecovery = quick; }
 	void queueLuaAllegiance(const Team& team);
 	UnsignedInt getLuaPendingTeam() const { return m_luaPendingTeam; }
 	Bool areTurretsLinked() const { return getAIUpdateModuleData()->m_turretsLinked; }
@@ -718,6 +719,7 @@ protected:
 public:
 
 	StateID getCurrentStateID() const { return getStateMachine()->getCurrentStateID(); }	///< return the id of the current state of the machine
+	StateID getTemporaryStateID() const { return getStateMachine()->getTemporaryState(); }
 	void setRetailSpawnBusyTime(UnsignedInt frames);
 	void setRetailThrownStuckTime(UnsignedInt frames);
 /// @ todo -- srj sez: JBA NUKE THIS CODE, IT IS EVIL
@@ -908,6 +910,7 @@ private:
 	Bool m_rampageWeaponPrimed = FALSE;
 	enum ScriptCommandPolicy { SCRIPT_USES_INI, SCRIPT_ALLOW, SCRIPT_FORBID };
 	Int m_luaForbidPlayerCommands = SCRIPT_USES_INI;
+	Bool m_scriptedFearQuickRecovery = FALSE;
 	UnsignedInt m_luaPendingTeam = 0;
 	Bool				m_isBlocked;
 	Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
