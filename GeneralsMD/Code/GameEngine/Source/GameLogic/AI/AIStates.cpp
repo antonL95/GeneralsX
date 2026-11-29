@@ -835,7 +835,9 @@ void AIStateMachine::xfer( Xfer *xfer )
 					block->xferObjectID(&m_primaryGoalObjectID);
 					block->xferCoord3D(&m_primaryGoalPosition);
 				},
-				[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } }
+				[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } },
+			{ "temp-state-held", [this](Xfer* block) { block->xferUnsignedInt(&m_temporaryStateHeldUntil); },
+				[this] { m_temporaryStateHeldUntil = 0; } }
 		});
 	}
 }
@@ -924,6 +926,7 @@ StateReturnType AIStateMachine::updateStateMachine()
 			temporaryState->onExit(EXIT_NORMAL);
 			m_temporaryState = nullptr;
 			m_temporaryStateLocked = FALSE;
+			m_temporaryStateHeldUntil = 0;
 			resumePrimaryAfter(temporaryState->getID());
 			if (RetailFileLayers::enabled() && temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
 				getCurrentStateID() == AI_MOVE_TO)
@@ -997,6 +1000,7 @@ StateReturnType AIStateMachine::setTemporaryState( StateID newStateID, Int frame
 		m_temporaryState = nullptr;
 	}
 	m_temporaryStateLocked = FALSE;
+	m_temporaryStateHeldUntil = 0;
 	if (newState) {
 		m_temporaryState = newState;
 		StateReturnType ret = m_temporaryState->onEnter();
@@ -1027,13 +1031,21 @@ void AIStateMachine::savePrimaryGoal()
 	m_primaryGoalSaved = TRUE;
 }
 
-StateReturnType AIStateMachine::setTemporaryStateOverPrimary( StateID newStateID, Int frameLimitCoount )
+StateReturnType AIStateMachine::setTemporaryStateOverPrimary( StateID newStateID, Int frameLimitCoount, UnsignedInt heldFrames )
 {
 	savePrimaryGoal();
 	const StateReturnType ret = setTemporaryState(newStateID, frameLimitCoount);
 	if (!m_temporaryState)
 		restorePrimaryGoal();
+	else if (heldFrames)
+		m_temporaryStateHeldUntil = TheGameLogic->getFrame() + heldFrames;
 	return ret;
+}
+
+Bool AIStateMachine::isTemporaryStateHeld() const
+{
+	return m_temporaryState && TheGameLogic->getFrame() < m_temporaryStateHeldUntil &&
+		!getOwner()->isEffectivelyDead();
 }
 
 void AIStateMachine::endTemporaryState()
@@ -1047,6 +1059,7 @@ void AIStateMachine::endTemporaryState()
 		m_temporaryState = nullptr;
 		m_temporaryStateLocked = FALSE;
 	}
+	m_temporaryStateHeldUntil = 0;
 	resumePrimaryAfter(finished);
 }
 
@@ -1119,6 +1132,8 @@ const Waypoint *AIStateMachine::getGoalWaypoint()
 //----------------------------------------------------------------------------------------------------------
 void AIStateMachine::clear()
 {
+	if (isTemporaryStateHeld())
+		return;
 	StateMachine::clear();
 	m_goalPath.clear();
 	m_goalWaypoint = nullptr;
@@ -1131,6 +1146,7 @@ void AIStateMachine::clear()
 		m_temporaryState->onExit(EXIT_RESET);
 		m_temporaryState = nullptr;
 		m_temporaryStateLocked = FALSE;
+		m_temporaryStateHeldUntil = 0;
 		m_primaryGoalSaved = FALSE;
 	}
 #endif
@@ -1143,6 +1159,8 @@ void AIStateMachine::clear()
 //----------------------------------------------------------------------------------------------------------
 StateReturnType AIStateMachine::resetToDefaultState()
 {
+	if (isTemporaryStateHeld())
+		return STATE_CONTINUE;
 	StateReturnType tmp = StateMachine::resetToDefaultState();
 
 	AIUpdateInterface* ai = getOwner()->getAI();
@@ -1155,6 +1173,8 @@ StateReturnType AIStateMachine::resetToDefaultState()
 //----------------------------------------------------------------------------------------------------------
 StateReturnType AIStateMachine::setState(StateID newStateID)
 {
+	if (isTemporaryStateHeld())
+		return STATE_CONTINUE;
 	StateID oldID = getCurrentStateID();
 	if (oldID != newStateID)
 		m_primaryGoalSaved = FALSE;
@@ -2453,6 +2473,7 @@ StateReturnType AIMoveAwayFromRepulsorsState::update()
 	}
 	const auto result = AIInternalMoveToState::update();
 	if ((result == STATE_SUCCESS || result == STATE_FAILURE) &&
+		static_cast<AIStateMachine*>(getMachine())->getTemporaryState() != getID() &&
 		getMachineOwner()->getAI()->getRetailFearDeadline() > TheGameLogic->getFrame())
 	{
 		getMachine()->setState(AI_IDLE);

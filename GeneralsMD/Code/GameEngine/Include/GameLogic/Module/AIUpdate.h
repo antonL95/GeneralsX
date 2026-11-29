@@ -358,7 +358,8 @@ public:
 
 	virtual const AsciiString& getRetailLuaEventList() const { return getAIUpdateModuleData()->m_luaEventsList; }
 	void setLuaForbidPlayerCommands(Bool forbidden) { m_luaForbidPlayerCommands = forbidden ? SCRIPT_FORBID : SCRIPT_ALLOW; }
-	void setScriptedFearQuickRecovery(Bool quick) { m_scriptedFearQuickRecovery = quick; }
+	void requestScriptedFearOfObject(Bool quick) { m_scriptedFearQuickRecovery = quick; m_scriptedFearRequested = TRUE; }
+	void clearScriptedFearRequest() { m_scriptedFearRequested = FALSE; }
 	void queueLuaAllegiance(const Team& team);
 	UnsignedInt getLuaPendingTeam() const { return m_luaPendingTeam; }
 	void checkLuaModelConditions();
@@ -526,9 +527,11 @@ public:
 	void holdForWeaponUntil(UnsignedInt frame);
 	Bool fleeFromFear(const Object* source, UnsignedInt duration, ModelConditionFlagType condition, Real durationScale = 1.0f,
 		Bool backAway = TRUE);
-	void startEmotionFear(const Object& source, UnsignedInt duration, Bool cower, Bool uncontrollable);
+	void startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, Bool cower, Bool uncontrollable);
 	void endEmotionFear();
+	void beginFearArrivalWait();
 	UnsignedInt getRetailFearDeadline() const { return m_fearUntil; }
+	UnsignedInt getRetailFearArrivalWait() const { return m_fearArrivalWait; }
 	UnsignedInt getRetailBurningDeathDuration() const { return getAIUpdateModuleData()->m_burningDeathTime; }
 	Bool enterRetailBurningDeath();
 	void finishRetailBurningDeath();
@@ -725,6 +728,7 @@ public:
 
 	StateID getCurrentStateID() const { return getStateMachine()->getCurrentStateID(); }	///< return the id of the current state of the machine
 	StateID getTemporaryStateID() const { return getStateMachine()->getTemporaryState(); }
+	Bool isTemporaryStateHeld() const { return getStateMachine()->isTemporaryStateHeld(); }
 	void setRetailSpawnBusyTime(UnsignedInt frames);
 	void setRetailThrownStuckTime(UnsignedInt frames);
 /// @ todo -- srj sez: JBA NUKE THIS CODE, IT IS EVIL
@@ -917,6 +921,8 @@ private:
 	enum ScriptCommandPolicy { SCRIPT_USES_INI, SCRIPT_ALLOW, SCRIPT_FORBID };
 	Int m_luaForbidPlayerCommands = SCRIPT_USES_INI;
 	Bool m_scriptedFearQuickRecovery = FALSE;
+	Bool m_scriptedFearRequested = FALSE;
+	UnsignedInt m_fearArrivalWait = 0;
 	UnsignedInt m_luaPendingTeam = 0;
 	ModelConditionFlags m_luaConditionSnapshot;
 	Bool m_luaConditionSnapshotLoaded = TRUE;

@@ -1422,6 +1422,8 @@ UpdateSleepTime AIUpdateInterface::update()
 	if (m_fearUntil || m_crushWarningUntil)
 	{
 		const UnsignedInt now = TheGameLogic->getFrame();
+		if (m_fearArrivalWait && getStateMachine()->getTemporaryState() != AI_MOVE_TO)
+			beginFearArrivalWait();
 		if (m_fearUntil && now >= m_fearUntil)
 			finishFearMovement();
 		if (m_crushWarningUntil && now >= m_crushWarningUntil)
@@ -6379,6 +6381,13 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_scriptedFearQuickRecovery = FALSE;
 		} },
+		{ "fear-arrival-wait", [this](Xfer* x) {
+			x->xferBool(&m_scriptedFearRequested);
+			x->xferUnsignedInt(&m_fearArrivalWait);
+		}, [this] {
+			m_scriptedFearRequested = FALSE;
+			m_fearArrivalWait = 0;
+		} },
 		{ "goal-path-index", [this](Xfer* x) {
 			x->xferInt(&m_nextGoalPathIndex);
 		}, [this] {
@@ -6474,6 +6483,7 @@ void AIUpdateInterface::finishFearMovement()
 	const Bool emotionOwned = std::exchange(m_emotionFearAction, FALSE);
 	m_fearUntil = 0;
 	m_scriptedFearQuickRecovery = FALSE;
+	m_fearArrivalWait = 0;
 	if (emotionOwned)
 	{
 		if (!getObject()->isEffectivelyDead())
@@ -6481,7 +6491,8 @@ void AIUpdateInterface::finishFearMovement()
 		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(getObject())))
 			horde->endBacking();
 	}
-	if (m_curLocomotorSet == LOCOMOTORSET_SCARED || (emotionOwned && m_curLocomotorSet == LOCOMOTORSET_PANIC))
+	if (m_curLocomotorSet == LOCOMOTORSET_SCARED || (m_curLocomotorSet == LOCOMOTORSET_PANIC &&
+		(emotionOwned || m_preFearLocomotorSet != LOCOMOTORSET_INVALID)))
 	{
 		const auto previous = m_preFearLocomotorSet;
 		if (previous == LOCOMOTORSET_INVALID || previous == LOCOMOTORSET_NORMAL_UPGRADED ||
@@ -6503,7 +6514,7 @@ void AIUpdateInterface::endEmotionFear()
 		finishFearMovement();
 }
 
-void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt duration, Bool cower, Bool uncontrollable)
+void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, Bool cower, Bool uncontrollable)
 {
 	Object* self = getObject();
 	if (!duration || self->isEffectivelyDead() || !self->isMobile())
@@ -6518,7 +6529,7 @@ void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt durat
 	getStateMachine()->savePrimaryGoal();
 	if (cower)
 	{
-		getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(duration));
+		getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(duration), lock);
 		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
 			horde->beginBacking(&source, uncontrollable);
 		else
@@ -6532,7 +6543,7 @@ void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt durat
 	else
 	{
 		getStateMachine()->setGoalObject(TheGameLogic->findObjectByID(source.getID()));
-		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_AWAY_FROM_REPULSORS, static_cast<Int>(duration));
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_AWAY_FROM_REPULSORS, static_cast<Int>(duration), lock);
 	}
 	wakeUpNow();
 }
@@ -6586,6 +6597,17 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 		}
 	}
 
+	if (retail && HordeContain::get(self))
+	{
+		beginFear();
+		getStateMachine()->savePrimaryGoal();
+		getStateMachine()->setGoalObject(TheGameLogic->findObjectByID(source->getID()));
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_AWAY_FROM_REPULSORS, static_cast<Int>(duration));
+		if (m_curLocomotorSet == LOCOMOTORSET_PANIC)
+			m_preFearLocomotorSet = previous;
+		return TRUE;
+	}
+
 	Coord3D goal = *self->getPosition();
 	Real dx = goal.x - source->getPosition()->x;
 	Real dy = goal.y - source->getPosition()->y;
@@ -6602,19 +6624,35 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 	}
 	if (retail)
 		chooseLocomotorSet(LOCOMOTORSET_SCARED);
-	const Real travel = std::max(12.0f, getCurLocomotorSpeed() * duration);
+	constexpr Real scriptedFearDistance = 20.0f;
+	constexpr UnsignedInt scriptedFearFlightLimit = 60 * LOGICFRAMES_PER_SECOND;
+	const Bool waitOnArrival = retail && std::exchange(m_scriptedFearRequested, FALSE);
+	const Real travel = waitOnArrival ? scriptedFearDistance : std::max(12.0f, getCurLocomotorSpeed() * duration);
 	goal.x += dx * travel;
 	goal.y += dy * travel;
-	if (retail && !HordeContain::get(self))
+	if (retail)
 	{
 		getStateMachine()->savePrimaryGoal();
 		setGoalPositionClipped(&goal, CMD_FROM_SCRIPT);
-		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO, static_cast<Int>(duration));
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO,
+			static_cast<Int>(waitOnArrival ? scriptedFearFlightLimit : duration));
 	}
 	else
 		aiMoveToPositionEvenIfSleeping(&goal, CMD_FROM_SCRIPT);
 	beginFear();
+	if (waitOnArrival)
+	{
+		m_fearArrivalWait = duration;
+		m_fearUntil = now + scriptedFearFlightLimit + duration;
+	}
 	return TRUE;
+}
+
+void AIUpdateInterface::beginFearArrivalWait()
+{
+	const UnsignedInt wait = std::exchange(m_fearArrivalWait, 0u);
+	m_fearUntil = TheGameLogic->getFrame() + wait;
+	getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(wait));
 }
 
 void AIUpdateInterface::braceForCrush(UnsignedInt deadline)

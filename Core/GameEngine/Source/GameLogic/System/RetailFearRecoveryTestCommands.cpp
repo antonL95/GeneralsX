@@ -69,10 +69,24 @@ void logRecovery(const RetailTestCommands::Context& ctx)
 	const Coord3D* goal = ai->getGoalPosition();
 	const UnsignedInt deadline = ai->getRetailFearDeadline();
 	std::fprintf(stderr,
-		"TEST fear recovery frame=%u unit=%s:%d state=%d temp=%d fear=%u x=%.3f y=%.3f goalx=%.3f goaly=%.3f\n",
+		"TEST fear recovery frame=%u unit=%s:%d state=%d temp=%d fear=%u wait=%u x=%.3f y=%.3f goalx=%.3f goaly=%.3f\n",
 		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, static_cast<int>(ai->getCurrentStateID()),
 		static_cast<int>(ai->getTemporaryStateID()), deadline > ctx.frame ? deadline - ctx.frame : 0,
-		position.x, position.y, goal->x, goal->y);
+		ai->getRetailFearArrivalWait(), position.x, position.y, goal->x, goal->y);
+}
+
+void probeLock(const RetailTestCommands::Context& ctx)
+{
+	Object* object = ctx.requireObject(true);
+	auto* ai = object ? object->getAI() : nullptr;
+	if (!ai)
+		return;
+	const Bool held = ai->isTemporaryStateHeld();
+	const int before = static_cast<int>(ai->getTemporaryStateID());
+	ai->joinTeam();
+	std::fprintf(stderr, "TEST fear lock frame=%u unit=%s:%d held=%d before=%d after=%d afraid=%d\n",
+		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, held, before,
+		static_cast<int>(ai->getTemporaryStateID()), object->getLogicModelConditions().test(MODELCONDITION_EMOTION_AFRAID));
 }
 }
 #endif
@@ -84,6 +98,7 @@ void registerRetailFearRecoveryTestCommands()
 #if !RTS_GENERALS
 	registerAction("fear-flag-enter", enterFear);
 	registerAction("fear-recovery-state", logRecovery);
+	registerAction("fear-lock-probe", probeLock);
 #endif
 }
 }

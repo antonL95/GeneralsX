@@ -329,9 +329,12 @@ int enterFearOfObjectState(lua_State* state)
 	const Object* source = getObject(state, 2);
 	if (!object || !source)
 		return 0;
-	if (auto* ai = object->getAI())
-		ai->setScriptedFearQuickRecovery(lua_toboolean(state, 3));
+	auto* ai = object->getAI();
+	if (ai)
+		ai->requestScriptedFearOfObject(lua_toboolean(state, 3));
 	EmotionTrackerUpdate::signalWeaponEmotion(object, EMOTION_FEAR, source, 0);
+	if (ai)
+		ai->clearScriptedFearRequest();
 	return 0;
 }
 
