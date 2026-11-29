@@ -70,6 +70,7 @@ public:	 // AISkirmish specific methods.
 	};
 	static RetailThreatAdmission evaluateRetailThreatAdmission(const Player& player, const Object& target,
 		const std::vector<const Object*>& team);
+	Real probeRetailThreatScan(const Coord3D& point, UnsignedInt frame);
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius) override; ///< Calculates best pos for weapon given radius.
 
 public:	// AIPlayer interface methods.
@@ -153,8 +154,21 @@ protected:
 		UnsignedInt owner = 0;
 		UnsignedInt selectedFrame = 0;
 		Bool retiring = FALSE;
+		Real selectedThreat = 0.0f;
 	};
 	std::vector<RetailTacticalTarget> m_retailTargets;
+	struct RetailThreatScan
+	{
+		Coord3D point{};
+		Real radius = 0.0f;
+		Bool scanned = FALSE;
+		UnsignedInt frame = 0;
+		Real total = 0.0f;
+		std::vector<Real> categories;
+	};
+	RetailThreatScan m_retailThreatScan;
+	void pointRetailThreatScan(const Coord3D& point, UnsignedInt frame);
+	void refreshRetailThreatScan(UnsignedInt frame);
 	struct RetailWallPlan
 	{
 		ObjectID defendedStructure = INVALID_ID;

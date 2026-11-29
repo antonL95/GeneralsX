@@ -41,6 +41,7 @@
 #include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/RetailSaveBlocks.h"
+#include "Common/RotwkDuration.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingSort.h"
@@ -609,17 +610,16 @@ Real weighRetailTeamMember(RetailBattleSite& record, Int kind, Real threat)
 	return threat;
 }
 
-AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const Player& player, const Object& target,
-	const std::vector<const Object*>& team)
+AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const Player& player, RetailBattleSite record,
+	Real selectedThreat, const std::vector<const Object*>& team)
 {
 	AISkirmishPlayer::RetailThreatAdmission result;
-	RetailBattleSite record = scanRetailTargetThreat(player, *target.getPosition(), retailTuning.defaultTargetThreatRadius);
 	const std::vector<RetailBattleSite> sites = collectRetailBattleSites(player);
 	const RetailBattleSite* largest = nullptr;
 	for (const RetailBattleSite& site : sites)
 		if (site.total > (largest ? largest->total : 0.0f))
 			largest = &site;
-	if (largest && largest->total > record.total)
+	if (largest && largest->total > selectedThreat)
 	{
 		record = *largest;
 		result.battleSite = TRUE;
@@ -2534,10 +2534,36 @@ const Player* AISkirmishPlayer::retailTargetBiasEnemy(Player* attackerOwner)
 	return attackerOwner && attackerOwner->isSkirmishAIPlayer() ? retailStrategicEnemy(*attackerOwner) : nullptr;
 }
 
+void AISkirmishPlayer::pointRetailThreatScan(const Coord3D& point, UnsignedInt frame)
+{
+	m_retailThreatScan.point = point;
+	m_retailThreatScan.radius = retailTuning.defaultTargetThreatRadius;
+	refreshRetailThreatScan(frame);
+}
+
+Real AISkirmishPlayer::probeRetailThreatScan(const Coord3D& point, UnsignedInt frame)
+{
+	pointRetailThreatScan(point, frame);
+	return m_retailThreatScan.total;
+}
+
+void AISkirmishPlayer::refreshRetailThreatScan(UnsignedInt frame)
+{
+	if (m_retailThreatScan.scanned &&
+		frame - m_retailThreatScan.frame < LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND)
+		return;
+	const RetailBattleSite record = scanRetailTargetThreat(*m_player, m_retailThreatScan.point, m_retailThreatScan.radius);
+	m_retailThreatScan.scanned = TRUE;
+	m_retailThreatScan.frame = frame;
+	m_retailThreatScan.total = record.total;
+	m_retailThreatScan.categories.assign(record.categories.begin(), record.categories.end());
+}
+
 AISkirmishPlayer::RetailThreatAdmission AISkirmishPlayer::evaluateRetailThreatAdmission(const Player& player,
 	const Object& target, const std::vector<const Object*>& team)
 {
-	return admitRetailTeamAgainstThreat(player, target, team);
+	const RetailBattleSite record = scanRetailTargetThreat(player, *target.getPosition(), retailTuning.defaultTargetThreatRadius);
+	return admitRetailTeamAgainstThreat(player, record, record.total, team);
 }
 
 Real AISkirmishPlayer::getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner)
@@ -4546,8 +4572,21 @@ void AISkirmishPlayer::updateRetail()
 			return rank(a.first) < rank(b.first);
 		});
 	}
+	Real threatAtSelection = 0.0f;
 	if (target && !chosen->defense && !chosen->collector)
 	{
+		auto& slot = m_retailTargets[chosenSlot];
+		Real selectedThreat = slot.selectedThreat;
+		if (slot.selectedFrame == 0)
+		{
+			pointRetailThreatScan(*target->getPosition(), frame);
+			selectedThreat = m_retailThreatScan.total;
+		}
+		refreshRetailThreatScan(frame);
+		RetailBattleSite record;
+		record.position = m_retailThreatScan.point;
+		record.total = m_retailThreatScan.total;
+		std::copy_n(m_retailThreatScan.categories.begin(), std::min<size_t>(m_retailThreatScan.categories.size(), record.categories.size()), record.categories.begin());
 		std::vector<const Object*> team;
 		for (const auto& entry : wave)
 		{
@@ -4557,7 +4596,8 @@ void AISkirmishPlayer::updateRetail()
 			if (team.size() >= recruitLimit)
 				break;
 		}
-		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(*m_player, *target, team);
+		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(*m_player, record, selectedThreat, team);
+		threatAtSelection = selectedThreat;
 		if (trace)
 			std::fprintf(stderr, "AI_THREAT_ADMIT\t%u\t%d\t%d\t%d\t%d\t%zu\t%a\t%a\n", frame, playerIndex, target->getID(),
 				admission.admitted, admission.battleSite, team.size(), admission.required, admission.strength);
@@ -4599,7 +4639,10 @@ void AISkirmishPlayer::updateRetail()
 	}
 	auto& assigned = m_retailTargets[chosenSlot];
 	if (committed > 0 && assigned.selectedFrame == 0)
+	{
 		assigned = {chosen->id(), chosen->defendedID(), objectiveOwner, frame, FALSE};
+		assigned.selectedThreat = threatAtSelection;
+	}
 	if (trace && committed > 0 && chosen->defense)
 		std::fprintf(stderr, "AI_DEFENSE\t%u\t%d\t%d\t%d\t%zu\t%d\t%d\n", frame, playerIndex,
 			chosen->defendedID(), target->getID(), defenseSize, recruitAll, committed);
@@ -4730,6 +4773,7 @@ void AISkirmishPlayer::newMap()
 {
 	m_retailObjectives.clear();
 	m_retailTargets.clear();
+	m_retailThreatScan = {};
 	m_retailWallPlan = {};
 	m_retailFlagSquad = {};
 	m_retailFlagRetryFrame = 0;
@@ -4956,6 +5000,35 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			}
 		}, [this] {
 			m_retailTargets.clear();
+		}},
+		{"skirmish-target-threat", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailTargets.size());
+			x->xferUnsignedInt(&count);
+			for (UnsignedInt i = 0; i < count; ++i)
+			{
+				Real threat = i < m_retailTargets.size() ? m_retailTargets[i].selectedThreat : 0.0f;
+				x->xferReal(&threat);
+				if (loading && i < m_retailTargets.size())
+					m_retailTargets[i].selectedThreat = threat;
+			}
+		}, [this] {
+			for (auto& target : m_retailTargets)
+				target.selectedThreat = 0.0f;
+		}},
+		{"skirmish-threat-scan", [this, loading](Xfer* x) {
+			x->xferCoord3D(&m_retailThreatScan.point);
+			x->xferReal(&m_retailThreatScan.radius);
+			x->xferBool(&m_retailThreatScan.scanned);
+			x->xferUnsignedInt(&m_retailThreatScan.frame);
+			x->xferReal(&m_retailThreatScan.total);
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailThreatScan.categories.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+				m_retailThreatScan.categories.assign(count, 0.0f);
+			for (Real& bucket : m_retailThreatScan.categories)
+				x->xferReal(&bucket);
+		}, [this] {
+			m_retailThreatScan = RetailThreatScan{};
 		}},
 		{"skirmish-unit-requests", [this, loading](Xfer* x) {
 			UnsignedInt count = static_cast<UnsignedInt>(m_retailUnitPriorities.size());
