@@ -621,23 +621,6 @@ std::optional<Coord3D> findSummonLocation(const Object& source, const CommandBut
 	return std::nullopt;
 }
 
-Bool teamHasActivePower(const Object& source, const SpecialPowerTemplate& power)
-{
-	for (const Object* member = TheGameLogic->getFirstObject(); member; member = member->getNextObject())
-	{
-		if (member == &source || member->getTeam() != source.getTeam() || member->isEffectivelyDead())
-			continue;
-		for (BehaviorModule** part = member->getBehaviorModules(); *part; ++part)
-		{
-			const auto* update = (*part)->getSpecialPowerUpdateInterface();
-			if (update && update->isSpecialAbility() && update->isActive() &&
-				static_cast<const SpecialAbilityUpdate*>(update)->getAuthoredAbilityData()->m_specialPowerTemplate == &power)
-				return TRUE;
-		}
-	}
-	return FALSE;
-}
-
 const Object* nearestPowerEnemy(const Object& source, Real range)
 {
 	if (!(range > 0.0f) || !std::isfinite(range))
@@ -1148,7 +1131,8 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 
 	if (policy == "AI_SPECIAL_POWER_ATTACK_HEAL_AOE")
 	{
-		if (GameLogicRandomValueReal(0.0f, 1.0f) <= 0.5f || teamHasActivePower(*source, *power))
+		if (GameLogicRandomValueReal(0.0f, 1.0f) <= 0.5f || !source->getTeam() ||
+			source->getTeam()->findPowerReservation(power->getSpecialPowerType()))
 			return retailPolicyPoll;
 		const Real range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
 		const Object* target = selectAttackHealTarget(*source, data->m_specialPowerRadius, range);
