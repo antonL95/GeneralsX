@@ -80,6 +80,7 @@
 224 paused-ocl-lua Player_1 PausedOclHerald 0
 228 paused-ocl-state Player_1 PausedOclHeraldMarker 0
 266 objupgrade Player_1 PausedOclHerald 0 Upgrade_MiniHordeLvl6
+268 paused-ocl-lua-reset Player_1 PausedOclHerald 0
 270 paused-ocl-lua Player_1 PausedOclHerald 0
 272 power Player_1 PausedOclDurinStatue 0 SpecialAbilityToggleMountedNomadCaravanTwo
 286 paused-ocl-state Player_1 PausedOclHeraldMarker 0

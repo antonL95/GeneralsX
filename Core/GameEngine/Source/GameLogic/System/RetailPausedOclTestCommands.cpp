@@ -58,10 +58,13 @@ void pausedOclCountdown(const RetailTestCommands::Context& ctx)
 void pausedOclLuaEvent(const RetailTestCommands::Context& ctx)
 {
 	if (Object* object = ctx.requireObject())
-	{
-		object->clearModelConditionState(MODELCONDITION_USER_6);
 		object->setModelConditionState(MODELCONDITION_USER_6);
-	}
+}
+
+void pausedOclLuaReset(const RetailTestCommands::Context& ctx)
+{
+	if (Object* object = ctx.requireObject())
+		object->clearModelConditionState(MODELCONDITION_USER_6);
 }
 }
 #endif
@@ -76,6 +79,7 @@ void registerRetailPausedOclTestCommands()
 	registerAction("paused-ocl-stop", pausedOclCountdown);
 	registerAction("paused-ocl-start", pausedOclCountdown);
 	registerAction("paused-ocl-lua", pausedOclLuaEvent);
+	registerAction("paused-ocl-lua-reset", pausedOclLuaReset);
 #endif
 }
 }
