@@ -427,11 +427,11 @@ static void placeMicrophone(const AudioSettings::MicrophonePlacement& placement,
 		const Real maxDistance = placement.maxDistanceToCamera;
 		const Real preferredSq = fraction * fraction * distanceSq;
 		if (preferredSq >= maxDistance * maxDistance)
-			scale = maxDistance / sqrtf(distanceSq);
+			scale = maxDistance / WWMath::Sqrt(distanceSq);
 		else if (distanceSq <= minDistance * minDistance)
 			scale = 1.0f;
 		else if (preferredSq <= minDistance * minDistance)
-			scale = minDistance / sqrtf(distanceSq);
+			scale = minDistance / WWMath::Sqrt(distanceSq);
 		else
 			scale = fraction;
 	}
@@ -534,7 +534,7 @@ void AudioManager::update()
 		if (shortestEdgeSq <= fullEdge * fullEdge)
 			m_offscreenZoomAmount = 1.0f;
 		else if (shortestEdgeSq < zeroEdge * zeroEdge)
-			m_offscreenZoomAmount = (zeroEdge - sqrtf(shortestEdgeSq)) / (zeroEdge - fullEdge);
+			m_offscreenZoomAmount = (zeroEdge - WWMath::Sqrt(shortestEdgeSq)) / (zeroEdge - fullEdge);
 	}
 }
 
@@ -561,7 +561,7 @@ Real AudioManager::getOffscreenZoomGain(const AudioEventInfo* info, const Coord3
 		distanceSq = MIN(distanceSq, dx * dx + dy * dy);
 	}
 	const Real fade = m_audioSettings->m_zoomFadeDistanceForMaxEffect;
-	const Real fraction = distanceSq < fade * fade ? sqrtf(distanceSq) / fade : 1.0f;
+	const Real fraction = distanceSq < fade * fade ? WWMath::Sqrt(distanceSq) / fade : 1.0f;
 	return 1.0f - fraction * m_offscreenZoomAmount * (1.0f - info->m_zoomedInOffscreenVolume);
 }
 
