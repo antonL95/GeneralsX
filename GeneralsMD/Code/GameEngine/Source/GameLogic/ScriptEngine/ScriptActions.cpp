@@ -7780,18 +7780,20 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 				TheGameLogic->closeWindows();
 			doDisableInput();
 			const Player *localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
-			if (!m_suppressNewWindows && TheAudio)
+			if (m_suppressNewWindows || !localPlayer)
+				return;
+			if (TheAudio)
 			{
 				AudioEventRTS screenAudio("Gui_VictoryScreen");
 				TheAudio->addAudioEvent(&screenAudio);
-				const Bool isEvil = localPlayer && localPlayer->getPlayerTemplate() && localPlayer->getPlayerTemplate()->isEvil();
+				const Bool isEvil = localPlayer->getPlayerTemplate() && localPlayer->getPlayerTemplate()->isEvil();
 				AudioEventRTS cheerAudio(isEvil ? "Gui_VictoryCheerEvil" : "Gui_VictoryCheerGood");
 				TheAudio->addAudioEvent(&cheerAudio);
 			}
-			if (!m_suppressNewWindows && TheGameText && TheVictoryConditions && !TheVictoryConditions->amIObserver())
+			if (TheGameText)
 			{
-				const Bool defeated = TheVictoryConditions->isLocalDefeat() || TheVictoryConditions->isLocalAlliedDefeat();
-				RetailNotification::showScriptVictory(TheGameText->fetch(defeated ? "GUI:Defeat" : "GUI:Victory"));
+				const Bool gameOver = !localPlayer->isPlayerActive() || TheScriptEngine->hasShownMPLocalDefeatWindow();
+				RetailNotification::showScriptVictory(TheGameText->fetch(gameOver ? "GUI:Defeat" : "GUI:Victory"));
 			}
 			return;
 		}
