@@ -511,6 +511,8 @@ void ThingFactory::parseObjectDefinition( INI* ini, const AsciiString& name, con
 	if( ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES )
 	{
 		thingTemplate->resolveNames();
+		TheThingFactory->m_maxCamouflageDetectionMultiplier = std::max(TheThingFactory->m_maxCamouflageDetectionMultiplier,
+			thingTemplate->getRotWKObjectData().camouflageDetectionMultiplier);
 	}
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
@@ -600,14 +602,16 @@ void ThingFactory::postProcessLoad()
 	//resetReportFile();
 #endif
 
+	m_maxCamouflageDetectionMultiplier = 1.0f;
 	// go through all thing templates
 	for( ThingTemplate *thingTemplate = m_firstTemplate;
 			 thingTemplate;
 			 thingTemplate = thingTemplate->friend_getNextTemplate() )
 	{
 
-		// resolve the prerequisite names
 		thingTemplate->resolveNames();
+		m_maxCamouflageDetectionMultiplier = std::max(m_maxCamouflageDetectionMultiplier,
+			thingTemplate->getRotWKObjectData().camouflageDetectionMultiplier);
 
 #ifdef CHECK_THING_NAMES
 		if (thingTemplate->getDisplayName().isEmpty())

@@ -175,7 +175,7 @@ void Object::updateRotwkPowerState()
 	else
 		hidden = FALSE;
 	if (hidden && camouflage && nugget->m_detectionRange > 0.0f &&
-		RetailDetection::hasNearbyObserver(this, nugget->m_detectionRange, nugget->m_options & RetailInvisibilityNugget::DETECTED_BY_FRIENDLIES,
+		RetailDetection::hasCamouflageObserver(this, nugget->m_detectionRange, nugget->m_options & RetailInvisibilityNugget::DETECTED_BY_FRIENDLIES,
 			&TheGlobalData->m_camouflageDetectorObjectFilter))
 		state.detectionEnd = std::max(state.detectionEnd, now + std::max(1u, reinvisibilityDelay));
 	state.powerStealthed = hidden;

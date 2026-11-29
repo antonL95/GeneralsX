@@ -13,6 +13,8 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 
+#include "Common/ThingFactory.h"
+#include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "GameLogic/TerrainLogic.h"
 
@@ -115,7 +117,7 @@ Bool RetailDetection::hasUpgrade(const Object* object, const AsciiString& name)
 	return upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER ? player && player->hasUpgradeComplete(upgrade) : object->hasUpgrade(upgrade);
 }
 
-Bool RetailDetection::hasNearbyObserver(const Object* object, Real range, Bool friendliesOnly, const SpecialPowerObjectFilter* filter)
+Bool RetailDetection::hasNearbyObserver(const Object* object, Real range, Bool friendliesOnly)
 {
 	SimpleObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(object, range, FROM_CENTER_2D);
 	MemoryPoolObjectHolder hold(nearby);
@@ -126,10 +128,34 @@ Bool RetailDetection::hasNearbyObserver(const Object* object, Real range, Bool f
 		const Relationship relationship = object->getRelationship(other);
 		if (relationship != (friendliesOnly ? ALLIES : ENEMIES))
 			continue;
-		if (filter ? filter->matchesObject(object, other) :
-			(other->isKindOf(KINDOF_INFANTRY) || other->isKindOf(KINDOF_VEHICLE) ||
-				other->isKindOf(KINDOF_MONSTER) || other->isKindOf(KINDOF_HORDE) ||
-				other->isKindOf(KINDOF_CAVALRY) || other->isKindOf(KINDOF_STRUCTURE)))
+		if (other->isKindOf(KINDOF_INFANTRY) || other->isKindOf(KINDOF_VEHICLE) ||
+			other->isKindOf(KINDOF_MONSTER) || other->isKindOf(KINDOF_HORDE) ||
+			other->isKindOf(KINDOF_CAVALRY) || other->isKindOf(KINDOF_STRUCTURE))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+Bool RetailDetection::hasCamouflageObserver(const Object* object, Real range, Bool friendliesOnly, const SpecialPowerObjectFilter* filter)
+{
+	const Real searchRange = range * TheThingFactory->getMaxCamouflageDetectionMultiplier();
+	SimpleObjectIterator* nearby = ThePartitionManager->iterateObjectsInRange(object, searchRange, FROM_BOUNDINGSPHERE_3D);
+	MemoryPoolObjectHolder hold(nearby);
+	const Coord3D* position = object->getPosition();
+	for (Object* other = nearby->first(); other; other = nearby->next())
+	{
+		if (object == other || other->isEffectivelyDead() || (other->isContained() && !other->testStatus(OBJECT_STATUS_HORDE_MEMBER)))
+			continue;
+		if (object->getRelationship(other) != (friendliesOnly ? ALLIES : ENEMIES))
+			continue;
+		if (filter && !filter->matchesObject(object, other))
+			continue;
+		const Real reach = range * other->getTemplate()->getRotWKObjectData().camouflageDetectionMultiplier;
+		const Coord3D* at = other->getPosition();
+		const Real dx = position->x - at->x;
+		const Real dy = position->y - at->y;
+		const Real dz = position->z - at->z;
+		if (dx * dx + dy * dy + dz * dz < reach * reach)
 			return TRUE;
 	}
 	return FALSE;

@@ -67,6 +67,7 @@ public:
 
 	// Get the first template in the database. Does not resolve the final override.
 	const ThingTemplate *firstTemplate() { return m_firstTemplate; }
+	Real getMaxCamouflageDetectionMultiplier() const { return m_maxCamouflageDetectionMultiplier; }
 
 	/**
 		Get a template by database name. Returns null if not found.
@@ -125,6 +126,7 @@ private:
 
 	ThingTemplate					*m_firstTemplate;			///< head of linked list
 	UnsignedShort					m_nextTemplateID;			///< next available ID for templates
+	Real m_maxCamouflageDetectionMultiplier = 1.0f;
 
 	ThingTemplateHashMap	m_templateHashMap;		///< all thing templates, for fast lookup.
 
