@@ -257,3 +257,4 @@
 5 spellbook-elves
 3 script-volume-override
 3 script-fade-freeze
+3 hc-battle-chase
