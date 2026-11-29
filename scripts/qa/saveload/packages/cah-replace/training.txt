@@ -10,3 +10,9 @@
 260 destroy Player_1 DreadPlague1 0
 260 destroy Player_1 CreateAHeroScaled 0
 260 pkg29-cah-reset Player_1 - 0
+373 pkg29-cah-profile Player_1 - 0
+373 create Player_1 CreateAHero 0 1400,2660,0
+373 pkg29-cah-prepare Player_1 CreateAHero 0
+375 pkg29-cah-state Player_1 CreateAHeroScaled 0
+376 destroy Player_1 CreateAHeroScaled 0
+376 pkg29-cah-reset Player_1 - 0
