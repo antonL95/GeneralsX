@@ -1331,6 +1331,9 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg->appendIntegerArgument( command->getOptions() );
 			msg->appendObjectIDArgument( specificSource );
 
+			AudioEventRTS targetSound = TheAudio->getMiscAudio()->m_targetObjectWithSpecialPowerSound;
+			TheAudio->addAudioEvent( &targetSound );
+
 			// say   something like " I think I'll put some dynamite on that there tank."
 			PickAndPlayInfo info;
 			info.m_drawTarget = target;

@@ -2546,6 +2546,9 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 	if( place == nullptr || constructorObject == nullptr )
 		return false;  //These are not crashes, as the object may have died before this message came in
 
+	Player *builderPlayer = constructorObject->getControllingPlayer();
+	const Bool affordable = builderPlayer->getMoney()->countMoney() >= static_cast<UnsignedInt>( std::max( 0, place->calcCostToBuild( builderPlayer ) ) );
+
 	if( msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT )
 	{
 #if RTS_GENERALS
@@ -2571,11 +2574,14 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 																						constructorObject->getControllingPlayer() );
 	}
 
-	const MiscAudio *miscAudio = TheAudio->getMiscAudio();
-	AudioEventRTS placeBuilding = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT ?
-		miscAudio->m_buildingPlacementSound : miscAudio->m_wallPlacementSound;
-	placeBuilding.setObjectID(constructorObject->getID());
-	TheAudio->addAudioEvent( &placeBuilding );
+	if( affordable )
+	{
+		const MiscAudio *miscAudio = TheAudio->getMiscAudio();
+		AudioEventRTS placeBuilding = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT ?
+			miscAudio->m_buildingPlacementSound : miscAudio->m_wallPlacementSound;
+		placeBuilding.setObjectID(constructorObject->getID());
+		TheAudio->addAudioEvent( &placeBuilding );
+	}
 
 	// no, this is bad, don't do here, do when POSTING message
 	//		pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), msg->getType() );
@@ -2598,7 +2604,13 @@ bool GameLogic::onFoundationConstruct(GameMessage *msg, AIGroupPtr &currentlySel
 		return false;
 
 	const ThingTemplate *what = TheThingFactory->findByTemplateID( msg->getArgument( 0 )->integer );
-	return update->construct( what, getMessagePlayer( msg ) ) != nullptr;
+	if( update->construct( what, getMessagePlayer( msg ) ) == nullptr )
+		return false;
+
+	AudioEventRTS placeBuilding = TheAudio->getMiscAudio()->m_buildingPlacementSound;
+	placeBuilding.setPosition( foundation->getPosition() );
+	TheAudio->addAudioEvent( &placeBuilding );
+	return true;
 }
 
 bool GameLogic::onDozerCancelConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)

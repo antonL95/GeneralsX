@@ -11,6 +11,7 @@ FIELDS = {
     "DisabledButtonClicked": "GUIClickDisabled",
     "ComboBoxClick": "GUIComboBoxClick",
     "BeaconPlacementFailed": "",
+    "TargetObjectWithSpecialPowerSound": "TargetObject",
 }
 
 
@@ -22,9 +23,13 @@ def check(log):
     parsed = dict(re.findall(r"AUDIO MISC field=(\S+) event=(\S*)", log))
     if parsed != FIELDS:
         raise RuntimeError(f"MiscAudio fields {parsed} expected {FIELDS}")
+    if "target-power sent=1" not in log:
+        raise RuntimeError("The object targeted special power was not issued")
+    if "broke money=0" not in log:
+        raise RuntimeError("The broke build did not empty the treasury")
     if "disabled-click hit-parent=1" not in log:
         raise RuntimeError("The disabled child window did not reject the click")
-    counts = {event: queued(log, event) for event in ("PlaceBuilding", "RallyPointSet", "GUIClickDisabled", "UnableToSetRallyPoint")}
-    expected = {"PlaceBuilding": 2, "RallyPointSet": 1, "GUIClickDisabled": 1, "UnableToSetRallyPoint": 0}
+    counts = {event: queued(log, event) for event in ("PlaceBuilding", "RallyPointSet", "GUIClickDisabled", "UnableToSetRallyPoint", "TargetObject")}
+    expected = {"PlaceBuilding": 3, "RallyPointSet": 1, "GUIClickDisabled": 1, "UnableToSetRallyPoint": 0, "TargetObject": 1}
     if counts != expected:
         raise RuntimeError(f"Queued MiscAudio events {counts} expected {expected}")

@@ -7,14 +7,23 @@
 #include "Common/GameAudio.h"
 #include "Common/MessageStream.h"
 #include "Common/MiscAudio.h"
+#include "Common/Money.h"
+#include "Common/Player.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "GameClient/CommandXlat.h"
+#include "GameClient/ControlBar.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/InGameUI.h"
+#include "GameClient/Keyboard.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 
 #include <cstdio>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -38,6 +47,7 @@ void traceMiscAudioFields()
 		{"DisabledButtonClicked", &misc->m_disabledButtonClicked},
 		{"ComboBoxClick", &misc->m_comboBoxClick},
 		{"BeaconPlacementFailed", &misc->m_beaconPlacementFailed},
+		{"TargetObjectWithSpecialPowerSound", &misc->m_targetObjectWithSpecialPowerSound},
 	};
 	for (const auto& entry : fields)
 		std::fprintf(stderr, "AUDIO MISC field=%s event=%s\n", entry.field, entry.event->getEventName().str());
@@ -63,6 +73,65 @@ void construct(const RetailTestCommands::Context& ctx, GameMessage::Type type)
 		end.x += building->getTemplateGeometryInfo().getMajorRadius() * 4.0f;
 		order->appendLocationArgument(end);
 	}
+}
+
+class IdleKeyboard final : public Keyboard
+{
+	Bool getCapsState() override { return FALSE; }
+	void getKey(KeyboardIO* key) override { key->key = KEY_NONE; }
+};
+
+Object* nearestEnemy(const Object& source)
+{
+	Object* best = nullptr;
+	Real bestDistance = 0.0f;
+	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->isEffectivelyDead() || !object->getDrawable() || source.getRelationship(object) != ENEMIES)
+			continue;
+		const Real dx = object->getPosition()->x - source.getPosition()->x;
+		const Real dy = object->getPosition()->y - source.getPosition()->y;
+		const Real distance = dx * dx + dy * dy;
+		if (!best || distance < bestDistance)
+		{
+			best = object;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+void targetWithSpecialPower(const RetailTestCommands::Context& ctx)
+{
+	Object* source = ctx.requireObject(true);
+	const CommandButton* button = TheControlBar ? TheControlBar->findCommandButton(ctx.argument) : nullptr;
+	Object* target = source ? nearestEnemy(*source) : nullptr;
+	GameMessage::Type result = GameMessage::MSG_INVALID;
+	if (source && source->getDrawable() && button && target)
+	{
+		TheInGameUI->deselectAllDrawables();
+		ctx.selectObject(source);
+		TheInGameUI->setGUICommand(button);
+		IdleKeyboard idleKeyboard;
+		Keyboard* keyboard = std::exchange(TheKeyboard, TheKeyboard ? TheKeyboard : &idleKeyboard);
+		CommandTranslator translator;
+		result = translator.evaluateContextCommand(target->getDrawable(), target->getPosition(), CommandTranslator::DO_COMMAND);
+		TheKeyboard = keyboard;
+		TheInGameUI->setGUICommand(nullptr);
+	}
+	std::fprintf(stderr, "AUDIO MISC frame=%u target-power sent=%d\n", ctx.frame,
+		result == GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT);
+}
+
+void constructWithoutMoney(const RetailTestCommands::Context& ctx)
+{
+	Object* builder = ctx.requireObject(true);
+	if (!builder)
+		return;
+	Money* money = builder->getControllingPlayer()->getMoney();
+	money->withdraw(money->countMoney(), FALSE);
+	std::fprintf(stderr, "AUDIO MISC frame=%u broke money=%u\n", ctx.frame, money->countMoney());
+	construct(ctx, GameMessage::MSG_DOZER_CONSTRUCT);
 }
 
 void clickDisabledButton(const RetailTestCommands::Context& ctx)
@@ -98,6 +167,10 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 	}
 	else if (cmd == "disabled-click")
 		clickDisabledButton(ctx);
+	else if (cmd == "target")
+		targetWithSpecialPower(ctx);
+	else if (cmd == "broke")
+		constructWithoutMoney(ctx);
 }
 }
 #endif
