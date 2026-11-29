@@ -12,6 +12,7 @@ FIELDS = {
     "ComboBoxClick": "GUIComboBoxClick",
     "BeaconPlacementFailed": "",
     "TargetObjectWithSpecialPowerSound": "TargetObject",
+    "ScoreScreenMusic": "ScoreScreenMusic",
 }
 
 
@@ -38,3 +39,8 @@ def check(log):
         raise RuntimeError(f"Queued MiscAudio events {counts} expected {expected}")
     if queued(log, "GUIMessageReceived") != 1:
         raise RuntimeError("The incoming chat notification was not queued from MiscAudio")
+    if "score-screen shown=1" not in log:
+        raise RuntimeError("The results screen was not shown")
+    music = re.findall(r"AUDIO TRACE frame=\d+ kind=music-queue owner=\d+ handle=\d+ event=ScoreScreenMusic\b", log)
+    if len(music) != 1:
+        raise RuntimeError(f"ScoreScreenMusic queued {len(music)} times on the results screen, expected once")

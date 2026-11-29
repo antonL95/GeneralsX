@@ -6,12 +6,16 @@
 #include "RetailHeroEditor.h"
 #include "RetailMenuPainter.h"
 
+#include "Common/AudioEventRTS.h"
+#include "Common/AudioHandleSpecialValues.h"
 #include "Common/FileSystem.h"
+#include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
 #include "Common/MessageStream.h"
+#include "Common/MiscAudio.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -1018,6 +1022,8 @@ namespace
 		if (message == GWM_DESTROY)
 		{
 			delete static_cast<ResultsScreen *>(window->winGetUserData());
+			if (TheAudio)
+				TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
 			window->winSetUserData(nullptr);
 		}
 		return MSG_IGNORED;
@@ -2256,6 +2262,10 @@ Bool showRetailMatchResults(RetailMatchResults results)
 	window->winSetSystemFunc(resultsSystem);
 	window->winSetInputFunc(resultsInput);
 	TheWindowManager->winSetFocus(window);
+	TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
+	AudioEventRTS music = TheAudio->getMiscAudio()->m_scoreScreenMusic;
+	music.setShouldFade(TRUE);
+	TheAudio->addAudioEvent(&music);
 	return TRUE;
 }
 

@@ -19,6 +19,7 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
+#include "GameClient/RetailMatchScreens.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameNetwork/ConnectionManager.h"
@@ -50,6 +51,7 @@ void traceMiscAudioFields()
 		{"ComboBoxClick", &misc->m_comboBoxClick},
 		{"BeaconPlacementFailed", &misc->m_beaconPlacementFailed},
 		{"TargetObjectWithSpecialPowerSound", &misc->m_targetObjectWithSpecialPowerSound},
+		{"ScoreScreenMusic", &misc->m_scoreScreenMusic},
 	};
 	for (const auto& entry : fields)
 		std::fprintf(stderr, "AUDIO MISC field=%s event=%s\n", entry.field, entry.event->getEventName().str());
@@ -173,6 +175,9 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		targetWithSpecialPower(ctx);
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
+	else if (cmd == "score")
+		std::fprintf(stderr, "AUDIO MISC frame=%u score-screen shown=%d\n", ctx.frame,
+			showRetailMatchResults(collectRetailMatchResults(FALSE)));
 	else if (cmd == "chat")
 		ConnectionManager::playIncomingChatNotification();
 	else if (cmd == "transition-start" && TheTransitionHandler)
