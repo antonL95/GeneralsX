@@ -6,6 +6,7 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "WW3D2/camera.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -185,8 +187,8 @@ bool RetailTerrainShadow::prepare(Int size)
 void RetailTerrainShadow::project(const Vector3 &position, Vector3 &coord) const
 {
 	const Vector3 delta = position - m_centre;
-	coord.Set(0.5f + Vector3::Dot_Product(delta, m_right) / m_viewDistance,
-		0.5f - Vector3::Dot_Product(delta, m_up) / m_viewDistance,
+	coord.Set(0.5f + Vector3::Dot_Product(delta, m_right) / m_width,
+		0.5f - Vector3::Dot_Product(delta, m_up) / m_height,
 		0.5f + Vector3::Dot_Product(delta, m_ray) / m_viewDistance);
 }
 
@@ -194,9 +196,81 @@ bool RetailTerrainShadow::contains(const Vector3 &position, Real radius) const
 {
 	Vector3 p;
 	project(position, p);
-	const Real margin = 0.5f + radius / m_viewDistance;
-	return std::abs(p.X - 0.5f) <= margin && std::abs(p.Y - 0.5f) <= margin &&
-		std::abs(p.Z - 0.5f) <= margin;
+	return std::abs(p.X - 0.5f) <= 0.5f + radius / m_width && std::abs(p.Y - 0.5f) <= 0.5f + radius / m_height &&
+		std::abs(p.Z - 0.5f) <= 0.5f + radius / m_viewDistance;
+}
+
+Int RetailTerrainShadow::fitToView(const CameraClass &camera, Real floor)
+{
+	Real nearDistance = 0.0f;
+	Real farDistance = 0.0f;
+	camera.Get_Clip_Planes(nearDistance, farDistance);
+	if (!(farDistance > nearDistance))
+		return -1;
+	const Real reach = std::clamp((std::min(farDistance, m_viewDistance) - nearDistance) / (farDistance - nearDistance),
+		0.0f, 1.0f);
+	const Vector3 *corners = camera.Get_Frustum_Corners();
+	Vector3 points[8];
+	Int clipped = 0;
+	for (Int i = 0; i < 4; ++i)
+	{
+		const Vector3 &nearCorner = corners[i];
+		Vector3 farCorner = nearCorner + (corners[i + 4] - nearCorner) * reach;
+		if (nearCorner.Z > floor && farCorner.Z < floor)
+		{
+			farCorner = nearCorner + (farCorner - nearCorner) * ((nearCorner.Z - floor) / (nearCorner.Z - farCorner.Z));
+			++clipped;
+		}
+		points[i] = nearCorner;
+		points[i + 4] = farCorner;
+	}
+	Real lowX = FLT_MAX, highX = -FLT_MAX, lowY = FLT_MAX, highY = -FLT_MAX, farDepth = -FLT_MAX;
+	for (const Vector3 &point : points)
+	{
+		const Real x = Vector3::Dot_Product(point, m_right);
+		const Real y = Vector3::Dot_Product(point, m_up);
+		lowX = std::min(lowX, x);
+		highX = std::max(highX, x);
+		lowY = std::min(lowY, y);
+		highY = std::max(highY, y);
+		farDepth = std::max(farDepth, Vector3::Dot_Product(point, m_ray));
+	}
+	const Real border = Real(m_size) / Real(m_size - 2);
+	const Real width = std::min((highX - lowX) * border, m_viewDistance);
+	const Real height = std::min((highY - lowY) * border, m_viewDistance);
+	if (!(width >= 1.0f && height >= 1.0f))
+		return -1;
+	m_width = width;
+	m_height = height;
+	m_centre = m_right * ((lowX + highX) * 0.5f) + m_up * ((lowY + highY) * 0.5f) +
+		m_ray * (farDepth - 0.5f * m_viewDistance);
+	if (tracingShadows())
+		traceFit(corners);
+	return clipped;
+}
+
+void RetailTerrainShadow::traceFit(const Vector3 *corners) const
+{
+	for (Int i = 0; i < 8; ++i)
+		std::fprintf(stderr, "[Retail Shadow] frustum=%u corner=%d world=(%.1f,%.1f,%.1f)\n", shadowTrace.sequence + 1, i,
+			corners[i].X, corners[i].Y, corners[i].Z);
+	if (!TheTerrainRenderObject)
+		return;
+	for (Int i = 0; i < 4; ++i)
+	{
+		const Vector3 step = (corners[i + 4] - corners[i]) * (1.0f / 4096.0f);
+		Vector3 point = corners[i];
+		Int n = 0;
+		while (n < 4096 && point.Z > TheTerrainRenderObject->getHeightMapHeight(point.X, point.Y, nullptr))
+		{
+			point += step;
+			++n;
+		}
+		Vector3 coord;
+		project(point, coord);
+		std::fprintf(stderr, "[Retail Shadow] frustum=%u screen=%d hit=%d ground=(%.1f,%.1f,%.1f) coord=(%.4f,%.4f,%.4f)\n",
+			shadowTrace.sequence + 1, i, n < 4096, point.X, point.Y, point.Z, coord.X, coord.Y, coord.Z);
+	}
 }
 
 void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree)
@@ -288,13 +362,14 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	}
 }
 
-void RetailTerrainShadow::render(SceneClass &scene, const Vector3 &centre, Int size)
+void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size)
 {
 	m_ready = false;
 	const auto& settings = RetailINIStartup::shadowSettings();
 	if (settings.mapSize)
 		size = std::min(size, settings.mapSize);
 	m_viewDistance = settings.maxViewDistance;
+	m_width = m_height = m_viewDistance;
 	const auto &sun = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay][0].lightPos;
 	if (sun.z >= -0.01f || !prepare(std::clamp(size, 256, 4096)))
 		return;
@@ -307,6 +382,7 @@ void RetailTerrainShadow::render(SceneClass &scene, const Vector3 &centre, Int s
 		m_right.Set(1, 0, 0);
 	m_right.Normalize();
 	Vector3::Cross_Product(m_ray, m_right, &m_up);
+	const Int clipped = camera ? fitToView(*camera, settings.minTerrainHeight) : -1;
 
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *target = nullptr;
@@ -380,9 +456,9 @@ void RetailTerrainShadow::render(SceneClass &scene, const Vector3 &centre, Int s
 	}
 	if (tracingShadows())
 		std::fprintf(stderr,
-			"[Retail Shadow] pass=%u game=%u center=(%.3f,%.3f,%.3f) size=%d view=%.3f minTerrain=%.3f float=%d target=%08x clear=%08x props=%u trees=%u cutouts=%u hash=%08x failures=%u coord=%u texTransform=%u zBias=%u casterStage1Mismatches=%u\n",
+			"[Retail Shadow] pass=%u game=%u center=(%.3f,%.3f,%.3f) size=%d view=%.3f minTerrain=%.3f fit=%.1fx%.1f clipped=%d float=%d target=%08x clear=%08x props=%u trees=%u cutouts=%u hash=%08x failures=%u coord=%u texTransform=%u zBias=%u casterStage1Mismatches=%u\n",
 			shadowTrace.sequence, TheGameLogic->getFrame(), m_centre.X, m_centre.Y, m_centre.Z, m_size,
-			m_viewDistance, settings.minTerrainHeight, m_floatDepth,
+			m_viewDistance, settings.minTerrainHeight, m_width, m_height, clipped, m_floatDepth,
 			static_cast<unsigned>(targetResult), static_cast<unsigned>(clearResult), shadowTrace.props, shadowTrace.trees,
 			shadowTrace.treeCutouts, shadowTrace.treeHash, shadowTrace.failures, static_cast<unsigned>(coordIndex),
 			static_cast<unsigned>(texTransform), static_cast<unsigned>(zBias), shadowTrace.casterStage1Mismatches);
@@ -399,8 +475,8 @@ void RetailTerrainShadow::traceReceiver(bool compiled, bool authored, bool legac
 
 void RetailTerrainShadow::worldToShadowMatrix(D3DMATRIX &matrix) const
 {
-	const Vector3 right = m_right * (1.0f / m_viewDistance);
-	const Vector3 up = m_up * (-1.0f / m_viewDistance);
+	const Vector3 right = m_right * (1.0f / m_width);
+	const Vector3 up = m_up * (-1.0f / m_height);
 	const Vector3 ray = m_ray * (1.0f / m_viewDistance);
 	matrix = D3DXMATRIX(right.X, up.X, ray.X, 0,
 		right.Y, up.Y, ray.Y, 0, right.Z, up.Z, ray.Z, 0,

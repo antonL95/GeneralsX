@@ -4,6 +4,7 @@
 
 #include <vector>
 
+class CameraClass;
 class MeshClass;
 class RenderObjClass;
 class SceneClass;
@@ -16,7 +17,7 @@ public:
 	void ReleaseResources() override;
 	void ReAcquireResources() override;
 
-	void render(SceneClass &scene, const Vector3 &centre, Int size);
+	void render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size);
 	void castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree = FALSE);
 	bool contains(const Vector3 &position, Real radius) const;
 	bool beginTerrainPass();
@@ -35,6 +36,8 @@ private:
 
 	bool prepare(Int size);
 	void castObject(RenderObjClass &object);
+	Int fitToView(const CameraClass &camera, Real floor);
+	void traceFit(const Vector3 *corners) const;
 	void project(const Vector3 &position, Vector3 &coord) const;
 	void worldToShadowMatrix(D3DMATRIX &matrix) const;
 
@@ -46,6 +49,8 @@ private:
 	DWORD m_receiveShader = 0;
 	Int m_size = 0;
 	Real m_viewDistance = 1500.0f;
+	Real m_width = 1500.0f;
+	Real m_height = 1500.0f;
 	bool m_ready = false;
 	bool m_floatDepth = false;
 	Vector3 m_centre;
