@@ -1,0 +1,30 @@
+250 science Player_1 - 0 SCIENCE_WarChantMordor
+250 science Player_1 - 0 SCIENCE_MordorGenericLeadership
+250 create Player_1 SpellMordorFoot 0 1960,1300,0
+250 create Player_1 SpellMordorRider 0 1900,1360,0
+250 create Player_1 SpellMordorBeast 0 1840,1300,0
+250 create Player_1 SpellMordorChampion 0 1900,1240,0
+250 create Player_1 SpellMordorFoot 1 2008,1300,0
+250 create PlyrCreeps SpellMordorFoot 0 1860,1260,0
+250 create Player_1 SpellMordorPost 0 1900,2000,0
+255 combat-partials-ready Player_1 - 0 Command_SpellBookWarChantMordor
+255 combat-partials-ready Player_1 - 0 Command_SpellBookMordorGenericLeadership
+260 combat-partials-cast Player_1 - 0 Command_SpellBookWarChantMordor 1900 1300
+268 combat-partials-state Player_1 SpellMordorFoot 0 SpellBookWarChant
+268 combat-partials-state Player_1 SpellMordorRider 0 SpellBookWarChant
+268 combat-partials-state Player_1 SpellMordorBeast 0 SpellBookWarChant
+268 combat-partials-state Player_1 SpellMordorChampion 0 SpellBookWarChant
+268 combat-partials-state Player_1 SpellMordorFoot 1 SpellBookWarChant
+268 combat-partials-state PlyrCreeps SpellMordorFoot 0 SpellBookWarChant
+268 combat-partials-ready Player_1 - 0 Command_SpellBookWarChantMordor
+270 combat-partials-cast Player_1 - 0 Command_SpellBookMordorGenericLeadership 1930 2000
+274 combat-partials-ready Player_1 - 0 Command_SpellBookMordorGenericLeadership
+275 combat-partials-cast Player_1 - 0 Command_SpellBookMordorGenericLeadership 1900 1650
+280 spellbook-payloads-summon Player_1 MordorUngolTrackersSummonEgg 0
+283 combat-partials-ready Player_1 - 0 Command_SpellBookMordorGenericLeadership
+320 spellbook-payloads-summon Player_1 MordorUngolTrackersSummonEgg 0
+320 spellbook-payloads-summon Player_1 MordorUngolTrackerHorde_Summoned 0
+320 spellbook-payloads-summon Player_1 MordorUngolTrackerHorde_Summoned 1
+320 list Player_1 - 0
+1100 combat-partials-state Player_1 SpellMordorFoot 0 SpellBookWarChant
+1100 spellbook-payloads-summon Player_1 MordorUngolTrackerHorde_Summoned 0

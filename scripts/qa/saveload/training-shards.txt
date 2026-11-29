@@ -250,3 +250,5 @@
 3 transport-fade-default
 3 bat-claw
 5 spellbook-payloads
+5 spellbook-payloads-2
+5 spellbook-mordor
