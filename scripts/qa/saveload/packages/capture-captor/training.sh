@@ -19,6 +19,6 @@ captor_state() {
 check() {
     captor_state 240 0 GondorForlong some || return 1
     captor_state 256 0 none nil || return 1
-    captor_state 300 1 GondorForlong some || return 1
+    captor_state 500 1 GondorForlong some || return 1
     captor_state 900 1 none nil || return 1
 }

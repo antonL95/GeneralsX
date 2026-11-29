@@ -924,7 +924,7 @@ StateReturnType AIStateMachine::updateStateMachine()
 			temporaryState->onExit(EXIT_NORMAL);
 			m_temporaryState = nullptr;
 			m_temporaryStateLocked = FALSE;
-			restorePrimaryGoal();
+			resumePrimaryAfter(temporaryState->getID());
 			if (RetailFileLayers::enabled() && temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
 				getCurrentStateID() == AI_MOVE_TO)
 			{
@@ -1040,13 +1040,22 @@ void AIStateMachine::endTemporaryState()
 {
 	if (!m_primaryGoalSaved)
 		return;
+	const StateID finished = getTemporaryState();
 	if (m_temporaryState)
 	{
 		m_temporaryState->onExit(EXIT_RESET);
 		m_temporaryState = nullptr;
 		m_temporaryStateLocked = FALSE;
 	}
+	resumePrimaryAfter(finished);
+}
+
+void AIStateMachine::resumePrimaryAfter(StateID finished)
+{
+	const Bool restored = m_primaryGoalSaved;
 	restorePrimaryGoal();
+	if (restored && finished != INVALID_STATE_ID && finished == getCurrentStateID())
+		StateMachine::setState(finished);
 }
 
 void AIStateMachine::restorePrimaryGoal()

@@ -10,5 +10,5 @@
 250 fear-recovery-state Player_1 FearRecoveryUnit 0
 250 fear-recovery-state Player_1 FearRecoveryUnit 1
 256 fear-recovery-state Player_1 FearRecoveryUnit 2
-330 fear-recovery-state Player_1 FearRecoveryUnit 0
 330 fear-recovery-state Player_1 FearRecoveryUnit 2
+360 fear-recovery-state Player_1 FearRecoveryUnit 0

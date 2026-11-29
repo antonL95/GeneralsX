@@ -191,6 +191,7 @@ private:
 	Coord3D								m_primaryGoalPosition = {};
 
 	void restorePrimaryGoal();
+	void resumePrimaryAfter(StateID finished);
 };
 
 

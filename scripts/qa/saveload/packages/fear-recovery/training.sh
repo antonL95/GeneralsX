@@ -27,7 +27,7 @@ check() {
         awk -v a="$before" -v b="$after" 'BEGIN { exit !(b > a + 50) }' || return 1
         grep -E '^TEST fear recovery frame=330 unit=FearRecoveryUnit:2 .* goalx=960\.000 goaly=1640\.000$' "$log" || return 1
     fi
-    if covers 330; then
-        grep -E '^TEST fear recovery frame=330 unit=FearRecoveryUnit:0 state=0 temp=999999 fear=0 ' "$log" || return 1
+    if covers 360; then
+        grep -E '^TEST fear recovery frame=360 unit=FearRecoveryUnit:0 state=0 temp=999999 fear=0 ' "$log" || return 1
     fi
 }
