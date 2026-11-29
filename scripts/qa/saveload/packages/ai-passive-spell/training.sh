@@ -1,3 +1,18 @@
+prepare() {
+    grep -q ' SCIENCE_BountifulHarvest' "$out/commands.txt" || return 0
+    for file in start resume; do
+        cat >> "$out/$file.gdb" <<'GDB'
+set environment GENERALSX_RETAIL_SKIRMISH_AI brutal
+tbreak GameInfo::closeOpenSlots
+commands
+    silent
+    set variable this->m_slot[1]->m_state = SLOT_RETAIL_BRUTAL_AI
+    continue
+end
+GDB
+    done
+}
+
 line() {
     frame=${1#*frame=}
     frame=${frame%% *}
