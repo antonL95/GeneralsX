@@ -67,6 +67,35 @@ Bool HordeContain::allowsBannerSpawn(const Object* horde)
 
 namespace
 {
+enum class RiderReformPhase
+{
+	Turn,
+	Advance,
+	Settled,
+};
+
+RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real slotError)
+{
+	constexpr Real RETAIL_LOGIC_STEP_FRAMES = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
+	constexpr Real RETAIL_ARRIVAL_SPEED_FRACTION = 0.2f;
+	constexpr Real RETAIL_ARRIVAL_FACING = PI / 18.0f;
+	const AIUpdateInterface* ai = member.getAI();
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	if (!locomotor)
+		return RiderReformPhase::Settled;
+	const BodyDamageType damage = member.getBodyModule()->getDamageState();
+	const Real maxSpeed = locomotor->getMaxSpeedForCondition(damage, &member);
+	const Real facingError = fabs(stdAngleDiff(heading, member.getOrientation()));
+	const Real halfTurnStep = 0.5f * locomotor->getMaxTurnRate(damage) * RETAIL_LOGIC_STEP_FRAMES;
+	if (locomotor->getRetailScalarSpeed() <= 0.25f * maxSpeed && facingError > halfTurnStep)
+		return RiderReformPhase::Turn;
+	const Real accelerationStep = locomotor->getMaxAcceleration(damage) * RETAIL_LOGIC_STEP_FRAMES * RETAIL_LOGIC_STEP_FRAMES;
+	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed * RETAIL_LOGIC_STEP_FRAMES);
+	if (slotError >= arrival)
+		return RiderReformPhase::Advance;
+	return facingError > RETAIL_ARRIVAL_FACING ? RiderReformPhase::Turn : RiderReformPhase::Settled;
+}
+
 std::vector<std::string> readAttributeTokens(INI* ini)
 {
 	std::vector<std::string> tokens;
@@ -2160,11 +2189,20 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI && cavalryAI->isCavalryReforming())
 	{
-		goal.turnInPlace = TRUE;
-		goal.position = position;
-		goal.facing = cavalryAI->getCavalryStartupHeading().value_or(goal.facing);
-		goal.speed = 0.0f;
-		goal.distance = 0.0f;
+		const Real heading = cavalryAI->getCavalryStartupHeading().value_or(goal.facing);
+		const RiderReformPhase phase = getRiderReformPhase(*member, heading, goal.error);
+		if (phase != RiderReformPhase::Advance)
+		{
+			goal.turnInPlace = TRUE;
+			goal.position = position;
+			goal.facing = phase == RiderReformPhase::Settled ? member->getOrientation() : heading;
+			goal.speed = 0.0f;
+			goal.distance = 0.0f;
+			return TRUE;
+		}
+		goal.facing = heading;
+		goal.speed = FAST_AS_POSSIBLE;
+		goal.distance = goal.error;
 		return TRUE;
 	}
 	if (!goal.hordeMoving)
