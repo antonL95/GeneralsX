@@ -158,6 +158,7 @@ class AudioManager : public SubsystemInterface
 
 		RetailScriptAudio& getScriptAudio() { return *m_scriptAudio; }
 		const RetailScriptAudio& getScriptAudio() const { return *m_scriptAudio; }
+		const std::list<std::pair<AsciiString, Real>>& getAudioEventVolumeOverrides() const { return m_adjustedVolumes; }
 
 		// device dependent stop, pause and resume
 		virtual void stopAudio( AudioAffect which ) = 0;

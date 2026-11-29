@@ -2,6 +2,7 @@
 
 #include "Common/RetailScriptAudio.h"
 
+#include "Common/GameAudio.h"
 #include "Common/GameCommon.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Xfer.h"
@@ -11,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <map>
 
 namespace
 {
@@ -175,6 +177,41 @@ void RetailScriptAudio::xfer(Xfer* xfer)
 					x->xferAsciiString(&name);
 			}
 		}, [this] { m_fadeImmune.clear(); }},
+		{"event-volume-override", [loading](Xfer* x) {
+			std::map<AsciiString, Real> overrides;
+			if (!loading && TheAudio)
+				for (const auto& [name, volume] : TheAudio->getAudioEventVolumeOverrides())
+					overrides[name] = volume;
+			UnsignedInt count = static_cast<UnsignedInt>(overrides.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+			{
+				if (TheAudio)
+					TheAudio->setAudioEventVolumeOverride(AsciiString::TheEmptyString, 0.0f);
+				for (UnsignedInt i = 0; i < count; ++i)
+				{
+					AsciiString name;
+					Real volume = 0.0f;
+					x->xferAsciiString(&name);
+					x->xferReal(&volume);
+					if (TheAudio && !name.isEmpty())
+						TheAudio->setAudioEventVolumeOverride(name, volume);
+				}
+			}
+			else
+			{
+				for (const auto& [name, volume] : overrides)
+				{
+					AsciiString event(name);
+					Real gain = volume;
+					x->xferAsciiString(&event);
+					x->xferReal(&gain);
+				}
+			}
+		}, [] {
+			if (TheAudio)
+				TheAudio->setAudioEventVolumeOverride(AsciiString::TheEmptyString, 0.0f);
+		}},
 		{"reverb-room", [this, loading](Xfer* x) {
 			AsciiString name(roomNames[m_room]);
 			x->xferAsciiString(&name);

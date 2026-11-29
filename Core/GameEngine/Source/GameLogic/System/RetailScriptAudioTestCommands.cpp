@@ -156,6 +156,24 @@ void overrideVolume(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST script audio volume frame=%u mapped=%d muted=%d\n", ctx.frame, mapped, muted);
 }
 
+void setVolumeOverride(const RetailTestCommands::Context& ctx)
+{
+	ScriptAction* action = parseAction("AUDIO_OVERRIDE_VOLUME_TYPE", 224, {{59, ctx.argument}, {1, "", 25.0f}});
+	const Bool mapped = action->getActionType() == ScriptAction::AUDIO_OVERRIDE_VOLUME_TYPE;
+	TheScriptEngine->friend_executeAction(action);
+	deleteInstance(action);
+	std::fprintf(stderr, "TEST script audio override set frame=%u mapped=%d\n", ctx.frame, mapped);
+}
+
+void probeVolumeOverride(const RetailTestCommands::Context& ctx)
+{
+	Real volume = -1.0f;
+	for (const auto& [name, gain] : TheAudio->getAudioEventVolumeOverrides())
+		if (name == ctx.argument)
+			volume = gain;
+	std::fprintf(stderr, "TEST script audio override frame=%u event=%s volume=%.3f\n", ctx.frame, ctx.argument, volume);
+}
+
 void playTeam(const RetailTestCommands::Context& ctx)
 {
 	Object* unit = ctx.requireObject();
@@ -228,6 +246,8 @@ void registerRetailScriptAudioTestCommands()
 	registerAction("script-audio-named", playNamed);
 	registerAction("script-audio-volume", overrideVolume);
 	registerAction("script-audio-team", playTeam);
+	registerAction("script-audio-override-set", setVolumeOverride);
+	registerAction("script-audio-override", probeVolumeOverride);
 	registerAction("script-audio-mix", runMixAction);
 	registerAction("script-audio-mix-state", probeMix);
 #endif
