@@ -1740,9 +1740,12 @@ const WeaponModeSpecialPowerUpdate* sweepWeaponMode(Object* source, const Specia
 
 const char* sweepPassiveSpell(Object* source, const CommandButton* button, const Player* player, std::string& evidence)
 {
-	const auto* module = static_cast<const SpecialPowerModule*>(source->getSpecialPowerModule(button->getSpecialPowerTemplate()));
+	const SpecialPowerTemplate* power = button->getSpecialPowerTemplate();
+	auto* module = static_cast<SpecialPowerModule*>(source->getSpecialPowerModule(power));
 	if (!module || module->getModuleNameKey() != NAMEKEY("PlayerUpgradeSpecialPower"))
 		return "passive_upgrade_unbound";
+	if (power->isUnlockedFor(player))
+		module->doSpecialPower(COMMAND_OPTION_INTERNAL_AUTO);
 	const auto& names = static_cast<const PlayerUpgradeSpecialPower*>(module)->getGrantedUpgradeNames();
 	Bool granted = !names.empty();
 	for (const AsciiString& name : names)
