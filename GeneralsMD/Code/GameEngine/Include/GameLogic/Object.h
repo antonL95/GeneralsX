@@ -420,6 +420,8 @@ public:
 	Int getConstructionCostPaid() const { return m_constructionCostPaid; }
 	Real getRetailNearbyThreat(Real radius);
 	Real getRetailThreatValue() const;
+	UnsignedInt getRetailLastOnceConversionFrame() const { return m_retailLastOnceConversionFrame; }
+	void setRetailLastOnceConversionFrame(UnsignedInt frame) { m_retailLastOnceConversionFrame = frame; }
 	void recordRetailThreatUpgrade(Int cost, Bool objectUpgrade);
 
   void setLayer( PathfindLayerEnum layer );
@@ -823,6 +825,7 @@ private:
 	UnsignedInt m_retailThreatValidThrough = 0;
 	Real m_retailThreatBaseOverride = 0.0f;
 	Real m_retailThreatUpgradeCost = 0.0f;
+	UnsignedInt m_retailLastOnceConversionFrame = 0;
 	TemporarilyDefectUpdate* m_temporaryDefection = nullptr;
 	void setDominationState(const DominationState& state);
 	const ThingTemplate* m_mountedHeroIdentity = nullptr;

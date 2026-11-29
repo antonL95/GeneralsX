@@ -1606,28 +1606,27 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 
 void ControlBar::startChainedTargeting()
 {
-	if( !TheInGameUI || !TheGameLogic || TheInGameUI->getSelectCount() != 1 )
+	if( !TheInGameUI || !TheGameLogic )
 		return;
-	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
-	const Drawable *draw = selected->empty() ? nullptr : selected->front();
-	const Object *obj = draw ? draw->getObject() : nullptr;
-	if( !obj || !obj->isLocallyControlled() )
-		return;
-	for( BehaviorModule **module = obj->getBehaviorModules(); *module; ++module )
+	for( const Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
-		SpecialPowerUpdateInterface *spu = (*module)->getSpecialPowerUpdateInterface();
-		if( !spu || !spu->isSpecialAbility() )
+		if( !obj->isLocallyControlled() )
 			continue;
-		const SpecialAbilityUpdate *ability = dynamic_cast<const SpecialAbilityUpdate*>( *module );
-		const UnsignedInt requested = ability ? ability->getChainTargetRequestFrame() : 0;
-		if( requested == 0 || requested + 1 < TheGameLogic->getFrame() )
-			continue;
-		if( m_chainTargetObject == obj->getID() && m_chainTargetFrame == requested )
-			continue;
-		m_chainTargetObject = obj->getID();
-		m_chainTargetFrame = requested;
-		if( const CommandButton *button = ability->findChainedButton() )
-			TheInGameUI->setGUICommand( button );
-		return;
+		for( BehaviorModule **module = obj->getBehaviorModules(); *module; ++module )
+		{
+			SpecialPowerUpdateInterface *spu = (*module)->getSpecialPowerUpdateInterface();
+			if( !spu || !spu->isSpecialAbility() )
+				continue;
+			const SpecialAbilityUpdate *ability = dynamic_cast<const SpecialAbilityUpdate*>( *module );
+			const UnsignedInt requested = ability ? ability->getChainTargetRequestFrame() : 0;
+			if( requested == 0 || requested + 1 < TheGameLogic->getFrame() )
+				continue;
+			if( m_chainTargetObject == obj->getID() && m_chainTargetFrame == requested )
+				continue;
+			m_chainTargetObject = obj->getID();
+			m_chainTargetFrame = requested;
+			if( const CommandButton *button = ability->findChainedButton() )
+				TheInGameUI->setGUICommand( button );
+		}
 	}
 }

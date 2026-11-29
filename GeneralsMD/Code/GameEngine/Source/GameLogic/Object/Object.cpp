@@ -5514,6 +5514,7 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 	if (!loading && m_domination.deadline == 0 && m_timedModelConditions.empty() && m_luaGeometryOverrides.empty() &&
 		(!emotion || !emotion->hasPromotionEmotions()) &&
 		m_retailThreatValidThrough == 0 && m_retailThreatBaseOverride == 0.0f && m_retailThreatUpgradeCost == 0.0f &&
+		m_retailLastOnceConversionFrame == 0 &&
 		(!m_rotwkPowerState || m_rotwkPowerState->reinvisibilityFrame == 0) &&
 		m_disabledTillFrame[DISABLED_USER_PARALYZED] == NEVER && m_disabledTillFrame[DISABLED_USER_FROZEN] == NEVER)
 	{
@@ -5590,6 +5591,9 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 			if (m_rotwkPowerState)
 				m_rotwkPowerState->reinvisibilityFrame = 0;
 		}},
+		{"once-conversion-frame", [this](Xfer* x) {
+			x->xferUnsignedInt(&m_retailLastOnceConversionFrame);
+		}, [this] { m_retailLastOnceConversionFrame = 0; }},
 	});
 }
 

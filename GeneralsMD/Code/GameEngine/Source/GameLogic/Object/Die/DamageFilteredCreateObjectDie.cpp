@@ -3,6 +3,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/RotwkDuration.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -16,6 +17,9 @@
 
 namespace
 {
+constexpr const char* OnceConversionSubType = "BECOME_UNDEAD_ONCE";
+constexpr UnsignedInt OnceConversionGapRetailFrames = 5;
+
 const Object* findSourceObjectForPlayer(Player* player)
 {
 	if (!player)
@@ -85,9 +89,17 @@ void DamageFilteredCreateObjectDie::onDie(const DamageInfo* damageInfo)
 	const Object* sourceObject = nullptr;
 	if (instant)
 	{
-		sourceObject = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
-		if (!sourceObject)
-			return;
+		Object* killer = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
+		if (killer && damageInfo->retailDamageSubType.compareNoCase(OnceConversionSubType) == 0)
+		{
+			const UnsignedInt now = TheGameLogic->getFrame();
+			if (now <= killer->getRetailLastOnceConversionFrame() +
+				RotwkDuration::engineFrames(OnceConversionGapRetailFrames, LOGICFRAMES_PER_SECOND))
+				killer = nullptr;
+			else
+				killer->setRetailLastOnceConversionFrame(now);
+		}
+		sourceObject = killer;
 	}
 	else
 	{
@@ -107,14 +119,15 @@ void DamageFilteredCreateObjectDie::onDie(const DamageInfo* damageInfo)
 			return;
 	}
 
-	const Object* victim = getObject();
-	const Object* created = ObjectCreationList::create(data->m_ocl, sourceObject, victim->getPosition(), victim->getPosition(),
-		victim->getOrientation());
+	Object* victim = getObject();
+	const Object* created = sourceObject && data->m_ocl ? ObjectCreationList::create(data->m_ocl, sourceObject, victim->getPosition(),
+		victim->getPosition(), victim->getOrientation()) : nullptr;
 	if (RetailTestCommands::tracesCombat())
 		std::fprintf(stderr, "TEST death-conversion frame=%u victim=%u(%s) created=%u(%s) owner=%d\n", TheGameLogic->getFrame(),
 			static_cast<unsigned>(victim->getID()), victim->getTemplate()->getName().str(),
 			created ? static_cast<unsigned>(created->getID()) : 0u, created ? created->getTemplate()->getName().str() : "-",
 			created && created->getControllingPlayer() ? static_cast<int>(created->getControllingPlayer()->getPlayerIndex()) : -1);
+	TheGameLogic->destroyObject(victim);
 }
 
 void DamageFilteredCreateObjectDie::xferRetailBlocks(Xfer* xfer, Bool present)
