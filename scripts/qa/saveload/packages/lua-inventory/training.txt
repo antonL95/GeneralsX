@@ -1,3 +1,4 @@
+217 lua-handler-remove-upgrade Player_1 - 0 Upgrade_AmrothKnights
 218 lua-player-upgrade Player_1 - 0 Upgrade_AmrothKnights
 219 create Player_1 LuaInventoryMixedCreation 0 3005,2840,0
 239 lua-player-upgrade Player_1 - 0 Upgrade_AmrothKnights
