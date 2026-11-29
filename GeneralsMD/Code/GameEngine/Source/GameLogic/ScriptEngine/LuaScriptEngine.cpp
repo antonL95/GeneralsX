@@ -143,7 +143,7 @@ public:
 	bool dispatch(Object& object, std::string_view event, Argument second, Argument third) override;
 	bool dispatchScripted(Object& object, std::string_view event, Argument second, Argument third) override;
 	void modelConditionsChanged(Object& object, const ModelConditionFlags& previous) override;
-	Bool updateModelConditions(Object& object, ModelConditionFlags& snapshot) override;
+	void updateModelConditions(Object& object, ModelConditionFlags& snapshot) override;
 	void restoreHordeConditions() override;
 	void observe(const LuaDispatchObserver& observer, const std::function<void()>& trigger,
 		const LuaDispatchBefore* before);
@@ -372,11 +372,11 @@ void LogicLua::modelConditionsChanged(Object& object, const ModelConditionFlags&
 		ai->wakeForLuaModelConditions();
 }
 
-Bool LogicLua::updateModelConditions(Object& object, ModelConditionFlags& snapshot)
+void LogicLua::updateModelConditions(Object& object, ModelConditionFlags& snapshot)
 {
 	const ModelConditionFlags current = object.getLogicModelConditions();
 	if (snapshot == current)
-		return FALSE;
+		return;
 	const EventList* list = TheGameLogic->getFrame() >= firstModelEventFrame ? getList(object) : nullptr;
 	if (list)
 		for (const ModelEvent* event : list->modelEvents)
@@ -387,7 +387,6 @@ Bool LogicLua::updateModelConditions(Object& object, ModelConditionFlags& snapsh
 				dispatch(object, event->name, {}, {});
 		}
 	snapshot = current;
-	return object.getLogicModelConditions() != current;
 }
 
 void LogicLua::restoreHordeConditions()

@@ -1202,10 +1202,18 @@ void AIUpdateInterface::queueLuaAllegiance(const Team& team)
 	wakeUpNow();
 }
 
-Bool AIUpdateInterface::checkLuaModelConditions()
+void AIUpdateInterface::checkLuaModelConditions()
 {
-	auto* lua = LuaScriptEngine::active();
-	return lua && lua->updateModelConditions(*getObject(), m_luaConditionSnapshot);
+	if (auto* lua = LuaScriptEngine::active())
+		lua->updateModelConditions(*getObject(), m_luaConditionSnapshot);
+}
+
+void AIUpdateInterface::wakeForLuaModelConditions()
+{
+	if (m_isInUpdate)
+		m_luaConditionWakeRequested = TRUE;
+	else
+		wakeUpNow();
 }
 
 void AIUpdateInterface::wakeUpNow()
@@ -1314,13 +1322,13 @@ UpdateSleepTime AIUpdateInterface::update()
 	USE_PERF_TIMER(AIUpdateInterface_update)
 
 	m_isInUpdate = TRUE;
+	m_luaConditionWakeRequested = FALSE;
 
 	m_completedWaypoint = nullptr; // Reset so state machine update can set it if we just completed the path.
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
-	if (checkLuaModelConditions())
-		subMachineSleep = UPDATE_SLEEP_NONE;
+	checkLuaModelConditions();
 	if (RetailFileLayers::enabled() && getAIUpdateModuleData()->m_fadeOnPortals)
 	{
 		Object* unit = getObject();
@@ -1546,6 +1554,9 @@ UpdateSleepTime AIUpdateInterface::update()
 			getObject()->defect(team, 0);
 
 	m_isInUpdate = FALSE;
+
+	if (std::exchange(m_luaConditionWakeRequested, FALSE))
+		return UPDATE_SLEEP_NONE;
 
 	if (m_luaPendingTeam != TEAM_ID_INVALID)
 		return UPDATE_SLEEP_NONE;

@@ -361,8 +361,8 @@ public:
 	void setScriptedFearQuickRecovery(Bool quick) { m_scriptedFearQuickRecovery = quick; }
 	void queueLuaAllegiance(const Team& team);
 	UnsignedInt getLuaPendingTeam() const { return m_luaPendingTeam; }
-	Bool checkLuaModelConditions();
-	void wakeForLuaModelConditions() { wakeUpNow(); }
+	void checkLuaModelConditions();
+	void wakeForLuaModelConditions();
 	Bool areTurretsLinked() const { return getAIUpdateModuleData()->m_turretsLinked; }
 
 	// this is present solely for some transports to override, so that they can land before
@@ -920,6 +920,7 @@ private:
 	UnsignedInt m_luaPendingTeam = 0;
 	ModelConditionFlags m_luaConditionSnapshot;
 	Bool m_luaConditionSnapshotLoaded = TRUE;
+	Bool m_luaConditionWakeRequested = FALSE;
 	Bool				m_isBlocked;
 	Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
 	Bool				m_upgradedLocomotors;
