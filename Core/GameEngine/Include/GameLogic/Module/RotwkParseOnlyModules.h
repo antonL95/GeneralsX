@@ -176,8 +176,6 @@ struct CastleMemberBehaviorModuleData : public BehaviorModuleData
 	Bool m_countsForEvaCastleBreached = FALSE;
 	Bool m_storeUpgradePrice = FALSE;
 	AsciiString m_beingBuiltSound;
-	AsciiString m_underAttackEvaEventIfKeep;
-	AsciiString m_underAttackAllyEvaEventIfKeep;
 	AsciiString m_campDestroyedAllyEvaEvent;
 	AsciiString m_campDestroyedAttackerEvaEvent;
 	AsciiString m_campDestroyedOwnerEvaEvent;
@@ -202,8 +200,6 @@ public:
 	Bool isOwnedByCastle() const { return m_ownedByCastle; }
 	Bool countsForEvaCastleBreached() const { return getCastleMemberBehaviorModuleData()->m_countsForEvaCastleBreached; }
 	const AsciiString& getBeingBuiltSound() const { return getCastleMemberBehaviorModuleData()->m_beingBuiltSound; }
-	const AsciiString& getUnderAttackEvaEventIfKeep() const { return getCastleMemberBehaviorModuleData()->m_underAttackEvaEventIfKeep; }
-	const AsciiString& getUnderAttackAllyEvaEventIfKeep() const { return getCastleMemberBehaviorModuleData()->m_underAttackAllyEvaEventIfKeep; }
 	const AsciiString& getCampDestroyedAllyEvaEvent() const { return getCastleMemberBehaviorModuleData()->m_campDestroyedAllyEvaEvent; }
 	const AsciiString& getCampDestroyedAttackerEvaEvent() const { return getCastleMemberBehaviorModuleData()->m_campDestroyedAttackerEvaEvent; }
 	const AsciiString& getCampDestroyedOwnerEvaEvent() const { return getCastleMemberBehaviorModuleData()->m_campDestroyedOwnerEvaEvent; }

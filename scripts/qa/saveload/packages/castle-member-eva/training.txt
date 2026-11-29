@@ -32,7 +32,7 @@
 257 audio-loop-trace - - 0 off
 258 castle-member-eva-probe - - 0 CastleMemberEvaFarHit
 260 castle-member-eva-damage PlyrCreeps CastleMemberEvaAttacker 0 Player_1:CastleMemberEvaKeep:0
-264 castle-member-eva-probe - - 0 CastleMemberEvaKeepAttack
+264 castle-member-eva-probe - - 0 CastleMemberEvaKeepHit
 270 castle-member-eva-kill PlyrCreeps CastleMemberEvaAttacker 0 Player_1:CastleMemberEvaTower:0
 274 castle-member-eva-since - - 270 CastleBreached
 280 castle-member-eva-kill PlyrCreeps CastleMemberEvaAttacker 0 Player_1:CastleMemberEvaWall:0

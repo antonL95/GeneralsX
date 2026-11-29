@@ -26,7 +26,7 @@ check() {
         fi
     fi
     if covers 264; then
-        expect 'TEST castle-member-eva eva frame=264 event=CastleMemberEvaKeepAttack played=1'
+        expect 'TEST castle-member-eva eva frame=264 event=CastleMemberEvaKeepHit played=1'
     fi
     if covers 274; then
         expect 'TEST castle-member-eva since frame=274 event=CastleBreached since=270 played=0'

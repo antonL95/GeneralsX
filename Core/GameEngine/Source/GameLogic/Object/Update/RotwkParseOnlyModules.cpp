@@ -93,8 +93,6 @@ void CastleMemberBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "CountsForEvaCastleBreached", INI::parseBool, nullptr, offsetof(CastleMemberBehaviorModuleData, m_countsForEvaCastleBreached) },
 		{ "StoreUpgradePrice", INI::parseBool, nullptr, offsetof(CastleMemberBehaviorModuleData, m_storeUpgradePrice) },
 		{ "BeingBuiltSound", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_beingBuiltSound) },
-		{ "UnderAttackEvaEventIfKeep", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_underAttackEvaEventIfKeep) },
-		{ "UnderAttackAllyEvaEventIfKeep", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_underAttackAllyEvaEventIfKeep) },
 		{ "CampDestroyedAllyEvaEvent", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_campDestroyedAllyEvaEvent) },
 		{ "CampDestroyedAttackerEvaEvent", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_campDestroyedAttackerEvaEvent) },
 		{ "CampDestroyedOwnerEvaEvent", INI::parseAsciiString, nullptr, offsetof(CastleMemberBehaviorModuleData, m_campDestroyedOwnerEvaEvent) },

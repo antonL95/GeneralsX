@@ -981,17 +981,8 @@ void underAttack(Object &object, const DamageInfo &damage)
 	if (!owner || !viewer || !TheGameLogic)
 		return;
 
-	const CastleMemberBehavior *member = CastleMemberBehavior::find(&object);
 	if (owner != viewer)
-	{
-		if (member && member->isKeep() && viewer->getRelationship(object.getTeam()) == ALLIES)
-		{
-			const AsciiString &allyEvent = member->getUnderAttackAllyEvaEventIfKeep();
-			if (allyEvent.isNotEmpty() && allyEvent.compareNoCase("None") != 0)
-				queue(viewer, allyEvent, object.getPosition(), object.friend_getRadarData() ? Ping::Attack : Ping::None);
-		}
 		return;
-	}
 
 	const auto &events = object.getTemplate()->getRotWKObjectData();
 	const Object *source = TheGameLogic->findObjectByID(damage.in.m_sourceID);
@@ -1014,16 +1005,7 @@ void underAttack(Object &object, const DamageInfo &damage)
 		source->getDrawable()->getFullyObscuredByShroud())
 		name = &events.evaEventDamagedFromShroudedSourceOwner;
 
-	Bool substitutable = name != &events.evaEventDamagedByFireOwner;
-	if (member && member->isKeep())
-	{
-		const AsciiString &keepEvent = member->getUnderAttackEvaEventIfKeep();
-		if (isAuthoredEvent(keepEvent))
-		{
-			name = &keepEvent;
-			substitutable = FALSE;
-		}
-	}
+	const Bool substitutable = name != &events.evaEventDamagedByFireOwner;
 
 	AsciiString selected = name->isEmpty()
 		? AsciiString(object.isKindOf(KINDOF_STRUCTURE) ? "StructureUnderAttack" : "UnitUnderAttack")
