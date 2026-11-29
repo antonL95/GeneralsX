@@ -29,6 +29,7 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "Common/RetailPositionalGain.h"
+#include "Common/RetailSuppressionCache.h"
 #include <miniaudio.h>
 
 enum { MAXPROVIDERS = 64 };
@@ -51,6 +52,7 @@ struct PlayingAudio
 	ma_audio_buffer* m_audioBuffer;
 	ma_sound_group* m_dryGroup = nullptr;
 	std::unique_ptr<ma_splitter_node> m_reverbSends;
+	RetailSuppressionCache m_suppression;
 	AudioLoopSource* m_loopSource = nullptr;
 	PlayingAudioType m_type;
 	RefCountPtr<DynamicAudioEventRTS> m_audioEventRTS;

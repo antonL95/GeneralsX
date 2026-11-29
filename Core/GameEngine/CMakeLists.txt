@@ -46,6 +46,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/FunctionLexicon.h
     Include/Common/GameAudio.h
     Include/Common/RetailScriptAudio.h
+    Include/Common/RetailSuppressionCache.h
     Include/Common/GameCommon.h
     Include/Common/GameDefines.h
 #    Include/Common/GameEngine.h

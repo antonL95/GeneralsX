@@ -29,6 +29,7 @@ public:
 	Room getRoom() const { return m_room; }
 	void setSuppression(const AsciiString& polygonName, Real multiplier);
 	Real suppressionAt(const Coord3D* position) const;
+	UnsignedInt getSuppressionRevision() const { return m_suppressionRevision; }
 
 private:
 	struct Fade
@@ -54,4 +55,5 @@ private:
 	std::set<AsciiString> m_fadeImmune;
 	Room m_room = None;
 	std::map<AsciiString, Real> m_suppression;
+	UnsignedInt m_suppressionRevision = 0;
 };

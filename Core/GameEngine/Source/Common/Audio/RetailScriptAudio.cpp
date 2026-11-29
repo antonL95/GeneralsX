@@ -66,6 +66,7 @@ void RetailScriptAudio::reset()
 	m_fadeImmune.clear();
 	m_room = None;
 	m_suppression.clear();
+	++m_suppressionRevision;
 }
 
 Bool RetailScriptAudio::updateFade(UnsignedInt frame, Bool clientFrameOnly)
@@ -140,6 +141,7 @@ void RetailScriptAudio::setSuppression(const AsciiString& polygonName, Real mult
 		m_suppression.erase(polygonName);
 	else
 		m_suppression.insert_or_assign(polygonName, multiplier);
+	++m_suppressionRevision;
 }
 
 Real RetailScriptAudio::suppressionAt(const Coord3D* position) const

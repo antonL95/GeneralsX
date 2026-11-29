@@ -1128,8 +1128,16 @@ void MiniAudioManager::adjustReverbSends(PlayingAudio* audio)
 	const Bool positional = event.isPositionalAudio();
 	const auto gain = [](Real value) { return std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : 1.0f; };
 	const Real dry = positional ? 1.0f : gain(info->m_dryLevel);
-	const Real wet = gain(info->m_reverbEffectLevel) *
-		getScriptAudio().suppressionAt(positional ? event.getCurrentPosition() : nullptr);
+	Real suppression = 1.0f;
+	if (const Coord3D* position = positional ? event.getCurrentPosition() : nullptr)
+	{
+		const UnsignedInt revision = getScriptAudio().getSuppressionRevision();
+		if (audio->m_suppression.stale(position->x, position->y,
+				getAudioSettings()->m_positionDeltaForReverbRecheck, revision))
+			audio->m_suppression.store(position->x, position->y, getScriptAudio().suppressionAt(position), revision);
+		suppression = audio->m_suppression.multiplier;
+	}
+	const Real wet = gain(info->m_reverbEffectLevel) * suppression;
 	m_reverb->setSends(audio->m_sound, audio->m_dryGroup, audio->m_reverbSends, dry, wet);
 }
 

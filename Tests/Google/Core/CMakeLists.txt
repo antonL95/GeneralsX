@@ -9,6 +9,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/HeightMapSamplesTest.cpp
     GameEngine/Common/HordeFormationTest.cpp
     GameEngine/Common/RetailPositionalGainTest.cpp
+    GameEngine/Common/RetailSuppressionCacheTest.cpp
     GameEngine/Common/RingStealthTimingTest.cpp
     GameEngine/Common/ShroudGeometryTest.cpp
     GameEngine/Common/CastleRulesTest.cpp
