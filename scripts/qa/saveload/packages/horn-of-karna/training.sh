@@ -97,7 +97,7 @@ check() {
             req_probe(1130, "object", "HaradTribalAxemenHorde\0341", 1.75, 1.20, "-", "-", "KarnaBloodMagicBuff(", "")
             req_probe(1160, "object", "HaradTribalAxemenHorde\0341", 1.75, 1.20, "-", "-", "KarnaBloodMagicBuff(", "")
             req_probe(1200, "object", "HaradTribalAxemenHorde\0341", 1.75, 1.20, "-", "-", "KarnaBloodMagicBuff(", "")
-            req_probe(1250, "object", "HaradTribalAxemenHorde\0340", 1.00, 1.00, "0/0", "-", "[]", "KarnaBloodMagicBuff")
+            req_probe(1250, "object", "HaradTribalAxemenHorde\0340", 1.10, 1.00, "0/0", "-", "WeakEvilTroopBonusRank2(", "KarnaBloodMagicBuff")
             req_probe(1250, "object", "HaradTribalAxemenHorde\0341", 1.00, 1.00, "0/0", "-", "[]", "KarnaBloodMagicBuff")
             req_count(285, "KarnaMonster", 3, "-")
             req_count(400, "KarnaMonster", 3, "-")
