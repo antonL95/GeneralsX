@@ -6,36 +6,68 @@ field() {
     sed -E "s/.* $1=([0-9.]+).*/\1/"
 }
 
+prepare() {
+    awk -v end="$end" 'BEGIN {
+        for (frame = 233; frame <= 325 && frame <= end; ++frame) {
+            print frame, "fear-recovery-state Player_1 FearRecoveryUnit 0"
+            print frame, "fear-recovery-state Player_1 FearRecoveryUnit 1"
+            print frame, "fear-recovery-state Player_1 FearRecoveryUnit 3"
+            print frame, "fear-recovery-state Player_1 FearRecoveryUnit 4"
+        }
+    }'
+}
+
+at() {
+    covers "$1" || return 0
+    recovery_line "$1" "FearRecoveryUnit:$2" | grep -E " $3( |$)" > /dev/null && return 0
+    printf 'fear-recovery frame %s unit %s: expected %s, got: %s\n' "$1" "$2" "$3" "$(recovery_line "$1" "FearRecoveryUnit:$2")" >&2
+    return 1
+}
+
+flag() {
+    covers "$1" || return 0
+    expect "TEST fear flag frame=$1 unit=FearRecoveryUnit:$2 quick=$3 ok=1 afraid=1 state=55 temp=999999 set=4"
+}
+
 check() {
-    if covers 232; then
-        grep -E '^TEST fear flag frame=232 unit=FearRecoveryUnit:0 quick=0 ok=1 afraid=1 fear=[0-9]+ temp=1$' "$log" || return 1
-        expect 'TEST fear flag frame=232 unit=FearRecoveryUnit:1 quick=1 ok=1 afraid=1 fear=1815 temp=1' || return 1
-    fi
-    if covers 236; then
-        expect 'TEST fear flag frame=236 unit=FearRecoveryUnit:2 quick=1 ok=1 afraid=1 fear=1815 temp=1' || return 1
-    fi
+    flag 232 0 0 || return 1
+    flag 232 1 1 || return 1
+    flag 236 2 1 || return 1
+    flag 237 3 0 || return 1
+    flag 237 4 0 || return 1
+
+    at 240 2 'state=55 temp=999999 fear=0 wait=0 x=646\.350 y=1639\.466 goalx=800\.000 goaly=1700\.000 afraid=1 moving=1 set=4' || return 1
+    at 256 2 'state=55 temp=999999 fear=0 wait=0 .* afraid=1 moving=1 set=4' || return 1
+
+    at 258 0 'state=55 temp=999999 fear=0 wait=59 x=745\.718 y=1654\.963 .* afraid=1 moving=0 set=4 angle=-2\.812' || return 1
+    at 259 0 'wait=58 .* afraid=1 moving=0 set=4 angle=0\.693' || return 1
+    at 318 0 'state=55 temp=999999 fear=0 wait=0 .* afraid=1 moving=0 set=4 angle=0\.693' || return 1
+    at 319 0 'state=0 temp=999999 fear=0 wait=0 .* afraid=0 moving=0' || return 1
+
+    at 258 1 'state=55 temp=999999 fear=0 wait=14 x=745\.718 y=1745\.037 .* afraid=1 moving=0 set=4 angle=2\.812' || return 1
+    at 259 1 'wait=13 .* angle=-0\.693' || return 1
+    at 273 1 'state=55 temp=999999 fear=0 wait=0 .* afraid=1' || return 1
+    at 274 1 'state=0 temp=999999 fear=0 wait=0 .* afraid=0 moving=0' || return 1
+
+    at 265 3 'state=55 temp=999999 fear=0 wait=59 x=585\.363 y=1785\.661 .* afraid=1 moving=0 set=4 angle=-2\.521' || return 1
+    at 270 3 'state=55 temp=999999 fear=0 wait=54 .* afraid=1 moving=0 set=4 angle=-0\.103' || return 1
+    at 271 3 'state=0 temp=999999 fear=0 wait=0 .* afraid=0' || return 1
+
+    at 271 4 'state=55 temp=999999 fear=0 wait=47 x=874\.738 y=1754\.656 .* afraid=1 moving=0 set=4 angle=-2\.510' || return 1
+    at 272 4 'state=1 temp=999999 fear=0 wait=0 .* goalx=920\.000 goaly=1760\.000 afraid=0' || return 1
+    at 314 4 'state=0 temp=999999 fear=0 wait=0 x=924\.804 y=1764\.832 .* afraid=0 moving=0' || return 1
+
+    at 330 2 'state=0 temp=999999 fear=0 wait=0 x=625\.545 y=1634\.687 .* afraid=0 moving=0' || return 1
+
     if covers 240; then
-        grep -E '^TEST fear recovery frame=240 unit=FearRecoveryUnit:2 state=1 temp=1 fear=1811 wait=15 ' "$log" || return 1
         expect 'TEST fear lock frame=240 unit=FearRecoveryCower:0 held=1 before=41 after=41 afraid=1' || return 1
     fi
     if covers 250; then
-        wait=$(recovery_line 250 FearRecoveryUnit:0 | grep -E ' state=0 temp=1 ' | field wait)
-        printf 'fear-recovery slow wait %s\n' "$wait"
-        awk -v w="$wait" 'BEGIN { exit !(w >= 60 && w <= 120) }' || return 1
-        grep -E '^TEST fear recovery frame=250 unit=FearRecoveryUnit:1 state=0 temp=1 fear=1797 wait=15 ' "$log" || return 1
         expect 'TEST fear lock frame=250 unit=FearRecoveryCower:0 held=1 before=41 after=41 afraid=1' || return 1
         grep -E '^TEST fear recovery frame=250 unit=FearRecoveryHorde:0 state=0 temp=39 fear=20 wait=0 ' "$log" || return 1
     fi
-    if covers 256; then
-        grep -E '^TEST fear recovery frame=256 unit=FearRecoveryUnit:1 state=0 temp=1 fear=1791 wait=15 ' "$log" || return 1
-        grep -E '^TEST fear recovery frame=256 unit=FearRecoveryUnit:2 state=1 temp=1 fear=1795 wait=15 ' "$log" || return 1
-    fi
     if covers 262; then
-        grep -E '^TEST fear recovery frame=262 unit=FearRecoveryUnit:1 state=0 temp=41 fear=14 wait=0 ' "$log" || return 1
         grep -E '^TEST fear recovery frame=262 unit=FearRecoveryHorde:0 state=0 temp=39 ' "$log" || return 1
-    fi
-    if covers 274; then
-        grep -E '^TEST fear recovery frame=274 unit=FearRecoveryUnit:1 state=0 temp=41 fear=2 wait=0 ' "$log" || return 1
     fi
     if covers 250 && covers 262; then
         before=$(recovery_line 250 FearRecoveryHorde:0 | field x)
@@ -45,18 +77,5 @@ check() {
     fi
     if covers 276; then
         expect 'TEST fear lock frame=276 unit=FearRecoveryCower:0 held=0 before=41 after=999999 afraid=0' || return 1
-    fi
-    if covers 280; then
-        grep -E '^TEST fear recovery frame=280 unit=FearRecoveryUnit:1 state=0 temp=999999 fear=0 wait=0 ' "$log" || return 1
-    fi
-    if covers 256 && covers 330; then
-        before=$(recovery_line 256 FearRecoveryUnit:2 | field x)
-        after=$(recovery_line 330 FearRecoveryUnit:2 | field x)
-        printf 'fear-recovery resumed x %s -> %s\n' "$before" "$after"
-        awk -v a="$before" -v b="$after" 'BEGIN { exit !(b > a + 25) }' || return 1
-        grep -E '^TEST fear recovery frame=330 unit=FearRecoveryUnit:2 state=1 temp=999999 fear=0 .* goalx=960\.000 goaly=1640\.000$' "$log" || return 1
-    fi
-    if covers 300; then
-        grep -E '^TEST fear recovery frame=300 unit=FearRecoveryUnit:0 state=0 temp=41 fear=[0-9]+ wait=0 ' "$log" || return 1
     fi
 }

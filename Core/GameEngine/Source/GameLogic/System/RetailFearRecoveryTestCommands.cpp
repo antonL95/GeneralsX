@@ -52,11 +52,11 @@ void enterFear(const RetailTestCommands::Context& ctx)
 	const bool ok = lua.load(probes, "fear-recovery") &&
 		lua.call(quick ? "ProbeFearQuick" : "ProbeFearNormal", pushProbeArguments, &args);
 	const auto* ai = object->getAI();
-	const UnsignedInt deadline = ai ? ai->getRetailFearDeadline() : 0;
-	std::fprintf(stderr, "TEST fear flag frame=%u unit=%s:%d quick=%d ok=%d afraid=%d fear=%u temp=%d\n",
+	std::fprintf(stderr, "TEST fear flag frame=%u unit=%s:%d quick=%d ok=%d afraid=%d state=%d temp=%d set=%d\n",
 		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, quick, ok,
 		object->getLogicModelConditions().test(MODELCONDITION_EMOTION_AFRAID),
-		deadline > ctx.frame ? deadline - ctx.frame : 0, ai ? static_cast<int>(ai->getTemporaryStateID()) : -1);
+		ai ? static_cast<int>(ai->getCurrentStateID()) : -1, ai ? static_cast<int>(ai->getTemporaryStateID()) : -1,
+		ai ? static_cast<int>(ai->getCurLocomotorSetType()) : -1);
 }
 
 void logRecovery(const RetailTestCommands::Context& ctx)
@@ -68,11 +68,15 @@ void logRecovery(const RetailTestCommands::Context& ctx)
 	const Coord3D& position = *object->getPosition();
 	const Coord3D* goal = ai->getGoalPosition();
 	const UnsignedInt deadline = ai->getRetailFearDeadline();
+	const UnsignedInt waitEnd = ai->getRetailScriptedFearWaitEnd();
 	std::fprintf(stderr,
-		"TEST fear recovery frame=%u unit=%s:%d state=%d temp=%d fear=%u wait=%u x=%.3f y=%.3f goalx=%.3f goaly=%.3f\n",
+		"TEST fear recovery frame=%u unit=%s:%d state=%d temp=%d fear=%u wait=%u x=%.3f y=%.3f goalx=%.3f goaly=%.3f afraid=%d moving=%d set=%d angle=%.3f\n",
 		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, static_cast<int>(ai->getCurrentStateID()),
 		static_cast<int>(ai->getTemporaryStateID()), deadline > ctx.frame ? deadline - ctx.frame : 0,
-		ai->getRetailFearArrivalWait(), position.x, position.y, goal->x, goal->y);
+		waitEnd > ctx.frame ? waitEnd - ctx.frame : 0, position.x, position.y, goal->x, goal->y,
+		object->getLogicModelConditions().test(MODELCONDITION_EMOTION_AFRAID),
+		object->getLogicModelConditions().test(MODELCONDITION_MOVING),
+		static_cast<int>(ai->getCurLocomotorSetType()), object->getOrientation());
 }
 
 void probeLock(const RetailTestCommands::Context& ctx)

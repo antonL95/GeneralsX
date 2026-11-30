@@ -730,6 +730,7 @@ AIStateMachine::AIStateMachine( Object *obj, AsciiString name ) : StateMachine( 
 	defineState( AI_GUARD,											newInstance(AIGuardState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_GUARD_TUNNEL_NETWORK,				newInstance(AITunnelNetworkGuardState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_GUARD_RETALIATE,						newInstance(AIGuardRetaliateState)( this ), AI_IDLE, AI_IDLE );
+	defineState( AI_RETAIL_SCRIPTED_FEAR,				newInstance(AIRetailScriptedFearState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_HUNT,												newInstance(AIHuntState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_ATTACK_AREA,								newInstance(AIAttackAreaState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_FACE_OBJECT,								newInstance(AIFaceState)( this, true ), AI_IDLE, AI_IDLE );
@@ -2501,6 +2502,89 @@ void AIMoveAwayFromRepulsorsState::onExit( StateExitType status )
 	{
 		obj->clearModelConditionState(MODELCONDITION_PANICKING);
 	}
+}
+
+StateReturnType AIRetailScriptedFearState::onEnter()
+{
+	constexpr Real scriptedFearDistance = 20.0f;
+	Object* obj = getMachineOwner();
+	AIUpdateInterface* ai = obj->getAI();
+	const Object* source = getMachine()->getGoalObject();
+	if (!ai || !source ||
+		obj->getPosition()->z - source->getPosition()->z > source->getGeometryInfo().getMaxHeightAbovePosition())
+		return STATE_FAILURE;
+
+	setAdjustsDestination(false);
+	ai->chooseLocomotorSet(LOCOMOTORSET_PANIC);
+	obj->setModelConditionState(MODELCONDITION_EMOTION_AFRAID);
+	m_okToRepathTimes = 1;
+	m_checkForPath = true;
+
+	Coord3D away = *obj->getPosition();
+	away.sub(*source->getPosition());
+	away.normalize();
+	away.scale(scriptedFearDistance);
+	m_goalPosition = *obj->getPosition();
+	m_goalPosition.add(away);
+	ai->requestPath(&m_goalPosition, true);
+	return AIInternalMoveToState::onEnter();
+}
+
+StateReturnType AIRetailScriptedFearState::update()
+{
+	Object* obj = getMachineOwner();
+	AIUpdateInterface* ai = obj->getAI();
+	if (const UnsignedInt waitEnd = ai->getRetailScriptedFearWaitEnd())
+	{
+		const Object* source = getMachine()->getGoalObject();
+		if (!source || source->isEffectivelyDead() || waitEnd < TheGameLogic->getFrame())
+			return STATE_SUCCESS;
+		ai->destroyPath();
+		obj->clearModelConditionState(MODELCONDITION_MOVING);
+		obj->setOrientation(obj->getOrientation() +
+			ThePartitionManager->getRelativeAngle2D(obj, source->getPosition()));
+		return STATE_CONTINUE;
+	}
+
+	if (m_checkForPath)
+	{
+		const Path* path = ai->getPath();
+		if (path && !ai->isWaitingForPath())
+		{
+			m_goalPosition = *ai->getPath()->getLastNode()->getPosition();
+			setAdjustsDestination(false);
+			m_checkForPath = false;
+		}
+	}
+	const StateReturnType result = AIInternalMoveToState::update();
+	if (result == STATE_SUCCESS || result == STATE_FAILURE)
+	{
+		ai->destroyPath();
+		ai->friend_endingMove();
+		ai->setFinalPosition(&m_goalPosition);
+		ai->beginRetailScriptedFearWait();
+		return STATE_CONTINUE;
+	}
+	return result;
+}
+
+Bool AIRetailScriptedFearState::computePath()
+{
+	if (m_okToRepathTimes > 0)
+	{
+		--m_okToRepathTimes;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+void AIRetailScriptedFearState::onExit( StateExitType status )
+{
+	AIInternalMoveToState::onExit( status );
+	Object* obj = getMachineOwner();
+	obj->clearModelConditionState(MODELCONDITION_EMOTION_AFRAID);
+	if (AIUpdateInterface* ai = obj->getAI())
+		ai->endRetailScriptedFear();
 }
 
 

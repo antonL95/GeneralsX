@@ -17,6 +17,6 @@ check() {
         grep -F 'TEST lua ai frame=246 probe=ProbeDescription ok=1 ' "$log" || return 1
     fi
     if covers 247; then
-        expect 'TEST lua ai frame=247 probe=ProbeFear ok=1 alert=0 fear=1' || return 1
+        expect 'TEST lua ai frame=247 probe=ProbeFear ok=1 alert=1 fear=0' || return 1
     fi
 }

@@ -319,6 +319,7 @@ protected:
 	virtual void privateWanderInPlace( CommandSourceType cmdSource );	///< Wander around the current position.
 	virtual void privatePanic( const Waypoint *way, CommandSourceType cmdSource );	///< Run screaming down the waypoint path.
 	virtual void privateBusy( CommandSourceType cmdSource );	///< Transition to the busy state
+	void privateRetailScriptedFear( Object *source, Bool quickRecovery, CommandSourceType cmdSource );
 	virtual void privateMoveAwayFromUnit( Object *unit, CommandSourceType cmdSource );	///< Move out of the way of a unit.
 
 
@@ -358,8 +359,9 @@ public:
 
 	virtual const AsciiString& getRetailLuaEventList() const { return getAIUpdateModuleData()->m_luaEventsList; }
 	void setLuaForbidPlayerCommands(Bool forbidden) { m_luaForbidPlayerCommands = forbidden ? SCRIPT_FORBID : SCRIPT_ALLOW; }
-	void requestScriptedFearOfObject(Bool quick) { m_scriptedFearQuickRecovery = quick; m_scriptedFearRequested = TRUE; }
-	void clearScriptedFearRequest() { m_scriptedFearRequested = FALSE; }
+	void beginRetailScriptedFearWait();
+	void endRetailScriptedFear() { m_scriptedFearQuickRecovery = FALSE; m_scriptedFearWaitEnd = 0; }
+	UnsignedInt getRetailScriptedFearWaitEnd() const { return m_scriptedFearWaitEnd; }
 	void queueLuaAllegiance(const Team& team);
 	UnsignedInt getLuaPendingTeam() const { return m_luaPendingTeam; }
 	void checkLuaModelConditions();
@@ -535,9 +537,7 @@ public:
 		Bool backAway = TRUE);
 	void startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, Bool cower, Bool uncontrollable);
 	void endEmotionFear();
-	void beginFearArrivalWait();
 	UnsignedInt getRetailFearDeadline() const { return m_fearUntil; }
-	UnsignedInt getRetailFearArrivalWait() const { return m_fearArrivalWait; }
 	UnsignedInt getRetailBurningDeathDuration() const { return getAIUpdateModuleData()->m_burningDeathTime; }
 	Bool enterRetailBurningDeath();
 	void finishRetailBurningDeath();
@@ -930,8 +930,7 @@ private:
 	enum ScriptCommandPolicy { SCRIPT_USES_INI, SCRIPT_ALLOW, SCRIPT_FORBID };
 	Int m_luaForbidPlayerCommands = SCRIPT_USES_INI;
 	Bool m_scriptedFearQuickRecovery = FALSE;
-	Bool m_scriptedFearRequested = FALSE;
-	UnsignedInt m_fearArrivalWait = 0;
+	UnsignedInt m_scriptedFearWaitEnd = 0;
 	UnsignedInt m_luaPendingTeam = 0;
 	ModelConditionFlags m_luaConditionSnapshot;
 	Bool m_luaConditionSnapshotLoaded = TRUE;

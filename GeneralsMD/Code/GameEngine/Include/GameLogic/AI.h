@@ -459,6 +459,7 @@ enum AICommandType CPP_11(: Int)	// Stored in save file, do not reorder/renumber
 	AICMD_MOVE_TO_POSITION_AND_ORIENT,
 	AICMD_ATTACKMOVE_TO_POSITION_AND_ORIENT,
 	AICMD_GUARD_TEAM,
+	AICMD_RETAIL_SCRIPTED_FEAR,
 };
 
 struct AICommandParms
@@ -960,6 +961,14 @@ public:
 	{
 		AICommandParms parms(AICMD_PANIC, cmdSource);
 		parms.m_waypoint = way;
+		aiDoCommand(&parms);
+	}
+
+	void aiRetailScriptedFear( Object *source, Bool quickRecovery, CommandSourceType cmdSource )
+	{
+		AICommandParms parms(AICMD_RETAIL_SCRIPTED_FEAR, cmdSource);
+		parms.m_obj = source;
+		parms.m_intValue = quickRecovery;
 		aiDoCommand(&parms);
 	}
 

@@ -1362,8 +1362,6 @@ UpdateSleepTime AIUpdateInterface::update()
 	if (m_fearUntil || m_crushWarningUntil)
 	{
 		const UnsignedInt now = TheGameLogic->getFrame();
-		if (m_fearArrivalWait && getStateMachine()->getTemporaryState() != AI_MOVE_TO)
-			beginFearArrivalWait();
 		if (m_fearUntil && now >= m_fearUntil)
 			finishFearMovement();
 		if (m_crushWarningUntil && now >= m_crushWarningUntil)
@@ -3436,6 +3434,9 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_MOVE_AWAY_FROM_UNIT:
 			privateMoveAwayFromUnit( parms->m_obj, parms->m_cmdSource );
 			break;
+		case AICMD_RETAIL_SCRIPTED_FEAR:
+			privateRetailScriptedFear( parms->m_obj, parms->m_intValue != 0, parms->m_cmdSource );
+			break;
 		default:
 			DEBUG_CRASH(("unhandled AI command!"));
 			break;
@@ -4846,6 +4847,19 @@ void AIUpdateInterface::privatePanic( const Waypoint *way, CommandSourceType cmd
 	getStateMachine()->setGoalWaypoint( way );
 	getStateMachine()->setState( AI_PANIC );
 
+}
+
+void AIUpdateInterface::privateRetailScriptedFear( Object *source, Bool quickRecovery, CommandSourceType cmdSource )
+{
+	if (!source || !getObject()->isMobile())
+		return;
+
+	getStateMachine()->clear();
+	setLastCommandSource( cmdSource );
+	getStateMachine()->setGoalObject( source );
+	getStateMachine()->setState( AI_RETAIL_SCRIPTED_FEAR );
+	m_scriptedFearQuickRecovery = quickRecovery;
+	wakeUpNow();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6336,12 +6350,10 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_scriptedFearQuickRecovery = FALSE;
 		} },
-		{ "fear-arrival-wait", [this](Xfer* x) {
-			x->xferBool(&m_scriptedFearRequested);
-			x->xferUnsignedInt(&m_fearArrivalWait);
+		{ "scripted-fear-wait", [this](Xfer* x) {
+			x->xferUnsignedInt(&m_scriptedFearWaitEnd);
 		}, [this] {
-			m_scriptedFearRequested = FALSE;
-			m_fearArrivalWait = 0;
+			m_scriptedFearWaitEnd = 0;
 		} },
 		{ "goal-path-index", [this](Xfer* x) {
 			x->xferInt(&m_nextGoalPathIndex);
@@ -6437,8 +6449,6 @@ void AIUpdateInterface::finishFearMovement()
 {
 	const Bool emotionOwned = std::exchange(m_emotionFearAction, FALSE);
 	m_fearUntil = 0;
-	m_scriptedFearQuickRecovery = FALSE;
-	m_fearArrivalWait = 0;
 	if (emotionOwned)
 	{
 		if (!getObject()->isEffectivelyDead())
@@ -6518,9 +6528,7 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 		const auto* data = getAIUpdateModuleData();
 		const UnsignedInt low = data->m_minCowerTime;
 		const UnsignedInt high = data->m_maxCowerTime;
-		if (m_scriptedFearQuickRecovery)
-			duration = low / 4;
-		else if (low && high > low)
+		if (low && high > low)
 			duration = GameLogicRandomValue(low, high);
 		else if (low || high)
 			duration = std::max(low, high);
@@ -6579,35 +6587,27 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 	}
 	if (retail)
 		chooseLocomotorSet(LOCOMOTORSET_SCARED);
-	constexpr Real scriptedFearDistance = 20.0f;
-	constexpr UnsignedInt scriptedFearFlightLimit = 60 * LOGICFRAMES_PER_SECOND;
-	const Bool waitOnArrival = retail && std::exchange(m_scriptedFearRequested, FALSE);
-	const Real travel = waitOnArrival ? scriptedFearDistance : std::max(12.0f, getCurLocomotorSpeed() * duration);
+	const Real travel = std::max(12.0f, getCurLocomotorSpeed() * duration);
 	goal.x += dx * travel;
 	goal.y += dy * travel;
 	if (retail)
 	{
 		getStateMachine()->savePrimaryGoal();
 		setGoalPositionClipped(&goal, CMD_FROM_SCRIPT);
-		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO,
-			static_cast<Int>(waitOnArrival ? scriptedFearFlightLimit : duration));
+		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO, static_cast<Int>(duration));
 	}
 	else
 		aiMoveToPositionEvenIfSleeping(&goal, CMD_FROM_SCRIPT);
 	beginFear();
-	if (waitOnArrival)
-	{
-		m_fearArrivalWait = duration;
-		m_fearUntil = now + scriptedFearFlightLimit + duration;
-	}
 	return TRUE;
 }
 
-void AIUpdateInterface::beginFearArrivalWait()
+void AIUpdateInterface::beginRetailScriptedFearWait()
 {
-	const UnsignedInt wait = std::exchange(m_fearArrivalWait, 0u);
-	m_fearUntil = TheGameLogic->getFrame() + wait;
-	getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(wait));
+	const auto* data = getAIUpdateModuleData();
+	const UnsignedInt wait = m_scriptedFearQuickRecovery ? data->m_minCowerTime / 4 :
+		static_cast<UnsignedInt>(GameLogicRandomValue(data->m_minCowerTime, data->m_maxCowerTime));
+	m_scriptedFearWaitEnd = TheGameLogic->getFrame() + wait;
 }
 
 void AIUpdateInterface::braceForCrush(UnsignedInt deadline)

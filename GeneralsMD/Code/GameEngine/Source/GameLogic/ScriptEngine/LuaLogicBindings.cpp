@@ -326,15 +326,11 @@ int enterFearState(lua_State* state)
 int enterFearOfObjectState(lua_State* state)
 {
 	Object* object = getObject(state, 1);
-	const Object* source = getObject(state, 2);
+	Object* source = getObject(state, 2);
 	if (!object || !source)
 		return 0;
-	auto* ai = object->getAI();
-	if (ai)
-		ai->requestScriptedFearOfObject(lua_toboolean(state, 3));
-	EmotionTrackerUpdate::signalWeaponEmotion(object, EMOTION_FEAR, source, 0);
-	if (ai)
-		ai->clearScriptedFearRequest();
+	if (auto* ai = object->getAI())
+		ai->aiRetailScriptedFear(source, lua_toboolean(state, 3), CMD_FROM_SCRIPT);
 	return 0;
 }
 

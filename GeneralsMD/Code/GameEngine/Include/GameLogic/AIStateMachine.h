@@ -104,6 +104,7 @@ enum AIStateType CPP_11(: Int)
 	AI_EXIT_INSTANTLY,												///< exit this obj, without waiting -- do it in the onEnter! This frame!
 	AI_GUARD_RETALIATE,												///< attacks attacker but with restrictions (hybrid of attack and guard).
 	AI_FOLLOW_FORMATION_PATH = 0x36,
+	AI_RETAIL_SCRIPTED_FEAR,
 };
 
 //-----------------------------------------------------------------------------------------------------------
@@ -450,6 +451,19 @@ protected:
 
 };
 EMPTY_DTOR(AIMoveAwayFromRepulsorsState)
+
+class AIRetailScriptedFearState : public AIMoveAndTightenState
+{
+	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIRetailScriptedFearState, "AIRetailScriptedFearState")
+public:
+	AIRetailScriptedFearState( StateMachine *machine ) : AIMoveAndTightenState( machine, "AIRetailScriptedFear" ) { }
+	virtual StateReturnType onEnter() override;
+	virtual StateReturnType update() override;
+	virtual void onExit( StateExitType status ) override;
+protected:
+	virtual Bool computePath() override;
+};
+EMPTY_DTOR(AIRetailScriptedFearState)
 
 //-----------------------------------------------------------------------------------------------------------
 /**
