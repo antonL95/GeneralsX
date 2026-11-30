@@ -81,7 +81,7 @@
 3 ai-power-reservations
 4 pkg30-targeting
 4 horde-turn
-4 pkg33-steering
+1 pkg33-steering
 4 terrain-fire
 4 mounted-sync
 4 pkg37-burn
