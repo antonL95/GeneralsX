@@ -337,6 +337,7 @@ public:
 		Set the team's target object.
 	*/
 	Object *getTeamTargetObject();
+	ObjectID getTeamTargetObjectID() const { return m_commonAttackTarget; }
 
 	/**
 		Set the team as active.  A team is considered created when set active.

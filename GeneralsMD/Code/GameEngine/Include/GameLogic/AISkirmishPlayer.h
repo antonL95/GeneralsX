@@ -40,6 +40,14 @@
 class BuildListInfo;
 class SpecialPowerTemplate;
 
+struct RetailBattleSiteRecord
+{
+	Coord3D position{};
+	Real total = 0.0f;
+	std::array<Real, 16> categories{};
+	UnsignedInt created = 0;
+};
+
 
 /**
  * The computer-controlled opponent.
@@ -58,6 +66,8 @@ public:	 // AISkirmish specific methods.
 	static Bool controlsHumanSkirmishSides();
 	static Bool rollRetailSpecialPowerActivation(const Player& player);
 	static Bool hasRetailCombatChain(const ThingTemplate& attacker);
+	const std::vector<ObjectID>& getRetailUnitRegistry() const { return m_retailUnitRegistry; }
+	const std::vector<RetailBattleSiteRecord>& getRetailBattleSites() const { return m_retailBattleSites; }
 	static Real getRetailCombatChainModifier(const ThingTemplate& attacker, const ThingTemplate& target);
 	static const Player* retailTargetBiasEnemy(Player* attackerOwner);
 	static Real getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner);
@@ -167,6 +177,10 @@ protected:
 		std::vector<Real> categories;
 	};
 	RetailThreatScan m_retailThreatScan;
+	std::vector<ObjectID> m_retailUnitRegistry;
+	void syncRetailUnitRegistry();
+	std::vector<RetailBattleSiteRecord> m_retailBattleSites;
+	void updateRetailBattleSites(UnsignedInt frame);
 	void pointRetailThreatScan(const Coord3D& point, UnsignedInt frame);
 	void refreshRetailThreatScan(UnsignedInt frame);
 	struct RetailWallPlan

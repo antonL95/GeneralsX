@@ -386,17 +386,14 @@ constexpr Real RETAIL_BATTLE_SITE_RADIUS = 300.0f;
 constexpr Real RETAIL_BATTLE_SITE_REACH = 300.0f;
 constexpr Real RETAIL_BATTLE_SITE_MERGE = 600.0f;
 constexpr size_t RETAIL_BATTLE_SITE_LIMIT = 20;
+constexpr UnsignedInt RETAIL_BATTLE_SITE_RETENTION_SECONDS = 4;
 constexpr Real RETAIL_ANTI_SITE_RANGE = 600.0f;
 constexpr Real RETAIL_ANTI_SCAN_RANGE = 400.0f;
 constexpr Real RETAIL_ANTI_RUSH_SHARE = 0.25f;
 constexpr Real RETAIL_ANTI_FORCE_CHANCE = 0.0005f;
 
-struct RetailBattleSite
-{
-	Coord3D position;
-	Real total = 0.0f;
-	std::array<Real, RETAIL_THREAT_CATEGORIES> categories{};
-};
+using RetailBattleSite = RetailBattleSiteRecord;
+static_assert(std::tuple_size_v<decltype(RetailBattleSite::categories)> == RETAIL_THREAT_CATEGORIES);
 
 struct RetailAntiStrategy
 {
@@ -432,6 +429,23 @@ Bool isRetailThreatContributor(const Object& object)
 	return object.isKindOf(KINDOF_CAN_ATTACK) || object.isKindOf(KINDOF_HERO) || object.isKindOf(KINDOF_SUPPORT);
 }
 
+Bool isRetailUnitRegistryKind(const Object& object)
+{
+	return !object.isKindOf(KINDOF_UNATTACKABLE) && !object.isKindOf(KINDOF_IMMOBILE) &&
+		!object.isKindOf(KINDOF_STRUCTURE) && !object.isKindOf(KINDOF_SHIP) && isRetailThreatContributor(object);
+}
+
+const Object* retailTeamTarget(const Object& member)
+{
+	const Team* team = member.getTeam();
+	const Object* target = team ? TheGameLogic->findObjectByID(team->getTeamTargetObjectID()) : nullptr;
+	if (!target || target->isEffectivelyDead() || target->getContainedBy() ||
+		(target->testStatus(OBJECT_STATUS_STEALTHED) && !target->testStatus(OBJECT_STATUS_DETECTED) &&
+			!target->testStatus(OBJECT_STATUS_DISGUISED)))
+		return nullptr;
+	return target;
+}
+
 Real horizontalDistanceSquared(const Coord3D& a, const Coord3D& b)
 {
 	const Real dx = a.x - b.x;
@@ -462,7 +476,8 @@ RetailBattleSite makeRetailBattleSite(const Player& player, const Coord3D& posit
 	return site;
 }
 
-void addRetailBattleSite(const Player& player, std::vector<RetailBattleSite>& sites, const Coord3D& position)
+void addRetailBattleSite(const Player& player, std::vector<RetailBattleSite>& sites, const Coord3D& position,
+	UnsignedInt frame)
 {
 	for (;;)
 	{
@@ -484,11 +499,11 @@ void addRetailBattleSite(const Player& player, std::vector<RetailBattleSite>& si
 		sites.erase(nearest);
 	}
 	sites.push_back(makeRetailBattleSite(player, position));
+	sites.back().created = frame;
 }
 
-std::vector<RetailBattleSite> collectRetailBattleSites(const Player& player)
+void registerRetailBattleSites(const Player& player, std::vector<RetailBattleSite>& sites, UnsignedInt frame)
 {
-	std::vector<RetailBattleSite> sites;
 	const Team* defaultTeam = player.getDefaultTeam();
 	for (TeamPrototype* prototype : *player.getPlayerTeams())
 	{
@@ -508,12 +523,11 @@ std::vector<RetailBattleSite> collectRetailBattleSites(const Player& player)
 					horizontalDistanceSquared(*victim->getPosition(), *unit->getPosition()) >
 						RETAIL_BATTLE_SITE_REACH * RETAIL_BATTLE_SITE_REACH)
 					continue;
-				addRetailBattleSite(player, sites, *victim->getPosition());
+				addRetailBattleSite(player, sites, *victim->getPosition(), frame);
 				break;
 			}
 		}
 	}
-	return sites;
 }
 
 Int classifyRetailBattleSite(const RetailBattleSite& site)
@@ -619,11 +633,10 @@ Real weighRetailTeamMember(RetailBattleSite& record, Int kind, Real threat)
 	return threat;
 }
 
-AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const Player& player, RetailBattleSite record,
-	Real selectedThreat, const std::vector<const Object*>& team)
+AISkirmishPlayer::RetailThreatAdmission admitRetailTeamAgainstThreat(const std::vector<RetailBattleSite>& sites,
+	RetailBattleSite record, Real selectedThreat, const std::vector<const Object*>& team)
 {
 	AISkirmishPlayer::RetailThreatAdmission result;
-	const std::vector<RetailBattleSite> sites = collectRetailBattleSites(player);
 	const RetailBattleSite* largest = nullptr;
 	for (const RetailBattleSite& site : sites)
 		if (site.total > (largest ? largest->total : 0.0f))
@@ -2368,10 +2381,42 @@ void AISkirmishPlayer::update()
 {
 	if (RetailFileLayers::enabled())
 	{
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		syncRetailUnitRegistry();
+		if (frame % (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND) == 0)
+			updateRetailBattleSites(frame);
 		updateRetail();
 		return;
 	}
 	AIPlayer::update();
+}
+
+void AISkirmishPlayer::syncRetailUnitRegistry()
+{
+	std::set<ObjectID> registered;
+	std::vector<ObjectID> kept;
+	for (ObjectID id : m_retailUnitRegistry)
+		if (const Object* object = TheGameLogic->findObjectByID(id); object && object->getControllingPlayer() == m_player)
+		{
+			kept.push_back(id);
+			registered.insert(id);
+		}
+	m_retailUnitRegistry = std::move(kept);
+	std::vector<ObjectID> joined;
+	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		if (object->getControllingPlayer() == m_player && !registered.count(object->getID()) &&
+			isRetailUnitRegistryKind(*object))
+			joined.push_back(object->getID());
+	std::sort(joined.begin(), joined.end());
+	m_retailUnitRegistry.insert(m_retailUnitRegistry.end(), joined.begin(), joined.end());
+}
+
+void AISkirmishPlayer::updateRetailBattleSites(UnsignedInt frame)
+{
+	const UnsignedInt retention = RETAIL_BATTLE_SITE_RETENTION_SECONDS * LOGICFRAMES_PER_SECOND;
+	m_retailBattleSites.erase(std::remove_if(m_retailBattleSites.begin(), m_retailBattleSites.end(),
+		[&](const RetailBattleSite& site) { return frame - site.created >= retention; }), m_retailBattleSites.end());
+	registerRetailBattleSites(*m_player, m_retailBattleSites, frame);
 }
 
 Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned, UnsignedInt frame, Bool canStart, Bool trace)
@@ -2656,7 +2701,11 @@ AISkirmishPlayer::RetailThreatAdmission AISkirmishPlayer::evaluateRetailThreatAd
 	const Object& target, const std::vector<const Object*>& team)
 {
 	const RetailBattleSite record = scanRetailTargetThreat(player, *target.getPosition(), retailTuning.defaultTargetThreatRadius);
-	return admitRetailTeamAgainstThreat(player, record, record.total, team);
+	if (const auto* ai = dynamic_cast<const AISkirmishPlayer*>(player.getAIPlayer()))
+		return admitRetailTeamAgainstThreat(ai->m_retailBattleSites, record, record.total, team);
+	std::vector<RetailBattleSite> sites;
+	registerRetailBattleSites(player, sites, TheGameLogic->getFrame());
+	return admitRetailTeamAgainstThreat(sites, record, record.total, team);
 }
 
 Real AISkirmishPlayer::getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner)
@@ -3233,23 +3282,17 @@ void AISkirmishPlayer::updateRetail()
 			}
 			return state.open ? RetailUpgradeScore::Normal : RetailUpgradeScore::Reject;
 		};
-		std::optional<std::vector<RetailBattleSite>> battleSites;
 		const auto antiScore = [&](const Object& producer, const RetailAntiStrategy& rule) {
 			if (producer.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
 				producer.testStatus(OBJECT_STATUS_SUMMONING_REPLACEMENT))
 				return RetailUpgradeScore::Reject;
 			if (phase == 0)
 			{
-				Int owned = 0;
+				const Int owned = static_cast<Int>(m_retailUnitRegistry.size());
 				Int counters = 0;
-				for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
-				{
-					if (object->getControllingPlayer() != m_player || object->isEffectivelyDead() || object->isKindOf(KINDOF_STRUCTURE))
-						continue;
-					++owned;
-					if (object->isKindOf(rule.rushCounter))
+				for (ObjectID id : m_retailUnitRegistry)
+					if (const Object* object = TheGameLogic->findObjectByID(id); object && object->isKindOf(rule.rushCounter))
 						++counters;
-				}
 				return owned > 0 && INT_TO_REAL(counters) / INT_TO_REAL(owned) >= RETAIL_ANTI_RUSH_SHARE ?
 					RetailUpgradeScore::Reject : RetailUpgradeScore::Force;
 			}
@@ -3257,13 +3300,11 @@ void AISkirmishPlayer::updateRetail()
 			const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
 			if (victim && !victim->isKindOf(KINDOF_STRUCTURE) && victim->isKindOf(rule.target))
 				return RetailUpgradeScore::Force;
-			if (!battleSites)
-				battleSites = collectRetailBattleSites(*m_player);
 			const RetailBattleSite* site = nullptr;
 			Real best = RETAIL_ANTI_SITE_RANGE * RETAIL_ANTI_SITE_RANGE;
 			Real referenceX = producer.getPosition()->x;
 			Real referenceY = producer.getPosition()->y;
-			for (const RetailBattleSite& candidate : *battleSites)
+			for (const RetailBattleSite& candidate : m_retailBattleSites)
 			{
 				if (victim)
 				{
@@ -3293,6 +3334,11 @@ void AISkirmishPlayer::updateRetail()
 				closest = nearby->next();
 			if (closest &&(closest->isKindOf(rule.target) || closest->isKindOf(rule.nearbyAlso)))
 				return RetailUpgradeScore::Force;
+			if (&rule == retailAntiStrategy(SkirmishUpgradeHeuristic::AntiCavalry) && victim)
+				if (const Object* teamTarget = retailTeamTarget(producer); teamTarget && teamTarget->isKindOf(KINDOF_STRUCTURE) &&
+					horizontalDistanceSquared(*producer.getPosition(), *victim->getPosition()) <
+						RETAIL_ANTI_SITE_RANGE * RETAIL_ANTI_SITE_RANGE)
+					return RetailUpgradeScore::Force;
 			return GameLogicRandomValueReal(0.0f, 1.0f) < RETAIL_ANTI_FORCE_CHANCE ?
 				RetailUpgradeScore::Force : RetailUpgradeScore::Reject;
 		};
@@ -4690,7 +4736,7 @@ void AISkirmishPlayer::updateRetail()
 			if (team.size() >= recruitLimit)
 				break;
 		}
-		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(*m_player, record, selectedThreat, team);
+		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(m_retailBattleSites, record, selectedThreat, team);
 		threatAtSelection = selectedThreat;
 		if (trace)
 			std::fprintf(stderr, "AI_THREAT_ADMIT\t%u\t%d\t%d\t%d\t%d\t%zu\t%a\t%a\n", frame, playerIndex, target->getID(),
@@ -4886,6 +4932,8 @@ void AISkirmishPlayer::newMap()
 	m_retailStrategicCandidates.clear();
 	m_retailStrategicTarget = -1;
 	m_retailStrategicListed = FALSE;
+	m_retailUnitRegistry.clear();
+	m_retailBattleSites.clear();
 
 	/* Get our proper build list. */
 	AsciiString mySide = m_player->getSide();
@@ -5298,6 +5346,32 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			m_retailStrategicCandidates.clear();
 			m_retailStrategicTarget = -1;
 			m_retailStrategicListed = FALSE;
+		}},
+		{"skirmish-unit-registry", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailUnitRegistry.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+				m_retailUnitRegistry.assign(count, INVALID_ID);
+			for (ObjectID& id : m_retailUnitRegistry)
+				x->xferObjectID(&id);
+		}, [this] {
+			m_retailUnitRegistry.clear();
+		}},
+		{"skirmish-battle-sites", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailBattleSites.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+				m_retailBattleSites.assign(count, {});
+			for (RetailBattleSite& site : m_retailBattleSites)
+			{
+				x->xferCoord3D(&site.position);
+				x->xferUnsignedInt(&site.created);
+				x->xferReal(&site.total);
+				for (Real& category : site.categories)
+					x->xferReal(&category);
+			}
+		}, [this] {
+			m_retailBattleSites.clear();
 		}}
 	});
 }
