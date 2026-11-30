@@ -1,1 +1,10 @@
-19 Player_1 GondorFountainGuardHorde 2510 1100 0.52
+27 Player_1 GondorFountainGuardHorde 0.18
+31 Player_1 GondorFountainGuardHorde 0.18
+40 Player_1 GondorFountainGuardHorde 0.18
+53 Player_1 GondorFountainGuardHorde 0.18
+60 Player_1 GondorFountainGuardHorde 0.18
+73 Player_1 GondorFountainGuardHorde 0.18
+91 Player_1 GondorFountainGuardHorde 0.18
+119 Player_1 GondorFountainGuardHorde 0.18
+154 Player_1 GondorFountainGuardHorde 0.18
+181 Player_1 GondorFountainGuardHorde 0.18
