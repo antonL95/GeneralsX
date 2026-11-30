@@ -22,4 +22,7 @@ check() {
         ' "$log" || return 1
         printf 'PASS heal spell casts at the held area heal entry and keeps it (%s)\n' "$phase"
     fi
+    if covers 230; then
+        expect 'TEST skirmish-omni former-member frame=230 contained=0 member=1 uncounted=1' || return 1
+    fi
 }

@@ -3278,7 +3278,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 						current += contain->getContainCount();
 					}
 				}
-				else if (!unit->testStatus(OBJECT_STATUS_HORDE_MEMBER) && !HordeContain::get(unit->getContainedBy()))
+				else if (!unit->testStatus(OBJECT_STATUS_HORDE_MEMBER))
 				{
 					++maximum;
 					++current;
