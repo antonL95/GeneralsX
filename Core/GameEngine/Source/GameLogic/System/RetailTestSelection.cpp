@@ -154,18 +154,18 @@ SelectionRestore::~SelectionRestore()
 
 void SelectionRestore::restore() const
 {
-	const bool drawablesChanged = !sameMembers(selectedDrawables(), m_drawables);
-	const bool groupChanged = !sameMembers(queuedLogicSelection(), m_group);
-	if (drawablesChanged)
+	if (!sameMembers(selectedDrawables(), m_drawables))
 	{
+		const DrawableList current = *TheInGameUI->getAllSelectedDrawables();
+		for (Drawable* draw : current)
+			TheInGameUI->deselectDrawable(draw);
 		const std::vector<DrawableID> drawables = living(m_drawables);
-		TheInGameUI->deselectAllDrawables();
 		for (auto it = drawables.rbegin(); it != drawables.rend(); ++it)
 			TheInGameUI->selectDrawable(livingDrawable(*it));
 	}
 
 	const std::vector<ObjectID> group = living(m_group);
-	if ((drawablesChanged || groupChanged) && !sameMembers(living(queuedLogicSelection()), group))
+	if (!sameMembers(queuedLogicSelection(), m_group) && !sameMembers(living(queuedLogicSelection()), group))
 	{
 		if (group.empty())
 			TheMessageStream->appendMessage(GameMessage::MSG_DESTROY_SELECTED_GROUP);
