@@ -1701,6 +1701,11 @@ Real rotwkGroupTravelDistance(const Coord3D& from, const Coord3D& to)
 	return WWMath::SqrtfOrigin(sqr(to.x - from.x) + sqr(to.y - from.y));
 }
 
+Real rotwkLayoutLength(const Coord2D& from, const Coord2D& to)
+{
+	return WWMath::SqrtfOrigin(sqr(to.x - from.x) + sqr(to.y - from.y));
+}
+
 Bool tryRotwkGroupCorridor(std::vector<RotwkGroupMove>& movers, const Coord3D& from, const Coord3D& to,
 	const Coord2D& spineOffset, const std::set<ObjectID>& departingGroup, Real& longestDistance)
 {
@@ -1770,7 +1775,8 @@ Bool applyRotwkColumnLayout(const std::vector<Object*>& units, const Coord2D& st
 		member.offsetY = offset.y;
 		members.push_back(member);
 	}
-	if (!RotwkGroupFormationLayout::layout(members, params, start.x, start.y, end.x, end.y))
+	if (!RotwkGroupFormationLayout::layout(members, params, start.x, start.y, end.x, end.y,
+		rotwkLayoutLength(start, end)))
 		return FALSE;
 	const FormationID id = TheAI->getNextFormationID();
 	for (size_t index = 0; index < ordered.size(); ++index)
@@ -1839,7 +1845,8 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 	const Bool columnLayout = applyRotwkColumnLayout(layoutUnits, layoutStart, layoutEnd);
 	Real headingX = 0.0f;
 	Real headingY = 0.0f;
-	RotwkGroupFormationLayout::heading(layoutStart.x, layoutStart.y, layoutEnd.x, layoutEnd.y, headingX, headingY);
+	RotwkGroupFormationLayout::heading(layoutStart.x, layoutStart.y, layoutEnd.x, layoutEnd.y,
+		rotwkLayoutLength(layoutStart, layoutEnd), headingX, headingY);
 	Real rotation = 0.0f;
 	const Real travelX = pos->x - center.x;
 	const Real travelY = pos->y - center.y;

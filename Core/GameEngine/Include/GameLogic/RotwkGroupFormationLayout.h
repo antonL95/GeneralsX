@@ -5,8 +5,6 @@
 #include <cstddef>
 #include <vector>
 
-#include "WWMath/wwmath.h"
-
 namespace RotwkGroupFormationLayout
 {
 inline constexpr int PRIORITY_COUNT = 13;
@@ -134,11 +132,10 @@ inline void placeSquad(const Squad& squad, std::vector<Member>& members, const P
 	}
 }
 
-inline void heading(float startX, float startY, float endX, float endY, float& x, float& y)
+inline void heading(float startX, float startY, float endX, float endY, float length, float& x, float& y)
 {
 	x = endX - startX;
 	y = endY - startY;
-	const float length = WWMath::SqrtfOrigin(x * x + y * y);
 	if (length != 0.0f)
 	{
 		x /= length;
@@ -258,7 +255,8 @@ inline void shiftToFront(std::vector<Member>& members, const std::vector<std::si
 	}
 }
 
-inline bool layout(std::vector<Member>& members, const Params& params, float startX, float startY, float endX, float endY)
+inline bool layout(std::vector<Member>& members, const Params& params, float startX, float startY, float endX, float endY,
+	float length)
 {
 	if (members.empty() || params.columns <= 0)
 		return false;
@@ -333,7 +331,7 @@ inline bool layout(std::vector<Member>& members, const Params& params, float sta
 
 	float headingX = 0.0f;
 	float headingY = 0.0f;
-	heading(startX, startY, endX, endY, headingX, headingY);
+	heading(startX, startY, endX, endY, length, headingX, headingY);
 	swapTowardPositions(members, order, params, startX, startY, headingX, headingY);
 	shiftToFront(members, order, params);
 	return true;
