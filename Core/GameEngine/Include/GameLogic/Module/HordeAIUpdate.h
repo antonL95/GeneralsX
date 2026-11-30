@@ -52,7 +52,8 @@ public:
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 private:
-	static Bool relaysContact(const Object* member, Object* other);
+	static Bool relaysContact(const Object* member, Object* other, const Object* memberTarget);
+	Bool hasRecentContactWith(const Object* other) const;
 	enum class SiegeDeploymentPhase { Follow, Wait, Board };
 	struct SiegeDeployment
 	{

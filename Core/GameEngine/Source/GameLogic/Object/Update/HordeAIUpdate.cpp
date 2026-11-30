@@ -42,6 +42,7 @@ constexpr Real FORMATION_REFORM_ANGLE = PI / 6.0f;
 constexpr Int MAX_ADVANCE_ATTEMPTS = 2;
 constexpr Real BATTLE_MELEE_RANGE_FACTOR = 1.15f;
 constexpr UnsignedInt CONTACT_CHASE_EXTEND_SECONDS = 4;
+constexpr Real CONTACT_RELAY_REACH = 100.0f;
 
 Bool hasMeleeWeapon(const Object* horde)
 {
@@ -89,6 +90,14 @@ Object* liveTarget(ObjectID id)
 {
 	Object* target = id != INVALID_ID ? TheGameLogic->findObjectByID(id) : nullptr;
 	return target && !target->isEffectivelyDead() ? target : nullptr;
+}
+
+const Object* hordeOf(const Object* object)
+{
+	if (object->isKindOf(KINDOF_HORDE))
+		return object;
+	const Object* container = object->getContainedBy();
+	return container && container->isKindOf(KINDOF_HORDE) ? container : nullptr;
 }
 
 Bool hasMeleeAttackingMember(const HordeContain& contain)
@@ -199,14 +208,14 @@ void HordeAIUpdate::memberCollided(Object* member, Object* target)
 		if (horde->hasRecentContact())
 			return;
 		const Object* targetAnchor = HordeContain::getAnchor(target);
-		if ((!targetAnchor || horde->m_attackTarget != targetAnchor->getID()) && !relaysContact(member, target))
+		if ((!targetAnchor || horde->m_attackTarget != targetAnchor->getID()) && !relaysContact(member, target, TheGameLogic->findObjectByID(horde->m_attackTarget)))
 			return;
 	}
 	horde->m_contactTarget = horde->m_attackTarget;
 	horde->m_contactUntil = TheGameLogic->getFrame() + 3 * LOGICFRAMES_PER_SECOND;
 }
 
-Bool HordeAIUpdate::relaysContact(const Object* member, Object* other)
+Bool HordeAIUpdate::relaysContact(const Object* member, Object* other, const Object* memberTarget)
 {
 	Object* otherHorde = HordeContain::getAnchor(other);
 	if (!otherHorde)
@@ -216,7 +225,18 @@ Bool HordeAIUpdate::relaysContact(const Object* member, Object* other)
 	if (!otherContain || !otherAI || otherAI->getModuleNameKey() != NAMEKEY("HordeAIUpdate") ||
 		member->getRelationship(otherHorde) != ENEMIES)
 		return FALSE;
-	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContact() && hasMeleeAttackingMember(*otherContain);
+	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContactWith(memberTarget) && hasMeleeAttackingMember(*otherContain);
+}
+
+Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
+{
+	const Object* contact = other && m_contactUntil > TheGameLogic->getFrame() ? TheGameLogic->findObjectByID(m_contactTarget) : nullptr;
+	if (!contact)
+		return FALSE;
+	const Object* horde = getObject();
+	const Real gap = WWMath::SqrtfOrigin(distanceSquared(*other->getPosition(), *horde->getPosition())) -
+		other->getGeometryInfo().getBoundingCircleRadius() - horde->getGeometryInfo().getBoundingCircleRadius();
+	return std::max(gap, 0.0f) < CONTACT_RELAY_REACH || hordeOf(contact) == hordeOf(other);
 }
 
 Bool HordeAIUpdate::hasRecentContact() const
