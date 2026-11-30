@@ -72,7 +72,6 @@ struct HeroSlot
 	const ThingTemplate *appearance = nullptr;
 	ObjectID id = INVALID_ID;
 	Bool alive = FALSE;
-	Bool reviving = FALSE;
 	Bool selected = FALSE;
 	Bool attacked = FALSE;
 	Bool builder = FALSE;
@@ -91,8 +90,6 @@ struct HeroMemory
 {
 	const ThingTemplate *hero = nullptr;
 	Int level = 0;
-	Int maxLevel = 1;
-	Real rankProgress = 0.0f;
 	Bool alive = FALSE;
 	UnsignedInt levelUpStart = 0;
 	Bool levelUp = FALSE;
@@ -238,11 +235,12 @@ struct Census
 void collectHero(Object *obj, void *userData)
 {
 	Census &census = *static_cast<Census *>(userData);
-	if (obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+	if (obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 		return;
+	const Bool dead = obj->isEffectivelyDead();
 	if (!obj->isKindOf(KINDOF_HERO))
 	{
-		if (!obj->isKindOf(KINDOF_PORTER))
+		if (dead || !obj->isKindOf(KINDOF_PORTER))
 			return;
 		if (!obj->isSelectable())
 			return;
@@ -271,14 +269,19 @@ void collectHero(Object *obj, void *userData)
 	const ThingTemplate *appearance = obj->getTemplate();
 	const auto existing = std::find_if(census.slots->begin(), census.slots->end(),
 		[hero](const HeroSlot& slot) { return slot.hero == hero; });
-	if (existing != census.slots->end() && (existing->hasButtonImage() || !appearance->getButtonImage()))
-		return;
+	if (existing != census.slots->end())
+	{
+		const Bool revived = !existing->alive && !dead;
+		const Bool betterArt = existing->alive == !dead && !existing->hasButtonImage() && appearance->getButtonImage();
+		if (!revived && !betterArt)
+			return;
+	}
 	HeroSlot slot;
 	slot.hero = hero;
 	slot.appearance = appearance;
 	slot.id = obj->getID();
-	slot.alive = TRUE;
-	slot.lifetime = RetailWorldUI::remainingLifetime(*obj);
+	slot.alive = !dead;
+	slot.lifetime = dead ? 0.0f : RetailWorldUI::remainingLifetime(*obj);
 	if (const ExperienceTracker *tracker = obj->getExperienceTracker())
 	{
 		slot.level = tracker->getRank();
@@ -287,7 +290,9 @@ void collectHero(Object *obj, void *userData)
 			slot.rankProgress = tracker->getLevelProgress();
 	}
 	const BodyModuleInterface *body = obj->getBodyModule();
-	if (body && body->getMaxHealth() > 0.0f)
+	if (dead)
+		slot.health = 0.0f;
+	else if (body && body->getMaxHealth() > 0.0f)
 	{
 		slot.maxHealth = body->getMaxHealth();
 		slot.health = std::clamp(body->getHealth() / body->getMaxHealth(), 0.0f, 1.0f);
@@ -296,7 +301,7 @@ void collectHero(Object *obj, void *userData)
 		slot.attacked = damaged && *damaged > 0 && now >= *damaged && now - *damaged < AttackedFrames;
 	}
 	const Drawable *drawable = obj->getDrawable();
-	slot.selected = drawable && drawable->isSelected();
+	slot.selected = !dead && drawable && drawable->isSelected();
 	if (existing == census.slots->end())
 		census.slots->push_back(slot);
 	else
@@ -308,28 +313,6 @@ std::vector<HeroSlot> collectHeroes(const Player *player, HeroSlot& builders)
 	std::vector<HeroSlot> slots;
 	Census census{ player, &slots, &builders };
 	player->iterateObjects(collectHero, &census);
-	const Int count = HeroRoster::count(player);
-	for (Int i = 0; i < count; ++i)
-	{
-		const ThingTemplate *hero = HeroRoster::heroAt(player, i);
-		if (!hero || HeroRoster::stateAt(player, i) != HeroRules::State::Revivable)
-			continue;
-		Bool present = FALSE;
-		for (const HeroSlot &slot : slots)
-			present = present || slot.hero->isEquivalentTo(hero);
-		if (present)
-			continue;
-		HeroSlot slot;
-		slot.hero = hero;
-		slot.appearance = hero;
-		slot.level = HeroRoster::savedLevelAt(player, i);
-		const HeroMemory &memory = memoryFor(hero);
-		slot.maxLevel = MAX(slot.level, memory.maxLevel);
-		slot.rankProgress = memory.rankProgress;
-		slot.health = 0.0f;
-		slot.reviving = HeroRoster::isQueued(player, hero);
-		slots.push_back(slot);
-	}
 	return slots;
 }
 
@@ -370,8 +353,6 @@ void trackEvents(const std::vector<HeroSlot> &slots)
 			memory.levelUpStart = now;
 		}
 		memory.level = slot.level;
-		memory.maxLevel = slot.maxLevel;
-		memory.rankProgress = slot.rankProgress;
 		memory.alive = slot.alive;
 		memory.lifecycleAnnouncements = direct;
 	}
@@ -679,8 +660,6 @@ void drawHero(const HeroSlot &slot, Int index, const ICoord2D &origin, Real scal
 		TheDisplay->setCircularClip(0, 0, 0);
 	}
 
-	if (slot.reviving)
-		drawImageBox(findImage("UiRetailHeroRevive"), centeredHeroBox(origin, scale, index, HeroSize));
 	if (!slot.alive)
 		drawImageBox(findImage("UiRetailHeroFireRing"), centeredHeroBox(origin, scale, index, HaloSize));
 	else if (slot.attacked)
@@ -954,8 +933,8 @@ void dump(UnsignedInt frame)
 	for (size_t i = 0; i < s_bar.slots.size(); ++i)
 	{
 		const HeroSlot &slot = s_bar.slots[i];
-		std::fprintf(stderr, "TEST roster %u slot=%d %s builders=%d\n", frame, static_cast<int>(i),
-			slot.builder ? "builder" : slot.hero->getName().str(), slot.idleBuilders);
+		std::fprintf(stderr, "TEST roster %u slot=%d %s builders=%d alive=%d\n", frame, static_cast<int>(i),
+			slot.builder ? "builder" : slot.hero->getName().str(), slot.idleBuilders, slot.alive ? 1 : 0);
 	}
 }
 
