@@ -2078,6 +2078,11 @@ void BaseHeightMapRenderObjClass::sinkMapTree(const Coord3D& pos)
 		m_treeBuffer->sinkTreeAt(pos);
 }
 
+Bool BaseHeightMapRenderObjClass::getMapTreeHeight(const Coord3D& pos, Real radius, Real& height) const
+{
+	return m_treeBuffer && m_treeBuffer->getTreeHeight(pos, radius, height);
+}
+
 //=============================================================================
 // BaseHeightMapRenderObjClass::addTree
 //=============================================================================

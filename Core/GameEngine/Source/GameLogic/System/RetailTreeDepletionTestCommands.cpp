@@ -10,6 +10,7 @@
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/TerrainVisual.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
@@ -78,8 +79,16 @@ void handleTreeDepletion(const RetailTestCommands::Context& ctx)
 			experience->getRank(), experience->getRetailExperience());
 		return;
 	}
+	if (ctx.action == "tree-depletion-height")
+	{
+		Real height = 0.0f;
+		const Bool drawn = TheTerrainVisual && TheTerrainVisual->getMapTreeHeight(ctx.position, SAME_TREE_RADIUS, height);
+		std::fprintf(stderr, "TEST tree-depletion height frame=%u tree=%d drawn=%d z=%.4f\n", ctx.frame, atoi(ctx.argument),
+			drawn, drawn ? height : 0.0f);
+		return;
+	}
 	Coord3D tree;
-	const Bool listed = TheTerrainLogic->findNearestHarvestTree(ctx.position, SAME_TREE_RADIUS, {}, tree);
+	const Bool listed =TheTerrainLogic->findNearestHarvestTree(ctx.position, SAME_TREE_RADIUS, {}, tree);
 	if (ctx.action == "tree-depletion-drain")
 	{
 		if (listed)

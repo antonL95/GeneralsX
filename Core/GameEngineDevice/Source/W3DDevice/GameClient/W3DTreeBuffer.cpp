@@ -93,6 +93,7 @@ enum
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
+#include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
@@ -1536,6 +1537,28 @@ void W3DTreeBuffer::sinkTreeAt(const Coord3D& pos)
 	tree->m_sinkFramesLeft = data->m_sinkFrames;
 }
 
+Bool W3DTreeBuffer::getTreeHeight(const Coord3D& pos, Real radius, Real& height) const
+{
+	Real nearest = radius * radius;
+	Bool found = FALSE;
+	for (Int i = 0; i < m_numTrees; ++i)
+	{
+		const TTree& tree = m_trees[i];
+		if (tree.treeType < 0 || tree.treeType >= m_numTreeTypes)
+			continue;
+		const Real dx = tree.location.X - pos.x;
+		const Real dy = tree.location.Y - pos.y;
+		const Real distance = dx * dx + dy * dy;
+		if (distance <= nearest)
+		{
+			nearest = distance;
+			height = tree.location.Z;
+			found = TRUE;
+		}
+	}
+	return found;
+}
+
 TTree* W3DTreeBuffer::findTreeAt(const Coord3D& pos)
 {
 	for (Int i = 0; i < m_numTrees; ++i)
@@ -1895,7 +1918,8 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	}
 
 	// TheSuperHackers @tweak The tree sway, topple and sink time steps are now decoupled from the render update.
-	const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+	const Bool mirrored = TheWaterRenderObj && TheWaterRenderObj->isRenderingMirror();
+	const Real timeScale = mirrored ? 0.0f : TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
 	Vector3 swayFactor[MAX_SWAY_TYPES];
 	Int i;
 	for (i=0; i<MAX_SWAY_TYPES; i++)

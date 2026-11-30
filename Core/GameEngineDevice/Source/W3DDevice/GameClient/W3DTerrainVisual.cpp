@@ -1104,6 +1104,11 @@ void W3DTerrainVisual::sinkMapTree(const Coord3D& pos)
 		m_terrainRenderObject->sinkMapTree(pos);
 }
 
+Bool W3DTerrainVisual::getMapTreeHeight(const Coord3D& pos, Real radius, Real& height) const
+{
+	return m_terrainRenderObject && m_terrainRenderObject->getMapTreeHeight(pos, radius, height);
+}
+
 void W3DTerrainVisual::addProp(const ThingTemplate *tTemplate, const Coord3D *pos, Real angle)
 {
 	ModelConditionFlags state;

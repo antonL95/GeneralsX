@@ -2,6 +2,18 @@
 12 tree-depletion-drain PlyrCreeps - 2 0 916 93
 12 tree-depletion-drain PlyrCreeps - 2 0 995 72
 12 tree-depletion-drain PlyrCreeps - 2 0 1023 62
-12 tree-depletion-drain PlyrCreeps - 2 0 1072 81
 12 tree-depletion-drain PlyrCreeps - 2 0 1137 52
 15 create PlyrCreeps MordorLumberMill 0 1030,200,0
+205 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+210 tree-depletion-drain PlyrCreeps - 0 0 1072 81
+220 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+250 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+280 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+310 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+340 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+380 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+420 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+460 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+500 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+520 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+540 tree-depletion-height PlyrCreeps - 2 1072 1072 81

@@ -268,6 +268,7 @@ public:
 	virtual void removeMapTree(const Coord3D& pos) = 0;
 	virtual void fellMapTree(const Coord3D& pos, const Coord3D& harvesterPos) = 0;
 	virtual void sinkMapTree(const Coord3D& pos) = 0;
+	virtual Bool getMapTreeHeight(const Coord3D&, Real, Real&) const { return FALSE; }
 
 	//
 	// Modify height.

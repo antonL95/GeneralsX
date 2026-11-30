@@ -112,6 +112,7 @@ public:
 	void removeMapTree(const Coord3D& pos) override;
 	void fellMapTree(const Coord3D& pos, const Coord3D& harvesterPos) override;
 	void sinkMapTree(const Coord3D& pos) override;
+	Bool getMapTreeHeight(const Coord3D& pos, Real radius, Real& height) const override;
 
 	virtual void removeTreesAndPropsForConstruction(
 		const Coord3D* pos,

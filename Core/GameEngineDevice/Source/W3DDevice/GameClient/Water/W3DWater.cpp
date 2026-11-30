@@ -1627,7 +1627,9 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 	cam->Set_Oblique_Near_Plane(&waterSurface);
 	cam->Apply();
 
+	m_renderingMirror = TRUE;
 	WW3D::Render(m_parentScene,cam);
+	m_renderingMirror = FALSE;
 
 	cam->Set_Oblique_Near_Plane(nullptr);
 	cam->Set_Transform(OldCameraMatrix);	//restore original non-reflected matrix
