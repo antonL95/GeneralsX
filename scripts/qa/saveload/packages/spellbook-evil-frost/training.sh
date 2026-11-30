@@ -155,6 +155,52 @@ SPELLPAYLOADS buff frame=1420 object=PlyrCreeps:FrostSunHero:0 health=99835.0 li
 SPELLPAYLOADS buff frame=1420 object=PlyrCreeps:FrostSunBeast:0 health=99780.0 list=UnrelentingSun_SpeedDebuffBonus remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 SPELLPAYLOADS buff frame=1420 object=PlyrCreeps:FrostSunEngine:0 health=99835.0 list=UnrelentingSun_SpeedDebuffBonus remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 SPELLPAYLOADS buff frame=1420 object=PlyrCreeps:FrostSunHall:0 health=100000.0 list=UnrelentingSun_SpeedDebuffBonus remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+CMDTRIGGER book frame=600 set=AngmarSpellBookCommandSet ok=1
+CMDTRIGGER cast frame=610 player=Player_1 button=Command_SpellBookHaradWarChant slot=0 valid=1
+CMDTRIGGER cast frame=615 player=Player_1 button=Command_SpellBookHaradSouthronBarricade slot=2 valid=0
+COMBATPARTIALS ready frame=617 button=Command_SpellBookHaradSouthronBarricade ready=1 readyFrame=600
+CMDTRIGGER cast frame=620 player=Player_1 button=Command_SpellBookHaradSouthronBarricade slot=2 valid=1
+CMDTRIGGER cast frame=625 player=Player_1 button=Command_SpellBookHaradForthMenofDarkness slot=5 valid=0
+COMBATPARTIALS ready frame=627 button=Command_SpellBookHaradForthMenofDarkness ready=1 readyFrame=600
+CMDTRIGGER cast frame=630 player=Player_1 button=Command_SpellBookHaradForthMenofDarkness slot=5 valid=1
+CMDTRIGGER cast frame=635 player=Player_1 button=Command_SpellBookTribesofHarad slot=6 valid=0
+COMBATPARTIALS ready frame=637 button=Command_SpellBookTribesofHarad ready=1 readyFrame=600
+CMDTRIGGER cast frame=640 player=Player_1 button=Command_SpellBookTribesofHarad slot=6 valid=1
+SPELLPAYLOADS buff frame=640 object=Player_1:FrostHarOwn:0 health=100000.0 list=SpellBookWarChant remaining=1771 dealt=1.250 taken=0.800 speed=1.000
+SPELLPAYLOADS buff frame=640 object=Player_1:FrostHarFar:0 health=100000.0 list=SpellBookWarChant remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS buff frame=640 object=Player_1:FrostHarBeast:0 health=100000.0 list=SpellBookWarChant remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS buff frame=640 object=PlyrCreeps:FrostHarEnemy:0 health=100000.0 list=SpellBookWarChant remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+CMDTRIGGER cast frame=645 player=Player_1 button=Command_SpellBookHaradKhandishCharioteers slot=7 valid=0
+COMBATPARTIALS ready frame=647 button=Command_SpellBookHaradKhandishCharioteers ready=1 readyFrame=600
+CMDTRIGGER cast frame=650 player=Player_1 button=Command_SpellBookHaradKhandishCharioteers slot=7 valid=1
+COMBATPARTIALS ready frame=660 button=Command_SpellBookHaradWarChant ready=0 readyFrame=6011
+COMBATPARTIALS ready frame=660 button=Command_SpellBookHaradSouthronBarricade ready=0 readyFrame=6021
+COMBATPARTIALS ready frame=660 button=Command_SpellBookHaradForthMenofDarkness ready=0 readyFrame=11431
+COMBATPARTIALS ready frame=660 button=Command_SpellBookTribesofHarad ready=0 readyFrame=11441
+COMBATPARTIALS ready frame=660 button=Command_SpellBookHaradKhandishCharioteers ready=0 readyFrame=16851
+SPELLPAYLOADS summon frame=700 object=Player_1:HaradSentryTower:0 pos=2200,680 health=1050.0 max=1050.0 justBuilt=1 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=700 object=Player_1:HaradTribalCamp:0 pos=1500,1270 health=2000.0 max=2000.0 justBuilt=1 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=700 object=Player_1:HaradKhanofRhun_Summoned:0 pos=1700,2300 health=2000.0 max=2000.0 justBuilt=0 contained=-1 lifeLeft=1792
+SPELLPAYLOADS summon frame=700 object=Player_1:HaradEasterlingHorde_Summoned:0 pos=1740,2300 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1792
+SPELLPAYLOADS summon frame=700 object=Player_1:HaradEasterlingHorde_Summoned:1 pos=1680,2335 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1792
+SPELLPAYLOADS summon frame=760 object=Player_1:HaradSentryTower:0 pos=2200,680 health=1050.0 max=1050.0 justBuilt=1 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=780 object=Player_1:HaradSentryTower:0 pos=2200,680 health=1050.0 max=1050.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradSentryTower:0 pos=2200,680 health=1050.0 max=1050.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradTribalCamp:0 pos=1500,1270 health=2000.0 max=2000.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradKhanofRhun_Summoned:0 pos=1700,2300 health=2000.0 max=2000.0 justBuilt=0 contained=-1 lifeLeft=1692
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradEasterlingHorde_Summoned:0 pos=1740,2300 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1692
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradEasterlingHorde_Summoned:1 pos=1680,2335 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1692
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradEasterlingHorde_Summoned:2 missing=1
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradKhandishChariot_Summoned:2 pos=2380,1825 health=3150.0 max=3150.0 justBuilt=0 contained=0 lifeLeft=2612
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradKhandishChariot_Summoned:3 missing=1
+SPELLPAYLOADS summon frame=800 object=Player_1:HaradKhandishChariot_Summoned:0 pos=2440,1860 health=3150.0 max=3150.0 justBuilt=0 contained=0 lifeLeft=2612
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradSentryTower:0 pos=2200,680 health=1050.0 max=1050.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradTribalCamp:0 pos=1500,1270 health=2000.0 max=2000.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradKhanofRhun_Summoned:0 pos=1700,2300 health=2000.0 max=2000.0 justBuilt=0 contained=-1 lifeLeft=1592
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradEasterlingHorde_Summoned:0 pos=1740,2300 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1592
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradEasterlingHorde_Summoned:1 pos=1680,2335 health=1.0 max=1.0 justBuilt=0 contained=15 lifeLeft=1592
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradKhandishChariot_Summoned:2 pos=2380,1825 health=3150.0 max=3150.0 justBuilt=0 contained=0 lifeLeft=2512
+SPELLPAYLOADS summon frame=900 object=Player_1:HaradKhandishChariot_Summoned:0 pos=2440,1860 health=3150.0 max=3150.0 justBuilt=0 contained=0 lifeLeft=2512
 LINES
 }
 
