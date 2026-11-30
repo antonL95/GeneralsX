@@ -29,6 +29,19 @@ check() {
         expect 'TEST skirmish-omni castle frame=252 before=500 queued=1' || return 1
         expect 'TEST skirmish-omni castle frame=290 threat=0 upgraded=1' || return 1
     fi
+    if covers 450; then
+        awk -F '\t' '
+            $1 == "AI_FLAG_CAPTURE" { captures++; captured = $2; accepted = $6 }
+            $1 == "AI_FLAG_REORDER" && captured && !reordered { reordered = $2 }
+            END {
+                if (captures != 1 || accepted != 0 || !reordered || reordered - captured < 90) {
+                    printf "Refused flag squad: captures=%d captured=%s accepted=%s reordered=%s\n", captures, captured, accepted, reordered
+                    exit 1
+                }
+            }
+        ' "$log" || return 1
+        printf 'PASS refused flag squad is held and ordered again (%s)\n' "$phase"
+    fi
     if covers 590; then
         expect 'TEST skirmish-omni team frame=241 ai=1' || return 1
         expect 'TEST skirmish-omni ranked frame=590 team=SkirmishOmniRankedTeam rank=3 threatRank=3 first=1 second=1' || return 1

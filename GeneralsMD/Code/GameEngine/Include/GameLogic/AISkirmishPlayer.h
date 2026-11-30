@@ -204,6 +204,8 @@ protected:
 	};
 	RetailFlagSquad m_retailFlagSquad;
 	ObjectID m_retailFlagTarget = INVALID_ID;
+	Coord3D m_retailFlagIdlePosition{};
+	UnsignedInt m_retailFlagIdleSince = 0;
 	UnsignedInt m_retailFlagRetryFrame = 0;
 	Bool updateRetailFlagCapture(const std::vector<Object*>& owned, UnsignedInt frame, Bool canStart, Bool trace);
 	struct RetailFarmRaid

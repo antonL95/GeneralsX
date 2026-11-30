@@ -2439,37 +2439,6 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		return member && !member->isEffectivelyDead() && member->getControllingPlayer() == m_player &&
 			member->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
 	};
-	if (m_retailFlagSquad.capturer != INVALID_ID)
-	{
-		const Object* flag = TheGameLogic->findObjectByID(m_retailFlagTarget);
-		Bool capable = canCapture(TheGameLogic->findObjectByID(m_retailFlagSquad.capturer));
-		for (ObjectID id : m_retailFlagSquad.escorts)
-			capable = capable || canCapture(TheGameLogic->findObjectByID(id));
-		if (flag && !flag->isEffectivelyDead() && m_player->getRelationship(flag->getTeam()) != ALLIES && capable)
-			return TRUE;
-		m_retailFlagSquad = {};
-		m_retailFlagTarget = INVALID_ID;
-		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
-	}
-	if (!canStart || frame < m_retailFlagRetryFrame)
-		return FALSE;
-	for (Object* unit : owned)
-		if (const auto* ability = unit->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
-			ability && ability->isActive())
-			return TRUE;
-	std::vector<Object*> recruits;
-	std::vector<Object*> flags;
-	for (ObjectID id : m_retailUnitRegistry)
-		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
-			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit, *m_player))
-			recruits.push_back(unit);
-	for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
-		if (target->isKindOf(KINDOF_CAPTUREFLAG) && !target->isDestroyed() && !target->isEffectivelyDead() &&
-			m_player->getRelationship(target->getTeam()) != ALLIES)
-			flags.push_back(target);
-	if (recruits.empty() || flags.empty())
-		return FALSE;
-
 	const auto findCaptureButton = [](Object& unit, Object& target) -> const CommandButton* {
 		const auto* ability = unit.findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
 		if (!ability || ability->isActive())
@@ -2492,62 +2461,132 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		return nullptr;
 	};
 
+	const auto squadCenterOf = [](const std::vector<Object*>& squad) {
+		Coord3D center{};
+		for (const Object* member : squad)
+			center = center + *member->getPosition();
+		center.scale(1.0f / static_cast<Real>(squad.size()));
+		return center;
+	};
+	const auto closestFlagTo = [this](const Coord3D& center) {
+		Object* flag = nullptr;
+		Real closest = 0.0f;
+		for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
+		{
+			if (!target->isKindOf(KINDOF_CAPTUREFLAG) || target->isDestroyed() || target->isEffectivelyDead() ||
+				m_player->getRelationship(target->getTeam()) == ALLIES)
+				continue;
+			const Real distance = (*target->getPosition() - center).asCoord2D().lengthSqr();
+			if (!flag || std::make_pair(distance, target->getID()) < std::make_pair(closest, flag->getID()))
+			{
+				flag = target;
+				closest = distance;
+			}
+		}
+		return flag;
+	};
+	const auto ready = [&canCapture](const std::vector<Object*>& squad) {
+		return std::any_of(squad.begin(), squad.end(), canCapture) &&
+			std::any_of(squad.begin(), squad.end(), [](const Object* member) { return member->isKindOf(KINDOF_CAN_ATTACK); }) &&
+			std::none_of(squad.begin(), squad.end(), [](const Object* member) {
+				return member->testStatus(OBJECT_STATUS_SUMMONING_REPLACEMENT);
+			});
+	};
+	const auto orderCapture = [&findCaptureButton](const std::vector<Object*>& squad, Object& flag) {
+		size_t count = 0;
+		for (Object* member : squad)
+			if (const CommandButton* order = findCaptureButton(*member, flag))
+			{
+				member->doCommandButtonAtObject(order, &flag, CMD_FROM_AI);
+				++count;
+			}
+		return count;
+	};
+	if (m_retailFlagSquad.capturer != INVALID_ID)
+	{
+		std::vector<Object*> squad;
+		const auto join = [this, &squad](ObjectID id) {
+			Object* member = TheGameLogic->findObjectByID(id);
+			if (member && !member->isEffectivelyDead() && member->getControllingPlayer() == m_player)
+				squad.push_back(member);
+		};
+		join(m_retailFlagSquad.capturer);
+		for (ObjectID id : m_retailFlagSquad.escorts)
+			join(id);
+		const Object* flag = TheGameLogic->findObjectByID(m_retailFlagTarget);
+		if (flag && !flag->isEffectivelyDead() && m_player->getRelationship(flag->getTeam()) != ALLIES &&
+			std::any_of(squad.begin(), squad.end(), canCapture))
+		{
+			const Coord3D center = squadCenterOf(squad);
+			const Bool engaged = std::any_of(squad.begin(), squad.end(), [](Object* member) {
+				if (member->isKindOf(KINDOF_NO_FREEWILL_ENTER))
+					return true;
+				const auto* horde = static_cast<const HordeAIUpdate*>(member->findUpdateModule(NAMEKEY("HordeAIUpdate")));
+				if (horde)
+					return horde->isEngaging() != FALSE;
+				const AIUpdateInterface* ai = member->getAI();
+				return ai && ai->getCurrentVictim();
+			});
+			const Bool moved = m_retailFlagIdleSince == 0 ||
+				tacticalDistanceSquared(center, m_retailFlagIdlePosition) > sqr(retailTuning.teamIdleCheckRadius);
+			if (moved)
+				m_retailFlagIdlePosition = center;
+			if (moved || engaged)
+				m_retailFlagIdleSince = frame;
+			if (static_cast<Real>(frame - m_retailFlagIdleSince) <
+					retailTuning.teamTimeUntilConsideredIdle * static_cast<Real>(LOGICFRAMES_PER_SECOND))
+				return TRUE;
+			Object* next = ready(squad) ? closestFlagTo(center) : nullptr;
+			if (next)
+			{
+				const size_t count = orderCapture(squad, *next);
+				m_retailFlagTarget = next->getID();
+				m_retailFlagIdleSince = frame;
+				if (trace)
+					std::fprintf(stderr, "AI_FLAG_REORDER\t%u\t%d\t%u\t%zu\t%zu\n", frame, m_player->getPlayerIndex(),
+						static_cast<unsigned>(next->getID()), count, squad.size());
+				return TRUE;
+			}
+		}
+		m_retailFlagSquad = {};
+		m_retailFlagTarget = INVALID_ID;
+		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
+	}
+	if (!canStart || frame < m_retailFlagRetryFrame)
+		return FALSE;
+	for (Object* unit : owned)
+		if (const auto* ability = unit->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
+			ability && ability->isActive())
+			return TRUE;
+	std::vector<Object*> recruits;
+	for (ObjectID id : m_retailUnitRegistry)
+		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
+			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit, *m_player))
+			recruits.push_back(unit);
+	if (recruits.empty() || !closestFlagTo(*recruits.front()->getPosition()))
+		return FALSE;
+
 	const size_t squadLimit = std::min(recruits.size(), static_cast<size_t>(GameLogicRandomValue(1, 3)));
 	std::vector<Object*> squad(recruits.begin(), recruits.begin() + static_cast<std::ptrdiff_t>(squadLimit));
-	Coord3D squadCenter{};
-	for (const Object* member : squad)
-		squadCenter = squadCenter + *member->getPosition();
-	squadCenter.scale(1.0f / static_cast<Real>(squad.size()));
-
-	Object* flag = nullptr;
-	Real closestFlag = 0.0f;
-	for (Object* candidateFlag : flags)
-	{
-		const Real distance = (*candidateFlag->getPosition() - squadCenter).asCoord2D().lengthSqr();
-		if (!flag || std::make_pair(distance, candidateFlag->getID()) < std::make_pair(closestFlag, flag->getID()))
-		{
-			flag = candidateFlag;
-			closestFlag = distance;
-		}
-	}
+	Object* flag = closestFlagTo(squadCenterOf(squad));
 	if (!flag)
 		return FALSE;
 
-	const Bool ready = std::any_of(squad.begin(), squad.end(), canCapture) &&
-		std::any_of(squad.begin(), squad.end(), [](const Object* member) { return member->isKindOf(KINDOF_CAN_ATTACK); }) &&
-		std::none_of(squad.begin(), squad.end(), [](const Object* member) {
-			return member->testStatus(OBJECT_STATUS_SUMMONING_REPLACEMENT);
-		});
-	if (!ready)
+	if (!ready(squad))
 	{
 		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
 		return FALSE;
 	}
-	ObjectID capturer = INVALID_ID;
-	size_t count = 0;
-	for (Object* member : squad)
-	{
-		const CommandButton* button = findCaptureButton(*member, *flag);
-		if (!button)
-			continue;
-		member->doCommandButtonAtObject(button, flag, CMD_FROM_AI);
-		if (capturer == INVALID_ID)
-			capturer = member->getID();
-		++count;
-	}
-	if (count == 0)
-	{
-		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
-		return FALSE;
-	}
+	const size_t count = orderCapture(squad, *flag);
 	m_retailFlagSquad.capturer = squad.front()->getID();
 	for (size_t i = 1; i < squad.size(); ++i)
 		m_retailFlagSquad.escorts[i - 1] = squad[i]->getID();
 	m_retailFlagTarget = flag->getID();
+	m_retailFlagIdleSince = 0;
 	if (trace)
 	{
 		std::fprintf(stderr, "AI_FLAG_CAPTURE\t%u\t%d\t%d\t%d\t%zu\t%zu\t%zu\t",
-			frame, m_player->getPlayerIndex(), capturer, flag->getID(), count, squad.size(), recruits.size());
+			frame, m_player->getPlayerIndex(), squad.front()->getID(), flag->getID(), count, squad.size(), recruits.size());
 		for (const Object* member : squad)
 			std::fprintf(stderr, "%s%u", member == squad.front() ? "" : ",", static_cast<unsigned>(member->getID()));
 		std::fprintf(stderr, "\n");
@@ -4264,7 +4303,7 @@ void AISkirmishPlayer::updateRetail()
 		millActive = updateLumberMill(FALSE);
 		raidActive = updateRetailFarmRaid(soldiers, keep, phase, frame, FALSE, trace);
 		flagActive = updateRetailFlagCapture(owned, frame, targetlessLimit > static_cast<Int>(raidActive) + static_cast<Int>(millActive), trace);
-		if (!raidActive && !flagActive && !millActive)
+		if (!raidActive && !millActive)
 			buildForward();
 		if (!millActive && targetlessLimit > static_cast<Int>(flagActive) + static_cast<Int>(raidActive))
 			millActive = updateLumberMill(TRUE);
@@ -4909,6 +4948,8 @@ void AISkirmishPlayer::newMap()
 	m_retailWallPlan = {};
 	m_retailFlagSquad = {};
 	m_retailFlagTarget = INVALID_ID;
+	m_retailFlagIdlePosition = {};
+	m_retailFlagIdleSince = 0;
 	m_retailFlagRetryFrame = 0;
 	m_retailFarmRaid = {};
 	m_retailRoamNextFrame = 0;
@@ -5232,6 +5273,13 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferObjectID(&m_retailFlagTarget);
 		}, [this] {
 			m_retailFlagTarget = INVALID_ID;
+		}},
+		{"skirmish-flag-idle", [this](Xfer* x) {
+			x->xferCoord3D(&m_retailFlagIdlePosition);
+			x->xferUnsignedInt(&m_retailFlagIdleSince);
+		}, [this] {
+			m_retailFlagIdlePosition = {};
+			m_retailFlagIdleSince = 0;
 		}},
 		{"skirmish-flag-retry", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_retailFlagRetryFrame);
