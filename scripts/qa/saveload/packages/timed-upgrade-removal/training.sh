@@ -28,8 +28,8 @@ check() {
         END {
             req(244, 0.57, 1, 0, "ErchirionStarPupilBuff(", "")
             req(1080, 0.57, 1, 1, "ErchirionStarPupilBuff(", "")
-            req(1180, 1.00, 0, 1, "[]", "ErchirionStarPupilBuff")
-            req(1220, 1.00, 0, 0, "[]", "ErchirionStarPupilBuff")
+            req(1180, 1.00, 1, 1, "[]", "ErchirionStarPupilBuff")
+            req(1220, 1.00, 1, 0, "[]", "ErchirionStarPupilBuff")
             exit failed
         }
     ' "$log"
