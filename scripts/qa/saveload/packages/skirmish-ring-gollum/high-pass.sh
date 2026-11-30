@@ -9,7 +9,7 @@ check() {
         }
         FNR == NR { next }
         $1 == "AI_WAVE" && $3 == 4 && $4 == "opportunity" && $6 == target {
-            if ($2 == 124 && $5 == 3) sent++
+            if ($2 == 124 && $5 == 2) sent++
             else bad = 1
         }
         $1 == "AI_OPPORTUNITY_HELD" && $3 == 4 && $4 == target && $5 == 1 { held++ }
