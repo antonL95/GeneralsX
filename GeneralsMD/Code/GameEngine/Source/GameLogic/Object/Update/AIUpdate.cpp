@@ -1460,6 +1460,8 @@ UpdateSleepTime AIUpdateInterface::update()
 	if (isAiInDeadState() && !(getStateMachine()->getCurrentStateID() == AI_DEAD) )
 	{
 		/// @todo Yikes! If we are not interruptible, and we die, what do we do? (MSB)
+		getStateMachine()->forceEndTemporaryState();
+		EmotionTrackerUpdate::interruptScriptedFear(getObject());
 		getStateMachine()->clear();
 		getStateMachine()->setState( AI_DEAD );
 		getStateMachine()->lock("AIUpdateInterface::update");
@@ -6345,6 +6347,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_emotionFearAction = FALSE;
 		} },
+		{ "emotion-fear-hold", [this](Xfer* x) {
+			x->xferInt(&m_emotionHold);
+		}, [this] {
+			m_emotionHold = EMOTION_HOLD_NONE;
+		} },
 		{ "scripted-fear-quick-recovery", [this](Xfer* x) {
 			x->xferBool(&m_scriptedFearQuickRecovery);
 		}, [this] {
@@ -6449,6 +6456,7 @@ void AIUpdateInterface::finishFearMovement()
 {
 	const Bool emotionOwned = std::exchange(m_emotionFearAction, FALSE);
 	m_fearUntil = 0;
+	m_emotionHold = EMOTION_HOLD_NONE;
 	if (emotionOwned)
 	{
 		if (!getObject()->isEffectivelyDead())
@@ -6479,10 +6487,34 @@ void AIUpdateInterface::endEmotionFear()
 		finishFearMovement();
 }
 
-void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, Bool cower, Bool uncontrollable)
+void AIUpdateInterface::faceOrBackFromEmotionSource()
 {
 	Object* self = getObject();
-	if (!duration || self->isEffectivelyDead() || !self->isMobile())
+	const Object* source = getStateMachine()->getGoalObject();
+	if (!source)
+		return;
+	if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
+	{
+		horde->endBacking();
+		horde->beginBacking(source, m_emotionHold == EMOTION_HOLD_UNCONTROLLABLE_COWER);
+		return;
+	}
+	const Real dx = source->getPosition()->x - self->getPosition()->x;
+	const Real dy = source->getPosition()->y - self->getPosition()->y;
+	if (dx != 0.0f || dy != 0.0f)
+		self->setOrientation(WWMath::Atan2Origin(dy, dx));
+}
+
+void AIUpdateInterface::reenterEmotionHold()
+{
+	if (m_emotionHold == EMOTION_HOLD_COWER || m_emotionHold == EMOTION_HOLD_UNCONTROLLABLE_COWER)
+		faceOrBackFromEmotionSource();
+}
+
+void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, EmotionHold hold)
+{
+	Object* self = getObject();
+	if (!duration || self->isEffectivelyDead() || (hold != EMOTION_HOLD_IDLE && !self->isMobile()))
 		return;
 	if (m_fearUntil)
 		finishFearMovement();
@@ -6492,24 +6524,13 @@ void AIUpdateInterface::startEmotionFear(const Object& source, UnsignedInt durat
 	m_fearUntil = TheGameLogic->getFrame() + duration;
 	self->clearModelConditionState(MODELCONDITION_ENGAGED);
 	getStateMachine()->savePrimaryGoal();
-	if (cower)
-	{
-		getStateMachine()->setTemporaryStateOverPrimary(AI_BUSY, static_cast<Int>(duration), lock);
-		if (auto* horde = const_cast<HordeContain*>(HordeContain::get(self)))
-			horde->beginBacking(&source, uncontrollable);
-		else
-		{
-			const Real dx = source.getPosition()->x - self->getPosition()->x;
-			const Real dy = source.getPosition()->y - self->getPosition()->y;
-			if (dx != 0.0f || dy != 0.0f)
-				self->setOrientation(WWMath::Atan2Origin(dy, dx));
-		}
-	}
-	else
-	{
-		getStateMachine()->setGoalObject(TheGameLogic->findObjectByID(source.getID()));
-		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_AWAY_FROM_REPULSORS, static_cast<Int>(duration), lock);
-	}
+	getStateMachine()->setGoalObject(TheGameLogic->findObjectByID(source.getID()));
+	m_emotionHold = hold;
+	destroyPath();
+	getStateMachine()->setTemporaryStateOverPrimary(hold == EMOTION_HOLD_PANIC ? AI_MOVE_AWAY_FROM_REPULSORS : AI_BUSY,
+		static_cast<Int>(duration), lock);
+	if (hold == EMOTION_HOLD_COWER || hold == EMOTION_HOLD_UNCONTROLLABLE_COWER)
+		faceOrBackFromEmotionSource();
 	wakeUpNow();
 }
 

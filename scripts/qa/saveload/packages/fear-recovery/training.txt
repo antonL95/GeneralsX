@@ -7,6 +7,16 @@
 222 create Player_1 FearRecoveryUnit 3 600,1780,0
 222 create Player_1 FearRecoveryUnit 4 860,1740,0
 223 hordespawn Player_1 FearRecoveryHorde 0 - 700 1950 0
+223 create Player_1 FearRecoveryIdle 0 900,1880,0
+223 create Player_1 FearRecoveryDoomed 0 900,1930,0
+223 create Player_1 FearRecoveryCower 1 960,1930,0
+226 move Player_1 FearRecoveryIdle 0 - 1060 1880
+238 lua-fear-event Player_1 FearRecoveryIdle 0 BeAfraidOfPhial,PlyrCreeps:FearRecoverySource:0
+238 lua-fear-event Player_1 FearRecoveryDoomed 0 BeAfraidOfGateDamaged,PlyrCreeps:FearRecoverySource:0
+238 lua-fear-event Player_1 FearRecoveryCower 1 BeAfraidOfGateDamaged,PlyrCreeps:FearRecoverySource:0
+248 fear-turn Player_1 FearRecoveryCower 1
+248 fear-lock-probe Player_1 FearRecoveryIdle 0
+250 kill Player_1 FearRecoveryDoomed 0
 226 move Player_1 FearRecoveryUnit 2 - 960 1640
 232 fear-flag-enter Player_1 FearRecoveryUnit 0 PlyrCreeps:FearRecoverySource:0,false
 232 fear-flag-enter Player_1 FearRecoveryUnit 1 PlyrCreeps:FearRecoverySource:0,true

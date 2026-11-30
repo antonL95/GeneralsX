@@ -61,7 +61,7 @@ void enterFear(const RetailTestCommands::Context& ctx)
 
 void logRecovery(const RetailTestCommands::Context& ctx)
 {
-	const Object* object = ctx.requireObject(true);
+	const Object* object = ctx.requireObject();
 	const auto* ai = object ? object->getAI() : nullptr;
 	if (!ai)
 		return;
@@ -92,6 +92,12 @@ void probeLock(const RetailTestCommands::Context& ctx)
 		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, held, before,
 		static_cast<int>(ai->getTemporaryStateID()), object->getLogicModelConditions().test(MODELCONDITION_EMOTION_AFRAID));
 }
+
+void turnAway(const RetailTestCommands::Context& ctx)
+{
+	if (Object* object = ctx.requireObject(true))
+		object->setOrientation(0.0f);
+}
 }
 #endif
 
@@ -103,6 +109,7 @@ void registerRetailFearRecoveryTestCommands()
 	registerAction("fear-flag-enter", enterFear);
 	registerAction("fear-recovery-state", logRecovery);
 	registerAction("fear-lock-probe", probeLock);
+	registerAction("fear-turn", turnAway);
 #endif
 }
 }

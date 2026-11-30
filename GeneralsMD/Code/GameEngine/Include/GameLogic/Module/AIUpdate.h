@@ -535,7 +535,10 @@ public:
 	void holdForWeaponUntil(UnsignedInt frame);
 	Bool fleeFromFear(const Object* source, UnsignedInt duration, ModelConditionFlagType condition, Real durationScale = 1.0f,
 		Bool backAway = TRUE);
-	void startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, Bool cower, Bool uncontrollable);
+	enum EmotionHold { EMOTION_HOLD_NONE, EMOTION_HOLD_IDLE, EMOTION_HOLD_COWER, EMOTION_HOLD_UNCONTROLLABLE_COWER,
+		EMOTION_HOLD_PANIC };
+	void startEmotionFear(const Object& source, UnsignedInt duration, UnsignedInt lock, EmotionHold hold);
+	void reenterEmotionHold();
 	void endEmotionFear();
 	UnsignedInt getRetailFearDeadline() const { return m_fearUntil; }
 	UnsignedInt getRetailBurningDeathDuration() const { return getAIUpdateModuleData()->m_burningDeathTime; }
@@ -902,6 +905,8 @@ private:
 	UnsignedInt m_fearUntil = 0;
 	LocomotorSetType m_preFearLocomotorSet = LOCOMOTORSET_INVALID;
 	Bool m_emotionFearAction = FALSE;
+	Int m_emotionHold = EMOTION_HOLD_NONE;
+	void faceOrBackFromEmotionSource();
 	void finishFearMovement();
 	UnsignedInt m_burningDeathUntil = 0;
 	UnsignedInt m_crushWarningUntil = 0;

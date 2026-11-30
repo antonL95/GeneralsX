@@ -1152,14 +1152,18 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 		if (ai && !anchor)
 		{
 			const UnsignedInt lock = aiLock ? std::min(aiLock, duration) : duration;
-			if (nugget->m_ai == EMOTION_AI_IDLE)
+			if (scriptedFear && source && (retreat || nugget->m_ai == EMOTION_AI_IDLE))
 			{
-				ai->aiIdle(CMD_FROM_AI);
-				if (scriptedFear)
-					self->clearModelConditionState(MODELCONDITION_ENGAGED);
+				AIUpdateInterface::EmotionHold hold = AIUpdateInterface::EMOTION_HOLD_IDLE;
+				if (nugget->m_ai == EMOTION_AI_RUN_AWAY_PANIC)
+					hold = AIUpdateInterface::EMOTION_HOLD_PANIC;
+				else if (nugget->m_ai == EMOTION_AI_BACK_AWAY)
+					hold = type == EMOTION_UNCONTROLLABLE_FEAR ?
+						AIUpdateInterface::EMOTION_HOLD_UNCONTROLLABLE_COWER : AIUpdateInterface::EMOTION_HOLD_COWER;
+				ai->startEmotionFear(*source, duration, lock, hold);
 			}
-			else if (scriptedFear && retreat && source)
-				ai->startEmotionFear(*source, duration, lock, nugget->m_ai == EMOTION_AI_BACK_AWAY, type == EMOTION_UNCONTROLLABLE_FEAR);
+			else if (nugget->m_ai == EMOTION_AI_IDLE)
+				ai->aiIdle(CMD_FROM_AI);
 			if (scriptedFear && (retreat || nugget->m_ai == EMOTION_AI_IDLE))
 				m_scriptedFearLockUntil = now + lock;
 		}

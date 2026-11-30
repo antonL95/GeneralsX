@@ -71,6 +71,7 @@
 #include "GameLogic/Module/RetailSiegeDocking.h"
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -892,6 +893,8 @@ StateReturnType AIStateMachine::updateStateMachine()
 	//end -extraLogging
 
 	RefCountPtr<StateMachine> refThis = Create_Add_Ref(this);
+	if (m_temporaryState && m_temporaryStateHeldUntil && TheGameLogic->getFrame() >= m_temporaryStateHeldUntil)
+		reenterTemporaryStateWithoutHold();
 	if (m_temporaryState)
 	{
 		State *temporaryState = m_temporaryState;
@@ -1045,8 +1048,45 @@ StateReturnType AIStateMachine::setTemporaryStateOverPrimary( StateID newStateID
 
 Bool AIStateMachine::isTemporaryStateHeld() const
 {
-	return m_temporaryState && TheGameLogic->getFrame() < m_temporaryStateHeldUntil &&
-		!getOwner()->isEffectivelyDead();
+	return m_temporaryState && TheGameLogic->getFrame() < m_temporaryStateHeldUntil;
+}
+
+void AIStateMachine::reenterTemporaryStateWithoutHold()
+{
+	m_temporaryStateHeldUntil = 0;
+	State* state = m_temporaryState;
+	state->onExit(EXIT_RESET);
+	AIUpdateInterface* ai = getOwner()->getAI();
+	if (ai)
+		ai->destroyPath();
+	if (state->onEnter() != STATE_CONTINUE)
+	{
+		forceEndTemporaryState();
+		return;
+	}
+	m_temporaryStateFramEnd = std::numeric_limits<UnsignedInt>::max();
+	if (ai)
+		ai->reenterEmotionHold();
+}
+
+void AIStateMachine::endReleasedEmotionHold()
+{
+	if (!m_temporaryState || m_temporaryStateFramEnd != std::numeric_limits<UnsignedInt>::max())
+		return;
+	forceEndTemporaryState();
+	EmotionTrackerUpdate::interruptScriptedFear(getOwner());
+}
+
+void AIStateMachine::forceEndTemporaryState()
+{
+	if (!m_temporaryState)
+		return;
+	const StateID finished = getTemporaryState();
+	m_temporaryState->onExit(EXIT_RESET);
+	m_temporaryState = nullptr;
+	m_temporaryStateLocked = FALSE;
+	m_temporaryStateHeldUntil = 0;
+	resumePrimaryAfter(finished);
 }
 
 void AIStateMachine::endTemporaryState()
@@ -1135,6 +1175,7 @@ void AIStateMachine::clear()
 {
 	if (isTemporaryStateHeld())
 		return;
+	endReleasedEmotionHold();
 	StateMachine::clear();
 	m_goalPath.clear();
 	m_goalWaypoint = nullptr;
@@ -1162,6 +1203,7 @@ StateReturnType AIStateMachine::resetToDefaultState()
 {
 	if (isTemporaryStateHeld())
 		return STATE_CONTINUE;
+	endReleasedEmotionHold();
 	StateReturnType tmp = StateMachine::resetToDefaultState();
 
 	AIUpdateInterface* ai = getOwner()->getAI();
@@ -1176,6 +1218,7 @@ StateReturnType AIStateMachine::setState(StateID newStateID)
 {
 	if (isTemporaryStateHeld())
 		return STATE_CONTINUE;
+	endReleasedEmotionHold();
 	StateID oldID = getCurrentStateID();
 	if (oldID != newStateID)
 		m_primaryGoalSaved = FALSE;

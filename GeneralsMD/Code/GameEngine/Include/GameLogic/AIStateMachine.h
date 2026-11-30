@@ -164,7 +164,11 @@ public:
 	void savePrimaryGoal();
 	StateReturnType setTemporaryStateOverPrimary( StateID newStateID, Int frameLimitCoount, UnsignedInt heldFrames = 0 );
 	void endTemporaryState();
+	void forceEndTemporaryState();
 	Bool isTemporaryStateHeld() const;
+private:
+	void reenterTemporaryStateWithoutHold();
+	void endReleasedEmotionHold();
 
 public:	// overrides.
 	virtual StateReturnType updateStateMachine() override;				///< run one step of the machine

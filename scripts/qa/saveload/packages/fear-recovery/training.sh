@@ -13,15 +13,23 @@ prepare() {
             print frame, "fear-recovery-state Player_1 FearRecoveryUnit 1"
             print frame, "fear-recovery-state Player_1 FearRecoveryUnit 3"
             print frame, "fear-recovery-state Player_1 FearRecoveryUnit 4"
+            print frame, "fear-recovery-state Player_1 FearRecoveryCower 0"
+            print frame, "fear-recovery-state Player_1 FearRecoveryCower 1"
+            print frame, "fear-recovery-state Player_1 FearRecoveryIdle 0"
+            print frame, "fear-recovery-state Player_1 FearRecoveryDoomed 0"
         }
     }'
 }
 
-at() {
+held() {
     covers "$1" || return 0
-    recovery_line "$1" "FearRecoveryUnit:$2" | grep -E " $3( |$)" > /dev/null && return 0
-    printf 'fear-recovery frame %s unit %s: expected %s, got: %s\n' "$1" "$2" "$3" "$(recovery_line "$1" "FearRecoveryUnit:$2")" >&2
+    recovery_line "$1" "FearRecovery$2" | grep -E " $3( |$)" > /dev/null && return 0
+    printf 'fear-recovery frame %s %s: expected %s, got: %s\n' "$1" "$2" "$3" "$(recovery_line "$1" "FearRecovery$2")" >&2
     return 1
+}
+
+at() {
+    held "$1" "Unit:$2" "$3"
 }
 
 flag() {
@@ -58,6 +66,20 @@ check() {
     at 314 4 'state=0 temp=999999 fear=0 wait=0 x=924\.804 y=1764\.832 .* afraid=0 moving=0' || return 1
 
     at 330 2 'state=0 temp=999999 fear=0 wait=0 x=625\.545 y=1634\.687 .* afraid=0 moving=0' || return 1
+
+    held 248 Cower:1 'temp=41 .* afraid=1 .* angle=0\.000' || return 1
+    held 269 Cower:1 'temp=41 .* afraid=1 .* angle=0\.000' || return 1
+    held 270 Cower:1 'temp=41 .* afraid=1 .* angle=-2\.179' || return 1
+    held 299 Cower:1 'temp=41 .* afraid=1' || return 1
+    held 300 Cower:1 'temp=999999 .* afraid=0' || return 1
+    held 240 Idle:0 'state=1 temp=41 .* x=906\.414 y=1880\.194 .* afraid=1 moving=0' || return 1
+    held 299 Idle:0 'state=1 temp=41 .* x=906\.414 y=1880\.194 .* afraid=1 moving=0' || return 1
+    held 300 Idle:0 'state=1 temp=999999 .* goalx=1060\.000 goaly=1880\.000 afraid=0 moving=1' || return 1
+    held 250 Doomed:0 'state=0 temp=41 .* afraid=1' || return 1
+    held 251 Doomed:0 'state=13 temp=999999 fear=0 .* afraid=0' || return 1
+    if covers 248; then
+        expect 'TEST fear lock frame=248 unit=FearRecoveryIdle:0 held=1 before=41 after=41 afraid=1' || return 1
+    fi
 
     if covers 240; then
         expect 'TEST fear lock frame=240 unit=FearRecoveryCower:0 held=1 before=41 after=41 afraid=1' || return 1
