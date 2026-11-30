@@ -5,6 +5,7 @@
 
 #include "GameLogic/RetailTestCommandRegistry.h"
 #include "GameLogic/RetailTestCommands.h"
+#include "GameLogic/RetailTestSelection.h"
 
 #include <algorithm>
 #include <array>
@@ -581,6 +582,7 @@ void clickWindow(GameWindow* button, int index, unsigned int frame)
 		static_cast<int>(commandButton->getCommandType()), enabled ? "enabled" : "disabled");
 	if (!enabled || commandButton->getCommandType() == GUI_COMMAND_SELL)
 		return;
+	keepSelection();
 	TheWindowManager->winSendSystemMsg(button->winGetOwner(), GBM_SELECTED, (WindowMsgData)button, button->winGetWindowId());
 }
 
@@ -665,6 +667,7 @@ void clickButton(const Command& command, unsigned int frame)
 		static_cast<int>(commandButton->getCommandType()), enabled ? "enabled" : "disabled");
 	if (!enabled || commandButton->getCommandType() == GUI_COMMAND_SELL)
 		return;
+	keepSelection();
 	TheWindowManager->winSendSystemMsg(button->winGetOwner(), GBM_SELECTED, (WindowMsgData)button, button->winGetWindowId());
 }
 
@@ -672,6 +675,7 @@ void cancelInterface()
 {
 	if (!TheInGameUI)
 		return;
+	keepSelection();
 	TheInGameUI->setGUICommand(nullptr);
 	TheInGameUI->placeBuildAvailable(nullptr, nullptr);
 }
@@ -681,6 +685,7 @@ void placeStructure(const Command& command, Object* builder, unsigned int frame)
 	const ThingTemplate* what = TheThingFactory->findTemplate(command.structure.c_str(), FALSE);
 	if (!what || !TheInGameUI || !TheTacticalView || !builder->getDrawable())
 		return;
+	keepSelection();
 	selectObject(builder);
 	TheInGameUI->placeBuildAvailable(what, builder->getDrawable());
 	Coord3D anchor = *builder->getPosition();
@@ -1473,6 +1478,7 @@ void aimPendingCommand(const Command& command, Object* source, unsigned int fram
 	}
 	msg->appendIntegerArgument(button->getOptions());
 	msg->appendObjectIDArgument(INVALID_ID);
+	keepSelection();
 	TheInGameUI->setGUICommand(nullptr);
 	std::fprintf(stderr, "TEST frame %u: aim %s at %s (%.1f, %.1f)\n", frame, button->getName().str(),
 		target ? target->getTemplate()->getName().str() : "point", point.x, point.y);
@@ -1498,6 +1504,7 @@ void pressPowerButton(const Command& command, Object* obj, unsigned int frame)
 	std::fprintf(stderr, "TEST frame %u: power %s button %s\n", frame, command.structure.c_str(), button->getName().str());
 	if (BitIsSet(button->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET) || BitIsSet(button->getOptions(), NEED_TARGET_POS))
 	{
+		keepSelection();
 		TheInGameUI->setGUICommand(button);
 		return;
 	}
@@ -2315,7 +2322,7 @@ void logTracked(unsigned int frame)
 	std::fflush(stderr);
 }
 
-void execute(const Command& command, unsigned int frame)
+void dispatch(const Command& command, unsigned int frame)
 {
 	if (const Handler handler = commandRegistry().find(command.action))
 	{
@@ -2531,6 +2538,7 @@ void execute(const Command& command, unsigned int frame)
 	}
 	if (command.action == "deselect")
 	{
+		keepSelection();
 		TheInGameUI->deselectAllDrawables();
 		std::fprintf(stderr, "TEST frame %u: deselect all\n", frame);
 		return;
@@ -2813,6 +2821,7 @@ void execute(const Command& command, unsigned int frame)
 			plan.pieces.size(), plan.cost, plan.legal, plan.affordable);
 		if (command.action == "wallpreview" && TheTacticalView && TheInGameUI && obj->getDrawable())
 		{
+			keepSelection();
 			selectObject(obj);
 			TheInGameUI->placeWallSpanAvailable(cap, obj->getDrawable(), OPTION_ONE);
 			ICoord2D pixel;
@@ -3303,12 +3312,14 @@ void execute(const Command& command, unsigned int frame)
 #endif
 	else if (command.action == "select")
 	{
+		keepSelection();
 		selectObject(obj);
 		std::fprintf(stderr, "TEST frame %u: select object %u (%s)\n", frame, static_cast<unsigned>(obj->getID()),
 			command.target.c_str());
 	}
 	else if (command.action == "selectadd")
 	{
+		keepSelection();
 		if (TheInGameUI && obj->getDrawable())
 			TheInGameUI->selectDrawable(obj->getDrawable());
 		GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
@@ -3545,6 +3556,12 @@ void execute(const Command& command, unsigned int frame)
 	}
 	else
 		orderToPoint(command, obj, frame);
+}
+
+void execute(const Command& command, unsigned int frame)
+{
+	const SelectionRestore restore;
+	dispatch(command, frame);
 }
 }
 

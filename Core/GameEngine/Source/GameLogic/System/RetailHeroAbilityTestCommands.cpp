@@ -240,6 +240,7 @@ void cmdSelect(const RetailTestCommands::Context& ctx)
 	Object* obj = ctx.requireObject(true);
 	if (!obj)
 		return;
+	RetailTestCommands::keepSelection();
 	ctx.selectObject(obj);
 	if (TheControlBar)
 	{

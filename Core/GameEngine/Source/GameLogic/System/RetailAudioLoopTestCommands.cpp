@@ -243,6 +243,7 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 	{
 		if (!TheInGameUI || !TheMessageStream)
 			return;
+		RetailTestCommands::keepSelection();
 		const Bool replace = cmd == "group-select";
 		if (replace)
 			TheInGameUI->deselectAllDrawables();
@@ -288,6 +289,7 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 		Object* unit = ctx.requireObject(true);
 		if (!unit || !unit->getDrawable() || !TheInGameUI || !TheMessageStream)
 			return;
+		RetailTestCommands::keepSelection();
 		TheInGameUI->deselectAllDrawables();
 		TheInGameUI->selectDrawable(unit->getDrawable());
 		GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);

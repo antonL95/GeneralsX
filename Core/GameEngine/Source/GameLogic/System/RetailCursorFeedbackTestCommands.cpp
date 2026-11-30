@@ -21,6 +21,7 @@ void handleCursorFeedback(const RetailTestCommands::Context& ctx)
 	{
 		const AsciiString name(ctx.argument);
 		const CommandButton* button = TheRetailCommandCatalog->findCommandButton(name);
+		RetailTestCommands::keepSelection();
 		if (button && ctx.source)
 			ctx.selectObject(ctx.source);
 		TheInGameUI->setGUICommand(button);

@@ -40,6 +40,7 @@ using Handler = void (*)(const Context&);
 void registerAction(std::string_view action, Handler handler);
 void registerPrefix(std::string_view prefix, Handler handler);
 void registerAllCommands();
+void keepSelection();
 
 bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);

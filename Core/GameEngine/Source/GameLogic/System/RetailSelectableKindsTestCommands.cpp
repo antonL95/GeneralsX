@@ -42,6 +42,7 @@ void dragSelection(const RetailTestCommands::Context& ctx)
 	Drawable* draw = object->getDrawable();
 	const Bool wasObscured = draw->getFullyObscuredByShroud();
 	draw->setFullyObscuredByShroud(FALSE);
+	RetailTestCommands::keepSelection();
 	if (addDrawableToList(draw, &selection))
 		ctx.selectObject(candidates.front()->getObject());
 	draw->setFullyObscuredByShroud(wasObscured);

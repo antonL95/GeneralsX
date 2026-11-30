@@ -82,6 +82,7 @@ public:
 	const VecObjectPtr& getAllObjects();					// get all objects on the list that haven't been deleted
 	const VecObjectPtr& getLiveObjects();					// get all objects that pass "isEffectivelyDead" test
 	Int getSizeOfGroup() const;										// get the current number of objects, including dead objects
+	const VecObjectID& getObjectIDs() const { return m_objectIDs; }
 	Bool isOnSquad(const Object *objToTest) const;		// returns true if the object is on this squad, otherwise false
 
 	// convenience function to fill this squad with members of a team

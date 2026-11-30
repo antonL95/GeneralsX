@@ -71,6 +71,7 @@ void runRetailPackage16TestCommand(std::string_view action, Object* source, cons
 
 	if (action == "pkg16-click")
 	{
+		RetailTestCommands::keepSelection();
 		GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
 		msg->appendBooleanArgument(TRUE);
 		msg->appendObjectIDArgument(source->getID());
@@ -80,6 +81,7 @@ void runRetailPackage16TestCommand(std::string_view action, Object* source, cons
 
 	if (action == "pkg16-click-drag")
 	{
+		RetailTestCommands::keepSelection();
 		GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
 		msg->appendBooleanArgument(TRUE);
 		msg->appendObjectIDArgument(source->getID());

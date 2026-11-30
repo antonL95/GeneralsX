@@ -46,6 +46,7 @@ void cirdanStateCommand(const RetailTestCommands::Context& ctx)
 
 void cirdanSelectAllHeroesCommand(const RetailTestCommands::Context& ctx)
 {
+	RetailTestCommands::keepSelection();
 	const Bool ran = RetailHeroBar::selectAllHeroes();
 	std::fprintf(stderr, "TEST cirdan-select-all-heroes frame=%u ran=%d\n", ctx.frame, ran ? 1 : 0);
 }
@@ -53,6 +54,7 @@ void cirdanSelectAllHeroesCommand(const RetailTestCommands::Context& ctx)
 void cirdanRosterSelectCommand(const RetailTestCommands::Context& ctx)
 {
 	Object* obj = ctx.findObject(true);
+	RetailTestCommands::keepSelection();
 	const Bool ran = obj && RetailHeroBar::selectHeroSlot(obj->getID());
 	std::fprintf(stderr, "TEST cirdan-roster-select frame=%u ran=%d\n", ctx.frame, ran ? 1 : 0);
 }

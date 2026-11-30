@@ -158,6 +158,7 @@ void handleCreateAHeroSwap(const RetailTestCommands::Context& ctx)
 	{
 		tracker->setMinRetailRank(7, FALSE);
 		tracker->advanceRetailLevel(tracker->getRetailExperience() + 0.5f, FALSE);
+		RetailTestCommands::keepSelection();
 		ctx.selectObject(source);
 	}
 
@@ -250,6 +251,7 @@ void handleLocationAbility(const RetailTestCommands::Context& ctx)
 	const Coord3D position = ctx.hasPosition ? ctx.groundLocation() : *source->getPosition();
 	if (ctx.action.ends_with("-probe"))
 	{
+		RetailTestCommands::keepSelection();
 		ctx.selectObject(source);
 		TheInGameUI->setGUICommand(button);
 		const Bool valid = TheInGameUI->canSelectedObjectsDoSpecialPower(button, nullptr, &position,

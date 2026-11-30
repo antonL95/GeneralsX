@@ -14,6 +14,7 @@ namespace
 {
 void selectUnit(const RetailTestCommands::Context& ctx)
 {
+	RetailTestCommands::keepSelection();
 	ctx.selectObject(ctx.requireObject(true));
 }
 

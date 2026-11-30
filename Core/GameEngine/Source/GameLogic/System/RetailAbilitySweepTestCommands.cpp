@@ -351,6 +351,7 @@ void prepare(const RetailTestCommands::Context& ctx)
 	const CommandButton* effective = button->resolveRetailToggleButton(caster);
 	if (effective && effective != button)
 		grantRequirements(caster, effective);
+	RetailTestCommands::keepSelection();
 	TheInGameUI->deselectAllDrawables();
 	ctx.selectObject(caster);
 }
@@ -654,6 +655,7 @@ void click(const RetailTestCommands::Context& ctx)
 	Object* caster = TheGameLogic->findObjectByID(s_case.actors[CASTER].id);
 	if (!caster || s_case.result != "no_click")
 		return;
+	RetailTestCommands::keepSelection();
 	Int slot = -1;
 	const CommandButton* button = findInCommandSet(caster, s_case.button.c_str(), &slot);
 	if (!button)
@@ -877,6 +879,7 @@ void finish(const RetailTestCommands::Context& ctx)
 {
 	if (!s_case.active)
 		return;
+	RetailTestCommands::keepSelection();
 	std::string ended = "unbounded";
 	Bool observed = FALSE;
 	Bool unbounded = FALSE;

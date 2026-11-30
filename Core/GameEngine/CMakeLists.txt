@@ -774,6 +774,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
+    Source/GameLogic/System/RetailTestSelection.cpp
     Source/GameLogic/Object/Behavior/RetailConstruction.cpp
     Source/GameLogic/Object/Behavior/CastleBehavior.cpp
     Source/GameLogic/Object/Upgrade/CastleUpgrade.cpp
