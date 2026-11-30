@@ -133,7 +133,7 @@ void cellSize(const Object& unit, Int& width, Int& depth)
 	std::vector<GeometryUpgrade::LocalShape> shapes;
 	GeometryUpgrade::collectLocalShapes(unit, shapes);
 	const Real radius = combinedBoundingCircleRadius(shapes);
-	if (!unit.isKindOf(KINDOF_HORDE))
+	if (!unit.isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND))
 	{
 		width = depth = static_cast<Int>(radius * 2.0f + 1.0f);
 		return;

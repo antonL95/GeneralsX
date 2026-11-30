@@ -30,8 +30,8 @@ check() {
                 print "drag-formation: expected DragFormationBow to remain non-idle while orienting at frame 535"
                 exit 1
             }
-            if (n != 3 || bad || !bow || !foot || !wide || !near(footY, 3075) || !near(wideY, 3075) || span < 118) {
-                printf "drag-formation: expected wide+foot span >= 118 at y=3075 (got %.1f), bow at (1950,3001) facing -1.57\n", span
+            if (n != 3 || bad || !bow || !foot || !wide || !near(footY, 3075) || !near(wideY, 3075) || span < 130) {
+                printf "drag-formation: expected wide+foot span >= 130 at y=3075 (got %.1f), bow at (1950,3001) facing -1.57\n", span
                 exit 1
             }
         }
