@@ -98,3 +98,28 @@
 1100 spellbook-payloads-buff Player_1 SpellEdrEngine 0 -
 1100 spellbook-payloads-buff PlyrCreeps SpellEdrFoot 0 -
 1100 powergap-objects Player_1 - 0 CloudBreak_Healing
+1110 destroy Player_1 SpellEdrFoot 0
+1112 destroy Player_1 SpellEdrFoot 0
+1114 destroy Player_1 SpellEdrFoot 0
+1116 destroy Player_1 SpellEdrFoot 0
+1118 destroy PlyrCreeps SpellEdrFoot 0
+1120 destroy PlyrCreeps SpellEdrFoot 0
+1122 destroy PlyrCreeps SpellEdrFoot 0
+1124 destroy Player_1 SpellEdrRider 0
+1126 destroy Player_1 SpellEdrChampion 0
+1128 destroy Player_1 SpellEdrChampion 0
+1130 destroy Player_1 SpellEdrChampion 0
+1132 destroy PlyrCreeps SpellEdrChampion 0
+1134 destroy Player_1 SpellEdrBeast 0
+1136 destroy Player_1 SpellEdrEngine 0
+1138 destroy PlyrCreeps SpellEdrEngine 0
+1140 destroy Player_1 SpellEdrBand 0
+1142 destroy Player_1 SpellEdrBand 0
+1144 destroy Player_1 SpellEdrBand 0
+1146 destroy PlyrCreeps SpellEdrBand 0
+1170 mapwide-count Player_1 - 0 SpellEdrFoot
+1170 mapwide-count Player_1 - 0 SpellEdrRider
+1170 mapwide-count Player_1 - 0 SpellEdrChampion
+1170 mapwide-count Player_1 - 0 SpellEdrBeast
+1170 mapwide-count Player_1 - 0 SpellEdrEngine
+1170 mapwide-count Player_1 - 0 SpellEdrBand

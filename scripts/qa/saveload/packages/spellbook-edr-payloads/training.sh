@@ -66,6 +66,12 @@ SPELLPAYLOADS buff frame=1100 object=Player_1:SpellEdrBeast:0 health=725.0 list=
 SPELLPAYLOADS buff frame=1100 object=Player_1:SpellEdrEngine:0 health=500.0 list=- remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 SPELLPAYLOADS buff frame=1100 object=PlyrCreeps:SpellEdrFoot:0 health=500.0 list=- remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 TEST powergap-objects frame=1100 template=CloudBreak_Healing count=0 remaining=0
+MAPWIDE count frame=1170 template=SpellEdrFoot count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+MAPWIDE count frame=1170 template=SpellEdrRider count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+MAPWIDE count frame=1170 template=SpellEdrChampion count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+MAPWIDE count frame=1170 template=SpellEdrBeast count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+MAPWIDE count frame=1170 template=SpellEdrEngine count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+MAPWIDE count frame=1170 template=SpellEdrBand count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
 LINES
 }
 
