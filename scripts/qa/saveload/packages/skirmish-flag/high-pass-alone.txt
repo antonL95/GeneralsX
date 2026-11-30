@@ -1,5 +1,5 @@
 44 power-reveal - - 0
-45 create Player_2 MordorGorbag 0 2580,1332,0
+45 create Player_2 MordorFighterHorde 0 2530,1350,0
 46 create PlyrCivilian FlagPairingFixtureFlag 0 1120,1120,0
 46 create Player_2 FlagPairingFixtureBuilding 0 1300,1120,0
 46 create Player_1 GondorForlong 0 1110,1120,0

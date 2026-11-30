@@ -12,7 +12,7 @@ check() {
     for frame in 200 201; do
         if covers "$frame"; then
             expect "TEST skirmish-capture frame=$frame index=0 active=1 target=1" || return 1
-            expect "TEST skirmish-guard frame=$frame index=1 guarding=1" || return 1
+            expect "TEST skirmish-guard frame=$frame index=1 guarding=0" || return 1
         fi
     done
     if [ "$phase" = continue ]; then

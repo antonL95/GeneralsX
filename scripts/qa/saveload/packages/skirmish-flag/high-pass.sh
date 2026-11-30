@@ -1,11 +1,11 @@
 prepare() {
-    if grep -q '^45 create Player_2 MordorGorbag ' "$out/commands.txt"; then
+    if grep -q '^45 create Player_2 MordorFighterHorde 0 2530,1350,0$' "$out/commands.txt"; then
         printf '%s\n' 'set environment GENERALSX_RETAIL_SKIRMISH_AI brutal' 'set environment GENERALSX_SKIRMISH_AI_TRACE 1' >> "$out/start.gdb"
     fi
 }
 
 check() {
-    if ! grep -q '^45 create Player_2 MordorGorbag ' "$out/continue.txt"; then
+    if ! grep -q '^45 create Player_2 MordorFighterHorde 0 2530,1350,0$' "$out/continue.txt"; then
         return 0
     fi
     if covers 600; then
