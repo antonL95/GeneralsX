@@ -1,6 +1,6 @@
 prepare() {
     if [ "${MALLORN_FIXTURE:-}" = 1 ]; then
-        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot1.faction=FactionElves' >> "$out/start.env"
+        printf '%s\n' GENERALSX_RETAIL_SKIRMISH_AI=1 'GENERALSX_TEST_SETUP+=slot1.faction=FactionElves' >> "$out/start.env"
     fi
     [ "${MALLORN_FIXTURE:-}" = 1 ] || return 0
     if [ "$save_frame" -ne 180 ] || [ "$end" -lt 1800 ]; then
@@ -46,7 +46,8 @@ check() {
                 hidden[frame,caseId] = $13
                 plot[frame,caseId] = $5
             } else {
-                count[frame,caseId]++
+                if (template != "AOTRGenericTreeInterface")
+                    count[frame,caseId]++
                 if (template == source[caseId]) {
                     sourceId[frame,caseId] = $5
                     building[frame,caseId] = $13
