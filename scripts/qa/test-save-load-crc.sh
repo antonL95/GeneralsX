@@ -284,14 +284,26 @@ diag=${PKGS1_DIAGNOSTICS:-"$save_frame,$((save_frame + 1))"}
 sort -sn "$out/commands.txt" > "$out/continue.txt"
 
 awk -v frame="$save_frame" '$1 >= frame && $2 != "snapshot-path-queue"' "$out/continue.txt" > "$out/resume.txt"
-{
-    awk -v frame="$save_frame" '
-        $1 < frame && $2 != "xpcrc" && $2 != "snapshot-crc" && $2 != "logall" && $2 != "quit"
-        $1 == frame && $2 == "snapshot-path-queue"
-    ' "$out/continue.txt"
-    printf '%s snapshot-save - - 0 parity.sav\n' "$save_frame"
-    printf '%s quit - - 0\n' "$((save_frame + 1))"
-} > "$out/save.txt"
+parity_save="$save_frame snapshot-save - - 0 parity.sav"
+if [ "$mode" = spellbook ]; then
+    {
+        awk -v frame="$save_frame" '
+            $1 < frame && $2 != "xpcrc" && $2 != "snapshot-crc" && $2 != "logall" && $2 != "quit"
+            $1 == frame && $2 == "snapshot-path-queue"
+        ' "$out/continue.txt"
+        printf '%s\n' "$parity_save"
+        printf '%s quit - - 0\n' "$((save_frame + 1))"
+    } > "$out/save.txt"
+else
+    awk -v frame="$save_frame" -v save="$parity_save" '
+        FNR == 1 { ++pass }
+        pass == 1 { if ($1 == frame && $2 == "snapshot-path-queue") queued[++n] = $0; next }
+        !written && $1 >= frame { for (i = 1; i <= n; ++i) print queued[i]; print save; written = 1 }
+        $1 == frame && $2 == "snapshot-path-queue" { next }
+        { print }
+    ' "$out/continue.txt" "$out/continue.txt" > "$out/continue-with-save.txt"
+    mv "$out/continue-with-save.txt" "$out/continue.txt"
+fi
 
 cd "$work"
 run() {
@@ -315,8 +327,20 @@ expect() {
         return 1
     }
 }
-run save start -file "$map"
-expect save "TEST snapshot-save frame=$save_frame code=0"
+expect_unchanged_by_save() {
+    awk -v frame="frame=$save_frame" '
+        $1 == "TEST" && $2 == "snapshot-save-crc" && $3 == frame {
+            split($4, before, "=")
+            split($5, after, "=")
+            seen = 1
+            if (before[2] != after[2]) { print "Writing the save changed the game: " $0; changed = 1 }
+        }
+        END {
+            if (!seen) print "No CRC pair around the save at " frame
+            exit (!seen || changed)
+        }
+    ' "$out/$1.log" >&2
+}
 
 shard_tag=${shard:+ [shard $shard]}
 
@@ -396,6 +420,9 @@ check_packages() {
 }
 
 if [ "$mode" = spellbook ]; then
+    run save start -file "$map"
+    expect save "TEST snapshot-save frame=$save_frame code=0"
+    expect_unchanged_by_save save
     for name in $packages; do
         package_step "$name" after_save
     done
@@ -406,7 +433,10 @@ if [ "$mode" = spellbook ]; then
 fi
 
 run continue start -file "$map"
+expect continue "TEST snapshot-save frame=$save_frame code=0"
+expect_unchanged_by_save continue
 expect continue "TEST frame $end: quit"
+sed "/^TEST snapshot-save frame=$save_frame code=/q" "$out/continue.log" > "$out/save.log"
 run resume resume -loadsave parity.sav
 expect resume "TEST frame $end: quit"
 

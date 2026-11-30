@@ -3696,8 +3696,11 @@ void saveCheckpoint(unsigned int frame)
 			continue;
 		if (command.action == "snapshot-save")
 		{
+			const UnsignedInt before = TheGameLogic->getCRC(CRC_RECALC);
 			const SaveResult result = TheGameState->saveGame(command.structure.c_str(), UnicodeString(), SAVE_FILE_TYPE_NORMAL);
 			std::fprintf(stderr, "TEST snapshot-save frame=%u code=%d\n", frame, result.saveCode);
+			const UnsignedInt after = TheGameLogic->getCRC(CRC_RECALC);
+			std::fprintf(stderr, "TEST snapshot-save-crc frame=%u before=%08X after=%08X\n", frame, before, after);
 		}
 		else if (RetailFileLayers::enabled() && (command.action == "snapshot-share" || command.action == "snapshot-overlap" ||
 			command.action == "snapshot-path-queue"))
