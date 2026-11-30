@@ -126,10 +126,10 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 		{
 			game.setLocalIP(game.getSlot(std::atoi(setting.c_str()))->getIP());
 		}
-		else if (key.size() > 2 && key[1] == '.')
+		else if (key.size() > 6 && key.compare(0, 4, "slot") == 0 && key[5] == '.')
 		{
-			GameSlot* slot = game.getSlot(key[0] - '0');
-			const std::string field = key.substr(2);
+			GameSlot* slot = game.getSlot(key[4] - '0');
+			const std::string field = key.substr(6);
 			if (field == "state")
 				slot->m_state = setting == "closed" ? SLOT_CLOSED : setting == "player" ? SLOT_PLAYER : SLOT_RETAIL_BRUTAL_AI;
 			else if (field == "ip")

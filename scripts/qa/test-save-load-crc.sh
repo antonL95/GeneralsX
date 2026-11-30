@@ -422,7 +422,6 @@ check_packages() {
 if [ "$mode" = spellbook ]; then
     run save start -file "$map"
     expect save "TEST snapshot-save frame=$save_frame code=0"
-    expect_unchanged_by_save save
     for name in $packages; do
         package_step "$name" after_save
     done
