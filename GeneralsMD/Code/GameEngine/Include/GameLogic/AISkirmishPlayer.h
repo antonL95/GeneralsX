@@ -29,6 +29,7 @@
 #pragma once
 
 #include "Common/GameMemory.h"
+#include "Common/Team.h"
 #include "GameLogic/AIPlayer.h"
 
 #include <array>
@@ -68,6 +69,7 @@ public:	 // AISkirmish specific methods.
 	static Bool hasRetailCombatChain(const ThingTemplate& attacker);
 	const std::vector<ObjectID>& getRetailUnitRegistry() const { return m_retailUnitRegistry; }
 	const std::vector<RetailBattleSiteRecord>& getRetailBattleSites() const { return m_retailBattleSites; }
+	const Team::HealRequest* getRetailAreaHeal() const { return m_retailAreaHealHeld ? &m_retailAreaHeal : nullptr; }
 	static Real getRetailCombatChainModifier(const ThingTemplate& attacker, const ThingTemplate& target);
 	static const Player* retailTargetBiasEnemy(Player* attackerOwner);
 	static Real getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner);
@@ -182,6 +184,9 @@ protected:
 	void syncRetailUnitRegistry();
 	std::vector<RetailBattleSiteRecord> m_retailBattleSites;
 	void updateRetailBattleSites(UnsignedInt frame);
+	Team::HealRequest m_retailAreaHeal;
+	Bool m_retailAreaHealHeld = FALSE;
+	void collectRetailAreaHeal();
 	void pointRetailThreatScan(const Coord3D& point, UnsignedInt frame);
 	void refreshRetailThreatScan(UnsignedInt frame);
 	struct RetailWallPlan

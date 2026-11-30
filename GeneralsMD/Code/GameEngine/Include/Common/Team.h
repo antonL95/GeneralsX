@@ -212,11 +212,21 @@ private:
 	};
 	std::vector<PowerReservation> m_powerReservations;
 
+public:
+	static constexpr Int HEAL_REQUEST_UNIT = 0x11;
+	static constexpr Int HEAL_REQUEST_AREA = 0x1a;
 	struct HealRequest
 	{
 		UnsignedInt frame = 0;
 		ObjectID object = INVALID_ID;
+		Int type = HEAL_REQUEST_UNIT;
+		Int priority = 0xff;
+		Coord3D position{};
 	};
+	void transferPlayerHealRequests(HealRequest& held, Bool& holding);
+	const std::vector<HealRequest>& getHealRequests() const { return m_healRequests; }
+
+private:
 	std::vector<HealRequest> m_healRequests;
 
 	Bool					m_enteredOrExited;  ///< True if a team member entered or exited a trigger area this frame.

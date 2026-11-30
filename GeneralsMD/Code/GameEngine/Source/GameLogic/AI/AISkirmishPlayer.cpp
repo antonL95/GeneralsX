@@ -2387,7 +2387,10 @@ void AISkirmishPlayer::update()
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		syncRetailUnitRegistry();
 		if (frame % (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND) == 0)
+		{
 			updateRetailBattleSites(frame);
+			collectRetailAreaHeal();
+		}
 		updateRetail();
 		return;
 	}
@@ -2412,6 +2415,14 @@ void AISkirmishPlayer::syncRetailUnitRegistry()
 			joined.push_back(object->getID());
 	std::sort(joined.begin(), joined.end());
 	m_retailUnitRegistry.insert(m_retailUnitRegistry.end(), joined.begin(), joined.end());
+}
+
+void AISkirmishPlayer::collectRetailAreaHeal()
+{
+	for (TeamPrototype* prototype : *m_player->getPlayerTeams())
+		for (DLINK_ITERATOR<Team> team = prototype->iterate_TeamInstanceList(); !team.done(); team.advance())
+			if (team.cur())
+				team.cur()->transferPlayerHealRequests(m_retailAreaHeal, m_retailAreaHealHeld);
 }
 
 void AISkirmishPlayer::updateRetailBattleSites(UnsignedInt frame)
@@ -4921,6 +4932,8 @@ void AISkirmishPlayer::newMap()
 	m_retailStrategicListed = FALSE;
 	m_retailUnitRegistry.clear();
 	m_retailBattleSites.clear();
+	m_retailAreaHeal = {};
+	m_retailAreaHealHeld = FALSE;
 
 	/* Get our proper build list. */
 	AsciiString mySide = m_player->getSide();
@@ -5362,6 +5375,17 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 				x->xferObjectID(&id);
 		}, [this] {
 			m_retailUnitRegistry.clear();
+		}},
+		{"skirmish-area-heal", [this](Xfer* x) {
+			x->xferBool(&m_retailAreaHealHeld);
+			x->xferUnsignedInt(&m_retailAreaHeal.frame);
+			x->xferObjectID(&m_retailAreaHeal.object);
+			x->xferInt(&m_retailAreaHeal.type);
+			x->xferInt(&m_retailAreaHeal.priority);
+			x->xferCoord3D(&m_retailAreaHeal.position);
+		}, [this] {
+			m_retailAreaHeal = {};
+			m_retailAreaHealHeld = FALSE;
 		}},
 		{"skirmish-battle-sites", [this, loading](Xfer* x) {
 			UnsignedInt count = static_cast<UnsignedInt>(m_retailBattleSites.size());

@@ -2721,21 +2721,77 @@ void Team::updateHealRequests()
 		}
 	}
 
+	constexpr Real heavyLoss = -2500.0f;
 	constexpr Real moderateLoss = -1500.0f;
 	constexpr Real lightLoss = -50.0f;
+	constexpr Int manyUnderstrength = 6;
 	constexpr Int fewUnderstrength = 4;
-	if (total < moderateLoss || understrength >= fewUnderstrength || total >= lightLoss || worstID == INVALID_ID)
-		return;
-	for (const HealRequest& request : m_healRequests)
-		if (request.object == worstID)
+	constexpr Real positionMerge = 300.0f;
+	HealRequest request;
+	request.frame = now;
+	if (total < heavyLoss || understrength > manyUnderstrength)
+	{
+		request.type = HEAL_REQUEST_AREA;
+		request.priority = 0;
+	}
+	else if (total >= moderateLoss && understrength < fewUnderstrength)
+	{
+		if (total >= lightLoss)
 			return;
-	m_healRequests.push_back({now, worstID});
+		request.type = HEAL_REQUEST_UNIT;
+		request.priority = 0xff;
+	}
+	else
+	{
+		request.type = HEAL_REQUEST_AREA;
+		request.priority = 15;
+	}
+	if (worstID == INVALID_ID)
+	{
+		for (HealRequest& existing : m_healRequests)
+			if (existing.type == request.type && existing.object == INVALID_ID)
+			{
+				const Real dx = existing.position.x - request.position.x;
+				const Real dy = existing.position.y - request.position.y;
+				const Real dz = existing.position.z - request.position.z;
+				if (dx * dx + dy * dy + dz * dz < positionMerge * positionMerge)
+				{
+					existing.position = request.position;
+					return;
+				}
+			}
+	}
+	else
+	{
+		for (const HealRequest& existing : m_healRequests)
+			if (existing.type == request.type && existing.object == worstID)
+				return;
+		request.object = worstID;
+	}
+	m_healRequests.push_back(request);
+}
+
+void Team::transferPlayerHealRequests(HealRequest& held, Bool& holding)
+{
+	for (auto request = m_healRequests.begin(); request != m_healRequests.end();)
+	{
+		if (request->type != HEAL_REQUEST_AREA || (holding && held.priority <= request->priority))
+		{
+			++request;
+			continue;
+		}
+		held = *request;
+		holding = TRUE;
+		request = m_healRequests.erase(request);
+	}
 }
 
 Int Team::findHealRequest(Coord3D& position) const
 {
 	for (size_t index = 0; index < m_healRequests.size(); ++index)
 	{
+		if (m_healRequests[index].type != HEAL_REQUEST_UNIT)
+			continue;
 		if (const Object* object = TheGameLogic->findObjectByID(m_healRequests[index].object))
 		{
 			position = *object->getPosition();
@@ -2766,6 +2822,27 @@ void Team::xferRetailBlocks( Xfer *xfer, Bool present )
 				block->xferObjectID(&request.object);
 			}
 		}, [this] { m_healRequests.clear(); }},
+		{"ai-heal-request-kinds", [this](Xfer* block)
+		{
+			UnsignedInt count = static_cast<UnsignedInt>(m_healRequests.size());
+			block->xferUnsignedInt(&count);
+			for (UnsignedInt i = 0; i < count; ++i)
+			{
+				HealRequest kind = i < m_healRequests.size() ? m_healRequests[i] : HealRequest{};
+				block->xferInt(&kind.type);
+				block->xferInt(&kind.priority);
+				block->xferCoord3D(&kind.position);
+				if (block->getXferMode() == XFER_LOAD && i < m_healRequests.size())
+				{
+					m_healRequests[i].type = kind.type;
+					m_healRequests[i].priority = kind.priority;
+					m_healRequests[i].position = kind.position;
+				}
+			}
+		}, [this] {
+			for (HealRequest& request : m_healRequests)
+				request = {request.frame, request.object};
+		}},
 		{"ai-power-reservations", [this](Xfer* block)
 		{
 			UnsignedInt count = static_cast<UnsignedInt>(m_powerReservations.size());
