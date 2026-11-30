@@ -226,19 +226,10 @@ void AttributeModifierHelper::grantUpgrades( Int list )
 	}
 }
 
-void AttributeModifierHelper::revokeUpgrades( Int list )
+void AttributeModifierHelper::cancelPendingUpgrades( Int list )
 {
 	m_pendingUpgrades.erase(std::remove_if(m_pendingUpgrades.begin(), m_pendingUpgrades.end(),
 		[list](const PendingUpgrade& pending) { return pending.list == list; }), m_pendingUpgrades.end());
-	const ModifierListTemplate* tmpl = TheAttributeModifierStore->get(list);
-	if (!tmpl)
-		return;
-	for (const AsciiString& name : tmpl->m_upgradeNames)
-	{
-		const UpgradeTemplate* upgrade = upgradeNamed(name);
-		if (upgrade && upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT && getObject()->hasUpgrade(upgrade))
-			getObject()->removeUpgrade(upgrade);
-	}
 }
 
 void AttributeModifierHelper::changed( const std::vector<Int>& added, const std::vector<Int>& removed )
@@ -252,7 +243,7 @@ void AttributeModifierHelper::changed( const std::vector<Int>& added, const std:
 			if (!obj->isEffectivelyDead())
 				tmpl->playFX(obj, TRUE);
 		}
-		revokeUpgrades(list);
+		cancelPendingUpgrades(list);
 	}
 	for (Int list : added)
 	{

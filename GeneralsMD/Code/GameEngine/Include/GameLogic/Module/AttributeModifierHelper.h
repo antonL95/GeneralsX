@@ -58,7 +58,7 @@ private:
 	void changed( const std::vector<Int>& added, const std::vector<Int>& removed );
 	void scheduleWake();
 	void grantUpgrades( Int list );
-	void revokeUpgrades( Int list );
+	void cancelPendingUpgrades( Int list );
 	const AttributeModifierHelper* hordeHelper() const;
 	void refreshMembers();
 	void xferRetailBlocks(Xfer* xfer, Bool present);
