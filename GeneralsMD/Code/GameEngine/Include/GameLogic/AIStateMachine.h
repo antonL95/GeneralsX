@@ -1127,6 +1127,7 @@ protected:
 public:
 	AIEnterState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIEnterState" ) { }
 	virtual StateReturnType onEnter() override;
+	virtual Bool computePath() override;
 	virtual StateReturnType update() override;
 	virtual void onExit( StateExitType status ) override;
 };

@@ -6257,6 +6257,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_approachWaitUntil = 0;
 		} },
+		{ "enter-stand-back", [this](Xfer* x) {
+			x->xferBool(&m_enterStandBack);
+		}, [this] {
+			m_enterStandBack = FALSE;
+		} },
 		{ "guard-team", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_teamToGuard);
 		}, [this] {

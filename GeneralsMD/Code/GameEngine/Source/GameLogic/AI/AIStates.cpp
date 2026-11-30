@@ -6818,6 +6818,8 @@ StateReturnType AIEnterState::onEnter()
 	m_entryToClear = INVALID_ID;
 
 	Object* obj = getMachineOwner();
+	obj->getAI()->setApproachWaitUntil(0);
+	obj->getAI()->setEnterStandingBack(FALSE);
 	Object* goal = getMachineGoalObject();
 	if (goal)
 	{
@@ -6854,6 +6856,28 @@ StateReturnType AIEnterState::onEnter()
 	return AIInternalMoveToState::onEnter();
 }
 
+Bool AIEnterState::computePath()
+{
+	Object* source = getMachineOwner();
+	AIUpdateInterface* ai = source->getAI();
+	ai->setEnterStandingBack(FALSE);
+	if (const Object* goal = getMachineGoalObject())
+	{
+		Coord3D target = *goal->getPosition();
+		if (!TheAI->pathfinder()->isNearTargetReachable(source, ai->getLocomotorSet(), target, approachReachRadius))
+		{
+			if (!findStandBackPoint(source, target))
+			{
+				ai->setApproachWaitUntil(TheGameLogic->getFrame() + approachWaitFrames);
+				return TRUE;
+			}
+			m_goalPosition = target;
+			ai->setEnterStandingBack(TRUE);
+		}
+	}
+	return AIInternalMoveToState::computePath();
+}
+
 //----------------------------------------------------------------------------------------------------------
 void AIEnterState::onExit( StateExitType status )
 {
@@ -6866,6 +6890,8 @@ void AIEnterState::onExit( StateExitType status )
 	{
 
 		ai->ignoreObstacle( nullptr );
+		ai->setApproachWaitUntil(0);
+		ai->setEnterStandingBack(FALSE);
 		if (ai->getCurLocomotor())
 		{
 			ai->getCurLocomotor()->setAllowInvalidPosition(false);
@@ -6903,6 +6929,8 @@ StateReturnType AIEnterState::update()
 
 	// update the goal position to coincide with the GoalObject
 	Object* obj = getMachineOwner();
+	if (const UnsignedInt waitUntil = obj->getAI()->getApproachWaitUntil(); waitUntil != 0)
+		return TheGameLogic->getFrame() > waitUntil ? STATE_FAILURE : STATE_CONTINUE;
 	Object* goal = getMachineGoalObject();
 	const auto* tunnel = RetailFileLayers::enabled() ? TunnelContain::find(goal) : nullptr;
 	if (goal)
@@ -6924,7 +6952,7 @@ StateReturnType AIEnterState::update()
 				return STATE_SUCCESS;
 			m_goalPosition = tunnel->getEntryPosition();
 		}
-		else
+		else if (!obj->getAI()->isEnterStandingBack())
 		{
 			m_goalPosition = *goal->getPosition();
 			SiegeAIUpdate::getClimbEntryPosition(goal, obj, m_goalPosition);
@@ -6969,6 +6997,8 @@ StateReturnType AIEnterState::update()
 	}
 
 	StateReturnType code = AIInternalMoveToState::update();
+	if (obj->getAI()->isEnterStandingBack())
+		return code;
 
 	// if it's airborne, wait for it to land
 #if RETAIL_COMPATIBLE_CRC
