@@ -927,6 +927,14 @@ namespace
 		RetailMatchResults results;
 		Int activeTab = 3;
 		size_t activePlayer = 0;
+		Bool musicStopped = FALSE;
+
+		void stopMusic()
+		{
+			if (!musicStopped && TheAudio)
+				TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
+			musicStopped = TRUE;
+		}
 
 		void draw() const
 		{
@@ -1021,9 +1029,11 @@ namespace
 		}
 		if (message == GWM_DESTROY)
 		{
-			delete static_cast<ResultsScreen *>(window->winGetUserData());
-			if (TheAudio)
-				TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
+			if (auto *screen = static_cast<ResultsScreen *>(window->winGetUserData()))
+			{
+				screen->stopMusic();
+				delete screen;
+			}
 			window->winSetUserData(nullptr);
 		}
 		return MSG_IGNORED;
@@ -1037,6 +1047,7 @@ namespace
 			(point >> 16) / screen->scene.yScale())))
 		{
 			const Bool skirmishLobby = screen->results.returnToSkirmishLobby;
+			screen->stopMusic();
 			TheWindowManager->winDestroy(window);
 			showRetailResultsDestination(skirmishLobby);
 		}
@@ -1279,6 +1290,17 @@ namespace
 					slots[0].faction = faction;
 			mapScroll = 0;
 			selectMap(0);
+			playSubMenuMusic();
+		}
+
+		static void playSubMenuMusic()
+		{
+			if (!TheAudio)
+				return;
+			TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
+			AudioEventRTS music = TheAudio->getMiscAudio()->m_fullScreenSubMenuMusic;
+			music.setShouldFade(TRUE);
+			TheAudio->addAudioEvent(&music);
 		}
 
 		void sortMaps()
@@ -1495,6 +1517,8 @@ namespace
 
 		static void startRematch()
 		{
+			if (TheAudio)
+				TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
 			TheSkirmishGameInfo->setSeed(GetTickCount());
 			TheSkirmishGameInfo->queueStart(TheGlobalData->m_framesPerSecondLimit);
 		}

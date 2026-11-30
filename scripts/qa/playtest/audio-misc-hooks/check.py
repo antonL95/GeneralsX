@@ -14,6 +14,7 @@ FIELDS = {
     "TargetObjectWithSpecialPowerSound": "TargetObject",
     "ScoreScreenMusic": "ScoreScreenMusic",
 }
+SUB_MENU_MUSIC = "Shell2Music"
 
 
 def queued(log, event):
@@ -44,3 +45,8 @@ def check(log):
     music = re.findall(r"AUDIO TRACE frame=\d+ kind=music-queue owner=\d+ handle=\d+ event=ScoreScreenMusic\b", log)
     if len(music) != 1:
         raise RuntimeError(f"ScoreScreenMusic queued {len(music)} times on the results screen, expected once")
+    if "score-screen continue=1" not in log:
+        raise RuntimeError("The results screen did not accept the continue key")
+    sub_menu = re.findall(r"AUDIO TRACE frame=\d+ kind=music-queue owner=\d+ handle=\d+ event=" + SUB_MENU_MUSIC + r"\b", log)
+    if len(sub_menu) != 1:
+        raise RuntimeError(f"FullScreenSubMenuMusic queued {len(sub_menu)} times in the skirmish lobby, expected once")

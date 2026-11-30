@@ -5,6 +5,7 @@
 #if !RTS_GENERALS
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
+#include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "Common/MiscAudio.h"
 #include "Common/Money.h"
@@ -176,8 +177,18 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
 	else if (cmd == "score")
+	{
+		RetailMatchResults results = collectRetailMatchResults(FALSE);
+		results.returnToSkirmishLobby = TRUE;
 		std::fprintf(stderr, "AUDIO MISC frame=%u score-screen shown=%d\n", ctx.frame,
-			showRetailMatchResults(collectRetailMatchResults(FALSE)));
+			showRetailMatchResults(std::move(results)));
+	}
+	else if (cmd == "lobby" && TheWindowManager)
+	{
+		TheWritableGlobalData->m_initialFile.clear();
+		std::fprintf(stderr, "AUDIO MISC frame=%u score-screen continue=%d\n", ctx.frame,
+			TheWindowManager->winSendInputMsg(TheWindowManager->winGetWindowList(), GWM_CHAR, KEY_ENTER, KEY_STATE_UP) == MSG_HANDLED);
+	}
 	else if (cmd == "chat")
 		ConnectionManager::playIncomingChatNotification();
 	else if (cmd == "transition-start" && TheTransitionHandler)

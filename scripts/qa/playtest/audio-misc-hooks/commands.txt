@@ -17,3 +17,4 @@
 64 audio-misc-transition-stop - - 0 SoloMordorFade_LoadGame
 66 audio-misc-chat - - 0
 68 audio-misc-score - - 0
+74 audio-misc-lobby - - 0
