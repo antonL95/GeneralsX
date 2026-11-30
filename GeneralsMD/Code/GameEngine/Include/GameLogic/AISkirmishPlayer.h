@@ -165,6 +165,7 @@ protected:
 		UnsignedInt selectedFrame = 0;
 		Bool retiring = FALSE;
 		Real selectedThreat = 0.0f;
+		Int requestMinimum = 0;
 	};
 	std::vector<RetailTacticalTarget> m_retailTargets;
 	struct RetailThreatScan

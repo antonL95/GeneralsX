@@ -100,6 +100,9 @@ struct RetailArmyMember
 };
 
 constexpr Int RETAIL_ATTACK_WAVE_MIN_UNITS = 3;
+constexpr size_t RETAIL_OPPORTUNITY_TEAM_CAP = 2;
+constexpr Int RETAIL_STRUCTURE_TEAM_MINIMUM_LOW = 3;
+constexpr Int RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH = 5;
 constexpr Real RETAIL_DEFENDED_TARGET_DISTANCE = 350.0f;
 constexpr Real RETAIL_STRATEGIC_ENEMY_TARGET_BIAS = 100.0f;
 
@@ -4690,10 +4693,14 @@ void AISkirmishPlayer::updateRetail()
 			return rank(a.first) < rank(b.first);
 		});
 	}
+	if (chosenKind == RETAIL_TARGET_OPPORTUNITY)
+		recruitLimit = std::min(recruitLimit, RETAIL_OPPORTUNITY_TEAM_CAP);
 	Real threatAtSelection = 0.0f;
 	if (target && !chosen->defense && !chosen->collector)
 	{
 		auto& slot = m_retailTargets[chosenSlot];
+		if (chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE && slot.requestMinimum == 0)
+			slot.requestMinimum = GameLogicRandomValue(RETAIL_STRUCTURE_TEAM_MINIMUM_LOW, RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH);
 		Real selectedThreat = slot.selectedThreat;
 		if (slot.selectedFrame == 0)
 		{
@@ -4714,12 +4721,20 @@ void AISkirmishPlayer::updateRetail()
 			if (team.size() >= recruitLimit)
 				break;
 		}
+		if (team.size() < static_cast<size_t>(slot.requestMinimum))
+		{
+			if (trace)
+				std::fprintf(stderr, "AI_TEAM_HOLD\t%u\t%d\t%d\t%zu\t%d\n", frame, playerIndex, target->getID(),
+					team.size(), slot.requestMinimum);
+			return;
+		}
+		const Bool full = chosenKind == RETAIL_TARGET_OPPORTUNITY && team.size() >= RETAIL_OPPORTUNITY_TEAM_CAP;
 		const RetailThreatAdmission admission = admitRetailTeamAgainstThreat(m_retailBattleSites, record, selectedThreat, team);
 		threatAtSelection = selectedThreat;
 		if (trace)
-			std::fprintf(stderr, "AI_THREAT_ADMIT\t%u\t%d\t%d\t%d\t%d\t%zu\t%a\t%a\n", frame, playerIndex, target->getID(),
-				admission.admitted, admission.battleSite, team.size(), admission.required, admission.strength);
-		if (!admission.admitted)
+			std::fprintf(stderr, "AI_THREAT_ADMIT\t%u\t%d\t%d\t%d\t%d\t%zu\t%a\t%a\t%d\n", frame, playerIndex, target->getID(),
+				admission.admitted, admission.battleSite, team.size(), admission.required, admission.strength, full);
+		if (!admission.admitted && !full)
 			return;
 	}
 	Int committed = 0;
@@ -4764,7 +4779,8 @@ void AISkirmishPlayer::updateRetail()
 	if (trace && committed > 0 && chosen->defense)
 		std::fprintf(stderr, "AI_DEFENSE\t%u\t%d\t%d\t%d\t%zu\t%d\t%d\n", frame, playerIndex,
 			chosen->defendedID(), target->getID(), defenseSize, recruitAll, committed);
-	if (trace && !chosen->defense && committed >= RETAIL_ATTACK_WAVE_MIN_UNITS)
+	if (trace && !chosen->defense && (committed >= RETAIL_ATTACK_WAVE_MIN_UNITS ||
+		(chosenKind == RETAIL_TARGET_OPPORTUNITY && static_cast<size_t>(committed) >= RETAIL_OPPORTUNITY_TEAM_CAP)))
 	{
 		const char* tactic = chosenKind == RETAIL_TARGET_OPPORTUNITY ? "opportunity" : target ? "structure" : "enemy-start";
 		std::fprintf(stderr, "AI_WAVE\t%u\t%d\t%s\t%d\t%d\t%a\t%a\n", frame, playerIndex,
@@ -5137,6 +5153,20 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			for (auto& target : m_retailTargets)
 				target.selectedThreat = 0.0f;
+		}},
+		{"skirmish-target-minimum", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_retailTargets.size());
+			x->xferUnsignedInt(&count);
+			for (UnsignedInt i = 0; i < count; ++i)
+			{
+				Int minimum = i < m_retailTargets.size() ? m_retailTargets[i].requestMinimum : 0;
+				x->xferInt(&minimum);
+				if (loading && i < m_retailTargets.size())
+					m_retailTargets[i].requestMinimum = minimum;
+			}
+		}, [this] {
+			for (auto& target : m_retailTargets)
+				target.requestMinimum = 0;
 		}},
 		{"skirmish-threat-scan", [this, loading](Xfer* x) {
 			x->xferCoord3D(&m_retailThreatScan.point);
