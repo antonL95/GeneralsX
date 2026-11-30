@@ -279,3 +279,4 @@
 5 group-formation-layout
 5 spellbook-wild-early
 5 spellbook-edr-payloads
+5 spellbook-edr-field
