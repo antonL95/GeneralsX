@@ -70,6 +70,34 @@ void printUnit(const RetailTestCommands::Context& ctx)
 		victim ? static_cast<unsigned>(victim->getID()) : 0U);
 }
 
+void activateTeam(const RetailTestCommands::Context& ctx)
+{
+	Object* object = ctx.requireObject();
+	if (Team* team = object ? object->getTeam() : nullptr)
+		team->setActive();
+}
+
+void printHealRequests(const RetailTestCommands::Context& ctx)
+{
+	const Object* object = ctx.requireObject();
+	const AISkirmishPlayer* ai = skirmishAI(ctx);
+	const Team* team = object ? object->getTeam() : nullptr;
+	if (!team || !ai)
+		return;
+	std::fprintf(stderr, "TEST skirmish-rows heal frame=%u team=", ctx.frame);
+	const char* separator = "";
+	for (const Team::HealRequest& request : team->getHealRequests())
+	{
+		std::fprintf(stderr, "%s%x/%d/%u", separator, request.type, request.priority, static_cast<unsigned>(request.object));
+		separator = ",";
+	}
+	const Team::HealRequest* held = ai->getRetailAreaHeal();
+	if (held)
+		std::fprintf(stderr, " held=%x/%d/%u\n", held->type, held->priority, static_cast<unsigned>(held->object));
+	else
+		std::fprintf(stderr, " held=-\n");
+}
+
 void printBattleSites(const RetailTestCommands::Context& ctx)
 {
 	const AISkirmishPlayer* ai = skirmishAI(ctx);
@@ -93,6 +121,8 @@ void registerRetailStrategyRowsTestCommands()
 	registerAction("skirmish-rows-registry", printUnitRegistry);
 	registerAction("skirmish-rows-sites", printBattleSites);
 	registerAction("skirmish-rows-unit", printUnit);
+	registerAction("skirmish-rows-heal", printHealRequests);
+	registerAction("skirmish-rows-activate", activateTeam);
 #endif
 }
 }
