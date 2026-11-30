@@ -230,7 +230,7 @@ Bool HordeAIUpdate::relaysContact(const Object* member, Object* other, const Obj
 
 Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
 {
-	const Object* contact = other && m_contactUntil > TheGameLogic->getFrame() ? TheGameLogic->findObjectByID(m_contactTarget) : nullptr;
+	const Object* contact = other && hasRecentContact() ? TheGameLogic->findObjectByID(m_contactTarget) : nullptr;
 	if (!contact)
 		return FALSE;
 	const Object* horde = getObject();
