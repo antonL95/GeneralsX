@@ -31,6 +31,8 @@
 
 #include <Utility/intrin_compat.h>	// For _isnan compatibility
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <stdio.h>
 #include "Common/AudioEventInfo.h"
 #include "Common/DynamicAudioEventInfo.h"
@@ -4843,6 +4845,30 @@ Vector3 Drawable::retailSmoothingNextPoint(const Vector3& previous, const Vector
 	return next;
 }
 
+void Drawable::traceRetailSmoothing(const Vector3& next, UnsignedInt frame) const
+{
+	const Object* object = getObject();
+	const AIUpdateInterface* ai = object ? object->getAI() : nullptr;
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	if (!locomotor)
+		return;
+	const char* kind = "walker";
+	Real source = 0.0f;
+	Bool sourced = FALSE;
+	if (locomotor->getAppearance() == LOCO_GIANT_BIRD)
+		kind = "bird";
+	else if (locomotor->usesFloatingZ())
+	{
+		kind = "floating";
+		sourced = locomotor->getFloatingGoalHeight(frame - 1, source);
+	}
+	const Vector3& previous = m_retailMotionHistory.previous;
+	const Vector3& current = m_retailMotionHistory.current;
+	std::fprintf(stderr, "TRACE smoothing frame=%u object=%d template=%s kind=%s previous=%.4f,%.4f,%.4f current=%.4f,%.4f,%.4f next=%.4f,%.4f,%.4f sourced=%d source=%.4f\n",
+		frame, object->getID(), object->getTemplate()->getName().str(), kind, previous.X, previous.Y, previous.Z,
+		current.X, current.Y, current.Z, next.X, next.Y, next.Z, sourced, source);
+}
+
 void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 {
 	auto& history = m_retailMotionHistory;
@@ -4854,7 +4880,8 @@ void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 		history = {logicPosition, logicPosition, logicPosition, logicTransform, logicTransform, frame, TRUE};
 		return;
 	}
-	if (frame != history.frame)
+	const Bool newFrame = frame != history.frame;
+	if (newFrame)
 	{
 		history.earlier = history.previous;
 		history.previous = history.current;
@@ -4869,6 +4896,9 @@ void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 
 	const Real t = TheFramePacer->getLogicFramePhase();
 	const Vector3 next = retailSmoothingNextPoint(history.previous, history.current, frame);
+	static const Bool trace = std::getenv("GENERALSX_TRACE_SMOOTHING") != nullptr;
+	if (trace && newFrame)
+		traceRetailSmoothing(next, frame);
 	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, next, t);
 	const Matrix3D rotation = interpolateRetailTransform(history.previousTransform, history.currentTransform, t);
 	transform = rotation;

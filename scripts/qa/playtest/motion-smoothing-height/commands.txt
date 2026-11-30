@@ -1,5 +1,7 @@
-10 create Player_1 Wyrm 0 3040,780,0
+10 create Player_1 RohanOathbreaker1 0 3300,940,0
 10 create Player_1 MordorFellBeast 0 2880,860,0
-11 reveal Player_1 Wyrm 0
-30 move Player_1 Wyrm 0 - 3190 780
+10 create Player_1 GondorAragorn 0 3300,900,0
+11 reveal Player_1 RohanOathbreaker1 0
+30 move Player_1 RohanOathbreaker1 0 - 3520 940
 30 move Player_1 MordorFellBeast 0 - 3350 760
+30 move Player_1 GondorAragorn 0 - 3520 900

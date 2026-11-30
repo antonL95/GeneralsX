@@ -1,1 +1,1 @@
-12 Player_1 Wyrm 3115 795 0.34
+12 Player_1 GondorAragorn 3330 900 0.34

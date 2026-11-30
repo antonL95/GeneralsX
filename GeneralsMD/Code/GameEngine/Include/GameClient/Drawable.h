@@ -426,6 +426,7 @@ public:
 	void releaseRetailPassenger(const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness);
 	void applyRetailPassengerTransform(Matrix3D& transform) const;
 	void applyRetailMotionSmoothing(Matrix3D& transform);
+	void traceRetailSmoothing(const Vector3& next, UnsignedInt frame) const;
 	Vector3 retailSmoothingNextPoint(const Vector3& previous, const Vector3& current, UnsignedInt frame) const;
 
 	void draw();													///< render the drawable to the given view
