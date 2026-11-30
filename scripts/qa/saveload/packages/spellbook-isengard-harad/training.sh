@@ -56,6 +56,68 @@ COMBATPARTIALS state frame=1400 object=PlyrCreeps:SpellScorchMill:1 health=10000
 COMBATPARTIALS state frame=1400 object=PlyrCreeps:SpellScorchMill:2 health=10000.0 max=10000.0 list=SpellBookIsenDevastation remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1400 object=Player_1:SpellScorchMill:0 health=10000.0 max=10000.0 list=SpellBookIsenDevastation remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1400 object=PlyrCreeps:SpellScorchHall:0 health=10000.0 max=10000.0 list=SpellBookIsenDevastation remaining=-1 dealt=1.000 taken=1.000
+CMDTRIGGER book frame=640 set=IsengardSpellBookCommandSet ok=1
+COMBATPARTIALS ready frame=643 button=Command_SpellBookFellStorm ready=1 readyFrame=640
+COMBATPARTIALS ready frame=643 button=Command_SpellBookLonghouse ready=1 readyFrame=640
+CMDTRIGGER cast frame=645 player=Player_1 button=Command_SpellBookFellStorm slot=10 valid=1
+CMDTRIGGER cast frame=650 player=Player_1 button=Command_SpellBookLonghouse slot=9 valid=1
+COMBATPARTIALS state frame=650 object=PlyrCreeps:SpellStormHall:0 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=650 object=PlyrCreeps:SpellStormHall:1 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=650 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=650 object=Player_1:SpellStormHall:0 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=650 object=PlyrCreeps:SpellStormFoot:0 health=1000.0 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS ready frame=652 button=Command_SpellBookLonghouse ready=0 readyFrame=16851
+CMDTRIGGER cast frame=655 player=Player_1 button=Command_SpellBookLonghouse slot=9 valid=0
+COMBATPARTIALS ready frame=660 button=Command_SpellBookFellStorm ready=0 readyFrame=22246
+COMBATPARTIALS ready frame=660 button=Command_SpellBookLonghouse ready=0 readyFrame=16851
+CMDTRIGGER book frame=665 set=WildSpellBookCommandSet ok=1
+CMDTRIGGER cast frame=670 player=Player_1 button=Command_SpellBookAwakenWyrm slot=7 valid=0
+COMBATPARTIALS ready frame=672 button=Command_SpellBookAwakenWyrm ready=1 readyFrame=640
+CMDTRIGGER cast frame=675 player=Player_1 button=Command_SpellBookAwakenWyrm slot=7 valid=1
+CMDTRIGGER cast frame=677 player=Player_1 button=Command_SpellBookWatcherAlly slot=9 valid=0
+COMBATPARTIALS ready frame=678 button=Command_SpellBookWatcherAlly ready=1 readyFrame=640
+CMDTRIGGER cast frame=680 player=Player_1 button=Command_SpellBookWatcherAlly slot=9 valid=1
+COMBATPARTIALS state frame=680 object=PlyrCreeps:SpellStormHall:0 health=8500.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=680 object=PlyrCreeps:SpellStormHall:1 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=680 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=680 object=Player_1:SpellStormHall:0 health=8500.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=680 object=PlyrCreeps:SpellStormFoot:0 health=925.0 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS ready frame=684 button=Command_SpellBookAwakenWyrm ready=0 readyFrame=16876
+COMBATPARTIALS ready frame=684 button=Command_SpellBookWatcherAlly ready=0 readyFrame=16881
+COMBATPARTIALS state frame=700 object=PlyrCreeps:SpellStormHall:0 health=8500.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=700 object=PlyrCreeps:SpellStormHall:1 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=700 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=700 object=Player_1:SpellStormHall:0 health=8500.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=700 object=PlyrCreeps:SpellStormFoot:0 health=925.0 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+SPELLPAYLOADS summon frame=700 object=Player_1:Buildmeanarmystructure:0 pos=2200,700 health=2500.0 max=2500.0 justBuilt=1 contained=-1 lifeLeft=8952
+SPELLPAYLOADS summon frame=700 object=Player_1:WatcherCaldera:0 pos=1500,1250 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=642
+COMBATPARTIALS state frame=720 object=PlyrCreeps:SpellStormHall:0 health=7000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=720 object=PlyrCreeps:SpellStormHall:1 health=8500.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=720 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=720 object=Player_1:SpellStormHall:0 health=7000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=720 object=PlyrCreeps:SpellStormFoot:0 health=850.0 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=760 object=PlyrCreeps:SpellStormHall:0 health=5750.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=760 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=760 object=Player_1:SpellStormHall:0 health=5750.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=760 object=PlyrCreeps:SpellStormFoot:0 health=787.5 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+SPELLPAYLOADS summon frame=760 object=Player_1:Buildmeanarmystructure:0 pos=2200,700 health=2500.0 max=2500.0 justBuilt=0 contained=-1 lifeLeft=8892
+SPELLPAYLOADS summon frame=760 object=Player_1:Wyrm:0 pos=1500,2545 health=7500.0 max=7500.0 justBuilt=1 contained=-1 lifeLeft=1747
+SPELLPAYLOADS summon frame=760 object=Player_1:WildWyrmTunnel:0 pos=1500,2545 health=2000.0 max=2000.0 justBuilt=1 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=760 object=Player_1:WatcherHead:0 pos=1500,1250 health=5000.0 max=5000.0 justBuilt=0 contained=0 lifeLeft=546
+SPELLPAYLOADS summon frame=760 object=Player_1:WatcherCaldera:0 pos=1500,1250 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=582
+SPELLPAYLOADS summon frame=760 object=Player_1:WatcherHittingArm:7 pos=1500,1250 health=2000.0 max=2000.0 justBuilt=0 contained=-1 lifeLeft=546
+SPELLPAYLOADS summon frame=760 object=Player_1:WatcherHittingArm:8 missing=1
+SPELLPAYLOADS summon frame=800 object=Player_1:Buildmeanarmystructure:0 pos=2200,700 health=2500.0 max=2500.0 justBuilt=0 contained=-1 lifeLeft=8852
+SPELLPAYLOADS summon frame=800 object=Player_1:Wyrm:0 pos=1500,2545 health=7500.0 max=7500.0 justBuilt=0 contained=-1 lifeLeft=1707
+SPELLPAYLOADS summon frame=800 object=Player_1:WildWyrmTunnel:0 pos=1500,2545 health=2000.0 max=2000.0 justBuilt=0 contained=0 lifeLeft=-1
+SPELLPAYLOADS summon frame=800 object=Player_1:WatcherHead:0 pos=1500,1250 health=5000.0 max=5000.0 justBuilt=0 contained=0 lifeLeft=506
+SPELLPAYLOADS summon frame=800 object=Player_1:WatcherCaldera:0 pos=1500,1250 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=542
+SPELLPAYLOADS summon frame=800 object=Player_1:WatcherHittingArm:7 pos=1500,1250 health=2000.0 max=2000.0 justBuilt=0 contained=-1 lifeLeft=506
+COMBATPARTIALS state frame=900 object=PlyrCreeps:SpellStormHall:0 health=5750.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=900 object=PlyrCreeps:SpellStormHall:2 health=10000.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=900 object=Player_1:SpellStormHall:0 health=5750.0 max=10000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=900 object=PlyrCreeps:SpellStormFoot:0 health=787.5 max=1000.0 list=SpellBookDarkness remaining=-1 dealt=1.000 taken=1.000
+SPELLPAYLOADS summon frame=1380 object=Player_1:WatcherHead:0 missing=1
 LINES
 }
 
