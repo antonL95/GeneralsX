@@ -72,13 +72,13 @@
 541 destroy PlyrCreeps Pkg61Target 1
 541 destroy PlyrCreeps Pkg61Target 0
 
-560 create Player_1 Pkg61TrollCargo 0 1810,500,0
-560 create Player_1 Pkg61NonInfantryCargo 0 1810,510,0
-560 create PlyrCreeps Pkg61Target 0 2000,500,180
+560 create Player_1 Pkg61TrollCargo 0 1810,650,0
+560 create Player_1 Pkg61NonInfantryCargo 0 1810,660,0
+560 create PlyrCreeps Pkg61Target 0 2000,650,180
 561 testcontain Player_1 Pkg61TrollCargo 0 Player_1:Pkg61NonInfantryCargo:0
 564 orderattack Player_1 Pkg61TrollCargo 0 PlyrCreeps:Pkg61Target:0
 630 pkg61-state Player_1 Pkg61TrollCargo 0
-631 create Player_1 MordorGoblinSwordsman 0 1810,515,0
+631 create Player_1 MordorGoblinSwordsman 0 1810,665,0
 632 testcontain Player_1 Pkg61TrollCargo 0 Player_1:MordorGoblinSwordsman:0
 633 orderattack Player_1 Pkg61TrollCargo 0 PlyrCreeps:Pkg61Target:0
 681 pkg61-state Player_1 Pkg61TrollCargo 0
