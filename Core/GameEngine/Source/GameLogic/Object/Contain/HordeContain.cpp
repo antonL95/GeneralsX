@@ -1181,6 +1181,7 @@ void HordeContain::onContaining(Object* rider)
 #else
 void HordeContain::onContaining(Object* rider, Bool wasSelected)
 {
+	rider->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
 	OpenContain::onContaining(rider, wasSelected);
 #endif
 #if !RTS_GENERALS
@@ -1293,6 +1294,8 @@ void HordeContain::onRemoving( Object *rider )
 	}
 	m_amoebaHistory.erase(rider->getID());
 	updateRankWeaponConditions(rider);
+	if (rider->isKindOf(KINDOF_MACHINE) || rider->isKindOf(KINDOF_HERO) || rider->isKindOf(KINDOF_SIEGE_TOWER))
+		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
 	rider->setStatus( getHordeContainModuleData()->m_objectStatusOfContained, false );
 	OpenContain::onRemoving( rider );
 }
