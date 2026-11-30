@@ -88,7 +88,7 @@ void handleTreeDepletion(const RetailTestCommands::Context& ctx)
 		return;
 	}
 	Coord3D tree;
-	const Bool listed =TheTerrainLogic->findNearestHarvestTree(ctx.position, SAME_TREE_RADIUS, {}, tree);
+	const Bool listed = TheTerrainLogic->findNearestHarvestTree(ctx.position, SAME_TREE_RADIUS, {}, tree);
 	if (ctx.action == "tree-depletion-drain")
 	{
 		if (listed)
