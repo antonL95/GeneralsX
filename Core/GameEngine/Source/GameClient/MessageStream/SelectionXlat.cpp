@@ -128,7 +128,7 @@ Bool CanSelectDrawable( const Drawable *draw, Bool dragSelecting )
 	if (obj->isKindOf(KINDOF_MOVE_ONLY))
 		return FALSE;
 
-	if (obj->isEffectivelyDead() && !obj->isSelectable())
+	if (obj->isEffectivelyDead() && !Drawable::isSelectableForPendingCommand(*obj))
 		return FALSE;
 
 	//Added this to support attacking cargo planes without being able to select them.
@@ -192,7 +192,7 @@ Bool CanSelectDrawable( const Drawable *draw, Bool dragSelecting )
 		return FALSE;
 	}
 
-	if (!obj->isSelectable())
+	if (!Drawable::isSelectableForPendingCommand(*obj))
 	{
 		return false;
 	}

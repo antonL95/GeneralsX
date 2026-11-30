@@ -343,6 +343,7 @@ public:
 
 	void setSelectable( Bool selectable );												///< Changes the drawables selectability
 	Bool isSelectable() const;
+	static Bool isSelectableForPendingCommand( const Object& object );
 	Bool isMassSelectable() const;
 
 

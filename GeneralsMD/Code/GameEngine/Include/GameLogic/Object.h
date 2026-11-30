@@ -376,6 +376,7 @@ public:
 	void setSelectable(Bool selectable);
 	Bool isSelectable() const;
 
+	Bool isSelectableAsSpecialPowerWallTarget() const;
 	Bool isMassSelectable() const;
 
 	// User specified formation.

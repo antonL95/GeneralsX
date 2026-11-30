@@ -5368,7 +5368,15 @@ void Drawable::setSelectable( Bool selectable )
 //-------------------------------------------------------------------------------------------------
 Bool Drawable::isSelectable() const
 {
-	return getObject() && getObject()->isSelectable();
+	return getObject() && isSelectableForPendingCommand(*getObject());
+}
+
+Bool Drawable::isSelectableForPendingCommand( const Object& object )
+{
+	if (object.isSelectable())
+		return TRUE;
+	const CommandButton* command = TheInGameUI ? TheInGameUI->getGUICommand() : nullptr;
+	return command && command->getCommandType() == GUI_COMMAND_SPECIAL_POWER && object.isSelectableAsSpecialPowerWallTarget();
 }
 
 //-------------------------------------------------------------------------------------------------

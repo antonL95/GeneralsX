@@ -3684,6 +3684,13 @@ Bool Object::isSelectable() const
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Object::isSelectableAsSpecialPowerWallTarget() const
+{
+	return RetailFileLayers::enabled() && isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) && !StrafeAreaUpdate::isFlying(*this) &&
+		!testStatus(OBJECT_STATUS_UNSELECTABLE) && !isKindOf(KINDOF_DRONE) &&
+		(!isEffectivelyDead() || getTemplate()->getRotWKObjectData().keepSelectableWhenDead);
+}
+
 Bool Object::isMassSelectable() const
 {
 	return isSelectable() && !isKindOf(KINDOF_STRUCTURE);
