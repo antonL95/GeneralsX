@@ -417,13 +417,10 @@ void applyLuaUpgrade(const LuaUpgradeChange& change)
 		else
 			player->removeUpgrade(upgrade);
 	}
-	else if (object->hasUpgrade(upgrade) != change.grant)
-	{
-		if (change.grant)
-			object->giveUpgrade(upgrade);
-		else
-			object->removeUpgrade(upgrade);
-	}
+	else if (change.grant)
+		object->giveUpgrade(upgrade);
+	else if (object->hasUpgrade(upgrade))
+		object->removeUpgrade(upgrade);
 }
 
 void bindRestoringLua(LuaState& state, std::vector<LuaUpgradeChange>& changes)
