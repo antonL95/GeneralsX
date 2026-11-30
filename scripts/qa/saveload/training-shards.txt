@@ -278,3 +278,4 @@
 5 spellbook-isengard-early
 5 group-formation-layout
 5 spellbook-wild-early
+5 spellbook-edr-payloads
