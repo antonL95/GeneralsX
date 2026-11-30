@@ -1,13 +1,13 @@
-930 create Player_1 Pkg11EntFir 0 2280,660,0
-930 create PlyrCreeps Pkg11Wall 0 2300,660,180
+930 create Player_1 Pkg11EntFir 0 830,1620,0
+930 create PlyrCreeps Pkg11Wall 0 850,1620,180
 931 weapon-upgrade-toggle Player_1 Pkg11EntFir 0 Command_ToggleEntRockThrow
 933 pkg11-power Player_1 Pkg11EntFir 0 PlyrCreeps:Pkg11Wall:0
-980 create PlyrCreeps Pkg11Source 0 2230,820,180
-980 create Player_1 Pkg11Guardhouse 0 1950,820,0
-981 create Player_1 Pkg11Captain 0 2100,720,0
-983 create Player_1 Pkg11Horde 0 2320,830,0
-983 create Player_1 Pkg11HordeControl 0 2320,770,0
-983 create Player_1 Pkg11HordeNoContained 0 2320,710,0
+980 create PlyrCreeps Pkg11Source 0 780,1780,180
+980 create Player_1 Pkg11Guardhouse 0 500,1780,0
+981 create Player_1 Pkg11Captain 0 650,1680,0
+983 create Player_1 Pkg11Horde 0 870,1790,0
+983 create Player_1 Pkg11HordeControl 0 870,1730,0
+983 create Player_1 Pkg11HordeNoContained 0 870,1670,0
 990 pkg11-damage PlyrCreeps Pkg11Source 0 Player_1:Pkg11Captain:0 250 0
 990 pkg11-shoot PlyrCreeps Pkg11Source 0 Player_1:Pkg11Guardhouse:0 3 1
 996 pkg11-hurt-members Player_1 Pkg11Horde 0 - 100 0
@@ -47,8 +47,8 @@
 1092 pkg11-debris Player_1 Pkg11Guardhouse 0 BuildingDamageBits
 1101 pkg11-state Player_1 Pkg11Guardhouse 0
 1110 destroy Player_1 Pkg11Guardhouse 0
-1140 create Player_1 Pkg11EntOak 0 2280,540,0
-1140 create PlyrCreeps Pkg11WallControl 0 2300,540,180
+1140 create Player_1 Pkg11EntOak 0 830,1500,0
+1140 create PlyrCreeps Pkg11WallControl 0 850,1500,180
 1141 weapon-upgrade-toggle Player_1 Pkg11EntOak 0 Command_ToggleEntRockThrow
 1143 pkg11-power Player_1 Pkg11EntOak 0 PlyrCreeps:Pkg11WallControl:0
 1270 pkg11-state Player_1 Pkg11EntOak 0
