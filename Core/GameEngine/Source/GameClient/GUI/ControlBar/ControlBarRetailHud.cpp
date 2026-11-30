@@ -984,6 +984,27 @@ Int ControlBar::getRetailCommandCost(const CommandButton *command, const GameWin
 	}
 }
 
+namespace
+{
+void applyRetailHeroTooltip(Mouse::RetailTooltip &tooltip, const Player &player, const ThingTemplate &hero, Int index)
+{
+	const Bool revive = HeroRoster::stateAt(&player, index) == HeroRules::State::Revivable;
+	const auto &data = hero.getRotWKObjectData();
+	const AsciiString &authored = revive ? data.reviveText : data.recruitText;
+	UnicodeString title;
+	title.format(TheGameText->fetchOrSubstitute(revive ? "CONTROLBAR:GenericReviveHero" : "CONTROLBAR:GenericRecruitHero", L"%s"),
+		tooltip.title.str());
+	tooltip.title = title;
+	tooltip.body = TheGameText->fetchOrSubstitute(revive ? "CONTROLBAR:ToolTipGenericReviveHero" : "CONTROLBAR:ToolTipGenericRecruitHero", L"");
+	if (!authored.isEmpty())
+		tooltip.body = TheGameText->fetchOrSubstitute(authored.str(), tooltip.body.str());
+	UnicodeString level;
+	level.format(TheGameText->fetchOrSubstitute("APT:RankLabel", L"Level: %d"), HeroRoster::savedLevelAt(&player, index));
+	tooltip.body.concat(L"\n");
+	tooltip.body.concat(level);
+}
+}
+
 void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 {
 	const CommandButton *command = static_cast<const CommandButton *>(GadgetButtonGetData(window));
@@ -1035,6 +1056,9 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 	if (!hero && !command->isRetailPassive())
 		tooltip.shortcut.translate(hotKey);
 	tooltip.body = TheGameText->fetchOrSubstitute(command->getRetailChoiceDescription(choice).str(), L"");
+	const Bool heroSlot = hero && command->getCommandType() == GUI_COMMAND_REVIVE;
+	if (heroSlot && selected)
+		applyRetailHeroTooltip(tooltip, *selected->getControllingPlayer(), *hero, getRetailHeroIndex(window));
 	tooltip.cost = getRetailCommandCost(command, window);
 	const CommandAvailability availability = getRetailButtonAvailability(window);
 	UnicodeString reason;
@@ -1080,7 +1104,7 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 		else
 		{
 			reason = TheGameText->fetchOrSubstitute(command->getLacksPrerequisiteLabel().str(), L"");
-			if (reason.isEmpty())
+			if (reason.isEmpty() && !heroSlot)
 			{
 				if (makeType == CANMAKE_NO_PREREQ || !command->getNeededUpgrades().empty() || (obj && unit && !obj->getControllingPlayer()->canBuild(unit)))
 					reason.set(L"Prerequisite missing");
