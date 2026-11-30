@@ -22,4 +22,22 @@ check() {
             }
         ' >&2 || { grep -F 'TEST health 1150 PlyrCreeps GondorFighter 0 ' "$log" >&2; return 1; }
     fi
+    if covers 960; then
+        grep -F "TEST castle-stand-back-enter frame=960 name=CastleStandBackRider:0 " "$log" | grep -q " standback=1 .* state=15$" ||
+            { echo "frame 960: the far rider should be walking to its stand back point in the enter state" >&2; return 1; }
+        grep -F "TEST castle-stand-back-enter frame=960 name=CastleStandBackRider:1 pos=1400.0,3550.0 contained=0 wait=" "$log" | grep -vq " wait=0 " ||
+            { echo "frame 960: the near rider should wait where it stood" >&2; return 1; }
+    fi
+    if covers 1150; then
+        grep -F "TEST castle-stand-back-enter frame=1150 name=CastleStandBackRider:0 " "$log" | awk '
+            { for (i = 1; i <= NF; i++) { if ($i ~ /^pos=/) { split(substr($i, 5), p, ","); back = p[1] - 1400 } if ($i ~ /^contained=/) held = substr($i, 11) } }
+            END { if (!(back > 780 && back < 830) || held != 0) { print "frame 1150: far rider should stand back about 803 from the shelter outside it, got " back " contained " held; exit 1 } }
+        ' >&2 || return 1
+        grep -F "TEST castle-stand-back-enter frame=1150 name=CastleStandBackRider:2 " "$log" | grep -vq " contained=0 " ||
+            { echo "frame 1150: the control rider should be inside its reachable shelter" >&2; return 1; }
+    fi
+    if covers 1185; then
+        expect "TEST castle-stand-back-enter frame=1185 name=CastleStandBackRider:1 pos=1400.0,3550.0 contained=0 wait=0 standback=0 moving=0 path=0 state=0" ||
+            { echo "frame 1185: the near rider should have failed the enter after its ten second wait" >&2; return 1; }
+    fi
 }
