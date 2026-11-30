@@ -1,0 +1,5 @@
+#include "PreRTS.h"
+
+#include "GameLogic/AI.h"
+
+extern const char* const PortAIDataIniText = R"portaidata(@PORT_AI_DATA_INI_TEXT@)portaidata";

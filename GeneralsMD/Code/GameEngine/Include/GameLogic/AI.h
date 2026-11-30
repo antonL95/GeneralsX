@@ -141,6 +141,8 @@ public:
 
 
 
+extern const char* const PortAIDataIniText;
+
 class TAiData : public Snapshot
 {
 public:
@@ -256,6 +258,7 @@ public:
 	Real m_meleeApproachDistance = 360.0f;
 	Real m_meleeApproachTolerance = 20.0f;
 	Real m_castleSiegeStandBackDistance = 0.0f;
+	std::vector<AsciiString> m_tameBeastTemplates;
 
 
 	AISideInfo *m_sideInfo;

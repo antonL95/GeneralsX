@@ -1205,6 +1205,11 @@ add_library(z_gameengine STATIC)
 
 target_sources(z_gameengine PRIVATE ${GAMEENGINE_SRC})
 
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/Source/GameLogic/AI/PortAIData.ini" PORT_AI_DATA_INI_TEXT)
+configure_file(Source/GameLogic/AI/PortAIDataIni.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/PortAIDataIni.cpp" @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS Source/GameLogic/AI/PortAIData.ini)
+target_sources(z_gameengine PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/PortAIDataIni.cpp")
+
 set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameLogic/System/RetailMapScriptCameraUiTestCommands.cpp"
     PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Include"

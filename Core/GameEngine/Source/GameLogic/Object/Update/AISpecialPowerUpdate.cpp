@@ -13,6 +13,7 @@
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/ControlBar.h"
+#include "GameLogic/AI.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -465,10 +466,10 @@ Object* selectDominateTarget(const Object& source, const Player& player, Real ra
 	return targetsInRange >= minimumNearbyTargets ? best : nullptr;
 }
 
-Bool isRetailTameBeast(const Object& candidate)
+Bool isTameBeast(const Object& candidate)
 {
-	const AsciiString& name = candidate.getTemplate()->getName();
-	return name == "IsengardWargRiderHorde" || name == "NeutralWarg";
+	const std::vector<AsciiString>& names = TheAI->getAiData()->m_tameBeastTemplates;
+	return std::find(names.begin(), names.end(), candidate.getTemplate()->getName()) != names.end();
 }
 
 Object* selectTameTarget(const Object& source, Real range)
@@ -491,7 +492,7 @@ Object* selectTameTarget(const Object& source, Real range)
 		constexpr Real minimumHealth = 0.5f;
 		const Int cost = candidate->getTemplate()->friend_getBuildCost();
 		if (cost <= 0 || cost < bestCost || bodyHealthFraction(*candidate) <= minimumHealth ||
-			!isRetailTameBeast(*candidate))
+			!isTameBeast(*candidate))
 			continue;
 		const Real distance = ThePartitionManager->getDistanceSquared(&source, candidate, FROM_CENTER_2D);
 		if (!best || cost > bestCost || distance < bestDistance ||

@@ -33,6 +33,7 @@
 
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
+#include "Common/INI.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -195,6 +196,7 @@ static const FieldParse TheAIFieldParseTable[] =
 
 	{ "AttackPriorityDistanceModifier", INI::parseReal,nullptr, offsetof( TAiData, m_attackPriorityDistanceModifier) },
 	{ "AttackPriority", parseRetailAttackPriority, nullptr, 0 },
+	{ "TameBeastTemplates", INI::parseAsciiStringVector, nullptr, offsetof( TAiData, m_tameBeastTemplates ) },
 	{ "UseFormations", INI::parseBool, nullptr, offsetof(TAiData, m_useFormations) },
 	{ "FormationEnemyDistance", INI::parseReal, nullptr, offsetof(TAiData, m_formationEnemyDistance) },
 	{ "NarrowPassageScale", INI::parseReal, nullptr, offsetof(TAiData, m_narrowPassageScale) },
@@ -358,6 +360,8 @@ AI::AI()
 void AI::init()
 {
 	m_nextGroupID = 0;
+	INI ini;
+	ini.loadText("GeneralsX\\PortAIData.ini", PortAIDataIniText, INI_LOAD_OVERWRITE, nullptr, nullptr);
 }
 
 /**
