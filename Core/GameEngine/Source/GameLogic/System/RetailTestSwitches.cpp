@@ -25,14 +25,27 @@
 
 namespace
 {
-const char* testSwitch(const char* name)
+Bool testing()
 {
-	const char* commands = std::getenv("GENERALSX_TEST_COMMANDS");
-	if (!commands || !*commands)
-		return nullptr;
-	const char* value = std::getenv(name);
-	return value && *value ? value : nullptr;
+	static const Bool active = std::getenv("GENERALSX_TEST_COMMANDS") && *std::getenv("GENERALSX_TEST_COMMANDS");
+	return active;
 }
+
+class TestSwitch
+{
+public:
+	explicit TestSwitch(const char* name)
+	{
+		const char* value = testing() ? std::getenv(name) : nullptr;
+		if (value)
+			m_value = value;
+	}
+
+	const char* get() const { return m_value.empty() ? nullptr : m_value.c_str(); }
+
+private:
+	std::string m_value;
+};
 
 std::vector<std::string> split(const std::string& text, char separator)
 {
@@ -79,9 +92,8 @@ Bool frameListed(const std::string& ranges, UnsignedInt frame)
 	return FALSE;
 }
 
-Bool traceLabel(const char* name, std::string& label)
+Bool traceLabel(const char* value, std::string& label)
 {
-	const char* value = testSwitch(name);
 	if (!value || !TheGameLogic)
 		return FALSE;
 	const std::string spec = split(value, ';').front();
@@ -99,8 +111,11 @@ Int s_wallRebuilds = 0;
 
 void RetailTestSwitches::setupGame(GameInfo& game)
 {
+	if (!testing())
+		return;
 	static Bool applied = FALSE;
-	const char* value = testSwitch("GENERALSX_TEST_SETUP");
+	static const TestSwitch setting("GENERALSX_TEST_SETUP");
+	const char* value = setting.get();
 	if (!value || applied)
 		return;
 	applied = TRUE;
@@ -146,7 +161,10 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 
 Bool RetailTestSwitches::suppressEndGameTimer(UnsignedInt frame)
 {
-	const char* value = testSwitch("GENERALSX_TEST_END_GAME_TIMER");
+	if (!testing())
+		return FALSE;
+	static const TestSwitch setting("GENERALSX_TEST_END_GAME_TIMER");
+	const char* value = setting.get();
 	if (!value)
 		return FALSE;
 	for (const std::string& message : split(value, ';'))
@@ -157,12 +175,18 @@ Bool RetailTestSwitches::suppressEndGameTimer(UnsignedInt frame)
 
 Bool RetailTestSwitches::suppressVictory()
 {
-	return testSwitch("GENERALSX_TEST_NO_VICTORY") != nullptr;
+	if (!testing())
+		return FALSE;
+	static const TestSwitch setting("GENERALSX_TEST_NO_VICTORY");
+	return setting.get() != nullptr;
 }
 
 void RetailTestSwitches::linkWaypointPath(TerrainLogic& terrain)
 {
-	const char* value = testSwitch("GENERALSX_TEST_WAYPOINT_PATH");
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_WAYPOINT_PATH");
+	const char* value = setting.get();
 	if (!value)
 		return;
 	const std::vector<std::string> path = split(split(value, ';').front(), '|');
@@ -187,30 +211,42 @@ void RetailTestSwitches::linkWaypointPath(TerrainLogic& terrain)
 
 void RetailTestSwitches::traceUnderAttack(const Object& victim, const DamageInfo& damage)
 {
-	if (testSwitch("GENERALSX_TEST_TRACE_UNDER_ATTACK"))
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_TRACE_UNDER_ATTACK");
+	if (setting.get())
 		std::fprintf(stderr, "TEST own-attack-event victim=%u source=%u\n",
 			static_cast<UnsignedInt>(victim.getID()), static_cast<UnsignedInt>(damage.in.m_sourceID));
 }
 
 void RetailTestSwitches::traceFXObject(const void* list, const Object* primary)
 {
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_TRACE_FX_OBJECT");
 	std::string label;
-	if (primary && traceLabel("GENERALSX_TEST_TRACE_FX_OBJECT", label))
+	if (primary && traceLabel(setting.get(), label))
 		std::fprintf(stderr, "TEST %s fx-object frame=%u address=%p id=%u\n", label.c_str(),
 			TheGameLogic->getFrame(), list, static_cast<UnsignedInt>(primary->getID()));
 }
 
 void RetailTestSwitches::traceFXPosition(const void* list, const Coord3D* primary)
 {
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_TRACE_FX_POSITION");
 	std::string label;
-	if (primary && traceLabel("GENERALSX_TEST_TRACE_FX_POSITION", label))
+	if (primary && traceLabel(setting.get(), label))
 		std::fprintf(stderr, "TEST %s fx-position frame=%u address=%p x=%.1f y=%.1f\n", label.c_str(),
 			TheGameLogic->getFrame(), list, primary->x, primary->y);
 }
 
 UnsignedByte RetailTestSwitches::logicSaveVersion(UnsignedByte version)
 {
-	const char* value = testSwitch("GENERALSX_TEST_LOGIC_SAVE_VERSION");
+	if (!testing())
+		return version;
+	static const TestSwitch setting("GENERALSX_TEST_LOGIC_SAVE_VERSION");
+	const char* value = setting.get();
 	if (!value)
 		return version;
 	const UnsignedByte legacy = static_cast<UnsignedByte>(std::atoi(value));
@@ -220,8 +256,11 @@ UnsignedByte RetailTestSwitches::logicSaveVersion(UnsignedByte version)
 
 void RetailTestSwitches::loadMapINIParticles()
 {
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_MAP_INI_PARTICLES");
 	static Bool loaded = FALSE;
-	if (loaded || !testSwitch("GENERALSX_TEST_MAP_INI_PARTICLES"))
+	if (loaded || !setting.get())
 		return;
 	loaded = TRUE;
 	const Int initialized = RetailINIStartup::loadSubsystem("TheFXParticleSystemManager");
@@ -230,7 +269,10 @@ void RetailTestSwitches::loadMapINIParticles()
 
 void RetailTestSwitches::frameStart(UnsignedInt frame)
 {
-	const char* value = testSwitch("GENERALSX_TEST_ALLOW_BUILD");
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_ALLOW_BUILD");
+	const char* value = setting.get();
 	if (!value)
 		return;
 	const std::string spec = split(value, ';').front();
@@ -244,8 +286,11 @@ void RetailTestSwitches::frameStart(UnsignedInt frame)
 
 void RetailTestSwitches::exitSkirmish(UnsignedInt frame)
 {
+	if (!testing())
+		return;
 	static Bool exited = FALSE;
-	const char* value = testSwitch("GENERALSX_TEST_EXIT_SKIRMISH_AT");
+	static const TestSwitch setting("GENERALSX_TEST_EXIT_SKIRMISH_AT");
+	const char* value = setting.get();
 	if (exited || !value || std::strtoul(value, nullptr, 10) != frame || TheGameLogic->getGameMode() != GAME_SKIRMISH)
 		return;
 	exited = TRUE;
@@ -254,7 +299,10 @@ void RetailTestSwitches::exitSkirmish(UnsignedInt frame)
 
 void RetailTestSwitches::replayCleared(UnsignedInt frame)
 {
-	if (!testSwitch("GENERALSX_TEST_ESCAPE_REPLAY_MENU") || TheGameLogic->getGameMode() != GAME_REPLAY)
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_ESCAPE_REPLAY_MENU");
+	if (!setting.get() || TheGameLogic->getGameMode() != GAME_REPLAY)
 		return;
 	std::fprintf(stderr, "TEST followup replay cleared at frame %u\n", frame);
 	s_replayCleared = TRUE;
@@ -272,7 +320,8 @@ void RetailTestSwitches::returnMenuDrawn(GameWindow* window)
 
 void RetailTestSwitches::wallsDeleting()
 {
-	s_measuringWalls = testSwitch("GENERALSX_TEST_COUNT_WALL_REBUILDS") != nullptr;
+	static const TestSwitch setting("GENERALSX_TEST_COUNT_WALL_REBUILDS");
+	s_measuringWalls = setting.get() != nullptr;
 	s_wallRebuilds = 0;
 }
 
@@ -292,7 +341,10 @@ void RetailTestSwitches::wallsSampled()
 
 void RetailTestSwitches::removeSpellBook()
 {
-	if (!testSwitch("GENERALSX_TEST_REMOVE_SPELLBOOK"))
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_REMOVE_SPELLBOOK");
+	if (!setting.get())
 		return;
 	Player* owner = ThePlayerList->getLocalPlayer();
 	Object* book = owner->getRetailSpellBook();
