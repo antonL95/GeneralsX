@@ -1,0 +1,4 @@
+250 create Player_1 GondorKnightsofDolHorde 0 3365,485,90
+494 select Player_1 GondorKnightsofDolHorde 0
+495 move Player_1 GondorKnightsofDolHorde 0 - 3365 235
+496 deselect - - 0
