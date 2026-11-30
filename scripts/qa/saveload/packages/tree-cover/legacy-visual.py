@@ -27,12 +27,12 @@ def make_legacy_save(save):
     name_end, start, end = chunks[b"CHUNK_TerrainLogic"]
     terrain = data[start:end]
     wrapper_version, version, _, water_count = struct.unpack_from("<BBII", terrain)
-    if (wrapper_version, version) != (1, 4):
-        raise gdb.GdbError("tree-cover: expected W3DTerrainLogic v1 and TerrainLogic v4")
+    if wrapper_version != 1 or version < 4:
+        raise gdb.GdbError("tree-cover: expected W3DTerrainLogic v1 with a complete tree ledger")
     count_offset = struct.calcsize("<BBII") + water_count * struct.calcsize("<I4f")
     tree_count, = struct.unpack_from("<I", terrain, count_offset)
-    tree_data = terrain[count_offset + 4:]
     tree_record = struct.Struct("<3fi")
+    tree_data = terrain[count_offset + 4:count_offset + 4 + tree_count * tree_record.size]
     trees = list(tree_record.iter_unpack(tree_data))
     if len(trees) != tree_count:
         raise gdb.GdbError("tree-cover: invalid terrain ledger length")
