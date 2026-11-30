@@ -7,3 +7,6 @@
 320 tree-approach-candidate PlyrCreeps GondorFighter 0 0 1457 2801
 321 tree-approach-candidate PlyrCreeps GondorFighter 0 0 1370 2700
 330 tree-approach-point PlyrCreeps GondorFighter 0 0 1400 2700
+331 destroy PlyrCreeps GondorFighter 0
+331 destroy PlyrCivilian GondorCastleWallSegment 0
+331 destroy PlyrCivilian GondorCastleWallSegment 1
