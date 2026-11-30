@@ -46,6 +46,9 @@ SPELLPAYLOADS buff frame=760 object=PlyrCreeps:EdrFieldTarget:3 health=10000.0
 SPELLPAYLOADS buff frame=760 object=Player_1:EdrFieldTarget:0 health=10000.0 
 SPELLPAYLOADS buff frame=760 object=PlyrCreeps:EdrFieldHall:0 health=9928.0 
 SPELLPAYLOADS buff frame=760 object=PlyrCreeps:EdrFieldHall:1 health=9904.0 
+TEST powergap-objects frame=780 template=AdamantWoodFern count=9 remaining=0
+TEST powergap-objects frame=780 template=AdamantWoodThicket count=9 remaining=0
+TEST powergap-objects frame=780 template=AdamantWoodFlower count=9 remaining=0
 TEST powergap-objects frame=940 template=SpellBookSendintheGoats count=0 remaining=0
 CMDTRIGGER cast frame=946 player=Player_1 button=Command_SpellBookDwarvesFullyArmedandFilthy slot=5 valid=1
 TEST check-upgrade frame=1020 found=1
@@ -64,6 +67,9 @@ MAPWIDE count frame=1050 template=RohanPeasantHorde count=0
 MAPWIDE count frame=1050 template=RohanPeasant count=0 
 MAPWIDE count frame=1050 template=DaleGuardHorde count=0 
 MAPWIDE count frame=1050 template=ElvenHuorn count=0 
+TEST powergap-objects frame=1050 template=AdamantWoodFern count=0 remaining=0
+TEST powergap-objects frame=1050 template=AdamantWoodThicket count=0 remaining=0
+TEST powergap-objects frame=1050 template=AdamantWoodFlower count=0 remaining=0
 LINES
 }
 

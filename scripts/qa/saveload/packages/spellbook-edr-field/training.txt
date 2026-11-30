@@ -136,3 +136,36 @@
 1044 destroy Player_1 EdrFieldTarget 0
 1044 destroy PlyrCreeps EdrFieldHall 0
 1045 destroy PlyrCreeps EdrFieldHall 0
+780 powergap-objects Player_1 - 0 AdamantWoodFern
+780 powergap-objects Player_1 - 0 AdamantWoodThicket
+780 powergap-objects Player_1 - 0 AdamantWoodFlower
+790 destroy * AdamantWoodFern 0
+790 destroy * AdamantWoodThicket 0
+790 destroy * AdamantWoodFlower 0
+791 destroy * AdamantWoodFern 0
+791 destroy * AdamantWoodThicket 0
+791 destroy * AdamantWoodFlower 0
+792 destroy * AdamantWoodFern 0
+792 destroy * AdamantWoodThicket 0
+792 destroy * AdamantWoodFlower 0
+793 destroy * AdamantWoodFern 0
+793 destroy * AdamantWoodThicket 0
+793 destroy * AdamantWoodFlower 0
+794 destroy * AdamantWoodFern 0
+794 destroy * AdamantWoodThicket 0
+794 destroy * AdamantWoodFlower 0
+795 destroy * AdamantWoodFern 0
+795 destroy * AdamantWoodThicket 0
+795 destroy * AdamantWoodFlower 0
+796 destroy * AdamantWoodFern 0
+796 destroy * AdamantWoodThicket 0
+796 destroy * AdamantWoodFlower 0
+797 destroy * AdamantWoodFern 0
+797 destroy * AdamantWoodThicket 0
+797 destroy * AdamantWoodFlower 0
+798 destroy * AdamantWoodFern 0
+798 destroy * AdamantWoodThicket 0
+798 destroy * AdamantWoodFlower 0
+1050 powergap-objects Player_1 - 0 AdamantWoodFern
+1050 powergap-objects Player_1 - 0 AdamantWoodThicket
+1050 powergap-objects Player_1 - 0 AdamantWoodFlower
