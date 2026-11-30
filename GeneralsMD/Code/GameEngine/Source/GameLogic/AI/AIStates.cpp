@@ -2591,8 +2591,7 @@ StateReturnType AIRetailScriptedFearState::update()
 
 	if (m_checkForPath)
 	{
-		const Path* path = ai->getPath();
-		if (path && !ai->isWaitingForPath())
+		if (ai->getPath() && !ai->isWaitingForPath())
 		{
 			m_goalPosition = *ai->getPath()->getLastNode()->getPosition();
 			setAdjustsDestination(false);
