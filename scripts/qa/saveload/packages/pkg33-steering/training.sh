@@ -6,7 +6,11 @@ check() {
     if covers 240; then
         awk '
             $1 == "TEST" && $2 == "steering" && $3 == 240 && $4 ~ /^Pkg33(Guard|Archers|Knights)$/ {
-                if ($0 !~ /moving=1/ || $0 !~ /itinerary: [0-9.,]+ [0-9.,]+/)
+                if ($0 !~ /moving=1/)
+                    failed = 1
+                if ($4 == "Pkg33Knights" && $0 !~ /goal=1255\.000,475\.000 /)
+                    failed = 1
+                if ($4 != "Pkg33Knights" && $0 !~ /itinerary: [0-9.,]+ [0-9.,]+/)
                     failed = 1
                 active[$4] = 1
             }
@@ -17,9 +21,9 @@ check() {
     if covers 1200; then
         awk '
             BEGIN {
-                x["Pkg33Guard"] = 1265; y["Pkg33Guard"] = 365
-                x["Pkg33Archers"] = 1245; y["Pkg33Archers"] = 455
-                x["Pkg33Knights"] = 1295; y["Pkg33Knights"] = 555
+                x["Pkg33Guard"] = 1244; y["Pkg33Guard"] = 356
+                x["Pkg33Archers"] = 1194; y["Pkg33Archers"] = 425
+                x["Pkg33Knights"] = 1245; y["Pkg33Knights"] = 494
             }
             $1 == "TEST" && $2 == "track" && $3 == 246 && ($5 in x) {
                 anchor[$4] = $5

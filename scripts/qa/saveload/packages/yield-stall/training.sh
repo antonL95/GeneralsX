@@ -1,9 +1,9 @@
 prepare() {
     frame=20
     while [ "$frame" -le 700 ] && [ "$frame" -le "$end" ]; do
-        printf '%s yield-stall-probe Player_1 YieldStallGroupCavalry 0 805,2505\n' "$frame"
-        printf '%s yield-stall-probe Player_1 YieldStallGroupInfantry 0 805,2655\n' "$frame"
-        printf '%s yield-stall-probe Player_1 YieldStallGroupSingle 0 800.5,2700.5\n' "$frame"
+        printf '%s yield-stall-probe Player_1 YieldStallGroupCavalry 0 805,2475\n' "$frame"
+        printf '%s yield-stall-probe Player_1 YieldStallGroupInfantry 0 805,2595\n' "$frame"
+        printf '%s yield-stall-probe Player_1 YieldStallGroupSingle 0 830.5,2650.5\n' "$frame"
         frame=$((frame + 5))
     done
 }
