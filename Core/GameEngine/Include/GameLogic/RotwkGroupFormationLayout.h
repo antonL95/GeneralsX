@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "WWMath/wwmath.h"
+
 namespace RotwkGroupFormationLayout
 {
 inline constexpr int PRIORITY_COUNT = 13;
@@ -136,7 +138,7 @@ inline void heading(float startX, float startY, float endX, float endY, float& x
 {
 	x = endX - startX;
 	y = endY - startY;
-	const float length = std::sqrt(x * x + y * y);
+	const float length = WWMath::SqrtfOrigin(x * x + y * y);
 	if (length != 0.0f)
 	{
 		x /= length;
