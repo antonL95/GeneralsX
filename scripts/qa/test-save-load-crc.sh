@@ -3,7 +3,7 @@ set -eu
 export LC_ALL=C
 
 usage() {
-    printf '%s\n' "Usage: $0 [--only PACKAGE[,PACKAGE...]|--shard SHARD] BUILD_DIR {training|high-pass|spellbook|marsh-training|marsh-stock|retail-map|zero-hour} SAVE_FRAME FRAME_COUNT" >&2
+    printf '%s\n' "Usage: $0 [--only PACKAGE[,PACKAGE...]|--shard SHARD[-short|-long]] BUILD_DIR {training|high-pass|spellbook|marsh-training|marsh-stock|retail-map|zero-hour} SAVE_FRAME FRAME_COUNT" >&2
     exit 2
 }
 
@@ -60,6 +60,16 @@ case "$mode" in
     *) usage ;;
 esac
 
+group=
+case "$shard" in
+    *-short|*-long) group=${shard##*-}; shard_tag_name=$shard; shard=${shard%-*} ;;
+    *) shard_tag_name=$shard ;;
+esac
+
+package_frames() {
+    sh "$registry/end-frame.sh" "$registry" "$fixture_mode" "$1" "$save_frame" "$((save_frame + count))"
+}
+
 shard_file=$registry/$fixture_mode-shards.txt
 shard_list=
 if [ -n "$shard" ]; then
@@ -96,6 +106,8 @@ package_in_shard() {
 
 packages=
 skipped=
+group_end=0
+outside_group=
 set --
 for directory in "$registry"/packages/*; do
     [ -d "$directory" ] || continue
@@ -108,6 +120,20 @@ for directory in "$registry"/packages/*; do
     fi
     if [ -n "$shard" ] && ! package_in_shard "$name"; then
         continue
+    fi
+    if [ -n "$group" ]; then
+        found=
+        for extension in txt ini cash sh env; do
+            [ ! -f "$directory/$fixture_mode.$extension" ] || found=1
+        done
+        [ -n "$found" ] || continue
+        frames=$(package_frames "$name")
+        own_end=${frames% *}
+        if [ "${frames#* }" != "$group" ]; then
+            outside_group=1
+            continue
+        fi
+        [ "$own_end" -le "$group_end" ] || group_end=$own_end
     fi
     if [ "$mode" = retail-map ] && [ -f "$directory/retail-map.map" ]; then
         needed=$(cat "$directory/retail-map.map")
@@ -149,6 +175,10 @@ for directory in "$registry"/packages/*; do
         fi
     fi
 done
+if [ -z "$packages" ] && [ -n "$outside_group" ]; then
+    printf 'No packages in shard %s group %s\n' "$shard" "$group"
+    exit 0
+fi
 if [ -z "$packages" ] && { [ -n "$only" ] || { [ "$mode" != zero-hour ] && [ -z "$skipped" ]; }; }; then
     printf 'No fixture package %s for %s\n' "${only:-${shard:+shard $shard}}" "$mode" >&2
     exit 2
@@ -157,12 +187,20 @@ if [ "$#" -gt 0 ]; then
     awk -f "$registry/validate-packages.awk" "$@"
 fi
 
+if [ -n "$group" ]; then
+    end=$group_end
+elif [ -n "$single_only" ] && [ "${PKGS1_FULL_RANGE:-}" != 1 ] && { [ "$mode" = training ] || [ "$mode" = high-pass ]; }; then
+    frames=$(package_frames "$only")
+    end=${frames% *}
+fi
+printf 'Frames %s to %s\n' "$save_frame" "$end" >&2
+
 out=${PKGS1_STATE_DIR:-}
 if [ -n "$out" ]; then
     mkdir -p "$out"
     out=$(cd "$out" && pwd)
 else
-    out=$(mktemp -d "$build/pkgs1-$mode${shard:+-shard$shard}.XXXXXX")
+    out=$(mktemp -d "$build/pkgs1-$mode${shard:+-shard$shard_tag_name}.XXXXXX")
 fi
 printf '%s\n' "$out"
 
@@ -348,7 +386,7 @@ expect_unchanged_by_save() {
     ' "$out/$1.log" >&2
 }
 
-shard_tag=${shard:+ [shard $shard]}
+shard_tag=${shard:+ [shard $shard_tag_name]}
 
 check_package_step() {
     if check_output=$(package_step "$@" 2>&1); then
