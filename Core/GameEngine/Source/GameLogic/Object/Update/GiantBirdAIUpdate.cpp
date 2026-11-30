@@ -332,6 +332,15 @@ Coord3D GiantBirdAIUpdate::flightPosition(Real distance) const
 		: sample->position;
 }
 
+Bool GiantBirdAIUpdate::getFlightPathLookAhead(UnsignedInt movedFrame, Coord3D& point) const
+{
+	if (m_flightAdvanceFrame != movedFrame || m_flightSampleCount == 0)
+		return FALSE;
+	const Real distance = m_flightDistance + m_flightSpeed;
+	point = distance <= m_flightSamples[m_flightSampleCount - 1].distance ? flightPosition(distance) : *getObject()->getPosition();
+	return TRUE;
+}
+
 Real GiantBirdAIUpdate::flightClearance(const Coord3D& point, Coord3D* offset) const
 {
 	const Object& bird = *getObject();
@@ -504,6 +513,7 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	}
 	const Coord3D previousPosition = *bird.getPosition();
 	m_flightDistance = std::min(end, m_flightDistance + m_flightSpeed);
+	m_flightAdvanceFrame = now;
 	const Coord3D sampled = flightPosition(m_flightDistance);
 	Matrix3D transform = *bird.getTransformMatrix();
 	transform.Set_Translation(Vector3(sampled.x, sampled.y, sampled.z));

@@ -320,6 +320,13 @@ public:
 	Real getRetailScalarSpeed() const { return m_retailScalarSpeed; }
 	void setRetailShortTurnSegment(Bool shortTurnSegment) { m_retailShortTurnSegment = shortTurnSegment; }
 	Bool usesFloatingZ() const { return m_template->m_behaviorZ == Z_FLOATING_Z; }
+	Bool getFloatingGoalHeight(UnsignedInt movedFrame, Real& height) const
+	{
+		if (m_floatingGoalFrame != movedFrame)
+			return FALSE;
+		height = m_floatingGoalHeight;
+		return TRUE;
+	}
 	Real getMaxOverlappedHeight() const { return m_template->m_rotwk.maxOverlappedHeight; }
 	Bool scalesWalls() const { return m_template->m_rotwk.scalesWalls; }
 	Bool canScaleWalls(const Object* obj) const;
@@ -577,6 +584,8 @@ private:
 	Bool m_retailShortTurnSegment = FALSE;
 	Bool m_retailScalingWall = FALSE;
 	PathfindLayerEnum m_retailWallScaleTarget = LAYER_INVALID;
+	Real m_floatingGoalHeight = 0.0f;
+	UnsignedInt m_floatingGoalFrame = ~0u;
 
 	Bool stepRetailWallScale(Object* obj, PhysicsBehavior* physics, const Coord3D& goalPos, Real desiredSpeed);
 };

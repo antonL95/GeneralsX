@@ -68,6 +68,7 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/OpenContain.h"
@@ -4816,6 +4817,32 @@ static Matrix3D interpolateRetailTransform(const Matrix3D& from, const Matrix3D&
 	return result;
 }
 
+Vector3 Drawable::retailSmoothingNextPoint(const Vector3& previous, const Vector3& current, UnsignedInt frame) const
+{
+	Vector3 next = current;
+	const Object* object = getObject();
+	const AIUpdateInterface* ai = object ? object->getAI() : nullptr;
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	if (!locomotor)
+		return next;
+	if (locomotor->getAppearance() == LOCO_GIANT_BIRD)
+	{
+		const auto* bird = static_cast<const GiantBirdAIUpdate*>(object->findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
+		Coord3D sample;
+		if (bird && bird->getFlightPathLookAhead(frame - 1, sample))
+			return Vector3(sample.x, sample.y, sample.z);
+	}
+	if (!locomotor->usesFloatingZ())
+		next.Z += current.Z - previous.Z;
+	else
+	{
+		Real goalHeight = 0.0f;
+		if (locomotor->getFloatingGoalHeight(frame - 1, goalHeight))
+			next.Z = goalHeight;
+	}
+	return next;
+}
+
 void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 {
 	auto& history = m_retailMotionHistory;
@@ -4841,11 +4868,7 @@ void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 		return;
 
 	const Real t = TheFramePacer->getLogicFramePhase();
-	Vector3 next = history.current;
-	if (const Object* object = getObject())
-		if (const AIUpdateInterface* ai = object->getAI())
-			if (const Locomotor* locomotor = ai->getCurLocomotor(); locomotor && !locomotor->usesFloatingZ())
-				next.Z += history.current.Z - history.previous.Z;
+	const Vector3 next = retailSmoothingNextPoint(history.previous, history.current, frame);
 	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, next, t);
 	const Matrix3D rotation = interpolateRetailTransform(history.previousTransform, history.currentTransform, t);
 	transform = rotation;

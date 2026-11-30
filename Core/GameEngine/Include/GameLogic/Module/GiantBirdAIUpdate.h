@@ -38,6 +38,7 @@ public:
 	Real getFlightPathSlope() const { return m_flightSlope; }
 	Real getFlightPathDistance() const { return m_flightDistance; }
 	UnsignedInt getFlightPathSpeedUpdateFrame() const { return m_nextSpeedFrame; }
+	Bool getFlightPathLookAhead(UnsignedInt movedFrame, Coord3D& point) const;
 #endif
 
 protected:
@@ -93,5 +94,6 @@ private:
 	Real m_flightTurn = 0.0f;
 	UnsignedInt m_nextSpeedFrame = 0;
 	UnsignedInt m_followThroughUntil = 0;
+	UnsignedInt m_flightAdvanceFrame = ~0u;
 #endif
 };

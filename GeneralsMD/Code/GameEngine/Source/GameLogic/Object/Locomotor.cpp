@@ -3076,6 +3076,11 @@ Bool Locomotor::handleBehaviorZ(Object* obj, PhysicsBehavior *physics, const Coo
 	switch(m_template->m_behaviorZ)
 	{
 		case Z_FLOATING_Z:
+			m_floatingGoalHeight = goalPos.z;
+			m_floatingGoalFrame = TheGameLogic->getFrame();
+			requiresConstantCalling = FALSE;
+			break;
+
 		case Z_SCALING_WALLS:
 			requiresConstantCalling = FALSE;
 			break;
