@@ -269,3 +269,4 @@
 5 team-health-kinds
 1 camouflage-reach
 5 castle-stand-back
+5 horde-reform-phases
