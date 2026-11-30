@@ -1,0 +1,44 @@
+1160 fortress-horn-ally Player_1 AntiSidesTarget 0 on
+1160 create Player_1 IsengardWormTongue 0 3580,3700,0
+1160 create Player_1 AntiSidesWitchKing 0 3000,3700,0
+1160 create Player_1 AntiSidesTarget 0 3700,3730,0
+1160 create PlyrCivilian AntiSidesTarget 0 3700,3670,0
+1160 create PlyrCreeps AntiSidesTarget 0 3730,3700,0
+1160 create PlyrCreeps AntiSidesTarget 0 3700,3560,0
+1160 create Player_1 AntiSidesTarget 0 3000,3740,0
+1160 create PlyrCivilian AntiSidesTarget 0 3000,3660,0
+1160 create PlyrCreeps AntiSidesTarget 0 3040,3700,0
+1160 create PlyrCreeps AntiSidesTarget 0 3120,3700,0
+1161 objupgrade Player_1 IsengardWormTongue 0 Upgrade_ObjectLevel3
+1161 objupgrade Player_1 AntiSidesWitchKing 0 Upgrade_ObjectLevel1
+1161 objupgrade Player_1 AntiSidesWitchKing 0 Upgrade_ObjectLevel8
+1174 fortress-horn-probe Player_1 AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1174 fortress-horn-probe PlyrCivilian AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1174 fortress-horn-probe PlyrCreeps AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1174 fortress-horn-probe PlyrCreeps AntiSidesTarget 1 WormtongueVenomousWordsDebuff
+1175 power Player_1 IsengardWormTongue 0 SpecialAbilityWormtongueVenomousWords
+1175 aim Player_1 IsengardWormTongue 0 120,0
+1200 fortress-horn-probe Player_1 AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1200 fortress-horn-probe PlyrCivilian AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1200 fortress-horn-probe PlyrCreeps AntiSidesTarget 0 WormtongueVenomousWordsDebuff
+1200 fortress-horn-probe PlyrCreeps AntiSidesTarget 1 WormtongueVenomousWordsDebuff
+1209 fortress-horn-probe Player_1 AntiSidesTarget 1 BoromirGondorHornAntiCategory
+1209 fortress-horn-probe PlyrCivilian AntiSidesTarget 1 BoromirGondorHornAntiCategory
+1209 fortress-horn-probe PlyrCreeps AntiSidesTarget 2 BoromirGondorHornAntiCategory
+1209 fortress-horn-probe PlyrCreeps AntiSidesTarget 3 BoromirGondorHornAntiCategory
+1210 power Player_1 AntiSidesWitchKing 0 ElrondRingOfAir
+1290 fortress-horn-probe Player_1 AntiSidesTarget 1 BoromirGondorHornAntiCategory
+1290 fortress-horn-probe PlyrCivilian AntiSidesTarget 1 BoromirGondorHornAntiCategory
+1290 fortress-horn-probe PlyrCreeps AntiSidesTarget 2 BoromirGondorHornAntiCategory
+1290 fortress-horn-probe PlyrCreeps AntiSidesTarget 3 BoromirGondorHornAntiCategory
+1330 fortress-horn-ally Player_1 AntiSidesTarget 0 off
+1331 destroy Player_1 AntiSidesWitchKing 0
+1331 destroy Player_1 IsengardWormTongue 0
+1331 destroy PlyrCreeps AntiSidesTarget 3
+1331 destroy PlyrCreeps AntiSidesTarget 2
+1331 destroy PlyrCivilian AntiSidesTarget 1
+1331 destroy Player_1 AntiSidesTarget 1
+1331 destroy PlyrCreeps AntiSidesTarget 1
+1331 destroy PlyrCreeps AntiSidesTarget 0
+1331 destroy PlyrCivilian AntiSidesTarget 0
+1331 destroy Player_1 AntiSidesTarget 0
