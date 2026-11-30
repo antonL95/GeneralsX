@@ -118,3 +118,4 @@
 1190 destroy Player_1 CastleStandBackRider 0
 1190 destroy Player_1 CastleStandBackShelter 1
 1190 destroy Player_1 CastleStandBackShelter 0
+1000 castle-stand-back-enter-state PlyrCreeps GondorFighter 0
