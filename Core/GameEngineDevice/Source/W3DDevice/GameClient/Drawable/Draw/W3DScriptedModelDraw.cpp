@@ -65,12 +65,20 @@ void updateProjectileBones(ModelConditionInfo& draw)
 	}
 }
 
+Bool startsParticleSystem(const W3DScriptedModelDrawModuleData::ParticleAttachment& particle)
+{
+	return particle.persist.compareNoCase("HOLD") != 0 && particle.persist.compareNoCase("KILL") != 0;
+}
+
 void copyParticles(ModelConditionInfo& draw, const std::vector<W3DScriptedModelDrawModuleData::ParticleAttachment>& particles)
 {
 	draw.m_particleSysBones.clear();
 	draw.m_particleSysBones.reserve(particles.size());
 	for (const auto& particle : particles)
-		draw.m_particleSysBones.push_back(particle.draw);
+	{
+		if (startsParticleSystem(particle))
+			draw.m_particleSysBones.push_back(particle.draw);
+	}
 }
 
 class ScriptHost final : public DrawScript::Host
