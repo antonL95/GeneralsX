@@ -15,3 +15,13 @@
 1022 destroy Player_1 GroupRouteSingle 2
 1022 destroy Player_1 GroupRouteLeader 0
 1022 destroy Player_1 GroupRouteWall 0
+1024 create Player_1 GroupRouteFollower 0 2700,2280,0
+1024 create Player_1 GroupRouteFollower 1 2700,2320,0
+1024 create Player_1 GroupRouteFollower 2 3050,2300,0
+1026 group-route-team-follow Player_1 GroupRouteFollower 0 Player_1:GroupRouteFollower:1,Player_1:GroupRouteFollower:2
+1028 group-route-follow-offset Player_1 GroupRouteFollower 0
+1028 group-route-follow-offset Player_1 GroupRouteFollower 2
+1031 group-route-team-release Player_1 GroupRouteFollower 0 Player_1:GroupRouteFollower:1,Player_1:GroupRouteFollower:2
+1031 destroy Player_1 GroupRouteFollower 0
+1031 destroy Player_1 GroupRouteFollower 1
+1031 destroy Player_1 GroupRouteFollower 2

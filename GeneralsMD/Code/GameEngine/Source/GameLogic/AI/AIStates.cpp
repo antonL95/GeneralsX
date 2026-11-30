@@ -4641,6 +4641,14 @@ StateReturnType AIFollowWaypointPathState::onEnter()
 			group->getCenter( &center );
 			m_groupOffset.x = obj->getPosition()->x - center.x;
 			m_groupOffset.y = obj->getPosition()->y - center.y;
+			const Real TEAM_FOLLOW_OFFSET_LIMIT = 150.0f;
+			const Real lengthSquared = m_groupOffset.x * m_groupOffset.x + m_groupOffset.y * m_groupOffset.y;
+			if (lengthSquared > TEAM_FOLLOW_OFFSET_LIMIT * TEAM_FOLLOW_OFFSET_LIMIT)
+			{
+				const Real scale = TEAM_FOLLOW_OFFSET_LIMIT / WWMath::SqrtfOrigin(lengthSquared);
+				m_groupOffset.x *= scale;
+				m_groupOffset.y *= scale;
+			}
 		}
 		if (RetailFileLayers::enabled() && obj->getFormationID() != NO_FORMATION_ID)
 			obj->getFormationOffset(&m_groupOffset);
