@@ -1,0 +1,17 @@
+1015 create Player_1 GroupRouteWall 0 2450,3150,90
+1015 create Player_1 GroupRouteSingle 0 2400,3180,0
+1015 create Player_1 GroupRouteSingle 1 2400,3120,0
+1015 create Player_1 GroupRouteSingle 2 2340,3150,0
+1015 create Player_1 GroupRouteLeader 0 2300,3150,0
+1017 select Player_1 GroupRouteSingle 0
+1017 selectadd Player_1 GroupRouteSingle 1
+1017 selectadd Player_1 GroupRouteSingle 2
+1017 selectadd Player_1 GroupRouteLeader 0
+1017 movesel - - 0 - 2700 3150
+1020 group-route-heading Player_1 GroupRouteSingle 0 - 2700 3150
+1020 group-route-heading Player_1 GroupRouteSingle 1 - 2700 3150
+1022 destroy Player_1 GroupRouteSingle 0
+1022 destroy Player_1 GroupRouteSingle 1
+1022 destroy Player_1 GroupRouteSingle 2
+1022 destroy Player_1 GroupRouteLeader 0
+1022 destroy Player_1 GroupRouteWall 0

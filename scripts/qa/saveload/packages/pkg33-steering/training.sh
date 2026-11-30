@@ -21,8 +21,8 @@ check() {
     if covers 1200; then
         awk '
             BEGIN {
-                x["Pkg33Guard"] = 1244; y["Pkg33Guard"] = 356
-                x["Pkg33Archers"] = 1194; y["Pkg33Archers"] = 425
+                x["Pkg33Guard"] = 1255; y["Pkg33Guard"] = 355
+                x["Pkg33Archers"] = 1204; y["Pkg33Archers"] = 415
                 x["Pkg33Knights"] = 1245; y["Pkg33Knights"] = 494
             }
             $1 == "TEST" && $2 == "track" && $3 == 246 && ($5 in x) {

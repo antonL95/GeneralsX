@@ -56,7 +56,7 @@ check() {
                 print
                 split(substr($5, 5), pos, ",")
                 if ($4 == "P33FieldsForm")
-                    formation = pos[1] > 1665 && pos[1] < 1685 && pos[2] > 2650 && pos[2] < 2660
+                    formation = pos[1] > 1665 && pos[1] < 1685 && pos[2] > 2660 && pos[2] < 2670
                 if ($4 == "P33FieldsSolo")
                     independent = pos[1] > 1720 && pos[1] < 1740 && pos[2] > 2660 && pos[2] < 2675
             }

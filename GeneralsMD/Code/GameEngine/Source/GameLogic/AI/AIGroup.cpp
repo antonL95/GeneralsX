@@ -1747,6 +1747,53 @@ Bool tryRotwkGroupCorridor(std::vector<RotwkGroupMove>& movers, const Coord3D& f
 	}
 	return TRUE;
 }
+
+const Object* rotwkRouteRepresentative(const std::vector<RotwkGroupMove>& movers)
+{
+	for (const KindOfType kind : {KINDOF_MONSTER, KINDOF_CAVALRY, KINDOF_INFANTRY})
+		for (const RotwkGroupMove& move : movers)
+			if (move.object->isKindOf(kind) || (kind == KINDOF_CAVALRY && move.object->isKindOf(KINDOF_MACHINE)))
+				return move.object;
+	return nullptr;
+}
+
+Bool rotwkGroupRouteLeg(const std::vector<RotwkGroupMove>& movers, const Coord3D& center, const Coord3D& destination,
+	Coord2D& legStart, Coord2D& legEnd)
+{
+	if (!rotwkRouteRepresentative(movers))
+		return FALSE;
+	const Object* nearest = movers.front().object;
+	Real nearestDistance = std::numeric_limits<Real>::max();
+	for (const RotwkGroupMove& move : movers)
+	{
+		const Real distance = sqr(move.object->getPosition()->x - center.x) + sqr(move.object->getPosition()->y - center.y);
+		if (distance < nearestDistance)
+		{
+			nearestDistance = distance;
+			nearest = move.object;
+		}
+	}
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	Coord3D start = center;
+	const AIUpdateInterface* nearestAi = nearest->getAI();
+	if (!pathfinder->isLinePassable(nearest, nearestAi->getLocomotorSet().getValidSurfaces(), nearest->getLayer(),
+		*nearest->getPosition(), center, FALSE, TRUE))
+		start = *nearest->getPosition();
+	Path* path = pathfinder->findGroundPath(&start, &destination, PATH_DIAMETER_IN_CELLS, FALSE);
+	MemoryPoolObjectHolder holder;
+	holder.hold(path);
+	if (!path || !path->getFirstNode())
+		return FALSE;
+	legStart = Coord2D{start.x, start.y};
+	legEnd = Coord2D{destination.x, destination.y};
+	const PathNode* first = path->getFirstNode();
+	if (const PathNode* next = first->getNextOptimized())
+	{
+		legStart = Coord2D{first->getPosition()->x, first->getPosition()->y};
+		legEnd = Coord2D{next->getPosition()->x, next->getPosition()->y};
+	}
+	return TRUE;
+}
 }
 
 Bool applyRotwkColumnLayout(const std::vector<Object*>& units, const Coord2D& start, const Coord2D& end)
@@ -1827,22 +1874,13 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 		useIndividualGroundOrders = TRUE;
 		return FALSE;
 	}
-	const RotwkGroupMove* nearestToCenter = &movers.front();
-	Real nearestDistance = std::numeric_limits<Real>::max();
 	std::vector<Object*> layoutUnits;
 	for (const RotwkGroupMove& move : movers)
-	{
 		layoutUnits.push_back(move.object);
-		const Real distance = sqr(move.object->getPosition()->x - center.x) + sqr(move.object->getPosition()->y - center.y);
-		if (distance < nearestDistance)
-		{
-			nearestDistance = distance;
-			nearestToCenter = &move;
-		}
-	}
-	const Coord2D layoutStart = {nearestToCenter->object->getPosition()->x, nearestToCenter->object->getPosition()->y};
-	const Coord2D layoutEnd = {pos->x, pos->y};
-	const Bool columnLayout = applyRotwkColumnLayout(layoutUnits, layoutStart, layoutEnd);
+	Coord2D layoutStart = {center.x, center.y};
+	Coord2D layoutEnd = {pos->x, pos->y};
+	const Bool columnLayout = rotwkGroupRouteLeg(movers, center, *pos, layoutStart, layoutEnd) &&
+		applyRotwkColumnLayout(layoutUnits, layoutStart, layoutEnd);
 	Real headingX = 0.0f;
 	Real headingY = 0.0f;
 	RotwkGroupFormationLayout::heading(layoutStart.x, layoutStart.y, layoutEnd.x, layoutEnd.y,
