@@ -30,6 +30,9 @@
 250 create Player_1 SpellEreborFoot 5 2540,1960,0
 250 create PlyrCreeps SpellEreborFoot 3 2790,1900,0
 250 create PlyrCreeps SpellEreborFoot 4 2385,1900,0
+250 create Player_1 SpellEreborSiege 0 1850,1860,0
+250 create Player_1 SpellEreborEngine 1 1950,1860,0
+250 create Player_1 SpellEreborHall 3 1900,2125,0
 251 reveal Player_1 SpellEreborFoot 0
 255 damage Player_1 SpellEreborHall 0 5000
 255 damage Player_1 SpellEreborHall 1 5000
@@ -69,6 +72,19 @@
 405 combat-partials-state Player_1 SpellEreborFoot 3 RavensOfEreborStructures
 405 combat-partials-state Player_1 SpellEreborHall 2 RavensOfErebor
 410 cmdtrigger-cast Player_1 - 0 Command_SpellBookRavens 1900 1900
+412 spellbook-payloads-buff Player_1 SpellEreborFoot 3 RavensOfErebor
+412 spellbook-payloads-buff Player_1 SpellEreborBeast 1 RavensOfErebor
+412 spellbook-payloads-buff Player_1 SpellEreborSiege 0 RavensOfErebor
+412 spellbook-payloads-buff Player_1 SpellEreborEngine 1 RavensOfErebor
+412 spellbook-payloads-buff Player_1 SpellEreborHall 2 RavensOfEreborStructures
+412 spellbook-payloads-buff Player_1 SpellEreborHall 3 RavensOfEreborStructures
+420 mods Player_1 SpellEreborFoot 3
+421 mods Player_1 SpellEreborBeast 1
+422 mods Player_1 SpellEreborSiege 0
+423 mods Player_1 SpellEreborEngine 1
+424 mods Player_1 SpellEreborHall 2
+425 mods Player_1 SpellEreborHall 3
+426 mods Player_1 SpellEreborFoot 4
 480 combat-partials-state Player_1 SpellEreborFoot 3 RavensOfErebor
 480 combat-partials-state Player_1 SpellEreborFoot 4 RavensOfErebor
 480 combat-partials-state Player_1 SpellEreborChampion 1 RavensOfErebor
@@ -92,6 +108,8 @@
 505 combat-partials-state PlyrCreeps SpellEreborFoot 3 VowOfVengeance
 505 combat-partials-state PlyrCreeps SpellEreborFoot 4 VowOfVengeance
 510 cmdtrigger-cast Player_1 - 0 Command_SpellBookVowOfVengeance 2600 1900
+520 mods PlyrCreeps SpellEreborFoot 2
+521 mods PlyrCreeps SpellEreborFoot 4
 590 combat-partials-state PlyrCreeps SpellEreborFoot 2 VowOfVengeance
 590 combat-partials-state PlyrCreeps SpellEreborRider 0 VowOfVengeance
 590 combat-partials-state PlyrCreeps SpellEreborBeast 0 VowOfVengeance
@@ -144,6 +162,9 @@
 946 destroy Player_1 SpellEreborBeast 0
 948 destroy PlyrCreeps SpellEreborBeast 0
 950 destroy Player_1 SpellEreborEngine 0
+952 destroy Player_1 SpellEreborEngine 0
+954 destroy Player_1 SpellEreborSiege 0
+956 destroy Player_1 SpellEreborHall 0
 960 mapwide-count Player_1 - 0 SpellEreborFoot
 960 mapwide-count Player_1 - 0 SpellEreborRider
 960 mapwide-count Player_1 - 0 SpellEreborChampion
@@ -151,3 +172,4 @@
 960 mapwide-count Player_1 - 0 SpellEreborEngine
 960 mapwide-count Player_1 - 0 SpellEreborHall
 960 mapwide-count Player_1 - 0 SpellEreborKeep
+960 mapwide-count Player_1 - 0 SpellEreborSiege

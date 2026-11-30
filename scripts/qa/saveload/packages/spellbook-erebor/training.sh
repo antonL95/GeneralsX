@@ -80,7 +80,34 @@ MAPWIDE count frame=960 template=SpellEreborBeast count=0 minLife=-1 maxLife=-1 
 MAPWIDE count frame=960 template=SpellEreborEngine count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
 MAPWIDE count frame=960 template=SpellEreborHall count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
 MAPWIDE count frame=960 template=SpellEreborKeep count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborFoot:3 health=1000.0 list=RavensOfErebor remaining=80 dealt=1.000 taken=1.000 speed=1.150
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborBeast:1 health=1000.0 list=RavensOfErebor remaining=80 dealt=1.000 taken=1.000 speed=1.150
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborSiege:0 health=1000.0 list=RavensOfErebor remaining=80 dealt=1.000 taken=1.000 speed=1.150
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborEngine:1 health=1000.0 list=RavensOfErebor remaining=80 dealt=1.000 taken=1.000 speed=1.150
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborHall:2 health=10000.0 list=RavensOfEreborStructures remaining=80 dealt=1.000 taken=1.000 speed=1.000
+SPELLPAYLOADS buff frame=412 object=Player_1:SpellEreborHall:3 health=10000.0 list=RavensOfEreborStructures remaining=-1 dealt=1.000 taken=1.000 speed=1.000
+MAPWIDE count frame=960 template=SpellEreborSiege count=0 minLife=-1 maxLife=-1 extent=0,0,3600,3250
 LINES
+}
+
+factors() {
+    while read -r frame template rate xp production recharge lists; do
+        covers "$frame" || continue
+        grep -Eq "^TEST mods $frame object id=[0-9]+\($template\) .* rof=$rate .* xp=$xp production=$production recharge=$recharge .* lists=\[$lists" "$log" || {
+            printf 'Missing in %s: factors of %s at %s\n' "$phase" "$template" "$frame" >&2
+            return 1
+        }
+    done <<'ACTORS'
+420 SpellEreborFoot 1.150 1.000 1.150 1.150 RavensOfErebor\(
+421 SpellEreborBeast 1.150 1.000 1.150 1.150 RavensOfErebor\(
+422 SpellEreborSiege 1.150 1.000 1.150 1.150 RavensOfErebor\(
+423 SpellEreborEngine 1.150 1.000 1.150 1.150 RavensOfErebor\(
+424 SpellEreborHall 1.150 1.000 1.150 1.150 RavensOfEreborStructures\(
+425 SpellEreborHall 1.000 1.000 1.000 1.000 \]
+426 SpellEreborFoot 1.000 1.000 1.000 1.000 \]
+520 SpellEreborFoot 1.000 0.000 1.000 1.000 VowOfVengeance\(
+521 SpellEreborFoot 1.000 1.000 1.000 1.000 \]
+ACTORS
 }
 
 check() {
@@ -89,5 +116,6 @@ check() {
         frame=$(printf '%s\n' "$line" | sed -E 's/^[^0-9]*frame[= ]([0-9]+).*/\1/')
         covers "$frame" || continue
         expect "$line" > /dev/null || return 1
-    done
+    done || return 1
+    factors
 }
