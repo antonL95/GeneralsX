@@ -13,7 +13,7 @@
 244 mounted-sync-state Player_1 ShireMeriadoc 0 SpecialAbilityHornOfGondor
 265 mounted-sync-state Player_1 ShireMeriadoc 0 SpecialAbilityHornOfGondor
 265 mounted-sync-state Player_1 ShireMeriadoc 0 SpecialAbilityMerryBlade
-266 select Player_1 ShireMeriadoc 0
+271 select Player_1 ShireMeriadoc 0
 292 mounted-sync-state Player_1 ShireMeriadocMounted 0 SpecialAbilityHornOfGondor
 293 mounted-sync-state Player_1 ShireMeriadocMounted 0 SpecialAbilityMerryBlade
 310 mounted-sync-state Player_1 ShireMeriadocMounted 0 SpecialAbilityHornOfGondor
