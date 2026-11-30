@@ -475,8 +475,8 @@ public:
 		UnsignedInt evaEventSecondDamageFarFromFirstTimeout = 0;
 		Int commandPoints = 0;
 		Int bountyValue = 0;
-		Int formationWidth = 0;
-		Int formationDepth = 0;
+		Int formationWidth = 1;
+		Int formationDepth = 1;
 		Int campnessValue = 0;
 		Int heroSortOrder = 0;
 		Int commandPointBonus = 0;
