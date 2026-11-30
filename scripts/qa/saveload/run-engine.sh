@@ -25,8 +25,6 @@ if [ "${SAVE_LOAD_GDB:-}" = 1 ]; then
     set -- gdb -q -nx -batch -return-child-result -ex 'set debuginfod enabled off' \
         -ex 'set print thread-events off' ${SAVE_LOAD_GDB_SCRIPT:+-x "$SAVE_LOAD_GDB_SCRIPT"} \
         -ex run -ex 'python if gdb.selected_thread(): gdb.execute("backtrace")' --args "$@"
-elif setarch "$(uname -m)" -R true 2> /dev/null; then
-    set -- setarch "$(uname -m)" -R "$@"
 fi
 if [ "${SAVE_LOAD_KEEP_HOME:-}" != 1 ]; then
     set -- env -u HOME "$@"

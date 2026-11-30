@@ -123,6 +123,12 @@ for directory in "$registry"/packages/*; do
             [ ! -f "$file" ] || set -- "$@" "$file"
         done
     fi
+    for file in "$directory"/*.gdb; do
+        if [ -e "$file" ]; then
+            printf 'The runner no longer reads gdb fixtures, convert to an env file: %s\n' "$file" >&2
+            exit 2
+        fi
+    done
     found=
     for extension in txt ini cash sh env; do
         file=$directory/$fixture_mode.$extension
