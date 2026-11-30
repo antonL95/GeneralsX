@@ -51,6 +51,7 @@
 #include "Common/Player.h"
 #include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
+#include "Common/RotwkDuration.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
@@ -135,7 +136,7 @@ void SubObjectsUpgrade::onDrawableBoundToObject()
 
 Bool SubObjectsUpgrade::canFade() const
 {
-	constexpr UnsignedInt creationFrames = 3;
+	constexpr UnsignedInt creationFrames = RotwkDuration::engineFrames(3, LOGICFRAMES_PER_SECOND);
 	return RetailFileLayers::enabled() && TheGameLogic &&
 		!getSubObjectsUpgradeModuleData()->m_skipFadeOnCreate &&
 		(getObject()->getProducerID() != INVALID_ID ||
