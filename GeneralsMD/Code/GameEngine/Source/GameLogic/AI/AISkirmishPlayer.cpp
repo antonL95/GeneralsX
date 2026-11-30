@@ -2623,15 +2623,10 @@ void AISkirmishPlayer::updateRetailStrategicEnemy(Bool trace)
 	const auto baseOf = [](Player& player) {
 		Coord3D center;
 		center.zero();
-		if (AIPlayer* ai = player.getAIPlayer())
-			ai->getBaseCenter(&center);
-		if (center.x == 0.0f && center.y == 0.0f && center.z == 0.0f)
+		if (const Waypoint* start = retailPlayerStart(player))
 		{
-			if (const Waypoint* start = retailPlayerStart(player))
-			{
-				center = *start->getLocation();
-				center.z = TheTerrainLogic->getGroundHeight(center.x, center.y);
-			}
+			center = *start->getLocation();
+			center.z = TheTerrainLogic->getGroundHeight(center.x, center.y);
 		}
 		return center;
 	};
@@ -2647,8 +2642,8 @@ void AISkirmishPlayer::updateRetailStrategicEnemy(Bool trace)
 	const Int chosen = RetailStrategicChoice::choose(scored, roll);
 	m_retailStrategicTarget = chosen;
 	if (trace)
-		std::fprintf(stderr, "AI_STRATEGIC_ENEMY\t%u\t%d\t%d\t%zu\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
-			chosen, scored.size());
+		std::fprintf(stderr, "AI_STRATEGIC_ENEMY\t%u\t%d\t%d\t%zu\thome=%.1f,%.1f,%.1f\tfirst=%.1f\n", TheGameLogic->getFrame(),
+			m_player->getPlayerIndex(), chosen, scored.size(), home.x, home.y, home.z, scored.front().second);
 }
 
 const Player* AISkirmishPlayer::retailTargetBiasEnemy(Player* attackerOwner)
