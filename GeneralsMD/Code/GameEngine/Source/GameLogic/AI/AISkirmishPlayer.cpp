@@ -2524,6 +2524,11 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 			capturer = member->getID();
 		++count;
 	}
+	if (count == 0)
+	{
+		m_retailFlagRetryFrame = frame + GameLogicRandomValue(20 * LOGICFRAMES_PER_SECOND, 90 * LOGICFRAMES_PER_SECOND);
+		return FALSE;
+	}
 	m_retailFlagSquad.capturer = squad.front()->getID();
 	for (size_t i = 1; i < squad.size(); ++i)
 		m_retailFlagSquad.escorts[i - 1] = squad[i]->getID();
