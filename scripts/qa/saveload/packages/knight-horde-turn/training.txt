@@ -1,9 +1,9 @@
-200 create Player_1 KnightHordeTurnHorde 0 3450,2000,0
+200 create Player_1 KnightHordeTurnHorde 0 3450,600,0
 210 select Player_1 KnightHordeTurnHorde 0
-211 move Player_1 KnightHordeTurnHorde 0 - 3750 2000
+211 move Player_1 KnightHordeTurnHorde 0 - 3750 600
 240 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 260 select Player_1 KnightHordeTurnHorde 0
-261 move Player_1 KnightHordeTurnHorde 0 - 3650 2300
+261 move Player_1 KnightHordeTurnHorde 0 - 3650 900
 262 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 265 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 270 knight-turn-probe Player_1 KnightHordeTurnHorde 0
@@ -11,7 +11,7 @@
 300 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 330 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 360 select Player_1 KnightHordeTurnHorde 0
-361 move Player_1 KnightHordeTurnHorde 0 - 3555 1900
+361 move Player_1 KnightHordeTurnHorde 0 - 3555 500
 362 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 363 knight-turn-probe Player_1 KnightHordeTurnHorde 0
 364 knight-turn-probe Player_1 KnightHordeTurnHorde 0
