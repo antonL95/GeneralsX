@@ -739,6 +739,42 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 	return mapListChanged;
 }
 
+UnicodeString fetchMapString(const AsciiString &mapPath, const Char *label, Bool *exists)
+{
+	Bool found = FALSE;
+	UnicodeString text = TheGameText->fetch(label, &found);
+	const char *separator = findLastPathSeparator(mapPath);
+	if (!found && separator)
+	{
+		AsciiString stringFile(mapPath.str(), static_cast<Int>(separator - mapPath.str()) + 1);
+		stringFile.concat("map.str");
+		text = TheGameText->fetchFromStringFile(stringFile, label, &found);
+	}
+	if (exists)
+		*exists = found;
+	return text;
+}
+
+UnicodeString fetchMapDisplayName(const AsciiString &mapPath, const AsciiString &nameLookupTag)
+{
+	const Bool fileNamed = nameLookupTag.str()[0] == '$';
+	Bool exists = FALSE;
+	UnicodeString name = fetchMapString(mapPath, nameLookupTag.str() + (fileNamed ? 1 : 0), &exists);
+	if (exists)
+		return name;
+	const char *separator = findLastPathSeparator(mapPath);
+	if (!fileNamed || !separator)
+	{
+		name.translate(nameLookupTag);
+		return name;
+	}
+	AsciiString fileName(separator + 1);
+	if (fileName.endsWithNoCase(".map"))
+		fileName.truncateBy(4);
+	name.translate(fileName);
+	return name;
+}
+
 Bool MapCache::addMap(
 	const AsciiString &mapDir,
 	const AsciiString &fname,
@@ -774,7 +810,7 @@ Bool MapCache::addMap(
 			else
 			{
 				// official maps with name tags
-				(*this)[lowerFname].m_displayName = TheGameText->fetch(md.m_nameLookupTag);
+				(*this)[lowerFname].m_displayName = fetchMapDisplayName(fname, md.m_nameLookupTag);
 				if (md.m_numPlayers >= 2)
 				{
 					UnicodeString extension;
@@ -846,19 +882,7 @@ Bool MapCache::addMap(
 	}
 	else
 	{
-		AsciiString stringFileName = fname;
-		stringFileName.truncateBy(4);
-		const char *stringFileSeparator = findLastPathSeparator(stringFileName);
-		if (stringFileSeparator && *stringFileSeparator == '/')
-		{
-			stringFileName.concat("/map.str");
-		}
-		else
-		{
-			stringFileName.concat("\\map.str");
-		}
-		TheGameText->initMapStringFile(stringFileName);
-		md.m_displayName = TheGameText->fetch(nameLookupTag);
+		md.m_displayName = fetchMapDisplayName(fname, nameLookupTag);
 		if (md.m_numPlayers >= 2)
 		{
 			UnicodeString extension;
@@ -866,7 +890,6 @@ Bool MapCache::addMap(
 			md.m_displayName.concat(extension);
 		}
 		DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
-		TheGameText->reset();
 	}
 
 	getExtent(&(md.m_extent));

@@ -133,6 +133,9 @@ private:
 };
 
 extern MapCache *TheMapCache;
+
+UnicodeString fetchMapString(const AsciiString &mapPath, const Char *label, Bool *exists);
+UnicodeString fetchMapDisplayName(const AsciiString &mapPath, const AsciiString &nameLookupTag);
 extern TechAndSupplyImages TheSupplyAndTechImageLocations;
 
 // TheSuperHackers @refactor xezon 28/11/2025 Refactors the map list population implementation

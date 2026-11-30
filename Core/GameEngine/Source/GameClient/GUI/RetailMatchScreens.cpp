@@ -113,6 +113,13 @@ namespace
 		}
 	}
 
+	UnicodeString mapDescription(const AsciiString &path, const std::string &key)
+	{
+		Bool exists = FALSE;
+		const UnicodeString text = fetchMapString(path, (key + "/Desc").c_str(), &exists);
+		return exists ? text : UnicodeString();
+	}
+
 	std::string mapCatalogueKey(const AsciiString &path)
 	{
 		std::string_view name(path.str());
@@ -647,7 +654,7 @@ public:
 				mapName.translate(path);
 			}
 			const std::string key = meta->m_nameLookupTag.isEmpty() ? mapCatalogueKey(path) : meta->m_nameLookupTag.str();
-			description = localize((key + "/Desc").c_str(), "");
+			description = mapDescription(path, key);
 			if (meta->m_nameLookupTag.isEmpty())
 			{
 				UnicodeString localized = localize(key.c_str(), "");
@@ -1290,6 +1297,13 @@ namespace
 					slots[0].faction = faction;
 			mapScroll = 0;
 			selectMap(0);
+			if (std::getenv("GENERALSX_TEST_COMMANDS"))
+			{
+				for (const RetailSkirmishMap &map : maps)
+					if (!map.official)
+						std::fprintf(stderr, "TEST skirmishmap name=%ls path=%s\n", map.name.str(), map.path.str());
+				std::fprintf(stderr, "TEST skirmishmapdescription %ls\n", description.str());
+			}
 			playSubMenuMusic();
 		}
 
@@ -1381,7 +1395,7 @@ namespace
 			previewFile = fileImage(stem);
 			preview = previewFile ? previewFile.get() : getMapPreviewImage(map->m_fileName);
 			const std::string key = map->m_nameLookupTag.isEmpty() ? mapCatalogueKey(map->m_fileName) : map->m_nameLookupTag.str();
-			description = localize((key + "/Desc").c_str(), "");
+			description = mapDescription(map->m_fileName, key);
 		}
 
 		void play()

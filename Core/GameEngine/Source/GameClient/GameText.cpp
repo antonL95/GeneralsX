@@ -160,6 +160,7 @@ class GameTextManager : public GameTextInterface
 		virtual AsciiStringVec& getStringsWithLabelPrefix(AsciiString label) override;
 
 		virtual void					initMapStringFile( const AsciiString& filename ) override;
+		virtual UnicodeString fetchFromStringFile( const AsciiString& filename, const Char *label, Bool *exists ) override;
 
 	protected:
 
@@ -1366,6 +1367,24 @@ quit:
 	file = nullptr;
 
 	return ok;
+}
+
+UnicodeString GameTextManager::fetchFromStringFile( const AsciiString& filename, const Char *label, Bool *exists )
+{
+	StringInfo *const currentInfo = m_mapStringInfo;
+	StringLookUp *const currentLookUp = m_mapStringLUT;
+	const Int currentCount = m_mapTextCount;
+	m_mapStringInfo = nullptr;
+	m_mapStringLUT = nullptr;
+	m_mapTextCount = 0;
+	if (TheFileSystem->doesFileExist(filename.str()))
+		initMapStringFile(filename);
+	const UnicodeString text = fetch(label, exists);
+	reset();
+	m_mapStringInfo = currentInfo;
+	m_mapStringLUT = currentLookUp;
+	m_mapTextCount = currentCount;
+	return text;
 }
 
 //============================================================================

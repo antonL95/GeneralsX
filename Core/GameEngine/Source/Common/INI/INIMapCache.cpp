@@ -203,7 +203,7 @@ void INI::parseMapCacheDefinition( INI* ini )
 	else
 	{
 		// official maps with name tags
-		md.m_displayName = TheGameText->fetch(md.m_nameLookupTag);
+		md.m_displayName = fetchMapDisplayName(name, md.m_nameLookupTag);
 		if (md.m_numPlayers >= 2)
 		{
 			UnicodeString extension;
