@@ -25,4 +25,12 @@ check() {
     if covers 230; then
         expect 'TEST skirmish-omni former-member frame=230 contained=0 member=1 uncounted=1' || return 1
     fi
+    if covers 290; then
+        expect 'TEST skirmish-omni castle frame=252 before=500 queued=1' || return 1
+        expect 'TEST skirmish-omni castle frame=290 threat=0 upgraded=1' || return 1
+    fi
+    if covers 590; then
+        expect 'TEST skirmish-omni team frame=241 ai=1' || return 1
+        expect 'TEST skirmish-omni ranked frame=590 team=SkirmishOmniRankedTeam rank=3 threatRank=3 first=1 second=1' || return 1
+    fi
 }

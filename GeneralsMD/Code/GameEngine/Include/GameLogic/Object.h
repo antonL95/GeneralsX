@@ -427,6 +427,8 @@ public:
 	void setRetailCaptorID(ObjectID captor) { m_retailCaptorID = captor; }
 	Int getRetailThreatRank() const { return m_retailThreatRank; }
 	void setRetailThreatRank(Int rank) { m_retailThreatRank = rank; }
+	void setRetailTeamUpgrades(const AsciiString& upgrades) { m_retailTeamUpgrades = upgrades; }
+	void applyRetailTeamProduction();
 	void recordRetailThreatUpgrade(Int cost, Bool objectUpgrade);
 
   void setLayer( PathfindLayerEnum layer );
@@ -833,6 +835,8 @@ private:
 	UnsignedInt m_retailLastOnceConversionFrame = 0;
 	ObjectID m_retailCaptorID = INVALID_ID;
 	Int m_retailThreatRank = 1;
+	AsciiString m_retailTeamUpgrades;
+	Bool m_retailThreatBaseStored = FALSE;
 	TemporarilyDefectUpdate* m_temporaryDefection = nullptr;
 	void setDominationState(const DominationState& state);
 	const ThingTemplate* m_mountedHeroIdentity = nullptr;

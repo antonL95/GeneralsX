@@ -40,6 +40,7 @@
 #include "Common/PlayerList.h"
 #include "Common/BuildAssistant.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/RetailSaveBlocks.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/WellKnownKeys.h"
@@ -1060,21 +1061,6 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 // ------------------------------------------------------------------------------------------------
 /** Invoked when a unit I am training comes into existence */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::applyTeamUnitThreatRank(const TeamPrototype* prototype, const ThingTemplate* thing, Object* unit)
-{
-	const TeamTemplateInfo* info = prototype ? prototype->getTemplateInfo() : nullptr;
-	if (!info)
-		return;
-	for (Int i = 0; i < info->m_numUnitsInfo; ++i)
-	{
-		if (TheThingFactory->findTemplate(info->m_unitsInfo[i].unitThingName) == thing)
-		{
-			unit->setRetailThreatRank(info->m_unitsInfo[i].experienceLevel);
-			return;
-		}
-	}
-}
-
 void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 {
 	Bool found = false;
@@ -1117,7 +1103,10 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 				if (team->m_team)
 					unit->setTeam( team->m_team );
 				if (team->m_team)
-					applyTeamUnitThreatRank(team->m_team->getPrototype(), order->m_thing, unit);
+				{
+					unit->setRetailThreatRank(order->m_retailExperienceLevel);
+					unit->setRetailTeamUpgrades(order->m_retailUpgradeList);
+				}
 				if (team->m_reinforcement) {
 					team->m_reinforcementID = unit->getID();
 				}
@@ -1601,6 +1590,7 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 	Team *curTeam = nullptr;
 	Int curPriority = minPriority; // Don't reinforce a team unless it is above min priority.
 	const ThingTemplate *curThing = nullptr;
+	const TCreateUnitsInfo *curSlot = nullptr;
 	for (t = m_player->getPlayerTeams()->begin(); t != m_player->getPlayerTeams()->end(); ++t)
 	{
 		TeamPrototype *proto = (*t);
@@ -1638,6 +1628,7 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 							curTeam = team;
 							curPriority = proto->getTemplateInfo()->m_productionPriority;
 							curThing = thing;
+							curSlot = &unitInfo[i];
 						}
 					}
 				}
@@ -1658,6 +1649,7 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 		order->m_factoryID = INVALID_ID;
 		order->m_numRequired = 1;
 		order->m_required = true;
+		order->copyTeamSlot(curSlot->experienceLevel, curSlot->upgradeList);
 		// prepend to head of list
 		order->m_next = nullptr;
 		teamQ->m_workOrders = order;
@@ -2536,6 +2528,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 					order->m_thing = thing;
 					order->m_factoryID = INVALID_ID;
 					order->m_numRequired = count;
+					order->copyTeamSlot(unitInfo[i].experienceLevel, unitInfo[i].upgradeList);
 					// prepend to head of list
 					order->m_next = orders;
 					orders = order;
@@ -2554,6 +2547,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 				order->m_factoryID = INVALID_ID;
 				order->m_numRequired = count;
 				order->m_required = true;
+				order->copyTeamSlot(unitInfo[i].experienceLevel, unitInfo[i].upgradeList);
 				// prepend to head of list
 				order->m_next = orders;
 				orders = order;
@@ -3801,7 +3795,21 @@ void WorkOrder::validateFactory( Player *thisPlayer )
 // ------------------------------------------------------------------------------------------------
 void WorkOrder::crc( Xfer *xfer )
 {
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, TRUE);
+}
 
+void WorkOrder::xferRetailBlocks(Xfer* xfer, Bool present)
+{
+	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"team-slot", [this](Xfer* x) {
+			x->xferInt(&m_retailExperienceLevel);
+			x->xferAsciiString(&m_retailUpgradeList);
+		}, [this] {
+			m_retailExperienceLevel = 1;
+			m_retailUpgradeList.clear();
+		}},
+	});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3813,7 +3821,7 @@ void WorkOrder::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3837,6 +3845,9 @@ void WorkOrder::xfer( Xfer *xfer )
 
 	// is resource gatherer
 	xfer->xferBool( &m_isResourceGatherer );
+
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, version >= 2);
 
 }
 

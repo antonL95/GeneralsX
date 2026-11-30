@@ -114,7 +114,7 @@ void threatProbe(const RetailTestCommands::Context& ctx)
 		teamData.setInt(TheKey_teamUnitMaxCount1, 1);
 		teamData.setInt(TheKey_teamUnitExperienceLevel1, 2);
 		TeamPrototype* team = newInstance(TeamPrototype)(nullptr, "MapScriptThreatTeam", enemy->getControllingPlayer(), FALSE, &teamData, 0);
-		AIPlayer::applyTeamUnitThreatRank(team, enemy->getTemplate(), enemy);
+		enemy->setRetailThreatRank(team->getTemplateInfo()->m_unitsInfo[0].experienceLevel);
 		deleteInstance(team);
 	}
 	const Real radius = ctx.frame == 242 ? 30.0f : 1.0f;

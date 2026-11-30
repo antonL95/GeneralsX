@@ -50,7 +50,7 @@ class WorkOrder : public MemoryPoolObject,
 
 public:
 
-	WorkOrder():m_thing(nullptr), m_factoryID(INVALID_ID), m_isResourceGatherer(false), m_numCompleted(0), m_numRequired(1), m_next(nullptr) {};
+	WorkOrder():m_thing(nullptr), m_factoryID(INVALID_ID), m_isResourceGatherer(false), m_numCompleted(0), m_numRequired(1), m_next(nullptr), m_retailExperienceLevel(1) {};
 
 	Bool isWaitingToBuild();		///< return true if nothing is yet building this unit
 	void validateFactory( Player *thisPlayer );			///< verify factoryID still refers to an active object
@@ -64,6 +64,14 @@ public:
 	Int			m_numRequired;					  ///< Number needed.
 	Bool		m_required;								///< True if part of minimum requirement.
 	Bool		m_isResourceGatherer;			///< True if resource gatherer.
+	Int			m_retailExperienceLevel;
+	AsciiString m_retailUpgradeList;
+
+	void copyTeamSlot(Int experienceLevel, const AsciiString& upgradeList)
+	{
+		m_retailExperienceLevel = experienceLevel;
+		m_retailUpgradeList = upgradeList;
+	}
 
 protected:
 
@@ -71,6 +79,8 @@ protected:
 	virtual void crc( Xfer *xfer ) override;
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
+
+	void xferRetailBlocks(Xfer* xfer, Bool present);
 
 };
 
@@ -154,7 +164,6 @@ class AIPlayer : public MemoryPoolObject,
 public:
 
 	AIPlayer( Player *p );							///< constructor
-	static void applyTeamUnitThreatRank(const TeamPrototype* prototype, const ThingTemplate* thing, Object* unit);
 
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius); ///< Calculates best pos for weapon given radius.
 

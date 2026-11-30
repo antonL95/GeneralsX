@@ -643,6 +643,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel1);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList1, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -654,6 +655,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel2);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList2, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -665,6 +667,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel3);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList3, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -676,6 +679,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel4);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList4, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -687,6 +691,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel5);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList5, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -698,6 +703,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel6);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList6, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -709,6 +715,7 @@ TeamTemplateInfo::TeamTemplateInfo(Dict *d) :
 		m_unitsInfo[m_numUnitsInfo].maxUnits = max;
 		m_unitsInfo[m_numUnitsInfo].unitThingName = templateName;
 		m_unitsInfo[m_numUnitsInfo].experienceLevel = d->getInt(TheKey_teamUnitExperienceLevel7);
+		m_unitsInfo[m_numUnitsInfo].upgradeList = d->getAsciiString(TheKey_teamUnitUpgradeList7, &exists);
 		m_numUnitsInfo++;
 	}
 
@@ -1886,6 +1893,12 @@ void Team::updateState()
 			if (m_destroyThreshold>m_curUnits-1) m_destroyThreshold = m_curUnits-1;
 			if (m_destroyThreshold<0) m_destroyThreshold = 0;
 		}
+
+		std::vector<Object*> members;
+		for (DLINK_ITERATOR<Object> iter = iterate_TeamMemberList(); !iter.done(); iter.advance())
+			members.push_back(iter.cur());
+		for (Object* member : members)
+			member->applyRetailTeamProduction();
 	}
 
 	// Do enemy sighted/on clear checks.

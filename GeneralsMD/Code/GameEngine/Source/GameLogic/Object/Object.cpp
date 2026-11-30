@@ -5473,16 +5473,36 @@ void Object::recordRetailThreatUpgrade(Int cost, Bool objectUpgrade)
 {
 	const CastleMemberBehavior* castle = CastleMemberBehavior::find(this);
 	if (castle && castle->storesUpgradePrice())
+	{
 		m_retailThreatBaseOverride = INT_TO_REAL(cost);
+		m_retailThreatBaseStored = TRUE;
+	}
 	else if (objectUpgrade)
 		m_retailThreatUpgradeCost += INT_TO_REAL(cost);
+}
+
+void Object::applyRetailTeamProduction()
+{
+	if (m_retailTeamUpgrades.isNotEmpty())
+	{
+		AsciiString remaining = m_retailTeamUpgrades;
+		AsciiString name;
+		while (remaining.nextToken(&name))
+		{
+			const UpgradeTemplate* upgrade = TheUpgradeCenter->findUpgrade(name);
+			if (upgrade && upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT && !hasUpgrade(upgrade))
+				giveUpgrade(upgrade);
+		}
+	}
+	if (m_retailThreatRank > getExperienceTracker()->getRank())
+		getExperienceTracker()->setMinRetailRank(m_retailThreatRank);
 }
 
 Real Object::getRetailThreatValue() const
 {
 	const CastleMemberBehavior* castle = CastleMemberBehavior::find(this);
 	Real paidBase = m_retailThreatBaseOverride;
-	if (paidBase == 0.0f && castle && getConstructionCostPaid() >= 0)
+	if (!m_retailThreatBaseStored && paidBase == 0.0f && castle && getConstructionCostPaid() >= 0)
 		paidBase = INT_TO_REAL(getConstructionCostPaid()) - static_cast<Real>(castle->getStoredUpgradePrice());
 	const Real authored = getTemplate()->getRotWKObjectData().threatLevel;
 	Real threat = paidBase + m_retailThreatUpgradeCost;
@@ -5537,6 +5557,7 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		m_retailLastOnceConversionFrame == 0 &&
 		m_retailCaptorID == INVALID_ID &&
 		m_retailThreatRank == 1 &&
+		m_retailTeamUpgrades.isEmpty() && !m_retailThreatBaseStored &&
 		(!m_rotwkPowerState || m_rotwkPowerState->reinvisibilityFrame == 0) &&
 		m_disabledTillFrame[DISABLED_USER_PARALYZED] == NEVER && m_disabledTillFrame[DISABLED_USER_FROZEN] == NEVER)
 	{
@@ -5622,6 +5643,12 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		{"team-unit-rank", [this](Xfer* x) {
 			x->xferInt(&m_retailThreatRank);
 		}, [this] { m_retailThreatRank = 1; }},
+		{"team-unit-upgrades", [this](Xfer* x) {
+			x->xferAsciiString(&m_retailTeamUpgrades);
+		}, [this] { m_retailTeamUpgrades.clear(); }},
+		{"unit-threat-stored-base", [this](Xfer* x) {
+			x->xferBool(&m_retailThreatBaseStored);
+		}, [this] { m_retailThreatBaseStored = FALSE; }},
 	});
 }
 

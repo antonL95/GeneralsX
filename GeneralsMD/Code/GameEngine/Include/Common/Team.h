@@ -116,6 +116,7 @@ typedef struct {
 	Int	maxUnits;
 	AsciiString unitThingName;
 	Int experienceLevel = 0;
+	AsciiString upgradeList;
 } TCreateUnitsInfo;
 
 enum { MAX_GENERIC_SCRIPTS = 16 };
