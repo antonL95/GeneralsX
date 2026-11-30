@@ -16,9 +16,9 @@ check() {
             if (seen[301] && (c[301] != 1 || mm[301] != 0)) fail("Frame 301 relay horde should have contact and no melee members:" line[301])
             if (seen[303] && c[303] != 0) fail("Frame 303 relayed without melee members:" line[303])
             if (seen[330] && (c[330] != 1 || mm[330] < 1)) fail("Frame 330 relay horde should have contact and melee members:" line[330])
-            if (seen[331] && c[331] != 1) fail("Frame 331 contact not relayed through the melee horde:" line[331])
-            if (seen[419] && c[419] != 1) fail("Frame 419 relayed contact expired early:" line[419])
-            if (seen[420] && c[420] != 0) fail("Frame 420 relayed contact outlived three seconds:" line[420])
+            if (seen[331] && c[331] != 0) fail("Frame 331 relayed although the toucher target stands far from the touched horde and outside its target horde:" line[331])
+            if (seen[419] && c[419] != 0) fail("Frame 419 contact without a relay or a touch:" line[419])
+            if (seen[420] && c[420] != 0) fail("Frame 420 contact without a relay or a touch:" line[420])
             exit bad
         }
     ' "$log"

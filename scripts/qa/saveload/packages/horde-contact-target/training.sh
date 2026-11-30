@@ -1,0 +1,21 @@
+check() {
+    grep -q "melee-relay-probe" "$out/commands.txt" || return 0
+    awk '
+        $1 == "TEST" && $2 == "melee-relay" {
+            delete v
+            for (i = 3; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+            n = ++count[v["frame"]]
+            c[v["frame"], n] = v["contact"]; mm[v["frame"], n] = v["meleeMembers"]; line[v["frame"]] = line[v["frame"]] " " $0
+        }
+        function fail(msg) { print msg; bad = 1 }
+        END {
+            if (count[301] && c[301, 1] != 1) fail("Frame 301 touched horde lacks contact with its own target:" line[301])
+            if (count[330] && (c[330, 1] != 1 || mm[330, 1] < 1)) fail("Frame 330 touched horde lacks contact or melee members:" line[330])
+            if (count[331] && c[331, 1] != 0) fail("Frame 331 relayed although the touched horde fights a different target far from the toucher target:" line[331])
+            if (count[331] && c[331, 2] != 1) fail("Frame 331 relay refused although the toucher target stands next to the touched horde:" line[331])
+            if (count[419] && c[419, 1] != 1) fail("Frame 419 relayed contact expired early:" line[419])
+            if (count[420] && c[420, 1] != 0) fail("Frame 420 relayed contact outlived three seconds:" line[420])
+            exit bad
+        }
+    ' "$log"
+}

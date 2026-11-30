@@ -1,0 +1,25 @@
+250 hordespawn Player_1 HordeContactTargetHorde 0 - 1450 950 0
+250 hordespawn PlyrCreeps HordeContactTargetHorde 0 - 1580 950 0
+250 hordespawn Player_1 HordeContactTargetHorde 1 - 1300 850 0
+250 hordespawn PlyrCreeps HordeContactTargetHorde 1 - 1850 850 0
+250 hordespawn Player_1 HordeContactTargetHorde 2 - 1250 1050 0
+250 hordespawn PlyrCreeps HordeContactTargetHorde 2 - 1710 950 0
+252 orderattack Player_1 HordeContactTargetHorde 0 PlyrCreeps:HordeContactTargetHorde:0
+252 orderattack PlyrCreeps HordeContactTargetHorde 0 Player_1:HordeContactTargetHorde:0
+252 orderattack Player_1 HordeContactTargetHorde 1 PlyrCreeps:HordeContactTargetHorde:1
+252 orderattack Player_1 HordeContactTargetHorde 2 PlyrCreeps:HordeContactTargetHorde:2
+300 horde-contact-member PlyrCreeps HordeContactTargetHorde 0 Player_1:HordeContactTargetHorde:0
+301 melee-relay-probe PlyrCreeps HordeContactTargetHorde 0
+330 melee-relay-probe PlyrCreeps HordeContactTargetHorde 0
+330 horde-contact-member Player_1 HordeContactTargetHorde 1 PlyrCreeps:HordeContactTargetHorde:0
+330 horde-contact-member Player_1 HordeContactTargetHorde 2 PlyrCreeps:HordeContactTargetHorde:0
+331 melee-relay-probe Player_1 HordeContactTargetHorde 1
+331 melee-relay-probe Player_1 HordeContactTargetHorde 2
+419 melee-relay-probe Player_1 HordeContactTargetHorde 2
+420 melee-relay-probe Player_1 HordeContactTargetHorde 2
+440 destroy Player_1 HordeContactTargetHorde 0
+440 destroy PlyrCreeps HordeContactTargetHorde 0
+440 destroy Player_1 HordeContactTargetHorde 1
+440 destroy PlyrCreeps HordeContactTargetHorde 1
+440 destroy Player_1 HordeContactTargetHorde 2
+440 destroy PlyrCreeps HordeContactTargetHorde 2
