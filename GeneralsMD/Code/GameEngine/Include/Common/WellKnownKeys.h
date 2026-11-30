@@ -240,6 +240,13 @@ DEFINE_KEY(teamUnitExperienceLevel4)
 DEFINE_KEY(teamUnitExperienceLevel5)
 DEFINE_KEY(teamUnitExperienceLevel6)
 DEFINE_KEY(teamUnitExperienceLevel7)
+DEFINE_KEY(teamUnitUpgradeList1)
+DEFINE_KEY(teamUnitUpgradeList2)
+DEFINE_KEY(teamUnitUpgradeList3)
+DEFINE_KEY(teamUnitUpgradeList4)
+DEFINE_KEY(teamUnitUpgradeList5)
+DEFINE_KEY(teamUnitUpgradeList6)
+DEFINE_KEY(teamUnitUpgradeList7)
 
 /**
 	Which: Team

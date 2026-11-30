@@ -1151,6 +1151,26 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		return retailPolicyCooldown;
 	}
 
+	if (policy == "AI_SPELLBOOK_HEAL")
+	{
+		const auto* skirmish = dynamic_cast<const AISkirmishPlayer*>(player->getAIPlayer());
+		const Team::HealRequest* held = skirmish ? skirmish->getRetailAreaHeal() : nullptr;
+		if (!held)
+			return checkAgain;
+		const Object* wounded = held->object != INVALID_ID ? TheGameLogic->findObjectByID(held->object) : nullptr;
+		if (held->object != INVALID_ID && !wounded)
+			return checkAgain;
+		const Coord3D location = wounded ? *wounded->getPosition() : held->position;
+		if (!button->isValidToUseOn(source, nullptr, &location, CMD_FROM_AI) ||
+			!power->isValidRetailTarget(source, nullptr, &location, CMD_FROM_AI) ||
+			!AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
+			return checkAgain;
+		if (wounded)
+			tracePowerTarget(*source, *power, *wounded, wounded->getShroudedStatus(player->getPlayerIndex()));
+		source->doSpecialPowerAtLocation(power, &location, INVALID_ANGLE, button->getOptions());
+		return checkAgain;
+	}
+
 	if (policy == "AI_SPELLBOOK_TREE_KILLER")
 	{
 		Coord3D target{};
@@ -1302,7 +1322,7 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	const Bool allyBattle = policy == "AI_SPELLBOOK_ASSIST_BATTLE_BUFF" ||
 		policy == "AI_SPELLBOOK_BUFFTERRAIN" || policy == "AI_SPECIAL_POWER_GIVEXP_AOE";
 	const Bool repair = policy == "AI_SPELLBOOK_REBUILD";
-	const Bool heal = policy == "AI_SPELLBOOK_HEAL" || policy == "AI_SPECIAL_POWER_HEAL_AOE";
+	const Bool heal = policy == "AI_SPECIAL_POWER_HEAL_AOE";
 	const Bool allyEconomy = policy == "AI_SPELLBOOK_BUFFECONOMYBUILDING";
 	const Bool enemyStructure = policy == "AI_SPELLBOOK_STRUCTURE_BREAKER" ||
 		policy == "AI_SPELLBOOK_STRUCTURE_BREAKER_PREF_WALLS" || policy == "AI_SPELLBOOK_STRUCTURE_BASEKILL" ||
