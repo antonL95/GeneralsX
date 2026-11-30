@@ -513,6 +513,8 @@ public:
 	Bool isAttackPath() const {return m_isAttackPath;} ///< True if we have a path to an attack location.
 	UnsignedInt getApproachWaitUntil() const { return m_approachWaitUntil; }
 	void setApproachWaitUntil(UnsignedInt frame) { m_approachWaitUntil = frame; }
+	const Coord3D& getApproachStart() const { return m_approachStart; }
+	void setApproachStart(const Coord3D& start) { m_approachStart = start; }
 	Bool isEnterStandingBack() const { return m_enterStandBack; }
 	void setEnterStandingBack(Bool standingBack) { m_enterStandBack = standingBack; }
 	void cancelPath(); ///< Called if we no longer need the path.
@@ -919,6 +921,7 @@ private:
 	Bool m_orientingAfterMove = FALSE;
 	UnsignedInt m_weaponMovementHoldUntil = 0;
 	UnsignedInt m_approachWaitUntil = 0;
+	Coord3D m_approachStart = {0.0f, 0.0f, 0.0f};
 	Bool m_enterStandBack = FALSE;
 	Bool m_fadedInPortal = FALSE;
 	UnsignedInt m_rampageUntil = 0;

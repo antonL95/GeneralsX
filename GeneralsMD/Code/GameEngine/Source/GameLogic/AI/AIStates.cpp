@@ -2583,6 +2583,18 @@ static Bool isApproachTargetReachable(Object* source, const Weapon* weapon, cons
 	return TheAI->pathfinder()->isNearTargetReachable(source, source->getAI()->getLocomotorSet(), target, radius);
 }
 
+static Bool isApproachArrivalStalled(Object* source, const Weapon* weapon, const Object* victim, const Coord3D& victimAtPath)
+{
+	constexpr Real stallDistanceSquared = 100.0f;
+	const Coord3D& victimNow = *victim->getPosition();
+	const Coord3D& start = source->getAI()->getApproachStart();
+	const Coord3D& now = *source->getPosition();
+	if (sqr(victimNow.x - victimAtPath.x) + sqr(victimNow.y - victimAtPath.y) + sqr(victimNow.z - victimAtPath.z) > stallDistanceSquared ||
+		sqr(start.x - now.x) + sqr(start.y - now.y) + sqr(start.z - now.z) > stallDistanceSquared)
+		return FALSE;
+	return !isApproachTargetReachable(source, weapon, victimNow);
+}
+
 static Bool findStandBackPoint(Object* source, Coord3D& goal)
 {
 	if (source->getLayer() != LAYER_GROUND && source->getLayer() != LAYER_INVALID)
@@ -2845,6 +2857,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 	Object* source = getMachineOwner();
 	AIUpdateInterface* ai = source->getAI();
 	ai->setApproachWaitUntil(0);
+	ai->setApproachStart(*source->getPosition());
 	if (source->isKindOf(KINDOF_PROJECTILE))
 	{
 		if (ai->getCurLocomotor())
@@ -3062,6 +3075,11 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 
 		if (code != STATE_CONTINUE)
 		{
+			if (isApproachArrivalStalled(source, weapon, victim, m_prevVictimPos))
+			{
+				ai->setApproachWaitUntil(TheGameLogic->getFrame() + approachWaitFrames);
+				return STATE_CONTINUE;
+			}
 			return STATE_SUCCESS;	// Always return state success, as state failure exits the attack.
 			// we may need to aim & do another approach if the target moved.  jba.
 		}

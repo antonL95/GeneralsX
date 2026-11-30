@@ -6262,6 +6262,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_enterStandBack = FALSE;
 		} },
+		{ "approach-start", [this](Xfer* x) {
+			x->xferCoord3D(&m_approachStart);
+		}, [this] {
+			m_approachStart.zero();
+		} },
 		{ "guard-team", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_teamToGuard);
 		}, [this] {
