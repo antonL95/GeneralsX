@@ -76,12 +76,14 @@ void runRetailParticleTestCommand(std::string_view action, const Object* source,
 		UnsignedInt systems = 0;
 		UnsignedInt particles = 0;
 		UnsignedInt targeted = 0;
+		std::string ids;
 		for (ParticleSystem* system : TheParticleSystemManager->getAllParticleSystems())
 		{
 			const auto* definition = system->getTemplate();
 			if (definition && definition->getName() == argument)
 			{
 				++systems;
+				ids += (ids.empty() ? "" : ",") + std::to_string(system->getSystemID());
 				particles += system->getParticleCount();
 				targeted += system->getRetailTargetMatrix() != nullptr;
 				if (const Coord3D* endpoint = system->getRetailTargetEndpoint())
@@ -89,8 +91,8 @@ void runRetailParticleTestCommand(std::string_view action, const Object* source,
 						frame, argument, endpoint->x, endpoint->y, endpoint->z);
 			}
 		}
-		std::fprintf(stderr, "TEST particle-systems frame=%u name=%s systems=%u particles=%u targeted=%u gpu-total=%u\n",
-			frame, argument, systems, particles, targeted, TheParticleSystemManager->getGpuParticleCount());
+		std::fprintf(stderr, "TEST particle-systems frame=%u name=%s systems=%u particles=%u targeted=%u gpu-total=%u ids=%s\n",
+			frame, argument, systems, particles, targeted, TheParticleSystemManager->getGpuParticleCount(), ids.c_str());
 	}
 }
 
