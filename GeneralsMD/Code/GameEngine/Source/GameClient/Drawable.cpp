@@ -4841,7 +4841,12 @@ void Drawable::applyRetailMotionSmoothing(Matrix3D& transform)
 		return;
 
 	const Real t = TheFramePacer->getLogicFramePhase();
-	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, history.current, t);
+	Vector3 next = history.current;
+	if (const Object* object = getObject())
+		if (const AIUpdateInterface* ai = object->getAI())
+			if (const Locomotor* locomotor = ai->getCurLocomotor(); locomotor && !locomotor->usesFloatingZ())
+				next.Z += history.current.Z - history.previous.Z;
+	const Vector3 position = retailCatmullRom(history.earlier, history.previous, history.current, next, t);
 	const Matrix3D rotation = interpolateRetailTransform(history.previousTransform, history.currentTransform, t);
 	transform = rotation;
 	transform.Set_Translation(position);
