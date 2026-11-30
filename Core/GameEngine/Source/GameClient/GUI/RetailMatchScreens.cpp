@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameClient/RetailMatchScreens.h"
 #include "GameClient/RetailOptions.h"
 
@@ -2094,6 +2095,7 @@ namespace
 
 	void drawReturnMenu(GameWindow *window, WinInstanceData *)
 	{
+		RetailTestSwitches::returnMenuDrawn(window);
 		const auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
 		const Painter painter(menu.scene);
 		painter.background(menu.background.get());

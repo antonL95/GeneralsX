@@ -32,6 +32,7 @@
 #include <numeric>
 #include <utility>
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "Common/DataChunk.h"
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
@@ -1115,6 +1116,8 @@ void TerrainLogic::update()
 //-------------------------------------------------------------------------------------------------
 void TerrainLogic::newMap( Bool saveGame )
 {
+	RetailTestSwitches::linkWaypointPath(*this);
+
 	m_mapTrees.clear();
 	clearTreePowerGroups();
 	m_retailTaint.clear();

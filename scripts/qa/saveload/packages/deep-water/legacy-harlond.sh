@@ -20,12 +20,12 @@ mkdir -p "$gameData/Save" "$(dirname "$map")"
 cp "$aotr/maps/$mapName/$mapName.map" "$aotr/maps/$mapName/map.ini" "$(dirname "$map")/"
 
 if [ "$phase" = base ]; then
-    cp "$fixtures/training.gdb" "$out/$phase.gdb"
+    cp "$fixtures/training.env" "$out/$phase.env"
     printf '285 snapshot-save - - 0 legacy-harlond.sav\n' > "$out/$phase.txt"
     set -- -file "$map"
 else
     cp "$out/legacy-harlond.sav" "$gameData/Save/"
-    sed '/^break ScriptEngine::startEndGameTimer/,$!d' "$fixtures/training.gdb" > "$out/$phase.gdb"
+    cp "$fixtures/training-resume.env" "$out/$phase.env"
     : > "$out/$phase.txt"
     set -- -loadsave legacy-harlond.sav
 fi
@@ -37,8 +37,7 @@ fi
 
 export GENERALSX_TEST_COMMANDS="$out/$phase.txt"
 cd /game-install/rotwk
-timeout --signal=INT --kill-after=10 360 env -u HOME gdb -q -nx -batch -return-child-result \
-    -x "$out/$phase.gdb" -ex run --args "$build/GeneralsMD/GeneralsXZH" \
+sh "$fixtures/run-engine.sh" 360 "$out/$phase.env" -- "$build/GeneralsMD/GeneralsXZH" \
     -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap -mod "$aotr" \
     -bfme2 /game-install/bfme2 "$@" > "$out/$phase.log" 2>&1 || {
     tail -40 "$out/$phase.log" >&2

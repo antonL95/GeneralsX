@@ -1,15 +1,10 @@
 prepare() {
     grep -q ' AiReserveHolder ' "$out/commands.txt" || return 0
     for file in start resume; do
-        cat >> "$out/$file.gdb" <<'GDB'
-set environment GENERALSX_RETAIL_SKIRMISH_AI brutal
-tbreak GameInfo::closeOpenSlots
-commands
-    silent
-    set variable this->m_slot[1]->m_state = SLOT_RETAIL_BRUTAL_AI
-    continue
-end
-GDB
+        cat >> "$out/$file.env" <<'ENV'
+GENERALSX_RETAIL_SKIRMISH_AI=brutal
+GENERALSX_TEST_SETUP+=slot1.state=brutal
+ENV
     done
 }
 

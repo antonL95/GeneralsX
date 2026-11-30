@@ -6,7 +6,8 @@ export SWEEP1119_TERRAIN_VERSION=${2:-2}
 case "$SWEEP1119_TERRAIN_VERSION" in 0|1|2|3) ;; *) exit 2 ;; esac
 fixture=$(cd "$(dirname "$0")" && pwd)
 export SWEEP1119_SCENARIO=1
-export SWEEP1119_RENDERED_GDB="$fixture/legacy.py"
+export SAVE_LOAD_GDB=1 SAVE_LOAD_GDB_SCRIPT="$fixture/legacy.py"
+export SWEEP1119_RENDERED_GDB=1
 export GENERALSX_RETAIL_SKIRMISH_AI=1
 export SDL_VIDEO_DRIVER=x11
 export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json

@@ -34,6 +34,7 @@
 #include <limits>
 #ifndef _WIN32
 #include <filesystem>     // std::filesystem for Linux directory operations
+#include "GameLogic/RetailTestSwitches.h"
 #include "socket_compat.h" // CreateDirectory stub for Linux
 #endif
 #include "Common/file.h"
@@ -580,6 +581,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 													SaveFileType saveType, SnapshotType which )
 {
+	RetailTestSwitches::removeSpellBook();
 
 	// if there is no filename, this is a new file being created, find an appropriate filename
 	if( filename.isEmpty() )

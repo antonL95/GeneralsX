@@ -2,23 +2,18 @@ prepare() {
     if ! grep -q '^2 heroes Player_2 - 0$' "$out/commands.txt"; then
         return
     fi
-    cat <<'GDB' >> "$out/start.gdb"
-set environment GENERALSX_SKIRMISH_PROBE_A FactionIsengard
-set environment GENERALSX_SKIRMISH_PROBE_B FactionMordor
-set environment GENERALSX_SKIRMISH_PROBE_DIFFICULTY hard
-set environment GENERALSX_SKIRMISH_PROBE_FRAMES 3400
-set environment GENERALSX_SKIRMISH_AI_TRACE 1
-tbreak GameInfo::startGame
-commands
-  silent
-  set variable this->m_startingCash.m_money = 4000
-  set variable this->m_slot[0]->m_state = SLOT_PLAYER
-  set variable this->m_localIP = this->m_slot[0]->m_IP
-  set variable this->m_slot[2]->m_state = SLOT_CLOSED
-  continue
-end
-GDB
-    printf '%s\n' 'set environment GENERALSX_SKIRMISH_AI_TRACE 1' >> "$out/resume.gdb"
+    cat <<'ENV' >> "$out/start.env"
+GENERALSX_SKIRMISH_PROBE_A=FactionIsengard
+GENERALSX_SKIRMISH_PROBE_B=FactionMordor
+GENERALSX_SKIRMISH_PROBE_DIFFICULTY=hard
+GENERALSX_SKIRMISH_PROBE_FRAMES=3400
+GENERALSX_SKIRMISH_AI_TRACE=1
+GENERALSX_TEST_SETUP+=cash=4000
+GENERALSX_TEST_SETUP+=slot0.state=player
+GENERALSX_TEST_SETUP+=local=0
+GENERALSX_TEST_SETUP+=slot2.state=closed
+ENV
+    printf '%s\n' 'GENERALSX_SKIRMISH_AI_TRACE=1' >> "$out/resume.env"
     awk -v end="$end" 'BEGIN {
         for (frame = 90; frame <= end && frame <= 1800; frame += 15) {
             print frame, "log Player_2 MordorOrcPit 0"

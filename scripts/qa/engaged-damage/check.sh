@@ -23,8 +23,7 @@ cp "$pack/$name.map" "$pack/map.str" "$mapdir/"
 cat "$pack/map.ini" "$here/map.ini" > "$mapdir/map.ini"
 
 cd "$rotwk"
-if ! timeout --signal=INT --kill-after=10 180 env -u HOME gdb -q -nx -batch -return-child-result \
-    -x "$here/../saveload/training.gdb" -ex run --args "$build/GeneralsMD/GeneralsXZH" \
+if ! sh "$here/../saveload/run-engine.sh" 180 "$here/../saveload/training.env" -- "$build/GeneralsMD/GeneralsXZH" \
     -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
     -mod "$aotr" -bfme2 "$bfme2" -file "$mapdir/$name.map" > "$log" 2>&1; then
     tail -40 "$log" >&2

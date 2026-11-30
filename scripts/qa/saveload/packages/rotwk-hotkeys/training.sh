@@ -1,6 +1,6 @@
 prepare() {
     for script in start resume; do
-        printf '%s\n' 'set environment GENERALSX_INI_TRACE_DEFINE SLOT3_COMMAND_MAP' >> "$out/$script.gdb"
+        printf '%s\n' 'GENERALSX_INI_TRACE_DEFINE=SLOT3_COMMAND_MAP' >> "$out/$script.env"
     done
 }
 

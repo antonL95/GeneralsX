@@ -1,30 +1,15 @@
 prepare() {
     if grep -q ' create Player_2 SkirmishExpansionPorter ' "$out/commands.txt"; then
-        cat <<'EOF' >> "$out/start.gdb"
-set environment GENERALSX_RETAIL_SKIRMISH_AI brutal
-set environment GENERALSX_SKIRMISH_AI_TRACE 1
-tbreak GameInfo::startGame
-commands
-  silent
-  set variable this->m_slot[0]->m_playerTemplate = -2
-  set variable this->m_slot[0]->m_origPlayerTemplate = -2
-  continue
-end
-break ScriptEngine::startEndGameTimer
-commands
-  silent
-  return
-  continue
-end
-EOF
-        cat <<'EOF' >> "$out/resume.gdb"
-break ScriptEngine::startEndGameTimer
-commands
-  silent
-  return
-  continue
-end
-EOF
+        cat <<'ENV' >> "$out/start.env"
+GENERALSX_RETAIL_SKIRMISH_AI=brutal
+GENERALSX_SKIRMISH_AI_TRACE=1
+GENERALSX_TEST_SETUP+=slot0.template=-2
+GENERALSX_TEST_SETUP+=slot0.original-template=-2
+GENERALSX_TEST_END_GAME_TIMER+=quiet
+ENV
+        cat <<'ENV' >> "$out/resume.env"
+GENERALSX_TEST_END_GAME_TIMER+=quiet
+ENV
     fi
 }
 

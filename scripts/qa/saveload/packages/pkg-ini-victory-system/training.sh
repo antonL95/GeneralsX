@@ -22,3 +22,9 @@ check() {
         grep -E '^TEST xp-state frame=378 object=[0-9]+ BGGondorFighterHorde rank=2 ' "$log"
     fi
 }
+
+prepare() {
+    if grep -q ' create Player_1 VictoryFixtureShooter ' "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_RETAIL_SKIRMISH_AI=1' 'GENERALSX_TEST_SETUP+=slot1.state=player' 'GENERALSX_TEST_SETUP+=slot1.ip=1' >> "$out/start.env"
+    fi
+}

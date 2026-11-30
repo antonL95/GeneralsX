@@ -1,4 +1,12 @@
 prepare() {
+    if [ -n "${FOLLOWUP_QUEUE_CASE:-}" ]; then
+        case "$FOLLOWUP_QUEUE_CASE" in
+            archer-first|heroes-first) faction=FactionArnor ;;
+            *) faction=FactionMen ;;
+        esac
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot1.state=closed' "GENERALSX_TEST_SETUP+=slot0.faction=$faction" \
+            'GENERALSX_TEST_END_GAME_TIMER+=quiet' >> "$out/start.env"
+    fi
     case "${FOLLOWUP_QUEUE_CASE:-}" in
         '') return 0 ;;
         archer-first|heroes-first) last_probe=1630 ;;

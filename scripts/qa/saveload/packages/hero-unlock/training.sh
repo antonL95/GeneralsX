@@ -39,3 +39,9 @@ check() {
         grimbeorn 4600 "$unlocked" 'listed=1 slot=1 recruitable=1 alive=1 queued=0' || return 1
     fi
 }
+
+prepare() {
+    if grep -q hero-unlock-native "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot0.faction=FactionMirkwood' >> "$out/start.env"
+    fi
+}

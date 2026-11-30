@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
@@ -2470,7 +2471,10 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			!isKindOf( KINDOF_NO_ATTACK_WARNING ) )
 	{
 		if (RetailFileLayers::enabled() && !isKindOf(KINDOF_INERT))
-			RetailEva::underAttack(*this, *damageInfo);
+			{
+				RetailTestSwitches::traceUnderAttack(*this, *damageInfo);
+				RetailEva::underAttack(*this, *damageInfo);
+			}
 		else if (m_radarData && isLocallyControlled())
 			TheRadar->tryUnderAttackEvent(this);
 	}

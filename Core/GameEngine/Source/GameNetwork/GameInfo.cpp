@@ -28,6 +28,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "Common/CRCDebug.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -432,6 +433,7 @@ void GameInfo::startGame( Int gameID )
 {
 	DEBUG_ASSERTCRASH(m_inGame && !m_inProgress, ("Starting game at a bad time!"));
 	m_gameID = gameID;
+	RetailTestSwitches::setupGame(*this);
 	closeOpenSlots();
 	m_inProgress = true;
 }

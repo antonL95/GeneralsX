@@ -1,4 +1,7 @@
 prepare() {
+    if [ "${MALLORN_FIXTURE:-}" = 1 ]; then
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot1.faction=FactionElves' >> "$out/start.env"
+    fi
     [ "${MALLORN_FIXTURE:-}" = 1 ] || return 0
     if [ "$save_frame" -ne 180 ] || [ "$end" -lt 1800 ]; then
         printf '%s\n' 'Mallorn fixture requires save frame 180 and an end frame of at least 1800.' >&2

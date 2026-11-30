@@ -1,6 +1,6 @@
 prepare() {
     if grep -q ' create Player_1 SkirmishRaidFilterFarm ' "$out/commands.txt"; then
-        printf '%s\n' 'set environment GENERALSX_RETAIL_SKIRMISH_AI brutal' >> "$out/start.gdb"
+        printf '%s\n' 'GENERALSX_RETAIL_SKIRMISH_AI=brutal' >> "$out/start.env"
     fi
 }
 

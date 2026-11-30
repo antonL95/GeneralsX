@@ -4,8 +4,8 @@ isolated() {
 
 prepare() {
     isolated || return 0
-    cat "$package_dir/particles.gdb" >> "$out/start.gdb"
-    cat "$package_dir/particles.gdb" >> "$out/resume.gdb"
+    printf '%s\n' GENERALSX_TEST_MAP_INI_PARTICLES=1 >> "$out/start.env"
+    printf '%s\n' GENERALSX_TEST_MAP_INI_PARTICLES=1 >> "$out/resume.env"
 }
 
 check() {
@@ -53,9 +53,8 @@ compare() {
     } > "$out/transition.txt"
     phase=transition
     log="$out/$phase.log"
-    GENERALSX_TEST_COMMANDS="$out/transition.txt" timeout --signal=INT --kill-after=10 240 \
-        env -u HOME gdb -q -nx -batch -return-child-result -x "$out/start.gdb" -ex run \
-        --args "$PKGS1_BUILD_DIR/GeneralsMD/GeneralsXZH" -headless -noFPSLimit -noaudio -nomusic \
+    GENERALSX_TEST_COMMANDS="$out/transition.txt" sh "$package_dir/../../run-engine.sh" 240 "$out/start.env" -- \
+        "$PKGS1_BUILD_DIR/GeneralsMD/GeneralsXZH" -headless -noFPSLimit -noaudio -nomusic \
         -novideo -noshellmap -mod "$aotr" -bfme2 "$bfme2" -file "$first_map" > "$log" 2>&1 || {
         tail -40 "$log" >&2
         return 1

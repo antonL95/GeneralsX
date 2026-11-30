@@ -2,16 +2,11 @@ prepare() {
     if ! grep -q ' terrain-claim-build Player_2 CrossClaimPorter ' "$out/commands.txt"; then
         return
     fi
-    cat <<'GDB' >> "$out/start.gdb"
-set environment GENERALSX_RETAIL_SKIRMISH_AI 1
-tbreak GameInfo::closeOpenSlots
-commands
-  silent
-  set variable this->m_slot[1]->m_state = SLOT_PLAYER
-  set variable this->m_slot[1]->m_IP = 1
-  continue
-end
-GDB
+    cat <<'ENV' >> "$out/start.env"
+GENERALSX_RETAIL_SKIRMISH_AI=1
+GENERALSX_TEST_SETUP+=slot1.state=player
+GENERALSX_TEST_SETUP+=slot1.ip=1
+ENV
 }
 
 check() {

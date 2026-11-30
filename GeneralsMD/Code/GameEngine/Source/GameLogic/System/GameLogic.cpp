@@ -36,6 +36,7 @@
 #endif
 #endif
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "Common/AudioAffect.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/BuildAssistant.h"
@@ -2754,6 +2755,7 @@ static void findAndSelectCommandCenter(Object *obj, void* alreadyFound)
 // ------------------------------------------------------------------------------------------------
 void GameLogic::loadMapINI( AsciiString mapName )
 {
+	RetailTestSwitches::loadMapINIParticles();
 	RetailINIStartup::resetMapShadowSettings();
 	RetailTerrainFire::restoreSettings();
 	m_retailVictorySystem->restoreSettings();
@@ -4250,6 +4252,7 @@ Bool GameLogic::isObjectiveCompleted(Int objective) const
 // ------------------------------------------------------------------------------------------------
 void GameLogic::update()
 {
+	RetailTestSwitches::exitSkirmish(m_frame);
 	USE_PERF_TIMER(GameLogic_update)
 	PROFILER_SECTION_COLOR(0x4CAF50);
 
@@ -4372,6 +4375,7 @@ void GameLogic::update()
 
 	if (m_weatherModifier.endFrame && m_frame >= m_weatherModifier.endFrame)
 		clearRetailWeatherModifier();
+	RetailTestSwitches::frameStart( m_frame );
 	RetailTestCommands::runFrame( m_frame );
 	if (getGameMode() == GAME_SKIRMISH)
 		RetailRingDrop::update(m_frame);
@@ -5705,6 +5709,8 @@ void GameLogic::xfer( Xfer *xfer )
 	const XferVersion currentVersion = RetailFileLayers::enabled() ? 18 : 11;
 #endif
 	XferVersion version = currentVersion;
+	if (xfer->getXferMode() == XFER_SAVE)
+		version = RetailTestSwitches::logicSaveVersion(version);
 	xfer->xferVersion( &version, currentVersion );
 	const Bool reverseObjectOrder = version >= 11 && (version != 12 || !RETAIL_COMPATIBLE_XFER_SAVE);
 

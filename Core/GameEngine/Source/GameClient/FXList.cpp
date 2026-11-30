@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameClient/FXList.h"
 
 #include "Common/AudioEventInfo.h"
@@ -1731,6 +1732,7 @@ void FXList::doFXFromDrawable(const FXList* fx, const Drawable& drawable)
 void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
 	const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const
 {
+	RetailTestSwitches::traceFXPosition(this, primary);
 	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
 	if (!m_playEvenIfShrouded && ThePartitionManager->getShroudStatusForPlayer(playerIndex, primary) != CELLSHROUD_CLEAR)
 		return;
@@ -1756,6 +1758,7 @@ void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real pr
 //-------------------------------------------------------------------------------------------------
 void FXList::doFXObj(const Object* primary, const Object* secondary, Bool buffsOnly) const
 {
+	RetailTestSwitches::traceFXObject(this, primary);
 	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
 
 	if (!m_playEvenIfShrouded && primary)

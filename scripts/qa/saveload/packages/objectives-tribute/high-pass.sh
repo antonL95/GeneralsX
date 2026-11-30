@@ -30,3 +30,10 @@ check() {
     if covers 22; then expect "TEST hud-objective 22 2 0 0 1"; fi
     printf 'PASS objectives and tribute HUD state (%s)\n' "$phase"
 }
+
+prepare() {
+    if grep -q ' hud-tribute-setup ' "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_RETAIL_SKIRMISH_AI=1' 'GENERALSX_TEST_SETUP+=slot1.state=player' 'GENERALSX_TEST_SETUP+=slot1.ip=1' 'GENERALSX_TEST_NO_VICTORY=1' >> "$out/start.env"
+        printf '%s\n' 'GENERALSX_TEST_NO_VICTORY=1' >> "$out/resume.env"
+    fi
+}

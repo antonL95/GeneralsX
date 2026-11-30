@@ -1,6 +1,6 @@
 prepare() {
     if grep -q '^83 ai-powers-mount-team Player_2 BattleSiteFighter 0 BattleSiteTeam$' "$out/commands.txt"; then
-        printf '%s\n' 'set environment GENERALSX_RETAIL_SKIRMISH_AI brutal' >> "$out/start.gdb"
+        printf '%s\n' 'GENERALSX_RETAIL_SKIRMISH_AI=brutal' >> "$out/start.env"
     fi
 }
 

@@ -124,7 +124,7 @@ for directory in "$registry"/packages/*; do
         done
     fi
     found=
-    for extension in txt ini cash sh gdb; do
+    for extension in txt ini cash sh env; do
         file=$directory/$fixture_mode.$extension
         if [ -f "$file" ]; then
             found=1
@@ -185,8 +185,8 @@ copy_map() {
 }
 
 mapdir=
-: > "$out/start.gdb"
-: > "$out/resume.gdb"
+: > "$out/start.env"
+: > "$out/resume.env"
 case "$mode" in
     training|spellbook|marsh-training)
         copy_map 'AotR Training Grounds' "$aotr/UserData/Maps/AotR Training Grounds"
@@ -213,8 +213,8 @@ esac
 
 case "$mode" in
     training|spellbook|marsh-*)
-        cat "$fixtures/training.gdb" > "$out/start.gdb"
-        sed '/^break ScriptEngine::startEndGameTimer/,$!d' "$fixtures/training.gdb" > "$out/resume.gdb"
+        cat "$fixtures/training.env" > "$out/start.env"
+        cat "$fixtures/training-resume.env" > "$out/resume.env"
         ;;
 esac
 
@@ -244,8 +244,8 @@ if [ "$mode" = training ] && [ -z "$only" ]; then
     [ ! -f "$fixtures/training.txt" ] || append_commands "$fixtures/training.txt"
     [ -z "${PKGS1_TRAINING_EXTRA_INI:-}" ] || append_ini "$PKGS1_TRAINING_EXTRA_INI"
     [ -z "${PKGS1_TRAINING_EXTRA_COMMANDS:-}" ] || append_commands "$PKGS1_TRAINING_EXTRA_COMMANDS"
-    if [ -n "${PKGS1_TRAINING_EXTRA_GDB:-}" ]; then
-        cat "$PKGS1_TRAINING_EXTRA_GDB" >> "$out/start.gdb"
+    if [ -n "${PKGS1_TRAINING_EXTRA_ENV:-}" ]; then
+        cat "$PKGS1_TRAINING_EXTRA_ENV" >> "$out/start.env"
     fi
 fi
 
@@ -259,11 +259,11 @@ package_step() {
 
 for name in $packages; do
     prefix=$registry/packages/$name/$fixture_mode
-    if [ -f "$prefix.gdb" ]; then
-        cat "$prefix.gdb" >> "$out/start.gdb"
+    if [ -f "$prefix.env" ]; then
+        cat "$prefix.env" >> "$out/start.env"
     fi
-    if [ -f "$prefix-resume.gdb" ]; then
-        cat "$prefix-resume.gdb" >> "$out/resume.gdb"
+    if [ -f "$prefix-resume.env" ]; then
+        cat "$prefix-resume.env" >> "$out/resume.env"
     fi
     package_step "$name" prepare >> "$out/commands.txt"
 done
@@ -308,16 +308,16 @@ fi
 cd "$work"
 run() {
     phase=$1
-    gdb_file=$2
+    env_name=$2
     shift 2
     export GENERALSX_TEST_COMMANDS="$out/$phase.txt"
     if [ "$mode" != zero-hour ]; then
         set -- -mod "$aotr" -bfme2 "$bfme2" "$@"
     fi
-    timeout --signal=INT --kill-after=10 "${SAVE_LOAD_PHASE_TIMEOUT:-900}" env -u HOME gdb -q -nx -batch -return-child-result \
-        -x "$out/$gdb_file.gdb" -ex run --args "$engine" -headless -noFPSLimit \
-        -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
+    SAVE_LOAD_PHASE=$phase sh "$fixtures/run-engine.sh" "${SAVE_LOAD_PHASE_TIMEOUT:-900}" "$out/$env_name.env" -- \
+        "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
         tail -40 "$out/$phase.log" >&2
+        grep '^Phase timeout:' "$out/$phase.log" || :
         return 1
     }
 }

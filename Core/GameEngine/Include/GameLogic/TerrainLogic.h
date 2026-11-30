@@ -71,6 +71,7 @@ class Waypoint : public MemoryPoolObject
 
 // friends do not play well with MPO (srj)
 //friend class TerrainLogic;
+	friend class RetailTestSwitches;
 public:
 	Waypoint(WaypointID id, AsciiString name, const Coord3D *pLoc, AsciiString label1,
 						AsciiString label2, AsciiString label3, Bool biDirectional);

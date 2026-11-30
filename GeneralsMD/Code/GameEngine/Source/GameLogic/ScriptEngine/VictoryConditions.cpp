@@ -30,6 +30,7 @@
 
 #include <algorithm>
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "Common/GameCommon.h"
@@ -236,6 +237,8 @@ Bool VictoryConditions::multipleAlliancesExist()
 //-------------------------------------------------------------------------------------------------
 void VictoryConditions::update()
 {
+	if (RetailTestSwitches::suppressVictory())
+		return;
 	if (m_retailSandbox || !TheRecorder->isMultiplayer() || (m_localSlotNum < 0 && !m_isObserver))
 		return;
 

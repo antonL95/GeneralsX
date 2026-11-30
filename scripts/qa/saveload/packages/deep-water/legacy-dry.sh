@@ -22,12 +22,12 @@ cp "$aotr/maps/$mapName/$mapName.map" "$map"
 cat "$aotr/maps/$mapName/map.ini" "$package/legacy-dry.ini" > "$(dirname "$map")/map.ini"
 
 if [ "$phase" = base ]; then
-    cp "$fixtures/training.gdb" "$out/$phase.gdb"
+    cp "$fixtures/training.env" "$out/$phase.env"
     cp "$package/legacy-dry.txt" "$out/$phase.txt"
     set -- -file "$map"
 else
     cp "$out/legacy-dry.sav" "$gameData/Save/"
-    sed '/^break ScriptEngine::startEndGameTimer/,$!d' "$fixtures/training.gdb" > "$out/$phase.gdb"
+    cp "$fixtures/training-resume.env" "$out/$phase.env"
     awk '$1 > 351' "$package/legacy-dry.txt" > "$out/$phase.txt"
     set -- -loadsave legacy-dry.sav
 fi
@@ -40,8 +40,7 @@ sort -s -n -k1,1 "$out/$phase.txt" -o "$out/$phase.txt"
 
 export GENERALSX_TEST_COMMANDS="$out/$phase.txt"
 cd /game-install/rotwk
-timeout --signal=INT --kill-after=10 450 env -u HOME gdb -q -nx -batch -return-child-result \
-    -x "$out/$phase.gdb" -ex run --args "${DEEP_WATER_BINARY:-"$build/GeneralsMD/GeneralsXZH"}" \
+sh "$fixtures/run-engine.sh" 450 "$out/$phase.env" -- "${DEEP_WATER_BINARY:-"$build/GeneralsMD/GeneralsXZH"}" \
     -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap -mod "$aotr" \
     -bfme2 /game-install/bfme2 "$@" > "$out/$phase.log" 2>&1 || {
     tail -40 "$out/$phase.log" >&2

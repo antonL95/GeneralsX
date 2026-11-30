@@ -1,0 +1,32 @@
+#pragma once
+
+#include "Lib/BaseType.h"
+
+class Coord3D;
+class DamageInfo;
+class GameInfo;
+class GameWindow;
+class Object;
+class TerrainLogic;
+
+class RetailTestSwitches
+{
+public:
+	static void setupGame(GameInfo& game);
+	static Bool suppressEndGameTimer(UnsignedInt frame);
+	static Bool suppressVictory();
+	static void linkWaypointPath(TerrainLogic& terrain);
+	static void traceUnderAttack(const Object& victim, const DamageInfo& damage);
+	static void traceFXObject(const void* list, const Object* primary);
+	static void traceFXPosition(const void* list, const Coord3D* primary);
+	static UnsignedByte logicSaveVersion(UnsignedByte version);
+	static void loadMapINIParticles();
+	static void frameStart(UnsignedInt frame);
+	static void exitSkirmish(UnsignedInt frame);
+	static void replayCleared(UnsignedInt frame);
+	static void returnMenuDrawn(GameWindow* window);
+	static void wallsDeleting();
+	static void wallCellsRebuilt();
+	static void wallsSampled();
+	static void removeSpellBook();
+};

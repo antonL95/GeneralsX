@@ -100,6 +100,7 @@ public:
 
 	void setNATBehavior( FirewallHelperClass::FirewallBehaviorType NATBehavior) { m_NATBehavior = NATBehavior; }
 	FirewallHelperClass::FirewallBehaviorType getNATBehavior() const { return m_NATBehavior; }
+	friend class RetailTestSwitches;
 
 	void saveOriginalSetup();
 	Bool hasSavedOriginalSetup() const { return m_hasSavedOriginalSetup; }

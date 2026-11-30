@@ -20,3 +20,9 @@ check() {
         fi
     fi
 }
+
+prepare() {
+    if grep -q ' ringchain-gollum Player_1 RingFortressGollum ' "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot0.faction=FactionMordor' >> "$out/start.env"
+    fi
+}

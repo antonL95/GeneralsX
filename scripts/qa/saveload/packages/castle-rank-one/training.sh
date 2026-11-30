@@ -31,11 +31,16 @@ compare() {
         return
     fi
     printf '%s\n' '947 castle-rank-one-state Player_1 WildFortressCitadel 0' '950 quit - - 0' > "$out/castle-rank-one-after.txt"
-    GENERALSX_TEST_COMMANDS="$out/castle-rank-one-after.txt" timeout --signal=INT --kill-after=10 360 \
-        env -u HOME gdb -q -nx -batch -return-child-result -x "$out/resume.gdb" -ex run \
-        --args "$PKGS1_BUILD_DIR/GeneralsMD/GeneralsXZH" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
+    GENERALSX_TEST_COMMANDS="$out/castle-rank-one-after.txt" sh "$package_dir/../../run-engine.sh" 360 "$out/resume.env" -- \
+        "$PKGS1_BUILD_DIR/GeneralsMD/GeneralsXZH" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
         -mod "${PKGS1_AOTR_DATA:-/game-install/aotr}" -bfme2 "${PKGS1_BFME2_DATA:-/game-install/bfme2}" \
         -loadsave castle-rank-one-after.sav > "$out/castle-rank-one-after.log" 2>&1
     grep -Fx 'TEST castle-rank-one 947 WildFortressCitadel construction=0 rank=1 hide=1 banner=1 show=1 wild=1' "$out/castle-rank-one-after.log"
     grep -Fx 'TEST frame 950: quit' "$out/castle-rank-one-after.log"
+}
+
+prepare() {
+    if grep -q castle-rank-one-native "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot0.faction=FactionWild' >> "$out/start.env"
+    fi
 }

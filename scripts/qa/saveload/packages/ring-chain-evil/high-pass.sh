@@ -32,3 +32,9 @@ check() {
     done &&
     step eva-LocalPlayerGainsRing 970 "TEST ringchain-eva frame=970 event=LocalPlayerGainsRing played=1"
 }
+
+prepare() {
+    if grep -q ' ringchain-gollum Player_1 RingEvilGollum ' "$out/commands.txt"; then
+        printf '%s\n' 'GENERALSX_TEST_SETUP+=slot0.faction=FactionMordor' >> "$out/start.env"
+    fi
+}

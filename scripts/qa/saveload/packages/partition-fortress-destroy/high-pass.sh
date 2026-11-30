@@ -1,24 +1,12 @@
 prepare() {
     if grep -q '^45 destroy Player_1 MenFortressCitadel 0$' "$out/commands.txt"; then
-        cat >> "$out/start.gdb" <<'EOF'
-set environment GENERALSX_RETAIL_SKIRMISH_AI brutal
-break ScriptEngine::startEndGameTimer
-commands
-  silent
-  printf "TEST partition-fortress-destroy suppressed end-game timer at frame=%u\n", TheGameLogic->m_frame
-  return
-  continue
-end
-EOF
-        cat >> "$out/resume.gdb" <<'EOF'
-break ScriptEngine::startEndGameTimer
-commands
-  silent
-  printf "TEST partition-fortress-destroy suppressed end-game timer at frame=%u\n", TheGameLogic->m_frame
-  return
-  continue
-end
-EOF
+        cat >> "$out/start.env" <<'ENV'
+GENERALSX_RETAIL_SKIRMISH_AI=brutal
+GENERALSX_TEST_END_GAME_TIMER+=partition-fortress-destroy suppressed end-game timer
+ENV
+        cat >> "$out/resume.env" <<'ENV'
+GENERALSX_TEST_END_GAME_TIMER+=partition-fortress-destroy suppressed end-game timer
+ENV
     fi
 }
 

@@ -1,4 +1,5 @@
 #include "PreRTS.h"
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/RetailTestCommands.h"
 
 #if RTS_ZEROHOUR
@@ -15,6 +16,7 @@ namespace
 {
 void deleteWalls(const RetailTestCommands::Context& ctx)
 {
+	RetailTestSwitches::wallsDeleting();
 	Object* source = ctx.requireObject();
 	if (!source)
 		return;
@@ -34,6 +36,7 @@ void deleteWalls(const RetailTestCommands::Context& ctx)
 
 void sampleWalls(const RetailTestCommands::Context& ctx)
 {
+	RetailTestSwitches::wallsSampled();
 	if (!ctx.hasPosition)
 		return;
 	Pathfinder* pathfinder = TheAI->pathfinder();
