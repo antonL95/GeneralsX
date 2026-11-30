@@ -198,6 +198,7 @@ protected:
 		std::array<ObjectID, 2> escorts = {INVALID_ID, INVALID_ID};
 	};
 	RetailFlagSquad m_retailFlagSquad;
+	ObjectID m_retailFlagTarget = INVALID_ID;
 	UnsignedInt m_retailFlagRetryFrame = 0;
 	Bool updateRetailFlagCapture(const std::vector<Object*>& owned, UnsignedInt frame, Bool canStart, Bool trace);
 	struct RetailFarmRaid
