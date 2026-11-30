@@ -1173,11 +1173,13 @@ void SpecialPowerModule::applyRotwkTrigger( const Coord3D *location )
 		TheGameLogic->setRetailWeatherModifier(*self, *data);
 	else if( data->m_attributeModifier.isNotEmpty() )
 	{
+		const auto antiMask = AttributeModifierRules::categoryBit( data->m_antiCategory );
+		const Bool aimsAtEnemies = data->m_targetEnemy != (antiMask != 0);
 		const AttributeModifiers::Sides sides = data->m_targetAllSides ? AttributeModifiers::SIDES_ALL
-			: data->m_targetEnemy ? AttributeModifiers::SIDES_ENEMIES : AttributeModifiers::SIDES_ALLIES;
+			: aimsAtEnemies ? AttributeModifiers::SIDES_ENEMIES : AttributeModifiers::SIDES_ALLIES;
 		AttributeModifiers::applyInRange( self, location ? location : self->getPosition(), data->m_attributeModifierRange,
 			&data->m_attributeModifierAffects, data->m_attributeModifierAffectsSelf, AttributeModifiers::findList( data->m_attributeModifier ),
-			AttributeModifierHelper::USE_LIST_DURATION, AttributeModifierRules::categoryBit( data->m_antiCategory ), data->m_attributeModifierFX, sides,
+			AttributeModifierHelper::USE_LIST_DURATION, antiMask, data->m_attributeModifierFX, sides,
 			data->m_affectAllies );
 	}
 	for( const AsciiString &name : data->m_onTriggerRechargeSpecialPower )
