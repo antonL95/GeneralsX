@@ -282,3 +282,4 @@
 5 spellbook-edr-field
 5 horde-contact-target
 5 group-route-rows
+2 weapon-mode-persist
