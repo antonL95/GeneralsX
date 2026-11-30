@@ -1,4 +1,27 @@
 check() {
+    if covers 609; then
+        awk '
+            $1 == "TEST" && $2 == "group-route" && $3 == "attack-state" && $4 == "frame=609" {
+                n++
+                if ($6 != "along=0.0" || $7 != "lateral=0.0") slotted++
+                if ($8 != "attackmove=1" && $5 !~ /^object=GroupRouteKnight:/) {
+                    printf "group-route-rows: %s %s, expected an attack move\n", $5, $8
+                    bad = 1
+                }
+            }
+            END { if (n != 4 || slotted < 3 || bad) { printf "group-route-rows: %d attack movers, %d in column slots\n", n, slotted; exit 1 } }
+        ' "$log" || return 1
+    fi
+    if covers 1000; then
+        awk '
+            $1 == "TEST" && $2 == "group-route" && $3 == "health" && $4 == "frame=1000" {
+                n++
+                split($6, health, "="); split($7, most, "=")
+                if (health[2] + 0 >= most[2] + 0) { printf "group-route-rows: bait health %s of %s, expected the attack move to fight\n", health[2], most[2]; bad = 1 }
+            }
+            END { if (n != 1 || bad) exit 1 }
+        ' "$log" || return 1
+    fi
     if covers 1020; then
         awk '
             $1 == "TEST" && $2 == "group-route" && $3 == "heading" && $4 == "frame=1020" {

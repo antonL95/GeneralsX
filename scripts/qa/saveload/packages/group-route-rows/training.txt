@@ -1,3 +1,30 @@
+600 create Player_1 GroupRouteKnight 0 600,2330,0
+600 create Player_1 GroupRouteKnight 1 600,2270,0
+600 create Player_1 GroupRouteFoot 0 660,2300,0
+600 create Player_1 GroupRouteHero 0 700,2300,0
+600 create PlyrCreeps GroupRouteBait 0 1320,2290,0
+606 select Player_1 GroupRouteKnight 0
+606 selectadd Player_1 GroupRouteKnight 1
+606 selectadd Player_1 GroupRouteFoot 0
+606 selectadd Player_1 GroupRouteHero 0
+606 group-route-attack-state Player_1 GroupRouteKnight 0
+606 group-route-attack-state Player_1 GroupRouteFoot 0
+606 group-route-attackmove Player_1 GroupRouteKnight 0 - 1500 2300
+609 group-route-attack-state Player_1 GroupRouteKnight 0
+609 group-route-attack-state Player_1 GroupRouteKnight 1
+609 group-route-attack-state Player_1 GroupRouteFoot 0
+609 group-route-attack-state Player_1 GroupRouteHero 0
+609 group-route-health PlyrCreeps GroupRouteBait 0
+900 group-route-attack-state Player_1 GroupRouteKnight 0
+900 group-route-attack-state Player_1 GroupRouteFoot 0
+900 group-route-attack-state Player_1 GroupRouteHero 0
+900 group-route-health PlyrCreeps GroupRouteBait 0
+1000 group-route-health PlyrCreeps GroupRouteBait 0
+1002 destroy Player_1 GroupRouteKnight 0
+1002 destroy Player_1 GroupRouteKnight 1
+1002 destroy Player_1 GroupRouteFoot 0
+1002 destroy Player_1 GroupRouteHero 0
+1002 destroy PlyrCreeps GroupRouteBait 0
 1015 create Player_1 GroupRouteWall 0 2450,3150,90
 1015 create Player_1 GroupRouteSingle 0 2400,3180,0
 1015 create Player_1 GroupRouteSingle 1 2400,3120,0

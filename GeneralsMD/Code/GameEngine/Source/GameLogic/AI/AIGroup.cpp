@@ -1834,7 +1834,8 @@ Bool applyRotwkColumnLayout(const std::vector<Object*>& units, const Coord2D& st
 	return TRUE;
 }
 
-Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType cmdSource, Bool& useIndividualGroundOrders)
+Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType cmdSource, Bool& useIndividualGroundOrders,
+	Bool attackMove, Int maxShotsToFire)
 {
 	const Real REARRANGE_ANGLE = PI / 4.0f;
 	const Real MAX_OFFSET_RADII = 6.0f;
@@ -2004,7 +2005,9 @@ Bool AIGroup::friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType c
 		Object* obj = move.object;
 		AIUpdateInterface* ai = obj->getAIUpdateInterface();
 		obj->setFormationID(NO_FORMATION_ID);
-		if (waitForOthers || (sharedRoute && move.waypoints.size() > 1))
+		if (attackMove && obj->isAbleToAttack())
+			ai->aiAttackMoveToPosition(&move.destination, maxShotsToFire, cmdSource);
+		else if (waitForOthers || (sharedRoute && move.waypoints.size() > 1))
 		{
 			if (!sharedRoute || move.waypoints.empty())
 				move.waypoints.assign(1, move.destination);
@@ -2046,7 +2049,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 	{
 		clampWaypointPosition( position, STD_WAYPOINT_CLAMP_MARGIN );
 		if (TheAI->getAiData()->m_useFormations)
-			didRotwkBlock = friend_moveRotwkBlockToPos(pos, cmdSource, useIndividualGroundOrders);
+			didRotwkBlock = friend_moveRotwkBlockToPos(pos, cmdSource, useIndividualGroundOrders, FALSE, NO_MAX_SHOTS_LIMIT);
 		else
 			useIndividualGroundOrders = TRUE;
 	}
@@ -2812,10 +2815,22 @@ void AIGroup::groupAttackPosition( const Coord3D *pos, Int maxShotsToFire, Comma
  */
 void AIGroup::groupAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
 {
+	const TAiData* aiData = TheAI->getAiData();
+	Bool inFormation = FALSE;
+	if (RetailFileLayers::enabled() && aiData->m_useFormations && aiData->m_attackMoveUsesFormations)
+	{
+		Coord3D position = *pos;
+		clampWaypointPosition(position, STD_WAYPOINT_CLAMP_MARGIN);
+		Bool useIndividualGroundOrders = FALSE;
+		inFormation = friend_moveRotwkBlockToPos(&position, cmdSource, useIndividualGroundOrders, TRUE, maxShotsToFire);
+	}
 	std::list<Object *>::iterator i;
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
+		if (inFormation && ai && ai->isDoingGroundMovement() && !(*i)->isKindOf(KINDOF_IMMOBILE) &&
+			!(*i)->isDisabledByType(DISABLED_HELD))
+			continue;
 		if (ai)
 		{
 			if ((*i)->isAbleToAttack())

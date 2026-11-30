@@ -197,6 +197,7 @@ public:
 	Real m_attackPriorityDistanceModifier; // Distance to reduce a relative AttackPriority by 1.
 	std::map<AsciiString, AttackPriorityDefinition> m_attackPriorityDefinitions;
 	Bool m_useFormations = TRUE;
+	Bool m_attackMoveUsesFormations = FALSE;
 	Real m_formationEnemyDistance = 600.0f;
 	Real m_narrowPassageScale = 1.0f;
 	Int m_formationColumns = 0;
@@ -1118,7 +1119,8 @@ protected:
 
 	Bool friend_moveInfantryToPos( const Coord3D *pos, CommandSourceType cmdSource );
 	Bool friend_moveVehicleToPos( const Coord3D *pos, CommandSourceType cmdSource );
-	Bool friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType cmdSource, Bool& useIndividualGroundOrders);
+	Bool friend_moveRotwkBlockToPos(const Coord3D* pos, CommandSourceType cmdSource, Bool& useIndividualGroundOrders,
+		Bool attackMove, Int maxShotsToFire);
 	void friend_moveFormationToPos( const Coord3D *pos, CommandSourceType cmdSource );
 	Bool friend_computeGroundPath( const Coord3D *pos, CommandSourceType cmdSource );
 

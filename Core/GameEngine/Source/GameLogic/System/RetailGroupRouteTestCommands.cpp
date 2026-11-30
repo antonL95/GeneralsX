@@ -7,6 +7,7 @@
 #include <vector>
 
 #if !RTS_GENERALS
+#include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
@@ -14,6 +15,8 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Pathfinder/Path.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
@@ -136,6 +139,40 @@ void teamFollowOffsetProbe(const RetailTestCommands::Context& ctx)
 		unit->getTemplate()->getName().str(), ctx.ordinal, unit->getFormationID() != NO_FORMATION_ID,
 		std::sqrt(dx * dx + dy * dy), static_cast<Int>(ai->getCurrentStateID()));
 }
+
+void selectionAttackMove(const RetailTestCommands::Context& ctx)
+{
+	if (!ctx.hasPosition)
+		return;
+	const Coord3D destination = ctx.groundLocation();
+	GameMessage* order = TheMessageStream->appendMessage(GameMessage::MSG_DO_ATTACKMOVETO);
+	order->appendLocationArgument(destination);
+	std::fprintf(stderr, "TEST group-route attackmove frame=%u to=%.0f,%.0f\n", ctx.frame, destination.x, destination.y);
+}
+
+void attackStateProbe(const RetailTestCommands::Context& ctx)
+{
+	const Object* unit = ctx.requireObject();
+	const AIUpdateInterface* ai = unit ? unit->getAI() : nullptr;
+	if (!ai)
+		return;
+	Coord2D slot;
+	unit->getFormationOffset(&slot);
+	const HordeAIUpdate* horde = dynamic_cast<const HordeAIUpdate*>(ai);
+	const Bool attackMove = horde ? horde->hasAttackOrder() : ai->getAIStateType() == AI_ATTACK_MOVE_TO;
+	std::fprintf(stderr, "TEST group-route attack-state frame=%u object=%s:%d along=%.1f lateral=%.1f attackmove=%d horde=%d state=%d x=%.0f y=%.0f\n",
+		ctx.frame, unit->getTemplate()->getName().str(), ctx.ordinal, slot.x, slot.y, attackMove, horde != nullptr,
+		static_cast<Int>(ai->getAIStateType()), unit->getPosition()->x, unit->getPosition()->y);
+}
+
+void healthProbe(const RetailTestCommands::Context& ctx)
+{
+	const Object* unit = ctx.requireObject();
+	if (!unit || !unit->getBodyModule())
+		return;
+	std::fprintf(stderr, "TEST group-route health frame=%u object=%s:%d health=%.1f max=%.1f\n", ctx.frame,
+		unit->getTemplate()->getName().str(), ctx.ordinal, unit->getBodyModule()->getHealth(), unit->getBodyModule()->getMaxHealth());
+}
 #endif
 }
 
@@ -148,6 +185,9 @@ void registerRetailGroupRouteTestCommands()
 	registerAction("group-route-team-follow", teamFollow);
 	registerAction("group-route-follow-offset", teamFollowOffsetProbe);
 	registerAction("group-route-team-release", teamRelease);
+	registerAction("group-route-attackmove", selectionAttackMove);
+	registerAction("group-route-attack-state", attackStateProbe);
+	registerAction("group-route-health", healthProbe);
 #endif
 }
 }

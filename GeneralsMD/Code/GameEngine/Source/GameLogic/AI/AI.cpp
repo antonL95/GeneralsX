@@ -198,6 +198,7 @@ static const FieldParse TheAIFieldParseTable[] =
 	{ "AttackPriority", parseRetailAttackPriority, nullptr, 0 },
 	{ "TameBeastTemplates", INI::parseAsciiStringVector, nullptr, offsetof( TAiData, m_tameBeastTemplates ) },
 	{ "UseFormations", INI::parseBool, nullptr, offsetof(TAiData, m_useFormations) },
+	{ "AttackMoveUsesFormations", INI::parseBool, nullptr, offsetof(TAiData, m_attackMoveUsesFormations) },
 	{ "FormationEnemyDistance", INI::parseReal, nullptr, offsetof(TAiData, m_formationEnemyDistance) },
 	{ "NarrowPassageScale", INI::parseReal, nullptr, offsetof(TAiData, m_narrowPassageScale) },
 	{ "FormationColumns", INI::parseInt, nullptr, offsetof(TAiData, m_formationColumns) },
