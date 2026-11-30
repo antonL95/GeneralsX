@@ -75,6 +75,12 @@ void handleTreeApproach(const RetailTestCommands::Context& ctx)
 	const Real dx = approach.x - tree.x;
 	const Real dy = approach.y - tree.y;
 	const Real limit = APPROACH_SCALE_LIMIT * fall.length() + PATHFIND_CELL_SIZE_F;
+	if (ctx.action == "tree-approach-wallpoint")
+	{
+		std::fprintf(stderr, "TEST tree-approach wallpoint frame=%u moved=%d rejected=%d onwall=%d\n", ctx.frame,
+			dx != 0.0f || dy != 0.0f, rejected, TheAI->pathfinder()->isPointOnWall(&approach));
+		return;
+	}
 	std::fprintf(stderr, "TEST tree-approach point frame=%u moved=%d near=%d rejected=%d onwall=%d\n", ctx.frame,
 		dx != 0.0f || dy != 0.0f, dx * dx + dy * dy <= limit * limit, rejected, TheAI->pathfinder()->isPointOnWall(&approach));
 }

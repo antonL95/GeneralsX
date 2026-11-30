@@ -13,6 +13,9 @@ check() {
         fi
     done
     if covers 330; then
-        expect "TEST tree-approach point frame=330 moved=1 near=1 rejected=0 onwall=0" || return 1
+        expect "TEST tree-approach wallpoint frame=330 moved=1 rejected=0 onwall=0" || return 1
+    fi
+    if covers 335; then
+        expect "TEST tree-approach point frame=335 moved=1 near=1 rejected=0 onwall=0" || return 1
     fi
 }
