@@ -1109,6 +1109,16 @@ Bool W3DTerrainVisual::getMapTreeHeight(const Coord3D& pos, Real radius, Real& h
 	return m_terrainRenderObject && m_terrainRenderObject->getMapTreeHeight(pos, radius, height);
 }
 
+Bool W3DTerrainVisual::pushMapTree(const Coord3D& pos)
+{
+	return m_terrainRenderObject && m_terrainRenderObject->pushMapTree(pos);
+}
+
+Bool W3DTerrainVisual::getMapTreePush(const Coord3D& pos, Coord3D& tree, Real& amount) const
+{
+	return m_terrainRenderObject && m_terrainRenderObject->getMapTreePush(pos, tree, amount);
+}
+
 void W3DTerrainVisual::addProp(const ThingTemplate *tTemplate, const Coord3D *pos, Real angle)
 {
 	ModelConditionFlags state;

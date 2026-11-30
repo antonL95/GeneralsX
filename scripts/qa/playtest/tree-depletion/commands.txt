@@ -7,6 +7,15 @@
 205 tree-depletion-height PlyrCreeps - 2 1072 1072 81
 210 tree-depletion-drain PlyrCreeps - 0 0 1072 81
 220 tree-depletion-height PlyrCreeps - 2 1072 1072 81
+225 tree-depletion-push PlyrCreeps - 0 1072 1072 81
+226 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+227 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+228 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+229 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+230 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+231 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+232 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
+233 tree-depletion-pushed PlyrCreeps - 0 1072 1072 81
 250 tree-depletion-height PlyrCreeps - 2 1072 1072 81
 280 tree-depletion-height PlyrCreeps - 2 1072 1072 81
 310 tree-depletion-height PlyrCreeps - 2 1072 1072 81

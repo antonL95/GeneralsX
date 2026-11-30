@@ -171,6 +171,8 @@ public:
 	void fellMapTree(const Coord3D& pos, const Coord3D& harvesterPos);
 	void sinkMapTree(const Coord3D& pos);
 	Bool getMapTreeHeight(const Coord3D& pos, Real radius, Real& height) const;
+	Bool pushMapTree(const Coord3D& pos);
+	Bool getMapTreePush(const Coord3D& pos, Coord3D& tree, Real& amount) const;
 	void removeTreesAndPropsForConstruction(
 		const Coord3D* pos,
 		const GeometryInfo& geom,

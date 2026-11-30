@@ -202,6 +202,9 @@ public:
 	void fellTreeAt(const Coord3D& pos, const Coord3D& harvesterPos);
 	void sinkTreeAt(const Coord3D& pos);
 	Bool getTreeHeight(const Coord3D& pos, Real radius, Real& height) const;
+	Bool pushNearestTree(const Coord3D& pos);
+	Bool getNearestTreePush(const Coord3D& pos, Coord3D& tree, Real& amount) const;
+	const TTree* findNearestPushableTree(const Coord3D& pos) const;
 	void sinkTree(TTree& tree, const W3DTreeDrawModuleData& data, Real timeScale);
 	/// Remove trees that would be under a building.
 	void removeTreesForConstruction(

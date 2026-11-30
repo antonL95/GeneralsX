@@ -87,6 +87,21 @@ void handleTreeDepletion(const RetailTestCommands::Context& ctx)
 			drawn, drawn ? height : 0.0f);
 		return;
 	}
+	if (ctx.action == "tree-depletion-push")
+	{
+		if (TheTerrainVisual)
+			TheTerrainVisual->pushMapTree(ctx.position);
+		return;
+	}
+	if (ctx.action == "tree-depletion-pushed")
+	{
+		Coord3D pushed{};
+		Real amount = 0.0f;
+		const Bool found = TheTerrainVisual && TheTerrainVisual->getMapTreePush(ctx.position, pushed, amount);
+		std::fprintf(stderr, "TEST tree-depletion pushed frame=%u found=%d x=%.1f y=%.1f amount=%.4f\n", ctx.frame, found,
+			pushed.x, pushed.y, amount);
+		return;
+	}
 	Coord3D tree;
 	const Bool listed = TheTerrainLogic->findNearestHarvestTree(ctx.position, SAME_TREE_RADIUS, {}, tree);
 	if (ctx.action == "tree-depletion-drain")

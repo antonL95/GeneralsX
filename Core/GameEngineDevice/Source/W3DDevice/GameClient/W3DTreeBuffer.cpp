@@ -1559,6 +1559,51 @@ Bool W3DTreeBuffer::getTreeHeight(const Coord3D& pos, Real radius, Real& height)
 	return found;
 }
 
+const TTree* W3DTreeBuffer::findNearestPushableTree(const Coord3D& pos) const
+{
+	const TTree* nearest = nullptr;
+	Real nearestDistance = 0.0f;
+	for (Int i = 0; i < m_numTrees; ++i)
+	{
+		const TTree& tree = m_trees[i];
+		if (tree.treeType < 0 || tree.treeType >= m_numTreeTypes)
+			continue;
+		const W3DTreeDrawModuleData* data = m_treeTypes[tree.treeType].m_data;
+		if (!data || data->m_framesToMoveOutward <= 1)
+			continue;
+		const Real dx = tree.location.X - pos.x;
+		const Real dy = tree.location.Y - pos.y;
+		const Real distance = dx * dx + dy * dy;
+		if (!nearest || distance < nearestDistance)
+		{
+			nearest = &tree;
+			nearestDistance = distance;
+		}
+	}
+	return nearest;
+}
+
+Bool W3DTreeBuffer::pushNearestTree(const Coord3D& pos)
+{
+	const TTree* tree = findNearestPushableTree(pos);
+	if (!tree)
+		return FALSE;
+	const Coord3D pusher{tree->location.X - 1.0f, tree->location.Y, tree->location.Z};
+	const Coord3D direction{0.0f, 1.0f, 0.0f};
+	pushAsideTree(tree->drawableID, &pusher, &direction, INVALID_ID);
+	return TRUE;
+}
+
+Bool W3DTreeBuffer::getNearestTreePush(const Coord3D& pos, Coord3D& location, Real& amount) const
+{
+	const TTree* tree = findNearestPushableTree(pos);
+	if (!tree)
+		return FALSE;
+	location.set(tree->location.X, tree->location.Y, tree->location.Z);
+	amount = tree->pushAside;
+	return TRUE;
+}
+
 TTree* W3DTreeBuffer::findTreeAt(const Coord3D& pos)
 {
 	for (Int i = 0; i < m_numTrees; ++i)
@@ -2008,7 +2053,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
 				sinkTree(m_trees[curTree], *moduleData, timeScale);
 			}
-		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
+		} else if (!mirrored && m_trees[curTree].pushAsideDelta!=0.0f) {
 			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
 			if (m_trees[curTree].pushAside>=1.0f) {
 				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;

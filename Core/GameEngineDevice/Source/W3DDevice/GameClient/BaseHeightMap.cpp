@@ -2083,6 +2083,16 @@ Bool BaseHeightMapRenderObjClass::getMapTreeHeight(const Coord3D& pos, Real radi
 	return m_treeBuffer && m_treeBuffer->getTreeHeight(pos, radius, height);
 }
 
+Bool BaseHeightMapRenderObjClass::pushMapTree(const Coord3D& pos)
+{
+	return m_treeBuffer && m_treeBuffer->pushNearestTree(pos);
+}
+
+Bool BaseHeightMapRenderObjClass::getMapTreePush(const Coord3D& pos, Coord3D& tree, Real& amount) const
+{
+	return m_treeBuffer && m_treeBuffer->getNearestTreePush(pos, tree, amount);
+}
+
 //=============================================================================
 // BaseHeightMapRenderObjClass::addTree
 //=============================================================================
