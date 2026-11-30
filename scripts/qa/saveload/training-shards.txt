@@ -272,3 +272,7 @@
 5 horde-reform-phases
 5 tree-approach-wall
 5 spellbook-erebor
+5 horde-member-status
+5 spellbook-gondor-support
+5 spellbook-mordor-summons
+5 spellbook-isengard-early
