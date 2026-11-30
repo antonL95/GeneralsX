@@ -8,6 +8,8 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/AIPlayer.h"
+#include "GameLogic/TerrainLogic.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -108,6 +110,28 @@ void printBattleSites(const RetailTestCommands::Context& ctx)
 		std::fprintf(stderr, " %u:%.0f,%.0f", site.created, site.position.x, site.position.y);
 	std::fprintf(stderr, "\n");
 }
+
+void printStartAndBase(const RetailTestCommands::Context& ctx)
+{
+	Player* player = ctx.findPlayer();
+	if (!player)
+		return;
+	Coord3D start;
+	start.zero();
+	AsciiString name;
+	name.format("Player_%d_Start", player->getMpStartIndex() + 1);
+	if (const Waypoint* waypoint = TheTerrainLogic->getWaypointByName(name))
+	{
+		start = *waypoint->getLocation();
+		start.z = TheTerrainLogic->getGroundHeight(start.x, start.y);
+	}
+	Coord3D base;
+	base.zero();
+	if (AIPlayer* ai = player->getAIPlayer())
+		ai->getBaseCenter(&base);
+	std::fprintf(stderr, "TEST strategy-rows start frame=%u player=%d start=%.1f,%.1f,%.1f base=%.1f,%.1f,%.1f\n", ctx.frame,
+		player->getPlayerIndex(), start.x, start.y, start.z, base.x, base.y, base.z);
+}
 }
 #endif
 
@@ -118,6 +142,7 @@ void registerRetailStrategyRowsTestCommands()
 #if !RTS_GENERALS
 	registerAction("strategy-rows-funds", setFunds);
 	registerAction("strategy-rows-enemy", printStrategicEnemy);
+	registerAction("strategy-rows-start", printStartAndBase);
 	registerAction("skirmish-rows-registry", printUnitRegistry);
 	registerAction("skirmish-rows-sites", printBattleSites);
 	registerAction("skirmish-rows-unit", printUnit);
