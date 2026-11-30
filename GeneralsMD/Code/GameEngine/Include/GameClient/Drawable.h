@@ -338,6 +338,8 @@ public:
 	// can spontaneously hide via stealth. (srj)
 	//
 	Bool isDrawableEffectivelyHidden() const { return m_hidden || m_hiddenByStealth; }
+	Bool isRenderHidden() const { return m_hidden || (m_hiddenByStealth && !m_hasDrawModuleUnaffectedByStealth); }
+	Bool isDrawModuleHidden(const DrawModule& module) const;
 
 	void setSelectable( Bool selectable );												///< Changes the drawables selectability
 	Bool isSelectable() const;
@@ -829,6 +831,7 @@ private:
 	Real m_passengerReleaseSnap = 1.0f;
 	Bool m_hidden;							///< drawable is "hidden" or not (overrides stealth effects)
 	Bool m_hiddenByStealth;			///< drawable is hidden due to stealth
+	Bool m_hasDrawModuleUnaffectedByStealth = FALSE;
 	Bool m_instanceIsIdentity;	///< If true, instance matrix can be skipped
 	Bool m_drawableFullyObscuredByShroud;	///<drawable is hidden by shroud/fog
   Bool m_ambientSoundEnabled;

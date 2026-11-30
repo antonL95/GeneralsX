@@ -487,6 +487,11 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 		*m++ = TheModuleFactory->newModule(this, drawMI.getNthName(modIdx), newModData, MODULETYPE_DRAW);
 	}
 	*m = nullptr;
+	for (m = m_modules[MODULETYPE_DRAW - FIRST_DRAWABLE_MODULE_TYPE]; *m; ++m)
+	{
+		if (!static_cast<DrawModule*>(*m)->isAffectedByStealth())
+			m_hasDrawModuleUnaffectedByStealth = TRUE;
+	}
 
 	const ModuleInfo& cuMI = thingTemplate->getClientUpdateModuleInfo();
 	if (cuMI.getCount())
@@ -3020,10 +3025,10 @@ void Drawable::draw()
 		}
 	}
 
-	if (m_hidden || m_hiddenByStealth || getFullyObscuredByShroud())
-		return;	// my, that was easy
+	if (isRenderHidden() || getFullyObscuredByShroud())
+		return;
 
-	if ( getObject() && !getObject()->isEffectivelyDead() )
+	if ( !m_hiddenByStealth && getObject() && !getObject()->isEffectivelyDead() )
 		setShadowsEnabled( m_stealthLook != STEALTHLOOK_VISIBLE_DETECTED );
 
 
@@ -3080,7 +3085,8 @@ void Drawable::draw()
 
 	for (DrawModule** dm = getDrawModules(); *dm; ++dm)
 	{
-		(*dm)->doDrawModule(&transformMtx);
+		if (!isDrawModuleHidden(**dm))
+			(*dm)->doDrawModule(&transformMtx);
 	}
 	std::erase_if(m_retailSubObjectFades, [](const auto& fade) {
 		return fade.progress(TheGameLogic->getFrame()) == 1.0f;
@@ -5224,13 +5230,17 @@ void Drawable::removeFromList(Drawable **pListHead)
 //-------------------------------------------------------------------------------------------------
 void Drawable::updateHiddenStatus()
 {
-	Bool hidden = m_hidden || m_hiddenByStealth;
-	if( hidden )
+	if( isDrawableEffectivelyHidden() )
 		TheInGameUI->deselectDrawable( this );
 
 	for (DrawModule** dm = getDrawModules(); *dm; ++dm)
-		(*dm)->setDrawableHidden(hidden || (*dm)->isHiddenByScript());
+		(*dm)->setDrawableHidden(isDrawModuleHidden(**dm) || (*dm)->isHiddenByScript());
 
+}
+
+Bool Drawable::isDrawModuleHidden(const DrawModule& module) const
+{
+	return m_hidden || (m_hiddenByStealth && module.isAffectedByStealth());
 }
 
 //-------------------------------------------------------------------------------------------------

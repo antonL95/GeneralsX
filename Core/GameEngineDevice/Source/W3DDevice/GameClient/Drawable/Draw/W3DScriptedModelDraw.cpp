@@ -829,7 +829,7 @@ void W3DScriptedModelDraw::updateWadingParticleSystem()
 	}
 	sys->setPosition(&offset);
 
-	const Bool hidden = isHiddenByScript() || drawable->isDrawableEffectivelyHidden() || getFullyObscuredByShroud();
+	const Bool hidden = isHiddenByScript() || drawable->isDrawModuleHidden(*this) || getFullyObscuredByShroud();
 	if (hidden)
 		sys->stop();
 	else

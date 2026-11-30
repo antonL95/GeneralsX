@@ -1955,7 +1955,7 @@ W3DModelDraw::~W3DModelDraw()
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::doStartOrStopParticleSys()
 {
-	Bool hidden = isHiddenByScript() || getDrawable()->isDrawableEffectivelyHidden() || m_fullyObscuredByShroud;
+	Bool hidden = isHiddenByScript() || getDrawable()->isDrawModuleHidden(*this) || m_fullyObscuredByShroud;
 
 	for (std::vector<ParticleSysTrackerType>::const_iterator it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it)
 	//for (std::vector<ParticleSystemID>::const_iterator it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it)
@@ -3310,7 +3310,7 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 						// important: mark it as do-not-save, since we'll just re-create it when we reload.
 						sys->setSaveable(FALSE);
 
-						if (drawable->isDrawableEffectivelyHidden() || m_fullyObscuredByShroud)
+						if (drawable->isDrawModuleHidden(*this) || m_fullyObscuredByShroud)
 						{
 							sys->stop(); // don't start the systems for drawables that are hidden.
 						}
@@ -3608,7 +3608,7 @@ void W3DModelDraw::updateHeadlightDynamicLight()
 		return;
 	}
 
-	if (getDrawable()->isDrawableEffectivelyHidden() || m_fullyObscuredByShroud)
+	if (getDrawable()->isDrawModuleHidden(*this) || m_fullyObscuredByShroud)
 	{
 		if (m_headlightDynamicLight)
 		{
@@ -3741,7 +3741,7 @@ void W3DModelDraw::updateAirGroundIndicator()
 	}
 
 	// GeneralsX @bugfix felipebraz 17/10/2026 Suppress ground indicator when aircraft is stealthed/cloaked
-	if (draw->getStealthLook() != STEALTHLOOK_NONE || draw->isDrawableEffectivelyHidden() || m_fullyObscuredByShroud || m_renderObject->Is_Hidden())
+	if (draw->getStealthLook() != STEALTHLOOK_NONE || draw->isDrawModuleHidden(*this) || m_fullyObscuredByShroud || m_renderObject->Is_Hidden())
 	{
 		if (m_airGroundIndicator)
 			m_airGroundIndicator->enableShadowRender(FALSE);
@@ -4331,7 +4331,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 
 			//We created a new render object so we need to preserve the visibility state
 			//of the previous render object.
-			if (isHiddenByScript() || draw->isDrawableEffectivelyHidden())
+			if (isHiddenByScript() || draw->isDrawModuleHidden(*this))
 			{
 				m_renderObject->Set_Hidden(TRUE);
 				if (m_shadow)

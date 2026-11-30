@@ -171,7 +171,7 @@ void W3DTruckDraw::setFullyObscuredByShroud(Bool fullyObscured)
 //-------------------------------------------------------------------------------------------------
 void W3DTruckDraw::createWheelEmitters()
 {
-	if (getDrawable()->isDrawableEffectivelyHidden())
+	if (getDrawable()->isDrawModuleHidden(*this))
 		return;
 	if (getW3DTruckDrawModuleData())
 	{

@@ -398,6 +398,7 @@ public:
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
 	virtual Bool isGlowEnabled() const { return FALSE; }
 	virtual Bool isGlowEmissive() const { return FALSE; }
+	virtual Bool isAffectedByStealth() const { return TRUE; }
 
 protected:
 	static const FieldParse* conditionStateParseTable();
@@ -436,6 +437,7 @@ public:
 
 	/// the draw method
 	virtual void doDrawModule(const Matrix3D* transformMtx) override;
+	virtual Bool isAffectedByStealth() const override { return getW3DModelDrawModuleData()->isAffectedByStealth(); }
 	virtual void setShadowsEnabled(Bool enable) override;
 	virtual void releaseShadows() override;	///< frees all shadow resources used by this module - used by Options screen.
 	virtual void allocateShadows() override; ///< create shadow resources if not already present. Used by Options screen.

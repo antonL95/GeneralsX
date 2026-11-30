@@ -99,6 +99,7 @@ public:
 	const ModelState* findPlacementDecal(const ModelConditionFlags& flags) const;
 	Bool isGlowEnabled() const override { return m_glowEnabled; }
 	Bool isGlowEmissive() const override { return m_glowEmissive; }
+	Bool isAffectedByStealth() const override { return m_affectedByStealth; }
 	const AsciiString& wadingParticleSys() const { return m_wadingParticleSys; }
 	Bool getWallRampMeshes(AsciiString& model, AsciiString& wall, AsciiString& ramp1, AsciiString& ramp2) const override
 	{

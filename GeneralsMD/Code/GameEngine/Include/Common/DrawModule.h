@@ -89,6 +89,7 @@ public:
 	void setHiddenByScript(Bool hidden);
 	Bool isHiddenByScript() const { return m_hiddenByScript; }
 	virtual void showDrawableSubObject(const AsciiString& name, Bool show);
+	virtual Bool isAffectedByStealth() const { return true; }
 
 	virtual Bool isVisible() const { return true; }	///< for limiting tree sway, etc to visible objects
 

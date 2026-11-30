@@ -532,7 +532,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 					drawInfo = (DrawableInfo *)robj->Get_User_Data();
 					if (drawInfo && (draw=drawInfo->m_drawable) != nullptr)
 					{
-						if (draw->isDrawableEffectivelyHidden() || (!isSkyboxDrawable(draw) && draw->getFullyObscuredByShroud()))
+						if (draw->isRenderHidden() || (!isSkyboxDrawable(draw) && draw->getFullyObscuredByShroud()))
 						{
 							isVisible = FALSE;
 							robj->Set_Visible(isVisible);
@@ -675,7 +675,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 	// infantry test does, here...
 	// the tint has been delegated to the getTint() stuff, below... MLorenzen
 	Vector3 ambient = Get_Ambient_Light();
-	if (draw && (drawableHidden=draw->isDrawableEffectivelyHidden()) != TRUE)
+	if (draw && (drawableHidden=draw->isRenderHidden()) != TRUE)
 	{
 #ifdef NOT_IN_USE
 		const Vector3* drawAmbient = draw->getAmbientLight();
