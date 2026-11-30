@@ -5,6 +5,7 @@ check() {
             expect "TEST selectable-kinds $frame SelectableKindsDrone object=0 click=0 drag=0"
             expect "TEST selectable-kinds $frame SelectableKindsAlways object=1 click=1 drag=1"
             expect "TEST selectable-kinds $frame SelectableKindsMoveOnly object=1 click=0 drag=0"
+            expect "TEST selectable-kinds $frame SelectableKindsShrub object=0 click=0 drag=0"
         fi
     done
     for frame in 235 379; do

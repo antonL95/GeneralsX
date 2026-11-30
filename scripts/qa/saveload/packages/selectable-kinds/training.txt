@@ -2,6 +2,8 @@
 205 create Player_1 SelectableKindsDrone 0 3840,3030,0
 205 create Player_1 SelectableKindsAlways 0 3960,3030,0
 205 create Player_1 SelectableKindsMoveOnly 0 3900,3090,0
+205 create Player_1 SelectableKindsShrub 0 3840,3090,0
+230 selectable-kinds-probe Player_1 SelectableKindsShrub 0
 230 selectable-kinds-probe Player_1 TreeLothlorienBase08 0
 230 selectable-kinds-probe Player_1 SelectableKindsDrone 0
 230 selectable-kinds-probe Player_1 SelectableKindsAlways 0
@@ -11,6 +13,7 @@
 237 selectable-kinds-drag Player_1 SelectableKindsMoveOnly 0
 241 selectable-kinds-selected Player_1 SelectableKindsMoveOnly 0
 270 selectable-kinds-probe Player_1 TreeLothlorienBase08 0
+270 selectable-kinds-probe Player_1 SelectableKindsShrub 0
 270 selectable-kinds-probe Player_1 SelectableKindsDrone 0
 270 selectable-kinds-probe Player_1 SelectableKindsAlways 0
 270 selectable-kinds-probe Player_1 SelectableKindsMoveOnly 0
@@ -22,3 +25,4 @@
 380 destroy Player_1 SelectableKindsDrone 0
 380 destroy Player_1 SelectableKindsAlways 0
 380 destroy Player_1 SelectableKindsMoveOnly 0
+380 destroy Player_1 SelectableKindsShrub 0
