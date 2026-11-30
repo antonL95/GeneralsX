@@ -465,7 +465,13 @@ Object* selectDominateTarget(const Object& source, const Player& player, Real ra
 	return targetsInRange >= minimumNearbyTargets ? best : nullptr;
 }
 
-Object* selectFilteredDominationTarget(const Object& source, const SpecialPowerTemplate& power, Real range)
+Bool isRetailTameBeast(const Object& candidate)
+{
+	const AsciiString& name = candidate.getTemplate()->getName();
+	return name == "IsengardWargRiderHorde" || name == "NeutralWarg";
+}
+
+Object* selectTameTarget(const Object& source, Real range)
 {
 	if (!(range > 0.0f) || !std::isfinite(range))
 		return nullptr;
@@ -485,7 +491,7 @@ Object* selectFilteredDominationTarget(const Object& source, const SpecialPowerT
 		constexpr Real minimumHealth = 0.5f;
 		const Int cost = candidate->getTemplate()->friend_getBuildCost();
 		if (cost <= 0 || cost < bestCost || bodyHealthFraction(*candidate) <= minimumHealth ||
-			!power.getObjectFilter().matchesObject(&source, candidate))
+			!isRetailTameBeast(*candidate))
 			continue;
 		const Real distance = ThePartitionManager->getDistanceSquared(&source, candidate, FROM_CENTER_2D);
 		if (!best || cost > bestCost || distance < bestDistance ||
@@ -1162,7 +1168,7 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		if (GameLogicRandomValueReal(0.0f, 1.0f) <= 0.5f)
 			return retailPolicyPoll;
 		const Real range = specialPowerSearchRange(*source, *power, data->m_specialPowerRange);
-		Object* target = selectFilteredDominationTarget(*source, *power, range);
+		Object* target = selectTameTarget(*source, range);
 		if (!target)
 			return retailPolicyPoll;
 		const UnsignedInt options = button->getOptions();
