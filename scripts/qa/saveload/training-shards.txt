@@ -283,3 +283,4 @@
 5 horde-contact-target
 5 group-route-rows
 2 weapon-mode-persist
+1 probe-world-cavalry
