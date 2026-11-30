@@ -2443,19 +2443,16 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 	}
 	if (!canStart || frame < m_retailFlagRetryFrame)
 		return FALSE;
-	std::vector<Object*> recruits;
-	std::vector<Object*> flags;
 	for (Object* unit : owned)
-	{
 		if (const auto* ability = unit->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
 			ability && ability->isActive())
 			return TRUE;
-		if (isRetailTacticRecruit(*unit, *m_player))
+	std::vector<Object*> recruits;
+	std::vector<Object*> flags;
+	for (ObjectID id : m_retailUnitRegistry)
+		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
+			isRetailTacticRecruit(*unit, *m_player))
 			recruits.push_back(unit);
-	}
-	std::sort(recruits.begin(), recruits.end(), [](const Object* a, const Object* b) {
-		return a->getID() < b->getID();
-	});
 	for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
 		if (target->isKindOf(KINDOF_CAPTUREFLAG) && !target->isDestroyed() && !target->isEffectivelyDead() &&
 			m_player->getRelationship(target->getTeam()) != ALLIES)
@@ -2485,32 +2482,8 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		return nullptr;
 	};
 
-	auto seed = recruits.end();
-	Real seedDistance = 0.0f;
-	for (auto unit = recruits.begin(); unit != recruits.end(); ++unit)
-		for (Object* candidateFlag : flags)
-		{
-			const Real distance = (*candidateFlag->getPosition() - *(*unit)->getPosition()).asCoord2D().lengthSqr();
-			if (seed != recruits.end() && std::make_pair(distance, (*unit)->getID()) >= std::make_pair(seedDistance, (*seed)->getID()))
-				continue;
-			if (!findCaptureButton(**unit, *candidateFlag))
-				continue;
-			seed = unit;
-			seedDistance = distance;
-		}
-	if (seed == recruits.end())
-		return FALSE;
-	Object* const leader = *seed;
-	recruits.erase(seed);
-	std::sort(recruits.begin(), recruits.end(), [&](const Object* a, const Object* b) {
-		const auto rank = [&](const Object* object) {
-			return std::make_pair(tacticalDistanceSquared(*object->getPosition(), *leader->getPosition()), object->getID());
-		};
-		return rank(a) < rank(b);
-	});
-	const size_t squadLimit = std::min(recruits.size() + 1, static_cast<size_t>(GameLogicRandomValue(1, 3)));
-	std::vector<Object*> squad{leader};
-	squad.insert(squad.end(), recruits.begin(), recruits.begin() + static_cast<std::ptrdiff_t>(squadLimit - 1));
+	const size_t squadLimit = std::min(recruits.size(), static_cast<size_t>(GameLogicRandomValue(1, 3)));
+	std::vector<Object*> squad(recruits.begin(), recruits.begin() + static_cast<std::ptrdiff_t>(squadLimit));
 	Coord3D squadCenter{};
 	for (const Object* member : squad)
 		squadCenter = squadCenter + *member->getPosition();
@@ -2566,8 +2539,13 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 		m_retailFlagSquad.escorts[count++] = member->getID();
 	}
 	if (trace)
-		std::fprintf(stderr, "AI_FLAG_CAPTURE\t%u\t%d\t%d\t%d\t%zu\t%zu\t%zu\n",
+	{
+		std::fprintf(stderr, "AI_FLAG_CAPTURE\t%u\t%d\t%d\t%d\t%zu\t%zu\t%zu\t",
 			frame, m_player->getPlayerIndex(), capturer->getID(), flag->getID(), count, squad.size(), recruits.size());
+		for (const Object* member : squad)
+			std::fprintf(stderr, "%s%u", member == squad.front() ? "" : ",", static_cast<unsigned>(member->getID()));
+		std::fprintf(stderr, "\n");
+	}
 	return TRUE;
 }
 
