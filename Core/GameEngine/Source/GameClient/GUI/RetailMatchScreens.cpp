@@ -1916,7 +1916,7 @@ namespace
 			const auto &slot = menu.slots[row];
 			const Bool available = row < menu.slotCount();
 			control(p, slotCell(row, 0), row == 0 ? menu.profileName() : slotName(available ? slot.state : SLOT_CLOSED),
-				FALSE, available && row > 0);
+				FALSE, available && row > 0, 0, TRUE);
 			if (!available || !slot.occupied())
 			{
 				for (Int column = 1; column < Int(std::size(headers)); ++column)

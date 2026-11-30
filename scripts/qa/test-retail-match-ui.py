@@ -1148,6 +1148,40 @@ def hover_world(frame, expected, kind, image=None, sample_delay=120):
         capture(image, 0, 0, 1024, 768)
 
 
+def slot_label_edges():
+    edges = []
+    for row in range(8):
+        image = get_image(display, root, 104, 432 + 24 * row, 147, 23, 0xFFFFFFFF, 2)
+        bright = [x for x in range(147) for y in range(23)
+                  if min(get_pixel(image, x, y).to_bytes(4, "big")[1:]) > 150]
+        destroy_image(image)
+        edges.append(104 + min(bright) if bright else None)
+    return edges
+
+
+def check_skirmish_setup(run_label):
+    wait_for("main menu opens", lambda: log_count("Shell::doPush() completed successfully") >= 1, 100)
+    time.sleep(2)
+    wait_for("the game window can be positioned for input", move_game_to_origin)
+    click(512, 296)
+    wait_for("skirmish setup lists its maps", lambda: log_count("TEST skirmishmapdescription ") >= 1, 100)
+    time.sleep(1)
+    capture(f"skirmish-setup-{run_label}", 0, 0, 1024, 768)
+    text = (out / "game.log").read_text(errors="replace")
+    names = re.findall(r"TEST skirmishmap name=(.*) path=.*training grounds\.map", text, re.IGNORECASE)
+    if names != ["AotR Training Grounds"]:
+        sys.exit(f"FAIL {run_label} map name: {names}")
+    print(f"PASS {run_label} map name {names[0]}", flush=True)
+    description = re.findall(r"TEST skirmishmapdescription (.*)", text)[-1]
+    if not description.startswith("Resources refill"):
+        sys.exit(f"FAIL {run_label} map description: {description!r}")
+    print(f"PASS {run_label} map description", flush=True)
+    edges = slot_label_edges()
+    if None in edges or max(edges) - min(edges) > 3:
+        sys.exit(f"FAIL {run_label} player column left edges differ: {edges}")
+    print(f"PASS {run_label} player column aligned {edges}", flush=True)
+
+
 def check_hover_roster():
     wait_for("roster logged after spawns", lambda: log_count("TEST hud 90 ") + log_count("TEST tooltip 90 ") >= 1, 100)
     before_heroes, before_builders = roster_at(45)
@@ -1310,7 +1344,7 @@ env = os.environ | {
     "GENERALSX_TEST_COMMANDS": str(commands),
 }
 if any(option in sys.argv for option in (
-        "--create-a-hero", "--hover-roster", "--hero-roster-filter", "--veteran-hover")):
+        "--create-a-hero", "--hover-roster", "--hero-roster-filter", "--veteran-hover", "--skirmish-setup")):
     map_dir = out / "data/GeneralsX/GeneralsZH/Maps/aotr training grounds"
     map_dir.mkdir(parents=True)
     source = Path("/game/UserData/Maps/AotR Training Grounds")
@@ -1395,6 +1429,9 @@ elif "--dolguldur-buttons" in sys.argv:
     run(check_dolguldur_buttons)
 elif "--shell-load" in sys.argv:
     run(check_shell_load)
+elif "--skirmish-setup" in sys.argv:
+    run(lambda: check_skirmish_setup("parsed"))
+    run(lambda: check_skirmish_setup("cached"))
 elif "--ui-vfs" in sys.argv:
     run(check_ui_vfs)
 elif "--options" in sys.argv:

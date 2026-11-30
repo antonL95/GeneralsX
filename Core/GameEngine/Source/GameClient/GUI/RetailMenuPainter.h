@@ -141,14 +141,14 @@ namespace RetailMenuPainter
 	}
 
 	inline void control(const Painter &p, const Box &box, UnicodeString label, Bool selected = FALSE,
-		Bool dropdown = FALSE, Color color = 0)
+		Bool dropdown = FALSE, Color color = 0, Bool leftAligned = FALSE)
 	{
 		fill(p, box, selected ? 0xFF294A59 : 0xE90A141B);
 		if (selected)
 			p.picture(TheMappedImageCollection->findImageByName("AptListBoxHiliteSelectedItem"), box);
 		if (color)
 			fill(p, {box.left + 9, box.top + 5, box.left + 31, box.bottom - 5}, color);
-		p.text(label, inset(box, color ? 38 : 9, dropdown ? 22 : 6), 16, white, "Albertus MT", !dropdown);
+		p.text(label, inset(box, color ? 38 : 9, dropdown ? 22 : 6), 16, white, "Albertus MT", !dropdown && !leftAligned);
 		if (dropdown)
 		{
 			const auto *arrow = TheMappedImageCollection->findImageByName("AptVSliderDownButtonEnabled");
