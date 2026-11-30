@@ -4,6 +4,9 @@
 #if !RTS_GENERALS
 #include "Common/Money.h"
 #include "Common/Player.h"
+#include "Common/Team.h"
+#include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Object.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include <cstdio>
 #include <cstdlib>
@@ -31,6 +34,52 @@ void printStrategicEnemy(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST strategy-rows enemy frame=%u player=%d enemy=%d\n", ctx.frame, player->getPlayerIndex(),
 		enemy ? enemy->getPlayerIndex() : -1);
 }
+
+const AISkirmishPlayer* skirmishAI(const RetailTestCommands::Context& ctx)
+{
+	Player* player = ctx.findPlayer();
+	return player ? dynamic_cast<const AISkirmishPlayer*>(player->getAIPlayer()) : nullptr;
+}
+
+void printUnitRegistry(const RetailTestCommands::Context& ctx)
+{
+	const AISkirmishPlayer* ai = skirmishAI(ctx);
+	if (!ai)
+		return;
+	std::fprintf(stderr, "TEST skirmish-rows registry frame=%u ids=", ctx.frame);
+	const char* separator = "";
+	for (ObjectID id : ai->getRetailUnitRegistry())
+	{
+		std::fprintf(stderr, "%s%u", separator, static_cast<unsigned>(id));
+		separator = ",";
+	}
+	std::fprintf(stderr, "\n");
+}
+
+void printUnit(const RetailTestCommands::Context& ctx)
+{
+	const Object* object = ctx.requireObject();
+	if (!object)
+		return;
+	const Team* team = object->getTeam();
+	const AIUpdateInterface* ai = object->getAI();
+	const Object* victim = ai ? ai->getCurrentVictim() : nullptr;
+	std::fprintf(stderr, "TEST skirmish-rows unit frame=%u object=%u team=%s default=%d victim=%u\n", ctx.frame,
+		static_cast<unsigned>(object->getID()), team ? team->getName().str() : "-",
+		team && object->getControllingPlayer() && team == object->getControllingPlayer()->getDefaultTeam() ? 1 : 0,
+		victim ? static_cast<unsigned>(victim->getID()) : 0U);
+}
+
+void printBattleSites(const RetailTestCommands::Context& ctx)
+{
+	const AISkirmishPlayer* ai = skirmishAI(ctx);
+	if (!ai)
+		return;
+	std::fprintf(stderr, "TEST skirmish-rows sites frame=%u count=%zu", ctx.frame, ai->getRetailBattleSites().size());
+	for (const RetailBattleSiteRecord& site : ai->getRetailBattleSites())
+		std::fprintf(stderr, " %u:%.0f,%.0f", site.created, site.position.x, site.position.y);
+	std::fprintf(stderr, "\n");
+}
 }
 #endif
 
@@ -41,6 +90,9 @@ void registerRetailStrategyRowsTestCommands()
 #if !RTS_GENERALS
 	registerAction("strategy-rows-funds", setFunds);
 	registerAction("strategy-rows-enemy", printStrategicEnemy);
+	registerAction("skirmish-rows-registry", printUnitRegistry);
+	registerAction("skirmish-rows-sites", printBattleSites);
+	registerAction("skirmish-rows-unit", printUnit);
 #endif
 }
 }
