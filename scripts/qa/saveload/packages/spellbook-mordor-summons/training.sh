@@ -73,5 +73,26 @@ COMBATPARTIALS state frame=1300 object=Player_1:MordorSlaughterHouse:0 health=20
 COMBATPARTIALS state frame=1300 object=Player_1:MordorArmory:1 health=1500.0 max=1500.0 list=SpellBookIndustryMordor remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1300 object=PlyrCreeps:MordorArmory:0 health=1500.0 max=1500.0 list=SpellBookIndustryMordor remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=1300 object=Player_1:SpellRedHouse:3 health=20000.0 max=20000.0 list=SpellBookIndustryMordor remaining=-1 dealt=1.000 taken=1.000
+CMDTRIGGER cast frame=285 player=Player_1 button=Command_SpecialPowerHaradCurseWindDemon slot=4 valid=1
+CMDTRIGGER cast frame=287 player=Player_1 button=Command_SpellBookHaradAicanaroc slot=11 valid=0
+COMBATPARTIALS ready frame=289 button=Command_SpellBookHaradAicanaroc ready=1 readyFrame=282
+CMDTRIGGER cast frame=291 player=Player_1 button=Command_SpellBookHaradAicanaroc slot=11 valid=1
+COMBATPARTIALS ready frame=294 button=Command_SpecialPowerHaradCurseWindDemon ready=0 readyFrame=11086
+COMBATPARTIALS ready frame=294 button=Command_SpellBookHaradAicanaroc ready=0 readyFrame=21892
+CMDTRIGGER cast frame=298 player=Player_1 button=Command_SpellBookTheyAreComing slot=4 valid=1
+COMBATPARTIALS ready frame=302 button=Command_SpellBookTheyAreComing ready=0 readyFrame=11099
+COMBATPARTIALS state frame=304 object=Player_1:WildMineShaft:0 health=2000.0 max=2000.0 list=TheyAreComingTrigger remaining=145 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=304 object=Player_1:WildMineShaft:1 health=2000.0 max=2000.0 list=TheyAreComingTrigger remaining=-1 dealt=1.000 taken=1.000
+SPELLPAYLOADS summon frame=400 object=Player_1:HaradMumakilMatriarch_Summoned:0 pos=[0-9,]+ health=5000.0 max=5000.0 justBuilt=0 contained=5 lifeLeft=2803
+SPELLPAYLOADS summon frame=400 object=Player_1:SpellBookWindDemon:0 pos=2600,1300 health=1.0 max=1.0 justBuilt=0 contained=-1 lifeLeft=-1
+COMBATPARTIALS state frame=500 object=Player_1:WildMineShaft:0 health=2000.0 max=2000.0 list=TheyAreComingTrigger remaining=-1 dealt=1.000 taken=1.000
+SPELLPAYLOADS summon frame=600 object=Player_1:SpellBookWindDemon:0 missing=1
+SPELLPAYLOADS height frame=600 object=PlyrCreeps:SpellRedLate:0 height=0.0 health=19916.0
+SPELLPAYLOADS height frame=600 object=Player_1:SpellRedLate:0 height=0.0 health=20000.0
+SPELLPAYLOADS height frame=600 object=PlyrCreeps:SpellRedLate:1 height=0.0 health=20000.0
+CMDTRIGGER cast frame=1340 player=Player_1 button=Command_SpellBookHaradThreatofMordor slot=3 valid=1
+COMBATPARTIALS ready frame=1360 button=Command_SpellBookHaradThreatofMordor ready=0 readyFrame=12141
+SPELLPAYLOADS buff frame=1360 object=Player_1:SpellRedLate:1 health=20000.0 list=SpellBookMarchToWar remaining=1781 dealt=1.200 taken=0.870 speed=1.000
+SPELLPAYLOADS buff frame=1360 object=PlyrCreeps:SpellRedLate:2 health=20000.0 list=SpellBookMarchToWar remaining=-1 dealt=1.000 taken=1.000 speed=1.000
 EOF
 }

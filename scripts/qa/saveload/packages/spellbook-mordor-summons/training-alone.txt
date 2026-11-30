@@ -43,13 +43,35 @@
 280 combat-partials-ready Player_1 - 0 Command_SpellBookShelobSummon
 280 combat-partials-ready Player_1 - 0 Command_SpellBookWraith
 280 spellbook-payloads-summon Player_1 MordorBarricade 0
+282 science Player_1 - 0 SCIENCE_WindDemonCurse
+282 science Player_1 - 0 SCIENCE_Aicanaroc
+282 science Player_1 - 0 SCIENCE_ThreatOfMordor
+282 science Player_1 - 0 SCIENCE_MordorCalltheHorde
+282 cmdtrigger-book-set Player_1 - 0 AngmarSpellBookCommandSet
+283 create PlyrCreeps SpellRedLate 0 2600,1300,0
+283 create Player_1 SpellRedLate 0 2600,1330,0
+283 create PlyrCreeps SpellRedLate 1 2600,1500,0
+283 create Player_1 SpellRedLateHouse 0 1700,2400,0
+283 create Player_1 WildMineShaft 0 2200,950,0
+283 create Player_1 WildMineShaft 1 2270,950,0
+285 cmdtrigger-cast Player_1 - 0 Command_SpecialPowerHaradCurseWindDemon 2600 1300
+287 cmdtrigger-cast Player_1 - 0 Command_SpellBookHaradAicanaroc 1700 2300
+289 combat-partials-ready Player_1 - 0 Command_SpellBookHaradAicanaroc
 290 spellbook-payloads-summon Player_1 MordorHaradrimRiderHorde_Summoned 0
+291 cmdtrigger-cast Player_1 - 0 Command_SpellBookHaradAicanaroc 1700 2270
+294 combat-partials-ready Player_1 - 0 Command_SpecialPowerHaradCurseWindDemon
+294 combat-partials-ready Player_1 - 0 Command_SpellBookHaradAicanaroc
+296 cmdtrigger-book-set Player_1 - 0 WildSpellBookCommandSet
+298 cmdtrigger-cast Player_1 - 0 Command_SpellBookTheyAreComing 2200 950
 300 combat-partials-state Player_1 MordorArmory 0 SpellBookIndustryMordor
 300 combat-partials-state Player_1 MordorSlaughterHouse 0 SpellBookIndustryMordor
 300 combat-partials-state Player_1 MordorArmory 1 SpellBookIndustryMordor
 300 combat-partials-state PlyrCreeps MordorArmory 0 SpellBookIndustryMordor
 300 combat-partials-state Player_1 SpellRedHouse 3 SpellBookIndustryMordor
 300 spellbook-payloads-summon Player_1 MordorBarricade 0
+302 combat-partials-ready Player_1 - 0 Command_SpellBookTheyAreComing
+304 combat-partials-state Player_1 WildMineShaft 0 TheyAreComingTrigger
+304 combat-partials-state Player_1 WildMineShaft 1 TheyAreComingTrigger
 320 spellbook-payloads-summon Player_1 MordorBarricade 0
 400 spellbook-payloads-buff PlyrCreeps SpellRedFoot 0 SaenathraFeastDebuff
 400 spellbook-payloads-buff Player_1 SpellRedFoot 1 SaenathraFeastDebuff
@@ -68,9 +90,16 @@
 400 spellbook-payloads-summon Player_1 MordorSpiderlingHorde_Summoned 3
 400 spellbook-payloads-summon Player_1 MordorArcherSummonedBarricade_Slaved 3
 400 spellbook-payloads-summon Player_1 MordorArcherSummonedBarricade_Slaved 4
+400 spellbook-payloads-summon Player_1 HaradMumakilMatriarch_Summoned 0
+400 spellbook-payloads-summon Player_1 SpellBookWindDemon 0
+500 combat-partials-state Player_1 WildMineShaft 0 TheyAreComingTrigger
 600 spellbook-payloads-buff PlyrCreeps SpellRedFoot 0 SaenathraFeastDebuff
 600 spellbook-payloads-buff Player_1 SpellRedFoot 1 SaenathraFeastDebuff
 600 spellbook-payloads-buff PlyrCreeps SpellRedFoot 1 SaenathraFeastDebuff
+600 spellbook-payloads-summon Player_1 SpellBookWindDemon 0
+600 spellbook-payloads-height PlyrCreeps SpellRedLate 0
+600 spellbook-payloads-height Player_1 SpellRedLate 0
+600 spellbook-payloads-height PlyrCreeps SpellRedLate 1
 1250 spellbook-payloads-buff PlyrCreeps SpellRedFoot 0 SaenathraFeastDebuff
 1250 spellbook-payloads-buff Player_1 SpellRedFoot 1 SaenathraFeastDebuff
 1250 spellbook-payloads-buff PlyrCreeps SpellRedFoot 1 SaenathraFeastDebuff
@@ -102,3 +131,21 @@
 1320 destroy Player_1 SpellRedHouse 2
 1320 destroy Player_1 SpellRedHouse 1
 1320 destroy Player_1 SpellRedHouse 0
+1330 cmdtrigger-book-set Player_1 - 0 AngmarSpellBookCommandSet
+1330 create Player_1 SpellRedLate 1 1900,1300,0
+1330 create PlyrCreeps SpellRedLate 2 1900,1500,0
+1335 weatherstate - - 0
+1340 cmdtrigger-cast Player_1 - 0 Command_SpellBookHaradThreatofMordor
+1360 weatherstate - - 0
+1360 combat-partials-ready Player_1 - 0 Command_SpellBookHaradThreatofMordor
+1360 spellbook-payloads-buff Player_1 SpellRedLate 1 SpellBookMarchToWar
+1360 spellbook-payloads-buff PlyrCreeps SpellRedLate 2 SpellBookMarchToWar
+1400 destroy Player_1 WildMineShaft 1
+1400 destroy Player_1 SpellRedLate 1
+1400 destroy PlyrCreeps SpellRedLate 1
+1400 destroy Player_1 WildMineShaft 0
+1400 destroy Player_1 SpellRedLate 0
+1400 destroy PlyrCreeps SpellRedLate 0
+1400 destroy PlyrCreeps SpellRedLate 2
+1400 destroy Player_1 SpellRedLateHouse 0
+1400 destroy Player_1 HaradMumakilMatriarch_Summoned 0
