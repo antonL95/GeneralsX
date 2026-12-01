@@ -1292,6 +1292,7 @@ void HordeContain::onRemoving( Object *rider )
 			m_backingSource = INVALID_ID;
 	}
 	m_amoebaHistory.erase(rider->getID());
+	m_riderAdvanceUntil.erase(rider->getID());
 	updateRankWeaponConditions(rider);
 	if (rider->isKindOf(KINDOF_MACHINE) || rider->isKindOf(KINDOF_HERO) || rider->isKindOf(KINDOF_SIEGE_TOWER))
 		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
@@ -1400,7 +1401,33 @@ void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
 					}
 				}
 			}
-		}, [this] { m_amoebaHistory.clear(); }}
+		}, [this] { m_amoebaHistory.clear(); }},
+		{"rider-advance-until", [this, loading](Xfer* x) {
+			UnsignedInt count = static_cast<UnsignedInt>(m_riderAdvanceUntil.size());
+			x->xferUnsignedInt(&count);
+			if (loading)
+			{
+				m_riderAdvanceUntil.clear();
+				for (UnsignedInt i = 0; i < count; ++i)
+				{
+					ObjectID id = INVALID_ID;
+					UnsignedInt until = 0;
+					x->xferObjectID(&id);
+					x->xferUnsignedInt(&until);
+					m_riderAdvanceUntil.emplace(id, until);
+				}
+			}
+			else
+			{
+				for (const auto& [id, until] : m_riderAdvanceUntil)
+				{
+					ObjectID memberID = id;
+					UnsignedInt frame = until;
+					x->xferObjectID(&memberID);
+					x->xferUnsignedInt(&frame);
+				}
+			}
+		}, [this] { m_riderAdvanceUntil.clear(); }}
 	});
 }
 
@@ -2203,6 +2230,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 
 	const Coord3D& position = *member->getPosition();
 	goal.turnInPlace = FALSE;
+	goal.riderAdvancing = FALSE;
 	if (const auto move = m_backingMoves.find(member->getID());
 		move != m_backingMoves.end() && TheGameLogic->getFrame() >= move->second.start)
 	{
@@ -2240,8 +2268,13 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 		const Real heading = reforming ? cavalryAI->getCavalryStartupHeading().value_or(goal.facing) : goal.facing;
 		const Bool turnExempt = isBannerCarrier(member) && liesBehind(*horde, goal.slot);
 		const Bool startupTurn = reforming && cavalryAI->getCavalryStartupHeading().has_value();
+		const auto held = m_riderAdvanceUntil.find(member->getID());
+		const Bool advanceHeld = held != m_riderAdvanceUntil.end() && TheGameLogic->getFrame() < held->second;
 		const RiderReformPhase phase = startupTurn ? RiderReformPhase::Turn :
-			getRiderReformPhase(*member, heading, goal.error, turnExempt, reforming);
+			getRiderReformPhase(*member, heading, goal.error, turnExempt || advanceHeld, reforming);
+		const Real along = dx * Cos(heading) + dy * Sin(heading);
+		const Real across = fabs(dy * Cos(heading) - dx * Sin(heading));
+		goal.riderAdvancing = phase == RiderReformPhase::Advance && across > -along;
 		if (phase != RiderReformPhase::Advance)
 		{
 			goal.turnInPlace = TRUE;
@@ -2329,6 +2362,15 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.speed = std::max(0.0f, hordeSpeed + behind * FORMATION_CATCH_UP_PER_FRAME);
 	goal.distance = std::max(0.0f, behind) + remaining;
 	return TRUE;
+}
+
+void HordeContain::holdRiderAdvance(const Object* member, const FormationGoal& goal)
+{
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (!goal.riderAdvancing)
+		m_riderAdvanceUntil.erase(member->getID());
+	else if (const auto held = m_riderAdvanceUntil.find(member->getID()); held == m_riderAdvanceUntil.end() || frame >= held->second)
+		m_riderAdvanceUntil[member->getID()] = frame + static_cast<UnsignedInt>(RETAIL_LOGIC_STEP_FRAMES);
 }
 
 Bool HordeContain::canSteerToFormationGoal(const Object* member, const FormationGoal& goal)

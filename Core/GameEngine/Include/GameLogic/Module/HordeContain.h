@@ -153,6 +153,7 @@ public:
 		Real facing;
 		Bool hordeMoving;
 		Bool turnInPlace;
+		Bool riderAdvancing;
 		Bool backing;
 		ObjectID backingSource;
 	};
@@ -162,6 +163,7 @@ public:
 	virtual Bool updateAodFormation() { return FALSE; }
 	virtual void notifyLargeUnit(const Object*) {}
 	static Bool canSteerToFormationGoal(const Object* member, const FormationGoal& goal);
+	void holdRiderAdvance(const Object* member, const FormationGoal& goal);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
 	static void separateGroundMovement(const Object* member, Coord3D& movement);
 	virtual Bool isHeadingAligned(Real heading, Bool retailStep = TRUE) const { return TRUE; }
@@ -254,6 +256,7 @@ private:
 	ObjectID m_backingSource = INVALID_ID;
 	ObjectID m_meleeTargetID = INVALID_ID;
 	std::map<ObjectID, std::deque<ICoord2D>> m_amoebaHistory;
+	std::map<ObjectID, UnsignedInt> m_riderAdvanceUntil;
 };
 
 class BannerCarrierUpdateModuleData : public UpdateModuleData

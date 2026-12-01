@@ -932,6 +932,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		HordeContain::FormationGoal goal;
 		if (!contain->getFormationGoal(member, goal))
 			continue;
+		const_cast<HordeContain*>(contain)->holdRiderAdvance(member, goal);
 		if ((!cavalry && goal.error > FORMATION_PATHFIND_DISTANCE) || !HordeContain::canSteerToFormationGoal(member, goal))
 		{
 			if (ai->isAttacking() || (refresh && (ai->isIdle() ||
