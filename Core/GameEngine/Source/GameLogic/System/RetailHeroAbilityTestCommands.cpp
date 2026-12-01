@@ -385,6 +385,19 @@ void cmdPress(const RetailTestCommands::Context& ctx)
 			msg->appendIntegerArgument(setBtn->getOptions());
 			msg->appendObjectIDArgument(caster->getID());
 		}
+		else if (setBtn->getCommandType() == GUI_COMMAND_WAKE_AUTO_PICKUP)
+		{
+			const CommandSet* set = TheControlBar->findCommandSet(caster->getCommandSetString());
+			for (Int slot = 0; set && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
+				if (set->getCommandButton(slot) == setBtn)
+				{
+					GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_RETAIL_HORDE_COMMAND);
+					msg->appendObjectIDArgument(caster->getID());
+					msg->appendIntegerArgument(slot);
+					msg->appendIntegerArgument(-1);
+					break;
+				}
+		}
 	}
 	if (!pending)
 	{
