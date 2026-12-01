@@ -12,6 +12,8 @@ hit='active=1 remaining=[1-9][0-9]* mask=2'
 check() {
     words=WormtongueVenomousWordsDebuff
     chill=BoromirGondorHornAntiCategory
+    dominion=CampaignSauronDominionDebuff
+    blessing=ArwenTinuvielBlessing
     if covers 1175; then
         expect 'TEST frame 1175: power SpecialAbilityWormtongueVenomousWords button Command_SpecialAbilityWormtongueVenomousWords' || return 1
     fi
@@ -23,6 +25,20 @@ check() {
         side 1200 PlyrCivilian 0 "$words" "$untouched" || return 1
         side 1200 PlyrCreeps 0 "$words" "$hit" || return 1
         side 1200 PlyrCreeps 1 "$words" "$untouched" || return 1
+    fi
+    if covers 1215; then
+        expect 'TEST frame 1215: power SpecialAbilityCampaignSauronDominion button Command_SpecialAbilityCampaignSauronDominion' || return 1
+    fi
+    if covers 1220; then
+        expect 'TEST frame 1220: power SpecialAbilityArwenTinuvielBlessing button Command_SpecialAbilityTinuvielBlessing' || return 1
+    fi
+    if covers 1245; then
+        side 1245 Player_1 2 "$dominion" "$untouched" || return 1
+        side 1245 PlyrCivilian 2 "$dominion" "$untouched" || return 1
+        side 1245 PlyrCreeps 4 "$dominion" "$hit" || return 1
+        side 1245 Player_1 3 "$blessing" "$hit" || return 1
+        side 1245 PlyrCivilian 3 "$blessing" "$hit" || return 1
+        side 1245 PlyrCreeps 5 "$blessing" "$untouched" || return 1
     fi
     if covers 1290; then
         side 1290 Player_1 1 "$chill" "$untouched" || return 1

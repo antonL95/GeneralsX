@@ -665,7 +665,7 @@ void applyInRange( Object* source, const Coord3D* center, Real range, const Spec
 			continue;
 		if (filter && !objectFilterMatches(*filter, source, target))
 			continue;
-		if (!sidesMatch(source, target, filter, sides))
+		if (!sidesMatch(source, target, nullptr, sides))
 			continue;
 		if (!affectAllies && target->getControllingPlayer() != source->getControllingPlayer())
 			continue;
