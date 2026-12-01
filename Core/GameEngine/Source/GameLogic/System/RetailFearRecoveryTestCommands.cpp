@@ -52,11 +52,12 @@ void enterFear(const RetailTestCommands::Context& ctx)
 	const bool ok = lua.load(probes, "fear-recovery") &&
 		lua.call(quick ? "ProbeFearQuick" : "ProbeFearNormal", pushProbeArguments, &args);
 	const auto* ai = object->getAI();
-	std::fprintf(stderr, "TEST fear flag frame=%u unit=%s:%d quick=%d ok=%d afraid=%d state=%d temp=%d set=%d\n",
+	std::fprintf(stderr, "TEST fear flag frame=%u unit=%s:%d quick=%d ok=%d afraid=%d state=%d temp=%d set=%d goalcell=%d\n",
 		ctx.frame, object->getTemplate()->getName().str(), ctx.ordinal, quick, ok,
 		object->getLogicModelConditions().test(MODELCONDITION_EMOTION_AFRAID),
 		ai ? static_cast<int>(ai->getCurrentStateID()) : -1, ai ? static_cast<int>(ai->getTemporaryStateID()) : -1,
-		ai ? static_cast<int>(ai->getCurLocomotorSetType()) : -1);
+		ai ? static_cast<int>(ai->getCurLocomotorSetType()) : -1,
+		ai ? ai->getPathfindGoalCell()->x : -1);
 }
 
 void logRecovery(const RetailTestCommands::Context& ctx)

@@ -34,7 +34,7 @@ at() {
 
 flag() {
     covers "$1" || return 0
-    expect "TEST fear flag frame=$1 unit=FearRecoveryUnit:$2 quick=$3 ok=1 afraid=1 state=55 temp=999999 set=4"
+    expect "TEST fear flag frame=$1 unit=FearRecoveryUnit:$2 quick=$3 ok=1 afraid=1 state=55 temp=999999 set=4 goalcell=-1"
 }
 
 check() {

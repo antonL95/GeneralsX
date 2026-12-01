@@ -2569,6 +2569,7 @@ StateReturnType AIRetailScriptedFearState::onEnter()
 	away.scale(scriptedFearDistance);
 	m_goalPosition = *obj->getPosition();
 	m_goalPosition.add(away);
+	TheAI->pathfinder()->removeGoal(obj);
 	ai->requestPath(&m_goalPosition, true);
 	return AIInternalMoveToState::onEnter();
 }
