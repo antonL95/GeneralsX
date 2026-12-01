@@ -30,19 +30,8 @@ jobs:
             exe: GeneralsXZH.exe
             pdb: GeneralsXZH.pdb
             build_zh: "ON"
-            build_generals: "OFF"
             artifact_name: windows-x86-GeneralsXZH.zip
             ci_artifact_name: windows-x86-GeneralsXZH-replay-test-only.zip
-          - id: generalsx
-            name: Generals Base
-            target: g_generals
-            folder: Generals
-            exe: GeneralsX.exe
-            pdb: GeneralsX.pdb
-            build_zh: "OFF"
-            build_generals: "ON"
-            artifact_name: windows-x86-GeneralsX.zip
-            ci_artifact_name: windows-x86-GeneralsX-ci-only.zip
 
     steps:
       - name: Checkout
@@ -91,10 +80,7 @@ jobs:
           cmake --preset win32-vcpkg `
             -DVCPKG_OVERLAY_PORTS="${{ github.workspace }}/cmake/ports" `
             -DVCPKG_OVERLAY_TRIPLETS="${{ github.workspace }}/cmake/triplets" `
-            -DRTS_BUILD_GENERALS=${{ matrix.game.build_generals }} `
             -DRTS_BUILD_ZEROHOUR=${{ matrix.game.build_zh }} `
-            -DRTS_BUILD_CORE_TOOLS=OFF `
-            -DRTS_BUILD_ZEROHOUR_TOOLS=OFF `
             -DRTS_BUILD_GENERALS_TOOLS=OFF `
             -DRTS_BUILD_OPTION_SAGE_PATCH=OFF `
             -DSAGE_USE_DX8=ON `

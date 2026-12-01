@@ -86,7 +86,7 @@ Analyze the code for quality, performance, and robustness:
 1. Compile the targets affected by the PR:
    ```bash
    cmake --build build/macos-vulkan --target z_generals -j$(sysctl -n hw.ncpu)
-   cmake --build build/macos-vulkan --target g_generals -j$(sysctl -n hw.ncpu)
+   cmake --build build/macos-vulkan --target z_generals -j$(sysctl -n hw.ncpu)
    ```
    *(or the corresponding build command for the local host platform)*
 2. Run smoke checks or unit tests when relevant.

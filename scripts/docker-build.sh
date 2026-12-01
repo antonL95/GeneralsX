@@ -250,10 +250,7 @@ done
 if [[ -z "$TARGET" ]]; then
     case "$GAME" in
         zh|zerohour)
-            TARGET="z_generals z_worldbuilder core_particleeditor core_debugwindow z_guiedit z_imagepacker z_mapcachebuilder z_w3dview z_wdump"
-            ;;
-        generals)
-            TARGET="g_generals g_worldbuilder core_particleeditor core_debugwindow g_guiedit g_imagepacker g_mapcachebuilder g_w3dview"
+            TARGET="z_generals"
             ;;
         all)
             TARGET=""  # Build all

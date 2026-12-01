@@ -48,11 +48,6 @@ jobs:
             target: z_generals
             output: GeneralsXZH
             log_suffix: zh
-          - id: generalsx
-            value: Generals
-            target: g_generals
-            output: GeneralsX
-            log_suffix: generals
         package_format:
           - ${{ inputs.package_format }}
 
@@ -200,11 +195,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           PRESET: ${{ inputs.preset }}
         run: |
-          if [ "${{ matrix.game.value }}" = "GeneralsMD" ]; then
-            ./scripts/build/linux/build-linux-appimage-zh.sh "${PRESET}"
-          else
-            ./scripts/build/linux/build-linux-appimage-generals.sh "${PRESET}"
-          fi
+          ./scripts/build/linux/build-linux-appimage-zh.sh "${PRESET}"
 
       # GeneralsX @build GitHubCopilot 10/04/2026 Legacy gzip bundle kept as opt-in fallback for CI/testing.
       - name: Package as gzip bundle

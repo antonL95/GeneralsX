@@ -46,7 +46,6 @@ jobs:
               - '.github/workflows/replay-tests*.yml'
               - '.github/workflows/ci.yml'
             base-should-build:
-              - 'Generals/**'
               - 'Core/**'
               - 'Dependencies/**'
               - 'cmake/**'
