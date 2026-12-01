@@ -10,6 +10,7 @@
 60 particle-systems Player_1 - 0 AngForgeWorksFireV2
 60 particle-systems Player_1 - 0 AngForgeWorksFireV3
 61 create Player_1 AngmarForgeWorks 0 2400,1150,0
+62 objupgrade Player_1 AngmarForgeWorks 1 Upgrade_AngmarForgeWorksLevel2
 65 objupgrade Player_1 AngmarForgeWorks 1 Upgrade_AngmarForgeWorksLevel3
 100 particle-systems Player_1 - 0 AngForgeWorksFireV2
 100 particle-systems Player_1 - 0 AngForgeWorksFireV3
