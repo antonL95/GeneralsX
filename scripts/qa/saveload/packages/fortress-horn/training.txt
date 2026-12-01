@@ -8,7 +8,7 @@
 210 create Player_1 FortressHornTarget 1 1700,2200,0
 210 create PlyrCivilian FortressHornTarget 1 1600,2300,0
 210 create PlyrCreeps FortressHornTarget 2 1500,2200,0
-210 create PlyrCreeps FortressHornTarget 3 1250,2200,0
+210 create PlyrCreeps FortressHornTarget 3 1250,2420,0
 211 objupgrade Player_1 DwarvenFortressCitadel 0 Upgrade_HobbitErebor
 211 objupgrade Player_1 DwarvenFortressCitadel 0 Upgrade_DwarvenHornsoftheGate
 211 objupgrade Player_1 MirkwoodCitadel 0 Upgrade_MirkwoodFortressOromeTribute
