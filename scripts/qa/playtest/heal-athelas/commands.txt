@@ -5,6 +5,7 @@
 103 health Player_1 GondorElessar 0
 105 pkg50-power Player_1 GondorElessar 0 SpecialAbility202ElessarAthelas
 118 health Player_1 GondorElessar 0
+124 damage Player_1 GondorElessar 0 100
 127 particle-systems - - 0 AragornAthelas
 127 particle-systems - - 0 AragornAthelas02
 148 health Player_1 GondorElessar 0
