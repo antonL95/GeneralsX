@@ -290,3 +290,4 @@
 1 probe-horde-reversal
 3 probe-horde-infantry
 3 probe-horde-spearwall
+1 cavalry-attack-move

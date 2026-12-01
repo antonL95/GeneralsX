@@ -354,6 +354,13 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	}
 
+	if (command == AICMD_MOVE_AWAY_FROM_UNIT && m_order != NO_ORDER)
+	{
+		m_advanceAttempts = 0;
+		AIUpdateInterface::aiDoCommand(parms);
+		return;
+	}
+
 	m_plannerOrder = FALSE;
 	m_advanceAttempts = 0;
 	m_order = NO_ORDER;
