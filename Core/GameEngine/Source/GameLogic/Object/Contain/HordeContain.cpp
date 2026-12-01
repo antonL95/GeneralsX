@@ -2066,6 +2066,25 @@ HordePoint HordeContain::getBannerOffset() const
 	return position ? position->position : HordePoint{};
 }
 
+HordePoint HordeContain::getFormationCenter() const
+{
+	HordePoint sum{};
+	Real count = 0.0f;
+	for (const auto& slot : getActiveFormation()->m_layout.slots())
+	{
+		sum.x += slot.position.x;
+		sum.y += slot.position.y;
+		count += 1.0f;
+	}
+	if (const auto* banner = getBannerFormationPosition())
+	{
+		sum.x += banner->position.x;
+		sum.y += banner->position.y;
+		count += 1.0f;
+	}
+	return count > 0.0f ? HordePoint{sum.x / count, sum.y / count} : HordePoint{};
+}
+
 AsciiString HordeContain::getBannerUnitType() const
 {
 	if (const auto* position = getBannerFormationPosition())
@@ -2082,9 +2101,10 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 	const Int slot = getMemberSlot(id);
 	if (slot >= 0)
 	{
+		const HordePoint center = getFormationCenter();
 		HordePoint offset = layout.slots()[slot].position;
-		offset.x += m_slotOffsets[slot].x;
-		offset.y += m_slotOffsets[slot].y;
+		offset.x += m_slotOffsets[slot].x - center.x;
+		offset.y += m_slotOffsets[slot].y - center.y;
 		const Int leaderSlot = followLeader ? layout.leaderSlot(slot) : -1;
 		if (leaderSlot >= 0)
 		{
@@ -2092,8 +2112,8 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 			if (leader && !leader->isEffectivelyDead())
 			{
 				position = *leader->getPosition();
-				offset.x -= layout.slots()[leaderSlot].position.x + m_slotOffsets[leaderSlot].x;
-				offset.y -= layout.slots()[leaderSlot].position.y + m_slotOffsets[leaderSlot].y;
+				offset.x -= layout.slots()[leaderSlot].position.x + m_slotOffsets[leaderSlot].x - center.x;
+				offset.y -= layout.slots()[leaderSlot].position.y + m_slotOffsets[leaderSlot].y - center.y;
 			}
 		}
 		const Real angle = horde->getOrientation();
@@ -2107,7 +2127,10 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 		if (member && member->getContainedBy() == horde && isBannerCarrier(member))
 		{
 			const Real angle = horde->getOrientation();
-			const HordePoint offset = HordeLayout::rotate(getBannerOffset(), Cos(angle), Sin(angle));
+			const HordePoint center = getFormationCenter();
+			const HordePoint banner = getBannerOffset();
+			const HordePoint offset = HordeLayout::rotate(HordePoint{banner.x - center.x, banner.y - center.y},
+				Cos(angle), Sin(angle));
 			position.x += offset.x;
 			position.y += offset.y;
 		}
@@ -2567,6 +2590,7 @@ void HordeContain::reassignSlotsByPosition()
 	std::vector<bool> reserved(m_slotMembers.size(), false);
 	for (std::size_t slot = 0; slot < m_slotMembers.size(); ++slot)
 		reserved[slot] = m_slotMembers[slot] != INVALID_ID;
+	const HordePoint center = getFormationCenter();
 	for (const Object* member : getContainList())
 	{
 		const Int slot = getMemberSlot(member->getID());
@@ -2576,8 +2600,8 @@ void HordeContain::reassignSlotsByPosition()
 		offset.x = member->getPosition()->x - horde->getPosition()->x;
 		offset.y = member->getPosition()->y - horde->getPosition()->y;
 		HordePoint local = HordeLayout::rotate(offset, cosAngle, sinAngle);
-		local.x -= m_slotOffsets[slot].x;
-		local.y -= m_slotOffsets[slot].y;
+		local.x += center.x - m_slotOffsets[slot].x;
+		local.y += center.y - m_slotOffsets[slot].y;
 		ids.push_back(member->getID());
 		current.push_back(slot);
 		positions.push_back(local);

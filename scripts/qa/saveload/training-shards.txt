@@ -286,3 +286,4 @@
 1 probe-world-cavalry
 3 tree-grab-approach
 1 swoop-probe
+1 probe-horde-turns

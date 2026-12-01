@@ -751,15 +751,9 @@ std::vector<RetailWorldUI::FormationPreviewStamp> RetailWorldUI::collectFormatio
 			const size_t memberCount = std::min<size_t>(horde->getContainCount(), hordeSlots.size());
 			if (memberCount == 0)
 				continue;
-			Real avgX = 0.0f;
-			Real avgY = 0.0f;
-			for (size_t i = 0; i < memberCount; ++i)
-			{
-				avgX += hordeSlots[i].position.x;
-				avgY += hordeSlots[i].position.y;
-			}
-			avgX /= static_cast<Real>(memberCount);
-			avgY /= static_cast<Real>(memberCount);
+			const HordePoint center = horde->getFormationCenter();
+			const Real avgX = center.x;
+			const Real avgY = center.y;
 			const Real width = static_cast<Real>(itemDecal->width);
 			const Real height = static_cast<Real>(itemDecal->height);
 			for (size_t i = 0; i < memberCount; ++i)
