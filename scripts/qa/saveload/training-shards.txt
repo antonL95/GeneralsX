@@ -201,7 +201,7 @@
 2 script-recruit-radius
 2 script-unit-ops
 2 selectable-kinds
-4 ship-unload
+3 ship-unload
 2 steer-dropped
 2 terrain-cross-player
 2 toggle-defaults
