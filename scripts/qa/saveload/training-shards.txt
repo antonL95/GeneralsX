@@ -180,7 +180,7 @@
 1 worker-depot-production
 2 aigroup-save
 2 amoeba-melee
-2 attack-move
+1 attack-move
 2 backing-up-default
 2 builder-caravan
 2 can-move-backwards-int
