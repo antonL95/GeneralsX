@@ -72,7 +72,6 @@ __pycache__/
 ## Build Logs (generated during development)
 /logs/
 GeneralsMD/logs/
-Generals/logs/
 
 # vcpkg artifacts (generated dependencies)
 /vcpkg_installed/
