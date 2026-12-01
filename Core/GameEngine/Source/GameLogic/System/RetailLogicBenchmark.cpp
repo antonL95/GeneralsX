@@ -145,6 +145,9 @@ void start(UnsignedInt frame)
 	s.cpuStartMs = processCpuMs();
 	g_active = true;
 	std::fprintf(stderr, "BENCH_START frame=%u\n", frame);
+	std::fprintf(stderr, "MEMPOOL_PHASE start\n");
+	if (TheMemoryPoolFactory != nullptr)
+		TheMemoryPoolFactory->writePoolStats(stderr);
 	std::fflush(stderr);
 }
 
@@ -347,6 +350,7 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 			static_cast<unsigned long long>(sample.rssKb));
 	}
 
+	std::fprintf(stderr, "MEMPOOL_PHASE end\n");
 	if (TheMemoryPoolFactory != nullptr)
 		TheMemoryPoolFactory->writePoolStats(stderr);
 	if (s.assetWriter != nullptr)

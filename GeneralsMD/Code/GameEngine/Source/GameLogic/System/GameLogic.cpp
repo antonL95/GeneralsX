@@ -4363,7 +4363,7 @@ void GameLogic::update()
 
 		DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
 	}
-	if (RetailStepCrcLog::enabled())
+	if (RetailStepCrcLog::enabled() && getGameMode() != GAME_SHELL && getGameMode() != GAME_NONE)
 	{
 		PROFILER_SECTION_NAME("StepCRC");
 		RetailStepCrcLog::write(m_frame, (generateForSolo || generateForMP) ? m_CRC : getCRC(CRC_RECALC));
