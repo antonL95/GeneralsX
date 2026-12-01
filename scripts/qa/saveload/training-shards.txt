@@ -287,3 +287,4 @@
 3 tree-grab-approach
 1 swoop-probe
 1 probe-horde-turns
+1 probe-horde-reversal
