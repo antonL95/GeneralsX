@@ -65,9 +65,15 @@ void updateProjectileBones(ModelConditionInfo& draw)
 	}
 }
 
-Bool startsParticleSystem(const W3DScriptedModelDrawModuleData::ParticleAttachment& particle)
+Int persistModeFromName(const AsciiString& name)
 {
-	return particle.persist.compareNoCase("HOLD") != 0 && particle.persist.compareNoCase("KILL") != 0;
+	static const char* const names[] = { "NONE", "HOLD", "KILL", "SPAWN" };
+	for (Int i = 0; i < 4; ++i)
+	{
+		if (name.compareNoCase(names[i]) == 0)
+			return i;
+	}
+	return 0;
 }
 
 void copyParticles(ModelConditionInfo& draw, const std::vector<W3DScriptedModelDrawModuleData::ParticleAttachment>& particles)
@@ -76,8 +82,10 @@ void copyParticles(ModelConditionInfo& draw, const std::vector<W3DScriptedModelD
 	draw.m_particleSysBones.reserve(particles.size());
 	for (const auto& particle : particles)
 	{
-		if (startsParticleSystem(particle))
-			draw.m_particleSysBones.push_back(particle.draw);
+		ParticleSysBoneInfo info = particle.draw;
+		info.persistId = particle.persistId;
+		info.persistMode = persistModeFromName(particle.persist);
+		draw.m_particleSysBones.push_back(info);
 	}
 }
 

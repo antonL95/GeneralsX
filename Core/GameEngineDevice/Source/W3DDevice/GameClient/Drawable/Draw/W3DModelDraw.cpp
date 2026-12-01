@@ -3048,20 +3048,21 @@ void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideS
 }
 
 //-------------------------------------------------------------------------------------------------
-void W3DModelDraw::stopClientParticleSystems()
+void W3DModelDraw::stopClientParticleSystems(Bool keepPersistent)
 {
 	stopTimedAnimationParticles();
-	for (std::vector<ParticleSysTrackerType>::const_iterator it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it)
-	//for (std::vector<ParticleSystemID>::const_iterator it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it)
+	ParticleSystemIDVec kept;
+	for (const ParticleSysTrackerType& tracker : m_particleSystemIDs)
 	{
-		ParticleSystem *sys = TheParticleSystemManager->findParticleSystem((*it).id);
-		if (sys != nullptr)
+		if (keepPersistent && tracker.persistId != 0)
 		{
-			// this can be null
-			sys->destroy();
+			kept.push_back(tracker);
+			continue;
 		}
+		if (ParticleSystem* sys = TheParticleSystemManager->findParticleSystem(tracker.id))
+			sys->destroy();
 	}
-	m_particleSystemIDs.clear();
+	m_particleSystemIDs.swap(kept);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3254,6 +3255,35 @@ void W3DModelDraw::handleClientRecoil()
 	DANGER WARNING READ ME
 	DANGER WARNING READ ME
 */
+Bool W3DModelDraw::claimsPersistentSlot(const ParticleSysBoneInfo& attachment)
+{
+	enum { PERSIST_NONE, PERSIST_HOLD, PERSIST_KILL, PERSIST_SPAWN };
+	if (m_particleSystemIDs.empty())
+		return attachment.persistMode != PERSIST_HOLD && attachment.persistMode != PERSIST_KILL;
+	for (size_t i = 0; i < m_particleSystemIDs.size(); ++i)
+	{
+		ParticleSysTrackerType& tracker = m_particleSystemIDs[i];
+		if (tracker.persistId != attachment.persistId)
+			continue;
+		if (attachment.persistMode == PERSIST_SPAWN || tracker.killed)
+			return FALSE;
+		if (attachment.persistMode == PERSIST_HOLD || attachment.persistMode == PERSIST_KILL)
+		{
+			if (ParticleSystem* sys = TheParticleSystemManager->findParticleSystem(tracker.id))
+				sys->destroy();
+			if (attachment.persistMode == PERSIST_KILL)
+			{
+				tracker.killed = TRUE;
+				tracker.id = INVALID_PARTICLE_SYSTEM_ID;
+			}
+			else
+				m_particleSystemIDs.erase(m_particleSystemIDs.begin() + i);
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 void W3DModelDraw::recalcBonesForClientParticleSystems()
 {
 	if (m_needRecalcBoneParticleSystems)
@@ -3271,6 +3301,8 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 						it->fxTrigger.compareNoCase(RetailDamageFXTriggerNames[drawable->getRetailImpactFXTrigger()]) != 0)
 						continue;
 #endif
+					if (it->persistId != 0 && !claimsPersistentSlot(*it))
+						continue;
 					ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(it->particleSystemTemplate);
 					if (sys != nullptr)
 					{
@@ -3322,6 +3354,7 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 						const Bool followsBone = getW3DModelDrawModuleData()->m_particlesAttachedToAnimatedBones ||
 							(RetailFileLayers::enabled() && it->followBone);
 						tracker.boneIndex = followsBone ? boneIndex : 0;
+						tracker.persistId = it->persistId;
 
 						m_particleSystemIDs.push_back( tracker );
 					}
@@ -4138,8 +4171,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 	if( getDrawable()->testDrawableStatus( DRAWABLE_STATUS_NO_STATE_PARTICLES ) == FALSE )
 		m_needRecalcBoneParticleSystems = true;
 
-	// always stop particle systems now
-	stopClientParticleSystems();
+	stopClientParticleSystems(TRUE);
 
 	// and always hide muzzle flashes, in case modelstate and model have crossed at the same time
 	hideAllMuzzleFlashes(newState, m_renderObject);

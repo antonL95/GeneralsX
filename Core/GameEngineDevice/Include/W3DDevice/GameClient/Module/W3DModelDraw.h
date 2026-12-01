@@ -147,6 +147,8 @@ struct ParticleSysBoneInfo
 	const ParticleSystemTemplate* particleSystemTemplate;
 	AsciiString fxTrigger;
 	Bool followBone = FALSE;
+	Int persistId = 0;
+	Int persistMode = 0;
 };
 
 typedef std::vector<ParticleSysBoneInfo> ParticleSysBoneInfoVector;
@@ -549,7 +551,8 @@ protected:
 	void handleClientTurretPositioning();
 	void handleClientRecoil();
 	void recalcBonesForClientParticleSystems();
-	void stopClientParticleSystems();
+	void stopClientParticleSystems(Bool keepPersistent = FALSE);
+	Bool claimsPersistentSlot(const ParticleSysBoneInfo& attachment);
 	void doHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec);
 	Bool setSubObjectHidden(const AsciiString& name, Bool hidden, Real opacity = -1.0f);
 #if !RTS_GENERALS
@@ -594,6 +597,8 @@ private:
 	{
 		ParticleSystemID id;
 		Int				boneIndex;
+		Int				persistId = 0;
+		Bool			killed = FALSE;
 	};
 
 
