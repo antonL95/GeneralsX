@@ -81,7 +81,7 @@
 3 ai-power-reservations
 4 pkg30-targeting
 4 horde-turn
-1 pkg33-steering
+4 pkg33-steering
 4 terrain-fire
 4 mounted-sync
 4 pkg37-burn
@@ -201,7 +201,7 @@
 2 script-recruit-radius
 2 script-unit-ops
 2 selectable-kinds
-2 ship-unload
+4 ship-unload
 2 steer-dropped
 2 terrain-cross-player
 2 toggle-defaults
@@ -280,7 +280,7 @@
 5 spellbook-wild-early
 5 spellbook-edr-payloads
 5 spellbook-edr-field
-5 horde-contact-target
+2 horde-contact-target
 5 group-route-rows
 2 weapon-mode-persist
 1 probe-world-cavalry
