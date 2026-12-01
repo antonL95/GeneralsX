@@ -45,6 +45,21 @@ void INI::parseCommandButtonDefinition( INI *ini )
 	ControlBar::parseCommandButtonDefinition(ini);
 }
 
+static void parseCommandButtonFields(INI* ini, CommandButton* button)
+{
+	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
+	{
+		MultiIniFieldParse fields;
+		fields.add(button->getFieldParse());
+		fields.add(CommandButton::getRetailFieldParse());
+		ini->initFromINIMulti(button, fields);
+	}
+	else
+	{
+		ini->initFromINI(button, button->getFieldParse());
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Parse a command button */
 //-------------------------------------------------------------------------------------------------
@@ -69,24 +84,17 @@ void ControlBar::parseCommandButtonDefinition( INI *ini )
 	}
 	else if( ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES )
 	{
-		DEBUG_CRASH(( "[LINE: %d in '%s'] Duplicate commandbutton %s found!", ini->getLineNum(), ini->getFilename().str(), name.str() ));
+		CommandButton* ignored = newInstance(CommandButton);
+		parseCommandButtonFields(ini, ignored);
+		deleteInstance(ignored);
+		return;
 	}
 	else
 	{
 		button = catalog->newCommandButtonOverride( button );
 	}
 
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-	{
-		MultiIniFieldParse fields;
-		fields.add(button->getFieldParse());
-		fields.add(CommandButton::getRetailFieldParse());
-		ini->initFromINIMulti(button, fields);
-	}
-	else
-	{
-		ini->initFromINI(button, button->getFieldParse());
-	}
+	parseCommandButtonFields(ini, button);
 
 	const SpecialPowerTemplate *spTemplate = button->getSpecialPowerTemplate();
 
