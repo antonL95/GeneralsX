@@ -2,7 +2,7 @@
 25 objupgrade Player_1 GoblinFissure 0 Upgrade_WildFissureLevel2
 40 queuebutton Player_1 GoblinFissure 0 Command_ConstructWildGiantBat
 200 create PlyrCreeps GiantBatFixtureFarm 0 900,3250,0
-200 create PlyrCreeps GiantBatFixtureHorde 0 2900,300,0
+200 create PlyrCreeps GiantBatFixtureHorde 0 2932.5,300,0
 200 create PlyrCreeps GiantBatFixtureHero 0 1300,300,0
 202 create Player_1 GiantBatFixtureBat 0 700,3250,0
 202 create Player_1 GiantBatFixtureBat 1 2700,300,0
