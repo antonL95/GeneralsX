@@ -12,9 +12,6 @@
 301 melee-relay-probe PlyrCreeps GondorFighterHorde 0
 302 horde-contact-member Player_1 GondorFighterHorde 1 PlyrCreeps:GondorFighterHorde:0
 303 melee-relay-probe Player_1 GondorFighterHorde 1
-305 melee-relay-probe PlyrCreeps GondorFighterHorde 0
-305 horde-contact-member Player_1 GondorFighterHorde 1 PlyrCreeps:GondorFighterHorde:0
-306 melee-relay-probe Player_1 GondorFighterHorde 1
 274 melee-relay-probe Player_1 GondorFighterHorde 2
 286 melee-relay-probe Player_1 GondorFighterHorde 2
 292 melee-relay-probe Player_1 GondorFighterHorde 2

@@ -10,6 +10,9 @@
 252 orderattack Player_1 HordeContactTargetHorde 2 PlyrCreeps:HordeContactTargetHorde:2
 300 horde-contact-member PlyrCreeps HordeContactTargetHorde 0 Player_1:HordeContactTargetHorde:0
 301 melee-relay-probe PlyrCreeps HordeContactTargetHorde 0
+310 melee-relay-probe PlyrCreeps HordeContactTargetHorde 0
+310 horde-contact-member Player_1 HordeContactTargetHorde 2 PlyrCreeps:HordeContactTargetHorde:0
+311 melee-relay-probe Player_1 HordeContactTargetHorde 2
 330 melee-relay-probe PlyrCreeps HordeContactTargetHorde 0
 330 horde-contact-member Player_1 HordeContactTargetHorde 1 PlyrCreeps:HordeContactTargetHorde:0
 330 horde-contact-member Player_1 HordeContactTargetHorde 2 PlyrCreeps:HordeContactTargetHorde:0
