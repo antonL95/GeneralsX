@@ -223,7 +223,7 @@
 3 knight-horde-turn
 3 map-script-shroud
 3 non-dirty-transform
-3 outrider-exit
+2 outrider-exit
 3 own-attack-alert
 3 passenger-ejection
 3 pathfind-retail-budgets
