@@ -7384,7 +7384,7 @@ if (g_UT_startTiming) return false;
 				}
 
 				Object *otherObj = TheGameLogic->findObjectByID(unitId);
-				if (!otherObj) {
+				if (!otherObj || isSameHorde(obj, otherObj)) {
 					continue;
 				}
 

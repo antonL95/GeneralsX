@@ -23,7 +23,7 @@ check() {
             BEGIN {
                 x["Pkg33Guard"] = 1255; y["Pkg33Guard"] = 355
                 x["Pkg33Archers"] = 1204; y["Pkg33Archers"] = 415
-                x["Pkg33Knights"] = 1245; y["Pkg33Knights"] = 494
+                x["Pkg33Knights"] = 1255; y["Pkg33Knights"] = 475
             }
             $1 == "TEST" && $2 == "track" && $3 == 246 && ($5 in x) {
                 anchor[$4] = $5
