@@ -772,6 +772,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Map/CastleTemplateStore.cpp
     Source/GameLogic/System/ExperienceLevelStore.cpp
     Source/GameLogic/System/RetailLogicBenchmark.cpp
+    Source/GameLogic/System/RetailStepCrcLog.cpp
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/System/RetailTestCommands.cpp

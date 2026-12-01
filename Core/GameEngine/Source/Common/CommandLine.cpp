@@ -41,6 +41,7 @@
 #include "GameClient/TerrainVisual.h" // for TERRAIN_LOD_MIN definition
 #include "GameClient/GameText.h"
 #include "GameClient/UiTest.h"
+#include "GameLogic/RetailStepCrcLog.h"
 #include "GameNetwork/NetworkDefs.h"
 
 
@@ -413,6 +414,13 @@ Int parseMapName(char *args[], int num)
 		ConvertShortMapPathToLongMapPath(TheWritableGlobalData->m_mapName);
 	}
 	return 1;
+}
+
+Int parseStepCRCLog(char *args[], int num)
+{
+	if (num > 1)
+		RetailStepCrcLog::open(args[1]);
+	return 2;
 }
 
 Int parseHeadless(char *args[], int num)
@@ -1240,6 +1248,7 @@ static CommandLineParam paramsForStartup[] =
 	// TheSuperHackers @feature helmutbuhler 11/04/2025
 	// This runs the game without a window, graphics, input and audio. You can combine this with -replay
 	{ "-headless", parseHeadless },
+	{ "-stepCRCLog", parseStepCRCLog },
 
 	// TheSuperHackers @feature helmutbuhler 13/04/2025
 	// Play back a replay. Pass the filename including .rep afterwards.

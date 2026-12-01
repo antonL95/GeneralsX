@@ -665,6 +665,7 @@ bool WW3DAssetManager::Load_3D_Assets(FileClass& w3dfile, StringClass* resolvedA
 	if (!w3dfile.Open()) {
 		return false;
 	}
+	++Counters.W3DFileLoads;
 
 	ChunkLoadClass cload(&w3dfile, RetailFileLayers::enabled());
 	bool auditPassed = true;
@@ -825,9 +826,10 @@ RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 
 	// Try to find a prototype
 	PrototypeClass * proto = Find_Prototype(name);
+	++Counters.RenderObjCreates;
 
 	if (WW3D_Load_On_Demand && proto == nullptr) {
-		// If we didn't find one, try to load on demand
+		++Counters.RenderObjDemandLoads;
 		AssetStatusClass::Peek_Instance()->Report_Load_On_Demand_RObj(name);
 
 		char filename [MAX_PATH];
@@ -1016,10 +1018,12 @@ HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 
 	const StringClass filename = key + ".w3d";
 	StringClass resolved;
+	++Counters.AnimDemandLoads;
 	Load_3D_Assets(filename.str(), &resolved);
 	BareAnimationNames.insert_or_assign(key.str(), resolved.str());
 	if (resolved.Is_Empty())
 	{
+		++Counters.AnimMissing;
 		fprintf(stderr, "Missing BFME animation '%s' in %s\n", name, filename.str());
 		fflush(stderr);
 		return nullptr;
@@ -1044,6 +1048,7 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 			// if this is NOT a known missing anim
 
 			AssetStatusClass::Peek_Instance()->Report_Load_On_Demand_HAnim(name);
+			++Counters.AnimDemandLoads;
 
 			char filename[ MAX_PATH ];
 			const char *animname = strchr( name, '.');
@@ -1063,7 +1068,8 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 
 			anim = HAnimManager.Get_Anim(name);		// Try again
 			if (anim == nullptr) {
-				HAnimManager.Register_Missing( name );		// This is now a KNOWN missing anim
+				HAnimManager.Register_Missing( name );
+				++Counters.AnimMissing;
 				AssetStatusClass::Peek_Instance()->Report_Missing_HAnim(name);
 			}
 		}
@@ -1194,6 +1200,7 @@ TextureClass * WW3DAssetManager::Get_Texture
 		}
 
 		TextureHash.Insert(tex->Get_Texture_Name(),tex);
+		++Counters.TextureCreates;
 	}
 
 	tex->Add_Ref();
@@ -1258,6 +1265,7 @@ void WW3DAssetManager::Release_Unused_Textures()
 		if (tex->Num_Refs() == 1) {
 			temp_textures[count++]=tex;
 			if (count==256) {
+				Counters.TextureReleases += 256;
 				for (unsigned i=0;i<256;++i) {
 					TextureHash.Remove(temp_textures[i]->Get_Texture_Name());
 					temp_textures[i]->Release_Ref();
@@ -1268,6 +1276,7 @@ void WW3DAssetManager::Release_Unused_Textures()
 			}
 		}
 	}
+	Counters.TextureReleases += count;
 	for (unsigned i=0;i<count;++i) {
 		TextureHash.Remove(temp_textures[i]->Get_Texture_Name());
 		temp_textures[i]->Release_Ref();
@@ -1294,6 +1303,34 @@ void WW3DAssetManager::Release_Texture(TextureClass *tex)
 
 	TextureHash.Remove(tex->Get_Texture_Name());
 	tex->Release_Ref();
+	++Counters.TextureReleases;
+}
+
+void WW3DAssetManager::Write_Cache_Stats(FILE *fp)
+{
+	if (fp == nullptr)
+		return;
+	int textureEntries = 0;
+	unsigned long long textureBytes = 0;
+	HashTemplateIterator<StringClass,TextureClass*> ite(TextureHash);
+	for (ite.First(); !ite.Is_Done(); ite.Next()) {
+		++textureEntries;
+		textureBytes += ite.Peek_Value()->Get_Texture_Memory_Usage();
+	}
+	int animEntries = 0;
+	AssetIterator *anims = Create_HAnim_Iterator();
+	if (anims) {
+		for (anims->First(); !anims->Is_Done(); anims->Next())
+			++animEntries;
+		delete anims;
+	}
+	fprintf(fp, "ASSETCACHE textures=%d texture_bytes=%llu texture_creates=%d texture_releases=%d "
+		"prototypes=%d prototype_adds=%d prototype_removes=%d w3d_file_loads=%d "
+		"render_obj_creates=%d render_obj_demand_loads=%d anims=%d anim_demand_loads=%d anim_missing=%d\n",
+		textureEntries, textureBytes, Counters.TextureCreates, Counters.TextureReleases,
+		Prototypes.Count(), Counters.PrototypeAdds, Counters.PrototypeRemoves, Counters.W3DFileLoads,
+		Counters.RenderObjCreates, Counters.RenderObjDemandLoads, animEntries, Counters.AnimDemandLoads, Counters.AnimMissing);
+	fflush(fp);
 }
 
 void WW3DAssetManager::Log_All_Textures()
@@ -1677,6 +1714,7 @@ void WW3DAssetManager::Add_Prototype(PrototypeClass * newproto)
 	newproto->friend_setNextHash(PrototypeHashTable[hash]);
 	PrototypeHashTable[hash] = newproto;
 	Prototypes.Add(newproto);
+	++Counters.PrototypeAdds;
 }
 
 
@@ -1696,6 +1734,7 @@ void WW3DAssetManager::Remove_Prototype(PrototypeClass *proto)
 {
 	WWASSERT(proto != nullptr);
 	if (proto != nullptr) {
+		++Counters.PrototypeRemoves;
 
 		//
 		// Find the prototype in the hash table.

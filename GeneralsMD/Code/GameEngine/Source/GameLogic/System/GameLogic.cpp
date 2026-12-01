@@ -73,6 +73,7 @@
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/RetailLogicBenchmark.h"
+#include "GameLogic/RetailStepCrcLog.h"
 #include "Common/StatsCollector.h"
 #include "Common/ThingFactory.h"
 #include "Common/Team.h"
@@ -4306,8 +4307,8 @@ void GameLogic::update()
 
 	PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
 
-	// update (execute) scripts
 	{
+		PROFILER_SECTION_NAME("ScriptEngine::update");
 		TheScriptEngine->UPDATE();
 	}
 
@@ -4325,6 +4326,7 @@ void GameLogic::update()
 	// Note - TerrainLogic update needs to happen after ScriptEngine update, but before object updates.  jba.
 	// This way changes in bridges are noted in the script engine before being cleared in TerrainLogic->update
 	{
+		PROFILER_SECTION_NAME("TerrainLogic::update");
 		TheTerrainLogic->UPDATE();
 	}
 
@@ -4361,6 +4363,11 @@ void GameLogic::update()
 
 		DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
 	}
+	if (RetailStepCrcLog::enabled())
+	{
+		PROFILER_SECTION_NAME("StepCRC");
+		RetailStepCrcLog::write(m_frame, (generateForSolo || generateForMP) ? m_CRC : getCRC(CRC_RECALC));
+	}
 
 	// collect stats
 	if(TheStatsCollector)
@@ -4380,8 +4387,8 @@ void GameLogic::update()
 	if (getGameMode() == GAME_SKIRMISH)
 		RetailRingDrop::update(m_frame);
 
-	// process client commands
 	{
+		PROFILER_SECTION_NAME("GameLogic::processCommandList");
 		processCommandList( TheCommandList );
 	}
 
@@ -4421,6 +4428,7 @@ void GameLogic::update()
 #endif
 
 	{
+		PROFILER_SECTION_NAME("GameLogic::sleepyUpdates");
 		const Bool retail = RetailFileLayers::enabled();
 		while (!m_sleepyUpdates.empty())
 		{
@@ -4500,13 +4508,13 @@ void GameLogic::update()
 
 	validateSleepyUpdate();
 
-	// update the Artificial Intelligence system
 	{
+		PROFILER_SECTION_NAME("AI::update");
 		TheAI->UPDATE();
 	}
 
-	// production updates
 	{
+		PROFILER_SECTION_NAME("BuildAssistant::update");
 		TheBuildAssistant->UPDATE();
 	}
 
@@ -4524,13 +4532,17 @@ void GameLogic::update()
 		RetailLogicBenchmark::Scope scope(RetailLogicBenchmark::Subsystem::Weapons);
 		TheWeaponStore->UPDATE();
 	}
-	TheLocomotorStore->UPDATE();
-	m_retailVictorySystem->update(m_frame);
-	TheVictoryConditions->UPDATE();
+	{
+		PROFILER_SECTION_NAME("GameLogic::storesAndVictory");
+		TheLocomotorStore->UPDATE();
+		m_retailVictorySystem->update(m_frame);
+		TheVictoryConditions->UPDATE();
+	}
 	if (RetailSkirmishProbe::enabled() && getGameMode() == GAME_SKIRMISH)
 		RetailSkirmishProbe::update(m_frame);
 
 	{
+		PROFILER_SECTION_NAME("GameLogic::objectStatusLoop");
 		UnsignedInt objectCount = 0;
 		for( Object *obj = m_objList; obj; obj = obj->getNextObject() )
 		{

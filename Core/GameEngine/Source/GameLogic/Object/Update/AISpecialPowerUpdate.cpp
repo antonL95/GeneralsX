@@ -1,4 +1,5 @@
 #include "PreRTS.h"
+#include "Lib/Profile.h"
 
 #include "GameLogic/Module/AISpecialPowerUpdate.h"
 
@@ -997,6 +998,7 @@ AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
 
 UpdateSleepTime AISpecialPowerUpdate::update()
 {
+	PROFILER_SECTION_NAME("AISpecialPowerUpdate::update");
 #if RTS_ZEROHOUR
 	if (!RetailFileLayers::enabled())
 		return UPDATE_SLEEP_FOREVER;

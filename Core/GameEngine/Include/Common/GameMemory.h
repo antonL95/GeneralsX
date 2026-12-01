@@ -312,6 +312,7 @@ private:
 	Int								m_usedBlocksInPool;					///< total number of blocks in use in the pool.
 	Int								m_totalBlocksInPool;				///< total number of blocks in all blobs of this pool (used or not).
 	Int								m_peakUsedBlocksInPool;			///< high-water mark of m_usedBlocksInPool
+	Int								m_growCount;
 	MemoryPoolBlob		*m_firstBlob;								///< head of linked list: first blob for this pool.
 	MemoryPoolBlob		*m_lastBlob;								///< tail of linked list: last blob for this pool. (needed for efficiency)
 	MemoryPoolBlob		*m_firstBlobWithFreeBlocks;	///< first blob in this pool that has at least one unallocated block.
@@ -380,6 +381,8 @@ public:
 
 	/// return the initial allocation count for this pool
 	Int getInitialBlockCount();
+	Int getOverflowBlockCount() { return m_overflowAllocationCount; }
+	Int getGrowCount() { return m_growCount; }
 
 	Int countBlobsInPool();
 
@@ -415,6 +418,9 @@ private:
 	Int												m_usedBlocksInDma;		///< total number of blocks allocated, from subpools and "raw"
 	MemoryPool								*m_pools[MAX_DYNAMICMEMORYALLOCATOR_SUBPOOLS];	///< the subpools
 	MemoryPoolSingleBlock			*m_rawBlocks;					///< linked list of "raw" blocks allocated directly from system
+	Int												m_rawAllocCount;
+	Int												m_rawLiveCount;
+	Int												m_rawPeakLiveCount;
 
 	/// return the best pool for the given allocSize, or null if none are suitable
 	MemoryPool *findPoolForSize(Int allocSize);
@@ -426,6 +432,10 @@ public:
 	DynamicMemoryAllocator *getNextDmaInList();						///< return next dma in linked list
 	void addToList(DynamicMemoryAllocator **pHead);				///< add this dma to the list
 	void removeFromList(DynamicMemoryAllocator **pHead);	///< remove this dma from the list
+	Int getRawAllocCount() { return m_rawAllocCount; }
+	Int getRawLiveCount() { return m_rawLiveCount; }
+	Int getRawPeakLiveCount() { return m_rawPeakLiveCount; }
+	Int getSubPoolCount() { return m_numPools; }
 	#ifdef MEMORYPOOL_DEBUG
 		Int debugCalcRawBlockBytes(Int *numBlocks);												///< calculate the number of bytes in "raw" (non-subpool) blocks
 		void debugMemoryVerifyDma();												///< perform internal consistency check
@@ -555,6 +565,7 @@ public:
 	void reset();
 
 	void memoryPoolUsageReport( const char* filename, FILE *appendToFileInstead = nullptr );
+	void writePoolStats(FILE *fp);
 
 	#ifdef MEMORYPOOL_DEBUG
 

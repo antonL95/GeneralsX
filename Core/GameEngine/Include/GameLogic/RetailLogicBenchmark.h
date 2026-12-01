@@ -3,8 +3,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
 #include "Lib/BaseType.h"
+#include "Lib/Profile.h"
 
 namespace RetailLogicBenchmark
 {
@@ -30,8 +32,11 @@ inline bool active()
 	return g_active;
 }
 
+using ReportWriter = void (*)(std::FILE*);
+
 void start(UnsignedInt frame);
 void report(UnsignedInt frame, UnsignedInt finalCrc);
+void setAssetReportWriter(ReportWriter writer);
 
 void beginLogicFrame();
 void endLogicFrame();
@@ -61,11 +66,27 @@ private:
 	bool m_active;
 };
 
+#if defined(RTS_PROFILE_TRACY)
+inline const tracy::SourceLocationData* zoneLocation(Subsystem subsystem)
+{
+	static constexpr tracy::SourceLocationData locations[] = {
+		{ "Pathfinding", "Pathfinding", __FILE__, __LINE__, 0xFF9800 },
+		{ "AI", "AI", __FILE__, __LINE__, 0x2196F3 },
+		{ "Partition", "Partition", __FILE__, __LINE__, 0x9C27B0 },
+		{ "Weapons", "Weapons", __FILE__, __LINE__, 0xF44336 },
+	};
+	return &locations[static_cast<std::size_t>(subsystem)];
+}
+#endif
+
 class Scope
 {
 public:
 	explicit Scope(Subsystem subsystem)
 		: m_slot(static_cast<std::size_t>(-1))
+#if defined(RTS_PROFILE_TRACY)
+		, m_zone(zoneLocation(subsystem))
+#endif
 	{
 		if (active())
 			m_slot = pushScope(subsystem, std::chrono::steady_clock::now());
@@ -79,6 +100,9 @@ public:
 
 private:
 	std::size_t m_slot;
+#if defined(RTS_PROFILE_TRACY)
+	tracy::ScopedZone m_zone;
+#endif
 };
 
 class ParticleScope

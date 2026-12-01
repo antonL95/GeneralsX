@@ -137,6 +137,7 @@ static void drawFramerateBar();
 
 #include "GameLogic/ScriptEngine.h"		// For TheScriptEngine - jkmcd
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/RetailLogicBenchmark.h"
 #ifdef DUMP_PERF_STATS
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
@@ -405,6 +406,12 @@ Bool W3DDisplay::useVolumeShadows()
 RTS2DScene *W3DDisplay::m_2DScene = nullptr;
 RTS3DInterfaceScene *W3DDisplay::m_3DInterfaceScene = nullptr;
 W3DAssetManager *W3DDisplay::m_assetManager = nullptr;
+
+static void writeAssetCacheStats(FILE *fp)
+{
+	if (W3DDisplay::m_assetManager != nullptr)
+		W3DDisplay::m_assetManager->Write_Cache_Stats(fp);
+}
 
 //=============================================================================
 	// note, can't use the ones from PerfTimer.h 'cuz they are currently
@@ -1055,6 +1062,7 @@ void W3DDisplay::init()
 
 	// create a new asset manager
 	m_assetManager = NEW W3DAssetManager;
+	RetailLogicBenchmark::setAssetReportWriter(&writeAssetCacheStats);
 	m_assetManager->Register_Prototype_Loader(&_ParticleEmitterLoader );
 	m_assetManager->Register_Prototype_Loader(&_AggregateLoader);
 	m_assetManager->Set_WW3D_Load_On_Demand( true );

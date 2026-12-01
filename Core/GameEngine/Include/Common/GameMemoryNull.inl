@@ -67,6 +67,7 @@ class MemoryPoolFactory
 public:
 
 	void memoryPoolUsageReport( const char* filename, FILE *appendToFileInstead = nullptr );
+	void writePoolStats(FILE *) {}
 
 #ifdef MEMORYPOOL_DEBUG
 

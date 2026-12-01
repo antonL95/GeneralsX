@@ -228,6 +228,7 @@ TextureClass *W3DAssetManager::Get_Texture(
 	{
 		tex = NEW_REF(TextureClass, (lower_case_name, nullptr, mip_level_count, texture_format, allow_compression));
 		TextureHash.Insert(tex->Get_Texture_Name(),tex);
+		++Counters.TextureCreates;
 //		if (TheGlobalData->m_preloadAssets)
 //		{
 //			extern std::vector<std::string>	preloadTextureNamesGlobalHack;

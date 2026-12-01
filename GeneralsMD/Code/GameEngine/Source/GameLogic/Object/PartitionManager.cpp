@@ -48,6 +48,7 @@
 //         Includes
 //-----------------------------------------------------------------------------
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Lib/Profile.h"
 
 #include <algorithm>
 #include "Common/RetailSaveBlocks.h"
@@ -2868,6 +2869,7 @@ void PartitionManager::shutdown()
 //DECLARE_PERF_TIMER(PartitionManager_update)
 void PartitionManager::update()
 {
+	PROFILER_SECTION_NAME("PartitionManager::update");
 	const Bool restoring = RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame();
 	if (!restoring && !m_loadedCollisionChecks.empty())
 	{
@@ -2912,23 +2914,31 @@ void PartitionManager::update()
 
 			if (updateEm)
 			{
+				PROFILER_SECTION_NAME("Partition::updateCellsTouched");
 				dirty->friend_updateCellsTouched();
 			}
 
 			if (!restoring && collideEm && !dirty->getObject()->isKindOf(KINDOF_IMMOBILE))
 			{
+				PROFILER_SECTION_NAME("Partition::addPossibleCollisions");
 				dirty->addPossibleCollisions(&ctList);
 			}
 		}
 
-		ctList.processContactList();
+		{
+			PROFILER_SECTION_NAME("Partition::processContactList");
+			ctList.processContactList();
+		}
 #ifdef INTENSE_DEBUG
 		DEBUG_ASSERTLOG(cc==0,("updated partition info for %d objects",cc));
 #endif
 		TheContactList = nullptr;
 
 		if (!restoring)
+		{
+			PROFILER_SECTION_NAME("Partition::undoShroudRevealQueue");
 			processPendingUndoShroudRevealQueue();
+		}
 	}
 
 #if defined(RTS_DEBUG)

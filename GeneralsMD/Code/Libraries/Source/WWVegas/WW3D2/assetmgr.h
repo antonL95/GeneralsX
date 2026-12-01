@@ -263,6 +263,21 @@ public:
 
 	static void Log_Texture_Statistics();
 
+	struct CacheCounters
+	{
+		int W3DFileLoads = 0;
+		int PrototypeAdds = 0;
+		int PrototypeRemoves = 0;
+		int RenderObjCreates = 0;
+		int RenderObjDemandLoads = 0;
+		int AnimDemandLoads = 0;
+		int AnimMissing = 0;
+		int TextureCreates = 0;
+		int TextureReleases = 0;
+	};
+	CacheCounters Counters;
+	void Write_Cache_Stats(FILE *fp);
+
 	virtual TextureClass *			Get_Texture
 	(
 		const char * filename,

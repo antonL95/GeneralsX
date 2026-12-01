@@ -7,9 +7,17 @@
 #include <cstdlib>
 #include <vector>
 
+#include <cstring>
+
 #ifndef _WIN32
 #include <sys/resource.h>
 #endif
+
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#endif
+
+#include "Common/GameMemory.h"
 
 namespace RetailLogicBenchmark
 {
@@ -20,6 +28,8 @@ struct FrameSample
 	std::uint64_t totalNs = 0;
 	std::array<std::uint64_t, static_cast<std::size_t>(Subsystem::Count)> subsystemNs = {};
 	std::uint64_t particlesNs = 0;
+	UnsignedInt frame = 0;
+	std::uint64_t rssKb = 0;
 };
 
 struct ScopeEntry
@@ -44,6 +54,9 @@ struct State
 	std::vector<FrameSample> samples;
 	UnsignedInt peakObjects = 0;
 	UnsignedInt peakParticles = 0;
+	UnsignedInt startFrame = 0;
+	std::uint64_t startRssKb = 0;
+	ReportWriter assetWriter = nullptr;
 };
 
 State& state()
@@ -66,6 +79,41 @@ double processCpuMs()
 	}
 #endif
 	return 0.0;
+}
+
+struct MemorySample
+{
+	std::uint64_t rssKb = 0;
+	std::uint64_t peakKb = 0;
+};
+
+MemorySample readMemory()
+{
+	MemorySample sample;
+#if defined(__linux__)
+	std::FILE* fp = std::fopen("/proc/self/status", "r");
+	if (fp == nullptr)
+		return sample;
+	char line[256];
+	while (std::fgets(line, sizeof(line), fp) != nullptr)
+	{
+		unsigned long long value = 0;
+		if (std::strncmp(line, "VmRSS:", 6) == 0 && std::sscanf(line + 6, "%llu", &value) == 1)
+			sample.rssKb = value;
+		else if (std::strncmp(line, "VmHWM:", 6) == 0 && std::sscanf(line + 6, "%llu", &value) == 1)
+			sample.peakKb = value;
+	}
+	std::fclose(fp);
+#elif defined(__APPLE__)
+	task_vm_info_data_t info = {};
+	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+	if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS)
+	{
+		sample.rssKb = info.phys_footprint / 1024;
+		sample.peakKb = info.ledger_phys_footprint_peak / 1024;
+	}
+#endif
+	return sample;
 }
 
 bool readEnvFlag()
@@ -91,6 +139,8 @@ void start(UnsignedInt frame)
 	s.samples.reserve(4096);
 	s.peakObjects = 0;
 	s.peakParticles = 0;
+	s.startFrame = frame;
+	s.startRssKb = readMemory().rssKb;
 	s.runStart = std::chrono::steady_clock::now();
 	s.cpuStartMs = processCpuMs();
 	g_active = true;
@@ -117,6 +167,8 @@ void endLogicFrame()
 	const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
 		std::chrono::steady_clock::now() - s.frameStart).count();
 	s.current.totalNs = elapsed > 0 ? static_cast<std::uint64_t>(elapsed) : 0;
+	s.current.frame = s.startFrame + static_cast<UnsignedInt>(s.samples.size());
+	s.current.rssKb = readMemory().rssKb;
 	s.samples.push_back(s.current);
 	s.inFrame = false;
 	s.stackDepth = 0;
@@ -165,6 +217,11 @@ void recordParticleNs(std::uint64_t ns)
 		s.current.particlesNs += ns;
 	else
 		s.pendingParticlesNs += ns;
+}
+
+void setAssetReportWriter(ReportWriter writer)
+{
+	state().assetWriter = writer;
 }
 
 void report(UnsignedInt frame, UnsignedInt finalCrc)
@@ -251,6 +308,49 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 		cpuMs,
 		wallMs,
 		finalCrc);
+
+	std::uint64_t rssMaxKb = 0;
+	std::uint64_t steadySum = 0;
+	std::size_t steadyCount = 0;
+	const std::size_t steadyFrom = count > 100 ? count - 100 : 0;
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		const FrameSample& sample = s.samples[i];
+		rssMaxKb = std::max(rssMaxKb, sample.rssKb);
+		if (i >= steadyFrom)
+		{
+			steadySum += sample.rssKb;
+			++steadyCount;
+		}
+	}
+	const MemorySample endMemory = readMemory();
+	std::fprintf(
+		stderr,
+		"BENCH_MEMORY start_rss_kb=%llu steady_rss_kb=%llu max_step_rss_kb=%llu end_rss_kb=%llu peak_rss_kb=%llu\n",
+		static_cast<unsigned long long>(s.startRssKb),
+		static_cast<unsigned long long>(steadyCount > 0 ? steadySum / steadyCount : 0),
+		static_cast<unsigned long long>(rssMaxKb),
+		static_cast<unsigned long long>(endMemory.rssKb),
+		static_cast<unsigned long long>(endMemory.peakKb));
+
+	for (const FrameSample& sample : s.samples)
+	{
+		std::fprintf(
+			stderr,
+			"BENCH_STEP frame=%u logic_us=%.1f pathfinding_us=%.1f ai_us=%.1f partition_us=%.1f weapons_us=%.1f rss_kb=%llu\n",
+			sample.frame,
+			static_cast<double>(sample.totalNs) / 1000.0,
+			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Pathfinding)]) / 1000.0,
+			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::AI)]) / 1000.0,
+			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Partition)]) / 1000.0,
+			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Weapons)]) / 1000.0,
+			static_cast<unsigned long long>(sample.rssKb));
+	}
+
+	if (TheMemoryPoolFactory != nullptr)
+		TheMemoryPoolFactory->writePoolStats(stderr);
+	if (s.assetWriter != nullptr)
+		s.assetWriter(stderr);
 	std::fflush(stderr);
 }
 }

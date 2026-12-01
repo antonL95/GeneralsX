@@ -1528,6 +1528,7 @@ MemoryPool::MemoryPool() :
 	m_usedBlocksInPool(0),
 	m_totalBlocksInPool(0),
 	m_peakUsedBlocksInPool(0),
+	m_growCount(0),
 	m_firstBlob(nullptr),
 	m_lastBlob(nullptr),
 	m_firstBlobWithFreeBlocks(nullptr)
@@ -1549,6 +1550,7 @@ void MemoryPool::init(MemoryPoolFactory *factory, const char *poolName, Int allo
 	m_usedBlocksInPool = 0;
 	m_totalBlocksInPool = 0;
 	m_peakUsedBlocksInPool = 0;
+	m_growCount = 0;
 	m_firstBlob = nullptr;
 	m_lastBlob = nullptr;
 	m_firstBlobWithFreeBlocks = nullptr;
@@ -1679,7 +1681,8 @@ void* MemoryPool::allocateBlockDoNotZeroImplementation(DECLARE_LITERALSTRING_ARG
 		}
 		else
 		{
-			createBlob(m_overflowAllocationCount); // throws on failure
+			createBlob(m_overflowAllocationCount);
+			++m_growCount;
 		}
 	}
 
@@ -2029,7 +2032,10 @@ DynamicMemoryAllocator::DynamicMemoryAllocator() :
 	m_nextDmaInFactory(nullptr),
 	m_numPools(0),
 	m_usedBlocksInDma(0),
-	m_rawBlocks(nullptr)
+	m_rawBlocks(nullptr),
+	m_rawAllocCount(0),
+	m_rawLiveCount(0),
+	m_rawPeakLiveCount(0)
 {
 	for (Int i = 0; i < MAX_DYNAMICMEMORYALLOCATOR_SUBPOOLS; i++)
 		m_pools[i] = nullptr;
@@ -2218,6 +2224,9 @@ void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes 
 	{
 		// too big for our pools -- just go right to the metal.
 		MemoryPoolSingleBlock *block = MemoryPoolSingleBlock::rawAllocateSingleBlock(&m_rawBlocks, numBytes, m_factory PASS_LITERALSTRING_ARG2);
+		++m_rawAllocCount;
+		if (++m_rawLiveCount > m_rawPeakLiveCount)
+			m_rawPeakLiveCount = m_rawLiveCount;
 
 #ifdef MEMORYPOOL_CHECKPOINTING
 		BlockCheckpointInfo *bi = debugAddCheckpointInfo(block->debugGetLiteralTagString(), m_factory->getCurCheckpoint(), numBytes);
@@ -2363,6 +2372,7 @@ void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 #endif
 
 		block->removeBlockFromList(&m_rawBlocks);
+		--m_rawLiveCount;
 
 		::sysFree((void *)block);
 
@@ -2987,6 +2997,27 @@ void MemoryPoolFactory::debugResetCheckpoints()
 #endif
 
 //-----------------------------------------------------------------------------
+void MemoryPoolFactory::writePoolStats(FILE *fp)
+{
+	if (fp == nullptr)
+		return;
+	for (MemoryPool *pool = m_firstPoolInFactory; pool; pool = pool->getNextPoolInList())
+	{
+		const Int size = pool->getAllocationSize();
+		fprintf(fp, "MEMPOOL name=%s block=%d initial=%d overflow=%d total=%d used=%d peak=%d grows=%d peak_bytes=%lld\n",
+			pool->getPoolName(), size, pool->getInitialBlockCount(), pool->getOverflowBlockCount(),
+			pool->getTotalBlockCount(), pool->getUsedBlockCount(), pool->getPeakBlockCount(), pool->getGrowCount(),
+			static_cast<long long>(pool->getPeakBlockCount()) * size);
+	}
+	Int dmaIndex = 0;
+	for (DynamicMemoryAllocator *dma = m_firstDmaInFactory; dma; dma = dma->getNextDmaInList(), ++dmaIndex)
+	{
+		fprintf(fp, "MEMDMA index=%d subpools=%d raw_allocs=%d raw_live=%d raw_peak_live=%d\n",
+			dmaIndex, dma->getSubPoolCount(), dma->getRawAllocCount(), dma->getRawLiveCount(), dma->getRawPeakLiveCount());
+	}
+	fflush(fp);
+}
+
 void MemoryPoolFactory::memoryPoolUsageReport( const char* filename, FILE *appendToFileInstead )
 {
 #ifdef MEMORYPOOL_DEBUG
