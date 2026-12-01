@@ -88,7 +88,7 @@
 4 eagle-attack
 4 creep-enter
 4 pkg67-ai-powers
-4 maggot-dogs
+1 maggot-dogs
 4 determinism-pkg49
 4 troll-spin-death
 4 dominate-revert
