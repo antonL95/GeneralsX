@@ -285,3 +285,4 @@
 2 weapon-mode-persist
 1 probe-world-cavalry
 3 tree-grab-approach
+1 swoop-probe

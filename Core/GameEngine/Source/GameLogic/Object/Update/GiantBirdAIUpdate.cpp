@@ -550,7 +550,8 @@ Coord3D GiantBirdAIUpdate::findContact(const Object& victim) const
 		aim.z > TheTerrainLogic->getGroundHeight(aim.x, aim.y))
 		return aim;
 
-	Coord3D contact = *victim.getPosition();
+	Coord3D contact;
+	victim.getGeometryInfo().getCenterPosition(*victim.getPosition(), contact);
 	contact.z += getCurLocomotor()->getPreferredAttackHeight();
 	Real bestDistance = std::numeric_limits<Real>::max();
 	const Coord3D& bird = *getObject()->getPosition();
