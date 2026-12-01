@@ -10,23 +10,16 @@
 60 particle-systems Player_1 - 0 AngForgeWorksFireV2
 60 particle-systems Player_1 - 0 AngForgeWorksFireV3
 61 create Player_1 AngmarForgeWorks 0 2400,1150,0
-62 objupgrade Player_1 AngmarForgeWorks 1 Upgrade_AngmarForgeWorksLevel2
+62 create Player_1 AngmarForgeWorks 0 2400,1300,0
+63 objupgrade Player_1 AngmarForgeWorks 2 Upgrade_AngmarForgeWorksLevel2
 65 objupgrade Player_1 AngmarForgeWorks 1 Upgrade_AngmarForgeWorksLevel3
+68 objupgrade Player_1 AngmarForgeWorks 2 Upgrade_AngmarForgeWorksLevel3
 100 particle-systems Player_1 - 0 AngForgeWorksFireV2
 100 particle-systems Player_1 - 0 AngForgeWorksFireV3
 110 stealth-conceal Player_1 IsengardWormTongue 0 90
 170 stealth-look Player_1 IsengardWormTongue 0
 170 particle-systems Player_1 - 0 Predator
 170 particle-systems Player_1 - 0 Predator02
-175 move Player_1 IsengardWormTongue 0 - 2700 1010
-174 stealth-look Player_1 IsengardWormTongue 0
-174 particle-systems Player_1 - 0 Predator
-176 stealth-look Player_1 IsengardWormTongue 0
-176 particle-systems Player_1 - 0 Predator
-178 stealth-look Player_1 IsengardWormTongue 0
-178 particle-systems Player_1 - 0 Predator
-180 stealth-look Player_1 IsengardWormTongue 0
-180 particle-systems Player_1 - 0 Predator
 260 stealth-look Player_1 IsengardWormTongue 0
 260 particle-systems Player_1 - 0 Predator
 260 particle-systems Player_1 - 0 Predator02
