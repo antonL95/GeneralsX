@@ -100,11 +100,12 @@ const Object* hordeOf(const Object* object)
 	return container && container->isKindOf(KINDOF_HORDE) ? container : nullptr;
 }
 
-Bool hasMeleeAttackingMember(const HordeContain& contain)
+Bool hasAttackStateMember(const HordeContain& contain)
 {
 	const auto& members = *contain.getContainedItemsList();
 	return std::any_of(members.begin(), members.end(), [](const Object* member) {
-		return member->getAI() && member->testStatus(OBJECT_STATUS_IS_MELEE_ATTACKING);
+		const AIUpdateInterface* ai = member->getAI();
+		return ai && (ai->getCurrentStateID() == AI_ATTACK_OBJECT || ai->getCurrentStateID() == AI_FORCE_ATTACK_OBJECT);
 	});
 }
 
@@ -225,7 +226,7 @@ Bool HordeAIUpdate::relaysContact(const Object* member, Object* other, const Obj
 	if (!otherContain || !otherAI || otherAI->getModuleNameKey() != NAMEKEY("HordeAIUpdate") ||
 		member->getRelationship(otherHorde) != ENEMIES)
 		return FALSE;
-	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContactWith(memberTarget) && hasMeleeAttackingMember(*otherContain);
+	return static_cast<const HordeAIUpdate*>(otherAI)->hasRecentContactWith(memberTarget) && hasAttackStateMember(*otherContain);
 }
 
 Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
