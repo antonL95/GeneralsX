@@ -189,7 +189,7 @@
 2 conditional-unlock
 2 drag-arrival-facing
 2 fast-turn-default
-2 horde-choke
+1 horde-choke
 2 map-ini-reset
 2 map-script-cleanup
 2 map-script-counters
