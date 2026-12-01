@@ -19,6 +19,12 @@
 170 particle-systems Player_1 - 0 Predator
 170 particle-systems Player_1 - 0 Predator02
 175 move Player_1 IsengardWormTongue 0 - 2700 1010
+174 stealth-look Player_1 IsengardWormTongue 0
+174 particle-systems Player_1 - 0 Predator
+176 stealth-look Player_1 IsengardWormTongue 0
+176 particle-systems Player_1 - 0 Predator
+178 stealth-look Player_1 IsengardWormTongue 0
+178 particle-systems Player_1 - 0 Predator
 180 stealth-look Player_1 IsengardWormTongue 0
 180 particle-systems Player_1 - 0 Predator
 260 stealth-look Player_1 IsengardWormTongue 0
