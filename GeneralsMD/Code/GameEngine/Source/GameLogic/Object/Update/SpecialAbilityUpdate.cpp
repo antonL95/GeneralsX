@@ -958,6 +958,15 @@ void SpecialAbilityUpdate::applyCustomAnimation()
       RotwkDuration::engineFrames(RotwkDuration::retailFrames(animation.m_duration), LOGICFRAMES_PER_SECOND));
 }
 
+static Real approachDistanceSquaredToPosition(const Object* self, const Coord3D* position, const SpecialPowerTemplate* power)
+{
+	constexpr Real grabPositionSlackSquared = 400.0f;
+	const Real distanceSquared = ThePartitionManager->getDistanceSquared(self, position, FROM_BOUNDINGSPHERE_2D);
+	if (power && power->getSpecialPowerType() == SPECIAL_GRAB_PASSENGER)
+		return distanceSquared - grabPositionSlackSquared;
+	return distanceSquared;
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool SpecialAbilityUpdate::isWithinStartAbilityRange() const
 {
@@ -988,7 +997,7 @@ Bool SpecialAbilityUpdate::isWithinStartAbilityRange() const
   }
   else if( hasAbilityTargetPos() )
   {
-    fDistSquared = ThePartitionManager->getDistanceSquared( self, &m_targetPos, FROM_BOUNDINGSPHERE_2D );
+    fDistSquared = approachDistanceSquaredToPosition( self, &m_targetPos, data->m_specialPowerTemplate );
   }
   else
   {
@@ -1065,7 +1074,7 @@ Bool SpecialAbilityUpdate::isWithinAbilityAbortRange() const
   }
   else if( hasAbilityTargetPos() )
   {
-    fDistSquared = ThePartitionManager->getDistanceSquared( self, &m_targetPos, FROM_BOUNDINGSPHERE_2D );
+    fDistSquared = approachDistanceSquaredToPosition( self, &m_targetPos, data->m_specialPowerTemplate );
   }
   else
   {
