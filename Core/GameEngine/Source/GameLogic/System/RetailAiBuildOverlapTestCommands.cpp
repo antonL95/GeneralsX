@@ -9,6 +9,7 @@
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/FoundationAIUpdate.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -18,7 +19,7 @@ namespace
 Bool countsAsStructure(const Object* object)
 {
 	return object->isKindOf(KINDOF_STRUCTURE) && !object->isKindOf(KINDOF_INERT) && !object->isKindOf(KINDOF_NO_COLLIDE) &&
-		!object->isEffectivelyDead() && !object->isDestroyed();
+		!object->isEffectivelyDead() && !object->isDestroyed() && !FoundationAIUpdate::findPlotFor(*object);
 }
 
 Bool sharesCenter(const Object* a, const Object* b)

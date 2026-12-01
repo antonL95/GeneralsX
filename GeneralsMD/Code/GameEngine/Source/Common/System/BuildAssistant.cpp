@@ -740,7 +740,7 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 					searchRadius = 2.0f * castleRadius;
 					break;
 				}
-			nearby = ThePartitionManager->iterateObjectsInRange(worldPos, searchRadius, FROM_CENTER_2D, nullptr, ITER_SORTED_BY_ID);
+			nearby = ThePartitionManager->iterateObjectsInRange(worldPos, searchRadius, FROM_BOUNDINGSPHERE_3D, nullptr, ITER_SORTED_BY_ID);
 		}
 		MemoryPoolObjectHolder nearbyHolder(nearby);
 		for (Object* obstacle = nearby ? nearby->first() : TheGameLogic->getFirstObject(); obstacle;
