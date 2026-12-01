@@ -249,7 +249,7 @@ Cflags: -I${SDL3_SOURCE_DIR}/include
       add_dependencies(dxvk_linux_arm64_build SDL3-shared)
     endif()
 
-    foreach(game IN ITEMS g_generals z_generals)
+    foreach(game IN ITEMS z_generals)
       if(TARGET ${game})
         set(game_dir "$<TARGET_FILE_DIR:${game}>")
         add_custom_target(${game}_dxvk

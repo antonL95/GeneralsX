@@ -41,7 +41,7 @@ project(genzh LANGUAGES C CXX)
 # Linux port: Make CompatLib headers globally accessible so Core libraries (WWLib, WWMath, etc.)
 # can access platform compatibility types when building for non-Windows platforms
 if(UNIX)
-    include_directories(${CMAKE_SOURCE_DIR}/Generals/Code/CompatLib/Include)
+    include_directories(${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include)
 endif()
 
 # Compiler cache (ccache) – must be included before compilers.cmake so the
@@ -142,14 +142,6 @@ add_subdirectory(resources)
 
 add_subdirectory(Core)
 
-# GeneralsX @bugfix GitHubCopilot 14/04/2026 CompatLib must be configured on UNIX even when
-# only Generals (not ZH) is built. It sets up d3d8lib INTERFACE includes for DXVK headers
-# (windows_base.h) that core_wwcommon depends on transitively. When ZH is built,
-# GeneralsMD/Code/CMakeLists.txt already includes CompatLib via add_subdirectory.
-if(UNIX AND NOT RTS_BUILD_ZEROHOUR)
-    add_subdirectory(GeneralsMD/Code/CompatLib)
-endif()
-
 # SagePatch (casual QoL extras: screenshot, cursor lock, brightness, etc.)
 # Must be added before the game targets so sage_patch target exists when we
 # declare the dependency below.
@@ -162,13 +154,6 @@ if(RTS_BUILD_ZEROHOUR)
     add_subdirectory(GeneralsMD)
     if(TARGET sage_patch)
         add_dependencies(z_generals sage_patch)
-    endif()
-endif()
-
-if(RTS_BUILD_GENERALS)
-    add_subdirectory(Generals)
-    if(TARGET sage_patch)
-        add_dependencies(g_generals sage_patch)
     endif()
 endif()
 
