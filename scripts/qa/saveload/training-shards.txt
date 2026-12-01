@@ -292,3 +292,4 @@
 3 probe-horde-spearwall
 1 cavalry-attack-move
 1 power-timing-rain
+1 power-timing-castdown
