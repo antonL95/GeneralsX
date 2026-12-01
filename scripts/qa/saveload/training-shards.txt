@@ -294,4 +294,4 @@
 1 power-timing-rain
 1 power-timing-castdown
 1 ini-duplicate-blocks
-5 anticategory-sides
+1 anticategory-sides
