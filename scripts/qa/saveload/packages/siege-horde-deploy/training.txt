@@ -1,5 +1,5 @@
 200 create PlyrCivilian SiegeHordeDeployWall 0 750,2600,0
-200 create Player_1 SiegeHordeDeployBundle 0 620,2520,60
+200 create Player_1 SiegeHordeDeployBundle 0 609.4,2501.6,60
 216 horde-climb-probe Player_1 SiegeHordeDeployBundle 0 -
 220 power Player_1 SiegeHordeDeployBundle 0 SpecialAbilitySiegeDeploy
 221 aim Player_1 SiegeHordeDeployBundle 0 PlyrCivilian:SiegeHordeDeployWall:0
