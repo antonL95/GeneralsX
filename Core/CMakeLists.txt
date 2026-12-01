@@ -45,5 +45,3 @@ add_subdirectory(GameEngine)
 
 # Platform specific GameEngine code
 add_subdirectory(GameEngineDevice)
-
-add_subdirectory(Tools)
