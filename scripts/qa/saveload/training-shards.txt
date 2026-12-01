@@ -287,7 +287,7 @@
 3 tree-grab-approach
 1 swoop-probe
 1 probe-horde-turns
-1 probe-horde-reversal
+5 probe-horde-reversal
 3 probe-horde-infantry
 3 probe-horde-spearwall
 1 cavalry-attack-move
