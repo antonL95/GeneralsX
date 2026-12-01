@@ -119,7 +119,7 @@ END {
         rankSize[1], rankSize[2], anchorYaw[last], anchorMoving[last], rankHigh[1] - rankLow[1], rankHigh[2] - rankLow[2],
         slotError[last], bannerCenterOffset, bannerAhead
     require(!anchorMoving[last] && headingError(anchorYaw[last], -pi/2) <= anchorTurnStep &&
-        distance(anchorX[last] - 3455, anchorY[last] - 1955) <= pathCell, "Anchor did not finish the commanded quarter turn")
+        distance(anchorX[last] - 3455, anchorY[last] - 1555) <= pathCell, "Anchor did not finish the commanded quarter turn")
     require(rankSize[1] == 5 && rankSize[2] == 5 && slotError[last] <= riderCloseEnough &&
         abs(bannerCenterOffset) <= bannerCenterTolerance && bannerAhead > 0,
         "Horde did not settle in two ranks of five with its carrier centered ahead")
