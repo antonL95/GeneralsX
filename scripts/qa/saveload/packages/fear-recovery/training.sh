@@ -77,6 +77,8 @@ check() {
     held 300 Idle:0 'state=1 temp=999999 .* goalx=1060\.000 goaly=1880\.000 afraid=0 moving=1' || return 1
     held 250 Doomed:0 'state=0 temp=41 .* afraid=1' || return 1
     held 251 Doomed:0 'state=13 temp=999999 fear=0 .* afraid=0' || return 1
+    held 250 Shaken:0 'state=1 temp=41 .* afraid=1 moving=0' || return 1
+    held 330 Shaken:0 'state=1 temp=999999 .* goalx=700\.000 goaly=1890\.000 afraid=0 moving=1' || return 1
     if covers 248; then
         expect 'TEST fear lock frame=248 unit=FearRecoveryIdle:0 held=1 before=41 after=41 afraid=1' || return 1
     fi

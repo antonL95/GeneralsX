@@ -35,3 +35,8 @@
 262 fear-recovery-state Player_1 FearRecoveryHorde 0
 276 fear-lock-probe Player_1 FearRecoveryCower 0
 330 fear-recovery-state Player_1 FearRecoveryUnit 2
+223 create Player_1 FearRecoveryShaken 0 540,1890,0
+226 move Player_1 FearRecoveryShaken 0 - 700 1890
+232 create PlyrCreeps FearRecoveryDread 0 560,1890,0
+250 fear-recovery-state Player_1 FearRecoveryShaken 0
+330 fear-recovery-state Player_1 FearRecoveryShaken 0
