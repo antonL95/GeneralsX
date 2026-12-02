@@ -262,7 +262,7 @@ void CitadelSlaughterHordeContain::addToContain(Object* passenger)
 			self->giveUpgrade(upgrade);
 	}
 	if (data->m_ringFX)
-		FXList::doFXObj(data->m_ringFX, self);
+		TheGameLogic->playFXObj(data->m_ringFX, self);
 }
 
 void CitadelSlaughterHordeContain::crc(Xfer* xfer)
@@ -414,7 +414,7 @@ UpdateSleepTime AttachUpdate::update()
 		if (data->m_attachFX)
 		{
 			const ScopedVisualRandom random(TRUE);
-			FXList::doFXObj(data->m_attachFX, self, parent);
+			TheGameLogic->playFXObj(data->m_attachFX, self, parent);
 		}
 		const Player* owner = parent->getControllingPlayer();
 		RetailEva::queue(owner, data->m_parentOwnerAttachmentEva, parent->getPosition(), ping);

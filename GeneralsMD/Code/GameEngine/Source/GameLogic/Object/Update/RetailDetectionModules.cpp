@@ -328,7 +328,7 @@ UpdateSleepTime InvisibilityUpdate::update()
 		if (concealed != m_wasConcealed)
 		{
 			if (const auto* fx = concealed ? data->m_nugget.m_enterFX : data->m_nugget.m_exitFX)
-				FXList::doFXObj(fx, self);
+				TheGameLogic->playFXObj(fx, self);
 			if (!concealed && (data->m_nugget.m_options & RetailInvisibilityNugget::UNTOGGLE_HIDDEN_WHEN_LEAVING_STEALTH) &&
 				!data->m_startsActive)
 				deactivate();

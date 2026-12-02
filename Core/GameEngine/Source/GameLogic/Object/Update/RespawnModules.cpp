@@ -174,7 +174,7 @@ UpdateSleepTime RespawnUpdate::update()
 	}
 
 	m_spawnHandled = TRUE;
-	FXList::doFXPos(spawnFX(), obj->getPosition(), nullptr, 0.0f, nullptr, 0.0f, obj);
+	TheGameLogic->playFXPos(spawnFX(), obj->getPosition(), nullptr, 0.0f, nullptr, 0.0f, obj);
 	const Int condition = m_revived ? data->m_respawnAnim : data->m_initialSpawnAnim;
 	const UnsignedInt frames = m_revived ? data->m_respawnAnimationTime : data->m_initialSpawnAnimationTime;
 	if (condition < 0 || frames == 0)
@@ -187,7 +187,7 @@ UpdateSleepTime RespawnUpdate::update()
 void RespawnUpdate::onDie(const DamageInfo *)
 {
 	const Object* source = getObject();
-	FXList::doFXPos(getRespawnUpdateModuleData()->m_deathFX, source->getPosition(), nullptr, 0.0f,
+	TheGameLogic->playFXPos(getRespawnUpdateModuleData()->m_deathFX, source->getPosition(), nullptr, 0.0f,
 		nullptr, 0.0f, RetailFileLayers::enabled() ? source : nullptr);
 }
 

@@ -47,6 +47,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 
@@ -375,15 +376,11 @@ void AutoHealBehavior::pulseHealObject( Object *obj, Bool contained )
 		obj->attemptHealingFromSoleBenefactor(amount, getObject(), data->m_healingDelay);
 
 	if (data->m_unitHealPulseFX && (!contained || !obj->getEnclosingContainedBy()))
-		FXList::doFXObj(data->m_unitHealPulseFX, obj);
+		TheGameLogic->playFXObj(data->m_unitHealPulseFX, obj);
 
 	if( data->m_unitHealPulseParticleSystemTmpl )
 	{
-		ParticleSystem *system = TheParticleSystemManager->createParticleSystem( data->m_unitHealPulseParticleSystemTmpl );
-		if( system )
-		{
-			system->setPosition( obj->getPosition() );
-		}
+		TheGameLogic->playParticles(ParticleSpawn(data->m_unitHealPulseParticleSystemTmpl).at(*obj->getPosition()));
 	}
 
 	m_soonestHealFrame = TheGameLogic->getFrame() + data->m_healingDelay;// In case onDamage tries to wake us up early

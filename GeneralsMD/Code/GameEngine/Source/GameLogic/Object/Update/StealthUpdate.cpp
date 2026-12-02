@@ -717,7 +717,7 @@ void StealthUpdate::setRingWorn(Bool worn)
 	}
 	const auto* fx = worn ? data->m_ringOnFX : data->m_ringOffFX;
 	if (fx)
-		FXList::doFXObj(fx, self);
+		TheGameLogic->playFXObj(fx, self);
 	if (std::getenv("GENERALSX_TEST_COMMANDS"))
 	{
 		std::fprintf(stderr, "TEST ring-fx frame=%u object=%s kind=%s fired=%d\n",
@@ -1272,7 +1272,7 @@ void StealthUpdate::changeVisualDisguise()
 		sound.setObjectID( self->getID() );
 		TheGameLogic->playSound(sound);
 
-		FXList::doFXPos( data->m_disguiseFX, self->getPosition() );
+		TheGameLogic->playFXPos( data->m_disguiseFX, self->getPosition() );
 
 		m_disguised = true;
 		self->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DISGUISED ) );
@@ -1343,7 +1343,7 @@ void StealthUpdate::changeVisualDisguise()
 		sound.setObjectID( self->getID() );
 		TheGameLogic->playSound(sound);
 
-		FXList::doFXPos( data->m_disguiseRevealFX, self->getPosition() );
+		TheGameLogic->playFXPos( data->m_disguiseRevealFX, self->getPosition() );
 		m_disguised = false;
 		self->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DISGUISED ) );
 		self->clearModelConditionState( MODELCONDITION_DISGUISED );

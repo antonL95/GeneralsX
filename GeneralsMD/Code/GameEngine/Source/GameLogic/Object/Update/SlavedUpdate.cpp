@@ -41,6 +41,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -802,28 +803,17 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 					const ParticleSystemTemplate *tmp = TheParticleSystemManager->findTemplate( data->m_weldingSysName );
 					if( tmp )
 					{
-						ParticleSystem *weldingSys = TheParticleSystemManager->createParticleSystem(tmp);
-						if( weldingSys )
-						{
-							Coord3D pos;
-							//Get the bone position
-							if( obj->getPristineBonePositions( data->m_weldingFXBone.str(), 0, &pos, nullptr, 1 ) )
-							{
-								pos.add( *obj->getPosition() );
-							}
-							else
-							{
-								pos.set( *obj->getPosition() );
-							}
+						Coord3D pos;
+						if( obj->getPristineBonePositions( data->m_weldingFXBone.str(), 0, &pos, nullptr, 1 ) )
+							pos.add( *obj->getPosition() );
+						else
+							pos.set( *obj->getPosition() );
+						const Real time = (Real)(m_framesToWait * static_cast<float>(LOGICFRAMES_PER_SECOND));
+						TheGameLogic->playParticles(ParticleSpawn(tmp).at(pos).withLifetime(time, time));
 
-							weldingSys->setPosition( &pos );
-							Real time = (Real)(m_framesToWait * static_cast<float>(LOGICFRAMES_PER_SECOND));
-							weldingSys->setLifetimeRange( time, time );
-
-							AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_repairSparks;
-							soundToPlay.setPosition( &pos );
-							TheGameLogic->playSound(soundToPlay);
-						}
+						AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_repairSparks;
+						soundToPlay.setPosition( &pos );
+						TheGameLogic->playSound(soundToPlay);
 					}
 				}
 

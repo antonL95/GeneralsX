@@ -1955,7 +1955,7 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 		member->setPosition(&position);
 		member->setOrientation(horde->getOrientation());
 		if (TheFXListStore && banner.m_unitSpawnFX.isNotEmpty())
-			FXList::doFXObj(TheFXListStore->findFXList(banner.m_unitSpawnFX.str()), member);
+			TheGameLogic->playFXObj(TheFXListStore->findFXList(banner.m_unitSpawnFX.str()), member);
 		return member;
 	}
 	return nullptr;
@@ -3400,11 +3400,11 @@ void BannerCarrierUpdate::playMorphFX(const Object* horde) const
 			}
 	if (count == 0)
 	{
-		FXList::doFXObj(fx, horde);
+		TheGameLogic->playFXObj(fx, horde);
 		return;
 	}
 	center.scale(1.0f / count);
 	Matrix3D transform = *horde->getTransformMatrix();
 	transform.Set_Translation(Vector3(center.x, center.y, center.z));
-	FXList::doFXPos(fx, &center, &transform);
+	TheGameLogic->playFXPos(fx, &center, &transform);
 }

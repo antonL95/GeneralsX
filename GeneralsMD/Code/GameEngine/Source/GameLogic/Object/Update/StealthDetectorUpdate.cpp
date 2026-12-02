@@ -55,6 +55,7 @@
 #include "Common/PlayerList.h"
 #include "Common/Player.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 
 
 //-------------------------------------------------------------------------------------------------
@@ -143,6 +144,18 @@ Bool PartitionFilterStealthedOrStealthGarrisoned::allow( Object *objOther)
 		return TRUE;
 
 	return FALSE;
+}
+
+static void playAttachedParticles(const ParticleSystemTemplate* particles, const Object& owner,
+	const Drawable* drawable, const Coord3D& position)
+{
+	ParticleSpawn spawn(particles);
+	spawn.at(position);
+	if (drawable)
+		spawn.attachTo(*drawable);
+	else
+		spawn.attachTo(owner);
+	TheGameLogic->playParticles(spawn);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -335,16 +348,12 @@ UpdateSleepTime StealthDetectorUpdate::update()
 				const ParticleSystemTemplate *gridTemplate = data->m_IRGridParticleSysTmpl;
 				if (gridTemplate)
 				{
-					ParticleSystem *sys = TheParticleSystemManager->createParticleSystem( gridTemplate );//GRID
-					if (sys)
-					{
-						Coord3D gridPosition = *them->getPosition();
-						gridPosition.z = self->getPosition()->z + 17;
-						gridPosition.x -= ((Int)gridPosition.x)%12;
-						gridPosition.y -= ((Int)gridPosition.y)%12;
+					Coord3D gridPosition = *them->getPosition();
+					gridPosition.z = self->getPosition()->z + 17;
+					gridPosition.x -= ((Int)gridPosition.x)%12;
+					gridPosition.y -= ((Int)gridPosition.y)%12;
 
-						sys->setPosition( &gridPosition );
-					}
+					TheGameLogic->playParticles(ParticleSpawn(gridTemplate).at(gridPosition));
 				}
 			}
 
@@ -401,32 +410,13 @@ UpdateSleepTime StealthDetectorUpdate::update()
 
 		  if (pingTemplate)
 		  {
-			  ParticleSystem *sys = TheParticleSystemManager->createParticleSystem( pingTemplate );
-			  if (sys)
-			  {
-				  if (myDraw)
-					  sys->attachToDrawable( myDraw );
-				  else
-					  sys->attachToObject( self );
-
-				  sys->setPosition( &bonePosition );
-			  }
+			  playAttachedParticles(pingTemplate, *self, myDraw, bonePosition);
 		  }
 
 		  const ParticleSystemTemplate *beaconTemplate = data->m_IRBeaconParticleSysTmpl;
 		  if (beaconTemplate)
 		  {
-			  ParticleSystem *sys = TheParticleSystemManager->createParticleSystem( beaconTemplate );//BEACON
-			  if (sys)
-			  {
-				  if (myDraw)
-					  sys->attachToDrawable( myDraw );
-				  else
-					  sys->attachToObject( self );
-
-				  sys->setPosition( &bonePosition );
-
-			  }
+			  playAttachedParticles(beaconTemplate, *self, myDraw, bonePosition);
 		  }
 
 		  AudioEventRTS IRPingSound;

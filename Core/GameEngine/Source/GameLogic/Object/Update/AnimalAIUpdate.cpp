@@ -231,7 +231,7 @@ void CritterEmitterUpdate::onCollide(Object* other, const Coord3D*, const Coord3
 	if (!data->m_effects.empty())
 	{
 		const Int choice = GameLogicRandomValue(0, static_cast<Int>(data->m_effects.size()) - 1);
-		FXList::doFXObj(data->m_effects[choice], getObject());
+		TheGameLogic->playFXObj(data->m_effects[choice], getObject());
 	}
 	if (!data->m_spawns.empty())
 	{

@@ -90,7 +90,7 @@ void AODCrushCollide::onCollide(Object* other, const Coord3D*, const Coord3D*)
 	const Byte authoredSize = other->getTemplate()->getRotWKObjectData().deadCollideSize;
 	const Bool medium = authoredSize == DEAD_CONTACT_MEDIUM;
 	const Bool large = authoredSize == DEAD_CONTACT_LARGE;
-	FXList::doFXObj(large ? data->m_largeFX : medium ? data->m_mediumFX : data->m_smallFX, other, self);
+	TheGameLogic->playFXObj(large ? data->m_largeFX : medium ? data->m_mediumFX : data->m_smallFX, other, self);
 	ObjectCreationList::create(large ? data->m_largeOCL : medium ? data->m_mediumOCL : data->m_smallOCL, other, self);
 }
 

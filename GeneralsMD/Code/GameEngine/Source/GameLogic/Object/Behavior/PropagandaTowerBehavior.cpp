@@ -471,9 +471,9 @@ void PropagandaTowerBehavior::doScan()
   {
     // play the right pulse
 	  if( upgradePresent == TRUE )
-		  FXList::doFXObj( modData->m_upgradedPulseFX, us );
+		  TheGameLogic->playFXObj( modData->m_upgradedPulseFX, us );
 	  else
-		  FXList::doFXObj( modData->m_pulseFX, us );
+		  TheGameLogic->playFXObj( modData->m_pulseFX, us );
   }
 
 	// setup scan filters

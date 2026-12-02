@@ -33,6 +33,7 @@
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
+#include "GameLogic/GameLogic.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
 #include "GameLogic/Module/TechBuildingBehavior.h"
@@ -107,7 +108,7 @@ UpdateSleepTime TechBuildingBehavior::update()
 	// if we have a pulse fx, and are owned, sleep only a little while, otherwise sleep forever
 	if (d->m_pulseFX != nullptr && d->m_pulseFXRate > 0 && captured)
 	{
-		FXList::doFXObj( d->m_pulseFX, us );
+		TheGameLogic->playFXObj( d->m_pulseFX, us );
 		return UPDATE_SLEEP(d->m_pulseFXRate);
 	}
 	else

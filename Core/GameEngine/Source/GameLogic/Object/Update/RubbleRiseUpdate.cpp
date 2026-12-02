@@ -88,7 +88,7 @@ void RubbleRiseUpdate::playPhase(StructureCollapsePhaseType phase) const
 {
 	for (const FXList* effect : getRubbleRiseUpdateModuleData()->m_fx[phase])
 		if (effect)
-			FXList::doFXPos(effect, getObject()->getPosition());
+			TheGameLogic->playFXPos(effect, getObject()->getPosition());
 }
 
 void RubbleRiseUpdate::setVisualOffset(Real x, Real y) const

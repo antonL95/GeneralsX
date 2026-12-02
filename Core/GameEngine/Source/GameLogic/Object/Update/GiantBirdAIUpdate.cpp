@@ -211,7 +211,7 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 				GRAB_TOSS_VERTICAL_VELOCITY
 			};
 			physics->launchFromContainment(launchVelocity);
-			FXList::doFXObj(data->m_tossFX, passenger, bird);
+			TheGameLogic->playFXObj(data->m_tossFX, passenger, bird);
 			if (killOnLanding)
 			{
 				bird->scoreTheKill(passenger);
@@ -223,7 +223,7 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 		if (const auto* carrierPhysics = bird->getPhysics())
 			carrierPhysics->transferVelocityTo(physics);
 		physics->setAllowToFall(TRUE);
-		FXList::doFXObj(data->m_tossFX, passenger, bird);
+		TheGameLogic->playFXObj(data->m_tossFX, passenger, bird);
 #endif
 	}
 	passenger->setModelConditionState(MODELCONDITION_FREEFALL);

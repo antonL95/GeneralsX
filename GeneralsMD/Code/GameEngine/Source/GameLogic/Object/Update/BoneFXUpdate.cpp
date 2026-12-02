@@ -399,7 +399,7 @@ void BoneFXUpdate::doFXListAtBone(const FXList *fxList, const Coord3D *bonePosit
 	building->convertBonePosToWorldPos(bonePosition, nullptr, &newPos, nullptr);
 
 	// execute the fx list at the calculated bone position.
-	FXList::doFXPos(fxList, &newPos, nullptr);
+	TheGameLogic->playFXPos(fxList, &newPos, nullptr);
 }
 
 //-------------------------------------------------------------------------------------------------

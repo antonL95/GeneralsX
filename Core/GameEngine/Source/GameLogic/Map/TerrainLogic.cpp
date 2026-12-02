@@ -3475,7 +3475,7 @@ std::uint64_t TerrainLogic::harvestMapTrees(const Coord3D& origin, Real radius, 
 			TheTerrainVisual->sinkMapTree(tree.position);
 		}
 		if (fx)
-			FXList::doFXPos(fx, &tree.position);
+			TheGameLogic->playFXPos(fx, &tree.position);
 		m_mapTrees.erase(m_mapTrees.begin() + static_cast<std::ptrdiff_t>(i));
 		adjustTargetedTreePowerGroups(m_targetedTreePowerGroups, i);
 		removed = TRUE;

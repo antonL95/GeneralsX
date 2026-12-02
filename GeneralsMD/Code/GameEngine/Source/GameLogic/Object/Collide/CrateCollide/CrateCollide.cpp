@@ -117,7 +117,7 @@ void CrateCollide::onCollide( Object *other, const Coord3D *, const Coord3D * )
 			{
 				// Note: We pass in other here, because the crate is owned by the neutral player, and
 				// we want to do things that only the other person can see.
-				FXList::doFXObj( modData->m_executeFX, other );
+				TheGameLogic->playFXObj( modData->m_executeFX, other );
 			}
 
 			TheGameLogic->destroyObject( getObject() );

@@ -597,7 +597,7 @@ StateReturnType AIRappelState::update()
 			if (numKilled > 0)
 			{
 				const FXList* fx = obj->getTemplate()->getPerUnitFX("CombatDropKillFX");
-				FXList::doFXObj(fx, bldg, nullptr);
+				TheGameLogic->playFXObj(fx, bldg, nullptr);
 				DEBUG_LOG(("Killing %d enemies in combat drop!",numKilled));
 			}
 
