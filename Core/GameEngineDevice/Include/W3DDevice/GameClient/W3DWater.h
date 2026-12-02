@@ -110,7 +110,7 @@ public:
 	void updateRenderTargetTextures(CameraClass *cam);	///< renders into any required textures.
 	void ReleaseResources();	///< Release all dx8 resources so the device can be reset.
 	void ReAcquireResources();  ///< Reacquire all resources after device reset.
-	Real getWaterHeight(Real x, Real y);	///<return water height at given point - for use by WB.
+	static Real getWaterHeight(Real x, Real y);
 	void setGridHeightClamps(Real minz, Real maxz);	///<set min/max height values alllowed in grid
 	void addVelocity( Real worldX, Real worldY, Real zVelocity, Real preferredHeight );	///< add velocity value
 	void changeGridHeight(Real x, Real y, Real delta);	///<change height of grid at world point including neighbors within falloff.
