@@ -91,6 +91,8 @@
 #include <limits>
 #include <optional>
 
+#include "Lib/Profile.h"
+
 namespace
 {
 struct RetailArmyMember
@@ -2385,7 +2387,10 @@ void AISkirmishPlayer::update()
 	if (RetailFileLayers::enabled())
 	{
 		const UnsignedInt frame = TheGameLogic->getFrame();
-		syncRetailUnitRegistry();
+		{
+			PROFILER_SECTION_NAME("SkirmishAI::syncRegistry");
+			syncRetailUnitRegistry();
+		}
 		if (frame % (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND) == 0)
 		{
 			updateRetailBattleSites(frame);
@@ -2947,6 +2952,7 @@ void AISkirmishPlayer::updateRetail()
 	if (!TheRetailCommandCatalog || !m_player->isPlayableSide() || !m_player->isPlayerActive() || frame == 0 ||
 		frame % (2 * LOGICFRAMES_PER_SECOND) != static_cast<UnsignedInt>(m_player->getPlayerIndex()))
 		return;
+	PROFILER_SECTION_NAME("AISkirmishPlayer::updateRetail");
 	const RetailSkirmishPolicy policy = retailPolicy(*m_player);
 	const RetailArmy* rules = policy.army;
 	if (!rules)
@@ -2979,7 +2985,10 @@ void AISkirmishPlayer::updateRetail()
 		return type.isKindOf(KINDOF_ECONOMY_STRUCTURE) || (farm && type.isEquivalentTo(farm));
 	};
 	static const Bool trace = std::getenv("GENERALSX_SKIRMISH_AI_TRACE") != nullptr;
-	updateRetailStrategicEnemy(trace);
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::strategicEnemy");
+		updateRetailStrategicEnemy(trace);
+	}
 	const Int playerIndex = m_player->getPlayerIndex();
 	Int farms = 0;
 	const GameDifficulty difficulty = m_player->getPlayerDifficulty();
@@ -2996,6 +3005,8 @@ void AISkirmishPlayer::updateRetail()
 	std::vector<Object*> owned;
 	std::vector<Object*> farmBuildings;
 	std::vector<Object*> roamBuildings;
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::scanObjects");
 	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 	{
 		if (object->getControllingPlayer() != m_player || object->isEffectivelyDead())
@@ -3041,6 +3052,7 @@ void AISkirmishPlayer::updateRetail()
 				(object->isKindOf(KINDOF_HORDE) || object->isKindOf(KINDOF_CAN_ATTACK)))
 				soldiers.push_back(object);
 		}
+	}
 	}
 
 	if (keep && m_player->getSide() == "Dwarves" && !retailTuning.disableUnitUpgrading)
@@ -3558,6 +3570,8 @@ void AISkirmishPlayer::updateRetail()
 		}
 	}
 
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::baseBuilding");
 	if (!retailTuning.disableBaseBuilding && m_player->getCanBuildBase())
 	{
 		const Bool replaceFortress = !fortressPresent && std::any_of(m_retailBuiltStructures.begin(),
@@ -3823,10 +3837,13 @@ void AISkirmishPlayer::updateRetail()
 			break;
 		}
 	}
+	}
 
 	if (!upgrades.empty())
 		buyUpgradesAbove(prioritizedArmyOrder().priority);
 	ArmyOrder deferredArmy = deferBuildingForUnit ? prioritizedArmyOrder() : ArmyOrder{};
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::producers");
 	for (Object* producer : producers)
 	{
 		ProductionUpdateInterface* production = producer->getProductionUpdateInterface();
@@ -3925,10 +3942,16 @@ void AISkirmishPlayer::updateRetail()
 		if (const CommandButton* selected = chooseArmyUnit(*producer, *set, FALSE))
 			train(selected->getThingTemplate(), selected);
 	}
+	}
 
-	buyUpgradesAbove(-std::numeric_limits<Real>::infinity());
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::buyUpgrades");
+		buyUpgradesAbove(-std::numeric_limits<Real>::infinity());
+	}
 	if (retailTuning.disableTacticalAI)
 		return;
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::walls");
 	if (keep && !retailTuning.disableWallBuilding && phase == 2 && m_player->getCanBuildBase() &&
 		rules->wallNode.isNotEmpty() && money->countMoney() + m_retailSavings >= 2500)
 	{
@@ -3980,6 +4003,7 @@ void AISkirmishPlayer::updateRetail()
 				std::fprintf(stderr, "AI_WALL_NODE\t%u\t%d\t%d\t%d\t%s\n", frame, playerIndex,
 					defended, hub ? hub->getID() : INVALID_ID, hub ? "assigned" : "unavailable");
 		}
+	}
 	}
 	const UnsignedInt routeRevision = TheAI->pathfinder()->getRetailRouteRevision();
 	const auto liveObjective = [&](const Object* target, UnsignedInt owner) {
@@ -4035,6 +4059,8 @@ void AISkirmishPlayer::updateRetail()
 		return teams == activeTeams.end() ? 0 : static_cast<Int>(teams->second.size());
 	};
 	m_retailTargets.resize(rules->tacticalTargets.size());
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::targets");
 	for (size_t i = 0; i < m_retailTargets.size(); ++i)
 	{
 		auto& target = m_retailTargets[i];
@@ -4066,6 +4092,7 @@ void AISkirmishPlayer::updateRetail()
 		else if (trace && rules->tacticalTargets[i] == RETAIL_TARGET_OPPORTUNITY && teamCount(target) > 0)
 			std::fprintf(stderr, "AI_OPPORTUNITY_HELD\t%u\t%d\t%d\t%d\n", frame, playerIndex, target.object, teamCount(target));
 	}
+	}
 	const auto slotLimit = [&](size_t i) {
 		return i < rules->maxTeamsPerTarget.size() ? rules->maxTeamsPerTarget[i] : 1;
 	};
@@ -4084,6 +4111,8 @@ void AISkirmishPlayer::updateRetail()
 			const auto* citadel = dynamic_cast<const CitadelSlaughterHordeContain*>(object->getContain());
 			return citadel && citadel->hasPlayerRingUpgrade(*m_player);
 		});
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::ringSeek");
 	if (canSeekRing || canRunTargetless)
 	{
 		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
@@ -4117,6 +4146,7 @@ void AISkirmishPlayer::updateRetail()
 				ringPickup = carrier ? nullptr : pickup;
 			}
 		}
+	}
 	}
 	const auto buildForward = [&] {
 		if (!keep || offensiveBuildings.empty() || builders.empty() || retailTuning.disableBaseBuilding ||
@@ -4308,6 +4338,8 @@ void AISkirmishPlayer::updateRetail()
 		if (!millActive && targetlessLimit > static_cast<Int>(flagActive) + static_cast<Int>(raidActive))
 			millActive = updateLumberMill(TRUE);
 	}
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::expansion");
 	if (hasKind(RETAIL_TARGET_EXPANSION) && !retailTuning.disableBaseBuilding && m_player->getCanBuildBase())
 	{
 		auto& expansion = m_retailExpansion;
@@ -4429,7 +4461,10 @@ void AISkirmishPlayer::updateRetail()
 			}
 		}
 	}
+	}
 	std::vector<std::pair<Object*, Bool>> wave;
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::soldiers");
 	for (Object* unit : soldiers)
 	{
 		if (unit->getTeam() != m_player->getDefaultTeam() || !unit->isMobile() || !unit->isAbleToAttack() ||
@@ -4447,6 +4482,7 @@ void AISkirmishPlayer::updateRetail()
 		}
 		if (ready || scouting)
 			wave.emplace_back(unit, ready);
+	}
 	}
 	if (wave.empty() && !ringPickup)
 		return;
@@ -4504,6 +4540,8 @@ void AISkirmishPlayer::updateRetail()
 	std::vector<TacticalCandidate> defenses;
 	std::vector<TacticalCandidate> opportunities;
 	std::vector<RetailDefenseCluster> defenseClusters;
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::defenseCandidates");
 	if (hasKind(RETAIL_TARGET_DEFENSIVE) && retailTuning.defenseTreeNodeRadius > 0.0f)
 	{
 		std::vector<Object*> defensesToRegister;
@@ -4540,6 +4578,7 @@ void AISkirmishPlayer::updateRetail()
 				defenses.push_back(nearest);
 		}
 	}
+	}
 	if (hasKind(RETAIL_TARGET_ENEMY_STRUCTURE))
 		for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 		{
@@ -4552,6 +4591,8 @@ void AISkirmishPlayer::updateRetail()
 				candidate.distance += sqr(RETAIL_DEFENDED_TARGET_DISTANCE);
 			structures.push_back(candidate);
 		}
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::opportunity");
 	if (hasOpportunity)
 	{
 		if (ringOpportunity && visibleToPlayer(*ringOpportunity) &&
@@ -4620,8 +4661,11 @@ void AISkirmishPlayer::updateRetail()
 		for (const auto& [opponent, candidate] : available)
 			opportunities.push_back(candidate);
 	}
+	}
 	const TacticalCandidate* chosen = nullptr;
 	size_t chosenSlot = 0;
+	{
+		PROFILER_SECTION_NAME("SkirmishAI::chooseTarget");
 	for (Bool requireEmpty : {TRUE, FALSE})
 	{
 		for (size_t i = 0; i < m_retailTargets.size(); ++i)
@@ -4690,6 +4734,7 @@ void AISkirmishPlayer::updateRetail()
 		}
 		if (chosen)
 			break;
+	}
 	}
 	if (!chosen)
 		return;
