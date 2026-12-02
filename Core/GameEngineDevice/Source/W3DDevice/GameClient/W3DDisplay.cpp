@@ -2227,6 +2227,7 @@ void W3DDisplay::prepareDraw()
 	if (TheGlobalData->m_loadScreenRender == TRUE || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 		return;
 
+	const ScopedMapperClockDeferral deferMapperClocks;
 	TheTerrainRenderObject->prepareDraw();
 	if (TheWaterRenderObj)
 		TheWaterRenderObj->prepareRetailWater();

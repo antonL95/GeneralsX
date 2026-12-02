@@ -49,6 +49,48 @@
 
 class INIClass;
 
+class ScopedMapperClockDeferral
+{
+public:
+	ScopedMapperClockDeferral() : Previous(Deferred) { Deferred = true; }
+	~ScopedMapperClockDeferral() { Deferred = Previous; }
+	ScopedMapperClockDeferral(const ScopedMapperClockDeferral &) = delete;
+	ScopedMapperClockDeferral & operator=(const ScopedMapperClockDeferral &) = delete;
+
+	static bool Is_Active() { return Deferred; }
+
+private:
+	bool Previous;
+	static inline thread_local bool Deferred = false;
+};
+
+class MapperSyncTime
+{
+public:
+	MapperSyncTime() : MapperSyncTime(WW3D::Get_Sync_Time()) {}
+	explicit MapperSyncTime(unsigned int time) : Time(time), StartsOnFirstUse(ScopedMapperClockDeferral::Is_Active()) {}
+
+	MapperSyncTime & operator=(unsigned int time)
+	{
+		Time = time;
+		StartsOnFirstUse = ScopedMapperClockDeferral::Is_Active();
+		return *this;
+	}
+
+	operator unsigned int()
+	{
+		if (StartsOnFirstUse) {
+			Time = WW3D::Get_Sync_Time();
+			StartsOnFirstUse = false;
+		}
+		return Time;
+	}
+
+private:
+	unsigned int Time;
+	bool StartsOnFirstUse;
+};
+
 /*
 ** TextureMapperClass
 ** Base class for all texture mappers.
@@ -168,7 +210,7 @@ public:
 protected:
 	Vector2			CurrentUVOffset;		// Current UV offset
 	Vector2			UVOffsetDeltaPerMS;	// Amount to increase offset each millisec
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 	Vector2			StartingUVOffset;		// Need to store this for copy constructors
 	bool				ClampFix;				// Restrict the offset in a correct manner for clamped textures
 };
@@ -214,7 +256,7 @@ protected:
 	// Temporal state
 	unsigned int	Remainder;			// used for timing calculations
 	unsigned int	CurrentFrame;		// current frame
-	unsigned int	LastUsedSyncTime;	// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;	// Sync time last used to update offset
 };
 
 /*
@@ -241,7 +283,7 @@ private:
 	float CurrentAngle;
 	float RadiansPerMilliSec;
 	Vector2 Center;
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 };
 
 /*
@@ -268,7 +310,7 @@ private:
 	Vector3 UAFP;								// U Coordinate Amplitude frequency phase
 	Vector3 VAFP;								// V Coordinate Amplitude frequency phase
 	float CurrentAngle;
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 };
 
 /*
@@ -297,7 +339,7 @@ private:
 	float StepsPerMilliSec;					// Steps per millisecond
 	Vector2 CurrentStep;						// Current step
 	float	Remainder;							// Remainder time
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 	bool	ClampFix;							// Restrict the offset in a correct manner for clamped textures
 };
 
@@ -326,7 +368,7 @@ private:
 	float Period;								// Time taken for a period	in milliseconds
 	float Half_Period;						// Half of period
 	float Remainder;							// Remainder time in milliseconds
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 };
 
 // ----------------------------------------------------------------------------
@@ -378,7 +420,7 @@ public:
 	virtual void Calculate_Texture_Matrix(Matrix4x4 &tex_matrix) override;
 
 protected:
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 	float VSpeed,VOffset;
 	bool UseReflect;
 };
@@ -495,7 +537,7 @@ protected:
 	float CurrentAngle;
 	Vector2 Center;
 	Vector2 Speed;
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 };
 
 /**
@@ -520,7 +562,7 @@ public:
 
 protected:
 
-	unsigned int	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
 	float				CurrentAngle;
 	float				RadiansPerSecond;
 	float				ScaleFactor;
