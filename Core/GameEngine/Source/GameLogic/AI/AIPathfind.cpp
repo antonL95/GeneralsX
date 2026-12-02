@@ -120,6 +120,7 @@ struct TCheckMovementInfo
 	Bool							considerTransient;
 	LocomotorSurfaceTypeMask acceptableSurfaces;
 	const std::set<ObjectID>* departingGroup = nullptr;
+	const ICoord2D* previousCell = nullptr;
 	// Output
 	Int								allyFixedCount;
 	Bool							enemyFixed;
@@ -1846,6 +1847,28 @@ static Bool isSameHorde(const Object* obj, const Object* unit)
 	return horde && HordeContain::get(horde) && (unit == horde || unit->getContainedBy() == horde);
 }
 
+static Bool bothPathThroughEachOther(const Object* mover, const Object* occupant)
+{
+	return mover->isKindOf(KINDOF_PATH_THROUGH_EACH_OTHER) && occupant->isKindOf(KINDOF_PATH_THROUGH_EACH_OTHER);
+}
+
+static Bool ignoresOccupantKind(const Object* mover, const Object* occupant, Bool ally)
+{
+	return (ally && bothPathThroughEachOther(mover, occupant)) ||
+		(mover->isKindOf(KINDOF_PATH_THROUGH_INFANTRY) && occupant->isKindOf(KINDOF_INFANTRY));
+}
+
+static Bool passesOverOccupant(const Object* mover, const Object* occupant, Bool ally)
+{
+	return mover->isKindOf(KINDOF_SUBMARINE) ||
+		(ally && mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) && !occupant->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND));
+}
+
+static Bool isInFootprint(const ICoord2D& center, Int radius, Int above, Int x, Int y)
+{
+	return x >= center.x - radius && x < center.x + above && y >= center.y - radius && y < center.y + above;
+}
+
 /**
  * Checks to see if obj can move through the pathfind cell at x,y.
  * Returns false if there are other units already there.
@@ -1904,8 +1927,8 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			Object *unit = nullptr;
 			if (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING) {
 				unit = TheGameLogic->findObjectByID(posUnit);
-				// order matters: we want to know if I consider it to be an ally, not vice versa
-				if (unit && obj->getRelationship(unit) == ALLIES) {
+				const Bool movingAlly = unit && obj->getRelationship(unit) == ALLIES;
+				if (movingAlly && !ignoresOccupantKind(obj, unit, TRUE) && !passesOverOccupant(obj, unit, TRUE)) {
 					info.allyMoving = true;
 				}
 				if (info.considerTransient) {
@@ -1936,17 +1959,25 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 					continue;
 			}
 
-#ifdef INFANTRY_MOVES_THROUGH_INFANTRY
-			if (obj->isKindOf(KINDOF_INFANTRY) && unit->isKindOf(KINDOF_INFANTRY)) {
-				// Infantry can run through infantry.
-				continue; //
+			const Bool ally = obj->getRelationship(unit) == ALLIES;
+			if (ignoresOccupantKind(obj, unit, ally)) {
+				continue;
 			}
-#endif
-			// See if it is an ally.
-			// order matters: we want to know if I consider it to be an ally, not vice versa
-			if (obj->getRelationship(unit) == ALLIES) {
+			if (passesOverOccupant(obj, unit, ally)) {
+				info.allyGoal = false;
+				continue;
+			}
+			if (!ally && obj->isKindOf(KINDOF_INFANTRY) && unit->isKindOf(KINDOF_INFANTRY)) {
+				continue;
+			}
+			if (ally) {
+				if (info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j))
+					continue;
 				if (!unit->getAIUpdateInterface()) {
-					return false; // can't path through not-idle units.
+					return false;
+				}
+				if (unit->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) && !obj->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND)) {
+					return false;
 				}
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
 				if (!unit->getAIUpdateInterface()->isIdle()) {
@@ -3197,6 +3228,10 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			if (dy<0) dy = -dy;
 			if (dx>1+radius) info.considerTransient = false;
 			if (dy>1+radius) info.considerTransient = false;
+			ICoord2D previousCell;
+			previousCell.x = parentCell->getXIndex();
+			previousCell.y = parentCell->getYIndex();
+			info.previousCell = &previousCell;
 			if (!checkForMovement(obj, info) || info.enemyFixed) {
 				if (!m_isTunneling) {
 					continue;
@@ -3218,8 +3253,8 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			}
 
 			newCostSoFar = newCell->costSoFar( parentCell );
-			if (info.allyMoving && dx<10 && dy<10) {
-				newCostSoFar += 3*COST_DIAGONAL;
+			if (info.allyMoving && dx<10 && dy<10 && info.allyFixedCount == 0) {
+				newCostSoFar += COST_DIAGONAL;
 			}
 
 			if (newCell->getType() == PathfindCell::CELL_CLIFF && !newCell->getPinched() ) {
@@ -3237,11 +3272,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 
 			newCell->setBlockedByAlly(false);
 			if (info.allyFixedCount>0) {
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-				newCostSoFar += 3*COST_DIAGONAL*info.allyFixedCount;
-#else
-				newCostSoFar += 3*COST_DIAGONAL;
-#endif
+				newCostSoFar += COST_DIAGONAL;
 				if (!canPathThroughUnits)
 					newCell->setBlockedByAlly(true);
 			}
@@ -6726,11 +6757,12 @@ struct LinePassableStruct
 	Bool blocked;
 	Bool allowPinched;
 	const std::set<ObjectID>* departingGroup;
+	ICoord2D previousCell = {};
 };
 
 /*static*/ Int Pathfinder::linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
 {
-	const LinePassableStruct* d = (const LinePassableStruct*)userData;
+	LinePassableStruct* d = (LinePassableStruct*)userData;
 	if (crossesWallHeightBand(from, to) || (d->layer == LAYER_WALL && to->getLayer() != LAYER_WALL))
 		return 1;
 
@@ -6744,6 +6776,10 @@ struct LinePassableStruct
 	info.considerTransient = d->blocked;
 	info.acceptableSurfaces = d->acceptableSurfaces;
 	info.departingGroup = d->departingGroup;
+	const ICoord2D previousCell = d->previousCell;
+	if (from)
+		info.previousCell = &previousCell;
+	d->previousCell = info.cell;
 	if (!pathfinder->checkForMovement(d->obj, info))
 	{
 		return 1;	// bail out
