@@ -82,9 +82,6 @@
 #include "GameLogic/Module/HelixContain.h"
 #include "GameLogic/Module/ParachuteContain.h"
 #ifdef ALLOW_SURRENDER
-#include "GameLogic/Module/POWTruckBehavior.h"
-#include "GameLogic/Module/PrisonBehavior.h"
-#include "GameLogic/Module/PropagandaCenterBehavior.h"
 #endif
 #include "GameLogic/Module/PropagandaTowerBehavior.h"
 #include "GameLogic/Module/BunkerBusterBehavior.h"
@@ -154,7 +151,6 @@
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #ifdef ALLOW_SURRENDER
-#include "GameLogic/Module/POWTruckAIUpdate.h"
 #endif
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
@@ -163,7 +159,6 @@
 #include "GameLogic/Module/RadarUpdate.h"
 #include "GameLogic/Module/RepairDockUpdate.h"
 #ifdef ALLOW_SURRENDER
-#include "GameLogic/Module/PrisonDockUpdate.h"
 #endif
 #include "GameLogic/Module/RailedTransportDockUpdate.h"
 #include "GameLogic/Module/RailedTransportAIUpdate.h"
@@ -424,9 +419,6 @@ void ModuleFactory::init()
 	addModule( HelixContain );
 	addModule( ParachuteContain );
 #ifdef ALLOW_SURRENDER
-	addModule( POWTruckBehavior );
-	addModule( PrisonBehavior );
-	addModule( PropagandaCenterBehavior );
 #endif
 	addModule( PropagandaTowerBehavior );
 	addModule( BunkerBusterBehavior );
@@ -506,7 +498,6 @@ void ModuleFactory::init()
 	addModule( QueueProductionExitUpdate );
 	addModule( RepairDockUpdate );
 #ifdef ALLOW_SURRENDER
-	addModule( PrisonDockUpdate );
 #endif
 	addModule( RailedTransportDockUpdate );
 	addModule( DefaultProductionExitUpdate );
@@ -620,7 +611,6 @@ void ModuleFactory::init()
 	addModule( SupplyWarehouseDockUpdate );
 	addModule( DozerAIUpdate );
 #ifdef ALLOW_SURRENDER
-	addModule( POWTruckAIUpdate );
 #endif
 	addModule( RailedTransportAIUpdate );
 	addModule( ProductionUpdate );

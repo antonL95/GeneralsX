@@ -500,15 +500,10 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/PoisonedBehavior.h
 #    Include/GameLogic/Module/PowerPlantUpdate.h
 #    Include/GameLogic/Module/PowerPlantUpgrade.h
-#    Include/GameLogic/Module/POWTruckAIUpdate.h
-#    Include/GameLogic/Module/POWTruckBehavior.h
 #    Include/GameLogic/Module/PreorderCreate.h
-#    Include/GameLogic/Module/PrisonBehavior.h
-#    Include/GameLogic/Module/PrisonDockUpdate.h
 #    Include/GameLogic/Module/ProductionUpdate.h
 #    Include/GameLogic/Module/ProjectileStreamUpdate.h
 #    Include/GameLogic/Module/ProneUpdate.h
-#    Include/GameLogic/Module/PropagandaCenterBehavior.h
 #    Include/GameLogic/Module/PropagandaTowerBehavior.h
 #    Include/GameLogic/Module/QueueProductionExitUpdate.h
 #    Include/GameLogic/Module/RadarUpdate.h
@@ -1103,9 +1098,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp
 #    Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
-#    Source/GameLogic/Object/Behavior/POWTruckBehavior.cpp
-#    Source/GameLogic/Object/Behavior/PrisonBehavior.cpp
-#    Source/GameLogic/Object/Behavior/PropagandaCenterBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
 #    Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp
 #    Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp
@@ -1210,7 +1202,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/DozerAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/HackInternetAIUpdate.cpp
-#    Source/GameLogic/Object/Update/AIUpdate/POWTruckAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/RailroadGuideAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp
@@ -1230,7 +1221,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/DeletionUpdate.cpp
 #    Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp
-#    Source/GameLogic/Object/Update/DockUpdate/PrisonDockUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/RailedTransportDockUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp

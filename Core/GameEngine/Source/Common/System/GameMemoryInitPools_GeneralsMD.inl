@@ -146,11 +146,7 @@ static PoolSizeRec PoolSizes[] =
 	{ "GenerateMinefieldBehavior", 32, 32 },
 	{ "HelicopterSlowDeathBehavior", 64, 32 },
 #ifdef ALLOW_SURRENDER
-	{ "POWTruckAIUpdate", 32, 32 },
-	{ "POWTruckBehavior", 32, 32 },
-	{ "PrisonBehavior", 32, 32 },
 	{ "PrisonVisual", 32, 32 },
-	{ "PropagandaCenterBehavior", 16, 16 },
 #endif
 	{ "PropagandaTowerBehavior", 16, 16 },
 	{ "BunkerBusterBehavior", 16, 16 },
@@ -207,7 +203,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "RebuildHoleExposeDie", 64, 32 },
 	{ "RepairDockUpdate", 32, 32 },
 #ifdef ALLOW_SURRENDER
-	{ "PrisonDockUpdate", 32, 32 },
 #endif
 	{ "RailedTransportDockUpdate", 16, 16 },
 	{ "RailedTransportAIUpdate", 16, 16 },

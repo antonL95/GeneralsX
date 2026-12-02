@@ -46,7 +46,6 @@ class PathfindServicesInterface;
 class PathNode;
 class PhysicsBehavior;
 #ifdef ALLOW_SURRENDER
-class POWTruckAIUpdateInterface;
 #endif
 class SupplyTruckAIInterface;
 class TurretAI;
@@ -337,7 +336,6 @@ public:
 	virtual const DozerAIInterface* getDozerAIInterface() const {return nullptr;}
 	virtual const SupplyTruckAIInterface* getSupplyTruckAIInterface() const {return nullptr;}
 #ifdef ALLOW_SURRENDER
-	virtual POWTruckAIUpdateInterface *getPOWTruckAIUpdateInterface() { return nullptr; }
 #endif
 	virtual WorkerAIInterface* getWorkerAIInterface() { return nullptr; }
 	virtual const WorkerAIInterface* getWorkerAIInterface() const { return nullptr; }
