@@ -5,6 +5,7 @@
 
 #include "GameLogic/RetailTestCommandRegistry.h"
 #include "GameLogic/RetailTestCommands.h"
+#include "GameNetwork/GameInfo.h"
 #include "GameLogic/RetailTestSelection.h"
 
 #include <algorithm>
@@ -2610,6 +2611,22 @@ void dispatch(const Command& command, unsigned int frame)
 	if (command.action == "passmap")
 	{
 		dumpPassability(frame);
+		return;
+	}
+	if (command.action == "rematch")
+	{
+		static bool restarted = false;
+		if (restarted || !TheSkirmishGameInfo)
+			return;
+		restarted = true;
+		std::fprintf(stderr, "TEST frame %u: rematch\n", frame);
+		TheWritableGlobalData->m_initialFile.clear();
+		TheGameLogic->exitGame();
+		TheWritableGlobalData->m_pendingFile = TheSkirmishGameInfo->getMap();
+		GameMessage* start = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+		start->appendIntegerArgument(GAME_SKIRMISH);
+		start->appendIntegerArgument(DIFFICULTY_NORMAL);
+		InitRandom(TheSkirmishGameInfo->getSeed());
 		return;
 	}
 	if (command.action == "quit")
