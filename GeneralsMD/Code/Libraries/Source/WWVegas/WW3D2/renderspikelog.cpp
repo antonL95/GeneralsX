@@ -1,6 +1,7 @@
 #include "renderspikelog.h"
 
 #include <cstdio>
+#include <chrono>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -14,9 +15,15 @@ double readThresholdMs()
 }
 
 const double g_thresholdMs = readThresholdMs();
-std::vector<std::string> g_events;
+struct Event
+{
+	std::string text;
+	std::chrono::steady_clock::time_point at;
+};
+
+std::vector<Event> g_events;
 unsigned g_dropped = 0;
-constexpr std::size_t kMaxEvents = 48;
+constexpr std::size_t kMaxEvents = 512;
 }
 
 namespace RenderSpikeLog
@@ -38,7 +45,7 @@ void note(const char* kind, const char* name)
 	std::string event(kind);
 	event += ':';
 	event += name ? name : "";
-	g_events.push_back(event);
+	g_events.push_back({event, std::chrono::steady_clock::now()});
 }
 
 void endFrame(unsigned logicFrame, double drawMs, double gapMs)
@@ -50,8 +57,13 @@ void endFrame(unsigned logicFrame, double drawMs, double gapMs)
 	{
 		std::fprintf(stderr, "SPIKE frame=%u draw_ms=%.1f gap_ms=%.1f loads=%zu more=%u", logicFrame, drawMs, gapMs,
 			g_events.size() + g_dropped, g_dropped);
-		for (const std::string& event : g_events)
-			std::fprintf(stderr, " %s", event.c_str());
+		const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+		for (std::size_t i = 0; i < g_events.size(); ++i)
+		{
+			const std::chrono::steady_clock::time_point next = i + 1 < g_events.size() ? g_events[i + 1].at : end;
+			const double ms = std::chrono::duration<double, std::milli>(next - g_events[i].at).count();
+			std::fprintf(stderr, " %s|%.1f", g_events[i].text.c_str(), ms);
+		}
 		std::fprintf(stderr, "\n");
 	}
 	g_events.clear();
