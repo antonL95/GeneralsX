@@ -62,7 +62,6 @@ class ProjectileUpdateInterface;
 class AIUpdateInterface;
 class ExitInterface;
 class DockUpdateInterface;
-class RailedTransportDockUpdateInterface;
 class SpecialPowerUpdateInterface;
 class SlavedUpdateInterface;
 class SpawnBehaviorInterface;
@@ -124,7 +123,6 @@ public:
 	virtual AIUpdateInterface* getAIUpdateInterface() = 0;
 	virtual ExitInterface* getUpdateExitInterface() = 0;
 	virtual DockUpdateInterface* getDockUpdateInterface() = 0;
-	virtual RailedTransportDockUpdateInterface *getRailedTransportDockUpdateInterface() = 0;
 	virtual SlowDeathBehaviorInterface* getSlowDeathBehaviorInterface() = 0;
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() = 0;
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() = 0;
@@ -178,7 +176,6 @@ public:
 	virtual AIUpdateInterface* getAIUpdateInterface() override { return nullptr; }
 	virtual ExitInterface* getUpdateExitInterface() override { return nullptr; }
 	virtual DockUpdateInterface* getDockUpdateInterface() override { return nullptr; }
-	virtual RailedTransportDockUpdateInterface *getRailedTransportDockUpdateInterface() override { return nullptr; }
 	virtual SlowDeathBehaviorInterface* getSlowDeathBehaviorInterface() override { return nullptr; }
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() override { return nullptr; }
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() override { return nullptr; }

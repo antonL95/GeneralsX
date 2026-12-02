@@ -378,10 +378,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/RadarUpdate.h
     Include/GameLogic/Module/RadarUpgrade.h
     Include/GameLogic/Module/RadiusDecalUpdate.h
-    Include/GameLogic/Module/RailedTransportAIUpdate.h
-    Include/GameLogic/Module/RailedTransportContain.h
-    Include/GameLogic/Module/RailedTransportDockUpdate.h
-    Include/GameLogic/Module/RailroadGuideAIUpdate.h
     Include/GameLogic/Module/RebuildHoleBehavior.h
     Include/GameLogic/Module/RebuildHoleExposeDie.h
     Include/GameLogic/Module/RepairDockUpdate.h
@@ -862,7 +858,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Contain/HelixContain.cpp
     Source/GameLogic/Object/Contain/OpenContain.cpp
     Source/GameLogic/Object/Contain/ParachuteContain.cpp
-    Source/GameLogic/Object/Contain/RailedTransportContain.cpp
     Source/GameLogic/Object/Contain/RiderChangeContain.cpp
     Source/GameLogic/Object/Contain/TransportContain.cpp
     Source/GameLogic/Object/Contain/TunnelContain.cpp
@@ -922,8 +917,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/DozerAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/RailroadGuideAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/TransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/WanderAIUpdate.cpp
@@ -940,7 +933,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/DeletionUpdate.cpp
     Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp
-    Source/GameLogic/Object/Update/DockUpdate/RailedTransportDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp

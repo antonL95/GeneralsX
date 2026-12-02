@@ -59,8 +59,6 @@
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
-#include "GameLogic/Module/RailroadGuideAIUpdate.h"
-#include "GameLogic/Module/RailedTransportDockUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
@@ -313,17 +311,6 @@ Bool ActionManager::canDockAt( const Object *obj, const Object *dockDest, Comman
 	// transferring supplies is a valid docking action
 	if( canTransferSuppliesAt( obj, dockDest ) == TRUE )
 		return TRUE;
-
-	// units and infantry can dock with a railed transport
-	static const NameKeyType key = NAMEKEY( "RailedTransportDockUpdate" );
-	RailedTransportDockUpdate *fdu = (RailedTransportDockUpdate *)dockDest->findUpdateModule( key );
-	if( fdu )
-	{
-
-		if( obj->isKindOf( KINDOF_VEHICLE ) || obj->isKindOf( KINDOF_INFANTRY ) )
-			return TRUE;
-
-	}
 
 	// cannot dock
 	return FALSE;
@@ -1884,18 +1871,7 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 						!target->isKindOf( KINDOF_BOAT ) &&
 						!target->isKindOf( KINDOF_CLIFF_JUMPER ) )
 				{
-					//Don't allow it to disguise as another bomb truck -- that's just plain dumb.
-					//if( target->getTemplate() != obj->getTemplate() )
-					{
-						//Don't allow it to disguise as a train -- they don't have KINDOF_TRAIN yet, but
-						//if added, please change this code so it'll be faster!
-						static const NameKeyType key = NAMEKEY( "RailroadBehavior" );
-						RailroadBehavior *rBehavior = (RailroadBehavior*)target->findUpdateModule( key );
-						if( !rBehavior )
-						{
-							return true;
-						}
-					}
+					return true;
 				}
 				break;
 

@@ -92,7 +92,6 @@
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
-#include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/ObjectTypes.h"
 #include "GameLogic/ScriptConditions.h"
@@ -6652,21 +6651,8 @@ void ScriptActions::doChooseVictimAlwaysUsesNormal(Bool enable)
 
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedSetTrainHeld( const AsciiString &locoName, const Bool set )
+void ScriptActions::doNamedSetTrainHeld( MAYBE_UNUSED const AsciiString &locoName, MAYBE_UNUSED const Bool set )
 {
-	Object *obj = TheScriptEngine->getUnitNamed( locoName );
-	if( obj )
-	{
-
-		static const NameKeyType rrkey = NAMEKEY( "RailroadBehavior" );
-		RailroadBehavior *rBehavior = (RailroadBehavior*)obj->findUpdateModule( rrkey );
-
-    if ( rBehavior )
-    {
-      rBehavior->RailroadBehavior::setHeld( set );
-    }
-
-	}
 }
 
 

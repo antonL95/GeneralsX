@@ -70,7 +70,6 @@
 #include "GameLogic/Module/SlaughterHordeContain.h"
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/ExperienceModules.h"
-#include "GameLogic/Module/RailedTransportContain.h"
 #include "GameLogic/Module/RiderChangeContain.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/TunnelContain.h"
@@ -146,9 +145,6 @@
 #include "GameLogic/Module/RepairDockUpdate.h"
 #ifdef ALLOW_SURRENDER
 #endif
-#include "GameLogic/Module/RailedTransportDockUpdate.h"
-#include "GameLogic/Module/RailedTransportAIUpdate.h"
-#include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/SlavedUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -379,7 +375,6 @@ void ModuleFactory::init()
 		addModule( AODHordeContain );
 	}
 	addModule( RiderChangeContain );
-	addModule( RailedTransportContain );
 	addModule( TunnelContain );
 	addModule( HelixContain );
 	addModule( ParachuteContain );
@@ -393,7 +388,6 @@ void ModuleFactory::init()
 	addModule( SupplyWarehouseCripplingBehavior );
 	addModule( TechBuildingBehavior );
 	addModule( JetSlowDeathBehavior );
-	addModule( RailroadBehavior );
 	addModule( SpawnBehavior );
 
 	// die modules
@@ -453,7 +447,6 @@ void ModuleFactory::init()
 	addModule( RepairDockUpdate );
 #ifdef ALLOW_SURRENDER
 #endif
-	addModule( RailedTransportDockUpdate );
 	addModule( DefaultProductionExitUpdate );
 	addModule( SpawnPointProductionExitUpdate );
 	addModule( SpyVisionUpdate );
@@ -565,7 +558,6 @@ void ModuleFactory::init()
 	addModule( DozerAIUpdate );
 #ifdef ALLOW_SURRENDER
 #endif
-	addModule( RailedTransportAIUpdate );
 	addModule( ProductionUpdate );
 	addModule( ProneUpdate );
 	addModule( StickyBombUpdate );

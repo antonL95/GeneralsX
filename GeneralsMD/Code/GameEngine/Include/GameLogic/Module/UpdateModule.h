@@ -45,7 +45,6 @@ class ProjectileUpdateInterface;
 class AIUpdateInterface;		///< @todo Clean up this nasty hack (MSB)
 class ExitInterface;
 class DockUpdateInterface;
-class RailedTransportDockUpdateInterface;
 class SpecialPowerUpdateInterface;
 class SlavedUpdateInterface;
 class SpawnBehavior;

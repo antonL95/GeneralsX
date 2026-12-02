@@ -221,10 +221,6 @@ static PoolSizeRec PoolSizes[] =
 #ifdef ALLOW_SURRENDER
 	{ "PrisonDockUpdate", 32, 32 },
 #endif
-	{ "RailedTransportDockUpdate", 16, 16 },
-	{ "RailedTransportAIUpdate", 16, 16 },
-	{ "RailedTransportContain", 16, 16 },
-	{ "RailroadBehavior", 16, 16 },
 	{ "SalvageCrateCollide", 32, 32 },
 	{ "ShroudCrateCollide", 32, 32 },
 	{ "SlavedUpdate", 64, 32 },
