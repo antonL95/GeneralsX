@@ -444,8 +444,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SpecialPowerCreate.h
     Include/GameLogic/Module/SpecialPowerModule.h
     Include/GameLogic/Module/SpecialPowerUpdateModule.h
-    Include/GameLogic/Module/SpectreGunshipDeploymentUpdate.h
-    Include/GameLogic/Module/SpectreGunshipUpdate.h
     Include/GameLogic/Module/SpyVisionSpecialPower.h
     Include/GameLogic/Module/SpyVisionUpdate.h
     Include/GameLogic/Module/SquishCollide.h
@@ -1067,8 +1065,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/RetailDetectionModules.cpp
 
     Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp
-    Source/GameLogic/Object/Update/SpectreGunshipDeploymentUpdate.cpp
-    Source/GameLogic/Object/Update/SpectreGunshipUpdate.cpp
     Source/GameLogic/Object/Update/SpyVisionUpdate.cpp
     Source/GameLogic/Object/Update/StealthDetectorUpdate.cpp
     Source/GameLogic/Object/Update/StealthUpdate.cpp
