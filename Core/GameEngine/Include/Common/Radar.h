@@ -166,7 +166,7 @@ public:
 	virtual void update() override;														///< subsystem per frame update
 
 	// is the game window parameter the radar window
-	Bool isRadarWindow( GameWindow *window ) { return (m_radarWindow == window) && (m_radarWindow != nullptr); }
+	Bool isRadarWindow( GameWindow *window ) { return window != nullptr && window == getRadarWindow(); }
 
 	Bool radarToWorld( const ICoord2D *radar, Coord3D *world );		///< radar point to world point on terrain
 	Bool radarToWorld2D( const ICoord2D *radar, Coord3D *world );		///< radar point to world point (x,y only!)
@@ -291,7 +291,7 @@ protected:
 	Int m_nextFreeRadarEvent;							///< index into m_event for where to store the next event
 	Int m_lastRadarEvent;									///< index of the most recent radar event
 
-	GameWindow *m_radarWindow;						///< window we display the radar in
+	GameWindow *getRadarWindow() const;
 
 	Region3D m_mapExtent;									///< extents of the current map
 

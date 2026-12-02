@@ -323,8 +323,11 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 	//
 	IRegion2D clipRegion;
 	ICoord2D radarWindowSize, radarWindowScreenPos;
-	m_radarWindow->winGetSize( &radarWindowSize.x, &radarWindowSize.y );
-	m_radarWindow->winGetScreenPosition( &radarWindowScreenPos.x, &radarWindowScreenPos.y );
+	GameWindow *radarWindow = getRadarWindow();
+	if( radarWindow == nullptr )
+		return;
+	radarWindow->winGetSize( &radarWindowSize.x, &radarWindowSize.y );
+	radarWindow->winGetScreenPosition( &radarWindowScreenPos.x, &radarWindowScreenPos.y );
 	clipRegion.lo.x = radarWindowScreenPos.x;
 	clipRegion.lo.y = radarWindowScreenPos.y;
 	clipRegion.hi.x = radarWindowScreenPos.x + radarWindowSize.x;

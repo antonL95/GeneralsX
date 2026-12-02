@@ -183,7 +183,6 @@ void RadarObject::loadPostProcess()
 Radar::Radar()
 {
 
-	m_radarWindow = nullptr;
 	m_objectList = nullptr;
 	m_localObjectList = nullptr;
 	std::fill(m_radarHidden, m_radarHidden + ARRAY_SIZE(m_radarHidden), false);
@@ -305,16 +304,19 @@ void Radar::update()
 
 }
 
+GameWindow *Radar::getRadarWindow() const
+{
+	static const NameKeyType id = NAMEKEY( "ControlBar.wnd:LeftHUD" );
+	return TheWindowManager ? TheWindowManager->winGetWindowFromId( nullptr, id ) : nullptr;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Reset the radar for the new map data being given to it */
 //-------------------------------------------------------------------------------------------------
 void Radar::newMap( TerrainLogic *terrain )
 {
 
-	// keep a pointer for our radar window
-	Int id = NAMEKEY( "ControlBar.wnd:LeftHUD" );
-	m_radarWindow = TheWindowManager->winGetWindowFromId( nullptr, id );
-	DEBUG_ASSERTCRASH( m_radarWindow, ("Radar::newMap - Unable to find radar game window") );
+	DEBUG_ASSERTCRASH( getRadarWindow(), ("Radar::newMap - Unable to find radar game window") );
 
 	// reset all the data in the radar
 	reset();
@@ -591,9 +593,13 @@ Bool Radar::localPixelToRadar( const ICoord2D *pixel, ICoord2D *radar )
 	if( pixel == nullptr || radar == nullptr )
 		return FALSE;
 
+	GameWindow *radarWindow = getRadarWindow();
+	if( radarWindow == nullptr )
+		return FALSE;
+
 	// get window size of the radar
 	ICoord2D size;
-	m_radarWindow->winGetSize( &size.x, &size.y );
+	radarWindow->winGetSize( &size.x, &size.y );
 
 	//
 	// act like we're going to draw and find the aspect ratio adjusted points of the
@@ -662,13 +668,14 @@ Bool Radar::screenPixelToWorld( const ICoord2D *pixel, Coord3D *world )
 		return FALSE;
 
 	// if we have no radar window can't do the conversion
-	if( m_radarWindow == nullptr )
+	GameWindow *radarWindow = getRadarWindow();
+	if( radarWindow == nullptr )
 		return FALSE;
 
 	// translate pixel coords to local pixel coords relative to the radar window
 	ICoord2D localPixel;
 	ICoord2D screenPos;
-	m_radarWindow->winGetScreenPosition( &screenPos.x, &screenPos.y );
+	radarWindow->winGetScreenPosition( &screenPos.x, &screenPos.y );
 	localPixel.x = pixel->x - screenPos.x;
 	localPixel.y = pixel->y - screenPos.y;
 
