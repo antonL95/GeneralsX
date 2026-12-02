@@ -1459,6 +1459,7 @@ void W3DProjectedShadowManager::prepareShadows()
 Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 {
 	Int projectionCount=0;
+	Bool queuedReceivers=FALSE;
 
 	if (!TheTerrainRenderObject)
 		return projectionCount;
@@ -1584,7 +1585,8 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 												//Shadow reached a visible object so it needs to be rendered with shadow applied.
 												rinfo.Push_Material_Pass(projector->Peek_Material_Pass());
 												rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
-												robj->Render(rinfo);	//WW3D::Render(*robj,rinfo);
+												robj->Render(rinfo);
+												queuedReceivers=TRUE;
 												rinfo.Pop_Override_Flags();
 												rinfo.Pop_Material_Pass();
 												projectionCount++;	//keep track of number of shadow projections
@@ -1598,7 +1600,8 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 		}
 
 		flushDecals(lastShadowDecalTexture,lastShadowType);	//make sure there are not any unrendered decals left over.
-		TheDX8MeshRenderer.Flush();	//draw all the shadow receiving objects
+		if (queuedReceivers || m_decalList)
+			TheDX8MeshRenderer.Flush();
 	}
 	if (m_decalList)
 	{
