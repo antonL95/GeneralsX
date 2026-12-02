@@ -127,7 +127,6 @@
 #include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/PointDefenseLaserUpdate.h"
-#include "GameLogic/Module/CleanupHazardUpdate.h"
 #include "GameLogic/Module/AutoFindHealingUpdate.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/PilotFindVehicleUpdate.h"
@@ -287,7 +286,6 @@
 #include "GameLogic/Module/SpecialAbility.h"
 #include "GameLogic/Module/SpyVisionSpecialPower.h"
 #include "GameLogic/Module/CashBountyPower.h"
-#include "GameLogic/Module/CleanupAreaPower.h"
 #include "GameLogic/Module/FireWeaponPower.h"
 
 // destroy includes
@@ -452,7 +450,6 @@ void ModuleFactory::init()
 	addModule( FirestormDynamicGeometryInfoUpdate );
 	addModule( LaserUpdate );
 	addModule( PointDefenseLaserUpdate );
-	addModule( CleanupHazardUpdate );
 	addModule( CommandButtonHuntUpdate );
 	addModule( PilotFindVehicleUpdate );
 	addModule( DemoTrapUpdate );
@@ -697,7 +694,6 @@ void ModuleFactory::init()
 	addModule( SpecialAbility );
 	addModule( SpyVisionSpecialPower );
 	addModule( CashBountyPower );
-	addModule( CleanupAreaPower );
 
 	// destroy modules
 	// (none)

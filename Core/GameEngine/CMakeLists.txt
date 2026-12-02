@@ -398,8 +398,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/CashHackSpecialPower.h
 #    Include/GameLogic/Module/CaveContain.h
 #    Include/GameLogic/Module/CheckpointUpdate.h
-#    Include/GameLogic/Module/CleanupAreaPower.h
-#    Include/GameLogic/Module/CleanupHazardUpdate.h
 #    Include/GameLogic/Module/CollideModule.h
 #    Include/GameLogic/Module/CommandButtonHuntUpdate.h
 #    Include/GameLogic/Module/CommandSetUpgrade.h
@@ -1149,7 +1147,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
 #    Source/GameLogic/Object/SpecialPower/CashBountyPower.cpp
 #    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
-#    Source/GameLogic/Object/SpecialPower/CleanupAreaPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/FireWeaponPower.cpp
@@ -1175,7 +1172,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/BattlePlanUpdate.cpp
 #    Source/GameLogic/Object/Update/BoneFXUpdate.cpp
 #    Source/GameLogic/Object/Update/CheckpointUpdate.cpp
-#    Source/GameLogic/Object/Update/CleanupHazardUpdate.cpp
 #    Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp
 #    Source/GameLogic/Object/Update/DeletionUpdate.cpp
 #    Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
