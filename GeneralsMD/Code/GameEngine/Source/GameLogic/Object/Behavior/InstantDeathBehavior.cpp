@@ -146,7 +146,7 @@ void InstantDeathBehavior::onDie( const DamageInfo *damageInfo )
 		const FXListVec& v = d->m_fx;
 		DEBUG_ASSERTCRASH(idx>=0&&idx<v.size(),("bad idx"));
 		const FXList* fxl = v[idx];
-		FXList::doFXObj(fxl, getObject(), nullptr);
+		TheGameLogic->playFXObj(fxl, getObject(), nullptr);
 	}
 
 	listSize = d->m_ocls.size();

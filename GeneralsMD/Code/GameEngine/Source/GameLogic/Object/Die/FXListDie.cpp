@@ -87,11 +87,11 @@ void FXListDie::onDie( const DamageInfo *damageInfo )
 		if (d->m_orientToObject)
 		{
 			Object *damageDealer = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
-			FXList::doFXObj(getFXListDieModuleData()->m_defaultDeathFX, getObject(), damageDealer);
+			TheGameLogic->playFXObj(getFXListDieModuleData()->m_defaultDeathFX, getObject(), damageDealer);
 		}
 		else
 		{
-			FXList::doFXPos(getFXListDieModuleData()->m_defaultDeathFX, getObject()->getPosition());
+			TheGameLogic->playFXPos(getFXListDieModuleData()->m_defaultDeathFX, getObject()->getPosition());
 		}
 	}
 }

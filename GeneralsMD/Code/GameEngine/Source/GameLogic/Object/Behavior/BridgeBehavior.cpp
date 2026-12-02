@@ -589,7 +589,7 @@ void BridgeBehavior::doAreaEffects( TerrainRoadType *bridgeTemplate,
 		{
 
 			getRandomSurfacePosition( bridgeTemplate, bridgeInfo, &pos );
-			FXList::doFXPos( fx, &pos );
+			TheGameLogic->playFXPos( fx, &pos );
 
 		}
 
@@ -764,7 +764,7 @@ UpdateSleepTime BridgeBehavior::update()
 
 
 				// launch the fx list
-				FXList::doFXPos( (*fxIt).fx, &pos );
+				TheGameLogic->playFXPos( (*fxIt).fx, &pos );
 
 			}
 

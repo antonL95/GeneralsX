@@ -919,7 +919,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 					const PhysicsBehavior* physics = obj->getPhysics();
 					if (!conditions.test(MODELCONDITION_CLIMBING) && !conditions.test(MODELCONDITION_RAPPELLING) &&
 						!conditions.test(MODELCONDITION_STUNNED) && (!physics || !physics->getIsStunned()))
-						FXList::doFXObj(data->m_burningDeathFX, obj);
+						TheGameLogic->playFXObj(data->m_burningDeathFX, obj);
 				}
 			}
 			if (!startBurning)
@@ -1213,7 +1213,7 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 				d->onHealing( damageInfo );
 			}
 			if (RetailFileLayers::enabled() && !obj->getEnclosingContainedBy() && !obj->isKindOf(KINDOF_STRUCTURE))
-				FXList::doFXObj(getActiveBodyModuleData()->m_healingBuffFX, obj);
+				TheGameLogic->playFXObj(getActiveBodyModuleData()->m_healingBuffFX, obj);
 		}
 
 		if (m_curDamageState != oldState)

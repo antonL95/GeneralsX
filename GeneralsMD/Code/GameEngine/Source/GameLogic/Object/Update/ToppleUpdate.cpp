@@ -207,7 +207,7 @@ void ToppleUpdate::applyTopplingForce( const Coord3D* toppleDirection, Real topp
 	m_angleDeltaX = (desiredAngleX - curAngleX) / m_numAngleDeltaX;
 
 	getObject()->getDrawable()->setModelConditionState(MODELCONDITION_TOPPLED);
-	FXList::doFXObj(d->m_toppleFX, getObject());
+	TheGameLogic->playFXObj(d->m_toppleFX, getObject());
 
 	// if this is a tree, create a stump
 	if (!d->m_stumpName.isEmpty())
@@ -342,7 +342,7 @@ UpdateSleepTime ToppleUpdate::update()
 		{
 			// fast enough bounce to warrant the bounce fx
 			if( BitIsSet( m_options, TOPPLE_OPTIONS_NO_FX ) == FALSE )
-				FXList::doFXObj(d->m_bounceFX, obj);
+				TheGameLogic->playFXObj(d->m_bounceFX, obj);
 		}
 	}
 	else

@@ -37,6 +37,7 @@
 #include "Common/Xfer.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -260,7 +261,7 @@ UpdateSleepTime StructureToppleUpdate::update()
 			doPhaseStuff(STPHASE_FINAL, getObject()->getPosition());
 
 			if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-				FXList::doFXObj(d->m_toppleDoneFXList, getObject());
+				TheGameLogic->playFXObj(d->m_toppleDoneFXList, getObject());
 
 			m_toppleFrame = TheGameLogic->getFrame();
 		}
@@ -338,7 +339,7 @@ void StructureToppleUpdate::doAngleFX(Real curAngle, Real newAngle)
 		if ((it->angle > curAngle) && (it->angle <= newAngle))
 		{
 			if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-				FXList::doFXObj(it->fxList, getObject());
+				TheGameLogic->playFXObj(it->fxList, getObject());
 		}
 	}
 
@@ -432,7 +433,7 @@ void StructureToppleUpdate::doDamageLine(Object *building, const WeaponTemplate*
 
 		// do the crushing particle effects
 		if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-			FXList::doFXPos(d->m_crushingFXList, &target);
+			TheGameLogic->playFXPos(d->m_crushingFXList, &target);
 	}
 
 	// Make sure there are weapons fired and FX done on the edge of the building.
@@ -444,7 +445,7 @@ void StructureToppleUpdate::doDamageLine(Object *building, const WeaponTemplate*
 
 	// do the crushing particle effects
 	if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-		FXList::doFXPos(d->m_crushingFXList, &target);
+		TheGameLogic->playFXPos(d->m_crushingFXList, &target);
 
 	// Do the flying debris for this line.
 	target.x = building->getPosition()->x + jcos;
@@ -462,7 +463,7 @@ void StructureToppleUpdate::doToppleStartFX(Object *building, const DamageInfo *
 	const DamageInfo *lastDamageInfo = getObject()->getBodyModule()->getLastDamageInfo();
 
 	if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-		FXList::doFXPos(d->m_toppleStartFXList, building->getPosition());
+		TheGameLogic->playFXPos(d->m_toppleStartFXList, building->getPosition());
 
 	doPhaseStuff(STPHASE_INITIAL, building->getPosition());
 }
@@ -476,7 +477,7 @@ void StructureToppleUpdate::doToppleDelayBurstFX()
 
 	DEBUG_LOG(("Doing topple delay burst on frame %d", TheGameLogic->getFrame()));
 	if( lastDamageInfo == nullptr || getDamageTypeFlag( d->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
-		FXList::doFXPos(d->m_toppleDelayFXList, &m_delayBurstLocation);
+		TheGameLogic->playFXPos(d->m_toppleDelayFXList, &m_delayBurstLocation);
 
 	Object *building = getObject();
 	Drawable *drawable = building->getDrawable();
@@ -486,19 +487,15 @@ void StructureToppleUpdate::doToppleDelayBurstFX()
 
 		for (std::vector<FXBoneInfo>::const_iterator it = d->fxbones.begin(); it != d->fxbones.end(); ++it)
 		{
-			ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(it->particleSystemTemplate);
-			if (sys != nullptr)
+			ParticleSpawn spawn(it->particleSystemTemplate);
+			Coord3D pos;
+			if (building->getPristineBonePositions(it->boneName.str(), 0, &pos, nullptr, 1) == 1)
 			{
-				Coord3D pos;
-				if (building->getPristineBonePositions(it->boneName.str(), 0, &pos, nullptr, 1) == 1)
-				{
-					// got the bone position...
-					sys->setPosition(&pos);
-
-					// Attach it to the object...
-					sys->attachToDrawable(drawable);
-				}
+				spawn.at(pos);
+				if (drawable)
+					spawn.attachTo(*drawable);
 			}
+			TheGameLogic->playParticles(spawn);
 		}
 	}
 

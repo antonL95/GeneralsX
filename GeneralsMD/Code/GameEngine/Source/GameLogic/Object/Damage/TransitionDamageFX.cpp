@@ -357,7 +357,7 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 
 					pos = getLocalEffectPos( &modData->m_fxList[ newState ][ i ].locInfo, getObject() );
 					getObject()->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
-					FXList::doFXPos( modData->m_fxList[ newState ][ i ].fx, &pos );
+					TheGameLogic->playFXPos( modData->m_fxList[ newState ][ i ].fx, &pos );
 
 				}
 

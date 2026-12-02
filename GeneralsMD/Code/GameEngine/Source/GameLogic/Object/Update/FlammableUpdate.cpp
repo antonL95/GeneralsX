@@ -435,10 +435,10 @@ void FlammableUpdate::startRetailBurn()
 		{
 			const Vector3 translation = transform.Get_Translation();
 			const Coord3D origin{translation.X, translation.Y, translation.Z};
-			FXList::doFXPos(effect, &origin, &transform);
+			TheGameLogic->playFXPos(effect, &origin, &transform);
 		}
 		else
-			FXList::doFXObj(effect, me);
+			TheGameLogic->playFXObj(effect, me);
 	}
 
 	const UnsignedInt now = TheGameLogic->getFrame();

@@ -94,7 +94,7 @@ void DamageFX::doDamageFX(DamageType t, Real damageAmount, const Object* source,
 	// since the victim is receiving the damage, it's the "primary" object.
 	// the source is the "secondary" object -- unused by most fx, but could be
 	// useful in some cases.
-	FXList::doFXObj(fx, victim, source);
+	TheGameLogic->playFXObj(fx, victim, source);
 }
 
 //-------------------------------------------------------------------------------------------------

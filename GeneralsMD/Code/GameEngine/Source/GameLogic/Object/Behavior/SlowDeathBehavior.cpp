@@ -435,7 +435,7 @@ void SlowDeathBehavior::doPhaseStuff(SlowDeathPhaseType sdphase)
 		const FXListVec& v = d->m_fx[sdphase];
 		DEBUG_ASSERTCRASH(idx>=0&&idx<v.size(),("bad idx"));
 		const FXList* fxl = v[idx];
-		FXList::doFXObj(fxl, getObject(), nullptr);
+		TheGameLogic->playFXObj(fxl, getObject(), nullptr);
 	}
 
 	listSize = d->m_ocls[sdphase].size();
