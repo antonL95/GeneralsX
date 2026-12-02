@@ -77,7 +77,6 @@
 #include "GameLogic/Module/PoisonedBehavior.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SupplyWarehouseCripplingBehavior.h"
-#include "GameLogic/Module/TechBuildingBehavior.h"
 
 // die includes
 #include "GameLogic/Module/CreateCrateDie.h"
@@ -94,14 +93,12 @@
 
 // logic update includes
 #include "GameLogic/Module/AIUpdate.h"
-#include "GameLogic/Module/AnimationSteeringUpdate.h"
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
 #include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
-#include "GameLogic/Module/EnemyNearUpdate.h"
 #include "GameLogic/Module/FireSpreadUpdate.h"
 #include "GameLogic/Module/FireWeaponUpdate.h"
 #include "GameLogic/Module/ClickReactionBehavior.h"
@@ -231,7 +228,6 @@
 #include "GameLogic/Module/HighlanderBody.h"
 #include "GameLogic/Module/ImmortalBody.h"
 #include "GameLogic/Module/StructureBody.h"
-#include "GameLogic/Module/UndeadBody.h"
 
 // contain includes
 // (none)
@@ -239,9 +235,6 @@
 // special power modules
 #include "GameLogic/Module/CashHackSpecialPower.h"
 #include "GameLogic/Module/DefectorSpecialPower.h"
-#ifdef ALLOW_DEMORALIZE
-#include "GameLogic/Module/DemoralizeSpecialPower.h"
-#endif
 #include "GameLogic/Module/OCLSpecialPower.h"
 #include "GameLogic/Module/AISpecialPowerUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -355,7 +348,6 @@ void ModuleFactory::init()
 	addModule( PoisonedBehavior );
 	addModule( RebuildHoleBehavior );
 	addModule( SupplyWarehouseCripplingBehavior );
-	addModule( TechBuildingBehavior );
 	addModule( SpawnBehavior );
 
 	// die modules
@@ -380,7 +372,6 @@ void ModuleFactory::init()
 	addModule( DeployStyleAIUpdate );
 	addModule( AssaultTransportAIUpdate );
 	addModule( ToppleUpdate );
-	addModule( EnemyNearUpdate );
 	addModule( LifetimeUpdate );
 	addModule( RadiusDecalUpdate );
 	addModule( AutoDepositUpdate );
@@ -522,7 +513,6 @@ void ModuleFactory::init()
 	addModule( StructureCollapseUpdate );
 	addModule( BoneFXUpdate );
 	addModule( RadarUpdate );
-	addModule( AnimationSteeringUpdate );
 	addModule( TransportAIUpdate );
 	addModule( WanderAIUpdate );
 	addModule( WorkerAIUpdate );
@@ -584,7 +574,6 @@ void ModuleFactory::init()
 	addModule( HighlanderBody );
 	addModule( ImmortalBody );
 	addModule( StructureBody );
-	addModule( UndeadBody );
 	if (registersRotwkModules())
 	{
 		addModule( RespawnBody );
@@ -600,9 +589,6 @@ void ModuleFactory::init()
 	// special power modules
 	addModule( CashHackSpecialPower );
 	addModule( DefectorSpecialPower );
-#ifdef ALLOW_DEMORALIZE
-	addModule( DemoralizeSpecialPower );
-#endif
 	addModule( OCLSpecialPower );
 	if (registersRotwkModules())
 	{
