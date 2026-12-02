@@ -46,6 +46,10 @@ if(SAGE_USE_DETERMINISTIC_MATH)
     # Make GameMath available (FetchContent_MakeAvailable is idempotent)
     FetchContent_MakeAvailable(gamemath)
 
+    if(RTS_BUILD_OPTION_ASAN AND NOT MSVC)
+        target_compile_options(gamemath PRIVATE -fno-sanitize=shift-base)
+    endif()
+
     # Ensure GameMath includes are available to ALL targets
     # to prevent one-definition-rule violations and ensure USE_DETERMINISTIC_MATH activates consistently.
     include_directories(${gamemath_SOURCE_DIR}/include)
