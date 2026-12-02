@@ -108,10 +108,18 @@ packages=
 skipped=
 group_end=0
 outside_group=
+listed=
 set --
 for directory in "$registry"/packages/*; do
     [ -d "$directory" ] || continue
     name=${directory##*/}
+    case " $listed " in
+        *" $name "*)
+            printf 'Package directory listed twice, using it once: %s\n' "$name" >&2
+            continue
+            ;;
+    esac
+    listed="$listed $name"
     if [ -n "$only" ]; then
         case ",$only," in
             *,"$name",*) ;;
