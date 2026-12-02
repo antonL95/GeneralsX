@@ -307,7 +307,7 @@ private:
 		UnicodeString* asUnicodeString() { return (UnicodeString*)&m_value; }
 	};
 
-	struct DictPairData
+	struct alignas(DictPair) DictPairData
 	{
 		unsigned short	m_refCount;						// reference count
 		unsigned short	m_numPairsAllocated;  // length of data allocated
