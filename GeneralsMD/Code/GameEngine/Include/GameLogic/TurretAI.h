@@ -325,7 +325,7 @@ public:
 	Bool friend_isAnyWeaponInRangeOf(const Object* o) const;
 	TurretTargetType friend_getTurretTarget( Object*& obj, Coord3D& pos, Bool clearDeadTargets = TRUE ) const;
 	Bool friend_getTargetWasSetByIdleMood() const { return m_targetWasSetByIdleMood; }
-	const Team* friend_getVictimInitialTeam() const { return m_victimInitialTeam; }
+	UnsignedInt friend_getVictimInitialTeamID() const { return m_victimInitialTeamID; }
 	void friend_checkForIdleMoodTarget();
 	UnsignedInt friend_getNextIdleMoodTargetFrame() const;
 	void friend_notifyStateMachineChanged();
@@ -355,7 +355,7 @@ private:
 	Real											m_pitch;										///< pitch angle, if this supports it
 	AudioEventRTS							m_turretRotOrPitchSound;		///< Sound of turret rotation
 	UnsignedInt								m_enableSweepUntil;
-	Team*											m_victimInitialTeam; // The team of the victim at the BEGINNING of the attack. If it changes, we may need to stop the attack.
+	UnsignedInt									m_victimInitialTeamID;
 	mutable TurretTargetType	m_target;
 	UnsignedInt								m_continuousFireExpirationFrame;
 	UnsignedInt								m_sleepUntil;

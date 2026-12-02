@@ -34,6 +34,7 @@
 #include "Common/PerfTimer.h"
 #include "Common/RandomValue.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/Team.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 
@@ -48,6 +49,12 @@
 #include "GameLogic/WeaponSet.h"
 
 const UnsignedInt WAIT_INDEFINITELY = 0xffffffff;
+
+static TeamID teamIDOf(const Object* object)
+{
+	const Team* team = object->getTeam();
+	return team ? team->getID() : TEAM_ID_INVALID;
+}
 
 
 // ------------------------------------------------------------------------------------------------
@@ -295,7 +302,7 @@ TurretAI::TurretAI(Object* owner, const TurretAIData* data, WhichTurretType tur)
 	m_enabled(!data->m_initiallyDisabled),
 	m_firesWhileTurning(data->m_firesWhileTurning),
 	m_isForceAttacking(false),
-	m_victimInitialTeam(nullptr)
+	m_victimInitialTeamID(TEAM_ID_INVALID)
 {
 	m_continuousFireExpirationFrame = -1;
 	if (!m_data)
@@ -387,7 +394,7 @@ void TurretAI::loadPostProcess()
 {
 	Object *victim = m_turretStateMachine->getGoalObject();
 	if (victim) {
-		m_victimInitialTeam = victim->getTeam();
+		m_victimInitialTeamID = teamIDOf(victim);
 	}
 }
 
@@ -609,14 +616,14 @@ void TurretAI::setTurretTargetObject( Object *victim, Bool forceAttacking )
 		// to do...
 		if (sid != TURRETAI_AIM && sid != TURRETAI_FIRE)
 			m_turretStateMachine->setState( TURRETAI_AIM );
-		m_victimInitialTeam = victim->getTeam();
+		m_victimInitialTeamID = teamIDOf(victim);
 	}
 	else
 	{
 		// only change states if we are aiming.
 		if (sid == TURRETAI_AIM || sid == TURRETAI_FIRE)
 			m_turretStateMachine->setState(TURRETAI_HOLD);
-		m_victimInitialTeam = nullptr;
+		m_victimInitialTeamID = TEAM_ID_INVALID;
 	}
 }
 
@@ -649,14 +656,14 @@ void TurretAI::setTurretTargetPosition( const Coord3D* pos )
 		// to do...
 		if (sid != TURRETAI_AIM && sid != TURRETAI_FIRE)
 			m_turretStateMachine->setState( TURRETAI_AIM );
-		m_victimInitialTeam = nullptr;
+		m_victimInitialTeamID = TEAM_ID_INVALID;
 	}
 	else
 	{
 		// only change states if we are aiming.
 		if (sid == TURRETAI_AIM || sid == TURRETAI_FIRE)
 			m_turretStateMachine->setState(TURRETAI_HOLD);
-		m_victimInitialTeam = nullptr;
+		m_victimInitialTeamID = TEAM_ID_INVALID;
 	}
 }
 
@@ -1023,7 +1030,7 @@ StateReturnType TurretAIAimTurretState::update()
 			nothingInRange = !turret->friend_isAnyWeaponInRangeOf(enemy);
 			if (enemy == nullptr || !ableToAttackTarget ||
 					(!isPrimaryEnemy && nothingInRange) ||
-					enemy->getTeam() != turret->friend_getVictimInitialTeam()
+					teamIDOf(enemy) != turret->friend_getVictimInitialTeamID()
 			)
 			{
 				if (turret->friend_getTargetWasSetByIdleMood())
