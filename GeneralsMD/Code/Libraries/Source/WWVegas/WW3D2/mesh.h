@@ -150,6 +150,11 @@ public:
 	void								Set_Base_Vertex_Offset(int base) { BaseVertexOffset = base; }
 	int								Get_Base_Vertex_Offset() { return BaseVertexOffset; }
 
+	void								Set_Needs_Skin_Vertices(bool needed) { NeedsSkinVertices = needed; }
+	bool								Needs_Skin_Vertices() const { return NeedsSkinVertices; }
+	void								Set_Used_Skin_Vertices(bool used) { UsedSkinVertices = used; }
+	bool								Used_Skin_Vertices() const { return UsedSkinVertices; }
+
 	// Do old .w3d mesh files get fog turned on or off?
 	static bool						Legacy_Meshes_Fogged;
 
@@ -190,6 +195,8 @@ protected:
 	const MeshPoseCache &			Update_Pose_Cache(bool need_normals);
 
 	std::unique_ptr<MeshPoseCache>	PoseCache;
+	bool								NeedsSkinVertices = true;
+	bool								UsedSkinVertices = false;
 
 	friend class MeshBuilderClass;
 };

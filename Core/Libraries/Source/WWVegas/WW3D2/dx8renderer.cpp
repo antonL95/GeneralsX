@@ -88,7 +88,8 @@ public:
 typedef MultiListClass<PolyRemover>			PolyRemoverList;
 typedef MultiListIterator<PolyRemover>		PolyRemoverListIterator;
 
-#define VERTEX_BUFFER_OVERFLOW	0xffff		//'Generals' flag to signal when a mesh didn't fit in streaming vertex buffer.
+#define VERTEX_BUFFER_OVERFLOW	0xffff
+#define VERTEX_BUFFER_DEFERRED	0x10000
 
 /**
 ** PolyRenderTaskClass
@@ -312,6 +313,16 @@ void DX8FVFCategoryContainer::Render_Procedural_Material_Passes()
    			renderTasksRemaining = true;
    			continue;
    		}
+
+		mesh->Set_Used_Skin_Vertices(true);
+		if (mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED)
+		{
+			mesh->Set_Needs_Skin_Vertices(true);
+			last_mpr = mpr;
+			mpr = mpr->Get_Next_Visible();
+			renderTasksRemaining = true;
+			continue;
+		}
 
 		mpr->Peek_Mesh()->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer);
 		MatPassTaskClass * next_mpr = mpr->Get_Next_Visible();
@@ -1323,6 +1334,10 @@ void DX8SkinFVFCategoryContainer::Render()
 
 	unsigned int renderedVertexCount=0;
 
+	for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
+		visible->Set_Used_Skin_Vertices(false);
+	bool deferredRound = false;
+
 	MeshClass * mesh = VisibleSkinHead;
 	MeshClass * remainingMesh = VisibleSkinHead;
 	while (renderedVertexCount < VisibleVertexCount)
@@ -1336,6 +1351,20 @@ void DX8SkinFVFCategoryContainer::Render()
 
 				MeshModelClass * mmc = mesh->Peek_Model();
 				int mesh_vertex_count=mmc->Get_Vertex_Count();
+				const int previous_offset = mesh->Get_Base_Vertex_Offset();
+				if (deferredRound && (!mesh->Needs_Skin_Vertices() ||
+					(previous_offset != VERTEX_BUFFER_DEFERRED && previous_offset != VERTEX_BUFFER_OVERFLOW)))
+				{
+					mesh = mesh->Peek_Next_Visible_Skin();
+					continue;
+				}
+				if (!remainingMesh && !sorting && !mesh->Needs_Skin_Vertices())
+				{
+					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
+					renderedVertexCount += mesh_vertex_count;
+					mesh = mesh->Peek_Next_Visible_Skin();
+					continue;
+				}
 				//'Generals' mod to deal with cases where not all meshes fit in VB.
 				if (vertex_offset+mesh_vertex_count > maxVertexCount || remainingMesh)
 				{
@@ -1429,7 +1458,21 @@ void DX8SkinFVFCategoryContainer::Render()
 		}
 
 		Render_Procedural_Material_Passes();
+
+		if (renderedVertexCount >= VisibleVertexCount && !deferredRound)
+		{
+			for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
+			{
+				if (visible->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED && visible->Needs_Skin_Vertices())
+					renderedVertexCount -= visible->Peek_Model()->Get_Vertex_Count();
+			}
+			deferredRound = true;
+			remainingMesh = VisibleSkinHead;
+		}
 	}
+
+	for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
+		visible->Set_Needs_Skin_Vertices(visible->Used_Skin_Vertices());
 
 	//remove all the rendered data from queues
 	for (unsigned pass=0;pass<passes;++pass) {
@@ -1988,6 +2031,17 @@ void DX8TextureCategoryClass::Render()
 			Matrix4x4 queuedWorld;
 			DX8Wrapper::Get_Transform(D3DTS_WORLD, queuedWorld);
 			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer);
+		}
+		if (!drawn)
+			mesh->Set_Used_Skin_Vertices(true);
+		if (!drawn && mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED) {
+			mesh->Set_Needs_Skin_Vertices(true);
+			if (mesh->Get_ObjectScale() != 1.0f)
+				DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
+			last_prt = prt;
+			prt = prt->Get_Next_Visible();
+			renderTasksRemaining = true;
+			continue;
 		}
 		if (!drawn && sorted) {
 			renderer->Render_Sorted(mesh->Get_Base_Vertex_Offset(),mesh->Get_Bounding_Sphere());
