@@ -63,6 +63,8 @@ END {
         fail("a crossing horde left its lane")
     if (absolute(endX["Hero"] - 2150) > 10)
         fail("the hero did not arrive")
+    if (drift["Hero"] > 5)
+        fail("the hero went around the parked horde")
     if (knightReach < 1960)
         fail("the knights never reached the pikes")
     if (drift["Knights"] > 20)
