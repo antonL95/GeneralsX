@@ -1,3 +1,2 @@
 250 create Player_1 IdleWorkerDestroyFixture 0 970,3580,0
 252 idle-worker-destroy Player_1 IdleWorkerDestroyFixture 0
-256 idle-worker-destroy-probe Player_1

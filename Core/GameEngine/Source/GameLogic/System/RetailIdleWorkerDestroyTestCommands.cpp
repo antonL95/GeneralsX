@@ -21,13 +21,8 @@ void destroyIdleWorker(const RetailTestCommands::Context& ctx)
 	TheInGameUI->addIdleWorker(worker);
 	const Int added = TheInGameUI->getIdleWorkerCount() - before;
 	TheGameLogic->destroyObject(worker);
-	std::fprintf(stderr, "TEST idle-worker-destroy frame=%u added=%d\n", ctx.frame, added);
-}
-
-void probeIdleWorkers(const RetailTestCommands::Context& ctx)
-{
-	std::fprintf(stderr, "TEST idle-worker-destroy probe frame=%u listed=%d\n", ctx.frame,
-		TheInGameUI->getIdleWorkerCount());
+	const Int left = TheInGameUI->getIdleWorkerCount() - before;
+	std::fprintf(stderr, "TEST idle-worker-destroy frame=%u added=%d left=%d\n", ctx.frame, added, left);
 }
 }
 #endif
@@ -38,7 +33,6 @@ void registerRetailIdleWorkerDestroyTestCommands()
 {
 #if RTS_ZEROHOUR
 	registerAction("idle-worker-destroy", destroyIdleWorker);
-	registerAction("idle-worker-destroy-probe", probeIdleWorkers);
 #endif
 }
 }
