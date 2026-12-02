@@ -513,7 +513,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/ShroudCrateCollide.h
 #    Include/GameLogic/Module/SlavedUpdate.h
 #    Include/GameLogic/Module/SlowDeathBehavior.h
-#    Include/GameLogic/Module/SmartBombTargetHomingUpdate.h
 #    Include/GameLogic/Module/SpawnBehavior.h
 #    Include/GameLogic/Module/SpawnPointProductionExitUpdate.h
 #    Include/GameLogic/Module/SpecialAbility.h
@@ -1225,7 +1224,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/RadarUpdate.cpp
 #    Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp
 #    Source/GameLogic/Object/Update/SlavedUpdate.cpp
-#    Source/GameLogic/Object/Update/SmartBombTargetHomingUpdate.cpp
 #    Source/GameLogic/Object/Update/SpecialAbilityUpdate.cpp
 #    Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp
 #    Source/GameLogic/Object/Update/SpyVisionUpdate.cpp

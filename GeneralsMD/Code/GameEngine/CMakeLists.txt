@@ -401,7 +401,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SlavedUpdate.h
     Include/GameLogic/Module/RunOffMapBehavior.h
     Include/GameLogic/Module/SlowDeathBehavior.h
-    Include/GameLogic/Module/SmartBombTargetHomingUpdate.h
     Include/GameLogic/Module/SpawnBehavior.h
     Include/GameLogic/Module/SpawnPointProductionExitUpdate.h
     Include/GameLogic/Module/SpecialAbility.h
@@ -996,7 +995,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp
     Source/GameLogic/Object/Update/SlavedUpdate.cpp
     Source/GameLogic/Object/Update/RunOffMapBehavior.cpp
-    Source/GameLogic/Object/Update/SmartBombTargetHomingUpdate.cpp
     Source/GameLogic/Object/Update/SpecialAbilityUpdate.cpp
     Source/GameLogic/Object/Update/RotwkAbilityModules.cpp
     Source/GameLogic/Object/Update/RetailTransportTeleportModules.cpp

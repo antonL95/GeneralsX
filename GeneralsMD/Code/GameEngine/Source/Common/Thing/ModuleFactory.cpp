@@ -113,7 +113,6 @@
 #include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
-#include "GameLogic/Module/SmartBombTargetHomingUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/DynamicGeometryInfoUpdate.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
@@ -432,7 +431,6 @@ void ModuleFactory::init()
 	addModule( StealthDetectorUpdate );
 	addModule( StealthUpdate );
 	addModule( DeletionUpdate );
-	addModule( SmartBombTargetHomingUpdate );
 	addModule( DynamicShroudClearingRangeUpdate );
 	addModule( DeployStyleAIUpdate );
 	addModule( AssaultTransportAIUpdate );
