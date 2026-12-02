@@ -162,7 +162,7 @@ class SequentialScript : public MemoryPoolObject, public Snapshot
 public:
 
 	enum { START_INSTRUCTION = -1 };
-	Team *m_teamToExecOn;
+	TeamID m_teamToExecOnID;
 	ObjectID m_objectID;
 	Script *m_scriptToExecuteSequentially;
 	Int m_currentInstruction;								// Which action within m_scriptToExecuteSequentially am I currently executing?
@@ -459,10 +459,13 @@ protected:
 	Int								m_endGameTimer;
 	Int								m_closeWindowTimer;
 	Bool							m_letterBoxActive; ///< A scripted letterbox sequence is running
-	Team							*m_callingTeam;					///< Team that is calling script, used for THIS_TEAM
-	Object						*m_callingObject;					///< Object that is calling script, used for THIS_OBJECT
-	Team							*m_conditionTeam;				///< Team that is being used to evaluate conditions, used for THIS_TEAM
-	Object						*m_conditionObject;				///< Unit that is being used to evaluate conditions, used for THIS_OBJECT
+	Team *getCallingTeam() const;
+	Team *getConditionTeam() const;
+	static TeamID teamIDOf(const Team *team);
+	TeamID						m_callingTeamID;
+	ObjectID					m_callingObjectID;
+	TeamID						m_conditionTeamID;
+	ObjectID					m_conditionObjectID;
 	VecNamedRequests	m_namedObjects;
 	VecNamedRequests	m_retailUnitReferences[MAX_PLAYER_COUNT + 1];
 	Int getRetailUnitReferenceScope() const;

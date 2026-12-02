@@ -445,10 +445,10 @@ void ScriptEngine::addConditionTemplateInfo( Template *actionTemplate)
 ScriptEngine::ScriptEngine():
 m_numCounters(0),
 m_numFlags(0),
-m_callingTeam(nullptr),
-m_callingObject(nullptr),
-m_conditionTeam(nullptr),
-m_conditionObject(nullptr),
+m_callingTeamID(TEAM_ID_INVALID),
+m_callingObjectID(INVALID_ID),
+m_conditionTeamID(TEAM_ID_INVALID),
+m_conditionObjectID(INVALID_ID),
 m_currentPlayer(nullptr),
 m_skirmishHumanPlayer(nullptr),
 m_fade(FADE_NONE),
@@ -5298,10 +5298,10 @@ void ScriptEngine::reset()
 	m_sampledCameraPosition.zero();
 	m_letterBoxActive = FALSE;
 
-	m_callingTeam = nullptr;
-	m_callingObject = nullptr;
-	m_conditionTeam = nullptr;
-	m_conditionObject = nullptr;
+	m_callingTeamID = TEAM_ID_INVALID;
+	m_callingObjectID = INVALID_ID;
+	m_conditionTeamID = TEAM_ID_INVALID;
+	m_conditionObjectID = INVALID_ID;
 	m_currentPlayer = nullptr;
 	m_skirmishHumanPlayer = nullptr;
 	m_frameObjectCountChanged = 0;
@@ -6047,6 +6047,21 @@ PolygonTrigger *ScriptEngine::getQualifiedTriggerAreaByName( AsciiString name )
 //-------------------------------------------------------------------------------------------------
 /** getTeamNamed */
 //-------------------------------------------------------------------------------------------------
+TeamID ScriptEngine::teamIDOf(const Team *team)
+{
+	return team ? team->getID() : TEAM_ID_INVALID;
+}
+
+Team *ScriptEngine::getCallingTeam() const
+{
+	return TheTeamFactory->findTeamByID(m_callingTeamID);
+}
+
+Team *ScriptEngine::getConditionTeam() const
+{
+	return TheTeamFactory->findTeamByID(m_conditionTeamID);
+}
+
 Team * ScriptEngine::getTeamNamed(const AsciiString& authoredName)
 {
 	AsciiString teamName = authoredName;
@@ -6062,15 +6077,15 @@ Team * ScriptEngine::getTeamNamed(const AsciiString& authoredName)
 		// However, they've also built many of their single player maps with this string, where "teamThePlayer" is not intended as an alias.
 		return getRecordedLocalPlayer()->getDefaultTeam();
 	if (teamName == THIS_TEAM) {
-		if (m_callingTeam)
-			return m_callingTeam;
-		return m_conditionTeam;
+		if (Team *callingTeam = getCallingTeam())
+			return callingTeam;
+		return getConditionTeam();
 	}
-	if (m_callingTeam && m_callingTeam->getName() == teamName) {
-		return m_callingTeam;
+	if (Team *callingTeam = getCallingTeam(); callingTeam && callingTeam->getName() == teamName) {
+		return callingTeam;
 	}
-	if (m_conditionTeam && m_conditionTeam->getName() == teamName) {
-		return m_conditionTeam;
+	if (Team *conditionTeam = getConditionTeam(); conditionTeam && conditionTeam->getName() == teamName) {
+		return conditionTeam;
 	}
 	TeamPrototype *theTeamProto = TheTeamFactory->findTeamPrototype( teamName );
 	if (theTeamProto == nullptr) return nullptr;
@@ -6099,10 +6114,10 @@ Team * ScriptEngine::getTeamNamed(const AsciiString& authoredName)
 Object * ScriptEngine::getUnitNamed(const AsciiString& unitName)
 {
 	if (unitName == THIS_OBJECT) {
-		if (m_callingObject) {
-			return m_callingObject;
+		if (Object *callingObject = TheGameLogic->findObjectByID(m_callingObjectID)) {
+			return callingObject;
 		}
-		return m_conditionObject;
+		return TheGameLogic->findObjectByID(m_conditionObjectID);
 	}
 
 	if (const auto* reference = findRetailUnitReference(unitName))
@@ -6181,13 +6196,12 @@ void ScriptEngine::runScript(const AsciiString& scriptName, Team *pThisTeam)
 
 
 	Player *savPlayer = m_currentPlayer;
-//	Team *pSavConditionTeam = m_conditionTeam;
-	LatchRestore<Team *> latch(m_callingTeam, pThisTeam);
+	LatchRestore<TeamID> latch(m_callingTeamID, teamIDOf(pThisTeam));
 
-	m_conditionTeam = nullptr;
+	m_conditionTeamID = TEAM_ID_INVALID;
 	m_currentPlayer = RetailFileLayers::enabled() ? savPlayer : nullptr;
-	if (m_callingTeam) {
-		m_currentPlayer = m_callingTeam->getControllingPlayer();
+	if (pThisTeam) {
+		m_currentPlayer = pThisTeam->getControllingPlayer();
 	}
 	Script  *pScript = nullptr;
 	ScriptGroup *pGroup = findGroup(scriptName);
@@ -6217,8 +6231,6 @@ void ScriptEngine::runScript(const AsciiString& scriptName, Team *pThisTeam)
 			DEBUG_LOG(("WARNING: Script '%s' not defined.", scriptName.str()));
 		}
 	}
-	// m_callingTeam is restored automatically via LatchRestore
-	m_conditionTeam = m_conditionTeam;
 	m_currentPlayer = savPlayer;
 }
 
@@ -6234,8 +6246,7 @@ void ScriptEngine::runObjectScript(const AsciiString& scriptName, Object *pThisO
 	if (scriptName==NONE_STRING) {
 		return; // no script
 	}
-	Object *pSavCallingObject = m_callingObject;
-	m_callingObject = pThisObject;
+	LatchRestore<ObjectID> latch(m_callingObjectID, pThisObject ? pThisObject->getID() : INVALID_ID);
 	Script  *pScript = nullptr;
 	ScriptGroup *pGroup = findGroup(scriptName);
 	if (pGroup) {
@@ -6264,7 +6275,6 @@ void ScriptEngine::runObjectScript(const AsciiString& scriptName, Object *pThisO
 			DEBUG_LOG(("WARNING: Script '%s' not defined.", scriptName.str()));
 		}
 	}
-	m_callingObject = pSavCallingObject;
 }
 
 
@@ -7173,7 +7183,7 @@ void ScriptEngine::executeScript( Script *pScript )
 #endif
 #endif
 
-	Team *pSavConditionTeam = m_conditionTeam;
+	const TeamID savedConditionTeamID = m_conditionTeamID;
 	TeamPrototype *pProto = nullptr;
 
 	if (!pScript->getConditionTeamName().isEmpty()) {
@@ -7184,7 +7194,7 @@ void ScriptEngine::executeScript( Script *pScript )
 		// We have a team referred to in the conditions.  Iterate over the instances of the team,
 		// applying the script conditions (and possibly actions) to each instance of the team.
 		for (DLINK_ITERATOR<Team> iter = pProto->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
-			m_conditionTeam = iter.cur();
+			m_conditionTeamID = teamIDOf(iter.cur());
 			// If conditions evaluate to true, execute actions.
 			if (evaluateConditions(pScript)) {
 				// Script Debug window
@@ -7207,7 +7217,7 @@ void ScriptEngine::executeScript( Script *pScript )
 		}
 
 	} else {
-		m_conditionTeam = nullptr;
+		m_conditionTeamID = TEAM_ID_INVALID;
 		// If conditions evaluate to true, execute actions.
 		if (evaluateConditions(pScript)) {
 			if (pScript->getAction()) {
@@ -7239,7 +7249,7 @@ void ScriptEngine::executeScript( Script *pScript )
 #endif
 #endif
 
-	m_conditionTeam = pSavConditionTeam;
+	m_conditionTeamID = savedConditionTeamID;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -7268,15 +7278,13 @@ Bool ScriptEngine::evaluateCondition( Condition *pCondition )
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::friend_executeAction( ScriptAction *pActionHead, Team *pThisTeam )
 {
-	Team *pSavCallingTeam = m_callingTeam;
+	LatchRestore<TeamID> latch(m_callingTeamID, teamIDOf(pThisTeam));
 	Player *pSavPlayer = m_currentPlayer;
-	m_callingTeam = pThisTeam;
 	m_currentPlayer = RetailFileLayers::enabled() ? pSavPlayer : nullptr;
 	if (pThisTeam) {
 		m_currentPlayer = pThisTeam->getControllingPlayer();
 	}
 	executeActions(pActionHead);
-	m_callingTeam = pSavCallingTeam;
 	m_currentPlayer = pSavPlayer;
 }
 
@@ -7407,14 +7415,6 @@ void ScriptEngine::notifyOfObjectDestruction( Object *pDeadObject )
 	if (RetailFileLayers::enabled() || !pDeadObject->getName().isEmpty())
 	{
 		removeObjectFromCache(pDeadObject);
-	}
-
-	if (m_conditionObject == pDeadObject) {
-		m_conditionObject = nullptr;
-	}
-
-	if (m_callingObject == pDeadObject) {
-		m_callingObject = nullptr;
 	}
 }
 
@@ -7790,7 +7790,7 @@ void ScriptEngine::adjustToppleDirection( Object *object, Coord3D *direction)
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *player )
 {
-	LatchRestore<Team*> latch(m_callingTeam, thisTeam);
+	LatchRestore<TeamID> latch(m_callingTeamID, teamIDOf(thisTeam));
 	if (thisTeam) player = thisTeam->getControllingPlayer();
 	if (player==nullptr) player=m_currentPlayer;
 	LatchRestore<Player*> latch2(m_currentPlayer, player);
@@ -7983,7 +7983,7 @@ void ScriptEngine::appendSequentialScript(const SequentialScript *scriptToSequen
 		}
 
 		if ((scriptToSequence->m_objectID && scriptToSequence->m_objectID == seqScript->m_objectID) ||
-				 (scriptToSequence->m_teamToExecOn && scriptToSequence->m_teamToExecOn == seqScript->m_teamToExecOn)) {
+				 (scriptToSequence->m_teamToExecOnID != TEAM_ID_INVALID && scriptToSequence->m_teamToExecOnID == seqScript->m_teamToExecOnID)) {
 			found = true;
 			while (seqScript->m_nextScriptInSequence) {
 				seqScript = seqScript->m_nextScriptInSequence;
@@ -8056,20 +8056,21 @@ void ScriptEngine::notifyOfTeamDestruction(Team *teamDestroyed)
 	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); /* empty */) {
 		SequentialScript *seqScript = (*it);
 		if (!seqScript) {
+			++it;
 			continue;
 		}
 
-		if (seqScript->m_teamToExecOn == teamDestroyed) {
+		if (seqScript->m_teamToExecOnID == teamDestroyed->getID()) {
 			it = cleanupSequentialScript(it, TRUE);
 			continue;
 		}
 		++it;
 	}
 
-	if (m_callingTeam == teamDestroyed)
-		m_callingTeam = nullptr;
-	if (m_conditionTeam == teamDestroyed)
-		m_conditionTeam = nullptr;
+	if (m_callingTeamID == teamDestroyed->getID())
+		m_callingTeamID = TEAM_ID_INVALID;
+	if (m_conditionTeamID == teamDestroyed->getID())
+		m_conditionTeamID = TEAM_ID_INVALID;
 }
 
 void ScriptEngine::setSequentialTimer(Object *obj, Int frameCount)
@@ -8107,7 +8108,7 @@ void ScriptEngine::setSequentialTimer(Team *team, Int frameCount)
 			continue;
 		}
 
-		if (seqScript->m_teamToExecOn == team) {
+		if (seqScript->m_teamToExecOnID == team->getID()) {
 			// this is it.
 			seqScript->m_framesToWait = frameCount;
 			return;
@@ -8151,7 +8152,8 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 			continue;
 		}
 
-		Team *team = seqScript->m_teamToExecOn;
+		const TeamID teamID = seqScript->m_teamToExecOnID;
+		Team *team = TheTeamFactory->findTeamByID(teamID);
 		Object *obj = TheGameLogic->findObjectByID(seqScript->m_objectID);
 		if (!(obj || team)) {
 			it = cleanupSequentialScript(it, false);
@@ -8216,8 +8218,8 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 				}
 
 				if (action) {
-					m_conditionTeam = team;
-					m_conditionObject = obj;
+					m_conditionTeamID = teamID;
+					m_conditionObjectID = obj ? obj->getID() : INVALID_ID;
 					seqScript->m_framesToWait = -1;
 
 					// Save off the next action
@@ -8318,6 +8320,8 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		}
 	}
 	m_currentPlayer = nullptr;
+	m_conditionTeamID = TEAM_ID_INVALID;
+	m_conditionObjectID = INVALID_ID;
 }
 
 ScriptEngine::VecSequentialScriptPtrIt ScriptEngine::cleanupSequentialScript(VecSequentialScriptPtrIt it, Bool cleanDanglers)
@@ -8381,7 +8385,7 @@ void ScriptEngine::setEnableVTune(Bool value)
 }
 
 //----SequentialScript-----------------------------------------------------------------------------
-SequentialScript::SequentialScript() : m_teamToExecOn(nullptr),
+SequentialScript::SequentialScript() : m_teamToExecOnID(TEAM_ID_INVALID),
 																			 m_objectID(INVALID_ID),
 																			 m_scriptToExecuteSequentially(nullptr),
 																			 m_currentInstruction(START_INSTRUCTION),
@@ -8414,19 +8418,18 @@ void SequentialScript::xfer( Xfer *xfer )
 	xfer->xferVersion( &version, currentVersion );
 
 	// team
-	TeamID teamID = m_teamToExecOn ? m_teamToExecOn->getID() : TEAM_ID_INVALID;
+	TeamID teamID = TheTeamFactory->findTeamByID( m_teamToExecOnID ) ? m_teamToExecOnID : TEAM_ID_INVALID;
 	xfer->xferUser( &teamID, sizeof( TeamID ) );
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
 
-		// tie up pointer
-		m_teamToExecOn = TheTeamFactory->findTeamByID( teamID );
+		m_teamToExecOnID = teamID;
 
 		// sanity
-		if( teamID != TEAM_ID_INVALID && m_teamToExecOn == nullptr )
+		if( teamID != TEAM_ID_INVALID && TheTeamFactory->findTeamByID( teamID ) == nullptr )
 		{
 
-			DEBUG_CRASH(( "SequentialScript::xfer - Unable to find team by ID (#%d) for m_teamToExecOn",
+			DEBUG_CRASH(( "SequentialScript::xfer - Unable to find team by ID (#%d) for m_teamToExecOnID",
 										teamID ));
 			throw SC_INVALID_DATA;
 

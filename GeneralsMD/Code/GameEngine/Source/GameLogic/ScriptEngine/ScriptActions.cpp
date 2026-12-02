@@ -4847,7 +4847,7 @@ void ScriptActions::doTeamStartSequentialScript(const AsciiString& teamName, con
 
 
 	SequentialScript* seqScript = newInstance(SequentialScript);
-	seqScript->m_teamToExecOn = team;
+	seqScript->m_teamToExecOnID = team->getID();
 	seqScript->m_scriptToExecuteSequentially = script;
 	seqScript->m_timesToLoop = loopVal;
 
