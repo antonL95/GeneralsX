@@ -197,7 +197,7 @@ class List : public GenericList {
 		T First_Valid() const {return((T)GenericList::First_Valid());}
 		T Last() const {return((T)GenericList::Last());}
 		T Last_Valid() const {return((T)GenericList::Last_Valid());}
-		void Delete() {while (First()->Is_Valid()) delete First();}
+		void Delete() {while (T node = First_Valid()) delete node;}
 
 	private:
 		List(List<T> const & rvalue);

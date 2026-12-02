@@ -558,7 +558,7 @@ void RegistryClass::Load_Registry(const char *filename, char *old_path, char *ne
 
 		List<INISection *> &section_list = ini.Get_Section_List();
 
-		for (INISection *section = section_list.First() ; section != nullptr ; section = section->Next_Valid()) {
+		for (INISection *section = section_list.First_Valid() ; section != nullptr ; section = section->Next_Valid()) {
 
 			/*
 			** Build the new path to use in the registry.

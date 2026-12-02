@@ -271,8 +271,8 @@ AnimatedSoundMgrClass::Initialize (const char *ini_filename)
 		//	Loop over all the sections in the INI
 		//
 		List<INISection *> &section_list = ini_file->Get_Section_List ();
-		for (	INISection *section = section_list.First ();
-				section != nullptr && section->Is_Valid ();
+		for (	INISection *section = section_list.First_Valid ();
+				section != nullptr;
 				section = section->Next_Valid ())
 		{
 			//
