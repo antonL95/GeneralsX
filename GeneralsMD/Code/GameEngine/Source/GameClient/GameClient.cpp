@@ -52,6 +52,7 @@
 #include "Common/Module.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
+#include "Common/Radar.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RetailFileLayers.h"
@@ -791,6 +792,7 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
+	TheRadar->prepareDraw();
 	TheDisplay->processWindowResize();
 	TheDisplay->prepareDraw();
 

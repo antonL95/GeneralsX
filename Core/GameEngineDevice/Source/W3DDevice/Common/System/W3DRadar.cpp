@@ -717,6 +717,22 @@ void W3DRadar::drawIcons( Int pixelX, Int pixelY, Int width, Int height )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+void W3DRadar::updateShroudStatus()
+{
+	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
+	for (RadarObject *list : { m_objectList, m_localObjectList })
+		for (RadarObject *rObj = list; rObj; rObj = rObj->friend_getNext())
+			rObj->updateShroudStatus(playerIndex);
+}
+
+void W3DRadar::prepareDraw()
+{
+	if (!rts::localPlayerHasRadar())
+		return;
+	if (!RetailFileLayers::enabled() || TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0)
+		updateShroudStatus();
+}
+
 void W3DRadar::updateObjectTexture(TextureClass *texture)
 {
 	// reset the overlay texture
@@ -743,14 +759,13 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 		return false;
 	}
 
-	const Int playerIndex = localPlayer->getPlayerIndex();
 	const Object *obj = rObj->friend_getObject();
 
 	//
 	// check for shrouded status
 	// if object is fogged or shrouded, don't render it
 	//
-	if (obj->getShroudedStatus(playerIndex) > OBJECTSHROUD_PARTIAL_CLEAR)
+	if (rObj->getShroudStatus() > OBJECTSHROUD_PARTIAL_CLEAR)
 	{
 		return false;
 	}
@@ -1806,6 +1821,7 @@ void W3DRadar::refreshObjects()
 	{
 		if (m_overlayTexture != nullptr)
 		{
+			updateShroudStatus();
 			updateObjectTexture(m_overlayTexture);
 		}
 	}

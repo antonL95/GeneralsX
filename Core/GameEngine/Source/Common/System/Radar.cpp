@@ -113,6 +113,11 @@ RadarObject::~RadarObject()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+void RadarObject::updateShroudStatus( Int playerIndex )
+{
+	m_shroudStatus = m_object->getShroudedStatus( playerIndex );
+}
+
 Bool RadarObject::isTemporarilyHidden() const
 {
 	Drawable* draw = m_object->getDrawable();

@@ -61,6 +61,7 @@ public:
 
 	virtual void init() override;																		///< subsystem init
 	virtual void update() override;																	///< subsystem update
+	void prepareDraw() override;
 	virtual void reset() override;																		///< subsystem reset
 
 	virtual void newMap( TerrainLogic *terrain ) override;				///< reset radar for new map
@@ -96,6 +97,7 @@ protected:
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
 	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
 	void updateObjectTexture(TextureClass *texture);
+	void updateShroudStatus();
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
 	void renderObjectList( const RadarObject *listHead, TextureClass *texture, Bool heroesOnly = FALSE );
 	void interpolateColorForHeight( RGBColor *color,

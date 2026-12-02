@@ -109,6 +109,9 @@ public:
 
 	Bool isTemporarilyHidden() const;
 
+	void updateShroudStatus( Int playerIndex );
+	ObjectShroudStatus getShroudStatus() const { return m_shroudStatus; }
+
 protected:
 
 	// snapshot methods
@@ -119,6 +122,7 @@ protected:
 	Object *m_object;				///< the object
 	RadarObject *m_next;		///< next radar object
 	Color m_color;					///< color to draw for this object on the radar
+	ObjectShroudStatus m_shroudStatus = OBJECTSHROUD_SHROUDED;
 
 };
 
@@ -164,6 +168,7 @@ public:
 	virtual void init() override { }														///< subsystem initialization
 	virtual void reset() override;															///< subsystem reset
 	virtual void update() override;														///< subsystem per frame update
+	virtual void prepareDraw() {}
 
 	// is the game window parameter the radar window
 	Bool isRadarWindow( GameWindow *window ) { return window != nullptr && window == getRadarWindow(); }
