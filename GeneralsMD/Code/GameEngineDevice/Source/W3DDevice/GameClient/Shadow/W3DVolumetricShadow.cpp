@@ -36,6 +36,7 @@
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <assert.h>
+#include <utility>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "WWLib/always.h"
@@ -866,8 +867,7 @@ Int W3DShadowGeometry::initFromHLOD(RenderObjClass *robj)
 			m_numTotalsVerts += newVertexCount;
 			geomMesh->m_parentGeometry = this;
 
-			// build our neighboring polygon information (bind pose; topology is pose-independent)
-			geomMesh->buildPolygonNeighbors();
+			geomMesh->buildPolygonNormals();
 
 			geomMesh++;
 			m_meshCount++;
@@ -943,8 +943,7 @@ Int W3DShadowGeometry::initFromMesh(RenderObjClass *robj)
 	m_meshCount=1;
 	m_numTotalsVerts=newVertexCount;
 
-	// build our neighboring polygon information
-	geomMesh->buildPolygonNeighbors();
+	geomMesh->buildPolygonNormals();
 
 	return TRUE;
 }
@@ -990,9 +989,14 @@ W3DShadowGeometryMesh::~W3DShadowGeometryMesh()
 // ============================================================================
 PolyNeighbor *W3DShadowGeometryMesh::GetPolyNeighbor( Int polyIndex )
 {
-if (!m_polyNeighbors) {
-	buildPolygonNeighbors();
-}
+	if (!m_polyNeighbors)
+	{
+		const Vector3 *posedVerts = std::exchange(m_posedVerts, nullptr);
+		const Vector3 *posedNormals = std::exchange(m_posedNormals, nullptr);
+		buildPolygonNeighbors();
+		m_posedVerts = posedVerts;
+		m_posedNormals = posedNormals;
+	}
 
 	// sanity
 	if( polyIndex < 0 || polyIndex >= m_numPolyNeighbors )
