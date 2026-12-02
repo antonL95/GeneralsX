@@ -41,6 +41,7 @@
 #include "textureloader.h"
 #include "WWLib/mutex.h"
 #include "WWLib/thread.h"
+#include "fixed_clock_compat.h"
 #include "WWDebug/wwdebug.h"
 #include "texture.h"
 #include "WWLib/ffactory.h"
@@ -980,7 +981,15 @@ void TextureLoader::Begin_Load_And_Queue(TextureLoadTaskClass *task)
 		// without actually listing the reasons. I suspect
 		// it has something to do with visually important textures,
 		// like those in the foreground, starting their load last.
-		_BackgroundQueue.Push_Front(task);
+		if (FixedClock::isEnabled())
+		{
+			task->Load();
+			_ForegroundQueue.Push_Back(task);
+		}
+		else
+		{
+			_BackgroundQueue.Push_Front(task);
+		}
 	} else {
 		// unable to load.
 		if (task->Peek_Texture() != nullptr)

@@ -1,4 +1,6 @@
 #include "PreRTS.h"
+#include "Common/AudioRandomValue.h"
+#include "fixed_clock_compat.h"
 #include "GameClient/RetailMusicScripts.h"
 
 #include "Common/AudioAffect.h"
@@ -308,7 +310,7 @@ void runActions(ScriptAction* action)
 			{
 				const Int lo = parameter(1)->getInt();
 				const Int hi = parameter(2)->getInt();
-				s_counters[parameter(0)->getString()] = {GameClientRandomValue(std::min(lo, hi), std::max(lo, hi)), FALSE};
+				s_counters[parameter(0)->getString()] = {FixedClock::isEnabled() ? GameAudioRandomValue(std::min(lo, hi), std::max(lo, hi)) : GameClientRandomValue(std::min(lo, hi), std::max(lo, hi)), FALSE};
 				break;
 			}
 			case ScriptAction::SET_MILLISECOND_TIMER:
@@ -318,7 +320,7 @@ void runActions(ScriptAction* action)
 				if (type == ScriptAction::SET_RANDOM_MSEC_TIMER)
 				{
 					const Real end = parameter(2)->getReal();
-					seconds = GameClientRandomValueReal(std::min(seconds, end), std::max(seconds, end));
+					seconds = FixedClock::isEnabled() ? GameAudioRandomValueReal(std::min(seconds, end), std::max(seconds, end)) : GameClientRandomValueReal(std::min(seconds, end), std::max(seconds, end));
 				}
 				const Real frames = seconds * LOGICFRAMES_PER_SECOND;
 				if (frames >= 0 && frames < static_cast<Real>(std::numeric_limits<Int>::max()))

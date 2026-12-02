@@ -1,4 +1,6 @@
 #include "PreRTS.h"
+#include "Common/AudioRandomValue.h"
+#include "fixed_clock_compat.h"
 
 #include "GameClient/RetailEva.h"
 
@@ -954,7 +956,8 @@ void update()
 	const SideSound *side = findSound(event, *player);
 	if (!side || side->sounds.empty())
 		return;
-	const AsciiString &sound = side->sounds[GameClientRandomValue(0, static_cast<Int>(side->sounds.size() - 1))];
+	const Int last = static_cast<Int>(side->sounds.size() - 1);
+	const AsciiString &sound = side->sounds[FixedClock::isEnabled() ? GameAudioRandomValue(0, last) : GameClientRandomValue(0, last)];
 	if (sound.compareNoCase("None") == 0)
 		return;
 

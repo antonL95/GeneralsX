@@ -105,6 +105,7 @@ endif()
 
 if (UNIX)
 set(SOURCE_COMPAT
+    fixed_clock_compat.cpp
     module_compat.cpp
     string_compat.cpp
     thread_compat.cpp

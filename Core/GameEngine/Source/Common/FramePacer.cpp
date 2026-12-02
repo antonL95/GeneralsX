@@ -27,6 +27,8 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/NetworkInterface.h"
 
+#include "fixed_clock_compat.h"
+
 
 FramePacer* TheFramePacer = nullptr;
 
@@ -63,6 +65,8 @@ void FramePacer::update()
 	// Uses a high resolution counter to cap the frame rate more accurately to the desired limit than retail did.
 	const UnsignedInt maxFps = getActualFramesPerSecondLimit();
 	m_updateTime = m_frameRateLimit.wait(maxFps);
+	if (FixedClock::advance(TheGameLogic != nullptr ? TheGameLogic->getFrame() : 0, LOGICFRAMES_PER_SECOND))
+		m_updateTime = SECONDS_PER_LOGICFRAME_REAL;
 
 	if (TheGameLogic != nullptr)
 	{

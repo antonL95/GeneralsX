@@ -115,6 +115,7 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
         VK_DRIVER_FILES="/usr/share/vulkan/icd.d/lvp_icd.json",
         LD_LIBRARY_PATH=":".join(sorted({str(path.parent) for path in build.rglob("*.so*")})),
         GENERALSX_TEST_COMMANDS=str(commands_path),
+        GENERALSX_TEST_FIXED_CLOCK="0",
         GENERALSX_TRACE_ABILITY_TIMING="1",
         GENERALSX_TRACE_RETAIL_FX_LISTS="1",
         PLAYTEST_FRAMES=" ".join(map(str, frames)),

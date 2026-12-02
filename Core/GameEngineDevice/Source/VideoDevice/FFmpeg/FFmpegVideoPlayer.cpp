@@ -55,7 +55,15 @@ extern "C" {
 #include "OpenALAudioDevice/OpenALAudioStream.h"
 #endif
 
+#include "fixed_clock_compat.h"
 #include <chrono>
+
+static uint64_t videoClockMilliseconds()
+{
+	if (FixedClock::isEnabled())
+		return FixedClock::milliseconds();
+	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
 
 //----------------------------------------------------------------------------
 //         Externals
@@ -345,7 +353,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file, Real authoredVolume)
 	audioStream->play();
 #endif
 
-	m_startTime = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+	m_startTime = videoClockMilliseconds();
 }
 
 //============================================================================
@@ -523,7 +531,7 @@ void FFmpegVideoStream::update()
 
 Bool FFmpegVideoStream::isFrameReady()
 {
-	uint64_t time = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+	uint64_t time = videoClockMilliseconds();
 	bool ready = (time - m_startTime) >= m_ffmpegFile->getFrameTime() * frameIndex();
 	return ready;
 

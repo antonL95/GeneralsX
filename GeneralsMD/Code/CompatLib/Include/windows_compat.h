@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fixed_clock_compat.h"
+
 #include <string.h>  // For memset, used by GlobalMemoryStatus stub
 
 // GeneralsX @build BenderAI 12/02/2026 Pre-define guards to prevent DXVK conflicts
@@ -185,6 +187,8 @@ inline BOOL GetVersionEx(OSVERSIONINFO* lpVersionInfo) {
 // Timing functions: timeBeginPeriod(), timeEndPeriod() for Linux
 static inline DWORD timeGetTime(void)
 {
+    if (FixedClock::isEnabled())
+        return FixedClock::milliseconds();
     struct timeval tv;
     gettimeofday(&tv, nullptr);
     return (DWORD)((tv.tv_sec * 1000) + (tv.tv_usec / 1000));

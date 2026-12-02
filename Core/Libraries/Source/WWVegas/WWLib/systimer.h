@@ -47,9 +47,12 @@
 #define MS_TIMER_SECOND 1000
 #else
 #include <sys/time.h>
+#include "fixed_clock_compat.h"
 
 inline unsigned int systimerGetMS()
 {
+	if (FixedClock::isEnabled())
+		return FixedClock::milliseconds();
 	struct timeval tv;
 	gettimeofday(&tv, nullptr);
 	return (unsigned int)((tv.tv_sec * 1000) + (tv.tv_usec / 1000));

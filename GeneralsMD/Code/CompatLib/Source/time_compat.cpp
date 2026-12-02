@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT OR GPL-2.0-or-later */
 #include "types_compat.h"
 #include "time_compat.h"
+#include "fixed_clock_compat.h"
 
 #include <time.h>
 
@@ -11,6 +12,8 @@
 
 DWORD timeGetTime(void)
 {
+  if (FixedClock::isEnabled())
+    return FixedClock::milliseconds();
   // Boost could be used but is slow
 #ifdef __APPLE__
   // macOS: Use mach_absolute_time() for uptime

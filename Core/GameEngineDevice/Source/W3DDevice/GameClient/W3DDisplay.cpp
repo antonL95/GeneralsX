@@ -56,6 +56,7 @@ static void drawFramerateBar();
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/FramePacer.h"
+#include "fixed_clock_compat.h"
 #include "Common/GameEngine.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
@@ -1352,6 +1353,13 @@ const UnsignedInt START_CUMU_FRAME = LOGICFRAMES_PER_SECOND / 2;	// skip first h
 
 void W3DDisplay::updateAverageFPS()
 {
+	if (FixedClock::isRunning())
+	{
+		m_currentFPS = LOGICFRAMES_PER_SECONDS_REAL;
+		m_averageFPS = LOGICFRAMES_PER_SECONDS_REAL;
+		return;
+	}
+
 	constexpr const Int FPS_HISTORY_SIZE = 30;
 
 	static Int64 lastUpdateTime64 = 0;
