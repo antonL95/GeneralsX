@@ -296,6 +296,7 @@ public:
 																									 messages and put them on the
 																									 stream for the raw state. */
 
+	virtual void prepareDraw() {}
 	virtual void draw() override;													///< draw the mouse
 	virtual void setPosition( Int x, Int y );						///< set the mouse position
 	virtual void setCursor( MouseCursor cursor ) = 0;		///< set mouse cursor

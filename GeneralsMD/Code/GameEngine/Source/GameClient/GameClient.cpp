@@ -791,6 +791,8 @@ void GameClient::update()
 	}
 
 	TheInGameUI->prepareDraw();
+	if (TheMouse && !UiTest::isActive())
+		TheMouse->prepareDraw();
 	TheDisplay->prepareDraw();
 
 	{

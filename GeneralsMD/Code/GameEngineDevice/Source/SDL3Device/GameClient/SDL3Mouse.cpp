@@ -595,9 +595,13 @@ void SDL3Mouse::setCursor(MouseCursor cursor)
 	m_currentCursor = cursor;
 }
 
-void SDL3Mouse::draw(void)
+void SDL3Mouse::prepareDraw()
 {
 	setCursor(m_currentCursor);
+}
+
+void SDL3Mouse::draw(void)
+{
 	if ((m_retailCommandTooltip || m_retailWorldTooltip) && m_visible)
 		drawTooltip();
 }
