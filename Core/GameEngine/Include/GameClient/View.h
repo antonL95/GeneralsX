@@ -277,8 +277,8 @@ public:
 	enum CameraLockType { LOCK_FOLLOW, LOCK_TETHER };
 	virtual void setSnapMode( CameraLockType lockType, Real lockDist ) { m_lockType = lockType; m_lockDist = lockDist; }
 
-	virtual Drawable *getCameraLockDrawable() const { return m_cameraLockDrawable; }
-	virtual void setCameraLockDrawable(Drawable *drawable) { m_cameraLockDrawable = drawable; m_lockDist = 0.0f; }
+	virtual Drawable *getCameraLockDrawable() const;
+	virtual void setCameraLockDrawable(Drawable *drawable);
 
 	virtual void setMouseLock( Bool mouseLocked ) { m_mouseLocked = mouseLocked; }					///< lock/unlock the mouse input to the tactical view
 	virtual Bool isMouseLocked() { return m_mouseLocked; }														///< is the mouse input locked to the tactical view?
@@ -358,7 +358,7 @@ protected:
 	Real m_terrainHeightAtPivot;																///< Actual terrain height at camera pivot
 
 	ObjectID m_cameraLock;																			///< if nonzero, id of object that the camera should follow
-	Drawable *m_cameraLockDrawable;															///< if nonzero, drawable of object that camera should follow.
+	DrawableID m_cameraLockDrawableID;
 	CameraLockType m_lockType;																	///< are we following or just tethering?
 	Real m_lockDist;																						///< how far can we be when tethered?
 

@@ -72,7 +72,7 @@ View::View()
 	m_angle = 0.0f;
 	m_pitch = 0.0f;
 	m_cameraLock = INVALID_ID;
-	m_cameraLockDrawable = nullptr;
+	m_cameraLockDrawableID = INVALID_DRAWABLE_ID;
 	m_zoomLimited = TRUE;
 
 	// create unique view ID
@@ -92,6 +92,19 @@ View::~View()
 {
 }
 
+Drawable *View::getCameraLockDrawable() const
+{
+	if (m_cameraLockDrawableID == INVALID_DRAWABLE_ID || TheGameClient == nullptr)
+		return nullptr;
+	return TheGameClient->findDrawableByID(m_cameraLockDrawableID);
+}
+
+void View::setCameraLockDrawable(Drawable *drawable)
+{
+	m_cameraLockDrawableID = drawable ? drawable->getID() : INVALID_DRAWABLE_ID;
+	m_lockDist = 0.0f;
+}
+
 void View::init()
 {
 	m_width = DEFAULT_VIEW_WIDTH;
@@ -101,7 +114,7 @@ void View::init()
 	m_pos.zero();
 	m_angle = 0.0f;
 	m_cameraLock = INVALID_ID;
-	m_cameraLockDrawable = nullptr;
+	m_cameraLockDrawableID = INVALID_DRAWABLE_ID;
 	m_zoomLimited = TRUE;
 
 	m_clipDepthMultiplier = 1.0f;
