@@ -142,7 +142,7 @@ UnsignedInt RetailTribute::amountLimit(const Player& sender, const Player& recip
 
 #define MAX_PATH_SUBJECTS 64
 static Bool theBuildPlan = false;
-static Object *thePlanSubject[ MAX_PATH_SUBJECTS ];
+static ObjectID thePlanSubject[ MAX_PATH_SUBJECTS ];
 static int thePlanSubjectCount = 0;
 //static WindowLayout *background = nullptr;
 
@@ -161,11 +161,11 @@ static void doMoveTo( Object *obj, const Coord3D *pos )
 
 			// if this object isn't in the buildPlan set, add it
 			for( i=0; i<thePlanSubjectCount; i++ )
-				if (thePlanSubject[i] == obj)
+				if (thePlanSubject[i] == obj->getID())
 					break;
 
-			if (i == thePlanSubjectCount)
-				thePlanSubject[ thePlanSubjectCount++ ] = obj;
+			if (i == thePlanSubjectCount && thePlanSubjectCount < MAX_PATH_SUBJECTS)
+				thePlanSubject[ thePlanSubjectCount++ ] = obj->getID();
 
 			ai->queueWaypoint( pos );
 		}
@@ -1358,7 +1358,8 @@ bool GameLogic::onEndPathBuild(MAYBE_UNUSED GameMessage *msg)
 	// tell everyone who participated in the plan to move
 	for( int i=0; i<thePlanSubjectCount; i++ )
 	{
-		AIUpdateInterface *ai = thePlanSubject[i]->getAIUpdateInterface();
+		Object *subject = TheGameLogic->findObjectByID(thePlanSubject[i]);
+		AIUpdateInterface *ai = subject ? subject->getAIUpdateInterface() : nullptr;
 		if (ai)
 			ai->executeWaypointQueue();
 	}
