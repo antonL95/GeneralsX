@@ -35,6 +35,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 
 #ifndef _WIN32
 // GeneralsX @bugfix felipebraz 23/03/2026 Asset root fallback path for loose file lookups.
@@ -50,6 +53,42 @@ StdLocalFileSystem::StdLocalFileSystem() : LocalFileSystem()
 
 StdLocalFileSystem::~StdLocalFileSystem() {
 }
+
+#ifndef _WIN32
+static std::string lowercaseAscii(std::string text)
+{
+	std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	return text;
+}
+
+static std::filesystem::path findEntryIgnoringCase(const std::filesystem::path& directory, const std::string& name, Int access)
+{
+	std::error_code ec;
+	if (access & File::WRITE)
+	{
+		for (auto& entry : std::filesystem::directory_iterator(directory, ec))
+		{
+			if (strcasecmp(entry.path().filename().string().c_str(), name.c_str()) == 0)
+				return entry.path().filename();
+		}
+		return std::filesystem::path();
+	}
+
+	static std::mutex mutex;
+	static std::unordered_map<std::string, std::unordered_map<std::string, std::filesystem::path>> listings;
+	std::lock_guard<std::mutex> lock(mutex);
+	auto listing = listings.find(directory.string());
+	if (listing == listings.end())
+	{
+		std::unordered_map<std::string, std::filesystem::path> names;
+		for (auto& entry : std::filesystem::directory_iterator(directory, ec))
+			names.emplace(lowercaseAscii(entry.path().filename().string()), entry.path().filename());
+		listing = listings.emplace(directory.string(), std::move(names)).first;
+	}
+	const auto found = listing->second.find(lowercaseAscii(name));
+	return found == listing->second.end() ? std::filesystem::path() : found->second;
+}
+#endif
 
 //DECLARE_PERF_TIMER(StdLocalFileSystem_openFile)
 static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, Int access)
@@ -99,14 +138,7 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 				}
 				else
 				{
-					for (auto& entry : std::filesystem::directory_iterator(assetRootCurrent, ecAssetCase))
-					{
-						if (strcasecmp(entry.path().filename().string().c_str(), p.string().c_str()) == 0)
-						{
-							pathFixedPart = entry.path().filename();
-							break;
-						}
-					}
+					pathFixedPart = findEntryIgnoringCase(assetRootCurrent, p.string(), access);
 				}
 
 				if (pathFixedPart.empty())
@@ -160,14 +192,7 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 			else
 			{
 				// Check if the subpath exists using case-insensitive comparison
-				for (auto& entry : std::filesystem::directory_iterator(pathFixed, ec))
-				{
-					if (strcasecmp(entry.path().filename().string().c_str(), p.string().c_str()) == 0)
-					{
-						pathFixedPart = entry.path().filename();
-						break;
-					}
-				}
+				pathFixedPart = findEntryIgnoringCase(pathFixed, p.string(), access);
 			}
 
 			if (pathFixedPart.empty())
