@@ -941,7 +941,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				distanceSquared(*ai->getGoalPosition(), goal.slot) > FORMATION_REPATH_DISTANCE * FORMATION_REPATH_DISTANCE)))
 				ai->aiMoveToPositionEvenIfSleeping(&goal.slot, CMD_FROM_SCRIPT);
 		}
-		else if (!ai->isIdle())
+		else if (!ai->isIdle() || ai->isSteppingAside())
 			ai->aiIdle(CMD_FROM_SCRIPT);
 		else if (goal.error > 1.0f || goal.hordeMoving)
 			ai->wakeForFormation();

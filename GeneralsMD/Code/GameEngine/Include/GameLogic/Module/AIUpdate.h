@@ -541,6 +541,7 @@ public:
 	void clearCrushBrace();
 	Bool stanceAllowsChase(const Object* target) const;
 	Bool isMovingAwayFrom(Object *obj) const;
+	Bool isSteppingAside() const;
 
 	// the following routines should only be called by the AIInternalMoveToState.
 	// They are used to determine when we are really through moving.  Due to the nature of the beast,

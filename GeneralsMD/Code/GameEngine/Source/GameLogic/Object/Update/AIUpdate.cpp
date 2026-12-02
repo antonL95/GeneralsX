@@ -3743,6 +3743,12 @@ Bool AIUpdateInterface::isMovingAwayFrom(Object *obj)	 const
 	}
 	return FALSE;
 }
+
+Bool AIUpdateInterface::isSteppingAside() const
+{
+	return m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY;
+}
+
 void AIUpdateInterface::holdForWeaponUntil(UnsignedInt frame)
 {
 	m_weaponMovementHoldUntil = std::max(m_weaponMovementHoldUntil, frame);
