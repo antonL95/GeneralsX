@@ -63,7 +63,7 @@ void runTest(const RetailTestCommands::Context& ctx)
 	const Coord3D savedHome = info->m_homeLocation;
 
 	info->m_productionPriority = defaultProto->getTemplateInfo()->m_productionPriority + 100;
-	Team* memberTeam = newInstance(Team)(recruitProto, TEAM_ID_INVALID);
+	Team* memberTeam = TheTeamFactory->createTemporaryTeam(recruitProto);
 	memberTeam->setActive();
 	anchor->setTeam(memberTeam);
 
@@ -84,7 +84,7 @@ void runTest(const RetailTestCommands::Context& ctx)
 
 	info->m_hasHomeLocation = TRUE;
 	info->m_homeLocation = homePos;
-	Team* emptyTeam = newInstance(Team)(recruitProto, TEAM_ID_INVALID);
+	Team* emptyTeam = TheTeamFactory->createTemporaryTeam(recruitProto);
 	emptyTeam->setActive();
 
 	runRecruit(emptyTeam, 1, emptyFixtureUnitName);

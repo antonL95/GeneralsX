@@ -47,7 +47,7 @@ void formerMemberHealth(const RetailTestCommands::Context& ctx)
 	Object* member = members->front();
 	contain->removeFromContain(member);
 	Team* original = member->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	member->setTemporaryTeam(team);
 	const Bool empty = teamHealthIsPercent(team, 0);
 	member->setTemporaryTeam(original);

@@ -761,6 +761,7 @@ public:
 
 	/// create a team given an explicitly team prototype rather than a prototype name
 	Team *createTeamOnPrototype( TeamPrototype *prototype );
+	Team *createTemporaryTeam( TeamPrototype *prototype );
 
 	/// create a team. there must be a TeamPrototype with the given name, or an exception is thrown.
 	Team *createInactiveTeam(const AsciiString& name);

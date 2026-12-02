@@ -276,7 +276,7 @@ void teamAttackPathProbe(const RetailTestCommands::Context& ctx)
 		definition->getParameterType(3) == Parameter::BOOLEAN)
 	{
 		Team* original = first->getTeam();
-		Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+		Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 		first->setTemporaryTeam(team);
 		second->setTemporaryTeam(team);
 		auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
@@ -393,7 +393,7 @@ void teamHealthProbe(const RetailTestCommands::Context& ctx)
 	const Int count = horde->getContain()->getContainCount();
 	const Int maximum = horde->getContain()->getContainMax();
 	Team* original = horde->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	horde->setTemporaryTeam(team);
 	unit->setTemporaryTeam(team);
 	const Int expected = maximum > 0 ? (count + 1) * 100 / (maximum + 1) : 0;
@@ -418,7 +418,7 @@ void teamHealthKindProbe(const RetailTestCommands::Context& ctx)
 	if (!object)
 		return;
 	Team* original = object->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	object->setTemporaryTeam(team);
 	const Bool full = teamHealthCondition(team, 2, 100);
 	const Bool empty = teamHealthCondition(team, 2, 0);
@@ -462,7 +462,7 @@ void teamExperienceProbe(const RetailTestCommands::Context& ctx)
 	if (!source || !receiver || !control)
 		return;
 	Team* original = source->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	source->setTemporaryTeam(team);
 	control->setTemporaryTeam(team);
 	const Real sourceBefore = source->getExperienceTracker()->getRetailExperience();
@@ -683,7 +683,7 @@ void experienceCapProbe(const RetailTestCommands::Context& ctx)
 	const Bool namedBlocked = recipient->getRetailExperience() == 20.0f && recipient->getRank() == 2;
 
 	Team* original = source->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	source->setTemporaryTeam(team);
 	auto* grant = newInstance(ScriptAction)(ScriptAction::TEAM_GIVE_EXPERIENCE_POINTS);
 	grant->getParameter(0)->friend_setString("<This Team>");
@@ -769,7 +769,7 @@ void teamTeleportProbe(const RetailTestCommands::Context& ctx)
 	{
 		Team* firstTeam = first->getTeam();
 		Team* secondTeam = second->getTeam();
-		Team* team = newInstance(Team)(const_cast<TeamPrototype*>(firstTeam->getPrototype()), TEAM_ID_INVALID);
+		Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(firstTeam->getPrototype()));
 		first->setTemporaryTeam(team);
 		second->setTemporaryTeam(team);
 		auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
@@ -813,7 +813,7 @@ void teamGarrisonProbe(const RetailTestCommands::Context& ctx)
 			definition->getParameterType(1) == Parameter::TEAM)
 		{
 			Team* original = first->getTeam();
-			Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+			Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 			first->setTemporaryTeam(team);
 			second->setTemporaryTeam(team);
 			auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
@@ -854,7 +854,7 @@ void teamGuardProbe(const RetailTestCommands::Context& ctx)
 			definition->getParameterType(1) == Parameter::TEAM)
 		{
 			Team* original = unit->getTeam();
-			Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+			Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 			unit->setTemporaryTeam(team);
 			auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
 			action->getParameter(0)->friend_setString("<This Team>");
@@ -879,7 +879,7 @@ void probe(const RetailTestCommands::Context& ctx)
 	if (!unit || !unit->getAI())
 		return;
 	Team* original = unit->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	unit->setTemporaryTeam(team);
 	const Bool ordered = attack(team, unit, "SpawnPoint_SkirmishGollum_3");
 	const Bool missing = !attack(team, unit, "MapUnitOpsMissingWaypoint") &&

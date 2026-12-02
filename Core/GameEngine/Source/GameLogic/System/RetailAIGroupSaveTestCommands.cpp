@@ -23,7 +23,7 @@ void order(const RetailTestCommands::Context& ctx)
 
 	Team* firstTeam = first->getTeam();
 	Team* secondTeam = second->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(firstTeam->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(firstTeam->getPrototype()));
 	first->setTemporaryTeam(team);
 	second->setTemporaryTeam(team);
 

@@ -27,7 +27,7 @@ public:
 	explicit FixtureTeam(Object& object) :
 		m_object(object),
 		m_original(object.getTeam()),
-		m_team(newInstance(Team)(const_cast<TeamPrototype*>(m_original->getPrototype()), TEAM_ID_INVALID))
+		m_team(TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(m_original->getPrototype())))
 	{
 		m_object.setTemporaryTeam(m_team);
 	}

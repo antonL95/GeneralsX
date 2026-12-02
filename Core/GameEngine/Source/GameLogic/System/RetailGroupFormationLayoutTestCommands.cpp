@@ -83,7 +83,7 @@ void scriptLayout(const RetailTestCommands::Context& ctx)
 		return;
 	}
 	Team* original = first->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	for (Object* unit : units)
 		unit->setTemporaryTeam(team);
 	auto* action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));

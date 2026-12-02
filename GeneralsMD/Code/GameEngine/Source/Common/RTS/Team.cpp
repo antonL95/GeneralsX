@@ -405,6 +405,12 @@ Team *TeamFactory::createTeamOnPrototype( TeamPrototype *prototype )
 	t->setActive();
 	return t;
 }
+
+Team *TeamFactory::createTemporaryTeam( TeamPrototype *prototype )
+{
+	return newInstance(Team)( prototype, ++m_uniqueTeamID );
+}
+
 // ------------------------------------------------------------------------
 Team* TeamFactory::findTeam(const AsciiString& name)
 {

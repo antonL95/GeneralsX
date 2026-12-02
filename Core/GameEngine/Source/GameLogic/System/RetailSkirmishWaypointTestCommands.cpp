@@ -50,7 +50,7 @@ void promoteMember(const RetailTestCommands::Context& ctx)
 	if (!unit)
 		return;
 	Team* original = unit->getTeam();
-	Team* temporary = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* temporary = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	unit->setTemporaryTeam(temporary);
 	unit->setTemporaryTeam(original);
 	deleteInstance(temporary);

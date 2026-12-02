@@ -66,7 +66,7 @@ void runScriptPower(const RetailTestCommands::Context& ctx)
 	}
 
 	Team* original = subject->getTeam();
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(original->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(original->getPrototype()));
 	subject->setTemporaryTeam(team);
 	TheScriptEngine->friend_executeAction(action, team);
 	subject->setTemporaryTeam(original);

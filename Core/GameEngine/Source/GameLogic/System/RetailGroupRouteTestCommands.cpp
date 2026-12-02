@@ -85,7 +85,7 @@ void teamFollow(const RetailTestCommands::Context& ctx)
 	if (!first)
 		return;
 	const std::vector<Object*> units = listedUnits(ctx, first);
-	Team* team = newInstance(Team)(const_cast<TeamPrototype*>(first->getTeam()->getPrototype()), TEAM_ID_INVALID);
+	Team* team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(first->getTeam()->getPrototype()));
 	for (Object* unit : units)
 		unit->setTemporaryTeam(team);
 	auto* action = newInstance(ScriptAction)(ScriptAction::TEAM_FOLLOW_WAYPOINTS);
