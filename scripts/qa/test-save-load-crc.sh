@@ -340,7 +340,7 @@ parity_save="$save_frame snapshot-save - - 0 parity.sav"
 if [ "$mode" = spellbook ]; then
     {
         awk -v frame="$save_frame" '
-            $1 < frame && $2 != "xpcrc" && $2 != "snapshot-crc" && $2 != "logall" && $2 != "quit"
+            $1 < frame && $2 != "snapshot-save" && $2 != "xpcrc" && $2 != "snapshot-crc" && $2 != "logall" && $2 != "quit"
             $1 == frame && $2 == "snapshot-path-queue"
         ' "$out/continue.txt"
         printf '%s\n' "$parity_save"
