@@ -496,6 +496,9 @@ namespace
 			s_effectEntryPoints.getDevice = reinterpret_cast<EffectGetDevice>(GetProcAddress(lib, "DXVKGetD3D9EffectDevice"));
 			s_effectEntryPoints.getTexture = reinterpret_cast<EffectGetTexture>(GetProcAddress(lib, "DXVKGetD3D9EffectTexture"));
 			s_effectEntryPoints.createShader = reinterpret_cast<EffectCreateShader>(GetProcAddress(lib, "DXVKCreateD3D9EffectShader"));
+			if (!s_effectEntryPoints.getDevice || !s_effectEntryPoints.getTexture || !s_effectEntryPoints.createShader)
+				fprintf(stderr, "ERROR: DX8Wrapper - the d3d8 library lacks DXVK effect entry points (device %d, texture %d, shader %d); retail effect meshes will not draw\n",
+					s_effectEntryPoints.getDevice != nullptr, s_effectEntryPoints.getTexture != nullptr, s_effectEntryPoints.createShader != nullptr);
 		}
 		return s_effectEntryPoints;
 	}
