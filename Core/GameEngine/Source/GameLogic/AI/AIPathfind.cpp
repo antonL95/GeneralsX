@@ -1855,7 +1855,7 @@ static Bool bothPathThroughEachOther(const Object* mover, const Object* occupant
 
 static Bool ignoresOccupantKind(const Object* mover, const Object* occupant, Bool ally)
 {
-	return (ally && bothPathThroughEachOther(mover, occupant)) ||
+	return (ally && (occupant->isKindOf(KINDOF_HORDE) || bothPathThroughEachOther(mover, occupant))) ||
 		(mover->isKindOf(KINDOF_PATH_THROUGH_INFANTRY) && occupant->isKindOf(KINDOF_INFANTRY));
 }
 
@@ -7431,13 +7431,13 @@ if (g_UT_startTiming) return false;
 					continue;  // Only move allies.
 				}
 
-				if (bothPathThroughEachOther(obj, otherObj) || otherObj->isKindOf(KINDOF_MOVE_FOR_NOONE) ||
+				if (bothPathThroughEachOther(obj, otherObj) || otherObj->isKindOf(KINDOF_HORDE) ||
+					otherObj->isKindOf(KINDOF_MOVE_FOR_NOONE) ||
 					otherObj->getLogicModelConditions().test(MODELCONDITION_THROWN_PROJECTILE) ||
 					otherObj->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY)) {
 					continue;
 				}
-				if (obj->isKindOf(KINDOF_HORDE) &&
-					(otherObj->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(otherObj))) {
+				if (obj->isKindOf(KINDOF_HORDE) && HordeContain::isHordeMember(otherObj)) {
 					continue;
 				}
 
