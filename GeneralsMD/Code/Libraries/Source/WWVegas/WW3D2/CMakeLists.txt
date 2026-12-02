@@ -11,6 +11,8 @@ set(WW3D2_SRC
     animobj.h
     assetmgr.cpp
     assetmgr.h
+    renderspikelog.cpp
+    renderspikelog.h
     #assetstatus.cpp
     #assetstatus.h
     #bitmaphandler.cpp

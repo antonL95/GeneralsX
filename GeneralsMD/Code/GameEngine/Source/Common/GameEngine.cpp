@@ -140,6 +140,8 @@
 #include "Common/version.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <string>
 
 
 //-------------------------------------------------------------------------------------------------
@@ -291,7 +293,19 @@ static void startRetailFileSkirmish(const MapMetaData& map)
 	human.setState(SLOT_PLAYER, UnicodeString(L"Player"));
 	human.setStartPos(0);
 	human.setColor(0);
-	human.setPlayerTemplate(findRetailSkirmishFaction("FactionMen"));
+	const char *factions = std::getenv("GENERALSX_RETAIL_SKIRMISH_FACTIONS");
+	std::string humanFaction = "FactionMen";
+	std::string aiFaction = "FactionMordor";
+	if (factions)
+	{
+		const char *comma = std::strchr(factions, ',');
+		if (comma)
+		{
+			humanFaction.assign(factions, comma - factions);
+			aiFaction.assign(comma + 1);
+		}
+	}
+	human.setPlayerTemplate(findRetailSkirmishFaction(humanFaction.c_str()));
 	TheSkirmishGameInfo->setSlot(0, human);
 	TheSkirmishGameInfo->setLocalIP(human.getIP());
 
@@ -302,7 +316,7 @@ static void startRetailFileSkirmish(const MapMetaData& map)
 		ai.setState(std::strcmp(opponent, "brutal") == 0 ? SLOT_RETAIL_BRUTAL_AI : SLOT_EASY_AI);
 		ai.setStartPos(1);
 		ai.setColor(1);
-		ai.setPlayerTemplate(findRetailSkirmishFaction("FactionMordor"));
+		ai.setPlayerTemplate(findRetailSkirmishFaction(aiFaction.c_str()));
 		TheSkirmishGameInfo->setSlot(1, ai);
 	}
 	TheSkirmishGameInfo->setMap(map.m_fileName);

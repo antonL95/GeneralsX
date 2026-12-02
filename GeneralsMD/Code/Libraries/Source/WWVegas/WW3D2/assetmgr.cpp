@@ -78,6 +78,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "assetmgr.h"
+#include "renderspikelog.h"
 #include "Common/RetailFileLayers.h"
 #include <assert.h>
 
@@ -666,6 +667,7 @@ bool WW3DAssetManager::Load_3D_Assets(FileClass& w3dfile, StringClass* resolvedA
 		return false;
 	}
 	++Counters.W3DFileLoads;
+	RenderSpikeLog::note("w3d", w3dfile.File_Name());
 
 	ChunkLoadClass cload(&w3dfile, RetailFileLayers::enabled());
 	bool auditPassed = true;
@@ -830,6 +832,7 @@ RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 
 	if (WW3D_Load_On_Demand && proto == nullptr) {
 		++Counters.RenderObjDemandLoads;
+		RenderSpikeLog::note("model", name);
 		AssetStatusClass::Peek_Instance()->Report_Load_On_Demand_RObj(name);
 
 		char filename [MAX_PATH];
@@ -1019,6 +1022,7 @@ HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 	const StringClass filename = key + ".w3d";
 	StringClass resolved;
 	++Counters.AnimDemandLoads;
+	RenderSpikeLog::note("anim", name);
 	Load_3D_Assets(filename.str(), &resolved);
 	BareAnimationNames.insert_or_assign(key.str(), resolved.str());
 	if (resolved.Is_Empty())
@@ -1049,6 +1053,7 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 
 			AssetStatusClass::Peek_Instance()->Report_Load_On_Demand_HAnim(name);
 			++Counters.AnimDemandLoads;
+			RenderSpikeLog::note("anim", name);
 
 			char filename[ MAX_PATH ];
 			const char *animname = strchr( name, '.');
@@ -1201,6 +1206,7 @@ TextureClass * WW3DAssetManager::Get_Texture
 
 		TextureHash.Insert(tex->Get_Texture_Name(),tex);
 		++Counters.TextureCreates;
+		RenderSpikeLog::note("tex", tex->Get_Texture_Name().str());
 	}
 
 	tex->Add_Ref();

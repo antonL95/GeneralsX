@@ -39,6 +39,7 @@ static void drawFramerateBar();
 #include <array>
 #include <string>
 #include "WW3D2/hanim.h"
+#include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
 #include <stdlib.h>
 #include <windows.h>
@@ -2737,9 +2738,11 @@ AGAIN:
 	static const bool traceRenderTime = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	using RenderClock = std::chrono::steady_clock;
 	const bool timeRender = traceRenderTime && RetailFileLayers::enabled();
+	const bool logSpikes = RenderSpikeLog::enabled();
+	static auto lastDrawEnd = RenderClock::now();
 
 	do {
-		const auto renderStart = timeRender ? RenderClock::now() : RenderClock::time_point();
+		const auto renderStart = (timeRender || logSpikes) ? RenderClock::now() : RenderClock::time_point();
 		const std::clock_t renderCpuStart = timeRender ? std::clock() : 0;
 
 		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
@@ -2907,6 +2910,14 @@ AGAIN:
 				// render is all done!
 				const char* uiTestCapture = UiTest::capturePath();
 				WW3D::End_Render(uiTestCapture == nullptr);
+				if (logSpikes)
+				{
+					const auto drawEnd = RenderClock::now();
+					RenderSpikeLog::endFrame(TheGameLogic->getFrame(),
+						std::chrono::duration<double, std::milli>(drawEnd - renderStart).count(),
+						std::chrono::duration<double, std::milli>(drawEnd - lastDrawEnd).count());
+					lastDrawEnd = drawEnd;
+				}
 				if (timeRender)
 				{
 					const auto microseconds = std::chrono::duration_cast<std::chrono::microseconds>(

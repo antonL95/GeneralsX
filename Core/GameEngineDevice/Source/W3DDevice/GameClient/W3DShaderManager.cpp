@@ -77,6 +77,7 @@
 #include "Common/GameLOD.h"
 #include "d3dx8tex.h"
 #include "WW3D2/dx8caps.h"
+#include "WW3D2/renderspikelog.h"
 
 #include <cmath>
 #include <cstdio>
@@ -3237,6 +3238,7 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 		file->close();
 		file = nullptr;
 
+		RenderSpikeLog::note(ShaderType ? "vs" : "ps", normalizedPath.str());
 		if (ShaderType) // SHADERTYPE_VERTEX
 		{
 			hr = DX8Wrapper::_Get_D3D_Device8()->CreateVertexShader(pDeclaration, pShader, pHandle, Usage);

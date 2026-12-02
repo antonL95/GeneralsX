@@ -1,0 +1,56 @@
+10 bench-spawn-grid Player_1 NandorBlademasterHorde 1 760,900,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenAmrothKnightHorde 1 850,900,1,0,0,0
+10 bench-spawn-grid Player_1 GaladhrimWarriorHorde 1 940,900,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenCerinAmrothGuardHorde 1 1030,900,1,0,0,0
+10 bench-spawn-grid Player_1 LorienStalkerHorde 1 1120,900,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenRivendellArcherHorde 1 1210,900,1,0,0,0
+10 bench-spawn-grid Player_1 RohanGenericEnt 1 760,1050,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenAxeElfHorde_Recruited 1 850,1050,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenLorienArcherHorde 1 940,1050,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenLorienSentryHorde 1 1030,1050,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenHandmaiden 1 1120,1050,1,0,0,0
+10 bench-spawn-grid Player_1 NandorBlademasterHorde 1 1210,1050,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenAmrothKnightHorde 1 760,1200,1,0,0,0
+10 bench-spawn-grid Player_1 GaladhrimWarriorHorde 1 850,1200,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenCerinAmrothGuardHorde 1 940,1200,1,0,0,0
+10 bench-spawn-grid Player_1 LorienStalkerHorde 1 1030,1200,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenCeleborn 1 760,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenGaladrielLorien 1 850,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenHaldir 1 940,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenOrophin 1 1030,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenRumil 1 1120,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenIdrial 1 1210,1600,1,0,0,0
+10 bench-spawn-grid Player_1 ElvenRadagast 1 1300,1600,1,0,0,0
+10 bench-spawn-grid Player_2 AngmarSnowTrollStalker 1 3050,900,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarSnowTrollDespoiler 1 2960,900,1,0,0,180
+10 bench-spawn-grid Player_2 GuldurTombGuardHorde 1 2870,900,1,0,0,180
+10 bench-spawn-grid Player_2 OathswornOutriderHorde 1 2780,900,1,0,0,180
+10 bench-spawn-grid Player_2 OathswornWarriorHorde 1 2690,900,1,0,0,180
+10 bench-spawn-grid Player_2 OathswornTrapperHorde 1 2600,900,1,0,0,180
+10 bench-spawn-grid Player_2 GuldurOrcRavagerHorde 1 3050,1050,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarHarbinger 1 2960,1050,1,0,0,180
+10 bench-spawn-grid Player_2 WightLord 1 2870,1050,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarMatriarch 1 2780,1050,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarNecromancerHorde 1 2690,1050,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarRisenDeadHorde 1 2600,1050,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarWolfHorde 1 3050,1200,1,0,0,180
+10 bench-spawn-grid Player_2 GuldurOrcArcherHorde 1 2960,1200,1,0,0,180
+10 bench-spawn-grid Player_2 GuldurOrcPikemanHorde 1 2870,1200,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarSnagaHorde 1 2780,1200,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarSnowTrollStalker 1 2690,1200,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarSnowTrollDespoiler 1 2600,1200,1,0,0,180
+10 bench-spawn-grid Player_2 GuldurTombGuardHorde 1 3050,1350,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarHarbinger 1 2960,1350,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarWitchking 1 3050,1600,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarAkhorahil 1 2960,1600,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarCarghul 1 2870,1600,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarNaglur 1 2780,1600,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarNauroth 1 2690,1600,1,0,0,180
+10 bench-spawn-grid Player_2 AngmarValdugr 1 2600,1600,1,0,0,180
+15 bench-start - - 0
+16 bench-attackmove Player_1 - 0 - 2500 1800
+16 bench-attackmove Player_2 - 0 - 1300 1800
+240 bench-attackmove Player_1 - 0 - 2100 1800
+240 bench-attackmove Player_2 - 0 - 1700 1800
+616 bench-report - - 0
+616 quit - - 0

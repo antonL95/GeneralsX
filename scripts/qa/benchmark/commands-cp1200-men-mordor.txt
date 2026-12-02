@@ -1,0 +1,57 @@
+10 bench-spawn-grid Player_1 GondorFountainGuardHorde 1 760,900,1,0,0,0
+10 bench-spawn-grid Player_1 GondorKnightHorde 1 850,900,1,0,0,0
+10 bench-spawn-grid Player_1 GondorFighterHorde 1 940,900,1,0,0,0
+10 bench-spawn-grid Player_1 GondorSpearmenHorde 1 1030,900,1,0,0,0
+10 bench-spawn-grid Player_1 GondorArcherHorde 1 1120,900,1,0,0,0
+10 bench-spawn-grid Player_1 LossarnachAxeMenHorde 1 1210,900,1,0,0,0
+10 bench-spawn-grid Player_1 GondorRangerHorde 1 760,1050,1,0,0,0
+10 bench-spawn-grid Player_1 GondorPinnathGelinRiderHorde 1 850,1050,1,0,0,0
+10 bench-spawn-grid Player_1 LamedonClansmenHorde 1 940,1050,1,0,0,0
+10 bench-spawn-grid Player_1 GondorLinhirSentryHorde 1 1030,1050,1,0,0,0
+10 bench-spawn-grid Player_1 BlackrootValeArcherHorde 1 1120,1050,1,0,0,0
+10 bench-spawn-grid Player_1 GondorTrebuchet 1 1210,1050,1,0,0,0
+10 bench-spawn-grid Player_1 GondorFountainGuardHorde 1 760,1200,1,0,0,0
+10 bench-spawn-grid Player_1 GondorKnightHorde 1 850,1200,1,0,0,0
+10 bench-spawn-grid Player_1 GondorFighterHorde 1 940,1200,1,0,0,0
+10 bench-spawn-grid Player_1 GondorSpearmenHorde 1 1030,1200,1,0,0,0
+10 bench-spawn-grid Player_1 GondorAragorn 1 760,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorBoromir 1 850,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorFaramir 1 940,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorGandalf 1 1030,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorDenethor 1 1120,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorBeregond 1 1210,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorForlongNew 1 1300,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorImrahil 1 1390,1600,1,0,0,0
+10 bench-spawn-grid Player_1 GondorPippin 1 1480,1600,1,0,0,0
+10 bench-spawn-grid Player_2 MordorGrond 1 3050,900,1,0,0,180
+10 bench-spawn-grid Player_2 MordorVanguardHorde 1 2960,900,1,0,0,180
+10 bench-spawn-grid Player_2 EasterlingAxeMenHorde 1 2870,900,1,0,0,180
+10 bench-spawn-grid Player_2 MordorEasterlingKataphractHorde 1 2780,900,1,0,0,180
+10 bench-spawn-grid Player_2 MordorAttackTroll 1 2690,900,1,0,0,180
+10 bench-spawn-grid Player_2 MordorMorgulOrcHorde 1 2600,900,1,0,0,180
+10 bench-spawn-grid Player_2 MordorEasterlingHorde 1 3050,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorEasterlingArcherHorde 1 2960,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorHaradrimArcherHorde 1 2870,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorMumakilOld 1 2780,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorGreatBeast 1 2690,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorBlackOrcHorde 1 2600,1050,1,0,0,180
+10 bench-spawn-grid Player_2 MordorArcherHorde 1 3050,1200,1,0,0,180
+10 bench-spawn-grid Player_2 MordorPikemanHorde 1 2960,1200,1,0,0,180
+10 bench-spawn-grid Player_2 MordorVariagHorde 1 2870,1200,1,0,0,180
+10 bench-spawn-grid Player_2 MordorCorsairsOfUmbarHorde 1 2780,1200,1,0,0,180
+10 bench-spawn-grid Player_2 MordorWitchKing 1 3050,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorGothmog 1 2960,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorGorbag 1 2870,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorShagrat 1 2780,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorKhamul 1 2690,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorUvatha 1 2600,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorAkhorahil 1 2510,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorMouthOfSauron 1 2420,1600,1,0,0,180
+10 bench-spawn-grid Player_2 MordorShelobNew 1 2330,1600,1,0,0,180
+15 bench-start - - 0
+16 bench-attackmove Player_1 - 0 - 2500 1800
+16 bench-attackmove Player_2 - 0 - 1300 1800
+240 bench-attackmove Player_1 - 0 - 2100 1800
+240 bench-attackmove Player_2 - 0 - 1700 1800
+616 bench-report - - 0
+616 quit - - 0
