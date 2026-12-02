@@ -972,6 +972,7 @@ public:
 	PartitionData*								m_obj;			///< one object that is possibly colliding
 	PartitionData*								m_other;		///< the other object (or null for collisions with the terrain)
 	Int														m_hashValue;///< index into hash table
+	UnsignedInt64									m_orderKey;
 };
 
 inline PartitionContactListNode::~PartitionContactListNode() { }
@@ -2505,6 +2506,7 @@ void PartitionContactList::addToContactList( PartitionData *obj, PartitionData *
 	ncd->m_obj = obj;
 	ncd->m_other = other;
 	ncd->m_hashValue = hashValue;
+	ncd->m_orderKey = (UnsignedInt64(UnsignedInt(obj_obj->getID())) << 32) | UnsignedInt(other_obj->getID());
 
 	// add to hash table
 	ncd->m_nextHash = m_contactHash[ hashValue ];
@@ -2596,22 +2598,14 @@ void PartitionContactList::processContactList()
 {
 	if (RetailFileLayers::enabled() && m_contactList && m_contactList->m_next)
 	{
-		std::vector<PartitionContactListNode*> contacts;
+		std::vector<std::pair<UnsignedInt64, PartitionContactListNode*>> contacts;
 		for (PartitionContactListNode* contact = m_contactList; contact; contact = contact->m_next)
-			contacts.push_back(contact);
-		std::sort(contacts.begin(), contacts.end(), [](const PartitionContactListNode* a, const PartitionContactListNode* b) {
-			if (!a->m_obj || !b->m_obj)
-				return a->m_obj != nullptr;
-			const ObjectID first = a->m_obj->getObject()->getID();
-			const ObjectID second = b->m_obj->getObject()->getID();
-			if (first != second)
-				return first < second;
-			return a->m_other->getObject()->getID() < b->m_other->getObject()->getID();
-		});
-		m_contactList = contacts.front();
+			contacts.emplace_back(contact->m_orderKey, contact);
+		std::sort(contacts.begin(), contacts.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+		m_contactList = contacts.front().second;
 		for (size_t i = 1; i < contacts.size(); ++i)
-			contacts[i - 1]->m_next = contacts[i];
-		contacts.back()->m_next = nullptr;
+			contacts[i - 1].second->m_next = contacts[i].second;
+		contacts.back().second->m_next = nullptr;
 	}
 	for (PartitionContactListNode* cd = m_contactList; cd; cd = cd->m_next)
 	{
