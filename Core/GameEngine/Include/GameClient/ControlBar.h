@@ -827,6 +827,17 @@ private:
 
 extern CommandCatalog* TheRetailCommandCatalog;
 
+class DrawableHandle
+{
+public:
+	DrawableHandle& operator=(const Drawable* drawable);
+	operator Drawable*() const;
+	Drawable* operator->() const { return *this; }
+
+private:
+	DrawableID m_id = INVALID_DRAWABLE_ID;
+};
+
 class ControlBar : public SubsystemInterface
 {
 
@@ -1185,7 +1196,7 @@ public:
 
 protected:
 
-	Drawable *m_currentSelectedDrawable;					///< currently selected drawable for the context sensitive interface
+	DrawableHandle m_currentSelectedDrawable;
 	ControlBarContext m_currContext;							///< our current displayed context
 
 	DrawableID m_rallyPointDrawableID;						///< rally point drawable for visual rally point
