@@ -197,6 +197,7 @@ public:
 	virtual const CommandButton* getSpecialPowerConstructionCommandButton() const = 0;
 	virtual void setSpecialPowerConstructionCommandButton( const CommandButton *commandButton ) = 0;
 	virtual Bool getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price) const = 0;
+	virtual Bool getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price, const HeroRules::Price* rosterPrice) const = 0;
 
 };
 
@@ -226,7 +227,8 @@ public:
 
 	virtual CanMakeType canQueueCreateUnit( const ThingTemplate *unitType ) const override;
 	virtual CanMakeType canQueueUpgrade( const UpgradeTemplate *upgrade ) const override;
-	Bool getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price) const override;
+	Bool getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price) const override { return getUnitPriceOverride(unit, price, nullptr); }
+	Bool getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price, const HeroRules::Price* rosterPrice) const override;
 
 	/** this method is used to request a unique ID to assign to the production of a single
 	unit.  It is unique to all units that can be created from this source object, but is

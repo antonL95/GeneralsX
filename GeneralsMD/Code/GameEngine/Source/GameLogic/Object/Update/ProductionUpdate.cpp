@@ -511,7 +511,7 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 
 }
 
-Bool ProductionUpdate::getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price) const
+Bool ProductionUpdate::getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price, const HeroRules::Price* rosterPrice) const
 {
 	if (!RetailFileLayers::enabled())
 		return FALSE;
@@ -544,7 +544,7 @@ Bool ProductionUpdate::getUnitPriceOverride(const ThingTemplate* unit, HeroRules
 	if (hero < 0 && costMultiplier == 1.0f && timeMultiplier == 1.0f)
 		return FALSE;
 
-	price = HeroRoster::price(player, unit);
+	price = rosterPrice ? *rosterPrice : HeroRoster::price(player, unit);
 	if (reviving)
 	{
 		costMultiplier *= RetailSkirmishSpending::brutalFactor(*player, FALSE);
