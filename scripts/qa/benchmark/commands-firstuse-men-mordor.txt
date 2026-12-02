@@ -54,7 +54,7 @@
 15 bench-start - - 0
 16 bench-attackmove Player_1 - 0 - 2500 1800
 16 bench-attackmove Player_2 - 0 - 1300 1800
-90 buttontrigger-upgrade Player_1 GondorForge 0 Command_PurchaseTechnologyGondorForgedBlades
+90 buttontrigger-upgrade Player_1 GondorForge 0 Command_PurchaseTechnologyGondorBasicTraining
 100 bench-spawn-grid Player_1 GondorTowerShieldGuardHorde 1 1100,2500,1,0,0,0
 104 bench-spawn-grid Player_1 IthilienOutriderHorde 1 1190,2500,1,0,0,0
 108 bench-spawn-grid Player_1 IthilienSentinelHorde 1 1280,2500,1,0,0,0
@@ -68,13 +68,13 @@
 132 bench-spawn-grid Player_2 MordorMountainTroll 1 2430,2500,1,0,0,180
 136 bench-spawn-grid Player_2 MordorDrummerTroll 1 2340,2500,1,0,0,180
 150 science Player_1 - 0 SCIENCE_EagleAlliesGondor
-150 science Player_2 - 0 SCIENCE_ShelobSummon
+150 science Player_2 - 0 SCIENCE_MordorCalltheHorde
 151 cmdtrigger-book-set Player_1 - 0 MenSpellBookCommandSet
 151 cmdtrigger-book-set Player_2 - 0 MordorSpellBookCommandSet
 160 cmdtrigger-cast Player_1 - 0 Command_SpellBookEagleAlliesGondor 1800 1700
-160 cmdtrigger-cast Player_2 - 0 Command_SpellBookShelobSummon 2300 1700
+160 cmdtrigger-cast Player_2 - 0 Command_SpellBookMordorCalltheHorde 2300 1700
 240 bench-attackmove Player_1 - 0 - 2100 1800
 240 bench-attackmove Player_2 - 0 - 1700 1800
-600 buttontrigger-player-upgrade Player_1 - 0 Upgrade_GondorForgedBlades
+600 buttontrigger-player-upgrade Player_1 - 0 Upgrade_TechnologyGondorBasicTraining
 616 bench-report - - 0
 616 quit - - 0
