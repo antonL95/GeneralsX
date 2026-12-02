@@ -690,8 +690,8 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
 		Object* flag = TheGameLogic->findObjectByID(m_targetID);
 		if (flag && flag->isKindOf(KINDOF_CAPTUREFLAG) && flag->getRetailCaptorID() == getObject()->getID())
 			flag->setRetailCaptorID(INVALID_ID);
-		if (flag && flag->isKindOf(KINDOF_CAPTUREFLAG) && flag->getDrawable() &&
-			flag->getDrawable()->getModelConditionFlags().test(MODELCONDITION_START_CAPTURE))
+		if (flag && flag->isKindOf(KINDOF_CAPTUREFLAG) &&
+			flag->getVisualModelConditions().test(MODELCONDITION_START_CAPTURE))
 		{
 			flag->clearAndSetModelConditionState(MODELCONDITION_START_CAPTURE, MODELCONDITION_CANCEL_CAPTURE);
 		}

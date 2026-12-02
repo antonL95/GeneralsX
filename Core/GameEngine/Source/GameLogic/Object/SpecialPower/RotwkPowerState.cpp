@@ -117,7 +117,7 @@ void Object::updateRotwkPowerState()
 	}
 
 	Bool hidden = now < state.invisibilityEnd && !isEffectivelyDead();
-	if (hidden && getDrawable() && getDrawable()->getModelConditionFlags().anyIntersectionWith(state.invisibilityForbidden))
+	if (hidden && getVisualModelConditions().anyIntersectionWith(state.invisibilityForbidden))
 		hidden = FALSE;
 	if (hidden && state.detectionRange > 0.0f)
 	{

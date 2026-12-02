@@ -4295,6 +4295,11 @@ DrawModule** Drawable::getDrawModules()
 	return dm;
 }
 
+void Drawable::applyPendingModelConditions()
+{
+	getDrawModules();
+}
+
 //-------------------------------------------------------------------------------------------------
 DrawModule const** Drawable::getDrawModules() const
 {

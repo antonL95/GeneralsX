@@ -1357,7 +1357,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
+		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_PRISTINE;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -1371,7 +1371,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_RUBBLE );
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		setFlags.set( MODELCONDITION_DAMAGED );
-		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
+		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_DAMAGED;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -1385,7 +1385,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
+		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_REALLY_DAMAGED;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -2045,7 +2045,7 @@ void GarrisonContain::loadStationGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
+		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_PRISTINE;
 
 
