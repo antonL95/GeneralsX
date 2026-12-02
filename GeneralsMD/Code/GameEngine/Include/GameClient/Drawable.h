@@ -387,6 +387,10 @@ public:
 	void setShroudClearFrame( UnsignedInt frame )  { m_shroudClearFrame = frame; }
 	UnsignedInt getShroudClearFrame() { return m_shroudClearFrame; }
 
+	void updateShroudStatus(Int playerIndex);
+	ObjectShroudStatus getObjectShroudStatus() const { return m_objectShroudStatus; }
+	ObjectShroudStatus getRenderShroudStatus() const { return m_renderShroudStatus; }
+
 	void setShadowsEnabled(Bool enable);
 	Bool getShadowsEnabled() const { return BitIsSet(m_status, DRAWABLE_STATUS_SHADOWS); }
 
@@ -757,6 +761,9 @@ private:
 	UnsignedInt m_projectileFadeInFrames = 0;
 
 	UnsignedInt		m_shroudClearFrame;						///< Last frame the local player saw this drawable "OBJECTSHROUD_CLEAR"
+
+	ObjectShroudStatus m_objectShroudStatus = OBJECTSHROUD_CLEAR;
+	ObjectShroudStatus m_renderShroudStatus = OBJECTSHROUD_CLEAR;
 
 	DrawableLocoInfo*	m_locoInfo;	// lazily allocated
 

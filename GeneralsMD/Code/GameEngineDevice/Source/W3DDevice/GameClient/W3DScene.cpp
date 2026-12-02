@@ -688,24 +688,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			ss = OBJECTSHROUD_CLEAR;
 		}
 		else if (obj) {
-			ss = obj->getShroudedStatus(localPlayerIndex);
-			// For objects like planes, that pop out of the shroud, fire, then head back,
-			// we keep drawing them for 2 seconds after they return to the fogged area,
-			// so the player can see them and missiles chasing them.  jba.
-			if (ss == OBJECTSHROUD_CLEAR) {
-				draw->setShroudClearFrame(TheGameLogic->getFrame());
-			}	else if (ss >= OBJECTSHROUD_FOGGED && draw->getShroudClearFrame() != InvalidShroudClearFrame) {
-				UnsignedInt limit = 2*LOGICFRAMES_PER_SECOND;
-				if (obj->isEffectivelyDead()) {
-					limit += 3*LOGICFRAMES_PER_SECOND;
-				}
-				if (TheGameLogic->getFrame() < limit + draw->getShroudClearFrame()) {
-					// It's been less than 2 seconds since we could see them clear, so keep showing them.
-					ss = OBJECTSHROUD_PARTIAL_CLEAR;
-				}
-			}
- 			if (!robj->Peek_Scene())
- 				return;	//this object was removed by the getShroudedStatus() call.
+			ss = draw->getRenderShroudStatus();
 		}
 		else
 		{
@@ -716,7 +699,8 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			if (drawInfo->m_shroudStatusObjectID != INVALID_ID)
 			{
 				Object *shroudObject=TheGameLogic->findObjectByID(drawInfo->m_shroudStatusObjectID);
-				if (shroudObject && shroudObject->getShroudedStatus(localPlayerIndex) >= OBJECTSHROUD_FOGGED)
+				const Drawable *shroudDrawable = shroudObject ? shroudObject->getDrawable() : nullptr;
+				if (shroudDrawable && shroudDrawable->getObjectShroudStatus() >= OBJECTSHROUD_FOGGED)
 					ss = OBJECTSHROUD_SHROUDED;	//we will assume that drawables without objects are 'particle' like and therefore don't need drawing if fogged/shrouded.
 			}
 		}

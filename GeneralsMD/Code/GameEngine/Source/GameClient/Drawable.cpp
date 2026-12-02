@@ -1025,6 +1025,30 @@ void Drawable::allocateShadows()
 }
 
 //-------------------------------------------------------------------------------------------------
+void Drawable::updateShroudStatus(Int playerIndex)
+{
+	const Object *object = getObject();
+	m_objectShroudStatus = object ? object->getShroudedStatus(playerIndex) : OBJECTSHROUD_CLEAR;
+	m_renderShroudStatus = m_objectShroudStatus;
+	if (!object)
+		return;
+
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (m_objectShroudStatus == OBJECTSHROUD_CLEAR)
+	{
+		if (!isRenderHidden())
+			setShroudClearFrame(frame);
+	}
+	else if (m_objectShroudStatus >= OBJECTSHROUD_FOGGED && getShroudClearFrame() != InvalidShroudClearFrame)
+	{
+		UnsignedInt limit = 2*LOGICFRAMES_PER_SECOND;
+		if (object->isEffectivelyDead())
+			limit += 3*LOGICFRAMES_PER_SECOND;
+		if (frame < limit + getShroudClearFrame())
+			m_renderShroudStatus = OBJECTSHROUD_PARTIAL_CLEAR;
+	}
+}
+
 void Drawable::setFullyObscuredByShroud(Bool fullyObscured)
 {
 	if (m_drawableFullyObscuredByShroud != fullyObscured)

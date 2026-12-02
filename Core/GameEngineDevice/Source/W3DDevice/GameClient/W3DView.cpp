@@ -1275,11 +1275,10 @@ static void drawablePostDraw( Drawable *draw, void *userData )
 		return;
 
 	Object* obj = draw->getObject();
-	const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
 #if ENABLE_CONFIGURABLE_SHROUD
-	ObjectShroudStatus ss = (!obj || !TheGlobalData->m_shroudOn) ? OBJECTSHROUD_CLEAR : obj->getShroudedStatus(localPlayerIndex);
+	ObjectShroudStatus ss = (!obj || !TheGlobalData->m_shroudOn) ? OBJECTSHROUD_CLEAR : draw->getObjectShroudStatus();
 #else
-	ObjectShroudStatus ss = (!obj) ? OBJECTSHROUD_CLEAR : obj->getShroudedStatus(localPlayerIndex);
+	ObjectShroudStatus ss = (!obj) ? OBJECTSHROUD_CLEAR : draw->getObjectShroudStatus();
 #endif
 	if (ss > OBJECTSHROUD_PARTIAL_CLEAR)
 		return;

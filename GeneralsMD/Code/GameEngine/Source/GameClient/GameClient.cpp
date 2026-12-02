@@ -785,6 +785,11 @@ void GameClient::update()
 		TheParticleSystemManager->UPDATE();
 	}
 
+	for (Drawable* draw = firstDrawable(); draw; draw = draw->getNextDrawable())
+	{
+		draw->updateShroudStatus(localPlayerIndex);
+	}
+
 	{
 		USE_PERF_TIMER(GameClient_draw)
 
