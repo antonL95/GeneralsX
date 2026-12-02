@@ -64,6 +64,7 @@
 #include "GameClient/RetailMusicScripts.h"
 #include "GameLogic/SidesList.h"
 #include "GameLogic/MapPlayerRoster.h"
+#include <algorithm>
 
 
 // These are for debugger window
@@ -5387,16 +5388,9 @@ void ScriptEngine::reset()
 	_updateCurrentParticleCap();
 
 	// delete and clear all sequential scripts.
-	VecSequentialScriptPtrIt seqScriptIt = m_sequentialScripts.begin();
-	while (seqScriptIt != m_sequentialScripts.end()) {
-		SequentialScript* seqScript = *seqScriptIt;
-		while (seqScript != nullptr) {
-			SequentialScript* scriptToDelete = seqScript;
-			seqScript = seqScript->m_nextScriptInSequence;
-			deleteInstance(scriptToDelete);
-		}
-		++seqScriptIt;
-	}
+	for (SequentialScript *seqScript : m_sequentialScripts)
+		deleteSequentialScriptChain(seqScript);
+	deleteRemovedSequentialScripts();
 	m_sequentialScripts.clear();
 
 	// clear out all the lists of object types that were in the old map.
@@ -8021,7 +8015,7 @@ void ScriptEngine::removeAllSequentialScripts(Object *obj)
 			continue;
 		}
 		if (seqScript->m_objectID == id) {
-			it = cleanupSequentialScript(it, TRUE);
+			it = removeSequentialScriptChain(it);
 
 #if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
 			// TheSuperHackers @info Preserve the original (bugged) traversal behavior by skipping the next element, if any.
@@ -8061,7 +8055,7 @@ void ScriptEngine::notifyOfTeamDestruction(Team *teamDestroyed)
 		}
 
 		if (seqScript->m_teamToExecOnID == teamDestroyed->getID()) {
-			it = cleanupSequentialScript(it, TRUE);
+			it = removeSequentialScriptChain(it);
 			continue;
 		}
 		++it;
@@ -8119,13 +8113,13 @@ void ScriptEngine::setSequentialTimer(Team *team, Int frameCount)
 
 void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 {
-	VecSequentialScriptPtrIt it;
+	const LatchRestore<Bool> walking(m_walkingSequentialScripts, TRUE);
 	size_t currIndex = 0;
 	size_t prevIndex = ~0u;
 	Bool itAdvanced = false;
 
 	Int spinCount = 0;
-	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); /* empty */) {
+	while (currIndex < m_sequentialScripts.size()) {
 		if (currIndex == prevIndex) {
 			++spinCount;
 		} else {
@@ -8133,12 +8127,11 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		}
 
 		if (spinCount > MAX_SPIN_COUNT) {
-			SequentialScript *seqScript = (*it);
+			SequentialScript *seqScript = m_sequentialScripts[currIndex];
 			if (seqScript) {
 				DEBUG_LOG(("Sequential script %s appears to be in an infinite loop.",
 					seqScript->m_scriptToExecuteSequentially->getName().str()));
 			}
-			++it;
 			++currIndex;
 			continue;
 		}
@@ -8146,9 +8139,9 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		prevIndex = currIndex;
 		itAdvanced = false;
 
-		SequentialScript *seqScript = (*it);
+		SequentialScript *seqScript = m_sequentialScripts[currIndex];
 		if (seqScript == nullptr) {
-			it = cleanupSequentialScript(it, false);
+			++currIndex;
 			continue;
 		}
 
@@ -8156,7 +8149,7 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		Team *team = TheTeamFactory->findTeamByID(teamID);
 		Object *obj = TheGameLogic->findObjectByID(seqScript->m_objectID);
 		if (!(obj || team)) {
-			it = cleanupSequentialScript(it, false);
+			cleanupSequentialScript(m_sequentialScripts.begin() + currIndex, false);
 			itAdvanced = true;
 			continue;
 		}
@@ -8258,9 +8251,13 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 
 					action->setNextAction(nextAction);
 
+					if (currIndex >= m_sequentialScripts.size() || m_sequentialScripts[currIndex] != seqScript) {
+						++currIndex;
+						continue;
+					}
+
 					// Check to see if executing our action told us to wait. If so, skip to the next Sequential script
 					if (seqScript->m_dontAdvanceInstruction) {
-						++it;
 						++currIndex;
 						itAdvanced = true;
 						continue;
@@ -8287,12 +8284,12 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 					if (itAdvanced) {
 						// check to make sure they aren't dead.
 						if (obj && obj->isEffectivelyDead()) {
-							it = cleanupSequentialScript(it, true);
+							cleanupSequentialScript(m_sequentialScripts.begin() + currIndex, true);
 							continue;
 						}
 
 						if (aigroup && aigroup->isGroupAiDead()) {
-							it = cleanupSequentialScript(it, true);
+							cleanupSequentialScript(m_sequentialScripts.begin() + currIndex, true);
 							continue;
 						}
 					}
@@ -8306,7 +8303,7 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 						appendSequentialScript(seqScript);
 					}
 
-					it = cleanupSequentialScript(it, false);
+					cleanupSequentialScript(m_sequentialScripts.begin() + currIndex, false);
 					itAdvanced = true;
 				}
 			} else if (seqScript->m_framesToWait > 0) {
@@ -8315,13 +8312,40 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		}
 
 		if (!itAdvanced) {
-			++it;
 			++currIndex;
 		}
 	}
+	deleteRemovedSequentialScripts();
+	m_sequentialScripts.erase(std::remove(m_sequentialScripts.begin(), m_sequentialScripts.end(), nullptr), m_sequentialScripts.end());
 	m_currentPlayer = nullptr;
 	m_conditionTeamID = TEAM_ID_INVALID;
 	m_conditionObjectID = INVALID_ID;
+}
+
+ScriptEngine::VecSequentialScriptPtrIt ScriptEngine::removeSequentialScriptChain(VecSequentialScriptPtrIt it)
+{
+	if (!m_walkingSequentialScripts)
+		return cleanupSequentialScript(it, TRUE);
+
+	m_removedSequentialScripts.push_back(*it);
+	*it = nullptr;
+	return ++it;
+}
+
+void ScriptEngine::deleteSequentialScriptChain(SequentialScript *script)
+{
+	while (script) {
+		SequentialScript *next = script->m_nextScriptInSequence;
+		deleteInstance(script);
+		script = next;
+	}
+}
+
+void ScriptEngine::deleteRemovedSequentialScripts()
+{
+	for (SequentialScript *script : m_removedSequentialScripts)
+		deleteSequentialScriptChain(script);
+	m_removedSequentialScripts.clear();
 }
 
 ScriptEngine::VecSequentialScriptPtrIt ScriptEngine::cleanupSequentialScript(VecSequentialScriptPtrIt it, Bool cleanDanglers)

@@ -296,3 +296,4 @@
 1 ini-duplicate-blocks
 1 anticategory-sides
 4 idle-worker-destroy
+4 sequential-stop

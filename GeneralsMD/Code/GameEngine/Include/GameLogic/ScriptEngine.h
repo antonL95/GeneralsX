@@ -438,9 +438,14 @@ protected:
 	typedef VecSequentialScriptPtr::iterator VecSequentialScriptPtrIt;
 
 	VecSequentialScriptPtr m_sequentialScripts;
+	VecSequentialScriptPtr m_removedSequentialScripts;
+	Bool m_walkingSequentialScripts = FALSE;
 
 	void evaluateAndProgressAllSequentialScripts();
 	VecSequentialScriptPtrIt cleanupSequentialScript(VecSequentialScriptPtrIt it, Bool cleanDanglers);
+	VecSequentialScriptPtrIt removeSequentialScriptChain(VecSequentialScriptPtrIt it);
+	static void deleteSequentialScriptChain(SequentialScript *script);
+	void deleteRemovedSequentialScripts();
 
 	Bool hasUnitCompletedSequentialScript( Object *object, const AsciiString& sequentialScriptName );
 	Bool hasTeamCompletedSequentialScript( Team *team, const AsciiString& sequentialScriptName );

@@ -1,0 +1,8 @@
+244 create PlyrCreeps SequentialStopFixtureUnit 0 1080,3600,0
+244 create PlyrCreeps SequentialStopFixtureUnit 1 1080,3630,0
+248 sequential-stop-unit PlyrCreeps SequentialStopFixtureUnit 0 PlyrCreeps:SequentialStopFixtureUnit:1
+252 sequential-stop-probe PlyrCreeps SequentialStopFixtureUnit 0
+254 sequential-stop-team PlyrCreeps SequentialStopFixtureUnit 0 PlyrCreeps:SequentialStopFixtureUnit:1
+258 sequential-stop-probe PlyrCreeps SequentialStopFixtureUnit 0
+262 destroy PlyrCreeps SequentialStopFixtureUnit 0
+262 destroy PlyrCreeps SequentialStopFixtureUnit 1
