@@ -29,6 +29,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include <algorithm>
+
 #ifndef _WIN32
 #include <fenv.h>
 #if defined(__SSE__) || defined(__x86_64__)
@@ -5989,10 +5991,15 @@ void GameLogic::xfer( Xfer *xfer )
 	{
 		if( xfer->getXferMode() == XFER_SAVE )
 		{
+			std::vector<AsciiString> names;
+			names.reserve(m_thingTemplateBuildableOverrides.size());
 			for (BuildableMap::const_iterator it = m_thingTemplateBuildableOverrides.begin(); it != m_thingTemplateBuildableOverrides.end(); ++it )
+				names.push_back(it->first);
+			std::sort(names.begin(), names.end());
+			for (const AsciiString& key : names)
 			{
-				AsciiString name = it->first;
-				BuildableStatus bs = it->second;
+				AsciiString name = key;
+				BuildableStatus bs = m_thingTemplateBuildableOverrides.find(key)->second;
 				xfer->xferAsciiString(&name);
 				xfer->xferUser(&bs, sizeof(bs));
 			}
@@ -6028,10 +6035,16 @@ void GameLogic::xfer( Xfer *xfer )
 
 		if( xfer->getXferMode() == XFER_SAVE )
 		{
+			std::vector<AsciiString> names;
+			names.reserve(m_controlBarOverrides.size());
 			for (ControlBarOverrideMap::const_iterator it = m_controlBarOverrides.begin(); it != m_controlBarOverrides.end(); ++it )
+				names.push_back(it->first);
+			std::sort(names.begin(), names.end());
+			for (const AsciiString& key : names)
 			{
-				AsciiString name = it->first;
-				AsciiString value = it->second ? it->second->getName() : AsciiString::TheEmptyString;
+				ConstCommandButtonPtr button = m_controlBarOverrides.find(key)->second;
+				AsciiString name = key;
+				AsciiString value = button ? button->getName() : AsciiString::TheEmptyString;
 				xfer->xferAsciiString(&name);
 				xfer->xferAsciiString(&value);
 			}
