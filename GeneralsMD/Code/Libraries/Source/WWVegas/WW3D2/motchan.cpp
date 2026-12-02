@@ -979,7 +979,7 @@ bool AdaptiveDeltaMotionChannelClass::Load_W3D(ChunkLoadClass & cload)
 {
 	int size = cload.Cur_Chunk_Length();
 	unsigned int datasize = size - sizeof(W3dAdaptiveDeltaAnimChannelStruct);
-	unsigned int numInts  = (datasize / sizeof(uint32)) + 1;
+	unsigned int numInts  = (datasize + sizeof(uint32) - 1) / sizeof(uint32) + 1;
 
 	W3dAdaptiveDeltaAnimChannelStruct chan;
 	if (cload.Read(&chan,sizeof(W3dAdaptiveDeltaAnimChannelStruct)) != sizeof(W3dAdaptiveDeltaAnimChannelStruct)) {
@@ -997,7 +997,7 @@ bool AdaptiveDeltaMotionChannelClass::Load_W3D(ChunkLoadClass & cload)
 	CacheFrame	= 0x7FFFFFFF;	// a big number, so we know its not valid
 	CacheData   = MSGW3DNEWARRAY("AdaptiveDeltaMotionChannelClass::CacheData") float[VectorLen * 2]; // cacheframe & cachedframe+1 by VectorLen
 
-	Data = MSGW3DNEWARRAY("AdaptiveDeltaMotionChannelClass::Data") uint32[numInts + (Type == ANIM_CHANNEL_OPACITY && datasize % sizeof(uint32) != 0)];
+	Data = MSGW3DNEWARRAY("AdaptiveDeltaMotionChannelClass::Data") uint32[numInts];
 	Data[0] = chan.Data[0];
 
 	if (cload.Read(&(Data[1]), datasize) != datasize) {
