@@ -2890,6 +2890,12 @@ flushVertexBuffer1:
 	ShaderClass::Invalidate();
 }
 
+void BaseHeightMapRenderObjClass::prepareDraw()
+{
+	if (m_map && Scene && m_treeBuffer)
+		m_treeBuffer->prepareDraw();
+}
+
 void BaseHeightMapRenderObjClass::updateTrees(Real timeScale)
 {
 	if (m_map == nullptr || Scene == nullptr)

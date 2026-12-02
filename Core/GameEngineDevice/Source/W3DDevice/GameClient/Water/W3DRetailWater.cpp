@@ -263,6 +263,18 @@ public:
 	std::optional<unsigned> reflectionRevision;
 	bool reflectionReady = false;
 	std::map<std::array<std::string, 3>, std::optional<WaterMaterial>> materials;
+	std::optional<WaterMaterial> &load(const PolygonTrigger::StandingWaterSettings &settings)
+	{
+		auto [entry, inserted] = materials.try_emplace(
+			std::array<std::string, 3>{settings.fxShader.str(), settings.bumpTexture.str(), settings.skyTexture.str()});
+		if (inserted)
+		{
+			entry->second = loadMaterial(settings);
+			if (!entry->second)
+				std::fprintf(stderr, "[RetailFX] Could not load standing water material %s\n", settings.fxShader.str());
+		}
+		return entry->second;
+	}
 	bool drew = false;
 	bool drewFull = false;
 	bool drewPca = false;
@@ -274,10 +286,69 @@ class RetailRiverWater
 public:
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::map<std::string, Reference<TextureClass>> textures;
+	TextureClass *load(const AsciiString &name)
+	{
+		auto [entry, inserted] = textures.try_emplace(name.str());
+		if (inserted)
+			entry->second.reset(WW3DAssetManager::Get_Instance()->Get_Texture(name.str()));
+		return entry->second.get();
+	}
 	std::vector<RetailFX::RiverWaterVertex> vertices;
 	std::vector<uint16_t> indices;
 	std::set<Int> traced;
 };
+
+void WaterRenderObjClass::loadRetailRiverWater(void *device)
+{
+	if (m_retailRiverWater)
+		return;
+	m_retailRiverWater = std::make_shared<RetailRiverWater>();
+	if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/riverwater.fxo"))
+		m_retailRiverWater->pass = RetailFX::NativePass::makeRiverWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+	if (!m_retailRiverWater->pass)
+		std::fprintf(stderr, "[RetailFX] Could not load RiverWater Default_M\n");
+}
+
+void WaterRenderObjClass::loadRetailStandingWater(void *device)
+{
+	if (m_retailStandingWater)
+		return;
+	m_retailStandingWater = std::make_shared<RetailStandingWater>();
+	if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/watershader.fxo"))
+	{
+		m_retailStandingWater->pass = RetailFX::NativePass::makeWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+		m_retailStandingWater->fullPass = RetailFX::NativePass::makeFullWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+		m_retailStandingWater->pcaPass = RetailFX::NativePass::makePcaWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+	}
+	if (!m_retailStandingWater->pass && !m_retailStandingWater->fullPass && !m_retailStandingWater->pcaPass)
+		std::fprintf(stderr, "[RetailFX] Could not load WaterShader passes\n");
+}
+
+void WaterRenderObjClass::prepareRetailWater()
+{
+	if (!RetailFileLayers::enabled())
+		return;
+	auto *device = DX8Wrapper::Get_Effect_Device9();
+	if (!device)
+		return;
+	for (const PolygonTrigger *polygon = PolygonTrigger::getFirstPolygonTrigger(); polygon; polygon = polygon->getNext())
+	{
+		if (const auto *river = polygon->getRiverWater())
+		{
+			loadRetailRiverWater(device);
+			for (const AsciiString *name : {&river->riverTexture, &river->noiseTexture, &river->opacityTexture})
+				if (!name->isEmpty())
+					RetailFX::nativeTexture(m_retailRiverWater->load(*name));
+		}
+		if (const auto *standing = polygon->getStandingWater())
+		{
+			loadRetailStandingWater(device);
+			if (auto &material = m_retailStandingWater->load(*standing))
+				for (auto *texture : {material->bump.get(), material->environment.get(), material->wave.get()})
+					RetailFX::nativeTexture(texture);
+		}
+	}
+}
 
 bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Real vScale)
 {
@@ -295,24 +366,15 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 	if (!device)
 		return false;
 
-	if (!m_retailRiverWater)
-	{
-		m_retailRiverWater = std::make_shared<RetailRiverWater>();
-		if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/riverwater.fxo"))
-			m_retailRiverWater->pass = RetailFX::NativePass::makeRiverWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-		if (!m_retailRiverWater->pass)
-			std::fprintf(stderr, "[RetailFX] Could not load RiverWater Default_M\n");
-	}
+	loadRetailRiverWater(device);
+
 	auto &runtime = *m_retailRiverWater;
 	if (!runtime.pass)
 		return false;
 	const auto texture = [&](const AsciiString &name, TextureClass *fallback) {
 		if (name.isEmpty())
 			return RetailFX::nativeTexture(fallback);
-		auto [entry, inserted] = runtime.textures.try_emplace(name.str());
-		if (inserted)
-			entry->second.reset(WW3DAssetManager::Get_Instance()->Get_Texture(name.str()));
-		return RetailFX::nativeTexture(entry->second.get());
+		return RetailFX::nativeTexture(runtime.load(name));
 	};
 	const auto accessTexture = [&](std::string_view name) -> void * {
 		if (name == "ShroudTexture")
@@ -407,34 +469,16 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	if (!device)
 		return false;
 
-	if (!m_retailStandingWater)
-	{
-		m_retailStandingWater = std::make_shared<RetailStandingWater>();
-		if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/watershader.fxo"))
-		{
-			m_retailStandingWater->pass = RetailFX::NativePass::makeWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-			m_retailStandingWater->fullPass = RetailFX::NativePass::makeFullWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-			m_retailStandingWater->pcaPass = RetailFX::NativePass::makePcaWater(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-		}
-		if (!m_retailStandingWater->pass && !m_retailStandingWater->fullPass && !m_retailStandingWater->pcaPass)
-			std::fprintf(stderr, "[RetailFX] Could not load WaterShader passes\n");
-	}
+	loadRetailStandingWater(device);
 
 	auto &runtime = *m_retailStandingWater;
 	if (!runtime.pass && !runtime.fullPass && !runtime.pcaPass)
 		return false;
 	const auto &settings = *polygon.getStandingWater();
-	auto [entry, inserted] = runtime.materials.try_emplace(
-		std::array<std::string, 3>{settings.fxShader.str(), settings.bumpTexture.str(), settings.skyTexture.str()});
-	if (inserted)
-	{
-		entry->second = loadMaterial(settings);
-		if (!entry->second)
-			std::fprintf(stderr, "[RetailFX] Could not load standing water material %s\n", settings.fxShader.str());
-	}
-	if (!entry->second)
+	auto &material = runtime.load(settings);
+	if (!material)
 		return false;
-	auto &water = *entry->second;
+	auto &water = *material;
 	const bool usePca = runtime.pcaPass && water.pca && useUltraWater();
 	const bool useFull = runtime.fullPass && water.material.technique == 1;
 	const bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;

@@ -225,6 +225,7 @@ public:
 	/// Empties the tree buffer.
 	void setBounds(const Region2D &bounds) {m_bounds = bounds;}
 	void update(Real timeScale);
+	void prepareDraw();
 	/// Draws the trees.  Uses camera for culling.
 	void drawTrees(CameraClass * camera, RefRenderObjListIterator *pDynamicLightsIterator);
 	/// Called when the view changes, and sort key needs to be recalculated.
@@ -321,6 +322,8 @@ protected:
 #if 0 // sort is no longer used and messes up the order. jba [6/6/2003]
 	void sort( Int iterations );								 ///< Performs partial bubble sort.
 #endif
+	void loadPendingTexture();
+	void loadVegetationPass(void *device);
 	void updateTexture();
 
 	Int  getPartitionBucket(const Coord3D &pos) const;

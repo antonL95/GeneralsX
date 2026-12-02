@@ -52,6 +52,7 @@ public:
 	virtual ~W3DParticleSystemManager() override;
 
 	virtual void doParticles(RenderInfoClass &rinfo) override;
+	void prepareDraw();
 	virtual void queueParticleRender() override;
 	///< returns the number of particles shown on screen per frame
 	virtual Int getOnScreenParticleCount() override { return m_onScreenParticleCount; }
@@ -60,6 +61,7 @@ private:
 	Bool finishedBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture);
 	void initializeBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture);
 	void flushParticleBatch(RenderInfoClass& rinfo, UnsignedInt& pointCount);
+	void loadGpuParticlePass(void *device);
 	UnsignedInt drawGpuParticles(ParticleSystem &system);
 	UnsignedInt drawGpuFallback(RenderInfoClass &rinfo, ParticleSystem &system);
 

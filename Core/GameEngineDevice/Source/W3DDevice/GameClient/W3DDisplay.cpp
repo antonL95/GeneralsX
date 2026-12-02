@@ -112,6 +112,8 @@ static void drawFramerateBar();
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
+#include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
@@ -2220,6 +2222,16 @@ void W3DDisplay::prepareDraw()
 
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
 		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
+
+	if (TheGlobalData->m_loadScreenRender == TRUE || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
+		return;
+
+	TheTerrainRenderObject->prepareDraw();
+	if (TheWaterRenderObj)
+		TheWaterRenderObj->prepareRetailWater();
+	if (TheParticleSystemManager)
+		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
+	RetailFX::prepareRetailMeshPasses();
 }
 
 //=============================================================================

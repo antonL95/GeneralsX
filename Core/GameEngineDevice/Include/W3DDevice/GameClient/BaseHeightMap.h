@@ -160,6 +160,7 @@ public:
 	void removeTree(DrawableID id);
 	Bool updateTreePosition(DrawableID id, Coord3D location, Real angle);
 	void updateTrees(Real timeScale);
+	virtual void prepareDraw();
 	void renderTrees(CameraClass * camera); ///< renders the tree buffer.
 
 	Bool addProp(Int id, Coord3D location, Real angle, Real scale, const AsciiString &modelName);

@@ -66,6 +66,7 @@ class WaterRenderObjClass : public Snapshot,
 {
 
 public:
+	void prepareRetailWater();
 
 	enum WaterType
 	{
@@ -255,6 +256,8 @@ protected:
 
 	Setting m_settings[ TIME_OF_DAY_COUNT ];	///< settings for each time of day
 	void drawRiverWater(PolygonTrigger *pTrig);
+	void loadRetailRiverWater(void *device);
+	void loadRetailStandingWater(void *device);
 	bool drawRetailRiverWater(const PolygonTrigger &polygon, Real vScale);
 	void drawStandingWater(const PolygonTrigger &polygon);
 	bool drawRetailStandingWater(const PolygonTrigger &polygon);

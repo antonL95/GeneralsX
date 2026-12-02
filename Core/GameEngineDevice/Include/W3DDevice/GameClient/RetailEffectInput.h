@@ -14,6 +14,8 @@
 namespace RetailFX
 {
 
+void prepareRetailMeshPasses();
+
 inline std::optional<Effect> loadEffectFile(const char *name)
 {
 	auto file = std::unique_ptr<File, void (*)(File *)>(TheFileSystem->openFile(name, File::READ | File::BINARY),

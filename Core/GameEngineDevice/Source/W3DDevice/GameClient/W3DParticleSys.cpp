@@ -230,6 +230,24 @@ void W3DParticleSystemManager::queueParticleRender()
 	m_readyToRender = true;
 }
 
+void W3DParticleSystemManager::loadGpuParticlePass(void *device)
+{
+	if (device == m_gpuEffectDevice)
+		return;
+	m_gpuEffectDevice = device;
+	m_gpuParticlePass.reset();
+	if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/gpuparticle.fxo"))
+		m_gpuParticlePass = RetailFX::GpuParticlePass::make(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+}
+
+void W3DParticleSystemManager::prepareDraw()
+{
+	if (!RetailFileLayers::enabled())
+		return;
+	if (auto *device = DX8Wrapper::Get_Effect_Device9())
+		loadGpuParticlePass(device);
+}
+
 UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 {
 	const auto *definition = system.getTemplate();
@@ -239,13 +257,7 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return 0;
-	if (device != m_gpuEffectDevice)
-	{
-		m_gpuEffectDevice = device;
-		m_gpuParticlePass.reset();
-		if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/gpuparticle.fxo"))
-			m_gpuParticlePass = RetailFX::GpuParticlePass::make(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-	}
+	loadGpuParticlePass(device);
 	if (!m_gpuParticlePass)
 		return 0;
 	RefCountPtr<TextureClass> texture;

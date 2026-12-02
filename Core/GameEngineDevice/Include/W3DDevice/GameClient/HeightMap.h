@@ -78,6 +78,7 @@ public:
 	virtual void staticLightingChanged() override;
 	virtual	void adjustTerrainLOD(Int adj) override;
 	virtual void reset() override;
+	void prepareDraw() override;
 	virtual void doPartialUpdate(const IRegion2D &partialRange, WorldHeightMap *htMap, RefRenderObjListIterator *pLightsIterator) override;
 
 	virtual void oversizeTerrain(Int tilesToOversize) override; ///< Oversize the visible terrain area.
@@ -118,6 +119,7 @@ protected:
 	///update vertex buffers associated with the given rectangle
 	void initDestAlphaLUT();	///<initialize water depth LUT stored in m_destAlphaTexture
 	void renderTerrainPass(CameraClass *pCamera);	///< renders additional terrain pass.
+	void loadRetailTerrainPass(void *device);
 	bool drawRetailTerrain(CameraClass &camera, bool &authoredShadow);
 	std::shared_ptr<class RetailTerrainRuntime> m_retailTerrainRuntime;
 	virtual Int	getNumExtraBlendTiles(Bool visible) override { return visible?m_numVisibleExtraBlendTiles:m_numExtraBlendTiles;}

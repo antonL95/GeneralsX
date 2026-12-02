@@ -46,6 +46,29 @@ public:
 	bool failed = false;
 };
 
+void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
+{
+	if (m_retailTerrainRuntime)
+		return;
+	m_retailTerrainRuntime = std::make_shared<RetailTerrainRuntime>();
+	if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/terrain.fxo"))
+	{
+		m_retailTerrainRuntime->pass = RetailFX::NativePass::makeTerrain(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+		m_retailTerrainRuntime->shadowPass = RetailFX::NativePass::makeTerrainWithShadows(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+	}
+	if (!m_retailTerrainRuntime->pass && !m_retailTerrainRuntime->shadowPass)
+		std::fprintf(stderr, "[RetailFX] Could not load Terrain Default\n");
+}
+
+void HeightMapRenderObjClass::prepareDraw()
+{
+	BaseHeightMapRenderObjClass::prepareDraw();
+	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup)
+		return;
+	if (auto *device = DX8Wrapper::Get_Effect_Device9())
+		loadRetailTerrainPass(device);
+}
+
 bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &authoredShadow)
 {
 	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup || !TheTerrainLogic)
@@ -54,17 +77,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	if (!device)
 		return false;
 
-	if (!m_retailTerrainRuntime)
-	{
-		m_retailTerrainRuntime = std::make_shared<RetailTerrainRuntime>();
-		if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/terrain.fxo"))
-		{
-			m_retailTerrainRuntime->pass = RetailFX::NativePass::makeTerrain(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-			m_retailTerrainRuntime->shadowPass = RetailFX::NativePass::makeTerrainWithShadows(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-		}
-		if (!m_retailTerrainRuntime->pass && !m_retailTerrainRuntime->shadowPass)
-			std::fprintf(stderr, "[RetailFX] Could not load Terrain Default\n");
-	}
+	loadRetailTerrainPass(device);
 	auto &runtime = *m_retailTerrainRuntime;
 	if (!runtime.pass && !runtime.shadowPass)
 		return false;

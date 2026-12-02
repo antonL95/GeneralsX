@@ -535,6 +535,34 @@ static Int readRetailTreeTiles(const AsciiString& texture, TileData** tiles, Int
 	return columns;
 }
 
+void W3DTreeBuffer::prepareDraw()
+{
+	if (!RetailFileLayers::enabled() || TheGlobalData->m_useTrees)
+		loadPendingTexture();
+	if (RetailFileLayers::enabled() && m_numTrees > 0)
+		if (auto *device = DX8Wrapper::Get_Effect_Device9())
+			loadVegetationPass(device);
+}
+
+void W3DTreeBuffer::loadPendingTexture()
+{
+	if (!m_needToUpdateTexture)
+		return;
+	m_needToUpdateTexture = false;
+	updateTexture();
+}
+
+void W3DTreeBuffer::loadVegetationPass(void *device)
+{
+	if (m_vegetationInitialized)
+		return;
+	m_vegetationInitialized = true;
+	if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/vegetation.fxo"))
+		m_vegetationPass = RetailFX::NativePass::makeVegetation(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+	if (!m_vegetationPass)
+		std::fprintf(stderr, "[RetailFX] Could not load Vegetation Default\n");
+}
+
 void W3DTreeBuffer::updateTexture()
 {
 
@@ -1867,13 +1895,7 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
 	if (!device || !shroud || !shroud->getTextureWidth() || !shroud->getTextureHeight() ||
 		shroud->getCellWidth() <= 0 || shroud->getCellHeight() <= 0)
 		return false;
-	if (!m_vegetationInitialized) {
-		m_vegetationInitialized = true;
-		if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/vegetation.fxo"))
-			m_vegetationPass = RetailFX::NativePass::makeVegetation(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-		if (!m_vegetationPass)
-			std::fprintf(stderr, "[RetailFX] Could not load Vegetation Default\n");
-	}
+	loadVegetationPass(device);
 	if (!m_vegetationPass)
 		return false;
 
@@ -2019,10 +2041,8 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 
 	m_isTerrainPass = false;
 
-	if (showTrees && m_needToUpdateTexture) {
-		m_needToUpdateTexture = false;
-		updateTexture();
-	}
+	if (showTrees)
+		loadPendingTexture();
 	const bool legacyShadows = showTrees && TheW3DProjectedShadowManager &&
 		(TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes) &&
 		(!TheRetailTerrainShadow || !TheRetailTerrainShadow->isReady());

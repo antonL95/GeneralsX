@@ -305,6 +305,21 @@ NativePass *ensureRetailPass(void *device, bool normalMapped, const char *label)
 	return pass.get();
 }
 
+void ensureRetailShadowPasses(void *device)
+{
+	if (runtime->shadowsInitialized)
+		return;
+	runtime->shadowsInitialized = true;
+	if (const auto effect = loadEffectFile(normalMappedEffect))
+	{
+		runtime->composite = NativePass::makeNormalMappedComposite(device, *effect, DX8Wrapper::Create_Effect_Shader9);
+		if (runtime->composite)
+			for (unsigned index = 0; index < runtime->shadowed.size(); ++index)
+				runtime->shadowed[index] = NativePass::makeShadowedNormalMapped(device, *effect,
+					DX8Wrapper::Create_Effect_Shader9, (index & 1u) != 0, (index & 2u) != 0);
+	}
+}
+
 void writeSortedLight(float (&dst)[4], const Register &src)
 {
 	dst[0] = src[0];
@@ -402,18 +417,8 @@ bool drawEffectPass(
 	const auto diffuseColor = material ? material->get<W3dFx::Float4>("DiffuseColor", {1.0f, 1.0f, 1.0f, 1.0f})
 		: W3dFx::Float4{1.0f, 1.0f, 1.0f, 1.0f};
 
-	if (useShadows && !runtime->shadowsInitialized)
-	{
-		runtime->shadowsInitialized = true;
-		if (const auto effect = loadEffectFile(normalMappedEffect))
-		{
-			runtime->composite = NativePass::makeNormalMappedComposite(device, *effect, DX8Wrapper::Create_Effect_Shader9);
-			if (runtime->composite)
-				for (unsigned index = 0; index < runtime->shadowed.size(); ++index)
-					runtime->shadowed[index] = NativePass::makeShadowedNormalMapped(device, *effect,
-						DX8Wrapper::Create_Effect_Shader9, (index & 1u) != 0, (index & 2u) != 0);
-		}
-	}
+	if (useShadows)
+		ensureRetailShadowPasses(device);
 
 	const auto setBinding = [&](const Binding &binding, std::span<Register> floats, std::span<int>) {
 		if (floats.empty())
@@ -838,6 +843,18 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		false);
 }
 
+}
+
+void prepareRetailMeshPasses()
+{
+	if (!RetailFileLayers::enabled())
+		return;
+	auto *device = DX8Wrapper::Get_Effect_Device9();
+	if (!device)
+		return;
+	ensureRetailPass(device, true, "NormalMapped Default_M");
+	ensureRetailPass(device, false, "DefaultW3D Default");
+	ensureRetailShadowPasses(device);
 }
 
 void installRetailMeshDraw()
