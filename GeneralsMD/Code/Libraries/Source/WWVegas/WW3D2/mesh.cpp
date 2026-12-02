@@ -130,7 +130,6 @@ struct MeshPoseCache
 {
 	const MeshModelClass *Model = nullptr;
 	const Vector3 *Source = nullptr;
-	unsigned Frame = 0;
 	bool HasNormals = false;
 	bool NormalsRequested = false;
 	std::vector<Matrix3D> Pose;
@@ -235,7 +234,8 @@ MeshClass & MeshClass::operator = (const MeshClass & that)
 
 		RenderObjClass::operator = (that);
 
-		REF_PTR_SET(Model,that.Model);				// mesh instances share models by default
+		REF_PTR_SET(Model,that.Model);
+		PoseCache.reset();
 		BaseVertexOffset = that.BaseVertexOffset;
 
 		// just dont copy the decals or light environment
@@ -300,6 +300,7 @@ bool MeshClass::Contains(const Vector3 &point)
  *=============================================================================================*/
 void MeshClass::Free()
 {
+	PoseCache.reset();
 	REF_PTR_RELEASE(Model);
 	REF_PTR_RELEASE(DecalMesh);
 }
@@ -551,11 +552,10 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 	if (!PoseCache)
 		PoseCache = std::make_unique<MeshPoseCache>();
 	MeshPoseCache &cache = *PoseCache;
-	const unsigned frame = WW3D::Get_Frame_Count();
 	const size_t pivots = tree->Num_Pivots();
 	const size_t count = Model->Get_Vertex_Count();
 	const Vector3 *source = Model->Get_Vertex_Array();
-	bool current = cache.Model == Model && cache.Source == source && cache.Frame == frame &&
+	bool current = cache.Model == Model && cache.Source == source &&
 		cache.Pose.size() == pivots && cache.Positions.size() == count;
 	for (size_t pivot = 0; current && pivot < pivots; ++pivot)
 		current = memcmp(&cache.Pose[pivot], &tree->Get_Transform(static_cast<int>(pivot)), sizeof(Matrix3D)) == 0;
@@ -568,7 +568,6 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;
 	cache.Source = source;
-	cache.Frame = frame;
 	cache.HasNormals = normals;
 	cache.Pose.resize(pivots);
 	for (size_t pivot = 0; pivot < pivots; ++pivot)
@@ -1186,6 +1185,7 @@ void MeshClass::Make_Unique(bool force_meshmdl_clone)
 	if (Model->Num_Refs()==1 && !force_meshmdl_clone) return;
 
 	MeshModelClass *newmesh=NEW_REF(MeshModelClass,(*Model));
+	PoseCache.reset();
 	REF_PTR_SET(Model,newmesh);
 	REF_PTR_RELEASE(newmesh);
 }
@@ -1214,6 +1214,7 @@ WW3DErrorType MeshClass::Load_W3D(ChunkLoadClass & cload)
 	/*
 	** Create empty MaterialInfo and Model
 	*/
+	PoseCache.reset();
 	Model = NEW_REF(MeshModelClass,());
 	if (Model == nullptr) {
 		WWDEBUG_SAY(("MeshClass::Load - Failed to allocate model"));
