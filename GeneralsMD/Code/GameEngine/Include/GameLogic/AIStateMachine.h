@@ -1047,7 +1047,7 @@ private:
 
 	AttackStateMachine*							m_attackMachine;						///< state sub-machine for attack behavior
 	AttackExitConditionsInterface*	m_attackParameters;					///< these are not owned by this, and will not be deleted on destruction
-	Team*														m_victimTeam;								///< recorded onEnter because if it changes during attack , it may no longer be a valid target.
+	UnsignedInt											m_victimTeamID;
 	Coord3D													m_originalVictimPos;				///< position of first obj/pos attacked... used for ContinueAttackRange.
 	const Weapon*						m_lockedWeaponOnEnter;
 	Int								m_loadedEntryWeaponLock = ENTRY_LOCK_UNSAVED;

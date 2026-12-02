@@ -205,6 +205,12 @@ void AICommandParmsStorage::doXfer(Xfer *xfer)
 
 }
 
+static TeamID teamIDOf(const Object* object)
+{
+	const Team* team = object->getTeam();
+	return team ? team->getID() : TEAM_ID_INVALID;
+}
+
 //----------------------------------------------------------------------------------------------------------
 /**
  * Compare two positions to see if they are logically equal
@@ -5981,7 +5987,7 @@ AIAttackState::AIAttackState( StateMachine *machine, Bool follow, Bool attacking
 	m_follow(follow),
 	m_isAttackingObject(attackingObject),
 	m_isForceAttacking(forceAttacking),
-	m_victimTeam( nullptr )
+	m_victimTeamID( TEAM_ID_INVALID )
 {
 	m_originalVictimPos.zero();
 #ifdef STATE_MACHINE_DEBUG
@@ -6077,7 +6083,7 @@ void AIAttackState::loadPostProcess()
 	Object* victim = getMachineGoalObject();
 	if (victim)
 	{
-		m_victimTeam = victim->getTeam();
+		m_victimTeamID = teamIDOf(victim);
 	}
 	Object* source = getMachineOwner();
 	if (m_loadedEntryWeaponLock == ENTRY_LOCK_UNSAVED)
@@ -6204,7 +6210,7 @@ StateReturnType AIAttackState::onEnter()
 			ai->notifyVictimIsDead();
 			return STATE_FAILURE;
 		}
-		m_victimTeam = victim->getTeam();
+		m_victimTeamID = teamIDOf(victim);
 		m_attackMachine->setGoalObject( victim );
 		m_originalVictimPos = *victim->getPosition();
 	}
@@ -6314,7 +6320,7 @@ StateReturnType AIAttackState::update()
 				victim = next;
 				getMachine()->setGoalObject(victim);
 				m_attackMachine->setGoalObject(victim);
-				m_victimTeam = victim->getTeam();
+				m_victimTeamID = teamIDOf(victim);
 				m_originalVictimPos = *victim->getPosition();
 			}
 			else
@@ -6329,7 +6335,7 @@ StateReturnType AIAttackState::update()
 			source->getAI()->setCurrentVictim(victim);
 		}
 
-		if (victim->getTeam() != m_victimTeam ||
+		if (teamIDOf(victim) != m_victimTeamID ||
 			(source->getAI()->hasRetailPlannerAttack(victim) && source->getRelationship(victim) != ENEMIES))
 		{
 			// If, while I have been attacking my victim, it has lost its ability to attack
