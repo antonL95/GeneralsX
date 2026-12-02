@@ -2890,6 +2890,14 @@ flushVertexBuffer1:
 	ShaderClass::Invalidate();
 }
 
+void BaseHeightMapRenderObjClass::updateTrees(Real timeScale)
+{
+	if (m_map == nullptr || Scene == nullptr)
+		return;
+	if (m_treeBuffer)
+		m_treeBuffer->update(timeScale);
+}
+
 //=============================================================================
 // BaseHeightMapRenderObjClass::renderTrees
 //=============================================================================

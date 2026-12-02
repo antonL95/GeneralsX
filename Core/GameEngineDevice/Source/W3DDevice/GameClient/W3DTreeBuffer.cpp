@@ -1941,6 +1941,40 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
 	return drawn;
 }
 
+void W3DTreeBuffer::update(Real timeScale)
+{
+	for (Int curTree=0; curTree<m_numTrees; curTree++) {
+		Int type = m_trees[curTree].treeType;
+		if (type<0 || type>=m_numTreeTypes) {
+			continue;
+		}
+		const W3DTreeDrawModuleData *moduleData = m_treeTypes[type].m_data;
+		if (moduleData == nullptr) {
+			continue;
+		}
+		if(m_trees[curTree].m_toppleState == TOPPLE_FALLING ||
+			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
+			updateTopplingTree(m_trees+curTree, timeScale);
+		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
+			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
+					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
+				sinkTree(m_trees[curTree], *moduleData, timeScale);
+			}
+		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
+			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
+			if (m_trees[curTree].pushAside>=1.0f) {
+				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;
+			} else if (m_trees[curTree].pushAside<=0.0f) {
+				m_trees[curTree].pushAsideDelta = 0.0f;
+				m_trees[curTree].pushAside = 0.0f;
+			}
+		}
+		if (BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
+			sinkTree(m_trees[curTree], *moduleData, timeScale);
+		}
+	}
+}
+
 //=============================================================================
 // W3DTreeBuffer::drawTrees
 //=============================================================================
@@ -2031,40 +2065,6 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			TheW3DProjectedShadowManager->queueDecal(m_shadow);
 		}
 		TheW3DProjectedShadowManager->flushDecals(m_shadow->getTexture(0), SHADOW_DECAL);
-	}
-
-	// Update pushed aside and toppling trees.
-	for (curTree=0; curTree<m_numTrees; curTree++) {
-		Int type = m_trees[curTree].treeType;
-		// GeneralsX @bugfix fbraz3 01/10/2026 Issue #347: Bounds check type and null check moduleData
-		if (type<0 || type>=m_numTreeTypes) {
-			// deleted or invalid.
-			continue;
-		}
-		const W3DTreeDrawModuleData *moduleData = m_treeTypes[type].m_data;
-		if (moduleData == nullptr) {
-			continue;
-		}
-		if(m_trees[curTree].m_toppleState == TOPPLE_FALLING ||
-			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
-			updateTopplingTree(m_trees+curTree, timeScale);
-		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
-			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
-					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
-				sinkTree(m_trees[curTree], *moduleData, timeScale);
-			}
-		} else if (!mirrored && m_trees[curTree].pushAsideDelta!=0.0f) {
-			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
-			if (m_trees[curTree].pushAside>=1.0f) {
-				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;
-			} else if (m_trees[curTree].pushAside<=0.0f) {
-				m_trees[curTree].pushAsideDelta = 0.0f;
-				m_trees[curTree].pushAside = 0.0f;
-			}
-		}
-		if (BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
-			sinkTree(m_trees[curTree], *moduleData, timeScale);
-		}
 	}
 
 	if (!showTrees)

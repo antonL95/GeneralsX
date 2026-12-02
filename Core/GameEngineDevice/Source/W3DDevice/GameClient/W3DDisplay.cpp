@@ -2182,6 +2182,9 @@ void W3DDisplay::update()
 		// TheSuperHackers @todo Remove the renderer dependency from the update.
 		updateViews();
 	}
+
+	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
+		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 }
 
 //=============================================================================
