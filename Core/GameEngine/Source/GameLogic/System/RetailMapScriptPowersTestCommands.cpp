@@ -19,9 +19,9 @@
 
 namespace
 {
-const AsciiString powerName("MapScriptPowerFixture");
-const AsciiString buttonName("MapScriptPowerButton");
-const AsciiString waypointName("SpawnPoint_SkirmishGollum_3");
+const char powerName[] = "MapScriptPowerFixture";
+const char buttonName[] = "MapScriptPowerButton";
+const char waypointName[] = "SpawnPoint_SkirmishGollum_3";
 
 void runScriptPower(const RetailTestCommands::Context& ctx)
 {
@@ -62,7 +62,7 @@ void runScriptPower(const RetailTestCommands::Context& ctx)
 				action->getParameter(4)->friend_setString("Player_1");
 		}
 		else
-			action->getParameter(2)->friend_setString(opcode == 571 ? waypointName : AsciiString("<This Team>"));
+			action->getParameter(2)->friend_setString(AsciiString(opcode == 571 ? waypointName : "<This Team>"));
 	}
 
 	Team* original = subject->getTeam();
