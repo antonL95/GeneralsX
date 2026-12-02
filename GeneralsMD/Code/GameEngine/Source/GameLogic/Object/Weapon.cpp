@@ -1200,7 +1200,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 				Matrix3D muzzleTransform(true);
 				Coord3D muzzle;
 				Weapon::calcProjectileLaunchPosition(sourceObj, wslot, specificBarrelToUse, muzzleTransform, muzzle, FALSE);
-				FXList::doFXPos(fx, &muzzle, &muzzleTransform, getWeaponSpeed(), &targetPos, getPrimaryDamageRadius(bonus),
+				TheGameLogic->playFXPos(fx, &muzzle, &muzzleTransform, getWeaponSpeed(), &targetPos, getPrimaryDamageRadius(bonus),
 					sourceObj, victimObj);
 			}
 			handled = sourceObj->getDrawable()->handleWeaponFireFX(wslot,
@@ -1221,7 +1221,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			// bah. just play it at the drawable's pos.
 			//DEBUG_LOG(("*** WeaponFireFX not fully handled by the client"));
 			const Coord3D* where = isContactWeapon() ? &targetPos : sourceObj->getDrawable()->getPosition();
-			FXList::doFXPos(fx, where, sourceObj->getDrawable()->getTransformMatrix(), getWeaponSpeed(), &targetPos, getPrimaryDamageRadius(bonus),
+			TheGameLogic->playFXPos(fx, where, sourceObj->getDrawable()->getTransformMatrix(), getWeaponSpeed(), &targetPos, getPrimaryDamageRadius(bonus),
 				RetailFileLayers::enabled() ? sourceObj : nullptr, RetailFileLayers::enabled() ? victimObj : nullptr);
 		}
 	}
@@ -3216,7 +3216,7 @@ Bool Weapon::privateFireWeapon(
 					if (lmi)
 					{
 						VeterancyLevel v = sourceObj->getVeterancyLevel();
-						FXList::doFXPos(m_template->getFireFX(v), victimObj->getPosition(), victimObj->getTransformMatrix(), 0, victimObj->getPosition(), 0);
+						TheGameLogic->playFXPos(m_template->getFireFX(v), victimObj->getPosition(), victimObj->getTransformMatrix(), 0, victimObj->getPosition(), 0);
 						lmi->disarm();
 						found = true;
 						break;
@@ -3227,7 +3227,7 @@ Bool Weapon::privateFireWeapon(
 				if( (!found && victimObj->isKindOf( KINDOF_MINE )) || victimObj->isKindOf( KINDOF_BOOBY_TRAP ) || victimObj->isKindOf( KINDOF_DEMOTRAP ) )
 				{
 					VeterancyLevel v = sourceObj->getVeterancyLevel();
-					FXList::doFXPos(m_template->getFireFX(v), victimObj->getPosition(), victimObj->getTransformMatrix(), 0, victimObj->getPosition(), 0);
+					TheGameLogic->playFXPos(m_template->getFireFX(v), victimObj->getPosition(), victimObj->getTransformMatrix(), 0, victimObj->getPosition(), 0);
 					TheGameLogic->destroyObject( victimObj );// douse this thing before somebody gets hurt!
 					found = true;
 				}
@@ -3429,10 +3429,10 @@ void WeaponTemplate::playPreAttackFX(const Object& source, const Object* target,
 		return;
 	const ScopedVisualRandom random(TRUE);
 	if (targetPosition && !target)
-		FXList::doFXPos(m_preAttackFX, source.getPosition(), source.getTransformMatrix(), 0.0f,
+		TheGameLogic->playFXPos(m_preAttackFX, source.getPosition(), source.getTransformMatrix(), 0.0f,
 			targetPosition, 0.0f, &source);
 	else
-		FXList::doFXObj(m_preAttackFX, &source, target);
+		TheGameLogic->playFXObj(m_preAttackFX, &source, target);
 }
 
 void Weapon::preFireWeapon( const Object *source, const Object *victim )

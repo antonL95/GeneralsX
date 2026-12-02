@@ -918,7 +918,7 @@ void WeaponTemplate::applyUtilityNugget(const WeaponNugget& nugget, const Object
 		if (nugget.m_effectDuration)
 			victim->setDisabledUntil(disabled, now + nugget.m_effectDuration);
 		if (nugget.m_paralyzeFX)
-			FXList::doFXObj(nugget.m_paralyzeFX, victim);
+			TheGameLogic->playFXObj(nugget.m_paralyzeFX, victim);
 	};
 
 	const auto affect = [&](Object* victim)

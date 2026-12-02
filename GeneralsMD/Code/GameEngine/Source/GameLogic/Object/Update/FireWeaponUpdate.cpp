@@ -478,7 +478,7 @@ UpdateSleepTime OilSpillUpdate::update()
 		Object* drop = TheThingFactory->newObject(breadcrumb, self->getTeam());
 		drop->setPosition(&pos);
 		const ScopedVisualRandom random(TRUE);
-		FXList::doFXPos(data->m_spillFX, &pos);
+		TheGameLogic->playFXPos(data->m_spillFX, &pos);
 	}
 	m_lastBreadcrumb = pos;
 	m_hasBreadcrumb = TRUE;

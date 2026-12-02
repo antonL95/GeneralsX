@@ -384,7 +384,7 @@ void BezierProjectileBehavior::detonate(const Object* hit)
 	{
 		const FXList* fx = m_bounceIndex == 0 ? data->m_groundHitFX : data->m_groundBounceFX;
 		if (fx)
-			FXList::doFXPos(fx, obj->getPosition(), obj->getTransformMatrix(), 0.0f, nullptr, 0.0f, obj);
+			TheGameLogic->playFXPos(fx, obj->getPosition(), obj->getTransformMatrix(), 0.0f, nullptr, 0.0f, obj);
 
 		const WeaponTemplate* groundWeapon = m_bounceIndex == 0 ? data->m_groundHitWeapon : data->m_groundBounceWeapon;
 		if (groundWeapon && TheWeaponStore)
