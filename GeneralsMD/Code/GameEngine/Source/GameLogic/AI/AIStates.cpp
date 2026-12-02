@@ -78,6 +78,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/TunnelContain.h"
+#include "GameLogic/GameLogic.h"
 
 
 static Bool cannotPossiblyAttackObject( State *thisState, void* userData );
@@ -1885,7 +1886,7 @@ void AIInternalMoveToState::startMoveSound()
 		if (!soundEventMoveDamaged.getEventName().isEmpty())
 		{
 			soundEventMoveDamaged.setObjectID(obj->getID());
-			TheAudio->addAudioEvent( &soundEventMoveDamaged );
+			TheGameLogic->playSound(soundEventMoveDamaged);
 		}
 		else
 		{
@@ -1904,7 +1905,7 @@ void AIInternalMoveToState::startMoveSound()
 
 		if (!soundEventMove.getEventName().isEmpty())
 		{
-			TheAudio->addAudioEvent( &soundEventMove );
+			TheGameLogic->playSound(soundEventMove);
 		}
 		else
 		{
@@ -6258,7 +6259,7 @@ StateReturnType AIAttackState::onEnter()
 			if (TheAudio->isValidAudioEvent(&voice))
 			{
 				voice.setObjectID(source->getID());
-				TheAudio->addAudioEvent(&voice);
+				TheGameLogic->playSound(voice);
 			}
 		}
 	}

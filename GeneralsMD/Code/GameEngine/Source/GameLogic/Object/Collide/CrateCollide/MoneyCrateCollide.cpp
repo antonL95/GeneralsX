@@ -35,6 +35,7 @@
 #include "Common/Xfer.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/MoneyCrateCollide.h"
+#include "GameLogic/GameLogic.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -63,7 +64,7 @@ Bool MoneyCrateCollide::executeCrateBehavior( Object *other )
 	//Play a crate pickup sound.
 	AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateMoney;
 	soundToPlay.setObjectID( other->getID() );
-	TheAudio->addAudioEvent(&soundToPlay);
+	TheGameLogic->playSound(soundToPlay);
 
 	return TRUE;
 }

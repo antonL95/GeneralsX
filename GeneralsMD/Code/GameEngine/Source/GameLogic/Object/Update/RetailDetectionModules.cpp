@@ -377,7 +377,7 @@ UpdateSleepTime InvisibilityUpdate::update()
 		{
 			AudioEventRTS event(*voice);
 			event.setObjectID(self->getID());
-			TheAudio->addAudioEvent(&event);
+			TheGameLogic->playSound(event);
 		}
 		m_wasNearTrees = near;
 		m_wasMovingToTrees = movingToTrees;

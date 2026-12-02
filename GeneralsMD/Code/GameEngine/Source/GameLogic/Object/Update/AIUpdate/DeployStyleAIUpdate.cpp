@@ -47,6 +47,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/GameLogic.h"
 
 
 //-------------------------------------------------------------------------------------------------
@@ -324,7 +325,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 			{
 				AudioEventRTS soundToPlay = *soundToPlayPtr;
 				soundToPlay.setObjectID( self->getID() );
-				TheAudio->addAudioEvent( &soundToPlay );
+				TheGameLogic->playSound(soundToPlay);
 			}
 
 			break;
@@ -379,7 +380,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 			{
 				AudioEventRTS soundToPlay = *soundToPlayPtr;
 				soundToPlay.setObjectID( self->getID() );
-				TheAudio->addAudioEvent( &soundToPlay );
+				TheGameLogic->playSound(soundToPlay);
 			}
 
 			break;

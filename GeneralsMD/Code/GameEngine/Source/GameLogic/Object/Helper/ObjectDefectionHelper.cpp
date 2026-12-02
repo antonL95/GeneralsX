@@ -70,7 +70,7 @@ UpdateSleepTime ObjectDefectionHelper::update()
 
 			AudioEventRTS defectorVulnerableSound = TheAudio->getMiscAudio()->m_defectorTimerDingSound;
 			defectorVulnerableSound.setObjectID( obj->getID() );
-			TheAudio->addAudioEvent(&defectorVulnerableSound);
+			TheGameLogic->playSound(defectorVulnerableSound);
 		}
 		return UPDATE_SLEEP_FOREVER;	// hey, we're done.
 	}
@@ -98,7 +98,7 @@ UpdateSleepTime ObjectDefectionHelper::update()
 
 			AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
 			defectorTimerSound.setObjectID( obj->getID() );
-			TheAudio->addAudioEvent(&defectorTimerSound);
+			TheGameLogic->playSound(defectorTimerSound);
 
 		}
 	}

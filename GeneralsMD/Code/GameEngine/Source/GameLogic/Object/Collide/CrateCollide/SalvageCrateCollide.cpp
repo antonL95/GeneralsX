@@ -92,7 +92,7 @@ Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 		//Play the salvage installation crate pickup sound.
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateSalvage;
 		soundToPlay.setObjectID( other->getID() );
-		TheAudio->addAudioEvent( &soundToPlay );
+		TheGameLogic->playSound(soundToPlay);
 	}
 	else if( eligibleForWeaponSet( other ) && testWeaponChance() )
 	{
@@ -101,7 +101,7 @@ Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 		//Play the salvage installation crate pickup sound.
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateSalvage;
 		soundToPlay.setObjectID( other->getID() );
-		TheAudio->addAudioEvent( &soundToPlay );
+		TheGameLogic->playSound(soundToPlay);
 
 		//Play the unit voice acknowledgement for upgrading weapons.
 		//Already handled by the "move order"
@@ -125,7 +125,7 @@ Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 		doMoney(other, money);
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateMoney;
 		soundToPlay.setObjectID( other->getID() );
-		TheAudio->addAudioEvent(&soundToPlay);
+		TheGameLogic->playSound(soundToPlay);
 	}
 
 	other->getControllingPlayer()->getAcademyStats()->recordSalvageCollected();

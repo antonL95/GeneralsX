@@ -689,7 +689,7 @@ void OpenContain::doLoadSound()
 			{
 				AudioEventRTS enterSound(getOpenContainModuleData()->m_enterSound);
 				enterSound.setObjectID(getObject()->getID());
-				TheAudio->addAudioEvent(&enterSound);
+				TheGameLogic->playSound(enterSound);
 			}
 			// save this frame as the last time we did this sound
 			m_lastLoadSoundFrame = now;
@@ -713,7 +713,7 @@ void OpenContain::doUnloadSound()
 			AudioEventRTS exitSound(getOpenContainModuleData()->m_exitSound);
 			exitSound.setObjectID(getObject()->getID());
 
-			TheAudio->addAudioEvent(&exitSound);
+			TheGameLogic->playSound(exitSound);
 		}
 		// save this frame as the last time we did this sound
 		m_lastUnloadSoundFrame = now;
@@ -986,7 +986,7 @@ void OpenContain::onContaining( Object *rider, Bool wasSelected )
 	{
 		AudioEventRTS enterSound = *getObject()->getTemplate()->getSoundEnter();
 		enterSound.setObjectID(getObject()->getID());
-		TheAudio->addAudioEvent(&enterSound);
+		TheGameLogic->playSound(enterSound);
 	}
 	if (RetailFileLayers::enabled() && rider && !isHordeContain())
 	{
@@ -1031,12 +1031,12 @@ void OpenContain::onRemoving( Object *rider)
 	}
 	AudioEventRTS exitSound = *getObject()->getTemplate()->getSoundExit();
 	exitSound.setObjectID(getObject()->getID());
-	TheAudio->addAudioEvent(&exitSound);
+	TheGameLogic->playSound(exitSound);
 
 	if (rider) {
 		AudioEventRTS fallingSound = *rider->getTemplate()->getSoundFalling();
 		fallingSound.setObjectID(rider->getID());
-		TheAudio->addAudioEvent(&fallingSound);
+		TheGameLogic->playSound(fallingSound);
 	}
 }
 

@@ -875,13 +875,13 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 			{
 				AudioEventRTS damaged = *obj->getTemplate()->getSoundOnDamaged();
 				damaged.setObjectID(obj->getID());
-				TheAudio->addAudioEvent(&damaged);
+				TheGameLogic->playSound(damaged);
 			}
 			else if (m_curDamageState == BODY_REALLYDAMAGED)
 			{
 				AudioEventRTS reallyDamaged = *obj->getTemplate()->getSoundOnReallyDamaged();
 				reallyDamaged.setObjectID(obj->getID());
-				TheAudio->addAudioEvent(&reallyDamaged);
+				TheGameLogic->playSound(reallyDamaged);
 			}
 
 		}
@@ -897,7 +897,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 				AudioEventRTS fearSound = *obj->getTemplate()->getVoiceFear();
 				fearSound.setPosition( obj->getPosition() );
 				fearSound.setPlayerIndex( obj->getControllingPlayer()->getPlayerIndex() );
-				TheAudio->addAudioEvent(&fearSound);
+				TheGameLogic->playSound(fearSound);
 			}
 		}
 
@@ -1854,7 +1854,7 @@ void ActiveBody::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLeve
 			}
 
 			veterancyChanged.setObjectID(getObject()->getID());
-			TheAudio->addAudioEvent(&veterancyChanged);
+			TheGameLogic->playSound(veterancyChanged);
 		}
 
 		//Also mark the UI dirty -- incase the object is selected or contained.

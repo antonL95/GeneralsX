@@ -35,6 +35,7 @@
 #include "Common/Xfer.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/ShroudCrateCollide.h"
+#include "GameLogic/GameLogic.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -59,7 +60,7 @@ Bool ShroudCrateCollide::executeCrateBehavior( Object *other )
 	//Play a crate pickup sound.
 	AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateShroud;
 	soundToPlay.setObjectID( other->getID() );
-	TheAudio->addAudioEvent(&soundToPlay);
+	TheGameLogic->playSound(soundToPlay);
 
 	return TRUE;
 }

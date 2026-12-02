@@ -37,6 +37,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/UnitCrateCollide.h"
+#include "GameLogic/GameLogic.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -86,7 +87,7 @@ Bool UnitCrateCollide::executeCrateBehavior( Object *other )
 	//Play a crate pickup sound.
 	AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateFreeUnit;
 	soundToPlay.setObjectID( other->getID() );
-	TheAudio->addAudioEvent(&soundToPlay);
+	TheGameLogic->playSound(soundToPlay);
 
 	return TRUE;
 }

@@ -48,6 +48,7 @@
 
 ///#define RAILROAD_DESYNC_TEST
 
+#include "GameLogic/GameLogic.h"
 #ifdef RAILROAD_DESYNC_TEST
 #include "winbase.h"
 #endif
@@ -487,7 +488,7 @@ void RailroadBehavior::playImpactSound(Object *victim, const Coord3D *impactPosi
 	// Therefore, set the player index of the sound to be the player index of the victim object.
 	impact.setPlayerIndex( victim->getControllingPlayer()->getPlayerIndex() );
 
-	TheAudio->addAudioEvent( &impact );
+	TheGameLogic->playSound(impact);
 }
 
 

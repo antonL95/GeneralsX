@@ -146,7 +146,7 @@ void Money::triggerAudioEvent(const AudioEventRTS& audioEvent)
 	AudioEventRTS event = audioEvent;
 	event.setPlayerIndex(m_playerIndex);
 	event.setVolume(volume);
-	TheAudio->addAudioEvent(&event);
+	TheGameLogic->playSound(event);
 }
 
 // ------------------------------------------------------------------------------------------------

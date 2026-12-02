@@ -132,7 +132,7 @@ void GateOpenAndCloseBehavior::playSound(const AsciiString& name) const
 		return;
 	AudioEventRTS event(name.str());
 	event.setObjectID(getObject()->getID());
-	TheAudio->addAudioEvent(&event);
+	TheGameLogic->playSound(event);
 }
 
 void GateOpenAndCloseBehavior::applyModelState()

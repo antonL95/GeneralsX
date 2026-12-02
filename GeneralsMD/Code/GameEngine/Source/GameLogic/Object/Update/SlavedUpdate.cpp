@@ -822,7 +822,7 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 
 							AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_repairSparks;
 							soundToPlay.setPosition( &pos );
-							TheAudio->addAudioEvent( &soundToPlay );
+							TheGameLogic->playSound(soundToPlay);
 						}
 					}
 				}

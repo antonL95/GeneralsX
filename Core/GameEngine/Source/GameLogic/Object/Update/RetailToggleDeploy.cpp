@@ -7,6 +7,7 @@
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/GameLogic.h"
 
 void ToggleDeploySpecialAbilityUpdateModuleData::buildFieldParse(MultiIniFieldParse& fields)
 {
@@ -48,7 +49,7 @@ Bool ToggleDeploySpecialAbilityUpdate::initiateIntentToDoSpecialPower(const Spec
 	{
 		AudioEventRTS event(sound);
 		event.setObjectID(self->getID());
-		TheAudio->addAudioEvent(&event);
+		TheGameLogic->playSound(event);
 	}
 	if (auto* module = getMySPM())
 		module->markSpecialPowerTriggered(nullptr);

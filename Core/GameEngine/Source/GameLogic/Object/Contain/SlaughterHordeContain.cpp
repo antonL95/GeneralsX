@@ -121,7 +121,7 @@ void SlaughterHordeContain::playEntrySound()
 	if (TheAudio && !sound.getEventName().isEmpty())
 	{
 		sound.setObjectID(getObject()->getID());
-		TheAudio->addAudioEvent(&sound);
+		TheGameLogic->playSound(sound);
 	}
 }
 

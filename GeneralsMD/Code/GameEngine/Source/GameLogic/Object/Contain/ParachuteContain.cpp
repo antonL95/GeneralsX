@@ -45,6 +45,7 @@
 #include "GameLogic/PartitionManager.h"
 
 #include "GameClient/Drawable.h"
+#include "GameLogic/GameLogic.h"
 
 
 const Real NO_START_Z = 1e10;
@@ -316,7 +317,7 @@ UpdateSleepTime ParachuteContain::update()
 
 				AudioEventRTS soundToPlay = d->m_parachuteOpenSound;
 				soundToPlay.setObjectID( rider->getID() );
-				TheAudio->addAudioEvent( &soundToPlay );
+				TheGameLogic->playSound(soundToPlay);
 			}
 
 

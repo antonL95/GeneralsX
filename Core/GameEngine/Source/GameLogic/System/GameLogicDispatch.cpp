@@ -2583,7 +2583,7 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 		AudioEventRTS placeBuilding = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT ?
 			miscAudio->m_buildingPlacementSound : miscAudio->m_wallPlacementSound;
 		placeBuilding.setObjectID(constructorObject->getID());
-		TheAudio->addAudioEvent( &placeBuilding );
+		TheGameLogic->playSound(placeBuilding);
 	}
 
 	// no, this is bad, don't do here, do when POSTING message
@@ -2612,7 +2612,7 @@ bool GameLogic::onFoundationConstruct(GameMessage *msg, AIGroupPtr &currentlySel
 
 	AudioEventRTS placeBuilding = TheAudio->getMiscAudio()->m_buildingPlacementSound;
 	placeBuilding.setPosition( foundation->getPosition() );
-	TheAudio->addAudioEvent( &placeBuilding );
+	TheGameLogic->playSound(placeBuilding);
 	return true;
 }
 
@@ -2822,7 +2822,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 				sound.setEventName("BeaconPlaced");
 			sound.setPlayerIndex(msgPlayer->getPlayerIndex());
 			sound.setPosition(&pos);
-			TheAudio->addAudioEvent(&sound);
+			TheGameLogic->playSound(sound);
 
 			if (RetailFileLayers::enabled())
 			{

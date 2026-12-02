@@ -1457,7 +1457,7 @@ void PhysicsBehavior::doBounceSound(const Coord3D& prevPos)
 	collisionSound.setVolume(volAdjust);
 #endif
 	collisionSound.setObjectID(getObject()->getID());
-	TheAudio->addAudioEvent(&collisionSound);
+	TheGameLogic->playSound(collisionSound);
 }
 
 //-------------------------------------------------------------------------------------------------

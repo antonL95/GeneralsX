@@ -120,6 +120,7 @@
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/LuaScriptEngine.h"
@@ -289,7 +290,7 @@ void setFPMode()
 // ------------------------------------------------------------------------------------------------
 /** GameLogic class constructor */
 // ------------------------------------------------------------------------------------------------
-GameLogic::GameLogic() : m_retailVictorySystem(std::make_unique<RetailVictorySystem>())
+GameLogic::GameLogic() : m_clientEvents(std::make_unique<LogicEventBuffer>()), m_retailVictorySystem(std::make_unique<RetailVictorySystem>())
 {
 	m_background = nullptr;
 	m_CRC = 0;
@@ -498,6 +499,7 @@ void GameLogic::init()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset()
 {
+	m_clientEvents->clear();
 	m_retailWeather = WEATHER_NONE;
 	m_retailWeatherEndFrame = 0;
 	m_weatherModifier = {};
@@ -2846,6 +2848,8 @@ void GameLogic::loadMapINI( AsciiString mapName )
 //DECLARE_PERF_TIMER(processDestroyList)
 void GameLogic::processDestroyList()
 {
+	drainClientEvents();
+
 	//USE_PERF_TIMER(processDestroyList)
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
@@ -4322,6 +4326,7 @@ void GameLogic::update()
 	if (TheFramePacer->isTimeFrozen())
 	{
 		RetailTestCommands::runFrozenUpdate(now);
+		drainClientEvents();
 		return;
 	}
 
@@ -4569,6 +4574,8 @@ void GameLogic::update()
 
 
 
+	drainClientEvents();
+
 	// increment world time
 	if (!m_startNewGame)
 	{
@@ -4579,6 +4586,20 @@ void GameLogic::update()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void GameLogic::playSound(const AudioEventRTS& sound)
+{
+	if (m_isInUpdate && !m_clientEvents->isDraining())
+		m_clientEvents->appendSound(sound);
+	else
+		TheAudio->addAudioEvent(&sound);
+}
+
+void GameLogic::drainClientEvents()
+{
+	if (!m_clientEvents->empty())
+		m_clientEvents->drain();
+}
+
 void GameLogic::preUpdate()
 {
 	m_hasUpdated = FALSE;

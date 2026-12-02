@@ -1113,7 +1113,7 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 				unitAttackSound = TheAudio->getMiscAudio()->m_radarStructureUnderAttackSound;
 			}
 			unitAttackSound.setPlayerIndex(player->getPlayerIndex());
-			TheAudio->addAudioEvent( &unitAttackSound );
+			TheGameLogic->playSound(unitAttackSound);
 
 		}
 		else if( obj->isKindOf( KINDOF_STRUCTURE ) && obj->isKindOf( KINDOF_MP_COUNT_FOR_VICTORY ) )

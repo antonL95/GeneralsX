@@ -91,11 +91,11 @@ EjectPilotDie::~EjectPilotDie()
 	AudioEventRTS voiceEject = *(dyingObject->getTemplate()->getPerUnitSound("VoiceEject"));
 	voiceEject.setPosition( dyingObject->getPosition() );
 	voiceEject.setPlayerIndex( dyingObject->getControllingPlayer()->getPlayerIndex() );
-	TheAudio->addAudioEvent(&voiceEject);
+	TheGameLogic->playSound(voiceEject);
 
 	AudioEventRTS soundEject = *(dyingObject->getTemplate()->getPerUnitSound("SoundEject"));
 	soundEject.setPosition( dyingObject->getPosition() );
-	TheAudio->addAudioEvent(&soundEject);
+	TheGameLogic->playSound(soundEject);
 }
 
 //-------------------------------------------------------------------------------------------------

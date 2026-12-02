@@ -407,7 +407,7 @@ void SlowDeathBehavior::playPhaseSound(SlowDeathPhaseType sdphase)
 	const Int idx = sounds.size() > 1 ? GameClientRandomValue(0, (Int)sounds.size() - 1) : 0;
 	AudioEventRTS sound(sounds[idx]);
 	sound.setObjectID(getObject()->getID());
-	TheAudio->addAudioEvent(&sound);
+	TheGameLogic->playSound(sound);
 }
 
 //-------------------------------------------------------------------------------------------------

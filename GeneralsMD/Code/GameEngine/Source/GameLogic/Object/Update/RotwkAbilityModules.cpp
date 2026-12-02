@@ -1974,7 +1974,7 @@ Bool WeaponModeSpecialPowerUpdate::initiateIntentToDoSpecialPower(const SpecialP
 
 	AudioEventRTS sound = data->m_initiateSound;
 	sound.setObjectID(self->getID());
-	TheAudio->addAudioEvent(&sound);
+	TheGameLogic->playSound(sound);
 
 	const UnsignedInt now = TheGameLogic->getFrame();
 	m_endFrame = now + std::max<UnsignedInt>(1, data->m_duration);

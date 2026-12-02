@@ -81,6 +81,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/GrabPassengerSpecialPower.h
     Include/GameLogic/Module/AutoPickUpUpdate.h
     Include/GameLogic/HeroRoster.h
+    Include/GameLogic/LogicEvents.h
     Include/Common/HeroRules.h
     Include/Common/AbilityRules.h
     Include/Common/AttributeModifierRules.h
@@ -729,6 +730,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/ExperienceLevelStore.cpp
     Source/GameLogic/System/RetailLogicBenchmark.cpp
     Source/GameLogic/System/RetailStepCrcLog.cpp
+    Source/GameLogic/System/LogicEvents.cpp
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
@@ -882,6 +884,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarRetailHud.cpp
     Source/GameClient/RetailEva.cpp
     Source/GameClient/RetailClientAudio.cpp
+    Source/GameClient/LogicEventPlayer.cpp
     Source/GameClient/RetailLargeGroupAudio.cpp
     Source/GameClient/GUI/ControlBar/ControlBarRetailEdges.cpp
     Source/GameClient/GUI/ControlBar/ControlBarRetailHeroes.cpp

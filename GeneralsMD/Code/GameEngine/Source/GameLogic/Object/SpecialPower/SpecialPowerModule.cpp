@@ -824,7 +824,7 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 	// play our initiate sound if we have one
 	AudioEventRTS audioEvent = *modData->m_specialPowerTemplate->getInitiateSound();
 	audioEvent.setObjectID(getObject()->getID());
-	TheAudio->addAudioEvent( &audioEvent );
+	TheGameLogic->playSound(audioEvent);
 
 	// play sound at target location if specified
 	if( location )
@@ -833,7 +833,7 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 		AudioEventRTS soundAtLocation = *modData->m_specialPowerTemplate->getInitiateAtTargetSound();
 		soundAtLocation.setPosition( location );
 		soundAtLocation.setPlayerIndex(getObject()->getControllingPlayer()->getPlayerIndex());
-		TheAudio->addAudioEvent( &soundAtLocation );
+		TheGameLogic->playSound(soundAtLocation);
 
 	}
 

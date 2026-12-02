@@ -517,7 +517,7 @@ UpdateSleepTime OneRingPenaltyUpdate::update()
 		if (TheAudio && data->m_discoveredSound.isNotEmpty())
 		{
 			AudioEventRTS sound(data->m_discoveredSound, self->getID());
-			TheAudio->addAudioEvent(&sound);
+			TheGameLogic->playSound(sound);
 		}
 		m_wornSince = 0;
 		if (traces())
@@ -665,7 +665,7 @@ UpdateSleepTime BloodthirstyUpdate::update()
 		{
 			AudioEventRTS event(voice);
 			event.setObjectID(self->getID());
-			TheAudio->addAudioEvent(&event);
+			TheGameLogic->playSound(event);
 		}
 		if (traces())
 			std::fprintf(stderr, "TEST bloodthirsty frame=%u recipient=%u donor=%u members=%d experience=%.1f\n",

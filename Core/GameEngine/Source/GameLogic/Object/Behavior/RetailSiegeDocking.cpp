@@ -610,7 +610,7 @@ void SiegeDeploySpecialPower::doSpecialPowerAtObject(Object* target, UnsignedInt
 	{
 		AudioEventRTS event(getInitiateSound());
 		event.setObjectID(getObject()->getID());
-		TheAudio->addAudioEvent(&event);
+		TheGameLogic->playSound(event);
 		markSpecialPowerTriggered(target->getPosition());
 	}
 }

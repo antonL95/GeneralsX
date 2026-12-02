@@ -35,6 +35,7 @@
 #include "Common/Xfer.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/HealCrateCollide.h"
+#include "GameLogic/GameLogic.h"
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -59,7 +60,7 @@ Bool HealCrateCollide::executeCrateBehavior( Object *other )
 	//Play a crate pickup sound.
 	AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateHeal;
 	soundToPlay.setPosition( other->getPosition() );
-	TheAudio->addAudioEvent(&soundToPlay);
+	TheGameLogic->playSound(soundToPlay);
 
 	return TRUE;
 }

@@ -865,7 +865,7 @@ void SpecialAbilityUpdate::startPacking(Bool success)
 
   AudioEventRTS sound = data->m_packSound;
   sound.setObjectID( getObject()->getID() );
-  TheAudio->addAudioEvent( &sound );
+  TheGameLogic->playSound(sound);
 
   //Sync the animation length to the time it'll take to pack.
   Drawable* draw = getObject()->getDrawable();
@@ -898,7 +898,7 @@ void SpecialAbilityUpdate::startPacking(Bool success)
     }
 
     event.setObjectID(getObject()->getID());
-    TheAudio->addAudioEvent(&event);
+    TheGameLogic->playSound(event);
   }
 
 }
@@ -922,7 +922,7 @@ void SpecialAbilityUpdate::startUnpacking()
 
   AudioEventRTS sound = data->m_unpackSound;
   sound.setObjectID( getObject()->getID() );
-  TheAudio->addAudioEvent( &sound );
+  TheGameLogic->playSound(sound);
 
   //Sync the animation length to the time it'll take to unpack.
   Drawable* draw = getObject()->getDrawable();
@@ -1415,7 +1415,7 @@ Bool SpecialAbilityUpdate::continuePreparation()
 
             AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
             defectorTimerSound.setObjectID( m_targetID );
-            TheAudio->addAudioEvent(&defectorTimerSound);
+            TheGameLogic->playSound(defectorTimerSound);
 
           }
         }
@@ -1495,7 +1495,7 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 
   AudioEventRTS sound = data->m_triggerSound;
   sound.setObjectID( object->getID() );
-  TheAudio->addAudioEvent( &sound );
+  TheGameLogic->playSound(sound);
 
 
   Bool okToLoseStealth = TRUE;

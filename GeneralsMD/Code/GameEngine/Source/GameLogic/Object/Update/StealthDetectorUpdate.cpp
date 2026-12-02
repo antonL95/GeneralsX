@@ -54,6 +54,7 @@
 #include "Common/BitFlagsIO.h"
 #include "Common/PlayerList.h"
 #include "Common/Player.h"
+#include "GameLogic/GameLogic.h"
 
 
 //-------------------------------------------------------------------------------------------------
@@ -435,7 +436,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 			  IRPingSound = data->m_pingSound;
 
 		  IRPingSound.setObjectID( self->getID() );
-		  TheAudio->addAudioEvent(&IRPingSound);
+		  TheGameLogic->playSound(IRPingSound);
 
     }
 

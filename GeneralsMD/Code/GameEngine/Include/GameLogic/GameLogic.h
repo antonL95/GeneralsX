@@ -63,6 +63,8 @@ class Team;
 class CommandList;
 class GameMessage;
 class LoadScreen;
+class LogicEventBuffer;
+class AudioEventRTS;
 class WindowLayout;
 class TerrainLogic;
 class GhostObjectManager;
@@ -107,6 +109,9 @@ public:
 	virtual void update() override;														///< update the world
 
 	void preUpdate();
+
+	void playSound(const AudioEventRTS& sound);
+	void drainClientEvents();
 
 #if defined(RTS_DEBUG)
 	Int getNumberSleepyUpdates() const {return m_sleepyUpdates.size();} //For profiling, so not in Release.
@@ -400,6 +405,7 @@ private:
 	UnsignedInt m_frame;																		///< Simulation frame number
 	Int m_retailWeather = WEATHER_NONE;
 	UnsignedInt m_retailWeatherEndFrame = 0;
+	std::unique_ptr<LogicEventBuffer> m_clientEvents;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;
 	struct WeatherModifier
 	{

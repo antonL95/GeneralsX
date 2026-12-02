@@ -184,7 +184,7 @@ void CrushDie::onDie( const DamageInfo * damageInfo )
 			{
 				AudioEventRTS crushSound(getCrushDieModuleData()->m_crushSounds[crushType]);
 				crushSound.setObjectID(getObject()->getID());
-				TheAudio->addAudioEvent(&crushSound);
+				TheGameLogic->playSound(crushSound);
 			}
 		}
 		{

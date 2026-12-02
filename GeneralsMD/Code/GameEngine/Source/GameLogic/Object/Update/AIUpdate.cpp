@@ -88,6 +88,7 @@
 #include "GameLogic/TurretAI.h"
 #include "GameLogic/Weapon.h"
 #include "Common/Radar.h"									// For TheRadar
+#include "GameLogic/GameLogic.h"
 
 #define SLEEPY_AI
 
@@ -390,7 +391,7 @@ void AIUpdateInterface::setSurrendered( const Object *objWeSurrenderedTo, Bool s
 			// Play our sound surrendered
 			AudioEventRTS surrenderSound = *getObject()->getTemplate()->getVoiceSurrender();
 			surrenderSound.setObjectID(getObject()->getID());
-			TheAudio->addAudioEvent(&surrenderSound);
+			TheGameLogic->playSound(surrenderSound);
 		}
 	}
 	else

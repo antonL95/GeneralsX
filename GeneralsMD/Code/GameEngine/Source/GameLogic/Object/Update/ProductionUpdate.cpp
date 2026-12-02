@@ -999,7 +999,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 						const Bool firstProduced = production->getProductionQuantity() == production->getProductionQuantityRemaining();
 						AudioEventRTS voiceCreated = *RetailClientAudio::select(*newObj, "VoiceCreated", newObj->getTemplate()->getVoiceCreated());
 							voiceCreated.setObjectID(newObj->getID());
-							TheAudio->addAudioEvent(&voiceCreated);
+							TheGameLogic->playSound(voiceCreated);
 
 						// call the onUnitCreated for the player
 						creationBuilding->getControllingPlayer()->onUnitCreated( creationBuilding, newObj );
@@ -1019,7 +1019,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 							//Call the voice created for the 1st object -- because it's possible to create multiple objects like redguards!
 							AudioEventRTS sound = *newObj->getTemplate()->getPerUnitSound( "VoiceCreate" );
 							sound.setObjectID( newObj->getID() );
-							TheAudio->addAudioEvent( &sound );
+							TheGameLogic->playSound(sound);
 						}
 
 						if (RetailFileLayers::enabled() && !d->m_giveNoXP)
@@ -1110,7 +1110,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			{
 				//We have a custom upgrade complete sound.
 				sound.setObjectID( us->getID() );
-				TheAudio->addAudioEvent( &sound );
+				TheGameLogic->playSound(sound);
 			}
 			else
 			{
@@ -1121,7 +1121,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			//Play any available unit specific sound for upgrade.
 			sound = *upgrade->getUnitSpecificSound();
 			sound.setObjectID( us->getID() );
-			TheAudio->addAudioEvent( &sound );
+			TheGameLogic->playSound(sound);
 
 		}
 

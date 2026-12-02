@@ -67,6 +67,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/SpawnBehavior.h"
+#include "GameLogic/GameLogic.h"
 
 
 
@@ -953,7 +954,7 @@ UpdateSleepTime StealthUpdate::update()
 		{
 			AudioEventRTS soundEvent = *self->getTemplate()->getSoundStealthOn();
 			soundEvent.setObjectID(self->getID());
-			TheAudio->addAudioEvent( &soundEvent );
+			TheGameLogic->playSound(soundEvent);
 		}
 
 		if (RetailFileLayers::enabled())
@@ -971,7 +972,7 @@ UpdateSleepTime StealthUpdate::update()
 		{
 			AudioEventRTS soundEvent = *self->getTemplate()->getSoundStealthOn();
 			soundEvent.setObjectID(self->getID());
-			TheAudio->addAudioEvent( &soundEvent );
+			TheGameLogic->playSound(soundEvent);
 		}
 
 		if (RetailFileLayers::enabled())
@@ -1005,7 +1006,7 @@ UpdateSleepTime StealthUpdate::update()
 			detectedStatusChangedThisFrame = TRUE;
 			AudioEventRTS soundEvent = *self->getTemplate()->getSoundStealthOff();
 			soundEvent.setObjectID(self->getID());
-			TheAudio->addAudioEvent( &soundEvent );
+			TheGameLogic->playSound(soundEvent);
 		}
 
 		self->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DETECTED ) );
@@ -1021,7 +1022,7 @@ UpdateSleepTime StealthUpdate::update()
 			{
 				AudioEventRTS soundEvent = *self->getTemplate()->getSoundStealthOn();
 				soundEvent.setObjectID(self->getID());
-				TheAudio->addAudioEvent( &soundEvent );
+				TheGameLogic->playSound(soundEvent);
 			}
 		}
 
@@ -1269,7 +1270,7 @@ void StealthUpdate::changeVisualDisguise()
 		//Play a disguise sound!
 		AudioEventRTS sound = *self->getTemplate()->getPerUnitSound( "DisguiseStarted" );
 		sound.setObjectID( self->getID() );
-		TheAudio->addAudioEvent( &sound );
+		TheGameLogic->playSound(sound);
 
 		FXList::doFXPos( data->m_disguiseFX, self->getPosition() );
 
@@ -1340,7 +1341,7 @@ void StealthUpdate::changeVisualDisguise()
 			sound = *self->getTemplate()->getPerUnitSound( "DisguiseRevealedFailure" );
 		}
 		sound.setObjectID( self->getID() );
-		TheAudio->addAudioEvent( &sound );
+		TheGameLogic->playSound(sound);
 
 		FXList::doFXPos( data->m_disguiseRevealFX, self->getPosition() );
 		m_disguised = false;

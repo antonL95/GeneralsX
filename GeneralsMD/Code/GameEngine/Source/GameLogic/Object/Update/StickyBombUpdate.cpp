@@ -154,7 +154,7 @@ void StickyBombUpdate::initStickyBomb( Object *target, const Object *bomber, con
 
 		AudioEventRTS soundCreateBomb = *(getObject()->getTemplate()->getPerUnitSound("StickyBombCreated"));
 		soundCreateBomb.setPosition( getObject()->getPosition() );
-		TheAudio->addAudioEvent(&soundCreateBomb);
+		TheGameLogic->playSound(soundCreateBomb);
 
 	}
 }
@@ -206,7 +206,7 @@ UpdateSleepTime StickyBombUpdate::update()
 		//Play the "ping" sound.
 		AudioEventRTS sound = *self->getTemplate()->getPerUnitSound( "UnitBombPing" );
 		sound.setObjectID( self->getID() );
-		TheAudio->addAudioEvent( &sound );
+		TheGameLogic->playSound(sound);
 	}
 
 	return UPDATE_SLEEP_NONE;

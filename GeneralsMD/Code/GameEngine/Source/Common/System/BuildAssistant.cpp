@@ -64,6 +64,7 @@
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/RetailFileLayers.h"
+#include "GameLogic/GameLogic.h"
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
 BuildAssistant *TheBuildAssistant = nullptr;
@@ -440,7 +441,7 @@ Object *BuildAssistant::buildObjectNow( Object *constructorObject, const ThingTe
 			//Call the voice created for the 1st object -- because it's possible to create multiple objects like redguards!
 			AudioEventRTS sound = *obj->getTemplate()->getPerUnitSound( "VoiceCreated" );
 			sound.setObjectID( obj->getID() );
-			TheAudio->addAudioEvent( &sound );
+			TheGameLogic->playSound(sound);
 		}
 
 		// Now onCreates were called at the constructor.  This magically created

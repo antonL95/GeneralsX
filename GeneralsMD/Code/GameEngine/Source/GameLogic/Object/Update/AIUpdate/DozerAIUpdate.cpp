@@ -58,6 +58,7 @@
 #include "GameLogic/Module/WallHubBehavior.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/TerrainVisual.h"
+#include "GameLogic/GameLogic.h"
 
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
@@ -840,7 +841,7 @@ StateReturnType DozerActionDoActionState::update()
 
 						AudioEventRTS audio = *dozer->getTemplate()->getVoiceTaskComplete();
 						audio.setObjectID(dozer->getID());
-						TheAudio->addAudioEvent(&audio);
+						TheGameLogic->playSound(audio);
 
 						if (!RetailFileLayers::enabled())
 							TheRadar->createEvent(goalObject->getPosition(), RADAR_EVENT_CONSTRUCTION);

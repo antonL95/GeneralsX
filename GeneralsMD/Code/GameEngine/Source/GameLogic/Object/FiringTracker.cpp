@@ -170,7 +170,7 @@ void FiringTracker::shotFired(const Weapon* weaponFired, ObjectID victimID)
 	{
 		AudioEventRTS fireAndForgetSound = weaponFired->getFireSound();
 		fireAndForgetSound.setObjectID(getObject()->getID());
-		TheAudio->addAudioEvent(&fireAndForgetSound);
+		TheGameLogic->playSound(fireAndForgetSound);
 		m_frameToStopLoopingSound = 0;
 	}
 
@@ -271,7 +271,7 @@ void FiringTracker::speedUp()
 		const AudioEventRTS *soundToPlayPtr = self->getTemplate()->getPerUnitSound( "VoiceRapidFire" );
 		AudioEventRTS soundToPlay = *soundToPlayPtr;
 		soundToPlay.setObjectID( self->getID() );
-		TheAudio->addAudioEvent( &soundToPlay );
+		TheGameLogic->playSound(soundToPlay);
 
 		// These flags are exclusive, not cumulative
 		self->setWeaponBonusCondition( WEAPONBONUSCONDITION_CONTINUOUS_FIRE_FAST );

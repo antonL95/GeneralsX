@@ -2713,7 +2713,7 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 		//We've been sniped! Play a splatter sound for the pilot losing his face.
 		sound = TheAudio->getMiscAudio()->m_splatterVehiclePilotsBrain;
 		sound.setPosition( getPosition() );
-		TheAudio->addAudioEvent( &sound );
+		TheGameLogic->playSound(sound);
 	}
 	else if( type == DISABLED_UNDERPOWERED || type == DISABLED_EMP || type == DISABLED_SUBDUED || type == DISABLED_HACKED )
 	{
@@ -2728,13 +2728,13 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 			{
 				sound = TheAudio->getMiscAudio()->m_buildingDisabled;
 				sound.setPosition( getPosition() );
-				TheAudio->addAudioEvent( &sound );
+				TheGameLogic->playSound(sound);
 			}
 			else if( isKindOf( KINDOF_VEHICLE ) )
 			{
 				sound = TheAudio->getMiscAudio()->m_vehicleDisabled;
 				sound.setPosition( getPosition() );
-				TheAudio->addAudioEvent( &sound );
+				TheGameLogic->playSound(sound);
 			}
 		}
 	}
@@ -2887,13 +2887,13 @@ Bool Object::clearDisabled( DisabledType type )
 			{
 				sound = TheAudio->getMiscAudio()->m_buildingReenabled;
 				sound.setPosition( getPosition() );
-				TheAudio->addAudioEvent( &sound );
+				TheGameLogic->playSound(sound);
 			}
 			else if( isKindOf( KINDOF_VEHICLE ) )
 			{
 				sound = TheAudio->getMiscAudio()->m_vehicleReenabled;
 				sound.setPosition( getPosition() );
-				TheAudio->addAudioEvent( &sound );
+				TheGameLogic->playSound(sound);
 			}
 		}
 	}
@@ -3904,7 +3904,7 @@ void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newL
 
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_unitPromoted;
 		soundToPlay.setObjectID( getID() );
-		TheAudio->addAudioEvent( &soundToPlay );
+		TheGameLogic->playSound(soundToPlay);
 	}
 }
 
@@ -6077,7 +6077,7 @@ void Object::onDie( DamageInfo *damageInfo )
 	deathSound.setPosition(getPosition());
 	PlayerIndex index = getControllingPlayer() ? getControllingPlayer()->getPlayerIndex() : 0;
 	deathSound.setPlayerIndex( index );
-	TheAudio->addAudioEvent(&deathSound);
+	TheGameLogic->playSound(deathSound);
 #endif
 
 	if (RetailFileLayers::enabled() && !selfInflicted && !isKindOf(KINDOF_INERT))
@@ -7983,7 +7983,7 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 	// Play our sound indicating we've been defected. (weird verbiage, but true.)
 	AudioEventRTS voiceDefect = *getTemplate()->getVoiceDefect();
 	voiceDefect.setObjectID(getID());
-	TheAudio->addAudioEvent(&voiceDefect);
+	TheGameLogic->playSound(voiceDefect);
 
 	//make the new recruit the only selected thing, awaiting new command to move, attack, etc...
 	Drawable *dr = getDrawable();
@@ -7992,7 +7992,7 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 		dr->flashAsSelected(); //This is the first of several flashes which get cue'd by doDefectorUpdateStuff()
 		AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
 		defectorTimerSound.setObjectID( getID() );
-		TheAudio->addAudioEvent(&defectorTimerSound);
+		TheGameLogic->playSound(defectorTimerSound);
 	}
 
 	ContainModuleInterface *ct = getContain();
