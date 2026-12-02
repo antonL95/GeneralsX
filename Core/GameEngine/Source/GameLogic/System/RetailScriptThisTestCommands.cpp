@@ -43,6 +43,7 @@ void probe(const RetailTestCommands::Context& ctx)
 {
 	std::fprintf(stderr, "TEST script-this frame=%u ran=%d object=%d\n", ctx.frame,
 		TheScriptEngine->getCounterValue("ScriptThisFixtureCounter"), TheScriptEngine->getUnitNamed("<This Object>") != nullptr);
+	TheScriptEngine->removeAllSequentialScripts(ctx.requireObject());
 	deleteInstance(s_script);
 	s_script = nullptr;
 }

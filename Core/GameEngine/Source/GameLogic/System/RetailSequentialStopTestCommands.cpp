@@ -4,7 +4,9 @@
 #if RTS_ZEROHOUR
 #include <cstdio>
 
+#include "Common/Player.h"
 #include "Common/Team.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
@@ -14,6 +16,8 @@ namespace
 const char* const counterName = "SequentialStopFixtureCounter";
 Script* s_stopScript = nullptr;
 Script* s_countScript = nullptr;
+ObjectID s_otherID = INVALID_ID;
+Team* s_team = nullptr;
 
 ScriptAction* actionNamed(const char* name)
 {
@@ -59,10 +63,17 @@ void start(const RetailTestCommands::Context& ctx, Bool forTeam)
 		return;
 	ScriptAction* stop = actionNamed(forTeam ? "TEAM_STOP_SEQUENTIAL_SCRIPT" : "UNIT_STOP_SEQUENTIAL_SCRIPT");
 	stop->getParameter(0)->friend_setString(forTeam ? "<This Team>" : "<This Object>");
-	s_stopScript = scriptWith("SequentialStopFixtureStop", stop, countAction());
+	stop->setNextAction(countAction());
+	s_stopScript = scriptWith("SequentialStopFixtureStop", countAction(), stop);
 	s_countScript = scriptWith("SequentialStopFixtureCount", countAction(), nullptr);
 	Object* object = forTeam ? nullptr : stopped;
-	Team* team = forTeam ? stopped->getTeam() : nullptr;
+	s_otherID = other->getID();
+	if (forTeam)
+	{
+		s_team = TheTeamFactory->createTemporaryTeam(const_cast<TeamPrototype*>(stopped->getTeam()->getPrototype()));
+		stopped->setTeam(s_team);
+	}
+	Team* team = s_team;
 	append(s_stopScript, object, team);
 	append(s_countScript, object, team);
 	append(s_countScript, other, nullptr);
@@ -81,6 +92,18 @@ void startTeam(const RetailTestCommands::Context& ctx)
 void probe(const RetailTestCommands::Context& ctx)
 {
 	std::fprintf(stderr, "TEST sequential-stop frame=%u count=%d\n", ctx.frame, TheScriptEngine->getCounterValue(counterName));
+	Object* stopped = ctx.requireObject();
+	TheScriptEngine->removeAllSequentialScripts(stopped);
+	TheScriptEngine->removeAllSequentialScripts(TheGameLogic->findObjectByID(s_otherID));
+	if (s_team)
+	{
+		TheScriptEngine->removeAllSequentialScripts(s_team);
+		if (stopped)
+			stopped->setTeam(stopped->getControllingPlayer()->getDefaultTeam());
+		deleteInstance(s_team);
+		s_team = nullptr;
+	}
+	s_otherID = INVALID_ID;
 	deleteInstance(s_stopScript);
 	deleteInstance(s_countScript);
 	s_stopScript = nullptr;
