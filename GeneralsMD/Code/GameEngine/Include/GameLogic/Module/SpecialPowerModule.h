@@ -69,6 +69,7 @@ public:
 	virtual Bool isRetailCastAllowed(UnsignedInt commandOptions = 0) const { return TRUE; }
 	virtual Bool meetsRequirementsFilter() const { return TRUE; }
 	virtual void refreshRequirementsPause() {}
+	virtual void refreshRequirementsPause(SpecialPowerRequirementsMemo&) {}
 	virtual Bool wasLastCastAccepted() const { return FALSE; }
 	virtual void resetLastCastAccepted() {}
 	virtual void doSpecialPowerAtObject( Object *obj, UnsignedInt commandOptions ) = 0;
@@ -191,6 +192,7 @@ public:
 	Bool isRetailCastAllowed(UnsignedInt commandOptions = 0) const override;
 	Bool meetsRequirementsFilter() const override;
 	void refreshRequirementsPause() override;
+	void refreshRequirementsPause(SpecialPowerRequirementsMemo& memo) override;
 	Bool isPaused() const { return m_pausedCount > 0; }
 	Bool wasLastCastAccepted() const override { return m_lastCastAccepted; }
 	void resetLastCastAccepted() override { m_lastCastAccepted = FALSE; }
@@ -250,6 +252,7 @@ protected:
 	const SpecialPowerObjectFilter* activeRequirementsFilter() const;
 	Bool hasActiveRequirementsFilter() const;
 	void updateRequirementsPause();
+	void applyRequirementsPause(Bool met);
 	void xferRetailBlocks( Xfer* xfer, Bool present );
 
 	UnsignedInt m_availableOnFrame;			///< on this frame, this special power is available

@@ -880,9 +880,28 @@ void SpecialPowerModule::refreshRequirementsPause()
 		updateRequirementsPause();
 }
 
+void SpecialPowerModule::refreshRequirementsPause(SpecialPowerRequirementsMemo& memo)
+{
+	if (!hasActiveRequirementsFilter())
+		return;
+	const SpecialPowerObjectFilter* filter = activeRequirementsFilter();
+	if (!filter || !filter->isActive())
+	{
+		applyRequirementsPause(TRUE);
+		return;
+	}
+	const Object* self = getObject();
+	const Player* player = self ? self->getControllingPlayer() : nullptr;
+	applyRequirementsPause(player && memo.playerHasAnyBuildings(*filter, *player, self));
+}
+
 void SpecialPowerModule::updateRequirementsPause()
 {
-	const Bool met = meetsRequirementsFilter();
+	applyRequirementsPause(meetsRequirementsFilter());
+}
+
+void SpecialPowerModule::applyRequirementsPause(Bool met)
+{
 	if (!met && !m_pausedByRequirements)
 	{
 		m_pausedByRequirements = TRUE;

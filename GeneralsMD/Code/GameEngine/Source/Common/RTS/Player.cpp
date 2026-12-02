@@ -772,12 +772,13 @@ void Player::update()
 	{
 		std::vector<Object*> books;
 		collectRetailSpellBooks(books);
+		SpecialPowerRequirementsMemo requirements;
 		for (Object* book : books)
 		{
 			for (BehaviorModule** m = book->getBehaviorModules(); *m; ++m)
 			{
 				if (SpecialPowerModuleInterface* sp = (*m)->getSpecialPower())
-					sp->refreshRequirementsPause();
+					sp->refreshRequirementsPause(requirements);
 			}
 		}
 	}

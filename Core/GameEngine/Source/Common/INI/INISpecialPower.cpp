@@ -92,6 +92,26 @@ Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object*
 	return std::none_of(m_excludeObjects.begin(), m_excludeObjects.end(), named);
 }
 
+Bool SpecialPowerObjectFilter::sharesResultsWith(const SpecialPowerObjectFilter& other) const
+{
+	return (m_rules & FILTER_SELF) == 0 && m_rules == other.m_rules && m_includeKinds == other.m_includeKinds &&
+		m_excludeKinds == other.m_excludeKinds && m_includeObjects == other.m_includeObjects &&
+		m_excludeObjects == other.m_excludeObjects;
+}
+
+Bool SpecialPowerRequirementsMemo::playerHasAnyBuildings(const SpecialPowerObjectFilter& filter, const Player& player, const Object* source)
+{
+	for (const Entry& entry : m_entries)
+	{
+		if (filter.sharesResultsWith(*entry.filter))
+			return entry.met;
+	}
+	const Bool met = player.hasAnyBuildings(filter, source, TRUE);
+	if ((filter.m_rules & FILTER_SELF) == 0)
+		m_entries.push_back({ &filter, met });
+	return met;
+}
+
 Bool SpecialPowerObjectFilter::matchesTemplate(const ThingTemplate& thing) const
 {
 	const auto matchesName = [&thing](const AsciiString& name)

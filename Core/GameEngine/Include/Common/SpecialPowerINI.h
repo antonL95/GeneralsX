@@ -25,8 +25,23 @@ struct SpecialPowerObjectFilter
 	Bool isActive() const;
 	Bool matchesTemplate(const ThingTemplate& thing) const;
 	Bool matchesObject(const Object* source, const Object* target, const Player* sourcePlayer = nullptr) const;
+	Bool sharesResultsWith(const SpecialPowerObjectFilter& other) const;
 	static void parse(INI* ini, void* instance, void* store, const void* userData);
 	void addTokens(INI* ini, const char* token);
+};
+
+class SpecialPowerRequirementsMemo
+{
+public:
+	Bool playerHasAnyBuildings(const SpecialPowerObjectFilter& filter, const Player& player, const Object* source);
+
+private:
+	struct Entry
+	{
+		const SpecialPowerObjectFilter* filter;
+		Bool met;
+	};
+	std::vector<Entry> m_entries;
 };
 
 struct SpecialPowerAnimation
