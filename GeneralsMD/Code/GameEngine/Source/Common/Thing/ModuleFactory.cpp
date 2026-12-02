@@ -46,7 +46,6 @@
 // behavior includes
 #include "GameLogic/Module/AutoHealBehavior.h"
 #include "GameLogic/Module/GrantStealthBehavior.h"
-#include "GameLogic/Module/NeutronBlastBehavior.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
 #include "GameLogic/Module/BridgeScaffoldBehavior.h"
@@ -58,7 +57,6 @@
 #include "GameLogic/Module/SlowDeathBehavior.h"
 #include "GameLogic/Module/RetailSlowDeath.h"
 #include "GameLogic/Module/HelicopterSlowDeathUpdate.h"
-#include "GameLogic/Module/NeutronMissileSlowDeathUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
@@ -144,7 +142,6 @@
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
-#include "GameLogic/Module/NeutronMissileUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #ifdef ALLOW_SURRENDER
@@ -360,7 +357,6 @@ void ModuleFactory::init()
 	// behavior modules
 	addModule( AutoHealBehavior );
 	addModule( GrantStealthBehavior );
-	addModule( NeutronBlastBehavior );
 	addModule( BridgeBehavior );
 	addModule( BridgeScaffoldBehavior );
 	addModule( BridgeTowerBehavior );
@@ -376,7 +372,6 @@ void ModuleFactory::init()
 		addModule( ShipSlowDeathBehavior );
 	}
 	addModule( HelicopterSlowDeathBehavior );
-	addModule( NeutronMissileSlowDeathBehavior );
 	addModule( CaveContain );
 	addModule( OpenContain );
 	addModule( OverchargeBehavior );
@@ -461,7 +456,6 @@ void ModuleFactory::init()
   addModule( LeafletDropBehavior );
 	addModule( AutoDepositUpdate );
 	addModule( WeaponBonusUpdate );
-	addModule( NeutronMissileUpdate );
 	addModule( FireSpreadUpdate );
 	addModule( FireWeaponUpdate );
 	if (registersRotwkModules())

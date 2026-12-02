@@ -476,9 +476,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/MobNexusContain.h
 #    Include/GameLogic/Module/ModelConditionUpgrade.h
 #    Include/GameLogic/Module/MoneyCrateCollide.h
-#    Include/GameLogic/Module/NeutronBlastBehavior.h
-#    Include/GameLogic/Module/NeutronMissileSlowDeathUpdate.h
-#    Include/GameLogic/Module/NeutronMissileUpdate.h
 #    Include/GameLogic/Module/ObjectCreationUpgrade.h
 #    Include/GameLogic/Module/ObjectDefectionHelper.h
 #    Include/GameLogic/Module/ObjectHelper.h
@@ -1089,7 +1086,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp
 #    Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
 #    Source/GameLogic/Object/Behavior/JetSlowDeathBehavior.cpp
-#    Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp
 #    Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
@@ -1236,8 +1232,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/LifetimeUpdate.cpp
 #    Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp
 #    Source/GameLogic/Object/Update/MobMemberSlavedUpdate.cpp
-#    Source/GameLogic/Object/Update/NeutronMissileSlowDeathUpdate.cpp
-#    Source/GameLogic/Object/Update/NeutronMissileUpdate.cpp
 #    Source/GameLogic/Object/Update/OCLUpdate.cpp
 #    Source/GameLogic/Object/Update/PhysicsUpdate.cpp
 #    Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp
