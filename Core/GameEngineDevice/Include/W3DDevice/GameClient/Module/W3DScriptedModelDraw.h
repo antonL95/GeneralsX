@@ -94,6 +94,7 @@ public:
 	static void buildFieldParse(MultiIniFieldParse& p);
 	void finishParsing();
 	const ModelConditionInfo* findBestInfo(const ModelConditionFlags& flags) const override;
+	void preloadClientAssets(Real scale, std::unordered_set<std::string>& seen) const override;
 	ScriptedStateResult runStateScript(const ModelConditionInfo* previous, const ModelConditionInfo* destination,
 		const TransitionContext& context, DrawScript::Environment& globals, Bool inTransition) const;
 	const ModelState* findPlacementDecal(const ModelConditionFlags& flags) const;

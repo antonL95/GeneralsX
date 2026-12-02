@@ -614,6 +614,15 @@ void W3DScriptedModelDrawModuleData::finishParsing()
 	m_conditionStates.push_back(std::move(fallback));
 }
 
+void W3DScriptedModelDrawModuleData::preloadClientAssets(Real scale, std::unordered_set<std::string>& seen) const
+{
+	W3DModelDrawModuleData::preloadClientAssets(scale, seen);
+	for (const AnimationState& state : m_animationStates)
+		state.draw.preloadClientAssets(scale, seen);
+	for (const auto& [key, state] : m_namedTransitions)
+		state.draw.preloadClientAssets(scale, seen);
+}
+
 const ModelConditionInfo* W3DScriptedModelDrawModuleData::findBestInfo(const ModelConditionFlags& flags) const
 {
 	const ModelConditionInfo* model = W3DModelDrawModuleData::findBestInfo(flags);
