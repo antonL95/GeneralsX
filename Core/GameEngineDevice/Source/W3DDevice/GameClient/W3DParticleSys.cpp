@@ -263,15 +263,20 @@ void W3DParticleSystemManager::prepareDraw()
 		return;
 	for (ParticleSystem *system : getAllParticleSystems())
 	{
-		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingDrawables() || system->isUsingSmudge())
+		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingSmudge() || !system->getFirstParticle())
 			continue;
-		if (!system->getFirstParticle())
-			continue;
-		bool usesModel = false;
-		for (Particle *particle = system->getFirstParticle(); particle && !usesModel; particle = particle->m_systemNext)
+		const bool usesGpu = system->getTemplate() && system->getTemplate()->usesGpuDraw();
+		const bool usesModel = system->isUsingDrawables() && !usesGpu;
+		if (usesModel)
 		{
-			const auto &size = particle->getModelSize();
-			usesModel = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+			bool visible = false;
+			for (Particle *particle = system->getFirstParticle(); particle && !visible; particle = particle->m_systemNext)
+			{
+				const auto &size = particle->getModelSize();
+				visible = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+			}
+			if (!visible)
+				continue;
 		}
 		const std::string name = usesModel ? particleModelName(*system) : system->getParticleTypeName().str();
 		if (!(usesModel ? m_preparedModels : m_preparedTextures).insert(name).second)
