@@ -90,7 +90,6 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameLogic/GameLogic.h"
-#include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/ScriptEngine.h"
 
@@ -333,28 +332,8 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 			Object *selectedObject = draw ? draw->getObject() : nullptr;
 			if( selectedObject )
 			{
-				//Special case: Append status of overcharge on China power plant.
-				if( commandButton->getCommandType() == GUI_COMMAND_TOGGLE_OVERCHARGE )
-				{
-					{
-						OverchargeBehaviorInterface *obi;
-						for( BehaviorModule **bmi = selectedObject->getBehaviorModules(); *bmi; ++bmi )
-						{
-							obi = (*bmi)->getOverchargeBehaviorInterface();
-							if( obi )
-							{
-								descrip.concat( L"\n" );
-								if( obi->isOverchargeActive() )
-									descrip.concat( TheGameText->fetch( "TOOLTIP:TooltipNukeReactorOverChargeIsOn" ) );
-								else
-									descrip.concat( TheGameText->fetch( "TOOLTIP:TooltipNukeReactorOverChargeIsOff" ) );
-							}
-						}
-					}
-				}
-
 				//Special case: When building units & buildings, the CanMakeType determines reasons for not being able to buy stuff.
-				else if( thingTemplate )
+				if( thingTemplate )
 				{
 					CanMakeType makeType = TheBuildAssistant->canMakeUnit( selectedObject, commandButton->getThingTemplate() );
 					switch( makeType )

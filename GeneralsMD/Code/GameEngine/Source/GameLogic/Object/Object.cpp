@@ -123,9 +123,7 @@
 #include "GameLogic/Module/ObjectSMCHelper.h"
 #include "GameLogic/Module/RetailTransportTeleportModules.h"
 #include "GameLogic/Module/ObjectWeaponStatusHelper.h"
-#include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#include "GameLogic/Module/PowerPlantUpgrade.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RadarUpgrade.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
@@ -148,7 +146,6 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
 #include "GameLogic/Module/RadarUpdate.h"
-#include "GameLogic/Module/PowerPlantUpdate.h"
 
 #include "Common/CRCDebug.h"
 #include "Common/MiscAudio.h"
@@ -4580,25 +4577,6 @@ void Object::onDisabledEdge(Bool becomingDisabled)
 		// We can't affect something that consumes, or else we go low power which removes the consumption
 		// which makes us not low power so we add the consumption so we go low power...
 		// This check also guaards the IsDisabled in friend_adjustPower above
-		static NameKeyType powerPlant = NAMEKEY("PowerPlantUpgrade");
-		static NameKeyType overCharge = NAMEKEY("OverchargeBehavior");
-
-		Module* mod = findModule(powerPlant);
-		if (mod) {
-			PowerPlantUpgrade *powerPlantMod = (PowerPlantUpgrade*) mod;
-			if (powerPlantMod->isAlreadyUpgraded()) {
-				powerToAdjust += getTemplate()->getEnergyBonus();
-			}
-		}
-
-		mod = findModule(overCharge);
-		if (mod) {
-			OverchargeBehavior *overChargeMod = (OverchargeBehavior*) mod;
-			if (overChargeMod->isOverchargeActive()) {
-				powerToAdjust += getTemplate()->getEnergyBonus();
-			}
-		}
-
 		// Now, adjust the power for the player.
 		if (controller)
 			controller->getEnergy()->adjustPower(powerToAdjust, !becomingDisabled);

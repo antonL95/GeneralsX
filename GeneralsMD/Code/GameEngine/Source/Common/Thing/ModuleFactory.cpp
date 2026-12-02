@@ -56,7 +56,6 @@
 #include "GameLogic/Module/RetailSlowDeath.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/OpenContain.h"
-#include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/HealContain.h"
 #include "GameLogic/Module/GarrisonContain.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -158,7 +157,6 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpawnPointProductionExitUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
-#include "GameLogic/Module/SpyVisionUpdate.h"
 #include "GameLogic/Module/HijackerUpdate.h"
 #include "GameLogic/Module/StructureCollapseUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
@@ -171,7 +169,6 @@
 #include "GameLogic/Module/TransportAIUpdate.h"
 #include "GameLogic/Module/WanderAIUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
-#include "GameLogic/Module/PowerPlantUpdate.h"
 
 // upgrade includes
 #include "GameLogic/Module/ActiveShroudUpgrade.h"
@@ -182,7 +179,6 @@
 #include "GameLogic/Module/LocomotorSetUpgrade.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
 #include "GameLogic/Module/RadarUpgrade.h"
-#include "GameLogic/Module/PowerPlantUpgrade.h"
 #include "GameLogic/Module/ReplaceObjectUpgrade.h"
 #include "GameLogic/Module/ModelConditionUpgrade.h"
 #include "GameLogic/Module/RemoveUpgradeUpgrade.h"
@@ -257,7 +253,6 @@
 #include "GameLogic/Module/RetailDetectionModules.h"
 
 #include "GameLogic/Module/SpecialAbility.h"
-#include "GameLogic/Module/SpyVisionSpecialPower.h"
 
 // destroy includes
 // (none)
@@ -324,7 +319,6 @@ void ModuleFactory::init()
 	}
 	addModule( CaveContain );
 	addModule( OpenContain );
-	addModule( OverchargeBehavior );
 	addModule( HealContain );
 	addModule( GarrisonContain );
 	addModule( TransportContain );
@@ -414,7 +408,6 @@ void ModuleFactory::init()
 #endif
 	addModule( DefaultProductionExitUpdate );
 	addModule( SpawnPointProductionExitUpdate );
-	addModule( SpyVisionUpdate );
 	addModule( SlavedUpdate );
 	addModule( OCLUpdate );
 	addModule( SpecialAbilityUpdate );
@@ -533,7 +526,6 @@ void ModuleFactory::init()
 	addModule( TransportAIUpdate );
 	addModule( WanderAIUpdate );
 	addModule( WorkerAIUpdate );
-	addModule( PowerPlantUpdate );
 
 	// upgrade modules
 	addModule( CostModifierUpgrade );
@@ -546,7 +538,6 @@ void ModuleFactory::init()
 	addModule( SubObjectsUpgrade );
 	addModule( StealthUpgrade );
 	addModule( RadarUpgrade );
-	addModule( PowerPlantUpgrade );
 	addModule( LocomotorSetUpgrade );
 	if (RetailFileLayers::enabled())
 		addModuleInternal(RetailObjectCreationUpgrade::friend_newModuleInstance, RetailObjectCreationUpgrade::friend_newModuleData,
@@ -635,7 +626,6 @@ void ModuleFactory::init()
 
 	}
 	addModule( SpecialAbility );
-	addModule( SpyVisionSpecialPower );
 
 	// destroy modules
 	// (none)

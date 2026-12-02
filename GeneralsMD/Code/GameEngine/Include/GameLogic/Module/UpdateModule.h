@@ -49,7 +49,6 @@ class SpecialPowerUpdateInterface;
 class SlavedUpdateInterface;
 class SpawnBehavior;
 class SlowDeathBehaviorInterface;
-class PowerPlantUpdateInterface;
 class ProductionUpdateInterface;
 class SpecialPowerTemplate;
 class WeaponTemplate;

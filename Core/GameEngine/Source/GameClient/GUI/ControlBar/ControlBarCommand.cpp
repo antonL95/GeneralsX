@@ -46,7 +46,6 @@
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
-#include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/TransportContain.h"
@@ -1514,21 +1513,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 		}
 
 		case GUI_COMMAND_TOGGLE_OVERCHARGE:
-		{
-			OverchargeBehaviorInterface *obi;
-			// search object behavior mdoules
-			for( BehaviorModule **bmi = obj->getBehaviorModules(); *bmi; ++bmi )
-			{
-				// we're looking for the overcharge interface
-				obi = (*bmi)->getOverchargeBehaviorInterface();
-				if( obi )
-				{
-					if( obi->isOverchargeActive() )
-						return COMMAND_ACTIVE;
-				}
-			}
 			break;
-		}
 
 		// switch weapon command
 		case GUI_COMMAND_SWITCH_WEAPON:

@@ -345,12 +345,9 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/OCLSpecialPower.h
     Include/GameLogic/Module/OCLUpdate.h
     Include/GameLogic/Module/OpenContain.h
-    Include/GameLogic/Module/OverchargeBehavior.h
     Include/GameLogic/Module/PassengersFireUpgrade.h
     Include/GameLogic/Module/PhysicsUpdate.h
     Include/GameLogic/Module/PoisonedBehavior.h
-    Include/GameLogic/Module/PowerPlantUpdate.h
-    Include/GameLogic/Module/PowerPlantUpgrade.h
     Include/GameLogic/Module/PreorderCreate.h
     Include/GameLogic/Module/ProductionUpdate.h
     Include/GameLogic/Module/ProjectileStreamUpdate.h
@@ -383,8 +380,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SpecialPowerCreate.h
     Include/GameLogic/Module/SpecialPowerModule.h
     Include/GameLogic/Module/SpecialPowerUpdateModule.h
-    Include/GameLogic/Module/SpyVisionSpecialPower.h
-    Include/GameLogic/Module/SpyVisionUpdate.h
     Include/GameLogic/Module/SquishCollide.h
     Include/GameLogic/Module/StatusBitsUpgrade.h
     Include/GameLogic/Module/StatusDamageHelper.h
@@ -803,7 +798,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
     Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
-    Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
     Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
     Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
     Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp
@@ -884,7 +878,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/SpecialPower/OCLSpecialPower.cpp
     Source/GameLogic/Object/SpecialPower/SpecialAbility.cpp
     Source/GameLogic/Object/SpecialPower/SpecialPowerModule.cpp
-    Source/GameLogic/Object/SpecialPower/SpyVisionSpecialPower.cpp
     Source/GameLogic/Object/Update/AIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
@@ -918,7 +911,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/LifetimeUpdate.cpp
     Source/GameLogic/Object/Update/OCLUpdate.cpp
     Source/GameLogic/Object/Update/PhysicsUpdate.cpp
-    Source/GameLogic/Object/Update/PowerPlantUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/QueueProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/SpawnPointProductionExitUpdate.cpp
@@ -939,7 +931,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/RetailDetectionModules.cpp
 
     Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp
-    Source/GameLogic/Object/Update/SpyVisionUpdate.cpp
     Source/GameLogic/Object/Update/StealthDetectorUpdate.cpp
     Source/GameLogic/Object/Update/StealthUpdate.cpp
     Source/GameLogic/Object/Update/StructureCollapseUpdate.cpp
@@ -958,7 +949,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Upgrade/RemoveUpgradeUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp
     Source/GameLogic/Object/Upgrade/PassengersFireUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/PowerPlantUpgrade.cpp
     Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ReplaceObjectUpgrade.cpp
     Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp

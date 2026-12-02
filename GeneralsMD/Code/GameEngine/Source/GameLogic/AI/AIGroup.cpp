@@ -54,7 +54,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -3368,27 +3367,6 @@ void AIGroup::groupSell( CommandSourceType cmdSource )
 	*/
 void AIGroup::groupToggleOvercharge( CommandSourceType cmdSource )
 {
-	std::list<Object *>::iterator i;
-	Object *obj;
-
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-
-		// get object
-		obj = *i;
-
-		OverchargeBehaviorInterface *obi;
-		for( BehaviorModule **bmi = obj->getBehaviorModules(); *bmi; ++bmi )
-		{
-
-			obi = (*bmi)->getOverchargeBehaviorInterface();
-			if( obi )
-				obi->toggle();
-
-		}
-
-	}
-
 }
 
 #ifdef ALLOW_SURRENDER

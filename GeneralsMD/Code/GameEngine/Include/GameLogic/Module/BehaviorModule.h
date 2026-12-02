@@ -53,7 +53,6 @@ class RebuildHoleBehaviorInterface;
 class BridgeBehaviorInterface;
 class BridgeTowerBehaviorInterface;
 class BridgeScaffoldBehaviorInterface;
-class OverchargeBehaviorInterface;
 class TransportPassengerInterface;
 class CaveInterface;
 class LandMineInterface;
@@ -66,14 +65,12 @@ class SpecialPowerUpdateInterface;
 class SlavedUpdateInterface;
 class SpawnBehaviorInterface;
 class SlowDeathBehaviorInterface;
-class PowerPlantUpdateInterface;
 class ProductionUpdateInterface;
 class SpecialPowerTemplate;
 class WeaponTemplate;
 class DamageInfo;
 class ParticleSystemTemplate;
 class StealthUpdate;
-class SpyVisionUpdate;
 
 
 //-------------------------------------------------------------------------------------------------
@@ -111,7 +108,6 @@ public:
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() = 0;
 	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() = 0;
 	virtual BridgeScaffoldBehaviorInterface* getBridgeScaffoldBehaviorInterface() = 0;
-	virtual OverchargeBehaviorInterface* getOverchargeBehaviorInterface() = 0;
 	virtual TransportPassengerInterface* getTransportPassengerInterface() = 0;
 	virtual CaveInterface* getCaveInterface() = 0;
 	virtual LandMineInterface* getLandMineInterface() = 0;
@@ -124,7 +120,6 @@ public:
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() = 0;
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() = 0;
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() = 0;
-	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() = 0;
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() = 0;
 
 };
@@ -154,13 +149,11 @@ public:
 	virtual UpdateModuleInterface* getUpdate() override { return nullptr; }
 	virtual UpgradeModuleInterface* getUpgrade() override { return nullptr; }
   virtual StealthUpdate* getStealth() { return nullptr; }
-	virtual SpyVisionUpdate* getSpyVisionUpdate() { return nullptr; }
 
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() override { return nullptr; }
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() override { return nullptr; }
 	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return nullptr; }
 	virtual BridgeScaffoldBehaviorInterface* getBridgeScaffoldBehaviorInterface() override { return nullptr; }
-	virtual OverchargeBehaviorInterface* getOverchargeBehaviorInterface() override { return nullptr; }
 	virtual TransportPassengerInterface* getTransportPassengerInterface() override { return nullptr; }
 	virtual CaveInterface* getCaveInterface() override { return nullptr; }
 	virtual LandMineInterface* getLandMineInterface() override { return nullptr; }
@@ -173,7 +166,6 @@ public:
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() override { return nullptr; }
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() override { return nullptr; }
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() override { return nullptr; }
-	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() override { return nullptr; }
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() override { return nullptr; }
 
 protected:
