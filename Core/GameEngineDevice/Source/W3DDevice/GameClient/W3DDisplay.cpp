@@ -2223,6 +2223,20 @@ void W3DDisplay::prepareDraw()
 }
 
 //=============================================================================
+Bool W3DDisplay::prepareFrozenCameraPass()
+{
+	m_frozenCameraPass = FALSE;
+	if (!m_passDrawn || !(TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted()) ||
+		TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() ||
+		TheGameLogic->isGamePaused() || TheTacticalView->isCameraMovementFinished())
+		return FALSE;
+
+	if (DX8Wrapper::_Get_D3D_Device8() && DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel() == D3D_OK)
+		updateViews();
+	m_frozenCameraPass = TRUE;
+	return TRUE;
+}
+
 void W3DDisplay::step()
 {
 	stepViews();
@@ -2588,6 +2602,8 @@ static Bool checkAssetSmokeTextureSwap(W3DAssetManager& assets, const char* mode
 void W3DDisplay::draw()
 {
 	//USE_PERF_TIMER(W3DDisplay_draw)
+	const Bool frozenCameraPass = m_frozenCameraPass;
+	m_passDrawn = FALSE;
 
 	// GeneralsX @feature xxorza 15/04/2026 Process deferred window resize for pillarbox
 	DX8Wrapper::Pillarbox_Process_Resize();
@@ -2753,9 +2769,10 @@ AGAIN:
 		return;
 	}
 
-	Debug_Statistics::Begin_Statistics();	//reset all counters (polygons, vertices, etc) before drawing
+	if (!frozenCameraPass)
+		Debug_Statistics::Begin_Statistics();
 
-	if(TheGlobalData->m_loadScreenRender != TRUE)
+	if (!frozenCameraPass && TheGlobalData->m_loadScreenRender != TRUE)
 	{
 		//Shroud data is needed to render all other views, so handle this first.
 		if (TheTerrainRenderObject)
@@ -2772,9 +2789,10 @@ AGAIN:
 	}
 
 	static Int now;
-	now=timeGetTime();
+	if (!frozenCameraPass)
+		now = timeGetTime();
 
-	if (TheTacticalView->getTimeMultiplier()>1)
+	if (!frozenCameraPass && TheTacticalView->getTimeMultiplier() > 1)
 	{
 		static Int timeMultiplierCounter = 1;
 		timeMultiplierCounter--;
@@ -2784,25 +2802,19 @@ AGAIN:
 		// limit the framerate, because while fast time is on, the game logic is running as fast as it can.
 	}
 
-	Bool viewsUpdated = TRUE;
-
+	m_passDrawn = TRUE;
 	static const bool traceRenderTime = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	using RenderClock = std::chrono::steady_clock;
 	const bool timeRender = traceRenderTime && RetailFileLayers::enabled();
 	const bool logSpikes = RenderSpikeLog::enabled();
 	static auto lastDrawEnd = RenderClock::now();
 
-	do {
+	{
 		const auto renderStart = (timeRender || logSpikes) ? RenderClock::now() : RenderClock::time_point();
 		const std::clock_t renderCpuStart = timeRender ? std::clock() : 0;
 
 		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
 		{
-			// TheSuperHackers @info The views are updated in W3DDisplay::update, except in the repeated passes
-			// of this loop, which keep moving the camera while the time is frozen for a camera movement.
-			if (!viewsUpdated)
-				updateViews();
-
 			TheParticleSystemManager->DRAW();
 
 			// GeneralsX @feature fbraz3 08/10/2026 Update water render target for all water types (Reforged pattern)
@@ -2815,7 +2827,6 @@ AGAIN:
 				TheW3DProjectedShadowManager->updateRenderTargetTextures();
 		}
 
-		viewsUpdated = FALSE;
 		// Switch to offscreen RT AFTER pre-render (shadows/water) completes, BEFORE main render.
 		DX8Wrapper::Pillarbox_Begin();
 
@@ -2843,7 +2854,7 @@ AGAIN:
 					if( TheMouse )
 						TheMouse->draw();	//keep applying the current cursor style so it remains hidden if needed.
 					WW3D::End_Render();
-					continue;
+					return;
 				}
 				couldRender = true;
 				// add the number of verts/polygons drawn before the main scene
@@ -3006,13 +3017,7 @@ AGAIN:
 				}
 			}
 		}
-
-		if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() || TheGameLogic->isGamePaused())
-		{
-			freezeTime = false; // We're frozen for debug or for pause, and need to continue out of the loop.
-		}
-
-	} while (freezeTime && !TheTacticalView->isCameraMovementFinished());
+	}
 
 #ifdef EXTENDED_STATS
 	if (DX8Wrapper::stats.m_disableOverhead) {

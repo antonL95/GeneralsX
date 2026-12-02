@@ -90,6 +90,7 @@ public:
 	virtual void update() override; ///< Update the client state of the display
 	virtual void step() override; ///< Do one fixed time step
 	void prepareDraw() override;
+	Bool prepareFrozenCameraPass() override;
 	virtual void draw() override;  ///< redraw the entire display
 
 	/// @todo Replace these light management routines with a LightManager singleton
@@ -192,6 +193,8 @@ protected:
 	Byte m_initialized;												///< TRUE when system is initialized
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
+	Bool m_passDrawn = FALSE;
+	Bool m_frozenCameraPass = FALSE;
 	void refreshWorldLightColors(TimeOfDay tod);
 	Render2DClass *m_2DRender;								///< interface for common 2D functions
 	IRegion2D m_clipRegion;									///< the clipping region for images

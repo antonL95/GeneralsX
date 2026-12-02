@@ -85,6 +85,7 @@ public:
 	virtual void reset() override;																		///< Reset system
 	virtual void update() override;																	///< Update system
 	virtual void prepareDraw() {}
+	virtual Bool prepareFrozenCameraPass() { return FALSE; }
 
 	//---------------------------------------------------------------------------------------
 	// Display attribute methods

@@ -790,21 +790,23 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
-	TheInGameUI->prepareDraw();
-	if (TheMouse && !UiTest::isActive())
-		TheMouse->prepareDraw();
 	TheDisplay->prepareDraw();
 
+	do
 	{
+		TheInGameUI->prepareDraw();
+		if (TheMouse && !UiTest::isActive())
+			TheMouse->prepareDraw();
+
 		USE_PERF_TIMER(GameClient_draw)
 
 	// redraw all views, update the GUI
 	//if(TheGameLogic->getFrame() >= 2)
 
 		TheDisplay->DRAW();
-	}
 
-	TheInGameUI->finishDraw();
+		TheInGameUI->finishDraw();
+	} while (TheDisplay->prepareFrozenCameraPass());
 
 	UiTest::finishFrame();
 
