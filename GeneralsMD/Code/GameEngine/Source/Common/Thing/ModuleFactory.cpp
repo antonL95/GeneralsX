@@ -120,7 +120,6 @@
 #include "GameLogic/Module/ClickReactionBehavior.h"
 #include "GameLogic/Module/FlammableUpdate.h"
 #include "GameLogic/Module/FloatUpdate.h"
-#include "GameLogic/Module/TensileFormationUpdate.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Module/HeightDieUpdate.h"
@@ -261,7 +260,6 @@
 #include "GameLogic/Module/HighlanderBody.h"
 #include "GameLogic/Module/ImmortalBody.h"
 #include "GameLogic/Module/StructureBody.h"
-#include "GameLogic/Module/HiveStructureBody.h"
 #include "GameLogic/Module/UndeadBody.h"
 
 // contain includes
@@ -285,7 +283,6 @@
 
 #include "GameLogic/Module/SpecialAbility.h"
 #include "GameLogic/Module/SpyVisionSpecialPower.h"
-#include "GameLogic/Module/CashBountyPower.h"
 #include "GameLogic/Module/FireWeaponPower.h"
 
 // destroy includes
@@ -442,7 +439,6 @@ void ModuleFactory::init()
 	}
 	addModule( FlammableUpdate );
 	addModule( FloatUpdate );
-	addModule( TensileFormationUpdate );
 	addModule( HeightDieUpdate );
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
@@ -648,7 +644,6 @@ void ModuleFactory::init()
 	addModule( HighlanderBody );
 	addModule( ImmortalBody );
 	addModule( StructureBody );
-	addModule( HiveStructureBody );
 	addModule( UndeadBody );
 	if (registersRotwkModules())
 	{
@@ -693,7 +688,6 @@ void ModuleFactory::init()
 	addModule( FireWeaponPower );
 	addModule( SpecialAbility );
 	addModule( SpyVisionSpecialPower );
-	addModule( CashBountyPower );
 
 	// destroy modules
 	// (none)

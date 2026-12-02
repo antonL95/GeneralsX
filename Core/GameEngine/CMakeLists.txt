@@ -394,7 +394,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/BridgeBehavior.h
 #    Include/GameLogic/Module/BridgeScaffoldBehavior.h
 #    Include/GameLogic/Module/BridgeTowerBehavior.h
-#    Include/GameLogic/Module/CashBountyPower.h
 #    Include/GameLogic/Module/CashHackSpecialPower.h
 #    Include/GameLogic/Module/CaveContain.h
 #    Include/GameLogic/Module/CheckpointUpdate.h
@@ -450,7 +449,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/HelixContain.h
 #    Include/GameLogic/Module/HighlanderBody.h
 #    Include/GameLogic/Module/HijackerUpdate.h
-#    Include/GameLogic/Module/HiveStructureBody.h
 #    Include/GameLogic/Module/HordeUpdate.h
 #    Include/GameLogic/Module/ImmortalBody.h
 #    Include/GameLogic/Module/InactiveBody.h
@@ -538,7 +536,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/SupplyWarehouseDockUpdate.h
 #    Include/GameLogic/Module/TechBuildingBehavior.h
 #    Include/GameLogic/Module/TempWeaponBonusHelper.h
-#    Include/GameLogic/Module/TensileFormationUpdate.h
 #    Include/GameLogic/Module/ToppleUpdate.h
 #    Include/GameLogic/Module/TransitionDamageFX.h
 #    Include/GameLogic/Module/TransportAIUpdate.h
@@ -1077,7 +1074,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Body/ActiveBody.cpp
 #    Source/GameLogic/Object/Body/BodyModule.cpp
 #    Source/GameLogic/Object/Body/HighlanderBody.cpp
-#    Source/GameLogic/Object/Body/HiveStructureBody.cpp
 #    Source/GameLogic/Object/Body/ImmortalBody.cpp
 #    Source/GameLogic/Object/Body/InactiveBody.cpp
 #    Source/GameLogic/Object/Body/StructureBody.cpp
@@ -1145,7 +1141,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/PartitionManager.cpp
 #    Source/GameLogic/Object/SimpleObjectIterator.cpp
 #    Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
-#    Source/GameLogic/Object/SpecialPower/CashBountyPower.cpp
 #    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
@@ -1220,7 +1215,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/StickyBombUpdate.cpp
 #    Source/GameLogic/Object/Update/StructureCollapseUpdate.cpp
 #    Source/GameLogic/Object/Update/StructureToppleUpdate.cpp
-#    Source/GameLogic/Object/Update/TensileFormationUpdate.cpp
 #    Source/GameLogic/Object/Update/ToppleUpdate.cpp
 #    Source/GameLogic/Object/Update/UpdateModule.cpp
 #    Source/GameLogic/Object/Update/WeaponBonusUpdate.cpp

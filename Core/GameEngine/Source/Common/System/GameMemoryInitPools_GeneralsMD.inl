@@ -134,7 +134,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "FireWeaponUpdate", 32, 32 },
 	{ "FlammableUpdate", 512, 256 },
 	{ "FloatUpdate", 512, 128 },
-	{ "TensileFormationUpdate", 256, 32 },
 	{ "GarrisonContain", 256, 32 },
 	{ "HealCrateCollide", 32, 32 },
 	{ "HeightDieUpdate", 32, 32 },
@@ -184,7 +183,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "AnimationSteeringUpdate", 1024, 32 },
 	{ "SupplyWarehouseCripplingBehavior", 16, 16 },
 	{ "CostModifierUpgrade", 32, 32 },
-	{ "CashBountyPower", 32, 32 },
 	{ "ObjectCreationUpgrade", 196, 32 },
 	{ "JetSlowDeathBehavior", 64, 32 },
 	{ "RebuildHoleBehavior", 64, 32 },
@@ -212,7 +210,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "MissileLauncherBuildingUpdate", 32, 32 },
 	{ "SquishCollide", 512, 32 },
 	{ "StructureBody", 512, 64 },
-	{ "HiveStructureBody", 64, 32 }, //Stinger sites
 	{ "StructureCollapseUpdate", 32, 32 },
 	{ "StructureToppleUpdate", 32, 32 },
 	{ "SupplyCenterCreate", 32, 32 },
