@@ -285,9 +285,8 @@ UpdateSleepTime StructureToppleUpdate::update()
 		if (m_toppleFrame <= TheGameLogic->getFrame())
 		{
 			Object *building = getObject();
-			Drawable *drawable = building->getDrawable();
-			drawable->clearModelConditionState(MODELCONDITION_RUBBLE);
-			drawable->setModelConditionState(MODELCONDITION_POST_COLLAPSE);
+			building->setVisualModelCondition(MODELCONDITION_RUBBLE, FALSE);
+			building->setVisualModelCondition(MODELCONDITION_POST_COLLAPSE, TRUE);
 
 
 			// Need to update body particle systems, now

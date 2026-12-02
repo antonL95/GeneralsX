@@ -1308,22 +1308,6 @@ Real Drawable::getScale () const
 //-------------------------------------------------------------------------------------------------
 void Drawable::reactToBodyDamageStateChange(BodyDamageType newState)
 {
-	static const ModelConditionFlagType TheDamageMap[BODYDAMAGETYPE_COUNT] =
-	{
-		MODELCONDITION_INVALID,
-		MODELCONDITION_DAMAGED,
-		MODELCONDITION_REALLY_DAMAGED,
-		MODELCONDITION_RUBBLE,
-	};
-
-	ModelConditionFlags newDamage;
-	if (TheDamageMap[newState] != MODELCONDITION_INVALID)
-		newDamage.set(TheDamageMap[newState]);
-
-	clearAndSetModelConditionFlags(
-		MAKE_MODELCONDITION_MASK3(MODELCONDITION_DAMAGED, MODELCONDITION_REALLY_DAMAGED, MODELCONDITION_RUBBLE),
-		newDamage);
-
 	if (RetailFileLayers::enabled())
 		updateSubObjects();
 

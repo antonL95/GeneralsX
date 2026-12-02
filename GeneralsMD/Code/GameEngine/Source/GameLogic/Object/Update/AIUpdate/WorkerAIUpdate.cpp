@@ -1118,11 +1118,7 @@ void WorkerAIUpdate::aiDoCommand(const AICommandParms* parms)
 	{
 		// if clearing mines, we drop any boxes we were carrying
 		m_numberBoxes = 0;
-		Drawable *draw = getObject()->getDrawable();
-		if( draw )
-		{
-			draw->updateDrawableSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
-		}
+		getObject()->updateSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
 	}
 
 }
@@ -1145,11 +1141,7 @@ Bool WorkerAIUpdate::loseOneBox()
 
 	m_numberBoxes--;
 
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
-	}
+	getObject()->updateSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
 
 	return TRUE;
 }
@@ -1189,11 +1181,7 @@ Bool WorkerAIUpdate::gainOneBox( Int remainingStock )
 	}
 
 
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
-	}
+	getObject()->updateSupplyStatus( getWorkerAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
 
 	return TRUE;
 }

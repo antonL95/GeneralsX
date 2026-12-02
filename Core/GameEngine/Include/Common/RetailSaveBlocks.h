@@ -64,10 +64,15 @@ void transfer(XferType* xfer, bool loading, std::initializer_list<Block<XferType
 
 	if (!loading)
 	{
-		std::uint16_t count = static_cast<std::uint16_t>(blocks.size());
+		std::uint16_t count = 0;
+		for (const Block<XferType>& block : blocks)
+			if (block.transfer)
+				++count;
 		xfer->xferUnsignedShort(&count);
 		for (const Block<XferType>& block : blocks)
 		{
+			if (!block.transfer)
+				continue;
 			std::string name(block.name);
 			transferName(xfer, name);
 			xfer->beginBlock();

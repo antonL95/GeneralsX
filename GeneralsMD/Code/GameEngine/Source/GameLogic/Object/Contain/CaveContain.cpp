@@ -194,11 +194,7 @@ void CaveContain::onRemoving( Object *obj )
 		}
 
 		// change the state back from garrisoned
-		Drawable *draw = getObject()->getDrawable();
-		if( draw )
-		{
-			draw->clearModelConditionState( MODELCONDITION_GARRISONED );
-		}
+		getObject()->setGarrisonedModelCondition(FALSE, FALSE);
 
 	}
 }

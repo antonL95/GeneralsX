@@ -138,11 +138,7 @@ Bool SupplyTruckAIUpdate::loseOneBox()
 		return FALSE;
 	--m_numberBoxes;
 
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getSupplyTruckAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
-	}
+	getObject()->updateSupplyStatus( getSupplyTruckAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
 
 	return TRUE;
 }
@@ -180,11 +176,7 @@ Bool SupplyTruckAIUpdate::gainOneBox( Int remainingStock )
 		}
 	}
 
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getSupplyTruckAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
-	}
+	getObject()->updateSupplyStatus( getSupplyTruckAIUpdateModuleData()->m_maxBoxesData, m_numberBoxes );
 
 	return TRUE;
 }

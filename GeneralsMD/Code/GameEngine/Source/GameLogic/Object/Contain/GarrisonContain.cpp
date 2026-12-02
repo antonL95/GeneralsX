@@ -1271,10 +1271,7 @@ void GarrisonContain::recalcApparentControllingPlayer()
 		}
 
 
-		if ( setModelGarrisoned )
-			draw->setModelConditionState( MODELCONDITION_GARRISONED );
-		else
-			draw->clearModelConditionState( MODELCONDITION_GARRISONED );
+		getObject()->setGarrisonedModelCondition(getContainCount() > 0, setModelGarrisoned);
 
 
 		// Handle the team color that is rendered
@@ -1348,6 +1345,7 @@ void GarrisonContain::loadGarrisonPoints()
 		// save the original parameters for the model condition
 		Drawable* draw = structure->getDrawable();
 		const ModelConditionFlags originalFlags = draw->getModelConditionFlags();
+		const ModelConditionFlags originalVisual = structure->getVisualModelConditions();
 		ModelConditionFlags clearFlags;
 		ModelConditionFlags setFlags;
 
@@ -1359,7 +1357,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
+		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_PRISTINE;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -1373,7 +1371,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_RUBBLE );
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		setFlags.set( MODELCONDITION_DAMAGED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
+		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_DAMAGED;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -1387,7 +1385,7 @@ void GarrisonContain::loadGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
+		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_REALLY_DAMAGED;
 
 		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
@@ -1395,6 +1393,7 @@ void GarrisonContain::loadGarrisonPoints()
 		if ( count > 0) gBonesFound = TRUE;
 
 		// restore the original condition flags
+		structure->replaceVisualModelConditions(originalVisual);
 		draw->replaceModelConditionFlags( originalFlags );
 
 	}
@@ -1739,11 +1738,7 @@ void GarrisonContain::onRemoving( Object *obj )
 		m_hideGarrisonedStateFromNonallies = false;
 
 		// change the state back from garrisoned
-		Drawable *draw = getObject()->getDrawable();
-		if( draw )
-		{
-			draw->clearModelConditionState( MODELCONDITION_GARRISONED );
-		}
+		getObject()->setGarrisonedModelCondition(FALSE, FALSE);
 
 	}
 	else if( getStealthUnitsContained() != getContainCount() )
@@ -2038,6 +2033,7 @@ void GarrisonContain::loadStationGarrisonPoints()
 		// save the original parameters for the model condition
 		Drawable* draw = structure->getDrawable();
 		const ModelConditionFlags originalFlags = draw->getModelConditionFlags();
+		const ModelConditionFlags originalVisual = structure->getVisualModelConditions();
 		ModelConditionFlags clearFlags;
 		ModelConditionFlags setFlags;
 
@@ -2049,7 +2045,7 @@ void GarrisonContain::loadStationGarrisonPoints()
 		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
 		clearFlags.set( MODELCONDITION_DAMAGED );
 		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
+		structure->clearAndSetVisualModelConditions( clearFlags, setFlags );
 		conditionIndex = GARRISON_POINT_PRISTINE;
 
 
@@ -2072,6 +2068,7 @@ void GarrisonContain::loadStationGarrisonPoints()
       m_stationPointList.push_back( tempStationPointData ); // store for later use
     }
 		// restore the original condition flags
+		structure->replaceVisualModelConditions(originalVisual);
 		draw->replaceModelConditionFlags( originalFlags );
 
     //tempBuffer pops

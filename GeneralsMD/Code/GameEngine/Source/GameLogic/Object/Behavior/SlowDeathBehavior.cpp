@@ -347,7 +347,7 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 				physics->setAllowBouncing(true);
 				Real orientation = WWMath::Atan2Origin(force.y, force.x);
 				physics->setAngles(orientation, 0, 0);
-				obj->getDrawable()->setModelConditionState(MODELCONDITION_EXPLODED_FLAILING);
+				obj->setVisualModelCondition(MODELCONDITION_EXPLODED_FLAILING, TRUE);
 				m_flags |= (1<<FLUNG_INTO_AIR);
 			}
 			setWakeFrame(obj, UPDATE_SLEEP_NONE);

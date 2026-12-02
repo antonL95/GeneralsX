@@ -434,9 +434,8 @@ UpdateSleepTime DockUpdate::update()
 		{
 			ModelConditionFlags test;
 			test.set( MODELCONDITION_DOCKING_BEGINNING );
-			Drawable *dockerDraw = docker->getDrawable();
-			if ( dockerDraw && dockerDraw->getModelConditionFlags().anyIntersectionWith( test ) )
-				dockerDraw->clearModelConditionFlags( MAKE_MODELCONDITION_MASK(MODELCONDITION_MOVING) );
+			if ( docker->getVisualModelConditions().anyIntersectionWith( test ) )
+				docker->setVisualModelCondition(MODELCONDITION_MOVING, FALSE);
 		}
 	}
 

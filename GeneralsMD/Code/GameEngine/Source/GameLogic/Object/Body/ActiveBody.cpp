@@ -1315,6 +1315,19 @@ void ActiveBody::setMaxHealth( Real maxHealth, MaxHealthChangeType healthChangeT
 void ActiveBody::evaluateVisualCondition()
 {
 
+	static constexpr ModelConditionFlagType damageConditions[BODYDAMAGETYPE_COUNT] =
+	{
+		MODELCONDITION_INVALID,
+		MODELCONDITION_DAMAGED,
+		MODELCONDITION_REALLY_DAMAGED,
+		MODELCONDITION_RUBBLE,
+	};
+	ModelConditionFlags damage;
+	if (damageConditions[m_curDamageState] != MODELCONDITION_INVALID)
+		damage.set(damageConditions[m_curDamageState]);
+	getObject()->clearAndSetVisualModelConditions(
+		MAKE_MODELCONDITION_MASK3(MODELCONDITION_DAMAGED, MODELCONDITION_REALLY_DAMAGED, MODELCONDITION_RUBBLE), damage);
+
 	Drawable* draw = getObject()->getDrawable();
 	if (draw)
 	{

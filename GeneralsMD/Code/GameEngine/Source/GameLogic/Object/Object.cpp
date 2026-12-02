@@ -1584,6 +1584,8 @@ void Object::setModelConditionState( ModelConditionFlagType a )
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled() && a != MODELCONDITION_INVALID)
 		m_logicModelConditions.set(a);
+	if (a != MODELCONDITION_INVALID)
+		m_visualModelConditions.set(a);
 	if (m_drawable)
 	{
 		m_drawable->setModelConditionState(a);
@@ -1596,6 +1598,8 @@ void Object::clearModelConditionState( ModelConditionFlagType a )
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled() && a != MODELCONDITION_INVALID)
 		m_logicModelConditions.set(a, FALSE);
+	if (a != MODELCONDITION_INVALID)
+		m_visualModelConditions.set(a, FALSE);
 	if (m_drawable)
 	{
 		m_drawable->clearModelConditionState(a);
@@ -1613,11 +1617,50 @@ void Object::clearAndSetModelConditionState( ModelConditionFlagType clr, ModelCo
 		if (set != MODELCONDITION_INVALID)
 			m_logicModelConditions.set(set);
 	}
+	if (clr != MODELCONDITION_INVALID)
+		m_visualModelConditions.set(clr, FALSE);
+	if (set != MODELCONDITION_INVALID)
+		m_visualModelConditions.set(set);
 	if (m_drawable)
 	{
 		m_drawable->clearAndSetModelConditionState(clr, set);
 	}
 	notifyLuaModelConditionChange(previousConditions);
+}
+
+void Object::setVisualModelCondition(ModelConditionFlagType condition, Bool enabled)
+{
+	if (condition == MODELCONDITION_INVALID)
+		return;
+	ModelConditionFlags clr;
+	ModelConditionFlags set;
+	(enabled ? set : clr).set(condition);
+	clearAndSetVisualModelConditions(clr, set);
+}
+
+void Object::clearAndSetVisualModelConditions(const ModelConditionFlags& clr, const ModelConditionFlags& set)
+{
+	m_visualModelConditions.clearAndSet(clr, set);
+	if (m_drawable)
+		m_drawable->clearAndSetModelConditionFlags(clr, set);
+}
+
+void Object::setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer)
+{
+	m_visualModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
+	if (!m_drawable)
+		return;
+	if (shownToViewer)
+		m_drawable->setModelConditionState(MODELCONDITION_GARRISONED);
+	else
+		m_drawable->clearModelConditionState(MODELCONDITION_GARRISONED);
+}
+
+void Object::updateSupplyStatus(Int maxSupply, Int currentSupply)
+{
+	m_visualModelConditions.set(MODELCONDITION_CARRYING, currentSupply > 0);
+	if (m_drawable)
+		m_drawable->updateDrawableSupplyStatus(maxSupply, currentSupply);
 }
 
 void Object::notifyLuaModelConditionChange(const ModelConditionFlags& previous)
@@ -1637,6 +1680,7 @@ void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled())
 		m_logicModelConditions.clear(clr);
+	m_visualModelConditions.clear(clr);
 	if (m_drawable)
 	{
 		m_drawable->clearModelConditionFlags(clr);
@@ -1650,6 +1694,7 @@ void Object::setModelConditionFlags( const ModelConditionFlags& set )
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled())
 		m_logicModelConditions.set(set);
+	m_visualModelConditions.set(set);
 	if (m_drawable)
 	{
 		m_drawable->setModelConditionFlags(set);
@@ -1663,6 +1708,7 @@ void Object::clearAndSetModelConditionFlags( const ModelConditionFlags& clr, con
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled())
 		m_logicModelConditions.clearAndSet(clr, set);
+	m_visualModelConditions.clearAndSet(clr, set);
 	if (m_drawable)
 	{
 		m_drawable->clearAndSetModelConditionFlags(clr, set);
@@ -3611,6 +3657,7 @@ void Object::friend_bindToDrawable( Drawable *draw )
 		{
 			const ModelConditionFlags previousConditions = m_logicModelConditions;
 			m_logicModelConditions.clearAndSet(clr, set);
+			m_visualModelConditions.clearAndSet(clr, set);
 			m_drawable->clearAndSetModelConditionFlags(clr, set);
 			notifyLuaModelConditionChange(previousConditions);
 		}
@@ -3732,10 +3779,7 @@ void Object::setWeaponSetFlag(WeaponSetType wst)
 	m_curWeaponSetFlags.set(wst);
 	m_weaponSet.updateWeaponSet(this);
 	const ModelConditionFlagType condition = TheWeaponSetTypeToModelConditionTypeMap[wst];
-	if (m_drawable)
-	{
-		m_drawable->setModelConditionState(condition);
-	}
+	setVisualModelCondition(condition, TRUE);
 	const ModelConditionFlagType swapping = swappingModelConditionFor(condition);
 	if (changed && swapping != MODELCONDITION_INVALID)
 		setTimedModelCondition(swapping, LOGICFRAMES_PER_SECOND);
@@ -3747,10 +3791,7 @@ void Object::clearWeaponSetFlag(WeaponSetType wst)
 	m_curWeaponSetFlags.set(wst, 0);
 	m_weaponSet.updateWeaponSet(this);
 	const ModelConditionFlagType condition = TheWeaponSetTypeToModelConditionTypeMap[wst];
-	if (m_drawable)
-	{
-		m_drawable->clearModelConditionState(condition);
-	}
+	setVisualModelCondition(condition, FALSE);
 	const ModelConditionFlagType swapping = swappingModelConditionFor(condition);
 	if (changed && swapping != MODELCONDITION_INVALID)
 		setTimedModelCondition(swapping, LOGICFRAMES_PER_SECOND);
@@ -4333,10 +4374,10 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
       switch (valInt)
       {
       case 1:
-        drawable->clearModelConditionState(MODELCONDITION_NIGHT);
+        setVisualModelCondition(MODELCONDITION_NIGHT, FALSE);
         break;
       case 2:
-        drawable->setModelConditionState(MODELCONDITION_NIGHT);
+        setVisualModelCondition(MODELCONDITION_NIGHT, TRUE);
         break;
       default:
         break;
@@ -4349,10 +4390,10 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
       switch (valInt)
       {
       case 1:
-        drawable->clearModelConditionState(MODELCONDITION_SNOW);
+        setVisualModelCondition(MODELCONDITION_SNOW, FALSE);
         break;
       case 2:
-        drawable->setModelConditionState(MODELCONDITION_SNOW);
+        setVisualModelCondition(MODELCONDITION_SNOW, TRUE);
         break;
       default:
         break;
@@ -5500,6 +5541,11 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
 	static const NameKeyType emotionKey = NAMEKEY("EmotionTrackerUpdate");
 	auto* emotion = static_cast<EmotionTrackerUpdate*>(findUpdateModule(emotionKey));
+	const RetailSaveBlocks::Block<Xfer> visualConditions{ "visual-model-conditions",
+		xfer->getXferMode() == XFER_CRC ? std::function<void(Xfer*)>{} : [this](Xfer* x) {
+			m_visualModelConditions.xfer(x);
+			m_visualModelConditionsMissing = FALSE;
+		}, [this] { m_visualModelConditionsMissing = TRUE; } };
 	if (!loading && m_domination.deadline == 0 && m_timedModelConditions.empty() && m_luaGeometryOverrides.empty() &&
 		(!emotion || !emotion->hasPromotionEmotions()) &&
 		m_retailThreatValidThrough == 0 && m_retailThreatBaseOverride == 0.0f && m_retailThreatUpgradeCost == 0.0f &&
@@ -5510,10 +5556,14 @@ void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 		(!m_rotwkPowerState || m_rotwkPowerState->reinvisibilityFrame == 0) &&
 		m_disabledTillFrame[DISABLED_USER_PARALYZED] == NEVER && m_disabledTillFrame[DISABLED_USER_FROZEN] == NEVER)
 	{
-		RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, {});
+		if (xfer->getXferMode() == XFER_CRC)
+			RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, {});
+		else
+			RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, present, { visualConditions });
 		return;
 	}
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
+		visualConditions,
 		{"temporary-domination", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_domination.originalTeam);
 			x->xferObjectID(&m_domination.caster);
@@ -5660,6 +5710,12 @@ void Object::loadPostProcess()
 		scheduleSMCHelper();
 	if (m_drawable)
 		m_modelScale = m_drawable->getInstanceScale();
+	if (m_visualModelConditionsMissing)
+	{
+		m_visualModelConditionsMissing = FALSE;
+		m_visualModelConditions = m_drawable ? m_drawable->getModelConditionFlags() : m_logicModelConditions;
+		m_visualModelConditions.clear(MAKE_MODELCONDITION_MASK2(MODELCONDITION_WADING, MODELCONDITION_SWIMMING));
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6175,6 +6231,7 @@ void Object::adjustModelConditionForWeaponStatus()
 			ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot((WeaponSlotType)i, conditionToSet);
 			const ModelConditionFlags previous = m_logicModelConditions;
 			m_logicModelConditions.clearAndSet(weaponFireFlags(i), c);
+			m_visualModelConditions.clearAndSet(weaponFireFlags(i), c);
 			if (m_drawable)
 			{
 				m_drawable->updateDrawableClipStatus( w->getRemainingAmmo(), w->getClipSize(), w->getWeaponSlot() );

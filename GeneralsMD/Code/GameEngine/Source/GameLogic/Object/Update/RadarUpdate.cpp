@@ -76,9 +76,7 @@ void RadarUpdate::extendRadar()
 	const RadarUpdateModuleData *modData = getRadarUpdateModuleData();
 
 	// set the model condition for radar extension
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-		draw->setModelConditionState( MODELCONDITION_RADAR_EXTENDING );
+	getObject()->setVisualModelCondition(MODELCONDITION_RADAR_EXTENDING, TRUE);
 
 	// mark the frame that the extension will be done on
 	m_extendDoneFrame = TheGameLogic->getFrame() + modData->m_radarExtendTime;
@@ -111,10 +109,8 @@ UpdateSleepTime RadarUpdate::update()
 		m_extendDoneFrame = 0;  // just to be clean
 
 		// remove the extending condition and set the extended condition
-		Drawable *draw = getObject()->getDrawable();
-		if( draw )
-			draw->clearAndSetModelConditionState( MODELCONDITION_RADAR_EXTENDING,
-																						MODELCONDITION_RADAR_UPGRADED );
+		getObject()->setVisualModelCondition(MODELCONDITION_RADAR_EXTENDING, FALSE);
+		getObject()->setVisualModelCondition(MODELCONDITION_RADAR_UPGRADED, TRUE);
 
 	}
 

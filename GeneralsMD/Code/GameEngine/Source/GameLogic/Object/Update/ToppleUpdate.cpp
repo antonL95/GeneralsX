@@ -206,7 +206,7 @@ void ToppleUpdate::applyTopplingForce( const Coord3D* toppleDirection, Real topp
 		m_numAngleDeltaX = 1;
 	m_angleDeltaX = (desiredAngleX - curAngleX) / m_numAngleDeltaX;
 
-	getObject()->getDrawable()->setModelConditionState(MODELCONDITION_TOPPLED);
+	getObject()->setVisualModelCondition(MODELCONDITION_TOPPLED, TRUE);
 	TheGameLogic->playFXObj(d->m_toppleFX, getObject());
 
 	// if this is a tree, create a stump
@@ -221,18 +221,8 @@ void ToppleUpdate::applyTopplingForce( const Coord3D* toppleDirection, Real topp
 			m_stumpID = stump->getID();
 
 			// if we are "burned", then we will burn our stump
-			const Drawable* draw = getObject()->getDrawable();
-			if( draw )
-			{
-				if( draw->getModelConditionFlags().test( MODELCONDITION_BURNED ) == TRUE )
-				{
-					Drawable* stumpDraw = stump->getDrawable();
-
-					if( stumpDraw )
-						stumpDraw->setModelConditionState( MODELCONDITION_BURNED );
-
-				}
-			}
+			if (getObject()->getVisualModelConditions().test(MODELCONDITION_BURNED))
+				stump->setVisualModelCondition(MODELCONDITION_BURNED, TRUE);
 		}
 	}
 }

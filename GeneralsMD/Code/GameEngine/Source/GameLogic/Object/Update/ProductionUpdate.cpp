@@ -717,10 +717,7 @@ UpdateSleepTime ProductionUpdate::update()
 	// if we have dirty bits that need to be set and cleared, do it here all at once
 	if( m_flagsDirty == TRUE )
 	{
-		Drawable *draw = us->getDrawable();
-
-		if( draw )
-			draw->clearAndSetModelConditionFlags( m_clearFlags, m_setFlags );
+		us->clearAndSetVisualModelConditions(m_clearFlags, m_setFlags);
 
 		// clear the things we just set and turn off our dirty flag
 		m_clearFlags.clear();
@@ -1191,10 +1188,8 @@ void ProductionUpdate::addToProductionQueue( ProductionEntry *production )
 	++m_productionCount;
 
 	// when something is in the queue ... we are in the actively constructing state
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
 	{
-		ModelConditionFlags condition = draw->getModelConditionFlags();
+		const ModelConditionFlags& condition = getObject()->getVisualModelConditions();
 
 		if( condition.test( MODELCONDITION_ACTIVELY_CONSTRUCTING ) == FALSE )
 		{
@@ -1239,10 +1234,8 @@ void ProductionUpdate::removeFromProductionQueue( ProductionEntry *production )
 	--m_productionCount;
 
 	// when we go back to zero things in our queue, we clear the constructing state
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
 	{
-		ModelConditionFlags condition = draw->getModelConditionFlags();
+		const ModelConditionFlags& condition = getObject()->getVisualModelConditions();
 
 		if( m_productionCount == 0 && condition.test( MODELCONDITION_ACTIVELY_CONSTRUCTING ) == TRUE )
 		{

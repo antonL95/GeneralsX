@@ -477,10 +477,7 @@ void TransportContain::onContaining( Object *rider, Bool wasSelected )
 
 	if( getContainCount() == 1 )
 	{
-		Drawable *draw = getObject()->getDrawable();
-
-		if( draw )
-			draw->setModelConditionState( MODELCONDITION_LOADED );
+		getObject()->setVisualModelCondition(MODELCONDITION_LOADED, TRUE);
 
 	}
 
@@ -570,10 +567,7 @@ void TransportContain::onRemoving( Object *rider )
 	if( getContainCount() == 0 )
 	{
 		m_throwPassengersAt = 0;
-		Drawable *draw = getObject()->getDrawable();
-
-		if( draw )
-			draw->clearModelConditionState( MODELCONDITION_LOADED );
+		getObject()->setVisualModelCondition(MODELCONDITION_LOADED, FALSE);
 
 	}
 

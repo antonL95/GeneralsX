@@ -78,11 +78,7 @@ SupplyWarehouseDockUpdate::~SupplyWarehouseDockUpdate()
 
 void SupplyWarehouseDockUpdate::onObjectCreated()
 {
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
-	}
+	getObject()->updateSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
 }
 
 Bool SupplyWarehouseDockUpdate::action( Object* docker, Object *drone )
@@ -117,11 +113,7 @@ Bool SupplyWarehouseDockUpdate::action( Object* docker, Object *drone )
 		}
 		else
 		{
-			Drawable *draw = getObject()->getDrawable();
-			if( draw )
-			{
-				draw->updateDrawableSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
-			}
+			getObject()->updateSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
 		}
 
 		return TRUE;
@@ -178,11 +170,7 @@ void SupplyWarehouseDockUpdate::setCashValue( Int cashValue )
 	{
 		m_boxesStored = 0;
 	}
-	Drawable *draw = getObject()->getDrawable();
-	if( draw )
-	{
-		draw->updateDrawableSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
-	}
+	getObject()->updateSupplyStatus( getSupplyWarehouseDockUpdateModuleData()->m_startingBoxesData, m_boxesStored );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -229,8 +217,6 @@ void SupplyWarehouseDockUpdate::loadPostProcess()
 	// update the drawable supply status
 	const SupplyWarehouseDockUpdateModuleData *modData = getSupplyWarehouseDockUpdateModuleData();
 	Object *us = getObject();
-	Drawable *draw = us->getDrawable();
-	if( draw )
-		draw->updateDrawableSupplyStatus( modData->m_startingBoxesData, m_boxesStored );
+	us->updateSupplyStatus( modData->m_startingBoxesData, m_boxesStored );
 
 }

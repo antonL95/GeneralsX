@@ -1728,16 +1728,8 @@ Bool OpenContain::isPassengerAllowedToFire( ObjectID id ) const
 //-------------------------------------------------------------------------------------------------
 void OpenContain::monitorConditionChanges()
 {
-	Drawable *draw = getObject()->getDrawable();
-	Bool stateChanged = false;
-	ModelConditionFlags currCondition;
-
-	if( draw )
-	{
-		currCondition = draw->getModelConditionFlags();
-		if(currCondition != m_conditionState )
-			stateChanged = TRUE;
-	}
+	const ModelConditionFlags currCondition = getObject()->getVisualModelConditions();
+	const Bool stateChanged = currCondition != m_conditionState;
 
 	// on a state change we should redeploy our occupants
 	if( stateChanged )

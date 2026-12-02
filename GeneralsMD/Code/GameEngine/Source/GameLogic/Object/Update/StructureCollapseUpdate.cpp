@@ -274,8 +274,6 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		{
 			m_collapseState = COLLAPSESTATE_DONE;
 			doPhaseStuff(SCPHASE_FINAL, building->getPosition());
-			Drawable *drawable = building->getDrawable();
-
 			doCollapseDoneStuff();
 
 			if (retail && d->m_destroyObjectWhenDone)
@@ -290,8 +288,8 @@ UpdateSleepTime StructureCollapseUpdate::update()
 			}
 			else
 			{
-				drawable->clearModelConditionState(MODELCONDITION_RUBBLE);
-				drawable->setModelConditionState(MODELCONDITION_POST_COLLAPSE);
+				building->setVisualModelCondition(MODELCONDITION_RUBBLE, FALSE);
+				building->setVisualModelCondition(MODELCONDITION_POST_COLLAPSE, TRUE);
 			}
 			building->setOrientation(building->getOrientation());
 

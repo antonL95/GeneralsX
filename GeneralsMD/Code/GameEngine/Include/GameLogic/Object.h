@@ -497,6 +497,7 @@ public:
 	const AsciiString& getCommandSetString() const;
 	const AsciiString& getBaseCommandSetString() const;
 	const ModelConditionFlags& getLogicModelConditions() const { return m_logicModelConditions; }
+	const ModelConditionFlags& getVisualModelConditions() const { return m_visualModelConditions; }
 	void setCommandSetStringOverride( AsciiString newCommandSetString ) { m_commandSetStringOverride = newCommandSetString; }
 	UnicodeString getDisplayName() const;
 	void setCreateAHeroAppearance(const AsciiString& name, Color primary, Color secondary, Color tertiary);
@@ -581,6 +582,12 @@ public:
 	void clearModelConditionFlags( const ModelConditionFlags& clr );
 	void setModelConditionFlags( const ModelConditionFlags& set );
 	void clearAndSetModelConditionFlags( const ModelConditionFlags& clr, const ModelConditionFlags& set );
+
+	void setVisualModelCondition(ModelConditionFlagType condition, Bool enabled);
+	void clearAndSetVisualModelConditions(const ModelConditionFlags& clr, const ModelConditionFlags& set);
+	void replaceVisualModelConditions(const ModelConditionFlags& conditions) { m_visualModelConditions = conditions; }
+	void setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer);
+	void updateSupplyStatus(Int maxSupply, Int currentSupply);
 
 	void setWeaponSetFlag(WeaponSetType wst);
 	void setWeaponSetFlags(const WeaponSetFlags& flags, Bool enabled);
@@ -903,6 +910,8 @@ private:
 	AsciiString m_createAHeroDisplayName;
 	Color m_createAHeroColors[3] = {};
 	mutable ModelConditionFlags m_logicModelConditions;
+	ModelConditionFlags m_visualModelConditions;
+	Bool m_visualModelConditionsMissing = FALSE;
 
 	UnsignedInt										m_safeOcclusionFrame;	///<flag used by occlusion renderer so it knows when objects have exited their production building.
 
