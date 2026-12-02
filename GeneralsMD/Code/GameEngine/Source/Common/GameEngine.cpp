@@ -1144,7 +1144,7 @@ void GameEngine::init()
 				if (!TheDisplay || TheGlobalData->m_headless)
 					std::_Exit(2);
 				setQuitting(FALSE);
-				TheDisplay->draw();
+				TheDisplay->drawNow();
 				std::_Exit(getQuitting() ? 0 : 2);
 			}
 		}

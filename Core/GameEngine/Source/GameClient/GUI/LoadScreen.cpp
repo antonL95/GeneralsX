@@ -176,7 +176,7 @@ void LoadScreen::update( Int percent )
 	TheWindowManager->update();
 	TheDisplay->update();
 	// redraw all views, update the GUI
-	TheDisplay->draw();
+	TheDisplay->drawNow();
 
 	setFPMode();
 }
@@ -598,7 +598,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 			TheWindowManager->update();
 
 			// redraw all views, update the GUI
-			TheDisplay->draw();
+			TheDisplay->drawNow();
 		}
 
 #if !RTS_GENERALS
@@ -606,7 +606,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 		m_videoStream->close();
 		m_videoStream = nullptr;
 		m_loadScreen->winGetInstanceData()->setVideoBuffer( nullptr );
-		TheDisplay->draw();
+		TheDisplay->drawNow();
 #endif
 	}
 	else
@@ -652,14 +652,14 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 			}
 
 			TheWindowManager->update();
-			TheDisplay->draw();
+			TheDisplay->drawNow();
 			Sleep(100);
 			currTime = timeGetTime();
 		}
 
 
 		TheWindowManager->update();
-		TheDisplay->draw();
+		TheDisplay->drawNow();
 
 	}
 	setFPMode();
@@ -1118,7 +1118,7 @@ void ChallengeLoadScreen::init( GameInfo *game )
 			m_wndVideoManager->update();
 
 			// redraw all views, update the GUI
-			TheDisplay->draw();
+			TheDisplay->drawNow();
 
 			TheAudio->update();
 		}
@@ -1157,14 +1157,14 @@ void ChallengeLoadScreen::init( GameInfo *game )
 			}
 
 			TheWindowManager->update();
-			TheDisplay->draw();
+			TheDisplay->drawNow();
 			Sleep(100);
 			currTime = timeGetTime();
 		}
 
 		m_wndVideoManager->update();
 		TheWindowManager->update();
-		TheDisplay->draw();
+		TheDisplay->drawNow();
 	}
 	setFPMode();
 

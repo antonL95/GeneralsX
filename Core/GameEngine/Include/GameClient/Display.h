@@ -85,6 +85,8 @@ public:
 	virtual void reset() override;																		///< Reset system
 	virtual void update() override;																	///< Update system
 	virtual void prepareDraw() {}
+	virtual void processWindowResize() {}
+	void drawNow();
 	virtual Bool prepareFrozenCameraPass() { return FALSE; }
 
 	//---------------------------------------------------------------------------------------

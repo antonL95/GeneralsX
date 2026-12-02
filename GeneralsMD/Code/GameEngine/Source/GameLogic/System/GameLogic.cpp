@@ -2518,7 +2518,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			{
 				if (retailFade && TheAudio)
 					TheAudio->update();
-				TheDisplay->draw();
+				TheDisplay->drawNow();
 				setFPMode();
 				if (!finished)
 					TheFramePacer->update();

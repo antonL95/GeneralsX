@@ -90,6 +90,7 @@ public:
 	virtual void update() override; ///< Update the client state of the display
 	virtual void step() override; ///< Do one fixed time step
 	void prepareDraw() override;
+	void processWindowResize() override;
 	Bool prepareFrozenCameraPass() override;
 	virtual void draw() override;  ///< redraw the entire display
 

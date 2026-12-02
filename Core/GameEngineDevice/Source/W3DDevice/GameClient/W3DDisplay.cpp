@@ -2223,6 +2223,11 @@ void W3DDisplay::prepareDraw()
 }
 
 //=============================================================================
+void W3DDisplay::processWindowResize()
+{
+	DX8Wrapper::Pillarbox_Process_Resize();
+}
+
 Bool W3DDisplay::prepareFrozenCameraPass()
 {
 	m_frozenCameraPass = FALSE;
@@ -2604,9 +2609,6 @@ void W3DDisplay::draw()
 	//USE_PERF_TIMER(W3DDisplay_draw)
 	const Bool frozenCameraPass = m_frozenCameraPass;
 	m_passDrawn = FALSE;
-
-	// GeneralsX @feature xxorza 15/04/2026 Process deferred window resize for pillarbox
-	DX8Wrapper::Pillarbox_Process_Resize();
 
 	extern HWND ApplicationHWnd;
 	if (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {

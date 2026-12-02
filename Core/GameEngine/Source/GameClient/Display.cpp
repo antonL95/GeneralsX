@@ -135,6 +135,12 @@ void Display::stepViews()
 }
 
 /// Redraw the entire display
+void Display::drawNow()
+{
+	processWindowResize();
+	draw();
+}
+
 void Display::draw()
 {
 	// redraw all views

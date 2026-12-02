@@ -649,6 +649,7 @@ void GameClient::update()
 	{
 		// redraw all views, update the GUI
 		TheDisplay->UPDATE();
+		TheDisplay->processWindowResize();
 		TheDisplay->DRAW();
 		return;
 	}
@@ -790,6 +791,7 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
+	TheDisplay->processWindowResize();
 	TheDisplay->prepareDraw();
 
 	do

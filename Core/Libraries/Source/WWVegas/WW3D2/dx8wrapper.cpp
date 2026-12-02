@@ -563,8 +563,6 @@ void DX8Wrapper::RemoveCleanupHook(DX8_CleanupHook *pCleanupHook)
 #ifdef EXTENDED_STATS
 DX8_Stats	 DX8Wrapper::stats;
 #endif
-// Called once per frame from W3DDisplay::draw(). Checks if the window size
-// changed since last frame and reconfigures pillarbox accordingly.
 void DX8Wrapper::Pillarbox_Process_Resize()
 {
 	if (!D3DDevice) return;

@@ -814,7 +814,7 @@ void PlayMovieAndBlock(AsciiString movieTitle)
 
 		//TheWindowManager->update();
 
-		TheDisplay->draw();
+		TheDisplay->drawNow();
 	}
 	TheWritableGlobalData->m_loadScreenRender = FALSE;
 	movieWindow->winGetInstanceData()->setVideoBuffer(nullptr);
