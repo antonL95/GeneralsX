@@ -493,7 +493,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/OverchargeBehavior.h
 #    Include/GameLogic/Module/OverlordContain.h
 #    Include/GameLogic/Module/ParachuteContain.h
-#    Include/GameLogic/Module/ParticleUplinkCannonUpdate.h
 #    Include/GameLogic/Module/PassengersFireUpgrade.h
 #    Include/GameLogic/Module/PhysicsUpdate.h
 #    Include/GameLogic/Module/PilotFindVehicleUpdate.h
@@ -1257,7 +1256,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/NeutronMissileSlowDeathUpdate.cpp
 #    Source/GameLogic/Object/Update/NeutronMissileUpdate.cpp
 #    Source/GameLogic/Object/Update/OCLUpdate.cpp
-#    Source/GameLogic/Object/Update/ParticleUplinkCannonUpdate.cpp
 #    Source/GameLogic/Object/Update/PhysicsUpdate.cpp
 #    Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp
 #    Source/GameLogic/Object/Update/PointDefenseLaserUpdate.cpp

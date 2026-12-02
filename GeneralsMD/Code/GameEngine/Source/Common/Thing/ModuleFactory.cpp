@@ -145,7 +145,6 @@
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/PilotFindVehicleUpdate.h"
 #include "GameLogic/Module/DemoTrapUpdate.h"
-#include "GameLogic/Module/ParticleUplinkCannonUpdate.h"
 #include "GameLogic/Module/BaikonurLaunchPower.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
@@ -501,7 +500,6 @@ void ModuleFactory::init()
 	addModule( CommandButtonHuntUpdate );
 	addModule( PilotFindVehicleUpdate );
 	addModule( DemoTrapUpdate );
-	addModule( ParticleUplinkCannonUpdate );
 	addModule( BaikonurLaunchPower );
 	addModule( BattlePlanUpdate );
 	addModule( ProjectileStreamUpdate );
