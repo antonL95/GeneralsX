@@ -1441,19 +1441,6 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			projectile->setPosition(&projectileDestination);
 		}
 
-		//If we're launching a missile at a unit with valid countermeasures, then communicate it
-		if( projectile->isKindOf( KINDOF_SMALL_MISSILE ) && victimObj && victimObj->hasCountermeasures() )
-		{
-			const AIUpdateInterface *ai = victimObj->getAI();
-			//Only allow jets not currently supersonic to launch countermeasures
-			if( ai && ai->getCurLocomotorSetType() != LOCOMOTORSET_SUPERSONIC )
-			{
-				//This function will determine now whether or not the fired projectile will be diverted to
-				//an available decoy flare.
-				victimObj->reportMissileForCountermeasures( projectile );
-			}
-
-		}
 		//-extraLogging
 		#if defined(RTS_DEBUG)
 			if( TheGlobalData->m_extraLogging )

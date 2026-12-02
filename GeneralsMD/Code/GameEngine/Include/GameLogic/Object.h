@@ -64,7 +64,6 @@ class CollideModule;
 class CollideModuleInterface;
 class CommandButton;
 class ContainModuleInterface;
-class CountermeasuresBehaviorInterface;
 class CreateModuleInterface;
 class DamageInfo;
 class DamageInfoInput;
@@ -349,9 +348,6 @@ public:
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestinationActive( SpecialPowerType type = SPECIAL_INVALID ) const;
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestination( SpecialPowerType type = SPECIAL_INVALID ) const;
 
-	CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface();
-	const CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() const;
-
 	inline ObjectStatusMaskType getStatusBits() const { return m_status; }
 	inline Bool testStatus( ObjectStatusTypes bit ) const { return m_status.test( bit ); }
 	void setStatus( ObjectStatusMaskType objectStatus, Bool set = true );
@@ -413,10 +409,6 @@ public:
 	void giveUpgrade( const UpgradeTemplate *upgradeT );		///< give upgrade to this object
 	void giveUpgradeMask(const UpgradeMaskType& mask);
 	void removeUpgrade( const UpgradeTemplate *upgradeT );	///< remove upgrade from this object
-
-	Bool hasCountermeasures() const;
-	void reportMissileForCountermeasures( Object *missile );
-	ObjectID calculateCountermeasureToDivertTo( const Object& victim );
 
 	void calcNaturalRallyPoint(Coord2D *pt); ///< calc the "natural" starting rally point
   void setConstructionPercent( Real percent ) { m_constructionPercent = percent; }

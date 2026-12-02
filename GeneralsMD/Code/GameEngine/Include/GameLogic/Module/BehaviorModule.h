@@ -65,7 +65,6 @@ class DockUpdateInterface;
 class SpecialPowerUpdateInterface;
 class SlavedUpdateInterface;
 class SpawnBehaviorInterface;
-class CountermeasuresBehaviorInterface;
 class SlowDeathBehaviorInterface;
 class PowerPlantUpdateInterface;
 class ProductionUpdateInterface;
@@ -127,8 +126,6 @@ public:
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() = 0;
 	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() = 0;
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() = 0;
-	virtual CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() = 0;
-	virtual const CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() const = 0;
 
 };
 
@@ -178,8 +175,6 @@ public:
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() override { return nullptr; }
 	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() override { return nullptr; }
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() override { return nullptr; }
-	virtual CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() override { return nullptr; }
-	virtual const CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() const override { return nullptr; }
 
 protected:
 

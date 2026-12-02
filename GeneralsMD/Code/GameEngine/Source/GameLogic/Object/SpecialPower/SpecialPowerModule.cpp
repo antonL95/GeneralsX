@@ -588,7 +588,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 	// https://github.com/TheSuperHackers/GeneralsGameCode/pull/1218
 	if (m_availableOnFrame == 0xFFFFFFFF)
 	{
-		DEBUG_ASSERTCRASH(!valid, ("Using MissileLauncherBuildingUpdate escape path when valid is set to true"));
+		DEBUG_ASSERTCRASH(!valid, ("Using the rejected intent escape path when valid is set to true"));
 		return false;
 	}
 

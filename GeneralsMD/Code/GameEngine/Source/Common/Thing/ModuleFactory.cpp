@@ -49,7 +49,6 @@
 #include "GameLogic/Module/BridgeBehavior.h"
 #include "GameLogic/Module/BridgeScaffoldBehavior.h"
 #include "GameLogic/Module/BridgeTowerBehavior.h"
-#include "GameLogic/Module/CountermeasuresBehavior.h"
 #include "GameLogic/Module/BezierProjectileBehavior.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/InstantDeathBehavior.h"
@@ -114,11 +113,9 @@
 #include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Module/HeightDieUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
-#include "GameLogic/Module/PointDefenseLaserUpdate.h"
 #include "GameLogic/Module/AutoFindHealingUpdate.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/DemoTrapUpdate.h"
-#include "GameLogic/Module/BaikonurLaunchPower.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
@@ -158,7 +155,6 @@
 #include "GameLogic/Module/AnimalAIUpdate.h"
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/CommandPointsUpgrade.h"
-#include "GameLogic/Module/MissileLauncherBuildingUpdate.h"
 #include "GameLogic/Module/StealthDetectorUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpawnPointProductionExitUpdate.h"
@@ -321,7 +317,6 @@ void ModuleFactory::init()
 	addModule( BridgeBehavior );
 	addModule( BridgeScaffoldBehavior );
 	addModule( BridgeTowerBehavior );
-	addModule( CountermeasuresBehavior );
 	addModule( DumbProjectileBehavior );
 	addModule( PhysicsBehavior );
 	addModule( InstantDeathBehavior );
@@ -416,10 +411,8 @@ void ModuleFactory::init()
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
 	addModule( LaserUpdate );
-	addModule( PointDefenseLaserUpdate );
 	addModule( CommandButtonHuntUpdate );
 	addModule( DemoTrapUpdate );
-	addModule( BaikonurLaunchPower );
 	addModule( BattlePlanUpdate );
 	addModule( ProjectileStreamUpdate );
 	addModule( QueueProductionExitUpdate );
@@ -530,7 +523,6 @@ void ModuleFactory::init()
 		addModule( MonitorConditionUpdate );
 		addModule( AutoAbilityBehavior );
 	}
-	addModule( MissileLauncherBuildingUpdate );
 	addModule( SupplyCenterProductionExitUpdate );
 	addModule( SupplyCenterDockUpdate );
 	addModule( SupplyWarehouseDockUpdate );

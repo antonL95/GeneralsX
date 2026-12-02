@@ -387,7 +387,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/AutoDepositUpdate.h
 #    Include/GameLogic/Module/AutoFindHealingUpdate.h
 #    Include/GameLogic/Module/AutoHealBehavior.h
-#    Include/GameLogic/Module/BaikonurLaunchPower.h
 #    Include/GameLogic/Module/BaseRegenerateUpdate.h
 #    Include/GameLogic/Module/BattlePlanUpdate.h
 #    Include/GameLogic/Module/BehaviorModule.h
@@ -405,7 +404,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/CommandSetUpgrade.h
 #    Include/GameLogic/Module/ContainModule.h
 #    Include/GameLogic/Module/CostModifierUpgrade.h
-#    Include/GameLogic/Module/CountermeasuresBehavior.h
 #    Include/GameLogic/Module/CrateCollide.h
 #    Include/GameLogic/Module/CreateCrateDie.h
 #    Include/GameLogic/Module/CreateModule.h
@@ -454,7 +452,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/LockWeaponCreate.h
 #    Include/GameLogic/Module/LocomotorSetUpgrade.h
 #    Include/GameLogic/Module/MaxHealthUpgrade.h
-#    Include/GameLogic/Module/MissileLauncherBuildingUpdate.h
 #    Include/GameLogic/Module/ModelConditionUpgrade.h
 #    Include/GameLogic/Module/MoneyCrateCollide.h
 #    Include/GameLogic/Module/ObjectCreationUpgrade.h
@@ -469,7 +466,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/OverchargeBehavior.h
 #    Include/GameLogic/Module/PassengersFireUpgrade.h
 #    Include/GameLogic/Module/PhysicsUpdate.h
-#    Include/GameLogic/Module/PointDefenseLaserUpdate.h
 #    Include/GameLogic/Module/PoisonedBehavior.h
 #    Include/GameLogic/Module/PowerPlantUpdate.h
 #    Include/GameLogic/Module/PowerPlantUpgrade.h
@@ -1045,7 +1041,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Behavior/BridgeBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BridgeTowerBehavior.cpp
-#    Source/GameLogic/Object/Behavior/CountermeasuresBehavior.cpp
 #    Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
@@ -1122,7 +1117,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/ObjectTypes.cpp
 #    Source/GameLogic/Object/PartitionManager.cpp
 #    Source/GameLogic/Object/SimpleObjectIterator.cpp
-#    Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
 #    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
@@ -1164,10 +1158,8 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/HijackerUpdate.cpp
 #    Source/GameLogic/Object/Update/LaserUpdate.cpp
 #    Source/GameLogic/Object/Update/LifetimeUpdate.cpp
-#    Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp
 #    Source/GameLogic/Object/Update/OCLUpdate.cpp
 #    Source/GameLogic/Object/Update/PhysicsUpdate.cpp
-#    Source/GameLogic/Object/Update/PointDefenseLaserUpdate.cpp
 #    Source/GameLogic/Object/Update/PowerPlantUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionExitUpdate/QueueProductionExitUpdate.cpp

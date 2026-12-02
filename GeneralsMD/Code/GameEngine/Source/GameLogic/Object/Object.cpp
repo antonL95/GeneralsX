@@ -108,7 +108,6 @@
 #include "GameLogic/Module/GrabPassengerSpecialPower.h"
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#include "GameLogic/Module/CountermeasuresBehavior.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/DamageModule.h"
 #include "GameLogic/Module/DeletionUpdate.h"
@@ -8128,75 +8127,4 @@ Real Object::getCarrierDeckHeight() const
 		}
 	}
 	return 0.0f;
-}
-
-//-------------------------------------------------------------------------------------------------
-CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterface()
-{
-	for( BehaviorModule** i = getBehaviorModules(); *i; ++i )
-	{
-		CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface();
-		if( cbi )
-		{
-			return cbi;
-		}
-	}
-	return nullptr;
-}
-
-//-------------------------------------------------------------------------------------------------
-const CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterface() const
-{
-	for( BehaviorModule** i = getBehaviorModules(); *i; ++i )
-	{
-		const CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface();
-		if( cbi )
-		{
-			return cbi;
-		}
-	}
-	return nullptr;
-}
-
-//-------------------------------------------------------------------------------------------------
-Bool Object::hasCountermeasures() const
-{
-	const CountermeasuresBehaviorInterface* cbi = getCountermeasuresBehaviorInterface();
-	if( cbi && cbi->isActive() )
-	{
-		return TRUE;
-	}
-	return FALSE;
-}
-
-//-------------------------------------------------------------------------------------------------
-void Object::reportMissileForCountermeasures( Object *missile )
-{
-	for( BehaviorModule** i = getBehaviorModules(); *i; ++i )
-	{
-		CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface();
-		if( cbi )
-		{
-			cbi->reportMissileForCountermeasures( missile );
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-ObjectID Object::calculateCountermeasureToDivertTo( const Object& victim )
-{
-	AIUpdateInterface *ai = getAI();
-	if( ai )
-	{
-		for( BehaviorModule** i = victim.getBehaviorModules(); *i; ++i )
-		{
-			CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface();
-			if( cbi )
-			{
-				ObjectID decoyID = cbi->calculateCountermeasureToDivertTo( victim );
-				return decoyID;
-			}
-		}
-	}
-	return INVALID_ID;
 }
