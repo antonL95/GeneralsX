@@ -3,18 +3,21 @@
 205 timed-cast Player_1 HaradBurodapan 0 Command_SpecialAbilityHornofKarna 2860 1400
 208 timed-count Player_1 - 0 HaradHornofKarna
 210 objupgrade Player_1 HaradHornofKarna 0 Upgrade_AngmarFaction
-210 create Player_1 HaradTribalAxemenHorde 0 2800,1400,0
+210 create Player_1 HaradTribalAxemenHorde 0 2770,1400,0
 210 create Player_1 HaradTribalAxemenHorde 1 2800,2100,0
-210 create PlyrCreeps GondorTowerShieldGuardHorde 0 2960,1400,0
+210 create PlyrCreeps GondorTowerShieldGuardHorde 0 2990,1400,0
 212 timed-cast Player_1 HaradHornofKarna 0 Command_SpawnKarnaDummy 2880 1400
 215 ability Player_1 HaradHornofKarna 0
 216 move Player_1 HaradBurodapan 0 - 2300 900
+230 pw-rank Player_1 HaradTribalAxemenHorde 0 2
 244 timed-probe Player_1 HaradTribalAxemenHorde 0 EMOTION_DISSIDENT
 244 timed-probe Player_1 HaradTribalAxemenHorde 1 -
 244 timed-probe PlyrCreeps GondorTowerShieldGuardHorde 0 EMOTION_DISSIDENT
 244 timed-count Player_1 - 0 KarnaEgg
 244 timed-count Player_1 - 0 KarnaMonster
 246 autoability Player_1 HaradHornofKarna 0 on
+247 builderscriptmove Player_1 HaradTribalAxemenHorde 0 - 2300 1400
+247 builderscriptmove PlyrCreeps GondorTowerShieldGuardHorde 0 - 3200 900
 285 timed-probe Player_1 HaradTribalAxemenHorde 0 EMOTION_DISSIDENT
 285 timed-probe Player_1 HaradTribalAxemenHorde 1 -
 285 timed-probe PlyrCreeps GondorTowerShieldGuardHorde 0 EMOTION_DISSIDENT
