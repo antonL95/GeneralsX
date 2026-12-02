@@ -317,7 +317,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DynamicGeometryInfoUpdate.h
     Include/GameLogic/Module/DynamicShroudClearingRangeUpdate.h
     Include/GameLogic/Module/EjectPilotDie.h
-    Include/GameLogic/Module/EMPUpdate.h
     Include/GameLogic/Module/EnemyNearUpdate.h
     Include/GameLogic/Module/ExperienceScalarUpgrade.h
     Include/GameLogic/Module/FireOCLAfterWeaponCooldownUpdate.h
@@ -986,7 +985,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp
     Source/GameLogic/Object/Update/DynamicGeometryInfoUpdate.cpp
     Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp
-    Source/GameLogic/Object/Update/EMPUpdate.cpp
     Source/GameLogic/Object/Update/EnemyNearUpdate.cpp
     Source/GameLogic/Object/Update/FireOCLAfterWeaponCooldownUpdate.cpp
     Source/GameLogic/Object/Update/FireSpreadUpdate.cpp

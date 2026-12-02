@@ -321,8 +321,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "CheckpointUpdate", 16, 16 },
 	{ "MobNexusContain", 128, 32 },
 	{ "MobMemberSlavedUpdate", 64, 32 },
-	{ "EMPUpdate", 64, 32 },
-	{ "LeafletDropBehavior", 64, 32 },
 	{ "Overridable", 32, 32 },
 
 	{ "W3DGameWindow", 700, 256 },
