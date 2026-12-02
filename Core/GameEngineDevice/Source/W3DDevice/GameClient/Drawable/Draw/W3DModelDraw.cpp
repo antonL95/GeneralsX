@@ -454,7 +454,6 @@ void ModelConditionInfo::preloadAssets( TimeOfDay timeOfDay, Real scale )
 	//validateWeaponBarrelInfo();
 }
 
-//-------------------------------------------------------------------------------------------------
 void ModelConditionInfo::preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const
 {
 	if( W3DDisplay::m_assetManager == nullptr )
@@ -1241,7 +1240,6 @@ void W3DModelDrawModuleData::preloadAssets( TimeOfDay timeOfDay, Real scale ) co
 
 }
 
-//-------------------------------------------------------------------------------------------------
 void W3DModelDrawModuleData::preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const
 {
 	for( ModelConditionVector::const_iterator it = m_conditionStates.begin(); it != m_conditionStates.end(); ++it )

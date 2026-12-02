@@ -1176,7 +1176,6 @@ void GameClient::allocateShadows()
 		draw->allocateShadows();
 }
 
-//-------------------------------------------------------------------------------------------------
 void GameClient::preloadFactionAssets()
 {
 	if( TheDisplay == nullptr || ThePlayerList == nullptr || TheThingFactory == nullptr || TheRetailCommandCatalog == nullptr )

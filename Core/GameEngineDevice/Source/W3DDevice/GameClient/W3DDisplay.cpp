@@ -4286,7 +4286,6 @@ void W3DDisplay::preloadModelAssets( AsciiString model )
 
 }
 
-//-------------------------------------------------------------------------------------------------
 void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates )
 {
 	if( m_assetManager == nullptr )
