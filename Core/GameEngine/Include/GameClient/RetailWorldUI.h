@@ -24,8 +24,8 @@ Real healthBarFraction(const Object& object);
 Real remainingLifetime(const Object& object);
 void drawLifetimeBar(Int x, Int y, Int width, Int height, Real remaining);
 void showPayout(const Object& source, Int amount, Bool bounty);
-void drawSelection(View& view, const IRegion2D* dragRegion,
-	std::map<DrawableID, WorldGroundDecal>& decals);
+void updateSelection(std::map<DrawableID, WorldGroundDecal>& decals);
+void drawDragSelection(View& view, IRegion2D region);
 struct FormationPreviewStamp
 {
 	AsciiString texture;
@@ -42,7 +42,7 @@ struct FormationRelease
 	Color tint = 0xFFFFFFFF;
 	UnsignedInt frame = 0;
 };
-void drawFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release);
+void updateFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release);
 void drawTerrainClaims(View& view, const Player& player, const Object* site = nullptr, Real siteRadius = 0.0f);
 void drawOrder(View& view, const Coord3D& position, Bool attack, UnsignedInt age);
 Bool getOrderPosition(const GameMessage& message, Coord3D& position);

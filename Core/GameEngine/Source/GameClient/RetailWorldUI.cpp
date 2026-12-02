@@ -508,8 +508,7 @@ void RetailWorldUI::drawUnitStatus(Drawable& drawable)
 		drawRank(rankObject, rank, screen.x, barTop);
 }
 
-void RetailWorldUI::drawSelection(View& view, const IRegion2D* dragRegion,
-	std::map<DrawableID, WorldGroundDecal>& decals)
+void RetailWorldUI::updateSelection(std::map<DrawableID, WorldGroundDecal>& decals)
 {
 	std::set<DrawableID> active;
 	const auto displaySelection = [&](Drawable* draw)
@@ -561,11 +560,11 @@ void RetailWorldUI::drawSelection(View& view, const IRegion2D* dragRegion,
 	for (Drawable* draw : *TheInGameUI->getAllSelectedDrawables())
 		displaySelection(draw);
 	std::erase_if(decals, [&](const auto& item) { return !active.count(item.first); });
-	if (dragRegion)
-	{
-		IRegion2D region = *dragRegion;
-		view.iterateDrawablesInRegion(&region, drawDragPreview, &view);
-	}
+}
+
+void RetailWorldUI::drawDragSelection(View& view, IRegion2D region)
+{
+	view.iterateDrawablesInRegion(&region, drawDragPreview, &view);
 }
 
 void RetailWorldUI::drawOrder(View& view, const Coord3D& position, Bool attack, UnsignedInt age)
@@ -873,7 +872,7 @@ void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWo
 }
 #endif
 
-void RetailWorldUI::drawFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release)
+void RetailWorldUI::updateFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release)
 {
 #if !RTS_GENERALS
 	if (!TheInGameUI || !ThePlayerList)

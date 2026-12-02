@@ -430,6 +430,7 @@ void W3DInGameUI::reset()
 			releaseRetailOrderModel(model);
 	releaseRetailOrderModel(m_retailAttackModel);
 	m_retailAttackModelChecked = FALSE;
+	m_terrainResourceIndicator = {};
 	m_terrainResourceDecal.clear();
 	m_placementDecal.clear();
 	m_selectionDecals.clear();
@@ -445,6 +446,39 @@ void W3DInGameUI::reset()
 //-------------------------------------------------------------------------------------------------
 /** Draw member for the W3D implementation of the game user interface */
 //-------------------------------------------------------------------------------------------------
+void W3DInGameUI::prepareDraw()
+{
+	InGameUI::prepareDraw();
+	if (TheGlobalData->m_headless || !RetailFileLayers::enabled())
+		return;
+
+	createOrderModels();
+	m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
+		getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
+}
+
+void W3DInGameUI::finishDraw()
+{
+	InGameUI::finishDraw();
+	if (TheGlobalData->m_headless)
+		return;
+
+	updateMoveHints();
+	updateAttackHint();
+	updatePlaceAngle();
+	if (RetailFileLayers::enabled())
+	{
+		if (TheGameLogic->getDrawIconUI())
+			RetailWorldUI::updateSelection(m_selectionDecals);
+		else
+			m_selectionDecals.clear();
+		RetailWorldUI::updateFormationPreview(m_formationPreviewDecals, m_formationRelease);
+		W3DScriptedModelDraw::updatePlacementDecal(m_pendingPlaceType ? m_placeIcon[0] : nullptr, m_placementDecal);
+		updateTerrainResourceDecal(m_terrainResourceIndicator, m_terrainResourceDecal);
+		m_terrainResourceIndicator = {};
+	}
+}
+
 void W3DInGameUI::draw()
 {
 	TheDisplay->beginBatch();
@@ -471,19 +505,11 @@ void W3DInGameUI::draw()
 			// draw attack hints
 			drawAttackHints( view );
 
-			// draw placement angle selection if needed
-			drawPlaceAngle( view );
 			if (view == TheTacticalView && RetailFileLayers::enabled())
 			{
-				if (TheGameLogic->getDrawIconUI())
-					RetailWorldUI::drawSelection(*view, m_isDragSelecting ? &m_dragSelectRegion : nullptr, m_selectionDecals);
-				else
-					m_selectionDecals.clear();
-				RetailWorldUI::drawFormationPreview(m_formationPreviewDecals, m_formationRelease);
-				W3DScriptedModelDraw::updatePlacementDecal(m_pendingPlaceType ? m_placeIcon[0] : nullptr, m_placementDecal);
-				drawTerrainResourceIndicator(*view, m_pendingPlaceType,
-					getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr, m_terrainResourceLabel,
-					m_terrainResourceDecal);
+				if (TheGameLogic->getDrawIconUI() && m_isDragSelecting)
+					RetailWorldUI::drawDragSelection(*view, m_dragSelectRegion);
+				drawTerrainResourceIndicator(*view, m_terrainResourceIndicator, m_terrainResourceLabel);
 			}
 
 		}
@@ -539,26 +565,56 @@ void W3DInGameUI::drawSelectionRegion()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::drawMoveHints( View *view )
 {
+	if (!RetailFileLayers::enabled())
+		return;
+
+	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
+	{
+		const auto& hint = m_moveHint[i];
+		if (isMoveHintShown(i) && !m_moveHintRenderObj[i])
+			RetailWorldUI::drawOrder(*view, hint.pos, FALSE, TheGameClient->getFrame() - hint.frame);
+	}
+}
+
+Bool W3DInGameUI::isMoveHintShown( Int index ) const
+{
+	const auto& hint = m_moveHint[index];
+	return hint.frame != 0 && TheGameClient->getFrame() - hint.frame <= 40;
+}
+
+Bool W3DInGameUI::isAttackHintOnGround() const
+{
+	const auto& position = m_retailAttackPosition;
+	return TheGameClient->getFrame() - m_retailAttackFrame <= 32 &&
+		position.z <= TheTerrainLogic->getGroundHeight(position.x, position.y) + 2.0f;
+}
+
+void W3DInGameUI::createOrderModels()
+{
+	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
+		if (isMoveHintShown(i) && !m_moveHintRenderObj[i])
+			m_moveHintRenderObj[i] = createRetailOrderModel("MoveHint");
+
+	if (m_retailAttackActive && !m_retailAttackModelChecked && isAttackHintOnGround())
+	{
+		m_retailAttackModel = createRetailOrderModel("AttackHint");
+		m_retailAttackModelChecked = TRUE;
+	}
+}
+
+void W3DInGameUI::updateMoveHints()
+{
 	if (RetailFileLayers::enabled())
 	{
-		const UnsignedInt now = TheGameClient->getFrame();
 		for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
 		{
-			const auto& hint = m_moveHint[i];
-			const UnsignedInt age = now - hint.frame;
-			RenderObjClass*& model = m_moveHintRenderObj[i];
-			if (hint.frame == 0 || age > 40)
-			{
-				if (model)
-					model->Remove();
-				continue;
-			}
+			RenderObjClass* model = m_moveHintRenderObj[i];
 			if (!model)
-				model = createRetailOrderModel("MoveHint");
-			if (model)
-				showRetailOrderModel(*model, hint.pos);
+				continue;
+			if (isMoveHintShown(i))
+				showRetailOrderModel(*model, m_moveHint[i].pos);
 			else
-				RetailWorldUI::drawOrder(*view, hint.pos, FALSE, age);
+				model->Remove();
 		}
 		return;
 	}
@@ -688,32 +744,24 @@ void W3DInGameUI::drawAttackHints( View *view )
 	if (!RetailFileLayers::enabled() || !m_retailAttackActive)
 		return;
 	const UnsignedInt age = TheGameClient->getFrame() - m_retailAttackFrame;
-	const auto& position = m_retailAttackPosition;
-	const Bool ground = age <= 32 &&
-		position.z <= TheTerrainLogic->getGroundHeight(position.x, position.y) + 2.0f;
-	if (ground)
-	{
-		if (!m_retailAttackModelChecked)
-		{
-			m_retailAttackModel = createRetailOrderModel("AttackHint");
-			m_retailAttackModelChecked = TRUE;
-		}
-		if (m_retailAttackModel)
-		{
-			showRetailOrderModel(*m_retailAttackModel, position);
-			return;
-		}
-	}
-	if (m_retailAttackModel)
-		m_retailAttackModel->Remove();
-	if (age <= 32)
+	if (age <= 32 && !(m_retailAttackModel && isAttackHintOnGround()))
 		RetailWorldUI::drawOrder(*view, m_retailAttackPosition, TRUE, age);
+}
+
+void W3DInGameUI::updateAttackHint()
+{
+	if (!RetailFileLayers::enabled() || !m_retailAttackActive || !m_retailAttackModel)
+		return;
+	if (isAttackHintOnGround())
+		showRetailOrderModel(*m_retailAttackModel, m_retailAttackPosition);
+	else
+		m_retailAttackModel->Remove();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Draw the angle selection for placing building if needed */
 //-------------------------------------------------------------------------------------------------
-void W3DInGameUI::drawPlaceAngle( View *view )
+void W3DInGameUI::updatePlaceAngle()
 {
 //	Coord2D v, p, o;
 	//Real size = 15.0f;

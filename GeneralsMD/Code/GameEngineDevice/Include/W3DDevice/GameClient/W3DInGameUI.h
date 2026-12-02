@@ -69,7 +69,9 @@ public:
 	virtual void reset() override;		///< Reset
 	//-----------------------------------------------------------------------------------------------
 
+	void prepareDraw() override;
 	virtual void draw() override; ///< Render the in-game user interface
+	void finishDraw() override;
 
 protected:
 
@@ -84,13 +86,19 @@ protected:
 	virtual void drawSelectionRegion();			///< draw the selection region on screen
 	virtual void drawMoveHints( View *view );			///< draw move hint visual feedback
 	virtual void drawAttackHints( View *view );		///< draw attack hint visual feedback
-	virtual void drawPlaceAngle( View *view ); 		///< draw place building angle if needed
+	void createOrderModels();
+	void updateMoveHints();
+	void updateAttackHint();
+	void updatePlaceAngle();
+	Bool isMoveHintShown( Int index ) const;
+	Bool isAttackHintOnGround() const;
 
 	RenderObjClass *m_moveHintRenderObj[ MAX_MOVE_HINTS ];
 	HAnimClass		 *m_moveHintAnim[ MAX_MOVE_HINTS ];
 	RenderObjClass *m_buildingPlacementAnchor;
 	RenderObjClass *m_buildingPlacementArrow;
 	DisplayString *m_terrainResourceLabel = nullptr;
+	TerrainResourceIndicator m_terrainResourceIndicator;
 	WorldGroundDecal m_terrainResourceDecal;
 	WorldGroundDecal m_placementDecal;
 	std::map<DrawableID, WorldGroundDecal> m_selectionDecals;

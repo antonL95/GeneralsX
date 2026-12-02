@@ -114,13 +114,13 @@ const RadiusDecalTemplate* RadiusDecalTemplate::findNamedCursor(Int cursorType)
 		? &cursors[index].decal : nullptr;
 }
 
-void drawTerrainResourceIndicator(View& view, const ThingTemplate* placement, const Drawable* selected,
-	DisplayString*& label, WorldGroundDecal& decal)
+TerrainResourceIndicator findTerrainResourceIndicator(View& view, const ThingTemplate* placement, const Drawable* selected)
 {
+	TerrainResourceIndicator indicator;
 	const Player* player = ThePlayerList->getLocalPlayer();
 	const Object* object = nullptr;
 	const ThingTemplate* type = placement;
-	Coord3D position;
+	Coord3D& position = indicator.position;
 	if (placement)
 	{
 		ICoord2D cursor = TheMouse->getMouseStatus()->pos;
@@ -130,48 +130,61 @@ void drawTerrainResourceIndicator(View& view, const ThingTemplate* placement, co
 			TheInGameUI->getPlacementPoints(&cursor, &end);
 		}
 		if (!view.screenToTerrain(&cursor, &position))
-		{
-			decal.clear();
-			return;
-		}
+			return indicator;
 	}
 	else
 	{
 		object = selected ? selected->getObject() : nullptr;
 		if (!object || object->getControllingPlayer() != player || !object->isLogicallyVisible())
-		{
-			decal.clear();
-			return;
-		}
+			return indicator;
 		type = object->getTemplate();
 		position = *object->getPosition();
 	}
 
-	Real radius, efficiency;
-	if (!player || !TerrainResourceBehavior::getDisplayInfo(*type, position, *player, object, radius, efficiency))
-	{
-		decal.clear();
-		return;
-	}
+	if (!player || !TerrainResourceBehavior::getDisplayInfo(*type, position, *player, object, indicator.radius,
+		indicator.efficiency))
+		return indicator;
 
-	if (object)
+	indicator.active = TRUE;
+	indicator.placement = object == nullptr;
+	indicator.object = object ? object->getID() : INVALID_ID;
+	return indicator;
+}
+
+void updateTerrainResourceDecal(const TerrainResourceIndicator& indicator, WorldGroundDecal& decal)
+{
+	if (!indicator.active || !indicator.placement)
 	{
 		decal.clear();
-		if (object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
-			RetailWorldUI::drawTerrainClaims(view, *player, object, radius);
-		else
-			RetailWorldUI::drawTerrainClaims(view, *player);
 		return;
 	}
 
 	AsciiString texture = TheInGameUI->getTerrainClaimDecal(TRUE);
 	if (const Image* image = TheMappedImageCollection ? TheMappedImageCollection->findImageByName(texture) : nullptr)
 		texture = image->getFilename();
-	decal.set(texture, position, radius * 2.0f, radius * 2.0f, 108);
+	decal.set(texture, indicator.position, indicator.radius * 2.0f, indicator.radius * 2.0f, 108);
+}
+
+void drawTerrainResourceIndicator(View& view, const TerrainResourceIndicator& indicator, DisplayString*& label)
+{
+	const Player* player = ThePlayerList->getLocalPlayer();
+	if (!indicator.active || !player)
+		return;
+
+	if (!indicator.placement)
+	{
+		const Object* object = TheGameLogic->findObjectByID(indicator.object);
+		if (object && object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			RetailWorldUI::drawTerrainClaims(view, *player, object, indicator.radius);
+		else
+			RetailWorldUI::drawTerrainClaims(view, *player);
+		return;
+	}
+
 	RetailWorldUI::drawTerrainClaims(view, *player);
 
 	ICoord2D center;
-	if (!view.worldToScreen(&position, &center))
+	if (!view.worldToScreen(&indicator.position, &center))
 		return;
 
 	if (!label)
@@ -182,7 +195,7 @@ void drawTerrainResourceIndicator(View& view, const ThingTemplate* placement, co
 	label->setFont(TheFontLibrary->getFont("Albertus MT", std::max(9u, TheDisplay->getHeight() / 60), FALSE));
 #endif
 	UnicodeString text;
-	text.format(L"%.0f%%", std::max(0.0f, efficiency * 100.0f));
+	text.format(L"%.0f%%", std::max(0.0f, indicator.efficiency * 100.0f));
 	if (label->getText().compare(text) != 0)
 		label->setText(text);
 	Int width, height;

@@ -62,8 +62,19 @@ private:
 	Bool m_additive = FALSE;
 };
 
-void drawTerrainResourceIndicator(View& view, const ThingTemplate* placement, const Drawable* selected,
-	DisplayString*& label, WorldGroundDecal& decal);
+struct TerrainResourceIndicator
+{
+	Bool active = FALSE;
+	Bool placement = FALSE;
+	ObjectID object = INVALID_ID;
+	Coord3D position;
+	Real radius = 0.0f;
+	Real efficiency = 0.0f;
+};
+
+TerrainResourceIndicator findTerrainResourceIndicator(View& view, const ThingTemplate* placement, const Drawable* selected);
+void drawTerrainResourceIndicator(View& view, const TerrainResourceIndicator& indicator, DisplayString*& label);
+void updateTerrainResourceDecal(const TerrainResourceIndicator& indicator, WorldGroundDecal& decal);
 
 // ------------------------------------------------------------------------------------------------
 class RadiusDecal
