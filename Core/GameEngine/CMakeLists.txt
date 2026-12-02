@@ -447,7 +447,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/FloatUpdate.h
 #    Include/GameLogic/Module/FXListDie.h
 #    Include/GameLogic/Module/GarrisonContain.h
-#    Include/GameLogic/Module/GenerateMinefieldBehavior.h
 #    Include/GameLogic/Module/GrantScienceUpgrade.h
 #    Include/GameLogic/Module/GrantStealthBehavior.h
 #    Include/GameLogic/Module/GrantUpgradeCreate.h
@@ -472,7 +471,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/LockWeaponCreate.h
 #    Include/GameLogic/Module/LocomotorSetUpgrade.h
 #    Include/GameLogic/Module/MaxHealthUpgrade.h
-#    Include/GameLogic/Module/MinefieldBehavior.h
 #    Include/GameLogic/Module/MissileLauncherBuildingUpdate.h
 #    Include/GameLogic/Module/MobMemberSlavedUpdate.h
 #    Include/GameLogic/Module/MobNexusContain.h
@@ -1088,11 +1086,9 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
-#    Source/GameLogic/Object/Behavior/GenerateMinefieldBehavior.cpp
 #    Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp
 #    Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
 #    Source/GameLogic/Object/Behavior/JetSlowDeathBehavior.cpp
-#    Source/GameLogic/Object/Behavior/MinefieldBehavior.cpp
 #    Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp
 #    Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp

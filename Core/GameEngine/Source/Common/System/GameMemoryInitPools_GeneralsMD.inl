@@ -143,7 +143,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "HeightDieUpdate", 32, 32 },
 	{ "FireWeaponWhenDamagedBehavior", 32, 32 },
 	{ "FireWeaponWhenDeadBehavior", 128, 64 },
-	{ "GenerateMinefieldBehavior", 32, 32 },
 	{ "HelicopterSlowDeathBehavior", 64, 32 },
 #ifdef ALLOW_SURRENDER
 	{ "PrisonVisual", 32, 32 },
@@ -195,7 +194,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "CashBountyPower", 32, 32 },
 	{ "CleanupAreaPower", 32, 32 },
 	{ "ObjectCreationUpgrade", 196, 32 },
-	{ "MinefieldBehavior", 256, 32 },
 	{ "JetSlowDeathBehavior", 64, 32 },
 	{ "BattleBusSlowDeathBehavior", 64, 32 },
 	{ "RebuildHoleBehavior", 64, 32 },
