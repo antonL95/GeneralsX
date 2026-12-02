@@ -2029,6 +2029,96 @@ void InGameUI::preDraw()
 
 }
 
+void InGameUI::updateSuperweaponEva()
+{
+	if (TheGameLogic->getFrame() == 0)
+		return;
+
+	for (Int i = 0; i < MAX_PLAYER_COUNT; ++i)
+	{
+		for (SuperweaponMap::iterator mapIt = m_superweapons[i].begin(); mapIt != m_superweapons[i].end(); ++mapIt)
+		{
+			for (SuperweaponList::iterator listIt = mapIt->second.begin(); listIt != mapIt->second.end(); ++listIt)
+			{
+				SuperweaponInfo *info = *listIt;
+				if (!info || info->m_hiddenByScript || info->m_hiddenByScience)
+					continue;
+
+				Object *owningObject = TheGameLogic->findObjectByID(info->m_id);
+				if (!owningObject || owningObject->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+					continue;
+
+				SpecialPowerModuleInterface *module = owningObject->getSpecialPowerModule(info->getSpecialPowerTemplate());
+				if (!module)
+					continue;
+
+				const Bool isReady = module->isReady();
+				if ( isReady && !info->m_evaReadyPlayed )
+				{
+					SpecialPowerType type = module->getSpecialPowerTemplate()->getSpecialPowerType();
+
+					Player *localPlayer = ThePlayerList->getLocalPlayer();
+
+					if( type == SPECIAL_PARTICLE_UPLINK_CANNON || type == SUPW_SPECIAL_PARTICLE_UPLINK_CANNON || type == LAZR_SPECIAL_PARTICLE_UPLINK_CANNON )
+					{
+						if ( localPlayer == owningObject->getControllingPlayer() )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Own_ParticleCannon);
+						}
+						else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_ParticleCannon);
+						}
+						else
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_ParticleCannon);
+						}
+					}
+					else if( type == SPECIAL_NEUTRON_MISSILE || type == NUKE_SPECIAL_NEUTRON_MISSILE || type == SUPW_SPECIAL_NEUTRON_MISSILE )
+					{
+						if ( localPlayer == owningObject->getControllingPlayer() )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Own_Nuke);
+						}
+						else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_Nuke);
+						}
+						else
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_Nuke);
+						}
+					}
+					else if (type == SPECIAL_SCUD_STORM)
+					{
+						if ( localPlayer == owningObject->getControllingPlayer() )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Own_ScudStorm);
+						}
+						else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_ScudStorm);
+						}
+						else
+						{
+							TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_ScudStorm);
+						}
+					}
+					info->m_evaReadyPlayed = true;
+				}
+				else
+				{
+					if ( !isReady )
+						info->m_evaReadyPlayed = false;
+				}
+
+				if (info->getSpecialPowerTemplate()->isSharedNSync())
+					break;
+			}
+		}
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Update the in game user interface */
 //-------------------------------------------------------------------------------------------------
@@ -2037,6 +2127,8 @@ void InGameUI::update()
 {
 	//USE_PERF_TIMER(InGameUI_update)
 	Int i;
+
+	updateSuperweaponEva();
 
 	/// @todo make sure this code gets called even when the UI is not being drawn
 	if ( m_videoStream && m_videoBuffer )
@@ -4073,9 +4165,6 @@ void InGameUI::postDraw()
 	}
 
 	// draw superweapon timers
-  // Also responsible for Eva saying "Superweapon is ready for launch"
-  //  IMPORTANT: Don't bail out of this block early just because you don't
-  //  want to display the timers -- Eva still needs to be checked
 	if (TheGameLogic->getFrame() > 0 )
 	{
 //	Int superweaponCount = 0;
@@ -4137,72 +4226,6 @@ void InGameUI::postDraw()
  								else
  									readySecs = (module->getReadyFrame() - TheGameLogic->getFrame()) / static_cast<float>(LOGICFRAMES_PER_SECOND);
 								// Yes, integer math.  We can't have float imprecision display 4:01 on a disabled superweapon.
-
-                // Only if we actually changed the ready status do we want to play an Eva event.
-                if ( isReady && !info->m_evaReadyPlayed )
-                {
-                  if ( TheGameLogic->getFrame() > 0 )
-                  {
-                    SpecialPowerType type = module->getSpecialPowerTemplate()->getSpecialPowerType();
-
-                    Player *localPlayer = ThePlayerList->getLocalPlayer();
-
-                    if( type == SPECIAL_PARTICLE_UPLINK_CANNON || type == SUPW_SPECIAL_PARTICLE_UPLINK_CANNON || type == LAZR_SPECIAL_PARTICLE_UPLINK_CANNON )
-                    {
-                      if ( localPlayer == owningObject->getControllingPlayer() )
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Own_ParticleCannon);
-                      }
-                      else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
-                      {
-                        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_ParticleCannon);
-                      }
-                      else
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_ParticleCannon);
-                      }
-                    }
-                    else if( type == SPECIAL_NEUTRON_MISSILE || type == NUKE_SPECIAL_NEUTRON_MISSILE || type == SUPW_SPECIAL_NEUTRON_MISSILE )
-                    {
-                      if ( localPlayer == owningObject->getControllingPlayer() )
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Own_Nuke);
-                      }
-                      else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
-                      {
-                        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_Nuke);
-                      }
-                      else
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_Nuke);
-                      }
-                    }
-                    else if (type == SPECIAL_SCUD_STORM)
-                    {
-                      if ( localPlayer == owningObject->getControllingPlayer() )
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Own_ScudStorm);
-                      }
-                      else if ( localPlayer->getRelationship(owningObject->getTeam()) != ENEMIES )
-                      {
-                        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Ally_ScudStorm);
-                      }
-                      else
-                      {
-                        TheEva->setShouldPlay(EVA_SuperweaponReady_Enemy_ScudStorm);
-                      }
-                    }
-                  }
-                  info->m_evaReadyPlayed = true;
-                }
-                else
-                {
-                  if ( !isReady )
-                    info->m_evaReadyPlayed = false; // Reset Eva for next time
-                }
 
                 // draw the text
                 if ( !m_superweaponHiddenByScript && !marginExceeded )

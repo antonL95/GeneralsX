@@ -81,6 +81,7 @@ protected:
 
 	void drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int height, Int index );
 	void drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int height, Int index );
+	void logNewRetailAlerts() const;
 	Bool drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, const RadarEvent &event);
 	void drawRetailPing(Int pixelX, Int pixelY, Int width, Int height, const Coord3D& position,
 		const char* name, UnsignedInt elapsed, UnsignedInt duration);

@@ -290,6 +290,9 @@ void Radar::update()
 				thisFrame > m_event[ i ].dieFrame )
 			m_event[ i ].active = FALSE;
 
+		if( m_event[ i ].active == TRUE && m_event[ i ].type != RADAR_EVENT_FAKE && rts::localPlayerHasRadar() )
+			m_event[ i ].soundPlayed = TRUE;
+
 	}
 
 	// see if we should refresh the terrain

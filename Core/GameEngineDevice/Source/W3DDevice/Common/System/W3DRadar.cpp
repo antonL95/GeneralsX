@@ -609,16 +609,7 @@ void W3DRadar::drawEvents( Int pixelX, Int pixelY, Int width, Int height )
 		if( m_event[ i ].active == TRUE && m_event[ i ].type != RADAR_EVENT_FAKE )
 		{
 
-			// if we haven't played the sound for this event, do it now that we can see it
-			if( !RetailFileLayers::enabled() && m_event[ i ].soundPlayed == FALSE && m_event[i].type != RADAR_EVENT_BEACON_PULSE )
-			{
-				static AudioEventRTS eventSound("RadarEvent");
-				TheAudio->addAudioEvent( &eventSound );
-
-			}
-
 			const Bool retailDraw = drawRetailAlert(pixelX, pixelY, width, height, m_event[i]);
-			m_event[i].soundPlayed = TRUE;
 			if (retailDraw)
 				continue;
 			if (m_event[i].type == RADAR_EVENT_BEACON_PULSE)
@@ -633,6 +624,39 @@ void W3DRadar::drawEvents( Int pixelX, Int pixelY, Int width, Int height )
 }
 
 
+static const char *retailAlertExport(RadarEventType type)
+{
+	switch (type)
+	{
+		case RADAR_EVENT_UNDER_ATTACK: return "PingAttack";
+		case RADAR_EVENT_RETAIL_INFORMATION: return "PingInformation";
+		case RADAR_EVENT_BEACON_PULSE: return "PingBeacon";
+		case RADAR_EVENT_UPGRADE: return "PingUpgrade";
+		case RADAR_EVENT_CONSTRUCTION: return "PingGeneric";
+		default: return nullptr;
+	}
+}
+
+void W3DRadar::logNewRetailAlerts() const
+{
+	static const Bool enabled = std::getenv("GENERALSX_RETAIL_RADAR_LOG") != nullptr;
+	if (!enabled || !RetailFileLayers::enabled() || !rts::localPlayerHasRadar())
+		return;
+
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (Int i = 0; i < MAX_RADAR_EVENTS; i++)
+	{
+		const RadarEvent &event = m_event[i];
+		const char *name = retailAlertExport(event.type);
+		if (!event.active || event.soundPlayed || !name || now < event.createFrame || now >= event.dieFrame)
+			continue;
+		std::fprintf(stderr, "RADAR ping frame=%u created=%u type=%d export=%s world=%.1f,%.1f lifetime=%u layer=event\n",
+			now, event.createFrame, static_cast<Int>(event.type), name, event.worldLoc.x, event.worldLoc.y,
+			event.dieFrame - event.createFrame);
+		std::fflush(stderr);
+	}
+}
+
 Bool W3DRadar::drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, const RadarEvent &event)
 {
 	if (!RetailFileLayers::enabled())
@@ -642,26 +666,12 @@ Bool W3DRadar::drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, co
 	if (now < event.createFrame || now >= event.dieFrame)
 		return TRUE;
 
-	const char *name;
-	switch (event.type)
-	{
-		case RADAR_EVENT_UNDER_ATTACK: name = "PingAttack"; break;
-		case RADAR_EVENT_RETAIL_INFORMATION: name = "PingInformation"; break;
-		case RADAR_EVENT_BEACON_PULSE: name = "PingBeacon"; break;
-		case RADAR_EVENT_UPGRADE: name = "PingUpgrade"; break;
-		case RADAR_EVENT_CONSTRUCTION: name = "PingGeneric"; break;
-		default: return TRUE;
-	}
+	const char *name = retailAlertExport(event.type);
+	if (!name)
+		return TRUE;
 
 	drawRetailPing(pixelX, pixelY, width, height, event.worldLoc, name, now - event.createFrame,
 		event.dieFrame - event.createFrame);
-	if (!event.soundPlayed && std::getenv("GENERALSX_RETAIL_RADAR_LOG"))
-	{
-		std::fprintf(stderr, "RADAR ping frame=%u created=%u type=%d export=%s world=%.1f,%.1f lifetime=%u layer=event\n",
-			now, event.createFrame, static_cast<Int>(event.type), name, event.worldLoc.x, event.worldLoc.y,
-			event.dieFrame - event.createFrame);
-		std::fflush(stderr);
-	}
 	return TRUE;
 }
 
@@ -1205,7 +1215,7 @@ void W3DRadar::reset()
 void W3DRadar::update()
 {
 
-	// extend base class
+	logNewRetailAlerts();
 	Radar::update();
 
 }

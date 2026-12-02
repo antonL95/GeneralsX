@@ -621,6 +621,7 @@ private:
 	virtual Object *findIdleWorker( Object *obj);
 	virtual void showIdleWorkerLayout();
 	virtual void hideIdleWorkerLayout();
+	void updateSuperweaponEva();
 	virtual void updateIdleWorker();
 	virtual void resetIdleWorker();
 
