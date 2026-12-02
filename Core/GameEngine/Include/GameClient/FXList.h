@@ -46,6 +46,7 @@ class INI;
 class Object;
 class Matrix3D;
 class Drawable;
+struct FXPlayback;
 
 //-------------------------------------------------------------------------------------------------
 /**
@@ -91,6 +92,9 @@ public:
 	virtual void preload( PreloadSink& sink ) const;
 	virtual Bool refreshObj(const Object*) const { return FALSE; }
 	virtual const SoundFXNugget* asSoundNugget() const { return nullptr; }
+	virtual Bool canRecord() const { return FALSE; }
+	virtual Bool acceptsObjects(const Object*, const Object*, Bool) const { return TRUE; }
+	virtual void playRecorded(const FXPlayback& record) const;
 
 	/**
 		the object-based version... by default, just call the location-based implementation.
@@ -149,6 +153,7 @@ public:
 	{
 		m_nuggets.push_back(fxn);
 		m_hasBoneParticles |= createsBoneParticles;
+		m_canRecord = m_canRecord && fxn->canRecord() && m_nuggets.size() <= MAX_RECORDED_NUGGETS;
 	}
 
 	Bool hasBoneParticles() const { return m_hasBoneParticles; }
@@ -172,6 +177,12 @@ public:
 		}
 
 	}
+
+	Bool canRecord() const;
+	Bool recordObj(FXPlayback& record, const Object* primary, const Object* secondary) const;
+	Bool recordPos(FXPlayback& record, const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
+		const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const;
+	void playRecorded(const FXPlayback& record) const;
 
 	static void doFXFromDrawable(const FXList* fx, const Drawable& drawable);
 	void refreshBuffs(const Object* primary) const { doFXObj(primary, nullptr, TRUE); }
@@ -197,13 +208,18 @@ protected:
 private:
 	static void parseCullingInfo(INI* ini, void* instance, void*, const void*);
 	Bool allowRetailPlayback() const;
+	Bool isHiddenAt(const Coord3D* position) const;
+	Bool isObjectHidden(const Object* primary) const;
+	void recordNuggets(FXPlayback& record, const Object* source, const Object* target) const;
 	void resetCulling();
 
 	typedef std::list< FXNugget* > FXNuggetList;
+	static constexpr size_t MAX_RECORDED_NUGGETS = 64;
 
 	FXNuggetList m_nuggets;
 	Bool m_playEvenIfShrouded = FALSE;
 	Bool m_hasBoneParticles = FALSE;
+	Bool m_canRecord = TRUE;
 	UnsignedInt m_cullingFrames = 0;
 	Int m_startCullingAbove = 0;
 	mutable std::deque<UnsignedInt> m_recentPlays;

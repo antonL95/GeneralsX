@@ -792,8 +792,11 @@ public:
 	const Coord3D *getDriftVelocity() { return &m_driftVelocity; }	///< get the drift velocity of the system
 
 	void attachToDrawable( const Drawable *draw );							///< attach this particle system to a Drawable
+	void attachToObject(ObjectID id);
 	void attachToObject( const Object *obj );									///< attach this particle system to an Object
+	void attachToObjectBone(ObjectID id, const AsciiString& bone);
 	void attachToObjectBone(const Object* object, const AsciiString& bone);
+	void attachToDrawable(DrawableID id);
 	void setRetailTargetMatrix(const Matrix3D* matrix) { setLocalTransform(matrix); m_retailHasTargetMatrix = TRUE; }
 	const Matrix3D* getRetailTargetMatrix() const { return m_retailHasTargetMatrix ? &m_localTransform : nullptr; }
 	const Matrix3D* getNonIdentityLocalTransform() const { return m_isLocalIdentity ? nullptr : &m_localTransform; }

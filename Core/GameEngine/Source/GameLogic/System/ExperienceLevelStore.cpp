@@ -257,7 +257,7 @@ void apply(Object* obj, const Level& level, bool feedback)
 			const char* fx = level.levelUpFx.str();
 			if (strncmp(fx, "FX:", 3) == 0)
 				fx += 3;
-			FXList::doFXObj(TheFXListStore->findFXList(fx), obj);
+			TheGameLogic->playFXObj(TheFXListStore->findFXList(fx), obj);
 		}
 		if (TheObjectCreationListStore && level.levelUpOcl.isNotEmpty())
 			ObjectCreationList::create(TheObjectCreationListStore->findObjectCreationList(level.levelUpOcl.str()), obj, nullptr);
@@ -950,7 +950,7 @@ void LevelGrantSpecialPower::triggerAbilityEffect()
 		for (const AsciiString& effect : data->m_effects)
 		{
 			const char* name = effect.str();
-			FXList::doFXObj(TheFXListStore->findFXList(strncmp(name, "FX:", 3) == 0 ? name + 3 : name), recipient);
+			TheGameLogic->playFXObj(TheFXListStore->findFXList(strncmp(name, "FX:", 3) == 0 ? name + 3 : name), recipient);
 		}
 	}
 }

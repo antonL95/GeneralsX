@@ -1,24 +1,37 @@
 #pragma once
 
+#include <optional>
+#include <variant>
 #include <vector>
 
 #include "Common/AudioEventRTS.h"
+#include "GameClient/FXPlayback.h"
 
-struct LogicEvent
+class Drawable;
+class ParticleSystemTemplate;
+
+struct ParticleSpawn
 {
-	enum class Kind
-	{
-		Sound
-	};
+	explicit ParticleSpawn(const ParticleSystemTemplate* system) : particleTemplate(system) {}
 
-	Kind kind;
-	AudioEventRTS sound;
+	ParticleSpawn& at(const Coord3D& where);
+	ParticleSpawn& attachTo(const Object& object);
+	ParticleSpawn& attachTo(const Drawable& drawable);
+	ParticleSpawn& withLifetime(Real low, Real high);
+
+	const ParticleSystemTemplate* particleTemplate;
+	std::optional<Coord3D> position;
+	std::optional<RealRange> lifetime;
+	ObjectID objectID = INVALID_ID;
+	DrawableID drawableID = INVALID_DRAWABLE_ID;
 };
+
+using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn>;
 
 class LogicEventBuffer
 {
 public:
-	void appendSound(const AudioEventRTS& sound);
+	void append(const LogicEvent& event) { m_events.push_back(event); }
 	void clear() { m_events.clear(); }
 	Bool empty() const { return m_events.empty(); }
 	Bool isDraining() const { return m_draining; }
@@ -32,5 +45,8 @@ private:
 
 namespace LogicEventPlayer
 {
+void play(const AudioEventRTS& sound);
+void play(const FXPlayback& fx);
+void play(const ParticleSpawn& spawn);
 void play(const LogicEvent& event);
 }

@@ -1,14 +1,36 @@
 #include "PreRTS.h"
 
 #include "Common/GameAudio.h"
+#include "GameClient/FXList.h"
+#include "GameClient/ParticleSys.h"
 #include "GameLogic/LogicEvents.h"
+
+void LogicEventPlayer::play(const AudioEventRTS& sound)
+{
+	TheAudio->addAudioEvent(&sound);
+}
+
+void LogicEventPlayer::play(const FXPlayback& fx)
+{
+	fx.list->playRecorded(fx);
+}
+
+void LogicEventPlayer::play(const ParticleSpawn& spawn)
+{
+	ParticleSystem* system = TheParticleSystemManager->createParticleSystem(spawn.particleTemplate);
+	if (!system)
+		return;
+	if (spawn.position)
+		system->setPosition(&*spawn.position);
+	if (spawn.objectID != INVALID_ID)
+		system->attachToObject(spawn.objectID);
+	if (spawn.drawableID != INVALID_DRAWABLE_ID)
+		system->attachToDrawable(spawn.drawableID);
+	if (spawn.lifetime)
+		system->setLifetimeRange(spawn.lifetime->lo, spawn.lifetime->hi);
+}
 
 void LogicEventPlayer::play(const LogicEvent& event)
 {
-	switch (event.kind)
-	{
-		case LogicEvent::Kind::Sound:
-			TheAudio->addAudioEvent(&event.sound);
-			break;
-	}
+	std::visit([](const auto& record) { play(record); }, event);
 }

@@ -581,6 +581,8 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 													SaveFileType saveType, SnapshotType which )
 {
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
 	RetailTestSwitches::removeSpellBook();
 
 	// if there is no filename, this is a new file being created, find an appropriate filename

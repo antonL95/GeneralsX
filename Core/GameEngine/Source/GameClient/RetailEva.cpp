@@ -794,6 +794,8 @@ void xfer(Xfer* xfer, Bool present)
 void queue(const Player *recipient, const AsciiString &name, const Coord3D *position, Ping ping,
 	const Coord3D *radarPosition)
 {
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
 	if (!RetailFileLayers::enabled() || !recipient || !ThePlayerList || recipient != rts::getObservedOrLocalPlayer_Safe() || !TheGameLogic)
 		return;
 	const auto key = eventKey(name);

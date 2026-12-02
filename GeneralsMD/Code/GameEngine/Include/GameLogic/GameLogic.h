@@ -64,6 +64,8 @@ class CommandList;
 class GameMessage;
 class LoadScreen;
 class LogicEventBuffer;
+class FXList;
+struct ParticleSpawn;
 class AudioEventRTS;
 class WindowLayout;
 class TerrainLogic;
@@ -111,6 +113,10 @@ public:
 	void preUpdate();
 
 	void playSound(const AudioEventRTS& sound);
+	void playFXObj(const FXList* fx, const Object* primary, const Object* secondary = nullptr);
+	void playFXPos(const FXList* fx, const Coord3D* primary, const Matrix3D* primaryMtx = nullptr, Real primarySpeed = 0.0f,
+		const Coord3D* secondary = nullptr, Real overrideRadius = 0.0f, const Object* source = nullptr, const Object* target = nullptr);
+	void playParticles(const ParticleSpawn& spawn);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)
@@ -405,6 +411,8 @@ private:
 	UnsignedInt m_frame;																		///< Simulation frame number
 	Int m_retailWeather = WEATHER_NONE;
 	UnsignedInt m_retailWeatherEndFrame = 0;
+	Bool buffersClientEvents() const;
+
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;
 	struct WeatherModifier

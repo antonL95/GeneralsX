@@ -1666,15 +1666,16 @@ void ParticleSystem::rotateLocalTransformZ( Real z )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystem::attachToDrawable( const Drawable *draw )
 {
-	if (draw)
+	attachToDrawable(draw ? draw->getID() : INVALID_DRAWABLE_ID);
+}
+
+void ParticleSystem::attachToDrawable(DrawableID id)
+{
+	m_attachedToDrawableID = id;
+	if (id != INVALID_DRAWABLE_ID)
 	{
 		DEBUG_ASSERTCRASH( m_attachedToObjectID == INVALID_ID, ( "ParticleSystem is already attached to an Object" ) );
-		m_attachedToDrawableID = draw->getID();
 		m_attachedToObjectID = INVALID_ID;
-	}
-	else
-	{
-		m_attachedToDrawableID = INVALID_DRAWABLE_ID;
 	}
 }
 
@@ -1683,22 +1684,28 @@ void ParticleSystem::attachToDrawable( const Drawable *draw )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystem::attachToObject( const Object *obj )
 {
+	attachToObject(obj ? obj->getID() : INVALID_ID);
+}
+
+void ParticleSystem::attachToObject(ObjectID id)
+{
 	m_retailAttachmentBone.clear();
-	if (obj)
+	m_attachedToObjectID = id;
+	if (id != INVALID_ID)
 	{
 		DEBUG_ASSERTCRASH( m_attachedToDrawableID == INVALID_ID, ( "ParticleSystem is already attached to a Drawable" ) );
-		m_attachedToObjectID = obj->getID();
 		m_attachedToDrawableID = INVALID_DRAWABLE_ID;
-	}
-	else
-	{
-		m_attachedToObjectID = INVALID_ID;
 	}
 }
 
 void ParticleSystem::attachToObjectBone(const Object* object, const AsciiString& bone)
 {
-	attachToObject(object);
+	attachToObjectBone(object ? object->getID() : INVALID_ID, bone);
+}
+
+void ParticleSystem::attachToObjectBone(ObjectID id, const AsciiString& bone)
+{
+	attachToObject(id);
 	m_retailAttachmentBone = bone;
 }
 
@@ -3579,6 +3586,8 @@ void ParticleSystemManager::init()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::reset()
 {
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
 	m_terrainFireSystems.fill(INVALID_PARTICLE_SYSTEM_ID);
 	while (!m_allParticleSystemList.empty())
 	{
@@ -3772,8 +3781,15 @@ void ParticleSystemManager::setOnScreenParticleCount(int count)
 // ------------------------------------------------------------------------------------------------
 /** Given a file containing particle system properties, create a new instance of it */
 // ------------------------------------------------------------------------------------------------
+static void playPendingLogicEvents()
+{
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
+}
+
 ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSystemTemplate *sysTemplate, Bool createSlaves )
 {
+	playPendingLogicEvents();
 	const ScopedVisualRandom random(RetailFileLayers::enabled());
 	// sanity
 	if (sysTemplate == nullptr)
@@ -3814,6 +3830,7 @@ ParticleSystemID ParticleSystemManager::createAttachedParticleSystemID(
 // ------------------------------------------------------------------------------------------------
 ParticleSystem *ParticleSystemManager::findParticleSystem( ParticleSystemID id )
 {
+	playPendingLogicEvents();
 	if (id == INVALID_PARTICLE_SYSTEM_ID)
 		return nullptr;
 
@@ -3942,6 +3959,8 @@ void ParticleSystemManager::destroyAttachedSystems( Object *obj )
 	// sanity
 	if( obj == nullptr )
 		return;
+
+	playPendingLogicEvents();
 
 	// iterate through all systems
 	for( ParticleSystemListIt it = m_allParticleSystemList.begin();

@@ -1,10 +1,31 @@
 #include "PreRTS.h"
 
+#include "GameClient/Drawable.h"
 #include "GameLogic/LogicEvents.h"
+#include "GameLogic/Object.h"
 
-void LogicEventBuffer::appendSound(const AudioEventRTS& sound)
+ParticleSpawn& ParticleSpawn::at(const Coord3D& where)
 {
-	m_events.push_back(LogicEvent{LogicEvent::Kind::Sound, sound});
+	position = where;
+	return *this;
+}
+
+ParticleSpawn& ParticleSpawn::attachTo(const Object& object)
+{
+	objectID = object.getID();
+	return *this;
+}
+
+ParticleSpawn& ParticleSpawn::attachTo(const Drawable& drawable)
+{
+	drawableID = drawable.getID();
+	return *this;
+}
+
+ParticleSpawn& ParticleSpawn::withLifetime(Real low, Real high)
+{
+	lifetime = RealRange{low, high};
+	return *this;
 }
 
 void LogicEventBuffer::drain()

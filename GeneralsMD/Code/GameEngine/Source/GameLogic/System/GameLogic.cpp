@@ -120,6 +120,7 @@
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
+#include "GameClient/FXList.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
@@ -4392,6 +4393,7 @@ void GameLogic::update()
 	if (m_weatherModifier.endFrame && m_frame >= m_weatherModifier.endFrame)
 		clearRetailWeatherModifier();
 	RetailTestSwitches::frameStart( m_frame );
+	drainClientEvents();
 	RetailTestCommands::runFrame( m_frame );
 	if (getGameMode() == GAME_SKIRMISH)
 		RetailRingDrop::update(m_frame);
@@ -4588,10 +4590,52 @@ void GameLogic::update()
 // ------------------------------------------------------------------------------------------------
 void GameLogic::playSound(const AudioEventRTS& sound)
 {
-	if (m_isInUpdate && !m_clientEvents->isDraining())
-		m_clientEvents->appendSound(sound);
+	if (buffersClientEvents())
+		m_clientEvents->append(sound);
 	else
-		TheAudio->addAudioEvent(&sound);
+		LogicEventPlayer::play(sound);
+}
+
+Bool GameLogic::buffersClientEvents() const
+{
+	return m_isInUpdate && !m_clientEvents->isDraining();
+}
+
+void GameLogic::playFXObj(const FXList* fx, const Object* primary, const Object* secondary)
+{
+	if (!fx)
+		return;
+	if (!primary || !fx->canRecord() || !buffersClientEvents())
+	{
+		FXList::doFXObj(fx, primary, secondary);
+		return;
+	}
+	FXPlayback record;
+	if (fx->recordObj(record, primary, secondary))
+		m_clientEvents->append(record);
+}
+
+void GameLogic::playFXPos(const FXList* fx, const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
+	const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target)
+{
+	if (!fx)
+		return;
+	if (!primary || !fx->canRecord() || !buffersClientEvents())
+	{
+		FXList::doFXPos(fx, primary, primaryMtx, primarySpeed, secondary, overrideRadius, source, target);
+		return;
+	}
+	FXPlayback record;
+	if (fx->recordPos(record, primary, primaryMtx, primarySpeed, secondary, overrideRadius, source, target))
+		m_clientEvents->append(record);
+}
+
+void GameLogic::playParticles(const ParticleSpawn& spawn)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(spawn);
+	else
+		LogicEventPlayer::play(spawn);
 }
 
 void GameLogic::drainClientEvents()

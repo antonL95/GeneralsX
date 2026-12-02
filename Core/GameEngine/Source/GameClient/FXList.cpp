@@ -32,6 +32,7 @@
 
 #include "GameLogic/RetailTestSwitches.h"
 #include "GameClient/FXList.h"
+#include "GameClient/FXPlayback.h"
 
 #include "Common/AudioEventInfo.h"
 #include "Common/DrawModule.h"
@@ -112,6 +113,26 @@ void FXNugget::doFXPosWithObjects(const Coord3D* primary, const Matrix3D* primar
 	doFXPos(primary, primaryMtx, primarySpeed, secondary, overrideRadius);
 }
 
+void FXNugget::playRecorded(const FXPlayback& record) const
+{
+	doFXPos(&record.primary, record.getTransform(), record.speed, record.getSecondary(), record.overrideRadius);
+}
+
+FXSubject::FXSubject(const Object* object)
+{
+	if (!object)
+		return;
+	present = TRUE;
+	objectID = object->getID();
+	if (const Drawable* drawable = object->getDrawable())
+		drawableID = drawable->getID();
+	if (const Player* player = object->getControllingPlayer())
+		playerIndex = player->getPlayerIndex();
+	boundingRadius = object->getGeometryInfo().getBoundingCircleRadius();
+	position = *object->getPosition();
+	transform = *object->getTransformMatrix();
+}
+
 static Bool matchesSourceConditions(const Object* source, const ModelConditionFlags& required)
 {
 	if (!required.any())
@@ -155,10 +176,24 @@ public:
 
 	void playRetail(const Coord3D* position, const Object* source, const Object* target, Bool& played) const
 	{
-		if ((m_stopIfPlayed && played) ||
-			(m_objectFilter && (!target || !m_objectFilter->matchesObject(source, target))))
+		if ((m_stopIfPlayed && played) || !matchesTarget(source, target))
 			return;
 		if (play(position, source))
+			played = TRUE;
+	}
+
+	Bool canRecord() const override { return TRUE; }
+
+	Bool acceptsObjects(const Object* source, const Object* target, Bool onObject) const override
+	{
+		return matchesTarget(source, onObject ? source : target) && matchesSource(source);
+	}
+
+	void playRecordedSound(const FXPlayback& record, Bool& played) const
+	{
+		if (m_stopIfPlayed && played)
+			return;
+		if (playFrom(&record.primary, record.source.present, record.source.objectID, record.source.playerIndex))
 			played = TRUE;
 	}
 
@@ -199,22 +234,36 @@ private:
 		SpecialPowerObjectFilter::parse(ini, instance, &filter.emplace(), userData);
 	}
 
+	Bool matchesTarget(const Object* source, const Object* target) const
+	{
+		return !m_objectFilter || (target && m_objectFilter->matchesObject(source, target));
+	}
+
+	Bool matchesSource(const Object* source) const
+	{
+		return matchesSourceConditions(source, m_requiredConditions) &&
+			(!m_sourceFilter || (source && m_sourceFilter->matchesObject(source, source)));
+	}
+
 	Bool play(const Coord3D* position, const Object* source) const
 	{
-		if (!matchesSourceConditions(source, m_requiredConditions) ||
-			(m_sourceFilter && (!source || !m_sourceFilter->matchesObject(source, source))))
-			return FALSE;
+		return matchesSource(source) && playFrom(position, source != nullptr, source ? source->getID() : INVALID_ID,
+			source ? source->getControllingPlayer()->getPlayerIndex() : -1);
+	}
+
+	Bool playFrom(const Coord3D* position, Bool hasSource, ObjectID sourceID, Int playerIndex) const
+	{
 		if (RetailFileLayers::enabled() && (!TheAudio || m_soundName.isEmpty() ||
 			m_soundName.isNone() || m_soundName.compareNoCase("NoSound") == 0))
 			return FALSE;
 		AudioEventRTS sound(m_soundName);
-		if (source)
-			sound.setPlayerIndex(source->getControllingPlayer()->getPlayerIndex());
+		if (hasSource)
+			sound.setPlayerIndex(playerIndex);
 		if (position)
 			sound.setPosition(position);
 		if (traceRetailFXLists())
 			std::fprintf(stderr, "[Retail FXList] Sound %s owner=%u action=start frame=%u\n", m_soundName.str(),
-				source ? static_cast<UnsignedInt>(source->getID()) : 0, TheGameLogic ? TheGameLogic->getFrame() : 0);
+				static_cast<UnsignedInt>(sourceID), TheGameLogic ? TheGameLogic->getFrame() : 0);
 		TheAudio->addAudioEvent(&sound);
 		return TRUE;
 	}
@@ -247,6 +296,21 @@ public:
 			play(source, primary);
 	}
 
+	Bool canRecord() const override { return TRUE; }
+
+	Bool acceptsObjects(const Object* source, const Object*, Bool) const override
+	{
+		return source && matchesSourceConditions(source, m_requiredConditions);
+	}
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		if (record.viewer == FXPlayback::Viewer::Other)
+			return;
+		announce(ThePlayerList->getNthPlayer(record.viewerIndex),
+			record.viewer == FXPlayback::Viewer::Owner ? m_ownerEvent : m_allyEvent, &record.primary);
+	}
+
 	static void parse(INI* ini, void* instance, void*, const void*)
 	{
 		static const FieldParse fields[] = {
@@ -270,6 +334,11 @@ private:
 			return;
 		const AsciiString& event = viewer == source->getControllingPlayer() ? m_ownerEvent :
 			(viewer->getRelationship(source->getTeam()) == ALLIES ? m_allyEvent : AsciiString::TheEmptyString);
+		announce(viewer, event, position);
+	}
+
+	void announce(const Player* viewer, const AsciiString& event, const Coord3D* position) const
+	{
 		if (traceRetailFXLists() && event.isNotEmpty())
 			std::fprintf(stderr, "[Retail FXList] EvaEvent %s\n", event.str());
 		RetailEva::queue(viewer, event, position);
@@ -462,6 +531,17 @@ public:
 		m_color.red = m_color.green = m_color.blue = 0;
 	}
 
+	Bool canRecord() const override { return TRUE; }
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		if (TheGlobalData && !TheGlobalData->isExplosionDynamicLights())
+			return;
+		const Real radius = record.onObject && m_boundingCirclePct > 0 ?
+			record.source.boundingRadius * m_boundingCirclePct : m_radius;
+		TheDisplay->createLightPulse(&record.primary, &m_color, 1, radius, m_increaseFrames, m_decreaseFrames);
+	}
+
 	virtual void doFXObj(const Object* primary, const Object* /*secondary*/) const override
 	{
 		// GeneralsX @feature fbraz3 08/10/2026 Explosion dynamic light toggle via INI/Options
@@ -554,6 +634,18 @@ public:
 			doShake(primary);
 	}
 
+	Bool canRecord() const override { return TRUE; }
+
+	Bool acceptsObjects(const Object* source, const Object* target, Bool onObject) const override
+	{
+		return onObject ? matchesReceiver(target, source) : matchesReceiver(source, target);
+	}
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		doShake(m_filter && !record.onObject ? &record.target.position : &record.primary);
+	}
+
 	void doShake(const Coord3D* primary) const
 	{
 		if (primary)
@@ -634,6 +726,8 @@ class CameraShakerVolumeFXNugget : public FXNugget
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(CameraShakerVolumeFXNugget, "CameraShakerVolumeFXNugget")
 
 public:
+	Bool canRecord() const override { return TRUE; }
+
 	void doFXPos(const Coord3D* position, const Matrix3D*, Real, const Coord3D*, Real) const override
 	{
 		if (!position || !TheTacticalView || !(m_radius > 0.0f && m_duration > 0.0f && m_amplitude > 0.0f) ||
@@ -672,9 +766,20 @@ class TintDrawableFXNugget : public FXNugget
 public:
 	void doFXPos(const Coord3D*, const Matrix3D*, Real, const Coord3D*, Real) const override {}
 
+	Bool canRecord() const override { return TRUE; }
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		tint(TheGameClient->findDrawableByID(record.source.drawableID));
+	}
+
 	void doFXObj(const Object* primary, const Object*) const override
 	{
-		Drawable* draw = primary ? primary->getDrawable() : nullptr;
+		tint(primary ? primary->getDrawable() : nullptr);
+	}
+
+	void tint(Drawable* draw) const
+	{
 		if (!draw || !(m_attack || m_decay || m_hold))
 			return;
 #if RTS_GENERALS
@@ -878,6 +983,8 @@ class DynamicDecalFXNugget : public FXNugget
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(DynamicDecalFXNugget, "DynamicDecalFXNugget")
 
 public:
+	Bool canRecord() const override { return TRUE; }
+
 	void doFXPos(const Coord3D* primary, const Matrix3D* transform, Real, const Coord3D*, Real) const override
 	{
 		if (!primary || TheGlobalData->m_headless || !m_decal.isValid())
@@ -1046,6 +1153,8 @@ public:
 	{
 	}
 
+	Bool canRecord() const override { return TRUE; }
+
 	virtual void doFXPos(const Coord3D *primary, const Matrix3D* /*primaryMtx*/, const Real /*primarySpeed*/, const Coord3D * /*secondary*/, const Real /*overrideRadius*/ ) const override
 	{
 		if (primary)
@@ -1164,12 +1273,40 @@ public:
 			return;
 		if (primary)
 		{
-			reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, nullptr, secondary);
+			if (acceptsObjects(nullptr, nullptr, FALSE))
+				reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, nullptr, secondary);
 		}
 		else
 		{
 			DEBUG_CRASH(("You must have a primary source for this effect"));
 		}
+	}
+
+	Bool canRecord() const override
+	{
+		return m_retailAttachmentBone.isEmpty() && m_retailCreateBone.isEmpty() && m_retailTargetBone.isEmpty();
+	}
+
+	Bool acceptsObjects(const Object* source, const Object* target, Bool) const override
+	{
+		if (!m_retailObjectFilter)
+			return TRUE;
+		const Object* subject = target ? target : source;
+		return subject && m_retailObjectFilter->matchesObject(source, subject);
+	}
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		const FXSubject* source = record.source.present ? &record.source : nullptr;
+		const FXSubject* target = record.target.present ? &record.target : nullptr;
+		if (record.onObject && m_ricochet && target)
+		{
+			const Matrix3D away = ricochetMatrix(source->position, target->position);
+			reallyDoFX(&record.primary, &away, source, 0.0f, nullptr, target, nullptr);
+			return;
+		}
+		reallyDoFX(&record.primary, record.getTransform(), source, record.overrideRadius, nullptr, target,
+			record.onObject ? nullptr : record.getSecondary());
 	}
 
 	virtual void doFXObj(const Object* primary, const Object* secondary) const override
@@ -1181,12 +1318,7 @@ public:
 			{
 				// HERE WE MUST BUILD A MATRIX WHICH WILL ORIENT THE NEW PARTICLE SYSTEM TO FACE AWAY FROM THE SECONDARY OBJECT
 				// THE RESULT SHOULD LOOK LIKE THE DIRECTION OF THE "ATTACK" IS CARRIED THROUGH LIKE A RICOCHET
-				Real deltaX = primary->getPosition()->x - secondary->getPosition()->x;
-				Real deltaY = primary->getPosition()->y - secondary->getPosition()->y;
-				Real aimingAngle = atan2(deltaY, deltaX);
-				Matrix3D aimingMatrix(1);
-				aimingMatrix.Rotate_Z( aimingAngle );
-
+				const Matrix3D aimingMatrix = ricochetMatrix(*primary->getPosition(), *secondary->getPosition());
 				doFXFromObject(primary->getPosition(), &aimingMatrix, primary, secondary, 0.0f);
 			}
 			else
@@ -1248,7 +1380,12 @@ public:
 		if (primary && source && RetailFileLayers::enabled())
 			doFXFromObject(primary, primaryMtx, source, target, overrideRadius, secondary);
 		else if (primary && target && !m_requireCreationBone && RetailFileLayers::enabled())
-			reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, target, secondary);
+		{
+			if (!acceptsObjects(nullptr, target, FALSE))
+				return;
+			const FXSubject aimed(target);
+			reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, &aimed, secondary, nullptr, target);
+		}
 		else
 			doFXPos(primary, primaryMtx, primarySpeed, secondary, overrideRadius);
 	}
@@ -1327,10 +1464,24 @@ protected:
 		SpecialPowerObjectFilter::parse(ini, instance, &*nugget->m_retailObjectFilter, userData);
 	}
 
+	static Matrix3D ricochetMatrix(const Coord3D& struck, const Coord3D& striker)
+	{
+		Real deltaX = struck.x - striker.x;
+		Real deltaY = struck.y - striker.y;
+		Real aimingAngle = atan2(deltaY, deltaX);
+		Matrix3D aimingMatrix(1);
+		aimingMatrix.Rotate_Z( aimingAngle );
+		return aimingMatrix;
+	}
+
 	void doFXFromObject(const Coord3D* position, const Matrix3D* transform, const Object* object, const Object* target,
 		Real overrideRadius, const Coord3D* secondary = nullptr) const
 	{
 		const Drawable* drawable = object->getDrawable();
+		const FXSubject attached(object);
+		const FXSubject aimed(target);
+		const FXSubject* aimedTarget = target ? &aimed : nullptr;
+		const Bool accepted = acceptsObjects(object, target, FALSE);
 		const AsciiString& boneName = m_retailCreateBone.isNotEmpty() ? m_retailCreateBone : m_retailAttachmentBone;
 		Matrix3D creation;
 		Coord3D origin;
@@ -1355,33 +1506,29 @@ protected:
 		{
 			if (hasCreation && followName == boneName)
 			{
-				reallyDoFX(position, transform, object, overrideRadius, &followName, target, secondary, &creation);
+				if (accepted)
+					reallyDoFX(position, transform, &attached, overrideRadius, &followName, aimedTarget, secondary, &creation, target);
 				return;
 			}
 			Matrix3D attachment;
 			if (drawable->getCurrentWorldspaceClientBonePositions(followName.str(), attachment))
 			{
-				reallyDoFX(position, transform, object, overrideRadius, &followName, target, secondary, &attachment);
+				if (accepted)
+					reallyDoFX(position, transform, &attached, overrideRadius, &followName, aimedTarget, secondary, &attachment, target);
 				return;
 			}
 		}
-		reallyDoFX(position, transform, object, overrideRadius, nullptr, target, secondary);
+		if (accepted)
+			reallyDoFX(position, transform, &attached, overrideRadius, nullptr, aimedTarget, secondary, nullptr, target);
 	}
 
-	void reallyDoFX(const Coord3D *primary, const Matrix3D* mtx, const Object* thingToAttachTo,
-		Real overrideRadius, const AsciiString* attachmentBone, const Object* target, const Coord3D* secondary,
-		const Matrix3D* attachmentTransform = nullptr) const
+	void reallyDoFX(const Coord3D *primary, const Matrix3D* mtx, const FXSubject* thingToAttachTo,
+		Real overrideRadius, const AsciiString* attachmentBone, const FXSubject* target, const Coord3D* secondary,
+		const Matrix3D* attachmentTransform = nullptr, const Object* boneTarget = nullptr) const
 	{
 		const ScopedVisualRandom random(RetailFileLayers::enabled());
 		if (m_retailWeather >= 0 && m_retailWeather != (TheGlobalData ? TheGlobalData->m_weather : WEATHER_NORMAL))
 			return;
-		if (m_retailObjectFilter)
-		{
-			const Object* subject = target ? target : thingToAttachTo;
-			if (!subject || !m_retailObjectFilter->matchesObject(thingToAttachTo, subject))
-				return;
-		}
-
 		Coord3D offset = m_offset;
 		if (mtx)
 		{
@@ -1428,7 +1575,7 @@ protected:
 
 					if (m_orientToObject && mtx && !attachmentBone)
 					{
-						const Coord3D* aimPosition = target ? target->getPosition() : secondary;
+						const Coord3D* aimPosition = target ? &target->position : secondary;
 						if (m_retailSetTargetMatrix && aimPosition)
 						{
 							const Coord3D delta = *aimPosition - newPos;
@@ -1438,7 +1585,7 @@ protected:
 							sys->setRetailTargetMatrix(&aim);
 							if (std::getenv("GENERALSX_TEST_PARTICLE_MODEL"))
 							{
-								const Coord3D& source = thingToAttachTo ? *thingToAttachTo->getPosition() : *primary;
+								const Coord3D& source = thingToAttachTo ? thingToAttachTo->position : *primary;
 								const Coord3D direction = *aimPosition - source;
 								std::fprintf(stderr, "TEST particle-aim id=%d direction=%.5f,%.5f,%.5f\n",
 									sys->getSystemID(), direction.x, direction.y, direction.z);
@@ -1461,7 +1608,7 @@ protected:
 						Matrix3D::Inverse_Transform_Vector(*attachmentTransform, worldPosition, &bonePosition);
 						const Coord3D local = {bonePosition.X, bonePosition.Y, bonePosition.Z};
 						sys->setPosition(&local);
-						sys->attachToObjectBone(thingToAttachTo, *attachmentBone);
+						sys->attachToObjectBone(thingToAttachTo->objectID, *attachmentBone);
 						if (traceRetailFXLists())
 							std::fprintf(stderr, "[Retail FXList] ParticleBone name=%s bone=%s origin=(%.3f,%.3f,%.3f)\n",
 								m_name.str(), attachmentBone->str(), newPos.x, newPos.y, newPos.z);
@@ -1472,11 +1619,11 @@ protected:
 						{
 							const Vector3 worldPosition(newPos.x, newPos.y, newPos.z);
 							Vector3 objectPosition;
-							Matrix3D::Inverse_Transform_Vector(*thingToAttachTo->getTransformMatrix(), worldPosition, &objectPosition);
+							Matrix3D::Inverse_Transform_Vector(thingToAttachTo->transform, worldPosition, &objectPosition);
 							const Coord3D local = {objectPosition.X, objectPosition.Y, objectPosition.Z};
 							sys->setPosition(&local);
 						}
-						sys->attachToObject(thingToAttachTo);
+						sys->attachToObject(thingToAttachTo->objectID);
 					}
 					else
 						sys->setPosition( &newPos );
@@ -1485,12 +1632,12 @@ protected:
 						sys->setRetailTargetEndpoint(newPos + m_retailTargetOffset);
 					else if (target && m_retailTargetBone.isNotEmpty())
 					{
-						const Drawable* draw = target->getDrawable();
+						const Drawable* draw = boneTarget ? boneTarget->getDrawable() : nullptr;
 						Matrix3D bone;
 						if (draw && draw->getCurrentWorldspaceClientBonePositions(m_retailTargetBone.str(), bone))
 							sys->setRetailTargetEndpoint({bone.Get_X_Translation(), bone.Get_Y_Translation(), bone.Get_Z_Translation()});
 						else
-							sys->setRetailTargetEndpoint(*target->getPosition());
+							sys->setRetailTargetEndpoint(target->position);
 					}
 
 				if (const auto* endpoint = sys->getRetailTargetEndpoint();
@@ -1704,6 +1851,7 @@ void FXList::clear()
 	m_nuggets.clear();
 	m_playEvenIfShrouded = FALSE;
 	m_hasBoneParticles = FALSE;
+	m_canRecord = TRUE;
 	m_cullingFrames = 0;
 	m_startCullingAbove = 0;
 	resetCulling();
@@ -1753,12 +1901,116 @@ void FXList::doFXFromDrawable(const FXList* fx, const Drawable& drawable)
 		doFXPos(fx, drawable.getPosition());
 }
 
-void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
+Bool FXList::isHiddenAt(const Coord3D* position) const
+{
+	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
+	return !m_playEvenIfShrouded && ThePartitionManager->getShroudStatusForPlayer(playerIndex, position) != CELLSHROUD_CLEAR;
+}
+
+Bool FXList::isObjectHidden(const Object* primary) const
+{
+	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
+	if (m_playEvenIfShrouded || !primary)
+		return FALSE;
+	if (!RetailFileLayers::enabled())
+		return primary->getShroudedStatus(playerIndex) > OBJECTSHROUD_PARTIAL_CLEAR;
+	const PartitionData* partition = primary->friend_getPartitionData();
+	return !primary->isKindOf(KINDOF_ALWAYS_VISIBLE) && partition && !partition->hasClearCell(playerIndex);
+}
+
+Bool FXList::canRecord() const
+{
+	return m_canRecord && RetailFileLayers::enabled();
+}
+
+Bool FXList::recordObj(FXPlayback& record, const Object* primary, const Object* secondary) const
+{
+	RetailTestSwitches::traceFXObject(this, primary);
+	if (isObjectHidden(primary))
+		return FALSE;
+	record.onObject = TRUE;
+	record.primary = *primary->getPosition();
+	record.hasTransform = TRUE;
+	record.transform = *primary->getTransformMatrix();
+	if (secondary)
+	{
+		record.hasSecondary = TRUE;
+		record.secondary = *secondary->getPosition();
+	}
+	recordNuggets(record, primary, secondary);
+	return TRUE;
+}
+
+Bool FXList::recordPos(FXPlayback& record, const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
 	const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const
 {
 	RetailTestSwitches::traceFXPosition(this, primary);
-	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
-	if (!m_playEvenIfShrouded && ThePartitionManager->getShroudStatusForPlayer(playerIndex, primary) != CELLSHROUD_CLEAR)
+	if (isHiddenAt(primary))
+		return FALSE;
+	record.primary = *primary;
+	if (primaryMtx)
+	{
+		record.hasTransform = TRUE;
+		record.transform = *primaryMtx;
+	}
+	record.speed = primarySpeed;
+	if (secondary)
+	{
+		record.hasSecondary = TRUE;
+		record.secondary = *secondary;
+	}
+	record.overrideRadius = overrideRadius;
+	recordNuggets(record, source, target);
+	return TRUE;
+}
+
+void FXList::recordNuggets(FXPlayback& record, const Object* source, const Object* target) const
+{
+	record.list = this;
+	record.source = FXSubject(source);
+	record.target = FXSubject(target);
+	if (const Player* viewer = source ? rts::getObservedOrLocalPlayer_Safe() : nullptr)
+	{
+		record.viewerIndex = viewer->getPlayerIndex();
+		if (viewer == source->getControllingPlayer())
+			record.viewer = FXPlayback::Viewer::Owner;
+		else if (viewer->getRelationship(source->getTeam()) == ALLIES)
+			record.viewer = FXPlayback::Viewer::Ally;
+	}
+	std::uint64_t bit = 1;
+	for (const FXNugget* nugget : m_nuggets)
+	{
+		if (nugget->acceptsObjects(source, target, record.onObject))
+			record.accepted |= bit;
+		bit <<= 1;
+	}
+}
+
+void FXList::playRecorded(const FXPlayback& record) const
+{
+	if (!allowRetailPlayback())
+		return;
+	Bool playedSound = FALSE;
+	std::uint64_t bit = 1;
+	for (const FXNugget* nugget : m_nuggets)
+	{
+		const Bool accepted = (record.accepted & bit) != 0;
+		bit <<= 1;
+		if (!accepted)
+			continue;
+		if (const SoundFXNugget* sound = nugget->asSoundNugget())
+			sound->playRecordedSound(record, playedSound);
+		else
+			nugget->playRecorded(record);
+	}
+}
+
+void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
+	const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const
+{
+	TheGameLogic->drainClientEvents();
+	RetailTestSwitches::traceFXPosition(this, primary);
+	if (isHiddenAt(primary))
 		return;
 	if (!allowRetailPlayback())
 		return;
@@ -1782,20 +2034,10 @@ void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real pr
 //-------------------------------------------------------------------------------------------------
 void FXList::doFXObj(const Object* primary, const Object* secondary, Bool buffsOnly) const
 {
+	TheGameLogic->drainClientEvents();
 	RetailTestSwitches::traceFXObject(this, primary);
-	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
-
-	if (!m_playEvenIfShrouded && primary)
-	{
-		if (RetailFileLayers::enabled())
-		{
-			const PartitionData* partition = primary->friend_getPartitionData();
-			if (!primary->isKindOf(KINDOF_ALWAYS_VISIBLE) && partition && !partition->hasClearCell(playerIndex))
-				return;
-		}
-		else if (primary->getShroudedStatus(playerIndex) > OBJECTSHROUD_PARTIAL_CLEAR)
-			return;
-	}
+	if (isObjectHidden(primary))
+		return;
 	if (!buffsOnly && !allowRetailPlayback())
 		return;
 
