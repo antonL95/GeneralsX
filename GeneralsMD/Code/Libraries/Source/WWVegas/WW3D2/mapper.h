@@ -210,7 +210,7 @@ public:
 protected:
 	Vector2			CurrentUVOffset;		// Current UV offset
 	Vector2			UVOffsetDeltaPerMS;	// Amount to increase offset each millisec
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 	Vector2			StartingUVOffset;		// Need to store this for copy constructors
 	bool				ClampFix;				// Restrict the offset in a correct manner for clamped textures
 };
@@ -256,7 +256,7 @@ protected:
 	// Temporal state
 	unsigned int	Remainder;			// used for timing calculations
 	unsigned int	CurrentFrame;		// current frame
-	MapperSyncTime	LastUsedSyncTime;	// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 };
 
 /*
@@ -283,7 +283,7 @@ private:
 	float CurrentAngle;
 	float RadiansPerMilliSec;
 	Vector2 Center;
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 };
 
 /*
@@ -310,7 +310,7 @@ private:
 	Vector3 UAFP;								// U Coordinate Amplitude frequency phase
 	Vector3 VAFP;								// V Coordinate Amplitude frequency phase
 	float CurrentAngle;
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 };
 
 /*
@@ -339,7 +339,7 @@ private:
 	float StepsPerMilliSec;					// Steps per millisecond
 	Vector2 CurrentStep;						// Current step
 	float	Remainder;							// Remainder time
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 	bool	ClampFix;							// Restrict the offset in a correct manner for clamped textures
 };
 
@@ -368,7 +368,7 @@ private:
 	float Period;								// Time taken for a period	in milliseconds
 	float Half_Period;						// Half of period
 	float Remainder;							// Remainder time in milliseconds
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 };
 
 // ----------------------------------------------------------------------------
@@ -420,7 +420,7 @@ public:
 	virtual void Calculate_Texture_Matrix(Matrix4x4 &tex_matrix) override;
 
 protected:
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 	float VSpeed,VOffset;
 	bool UseReflect;
 };
@@ -537,7 +537,7 @@ protected:
 	float CurrentAngle;
 	Vector2 Center;
 	Vector2 Speed;
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 };
 
 /**
@@ -562,7 +562,7 @@ public:
 
 protected:
 
-	MapperSyncTime	LastUsedSyncTime;		// Sync time last used to update offset
+	MapperSyncTime	LastUsedSyncTime;
 	float				CurrentAngle;
 	float				RadiansPerSecond;
 	float				ScaleFactor;
