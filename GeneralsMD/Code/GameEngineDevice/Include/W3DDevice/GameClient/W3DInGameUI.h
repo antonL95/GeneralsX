@@ -86,7 +86,8 @@ protected:
 	virtual void drawSelectionRegion();			///< draw the selection region on screen
 	virtual void drawMoveHints( View *view );			///< draw move hint visual feedback
 	virtual void drawAttackHints( View *view );		///< draw attack hint visual feedback
-	void createOrderModels();
+	void createMoveHintModels();
+	void createAttackHintModel();
 	void updateMoveHints();
 	void updateAttackHint();
 	void updatePlaceAngle();

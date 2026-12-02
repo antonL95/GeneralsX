@@ -452,7 +452,8 @@ void W3DInGameUI::prepareDraw()
 	if (TheGlobalData->m_headless || !RetailFileLayers::enabled())
 		return;
 
-	createOrderModels();
+	createMoveHintModels();
+	createAttackHintModel();
 	m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
 		getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
 }
@@ -563,6 +564,24 @@ void W3DInGameUI::drawSelectionRegion()
 /** Draw the visual feedback for clicking in the world and telling units
 	* to move there */
 //-------------------------------------------------------------------------------------------------
+void W3DInGameUI::createMoveHintModels()
+{
+	if (RetailFileLayers::enabled())
+	{
+		for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
+		{
+			RenderObjClass*& model = m_moveHintRenderObj[i];
+			if (!isMoveHintShown(i))
+			{
+				continue;
+			}
+			if (!model)
+				model = createRetailOrderModel("MoveHint");
+		}
+		return;
+	}
+}
+
 void W3DInGameUI::drawMoveHints( View *view )
 {
 	if (!RetailFileLayers::enabled())
@@ -587,19 +606,6 @@ Bool W3DInGameUI::isAttackHintOnGround() const
 	const auto& position = m_retailAttackPosition;
 	return TheGameClient->getFrame() - m_retailAttackFrame <= 32 &&
 		position.z <= TheTerrainLogic->getGroundHeight(position.x, position.y) + 2.0f;
-}
-
-void W3DInGameUI::createOrderModels()
-{
-	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
-		if (isMoveHintShown(i) && !m_moveHintRenderObj[i])
-			m_moveHintRenderObj[i] = createRetailOrderModel("MoveHint");
-
-	if (m_retailAttackActive && !m_retailAttackModelChecked && isAttackHintOnGround())
-	{
-		m_retailAttackModel = createRetailOrderModel("AttackHint");
-		m_retailAttackModelChecked = TRUE;
-	}
 }
 
 void W3DInGameUI::updateMoveHints()
@@ -746,6 +752,18 @@ void W3DInGameUI::drawAttackHints( View *view )
 	const UnsignedInt age = TheGameClient->getFrame() - m_retailAttackFrame;
 	if (age <= 32 && !(m_retailAttackModel && isAttackHintOnGround()))
 		RetailWorldUI::drawOrder(*view, m_retailAttackPosition, TRUE, age);
+}
+
+void W3DInGameUI::createAttackHintModel()
+{
+	if (m_retailAttackActive && isAttackHintOnGround())
+	{
+		if (!m_retailAttackModelChecked)
+		{
+			m_retailAttackModel = createRetailOrderModel("AttackHint");
+			m_retailAttackModelChecked = TRUE;
+		}
+	}
 }
 
 void W3DInGameUI::updateAttackHint()
