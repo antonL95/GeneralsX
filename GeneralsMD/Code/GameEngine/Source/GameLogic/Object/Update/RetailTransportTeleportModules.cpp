@@ -332,7 +332,7 @@ void DominateEnemySpecialPower::triggerAbilityEffect()
 		return;
 	const auto* data = getDominateEnemySpecialPowerModuleData();
 	if (data->m_triggerFX)
-		FXList::doFXObj(data->m_triggerFX, self);
+		TheGameLogic->playFXObj(data->m_triggerFX, self);
 
 	const Real radius = data->m_dominateRadius > 0.0f ? data->m_dominateRadius : getTemplate()->getRadiusCursorRadius();
 	std::vector<Object*> candidates;
@@ -387,7 +387,7 @@ void DominateEnemySpecialPower::triggerAbilityEffect()
 				continue;
 		}
 		if (data->m_dominatedFX)
-			FXList::doFXObj(data->m_dominatedFX, victim);
+			TheGameLogic->playFXObj(data->m_dominatedFX, victim);
 	}
 }
 
@@ -841,7 +841,7 @@ void TeleportToCasterSpecialPower::triggerAbilityEffect()
 	}
 
 	if (data->m_triggerFX)
-		FXList::doFXPos(data->m_triggerFX, &destCenter);
+		TheGameLogic->playFXPos(data->m_triggerFX, &destCenter);
 
 	const Real minR = std::max(0.0f, data->m_minDestinationRadius);
 	const Real maxR = std::max(minR, data->m_maxDestinationRadius);
@@ -857,10 +857,10 @@ void TeleportToCasterSpecialPower::triggerAbilityEffect()
 		dest.y = destCenter.y + ringR * WWMath::SinTrig(angle);
 		dest.z = TheTerrainLogic->getGroundHeight(dest.x, dest.y);
 		if (data->m_targetFX)
-			FXList::doFXPos(data->m_targetFX, &oldPos);
+			TheGameLogic->playFXPos(data->m_targetFX, &oldPos);
 		teleportObjectWithMembers(unit, dest);
 		if (data->m_targetFX)
-			FXList::doFXPos(data->m_targetFX, &dest);
+			TheGameLogic->playFXPos(data->m_targetFX, &dest);
 	}
 }
 

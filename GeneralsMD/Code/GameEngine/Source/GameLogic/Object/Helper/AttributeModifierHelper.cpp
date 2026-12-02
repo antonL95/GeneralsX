@@ -651,7 +651,7 @@ void applyInRange( Object* source, const Coord3D* center, Real range, const Spec
 	const auto affect = [&](Object* target)
 	{
 		if (apply(target, list, durationFrames, antiMask) && fx)
-			FXList::doFXObj(fx, target);
+			TheGameLogic->playFXObj(fx, target);
 	};
 	if (affectSelf)
 		affect(source);

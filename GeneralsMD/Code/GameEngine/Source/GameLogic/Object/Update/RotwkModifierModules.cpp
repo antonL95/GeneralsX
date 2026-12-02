@@ -357,7 +357,7 @@ UpdateSleepTime EntEnragedUpdate::update()
 		m_cooldownEnd = now + data->m_cooldown;
 		setEnragedState(self, FALSE);
 		if (data->m_offFX)
-			FXList::doFXObj(data->m_offFX, self);
+			TheGameLogic->playFXObj(data->m_offFX, self);
 	}
 	if (m_end || quenched || (!ignited && (burning || now < m_cooldownEnd || data->m_radius <= 0.0f)))
 		return UPDATE_SLEEP_NONE;
@@ -397,9 +397,9 @@ UpdateSleepTime EntEnragedUpdate::update()
 	if (data->m_transition && !self->isDisabledByType(DISABLED_PARALYZED))
 		self->setDisabledUntil(DISABLED_PARALYZED, now + data->m_transition);
 	if (data->m_transitionFX)
-		FXList::doFXObj(data->m_transitionFX, self);
+		TheGameLogic->playFXObj(data->m_transitionFX, self);
 	if (data->m_onFX)
-		FXList::doFXObj(data->m_onFX, self);
+		TheGameLogic->playFXObj(data->m_onFX, self);
 	if (nearestThreat && self->getTemplate()->getDefaultOwningSide().compareNoCase("Civilian") == 0)
 		if (auto* ai = self->getAI())
 			ai->fleeFromFear(nearestThreat, data->m_duration, MODELCONDITION_EMOTION_TERROR);
@@ -776,7 +776,7 @@ void EmotionTrackerUpdate::finishEmotion()
 		if (nugget->m_modifierWhileActive && entry.m_modifier.isNotEmpty())
 			AttributeModifiers::remove(self, entry.m_modifier, AttributeModifiers::ownerOf(self, getModuleTagNameKey()));
 		if (nugget->m_endFX && !self->isEffectivelyDead())
-			FXList::doFXObj(nugget->m_endFX, self);
+			TheGameLogic->playFXObj(nugget->m_endFX, self);
 	}
 	applyEmotionConditions(self, m_appliedConditions, {});
 	m_appliedConditions.clear();
@@ -1177,7 +1177,7 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 		m_appliedConditions.clear(self->getLogicModelConditions());
 		applyEmotionConditions(self, nugget->m_clearConditions, nugget->m_conditions);
 		if (nugget->m_startFX)
-			FXList::doFXObj(nugget->m_startFX, self);
+			TheGameLogic->playFXObj(nugget->m_startFX, self);
 		if (entry.m_modifier.isNotEmpty() && nugget->m_modifierDelay < duration)
 			m_modifierFrame = std::max(1u, now + nugget->m_modifierDelay);
 		if (traces())
@@ -1546,7 +1546,7 @@ void AttributeModifierAuraUpdate::pulse()
 		{
 			++m_targetsLastPulse;
 			if (antiFX)
-				FXList::doFXObj(antiFX, target);
+				TheGameLogic->playFXObj(antiFX, target);
 		}
 	};
 
@@ -1689,7 +1689,7 @@ UpdateSleepTime PassiveAreaEffectBehavior::update()
 			heal.in.m_amount = body->getMaxHealth() * healFraction;
 			body->attemptHealing(&heal);
 			if (healFX)
-				FXList::doFXObj(healFX, target);
+				TheGameLogic->playFXObj(healFX, target);
 		}
 		++affected;
 	}

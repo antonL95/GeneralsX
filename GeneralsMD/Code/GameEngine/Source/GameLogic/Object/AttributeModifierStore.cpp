@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/AttributeModifierStore.h"
 
 #include <cctype>
@@ -165,7 +166,7 @@ void ModifierListTemplate::playFX(const Object* obj, Bool end, Bool buffsOnly) c
 			if (buffsOnly)
 				fx->refreshBuffs(obj);
 			else
-				FXList::doFXObj(fx, obj);
+				TheGameLogic->playFXObj(fx, obj);
 		}
 		if (!m_multiLevelFX)
 			break;

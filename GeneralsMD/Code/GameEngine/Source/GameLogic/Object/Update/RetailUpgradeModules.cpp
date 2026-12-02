@@ -331,7 +331,7 @@ void GiveUpgradeUpdate::triggerAbilityEffect()
 	target->giveUpgrade(upgrade);
 	porter->removeUpgrade(upgrade);
 	const auto* data = getGiveUpgradeUpdateModuleData();
-	FXList::doFXObj(data->m_spawnOutFX, porter);
+	TheGameLogic->playFXObj(data->m_spawnOutFX, porter);
 	porter->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
 	const UnsignedInt fadeFrames = static_cast<UnsignedInt>(WWMath::Ceil(1.0f / std::max(0.001f, data->m_fadeOutSpeed)));
 	if (Drawable* drawable = porter->getDrawable())

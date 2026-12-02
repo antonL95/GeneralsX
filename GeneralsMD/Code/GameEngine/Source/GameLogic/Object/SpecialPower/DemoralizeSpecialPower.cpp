@@ -33,6 +33,7 @@
 #ifdef ALLOW_DEMORALIZE
 
 #include "Common/Xfer.h"
+#include "GameLogic/GameLogic.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
 #include "GameLogic/Object.h"
@@ -171,7 +172,7 @@ void DemoralizeSpecialPower::doSpecialPowerAtLocation( const Coord3D *loc, Real 
 	{
 
 		// execute FX
-		FXList::doFXPos( modData->m_fxList, loc );
+		TheGameLogic->playFXPos( modData->m_fxList, loc );
 
 	}
 

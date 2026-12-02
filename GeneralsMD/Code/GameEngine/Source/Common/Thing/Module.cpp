@@ -237,7 +237,7 @@ void UpgradeMuxData::performUpgradeFX(Object* obj) const
 {
 	if (m_fxListUpgrade)
 	{
-		FXList::doFXObj(m_fxListUpgrade, obj);
+		TheGameLogic->playFXObj(m_fxListUpgrade, obj);
 	}
 }
 

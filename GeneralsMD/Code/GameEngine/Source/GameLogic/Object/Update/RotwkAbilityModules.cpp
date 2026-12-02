@@ -172,7 +172,7 @@ Bool SpecialDisguiseUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTem
 	{
 		const AsciiString& fx = starter->getPowerModuleData()->m_initiateFX;
 		if (fx.isNotEmpty())
-			FXList::doFXObj(TheFXListStore->findFXList(fx.str()), getObject(), nullptr);
+			TheGameLogic->playFXObj(TheFXListStore->findFXList(fx.str()), getObject(), nullptr);
 	}
 	return TRUE;
 }
@@ -265,7 +265,7 @@ void SpecialDisguiseUpdate::reveal(Object* self, Bool playFX)
 	{
 		disguise->setDisguised(FALSE);
 		if (playFX)
-			FXList::doFXObj(disguise->getSpecialDisguiseUpdateModuleData()->m_revealFX, self, nullptr);
+			TheGameLogic->playFXObj(disguise->getSpecialDisguiseUpdateModuleData()->m_revealFX, self, nullptr);
 	}
 }
 
@@ -800,7 +800,7 @@ void ReplaceObjectUpdate::replace(Object* victim, const ReplaceObjectUpdateModul
 	if (animal)
 	{
 		animal->setProducer(caster);
-		FXList::doFXObj(data->m_replaceFX, animal);
+		TheGameLogic->playFXObj(data->m_replaceFX, animal);
 		if (data->m_scatter)
 		{
 			if (auto* ai = dynamic_cast<AnimalAIUpdate*>(animal->getAI()))
@@ -1030,11 +1030,11 @@ void CurseSpecialPower::triggerAbilityEffect()
 			}
 		}
 		if (data->m_cursedFX)
-			FXList::doFXObj(data->m_cursedFX, victim);
+			TheGameLogic->playFXObj(data->m_cursedFX, victim);
 	};
 
 	if (data->m_triggerFX)
-		FXList::doFXObj(data->m_triggerFX, self);
+		TheGameLogic->playFXObj(data->m_triggerFX, self);
 	if (getAbilityTargetID() != INVALID_ID)
 		curseTarget(TheGameLogic->findObjectByID(getAbilityTargetID()));
 	else if (templateData->getRadiusCursorRadius() > 0.0f)
@@ -1241,7 +1241,7 @@ void RousingSpeechUpdate::triggerAbilityEffect()
 	m_speechEnd = m_nextPulse + std::max(data->m_duration, 1u);
 	m_previousRadius = 0.0f;
 	if (data->m_leaderFX)
-		FXList::doFXObj(data->m_leaderFX, getObject());
+		TheGameLogic->playFXObj(data->m_leaderFX, getObject());
 }
 
 UnsignedInt RousingSpeechUpdate::holdFramesAfterTrigger() const
@@ -1283,7 +1283,7 @@ UpdateSleepTime RousingSpeechUpdate::update()
 	std::sort(targets.begin(), targets.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
 	for (Object* target : targets)
 		if (AttributeModifiers::apply(target, list) && data->m_followerFX)
-			FXList::doFXObj(data->m_followerFX, target);
+			TheGameLogic->playFXObj(data->m_followerFX, target);
 
 	if (wave)
 	{
@@ -2124,7 +2124,7 @@ void CloudBreakSpecialPower::applyPowerEffect(const Coord3D*)
 	{
 		Coord3D center{(bounds.lo.x + bounds.hi.x) * 0.5f, (bounds.lo.y + bounds.hi.y) * 0.5f, 0.0f};
 		center.z = TheTerrainLogic->getGroundHeight(center.x, center.y);
-		FXList::doFXPos(data->m_antiFX, &center);
+		TheGameLogic->playFXPos(data->m_antiFX, &center);
 	}
 
 	const ThingTemplate* sunbeam = data->m_sunbeam.isNotEmpty() ? TheThingFactory->findTemplate(data->m_sunbeam, FALSE) : nullptr;
@@ -2174,7 +2174,7 @@ void TaintSpecialPower::applyPowerEffect(const Coord3D* position)
 
 	const Coord3D point = *position;
 	if (data->m_fx)
-		FXList::doFXPos(data->m_fx, &point);
+		TheGameLogic->playFXPos(data->m_fx, &point);
 	ObjectCreationList::create(data->m_ocl, getObject(), &point, &point, INVALID_ANGLE);
 	Object* patch = land ? TheThingFactory->newObject(land, getObject()->getControllingPlayer()->getDefaultTeam()) : nullptr;
 	if (patch)
@@ -2772,7 +2772,7 @@ void PlayerHealSpecialPower::healObject(Object* other)
 	if (!body || body->getHealth() >= body->getMaxHealth())
 		return;
 	other->attemptHealing(AbilityRules::healAmount(body->getMaxHealth(), data->m_healAmount, data->m_healAsPercent), self);
-	FXList::doFXObj(data->m_healFX, other);
+	TheGameLogic->playFXObj(data->m_healFX, other);
 }
 
 void PlayerHealSpecialPower::crc(Xfer* xfer)

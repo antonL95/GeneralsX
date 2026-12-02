@@ -1186,7 +1186,7 @@ void SpecialPowerModule::applyRotwkTrigger( const Coord3D *location )
 	if( data->m_triggerFX.isNotEmpty() && TheFXListStore )
 	{
 		const FXList *fx = TheFXListStore->findFXList( data->m_triggerFX.str() );
-		FXList::doFXPos( fx, location ? location : self->getPosition() );
+		TheGameLogic->playFXPos( fx, location ? location : self->getPosition() );
 	}
 	if (data->m_attributeModifierWeatherBased)
 		TheGameLogic->setRetailWeatherModifier(*self, *data);

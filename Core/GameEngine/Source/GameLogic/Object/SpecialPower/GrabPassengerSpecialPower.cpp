@@ -208,10 +208,10 @@ Bool GrabPassengerSpecialPower::requestGrab(Object* requested, UnsignedInt comma
 	{
 		const FXList* fx = TheFXListStore->findFXList(getPowerModuleData()->m_initiateFX.str());
 		if (RetailFileLayers::enabled())
-			FXList::doFXPos(fx, caster->getPosition(), caster->getTransformMatrix(), 0.0f,
+			TheGameLogic->playFXPos(fx, caster->getPosition(), caster->getTransformMatrix(), 0.0f,
 				target->getPosition(), 0.0f, caster, target);
 		else
-			FXList::doFXObj(fx, caster);
+			TheGameLogic->playFXObj(fx, caster);
 	}
 	m_lastCastAccepted = accepted || !getPowerModuleData()->m_updateModuleStartsAttack;
 	return m_lastCastAccepted;
@@ -302,7 +302,7 @@ void GrabPassengerSpecialPower::applyPowerEffect(const Coord3D*)
 		damage.in.m_damageType = DAMAGE_STRUCTURAL;
 		damage.in.m_amount = vendor->m_grabDamage;
 		target->attemptDamage(&damage);
-		FXList::doFXPos(vendor->m_grabFX, &position);
+		TheGameLogic->playFXPos(vendor->m_grabFX, &position);
 		return;
 	}
 #endif
