@@ -32,7 +32,8 @@ class Draw(gdb.Breakpoint):
         skip_window_frame = self.render_windows and frame >= 28 and not any(
             first <= frame <= last for first, last in self.render_windows
         )
-        if frame == self.last_frame or 28 <= frame < self.render_from or skip_static_frame or skip_window_frame:
+        repeated = frame == self.last_frame and not frozen_passes()
+        if repeated or 28 <= frame < self.render_from or skip_static_frame or skip_window_frame:
             gdb.execute("return", to_string=True)
         elif self.hidden_weather_frames:
             hide_weather = frame in self.hidden_weather_frames
@@ -44,6 +45,10 @@ class Draw(gdb.Breakpoint):
                 self.saved_weather_visibility = None
         self.last_frame = frame
         return False
+
+
+def frozen_passes():
+    return os.environ.get("PLAYTEST_FROZEN_PASSES") == "1" and bool(int(gdb.parse_and_eval("TheFramePacer->m_isTimeFrozen")))
 
 
 def logic_frame():
@@ -70,11 +75,19 @@ class Capture(gdb.Breakpoint):
         self.frames = {int(frame) for frame in os.environ["PLAYTEST_FRAMES"].split()}
         self.trace_resources = os.environ.get("PLAYTEST_TRACE_CAPTURE_RESOURCES") == "1"
         self.before = None
+        self.frozen_frame = None
+        self.frozen_pass = 0
         if self.trace_resources:
             CaptureComplete(self)
 
     def stop(self):
         frame = logic_frame()
+        if frozen_passes():
+            if frame != self.frozen_frame:
+                self.frozen_frame, self.frozen_pass = frame, 0
+            self.frozen_pass += 1
+            gdb.write(f"TEST frozen-pass frame={frame} pass={self.frozen_pass}\n")
+            frame += self.frozen_pass
         if frame not in self.frames:
             return False
         if self.trace_resources:

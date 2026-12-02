@@ -1,0 +1,5 @@
+5 create Player_1 GondorFighter 0 3150,690,0
+5 create Player_1 GondorFaramir 0 3300,850,0
+6 reveal Player_1 GondorFighter 0
+40 frozen-camera-rotate - - 0 1.0
+75 frozen-camera-probe - - 0
