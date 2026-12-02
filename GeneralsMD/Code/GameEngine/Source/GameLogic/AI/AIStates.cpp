@@ -82,6 +82,12 @@
 
 static Bool cannotPossiblyAttackObject( State *thisState, void* userData );
 
+static TeamID teamIDOf(const Object* object)
+{
+	const Team* team = object->getTeam();
+	return team ? team->getID() : TEAM_ID_INVALID;
+}
+
 //----------------------------------------------------------------------------------------------------------
 AICommandParms::AICommandParms(AICommandType cmd, CommandSourceType cmdSource) :
 	m_cmd(cmd),
@@ -203,12 +209,6 @@ void AICommandParmsStorage::doXfer(Xfer *xfer)
 		xfer->xferSnapshot(m_path);
 	}
 
-}
-
-static TeamID teamIDOf(const Object* object)
-{
-	const Team* team = object->getTeam();
-	return team ? team->getID() : TEAM_ID_INVALID;
 }
 
 //----------------------------------------------------------------------------------------------------------

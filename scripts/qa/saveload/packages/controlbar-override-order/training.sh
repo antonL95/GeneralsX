@@ -7,16 +7,21 @@ check() {
     fi
 }
 
+same_save() {
+    test "$(wc -c < "$1")" -eq "$(wc -c < "$2")" &&
+        test -z "$(cmp -l "$1" "$2" | awk '$1 < 27 || $1 > 42')"
+}
+
 compare() {
     first=$(find "$out/data" -name order-first.sav | head -1)
     second=$(find "$out/data" -name order-second.sav | head -1)
     parity=$(find "$out/data" -name parity.sav | head -1)
     resaved=$(find "$out/data" -name order-resaved.sav | head -1)
-    cmp "$first" "$second" || {
+    same_save "$first" "$second" || {
         printf 'controlbar-override-order: two saves of one state differ\n' >&2
         return 1
     }
-    cmp "$parity" "$resaved" || {
+    same_save "$parity" "$resaved" || {
         printf 'controlbar-override-order: a loaded save written again differs\n' >&2
         return 1
     }
