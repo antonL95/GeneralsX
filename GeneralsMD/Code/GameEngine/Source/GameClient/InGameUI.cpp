@@ -99,7 +99,6 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
-#include "GameLogic/Module/MobMemberSlavedUpdate.h"//ML
 
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkInterface.h"
@@ -2779,25 +2778,7 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 		if( obj )
 		{
 
- 			//Ahh, here is a weird exception: if the moused-over drawable is a mob-member
-			//(e.g. AngryMob), Lets fool the UI into creating the hint for the NEXUS instead...
- 			if (obj->isKindOf( KINDOF_IGNORED_IN_GUI ))
- 			{
- 				static NameKeyType key_MobMemberSlavedUpdate = NAMEKEY( "MobMemberSlavedUpdate" );
- 				MobMemberSlavedUpdate *MMSUpdate = (MobMemberSlavedUpdate*)obj->findUpdateModule( key_MobMemberSlavedUpdate );
- 				if( MMSUpdate )
- 				{
- 					Object *slaver = TheGameLogic->findObjectByID(MMSUpdate->getSlaverID());
- 					if ( slaver )
- 					{
- 						Drawable *slaverDraw = slaver->getDrawable();
- 						if ( slaverDraw )
- 							m_mousedOverDrawableID = slaverDraw->getID();
- 							// if this fails, not to worry... it has already defaulted to INVALID_DRAWABLE_ID, above
- 					}
- 				}
- 			}
- 			else
+ 			if (!obj->isKindOf( KINDOF_IGNORED_IN_GUI ))
  				m_mousedOverDrawableID = draw->getID();
 
 #if defined(RTS_DEBUG) //Extra hacky, sorry, but I need to use this in constantdebug report

@@ -73,7 +73,6 @@
 #include "GameLogic/Module/RailedTransportContain.h"
 #include "GameLogic/Module/RiderChangeContain.h"
 #include "GameLogic/Module/TransportContain.h"
-#include "GameLogic/Module/MobNexusContain.h"
 #include "GameLogic/Module/TunnelContain.h"
 #include "GameLogic/Module/HelixContain.h"
 #include "GameLogic/Module/ParachuteContain.h"
@@ -151,7 +150,6 @@
 #include "GameLogic/Module/RailedTransportAIUpdate.h"
 #include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/SlavedUpdate.h"
-#include "GameLogic/Module/MobMemberSlavedUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/FloodUpdate.h"
@@ -382,7 +380,6 @@ void ModuleFactory::init()
 	}
 	addModule( RiderChangeContain );
 	addModule( RailedTransportContain );
-	addModule( MobNexusContain );
 	addModule( TunnelContain );
 	addModule( HelixContain );
 	addModule( ParachuteContain );
@@ -461,7 +458,6 @@ void ModuleFactory::init()
 	addModule( SpawnPointProductionExitUpdate );
 	addModule( SpyVisionUpdate );
 	addModule( SlavedUpdate );
-	addModule( MobMemberSlavedUpdate );
 	addModule( OCLUpdate );
 	addModule( SpecialAbilityUpdate );
 	if (registersRotwkModules())

@@ -347,8 +347,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/LocomotorSetUpgrade.h
     Include/GameLogic/Module/MaxHealthUpgrade.h
     Include/GameLogic/Module/MissileLauncherBuildingUpdate.h
-    Include/GameLogic/Module/MobMemberSlavedUpdate.h
-    Include/GameLogic/Module/MobNexusContain.h
     Include/GameLogic/Module/ModelConditionUpgrade.h
     Include/GameLogic/Module/RemoveUpgradeUpgrade.h
     Include/GameLogic/Module/MoneyCrateCollide.h
@@ -860,7 +858,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Contain/GarrisonContain.cpp
     Source/GameLogic/Object/Contain/HealContain.cpp
     Source/GameLogic/Object/Contain/HelixContain.cpp
-    Source/GameLogic/Object/Contain/MobNexusContain.cpp
     Source/GameLogic/Object/Contain/OpenContain.cpp
     Source/GameLogic/Object/Contain/ParachuteContain.cpp
     Source/GameLogic/Object/Contain/RailedTransportContain.cpp
@@ -961,7 +958,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/LaserUpdate.cpp
     Source/GameLogic/Object/Update/LifetimeUpdate.cpp
     Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp
-    Source/GameLogic/Object/Update/MobMemberSlavedUpdate.cpp
     Source/GameLogic/Object/Update/OCLUpdate.cpp
     Source/GameLogic/Object/Update/PhysicsUpdate.cpp
     Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp

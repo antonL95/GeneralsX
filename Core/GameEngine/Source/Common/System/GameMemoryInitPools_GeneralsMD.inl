@@ -299,8 +299,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "PowerPlantUpgrade", 48, 16 },
 	{ "DefectorSpecialPower", 16, 16 },
 	{ "CheckpointUpdate", 16, 16 },
-	{ "MobNexusContain", 128, 32 },
-	{ "MobMemberSlavedUpdate", 64, 32 },
 	{ "Overridable", 32, 32 },
 
 	{ "W3DGameWindow", 700, 256 },
