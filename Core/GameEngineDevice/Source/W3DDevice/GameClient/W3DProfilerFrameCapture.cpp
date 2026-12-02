@@ -27,7 +27,9 @@
 #include "WW3D2/ww3dformat.h"
 #include "WWMath/wwmath.h"
 #include <cstring>
+#ifdef _WIN32
 #include <d3dx8core.h>
+#endif
 
 W3DProfilerFrameCapture::W3DProfilerFrameCapture()
 {
@@ -51,6 +53,7 @@ bool W3DProfilerFrameCapture::ShouldReuseLastCapture(UnsignedInt currentTimeMs) 
 
 void W3DProfilerFrameCapture::Capture(UnsignedInt displayWidth, UnsignedInt displayHeight)
 {
+#ifdef _WIN32
 	if (!PROFILER_IS_CONNECTED)
 		return;
 
@@ -250,6 +253,10 @@ void W3DProfilerFrameCapture::Capture(UnsignedInt displayWidth, UnsignedInt disp
 	intermediateTexture = nullptr;
 	REF_PTR_RELEASE(surfaceClass);
 	REF_PTR_RELEASE(renderTarget);
+#else
+	(void)displayWidth;
+	(void)displayHeight;
+#endif
 }
 
 #endif // PROFILER_ENABLED
