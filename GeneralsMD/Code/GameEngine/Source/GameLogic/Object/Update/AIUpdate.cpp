@@ -1808,15 +1808,11 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 		return FALSE;
 
 	const Object* self = getObject();
-	if (self->isKindOf(KINDOF_PATH_THROUGH_EACH_OTHER) &&
-		other->isKindOf(KINDOF_PATH_THROUGH_EACH_OTHER) && self->getRelationship(other) == ALLIES)
+	if (HordeContain::isHordeMember(self) || HordeContain::isHordeMember(other) || self->getRelationship(other) != ENEMIES)
 		return FALSE;
 
 	AIUpdateInterface* aiOther = other->getAI();
 	if (aiOther == nullptr)
-		return FALSE;
-	if ((m_retailGroupRouteLeader != INVALID_ID || aiOther->m_retailGroupRouteLeader != INVALID_ID) &&
-		ignoreRetailGroupAnchorContact(other))
 		return FALSE;
 	if (RetailFileLayers::enabled() && self->isKindOf(KINDOF_SHIP) != other->isKindOf(KINDOF_SHIP) && TheTerrainLogic)
 	{

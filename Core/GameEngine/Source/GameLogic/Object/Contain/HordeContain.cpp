@@ -1611,6 +1611,14 @@ const HordeContain* HordeContain::get(const Object* object)
 	return contain && contain->isHordeContain() ? static_cast<const HordeContain*>(contain) : nullptr;
 }
 
+Bool HordeContain::isHordeMember(const Object* object)
+{
+	if (object->testStatus(OBJECT_STATUS_HORDE_MEMBER))
+		return TRUE;
+	const Object* producer = TheGameLogic->findObjectByID(object->getProducerID());
+	return producer && producer->isKindOf(KINDOF_HORDE);
+}
+
 Object* HordeContain::getAnchor(Object* member)
 {
 	Object* anchor = member ? member->getContainedBy() : nullptr;
