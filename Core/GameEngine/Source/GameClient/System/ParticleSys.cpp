@@ -972,6 +972,8 @@ ParticleSystemInfo::ParticleSystemInfo()
 	m_priority = PARTICLE_PRIORITY_LOWEST;
 	m_particleType = INVALID_TYPE;
 	m_emissionVolumeType = INVALID_VOLUME;
+	m_emissionVelocityType = INVALID_VELOCITY;
+	m_shaderType = INVALID_SHADER;
 	m_particleAlignment = PARTICLE_ALIGNMENT_BILLBOARD;
 	m_isEmitAboveGroundOnly = false;
 	m_isParticleUpTowardsEmitter = false;
