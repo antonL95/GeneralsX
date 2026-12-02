@@ -41,7 +41,7 @@ def check_captures(output, frames):
         if dark.filter(ImageFilter.MinFilter(17)).getbbox():
             raise RuntimeError(f"Found a near-black debris rectangle in the impact at frame {frame}")
 
-    for frame, bounds in ((138, (540, 320, 580, 350)), (406, (535, 232, 575, 270))):
+    for frame, bounds in ((138, (738, 308, 778, 338)), (406, (597, 193, 637, 223))):
         with Image.open(output / f"frame-{frame:04d}.png") as image:
             fragment = image.convert("RGB").crop(bounds)
         lava_colors = {(r, g, b) for r, g, b in fragment.getdata() if r - g >= 35 and g - b >= 10}
