@@ -472,12 +472,40 @@ typedef IDirect3D8* (WINAPI *Direct3DCreate8Type) (UINT SDKVersion);
 Direct3DCreate8Type	Direct3DCreate8Ptr = nullptr;
 HINSTANCE D3D8Lib = nullptr;
 
+namespace
+{
+	using EffectGetDevice = void *(WINAPI *)(IDirect3DDevice8 *);
+	using EffectGetTexture = void *(WINAPI *)(IDirect3DBaseTexture8 *);
+	using EffectCreateShader = HRESULT (WINAPI *)(IDirect3DDevice8 *, BOOL, const DWORD *, void **);
+
+	struct EffectEntryPoints
+	{
+		HINSTANCE lib = nullptr;
+		EffectGetDevice getDevice = nullptr;
+		EffectGetTexture getTexture = nullptr;
+		EffectCreateShader createShader = nullptr;
+	};
+
+	EffectEntryPoints s_effectEntryPoints;
+
+	const EffectEntryPoints &Effect_Entry_Points(HINSTANCE lib)
+	{
+		if (s_effectEntryPoints.lib != lib)
+		{
+			s_effectEntryPoints.lib = lib;
+			s_effectEntryPoints.getDevice = reinterpret_cast<EffectGetDevice>(GetProcAddress(lib, "DXVKGetD3D9EffectDevice"));
+			s_effectEntryPoints.getTexture = reinterpret_cast<EffectGetTexture>(GetProcAddress(lib, "DXVKGetD3D9EffectTexture"));
+			s_effectEntryPoints.createShader = reinterpret_cast<EffectCreateShader>(GetProcAddress(lib, "DXVKCreateD3D9EffectShader"));
+		}
+		return s_effectEntryPoints;
+	}
+}
+
 void *DX8Wrapper::Get_Effect_Device9()
 {
-	using GetDevice = void *(WINAPI *)(IDirect3DDevice8 *);
 	if (!D3D8Lib || !D3DDevice)
 		return nullptr;
-	const auto getDevice = reinterpret_cast<GetDevice>(GetProcAddress(D3D8Lib, "DXVKGetD3D9EffectDevice"));
+	const auto getDevice = Effect_Entry_Points(D3D8Lib).getDevice;
 	if (!getDevice)
 		return nullptr;
 	Apply_Render_State_Changes();
@@ -486,19 +514,17 @@ void *DX8Wrapper::Get_Effect_Device9()
 
 void *DX8Wrapper::Get_Effect_Texture9(IDirect3DBaseTexture8 *texture)
 {
-	using GetTexture = void *(WINAPI *)(IDirect3DBaseTexture8 *);
 	if (!D3D8Lib || !texture)
 		return nullptr;
-	const auto getTexture = reinterpret_cast<GetTexture>(GetProcAddress(D3D8Lib, "DXVKGetD3D9EffectTexture"));
+	const auto getTexture = Effect_Entry_Points(D3D8Lib).getTexture;
 	return getTexture ? getTexture(texture) : nullptr;
 }
 
 void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
 {
-	using CreateShader = HRESULT (WINAPI *)(IDirect3DDevice8 *, BOOL, const DWORD *, void **);
 	if (!D3D8Lib || !D3DDevice)
 		return nullptr;
-	const auto createShader = reinterpret_cast<CreateShader>(GetProcAddress(D3D8Lib, "DXVKCreateD3D9EffectShader"));
+	const auto createShader = Effect_Entry_Points(D3D8Lib).createShader;
 	void *shader = nullptr;
 	if (!createShader || FAILED(createShader(D3DDevice, vertex ? TRUE : FALSE,
 		reinterpret_cast<const DWORD *>(tokens), &shader)))
@@ -794,6 +820,7 @@ void DX8Wrapper::Shutdown()
 		FreeLibrary(D3D8Lib);
 		D3D8Lib = nullptr;
 	}
+	s_effectEntryPoints = EffectEntryPoints();
 
 	_RenderDeviceNameTable.Clear();		 // note - Delete_All() resizes the vector, causing a reallocation.  Clear is better. jba.
 	_RenderDeviceShortNameTable.Clear();
