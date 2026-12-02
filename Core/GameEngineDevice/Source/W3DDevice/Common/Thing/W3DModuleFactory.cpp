@@ -32,20 +32,15 @@
 #include "W3DDevice/GameClient/Module/W3DDebrisDraw.h"
 #include "W3DDevice/GameClient/Module/W3DDefaultDraw.h"
 #include "W3DDevice/GameClient/Module/W3DBuffDraw.h"
-#include "W3DDevice/GameClient/Module/W3DDependencyModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DScriptedModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DHordeModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DLaserDraw.h"
-#include "W3DDevice/GameClient/Module/W3DPoliceCarDraw.h"
 #include "W3DDevice/GameClient/Module/W3DProjectileStreamDraw.h"
 #include "W3DDevice/GameClient/Module/W3DRopeDraw.h"
 #include "W3DDevice/GameClient/Module/W3DSupplyDraw.h"
-#include "W3DDevice/GameClient/Module/W3DScienceModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DTankDraw.h"
 #include "W3DDevice/GameClient/Module/W3DTruckDraw.h"
-#include "W3DDevice/GameClient/Module/W3DTankTruckDraw.h"
-#include "W3DDevice/GameClient/Module/W3DTracerDraw.h"
 #include "W3DDevice/GameClient/Module/W3DTreeDraw.h"
 #include "W3DDevice/GameClient/Module/W3DPropDraw.h"
 #include "W3DDevice/GameClient/Module/W3DFloorDraw.h"
@@ -77,15 +72,10 @@ void W3DModuleFactory::init()
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 #endif
 	addModule( W3DProjectileStreamDraw );
-	addModule( W3DPoliceCarDraw );
 	addModule( W3DRopeDraw );
-	addModule( W3DScienceModelDraw );
 	addModule( W3DSupplyDraw );
-	addModule( W3DDependencyModelDraw );
 	addModule( W3DTankDraw );
 	addModule( W3DTruckDraw );
-	addModule( W3DTracerDraw );
-	addModule( W3DTankTruckDraw );
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 	addModule( W3DTreeDraw );
 	addModule( W3DPropDraw );

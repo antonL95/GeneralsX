@@ -48,7 +48,6 @@ class OBBoxClass;
 
 class ObjectDrawInterface;
 class DebrisDrawInterface;
-class TracerDrawInterface;
 class RopeDrawInterface;
 class LaserDrawInterface;
 class Object;
@@ -105,9 +104,6 @@ public:
 	virtual DebrisDrawInterface* getDebrisDrawInterface() { return nullptr; }
 	virtual const DebrisDrawInterface* getDebrisDrawInterface() const { return nullptr; }
 
-	virtual TracerDrawInterface* getTracerDrawInterface() { return nullptr; }
-	virtual const TracerDrawInterface* getTracerDrawInterface() const { return nullptr; }
-
 	virtual RopeDrawInterface* getRopeDrawInterface() { return nullptr; }
 	virtual const RopeDrawInterface* getRopeDrawInterface() const { return nullptr; }
 
@@ -133,13 +129,6 @@ class DebrisDrawInterface
 public:
 	virtual void setModelName(AsciiString name, Color color, ShadowType t) = 0;
 	virtual void setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX) = 0;
-};
-
-//-------------------------------------------------------------------------------------------------
-class TracerDrawInterface
-{
-public:
-	virtual void setTracerParms(Real speed, Real length, Real width, const RGBColor& color, Real initialOpacity) = 0;
 };
 
 //-------------------------------------------------------------------------------------------------

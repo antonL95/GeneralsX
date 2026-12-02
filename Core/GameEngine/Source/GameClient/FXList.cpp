@@ -408,15 +408,6 @@ public:
 				speed = primarySpeed;
 			}
 
-			TracerDrawInterface* tdi = nullptr;
-			for (DrawModule** d = tracer->getDrawModules(); *d; ++d)
-			{
-				if ((tdi = (*d)->getTracerDrawInterface()) != nullptr)
-				{
-					tdi->setTracerParms(speed, m_length, m_width, m_color, 1.0f);
-				}
-			}
-
 			// estimate how long it will take us to get to the destination
 			Real dist = calcDist(*primary, *secondary) - m_length;
 			Real frames = (dist >= 0.0f && speed >= 0.0f) ? (dist / speed) : 1;
