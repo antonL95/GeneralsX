@@ -122,6 +122,7 @@ struct TCheckMovementInfo
 	const std::set<ObjectID>* departingGroup = nullptr;
 	const ICoord2D* previousCell = nullptr;
 	// Output
+	Bool sameHordeMoving = FALSE;
 	Int								allyFixedCount;
 	Bool							enemyFixed;
 	Bool							allyMoving;
@@ -1878,6 +1879,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 {
 	info.allyFixedCount = 0;
 	info.allyMoving = false;
+	info.sameHordeMoving = FALSE;
 	info.allyGoal = false;
 	info.enemyFixed = false;
 
@@ -1928,7 +1930,10 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			if (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING) {
 				unit = TheGameLogic->findObjectByID(posUnit);
 				const Bool movingAlly = unit && obj->getRelationship(unit) == ALLIES;
-				if (movingAlly && !ignoresOccupantKind(obj, unit, TRUE) && !passesOverOccupant(obj, unit, TRUE)) {
+				if (movingAlly && isSameHorde(obj, unit)) {
+					info.sameHordeMoving = TRUE;
+				}
+				else if (movingAlly && !ignoresOccupantKind(obj, unit, TRUE) && !passesOverOccupant(obj, unit, TRUE)) {
 					info.allyMoving = true;
 				}
 				if (info.considerTransient) {
@@ -3253,7 +3258,10 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			}
 
 			newCostSoFar = newCell->costSoFar( parentCell );
-			if (info.allyMoving && dx<10 && dy<10 && info.allyFixedCount == 0) {
+			if (info.sameHordeMoving && dx<10 && dy<10) {
+				newCostSoFar += 3*COST_DIAGONAL;
+			}
+			else if (info.allyMoving && dx<10 && dy<10 && info.allyFixedCount == 0) {
 				newCostSoFar += COST_DIAGONAL;
 			}
 
