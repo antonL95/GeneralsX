@@ -484,6 +484,7 @@ public:  // ********************************************************************
 
 	virtual void disregardDrawable( Drawable *draw );				///< Drawable is being destroyed, clean up any UI elements associated with it
 
+	void prepareDraw();
 	virtual void preDraw();														///< Logic which needs to occur before the UI renders
 	virtual void draw() override = 0;													///< Render the in-game user interface
 	virtual void postDraw();													///< Logic which needs to occur after the UI renders
@@ -747,7 +748,8 @@ protected:
 	void clearFloatingText();							///< clear the floating text list
 
 	void clearWorldAnimations();					///< delete all world animations
-	void updateAndDrawWorldAnimations();	///< update and draw visible world animations
+	void updateWorldAnimations();
+	void drawWorldAnimations();
 
 	SuperweaponInfo* findSWInfo(Int playerIndex, const AsciiString& powerName, ObjectID id, const SpecialPowerTemplate *powerTemplate);
 

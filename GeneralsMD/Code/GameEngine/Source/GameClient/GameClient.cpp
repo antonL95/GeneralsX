@@ -790,6 +790,7 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
+	TheInGameUI->prepareDraw();
 	TheDisplay->prepareDraw();
 
 	{

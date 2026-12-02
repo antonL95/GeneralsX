@@ -2013,20 +2013,18 @@ void InGameUI::updatePlannedBuildGhosts()
 	}
 }
 
-void InGameUI::preDraw()
+void InGameUI::prepareDraw()
 {
 	handleBuildPlacements();
 	updatePlannedBuildGhosts();
-
-	// handle radius-cursors, if any
 	handleRadiusCursor();
+	updateWorldAnimations();
+}
 
-	// draw the floating text first;
+void InGameUI::preDraw()
+{
 	drawFloatingText();
-
-	// draw world animations
-	updateAndDrawWorldAnimations();
-
+	drawWorldAnimations();
 }
 
 void InGameUI::updateSuperweaponEva()
@@ -6021,7 +6019,7 @@ static const UnsignedInt FRAMES_BEFORE_EXPIRE_TO_FADE = static_cast<float>(LOGIC
 // ------------------------------------------------------------------------------------------------
 /** Update all world animations and draw the visible ones */
 // ------------------------------------------------------------------------------------------------
-void InGameUI::updateAndDrawWorldAnimations()
+void InGameUI::updateWorldAnimations()
 {
 	// TheSuperHackers @tweak bobtista World animation Z-rise is now decoupled from the render update.
 	const Real zRiseTimeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
@@ -6056,6 +6054,16 @@ void InGameUI::updateAndDrawWorldAnimations()
 		{
 			wad->m_worldPos.z += wad->m_zRisePerSecond / LOGICFRAMES_PER_SECOND * zRiseTimeScale;
 		}
+
+		++it;
+	}
+}
+
+void InGameUI::drawWorldAnimations()
+{
+	for (WorldAnimationListIterator it = m_worldAnimationList.begin(); it != m_worldAnimationList.end();)
+	{
+		WorldAnimationData *wad = *it;
 
 		//
 		// don't bother going forward with the draw process if this location is shrouded for
