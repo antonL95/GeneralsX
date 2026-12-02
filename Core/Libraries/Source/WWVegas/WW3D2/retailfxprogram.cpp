@@ -292,6 +292,50 @@ bool validShaderInstruction(Words words, ShaderStage stage, size_t &length)
 	return cursor == length + 1;
 }
 
+void collectFloatReads(Words operands, unsigned opcode, ShaderStage stage,
+	std::array<bool, 256> &reads, std::array<bool, 256> &literals)
+{
+	if (opcode == 0x1f || opcode == 0x30 || operands.empty())
+		return;
+	if (opcode == 0x51)
+	{
+		literals[registerIndex(operands.front())] = true;
+		return;
+	}
+	for (const auto operand : operands)
+	{
+		if (registerClass(operand) != RegisterClass::Constant)
+			continue;
+		if (operand & 0x2000u)
+			std::fill_n(reads.begin(), floatRegisterCount(stage), true);
+		else
+			reads[registerIndex(operand)] = true;
+	}
+}
+
+RegisterRange coveringRange(const std::array<bool, 256> &used)
+{
+	const auto first = std::find(used.begin(), used.end(), true);
+	if (first == used.end())
+		return {};
+	const auto last = std::find(used.rbegin(), used.rend(), true).base();
+	return {static_cast<unsigned>(first - used.begin()), static_cast<unsigned>(last - first)};
+}
+
+RegisterRange coveringRange(const std::vector<Binding> &bindings, unsigned bank)
+{
+	RegisterRange range;
+	for (const auto &binding : bindings)
+	{
+		if (binding.bank != bank)
+			continue;
+		const unsigned end = std::max(range.first + range.count, binding.first + binding.count);
+		range.first = range.count ? std::min(range.first, binding.first) : binding.first;
+		range.count = end - range.first;
+	}
+	return range;
+}
+
 unsigned inputCount(unsigned operation)
 {
 	switch (operation)
@@ -456,6 +500,8 @@ std::optional<Program> readProgram(std::span<const uint8_t> bytes, bool vertex)
 		(modelThree ? ShaderStage::Pixel30 : ShaderStage::Pixel20);
 	words = words.subspan(1);
 	bool constantsSeen = false, preshaderSeen = false;
+	std::array<bool, 256> floatReads{};
+	std::array<bool, 256> floatLiterals{};
 	std::array<bool, 24> elseSeen{};
 	std::array<unsigned, 16> repeatCount{};
 	size_t nesting = 0;
@@ -523,11 +569,16 @@ std::optional<Program> readProgram(std::span<const uint8_t> bytes, bool vertex)
 					return std::nullopt;
 				--nesting;
 			}
+			collectFloatReads(words.subspan(1, operands), opcode, stage, floatReads, floatLiterals);
 			words = words.subspan(1 + operands);
 		}
 	}
 	if (words.size() != 1 || words.front() != 0x0000ffffu || !constantsSeen || nesting || repeating)
 		return std::nullopt;
+	for (size_t i = 0; i < floatReads.size(); ++i)
+		floatReads[i] = floatReads[i] && !floatLiterals[i];
+	program.floatReads = coveringRange(floatReads);
+	program.booleanReads = coveringRange(program.bindings, 0);
 	return program;
 }
 

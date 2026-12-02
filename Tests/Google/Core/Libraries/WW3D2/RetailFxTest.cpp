@@ -244,6 +244,34 @@ TEST(RetailFxTest, ValidatesShaderModelThreeWaterInstructions)
 	EXPECT_FALSE(accepts(false, {0x03000042, 0x800f0000, 0xb0e40000, 0xa0e40800}));
 }
 
+TEST(RetailFxTest, CoversOnlyTheFloatRegistersAShaderReads)
+{
+	const auto reads = [](std::initializer_list<uint32_t> instructions) {
+		std::vector<uint32_t> words = {0xfffe0200, 0x0008fffe, 0x42415443, 28, 0, 0xfffe0200, 0, 0, 0, 0};
+		words.insert(words.end(), instructions);
+		words.push_back(0x0000ffff);
+		return RetailFX::readProgram(encodeWords(words), true);
+	};
+	const auto direct = reads({
+		0x05000051, 0xa00f0009, 0xa0e40014, 0, 0, 0,
+		0x02000001, 0x800f0000, 0xa0e40003,
+		0x03000002, 0x800f0000, 0xa0e40006, 0xa0e40009
+	});
+	ASSERT_TRUE(direct);
+	EXPECT_EQ(direct->floatReads.first, 3u);
+	EXPECT_EQ(direct->floatReads.count, 4u);
+	EXPECT_EQ(direct->booleanReads.count, 0u);
+
+	const auto relative = reads({0x03000001, 0x800f0000, 0xa0e42003, 0xb0ff0000});
+	ASSERT_TRUE(relative);
+	EXPECT_EQ(relative->floatReads.first, 0u);
+	EXPECT_EQ(relative->floatReads.count, 256u);
+
+	const auto none = reads({0x02000001, 0x800f0000, 0x90e40000});
+	ASSERT_TRUE(none);
+	EXPECT_EQ(none->floatReads.count, 0u);
+}
+
 TEST(RetailFxTest, EvaluatesParticlePreshaderComparisons)
 {
 	const uint32_t words[] = {

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <cstring>
 #include <utility>
 
 namespace RetailFX
@@ -74,6 +75,168 @@ std::optional<Sampler> readSampler(const Effect &effect, const Binding &binding)
 	return sampler;
 }
 
+class ScopedDeviceState
+{
+public:
+	explicit ScopedDeviceState(IDirect3DDevice9 *device) : m_device(device)
+	{
+		IDirect3DVertexDeclaration9 *declaration = nullptr;
+		IDirect3DVertexShader9 *vertex = nullptr;
+		IDirect3DPixelShader9 *pixel = nullptr;
+		IDirect3DVertexBuffer9 *stream = nullptr;
+		IDirect3DIndexBuffer9 *indices = nullptr;
+		m_valid = SUCCEEDED(device->GetVertexDeclaration(&declaration));
+		m_valid = SUCCEEDED(device->GetVertexShader(&vertex)) && m_valid;
+		m_valid = SUCCEEDED(device->GetPixelShader(&pixel)) && m_valid;
+		m_valid = SUCCEEDED(device->GetStreamSource(0, &stream, &m_streamOffset, &m_streamStride)) && m_valid;
+		m_valid = SUCCEEDED(device->GetIndices(&indices)) && m_valid;
+		m_declaration.reset(declaration);
+		m_vertex.reset(vertex);
+		m_pixel.reset(pixel);
+		m_stream.reset(stream);
+		m_indices.reset(indices);
+	}
+	~ScopedDeviceState() { restore(); }
+	ScopedDeviceState(const ScopedDeviceState &) = delete;
+	ScopedDeviceState &operator=(const ScopedDeviceState &) = delete;
+
+	bool valid() const { return m_valid; }
+
+	bool setRenderState(D3DRENDERSTATETYPE state, DWORD value)
+	{
+		DWORD previous;
+		if (FAILED(m_device->GetRenderState(state, &previous)))
+			return false;
+		if (previous == value)
+			return true;
+		m_renderStates.push_back({state, previous});
+		return SUCCEEDED(m_device->SetRenderState(state, value));
+	}
+
+	bool setSamplerState(unsigned slot, D3DSAMPLERSTATETYPE state, DWORD value)
+	{
+		DWORD previous;
+		if (FAILED(m_device->GetSamplerState(slot, state, &previous)))
+			return false;
+		if (previous == value)
+			return true;
+		m_samplerStates.push_back({slot, state, previous});
+		return SUCCEEDED(m_device->SetSamplerState(slot, state, value));
+	}
+
+	bool setTexture(unsigned slot, IDirect3DBaseTexture9 *texture)
+	{
+		IDirect3DBaseTexture9 *previous = nullptr;
+		if (FAILED(m_device->GetTexture(slot, &previous)))
+			return false;
+		Com<IDirect3DBaseTexture9> held(previous);
+		if (previous == texture)
+			return true;
+		m_textures.emplace_back(slot, std::move(held));
+		return SUCCEEDED(m_device->SetTexture(slot, texture));
+	}
+
+	bool setVertexConstants(RegisterRange range, const Registers &values)
+	{
+		return setFloats(range, values, m_vertexFloats,
+			[this](UINT first, float *out, UINT count) { return m_device->GetVertexShaderConstantF(first, out, count); },
+			[this](UINT first, const float *in, UINT count) { return m_device->SetVertexShaderConstantF(first, in, count); });
+	}
+
+	bool setPixelConstants(RegisterRange range, const Registers &values)
+	{
+		return setFloats(range, values, m_pixelFloats,
+			[this](UINT first, float *out, UINT count) { return m_device->GetPixelShaderConstantF(first, out, count); },
+			[this](UINT first, const float *in, UINT count) { return m_device->SetPixelShaderConstantF(first, in, count); });
+	}
+
+	bool setVertexBooleans(RegisterRange range, const Registers &values)
+	{
+		if (!range.count)
+			return true;
+		std::array<BOOL, 16> next{};
+		std::copy_n(values.booleans.begin() + range.first, range.count, next.begin());
+		if (FAILED(m_device->GetVertexShaderConstantB(range.first, m_booleans.data(), range.count)))
+			return false;
+		m_booleanRange = range;
+		return SUCCEEDED(m_device->SetVertexShaderConstantB(range.first, next.data(), range.count));
+	}
+
+	bool restore()
+	{
+		if (std::exchange(m_restored, true) || !m_valid)
+			return m_valid;
+		bool restored = true;
+		const auto apply = [&restored](HRESULT result) { restored = SUCCEEDED(result) && restored; };
+		for (auto item = m_renderStates.rbegin(); item != m_renderStates.rend(); ++item)
+			apply(m_device->SetRenderState(item->state, item->value));
+		for (auto item = m_samplerStates.rbegin(); item != m_samplerStates.rend(); ++item)
+			apply(m_device->SetSamplerState(item->slot, item->state, item->value));
+		for (auto item = m_textures.rbegin(); item != m_textures.rend(); ++item)
+			apply(m_device->SetTexture(item->first, item->second.get()));
+		if (m_vertexFloats.range.count)
+			apply(m_device->SetVertexShaderConstantF(m_vertexFloats.range.first,
+				m_vertexFloats.values[m_vertexFloats.range.first].data(), m_vertexFloats.range.count));
+		if (m_pixelFloats.range.count)
+			apply(m_device->SetPixelShaderConstantF(m_pixelFloats.range.first,
+				m_pixelFloats.values[m_pixelFloats.range.first].data(), m_pixelFloats.range.count));
+		if (m_booleanRange.count)
+			apply(m_device->SetVertexShaderConstantB(m_booleanRange.first, m_booleans.data(), m_booleanRange.count));
+		apply(m_device->SetVertexDeclaration(m_declaration.get()));
+		apply(m_device->SetVertexShader(m_vertex.get()));
+		apply(m_device->SetPixelShader(m_pixel.get()));
+		apply(m_device->SetStreamSource(0, m_stream.get(), m_streamOffset, m_streamStride));
+		apply(m_device->SetIndices(m_indices.get()));
+		return restored;
+	}
+
+private:
+	struct RenderStateValue { D3DRENDERSTATETYPE state; DWORD value; };
+	struct SamplerStateValue { unsigned slot; D3DSAMPLERSTATETYPE state; DWORD value; };
+	struct SavedFloats
+	{
+		RegisterRange range;
+		std::array<Register, 256> values;
+	};
+
+	template<typename Get, typename Set>
+	static bool setFloats(RegisterRange range, const Registers &values, SavedFloats &saved, Get get, Set set)
+	{
+		if (!range.count)
+			return true;
+		if (FAILED(get(range.first, saved.values[range.first].data(), range.count)))
+			return false;
+		const auto differs = [&](unsigned index) {
+			return std::memcmp(&saved.values[index], &values.floats[index], sizeof(Register)) != 0;
+		};
+		unsigned first = range.first, end = range.first + range.count;
+		while (first < end && !differs(first))
+			++first;
+		while (end > first && !differs(end - 1))
+			--end;
+		saved.range = {first, end - first};
+		return first == end || SUCCEEDED(set(first, values.floats[first].data(), end - first));
+	}
+
+	IDirect3DDevice9 *m_device;
+	Com<IDirect3DVertexDeclaration9> m_declaration;
+	Com<IDirect3DVertexShader9> m_vertex;
+	Com<IDirect3DPixelShader9> m_pixel;
+	Com<IDirect3DVertexBuffer9> m_stream;
+	Com<IDirect3DIndexBuffer9> m_indices;
+	UINT m_streamOffset = 0;
+	UINT m_streamStride = 0;
+	std::vector<RenderStateValue> m_renderStates;
+	std::vector<SamplerStateValue> m_samplerStates;
+	std::vector<std::pair<unsigned, Com<IDirect3DBaseTexture9>>> m_textures;
+	SavedFloats m_vertexFloats;
+	SavedFloats m_pixelFloats;
+	std::array<BOOL, 16> m_booleans;
+	RegisterRange m_booleanRange;
+	bool m_valid = false;
+	bool m_restored = false;
+};
+
 }
 
 struct NativePass::Data
@@ -82,7 +245,6 @@ struct NativePass::Data
 	Com<IDirect3DPixelShader9> pixel;
 	Com<IDirect3DVertexDeclaration9> declaration;
 	Com<IDirect3DTexture9> white;
-	Com<IDirect3DStateBlock9> meshState;
 	std::vector<std::pair<D3DRENDERSTATETYPE, DWORD>> states;
 	std::vector<Sampler> samplers;
 	Program vs;
@@ -93,7 +255,7 @@ struct NativePass::Data
 
 	bool draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
 		const std::function<void *(std::string_view)> &getTexture,
-		const std::function<bool()> &issueDraw, bool reuseState = false);
+		const std::function<bool(ScopedDeviceState &)> &issueDraw);
 };
 
 std::unique_ptr<NativePass> NativePass::makeWater(void *handle, const Effect &effect, CreateShader createShader)
@@ -347,9 +509,9 @@ bool NativePass::drawWater(void *handle, std::span<const WaterVertex> vertices, 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (vertices.empty() || indices.empty())
 		return false;
-	return m_data->draw(device, setBinding, getTexture, [&] {
-		if (FAILED(device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) ||
-			(additive && FAILED(device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE))))
+	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
+		if (!state.setRenderState(D3DRS_CULLMODE, D3DCULL_NONE) ||
+			(additive && !state.setRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE)))
 			return false;
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(WaterVertex)));
@@ -368,13 +530,13 @@ bool NativePass::drawRiverWater(void *handle, std::span<const RiverWaterVertex> 
 	const float destination = blend.floats[0][0];
 	if (destination != static_cast<float>(D3DBLEND_ONE) && destination != static_cast<float>(D3DBLEND_INVSRCALPHA))
 		return false;
-	return m_data->draw(device, setBinding, getTexture, [&] {
-		return SUCCEEDED(device->SetRenderState(D3DRS_DESTBLEND, static_cast<DWORD>(destination))) &&
-			SUCCEEDED(device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD)) &&
-			SUCCEEDED(device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE)) &&
+	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
+		return state.setRenderState(D3DRS_DESTBLEND, static_cast<DWORD>(destination)) &&
+			state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) &&
+			state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE) &&
 			SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 				static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(RiverWaterVertex)));
-	}, true);
+	});
 }
 
 bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, std::span<const uint32_t> baseIndices,
@@ -385,21 +547,21 @@ bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (base.empty() || baseIndices.empty() || (!thirdIndices.empty() && (!thirdAtlas || third.empty())))
 		return false;
-	return m_data->draw(device, setBinding, getTexture, [&] {
+	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		const auto draw = [&](auto vertices, auto indices) {
 			return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 				static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(TerrainVertex)));
 		};
-		if (FAILED(device->SetRenderState(D3DRS_COLORWRITEENABLE, 7u)) ||
-			FAILED(device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE)) ||
-			FAILED(device->SetRenderState(D3DRS_DEPTHBIAS, std::bit_cast<uint32_t>(-0.000001f))) ||
-			FAILED(device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE)) || !draw(base, baseIndices))
+		if (!state.setRenderState(D3DRS_COLORWRITEENABLE, 7u) ||
+			!state.setRenderState(D3DRS_ZWRITEENABLE, FALSE) ||
+			!state.setRenderState(D3DRS_DEPTHBIAS, std::bit_cast<uint32_t>(-0.000001f)) ||
+			!state.setRenderState(D3DRS_ALPHABLENDENABLE, FALSE) || !draw(base, baseIndices))
 			return false;
-		if ((!blendIndices.empty() || !thirdIndices.empty()) && FAILED(device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE)))
+		if ((!blendIndices.empty() || !thirdIndices.empty()) && !state.setRenderState(D3DRS_ALPHABLENDENABLE, TRUE))
 			return false;
 		if (!blendIndices.empty() && !draw(blend, blendIndices))
 			return false;
-		if (!thirdIndices.empty() && (FAILED(device->SetTexture(0, static_cast<IDirect3DBaseTexture9 *>(thirdAtlas))) ||
+		if (!thirdIndices.empty() && (!state.setTexture(0, static_cast<IDirect3DBaseTexture9 *>(thirdAtlas)) ||
 			!draw(third, thirdIndices)))
 			return false;
 		return true;
@@ -412,16 +574,16 @@ bool NativePass::drawVegetation(void *handle, std::span<const VegetationVertex> 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (vertices.empty() || indices.empty())
 		return false;
-	return m_data->draw(device, setBinding, getTexture, [&] {
-		return SUCCEEDED(device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE)) &&
-			SUCCEEDED(device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE)) &&
+	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
+		return state.setRenderState(D3DRS_ALPHABLENDENABLE, FALSE) &&
+			state.setRenderState(D3DRS_CULLMODE, D3DCULL_NONE) &&
 			SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 				static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(VegetationVertex)));
 	});
 }
 
 bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
-	const std::function<void *(std::string_view)> &getTexture, const std::function<bool()> &issueDraw, bool reuseState)
+	const std::function<void *(std::string_view)> &getTexture, const std::function<bool(ScopedDeviceState &)> &issueDraw)
 {
 	Registers vertexRegs, pixelRegs;
 	if (!device || !fillRegisters(vs, setBinding, vertexRegs) || !fillRegisters(ps, setBinding, pixelRegs))
@@ -438,41 +600,30 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 		textures[sampler.slot] = texture;
 	}
 
-	Com<IDirect3DStateBlock9> localState;
-	auto &saved = reuseState ? meshState : localState;
-	if (!saved)
-	{
-		IDirect3DStateBlock9 *block = nullptr;
-		if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &block)))
-			return false;
-		saved.reset(block);
-	}
-	else if (FAILED(saved->Capture()))
+	ScopedDeviceState saved(device);
+	if (!saved.valid())
 		return false;
 	const bool ready = [&] {
 		for (const auto &[state, value] : states)
-			if (FAILED(device->SetRenderState(state, value)))
+			if (!saved.setRenderState(state, value))
 				return false;
 		for (const auto &sampler : samplers)
 		{
-			if (FAILED(device->SetTexture(sampler.slot, textures[sampler.slot])))
+			if (!saved.setTexture(sampler.slot, textures[sampler.slot]))
 				return false;
 			for (const auto &[state, value] : sampler.states)
-				if (FAILED(device->SetSamplerState(sampler.slot, state, value)))
+				if (!saved.setSamplerState(sampler.slot, state, value))
 					return false;
 		}
-		std::array<BOOL, 16> booleans{};
-		std::copy(vertexRegs.booleans.begin(), vertexRegs.booleans.end(), booleans.begin());
 		return SUCCEEDED(device->SetVertexDeclaration(declaration.get())) &&
 			SUCCEEDED(device->SetVertexShader(vertex.get())) &&
 			SUCCEEDED(device->SetPixelShader(pixel.get())) &&
-			SUCCEEDED(device->SetVertexShaderConstantF(0, vertexRegs.floats[0].data(), 256)) &&
-			SUCCEEDED(device->SetVertexShaderConstantB(0, booleans.data(), 16)) &&
-			SUCCEEDED(device->SetPixelShaderConstantF(0, pixelRegs.floats[0].data(),
-				D3DSHADER_VERSION_MAJOR(ps.tokens.front()) == 3 ? 224 : 32));
+			saved.setVertexConstants(vs.floatReads, vertexRegs) &&
+			saved.setVertexBooleans(vs.booleanReads, vertexRegs) &&
+			saved.setPixelConstants(ps.floatReads, pixelRegs);
 	}();
-	const bool drawn = ready && issueDraw();
-	const bool restored = SUCCEEDED(saved->Apply());
+	const bool drawn = ready && issueDraw(saved);
+	const bool restored = saved.restore();
 	return drawn && restored;
 }
 
@@ -499,24 +650,24 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (vertices.empty() || indices.empty())
 		return false;
-	return m_data->draw(device, setBinding, getTexture, [&] {
+	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		const bool categoryState = m_data->useCategoryDepthAndCull;
 		const bool blend = alphaBlend || m_data->composite;
-		if (FAILED(device->SetRenderState(D3DRS_ALPHATESTENABLE, alphaTest ? TRUE : FALSE)) ||
-			(alphaTest && (FAILED(device->SetRenderState(D3DRS_ALPHAREF, alphaRef)) ||
-				FAILED(device->SetRenderState(D3DRS_ALPHAFUNC, alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL)))) ||
-			FAILED(device->SetRenderState(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE)) ||
-			(blend && (FAILED(device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD)) ||
-				FAILED(device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE)))) ||
-			(alphaBlend && (FAILED(device->SetRenderState(D3DRS_SRCBLEND, toD3DBlend(srcBlend))) ||
-				FAILED(device->SetRenderState(D3DRS_DESTBLEND, toD3DBlend(dstBlend))))) ||
-			FAILED(device->SetRenderState(D3DRS_FOGENABLE, FALSE)) ||
-			((categoryState || alphaBlend) && FAILED(device->SetRenderState(D3DRS_ZWRITEENABLE, depthWrite ? TRUE : FALSE))) ||
-			((categoryState || twoSided) && FAILED(device->SetRenderState(D3DRS_CULLMODE, twoSided ? D3DCULL_NONE : D3DCULL_CW))))
+		if (!state.setRenderState(D3DRS_ALPHATESTENABLE, alphaTest ? TRUE : FALSE) ||
+			(alphaTest && (!state.setRenderState(D3DRS_ALPHAREF, alphaRef) ||
+				!state.setRenderState(D3DRS_ALPHAFUNC, alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL))) ||
+			!state.setRenderState(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE) ||
+			(blend && (!state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) ||
+				!state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE))) ||
+			(alphaBlend && (!state.setRenderState(D3DRS_SRCBLEND, toD3DBlend(srcBlend)) ||
+				!state.setRenderState(D3DRS_DESTBLEND, toD3DBlend(dstBlend)))) ||
+			!state.setRenderState(D3DRS_FOGENABLE, FALSE) ||
+			((categoryState || alphaBlend) && !state.setRenderState(D3DRS_ZWRITEENABLE, depthWrite ? TRUE : FALSE)) ||
+			((categoryState || twoSided) && !state.setRenderState(D3DRS_CULLMODE, twoSided ? D3DCULL_NONE : D3DCULL_CW)))
 			return false;
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
-	}, true);
+	});
 }
 
 #else

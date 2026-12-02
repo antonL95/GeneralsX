@@ -44,9 +44,17 @@ struct Instruction
 	Operand output;
 };
 
+struct RegisterRange
+{
+	unsigned first = 0;
+	unsigned count = 0;
+};
+
 struct Program
 {
 	std::vector<uint32_t> tokens;
+	RegisterRange floatReads;
+	RegisterRange booleanReads;
 	std::vector<Binding> bindings;
 	std::vector<Binding> inputs;
 	std::vector<double> literals;
