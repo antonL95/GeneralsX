@@ -5715,6 +5715,8 @@ void Object::loadPostProcess()
 		m_visualModelConditionsMissing = FALSE;
 		m_visualModelConditions = m_drawable ? m_drawable->getModelConditionFlags() : m_logicModelConditions;
 		m_visualModelConditions.clear(MAKE_MODELCONDITION_MASK2(MODELCONDITION_WADING, MODELCONDITION_SWIMMING));
+		if (m_contain && m_contain->isGarrisonable())
+			m_visualModelConditions.set(MODELCONDITION_GARRISONED, m_contain->getContainCount() > 0);
 	}
 }
 
