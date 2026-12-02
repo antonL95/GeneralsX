@@ -40,6 +40,7 @@
 //#define ENABLE_CATEGORY_LOG
 //#define ENABLE_STRIPING
 
+#include <optional>
 #include "dx8renderer.h"
 #include "dx8wrapper.h"
 #include "dx8polygonrenderer.h"
@@ -1326,10 +1327,7 @@ void DX8SkinFVFCategoryContainer::Render()
 		maxVertexCount = 65535;
 	}
 
-	DynamicVBAccessClass vb(
-		sorting ? BUFFER_TYPE_DYNAMIC_SORTING : BUFFER_TYPE_DYNAMIC_DX8,
-		dynamic_fvf_type,
-		maxVertexCount);
+	std::optional<DynamicVBAccessClass> vb;
 	SNAPSHOT_SAY(("DynamicVBAccess - %s - %d vertices",sorting ? "sorting" : "non-sorting",VisibleVertexCount));
 
 	unsigned int renderedVertexCount=0;
@@ -1337,12 +1335,19 @@ void DX8SkinFVFCategoryContainer::Render()
 	for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
 		visible->Set_Used_Skin_Vertices(false);
 	bool deferredRound = false;
+	const bool mirrored = ShaderClass::Is_Backface_Culling_Inverted();
 
 	MeshClass * mesh = VisibleSkinHead;
 	MeshClass * remainingMesh = VisibleSkinHead;
 	while (renderedVertexCount < VisibleVertexCount)
 	{	mesh = remainingMesh;
-		{	DynamicVBAccessClass::WriteLockClass l(&vb);
+		if (!vb || deferredRound)
+		{
+			DX8Wrapper::Set_Vertex_Buffer(nullptr);
+			vb.reset();
+			vb.emplace(sorting ? BUFFER_TYPE_DYNAMIC_SORTING : BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, maxVertexCount);
+		}
+		{	DynamicVBAccessClass::WriteLockClass l(&*vb);
 			VertexFormatXYZNDUV2 * dest_verts = l.Get_Formatted_Vertex_Array();
 			unsigned vertex_offset=0;
 			remainingMesh = nullptr;
@@ -1358,7 +1363,8 @@ void DX8SkinFVFCategoryContainer::Render()
 					mesh = mesh->Peek_Next_Visible_Skin();
 					continue;
 				}
-				if (!remainingMesh && !sorting && !mesh->Needs_Skin_Vertices())
+				const bool faded = mesh->Get_Alpha_Override() != 1.0f || mesh->Get_Animation_Opacity() != 1.0f;
+				if (!remainingMesh && !sorting && !mirrored && !faded && !mesh->Needs_Skin_Vertices())
 				{
 					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
 					renderedVertexCount += mesh_vertex_count;
@@ -1441,9 +1447,9 @@ void DX8SkinFVFCategoryContainer::Render()
 			}
 		}
 
-		SNAPSHOT_SAY(("Set vb: %x ib: %x",&vb.FVF_Info(),index_buffer));
+		SNAPSHOT_SAY(("Set vb: %x ib: %x",&vb->FVF_Info(),index_buffer));
 
-		DX8Wrapper::Set_Vertex_Buffer(vb);
+		DX8Wrapper::Set_Vertex_Buffer(*vb);
 		DX8Wrapper::Set_Index_Buffer(index_buffer,0);
 
 		//Flush the meshes which fit in the vertex buffer, applying all texture variations
@@ -1471,7 +1477,7 @@ void DX8SkinFVFCategoryContainer::Render()
 		}
 	}
 
-	for (MeshClass *visible = VisibleSkinHead; visible; visible = visible->Peek_Next_Visible_Skin())
+	for (MeshClass *visible = VisibleSkinHead; visible && !mirrored; visible = visible->Peek_Next_Visible_Skin())
 		visible->Set_Needs_Skin_Vertices(visible->Used_Skin_Vertices());
 
 	//remove all the rendered data from queues
