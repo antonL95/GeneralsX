@@ -292,17 +292,17 @@ const VeterancyLevelFlags VETERANCY_LEVEL_FLAGS_NONE = 0x00000000;
 // the 32-bit VeterancyLevelFlags range. With 1U, it wraps to bit 31 (matching Windows x86).
 inline Bool getVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags & (1U << (dt - 1))) != 0;
+	return (flags & (1U << ((dt - 1) & 31))) != 0;
 }
 
 inline VeterancyLevelFlags setVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags | (1U << (dt - 1)));
+	return (flags | (1U << ((dt - 1) & 31)));
 }
 
 inline VeterancyLevelFlags clearVeterancyLevelFlag(VeterancyLevelFlags flags, VeterancyLevel dt)
 {
-	return (flags & ~(1U << (dt - 1)));
+	return (flags & ~(1U << ((dt - 1) & 31)));
 }
 
 // ----------------------------------------------------------------------------------------------
