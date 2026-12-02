@@ -790,6 +790,8 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
+	TheDisplay->prepareDraw();
+
 	{
 		USE_PERF_TIMER(GameClient_draw)
 

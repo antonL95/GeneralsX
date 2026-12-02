@@ -2206,10 +2206,20 @@ void W3DDisplay::update()
 		updateViews();
 	}
 
+	updateLevelOfDetail();
+}
+
+void W3DDisplay::prepareDraw()
+{
+	if (TheGlobalData->m_headless)
+		return;
+
+	const Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
+	if (!freezeTime && TheScriptEngine->isTimeFast())
+		return;
+
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
 		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
-
-	updateLevelOfDetail();
 }
 
 //=============================================================================

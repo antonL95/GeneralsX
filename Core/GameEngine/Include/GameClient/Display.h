@@ -84,6 +84,7 @@ public:
 	virtual void init() override { };																///< Initialize
 	virtual void reset() override;																		///< Reset system
 	virtual void update() override;																	///< Update system
+	virtual void prepareDraw() {}
 
 	//---------------------------------------------------------------------------------------
 	// Display attribute methods
