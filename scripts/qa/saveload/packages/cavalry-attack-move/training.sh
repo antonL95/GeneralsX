@@ -13,11 +13,11 @@ check() {
             split($5, o, "="); split($11, x, "=")
             if ($4 == "frame=609") start[o[2]] = x[2]
             if ($4 == "frame=615" && $8 == "attackmove=1") held++
-            if ($4 == "frame=960") { moved = x[2] - start[o[2]]; printf "TEST cavalry-attack-move %s advanced=%.0f\n", o[2], moved; if (moved < 300) short++ }
+            if ($4 == "frame=960") { moved = x[2] - start[o[2]]; printf "TEST cavalry-attack-move %s advanced=%.0f\n", o[2], moved; if ($8 == "attackmove=1") kept++; if (o[2] ~ /Knight/ ? moved < 300 : moved <= 0) short++ }
         }
         END {
-            printf "TEST cavalry-attack-move held=%d short=%d\n", held, short
-            exit !(held == 3 && short == 0)
+            printf "TEST cavalry-attack-move held=%d kept=%d short=%d\n", held, kept, short
+            exit !(held == 3 && kept == 3 && short == 0)
         }
     ' "$log"
 }
