@@ -145,7 +145,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "PrisonVisual", 32, 32 },
 #endif
 	{ "PropagandaTowerBehavior", 16, 16 },
-	{ "BunkerBusterBehavior", 16, 16 },
 	{ "ObjectTracker", 128, 32 },
 	{ "OCLUpdate", 16, 16 },
 	{ "BodyParticleSystem", 196, 64 },
@@ -190,7 +189,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "CleanupAreaPower", 32, 32 },
 	{ "ObjectCreationUpgrade", 196, 32 },
 	{ "JetSlowDeathBehavior", 64, 32 },
-	{ "BattleBusSlowDeathBehavior", 64, 32 },
 	{ "RebuildHoleBehavior", 64, 32 },
 	{ "RebuildHoleExposeDie", 64, 32 },
 	{ "RepairDockUpdate", 32, 32 },

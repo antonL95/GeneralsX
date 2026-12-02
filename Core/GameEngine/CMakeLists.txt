@@ -386,7 +386,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/AutoHealBehavior.h
 #    Include/GameLogic/Module/BaikonurLaunchPower.h
 #    Include/GameLogic/Module/BaseRegenerateUpdate.h
-#    Include/GameLogic/Module/BattleBusSlowDeathBehavior.h
 #    Include/GameLogic/Module/BattlePlanUpdate.h
 #    Include/GameLogic/Module/BehaviorModule.h
 #    Include/GameLogic/Module/BodyModule.h
@@ -395,7 +394,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/BridgeBehavior.h
 #    Include/GameLogic/Module/BridgeScaffoldBehavior.h
 #    Include/GameLogic/Module/BridgeTowerBehavior.h
-#    Include/GameLogic/Module/BunkerBusterBehavior.h
 #    Include/GameLogic/Module/CashBountyPower.h
 #    Include/GameLogic/Module/CashHackSpecialPower.h
 #    Include/GameLogic/Module/CaveContain.h
@@ -1059,12 +1057,10 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Map/TerrainLogic.cpp
 #    Source/GameLogic/Object/Armor.cpp
 #    Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp
-#    Source/GameLogic/Object/Behavior/BattleBusSlowDeathBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BehaviorModule.cpp
 #    Source/GameLogic/Object/Behavior/BridgeBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BridgeTowerBehavior.cpp
-#    Source/GameLogic/Object/Behavior/BunkerBusterBehavior.cpp
 #    Source/GameLogic/Object/Behavior/CountermeasuresBehavior.cpp
 #    Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
