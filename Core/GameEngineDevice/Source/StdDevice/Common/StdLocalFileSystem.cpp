@@ -61,6 +61,21 @@ static std::string lowercaseAscii(std::string text)
 	return text;
 }
 
+struct DirectoryListing
+{
+	std::filesystem::file_time_type stamp;
+	std::unordered_map<std::string, std::filesystem::path> names;
+};
+
+static std::mutex directoryListingMutex;
+static std::unordered_map<std::string, DirectoryListing> directoryListings;
+
+static void invalidateDirectoryListings()
+{
+	std::lock_guard<std::mutex> lock(directoryListingMutex);
+	directoryListings.clear();
+}
+
 static std::filesystem::path findEntryIgnoringCase(const std::filesystem::path& directory, const std::string& name, Int access)
 {
 	std::error_code ec;
@@ -74,19 +89,20 @@ static std::filesystem::path findEntryIgnoringCase(const std::filesystem::path& 
 		return std::filesystem::path();
 	}
 
-	static std::mutex mutex;
-	static std::unordered_map<std::string, std::unordered_map<std::string, std::filesystem::path>> listings;
-	std::lock_guard<std::mutex> lock(mutex);
-	auto listing = listings.find(directory.string());
-	if (listing == listings.end())
+	std::lock_guard<std::mutex> lock(directoryListingMutex);
+	std::error_code stampError;
+	const auto stamp = std::filesystem::last_write_time(directory, stampError);
+	auto listing = directoryListings.find(directory.string());
+	if (listing == directoryListings.end() || stampError || listing->second.stamp != stamp)
 	{
-		std::unordered_map<std::string, std::filesystem::path> names;
+		DirectoryListing fresh;
+		fresh.stamp = stamp;
 		for (auto& entry : std::filesystem::directory_iterator(directory, ec))
-			names.emplace(lowercaseAscii(entry.path().filename().string()), entry.path().filename());
-		listing = listings.emplace(directory.string(), std::move(names)).first;
+			fresh.names.emplace(lowercaseAscii(entry.path().filename().string()), entry.path().filename());
+		listing = directoryListings.insert_or_assign(directory.string(), std::move(fresh)).first;
 	}
-	const auto found = listing->second.find(lowercaseAscii(name));
-	return found == listing->second.end() ? std::filesystem::path() : found->second;
+	const auto found = listing->second.names.find(lowercaseAscii(name));
+	return found == listing->second.names.end() ? std::filesystem::path() : found->second;
 }
 #endif
 
@@ -254,6 +270,12 @@ File * StdLocalFileSystem::openFile(const Char *filename, Int access, size_t buf
 		}
 	}
 
+#ifndef _WIN32
+	if (access & (File::WRITE | File::CREATE)) {
+		invalidateDirectoryListings();
+	}
+#endif
+
 	StdLocalFile *file = newInstance( StdLocalFile );
 
 	if (file->open(path.string().c_str(), access, bufferSize) == FALSE) {
@@ -311,6 +333,9 @@ void StdLocalFileSystem::init()
 
 void StdLocalFileSystem::reset()
 {
+#ifndef _WIN32
+	invalidateDirectoryListings();
+#endif
 }
 
 //DECLARE_PERF_TIMER(StdLocalFileSystem_doesFileExist)
@@ -469,6 +494,9 @@ Bool StdLocalFileSystem::createDirectory(AsciiString directory)
 		if (ec) {
 			result = FALSE;
 		}
+#ifndef _WIN32
+		invalidateDirectoryListings();
+#endif
 	}
 	return result;
 }
@@ -495,6 +523,9 @@ void StdLocalFileSystem::setAssetRootPath(const AsciiString& path)
 	s_assetFallbackPath = std::filesystem::path(std::move(p));
 	fprintf(stderr, "[ASSET_ROOT] StdLocalFileSystem asset root fallback set to '%s'\n", s_assetFallbackPath.string().c_str());
 	fflush(stderr);
+#ifndef _WIN32
+	invalidateDirectoryListings();
+#endif
 	DEBUG_LOG(("StdLocalFileSystem::setAssetRootPath - asset fallback path set to '%s'", s_assetFallbackPath.string().c_str()));
 }
 #endif
