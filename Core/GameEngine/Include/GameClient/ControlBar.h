@@ -41,6 +41,8 @@
 #include "GameLogic/WeaponSetFlags.h"
 
 #include <array>
+#include <string_view>
+#include <unordered_map>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
@@ -817,6 +819,8 @@ public:
 
 private:
 	CommandButton* m_commandButtons = nullptr;
+	std::unordered_map<std::string_view, CommandButton*> m_commandButtonIndex;
+	Bool m_commandButtonIndexValid = FALSE;
 	CommandSet* m_commandSets = nullptr;
 	CommandSet* m_createAHeroCommandSets = nullptr;
 };

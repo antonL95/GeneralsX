@@ -2266,13 +2266,17 @@ void ControlBar::evaluateContextUI()
 //-------------------------------------------------------------------------------------------------
 CommandButton *CommandCatalog::findNonConstCommandButton( const AsciiString& name )
 {
-
-	for( const CommandButton *command = m_commandButtons; command; command = command->getNext() )
-		if( command->getName() == name )
-			return const_cast<CommandButton*>((const CommandButton*)command->getFinalOverride());
-
-	return nullptr;  // not found
-
+	if (!m_commandButtonIndexValid)
+	{
+		m_commandButtonIndex.clear();
+		for (CommandButton* command = m_commandButtons; command; command = command->friend_getNext())
+			m_commandButtonIndex.emplace(std::string_view(command->getName().str(), command->getName().getLength()), command);
+		m_commandButtonIndexValid = TRUE;
+	}
+	const auto found = m_commandButtonIndex.find(std::string_view(name.str(), name.getLength()));
+	if (found == m_commandButtonIndex.end())
+		return nullptr;
+	return const_cast<CommandButton*>((const CommandButton*)found->second->getFinalOverride());
 }
 
 CommandCatalog* CommandCatalog::forINI()
@@ -2316,6 +2320,8 @@ CommandCatalog::~CommandCatalog()
 
 void CommandCatalog::reset()
 {
+	m_commandButtonIndex.clear();
+	m_commandButtonIndexValid = FALSE;
 	while (m_createAHeroCommandSets)
 	{
 		CommandSet* next = m_createAHeroCommandSets->friend_getNext();
@@ -2386,6 +2392,8 @@ CommandButton *CommandCatalog::newCommandButton( const AsciiString& name )
 
 	// link to list
 	newButton->friend_addToList(&m_commandButtons);
+	if (m_commandButtonIndexValid)
+		m_commandButtonIndex.insert_or_assign(std::string_view(newButton->getName().str(), newButton->getName().getLength()), newButton);
 
 	// return the new button
 	return newButton;
