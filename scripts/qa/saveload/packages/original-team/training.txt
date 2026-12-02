@@ -1,0 +1,12 @@
+244 create PlyrCreeps OriginalTeamFixtureGarrison 0 1120,3660,0
+244 create PlyrCreeps OriginalTeamFixtureUnit 0 1120,3690,0
+244 create PlyrCreeps OriginalTeamFixtureCave 0 1160,3660,0
+244 create PlyrCreeps OriginalTeamFixtureUnit 1 1160,3690,0
+248 original-team-enter PlyrCreeps OriginalTeamFixtureGarrison 0 PlyrCreeps:OriginalTeamFixtureUnit:0
+252 original-team-leave PlyrCreeps OriginalTeamFixtureGarrison 0 PlyrCreeps:OriginalTeamFixtureUnit:0
+254 original-team-enter PlyrCreeps OriginalTeamFixtureCave 0 PlyrCreeps:OriginalTeamFixtureUnit:1
+258 original-team-leave PlyrCreeps OriginalTeamFixtureCave 0 PlyrCreeps:OriginalTeamFixtureUnit:1
+262 destroy PlyrCreeps OriginalTeamFixtureGarrison 0
+262 destroy PlyrCreeps OriginalTeamFixtureCave 0
+262 destroy PlyrCreeps OriginalTeamFixtureUnit 0
+262 destroy PlyrCreeps OriginalTeamFixtureUnit 1

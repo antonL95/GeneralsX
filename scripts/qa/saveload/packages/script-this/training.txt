@@ -1,0 +1,4 @@
+244 create PlyrCreeps ScriptThisFixtureUnit 0 1080,3660,0
+248 script-this-start PlyrCreeps ScriptThisFixtureUnit 0
+252 script-this-probe PlyrCreeps ScriptThisFixtureUnit 0
+256 destroy PlyrCreeps ScriptThisFixtureUnit 0

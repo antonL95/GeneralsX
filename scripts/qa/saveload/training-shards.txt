@@ -297,3 +297,5 @@
 1 anticategory-sides
 4 idle-worker-destroy
 4 sequential-stop
+4 script-this
+4 original-team
