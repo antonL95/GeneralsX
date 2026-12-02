@@ -35,6 +35,7 @@
 #include "Common/Science.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
+#include "Common/Team.h"
 #include "GameLogic/Scripts.h"
 
 class DataChunkInput;
