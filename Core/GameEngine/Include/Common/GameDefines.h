@@ -23,10 +23,6 @@
 #define PRESERVE_BUILDING_RESUMPTION_DELAY (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
 #endif
 
-#ifndef PRESERVE_CHINOOK_PASSENGER_DUMPING
-#define PRESERVE_CHINOOK_PASSENGER_DUMPING (1)
-#endif
-
 #ifndef PRESERVE_HARDCODED_BLACK_LOTUS_CASH_HACK
 #define PRESERVE_HARDCODED_BLACK_LOTUS_CASH_HACK (1)
 #endif

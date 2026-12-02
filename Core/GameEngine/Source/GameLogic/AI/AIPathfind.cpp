@@ -2701,13 +2701,7 @@ Path *Pathfinder::getAircraftPath( const Object *obj, const Coord3D *to )
 	// build a trivial one-node path containing destination, then avoid buildings.
 	Path *thePath = newInstance(Path);
 	const AIUpdateInterface *ai = obj->getAI();
-	ObjectID avoidObject = INVALID_ID;
-	if (ai) {
-		avoidObject = ai->getBuildingToNotPathAround();
-	}
 
-	// If it is an aircraft that circles (like raptors & migs) we need to adjust the destination
-	// to one that doesn't clip buildings.
 	Bool checkClips = false;
 	if (ai && ai->getCurLocomotor()) {
 		if (ai->getCurLocomotor()->getAppearance() == LOCO_WINGS) {
@@ -2718,7 +2712,7 @@ Path *Pathfinder::getAircraftPath( const Object *obj, const Coord3D *to )
 	Real radius = 100;
 	Coord3D adjDest = *to;
 	if (checkClips) {
-		circleClipsTallBuilding(obj->getPosition(), to, radius, avoidObject, &adjDest);
+		circleClipsTallBuilding(obj->getPosition(), to, radius, INVALID_ID, &adjDest);
 	}
 	thePath->prependNode(&adjDest, LAYER_GROUND);
 	Coord3D pos = *obj->getPosition();
@@ -2728,7 +2722,7 @@ Path *Pathfinder::getAircraftPath( const Object *obj, const Coord3D *to )
 	PathNode *curNode = thePath->getFirstNode();
 	while (curNode && curNode->getNext()) {
 		Coord3D newPos1, newPos2, newPos3;
-		if (segmentIntersectsTallBuilding(curNode, curNode->getNext(), avoidObject, &newPos1, &newPos2, &newPos3)) {
+		if (segmentIntersectsTallBuilding(curNode, curNode->getNext(), INVALID_ID, &newPos1, &newPos2, &newPos3)) {
 			PathNode *newNode3 = newInstance(PathNode);
 			newNode3->setPosition( &newPos3 );
 			newNode3->setLayer(LAYER_GROUND);

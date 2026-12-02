@@ -367,8 +367,6 @@ public:
 	// this is present solely to allow some special-case things to override, like landed choppers.
 	virtual Bool isAllowedToAdjustDestination() const { return true; }
 	virtual Bool isAllowedToMoveAwayFromUnit() const { return true; }
-	// this is used for Chinooks, so the pathfinder doesn't make 'em avoid 'em... for combat drops!
-	virtual ObjectID getBuildingToNotPathAround() const { return INVALID_ID; }
 
 	// AI Interface implementation -----------------------------------------------------------------------
 	virtual Bool isIdle() const;
