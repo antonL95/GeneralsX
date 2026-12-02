@@ -791,6 +791,7 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 	Player* owner = sourceObj->getControllingPlayer();
 	if (!owner)
 		return;
+	const WeaponFiringScope firing(sourceObj, firingWeapon);
 	const VeterancyLevel veterancy = sourceObj->getVeterancyLevel();
 	for (size_t index = 0; index < m_nuggets.size(); ++index)
 	{
@@ -826,7 +827,7 @@ void WeaponTemplate::launchNuggetProjectiles(const Object* sourceObj, WeaponSlot
 		if (projectileID)
 			*projectileID = projectile->getID();
 		if (!m_projectileSelf)
-			firingWeapon->newProjectileFired(sourceObj, projectile, victimObj, &aim);
+			firing.current()->newProjectileFired(sourceObj, projectile, victimObj, &aim);
 
 		if (ProjectileUpdateInterface* pui = projectileInterface(projectile))
 		{

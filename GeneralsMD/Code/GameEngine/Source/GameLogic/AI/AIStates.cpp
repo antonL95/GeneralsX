@@ -5863,6 +5863,7 @@ StateReturnType AIAttackFireWeaponState::update()
     // that lookl like the //LINKED TURRETS// block, below
 
 
+		const WeaponFiringScope firing(obj, weapon);
 		obj->fireCurrentWeapon(victim);
 
 		//Kris: October 21, 2003 - Patch 1.01
@@ -5878,7 +5879,7 @@ StateReturnType AIAttackFireWeaponState::update()
 
 		// clear this, just in case.
 		obj->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IGNORING_STEALTH ) );
-		Real continueRange = weapon->getContinueAttackRange();
+		Real continueRange = firing.current()->getContinueAttackRange();
 		if (
 			continueRange > 0.0f &&
 			victim &&
@@ -5919,10 +5920,11 @@ StateReturnType AIAttackFireWeaponState::update()
         Weapon *weapon = obj->getWeaponInWeaponSlot( (WeaponSlotType)slot );
         if ( weapon )
         {
+          const WeaponFiringScope firing(obj, weapon);
           if ( weapon->fireWeapon(obj, getMachineGoalPosition()) ) //fire() returns 'reloaded'
             obj->releaseWeaponLock(LOCKED_TEMPORARILY);// unlock, 'cause we're loaded
 
-	  	    obj->notifyFiringTrackerShotFired(weapon, INVALID_ID);
+	  	    obj->notifyFiringTrackerShotFired(firing.current(), INVALID_ID);
         }
       }
     }

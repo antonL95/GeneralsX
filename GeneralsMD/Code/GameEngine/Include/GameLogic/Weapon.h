@@ -723,6 +723,7 @@ class Weapon : public MemoryPoolObject,
 							 public Snapshot
 {
 	friend class WeaponStore;
+	friend class WeaponFiringScope;
 
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( Weapon, "Weapon" )
 
@@ -746,6 +747,7 @@ public:
 
 	// return true if we auto-reloaded our clip after firing.
 	Bool fireWeapon(const Object *source, Object *target, ObjectID* projectileID = nullptr);
+	void retire();
 
 	// return true if we auto-reloaded our clip after firing.
 	Bool fireWeapon(const Object *source, const Coord3D* pos, ObjectID* projectileID = nullptr);
@@ -948,6 +950,7 @@ protected:
 		ObjectID detonationVictimID = INVALID_ID,
 		Bool playFireFX = TRUE
 	);
+	Bool finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay);
 	Real estimateWeaponDamage(const Object *sourceObj, const Object *victimObj, const Coord3D* victimPos);
 	void reloadWithBonus(const Object *source, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload = TRUE);
 
@@ -982,6 +985,24 @@ private:
 
 	// setter function for status that should not be used outside this class
 	void setStatus( WeaponStatus status) { m_status = status; }
+
+	UnsignedInt m_firingScopes = 0;
+	Bool m_retired = FALSE;
+};
+
+class WeaponFiringScope
+{
+public:
+	WeaponFiringScope(const Object* source, Weapon* weapon);
+	~WeaponFiringScope();
+	WeaponFiringScope(const WeaponFiringScope&) = delete;
+	WeaponFiringScope& operator=(const WeaponFiringScope&) = delete;
+	Weapon* current() const;
+
+private:
+	const Object* m_source;
+	Weapon* m_weapon;
+	Bool m_inWeaponSet;
 };
 
 //-------------------------------------------------------------------------------------------------

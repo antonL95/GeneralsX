@@ -1966,10 +1966,11 @@ void Object::fireCurrentWeapon(Object *target)
 	{
 		if (RetailFileLayers::enabled() && weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
+		const WeaponFiringScope firing(this, weapon);
 		Bool reloaded = weapon->fireWeapon(this, target);
 		DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
 		if (m_firingTracker)
-			m_firingTracker->shotFired(weapon, target->getID());
+			m_firingTracker->shotFired(firing.current(), target->getID());
 		if (reloaded)
 			releaseWeaponLock(LOCKED_TEMPORARILY);	// release any temporary locks.
 
@@ -1990,10 +1991,11 @@ void Object::fireCurrentWeapon(const Coord3D* pos)
 	{
 		if (RetailFileLayers::enabled() && weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
+		const WeaponFiringScope firing(this, weapon);
 		Bool reloaded = weapon->fireWeapon(this, pos);
 		DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
 		if (m_firingTracker)
-			m_firingTracker->shotFired(weapon, INVALID_ID);
+			m_firingTracker->shotFired(firing.current(), INVALID_ID);
 		if (reloaded)
 			releaseWeaponLock(LOCKED_TEMPORARILY);	// release any temporary locks.
 

@@ -504,7 +504,8 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 		m_hasDamageWeapon = false;
 		for (Int i = WEAPONSLOT_COUNT - 1; i >= PRIMARY_WEAPON ; --i)
 		{
-			deleteInstance(m_weapons[i]);
+			if (m_weapons[i])
+				m_weapons[i]->retire();
 			m_weapons[i] = nullptr;
 
 			if (set->getNth((WeaponSlotType)i))

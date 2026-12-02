@@ -1049,6 +1049,8 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 	#endif
 	//end -extraLogging
 
+	const WeaponFiringScope firing(sourceObj, firingWeapon);
+
 	//CRCDEBUG_LOG(("WeaponTemplate::fireWeaponTemplate() from %s", DescribeObject(sourceObj).str()));
 	DEBUG_ASSERTCRASH(specificBarrelToUse >= 0, ("specificBarrelToUse should no longer be -1"));
 
@@ -1305,7 +1307,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		else if (damageID == INVALID_ID)
 			damageID = detonationVictimID;
 
-		if( firingWeapon->isLaser() )
+		if( firing.current()->isLaser() )
 		{
 			if( scatterRadius <= getPrimaryDamageRadius( bonus ) || scatterRadius <= getSecondaryDamageRadius( bonus ) )
 			{
@@ -1315,13 +1317,13 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 				{
 					projectileDestination.set( *victimObj->getPosition() );
 				}
-				firingWeapon->createLaser( sourceObj, victimObj, &projectileDestination );
+				firing.current()->createLaser( sourceObj, victimObj, &projectileDestination );
 			}
 			else
 			{
 				//We are missing our intended target, so now we want to aim at the ground at the projectile offset.
 				damageID = INVALID_ID;
-				firingWeapon->createLaser( sourceObj, nullptr, &projectileDestination );
+				firing.current()->createLaser( sourceObj, nullptr, &projectileDestination );
 			}
 			if( inflictDamage )
 			{
@@ -2383,6 +2385,36 @@ Weapon::~Weapon()
 {
 }
 
+void Weapon::retire()
+{
+	if (m_firingScopes)
+		m_retired = TRUE;
+	else
+		deleteInstance(this);
+}
+
+WeaponFiringScope::WeaponFiringScope(const Object* source, Weapon* weapon) :
+	m_source(source),
+	m_weapon(weapon),
+	m_inWeaponSet(source && source->getWeaponInWeaponSlot(weapon->getWeaponSlot()) == weapon)
+{
+	++m_weapon->m_firingScopes;
+}
+
+WeaponFiringScope::~WeaponFiringScope()
+{
+	if (--m_weapon->m_firingScopes == 0 && m_weapon->m_retired)
+		deleteInstance(m_weapon);
+}
+
+Weapon* WeaponFiringScope::current() const
+{
+	if (!m_inWeaponSet || !m_weapon->m_retired)
+		return m_weapon;
+	Weapon* replacement = m_source->getWeaponInWeaponSlot(m_weapon->getWeaponSlot());
+	return replacement ? replacement : m_weapon;
+}
+
 //-------------------------------------------------------------------------------------------------
 void Weapon::computeBonus(const Object *source, WeaponBonusConditionFlags extraBonusFlags, WeaponBonus& bonus) const
 {
@@ -3227,6 +3259,7 @@ Bool Weapon::privateFireWeapon(
 		}
 	}
 
+	const WeaponFiringScope firing(sourceObj, this);
 	WeaponBonus bonus;
 	computeBonus(sourceObj, extraBonusFlags, bonus);
 	if (RetailFileLayers::enabled() &&
@@ -3265,9 +3298,10 @@ Bool Weapon::privateFireWeapon(
 			m_template->getDelayBetweenShots(bonus);
 			for (size_t step = 0; step < targets.size(); ++step)
 			{
-				const auto& target = targets[m_linearTargetIndex];
-				const Bool skip = m_template->m_ignoreLinearFirstTarget && m_linearTargetIndex == 0;
-				m_linearTargetIndex = (m_linearTargetIndex + 1) % targets.size();
+				Weapon* current = firing.current();
+				const auto& target = targets[current->m_linearTargetIndex];
+				const Bool skip = m_template->m_ignoreLinearFirstTarget && current->m_linearTargetIndex == 0;
+				current->m_linearTargetIndex = (current->m_linearTargetIndex + 1) % targets.size();
 				linearDelay = RotwkDuration::engineFrames(std::max(0, target.delay), LOGICFRAMES_PER_SECOND);
 				if (!skip)
 				{
@@ -3275,8 +3309,8 @@ Bool Weapon::privateFireWeapon(
 					pos.x = origin.x + cosine * target.offset.x - sine * target.offset.y;
 					pos.y = origin.y + sine * target.offset.x + cosine * target.offset.y;
 					pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
-					m_template->fireWeaponTemplate(sourceObj, m_wslot, m_curBarrel, nullptr, &pos, bonus,
-						FALSE, ignoreRanges, this, projectileID, inflictDamage, INVALID_ID, playFireFX);
+					m_template->fireWeaponTemplate(sourceObj, m_wslot, current->m_curBarrel, nullptr, &pos, bonus,
+						FALSE, ignoreRanges, current, projectileID, inflictDamage, INVALID_ID, playFireFX);
 				}
 				if (linearDelay > 0)
 					break;
@@ -3317,61 +3351,59 @@ Bool Weapon::privateFireWeapon(
 				isProjectileDetonation, ignoreRanges, this, projectileID, inflictDamage, detonationVictimID, playFireFX);
 		}
 
-		m_lastFireFrame = now;
-		--m_ammoInClip;
-		--m_maxShotCount;
-		--m_numShotsForCurBarrel;
-		if (m_numShotsForCurBarrel <= 0)
-		{
-			++m_curBarrel;
-			m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
-		}
+		reloaded = firing.current()->finishShot(sourceObj, bonus, now, linearDelay);
+	}
 
-		if (m_ammoInClip <= 0)
+	return reloaded;
+}
+
+Bool Weapon::finishShot(const Object* sourceObj, const WeaponBonus& bonus, UnsignedInt now, Int linearDelay)
+{
+	Bool reloaded = false;
+	m_lastFireFrame = now;
+	--m_ammoInClip;
+	--m_maxShotCount;
+	--m_numShotsForCurBarrel;
+	if (m_numShotsForCurBarrel <= 0)
+	{
+		++m_curBarrel;
+		m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
+	}
+
+	if (m_ammoInClip <= 0)
+	{
+		if (m_template->getAutoReloadsClip())
 		{
-			if (m_template->getAutoReloadsClip())
-			{
-				reloadAmmo(sourceObj);
-				reloaded = true;
-			}
-			else
-			{
-				m_status = OUT_OF_AMMO;
-				m_whenWeCanFireAgain = 0x7fffffff;
-				//CRCDEBUG_LOG(("Just set m_whenWeCanFireAgain to %d in Weapon::privateFireWeapon 1", m_whenWeCanFireAgain));
-			}
+			reloadAmmo(sourceObj);
+			reloaded = true;
 		}
 		else
 		{
-			m_status = BETWEEN_FIRING_SHOTS;
-			//CRCDEBUG_LOG(("Weapon::privateFireWeapon() just set m_status to BETWEEN_FIRING_SHOTS"));
-			Int delay = linearDelay >= 0 ? linearDelay : m_template->getDelayBetweenShots(bonus);
-			m_whenLastReloadStarted = now;
-			m_whenWeCanFireAgain = now + delay;
-			if (RetailTestCommands::tracesCombat())
-				std::fprintf(stderr, "TEST cooldown frame=%u weapon=%s source=%u phase=between frames=%d\n",
-					now, getName().str(), static_cast<UnsignedInt>(sourceObj->getID()), delay);
-			//CRCDEBUG_LOG(("Just set m_whenWeCanFireAgain to %d (delay is %d) in Weapon::privateFireWeapon", m_whenWeCanFireAgain, delay));
+			m_status = OUT_OF_AMMO;
+			m_whenWeCanFireAgain = 0x7fffffff;
+		}
+	}
+	else
+	{
+		m_status = BETWEEN_FIRING_SHOTS;
+		Int delay = linearDelay >= 0 ? linearDelay : m_template->getDelayBetweenShots(bonus);
+		m_whenLastReloadStarted = now;
+		m_whenWeCanFireAgain = now + delay;
+		if (RetailTestCommands::tracesCombat())
+			std::fprintf(stderr, "TEST cooldown frame=%u weapon=%s source=%u phase=between frames=%d\n",
+				now, getName().str(), static_cast<UnsignedInt>(sourceObj->getID()), delay);
 
-			// if we are sharing reload times
-			// go through other weapons in weapon set
-			// set their m_whenWeCanFireAgain to this guy's delay
-			// set their m_status to this guy's status
-
-			if ( sourceObj->isReloadTimeShared() )
+		if ( sourceObj->isReloadTimeShared() )
+		{
+			for (Int wt = 0; wt<WEAPONSLOT_COUNT; wt++)
 			{
-				for (Int wt = 0; wt<WEAPONSLOT_COUNT; wt++)
+				Weapon *weapon = sourceObj->getWeaponInWeaponSlot((WeaponSlotType)wt);
+				if (weapon)
 				{
-					Weapon *weapon = sourceObj->getWeaponInWeaponSlot((WeaponSlotType)wt);
-					if (weapon)
-					{
-						weapon->setPossibleNextShotFrame(m_whenWeCanFireAgain);
-						//CRCDEBUG_LOG(("Just set m_whenWeCanFireAgain to %d in Weapon::privateFireWeapon 3", m_whenWeCanFireAgain));
-						weapon->setStatus(BETWEEN_FIRING_SHOTS);
-					}
+					weapon->setPossibleNextShotFrame(m_whenWeCanFireAgain);
+					weapon->setStatus(BETWEEN_FIRING_SHOTS);
 				}
 			}
-
 		}
 	}
 
