@@ -238,6 +238,13 @@ bool MeshModelClass::install_fx_materials(MeshLoadContextClass * context)
 	}
 
 	FxMaterials = context->Fx;
+	FxNormalMaps.assign(FxMaterials->materials.size(), {});
+	for (std::size_t id = 0; id < FxMaterials->materials.size(); ++id) {
+		const auto & material = FxMaterials->materials[id];
+		const auto name = material.get<std::string>("NormalMap", {});
+		if (material.effect == "normalmapped.fx" && !name.empty() && stricmp(name.c_str(), "None") != 0)
+			FxNormalMaps[id] = RefCountPtr<TextureClass>::Create_No_Add_Ref(WW3DAssetManager::Get_Instance()->Get_Texture(name.c_str()));
+	}
 	return true;
 }
 

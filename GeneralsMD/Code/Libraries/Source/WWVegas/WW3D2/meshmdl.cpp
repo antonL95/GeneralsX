@@ -99,6 +99,7 @@ MeshModelClass::MeshModelClass(const MeshModelClass & that) :
 	CurMatDesc = DefMatDesc;
 
 	FxMaterials = that.FxMaterials;
+	FxNormalMaps = that.FxNormalMaps;
 	clone_materials(that);
 }
 
@@ -133,6 +134,7 @@ MeshModelClass & MeshModelClass::operator = (const MeshModelClass & that)
 		}
 
 		FxMaterials = that.FxMaterials;
+		FxNormalMaps = that.FxNormalMaps;
 		clone_materials(that);
 
 		// DMS - using appropriate deallocation method
@@ -148,6 +150,7 @@ MeshModelClass & MeshModelClass::operator = (const MeshModelClass & that)
 void MeshModelClass::Reset(int polycount,int vertcount,int passcount)
 {
 	FxMaterials.reset();
+	FxNormalMaps.clear();
 	//DMS - We must delete the gapfiller object BEFORE the geometry is reset.  Otherwise,
 	// the number of stages and passes gets reset and the gapfiller cannot deallocate properly.
 	delete GapFiller;

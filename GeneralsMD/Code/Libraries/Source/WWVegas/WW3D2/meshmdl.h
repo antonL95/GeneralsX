@@ -52,7 +52,9 @@
 #include "meshgeometry.h"
 #include "meshmatdesc.h"
 #include "WW3D2/dx8list.h"
+#include "WWLib/ref_ptr.h"
 #include <memory>
+#include <vector>
 
 namespace W3dFx { struct Mesh; }
 
@@ -170,6 +172,7 @@ public:
 	void							Set_Pass_Count(int passes)														{ CurMatDesc->Set_Pass_Count(passes); }
 	bool Has_Fx_Materials() const { return FxMaterials != nullptr; }
 	const W3dFx::Mesh *Peek_Fx_Materials() const { return FxMaterials.get(); }
+	TextureClass *Peek_Fx_Normal_Map(unsigned material) const { return material < FxNormalMaps.size() ? FxNormalMaps[material].Peek() : nullptr; }
 	VertexMaterialClass * Peek_Polygon_Material(unsigned polygon, unsigned pass);
 	int							Get_Pass_Count() const														{ return CurMatDesc->Get_Pass_Count(); }
 
@@ -328,6 +331,7 @@ protected:
 	// CurMatDesc - pointer to the currently active material description.
 	MeshMatDescClass *									DefMatDesc;
 	std::shared_ptr<const W3dFx::Mesh>					FxMaterials;
+	std::vector<RefCountPtr<TextureClass>>				FxNormalMaps;
 	MeshMatDescClass *									AlternateMatDesc;
 	MeshMatDescClass *									CurMatDesc;
 

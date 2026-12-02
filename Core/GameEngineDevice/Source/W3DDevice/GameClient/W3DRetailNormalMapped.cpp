@@ -63,11 +63,6 @@ namespace
 
 constexpr auto normalMappedEffect = "shaders/compiled/normalmapped.fxo";
 
-struct TextureRelease
-{
-	void operator()(TextureClass *texture) const { texture->Release_Ref(); }
-};
-
 class NormalMappedRuntime : public DX8_CleanupHook
 {
 public:
@@ -658,9 +653,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	if (!ensureRetailPass(device, normalMapped, normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default"))
 		return false;
 
-	const std::unique_ptr<TextureClass, TextureRelease> normalTexture(
-		normalMapped ? WW3DAssetManager::Get_Instance()->Get_Texture(normalName.c_str()) : nullptr);
-	if (normalMapped && !nativeTexture(normalTexture.get()))
+	TextureClass *normalTexture = normalMapped ? model.Peek_Fx_Normal_Map(*materialId) : nullptr;
+	if (normalMapped && !nativeTexture(normalTexture))
 		return false;
 
 	PackedMesh temporary;
@@ -821,7 +815,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		*materialId,
 		mesh.Get_Name(),
 		diffuse,
-		normalTexture.get(),
+		normalTexture,
 		vertexMaterial,
 		world,
 		fog,
