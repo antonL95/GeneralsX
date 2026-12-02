@@ -166,7 +166,7 @@ Bool StreamingArchiveFile::open( File *file )
 //============================================================================
 // StreamingArchiveFile::openFromArchive
 //============================================================================
-Bool StreamingArchiveFile::openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size)
+Bool StreamingArchiveFile::openFromArchive(File *archiveFile, std::mutex& archiveMutex, const AsciiString& filename, Int offset, Int size)
 {
 	//USE_PERF_TIMER(StreamingArchiveFile)
 	if (archiveFile == nullptr) {
@@ -178,10 +178,12 @@ Bool StreamingArchiveFile::openFromArchive(File *archiveFile, const AsciiString&
 	}
 
 	m_file = archiveFile;
+	m_archiveMutex = &archiveMutex;
 	m_startingPos = offset;
 	m_size = size;
 	m_curPos = 0;
 
+	const std::lock_guard<std::mutex> lock(archiveMutex);
 	if (m_file->seek(offset, File::START) != offset) {
 		return FALSE;
 	}
@@ -222,6 +224,7 @@ Int StreamingArchiveFile::read( void *buffer, Int bytes )
 		return 0;
 	}
 
+	const std::lock_guard<std::mutex> lock(*m_archiveMutex);
 	// There shouldn't be a way that this can fail, because we've already verified that the file
 	// contains at least this many bits.
 	m_file->seek(m_startingPos + m_curPos, File::START);

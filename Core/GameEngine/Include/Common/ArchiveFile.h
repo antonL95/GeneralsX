@@ -28,6 +28,8 @@
 
 #pragma once
 
+#include <mutex>
+
 #include "Common/AsciiString.h"
 #include "Common/ArchiveFileSystem.h"
 
@@ -69,6 +71,7 @@ protected:
 protected:
 	File *m_file; ///< file pointer to the archive file on disk.  Kept open so we don't have to continuously open and close the file all the time.
 	FileInfo m_fileInfo; ///< file info of the archive file on disk.
+	std::mutex m_readMutex;
 	AsciiString m_name; ///< archive file name
 	AsciiString m_path; ///< archive file path
 

@@ -47,6 +47,8 @@
 //           Includes
 //----------------------------------------------------------------------------
 
+#include <mutex>
+
 #include "Common/file.h"
 
 //----------------------------------------------------------------------------
@@ -102,7 +104,7 @@ class RAMFile : public File
 		virtual Bool	scanString(AsciiString &newString) override;									///< return what gets read as a string from the current memory position.
 
 		virtual Bool	open( File *file );																	///< Open file for fast RAM access
-		virtual Bool	openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size); ///< copy file data from the given file at the given offset for the given size.
+		virtual Bool	openFromArchive(File *archiveFile, std::mutex& archiveMutex, const AsciiString& filename, Int offset, Int size);
 		virtual Bool	copyDataToFile(File *localFile);										///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
 
 		/**

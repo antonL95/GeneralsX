@@ -218,7 +218,7 @@ Bool RAMFile::open( File *file )
 //============================================================================
 // RAMFile::openFromArchive
 //============================================================================
-Bool RAMFile::openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size)
+Bool RAMFile::openFromArchive(File *archiveFile, std::mutex& archiveMutex, const AsciiString& filename, Int offset, Int size)
 {
 	//USE_PERF_TIMER(RAMFile)
 	if (archiveFile == nullptr) {
@@ -233,6 +233,7 @@ Bool RAMFile::openFromArchive(File *archiveFile, const AsciiString& filename, In
 	m_data = MSGNEW("RAMFILE") Char [size];	// pool[]ify
 	m_size = size;
 
+	const std::lock_guard<std::mutex> lock(archiveMutex);
 	if (archiveFile->seek(offset, File::START) != offset) {
 		return FALSE;
 	}

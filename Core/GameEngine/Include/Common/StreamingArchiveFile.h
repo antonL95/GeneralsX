@@ -73,6 +73,7 @@ class StreamingArchiveFile : public RAMFile
 	protected:
 
 		File					*m_file;											///< The archive file that I came from
+		std::mutex *m_archiveMutex = nullptr;
 		Int						m_startingPos;								///< My starting position in the archive
 		Int						m_size;												///< My length
 		Int						m_curPos;											///< My current position.
@@ -96,7 +97,7 @@ class StreamingArchiveFile : public RAMFile
 		virtual Bool	scanString(AsciiString &newString) override { DEBUG_CRASH(("Should not call scanString on a streaming file.")); return FALSE; }
 
 		virtual Bool	open( File *file ) override;																	///< Open file for fast RAM access
-		virtual Bool	openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size) override; ///< copy file data from the given file at the given offset for the given size.
+		virtual Bool	openFromArchive(File *archiveFile, std::mutex& archiveMutex, const AsciiString& filename, Int offset, Int size) override;
 		virtual Bool	copyDataToFile(File *localFile) override { DEBUG_CRASH(("Are you sure you meant to copyDataToFile on a streaming file?")); return FALSE; }
 
 		virtual char* readEntireAndClose() override { DEBUG_CRASH(("Are you sure you meant to readEntireAndClose on a streaming file?")); return nullptr; }
