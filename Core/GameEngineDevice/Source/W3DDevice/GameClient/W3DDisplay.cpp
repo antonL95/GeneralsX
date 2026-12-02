@@ -2227,6 +2227,13 @@ void W3DDisplay::prepareDraw()
 	if (TheGlobalData->m_loadScreenRender == TRUE || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 		return;
 
+#ifdef DIRTY_CONDITION_FLAGS
+	if (RetailFileLayers::enabled() && TheTacticalView->getTimeMultiplier() <= 1)
+	{
+		const StDrawableDirtyStuffLocker applyPendingModelStates;
+	}
+#endif
+
 	const ScopedMapperClockDeferral deferMapperClocks;
 	TheTerrainRenderObject->prepareDraw();
 	if (TheWaterRenderObj)
