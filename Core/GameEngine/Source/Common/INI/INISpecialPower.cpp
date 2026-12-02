@@ -37,7 +37,6 @@
 #include "Common/SpecialPowerINI.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
-#include "GameLogic/WeaponNuggetRules.h"
 
 #include <algorithm>
 #include <string_view>
@@ -58,35 +57,39 @@ Bool SpecialPowerObjectFilter::isActive() const
 
 Bool SpecialPowerObjectFilter::matchesObject(const Object* source, const Object* target, const Player* sourcePlayer) const
 {
+	constexpr UnsignedInt relationshipRules = FILTER_SELF | FILTER_ALLIES | FILTER_ENEMIES | FILTER_NEUTRALS | FILTER_SAME_PLAYER;
+	if ((m_rules & relationshipRules) != 0)
+	{
+		const Relationship relationship = sourcePlayer ? sourcePlayer->getRelationship(target->getTeam())
+			: source ? source->getRelationship(target) : NEUTRAL;
+		if (!sourcePlayer && source)
+			sourcePlayer = source->getControllingPlayer();
+		const Bool matches = ((m_rules & FILTER_SELF) != 0 && source == target) ||
+			((m_rules & FILTER_ALLIES) != 0 && relationship == ALLIES) ||
+			((m_rules & FILTER_ENEMIES) != 0 && relationship == ENEMIES) ||
+			((m_rules & FILTER_NEUTRALS) != 0 && relationship == NEUTRAL) ||
+			((m_rules & FILTER_SAME_PLAYER) != 0 && sourcePlayer && sourcePlayer == target->getControllingPlayer());
+		if (!matches)
+			return FALSE;
+	}
 	const AsciiString& name = target->getTemplate()->getName();
 	const auto named = [&name](const AsciiString& other)
 	{
 		return stricmp(name.str(), other.str()) == 0;
 	};
-	const Relationship relationship = sourcePlayer ? sourcePlayer->getRelationship(target->getTeam())
-		: source ? source->getRelationship(target) : NEUTRAL;
-	if (!sourcePlayer && source)
-		sourcePlayer = source->getControllingPlayer();
-	WeaponNuggetRules::FilterFacts facts{};
-	facts.ruleAll = (m_rules & RULE_ALL) != 0;
-	facts.ruleNone = (m_rules & SpecialPowerObjectFilter::RULE_NONE) != 0;
-	facts.wantsSelf = (m_rules & FILTER_SELF) != 0;
-	facts.wantsAllies = (m_rules & FILTER_ALLIES) != 0;
-	facts.wantsEnemies = (m_rules & FILTER_ENEMIES) != 0;
-	facts.wantsNeutrals = (m_rules & FILTER_NEUTRALS) != 0;
-	facts.wantsSamePlayer = (m_rules & FILTER_SAME_PLAYER) != 0;
-	facts.isSelf = source == target;
-	facts.isAlly = relationship == ALLIES;
-	facts.isEnemy = relationship == ENEMIES;
-	facts.isNeutral = relationship == NEUTRAL;
-	facts.isSamePlayer = sourcePlayer && sourcePlayer == target->getControllingPlayer();
-	facts.includedByName = std::any_of(m_includeObjects.begin(), m_includeObjects.end(), named);
-	facts.excludedByName = std::any_of(m_excludeObjects.begin(), m_excludeObjects.end(), named);
-	facts.hasIncludedKinds = m_includeKinds.any();
-	facts.includedByKind = target->isAnyKindOf(m_includeKinds);
-	facts.excludedByKind = target->isAnyKindOf(m_excludeKinds);
-	facts.hasIncludedNames = !m_includeObjects.empty();
-	return WeaponNuggetRules::filterMatches(facts);
+	if (std::any_of(m_includeObjects.begin(), m_includeObjects.end(), named))
+		return TRUE;
+	Bool included = TRUE;
+	if ((m_rules & RULE_ALL) == 0)
+	{
+		if (m_includeKinds.any() || !m_includeObjects.empty())
+			included = target->isAnyKindOf(m_includeKinds);
+		else
+			included = (m_rules & RULE_NONE) == 0;
+	}
+	if (!included || target->isAnyKindOf(m_excludeKinds))
+		return FALSE;
+	return std::none_of(m_excludeObjects.begin(), m_excludeObjects.end(), named);
 }
 
 Bool SpecialPowerObjectFilter::matchesTemplate(const ThingTemplate& thing) const
