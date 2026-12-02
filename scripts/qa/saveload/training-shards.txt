@@ -295,3 +295,4 @@
 1 power-timing-castdown
 1 ini-duplicate-blocks
 1 anticategory-sides
+4 idle-worker-destroy
