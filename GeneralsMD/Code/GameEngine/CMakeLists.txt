@@ -308,13 +308,10 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DozerAIUpdate.h
     Include/GameLogic/Module/BezierProjectileBehavior.h
     Include/GameLogic/Module/DumbProjectileBehavior.h
-    Include/GameLogic/Module/DynamicGeometryInfoUpdate.h
     Include/GameLogic/Module/DynamicShroudClearingRangeUpdate.h
     Include/GameLogic/Module/EnemyNearUpdate.h
     Include/GameLogic/Module/ExperienceScalarUpgrade.h
-    Include/GameLogic/Module/FireOCLAfterWeaponCooldownUpdate.h
     Include/GameLogic/Module/FireSpreadUpdate.h
-    Include/GameLogic/Module/FirestormDynamicGeometryInfoUpdate.h
     Include/GameLogic/Module/AODCrushCollide.h
     Include/GameLogic/Module/FireWeaponCollide.h
     Include/GameLogic/Module/FireWeaponPower.h
@@ -326,14 +323,12 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/FXListDie.h
     Include/GameLogic/Module/GarrisonContain.h
     Include/GameLogic/Module/GrantScienceUpgrade.h
-    Include/GameLogic/Module/GrantStealthBehavior.h
     Include/GameLogic/Module/GrantUpgradeCreate.h
     Include/GameLogic/Module/HealContain.h
     Include/GameLogic/Module/HealCrateCollide.h
     Include/GameLogic/Module/HeightDieUpdate.h
     Include/GameLogic/Module/HighlanderBody.h
     Include/GameLogic/Module/HijackerUpdate.h
-    Include/GameLogic/Module/HordeUpdate.h
     Include/GameLogic/Module/ImmortalBody.h
     Include/GameLogic/Module/InactiveBody.h
     Include/GameLogic/Module/InstantDeathBehavior.h
@@ -817,7 +812,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
-    Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp
     Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
     Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
@@ -926,18 +920,14 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp
-    Source/GameLogic/Object/Update/DynamicGeometryInfoUpdate.cpp
     Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp
     Source/GameLogic/Object/Update/EnemyNearUpdate.cpp
-    Source/GameLogic/Object/Update/FireOCLAfterWeaponCooldownUpdate.cpp
     Source/GameLogic/Object/Update/FireSpreadUpdate.cpp
-    Source/GameLogic/Object/Update/FirestormDynamicGeometryInfoUpdate.cpp
     Source/GameLogic/Object/Update/FireWeaponUpdate.cpp
     Source/GameLogic/Object/Update/FlammableUpdate.cpp
     Source/GameLogic/Object/Update/FloatUpdate.cpp
     Source/GameLogic/Object/Update/HeightDieUpdate.cpp
     Source/GameLogic/Object/Update/HijackerUpdate.cpp
-    Source/GameLogic/Object/Update/HordeUpdate.cpp
     Source/GameLogic/Object/Update/LaserUpdate.cpp
     Source/GameLogic/Object/Update/LifetimeUpdate.cpp
     Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp

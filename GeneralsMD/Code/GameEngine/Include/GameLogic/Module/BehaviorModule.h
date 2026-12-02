@@ -69,7 +69,6 @@ class CountermeasuresBehaviorInterface;
 class SlowDeathBehaviorInterface;
 class PowerPlantUpdateInterface;
 class ProductionUpdateInterface;
-class HordeUpdateInterface;
 class SpecialPowerTemplate;
 class WeaponTemplate;
 class DamageInfo;
@@ -126,7 +125,6 @@ public:
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() = 0;
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() = 0;
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() = 0;
-	virtual HordeUpdateInterface* getHordeUpdateInterface() = 0;
 	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() = 0;
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() = 0;
 	virtual CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() = 0;
@@ -178,7 +176,6 @@ public:
 	virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() override { return nullptr; }
 	virtual SlavedUpdateInterface* getSlavedUpdateInterface() override { return nullptr; }
 	virtual ProductionUpdateInterface* getProductionUpdateInterface() override { return nullptr; }
-	virtual HordeUpdateInterface* getHordeUpdateInterface() override { return nullptr; }
 	virtual PowerPlantUpdateInterface* getPowerPlantUpdateInterface() override { return nullptr; }
 	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() override { return nullptr; }
 	virtual CountermeasuresBehaviorInterface* getCountermeasuresBehaviorInterface() override { return nullptr; }

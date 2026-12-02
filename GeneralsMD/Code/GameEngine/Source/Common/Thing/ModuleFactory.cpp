@@ -45,7 +45,6 @@
 
 // behavior includes
 #include "GameLogic/Module/AutoHealBehavior.h"
-#include "GameLogic/Module/GrantStealthBehavior.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
 #include "GameLogic/Module/BridgeScaffoldBehavior.h"
@@ -104,11 +103,9 @@
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
-#include "GameLogic/Module/DynamicGeometryInfoUpdate.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
 #include "GameLogic/Module/EnemyNearUpdate.h"
 #include "GameLogic/Module/FireSpreadUpdate.h"
-#include "GameLogic/Module/FirestormDynamicGeometryInfoUpdate.h"
 #include "GameLogic/Module/FireWeaponUpdate.h"
 #include "GameLogic/Module/ClickReactionBehavior.h"
 #include "GameLogic/Module/FlammableUpdate.h"
@@ -116,7 +113,6 @@
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Module/HeightDieUpdate.h"
-#include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/PointDefenseLaserUpdate.h"
 #include "GameLogic/Module/AutoFindHealingUpdate.h"
@@ -169,7 +165,6 @@
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpyVisionUpdate.h"
 #include "GameLogic/Module/StickyBombUpdate.h"
-#include "GameLogic/Module/FireOCLAfterWeaponCooldownUpdate.h"
 #include "GameLogic/Module/HijackerUpdate.h"
 #include "GameLogic/Module/StructureCollapseUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
@@ -323,7 +318,6 @@ void ModuleFactory::init()
 
 	// behavior modules
 	addModule( AutoHealBehavior );
-	addModule( GrantStealthBehavior );
 	addModule( BridgeBehavior );
 	addModule( BridgeScaffoldBehavior );
 	addModule( BridgeTowerBehavior );
@@ -402,7 +396,6 @@ void ModuleFactory::init()
 	addModule( DynamicShroudClearingRangeUpdate );
 	addModule( DeployStyleAIUpdate );
 	addModule( AssaultTransportAIUpdate );
-	addModule( HordeUpdate );
 	addModule( ToppleUpdate );
 	addModule( EnemyNearUpdate );
 	addModule( LifetimeUpdate );
@@ -422,8 +415,6 @@ void ModuleFactory::init()
 	addModule( HeightDieUpdate );
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
-	addModule( DynamicGeometryInfoUpdate );
-	addModule( FirestormDynamicGeometryInfoUpdate );
 	addModule( LaserUpdate );
 	addModule( PointDefenseLaserUpdate );
 	addModule( CommandButtonHuntUpdate );
@@ -549,7 +540,6 @@ void ModuleFactory::init()
 	addModule( ProductionUpdate );
 	addModule( ProneUpdate );
 	addModule( StickyBombUpdate );
-	addModule( FireOCLAfterWeaponCooldownUpdate );
 	addModule( HijackerUpdate );
 	addModule( StructureToppleUpdate );
 	addModule( StructureCollapseUpdate );

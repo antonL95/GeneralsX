@@ -51,7 +51,6 @@ class SpawnBehavior;
 class SlowDeathBehaviorInterface;
 class PowerPlantUpdateInterface;
 class ProductionUpdateInterface;
-class HordeUpdateInterface;
 class SpecialPowerTemplate;
 class WeaponTemplate;
 class DamageInfo;

@@ -76,7 +76,6 @@
 #include "Common/AttributeModifierRules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/RunOffMapBehavior.h"
-#include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
@@ -5581,60 +5580,6 @@ Bool AIUpdateInterface::hasFanaticism() const
 }
 
 // ------------------------------------------------------------------------------------------------
-// TheSuperHackers @refactor The implementation has been improved and simplified.
-// ------------------------------------------------------------------------------------------------
-void AIUpdateInterface::evaluateMoraleBonus( Bool inHorde, Bool allowNationalism, HordeActionType type )
-{
-#ifdef ALLOW_DEMORALIZE
-
-	// if we are demoralized, then we can not have horde and nationalism effects
-	if( isDemoralized() )
-	{
-		Object *us = getObject();
-
-		// demoralized
-		us->setWeaponBonusCondition( WEAPONBONUSCONDITION_DEMORALIZED );
-
-		// we cannot have horde bonuses
-		us->clearWeaponBonusCondition( WEAPONBONUSCONDITION_HORDE );
-		us->clearWeaponBonusCondition( WEAPONBONUSCONDITION_NATIONALISM );
-		us->clearWeaponBonusCondition( WEAPONBONUSCONDITION_FANATICISM );
-
-		Drawable *draw = us->getDrawable();
-		if( draw && !us->isKindOf( KINDOF_PORTABLE_STRUCTURE ) )
-		{
-			draw->setTerrainDecal(TERRAIN_DECAL_DEMORALIZED);
-		}
-
-		return;
-	}
-
-	// demoralized
-	us->clearWeaponBonusCondition( WEAPONBONUSCONDITION_DEMORALIZED );
-
-#endif // ALLOW_DEMORALIZE
-
-	//Lorenzen temporarily disabled, since it fights with the horde buff
-	//Object *us = getObject();
-	//Drawable *draw = us->getDrawable();
-	//if ( draw && !us->isKindOf( KINDOF_PORTABLE_STRUCTURE ) )
-	//	draw->setTerrainDecal(TERRAIN_DECAL_NONE);
-
-	switch (type)
-	{
-	case HORDEACTION_HORDE:
-		evaluateNationalismBonusClassic(inHorde, allowNationalism);
-		break;
-
-#if !RETAIL_COMPATIBLE_CRC
-	case HORDEACTION_HORDE_FIXED:
-		evaluateNationalismBonus(inHorde, allowNationalism);
-		break;
-#endif
-	}
-}
-
-// ------------------------------------------------------------------------------------------------
 // TheSuperHackers @info The classic Nationalism Bonus implementation.
 // Is not great, because Nationalism and Fanaticism bonuses are not disabled when leaving the horde.
 // ------------------------------------------------------------------------------------------------
@@ -5710,21 +5655,6 @@ void AIUpdateInterface::setDemoralized( UnsignedInt durationInFrames )
 
 	// overwrite the previous demoralized time left
 	m_demoralizedFramesLeft = durationInFrames;
-
-	// if we turned on or turned off we need to re-evaluate our bonus conditions
-	if( (prevDemoralizedFrames == 0 && m_demoralizedFramesLeft > 0) ||
-			(prevDemoralizedFrames > 0 && m_demoralizedFramesLeft == 0) )
-	{
-		// evaluate demoralization, nationalism, and horde effect as they are all intertwined
-		Object *us = getObject();
-		for( BehaviorModule** u = us->getBehaviorModules(); *u; ++u )
-		{
-			if ( HordeUpdateInterface *hui = (*u)->getHordeUpdateInterface() )
-			{
-				evaluateMoraleBonus( hui->isInHorde(), hui->isAllowedNationalism(), hui->getHordeActionType() );
-			}
-		}
-	}
 }
 #endif
 
