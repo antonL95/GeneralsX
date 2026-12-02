@@ -538,10 +538,27 @@ static Int readRetailTreeTiles(const AsciiString& texture, TileData** tiles, Int
 void W3DTreeBuffer::prepareDraw()
 {
 	if (!RetailFileLayers::enabled() || TheGlobalData->m_useTrees)
+	{
 		loadPendingTexture();
+		if (m_anythingChanged && m_initialized && m_indexTree[0] && m_vertexTree[0])
+			createTreeShadow();
+	}
 	if (RetailFileLayers::enabled() && m_numTrees > 0)
 		if (auto *device = DX8Wrapper::Get_Effect_Device9())
 			loadVegetationPass(device);
+}
+
+void W3DTreeBuffer::createTreeShadow()
+{
+	if (m_shadow || !TheW3DProjectedShadowManager)
+		return;
+	Shadow::ShadowTypeInfo shadowInfo;
+	shadowInfo.allowUpdates = FALSE;
+	shadowInfo.allowWorldAlign = TRUE;
+	shadowInfo.m_type = (ShadowType)SHADOW_DECAL;
+	shadowInfo.m_sizeX = 20;
+	shadowInfo.m_sizeY = 20;
+	m_shadow = TheW3DProjectedShadowManager->createDecalShadow(&shadowInfo);
 }
 
 void W3DTreeBuffer::loadPendingTexture()
@@ -892,15 +909,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 		return;
 	}
 
-	if (m_shadow == nullptr && TheW3DProjectedShadowManager) {
-		Shadow::ShadowTypeInfo shadowInfo;
-		shadowInfo.allowUpdates=FALSE;	//shadow image will never update
-		shadowInfo.allowWorldAlign=TRUE;	//shadow image will wrap around world objects
-		shadowInfo.m_type = (ShadowType)SHADOW_DECAL;
-		shadowInfo.m_sizeX=20;
-		shadowInfo.m_sizeY=20;
-		m_shadow = TheW3DProjectedShadowManager->createDecalShadow(&shadowInfo);
-	}
+	createTreeShadow();
 
 	// TheSuperHackers @bugfix Reset bufferNdx so updateVertexBuffer skips trees absent from this rebuild.
 	for (Int t = 0; t < m_numTrees; t++) {

@@ -323,6 +323,7 @@ protected:
 	void sort( Int iterations );								 ///< Performs partial bubble sort.
 #endif
 	void loadPendingTexture();
+	void createTreeShadow();
 	void loadVegetationPass(void *device);
 	void updateTexture();
 

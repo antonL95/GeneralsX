@@ -336,7 +336,7 @@ void WaterRenderObjClass::prepareRetailWater()
 		if (const auto *river = polygon->getRiverWater())
 		{
 			loadRetailRiverWater(device);
-			for (const AsciiString *name : {&river->riverTexture, &river->noiseTexture, &river->opacityTexture})
+			for (const AsciiString *name : {&river->riverTexture, &river->noiseTexture, &river->opacityTexture, &river->sparklesTexture})
 				if (!name->isEmpty())
 					RetailFX::nativeTexture(m_retailRiverWater->load(*name));
 		}
@@ -344,8 +344,13 @@ void WaterRenderObjClass::prepareRetailWater()
 		{
 			loadRetailStandingWater(device);
 			if (auto &material = m_retailStandingWater->load(*standing))
+			{
 				for (auto *texture : {material->bump.get(), material->environment.get(), material->wave.get()})
 					RetailFX::nativeTexture(texture);
+				if (material->pca)
+					for (const auto &texture : material->pca->textures)
+						RetailFX::nativeTexture(texture.get());
+			}
 		}
 	}
 }
