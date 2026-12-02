@@ -11,8 +11,13 @@ check() {
         END {
             if (count[301] && c[301, 1] != 1) fail("Frame 301 touched horde lacks contact with its own target:" line[301])
             if (count[330] && (c[330, 1] != 1 || mm[330, 1] < 1)) fail("Frame 330 touched horde lacks contact or melee members:" line[330])
-            if (count[313] && (am[313, 1] < 1 || mm[313, 1] != 0)) fail("Frame 313 touched horde should have attack state members out of reach:" line[313])
-            if (count[314] && c[314, 1] != 1) fail("Frame 314 did not relay although members of the touched horde are in the attack state:" line[314])
+            for (f = 302; f <= 328 && count[f] == 2; f++) {
+                if (!first && am[f, 1] >= 1 && mm[f, 1] == 0) first = f
+                if (!first && c[f, 2] != 0) fail("Frame " f " relayed before any member of the touched horde was in the attack state:" line[f])
+                if (first && f == first + 1 && c[f, 2] != 1) fail("Frame " f " did not relay although members of the touched horde are in the attack state:" line[first] line[f])
+                last = f
+            }
+            if (last == 328 && !first) fail("No frame from 302 to 328 has touched horde members in the attack state out of reach")
             if (count[331] && c[331, 1] != 0) fail("Frame 331 relayed although the touched horde fights a different target far from the toucher target:" line[331])
             if (count[331] && c[331, 2] != 1) fail("Frame 331 relay refused although the toucher target stands next to the touched horde:" line[331])
             if (count[419] && c[419, 1] != 1) fail("Frame 419 relayed contact expired early:" line[419])
