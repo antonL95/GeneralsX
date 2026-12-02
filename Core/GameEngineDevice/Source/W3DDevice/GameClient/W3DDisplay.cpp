@@ -70,6 +70,7 @@ static void drawFramerateBar();
 #include "Common/OptionPreferences.h"
 #include "Common/PerfTimer.h"
 #include "Common/FileSystem.h"
+#include "Common/GameUtility.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -2232,6 +2233,7 @@ void W3DDisplay::prepareDraw()
 	if (TheParticleSystemManager)
 		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
 	RetailFX::prepareRetailMeshPasses();
+	W3DBuffDraw::prepareDraw(rts::getObservedOrLocalPlayerIndex_Safe());
 	if (TheW3DPostProcess)
 		TheW3DPostProcess->prepareRetailLookup();
 }
@@ -2631,6 +2633,7 @@ void W3DDisplay::draw()
 
 	if (TheGlobalData->m_headless)
 		return;
+	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)
@@ -2906,7 +2909,7 @@ AGAIN:
 					TheW3DPostProcess->endSceneAndApply();
 				}
 
-				// draw the user interface
+				const DrawFileCheck::Scope interfaceFiles(FALSE);
 				TheInGameUI->DRAW();
 
 				// end of video example code

@@ -48,6 +48,40 @@ void revealBuffArt(RenderObjClass &model)
 			child->Release_Ref();
 		}
 }
+
+Bool isBuffVisible(const Object& owner, Drawable* draw, Int viewer)
+{
+	return draw && !draw->isDrawableEffectivelyHidden() && !draw->getFullyObscuredByShroud() && viewer >= 0 &&
+		ThePartitionManager->getShroudStatusForPlayer(viewer, owner.getPosition()) == CELLSHROUD_CLEAR;
+}
+
+void loadBuffModel(ActiveBuff& active, const Object& owner, Drawable& draw, UnsignedInt now)
+{
+	if (active.attempted)
+		return;
+	active.attempted = TRUE;
+	active.model = active.art->createModel(*W3DDisplay::m_assetManager, draw.getScale(), TheGlobalData->m_weather);
+	if (active.model)
+		revealBuffArt(*active.model);
+	if (std::getenv("GENERALSX_TRACE_RETAIL_FX_LISTS"))
+	{
+		Int visibleMeshes = 0;
+		if (active.model)
+		{
+			if (active.model->Class_ID() == RenderObjClass::CLASSID_MESH)
+				visibleMeshes = !active.model->Is_Hidden();
+			for (Int i = 0; i < active.model->Get_Num_Sub_Objects(); ++i)
+				if (auto* subObject = active.model->Get_Sub_Object(i))
+				{
+					visibleMeshes += subObject->Class_ID() == RenderObjClass::CLASSID_MESH && !subObject->Is_Hidden();
+					subObject->Release_Ref();
+				}
+		}
+		std::fprintf(stderr, "[Retail Buff] model=%s owner=%s id=%u frame=%u duration=%u loaded=%d preDraw=%d visibleMeshes=%d\n",
+			active.art->m_modelName.str(), owner.getTemplate()->getName().str(), static_cast<UnsignedInt>(owner.getID()),
+			now, active.duration, active.model != nullptr, active.art->m_preDraw, visibleMeshes);
+	}
+}
 }
 
 void W3DBuffDrawModuleData::buildFieldParse(MultiIniFieldParse& parse)
@@ -115,6 +149,23 @@ void W3DBuffDraw::reset()
 	activeBuffs.clear();
 }
 
+void W3DBuffDraw::prepareDraw(Int viewer)
+{
+	if (activeBuffs.empty() || !W3DDisplay::m_assetManager)
+		return;
+	const ScopedVisualRandom random(TRUE);
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (auto& [key, active] : activeBuffs)
+	{
+		const Object* owner = TheGameLogic->findObjectByID(key.first);
+		if (!owner || owner->isEffectivelyDead() || now - active.start >= active.duration)
+			continue;
+		Drawable* draw = owner->getDrawable();
+		if (isBuffVisible(*owner, draw, viewer))
+			loadBuffModel(active, *owner, *draw, now);
+	}
+}
+
 void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
 {
 	if (activeBuffs.empty() || !W3DDisplay::m_assetManager)
@@ -137,36 +188,10 @@ void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
 		}
 		++it;
 		Drawable* draw = owner->getDrawable();
-		if (active.art->m_preDraw != preDraw || !draw || draw->isDrawableEffectivelyHidden() ||
-			draw->getFullyObscuredByShroud() || viewer < 0 ||
-			ThePartitionManager->getShroudStatusForPlayer(viewer, owner->getPosition()) != CELLSHROUD_CLEAR)
+		if (active.art->m_preDraw != preDraw || !isBuffVisible(*owner, draw, viewer))
 			continue;
 
-		if (!active.attempted)
-		{
-			active.attempted = TRUE;
-			active.model = active.art->createModel(*W3DDisplay::m_assetManager, draw->getScale(), TheGlobalData->m_weather);
-			if (active.model)
-				revealBuffArt(*active.model);
-			if (std::getenv("GENERALSX_TRACE_RETAIL_FX_LISTS"))
-			{
-				Int visibleMeshes = 0;
-				if (active.model)
-				{
-					if (active.model->Class_ID() == RenderObjClass::CLASSID_MESH)
-						visibleMeshes = !active.model->Is_Hidden();
-					for (Int i = 0; i < active.model->Get_Num_Sub_Objects(); ++i)
-						if (auto* subObject = active.model->Get_Sub_Object(i))
-						{
-							visibleMeshes += subObject->Class_ID() == RenderObjClass::CLASSID_MESH && !subObject->Is_Hidden();
-							subObject->Release_Ref();
-						}
-				}
-				std::fprintf(stderr, "[Retail Buff] model=%s owner=%s id=%u frame=%u duration=%u loaded=%d preDraw=%d visibleMeshes=%d\n",
-					active.art->m_modelName.str(), owner->getTemplate()->getName().str(), static_cast<UnsignedInt>(owner->getID()),
-					now, active.duration, active.model != nullptr, preDraw, visibleMeshes);
-			}
-		}
+		loadBuffModel(active, *owner, *draw, now);
 		if (active.model)
 		{
 			active.model->Set_Transform(*draw->getTransformMatrix());

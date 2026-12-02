@@ -59,10 +59,14 @@
 #include "Lib/PathUtil.h"
 
 #include <array>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace
 {
+	thread_local Bool drawFilesChecked = FALSE;
+
 	std::array<AsciiString, 2> retailLooseRoots(const char* filename)
 	{
 		if (!RetailFileLayers::enabled() || !filename || filename[0] == '/' ||
@@ -206,6 +210,23 @@ void		FileSystem::reset()
 	TheArchiveFileSystem->reset();
 }
 
+DrawFileCheck::Scope::Scope(Bool checked) : m_previous(drawFilesChecked)
+{
+	static const Bool enabled = std::getenv("GENERALSX_TEST_DRAW_FILES") != nullptr;
+	drawFilesChecked = enabled && checked;
+}
+
+DrawFileCheck::Scope::~Scope()
+{
+	drawFilesChecked = m_previous;
+}
+
+void DrawFileCheck::noteOpen(const Char* filename)
+{
+	if (drawFilesChecked)
+		std::fprintf(stderr, "TEST draw-file-open file=%s\n", filename);
+}
+
 //============================================================================
 // FileSystem::open
 //============================================================================
@@ -213,6 +234,7 @@ void		FileSystem::reset()
 File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
 {
 	USE_PERF_TIMER(FileSystem)
+	DrawFileCheck::noteOpen(filename);
 	if (RetailFileLayers::enabled() && instance != 0)
 		return nullptr;
 	File *file = nullptr;

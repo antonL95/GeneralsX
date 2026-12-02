@@ -2124,6 +2124,7 @@ void W3DView::draw()
 	//
 	TheGameClient->resetRenderedObjectCount();
 
+	const DrawFileCheck::Scope interfaceFiles(FALSE);
 	TheDisplay->beginBatch();
 	TheGameClient->iterateDrawablesInRegion( &axisAlignedRegion, drawablePostDraw, this );
 	TheDisplay->endBatch();

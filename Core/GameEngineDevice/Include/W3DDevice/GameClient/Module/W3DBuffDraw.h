@@ -18,6 +18,7 @@ class W3DBuffDraw final : public W3DFloorDraw
 
 public:
 	W3DBuffDraw(Thing* thing, const ModuleData* data) : W3DFloorDraw(thing, data) {}
+	static void prepareDraw(Int viewer);
 	static void render(RenderInfoClass& info, Int viewer, Bool preDraw);
 	static void reset();
 };

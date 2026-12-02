@@ -193,6 +193,22 @@ protected:
 #endif
 };
 
+class DrawFileCheck
+{
+public:
+	class Scope
+	{
+	public:
+		explicit Scope(Bool checked);
+		~Scope();
+		Scope(const Scope&) = delete;
+		Scope& operator=(const Scope&) = delete;
+	private:
+		Bool m_previous;
+	};
+	static void noteOpen(const Char* filename);
+};
+
 extern FileSystem*	TheFileSystem;
 
 

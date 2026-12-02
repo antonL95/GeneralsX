@@ -106,6 +106,7 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
         XDG_CONFIG_HOME=str(state / "config"),
         XDG_CACHE_HOME=str(state / "cache"),
         XDG_RUNTIME_DIR=str(runtime),
+        GENERALSX_TEST_DRAW_FILES="1",
         DXVK_LOG_PATH=str(state),
         DXVK_STATE_CACHE_PATH=str(state),
         DXVK_LOG_LEVEL="error",
