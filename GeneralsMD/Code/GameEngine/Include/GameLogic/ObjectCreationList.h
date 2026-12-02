@@ -95,10 +95,6 @@ public:
 	*/
 	virtual Object* create( const Object* primary, const Object* secondary, UnsignedInt lifetimeFrames = 0 ) const;
 
-	/**
-		A variation used by DeliverPayload -- the createOwner Bool specifies whether we are creating the transport
-		object, or using the existing one.
-	*/
 	virtual Object* create( const Object* primaryObj, const Coord3D *primary, const Coord3D *secondary, Bool createOwner, UnsignedInt lifetimeFrames = 0 ) const;
 	virtual const ThingTemplate* getFirstSpawnTemplate() const { return nullptr; }
 };

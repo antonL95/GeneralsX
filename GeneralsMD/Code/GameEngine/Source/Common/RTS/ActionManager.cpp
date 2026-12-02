@@ -632,37 +632,8 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 		}
 	}
 
-	// Special case for aircraft.
 	if( obj->isKindOf( KINDOF_AIRCRAFT ) && objectToEnter->isKindOf( KINDOF_FS_AIRFIELD ) )
-	{
-		if( obj->getStatusBits().test( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) && obj->getCarrierDeckHeight() >= obj->getPosition()->z )
-		{
-			return FALSE;
-		}
-
-		if (!obj->isAboveTerrain())
-			return FALSE;
-
-		if( obj->getControllingPlayer() == objectToEnter->getControllingPlayer() )
-		{
-			//Kris -- added code to prevent aircraft from landing in any airstrips other than their own!
-
-			/// @todo srj -- this is horrible, but expedient.
-			for (BehaviorModule** i = objectToEnter->getBehaviorModules(); *i; ++i)
-			{
-				ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface();
-				if (pp == nullptr)
-					continue;
-
-				if (pp->hasReservedSpace(obj->getID()))
-					return TRUE;
-
-				if (pp->shouldReserveDoorWhenQueued(obj->getTemplate()) && pp->hasAvailableSpaceFor(obj->getTemplate()))
-					return TRUE;
-			}
-		}
 		return FALSE;
-	}
 
 	// first, see if we'd like to collide with 'other'
 	for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m)

@@ -91,8 +91,6 @@
 #include "GameLogic/Module/FireWeaponWhenDamagedBehavior.h"
 #include "GameLogic/Module/FireWeaponWhenDeadBehavior.h"
 #include "GameLogic/Module/GenerateMinefieldBehavior.h"
-#include "GameLogic/Module/ParkingPlaceBehavior.h"
-#include "GameLogic/Module/FlightDeckBehavior.h"
 #include "GameLogic/Module/PoisonedBehavior.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SupplyWarehouseCripplingBehavior.h"
@@ -121,11 +119,9 @@
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
 #include "GameLogic/Module/BaseRegenerateUpdate.h"
 #include "GameLogic/Module/BoneFXUpdate.h"
-#include "GameLogic/Module/ChinookAIUpdate.h"
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/SmartBombTargetHomingUpdate.h"
-#include "GameLogic/Module/DeliverPayloadAIUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/DynamicGeometryInfoUpdate.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
@@ -142,7 +138,6 @@
 #include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Module/HeightDieUpdate.h"
 #include "GameLogic/Module/HordeUpdate.h"
-#include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/PointDefenseLaserUpdate.h"
 #include "GameLogic/Module/CleanupHazardUpdate.h"
@@ -156,7 +151,6 @@
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
-#include "GameLogic/Module/MissileAIUpdate.h"
 #include "GameLogic/Module/NeutronMissileUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
@@ -440,8 +434,6 @@ void ModuleFactory::init()
 	addModule( FireWeaponWhenDamagedBehavior );
 	addModule( FireWeaponWhenDeadBehavior );
 	addModule( GenerateMinefieldBehavior );
-	addModule( ParkingPlaceBehavior );
-	addModule( FlightDeckBehavior );
 	addModule( PoisonedBehavior );
 	addModule( RebuildHoleBehavior );
 	addModule( SupplyWarehouseCripplingBehavior );
@@ -485,7 +477,6 @@ void ModuleFactory::init()
   addModule( LeafletDropBehavior );
 	addModule( AutoDepositUpdate );
 	addModule( WeaponBonusUpdate );
-	addModule( MissileAIUpdate );
 	addModule( NeutronMissileUpdate );
 	addModule( FireSpreadUpdate );
 	addModule( FireWeaponUpdate );
@@ -499,11 +490,8 @@ void ModuleFactory::init()
 	addModule( FloatUpdate );
 	addModule( TensileFormationUpdate );
 	addModule( HeightDieUpdate );
-	addModule( ChinookAIUpdate );
-	addModule( JetAIUpdate );
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
-	addModule( DeliverPayloadAIUpdate );
 	addModule( HackInternetAIUpdate );
 	addModule( DynamicGeometryInfoUpdate );
 	addModule( FirestormDynamicGeometryInfoUpdate );

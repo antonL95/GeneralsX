@@ -283,7 +283,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/CashHackSpecialPower.h
     Include/GameLogic/Module/CaveContain.h
     Include/GameLogic/Module/CheckpointUpdate.h
-    Include/GameLogic/Module/ChinookAIUpdate.h
     Include/GameLogic/Module/CleanupAreaPower.h
     Include/GameLogic/Module/CleanupHazardUpdate.h
     Include/GameLogic/Module/CollideModule.h
@@ -305,7 +304,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DefaultProductionExitUpdate.h
     Include/GameLogic/Module/DefectorSpecialPower.h
     Include/GameLogic/Module/DeletionUpdate.h
-    Include/GameLogic/Module/DeliverPayloadAIUpdate.h
     Include/GameLogic/Module/DemoralizeSpecialPower.h
     Include/GameLogic/Module/DemoTrapUpdate.h
     Include/GameLogic/Module/DeployStyleAIUpdate.h
@@ -332,7 +330,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/FireWeaponWhenDamagedBehavior.h
     Include/GameLogic/Module/FireWeaponWhenDeadBehavior.h
     Include/GameLogic/Module/FlammableUpdate.h
-    Include/GameLogic/Module/FlightDeckBehavior.h
     Include/GameLogic/Module/FloatUpdate.h
     Include/GameLogic/Module/FXListDie.h
     Include/GameLogic/Module/GarrisonContain.h
@@ -354,7 +351,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/InactiveBody.h
     Include/GameLogic/Module/InstantDeathBehavior.h
     Include/GameLogic/Module/InternetHackContain.h
-    Include/GameLogic/Module/JetAIUpdate.h
     Include/GameLogic/Module/JetSlowDeathBehavior.h
     Include/GameLogic/Module/KeepObjectDie.h
     Include/GameLogic/Module/LaserUpdate.h
@@ -363,7 +359,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/LocomotorSetUpgrade.h
     Include/GameLogic/Module/MaxHealthUpgrade.h
     Include/GameLogic/Module/MinefieldBehavior.h
-    Include/GameLogic/Module/MissileAIUpdate.h
     Include/GameLogic/Module/MissileLauncherBuildingUpdate.h
     Include/GameLogic/Module/MobMemberSlavedUpdate.h
     Include/GameLogic/Module/MobNexusContain.h
@@ -385,7 +380,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/OverchargeBehavior.h
     Include/GameLogic/Module/OverlordContain.h
     Include/GameLogic/Module/ParachuteContain.h
-    Include/GameLogic/Module/ParkingPlaceBehavior.h
     Include/GameLogic/Module/ParticleUplinkCannonUpdate.h
     Include/GameLogic/Module/PassengersFireUpgrade.h
     Include/GameLogic/Module/PhysicsUpdate.h
@@ -869,7 +863,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
-    Source/GameLogic/Object/Behavior/FlightDeckBehavior.cpp
     Source/GameLogic/Object/Behavior/GenerateMinefieldBehavior.cpp
     Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp
     Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
@@ -877,7 +870,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/MinefieldBehavior.cpp
     Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp
     Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
-    Source/GameLogic/Object/Behavior/ParkingPlaceBehavior.cpp
     Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
     Source/GameLogic/Object/Behavior/POWTruckBehavior.cpp
     Source/GameLogic/Object/Behavior/PrisonBehavior.cpp
@@ -986,13 +978,9 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/SpecialPower/SpyVisionSpecialPower.cpp
     Source/GameLogic/Object/Update/AIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/ChinookAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/DeliverPayloadAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/DozerAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/HackInternetAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/JetAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/MissileAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/POWTruckAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/RailroadGuideAIUpdate.cpp

@@ -86,7 +86,6 @@
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/ContainModule.h"
-#include "GameLogic/Module/DeliverPayloadAIUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/TransportContain.h"
@@ -590,24 +589,6 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 	}
 	Int transportCount = 1;
 
-	//Check to see if we have a transport, and if our transport has paradrop capabilities. If this is the
-	//case, we'll need to create each unit inside "parachute containers".
-	static NameKeyType key_DeliverPayloadAIUpdate = NAMEKEY("DeliverPayloadAIUpdate");
-	DeliverPayloadAIUpdate *dp = nullptr;
-	if( transport )
-	{
-		dp = (DeliverPayloadAIUpdate*)transport->findUpdateModule(key_DeliverPayloadAIUpdate);
-	}
-
-	//Our transport has a deliverPayload update module. This means it'll do airborned drops.
-
-	const ThingTemplate* putInContainerTemplate  = nullptr;
-	if( dp )
-	{
-		//Check to see if we are packaging our units
-		putInContainerTemplate = dp->getPutInContainerTemplateViaModuleData();
-	}
-
 	//Now create the units that make up the team.
 	Int i, j;
 	for (i=0; i<pInfo->m_numUnitsInfo; i++)
@@ -737,25 +718,6 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 						contain = transport->getContain();
 					}
 				}
-				//If our unit is going to be put in another container (such as infantry being contained by a parachute)
-				//do so now.
-				if( putInContainerTemplate )
-				{
-					Object* container = createMember(putInContainerTemplate);
-					container->setPosition( &pos );
-
-					//Make sure this is valid.
-					if( container->getContain() && container->getContain()->isValidContainerFor( obj, true ) )
-					{
-						container->getContain()->addToContain( obj );
-						obj = container;
-					}
-					else
-					{
-						DEBUG_CRASH( ("doCreateReinforcements: PutInContainer %s is full, or not valid for the payload %s!", putInContainerTemplate->getName().str(), obj->getTemplate()->getName().str() ) );
-					}
-				}
-
 				//Add our unit to the transport.
 				contain->addToContain( obj );
 			}
@@ -783,12 +745,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 				AIUpdateInterface *ai = obj->getAIUpdateInterface();
 				if (obj->getTemplate()->isEquivalentTo(transport->getTemplate()) )
 				{
-					if( dp )
-					{
-						dp->deliverPayloadViaModuleData( &destination );
-					}
-					// it's our transport.
-					else if( pInfo->m_transportsExit )
+					if( pInfo->m_transportsExit )
 					{
 						if( ai )
 						{

@@ -55,7 +55,6 @@ class Waypoint;
 class WorkerAIInterface;
 class HackInternetAIInterface;
 class AssaultTransportAIInterface;
-class JetAIUpdate;
 
 enum AIStateType CPP_11(: Int);
 enum HordeActionType CPP_11(: Int);
@@ -346,8 +345,6 @@ public:
 	virtual const HackInternetAIInterface* getHackInternetAIInterface() const { return nullptr; }
 	virtual AssaultTransportAIInterface* getAssaultTransportAIInterface() { return nullptr; }
 	virtual const AssaultTransportAIInterface* getAssaultTransportAIInterface() const { return nullptr; }
-	virtual JetAIUpdate* getJetAIUpdate() { return nullptr; }
-	virtual const JetAIUpdate* getJetAIUpdate() const { return nullptr; }
 
 #ifdef ALLOW_SURRENDER
 	void setSurrendered( const Object *objWeSurrenderedTo, Bool surrendered );
@@ -430,9 +427,6 @@ public:
 	*/
 	virtual Bool getSneakyTargetingOffset(Coord3D* offset) const { return false; }
 
-	/**
-		Exists solely to be overridden by JetAIUpdate...
-	*/
 	virtual void addTargeter(ObjectID id, Bool add) { return; }
 	virtual Bool isTemporarilyPreventingAimSuccess() const { return false; }
 

@@ -61,7 +61,6 @@
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
 #include "GameLogic/Module/ProductionUpdate.h"
-#include "GameLogic/Module/ParkingPlaceBehavior.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/RetailFileLayers.h"
@@ -1816,17 +1815,6 @@ void BuildAssistant::sellObject( Object *obj )
 	// Tell it to stop attacking or anything else it is doing
 	if( obj->getAI() )
 		obj->getAI()->aiIdle(CMD_FROM_AI);
-
-	// if it has parking places, kill anything parked there.
-	for (BehaviorModule** i = obj->getBehaviorModules(); *i; ++i)
-	{
-		ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface();
-		if (pp)
-		{
-			pp->killAllParkedUnits();
-			break;
-		}
-	}
 
 	// destroy any mines that are owned by this structure, right now.
 	// unfortunately, structures don't keep list of mines they own, so we must do

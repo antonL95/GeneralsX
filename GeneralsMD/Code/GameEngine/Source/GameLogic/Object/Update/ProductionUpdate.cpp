@@ -60,7 +60,6 @@
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CreateModule.h"
-#include "GameLogic/Module/ParkingPlaceBehavior.h"
 #include "GameLogic/Module/ReplaceSelfUpgrade.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -291,19 +290,6 @@ CanMakeType ProductionUpdate::canQueueUpgrade( const UpgradeTemplate *upgrade ) 
 //-------------------------------------------------------------------------------------------------
 CanMakeType ProductionUpdate::canQueueCreateUnit( const ThingTemplate *unitType ) const
 {
-	/// @todo srj -- this is horrible, but the "right" way to do it is to move
-	// ProductionUpdate to be part of ParkingPlaceBehavior, which I don't currently
-	// have time for...
-	ParkingPlaceBehaviorInterface* pp = nullptr;
-	for (BehaviorModule** i = getObject()->getBehaviorModules(); *i; ++i)
-	{
-		if ((pp = (*i)->getParkingPlaceBehaviorInterface()) != nullptr)
-		{
-			if (pp->shouldReserveDoorWhenQueued(unitType) && !pp->hasAvailableSpaceFor(unitType))
-				return CANMAKE_PARKING_PLACES_FULL;
-		}
-	}
-
 	if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
 		return CANMAKE_QUEUE_FULL;
 
@@ -426,30 +412,6 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 		return FALSE;
 
 	ExitDoorType exitDoor = DOOR_NONE_AVAILABLE;
-
-	/// @todo srj -- this is horrible, but the "right" way to do it is to move
-	// ProductionUpdate to be part of ParkingPlaceBehavior, which I don't currently
-	// have time for...
-	ParkingPlaceBehaviorInterface* pp = nullptr;
-	for (BehaviorModule** i = getObject()->getBehaviorModules(); *i; ++i)
-	{
-		if ((pp = (*i)->getParkingPlaceBehaviorInterface()) != nullptr)
-		{
-			if (pp->shouldReserveDoorWhenQueued(unitType))
-			{
-				ExitInterface* exitInterface = getObject()->getObjectExitInterface();
-				if (exitInterface)
-				{
-					exitDoor = exitInterface->reserveDoorForExit(unitType, nullptr);
-				}
-				if (exitDoor == DOOR_NONE_AVAILABLE)
-				{
-					return FALSE;
-				}
-				break;
-			}
-		}
-	}
 
 	if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
 	{

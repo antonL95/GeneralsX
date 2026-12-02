@@ -49,7 +49,6 @@ class UpdateModuleInterface;
 class UpgradeModuleInterface;
 
 //-------------------------------------------------------------------------------------------------
-class ParkingPlaceBehaviorInterface;
 class RebuildHoleBehaviorInterface;
 class BridgeBehaviorInterface;
 class BridgeTowerBehaviorInterface;
@@ -111,7 +110,6 @@ public:
 	virtual UpgradeModuleInterface* getUpgrade() = 0;
 
 	// interface acquisition
-	virtual ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() = 0;
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() = 0;
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() = 0;
 	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() = 0;
@@ -166,7 +164,6 @@ public:
   virtual StealthUpdate* getStealth() { return nullptr; }
 	virtual SpyVisionUpdate* getSpyVisionUpdate() { return nullptr; }
 
-	virtual ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override { return nullptr; }
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() override { return nullptr; }
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() override { return nullptr; }
 	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return nullptr; }
@@ -202,61 +199,6 @@ protected:
 };
 inline BehaviorModule::BehaviorModule( Thing *thing, const ModuleData* moduleData ) : ObjectModule( thing, moduleData ) { }
 inline BehaviorModule::~BehaviorModule() { }
-
-
-enum RunwayReservationType CPP_11(: Int)
-{
-	RESERVATION_TAKEOFF,
-	RESERVATION_LANDING,
-};
-
-enum
-{
-	InvalidRunway = -1,
-};
-
-//-------------------------------------------------------------------------------------------------
-class ParkingPlaceBehaviorInterface
-{
-public:
-	struct PPInfo
-	{
-		Coord3D		parkingSpace;
-		Real			parkingOrientation;
-		Coord3D		runwayPrep;
-		Coord3D		runwayStart;
-		Coord3D		runwayEnd;
-		Coord3D		runwayExit;
-		Coord3D	  runwayLandingStart;
-		Coord3D	  runwayLandingEnd;
-		Coord3D		runwayApproach;
-		Coord3D		hangarInternal;
-		Real			runwayTakeoffDist;
-		Real			hangarInternalOrient;
-	};
-	virtual Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const = 0;
-	virtual Bool hasAvailableSpaceFor(const ThingTemplate* thing) const = 0;
-	virtual Bool hasReservedSpace(ObjectID id) const = 0;
-	virtual Int  getSpaceIndex( ObjectID id ) const = 0;
-	virtual Bool reserveSpace(ObjectID id, Real parkingOffset, PPInfo* info) = 0;
-	virtual void releaseSpace(ObjectID id) = 0;
-	virtual Bool reserveRunway(ObjectID id, Bool forLanding) = 0;
-	virtual void calcPPInfo( ObjectID id, PPInfo *info ) = 0;
-	virtual void releaseRunway(ObjectID id) = 0;
-	virtual Int getRunwayIndex(ObjectID id) = 0;
-	virtual Int getRunwayCount() const = 0;
-	virtual ObjectID getRunwayReservation( Int r, RunwayReservationType type = RESERVATION_TAKEOFF ) = 0;
-	virtual void transferRunwayReservationToNextInLineForTakeoff(ObjectID id) = 0;
-	virtual Real getApproachHeight() const = 0;
-	virtual Real getLandingDeckHeightOffset() const = 0;
-	virtual void setHealee(Object* healee, Bool add) = 0;
-	virtual void killAllParkedUnits() = 0;
-	virtual void defectAllParkedUnits(Team* newTeam, UnsignedInt detectionTime) = 0;
-	virtual Bool calcBestParkingAssignment( ObjectID id, Coord3D *pos, Int *oldIndex = nullptr, Int *newIndex = nullptr ) = 0;
-
-	virtual const std::vector<Coord3D>* getTaxiLocations( ObjectID id ) const = 0;
-	virtual const std::vector<Coord3D>* getCreationLocations( ObjectID id ) const = 0;
-};
 
 //-------------------------------------------------------------------------------------------------
 class TransportPassengerInterface

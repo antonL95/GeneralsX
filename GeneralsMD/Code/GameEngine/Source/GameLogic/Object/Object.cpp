@@ -7967,17 +7967,6 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 		ct->removeAllContained( TRUE );
 	}
 
-	// if it has parking places, defect anything parked there.
-	for (BehaviorModule** i = getBehaviorModules(); *i; ++i)
-	{
-		ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface();
-		if (pp)
-		{
-			pp->defectAllParkedUnits(newTeam, detectionTime);
-			break;
-		}
-	}
-
 	// defect any mines that are owned by this structure, right now.
 	// unfortunately, structures don't keep a list of mines they own, so we must do
 	// this the hard way :-( [fortunately, this doesn't happen very often, so this
@@ -8100,15 +8089,6 @@ Real Object::getCarrierDeckHeight() const
 				Real height = 0.0f;
 				if (static_cast<const RetailObjectCreationUpgrade*>(*module)->getSpawnDeckHeight(getID(), height))
 					return height;
-			}
-		}
-		// Find a parking place behavior.
-		for( BehaviorModule** i = producer->getBehaviorModules(); *i; ++i )
-		{
-			ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface();
-			if( pp )
-			{
-				return pp->getLandingDeckHeightOffset();
 			}
 		}
 	}

@@ -75,7 +75,6 @@
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/TunnelContain.h"
@@ -4179,13 +4178,6 @@ StateReturnType AIAttackMoveToState::update()
 	Bool forceRetargetThisFrame = false;
 	Bool shouldRepathThisFrame = false;
 
-	JetAIUpdate *jetAI = ai->getJetAIUpdate();
-	if( jetAI && jetAI->isOutOfSpecialReloadAmmo() )
-	{
-		//We need to return to base to reload!
-		return STATE_SUCCESS;
-	}
-
 	if (!m_attackMoveMachine->isInIdleState())
 	{
 		ai->setLocomotorGoalNone();
@@ -7561,15 +7553,6 @@ StateReturnType AIGuardState::update()
 	if (const auto* area = m_guardMachine->getAreaToGuard(); area && area->isRetired())
 		return STATE_SUCCESS;
 
-	// if all of our weapons are out of ammo, can't attack.
-	// (this can happen for units which never auto-reload, like the Raptor)
-	Object* owner = getMachineOwner();
-	if( owner->getAI()->getJetAIUpdate() && owner->isOutOfAmmo() && !owner->isKindOf(KINDOF_PROJECTILE) && !owner->getTemplate()->isEnterGuard())
-	{
-		DEBUG_CRASH(("Hmm, this should probably never happen, since this case should be intercepted by JetAIUpdate"));
-		return STATE_FAILURE;
-	}
-
 	getMachine()->lock("AIGuardState::update");	// We don't want to switch out of guard during the update.
 	StateReturnType ret = m_guardMachine->updateStateMachine();
 	getMachine()->unlock();
@@ -7708,15 +7691,6 @@ StateReturnType AIGuardRetaliateState::update()
 	if (m_guardRetaliateMachine == nullptr)
 	{
 		return STATE_FAILURE; // We actually already exited.
-	}
-
-	// if all of our weapons are out of ammo, can't attack.
-	// (this can happen for units which never auto-reload, like the Raptor)
-	Object* owner = getMachineOwner();
-	if( owner->getAI()->getJetAIUpdate() && owner->isOutOfAmmo() && !owner->isKindOf(KINDOF_PROJECTILE) && !owner->getTemplate()->isEnterGuard())
-	{
-		DEBUG_CRASH(("Hmm, this should probably never happen, since this case should be intercepted by JetAIUpdate"));
-		return STATE_FAILURE;
 	}
 
 	StateReturnType ret = m_guardRetaliateMachine->updateStateMachine();

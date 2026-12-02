@@ -958,29 +958,6 @@ Bool WeaponTemplate::shouldProjectileCollideWith(
 		}
 	}
 
-	// horrible special case for airplanes sitting on airfields: the projectile might
-	// "collide" with the airfield's (invisible) collision geometry when a resting plane
-	// is targeted. we don't want this. special case it:
-	if (thingWeCollidedWith->isKindOf(KINDOF_FS_AIRFIELD))
-	{
-		//
-		// ok, so if we are an airfield, and our intended victim has a reserved space
-		// with us, it "belongs" to us and collisions intended for it should not detonate
-		// as a result of colliding with us.
-		//
-		// notes:
-		//	-- we have already established that "thingWeCollidedWith" is not the intended victim (above)
-		//	-- this does NOT verify that the plane is actually parked at the airfield; it might be elsewhere
-		//			(but if it is, it's highly unlikely that this sort of collision could occur)
-		//
-		for (BehaviorModule** i = thingWeCollidedWith->getBehaviorModules(); *i; ++i)
-		{
-			ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface();
-			if (pp != nullptr && pp->hasReservedSpace(intendedVictimID))
-				return false;
-		}
-	}
-
 	// if something has a Sneaky Target offset, it is momentarily immune to being hit...
 	// normally this shouldn't happen, but occasionally can by accident. so avoid it. (srj)
 	const AIUpdateInterface* ai = thingWeCollidedWith->getAI();

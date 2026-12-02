@@ -70,7 +70,6 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/ProneUpdate.h"
-#include "GameLogic/Module/DeliverPayloadAIUpdate.h"
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
@@ -3639,16 +3638,7 @@ void AIUpdateInterface::privateMoveToAndEvacuateAndExit( const Coord3D *pos, Com
 	m_isBlockedAndStuck = FALSE;
 	setLastCommandSource( cmdSource );
 
-	static NameKeyType key_DeliverPayloadAIUpdate = NAMEKEY("DeliverPayloadAIUpdate");
-	DeliverPayloadAIUpdate *dp = (DeliverPayloadAIUpdate*)getObject()->findUpdateModule( key_DeliverPayloadAIUpdate );
-	if( dp )
-	{
-		dp->deliverPayloadViaModuleData( pos );
-	}
-	else
-	{
-		getStateMachine()->setState( AI_MOVE_AND_EVACUATE_AND_EXIT);
-	}
+	getStateMachine()->setState( AI_MOVE_AND_EVACUATE_AND_EXIT);
 
 }
 
