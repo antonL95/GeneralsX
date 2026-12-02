@@ -3787,6 +3787,18 @@ static void playPendingLogicEvents()
 		TheGameLogic->drainClientEvents();
 }
 
+UnsignedInt ParticleSystemManager::getParticleSystemCount() const
+{
+	playPendingLogicEvents();
+	return m_particleSystemCount;
+}
+
+ParticleSystemManager::ParticleSystemList &ParticleSystemManager::getAllParticleSystems()
+{
+	playPendingLogicEvents();
+	return m_allParticleSystemList;
+}
+
 ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSystemTemplate *sysTemplate, Bool createSlaves )
 {
 	playPendingLogicEvents();

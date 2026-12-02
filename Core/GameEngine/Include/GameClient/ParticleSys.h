@@ -1068,10 +1068,10 @@ public:
 	UnsignedInt getFieldParticleCount()     const { return m_fieldParticleCount; }
 	UnsignedInt getGpuParticleCount() const { return m_gpuParticleCount; }
 
-	UnsignedInt getParticleSystemCount() const { return m_particleSystemCount; }
+	UnsignedInt getParticleSystemCount() const;
 
 	// @todo const this jkmcd
-	ParticleSystemList &getAllParticleSystems() { return m_allParticleSystemList; }
+	ParticleSystemList &getAllParticleSystems();
 
 	virtual void doParticles(RenderInfoClass &rinfo) = 0;
 	virtual void queueParticleRender() = 0;
