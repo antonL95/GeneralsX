@@ -32,33 +32,25 @@ check() {
     if [ "$save_frame" -eq "$((270 + offset))" ]; then
         checkpoint=$save_frame
     fi
-    awk -v checkpoint="$checkpoint" '
+    awk -v ordered="$((190 + offset))" '
         $1 == "TEST" && $2 == "hero-bump" && $4 == "HeroBumpMount" {
-            if (FNR == NR) {
-                if (!contact && $12 != "blocked=0" && $16 ~ /^loco=HeroHorseLocomotor:/)
-                    contact = $3
+            if ($12 != "blocked=0")
+                blocked++
+            if (FNR == NR)
                 next
-            }
             split($8, position, "[=,]")
             dx = position[2] - 2335
             dy = position[3] - 1340
-            if ($3 == checkpoint && $18 == "yield=1")
-                saved_yield = 1
-            if (contact && $3 >= contact && dx*dx + dy*dy <= 100 && !arrival)
+            if (dx*dx + dy*dy <= 100 && !arrival)
                 arrival = $3
         }
         END {
-            if (checkpoint && !saved_yield) {
-                printf "Mounted hero was outside the temporary yield at frame %d\n", checkpoint
+            if (blocked || !arrival || arrival - ordered > 190) {
+                printf "Mounted hero past allied horde: blocked samples %d, arrival %s within 190 frames of the order required\n",
+                    blocked, arrival ? arrival : "missing"
                 exit 1
             }
-            if (!contact || !arrival || arrival <= checkpoint || arrival - contact > 190) {
-                printf "Mounted horde recovery: contact %s, arrival %s within 190 frames required\n",
-                    contact ? contact : "missing", arrival ? arrival : "missing"
-                exit 1
-            }
-            printf "Mounted horde recovery: contact %d, arrival %d (%d frames)\n",
-                contact, arrival, arrival - contact
+            printf "Mounted hero past allied horde: never blocked, arrival %d (%d frames)\n", arrival, arrival - ordered
         }
     ' "$out/continue.log" "$log" || return 1
 
