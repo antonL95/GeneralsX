@@ -92,7 +92,6 @@
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/ObjectTypes.h"
 #include "GameLogic/ScriptConditions.h"
 #include "GameLogic/PartitionManager.h"
@@ -3745,72 +3744,11 @@ void ScriptActions::doTeamSetUnmanned( const AsciiString& teamName )
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doNamedSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& unitName )
 {
-	Object *obj = TheScriptEngine->getUnitNamed( unitName );
-	if( obj )
-	{
-		const ThingTemplate *thing = TheThingFactory->findTemplate( thingTemplateName );
-		if( thing )
-		{
-			Object *boobytrap = TheThingFactory->newObject( thing, obj->getTeam() );
-			if( boobytrap )
-			{
-				static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-				StickyBombUpdate *update = (StickyBombUpdate*)boobytrap->findUpdateModule( key_StickyBombUpdate );
-				if( update )
-				{
-					//The charge gets positioned randomly on the outside of the perimeter of the victim.
-					Coord3D pos;
-					obj->getGeometryInfo().makeRandomOffsetOnPerimeter( pos );
-
-					//Get the angle and transform matrix from the obj... then transform the calculated
-					//position
-					const Matrix3D *transform = obj->getTransformMatrix();
-					transform->Transform_Vector( *transform, *(Vector3*)(&pos), (Vector3*)(&pos) );
-
-					update->initStickyBomb( obj, nullptr, &pos );
-				}
-			}
-		}
-	}
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& teamName )
 {
-	Team *team = TheScriptEngine->getTeamNamed( teamName );
-	if( !team )
-	{
-		return;
-	}
-
-	for( DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance() )
-	{
-		Object *obj = iter.cur();
-
-		const ThingTemplate *thing = TheThingFactory->findTemplate( thingTemplateName );
-		if( thing )
-		{
-			Object *boobytrap = TheThingFactory->newObject( thing, obj->getTeam() );
-			if( boobytrap )
-			{
-				static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-				StickyBombUpdate *update = (StickyBombUpdate*)boobytrap->findUpdateModule( key_StickyBombUpdate );
-				if( update )
-				{
-					//The charge gets positioned randomly on the outside of the perimeter of the victim.
-					Coord3D pos;
-					obj->getGeometryInfo().makeRandomOffsetOnPerimeter( pos );
-
-					//Get the angle and transform matrix from the obj... then transform the calculated
-					//position
-					const Matrix3D *transform = obj->getTransformMatrix();
-					transform->Transform_Vector( *transform, *(Vector3*)(&pos), (Vector3*)(&pos) );
-
-					update->initStickyBomb( obj, nullptr, &pos );
-				}
-			}
-		}
-	}
 }
 
 //-------------------------------------------------------------------------------------------------

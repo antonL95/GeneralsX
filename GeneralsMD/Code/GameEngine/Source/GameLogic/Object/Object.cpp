@@ -134,7 +134,6 @@
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/StatusDamageHelper.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/SubdualDamageHelper.h"
 #include "GameLogic/Module/TempWeaponBonusHelper.h"
 #include "GameLogic/Module/ToppleUpdate.h"
@@ -1210,50 +1209,8 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 }
 
 //=============================================================================
-enum
-{
-	BOOBY_TRAP_SCAN_RANGE = 25
-};
 Bool Object::checkAndDetonateBoobyTrap(const Object *victim)
 {
-	if( !testStatus(OBJECT_STATUS_BOOBY_TRAPPED) )
-		return FALSE;
-
-	PartitionFilterAcceptByKindOf kindFilter(MAKE_KINDOF_MASK(KINDOF_BOOBY_TRAP), KINDOFMASK_NONE);
-	PartitionFilterSameMapStatus filterMapStatus(this);
-	PartitionFilter *filters[3];
-	filters[0] = &kindFilter;
-	filters[1] = &filterMapStatus;
-	filters[2] = nullptr;
-
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( getPosition(), static_cast<Real>(BOOBY_TRAP_SCAN_RANGE) + getGeometryInfo().getBoundingCircleRadius(),
-		FROM_CENTER_2D, filters, ITER_SORTED_NEAR_TO_FAR );
-	MemoryPoolObjectHolder hold(iter);// This is the magic thing that frees the dynamically made iter in its destructor
-
-	Object *ourBoobyTrap = nullptr;
-	for( Object *other = iter->first(); other; other = iter->next() )
-	{
-		if( other->getProducerID() == getID() )// Sticky bombs call the thing they are on their producer for just such an occasion
-		{
-			ourBoobyTrap = other;
-			break;
-		}
-	}
-
-	if( ourBoobyTrap )
-	{
-		static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-		StickyBombUpdate *update = (StickyBombUpdate*)ourBoobyTrap->findUpdateModule( key_StickyBombUpdate );
-		if( update )
-		{
-			if( victim && ourBoobyTrap->getControllingPlayer()->getRelationship(victim->getTeam()) == ALLIES )
-				return FALSE;// Friends don't touch friends boobies.
-
-			update->detonate();
-			return TRUE;// Booby Trapped status will be cleared by stickybomb, as they set it
-		}
-	}
-
 	return FALSE;
 }
 

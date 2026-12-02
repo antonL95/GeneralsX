@@ -99,8 +99,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "AudioEventInfo", 4096, 64 },
 	{ "AudioRequest", 256, 8 },
 	{ "AutoHealBehavior", 1024, 256 },
-	{ "WeaponBonusUpdate", 16, 16 },
-	{ "BaseRegenerateUpdate", 128, 32 },
 	{ "BoneFXDamage", 64, 32 },
 	{ "BoneFXUpdate", 64, 32 },
 	{ "BridgeBehavior", 4, 4 },
@@ -244,7 +242,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "W3DTreeTextureClass", 4, 4 },
 	{ "DefaultSpecialPower", 32, 32 },
 	{ "OCLSpecialPower", 96, 32 },
-	{ "FireWeaponPower", 32, 32 },
 #ifdef ALLOW_DEMORALIZE
 	{ "DemoralizeSpecialPower", 16, 16 },
 #endif
@@ -264,13 +261,11 @@ static PoolSizeRec PoolSizes[] =
 	{ "ExperienceScalarUpgrade", 256, 128 },
 	{ "MaxHealthUpgrade", 128, 128 },
 	{ "WeaponBonusUpgrade", 128, 64 },
-	{ "StickyBombUpdate", 64, 32 },
 	{ "HijackerUpdate", 64, 32 },
 	{ "ChinaMinesUpgrade", 64, 32 },
 	{ "PowerPlantUpdate", 48, 16 },
 	{ "PowerPlantUpgrade", 48, 16 },
 	{ "DefectorSpecialPower", 16, 16 },
-	{ "CheckpointUpdate", 16, 16 },
 	{ "Overridable", 32, 32 },
 
 	{ "W3DGameWindow", 700, 256 },

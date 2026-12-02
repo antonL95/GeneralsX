@@ -71,7 +71,6 @@
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -1555,27 +1554,6 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 				return;
 			}
 
-      Object *charge = createSpecialObject();
-      if( charge )
-      {
-        static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-        StickyBombUpdate *update = (StickyBombUpdate*)charge->findUpdateModule( key_StickyBombUpdate );
-        if( !update )
-        {
-          DEBUG_CRASH( 
-            ("Unit '%s' attempted to place %s on %s but the bomb requires a StickyBombUpdate module.",
-            object->getTemplate()->getName().str(),
-            charge->getTemplate()->getName().str(),
-            target->getTemplate()->getName().str() ) );
-          killSpecialObjects();
-          return;
-        }
-        //Setting the producer ID allows the sticky bomb update module to initialize
-        //and setup timers, etc.
-        update->initStickyBomb( target, object );
-
-
-      }
       break;
     }
     case SPECIAL_HACKER_DISABLE_BUILDING:
@@ -1784,56 +1762,6 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
         }
       }
 
-      static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-      if( m_targetID == INVALID_ID && !hasAbilityTargetPos() )
-      {
-        //If there is no target object nor position, then we are detonating the existing charges.
-        std::list<ObjectID>::iterator i;
-        for( i = m_specialObjectIDList.begin(); i != m_specialObjectIDList.end(); ++i )
-        {
-          Object *specialObject = TheGameLogic->findObjectByID( *i );
-          if( specialObject )
-          {
-            StickyBombUpdate *update = (StickyBombUpdate*)specialObject->findUpdateModule( key_StickyBombUpdate );
-            if( update )
-            {
-              //Blow it up!!!
-              update->detonate();
-              okToLoseStealth = FALSE;
-              //Note: while the objects are detonating, they will still exist in the game.
-              //Our update will be responsible for validating their existence and removing them..
-              //in case either the enemy player cleans one up, or after it's gone.
-            }
-          }
-        }
-      }
-      else
-      {
-        //Place a new charge.
-        //sanity
-        if( !target )
-        {
-          return;
-        }
-
-        Object *charge = createSpecialObject();
-        if( charge )
-        {
-          StickyBombUpdate *update = (StickyBombUpdate*)charge->findUpdateModule( key_StickyBombUpdate );
-          if( !update )
-          {
-            DEBUG_CRASH( 
-              ("Unit '%s' attempted to place remote charge but the charge '%s' requires a StickyBombUpdate module.",
-              object->getTemplate()->getName().str(),
-              charge->getTemplate()->getName().str() ) );
-            killSpecialObjects();
-            return;
-          }
-          //Setting the producer ID allows the sticky bomb update module to initialize
-          //and setup timers, etc.
-          update->initStickyBomb( target, object );
-        }
-      }
       break;
     }
 

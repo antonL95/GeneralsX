@@ -44,7 +44,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 
 
@@ -161,28 +160,6 @@ void RebuildHoleBehavior::startRebuildProcess( const ThingTemplate *rebuild, Obj
 }
 
 
-//----------------------------------------------------------------------------------------------
-void RebuildHoleBehavior::transferBombs( Object *reconstruction )
-{
-
-	Object *self = getObject();
-
-	Object *obj = TheGameLogic->getFirstObject();
-	while( obj )
-	{
-		if( obj->isKindOf( KINDOF_MINE ) )
-		{
-			static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-			StickyBombUpdate *update = (StickyBombUpdate*)obj->findUpdateModule( key_StickyBombUpdate );
-			if( update && update->getTargetObject() == self )
-			{
-				update->setTargetObject( reconstruction );
-			}
-		}
-		obj = obj->getNextObject();
-	}
-}
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime RebuildHoleBehavior::update()
@@ -250,7 +227,6 @@ UpdateSleepTime RebuildHoleBehavior::update()
 					if (AIUpdateInterface* ai = object->getAI())
 						ai->transferAttack(hole->getID(), replacement->getID());
 				}
-				transferBombs(replacement);
 				if (RetailSkirmishProbe::enabled())
 					RetailSkirmishProbe::rebuild(*hole, *replacement);
 				TheGameLogic->destroyObject(hole);
@@ -318,7 +294,6 @@ UpdateSleepTime RebuildHoleBehavior::update()
 					//
 					hole->maskObject( TRUE );
 
-					transferBombs( reconstructing );
 
 				}
 

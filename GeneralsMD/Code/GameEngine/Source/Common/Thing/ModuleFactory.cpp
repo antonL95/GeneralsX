@@ -97,7 +97,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AnimationSteeringUpdate.h"
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
-#include "GameLogic/Module/BaseRegenerateUpdate.h"
 #include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
@@ -160,7 +159,6 @@
 #include "GameLogic/Module/SpawnPointProductionExitUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpyVisionUpdate.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/HijackerUpdate.h"
 #include "GameLogic/Module/StructureCollapseUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
@@ -172,10 +170,8 @@
 #include "GameLogic/Module/ToppleUpdate.h"
 #include "GameLogic/Module/TransportAIUpdate.h"
 #include "GameLogic/Module/WanderAIUpdate.h"
-#include "GameLogic/Module/WeaponBonusUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameLogic/Module/PowerPlantUpdate.h"
-#include "GameLogic/Module/CheckpointUpdate.h"
 
 // upgrade includes
 #include "GameLogic/Module/ActiveShroudUpgrade.h"
@@ -262,7 +258,6 @@
 
 #include "GameLogic/Module/SpecialAbility.h"
 #include "GameLogic/Module/SpyVisionSpecialPower.h"
-#include "GameLogic/Module/FireWeaponPower.h"
 
 // destroy includes
 // (none)
@@ -384,7 +379,6 @@ void ModuleFactory::init()
 	// update modules
 	addModule( AssistedTargetingUpdate );
 	addModule( AutoFindHealingUpdate );
-	addModule( BaseRegenerateUpdate );
 	addModule( StealthDetectorUpdate );
 	addModule( StealthUpdate );
 	addModule( DeletionUpdate );
@@ -396,7 +390,6 @@ void ModuleFactory::init()
 	addModule( LifetimeUpdate );
 	addModule( RadiusDecalUpdate );
 	addModule( AutoDepositUpdate );
-	addModule( WeaponBonusUpdate );
 	addModule( FireSpreadUpdate );
 	addModule( FireWeaponUpdate );
 	if (registersRotwkModules())
@@ -531,7 +524,6 @@ void ModuleFactory::init()
 #endif
 	addModule( ProductionUpdate );
 	addModule( ProneUpdate );
-	addModule( StickyBombUpdate );
 	addModule( HijackerUpdate );
 	addModule( StructureToppleUpdate );
 	addModule( StructureCollapseUpdate );
@@ -542,7 +534,6 @@ void ModuleFactory::init()
 	addModule( WanderAIUpdate );
 	addModule( WorkerAIUpdate );
 	addModule( PowerPlantUpdate );
-	addModule( CheckpointUpdate );
 
 	// upgrade modules
 	addModule( CostModifierUpgrade );
@@ -643,7 +634,6 @@ void ModuleFactory::init()
 		addModule( SplitHordeSpecialPower );
 
 	}
-	addModule( FireWeaponPower );
 	addModule( SpecialAbility );
 	addModule( SpyVisionSpecialPower );
 

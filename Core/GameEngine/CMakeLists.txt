@@ -387,7 +387,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/AutoDepositUpdate.h
 #    Include/GameLogic/Module/AutoFindHealingUpdate.h
 #    Include/GameLogic/Module/AutoHealBehavior.h
-#    Include/GameLogic/Module/BaseRegenerateUpdate.h
 #    Include/GameLogic/Module/BattlePlanUpdate.h
 #    Include/GameLogic/Module/BehaviorModule.h
 #    Include/GameLogic/Module/BodyModule.h
@@ -398,7 +397,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/BridgeTowerBehavior.h
 #    Include/GameLogic/Module/CashHackSpecialPower.h
 #    Include/GameLogic/Module/CaveContain.h
-#    Include/GameLogic/Module/CheckpointUpdate.h
 #    Include/GameLogic/Module/CollideModule.h
 #    Include/GameLogic/Module/CommandButtonHuntUpdate.h
 #    Include/GameLogic/Module/CommandSetUpgrade.h
@@ -428,7 +426,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/ExperienceScalarUpgrade.h
 #    Include/GameLogic/Module/FireSpreadUpdate.h
 #    Include/GameLogic/Module/FireWeaponCollide.h
-#    Include/GameLogic/Module/FireWeaponPower.h
 #    Include/GameLogic/Module/FireWeaponUpdate.h
 #    Include/GameLogic/Module/FireWeaponWhenDamagedBehavior.h
 #    Include/GameLogic/Module/FireWeaponWhenDeadBehavior.h
@@ -503,7 +500,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/StealthDetectorUpdate.h
 #    Include/GameLogic/Module/StealthUpdate.h
 #    Include/GameLogic/Module/StealthUpgrade.h
-#    Include/GameLogic/Module/StickyBombUpdate.h
 #    Include/GameLogic/Module/StructureBody.h
 #    Include/GameLogic/Module/StructureCollapseUpdate.h
 #    Include/GameLogic/Module/StructureToppleUpdate.h
@@ -532,7 +528,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/VeterancyCrateCollide.h
 #    Include/GameLogic/Module/VeterancyGainCreate.h
 #    Include/GameLogic/Module/WanderAIUpdate.h
-#    Include/GameLogic/Module/WeaponBonusUpdate.h
 #    Include/GameLogic/Module/WeaponBonusUpgrade.h
 #    Include/GameLogic/Module/WeaponSetUpgrade.h
 #    Include/GameLogic/Module/WorkerAIUpdate.h
@@ -1120,7 +1115,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
-#    Source/GameLogic/Object/SpecialPower/FireWeaponPower.cpp
 #    Source/GameLogic/Object/SpecialPower/OCLSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/SpecialAbility.cpp
 #    Source/GameLogic/Object/SpecialPower/SpecialPowerModule.cpp
@@ -1137,10 +1131,8 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/AssistedTargetingUpdate.cpp
 #    Source/GameLogic/Object/Update/AutoDepositUpdate.cpp
 #    Source/GameLogic/Object/Update/AutoFindHealingUpdate.cpp
-#    Source/GameLogic/Object/Update/BaseRenerateUpdate.cpp
 #    Source/GameLogic/Object/Update/BattlePlanUpdate.cpp
 #    Source/GameLogic/Object/Update/BoneFXUpdate.cpp
-#    Source/GameLogic/Object/Update/CheckpointUpdate.cpp
 #    Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp
 #    Source/GameLogic/Object/Update/DeletionUpdate.cpp
 #    Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
@@ -1176,12 +1168,10 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/SpyVisionUpdate.cpp
 #    Source/GameLogic/Object/Update/StealthDetectorUpdate.cpp
 #    Source/GameLogic/Object/Update/StealthUpdate.cpp
-#    Source/GameLogic/Object/Update/StickyBombUpdate.cpp
 #    Source/GameLogic/Object/Update/StructureCollapseUpdate.cpp
 #    Source/GameLogic/Object/Update/StructureToppleUpdate.cpp
 #    Source/GameLogic/Object/Update/ToppleUpdate.cpp
 #    Source/GameLogic/Object/Update/UpdateModule.cpp
-#    Source/GameLogic/Object/Update/WeaponBonusUpdate.cpp
 #    Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/ArmorUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp

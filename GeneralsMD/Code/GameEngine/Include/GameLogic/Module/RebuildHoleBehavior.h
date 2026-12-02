@@ -100,7 +100,6 @@ public:
 	virtual ObjectID getSpawnerID() override { return m_spawnerObjectID; }
 	virtual ObjectID getReconstructedBuildingID() override { return m_reconstructingID; }
 	virtual const ThingTemplate* getRebuildTemplate() const override { return m_rebuildTemplate; }
-	void transferBombs( Object *reconstruction );
 
 	// interface acquisition
 	static RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterfaceFromObject( Object *obj );

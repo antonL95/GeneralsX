@@ -77,7 +77,6 @@
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
-#include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
@@ -3852,121 +3851,6 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 	else
 	{
 		killIcon(ICON_CARBOMB);
-	}
-
-	//
-	// Bombed?
-	//
-	static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-	StickyBombUpdate *update = (StickyBombUpdate*)obj->findUpdateModule( key_StickyBombUpdate );
-	if( update )
-	{
-		//This case is tricky. The object that is bombed doesn't know it... but the bomb itself does.
-		//So what we do is get it's target, then determine if the target has the icon or not.
-		Object *target = update->getTargetObject();
-		if( target )
-		{
-			if( update->isTimedBomb() )
-			{
-				//Timed bomb
-				if( !getIconInfo()->m_icon[ ICON_BOMB_TIMED ] )
-				{
-					getIconInfo()->m_icon[ ICON_BOMB_REMOTE ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BOMB_REMOTE ], TheAnim2DCollection );
-					getIconInfo()->m_icon[ ICON_BOMB_TIMED ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BOMB_TIMED ], TheAnim2DCollection );
-
-					//Because this is a counter icon that ranges from 0-60 seconds, we need to calculate which frame to
-					//start the animation from. Because timers are second based -- 1000 ms equal 1 frame. So we simply
-					//calculate the time via detonation frame.
-					//
-					// srj sez: this may sound familiar somehow, but let me reiterate, just in case you missed it:
-					//
-					// hardcoding is bad.
-					//
-					// the anim got changed and now is only 20 seconds max, so the previous code was wrong.
-					//
-					// hey, I've got an idea! why don't we ASK the anim how long it is?
-					//
-					UnsignedInt dieFrame = update->getDetonationFrame();
-					UnsignedInt seconds = REAL_TO_INT_CEIL( (dieFrame - now) * SECONDS_PER_LOGICFRAME_REAL);
-
-					UnsignedInt numFrames = getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getAnimTemplate()->getNumFrames();
-					// this anim goes from "N" seconds down to zero, so the max seconds we can use is N-1.
-					if (seconds > numFrames - 1)
-						seconds = numFrames - 1;
-
-					getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->setMinFrame(numFrames - seconds - 1);
-					getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->reset();
-				}
-				if( getIconInfo()->m_icon[ ICON_BOMB_TIMED ] )
-				{
-					//
-					// we are going to draw the healing icon relative to the size of the health bar region
-					// since that region takes into account hit point size and zoom factor of the camera too
-					//
-					if( healthBarRegion )
-					{
-						Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
-						Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
-
-						Int frameWidth = getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameWidth();
-						Int frameHeight = getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->getCurrentFrameHeight();
-
-						// adjust the width to be a % of the health bar region size
-						Int size = REAL_TO_INT( barWidth * 0.65f );
-						frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
-						frameWidth = size;
-
-						// given our scaled width and height we need to find the top left point to draw the image at
-						ICoord2D screen;
-						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
-						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
-
-						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
-						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
-						getIconInfo()->m_icon[ ICON_BOMB_TIMED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
-						getIconInfo()->m_keepTillFrame[ ICON_BOMB_TIMED ] = now + 1;
-					}
-				}
-			}
-			else
-			{
-				//Remote charge
-				//Timed bomb
-				if( !getIconInfo()->m_icon[ ICON_BOMB_REMOTE ] )
-				{
-					getIconInfo()->m_icon[ ICON_BOMB_REMOTE ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BOMB_REMOTE ], TheAnim2DCollection );
-				}
-				if( getIconInfo()->m_icon[ ICON_BOMB_REMOTE ] )
-				{
-					//
-					// we are going to draw the healing icon relative to the size of the health bar region
-					// since that region takes into account hit point size and zoom factor of the camera too
-					//
-					if( healthBarRegion )
-					{
-						Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
-						Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
-
-						Int frameWidth = getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameWidth();
-						Int frameHeight = getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->getCurrentFrameHeight();
-
-
-						// adjust the width to be a % of the health bar region size
-						Int size = REAL_TO_INT( barWidth * 0.65f );
-						frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
-						frameWidth = size;
-
-						// given our scaled width and height we need to find the top left point to draw the image at
-						ICoord2D screen;
-						screen.x = REAL_TO_INT( healthBarRegion->lo.x + (barWidth * 0.5f) - (frameWidth * 0.5f) );
-						screen.y = REAL_TO_INT( healthBarRegion->lo.y + barHeight * 0.5f ) + BOMB_ICON_EXTRA_OFFSET;
-
-						getIconInfo()->m_icon[ ICON_BOMB_REMOTE ]->draw( screen.x, screen.y, frameWidth, frameHeight );
-						getIconInfo()->m_keepTillFrame[ ICON_BOMB_REMOTE ] = now + 1;
-					}
-				}
-			}
-		}
 	}
 
 	if (hasIconInfo())
