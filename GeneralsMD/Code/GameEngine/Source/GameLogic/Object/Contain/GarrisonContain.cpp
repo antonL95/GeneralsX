@@ -512,7 +512,7 @@ GarrisonContain::GarrisonContain( Thing *thing, const ModuleData *moduleData ) :
 {
 	Int i, j;
 
-	m_originalTeam = nullptr;
+	m_originalTeamID = TEAM_ID_INVALID;
 	m_hideGarrisonedStateFromNonallies = FALSE;
 	m_garrisonPointsInUse = 0;
 	m_garrisonPointsInitialized = FALSE;
@@ -1196,11 +1196,14 @@ const Player* GarrisonContain::getApparentControllingPlayer( const Player* obser
 {
 	const Player* myPlayer = getObject()->getControllingPlayer();
 
-	if ( m_hideGarrisonedStateFromNonallies && m_originalTeam && myPlayer && observingPlayer )
+	if ( m_hideGarrisonedStateFromNonallies && myPlayer && observingPlayer )
 	{
 		Relationship r = myPlayer->getRelationship(observingPlayer->getDefaultTeam());
 		if (r != ALLIES)
-			return m_originalTeam->getControllingPlayer();
+		{
+			if (const Team *originalTeam = getOriginalTeam())
+				return originalTeam->getControllingPlayer();
+		}
 	}
 	return myPlayer;
 }
@@ -1210,16 +1213,17 @@ const Player* GarrisonContain::getApparentControllingPlayer( const Player* obser
 void GarrisonContain::recalcApparentControllingPlayer()
 {
 	//Record original team first time through.
-	if( m_originalTeam == nullptr )
+	if( getOriginalTeam() == nullptr )
 	{
-		m_originalTeam = getObject()->getTeam();
+		const Team *team = getObject()->getTeam();
+		m_originalTeamID = team ? team->getID() : TEAM_ID_INVALID;
 	}
 
 	// (hokey trick: if our team is null, nuke originalTeam -- this
 	// usually means we are being called during game-teardown and
 	// the teams are no longer valid...)
 	if (getObject()->getTeam() == nullptr)
-		m_originalTeam = nullptr;
+		m_originalTeamID = TEAM_ID_INVALID;
 	// Check to see if we have any units contained in our object
 	if( getContainCount() > 0 )
 	{
@@ -1241,7 +1245,8 @@ void GarrisonContain::recalcApparentControllingPlayer()
 	else
 	{
 		//Nothing in object, so set team to original team.
-		getObject()->setTeam( m_originalTeam );
+		if( Team *originalTeam = getOriginalTeam() )
+			getObject()->setTeam( originalTeam );
 		m_hideGarrisonedStateFromNonallies = false;
 	}
 
@@ -1724,8 +1729,9 @@ void GarrisonContain::onRemoving( Object *obj )
 		// the teams are no longer valid...)
 		if (getObject()->getTeam() != nullptr)
 		{
-			getObject()->setTeam( m_originalTeam );
-			m_originalTeam = nullptr;
+			if( Team *originalTeam = getOriginalTeam() )
+				getObject()->setTeam( originalTeam );
+			m_originalTeamID = TEAM_ID_INVALID;
 		}
 
 		// we also lose our transient attack ability
@@ -1854,26 +1860,18 @@ void GarrisonContain::xfer( Xfer *xfer )
 	OpenContain::xfer( xfer );
 
 	// original team
-	TeamID teamID = m_originalTeam ? m_originalTeam->getID() : TEAM_ID_INVALID;
+	const Team *originalTeam = getOriginalTeam();
+	TeamID teamID = originalTeam ? originalTeam->getID() : TEAM_ID_INVALID;
 	xfer->xferUser( &teamID, sizeof( TeamID ) );
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
 
-		if( teamID != TEAM_ID_INVALID )
+		if( teamID != TEAM_ID_INVALID && TheTeamFactory->findTeamByID( teamID ) == nullptr )
 		{
-
-			m_originalTeam = TheTeamFactory->findTeamByID( teamID );
-			if( m_originalTeam == nullptr )
-			{
-
-				DEBUG_CRASH(( "GarrisonContain::xfer - Unable to find original team by id" ));
-				throw SC_INVALID_DATA;
-
-			}
-
+			DEBUG_CRASH(( "GarrisonContain::xfer - Unable to find original team by id" ));
+			throw SC_INVALID_DATA;
 		}
-		else
-			m_originalTeam = nullptr;
+		m_originalTeamID = teamID;
 
 	}
 
@@ -2093,13 +2091,7 @@ void GarrisonContain::loadStationGarrisonPoints()
 
 }
 
-
-
-
-
-
-
-
-
-
-
+Team *GarrisonContain::getOriginalTeam() const
+{
+	return TheTeamFactory->findTeamByID( m_originalTeamID );
+}

@@ -55,7 +55,7 @@ CaveContain::CaveContain( Thing *thing, const ModuleData* moduleData ) : OpenCon
 {
 	m_needToRunOnBuildComplete = true;
 	m_caveIndex = 0;
-	m_originalTeam = nullptr;
+	m_originalTeamID = TEAM_ID_INVALID;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -189,8 +189,8 @@ void CaveContain::onRemoving( Object *obj )
 		// the teams are no longer valid...)
 		if (getObject()->getTeam() != nullptr)
 		{
-			changeTeamOnAllConnectedCaves( m_originalTeam, FALSE );
-			m_originalTeam = nullptr;
+			changeTeamOnAllConnectedCaves( getOriginalTeam(), FALSE );
+			m_originalTeamID = TEAM_ID_INVALID;
 		}
 
 		// change the state back from garrisoned
@@ -290,16 +290,17 @@ void CaveContain::tryToSetCaveIndex( Int newIndex )
 void CaveContain::recalcApparentControllingPlayer()
 {
 	//Record original team first time through.
-	if( m_originalTeam == nullptr )
+	if( getOriginalTeam() == nullptr )
 	{
-		m_originalTeam = getObject()->getTeam();
+		const Team *team = getObject()->getTeam();
+		m_originalTeamID = team ? team->getID() : TEAM_ID_INVALID;
 	}
 
 	// (hokey trick: if our team is null, nuke originalTeam -- this
 	// usually means we are being called during game-teardown and
 	// the teams are no longer valid...)
 	if (getObject()->getTeam() == nullptr)
-		m_originalTeam = nullptr;
+		m_originalTeamID = TEAM_ID_INVALID;
 
 	// This is called from onContaining, so a one is the edge trigger to do capture stuff
 	if( getContainCount() == 1 )
@@ -316,7 +317,7 @@ void CaveContain::recalcApparentControllingPlayer()
 	else if( getContainCount() == 0 )
 	{
 		// And a 0 is the edge trigger to do uncapture stuff
-		changeTeamOnAllConnectedCaves( m_originalTeam, FALSE );
+		changeTeamOnAllConnectedCaves( getOriginalTeam(), FALSE );
 	}
 
 	// Handle the team color that is rendered
@@ -365,7 +366,8 @@ void CaveContain::changeTeamOnAllConnectedCaves( Team *newTeam, Bool setOriginal
 
 			// Now do the actual switch for this one.
 
-			currentCave->defect( newTeam, 0 );
+			if( newTeam )
+				currentCave->defect( newTeam, 0 );
 //			currentCave->setTeam( newTeam );
 		}
 	}
@@ -374,7 +376,7 @@ void CaveContain::changeTeamOnAllConnectedCaves( Team *newTeam, Bool setOriginal
 /////////////////////////////////////////////////////////////////////////////////////
 void CaveContain::setOriginalTeam( Team *oldTeam )
 {
-	m_originalTeam = oldTeam;
+	m_originalTeamID = oldTeam ? oldTeam->getID() : TEAM_ID_INVALID;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -411,26 +413,18 @@ void CaveContain::xfer( Xfer *xfer )
 	xfer->xferInt( &m_caveIndex );
 
 	// original team
-	TeamID teamID = m_originalTeam ? m_originalTeam->getID() : TEAM_ID_INVALID;
+	const Team *originalTeam = getOriginalTeam();
+	TeamID teamID = originalTeam ? originalTeam->getID() : TEAM_ID_INVALID;
 	xfer->xferUser( &teamID, sizeof( TeamID ) );
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
 
-		if( teamID != TEAM_ID_INVALID )
+		if( teamID != TEAM_ID_INVALID && TheTeamFactory->findTeamByID( teamID ) == nullptr )
 		{
-
-			m_originalTeam = TheTeamFactory->findTeamByID( teamID );
-			if( m_originalTeam == nullptr )
-			{
-
-				DEBUG_CRASH(( "CaveContain::xfer - Unable to find original team by id" ));
-				throw SC_INVALID_DATA;
-
-			}
-
+			DEBUG_CRASH(( "CaveContain::xfer - Unable to find original team by id" ));
+			throw SC_INVALID_DATA;
 		}
-		else
-			m_originalTeam = nullptr;
+		m_originalTeamID = teamID;
 
 	}
 
@@ -445,4 +439,9 @@ void CaveContain::loadPostProcess()
 	// extend base class
 	OpenContain::loadPostProcess();
 
+}
+
+Team *CaveContain::getOriginalTeam() const
+{
+	return TheTeamFactory->findTeamByID( m_originalTeamID );
 }

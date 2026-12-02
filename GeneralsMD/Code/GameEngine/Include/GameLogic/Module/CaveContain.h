@@ -122,6 +122,7 @@ protected:
 	Bool m_needToRunOnBuildComplete;
 	Int m_caveIndex;
 
-	Team *m_originalTeam;												///< our original team before we were garrisoned
+	Team *getOriginalTeam() const;
+	TeamID m_originalTeamID;
 
 };
