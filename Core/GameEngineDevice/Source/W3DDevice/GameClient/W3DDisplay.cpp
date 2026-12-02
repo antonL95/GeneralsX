@@ -74,6 +74,7 @@ static void drawFramerateBar();
 #include "Common/PlayerList.h"
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <unordered_set>
 #include "WW3D2/renderspikelog.h"
@@ -1095,7 +1096,8 @@ void W3DDisplay::init()
 			if (last != '/' && last != '\\')
 				cacheDir.concat('/');
 			cacheDir.concat("DXVKCache");
-			mkdir(cacheDir.str(), 0755);
+			std::error_code cacheDirError;
+			std::filesystem::create_directories(cacheDir.str(), cacheDirError);
 			setenv("DXVK_STATE_CACHE_PATH", cacheDir.str(), 0);
 		}
 #endif
