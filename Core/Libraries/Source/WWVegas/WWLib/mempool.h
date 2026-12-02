@@ -84,8 +84,10 @@ public:
 
 protected:
 
+	static constexpr size_t BlockHeaderSize = ((sizeof(void *) + alignof(T) - 1) / alignof(T)) * alignof(T);
+
 	T	*		FreeListHead;
-	uint32 *	BlockListHead;
+	void **	BlockListHead;
 	int		FreeObjectCount;
 	int		TotalObjectCount;
 	FastCriticalSectionClass ObjectPoolCS;
@@ -205,7 +207,7 @@ ObjectPoolClass<T,BLOCK_SIZE>::~ObjectPoolClass()
 	// delete all of the blocks we allocated
 	int block_count = 0;
 	while (BlockListHead != nullptr) {
-		uint32 * next_block = *(uint32 **)BlockListHead;
+		void ** next_block = (void **)*BlockListHead;
 		::operator delete(BlockListHead);
 		BlockListHead = next_block;
 		block_count++;
@@ -281,13 +283,11 @@ T * ObjectPoolClass<T,BLOCK_SIZE>::Allocate_Object_Memory()
 	if ( FreeListHead == nullptr ) {
 
 		// No free objects, allocate another block
-		uint32 * tmp_block_head = BlockListHead;
-		BlockListHead = (uint32*)::operator new( sizeof(T) * BLOCK_SIZE + sizeof(uint32 *));
-		// Link this block into the block list
-		*(void **)BlockListHead = tmp_block_head;
+		void ** tmp_block_head = BlockListHead;
+		BlockListHead = (void **)::operator new( sizeof(T) * BLOCK_SIZE + BlockHeaderSize);
+		*BlockListHead = tmp_block_head;
 
-		// Link the objects in the block into the free object list
-		FreeListHead = (T*)(BlockListHead + 1);
+		FreeListHead = (T*)((char *)BlockListHead + BlockHeaderSize);
 		for ( int i = 0; i < BLOCK_SIZE; i++ ) {
 			*(T**)(&(FreeListHead[i])) = &(FreeListHead[i+1]);	// link up the elements
 		}
