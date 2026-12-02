@@ -194,3 +194,21 @@ if "PLAYTEST_FIXED_UPDATE_FPS" in os.environ:
     PinClientUpdateDelta(int(os.environ["PLAYTEST_FIXED_UPDATE_FPS"]))
 if "PLAYTEST_SPARKLE_PAUSE_FRAMES" in os.environ:
     TraceSparkleClock(SparkleClockUpdates(*map(int, os.environ["PLAYTEST_SPARKLE_PAUSE_FRAMES"].split(":"))))
+
+
+class TraceDrawLoads(gdb.Breakpoint):
+    def stop(self):
+        names = []
+        caller = gdb.newest_frame().older()
+        while caller and len(names) < 60:
+            names.append((caller.name() or "?").split("(")[0])
+            if names[-1] == "W3DDisplay::draw":
+                path = gdb.parse_and_eval("filename").string(errors="replace")
+                gdb.write(f"TEST draw-load frame={logic_frame()} file={path} stack={' < '.join(names[:-1])}\n")
+                break
+            caller = caller.older()
+        return False
+
+
+if os.environ.get("PLAYTEST_TRACE_DRAW_LOADS") == "1":
+    TraceDrawLoads("FileSystem::openFile", internal=True)
