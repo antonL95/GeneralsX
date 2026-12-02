@@ -44,7 +44,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PartitionManager.h"
-#include "GameLogic/Module/EjectPilotDie.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/ExperienceTracker.h"
 
@@ -172,22 +171,10 @@ void HijackerUpdate::setTargetObject( const Object *object )
   {
     m_targetID = object->getID();
 
-		// here we also test the target to see whether it ejects pilots
-		// when it dies... if so, stores a pointer to that diemoduleinterface
-		// nullptr if not...
-
-//		BehaviorModule **dmi = nullptr;
-//		for( dmi = object->getBehaviorModules(); *dmi; ++dmi )
-//		{
-//			m_ejectPilotDMI = (*dmi)->getEjectPilotDieInterface();
-//			if( m_ejectPilotDMI )
-//				return;
-//		}  // end for dmi
   }
 	else
 	{
 		m_targetID = INVALID_ID;
-//		m_ejectPilotDMI = nullptr;
 	}
 
 }

@@ -310,7 +310,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DumbProjectileBehavior.h
     Include/GameLogic/Module/DynamicGeometryInfoUpdate.h
     Include/GameLogic/Module/DynamicShroudClearingRangeUpdate.h
-    Include/GameLogic/Module/EjectPilotDie.h
     Include/GameLogic/Module/EnemyNearUpdate.h
     Include/GameLogic/Module/ExperienceScalarUpgrade.h
     Include/GameLogic/Module/FireOCLAfterWeaponCooldownUpdate.h
@@ -332,15 +331,12 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/HealContain.h
     Include/GameLogic/Module/HealCrateCollide.h
     Include/GameLogic/Module/HeightDieUpdate.h
-    Include/GameLogic/Module/HelicopterSlowDeathUpdate.h
-    Include/GameLogic/Module/HelixContain.h
     Include/GameLogic/Module/HighlanderBody.h
     Include/GameLogic/Module/HijackerUpdate.h
     Include/GameLogic/Module/HordeUpdate.h
     Include/GameLogic/Module/ImmortalBody.h
     Include/GameLogic/Module/InactiveBody.h
     Include/GameLogic/Module/InstantDeathBehavior.h
-    Include/GameLogic/Module/JetSlowDeathBehavior.h
     Include/GameLogic/Module/KeepObjectDie.h
     Include/GameLogic/Module/LaserUpdate.h
     Include/GameLogic/Module/LifetimeUpdate.h
@@ -361,10 +357,8 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/OCLUpdate.h
     Include/GameLogic/Module/OpenContain.h
     Include/GameLogic/Module/OverchargeBehavior.h
-    Include/GameLogic/Module/ParachuteContain.h
     Include/GameLogic/Module/PassengersFireUpgrade.h
     Include/GameLogic/Module/PhysicsUpdate.h
-    Include/GameLogic/Module/PilotFindVehicleUpdate.h
     Include/GameLogic/Module/PointDefenseLaserUpdate.h
     Include/GameLogic/Module/PoisonedBehavior.h
     Include/GameLogic/Module/PowerPlantUpdate.h
@@ -825,7 +819,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
     Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp
     Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
-    Source/GameLogic/Object/Behavior/JetSlowDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
     Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
     Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
@@ -855,9 +848,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Contain/CaveContain.cpp
     Source/GameLogic/Object/Contain/GarrisonContain.cpp
     Source/GameLogic/Object/Contain/HealContain.cpp
-    Source/GameLogic/Object/Contain/HelixContain.cpp
     Source/GameLogic/Object/Contain/OpenContain.cpp
-    Source/GameLogic/Object/Contain/ParachuteContain.cpp
     Source/GameLogic/Object/Contain/RiderChangeContain.cpp
     Source/GameLogic/Object/Contain/TransportContain.cpp
     Source/GameLogic/Object/Contain/TunnelContain.cpp
@@ -880,7 +871,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Die/DamDie.cpp
     Source/GameLogic/Object/Die/DestroyDie.cpp
     Source/GameLogic/Object/Die/DieModule.cpp
-    Source/GameLogic/Object/Die/EjectPilotDie.cpp
     Source/GameLogic/Object/Die/FXListDie.cpp
     Source/GameLogic/Object/Die/KeepObjectDie.cpp
     Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp
@@ -946,7 +936,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/FlammableUpdate.cpp
     Source/GameLogic/Object/Update/FloatUpdate.cpp
     Source/GameLogic/Object/Update/HeightDieUpdate.cpp
-    Source/GameLogic/Object/Update/HelicopterSlowDeathUpdate.cpp
     Source/GameLogic/Object/Update/HijackerUpdate.cpp
     Source/GameLogic/Object/Update/HordeUpdate.cpp
     Source/GameLogic/Object/Update/LaserUpdate.cpp
@@ -954,7 +943,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp
     Source/GameLogic/Object/Update/OCLUpdate.cpp
     Source/GameLogic/Object/Update/PhysicsUpdate.cpp
-    Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp
     Source/GameLogic/Object/Update/PointDefenseLaserUpdate.cpp
     Source/GameLogic/Object/Update/PowerPlantUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp

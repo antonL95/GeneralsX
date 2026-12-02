@@ -117,7 +117,6 @@ public:
 	virtual TransportPassengerInterface* getTransportPassengerInterface() = 0;
 	virtual CaveInterface* getCaveInterface() = 0;
 	virtual LandMineInterface* getLandMineInterface() = 0;
-	virtual DieModuleInterface* getEjectPilotDieInterface() = 0;
 	// move from UpdateModuleInterface (srj)
 	virtual ProjectileUpdateInterface* getProjectileUpdateInterface() = 0;
 	virtual AIUpdateInterface* getAIUpdateInterface() = 0;
@@ -170,7 +169,6 @@ public:
 	virtual TransportPassengerInterface* getTransportPassengerInterface() override { return nullptr; }
 	virtual CaveInterface* getCaveInterface() override { return nullptr; }
 	virtual LandMineInterface* getLandMineInterface() override { return nullptr; }
-	virtual DieModuleInterface* getEjectPilotDieInterface() override { return nullptr; }
 	// interface acquisition (moved from UpdateModule)
 	virtual ProjectileUpdateInterface* getProjectileUpdateInterface() override { return nullptr; }
 	virtual AIUpdateInterface* getAIUpdateInterface() override { return nullptr; }

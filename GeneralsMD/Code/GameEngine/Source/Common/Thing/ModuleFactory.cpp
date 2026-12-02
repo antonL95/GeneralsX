@@ -56,7 +56,6 @@
 #include "GameLogic/Module/InstantDeathBehavior.h"
 #include "GameLogic/Module/SlowDeathBehavior.h"
 #include "GameLogic/Module/RetailSlowDeath.h"
-#include "GameLogic/Module/HelicopterSlowDeathUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
@@ -73,8 +72,6 @@
 #include "GameLogic/Module/RiderChangeContain.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/TunnelContain.h"
-#include "GameLogic/Module/HelixContain.h"
-#include "GameLogic/Module/ParachuteContain.h"
 #ifdef ALLOW_SURRENDER
 #endif
 #include "GameLogic/Module/PropagandaTowerBehavior.h"
@@ -84,7 +81,6 @@
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SupplyWarehouseCripplingBehavior.h"
 #include "GameLogic/Module/TechBuildingBehavior.h"
-#include "GameLogic/Module/JetSlowDeathBehavior.h"
 
 // die includes
 #include "GameLogic/Module/CreateCrateDie.h"
@@ -93,7 +89,6 @@
 #include "GameLogic/Module/CrushDie.h"
 #include "GameLogic/Module/DamDie.h"
 #include "GameLogic/Module/DestroyDie.h"
-#include "GameLogic/Module/EjectPilotDie.h"
 #include "GameLogic/Module/FXListDie.h"
 #include "GameLogic/Module/RebuildHoleExposeDie.h"
 #include "GameLogic/Module/SpecialPowerCompletionDie.h"
@@ -126,7 +121,6 @@
 #include "GameLogic/Module/PointDefenseLaserUpdate.h"
 #include "GameLogic/Module/AutoFindHealingUpdate.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
-#include "GameLogic/Module/PilotFindVehicleUpdate.h"
 #include "GameLogic/Module/DemoTrapUpdate.h"
 #include "GameLogic/Module/BaikonurLaunchPower.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
@@ -344,7 +338,6 @@ void ModuleFactory::init()
 		addModule( GiantBirdSlowDeathBehavior );
 		addModule( ShipSlowDeathBehavior );
 	}
-	addModule( HelicopterSlowDeathBehavior );
 	addModule( CaveContain );
 	addModule( OpenContain );
 	addModule( OverchargeBehavior );
@@ -376,8 +369,6 @@ void ModuleFactory::init()
 	}
 	addModule( RiderChangeContain );
 	addModule( TunnelContain );
-	addModule( HelixContain );
-	addModule( ParachuteContain );
 #ifdef ALLOW_SURRENDER
 #endif
 	addModule( PropagandaTowerBehavior );
@@ -387,7 +378,6 @@ void ModuleFactory::init()
 	addModule( RebuildHoleBehavior );
 	addModule( SupplyWarehouseCripplingBehavior );
 	addModule( TechBuildingBehavior );
-	addModule( JetSlowDeathBehavior );
 	addModule( SpawnBehavior );
 
 	// die modules
@@ -397,7 +387,6 @@ void ModuleFactory::init()
 	addModule( DamDie );
 	addModule( CreateCrateDie );
 	addModule( CreateObjectDie );
-	addModule( EjectPilotDie );
 	addModule( SpecialPowerCompletionDie );
 	addModule( RebuildHoleExposeDie );
 	addModule( UpgradeDie );
@@ -438,7 +427,6 @@ void ModuleFactory::init()
 	addModule( LaserUpdate );
 	addModule( PointDefenseLaserUpdate );
 	addModule( CommandButtonHuntUpdate );
-	addModule( PilotFindVehicleUpdate );
 	addModule( DemoTrapUpdate );
 	addModule( BaikonurLaunchPower );
 	addModule( BattlePlanUpdate );
