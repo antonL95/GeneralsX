@@ -208,3 +208,42 @@ TEST(WeaponNuggetRulesTest, ModifierNuggetScansAPositionalImpactAtLeastOneUnitWi
 	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(0.5f, true), 0.5f);
 	EXPECT_EQ(WeaponNuggetRules::modifierNuggetScanRadius(80.0f, true), 80.0f);
 }
+
+TEST(WeaponNuggetRulesTest, LazyEvaluationAgreesWithTheDecisionTable)
+{
+	constexpr unsigned factCount = 18;
+	for (unsigned bits = 0; bits < (1u << factCount); ++bits)
+	{
+		const auto bit = [bits](unsigned index) { return ((bits >> index) & 1u) != 0; };
+		WeaponNuggetRules::FilterFacts f{};
+		f.ruleAll = bit(0);
+		f.ruleNone = bit(1);
+		f.wantsSelf = bit(2);
+		f.wantsAllies = bit(3);
+		f.wantsEnemies = bit(4);
+		f.wantsNeutrals = bit(5);
+		f.wantsSamePlayer = bit(6);
+		f.isSelf = bit(7);
+		f.isAlly = bit(8);
+		f.isEnemy = bit(9);
+		f.isNeutral = bit(10);
+		f.isSamePlayer = bit(11);
+		f.includedByName = bit(12);
+		f.excludedByName = bit(13);
+		f.hasIncludedKinds = bit(14);
+		f.includedByKind = bit(15);
+		f.excludedByKind = bit(16);
+		f.hasIncludedNames = bit(17);
+		if (f.includedByName && !f.hasIncludedNames)
+			continue;
+		const WeaponNuggetRules::FilterRules rules{
+			f.wantsSelf || f.wantsAllies || f.wantsEnemies || f.wantsNeutrals || f.wantsSamePlayer,
+			f.ruleAll, f.ruleNone, f.hasIncludedKinds, f.hasIncludedNames };
+		const bool lazy = WeaponNuggetRules::filterMatchesLazily(rules,
+			[&f] { return WeaponNuggetRules::relationshipMatches(f); },
+			[&f] { return f.includedByName; },
+			[&f] { return f.includedByKind; },
+			[&f] { return f.excludedByKind || f.excludedByName; });
+		ASSERT_EQ(lazy, WeaponNuggetRules::filterMatches(f)) << bits;
+	}
+}

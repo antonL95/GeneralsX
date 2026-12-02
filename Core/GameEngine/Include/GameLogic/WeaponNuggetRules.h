@@ -5,6 +5,76 @@
 
 namespace WeaponNuggetRules
 {
+struct FilterFacts
+{
+	bool ruleAll;
+	bool ruleNone;
+	bool wantsSelf;
+	bool wantsAllies;
+	bool wantsEnemies;
+	bool wantsNeutrals;
+	bool wantsSamePlayer;
+	bool isSelf;
+	bool isAlly;
+	bool isEnemy;
+	bool isNeutral;
+	bool isSamePlayer;
+	bool includedByName;
+	bool excludedByName;
+	bool hasIncludedKinds;
+	bool includedByKind;
+	bool excludedByKind;
+	bool hasIncludedNames;
+};
+
+inline bool relationshipMatches(const FilterFacts& facts)
+{
+	const bool restricted = facts.wantsSelf || facts.wantsAllies || facts.wantsEnemies || facts.wantsNeutrals ||
+		facts.wantsSamePlayer;
+	if (!restricted)
+		return true;
+	return (facts.wantsSelf && facts.isSelf) || (facts.wantsAllies && facts.isAlly) ||
+		(facts.wantsEnemies && facts.isEnemy) || (facts.wantsNeutrals && facts.isNeutral) ||
+		(facts.wantsSamePlayer && facts.isSamePlayer);
+}
+
+inline bool filterMatches(const FilterFacts& facts)
+{
+	if (!relationshipMatches(facts))
+		return false;
+	if (facts.includedByName)
+		return true;
+	if (facts.excludedByName || facts.excludedByKind)
+		return false;
+	if (facts.ruleAll)
+		return true;
+	if (facts.hasIncludedKinds || facts.hasIncludedNames)
+		return facts.includedByKind;
+	return !facts.ruleNone;
+}
+
+struct FilterRules
+{
+	bool restricted;
+	bool ruleAll;
+	bool ruleNone;
+	bool hasIncludedKinds;
+	bool hasIncludedNames;
+};
+
+template <typename Relationship, typename IncludedByName, typename IncludedByKind, typename Excluded>
+inline bool filterMatchesLazily(const FilterRules& rules, Relationship relationship, IncludedByName includedByName,
+	IncludedByKind includedByKind, Excluded excluded)
+{
+	if (rules.restricted && !relationship())
+		return false;
+	if (rules.hasIncludedNames && includedByName())
+		return true;
+	if (!rules.ruleAll && ((rules.hasIncludedKinds || rules.hasIncludedNames) ? !includedByKind() : rules.ruleNone))
+		return false;
+	return !excluded();
+}
+
 inline bool upgradeGateOpen(bool hasRequiredNames, bool anyRequiredPresent, bool anyForbiddenPresent)
 {
 	if (anyForbiddenPresent)
