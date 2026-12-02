@@ -93,8 +93,6 @@ public:
 	std::vector<uint32_t> sortedIndices;
 	std::vector<Vector3> positions;
 	std::vector<Vector3> normals;
-	std::vector<Matrix3D> inverseBindPose;
-	std::vector<Matrix3D> bindPose;
 	std::array<bool, 2> initialized{};
 	std::array<bool, 2> reportedFailure{};
 	bool shadowsInitialized = false;
@@ -193,19 +191,7 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 	runtime->normals.resize(count);
 	mesh.Get_Deformed_Vertices(runtime->positions.data(), runtime->normals.data());
 	const auto *influences = geometry.source.fx ? model.Peek_Second_Skin_Influences() : nullptr;
-	auto &bindPose = runtime->bindPose;
-	auto &inverseBindPose = runtime->inverseBindPose;
-	if (influences)
-	{
-		bindPose.resize(tree->Num_Pivots());
-		inverseBindPose.resize(tree->Num_Pivots());
-		const Matrix3D identity(true);
-		for (Int pivot = 0; pivot < tree->Num_Pivots(); ++pivot)
-		{
-			tree->Simple_Evaluate_Pivot(pivot, identity, &bindPose[pivot]);
-			bindPose[pivot].Get_Orthogonal_Inverse(inverseBindPose[pivot]);
-		}
-	}
+	const auto *bindPose = influences ? &tree->Get_Bind_Pose() : nullptr;
 	for (size_t i = 0; i < count; ++i)
 	{
 		const auto bone = links[i];
@@ -218,8 +204,8 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 			{
 				const auto &influence = influences[i];
 				const auto second = influence.Bone1;
-				const auto bindDirection = bindPose[bone].Rotate_Vector(local);
-				const auto secondLocal = inverseBindPose[second].Rotate_Vector(bindDirection);
+				const auto bindDirection = bindPose->Transforms[bone].Rotate_Vector(local);
+				const auto secondLocal = bindPose->Inverses[second].Rotate_Vector(bindDirection);
 				direction = direction * (influence.Weight0 / 100.0f) +
 					tree->Get_Transform(second).Rotate_Vector(secondLocal) * (influence.Weight1 / 100.0f);
 				direction.Normalize();

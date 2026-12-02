@@ -368,12 +368,27 @@ bool HTreeClass::read_pivots(ChunkLoadClass & cload,bool pre30)
  *=============================================================================================*/
 void HTreeClass::Free()
 {
+	CachedBindPose = {};
 	delete[] Pivot;
 	Pivot = nullptr;
 	NumPivots = 0;
 
 	// Also clean up other members:
 	ScaleFactor = 1.0f;
+}
+
+const HTreeClass::BindPose &HTreeClass::Get_Bind_Pose() const
+{
+	if (CachedBindPose.Transforms.size() != static_cast<size_t>(NumPivots)) {
+		CachedBindPose.Transforms.resize(NumPivots);
+		CachedBindPose.Inverses.resize(NumPivots);
+		const Matrix3D identity(true);
+		for (int pivot = 0; pivot < NumPivots; ++pivot) {
+			Simple_Evaluate_Pivot(pivot, identity, &CachedBindPose.Transforms[pivot]);
+			CachedBindPose.Transforms[pivot].Get_Orthogonal_Inverse(CachedBindPose.Inverses[pivot]);
+		}
+	}
+	return CachedBindPose;
 }
 
 
@@ -1018,6 +1033,7 @@ int HTreeClass::Get_Parent_Index(int boneidx) const
 void HTreeClass::Scale(float factor)
 {
 	if (factor == 1.0f) return;
+	CachedBindPose = {};
 
 	// Scale pivot translations
 	for (int i = 0; i < NumPivots; i++) {

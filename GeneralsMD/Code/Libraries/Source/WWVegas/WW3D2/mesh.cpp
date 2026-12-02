@@ -121,7 +121,22 @@
 #include "dx8rendererdebugger.h"
 #include <WWDebug/wwprofile.h>
 
+#include <cstring>
+#include <vector>
+
 static unsigned MeshDebugIdCount;
+
+struct MeshPoseCache
+{
+	const MeshModelClass *Model = nullptr;
+	const Vector3 *Source = nullptr;
+	unsigned Frame = 0;
+	bool HasNormals = false;
+	bool NormalsRequested = false;
+	std::vector<Matrix3D> Pose;
+	std::vector<Vector3> Positions;
+	std::vector<Vector3> Normals;
+};
 
 bool MeshClass::Legacy_Meshes_Fogged = true;
 static SimpleDynVecClass<uint32> temp_apt;
@@ -442,6 +457,7 @@ void MeshClass::Scale(float scale)
 	sc.X = sc.Y = sc.Z = scale;
 	Make_Unique();
 	Model->Make_Geometry_Unique();
+	PoseCache.reset();
 	Model->Scale(sc);
 
    Invalidate_Cached_Bounding_Volumes();
@@ -474,6 +490,7 @@ void MeshClass::Scale(float scalex, float scaley, float scalez)
 	sc.Z = scalez;
 	Make_Unique();
 	Model->Make_Geometry_Unique();
+	PoseCache.reset();
 	Model->Scale(sc);
 
    Invalidate_Cached_Bounding_Volumes();
@@ -499,7 +516,10 @@ void MeshClass::Scale(float scalex, float scaley, float scalez)
 void	MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm)
 {
 	WWASSERT(Model->Get_Flag(MeshGeometryClass::SKIN));
-	Model->get_deformed_vertices(dst_vert,dst_norm,Container->Get_HTree());
+	const auto &pose = Update_Pose_Cache(true);
+	const size_t bytes = pose.Positions.size() * sizeof(Vector3);
+	memcpy(dst_vert, pose.Positions.data(), bytes);
+	memcpy(dst_norm, pose.Normals.data(), bytes);
 }
 
 
@@ -521,7 +541,46 @@ void MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert)
 	WWASSERT(Container != nullptr);
 	WWASSERT(Container->Get_HTree() != nullptr);
 
-	Model->get_deformed_vertices(dst_vert,Container->Get_HTree());
+	const auto &pose = Update_Pose_Cache(false);
+	memcpy(dst_vert, pose.Positions.data(), pose.Positions.size() * sizeof(Vector3));
+}
+
+const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
+{
+	const HTreeClass *tree = Container->Get_HTree();
+	if (!PoseCache)
+		PoseCache = std::make_unique<MeshPoseCache>();
+	MeshPoseCache &cache = *PoseCache;
+	const unsigned frame = WW3D::Get_Frame_Count();
+	const size_t pivots = tree->Num_Pivots();
+	const size_t count = Model->Get_Vertex_Count();
+	const Vector3 *source = Model->Get_Vertex_Array();
+	bool current = cache.Model == Model && cache.Source == source && cache.Frame == frame &&
+		cache.Pose.size() == pivots && cache.Positions.size() == count;
+	for (size_t pivot = 0; current && pivot < pivots; ++pivot)
+		current = memcmp(&cache.Pose[pivot], &tree->Get_Transform(static_cast<int>(pivot)), sizeof(Matrix3D)) == 0;
+	if (current && (cache.HasNormals || !need_normals)) {
+		cache.NormalsRequested = cache.NormalsRequested || need_normals;
+		return cache;
+	}
+
+	const bool normals = need_normals || cache.NormalsRequested;
+	cache.NormalsRequested = need_normals;
+	cache.Model = Model;
+	cache.Source = source;
+	cache.Frame = frame;
+	cache.HasNormals = normals;
+	cache.Pose.resize(pivots);
+	for (size_t pivot = 0; pivot < pivots; ++pivot)
+		cache.Pose[pivot] = tree->Get_Transform(static_cast<int>(pivot));
+	cache.Positions.resize(count);
+	if (normals) {
+		cache.Normals.resize(count);
+		Model->get_deformed_vertices(cache.Positions.data(), cache.Normals.data(), tree);
+	} else {
+		Model->get_deformed_vertices(cache.Positions.data(), tree);
+	}
+	return cache;
 }
 
 /***********************************************************************************************

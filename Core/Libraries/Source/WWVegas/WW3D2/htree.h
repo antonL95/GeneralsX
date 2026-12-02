@@ -45,6 +45,8 @@
 #include "WW3D2/w3d_file.h"
 #include "WWDebug/wwdebug.h"
 
+#include <vector>
+
 class HAnimClass;
 class HAnimComboClass;
 class MeshClass;
@@ -131,6 +133,13 @@ public:
 	bool					Simple_Evaluate_Pivot (HAnimClass *motion, int pivot_index, float frame, const Matrix3D &obj_tm, Matrix3D *end_tm) const;
 	bool					Simple_Evaluate_Pivot (int pivot_index, const Matrix3D &obj_tm, Matrix3D *end_tm) const;
 
+	struct BindPose
+	{
+		std::vector<Matrix3D> Transforms;
+		std::vector<Matrix3D> Inverses;
+	};
+	const BindPose &	Get_Bind_Pose() const;
+
 	// Scale this HTree by a constant factor:
 	void					Scale(float factor);
 
@@ -161,6 +170,7 @@ private:
 	int					NumPivots;
 	PivotClass *		Pivot;
 	float					ScaleFactor;
+	mutable BindPose	CachedBindPose;
 
 	void					Free();
 	bool					read_pivots(ChunkLoadClass & cload,bool pre30);

@@ -41,7 +41,9 @@
 #include "WW3D2/rendobj.h"
 #include "WWLib/bittype.h"
 #include "WW3D2/w3derr.h"
-#include "lightenvironment.h"	//added for 'Generals'
+#include "lightenvironment.h"
+
+#include <memory>
 
 class MeshBuilderClass;
 class HModelClass;
@@ -65,6 +67,8 @@ struct VertexFormatXYZNDUV2;
 /**
 ** MeshClass -- Render3DObject for rendering meshes.
 */
+struct MeshPoseCache;
+
 class MeshClass : public RenderObjClass
 {
 	W3DMPO_CODE(MeshClass)
@@ -182,6 +186,10 @@ protected:
 
 	unsigned							MeshDebugId;
 	bool								IsDisabledByDebugger;
+
+	const MeshPoseCache &			Update_Pose_Cache(bool need_normals);
+
+	std::unique_ptr<MeshPoseCache>	PoseCache;
 
 	friend class MeshBuilderClass;
 };
