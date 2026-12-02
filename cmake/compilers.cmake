@@ -58,6 +58,7 @@ if (NOT IS_VS6_BUILD)
         # Upstream reference: Okladnoj, PR #2670
         # https://github.com/TheSuperHackers/GeneralsGameCode/pull/2670
         add_compile_options(-ffp-contract=off)
+        add_compile_options(-fno-strict-aliasing)
     endif()
 else()
     if(RTS_BUILD_OPTION_VC6_FULL_DEBUG)
