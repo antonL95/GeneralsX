@@ -1,5 +1,5 @@
-150 create Player_1 FriendlyContactWest 0 2150,560,0
-150 create Player_1 FriendlyContactEast 0 2400,560,180
+150 create Player_1 FriendlyContactWest 0 490,2700,0
+150 create Player_1 FriendlyContactEast 0 740,2700,180
 150 create Player_1 FriendlyContactParked 0 2000,850,0
 150 create Player_1 FriendlyContactHero 0 1850,850,0
 150 create Player_1 FriendlyContactKnights 0 1850,1000,0
@@ -17,8 +17,8 @@
 151 stance PlyrCreeps FriendlyContactFoe 0 HoldGround
 151 stance Player_1 FriendlyContactStackA 0 HoldGround
 151 stance Player_1 FriendlyContactStackB 0 HoldGround
-200 move Player_1 FriendlyContactWest 0 - 2510 560
-200 move Player_1 FriendlyContactEast 0 - 2040 560
+200 move Player_1 FriendlyContactWest 0 - 850 2700
+200 move Player_1 FriendlyContactEast 0 - 380 2700
 200 move Player_1 FriendlyContactHero 0 - 2150 850
 200 builderscriptmove Player_1 FriendlyContactKnights 0 - 2180 1000
 200 builderscriptmove Player_1 FriendlyContactRider 0 - 2100 1150

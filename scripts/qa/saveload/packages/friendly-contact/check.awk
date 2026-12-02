@@ -57,7 +57,7 @@ END {
         if (yield[name])
             fail(name " made way for an ally")
     }
-    if (absolute(endX["West"] - 2510) > 10 || absolute(endX["East"] - 2040) > 10)
+    if (absolute(endX["West"] - 850) > 10 || absolute(endX["East"] - 380) > 10)
         fail("a crossing horde did not arrive")
     if (drift["West"] > 10 || drift["East"] > 10)
         fail("a crossing horde left its lane")
