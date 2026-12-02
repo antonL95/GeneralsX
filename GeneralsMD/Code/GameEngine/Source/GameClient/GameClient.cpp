@@ -802,6 +802,8 @@ void GameClient::update()
 		TheDisplay->DRAW();
 	}
 
+	TheInGameUI->finishDraw();
+
 	UiTest::finishFrame();
 
 	{

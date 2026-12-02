@@ -484,7 +484,8 @@ public:  // ********************************************************************
 
 	virtual void disregardDrawable( Drawable *draw );				///< Drawable is being destroyed, clean up any UI elements associated with it
 
-	void prepareDraw();
+	virtual void prepareDraw();
+	virtual void finishDraw();
 	virtual void preDraw();														///< Logic which needs to occur before the UI renders
 	virtual void draw() override = 0;													///< Render the in-game user interface
 	virtual void postDraw();													///< Logic which needs to occur after the UI renders
