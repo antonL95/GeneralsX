@@ -155,6 +155,7 @@ void TextureBaseClass::Invalidate_Old_Unused_Textures(unsigned invalidation_time
 	TexturesAppliedPerFrame=0;
 
 	unsigned synctime=WW3D::Get_Sync_Time();
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 
@@ -419,6 +420,7 @@ int TextureBaseClass::_Get_Total_Locked_Surface_Size()
 {
 	int total_locked_surface_size=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -441,6 +443,7 @@ int TextureBaseClass::_Get_Total_Texture_Size()
 {
 	int total_texture_size=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -463,6 +466,7 @@ int TextureBaseClass::_Get_Total_Lightmap_Texture_Size()
 {
 	int total_texture_size=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -486,6 +490,7 @@ int TextureBaseClass::_Get_Total_Procedural_Texture_Size()
 {
 	int total_texture_size=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -508,6 +513,7 @@ int TextureBaseClass::_Get_Total_Texture_Count()
 {
 	int texture_count=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -529,6 +535,7 @@ int TextureBaseClass::_Get_Total_Lightmap_Texture_Count()
 {
 	int texture_count=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -550,6 +557,7 @@ int TextureBaseClass::_Get_Total_Procedural_Texture_Count()
 {
 	int texture_count=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())
@@ -572,6 +580,7 @@ int TextureBaseClass::_Get_Total_Locked_Surface_Count()
 {
 	int texture_count=0;
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
 	for (ite.First ();!ite.Is_Done();ite.Next ())

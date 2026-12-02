@@ -263,6 +263,7 @@ TextureClass *W3DAssetManager::Get_Texture(
 //---------------------------------------------------------------------
 RenderObjClass * W3DAssetManager::Create_Render_Obj(const char* name)
 {
+	const auto lock = Lock_Assets();
 	return WW3DAssetManager::Create_Render_Obj(name);
 }
 
@@ -403,6 +404,7 @@ int W3DAssetManager::replacePrototypeTexture(RenderObjClass *robj, const char * 
 */
 TextureClass * W3DAssetManager::Find_Texture(const char * name, const int color)
 {
+	const auto lock = Lock_Assets();
 	char newname[512];
 	Munge_Texture_Name(newname, ARRAY_SIZE(newname), name, color);
 
@@ -692,6 +694,7 @@ void W3DAssetManager::Remap_Palette(SurfaceClass *surface, const int color, Bool
 //---------------------------------------------------------------------
 TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, const int color)
 {
+	const auto lock = Lock_Assets();
 	const char *name=texture->Get_Texture_Name();
 
 	// if texture is procedural return nullptr
@@ -755,6 +758,7 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(
 	const char *newTexture
 )
 {
+	const auto lock = Lock_Assets();
 	#ifdef DUMP_PERF_STATS
 	__int64 startTime64,endTime64;
 	GetPrecisionTimer(&startTime64);
@@ -1011,6 +1015,7 @@ static Int Load_3D_Asset_Recursions=0;
 //---------------------------------------------------------------------
 bool W3DAssetManager::Load_3D_Assets( const char * filename )
 {
+	const auto lock = Lock_Assets();
 #ifdef DUMP_PERF_STATS
 		Load_3D_Asset_Recursions++;
 
@@ -1071,6 +1076,7 @@ static Int HAnim_Recursions=0;
 //---------------------------------------------------------------------
 HAnimClass *	W3DAssetManager::Get_HAnim(const char * name)
 {
+	const auto lock = Lock_Assets();
 #ifdef DUMP_PERF_STATS
 	HAnim_Recursions++;
 
@@ -1240,6 +1246,7 @@ void W3DAssetManager::Report_Used_FontChars()
 /**Report all textures with refcounts >= 1*/
 void W3DAssetManager::Report_Used_Textures()
 {
+	const auto lock = Lock_Assets();
 	/*
 	** for each texture in the list, get it, check it's refcount, and and release ref it if the
 	** refcount is one.
@@ -1376,6 +1383,7 @@ static inline void Munge_Texture_Name(char *newname, const char *oldname, const 
 
 RenderObjClass * W3DAssetManager::Create_Render_Obj(const char * name,float scale, const Vector3 &hsv_shift)
 {
+	const auto lock = Lock_Assets();
 	Bool isGranny = false;
 	Bool reallyscale = (WWMath::Fabs(scale - ident_scale) > scale_epsilon);
 	Bool reallyhsv_shift = (WWMath::Fabs(hsv_shift.X - ident_HSV.X) > H_epsilon ||
@@ -1478,6 +1486,7 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(const char * name,float scal
 
 TextureClass * W3DAssetManager::Get_Texture_With_HSV_Shift(const char * filename, const Vector3 &hsv_shift, TextureClass::MipCountType mip_level_count)
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "W3DAssetManager::Get_Texture with HSV shift" );
 
 	Bool is_hsv_shift = (WWMath::Fabs(hsv_shift.X - ident_HSV.X) > H_epsilon ||
@@ -1573,6 +1582,7 @@ TextureClass * W3DAssetManager::Recolor_Texture(TextureClass *texture, const Vec
 
 TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, const Vector3 &hsv_shift)
 {
+	const auto lock = Lock_Assets();
 	const char *name=texture->Get_Texture_Name();
 
 	// if texture is procedural return nullptr
@@ -1623,6 +1633,7 @@ TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, 
 
 TextureClass * W3DAssetManager::Find_Texture(const char * name, const Vector3 &hsv_shift)
 {
+	const auto lock = Lock_Assets();
 	char newname[512];
 	Munge_Texture_Name(newname, name, hsv_shift);
 

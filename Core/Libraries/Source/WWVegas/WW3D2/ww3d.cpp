@@ -756,6 +756,7 @@ void WW3D::_Invalidate_Textures()
 
 	TextureLoader::Flush_Pending_Load_Tasks();
 
+	const auto lock = WW3DAssetManager::Get_Instance()->Lock_Assets();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 
 	// Loop through all the textures in the manager

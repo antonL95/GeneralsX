@@ -284,6 +284,7 @@ static void Create_Number_String(StringClass& number, unsigned value)
 
 void	WW3DAssetManager::Load_Procedural_Textures()
 {
+	const auto lock = Lock_Assets();
 	int i,count;
 	if (!MetalManager)
 	{
@@ -427,6 +428,7 @@ void WW3DAssetManager::Log_Texture_Statistics()
  *=============================================================================================*/
 void WW3DAssetManager::Free()
 {
+	const auto lock = Lock_Assets();
 	Free_Assets();
 }
 
@@ -446,6 +448,7 @@ void WW3DAssetManager::Free()
  *=============================================================================================*/
 void WW3DAssetManager::Free_Assets()
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Free_Assets" );
 
 	// delete all of the prototypes
@@ -493,6 +496,7 @@ void WW3DAssetManager::Free_Assets()
  *=============================================================================================*/
 void WW3DAssetManager::Release_Unused_Assets()
 {
+	const auto lock = Lock_Assets();
 	// release all references to objects that have only one reference on them
 	// and remove them from our lists.
 	Release_Unused_Textures();
@@ -518,6 +522,7 @@ void WW3DAssetManager::Release_Unused_Assets()
  *=============================================================================================*/
 void WW3DAssetManager::Free_Assets_With_Exclusion_List(const DynamicVectorClass<StringClass> & exclusion_names)
 {
+	const auto lock = Lock_Assets();
 	// Reset the dx8 mesh renderer
 	TheDX8MeshRenderer.Invalidate();
 
@@ -589,6 +594,7 @@ void WW3DAssetManager::Free_Assets_With_Exclusion_List(const DynamicVectorClass<
  *=============================================================================================*/
 void WW3DAssetManager::Create_Asset_List(DynamicVectorClass<StringClass> & model_list)
 {
+	const auto lock = Lock_Assets();
 	for (int i=0; i<Prototypes.Count(); i++) 	{
 		// ok, we ignore all of the following:
 		// - sub objects, these will have a '.' in their name
@@ -622,11 +628,13 @@ void WW3DAssetManager::Create_Asset_List(DynamicVectorClass<StringClass> & model
  *=============================================================================================*/
 bool WW3DAssetManager::Load_3D_Assets( const char * filename )
 {
+	const auto lock = Lock_Assets();
 	return Load_3D_Assets(filename, nullptr);
 }
 
 bool WW3DAssetManager::Load_3D_Assets(const char* filename, StringClass* resolvedAnimation)
 {
+	const auto lock = Lock_Assets();
 	bool result = false;
 
 	FileClass * file = _TheFileFactory->Get_File( filename );
@@ -657,11 +665,13 @@ bool WW3DAssetManager::Load_3D_Assets(const char* filename, StringClass* resolve
  *=============================================================================================*/
 bool WW3DAssetManager::Load_3D_Assets(FileClass & w3dfile)
 {
+	const auto lock = Lock_Assets();
 	return Load_3D_Assets(w3dfile, nullptr);
 }
 
 bool WW3DAssetManager::Load_3D_Assets(FileClass& w3dfile, StringClass* resolvedAnimation)
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Load_3D_Assets" );
 	if (!w3dfile.Open()) {
 		return false;
@@ -823,6 +833,7 @@ bool WW3DAssetManager::Load_Prototype(ChunkLoadClass & cload)
  *=============================================================================================*/
 RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Create_Render_Obj" );
 	WWMEMLOG(MEM_GEOMETRY);
 
@@ -884,6 +895,7 @@ RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
  *=============================================================================================*/
 bool WW3DAssetManager::Render_Obj_Exists(const char * name)
 {
+	const auto lock = Lock_Assets();
 	if (Find_Prototype(name) == nullptr) return false;
 	else return true;
 }
@@ -1005,6 +1017,7 @@ AssetIterator * WW3DAssetManager::Create_Font3DData_Iterator()
  *=============================================================================================*/
 HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 {
+	const auto lock = Lock_Assets();
 	StringClass key(name, true);
 	_strlwr(key.Peek_Buffer());
 	auto entry = BareAnimationNames.find(key.str());
@@ -1037,6 +1050,7 @@ HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 
 HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HAnim" );
 
 	if (RetailFileLayers::enabled() && name && *name && !strchr(name, '.'))
@@ -1099,6 +1113,7 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
  *=============================================================================================*/
 HTreeClass *	WW3DAssetManager::Get_HTree(const char * name)
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HTree" );
 
 	// Try to find the htree
@@ -1151,6 +1166,7 @@ TextureClass * WW3DAssetManager::Get_Texture
 	bool allow_reduction
 )
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_Texture 1" );
 
 	/*
@@ -1228,6 +1244,7 @@ TextureClass * WW3DAssetManager::Get_Texture
  *=============================================================================================*/
 void WW3DAssetManager::Release_All_Textures()
 {
+	const auto lock = Lock_Assets();
 	/*
 	** for each texture in the list, get it and release ref it
 	*/
@@ -1257,6 +1274,7 @@ void WW3DAssetManager::Release_All_Textures()
  *=============================================================================================*/
 void WW3DAssetManager::Release_Unused_Textures()
 {
+	const auto lock = Lock_Assets();
 	/*
 	** for each texture in the list, get it, check it's refcount, and and release ref it if the
 	** refcount is one.
@@ -1303,6 +1321,7 @@ void WW3DAssetManager::Release_Unused_Textures()
  *=============================================================================================*/
 void WW3DAssetManager::Release_Texture(TextureClass *tex)
 {
+	const auto lock = Lock_Assets();
 	/*
 	** Try to find the texture in the list, if found release it and remove it from the list.
 	*/
@@ -1314,6 +1333,7 @@ void WW3DAssetManager::Release_Texture(TextureClass *tex)
 
 void WW3DAssetManager::Write_Cache_Stats(FILE *fp)
 {
+	const auto lock = Lock_Assets();
 	if (fp == nullptr)
 		return;
 	int textureEntries = 0;
@@ -1341,6 +1361,7 @@ void WW3DAssetManager::Write_Cache_Stats(FILE *fp)
 
 void WW3DAssetManager::Log_All_Textures()
 {
+	const auto lock = Lock_Assets();
 	Log_Texture_Statistics();
 
 	HashTemplateIterator<StringClass,TextureClass*> ite(TextureHash);
@@ -1433,6 +1454,7 @@ void WW3DAssetManager::Log_All_Textures()
  *=============================================================================================*/
 Font3DInstanceClass * WW3DAssetManager::Get_Font3DInstance( const char *name )
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_Font3DInstance" );
 	return NEW_REF( Font3DInstanceClass, ( name ));
 }
@@ -1452,6 +1474,7 @@ Font3DInstanceClass * WW3DAssetManager::Get_Font3DInstance( const char *name )
  *=============================================================================================*/
 Font3DDataClass * WW3DAssetManager::Get_Font3DData( const char *name )
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_Font3DData" );
 	// loop through and see if the Font3D we are looking for has already been
 	// allocated and thus we can just return it.
@@ -1486,12 +1509,14 @@ Font3DDataClass * WW3DAssetManager::Get_Font3DData( const char *name )
  *=============================================================================================*/
 void WW3DAssetManager::Add_Font3DData(Font3DDataClass * font)
 {
+	const auto lock = Lock_Assets();
 	font->Add_Ref();
 	Font3DDatas.Add_Head(font);
 }
 
 void WW3DAssetManager::Remove_Font3DData(Font3DDataClass * font)
 {
+	const auto lock = Lock_Assets();
 	font->Release_Ref();
 	Font3DDatas.Remove(font);
 }
@@ -1510,6 +1535,7 @@ void WW3DAssetManager::Remove_Font3DData(Font3DDataClass * font)
  *=============================================================================================*/
 void	WW3DAssetManager::Release_All_Font3DDatas()
 {
+	const auto lock = Lock_Assets();
 	// for each mat in the list, get it and release ref it
 	Font3DDataClass *head;
 	while ((head = Font3DDatas.Remove_Head()) != nullptr )	{
@@ -1531,6 +1557,7 @@ void	WW3DAssetManager::Release_All_Font3DDatas()
  *=============================================================================================*/
 void	WW3DAssetManager::Release_Unused_Font3DDatas()
 {
+	const auto lock = Lock_Assets();
 	/*
 	** for each font data in the list, get it, check it's refcount, and and release ref it if the
 	** refcount is one.
@@ -1560,6 +1587,7 @@ void	WW3DAssetManager::Release_Unused_Font3DDatas()
  *=============================================================================================*/
 FontCharsClass *	WW3DAssetManager::Get_FontChars( const char * name, int point_size, bool is_bold )
 {
+	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_FontChars" );
 
 	// loop through and see if we already have the font chars and we can just return it.
@@ -1585,6 +1613,7 @@ FontCharsClass *	WW3DAssetManager::Get_FontChars( const char * name, int point_s
 
 FontCharsClass *	WW3DAssetManager::Get_FontChars_Pixels( const char * name, int pixel_size, bool is_bold )
 {
+	const auto lock = Lock_Assets();
 	for ( int i = 0; i < FontCharsList.Count(); i++ ) {
 		if ( FontCharsList[i]->Is_Pixel_Font( name, pixel_size, is_bold ) ) {
 			FontCharsList[i]->Add_Ref();
@@ -1619,6 +1648,7 @@ FontCharsClass *	WW3DAssetManager::Get_FontChars_Pixels( const char * name, int 
  *=============================================================================================*/
 void	WW3DAssetManager::Release_All_FontChars()
 {
+	const auto lock = Lock_Assets();
 	// for each fontchars in the list, get it and release ref it
 	while ( FontCharsList.Count() ) {
 		FontCharsList[0]->Release_Ref();
@@ -1632,6 +1662,7 @@ void	WW3DAssetManager::Release_All_FontChars()
  *=============================================================================================*/
 void	WW3DAssetManager::Free_All_FontChars_Glyph_Caches()
 {
+	const auto lock = Lock_Assets();
 	for ( int i = 0; i < FontCharsList.Count(); i++ ) {
 		FontCharsList[i]->Free_Glyph_Cache();
 	}
@@ -1639,6 +1670,7 @@ void	WW3DAssetManager::Free_All_FontChars_Glyph_Caches()
 
 void	WW3DAssetManager::Release_Unused_Pixel_FontChars()
 {
+	const auto lock = Lock_Assets();
 	for ( int i = FontCharsList.Count() - 1; i >= 0; i-- ) {
 		FontCharsClass * font = FontCharsList[i];
 		if ( font->Get_Pixel_Size() > 0 && font->Num_Refs() == 1 ) {
@@ -1668,6 +1700,7 @@ void	WW3DAssetManager::Release_Unused_Pixel_FontChars()
  *=============================================================================================*/
 void WW3DAssetManager::Register_Prototype_Loader(PrototypeLoaderClass * loader)
 {
+	const auto lock = Lock_Assets();
 	WWASSERT(loader != nullptr);
 	PrototypeLoaders.Add(loader);
 }
@@ -1689,6 +1722,7 @@ void WW3DAssetManager::Register_Prototype_Loader(PrototypeLoaderClass * loader)
  *=============================================================================================*/
 PrototypeLoaderClass * WW3DAssetManager::Find_Prototype_Loader(int chunk_id)
 {
+	const auto lock = Lock_Assets();
 	for (int i=0; i<PrototypeLoaders.Count(); i++) {
 		PrototypeLoaderClass * loader = PrototypeLoaders[i];
 		if (loader && loader->Chunk_Type() == chunk_id) {
@@ -1715,6 +1749,7 @@ PrototypeLoaderClass * WW3DAssetManager::Find_Prototype_Loader(int chunk_id)
  *=============================================================================================*/
 void WW3DAssetManager::Add_Prototype(PrototypeClass * newproto)
 {
+	const auto lock = Lock_Assets();
 	WWASSERT(newproto != nullptr);
 	int hash = CRC_Stringi(newproto->Get_Name()) & PROTOTYPE_HASH_MASK;
 	newproto->friend_setNextHash(PrototypeHashTable[hash]);
@@ -1738,6 +1773,7 @@ void WW3DAssetManager::Add_Prototype(PrototypeClass * newproto)
  *=============================================================================================*/
 void WW3DAssetManager::Remove_Prototype(PrototypeClass *proto)
 {
+	const auto lock = Lock_Assets();
 	WWASSERT(proto != nullptr);
 	if (proto != nullptr) {
 		++Counters.PrototypeRemoves;
@@ -1791,6 +1827,7 @@ void WW3DAssetManager::Remove_Prototype(PrototypeClass *proto)
  *=============================================================================================*/
 void WW3DAssetManager::Remove_Prototype(const char *name)
 {
+	const auto lock = Lock_Assets();
 	WWASSERT(name != nullptr);
 	if (name != nullptr) {
 
@@ -1821,6 +1858,7 @@ void WW3DAssetManager::Remove_Prototype(const char *name)
  *=============================================================================================*/
 PrototypeClass * WW3DAssetManager::Find_Prototype(const char * name)
 {
+	const auto lock = Lock_Assets();
 	// Special case Null render object.  So we always have it...
 	if (stricmp(name,"NULL") == 0) {
 		return &(_NullPrototype);

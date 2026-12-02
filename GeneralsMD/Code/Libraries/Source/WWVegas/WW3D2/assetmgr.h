@@ -47,6 +47,7 @@
 #include "WWLib/simplevec.h"
 
 #include <map>
+#include <mutex>
 #include <string>
 
 class	HAnimClass;
@@ -259,6 +260,7 @@ public:
 	*/
 //	virtual AssetIterator *			Create_Texture_Iterator();
 
+	std::unique_lock<std::recursive_mutex> Lock_Assets() { return std::unique_lock<std::recursive_mutex>(AssetMutex); }
 	HashTemplateClass<StringClass,TextureClass*>& Texture_Hash() { return TextureHash; }
 
 	static void Log_Texture_Statistics();
@@ -404,6 +406,8 @@ protected:
 		PROTOTYPE_HASH_BITS =			12,
 		PROTOTYPE_HASH_MASK =			0x00000FFF
 	};
+
+	std::recursive_mutex AssetMutex;
 
 	PrototypeClass * *												PrototypeHashTable;
 
