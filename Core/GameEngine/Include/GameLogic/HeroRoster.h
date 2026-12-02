@@ -22,6 +22,7 @@ Int savedLevelAt(const Player *player, Int index);
 
 Bool isAlive(const Player *player, const ThingTemplate *hero);
 Bool isQueued(const Player *player, const ThingTemplate *hero);
+Bool isAliveOrQueued(const Player *player, const ThingTemplate *hero);
 HeroRules::Price price(const Player *player, const ThingTemplate *hero);
 HeroRules::Price revivePrice(const ThingTemplate *hero, Int level);
 

@@ -242,6 +242,12 @@ Bool isQueued(const Player *player, const ThingTemplate *hero)
 	return takeCensus(player, hero).queued > 0;
 }
 
+Bool isAliveOrQueued(const Player *player, const ThingTemplate *hero)
+{
+	const Census census = takeCensus(player, hero);
+	return census.alive > 0 || census.queued > 0;
+}
+
 HeroRules::Price revivePrice(const ThingTemplate *hero, Int level)
 {
 	const RespawnUpdateModuleData *data = respawnData(hero);

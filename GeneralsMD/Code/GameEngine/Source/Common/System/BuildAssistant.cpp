@@ -1466,7 +1466,7 @@ CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *w
 		const Int heroIndex = HeroRoster::findIndex( player, whatToBuild );
 		if( HeroRoster::stateAt( player, heroIndex ) == HeroRules::State::Lost )
 			return CANMAKE_NO_PREREQ;
-		if( HeroRoster::isAlive( player, whatToBuild ) || HeroRoster::isQueued( player, whatToBuild ) )
+		if( HeroRoster::isAliveOrQueued( player, whatToBuild ) )
 			return CANMAKE_MAXED_OUT_FOR_PLAYER;
 	}
 

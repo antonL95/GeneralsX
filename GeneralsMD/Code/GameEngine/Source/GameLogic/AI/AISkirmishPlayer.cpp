@@ -3842,6 +3842,20 @@ void AISkirmishPlayer::updateRetail()
 	if (!upgrades.empty())
 		buyUpgradesAbove(prioritizedArmyOrder().priority);
 	ArmyOrder deferredArmy = deferBuildingForUnit ? prioritizedArmyOrder() : ArmyOrder{};
+	std::optional<std::vector<const ThingTemplate*>> absentHeroes;
+	const auto heroesNotAlive = [&]() -> const std::vector<const ThingTemplate*>& {
+		if (!absentHeroes)
+		{
+			absentHeroes.emplace();
+			for (const AsciiString& name : rules->heroes)
+			{
+				const ThingTemplate* hero = TheThingFactory->findTemplate(name, FALSE);
+				if (hero && !HeroRoster::isAlive(m_player, hero))
+					absentHeroes->push_back(hero);
+			}
+		}
+		return *absentHeroes;
+	};
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::producers");
 	for (Object* producer : producers)
@@ -3928,17 +3942,13 @@ void AISkirmishPlayer::updateRetail()
 		if (!needsArmy)
 		{
 			PROFILER_SECTION_NAME("SkirmishAI::producerHeroes");
-			for (const AsciiString& name : rules->heroes)
+			for (const ThingTemplate* hero : heroesNotAlive())
 			{
-				const ThingTemplate* hero = TheThingFactory->findTemplate(name, FALSE);
-				if (hero && !HeroRoster::isAlive(m_player, hero))
-				{
-					HeroRules::Price price;
-					if (!production->getUnitPriceOverride(hero, price))
-						price = HeroRoster::price(m_player, hero);
-					if (spendWithSavings(price.cost, [&] { return train(hero, nullptr); }))
-						break;
-				}
+				HeroRules::Price price;
+				if (!production->getUnitPriceOverride(hero, price))
+					price = HeroRoster::price(m_player, hero);
+				if (spendWithSavings(price.cost, [&] { return train(hero, nullptr); }))
+					break;
 			}
 		}
 		if (production->getProductionCount() != 0)
