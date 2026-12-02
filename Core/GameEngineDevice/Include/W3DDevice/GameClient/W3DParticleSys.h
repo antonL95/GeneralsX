@@ -72,7 +72,8 @@ private:
 	RefCountPtr<TextureClass> m_batchTexture;		///< the texture used as the drawing surface for batched particle draws
 	std::unique_ptr<RetailFX::GpuParticlePass> m_gpuParticlePass;
 	void *m_gpuEffectDevice = nullptr;
-	std::set<std::string> m_preparedAssets;
+	std::set<std::string> m_preparedModels;
+	std::set<std::string> m_preparedTextures;
 	RefCountPtr<ShareBufferClass<uint8>> m_gpuFrameBuffer;
 	std::vector<AsciiString> m_tracedGpuTemplates;
 	PointGroupClass *m_pointGroup;							///< the point group that contains all of the particles

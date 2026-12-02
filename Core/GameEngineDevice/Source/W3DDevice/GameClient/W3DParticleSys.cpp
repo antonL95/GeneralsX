@@ -255,18 +255,24 @@ void W3DParticleSystemManager::prepareDraw()
 	if (!W3DDisplay::m_assetManager)
 		return;
 	if (getAllParticleSystems().empty())
-		m_preparedAssets.clear();
+	{
+		m_preparedModels.clear();
+		m_preparedTextures.clear();
+	}
 	for (ParticleSystem *system : getAllParticleSystems())
 	{
 		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingDrawables() || system->isUsingSmudge())
 			continue;
-		Particle *first = system->getFirstParticle();
-		if (!first)
+		if (!system->getFirstParticle())
 			continue;
-		const auto &size = first->getModelSize();
-		const bool usesModel = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+		bool usesModel = false;
+		for (Particle *particle = system->getFirstParticle(); particle && !usesModel; particle = particle->m_systemNext)
+		{
+			const auto &size = particle->getModelSize();
+			usesModel = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+		}
 		const std::string name = usesModel ? particleModelName(*system) : system->getParticleTypeName().str();
-		if (!m_preparedAssets.insert(name).second)
+		if (!(usesModel ? m_preparedModels : m_preparedTextures).insert(name).second)
 			continue;
 		if (usesModel)
 		{
