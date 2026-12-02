@@ -115,7 +115,7 @@ for directory in "$registry"/packages/*; do
     name=${directory##*/}
     case " $listed " in
         *" $name "*)
-            printf 'Package directory listed twice, using it once: %s\n' "$name" >&2
+            printf 'Package directory listed twice at %s, using it once: %s\n' "$(date -u +%H:%M:%SZ)" "$name" >&2
             continue
             ;;
     esac
