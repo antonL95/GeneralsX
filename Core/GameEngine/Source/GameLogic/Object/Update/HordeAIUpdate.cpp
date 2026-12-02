@@ -639,6 +639,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	m_updatingAnchor = TRUE;
 	AIUpdateInterface::update();
 	m_updatingAnchor = FALSE;
+	locomotor = getCurLocomotor();
 	if (reachingOrderEnd && isIdle() && m_attackTarget == INVALID_ID)
 	{
 		if (m_plannerOrder && distanceSquared(*horde->getPosition(), m_orderPosition) >
