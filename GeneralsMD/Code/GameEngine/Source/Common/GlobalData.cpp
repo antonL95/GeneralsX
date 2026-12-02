@@ -1228,7 +1228,10 @@ GlobalData *GlobalData::newOverride()
 
 	// copy the data from the latest override (TheWritableGlobalData) to the newly created instance
 	DEBUG_ASSERTCRASH( TheWritableGlobalData, ("GlobalData::newOverride() - no existing data") );
+	WeaponBonusSet *ownWeaponBonusSet = overrideData->m_weaponBonusSet;
 	*overrideData = *TheWritableGlobalData;
+	overrideData->m_weaponBonusSet = ownWeaponBonusSet;
+	*ownWeaponBonusSet = *TheWritableGlobalData->m_weaponBonusSet;
 
 	//
 	// link the override to the previously created one, the link order is important here
