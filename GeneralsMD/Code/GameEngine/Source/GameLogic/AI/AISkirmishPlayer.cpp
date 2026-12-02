@@ -3903,6 +3903,7 @@ void AISkirmishPlayer::updateRetail()
 		};
 		if (!retailTuning.disableUnitUpgrading && farms >= 2)
 		{
+			PROFILER_SECTION_NAME("SkirmishAI::producerUpgrades");
 			for (Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
 			{
 				const CommandButton* button = set->getCommandButton(slot);
@@ -3925,6 +3926,8 @@ void AISkirmishPlayer::updateRetail()
 		if (retailTuning.disableUnitBuilding || !m_player->getCanBuildUnits() || production->getProductionCount() != 0)
 			continue;
 		if (!needsArmy)
+		{
+			PROFILER_SECTION_NAME("SkirmishAI::producerHeroes");
 			for (const AsciiString& name : rules->heroes)
 			{
 				const ThingTemplate* hero = TheThingFactory->findTemplate(name, FALSE);
@@ -3937,8 +3940,10 @@ void AISkirmishPlayer::updateRetail()
 						break;
 				}
 			}
+		}
 		if (production->getProductionCount() != 0)
 			continue;
+		PROFILER_SECTION_NAME("SkirmishAI::producerChooseUnit");
 		if (const CommandButton* selected = chooseArmyUnit(*producer, *set, FALSE))
 			train(selected->getThingTemplate(), selected);
 	}
