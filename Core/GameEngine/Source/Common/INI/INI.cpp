@@ -41,6 +41,7 @@
 #include "GameClient/Snow.h"
 #include "GameLogic/BfmeMapScripts.h"
 #include "Common/INIAudit.h"
+#include "Common/PreloadReferences.h"
 #include "Common/INIBlockStructure.h"
 #include "Common/RetailFileLayers.h"
 #include "GameLogic/ExperienceLevelStore.h"
@@ -1788,7 +1789,7 @@ void INI::parseWeaponTemplate( INI* ini, void * /*instance*/, void *store, const
 //-------------------------------------------------------------------------------------------------
 /** Parse an FXList and assign to the 'FXList *' at store */
 //-------------------------------------------------------------------------------------------------
-void INI::parseFXList( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
+void INI::parseFXList( INI* ini, void *instance, void *store, const void* )
 {
 	const char *token = ini->getNextToken();
 
@@ -1799,13 +1800,15 @@ void INI::parseFXList( INI* ini, void * /*instance*/, void *store, const void* /
 	DEBUG_ASSERTCRASH(fxl != nullptr || stricmp(token, "None") == 0, ("FXList %s not found!",token));
 	// assign it, even if null!
 	*theFXList = fxl;
+	if( fxl != nullptr )
+		PreloadReferences::add( instance, PreloadReferences::FX_LIST, token, ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES );
 
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Parse a particle system and assign to 'ParticleSystemTemplate *' at store */
 //-------------------------------------------------------------------------------------------------
-void INI::parseParticleSystemTemplate( INI *ini, void * /*instance*/, void *store, const void *userData )
+void INI::parseParticleSystemTemplate( INI *ini, void *instance, void *store, const void *userData )
 {
 	const char *token = ini->getNextToken();
 
@@ -1816,6 +1819,8 @@ void INI::parseParticleSystemTemplate( INI *ini, void * /*instance*/, void *stor
 	ConstParticleSystemTemplatePtr* theParticleSystemTemplate = (ConstParticleSystemTemplatePtr*)store;
 
 	*theParticleSystemTemplate = pSystemT;
+	if( pSystemT != nullptr )
+		PreloadReferences::add( instance, PreloadReferences::PARTICLE_SYSTEM, token, ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES );
 
 }
 
@@ -1846,7 +1851,7 @@ void INI::parseDamageFX( INI* ini, void * /*instance*/, void *store, const void*
 //-------------------------------------------------------------------------------------------------
 /** Parse an ObjectCreationList and assign to the 'ObjectCreationList *' at store */
 //-------------------------------------------------------------------------------------------------
-void INI::parseObjectCreationList( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
+void INI::parseObjectCreationList( INI* ini, void *instance, void *store, const void* )
 {
 	const char *token = ini->getNextToken();
 
@@ -1857,6 +1862,8 @@ void INI::parseObjectCreationList( INI* ini, void * /*instance*/, void *store, c
 	DEBUG_ASSERTCRASH(ocl || stricmp(token, "None") == 0, ("ObjectCreationList %s not found!",token));
 	// assign it, even if null!
 	*theObjectCreationList = ocl;
+	if( ocl != nullptr )
+		PreloadReferences::add( instance, PreloadReferences::OBJECT_CREATION_LIST, token, ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES );
 
 }
 

@@ -152,6 +152,11 @@ public:
 	{
 	}
 
+	void preload( PreloadSink& sink ) const override
+	{
+		sink.addWeapon( m_weapon );
+	}
+
 	virtual Object* create( const Object* primaryObj, const Coord3D *primary, const Coord3D* secondary, Real angle, UnsignedInt lifetimeFrames = 0 ) const override
 	{
 		if (!primaryObj || !primary || !secondary)
@@ -429,6 +434,15 @@ public:
 		if (!m_nameAreObjects || m_names.empty())
 			return nullptr;
 		return TheThingFactory->findTemplate(m_names.front(), FALSE);
+	}
+
+	void preload( PreloadSink& sink ) const override
+	{
+		ObjectCreationNugget::preload( sink );
+		if (!m_nameAreObjects)
+			return;
+		for (const AsciiString& name : m_names)
+			sink.addTemplate( TheThingFactory->findTemplate( name, FALSE ) );
 	}
 
 	virtual Bool createsKindOf(KindOfType kind) const override
@@ -1539,6 +1553,17 @@ Bool ObjectCreationList::createsKindOf(KindOfType kind) const
 {
 	return std::any_of(m_nuggets.begin(), m_nuggets.end(),
 		[kind](const ObjectCreationNugget* nugget) { return nugget->createsKindOf(kind); });
+}
+
+void ObjectCreationNugget::preload( PreloadSink& sink ) const
+{
+	PreloadReferences::forward( this, sink );
+}
+
+void ObjectCreationList::preload( PreloadSink& sink ) const
+{
+	for (const ObjectCreationNugget* nugget : m_nuggets)
+		nugget->preload( sink );
 }
 
 const ThingTemplate* ObjectCreationList::getFirstSpawnTemplate() const

@@ -950,6 +950,14 @@ class BuffFXNugget : public FXNugget
 public:
 	Bool isBuffNugget() const override { return TRUE; }
 
+	void preload( PreloadSink& sink ) const override
+	{
+		const AsciiString* names[] = { &m_default, &m_infantry, &m_cavalry, &m_troll, &m_orc, &m_ship, &m_monster, &m_mumakil };
+		for (const AsciiString* name : names)
+			if (name->isNotEmpty())
+				sink.addTemplate( TheThingFactory->findTemplate( *name, FALSE ) );
+	}
+
 	void doFXPos(const Coord3D*, const Matrix3D*, Real, const Coord3D*, Real) const override {}
 
 	void doFXPosWithObjects(const Coord3D*, const Matrix3D*, Real, const Coord3D*, Real,
@@ -1143,6 +1151,11 @@ public:
 		m_createAtGroundHeight = FALSE;
 		m_useCallersRadius = FALSE;
 		m_rotateX = m_rotateY = m_rotateZ = 0;
+	}
+
+	void preload( PreloadSink& sink ) const override
+	{
+		sink.addParticleSystem( TheParticleSystemManager->findTemplate( m_name ) );
 	}
 
 	virtual void doFXPos(const Coord3D *primary, const Matrix3D* primaryMtx, const Real /*primarySpeed*/, const Coord3D *secondary, const Real overrideRadius ) const override
@@ -1668,6 +1681,17 @@ FXList::FXList()
 FXList::~FXList()
 {
 	clear();
+}
+
+void FXNugget::preload( PreloadSink& sink ) const
+{
+	PreloadReferences::forward( this, sink );
+}
+
+void FXList::preload( PreloadSink& sink ) const
+{
+	for (FXNuggetList::const_iterator it = m_nuggets.begin(); it != m_nuggets.end(); ++it)
+		(*it)->preload( sink );
 }
 
 //-------------------------------------------------------------------------------------------------

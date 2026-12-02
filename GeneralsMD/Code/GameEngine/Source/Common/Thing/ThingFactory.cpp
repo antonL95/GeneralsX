@@ -33,6 +33,7 @@
 #include <algorithm>
 
 #include "Common/ThingFactory.h"
+#include "Common/PreloadReferences.h"
 #include "Common/ThingTemplate.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
@@ -217,6 +218,7 @@ void ThingFactory::init()
 //-------------------------------------------------------------------------------------------------
 void ThingFactory::reset()
 {
+	PreloadReferences::dropMapScoped();
 	ThingTemplate *t;
 	// go through all templates and delete any overrides
 	for( t = m_firstTemplate; t; /* empty */ )

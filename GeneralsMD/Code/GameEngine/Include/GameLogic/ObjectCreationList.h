@@ -35,6 +35,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/GameMemory.h"
 #include "Common/KindOf.h"
+#include "Common/PreloadReferences.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class ObjectCreationNugget;
@@ -97,6 +98,7 @@ public:
 
 	virtual Object* create( const Object* primaryObj, const Coord3D *primary, const Coord3D *secondary, Bool createOwner, UnsignedInt lifetimeFrames = 0 ) const;
 	virtual const ThingTemplate* getFirstSpawnTemplate() const { return nullptr; }
+	virtual void preload( PreloadSink& sink ) const;
 };
 EMPTY_DTOR(ObjectCreationNugget)
 
@@ -136,6 +138,7 @@ public:
 	void addObjectCreationNugget(ObjectCreationNugget* nugget);
 	Bool createsKindOf(KindOfType kind) const;
 	const ThingTemplate* getFirstSpawnTemplate() const;
+	void preload( PreloadSink& sink ) const;
 	Bool hasStrafeSpawnOrder() const;
 
 	// Kris: August 23, 2003

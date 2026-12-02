@@ -29,6 +29,7 @@
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <stdexcept>
 #include <unordered_set>
@@ -89,6 +90,10 @@
 #include "GameClient/MetaEvent.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/ParticleSys.h"
+#include "GameClient/FXList.h"
+#include "GameLogic/ObjectCreationList.h"
+#include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponSet.h"
 #include "GameLogic/RetailLogicBenchmark.h"
 #include "GameClient/PlaceEventTranslator.h"
 #include "GameClient/RayEffect.h"
@@ -1176,6 +1181,126 @@ void GameClient::allocateShadows()
 		draw->allocateShadows();
 }
 
+namespace
+{
+class FactionReach : public PreloadSink
+{
+public:
+	std::vector<const ThingTemplate*> templates;
+	std::vector<AsciiString> textures;
+
+	void addTemplate( const ThingTemplate* thingTemplate ) override
+	{
+		if( thingTemplate != nullptr && m_templates.insert( thingTemplate ).second )
+			templates.push_back( thingTemplate );
+	}
+
+	void addTemplateNamed( const AsciiString& name )
+	{
+		if( name.isNotEmpty() && !name.isNone() )
+			addTemplate( TheThingFactory->findTemplate( name, FALSE ) );
+	}
+
+	void addWeapon( const WeaponTemplate* weapon ) override
+	{
+		if( weapon == nullptr || !m_weapons.insert( weapon ).second )
+			return;
+		addTemplate( weapon->getProjectileTemplate() );
+		addTemplateNamed( weapon->getProjectileStreamName() );
+		addTemplateNamed( weapon->getLaserName() );
+		for( Int level = 0; level < LEVEL_COUNT; ++level )
+		{
+			const VeterancyLevel veterancy = static_cast<VeterancyLevel>( level );
+			addFXList( weapon->getFireFX( veterancy ) );
+			addFXList( weapon->getProjectileDetonateFX( veterancy ) );
+			addObjectCreationList( weapon->getFireOCL( veterancy ) );
+			addObjectCreationList( weapon->getProjectileDetonationOCL( veterancy ) );
+			addParticleSystem( weapon->getProjectileExhaust( veterancy ) );
+		}
+	}
+
+	void addObjectCreationList( const ObjectCreationList* list ) override
+	{
+		if( list != nullptr && m_lists.insert( list ).second )
+			list->preload( *this );
+	}
+
+	void addFXList( const FXList* list ) override
+	{
+		if( list != nullptr && m_effects.insert( list ).second )
+			list->preload( *this );
+	}
+
+	void addParticleSystem( const ParticleSystemTemplate* system ) override
+	{
+		if( system == nullptr || !m_systems.insert( system ).second )
+			return;
+		const AsciiString& name = system->getParticleTypeName();
+		if( name.isEmpty() )
+			return;
+		if( system->isUsingDrawables() )
+			addTemplateNamed( name );
+		else if( m_textureNames.insert( name.str() ).second )
+			textures.push_back( name );
+	}
+
+	void followModules( const ModuleInfo& modules )
+	{
+		for( Int module = 0; module < modules.getCount(); ++module )
+		{
+			const ModuleData* data = modules.getNthData( module );
+			if( data == nullptr )
+				continue;
+			PreloadReferences::forward( data, *this );
+			if( const HordeLayout* layout = data->getAsHordeLayout() )
+			{
+				for( std::vector<HordePayload>::const_iterator it = layout->payloads().begin(); it != layout->payloads().end(); ++it )
+					addTemplateNamed( AsciiString( it->name.c_str() ) );
+			}
+			if( const std::vector<AsciiString>* names = data->getSpawnTemplateNames() )
+			{
+				for( std::vector<AsciiString>::const_iterator it = names->begin(); it != names->end(); ++it )
+					addTemplateNamed( *it );
+			}
+		}
+	}
+
+	void followWeapons( const ThingTemplate* thingTemplate )
+	{
+		const WeaponTemplateSetVector& sets = thingTemplate->getWeaponTemplateSets();
+		for( WeaponTemplateSetVector::const_iterator set = sets.begin(); set != sets.end(); ++set )
+		{
+			for( Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot )
+				addWeapon( set->getNth( static_cast<WeaponSlotType>( slot ) ) );
+		}
+	}
+
+	void followCommandSet( const ThingTemplate* thingTemplate )
+	{
+		const AsciiString& commandSetName = thingTemplate->friend_getCommandSetString();
+		if( commandSetName.isEmpty() )
+			return;
+		const CommandSet* commandSet = TheRetailCommandCatalog->findCommandSet( commandSetName );
+		if( commandSet == nullptr )
+			return;
+		for( Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot )
+		{
+			const CommandButton* button = commandSet->getCommandButton( slot );
+			if( button != nullptr )
+				addTemplate( button->getThingTemplate() );
+		}
+	}
+
+private:
+	std::unordered_set<const ThingTemplate*> m_templates;
+	std::unordered_set<const WeaponTemplate*> m_weapons;
+	std::unordered_set<const ObjectCreationList*> m_lists;
+	std::unordered_set<const FXList*> m_effects;
+	std::unordered_set<const ParticleSystemTemplate*> m_systems;
+	std::unordered_set<std::string> m_textureNames;
+};
+}
+
 void GameClient::preloadFactionAssets()
 {
 	if( TheDisplay == nullptr || ThePlayerList == nullptr || TheThingFactory == nullptr || TheRetailCommandCatalog == nullptr )
@@ -1197,62 +1322,33 @@ void GameClient::preloadFactionAssets()
 	if( sides.empty() )
 		return;
 
-	std::vector<const ThingTemplate*> templates;
-	std::unordered_set<const ThingTemplate*> known;
+	FactionReach reach;
 	for( const ThingTemplate* tTemplate = TheThingFactory->firstTemplate(); tTemplate; tTemplate = tTemplate->friend_getNextTemplate() )
 	{
-		if( std::find( sides.begin(), sides.end(), tTemplate->getDefaultOwningSide() ) == sides.end() )
-			continue;
-		if( known.insert( tTemplate ).second )
-			templates.push_back( tTemplate );
+		if( std::find( sides.begin(), sides.end(), tTemplate->getDefaultOwningSide() ) != sides.end() )
+			reach.addTemplate( tTemplate );
 	}
 
-	for( size_t next = 0; next < templates.size(); ++next )
+	for( size_t next = 0; next < reach.templates.size(); ++next )
 	{
-		const ModuleInfo& behaviors = templates[next]->getBehaviorModuleInfo();
-		for( Int module = 0; module < behaviors.getCount(); ++module )
-		{
-			const ModuleData* data = behaviors.getNthData( module );
-			if( data == nullptr )
-				continue;
-			if( const HordeLayout* layout = data->getAsHordeLayout() )
-			{
-				for( std::vector<HordePayload>::const_iterator it = layout->payloads().begin(); it != layout->payloads().end(); ++it )
-				{
-					const ThingTemplate* member = TheThingFactory->findTemplate( it->name.c_str(), FALSE );
-					if( member != nullptr && known.insert( member ).second )
-						templates.push_back( member );
-				}
-			}
-			if( const std::vector<AsciiString>* names = data->getSpawnTemplateNames() )
-			{
-				for( std::vector<AsciiString>::const_iterator it = names->begin(); it != names->end(); ++it )
-				{
-					const ThingTemplate* spawned = TheThingFactory->findTemplate( *it, FALSE );
-					if( spawned != nullptr && known.insert( spawned ).second )
-						templates.push_back( spawned );
-				}
-			}
-		}
-
-		const AsciiString& commandSetName = templates[next]->friend_getCommandSetString();
-		if( commandSetName.isEmpty() )
-			continue;
-		const CommandSet* commandSet = TheRetailCommandCatalog->findCommandSet( commandSetName );
-		if( commandSet == nullptr )
-			continue;
-		for( Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot )
-		{
-			const CommandButton* button = commandSet->getCommandButton( slot );
-			if( button == nullptr )
-				continue;
-			const ThingTemplate* target = button->getThingTemplate();
-			if( target != nullptr && known.insert( target ).second )
-				templates.push_back( target );
-		}
+		const ThingTemplate* tTemplate = reach.templates[next];
+		reach.followModules( tTemplate->getBehaviorModuleInfo() );
+		reach.followModules( tTemplate->getClientUpdateModuleInfo() );
+		reach.followModules( tTemplate->getDrawModuleInfo() );
+		reach.followWeapons( tTemplate );
+		reach.followCommandSet( tTemplate );
 	}
 
-	TheDisplay->preloadTemplateAssets( templates );
+	const std::chrono::steady_clock::time_point texturesStarted = std::chrono::steady_clock::now();
+	const std::clock_t texturesCpuStarted = std::clock();
+	for( std::vector<AsciiString>::const_iterator it = reach.textures.begin(); it != reach.textures.end(); ++it )
+		TheDisplay->preloadTextureAssets( *it );
+	if( std::getenv( "GENERALSX_SPIKE_LOG_MS" ) != nullptr )
+	{
+		const double ms = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - texturesStarted ).count();
+		std::fprintf( stderr, "PRELOAD textures=%zu ms=%.1f cpu_ms=%.1f\n", reach.textures.size(), ms, 1000.0 * static_cast<double>( std::clock() - texturesCpuStarted ) / CLOCKS_PER_SEC );
+	}
+	TheDisplay->preloadTemplateAssets( reach.templates );
 }
 
 //-------------------------------------------------------------------------------------------------

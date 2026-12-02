@@ -35,6 +35,8 @@
 #include "Common/STLTypedefs.h"
 #include <deque>
 
+#include "Common/PreloadReferences.h"
+
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class FXNugget;
 class FXList;
@@ -86,6 +88,7 @@ public:
 	virtual void doFXPosWithObjects(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
 		const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const;
 	virtual Bool isBuffNugget() const { return FALSE; }
+	virtual void preload( PreloadSink& sink ) const;
 	virtual Bool refreshObj(const Object*) const { return FALSE; }
 	virtual const SoundFXNugget* asSoundNugget() const { return nullptr; }
 
@@ -172,6 +175,7 @@ public:
 
 	static void doFXFromDrawable(const FXList* fx, const Drawable& drawable);
 	void refreshBuffs(const Object* primary) const { doFXObj(primary, nullptr, TRUE); }
+	void preload( PreloadSink& sink ) const;
 
 
 protected:

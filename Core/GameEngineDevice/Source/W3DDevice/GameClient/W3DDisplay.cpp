@@ -4328,7 +4328,12 @@ void W3DDisplay::preloadTextureAssets( AsciiString texture )
 	if( m_assetManager )
 	{
 		TextureClass *theTexture = m_assetManager->Get_Texture( texture.str() );
-		theTexture->Release_Ref();//release reference
+		if( theTexture )
+		{
+			if( !theTexture->Is_Initialized() )
+				theTexture->Init();
+			theTexture->Release_Ref();
+		}
 	}
 
 }
