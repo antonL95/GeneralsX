@@ -128,7 +128,11 @@ struct NoteSettings
 	std::map<AsciiString, NoteType> types;
 };
 
-NoteSettings s_noteSettings;
+NoteSettings &noteSettings()
+{
+	static NoteSettings settings;
+	return settings;
+}
 
 struct NoteMessage
 {
@@ -493,7 +497,7 @@ void drawNotification(GameWindow *, WinInstanceData *)
 	drawBox(findImage(pillImage), pill, art);
 	drawNoteArt([](const std::string &path) { return path.starts_with("_root.box.closeButton.@9."); }, scale, alpha);
 
-	const RGBColor &rgb = s_noteSettings.color;
+	const RGBColor &rgb = noteSettings().color;
 	const Color color = alphaColor(static_cast<Int>(rgb.red * 255), static_cast<Int>(rgb.green * 255), static_cast<Int>(rgb.blue * 255), alpha);
 	const Color shadow = alphaColor(0, 0, 0, alpha);
 	AptScene::Box message = s_note.messageBounds;
@@ -696,7 +700,7 @@ void parse(INI *ini)
 		{ "NotificationType", parseType, nullptr, 0 },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
-	ini->initFromINI(&s_noteSettings, fields);
+	ini->initFromINI(&noteSettings(), fields);
 }
 
 void init(GameWindow *master)
@@ -749,7 +753,7 @@ static void openNext()
 		return;
 	const NoteMessage note = std::move(s_note.pending.front());
 	s_note.pending.pop_front();
-	GameFont *font = TheFontLibrary ? TheFontLibrary->getUiFont(s_noteSettings.font, s_noteSettings.size, s_noteSettings.bold, TheDisplay->getWidth(), TheDisplay->getHeight()) : nullptr;
+	GameFont *font = TheFontLibrary ? TheFontLibrary->getUiFont(noteSettings().font, noteSettings().size, noteSettings().bold, TheDisplay->getWidth(), TheDisplay->getHeight()) : nullptr;
 	DisplayString *text = ensureString(s_note.text, font);
 	if (!text)
 		return;
@@ -762,9 +766,9 @@ static void openNext()
 	s_note.open = TRUE;
 	s_note.pressed = FALSE;
 	s_note.window->winHide(FALSE);
-	if (TheAudio && !s_noteSettings.audio.isEmpty())
+	if (TheAudio && !noteSettings().audio.isEmpty())
 	{
-		AudioEventRTS open(s_noteSettings.audio);
+		AudioEventRTS open(noteSettings().audio);
 		TheAudio->addAudioEvent(&open);
 	}
 }
@@ -775,9 +779,9 @@ static void enqueue(const AsciiString &type, const UnicodeString &message, Real 
 		return;
 	AsciiString name = type;
 	name.toLower();
-	const auto entry = s_noteSettings.types.find(name);
+	const auto entry = noteSettings().types.find(name);
 	UnicodeString title;
-	if (entry != s_noteSettings.types.end())
+	if (entry != noteSettings().types.end())
 	{
 		const NoteType &style = entry->second;
 		if (!style.title.isEmpty() && TheGameText)
