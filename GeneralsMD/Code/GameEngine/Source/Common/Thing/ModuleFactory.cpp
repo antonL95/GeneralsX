@@ -250,14 +250,6 @@
 #include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/HealCrateCollide.h"
 #include "GameLogic/Module/MoneyCrateCollide.h"
-#include "GameLogic/Module/SabotageCommandCenterCrateCollide.h"
-#include "GameLogic/Module/SabotageFakeBuildingCrateCollide.h"
-#include "GameLogic/Module/SabotageInternetCenterCrateCollide.h"
-#include "GameLogic/Module/SabotageMilitaryFactoryCrateCollide.h"
-#include "GameLogic/Module/SabotagePowerPlantCrateCollide.h"
-#include "GameLogic/Module/SabotageSuperweaponCrateCollide.h"
-#include "GameLogic/Module/SabotageSupplyCenterCrateCollide.h"
-#include "GameLogic/Module/SabotageSupplyDropzoneCrateCollide.h"
 #include "GameLogic/Module/SalvageCrateCollide.h"
 #include "GameLogic/Module/ShroudCrateCollide.h"
 #include "GameLogic/Module/UnitCrateCollide.h"
@@ -665,14 +657,6 @@ void ModuleFactory::init()
 	addModule( VeterancyCrateCollide );
 	addModule( ConvertToCarBombCrateCollide );
 	addModule( ConvertToHijackedVehicleCrateCollide );
-	addModule( SabotageCommandCenterCrateCollide );
-	addModule( SabotageFakeBuildingCrateCollide );
-	addModule( SabotageInternetCenterCrateCollide );
-	addModule( SabotageMilitaryFactoryCrateCollide );
-	addModule( SabotagePowerPlantCrateCollide );
-	addModule( SabotageSuperweaponCrateCollide );
-	addModule( SabotageSupplyCenterCrateCollide );
-	addModule( SabotageSupplyDropzoneCrateCollide );
 	addModule( SalvageCrateCollide );
 
 	// body modules
