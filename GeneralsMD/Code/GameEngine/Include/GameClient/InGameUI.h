@@ -328,8 +328,7 @@ friend class Drawable;	// for selection/deselection transactions
 
 protected:
 
-	typedef std::list<Object*> ObjectList;
-	typedef std::list<Object*>::iterator ObjectListIt;
+	typedef std::list<ObjectID> ObjectIDList;
 
 public:  // ***************************************************************************************
 
@@ -593,7 +592,7 @@ public:  // ********************************************************************
 	virtual void addIdleWorker( Object *obj );
 	virtual void removeIdleWorker( Object *obj, Int playerNumber );
 	virtual void selectNextIdleWorker();
-	static std::vector<Object*> getUniqueIdleWorkers(const ObjectList& idleWorkers);
+	static std::vector<Object*> getUniqueIdleWorkers(const ObjectIDList& idleWorkers);
 
 	virtual void recreateControlBar();
 	virtual void refreshCustomUiResources();
@@ -1031,7 +1030,8 @@ protected:
 	WorldAnimationList					m_worldAnimationList;		///< the list of world animations
 
 	// Idle worker animation
-	ObjectList									m_idleWorkers[MAX_PLAYER_COUNT];
+	void pruneIdleWorkers(Int playerIndex);
+	ObjectIDList									m_idleWorkers[MAX_PLAYER_COUNT];
 	GameWindow *								m_idleWorkerWin;
 	Int													m_currentIdleWorkerDisplay;
 

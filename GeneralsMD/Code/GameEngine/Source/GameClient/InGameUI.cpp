@@ -6102,21 +6102,21 @@ Object *InGameUI::findIdleWorker( Object *obj)
 		return nullptr;
 
 	Int index = obj->getControllingPlayer()->getPlayerIndex();
-	if(m_idleWorkers[index].empty())
-		return nullptr;
+	const ObjectIDList& workers = m_idleWorkers[index];
+	return std::find(workers.begin(), workers.end(), obj->getID()) != workers.end() ? obj : nullptr;
+}
 
-	ObjectListIt it = m_idleWorkers[index].begin();
-	while(it != m_idleWorkers[index].end())
+void InGameUI::pruneIdleWorkers(Int playerIndex)
+{
+	ObjectIDList& workers = m_idleWorkers[playerIndex];
+	for (ObjectIDList::iterator it = workers.begin(); it != workers.end(); )
 	{
-		Object *itObj = *it;
-		if(itObj == obj)
-		{
-			return itObj;
-			break;
-		}
-		++it;
+		const Object* worker = TheGameLogic->findObjectByID(*it);
+		if (worker == nullptr || worker->isDestroyed())
+			it = workers.erase(it);
+		else
+			++it;
 	}
-	return nullptr;
 }
 
 void InGameUI::addIdleWorker( Object *obj )
@@ -6128,7 +6128,7 @@ void InGameUI::addIdleWorker( Object *obj )
 		return;
 
 	Int index = obj->getControllingPlayer()->getPlayerIndex();
-	m_idleWorkers[index].push_back(obj);
+	m_idleWorkers[index].push_back(obj->getID());
 }
 
 void InGameUI::removeIdleWorker( Object *obj, Int playerNumber )
@@ -6138,27 +6138,14 @@ void InGameUI::removeIdleWorker( Object *obj, Int playerNumber )
 	if(playerNumber < 0 || playerNumber >= MAX_PLAYER_COUNT)  // we're leaving the game, so this is all screwed
 		return;
 
-	if(m_idleWorkers[playerNumber].empty())
-		return;
-
-
-	ObjectListIt it = m_idleWorkers[playerNumber].begin();
-	while(it != m_idleWorkers[playerNumber].end())
-	{
-		Object *itObj = *it;
-		if(itObj == obj)
-		{
-			m_idleWorkers[playerNumber].erase(it);
-			return;
-		}
-		++it;
-	}
+	m_idleWorkers[playerNumber].remove(obj->getID());
 }
 
 void InGameUI::selectNextIdleWorker()
 {
 	Player* player = rts::getObservedOrLocalPlayer();
 	Int index = player->getPlayerIndex();
+	pruneIdleWorkers(index);
 
 	if(m_idleWorkers[index].empty())
 	{
@@ -6169,7 +6156,7 @@ void InGameUI::selectNextIdleWorker()
 
 	if(getSelectCount() == 0 || getSelectCount() > 1)
 	{
-		selectThisObject = *m_idleWorkers[index].begin();
+		selectThisObject = TheGameLogic->findObjectByID(m_idleWorkers[index].front());
 		// If our idle worker is contained by anything, we need to select the container instead.
 		while (selectThisObject->getContainedBy())
 			selectThisObject = selectThisObject->getContainedBy();
@@ -6230,14 +6217,16 @@ void InGameUI::selectNextIdleWorker()
 }
 
 // Finds unique selectables to avoid selecting the same or a previous container if multiple idle workers are contained.
-ObjectPtrVector InGameUI::getUniqueIdleWorkers(const ObjectList& idleWorkers)
+ObjectPtrVector InGameUI::getUniqueIdleWorkers(const ObjectIDList& idleWorkers)
 {
 	ObjectPtrVector uniqueIdleWorkers;
 	uniqueIdleWorkers.reserve(idleWorkers.size());
 
-	for (ObjectList::const_iterator it = idleWorkers.begin(); it != idleWorkers.end(); ++it)
+	for (ObjectID id : idleWorkers)
 	{
-		Object* itObj = *it;
+		Object* itObj = TheGameLogic->findObjectByID(id);
+		if (itObj == nullptr)
+			continue;
 		while (itObj->getContainedBy())
 			itObj = itObj->getContainedBy();
 
@@ -6251,6 +6240,7 @@ Int InGameUI::getIdleWorkerCount()
 {
 	Player* player = rts::getObservedOrLocalPlayer();
 	Int index = player->getPlayerIndex();
+	pruneIdleWorkers(index);
 	return m_idleWorkers[index].size();
 }
 
