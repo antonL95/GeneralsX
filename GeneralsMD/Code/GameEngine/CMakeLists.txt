@@ -289,8 +289,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/CommandButtonHuntUpdate.h
     Include/GameLogic/Module/CommandSetUpgrade.h
     Include/GameLogic/Module/ContainModule.h
-    Include/GameLogic/Module/ConvertToCarBombCrateCollide.h
-    Include/GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h
     Include/GameLogic/Module/CostModifierUpgrade.h
     Include/GameLogic/Module/CountermeasuresBehavior.h
     Include/GameLogic/Module/CrateCollide.h
@@ -861,8 +859,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Body/StructureBody.cpp
     Source/GameLogic/Object/Body/UndeadBody.cpp
     Source/GameLogic/Object/Collide/CollideModule.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/ConvertToCarBombCrateCollide.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/ConvertToHijackedVehicleCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/CrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/HealCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/MoneyCrateCollide.cpp
