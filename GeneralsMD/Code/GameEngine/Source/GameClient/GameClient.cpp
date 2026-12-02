@@ -50,6 +50,7 @@
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
 #include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include <cmath>
@@ -1185,7 +1186,7 @@ void GameClient::preloadFactionAssets()
 	for( Int i = 0; i < ThePlayerList->getPlayerCount(); ++i )
 	{
 		const Player* player = ThePlayerList->getNthPlayer( i );
-		if( player == nullptr || player->getPlayerTemplate() == nullptr )
+		if( player == nullptr || player->getPlayerTemplate() == nullptr || !player->getPlayerTemplate()->isPlayableSide() )
 			continue;
 		const AsciiString side = player->getSide();
 		if( side.isEmpty() || std::find( sides.begin(), sides.end(), side ) != sides.end() )
