@@ -1,0 +1,13 @@
+20 create Player_1 GondorPippin 0 1030,200,0
+20 create PlyrCreeps RohanCastleUpgrade 0 3000,1350,0
+20 create PlyrCreeps GondorPippin 0 3150,1380,0
+25 unreveal Player_1 GondorPippin 0
+26 unreveal Player_1 GondorPippin 0
+33 seen PlyrCreeps GondorPippin 0
+40 reveal Player_1 GondorPippin 0
+55 seen PlyrCreeps GondorPippin 0
+60 unreveal Player_1 GondorPippin 0
+66 seen PlyrCreeps GondorPippin 0
+130 seen PlyrCreeps GondorPippin 0
+140 reveal Player_1 GondorPippin 0
+150 seen PlyrCreeps GondorPippin 0
