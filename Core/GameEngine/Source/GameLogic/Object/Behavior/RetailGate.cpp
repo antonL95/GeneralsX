@@ -69,7 +69,8 @@ GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::find(const Object* object)
 {
 	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
 		return nullptr;
-	return static_cast<GateOpenAndCloseBehavior*>(object->findUpdateModule(NAMEKEY("GateOpenAndCloseBehavior")));
+	static const NameKeyType key = NAMEKEY("GateOpenAndCloseBehavior");
+	return static_cast<GateOpenAndCloseBehavior*>(object->findUpdateModule(key));
 }
 
 GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::resolveForControl(const Object* object)
@@ -83,13 +84,15 @@ GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::resolveForControl(const Obje
 
 Bool GateOpenAndCloseBehavior::canPass(const Object* obstacle, const Object* unit, Bool planning)
 {
+	if (!obstacle || !obstacle->hasGateModule())
+		return FALSE;
 	if (!RetailFileLayers::enabled() || !unit || !unit->getAIUpdateInterface() || unit->isKindOf(KINDOF_PROJECTILE))
 		return FALSE;
 	if (const auto* gate = find(obstacle))
 		return gate->permits(*unit, planning);
 	if (DynamicPortalBehaviour::find(obstacle) && !SiegeAIUpdate::find(obstacle))
 	{
-		const NameKeyType key = NAMEKEY("DynamicPortalBehaviour");
+		static const NameKeyType key = NAMEKEY("DynamicPortalBehaviour");
 		for (BehaviorModule** module = obstacle->getBehaviorModules(); *module; ++module)
 		{
 			if ((*module)->getModuleNameKey() == key && static_cast<const DynamicPortalBehaviour*>(*module)->permits(*unit))
@@ -548,7 +551,8 @@ DynamicPortalBehaviour* DynamicPortalBehaviour::find(const Object* object)
 {
 	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
 		return nullptr;
-	return static_cast<DynamicPortalBehaviour*>(object->findUpdateModule(NAMEKEY("DynamicPortalBehaviour")));
+	static const NameKeyType key = NAMEKEY("DynamicPortalBehaviour");
+	return static_cast<DynamicPortalBehaviour*>(object->findUpdateModule(key));
 }
 
 Bool DynamicPortalBehaviour::shouldActivate() const

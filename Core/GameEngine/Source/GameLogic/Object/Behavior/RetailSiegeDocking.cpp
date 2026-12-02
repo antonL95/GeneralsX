@@ -189,7 +189,8 @@ SiegeAIUpdate* SiegeAIUpdate::find(const Object* carrier)
 {
 	if (!RetailFileLayers::enabled() || !carrier || !carrier->areModulesReady())
 		return nullptr;
-	return static_cast<SiegeAIUpdate*>(carrier->findUpdateModule(NAMEKEY("SiegeAIUpdate")));
+	static const NameKeyType key = NAMEKEY("SiegeAIUpdate");
+	return static_cast<SiegeAIUpdate*>(carrier->findUpdateModule(key));
 }
 
 Bool SiegeAIUpdate::getClimbEntryPosition(const Object* carrier, const Object* rider, Coord3D& position)

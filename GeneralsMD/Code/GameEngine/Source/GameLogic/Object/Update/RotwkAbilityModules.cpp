@@ -100,7 +100,8 @@ Bool DeflectSpecialPower::canDeflect(const Object* defender, const Object* proje
 		!projectile->isKindOf(KINDOF_DEFLECT_BY_SPECIAL_POWER) || !projectile->getProjectileUpdateInterface() ||
 		defender->isEffectivelyDead() || projectile->isEffectivelyDead())
 		return FALSE;
-	const auto* module = static_cast<const DeflectSpecialPower*>(defender->findUpdateModule(NAMEKEY("DeflectSpecialPower")));
+	static const NameKeyType key = NAMEKEY("DeflectSpecialPower");
+	const auto* module = static_cast<const DeflectSpecialPower*>(defender->findUpdateModule(key));
 	return module && module->m_active;
 }
 

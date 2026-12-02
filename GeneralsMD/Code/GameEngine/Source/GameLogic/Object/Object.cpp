@@ -344,6 +344,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 #endif
 	//Modules have not been created yet!
 	m_modulesReady = false;
+	m_hasGateModule = false;
 
 	// Force the thing template to use the most overridden version of itself - jkmcd
 	// Note that after this, the object will be using m_template, which forces the usage of the
@@ -619,9 +620,16 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	if (RetailFileLayers::enabled())
 	{
 		static const NameKeyType weaponModeKey = NAMEKEY("WeaponModeSpecialPowerUpdate");
+		static const NameKeyType gateKey = NAMEKEY("GateOpenAndCloseBehavior");
+		static const NameKeyType portalKey = NAMEKEY("DynamicPortalBehaviour");
 		for (BehaviorModule** module = m_behaviors; *module; ++module)
-			if ((*module)->getModuleNameKey() == weaponModeKey)
+		{
+			const NameKeyType key = (*module)->getModuleNameKey();
+			if (key == weaponModeKey)
 				static_cast<WeaponModeSpecialPowerUpdate*>(*module)->resolveCastOwner();
+			else if (key == gateKey || key == portalKey)
+				m_hasGateModule = true;
+		}
 	}
 
 	if (!retailLayers)

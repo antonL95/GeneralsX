@@ -299,6 +299,7 @@ public:
 	//Objects getting constructed causing crashes either because the modules aren't created
 	//yet, and there's stuff being done inside of setTeam() that cares.
 	Bool areModulesReady() const { return m_modulesReady; }
+	Bool hasGateModule() const { return m_hasGateModule; }
 
 	BehaviorModule** getBehaviorModules() const { return m_behaviors; }
 
@@ -911,6 +912,7 @@ private:
 	// --------- BYTE-SIZED THINGS GO HERE
 	Bool													m_isSelectable;
 	Bool													m_modulesReady;
+	Bool													m_hasGateModule;
 #if defined(RTS_DEBUG)
 	Bool													m_hasDiedAlready;
 #endif
