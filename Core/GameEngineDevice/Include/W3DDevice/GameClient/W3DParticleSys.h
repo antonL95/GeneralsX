@@ -54,6 +54,7 @@ public:
 	virtual ~W3DParticleSystemManager() override;
 
 	virtual void doParticles(RenderInfoClass &rinfo) override;
+	virtual void reset() override;
 	void prepareDraw();
 	virtual void queueParticleRender() override;
 	///< returns the number of particles shown on screen per frame

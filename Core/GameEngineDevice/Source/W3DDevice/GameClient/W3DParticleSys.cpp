@@ -246,6 +246,13 @@ void W3DParticleSystemManager::loadGpuParticlePass(void *device)
 		m_gpuParticlePass = RetailFX::GpuParticlePass::make(device, *effect, DX8Wrapper::Create_Effect_Shader9);
 }
 
+void W3DParticleSystemManager::reset()
+{
+	ParticleSystemManager::reset();
+	m_preparedModels.clear();
+	m_preparedTextures.clear();
+}
+
 void W3DParticleSystemManager::prepareDraw()
 {
 	if (!RetailFileLayers::enabled())
@@ -254,11 +261,6 @@ void W3DParticleSystemManager::prepareDraw()
 		loadGpuParticlePass(device);
 	if (!W3DDisplay::m_assetManager)
 		return;
-	if (getAllParticleSystems().empty())
-	{
-		m_preparedModels.clear();
-		m_preparedTextures.clear();
-	}
 	for (ParticleSystem *system : getAllParticleSystems())
 	{
 		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingDrawables() || system->isUsingSmudge())
