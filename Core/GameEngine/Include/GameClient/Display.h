@@ -58,6 +58,7 @@ class DebugDisplayInterface;
 class Radar;
 class Image;
 class DisplayString;
+class ThingTemplate;
 enum StaticGameLODLevel CPP_11(: Int);
 /**
  * The Display class implements the Display interface
@@ -199,6 +200,7 @@ public:
 #endif
 	virtual void preloadModelAssets( AsciiString model ) = 0;	///< preload model asset
 	virtual void preloadTextureAssets( AsciiString texture ) = 0;	///< preload texture asset
+	virtual void preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates ) { }
 
 	virtual void takeScreenShot(ScreenshotFormat format, Int jpegQuality = DEFAULT_JPEG_QUALITY) = 0;			///< saves screenshot in specified format
 	virtual void toggleMovieCapture() = 0;							///< starts saving frames to an avi or frame sequence

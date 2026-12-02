@@ -155,6 +155,7 @@ public:
 #endif
 	virtual void preloadModelAssets( AsciiString model ) override;			///< preload model asset
 	virtual void preloadTextureAssets( AsciiString texture ) override;	///< preload texture asset
+	virtual void preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates ) override;
 
 	/// @todo Need a scene abstraction
 	static RTS3DScene *m_3DScene;							///< our 3d scene representation

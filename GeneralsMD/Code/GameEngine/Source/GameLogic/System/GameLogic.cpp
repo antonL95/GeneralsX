@@ -2326,6 +2326,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		}
 	}
 
+	TheGameClient->preloadFactionAssets();
+
 	//put this here somewhat randomly.
 	TheControlBar->hideCommunicator( FALSE );
 

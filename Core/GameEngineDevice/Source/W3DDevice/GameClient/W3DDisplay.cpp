@@ -71,6 +71,11 @@ static void drawFramerateBar();
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include <chrono>
+#include <cstdio>
+#include <string>
+#include <unordered_set>
+#include "WW3D2/renderspikelog.h"
 #include "Common/ThingTemplate.h"
 #include "Common/GameLOD.h"
 #include "Common/DrawModule.h"
@@ -4279,6 +4284,33 @@ void W3DDisplay::preloadModelAssets( AsciiString model )
 
 	}
 
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates )
+{
+	if( m_assetManager == nullptr )
+		return;
+
+	const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+	std::unordered_set<std::string> seen;
+	for( std::vector<const ThingTemplate*>::const_iterator it = templates.begin(); it != templates.end(); ++it )
+	{
+		const ThingTemplate* thingTemplate = *it;
+		const ModuleInfo& drawInfo = thingTemplate->getDrawModuleInfo();
+		for( Int i = 0; i < drawInfo.getCount(); ++i )
+		{
+			const ModuleData* data = drawInfo.getNthData( i );
+			const W3DModelDrawModuleData* modelData = data ? data->getAsW3DModelDrawModuleData() : nullptr;
+			if( modelData )
+				modelData->preloadClientAssets( thingTemplate->getAssetScale(), seen );
+		}
+	}
+	if( RenderSpikeLog::enabled() )
+	{
+		const double ms = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
+		std::fprintf( stderr, "PRELOAD templates=%zu assets=%zu ms=%.1f\n", templates.size(), seen.size(), ms );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

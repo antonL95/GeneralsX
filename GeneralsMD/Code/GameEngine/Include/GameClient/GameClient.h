@@ -154,6 +154,7 @@ public:
 	virtual void allocateShadows(); ///< create shadow resources if not already present. Used by Options screen.
 
   virtual void preloadAssets( TimeOfDay timeOfDay );									///< preload assets
+	void preloadFactionAssets();
 
 	virtual Drawable *getDrawableList() { return m_drawableList; }
 

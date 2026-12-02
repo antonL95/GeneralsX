@@ -28,7 +28,11 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
+#include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
+#include <unordered_set>
+#include <vector>
 #include <cstdio>
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "GameClient/GameClient.h"
@@ -1167,6 +1171,60 @@ void GameClient::allocateShadows()
 	Drawable *draw;
 	for( draw = firstDrawable(); draw; draw = draw->getNextDrawable() )
 		draw->allocateShadows();
+}
+
+//-------------------------------------------------------------------------------------------------
+void GameClient::preloadFactionAssets()
+{
+	if( TheDisplay == nullptr || ThePlayerList == nullptr || TheThingFactory == nullptr || TheRetailCommandCatalog == nullptr )
+		return;
+	if( std::getenv( "GENERALSX_PRELOAD_OFF" ) != nullptr )
+		return;
+
+	std::vector<AsciiString> sides;
+	for( Int i = 0; i < ThePlayerList->getPlayerCount(); ++i )
+	{
+		const Player* player = ThePlayerList->getNthPlayer( i );
+		if( player == nullptr || player->getPlayerTemplate() == nullptr )
+			continue;
+		const AsciiString side = player->getSide();
+		if( side.isEmpty() || std::find( sides.begin(), sides.end(), side ) != sides.end() )
+			continue;
+		sides.push_back( side );
+	}
+	if( sides.empty() )
+		return;
+
+	std::vector<const ThingTemplate*> templates;
+	std::unordered_set<const ThingTemplate*> known;
+	for( const ThingTemplate* tTemplate = TheThingFactory->firstTemplate(); tTemplate; tTemplate = tTemplate->friend_getNextTemplate() )
+	{
+		if( std::find( sides.begin(), sides.end(), tTemplate->getDefaultOwningSide() ) == sides.end() )
+			continue;
+		if( known.insert( tTemplate ).second )
+			templates.push_back( tTemplate );
+	}
+
+	for( size_t next = 0; next < templates.size(); ++next )
+	{
+		const AsciiString& commandSetName = templates[next]->friend_getCommandSetString();
+		if( commandSetName.isEmpty() )
+			continue;
+		const CommandSet* commandSet = TheRetailCommandCatalog->findCommandSet( commandSetName );
+		if( commandSet == nullptr )
+			continue;
+		for( Int slot = 0; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot )
+		{
+			const CommandButton* button = commandSet->getCommandButton( slot );
+			if( button == nullptr )
+				continue;
+			const ThingTemplate* target = button->getThingTemplate();
+			if( target != nullptr && known.insert( target ).second )
+				templates.push_back( target );
+		}
+	}
+
+	TheDisplay->preloadTemplateAssets( templates );
 }
 
 //-------------------------------------------------------------------------------------------------

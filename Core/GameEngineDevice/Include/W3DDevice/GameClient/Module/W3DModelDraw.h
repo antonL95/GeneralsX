@@ -30,6 +30,8 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include <string>
+#include <unordered_set>
 #include "Common/ModelState.h"
 #include "Common/DrawModule.h"
 #ifdef BRUTAL_TIMING_HACK // hack for collecting model timing info.  jba.
@@ -295,6 +297,7 @@ struct ModelConditionInfo
 	void clear();
 	void loadAnimations() const;
 	void preloadAssets( TimeOfDay timeOfDay, Real scale );			///< preload any assets for time of day
+	void preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const;
 
 	Int getConditionsYesCount() const { DEBUG_ASSERTCRASH(!m_conditionsYesVec.empty(), ("empty m_conditionsYesVec.size(), see srj")); return m_conditionsYesVec.size(); }
 	const ModelConditionFlags& getNthConditionsYes(Int i) const { return m_conditionsYesVec[i]; }
@@ -391,6 +394,7 @@ public:
  	AsciiString getBestModelNameForWB(const ModelConditionFlags& c) const;
 	virtual const ModelConditionInfo* findBestInfo(const ModelConditionFlags& c) const;
 	void preloadAssets( TimeOfDay timeOfDay, Real scale ) const;
+	void preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const;
 #ifdef CACHE_ATTACH_BONE
 	const Vector3* getAttachToDrawableBoneOffset(const Drawable* draw) const;
 #endif

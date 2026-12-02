@@ -455,6 +455,28 @@ void ModelConditionInfo::preloadAssets( TimeOfDay timeOfDay, Real scale )
 }
 
 //-------------------------------------------------------------------------------------------------
+void ModelConditionInfo::preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const
+{
+	if( W3DDisplay::m_assetManager == nullptr )
+		return;
+
+	if( m_modelName.isEmpty() == FALSE && seen.insert( std::string( "m:" ) + m_modelName.str() ).second )
+	{
+		RenderObjClass* robj = W3DDisplay::m_assetManager->Create_Render_Obj( m_modelName.str(), scale, 0 );
+		REF_PTR_RELEASE( robj );
+	}
+
+	for( W3DAnimationVector::const_iterator it = m_animations.begin(); it != m_animations.end(); ++it )
+	{
+		if( seen.insert( std::string( "a:" ) + it->getName().str() ).second )
+		{
+			HAnimClass* h = it->getAnimHandle();
+			REF_PTR_RELEASE( h );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void ModelConditionInfo::addPublicBone(const AsciiString& boneName) const
 {
 	if (boneName.isEmpty() || boneName.isNone())
@@ -1217,6 +1239,16 @@ void W3DModelDrawModuleData::preloadAssets( TimeOfDay timeOfDay, Real scale ) co
 
 	}
 
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DModelDrawModuleData::preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const
+{
+	for( ModelConditionVector::const_iterator it = m_conditionStates.begin(); it != m_conditionStates.end(); ++it )
+		it->preloadClientAssets( scale, seen );
+
+	for( TransitionMap::const_iterator it = m_transitionMap.begin(); it != m_transitionMap.end(); ++it )
+		it->second.preloadClientAssets( scale, seen );
 }
 
 //-------------------------------------------------------------------------------------------------
