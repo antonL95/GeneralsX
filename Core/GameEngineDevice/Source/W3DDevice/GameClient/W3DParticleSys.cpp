@@ -73,6 +73,14 @@ void setModelParticleAppearance(RenderObjClass& model, Real opacity, unsigned ti
 	}
 }
 
+std::string particleModelName(const ParticleSystem& system)
+{
+	std::string name(system.getParticleTypeName().str());
+	if (name.size() > 4 && stricmp(name.c_str() + name.size() - 4, ".w3d") == 0)
+		name.resize(name.size() - 4);
+	return name;
+}
+
 void renderModelParticles(RenderInfoClass& info, ParticleSystemManager::ParticleSystemList& systems, const AABoxClass& bounds)
 {
 	if (!W3DDisplay::m_assetManager)
@@ -88,9 +96,7 @@ void renderModelParticles(RenderInfoClass& info, ParticleSystemManager::Particle
 		const auto* definition = system->getTemplate();
 		const auto materialMode = definition ? definition->getModelMaterialMode() : MaterialMode::Authored;
 		const bool overridesMaterial = materialMode != MaterialMode::Authored;
-		std::string modelName(system->getParticleTypeName().str());
-		if (modelName.size() > 4 && stricmp(modelName.c_str() + modelName.size() - 4, ".w3d") == 0)
-			modelName.resize(modelName.size() - 4);
+		const std::string modelName = particleModelName(*system);
 		for (Particle* particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
 		{
 			const auto& size = particle->getModelSize();
@@ -246,6 +252,32 @@ void W3DParticleSystemManager::prepareDraw()
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())
 		loadGpuParticlePass(device);
+	if (!W3DDisplay::m_assetManager)
+		return;
+	if (getAllParticleSystems().empty())
+		m_preparedAssets.clear();
+	for (ParticleSystem *system : getAllParticleSystems())
+	{
+		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingDrawables() || system->isUsingSmudge())
+			continue;
+		Particle *first = system->getFirstParticle();
+		if (!first)
+			continue;
+		const auto &size = first->getModelSize();
+		const bool usesModel = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+		const std::string name = usesModel ? particleModelName(*system) : system->getParticleTypeName().str();
+		if (!m_preparedAssets.insert(name).second)
+			continue;
+		if (usesModel)
+		{
+			RenderObjClass *model = W3DDisplay::m_assetManager->Create_Render_Obj(name.c_str(), 1.0f, 0);
+			REF_PTR_RELEASE(model);
+			continue;
+		}
+		RefCountPtr<TextureClass> texture;
+		texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(name.c_str()));
+		RetailFX::nativeTexture(texture.Peek());
+	}
 }
 
 UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)

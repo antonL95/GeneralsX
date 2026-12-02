@@ -1111,6 +1111,35 @@ void W3DBridgeBuffer::updateCenter(CameraClass *camera, RefRenderObjListIterator
 	m_updateVis = false;
 }
 
+void W3DBridgeBuffer::updateBridgeDamage()
+{
+	Int curBridge;
+	for (curBridge=0; curBridge<m_numBridges; curBridge++) {
+		m_bridges[curBridge].setEnabled(false);
+	}
+	Bool changed = false;
+	for (Bridge *bridge = TheTerrainLogic->getFirstBridge(); bridge; bridge = bridge->getNext()) {
+		BridgeInfo info;
+		bridge->getBridgeInfo(&info);
+		if (info.bridgeIndex<0 || info.bridgeIndex>=m_numBridges) {
+			continue;
+		}
+		m_bridges[info.bridgeIndex].setEnabled(true);
+		if (m_bridges[info.bridgeIndex].getDamageState() != info.curDamageState) {
+			changed = true;
+			BodyDamageType curState = m_bridges[info.bridgeIndex].getDamageState();
+			m_bridges[info.bridgeIndex].setDamageState(info.curDamageState);
+			if (!m_bridges[info.bridgeIndex].load(info.curDamageState)) {
+				m_bridges[info.bridgeIndex].load(curState);
+				m_bridges[info.bridgeIndex].setDamageState(info.curDamageState);
+			}
+		}
+	}
+	if (changed) {
+		loadBridgesInVertexAndIndexBuffers(nullptr);
+	}
+}
+
 //=============================================================================
 // W3DBridgeBuffer::drawBridges
 //=============================================================================
@@ -1121,32 +1150,7 @@ void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureC
 
 	Int curBridge;
 	if (TheTerrainLogic) {
-		for (curBridge=0; curBridge<m_numBridges; curBridge++) {
-			m_bridges[curBridge].setEnabled(false);
-		}
-		/* Check for any changed damage states. */
-		Bool changed = false;
-		for (Bridge *bridge = TheTerrainLogic->getFirstBridge(); bridge; bridge = bridge->getNext()) {
-			BridgeInfo info;
-			bridge->getBridgeInfo(&info);
-			if (info.bridgeIndex<0 || info.bridgeIndex>=m_numBridges) {
-				continue;
-			}
-			m_bridges[info.bridgeIndex].setEnabled(true);
-			if (m_bridges[info.bridgeIndex].getDamageState() != info.curDamageState) {
-				changed = true;
-				BodyDamageType curState = m_bridges[info.bridgeIndex].getDamageState();
-				m_bridges[info.bridgeIndex].setDamageState(info.curDamageState);
-				if (!m_bridges[info.bridgeIndex].load(info.curDamageState)) {
-					// put the old model back.
-					m_bridges[info.bridgeIndex].load(curState);
-					m_bridges[info.bridgeIndex].setDamageState(info.curDamageState);
-				}
-			}
-		}
-		if (changed) {
-			loadBridgesInVertexAndIndexBuffers(nullptr);
-		}
+		updateBridgeDamage();
 	}	else {
 		// In wb, all are enabled.
 		for (curBridge=0; curBridge<m_numBridges; curBridge++) {

@@ -43,6 +43,7 @@ class LookupPass;
 class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook
 {
 public:
+	bool prepareRetailLookup();
 	W3DPostProcess();
 	virtual ~W3DPostProcess();
 
@@ -86,7 +87,6 @@ private:
 	};
 
 	bool initShaders();
-	bool prepareRetailLookup();
 	void releaseRetailLookup();
 	void loadRetailGlowConfig(const D3DCAPS8 &caps);
 	void buildRetailGlowKernel();

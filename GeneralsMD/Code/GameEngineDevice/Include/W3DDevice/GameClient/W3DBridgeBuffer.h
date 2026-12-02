@@ -154,6 +154,7 @@ public:
 	/// Empties the bridge buffer.
 	void clearAllBridges();
 	/// Draws the bridges.  Uses camera for culling.
+	void updateBridgeDamage();
 	void drawBridges(CameraClass * camera, Bool wireframe, TextureClass *cloudTexture);
 	// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Draws the decks for shadow map casting
 	/// Draws the decks into whatever depth target is bound, for shadow casting.

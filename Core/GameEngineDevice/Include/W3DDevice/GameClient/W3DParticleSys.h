@@ -27,6 +27,8 @@
 
 #pragma once
 
+#include <set>
+#include <string>
 #include "GameClient/ParticleSys.h"
 #include "WW3D2/pointgr.h"
 #include "WW3D2/streak.h"
@@ -70,6 +72,7 @@ private:
 	RefCountPtr<TextureClass> m_batchTexture;		///< the texture used as the drawing surface for batched particle draws
 	std::unique_ptr<RetailFX::GpuParticlePass> m_gpuParticlePass;
 	void *m_gpuEffectDevice = nullptr;
+	std::set<std::string> m_preparedAssets;
 	RefCountPtr<ShareBufferClass<uint8>> m_gpuFrameBuffer;
 	std::vector<AsciiString> m_tracedGpuTemplates;
 	PointGroupClass *m_pointGroup;							///< the point group that contains all of the particles

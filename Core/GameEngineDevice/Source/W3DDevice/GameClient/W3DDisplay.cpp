@@ -2232,6 +2232,8 @@ void W3DDisplay::prepareDraw()
 	if (TheParticleSystemManager)
 		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
 	RetailFX::prepareRetailMeshPasses();
+	if (TheW3DPostProcess)
+		TheW3DPostProcess->prepareRetailLookup();
 }
 
 //=============================================================================

@@ -2894,6 +2894,8 @@ void BaseHeightMapRenderObjClass::prepareDraw()
 {
 	if (m_map && Scene && m_treeBuffer)
 		m_treeBuffer->prepareDraw();
+	if (m_map && Scene && m_bridgeBuffer && TheTerrainLogic)
+		m_bridgeBuffer->updateBridgeDamage();
 }
 
 void BaseHeightMapRenderObjClass::updateTrees(Real timeScale)
