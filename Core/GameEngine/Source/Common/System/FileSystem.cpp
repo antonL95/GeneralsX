@@ -339,7 +339,16 @@ Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) cons
 	}
 
 	if (RetailFileLayers::hasLooseOverride(filename))
+	{
+#if ENABLE_FILESYSTEM_EXISTENCE_CACHE
+		{
+			FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+			FileExistMap::mapped_type& value = m_fileExist[filename];
+			value.instanceExists = max(value.instanceExists, requestedInstance);
+		}
+#endif
 		return TRUE;
+	}
 
 	if (TheLocalFileSystem->doesFileExist(filename))
 	{
