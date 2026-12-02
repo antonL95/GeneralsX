@@ -29,6 +29,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/Xfer.h"
 #include "Common/GameEngine.h"
 #include "Common/MapObject.h"
 #include "Common/PlayerList.h"
@@ -160,9 +161,42 @@ void ScriptConditions::init()
 void ScriptConditions::reset()
 {
 
+	resetTransportStatuses();
+}
+
+Bool ScriptConditions::hasTransportStatuses() const
+{
+	return s_transportStatuses != nullptr;
+}
+
+void ScriptConditions::resetTransportStatuses()
+{
 	deleteInstance(s_transportStatuses);
 	s_transportStatuses = nullptr;
-	// Empty for now.  jba.
+}
+
+void ScriptConditions::xferTransportStatuses(Xfer *xfer)
+{
+	UnsignedInt count = 0;
+	for (const TransportStatus *status = s_transportStatuses; status; status = status->m_nextStatus)
+		++count;
+	xfer->xferUnsignedInt(&count);
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		resetTransportStatuses();
+		TransportStatus **link = &s_transportStatuses;
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			*link = newInstance(TransportStatus);
+			link = &(*link)->m_nextStatus;
+		}
+	}
+	for (TransportStatus *status = s_transportStatuses; status; status = status->m_nextStatus)
+	{
+		xfer->xferObjectID(&status->m_objID);
+		xfer->xferUnsignedInt(&status->m_frameNumber);
+		xfer->xferInt(&status->m_unitCount);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

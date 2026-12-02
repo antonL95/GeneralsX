@@ -12,6 +12,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/Xfer.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/RetailEva.h"
 #include "GameClient/RetailLargeGroupAudio.h"
@@ -65,6 +66,7 @@ std::vector<const Script*> s_calls;
 AudioHandle s_handle = AHSV_NoSound;
 UnsignedInt s_frame = -1u;
 bool s_evaluating = false;
+bool s_restartTrack = false;
 
 Bool activeForClient()
 {
@@ -146,6 +148,45 @@ void apply(MusicCommand command)
 	TheAudio->removeAudioEvent(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
 	s_handle = AHSV_NoSound;
 	play(command.fadeIn);
+}
+
+template<typename Value, typename Transfer>
+void xferList(Xfer* xfer, std::vector<Value>& values, Transfer transfer)
+{
+	UnsignedInt count = values.size();
+	xfer->xferUnsignedInt(&count);
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		values.clear();
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			Value value{};
+			transfer(value);
+			values.push_back(std::move(value));
+		}
+		return;
+	}
+	for (Value& value : values)
+		transfer(value);
+}
+
+template<typename Value, typename Transfer>
+void xferNamed(Xfer* xfer, std::map<AsciiString, Value>& values, Transfer transfer)
+{
+	std::vector<std::pair<AsciiString, Value>> entries(values.begin(), values.end());
+	xferList(xfer, entries, [&](auto& entry) {
+		xfer->xferAsciiString(&entry.first);
+		transfer(entry.second);
+	});
+	if (xfer->getXferMode() == XFER_LOAD)
+		values = std::map<AsciiString, Value>(entries.begin(), entries.end());
+}
+
+void xferTrack(Xfer* xfer, Track& track)
+{
+	xfer->xferAsciiString(&track.name);
+	xfer->xferAsciiString(&track.flag);
+	xfer->xferInt(&track.remaining);
 }
 
 MusicCommand commandFor(ScriptAction& action)
@@ -409,6 +450,35 @@ void reset()
 	s_references.clear();
 	s_handle = AHSV_NoSound;
 	s_frame = -1u;
+	s_restartTrack = false;
+}
+
+void xferState(Xfer* xfer)
+{
+	const auto track = [xfer](Track& value) { xferTrack(xfer, value); };
+	xferList(xfer, s_scripted, track);
+	xferList(xfer, s_general, track);
+	xferList(xfer, s_pending, [xfer](MusicCommand& command) {
+		Int type = command.type;
+		xfer->xferInt(&type);
+		command.type = static_cast<ScriptAction::ScriptActionType>(type);
+		xferTrack(xfer, command.track);
+		xfer->xferBool(&command.fadeOut);
+		xfer->xferBool(&command.fadeIn);
+	});
+	xferList(xfer, s_specialPowers, [xfer](auto& event) {
+		xfer->xferInt(&event.first);
+		xfer->xferAsciiString(&event.second);
+	});
+	xferNamed(xfer, s_flags, [xfer](Bool& value) { xfer->xferBool(&value); });
+	xferNamed(xfer, s_counters, [xfer](Counter& counter) {
+		xfer->xferInt(&counter.value);
+		xfer->xferBool(&counter.timer);
+	});
+	xferNamed(xfer, s_references, [xfer](ObjectID& id) { xfer->xferObjectID(&id); });
+	xfer->xferUnsignedInt(&s_frame);
+	if (xfer->getXferMode() == XFER_LOAD)
+		s_restartTrack = currentTrack() != nullptr;
 }
 
 void enqueue(ScriptAction& action)
@@ -437,6 +507,17 @@ void update()
 		s_pending.clear();
 		s_specialPowers.clear();
 		return;
+	}
+	if (s_restartTrack)
+	{
+		s_restartTrack = false;
+		const Track* track = currentTrack();
+		if (track && track->remaining > 0)
+		{
+			TheAudio->removeAudioEvent(AHSV_StopTheMusic);
+			s_handle = AHSV_NoSound;
+			play(FALSE);
+		}
 	}
 	if (s_handle >= AHSV_FirstHandle && !TheAudio->isCurrentlyPlaying(s_handle))
 	{

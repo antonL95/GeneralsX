@@ -36,6 +36,7 @@ class ObjectTypes;
 class Parameter;
 class Player;
 class Team;
+class Xfer;
 //-----------------------------------------------------------------------------
 // ScriptConditionsInterface
 //-----------------------------------------------------------------------------
@@ -53,6 +54,9 @@ public:
 	virtual Bool evaluateSkirmishCommandButtonIsReady( Parameter *pSkirmishPlayerParm, Parameter *pTeamParm, Parameter *pCommandButtonParm, Bool allReady ) = 0;
 	virtual Bool evaluateTeamIsContained(Parameter *pTeamParm, Bool allContained) = 0;
 	virtual Bool evaluateGateReady(Parameter *pUnitParm) = 0;
+	virtual Bool hasTransportStatuses() const = 0;
+	virtual void xferTransportStatuses(Xfer *xfer) = 0;
+	virtual void resetTransportStatuses() = 0;
 
 };
 extern ScriptConditionsInterface *TheScriptConditions;   ///< singleton definition
@@ -80,6 +84,9 @@ public:
 	virtual void update() override;	///< Update
 
 	virtual Bool evaluateCondition( Condition *pCondition ) override;
+	virtual Bool hasTransportStatuses() const override;
+	virtual void xferTransportStatuses(Xfer *xfer) override;
+	virtual void resetTransportStatuses() override;
 	static Real getRetailTeamThreat(Team* team, Real radius);
 	static Real getRetailUnitThreat(const Object& unit, Real radius);
 

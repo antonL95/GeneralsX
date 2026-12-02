@@ -38,6 +38,7 @@
 #include "Common/LatchRestore.h"
 #include "Common/MessageStream.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
@@ -8826,6 +8827,16 @@ void ScriptEngine::crc( Xfer *xfer )
 {
 	if (RetailFileLayers::enabled())
 		xferRetailUnitReferences(xfer);
+	if (TheScriptConditions->hasTransportStatuses())
+		TheScriptConditions->xferTransportStatuses(xfer);
+}
+
+void ScriptEngine::xferRetailBlocks(Xfer* xfer, Bool present)
+{
+	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"transport-statuses", [](Xfer* x) { TheScriptConditions->xferTransportStatuses(x); }, [] { TheScriptConditions->resetTransportStatuses(); }},
+		{"music-scripts", [](Xfer* x) { RetailMusicScripts::xferState(x); }, [] { RetailMusicScripts::reset(); }},
+	});
 }
 
 void ScriptEngine::xferRetailUnitReferences(Xfer* xfer)
@@ -9167,7 +9178,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 #else
 	const XferVersion stockVersion = 6;
 #endif
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 8 : stockVersion;
+	const XferVersion currentVersion = RetailFileLayers::enabled() ? 9 : stockVersion;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -9656,6 +9667,9 @@ void ScriptEngine::xfer( Xfer *xfer )
 		m_hasSampledCameraPosition = FALSE;
 		m_sampledCameraPosition.zero();
 	}
+
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, version >= 9);
 
 	if( xfer->getXferMode() == XFER_LOAD ) {
 		// We are doing a load.  If there is no fade active, do a black fade in to start.

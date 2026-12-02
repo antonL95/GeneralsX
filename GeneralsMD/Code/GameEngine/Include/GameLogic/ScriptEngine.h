@@ -477,6 +477,7 @@ protected:
 	Int getRetailUnitReferenceScope() const;
 	const NamedRequest* findRetailUnitReference(const AsciiString& name) const;
 	void xferRetailUnitReferences(Xfer* xfer);
+	void xferRetailBlocks(Xfer* xfer, Bool present);
 	Bool							m_firstUpdate;
 	Player						*m_currentPlayer;
 	Player						*m_skirmishHumanPlayer;
