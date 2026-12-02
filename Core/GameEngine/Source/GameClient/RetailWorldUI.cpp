@@ -848,36 +848,32 @@ std::vector<RetailWorldUI::FormationPreviewStamp> RetailWorldUI::collectFormatio
 #if !RTS_GENERALS
 namespace
 {
-std::vector<RetailWorldUI::FormationPreviewStamp> s_formationReleaseStamps;
-Color s_formationReleaseTint = 0xFFFFFFFF;
-UnsignedInt s_formationReleaseFrame = 0;
-
-void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals)
+void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWorldUI::FormationRelease& release)
 {
 	const Real fadeFrames = LOGICFRAMES_PER_SECOND * 0.5f;
-	const UnsignedInt now = TheGameClient ? TheGameClient->getFrame() : s_formationReleaseFrame;
-	const Real opacity = 1.0f - static_cast<Real>(now - s_formationReleaseFrame) / fadeFrames;
-	if (s_formationReleaseStamps.empty() || now < s_formationReleaseFrame || opacity <= 0.0f)
+	const UnsignedInt now = TheGameClient ? TheGameClient->getFrame() : release.frame;
+	const Real opacity = 1.0f - static_cast<Real>(now - release.frame) / fadeFrames;
+	if (release.stamps.empty() || now < release.frame || opacity <= 0.0f)
 	{
-		s_formationReleaseStamps.clear();
+		release.stamps.clear();
 		decals.clear();
 		return;
 	}
 	const Int alpha = static_cast<Int>(255.0f * std::min(opacity, 1.0f));
-	while (decals.size() < s_formationReleaseStamps.size())
+	while (decals.size() < release.stamps.size())
 		decals.emplace_back();
-	while (decals.size() > s_formationReleaseStamps.size())
+	while (decals.size() > release.stamps.size())
 		decals.pop_back();
-	for (size_t i = 0; i < s_formationReleaseStamps.size(); ++i)
+	for (size_t i = 0; i < release.stamps.size(); ++i)
 	{
-		const RetailWorldUI::FormationPreviewStamp& stamp = s_formationReleaseStamps[i];
-		decals[i].set(stamp.texture, stamp.position, stamp.width, stamp.height, alpha, s_formationReleaseTint, FALSE, stamp.angle);
+		const RetailWorldUI::FormationPreviewStamp& stamp = release.stamps[i];
+		decals[i].set(stamp.texture, stamp.position, stamp.width, stamp.height, alpha, release.tint, FALSE, stamp.angle);
 	}
 }
 }
 #endif
 
-void RetailWorldUI::drawFormationPreview(std::deque<WorldGroundDecal>& decals)
+void RetailWorldUI::drawFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release)
 {
 #if !RTS_GENERALS
 	if (!TheInGameUI || !ThePlayerList)
@@ -888,14 +884,14 @@ void RetailWorldUI::drawFormationPreview(std::deque<WorldGroundDecal>& decals)
 	const InGameUI::FormationDragPreview& preview = TheInGameUI->getFormationDragPreview();
 	if (!preview.active || preview.templateIndex < 0)
 	{
-		fadeReleasedFormationPreview(decals);
+		fadeReleasedFormationPreview(decals, release);
 		return;
 	}
 	const std::vector<FormationPreviewStamp> stamps = collectFormationPreviewStamps(
 		preview.anchor, preview.angle, preview.dragLength, preview.templateIndex);
 	if (stamps.empty())
 	{
-		s_formationReleaseStamps.clear();
+		release.stamps.clear();
 		decals.clear();
 		return;
 	}
@@ -908,9 +904,9 @@ void RetailWorldUI::drawFormationPreview(std::deque<WorldGroundDecal>& decals)
 		const FormationPreviewStamp& stamp = stamps[i];
 		decals[i].set(stamp.texture, stamp.position, stamp.width, stamp.height, 255, tint, FALSE, stamp.angle);
 	}
-	s_formationReleaseStamps = stamps;
-	s_formationReleaseTint = tint;
-	s_formationReleaseFrame = TheGameClient ? TheGameClient->getFrame() : 0;
+	release.stamps = stamps;
+	release.tint = tint;
+	release.frame = TheGameClient ? TheGameClient->getFrame() : 0;
 	while (decals.size() > stamps.size())
 		decals.pop_back();
 #else

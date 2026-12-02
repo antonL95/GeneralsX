@@ -2220,8 +2220,6 @@ void InGameUI::update()
 
 	// update the player money window if the money amount has changed
 	// this seems like as good a place as any to do the power hide/show
-	static UnsignedInt lastMoney = ~0u;
-	static UnsignedInt lastIncome = ~0u;
 	static NameKeyType moneyWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:MoneyDisplay" );
 	static NameKeyType powerWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:PowerWindow" );
 
@@ -2244,13 +2242,13 @@ void InGameUI::update()
 		if (!doShowIncome)
 		{
 			UnsignedInt currentMoney = money->countMoney();
-			if( lastMoney != currentMoney )
+			if( m_displayedMoney != currentMoney )
 			{
 				UnicodeString buffer;
 
 				buffer.format(TheGameText->fetch( "GUI:ControlBarMoneyDisplay" ), currentMoney );
 				GadgetStaticTextSetText( moneyWin, buffer );
-				lastMoney = currentMoney;
+				m_displayedMoney = currentMoney;
 
 			}
 		}
@@ -2259,7 +2257,7 @@ void InGameUI::update()
 			// TheSuperHackers @feature L3-M 21/08/2025 player money per minute
 			UnsignedInt currentMoney = money->countMoney();
 			UnsignedInt cashPerMin = money->getCashPerMinute();
-			if ( lastMoney != currentMoney || lastIncome != cashPerMin )
+			if ( m_displayedMoney != currentMoney || m_displayedIncome != cashPerMin )
 			{
 				UnicodeString buffer;
 				UnicodeString moneyStr = formatMoneyValue(currentMoney);
@@ -2267,8 +2265,8 @@ void InGameUI::update()
 
 				buffer.format(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:ControlBarMoneyDisplayIncome", L"$ %ls +%ls/min", moneyStr.str(), incomeStr.str()));
 				GadgetStaticTextSetText(moneyWin, buffer);
-				lastMoney = currentMoney;
-				lastIncome = cashPerMin;
+				m_displayedMoney = currentMoney;
+				m_displayedIncome = cashPerMin;
 			}
 		}
 		moneyWin->winHide(FALSE);
@@ -2412,6 +2410,9 @@ void InGameUI::reset()
 	setSuperweaponDisplayEnabledByScript(true);
 
 	clearFloatingText();
+	m_displayedMoney = ~0u;
+	m_displayedIncome = ~0u;
+	m_floatingTextFrame = ~0u;
 	clearWorldAnimations();
 	resetIdleWorker();
 	// clear hint lists
@@ -5721,13 +5722,12 @@ void InGameUI::updateFloatingText()
 	UnsignedInt currLogicFrame = TheGameLogic->getFrame();			// the current logic frame
 	UnsignedByte r, g, b, a;	// we'll need to break apart our color so we can modify the alpha
 	Int amount;								// The amount we'll change the alpha
-	static UnsignedInt lastLogicFrameUpdate = currLogicFrame;		// We need to make sure our current frame is different then our last frame we updated.
 
 	// only update the position if we're incrementing frames
-	if(lastLogicFrameUpdate == currLogicFrame)
+	if(m_floatingTextFrame == currLogicFrame)
 		return;
 
-	lastLogicFrameUpdate = currLogicFrame;
+	m_floatingTextFrame = currLogicFrame;
 
 	// Loop through our floating text list
 	for(FloatingTextListIt it = m_floatingTextList.begin(); it != m_floatingTextList.end();)

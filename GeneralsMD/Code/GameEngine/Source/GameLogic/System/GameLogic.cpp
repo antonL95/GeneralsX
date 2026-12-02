@@ -509,6 +509,7 @@ void GameLogic::reset()
 	m_objectiveVisible.clear();
 	m_objectiveCompleted.clear();
 	CastleTemplates::reset();
+	CreateAHeroSystem::resetAllPlayers();
 	ExperienceLevelStore::reset();
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();

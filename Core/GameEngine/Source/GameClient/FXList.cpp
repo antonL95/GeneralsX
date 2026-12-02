@@ -2071,6 +2071,7 @@ FXListStore::~FXListStore()
 
 void FXListStore::reset()
 {
+	clearRetailFXDecals();
 	for (auto& entry : m_fxmap)
 		entry.second.resetCulling();
 }

@@ -1034,6 +1034,9 @@ protected:
 	ObjectIDList									m_idleWorkers[MAX_PLAYER_COUNT];
 	GameWindow *								m_idleWorkerWin;
 	Int													m_currentIdleWorkerDisplay;
+	UnsignedInt									m_displayedMoney = ~0u;
+	UnsignedInt									m_displayedIncome = ~0u;
+	UnsignedInt									m_floatingTextFrame = ~0u;
 
 	DrawableID									m_soloNexusSelectedDrawableID;
 	std::map<ObjectID, Drawable *>				m_plannedBuildGhosts;

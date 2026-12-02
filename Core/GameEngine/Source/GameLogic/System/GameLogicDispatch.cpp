@@ -140,44 +140,7 @@ UnsignedInt RetailTribute::amountLimit(const Player& sender, const Player& recip
 }
 
 
-#define MAX_PATH_SUBJECTS 64
-static Bool theBuildPlan = false;
-static ObjectID thePlanSubject[ MAX_PATH_SUBJECTS ];
-static int thePlanSubjectCount = 0;
 //static WindowLayout *background = nullptr;
-
-// ------------------------------------------------------------------------------------------------
-/** Issue the movement command to the object */
-// ------------------------------------------------------------------------------------------------
-static void doMoveTo( Object *obj, const Coord3D *pos )
-{
-	AIUpdateInterface *ai = obj->getAIUpdateInterface();
-	DEBUG_ASSERTCRASH(ai, ("Attempted doMoveTo() on an Object with no AI"));
-	if (ai)
-	{
-		if (theBuildPlan)
-		{
-			int i;
-
-			// if this object isn't in the buildPlan set, add it
-			for( i=0; i<thePlanSubjectCount; i++ )
-				if (thePlanSubject[i] == obj->getID())
-					break;
-
-			if (i == thePlanSubjectCount && thePlanSubjectCount < MAX_PATH_SUBJECTS)
-				thePlanSubject[ thePlanSubjectCount++ ] = obj->getID();
-
-			ai->queueWaypoint( pos );
-		}
-		else
-		{
-			ai->clearWaypointQueue();
-			obj->leaveGroup();
-			obj->releaseWeaponLock(LOCKED_TEMPORARILY);	// release any temporary locks.
-			ai->aiMoveToPosition( pos, CMD_FROM_PLAYER );
-		}
-	}
-}
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -1339,13 +1302,6 @@ bool GameLogic::onClearGameData(GameMessage *msg, AIGroupPtr &currentlySelectedG
 bool GameLogic::onBeginPathBuild(MAYBE_UNUSED GameMessage *msg)
 {
 	DEBUG_LOG(("META: begin path build"));
-	DEBUG_ASSERTCRASH(!theBuildPlan, ("mismatched theBuildPlan"));
-
-	if (theBuildPlan == false)
-	{
-		theBuildPlan = true;
-		thePlanSubjectCount = 0;
-	}
 
 	return true;
 }
@@ -1353,19 +1309,6 @@ bool GameLogic::onBeginPathBuild(MAYBE_UNUSED GameMessage *msg)
 bool GameLogic::onEndPathBuild(MAYBE_UNUSED GameMessage *msg)
 {
 	DEBUG_LOG(("META: end path build"));
-	DEBUG_ASSERTCRASH(theBuildPlan, ("mismatched theBuildPlan"));
-
-	// tell everyone who participated in the plan to move
-	for( int i=0; i<thePlanSubjectCount; i++ )
-	{
-		Object *subject = TheGameLogic->findObjectByID(thePlanSubject[i]);
-		AIUpdateInterface *ai = subject ? subject->getAIUpdateInterface() : nullptr;
-		if (ai)
-			ai->executeWaypointQueue();
-	}
-
-	theBuildPlan = false;
-	thePlanSubjectCount = 0;
 
 	return true;
 }

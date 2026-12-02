@@ -3,6 +3,7 @@
 #include "Common/AsciiString.h"
 #include "Common/GameCommon.h"
 #include "Common/GameType.h"
+#include "GameClient/Color.h"
 
 #include <deque>
 #include <map>
@@ -35,7 +36,13 @@ struct FormationPreviewStamp
 };
 std::vector<FormationPreviewStamp> collectFormationPreviewStamps(const Coord3D& anchor, Real angle,
 	Real dragLength, Int templateIndex);
-void drawFormationPreview(std::deque<WorldGroundDecal>& decals);
+struct FormationRelease
+{
+	std::vector<FormationPreviewStamp> stamps;
+	Color tint = 0xFFFFFFFF;
+	UnsignedInt frame = 0;
+};
+void drawFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release);
 void drawTerrainClaims(View& view, const Player& player, const Object* site = nullptr, Real siteRadius = 0.0f);
 void drawOrder(View& view, const Coord3D& position, Bool attack, UnsignedInt age);
 Bool getOrderPosition(const GameMessage& message, Coord3D& position);

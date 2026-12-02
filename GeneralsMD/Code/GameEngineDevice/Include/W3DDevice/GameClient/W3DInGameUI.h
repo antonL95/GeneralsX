@@ -40,6 +40,7 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "GameClient/InGameUI.h"
+#include "GameClient/RetailWorldUI.h"
 #include "GameClient/View.h"
 #include "W3DDevice/GameClient/W3DView.h"
 #include "WW3D2/render2d.h"
@@ -94,6 +95,7 @@ protected:
 	WorldGroundDecal m_placementDecal;
 	std::map<DrawableID, WorldGroundDecal> m_selectionDecals;
 	std::deque<WorldGroundDecal> m_formationPreviewDecals;
+	RetailWorldUI::FormationRelease m_formationRelease;
 	RenderObjClass *m_retailAttackModel = nullptr;
 	Bool m_retailAttackModelChecked = FALSE;
 

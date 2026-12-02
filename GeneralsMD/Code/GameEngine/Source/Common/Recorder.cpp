@@ -458,7 +458,6 @@ void RecorderClass::stopPlayback() {
 void RecorderClass::updateRecord()
 {
 	Bool needFlush = FALSE;
-	static Int lastFrame = -1;
 	GameMessage *msg = TheCommandList->getFirstMessage();
 	while (msg != nullptr) {
 		if (msg->getType() == GameMessage::MSG_NEW_GAME &&
@@ -468,7 +467,6 @@ void RecorderClass::updateRecord()
 		{
 			m_originalGameMode = (GameMode)msg->getArgument(0)->integer;
 			DEBUG_LOG(("RecorderClass::updateRecord() - original game is mode %d", m_originalGameMode));
-			lastFrame = 0;
 			GameDifficulty diff = DIFFICULTY_NORMAL;
 			if (msg->getArgumentCount() >= 2)
 				diff = (GameDifficulty)msg->getArgument(1)->integer;
@@ -482,7 +480,6 @@ void RecorderClass::updateRecord()
 			startRecording(diff, m_originalGameMode, rankPoints, maxFPS);
 		} else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
 			if (m_file != nullptr) {
-				lastFrame = -1;
 				writeToFile(msg);
 				stopRecording();
 				needFlush = FALSE;
