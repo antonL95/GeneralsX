@@ -375,6 +375,7 @@ Int parseNoAudio(char *args[], int)
 	TheWritableGlobalData->m_audioOn = false;
 	TheWritableGlobalData->m_speechOn = false;
 	TheWritableGlobalData->m_soundsOn = false;
+	TheWritableGlobalData->m_sounds3DOn = false;
 	TheWritableGlobalData->m_musicOn = false;
 
 	return 1;
@@ -1304,11 +1305,12 @@ static CommandLineParam paramsForEngineInit[] =
 	// TheSuperHackers @feature xezon 03/08/2025 Force full viewport for 'Control Bar Pro' Addons like GenTool did it.
 	{ "-forcefullviewport", parseFullViewport },
 
-#if defined(RTS_DEBUG)
 	{ "-noaudio", parseNoAudio },
-	{ "-map", parseMapName },
 	{ "-nomusic", parseNoMusic },
 	{ "-novideo", parseNoVideo },
+
+#if defined(RTS_DEBUG)
+	{ "-map", parseMapName },
 	{ "-noLogOrCrash", parseNoLogOrCrash },
 	{ "-FPUPreserve", parseFPUPreserve },
 	{ "-benchmark", parseBenchmark },
