@@ -54,6 +54,7 @@ class Locomotor;
 class Anim2D;
 class Shadow;
 class ModuleInfo;
+struct ModelBoneSource;
 class Anim2DTemplate;
 class Image;
 class DynamicAudioEventInfo;
@@ -492,27 +493,12 @@ public:
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
 	Bool clientOnly_getFirstRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform);
 
-	/**
-		Find the bone(s) with the given name and return their positions and/or transforms in the given arrays.
-		We look for a bone named "boneNamePrefixQQ", where QQ is 01, 02, 03, etc, starting at the
-		value of "startIndex". Want to look for just a specific boneName with no numeric suffix?
-		just pass zero (0) for startIndex. (no, we never look for "boneNamePrefix00".)
-		We copy up to 'maxBones' into the array(s), and return the total count found.
-
-		NOTE: this returns the positions and transform for the "ideal" model... that is,
-		at its default rotation and scale, located at (0,0,0). You'll have to concatenate
-		an Object's position and transform onto these in order to move 'em into "world space"!
-
-		NOTE: this isn't very fast. Please call it sparingly and cache the result.
-	*/
-	Int getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const;
+	ModelBoneSource getModelBoneSource() const;
 	Int getCurrentClientBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const;
 
 	// this is a special-purpose call for W3DModelDraw. (srj)
 	Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const;
 	Bool getSwirlTangent(const Coord3D& worldPos, Coord3D& tangent);
-
-	Bool getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos = nullptr) const;
 
 	/**
 		This call says, "I want the current animation (if any) to take n frames to complete a single cycle".

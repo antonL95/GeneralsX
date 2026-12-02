@@ -168,23 +168,8 @@ public:
 	// (gth) C&C3 adding these accessors to render object properties
 	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const = 0;
 	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const = 0;
-	/**
-		Find the bone(s) with the given name and return their positions and/or transforms in the given arrays.
-		We look for a bone named "boneNamePrefixQQ", where QQ is 01, 02, 03, etc, starting at the
-		value of "startIndex". Want to look for just a specific boneName with no numeric suffix?
-		just pass zero (0) for startIndex. (no, we never look for "boneNamePrefix00".)
-		We copy up to 'maxBones' into the array(s), and return the total count found.
-
-		NOTE: this returns the positions and transform for the "ideal" model... that is,
-		at its default rotation and scale, located at (0,0,0). You'll have to concatenate
-		an Object's position and transform onto these in order to move 'em into "world space"!
-
-		NOTE: this isn't very fast. Please call it sparingly and cache the result.
-	*/
-	virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const = 0;
 	virtual Int getCurrentBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const = 0;
 	virtual Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const = 0;
-	virtual Bool getProjectileLaunchOffset(const ModelConditionFlags& condition, WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const = 0;
 	virtual void updateProjectileClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ) = 0; ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
 	virtual void updateDrawModuleSupplyStatus( Int maxSupply, Int currentSupply ) = 0; ///< This will do visual feedback on Supplies carried
 	virtual void notifyDrawModuleDependencyCleared() = 0; ///< if you were waiting for something before you drew, it's ready now

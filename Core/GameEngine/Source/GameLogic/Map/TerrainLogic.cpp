@@ -3188,8 +3188,7 @@ Object* TerrainLogic::materializeFlammableMapTree(const Coord3D& origin, Real ra
 
 	materialized->setPosition(&chosen.position);
 	materialized->setOrientation(chosen.angle);
-	if (materialized->getDrawable())
-		materialized->getDrawable()->setInstanceScale(chosen.scale);
+	materialized->setModelScale(chosen.scale);
 	if (TheTerrainVisual)
 		TheTerrainVisual->removeMapTree(chosen.position);
 	m_mapTrees.erase(m_mapTrees.begin() + static_cast<std::ptrdiff_t>(bestIndex));

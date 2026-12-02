@@ -50,6 +50,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
+#include "Common/ModelBones.h"
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -310,6 +311,8 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_partitionData(nullptr),
 	m_radarData(nullptr),
 	m_drawable(nullptr),
+	m_modelTemplate(nullptr),
+	m_modelScale(1.0f),
 	m_next(nullptr),
 	m_prev(nullptr),
 	m_team(nullptr),
@@ -3618,6 +3621,8 @@ VeterancyLevel Object::getVeterancyLevel() const
 void Object::friend_bindToDrawable( Drawable *draw )
 {
 	m_drawable = draw;
+	m_modelTemplate = draw ? draw->getTemplate() : nullptr;
+	m_modelScale = m_modelTemplate ? m_modelTemplate->getAssetScale() : 1.0f;
 	if (m_drawable)
 	{
 		ModelConditionFlags set;
@@ -5717,6 +5722,8 @@ void Object::loadPostProcess()
 	if (RetailFileLayers::enabled() &&
 		(m_smcUntil != NEVER || m_invulnerableUntil != NEVER || !m_timedModelConditions.empty()))
 		scheduleSMCHelper();
+	if (m_drawable)
+		m_modelScale = m_drawable->getInstanceScale();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -7699,11 +7706,35 @@ Int Object::getNumConsecutiveShotsFiredAtTarget( const Object *victim ) const
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void Object::setModelScale(Real scale)
+{
+	if (!m_drawable)
+		return;
+	m_modelScale = scale;
+	m_drawable->setInstanceScale(scale);
+}
+
+Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const
+{
+	if (!m_modelTemplate)
+		return 0;
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_drawable->getModelConditionFlags(), getTransformMatrix() };
+	return source.getPristineBonePositions(boneNamePrefix, startIndex, positions, transforms, maxBones);
+}
+
+Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const
+{
+	if (!m_modelTemplate)
+		return FALSE;
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_drawable->getModelConditionFlags(), getTransformMatrix() };
+	return source.getProjectileLaunchOffset(wslot, specificBarrelToUse, launchPos, tur, turretRotPos, turretPitchPos);
+}
+
 Bool Object::getSingleLogicalBonePosition(const char* boneName, Coord3D* position, Matrix3D* transform) const
 {
-	if (m_drawable && m_drawable->getPristineBonePositions( boneName, 0, position, transform, 1 ) == 1 )
+	if (getPristineBonePositions( boneName, 0, position, transform, 1 ) == 1 )
 	{
-		m_drawable->convertBonePosToWorldPos( position, transform, position, transform );
+		convertBonePosToWorldPos( position, transform, position, transform );
 		return true;
 	}
 	else
@@ -7726,9 +7757,9 @@ Bool Object::getSingleLogicalBonePositionOnTurret( WhichTurretType whichTurret, 
 		return FALSE;
 
 	// We need to find the TurretBone's pristine position.
-	getDrawable()->getProjectileLaunchOffset( PRIMARY_WEAPON, 1, nullptr, whichTurret, &turretPosition, nullptr );
+	getProjectileLaunchOffset( PRIMARY_WEAPON, 1, nullptr, whichTurret, &turretPosition, nullptr );
 	// And the required bone's pristine position
-	if( getDrawable()->getPristineBonePositions(boneName, 0, &bonePosition, nullptr, 1) != 1 )
+	if( getPristineBonePositions(boneName, 0, &bonePosition, nullptr, 1) != 1 )
 		return FALSE;
 	//Then we mojo the Logic position of the required bone like Missile firing does.  Using the logic twist of the turret
 	Real turretRotation;
@@ -7777,12 +7808,12 @@ Int Object::getMultiLogicalBonePosition(const char* boneNamePrefix, Int maxBones
 																				Bool convertToWorld ) const
 {
 	Int count;
-	if (m_drawable && (count = m_drawable->getPristineBonePositions( boneNamePrefix, 1, positions, transforms, maxBones )) > 0 )
+	if ((count = getPristineBonePositions( boneNamePrefix, 1, positions, transforms, maxBones )) > 0 )
 	{
 		if( convertToWorld )
 		{
 			for (Int i = 0; i < count; ++i)
-				m_drawable->convertBonePosToWorldPos( positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr, positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr );
+				convertBonePosToWorldPos( positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr, positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr );
 		}
 		return count;
 	}

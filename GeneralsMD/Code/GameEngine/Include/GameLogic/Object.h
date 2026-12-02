@@ -189,6 +189,9 @@ public:
 	ObjectID getID() const { return m_id; }												///< this object's unique ID
 	void friend_bindToDrawable( Drawable *draw );									///< set drawable association. for use ONLY by GameLogic!
 	Drawable* getDrawable() const { return m_drawable; }					///< drawable (if any) bound to obj
+	void setModelScale(Real scale);
+	Int getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const;
+	Bool getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const;
 
 	ObjectID getProducerID() const { return m_producerID; }
 	void setProducer(const Object* obj);
@@ -760,6 +763,8 @@ private:
 	ObjectID			m_producerID;								///< object that produced us, if any
 	ObjectID			m_builderID;								///< object that is building or has built us (dozers or workers are builders)
 	Drawable*			m_drawable;									///< drawable (if any) for this object
+	const ThingTemplate* m_modelTemplate;
+	Real m_modelScale;
 	AsciiString		m_name;										///< internal name
 
 	Object *			m_next;

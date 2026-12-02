@@ -261,8 +261,7 @@ void GrabPassengerSpecialPower::applyPowerEffect(const Coord3D*)
 		{
 			target->setPosition(&position);
 			target->setOrientation(angle);
-			if (target->getDrawable())
-				target->getDrawable()->setInstanceScale(scale);
+			target->setModelScale(scale);
 			if (canGrab(target))
 				TheTerrainLogic->removeMapTreeAt(position);
 			else

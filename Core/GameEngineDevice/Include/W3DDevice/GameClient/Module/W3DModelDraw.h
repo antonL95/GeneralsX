@@ -34,6 +34,7 @@
 #include <unordered_set>
 #include "Common/ModelState.h"
 #include "Common/DrawModule.h"
+#include "Common/ModelBones.h"
 #ifdef BRUTAL_TIMING_HACK // hack for collecting model timing info.  jba.
 class RenderObjClass {
 public:
@@ -311,12 +312,12 @@ struct ModelConditionInfo
 	void requirePublicBone(const AsciiString& boneName, Real scale) const;
 	Bool matchesMode(Bool night, Bool snowy) const;
 
-	void validateStuff(RenderObjClass* robj, Real scale, const std::vector<AsciiString>& extraPublicBones) const;
+	void validateStuff(Real scale, const std::vector<AsciiString>& extraPublicBones) const;
 
 private:
 	void validateWeaponBarrelInfo() const;
 	void validateTurretInfo() const;
-	void validateCachedBones(RenderObjClass* robj, Real scale) const;
+	void validateCachedBones(Real scale) const;
 };
 typedef std::vector<ModelConditionInfo> ModelConditionVector;
 
@@ -353,7 +354,7 @@ struct ScriptedStateResult
 	std::vector<ScriptSubObjectAction> subObjects;
 };
 
-class W3DModelDrawModuleData : public ModuleData
+class W3DModelDrawModuleData : public ModuleData, public ModelBoneData
 {
 public:
 
@@ -396,11 +397,14 @@ public:
 	void preloadAssets( TimeOfDay timeOfDay, Real scale ) const;
 	virtual void preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const;
 #ifdef CACHE_ATTACH_BONE
-	const Vector3* getAttachToDrawableBoneOffset(const Drawable* draw) const;
+	const Vector3* getAttachToDrawableBoneOffset(const ModelBoneSource& source) const;
 #endif
 
 	// ugh, hack
 	virtual const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const override { return this; }
+	virtual const ModelBoneData* getModelBoneData() const override { return this; }
+	virtual Int getPristineBonePositions(const ModelBoneSource& source, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;
+	virtual Bool getProjectileLaunchOffset(const ModelBoneSource& source, WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const override;
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
 	virtual Bool isGlowEnabled() const { return FALSE; }
 	virtual Bool isGlowEmissive() const { return FALSE; }
@@ -468,10 +472,8 @@ public:
 	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
 	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const override;
 	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const override;
-	virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;
 	virtual Int getCurrentBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;
 	virtual Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const override;
-	virtual Bool getProjectileLaunchOffset(const ModelConditionFlags& condition, WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos = nullptr) const override;
 	virtual void updateProjectileClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ) override; ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
 	virtual void updateDrawModuleSupplyStatus( Int maxSupply, Int currentSupply ) override; ///< This will do visual feedback on Supplies carried
 	virtual void notifyDrawModuleDependencyCleared() override {}///< if you were waiting for something before you drew, it's ready now

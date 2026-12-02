@@ -162,7 +162,7 @@ void SpawnPointProductionExitUpdate::initializeBonePositions()
 	const SpawnPointProductionExitUpdateModuleData* md = getSpawnPointProductionExitUpdateModuleData();
 	const Bool retail = RetailFileLayers::enabled();
 	const Int capacity = retail ? MAX_SPAWN_POINTS : STOCK_SPAWN_POINTS;
-	m_spawnPointCount = myDrawable->getPristineBonePositions(md->m_spawnPointBoneNameData.str(), 1, nullptr, boneTransforms, capacity);
+	m_spawnPointCount = me->getPristineBonePositions(md->m_spawnPointBoneNameData.str(), 1, nullptr, boneTransforms, capacity);
 
 	for( matrixIndex = 0; matrixIndex < m_spawnPointCount; matrixIndex++ )
 	{

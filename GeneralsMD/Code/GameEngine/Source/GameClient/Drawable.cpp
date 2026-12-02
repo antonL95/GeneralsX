@@ -54,6 +54,7 @@
 #include "GameClient/UiScale.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "Common/GlobalData.h"
+#include "Common/ModelBones.h"
 #include "Common/ModuleFactory.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
@@ -712,18 +713,6 @@ Bool Drawable::clientOnly_getFirstRenderObjInfo(Coord3D* pos, Real* boundingSphe
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool Drawable::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const
-{
-	for (const DrawModule** dm = getDrawModules(); *dm; ++dm)
-	{
-		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
-		if (di && di->getProjectileLaunchOffset(m_conditionState, wslot, specificBarrelToUse, launchPos, tur, turretRotPos, turretPitchPos))
-			return true;
-	}
-	return false;
-}
-
-//-------------------------------------------------------------------------------------------------
 void Drawable::setAnimationLoopDuration(UnsignedInt numFrames)
 {
 	for (DrawModule** dm = getDrawModules(); *dm; ++dm)
@@ -834,32 +823,9 @@ Real Drawable::getAnimationScrubScalar() const // lorenzen
 #endif
 
 //-------------------------------------------------------------------------------------------------
-Int Drawable::getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const
+ModelBoneSource Drawable::getModelBoneSource() const
 {
-	Int count = 0;
-	for (const DrawModule** dm = getDrawModules(); *dm; ++dm)
-	{
-		if (maxBones <= 0)
-			break;
-
-		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
-		if (di)
-		{
-			Int subcount =
-				di->getPristineBonePositionsForConditionState(m_conditionState, boneNamePrefix, startIndex, positions, transforms, maxBones);
-
-			if (subcount > 0)
-			{
-				count += subcount;
-				if (positions)
-					positions += subcount;
-				if (transforms)
-					transforms += subcount;
-				maxBones -= subcount;
-			}
-		}
-	}
-	return count;
+	return { getTemplate(), getScale(), m_conditionState, m_object ? m_object->getTransformMatrix() : nullptr };
 }
 
 //-------------------------------------------------------------------------------------------------

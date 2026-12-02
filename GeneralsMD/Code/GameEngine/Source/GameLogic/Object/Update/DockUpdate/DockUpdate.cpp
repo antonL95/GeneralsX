@@ -504,9 +504,9 @@ void DockUpdate::loadDockPositions()
 		if( !obj->isKindOf( KINDOF_IGNORE_DOCKING_BONES ) )
 		{
 
-			myDrawable->getPristineBonePositions( "DockStart", 0, &m_enterPosition, nullptr, 1);
-			myDrawable->getPristineBonePositions( "DockAction", 0, &m_dockPosition, nullptr, 1);
-			myDrawable->getPristineBonePositions( "DockEnd", 0, &m_exitPosition, nullptr, 1);
+			obj->getPristineBonePositions( "DockStart", 0, &m_enterPosition, nullptr, 1);
+			obj->getPristineBonePositions( "DockAction", 0, &m_dockPosition, nullptr, 1);
+			obj->getPristineBonePositions( "DockEnd", 0, &m_exitPosition, nullptr, 1);
 			if( m_numberApproachPositions != DYNAMIC_APPROACH_VECTOR_FLAG )
 			{
 				// Dynamic means no bones
@@ -517,7 +517,7 @@ void DockUpdate::loadDockPositions()
 				// TheSuperHackers @fix helmutbuhler 19/04/2025 Zero initialize array to prevent uninitialized memory reads.
 				// Important: the entire target vector is used for serialization and crc and must not contain random data.
 				Coord3D approachBones[DEFAULT_APPROACH_VECTOR_SIZE] = {0};
-				m_numberApproachPositionBones = myDrawable->getPristineBonePositions( "DockWaiting", 1, approachBones, nullptr, m_numberApproachPositions);
+				m_numberApproachPositionBones = obj->getPristineBonePositions( "DockWaiting", 1, approachBones, nullptr, m_numberApproachPositions);
 				if( m_numberApproachPositions == m_approachPositions.size() )//safeguard: will always be true
 				{
 					for( Int copyIndex = 0; copyIndex < m_numberApproachPositions; ++copyIndex )

@@ -499,7 +499,7 @@ void ModelConditionInfo::requirePublicBone(const AsciiString& boneName, Real sca
 	if (findPristineBone(NAMEKEY(name), nullptr))
 		return;
 	m_validStuff &= ~PRISTINE_BONES_VALID;
-	validateCachedBones(nullptr, scale);
+	validateCachedBones(scale);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -664,7 +664,7 @@ static Bool doSingleBoneName(RenderObjClass* robj, const AsciiString& boneName, 
 }
 
 //-------------------------------------------------------------------------------------------------
-void ModelConditionInfo::validateStuff(RenderObjClass* robj, Real scale, const std::vector<AsciiString>& extraPublicBones) const
+void ModelConditionInfo::validateStuff(Real scale, const std::vector<AsciiString>& extraPublicBones) const
 {
 // srj sez: hm, this doesn't make sense; I think we really do need to validate transition states.
 //	if (m_transition != NO_TRANSITION)
@@ -679,13 +679,13 @@ void ModelConditionInfo::validateStuff(RenderObjClass* robj, Real scale, const s
 		}
 		m_validStuff |= PUBLIC_BONES_VALID;
 	}
-	validateCachedBones(robj, scale);
+	validateCachedBones(scale);
 	validateTurretInfo();
 	validateWeaponBarrelInfo();
 }
 
 //-------------------------------------------------------------------------------------------------
-void ModelConditionInfo::validateCachedBones(RenderObjClass* robj, Real scale) const
+void ModelConditionInfo::validateCachedBones(Real scale) const
 {
 	//DEBUG_ASSERTCRASH(isValidTimeToCalcLogicStuff(), ("calling validateCachedBones() from in GameClient!"));
 	if (m_validStuff & PRISTINE_BONES_VALID)
@@ -709,52 +709,15 @@ void ModelConditionInfo::validateCachedBones(RenderObjClass* robj, Real scale) c
 	// go ahead and set this here, in case we return early.
 	m_validStuff |= PRISTINE_BONES_VALID;
 
-	Bool tossRobj = false;
-	if (robj == nullptr)
-	{
-		if (m_modelName.isEmpty())
-		{
-			//BONEPOS_LOG(("Bailing: model name is empty"));
-			return;
-		}
+	if (m_modelName.isEmpty())
+		return;
 
-		robj = W3DDisplay::m_assetManager->Create_Render_Obj(m_modelName.str(), scale, 0);
-		DEBUG_ASSERTCRASH(robj, ("*** ASSET ERROR: Model %s not found!",m_modelName.str()));
-		if (!robj)
-		{
-			//BONEPOS_LOG(("Bailing: could not load render object"));
-			return;
-		}
-		tossRobj = true;
-	}
+	RenderObjClass* robj = W3DDisplay::m_assetManager->Create_Render_Obj(m_modelName.str(), scale, 0);
+	DEBUG_ASSERTCRASH(robj, ("*** ASSET ERROR: Model %s not found!",m_modelName.str()));
+	if (!robj)
+		return;
 
-	Matrix3D			originalTransform = robj->Get_Transform();	// save the transform
-	HLodClass*		hlod = nullptr;
-	HAnimClass*		curAnim = nullptr;
-	int						numFrames = 0;
-	float					frame = 0.0f;
-	int						mode = 0;
-	float					mult = 1.0f;
-
-	if (robj->Class_ID() == RenderObjClass::CLASSID_HLOD)
-	{
-		hlod = (HLodClass*)robj;
-		curAnim = hlod->Peek_Animation_And_Info(frame, numFrames, mode, mult);
-	}
-
-	// if we have any animations in this state, always choose the first, since the animations
-	// vary on a per-client basis.
-	HAnimClass* animToUse;
-	if (!m_animations.empty())
-	{
-		animToUse = m_animations.front().getAnimHandle();	// return an AddRef'ed handle
-	}
-	else
-	{
-		animToUse = curAnim;	// Peek_Animation_And_Info does not addref, so we must do so here
-		if (animToUse)
-			animToUse->Add_Ref();
-	}
+	HAnimClass* animToUse = m_animations.empty() ? nullptr : m_animations.front().getAnimHandle();
 	if (animToUse != nullptr)
 	{
 		const Int lastFrame = animToUse->Get_Num_Frames() - 1;
@@ -797,17 +760,7 @@ void ModelConditionInfo::validateCachedBones(RenderObjClass* robj, Real scale) c
 		//}
 	}
 
-	robj->Set_Transform(originalTransform);			// restore previous transform
-	if (curAnim != nullptr)
-	{
-		robj->Set_Animation(curAnim, frame, mode);
-		hlod->Set_Animation_Frame_Rate_Multiplier(mult);
-	}
-
-	if (tossRobj)
-	{
-		REF_PTR_RELEASE(robj);
-	}
+	REF_PTR_RELEASE(robj);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1185,7 +1138,7 @@ void W3DModelDrawModuleData::validateStuffForTimeAndWeather(const Drawable* draw
 		if (!c_it->matchesMode(false, false) && !c_it->matchesMode(night, snowy))
 			continue;
 
-		c_it->validateStuff(nullptr, draw->getScale(), m_extraPublicBones);
+		c_it->validateStuff(draw->getScale(), m_extraPublicBones);
 	}
 
 	for (TransitionMap::iterator t_it = m_transitionMap.begin(); t_it != m_transitionMap.end(); ++t_it)
@@ -1214,7 +1167,7 @@ void W3DModelDrawModuleData::validateStuffForTimeAndWeather(const Drawable* draw
 			//it->addPublicBone(m_extraPublicBones);
 
 		// srj sez: hm, this doesn't make sense; I think we really do need to validate transition states.
-			t_it->second.validateStuff(nullptr, draw->getScale(), m_extraPublicBones);
+			t_it->second.validateStuff(draw->getScale(), m_extraPublicBones);
 		}
 	}
 }
@@ -1260,7 +1213,7 @@ AsciiString W3DModelDrawModuleData::getBestModelNameForWB(const ModelConditionFl
 
 #ifdef CACHE_ATTACH_BONE
 //-------------------------------------------------------------------------------------------------
-const Vector3* W3DModelDrawModuleData::getAttachToDrawableBoneOffset(const Drawable* draw) const
+const Vector3* W3DModelDrawModuleData::getAttachToDrawableBoneOffset(const ModelBoneSource& source) const
 {
 	if (m_attachToDrawableBone.isEmpty())
 	{
@@ -1272,7 +1225,7 @@ const Vector3* W3DModelDrawModuleData::getAttachToDrawableBoneOffset(const Drawa
 		{
 		// must use pristine bone here since the result is used by logic
 			Matrix3D boneMtx;
-			if (draw->getPristineBonePositions(m_attachToDrawableBone.str(), 0, nullptr, &boneMtx, 1) == 1)
+			if (source.getPristineBonePositions(m_attachToDrawableBone.str(), 0, nullptr, &boneMtx, 1) == 1)
 			{
 				m_attachToDrawableBoneOffset = boneMtx.Get_Translation();
 				m_attachToDrawableBoneOffsetValid = true;
@@ -2440,7 +2393,7 @@ void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 	const W3DModelDrawModuleData* d = getW3DModelDrawModuleData();
 
 #ifdef CACHE_ATTACH_BONE
-	const Vector3* offset = d->getAttachToDrawableBoneOffset(getDrawable());
+	const Vector3* offset = d->getAttachToDrawableBoneOffset(getDrawable()->getModelBoneSource());
 	if (offset)
 	{
 		Vector3 tmp = mtx.Rotate_Vector(*offset);
@@ -4274,7 +4227,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 		//BONEPOS_LOG(("validateStuff() from within W3DModelDraw::setModelState()"));
 		//BONEPOS_DUMPREAL(draw->getScale());
 
-		newState->validateStuff(m_renderObject, draw->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
+		newState->validateStuff(draw->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
 		if (previousModel)
 		{
 			if (m_renderObject && m_renderObject->Class_ID() == RenderObjClass::CLASSID_HLOD &&
@@ -4416,7 +4369,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 		//BONEPOS_LOG(("validateStuff() from within W3DModelDraw::setModelState()"));
 		//BONEPOS_DUMPREAL(getDrawable()->getScale());
 
-		newState->validateStuff(m_renderObject, getDrawable()->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
+		newState->validateStuff(getDrawable()->getScale(), getW3DModelDrawModuleData()->m_extraPublicBones);
 		rebuildWeaponRecoilInfo(newState);
 
 		// ensure that any muzzle flashes from the *previous* state, are hidden...
@@ -4512,8 +4465,8 @@ Bool W3DModelDraw::clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSpher
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool W3DModelDraw::getProjectileLaunchOffset(
-	const ModelConditionFlags& condition,
+Bool W3DModelDrawModuleData::getProjectileLaunchOffset(
+	const ModelBoneSource& source,
 	WeaponSlotType wslot,
 	Int specificBarrelToUse,
 	Matrix3D* launchPos,
@@ -4522,64 +4475,20 @@ Bool W3DModelDraw::getProjectileLaunchOffset(
 	Coord3D* turretPitchPos
 ) const
 {
-	/*
-		Note, this recalcs the state every time, rather than using m_curState,
-		because m_curState could be a transition state, and we really need
-		to get the pristine bone(s) for the state that logic believes to be current,
-		not the one the client might currently be using...
-	*/
-	const ModelConditionInfo* stateToUse = findBestInfo(condition);
+	const ModelConditionInfo* stateToUse = findBestInfo(source.conditions);
 	if (!stateToUse)
 	{
 		CRCDEBUG_LOG(("can't find best info"));
-		//BONEPOS_LOG(("can't find best info"));
 		return false;
 	}
 #if defined(RTS_DEBUG)
-	CRCDEBUG_LOG(("W3DModelDraw::getProjectileLaunchOffset() for %s",
-		stateToUse->getDescription().str()));
+	CRCDEBUG_LOG(("getProjectileLaunchOffset() for %s", stateToUse->getDescription().str()));
 #endif
 
-#ifdef INTENSE_DEBUG
-	AsciiString flags;
-	for (Int i=0; i<condition.size(); ++i)
-	{
-		if (condition.test(i))
-		{
-			if (flags.isNotEmpty())
-				flags.concat(',');
-			flags.concat(condition.getNameFromSingleBit(i));
-		}
-	}
-#endif // INTENSE_DEBUG
+	stateToUse->validateStuff(source.scale, m_extraPublicBones);
 
-	const W3DModelDrawModuleData* d = getW3DModelDrawModuleData();
-	//CRCDEBUG_LOG(("validateStuffs() from within W3DModelDraw::getProjectileLaunchOffset()"));
-	//DUMPREAL(getDrawable()->getScale());
-	//BONEPOS_LOG(("validateStuffs() from within W3DModelDraw::getProjectileLaunchOffset()"));
-	//BONEPOS_DUMPREAL(getDrawable()->getScale());
-	stateToUse->validateStuff(nullptr, getDrawable()->getScale(), d->m_extraPublicBones);
-
-	DEBUG_ASSERTCRASH(stateToUse->m_transitionSig == NO_TRANSITION,
-		("It is never legal to getProjectileLaunchOffset from a Transition state (they vary on a per-client basis)... however, we can fix this (see srj)\n"));
-
+	DEBUG_ASSERTCRASH(stateToUse->m_transitionSig == NO_TRANSITION, ("getProjectileLaunchOffset called with a transition state"));
 	DEBUG_ASSERTCRASH(specificBarrelToUse >= 0, ("specificBarrelToUse should now always be explicit"));
-
-#ifdef CACHE_ATTACH_BONE
-#else
-	Coord3D techOffset;
-	techOffset.zero();
-	// must use pristine bone here since the result is used by logic
-	Matrix3D pivot;
-	if (d->m_attachToDrawableBone.isNotEmpty() &&
-			getDrawable()->getPristineBonePositions( d->m_attachToDrawableBone.str(), 0, nullptr, &pivot, 1 ) == 1)
-	{
-		pivot.Pre_Rotate_Z(getDrawable()->getOrientation());
-		techOffset.x = pivot.Get_X_Translation();
-		techOffset.y = pivot.Get_Y_Translation();
-		techOffset.z = pivot.Get_Z_Translation();
-	}
-#endif
 
 	CRCDEBUG_LOG(("wslot = %d", wslot));
 	const ModelConditionInfo::WeaponBarrelInfoVec& wbvec = stateToUse->m_weaponBarrelInfoVec[wslot];
@@ -4605,11 +4514,6 @@ Bool W3DModelDraw::getProjectileLaunchOffset(
 				launchPos->Pre_Rotate_Z(stateToUse->m_turrets[tur].m_turretArtAngle);
 				launchPos->Pre_Rotate_Y(-stateToUse->m_turrets[tur].m_turretArtPitch);
 			}
-#ifdef CACHE_ATTACH_BONE
-#else
-			launchPos->Adjust_Translation( Vector3( techOffset.x, techOffset.y, techOffset.z ) );
-#endif
-
 			DUMPMATRIX3D(launchPos);
 		}
 	}
@@ -4622,7 +4526,7 @@ Bool W3DModelDraw::getProjectileLaunchOffset(
 	if (tur != TURRET_INVALID)
 	{
 #ifdef CACHE_ATTACH_BONE
-		const Vector3* offset = d->getAttachToDrawableBoneOffset(getDrawable());
+		const Vector3* offset = getAttachToDrawableBoneOffset(source);
 #endif
 		const ModelConditionInfo::TurretInfo& turInfo = stateToUse->m_turrets[tur];
 		if (turretRotPos)
@@ -4662,8 +4566,8 @@ Bool W3DModelDraw::getProjectileLaunchOffset(
 }
 
 //-------------------------------------------------------------------------------------------------
-Int W3DModelDraw::getPristineBonePositionsForConditionState(
-	const ModelConditionFlags& condition,
+Int W3DModelDrawModuleData::getPristineBonePositions(
+	const ModelBoneSource& source,
 	const char* boneNamePrefix,
 	Int startIndex,
 	Coord3D* positions,
@@ -4671,43 +4575,22 @@ Int W3DModelDraw::getPristineBonePositionsForConditionState(
 	Int maxBones
 ) const
 {
-	/*
-		Note, this recalcs the state every time, rather than using m_curState,
-		because m_curState could be a transition state, and we really need
-		to get the pristine bone(s) for the state that logic believes to be current,
-		not the one the client might currently be using...
-	*/
-	const ModelConditionInfo* stateToUse = findBestInfo(condition);
+	const ModelConditionInfo* stateToUse = findBestInfo(source.conditions);
 	if (!stateToUse)
 		return 0;
 
-//	if (isValidTimeToCalcLogicStuff())
-//	{
-//		CRCDEBUG_LOG(("W3DModelDraw::getPristineBonePositionsForConditionState() - state = '%s'",
-//			stateToUse->getDescription().str()));
-//		//CRCDEBUG_LOG(("renderObject == nullptr: %d", (stateToUse==m_curState)?(m_renderObject == nullptr):1));
-//	}
+	stateToUse->validateStuff(source.scale, m_extraPublicBones);
 
-	//BONEPOS_LOG(("validateStuff() from within W3DModelDraw::getPristineBonePositionsForConditionState()"));
-	//BONEPOS_DUMPREAL(getDrawable()->getScale());
-	// we must call this every time we set m_nextState, to ensure cached bones are happy
-	stateToUse->validateStuff(
-		// if the state is the current state, pass in the current render object
-		// so that we don't have to re-create it!
-		stateToUse == m_curState ? m_renderObject : nullptr,
-		getDrawable()->getScale(),
-		getW3DModelDrawModuleData()->m_extraPublicBones);
-
-	const ModuleInfo& drawModules = getDrawable()->getTemplate()->getDrawModuleInfo();
+	const ModuleInfo& drawModules = source.thingTemplate->getDrawModuleInfo();
 	for (Int module = 0; startIndex == 0 && module < drawModules.getCount(); ++module)
 	{
 		const ModuleData* data = drawModules.getNthData(module);
 		const W3DModelDrawModuleData* sibling = data ? data->getAsW3DModelDrawModuleData() : nullptr;
-		if (sibling && sibling != getW3DModelDrawModuleData() && sibling->m_attachToDrawableBone.compareNoCase(boneNamePrefix) == 0)
-			stateToUse->requirePublicBone(sibling->m_attachToDrawableBone, getDrawable()->getScale());
+		if (sibling && sibling != this && sibling->m_attachToDrawableBone.compareNoCase(boneNamePrefix) == 0)
+			stateToUse->requirePublicBone(sibling->m_attachToDrawableBone, source.scale);
 	}
 
-	const ModuleInfo& behaviors = getDrawable()->getTemplate()->getBehaviorModuleInfo();
+	const ModuleInfo& behaviors = source.thingTemplate->getBehaviorModuleInfo();
 	for (Int module = 0; module < behaviors.getCount(); ++module)
 	{
 		const auto* contain = dynamic_cast<const OpenContainModuleData*>(behaviors.getNthData(module));
@@ -4715,7 +4598,7 @@ Int W3DModelDraw::getPristineBonePositionsForConditionState(
 			continue;
 		for (const auto& passenger : contain->m_passengerBonePrefixes)
 			if (isPassengerSeatBone(passenger.bonePrefix, boneNamePrefix))
-				stateToUse->requirePublicBone(passenger.bonePrefix, getDrawable()->getScale());
+				stateToUse->requirePublicBone(passenger.bonePrefix, source.scale);
 	}
 
 	const int MAX_BONE_GET = 64;
@@ -4755,10 +4638,8 @@ Int W3DModelDraw::getPristineBonePositionsForConditionState(
 		}
 		else
 		{
-			//DEBUG_CRASH(("*** ASSET ERROR: Bone %s not found!",buffer));
-			const Object *obj = getDrawable()->getObject();
-			if (obj)
-				transforms[posCount] = *obj->getTransformMatrix();
+			if (source.missingBoneTransform)
+				transforms[posCount] = *source.missingBoneTransform;
 			else
 				transforms[posCount].Make_Identity();
 			break;
@@ -4770,10 +4651,9 @@ Int W3DModelDraw::getPristineBonePositionsForConditionState(
 	}
 
 #ifdef CACHE_ATTACH_BONE
-	const W3DModelDrawModuleData* moduleData = getW3DModelDrawModuleData();
-	if (posCount > 0 && moduleData->m_attachToDrawableBone.compareNoCase(boneNamePrefix) != 0)
+	if (posCount > 0 && m_attachToDrawableBone.compareNoCase(boneNamePrefix) != 0)
 	{
-		if (const Vector3* offset = moduleData->getAttachToDrawableBoneOffset(getDrawable()))
+		if (const Vector3* offset = getAttachToDrawableBoneOffset(source))
 		{
 			for (i = 0; i < posCount; ++i)
 				transforms[i].Set_Translation(transforms[i].Get_Translation() + *offset);

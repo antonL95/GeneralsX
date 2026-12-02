@@ -32,6 +32,7 @@ set(GAMEENGINE_SRC
     Include/Common/DisabledTypes.h
 #    Include/Common/DiscreteCircle.h
     Include/Common/DrawModule.h
+    Include/Common/ModelBones.h
 #    Include/Common/DynamicAudioEventInfo.h
     Include/Common/encrypt.h
     Include/Common/Energy.h
@@ -643,6 +644,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/System/XferSave.cpp
 #    Source/Common/TerrainTypes.cpp
     Source/Common/Thing/DrawModule.cpp
+    Source/Common/Thing/ModelBones.cpp
     Source/Common/Thing/Module.cpp
     Source/Common/Thing/ModuleFactory.cpp
     Source/Common/Thing/Thing.cpp

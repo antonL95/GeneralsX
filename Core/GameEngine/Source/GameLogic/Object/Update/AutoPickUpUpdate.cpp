@@ -195,8 +195,7 @@ void AutoPickUpUpdate::scan()
 			return;
 		materialized->setPosition(&treePosition);
 		materialized->setOrientation(treeAngle);
-		if (materialized->getDrawable())
-			materialized->getDrawable()->setInstanceScale(treeScale);
+		materialized->setModelScale(treeScale);
 		auto* treeGrab = GrabPassengerSpecialPower::findUsable(self, materialized);
 		if (treeGrab && treeGrab->requestGrab(materialized, 0))
 		{

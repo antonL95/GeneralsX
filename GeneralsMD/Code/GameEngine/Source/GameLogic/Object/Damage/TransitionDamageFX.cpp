@@ -255,12 +255,12 @@ void TransitionDamageFX::onDelete()
 /** Given an FXLoc info struct, return the effect position that we are supposed to use.
 	* The position is local to to the object */
 //-------------------------------------------------------------------------------------------------
-static Coord3D getLocalEffectPos( const FXLocInfo *locInfo, Drawable *draw )
+static Coord3D getLocalEffectPos( const FXLocInfo *locInfo, const Object *object )
 {
 
 	DEBUG_ASSERTCRASH( locInfo, ("getLocalEffectPos: locInfo is null") );
 
-	if( locInfo->locType == FX_DAMAGE_LOC_TYPE_BONE && draw )
+	if( locInfo->locType == FX_DAMAGE_LOC_TYPE_BONE )
 	{
 
 		if( locInfo->randomBone == FALSE )
@@ -268,7 +268,7 @@ static Coord3D getLocalEffectPos( const FXLocInfo *locInfo, Drawable *draw )
 			Coord3D pos;
 
 			// get the bone position
-			Int count = draw->getPristineBonePositions( locInfo->boneName.str(), 0, &pos, nullptr, 1 );
+			Int count = object->getPristineBonePositions( locInfo->boneName.str(), 0, &pos, nullptr, 1 );
 
 			// sanity, if bone not found revert back to location defined in struct (which is 0,0,0)
 			if( count == 0 )
@@ -285,7 +285,7 @@ static Coord3D getLocalEffectPos( const FXLocInfo *locInfo, Drawable *draw )
 
 			// get the bone positions
 			Int boneCount;
-			boneCount = draw->getPristineBonePositions( locInfo->boneName.str(), 1, positions, nullptr, MAX_BONES );
+			boneCount = object->getPristineBonePositions( locInfo->boneName.str(), 1, positions, nullptr, MAX_BONES );
 
 			// sanity, if bone not found revert back to location defined in struct (which is 0,0,0)
 			if( boneCount == 0 )
@@ -312,7 +312,6 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 {
 	Object *damageSource = nullptr;
 	Int i;
-	Drawable *draw = getObject()->getDrawable();
 	const TransitionDamageFXModuleData *modData = getTransitionDamageFXModuleData();
 
 	// get the source of the damage if present
@@ -356,7 +355,7 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 						getDamageTypeFlag( modData->m_damageFXTypes, lastDamageInfo->in.m_damageType ) )
 				{
 
-					pos = getLocalEffectPos( &modData->m_fxList[ newState ][ i ].locInfo, draw );
+					pos = getLocalEffectPos( &modData->m_fxList[ newState ][ i ].locInfo, getObject() );
 					getObject()->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
 					FXList::doFXPos( modData->m_fxList[ newState ][ i ].fx, &pos );
 
@@ -372,7 +371,7 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 						getDamageTypeFlag( modData->m_damageOCLTypes, lastDamageInfo->in.m_damageType ) )
 				{
 
-					pos = getLocalEffectPos( &modData->m_OCL[ newState ][ i ].locInfo, draw );
+					pos = getLocalEffectPos( &modData->m_OCL[ newState ][ i ].locInfo, getObject() );
 					getObject()->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
 					if (RetailFileLayers::enabled())
 					{
@@ -413,7 +412,7 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 					{
 
 						// get the what is the position we're going to played the effect at
-						pos = getLocalEffectPos( &modData->m_particleSystem[ newState ][ i ].locInfo, draw );
+						pos = getLocalEffectPos( &modData->m_particleSystem[ newState ][ i ].locInfo, getObject() );
 
 						//
 						// set position on system given any bone position provided, the bone position is

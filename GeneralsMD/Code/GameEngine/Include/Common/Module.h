@@ -45,6 +45,7 @@ class Object;
 class Player;
 class Thing;
 class W3DModelDrawModuleData;	// ugh, hack (srj)
+class ModelBoneData;
 class W3DTreeDrawModuleData; // ugh, hack (srj)
 class HordeLayout;
 struct FieldParse;
@@ -111,6 +112,7 @@ public:
 
 	// ugh, hack
 	virtual const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const { return nullptr; }
+	virtual const ModelBoneData* getModelBoneData() const { return nullptr; }
 	virtual Bool getWallRampMeshes(AsciiString&, AsciiString&, AsciiString&, AsciiString&) const { return FALSE; }
 	// ugh, hack
 	virtual const W3DTreeDrawModuleData* getAsW3DTreeDrawModuleData() const { return nullptr; }

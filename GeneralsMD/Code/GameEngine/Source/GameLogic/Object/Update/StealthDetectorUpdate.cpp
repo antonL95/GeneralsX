@@ -390,7 +390,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 		  Drawable *myDraw = self->getDrawable();
 		  Coord3D bonePosition = {-1.66f,5.5f,15};
 		  if (myDraw)
-			  myDraw->getPristineBonePositions( data->m_IRParticleSysBone.str(), 0, &bonePosition, nullptr, 1);
+			  self->getPristineBonePositions( data->m_IRParticleSysBone.str(), 0, &bonePosition, nullptr, 1);
 
 		  const ParticleSystemTemplate *pingTemplate;
 		  if ( foundSomeone )

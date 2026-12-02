@@ -244,7 +244,7 @@ void HelicopterSlowDeathBehavior::beginSlowDeath( const DamageInfo *damageInfo )
 				{
 					Coord3D pos;
 
-					if( draw->getPristineBonePositions( modData->m_attachParticleBone.str(), 0, &pos, nullptr, 1 ) )
+					if( getObject()->getPristineBonePositions( modData->m_attachParticleBone.str(), 0, &pos, nullptr, 1 ) )
 						pSys->setPosition( &pos );
 
 				}
@@ -384,8 +384,8 @@ UpdateSleepTime HelicopterSlowDeathBehavior::update()
 				if( draw )
 				{
 
-					draw->getPristineBonePositions( modData->m_bladeBone.str(), 0, &bladePos, nullptr, 1 );
-					draw->convertBonePosToWorldPos( &bladePos, nullptr, &bladePos, nullptr );
+					copter->getPristineBonePositions( modData->m_bladeBone.str(), 0, &bladePos, nullptr, 1 );
+					copter->convertBonePosToWorldPos( &bladePos, nullptr, &bladePos, nullptr );
 
 				}
 

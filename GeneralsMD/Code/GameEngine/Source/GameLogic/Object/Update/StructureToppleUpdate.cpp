@@ -490,7 +490,7 @@ void StructureToppleUpdate::doToppleDelayBurstFX()
 			if (sys != nullptr)
 			{
 				Coord3D pos;
-				if (drawable->getPristineBonePositions(it->boneName.str(), 0, &pos, nullptr, 1) == 1)
+				if (building->getPristineBonePositions(it->boneName.str(), 0, &pos, nullptr, 1) == 1)
 				{
 					// got the bone position...
 					sys->setPosition(&pos);
