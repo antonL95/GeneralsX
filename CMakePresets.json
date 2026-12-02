@@ -294,6 +294,21 @@
             "description": "macOS port with OpenAL audio backend (legacy)."
         },
         {
+            "name": "linux64-asan",
+            "displayName": "Linux 64-bit Address and Undefined Behaviour Sanitizers",
+            "inherits": "linux64-deploy",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "RTS_BUILD_OPTION_ASAN": "ON",
+                "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g",
+                "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g",
+                "CMAKE_CXX_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+                "CMAKE_C_FLAGS": "-fsanitize=undefined -fno-omit-frame-pointer",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined",
+                "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=undefined"
+            }
+        },
+        {
             "name": "linux64-miniaudio",
             "displayName": "Linux 64-bit DXVK/SDL3/MiniAudio Release",
             "inherits": "linux64-deploy",
