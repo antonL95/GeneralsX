@@ -339,9 +339,9 @@ void W3DGhostObject::snapShot(int playerIndex)
 	DEBUG_ASSERTCRASH(TheGhostObjectManager->trackAllPlayers() || playerIndex == TheGhostObjectManager->getLocalPlayerIndex(),
 		("We are supposed to only snapshot things for the initial local player because local player can't change in non-debug game."));
 
-	Drawable *draw = m_parentObject->getDrawable();
+	Drawable *draw = m_parentObject ? m_parentObject->getDrawable() : nullptr;
 
-	if (draw->isDrawableEffectivelyHidden())
+	if (!draw || draw->isDrawableEffectivelyHidden())
 		return;	//don't bother to snapshot things which nobody can see.
 
 	//After we remove the unfogged object, we also disable
@@ -760,7 +760,7 @@ void W3DGhostObject::xfer( Xfer *xfer )
 //				xfer->xferUser( &status, sizeof( ObjectShroudStatus ) );
 
 				// write previous shroudedness
-				status = m_partitionData->friend_getShroudednessPrevious( playerIndex );
+				status = m_partitionData ? m_partitionData->friend_getShroudednessPrevious( playerIndex ) : OBJECTSHROUD_FOGGED;
 				xfer->xferUser( &status, sizeof( ObjectShroudStatus ) );
 			}
 		}
@@ -782,7 +782,8 @@ void W3DGhostObject::xfer( Xfer *xfer )
 
 			// read shroudedness previous and set
 			xfer->xferUser( &status, sizeof( ObjectShroudStatus ) );
-			m_partitionData->friend_setShroudednessPrevious( playerIndex, status );
+			if( m_partitionData )
+				m_partitionData->friend_setShroudednessPrevious( playerIndex, status );
 		}
 	}
 }
@@ -875,6 +876,7 @@ void W3DGhostObjectManager::removeGhostObject(GhostObject *object)
 	W3DGhostObject *mod = (W3DGhostObject *)object;
 
 	mod->freeAllSnapShots();
+	mod->updateParentObject(nullptr, nullptr);
 
 	// remove module from used list
 	if( mod->m_nextSystem )
@@ -1084,7 +1086,8 @@ void W3DGhostObjectManager::releasePartitionData()
 		{
 			//The parent object will handle unregistering so just tell to break the
 			//ghost object link.
-			mod->friend_getPartitionData()->friend_setGhostObject(nullptr);
+			if (mod->m_partitionData)
+				mod->m_partitionData->friend_setGhostObject(nullptr);
 			mod->m_partitionData = nullptr;
 		}
 		mod=nextmod;
@@ -1108,8 +1111,9 @@ void W3DGhostObjectManager::restorePartitionData()
 		if (mod->m_parentObject)
 		{
 			//restore into parent's partition data
-			mod->m_parentObject->friend_getPartitionData()->friend_setGhostObject(mod);
 			mod->m_partitionData = mod->m_parentObject->friend_getPartitionData();
+			if (mod->m_partitionData)
+				mod->m_partitionData->friend_setGhostObject(mod);
 		}
 		else
 		{
@@ -1121,7 +1125,7 @@ void W3DGhostObjectManager::restorePartitionData()
 		//of this object if one exists.
 		for (Int i = 0; i < MAX_PLAYER_COUNT; i++)
 		{
-			if (mod->m_parentSnapshots[i])
+			if (mod->m_partitionData && mod->m_parentSnapshots[i])
 				mod->m_partitionData->friend_setShroudednessPrevious(i,OBJECTSHROUD_FOGGED);
 		}
 
@@ -1215,10 +1219,11 @@ void W3DGhostObjectManager::xfer( Xfer *xfer )
 					("W3DGhostObjectManager::xfer - Could not create ghost object for object '%s'", object->getTemplate()->getName().str()) );
 
 				// link the ghost object and logical object together through partition/ghostObject dat
-				DEBUG_ASSERTCRASH( object->friend_getPartitionData()->getGhostObject() == nullptr,
+				DEBUG_ASSERTCRASH( object->friend_getPartitionData() == nullptr || object->friend_getPartitionData()->getGhostObject() == nullptr,
 					("W3DGhostObjectManager::xfer - Ghost object already on object '%s'", object->getTemplate()->getName().str()) );
 
-				object->friend_getPartitionData()->friend_setGhostObject( ghostObject );
+				if( PartitionData *partition = object->friend_getPartitionData() )
+					partition->friend_setGhostObject( ghostObject );
 			}
 			else
 			{
