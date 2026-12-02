@@ -52,7 +52,6 @@ class TurretAI;
 class TurretAIData;
 class Waypoint;
 class WorkerAIInterface;
-class HackInternetAIInterface;
 class AssaultTransportAIInterface;
 
 enum AIStateType CPP_11(: Int);
@@ -339,8 +338,6 @@ public:
 #endif
 	virtual WorkerAIInterface* getWorkerAIInterface() { return nullptr; }
 	virtual const WorkerAIInterface* getWorkerAIInterface() const { return nullptr; }
-	virtual HackInternetAIInterface* getHackInternetAIInterface() { return nullptr; }
-	virtual const HackInternetAIInterface* getHackInternetAIInterface() const { return nullptr; }
 	virtual AssaultTransportAIInterface* getAssaultTransportAIInterface() { return nullptr; }
 	virtual const AssaultTransportAIInterface* getAssaultTransportAIInterface() const { return nullptr; }
 

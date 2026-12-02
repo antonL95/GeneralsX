@@ -53,7 +53,6 @@
 #include "GameLogic/Module/MobNexusContain.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/VeterancyGainCreate.h"
-#include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Weapon.h"
 
 #include "GameClient/InGameUI.h"
@@ -1561,15 +1560,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 
 		case GUI_COMMAND_HACK_INTERNET:
 		{
-			AIUpdateInterface *ai = obj->getAI();
-			if( ai )
-			{
-				HackInternetAIInterface *hackAI = ai->getHackInternetAIInterface();
-				if( hackAI && hackAI->isHackingPackingOrUnpacking() )
-				{
-					return COMMAND_RESTRICTED;
-				}
-			}
 			return COMMAND_AVAILABLE;
 		}
 

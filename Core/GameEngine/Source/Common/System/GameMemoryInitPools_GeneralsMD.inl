@@ -120,7 +120,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "DeletionUpdate", 128, 32 },
 	{ "DynamicAudioEventInfo", 16, 256 }, // Note: some levels have none, some have lots. Since all are allocated at level load time, we can set this low for the levels with none.
 	{ "HackInternetStateMachine", 32, 32 },
-	{ "HackInternetAIUpdate", 32, 32 },
 	{ "DumbProjectileBehavior", 64, 32 },
 	{ "DestroyDie", 1024, 32 },
 	{ "UpgradeDie", 128, 32 },
@@ -234,7 +233,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "TransportAIUpdate", 64, 32 },
 	{ "TransportContain", 128, 32 },
 	{ "RiderChangeContain", 128, 32 },
-	{ "InternetHackContain", 16, 16 },
 	{ "TunnelContain", 8, 8 },
 	{ "TunnelContainDie", 32, 32 },
 	{ "TunnelCreate", 32, 32 },

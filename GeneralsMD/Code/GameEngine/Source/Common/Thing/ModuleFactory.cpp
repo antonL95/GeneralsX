@@ -62,7 +62,6 @@
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/HealContain.h"
 #include "GameLogic/Module/GarrisonContain.h"
-#include "GameLogic/Module/InternetHackContain.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailHordeTransport.h"
 #include "GameLogic/Module/RetailSiegeContain.h"
@@ -124,7 +123,6 @@
 #include "GameLogic/Module/FlammableUpdate.h"
 #include "GameLogic/Module/FloatUpdate.h"
 #include "GameLogic/Module/TensileFormationUpdate.h"
-#include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Module/HeightDieUpdate.h"
@@ -365,7 +363,6 @@ void ModuleFactory::init()
 	addModule( OverchargeBehavior );
 	addModule( HealContain );
 	addModule( GarrisonContain );
-	addModule( InternetHackContain );
 	addModule( TransportContain );
 	if (registersRotwkModules())
 	{
@@ -455,7 +452,6 @@ void ModuleFactory::init()
 	addModule( HeightDieUpdate );
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
-	addModule( HackInternetAIUpdate );
 	addModule( DynamicGeometryInfoUpdate );
 	addModule( FirestormDynamicGeometryInfoUpdate );
 	addModule( LaserUpdate );

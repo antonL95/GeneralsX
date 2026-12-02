@@ -70,7 +70,6 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/ProneUpdate.h"
-#include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -5012,23 +5011,8 @@ void AIUpdateInterface::privateGuardArea( const PolygonTrigger *areaToGuard, Gua
 //-------------------------------------------------------------------------------------------------
 void AIUpdateInterface::privateHackInternet( CommandSourceType cmdSource )
 {
-	// We need to be able to hack in containers
-//	if (getObject()->isMobile() == FALSE)
-//		return;
-
 	getStateMachine()->clear();
 	setLastCommandSource( cmdSource );
-
-	static NameKeyType key_HackInternetAIUpdate = NAMEKEY("HackInternetAIUpdate");
-	HackInternetAIUpdate *ai = (HackInternetAIUpdate*)getObject()->findUpdateModule( key_HackInternetAIUpdate );
-	if( ai )
-	{
-		ai->hackInternet();
-	}
-	else
-	{
-		DEBUG_CRASH(("Unit %s is expecting a 'Update = HackInternetAIUpdate' entry in FactionUnit.ini", getObject()->getTemplate()->getName().str() ) );
-	}
 }
 
 /// if we are attacking "fromID", stop that and attack "toID" instead

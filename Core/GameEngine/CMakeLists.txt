@@ -447,7 +447,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/GrantScienceUpgrade.h
 #    Include/GameLogic/Module/GrantStealthBehavior.h
 #    Include/GameLogic/Module/GrantUpgradeCreate.h
-#    Include/GameLogic/Module/HackInternetAIUpdate.h
 #    Include/GameLogic/Module/HealContain.h
 #    Include/GameLogic/Module/HealCrateCollide.h
 #    Include/GameLogic/Module/HeightDieUpdate.h
@@ -460,7 +459,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/ImmortalBody.h
 #    Include/GameLogic/Module/InactiveBody.h
 #    Include/GameLogic/Module/InstantDeathBehavior.h
-#    Include/GameLogic/Module/InternetHackContain.h
 #    Include/GameLogic/Module/JetSlowDeathBehavior.h
 #    Include/GameLogic/Module/KeepObjectDie.h
 #    Include/GameLogic/Module/LaserUpdate.h
@@ -1104,7 +1102,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Contain/GarrisonContain.cpp
 #    Source/GameLogic/Object/Contain/HealContain.cpp
 #    Source/GameLogic/Object/Contain/HelixContain.cpp
-#    Source/GameLogic/Object/Contain/InternetHackContain.cpp
 #    Source/GameLogic/Object/Contain/MobNexusContain.cpp
 #    Source/GameLogic/Object/Contain/OpenContain.cpp
 #    Source/GameLogic/Object/Contain/ParachuteContain.cpp
@@ -1168,7 +1165,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/DozerAIUpdate.cpp
-#    Source/GameLogic/Object/Update/AIUpdate/HackInternetAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/RailroadGuideAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp
