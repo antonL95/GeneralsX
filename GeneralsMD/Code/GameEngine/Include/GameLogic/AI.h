@@ -204,6 +204,7 @@ public:
 	Real m_formationColumnWidth = 0.0f;
 	Real m_formationRowDepth = 0.0f;
 	Real m_formationSquadSpacing = 0.0f;
+	Bool m_hordesWaitForHordes = FALSE;
 	Bool m_allowForestFires = FALSE;
 	Bool m_useLowLodTrees = FALSE;
 	Real m_lowLodTreeScale = 0.55f;

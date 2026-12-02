@@ -205,6 +205,7 @@ static const FieldParse TheAIFieldParseTable[] =
 	{ "FormationColumnWidth", INI::parseReal, nullptr, offsetof(TAiData, m_formationColumnWidth) },
 	{ "FormationRowDepth", INI::parseReal, nullptr, offsetof(TAiData, m_formationRowDepth) },
 	{ "FormationSquadSpacing", INI::parseReal, nullptr, offsetof(TAiData, m_formationSquadSpacing) },
+	{ "HordesWaitForHordes", INI::parseBool, nullptr, offsetof(TAiData, m_hordesWaitForHordes) },
 	{ "AllowForestFires", INI::parseBool, nullptr, offsetof(TAiData, m_allowForestFires) },
 	{ "UseLowLODTrees", INI::parseBool, nullptr, offsetof(TAiData, m_useLowLodTrees) },
 	{ "LowLodTreeScale", INI::parseReal, nullptr, offsetof(TAiData, m_lowLodTreeScale) },
@@ -1148,6 +1149,7 @@ void TAiData::crc( Xfer *xfer )
 		xfer->xferReal(&m_formationColumnWidth);
 		xfer->xferReal(&m_formationRowDepth);
 		xfer->xferReal(&m_formationSquadSpacing);
+		xfer->xferBool(&m_hordesWaitForHordes);
 		xfer->xferBool(&m_allowForestFires);
 		UnsignedInt count = static_cast<UnsignedInt>(m_attackPriorityDefinitions.size());
 		xfer->xferUnsignedInt(&count);

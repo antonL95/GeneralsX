@@ -271,6 +271,7 @@ protected:
 	void startFollowPath(std::vector<Coord3D>* path, Object* ignoreObject, CommandSourceType cmdSource,
 		Bool exitProduction, ObjectID retailGroupLeader);
 	Bool ignoreRetailGroupAnchorContact(const Object* other) const;
+	void askAlliesToMove(Path* path);
 	virtual void privateFollowPathAppend( const Coord3D *pos, CommandSourceType cmdSource );
 	virtual void privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource );					///< attack given object
 	void privateRetailHordeAttack(const AICommandParms& parms);

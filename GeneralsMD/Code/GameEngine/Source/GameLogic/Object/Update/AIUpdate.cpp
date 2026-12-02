@@ -2128,8 +2128,8 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 			theNewPath->updateLastNode(&originalDestination);
 		}
 		setLocomotorGoalPositionOnPath();
- 		if( !getObject()->isKindOf(KINDOF_NO_COLLIDE))// If I don't collide with things, I don't need to tell them to get out of the way
-			TheAI->pathfinder()->moveAllies(getObject(), theNewPath);
+		if (!getObject()->isKindOf(KINDOF_SIEGE_LADDER))
+			askAlliesToMove(theNewPath);
 	} else {
 		// Keep using the old path.
  		if (m_path && m_isBlockedAndStuck) {
@@ -2378,11 +2378,7 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 			}
 			goal = *m_path->getLastNode()->getPosition();
 			TheAI->pathfinder()->updateGoal(getObject(), &goal, TheTerrainLogic->getLayerForDestination(&goal));
-			if (m_path->getBlockedByAlly())
-			{
-	 			if( !getObject()->isKindOf(KINDOF_NO_COLLIDE))// If I don't collide with things, I don't need to tell them to get out of the way
-					TheAI->pathfinder()->moveAllies(getObject(), m_path);
-			}
+			askAlliesToMove(m_path);
 		}
 		TheAI->pathfinder()->setIgnoreObstacleID( INVALID_ID );
 	}
@@ -3770,6 +3766,23 @@ Bool AIUpdateInterface::isMoving() const
 	return FALSE;
 }
 
+void AIUpdateInterface::askAlliesToMove(Path* path)
+{
+	if (!path)
+		return;
+	Object* object = getObject();
+	Bool ask = path->getBlockedByAlly() && !object->isKindOf(KINDOF_NO_COLLIDE);
+	if (object->isKindOf(KINDOF_HORDE) && !TheAI->getAiData()->m_hordesWaitForHordes)
+		ask = FALSE;
+	if (object->getTemplate()->getRotWKObjectData().crushAllies || object->isKindOf(KINDOF_PATH_THROUGH_INFANTRY))
+		ask = TRUE;
+	if (object->testStatus(OBJECT_STATUS_RAMPAGING) || object->testStatus(OBJECT_STATUS_FLEE_OFF_MAP) ||
+		object->getLogicModelConditions().test(MODELCONDITION_CHARGING))
+		ask = FALSE;
+	if (ask)
+		TheAI->pathfinder()->moveAllies(object, path);
+}
+
 //----------------------------------------------------------------------------------------
 /**
  * Move out of the way of another unit.
@@ -3834,11 +3847,7 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 		m_path = newPath;
 		wakeUpNow();
 		m_stateMachine->setTemporaryState(AI_MOVE_OUT_OF_THE_WAY, 10*LOGICFRAMES_PER_SECOND);
-		if (m_path)
-		{
-	 		if( !getObject()->isKindOf(KINDOF_NO_COLLIDE))// If I don't collide with things, I don't need to tell them to get out of the way
-				TheAI->pathfinder()->moveAllies(getObject(), m_path);
-		}
+		askAlliesToMove(m_path);
 	}
 
 }

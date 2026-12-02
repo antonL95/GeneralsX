@@ -7368,10 +7368,11 @@ Bool Pathfinder::moveAllies(Object *obj, Path *path)
 extern Bool g_UT_startTiming;
 if (g_UT_startTiming) return false;
 #endif
-	if (!obj->isKindOf(KINDOF_DOZER) && !obj->isKindOf(KINDOF_HARVESTER)) {
-		// Harvesters & dozers want a clear path.
+	if (obj->isKindOf(KINDOF_SUBMARINE))
+		return FALSE;
+	if (!obj->isKindOf(KINDOF_DOZER) && !obj->isKindOf(KINDOF_HARVESTER) && !obj->isKindOf(KINDOF_PATH_THROUGH_INFANTRY)) {
 		if (!path->getBlockedByAlly()) {
-			return FALSE; // Only move units if it is required.
+			return FALSE;
 		}
 	}
 	LatchRestore<Int> recursiveDepth(m_moveAlliesDepth, m_moveAlliesDepth+1);
@@ -7422,14 +7423,14 @@ if (g_UT_startTiming) return false;
 					continue;  // Only move allies.
 				}
 
-				if (obj->isKindOf(KINDOF_INFANTRY) && otherObj->isKindOf(KINDOF_INFANTRY)) {
-					continue;  // infantry can walk through other infantry, so just let them.
+				if (bothPathThroughEachOther(obj, otherObj) || otherObj->isKindOf(KINDOF_MOVE_FOR_NOONE) ||
+					otherObj->getLogicModelConditions().test(MODELCONDITION_THROWN_PROJECTILE) ||
+					otherObj->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY)) {
+					continue;
 				}
-				if (obj->isKindOf(KINDOF_INFANTRY) && !otherObj->isKindOf(KINDOF_INFANTRY)) {
-					// If this is a general clear operation, don't let infantry push vehicles.
-					if (!path->getBlockedByAlly()) {
-						continue;
-					}
+				if (obj->isKindOf(KINDOF_HORDE) &&
+					(otherObj->isKindOf(KINDOF_HORDE) || HordeContain::isHordeMember(otherObj))) {
+					continue;
 				}
 
 				if (!otherObj->getAI() || otherObj->getAI()->isMoving()) {
