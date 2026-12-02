@@ -1181,7 +1181,7 @@ void GameClient::preloadFactionAssets()
 {
 	if( TheDisplay == nullptr || ThePlayerList == nullptr || TheThingFactory == nullptr || TheRetailCommandCatalog == nullptr )
 		return;
-	if( std::getenv( "GENERALSX_PRELOAD_OFF" ) != nullptr )
+	if( TheGlobalData->m_headless || std::getenv( "GENERALSX_PRELOAD_OFF" ) != nullptr )
 		return;
 
 	std::vector<AsciiString> sides;
