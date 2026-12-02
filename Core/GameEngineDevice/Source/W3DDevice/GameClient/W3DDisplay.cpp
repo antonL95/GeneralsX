@@ -1259,6 +1259,9 @@ void W3DDisplay::init()
 			setGamma(TheGlobalData->m_displayGamma,0.0f,1.0f,FALSE);
 	}
 
+	if (!TheGlobalData->m_headless && !DX8Wrapper::Has_Stencil())
+		TheWritableGlobalData->m_enableBehindBuildingMarkers = FALSE;
+
 	initAssets();
 
 	if (!TheGlobalData->m_headless)
@@ -2139,6 +2142,25 @@ Int W3DDisplay::getLastFrameDrawCalls()
 	return Debug_Statistics::Get_Draw_Calls();
 }
 
+void W3DDisplay::updateLevelOfDetail()
+{
+	updateAverageFPS();
+	if (TheGlobalData->m_enableDynamicLOD && TheGameLogic->getShowDynamicLOD())
+	{
+		DynamicGameLODLevel lod=TheGameLODManager->findDynamicLODLevel(m_averageFPS);
+		TheGameLODManager->setDynamicLODLevel(lod);
+	}
+	else
+	{
+		TheGameLODManager->setDynamicLODLevel(DYNAMIC_GAME_LOD_VERY_HIGH);
+	}
+
+	if (TheGlobalData->m_terrainLOD == TERRAIN_LOD_AUTOMATIC && TheTerrainRenderObject)
+	{
+		calculateTerrainLOD();
+	}
+}
+
 // W3DDisplay::update =========================================================
 /** Update the client state of the W3D Display */
 //=============================================================================
@@ -2159,6 +2181,7 @@ void W3DDisplay::update()
 		/// @todo: I'm assuming the first view is our main 3D view.
 		W3DView *primaryW3DView=(W3DView *)getFirstView();
 		primaryW3DView->updateCameraMovements();  // Update camera motion effects.
+		updateLevelOfDetail();
 		return;
 	}
 
@@ -2185,6 +2208,8 @@ void W3DDisplay::update()
 
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
 		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
+
+	updateLevelOfDetail();
 }
 
 //=============================================================================
@@ -2648,22 +2673,6 @@ void W3DDisplay::draw()
 	// TheSuperHackers @feature bobtista 10/07/2026 Show messages for screenshots finished by the screenshot thread.
 	W3D_UpdateScreenshotMessages();
 
-	updateAverageFPS();
-	if (TheGlobalData->m_enableDynamicLOD && TheGameLogic->getShowDynamicLOD())
-	{
-		DynamicGameLODLevel lod=TheGameLODManager->findDynamicLODLevel(m_averageFPS);
-		TheGameLODManager->setDynamicLODLevel(lod);
-	}
-	else
-	{
-		//if dynamic LOD is turned off, force highest LOD
-		TheGameLODManager->setDynamicLODLevel(DYNAMIC_GAME_LOD_VERY_HIGH);
-	}
-
-	if (TheGlobalData->m_terrainLOD == TERRAIN_LOD_AUTOMATIC && TheTerrainRenderObject)
-	{
-		calculateTerrainLOD();
-	}
 #ifdef EXTENDED_STATS
 AGAIN:
 #endif

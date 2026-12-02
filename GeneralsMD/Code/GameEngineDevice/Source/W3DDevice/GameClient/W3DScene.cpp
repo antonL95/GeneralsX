@@ -548,7 +548,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 							drawInfo->m_flags |= DrawableInfo::ERF_IS_TRANSLUCENT;
 							m_translucentObjectsBuffer[m_translucentObjectsCount++] = robj;
 						}
-						if (TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic && TheGameLogic->getShowBehindBuildingMarkers())
+						if (TheGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil() && TheGameLogic && TheGameLogic->getShowBehindBuildingMarkers())
 						{
 							const Bool isTranslucent = (drawInfo->m_flags & DrawableInfo::ERF_IS_TRANSLUCENT) != 0;
 							//visible drawable. Check if it's either an occluder or occludee
@@ -1036,7 +1036,7 @@ void RTS3DScene::updatePlayerColorPasses()
 #ifdef USE_NON_STENCIL_OCCLUSION
 	Vector3 hsv,rgb;
 
-	if (TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic->getShowBehindBuildingMarkers())
+	if (TheGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil() && TheGameLogic->getShowBehindBuildingMarkers())
 	{
 		Int numPlayers=ThePlayerList->getPlayerCount();
 
@@ -1104,9 +1104,6 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 		TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f);
 	//USE_PERF_TIMER(NonTerrainRender)
 	DX8Wrapper::Set_Fog(FogEnabled, FogColor, FogStart, FogEnd);
-
-	//Override the behind building selection if it's not available on current hardware (needs stencil).
-	TheWritableGlobalData->m_enableBehindBuildingMarkers = TheWritableGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil();
 
 	if (Get_Extra_Pass_Polygon_Mode() == EXTRA_PASS_DISABLE)
 	{
@@ -2117,7 +2114,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 						{	drawInfo->m_flags |= DrawableInfo::ERF_IS_TRANSLUCENT;	//object is translucent
 							m_translucentObjectsBuffer[m_translucentObjectsCount++] = robj;
 						}
-						if (TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic->getShowBehindBuildingMarkers())
+						if (TheGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil() && TheGameLogic->getShowBehindBuildingMarkers())
 						{
 							//visible drawable. Check if it's either an occluder or occludee
 							if (draw->isKindOf(KINDOF_STRUCTURE) && m_numPotentialOccluders < TheGlobalData->m_maxVisibleOccluderObjects)
