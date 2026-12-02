@@ -112,11 +112,11 @@
 1076 destroy Player_2 AiPowersFormationToggle 0
 1076 destroy Player_1 AiPowersFormationTarget 1
 1076 destroy Player_1 AiPowersFormationTarget 0
-1050 create Player_2 AiPowersFollowCaster 0 3400,1750,0
+1050 create Player_2 AiPowersFollowCaster 0 3400,1250,0
 1200 destroy Player_2 MordorUngolTrackerHorde_Summoned 0
-1206 create Player_1 AiPowersCombatTarget 0 3440,1750,0
-1206 create Player_1 AiPowersCombatTarget 1 3445,1730,0
-1206 create Player_1 AiPowersCombatTarget 2 3480,1770,0
+1206 create Player_1 AiPowersCombatTarget 0 3440,1250,0
+1206 create Player_1 AiPowersCombatTarget 1 3445,1230,0
+1206 create Player_1 AiPowersCombatTarget 2 3480,1270,0
 1207 attack Player_2 AiPowersFollowCaster 0 Player_1:AiPowersCombatTarget:0
 1315 health Player_2 AiPowersFollowMarker 0
 1320 attack Player_2 AiPowersFollowCaster 0 Player_1:AiPowersCombatTarget:2

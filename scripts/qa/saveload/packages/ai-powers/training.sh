@@ -115,7 +115,7 @@ check() {
             split($11, value, "=")
             split(value[2], pos, ",")
             dx = pos[1] - ($3 == 1315 ? 3440 : 3480)
-            dy = pos[2] - ($3 == 1315 ? 1750 : 1770)
+            dy = pos[2] - ($3 == 1315 ? 1250 : 1270)
             if (dx * dx + dy * dy <= 100) near[$3] = 1
         }
         END { exit (!near[1315] || !near[1440]) }
