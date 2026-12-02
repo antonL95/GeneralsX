@@ -1869,6 +1869,21 @@ static Bool isInFootprint(const ICoord2D& center, Int radius, Int above, Int x, 
 	return x >= center.x - radius && x < center.x + above && y >= center.y - radius && y < center.y + above;
 }
 
+static Bool rejectsParkedAnchor(const Object* mover, const Object* anchor)
+{
+	if (!anchor || anchor == mover || HordeContain::isHordeMember(mover) || !anchor->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) ||
+		mover->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND) || mover->isKindOf(KINDOF_SUBMARINE) ||
+		mover->getRelationship(anchor) != ALLIES || ignoresOccupantKind(mover, anchor, TRUE))
+		return FALSE;
+
+	const AIUpdateInterface* anchorAI = anchor->getAIUpdateInterface();
+	if (!anchorAI)
+		return FALSE;
+	const ICoord2D cell = *anchorAI->getCurPathfindCell();
+	const ICoord2D goal = *anchorAI->getPathfindGoalCell();
+	return cell.x == goal.x && cell.y == goal.y;
+}
+
 /**
  * Checks to see if obj can move through the pathfind cell at x,y.
  * Returns false if there are other units already there.
@@ -1912,6 +1927,15 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				info.allyGoal = true;
 			} else if (flags == PathfindCell::NO_UNITS) {
 				continue;  // Nobody is here, so it's ok.
+			}
+
+			const ObjectID goalUnit = cell->getGoalUnit();
+			if (goalUnit != INVALID_ID && goalUnit != ignoreId && goalUnit != cell->getPosUnit() &&
+				!(info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j))) {
+				const Object* anchor = TheGameLogic->findObjectByID(goalUnit);
+				const Bool departing = info.departingGroup && info.departingGroup->contains(goalUnit);
+				if (!departing && rejectsParkedAnchor(obj, anchor))
+					return false;
 			}
 
 			ObjectID posUnit = cell->getPosUnit();
