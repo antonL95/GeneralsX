@@ -7711,8 +7711,7 @@ Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex,
 {
 	if (!m_modelTemplate)
 		return 0;
-	m_drawable->getDrawModules();
-	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_drawable->getModelConditionFlags(), getTransformMatrix() };
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_visualModelConditions, getTransformMatrix() };
 	return source.getPristineBonePositions(boneNamePrefix, startIndex, positions, transforms, maxBones);
 }
 
@@ -7720,8 +7719,7 @@ Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelT
 {
 	if (!m_modelTemplate)
 		return FALSE;
-	m_drawable->getDrawModules();
-	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_drawable->getModelConditionFlags(), getTransformMatrix() };
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_visualModelConditions, getTransformMatrix() };
 	return source.getProjectileLaunchOffset(wslot, specificBarrelToUse, launchPos, tur, turretRotPos, turretPitchPos);
 }
 
