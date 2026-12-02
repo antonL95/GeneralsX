@@ -23,6 +23,7 @@
 // GeneralsX @bugfix BenderAI 24/02/2026 Phase 5 - malloc.h not on macOS
 #ifdef __APPLE__
 #include <stdlib.h>
+#include <new>
 #else
 #include <malloc.h>
 #endif
@@ -201,6 +202,32 @@ void __cdecl operator delete[](void *p)
 }
 
 void __cdecl operator delete[](void *p, size_t)
+{
+	free(p);
+}
+
+void * __cdecl operator new(size_t size, const std::nothrow_t&) noexcept
+{
+	void *p = malloc(size);
+	if (p != nullptr)
+		memset(p, 0, size);
+	return p;
+}
+
+void * __cdecl operator new[](size_t size, const std::nothrow_t&) noexcept
+{
+	void *p = malloc(size);
+	if (p != nullptr)
+		memset(p, 0, size);
+	return p;
+}
+
+void __cdecl operator delete(void *p, const std::nothrow_t&) noexcept
+{
+	free(p);
+}
+
+void __cdecl operator delete[](void *p, const std::nothrow_t&) noexcept
 {
 	free(p);
 }
