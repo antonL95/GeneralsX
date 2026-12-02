@@ -263,7 +263,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "SabotageSupplyCenterCrateCollide", 256, 128 },
 	{ "SabotageSupplyDropzoneCrateCollide", 256, 128 },
 	{ "WanderAIUpdate", 32, 32 },
-	{ "WaveGuideUpdate", 16, 16 },
 	{ "WeaponBonusUpgrade", 512, 128 },
 	{ "WeaponSetUpgrade", 512, 128 },
 	{ "ArmorUpgrade", 512, 128 },
