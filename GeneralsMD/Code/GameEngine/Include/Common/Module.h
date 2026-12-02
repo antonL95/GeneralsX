@@ -36,6 +36,8 @@
 #include "Common/GameMemory.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Snapshot.h"
+#include <string>
+#include <unordered_set>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 enum TimeOfDay CPP_11(: Int);
@@ -119,6 +121,7 @@ public:
 	virtual Bool canToppleMapTree() const { return FALSE; }
 	virtual const HordeLayout* getAsHordeLayout() const { return nullptr; }
 	virtual const std::vector<AsciiString>* getSpawnTemplateNames() const { return nullptr; }
+	virtual void preloadClientAssets( Real, std::unordered_set<std::string>& ) const { }
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const { return (StaticGameLODLevel)0;}
 
 	static void buildFieldParse(MultiIniFieldParse& p)

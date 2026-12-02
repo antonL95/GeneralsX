@@ -19,6 +19,7 @@ struct W3DFloorDrawModuleData : public ModuleData
 	static void buildFieldParse(MultiIniFieldParse& p);
 	Bool isHidden(const ModelConditionFlags& conditions) const;
 	RenderObjClass* createModel(W3DAssetManager& assets, Real scale, Weather weather) const;
+	void preloadClientAssets(Real scale, std::unordered_set<std::string>& seen) const override;
 };
 
 class W3DFloorDraw : public DrawModule

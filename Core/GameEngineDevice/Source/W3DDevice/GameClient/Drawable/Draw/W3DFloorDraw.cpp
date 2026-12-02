@@ -132,6 +132,18 @@ RenderObjClass* W3DFloorDrawModuleData::createModel(W3DAssetManager& assets, Rea
 	return model;
 }
 
+void W3DFloorDrawModuleData::preloadClientAssets(Real scale, std::unordered_set<std::string>& seen) const
+{
+	if (W3DDisplay::m_assetManager == nullptr || m_modelName.isEmpty() || m_modelName.isNone())
+		return;
+	const Weather weather = TheGlobalData->m_weather;
+	const std::string key = std::string("f:") + m_modelName.str() + ":" + std::to_string(static_cast<int>(weather)) + ":" + std::to_string(scale);
+	if (!seen.insert(key).second)
+		return;
+	RenderObjClass* model = createModel(*W3DDisplay::m_assetManager, scale, weather);
+	REF_PTR_RELEASE(model);
+}
+
 W3DFloorDraw::W3DFloorDraw(Thing* thing, const ModuleData* data)
 	: DrawModule(thing, data),
 	  m_lod(floorLOD()),

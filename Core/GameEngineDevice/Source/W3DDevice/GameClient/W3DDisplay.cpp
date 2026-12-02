@@ -4292,23 +4292,30 @@ void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>&
 		return;
 
 	const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+	const std::clock_t cpuStarted = std::clock();
 	std::unordered_set<std::string> seen;
 	for( std::vector<const ThingTemplate*>::const_iterator it = templates.begin(); it != templates.end(); ++it )
 	{
 		const ThingTemplate* thingTemplate = *it;
+		const std::chrono::steady_clock::time_point templateStarted = std::chrono::steady_clock::now();
 		const ModuleInfo& drawInfo = thingTemplate->getDrawModuleInfo();
 		for( Int i = 0; i < drawInfo.getCount(); ++i )
 		{
 			const ModuleData* data = drawInfo.getNthData( i );
-			const W3DModelDrawModuleData* modelData = data ? data->getAsW3DModelDrawModuleData() : nullptr;
-			if( modelData )
-				modelData->preloadClientAssets( thingTemplate->getAssetScale(), seen );
+			if( data )
+				data->preloadClientAssets( thingTemplate->getAssetScale(), seen );
+		}
+		if( RenderSpikeLog::enabled() )
+		{
+			const double templateMs = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - templateStarted ).count();
+			if( templateMs >= 500.0 )
+				std::fprintf( stderr, "PRELOAD slow template=%s ms=%.1f\n", thingTemplate->getName().str(), templateMs );
 		}
 	}
 	if( RenderSpikeLog::enabled() )
 	{
 		const double ms = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
-		std::fprintf( stderr, "PRELOAD templates=%zu assets=%zu ms=%.1f\n", templates.size(), seen.size(), ms );
+		std::fprintf( stderr, "PRELOAD templates=%zu assets=%zu ms=%.1f cpu_ms=%.1f\n", templates.size(), seen.size(), ms, 1000.0 * static_cast<double>( std::clock() - cpuStarted ) / CLOCKS_PER_SEC );
 	}
 }
 

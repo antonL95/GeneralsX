@@ -395,7 +395,7 @@ public:
  	AsciiString getBestModelNameForWB(const ModelConditionFlags& c) const;
 	virtual const ModelConditionInfo* findBestInfo(const ModelConditionFlags& c) const;
 	void preloadAssets( TimeOfDay timeOfDay, Real scale ) const;
-	virtual void preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const;
+	virtual void preloadClientAssets( Real scale, std::unordered_set<std::string>& seen ) const override;
 #ifdef CACHE_ATTACH_BONE
 	const Vector3* getAttachToDrawableBoneOffset(const ModelBoneSource& source) const;
 #endif
