@@ -282,7 +282,7 @@ public:
 	/// return the prototype used to create this team
 	const TeamPrototype *getPrototype() { return m_proto; }
 
-	void setID( TeamID id ) { m_id = id; }
+	void setID( TeamID id );
 	TeamID getID() const { return m_id; }
 
 	/**
@@ -582,10 +582,7 @@ public:
 	*/
 	Player *getControllingPlayer() const;
 
-	/**
-		* Return a team with matching team ID if present
-	*/
-	Team *findTeamByID( TeamID teamID );
+	TeamFactory *getFactory() const { return m_factory; }
 
 	/**
 		set the team's owner. (nullptr is not allowed)
@@ -748,7 +745,6 @@ public:
 	/// return TeamPrototype with matching ID.  if none exists nullptr is returned
 	TeamPrototype *findTeamPrototypeByID( TeamPrototypeID id );
 
-	/// search all prototypes for the team with the matching id, if none found nullptr is returned
 	Team *findTeamByID( TeamID teamID );
 
 	// note that there is no way to directly destroy a specific TeamPrototype (or a Team); the only
@@ -773,6 +769,8 @@ public:
 	void removeTeamPrototypeFromList(TeamPrototype* team);
 
 	void teamAboutToBeDeleted(Team* team);
+	void addTeamID(Team* team);
+	void removeTeamID(const Team* team);
 
 protected:
 
@@ -786,6 +784,7 @@ private:
 	typedef std::map< NameKeyType, TeamPrototype*, std::less<NameKeyType>/**/> TeamPrototypeMap;
 
 	TeamPrototypeMap m_prototypes;
+	std::map<TeamID, Team*> m_teamsByID;
 	TeamPrototypeID m_uniqueTeamPrototypeID;		///< used to assign unique ids to each team prototype
 	TeamID m_uniqueTeamID;											///< used to assign unique team ids to each team instance
 

@@ -214,6 +214,7 @@ void TeamFactory::clear()
 		// the TeamProto will try to remove itself from the list when it goes away
 	TeamPrototypeMap tmp = m_prototypes;
 	m_prototypes.clear();
+	m_teamsByID.clear();
 	for (TeamPrototypeMap::iterator it = tmp.begin(); it != tmp.end(); ++it)
 	{
 		deleteInstance(it->second);
@@ -324,20 +325,21 @@ Team *TeamFactory::findTeamByID( TeamID teamID )
 	if( teamID == TEAM_ID_INVALID )
 		return nullptr;
 
-	// search all prototypes for the matching team ID
-	TeamPrototype *tp;
-	TeamPrototypeMap::iterator it;
-	Team *team;
-	for( it = m_prototypes.begin(); it != m_prototypes.end(); ++it )
-	{
-		tp = (*it).second;
-		team = tp->findTeamByID( teamID );
-		if( team )
-			return team;
-	}
+	const auto entry = m_teamsByID.find( teamID );
+	return entry == m_teamsByID.end() ? nullptr : entry->second;
 
-	return nullptr;
+}
 
+void TeamFactory::addTeamID( Team *team )
+{
+	m_teamsByID.try_emplace( team->getID(), team );
+}
+
+void TeamFactory::removeTeamID( const Team *team )
+{
+	const auto entry = m_teamsByID.find( team->getID() );
+	if( entry != m_teamsByID.end() && entry->second == team )
+		m_teamsByID.erase( entry );
 }
 
 // ------------------------------------------------------------------------
@@ -902,17 +904,6 @@ Player *TeamPrototype::getControllingPlayer() const
 }
 
 // ------------------------------------------------------------------------
-Team *TeamPrototype::findTeamByID( TeamID teamID )
-{
-	for (DLINK_ITERATOR<Team> iter = iterate_TeamInstanceList(); !iter.done(); iter.advance())
-	{
-		if( iter.cur()->getID() == teamID )
-			return iter.cur();
-	}
-	return nullptr;
-}
-
-// ------------------------------------------------------------------------
 void TeamPrototype::setControllingPlayer(Player *newController)
 {
 	DEBUG_ASSERTCRASH(newController, ("Attempted to set null player as team-owner, illegal."));
@@ -1373,6 +1364,7 @@ Team::Team(TeamPrototype *proto, TeamID id ) :
 	if (proto)
 	{
 		proto->prependTo_TeamInstanceList(this);
+		proto->getFactory()->addTeamID(this);
 		if (!proto->getTemplateInfo()->m_scriptOnAllClear.isEmpty() ||
 				!proto->getTemplateInfo()->m_scriptOnEnemySighted.isEmpty())
 		{
@@ -1390,6 +1382,13 @@ Team::Team(TeamPrototype *proto, TeamID id ) :
 	}
 
 
+}
+
+void Team::setID( TeamID id )
+{
+	m_proto->getFactory()->removeTeamID(this);
+	m_id = id;
+	m_proto->getFactory()->addTeamID(this);
 }
 
 // ------------------------------------------------------------------------
@@ -1419,6 +1418,8 @@ Team::~Team()
 	DEBUG_ASSERTCRASH(m_proto, ("proto should not be null"));
 	if (m_proto && m_proto->isInList_TeamInstanceList(this))
 		m_proto->removeFrom_TeamInstanceList(this);
+	if (m_proto)
+		m_proto->getFactory()->removeTeamID(this);
 
 	deleteInstance(m_teamRelations);
 	deleteInstance(m_playerRelations);
