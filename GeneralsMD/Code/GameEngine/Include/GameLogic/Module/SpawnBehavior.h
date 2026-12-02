@@ -83,6 +83,8 @@ public:
 	}
 
 	static void buildFieldParse(MultiIniFieldParse& p);
+
+	virtual const std::vector<AsciiString>* getSpawnTemplateNames() const override { return &m_spawnTemplateNameData; }
 };
 
 // ------------------------------------------------------------------------------------------------

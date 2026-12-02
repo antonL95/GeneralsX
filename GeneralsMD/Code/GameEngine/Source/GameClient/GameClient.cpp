@@ -47,6 +47,8 @@
 #include "Common/Recorder.h"
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
+#include "Common/HordeFormation.h"
+#include "Common/Module.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -1208,6 +1210,32 @@ void GameClient::preloadFactionAssets()
 
 	for( size_t next = 0; next < templates.size(); ++next )
 	{
+		const ModuleInfo& behaviors = templates[next]->getBehaviorModuleInfo();
+		for( Int module = 0; module < behaviors.getCount(); ++module )
+		{
+			const ModuleData* data = behaviors.getNthData( module );
+			if( data == nullptr )
+				continue;
+			if( const HordeLayout* layout = data->getAsHordeLayout() )
+			{
+				for( std::vector<HordePayload>::const_iterator it = layout->payloads().begin(); it != layout->payloads().end(); ++it )
+				{
+					const ThingTemplate* member = TheThingFactory->findTemplate( it->name.c_str(), FALSE );
+					if( member != nullptr && known.insert( member ).second )
+						templates.push_back( member );
+				}
+			}
+			if( const std::vector<AsciiString>* names = data->getSpawnTemplateNames() )
+			{
+				for( std::vector<AsciiString>::const_iterator it = names->begin(); it != names->end(); ++it )
+				{
+					const ThingTemplate* spawned = TheThingFactory->findTemplate( *it, FALSE );
+					if( spawned != nullptr && known.insert( spawned ).second )
+						templates.push_back( spawned );
+				}
+			}
+		}
+
 		const AsciiString& commandSetName = templates[next]->friend_getCommandSetString();
 		if( commandSetName.isEmpty() )
 			continue;
