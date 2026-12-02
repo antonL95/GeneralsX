@@ -83,7 +83,6 @@
 #include "GameLogic/Module/CreateObjectDie.h"
 #include "GameLogic/Module/DamageFilteredCreateObjectDie.h"
 #include "GameLogic/Module/CrushDie.h"
-#include "GameLogic/Module/DamDie.h"
 #include "GameLogic/Module/DestroyDie.h"
 #include "GameLogic/Module/FXListDie.h"
 #include "GameLogic/Module/RebuildHoleExposeDie.h"
@@ -168,15 +167,11 @@
 #include "GameLogic/Module/WorkerAIUpdate.h"
 
 // upgrade includes
-#include "GameLogic/Module/ActiveShroudUpgrade.h"
 #include "GameLogic/Module/ArmorUpgrade.h"
 #include "GameLogic/Module/CommandSetUpgrade.h"
-#include "GameLogic/Module/GrantScienceUpgrade.h"
-#include "GameLogic/Module/PassengersFireUpgrade.h"
 #include "GameLogic/Module/LocomotorSetUpgrade.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
 #include "GameLogic/Module/RadarUpgrade.h"
-#include "GameLogic/Module/ReplaceObjectUpgrade.h"
 #include "GameLogic/Module/ModelConditionUpgrade.h"
 #include "GameLogic/Module/RemoveUpgradeUpgrade.h"
 #include "GameLogic/Module/StatusBitsUpgrade.h"
@@ -196,7 +191,6 @@
 #include "GameLogic/Module/GrantUpgradeCreate.h"
 #include "GameLogic/Module/PreorderCreate.h"
 #include "GameLogic/Module/SpecialPowerCreate.h"
-#include "GameLogic/Module/VeterancyGainCreate.h"
 
 // damage includes
 #include "GameLogic/Module/BoneFXDamage.h"
@@ -354,7 +348,6 @@ void ModuleFactory::init()
 	addModule( DestroyDie );
 	addModule( FXListDie );
 	addModule( CrushDie );
-	addModule( DamDie );
 	addModule( CreateCrateDie );
 	addModule( CreateObjectDie );
 	addModule( SpecialPowerCompletionDie );
@@ -519,11 +512,8 @@ void ModuleFactory::init()
 
 	// upgrade modules
 	addModule( CostModifierUpgrade );
-	addModule( ActiveShroudUpgrade );
 	addModule( ArmorUpgrade );
 	addModule( CommandSetUpgrade );
-	addModule( GrantScienceUpgrade );
-	addModule( PassengersFireUpgrade );
 	addModule( StatusBitsUpgrade );
 	addModule( SubObjectsUpgrade );
 	addModule( StealthUpgrade );
@@ -534,7 +524,6 @@ void ModuleFactory::init()
 			RetailObjectCreationUpgrade::getModuleType(), "ObjectCreationUpgrade", RetailObjectCreationUpgrade::getInterfaceMask());
 	else
 		addModule( ObjectCreationUpgrade );
-	addModule( ReplaceObjectUpgrade );
 	addModule( ModelConditionUpgrade );
 	addModule(RemoveUpgradeUpgrade);
 	addModule( UnpauseSpecialPowerUpgrade );
@@ -551,7 +540,6 @@ void ModuleFactory::init()
 	addModule( SupplyWarehouseCreate );
 	addModule( SpecialPowerCreate );
 	addModule( GrantUpgradeCreate );
-	addModule( VeterancyGainCreate );
 
 	// damage modules
 	addModule( BoneFXDamage );

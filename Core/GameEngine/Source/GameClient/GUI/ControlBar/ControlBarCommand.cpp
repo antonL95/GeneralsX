@@ -50,7 +50,6 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
-#include "GameLogic/Module/VeterancyGainCreate.h"
 #include "GameLogic/Weapon.h"
 
 #include "GameClient/InGameUI.h"
@@ -935,40 +934,6 @@ const Image* ControlBar::calculateVeterancyOverlayForThing( const ThingTemplate 
 	if( !thingTemplate )
 	{
 		return nullptr;
-	}
-
-	Player *player = ThePlayerList->getLocalPlayer();
-	if( !player )
-	{
-		return nullptr;
-	}
-
-	//See if the thingTemplate has a VeterancyGainCreate
-	//This is HORROR CODE and needs to be optimized!
-	const VeterancyGainCreateModuleData *data = nullptr;
-	AsciiString modName;
-	const ModuleInfo& mi = thingTemplate->getBehaviorModuleInfo();
-	for( Int modIdx = 0; modIdx < mi.getCount(); ++modIdx )
-	{
-		modName = mi.getNthName(modIdx);
-		if( !modName.compare( "VeterancyGainCreate" ) )
-		{
-			data = (const VeterancyGainCreateModuleData*)mi.getNthData( modIdx );
-
-			//It does, so see if the player has that upgrade
-			if( data )
-			{
-				//If no science is specified, he gets it automatically (or check the science).
-				if( data->m_scienceRequired == SCIENCE_INVALID || player->hasScience( data->m_scienceRequired ) )
-				{
-					//We do! So now check to see what the veterancy level would be.
-					if( data->m_startingLevel > level )
-					{
-						level = data->m_startingLevel;
-					}
-				}
-			}
-		}
 	}
 
 	//Return the appropriate image (including nullptr if no veterancy levels)

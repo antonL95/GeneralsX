@@ -257,7 +257,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/LocomotorSet.h
 #    Include/GameLogic/LogicRandomValue.h
     Include/GameLogic/Module/ActiveBody.h
-    Include/GameLogic/Module/ActiveShroudUpgrade.h
     Include/GameLogic/Module/AIUpdate.h
     Include/GameLogic/Module/ArmorUpgrade.h
     Include/GameLogic/Module/AssaultTransportAIUpdate.h
@@ -289,7 +288,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DamageFilteredCreateObjectDie.h
     Include/GameLogic/Module/CrushDie.h
     Include/GameLogic/Module/DamageModule.h
-    Include/GameLogic/Module/DamDie.h
     Include/GameLogic/Module/DefaultProductionExitUpdate.h
     Include/GameLogic/Module/DefectorSpecialPower.h
     Include/GameLogic/Module/DeletionUpdate.h
@@ -314,7 +312,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/FloatUpdate.h
     Include/GameLogic/Module/FXListDie.h
     Include/GameLogic/Module/GarrisonContain.h
-    Include/GameLogic/Module/GrantScienceUpgrade.h
     Include/GameLogic/Module/GrantUpgradeCreate.h
     Include/GameLogic/Module/HealContain.h
     Include/GameLogic/Module/HealCrateCollide.h
@@ -342,7 +339,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/OCLSpecialPower.h
     Include/GameLogic/Module/OCLUpdate.h
     Include/GameLogic/Module/OpenContain.h
-    Include/GameLogic/Module/PassengersFireUpgrade.h
     Include/GameLogic/Module/PhysicsUpdate.h
     Include/GameLogic/Module/PoisonedBehavior.h
     Include/GameLogic/Module/PreorderCreate.h
@@ -357,7 +353,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/RebuildHoleBehavior.h
     Include/GameLogic/Module/RebuildHoleExposeDie.h
     Include/GameLogic/Module/RepairDockUpdate.h
-    Include/GameLogic/Module/ReplaceObjectUpgrade.h
     Include/GameLogic/Module/RiderChangeContain.h
     Include/GameLogic/Module/SalvageCrateCollide.h
     Include/GameLogic/Module/ShroudCrateCollide.h
@@ -407,7 +402,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/UpgradeDie.h
     Include/GameLogic/Module/UpgradeModule.h
     Include/GameLogic/Module/VeterancyCrateCollide.h
-    Include/GameLogic/Module/VeterancyGainCreate.h
     Include/GameLogic/Module/WanderAIUpdate.h
     Include/GameLogic/Module/WeaponBonusUpgrade.h
     Include/GameLogic/Module/WeaponSetUpgrade.h
@@ -830,7 +824,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Create/SpecialPowerCreate.cpp
     Source/GameLogic/Object/Create/SupplyCenterCreate.cpp
     Source/GameLogic/Object/Create/SupplyWarehouseCreate.cpp
-    Source/GameLogic/Object/Create/VeterancyGainCreate.cpp
     Source/GameLogic/Object/Damage/BoneFXDamage.cpp
     Source/GameLogic/Object/Damage/DamageModule.cpp
     Source/GameLogic/Object/Damage/TransitionDamageFX.cpp
@@ -839,7 +832,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Die/CreateObjectDie.cpp
     Source/GameLogic/Object/Die/DamageFilteredCreateObjectDie.cpp
     Source/GameLogic/Object/Die/CrushDie.cpp
-    Source/GameLogic/Object/Die/DamDie.cpp
     Source/GameLogic/Object/Die/DestroyDie.cpp
     Source/GameLogic/Object/Die/DieModule.cpp
     Source/GameLogic/Object/Die/FXListDie.cpp
@@ -927,20 +919,16 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/StructureToppleUpdate.cpp
     Source/GameLogic/Object/Update/ToppleUpdate.cpp
     Source/GameLogic/Object/Update/UpdateModule.cpp
-    Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ArmorUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/GrantScienceUpgrade.cpp
     Source/GameLogic/Object/Upgrade/LocomotorSetUpgrade.cpp
     Source/GameLogic/Object/Upgrade/MaxHealthUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ModelConditionUpgrade.cpp
     Source/GameLogic/Object/Upgrade/RemoveUpgradeUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/PassengersFireUpgrade.cpp
     Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/ReplaceObjectUpgrade.cpp
     Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp
     Source/GameLogic/Object/Upgrade/StealthUpgrade.cpp
     Source/GameLogic/Object/Upgrade/SubObjectsUpgrade.cpp
