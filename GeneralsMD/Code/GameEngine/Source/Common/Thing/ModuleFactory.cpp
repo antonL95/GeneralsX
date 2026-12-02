@@ -78,7 +78,6 @@
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/MobNexusContain.h"
 #include "GameLogic/Module/TunnelContain.h"
-#include "GameLogic/Module/OverlordContain.h"
 #include "GameLogic/Module/HelixContain.h"
 #include "GameLogic/Module/ParachuteContain.h"
 #ifdef ALLOW_SURRENDER
@@ -414,7 +413,6 @@ void ModuleFactory::init()
 	addModule( RailedTransportContain );
 	addModule( MobNexusContain );
 	addModule( TunnelContain );
-	addModule( OverlordContain );
 	addModule( HelixContain );
 	addModule( ParachuteContain );
 #ifdef ALLOW_SURRENDER

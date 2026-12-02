@@ -378,7 +378,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/OCLUpdate.h
     Include/GameLogic/Module/OpenContain.h
     Include/GameLogic/Module/OverchargeBehavior.h
-    Include/GameLogic/Module/OverlordContain.h
     Include/GameLogic/Module/ParachuteContain.h
     Include/GameLogic/Module/PassengersFireUpgrade.h
     Include/GameLogic/Module/PhysicsUpdate.h
@@ -906,7 +905,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Contain/InternetHackContain.cpp
     Source/GameLogic/Object/Contain/MobNexusContain.cpp
     Source/GameLogic/Object/Contain/OpenContain.cpp
-    Source/GameLogic/Object/Contain/OverlordContain.cpp
     Source/GameLogic/Object/Contain/ParachuteContain.cpp
     Source/GameLogic/Object/Contain/RailedTransportContain.cpp
     Source/GameLogic/Object/Contain/RiderChangeContain.cpp

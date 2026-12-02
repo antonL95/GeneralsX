@@ -37,9 +37,6 @@
 #include "W3DDevice/GameClient/Module/W3DScriptedModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DHordeModelDraw.h"
 #include "W3DDevice/GameClient/Module/W3DLaserDraw.h"
-#include "W3DDevice/GameClient/Module/W3DOverlordTankDraw.h"
-#include "W3DDevice/GameClient/Module/W3DOverlordTruckDraw.h"
-#include "W3DDevice/GameClient/Module/W3DOverlordAircraftDraw.h"
 #include "W3DDevice/GameClient/Module/W3DPoliceCarDraw.h"
 #include "W3DDevice/GameClient/Module/W3DProjectileStreamDraw.h"
 #include "W3DDevice/GameClient/Module/W3DRopeDraw.h"
@@ -77,10 +74,7 @@ void W3DModuleFactory::init()
 		addModule( W3DHordeModelDraw );
 	}
 	addModule( W3DLaserDraw );
-	addModule( W3DOverlordTankDraw );
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
-	addModule( W3DOverlordTruckDraw );
-	addModule( W3DOverlordAircraftDraw );
 #endif
 	addModule( W3DProjectileStreamDraw );
 	addModule( W3DPoliceCarDraw );
