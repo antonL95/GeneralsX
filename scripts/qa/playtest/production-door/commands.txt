@@ -1,0 +1,4 @@
+20 create Player_1 MordorMumakilPen 0 2640,2560,0
+21 reveal Player_1 MordorMumakilPen 0
+21 cash Player_1 - 0 100000
+30 production-exit-queue Player_1 MordorMumakilPen 0 MordorMumakilOld
