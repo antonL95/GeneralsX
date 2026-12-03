@@ -94,6 +94,7 @@ public:
 	virtual const SoundFXNugget* asSoundNugget() const { return nullptr; }
 	virtual Bool canRecord() const { return FALSE; }
 	virtual Bool acceptsObjects(const Object*, const Object*, Bool) const { return TRUE; }
+	virtual void settleBonePoses(const Object*, const Object*, Bool) const {}
 	virtual void recordObjects(FXPlayback&, const Object*, const Object*) const {}
 	virtual void playRecorded(const FXPlayback& record) const;
 

@@ -29,6 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include <functional>
 
 #include "GameLogic/RetailTestSwitches.h"
 #include "GameClient/FXList.h"
@@ -131,6 +132,53 @@ FXSubject::FXSubject(const Object* object)
 	boundingRadius = object->getGeometryInfo().getBoundingCircleRadius();
 	position = *object->getPosition();
 	transform = *object->getTransformMatrix();
+}
+
+using BoneFinder = std::function<Bool(const AsciiString&, Matrix3D&)>;
+
+static BoneFinder liveBones(const Object* object)
+{
+	return [drawable = object ? object->getDrawable() : nullptr](const AsciiString& bone, Matrix3D& transform)
+	{
+		return drawable && drawable->getCurrentWorldspaceClientBonePositions(bone.str(), transform);
+	};
+}
+
+static Bool findSettledBone(Drawable& drawable, const AsciiString& bone, Matrix3D& transform)
+{
+	for (DrawModule** module = drawable.getDrawModulesNonDirty(); *module; ++module)
+	{
+		const ObjectDrawInterface* draw = (*module)->getObjectDrawInterface();
+		if (draw && draw->getCurrentWorldspaceClientBonePositions(bone.str(), transform))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+static BoneFinder recordedBones(const FXSubject& subject)
+{
+	return [&subject](const AsciiString& bone, Matrix3D& transform)
+	{
+		Drawable* drawable = TheGameClient->findDrawableByID(subject.drawableID);
+		if (!drawable || !findSettledBone(*drawable, bone, transform))
+			return FALSE;
+		const Object* object = drawable->getObject();
+		if (object && *object->getTransformMatrix() != subject.transform)
+		{
+			Matrix3D toObject;
+			object->getTransformMatrix()->Get_Orthogonal_Inverse(toObject);
+			Matrix3D local;
+			local.mul(toObject, transform);
+			transform.mul(subject.transform, local);
+		}
+		return TRUE;
+	};
+}
+
+static void settlePose(const Object* object)
+{
+	if (Drawable* drawable = object ? object->getDrawable() : nullptr)
+		drawable->applyPendingModelConditions();
 }
 
 static Bool matchesSourceConditions(const Object* source, const ModelConditionFlags& required)
@@ -1305,7 +1353,15 @@ public:
 
 	Bool canRecord() const override
 	{
-		return m_retailAttachmentBone.isEmpty() && m_retailCreateBone.isEmpty() && m_retailTargetBone.isEmpty();
+		return TRUE;
+	}
+
+	void settleBonePoses(const Object* source, const Object* target, Bool accepted) const override
+	{
+		if (m_retailAttachmentBone.isNotEmpty() || m_retailCreateBone.isNotEmpty())
+			settlePose(source);
+		if (accepted && m_retailTargetBone.isNotEmpty() && !m_retailUseTargetOffset)
+			settlePose(target);
 	}
 
 	Bool acceptsObjects(const Object* source, const Object* target, Bool) const override
@@ -1323,11 +1379,17 @@ public:
 		if (record.onObject && m_ricochet && target)
 		{
 			const Matrix3D away = ricochetMatrix(source->position, target->position);
-			reallyDoFX(&record.primary, &away, source, 0.0f, nullptr, target, nullptr);
+			doFXFromSubject(&record.primary, &away, *source, target, recordedBones(*source), recordedBones(*target), 0.0f, nullptr);
 			return;
 		}
-		reallyDoFX(&record.primary, record.getTransform(), source, record.overrideRadius, nullptr, target,
-			record.onObject ? nullptr : record.getSecondary());
+		const Coord3D* secondary = record.onObject ? nullptr : record.getSecondary();
+		const BoneFinder targetBones = target ? recordedBones(*target) : BoneFinder();
+		if (source)
+			doFXFromSubject(&record.primary, record.getTransform(), *source, target, recordedBones(*source), targetBones,
+				record.overrideRadius, secondary);
+		else if (!m_requireCreationBone)
+			reallyDoFX(&record.primary, record.getTransform(), nullptr, record.overrideRadius, nullptr, target, secondary,
+				nullptr, targetBones);
 	}
 
 	virtual void doFXObj(const Object* primary, const Object* secondary) const override
@@ -1405,7 +1467,7 @@ public:
 			if (!acceptsObjects(nullptr, target, FALSE))
 				return;
 			const FXSubject aimed(target);
-			reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, &aimed, secondary, nullptr, target);
+			reallyDoFX(primary, primaryMtx, nullptr, overrideRadius, nullptr, &aimed, secondary, nullptr, liveBones(target));
 		}
 		else
 			doFXPos(primary, primaryMtx, primarySpeed, secondary, overrideRadius);
@@ -1498,16 +1560,21 @@ protected:
 	void doFXFromObject(const Coord3D* position, const Matrix3D* transform, const Object* object, const Object* target,
 		Real overrideRadius, const Coord3D* secondary = nullptr) const
 	{
-		const Drawable* drawable = object->getDrawable();
-		const FXSubject attached(object);
 		const FXSubject aimed(target);
-		const FXSubject* aimedTarget = target ? &aimed : nullptr;
-		const Bool accepted = acceptsObjects(object, target, FALSE);
+		if (acceptsObjects(object, target, FALSE))
+			doFXFromSubject(position, transform, FXSubject(object), target ? &aimed : nullptr, liveBones(object),
+				liveBones(target), overrideRadius, secondary);
+		else
+			settleBonePoses(object, target, FALSE);
+	}
+
+	void doFXFromSubject(const Coord3D* position, const Matrix3D* transform, const FXSubject& subject, const FXSubject* target,
+		const BoneFinder& subjectBones, const BoneFinder& targetBones, Real overrideRadius, const Coord3D* secondary) const
+	{
 		const AsciiString& boneName = m_retailCreateBone.isNotEmpty() ? m_retailCreateBone : m_retailAttachmentBone;
 		Matrix3D creation;
 		Coord3D origin;
-		const Bool hasCreation = drawable && boneName.isNotEmpty() &&
-			drawable->getCurrentWorldspaceClientBonePositions(boneName.str(), creation);
+		const Bool hasCreation = boneName.isNotEmpty() && subjectBones(boneName, creation);
 		if (!hasCreation && m_requireCreationBone)
 			return;
 		if (hasCreation)
@@ -1522,30 +1589,18 @@ protected:
 		}
 
 		const AsciiString& followName = m_retailAttachmentBone.isNotEmpty() ? m_retailAttachmentBone : m_retailCreateBone;
-		if (drawable && followName.isNotEmpty() &&
-			(m_retailAttachmentBone.isNotEmpty() || m_retailFollowBone || m_attachToObject))
-		{
-			if (hasCreation && followName == boneName)
-			{
-				if (accepted)
-					reallyDoFX(position, transform, &attached, overrideRadius, &followName, aimedTarget, secondary, &creation, target);
-				return;
-			}
-			Matrix3D attachment;
-			if (drawable->getCurrentWorldspaceClientBonePositions(followName.str(), attachment))
-			{
-				if (accepted)
-					reallyDoFX(position, transform, &attached, overrideRadius, &followName, aimedTarget, secondary, &attachment, target);
-				return;
-			}
-		}
-		if (accepted)
-			reallyDoFX(position, transform, &attached, overrideRadius, nullptr, aimedTarget, secondary, nullptr, target);
+		const Bool follows = followName.isNotEmpty() &&
+			(m_retailAttachmentBone.isNotEmpty() || m_retailFollowBone || m_attachToObject);
+		Matrix3D attachment = creation;
+		const Bool hasAttachment = follows &&
+			((hasCreation && followName == boneName) || subjectBones(followName, attachment));
+		reallyDoFX(position, transform, &subject, overrideRadius, hasAttachment ? &followName : nullptr, target, secondary,
+			hasAttachment ? &attachment : nullptr, targetBones);
 	}
 
 	void reallyDoFX(const Coord3D *primary, const Matrix3D* mtx, const FXSubject* thingToAttachTo,
 		Real overrideRadius, const AsciiString* attachmentBone, const FXSubject* target, const Coord3D* secondary,
-		const Matrix3D* attachmentTransform = nullptr, const Object* boneTarget = nullptr) const
+		const Matrix3D* attachmentTransform = nullptr, const BoneFinder& targetBones = {}) const
 	{
 		const ScopedVisualRandom random(RetailFileLayers::enabled());
 		if (m_retailWeather >= 0 && m_retailWeather != (TheGlobalData ? TheGlobalData->m_weather : WEATHER_NORMAL))
@@ -1653,9 +1708,8 @@ protected:
 						sys->setRetailTargetEndpoint(newPos + m_retailTargetOffset);
 					else if (target && m_retailTargetBone.isNotEmpty())
 					{
-						const Drawable* draw = boneTarget ? boneTarget->getDrawable() : nullptr;
 						Matrix3D bone;
-						if (draw && draw->getCurrentWorldspaceClientBonePositions(m_retailTargetBone.str(), bone))
+						if (targetBones && targetBones(m_retailTargetBone, bone))
 							sys->setRetailTargetEndpoint({bone.Get_X_Translation(), bone.Get_Y_Translation(), bone.Get_Z_Translation()});
 						else
 							sys->setRetailTargetEndpoint(target->position);
@@ -2001,7 +2055,9 @@ void FXList::recordNuggets(FXPlayback& record, const Object* source, const Objec
 	std::uint64_t bit = 1;
 	for (const FXNugget* nugget : m_nuggets)
 	{
-		if (nugget->acceptsObjects(source, target, record.onObject))
+		const Bool accepted = nugget->acceptsObjects(source, target, record.onObject);
+		nugget->settleBonePoses(source, target, accepted);
+		if (accepted)
 		{
 			record.accepted |= bit;
 			nugget->recordObjects(record, source, target);
