@@ -502,10 +502,10 @@ bool drawEffectPass(
 		runtime->traced.emplace(meshName ? meshName : "", meshPass, materialId, alphaBlend, sorted).second)
 	{
 		std::fprintf(stderr, "[RetailFX] Drew %s (%s)\n", label, meshName ? meshName : "");
-		if (normalMapped && (materialId > 0 || alphaBlend))
+		if (normalMapped)
 			std::fprintf(stderr, "[RetailFX] NormalMapped batch (%s) pass=%u material=%u triangles=%zu blend=%d opacity=%.3f\n",
 				meshName ? meshName : "", meshPass, materialId, indices.size() / 3, alphaBlend, overrideOpacity);
-		else if (!normalMapped && sorted)
+		else if (sorted)
 			std::fprintf(stderr, "[RetailFX] DefaultW3D sorted (%s) triangles=%zu opacity=%.3f override=%.3f\n",
 				meshName ? meshName : "", indices.size() / 3, vertexOpacity, overrideOpacity);
 	}
