@@ -44,7 +44,6 @@
 #include "Common/RandomValue.h"
 #include "Common/GlobalData.h"
 #include "Common/GameLOD.h"
-#include "GameLogic/GameLogic.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/ParticleSys.h"
@@ -134,7 +133,6 @@ Drawable *W3DGameClient::friend_createDrawable( const ThingTemplate *tmplate,
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::addScorch(const Coord3D *pos, Real radius, Scorches type)
 {
-	TheGameLogic->drainClientEvents();
 	if (TheTerrainRenderObject)
 	{
 		Vector3 loc(pos->x, pos->y, pos->z);
