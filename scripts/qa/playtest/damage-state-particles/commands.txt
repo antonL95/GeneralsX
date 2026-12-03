@@ -1,0 +1,24 @@
+20 create Player_1 GondorTrebuchet 0 3240,1020,0
+20 create Player_1 GondorFarm 0 3240,1200,0
+21 reveal Player_1 GondorTrebuchet 0
+60 damage Player_1 GondorTrebuchet 0 220
+60 health Player_1 GondorTrebuchet 0
+70 damage Player_1 GondorTrebuchet 0 220
+70 health Player_1 GondorTrebuchet 0
+80 damage Player_1 GondorTrebuchet 0 220
+80 health Player_1 GondorTrebuchet 0
+90 damage Player_1 GondorTrebuchet 0 220
+90 health Player_1 GondorTrebuchet 0
+100 damage Player_1 GondorTrebuchet 0 220
+100 health Player_1 GondorTrebuchet 0
+110 damage Player_1 GondorTrebuchet 0 220
+110 health Player_1 GondorTrebuchet 0
+120 damage Player_1 GondorTrebuchet 0 220
+120 health Player_1 GondorTrebuchet 0
+130 damage Player_1 GondorTrebuchet 0 220
+130 health Player_1 GondorTrebuchet 0
+60 damage Player_1 GondorFarm 0 400
+80 damage Player_1 GondorFarm 0 400
+100 damage Player_1 GondorFarm 0 400
+120 damage Player_1 GondorFarm 0 400
+160 kill Player_1 GondorTrebuchet 0
