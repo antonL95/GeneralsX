@@ -3744,9 +3744,12 @@ Bool AIUpdateInterface::isMovingAwayFrom(Object *obj)	 const
 	return FALSE;
 }
 
-Bool AIUpdateInterface::isSteppingAside() const
+Bool AIUpdateInterface::isSteppingAsideForAlly() const
 {
-	return m_stateMachine->getTemporaryState() == AI_MOVE_OUT_OF_THE_WAY;
+	if (m_stateMachine->getTemporaryState() != AI_MOVE_OUT_OF_THE_WAY)
+		return FALSE;
+	const Object* requester = TheGameLogic->findObjectByID(m_moveOutOfWay1);
+	return requester && getObject()->getRelationship(requester) == ALLIES;
 }
 
 void AIUpdateInterface::holdForWeaponUntil(UnsignedInt frame)
