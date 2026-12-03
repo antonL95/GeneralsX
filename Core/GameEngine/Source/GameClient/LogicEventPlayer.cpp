@@ -20,6 +20,7 @@ void LogicEventPlayer::play(const ParticleSpawn& spawn)
 	ParticleSystem* system = TheParticleSystemManager->createParticleSystem(spawn.particleTemplate);
 	if (!system)
 		return;
+	TheParticleSystemManager->bindHandle(spawn.handle, system->getSystemID());
 	if (spawn.position)
 		system->setPosition(&*spawn.position);
 	if (spawn.objectID != INVALID_ID)
@@ -28,6 +29,12 @@ void LogicEventPlayer::play(const ParticleSpawn& spawn)
 		system->attachToDrawable(spawn.drawableID);
 	if (spawn.lifetime)
 		system->setLifetimeRange(spawn.lifetime->lo, spawn.lifetime->hi);
+}
+
+void LogicEventPlayer::play(const ParticleStop& stop)
+{
+	TheParticleSystemManager->destroyParticleSystemByID(TheParticleSystemManager->resolveHandle(stop.id));
+	TheParticleSystemManager->releaseHandle(stop.id);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

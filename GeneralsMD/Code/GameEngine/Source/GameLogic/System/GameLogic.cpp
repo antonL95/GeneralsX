@@ -501,6 +501,7 @@ void GameLogic::init()
 void GameLogic::reset()
 {
 	m_clientEvents->clear();
+	m_lastParticleHandle = 0;
 	m_retailWeather = WEATHER_NONE;
 	m_retailWeatherEndFrame = 0;
 	m_weatherModifier = {};
@@ -4637,6 +4638,22 @@ void GameLogic::playParticles(const ParticleSpawn& spawn)
 		m_clientEvents->append(spawn);
 	else
 		LogicEventPlayer::play(spawn);
+}
+
+ParticleSystemID GameLogic::startParticles(ParticleSpawn spawn)
+{
+	spawn.handle = static_cast<ParticleSystemID>(PARTICLE_HANDLE_BIT | ++m_lastParticleHandle);
+	playParticles(spawn);
+	return spawn.handle;
+}
+
+void GameLogic::stopParticles(ParticleSystemID id)
+{
+	const ParticleStop stop{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(stop);
+	else
+		LogicEventPlayer::play(stop);
 }
 
 void GameLogic::drainClientEvents()

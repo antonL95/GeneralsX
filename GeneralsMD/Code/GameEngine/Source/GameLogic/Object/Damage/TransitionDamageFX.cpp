@@ -35,6 +35,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/Module/TransitionDamageFX.h"
@@ -325,7 +326,7 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 		if( m_particleSystemID[ oldState ][ i ] != INVALID_PARTICLE_SYSTEM_ID )
 		{
 
-			TheParticleSystemManager->destroyParticleSystemByID( m_particleSystemID[ oldState ][ i ] );
+			TheGameLogic->stopParticles( m_particleSystemID[ oldState ][ i ] );
 			m_particleSystemID[ oldState ][ i ] = INVALID_PARTICLE_SYSTEM_ID;
 
 		}
@@ -406,29 +407,8 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 						getDamageTypeFlag( modData->m_damageParticleTypes, lastDamageInfo->in.m_damageType ) )
 				{
 
-					// create a new particle system based on the template provided
-					ParticleSystem* pSystem = TheParticleSystemManager->createParticleSystem( pSystemT );
-					if( pSystem )
-					{
-
-						// get the what is the position we're going to played the effect at
-						pos = getLocalEffectPos( &modData->m_particleSystem[ newState ][ i ].locInfo, getObject() );
-
-						//
-						// set position on system given any bone position provided, the bone position is
-						// local to the object and that's what we want for the particle system ... the
-						// transformation into world space using the object position is taken care of in
-						// the particle system attachToObject method
-						//
-						pSystem->setPosition( &pos );
-
-						// attach to object
-						pSystem->attachToObject( getObject() );
-
-						// save the id of this particle system so we can remove it later if it still exists
-						m_particleSystemID[ newState ][ i ] = pSystem->getSystemID();
-
-					}
+					pos = getLocalEffectPos( &modData->m_particleSystem[ newState ][ i ].locInfo, getObject() );
+					m_particleSystemID[ newState ][ i ] = TheGameLogic->startParticles( ParticleSpawn( pSystemT ).at( pos ).attachTo( *getObject() ) );
 
 				}
 
@@ -468,7 +448,13 @@ void TransitionDamageFX::xfer( Xfer *xfer )
 	DamageModule::xfer( xfer );
 
 	// particle systems ids
-	xfer->xferUser( m_particleSystemID, sizeof( ParticleSystemID ) * BODYDAMAGETYPE_COUNT * DAMAGE_MODULE_MAX_FX );
+	ParticleSystemID savedIDs[ BODYDAMAGETYPE_COUNT ][ DAMAGE_MODULE_MAX_FX ];
+	for( Int state = 0; state < BODYDAMAGETYPE_COUNT; ++state )
+		for( Int i = 0; i < DAMAGE_MODULE_MAX_FX; ++i )
+			savedIDs[ state ][ i ] = TheParticleSystemManager->resolveHandle( m_particleSystemID[ state ][ i ] );
+	xfer->xferUser( savedIDs, sizeof( savedIDs ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+		memcpy( m_particleSystemID, savedIDs, sizeof( savedIDs ) );
 
 }
 

@@ -24,9 +24,15 @@ struct ParticleSpawn
 	std::optional<RealRange> lifetime;
 	ObjectID objectID = INVALID_ID;
 	DrawableID drawableID = INVALID_DRAWABLE_ID;
+	ParticleSystemID handle{};
 };
 
-using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn>;
+struct ParticleStop
+{
+	ParticleSystemID id{};
+};
+
+using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn, ParticleStop>;
 
 class LogicEventBuffer
 {
@@ -48,5 +54,6 @@ namespace LogicEventPlayer
 void play(const AudioEventRTS& sound);
 void play(const FXPlayback& fx);
 void play(const ParticleSpawn& spawn);
+void play(const ParticleStop& stop);
 void play(const LogicEvent& event);
 }

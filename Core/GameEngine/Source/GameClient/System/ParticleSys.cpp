@@ -3617,6 +3617,7 @@ void ParticleSystemManager::reset()
 	m_particleSystemCount = 0;
 
 	m_uniqueSystemID = INVALID_PARTICLE_SYSTEM_ID;
+	m_handles.clear();
 
 	m_drawnLogicFramePhase = 1.0f;
 
@@ -3863,6 +3864,26 @@ void ParticleSystemManager::destroyParticleSystemByID(ParticleSystemID id)
 	ParticleSystem* pSystem = findParticleSystem(id);
 	if( pSystem )
 		pSystem->destroy();
+}
+
+void ParticleSystemManager::bindHandle(ParticleSystemID handle, ParticleSystemID id)
+{
+	if (isParticleHandle(handle))
+		m_handles[static_cast<UnsignedInt>(handle)] = id;
+}
+
+void ParticleSystemManager::releaseHandle(ParticleSystemID handle)
+{
+	m_handles.erase(static_cast<UnsignedInt>(handle));
+}
+
+ParticleSystemID ParticleSystemManager::resolveHandle(ParticleSystemID id) const
+{
+	if (!isParticleHandle(id))
+		return id;
+	playPendingLogicEvents();
+	const auto found = m_handles.find(static_cast<UnsignedInt>(id));
+	return found == m_handles.end() ? INVALID_PARTICLE_SYSTEM_ID : found->second;
 }
 
 // ------------------------------------------------------------------------------------------------

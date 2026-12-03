@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include <unordered_map>
 #include "Common/AsciiString.h"
 #include "Common/GameMemory.h"
 #include "Common/GameType.h"
@@ -62,6 +63,10 @@ enum ParticleSystemID CPP_11(: Int)
 {
 	INVALID_PARTICLE_SYSTEM_ID = 0
 };
+
+constexpr UnsignedInt PARTICLE_HANDLE_BIT = 0x80000000u;
+
+inline Bool isParticleHandle(ParticleSystemID id) { return (static_cast<UnsignedInt>(id) & PARTICLE_HANDLE_BIT) != 0; }
 
 constexpr const UnsignedInt INVALID_VOLUME_PARTICLE_DEPTH = 0; //The volume depth is not initialized
 constexpr const UnsignedInt DEFAULT_VOLUME_PARTICLE_DEPTH = 1; //The Default is not to do the volume thing!
@@ -1050,6 +1055,10 @@ public:
 	/// destroy the particle system with the given id (if it still exists)
 	void destroyParticleSystemByID(ParticleSystemID id);
 
+	void bindHandle(ParticleSystemID handle, ParticleSystemID id);
+	void releaseHandle(ParticleSystemID handle);
+	ParticleSystemID resolveHandle(ParticleSystemID id) const;
+
 	/// return iterators to the particle system template
 	TemplateMap::iterator beginParticleSystemTemplate() { return m_templateMap.begin(); }
 	TemplateMap::iterator endParticleSystemTemplate() { return m_templateMap.end(); }
@@ -1113,6 +1122,7 @@ private:
 	std::vector<std::pair<AsciiString, ParticleSystemTemplate*>> m_mapBaseTemplates;
 	TemplateMap m_templateMap;		///< a hash map of all particle system templates
 	ParticleSystemIDMap m_systemMap; ///< a hash map of all particle systems
+	std::unordered_map<UnsignedInt, ParticleSystemID> m_handles;
 };
 
 // TheSuperHackers @feature bobtista 31/01/2026

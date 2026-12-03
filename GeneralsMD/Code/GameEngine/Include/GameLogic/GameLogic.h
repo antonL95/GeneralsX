@@ -117,6 +117,8 @@ public:
 	void playFXPos(const FXList* fx, const Coord3D* primary, const Matrix3D* primaryMtx = nullptr, Real primarySpeed = 0.0f,
 		const Coord3D* secondary = nullptr, Real overrideRadius = 0.0f, const Object* source = nullptr, const Object* target = nullptr);
 	void playParticles(const ParticleSpawn& spawn);
+	ParticleSystemID startParticles(ParticleSpawn spawn);
+	void stopParticles(ParticleSystemID id);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)
@@ -414,6 +416,7 @@ private:
 	Bool buffersClientEvents() const;
 
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
+	UnsignedInt m_lastParticleHandle = 0;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;
 	struct WeatherModifier
 	{
