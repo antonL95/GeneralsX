@@ -501,7 +501,6 @@ void GameLogic::init()
 void GameLogic::reset()
 {
 	m_clientEvents->clear();
-	m_lastParticleHandle = 0;
 	m_retailWeather = WEATHER_NONE;
 	m_retailWeatherEndFrame = 0;
 	m_weatherModifier = {};
@@ -528,6 +527,8 @@ void GameLogic::reset()
 
 	// destroy all objects
 	destroyAllObjectsImmediate();
+	m_clientEvents->clear();
+	m_lastParticleHandle = 0;
 
 	if (auto* lua = LuaScriptEngine::active())
 		lua->reset();
