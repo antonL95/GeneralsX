@@ -52,6 +52,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/ObjectCreationList.h"
@@ -1428,24 +1429,10 @@ void ActiveBody::createParticleSystems( const AsciiString &boneBaseName,
 		DEBUG_ASSERTCRASH( j != numBones,
 											 ("ActiveBody::createParticleSystems, Unable to select particle system index") );
 
-		// create particle system here
-		ParticleSystem *particleSystem = TheParticleSystemManager->createParticleSystem( systemTemplate );
-		if( particleSystem )
-		{
-
-			// set the position of the particle system in local object space
-			particleSystem->setPosition( pos );
-
-			// attach particle system to object
-			particleSystem->attachToObject( us );
-
-			// create a new body particle system entry and keep this particle system in it
-			BodyParticleSystem *newEntry = newInstance(BodyParticleSystem);
-			newEntry->m_particleSystemID = particleSystem->getSystemID();
-			newEntry->m_next = m_particleSystems;
-			m_particleSystems = newEntry;
-
-		}
+		BodyParticleSystem *newEntry = newInstance(BodyParticleSystem);
+		newEntry->m_particleSystemID = TheGameLogic->startParticles( ParticleSpawn( systemTemplate ).at( *pos ).attachTo( *us ) );
+		newEntry->m_next = m_particleSystems;
+		m_particleSystems = newEntry;
 
 	}
 
@@ -1457,15 +1444,11 @@ void ActiveBody::createParticleSystems( const AsciiString &boneBaseName,
 void ActiveBody::deleteAllParticleSystems()
 {
 	BodyParticleSystem *nextBodySystem;
-	ParticleSystem *particleSystem;
 
 	while( m_particleSystems )
 	{
 
-		// get this particle system
-		particleSystem = TheParticleSystemManager->findParticleSystem( m_particleSystems->m_particleSystemID );
-		if( particleSystem )
-			particleSystem->destroy();
+		TheGameLogic->stopParticles( m_particleSystems->m_particleSystemID );
 
 		// get next system in the body
 		nextBodySystem = m_particleSystems->m_next;
@@ -2041,8 +2024,8 @@ void ActiveBody::xfer( Xfer *xfer )
 		for( system = m_particleSystems; system; system = system->m_next )
 		{
 
-			// write particle system ID
-			xfer->xferUser( &system->m_particleSystemID, sizeof( ParticleSystemID ) );
+			ParticleSystemID savedID = TheParticleSystemManager->resolveHandle( system->m_particleSystemID );
+			xfer->xferUser( &savedID, sizeof( ParticleSystemID ) );
 
 		}
 
