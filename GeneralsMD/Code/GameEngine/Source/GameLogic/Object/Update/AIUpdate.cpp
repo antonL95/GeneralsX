@@ -1808,7 +1808,7 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 		return FALSE;
 
 	const Object* self = getObject();
-	if (HordeContain::isHordeMember(self) || HordeContain::isHordeMember(other) || self->getRelationship(other) != ENEMIES)
+	if (self->getRelationship(other) != ENEMIES)
 		return FALSE;
 
 	AIUpdateInterface* aiOther = other->getAI();
