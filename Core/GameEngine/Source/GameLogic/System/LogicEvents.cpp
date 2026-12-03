@@ -28,6 +28,12 @@ ParticleSpawn& ParticleSpawn::withLifetime(Real low, Real high)
 	return *this;
 }
 
+ParticleSpawn& ParticleSpawn::stoppedIfHidden()
+{
+	stopIfHidden = TRUE;
+	return *this;
+}
+
 void LogicEventBuffer::drain()
 {
 	if (m_draining)

@@ -39,6 +39,7 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameClient/Drawable.h"
@@ -441,19 +442,8 @@ void BoneFXUpdate::doParticleSystemAtBone(const ParticleSystemTemplate *particle
 	if( lastDamageInfo && getDamageTypeFlag( d->m_damageParticleTypes, lastDamageInfo->in.m_damageType ) == FALSE )
 		return;
 
-	ParticleSystem *psys = TheParticleSystemManager->createParticleSystem(particleSystemTemplate);
-	if (psys != nullptr)
-	{
-		Object *object = getObject();
-		m_particleSystemIDs.push_back(psys->getSystemID());
-		psys->setPosition(bonePosition);
-		psys->attachToObject(object);
-		Drawable *drawable = object->getDrawable();
-		if (drawable && drawable->isDrawableEffectivelyHidden())
-		{
-			psys->stop();
-		}
-	}
+	if (particleSystemTemplate != nullptr)
+		m_particleSystemIDs.push_back(TheGameLogic->startParticles(ParticleSpawn(particleSystemTemplate).at(*bonePosition).attachTo(*getObject()).stoppedIfHidden()));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -483,9 +473,7 @@ void BoneFXUpdate::computeNextLogicFXTime(const BaseBoneListInfo *info, Int &nex
 void BoneFXUpdate::killRunningParticleSystems() {
 	for (std::vector<ParticleSystemID>::iterator it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it)
 	{
-		ParticleSystem *sys = TheParticleSystemManager->findParticleSystem(*it);
-		if( sys )
-			sys->destroy();
+		TheGameLogic->stopParticles(*it);
 	}
 
 	m_particleSystemIDs.clear();
@@ -583,7 +571,7 @@ void BoneFXUpdate::xfer( Xfer *xfer )
 		for( it = m_particleSystemIDs.begin(); it != m_particleSystemIDs.end(); ++it )
 		{
 
-			systemID = *it;
+			systemID = TheParticleSystemManager->resolveHandle( *it );
 			xfer->xferUser( &systemID, sizeof( ParticleSystemID ) );
 
 		}

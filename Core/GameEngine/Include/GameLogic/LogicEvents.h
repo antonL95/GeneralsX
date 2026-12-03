@@ -18,6 +18,7 @@ struct ParticleSpawn
 	ParticleSpawn& attachTo(const Object& object);
 	ParticleSpawn& attachTo(const Drawable& drawable);
 	ParticleSpawn& withLifetime(Real low, Real high);
+	ParticleSpawn& stoppedIfHidden();
 
 	const ParticleSystemTemplate* particleTemplate;
 	std::optional<Coord3D> position;
@@ -25,6 +26,7 @@ struct ParticleSpawn
 	ObjectID objectID = INVALID_ID;
 	DrawableID drawableID = INVALID_DRAWABLE_ID;
 	ParticleSystemID handle{};
+	Bool stopIfHidden = FALSE;
 };
 
 struct ParticleStop

@@ -148,7 +148,7 @@ AutoHealBehavior::~AutoHealBehavior()
 {
 
 	if( m_radiusParticleSystemID != INVALID_PARTICLE_SYSTEM_ID )
-		TheParticleSystemManager->destroyParticleSystemByID( m_radiusParticleSystemID );
+		TheGameLogic->stopParticles( m_radiusParticleSystemID );
 
 }
 
@@ -426,7 +426,10 @@ void AutoHealBehavior::xfer( Xfer *xfer )
 	UpgradeMux::upgradeMuxXfer( xfer );
 
 	// particle system id
-	xfer->xferUser( &m_radiusParticleSystemID, sizeof( ParticleSystemID ) );
+	ParticleSystemID savedID = TheParticleSystemManager->resolveHandle( m_radiusParticleSystemID );
+	xfer->xferUser( &savedID, sizeof( ParticleSystemID ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+		m_radiusParticleSystemID = savedID;
 
 	// Timer safety
 	xfer->xferUnsignedInt( &m_soonestHealFrame );
@@ -457,11 +460,7 @@ void AutoHealBehavior::createEmitters()
 	if( m_radiusParticleSystemID == INVALID_PARTICLE_SYSTEM_ID )
 	{
 		const AutoHealBehaviorModuleData *d = getAutoHealBehaviorModuleData();
-		ParticleSystem *particleSystem = TheParticleSystemManager->createParticleSystem(d->m_radiusParticleSystemTmpl);
-		if( particleSystem )
-		{
-			particleSystem->setPosition( getObject()->getPosition() );
-			m_radiusParticleSystemID = particleSystem->getSystemID();
-		}
+		if( d->m_radiusParticleSystemTmpl )
+			m_radiusParticleSystemID = TheGameLogic->startParticles( ParticleSpawn( d->m_radiusParticleSystemTmpl ).at( *getObject()->getPosition() ) );
 	}
 }

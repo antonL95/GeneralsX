@@ -3,6 +3,9 @@
 #include "Common/GameAudio.h"
 #include "GameClient/FXList.h"
 #include "GameClient/ParticleSys.h"
+#include "GameClient/Drawable.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Object.h"
 #include "GameLogic/LogicEvents.h"
 
 void LogicEventPlayer::play(const AudioEventRTS& sound)
@@ -29,6 +32,13 @@ void LogicEventPlayer::play(const ParticleSpawn& spawn)
 		system->attachToDrawable(spawn.drawableID);
 	if (spawn.lifetime)
 		system->setLifetimeRange(spawn.lifetime->lo, spawn.lifetime->hi);
+	if (spawn.stopIfHidden)
+	{
+		const Object* object = TheGameLogic->findObjectByID(spawn.objectID);
+		const Drawable* drawable = object ? object->getDrawable() : nullptr;
+		if (drawable && drawable->isDrawableEffectivelyHidden())
+			system->stop();
+	}
 }
 
 void LogicEventPlayer::play(const ParticleStop& stop)
