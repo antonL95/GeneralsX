@@ -1047,6 +1047,7 @@ class BuffFXNugget : public FXNugget
 
 public:
 	Bool isBuffNugget() const override { return TRUE; }
+	Bool canRecord() const override { return TRUE; }
 
 	void preload( PreloadSink& sink ) const override
 	{
@@ -1066,15 +1067,25 @@ public:
 
 	void doFXObj(const Object* primary, const Object*) const override
 	{
-		if (!primary || TheGlobalData->m_headless || m_complex)
-			return;
-		if (const HordeContain* horde = HordeContain::get(primary))
+		forEachBearer(primary, [this](const Object& bearer)
 		{
-			for (const Object* member : *horde->getContainedItemsList())
-				apply(*member);
-		}
-		else
-			apply(*primary);
+			show(bearer.getID(), chooseArt(bearer));
+		});
+	}
+
+	void recordObjects(FXPlayback& record, const Object* source, const Object* target) const override
+	{
+		forEachBearer(!record.onObject && target ? target : source, [this, &record](const Object& bearer)
+		{
+			record.buffs.push_back({this, bearer.getID(), &chooseArt(bearer)});
+		});
+	}
+
+	void playRecorded(const FXPlayback& record) const override
+	{
+		for (const FXBuffTarget& buff : record.buffs)
+			if (buff.nugget == this)
+				show(buff.objectID, *buff.art);
 	}
 
 	static void parse(INI* ini, void* instance, void*, const void*)
@@ -1101,10 +1112,32 @@ public:
 	}
 
 private:
-	void apply(const Object& owner) const
+	template <typename Visitor>
+	void forEachBearer(const Object* primary, Visitor visit) const
 	{
-		if (owner.isEffectivelyDead())
+		if (!primary || TheGlobalData->m_headless || m_complex)
 			return;
+		const auto visitLiving = [&visit](const Object& bearer)
+		{
+			if (!bearer.isEffectivelyDead())
+				visit(bearer);
+		};
+		if (const HordeContain* horde = HordeContain::get(primary))
+		{
+			for (const Object* member : *horde->getContainedItemsList())
+				visitLiving(*member);
+		}
+		else
+			visitLiving(*primary);
+	}
+
+	void show(ObjectID bearer, const AsciiString& art) const
+	{
+		setRetailBuffVisual(bearer, m_type, art, m_duration);
+	}
+
+	const AsciiString& chooseArt(const Object& owner) const
+	{
 		const struct
 		{
 			KindOfType kind;
@@ -1121,11 +1154,8 @@ private:
 		};
 		for (const auto& choice : choices)
 			if (owner.isKindOf(choice.kind) && choice.art.isNotEmpty())
-			{
-				setRetailBuffVisual(owner, m_type, choice.art, m_duration);
-				return;
-			}
-		setRetailBuffVisual(owner, m_type, m_default, m_duration);
+				return choice.art;
+		return m_default;
 	}
 
 	AsciiString m_type, m_default, m_infantry, m_cavalry, m_troll, m_orc, m_ship, m_monster, m_mumakil;
@@ -1972,7 +2002,10 @@ void FXList::recordNuggets(FXPlayback& record, const Object* source, const Objec
 	for (const FXNugget* nugget : m_nuggets)
 	{
 		if (nugget->acceptsObjects(source, target, record.onObject))
+		{
 			record.accepted |= bit;
+			nugget->recordObjects(record, source, target);
+		}
 		bit <<= 1;
 	}
 }

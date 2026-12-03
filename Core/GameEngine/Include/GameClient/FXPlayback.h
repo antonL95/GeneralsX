@@ -1,12 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "Common/GameType.h"
 #include "Lib/BaseType.h"
 #include "WWMath/matrix3d.h"
 
+class AsciiString;
 class FXList;
+class FXNugget;
 class Object;
 
 struct FXSubject
@@ -21,6 +24,13 @@ struct FXSubject
 	Real boundingRadius = 0.0f;
 	Coord3D position{};
 	Matrix3D transform{true};
+};
+
+struct FXBuffTarget
+{
+	const FXNugget* nugget = nullptr;
+	ObjectID objectID = INVALID_ID;
+	const AsciiString* art = nullptr;
 };
 
 struct FXPlayback
@@ -49,4 +59,5 @@ struct FXPlayback
 	Matrix3D transform{true};
 	FXSubject source;
 	FXSubject target;
+	std::vector<FXBuffTarget> buffs;
 };

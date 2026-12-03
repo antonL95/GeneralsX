@@ -101,11 +101,11 @@ void W3DBuffDraw::crc(Xfer* xfer) { W3DFloorDraw::crc(xfer); }
 void W3DBuffDraw::xfer(Xfer* xfer) { W3DFloorDraw::xfer(xfer); }
 void W3DBuffDraw::loadPostProcess() { W3DFloorDraw::loadPostProcess(); }
 
-void setRetailBuffVisual(const Object& owner, const AsciiString& type, const AsciiString& visual, UnsignedInt duration)
+void setRetailBuffVisual(ObjectID owner, const AsciiString& type, const AsciiString& visual, UnsignedInt duration)
 {
 	if (TheGlobalData->m_headless || type.isEmpty())
 		return;
-	const auto key = std::make_pair(owner.getID(), std::string(type.str()));
+	const auto key = std::make_pair(owner, std::string(type.str()));
 	if (!duration)
 	{
 		activeBuffs.erase(key);
@@ -135,8 +135,11 @@ void setRetailBuffVisual(const Object& owner, const AsciiString& type, const Asc
 		}
 		ActiveBuff& active = found->second;
 		if (active.model && std::getenv("GENERALSX_TRACE_RETAIL_FX_LISTS"))
+		{
+			const Object* object = TheGameLogic->findObjectByID(owner);
 			std::fprintf(stderr, "[Retail Buff] refresh model=%s owner=%s frame=%u\n",
-				art->m_modelName.str(), owner.getTemplate()->getName().str(), TheGameLogic->getFrame());
+				art->m_modelName.str(), object ? object->getTemplate()->getName().str() : "", TheGameLogic->getFrame());
+		}
 		active.art = art;
 		active.start = TheGameLogic->getFrame();
 		active.duration = duration;
