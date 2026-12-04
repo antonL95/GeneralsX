@@ -65,10 +65,10 @@ target_include_directories(corei_googletest INTERFACE
     "${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2")
 
 target_link_libraries(corei_googletest INTERFACE
-    comctl32
     depsi_googletest
     GTest::gtest
-    imm32
-    vfw32
-    winmm
 )
+
+if(WIN32)
+    target_link_libraries(corei_googletest INTERFACE comctl32 imm32 vfw32 winmm)
+endif()
