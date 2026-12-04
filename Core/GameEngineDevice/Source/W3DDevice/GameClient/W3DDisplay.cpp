@@ -3057,6 +3057,16 @@ AGAIN:
 						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
 						picturePath.empty() ? nullptr : &picturePath);
+					if (timeRender)
+					{
+						const Render::FrameStats &stats = m_layerFrame->Device().Last_Frame_Stats();
+						std::fprintf(stderr,
+							"TEST layer-frame frame=%u cpu_ms=%.3f gpu_ms=%.3f passes=%u draws=%u transient=%llu uploaded=%llu gpu_bytes=%llu\n",
+							TheGameLogic->getFrame(), stats.cpuMilliseconds, stats.gpuMilliseconds, stats.passes, stats.draws,
+							static_cast<unsigned long long>(stats.transientBytes),
+							static_cast<unsigned long long>(stats.uploadedBytes),
+							static_cast<unsigned long long>(stats.gpuAllocatedBytes));
+					}
 				}
 #endif
 				if (logSpikes)

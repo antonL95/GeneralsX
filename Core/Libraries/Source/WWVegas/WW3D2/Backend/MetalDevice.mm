@@ -509,6 +509,7 @@ public:
 		Stats.cpuMilliseconds =
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - FrameStart).count();
 		Stats.gpuMilliseconds = GpuMilliseconds->load();
+		Stats.gpuAllocatedBytes = Gpu.currentAllocatedSize;
 		Finished = Stats;
 		InFrame = false;
 		++FrameIndex;
