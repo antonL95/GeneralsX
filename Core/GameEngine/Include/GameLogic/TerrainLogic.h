@@ -37,6 +37,7 @@
 #include "Common/STLTypedefs.h"
 #include "GameClient/TerrainRoads.h"
 #include "GameLogic/RetailTerrainFire.h"
+#include "GameLogic/TerrainHeightField.h"
 
 typedef std::vector<ICoord2D> VecICoord2D;
 
@@ -253,6 +254,10 @@ public:
 
 	virtual Bool isUnderwater( Real x, Real y, Real *waterZ = nullptr, Real *terrainZ = nullptr );			///< is point under water
 	virtual Bool isCliffCell( Real x, Real y) const;			///< is point cliff cell
+	const TerrainHeightField& heightField() const { return m_heightField; }
+	void setRawMapHeight(const ICoord2D *gridPos, Int height);
+	Int getRawMapHeight(const ICoord2D *gridPos) const;
+	Real getRawMapHeightScale() const;
 	RetailTerrainFire& retailFire() { return m_retailFire; }
 	const RetailTerrainFire& retailFire() const { return m_retailFire; }
 	virtual const WaterHandle* getWaterHandle( Real x, Real y );					///< get water handle at this location
@@ -374,6 +379,7 @@ protected:
 	void xferImportedRiverState(Xfer* xfer);
 	void xferWaterUpdates(Xfer* xfer, Bool includeRivers);
 	RetailTerrainFire m_retailFire;
+	TerrainHeightField m_heightField;
 	std::map<std::pair<Int, Int>, ObjectID> m_retailTaint;
 	std::map<std::pair<ObjectID, Int>, PathfindLayerEnum> m_loadedAuthoredRampLayers;
 

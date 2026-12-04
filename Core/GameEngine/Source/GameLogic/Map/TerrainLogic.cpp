@@ -1000,6 +1000,7 @@ void TerrainLogic::reset()
 	m_retailTaint.clear();
 	m_loadedAuthoredRampLayers.clear();
 	m_retailFire.reset();
+	m_heightField.clear();
 	m_mapTreesBeforeLegacyLoad.clear();
 	m_legacyMapTreesHaveLedger = FALSE;
 
@@ -2807,11 +2808,11 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			}
 			if (numSamples == 0) return;
 			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/TheTerrainVisual->getRawMapHeightScale());
+			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
 
 			// Compare to the height at the building's origin, because setRawMapHeight will only lower,
 			// not raise.  jba
-			Int centerHeight = REAL_TO_INT_FLOOR(getGroundHeight(pos->x, pos->y)/TheTerrainVisual->getRawMapHeightScale());
+			Int centerHeight = REAL_TO_INT_FLOOR(getGroundHeight(pos->x, pos->y)/getRawMapHeightScale());
 			if (rawDataHeight>centerHeight) rawDataHeight = centerHeight;
 
 			for (i=iMin.x; i<=iMax.x; i++) {
@@ -2829,33 +2830,33 @@ void TerrainLogic::flattenTerrain(Object *obj)
 						ICoord2D gridPos;
 						gridPos.x = i;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 						//Added the corners so it does a whole 3X3 square... ML
 						gridPos.x = i-1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 					}
 				}
@@ -2900,7 +2901,7 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			}
 			if (numSamples == 0) return;
 			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/TheTerrainVisual->getRawMapHeightScale());
+			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
 			for (i=iMin.x; i<=iMax.x; i++) {
 				for (j=iMin.y; j<=iMax.y; ++j) {
 					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
@@ -2914,33 +2915,33 @@ void TerrainLogic::flattenTerrain(Object *obj)
 						ICoord2D gridPos;
 						gridPos.x = i;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 						//Added the corners so it does a whole 3X3 square... ML
 						gridPos.x = i-1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 
 					}
@@ -3013,9 +3014,9 @@ void TerrainLogic::createCraterInTerrain(Object *obj)
 				gridPos.x = i;
 				gridPos.y = j;
 
-				Real displacementAmount = radius * (1.0f - distance / radius) * (MAP_HEIGHT_SCALE / TheTerrainVisual->getRawMapHeightScale());
-				Int targetHeight = MAX(1, TheTerrainVisual->getRawMapHeight(&gridPos) - displacementAmount);
-				TheTerrainVisual->setRawMapHeight(&gridPos, targetHeight);
+				Real displacementAmount = radius * (1.0f - distance / radius) * (MAP_HEIGHT_SCALE / getRawMapHeightScale());
+				Int targetHeight = MAX(1, getRawMapHeight(&gridPos) - displacementAmount);
+				setRawMapHeight(&gridPos, targetHeight);
 			}
 		}
 	}
@@ -3928,3 +3929,27 @@ void TerrainLogic::loadPostProcess()
 
 }
 
+void TerrainLogic::setRawMapHeight(const ICoord2D *gridPos, Int height)
+{
+	if (m_heightField.isLoaded())
+	{
+		Int x = gridPos->x + m_heightField.getBorderSize();
+		Int y = gridPos->y + m_heightField.getBorderSize();
+		if (m_heightField.getHeight(x, y) > height)
+			m_heightField.setRawHeight(x, y, height);
+	}
+	if (TheTerrainVisual)
+		TheTerrainVisual->setRawMapHeight(gridPos, height);
+}
+
+Int TerrainLogic::getRawMapHeight(const ICoord2D *gridPos) const
+{
+	if (!m_heightField.isLoaded())
+		return 0;
+	return m_heightField.getHeight(gridPos->x + m_heightField.getBorderSize(), gridPos->y + m_heightField.getBorderSize());
+}
+
+Real TerrainLogic::getRawMapHeightScale() const
+{
+	return m_heightField.isLoaded() ? m_heightField.getHeightScale() : MAP_HEIGHT_SCALE;
+}

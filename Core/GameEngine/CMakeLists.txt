@@ -544,6 +544,7 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Squad.h
     Include/GameLogic/RetailProximityCluster.h
     Include/GameLogic/RetailTerrainFire.h
+    Include/GameLogic/TerrainHeightField.h
     Include/GameLogic/TerrainLogic.h
 #    Include/GameLogic/TurretAI.h
 #    Include/GameLogic/VictoryConditions.h
@@ -1013,6 +1014,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Map/SidesList.cpp
     Source/GameLogic/Map/BfmeMapScripts.cpp
     Source/GameLogic/Map/RetailTerrainFire.cpp
+    Source/GameLogic/Map/TerrainHeightField.cpp
     Source/GameLogic/Map/TerrainLogic.cpp
 #    Source/GameLogic/Object/Armor.cpp
 #    Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp

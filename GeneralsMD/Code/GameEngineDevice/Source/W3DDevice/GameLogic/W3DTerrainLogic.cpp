@@ -37,6 +37,7 @@
 #include "Common/GlobalData.h"
 #include "Common/Xfer.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/TerrainVisual.h"
 
 #include "GameClient/MapUtil.h"
 #include "GameLogic/AI.h"
@@ -180,6 +181,9 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 	if( TerrainLogic::loadMap( filename, query ) == false )
 		return FALSE;
 
+	if (!query)
+		copyHeightFieldFromVisual(TRUE);
+
 	// Map file now contains lighting & time of day info.
 	if( TheWritableGlobalData->setTimeOfDay( TheGlobalData->m_timeOfDay ) )
 		TheGameClient->setTimeOfDay( TheGlobalData->m_timeOfDay );
@@ -248,7 +252,7 @@ void W3DTerrainLogic::getExtentIncludingBorder( Region3D *extent ) const
 	extent->lo.x = 0.0f;
 	extent->lo.y = 0.0f;
 
-	Real border = TheTerrainRenderObject->getMap()->getBorderSizeInline() * MAP_XY_FACTOR;
+	Real border = m_heightField.getBorderSize() * MAP_XY_FACTOR;
 	extent->lo.x -= border;
 	extent->lo.y -= border;
 	extent->hi.x = (m_mapDX * MAP_XY_FACTOR)-border;
@@ -258,14 +262,7 @@ void W3DTerrainLogic::getExtentIncludingBorder( Region3D *extent ) const
 //-------------------------------------------------------------------------------------------------
 Bool W3DTerrainLogic::isClearLineOfSight(const Coord3D& pos, const Coord3D& posOther) const
 {
-	if (TheTerrainRenderObject)
-	{
-		return TheTerrainRenderObject->isClearLineOfSight(pos, posOther);
-	}
-	else
-	{
-		return false;
-	}
+	return m_heightField.isClearLineOfSight(pos, posOther);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -273,26 +270,7 @@ Bool W3DTerrainLogic::isClearLineOfSight(const Coord3D& pos, const Coord3D& posO
 //-------------------------------------------------------------------------------------------------
 Real W3DTerrainLogic::getGroundHeight( Real x, Real y, Coord3D* normal ) const
 {
-#define USE_THE_TERRAIN_OBJECT
-#ifdef USE_THE_TERRAIN_OBJECT
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// W3DTerrainLogic shouldn't depend on TheTerrainRenderObject!
-	if (TheTerrainRenderObject)
-	{
-		return TheTerrainRenderObject->getHeightMapHeight(x,y,normal);
-	}
-	else
-	{
-		if (normal)
-		{
-			//return a default normal pointing up
-			normal->x=0.0f;
-			normal->y=0.0f;
-			normal->z=1.0f;
-		}
-		return 0;
-	}
-#endif
+	return m_heightField.getHeightMapHeight(x, y, normal);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -300,8 +278,6 @@ Real W3DTerrainLogic::getGroundHeight( Real x, Real y, Coord3D* normal ) const
 //-------------------------------------------------------------------------------------------------
 Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, Coord3D* normal, Bool clip ) const
 {
-#ifdef USE_THE_TERRAIN_OBJECT
-
 	const Real height = getGroundHeight(x, y, normal);
 
 	if (layer != LAYER_GROUND)
@@ -343,8 +319,6 @@ Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, C
 	}
 
 	return height;
-
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -352,9 +326,7 @@ Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, C
 //-------------------------------------------------------------------------------------------------
 Bool W3DTerrainLogic::isCliffCell( Real x, Real y) const
 {
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// W3DTerrainLogic shouldn't depend on TheTerrainRenderObject!
-	return TheTerrainRenderObject->isCliffCell(x,y);
+	return m_heightField.isCliffCell(x, y);
 
 }
 
@@ -395,5 +367,30 @@ void W3DTerrainLogic::loadPostProcess()
 
 	// extend base class
 	TerrainLogic::loadPostProcess();
+	copyHeightFieldFromVisual(FALSE);
 
+}
+
+void W3DTerrainLogic::copyHeightFieldFromVisual(Bool whole)
+{
+	WorldHeightMap *map = TheTerrainVisual ? TheTerrainVisual->getLogicHeightMap() : nullptr;
+	if (map == nullptr)
+	{
+		m_heightField.clear();
+		return;
+	}
+	const Int width = map->getXExtent();
+	const Int height = map->getYExtent();
+	const Int sampleCount = map->getDataSize();
+	if (!whole && m_heightField.isLoaded() && m_heightField.getXExtent() == width && m_heightField.getYExtent() == height)
+	{
+		m_heightField.setSamples(map->getDataPtr(), sampleCount);
+		return;
+	}
+	std::vector<UnsignedByte> cliffs(static_cast<std::size_t>(width) * height);
+	for (Int y = 0; y < height; ++y)
+		for (Int x = 0; x < width; ++x)
+			cliffs[static_cast<std::size_t>(y) * width + x] = map->getCliffState(x, y) ? 1 : 0;
+	m_heightField.assign(width, height, map->getBorderSizeInline(), map->getHeightScale(), map->getHeightSampleBytes(),
+		map->getDataPtr(), sampleCount, std::move(cliffs));
 }

@@ -339,6 +339,7 @@ public:  // height map info.
 	static Bool isValidMapSize(Int width, Int height, Int borderSize); ///< Within MAX_MAP_DIMENSION and MAX_MAP_AREA, width and height include the border
 
 	UnsignedShort *getDataPtr() { return m_data; }
+	Int getDataSize() const { return m_dataSize; }
 	unsigned getHeightSampleBytes() const { return m_heightSampleBytes; }
 	Real getHeightScale() const { return m_heightScale; }
 	Int getTilePixelExtent() const { return m_tilePixelExtent; }
