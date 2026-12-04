@@ -135,6 +135,7 @@ bool W3DLayerTextureState::Convert(const W3DLayerTextureMirror &mirror, const Re
 	convert.destinationSlicePitch = layout.sliceBytes;
 	convert.options.supportsDepth24Stencil8 = device->Caps().depth24Stencil8;
 	convert.options.supportsPacked16 = device->Caps().packed16;
+	convert.options.supportsBlockCompression = device->Caps().bcTextures;
 	return Render::Convert_Subresource(convert);
 }
 

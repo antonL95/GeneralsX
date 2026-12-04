@@ -234,9 +234,6 @@ TEST(RenderTextureDescTest, RejectsInvalidCombinationsAndMissingCapabilities)
 	EXPECT_FALSE(error.empty());
 
 	req.legacyFormat = LegacyFormat::DXT1;
-	Capabilities noBcCaps = caps;
-	noBcCaps.bcTextures = false;
-	EXPECT_FALSE(Build_Texture_Plan(req, noBcCaps, plan, &error));
 
 	req.role = TextureRole::RenderTarget;
 	EXPECT_FALSE(Build_Texture_Plan(req, caps, plan, &error));

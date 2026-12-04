@@ -411,6 +411,120 @@ void Convert_Row(LegacyFormat format, std::uint32_t width, const std::uint8_t *s
 		return;
 	}
 }
+
+struct BlockColours
+{
+	std::uint8_t bgra[4][4];
+};
+
+BlockColours Decode_Colour_Endpoints(const std::uint8_t *block, bool threeColourMode)
+{
+	const std::uint16_t c0 = Read_U16_LE(block);
+	const std::uint16_t c1 = Read_U16_LE(block + 2);
+	BlockColours colours{};
+	const std::uint32_t r0 = Expand_5_To_8(c0 >> 11), g0 = Expand_6_To_8((c0 >> 5) & 0x3F), b0 = Expand_5_To_8(c0 & 0x1F);
+	const std::uint32_t r1 = Expand_5_To_8(c1 >> 11), g1 = Expand_6_To_8((c1 >> 5) & 0x3F), b1 = Expand_5_To_8(c1 & 0x1F);
+	const auto set = [&colours](int index, std::uint32_t b, std::uint32_t g, std::uint32_t r, std::uint32_t a) {
+		colours.bgra[index][0] = static_cast<std::uint8_t>(b);
+		colours.bgra[index][1] = static_cast<std::uint8_t>(g);
+		colours.bgra[index][2] = static_cast<std::uint8_t>(r);
+		colours.bgra[index][3] = static_cast<std::uint8_t>(a);
+	};
+	set(0, b0, g0, r0, 255);
+	set(1, b1, g1, r1, 255);
+	if (!threeColourMode || c0 > c1)
+	{
+		set(2, (2 * b0 + b1 + 1) / 3, (2 * g0 + g1 + 1) / 3, (2 * r0 + r1 + 1) / 3, 255);
+		set(3, (b0 + 2 * b1 + 1) / 3, (g0 + 2 * g1 + 1) / 3, (r0 + 2 * r1 + 1) / 3, 255);
+	}
+	else
+	{
+		set(2, (b0 + b1 + 1) / 2, (g0 + g1 + 1) / 2, (r0 + r1 + 1) / 2, 255);
+		set(3, 0, 0, 0, 0);
+	}
+	return colours;
+}
+
+void Decode_Alpha_Interpolated(const std::uint8_t *block, std::uint8_t alpha[16])
+{
+	const std::uint32_t a0 = block[0];
+	const std::uint32_t a1 = block[1];
+	std::uint8_t table[8];
+	table[0] = static_cast<std::uint8_t>(a0);
+	table[1] = static_cast<std::uint8_t>(a1);
+	if (a0 > a1)
+	{
+		for (std::uint32_t i = 1; i < 7; ++i)
+			table[i + 1] = static_cast<std::uint8_t>(((7 - i) * a0 + i * a1 + 3) / 7);
+	}
+	else
+	{
+		for (std::uint32_t i = 1; i < 5; ++i)
+			table[i + 1] = static_cast<std::uint8_t>(((5 - i) * a0 + i * a1 + 2) / 5);
+		table[6] = 0;
+		table[7] = 255;
+	}
+	std::uint64_t bits = 0;
+	for (int i = 0; i < 6; ++i)
+		bits |= static_cast<std::uint64_t>(block[2 + i]) << (8 * i);
+	for (int i = 0; i < 16; ++i)
+		alpha[i] = table[(bits >> (3 * i)) & 7];
+}
+
+void Decode_Block(LegacyFormat format, const std::uint8_t *block, std::uint8_t pixels[16][4])
+{
+	const bool hasAlphaBlock = format != LegacyFormat::DXT1;
+	const std::uint8_t *colourBlock = hasAlphaBlock ? block + 8 : block;
+	const BlockColours colours = Decode_Colour_Endpoints(colourBlock, !hasAlphaBlock);
+	std::uint32_t indices = 0;
+	for (int i = 0; i < 4; ++i)
+		indices |= static_cast<std::uint32_t>(colourBlock[4 + i]) << (8 * i);
+	for (int i = 0; i < 16; ++i)
+		std::memcpy(pixels[i], colours.bgra[(indices >> (2 * i)) & 3], 4);
+	if (format == LegacyFormat::DXT2 || format == LegacyFormat::DXT3)
+	{
+		for (int i = 0; i < 16; ++i)
+			pixels[i][3] = static_cast<std::uint8_t>(((block[i / 2] >> (4 * (i & 1))) & 0xF) * 17);
+	}
+	else if (format == LegacyFormat::DXT4 || format == LegacyFormat::DXT5)
+	{
+		std::uint8_t alpha[16];
+		Decode_Alpha_Interpolated(block, alpha);
+		for (int i = 0; i < 16; ++i)
+			pixels[i][3] = alpha[i];
+	}
+}
+
+void Decode_Block_Rows(LegacyFormat format, std::uint32_t width, std::uint32_t height, const std::uint8_t *source,
+	std::uint32_t sourceRowPitch, std::uint8_t *destination, std::uint32_t destinationRowPitch)
+{
+	const std::uint32_t blockBytes = format == LegacyFormat::DXT1 ? 8 : 16;
+	const std::uint32_t blocksWide = (width + BlockDimension - 1) / BlockDimension;
+	const std::uint32_t blocksHigh = (height + BlockDimension - 1) / BlockDimension;
+	for (std::uint32_t by = 0; by < blocksHigh; ++by)
+	{
+		const std::uint8_t *blockRow = source + static_cast<std::size_t>(by) * sourceRowPitch;
+		for (std::uint32_t bx = 0; bx < blocksWide; ++bx)
+		{
+			std::uint8_t pixels[16][4];
+			Decode_Block(format, blockRow + static_cast<std::size_t>(bx) * blockBytes, pixels);
+			for (std::uint32_t py = 0; py < BlockDimension; ++py)
+			{
+				const std::uint32_t y = by * BlockDimension + py;
+				if (y >= height)
+					break;
+				for (std::uint32_t px = 0; px < BlockDimension; ++px)
+				{
+					const std::uint32_t x = bx * BlockDimension + px;
+					if (x >= width)
+						break;
+					std::memcpy(destination + static_cast<std::size_t>(y) * destinationRowPitch + static_cast<std::size_t>(x) * 4,
+						pixels[py * BlockDimension + px], 4);
+				}
+			}
+		}
+	}
+}
 }
 
 bool Is_Premultiplied_Alpha(LegacyFormat format)
@@ -418,9 +532,11 @@ bool Is_Premultiplied_Alpha(LegacyFormat format)
 	return format == LegacyFormat::DXT2 || format == LegacyFormat::DXT4;
 }
 
-TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16)
+TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16,
+	bool supportsBlockCompression)
 {
-	return {Target_Pixel_Format(format, supportsDepth24Stencil8, hasColorKey, supportsPacked16), Is_Premultiplied_Alpha(format)};
+	return {Target_Pixel_Format(format, supportsDepth24Stencil8, hasColorKey, supportsPacked16, supportsBlockCompression),
+		Is_Premultiplied_Alpha(format)};
 }
 
 bool Is_Packed16_Format(PixelFormat format)
@@ -428,8 +544,11 @@ bool Is_Packed16_Format(PixelFormat format)
 	return format == PixelFormat::BGR5A1 || format == PixelFormat::BGR5X1 || format == PixelFormat::B5G6R5;
 }
 
-PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16)
+PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16,
+	bool supportsBlockCompression)
 {
+	if (!supportsBlockCompression && Is_Block_Compressed(format))
+		return PixelFormat::BGRA8;
 	if (supportsPacked16 && !hasColorKey)
 	{
 		switch (format)
@@ -727,7 +846,7 @@ bool Convert_Subresource(const ConvertSubresourceDesc &desc)
 	if (Is_Depth_Format(desc.sourceFormat))
 		return false;
 	const PixelFormat targetFormat = Target_Pixel_Format(desc.sourceFormat, desc.options.supportsDepth24Stencil8,
-		desc.options.colorKey.enabled, desc.options.supportsPacked16);
+		desc.options.colorKey.enabled, desc.options.supportsPacked16, desc.options.supportsBlockCompression);
 	if (targetFormat == PixelFormat::Undefined)
 		return false;
 	if ((desc.sourceFormat == LegacyFormat::P8 || desc.sourceFormat == LegacyFormat::A8P8) &&
@@ -755,6 +874,14 @@ bool Convert_Subresource(const ConvertSubresourceDesc &desc)
 
 	const auto *srcBase = static_cast<const std::uint8_t *>(desc.source);
 	auto *dstBase = static_cast<std::uint8_t *>(desc.destination);
+
+	if (Is_Block_Compressed(desc.sourceFormat) && !Is_Block_Compressed(targetFormat))
+	{
+		for (std::uint32_t z = 0; z < desc.depth; ++z)
+			Decode_Block_Rows(desc.sourceFormat, desc.width, desc.height, srcBase + static_cast<std::size_t>(z) * srcSlicePitch,
+				srcRowPitch, dstBase + static_cast<std::size_t>(z) * dstSlicePitch, dstRowPitch);
+		return true;
+	}
 
 	if (Is_Block_Compressed(desc.sourceFormat) || Is_Packed16_Format(targetFormat))
 	{

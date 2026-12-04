@@ -72,6 +72,7 @@ struct ConvertOptions
 	ColorKey colorKey;
 	bool supportsDepth24Stencil8 = false;
 	bool supportsPacked16 = false;
+	bool supportsBlockCompression = true;
 };
 
 struct SubresourceLayout
@@ -129,9 +130,9 @@ struct ConvertMipChainDesc
 };
 
 TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8 = false,
-	bool hasColorKey = false, bool supportsPacked16 = false);
+	bool hasColorKey = false, bool supportsPacked16 = false, bool supportsBlockCompression = true);
 PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8 = false, bool hasColorKey = false,
-	bool supportsPacked16 = false);
+	bool supportsPacked16 = false, bool supportsBlockCompression = true);
 bool Is_Packed16_Format(PixelFormat format);
 bool Is_Premultiplied_Alpha(LegacyFormat format);
 bool Is_Block_Compressed(LegacyFormat format);
