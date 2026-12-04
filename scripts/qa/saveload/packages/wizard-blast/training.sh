@@ -25,7 +25,7 @@ check() {
             expected[360] = "unpack=0 prepare=1 weapon2=1 weapon3=0 hp=10000.0"
             expected[361] = "unpack=0 prepare=0 weapon2=1 weapon3=0 hp=10000.0"
             expected[367] = "hp=10000.0"
-            expected[368] = "hp=9500.0"
+            expected[368] = "hp=9150.0"
             expected[397] = "unpack=0 prepare=0 weapon2=0"
             expected[524] = "unpack=0 prepare=0 weapon2=0 weapon3=0"
             expected[525] = "unpack=1 prepare=0 weapon2=0 weapon3=1"

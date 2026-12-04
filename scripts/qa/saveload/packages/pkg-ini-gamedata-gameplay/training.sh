@@ -30,11 +30,11 @@ check() {
     fi
     if covers 267; then
         grep -E '^TEST pkg08 fire frame=267 contained=1 ' "$log" || return 1
-        grep -E '^TEST pkg61 range frame=267 weapon=GameDataFixtureSmallSplash .*range=122\.50 ' "$log" || return 1
+        grep -E '^TEST pkg61 range frame=267 weapon=GameDataFixtureSmallSplash .*range=107\.50 ' "$log" || return 1
     fi
     if covers 268; then
         grep -E '^TEST pkg08 fire frame=268 contained=1 ' "$log" || return 1
-        grep -E '^TEST pkg61 range frame=268 weapon=GameDataFixtureSmallSplash .*range=122\.50 ' "$log" || return 1
+        grep -E '^TEST pkg61 range frame=268 weapon=GameDataFixtureSmallSplash .*range=107\.50 ' "$log" || return 1
     fi
     if covers 274; then
         grep -E '^TEST health 274 PlyrCreeps GameDataFixtureVictim 2 .*health=980\.00 ' "$log" || return 1

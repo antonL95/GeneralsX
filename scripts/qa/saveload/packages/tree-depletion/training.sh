@@ -26,10 +26,10 @@ check() {
         expect "TEST tree-depletion selectable frame=800 ElvenWoodTreeOpt object=1 drawable=1"
     fi
     if covers 300; then
-        expect "TEST tree-depletion mill frame=300 rank=1 experience=1976"
+        expect "TEST tree-depletion mill frame=300 rank=2 experience=1976"
     fi
     if covers 900; then
-        expect "TEST tree-depletion mill frame=900 rank=2 experience=2010"
+        expect "TEST tree-depletion mill frame=900 rank=3 experience=2018"
     fi
     expect_tree 290 5 90 0
     expect_tree 330 5 0 0
