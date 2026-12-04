@@ -55,6 +55,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/WW3D2/W3dFxMaterialTest.cpp
     Libraries/WW3D2/RetailFxTest.cpp
     Libraries/WW3D2/FontNamesTest.cpp
+    Libraries/RetailShader/RetailShaderTest.cpp
 )
 
 add_library(corei_googletest INTERFACE)
@@ -66,6 +67,7 @@ target_include_directories(corei_googletest INTERFACE
 
 target_link_libraries(corei_googletest INTERFACE
     comctl32
+    core_retail_shader
     depsi_googletest
     GTest::gtest
     imm32
