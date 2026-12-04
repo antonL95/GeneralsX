@@ -1,5 +1,6 @@
 #include "RetailShader/ShaderLibrary.h"
 
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -21,16 +22,20 @@ CacheKey fixedCacheKey(uint64_t hash, bool pixel)
 
 }
 
-ShaderLibrary::ShaderLibrary(std::filesystem::path cacheFile, TranslateFunction translate, FinishFunction finish) :
-	m_cacheFile(std::move(cacheFile)), m_translate(std::move(translate)), m_finish(std::move(finish))
+ShaderLibrary::ShaderLibrary(std::filesystem::path cacheFile, TranslateFunction translate, FinishFunction finish,
+	std::uintmax_t sizeLimit) :
+	m_cacheFile(std::move(cacheFile)), m_translate(std::move(translate)), m_finish(std::move(finish)), m_sizeLimit(sizeLimit)
 {
 	std::error_code code;
 	if (m_cacheFile.empty() || !std::filesystem::exists(m_cacheFile, code))
 		return;
-	if (m_cache.load(m_cacheFile, m_stats.loadError))
+	if (m_cache.load(m_cacheFile, m_stats.loadError, m_sizeLimit))
+	{
 		m_stats.loaded = m_cache.size();
-	else
-		m_cache.clear();
+		return;
+	}
+	m_cache.clear();
+	std::filesystem::remove(m_cacheFile, code);
 }
 
 const CacheEntry *ShaderLibrary::lookup(const CacheKey &key, std::string &error)
@@ -131,10 +136,20 @@ bool ShaderLibrary::save(std::string &error)
 	std::error_code code;
 	if (m_cacheFile.has_parent_path())
 		std::filesystem::create_directories(m_cacheFile.parent_path(), code);
-	if (!m_cache.save(m_cacheFile, error))
+	const SaveResult result = m_cache.save(m_cacheFile, error, m_sizeLimit);
+	if (result == SaveResult::failed)
 		return false;
 	m_dirty = false;
-	return true;
+	if (result == SaveResult::saved)
+		return true;
+	std::filesystem::remove(m_cacheFile, code);
+	if (++m_stats.dropped > 1)
+	{
+		error.clear();
+		return true;
+	}
+	error = "shader cache passed " + std::to_string(m_sizeLimit >> 20) + " MB, the file is dropped and the next run rebuilds it";
+	return false;
 }
 
 }

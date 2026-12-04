@@ -31,13 +31,15 @@ struct LibraryStats
 	size_t hits = 0;
 	size_t built = 0;
 	size_t failures = 0;
+	size_t dropped = 0;
 	std::string loadError;
 };
 
 class ShaderLibrary
 {
 public:
-	ShaderLibrary(std::filesystem::path cacheFile, TranslateFunction translate, FinishFunction finish);
+	ShaderLibrary(std::filesystem::path cacheFile, TranslateFunction translate, FinishFunction finish,
+		std::uintmax_t sizeLimit = cacheFileLimit);
 
 	const CacheEntry *shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error);
 	std::optional<FixedProgram> fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error);
@@ -57,6 +59,7 @@ private:
 	TranslationCache m_cache;
 	std::map<CacheKey, std::string> m_failed;
 	LibraryStats m_stats;
+	std::uintmax_t m_sizeLimit;
 	bool m_dirty = false;
 };
 

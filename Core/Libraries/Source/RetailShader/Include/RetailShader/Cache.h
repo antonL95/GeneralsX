@@ -16,6 +16,14 @@ namespace RetailShader
 {
 
 constexpr uint32_t translatorVersion = 3;
+constexpr std::uintmax_t cacheFileLimit = 64u << 20;
+
+enum class SaveResult
+{
+	saved,
+	overLimit,
+	failed,
+};
 
 struct CacheKey
 {
@@ -34,6 +42,8 @@ struct CacheEntry
 };
 
 CacheKey cacheKey(std::span<const uint32_t> tokens, const Options &options);
+std::string cacheFileName();
+size_t removeStaleCaches(const std::filesystem::path &folder);
 
 using TranslateFunction =
 	std::function<std::optional<Translation>(std::span<const uint32_t>, const Options &, std::string &)>;
@@ -48,8 +58,8 @@ public:
 		const TranslateFunction &translateFunction, std::string &error);
 	std::vector<uint8_t> serialize() const;
 	bool deserialize(std::span<const uint8_t> bytes, std::string &error);
-	bool load(const std::filesystem::path &path, std::string &error);
-	bool save(const std::filesystem::path &path, std::string &error) const;
+	bool load(const std::filesystem::path &path, std::string &error, std::uintmax_t limit = cacheFileLimit);
+	SaveResult save(const std::filesystem::path &path, std::string &error, std::uintmax_t limit = cacheFileLimit) const;
 	size_t size() const { return m_entries.size(); }
 	void clear() { m_entries.clear(); }
 

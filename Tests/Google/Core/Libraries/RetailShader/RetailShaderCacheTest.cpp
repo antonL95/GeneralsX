@@ -132,7 +132,7 @@ TEST(RetailShaderCacheTest, SpirvAndCustomTranslatorsPersistThroughAFile)
 	const auto folder = std::filesystem::temp_directory_path() / "retail_shader_cache_test";
 	std::filesystem::create_directories(folder);
 	const auto path = folder / "shaders.cache";
-	ASSERT_TRUE(cache.save(path, error)) << error;
+	ASSERT_EQ(cache.save(path, error), SaveResult::saved) << error;
 	EXPECT_FALSE(std::filesystem::exists(path.string() + ".tmp"));
 
 	TranslationCache loaded;

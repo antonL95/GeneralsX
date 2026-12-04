@@ -4,7 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace RetailShader
 {
@@ -13,7 +15,8 @@ namespace
 
 constexpr uint32_t cacheMagic = 0x43485352u;
 constexpr uint32_t cacheFormat = 2;
-constexpr std::uintmax_t cacheFileLimit = 256u << 20;
+constexpr std::string_view cacheFilePrefix = "retail-shader-v";
+constexpr std::string_view cacheFileSuffix = ".cache";
 
 uint64_t mix(uint64_t hash, uint8_t byte)
 {
@@ -330,7 +333,7 @@ bool TranslationCache::deserialize(std::span<const uint8_t> bytes, std::string &
 	}
 }
 
-bool TranslationCache::load(const std::filesystem::path &path, std::string &error)
+bool TranslationCache::load(const std::filesystem::path &path, std::string &error, std::uintmax_t limit)
 {
 	std::error_code code;
 	const auto size = std::filesystem::file_size(path, code);
@@ -339,9 +342,9 @@ bool TranslationCache::load(const std::filesystem::path &path, std::string &erro
 		error = "cannot read " + path.string() + ": " + code.message();
 		return false;
 	}
-	if (size > cacheFileLimit)
+	if (size > limit)
 	{
-		error = "cache file too large";
+		error = "cache file passes the size limit";
 		return false;
 	}
 	std::vector<uint8_t> bytes(static_cast<size_t>(size));
@@ -354,9 +357,14 @@ bool TranslationCache::load(const std::filesystem::path &path, std::string &erro
 	return deserialize(bytes, error);
 }
 
-bool TranslationCache::save(const std::filesystem::path &path, std::string &error) const
+SaveResult TranslationCache::save(const std::filesystem::path &path, std::string &error, std::uintmax_t limit) const
 {
 	const auto bytes = serialize();
+	if (bytes.size() > limit)
+	{
+		error = "cache passes the size limit";
+		return SaveResult::overLimit;
+	}
 	auto temporary = path;
 	temporary += ".tmp";
 	{
@@ -365,7 +373,7 @@ bool TranslationCache::save(const std::filesystem::path &path, std::string &erro
 			!file.flush())
 		{
 			error = "cannot write " + temporary.string();
-			return false;
+			return SaveResult::failed;
 		}
 	}
 	std::error_code code;
@@ -374,9 +382,39 @@ bool TranslationCache::save(const std::filesystem::path &path, std::string &erro
 	{
 		std::filesystem::remove(temporary, code);
 		error = "cannot replace " + path.string();
-		return false;
+		return SaveResult::failed;
 	}
-	return true;
+	return SaveResult::saved;
+}
+
+std::string cacheFileName()
+{
+	return std::string(cacheFilePrefix) + std::to_string(translatorVersion) + std::string(cacheFileSuffix);
+}
+
+size_t removeStaleCaches(const std::filesystem::path &folder)
+{
+	const std::string current = cacheFileName();
+	const std::string temporarySuffix = std::string(cacheFileSuffix) + ".tmp";
+	std::vector<std::filesystem::path> stale;
+	std::error_code code;
+	for (std::filesystem::directory_iterator it(folder, code), end; !code && it != end; it.increment(code))
+	{
+		const std::string name = it->path().filename().string();
+		if (name == current || !name.starts_with(cacheFilePrefix))
+			continue;
+		std::error_code kind;
+		if ((name.ends_with(cacheFileSuffix) || name.ends_with(temporarySuffix)) && it->is_regular_file(kind))
+			stale.push_back(it->path());
+	}
+	size_t removed = 0;
+	for (const auto &path : stale)
+	{
+		std::error_code removal;
+		if (std::filesystem::remove(path, removal))
+			++removed;
+	}
+	return removed;
 }
 
 }

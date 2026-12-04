@@ -203,3 +203,73 @@ TEST(RetailShaderLibraryTest, StartsEmptyOnABrokenCacheFile)
 	EXPECT_EQ(reloaded.stats().loaded, 1u);
 	std::filesystem::remove(path);
 }
+
+TEST(RetailShaderLibraryTest, DropsTheCacheFileOnceItPassesTheLimit)
+{
+	const auto path = cachePath("retail-shader-library-limit.cache");
+	std::filesystem::remove(path);
+	std::string error;
+	{
+		Counters counters;
+		ShaderLibrary library(path, countingTranslate(counters), countingFinish(counters));
+		ASSERT_NE(library.shaderFor(pixelProgram(2), Options{}, error), nullptr) << error;
+		ASSERT_TRUE(library.save(error)) << error;
+	}
+	const auto size = std::filesystem::file_size(path);
+	Counters counters;
+	ShaderLibrary library(path, countingTranslate(counters), countingFinish(counters), size + 16);
+	EXPECT_EQ(library.stats().loaded, 1u);
+	const auto *kept = library.shaderFor(pixelProgram(2), Options{}, error);
+	ASSERT_NE(kept, nullptr) << error;
+	ASSERT_NE(library.shaderFor(pixelProgram(3), Options{}, error), nullptr) << error;
+	EXPECT_FALSE(library.save(error));
+	EXPECT_NE(error.find("dropped"), std::string::npos);
+	EXPECT_FALSE(std::filesystem::exists(path));
+	EXPECT_EQ(library.stats().dropped, 1u);
+	EXPECT_EQ(library.shaderFor(pixelProgram(2), Options{}, error), kept);
+	ASSERT_NE(library.shaderFor(pixelProgram(4), Options{}, error), nullptr) << error;
+	EXPECT_TRUE(library.save(error)) << error;
+	EXPECT_TRUE(error.empty());
+	EXPECT_EQ(library.stats().dropped, 2u);
+	EXPECT_FALSE(std::filesystem::exists(path));
+}
+
+TEST(RetailShaderLibraryTest, RemovesACacheFileOverTheLimitAtLoad)
+{
+	const auto path = cachePath("retail-shader-library-oversized.cache");
+	std::filesystem::remove(path);
+	std::string error;
+	{
+		Counters counters;
+		ShaderLibrary library(path, countingTranslate(counters), countingFinish(counters));
+		ASSERT_NE(library.shaderFor(pixelProgram(2), Options{}, error), nullptr) << error;
+		ASSERT_TRUE(library.save(error)) << error;
+	}
+	Counters counters;
+	ShaderLibrary library(path, countingTranslate(counters), countingFinish(counters), 8);
+	EXPECT_EQ(library.stats().loaded, 0u);
+	EXPECT_FALSE(library.stats().loadError.empty());
+	EXPECT_FALSE(std::filesystem::exists(path));
+}
+
+TEST(RetailShaderLibraryTest, RemovesCachesOfOtherTranslatorVersions)
+{
+	const auto folder = cachePath("retail-shader-library-stale");
+	std::filesystem::remove_all(folder);
+	std::filesystem::create_directories(folder);
+	const auto touch = [&](const std::string &name) { std::ofstream(folder / name, std::ios::binary) << "x"; };
+	touch(cacheFileName());
+	touch("retail-shader-v1.cache");
+	touch("retail-shader-v2.cache.tmp");
+	touch("retail-shader-notes.txt");
+	touch("other.cache");
+	EXPECT_EQ(cacheFileName(), "retail-shader-v" + std::to_string(translatorVersion) + ".cache");
+	EXPECT_EQ(removeStaleCaches(folder), 2u);
+	EXPECT_TRUE(std::filesystem::exists(folder / cacheFileName()));
+	EXPECT_FALSE(std::filesystem::exists(folder / "retail-shader-v1.cache"));
+	EXPECT_FALSE(std::filesystem::exists(folder / "retail-shader-v2.cache.tmp"));
+	EXPECT_TRUE(std::filesystem::exists(folder / "retail-shader-notes.txt"));
+	EXPECT_TRUE(std::filesystem::exists(folder / "other.cache"));
+	EXPECT_EQ(removeStaleCaches(folder / "missing"), 0u);
+	std::filesystem::remove_all(folder);
+}
