@@ -3,6 +3,8 @@ set(SHADER_TRIAL_VULKAN_SDK "$ENV{HOME}/VulkanSDK/1.4.363.0/macOS" CACHE PATH "V
 add_executable(retail_shader_trial
     Capture.cpp
     Capture.h
+    CaptureLayout.cpp
+    CaptureLayout.h
     Compare.cpp
     Compare.h
     Dxso.cpp
@@ -20,8 +22,6 @@ add_executable(retail_shader_trial
     Spirv.h
     SpirvPatch.cpp
     SpirvPatch.h
-    Translate.cpp
-    Translate.h
     VulkanRun.cpp
     Ways.cpp
     Ways.h

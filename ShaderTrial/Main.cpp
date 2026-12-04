@@ -3,7 +3,7 @@
 #include "GpuRun.h"
 #include "Reference.h"
 #include "Sm.h"
-#include "Translate.h"
+#include "CaptureLayout.h"
 #include "Ways.h"
 
 #include <algorithm>

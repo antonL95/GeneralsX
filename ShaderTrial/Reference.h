@@ -2,7 +2,7 @@
 
 #include "Capture.h"
 #include "Sm.h"
-#include "Translate.h"
+#include "CaptureLayout.h"
 
 #include <array>
 #include <functional>
