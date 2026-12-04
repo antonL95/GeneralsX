@@ -13,7 +13,7 @@
 namespace RetailShader
 {
 
-constexpr uint32_t translatorVersion = 2;
+constexpr uint32_t translatorVersion = 3;
 
 struct CacheKey
 {

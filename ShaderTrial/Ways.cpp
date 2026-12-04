@@ -26,14 +26,15 @@ std::vector<VertexAttribute> ownAttributes(const RetailShader::Interface &vertex
 	return attributes;
 }
 
-std::vector<uint8_t> libraryConstants(const ConstantBlock &block, const Capture &capture)
+std::vector<uint8_t> libraryConstants(const ConstantBlock &block, const Capture &capture,
+	const RetailShader::Interface &interface)
 {
 	RetailShader::Constants constants;
 	std::memcpy(constants.c, block.c, sizeof(constants.c));
-	std::memcpy(constants.b, block.b, sizeof(constants.b));
+	for (unsigned index = 0; index < RetailShader::boolConstantCount; ++index)
+		constants.setBool(index, block.b[index / 4][index % 4] != 0);
 	constants.setAlphaTest(capture.alphaTest != 0, RetailShader::CompareFunction::GreaterEqual, capture.alphaRef);
-	const auto *bytes = reinterpret_cast<const uint8_t *>(&constants);
-	return {bytes, bytes + sizeof(constants)};
+	return constants.pack(RetailShader::uniformLayout(interface));
 }
 
 enum class OwnRoute
@@ -69,9 +70,9 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 	program.crop = std::array<float, 4>{vsConstants.viewport[0], vsConstants.viewport[1], vsConstants.viewport[2],
 		vsConstants.viewport[3]};
 	program.buffers.push_back({true, false, RetailShader::glslVertexConstantBinding, RetailShader::mslVertexConstantBuffer, 0,
-		libraryConstants(vsConstants, capture)});
+		libraryConstants(vsConstants, capture, vertex->interface)});
 	program.buffers.push_back({false, true, RetailShader::glslPixelConstantBinding, 0, RetailShader::mslPixelConstantBuffer,
-		libraryConstants(psConstants, capture)});
+		libraryConstants(psConstants, capture, pixel->interface)});
 	program.samplerSpirvBase = RetailShader::glslPixelTextureBinding;
 	program.vertexEntry = vertex->entry;
 	program.pixelEntry = pixel->entry;

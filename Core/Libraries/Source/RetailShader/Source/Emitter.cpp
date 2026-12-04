@@ -1,6 +1,7 @@
 #include "RetailShader/Translator.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -75,6 +76,21 @@ uint32_t d3d8InputUsage(uint32_t reg, uint32_t &index)
 	return UsageTexcoord;
 }
 
+}
+
+UniformLayout uniformLayout(const Interface &interface)
+{
+	return {interface.floatConstantsUsed, interface.intConstantsUsed, interface.boolConstantsUsed};
+}
+
+std::vector<uint8_t> Constants::pack(const UniformLayout &layout) const
+{
+	std::vector<uint8_t> bytes(layout.bytes(), 0);
+	std::memcpy(bytes.data(), c, std::min<size_t>(layout.floatRegisters, floatConstantCount) * uniformRegisterBytes);
+	std::memcpy(bytes.data() + layout.intOffset(), i, std::min<size_t>(layout.intRegisters, intConstantCount) * uniformRegisterBytes);
+	std::memcpy(bytes.data() + layout.boolOffset(), &boolMask, sizeof(boolMask));
+	std::memcpy(bytes.data() + layout.fixedOffset(), &fixed, sizeof(fixed));
+	return bytes;
 }
 
 uint32_t varyingLocation(uint32_t usage, uint32_t index)
@@ -284,7 +300,7 @@ private:
 				if (source.relative)
 				{
 					m_interface.relativeConstants = true;
-					m_interface.floatConstantsUsed = floatConstantCount;
+					m_interface.floatConstantsUsed = m_shader.pixel ? pixelFloatConstantCount : floatConstantCount;
 				}
 				break;
 			case RegConstInt: m_interface.intConstantsUsed = std::max(m_interface.intConstantsUsed, source.index + 1); break;
@@ -366,6 +382,16 @@ private:
 		m_samplers[slot] = m_options.textureKinds[slot];
 	}
 
+	std::string registerDeclarations() const
+	{
+		std::string result;
+		if (m_interface.floatConstantsUsed)
+			result += " vec4 c[" + text(m_interface.floatConstantsUsed) + "];";
+		if (m_interface.intConstantsUsed)
+			result += " ivec4 i[" + text(m_interface.intConstantsUsed) + "];";
+		return result;
+	}
+
 	std::string prelude() const
 	{
 		std::string result;
@@ -376,8 +402,8 @@ private:
 				"#define CONSTANTS int unusedConstants\n#define PASS_CONSTANTS 0\n"
 				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n"
 				"layout(std140, set = 0, binding = ") + text(m_shader.pixel ? glslPixelConstantBinding : glslVertexConstantBinding) +
-				") uniform Constants { vec4 c[256]; ivec4 i[16]; ivec4 b[4]; vec4 position; vec4 alphaTest;"
-				" vec4 fogColor; vec4 fog; vec4 bumpMatrix[8]; vec4 bumpLuminance[8]; } U;\n";
+				") uniform Constants {" + registerDeclarations() + " uint b; vec4 alphaTest; vec4 fogColor; vec4 fog;"
+				" vec4 bumpMatrix[" + text(bumpStageCount) + "]; vec4 bumpLuminance[" + text(bumpStageCount) + "]; } U;\n";
 		result +=
 			"float d_mul1(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }\n"
 			"float4 d_mul(float4 a, float4 b) { return float4(d_mul1(a.x, b.x), d_mul1(a.y, b.y), d_mul1(a.z, b.z),"
@@ -413,7 +439,8 @@ private:
 			" if (op == 3) return a >= b; if (op == 4) return a < b; if (op == 5) return a != b; return a <= b; }\n";
 		if (m_interface.relativeConstants)
 		{
-			result += "float4 crel(CONSTANTS, int i)\n{\n\tif (i < 0 || i > 255) return float4(0.0);\n";
+			result += "float4 crel(CONSTANTS, int i)\n{\n\tif (i < 0 || i > " + text(m_interface.floatConstantsUsed - 1) +
+				") return float4(0.0);\n";
 			for (const auto &[index, values] : m_floatDefs)
 				result += "\tif (i == " + text(index) + ") return " + literal4(values) + ";\n";
 			result += "\treturn U.c[i];\n}\n";
@@ -555,7 +582,7 @@ private:
 		for (const auto &[location, slot] : m_varyings)
 			m_interface.varyings.push_back({location, slot.usage, slot.index});
 		const std::string position = positionValue();
-		const std::string fix = "\tfloat4 p = " + position + ";\n\tp.xy = p.xy * U.position.xy + U.position.zw * p.w;\n";
+		const std::string fix = "\tfloat4 p = " + position + ";\n";
 		std::string result = vertexInputs();
 		result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
 		for (const auto &[location, value] : outputs)
@@ -691,7 +718,7 @@ private:
 				const auto def = m_boolDefs.find(index);
 				if (def != m_boolDefs.end())
 					return def->second ? "true" : "false";
-				return "(U.b[" + text(index / 4) + "][" + text(index % 4) + "] != 0)";
+				return "((U.b & " + text(1u << index) + "u) != 0u)";
 			}
 			case RegLoop: return currentLoop();
 			case RegMisc: return index ? "vFace" : "vPos";

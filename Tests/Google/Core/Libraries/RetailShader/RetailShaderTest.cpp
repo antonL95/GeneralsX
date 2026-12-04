@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 #include <vector>
 
 namespace
@@ -191,12 +193,49 @@ TEST(RetailShaderTest, VaryingLocationsFollowTheContract)
 	EXPECT_LT(varyingLocation(UsagePointSize, 0), varyingLocationCount);
 }
 
-TEST(RetailShaderTest, ConstantsMatchTheStd140Block)
+TEST(RetailShaderTest, UniformBlockFollowsTheLayerLayout)
 {
-	EXPECT_EQ(sizeof(Constants), 4736u);
-	EXPECT_EQ(offsetof(Constants, i), 4096u);
-	EXPECT_EQ(offsetof(Constants, b), 4352u);
-	EXPECT_EQ(offsetof(Constants, fixed), 4416u);
+	EXPECT_EQ(uniformFixedBytes, 304u);
+	const auto skinned = translated(skinnedVertexShader());
+	const auto layout = uniformLayout(skinned.interface);
+	EXPECT_EQ(layout.floatRegisters, floatConstantCount);
+	EXPECT_EQ(layout.intOffset(), 4096u);
+	EXPECT_EQ(layout.boolOffset(), 4096u + layout.intRegisters * 16u);
+	EXPECT_EQ(layout.fixedOffset(), layout.boolOffset() + 16u);
+	EXPECT_NE(skinned.text.find("vec4 c[256]; uint b; vec4 alphaTest;"), std::string::npos);
+	EXPECT_EQ(skinned.text.find("position"), std::string::npos);
+
+	const auto pixel = translated(killingPixelShader(2));
+	EXPECT_EQ(pixel.text.find("ivec4 i["), std::string::npos);
+	EXPECT_LT(uniformLayout(pixel.interface).floatRegisters, pixelFloatConstantCount);
+}
+
+TEST(RetailShaderTest, ConstantsPackIntoTheLayout)
+{
+	Constants constants;
+	constants.c[1][2] = 3.0f;
+	constants.i[0][0] = 7;
+	constants.setBool(3, true);
+	constants.setBool(5, true);
+	constants.setBool(5, false);
+	constants.setAlphaTest(true, CompareFunction::GreaterEqual, 96);
+	const UniformLayout layout{2, 1, 4};
+	const auto bytes = constants.pack(layout);
+	ASSERT_EQ(bytes.size(), 2u * 16u + 16u + 16u + uniformFixedBytes);
+	float value = 0.0f;
+	std::memcpy(&value, bytes.data() + 16 + 8, 4);
+	EXPECT_EQ(value, 3.0f);
+	int32_t integer = 0;
+	std::memcpy(&integer, bytes.data() + layout.intOffset(), 4);
+	EXPECT_EQ(integer, 7);
+	uint32_t mask = 0;
+	std::memcpy(&mask, bytes.data() + layout.boolOffset(), 4);
+	EXPECT_EQ(mask, 1u << 3);
+	float alpha[4] = {};
+	std::memcpy(alpha, bytes.data() + layout.fixedOffset(), 16);
+	EXPECT_EQ(alpha[0], 1.0f);
+	EXPECT_EQ(alpha[1], 96.0f);
+	EXPECT_EQ(alpha[2], 7.0f);
 }
 
 TEST(RetailShaderTest, BytecodeHashSeparatesPrograms)

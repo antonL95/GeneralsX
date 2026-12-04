@@ -13,6 +13,7 @@ namespace RetailShader
 {
 
 constexpr unsigned floatConstantCount = 256;
+constexpr unsigned pixelFloatConstantCount = 224;
 constexpr unsigned intConstantCount = 16;
 constexpr unsigned boolConstantCount = 16;
 constexpr unsigned textureSlotCount = 16;
@@ -56,7 +57,6 @@ enum class FogMode : int32_t
 
 struct FixedState
 {
-	float position[4] = {1.0f, 1.0f, 0.0f, 0.0f};
 	float alphaTest[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	float fogColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	float fog[4] = {0.0f, 0.0f, 1.0f, 0.0f};
@@ -64,20 +64,40 @@ struct FixedState
 	float bumpLuminance[bumpStageCount][4] = {};
 };
 
+constexpr uint32_t uniformRegisterBytes = 16;
+constexpr uint32_t uniformBoolBytes = 16;
+constexpr uint32_t uniformFixedBytes = sizeof(FixedState);
+
+struct UniformLayout
+{
+	uint32_t floatRegisters = 0;
+	uint32_t intRegisters = 0;
+	uint32_t boolRegisters = 0;
+
+	constexpr uint32_t intOffset() const { return floatRegisters * uniformRegisterBytes; }
+	constexpr uint32_t boolOffset() const { return intOffset() + intRegisters * uniformRegisterBytes; }
+	constexpr uint32_t fixedOffset() const { return boolOffset() + uniformBoolBytes; }
+	constexpr uint32_t bytes() const { return fixedOffset() + uniformFixedBytes; }
+};
+
 struct Constants
 {
 	float c[floatConstantCount][4] = {};
 	int32_t i[intConstantCount][4] = {};
-	int32_t b[boolConstantCount / 4][4] = {};
+	uint32_t boolMask = 0;
 	FixedState fixed;
 
-	void setBool(unsigned index, bool value) { b[index / 4][index % 4] = value ? 1 : 0; }
+	void setBool(unsigned index, bool value)
+	{
+		boolMask = value ? boolMask | 1u << index : boolMask & ~(1u << index);
+	}
 	void setAlphaTest(bool enabled, CompareFunction function, unsigned reference)
 	{
 		fixed.alphaTest[0] = enabled ? 1.0f : 0.0f;
 		fixed.alphaTest[1] = static_cast<float>(reference);
 		fixed.alphaTest[2] = static_cast<float>(static_cast<int32_t>(function));
 	}
+	std::vector<uint8_t> pack(const UniformLayout &layout) const;
 };
 
 struct Options
@@ -134,6 +154,7 @@ struct Translation
 };
 
 uint32_t varyingLocation(uint32_t usage, uint32_t index);
+UniformLayout uniformLayout(const Interface &interface);
 std::optional<Translation> translate(const Shader &shader, const Options &options, std::string &error);
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error);
 
