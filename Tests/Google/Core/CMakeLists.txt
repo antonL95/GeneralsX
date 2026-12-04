@@ -58,6 +58,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/RetailShader/RetailShaderTest.cpp
     Libraries/RetailShader/RetailShaderCacheTest.cpp
     Libraries/RetailShader/RetailShaderEffectStateTest.cpp
+    Libraries/RetailShader/RetailShaderFixedDrawTest.cpp
     Libraries/RetailShader/RetailShaderFixedFunctionTest.cpp
 )
 

@@ -2,11 +2,13 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/Bytecode.h
     Include/RetailShader/Cache.h
     Include/RetailShader/EffectState.h
+    Include/RetailShader/FixedDraw.h
     Include/RetailShader/FixedFunction.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
     Source/Cache.cpp
     Source/EffectState.cpp
+    Source/FixedDraw.cpp
     Source/FixedFunction.cpp
     Source/GlslCommon.cpp
     Source/GlslCommon.h

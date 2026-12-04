@@ -262,8 +262,7 @@ TEST(RetailShaderFixedFunction, LightingSumsTheKeyedLights)
 	key.colorVertex = false;
 	EXPECT_TRUE(contains(vertexText(key), "lit.w = U.c[12].w;"));
 	key.normal = false;
-	std::string error;
-	EXPECT_FALSE(fixedVertexShader(key, error));
+	EXPECT_TRUE(contains(vertexText(key), "vec3 normal = vec3(0.0);"));
 }
 
 TEST(RetailShaderFixedFunction, ScreenPositionsSkipTransformsAndUseSpecularFog)

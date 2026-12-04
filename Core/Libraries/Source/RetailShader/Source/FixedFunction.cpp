@@ -63,8 +63,6 @@ public:
 		const bool screen = m_key.position == PositionKind::Screen;
 		if (screen && m_key.lighting)
 			throw std::runtime_error("lighting with pretransformed vertices");
-		if (m_key.lighting && !m_key.normal)
-			throw std::runtime_error("lighting without normals");
 		std::string out = "#version 450\n" + Glsl::uniformBlock(false, FixedRegister::vertexCount, 0);
 		addInput(out, positionLocation, screen ? UsagePositionT : UsagePosition, 0, "position");
 		if (m_key.normal)
