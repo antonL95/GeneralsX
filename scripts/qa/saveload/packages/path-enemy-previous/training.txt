@@ -1,0 +1,25 @@
+150 create Player_1 PathEnemyMover 0 600,2900,0
+150 create PlyrCreeps PathEnemyStander 0 605,2905,0
+151 stance PlyrCreeps PathEnemyStander 0 HoldGround
+152 path-neighbour-probe Player_1 PathEnemyMover 0 shared 610 2900
+153 destroy Player_1 PathEnemyMover 0
+153 destroy PlyrCreeps PathEnemyStander 0
+160 create Player_1 PathEnemyMover 0 600,2900,0
+160 create PlyrCreeps PathEnemyStander 0 615,2905,0
+161 stance PlyrCreeps PathEnemyStander 0 HoldGround
+162 path-neighbour-probe Player_1 PathEnemyMover 0 new 610 2900
+163 destroy Player_1 PathEnemyMover 0
+163 destroy PlyrCreeps PathEnemyStander 0
+170 create Player_1 PathEnemyMover 0 600,2900,0
+170 create PlyrCreeps PathEnemyStander 0 605,2905,0
+171 stance PlyrCreeps PathEnemyStander 0 HoldGround
+172 path-neighbour-probe Player_1 PathEnemyMover 0 shared-none 610 2900
+173 destroy Player_1 PathEnemyMover 0
+173 destroy PlyrCreeps PathEnemyStander 0
+240 create Player_1 PathEnemyMover 0 600,2900,0
+240 create PlyrCreeps PathEnemyStander 0 595,2905,0
+241 stance PlyrCreeps PathEnemyStander 0 HoldGround
+241 stance Player_1 PathEnemyMover 0 HoldGround
+246 path-neighbour-probe Player_1 PathEnemyMover 0 resumed 590 2900
+247 destroy Player_1 PathEnemyMover 0
+247 destroy PlyrCreeps PathEnemyStander 0

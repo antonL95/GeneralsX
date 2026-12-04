@@ -1910,11 +1910,12 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			if (isBlockedForHuman(*cell, obj))
 				return FALSE;
 
-			const Bool inPreviousFootprint = info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j);
+			if (info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j))
+				continue;
+
 			PathfindCell::CellFlags flags = cell->getFlags();
 			if ((flags == PathfindCell::UNIT_GOAL) || (flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
-				if (!inPreviousFootprint)
-					info.allyGoal = true;
+				info.allyGoal = true;
 			} else if (flags == PathfindCell::NO_UNITS) {
 				continue;  // Nobody is here, so it's ok.
 			}
@@ -1930,7 +1931,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 
 			Bool check = false;
 			Object *unit = nullptr;
-			if (!inPreviousFootprint && (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
+			if (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING) {
 				unit = TheGameLogic->findObjectByID(posUnit);
 				const Bool movingAlly = unit && obj->getRelationship(unit) == ALLIES;
 				if (movingAlly && isSameHorde(obj, unit)) {
@@ -1972,16 +1973,13 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				continue;
 			}
 			if (passesOverOccupant(obj, unit, ally)) {
-				if (!inPreviousFootprint)
-					info.allyGoal = false;
+				info.allyGoal = false;
 				continue;
 			}
 			if (!ally && obj->isKindOf(KINDOF_INFANTRY) && unit->isKindOf(KINDOF_INFANTRY)) {
 				continue;
 			}
 			if (ally) {
-				if (inPreviousFootprint)
-					continue;
 				if (!unit->getAIUpdateInterface()) {
 					return false;
 				}
