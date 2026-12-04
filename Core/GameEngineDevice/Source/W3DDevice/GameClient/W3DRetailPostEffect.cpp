@@ -103,6 +103,7 @@ Com<IDirect3DVolumeTexture9> makeVolume(IDirect3DDevice9 *device, std::span<cons
 	}
 	if (FAILED(volume->UnlockBox(0)))
 		return {};
+	Layer_Effect_Texture_Written(volume.get(), 0);
 	return volume;
 }
 

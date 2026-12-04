@@ -242,6 +242,12 @@ public:
 	virtual void Texture_Created(IDirect3DBaseTexture8 *texture) = 0;
 	virtual void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) = 0;
 	virtual void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) = 0;
+	virtual void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect) = 0;
+	virtual void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect) = 0;
+	virtual void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) = 0;
+	virtual void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) = 0;
+
+	static constexpr unsigned AllLevels = 0xffffffffu;
 
 protected:
 	~DX8TextureObserver() = default;
@@ -605,6 +611,26 @@ public:
 	{
 		if (TextureObserver != nullptr && texture != nullptr)
 			TextureObserver->Effect_Texture_Created(texture);
+	}
+	static void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level = 0, unsigned face = 0, const RECT *rect = nullptr)
+	{
+		if (TextureObserver != nullptr && texture != nullptr)
+			TextureObserver->Texture_Written(texture, level, face, rect);
+	}
+	static void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect = nullptr)
+	{
+		if (TextureObserver != nullptr && surface != nullptr)
+			TextureObserver->Surface_Written(surface, rect);
+	}
+	static void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination)
+	{
+		if (TextureObserver != nullptr && source != nullptr && destination != nullptr)
+			TextureObserver->Texture_Updated(source, destination);
+	}
+	static void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
+	{
+		if (TextureObserver != nullptr && texture != nullptr)
+			TextureObserver->Effect_Texture_Written(texture, level);
 	}
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
 	/// Returns the display format - added by TR for video playback - not part of W3D
@@ -1043,6 +1069,7 @@ WWINLINE void DX8Wrapper::_Copy_DX8_Rects(
   cRects,
   pDestinationSurface,
   pDestPointsArray));
+	Surface_Written(pDestinationSurface);
 }
 
 WWINLINE Vector4 DX8Wrapper::Convert_Color(unsigned color)

@@ -243,6 +243,7 @@ SurfaceClass::LockedSurfacePtr SurfaceClass::Lock(int *pitch, const Vector2i &mi
 void SurfaceClass::Unlock()
 {
 	DX8_ErrorCode(D3DSurface->UnlockRect());
+	DX8Wrapper::Surface_Written(D3DSurface);
 }
 
 /***********************************************************************************************
@@ -281,6 +282,7 @@ void SurfaceClass::Clear()
 	}
 
 	DX8_ErrorCode(D3DSurface->UnlockRect());
+	DX8Wrapper::Surface_Written(D3DSurface);
 }
 
 
@@ -320,6 +322,7 @@ void SurfaceClass::Copy(const unsigned char *other)
 	}
 
 	DX8_ErrorCode(D3DSurface->UnlockRect());
+	DX8Wrapper::Surface_Written(D3DSurface);
 }
 
 
@@ -365,6 +368,7 @@ void SurfaceClass::Copy(const Vector2i &min, const Vector2i &max, const unsigned
 	}
 
 	DX8_ErrorCode(D3DSurface->UnlockRect());
+	DX8Wrapper::Surface_Written(D3DSurface);
 }
 
 
@@ -478,6 +482,7 @@ void SurfaceClass::Copy(
 		if (dest.bottom>int(sd.Height)) dest.bottom=int(sd.Height);
 
 		DX8_ErrorCode(D3DXLoadSurfaceFromSurface(D3DSurface,nullptr,&dest,other->D3DSurface,nullptr,&src,D3DX_FILTER_NONE,0));
+		DX8Wrapper::Surface_Written(D3DSurface);
 	}
 }
 
@@ -520,6 +525,7 @@ void SurfaceClass::Stretch_Copy(
 	dest.bottom=dsty+dstheight;
 
 	DX8_ErrorCode(D3DXLoadSurfaceFromSurface(D3DSurface,nullptr,&dest,other->D3DSurface,nullptr,&src,D3DX_FILTER_TRIANGLE ,0));
+	DX8Wrapper::Surface_Written(D3DSurface);
 }
 
 /***********************************************************************************************

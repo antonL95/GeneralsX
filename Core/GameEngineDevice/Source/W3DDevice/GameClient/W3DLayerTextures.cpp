@@ -9,6 +9,8 @@
 
 #include "W3DLayerTextureTrack.inl"
 
+static_assert(W3DLayerAllLevels == DX8TextureObserver::AllLevels);
+
 namespace
 {
 struct Api8
@@ -36,7 +38,11 @@ bool W3DLayerTextureState::Add(const void *texture, const Render::TextureRequest
 		Refuse(request, "device refused");
 		return false;
 	}
+	mirror.dirty = Render::DirtyRectAccumulator::From_Texture_Desc(mirror.plan.desc);
+	const bool sampledOnly = request.role == Render::TextureRole::Sampled;
 	mirrors.emplace(texture, std::move(mirror));
+	if (sampledOnly)
+		Mark(texture, nullptr, W3DLayerAllLevels, 0);
 	++totals.created;
 	++totals.live;
 	return true;
@@ -52,6 +58,67 @@ void W3DLayerTextureState::Forget(const void *texture)
 	mirrors.erase(found);
 	++totals.released;
 	--totals.live;
+}
+
+void W3DLayerTextureState::Mark(const void *texture, const Render::TextureRegion *region, std::uint32_t level,
+	std::uint32_t slice)
+{
+	const auto found = mirrors.find(texture);
+	if (found == mirrors.end())
+		return;
+	W3DLayerTextureMirror &mirror = found->second;
+	const Render::TextureUsage usage = mirror.plan.desc.usage;
+	if (Render::Has_Usage(usage, Render::TextureUsage::ColorTarget) || Render::Has_Usage(usage, Render::TextureUsage::DepthTarget))
+		return;
+	++totals.writes;
+	bool marked = false;
+	if (region != nullptr)
+		marked = mirror.dirty.Mark_Region(*region);
+	else if (level == W3DLayerAllLevels)
+	{
+		mirror.dirty.Mark_All();
+		marked = true;
+	}
+	else
+		marked = mirror.dirty.Mark_Full_Level(level, slice);
+	if (!marked)
+		mirror.dirty.Mark_All();
+	if (!mirror.queued)
+	{
+		mirror.queued = true;
+		queue.push_back(texture);
+	}
+}
+
+void W3DLayerTextureState::Upload(W3DLayerTextureMirror &mirror, const Render::TextureRegion &region, const void *source,
+	std::uint32_t rowPitch, std::uint32_t slicePitch)
+{
+	const Render::SubresourceLayout sourceLayout =
+		Render::Compute_Source_Layout(mirror.plan.sourceFormat, region.width, region.height, region.depth);
+	const Render::SubresourceLayout layout =
+		Render::Compute_Destination_Layout(mirror.plan.desc.format, region.width, region.height, region.depth);
+	std::vector<std::uint8_t> staging(layout.totalBytes);
+	Render::ConvertSubresourceDesc convert;
+	convert.sourceFormat = mirror.plan.sourceFormat;
+	convert.width = region.width;
+	convert.height = region.height;
+	convert.depth = region.depth;
+	convert.source = source;
+	convert.sourceRowPitch = rowPitch;
+	convert.sourceSlicePitch = slicePitch != 0 ? slicePitch : rowPitch * sourceLayout.rowCount;
+	convert.destination = staging.data();
+	convert.destinationRowPitch = layout.rowBytes;
+	convert.destinationSlicePitch = layout.sliceBytes;
+	convert.options.supportsDepth24Stencil8 = device->Caps().depth24Stencil8;
+	convert.options.supportsPacked16 = device->Caps().packed16;
+	if (!Render::Convert_Subresource(convert))
+	{
+		++totals.failedUploads;
+		return;
+	}
+	device->Upload_Texture(mirror.id, region, staging.data(), layout.rowBytes, layout.sliceBytes);
+	++totals.uploads;
+	totals.uploadedBytes += layout.totalBytes;
 }
 
 void W3DLayerTextureState::Refuse(const Render::TextureRequest &request, const std::string &error)
@@ -95,6 +162,99 @@ void W3DLayerTextures::Texture_Named(IDirect3DBaseTexture8 *texture, const char 
 void W3DLayerTextures::Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 {
 	Track_Effect_Texture(Shared, texture);
+}
+
+void W3DLayerTextures::Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect)
+{
+	if (rect == nullptr)
+	{
+		Shared->Mark(texture, nullptr, level, face);
+		return;
+	}
+	Render::TextureRegion region;
+	region.level = level;
+	region.slice = face;
+	region.x = static_cast<std::uint32_t>(rect->left);
+	region.y = static_cast<std::uint32_t>(rect->top);
+	region.width = static_cast<std::uint32_t>(rect->right - rect->left);
+	region.height = static_cast<std::uint32_t>(rect->bottom - rect->top);
+	Shared->Mark(texture, &region, level, face);
+}
+
+void W3DLayerTextures::Surface_Written(IDirect3DSurface8 *surface, const RECT *rect)
+{
+	IDirect3DTexture8 *flat = nullptr;
+	if (SUCCEEDED(surface->GetContainer(IID_IDirect3DTexture8, reinterpret_cast<void **>(&flat))) && flat != nullptr)
+	{
+		const DWORD levels = flat->GetLevelCount();
+		for (DWORD level = 0; level < levels; ++level)
+		{
+			IDirect3DSurface8 *candidate = nullptr;
+			if (FAILED(flat->GetSurfaceLevel(level, &candidate)))
+				continue;
+			const bool match = candidate == surface;
+			candidate->Release();
+			if (match)
+			{
+				Texture_Written(flat, level, 0, rect);
+				break;
+			}
+		}
+		flat->Release();
+		return;
+	}
+	IDirect3DCubeTexture8 *cube = nullptr;
+	if (FAILED(surface->GetContainer(IID_IDirect3DCubeTexture8, reinterpret_cast<void **>(&cube))) || cube == nullptr)
+		return;
+	const DWORD levels = cube->GetLevelCount();
+	for (DWORD face = 0; face < 6; ++face)
+		for (DWORD level = 0; level < levels; ++level)
+		{
+			IDirect3DSurface8 *candidate = nullptr;
+			if (FAILED(cube->GetCubeMapSurface(static_cast<D3DCUBEMAP_FACES>(face), level, &candidate)))
+				continue;
+			const bool match = candidate == surface;
+			candidate->Release();
+			if (match)
+			{
+				Texture_Written(cube, level, face, rect);
+				cube->Release();
+				return;
+			}
+		}
+	cube->Release();
+}
+
+void W3DLayerTextures::Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
+{
+	Shared->Mark(texture, nullptr, level, 0);
+}
+
+void W3DLayerTextures::Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination)
+{
+	const auto found = Shared->mirrors.find(destination);
+	if (found == Shared->mirrors.end())
+		return;
+	found->second.dirty.Clear();
+	found->second.dirty.Mark_All();
+	++Shared->totals.writes;
+	Flush_Mirror<Api8>(*Shared, source, found->second);
+}
+
+void W3DLayerTextures::Flush()
+{
+	std::vector<const void *> queue;
+	queue.swap(Shared->queue);
+	for (const void *key : queue)
+	{
+		const auto found = Shared->mirrors.find(key);
+		if (found == Shared->mirrors.end() || !found->second.queued)
+			continue;
+		if (found->second.effectTexture)
+			Flush_Effect_Mirror(*Shared, key, found->second);
+		else
+			Flush_Mirror<Api8>(*Shared, static_cast<IDirect3DBaseTexture8 *>(const_cast<void *>(key)), found->second);
+	}
 }
 
 const W3DLayerTextureMirror *W3DLayerTextures::Find(const void *texture) const

@@ -16,6 +16,11 @@ public:
 	void Texture_Created(IDirect3DBaseTexture8 *texture) override;
 	void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) override;
 	void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) override;
+	void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect) override;
+	void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect) override;
+	void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) override;
+	void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) override;
+	void Flush();
 
 	const W3DLayerTextureMirror *Find(const void *texture) const;
 	W3DLayerTextureTotals Counts() const;

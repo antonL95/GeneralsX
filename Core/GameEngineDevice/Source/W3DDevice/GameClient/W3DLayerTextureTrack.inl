@@ -174,4 +174,64 @@ void Track(const std::shared_ptr<W3DLayerTextureState> &state, typename Api::Bas
 		state->Refuse(request, "no private data");
 	}
 }
+
+template <typename Api>
+bool Lock_Level(typename Api::Base *texture, Render::TextureKind kind, const Render::TextureRegion &region,
+	const void *&bits, std::uint32_t &rowPitch, std::uint32_t &slicePitch)
+{
+	if (kind == Render::TextureKind::Volume)
+	{
+		D3DBOX box{region.x, region.y, region.x + region.width, region.y + region.height, region.z, region.z + region.depth};
+		D3DLOCKED_BOX locked{};
+		if (FAILED(static_cast<typename Api::Box *>(texture)->LockBox(region.level, &locked, &box, D3DLOCK_READONLY)))
+			return false;
+		bits = locked.pBits;
+		rowPitch = static_cast<std::uint32_t>(locked.RowPitch);
+		slicePitch = static_cast<std::uint32_t>(locked.SlicePitch);
+		return true;
+	}
+	RECT rect{LONG(region.x), LONG(region.y), LONG(region.x + region.width), LONG(region.y + region.height)};
+	D3DLOCKED_RECT locked{};
+	const HRESULT result = kind == Render::TextureKind::Cube
+		? static_cast<typename Api::Cube *>(texture)->LockRect(static_cast<D3DCUBEMAP_FACES>(region.slice), region.level,
+			&locked, &rect, D3DLOCK_READONLY)
+		: static_cast<typename Api::Flat *>(texture)->LockRect(region.level, &locked, &rect, D3DLOCK_READONLY);
+	if (FAILED(result))
+		return false;
+	bits = locked.pBits;
+	rowPitch = static_cast<std::uint32_t>(locked.Pitch);
+	slicePitch = 0;
+	return true;
+}
+
+template <typename Api>
+void Unlock_Level(typename Api::Base *texture, Render::TextureKind kind, const Render::TextureRegion &region)
+{
+	if (kind == Render::TextureKind::Volume)
+		static_cast<typename Api::Box *>(texture)->UnlockBox(region.level);
+	else if (kind == Render::TextureKind::Cube)
+		static_cast<typename Api::Cube *>(texture)->UnlockRect(static_cast<D3DCUBEMAP_FACES>(region.slice), region.level);
+	else
+		static_cast<typename Api::Flat *>(texture)->UnlockRect(region.level);
+}
+
+template <typename Api>
+void Flush_Mirror(W3DLayerTextureState &state, typename Api::Base *texture, W3DLayerTextureMirror &mirror)
+{
+	mirror.queued = false;
+	const Render::TextureKind kind = mirror.plan.desc.kind;
+	for (const Render::TextureRegion &region : mirror.dirty.Drain_Regions())
+	{
+		const void *bits = nullptr;
+		std::uint32_t rowPitch = 0;
+		std::uint32_t slicePitch = 0;
+		if (!Lock_Level<Api>(texture, kind, region, bits, rowPitch, slicePitch))
+		{
+			++state.totals.failedUploads;
+			continue;
+		}
+		state.Upload(mirror, region, bits, rowPitch, slicePitch);
+		Unlock_Level<Api>(texture, kind, region);
+	}
+}
 }

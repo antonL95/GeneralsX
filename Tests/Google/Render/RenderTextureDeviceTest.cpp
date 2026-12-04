@@ -1,5 +1,7 @@
 #include "RenderDevice.h"
+#include "RenderTextureConvert.h"
 #include "RenderTextureDesc.h"
+#include "RenderTextureDirtyRect.h"
 
 #include <gtest/gtest.h>
 
@@ -272,5 +274,81 @@ TEST(RenderTextureDevice, OpaqueRenderTargetClearsAndReadsBack)
 	ASSERT_EQ(pixels.size(), 64u);
 	EXPECT_EQ(pixels[0], 255);
 	EXPECT_EQ(pixels[2], 0);
+}
+
+TEST(RenderTextureDevice, DirtyRectanglesUploadOnlyWhatChanged)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureRequest request;
+	request.width = 32;
+	request.height = 32;
+	request.requestedLevels = 1;
+	request.legacyFormat = LegacyFormat::R5G6B5;
+	request.role = TextureRole::CpuDynamic;
+	request.copyDestination = true;
+	TexturePlan plan;
+	std::string error;
+	ASSERT_TRUE(Build_Texture_Plan(request, device->Caps(), plan, &error)) << error;
+	const TextureId texture = device->Create_Texture(plan.desc);
+	ASSERT_TRUE(texture);
+	const std::uint32_t sourcePitch = 32 * 2;
+	std::vector<std::uint8_t> source = Pattern(sourcePitch * 32, 3);
+	auto upload = [&](const TextureRegion &region) {
+		const SubresourceLayout layout = Compute_Destination_Layout(plan.desc.format, region.width, region.height, 1);
+		std::vector<std::uint8_t> staging(layout.totalBytes);
+		ConvertSubresourceDesc convert;
+		convert.sourceFormat = plan.sourceFormat;
+		convert.width = region.width;
+		convert.height = region.height;
+		convert.depth = 1;
+		convert.source = source.data() + region.y * sourcePitch + region.x * 2;
+		convert.sourceRowPitch = sourcePitch;
+		convert.sourceSlicePitch = sourcePitch * region.height;
+		convert.destination = staging.data();
+		convert.destinationRowPitch = layout.rowBytes;
+		convert.destinationSlicePitch = layout.sliceBytes;
+		convert.options.supportsPacked16 = device->Caps().packed16;
+		ASSERT_TRUE(Convert_Subresource(convert));
+		device->Upload_Texture(texture, region, staging.data(), layout.rowBytes, layout.sliceBytes);
+	};
+	DirtyRectAccumulator dirty = DirtyRectAccumulator::From_Texture_Desc(plan.desc);
+	dirty.Mark_All();
+	for (const TextureRegion &region : dirty.Drain_Regions())
+		upload(region);
+	const std::vector<std::uint8_t> before = source;
+	for (std::uint32_t y = 5; y < 9; ++y)
+		for (std::uint32_t x = 7; x < 19; ++x)
+			source[y * sourcePitch + x * 2] ^= 0xff;
+	source[30 * sourcePitch + 30 * 2 + 1] ^= 0x5a;
+	ASSERT_TRUE(dirty.Mark_Rect(0, 7, 5, 12, 4));
+	ASSERT_TRUE(dirty.Mark_Rect(0, 30, 30, 1, 1));
+	const std::vector<TextureRegion> regions = dirty.Drain_Regions();
+	ASSERT_FALSE(regions.empty());
+	std::uint64_t uploaded = 0;
+	for (const TextureRegion &region : regions)
+	{
+		uploaded += std::uint64_t(region.width) * region.height;
+		upload(region);
+	}
+	EXPECT_LT(uploaded, 32u * 32u / 4);
+	EXPECT_TRUE(dirty.Empty());
+	const SubresourceLayout whole = Compute_Destination_Layout(plan.desc.format, 32, 32, 1);
+	std::vector<std::uint8_t> expected(whole.totalBytes);
+	ConvertSubresourceDesc convert;
+	convert.sourceFormat = plan.sourceFormat;
+	convert.width = 32;
+	convert.height = 32;
+	convert.depth = 1;
+	convert.source = source.data();
+	convert.sourceRowPitch = sourcePitch;
+	convert.sourceSlicePitch = sourcePitch * 32;
+	convert.destination = expected.data();
+	convert.destinationRowPitch = whole.rowBytes;
+	convert.destinationSlicePitch = whole.sliceBytes;
+	convert.options.supportsPacked16 = device->Caps().packed16;
+	ASSERT_TRUE(Convert_Subresource(convert));
+	EXPECT_NE(source, before);
+	EXPECT_EQ(Read(*device, texture, Region(32, 32), whole.rowBytes, 32), expected);
 }
 }

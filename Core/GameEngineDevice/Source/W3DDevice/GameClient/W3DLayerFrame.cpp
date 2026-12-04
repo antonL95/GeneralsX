@@ -57,6 +57,7 @@ void W3DLayerFrame::Resize_Scene(int width, int height)
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
 	const std::string *picturePath)
 {
+	Mirrors->Flush();
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 		return;
 	if (gameWidth != SceneWidth || gameHeight != SceneHeight)

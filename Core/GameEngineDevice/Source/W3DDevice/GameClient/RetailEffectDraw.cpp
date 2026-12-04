@@ -436,6 +436,7 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 		*static_cast<uint32_t *>(texels.pBits) = 0xffffffffu;
 		if (FAILED(texture->UnlockRect(0)))
 			return nullptr;
+		Layer_Effect_Texture_Written(texture, 0);
 	}
 
 	const D3DVERTEXELEMENT9 declaration[] = {

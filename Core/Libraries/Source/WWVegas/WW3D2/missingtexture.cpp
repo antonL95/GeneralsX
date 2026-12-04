@@ -156,6 +156,7 @@ void MissingTexture::_Init()
 	}
 
 	DX8_ErrorCode(tex->UnlockRect(0));
+	DX8Wrapper::Texture_Written(tex, 0);
 
 	for (unsigned i=1;i<tex->GetLevelCount();++i) {
 		IDirect3DSurface8 *src,*dst;

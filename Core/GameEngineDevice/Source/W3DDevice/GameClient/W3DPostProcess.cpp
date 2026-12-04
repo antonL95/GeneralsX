@@ -382,7 +382,10 @@ bool W3DPostProcess::prepareRetailLookup()
 					}
 				}
 			}
-			return SUCCEEDED(m_retailLookup->UnlockRect(0));
+			if (FAILED(m_retailLookup->UnlockRect(0)))
+				return false;
+			DX8Wrapper::Texture_Written(m_retailLookup, 0);
+			return true;
 		};
 		if (!createAtlas() && m_retailLookup)
 		{

@@ -173,6 +173,11 @@ void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 	DX8Wrapper::Effect_Texture_Created(texture);
 }
 
+void Layer_Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
+{
+	DX8Wrapper::Effect_Texture_Written(texture, level);
+}
+
 bool DX8Wrapper::s_pillarboxEnabled = false;
 bool DX8Wrapper::s_pillarboxActive = false;
 int DX8Wrapper::s_bbW = 0;
@@ -3542,6 +3547,7 @@ void DX8Wrapper::_Update_Texture(TextureClass *system, TextureClass *video)
 	WWASSERT(system->Get_Pool()==TextureClass::POOL_SYSTEMMEM);
 	WWASSERT(video->Get_Pool()==TextureClass::POOL_DEFAULT);
 	DX8CALL(UpdateTexture(system->Peek_D3D_Base_Texture(),video->Peek_D3D_Base_Texture()));
+	Texture_Updated(system->Peek_D3D_Base_Texture(),video->Peek_D3D_Base_Texture());
 }
 
 void DX8Wrapper::Compute_Caps(WW3DFormat display_format)

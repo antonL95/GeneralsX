@@ -557,6 +557,7 @@ HRESULT WaterRenderObjClass::initBumpMap(LPDIRECT3DTEXTURE8 *pTex, TextureClass 
 		}
 
 		pTex[0]->UnlockRect(level);
+		DX8Wrapper::Texture_Written(pTex[0], level);
 		surf->Unlock();
 		REF_PTR_RELEASE (surf);
 	}
@@ -640,6 +641,7 @@ HRESULT WaterRenderObjClass::initBumpMap(LPDIRECT3DTEXTURE8 *pTex, TextureClass 
     }
 
     m_pBumpTexture[i]->UnlockRect(0);
+    DX8Wrapper::Texture_Written(m_pBumpTexture[i], 0);
     surf->Unlock();
 #endif
 

@@ -19,3 +19,8 @@ void Track_Effect_Texture(const std::shared_ptr<W3DLayerTextureState> &state, ID
 {
 	Track<Api9>(state, texture, true);
 }
+
+void Flush_Effect_Mirror(W3DLayerTextureState &state, const void *texture, W3DLayerTextureMirror &mirror)
+{
+	Flush_Mirror<Api9>(state, static_cast<IDirect3DBaseTexture9 *>(const_cast<void *>(texture)), mirror);
+}

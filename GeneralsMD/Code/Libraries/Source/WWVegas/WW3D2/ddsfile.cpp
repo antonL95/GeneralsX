@@ -409,6 +409,7 @@ void DDSFileClass::Copy_Level_To_Surface(unsigned level,IDirect3DSurface8* d3d_s
 
 	// Finally, unlock the surface
 	DX8_ErrorCode(d3d_surface->UnlockRect());
+	DX8Wrapper::Surface_Written(d3d_surface);
 }
 
 // ----------------------------------------------------------------------------
