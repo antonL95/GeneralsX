@@ -77,6 +77,24 @@ TEST(RenderTextureConvertTest, TargetFormatMappingMatchesLayerSpec)
 	EXPECT_EQ(Target_Pixel_Format(LegacyFormat::R5G6B5, false, true), PixelFormat::BGRA8);
 	EXPECT_EQ(Target_Pixel_Format(LegacyFormat::L8, false, true), PixelFormat::BGRA8);
 	EXPECT_EQ(Target_Pixel_Format(LegacyFormat::X8R8G8B8, false, true), PixelFormat::BGRA8);
+
+	const TargetFormatInfo dxt2Info = Target_Format_Info(LegacyFormat::DXT2);
+	EXPECT_EQ(dxt2Info.format, PixelFormat::BC2);
+	EXPECT_TRUE(dxt2Info.premultipliedAlpha);
+
+	const TargetFormatInfo dxt4Info = Target_Format_Info(LegacyFormat::DXT4);
+	EXPECT_EQ(dxt4Info.format, PixelFormat::BC3);
+	EXPECT_TRUE(dxt4Info.premultipliedAlpha);
+
+	const TargetFormatInfo dxt3Info = Target_Format_Info(LegacyFormat::DXT3);
+	EXPECT_EQ(dxt3Info.format, PixelFormat::BC2);
+	EXPECT_FALSE(dxt3Info.premultipliedAlpha);
+
+	const TargetFormatInfo dxt5Info = Target_Format_Info(LegacyFormat::DXT5);
+	EXPECT_EQ(dxt5Info.format, PixelFormat::BC3);
+	EXPECT_FALSE(dxt5Info.premultipliedAlpha);
+	EXPECT_FALSE(Is_Premultiplied_Alpha(LegacyFormat::DXT1));
+	EXPECT_FALSE(Is_Premultiplied_Alpha(LegacyFormat::A8R8G8B8));
 }
 
 TEST(RenderTextureConvertTest, LayoutMipExtentsAndBlockRegionValidation)
@@ -623,6 +641,92 @@ TEST(RenderTextureConvertTest, CubeAndVolumeMipChainsDownToOneByOne)
 	EXPECT_EQ(volDst[0][44], 0x30);
 	EXPECT_EQ(volDst[1][1], 0x31);
 	EXPECT_EQ(volDst[2][0], 0x32);
+}
+
+TEST(RenderTextureConvertTest, InnerSubRectanglePaddedAndBlockAligned)
+{
+	constexpr std::uint32_t srcW = 6;
+	constexpr std::uint32_t srcH = 5;
+	constexpr std::uint32_t srcPitch = srcW * 2 + 4;
+	std::vector<std::uint8_t> srcSurface(srcPitch * srcH, 0x00);
+	for (std::uint32_t y = 0; y < 2; ++y)
+		for (std::uint32_t x = 0; x < 3; ++x)
+			Write_U16_LE(&srcSurface[(1 + y) * srcPitch + (1 + x) * 2], Pack_R5G6B5(31, static_cast<std::uint8_t>(x * 20), 0));
+
+	constexpr std::uint32_t dstW = 7;
+	constexpr std::uint32_t dstH = 5;
+	constexpr std::uint32_t dstPitch = dstW * 4 + 8;
+	constexpr std::uint8_t sentinel = 0x77;
+	std::vector<std::uint8_t> dstSurface(dstPitch * dstH, sentinel);
+
+	ConvertSubresourceDesc sub;
+	sub.sourceFormat = LegacyFormat::R5G6B5;
+	sub.width = 3;
+	sub.height = 2;
+	sub.source = srcSurface.data() + 1 * srcPitch + 1 * 2;
+	sub.sourceRowPitch = srcPitch;
+	sub.destination = dstSurface.data() + 1 * dstPitch + 2 * 4;
+	sub.destinationRowPitch = dstPitch;
+	ASSERT_TRUE(Convert_Subresource(sub));
+
+	for (std::uint32_t y = 0; y < dstH; ++y)
+	{
+		for (std::uint32_t x = 0; x < dstW; ++x)
+		{
+			const bool inside = (x >= 2 && x < 5 && y >= 1 && y < 3);
+			const std::size_t off = y * dstPitch + x * 4;
+			if (!inside)
+			{
+				for (std::uint32_t c = 0; c < 4; ++c)
+					EXPECT_EQ(dstSurface[off + c], sentinel);
+			}
+			else
+			{
+				EXPECT_EQ(dstSurface[off + 0], 0x00);
+				EXPECT_EQ(dstSurface[off + 2], 0xFF);
+				EXPECT_EQ(dstSurface[off + 3], 0xFF);
+			}
+		}
+	}
+
+	const TextureRegion alignedBc{0, 0, 4, 4, 0, 4, 4, 1};
+	ASSERT_TRUE(Is_Valid_Block_Region(alignedBc, 12, 12));
+	const TextureRegion badBc{0, 0, 2, 4, 0, 4, 4, 1};
+	EXPECT_FALSE(Is_Valid_Block_Region(badBc, 12, 12));
+
+	constexpr std::uint32_t bcPitch = 3 * 16 + 16;
+	std::vector<std::uint8_t> bcSrc(bcPitch * 3, 0x11);
+	for (std::uint32_t i = 0; i < 16; ++i)
+		bcSrc[1 * bcPitch + 1 * 16 + i] = static_cast<std::uint8_t>(0xA0 + i);
+	std::vector<std::uint8_t> bcDst(bcPitch * 3, sentinel);
+
+	ConvertSubresourceDesc bcSub;
+	bcSub.sourceFormat = LegacyFormat::DXT3;
+	bcSub.width = alignedBc.width;
+	bcSub.height = alignedBc.height;
+	bcSub.source = bcSrc.data() + (alignedBc.y / 4) * bcPitch + (alignedBc.x / 4) * 16;
+	bcSub.sourceRowPitch = bcPitch;
+	bcSub.destination = bcDst.data() + (alignedBc.y / 4) * bcPitch + (alignedBc.x / 4) * 16;
+	bcSub.destinationRowPitch = bcPitch;
+	ASSERT_TRUE(Convert_Subresource(bcSub));
+
+	for (std::uint32_t by = 0; by < 3; ++by)
+	{
+		for (std::uint32_t bx = 0; bx < 3; ++bx)
+		{
+			const std::size_t off = by * bcPitch + bx * 16;
+			if (bx == 1 && by == 1)
+			{
+				for (std::uint32_t i = 0; i < 16; ++i)
+					EXPECT_EQ(bcDst[off + i], static_cast<std::uint8_t>(0xA0 + i));
+			}
+			else
+			{
+				for (std::uint32_t i = 0; i < 16; ++i)
+					EXPECT_EQ(bcDst[off + i], sentinel);
+			}
+		}
+	}
 }
 
 TEST(RenderTextureConvertTest, RejectsInvalidInputs)

@@ -413,6 +413,16 @@ void Convert_Row(LegacyFormat format, std::uint32_t width, const std::uint8_t *s
 }
 }
 
+bool Is_Premultiplied_Alpha(LegacyFormat format)
+{
+	return format == LegacyFormat::DXT2 || format == LegacyFormat::DXT4;
+}
+
+TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey)
+{
+	return {Target_Pixel_Format(format, supportsDepth24Stencil8, hasColorKey), Is_Premultiplied_Alpha(format)};
+}
+
 PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey)
 {
 	switch (format)

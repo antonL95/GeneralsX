@@ -84,6 +84,12 @@ struct SubresourceLayout
 	std::uint64_t totalBytes = 0;
 };
 
+struct TargetFormatInfo
+{
+	PixelFormat format = PixelFormat::Undefined;
+	bool premultipliedAlpha = false;
+};
+
 struct ConvertSubresourceDesc
 {
 	LegacyFormat sourceFormat = LegacyFormat::Unknown;
@@ -121,7 +127,10 @@ struct ConvertMipChainDesc
 	ConvertOptions options;
 };
 
+TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8 = false,
+	bool hasColorKey = false);
 PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8 = false, bool hasColorKey = false);
+bool Is_Premultiplied_Alpha(LegacyFormat format);
 bool Is_Block_Compressed(LegacyFormat format);
 bool Is_Block_Compressed(PixelFormat format);
 bool Is_Depth_Format(LegacyFormat format);
