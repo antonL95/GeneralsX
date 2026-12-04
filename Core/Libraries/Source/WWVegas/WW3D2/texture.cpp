@@ -973,6 +973,9 @@ void TextureClass::Apply(unsigned int stage)
 	DX8_RECORD_TEXTURE(this);
 
 	// Set texture itself
+	if (DX8Wrapper::Is_Draw_List_Enabled())
+		DX8Wrapper::Draw_List_Name_Texture(Peek_D3D_Base_Texture(), static_cast<const char *>(Get_Texture_Name()));
+
 	if (WW3D::Is_Texturing_Enabled())
 	{
 		DX8Wrapper::Set_DX8_Texture(stage, Peek_D3D_Base_Texture());

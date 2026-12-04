@@ -2642,6 +2642,8 @@ void W3DDisplay::draw()
 	if (TheGlobalData->m_headless)
 		return;
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
+	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic)
+		DX8Wrapper::Draw_List_Frame(TheGameLogic->getFrame());
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)

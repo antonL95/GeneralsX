@@ -570,6 +570,10 @@ public:
 	static void *Get_Effect_Device9();
 	static void *Get_Effect_Texture9(IDirect3DBaseTexture8 *texture);
 	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens);
+	static bool Is_Draw_List_Enabled() { return DrawListEnabled; }
+	static void Draw_List_Frame(unsigned frame);
+	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
+	static void Draw_List_Label(const char *label);
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
 	/// Returns the display format - added by TR for video playback - not part of W3D
 	static WW3DFormat	getBackBufferFormat();
@@ -716,6 +720,7 @@ protected:
 	// shader system updates KJM ^
 
 	static bool								world_identity;
+	static bool						DrawListEnabled;
 	static unsigned						RenderStates[256];
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];

@@ -460,6 +460,7 @@ unsigned							DX8Wrapper::DrawPolygonLowBoundLimit=0;
 D3DADAPTER_IDENTIFIER8		DX8Wrapper::CurrentAdapterIdentifier;
 
 unsigned long DX8Wrapper::FrameCount = 0;
+bool DX8Wrapper::DrawListEnabled = false;
 
 bool								_DX8SingleThreaded										= false;
 
@@ -533,6 +534,62 @@ void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
 		reinterpret_cast<const DWORD *>(tokens), &shader)))
 		return nullptr;
 	return shader;
+}
+
+namespace
+{
+	using DrawListFrame = void (WINAPI *)(uint32_t);
+	using DrawListNameTexture = void (WINAPI *)(void *, const char *);
+	using DrawListLabel = void (WINAPI *)(const char *);
+
+	struct DrawListEntryPoints
+	{
+		HINSTANCE lib = nullptr;
+		DrawListFrame frame = nullptr;
+		DrawListNameTexture nameTexture = nullptr;
+		DrawListLabel label = nullptr;
+	};
+
+	const DrawListEntryPoints &Draw_List_Entry_Points()
+	{
+		static DrawListEntryPoints points;
+		if (points.lib != D3D8Lib && D3D8Lib)
+		{
+			points.lib = D3D8Lib;
+			points.frame = reinterpret_cast<DrawListFrame>(GetProcAddress(D3D8Lib, "DXVKDrawListFrame"));
+			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
+			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
+			if (!points.frame || !points.nameTexture || !points.label)
+				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST is set but the d3d8 library lacks the draw list entry points\n");
+		}
+		return points;
+	}
+}
+
+void DX8Wrapper::Draw_List_Frame(unsigned frame)
+{
+	if (!DrawListEnabled)
+		return;
+	if (const auto call = Draw_List_Entry_Points().frame)
+		call(frame);
+}
+
+void DX8Wrapper::Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name)
+{
+	if (!DrawListEnabled || !texture)
+		return;
+	const auto call = Draw_List_Entry_Points().nameTexture;
+	void *texture9 = call ? Get_Effect_Texture9(texture) : nullptr;
+	if (texture9)
+		call(texture9, name);
+}
+
+void DX8Wrapper::Draw_List_Label(const char *label)
+{
+	if (!DrawListEnabled)
+		return;
+	if (const auto call = Draw_List_Entry_Points().label)
+		call(label);
 }
 
 DX8_CleanupHook	 *DX8Wrapper::m_pCleanupHook=nullptr;
@@ -662,6 +719,9 @@ void MoveRectIntoOtherRect(const RECT& inner, const RECT& outer, int* x, int* y)
 bool DX8Wrapper::Init(void * hwnd, bool lite)
 {
 	WWASSERT(!IsInitted);
+
+	const char *drawList = getenv("GENERALSX_DRAW_LIST");
+	DrawListEnabled = drawList != nullptr && *drawList != '\0';
 
 	// zero memory
 	memset(Textures,0,sizeof(IDirect3DBaseTexture8*)*MAX_TEXTURE_STAGES);
