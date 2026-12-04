@@ -198,6 +198,8 @@ set(WW3D2_SRC
     RenderTextureWW3DFormat.cpp
     RenderTextureWW3DFormat.h
     Renderer.h
+    RetailPass.cpp
+    RetailPass.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
     rendobj.cpp
