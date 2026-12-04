@@ -324,10 +324,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..92858d8
+index 0000000..e0cf710
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,402 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -343,6 +343,7 @@ index 0000000..92858d8
 +#include <set>
 +#include <string>
 +#include <unordered_map>
++#include <vector>
 +
 +namespace dxvk {
 +
@@ -360,7 +361,9 @@ index 0000000..92858d8
 +      uint32_t                                      sequence = 0;
 +      std::set<uint32_t>                            recorded;
 +      std::unordered_map<const void*, std::string>  names;
-+      std::unordered_map<const void*, uint32_t>     ids;
++      std::unordered_map<const void*, uint32_t>     textureIds;
++      std::unordered_map<const void*, uint32_t>     surfaceIds;
++      bool                                          constants = false;
 +      std::string                                   label = "-";
 +    };
 +
@@ -405,20 +408,23 @@ index 0000000..92858d8
 +          r.last = last;
 +        }
 +      }
++      const char* constants = std::getenv("GENERALSX_DRAW_LIST_CONSTANTS");
++      r.constants = constants && *constants;
 +      r.file = std::fopen(path, "w");
 +      if (!r.file)
 +        return;
 +      std::fprintf(r.file,
-+        "frame\tseq\tkind\tprim\tcount\tbase\tminv\tnverts\tstart\tlabel\tdecl\tvs\tps\tstreams\tindex\ttextures\t"
-+        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip\n");
++        "frame\tseq\tkind\tprim\tcount\tbase\tminv\tnverts\tstart\tlabel\tdecl\tvs\tps\tvsm\tpsm\tstreams\tindex\ttextures\t"
++        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip%s\n",
++        r.constants ? "\tvsv\tpsv" : "");
 +    }
 +
-+    uint32_t idOf(Recorder& r, const void* object) {
-+      auto entry = r.ids.find(object);
-+      if (entry != r.ids.end())
++    uint32_t idOf(std::unordered_map<const void*, uint32_t>& ids, const void* object) {
++      auto entry = ids.find(object);
++      if (entry != ids.end())
 +        return entry->second;
-+      const uint32_t id = uint32_t(r.ids.size());
-+      r.ids.emplace(object, id);
++      const uint32_t id = uint32_t(ids.size());
++      ids.emplace(object, id);
 +      return id;
 +    }
 +
@@ -461,7 +467,7 @@ index 0000000..92858d8
 +      if (entry != r.names.end())
 +        name = entry->second;
 +      else
-+        name = "#" + std::to_string(idOf(r, texture));
++        name = "#" + std::to_string(idOf(r.textureIds, texture));
 +      if (const D3D9CommonTexture* common = GetCommonTexture(texture)) {
 +        const D3D9_COMMON_TEXTURE_DESC* desc = common->Desc();
 +        char shape[64];
@@ -478,7 +484,23 @@ index 0000000..92858d8
 +      D3DSURFACE_DESC desc = {};
 +      surface->GetDesc(&desc);
 +      char text[64];
-+      std::snprintf(text, sizeof(text), "#%u@%ux%u/%u", idOf(r, surface), desc.Width, desc.Height, uint32_t(desc.Format));
++      std::snprintf(text, sizeof(text), "#%u@%ux%u/%u", idOf(r.surfaceIds, surface), desc.Width, desc.Height, uint32_t(desc.Format));
++      return text;
++    }
++
++    template <typename Shader>
++    std::string shaderModel(Shader* shader) {
++      if (!shader)
++        return "ff";
++      UINT size = 0;
++      if (FAILED(shader->GetFunction(nullptr, &size)) || size < sizeof(DWORD))
++        return "?";
++      std::vector<DWORD> tokens(size / sizeof(DWORD));
++      shader->GetFunction(tokens.data(), &size);
++      const DWORD version = tokens[0];
++      char text[16];
++      std::snprintf(text, sizeof(text), "%s_%u_%u", (version >> 16) == 0xFFFF ? "ps" : "vs",
++        unsigned((version >> 8) & 0xFF), unsigned(version & 0xFF));
 +      return text;
 +    }
 +
@@ -495,15 +517,44 @@ index 0000000..92858d8
 +    }
 +
 +    template <typename Constants>
++    std::string constantValues(const D3D9CommonShader* shader, const Constants& constants) {
++      if (!shader)
++        return "-";
++      const uint32_t limit = uint32_t(sizeof(constants.fConsts) / sizeof(constants.fConsts[0]));
++      uint32_t count = std::max(shader->GetMeta().maxConstIndexF, shader->GetMaxDefinedConstant()) + 1;
++      count = std::min(count, limit);
++      std::string text;
++      char value[160];
++      for (uint32_t i = 0; i < count; i++) {
++        const auto& c = constants.fConsts[i];
++        std::snprintf(value, sizeof(value), "%sc%u=%.9g,%.9g,%.9g,%.9g", i ? ";" : "", i, c.x, c.y, c.z, c.w);
++        text += value;
++      }
++      const uint32_t intLimit = uint32_t(sizeof(constants.iConsts) / sizeof(constants.iConsts[0]));
++      const uint32_t ints = std::min(shader->GetMeta().maxConstIndexI + 1, intLimit);
++      for (uint32_t i = 0; i < ints; i++) {
++        const auto& c = constants.iConsts[i];
++        std::snprintf(value, sizeof(value), ";i%u=%d,%d,%d,%d", i, c.x, c.y, c.z, c.w);
++        text += value;
++      }
++      std::snprintf(value, sizeof(value), ";b=%08x", constants.bConsts[0] & shader->GetMeta().boolConstantMask);
++      text += value;
++      return text;
++    }
++
++    template <typename Constants>
 +    std::string constantHash(const D3D9CommonShader* shader, const Constants& constants) {
 +      if (!shader)
 +        return "-";
 +      const uint32_t limit = uint32_t(sizeof(constants.fConsts) / sizeof(constants.fConsts[0]));
 +      uint32_t count = std::max(shader->GetMeta().maxConstIndexF, shader->GetMaxDefinedConstant()) + 1;
 +      count = std::min(count, limit);
++      const uint32_t intLimit = uint32_t(sizeof(constants.iConsts) / sizeof(constants.iConsts[0]));
++      const uint32_t ints = std::min(shader->GetMeta().maxConstIndexI + 1, intLimit);
++      const uint32_t bools = constants.bConsts[0] & shader->GetMeta().boolConstantMask;
 +      uint64_t hash = hashBytes(constants.fConsts, count * sizeof(constants.fConsts[0]));
-+      hash = hashBytes(constants.iConsts, sizeof(constants.iConsts), hash);
-+      hash = hashBytes(constants.bConsts, sizeof(constants.bConsts), hash);
++      hash = hashBytes(constants.iConsts, ints * sizeof(constants.iConsts[0]), hash);
++      hash = hashValue(bools, hash);
 +      return hex(hash);
 +    }
 +
@@ -535,7 +586,10 @@ index 0000000..92858d8
 +      return;
 +    Recorder& r = recorder();
 +    std::lock_guard<std::mutex> guard(r.mutex);
-+    r.names[texture] = name;
++    if (*name)
++      r.names[texture] = name;
++    else
++      r.names.erase(texture);
 +  }
 +
 +  void D3D9DrawList::Label(const char* label) {
@@ -632,11 +686,12 @@ index 0000000..92858d8
 +    const RECT& sc = state.scissorRect;
 +
 +    std::fprintf(r.file,
-+      "%u\t%u\t%s\t%u\t%u\t%d\t%u\t%u\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t"
-+      "%u,%u,%u,%u,%g,%g\t%ld,%ld,%ld,%ld\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
++      "%u\t%u\t%s\t%u\t%u\t%d\t%u\t%u\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t"
++      "%u,%u,%u,%u,%g,%g\t%ld,%ld,%ld,%ld\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s",
 +      r.frame, r.sequence++, call.kind, uint32_t(call.primitiveType), call.primitiveCount, call.baseVertexIndex,
 +      call.minVertexIndex, call.numVertices, call.start, r.label.c_str(), decl.c_str(),
 +      shaderHash(state.vertexShader.ptr()).c_str(), shaderHash(state.pixelShader.ptr()).c_str(),
++      shaderModel(state.vertexShader.ptr()).c_str(), shaderModel(state.pixelShader.ptr()).c_str(),
 +      streamText.c_str(), index.c_str(), textures.c_str(),
 +      surfaceName(r, state.renderTargets[0].ptr()).c_str(), surfaceName(r, state.depthStencil.ptr()).c_str(),
 +      vp.X, vp.Y, vp.Width, vp.Height, vp.MinZ, vp.MaxZ, long(sc.left), long(sc.top), long(sc.right), long(sc.bottom),
@@ -652,6 +707,10 @@ index 0000000..92858d8
 +      hex(hashValue(item(state.material))).c_str(),
 +      hex(lights).c_str(),
 +      hex(hashValue(item(state.clipPlanes))).c_str());
++    if (r.constants)
++      std::fprintf(r.file, "\t%s\t%s", constantValues(vs, item(state.vsConsts)).c_str(),
++        constantValues(ps, item(state.psConsts)).c_str());
++    std::fputc('\n', r.file);
 +  }
 +
 +}
