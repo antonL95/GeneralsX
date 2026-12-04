@@ -174,6 +174,10 @@ set(WW3D2_SRC
     RenderDevice.h
     RenderTextureConvert.cpp
     RenderTextureConvert.h
+    RenderTextureFormat.cpp
+    RenderTextureFormat.h
+    RenderTextureWW3DFormat.cpp
+    RenderTextureWW3DFormat.h
     Renderer.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
