@@ -324,10 +324,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..58593cd
+index 0000000..e104178
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,533 @@
+@@ -0,0 +1,667 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -339,6 +339,7 @@ index 0000000..58593cd
 +
 +#include <cstdio>
 +#include <cstdlib>
++#include <cstring>
 +#include <mutex>
 +#include <map>
 +#include <set>
@@ -366,6 +367,8 @@ index 0000000..58593cd
 +      std::unordered_map<const void*, uint32_t>     surfaceIds;
 +      bool                                          constants = false;
 +      bool                                          fullStreams = false;
++      std::FILE*                                    valuesFile = nullptr;
++      std::set<std::string>                         valuesSeen;
 +      std::string                                   label = "-";
 +    };
 +
@@ -417,10 +420,21 @@ index 0000000..58593cd
 +      r.file = std::fopen(path, "w");
 +      if (!r.file)
 +        return;
++      const char* values = std::getenv("GENERALSX_DRAW_LIST_VALUES");
++      if (values && *values) {
++        std::string valuesPath = path;
++        const size_t extension = valuesPath.rfind(".tsv");
++        if (extension != std::string::npos && extension + 4 == valuesPath.size())
++          valuesPath.resize(extension);
++        valuesPath += "-values.tsv";
++        r.valuesFile = std::fopen(valuesPath.c_str(), "w");
++        if (r.valuesFile)
++          std::fputs("column\thash\tvalues\n", r.valuesFile);
++      }
 +      std::fprintf(r.file,
 +        "frame\tseq\tkind\tprim\tcount\tbase\tminv\tnverts\tstart\tlabel\tdecl\tvs\tps\tvsm\tpsm\tstreams\tindex\ttextures\t"
-+        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip%s%s\n",
-+        r.constants ? "\tvsv\tpsv" : "", r.fullStreams ? "\tfullstreams" : "");
++        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip%s%s%s\n",
++        r.constants ? "\tvsv\tpsv" : "", r.fullStreams ? "\tfullstreams" : "", r.valuesFile ? "\ttexxf" : "");
 +    }
 +
 +    uint32_t idOf(std::unordered_map<const void*, uint32_t>& ids, const void* object) {
@@ -576,6 +590,107 @@ index 0000000..58593cd
 +      return hashVertices(data ? data + offset : nullptr, size - offset, stride, vertices, ranges);
 +    }
 +
++    void writeValues(Recorder& r, const char* column, const std::string& hash, const std::string& values) {
++      if (!r.valuesFile || !r.valuesSeen.insert(std::string(column) + "\t" + hash).second)
++        return;
++      std::fprintf(r.valuesFile, "%s\t%s\t%s\n", column, hash.c_str(), values.c_str());
++    }
++
++    std::string appendNumber(std::string text, const char* format, double value) {
++      char buffer[48];
++      std::snprintf(buffer, sizeof(buffer), format, value);
++      return text + buffer;
++    }
++
++    std::string declValues(D3D9VertexDecl* decl) {
++      std::string text = "fvf=" + std::to_string(decl->GetFVF());
++      for (const auto& element : decl->GetElements()) {
++        if (element.Stream == 0xFF)
++          continue;
++        text += ";" + std::to_string(element.Stream) + ":" + std::to_string(element.Offset) + ":" + std::to_string(element.Type)
++          + ":" + std::to_string(element.Usage) + ":" + std::to_string(element.UsageIndex);
++      }
++      return text;
++    }
++
++    std::string renderStateValues(const Direct3DState9& state) {
++      const auto& states = item(state.renderStates);
++      std::string text;
++      for (uint32_t i = 0; i < states.size(); i++) {
++        if (!text.empty())
++          text += ";";
++        text += std::to_string(i) + "=" + std::to_string(states[i]);
++      }
++      return text;
++    }
++
++    std::string stageStateValues(const Direct3DState9& state) {
++      static constexpr uint32_t Defined[] = {
++        DXVK_TSS_COLOROP, DXVK_TSS_COLORARG1, DXVK_TSS_COLORARG2, DXVK_TSS_ALPHAOP, DXVK_TSS_ALPHAARG1,
++        DXVK_TSS_ALPHAARG2, DXVK_TSS_BUMPENVMAT00, DXVK_TSS_BUMPENVMAT01, DXVK_TSS_BUMPENVMAT10,
++        DXVK_TSS_BUMPENVMAT11, DXVK_TSS_TEXCOORDINDEX, DXVK_TSS_BUMPENVLSCALE, DXVK_TSS_BUMPENVLOFFSET,
++        DXVK_TSS_TEXTURETRANSFORMFLAGS, DXVK_TSS_COLORARG0, DXVK_TSS_ALPHAARG0, DXVK_TSS_RESULTARG,
++        DXVK_TSS_CONSTANT };
++      const auto& stages = item(state.textureStages);
++      std::string text;
++      for (uint32_t stage = 0; stage < stages.size(); stage++) {
++        if (!text.empty())
++          text += "|";
++        text += "s" + std::to_string(stage) + ":";
++        for (uint32_t type : Defined) {
++          if (type != Defined[0])
++            text += ";";
++          text += std::to_string(type + 1) + "=" + std::to_string(stages[stage][type]);
++        }
++      }
++      return text;
++    }
++
++    std::string colorValues(const D3DCOLORVALUE& color) {
++      std::string text;
++      text = appendNumber(text, "%.9g", color.r);
++      text = appendNumber(text + ",", "%.9g", color.g);
++      text = appendNumber(text + ",", "%.9g", color.b);
++      return appendNumber(text + ",", "%.9g", color.a);
++    }
++
++    std::string materialValues(const D3DMATERIAL9& material) {
++      return "diffuse=" + colorValues(material.Diffuse) + ";ambient=" + colorValues(material.Ambient)
++        + ";specular=" + colorValues(material.Specular) + ";emissive=" + colorValues(material.Emissive)
++        + appendNumber(";power=", "%.9g", material.Power);
++    }
++
++    std::string lightValues(const Direct3DState9& state) {
++      std::string text;
++      for (DWORD light : state.enabledLightIndices) {
++        if (light == UINT32_MAX || light >= state.lights.size() || !state.lights[light])
++          continue;
++        if (!text.empty())
++          text += ";";
++        text += std::to_string(light) + ":" + std::to_string(uint32_t(state.lights[light]->Type));
++      }
++      return text.empty() ? "none" : text;
++    }
++
++    std::string textureTransformValues(const Direct3DState9& state) {
++      const auto& stages = item(state.textureStages);
++      const auto& transforms = item(state.transforms);
++      std::string text;
++      for (uint32_t stage = 0; stage < stages.size(); stage++) {
++        const DWORD flags = stages[stage][DXVK_TSS_TEXTURETRANSFORMFLAGS];
++        if (flags == D3DTTFF_DISABLE)
++          continue;
++        float matrix[16];
++        std::memcpy(matrix, &transforms[GetTransformIndex(D3DTRANSFORMSTATETYPE(D3DTS_TEXTURE0 + stage))], sizeof(matrix));
++        if (!text.empty())
++          text += "|";
++        text += "s" + std::to_string(stage) + ":flags=" + std::to_string(flags) + ";m=";
++        for (uint32_t i = 0; i < 16; i++)
++          text = appendNumber(i ? text + "," : text, "%.9g", matrix[i]);
++      }
++      return text;
++    }
++
 +    std::string textureName(Recorder& r, IDirect3DBaseTexture9* texture) {
 +      std::string name;
 +      auto entry = r.names.find(texture);
@@ -683,9 +798,15 @@ index 0000000..58593cd
 +    if (!r.file)
 +      return;
 +    std::fflush(r.file);
++    if (r.valuesFile)
++      std::fflush(r.valuesFile);
 +    if (label > r.last) {
 +      std::fclose(r.file);
 +      r.file = nullptr;
++      if (r.valuesFile) {
++        std::fclose(r.valuesFile);
++        r.valuesFile = nullptr;
++      }
 +      return;
 +    }
 +    if (label < r.first || !r.recorded.insert(label).second)
@@ -841,6 +962,19 @@ index 0000000..58593cd
 +        constantValues(ps, item(state.psConsts)).c_str());
 +    if (r.fullStreams)
 +      std::fprintf(r.file, "\t%s", fullText.empty() ? "-" : fullText.c_str());
++    if (r.valuesFile) {
++      if (state.vertexDecl != nullptr)
++        writeValues(r, "decl", decl, declValues(state.vertexDecl.ptr()));
++      writeValues(r, "rs", hex(hashValue(item(state.renderStates))), renderStateValues(state));
++      writeValues(r, "tss", hex(hashValue(item(state.textureStages))), stageStateValues(state));
++      writeValues(r, "material", hex(hashValue(item(state.material))), materialValues(item(state.material)));
++      writeValues(r, "lights", hex(lights), lightValues(state));
++      const std::string textureTransforms = textureTransformValues(state);
++      const std::string textureTransformHash = textureTransforms.empty() ? "-" : hex(hashBytes(textureTransforms.data(), textureTransforms.size()));
++      if (!textureTransforms.empty())
++        writeValues(r, "texxf", textureTransformHash, textureTransforms);
++      std::fprintf(r.file, "\t%s", textureTransformHash.c_str());
++    }
 +    std::fputc('\n', r.file);
 +  }
 +
