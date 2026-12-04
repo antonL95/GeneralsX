@@ -309,6 +309,7 @@ public:
 		std::vector<VkQueueFamilyProperties> familyProperties(families);
 		vkGetPhysicalDeviceQueueFamilyProperties(Vk.physical, &families, familyProperties.data());
 		Timestamps = familyProperties[Vk.family].timestampValidBits != 0 && Limits.timestampPeriod > 0.0f;
+		HostMemoryDevice = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
 	}
 
 	~VulkanDevice() override
@@ -1446,7 +1447,7 @@ private:
 
 	std::uint64_t Gpu_Allocated_Bytes() const
 	{
-		if (!Vk.memoryBudget)
+		if (!Vk.memoryBudget || HostMemoryDevice)
 			return OwnedBytes;
 		VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
 		VkPhysicalDeviceMemoryProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
@@ -1838,6 +1839,7 @@ private:
 	VkPhysicalDeviceLimits Limits{};
 	Capabilities Capability;
 	bool Timestamps = false;
+	bool HostMemoryDevice = false;
 
 	VkSemaphore Timeline = VK_NULL_HANDLE;
 	std::uint64_t Submitted = 0;
