@@ -27,7 +27,7 @@ target_compile_features(retail_shader_trial PRIVATE cxx_std_20)
 set_source_files_properties(MetalRun.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
 target_include_directories(retail_shader_trial PRIVATE ${SHADER_TRIAL_VULKAN_SDK}/include)
 target_link_libraries(retail_shader_trial PRIVATE
-    core_retail_shader
+    core_retail_shader_cross
     "-framework Metal"
     "-framework Foundation"
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
@@ -67,7 +67,7 @@ target_include_directories(retail_shader_coverage PRIVATE
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2
 )
 target_link_libraries(retail_shader_coverage PRIVATE
-    core_retail_shader
+    core_retail_shader_cross
     "-framework Metal"
     "-framework Foundation"
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a

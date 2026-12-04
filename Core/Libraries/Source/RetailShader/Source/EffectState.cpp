@@ -720,6 +720,42 @@ bool applyState(PassRecord &record, const StateInput &input, uint32_t value)
 	return decoder.apply(input, value);
 }
 
+uint32_t convertWord(ValueType to, ValueType from, uint32_t word)
+{
+	if (to == from)
+		return word;
+	switch (to)
+	{
+		case ValueType::Float:
+			if (from == ValueType::Int)
+				return std::bit_cast<uint32_t>(static_cast<float>(static_cast<int32_t>(word)));
+			if (from == ValueType::Bool)
+				return std::bit_cast<uint32_t>(word != 0 ? 1.0f : 0.0f);
+			return 0;
+		case ValueType::Bool:
+			return from == ValueType::Other ? 0 : word != 0 ? 1 : 0;
+		case ValueType::Int:
+			if (from == ValueType::Float)
+			{
+				const float value = asFloat(word);
+				if (!(value > -2147483904.0f && value < 2147483648.0f))
+					return 0x80000000u;
+				return static_cast<uint32_t>(static_cast<int32_t>(value));
+			}
+			if (from == ValueType::Bool)
+				return word != 0 ? 1 : 0;
+			return 0;
+		case ValueType::Other:
+			return 0;
+	}
+	return 0;
+}
+
+uint32_t wordFromResult(ValueType to, float result)
+{
+	return convertWord(to, ValueType::Float, std::bit_cast<uint32_t>(result));
+}
+
 const char *dispositionName(Disposition disposition)
 {
 	switch (disposition)

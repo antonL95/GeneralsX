@@ -69,6 +69,8 @@ set(WW3D2_SRC
     retailfx.h
     retailfxprogram.cpp
     retailfxprogram.h
+    retailfxstate.cpp
+    retailfxstate.h
     dynamesh.cpp
     dynamesh.h
     font3d.cpp
@@ -285,6 +287,7 @@ endif()
 
 target_link_libraries(corei_ww3d2 INTERFACE
     core_browserengine
+    core_retail_shader
     stb
     core_wwlib
     core_wwmath

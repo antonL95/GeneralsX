@@ -172,3 +172,17 @@ TEST(RetailShaderEffectState, ShaderConstantStatesBecomeRegisterWrites)
 	EXPECT_FALSE(record.state.constants[1].pixel);
 	EXPECT_EQ(record.state.constants[1].bank, 'b');
 }
+
+TEST(RetailShaderEffectState, ExpressionResultsConvertLikeTheEffectRuntime)
+{
+	EXPECT_EQ(wordFromResult(ValueType::Int, 6.9f), 6u);
+	EXPECT_EQ(wordFromResult(ValueType::Int, -1.5f), 0xffffffffu);
+	EXPECT_EQ(wordFromResult(ValueType::Int, 1.0e20f), 0x80000000u);
+	EXPECT_EQ(wordFromResult(ValueType::Bool, 0.0f), 0u);
+	EXPECT_EQ(wordFromResult(ValueType::Bool, -0.0f), 1u);
+	EXPECT_EQ(wordFromResult(ValueType::Bool, 0.25f), 1u);
+	EXPECT_EQ(wordFromResult(ValueType::Float, 0.05f), std::bit_cast<uint32_t>(0.05f));
+	EXPECT_EQ(convertWord(ValueType::Float, ValueType::Int, 3), std::bit_cast<uint32_t>(3.0f));
+	EXPECT_EQ(convertWord(ValueType::Int, ValueType::Bool, 5), 1u);
+	EXPECT_EQ(convertWord(ValueType::Int, ValueType::Other, 5), 0u);
+}

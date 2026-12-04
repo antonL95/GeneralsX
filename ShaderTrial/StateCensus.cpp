@@ -1,6 +1,7 @@
 #include "Big.h"
 #include "Effects.h"
 #include "RetailShader/EffectState.h"
+#include "retailfxstate.h"
 
 #include <cctype>
 #include <cstdio>
@@ -33,26 +34,6 @@ std::string baseName(const std::string &name)
 {
 	const auto slash = name.find_last_of("\\/");
 	return slash == std::string::npos ? name : name.substr(slash + 1);
-}
-
-StateInput inputOf(const RetailFX::State &state)
-{
-	StateInput input;
-	input.operation = state.operation;
-	input.index = state.index;
-	input.words = state.value.words;
-	if (state.resourceUsage == RetailFX::ResourceUsage::Parameter || state.resourceUsage == RetailFX::ResourceUsage::ArraySelector)
-	{
-		input.source = StateSource::Parameter;
-		input.parameter = state.parameterReference;
-	}
-	else if (state.resourceUsage == RetailFX::ResourceUsage::Program &&
-		state.operation != 146 && state.operation != 147)
-	{
-		input.source = StateSource::Program;
-		input.program = state.resource;
-	}
-	return input;
 }
 
 std::string valueText(const StateInput &input)
@@ -99,7 +80,7 @@ int main(int argc, char **argv)
 	}
 	std::map<std::string, Tally> tallies;
 	std::set<std::string> seen;
-	unsigned effects = 0, techniques = 0, passes = 0;
+	unsigned effects = 0, techniques = 0, passes = 0, evaluatedPasses = 0;
 	for (int i = 1; i < argc; ++i)
 	{
 		std::string error;
@@ -127,24 +108,63 @@ int main(int argc, char **argv)
 				for (const auto &pass : technique.passes)
 				{
 					++passes;
-					std::vector<StateInput> inputs;
-					for (const auto &state : pass.states)
-						inputs.push_back(inputOf(state));
-					const auto decoded = decodePass(inputs);
-					record(tallies, "pass", decoded.notes, inputs, name);
+					const auto inputs = RetailFX::stateInputs(pass.states, error);
+					if (!inputs)
+					{
+						std::printf("unreadable\t%s\t%s\n", name.c_str(), error.c_str());
+						continue;
+					}
+					const auto decoded = decodePass(*inputs);
+					record(tallies, "pass", decoded.notes, *inputs, name);
+					const auto prepared = RetailFX::preparePass(pass, error);
+					if (!prepared)
+					{
+						std::printf("unprepared\t%s\t%s\t%s\n", name.c_str(), technique.name.c_str(), error.c_str());
+						continue;
+					}
+					const auto evaluated = RetailFX::evaluatePass(*prepared,
+						[](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {},
+						[&](std::string_view parameter) -> std::optional<RetailFX::ParameterValue> {
+							for (const auto &item : effect->parameters)
+								if (item.value.name == parameter)
+									return RetailFX::ParameterValue{RetailFX::stateValueType(item.value.type), item.value.words};
+							return std::nullopt;
+						},
+						error);
+					if (!evaluated)
+					{
+						std::printf("unevaluated\t%s\t%s\t%s\n", name.c_str(), technique.name.c_str(), error.c_str());
+						continue;
+					}
+					++evaluatedPasses;
+					std::vector<StateInput> evaluatedInputs;
+					for (const auto &[input, program] : prepared->expressions)
+						evaluatedInputs.push_back(input);
+					for (const auto &input : prepared->parameters)
+						evaluatedInputs.push_back(input);
+					const auto first = evaluated->notes.size() - evaluatedInputs.size();
+					for (size_t k = 0; k < evaluatedInputs.size(); ++k)
+					{
+						const auto &note = evaluated->notes[first + k];
+						count(tallies, std::string("evaluated\t") + effectState(note.operation).name + "\t" +
+							dispositionName(note.disposition) + "\t" + note.reason, name, "default");
+					}
 				}
 			}
 			for (const auto &parameter : effect->parameters)
 			{
 				if (parameter.value.samplerStates.empty())
 					continue;
-				std::vector<StateInput> inputs;
-				for (const auto &state : parameter.value.samplerStates)
-					inputs.push_back(inputOf(state));
+				const auto inputs = RetailFX::stateInputs(parameter.value.samplerStates, error);
+				if (!inputs)
+				{
+					std::printf("unreadable\t%s\t%s\n", name.c_str(), error.c_str());
+					continue;
+				}
 				std::vector<StateNote> notes;
 				std::vector<DeferredState> deferred;
-				decodeSampler(inputs, notes, deferred);
-				record(tallies, "sampler", notes, inputs, name);
+				decodeSampler(*inputs, notes, deferred);
+				record(tallies, "sampler", notes, *inputs, name);
 			}
 		}
 	}
@@ -159,6 +179,6 @@ int main(int argc, char **argv)
 			values += " +" + std::to_string(tally.values.size() - 6);
 		std::printf("state\t%s\tcount=%u\teffects=%zu\t%s\n", key.c_str(), tally.count, tally.effects.size(), values.c_str());
 	}
-	std::printf("summary\teffects=%u\ttechniques=%u\tpasses=%u\n", effects, techniques, passes);
+	std::printf("summary\teffects=%u\ttechniques=%u\tpasses=%u\tevaluated=%u\n", effects, techniques, passes, evaluatedPasses);
 	return 0;
 }

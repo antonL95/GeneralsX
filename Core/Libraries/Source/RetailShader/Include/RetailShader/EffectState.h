@@ -48,11 +48,20 @@ enum class StateSource : uint8_t
 	Program
 };
 
+enum class ValueType : uint8_t
+{
+	Bool,
+	Int,
+	Float,
+	Other
+};
+
 struct StateInput
 {
 	uint32_t operation = 0;
 	uint32_t index = 0;
 	StateSource source = StateSource::Constant;
+	ValueType type = ValueType::Int;
 	std::vector<uint32_t> words;
 	std::string parameter;
 	std::vector<uint8_t> program;
@@ -279,5 +288,7 @@ SamplerState decodeSampler(std::span<const StateInput> states, std::vector<State
 	std::vector<DeferredState> &deferred);
 bool applyState(PassRecord &record, const StateInput &input, uint32_t value);
 const char *dispositionName(Disposition disposition);
+uint32_t convertWord(ValueType to, ValueType from, uint32_t word);
+uint32_t wordFromResult(ValueType to, float result);
 
 }
