@@ -74,3 +74,31 @@ target_link_libraries(retail_shader_coverage PRIVATE
     "-framework Foundation"
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a
 )
+
+add_executable(retail_shader_handwritten
+    Big.cpp
+    Big.h
+    Compare.cpp
+    Compare.h
+    CoverageMetal.h
+    CoverageMetal.mm
+    GpuRun.h
+    HandWrittenTrial.cpp
+    MetalRun.mm
+    SpirvPatch.cpp
+    SpirvPatch.h
+    VulkanRun.cpp
+    $<TARGET_OBJECTS:retail_shader_trial_dxso>
+)
+target_compile_features(retail_shader_handwritten PRIVATE cxx_std_20)
+set_source_files_properties(MetalRun.mm CoverageMetal.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+target_include_directories(retail_shader_handwritten PRIVATE ${SHADER_TRIAL_VULKAN_SDK}/include)
+target_link_libraries(retail_shader_handwritten PRIVATE
+    core_retail_shader_cross
+    "-framework Metal"
+    "-framework Foundation"
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a
+    ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib
+)
+set_target_properties(retail_shader_handwritten PROPERTIES BUILD_RPATH "${SHADER_TRIAL_VULKAN_SDK}/lib;${SHADER_TRIAL_DXVK_BUILD}/src/d3d9")
