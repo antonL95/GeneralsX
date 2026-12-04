@@ -24,3 +24,9 @@ void Flush_Effect_Mirror(W3DLayerTextureState &state, const void *texture, W3DLa
 {
 	Flush_Mirror<Api9>(state, static_cast<IDirect3DBaseTexture9 *>(const_cast<void *>(texture)), mirror);
 }
+
+void Audit_Effect_Mirror(W3DLayerTextureState &state, const void *texture, const W3DLayerTextureMirror &mirror,
+	W3DLayerTextureAudit &audit)
+{
+	Audit_Mirror<Api9>(state, static_cast<IDirect3DBaseTexture9 *>(const_cast<void *>(texture)), mirror, audit);
+}

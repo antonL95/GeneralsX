@@ -55,7 +55,7 @@ void W3DLayerFrame::Resize_Scene(int width, int height)
 }
 
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
-	const std::string *picturePath)
+	const std::string *picturePath, bool present)
 {
 	Mirrors->Flush();
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
@@ -93,11 +93,12 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	}
 
 	const Render::FitRect fit = Render::Fit_Rect(gameWidth, gameHeight, targetWidth, targetHeight);
-	Render::PresentDesc present;
-	present.source = SceneColor;
-	present.destination = {fit.x, fit.y, static_cast<std::uint32_t>(fit.width), static_cast<std::uint32_t>(fit.height)};
-	present.gammaRamp = !windowed && HasRamp ? Ramp : nullptr;
-	Layer->Present_Texture(present);
+	Render::PresentDesc presentDesc;
+	presentDesc.source = SceneColor;
+	presentDesc.destination = {fit.x, fit.y, static_cast<std::uint32_t>(fit.width), static_cast<std::uint32_t>(fit.height)};
+	presentDesc.gammaRamp = !windowed && HasRamp ? Ramp : nullptr;
+	if (present)
+		Layer->Present_Texture(presentDesc);
 	Layer->End_Frame();
 
 	if (picture)

@@ -195,6 +195,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DLayerFrame.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures9.cpp
+    Source/W3DDevice/GameClient/W3DTextureAudit.cpp
     Source/W3DDevice/GameClient/W3DPictureDump.cpp
     Source/W3DDevice/GameClient/W3DScreenshot.cpp
     Source/W3DDevice/GameClient/stb_image_write_impl.cpp

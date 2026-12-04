@@ -39,6 +39,21 @@ struct W3DLayerTextureTotals
 	std::uint64_t failedUploads = 0;
 };
 
+struct W3DLayerTextureAudit
+{
+	std::uint64_t textures = 0;
+	std::uint64_t targets = 0;
+	std::uint64_t checked = 0;
+	std::uint64_t matched = 0;
+	std::uint64_t mismatched = 0;
+	std::uint64_t subresources = 0;
+	std::uint64_t bytes = 0;
+	std::uint64_t lockFailed = 0;
+	std::uint64_t readbackFailed = 0;
+	std::uint64_t printed = 0;
+	unsigned frame = 0;
+};
+
 struct W3DLayerTextureState
 {
 	Render::Device *device = nullptr;
@@ -54,7 +69,15 @@ struct W3DLayerTextureState
 	void Mark(const void *texture, const Render::TextureRegion *region, std::uint32_t level, std::uint32_t slice);
 	void Upload(W3DLayerTextureMirror &mirror, const Render::TextureRegion &region, const void *source, std::uint32_t rowPitch,
 		std::uint32_t slicePitch);
+	bool Convert(const W3DLayerTextureMirror &mirror, const Render::TextureRegion &region, const void *source,
+		std::uint32_t rowPitch, std::uint32_t slicePitch, std::vector<std::uint8_t> &staging,
+		Render::SubresourceLayout &layout) const;
+	void Compare(const W3DLayerTextureMirror &mirror, const std::vector<Render::TextureRegion> &regions,
+		const std::vector<std::vector<std::uint8_t>> &expected, const std::vector<Render::SubresourceLayout> &layouts,
+		W3DLayerTextureAudit &audit);
 };
 
 void Track_Effect_Texture(const std::shared_ptr<W3DLayerTextureState> &state, IDirect3DBaseTexture9 *texture);
 void Flush_Effect_Mirror(W3DLayerTextureState &state, const void *texture, W3DLayerTextureMirror &mirror);
+void Audit_Effect_Mirror(W3DLayerTextureState &state, const void *texture, const W3DLayerTextureMirror &mirror,
+	W3DLayerTextureAudit &audit);

@@ -293,6 +293,8 @@ int main(int argc, char* argv[])
 		// This prevents LLVM SIGSEGV crash during Vulkan driver enumeration
 		// Must be done here, not in SDL3GameEngine::init() which is too late
 		fprintf(stderr, "INFO: Initializing SDL3 video subsystem...\n");
+		if (const char *hiddenAudit = std::getenv("GENERALSX_TEXTURE_AUDIT_HIDDEN"); hiddenAudit && std::strcmp(hiddenAudit, "1") == 0)
+			SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
 		if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
 			fprintf(stderr, "FATAL: Failed to initialize SDL3: %s\n", SDL_GetError());
 			return 1;

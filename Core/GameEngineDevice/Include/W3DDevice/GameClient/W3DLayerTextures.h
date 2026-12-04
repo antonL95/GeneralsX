@@ -23,6 +23,7 @@ public:
 	void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) override;
 	void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) override;
 	void Flush();
+	W3DLayerTextureAudit Audit(unsigned frame);
 
 	const W3DLayerTextureMirror *Find(const void *texture) const;
 	W3DLayerTextureTotals Counts() const;

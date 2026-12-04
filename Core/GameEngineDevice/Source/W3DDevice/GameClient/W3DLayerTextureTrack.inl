@@ -2,8 +2,10 @@
 
 #include "W3DDevice/GameClient/W3DLayerTextureState.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -234,4 +236,47 @@ void Flush_Mirror(W3DLayerTextureState &state, typename Api::Base *texture, W3DL
 		Unlock_Level<Api>(texture, kind, region);
 	}
 }
+
+template <typename Api>
+void Audit_Mirror(W3DLayerTextureState &state, typename Api::Base *texture, const W3DLayerTextureMirror &mirror,
+	W3DLayerTextureAudit &audit)
+{
+	const Render::TextureDesc &desc = mirror.plan.desc;
+	const std::uint32_t slices = desc.kind == Render::TextureKind::Cube ? 6 : 1;
+	std::vector<Render::TextureRegion> regions;
+	std::vector<std::vector<std::uint8_t>> expected;
+	std::vector<Render::SubresourceLayout> layouts;
+	for (std::uint32_t slice = 0; slice < slices; ++slice)
+		for (std::uint32_t level = 0; level < desc.levels; ++level)
+		{
+			Render::TextureRegion region;
+			region.level = level;
+			region.slice = slice;
+			region.width = std::max(1u, desc.width >> level);
+			region.height = std::max(1u, desc.height >> level);
+			region.depth = desc.kind == Render::TextureKind::Volume ? std::max(1u, desc.depth >> level) : 1;
+			const void *bits = nullptr;
+			std::uint32_t rowPitch = 0;
+			std::uint32_t slicePitch = 0;
+			if (!Lock_Level<Api>(texture, desc.kind, region, bits, rowPitch, slicePitch))
+			{
+				++audit.lockFailed;
+				return;
+			}
+			std::vector<std::uint8_t> staging;
+			Render::SubresourceLayout layout;
+			const bool converted = state.Convert(mirror, region, bits, rowPitch, slicePitch, staging, layout);
+			Unlock_Level<Api>(texture, desc.kind, region);
+			if (!converted)
+			{
+				++audit.readbackFailed;
+				return;
+			}
+			regions.push_back(region);
+			expected.push_back(std::move(staging));
+			layouts.push_back(layout);
+		}
+	state.Compare(mirror, regions, expected, layouts, audit);
 }
+}
+

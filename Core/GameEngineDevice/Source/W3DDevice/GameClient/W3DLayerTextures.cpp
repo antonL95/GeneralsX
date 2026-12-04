@@ -3,7 +3,9 @@
 #include "WW3D2/RenderTextureFormat.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <map>
 #include <tuple>
 
@@ -91,14 +93,14 @@ void W3DLayerTextureState::Mark(const void *texture, const Render::TextureRegion
 	}
 }
 
-void W3DLayerTextureState::Upload(W3DLayerTextureMirror &mirror, const Render::TextureRegion &region, const void *source,
-	std::uint32_t rowPitch, std::uint32_t slicePitch)
+bool W3DLayerTextureState::Convert(const W3DLayerTextureMirror &mirror, const Render::TextureRegion &region,
+	const void *source, std::uint32_t rowPitch, std::uint32_t slicePitch, std::vector<std::uint8_t> &staging,
+	Render::SubresourceLayout &layout) const
 {
 	const Render::SubresourceLayout sourceLayout =
 		Render::Compute_Source_Layout(mirror.plan.sourceFormat, region.width, region.height, region.depth);
-	const Render::SubresourceLayout layout =
-		Render::Compute_Destination_Layout(mirror.plan.desc.format, region.width, region.height, region.depth);
-	std::vector<std::uint8_t> staging(layout.totalBytes);
+	layout = Render::Compute_Destination_Layout(mirror.plan.desc.format, region.width, region.height, region.depth);
+	staging.assign(layout.totalBytes, 0);
 	Render::ConvertSubresourceDesc convert;
 	convert.sourceFormat = mirror.plan.sourceFormat;
 	convert.width = region.width;
@@ -112,7 +114,15 @@ void W3DLayerTextureState::Upload(W3DLayerTextureMirror &mirror, const Render::T
 	convert.destinationSlicePitch = layout.sliceBytes;
 	convert.options.supportsDepth24Stencil8 = device->Caps().depth24Stencil8;
 	convert.options.supportsPacked16 = device->Caps().packed16;
-	if (!Render::Convert_Subresource(convert))
+	return Render::Convert_Subresource(convert);
+}
+
+void W3DLayerTextureState::Upload(W3DLayerTextureMirror &mirror, const Render::TextureRegion &region, const void *source,
+	std::uint32_t rowPitch, std::uint32_t slicePitch)
+{
+	std::vector<std::uint8_t> staging;
+	Render::SubresourceLayout layout;
+	if (!Convert(mirror, region, source, rowPitch, slicePitch, staging, layout))
 	{
 		++totals.failedUploads;
 		return;
@@ -120,6 +130,61 @@ void W3DLayerTextureState::Upload(W3DLayerTextureMirror &mirror, const Render::T
 	device->Upload_Texture(mirror.id, region, staging.data(), layout.rowBytes, layout.sliceBytes);
 	++totals.uploads;
 	totals.uploadedBytes += layout.totalBytes;
+}
+
+void W3DLayerTextureState::Compare(const W3DLayerTextureMirror &mirror, const std::vector<Render::TextureRegion> &regions,
+	const std::vector<std::vector<std::uint8_t>> &expected, const std::vector<Render::SubresourceLayout> &layouts,
+	W3DLayerTextureAudit &audit)
+{
+	std::vector<Render::ReadbackId> readbacks;
+	readbacks.reserve(regions.size());
+	for (const Render::TextureRegion &region : regions)
+		readbacks.push_back(device->Read_Texture(mirror.id, region));
+	bool matched = true;
+	for (std::size_t index = 0; index < regions.size(); ++index)
+	{
+		const Render::ReadbackId readback = readbacks[index];
+		const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		while (readback && !device->Readback_Ready(readback) && std::chrono::steady_clock::now() < end)
+			std::this_thread::sleep_for(std::chrono::microseconds(200));
+		std::vector<std::uint8_t> actual(layouts[index].totalBytes);
+		if (!readback || !device->Take_Readback(readback, actual.data(), layouts[index].rowBytes))
+		{
+			++audit.readbackFailed;
+			matched = false;
+			continue;
+		}
+		++audit.subresources;
+		audit.bytes += actual.size();
+		std::size_t differing = 0;
+		std::size_t first = actual.size();
+		for (std::size_t byte = 0; byte < actual.size(); ++byte)
+			if (actual[byte] != expected[index][byte])
+			{
+				if (differing == 0)
+					first = byte;
+				++differing;
+			}
+		if (differing == 0)
+			continue;
+		matched = false;
+		if (audit.printed < 40)
+		{
+			++audit.printed;
+			const Render::TextureRegion &region = regions[index];
+			std::fprintf(stderr,
+				"TEST texture-audit-mismatch frame=%u name=%s source=%s layer_format=%d size=%ux%ux%u level=%u slice=%u "
+				"bytes=%zu differing=%zu first_offset=%zu expected=%u actual=%u created_frame=%u\n",
+				audit.frame, mirror.name.empty() ? "-" : mirror.name.c_str(), Render::Legacy_Format_Name(mirror.plan.sourceFormat),
+				static_cast<int>(mirror.plan.desc.format), region.width, region.height, region.depth, region.level, region.slice,
+				actual.size(), differing, first, expected[index][first], actual[first], mirror.createdFrame);
+		}
+	}
+	++audit.checked;
+	if (matched)
+		++audit.matched;
+	else
+		++audit.mismatched;
 }
 
 void W3DLayerTextureState::Refuse(const Render::TextureRequest &request, const std::string &error)
@@ -268,6 +333,42 @@ void W3DLayerTextures::Flush()
 		else
 			Flush_Mirror<Api8>(*Shared, static_cast<IDirect3DBaseTexture8 *>(const_cast<void *>(key)), found->second);
 	}
+}
+
+W3DLayerTextureAudit W3DLayerTextures::Audit(unsigned frame)
+{
+	Flush();
+	W3DLayerTextureAudit audit;
+	audit.frame = frame;
+	std::vector<std::pair<std::uint64_t, const void *>> order;
+	order.reserve(Shared->mirrors.size());
+	for (const auto &entry : Shared->mirrors)
+		order.emplace_back(entry.second.id.value, entry.first);
+	std::sort(order.begin(), order.end());
+	for (const auto &entry : order)
+	{
+		const W3DLayerTextureMirror &mirror = Shared->mirrors.at(entry.second);
+		++audit.textures;
+		const Render::TextureUsage usage = mirror.plan.desc.usage;
+		if (Render::Has_Usage(usage, Render::TextureUsage::ColorTarget) || Render::Has_Usage(usage, Render::TextureUsage::DepthTarget))
+		{
+			++audit.targets;
+			continue;
+		}
+		if (mirror.effectTexture)
+			Audit_Effect_Mirror(*Shared, entry.second, mirror, audit);
+		else
+			Audit_Mirror<Api8>(*Shared, static_cast<IDirect3DBaseTexture8 *>(const_cast<void *>(entry.second)), mirror, audit);
+	}
+	std::fprintf(stderr,
+		"TEST texture-audit frame=%u textures=%llu targets_skipped=%llu checked=%llu matched=%llu mismatched=%llu "
+		"subresources=%llu bytes=%llu lock_failed=%llu readback_failed=%llu\n",
+		frame, static_cast<unsigned long long>(audit.textures), static_cast<unsigned long long>(audit.targets),
+		static_cast<unsigned long long>(audit.checked), static_cast<unsigned long long>(audit.matched),
+		static_cast<unsigned long long>(audit.mismatched), static_cast<unsigned long long>(audit.subresources),
+		static_cast<unsigned long long>(audit.bytes), static_cast<unsigned long long>(audit.lockFailed),
+		static_cast<unsigned long long>(audit.readbackFailed));
+	return audit;
 }
 
 const W3DLayerTextureMirror *W3DLayerTextures::Find(const void *texture) const
