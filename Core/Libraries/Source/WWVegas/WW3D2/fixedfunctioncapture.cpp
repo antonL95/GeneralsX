@@ -57,6 +57,7 @@ struct Draw_Data
 	std::vector<uint8_t> Vertices;
 	std::vector<uint32_t> Indices;
 	std::vector<uint32_t> PixelShader;
+	float PixelConstants[capturedPixelConstants][4] = {};
 	RetailShader::FixedDrawState State;
 	std::vector<uint32_t> LightIndices;
 	D3DVIEWPORT8 Viewport{};
@@ -235,6 +236,8 @@ void Read_Pixel_Shader(IDirect3DDevice8 *device, Draw_Data &data)
 	data.PixelShader.resize((size + 3) / 4);
 	if (FAILED(device->GetPixelShaderFunction(handle, data.PixelShader.data(), &size)))
 		data.PixelShader.clear();
+	else
+		device->GetPixelShaderConstant(0, data.PixelConstants, capturedPixelConstants);
 }
 
 void Write_Texture(Writer &out, IDirect3DBaseTexture8 *base)
@@ -334,6 +337,8 @@ void Write_Capture(const std::string &path, const std::string &label, D3DPRIMITI
 	out.Floats(&data.Viewport.MaxZ, 1);
 	out.Word(static_cast<uint32_t>(data.PixelShader.size()));
 	out.Bytes(data.PixelShader.data(), data.PixelShader.size() * sizeof(uint32_t));
+	if (!data.PixelShader.empty())
+		out.Floats(&data.PixelConstants[0][0], capturedPixelConstants * 4);
 	for (uint32_t stage = 0; stage < capturedStages; ++stage)
 	{
 		out.Word(static_cast<uint32_t>(state.textures[stage]));

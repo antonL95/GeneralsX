@@ -1,0 +1,221 @@
+#include "FixedWays.h"
+
+#include "GpuRun.h"
+
+#include "RetailShader/Spirv.h"
+
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <limits>
+
+namespace ShaderTrial
+{
+namespace
+{
+
+using namespace RetailShader;
+
+void save(const std::string &path, const std::string &text)
+{
+	std::ofstream(path) << text;
+}
+
+AttributeFormat attributeFormat(uint32_t type)
+{
+	switch (type)
+	{
+		case DeclType::Float1: return AttributeFormat::Float1;
+		case DeclType::Float2: return AttributeFormat::Float2;
+		case DeclType::Float3: return AttributeFormat::Float3;
+		case DeclType::Float4: return AttributeFormat::Float4;
+		default: return AttributeFormat::Color;
+	}
+}
+
+std::array<float, 4> clipPosition(const FixedCapture &capture, uint32_t vertex)
+{
+	const auto &state = capture.state;
+	const uint8_t *base = capture.vertices.data() + static_cast<size_t>(vertex) * capture.stride;
+	float position[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+	const bool screen = state.elements.front().type == DeclType::Float4;
+	std::memcpy(position, base + state.elements.front().offset, screen ? 16 : 12);
+	if (screen)
+	{
+		const float w = position[3] == 0.0f ? 1.0f : 1.0f / position[3];
+		const float x = (position[0] - state.viewport[0]) * 2.0f / state.viewport[2] - 1.0f;
+		const float y = 1.0f - (position[1] - state.viewport[1]) * 2.0f / state.viewport[3];
+		return {x * w, y * w, position[2] * w, w};
+	}
+	const auto apply = [](const float (&in)[4], const float (&m)[4][4], float (&out)[4]) {
+		for (unsigned column = 0; column < 4; ++column)
+			out[column] = in[0] * m[0][column] + in[1] * m[1][column] + in[2] * m[2][column] + in[3] * m[3][column];
+	};
+	float world[4], view[4], clip[4];
+	apply(position, state.world, world);
+	apply(world, state.view, view);
+	apply(view, state.projection, clip);
+	return {clip[0], clip[1], clip[2], clip[3]};
+}
+
+std::array<float, 4> cropFor(const FixedCapture &capture, uint32_t width, uint32_t height)
+{
+	float minX = std::numeric_limits<float>::infinity(), minY = minX, maxX = -minX, maxY = -minX;
+	for (const auto index : capture.indices)
+	{
+		const auto clip = clipPosition(capture, index);
+		if (clip[3] <= 0.0f)
+			continue;
+		minX = std::min(minX, clip[0] / clip[3]);
+		maxX = std::max(maxX, clip[0] / clip[3]);
+		minY = std::min(minY, clip[1] / clip[3]);
+		maxY = std::max(maxY, clip[1] / clip[3]);
+	}
+	if (!(maxX > minX) || !(maxY > minY))
+		return {1.0f, 1.0f, -1.0f / float(width), 1.0f / float(height)};
+	const float margin = 1.08f;
+	const float scaleX = 2.0f / ((maxX - minX) * margin), scaleY = 2.0f / ((maxY - minY) * margin);
+	return {scaleX, scaleY, -(minX + maxX) * 0.5f * scaleX - 1.0f / float(width),
+		-(minY + maxY) * 0.5f * scaleY + 1.0f / float(height)};
+}
+
+bool finish(Translation &translation, bool metal, std::string &error)
+{
+	auto spirv = spirvFromGlsl(translation.text, translation.interface.pixel, error);
+	if (!spirv)
+		return false;
+	translation.spirv = std::move(*spirv);
+	if (!metal)
+		return true;
+	const auto msl = mslFromSpirv(translation.spirv, mslContract(translation.interface), error);
+	if (!msl)
+		return false;
+	translation.text = msl->text;
+	translation.entry = msl->entry;
+	return true;
+}
+
+std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, uint32_t width, uint32_t height,
+	const std::string &folder, std::string &error)
+{
+	const bool pixelFixed = capture.ps.empty();
+	const auto vertexKey = fixedVertexKey(capture.state, pixelFixed, error);
+	if (!vertexKey)
+		return std::nullopt;
+	auto vertex = fixedVertexShader(*vertexKey, error);
+	if (!vertex)
+		return std::nullopt;
+	std::optional<Translation> pixel;
+	if (pixelFixed)
+	{
+		const auto pixelKey = fixedPixelKey(capture.state, error);
+		if (!pixelKey)
+			return std::nullopt;
+		pixel = fixedPixelShader(*pixelKey, error);
+	}
+	else
+		pixel = translate(capture.ps, Options{}, error);
+	if (!pixel)
+		return std::nullopt;
+	const std::string prefix = folder + (metal ? "/ff-metal" : "/ff-vulkan");
+	save(prefix + "-vs.glsl", vertex->text);
+	save(prefix + "-ps.glsl", pixel->text);
+	if (!finish(*vertex, metal, error) || !finish(*pixel, metal, error))
+		return std::nullopt;
+	if (metal)
+	{
+		save(prefix + "-vs.metal", vertex->text);
+		save(prefix + "-ps.metal", pixel->text);
+	}
+	Constants vertexConstants{};
+	fixedVertexConstants(capture.state, vertexConstants);
+	Constants pixelConstants{};
+	if (!pixelFixed)
+		for (unsigned i = 0; i < capture.psConstants.size(); ++i)
+			std::copy(capture.psConstants[i].begin(), capture.psConstants[i].end(), pixelConstants.c[i]);
+	Constants fixedPixel{};
+	fixedPixelConstants(capture.state, fixedPixel);
+	if (pixelFixed)
+		pixelConstants = fixedPixel;
+	else
+		pixelConstants.fixed = fixedPixel.fixed;
+	GpuProgram program;
+	for (const auto &input : vertex->interface.inputs)
+		for (const auto &element : capture.state.elements)
+			if (element.usage == input.usage && element.index == input.usageIndex)
+				program.attributes.push_back({input.location, 0, attributeFormat(element.type), element.offset});
+	program.stream = VertexStream{capture.vertices, capture.stride};
+	program.crop = cropFor(capture, width, height);
+	program.buffers.push_back({true, false, glslVertexConstantBinding, mslVertexConstantBuffer, 0,
+		vertexConstants.pack(uniformLayout(vertex->interface))});
+	program.buffers.push_back({false, true, glslPixelConstantBinding, 0, mslPixelConstantBuffer,
+		pixelConstants.pack(uniformLayout(pixel->interface))});
+	program.samplerSpirvBase = glslPixelTextureBinding;
+	program.vertexEntry = vertex->entry;
+	program.pixelEntry = pixel->entry;
+	if (metal)
+	{
+		program.vertexMsl = vertex->text;
+		program.pixelMsl = pixel->text;
+	}
+	else
+	{
+		program.vertexSpirv = vertex->spirv;
+		program.pixelSpirv = pixel->spirv;
+	}
+	return program;
+}
+
+}
+
+std::vector<std::string> fixedWayNames()
+{
+	return {"ff-vulkan", "ff-metal"};
+}
+
+std::optional<Frame> runFixedWay(const std::string &way, const FixedCapture &capture, uint32_t width, uint32_t height,
+	const std::string &folder, std::string &error)
+{
+	const bool metal = way == "ff-metal";
+	const auto program = fixedProgram(capture, metal, width, height, folder, error);
+	if (!program)
+		return std::nullopt;
+	Capture adapter;
+	adapter.indices = capture.indices;
+	adapter.samplers = capture.samplers;
+	adapter.label = capture.label;
+	adapter.viewportWidth = static_cast<uint32_t>(capture.state.viewport[2]);
+	adapter.viewportHeight = static_cast<uint32_t>(capture.state.viewport[3]);
+	const ConstantBlock unused{};
+	return metal ? renderMetal(adapter, *program, unused, unused, width, height, error)
+		: renderVulkan(adapter, *program, unused, unused, width, height, error);
+}
+
+std::string describeFixedCapture(const FixedCapture &capture)
+{
+	std::string error;
+	const bool pixelFixed = capture.ps.empty();
+	const auto vertexKey = fixedVertexKey(capture.state, pixelFixed, error);
+	const auto pixelKey = pixelFixed ? fixedPixelKey(capture.state, error) : std::nullopt;
+	std::string text = capture.label + ": fvf 0x" + [&] {
+		char buffer[16];
+		std::snprintf(buffer, sizeof(buffer), "%x", capture.fvf);
+		return std::string(buffer);
+	}() + ", " + std::to_string(capture.vertices.size() / capture.stride) + " vertices, " +
+		std::to_string(capture.indices.size() / 3) + " triangles, " + std::to_string(capture.state.lights.size()) + " lights, " +
+		std::to_string(activeFixedStages(capture.state)) + " stages, pixel " +
+		(pixelFixed ? "fixed" : "shader (" + std::to_string(capture.ps.size()) + " tokens)");
+	if (vertexKey)
+		text += ", vertex key " + std::to_string(fixedKeyHash(*vertexKey));
+	if (pixelKey)
+		text += ", pixel key " + std::to_string(fixedKeyHash(*pixelKey));
+	if (!error.empty())
+		text += ", " + error;
+	for (const auto &sampler : capture.samplers)
+		if (!sampler.substituted)
+			text += "\n  stage " + std::to_string(sampler.slot) + ": " + std::to_string(sampler.image.width) + "x" +
+				std::to_string(sampler.image.height);
+	return text;
+}
+
+}

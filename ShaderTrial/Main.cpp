@@ -1,5 +1,6 @@
 #include "Capture.h"
 #include "Compare.h"
+#include "FixedWays.h"
 #include "GpuRun.h"
 #include "Reference.h"
 #include "Sm.h"
@@ -70,6 +71,47 @@ void writeRaw(const std::string &path, const Frame &frame)
 	file.write(reinterpret_cast<const char *>(frame.rgba.data()), static_cast<std::streamsize>(frame.rgba.size() * sizeof(float)));
 }
 
+int runFixed(const std::string &path, const std::string &folder, const std::string &ways)
+{
+	std::string error;
+	const auto capture = readFixedCapture(path, error);
+	if (!capture)
+	{
+		std::fprintf(stderr, "capture: %s\n", error.c_str());
+		return 1;
+	}
+	std::printf("fixed function capture %s\n", describeFixedCapture(*capture).c_str());
+	const uint32_t width = 256, height = 256;
+	std::map<std::string, Frame> frames;
+	int failures = 0;
+	for (const auto &way : fixedWayNames())
+	{
+		if (ways.find(way) == std::string::npos)
+			continue;
+		const auto begin = std::chrono::steady_clock::now();
+		auto frame = runFixedWay(way, *capture, width, height, folder, error);
+		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+		if (!frame)
+		{
+			std::printf("%s: FAILED %s\n", way.c_str(), error.c_str());
+			++failures;
+			continue;
+		}
+		std::printf("%s: %.1f ms\n", way.c_str(), ms);
+		writePicture(folder + "/" + way + ".ppm", *frame);
+		writeRaw(folder + "/" + way + ".f32", *frame);
+		frames.emplace(way, std::move(*frame));
+	}
+	for (auto a = frames.begin(); a != frames.end(); ++a)
+		for (auto b = std::next(a); b != frames.end(); ++b)
+		{
+			const std::vector<uint8_t> everyPixel(a->second.rgba.size() / 4, 1);
+			if (printComparison(a->first + " vs " + b->first + " (every pixel)", a->second, b->second, everyPixel) > 4.0 / 255.0)
+				++failures;
+		}
+	return failures ? 1 : 0;
+}
+
 }
 
 int main(int argc, char **argv)
@@ -79,6 +121,8 @@ int main(int argc, char **argv)
 		std::fprintf(stderr, "usage: %s <capture> <output folder> [ways]\n", argv[0]);
 		return 2;
 	}
+	if (isFixedCapture(argv[1]))
+		return runFixed(argv[1], argv[2], argc > 3 ? argv[3] : "ff-vulkan,ff-metal");
 	std::string error;
 	const auto capture = readCapture(argv[1], error);
 	if (!capture)

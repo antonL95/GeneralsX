@@ -28,6 +28,20 @@ VkFormat formatFor(unsigned source)
 	return VK_FORMAT_UNDEFINED;
 }
 
+VkFormat formatFor(const VertexAttribute &attribute)
+{
+	switch (attribute.format)
+	{
+		case AttributeFormat::FromSource: return formatFor(attribute.source);
+		case AttributeFormat::Float1: return VK_FORMAT_R32_SFLOAT;
+		case AttributeFormat::Float2: return VK_FORMAT_R32G32_SFLOAT;
+		case AttributeFormat::Float3: return VK_FORMAT_R32G32B32_SFLOAT;
+		case AttributeFormat::Float4: return VK_FORMAT_R32G32B32A32_SFLOAT;
+		case AttributeFormat::Color: return VK_FORMAT_B8G8R8A8_UNORM;
+	}
+	return VK_FORMAT_UNDEFINED;
+}
+
 uint32_t offsetFor(unsigned source)
 {
 	switch (source)
@@ -252,8 +266,9 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 		samplers.push_back(handle);
 	}
 
-	const auto vertexBuffer = vk.buffer(capture.vertices.size() * sizeof(CapturedVertex), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-		capture.vertices.data()).first;
+	const auto vertexBuffer = program.stream ?
+		vk.buffer(program.stream->bytes.size(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, program.stream->bytes.data()).first :
+		vk.buffer(capture.vertices.size() * sizeof(CapturedVertex), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, capture.vertices.data()).first;
 	const auto indexBuffer = vk.buffer(capture.indices.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
 		capture.indices.data()).first;
 	std::vector<GpuBuffer> uniforms = program.buffers;
@@ -396,10 +411,12 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
 	stages[1].module = vk.module(program.pixelSpirv);
 	stages[1].pName = program.pixelEntry.c_str();
-	VkVertexInputBindingDescription vertexBinding{0, sizeof(CapturedVertex), VK_VERTEX_INPUT_RATE_VERTEX};
+	VkVertexInputBindingDescription vertexBinding{0, program.stream ? program.stream->stride : uint32_t(sizeof(CapturedVertex)),
+		VK_VERTEX_INPUT_RATE_VERTEX};
 	std::vector<VkVertexInputAttributeDescription> attributes;
 	for (const auto &attribute : program.attributes)
-		attributes.push_back({attribute.location, 0, formatFor(attribute.source), offsetFor(attribute.source)});
+		attributes.push_back({attribute.location, 0, formatFor(attribute),
+			attribute.format == AttributeFormat::FromSource ? offsetFor(attribute.source) : attribute.offset});
 	VkPipelineVertexInputStateCreateInfo vertexInput{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
 	vertexInput.vertexBindingDescriptionCount = 1;
 	vertexInput.pVertexBindingDescriptions = &vertexBinding;

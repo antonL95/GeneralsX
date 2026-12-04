@@ -12,10 +12,28 @@
 namespace ShaderTrial
 {
 
+enum class AttributeFormat : uint8_t
+{
+	FromSource,
+	Float1,
+	Float2,
+	Float3,
+	Float4,
+	Color
+};
+
 struct VertexAttribute
 {
 	unsigned location;
 	unsigned source;
+	AttributeFormat format = AttributeFormat::FromSource;
+	uint32_t offset = 0;
+};
+
+struct VertexStream
+{
+	std::vector<uint8_t> bytes;
+	uint32_t stride = 0;
 };
 
 struct GpuBuffer
@@ -48,6 +66,7 @@ struct GpuProgram
 	unsigned pushMetalVertexIndex = 0;
 	unsigned pushMetalPixelIndex = 0;
 	std::optional<std::array<float, 4>> crop;
+	std::optional<VertexStream> stream;
 };
 
 std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &program, const ConstantBlock &vsConstants,

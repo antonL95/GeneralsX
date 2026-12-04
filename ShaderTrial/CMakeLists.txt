@@ -9,6 +9,8 @@ add_executable(retail_shader_trial
     Compare.h
     Dxso.cpp
     Dxso.h
+    FixedWays.cpp
+    FixedWays.h
     GpuRun.h
     Main.cpp
     MetalRun.mm

@@ -20,6 +20,22 @@ MTLVertexFormat formatFor(unsigned source)
 	return MTLVertexFormatInvalid;
 }
 
+constexpr unsigned trialStreamBuffer = 0;
+
+MTLVertexFormat formatFor(const VertexAttribute &attribute)
+{
+	switch (attribute.format)
+	{
+		case AttributeFormat::FromSource: return formatFor(attribute.source);
+		case AttributeFormat::Float1: return MTLVertexFormatFloat;
+		case AttributeFormat::Float2: return MTLVertexFormatFloat2;
+		case AttributeFormat::Float3: return MTLVertexFormatFloat3;
+		case AttributeFormat::Float4: return MTLVertexFormatFloat4;
+		case AttributeFormat::Color: return MTLVertexFormatUChar4Normalized_BGRA;
+	}
+	return MTLVertexFormatInvalid;
+}
+
 size_t offsetFor(unsigned source)
 {
 	switch (source)
@@ -81,11 +97,12 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		MTLVertexDescriptor *vertexDescriptor = [MTLVertexDescriptor vertexDescriptor];
 		for (const auto &attribute : program.attributes)
 		{
-			vertexDescriptor.attributes[attribute.location].format = formatFor(attribute.source);
-			vertexDescriptor.attributes[attribute.location].offset = offsetFor(attribute.source);
-			vertexDescriptor.attributes[attribute.location].bufferIndex = 0;
+			vertexDescriptor.attributes[attribute.location].format = formatFor(attribute);
+			vertexDescriptor.attributes[attribute.location].offset =
+				attribute.format == AttributeFormat::FromSource ? offsetFor(attribute.source) : attribute.offset;
+			vertexDescriptor.attributes[attribute.location].bufferIndex = trialStreamBuffer;
 		}
-		vertexDescriptor.layouts[0].stride = sizeof(CapturedVertex);
+		vertexDescriptor.layouts[trialStreamBuffer].stride = program.stream ? program.stream->stride : sizeof(CapturedVertex);
 
 		MTLRenderPipelineDescriptor *pipelineDescriptor = [MTLRenderPipelineDescriptor new];
 		MTLFunctionConstantValues *constants = [MTLFunctionConstantValues new];
@@ -123,8 +140,11 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		depthTextureDescriptor.storageMode = MTLStorageModePrivate;
 		id<MTLTexture> depth = [device newTextureWithDescriptor:depthTextureDescriptor];
 
-		id<MTLBuffer> vertices = [device newBufferWithBytes:capture.vertices.data()
-			length:capture.vertices.size() * sizeof(CapturedVertex) options:MTLResourceStorageModeShared];
+		id<MTLBuffer> vertices = program.stream ?
+			[device newBufferWithBytes:program.stream->bytes.data() length:program.stream->bytes.size()
+				options:MTLResourceStorageModeShared] :
+			[device newBufferWithBytes:capture.vertices.data() length:capture.vertices.size() * sizeof(CapturedVertex)
+				options:MTLResourceStorageModeShared];
 		id<MTLBuffer> indices = [device newBufferWithBytes:capture.indices.data()
 			length:capture.indices.size() * sizeof(uint32_t) options:MTLResourceStorageModeShared];
 		const size_t rowBytes = static_cast<size_t>(width) * 16;
@@ -164,7 +184,7 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		[encoder setRenderPipelineState:pipeline];
 		[encoder setDepthStencilState:depthState];
 		[encoder setCullMode:MTLCullModeNone];
-		[encoder setVertexBuffer:vertices offset:0 atIndex:0];
+		[encoder setVertexBuffer:vertices offset:0 atIndex:trialStreamBuffer];
 		if (program.buffers.empty())
 		{
 			[encoder setVertexBytes:&vsConstants length:sizeof(vsConstants) atIndex:program.vertexConstantBinding];

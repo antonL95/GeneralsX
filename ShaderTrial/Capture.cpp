@@ -21,6 +21,8 @@ constexpr uint32_t formatDxt3 = 0x33545844;
 constexpr uint32_t formatDxt4 = 0x34545844;
 constexpr uint32_t formatDxt5 = 0x35545844;
 constexpr size_t maxBytes = 64u * 1024u * 1024u;
+constexpr uint32_t fixedMagic = 0x50434646u;
+constexpr std::pair<uint32_t, uint32_t> stageSamplerStates[] = {{1, 13}, {2, 14}, {3, 25}, {4, 15}, {5, 16}, {6, 17}, {7, 18}};
 
 class Reader
 {
@@ -152,19 +154,77 @@ Image decode(uint32_t format, uint32_t width, uint32_t height, uint32_t rowBytes
 	return image;
 }
 
+void readImage(Reader &in, CapturedSampler &sampler)
+{
+	const uint32_t format = in.word();
+	if (!format)
+		sampler.substituted = true;
+	else
+	{
+		const uint32_t width = in.word(), height = in.word(), rowBytes = in.word(), rows = in.word();
+		if (!width || !height || width > 8192 || height > 8192)
+			throw std::runtime_error("unexpected texture size");
+		if (static_cast<uint64_t>(rowBytes) * rows > maxBytes)
+			throw std::runtime_error("texture too large");
+		std::vector<uint8_t> data(static_cast<size_t>(rowBytes) * rows);
+		in.read(data.data(), data.size());
+		const bool block = format == formatDxt1 || format == formatDxt2 || format == formatDxt3 ||
+			format == formatDxt4 || format == formatDxt5;
+		const uint32_t needRows = block ? (height + 3) / 4 : height;
+		const uint32_t needBytes = block ? (width + 3) / 4 * (format == formatDxt1 ? 8u : 16u) :
+			width * (format == formatArgb || format == formatXrgb ? 4u : 2u);
+		if (rows != needRows || rowBytes != needBytes)
+			throw std::runtime_error("texture rows do not match its format");
+		sampler.image = decode(format, width, height, rowBytes, data);
+	}
+}
+
+std::vector<uint8_t> readFile(const std::string &path)
+{
+	std::ifstream file(path, std::ios::binary);
+	if (!file)
+		throw std::runtime_error("cannot open " + path);
+	std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	if (bytes.size() > maxBytes)
+		throw std::runtime_error("capture too large");
+	return bytes;
+}
+
+void readFloats(Reader &in, float *out, size_t count)
+{
+	in.read(out, count * sizeof(float));
+}
+
+std::vector<uint32_t> triangleList(uint32_t primitive, const std::vector<uint32_t> &indices)
+{
+	constexpr uint32_t list = 4, strip = 5, fan = 6;
+	std::vector<uint32_t> result;
+	if (primitive == list)
+		return indices;
+	for (size_t i = 2; i < indices.size(); ++i)
+	{
+		if (primitive == strip)
+		{
+			if (i % 2 == 0)
+				result.insert(result.end(), {indices[i - 2], indices[i - 1], indices[i]});
+			else
+				result.insert(result.end(), {indices[i - 1], indices[i - 2], indices[i]});
+		}
+		else if (primitive == fan)
+			result.insert(result.end(), {indices[0], indices[i - 1], indices[i]});
+		else
+			throw std::runtime_error("primitive type " + std::to_string(primitive) + " is not drawn by the trial");
+	}
+	return result;
+}
+
 }
 
 std::optional<Capture> readCapture(const std::string &path, std::string &error)
 {
 	try
 	{
-		std::ifstream file(path, std::ios::binary);
-		if (!file)
-			throw std::runtime_error("cannot open " + path);
-		std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-		if (bytes.size() > maxBytes)
-			throw std::runtime_error("capture too large");
-		Reader in(std::move(bytes));
+		Reader in(readFile(path));
 		if (in.word() != 0x43584652u || in.word() != 1u)
 			throw std::runtime_error("not a version 1 capture");
 		Capture capture;
@@ -204,31 +264,109 @@ std::optional<Capture> readCapture(const std::string &path, std::string &error)
 				const uint32_t state = in.word();
 				sampler.states.emplace_back(state, in.word());
 			}
-			const uint32_t format = in.word();
-			if (!format)
-				sampler.substituted = true;
-			else
-			{
-				const uint32_t width = in.word(), height = in.word(), rowBytes = in.word(), rows = in.word();
-				if (!width || !height || width > 8192 || height > 8192)
-					throw std::runtime_error("unexpected texture size");
-				if (static_cast<uint64_t>(rowBytes) * rows > maxBytes)
-					throw std::runtime_error("texture too large");
-				std::vector<uint8_t> data(static_cast<size_t>(rowBytes) * rows);
-				in.read(data.data(), data.size());
-				const bool block = format == formatDxt1 || format == formatDxt2 || format == formatDxt3 ||
-					format == formatDxt4 || format == formatDxt5;
-				const uint32_t needRows = block ? (height + 3) / 4 : height;
-				const uint32_t needBytes = block ? (width + 3) / 4 * (format == formatDxt1 ? 8u : 16u) :
-					width * (format == formatArgb || format == formatXrgb ? 4u : 2u);
-				if (rows != needRows || rowBytes != needBytes)
-					throw std::runtime_error("texture rows do not match its format");
-				sampler.image = decode(format, width, height, rowBytes, data);
-			}
+			readImage(in, sampler);
 			capture.samplers.push_back(std::move(sampler));
 		}
 		capture.label.resize(in.count(1));
 		in.read(capture.label.data(), capture.label.size());
+		if (!in.done())
+			throw std::runtime_error("unexpected data after capture");
+		return capture;
+	}
+	catch (const std::exception &failure)
+	{
+		error = failure.what();
+		return std::nullopt;
+	}
+}
+
+bool isFixedCapture(const std::string &path)
+{
+	std::ifstream file(path, std::ios::binary);
+	uint32_t magic = 0;
+	file.read(reinterpret_cast<char *>(&magic), sizeof(magic));
+	return file && magic == fixedMagic;
+}
+
+std::optional<FixedCapture> readFixedCapture(const std::string &path, std::string &error)
+{
+	try
+	{
+		Reader in(readFile(path));
+		if (in.word() != fixedMagic || in.word() != 1u)
+			throw std::runtime_error("not a version 1 fixed function capture");
+		FixedCapture capture;
+		capture.label.resize(in.count(1));
+		in.read(capture.label.data(), capture.label.size());
+		capture.primitive = in.word();
+		capture.fvf = in.word();
+		const uint32_t fileStride = in.word();
+		auto &state = capture.state;
+		const auto elements = RetailShader::fvfElements(capture.fvf, capture.stride, error);
+		if (!elements)
+			throw std::runtime_error(error);
+		if (capture.stride != fileStride || !capture.stride)
+			throw std::runtime_error("vertex stride does not match the format");
+		state.elements = *elements;
+		const uint32_t vertexCount = in.count(capture.stride);
+		capture.vertices.resize(static_cast<size_t>(vertexCount) * capture.stride);
+		in.read(capture.vertices.data(), capture.vertices.size());
+		std::vector<uint32_t> indices(in.count(4));
+		in.read(indices.data(), indices.size() * 4);
+		for (const auto index : indices)
+			if (index >= vertexCount)
+				throw std::runtime_error("index outside vertex range");
+		capture.indices = triangleList(capture.primitive, indices);
+		in.read(state.render.data(), sizeof(state.render));
+		for (auto &stage : state.stage)
+			in.read(stage.data(), sizeof(stage));
+		readFloats(in, &state.world[0][0], 16);
+		readFloats(in, &state.view[0][0], 16);
+		readFloats(in, &state.projection[0][0], 16);
+		for (auto &matrix : state.texture)
+			readFloats(in, &matrix[0][0], 16);
+		readFloats(in, &state.material[0][0], 16);
+		readFloats(in, &state.materialPower, 1);
+		const uint32_t lights = in.count(29 * 4);
+		for (uint32_t i = 0; i < lights; ++i)
+		{
+			RetailShader::FixedLightState light;
+			in.word();
+			light.type = in.word();
+			readFloats(in, light.diffuse, 4);
+			readFloats(in, light.specular, 4);
+			readFloats(in, light.ambient, 4);
+			readFloats(in, light.position, 3);
+			readFloats(in, light.direction, 3);
+			readFloats(in, &light.range, 1);
+			readFloats(in, &light.falloff, 1);
+			readFloats(in, light.attenuation, 3);
+			readFloats(in, &light.theta, 1);
+			readFloats(in, &light.phi, 1);
+			state.lights.push_back(light);
+		}
+		for (auto &value : state.viewport)
+			value = float(in.word());
+		float depthRange[2];
+		readFloats(in, depthRange, 2);
+		capture.ps.resize(in.count(4));
+		in.read(capture.ps.data(), capture.ps.size() * 4);
+		if (!capture.ps.empty())
+			in.read(capture.psConstants.data(), sizeof(capture.psConstants));
+		for (uint32_t stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		{
+			const uint32_t kind = in.word();
+			if (kind > uint32_t(RetailShader::TextureKind::Volume))
+				throw std::runtime_error("unknown texture kind");
+			state.textures[stage] = static_cast<RetailShader::TextureKind>(kind);
+			CapturedSampler sampler;
+			sampler.slot = stage;
+			for (const auto &[samplerState, stageState] : stageSamplerStates)
+				sampler.states.emplace_back(samplerState, state.stage[stage][stageState]);
+			readImage(in, sampler);
+			capture.samplers.push_back(std::move(sampler));
+		}
+		state.points = capture.primitive == 1;
 		if (!in.done())
 			throw std::runtime_error("unexpected data after capture");
 		return capture;

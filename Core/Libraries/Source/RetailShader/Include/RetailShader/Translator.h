@@ -28,7 +28,6 @@ constexpr unsigned varyingLocationCount = 32;
 
 constexpr unsigned mslVertexConstantBuffer = 1;
 constexpr unsigned mslPixelConstantBuffer = 0;
-constexpr unsigned mslVertexStreamBuffer = 0;
 constexpr unsigned glslVertexConstantBinding = 0;
 constexpr unsigned glslPixelConstantBinding = 1;
 constexpr unsigned glslPixelTextureBinding = 2;

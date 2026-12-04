@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RetailShader/FixedDraw.h"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -57,6 +59,22 @@ struct Capture
 	std::string label;
 };
 
+struct FixedCapture
+{
+	std::string label;
+	uint32_t primitive = 0;
+	uint32_t fvf = 0;
+	uint32_t stride = 0;
+	std::vector<uint8_t> vertices;
+	std::vector<uint32_t> indices;
+	RetailShader::FixedDrawState state;
+	std::vector<uint32_t> ps;
+	std::array<std::array<float, 4>, 8> psConstants{};
+	std::vector<CapturedSampler> samplers;
+};
+
 std::optional<Capture> readCapture(const std::string &path, std::string &error);
+std::optional<FixedCapture> readFixedCapture(const std::string &path, std::string &error);
+bool isFixedCapture(const std::string &path);
 
 }
