@@ -130,6 +130,20 @@ Int parseWin(char *args[], int)
 	return 1;
 }
 
+static Int parseRenderer(char *args[], Int num)
+{
+	if (num > 1 && strcmp(args[1], "default") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_DEFAULT;
+	else if (num > 1 && strcmp(args[1], "metal") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_METAL;
+	else
+	{
+		printf("-renderer needs 'default' or 'metal'\n");
+		exit(1);
+	}
+	return 2;
+}
+
 //=============================================================================
 //=============================================================================
 Int parseNoMusic(char *args[], int)
@@ -1244,6 +1258,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-retailFileLayers", parseRetailFileLayers },
 	{ "-bfme2", parseBfme2 },
 	{ "-win", parseWin },
+	{ "-renderer", parseRenderer },
 	{ "-fullscreen", parseNoWin },
 
 	// TheSuperHackers @feature helmutbuhler 11/04/2025

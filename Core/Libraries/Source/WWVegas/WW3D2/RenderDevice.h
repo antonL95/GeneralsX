@@ -670,6 +670,7 @@ enum class Backend : std::uint8_t
 	Vulkan
 };
 
+bool Backend_Available(Backend backend);
 std::unique_ptr<Device> Create_Device(Backend backend, void *nativeWindow, std::string *error);
 std::unique_ptr<Device> Create_Offscreen_Device(Backend backend, std::string *error);
 }

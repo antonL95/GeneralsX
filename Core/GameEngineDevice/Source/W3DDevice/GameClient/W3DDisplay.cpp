@@ -39,6 +39,7 @@ static void drawFramerateBar();
 #include <array>
 #include <string>
 #include "WW3D2/hanim.h"
+#include "WW3D2/RenderDevice.h"
 #include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
 #include <stdlib.h>
@@ -1081,6 +1082,11 @@ void W3DDisplay::init()
 
 	if (!TheGlobalData->m_headless)
 	{
+		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL && !Render::Backend_Available(Render::Backend::Metal))
+		{
+			fprintf(stderr, "ERROR: -renderer metal is not available in this build\n");
+			throw ERROR_INVALID_D3D;
+		}
 
 		if (TheGlobalData->m_incrementalAGPBuf)
 		{

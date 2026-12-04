@@ -168,6 +168,8 @@ set(WW3D2_SRC
     #render2d.h
     render2dsentence.cpp
     render2dsentence.h
+    RenderDevice.cpp
+    RenderDevice.h
     Renderer.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
