@@ -219,6 +219,49 @@ INSTANTIATE_TEST_SUITE_P(Formats, UploadRoundTrip,
 		FormatCase{PixelFormat::BC1, "BC1"}, FormatCase{PixelFormat::BC2, "BC2"}, FormatCase{PixelFormat::BC3, "BC3"}),
 	[](const ::testing::TestParamInfo<FormatCase> &info) { return std::string(info.param.name); });
 
+TEST(RenderDevice, CreatesEveryColourFormatTheCapsPromise)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const Capabilities &caps = device->Caps();
+	struct Case
+	{
+		PixelFormat format;
+		const char *name;
+		bool promised;
+		bool target;
+	};
+	const Case cases[] = {{PixelFormat::RGBA8, "RGBA8", true, true}, {PixelFormat::BGRA8, "BGRA8", true, true},
+		{PixelFormat::BGRX8, "BGRX8", true, true}, {PixelFormat::RGBA16Float, "RGBA16Float", true, true},
+		{PixelFormat::R8, "R8", true, true}, {PixelFormat::A8, "A8", true, false},
+		{PixelFormat::RG8Snorm, "RG8Snorm", true, false}, {PixelFormat::RGBA8Snorm, "RGBA8Snorm", true, false},
+		{PixelFormat::R32Float, "R32Float", true, true}, {PixelFormat::BC1, "BC1", caps.bcTextures, false},
+		{PixelFormat::BC2, "BC2", caps.bcTextures, false}, {PixelFormat::BC3, "BC3", caps.bcTextures, false},
+		{PixelFormat::BGR5A1, "BGR5A1", caps.packed16, true}, {PixelFormat::BGR5X1, "BGR5X1", caps.packed16, true},
+		{PixelFormat::B5G6R5, "B5G6R5", caps.packed16, true}};
+	for (const Case &test : cases)
+	{
+		if (!test.promised)
+			continue;
+		TextureDesc desc;
+		desc.format = test.format;
+		desc.width = 64;
+		desc.height = 64;
+		desc.levels = 7;
+		desc.usage = TextureUsage::Sampled | TextureUsage::CopySource | TextureUsage::CopyDestination;
+		const TextureId sampled = device->Create_Texture(desc);
+		EXPECT_TRUE(sampled) << test.name << " sampled";
+		device->Release_Texture(sampled);
+		if (!test.target)
+			continue;
+		desc.levels = 1;
+		desc.usage = desc.usage | TextureUsage::ColorTarget;
+		const TextureId target = device->Create_Texture(desc);
+		EXPECT_TRUE(target) << test.name << " target";
+		device->Release_Texture(target);
+	}
+}
+
 TEST(RenderDevice, CreatesTheDepthFormatsTheCapsAllow)
 {
 	auto device = Make_Device();

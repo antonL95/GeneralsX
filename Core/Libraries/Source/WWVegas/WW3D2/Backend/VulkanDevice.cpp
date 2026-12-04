@@ -337,12 +337,17 @@ public:
 		Capability.adapterName = properties.deviceName;
 		Capability.depth24Stencil8 = Depth_Format_Supported(VK_FORMAT_D24_UNORM_S8_UINT);
 		Capability.depth32FloatStencil8 = Depth_Format_Supported(VK_FORMAT_D32_SFLOAT_S8_UINT);
-		Capability.bcTextures = Vk.features.textureCompressionBC == VK_TRUE;
+		constexpr VkFormatFeatureFlags SampledFeatures = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+			VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+			VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+		Capability.bcTextures = Vk.features.textureCompressionBC == VK_TRUE &&
+			Format_Has(VK_FORMAT_BC1_RGBA_UNORM_BLOCK, SampledFeatures) &&
+			Format_Has(VK_FORMAT_BC2_UNORM_BLOCK, SampledFeatures) &&
+			Format_Has(VK_FORMAT_BC3_UNORM_BLOCK, SampledFeatures);
 		Capability.depthClipControl = Vk.features.depthClamp == VK_TRUE;
 		Capability.sampleCountMask = Target_Sample_Counts();
-		constexpr VkFormatFeatureFlags Packed16Features = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
-			VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
-			VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+		constexpr VkFormatFeatureFlags Packed16Features = SampledFeatures | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+			VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
 		Capability.packed16 = Format_Has(VK_FORMAT_A1R5G5B5_UNORM_PACK16, Packed16Features) &&
 			Format_Has(VK_FORMAT_R5G6B5_UNORM_PACK16, Packed16Features);
 		Capability.float32Filterable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) &&
@@ -1263,9 +1268,23 @@ private:
 
 	bool Depth_Format_Supported(VkFormat format) const
 	{
-		VkFormatProperties properties{};
-		vkGetPhysicalDeviceFormatProperties(Vk.physical, format, &properties);
-		return (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0;
+		return Format_Has(format, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
+	}
+
+	static VkFormatFeatureFlags Required_Features(VkImageUsageFlags usage)
+	{
+		VkFormatFeatureFlags features = 0;
+		if ((usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0)
+			features |= VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
+		if ((usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0)
+			features |= VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+		if ((usage & VK_IMAGE_USAGE_SAMPLED_BIT) != 0)
+			features |= VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+		if ((usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) != 0)
+			features |= VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT;
+		if ((usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0)
+			features |= VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
+		return features;
 	}
 
 	VkSampleCountFlags Image_Sample_Counts(VkFormat format, VkImageUsageFlags usage) const
@@ -1465,6 +1484,8 @@ private:
 			image.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
 		image.flags = desc.kind == TextureKind::Cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
 		image.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		if (!Format_Has(format, Required_Features(image.usage)))
+			return false;
 		VkImageFormatProperties limits{};
 		if (vkGetPhysicalDeviceImageFormatProperties(Vk.physical, format, image.imageType, image.tiling, image.usage,
 				image.flags, &limits) != VK_SUCCESS)
