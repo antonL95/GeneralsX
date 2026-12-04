@@ -283,6 +283,7 @@ void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 	D3DTexture = tex;
 	if (D3DTexture != nullptr) {
 		D3DTexture->AddRef();
+		DX8Wrapper::Texture_Named(D3DTexture, Name);
 	}
 }
 

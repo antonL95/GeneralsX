@@ -17,6 +17,7 @@ struct W3DLayerTextureMirror
 	Render::TexturePlan plan;
 	bool effectTexture = false;
 	unsigned pool = 0;
+	std::string name;
 };
 
 struct W3DLayerTextureTotals

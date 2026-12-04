@@ -2,6 +2,7 @@
 
 #include "WW3D2/RenderTextureFormat.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include <tuple>
@@ -84,6 +85,13 @@ void W3DLayerTextures::Texture_Created(IDirect3DBaseTexture8 *texture)
 	Track<Api8>(Shared, texture, false);
 }
 
+void W3DLayerTextures::Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
+{
+	const auto found = Shared->mirrors.find(texture);
+	if (found != Shared->mirrors.end())
+		found->second.name = name;
+}
+
 void W3DLayerTextures::Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 {
 	Track_Effect_Texture(Shared, texture);
@@ -132,5 +140,33 @@ void W3DLayerTextures::Print_Bytes(unsigned frame) const
 			Render::Legacy_Format_Name(static_cast<Render::LegacyFormat>(std::get<1>(entry.first))), std::get<2>(entry.first),
 			static_cast<unsigned long long>(group.count), static_cast<unsigned long long>(group.levels),
 			static_cast<unsigned long long>(group.layerBytes), static_cast<unsigned long long>(group.sourceBytes));
+	}
+}
+
+void W3DLayerTextures::Print_Largest(unsigned frame, std::size_t count) const
+{
+	std::vector<const W3DLayerTextureMirror *> order;
+	order.reserve(Shared->mirrors.size());
+	for (const auto &entry : Shared->mirrors)
+		order.push_back(&entry.second);
+	std::sort(order.begin(), order.end(), [](const W3DLayerTextureMirror *left, const W3DLayerTextureMirror *right) {
+		if (left->plan.totalDestinationBytes != right->plan.totalDestinationBytes)
+			return left->plan.totalDestinationBytes > right->plan.totalDestinationBytes;
+		return left->id.value < right->id.value;
+	});
+	if (order.size() > count)
+		order.resize(count);
+	for (std::size_t rank = 0; rank < order.size(); ++rank)
+	{
+		const W3DLayerTextureMirror &mirror = *order[rank];
+		const Render::TextureDesc &desc = mirror.plan.desc;
+		const bool target = Render::Has_Usage(desc.usage, Render::TextureUsage::ColorTarget) ||
+			Render::Has_Usage(desc.usage, Render::TextureUsage::DepthTarget);
+		std::fprintf(stderr,
+			"TEST layer-texture-top frame=%u rank=%zu kind=%s pool=%u source=%s size=%ux%ux%u levels=%u layer_bytes=%llu "
+			"source_bytes=%llu name=%s\n",
+			frame, rank + 1, target ? "target" : "sampled", mirror.pool, Render::Legacy_Format_Name(mirror.plan.sourceFormat),
+			desc.width, desc.height, desc.depth, desc.levels, static_cast<unsigned long long>(mirror.plan.totalDestinationBytes),
+			static_cast<unsigned long long>(mirror.plan.totalSourceBytes), mirror.name.empty() ? "-" : mirror.name.c_str());
 	}
 }

@@ -15,10 +15,12 @@ public:
 
 	void Texture_Created(IDirect3DBaseTexture8 *texture) override;
 	void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) override;
+	void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) override;
 
 	const W3DLayerTextureMirror *Find(const void *texture) const;
 	W3DLayerTextureTotals Counts() const;
 	void Print_Bytes(unsigned frame) const;
+	void Print_Largest(unsigned frame, std::size_t count) const;
 
 private:
 	std::shared_ptr<W3DLayerTextureState> Shared;

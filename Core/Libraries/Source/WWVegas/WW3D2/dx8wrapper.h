@@ -241,6 +241,7 @@ class DX8TextureObserver
 public:
 	virtual void Texture_Created(IDirect3DBaseTexture8 *texture) = 0;
 	virtual void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) = 0;
+	virtual void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) = 0;
 
 protected:
 	~DX8TextureObserver() = default;
@@ -593,6 +594,11 @@ public:
 	{
 		if (TextureObserver != nullptr && texture != nullptr)
 			TextureObserver->Texture_Created(texture);
+	}
+	static void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
+	{
+		if (TextureObserver != nullptr && texture != nullptr && name != nullptr && name[0] != '\0')
+			TextureObserver->Texture_Named(texture, name);
 	}
 	static void Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 	{
