@@ -9,8 +9,12 @@
 #include <algorithm>
 #include <bit>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace RetailFX
 {
@@ -254,6 +258,7 @@ struct NativePass::Data
 	std::optional<Program> riverBlend;
 	bool useCategoryDepthAndCull = false;
 	bool composite = false;
+	std::string label;
 
 	bool draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
 		const std::function<void *(std::string_view)> &getTexture,
@@ -343,6 +348,7 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 	auto data = std::make_unique<Data>();
 	data->useCategoryDepthAndCull = defaultMesh;
 	data->composite = composite;
+	data->label = std::string(effectName) + ":" + std::string(techniqueName);
 	for (const auto &state : technique->passes[composite ? 1 : 0].states)
 	{
 		if (state.operation == 146 || state.operation == 147)
@@ -511,13 +517,30 @@ bool NativePass::drawWater(void *handle, std::span<const WaterVertex> vertices, 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (vertices.empty() || indices.empty())
 		return false;
+	std::vector<uint32_t> wideIndices;
+	std::optional<CaptureDraw> capture;
+	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	{
+		const auto stateValue = [&](D3DRENDERSTATETYPE type, DWORD fallback) {
+			for (const auto &[state, value] : m_data->states)
+				if (state == type)
+					return value;
+			return fallback;
+		};
+		wideIndices.assign(indices.begin(), indices.end());
+		capture = CaptureDraw{m_data->label,
+			{reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
+			static_cast<uint32_t>(sizeof(WaterVertex)), wideIndices, false, 0,
+			stateValue(D3DRS_ALPHABLENDENABLE, FALSE) != FALSE, stateValue(D3DRS_SRCBLEND, D3DBLEND_ONE),
+			additive ? static_cast<uint32_t>(D3DBLEND_ONE) : stateValue(D3DRS_DESTBLEND, D3DBLEND_ZERO), true};
+	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		if (!state.setRenderState(D3DRS_CULLMODE, D3DCULL_NONE) ||
 			(additive && !state.setRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE)))
 			return false;
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(WaterVertex)));
-	});
+	}, capture ? &*capture : nullptr);
 }
 
 bool NativePass::drawRiverWater(void *handle, std::span<const RiverWaterVertex> vertices, std::span<const uint16_t> indices,
@@ -612,7 +635,7 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 				entry.states.emplace_back(state, value);
 			captured.push_back(std::move(entry));
 		}
-		writeCapture(device, *capture, vs, ps, vertexRegs, pixelRegs, captured);
+		writeCapture(device, declaration.get(), *capture, vs, ps, vertexRegs, pixelRegs, captured);
 	}
 
 	ScopedDeviceState saved(device);

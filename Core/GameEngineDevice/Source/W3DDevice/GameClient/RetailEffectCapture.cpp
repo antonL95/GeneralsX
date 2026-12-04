@@ -115,9 +115,15 @@ bool captureWanted(const CaptureDraw &draw)
 	return seenDraws++ >= environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_INDEX", 0);
 }
 
-void writeCapture(void *handle, const CaptureDraw &draw, const Program &vs, const Program &ps,
+void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, const Program &vs, const Program &ps,
 	const Registers &vertexRegs, const Registers &pixelRegs, std::span<const CaptureSampler> samplers)
 {
+	D3DVERTEXELEMENT9 elements[MAXD3DDECLLENGTH + 1]{};
+	UINT elementCount = 0;
+	if (!declaration || FAILED(static_cast<IDirect3DVertexDeclaration9 *>(declaration)->GetDeclaration(elements, &elementCount)))
+		elementCount = 0;
+	if (elementCount)
+		--elementCount;
 	capturedLabels.emplace(draw.label);
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW")) + "." + std::to_string(written++);
@@ -143,6 +149,15 @@ void writeCapture(void *handle, const CaptureDraw &draw, const Program &vs, cons
 	out.word(draw.srcBlend);
 	out.word(draw.dstBlend);
 	out.word(draw.twoSided);
+	out.word(elementCount);
+	for (UINT i = 0; i < elementCount; ++i)
+	{
+		out.word(elements[i].Stream);
+		out.word(elements[i].Offset);
+		out.word(elements[i].Type);
+		out.word(elements[i].Usage);
+		out.word(elements[i].UsageIndex);
+	}
 	out.word(draw.stride);
 	out.word(static_cast<uint32_t>(draw.vertices.size() / draw.stride));
 	out.bytes(draw.vertices.data(), draw.vertices.size());
@@ -169,7 +184,7 @@ void writeCapture(void *handle, const CaptureDraw &draw, const Program &vs, cons
 #else
 
 bool captureWanted(const CaptureDraw &) { return false; }
-void writeCapture(void *, const CaptureDraw &, const Program &, const Program &, const Registers &, const Registers &,
+void writeCapture(void *, void *, const CaptureDraw &, const Program &, const Program &, const Registers &, const Registers &,
 	std::span<const CaptureSampler>) {}
 
 #endif

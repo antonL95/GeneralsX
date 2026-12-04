@@ -12,7 +12,7 @@ namespace RetailFX
 {
 
 constexpr uint32_t captureMagic = 0x43584652u;
-constexpr uint32_t captureVersion = 1u;
+constexpr uint32_t captureVersion = 2u;
 
 struct CaptureSampler
 {
@@ -36,7 +36,7 @@ struct CaptureDraw
 };
 
 bool captureWanted(const CaptureDraw &draw);
-void writeCapture(void *device, const CaptureDraw &draw, const Program &vs, const Program &ps,
+void writeCapture(void *device, void *declaration, const CaptureDraw &draw, const Program &vs, const Program &ps,
 	const Registers &vertexRegs, const Registers &pixelRegs, std::span<const CaptureSampler> samplers);
 
 }

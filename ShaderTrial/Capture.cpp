@@ -1,8 +1,10 @@
 #include "Capture.h"
 
+#include <cstddef>
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
+#include <string>
 
 namespace ShaderTrial
 {
@@ -220,13 +222,85 @@ std::vector<uint32_t> triangleList(uint32_t primitive, const std::vector<uint32_
 
 }
 
+namespace
+{
+
+constexpr uint32_t declFloat2 = 1, declFloat3 = 2, declColor = 4;
+constexpr uint32_t usagePosition = 0, usageNormal = 3, usageTexcoord = 5, usageTangent = 6, usageBinormal = 7,
+	usageColor = 10;
+
+struct DeclaredElement
+{
+	uint32_t offset;
+	uint32_t type;
+	size_t target;
+	uint32_t size;
+};
+
+DeclaredElement declaredTarget(uint32_t usage, uint32_t index, uint32_t type, uint32_t offset)
+{
+	const auto floats = [&](size_t target, uint32_t count) {
+		if (type != (count == 2 ? declFloat2 : declFloat3))
+			throw std::runtime_error("vertex element type " + std::to_string(type) + " is not read by the trial");
+		return DeclaredElement{offset, type, target, count * 4u};
+	};
+	if (usage == usagePosition && index == 0)
+		return floats(offsetof(CapturedVertex, position), 3);
+	if (usage == usageNormal && index == 0)
+		return floats(offsetof(CapturedVertex, normal), 3);
+	if (usage == usageTangent && index == 0)
+		return floats(offsetof(CapturedVertex, tangent), 3);
+	if (usage == usageBinormal && index == 0)
+		return floats(offsetof(CapturedVertex, bitangent), 3);
+	if (usage == usageTexcoord && index < 2)
+		return floats(index ? offsetof(CapturedVertex, uv1) : offsetof(CapturedVertex, uv), 2);
+	if (usage == usageColor && index == 0 && type == declColor)
+		return {offset, type, offsetof(CapturedVertex, color), 4u};
+	throw std::runtime_error("vertex element usage " + std::to_string(usage) + " index " + std::to_string(index) +
+		" is not read by the trial");
+}
+
+void readDeclaredVertices(Reader &in, std::vector<CapturedVertex> &vertices)
+{
+	std::vector<DeclaredElement> elements;
+	const uint32_t elementCount = in.count(20);
+	for (uint32_t i = 0; i < elementCount; ++i)
+	{
+		const uint32_t stream = in.word();
+		const uint32_t offset = in.word();
+		const uint32_t type = in.word();
+		const uint32_t usage = in.word();
+		const uint32_t index = in.word();
+		if (stream != 0)
+			throw std::runtime_error("vertex stream " + std::to_string(stream) + " is not read by the trial");
+		elements.push_back(declaredTarget(usage, index, type, offset));
+	}
+	const uint32_t stride = in.word();
+	for (const auto &element : elements)
+		if (!stride || element.offset + element.size > stride)
+			throw std::runtime_error("vertex element outside the stride");
+	const uint32_t count = in.count(stride);
+	std::vector<uint8_t> bytes(static_cast<size_t>(count) * stride);
+	in.read(bytes.data(), bytes.size());
+	vertices.assign(count, CapturedVertex{});
+	for (uint32_t i = 0; i < count; ++i)
+		for (const auto &element : elements)
+			std::memcpy(reinterpret_cast<uint8_t *>(&vertices[i]) + element.target, bytes.data() + i * stride + element.offset,
+				element.size);
+}
+
+}
+
 std::optional<Capture> readCapture(const std::string &path, std::string &error)
 {
 	try
 	{
 		Reader in(readFile(path));
-		if (in.word() != 0x43584652u || in.word() != 1u)
-			throw std::runtime_error("not a version 1 capture");
+		if (in.word() != 0x43584652u)
+			throw std::runtime_error("not a capture");
+		const uint32_t version = in.word();
+		if (version != 1u && version != 2u)
+			throw std::runtime_error("capture version " + std::to_string(version) + " is not read by the trial");
 		Capture capture;
 		for (auto *tokens : {&capture.vs, &capture.ps})
 		{
@@ -244,10 +318,15 @@ std::optional<Capture> readCapture(const std::string &path, std::string &error)
 		capture.srcBlend = in.word();
 		capture.dstBlend = in.word();
 		capture.twoSided = in.word();
-		if (in.word() != sizeof(CapturedVertex))
-			throw std::runtime_error("unexpected vertex stride");
-		capture.vertices.resize(in.count(sizeof(CapturedVertex)));
-		in.read(capture.vertices.data(), capture.vertices.size() * sizeof(CapturedVertex));
+		if (version == 1u)
+		{
+			if (in.word() != sizeof(CapturedVertex))
+				throw std::runtime_error("unexpected vertex stride");
+			capture.vertices.resize(in.count(sizeof(CapturedVertex)));
+			in.read(capture.vertices.data(), capture.vertices.size() * sizeof(CapturedVertex));
+		}
+		else
+			readDeclaredVertices(in, capture.vertices);
 		capture.indices.resize(in.count(4));
 		in.read(capture.indices.data(), capture.indices.size() * 4);
 		for (const auto index : capture.indices)
