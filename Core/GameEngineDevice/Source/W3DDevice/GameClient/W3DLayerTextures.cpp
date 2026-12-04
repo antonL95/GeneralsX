@@ -88,7 +88,7 @@ void W3DLayerTextures::Texture_Created(IDirect3DBaseTexture8 *texture)
 void W3DLayerTextures::Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
 {
 	const auto found = Shared->mirrors.find(texture);
-	if (found != Shared->mirrors.end())
+	if (found != Shared->mirrors.end() && found->second.name.empty())
 		found->second.name = name;
 }
 

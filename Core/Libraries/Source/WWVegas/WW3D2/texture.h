@@ -203,7 +203,7 @@ public:
 protected:
 
 	void Load_Locked_Surface();
-	void Poke_Texture(IDirect3DBaseTexture8* tex) { D3DTexture = tex; }
+	void Poke_Texture(IDirect3DBaseTexture8* tex);
 
 	bool Initialized;
 

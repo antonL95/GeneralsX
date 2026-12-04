@@ -595,6 +595,7 @@ public:
 		if (TextureObserver != nullptr && texture != nullptr)
 			TextureObserver->Texture_Created(texture);
 	}
+	static bool Has_Texture_Observer() { return TextureObserver != nullptr; }
 	static void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
 	{
 		if (TextureObserver != nullptr && texture != nullptr && name != nullptr && name[0] != '\0')
