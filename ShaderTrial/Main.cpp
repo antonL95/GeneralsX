@@ -94,7 +94,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	const std::string folder = argv[2];
-	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,dxso-vulkan,dxso-metal";
+	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,own-metal-direct,dxso-vulkan,dxso-metal";
 	const uint32_t width = 256, height = 256;
 	auto vsConstants = constantsFrom(capture->vsFloats, *capture);
 	auto psConstants = constantsFrom(capture->psFloats, *capture);

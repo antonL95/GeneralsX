@@ -16,8 +16,6 @@ add_executable(retail_shader_trial
     Reference.h
     Sm.cpp
     Sm.h
-    Spirv.cpp
-    Spirv.h
     SpirvPatch.cpp
     SpirvPatch.h
     VulkanRun.cpp
@@ -32,7 +30,6 @@ target_link_libraries(retail_shader_trial PRIVATE
     core_retail_shader
     "-framework Metal"
     "-framework Foundation"
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libshaderc_combined.a
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
 )
 set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)
@@ -61,8 +58,6 @@ add_executable(retail_shader_coverage
     Coverage.cpp
     CoverageMetal.h
     CoverageMetal.mm
-    Spirv.cpp
-    Spirv.h
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
 )
 target_compile_features(retail_shader_coverage PRIVATE cxx_std_20)
@@ -75,5 +70,5 @@ target_link_libraries(retail_shader_coverage PRIVATE
     core_retail_shader
     "-framework Metal"
     "-framework Foundation"
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libshaderc_combined.a
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a
 )

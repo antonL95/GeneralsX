@@ -1,7 +1,6 @@
 #include "CoverageMetal.h"
-#include "Spirv.h"
 
-#include "RetailShader/Translator.h"
+#include "RetailShader/Spirv.h"
 #include "retailfx.h"
 
 #include <spirv-tools/libspirv.hpp>
@@ -26,9 +25,10 @@ struct Tally
 {
 	unsigned shaders = 0;
 	unsigned translated = 0;
-	unsigned msl = 0;
-	unsigned glsl = 0;
+	unsigned spirv = 0;
 	unsigned valid = 0;
+	unsigned cross = 0;
+	unsigned direct = 0;
 };
 
 std::vector<uint8_t> readFile(const std::filesystem::path &path)
@@ -125,54 +125,51 @@ int main(int argc, char **argv)
 			++tally.shaders;
 			RetailShader::Options options;
 			options.language = RetailShader::Language::Msl;
-			const auto msl = RetailShader::translate(*shader, options, error);
-			std::string glslError;
-			options.language = RetailShader::Language::Glsl;
-			const auto glsl = RetailShader::translate(*shader, options, glslError);
-			if (!msl || !glsl)
+			const auto direct = RetailShader::translate(*shader, options, error);
+			std::string spirvError;
+			const auto spirv = RetailShader::translateToSpirv(program.tokens, RetailShader::Options{}, spirvError);
+			const auto fail = [&](const char *stage, const std::string &message) {
+				std::printf("fail\t%s\t%s\t%s\t%s\n", program.name.c_str(), model.c_str(), stage, firstLine(message).c_str());
+				++reasons[model + " " + stage];
+			};
+			if (!direct || !spirv)
 			{
-				const std::string reason = msl ? glslError : error;
-				std::printf("fail\t%s\t%s\ttranslate\t%s\n", program.name.c_str(), model.c_str(), reason.c_str());
-				++reasons[model + " translate: " + reason];
+				fail(spirv ? "translate-msl" : "translate-spirv", spirv ? error : spirvError);
 				++failing;
 				continue;
 			}
 			++tally.translated;
-			std::string stageError;
+			++tally.spirv;
 			bool ok = true;
-			if (ShaderTrial::compileMsl(msl->text, stageError))
-				++tally.msl;
-			else
-			{
-				std::printf("fail\t%s\t%s\tmsl\t%s\n", program.name.c_str(), model.c_str(), firstLine(stageError).c_str());
-				++reasons[model + " msl"];
-				ok = false;
-			}
 			std::string glslName = program.name;
 			std::replace(glslName.begin(), glslName.end(), '#', '_');
-			std::ofstream(output / "glsl" / (glslName + (shader->pixel ? ".frag" : ".vert"))) << glsl->text;
-			const auto spirv = ShaderTrial::compileGlsl(glsl->text, shader->pixel, stageError);
-			if (spirv)
-			{
-				++tally.glsl;
-				std::string message;
-				validator.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *text) {
-					if (message.empty())
-						message = text;
-				});
-				if (validator.Validate(*spirv))
-					++tally.valid;
-				else
-				{
-					std::printf("fail\t%s\t%s\tspirv-val\t%s\n", program.name.c_str(), model.c_str(), message.c_str());
-					++reasons[model + " spirv-val"];
-					ok = false;
-				}
-			}
+			std::ofstream(output / "glsl" / (glslName + (shader->pixel ? ".frag" : ".vert"))) << spirv->text;
+			std::string message;
+			validator.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *text) {
+				if (message.empty())
+					message = text;
+			});
+			if (validator.Validate(spirv->spirv))
+				++tally.valid;
 			else
 			{
-				std::printf("fail\t%s\t%s\tglsl\t%s\n", program.name.c_str(), model.c_str(), firstLine(stageError).c_str());
-				++reasons[model + " glsl"];
+				fail("spirv-val", message);
+				ok = false;
+			}
+			std::string stageError;
+			const auto cross = RetailShader::mslFromSpirv(spirv->spirv, RetailShader::mslContract(spirv->interface), stageError);
+			if (cross && ShaderTrial::compileMsl(cross->text, stageError))
+				++tally.cross;
+			else
+			{
+				fail("msl-cross", stageError);
+				ok = false;
+			}
+			if (ShaderTrial::compileMsl(direct->text, stageError))
+				++tally.direct;
+			else
+			{
+				fail("msl-direct", stageError);
 				ok = false;
 			}
 			if (!ok)
@@ -181,17 +178,18 @@ int main(int argc, char **argv)
 	Tally total;
 	for (const auto &[model, tally] : tallies)
 	{
-		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tmsl=%u\tspirv=%u\tspirv-val=%u\n", model.c_str(), tally.shaders,
-			tally.translated, tally.msl, tally.glsl, tally.valid);
+		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl-cross=%u\tmsl-direct=%u\n", model.c_str(),
+			tally.shaders, tally.translated, tally.spirv, tally.valid, tally.cross, tally.direct);
 		total.shaders += tally.shaders;
 		total.translated += tally.translated;
-		total.msl += tally.msl;
-		total.glsl += tally.glsl;
+		total.spirv += tally.spirv;
 		total.valid += tally.valid;
+		total.cross += tally.cross;
+		total.direct += tally.direct;
 	}
 	for (const auto &[reason, count] : reasons)
 		std::printf("reason\t%u\t%s\n", count, reason.c_str());
-	std::printf("total\tshaders=%u\ttranslated=%u\tmsl=%u\tspirv=%u\tspirv-val=%u\tfailing=%u\n", total.shaders,
-		total.translated, total.msl, total.glsl, total.valid, failing);
+	std::printf("total\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl-cross=%u\tmsl-direct=%u\tfailing=%u\n",
+		total.shaders, total.translated, total.spirv, total.valid, total.cross, total.direct, failing);
 	return failing ? 1 : 0;
 }

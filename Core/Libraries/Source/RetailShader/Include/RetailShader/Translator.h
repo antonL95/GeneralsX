@@ -135,6 +135,7 @@ struct Interface
 struct Translation
 {
 	std::string text;
+	std::vector<uint32_t> spirv;
 	std::string entry;
 	Interface interface;
 };

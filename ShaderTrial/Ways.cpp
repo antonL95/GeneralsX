@@ -2,9 +2,8 @@
 
 #include "Dxso.h"
 #include "GpuRun.h"
-#include "Spirv.h"
 
-#include "RetailShader/Translator.h"
+#include "RetailShader/Spirv.h"
 
 #include <cstring>
 #include <fstream>
@@ -37,20 +36,41 @@ std::vector<uint8_t> libraryConstants(const ConstantBlock &block, const Capture 
 	return {bytes, bytes + sizeof(constants)};
 }
 
-std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock &vsConstants,
-	const ConstantBlock &psConstants, bool metal, const std::string &folder, std::string &error)
+enum class OwnRoute
+{
+	Vulkan,
+	MetalThroughSpirv,
+	MetalDirect
+};
+
+std::optional<RetailShader::Translation> ownTranslation(const std::vector<uint32_t> &tokens, OwnRoute route,
+	std::string &error)
 {
 	RetailShader::Options options;
-	options.language = metal ? RetailShader::Language::Msl : RetailShader::Language::Glsl;
-	const auto vertex = RetailShader::translate(capture.vs, options, error);
+	switch (route)
+	{
+		case OwnRoute::Vulkan: return RetailShader::translateToSpirv(tokens, options, error);
+		case OwnRoute::MetalThroughSpirv: return RetailShader::translateToMslThroughSpirv(tokens, options, error);
+		case OwnRoute::MetalDirect: break;
+	}
+	options.language = RetailShader::Language::Msl;
+	return RetailShader::translate(tokens, options, error);
+}
+
+std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock &vsConstants,
+	const ConstantBlock &psConstants, OwnRoute route, const std::string &folder, std::string &error)
+{
+	const auto vertex = ownTranslation(capture.vs, route, error);
 	if (!vertex)
 		return std::nullopt;
-	const auto pixel = RetailShader::translate(capture.ps, options, error);
+	const auto pixel = ownTranslation(capture.ps, route, error);
 	if (!pixel)
 		return std::nullopt;
+	const bool metal = route != OwnRoute::Vulkan;
 	const std::string extension = metal ? ".metal" : ".glsl";
-	save(folder + "/own-vs" + extension, vertex->text);
-	save(folder + "/own-ps" + extension, pixel->text);
+	const std::string prefix = folder + (route == OwnRoute::MetalDirect ? "/own-direct" : "/own");
+	save(prefix + "-vs" + extension, vertex->text);
+	save(prefix + "-ps" + extension, pixel->text);
 	GpuProgram program;
 	program.attributes = ownAttributes(vertex->interface);
 	program.crop = std::array<float, 4>{vsConstants.viewport[0], vsConstants.viewport[1], vsConstants.viewport[2],
@@ -68,14 +88,8 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 		program.pixelMsl = pixel->text;
 		return program;
 	}
-	auto vertexSpirv = compileGlsl(vertex->text, false, error);
-	if (!vertexSpirv)
-		return std::nullopt;
-	auto pixelSpirv = compileGlsl(pixel->text, true, error);
-	if (!pixelSpirv)
-		return std::nullopt;
-	program.vertexSpirv = std::move(*vertexSpirv);
-	program.pixelSpirv = std::move(*pixelSpirv);
+	program.vertexSpirv = vertex->spirv;
+	program.pixelSpirv = pixel->spirv;
 	return program;
 }
 
@@ -83,7 +97,7 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 
 std::vector<std::string> wayNames()
 {
-	return {"own-metal", "own-vulkan", "dxso-vulkan", "dxso-metal"};
+	return {"own-metal", "own-vulkan", "own-metal-direct", "dxso-vulkan", "dxso-metal"};
 }
 
 std::optional<Frame> runWay(const std::string &way, const Capture &capture, const Shader &vs, const Shader &ps,
@@ -91,9 +105,13 @@ std::optional<Frame> runWay(const std::string &way, const Capture &capture, cons
 	const std::string &folder, std::string &error)
 {
 	std::optional<GpuProgram> program;
-	const bool metal = way.ends_with("metal");
-	if (way.starts_with("own"))
-		program = ownProgram(capture, vsConstants, psConstants, metal, folder, error);
+	const bool metal = way.find("metal") != std::string::npos;
+	if (way == "own-vulkan")
+		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::Vulkan, folder, error);
+	else if (way == "own-metal")
+		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::MetalThroughSpirv, folder, error);
+	else if (way == "own-metal-direct")
+		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::MetalDirect, folder, error);
 	else
 		program = dxsoProgram(capture, vs, ps, vsConstants, metal, folder, error);
 	if (!program)
