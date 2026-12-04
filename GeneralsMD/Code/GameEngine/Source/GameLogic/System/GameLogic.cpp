@@ -2095,9 +2095,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			pos.z += TheTerrainLogic->getGroundHeight( pos.x, pos.y );
 			Real angle = normalizeAngle(pMapObj->getAngle());
 
-			if (RetailFileLayers::enabled() &&
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle))
+			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
+				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);
@@ -2149,9 +2149,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			pos.z += TheTerrainLogic->getGroundHeight( pos.x, pos.y );
 			Real angle = normalizeAngle(pMapObj->getAngle());
 
-			if (RetailFileLayers::enabled() &&
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle))
+			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
+				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);

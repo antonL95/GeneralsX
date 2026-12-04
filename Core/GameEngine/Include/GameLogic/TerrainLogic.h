@@ -335,6 +335,7 @@ public:
   void flattenTerrain(Object *obj);  ///< Flatten the terrain under a building.
   void createCraterInTerrain(Object *obj);  ///< Flatten the terrain under a building.
 
+	static Bool isMapVegetation(const ThingTemplate& thing);
 	void registerMapTree(const ThingTemplate& thing, const Coord3D& pos, Real angle = 0.0f, Real scale = 1.0f);
 	Bool takeLargestExploredTreeGroup(Int playerIndex, Coord3D& position);
 	static constexpr ObjectID GRABBABLE_TREE_PROXY_ID = static_cast<ObjectID>(99999996);

@@ -3062,6 +3062,22 @@ void adjustTargetedTreePowerGroups(std::vector<UnsignedInt>& targeted, size_t er
 }
 }
 
+Bool TerrainLogic::isMapVegetation(const ThingTemplate& thing)
+{
+	if (!RetailFileLayers::enabled() ||
+		(!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
+		return FALSE;
+
+	const ModuleInfo& modules = thing.getDrawModuleInfo();
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		const ModuleData* module = modules.getNthData(i);
+		if (module && module->getAsW3DTreeDrawModuleData())
+			return TRUE;
+	}
+	return FALSE;
+}
+
 void TerrainLogic::registerMapTree(const ThingTemplate& thing, const Coord3D& pos, Real angle, Real scale)
 {
 	const auto& tree = thing.getRotWKObjectData();
