@@ -39,6 +39,7 @@ bool W3DLayerTextureState::Add(const void *texture, const Render::TextureRequest
 		return false;
 	}
 	mirror.dirty = Render::DirtyRectAccumulator::From_Texture_Desc(mirror.plan.desc);
+	mirror.createdFrame = frame;
 	const bool sampledOnly = request.role == Render::TextureRole::Sampled;
 	mirrors.emplace(texture, std::move(mirror));
 	if (sampledOnly)
@@ -157,6 +158,18 @@ void W3DLayerTextures::Texture_Named(IDirect3DBaseTexture8 *texture, const char 
 	const auto found = Shared->mirrors.find(texture);
 	if (found != Shared->mirrors.end() && found->second.name.empty())
 		found->second.name = name;
+}
+
+void W3DLayerTextures::Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
+{
+	const auto found = Shared->mirrors.find(texture);
+	if (found != Shared->mirrors.end())
+		found->second.name = name;
+}
+
+void W3DLayerTextures::Set_Frame(unsigned frame)
+{
+	Shared->frame = frame;
 }
 
 void W3DLayerTextures::Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
@@ -324,9 +337,9 @@ void W3DLayerTextures::Print_Largest(unsigned frame, std::size_t count) const
 			Render::Has_Usage(desc.usage, Render::TextureUsage::DepthTarget);
 		std::fprintf(stderr,
 			"TEST layer-texture-top frame=%u rank=%zu kind=%s pool=%u source=%s size=%ux%ux%u levels=%u layer_bytes=%llu "
-			"source_bytes=%llu name=%s\n",
+			"source_bytes=%llu created_frame=%u name=%s\n",
 			frame, rank + 1, target ? "target" : "sampled", mirror.pool, Render::Legacy_Format_Name(mirror.plan.sourceFormat),
 			desc.width, desc.height, desc.depth, desc.levels, static_cast<unsigned long long>(mirror.plan.totalDestinationBytes),
-			static_cast<unsigned long long>(mirror.plan.totalSourceBytes), mirror.name.empty() ? "-" : mirror.name.c_str());
+			static_cast<unsigned long long>(mirror.plan.totalSourceBytes), mirror.createdFrame, mirror.name.empty() ? "-" : mirror.name.c_str());
 	}
 }

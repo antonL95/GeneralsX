@@ -179,6 +179,7 @@ bool RetailTerrainShadow::prepare(Int size)
 		if (FAILED(device->CreateTexture(size, size, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &m_texture)))
 			return false;
 		DX8Wrapper::Texture_Created(m_texture);
+		DX8Wrapper::Texture_Named(m_texture, "terrain-shadow");
 		return true;
 	};
 	m_floatDepth = DX8Wrapper::Get_Effect_Device9() && createDepthMap(ShadowDepthFloat);

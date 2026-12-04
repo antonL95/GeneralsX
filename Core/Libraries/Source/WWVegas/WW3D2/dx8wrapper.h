@@ -242,6 +242,7 @@ public:
 	virtual void Texture_Created(IDirect3DBaseTexture8 *texture) = 0;
 	virtual void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) = 0;
 	virtual void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) = 0;
+	virtual void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name) = 0;
 	virtual void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect) = 0;
 	virtual void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect) = 0;
 	virtual void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) = 0;
@@ -602,6 +603,11 @@ public:
 			TextureObserver->Texture_Created(texture);
 	}
 	static bool Has_Texture_Observer() { return TextureObserver != nullptr; }
+	static void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
+	{
+		if (TextureObserver != nullptr && texture != nullptr && name != nullptr)
+			TextureObserver->Effect_Texture_Named(texture, name);
+	}
 	static void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
 	{
 		if (TextureObserver != nullptr && texture != nullptr && name != nullptr && name[0] != '\0')

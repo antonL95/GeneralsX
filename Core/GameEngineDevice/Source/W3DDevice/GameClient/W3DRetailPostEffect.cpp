@@ -82,6 +82,7 @@ Com<IDirect3DVolumeTexture9> makeVolume(IDirect3DDevice9 *device, std::span<cons
 		return {};
 	Com<IDirect3DVolumeTexture9> volume(texture);
 	Layer_Effect_Texture_Created(texture);
+	Layer_Effect_Texture_Named(texture, "retail-post-volume");
 	D3DLOCKED_BOX box{};
 	if (FAILED(volume->LockBox(0, &box, nullptr, 0)))
 		return {};

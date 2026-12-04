@@ -89,6 +89,7 @@ bool WaterReflectionImage::prepare(void *deviceHandle, void *sourceHandle, const
 			return false;
 		m_texture = texture;
 		Layer_Effect_Texture_Created(texture);
+		Layer_Effect_Texture_Named(texture, "retail-water-reflection");
 	}
 
 	IDirect3DSurface9 *surface = nullptr;

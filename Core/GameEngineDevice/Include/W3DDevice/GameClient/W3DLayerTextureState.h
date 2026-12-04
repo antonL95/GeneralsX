@@ -22,6 +22,7 @@ struct W3DLayerTextureMirror
 	bool effectTexture = false;
 	unsigned pool = 0;
 	std::string name;
+	unsigned createdFrame = 0;
 	bool queued = false;
 	Render::DirtyRectAccumulator dirty;
 };
@@ -45,6 +46,7 @@ struct W3DLayerTextureState
 	std::set<std::string> refusals;
 	W3DLayerTextureTotals totals;
 	std::vector<const void *> queue;
+	unsigned frame = 0;
 
 	bool Add(const void *texture, const Render::TextureRequest &request, W3DLayerTextureMirror &mirror);
 	void Forget(const void *texture);

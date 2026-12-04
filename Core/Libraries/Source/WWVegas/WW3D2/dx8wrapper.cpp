@@ -173,6 +173,11 @@ void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 	DX8Wrapper::Effect_Texture_Created(texture);
 }
 
+void Layer_Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
+{
+	DX8Wrapper::Effect_Texture_Named(texture, name);
+}
+
 void Layer_Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
 {
 	DX8Wrapper::Effect_Texture_Written(texture, level);

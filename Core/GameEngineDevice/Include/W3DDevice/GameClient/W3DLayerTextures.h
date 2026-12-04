@@ -16,6 +16,8 @@ public:
 	void Texture_Created(IDirect3DBaseTexture8 *texture) override;
 	void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) override;
 	void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) override;
+	void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name) override;
+	void Set_Frame(unsigned frame);
 	void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect) override;
 	void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect) override;
 	void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) override;

@@ -430,6 +430,7 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 			return nullptr;
 		data->white.reset(texture);
 		Layer_Effect_Texture_Created(texture);
+		Layer_Effect_Texture_Named(texture, "retail-effect-white");
 		D3DLOCKED_RECT texels{};
 		if (FAILED(texture->LockRect(0, &texels, nullptr, 0)))
 			return nullptr;
