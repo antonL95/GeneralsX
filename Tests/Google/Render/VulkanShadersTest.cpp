@@ -89,6 +89,23 @@ void main()
 }
 )";
 
+const char *VertexPointSized = R"(#version 450
+layout(location = 0) in vec4 position;
+void main()
+{
+	gl_PointSize = 1.0;
+	gl_Position = position;
+}
+)";
+
+const char *VertexPositionOnly = R"(#version 450
+layout(location = 0) in vec4 position;
+void main()
+{
+	gl_Position = position;
+}
+)";
+
 const char *PixelUsingTheVertexBinding = R"(#version 450
 layout(set = 0, binding = 18) uniform sampler2D wrong;
 layout(location = 0) out vec4 result;
@@ -196,13 +213,15 @@ bool Wait(Device &device, ReadbackId readback)
 	return true;
 }
 
-std::vector<std::uint8_t> Draw_Quad(Device &device, ShaderId vertex, ShaderId pixel, bool feedDiffuse)
+const std::vector<float> StripQuad{-1, -1, 0, 1, 1, -1, 0, 1, -1, 1, 0, 1, 1, 1, 0, 1};
+
+std::vector<std::uint8_t> Draw_Primitives(Device &device, ShaderId vertex, ShaderId pixel, bool feedDiffuse,
+	Topology topology, const std::vector<float> &positions, float clear)
 {
-	const float positions[] = {-1, -1, 0, 1, 1, -1, 0, 1, -1, 1, 0, 1, 1, 1, 0, 1};
 	const std::uint8_t diffuse[] = {10, 20, 30, 40, 10, 20, 30, 40, 10, 20, 30, 40, 10, 20, 30, 40};
 	BufferDesc positionDesc;
-	positionDesc.bytes = sizeof(positions);
-	positionDesc.initialData = positions;
+	positionDesc.bytes = std::uint32_t(positions.size() * sizeof(float));
+	positionDesc.initialData = positions.data();
 	const BufferId positionBuffer = device.Create_Buffer(positionDesc);
 	BufferDesc diffuseDesc;
 	diffuseDesc.bytes = sizeof(diffuse);
@@ -233,7 +252,7 @@ std::vector<std::uint8_t> Draw_Quad(Device &device, ShaderId vertex, ShaderId pi
 	desc.vertexShader = vertex;
 	desc.pixelShader = pixel;
 	desc.vertexLayout = device.Create_Vertex_Layout(layout);
-	desc.topology = Topology::TriangleStrip;
+	desc.topology = topology;
 	desc.raster.cull = CullMode::None;
 	desc.depthStencil.depthTest = false;
 	desc.targets.color[0] = PixelFormat::BGRA8;
@@ -248,17 +267,15 @@ std::vector<std::uint8_t> Draw_Quad(Device &device, ShaderId vertex, ShaderId pi
 	PassDesc pass;
 	pass.color[0].texture = target;
 	pass.color[0].load = LoadAction::Clear;
-	pass.color[0].clearColor[0] = 1.0f;
-	pass.color[0].clearColor[1] = 1.0f;
-	pass.color[0].clearColor[2] = 1.0f;
-	pass.color[0].clearColor[3] = 1.0f;
+	for (float &channel : pass.color[0].clearColor)
+		channel = clear;
 	pass.colorCount = 1;
 	device.Begin_Pass(pass);
 	device.Set_Pipeline(pipeline);
 	const VertexBufferBinding streams[2] = {{positionBuffer, 0}, {diffuseBuffer, 0}};
 	device.Set_Vertex_Buffers(0, streams, feedDiffuse ? 2 : 1);
 	DrawArguments draw;
-	draw.vertexCount = 4;
+	draw.vertexCount = std::uint32_t(positions.size() / 4);
 	device.Draw(draw);
 	device.End_Pass();
 	device.End_Frame();
@@ -285,7 +302,7 @@ TEST(VulkanShaders, FeedsAMissingInputZeroZeroZeroOne)
 	const ShaderId pixel = Make_Shader(*device, Compile(PixelPassThrough, true), ShaderStage::Pixel, &error);
 	ASSERT_TRUE(vertex && pixel) << error;
 
-	const auto missing = Draw_Quad(*device, vertex, pixel, false);
+	const auto missing = Draw_Primitives(*device, vertex, pixel, false, Topology::TriangleStrip, StripQuad, 1.0f);
 	ASSERT_EQ(missing.size(), 64u);
 	for (std::size_t i = 0; i < 16; ++i)
 	{
@@ -295,7 +312,7 @@ TEST(VulkanShaders, FeedsAMissingInputZeroZeroZeroOne)
 		EXPECT_EQ(missing[i * 4 + 3], 255) << "pixel " << i;
 	}
 
-	const auto fed = Draw_Quad(*device, vertex, pixel, true);
+	const auto fed = Draw_Primitives(*device, vertex, pixel, true, Topology::TriangleStrip, StripQuad, 1.0f);
 	ASSERT_EQ(fed.size(), 64u);
 	for (std::size_t i = 0; i < 16; ++i)
 	{
@@ -330,5 +347,71 @@ TEST(VulkanShaders, CreatesAClipDistancePipelineWhenTheDeviceOffersIt)
 	desc.depthStencil.stencilTest = true;
 	EXPECT_TRUE(device->Create_Pipeline(desc, &error)) << error;
 	EXPECT_EQ(device->Pipeline_Cache_Size(), 1u);
+}
+
+TEST(VulkanShaders, ReflectsWhetherTheVertexShaderWritesPointSize)
+{
+	const auto sized = Compile(VertexPointSized, false);
+	const auto plain = Compile(VertexPositionOnly, false);
+	EXPECT_TRUE(VulkanShaders::Reflect(sized.data(), sized.size()).pointSize);
+	EXPECT_FALSE(VulkanShaders::Reflect(plain.data(), plain.size()).pointSize);
+}
+
+void Expect_Only_Lit(const std::vector<std::uint8_t> &pixels, std::size_t lit)
+{
+	ASSERT_EQ(pixels.size(), 64u);
+	for (std::size_t i = 0; i < 16; ++i)
+		for (std::size_t channel = 0; channel < 4; ++channel)
+			EXPECT_EQ(pixels[i * 4 + channel], i == lit ? 255 : 0) << "pixel " << i << " channel " << channel;
+}
+
+TEST(VulkanShaders, DrawsAPointListOnePixelPerPoint)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::string error;
+	const ShaderId vertex = Make_Shader(*device, Compile(VertexPointSized, false), ShaderStage::Vertex, &error);
+	const ShaderId pixel = Make_Shader(*device, Compile(PixelConstant, true), ShaderStage::Pixel, &error);
+	ASSERT_TRUE(vertex && pixel) << error;
+	const std::vector<float> point{-0.25f, 0.25f, 0.0f, 1.0f};
+	Expect_Only_Lit(Draw_Primitives(*device, vertex, pixel, false, Topology::PointList, point, 0.0f), 5);
+}
+
+TEST(VulkanShaders, DrawsPointsWithoutPointSizeOnlyWithTheDefaultSize)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::string error;
+	const ShaderId vertex = Make_Shader(*device, Compile(VertexPositionOnly, false), ShaderStage::Vertex, &error);
+	const ShaderId pixel = Make_Shader(*device, Compile(PixelConstant, true), ShaderStage::Pixel, &error);
+	ASSERT_TRUE(vertex && pixel) << error;
+	PipelineDesc desc;
+	desc.vertexShader = vertex;
+	desc.pixelShader = pixel;
+	desc.topology = Topology::PointList;
+	desc.targets.color[0] = PixelFormat::BGRA8;
+	desc.targets.colorCount = 1;
+	if (device->Create_Pipeline(desc, &error))
+	{
+		const std::vector<float> point{0.25f, -0.25f, 0.0f, 1.0f};
+		Expect_Only_Lit(Draw_Primitives(*device, vertex, pixel, false, Topology::PointList, point, 0.0f), 10);
+	}
+	else
+		EXPECT_NE(error.find("PointSize"), std::string::npos) << error;
+}
+
+TEST(VulkanShaders, DrawsATriangleFanOverTheWholeTarget)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::string error;
+	const ShaderId vertex = Make_Shader(*device, Compile(VertexPositionOnly, false), ShaderStage::Vertex, &error);
+	const ShaderId pixel = Make_Shader(*device, Compile(PixelConstant, true), ShaderStage::Pixel, &error);
+	ASSERT_TRUE(vertex && pixel) << error;
+	const std::vector<float> fan{-1, -1, 0, 1, 1, -1, 0, 1, 1, 1, 0, 1, -1, 1, 0, 1};
+	const auto pixels = Draw_Primitives(*device, vertex, pixel, false, Topology::TriangleFan, fan, 0.0f);
+	ASSERT_EQ(pixels.size(), 64u);
+	for (std::size_t i = 0; i < pixels.size(); ++i)
+		EXPECT_EQ(pixels[i], 255) << "byte " << i;
 }
 }

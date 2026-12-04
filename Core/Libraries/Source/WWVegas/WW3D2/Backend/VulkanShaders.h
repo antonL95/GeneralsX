@@ -41,6 +41,7 @@ struct Shader
 	std::uint32_t inputs = 0;
 	std::uint32_t integerInputs = 0;
 	bool clipDistances = false;
+	bool pointSize = false;
 	BindingKinds bindings{};
 };
 
@@ -56,6 +57,7 @@ struct PipelineFeatures
 	bool depthClamp = false;
 	bool fillModeNonSolid = false;
 	bool clipDistances = false;
+	bool defaultPointSize = false;
 };
 
 struct SpirvInterface
@@ -64,6 +66,7 @@ struct SpirvInterface
 	std::uint32_t inputs = 0;
 	std::uint32_t integerInputs = 0;
 	bool clipDistances = false;
+	bool pointSize = false;
 	BindingKinds bindings{};
 };
 

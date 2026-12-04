@@ -326,6 +326,7 @@ struct Context
 	bool memoryBudget = false;
 	VkPhysicalDeviceFeatures features{};
 	bool mirrorOnce = false;
+	bool maintenance5 = false;
 };
 
 class VulkanDevice final : public Device
@@ -642,12 +643,6 @@ public:
 				*error = "Vulkan float32 render targets do not support blending";
 			return {};
 		}
-		if (desc.topology == Topology::PointList || desc.topology == Topology::TriangleFan)
-		{
-			if (error)
-				*error = "point lists and triangle fans are not drawn by the Vulkan backend";
-			return {};
-		}
 		const VulkanShaders::Shader *vertex = Shaders.find(desc.vertexShader);
 		const VulkanShaders::Shader *pixel = desc.pixelShader ? Shaders.find(desc.pixelShader) : nullptr;
 		const auto layout = Layouts.find(desc.vertexLayout.value);
@@ -667,6 +662,7 @@ public:
 		VulkanShaders::PipelineFeatures features;
 		features.depthClamp = Vk.features.depthClamp == VK_TRUE;
 		features.fillModeNonSolid = Vk.features.fillModeNonSolid == VK_TRUE;
+		features.defaultPointSize = Vk.maintenance5;
 		PipelineEntry entry;
 		entry.pipeline = VulkanShaders::Make_Pipeline(Vk.device, DrawLayout, desc, *vertex, pixel,
 			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, features, error);
@@ -2679,7 +2675,11 @@ bool Create_Logical_Device(Context &context, bool windowed, std::string *error)
 		enabled.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
 		context.memoryBudget = true;
 	}
+	VkPhysicalDeviceMaintenance5FeaturesKHR supported5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
 	VkPhysicalDeviceVulkan13Features supported13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	const bool maintenance5 = Has_Extension(extensions, VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+	if (maintenance5)
+		supported13.pNext = &supported5;
 	VkPhysicalDeviceVulkan12Features supported12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
 	supported12.pNext = &supported13;
 	VkPhysicalDeviceFeatures2 supported{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -2692,7 +2692,15 @@ bool Create_Logical_Device(Context &context, bool windowed, std::string *error)
 			*error = "the Vulkan device lacks dynamic rendering, synchronization2 or timeline semaphores";
 		return false;
 	}
+	VkPhysicalDeviceMaintenance5FeaturesKHR features5{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR};
 	VkPhysicalDeviceVulkan13Features features13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	if (maintenance5 && supported5.maintenance5 == VK_TRUE)
+	{
+		enabled.push_back(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+		features5.maintenance5 = VK_TRUE;
+		features13.pNext = &features5;
+		context.maintenance5 = true;
+	}
 	features13.dynamicRendering = VK_TRUE;
 	features13.synchronization2 = VK_TRUE;
 	VkPhysicalDeviceVulkan12Features features12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};

@@ -20,7 +20,13 @@ constexpr std::uint32_t OpTypeImage = 25;
 constexpr std::uint32_t OpTypeSampledImage = 27;
 constexpr std::uint32_t OpTypeStruct = 30;
 constexpr std::uint32_t OpTypePointer = 32;
+constexpr std::uint32_t OpConstant = 43;
 constexpr std::uint32_t OpVariable = 59;
+constexpr std::uint32_t OpAccessChain = 65;
+constexpr std::uint32_t OpInBoundsAccessChain = 66;
+constexpr std::uint32_t OpStore = 62;
+constexpr std::uint32_t OpMemberDecorate = 72;
+constexpr std::uint32_t BuiltInPointSize = 1;
 constexpr std::uint32_t OpDecorate = 71;
 constexpr std::uint32_t DecorationBuiltIn = 11;
 constexpr std::uint32_t DecorationLocation = 30;
@@ -32,6 +38,7 @@ constexpr std::uint32_t CapabilityClipDistance = 32;
 constexpr std::uint32_t StorageClassUniformConstant = 0;
 constexpr std::uint32_t StorageClassInput = 1;
 constexpr std::uint32_t StorageClassUniform = 2;
+constexpr std::uint32_t StorageClassOutput = 3;
 
 void fail(std::string *error, const std::string &message)
 {
@@ -47,6 +54,13 @@ std::uint64_t spirvHash(const std::uint32_t *words, std::size_t count)
 			hash = (hash ^ ((words[i] >> (byte * 8)) & 0xffu)) * 0x100000001b3ull;
 	return hash;
 }
+
+struct AccessChain
+{
+	std::uint32_t result = 0;
+	std::uint32_t base = 0;
+	std::uint32_t firstIndex = 0;
+};
 
 BindingKind imageKind(std::uint32_t dim)
 {
@@ -256,6 +270,12 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 	std::vector<BindingKind> resourceKind(bound, BindingKind::Unused);
 	std::vector<std::uint32_t> inputs;
 	std::vector<std::uint32_t> resources;
+	std::vector<std::uint32_t> constant(bound, ~0u);
+	std::vector<std::uint32_t> pointSizeMember(bound, ~0u);
+	std::vector<std::uint8_t> pointSizeTarget(bound, 0);
+	std::vector<std::uint8_t> stored(bound, 0);
+	std::vector<std::uint32_t> outputs;
+	std::vector<AccessChain> chains;
 	std::size_t at = 5;
 	while (at < count)
 	{
@@ -271,10 +291,24 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 			if (operand[1] == DecorationLocation)
 				location[operand[0]] = operand[2];
 			else if (operand[1] == DecorationBuiltIn)
+			{
 				builtIn[operand[0]] = 1;
+				if (operand[2] == BuiltInPointSize)
+					pointSizeTarget[operand[0]] = 1;
+			}
 			else if (operand[1] == DecorationBinding)
 				binding[operand[0]] = operand[2];
 		}
+		else if (opcode == OpMemberDecorate && length >= 5 && operand[0] < bound && operand[2] == DecorationBuiltIn &&
+			operand[3] == BuiltInPointSize)
+			pointSizeMember[operand[0]] = operand[1];
+		else if (opcode == OpConstant && length >= 4 && operand[1] < bound)
+			constant[operand[1]] = operand[2];
+		else if ((opcode == OpAccessChain || opcode == OpInBoundsAccessChain) && length >= 5 && operand[1] < bound &&
+			operand[2] < bound && operand[3] < bound)
+			chains.push_back({operand[1], operand[2], operand[3]});
+		else if (opcode == OpStore && length >= 3 && operand[0] < bound)
+			stored[operand[0]] = 1;
 		else if (opcode == OpTypeImage && length >= 4 && operand[0] < bound)
 			resourceKind[operand[0]] = imageKind(operand[2]);
 		else if (opcode == OpTypeSampledImage && length >= 3 && operand[0] < bound && operand[1] < bound)
@@ -294,6 +328,12 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 				pointee[operand[1]] = pointee[operand[0]];
 		}
 		else if (opcode == OpVariable && length >= 4 && operand[1] < bound && operand[0] < bound &&
+			operand[2] == StorageClassOutput)
+		{
+			outputs.push_back(operand[1]);
+			pointee[operand[1]] = pointee[operand[0]];
+		}
+		else if (opcode == OpVariable && length >= 4 && operand[1] < bound && operand[0] < bound &&
 			(operand[2] == StorageClassUniformConstant || operand[2] == StorageClassUniform))
 		{
 			resources.push_back(operand[1]);
@@ -310,6 +350,17 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 			result.integerInputs |= 1u << location[input];
 		else
 			result.inputs |= 1u << location[input];
+	}
+	for (const std::uint32_t output : outputs)
+	{
+		if (pointSizeTarget[output] && stored[output])
+			result.pointSize = true;
+		const std::uint32_t type = pointee[output];
+		if (type >= bound || pointSizeMember[type] == ~0u)
+			continue;
+		for (const AccessChain &chain : chains)
+			if (chain.base == output && constant[chain.firstIndex] == pointSizeMember[type] && stored[chain.result])
+				result.pointSize = true;
 	}
 	for (const std::uint32_t resource : resources)
 	{
@@ -391,6 +442,11 @@ VkPipeline Make_Pipeline(VkDevice device, VkPipelineLayout layout, const Pipelin
 	if (vertex.stage != ShaderStage::Vertex || (pixel && pixel->stage != ShaderStage::Pixel))
 	{
 		fail(error, "pipeline shaders are in the wrong stages");
+		return VK_NULL_HANDLE;
+	}
+	if (desc.topology == Topology::PointList && !vertex.pointSize && !features.defaultPointSize)
+	{
+		fail(error, "points from a shader that does not write PointSize need maintenance5, which the device lacks");
 		return VK_NULL_HANDLE;
 	}
 	if (desc.raster.fill == FillMode::Wireframe && !features.fillModeNonSolid)
@@ -594,6 +650,7 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 		shader.inputs = desc.stage == ShaderStage::Vertex ? reflected.inputs : 0;
 		shader.integerInputs = desc.stage == ShaderStage::Vertex ? reflected.integerInputs : 0;
 		shader.clipDistances = reflected.clipDistances;
+		shader.pointSize = reflected.pointSize;
 		shader.bindings = reflected.bindings;
 		m_modules.emplace(key, std::make_pair(shader, 1u));
 	}
