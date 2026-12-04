@@ -51,6 +51,7 @@
 #endif
 
 #include "dx8wrapper.h"
+#include "FrameMath.h"
 // GeneralsX @build BenderAI 10/02/2026 - Need LoadLibrary/GetProcAddress/FreeLibrary for dynamic loading
 #ifndef _WIN32
 #include "module_compat.h"
@@ -244,15 +245,8 @@ bool DX8Wrapper::Pillarbox_Setup(int gameW, int gameH)
 
 	// Cache backbuffer size and compute aspect-correct fit rect once
 	s_bbW = bbW; s_bbH = bbH;
-	float gameAspect = (float)gameW / (float)gameH;
-	float bbAspect = (float)bbW / (float)bbH;
-	if (bbAspect > gameAspect) {
-		s_dstW = (int)(bbH * gameAspect); s_dstH = bbH;
-		s_dstX = (bbW - s_dstW) / 2; s_dstY = 0;
-	} else {
-		s_dstW = bbW; s_dstH = (int)(bbW / gameAspect);
-		s_dstX = 0; s_dstY = (bbH - s_dstH) / 2;
-	}
+	const Render::FitRect fit = Render::Fit_Rect(gameW, gameH, bbW, bbH);
+	s_dstX = fit.x; s_dstY = fit.y; s_dstW = fit.width; s_dstH = fit.height;
 	s_pillarboxEnabled = true;
 	fprintf(stderr, "INFO: Pillarbox: game=%dx%d, backbuffer=%dx%d, present=%ux%u, windowed=%d\n",
 		gameW,
@@ -4242,39 +4236,14 @@ unsigned int DX8Wrapper::Get_Free_Texture_RAM()
 // Contrast - controls the difference between the maximum and the minimum of the curve
 void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrate,bool uselimit)
 {
-	gamma=Bound(gamma,0.6f,6.0f);
-	bright=Bound(bright,-0.5f,0.5f);
-	contrast=Bound(contrast,0.5f,2.0f);
-	float oo_gamma=1.0f/gamma;
-
 	DX8_Assert();
 	DX8_RECORD_DX8_CALLS();
 
 	DWORD flag=(calibrate?D3DSGR_CALIBRATE:D3DSGR_NO_CALIBRATION);
 
 	D3DGAMMARAMP ramp;
-	float			 limit;
-
-	// IML: I'm not really sure what the intent of the 'limit' variable is. It does not produce useful results for my purposes.
-	if (uselimit) {
-		limit=(contrast-1)/2*contrast;
-	} else {
-		limit = 0.0f;
-	}
-
-	// HY - arrived at this equation after much trial and error.
-	for (int i=0; i<256; i++) {
-		float in,out;
-		in=i/256.0f;
-		float x=in-limit;
-		x=Bound(x,0.0f,1.0f);
-		x=powf(x,oo_gamma);
-		out=contrast*x+bright;
-		out=Bound(out,0.0f,1.0f);
-		ramp.red[i]=(WORD) (out*65535);
-		ramp.green[i]=(WORD) (out*65535);
-		ramp.blue[i]=(WORD) (out*65535);
-	}
+	static_assert(sizeof(ramp) == sizeof(std::uint16_t) * 3 * Render::GammaRampEntries);
+	Render::Gamma_Ramp(gamma, bright, contrast, uselimit, reinterpret_cast<std::uint16_t *>(&ramp));
 
 	if (Get_Current_Caps()->Support_Gamma())	{
 		DX8Wrapper::_Get_D3D_Device8()->SetGammaRamp(flag,&ramp);
