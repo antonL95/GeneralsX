@@ -186,6 +186,9 @@ struct TextureEntry
 {
 	id<MTLTexture> texture;
 	TextureDesc desc;
+	id<MTLTexture> sampled;
+
+	id<MTLTexture> Sampled() const { return sampled != nil ? sampled : texture; }
 };
 
 struct ReadbackEntry
@@ -372,17 +375,31 @@ public:
 			usage |= MTLTextureUsageShaderRead;
 		if (Has_Usage(desc.usage, TextureUsage::ColorTarget) || Has_Usage(desc.usage, TextureUsage::DepthTarget))
 			usage |= MTLTextureUsageRenderTarget;
+		const MTLTextureSwizzleChannels opaque = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed,
+			MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
+		const bool opaqueFormat = desc.format == PixelFormat::BGRX8;
+		const bool swizzleView = opaqueFormat && (usage & MTLTextureUsageRenderTarget) != 0;
+		if (swizzleView)
+			usage |= MTLTextureUsagePixelFormatView;
+		else if (opaqueFormat)
+			textureDesc.swizzle = opaque;
 		textureDesc.usage = usage;
-		if (desc.format == PixelFormat::BGRX8)
-			textureDesc.swizzle = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed, MTLTextureSwizzleGreen,
-				MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
 		id<MTLTexture> texture = [Gpu newTextureWithDescriptor:textureDesc];
 		if (texture == nil)
 			return {};
+		id<MTLTexture> sampled = nil;
+		if (swizzleView)
+		{
+			const NSUInteger slices = desc.kind == TextureKind::Cube ? 6 : 1;
+			sampled = [texture newTextureViewWithPixelFormat:format textureType:textureDesc.textureType
+				levels:NSMakeRange(0, desc.levels) slices:NSMakeRange(0, slices) swizzle:opaque];
+			if (sampled == nil)
+				return {};
+		}
 		if (desc.label)
 			texture.label = @(desc.label);
 		const TextureId id{NextId++};
-		Textures[id.value] = {texture, desc};
+		Textures[id.value] = {texture, desc, sampled};
 		OwnedBytes += texture.allocatedSize;
 		return id;
 	}
@@ -553,7 +570,7 @@ public:
 			OwnedBytes -= previous->second.texture.allocatedSize;
 		id<MTLTexture> backbuffer = [Gpu newTextureWithDescriptor:desc];
 		OwnedBytes += backbuffer.allocatedSize;
-		Textures[BackbufferTextureValue] = {backbuffer, layerDesc};
+		Textures[BackbufferTextureValue] = {backbuffer, layerDesc, nil};
 	}
 
 	TransientAllocation Allocate_Transient(BufferUsage, std::uint32_t bytes) override
@@ -749,7 +766,7 @@ public:
 		{
 			const TextureEntry *entry = Find_Texture(bindings[i].texture);
 			const auto sampler = Samplers.find(bindings[i].sampler.value);
-			id<MTLTexture> texture = entry ? entry->texture : nil;
+			id<MTLTexture> texture = entry ? entry->Sampled() : nil;
 			id<MTLSamplerState> state = sampler == Samplers.end() ? nil : sampler->second;
 			if (stage == ShaderStage::Vertex)
 			{
@@ -889,7 +906,7 @@ public:
 				double(desc.destination.width), double(desc.destination.height), 0.0, 1.0}];
 			[encoder setScissorRect:(MTLScissorRect){NSUInteger(left), NSUInteger(top), NSUInteger(right - left),
 				NSUInteger(bottom - top)}];
-			[encoder setFragmentTexture:source->texture atIndex:0];
+			[encoder setFragmentTexture:source->Sampled() atIndex:0];
 			[encoder setFragmentSamplerState:exact ? PresentNearest : PresentLinear atIndex:0];
 			[encoder setFragmentTexture:Ramp atIndex:1];
 			[encoder setFragmentSamplerState:PresentLinear atIndex:1];

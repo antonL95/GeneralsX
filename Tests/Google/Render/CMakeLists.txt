@@ -11,6 +11,7 @@ add_executable(z_render_test
     ${render_test_dir}/RenderTextureFormatTest.cpp
     ${render_dir}/RenderDevice.cpp
     ${render_dir}/RenderTextureConvert.cpp
+    ${render_dir}/RenderTextureDesc.cpp
     ${render_dir}/RenderTextureDirtyRect.cpp
     ${render_dir}/RenderTextureFormat.cpp
 )

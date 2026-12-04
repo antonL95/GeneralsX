@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "RenderTextureDesc.h"
 
 #include <gtest/gtest.h>
 
@@ -217,5 +218,59 @@ TEST(RenderTextureDevice, ReleasedTexturesAreForgotten)
 	const auto data = Pattern(64, 1);
 	device->Upload_Texture(texture, Region(4, 4), data.data(), 16, 0);
 	device->Release_Texture(texture);
+}
+
+TEST(RenderTextureDevice, CreatesEveryTextureTheMirrorCanPlan)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	int planned = 0;
+	for (int format = int(LegacyFormat::Unknown) + 1; format <= int(LegacyFormat::D32); ++format)
+		for (const TextureRole role : {TextureRole::Sampled, TextureRole::RenderTarget, TextureRole::DepthTarget})
+			for (const TextureKind kind : {TextureKind::Texture2D, TextureKind::Cube, TextureKind::Volume})
+			{
+				TextureRequest request;
+				request.kind = kind;
+				request.width = 16;
+				request.height = 16;
+				request.depth = kind == TextureKind::Volume ? 4 : 1;
+				request.legacyFormat = static_cast<LegacyFormat>(format);
+				request.role = role;
+				request.copySource = role == TextureRole::RenderTarget;
+				request.copyDestination = true;
+				TexturePlan plan;
+				if (!Build_Texture_Plan(request, device->Caps(), plan))
+					continue;
+				++planned;
+				EXPECT_TRUE(device->Create_Texture(plan.desc))
+					<< "format " << format << " role " << int(role) << " kind " << int(kind);
+			}
+	EXPECT_GT(planned, 40);
+}
+
+TEST(RenderTextureDevice, OpaqueRenderTargetClearsAndReadsBack)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.format = PixelFormat::BGRX8;
+	desc.width = 4;
+	desc.height = 4;
+	desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopySource | TextureUsage::CopyDestination;
+	const TextureId target = device->Create_Texture(desc);
+	ASSERT_TRUE(target);
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[2] = 1.0f;
+	device->Begin_Pass(pass);
+	device->End_Pass();
+	device->End_Frame();
+	const auto pixels = Read(*device, target, Region(4, 4), 16, 4);
+	ASSERT_EQ(pixels.size(), 64u);
+	EXPECT_EQ(pixels[0], 255);
+	EXPECT_EQ(pixels[2], 0);
 }
 }
