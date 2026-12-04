@@ -16,7 +16,8 @@ constexpr uint32_t capturedLights = 8;
 constexpr uint32_t capturedPixelConstants = 8;
 
 bool Enabled();
+void Set_Frame(unsigned frame);
 void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
-	unsigned startIndex, unsigned primitiveCount, unsigned long frame);
+	unsigned startIndex, unsigned primitiveCount);
 
 }

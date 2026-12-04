@@ -15,6 +15,8 @@ namespace
 {
 
 unsigned SeenDraws = 0;
+unsigned Frame = 0;
+bool FrameKnown = false;
 unsigned Written = 0;
 std::set<uint64_t> CapturedKeys;
 
@@ -356,11 +358,30 @@ bool Enabled()
 	return enabled;
 }
 
-void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
-	unsigned startIndex, unsigned primitiveCount, unsigned long frame)
+bool Frame_Wanted()
 {
-	if (Written >= Environment_Number("GENERALSX_CAPTURE_FF_DRAW_COUNT", 1) ||
-		frame < Environment_Number("GENERALSX_CAPTURE_FF_DRAW_FRAME", 0))
+	unsigned first = 0;
+	unsigned last = ~0u;
+	if (const char *frames = std::getenv("GENERALSX_CAPTURE_FF_DRAW_FRAMES"))
+	{
+		if (std::sscanf(frames, "%u-%u", &first, &last) != 2)
+			first = last = static_cast<unsigned>(std::strtoul(frames, nullptr, 10));
+		if (!FrameKnown)
+			return false;
+	}
+	return Frame >= first && Frame <= last;
+}
+
+void Set_Frame(unsigned frame)
+{
+	Frame = frame;
+	FrameKnown = true;
+}
+
+void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
+	unsigned startIndex, unsigned primitiveCount)
+{
+	if (Written >= Environment_Number("GENERALSX_CAPTURE_FF_DRAW_COUNT", 1) || !Frame_Wanted())
 		return;
 	DWORD vertexShader = 0;
 	if (FAILED(device->GetVertexShader(&vertexShader)) || (vertexShader & 1u))
@@ -408,7 +429,7 @@ void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsig
 		return;
 	}
 	char label[96];
-	std::snprintf(label, sizeof(label), "frame%lu-draw%u-key%016llx", frame, SeenDraws - 1, static_cast<unsigned long long>(key));
+	std::snprintf(label, sizeof(label), "frame%u-draw%u-key%016llx", Frame, SeenDraws - 1, static_cast<unsigned long long>(key));
 	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_FF_DRAW")) + "." + std::to_string(Written++);
 	Write_Capture(path, label, type, data);
 	release();

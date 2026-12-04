@@ -65,6 +65,7 @@ static void drawFramerateBar();
 #include "Common/RetailFileLayers.h"
 #include "Common/BfmeAssetPath.h"
 #include "WW3D2/ddsfile.h"
+#include "WW3D2/fixedfunctioncapture.h"
 #include "Common/MapObject.h"
 #include "Common/MapReaderWriterInfo.h"
 #include "Common/OptionPreferences.h"
@@ -2642,6 +2643,8 @@ void W3DDisplay::draw()
 	if (TheGlobalData->m_headless)
 		return;
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
+	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic && FixedFunctionCapture::Enabled())
+		FixedFunctionCapture::Set_Frame(TheGameLogic->getFrame());
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)
