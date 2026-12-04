@@ -1,4 +1,4 @@
-#include "GlslCommon.h"
+#include "RetailShader/Glsl.h"
 
 #include "RetailShader/Translator.h"
 

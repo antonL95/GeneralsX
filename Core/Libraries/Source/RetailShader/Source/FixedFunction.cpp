@@ -1,6 +1,6 @@
 #include "RetailShader/FixedFunction.h"
 
-#include "GlslCommon.h"
+#include "RetailShader/Glsl.h"
 
 #include <map>
 #include <set>

@@ -1,6 +1,6 @@
 #include "RetailShader/Translator.h"
 
-#include "GlslCommon.h"
+#include "RetailShader/Glsl.h"
 
 #include <algorithm>
 #include <cstring>
