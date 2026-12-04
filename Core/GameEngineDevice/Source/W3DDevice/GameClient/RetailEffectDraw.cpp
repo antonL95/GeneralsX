@@ -741,7 +741,7 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 			return false;
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
-	}, m_data->useCategoryDepthAndCull ? &capture : nullptr);
+	}, &capture);
 }
 
 #else

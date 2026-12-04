@@ -12,7 +12,7 @@ namespace RetailFX
 {
 
 constexpr uint32_t captureMagic = 0x43584652u;
-constexpr uint32_t captureVersion = 2u;
+constexpr uint32_t captureVersion = 3u;
 
 struct CaptureSampler
 {

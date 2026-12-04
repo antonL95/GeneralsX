@@ -4,10 +4,12 @@
 #include <d3d9.h>
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <set>
+#include <memory>
+#include <map>
 #include <string>
 
 namespace RetailFX
@@ -19,7 +21,7 @@ namespace
 
 unsigned seenDraws = 0;
 unsigned written = 0;
-std::set<std::string, std::less<>> capturedLabels;
+std::map<std::string, unsigned, std::less<>> capturedLabels;
 
 unsigned environmentNumber(const char *name, unsigned fallback)
 {
@@ -52,61 +54,145 @@ private:
 	bool m_ok = true;
 };
 
-void writeTexture(Writer &out, void *handle)
+template<class T>
+struct Release
 {
-	auto *base = static_cast<IDirect3DBaseTexture9 *>(handle);
-	D3DSURFACE_DESC desc{};
-	D3DLOCKED_RECT locked{};
-	auto *texture = base && base->GetType() == D3DRTYPE_TEXTURE ? static_cast<IDirect3DTexture9 *>(base) : nullptr;
-	if (!texture || FAILED(texture->GetLevelDesc(0, &desc)) || FAILED(texture->LockRect(0, &locked, nullptr, D3DLOCK_READONLY)))
-	{
-		out.word(0);
-		return;
-	}
-	const bool block = desc.Format == D3DFMT_DXT1 || desc.Format == D3DFMT_DXT2 || desc.Format == D3DFMT_DXT3 ||
-		desc.Format == D3DFMT_DXT4 || desc.Format == D3DFMT_DXT5;
-	const uint32_t blockBytes = desc.Format == D3DFMT_DXT1 ? 8u : 16u;
-	uint32_t rowBytes = 0, rows = 0;
+	void operator()(T *value) const { value->Release(); }
+};
+
+template<class T>
+using Com = std::unique_ptr<T, Release<T>>;
+
+bool rowLayout(D3DFORMAT format, uint32_t width, uint32_t height, uint32_t &rowBytes, uint32_t &rows)
+{
+	const bool block = format == D3DFMT_DXT1 || format == D3DFMT_DXT2 || format == D3DFMT_DXT3 ||
+		format == D3DFMT_DXT4 || format == D3DFMT_DXT5;
 	if (block)
 	{
-		rowBytes = (desc.Width + 3) / 4 * blockBytes;
-		rows = (desc.Height + 3) / 4;
+		rowBytes = (width + 3) / 4 * (format == D3DFMT_DXT1 ? 8u : 16u);
+		rows = (height + 3) / 4;
 	}
-	else if (desc.Format == D3DFMT_A8R8G8B8 || desc.Format == D3DFMT_X8R8G8B8)
+	else if (format == D3DFMT_A8R8G8B8 || format == D3DFMT_X8R8G8B8)
 	{
-		rowBytes = desc.Width * 4;
-		rows = desc.Height;
+		rowBytes = width * 4;
+		rows = height;
 	}
-	else if (desc.Format == D3DFMT_A4R4G4B4 || desc.Format == D3DFMT_R5G6B5 || desc.Format == D3DFMT_A1R5G5B5 ||
-		desc.Format == D3DFMT_X1R5G5B5)
+	else if (format == D3DFMT_A4R4G4B4 || format == D3DFMT_R5G6B5 || format == D3DFMT_A1R5G5B5 ||
+		format == D3DFMT_X1R5G5B5)
 	{
-		rowBytes = desc.Width * 2;
-		rows = desc.Height;
+		rowBytes = width * 2;
+		rows = height;
 	}
-	if (!rowBytes || static_cast<uint32_t>(locked.Pitch) < rowBytes)
-	{
-		texture->UnlockRect(0);
-		out.word(0);
-		return;
-	}
-	out.word(desc.Format);
-	out.word(desc.Width);
-	out.word(desc.Height);
+	else
+		return false;
+	return true;
+}
+
+void writeHeader(Writer &out, D3DFORMAT format, uint32_t width, uint32_t height, uint32_t depth, uint32_t rowBytes, uint32_t rows)
+{
+	out.word(format);
+	out.word(width);
+	out.word(height);
+	out.word(depth);
 	out.word(rowBytes);
 	out.word(rows);
+}
+
+void writeRows(Writer &out, const void *bits, size_t pitch, uint32_t rowBytes, uint32_t rows)
+{
 	for (uint32_t row = 0; row < rows; ++row)
-		out.bytes(static_cast<const uint8_t *>(locked.pBits) + static_cast<size_t>(row) * locked.Pitch, rowBytes);
-	texture->UnlockRect(0);
+		out.bytes(static_cast<const uint8_t *>(bits) + row * pitch, rowBytes);
+}
+
+bool writeVolume(Writer &out, IDirect3DVolumeTexture9 *volume)
+{
+	D3DVOLUME_DESC desc{};
+	uint32_t rowBytes = 0, rows = 0;
+	D3DLOCKED_BOX box{};
+	if (FAILED(volume->GetLevelDesc(0, &desc)) || !rowLayout(desc.Format, desc.Width, desc.Height, rowBytes, rows) ||
+		FAILED(volume->LockBox(0, &box, nullptr, D3DLOCK_READONLY)))
+		return false;
+	if (static_cast<uint32_t>(box.RowPitch) < rowBytes)
+	{
+		volume->UnlockBox(0);
+		return false;
+	}
+	writeHeader(out, desc.Format, desc.Width, desc.Height, desc.Depth, rowBytes, rows * desc.Depth);
+	for (uint32_t slice = 0; slice < desc.Depth; ++slice)
+		writeRows(out, static_cast<const uint8_t *>(box.pBits) + static_cast<size_t>(slice) * box.SlicePitch, box.RowPitch,
+			rowBytes, rows);
+	volume->UnlockBox(0);
+	return true;
+}
+
+bool writeSurface(Writer &out, IDirect3DDevice9 *device, IDirect3DTexture9 *texture)
+{
+	D3DSURFACE_DESC desc{};
+	uint32_t rowBytes = 0, rows = 0;
+	if (FAILED(texture->GetLevelDesc(0, &desc)) || !rowLayout(desc.Format, desc.Width, desc.Height, rowBytes, rows))
+		return false;
+	D3DLOCKED_RECT locked{};
+	if (!(desc.Usage & D3DUSAGE_RENDERTARGET))
+	{
+		if (FAILED(texture->LockRect(0, &locked, nullptr, D3DLOCK_READONLY)))
+			return false;
+		const bool fits = static_cast<uint32_t>(locked.Pitch) >= rowBytes;
+		if (fits)
+		{
+			writeHeader(out, desc.Format, desc.Width, desc.Height, 0, rowBytes, rows);
+			writeRows(out, locked.pBits, locked.Pitch, rowBytes, rows);
+		}
+		texture->UnlockRect(0);
+		return fits;
+	}
+	IDirect3DSurface9 *level = nullptr;
+	IDirect3DSurface9 *copy = nullptr;
+	if (!device || FAILED(texture->GetSurfaceLevel(0, &level)))
+		return false;
+	const Com<IDirect3DSurface9> source(level);
+	if (FAILED(device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &copy, nullptr)))
+		return false;
+	const Com<IDirect3DSurface9> target(copy);
+	if (FAILED(device->GetRenderTargetData(source.get(), target.get())) ||
+		FAILED(target->LockRect(&locked, nullptr, D3DLOCK_READONLY)))
+		return false;
+	const bool fits = static_cast<uint32_t>(locked.Pitch) >= rowBytes;
+	if (fits)
+	{
+		writeHeader(out, desc.Format, desc.Width, desc.Height, 0, rowBytes, rows);
+		writeRows(out, locked.pBits, locked.Pitch, rowBytes, rows);
+	}
+	target->UnlockRect();
+	return fits;
+}
+
+void writeTexture(Writer &out, IDirect3DDevice9 *device, unsigned slot, void *handle)
+{
+	auto *base = static_cast<IDirect3DBaseTexture9 *>(handle);
+	const D3DRESOURCETYPE type = base ? base->GetType() : D3DRTYPE_TEXTURE;
+	bool written = false;
+	if (base && type == D3DRTYPE_VOLUMETEXTURE)
+		written = writeVolume(out, static_cast<IDirect3DVolumeTexture9 *>(base));
+	else if (base && type == D3DRTYPE_TEXTURE)
+		written = writeSurface(out, device, static_cast<IDirect3DTexture9 *>(base));
+	if (!written)
+	{
+		out.word(0);
+		std::fprintf(stderr, "[RetailFX] Capture sampler %u: texture type %d not readable, white used\n", slot,
+			base ? static_cast<int>(type) : -1);
+	}
 }
 
 }
 
 bool captureWanted(const CaptureDraw &draw)
 {
-	const std::string_view key = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS") && !draw.pass.empty() ? draw.pass : draw.label;
+	const unsigned perPass = environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS", 0);
+	const std::string_view key = perPass && !draw.pass.empty() ? draw.pass : draw.label;
+	const auto known = capturedLabels.find(key);
 	if (!std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") ||
 		written >= environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_COUNT", 1) ||
-		capturedLabels.find(key) != capturedLabels.end())
+		(known != capturedLabels.end() && known->second >= std::max(perPass, 1u)))
 		return false;
 	if (const char *filter = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_MESH");
 		filter && draw.label.find(filter) == std::string_view::npos && draw.pass.find(filter) == std::string_view::npos)
@@ -125,7 +211,7 @@ void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, cons
 		elementCount = 0;
 	if (elementCount)
 		--elementCount;
-	capturedLabels.emplace(std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS") && !draw.pass.empty() ? draw.pass : draw.label);
+	++capturedLabels[std::string(environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS", 0) && !draw.pass.empty() ? draw.pass : draw.label)];
 	const std::string label = draw.pass.empty() || draw.pass == draw.label ? std::string(draw.label) :
 		std::string(draw.pass) + " " + std::string(draw.label);
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
@@ -176,7 +262,7 @@ void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, cons
 			out.word(state);
 			out.word(value);
 		}
-		writeTexture(out, sampler.texture);
+		writeTexture(out, device, sampler.slot, sampler.texture);
 	}
 	out.word(static_cast<uint32_t>(label.size()));
 	out.bytes(label.data(), label.size());

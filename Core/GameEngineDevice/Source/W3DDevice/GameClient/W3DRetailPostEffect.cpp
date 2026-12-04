@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DRetailPostEffect.h"
 
+#include "W3DDevice/GameClient/RetailEffectCapture.h"
 #include "WW3D2/retailfxprogram.h"
 
 #if defined(__linux__) || defined(__APPLE__)
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
 
 namespace RetailFX
@@ -113,6 +115,8 @@ struct LookupPass::Data
 	Com<IDirect3DVertexDeclaration9> declaration;
 	Com<IDirect3DVolumeTexture9> volume;
 	std::array<SamplerStates, 2> samplers;
+	Program vertexProgram;
+	Program pixelProgram;
 };
 
 std::unique_ptr<LookupPass> LookupPass::make(void *handle, const Effect &effect, CreateShader createShader,
@@ -154,6 +158,8 @@ std::unique_ptr<LookupPass> LookupPass::make(void *handle, const Effect &effect,
 	if (!readSampler(effect, "FrameBufferSampler", "FrameBufferTexture", ValueType::Sampler2D, data->samplers[0]) ||
 		!readSampler(effect, "LookupTableSampler", "LookupTexture", ValueType::Sampler3D, data->samplers[1]))
 		return {};
+	data->vertexProgram = *vertex;
+	data->pixelProgram = *pixel;
 	data->vertex.reset(static_cast<IDirect3DVertexShader9 *>(createShader(true, vertex->tokens.data())));
 	data->pixel.reset(static_cast<IDirect3DPixelShader9 *>(createShader(false, pixel->tokens.data())));
 	if (!data->vertex || !data->pixel)
@@ -187,6 +193,29 @@ bool LookupPass::draw(void *handle, void *frameBuffer, int width, int height, fl
 		{-1.0f + x, -1.0f + y, 0.0f, 1.0f}, {1.0f + x, -1.0f + y, 1.0f, 1.0f}
 	};
 	const float factor[4]{blend, 0.0f, 0.0f, 0.0f};
+	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	{
+		static constexpr uint32_t indices[]{0, 1, 2, 2, 1, 3};
+		const CaptureDraw capture{"PostFX_LookupTable:Default/0",
+			{reinterpret_cast<const uint8_t *>(quad), sizeof(quad)}, static_cast<uint32_t>(sizeof(LookupVertex)), indices,
+			false, 0, false, D3DBLEND_ONE, D3DBLEND_ZERO, true, "PostFX_LookupTable:Default/0"};
+		if (captureWanted(capture))
+		{
+			Registers vertexRegisters;
+			Registers pixelRegisters;
+			std::copy(std::begin(factor), std::end(factor), pixelRegisters.floats[0].begin());
+			std::vector<CaptureSampler> samplers;
+			for (unsigned slot = 0; slot < m_data->samplers.size(); ++slot)
+			{
+				CaptureSampler sampler{slot, {{D3DSAMP_SRGBTEXTURE, FALSE}}, slot ? static_cast<void *>(m_data->volume.get()) : frameBuffer};
+				for (const auto &[state, value] : m_data->samplers[slot])
+					sampler.states.emplace_back(state, value);
+				samplers.push_back(std::move(sampler));
+			}
+			writeCapture(device, m_data->declaration.get(), capture, m_data->vertexProgram, m_data->pixelProgram,
+				vertexRegisters, pixelRegisters, samplers);
+		}
+	}
 
 	IDirect3DStateBlock9 *block = nullptr;
 	if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &block)))
