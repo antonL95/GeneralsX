@@ -176,6 +176,8 @@ set(WW3D2_SRC
     RenderTextureConvert.h
     RenderTextureFormat.cpp
     RenderTextureFormat.h
+    RenderTextureSampler.cpp
+    RenderTextureSampler.h
     RenderTextureWW3DFormat.cpp
     RenderTextureWW3DFormat.h
     Renderer.h
