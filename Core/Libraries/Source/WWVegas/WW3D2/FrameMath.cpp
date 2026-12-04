@@ -5,6 +5,24 @@
 
 namespace Render
 {
+ViewportPixels Camera_Viewport(float minX, float minY, float maxX, float maxY, int targetWidth, int targetHeight)
+{
+	ViewportPixels viewport;
+	viewport.x = (unsigned int)(minX * (float)targetWidth);
+	viewport.y = (unsigned int)(minY * (float)targetHeight);
+	viewport.width = (unsigned int)((maxX - minX) * (float)targetWidth);
+	viewport.height = (unsigned int)((maxY - minY) * (float)targetHeight);
+	return viewport;
+}
+
+void Apply_Z_Bias(float projection[16], int zbias, float zNear, float zFar)
+{
+	float scaledBias = zbias;
+	scaledBias *= (1.0f / 16.0f);
+	scaledBias *= 1.0f / (zFar - zNear);
+	projection[2 * 4 + 2] -= scaledBias * projection[3 * 4 + 2];
+}
+
 FitRect Fit_Rect(int gameWidth, int gameHeight, int targetWidth, int targetHeight)
 {
 	FitRect rect;

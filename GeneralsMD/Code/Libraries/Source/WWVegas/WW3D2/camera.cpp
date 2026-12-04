@@ -76,6 +76,7 @@
 #include "Renderer.h"
 #include "WWMath/matrix4.h"
 #include "dx8wrapper.h"
+#include "FrameMath.h"
 
 
 /***********************************************************************************************
@@ -744,11 +745,12 @@ void CameraClass::Apply()
 	bool windowed;
 	WW3D::Get_Render_Target_Resolution(width,height,bits,windowed);
 
+	const Render::ViewportPixels pixels = Render::Camera_Viewport(Viewport.Min.X, Viewport.Min.Y, Viewport.Max.X, Viewport.Max.Y, width, height);
 	RenderViewport vp;
-	vp.x = (unsigned int)(Viewport.Min.X * (float)width);
-	vp.y = (unsigned int)(Viewport.Min.Y * (float)height);
-	vp.width = (unsigned int)((Viewport.Max.X - Viewport.Min.X) * (float)width);
-	vp.height = (unsigned int)((Viewport.Max.Y - Viewport.Min.Y) * (float)height);
+	vp.x = pixels.x;
+	vp.y = pixels.y;
+	vp.width = pixels.width;
+	vp.height = pixels.height;
 	vp.min_z = ZBufferMin;
 	vp.max_z = ZBufferMax;
 	Renderer::Set_Viewport(vp);

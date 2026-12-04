@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <cstdint>
 #include <vector>
 
@@ -12,6 +14,8 @@ using Render::FitRect;
 using Render::Fit_Rect;
 using Render::Gamma_Ramp;
 using Render::GammaRampEntries;
+using Render::Apply_Z_Bias;
+using Render::Camera_Viewport;
 
 void Expect_Rect(const FitRect &rect, int x, int y, int width, int height)
 {
@@ -78,5 +82,40 @@ TEST(GammaRamp, BoundsItsSettings)
 	EXPECT_EQ(Ramp(0.1f, 0.0f, 1.0f, false), Ramp(0.6f, 0.0f, 1.0f, false));
 	EXPECT_EQ(Ramp(1.0f, 2.0f, 1.0f, false), Ramp(1.0f, 0.5f, 1.0f, false));
 	EXPECT_EQ(Ramp(1.0f, 0.0f, 9.0f, false), Ramp(1.0f, 0.0f, 2.0f, false));
+}
+
+TEST(CameraViewport, ScalesTheNormalizedRectToPixels)
+{
+	const auto full = Camera_Viewport(0.0f, 0.0f, 1.0f, 1.0f, 1024, 768);
+	EXPECT_EQ(full.x, 0u);
+	EXPECT_EQ(full.y, 0u);
+	EXPECT_EQ(full.width, 1024u);
+	EXPECT_EQ(full.height, 768u);
+	const auto part = Camera_Viewport(0.25f, 0.1f, 0.75f, 0.9f, 1024, 768);
+	EXPECT_EQ(part.x, 256u);
+	EXPECT_EQ(part.y, 76u);
+	EXPECT_EQ(part.width, 512u);
+	EXPECT_EQ(part.height, 614u);
+}
+
+TEST(ZBias, PullsDepthTowardsTheViewerByASixteenthStep)
+{
+	const float original[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.5f, -1, 0, 0, 2, 0};
+	float projection[16];
+	std::copy(std::begin(original), std::end(original), projection);
+	Apply_Z_Bias(projection, 0, 1.0f, 101.0f);
+	EXPECT_EQ(projection[10], 0.5f);
+	Apply_Z_Bias(projection, 8, 1.0f, 101.0f);
+	float bias = 8;
+	bias *= 1.0f / 16.0f;
+	bias *= 1.0f / 100.0f;
+	EXPECT_EQ(projection[10], 0.5f - bias * 2.0f);
+	for (int i = 0; i < 16; ++i)
+	{
+		if (i != 10)
+		{
+			EXPECT_EQ(projection[i], original[i]) << i;
+		}
+	}
 }
 }
