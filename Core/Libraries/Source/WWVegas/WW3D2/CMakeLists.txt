@@ -233,8 +233,6 @@ set(WW3D2_SRC
     textdraw.h
     texture.cpp
     texture.h
-    texturecpucopy.cpp
-    texturecpucopy.h
     texturefilter.cpp
     texturefilter.h
     textureimage.cpp

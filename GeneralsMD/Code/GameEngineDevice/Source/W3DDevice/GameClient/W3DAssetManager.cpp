@@ -58,7 +58,6 @@
 #include "WW3D2/texture.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/textureloader.h"
-#include "WW3D2/texturecpucopy.h"
 #include "WW3D2/ww3dformat.h"
 #include "WW3D2/colorspace.h"
 #include <WWDebug/wwprofile.h>
@@ -692,38 +691,6 @@ void W3DAssetManager::Remap_Palette(SurfaceClass *surface, const int color, Bool
 	surface->Unlock();
 }
 
-static SurfaceClass *Recolor_Source(TextureClass *texture, const SurfaceClass::SurfaceDescription &desc)
-{
-	const TextureCpuCopy *copy = TextureCpuCopies::Find(texture->Get_Texture_Name(), desc.Width, desc.Height, desc.Format);
-	if (copy == nullptr)
-	{
-		if (TextureCpuCopies::Enabled())
-			TextureCpuCopies::Count_Gpu_Read();
-		return texture->Get_Surface_Level();
-	}
-	SurfaceClass *surface = NEW_REF(SurfaceClass, (desc.Width, desc.Height, desc.Format));
-	int pitch = 0;
-	auto *bits = static_cast<unsigned char *>(surface->Lock(&pitch));
-	for (unsigned row = 0; row < copy->height; ++row)
-		memcpy(bits + row * pitch, copy->bytes.data() + row * copy->pitch, copy->pitch);
-	surface->Unlock();
-	TextureCpuCopies::Count_Use();
-	static const bool check = getenv("GENERALSX_TEST_CPU_COPY_CHECK") != nullptr;
-	if (check)
-	{
-		SurfaceClass *gpu = texture->Get_Surface_Level();
-		int gpuPitch = 0;
-		const auto *gpuBits = static_cast<const unsigned char *>(gpu->Lock(&gpuPitch));
-		bool matched = true;
-		for (unsigned row = 0; row < copy->height && matched; ++row)
-			matched = memcmp(gpuBits + row * gpuPitch, copy->bytes.data() + row * copy->pitch, copy->pitch) == 0;
-		gpu->Unlock();
-		REF_PTR_RELEASE(gpu);
-		TextureCpuCopies::Count_Check(matched);
-	}
-	return surface;
-}
-
 //---------------------------------------------------------------------
 TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, const int color)
 {
@@ -745,7 +712,7 @@ TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, 
 	psize=Get_Bytes_Per_Pixel(desc.Format);
 	DEBUG_ASSERTCRASH( psize == 2 || psize == 4, ("Can't Recolor Texture %s", name) );
 
-	oldsurf=Recolor_Source(texture, desc);
+	oldsurf=texture->Get_Surface_Level();
 
 	newsurf=NEW_REF(SurfaceClass,(desc.Width,desc.Height,desc.Format));
 	newsurf->Copy(0,0,0,0,desc.Width,desc.Height,oldsurf);
@@ -1636,7 +1603,7 @@ TextureClass * W3DAssetManager::Recolor_Texture_One_Time(TextureClass *texture, 
 	}
 	REF_PTR_RELEASE(smallsurf);
 
-	oldsurf=Recolor_Source(texture, desc);
+	oldsurf=texture->Get_Surface_Level();
 
 	newsurf=NEW_REF(SurfaceClass,(desc.Width,desc.Height,desc.Format));
 	newsurf->Copy(0,0,0,0,desc.Width,desc.Height,oldsurf);

@@ -6,7 +6,6 @@ add_executable(z_render_test
     ${render_dir}/FrameMath.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
     RenderUniformLayoutTest.cpp
-    TextureCpuCopyTest.cpp
     ${render_test_dir}/RenderTextureConvertTest.cpp
     ${render_test_dir}/RenderTextureDirtyRectTest.cpp
     ${render_test_dir}/RenderTextureFormatTest.cpp
@@ -15,7 +14,6 @@ add_executable(z_render_test
     ${render_dir}/RenderTextureDesc.cpp
     ${render_dir}/RenderTextureDirtyRect.cpp
     ${render_dir}/RenderTextureFormat.cpp
-    ${render_dir}/texturecpucopy.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
