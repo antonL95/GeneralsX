@@ -1,0 +1,243 @@
+#include "Capture.h"
+
+#include <cstring>
+#include <fstream>
+#include <stdexcept>
+
+namespace ShaderTrial
+{
+namespace
+{
+
+constexpr uint32_t formatArgb = 21;
+constexpr uint32_t formatXrgb = 22;
+constexpr uint32_t formatR5G6B5 = 23;
+constexpr uint32_t formatX1R5G5B5 = 24;
+constexpr uint32_t formatA1R5G5B5 = 25;
+constexpr uint32_t formatA4R4G4B4 = 26;
+constexpr uint32_t formatDxt1 = 0x31545844;
+constexpr uint32_t formatDxt2 = 0x32545844;
+constexpr uint32_t formatDxt3 = 0x33545844;
+constexpr uint32_t formatDxt4 = 0x34545844;
+constexpr uint32_t formatDxt5 = 0x35545844;
+constexpr size_t maxBytes = 64u * 1024u * 1024u;
+
+class Reader
+{
+public:
+	explicit Reader(std::vector<uint8_t> bytes) : m_bytes(std::move(bytes)) {}
+
+	void read(void *out, size_t size)
+	{
+		if (size > m_bytes.size() - m_offset)
+			throw std::runtime_error("truncated capture");
+		std::memcpy(out, m_bytes.data() + m_offset, size);
+		m_offset += size;
+	}
+
+	uint32_t word()
+	{
+		uint32_t value;
+		read(&value, sizeof(value));
+		return value;
+	}
+
+	uint32_t count(size_t elementSize)
+	{
+		const uint32_t value = word();
+		if (static_cast<size_t>(value) * elementSize > m_bytes.size() - m_offset)
+			throw std::runtime_error("capture count too large");
+		return value;
+	}
+
+	bool done() const { return m_offset == m_bytes.size(); }
+
+private:
+	std::vector<uint8_t> m_bytes;
+	size_t m_offset = 0;
+};
+
+std::array<uint8_t, 4> expand565(uint16_t value)
+{
+	const uint8_t r = static_cast<uint8_t>((value >> 11) & 31u), g = static_cast<uint8_t>((value >> 5) & 63u),
+		b = static_cast<uint8_t>(value & 31u);
+	return {static_cast<uint8_t>(r << 3 | r >> 2), static_cast<uint8_t>(g << 2 | g >> 4),
+		static_cast<uint8_t>(b << 3 | b >> 2), 255};
+}
+
+void decodeColorBlock(const uint8_t *block, bool opaqueOnly, std::array<std::array<uint8_t, 4>, 16> &out)
+{
+	const uint16_t c0 = static_cast<uint16_t>(block[0] | block[1] << 8);
+	const uint16_t c1 = static_cast<uint16_t>(block[2] | block[3] << 8);
+	std::array<std::array<uint8_t, 4>, 4> palette{expand565(c0), expand565(c1)};
+	const bool four = opaqueOnly || c0 > c1;
+	for (unsigned i = 0; i < 3; ++i)
+	{
+		const int a = palette[0][i], b = palette[1][i];
+		palette[2][i] = static_cast<uint8_t>(four ? (2 * a + b) / 3 : (a + b) / 2);
+		palette[3][i] = static_cast<uint8_t>(four ? (a + 2 * b) / 3 : 0);
+	}
+	palette[2][3] = 255;
+	palette[3][3] = four ? 255 : 0;
+	const uint32_t bits = uint32_t(block[4]) | uint32_t(block[5]) << 8 | uint32_t(block[6]) << 16 | uint32_t(block[7]) << 24;
+	for (unsigned i = 0; i < 16; ++i)
+		out[i] = palette[(bits >> (i * 2)) & 3u];
+}
+
+Image decode(uint32_t format, uint32_t width, uint32_t height, uint32_t rowBytes, const std::vector<uint8_t> &data)
+{
+	Image image;
+	image.width = width;
+	image.height = height;
+	image.format = format;
+	image.rgba.assign(static_cast<size_t>(width) * height * 4, 0);
+	const auto put = [&](uint32_t x, uint32_t y, const std::array<uint8_t, 4> &color) {
+		if (x < width && y < height)
+			std::memcpy(&image.rgba[(static_cast<size_t>(y) * width + x) * 4], color.data(), 4);
+	};
+	if (format == formatDxt1 || format == formatDxt2 || format == formatDxt3 || format == formatDxt4 || format == formatDxt5)
+	{
+		const size_t blockSize = format == formatDxt1 ? 8 : 16;
+		for (uint32_t by = 0; by < (height + 3) / 4; ++by)
+			for (uint32_t bx = 0; bx < (width + 3) / 4; ++bx)
+			{
+				const uint8_t *block = &data[by * rowBytes + bx * blockSize];
+				std::array<std::array<uint8_t, 4>, 16> texels;
+				decodeColorBlock(block + blockSize - 8, format != formatDxt1, texels);
+				if (format == formatDxt2 || format == formatDxt3)
+					for (unsigned i = 0; i < 16; ++i)
+					{
+						const uint8_t nibble = (block[i / 2] >> ((i % 2) * 4)) & 15u;
+						texels[i][3] = static_cast<uint8_t>(nibble * 17);
+					}
+				else if (format == formatDxt4 || format == formatDxt5)
+				{
+					std::array<int, 8> alpha{block[0], block[1]};
+					for (int i = 2; i < 8; ++i)
+						alpha[i] = alpha[0] > alpha[1] ? ((8 - i) * alpha[0] + (i - 1) * alpha[1]) / 7 :
+							i < 6 ? ((6 - i) * alpha[0] + (i - 1) * alpha[1]) / 5 : i == 6 ? 0 : 255;
+					uint64_t bits = 0;
+					for (int i = 0; i < 6; ++i)
+						bits |= uint64_t(block[2 + i]) << (8 * i);
+					for (unsigned i = 0; i < 16; ++i)
+						texels[i][3] = static_cast<uint8_t>(alpha[(bits >> (3 * i)) & 7u]);
+				}
+				for (unsigned i = 0; i < 16; ++i)
+					put(bx * 4 + i % 4, by * 4 + i / 4, texels[i]);
+			}
+		return image;
+	}
+	for (uint32_t y = 0; y < height; ++y)
+		for (uint32_t x = 0; x < width; ++x)
+		{
+			const uint8_t *texel = &data[y * rowBytes + x * (format == formatArgb || format == formatXrgb ? 4 : 2)];
+			if (format == formatArgb || format == formatXrgb)
+				put(x, y, {texel[2], texel[1], texel[0], format == formatArgb ? texel[3] : uint8_t(255)});
+			else
+			{
+				const uint16_t v = static_cast<uint16_t>(texel[0] | texel[1] << 8);
+				if (format == formatR5G6B5)
+					put(x, y, expand565(v));
+				else if (format == formatA4R4G4B4)
+					put(x, y, {static_cast<uint8_t>(((v >> 8) & 15u) * 17), static_cast<uint8_t>(((v >> 4) & 15u) * 17),
+						static_cast<uint8_t>((v & 15u) * 17), static_cast<uint8_t>(((v >> 12) & 15u) * 17)});
+				else
+				{
+					const auto five = [](unsigned c) { return static_cast<uint8_t>(c << 3 | c >> 2); };
+					put(x, y, {five((v >> 10) & 31u), five((v >> 5) & 31u), five(v & 31u),
+						format == formatA1R5G5B5 && !(v & 0x8000u) ? uint8_t(0) : uint8_t(255)});
+				}
+			}
+		}
+	return image;
+}
+
+}
+
+std::optional<Capture> readCapture(const std::string &path, std::string &error)
+{
+	try
+	{
+		std::ifstream file(path, std::ios::binary);
+		if (!file)
+			throw std::runtime_error("cannot open " + path);
+		std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		if (bytes.size() > maxBytes)
+			throw std::runtime_error("capture too large");
+		Reader in(std::move(bytes));
+		if (in.word() != 0x43584652u || in.word() != 1u)
+			throw std::runtime_error("not a version 1 capture");
+		Capture capture;
+		for (auto *tokens : {&capture.vs, &capture.ps})
+		{
+			tokens->resize(in.count(4));
+			in.read(tokens->data(), tokens->size() * 4);
+		}
+		in.read(capture.vsFloats.data(), sizeof(capture.vsFloats));
+		in.read(capture.vsBooleans.data(), sizeof(capture.vsBooleans));
+		in.read(capture.psFloats.data(), sizeof(capture.psFloats));
+		capture.viewportWidth = in.word();
+		capture.viewportHeight = in.word();
+		capture.alphaTest = in.word();
+		capture.alphaRef = in.word();
+		capture.alphaBlend = in.word();
+		capture.srcBlend = in.word();
+		capture.dstBlend = in.word();
+		capture.twoSided = in.word();
+		if (in.word() != sizeof(CapturedVertex))
+			throw std::runtime_error("unexpected vertex stride");
+		capture.vertices.resize(in.count(sizeof(CapturedVertex)));
+		in.read(capture.vertices.data(), capture.vertices.size() * sizeof(CapturedVertex));
+		capture.indices.resize(in.count(4));
+		in.read(capture.indices.data(), capture.indices.size() * 4);
+		for (const auto index : capture.indices)
+			if (index >= capture.vertices.size())
+				throw std::runtime_error("index outside vertex range");
+		const uint32_t samplers = in.count(12);
+		for (uint32_t i = 0; i < samplers; ++i)
+		{
+			CapturedSampler sampler;
+			sampler.slot = in.word();
+			const uint32_t states = in.count(8);
+			for (uint32_t j = 0; j < states; ++j)
+			{
+				const uint32_t state = in.word();
+				sampler.states.emplace_back(state, in.word());
+			}
+			const uint32_t format = in.word();
+			if (!format)
+				sampler.substituted = true;
+			else
+			{
+				const uint32_t width = in.word(), height = in.word(), rowBytes = in.word(), rows = in.word();
+				if (!width || !height || width > 8192 || height > 8192)
+					throw std::runtime_error("unexpected texture size");
+				if (static_cast<uint64_t>(rowBytes) * rows > maxBytes)
+					throw std::runtime_error("texture too large");
+				std::vector<uint8_t> data(static_cast<size_t>(rowBytes) * rows);
+				in.read(data.data(), data.size());
+				const bool block = format == formatDxt1 || format == formatDxt2 || format == formatDxt3 ||
+					format == formatDxt4 || format == formatDxt5;
+				const uint32_t needRows = block ? (height + 3) / 4 : height;
+				const uint32_t needBytes = block ? (width + 3) / 4 * (format == formatDxt1 ? 8u : 16u) :
+					width * (format == formatArgb || format == formatXrgb ? 4u : 2u);
+				if (rows != needRows || rowBytes != needBytes)
+					throw std::runtime_error("texture rows do not match its format");
+				sampler.image = decode(format, width, height, rowBytes, data);
+			}
+			capture.samplers.push_back(std::move(sampler));
+		}
+		capture.label.resize(in.count(1));
+		in.read(capture.label.data(), capture.label.size());
+		if (!in.done())
+			throw std::runtime_error("unexpected data after capture");
+		return capture;
+	}
+	catch (const std::exception &failure)
+	{
+		error = failure.what();
+		return std::nullopt;
+	}
+}
+
+}

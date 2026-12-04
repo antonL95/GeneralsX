@@ -1,18 +1,35 @@
-set(RETAIL_FX_DIR ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
+set(SHADER_TRIAL_VULKAN_SDK "$ENV{HOME}/VulkanSDK/1.4.363.0/macOS" CACHE PATH "Vulkan SDK used by the shader trial")
 
 add_executable(retail_shader_trial
-    Big.cpp
-    Big.h
-    Census.cpp
-    Census.h
-    Effects.cpp
-    Effects.h
+    Capture.cpp
+    Capture.h
+    Compare.cpp
+    Compare.h
+    Dxso.cpp
+    Dxso.h
+    GpuRun.h
     Main.cpp
+    MetalRun.mm
+    Reference.cpp
+    Reference.h
     Sm.cpp
     Sm.h
-    ${RETAIL_FX_DIR}/retailfx.cpp
-    ${RETAIL_FX_DIR}/retailfxprogram.cpp
+    Spirv.cpp
+    Spirv.h
+    Translate.cpp
+    Translate.h
+    VulkanRun.cpp
+    Ways.cpp
+    Ways.h
 )
 
 target_compile_features(retail_shader_trial PRIVATE cxx_std_20)
-target_include_directories(retail_shader_trial PRIVATE ${RETAIL_FX_DIR})
+set_source_files_properties(MetalRun.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+target_include_directories(retail_shader_trial PRIVATE ${SHADER_TRIAL_VULKAN_SDK}/include)
+target_link_libraries(retail_shader_trial PRIVATE
+    "-framework Metal"
+    "-framework Foundation"
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libshaderc_combined.a
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
+)
+set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)

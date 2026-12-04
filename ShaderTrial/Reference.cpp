@@ -1,0 +1,519 @@
+#include "Reference.h"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
+namespace ShaderTrial
+{
+namespace
+{
+
+float multiply(float a, float b)
+{
+	return a == 0.0f || b == 0.0f ? 0.0f : a * b;
+}
+
+float reciprocal(float x)
+{
+	return x == 1.0f ? 1.0f : 1.0f / x;
+}
+
+float reciprocalRoot(float x)
+{
+	const float a = std::fabs(x);
+	return a == 1.0f ? 1.0f : 1.0f / std::sqrt(a);
+}
+
+Vec4 splat(float value)
+{
+	return {value, value, value, value};
+}
+
+struct Jumps
+{
+	std::vector<size_t> target;
+};
+
+Jumps matchFlow(const Shader &shader)
+{
+	Jumps jumps;
+	jumps.target.assign(shader.code.size(), 0);
+	std::vector<size_t> stack;
+	for (size_t i = 0; i < shader.code.size(); ++i)
+	{
+		switch (shader.code[i].opcode)
+		{
+			case OpRep: case OpIf: case OpIfc:
+				stack.push_back(i);
+				break;
+			case OpElse:
+				if (stack.empty())
+					throw std::runtime_error("else without if");
+				jumps.target[stack.back()] = i;
+				stack.back() = i;
+				break;
+			case OpEndRep: case OpEndIf:
+				if (stack.empty())
+					throw std::runtime_error("unbalanced flow");
+				jumps.target[stack.back()] = i;
+				jumps.target[i] = stack.back();
+				stack.pop_back();
+				break;
+		}
+	}
+	if (!stack.empty())
+		throw std::runtime_error("unclosed flow");
+	return jumps;
+}
+
+class Machine
+{
+public:
+	Machine(const Shader &shader, const StageInput &input, const ConstantBlock &constants, const SampleFunction &sample)
+		: m_shader(shader), m_input(input), m_sample(sample)
+	{
+		for (unsigned i = 0; i < constantRegisters; ++i)
+			std::copy_n(constants.c[i], 4, m_constants[i].begin());
+		for (unsigned i = 0; i < 16; ++i)
+			m_booleans[i] = constants.b[i / 4][i % 4];
+		for (const auto &instruction : shader.code)
+		{
+			if (instruction.opcode == OpDef)
+				for (unsigned j = 0; j < 4; ++j)
+					m_constants[instruction.destination.index][j] = std::bit_cast<float>(instruction.literal[j]);
+			else if (instruction.opcode == OpDefi)
+				m_integers[instruction.destination.index] = static_cast<int32_t>(instruction.literal[0]);
+		}
+	}
+
+	StageOutput run()
+	{
+		const auto jumps = matchFlow(m_shader);
+		std::vector<int> counters;
+		for (size_t pc = 0; pc < m_shader.code.size(); ++pc)
+		{
+			const auto &instruction = m_shader.code[pc];
+			switch (instruction.opcode)
+			{
+				case OpDcl: case OpDef: case OpDefi: case OpNop:
+					continue;
+				case OpRep:
+				{
+					const int count = m_integers[instruction.sources.at(0).index];
+					if (count <= 0)
+						pc = jumps.target[pc];
+					else
+						counters.push_back(count);
+					continue;
+				}
+				case OpEndRep:
+					if (--counters.back() > 0)
+						pc = jumps.target[pc];
+					else
+						counters.pop_back();
+					continue;
+				case OpIf:
+					if (!m_booleans[instruction.sources.at(0).index])
+						pc = jumps.target[pc];
+					continue;
+				case OpIfc:
+				{
+					const float a = read(instruction.sources.at(0))[0], b = read(instruction.sources.at(1))[0];
+					bool pass = false;
+					switch (instruction.control)
+					{
+						case 1: pass = a > b; break;
+						case 2: pass = a == b; break;
+						case 3: pass = a >= b; break;
+						case 4: pass = a < b; break;
+						case 5: pass = a != b; break;
+						case 6: pass = a <= b; break;
+					}
+					if (!pass)
+						pc = jumps.target[pc];
+					continue;
+				}
+				case OpElse:
+					pc = jumps.target[pc];
+					continue;
+				case OpEndIf:
+					continue;
+			}
+			write(instruction, compute(instruction));
+		}
+		return m_output;
+	}
+
+private:
+	Vec4 registerValue(uint32_t type, uint32_t index, int offset) const
+	{
+		switch (type)
+		{
+			case RegTemp: return m_temps.at(index);
+			case RegInput: return m_input.registers.at(index);
+			case RegConst:
+			{
+				const int at = static_cast<int>(index) + offset;
+				return at < 0 || at >= static_cast<int>(constantRegisters) ? Vec4{} : m_constants[static_cast<size_t>(at)];
+			}
+			case 3:
+				if (m_shader.pixel)
+					return m_input.texcoords.at(index);
+				return {float(m_address[0]), float(m_address[1]), float(m_address[2]), float(m_address[3])};
+		}
+		throw std::runtime_error("unsupported register read");
+	}
+
+	Vec4 read(const Source &source) const
+	{
+		const int offset = source.relative ? m_address[source.relativeComponent] : 0;
+		const Vec4 value = registerValue(source.type, source.index, offset);
+		Vec4 result;
+		for (unsigned i = 0; i < 4; ++i)
+			result[i] = value[source.swizzle[i]];
+		for (auto &component : result)
+		{
+			if (source.modifier == 11 || source.modifier == 12)
+				component = std::fabs(component);
+			if (source.modifier == 1 || source.modifier == 12)
+				component = -component;
+		}
+		return result;
+	}
+
+	Vec4 compute(const Instruction &instruction) const
+	{
+		const auto src = [&](size_t i) { return read(instruction.sources.at(i)); };
+		Vec4 r{};
+		switch (instruction.opcode)
+		{
+			case OpMov: case OpMova: return src(0);
+			case OpAdd: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = a[i] + b[i]; return r; }
+			case OpSub: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = a[i] - b[i]; return r; }
+			case OpMul: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = multiply(a[i], b[i]); return r; }
+			case OpMad:
+			{
+				const auto a = src(0), b = src(1), c = src(2);
+				for (unsigned i = 0; i < 4; ++i)
+					r[i] = multiply(a[i], b[i]) + c[i];
+				return r;
+			}
+			case OpLrp:
+			{
+				const auto a = src(0), b = src(1), c = src(2);
+				for (unsigned i = 0; i < 4; ++i)
+					r[i] = c[i] + multiply(a[i], b[i] - c[i]);
+				return r;
+			}
+			case OpRcp: return splat(reciprocal(src(0)[0]));
+			case OpRsq: return splat(reciprocalRoot(src(0)[0]));
+			case OpExp: return splat(std::exp2(src(0)[0]));
+			case OpLog: return splat(std::log2(std::fabs(src(0)[0])));
+			case OpPow: return splat(std::exp2(src(1)[0] * std::log2(std::fabs(src(0)[0]))));
+			case OpDp3: { const auto a = src(0), b = src(1); return splat(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]); }
+			case OpDp4: { const auto a = src(0), b = src(1); return splat(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); }
+			case OpMin: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = std::min(a[i], b[i]); return r; }
+			case OpMax: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = std::max(a[i], b[i]); return r; }
+			case OpSlt: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = a[i] < b[i] ? 1.0f : 0.0f; return r; }
+			case OpSge: { const auto a = src(0), b = src(1); for (unsigned i = 0; i < 4; ++i) r[i] = a[i] >= b[i] ? 1.0f : 0.0f; return r; }
+			case OpFrc: { const auto a = src(0); for (unsigned i = 0; i < 4; ++i) r[i] = a[i] - std::floor(a[i]); return r; }
+			case OpAbs: { const auto a = src(0); for (unsigned i = 0; i < 4; ++i) r[i] = std::fabs(a[i]); return r; }
+			case OpCmp:
+			{
+				const auto a = src(0), b = src(1), c = src(2);
+				for (unsigned i = 0; i < 4; ++i)
+					r[i] = a[i] >= 0.0f ? b[i] : c[i];
+				return r;
+			}
+			case OpLit:
+			{
+				const auto s = src(0);
+				r = {1.0f, 0.0f, 0.0f, 1.0f};
+				const float p = std::clamp(s[3], -127.9961f, 127.9961f);
+				if (s[0] > 0.0f)
+				{
+					r[1] = s[0];
+					if (s[1] > 0.0f)
+						r[2] = std::exp2(p * std::log2(s[1]));
+				}
+				return r;
+			}
+			case OpDst: { const auto a = src(0), b = src(1); return {1.0f, a[1] * b[1], a[2], b[3]}; }
+			case OpNrm:
+			{
+				const auto a = src(0);
+				const float d = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+				if (d == 0.0f)
+					return {};
+				const float f = 1.0f / std::sqrt(d);
+				for (unsigned i = 0; i < 4; ++i)
+					r[i] = a[i] * f;
+				return r;
+			}
+			case OpSinCos: { const float a = src(0)[0]; return {std::cos(a), std::sin(a), 0.0f, 0.0f}; }
+			case OpTex:
+			{
+				const auto coordinate = src(0);
+				return m_sample(instruction.sources.at(1).index, coordinate[0], coordinate[1]);
+			}
+		}
+		throw std::runtime_error(std::string("interpreter lacks opcode ") + opcodeName(instruction.opcode));
+	}
+
+	void write(const Instruction &instruction, Vec4 value)
+	{
+		const auto &destination = instruction.destination;
+		if (destination.saturate)
+			for (auto &component : value)
+				component = std::clamp(component, 0.0f, 1.0f);
+		Vec4 *target = nullptr;
+		switch (destination.type)
+		{
+			case RegTemp: target = &m_temps.at(destination.index); break;
+			case RegRasterOut:
+				if (destination.index == 0)
+					target = &m_output.position;
+				else
+					target = &m_fog;
+				break;
+			case RegAttrOut: target = &m_output.colors.at(destination.index); break;
+			case RegTexcoordOut: target = &m_output.texcoords.at(destination.index); break;
+			case RegColorOut: target = &m_output.color; break;
+			case 3:
+				if (!m_shader.pixel)
+				{
+					for (unsigned i = 0; i < 4; ++i)
+						if (destination.mask & (1u << i))
+							m_address[i] = static_cast<int>(std::floor(value[i] + 0.5f));
+					return;
+				}
+				break;
+		}
+		if (!target)
+			throw std::runtime_error("unsupported destination");
+		for (unsigned i = 0; i < 4; ++i)
+			if (destination.mask & (1u << i))
+				(*target)[i] = value[i];
+	}
+
+	const Shader &m_shader;
+	const StageInput &m_input;
+	const SampleFunction &m_sample;
+	std::array<Vec4, constantRegisters> m_constants{};
+	std::array<int, 16> m_booleans{};
+	std::array<int, 16> m_integers{};
+	std::array<Vec4, 12> m_temps{};
+	std::array<int, 4> m_address{};
+	Vec4 m_fog{};
+	StageOutput m_output;
+};
+
+float wrapCoordinate(float coordinate, uint32_t mode)
+{
+	if (mode == 3)
+		return std::clamp(coordinate, 0.0f, 1.0f);
+	return coordinate - std::floor(coordinate);
+}
+
+}
+
+StageOutput execute(const Shader &shader, const StageInput &input, const ConstantBlock &constants,
+	const SampleFunction &sample)
+{
+	return Machine(shader, input, constants, sample).run();
+}
+
+StageInput vertexInput(const Shader &vs, const CapturedVertex &vertex)
+{
+	StageInput input;
+	for (const auto &instruction : vs.code)
+	{
+		if (instruction.opcode != OpDcl || instruction.destination.type != RegInput)
+			continue;
+		Vec4 value{0.0f, 0.0f, 0.0f, 1.0f};
+		switch (attributeLocation(instruction.usage, instruction.usageIndex))
+		{
+			case 0: value = {vertex.position[0], vertex.position[1], vertex.position[2], 1.0f}; break;
+			case 1: value = {vertex.normal[0], vertex.normal[1], vertex.normal[2], 1.0f}; break;
+			case 2: value = {vertex.uv[0], vertex.uv[1], 0.0f, 1.0f}; break;
+			case 3: value = {vertex.uv1[0], vertex.uv1[1], 0.0f, 1.0f}; break;
+			case 4:
+				value = {float((vertex.color >> 16) & 255u) / 255.0f, float((vertex.color >> 8) & 255u) / 255.0f,
+					float(vertex.color & 255u) / 255.0f, float((vertex.color >> 24) & 255u) / 255.0f};
+				break;
+			default: throw std::runtime_error("vertex input not in the capture");
+		}
+		input.registers.at(instruction.destination.index) = value;
+	}
+	return input;
+}
+
+Vec4 sampleImage(const CapturedSampler &sampler, float u, float v)
+{
+	uint32_t addressU = 1, addressV = 1;
+	for (const auto &[state, value] : sampler.states)
+	{
+		if (state == 1)
+			addressU = value;
+		else if (state == 2)
+			addressV = value;
+	}
+	const auto &image = sampler.image;
+	const float x = wrapCoordinate(u, addressU) * float(image.width) - 0.5f;
+	const float y = wrapCoordinate(v, addressV) * float(image.height) - 0.5f;
+	const float fx = std::floor(x), fy = std::floor(y);
+	const float ax = x - fx, ay = y - fy;
+	const auto texel = [&](int tx, int ty, unsigned channel) {
+		const auto wrap = [](int t, int size, uint32_t mode) {
+			if (mode == 3)
+				return std::clamp(t, 0, size - 1);
+			return ((t % size) + size) % size;
+		};
+		const int px = wrap(tx, static_cast<int>(image.width), addressU);
+		const int py = wrap(ty, static_cast<int>(image.height), addressV);
+		return float(image.rgba[(static_cast<size_t>(py) * image.width + static_cast<size_t>(px)) * 4 + channel]) / 255.0f;
+	};
+	Vec4 result;
+	for (unsigned channel = 0; channel < 4; ++channel)
+	{
+		const int ix = static_cast<int>(fx), iy = static_cast<int>(fy);
+		const float top = texel(ix, iy, channel) * (1.0f - ax) + texel(ix + 1, iy, channel) * ax;
+		const float bottom = texel(ix, iy + 1, channel) * (1.0f - ax) + texel(ix + 1, iy + 1, channel) * ax;
+		result[channel] = top * (1.0f - ay) + bottom * ay;
+	}
+	return result;
+}
+
+Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps, const ConstantBlock &vsConstants,
+	const ConstantBlock &psConstants, uint32_t width, uint32_t height)
+{
+	const SampleFunction noSampler = [](uint32_t, float, float) -> Vec4 { throw std::runtime_error("vertex texture fetch"); };
+	std::vector<StageOutput> vertices;
+	vertices.reserve(capture.vertices.size());
+	for (const auto &vertex : capture.vertices)
+	{
+		auto output = execute(vs, vertexInput(vs, vertex), vsConstants, noSampler);
+		auto &p = output.position;
+		p[0] = p[0] * vsConstants.viewport[0] + vsConstants.viewport[2] * p[3];
+		p[1] = p[1] * vsConstants.viewport[1] + vsConstants.viewport[3] * p[3];
+		for (auto &color : output.colors)
+			for (auto &component : color)
+				component = std::clamp(component, 0.0f, 1.0f);
+		vertices.push_back(output);
+	}
+	Frame frame;
+	frame.width = width;
+	frame.height = height;
+	frame.rgba.assign(static_cast<size_t>(width) * height * 4, 0.0f);
+	frame.reliable.assign(static_cast<size_t>(width) * height, 0);
+	std::vector<float> depth(static_cast<size_t>(width) * height, std::numeric_limits<float>::infinity());
+	std::vector<float> nearW(depth.size(), std::numeric_limits<float>::infinity());
+	std::vector<float> secondW(nearW);
+	std::vector<int> owner(depth.size(), -1);
+	std::vector<std::array<float, 3>> weights(depth.size());
+	std::vector<float> edgeDistance(depth.size(), 0.0f);
+	const SampleFunction sample = [&](uint32_t slot, float u, float v) -> Vec4 {
+		for (const auto &sampler : capture.samplers)
+			if (sampler.slot == slot)
+				return sampleImage(sampler, u, v);
+		return {1.0f, 1.0f, 1.0f, 1.0f};
+	};
+	for (size_t t = 0; t + 2 < capture.indices.size(); t += 3)
+	{
+		std::array<std::array<float, 4>, 3> screen;
+		bool clipped = false;
+		for (unsigned k = 0; k < 3; ++k)
+		{
+			const auto &p = vertices[capture.indices[t + k]].position;
+			if (p[3] <= 0.0f)
+				clipped = true;
+			const float w = p[3];
+			screen[k] = {(p[0] / w * 0.5f + 0.5f) * float(width), (0.5f - p[1] / w * 0.5f) * float(height), p[2] / w, 1.0f / w};
+		}
+		if (clipped)
+			continue;
+		const float area = (screen[1][0] - screen[0][0]) * (screen[2][1] - screen[0][1]) -
+			(screen[2][0] - screen[0][0]) * (screen[1][1] - screen[0][1]);
+		if (area == 0.0f)
+			continue;
+		const int minX = std::max(0, static_cast<int>(std::floor(std::min({screen[0][0], screen[1][0], screen[2][0]}))));
+		const int maxX = std::min(static_cast<int>(width) - 1, static_cast<int>(std::ceil(std::max({screen[0][0], screen[1][0], screen[2][0]}))));
+		const int minY = std::max(0, static_cast<int>(std::floor(std::min({screen[0][1], screen[1][1], screen[2][1]}))));
+		const int maxY = std::min(static_cast<int>(height) - 1, static_cast<int>(std::ceil(std::max({screen[0][1], screen[1][1], screen[2][1]}))));
+		for (int y = minY; y <= maxY; ++y)
+			for (int x = minX; x <= maxX; ++x)
+			{
+				const float px = float(x) + 0.5f, py = float(y) + 0.5f;
+				std::array<float, 3> b;
+				float closest = std::numeric_limits<float>::infinity();
+				for (unsigned k = 0; k < 3; ++k)
+				{
+					const auto &p0 = screen[(k + 1) % 3];
+					const auto &p1 = screen[(k + 2) % 3];
+					const float edge = (p1[0] - p0[0]) * (py - p0[1]) - (p1[1] - p0[1]) * (px - p0[0]);
+					b[k] = edge / area;
+					const float length = std::hypot(p1[0] - p0[0], p1[1] - p0[1]);
+					closest = std::min(closest, length > 0.0f ? std::fabs(edge) / length : 0.0f);
+				}
+				if (b[0] < 0.0f || b[1] < 0.0f || b[2] < 0.0f)
+					continue;
+				const float z = b[0] * screen[0][2] + b[1] * screen[1][2] + b[2] * screen[2][2];
+				if (z < 0.0f || z > 1.0f)
+					continue;
+				const size_t at = static_cast<size_t>(y) * width + static_cast<size_t>(x);
+				const float w = 1.0f / (b[0] * screen[0][3] + b[1] * screen[1][3] + b[2] * screen[2][3]);
+				if (z < depth[at])
+				{
+					secondW[at] = nearW[at];
+					nearW[at] = w;
+					depth[at] = z;
+					owner[at] = static_cast<int>(t);
+					weights[at] = b;
+					edgeDistance[at] = closest;
+				}
+				else
+					secondW[at] = std::min(secondW[at], w);
+			}
+	}
+	for (size_t at = 0; at < depth.size(); ++at)
+	{
+		if (owner[at] < 0)
+			continue;
+		const size_t t = static_cast<size_t>(owner[at]);
+		const auto &b = weights[at];
+		std::array<float, 3> perspective;
+		float sum = 0.0f;
+		for (unsigned k = 0; k < 3; ++k)
+		{
+			perspective[k] = b[k] / vertices[capture.indices[t + k]].position[3];
+			sum += perspective[k];
+		}
+		for (auto &value : perspective)
+			value /= sum;
+		StageInput input;
+		for (unsigned k = 0; k < 3; ++k)
+		{
+			const auto &vertex = vertices[capture.indices[t + k]];
+			for (unsigned i = 0; i < 4; ++i)
+			{
+				for (unsigned c = 0; c < 8; ++c)
+					input.texcoords[c][i] += perspective[k] * vertex.texcoords[c][i];
+				for (unsigned c = 0; c < 2; ++c)
+					input.registers[c][i] += perspective[k] * vertex.colors[c][i];
+			}
+		}
+		const auto output = execute(ps, input, psConstants, sample);
+		const bool kept = !psConstants.alpha[0] || output.color[3] >= psConstants.alpha[1];
+		if (!kept)
+			continue;
+		std::copy(output.color.begin(), output.color.end(), frame.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
+		frame.reliable[at] = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
+			std::fabs(output.color[3] - psConstants.alpha[1]) > 0.02f ? 1 : 2;
+	}
+	return frame;
+}
+
+}
