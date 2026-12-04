@@ -2171,12 +2171,11 @@ Type scanType(const char* tokenString)
 	if constexpr (std::is_floating_point_v<Type>)
 	{
 #if defined(__APPLE__)
-		const std::string tokenStr(token.data() + tokenOffset, token.size() - tokenOffset);
 		char *end = nullptr;
 		errno = 0;
-		const double result = std::strtod(tokenStr.c_str(), &end);
+		const double result = std::strtod(tokenString, &end);
 
-		if (end == tokenStr.c_str())
+		if (end == tokenString)
 		{
 			throw INI_INVALID_DATA;
 		}
