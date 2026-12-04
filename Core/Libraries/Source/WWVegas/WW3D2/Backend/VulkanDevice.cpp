@@ -1,6 +1,7 @@
 #include "RenderDevice.h"
 #include "RenderMemoryPools.h"
 #include "RenderTransientChunks.h"
+#include "VulkanShaders.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -37,6 +38,8 @@ constexpr std::size_t LooseArenasInFlight = 2;
 constexpr std::uint32_t PresentRampEntries = 256;
 constexpr std::uint32_t PresentSetsPerFrame = 64;
 constexpr std::uint32_t TimestampQueries = 2;
+constexpr std::uint32_t DrawSetsPerPool = 1024;
+constexpr std::uint32_t EmptyUniformBytes = 16384;
 
 std::uint32_t Align(std::uint32_t value, std::uint32_t alignment)
 {
@@ -278,6 +281,8 @@ struct FrameSlot
 	VkCommandBuffer main = VK_NULL_HANDLE;
 	VkQueryPool timestamps = VK_NULL_HANDLE;
 	VkDescriptorPool descriptors = VK_NULL_HANDLE;
+	std::vector<VkDescriptorPool> drawPools;
+	std::size_t drawPool = 0;
 	VkSemaphore acquired = VK_NULL_HANDLE;
 	std::uint64_t value = 0;
 	bool timed = false;
@@ -355,6 +360,7 @@ public:
 			Format_Has(VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
 		Capability.float32Blendable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) &&
 			Format_Has(VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT);
+		ClipDistances = Vk.features.shaderClipDistance == VK_TRUE && Limits.maxClipDistances >= 6;
 		Capability.maxTextureSize = Limits.maxImageDimension2D;
 		Capability.maxAnisotropy =
 			Vk.features.samplerAnisotropy == VK_TRUE ? std::max<std::uint32_t>(1, std::uint32_t(Limits.maxSamplerAnisotropy)) : 1;
@@ -392,6 +398,15 @@ public:
 		for (auto &texture : Textures)
 			Destroy_Texture(texture.second);
 		Destroy_Texture(RampTexture);
+		for (TextureEntry &empty : EmptyTextures)
+			Destroy_Texture(empty);
+		Destroy_Buffer(MissingAttributes);
+		Destroy_Buffer(EmptyUniforms);
+		for (auto &pipeline : Pipelines)
+			vkDestroyPipeline(Vk.device, pipeline.second.pipeline, nullptr);
+		Shaders.destroy(Vk.device);
+		vkDestroyPipelineLayout(Vk.device, DrawLayout, nullptr);
+		vkDestroyDescriptorSetLayout(Vk.device, DrawSetLayout, nullptr);
 		Destroy_Swapchain();
 		for (auto &sampler : Samplers)
 			vkDestroySampler(Vk.device, sampler.second.state, nullptr);
@@ -408,6 +423,8 @@ public:
 			vkDestroyCommandPool(Vk.device, slot.pool, nullptr);
 			vkDestroyQueryPool(Vk.device, slot.timestamps, nullptr);
 			vkDestroyDescriptorPool(Vk.device, slot.descriptors, nullptr);
+			for (VkDescriptorPool pool : slot.drawPools)
+				vkDestroyDescriptorPool(Vk.device, pool, nullptr);
 			vkDestroySemaphore(Vk.device, slot.acquired, nullptr);
 		}
 		vkDestroyCommandPool(Vk.device, LoosePool, nullptr);
@@ -438,6 +455,8 @@ public:
 		for (FrameSlot &slot : Slots)
 			if (!Create_Slot(slot, error))
 				return false;
+		if (!Create_Draw_Objects(error))
+			return false;
 		if (Window != nullptr)
 		{
 			int width = 0;
@@ -599,14 +618,12 @@ public:
 		return id;
 	}
 
-	ShaderId Create_Shader(const ShaderDesc &, std::string *error) override
+	ShaderId Create_Shader(const ShaderDesc &desc, std::string *error) override
 	{
-		if (error)
-			*error = "the Vulkan backend takes shaders once chunk 3 lands";
-		return {};
+		return Shaders.create(Vk.device, desc, ClipDistances, error);
 	}
 
-	void Release_Shader(ShaderId) override {}
+	void Release_Shader(ShaderId shader) override { Shaders.release(Vk.device, shader); }
 
 	VertexLayoutId Create_Vertex_Layout(const VertexLayoutDesc &desc) override
 	{
@@ -631,9 +648,39 @@ public:
 				*error = "point lists and triangle fans are not drawn by the Vulkan backend";
 			return {};
 		}
-		if (error)
-			*error = "the Vulkan backend creates pipelines once chunk 3 lands";
-		return {};
+		const VulkanShaders::Shader *vertex = Shaders.find(desc.vertexShader);
+		const VulkanShaders::Shader *pixel = desc.pixelShader ? Shaders.find(desc.pixelShader) : nullptr;
+		const auto layout = Layouts.find(desc.vertexLayout.value);
+		if (vertex == nullptr || (desc.pixelShader && pixel == nullptr) || (desc.vertexLayout && layout == Layouts.end()))
+		{
+			if (error)
+				*error = "pipeline names a shader or vertex layout that does not exist";
+			return {};
+		}
+		if (!Validate_Pipeline_Attachments(desc.targets, error))
+			return {};
+		VulkanShaders::Targets targets;
+		for (std::uint32_t i = 0; i < desc.targets.colorCount && i < MaxColorTargets; ++i)
+			targets.color[i] = Vulkan_Format(desc.targets.color[i]);
+		targets.depth = Vulkan_Format(desc.targets.depth);
+		targets.stencil = Format_Info(desc.targets.depth).stencil ? targets.depth : VK_FORMAT_UNDEFINED;
+		VulkanShaders::PipelineFeatures features;
+		features.depthClamp = Vk.features.depthClamp == VK_TRUE;
+		features.fillModeNonSolid = Vk.features.fillModeNonSolid == VK_TRUE;
+		PipelineEntry entry;
+		entry.pipeline = VulkanShaders::Make_Pipeline(Vk.device, DrawLayout, desc, *vertex, pixel,
+			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, features, error);
+		if (entry.pipeline == VK_NULL_HANDLE)
+			return {};
+		Name(VK_OBJECT_TYPE_PIPELINE, std::uint64_t(entry.pipeline), desc.label);
+		entry.bindings = vertex->bindings;
+		if (pixel)
+			for (std::uint32_t i = 0; i < VulkanShaders::BindingCount; ++i)
+				if (pixel->bindings[i] != VulkanShaders::BindingKind::Unused)
+					entry.bindings[i] = pixel->bindings[i];
+		const PipelineId id{NextId++};
+		Pipelines[id.value] = entry;
+		return id;
 	}
 
 	std::uint32_t Pipeline_Cache_Size() const override { return static_cast<std::uint32_t>(Pipelines.size()); }
@@ -656,6 +703,9 @@ public:
 		}
 		vkResetCommandPool(Vk.device, slot.pool, 0);
 		vkResetDescriptorPool(Vk.device, slot.descriptors, 0);
+		for (VkDescriptorPool pool : slot.drawPools)
+			vkResetDescriptorPool(Vk.device, pool, 0);
+		slot.drawPool = 0;
 		InFrame = true;
 		FrameStart = std::chrono::steady_clock::now();
 		FirstPassSeen = false;
@@ -906,6 +956,7 @@ public:
 		Rendering = true;
 		RenderingLabel = Begin_Label(desc.label);
 		CurrentPipeline = {};
+		Begin_Draw_State();
 		++Stats.passes;
 	}
 
@@ -915,8 +966,11 @@ public:
 	{
 		if (!Rendering || pipeline.value == CurrentPipeline.value)
 			return;
-		if (Pipelines.find(pipeline.value) == Pipelines.end())
+		const auto found = Pipelines.find(pipeline.value);
+		if (found == Pipelines.end())
 			return;
+		vkCmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, found->second.pipeline);
+		DrawSetDirty = true;
 		CurrentPipeline = pipeline;
 		++Stats.pipelineChanges;
 	}
@@ -980,8 +1034,10 @@ public:
 
 	void Set_Uniforms(ShaderStage stage, const UniformBinding &binding) override
 	{
-		if (Rendering)
-			BoundUniforms[stage == ShaderStage::Vertex ? 0 : 1] = binding;
+		if (!Rendering)
+			return;
+		BoundUniforms[stage == ShaderStage::Vertex ? 0 : 1] = binding;
+		DrawSetDirty = true;
 	}
 
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
@@ -1000,13 +1056,14 @@ public:
 				return false;
 			}
 			slots[firstSlot + i] = bindings[i];
+			DrawSetDirty = true;
 		}
 		return true;
 	}
 
 	void Draw(const DrawArguments &arguments) override
 	{
-		if (!Rendering || Pipelines.find(CurrentPipeline.value) == Pipelines.end() || arguments.vertexCount == 0)
+		if (arguments.vertexCount == 0 || !Prepare_Draw())
 			return;
 		vkCmdDraw(Commands, arguments.vertexCount, arguments.instanceCount, arguments.firstVertex, arguments.firstInstance);
 		++Stats.draws;
@@ -1015,8 +1072,7 @@ public:
 	void Draw_Indexed(const DrawIndexedArguments &arguments) override
 	{
 		const auto indices = Buffers.find(IndexBuffer.value);
-		if (!Rendering || Pipelines.find(CurrentPipeline.value) == Pipelines.end() || indices == Buffers.end() ||
-			arguments.indexCount == 0)
+		if (indices == Buffers.end() || arguments.indexCount == 0 || !Prepare_Draw())
 			return;
 		vkCmdBindIndexBuffer(Commands, indices->second.buffer, IndexOffset,
 			Indices == IndexFormat::UInt32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
@@ -1277,7 +1333,198 @@ private:
 	struct PipelineEntry
 	{
 		VkPipeline pipeline = VK_NULL_HANDLE;
+		VulkanShaders::BindingKinds bindings{};
 	};
+
+	bool Make_Internal_Buffer(BufferEntry &entry, const void *data, std::uint32_t bytes)
+	{
+		if (!Make_Buffer(bytes,
+				VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, entry))
+			return false;
+		const StagedBytes staged = Stage(data, bytes);
+		if (!staged)
+			return false;
+		VkCommandBuffer commands = Upload_Commands();
+		const VkBufferCopy copy{staged.offset, 0, bytes};
+		vkCmdCopyBuffer(commands, staged.buffer, entry.buffer, 1, &copy);
+		Finish_Upload_Commands();
+		return true;
+	}
+
+	bool Create_Draw_Objects(std::string *error)
+	{
+		DrawSetLayout = VulkanShaders::Make_Set_Layout(Vk.device);
+		if (DrawSetLayout == VK_NULL_HANDLE)
+		{
+			if (error)
+				*error = "the draw descriptor set layout could not be created";
+			return false;
+		}
+		VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+		layout.setLayoutCount = 1;
+		layout.pSetLayouts = &DrawSetLayout;
+		if (!Check(vkCreatePipelineLayout(Vk.device, &layout, nullptr, &DrawLayout), "draw pipeline layout", error))
+			return false;
+		const std::vector<std::uint8_t> zeros(EmptyUniformBytes, 0);
+		if (!Make_Internal_Buffer(MissingAttributes, VulkanShaders::MissingAttribute, sizeof(VulkanShaders::MissingAttribute)) ||
+			!Make_Internal_Buffer(EmptyUniforms, zeros.data(), EmptyUniformBytes))
+		{
+			if (error)
+				*error = "the draw fallback buffers could not be created";
+			return false;
+		}
+		const std::array<TextureKind, 3> kinds{TextureKind::Texture2D, TextureKind::Cube, TextureKind::Volume};
+		for (std::size_t i = 0; i < kinds.size(); ++i)
+		{
+			TextureDesc desc;
+			desc.kind = kinds[i];
+			desc.format = PixelFormat::BGRA8;
+			const TextureId id = Create_Texture(desc);
+			const auto found = Textures.find(id.value);
+			if (!id || found == Textures.end())
+			{
+				if (error)
+					*error = "the empty fallback textures could not be created";
+				return false;
+			}
+			const std::uint32_t texel = 0;
+			TextureRegion region;
+			region.width = 1;
+			region.height = 1;
+			region.depth = 1;
+			for (region.slice = 0; region.slice < (kinds[i] == TextureKind::Cube ? 6u : 1u); ++region.slice)
+				Upload_Texture(id, region, &texel, sizeof(texel), 0);
+			OwnedBytes -= found->second.memory.size;
+			EmptyTextures[i] = std::move(found->second);
+			Textures.erase(found);
+		}
+		return true;
+	}
+
+	VkDescriptorSet Allocate_Draw_Set()
+	{
+		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
+		for (;;)
+		{
+			const bool fresh = slot.drawPool == slot.drawPools.size();
+			if (fresh)
+			{
+				const std::array<VkDescriptorPoolSize, 2> sizes{
+					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, DrawSetsPerPool * 2},
+					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+						DrawSetsPerPool * (VulkanShaders::BindingCount - VulkanShaders::PixelTextureBinding)}};
+				VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+				info.maxSets = DrawSetsPerPool;
+				info.poolSizeCount = std::uint32_t(sizes.size());
+				info.pPoolSizes = sizes.data();
+				VkDescriptorPool pool = VK_NULL_HANDLE;
+				if (vkCreateDescriptorPool(Vk.device, &info, nullptr, &pool) != VK_SUCCESS)
+					return VK_NULL_HANDLE;
+				slot.drawPools.push_back(pool);
+			}
+			VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+			allocate.descriptorPool = slot.drawPools[slot.drawPool];
+			allocate.descriptorSetCount = 1;
+			allocate.pSetLayouts = &DrawSetLayout;
+			VkDescriptorSet set = VK_NULL_HANDLE;
+			if (vkAllocateDescriptorSets(Vk.device, &allocate, &set) == VK_SUCCESS)
+				return set;
+			if (fresh)
+				return VK_NULL_HANDLE;
+			++slot.drawPool;
+		}
+	}
+
+	VkDescriptorBufferInfo Uniform_Info(const UniformBinding &binding) const
+	{
+		const auto found = Buffers.find(binding.buffer.value);
+		if (found == Buffers.end() || binding.offset >= found->second.size)
+			return {EmptyUniforms.buffer, 0, EmptyUniformBytes};
+		const VkDeviceSize available = found->second.size - binding.offset;
+		const VkDeviceSize range = std::min<VkDeviceSize>(
+			{binding.bytes != 0 ? VkDeviceSize(binding.bytes) : available, available, VkDeviceSize(Limits.maxUniformBufferRange)});
+		return {found->second.buffer, binding.offset, range};
+	}
+
+	VkDescriptorImageInfo Texture_Info(std::uint32_t binding, VulkanShaders::BindingKind kind)
+	{
+		const bool vertexSlot = binding >= VulkanShaders::VertexTextureBinding;
+		const std::uint32_t slot =
+			binding - (vertexSlot ? VulkanShaders::VertexTextureBinding : VulkanShaders::PixelTextureBinding);
+		TextureBinding bound;
+		if (vertexSlot ? slot < MaxVertexTextures : slot < MaxPixelTextures)
+			bound = vertexSlot ? BoundVertexTextures[slot] : BoundPixelTextures[slot];
+		const std::size_t emptyIndex = std::size_t(kind) - std::size_t(VulkanShaders::BindingKind::Texture2D);
+		const TextureEntry *texture = bound.texture ? Find_Texture(bound.texture) : nullptr;
+		const bool matches = texture != nullptr && texture->sampled != VK_NULL_HANDLE &&
+			std::size_t(texture->desc.kind) == emptyIndex;
+		const auto sampler = Samplers.find(bound.sampler.value);
+		return {sampler == Samplers.end() ? PresentNearest : sampler->second.state,
+			matches ? texture->sampled : EmptyTextures[emptyIndex].sampled, VK_IMAGE_LAYOUT_GENERAL};
+	}
+
+	bool Prepare_Draw()
+	{
+		const auto found = Pipelines.find(CurrentPipeline.value);
+		if (!Rendering || found == Pipelines.end())
+			return false;
+		if (!DrawSetDirty)
+			return true;
+		VkDescriptorSet set = Allocate_Draw_Set();
+		if (set == VK_NULL_HANDLE)
+			return false;
+		std::array<VkDescriptorBufferInfo, 2> buffers{};
+		std::array<VkDescriptorImageInfo, VulkanShaders::BindingCount> images{};
+		std::array<VkWriteDescriptorSet, VulkanShaders::BindingCount> writes{};
+		std::uint32_t count = 0;
+		for (std::uint32_t binding = 0; binding < VulkanShaders::BindingCount; ++binding)
+		{
+			const VulkanShaders::BindingKind kind = found->second.bindings[binding];
+			if (kind == VulkanShaders::BindingKind::Unused)
+				continue;
+			VkWriteDescriptorSet &write = writes[count++];
+			write = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+			write.dstSet = set;
+			write.dstBinding = binding;
+			write.descriptorCount = 1;
+			if (kind == VulkanShaders::BindingKind::Uniforms)
+			{
+				const std::size_t stage = binding == VulkanShaders::VertexUniformBinding ? 0 : 1;
+				buffers[stage] = Uniform_Info(BoundUniforms[stage]);
+				write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+				write.pBufferInfo = &buffers[stage];
+			}
+			else
+			{
+				images[binding] = Texture_Info(binding, kind);
+				write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+				write.pImageInfo = &images[binding];
+			}
+		}
+		vkUpdateDescriptorSets(Vk.device, count, writes.data(), 0, nullptr);
+		vkCmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, DrawLayout, 0, 1, &set, 0, nullptr);
+		DrawSetDirty = false;
+		return true;
+	}
+
+	void Begin_Draw_State()
+	{
+		const VkDeviceSize zero = 0;
+		vkCmdBindVertexBuffers(Commands, VulkanShaders::MissingAttributeBinding, 1, &MissingAttributes.buffer, &zero);
+		const VkViewport viewport{0.0f, float(TargetHeight), float(TargetWidth), -float(TargetHeight), 0.0f, 1.0f};
+		vkCmdSetViewport(Commands, 0, 1, &viewport);
+		const VkRect2D scissor{{0, 0}, {TargetWidth, TargetHeight}};
+		vkCmdSetScissor(Commands, 0, 1, &scissor);
+		vkCmdSetDepthBias(Commands, 0.0f, 0.0f, 0.0f);
+		vkCmdSetStencilReference(Commands, VK_STENCIL_FACE_FRONT_AND_BACK, 0);
+		const float blendConstant[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		vkCmdSetBlendConstants(Commands, blendConstant);
+		BoundUniforms = {};
+		BoundVertexTextures = {};
+		BoundPixelTextures = {};
+		DrawSetDirty = true;
+	}
 
 	bool Check(VkResult result, const char *what, std::string *error)
 	{
@@ -2296,6 +2543,14 @@ private:
 	BufferId IndexBuffer;
 	std::uint32_t IndexOffset = 0;
 	IndexFormat Indices = IndexFormat::UInt16;
+	VulkanShaders::ShaderSet Shaders;
+	VkDescriptorSetLayout DrawSetLayout = VK_NULL_HANDLE;
+	VkPipelineLayout DrawLayout = VK_NULL_HANDLE;
+	BufferEntry MissingAttributes;
+	BufferEntry EmptyUniforms;
+	std::array<TextureEntry, 3> EmptyTextures;
+	bool ClipDistances = false;
+	bool DrawSetDirty = true;
 	std::array<UniformBinding, 2> BoundUniforms{};
 	std::array<TextureBinding, MaxVertexTextures> BoundVertexTextures{};
 	std::array<TextureBinding, MaxPixelTextures> BoundPixelTextures{};
@@ -2452,6 +2707,7 @@ bool Create_Logical_Device(Context &context, bool windowed, std::string *error)
 	features.features.depthBiasClamp = supported.features.depthBiasClamp;
 	features.features.depthClamp = supported.features.depthClamp;
 	features.features.fillModeNonSolid = supported.features.fillModeNonSolid;
+	features.features.shaderClipDistance = supported.features.shaderClipDistance;
 	context.features = features.features;
 	const float priority = 1.0f;
 	VkDeviceQueueCreateInfo queue{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
