@@ -31,6 +31,8 @@
 
 #include "GameLogic/TerrainLogic.h"
 
+class WorldHeightMap;
+
 //-------------------------------------------------------------------------------------------------
 /** W3D specific implementation details for logical terrain ... we have this
   * because the logic and visual terrain are closely tied together in that
@@ -74,7 +76,8 @@ protected:
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
 
-	void copyHeightFieldFromVisual(Bool whole);
+	void copyHeightFieldFromVisual();
+	void assignHeightField(const WorldHeightMap &map);
 	void addMapBridges();
 
 	Real m_mapMinZ;	///< Minimum terrain z value.

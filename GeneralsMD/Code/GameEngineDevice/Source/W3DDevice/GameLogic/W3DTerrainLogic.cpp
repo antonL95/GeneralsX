@@ -156,7 +156,7 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 
 	// allocate new height map data to read from file
 	// this will be a dummy object only containing logical map data
-	terrainHeightMap = NEW WorldHeightMap(pStrm, true);
+	terrainHeightMap = NEW WorldHeightMap(pStrm, true, false, !query);
 
 	if (terrainHeightMap)
 	{
@@ -197,8 +197,6 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 		}
 		m_mapMinZ = terrainHeightMap->toWorldHeight(minHt);
 		m_mapMaxZ = terrainHeightMap->toWorldHeight(maxHt);
-		//release temporary object used for loading height values
-		REF_PTR_RELEASE(terrainHeightMap);
 	}
 	else
 		return FALSE;	//could not create heightmap object.  File not found?
@@ -206,10 +204,14 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 	// Note - It is very important that this get called AFTER the map is read in.  jba.
 	// enhancing functionality
 	if( TerrainLogic::loadMap( filename, query ) == false )
+	{
+		REF_PTR_RELEASE(terrainHeightMap);
 		return FALSE;
+	}
 
 	if (!query)
-		copyHeightFieldFromVisual(TRUE);
+		assignHeightField(*terrainHeightMap);
+	REF_PTR_RELEASE(terrainHeightMap);
 
 	// Map file now contains lighting & time of day info.
 	if( TheWritableGlobalData->setTimeOfDay( TheGlobalData->m_timeOfDay ) )
@@ -394,30 +396,33 @@ void W3DTerrainLogic::loadPostProcess()
 
 	// extend base class
 	TerrainLogic::loadPostProcess();
-	copyHeightFieldFromVisual(FALSE);
+	copyHeightFieldFromVisual();
 
 }
 
-void W3DTerrainLogic::copyHeightFieldFromVisual(Bool whole)
+void W3DTerrainLogic::copyHeightFieldFromVisual()
 {
 	WorldHeightMap *map = TheTerrainVisual ? TheTerrainVisual->getLogicHeightMap() : nullptr;
 	if (map == nullptr)
+		return;
+	if (m_heightField.isLoaded() && m_heightField.getXExtent() == map->getXExtent() &&
+		m_heightField.getYExtent() == map->getYExtent())
 	{
-		m_heightField.clear();
+		m_heightField.setSamples(map->getDataPtr(), map->getDataSize());
 		return;
 	}
-	const Int width = map->getXExtent();
-	const Int height = map->getYExtent();
-	const Int sampleCount = map->getDataSize();
-	if (!whole && m_heightField.isLoaded() && m_heightField.getXExtent() == width && m_heightField.getYExtent() == height)
-	{
-		m_heightField.setSamples(map->getDataPtr(), sampleCount);
-		return;
-	}
+	assignHeightField(*map);
+}
+
+void W3DTerrainLogic::assignHeightField(const WorldHeightMap &map)
+{
+	const Int width = map.getXExtent();
+	const Int height = map.getYExtent();
 	std::vector<UnsignedByte> cliffs(static_cast<std::size_t>(width) * height);
-	for (Int y = 0; y < height; ++y)
-		for (Int x = 0; x < width; ++x)
-			cliffs[static_cast<std::size_t>(y) * width + x] = map->getCliffState(x, y) ? 1 : 0;
-	m_heightField.assign(width, height, map->getBorderSizeInline(), map->getHeightScale(), map->getHeightSampleBytes(),
-		map->getDataPtr(), sampleCount, std::move(cliffs));
+	if (map.hasCliffStates())
+		for (Int y = 0; y < height; ++y)
+			for (Int x = 0; x < width; ++x)
+				cliffs[static_cast<std::size_t>(y) * width + x] = map.getCliffState(x, y) ? 1 : 0;
+	m_heightField.assign(width, height, map.getBorderSizeInline(), map.getHeightScale(), map.getHeightSampleBytes(),
+		map.getDataPtr(), map.getDataSize(), std::move(cliffs));
 }
