@@ -16,6 +16,11 @@ constexpr uint64_t hashTerrainShadowReceive = 0x26316cac92958477ull;
 constexpr uint64_t hashBloomExtract = 0xd52018d32cedbe06ull;
 constexpr uint64_t hashBloomBlur4Tap = 0x3e75919bf6a787faull;
 constexpr uint64_t hashBloomCompositeHdr = 0x6c594c6bd28a029cull;
+constexpr uint64_t hashPostCopy = 0x72ff24ebd721eea8ull;
+constexpr uint64_t hashBloomComposite = 0x9182f4f7896edfd5ull;
+constexpr uint64_t hashToneMapOnly = 0xc9fd6d7d985ed10aull;
+constexpr uint64_t hashPostFxaa = 0xca7afaa69476bb3full;
+constexpr uint64_t hashGlowBlur4Tap = 0x115f95418a522e76ull;
 constexpr uint64_t hashWaterReflection = 0x24ac028ba46d11f5ull;
 constexpr uint64_t hashMonochrome = 0x9e46fe9d441ce685ull;
 constexpr uint64_t hashWavePixel = 0xad5e44e9ec64fe58ull;
@@ -153,6 +158,61 @@ Translation bloomCompositeHdr()
 		"\tvec4 oC0 = vec4(sum * factor, t0.w);\n");
 }
 
+Translation postCopy()
+{
+	return buildPixel(1, 0, {0}, false, {0}, false,
+		"\tvec4 oC0 = texture(smp0, in_l0.xy);\n");
+}
+
+Translation bloomComposite()
+{
+	return buildPixel(1, 0, {0, 1}, false, {0, 1}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 t1 = texture(smp1, in_l1.xy);\n"
+		"\tvec3 intensity = vec3(uintBitsToFloat(0x3f266666u));\n"
+		"\tvec4 oC0 = vec4(clamp(t1.xyz * intensity + t0.xyz, 0.0, 1.0), t0.w);\n");
+}
+
+Translation toneMapOnly()
+{
+	return buildPixel(1, 0, {0}, false, {0}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec3 shoulder = vec3(uintBitsToFloat(0x3e4ccccdu));\n"
+		"\tvec3 factor = 1.0 - t0.xyz * shoulder;\n"
+		"\tvec4 oC0 = vec4(t0.xyz * factor, t0.w);\n");
+}
+
+Translation postFxaa()
+{
+	return buildPixel(1, 0, {0, 1, 2, 3}, false, {0, 1, 2, 3}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 t1 = texture(smp1, in_l1.xy);\n"
+		"\tvec4 t2 = texture(smp2, in_l2.xy);\n"
+		"\tvec4 t3 = texture(smp3, in_l3.xy);\n"
+		"\tvec3 weights = vec3(uintBitsToFloat(0x3e991687u), uintBitsToFloat(0x3f1645a2u), uintBitsToFloat(0x3de978d5u));\n"
+		"\tvec3 third = vec3(uintBitsToFloat(0x3eaaaaafu));\n"
+		"\tvec3 avg = ((t1.xyz + t2.xyz) + t3.xyz) * third;\n"
+		"\tfloat edge = dot(t1.xyz - t3.xyz, weights);\n"
+		"\tvec4 oC0 = vec4(t0.xyz + vec3(edge) * (avg - t0.xyz), t0.w);\n");
+}
+
+Translation glowBlur4Tap()
+{
+	return buildPixel(1, 4, {0, 1, 2, 3}, false, {0, 1, 2, 3}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 c1 = clamp(U.c[1], -1.0, 1.0);\n"
+		"\tvec4 c2 = clamp(U.c[2], -1.0, 1.0);\n"
+		"\tvec4 c3 = clamp(U.c[3], -1.0, 1.0);\n"
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 t1 = texture(smp1, in_l1.xy);\n"
+		"\tvec4 t2 = texture(smp2, in_l2.xy);\n"
+		"\tvec4 t3 = texture(smp3, in_l3.xy);\n"
+		"\tvec4 oC0 = t0 * c0;\n"
+		"\toC0 = t1 * c1 + oC0;\n"
+		"\toC0 = t2 * c2 + oC0;\n"
+		"\toC0 = t3 * c3 + oC0;\n");
+}
+
 Translation waterReflection()
 {
 	return buildPixel(1, 1, {0}, false, {0}, false,
@@ -257,6 +317,11 @@ std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, s
 		case hashBloomExtract: return bloomExtract();
 		case hashBloomBlur4Tap: return bloomBlur4Tap();
 		case hashBloomCompositeHdr: return bloomCompositeHdr();
+		case hashPostCopy: return postCopy();
+		case hashBloomComposite: return bloomComposite();
+		case hashToneMapOnly: return toneMapOnly();
+		case hashPostFxaa: return postFxaa();
+		case hashGlowBlur4Tap: return glowBlur4Tap();
 		case hashWaterReflection: return waterReflection();
 		case hashMonochrome: return monochrome();
 		case hashWavePixel: return wavePixel();

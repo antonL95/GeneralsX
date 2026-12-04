@@ -146,6 +146,65 @@ constexpr uint32_t bloomCompositeHdrTokens[] = {
 	0x0000ffff
 };
 
+constexpr uint32_t postCopyTokens[] = {
+	0xffff0101,
+	0x00000042, 0xb00f0000,
+	0x00000001, 0x800f0000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t bloomCompositeTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0000, 0x3f266666, 0x3f266666, 0x3f266666, 0x3f800000,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000004, 0x80170000, 0xb0e40001, 0xa0e40000, 0xb0e40000,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t toneMapOnlyTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0001, 0x3e4ccccd, 0x3e4ccccd, 0x3e4ccccd, 0x00000000,
+	0x00000042, 0xb00f0000,
+	0x00000005, 0x80070001, 0xb0e40000, 0xa0e40001,
+	0x00000001, 0x80070001, 0x86e40001,
+	0x00000005, 0x80070000, 0xb0e40000, 0x80e40001,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t postFxaaTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0000, 0x3e991687, 0x3f1645a2, 0x3de978d5, 0x00000000,
+	0x00000051, 0xa00f0001, 0x3eaaaaaf, 0x3eaaaaaf, 0x3eaaaaaf, 0x3f800000,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000042, 0xb00f0002,
+	0x00000042, 0xb00f0003,
+	0x00000002, 0x800f0000, 0xb0e40001, 0xb0e40002,
+	0x00000002, 0x800f0000, 0x80e40000, 0xb0e40003,
+	0x00000005, 0x800f0000, 0x80e40000, 0xa0e40001,
+	0x00000003, 0x800f0001, 0xb0e40001, 0xb0e40003,
+	0x00000008, 0x80070001, 0x80e40001, 0xa0e40000,
+	0x00000012, 0x80070000, 0x80e40001, 0x80e40000, 0xb0e40000,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t glowBlur4TapTokens[] = {
+	0xffff0101,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000042, 0xb00f0002,
+	0x00000042, 0xb00f0003,
+	0x00000005, 0x800f0000, 0xb0e40000, 0xa0e40000,
+	0x00000004, 0x800f0000, 0xb0e40001, 0xa0e40001, 0x80e40000,
+	0x00000004, 0x800f0000, 0xb0e40002, 0xa0e40002, 0x80e40000,
+	0x00000004, 0x800f0000, 0xb0e40003, 0xa0e40003, 0x80e40000,
+	0x0000ffff
+};
+
 constexpr uint32_t waterReflectionTokens[] = {
 	0xffff0101,
 	0x00000051, 0xa00f0001, 0x3eaaaaab, 0x3eaaaaab, 0x3eaaaaab, 0x00000000,
@@ -624,10 +683,24 @@ TrialCase quadCase(const std::string &name, std::span<const uint32_t> psTokens, 
 	return test;
 }
 
-std::optional<std::vector<uint32_t>> findArchiveShader(const std::vector<std::string> &archivePaths, const std::string &target)
+std::optional<std::vector<uint32_t>> findArchiveShader(const std::vector<std::string> &sources, const std::string &target)
 {
-	for (const auto &path : archivePaths)
+	std::string dumpedName = target;
+	std::replace(dumpedName.begin(), dumpedName.end(), '\\', '_');
+	for (const auto &path : sources)
 	{
+		const std::filesystem::path candidate(path);
+		if (std::filesystem::is_directory(candidate))
+		{
+			const auto file = candidate / dumpedName;
+			if (!std::filesystem::is_regular_file(file))
+				continue;
+			std::ifstream stream(file, std::ios::binary);
+			const std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(stream), {});
+			if (!bytes.empty())
+				return tokensFromBytes(bytes);
+			continue;
+		}
 		std::string error;
 		const auto archive = ST::BigArchive::open(path, error);
 		if (!archive)
@@ -712,6 +785,39 @@ int main(int argc, char **argv)
 		auto test = quadCase("BloomCompositeHDR", bloomCompositeHdrTokens);
 		test.samplers.push_back(makeSampler(0, 20));
 		test.samplers.push_back(makeSampler(1, 21));
+		cases.push_back(std::move(test));
+	}
+	{
+		auto test = quadCase("PostCopy", postCopyTokens);
+		test.samplers.push_back(makeSampler(0, 22));
+		cases.push_back(std::move(test));
+	}
+	{
+		auto test = quadCase("BloomComposite", bloomCompositeTokens);
+		test.samplers.push_back(makeSampler(0, 23));
+		test.samplers.push_back(makeSampler(1, 24));
+		cases.push_back(std::move(test));
+	}
+	{
+		auto test = quadCase("ToneMapOnly", toneMapOnlyTokens);
+		test.samplers.push_back(makeSampler(0, 25));
+		cases.push_back(std::move(test));
+	}
+	{
+		auto test = quadCase("PostFXAA", postFxaaTokens);
+		for (uint32_t slot = 0; slot < 4; ++slot)
+			test.samplers.push_back(makeSampler(slot, slot + 26));
+		cases.push_back(std::move(test));
+	}
+	{
+		auto test = quadCase("GlowBlur4Tap", glowBlur4TapTokens);
+		const float weights[4] = {0.15f, 0.35f, 0.35f, 0.15f};
+		for (uint32_t slot = 0; slot < 4; ++slot)
+		{
+			for (unsigned c = 0; c < 4; ++c)
+				test.psConstants.c[slot][c] = weights[slot];
+			test.samplers.push_back(makeSampler(slot, slot + 32));
+		}
 		cases.push_back(std::move(test));
 	}
 	{

@@ -112,6 +112,65 @@ constexpr uint32_t bloomCompositeHdrTokens[] = {
 	0x0000ffff
 };
 
+constexpr uint32_t postCopyTokens[] = {
+	0xffff0101,
+	0x00000042, 0xb00f0000,
+	0x00000001, 0x800f0000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t bloomCompositeTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0000, 0x3f266666, 0x3f266666, 0x3f266666, 0x3f800000,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000004, 0x80170000, 0xb0e40001, 0xa0e40000, 0xb0e40000,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t toneMapOnlyTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0001, 0x3e4ccccd, 0x3e4ccccd, 0x3e4ccccd, 0x00000000,
+	0x00000042, 0xb00f0000,
+	0x00000005, 0x80070001, 0xb0e40000, 0xa0e40001,
+	0x00000001, 0x80070001, 0x86e40001,
+	0x00000005, 0x80070000, 0xb0e40000, 0x80e40001,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t postFxaaTokens[] = {
+	0xffff0101,
+	0x00000051, 0xa00f0000, 0x3e991687, 0x3f1645a2, 0x3de978d5, 0x00000000,
+	0x00000051, 0xa00f0001, 0x3eaaaaaf, 0x3eaaaaaf, 0x3eaaaaaf, 0x3f800000,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000042, 0xb00f0002,
+	0x00000042, 0xb00f0003,
+	0x00000002, 0x800f0000, 0xb0e40001, 0xb0e40002,
+	0x00000002, 0x800f0000, 0x80e40000, 0xb0e40003,
+	0x00000005, 0x800f0000, 0x80e40000, 0xa0e40001,
+	0x00000003, 0x800f0001, 0xb0e40001, 0xb0e40003,
+	0x00000008, 0x80070001, 0x80e40001, 0xa0e40000,
+	0x00000012, 0x80070000, 0x80e40001, 0x80e40000, 0xb0e40000,
+	0x40000001, 0x80080000, 0xb0e40000,
+	0x0000ffff
+};
+
+constexpr uint32_t glowBlur4TapTokens[] = {
+	0xffff0101,
+	0x00000042, 0xb00f0000,
+	0x00000042, 0xb00f0001,
+	0x00000042, 0xb00f0002,
+	0x00000042, 0xb00f0003,
+	0x00000005, 0x800f0000, 0xb0e40000, 0xa0e40000,
+	0x00000004, 0x800f0000, 0xb0e40001, 0xa0e40001, 0x80e40000,
+	0x00000004, 0x800f0000, 0xb0e40002, 0xa0e40002, 0x80e40000,
+	0x00000004, 0x800f0000, 0xb0e40003, 0xa0e40003, 0x80e40000,
+	0x0000ffff
+};
+
 constexpr uint32_t waterReflectionTokens[] = {
 	0xffff0101,
 	0x00000051, 0xa00f0001, 0x3eaaaaab, 0x3eaaaaab, 0x3eaaaaab, 0x00000000,
@@ -223,6 +282,15 @@ TEST(RetailShaderHandWrittenTest, PostProcessBloomShadersMatchContract)
 	checkPixelShader({"BloomExtract", bloomExtractTokens, 1, 0, {0}, {0}});
 	checkPixelShader({"BloomBlur4Tap", bloomBlur4TapTokens, 1, 0, {0, 1, 2, 3}, {0, 1, 2, 3}});
 	checkPixelShader({"BloomCompositeHDR", bloomCompositeHdrTokens, 1, 0, {0, 1}, {0, 1}});
+}
+
+TEST(RetailShaderHandWrittenTest, PostProcessExtraPs11ShadersMatchContract)
+{
+	checkPixelShader({"Copy", postCopyTokens, 1, 0, {0}, {0}});
+	checkPixelShader({"BloomComposite", bloomCompositeTokens, 1, 0, {0, 1}, {0, 1}});
+	checkPixelShader({"ToneMapOnly", toneMapOnlyTokens, 1, 0, {0}, {0}});
+	checkPixelShader({"FXAA", postFxaaTokens, 1, 0, {0, 1, 2, 3}, {0, 1, 2, 3}});
+	checkPixelShader({"GlowBlur4Tap", glowBlur4TapTokens, 1, 4, {0, 1, 2, 3}, {0, 1, 2, 3}});
 }
 
 TEST(RetailShaderHandWrittenTest, WaterReflectionShaderMatchesContract)
