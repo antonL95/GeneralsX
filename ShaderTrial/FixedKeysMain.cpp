@@ -15,7 +15,7 @@ int main(int argc, char **argv)
 	}
 	std::vector<std::filesystem::path> captures;
 	for (const auto &entry : std::filesystem::directory_iterator(argv[1]))
-		if (entry.path().filename().string().starts_with("capture.bin") && ShaderTrial::isFixedCapture(entry.path().string()))
+		if (entry.is_regular_file() && ShaderTrial::isFixedCapture(entry.path().string()))
 			captures.push_back(entry.path());
 	std::sort(captures.begin(), captures.end());
 	unsigned failures = 0;
