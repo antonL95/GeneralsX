@@ -105,7 +105,8 @@ enum class AddressMode : std::uint8_t
 enum class Filter : std::uint8_t
 {
 	Nearest,
-	Linear
+	Linear,
+	Anisotropic
 };
 
 enum class MipFilter : std::uint8_t
@@ -329,9 +330,30 @@ constexpr std::uint32_t Uniform_Bool_Offset(const ShaderDesc &desc)
 	return Uniform_Int_Offset(desc) + desc.intRegisters * 16;
 }
 
+struct FixedStageUniforms
+{
+	float alphaTest[4];
+	float fogColor[4];
+	float fog[4];
+	float bumpMatrix[8][4];
+	float bumpLuminance[8][4];
+};
+
+static_assert(sizeof(FixedStageUniforms) == 304);
+
+constexpr std::uint32_t Uniform_Fixed_Offset(const ShaderDesc &desc)
+{
+	return Uniform_Bool_Offset(desc) + 16;
+}
+
 constexpr std::uint32_t Uniform_Block_Bytes(const ShaderDesc &desc)
 {
-	return Uniform_Bool_Offset(desc) + (desc.boolRegisters > 0 ? 16 : 0);
+	return Uniform_Fixed_Offset(desc) + sizeof(FixedStageUniforms);
+}
+
+constexpr std::uint32_t Effective_Anisotropy(const SamplerDesc &desc)
+{
+	return desc.minFilter == Filter::Anisotropic || desc.magFilter == Filter::Anisotropic ? desc.maxAnisotropy : 1;
 }
 
 struct VertexAttribute
