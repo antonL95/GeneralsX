@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -378,8 +379,7 @@ void Set_Frame(unsigned frame)
 	FrameKnown = true;
 }
 
-void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
-	unsigned startIndex, unsigned primitiveCount)
+static void Capture_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, const std::function<bool(Draw_Data &)> &readGeometry)
 {
 	if (Written >= Environment_Number("GENERALSX_CAPTURE_FF_DRAW_COUNT", 1) || !Frame_Wanted())
 		return;
@@ -421,7 +421,7 @@ void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsig
 		release();
 		return;
 	}
-	if (!Read_Geometry(device, type, minIndex, vertexCount, startIndex, primitiveCount, data))
+	if (!readGeometry(data))
 	{
 		std::fprintf(stderr, "[FixedFunctionCapture] skipped draw: geometry not readable\n");
 		CapturedKeys.erase(key);
@@ -433,6 +433,39 @@ void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsig
 	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_FF_DRAW")) + "." + std::to_string(Written++);
 	Write_Capture(path, label, type, data);
 	release();
+}
+
+void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
+	unsigned startIndex, unsigned primitiveCount)
+{
+	Capture_Draw(device, type, [&](Draw_Data &data) {
+		return Read_Geometry(device, type, minIndex, vertexCount, startIndex, primitiveCount, data);
+	});
+}
+
+void Capture_Up_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned primitiveCount, const void *vertices,
+	unsigned stride, unsigned vertexCount, const void *indices, D3DFORMAT indexFormat)
+{
+	Capture_Draw(device, type, [&](Draw_Data &data) {
+		const uint32_t indexCount = Index_Count(type, primitiveCount);
+		if (!vertices || stride != data.Stride || !indexCount)
+			return false;
+		if (!indices)
+			vertexCount = indexCount;
+		const uint32_t indexSize = indexFormat == D3DFMT_INDEX32 ? 4u : 2u;
+		for (uint32_t i = 0; i < indexCount; ++i)
+		{
+			uint32_t value = i;
+			if (indices)
+				std::memcpy(&value, static_cast<const uint8_t *>(indices) + i * indexSize, indexSize);
+			if (value >= vertexCount)
+				return false;
+			data.Indices.push_back(value);
+		}
+		const auto *bytes = static_cast<const uint8_t *>(vertices);
+		data.Vertices.assign(bytes, bytes + static_cast<size_t>(vertexCount) * stride);
+		return true;
+	});
 }
 
 }

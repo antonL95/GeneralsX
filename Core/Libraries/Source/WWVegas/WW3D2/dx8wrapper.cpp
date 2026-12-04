@@ -394,6 +394,8 @@ void DX8Wrapper::Pillarbox_End()
 		{x0, y1, 0, 1, 0, 1}, {x1, y1, 0, 1, 1, 1},
 	};
 	D3DDevice->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
+	if (FixedFunctionCapture::Enabled())
+		FixedFunctionCapture::Capture_Up_Draw(D3DDevice, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(BV), 4);
 	D3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(BV));
 	D3DDevice->SetTexture(0, nullptr);
 }

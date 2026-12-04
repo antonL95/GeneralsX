@@ -40,6 +40,7 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/fixedfunctioncapture.h"
 #include "WW3D2/sortingrenderer.h"
 
 
@@ -269,6 +270,8 @@ Bool W3DSmudgeManager::testHardwareSupport()
 		//not worth bothering with index/vertex buffers.
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
 
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX), 4);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
 
 		DWORD refData[BLOCK_SIZE*BLOCK_SIZE];
@@ -290,6 +293,8 @@ Bool W3DSmudgeManager::testHardwareSupport()
 		v[2].color = 0xffffffff;
 		v[3].color = 0xffffffff;
 
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX), 4);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
 		bufSize=copyRect((unsigned char *)testData,sizeof(testData),0,0,BLOCK_SIZE,BLOCK_SIZE);
 

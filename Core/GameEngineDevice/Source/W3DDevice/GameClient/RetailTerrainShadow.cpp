@@ -13,6 +13,7 @@
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
+#include "WW3D2/fixedfunctioncapture.h"
 #include "WWMath/matrix3d.h"
 #include "d3dx8math.h"
 
@@ -329,6 +330,9 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 					static_cast<unsigned>(transformFlags));
 		}
 	}
+	if (FixedFunctionCapture::Enabled())
+		FixedFunctionCapture::Capture_Up_Draw(device, D3DPT_TRIANGLELIST, triangles, m_vertices.data(), sizeof(CasterVertex), vertices,
+			model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32);
 	const HRESULT result = device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vertices, triangles,
 		model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
 		m_vertices.data(), sizeof(CasterVertex));

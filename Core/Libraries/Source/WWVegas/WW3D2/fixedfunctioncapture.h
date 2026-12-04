@@ -19,5 +19,7 @@ bool Enabled();
 void Set_Frame(unsigned frame);
 void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
 	unsigned startIndex, unsigned primitiveCount);
+void Capture_Up_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned primitiveCount, const void *vertices,
+	unsigned stride, unsigned vertexCount, const void *indices = nullptr, D3DFORMAT indexFormat = D3DFMT_INDEX16);
 
 }
