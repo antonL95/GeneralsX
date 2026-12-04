@@ -8,14 +8,22 @@
 #include <thread>
 #include <vector>
 
+#if !defined(RENDER_TEST_BACKEND)
+#define RENDER_TEST_BACKEND Metal
+#define RENDER_TEST_BACKEND_NAME "metal"
+#endif
+
 namespace
 {
 using namespace Render;
 
+constexpr Backend TestedBackend = Backend::RENDER_TEST_BACKEND;
+constexpr Backend OtherBackend = TestedBackend == Backend::Metal ? Backend::Vulkan : Backend::Metal;
+
 std::unique_ptr<Device> Make_Device()
 {
 	std::string error;
-	auto device = Create_Offscreen_Device(Backend::Metal, &error);
+	auto device = Create_Offscreen_Device(TestedBackend, &error);
 	EXPECT_TRUE(device) << error;
 	return device;
 }
@@ -81,11 +89,11 @@ void Expect_Pixel(const std::vector<std::uint8_t> &pixels, std::size_t index, in
 
 TEST(RenderDevice, MetalIsAvailable)
 {
-	EXPECT_TRUE(Backend_Available(Backend::Metal));
-	EXPECT_FALSE(Backend_Available(Backend::Vulkan));
+	EXPECT_TRUE(Backend_Available(TestedBackend));
+	EXPECT_FALSE(Backend_Available(OtherBackend));
 	auto device = Make_Device();
 	ASSERT_TRUE(device);
-	EXPECT_EQ(device->Caps().backendName, "metal");
+	EXPECT_EQ(device->Caps().backendName, RENDER_TEST_BACKEND_NAME);
 	EXPECT_TRUE(device->Caps().depth32FloatStencil8);
 	EXPECT_EQ(device->Caps().uniformAlignment, 256u);
 }
