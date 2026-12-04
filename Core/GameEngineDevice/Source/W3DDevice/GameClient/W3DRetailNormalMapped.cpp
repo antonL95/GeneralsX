@@ -489,7 +489,7 @@ bool drawEffectPass(
 	};
 	const auto draw = [&](NativePass &effectPass) {
 		return effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
-			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef);
+			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "");
 	};
 	const auto variant = (havePoint ? 1u : 0u) | (fog[0][0] != 0.0f ? 2u : 0u);
 	const auto &shadowedPass = runtime->shadowed[variant];

@@ -61,6 +61,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DPostProcess.h
     Include/W3DDevice/GameClient/W3DPostProcessShaders.h
     Include/W3DDevice/GameClient/RetailTerrainShadow.h
+    Include/W3DDevice/GameClient/RetailEffectCapture.h
     Include/W3DDevice/GameClient/RetailEffectDraw.h
     Include/W3DDevice/GameClient/RetailEffectInput.h
 #    Include/W3DDevice/GameClient/W3DPoly.h
@@ -165,6 +166,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DPostProcess.cpp
     Source/W3DDevice/GameClient/W3DRetailPostEffect.cpp
     Source/W3DDevice/GameClient/W3DRetailGpuParticles.cpp
+    Source/W3DDevice/GameClient/RetailEffectCapture.cpp
     Source/W3DDevice/GameClient/RetailEffectDraw.cpp
     Source/W3DDevice/GameClient/W3DRetailTerrain.cpp
     Source/W3DDevice/GameClient/W3DRetailNormalMapped.cpp
