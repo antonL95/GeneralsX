@@ -53,7 +53,8 @@ enum AIDebugOptions CPP_11(: Int);
 enum RenderBackendChoice CPP_11(: Int)
 {
 	RENDER_BACKEND_DEFAULT,
-	RENDER_BACKEND_METAL
+	RENDER_BACKEND_METAL,
+	RENDER_BACKEND_VULKAN
 };
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////

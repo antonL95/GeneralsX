@@ -136,9 +136,11 @@ static Int parseRenderer(char *args[], Int num)
 		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_DEFAULT;
 	else if (num > 1 && strcmp(args[1], "metal") == 0)
 		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_METAL;
+	else if (num > 1 && strcmp(args[1], "vulkan") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_VULKAN;
 	else
 	{
-		printf("-renderer needs 'default' or 'metal'\n");
+		printf("-renderer needs 'default', 'metal' or 'vulkan'\n");
 		exit(1);
 	}
 	return 2;

@@ -324,6 +324,7 @@ int main(int argc, char* argv[])
 #else
 		const bool layerWindow = false;
 #endif
+		const bool vulkanLayer = TheGlobalData != nullptr && TheGlobalData->m_renderBackend == RENDER_BACKEND_VULKAN;
 #ifdef __APPLE__
 		// GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
 		// DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
@@ -376,6 +377,16 @@ int main(int argc, char* argv[])
 				return 1;
 			}
 			fprintf(stderr, "INFO: Metal view on the visible window, old device on a hidden window\n");
+		}
+		else if (vulkanLayer) {
+			TheSDL3DeviceWindow = SDL_CreateWindow(title, 1024, 768,
+				SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE);
+			if (!TheSDL3DeviceWindow) {
+				fprintf(stderr, "FATAL: Failed to create the hidden device window: %s\n", SDL_GetError());
+				SDL_Quit();
+				return 1;
+			}
+			fprintf(stderr, "INFO: Vulkan layer on the visible window, old device on a hidden window\n");
 		}
 
 		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
