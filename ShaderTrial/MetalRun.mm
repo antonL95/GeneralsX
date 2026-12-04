@@ -61,6 +61,7 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		}
 		NSError *failure = nil;
 		MTLCompileOptions *options = [MTLCompileOptions new];
+		options.preserveInvariance = YES;
 		options.mathMode = MTLMathModeSafe;
 		id<MTLLibrary> vertexLibrary = [device newLibraryWithSource:[NSString stringWithUTF8String:program.vertexMsl.c_str()]
 			options:options error:&failure];

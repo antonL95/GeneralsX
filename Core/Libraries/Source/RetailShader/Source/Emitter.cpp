@@ -518,6 +518,7 @@ private:
 				else
 					values[location] = "float4(saturate(oFog), 0.0, 0.0, 0.0)";
 			}
+			fillLegacyVaryings(values);
 			return values;
 		}
 		for (const auto &[reg, slot] : m_outputs)
@@ -530,10 +531,23 @@ private:
 			m_varyings[location] = slot;
 			values[location] = "o" + text(reg);
 		}
+		fillLegacyVaryings(values);
 		m_interface.varyings.clear();
 		for (const auto &[location, slot] : m_varyings)
 			m_interface.varyings.push_back({location, slot.usage, slot.index});
 		return values;
+	}
+
+	void fillLegacyVaryings(std::map<uint32_t, std::string> &values)
+	{
+		for (uint32_t index = 0; index < 8; ++index)
+			if (values.emplace(varyingTexcoord + index, "float4(0.0)").second)
+				m_varyings[varyingTexcoord + index] = {UsageTexcoord, index};
+		for (uint32_t index = 0; index < 2; ++index)
+			if (values.emplace(varyingColor + index, "float4(0.0)").second)
+				m_varyings[varyingColor + index] = {UsageColor, index};
+		if (values.emplace(varyingFog, "float4(0.0)").second)
+			m_varyings[varyingFog] = {UsageFog, 0};
 	}
 
 	std::string positionValue() const
@@ -567,12 +581,15 @@ private:
 	std::string vertexEntry(const std::string &body)
 	{
 		const auto outputs = vertexOutputValues();
+		m_interface.varyings.clear();
+		for (const auto &[location, slot] : m_varyings)
+			m_interface.varyings.push_back({location, slot.usage, slot.index});
 		const std::string position = positionValue();
 		const std::string fix = "\tfloat4 p = " + position + ";\n\tp.xy = p.xy * U.position.xy + U.position.zw * p.w;\n";
 		std::string result = vertexInputs();
 		if (m_msl)
 		{
-			result += "struct VertexOut {\n\tfloat4 position [[position]];\n";
+			result += "struct VertexOut {\n\tfloat4 position [[position, invariant]];\n";
 			for (const auto &[location, value] : outputs)
 				result += "\tfloat4 l" + text(location) + " [[user(locn" + text(location) + ")]];\n";
 			result += "};\nvertex VertexOut retail_main(VertexIn input [[stage_in]], constant Constants &U [[buffer(" +
@@ -586,7 +603,7 @@ private:
 		}
 		else
 		{
-			result += glslSamplers(glslVertexTextureBinding);
+			result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
 			for (const auto &[location, value] : outputs)
 				result += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
 			result += "void main()\n{\n";

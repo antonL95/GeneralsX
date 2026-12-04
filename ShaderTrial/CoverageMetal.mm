@@ -17,6 +17,7 @@ bool compileMsl(const std::string &source, std::string &error)
 	{
 		NSError *failure = nil;
 		MTLCompileOptions *options = [MTLCompileOptions new];
+		options.preserveInvariance = YES;
 		id<MTLLibrary> library = [device newLibraryWithSource:[NSString stringWithUTF8String:source.c_str()]
 			options:options error:&failure];
 		if (!library)

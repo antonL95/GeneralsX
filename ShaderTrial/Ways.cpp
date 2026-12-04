@@ -4,6 +4,9 @@
 #include "GpuRun.h"
 #include "Spirv.h"
 
+#include "RetailShader/Translator.h"
+
+#include <cstring>
 #include <fstream>
 
 namespace ShaderTrial
@@ -16,46 +19,59 @@ void save(const std::string &path, const std::string &text)
 	std::ofstream(path) << text;
 }
 
-std::vector<VertexAttribute> ownAttributes(const Shader &vs)
+std::vector<VertexAttribute> ownAttributes(const RetailShader::Interface &vertex)
 {
 	std::vector<VertexAttribute> attributes;
-	for (const auto &instruction : vs.code)
-		if (instruction.opcode == OpDcl && instruction.destination.type == RegInput)
-		{
-			const unsigned location = attributeLocation(instruction.usage, instruction.usageIndex);
-			attributes.push_back({location, location});
-		}
+	for (const auto &input : vertex.inputs)
+		attributes.push_back({input.location, attributeLocation(input.usage, input.usageIndex)});
 	return attributes;
 }
 
-std::optional<GpuProgram> ownProgram(const Shader &vs, const Shader &ps, bool metal, const std::string &folder,
-	std::string &error)
+std::vector<uint8_t> libraryConstants(const ConstantBlock &block, const Capture &capture)
 {
-	GpuProgram program;
-	program.attributes = ownAttributes(vs);
-	const auto dialect = metal ? Dialect::Msl : Dialect::Glsl;
-	const auto vertex = translate(vs, dialect, error);
+	RetailShader::Constants constants;
+	std::memcpy(constants.c, block.c, sizeof(constants.c));
+	std::memcpy(constants.b, block.b, sizeof(constants.b));
+	constants.setAlphaTest(capture.alphaTest != 0, RetailShader::CompareFunction::GreaterEqual, capture.alphaRef);
+	const auto *bytes = reinterpret_cast<const uint8_t *>(&constants);
+	return {bytes, bytes + sizeof(constants)};
+}
+
+std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock &vsConstants,
+	const ConstantBlock &psConstants, bool metal, const std::string &folder, std::string &error)
+{
+	RetailShader::Options options;
+	options.language = metal ? RetailShader::Language::Msl : RetailShader::Language::Glsl;
+	const auto vertex = RetailShader::translate(capture.vs, options, error);
 	if (!vertex)
 		return std::nullopt;
-	const auto pixel = translate(ps, dialect, error);
+	const auto pixel = RetailShader::translate(capture.ps, options, error);
 	if (!pixel)
 		return std::nullopt;
 	const std::string extension = metal ? ".metal" : ".glsl";
-	save(folder + "/own-vs" + extension, *vertex);
-	save(folder + "/own-ps" + extension, *pixel);
+	save(folder + "/own-vs" + extension, vertex->text);
+	save(folder + "/own-ps" + extension, pixel->text);
+	GpuProgram program;
+	program.attributes = ownAttributes(vertex->interface);
+	program.crop = std::array<float, 4>{vsConstants.viewport[0], vsConstants.viewport[1], vsConstants.viewport[2],
+		vsConstants.viewport[3]};
+	program.buffers.push_back({true, false, RetailShader::glslVertexConstantBinding, RetailShader::mslVertexConstantBuffer, 0,
+		libraryConstants(vsConstants, capture)});
+	program.buffers.push_back({false, true, RetailShader::glslPixelConstantBinding, 0, RetailShader::mslPixelConstantBuffer,
+		libraryConstants(psConstants, capture)});
+	program.samplerSpirvBase = RetailShader::glslPixelTextureBinding;
+	program.vertexEntry = vertex->entry;
+	program.pixelEntry = pixel->entry;
 	if (metal)
 	{
-		program.vertexEntry = "vmain";
-		program.pixelEntry = "fmain";
-		program.vertexMsl = *vertex;
-		program.pixelMsl = *pixel;
+		program.vertexMsl = vertex->text;
+		program.pixelMsl = pixel->text;
 		return program;
 	}
-	program.vertexEntry = program.pixelEntry = "main";
-	auto vertexSpirv = compileGlsl(*vertex, false, error);
+	auto vertexSpirv = compileGlsl(vertex->text, false, error);
 	if (!vertexSpirv)
 		return std::nullopt;
-	auto pixelSpirv = compileGlsl(*pixel, true, error);
+	auto pixelSpirv = compileGlsl(pixel->text, true, error);
 	if (!pixelSpirv)
 		return std::nullopt;
 	program.vertexSpirv = std::move(*vertexSpirv);
@@ -77,7 +93,7 @@ std::optional<Frame> runWay(const std::string &way, const Capture &capture, cons
 	std::optional<GpuProgram> program;
 	const bool metal = way.ends_with("metal");
 	if (way.starts_with("own"))
-		program = ownProgram(vs, ps, metal, folder, error);
+		program = ownProgram(capture, vsConstants, psConstants, metal, folder, error);
 	else
 		program = dxsoProgram(capture, vs, ps, vsConstants, metal, folder, error);
 	if (!program)

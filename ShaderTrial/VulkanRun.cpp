@@ -407,7 +407,7 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	vertexInput.pVertexAttributeDescriptions = attributes.data();
 	VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
 	assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-	VkViewport viewport{0.0f, 0.0f, float(width), float(height), 0.0f, 1.0f};
+	VkViewport viewport{0.0f, float(height), float(width), -float(height), 0.0f, 1.0f};
 	if (program.crop)
 	{
 		const auto &[scaleX, scaleY, offsetX, offsetY] = *program.crop;
