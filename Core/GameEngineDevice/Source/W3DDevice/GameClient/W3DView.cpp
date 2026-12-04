@@ -100,6 +100,7 @@
 
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/light.h"
+#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/predlod.h"
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
@@ -1882,6 +1883,7 @@ void W3DView::drawView()
 void W3DView::draw()
 {
 	//USE_PERF_TIMER(W3DView_drawView)
+	DX8Wrapper::Draw_List_Label("world");
 	Bool skipRender = false;
 	Bool doExtraRender = false;
 	CustomScenePassModes customScenePassMode  = SCENE_PASS_DEFAULT;
@@ -2124,6 +2126,7 @@ void W3DView::draw()
 	//
 	TheGameClient->resetRenderedObjectCount();
 
+	DX8Wrapper::Draw_List_Label("overlay");
 	const DrawFileCheck::Scope interfaceFiles(FALSE);
 	TheDisplay->beginBatch();
 	TheGameClient->iterateDrawablesInRegion( &axisAlignedRegion, drawablePostDraw, this );
