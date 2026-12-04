@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace ShaderTrial
 {
@@ -86,6 +87,8 @@ public:
 					m_constants[instruction.destination.index][j] = std::bit_cast<float>(instruction.literal[j]);
 			else if (instruction.opcode == OpDefi)
 				m_integers[instruction.destination.index] = static_cast<int32_t>(instruction.literal[0]);
+			else if (instruction.opcode == OpDcl && shader.major >= 3)
+				declareSemantic(instruction);
 		}
 	}
 
@@ -148,12 +151,38 @@ public:
 	}
 
 private:
+	static constexpr uint32_t usagePosition = 0, usageTexcoord = 5, usageColor = 10, usageFog = 11;
+
+	void declareSemantic(const Instruction &instruction)
+	{
+		const uint32_t usage = instruction.usage, index = instruction.usageIndex;
+		const uint32_t slot = instruction.destination.index;
+		if (!m_shader.pixel && instruction.destination.type == RegTexcoordOut)
+		{
+			Vec4 *target = usage == usagePosition && index == 0 ? &m_output.position :
+				usage == usageColor ? &m_output.colors.at(index) : usage == usageTexcoord ? &m_output.texcoords.at(index) :
+				usage == usageFog && index == 0 ? &m_fog : nullptr;
+			if (!target)
+				throw std::runtime_error("vs_3_0 output usage " + std::to_string(usage) + " is not interpolated by the interpreter");
+			m_semanticOutputs.at(slot) = target;
+		}
+		else if (m_shader.pixel && instruction.destination.type == RegInput)
+		{
+			if (usage == usageColor)
+				m_semanticInputs.at(slot) = m_input.registers.at(index);
+			else if (usage == usageTexcoord)
+				m_semanticInputs.at(slot) = m_input.texcoords.at(index);
+			else
+				throw std::runtime_error("ps_3_0 input usage " + std::to_string(usage) + " is not interpolated by the interpreter");
+		}
+	}
+
 	Vec4 registerValue(uint32_t type, uint32_t index, int offset) const
 	{
 		switch (type)
 		{
 			case RegTemp: return m_temps.at(index);
-			case RegInput: return m_input.registers.at(index);
+			case RegInput: return m_shader.pixel && m_shader.major >= 3 ? m_semanticInputs.at(index) : m_input.registers.at(index);
 			case RegConst:
 			{
 				const int at = static_cast<int>(index) + offset;
@@ -280,7 +309,9 @@ private:
 					target = &m_fog;
 				break;
 			case RegAttrOut: target = &m_output.colors.at(destination.index); break;
-			case RegTexcoordOut: target = &m_output.texcoords.at(destination.index); break;
+			case RegTexcoordOut:
+				target = m_shader.major >= 3 ? m_semanticOutputs.at(destination.index) : &m_output.texcoords.at(destination.index);
+				break;
 			case RegColorOut: target = &m_output.color; break;
 			case 3:
 				if (!m_shader.pixel)
@@ -305,10 +336,12 @@ private:
 	std::array<Vec4, constantRegisters> m_constants{};
 	std::array<int, 16> m_booleans{};
 	std::array<int, 16> m_integers{};
-	std::array<Vec4, 12> m_temps{};
+	std::array<Vec4, 32> m_temps{};
 	std::array<int, 4> m_address{};
 	Vec4 m_fog{};
 	StageOutput m_output;
+	std::array<Vec4 *, 12> m_semanticOutputs{};
+	std::array<Vec4, 12> m_semanticInputs{};
 };
 
 float wrapCoordinate(float coordinate, uint32_t mode)

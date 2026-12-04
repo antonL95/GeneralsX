@@ -22,7 +22,7 @@ constexpr uint32_t formatDxt2 = 0x32545844;
 constexpr uint32_t formatDxt3 = 0x33545844;
 constexpr uint32_t formatDxt4 = 0x34545844;
 constexpr uint32_t formatDxt5 = 0x35545844;
-constexpr size_t maxBytes = 64u * 1024u * 1024u;
+constexpr size_t maxBytes = 256u * 1024u * 1024u;
 constexpr uint32_t fixedMagic = 0x50434646u;
 constexpr std::pair<uint32_t, uint32_t> stageSamplerStates[] = {{1, 13}, {2, 14}, {3, 25}, {4, 15}, {5, 16}, {6, 17}, {7, 18}};
 

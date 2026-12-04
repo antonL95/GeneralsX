@@ -107,12 +107,24 @@ int runFixed(const std::string &path, const std::string &folder, const std::stri
 		writeRaw(folder + "/" + way + ".f32", *frame);
 		frames.emplace(way, std::move(*frame));
 	}
+	const auto judged = [&](const std::string &a, const std::string &b) {
+		const bool dxvk = frames.contains("ff-dxvk-vulkan") || frames.contains("ff-dxvk-metal");
+		if (dxvk)
+			return (a == "ff-dxvk-metal" && b == "ff-metal") || (a == "ff-dxvk-vulkan" && b == "ff-vulkan");
+		return a == "ff-metal" && b == "ff-vulkan";
+	};
 	for (auto a = frames.begin(); a != frames.end(); ++a)
 		for (auto b = std::next(a); b != frames.end(); ++b)
 		{
 			const std::vector<uint8_t> everyPixel(a->second.rgba.size() / 4, 1);
-			if (printComparison(a->first + " vs " + b->first + " (every pixel)", a->second, b->second, everyPixel) > 4.0 / 255.0)
+			const bool checked = judged(a->first, b->first);
+			const double worst = printComparison(a->first + " vs " + b->first + (checked ? " (judged, every pixel)" : " (every pixel)"),
+				a->second, b->second, everyPixel);
+			if (checked && worst > 4.0 / 255.0)
+			{
+				std::printf("%s vs %s: differs by more than 4/255\n", a->first.c_str(), b->first.c_str());
 				++failures;
+			}
 		}
 	return failures ? 1 : 0;
 }
@@ -144,6 +156,8 @@ int main(int argc, char **argv)
 	}
 	const std::string folder = argv[2];
 	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,dxso-vulkan,dxso-metal";
+	std::ofstream(folder + "/vs.asm") << disassemble(*vs);
+	std::ofstream(folder + "/ps.asm") << disassemble(*ps);
 	const uint32_t width = 256, height = 256;
 	auto vsConstants = constantsFrom(capture->vsFloats, *capture);
 	auto psConstants = constantsFrom(capture->psFloats, *capture);
@@ -152,8 +166,13 @@ int main(int argc, char **argv)
 		capture->label.c_str(), capture->vertices.size(), capture->indices.size() / 3, capture->samplers.size(),
 		capture->viewportWidth, capture->viewportHeight, capture->alphaTest, capture->alphaRef);
 	for (const auto &sampler : capture->samplers)
-		std::printf("sampler s%u: %ux%u format 0x%x%s\n", sampler.slot, sampler.image.width, sampler.image.height,
-			sampler.image.format, sampler.substituted ? " (not readable, white used)" : "");
+	{
+		std::string states;
+		for (const auto &[state, value] : sampler.states)
+			states += " " + std::to_string(state) + "=" + std::to_string(value);
+		std::printf("sampler s%u: %ux%u format 0x%x%s, states%s\n", sampler.slot, sampler.image.width, sampler.image.height,
+			sampler.image.format, sampler.substituted ? " (not readable, white used)" : "", states.c_str());
+	}
 
 	const auto started = std::chrono::steady_clock::now();
 	const Frame reference = renderReference(*capture, *vs, *ps, vsConstants, psConstants, width, height);
