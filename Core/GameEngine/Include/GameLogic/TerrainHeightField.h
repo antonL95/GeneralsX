@@ -1,16 +1,18 @@
 #pragma once
 
+#include "Common/Snapshot.h"
 #include "Lib/BaseType.h"
 
 #include <vector>
 
-class TerrainHeightField
+class TerrainHeightField : public Snapshot
 {
 public:
 	void clear();
 	void assign(Int width, Int height, Int border, Real heightScale, UnsignedInt sampleBytes, const UnsignedShort *samples,
 		Int sampleCount, std::vector<UnsignedByte> cliffCells);
 	void setSamples(const UnsignedShort *samples, Int sampleCount);
+	Bool takeLoadedFromSave();
 
 	Bool isLoaded() const { return !m_samples.empty(); }
 	Int getXExtent() const { return m_width; }
@@ -28,6 +30,11 @@ public:
 	Real getMaxCellHeight(Real x, Real y) const;
 	Bool isCliffCell(Real x, Real y) const;
 
+protected:
+	virtual void crc(Xfer *xfer) override;
+	virtual void xfer(Xfer *xfer) override;
+	virtual void loadPostProcess() override;
+
 private:
 	UnsignedShort getClipHeight(Int x, Int y) const;
 	Bool getCliffState(Int xIndex, Int yIndex) const;
@@ -40,4 +47,5 @@ private:
 	Real m_heightScale = 0.0f;
 	UnsignedInt m_sampleBytes = 1;
 	Real m_maxHeight = 0.0f;
+	Bool m_loadedFromSave = FALSE;
 };

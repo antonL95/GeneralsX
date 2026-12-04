@@ -2,7 +2,9 @@
 
 #include "GameLogic/TerrainHeightField.h"
 
+#include "Common/GameState.h"
 #include "Common/MapObject.h"
+#include "Common/Xfer.h"
 #include "WWMath/vector3.h"
 
 #include <cstdlib>
@@ -18,6 +20,55 @@ void TerrainHeightField::clear()
 	m_heightScale = 0.0f;
 	m_sampleBytes = 1;
 	m_maxHeight = 0.0f;
+	m_loadedFromSave = FALSE;
+}
+
+Bool TerrainHeightField::takeLoadedFromSave()
+{
+	return std::exchange(m_loadedFromSave, FALSE);
+}
+
+void TerrainHeightField::crc(Xfer *xfer)
+{
+}
+
+void TerrainHeightField::xfer(Xfer *xfer)
+{
+	XferVersion currentVersion = 1;
+	XferVersion version = currentVersion;
+	xfer->xferVersion(&version, currentVersion);
+
+	Int width = m_width;
+	Int height = m_height;
+	UnsignedInt sampleBytes = m_sampleBytes;
+	xfer->xferInt(&width);
+	xfer->xferInt(&height);
+	xfer->xferUnsignedInt(&sampleBytes);
+	if (width != m_width || height != m_height || sampleBytes != m_sampleBytes ||
+		m_samples.size() != static_cast<std::size_t>(width) * height)
+		throw SC_INVALID_DATA;
+
+	std::vector<UnsignedByte> bytes(m_samples.size() * sampleBytes);
+	if (xfer->getXferMode() != XFER_LOAD)
+		for (std::size_t i = 0; i < m_samples.size(); ++i)
+			for (UnsignedInt b = 0; b < sampleBytes; ++b)
+				bytes[i * sampleBytes + b] = static_cast<UnsignedByte>(m_samples[i] >> (8 * b));
+	xfer->xferUser(bytes.data(), static_cast<Int>(bytes.size()));
+	if (xfer->getXferMode() == XFER_LOAD)
+	{
+		for (std::size_t i = 0; i < m_samples.size(); ++i)
+		{
+			UnsignedShort sample = 0;
+			for (UnsignedInt b = 0; b < sampleBytes; ++b)
+				sample |= static_cast<UnsignedShort>(bytes[i * sampleBytes + b] << (8 * b));
+			m_samples[i] = sample;
+		}
+		m_loadedFromSave = TRUE;
+	}
+}
+
+void TerrainHeightField::loadPostProcess()
+{
 }
 
 void TerrainHeightField::assign(Int width, Int height, Int border, Real heightScale, UnsignedInt sampleBytes,

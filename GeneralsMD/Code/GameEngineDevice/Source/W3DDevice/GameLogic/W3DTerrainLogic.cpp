@@ -396,7 +396,8 @@ void W3DTerrainLogic::loadPostProcess()
 
 	// extend base class
 	TerrainLogic::loadPostProcess();
-	copyHeightFieldFromVisual();
+	if (!m_heightField.takeLoadedFromSave())
+		copyHeightFieldFromVisual();
 
 }
 
