@@ -67,6 +67,7 @@ struct FixedState
 constexpr uint32_t uniformRegisterBytes = 16;
 constexpr uint32_t uniformBoolBytes = 16;
 constexpr uint32_t uniformFixedBytes = sizeof(FixedState);
+static_assert(uniformFixedBytes == 304);
 
 struct UniformLayout
 {

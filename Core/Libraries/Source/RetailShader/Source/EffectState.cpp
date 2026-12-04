@@ -611,12 +611,12 @@ private:
 				auto &field = op == OpMagFilter ? state.magFilter : state.minFilter;
 				if (value == 1 || value == 0)
 					field = Filter::Nearest;
-				else if (value == 2 || value == 3)
+				else if (value == 2)
 					field = Filter::Linear;
+				else if (value == 3)
+					field = Filter::Anisotropic;
 				else
 					unsupported("filter type");
-				if (value == 3)
-					state.anisotropic = true;
 				return;
 			}
 			case OpMipFilter:

@@ -118,8 +118,7 @@ TEST(RetailShaderEffectState, SamplerStatesMapOntoSamplerTerms)
 	EXPECT_EQ(sampler.addressU, AddressMode::Wrap);
 	EXPECT_EQ(sampler.addressV, AddressMode::Clamp);
 	EXPECT_EQ(sampler.magFilter, Filter::Linear);
-	EXPECT_EQ(sampler.minFilter, Filter::Linear);
-	EXPECT_EQ(sampler.anisotropic, true);
+	EXPECT_EQ(sampler.minFilter, Filter::Anisotropic);
 	EXPECT_EQ(sampler.mipFilter, MipFilter::None);
 	EXPECT_EQ(sampler.maxAnisotropy, 8u);
 	EXPECT_TRUE(deferred.empty());

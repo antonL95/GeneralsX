@@ -143,7 +143,8 @@ enum class AddressMode : uint8_t
 enum class Filter : uint8_t
 {
 	Nearest,
-	Linear
+	Linear,
+	Anisotropic
 };
 
 enum class MipFilter : uint8_t
@@ -247,7 +248,6 @@ struct SamplerState
 	std::optional<Filter> magFilter;
 	std::optional<Filter> minFilter;
 	std::optional<MipFilter> mipFilter;
-	std::optional<bool> anisotropic;
 	std::optional<float> mipLodBias;
 	std::optional<uint32_t> maxMipLevel;
 	std::optional<uint32_t> maxAnisotropy;
