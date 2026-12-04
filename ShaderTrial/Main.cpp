@@ -270,6 +270,7 @@ int main(int argc, char **argv)
 	writeRaw(folder + "/reference.f32", reference);
 
 	const double tolerance = 4.0 / 255.0;
+	constexpr size_t dxsoAloneAllowance = 15;
 	std::map<std::string, Frame> frames;
 	int failures = 0;
 	for (const auto &way : wayNames())
@@ -336,9 +337,15 @@ int main(int argc, char **argv)
 				}
 			const double difference = printComparison(a->first + " vs " + b->first +
 				(judged ? " (judged, all but ties)" : " (all but ties)"), a->second, b->second, mask);
-			if (dxsoAlone)
-				std::printf("%s vs %s: %zu unjudged pixels where only the dxso route leaves the reference by more than %.0f/255\n",
-					a->first.c_str(), b->first.c_str(), dxsoAlone, tolerance * 255.0);
+			if (judged)
+				std::printf("%s vs %s: %zu unjudged pixels where only the dxso route leaves the reference by more than %.0f/255 "
+					"(at most %zu allowed)\n", a->first.c_str(), b->first.c_str(), dxsoAlone, tolerance * 255.0, dxsoAloneAllowance);
+			if (dxsoAlone > dxsoAloneAllowance)
+			{
+				std::printf("%s vs %s: too many pixels where only the dxso route leaves the reference\n", a->first.c_str(),
+					b->first.c_str());
+				++failures;
+			}
 			if (besideReference)
 				std::printf("%s vs %s: %zu pixels differ by more than %.0f/255 but both stay within it of the reference\n",
 					a->first.c_str(), b->first.c_str(), besideReference, tolerance * 255.0);
