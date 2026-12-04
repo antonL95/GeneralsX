@@ -374,17 +374,10 @@ static __inline unsigned int ggetm(const void *src, int bytes)
 {
     if (bytes==1)
         return (unsigned int) *(const unsigned char *) src;
-#if defined(__APPLE__) || (defined(__MWERKS__) && defined(__PPCGEKKO__))
-    else if (bytes==2)
-        return (unsigned int) *(const unsigned short *) src;
-    else if (bytes==4)
-        return (unsigned int) *(const unsigned int *) src;
-#else
     else if (bytes==2)
         return (((unsigned int) *(const unsigned char *) src)<<8) | (((unsigned int) *((const unsigned char *) src+1)));
     else if (bytes==4)
         return (((unsigned int) *(const unsigned char *) src)<<24) | (((unsigned int) *((const unsigned char *) src+1))<<16) | (((unsigned int) *((const unsigned char *) src+2))<<8) | (((unsigned int) *((const unsigned char *) src+3)));
-#endif
     else if (bytes==3)
         return (((unsigned int) *(const unsigned char *) src)<<16) | (((unsigned int) *((const unsigned char *) src+1))<<8) | (((unsigned int) *((const unsigned char *) src+2)));
     return 0;
@@ -420,16 +413,6 @@ static __inline void gputm(void *dst, unsigned int data, int bytes)
     {
         ((unsigned char *) dst)[0] = (unsigned char) data;
     }
-#if defined(__APPLE__) || (defined(__MWERKS__) && defined(__PPCGEKKO__))
-    else if (bytes==2)
-    {
-        ((unsigned short *) dst)[0] = (unsigned short) data;
-    }
-    else if (bytes==4)
-    {
-        ((unsigned int *) dst)[0] = (unsigned int) data;
-    }
-#else
     else if (bytes==2)
     {
         ((unsigned char *) dst)[0] = (unsigned char) (data>>8);
@@ -442,7 +425,6 @@ static __inline void gputm(void *dst, unsigned int data, int bytes)
         ((unsigned char *) dst)[2] = (unsigned char) (data>>8);
         ((unsigned char *) dst)[3] = (unsigned char) data;
     }
-#endif
     else if (bytes==3)
     {
         ((unsigned char *) dst)[0] = (unsigned char) (data>>16);
