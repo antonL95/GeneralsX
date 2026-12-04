@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <thread>
 #include <vector>
 
@@ -350,5 +351,61 @@ TEST(RenderTextureDevice, DirtyRectanglesUploadOnlyWhatChanged)
 	ASSERT_TRUE(Convert_Subresource(convert));
 	EXPECT_NE(source, before);
 	EXPECT_EQ(Read(*device, texture, Region(32, 32), whole.rowBytes, 32), expected);
+}
+
+TEST(RenderTextureDevice, ReadsDepthBackAsFloats)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::vector<PixelFormat> formats = {PixelFormat::Depth16, PixelFormat::Depth32Float, PixelFormat::Depth32FloatStencil8};
+	if (device->Caps().depth24Stencil8)
+		formats.push_back(PixelFormat::Depth24Stencil8);
+	for (const PixelFormat format : formats)
+	{
+		TextureDesc desc;
+		desc.format = format;
+		desc.width = 8;
+		desc.height = 6;
+		desc.usage = TextureUsage::DepthTarget;
+		const TextureId depth = device->Create_Texture(desc);
+		ASSERT_TRUE(depth);
+		const TextureId color = device->Create_Texture([] {
+			TextureDesc colorDesc;
+			colorDesc.format = PixelFormat::BGRA8;
+			colorDesc.width = 8;
+			colorDesc.height = 6;
+			colorDesc.usage = TextureUsage::ColorTarget;
+			return colorDesc;
+		}());
+		ASSERT_TRUE(color);
+		device->Begin_Frame();
+		PassDesc pass;
+		pass.colorCount = 1;
+		pass.color[0].texture = color;
+		pass.color[0].load = LoadAction::Clear;
+		pass.depth.texture = depth;
+		pass.depth.depthLoad = LoadAction::Clear;
+		pass.depth.clearDepth = 0.25f;
+		pass.depth.depthStore = StoreAction::Store;
+		pass.depth.stencilLoad = LoadAction::Clear;
+		pass.depth.stencilStore = StoreAction::DontCare;
+		device->Begin_Pass(pass);
+		device->End_Pass();
+		device->End_Frame();
+		TextureRegion region = Region(5, 3);
+		region.x = 2;
+		region.y = 1;
+		const auto bytes = Read(*device, depth, region, 5 * 4, 3);
+		ASSERT_EQ(bytes.size(), 60u) << int(format);
+		for (std::size_t i = 0; i < 15; ++i)
+		{
+			float value = 0.0f;
+			std::memcpy(&value, bytes.data() + i * 4, 4);
+			EXPECT_NEAR(value, 0.25f, 1.0f / 65535.0f) << int(format) << " texel " << i;
+		}
+		TextureRegion outside = Region(8, 6);
+		outside.x = 1;
+		EXPECT_FALSE(device->Read_Texture(depth, outside));
+	}
 }
 }

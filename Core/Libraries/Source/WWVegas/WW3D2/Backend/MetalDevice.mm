@@ -57,6 +57,12 @@ fragment float4 presentFragment(PresentOut in [[stage_in]], texture2d<float> sou
 	}
 	return float4(color, 1.0);
 }
+
+fragment float depthCopyFragment(PresentOut in [[stage_in]], depth2d<float> source [[texture(0)]],
+	constant uint4 &origin [[buffer(0)]])
+{
+	return source.read(uint2(in.position.xy) + origin.xy, origin.z);
+}
 )";
 
 MTLPixelFormat Metal_Format(PixelFormat format)
@@ -289,6 +295,7 @@ public:
 		}
 		PresentVertex = [library newFunctionWithName:@"presentVertex"];
 		PresentFragment = [library newFunctionWithName:@"presentFragment"];
+		DepthCopyFragment = [library newFunctionWithName:@"depthCopyFragment"];
 		MTLTextureDescriptor *rampDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Unorm
 			width:PresentRampEntries height:1 mipmapped:NO];
 		rampDesc.usage = MTLTextureUsageShaderRead;
@@ -304,7 +311,7 @@ public:
 		nearest.sAddressMode = MTLSamplerAddressModeClampToEdge;
 		nearest.tAddressMode = MTLSamplerAddressModeClampToEdge;
 		PresentNearest = [Gpu newSamplerStateWithDescriptor:nearest];
-		return PresentVertex != nil && PresentFragment != nil && Ramp != nil;
+		return PresentVertex != nil && PresentFragment != nil && DepthCopyFragment != nil && Ramp != nil;
 	}
 
 	const Capabilities &Caps() const override { return Capability; }
@@ -381,6 +388,8 @@ public:
 			usage |= MTLTextureUsageShaderRead;
 		if (Has_Usage(desc.usage, TextureUsage::ColorTarget) || Has_Usage(desc.usage, TextureUsage::DepthTarget))
 			usage |= MTLTextureUsageRenderTarget;
+		if (info.depth)
+			usage |= MTLTextureUsageShaderRead;
 		const MTLTextureSwizzleChannels opaque = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed,
 			MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
 		const bool opaqueFormat = desc.format == PixelFormat::BGRX8 || desc.format == PixelFormat::BGR5X1;
@@ -832,7 +841,9 @@ public:
 		if (entry == nullptr || Encoder != nil || region.width == 0 || region.height == 0 || region.depth == 0)
 			return {};
 		const FormatInfo info = Format_Info(entry->desc.format);
-		if (info.depth || info.blockBytes == 0)
+		if (info.depth)
+			return Read_Depth(*entry, region);
+		if (info.blockBytes == 0)
 			return {};
 		auto readback = std::make_shared<ReadbackEntry>();
 		readback->rowBytes = Blocks(region.width, info.blockWidth) * info.blockBytes;
@@ -852,6 +863,74 @@ public:
 		const ReadbackId id{NextId++};
 		Readbacks[id.value] = readback;
 		return id;
+	}
+
+	ReadbackId Read_Depth(const TextureEntry &entry, const TextureRegion &region)
+	{
+		if (entry.desc.kind != TextureKind::Texture2D || entry.desc.samples > 1 || region.depth != 1 || region.slice != 0 ||
+			region.level >= entry.desc.levels)
+			return {};
+		const std::uint32_t levelWidth = std::max(1u, entry.desc.width >> region.level);
+		const std::uint32_t levelHeight = std::max(1u, entry.desc.height >> region.level);
+		if (region.x + region.width > levelWidth || region.y + region.height > levelHeight)
+			return {};
+		id<MTLRenderPipelineState> pipeline = Depth_Copy_Pipeline();
+		if (pipeline == nil)
+			return {};
+		MTLTextureDescriptor *copyDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float
+			width:region.width height:region.height mipmapped:NO];
+		copyDesc.usage = MTLTextureUsageRenderTarget;
+		copyDesc.storageMode = MTLStorageModePrivate;
+		id<MTLTexture> copy = [Gpu newTextureWithDescriptor:copyDesc];
+		if (copy == nil)
+			return {};
+		if (Blit != nil)
+		{
+			[Blit endEncoding];
+			Blit = nil;
+		}
+		if (!InFrame && LooseCopies == nil)
+			LooseCopies = [Queue commandBuffer];
+		id<MTLCommandBuffer> owner = InFrame ? Commands : LooseCopies;
+		MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+		pass.colorAttachments[0].texture = copy;
+		pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+		pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+		id<MTLRenderCommandEncoder> encoder = [owner renderCommandEncoderWithDescriptor:pass];
+		encoder.label = @"depth readback";
+		[encoder setRenderPipelineState:pipeline];
+		[encoder setFragmentTexture:entry.texture atIndex:0];
+		const std::uint32_t origin[4] = {region.x, region.y, region.level, 0};
+		[encoder setFragmentBytes:origin length:sizeof(origin) atIndex:0];
+		[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+		[encoder endEncoding];
+		auto readback = std::make_shared<ReadbackEntry>();
+		readback->rowBytes = region.width * 4;
+		readback->rows = region.height;
+		readback->buffer = [Gpu newBufferWithLength:readback->rowBytes * readback->rows options:MTLResourceStorageModeShared];
+		[Copy_Encoder() copyFromTexture:copy sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+			sourceSize:MTLSizeMake(region.width, region.height, 1) toBuffer:readback->buffer destinationOffset:0
+			destinationBytesPerRow:readback->rowBytes destinationBytesPerImage:readback->rowBytes * readback->rows];
+		[owner addCompletedHandler:^(id<MTLCommandBuffer>) {
+			readback->ready.store(true);
+		}];
+		Flush_Loose_Copies();
+		const ReadbackId id{NextId++};
+		Readbacks[id.value] = readback;
+		return id;
+	}
+
+	id<MTLRenderPipelineState> Depth_Copy_Pipeline()
+	{
+		if (DepthCopyPipeline != nil)
+			return DepthCopyPipeline;
+		MTLRenderPipelineDescriptor *desc = [[MTLRenderPipelineDescriptor alloc] init];
+		desc.vertexFunction = PresentVertex;
+		desc.fragmentFunction = DepthCopyFragment;
+		desc.colorAttachments[0].pixelFormat = MTLPixelFormatR32Float;
+		NSError *failure = nil;
+		DepthCopyPipeline = [Gpu newRenderPipelineStateWithDescriptor:desc error:&failure];
+		return DepthCopyPipeline;
 	}
 
 	bool Readback_Ready(ReadbackId readback) const override
@@ -1112,6 +1191,8 @@ private:
 
 	id<MTLFunction> PresentVertex;
 	id<MTLFunction> PresentFragment;
+	id<MTLFunction> DepthCopyFragment;
+	id<MTLRenderPipelineState> DepthCopyPipeline;
 	id<MTLTexture> Ramp;
 	std::array<std::uint16_t, PresentRampEntries * 4> LoadedRamp{};
 	id<MTLSamplerState> PresentLinear;
