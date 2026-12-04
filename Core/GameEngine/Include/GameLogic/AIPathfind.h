@@ -242,9 +242,15 @@ public:
 #endif
 	void cleanOpenAndClosedLists();
 
+	enum class DestinationSearch
+	{
+		FirstValid,
+		NearestInFirstRing
+	};
+
 	// Adjusts the destination to a spot near dest that is not occupied by other units.
 	Bool adjustDestination(Object *obj, const LocomotorSet& locomotorSet,
-		Coord3D *dest, const Coord3D *groupDest=nullptr);
+		Coord3D *dest, const Coord3D *groupDest=nullptr, DestinationSearch search=DestinationSearch::FirstValid);
 
 	// Adjusts the destination to a spot near dest for landing that is not occupied by other units.
 	Bool adjustToLandingDestination(Object *obj, Coord3D *dest);
