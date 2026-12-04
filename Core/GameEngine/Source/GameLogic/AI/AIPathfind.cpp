@@ -1914,10 +1914,11 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				continue;
 
 			PathfindCell::CellFlags flags = cell->getFlags();
-			if ((flags == PathfindCell::UNIT_GOAL) || (flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
-				info.allyGoal = true;
-			} else if (flags == PathfindCell::NO_UNITS) {
+			if (flags == PathfindCell::NO_UNITS) {
 				continue;  // Nobody is here, so it's ok.
+			}
+			if (flags != PathfindCell::UNIT_PRESENT_MOVING) {
+				info.allyGoal = true;
 			}
 
 			ObjectID posUnit = cell->getPosUnit();

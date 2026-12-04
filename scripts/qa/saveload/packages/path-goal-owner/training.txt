@@ -1,0 +1,16 @@
+150 create Player_1 PathOwnerMover 0 600,3000,0
+150 create Player_1 PathOwnerStander 0 615,3005,0
+152 path-neighbour-probe Player_1 PathOwnerMover 0 standing 610 3000
+153 destroy Player_1 PathOwnerMover 0
+153 destroy Player_1 PathOwnerStander 0
+160 create Player_1 PathOwnerMover 0 600,3000,0
+160 create Player_1 PathOwnerStander 0 615,3005,0
+162 path-goal-set Player_1 PathOwnerStander 0 - 700 3005
+162 path-neighbour-probe Player_1 PathOwnerMover 0 walking 610 3000
+163 destroy Player_1 PathOwnerMover 0
+163 destroy Player_1 PathOwnerStander 0
+240 create Player_1 PathOwnerMover 0 600,3000,0
+240 create Player_1 PathOwnerStander 0 585,3005,0
+246 path-neighbour-probe Player_1 PathOwnerMover 0 resumed 590 3000
+247 destroy Player_1 PathOwnerMover 0
+247 destroy Player_1 PathOwnerStander 0
