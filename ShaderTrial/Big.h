@@ -25,7 +25,7 @@ public:
 	std::optional<std::vector<uint8_t>> read(std::string_view name) const;
 
 private:
-	std::vector<uint8_t> m_bytes;
+	std::string m_path;
 	std::vector<BigMember> m_members;
 };
 

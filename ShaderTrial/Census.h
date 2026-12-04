@@ -2,9 +2,13 @@
 
 #include "Big.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
 namespace ShaderTrial
 {
 
-int runCensus(const BigArchive &archive);
+int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives);
 
 }

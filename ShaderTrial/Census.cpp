@@ -3,6 +3,7 @@
 #include "Effects.h"
 #include "Sm.h"
 
+#include <cctype>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -10,74 +11,119 @@
 namespace ShaderTrial
 {
 
-int runCensus(const BigArchive &archive)
+namespace
 {
+
+bool shaderEntry(const std::string &name)
+{
+	const auto dot = name.rfind('.');
+	if (dot == std::string::npos)
+		return false;
+	std::string extension = name.substr(dot);
+	for (auto &c : extension)
+		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	return extension == ".fx" || extension == ".fxo" || extension == ".vso" || extension == ".pso" ||
+		extension == ".vsh" || extension == ".psh";
+}
+
+uint64_t fnv(const std::vector<uint8_t> &bytes)
+{
+	uint64_t hash = 1469598103934665603ull;
+	for (const auto byte : bytes)
+		hash = (hash ^ byte) * 1099511628211ull;
+	return hash;
+}
+
+}
+
+int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
+{
+	std::set<uint64_t> analysed;
 	std::map<std::string, std::map<std::string, unsigned>> opcodesByModel;
 	std::map<std::string, unsigned> shadersByModel;
 	std::map<std::string, unsigned> acceptedByModel;
 	unsigned relativeShaders = 0, flowShaders = 0, failures = 0;
 	unsigned maxConstant = 0, maxTemp = 0;
 	std::set<std::string> sourceModifiers;
-	for (const auto &member : archive.members())
+	for (const auto &[archiveName, archive] : archives)
 	{
-		if (member.name.size() < 4 || member.name.substr(member.name.size() - 4) != ".fxo")
-			continue;
-		std::string error;
-		const auto effect = loadEffect(archive, member.name, error);
-		if (!effect)
+		for (const auto &member : archive.members())
 		{
-			std::printf("effect\t%s\tparse failed: %s\n", member.name.c_str(), error.c_str());
-			++failures;
-			continue;
-		}
-		unsigned shaders = 0;
-		for (const auto &object : effect->objects)
-		{
-			if (object.size() < 8 || object.size() % 4)
+			if (!shaderEntry(member.name))
 				continue;
-			const auto tokens = tokensOf(object);
-			const uint32_t kind = tokens[0] >> 16;
-			if ((kind != 0xfffe && kind != 0xffff) || ((tokens[0] >> 8) & 0xffu) > 3)
+			const auto bytes = archive.read(member.name);
+			const auto hash = fnv(*bytes);
+			std::printf("entry\t%s\t%s\t%u\t%016llx\n", archiveName.c_str(), member.name.c_str(), member.size,
+				static_cast<unsigned long long>(hash));
+			if (member.name.size() < 4 || member.name.substr(member.name.size() - 4) != ".fxo" || !analysed.insert(hash).second)
 				continue;
-			const auto shader = decode(tokens, error);
-			if (!shader)
+			std::string error;
+			const auto effect = RetailFX::parse(*bytes, error);
+			if (!effect)
 			{
-				std::printf("shader\t%s\tdecode failed: %s\n", member.name.c_str(), error.c_str());
+				std::printf("effect\t%s\tparse failed: %s\n", member.name.c_str(), error.c_str());
 				++failures;
 				continue;
 			}
-			++shaders;
-			const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) +
-				"_" + std::to_string(shader->minor);
-			++shadersByModel[model];
-			if (RetailFX::readProgram(object, !shader->pixel))
-				++acceptedByModel[model];
-			bool relative = false, flow = false;
-			for (const auto &instruction : shader->code)
+			unsigned shaders = 0;
+			std::vector<const std::vector<uint8_t> *> programs;
+			for (const auto &object : effect->objects)
+				programs.push_back(&object);
+			for (const auto &technique : effect->techniques)
+				for (const auto &pass : technique.passes)
+					for (const auto &state : pass.states)
+						if ((state.operation == 146 || state.operation == 147) &&
+							state.resourceUsage == RetailFX::ResourceUsage::Program)
+							programs.push_back(&state.resource);
+			for (const auto *program : programs)
 			{
-				std::string name = opcodeName(instruction.opcode);
-				if (instruction.opcode == OpDcl)
+				const auto &object = *program;
+				if (object.size() < 8 || object.size() % 4)
 					continue;
-				++opcodesByModel[model][name];
-				if (instruction.opcode >= OpRep && instruction.opcode <= OpBreakc)
-					flow = true;
-				if (instruction.hasDestination && instruction.destination.type == RegTemp)
-					maxTemp = std::max(maxTemp, instruction.destination.index);
-				if (instruction.hasDestination && (instruction.destination.shift || instruction.destination.partial))
-					sourceModifiers.insert("dst shift or pp");
-				for (const auto &source : instruction.sources)
+				const auto tokens = tokensOf(object);
+				const uint32_t kind = tokens[0] >> 16;
+				if ((kind != 0xfffe && kind != 0xffff) || ((tokens[0] >> 8) & 0xffu) > 3)
+					continue;
+				const auto shader = decode(tokens, error);
+				if (!shader)
 				{
-					relative = relative || source.relative;
-					if (source.type == RegConst)
-						maxConstant = std::max(maxConstant, source.index);
-					if (source.modifier)
-						sourceModifiers.insert(model + " srcmod " + std::to_string(source.modifier));
+					std::printf("shader\t%s\tdecode failed: %s\n", member.name.c_str(), error.c_str());
+					++failures;
+					continue;
 				}
+				++shaders;
+				const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) +
+					"_" + std::to_string(shader->minor);
+				++shadersByModel[model];
+				if (RetailFX::readProgram(object, !shader->pixel))
+					++acceptedByModel[model];
+				bool relative = false, flow = false;
+				for (const auto &instruction : shader->code)
+				{
+					std::string name = opcodeName(instruction.opcode);
+					if (instruction.opcode == OpDcl)
+						continue;
+					++opcodesByModel[model][name];
+					if (instruction.opcode >= OpRep && instruction.opcode <= OpBreakc)
+						flow = true;
+					if (instruction.hasDestination && instruction.destination.type == RegTemp)
+						maxTemp = std::max(maxTemp, instruction.destination.index);
+					if (instruction.hasDestination && (instruction.destination.shift || instruction.destination.partial))
+						sourceModifiers.insert("dst shift or pp");
+					for (const auto &source : instruction.sources)
+					{
+						relative = relative || source.relative;
+						if (source.type == RegConst)
+							maxConstant = std::max(maxConstant, source.index);
+						if (source.modifier)
+							sourceModifiers.insert(model + " srcmod " + std::to_string(source.modifier));
+					}
+				}
+				relativeShaders += relative;
+				flowShaders += flow;
 			}
-			relativeShaders += relative;
-			flowShaders += flow;
+			std::printf("effect\t%s\t%s\t%u shaders\n", archiveName.c_str(), member.name.c_str(), shaders);
 		}
-		std::printf("effect\t%s\t%u shaders\n", member.name.c_str(), shaders);
 	}
 	for (const auto &[model, count] : shadersByModel)
 		std::printf("model\t%s\t%u shaders\t%u accepted by retailfxprogram\n", model.c_str(), count, acceptedByModel[model]);
