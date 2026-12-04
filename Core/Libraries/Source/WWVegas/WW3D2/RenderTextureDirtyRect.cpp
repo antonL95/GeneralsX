@@ -43,6 +43,19 @@ DirtyRectAccumulator DirtyRectAccumulator::From_Texture_Desc(const TextureDesc &
 	return DirtyRectAccumulator(cfg);
 }
 
+DirtyRectAccumulator DirtyRectAccumulator::From_Texture_Source(const TextureDesc &desc, LegacyFormat sourceFormat,
+	std::size_t maxRectsPerSubresource)
+{
+	DirtyRectAccumulator accumulator = From_Texture_Desc(desc, maxRectsPerSubresource);
+	if (Is_Block_Compressed(sourceFormat) && !accumulator.config_.blockCompressed)
+	{
+		DirtyRectConfig cfg = accumulator.config_;
+		cfg.blockCompressed = true;
+		accumulator.Reset(cfg);
+	}
+	return accumulator;
+}
+
 void DirtyRectAccumulator::Reset(const DirtyRectConfig &config)
 {
 	config_ = config;

@@ -38,7 +38,7 @@ bool W3DLayerTextureState::Add(const void *texture, const Render::TextureRequest
 		Refuse(request, "device refused");
 		return false;
 	}
-	mirror.dirty = Render::DirtyRectAccumulator::From_Texture_Desc(mirror.plan.desc);
+	mirror.dirty = Render::DirtyRectAccumulator::From_Texture_Source(mirror.plan.desc, mirror.plan.sourceFormat);
 	mirror.createdFrame = frame;
 	const bool sampledOnly = request.role == Render::TextureRole::Sampled;
 	mirrors.emplace(texture, std::move(mirror));

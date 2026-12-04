@@ -42,6 +42,8 @@ public:
 	explicit DirtyRectAccumulator(const DirtyRectConfig &config);
 
 	static DirtyRectAccumulator From_Texture_Desc(const TextureDesc &desc, std::size_t maxRectsPerSubresource = 8);
+	static DirtyRectAccumulator From_Texture_Source(const TextureDesc &desc, LegacyFormat sourceFormat,
+		std::size_t maxRectsPerSubresource = 8);
 
 	void Reset(const DirtyRectConfig &config);
 	void Clear();

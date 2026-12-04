@@ -270,4 +270,23 @@ TEST(RenderTextureDirtyRectTest, ClampsBoundsHandlesCubeVolumeAndRejectsBadInput
 	const SourceSubresourcePitch tooSmall{4, 0};
 	EXPECT_FALSE(volAcc.Build_Upload_Regions(LegacyFormat::A8, volUploads, &tooSmall, 1, false, &err));
 }
+
+TEST(RenderTextureDirtyRect, AlignsToBlocksWhenACompressedSourceIsStoredExpanded)
+{
+	TextureDesc desc;
+	desc.format = PixelFormat::BGRA8;
+	desc.width = 16;
+	desc.height = 16;
+	DirtyRectAccumulator plain = DirtyRectAccumulator::From_Texture_Source(desc, LegacyFormat::A8R8G8B8);
+	EXPECT_FALSE(plain.Config().blockCompressed);
+	DirtyRectAccumulator dirty = DirtyRectAccumulator::From_Texture_Source(desc, LegacyFormat::DXT1);
+	ASSERT_TRUE(dirty.Config().blockCompressed);
+	ASSERT_TRUE(dirty.Mark_Rect(0, 5, 6, 2, 3));
+	const std::vector<TextureRegion> regions = dirty.Drain_Regions();
+	ASSERT_EQ(regions.size(), 1u);
+	EXPECT_EQ(regions[0].x, 4u);
+	EXPECT_EQ(regions[0].y, 4u);
+	EXPECT_EQ(regions[0].width, 4u);
+	EXPECT_EQ(regions[0].height, 8u);
+}
 }
