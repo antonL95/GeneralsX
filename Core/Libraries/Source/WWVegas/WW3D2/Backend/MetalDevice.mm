@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 
 #include "RenderDevice.h"
+#include "MetalShaders.h"
 #include "RenderTransientChunks.h"
 
 #include <algorithm>
@@ -481,14 +482,12 @@ public:
 		return id;
 	}
 
-	ShaderId Create_Shader(const ShaderDesc &, std::string *error) override
+	ShaderId Create_Shader(const ShaderDesc &desc, std::string *error) override
 	{
-		if (error)
-			*error = "the Metal backend translates shaders once chunk 3 lands";
-		return {};
+		return Shaders.create(Gpu, desc, error);
 	}
 
-	void Release_Shader(ShaderId) override {}
+	void Release_Shader(ShaderId shader) override { Shaders.release(shader); }
 
 	VertexLayoutId Create_Vertex_Layout(const VertexLayoutDesc &desc) override
 	{
@@ -507,9 +506,35 @@ public:
 				*error = "point lists and triangle fans are not drawn by the Metal backend";
 			return {};
 		}
-		if (error)
-			*error = "the Metal backend creates pipelines once chunk 3 lands";
-		return {};
+		static_assert(MetalShaders::StreamBufferBase == VertexStreamBufferBase);
+		const MetalShaders::Shader *vertex = Shaders.find(desc.vertexShader);
+		const MetalShaders::Shader *pixel = desc.pixelShader ? Shaders.find(desc.pixelShader) : nullptr;
+		const auto layout = Layouts.find(desc.vertexLayout.value);
+		if (vertex == nullptr || (desc.pixelShader && pixel == nullptr) || (desc.vertexLayout && layout == Layouts.end()))
+		{
+			if (error)
+				*error = "pipeline names a shader or vertex layout that does not exist";
+			return {};
+		}
+		MetalShaders::Targets targets;
+		for (std::uint32_t i = 0; i < MaxColorTargets; ++i)
+			targets.color[i] = Metal_Format(desc.targets.color[i]);
+		targets.depth = Metal_Format(desc.targets.depth);
+		targets.stencil = Format_Info(desc.targets.depth).stencil ? targets.depth : MTLPixelFormatInvalid;
+		PipelineEntry entry;
+		entry.state = MetalShaders::makePipeline(Gpu, desc, *vertex, pixel,
+			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, error);
+		if (entry.state == nil)
+			return {};
+		entry.depthStencil = MetalShaders::makeDepthStencil(Gpu, desc.depthStencil, targets);
+		entry.primitive = MetalShaders::primitiveFor(desc.topology);
+		entry.cull = MetalShaders::cullFor(desc.raster.cull);
+		entry.winding = desc.raster.frontFace == FrontFace::Clockwise ? MTLWindingClockwise : MTLWindingCounterClockwise;
+		entry.fill = desc.raster.fill == FillMode::Wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill;
+		entry.depthClip = desc.raster.depthClip ? MTLDepthClipModeClip : MTLDepthClipModeClamp;
+		const PipelineId id{NextId++};
+		Pipelines[id.value] = entry;
+		return id;
 	}
 
 	std::uint32_t Pipeline_Cache_Size() const override { return static_cast<std::uint32_t>(Pipelines.size()); }
@@ -690,6 +715,7 @@ public:
 			Note_Target_Size(entry->texture, 0);
 		}
 		Encoder = [Commands renderCommandEncoderWithDescriptor:pass];
+		[Encoder setVertexBytes:MetalShaders::MissingAttribute length:sizeof(MetalShaders::MissingAttribute) atIndex:MetalShaders::MissingAttributeBufferIndex];
 		if (desc.label)
 			Encoder.label = @(desc.label);
 		CurrentPipeline = {};
@@ -1228,6 +1254,7 @@ private:
 	std::map<SamplerKey, SamplerId> SamplerIds;
 	std::unordered_map<std::uint32_t, VertexLayoutDesc> Layouts;
 	std::unordered_map<std::uint32_t, PipelineEntry> Pipelines;
+	MetalShaders::ShaderSet Shaders;
 	std::unordered_map<std::uint32_t, std::shared_ptr<ReadbackEntry>> Readbacks;
 	std::unordered_map<NSUInteger, id<MTLRenderPipelineState>> PresentPipelines;
 	std::array<FrameSlot, FramesInFlight> Slots;

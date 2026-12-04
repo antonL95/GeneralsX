@@ -113,3 +113,20 @@ target_link_libraries(retail_shader_handwritten PRIVATE
     ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib
 )
 set_target_properties(retail_shader_handwritten PROPERTIES BUILD_RPATH "${SHADER_TRIAL_VULKAN_SDK}/lib;${SHADER_TRIAL_DXVK_BUILD}/src/d3d9")
+
+add_executable(retail_shader_device
+    Capture.cpp
+    Capture.h
+    DeviceCheck.cpp
+    DeviceCheck.h
+    DeviceMain.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RetailPass.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxstate.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderDevice.cpp
+)
+target_compile_features(retail_shader_device PRIVATE cxx_std_20)
+target_include_directories(retail_shader_device PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
+target_link_libraries(retail_shader_device PRIVATE core_render_metal core_retail_shader_cross)
+target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)

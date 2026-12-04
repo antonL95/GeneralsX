@@ -1,0 +1,388 @@
+#include "DeviceCheck.h"
+
+#include "Capture.h"
+#include "RetailPass.h"
+#include "RetailShader/Bytecode.h"
+#include "RetailShader/FixedDraw.h"
+#include "RetailShader/FixedFunction.h"
+#include "RetailShader/Spirv.h"
+#include "retailfx.h"
+#include "retailfxstate.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <thread>
+#include <vector>
+
+namespace ShaderTrial
+{
+namespace
+{
+
+std::uint64_t spirvHash(const std::vector<std::uint32_t> &words)
+{
+	std::uint64_t hash = 0xcbf29ce484222325ull;
+	for (const auto word : words)
+		hash = (hash ^ word) * 0x100000001b3ull;
+	return hash;
+}
+
+std::string firstLine(const std::string &text)
+{
+	return text.substr(0, std::min(text.find('\n'), std::size_t(240)));
+}
+
+Render::VertexLayoutDesc layoutFor(const RetailShader::Interface &vertex, bool positionOnly)
+{
+	Render::VertexLayoutDesc layout;
+	std::uint32_t count = 0;
+	for (const auto &input : vertex.inputs)
+	{
+		if (count >= Render::MaxVertexAttributes)
+			break;
+		if (positionOnly && !(input.usage == RetailShader::UsagePosition && input.usageIndex == 0))
+			continue;
+		layout.attributes[count] = {input.location, 0, count * 16, Render::AttributeFormat::Float4};
+		++count;
+	}
+	layout.attributeCount = count;
+	layout.streams[0].stride = std::max(count, 1u) * 16;
+	layout.streamCount = 1;
+	return layout;
+}
+
+std::vector<const std::vector<std::uint8_t> *> programsOf(const RetailFX::Effect &effect, const RetailFX::State &state)
+{
+	std::vector<const std::vector<std::uint8_t> *> programs;
+	if (state.resourceUsage == RetailFX::ResourceUsage::Program)
+		programs.push_back(&state.resource);
+	else if (state.resourceUsage == RetailFX::ResourceUsage::ArraySelector)
+	{
+		const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+			[&](const auto &item) { return item.value.name == state.parameterReference; });
+		if (parameter != effect.parameters.end())
+			for (const auto &element : parameter->value.elements)
+				if (element.object && *element.object < effect.objects.size())
+					programs.push_back(&effect.objects[*element.object]);
+	}
+	return programs;
+}
+
+}
+
+bool DeviceCheck::open(std::string &error)
+{
+	m_device = Render::Create_Offscreen_Device(Render::Backend::Metal, &error);
+	return m_device != nullptr;
+}
+
+void DeviceCheck::fail(const std::string &label, const std::string &stage, const std::string &message)
+{
+	std::printf("fail\t%s\tdevice\t%s\t%s\n", label.c_str(), stage.c_str(), firstLine(message).c_str());
+	++m_counts.failures;
+}
+
+bool DeviceCheck::shader(const RetailShader::Translation &translation, const std::string &label, Render::ShaderId *id)
+{
+	const auto key = std::make_pair(spirvHash(translation.spirv), translation.interface.pixel);
+	if (const auto found = m_shaders.find(key); found != m_shaders.end())
+	{
+		if (id)
+			*id = found->second;
+		return true;
+	}
+	Render::ShaderDesc desc;
+	desc.stage = translation.interface.pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
+	desc.spirv = translation.spirv.data();
+	desc.spirvWords = translation.spirv.size();
+	desc.floatRegisters = translation.interface.floatConstantsUsed;
+	desc.intRegisters = translation.interface.intConstantsUsed;
+	desc.boolRegisters = translation.interface.boolConstantsUsed;
+	desc.textureSlotMask = RetailShader::textureSlotMask(translation.interface);
+	desc.label = label.c_str();
+	std::string error;
+	const Render::ShaderId shader = m_device->Create_Shader(desc, &error);
+	if (!shader)
+	{
+		fail(label, "shader", error);
+		return false;
+	}
+	++m_counts.shaders;
+	m_shaders.emplace(key, shader);
+	if (id)
+		*id = shader;
+	return true;
+}
+
+bool DeviceCheck::pipeline(const RetailShader::Translation &vertex, Render::ShaderId vertexId, Render::ShaderId pixelId,
+	const RetailShader::PassState &state, bool positionOnly, const std::string &label)
+{
+	Render::PipelineDesc base;
+	base.targets.colorCount = 1;
+	base.targets.color[0] = Render::PixelFormat::BGRA8;
+	base.targets.depth = Render::PixelFormat::Depth32FloatStencil8;
+	std::vector<RetailPass::Issue> issues;
+	Render::PipelineDesc desc = RetailPass::pipelineFor(state, base, &issues);
+	for (const auto &issue : issues)
+		std::printf("issue\t%s\t%s\t%s\n", label.c_str(), issue.state, issue.reason.c_str());
+	desc.vertexShader = vertexId;
+	desc.pixelShader = pixelId;
+	desc.vertexLayout = m_device->Create_Vertex_Layout(layoutFor(vertex.interface, positionOnly));
+	desc.topology = Render::Topology::TriangleList;
+	desc.label = label.c_str();
+	std::string error;
+	if (!m_device->Create_Pipeline(desc, &error))
+	{
+		fail(label, positionOnly ? "pipeline-missing-inputs" : "pipeline", error);
+		return false;
+	}
+	++m_counts.pipelines;
+	return true;
+}
+
+void DeviceCheck::effect(const std::filesystem::path &file)
+{
+	std::ifstream stream(file, std::ios::binary);
+	const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(stream)), {});
+	std::string error;
+	const auto effect = RetailFX::parse(bytes, error);
+	if (!effect)
+		return;
+	const std::string name = file.stem().string();
+	const auto parameterDefault = [&](std::string_view parameter) -> std::optional<RetailFX::ParameterValue> {
+		for (const auto &item : effect->parameters)
+			if (item.value.name == parameter)
+				return RetailFX::ParameterValue{RetailFX::stateValueType(item.value.type), item.value.words};
+		return std::nullopt;
+	};
+	for (const auto &technique : effect->techniques)
+		for (std::size_t passIndex = 0; passIndex < technique.passes.size(); ++passIndex)
+		{
+			const auto &pass = technique.passes[passIndex];
+			const std::string label = name + ":" + technique.name + "/" + std::to_string(passIndex);
+			const auto prepared = RetailFX::preparePass(pass, error);
+			if (!prepared)
+			{
+				fail(label, "pass", error);
+				continue;
+			}
+			const auto record = RetailFX::evaluatePass(*prepared,
+				[](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {}, parameterDefault, error);
+			if (!record)
+			{
+				fail(label, "pass", error);
+				continue;
+			}
+			std::vector<RetailShader::Translation> vertices, pixels;
+			for (const auto &state : pass.states)
+			{
+				if (state.operation != 146 && state.operation != 147)
+					continue;
+				for (const auto *program : programsOf(*effect, state))
+				{
+					auto translation = RetailShader::translateToSpirv(RetailShader::tokensFromBytes(*program), RetailShader::Options{}, error);
+					if (!translation)
+					{
+						fail(label, "translate", error);
+						continue;
+					}
+					(state.operation == 146 ? vertices : pixels).push_back(std::move(*translation));
+				}
+			}
+			if (vertices.empty())
+				continue;
+			std::vector<Render::ShaderId> vertexIds(vertices.size()), pixelIds(pixels.size());
+			for (std::size_t i = 0; i < vertices.size(); ++i)
+				shader(vertices[i], label + " vs" + std::to_string(i), &vertexIds[i]);
+			for (std::size_t i = 0; i < pixels.size(); ++i)
+				shader(pixels[i], label + " ps" + std::to_string(i), &pixelIds[i]);
+			const Render::ShaderId firstPixel = pixelIds.empty() ? Render::ShaderId{} : pixelIds[0];
+			for (std::size_t i = 0; i < vertices.size(); ++i)
+			{
+				if (!vertexIds[i] || (!pixelIds.empty() && !firstPixel))
+					continue;
+				const std::string pair = label + " vs" + std::to_string(i) + "+ps0";
+				pipeline(vertices[i], vertexIds[i], firstPixel, record->state, false, pair);
+				pipeline(vertices[i], vertexIds[i], firstPixel, record->state, true, pair);
+			}
+			for (std::size_t i = 1; i < pixels.size(); ++i)
+				if (vertexIds[0] && pixelIds[i])
+					pipeline(vertices[0], vertexIds[0], pixelIds[i], record->state, false, label + " vs0+ps" + std::to_string(i));
+		}
+}
+
+void DeviceCheck::fixedCaptures(const std::filesystem::path &folder)
+{
+	std::vector<std::filesystem::path> captures;
+	for (const auto &entry : std::filesystem::directory_iterator(folder))
+		if (entry.path().filename().string().starts_with("capture.bin") && isFixedCapture(entry.path().string()))
+			captures.push_back(entry.path());
+	std::sort(captures.begin(), captures.end());
+	std::set<std::pair<std::uint64_t, std::uint64_t>> seen;
+	for (const auto &path : captures)
+	{
+		std::string error;
+		const auto capture = readFixedCapture(path.string(), error);
+		const std::string label = path.filename().string();
+		if (!capture)
+		{
+			fail(label, "capture", error);
+			continue;
+		}
+		const bool pixelFixed = capture->ps.empty();
+		const auto vertexKey = RetailShader::fixedVertexKey(capture->state, pixelFixed, error);
+		const auto pixelKey = pixelFixed ? RetailShader::fixedPixelKey(capture->state, error) : std::nullopt;
+		if (!vertexKey || (pixelFixed && !pixelKey))
+		{
+			fail(label, "fixed-key", error);
+			continue;
+		}
+		const auto keys = std::make_pair(RetailShader::fixedKeyHash(*vertexKey),
+			pixelFixed ? RetailShader::fixedKeyHash(*pixelKey) : RetailShader::bytecodeHash(capture->ps));
+		if (!seen.insert(keys).second)
+			continue;
+		auto vertex = RetailShader::fixedVertexShader(*vertexKey, error);
+		auto pixel = pixelFixed ? RetailShader::fixedPixelShader(*pixelKey, error)
+								: RetailShader::translateToSpirv(capture->ps, RetailShader::Options{}, error);
+		if (!vertex || !pixel)
+		{
+			fail(label, "fixed-translate", error);
+			continue;
+		}
+		for (auto *translation : {&*vertex, &*pixel})
+			if (translation->spirv.empty())
+			{
+				auto spirv = RetailShader::spirvFromGlsl(translation->text, translation->interface.pixel, error);
+				if (spirv)
+					translation->spirv = std::move(*spirv);
+			}
+		if (vertex->spirv.empty() || pixel->spirv.empty())
+		{
+			fail(label, "fixed-spirv", error);
+			continue;
+		}
+		++m_counts.fixedKeys;
+		Render::ShaderId vertexId, pixelId;
+		if (!shader(*vertex, label + " ff-vs", &vertexId) || !shader(*pixel, label + " ff-ps", &pixelId))
+			continue;
+		RetailShader::FixedVertexKey clipKey = *vertexKey;
+		clipKey.clipPlanes = clipKey.position != RetailShader::PositionKind::Screen;
+		if (clipKey.clipPlanes && !vertexKey->clipPlanes)
+		{
+			auto clip = RetailShader::fixedVertexShader(clipKey, error);
+			auto spirv = clip ? RetailShader::spirvFromGlsl(clip->text, false, error) : std::nullopt;
+			if (!spirv)
+				fail(label, "fixed-clip", error);
+			else
+			{
+				clip->spirv = std::move(*spirv);
+				shader(*clip, label + " ff-vs-clip");
+			}
+		}
+		pipeline(*vertex, vertexId, pixelId, RetailShader::PassState{}, false, label + " ff");
+	}
+}
+
+
+bool DeviceCheck::missingInputDraw()
+{
+	const char *vertexSource = "#version 450\nlayout(location = 0) in vec4 position;\nlayout(location = 1) in vec4 color;\n"
+		"layout(location = 0) out vec4 shade;\nvoid main() { shade = color; gl_Position = position; }\n";
+	const char *pixelSource = "#version 450\nlayout(location = 0) in vec4 shade;\nlayout(location = 0) out vec4 target;\n"
+		"void main() { target = shade; }\n";
+	std::string error;
+	const auto vertexSpirv = RetailShader::spirvFromGlsl(vertexSource, false, error);
+	const auto pixelSpirv = vertexSpirv ? RetailShader::spirvFromGlsl(pixelSource, true, error) : std::nullopt;
+	if (!pixelSpirv)
+	{
+		fail("missing-input-draw", "glsl", error);
+		return false;
+	}
+	Render::ShaderDesc vertexDesc;
+	vertexDesc.stage = Render::ShaderStage::Vertex;
+	vertexDesc.spirv = vertexSpirv->data();
+	vertexDesc.spirvWords = vertexSpirv->size();
+	Render::ShaderDesc pixelDesc = vertexDesc;
+	pixelDesc.stage = Render::ShaderStage::Pixel;
+	pixelDesc.spirv = pixelSpirv->data();
+	pixelDesc.spirvWords = pixelSpirv->size();
+	const Render::ShaderId vertex = m_device->Create_Shader(vertexDesc, &error);
+	const Render::ShaderId pixel = vertex ? m_device->Create_Shader(pixelDesc, &error) : Render::ShaderId{};
+	if (!pixel)
+	{
+		fail("missing-input-draw", "shader", error);
+		return false;
+	}
+	Render::VertexLayoutDesc layout;
+	layout.attributes[0] = {0, 0, 0, Render::AttributeFormat::Float4};
+	layout.attributeCount = 1;
+	layout.streams[0].stride = 16;
+	layout.streamCount = 1;
+	Render::PipelineDesc desc;
+	desc.vertexShader = vertex;
+	desc.pixelShader = pixel;
+	desc.raster.cull = Render::CullMode::None;
+	desc.vertexLayout = m_device->Create_Vertex_Layout(layout);
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = Render::PixelFormat::BGRA8;
+	const Render::PipelineId pipeline = m_device->Create_Pipeline(desc, &error);
+	if (!pipeline)
+	{
+		fail("missing-input-draw", "pipeline", error);
+		return false;
+	}
+	const float corners[] = {-1.0f, -1.0f, 0.5f, 1.0f, 3.0f, -1.0f, 0.5f, 1.0f, -1.0f, 3.0f, 0.5f, 1.0f};
+	Render::BufferDesc bufferDesc;
+	bufferDesc.bytes = sizeof(corners);
+	bufferDesc.initialData = corners;
+	const Render::BufferId buffer = m_device->Create_Buffer(bufferDesc);
+	Render::TextureDesc targetDesc;
+	targetDesc.format = Render::PixelFormat::BGRA8;
+	targetDesc.width = 4;
+	targetDesc.height = 4;
+	targetDesc.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
+	const Render::TextureId target = m_device->Create_Texture(targetDesc);
+	m_device->Begin_Frame();
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = Render::LoadAction::Clear;
+	pass.color[0].clearColor[0] = 1.0f;
+	pass.color[0].clearColor[3] = 1.0f;
+	m_device->Begin_Pass(pass);
+	m_device->Set_Pipeline(pipeline);
+	m_device->Set_Viewport({0.0f, 0.0f, 4.0f, 4.0f, 0.0f, 1.0f});
+	const Render::VertexBufferBinding binding{buffer, 0};
+	m_device->Set_Vertex_Buffers(0, &binding, 1);
+	Render::DrawArguments draw;
+	draw.vertexCount = 3;
+	m_device->Draw(draw);
+	m_device->End_Pass();
+	Render::TextureRegion region;
+	region.width = 4;
+	region.height = 4;
+	const Render::ReadbackId readback = m_device->Read_Texture(target, region);
+	m_device->End_Frame();
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!m_device->Readback_Ready(readback) && std::chrono::steady_clock::now() < end)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> pixels(4 * 4 * 4);
+	if (!m_device->Take_Readback(readback, pixels.data(), 16))
+	{
+		fail("missing-input-draw", "readback", "no readback");
+		return false;
+	}
+	for (std::size_t i = 0; i < 16; ++i)
+		if (pixels[i * 4] != 0 || pixels[i * 4 + 1] != 0 || pixels[i * 4 + 2] != 0 || pixels[i * 4 + 3] != 255)
+		{
+			fail("missing-input-draw", "pixel", "pixel " + std::to_string(i) + " is " + std::to_string(pixels[i * 4 + 2]) + " " + std::to_string(pixels[i * 4 + 1]) + " " + std::to_string(pixels[i * 4]) + " " + std::to_string(pixels[i * 4 + 3]) + ", not the (0, 0, 0, 1) missing input colour");
+			return false;
+		}
+	return true;
+}
+
+}
