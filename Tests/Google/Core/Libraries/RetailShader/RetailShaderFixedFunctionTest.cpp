@@ -312,3 +312,15 @@ TEST(RetailShaderFixedFunction, TransposedMatricesFillFourRegisters)
 	EXPECT_EQ(constants.c[3][0], 4.0f);
 	EXPECT_EQ(constants.c[3][3], 16.0f);
 }
+
+TEST(RetailShaderFixedFunction, ClipVariantWritesClipDistancesFromTheProjectedPosition)
+{
+	FixedVertexKey key = unlitTextured();
+	EXPECT_FALSE(contains(vertexText(key), "gl_ClipDistance"));
+	key.clipPlanes = true;
+	const std::string text = vertexText(key);
+	EXPECT_TRUE(contains(text, "vec4 bumpLuminance[8]; vec4 clipPlanes[6]; } U;"));
+	EXPECT_TRUE(contains(text, "out float gl_ClipDistance[6];"));
+	EXPECT_TRUE(contains(text, "\tgl_ClipDistance[3] = dot(U.clipPlanes[3], gl_Position);\n"));
+	EXPECT_NE(fixedKeyHash(key), fixedKeyHash(unlitTextured()));
+}

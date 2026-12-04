@@ -63,7 +63,7 @@ public:
 		const bool screen = m_key.position == PositionKind::Screen;
 		if (screen && m_key.lighting)
 			throw std::runtime_error("lighting with pretransformed vertices");
-		std::string out = "#version 450\n" + Glsl::uniformBlock(false, FixedRegister::vertexCount, 0);
+		std::string out = "#version 450\n" + Glsl::uniformBlock(false, FixedRegister::vertexCount, 0, m_key.clipPlanes);
 		addInput(out, positionLocation, screen ? UsagePositionT : UsagePosition, 0, "position");
 		if (m_key.normal)
 			addInput(out, normalLocation, UsageNormal, 0, "normal");
@@ -79,6 +79,8 @@ public:
 				addInput(out, texcoordLocation + set, UsageTexcoord, set, "texcoord" + text(set));
 		}
 		out += "invariant gl_Position;\n";
+		if (m_key.clipPlanes)
+			out += Glsl::clipDistanceOutput();
 		for (uint32_t location = 0; location < legacyVaryingCount; ++location)
 		{
 			out += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
@@ -110,6 +112,8 @@ public:
 			else
 				out += "\tvec3 normal = vec3(0.0);\n";
 			out += "\tgl_Position = " + transform("eye", FixedRegister::projection) + ";\n";
+			if (m_key.clipPlanes)
+				out += Glsl::clipDistances("gl_Position");
 		}
 		out += lighting();
 		for (uint32_t stage = 0; stage < fixedStageCount; ++stage)
@@ -501,7 +505,7 @@ uint64_t fixedKeyHash(const FixedVertexKey &key)
 	hasher.add(static_cast<uint64_t>(key.position) | uint64_t(key.normal) << 8 | uint64_t(key.diffuse) << 9 |
 		uint64_t(key.specular) << 10 | uint64_t(key.lighting) << 11 | uint64_t(key.localViewer) << 12 |
 		uint64_t(key.normalizeNormals) << 13 | uint64_t(key.specularEnable) << 14 | uint64_t(key.colorVertex) << 15 |
-		uint64_t(key.rangeFog) << 16 | uint64_t(key.pointSize) << 17 | uint64_t(key.pointScale) << 18 |
+		uint64_t(key.rangeFog) << 16 | uint64_t(key.pointSize) << 17 | uint64_t(key.pointScale) << 18 | uint64_t(key.clipPlanes) << 19 |
 		static_cast<uint64_t>(key.diffuseSource) << 24 | static_cast<uint64_t>(key.ambientSource) << 28 |
 		static_cast<uint64_t>(key.specularSource) << 32 | static_cast<uint64_t>(key.emissiveSource) << 36);
 	for (const auto size : key.texcoordSizes)

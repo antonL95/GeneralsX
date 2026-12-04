@@ -28,6 +28,7 @@ struct Tally
 	unsigned spirv = 0;
 	unsigned valid = 0;
 	unsigned cross = 0;
+	unsigned clip = 0;
 };
 
 std::vector<uint8_t> readFile(const std::filesystem::path &path)
@@ -161,23 +162,47 @@ int main(int argc, char **argv)
 				fail("msl-cross", stageError);
 				ok = false;
 			}
+			if (!shader->pixel)
+			{
+				RetailShader::Options clipOptions;
+				clipOptions.clipPlanes = true;
+				std::string clipError;
+				const auto clip = RetailShader::translateToSpirv(program.tokens, clipOptions, clipError);
+				std::string clipMessage;
+				validator.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *text) {
+					if (clipMessage.empty())
+						clipMessage = text;
+				});
+				const auto clipCross = clip && validator.Validate(clip->spirv)
+					? RetailShader::mslFromSpirv(clip->spirv, RetailShader::mslContract(clip->interface), clipError)
+					: std::nullopt;
+				if (clipCross && clipCross->text.find("[[clip_distance]]") != std::string::npos &&
+					ShaderTrial::compileMsl(clipCross->text, clipError))
+					++tally.clip;
+				else
+				{
+					fail("clip", clipError.empty() ? (clipMessage.empty() ? std::string("no clip distance output") : clipMessage) : clipError);
+					ok = false;
+				}
+			}
 			if (!ok)
 				++failing;
 		}
 	Tally total;
 	for (const auto &[model, tally] : tallies)
 	{
-		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\n", model.c_str(),
-			tally.shaders, tally.translated, tally.spirv, tally.valid, tally.cross);
+		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\tclip=%u\n", model.c_str(),
+			tally.shaders, tally.translated, tally.spirv, tally.valid, tally.cross, tally.clip);
 		total.shaders += tally.shaders;
 		total.translated += tally.translated;
 		total.spirv += tally.spirv;
 		total.valid += tally.valid;
 		total.cross += tally.cross;
+		total.clip += tally.clip;
 	}
 	for (const auto &[reason, count] : reasons)
 		std::printf("reason\t%u\t%s\n", count, reason.c_str());
-	std::printf("total\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\tfailing=%u\n",
-		total.shaders, total.translated, total.spirv, total.valid, total.cross, failing);
+	std::printf("total\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\tclip=%u\tfailing=%u\n",
+		total.shaders, total.translated, total.spirv, total.valid, total.cross, total.clip, failing);
 	return failing ? 1 : 0;
 }

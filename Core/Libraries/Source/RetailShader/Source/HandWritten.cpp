@@ -269,7 +269,7 @@ Translation wavePixel()
 		"\tvec4 oC0 = t1 * in_l" + text(varyingColor) + ";\n");
 }
 
-Translation waveVertex()
+Translation waveVertex(bool clipPlanes)
 {
 	Interface iface;
 	iface.pixel = false;
@@ -282,11 +282,13 @@ Translation waveVertex()
 		{2, UsageTexcoord, 0, true}
 	};
 
-	std::string glsl = "#version 450\n" + Glsl::uniformBlock(false, 7, 0) +
+	std::string glsl = "#version 450\n" + Glsl::uniformBlock(false, 7, 0, clipPlanes) +
 		"layout(location = 0) in vec4 in_v0;\n"
 		"layout(location = 1) in vec4 in_v1;\n"
 		"layout(location = 2) in vec4 in_v2;\n"
 		"invariant gl_Position;\n";
+	if (clipPlanes)
+		glsl += Glsl::clipDistanceOutput();
 
 	for (uint32_t i = 0; i < 8; ++i)
 	{
@@ -306,6 +308,7 @@ Translation waveVertex()
 	glsl += "void main()\n{\n"
 		"\tvec4 pos = vec4(dot(in_v0, U.c[2]), dot(in_v0, U.c[3]), dot(in_v0, U.c[4]), dot(in_v0, U.c[5]));\n"
 		"\tgl_Position = pos;\n"
+		+ (clipPlanes ? Glsl::clipDistances("pos") : std::string()) +
 		"\tfloat invW = pos.w == 1.0 ? 1.0 : 1.0 / pos.w;\n"
 		"\tvec2 proj = pos.xy * invW;\n"
 		"\tout_l0 = in_v2;\n"
@@ -326,7 +329,7 @@ Translation waveVertex()
 
 }
 
-std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error)
+std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options)
 {
 	(void)error;
 	if (tokens.empty())
@@ -348,7 +351,7 @@ std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, s
 		case hashWaterReflection: return waterReflection();
 		case hashMonochrome: return monochrome();
 		case hashWavePixel: return wavePixel();
-		case hashWaveVertex: return waveVertex();
+		case hashWaveVertex: return waveVertex(options.clipPlanes);
 	}
 	return std::nullopt;
 }

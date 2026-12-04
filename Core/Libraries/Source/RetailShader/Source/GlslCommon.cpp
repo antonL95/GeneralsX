@@ -5,7 +5,7 @@
 namespace RetailShader::Glsl
 {
 
-std::string uniformBlock(bool pixel, uint32_t floatRegisters, uint32_t intRegisters)
+std::string uniformBlock(bool pixel, uint32_t floatRegisters, uint32_t intRegisters, bool clipPlanes)
 {
 	std::string registers;
 	if (floatRegisters)
@@ -15,7 +15,21 @@ std::string uniformBlock(bool pixel, uint32_t floatRegisters, uint32_t intRegist
 	return "layout(std140, set = 0, binding = " +
 		std::to_string(pixel ? glslPixelConstantBinding : glslVertexConstantBinding) + ") uniform Constants {" + registers +
 		" uint b; vec4 alphaTest; vec4 fogColor; vec4 fog; vec4 bumpMatrix[" + std::to_string(bumpStageCount) +
-		"]; vec4 bumpLuminance[" + std::to_string(bumpStageCount) + "]; } U;\n";
+		"]; vec4 bumpLuminance[" + std::to_string(bumpStageCount) + "];" +
+		(clipPlanes ? " vec4 clipPlanes[" + std::to_string(clipPlaneSlots) + "];" : std::string()) + " } U;\n";
+}
+
+std::string clipDistanceOutput()
+{
+	return "out float gl_ClipDistance[" + std::to_string(clipPlaneSlots) + "];\n";
+}
+
+std::string clipDistances(const std::string &position)
+{
+	std::string result;
+	for (uint32_t plane = 0; plane < clipPlaneSlots; ++plane)
+		result += "\tgl_ClipDistance[" + std::to_string(plane) + "] = dot(U.clipPlanes[" + std::to_string(plane) + "], " + position + ");\n";
+	return result;
 }
 
 std::string alphaTestFunction()

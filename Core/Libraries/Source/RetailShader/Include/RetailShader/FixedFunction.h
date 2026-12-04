@@ -108,6 +108,7 @@ struct FixedVertexKey
 	bool rangeFog = false;
 	bool pointSize = false;
 	bool pointScale = false;
+	bool clipPlanes = false;
 
 	auto operator<=>(const FixedVertexKey &) const = default;
 };

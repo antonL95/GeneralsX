@@ -385,6 +385,8 @@ private:
 		m_samplers[slot] = m_options.textureKinds[slot];
 	}
 
+	bool clipPlanes() const { return !m_shader.pixel && m_options.clipPlanes; }
+
 	std::string prelude() const
 	{
 		std::string result;
@@ -394,7 +396,7 @@ private:
 				"#define BITS(x) uintBitsToFloat(x)\n#define DISCARD discard\n"
 				"#define CONSTANTS int unusedConstants\n#define PASS_CONSTANTS 0\n"
 				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n") +
-			Glsl::uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed);
+			Glsl::uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed, clipPlanes());
 		result +=
 			"float d_mul1(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }\n"
 			"float4 d_mul(float4 a, float4 b) { return float4(d_mul1(a.x, b.x), d_mul1(a.y, b.y), d_mul1(a.z, b.z),"
@@ -565,12 +567,16 @@ private:
 		const std::string fix = "\tfloat4 p = " + position + ";\n";
 		std::string result = vertexInputs();
 		result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
+		if (clipPlanes())
+			result += Glsl::clipDistanceOutput();
 		for (const auto &[location, value] : outputs)
 			result += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
 		result += "void main()\n{\n";
 		for (const auto &[reg, slot] : m_inputs)
 			result += "\tvec4 v" + text(reg) + " = in_v" + text(reg) + ";\n";
 		result += declarations() + body + fix + "\tgl_Position = p;\n";
+		if (clipPlanes())
+			result += Glsl::clipDistances("p");
 		for (const auto &[location, value] : outputs)
 			result += "\tout_l" + text(location) + " = " + value + ";\n";
 		result += "}\n";
@@ -1169,7 +1175,7 @@ std::optional<Translation> translate(const Shader &shader, const Options &option
 
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error)
 {
-	if (auto written = handWrittenShader(tokens, error))
+	if (auto written = handWrittenShader(tokens, error, options))
 		return written;
 	const auto shader = decode(tokens, error);
 	if (!shader)

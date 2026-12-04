@@ -67,6 +67,8 @@ constexpr uint32_t uniformRegisterBytes = 16;
 constexpr uint32_t uniformBoolBytes = 16;
 constexpr uint32_t uniformFixedBytes = sizeof(FixedState);
 static_assert(uniformFixedBytes == 304);
+constexpr uint32_t clipPlaneSlots = 6;
+constexpr uint32_t uniformClipBytes = clipPlaneSlots * uniformRegisterBytes;
 
 struct UniformLayout
 {
@@ -104,6 +106,7 @@ struct Options
 {
 	std::array<TextureKind, textureSlotCount> textureKinds{};
 	uint32_t projectedTextures = 0;
+	bool clipPlanes = false;
 };
 
 struct VertexInput

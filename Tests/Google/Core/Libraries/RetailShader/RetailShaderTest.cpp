@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
-
+#include <string>
 #include <vector>
 
 namespace
@@ -86,6 +86,11 @@ std::vector<uint32_t> loopingVertexShader()
 		op(OpEndLoop, 0),
 		endToken,
 	};
+}
+
+bool contains(const std::string &text, const std::string &part)
+{
+	return text.find(part) != std::string::npos;
 }
 
 Translation translated(const std::vector<uint32_t> &tokens)
@@ -245,4 +250,25 @@ TEST(RetailShaderTest, BytecodeHashSeparatesPrograms)
 	second[1] ^= 1u;
 	EXPECT_EQ(bytecodeHash(first), bytecodeHash(skinnedVertexShader()));
 	EXPECT_NE(bytecodeHash(first), bytecodeHash(second));
+}
+
+TEST(RetailShaderTest, ClipVariantWritesClipDistancesFromTheBlockAfterTheFixedState)
+{
+	Options clip;
+	clip.clipPlanes = true;
+	std::string error;
+	const auto vertex = translate(skinnedVertexShader(), clip, error);
+	ASSERT_TRUE(vertex) << error;
+	EXPECT_TRUE(contains(vertex->text, "vec4 bumpLuminance[8]; vec4 clipPlanes[6]; } U;"));
+	EXPECT_TRUE(contains(vertex->text, "out float gl_ClipDistance[6];"));
+	EXPECT_TRUE(contains(vertex->text, "\tgl_ClipDistance[0] = dot(U.clipPlanes[0], p);\n"));
+	EXPECT_TRUE(contains(vertex->text, "\tgl_ClipDistance[5] = dot(U.clipPlanes[5], p);\n"));
+	EXPECT_LT(vertex->text.find("gl_Position = p;"), vertex->text.find("gl_ClipDistance[0] ="));
+	EXPECT_FALSE(contains(translated(skinnedVertexShader()).text, "gl_ClipDistance"));
+	EXPECT_FALSE(contains(translated(skinnedVertexShader()).text, "clipPlanes"));
+	const auto pixel = translate(killingPixelShader(2), clip, error);
+	ASSERT_TRUE(pixel) << error;
+	EXPECT_FALSE(contains(pixel->text, "clipPlanes"));
+	EXPECT_FALSE(contains(pixel->text, "gl_ClipDistance"));
+	EXPECT_EQ(uniformClipBytes, 96u);
 }

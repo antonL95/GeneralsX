@@ -10,6 +10,6 @@
 namespace RetailShader
 {
 
-std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error);
+std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options = {});
 
 }

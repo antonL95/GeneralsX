@@ -111,6 +111,17 @@ TEST(RetailShaderFixedDraw, KeysFromTheTerrainState)
 	EXPECT_FALSE(fixedVertexKey(state, true, error));
 }
 
+TEST(RetailShaderFixedDraw, ClipPlaneEnableSelectsTheClipVariant)
+{
+	auto state = terrainState();
+	std::string error;
+	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
+	state.render[152] = 0x40;
+	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
+	state.render[152] = 0x01;
+	EXPECT_TRUE(fixedVertexKey(state, true, error)->clipPlanes);
+}
+
 TEST(RetailShaderFixedDraw, RangeFogOnlyCountsWithVertexFog)
 {
 	auto state = terrainState();

@@ -41,6 +41,9 @@ TEST(RetailShaderCacheTest, KeyDependsOnBytecodeAndOptions)
 	Options cube;
 	cube.textureKinds[1] = TextureKind::Cube;
 	EXPECT_NE(key, cacheKey(program, cube));
+	Options clip;
+	clip.clipPlanes = true;
+	EXPECT_NE(key, cacheKey(program, clip));
 }
 
 TEST(RetailShaderCacheTest, TranslatesOncePerKey)
