@@ -366,8 +366,12 @@ run() {
     if [ "$mode" != zero-hour ]; then
         set -- -mod "$aotr" -bfme2 "$bfme2" "$@"
     fi
+    case "$phase" in
+        resume) phase_engine=${PKGS1_RESUME_ENGINE:-$engine} ;;
+        *) phase_engine=${PKGS1_SAVE_ENGINE:-$engine} ;;
+    esac
     SAVE_LOAD_PHASE=$phase sh "$fixtures/run-engine.sh" "${SAVE_LOAD_PHASE_TIMEOUT:-900}" "$out/$env_name.env" -- \
-        "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
+        "$phase_engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
         tail -40 "$out/$phase.log" >&2
         grep '^Phase timeout:' "$out/$phase.log" || :
         return 1
