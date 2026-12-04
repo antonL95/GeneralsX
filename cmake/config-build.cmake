@@ -29,7 +29,7 @@ option(SAGE_USE_MOLTENVK "Use MoltenVK for Vulkan on macOS (Phase 5 macOS port)"
 option(RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS/Linux, requires SDL3)" ON)
 cmake_dependent_option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF "NOT IS_VS6_BUILD" OFF)
 cmake_dependent_option(RTS_BUILD_OPTION_BENCHMARKS "Build the benchmarks." OFF "NOT IS_VS6_BUILD" OFF)
-cmake_dependent_option(RTS_BUILD_OPTION_SHADER_TRIAL "Build the retail shader translation trial." OFF "APPLE" OFF)
+cmake_dependent_option(RTS_BUILD_OPTION_SHADER_TRIAL "Build the retail shader translation trial." OFF "UNIX" OFF)
 
 if(NOT RTS_BUILD_ZEROHOUR)
     set(RTS_BUILD_ZEROHOUR TRUE)
@@ -50,6 +50,7 @@ add_feature_info(UpdateCheck SAGE_UPDATE_CHECK "In-game update check via GitHub 
 add_feature_info(SagePatch RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS)")
 add_feature_info(Tests RTS_BUILD_OPTION_TESTS "Building the unit tests")
 add_feature_info(Benchmarks RTS_BUILD_OPTION_BENCHMARKS "Building the benchmarks")
+add_feature_info(ShaderTrial RTS_BUILD_OPTION_SHADER_TRIAL "Building the retail shader translation trial")
 
 set(RTS_BUILD_OUTPUT_SUFFIX "" CACHE STRING "Suffix appended to output names of installable targets")
 
