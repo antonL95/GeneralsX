@@ -260,6 +260,25 @@ struct NativePass::Data
 	bool composite = false;
 	std::string label;
 
+	DWORD stateValue(D3DRENDERSTATETYPE type, DWORD fallback) const
+	{
+		for (const auto &[state, value] : states)
+			if (state == type)
+				return value;
+		return fallback;
+	}
+
+	template <typename Vertex>
+	CaptureDraw capture(std::span<const Vertex> vertices, std::span<const uint32_t> indices,
+		std::optional<uint32_t> destBlend, bool twoSided) const
+	{
+		return CaptureDraw{label, {reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
+			static_cast<uint32_t>(sizeof(Vertex)), indices, stateValue(D3DRS_ALPHATESTENABLE, FALSE) != FALSE,
+			static_cast<uint8_t>(stateValue(D3DRS_ALPHAREF, 0)), stateValue(D3DRS_ALPHABLENDENABLE, FALSE) != FALSE,
+			stateValue(D3DRS_SRCBLEND, D3DBLEND_ONE), destBlend ? *destBlend : stateValue(D3DRS_DESTBLEND, D3DBLEND_ZERO),
+			twoSided, label};
+	}
+
 	bool draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
 		const std::function<void *(std::string_view)> &getTexture,
 		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture = nullptr);
@@ -348,7 +367,9 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 	auto data = std::make_unique<Data>();
 	data->useCategoryDepthAndCull = defaultMesh;
 	data->composite = composite;
-	data->label = std::string(effectName) + ":" + std::string(techniqueName);
+	data->label = std::string(effectName) + ":" + std::string(techniqueName) + "/" + (composite ? "1" : "0");
+	if (shadowModel)
+		data->label += "v" + std::to_string(pixelVariant);
 	for (const auto &state : technique->passes[composite ? 1 : 0].states)
 	{
 		if (state.operation == 146 || state.operation == 147)
@@ -521,18 +542,8 @@ bool NativePass::drawWater(void *handle, std::span<const WaterVertex> vertices, 
 	std::optional<CaptureDraw> capture;
 	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
 	{
-		const auto stateValue = [&](D3DRENDERSTATETYPE type, DWORD fallback) {
-			for (const auto &[state, value] : m_data->states)
-				if (state == type)
-					return value;
-			return fallback;
-		};
-		wideIndices.assign(indices.begin(), indices.end());
-		capture = CaptureDraw{m_data->label,
-			{reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
-			static_cast<uint32_t>(sizeof(WaterVertex)), wideIndices, false, 0,
-			stateValue(D3DRS_ALPHABLENDENABLE, FALSE) != FALSE, stateValue(D3DRS_SRCBLEND, D3DBLEND_ONE),
-			additive ? static_cast<uint32_t>(D3DBLEND_ONE) : stateValue(D3DRS_DESTBLEND, D3DBLEND_ZERO), true};
+			wideIndices.assign(indices.begin(), indices.end());
+		capture = m_data->capture(vertices, wideIndices, additive ? std::optional<uint32_t>(D3DBLEND_ONE) : std::nullopt, true);
 	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		if (!state.setRenderState(D3DRS_CULLMODE, D3DCULL_NONE) ||
@@ -555,13 +566,20 @@ bool NativePass::drawRiverWater(void *handle, std::span<const RiverWaterVertex> 
 	const float destination = blend.floats[0][0];
 	if (destination != static_cast<float>(D3DBLEND_ONE) && destination != static_cast<float>(D3DBLEND_INVSRCALPHA))
 		return false;
+	std::vector<uint32_t> wideIndices;
+	std::optional<CaptureDraw> capture;
+	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	{
+		wideIndices.assign(indices.begin(), indices.end());
+		capture = m_data->capture(vertices, wideIndices, static_cast<uint32_t>(destination), false);
+	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		return state.setRenderState(D3DRS_DESTBLEND, static_cast<DWORD>(destination)) &&
 			state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) &&
 			state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE) &&
 			SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 				static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(RiverWaterVertex)));
-	});
+	}, capture ? &*capture : nullptr);
 }
 
 bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, std::span<const uint32_t> baseIndices,
@@ -572,6 +590,12 @@ bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (base.empty() || baseIndices.empty() || (!thirdIndices.empty() && (!thirdAtlas || third.empty())))
 		return false;
+	std::optional<CaptureDraw> capture;
+	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	{
+		capture = m_data->capture(base, baseIndices, std::nullopt, false);
+		capture->alphaBlend = false;
+	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		const auto draw = [&](auto vertices, auto indices) {
 			return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
@@ -590,7 +614,7 @@ bool NativePass::drawTerrain(void *handle, std::span<const TerrainVertex> base, 
 			!draw(third, thirdIndices)))
 			return false;
 		return true;
-	});
+	}, capture ? &*capture : nullptr);
 }
 
 bool NativePass::drawVegetation(void *handle, std::span<const VegetationVertex> vertices, std::span<const uint16_t> indices,
@@ -599,12 +623,20 @@ bool NativePass::drawVegetation(void *handle, std::span<const VegetationVertex> 
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (vertices.empty() || indices.empty())
 		return false;
+	std::vector<uint32_t> wideIndices;
+	std::optional<CaptureDraw> capture;
+	if (std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	{
+		wideIndices.assign(indices.begin(), indices.end());
+		capture = m_data->capture(vertices, wideIndices, std::nullopt, true);
+		capture->alphaBlend = false;
+	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		return state.setRenderState(D3DRS_ALPHABLENDENABLE, FALSE) &&
 			state.setRenderState(D3DRS_CULLMODE, D3DCULL_NONE) &&
 			SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 				static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(VegetationVertex)));
-	});
+	}, capture ? &*capture : nullptr);
 }
 
 bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
@@ -691,7 +723,7 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	const CaptureDraw capture{label,
 		{reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
 		static_cast<uint32_t>(sizeof(NormalMappedVertex)), indices, alphaTest, alphaRef, alphaBlend,
-		static_cast<uint32_t>(toD3DBlend(srcBlend)), static_cast<uint32_t>(toD3DBlend(dstBlend)), twoSided};
+		static_cast<uint32_t>(toD3DBlend(srcBlend)), static_cast<uint32_t>(toD3DBlend(dstBlend)), twoSided, m_data->label};
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		const bool categoryState = m_data->useCategoryDepthAndCull;
 		const bool blend = alphaBlend || m_data->composite;

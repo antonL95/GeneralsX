@@ -103,12 +103,13 @@ void writeTexture(Writer &out, void *handle)
 
 bool captureWanted(const CaptureDraw &draw)
 {
+	const std::string_view key = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS") && !draw.pass.empty() ? draw.pass : draw.label;
 	if (!std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") ||
 		written >= environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_COUNT", 1) ||
-		capturedLabels.find(draw.label) != capturedLabels.end())
+		capturedLabels.find(key) != capturedLabels.end())
 		return false;
 	if (const char *filter = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_MESH");
-		filter && draw.label.find(filter) == std::string_view::npos)
+		filter && draw.label.find(filter) == std::string_view::npos && draw.pass.find(filter) == std::string_view::npos)
 		return false;
 	if (draw.indices.size() / 3 < environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_MIN_TRIANGLES", 1))
 		return false;
@@ -124,7 +125,9 @@ void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, cons
 		elementCount = 0;
 	if (elementCount)
 		--elementCount;
-	capturedLabels.emplace(draw.label);
+	capturedLabels.emplace(std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_PER_PASS") && !draw.pass.empty() ? draw.pass : draw.label);
+	const std::string label = draw.pass.empty() || draw.pass == draw.label ? std::string(draw.label) :
+		std::string(draw.pass) + " " + std::string(draw.label);
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW")) + "." + std::to_string(written++);
 	Writer out(path.c_str());
@@ -175,10 +178,10 @@ void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, cons
 		}
 		writeTexture(out, sampler.texture);
 	}
-	out.word(static_cast<uint32_t>(draw.label.size()));
-	out.bytes(draw.label.data(), draw.label.size());
-	std::fprintf(stderr, "[RetailFX] Captured draw %.*s (%zu triangles) to %s: %s\n",
-		static_cast<int>(draw.label.size()), draw.label.data(), draw.indices.size() / 3, path.c_str(), out.ok() ? "ok" : "failed");
+	out.word(static_cast<uint32_t>(label.size()));
+	out.bytes(label.data(), label.size());
+	std::fprintf(stderr, "[RetailFX] Captured draw %s (%zu triangles) to %s: %s\n",
+		label.c_str(), draw.indices.size() / 3, path.c_str(), out.ok() ? "ok" : "failed");
 }
 
 #else

@@ -33,6 +33,7 @@ struct CaptureDraw
 	uint32_t srcBlend;
 	uint32_t dstBlend;
 	bool twoSided;
+	std::string_view pass{};
 };
 
 bool captureWanted(const CaptureDraw &draw);
