@@ -172,6 +172,8 @@ set(WW3D2_SRC
     render2dsentence.h
     RenderDevice.cpp
     RenderDevice.h
+    RenderTextureConvert.cpp
+    RenderTextureConvert.h
     Renderer.h
     renderobjectrecycler.cpp
     renderobjectrecycler.h
