@@ -63,6 +63,7 @@ public:
 	}
 
 	virtual void loadMods() override;
+	virtual void loadModArchives() override;
 protected:
 	void loadRetailArchives(const AsciiString& directory, const AsciiString& namePrefix, Bool overwrite);
 

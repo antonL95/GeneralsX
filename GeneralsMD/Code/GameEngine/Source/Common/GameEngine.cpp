@@ -649,7 +649,6 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
 
-		// Mods must be mounted before GameData.ini is loaded, or the mod's GameData.ini is ignored.
 		CommandLine::parseCommandLineForModInit();
 		TheArchiveFileSystem->loadMods();
 		const Bool retailINI = RetailFileLayers::enabled();
@@ -734,8 +733,8 @@ void GameEngine::init()
 	};
 
 	const char* const gameDataPath = "Data\\INI\\GameData.ini";
-	const bool hasLooseGameData = TheLocalFileSystem->doesFileExist(gameDataPath) ||
-		RetailFileLayers::hasLooseOverride(gameDataPath);
+	const bool hasLooseGameData = retailINI ? TheFileSystem->doesFileExist(gameDataPath) :
+		TheLocalFileSystem->doesFileExist(gameDataPath) || RetailFileLayers::hasLooseOverride(gameDataPath);
 	if (retailINI && RetailINIStartup::hasSubsystem("TheWritableGlobalData"))
 	{
 		initSubsystem(TheWritableGlobalData, "TheWritableGlobalData", TheWritableGlobalData, nullptr);
@@ -761,6 +760,7 @@ void GameEngine::init()
 		if (loadSagePatch() && hasLooseGameData)
 			ini.load(gameDataPath, INI_LOAD_OVERWRITE, nullptr);
 	}
+	TheFileSystem->mountRetailMod();
 	if (retailINI)
 	{
 		RetailINIStartup::loadFile("Data\\INI\\Default\\Water.ini", &xferCRC);

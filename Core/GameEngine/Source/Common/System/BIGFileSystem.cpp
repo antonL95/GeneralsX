@@ -72,6 +72,18 @@ namespace RetailFileLayers
 		s_enabled = true;
 	}
 
+	static bool s_modMounted = false;
+
+	bool modMounted()
+	{
+		return s_modMounted;
+	}
+
+	void mountMod()
+	{
+		s_modMounted = true;
+	}
+
 	static AsciiString& baseDirectoryStorage()
 	{
 		static AsciiString directory;
@@ -807,6 +819,16 @@ void BIGFileSystem::loadRetailArchives(const AsciiString& directory, const Ascii
 	}
 }
 
+void BIGFileSystem::loadModArchives()
+{
+	if (!RetailFileLayers::enabled() || !RetailFileLayers::isVisible(RetailFileLayers::Layer::ModArchives, RetailFileLayers::modMounted()))
+		return;
+	if (TheGlobalData->m_modDir.isNotEmpty())
+		loadRetailArchives(TheGlobalData->m_modDir, "", TRUE);
+	if (TheGlobalData->m_modBIG.isNotEmpty())
+		loadOneArchiveFile(TheGlobalData->m_modBIG, TRUE);
+}
+
 void BIGFileSystem::loadMods()
 {
 	if (RetailFileLayers::enabled())
@@ -826,11 +848,6 @@ void BIGFileSystem::loadMods()
 			loadRetailArchives(localized, language, FALSE);
 			loadRetailArchives(root, "", FALSE);
 		}
-
-		if (TheGlobalData->m_modDir.isNotEmpty())
-			loadRetailArchives(TheGlobalData->m_modDir, "", TRUE);
-		if (TheGlobalData->m_modBIG.isNotEmpty())
-			loadOneArchiveFile(TheGlobalData->m_modBIG, TRUE);
 		return;
 	}
 
