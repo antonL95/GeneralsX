@@ -1,7 +1,9 @@
 set(RETAIL_SHADER_SRC
     Include/RetailShader/Bytecode.h
+    Include/RetailShader/Cache.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
+    Source/Cache.cpp
     Source/Emitter.cpp
 )
 
