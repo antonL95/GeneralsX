@@ -86,11 +86,9 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				{
 					model = std::string("d3d8 ") + (shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
 						std::to_string(shader->minor);
-					Options options;
-					translated = translate(*shader, options, error).has_value();
-					options.language = Language::Glsl;
+					const Options options;
 					const auto glsl = translate(*shader, options, error);
-					translated = translated && glsl.has_value();
+					translated = glsl.has_value();
 					if (glsl)
 						writeGlsl(archiveName + "_" + member.name, 0, shader->pixel, glsl->text);
 				}
@@ -143,19 +141,16 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				++shadersByModel[model];
 				if (RetailFX::readProgram(object, !shader->pixel))
 					++acceptedByModel[model];
-				std::string mslError, glslError;
-				Options options;
-				options.language = Language::Msl;
-				const bool msl = translate(*shader, options, mslError).has_value();
-				options.language = Language::Glsl;
+				std::string glslError;
+				const Options options;
 				const auto glslText = translate(*shader, options, glslError);
 				const bool glsl = glslText.has_value();
 				if (glslText)
 					writeGlsl(archiveName + "_" + member.name, shaders, shader->pixel, glslText->text);
-				if (msl && glsl)
+				if (glsl)
 					++translatedByModel[model];
 				else
-					++translationFailures[model + " " + (msl ? glslError : mslError)];
+					++translationFailures[model + " " + glslError];
 				bool relative = false, flow = false;
 				for (const auto &instruction : shader->code)
 				{

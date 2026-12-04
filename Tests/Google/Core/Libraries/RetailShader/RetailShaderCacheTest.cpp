@@ -21,10 +21,10 @@ std::vector<uint32_t> pixelProgram(uint32_t samplerType)
 	};
 }
 
-Options glsl()
+Options projectedFirstStage()
 {
 	Options options;
-	options.language = Language::Glsl;
+	options.projectedTextures = 1;
 	return options;
 }
 
@@ -36,10 +36,7 @@ TEST(RetailShaderCacheTest, KeyDependsOnBytecodeAndOptions)
 	const auto key = cacheKey(program, Options{});
 	EXPECT_EQ(key, cacheKey(pixelProgram(2), Options{}));
 	EXPECT_NE(key, cacheKey(pixelProgram(3), Options{}));
-	EXPECT_NE(key, cacheKey(program, glsl()));
-	Options projected;
-	projected.projectedTextures = 1;
-	EXPECT_NE(key, cacheKey(program, projected));
+	EXPECT_NE(key, cacheKey(program, projectedFirstStage()));
 	Options cube;
 	cube.textureKinds[1] = TextureKind::Cube;
 	EXPECT_NE(key, cacheKey(program, cube));
@@ -54,7 +51,7 @@ TEST(RetailShaderCacheTest, TranslatesOncePerKey)
 	const auto *second = cache.translateCached(pixelProgram(2), Options{}, error);
 	EXPECT_EQ(first, second);
 	EXPECT_EQ(cache.size(), 1u);
-	ASSERT_NE(cache.translateCached(pixelProgram(2), glsl(), error), nullptr) << error;
+	ASSERT_NE(cache.translateCached(pixelProgram(2), projectedFirstStage(), error), nullptr) << error;
 	EXPECT_EQ(cache.size(), 2u);
 }
 
@@ -72,15 +69,15 @@ TEST(RetailShaderCacheTest, SerializedCacheRoundTrips)
 {
 	TranslationCache cache;
 	std::string error;
-	const auto *entry = cache.translateCached(pixelProgram(3), glsl(), error);
+	const auto *entry = cache.translateCached(pixelProgram(3), projectedFirstStage(), error);
 	ASSERT_NE(entry, nullptr) << error;
-	cache.insert(cacheKey(pixelProgram(3), glsl()), CacheEntry{entry->translation, {1, 2, 3}});
+	cache.insert(cacheKey(pixelProgram(3), projectedFirstStage()), CacheEntry{entry->translation, {1, 2, 3}});
 	const auto bytes = cache.serialize();
 
 	TranslationCache loaded;
 	ASSERT_TRUE(loaded.deserialize(bytes, error)) << error;
 	ASSERT_EQ(loaded.size(), 1u);
-	const auto *restored = loaded.find(cacheKey(pixelProgram(3), glsl()));
+	const auto *restored = loaded.find(cacheKey(pixelProgram(3), projectedFirstStage()));
 	ASSERT_NE(restored, nullptr);
 	EXPECT_EQ(restored->translation.text, entry->translation.text);
 	EXPECT_EQ(restored->translation.entry, entry->translation.entry);
@@ -100,7 +97,7 @@ TEST(RetailShaderCacheTest, RejectsStaleOrDamagedCaches)
 	auto stale = bytes;
 	stale[8] ^= 0xff;
 	TranslationCache target;
-	ASSERT_NE(target.translateCached(pixelProgram(2), glsl(), error), nullptr) << error;
+	ASSERT_NE(target.translateCached(pixelProgram(2), projectedFirstStage(), error), nullptr) << error;
 	EXPECT_FALSE(target.deserialize(stale, error));
 	EXPECT_EQ(target.size(), 1u);
 

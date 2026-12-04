@@ -53,9 +53,7 @@ std::optional<std::vector<uint32_t>> spirvFromGlsl(const std::string &glsl, bool
 
 std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, const Options &options, std::string &error)
 {
-	Options glsl = options;
-	glsl.language = Language::Glsl;
-	auto translation = translate(tokens, glsl, error);
+	auto translation = translate(tokens, options, error);
 	if (!translation)
 		return std::nullopt;
 	auto spirv = spirvFromGlsl(translation->text, translation->interface.pixel, error);

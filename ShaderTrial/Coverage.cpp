@@ -28,7 +28,6 @@ struct Tally
 	unsigned spirv = 0;
 	unsigned valid = 0;
 	unsigned cross = 0;
-	unsigned direct = 0;
 };
 
 std::vector<uint8_t> readFile(const std::filesystem::path &path)
@@ -123,18 +122,15 @@ int main(int argc, char **argv)
 				std::to_string(shader->minor);
 			auto &tally = tallies[model];
 			++tally.shaders;
-			RetailShader::Options options;
-			options.language = RetailShader::Language::Msl;
-			const auto direct = RetailShader::translate(*shader, options, error);
 			std::string spirvError;
 			const auto spirv = RetailShader::translateToSpirv(program.tokens, RetailShader::Options{}, spirvError);
 			const auto fail = [&](const char *stage, const std::string &message) {
 				std::printf("fail\t%s\t%s\t%s\t%s\n", program.name.c_str(), model.c_str(), stage, firstLine(message).c_str());
 				++reasons[model + " " + stage];
 			};
-			if (!direct || !spirv)
+			if (!spirv)
 			{
-				fail(spirv ? "translate-msl" : "translate-spirv", spirv ? error : spirvError);
+				fail("translate", spirvError);
 				++failing;
 				continue;
 			}
@@ -165,31 +161,23 @@ int main(int argc, char **argv)
 				fail("msl-cross", stageError);
 				ok = false;
 			}
-			if (ShaderTrial::compileMsl(direct->text, stageError))
-				++tally.direct;
-			else
-			{
-				fail("msl-direct", stageError);
-				ok = false;
-			}
 			if (!ok)
 				++failing;
 		}
 	Tally total;
 	for (const auto &[model, tally] : tallies)
 	{
-		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl-cross=%u\tmsl-direct=%u\n", model.c_str(),
-			tally.shaders, tally.translated, tally.spirv, tally.valid, tally.cross, tally.direct);
+		std::printf("model\t%s\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\n", model.c_str(),
+			tally.shaders, tally.translated, tally.spirv, tally.valid, tally.cross);
 		total.shaders += tally.shaders;
 		total.translated += tally.translated;
 		total.spirv += tally.spirv;
 		total.valid += tally.valid;
 		total.cross += tally.cross;
-		total.direct += tally.direct;
 	}
 	for (const auto &[reason, count] : reasons)
 		std::printf("reason\t%u\t%s\n", count, reason.c_str());
-	std::printf("total\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl-cross=%u\tmsl-direct=%u\tfailing=%u\n",
-		total.shaders, total.translated, total.spirv, total.valid, total.cross, total.direct, failing);
+	std::printf("total\tshaders=%u\ttranslated=%u\tspirv=%u\tspirv-val=%u\tmsl=%u\tfailing=%u\n",
+		total.shaders, total.translated, total.spirv, total.valid, total.cross, failing);
 	return failing ? 1 : 0;
 }

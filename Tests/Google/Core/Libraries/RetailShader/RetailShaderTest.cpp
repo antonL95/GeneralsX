@@ -86,10 +86,9 @@ std::vector<uint32_t> loopingVertexShader()
 	};
 }
 
-Translation translated(const std::vector<uint32_t> &tokens, Language language)
+Translation translated(const std::vector<uint32_t> &tokens)
 {
-	Options options;
-	options.language = language;
+	const Options options;
 	std::string error;
 	const auto result = translate(tokens, options, error);
 	EXPECT_TRUE(result.has_value()) << error;
@@ -125,7 +124,7 @@ TEST(RetailShaderTest, RejectsTruncatedAndForeignTokens)
 
 TEST(RetailShaderTest, VertexInputsKeepTheirRegisterAsLocation)
 {
-	const auto result = translated(skinnedVertexShader(), Language::Glsl);
+	const auto result = translated(skinnedVertexShader());
 	ASSERT_EQ(result.interface.inputs.size(), 3u);
 	EXPECT_EQ(result.interface.inputs[1].location, 3u);
 	EXPECT_EQ(result.interface.inputs[1].usage, static_cast<uint32_t>(UsageBlendIndices));
@@ -137,30 +136,27 @@ TEST(RetailShaderTest, VertexInputsKeepTheirRegisterAsLocation)
 
 TEST(RetailShaderTest, VertexShadersWriteEveryLegacyVarying)
 {
-	const auto result = translated(skinnedVertexShader(), Language::Msl);
+	const auto result = translated(skinnedVertexShader());
 	EXPECT_EQ(result.interface.varyings.size(), 11u);
-	EXPECT_NE(result.text.find("[[user(locn10)]]"), std::string::npos);
-	EXPECT_NE(result.text.find("[[position, invariant]]"), std::string::npos);
-	EXPECT_EQ(result.entry, "retail_main");
+	EXPECT_NE(result.text.find("layout(location = 10) out vec4 out_l10;"), std::string::npos);
+	EXPECT_EQ(result.entry, "main");
 }
 
 TEST(RetailShaderTest, PixelShaderRecordsTexturesAndDiscard)
 {
-	for (const auto language : {Language::Msl, Language::Glsl})
-	{
-		const auto result = translated(killingPixelShader(2), language);
-		ASSERT_EQ(result.interface.textures.size(), 1u);
-		EXPECT_EQ(result.interface.textures[0].slot, 0u);
-		EXPECT_EQ(result.interface.textures[0].kind, TextureKind::Texture2D);
-		EXPECT_TRUE(result.interface.discards);
-		EXPECT_TRUE(result.interface.pixel);
-	}
+	const auto result = translated(killingPixelShader(2));
+	ASSERT_EQ(result.interface.textures.size(), 1u);
+	EXPECT_EQ(result.interface.textures[0].slot, 0u);
+	EXPECT_EQ(result.interface.textures[0].kind, TextureKind::Texture2D);
+	EXPECT_TRUE(result.interface.discards);
+	EXPECT_TRUE(result.interface.pixel);
+	EXPECT_NE(result.text.find("discard"), std::string::npos);
 }
 
 TEST(RetailShaderTest, CubeAndVolumeSamplersPickTheirTextureType)
 {
-	EXPECT_NE(translated(killingPixelShader(3), Language::Msl).text.find("texturecube<float>"), std::string::npos);
-	EXPECT_NE(translated(killingPixelShader(4), Language::Glsl).text.find("sampler3D"), std::string::npos);
+	EXPECT_NE(translated(killingPixelShader(3)).text.find("samplerCube"), std::string::npos);
+	EXPECT_NE(translated(killingPixelShader(4)).text.find("sampler3D"), std::string::npos);
 }
 
 TEST(RetailShaderTest, SamplingAnUndeclaredSamplerFails)
@@ -175,7 +171,7 @@ TEST(RetailShaderTest, SamplingAnUndeclaredSamplerFails)
 
 TEST(RetailShaderTest, LoopCounterAddressesConstants)
 {
-	const auto result = translated(loopingVertexShader(), Language::Glsl);
+	const auto result = translated(loopingVertexShader());
 	EXPECT_TRUE(result.interface.relativeConstants);
 	EXPECT_EQ(result.interface.intConstantsUsed, 1u);
 	EXPECT_NE(result.text.find("crel("), std::string::npos);

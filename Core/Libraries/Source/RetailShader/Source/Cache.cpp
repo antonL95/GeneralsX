@@ -31,7 +31,6 @@ uint64_t checkHash(std::span<const uint32_t> tokens)
 uint64_t optionsHash(const Options &options)
 {
 	uint64_t hash = 0xcbf29ce484222325ull;
-	hash = mix(hash, static_cast<uint8_t>(options.language));
 	for (const auto kind : options.textureKinds)
 		hash = mix(hash, static_cast<uint8_t>(kind));
 	for (unsigned i = 0; i < 4; ++i)

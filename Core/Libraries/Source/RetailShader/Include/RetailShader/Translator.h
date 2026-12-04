@@ -12,12 +12,6 @@
 namespace RetailShader
 {
 
-enum class Language
-{
-	Msl,
-	Glsl
-};
-
 constexpr unsigned floatConstantCount = 256;
 constexpr unsigned intConstantCount = 16;
 constexpr unsigned boolConstantCount = 16;
@@ -88,7 +82,6 @@ struct Constants
 
 struct Options
 {
-	Language language = Language::Msl;
 	std::array<TextureKind, textureSlotCount> textureKinds{};
 	uint32_t projectedTextures = 0;
 };

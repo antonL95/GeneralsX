@@ -141,7 +141,7 @@ struct VaryingSlot
 class Emitter
 {
 public:
-	Emitter(const Shader &shader, const Options &options) : m_shader(shader), m_options(options), m_msl(options.language == Language::Msl)
+	Emitter(const Shader &shader, const Options &options) : m_shader(shader), m_options(options)
 	{
 	}
 
@@ -164,7 +164,7 @@ public:
 			throw std::runtime_error("unbalanced flow control");
 		Translation translation;
 		translation.text = prelude() + (m_shader.pixel ? pixelEntry(body) : vertexEntry(body));
-		translation.entry = m_msl ? "retail_main" : "main";
+		translation.entry = "main";
 		translation.interface = m_interface;
 		return translation;
 	}
@@ -369,18 +369,7 @@ private:
 	std::string prelude() const
 	{
 		std::string result;
-		if (m_msl)
-			result = "#include <metal_stdlib>\nusing namespace metal;\n"
-				"#define BITS(x) as_type<float>(x)\n"
-				"#define DISCARD discard_fragment()\n"
-				"#define CONSTANTS constant Constants &U\n"
-				"#define PASS_CONSTANTS U\n"
-				"#define dfdx_ dfdx\n#define dfdy_ dfdy\n"
-				"#define float4_cast(x) float4(x)\n"
-				"struct Constants { float4 c[256]; int4 i[16]; int4 b[4]; float4 position; float4 alphaTest;"
-				" float4 fogColor; float4 fog; float4 bumpMatrix[8]; float4 bumpLuminance[8]; };\n";
-		else
-			result = std::string("#version 450\n"
+		result = std::string("#version 450\n"
 				"#define float4 vec4\n#define float3 vec3\n#define float2 vec2\n#define int4 ivec4\n#define bool4 bvec4\n"
 				"#define rsqrt inversesqrt\n#define saturate(x) clamp(x, 0.0, 1.0)\n#define fract_ fract\n"
 				"#define BITS(x) uintBitsToFloat(x)\n#define DISCARD discard\n"
@@ -489,18 +478,8 @@ private:
 	std::string vertexInputs() const
 	{
 		std::string result;
-		if (m_msl)
-		{
-			result += "struct VertexIn {\n";
-			for (const auto &[reg, slot] : m_inputs)
-				result += "\tfloat4 v" + text(reg) + " [[attribute(" + text(reg) + ")]];\n";
-			if (m_inputs.empty())
-				result += "\tfloat4 unused [[attribute(0)]];\n";
-			result += "};\n";
-		}
-		else
-			for (const auto &[reg, slot] : m_inputs)
-				result += "layout(location = " + text(reg) + ") in vec4 in_v" + text(reg) + ";\n";
+		for (const auto &[reg, slot] : m_inputs)
+			result += "layout(location = " + text(reg) + ") in vec4 in_v" + text(reg) + ";\n";
 		return result;
 	}
 
@@ -560,15 +539,6 @@ private:
 		throw std::runtime_error("vertex shader without position output");
 	}
 
-	std::string vertexTextureParameters() const
-	{
-		std::string result;
-		for (const auto &[slot, kind] : m_samplers)
-			result += ", " + mslTextureType(kind) + " tex" + text(slot) + " [[texture(" + text(slot) + ")]], sampler smp" +
-				text(slot) + " [[sampler(" + text(slot) + ")]]";
-		return result;
-	}
-
 	std::string glslSamplers(unsigned base) const
 	{
 		std::string result;
@@ -587,33 +557,16 @@ private:
 		const std::string position = positionValue();
 		const std::string fix = "\tfloat4 p = " + position + ";\n\tp.xy = p.xy * U.position.xy + U.position.zw * p.w;\n";
 		std::string result = vertexInputs();
-		if (m_msl)
-		{
-			result += "struct VertexOut {\n\tfloat4 position [[position, invariant]];\n";
-			for (const auto &[location, value] : outputs)
-				result += "\tfloat4 l" + text(location) + " [[user(locn" + text(location) + ")]];\n";
-			result += "};\nvertex VertexOut retail_main(VertexIn input [[stage_in]], constant Constants &U [[buffer(" +
-				text(mslVertexConstantBuffer) + ")]]" + vertexTextureParameters() + ")\n{\n";
-			for (const auto &[reg, slot] : m_inputs)
-				result += "\tfloat4 v" + text(reg) + " = input.v" + text(reg) + ";\n";
-			result += declarations() + body + fix + "\tVertexOut out;\n\tout.position = p;\n";
-			for (const auto &[location, value] : outputs)
-				result += "\tout.l" + text(location) + " = " + value + ";\n";
-			result += "\treturn out;\n}\n";
-		}
-		else
-		{
-			result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
-			for (const auto &[location, value] : outputs)
-				result += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
-			result += "void main()\n{\n";
-			for (const auto &[reg, slot] : m_inputs)
-				result += "\tvec4 v" + text(reg) + " = in_v" + text(reg) + ";\n";
-			result += declarations() + body + fix + "\tgl_Position = p;\n";
-			for (const auto &[location, value] : outputs)
-				result += "\tout_l" + text(location) + " = " + value + ";\n";
-			result += "}\n";
-		}
+		result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
+		for (const auto &[location, value] : outputs)
+			result += "layout(location = " + text(location) + ") out vec4 out_l" + text(location) + ";\n";
+		result += "void main()\n{\n";
+		for (const auto &[reg, slot] : m_inputs)
+			result += "\tvec4 v" + text(reg) + " = in_v" + text(reg) + ";\n";
+		result += declarations() + body + fix + "\tgl_Position = p;\n";
+		for (const auto &[location, value] : outputs)
+			result += "\tout_l" + text(location) + " = " + value + ";\n";
+		result += "}\n";
 		return result;
 	}
 
@@ -663,74 +616,27 @@ private:
 		const auto inputs = pixelInputLocations();
 		std::string result;
 		const bool fragCoord = m_misc.count(0) || m_shader.major < 3;
-		if (m_msl)
-		{
-			result += "struct PixelIn {\n\tfloat4 position [[position]];\n";
-			for (const auto &[location, name] : inputs)
-				result += "\tfloat4 l" + text(location) + " [[user(locn" + text(location) + ")]];\n";
-			result += "};\nstruct PixelOut {\n";
-			for (unsigned i = 0; i < 4; ++i)
-				if (m_colorOutputs.count(i) || i == 0)
-					result += "\tfloat4 c" + text(i) + " [[color(" + text(i) + ")]];\n";
-			if (m_interface.writesDepth)
-				result += "\tfloat depth [[depth(any)]];\n";
-			result += "};\nfragment PixelOut retail_main(PixelIn input [[stage_in]], constant Constants &U [[buffer(" +
-				text(mslPixelConstantBuffer) + ")]]";
-			if (m_misc.count(1))
-				result += ", bool front [[front_facing]]";
-			for (const auto &[slot, kind] : m_samplers)
-				result += ", " + mslTextureType(kind) + " tex" + text(slot) + " [[texture(" + text(slot) + ")]], sampler smp" +
-					text(slot) + " [[sampler(" + text(slot) + ")]]";
-			result += ")\n{\n";
-			for (const auto &[location, name] : inputs)
-				result += "\tfloat4 " + name + " = input.l" + text(location) + ";\n";
-			if (fragCoord)
-				result += "\tfloat4 vPos = float4(input.position.xy - 0.5, 0.0, 0.0);\n"
-					"\tfloat frag_depth = 1.0 / input.position.w;\n";
-			if (m_misc.count(1))
-				result += "\tfloat4 vFace = float4(front ? 1.0 : -1.0);\n";
-			result += declarations() + body + pixelEpilogue() + "\tPixelOut out;\n";
-			for (unsigned i = 0; i < 4; ++i)
-				if (m_colorOutputs.count(i) || i == 0)
-					result += "\tout.c" + text(i) + " = oC" + text(i) + ";\n";
-			if (m_interface.writesDepth)
-				result += "\tout.depth = oDepth;\n";
-			result += "\treturn out;\n}\n";
-		}
-		else
-		{
-			for (const auto &[location, name] : inputs)
-				result += "layout(location = " + text(location) + ") in vec4 in_l" + text(location) + ";\n";
-			result += glslSamplers(glslPixelTextureBinding);
-			for (unsigned i = 0; i < 4; ++i)
-				if (m_colorOutputs.count(i) || i == 0)
-					result += "layout(location = " + text(i) + ") out vec4 out_c" + text(i) + ";\n";
-			result += "void main()\n{\n";
-			for (const auto &[location, name] : inputs)
-				result += "\tvec4 " + name + " = in_l" + text(location) + ";\n";
-			if (fragCoord)
-				result += "\tvec4 vPos = vec4(gl_FragCoord.xy - 0.5, 0.0, 0.0);\n\tfloat frag_depth = 1.0 / gl_FragCoord.w;\n";
-			if (m_misc.count(1))
-				result += "\tvec4 vFace = vec4(gl_FrontFacing ? 1.0 : -1.0);\n";
-			result += declarations() + body + pixelEpilogue();
-			for (unsigned i = 0; i < 4; ++i)
-				if (m_colorOutputs.count(i) || i == 0)
-					result += "\tout_c" + text(i) + " = oC" + text(i) + ";\n";
-			if (m_interface.writesDepth)
-				result += "\tgl_FragDepth = oDepth;\n";
-			result += "}\n";
-		}
+		for (const auto &[location, name] : inputs)
+			result += "layout(location = " + text(location) + ") in vec4 in_l" + text(location) + ";\n";
+		result += glslSamplers(glslPixelTextureBinding);
+		for (unsigned i = 0; i < 4; ++i)
+			if (m_colorOutputs.count(i) || i == 0)
+				result += "layout(location = " + text(i) + ") out vec4 out_c" + text(i) + ";\n";
+		result += "void main()\n{\n";
+		for (const auto &[location, name] : inputs)
+			result += "\tvec4 " + name + " = in_l" + text(location) + ";\n";
+		if (fragCoord)
+			result += "\tvec4 vPos = vec4(gl_FragCoord.xy - 0.5, 0.0, 0.0);\n\tfloat frag_depth = 1.0 / gl_FragCoord.w;\n";
+		if (m_misc.count(1))
+			result += "\tvec4 vFace = vec4(gl_FrontFacing ? 1.0 : -1.0);\n";
+		result += declarations() + body + pixelEpilogue();
+		for (unsigned i = 0; i < 4; ++i)
+			if (m_colorOutputs.count(i) || i == 0)
+				result += "\tout_c" + text(i) + " = oC" + text(i) + ";\n";
+		if (m_interface.writesDepth)
+			result += "\tgl_FragDepth = oDepth;\n";
+		result += "}\n";
 		return result;
-	}
-
-	static std::string mslTextureType(TextureKind kind)
-	{
-		switch (kind)
-		{
-			case TextureKind::Cube: return "texturecube<float>";
-			case TextureKind::Volume: return "texture3d<float>";
-			default: return "texture2d<float>";
-		}
 	}
 
 	static std::string glslSamplerType(TextureKind kind)
@@ -1017,22 +923,7 @@ private:
 			throw std::runtime_error("sampler " + text(slot) + " is not declared");
 		const TextureKind kind = found->second;
 		const std::string coordinates = kind == TextureKind::Texture2D ? "(" + coordinate + ").xy" : "(" + coordinate + ").xyz";
-		const std::string tex = "tex" + text(slot), smp = "smp" + text(slot);
-		if (m_msl)
-		{
-			if (mode == "bias")
-				return tex + ".sample(" + smp + ", " + coordinates + ", bias(" + argument + "))";
-			if (mode == "lod")
-				return tex + ".sample(" + smp + ", " + coordinates + ", level(" + argument + "))";
-			if (mode == "grad")
-			{
-				const std::string gradient = kind == TextureKind::Cube ? "gradientcube" : kind == TextureKind::Volume ? "gradient3d" : "gradient2d";
-				const std::string suffix = kind == TextureKind::Texture2D ? ".xy" : ".xyz";
-				return tex + ".sample(" + smp + ", " + coordinates + ", " + gradient + "((" + argument + ")" + suffix + ", (" +
-					argument2 + ")" + suffix + "))";
-			}
-			return tex + ".sample(" + smp + ", " + coordinates + ")";
-		}
+		const std::string smp = "smp" + text(slot);
 		if (mode == "bias")
 			return "texture(" + smp + ", " + coordinates + ", " + argument + ")";
 		if (mode == "lod")
@@ -1230,7 +1121,6 @@ private:
 
 	const Shader &m_shader;
 	const Options &m_options;
-	bool m_msl;
 	Interface m_interface;
 	std::map<uint32_t, std::array<uint32_t, 4>> m_floatDefs;
 	std::map<uint32_t, std::array<uint32_t, 4>> m_intDefs;
