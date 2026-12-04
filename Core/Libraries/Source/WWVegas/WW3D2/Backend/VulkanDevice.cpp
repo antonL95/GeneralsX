@@ -27,6 +27,10 @@ namespace
 {
 constexpr std::uint32_t BackbufferTextureValue = 1;
 constexpr std::uint32_t TransientChunkBytes = 8u << 20;
+constexpr VkDeviceSize StagingChunkBytes = 8u << 20;
+constexpr VkDeviceSize StagingAlignment = 16;
+constexpr VkDeviceSize LooseFlushBytes = 64u << 20;
+constexpr std::size_t LooseArenasInFlight = 2;
 constexpr std::uint32_t PresentRampEntries = 256;
 constexpr std::uint32_t PresentSetsPerFrame = 64;
 constexpr std::uint32_t TimestampQueries = 2;
@@ -240,6 +244,21 @@ struct ReadbackEntry
 	std::uint64_t value = 0;
 };
 
+struct StagingArena
+{
+	std::vector<BufferEntry> chunks;
+	std::size_t chunk = 0;
+	VkDeviceSize offset = 0;
+	VkDeviceSize used = 0;
+};
+
+struct StagedBytes
+{
+	VkBuffer buffer = VK_NULL_HANDLE;
+	VkDeviceSize offset = 0;
+	explicit operator bool() const { return buffer != VK_NULL_HANDLE; }
+};
+
 struct FrameSlot
 {
 	VkCommandPool pool = VK_NULL_HANDLE;
@@ -253,6 +272,7 @@ struct FrameSlot
 	std::vector<std::uint32_t> chunks;
 	std::size_t chunk = 0;
 	std::uint32_t offset = 0;
+	StagingArena staging;
 };
 
 struct Retired
@@ -330,8 +350,14 @@ public:
 			return;
 		if (InFrame)
 			End_Frame();
+		Flush_Loose();
 		vkDeviceWaitIdle(Vk.device);
 		Collect(UINT64_MAX);
+		for (FrameSlot &slot : Slots)
+			Destroy_Arena(slot.staging);
+		for (auto &arena : LooseArenas)
+			Destroy_Arena(arena.second);
+		Destroy_Arena(LooseStaging);
 		for (auto &readback : Readbacks)
 			Destroy_Buffer(readback.second.staging);
 		for (auto &buffer : Buffers)
@@ -434,14 +460,14 @@ public:
 		const auto found = Buffers.find(buffer.value);
 		if (found == Buffers.end() || bytes == 0 || data == nullptr || std::uint64_t(offset) + bytes > found->second.size)
 			return;
-		BufferEntry staging;
-		if (!Make_Staging(bytes, data, staging))
+		const StagedBytes staged = Stage(data, bytes);
+		if (!staged)
 			return;
 		VkCommandBuffer commands = Upload_Commands();
-		const VkBufferCopy copy{0, offset, bytes};
-		vkCmdCopyBuffer(commands, staging.buffer, found->second.buffer, 1, &copy);
+		const VkBufferCopy copy{staged.offset, offset, bytes};
+		vkCmdCopyBuffer(commands, staged.buffer, found->second.buffer, 1, &copy);
 		Stats.uploadedBytes += bytes;
-		Retire_Buffer(staging, Finish_Upload_Commands(commands));
+		Finish_Upload_Commands();
 	}
 
 	void Release_Buffer(BufferId buffer) override
@@ -479,19 +505,20 @@ public:
 		const std::uint32_t rows = Blocks(region.height, info.blockHeight);
 		const std::uint32_t imageBytes = slicePitch != 0 ? slicePitch : rowPitch * rows;
 		const std::uint32_t bytes = imageBytes * region.depth;
-		BufferEntry staging;
-		if (!Make_Staging(bytes, data, staging))
+		const StagedBytes staged = Stage(data, bytes);
+		if (!staged)
 			return;
 		VkBufferImageCopy copy{};
+		copy.bufferOffset = staged.offset;
 		copy.bufferRowLength = rowPitch / info.blockBytes * info.blockWidth;
 		copy.bufferImageHeight = imageBytes / rowPitch * info.blockHeight;
 		copy.imageSubresource = Subresource(*entry, region);
 		copy.imageOffset = Offset(*entry, region);
 		copy.imageExtent = {region.width, region.height, entry->desc.kind == TextureKind::Volume ? region.depth : 1};
 		VkCommandBuffer commands = Upload_Commands();
-		vkCmdCopyBufferToImage(commands, staging.buffer, entry->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
+		vkCmdCopyBufferToImage(commands, staged.buffer, entry->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
 		Stats.uploadedBytes += bytes;
-		Retire_Buffer(staging, Finish_Upload_Commands(commands));
+		Finish_Upload_Commands();
 	}
 
 	void Release_Texture(TextureId texture) override
@@ -570,11 +597,18 @@ public:
 	{
 		if (InFrame)
 			return;
+		Flush_Loose();
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
 		Wait_Value(slot.value);
 		if (slot.timed)
 			Read_Timestamps(slot);
 		Collect(Completed_Value());
+		Reset_Arena(slot.staging);
+		while (!LooseArenas.empty() && LooseArenas.front().first <= Completed_Value())
+		{
+			Destroy_Arena(LooseArenas.front().second);
+			LooseArenas.pop_front();
+		}
 		vkResetCommandPool(Vk.device, slot.pool, 0);
 		vkResetDescriptorPool(Vk.device, slot.descriptors, 0);
 		InFrame = true;
@@ -942,7 +976,6 @@ public:
 			from->desc.kind == TextureKind::Volume ? sourceRegion.depth : 1};
 		VkCommandBuffer commands = Copy_Commands();
 		vkCmdCopyImage(commands, from->image, VK_IMAGE_LAYOUT_GENERAL, to->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
-		Finish_Copy_Commands(commands);
 	}
 
 	ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) override
@@ -969,7 +1002,7 @@ public:
 		VkCommandBuffer commands = Copy_Commands();
 		vkCmdCopyImageToBuffer(commands, entry->image, VK_IMAGE_LAYOUT_GENERAL, readback.staging.buffer, 1, &copy);
 		Host_Barrier(commands);
-		readback.value = Finish_Copy_Commands(commands);
+		readback.value = InFrame ? Submitted + 1 : Flush_Loose();
 		const ReadbackId id{NextId++};
 		Readbacks[id.value] = readback;
 		return id;
@@ -1198,13 +1231,59 @@ private:
 		return true;
 	}
 
-	bool Make_Staging(std::uint32_t bytes, const void *data, BufferEntry &entry)
+	StagedBytes Stage(const void *data, std::uint32_t bytes)
 	{
-		if (!Make_Buffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0, entry))
-			return false;
-		std::memcpy(entry.memory.mapped, data, bytes);
-		return true;
+		StagingArena &arena = InFrame ? Slots[FrameIndex % FramesInFlight].staging : Loose_Arena();
+		const VkDeviceSize size = (VkDeviceSize(bytes) + StagingAlignment - 1) / StagingAlignment * StagingAlignment;
+		while (arena.chunk < arena.chunks.size() && arena.offset + size > arena.chunks[arena.chunk].size)
+		{
+			++arena.chunk;
+			arena.offset = 0;
+		}
+		if (arena.chunk == arena.chunks.size())
+		{
+			BufferEntry chunk;
+			if (!Make_Buffer(std::max(StagingChunkBytes, size), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0, chunk))
+				return {};
+			OwnedBytes += chunk.memory.size;
+			arena.chunks.push_back(chunk);
+			arena.offset = 0;
+		}
+		BufferEntry &chunk = arena.chunks[arena.chunk];
+		std::memcpy(static_cast<std::uint8_t *>(chunk.memory.mapped) + arena.offset, data, bytes);
+		const StagedBytes staged{chunk.buffer, arena.offset};
+		arena.offset += size;
+		arena.used += size;
+		return staged;
+	}
+
+	void Reset_Arena(StagingArena &arena)
+	{
+		for (auto chunk = arena.chunks.begin(); chunk != arena.chunks.end();)
+		{
+			if (chunk->size <= StagingChunkBytes)
+			{
+				++chunk;
+				continue;
+			}
+			OwnedBytes -= chunk->memory.size;
+			Destroy_Buffer(*chunk);
+			chunk = arena.chunks.erase(chunk);
+		}
+		arena.chunk = 0;
+		arena.offset = 0;
+		arena.used = 0;
+	}
+
+	void Destroy_Arena(StagingArena &arena)
+	{
+		for (BufferEntry &chunk : arena.chunks)
+		{
+			OwnedBytes -= chunk.memory.size;
+			Destroy_Buffer(chunk);
+		}
+		arena = {};
 	}
 
 	bool Make_Texture(const TextureDesc &desc, TextureEntry &entry)
@@ -1265,9 +1344,8 @@ private:
 				return false;
 			}
 		}
-		VkCommandBuffer commands = Upload_Commands();
-		Layout_Barrier(commands, entry.image, Format_Aspects(desc.format), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
-		Finish_Upload_Commands(commands);
+		Layout_Barrier(Upload_Commands(), entry.image, Format_Aspects(desc.format), VK_IMAGE_LAYOUT_UNDEFINED,
+			VK_IMAGE_LAYOUT_GENERAL);
 		return true;
 	}
 
@@ -1319,7 +1397,10 @@ private:
 		return value;
 	}
 
-	std::uint64_t Pending_Value() const { return InFrame ? Submitted + 1 : Submitted; }
+	std::uint64_t Pending_Value() const
+	{
+		return InFrame || LooseCommands != VK_NULL_HANDLE ? Submitted + 1 : Submitted;
+	}
 
 	void Wait_Value(std::uint64_t value)
 	{
@@ -1332,26 +1413,42 @@ private:
 		vkWaitSemaphores(Vk.device, &wait, UINT64_MAX);
 	}
 
-	VkCommandBuffer Begin_Loose()
+	VkCommandBuffer Loose_Commands()
 	{
+		if (LooseCommands != VK_NULL_HANDLE)
+			return LooseCommands;
 		VkCommandBufferAllocateInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
 		info.commandPool = LoosePool;
 		info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 		info.commandBufferCount = 1;
-		VkCommandBuffer commands = VK_NULL_HANDLE;
-		vkAllocateCommandBuffers(Vk.device, &info, &commands);
+		vkAllocateCommandBuffers(Vk.device, &info, &LooseCommands);
 		const VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, nullptr,
 			VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
-		vkBeginCommandBuffer(commands, &begin);
-		Full_Barrier(commands);
-		return commands;
+		vkBeginCommandBuffer(LooseCommands, &begin);
+		if (LooseArenas.size() >= LooseArenasInFlight)
+			Wait_Value(LooseArenas.front().first);
+		if (!LooseArenas.empty() && LooseArenas.front().first <= Completed_Value())
+		{
+			LooseStaging = std::move(LooseArenas.front().second);
+			LooseArenas.pop_front();
+			Reset_Arena(LooseStaging);
+		}
+		return LooseCommands;
 	}
 
-	std::uint64_t Submit_Loose(VkCommandBuffer commands)
+	StagingArena &Loose_Arena()
 	{
-		vkEndCommandBuffer(commands);
+		Loose_Commands();
+		return LooseStaging;
+	}
+
+	std::uint64_t Flush_Loose()
+	{
+		if (LooseCommands == VK_NULL_HANDLE)
+			return Submitted;
+		vkEndCommandBuffer(LooseCommands);
 		const std::uint64_t value = ++Submitted;
-		VkCommandBufferSubmitInfo buffer{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, nullptr, commands, 0};
+		VkCommandBufferSubmitInfo buffer{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, nullptr, LooseCommands, 0};
 		VkSemaphoreSubmitInfo signal{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, nullptr, Timeline, value,
 			VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0};
 		VkSubmitInfo2 submit{VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
@@ -1362,36 +1459,33 @@ private:
 		vkQueueSubmit2(Vk.queue, 1, &submit, VK_NULL_HANDLE);
 		VkDevice device = Vk.device;
 		VkCommandPool pool = LoosePool;
+		VkCommandBuffer commands = LooseCommands;
 		RetiredObjects.push_back({value, [device, pool, commands]() { vkFreeCommandBuffers(device, pool, 1, &commands); }});
-		if (!InFrame)
-			Collect(Completed_Value());
+		LooseCommands = VK_NULL_HANDLE;
+		LooseArenas.emplace_back(value, std::move(LooseStaging));
+		LooseStaging = {};
+		Collect(Completed_Value());
 		return value;
 	}
 
 	VkCommandBuffer Upload_Commands()
 	{
-		if (!InFrame)
-			return Begin_Loose();
-		Full_Barrier(Upload);
-		return Upload;
+		VkCommandBuffer commands = InFrame ? Upload : Loose_Commands();
+		Full_Barrier(commands);
+		return commands;
 	}
 
-	std::uint64_t Finish_Upload_Commands(VkCommandBuffer commands)
+	void Finish_Upload_Commands()
 	{
-		return InFrame ? Submitted + 1 : Submit_Loose(commands);
+		if (!InFrame && LooseStaging.used >= LooseFlushBytes)
+			Flush_Loose();
 	}
 
 	VkCommandBuffer Copy_Commands()
 	{
-		if (!InFrame)
-			return Begin_Loose();
-		Full_Barrier(Commands);
-		return Commands;
-	}
-
-	std::uint64_t Finish_Copy_Commands(VkCommandBuffer commands)
-	{
-		return InFrame ? Submitted + 1 : Submit_Loose(commands);
+		VkCommandBuffer commands = InFrame ? Commands : Loose_Commands();
+		Full_Barrier(commands);
+		return commands;
 	}
 
 	TextureEntry *Find_Texture(TextureId texture)
@@ -1634,9 +1728,8 @@ private:
 			return false;
 		RampTexture.desc.width = PresentRampEntries;
 		RampTexture.format = image.format;
-		VkCommandBuffer commands = Begin_Loose();
-		Layout_Barrier(commands, RampTexture.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
-		Submit_Loose(commands);
+		Layout_Barrier(Upload_Commands(), RampTexture.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+			VK_IMAGE_LAYOUT_GENERAL);
 		return true;
 	}
 
@@ -1738,17 +1831,16 @@ private:
 		}
 		if (RampLoaded && texels == LoadedRamp)
 			return;
-		BufferEntry staging;
-		if (!Make_Staging(sizeof(texels), texels.data(), staging))
+		const StagedBytes staged = Stage(texels.data(), sizeof(texels));
+		if (!staged)
 			return;
 		LoadedRamp = texels;
 		RampLoaded = true;
 		VkBufferImageCopy copy{};
+		copy.bufferOffset = staged.offset;
 		copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
 		copy.imageExtent = {PresentRampEntries, 1, 1};
-		Full_Barrier(Upload);
-		vkCmdCopyBufferToImage(Upload, staging.buffer, RampTexture.image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
-		Retire_Buffer(staging, Submitted + 1);
+		vkCmdCopyBufferToImage(Upload_Commands(), staged.buffer, RampTexture.image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
 	}
 
 	bool Create_Swapchain(std::string *error)
@@ -1892,6 +1984,9 @@ private:
 	VkSemaphore Timeline = VK_NULL_HANDLE;
 	std::uint64_t Submitted = 0;
 	VkCommandPool LoosePool = VK_NULL_HANDLE;
+	VkCommandBuffer LooseCommands = VK_NULL_HANDLE;
+	StagingArena LooseStaging;
+	std::deque<std::pair<std::uint64_t, StagingArena>> LooseArenas;
 	VkCommandBuffer Upload = VK_NULL_HANDLE;
 	VkCommandBuffer Commands = VK_NULL_HANDLE;
 	std::array<FrameSlot, FramesInFlight> Slots;

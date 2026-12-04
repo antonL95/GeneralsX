@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -281,6 +282,91 @@ TEST(RenderDevice, UploadsDuringAFrameLandBeforeItsPasses)
 	const auto pixels = Read(*device, target, region, 16, 4);
 	for (std::size_t i = 0; i < 16; ++i)
 		Expect_Pixel(pixels, i, 255, 0, 0, 255);
+}
+
+TEST(RenderDevice, LooseUploadsLandInOrderBeforeAReadback)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId first = Color_Target(*device, PixelFormat::BGRA8, 8, 8);
+	const TextureId second = Color_Target(*device, PixelFormat::BGRA8, 8, 8);
+	TextureRegion region;
+	region.width = 8;
+	region.height = 8;
+	const auto older = Pattern(8 * 8 * 4, 1);
+	const auto newer = Pattern(8 * 8 * 4, 90);
+	device->Upload_Texture(first, region, older.data(), 32, 0);
+	device->Upload_Texture(first, region, newer.data(), 32, 0);
+	device->Copy_Texture(first, region, second, region);
+	device->Upload_Texture(first, region, older.data(), 32, 0);
+	EXPECT_EQ(Read(*device, second, region, 32, 8), newer);
+	EXPECT_EQ(Read(*device, first, region, 32, 8), older);
+}
+
+TEST(RenderDevice, ManySmallUploadsBuildOneImage)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId texture = Color_Target(*device, PixelFormat::BGRA8, 64, 64);
+	const auto whole = Pattern(64 * 64 * 4, 7);
+	for (std::uint32_t y = 0; y < 64; y += 4)
+		for (std::uint32_t x = 0; x < 64; x += 4)
+		{
+			std::vector<std::uint8_t> tile(4 * 4 * 4);
+			for (std::uint32_t row = 0; row < 4; ++row)
+				std::copy_n(whole.begin() + ((y + row) * 64 + x) * 4, 16, tile.begin() + row * 16);
+			TextureRegion region;
+			region.x = x;
+			region.y = y;
+			region.width = 4;
+			region.height = 4;
+			device->Upload_Texture(texture, region, tile.data(), 16, 0);
+		}
+	TextureRegion all;
+	all.width = 64;
+	all.height = 64;
+	EXPECT_EQ(Read(*device, texture, all, 256, 64), whole);
+}
+
+TEST(RenderDevice, UploadsLargerThanTheStagingChunkArrive)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId texture = Color_Target(*device, PixelFormat::BGRA8, 2048, 2048);
+	TextureRegion region;
+	region.width = 2048;
+	region.height = 2048;
+	std::vector<std::uint8_t> data;
+	for (std::uint8_t seed = 0; seed < 5; ++seed)
+	{
+		data = Pattern(std::size_t(2048) * 2048 * 4, std::uint8_t(seed * 40));
+		device->Upload_Texture(texture, region, data.data(), 2048 * 4, 0);
+	}
+	EXPECT_EQ(Read(*device, texture, region, 2048 * 4, 2048), data);
+	data = Pattern(std::size_t(2048) * 2048 * 4, 33);
+	device->Begin_Frame();
+	device->Upload_Texture(texture, region, data.data(), 2048 * 4, 0);
+	device->End_Frame();
+	EXPECT_EQ(Read(*device, texture, region, 2048 * 4, 2048), data);
+}
+
+TEST(RenderDevice, ReleasesATextureWhoseUploadIsStillPending)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId doomed = Color_Target(*device, PixelFormat::BGRA8, 16, 16);
+	const TextureId kept = Color_Target(*device, PixelFormat::BGRA8, 16, 16);
+	TextureRegion region;
+	region.width = 16;
+	region.height = 16;
+	const auto data = Pattern(16 * 16 * 4, 5);
+	device->Upload_Texture(doomed, region, data.data(), 64, 0);
+	device->Release_Texture(doomed);
+	device->Upload_Texture(kept, region, data.data(), 64, 0);
+	EXPECT_EQ(Read(*device, kept, region, 64, 16), data);
+	device->Begin_Frame();
+	device->End_Frame();
+	EXPECT_EQ(Read(*device, kept, region, 64, 16), data);
 }
 
 TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
