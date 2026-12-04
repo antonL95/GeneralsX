@@ -286,7 +286,7 @@ private:
 			case OpTex:
 			{
 				const auto coordinate = src(0);
-				return m_sample(instruction.sources.at(1).index, coordinate[0], coordinate[1]);
+				return m_sample(instruction.sources.at(1).index, coordinate[0], coordinate[1], coordinate[2]);
 			}
 		}
 		throw std::runtime_error(std::string("interpreter lacks opcode ") + opcodeName(instruction.opcode));
@@ -384,38 +384,47 @@ StageInput vertexInput(const Shader &vs, const CapturedVertex &vertex)
 	return input;
 }
 
-Vec4 sampleImage(const CapturedSampler &sampler, float u, float v)
+Vec4 sampleImage(const CapturedSampler &sampler, float u, float v, float w)
 {
-	uint32_t addressU = 1, addressV = 1;
+	uint32_t address[3]{1, 1, 1};
 	for (const auto &[state, value] : sampler.states)
-	{
-		if (state == 1)
-			addressU = value;
-		else if (state == 2)
-			addressV = value;
-	}
+		if (state >= 1 && state <= 3)
+			address[state - 1] = value;
 	const auto &image = sampler.image;
-	const float x = wrapCoordinate(u, addressU) * float(image.width) - 0.5f;
-	const float y = wrapCoordinate(v, addressV) * float(image.height) - 0.5f;
-	const float fx = std::floor(x), fy = std::floor(y);
-	const float ax = x - fx, ay = y - fy;
-	const auto texel = [&](int tx, int ty, unsigned channel) {
-		const auto wrap = [](int t, int size, uint32_t mode) {
-			if (mode == 3)
-				return std::clamp(t, 0, size - 1);
-			return ((t % size) + size) % size;
-		};
-		const int px = wrap(tx, static_cast<int>(image.width), addressU);
-		const int py = wrap(ty, static_cast<int>(image.height), addressV);
-		return float(image.rgba[(static_cast<size_t>(py) * image.width + static_cast<size_t>(px)) * 4 + channel]) / 255.0f;
-	};
-	Vec4 result;
-	for (unsigned channel = 0; channel < 4; ++channel)
+	const uint32_t size[3]{image.width, image.height, image.volume ? image.depth : 1u};
+	const float coordinate[3]{u, v, w};
+	int base[3];
+	float weight[3];
+	for (unsigned axis = 0; axis < 3; ++axis)
 	{
-		const int ix = static_cast<int>(fx), iy = static_cast<int>(fy);
-		const float top = texel(ix, iy, channel) * (1.0f - ax) + texel(ix + 1, iy, channel) * ax;
-		const float bottom = texel(ix, iy + 1, channel) * (1.0f - ax) + texel(ix + 1, iy + 1, channel) * ax;
-		result[channel] = top * (1.0f - ay) + bottom * ay;
+		const float position = axis < 2 || image.volume ?
+			wrapCoordinate(coordinate[axis], address[axis]) * float(size[axis]) - 0.5f : 0.0f;
+		const float whole = std::floor(position);
+		base[axis] = static_cast<int>(whole);
+		weight[axis] = position - whole;
+	}
+	const auto wrap = [](int t, int extent, uint32_t mode) {
+		if (mode == 3)
+			return std::clamp(t, 0, extent - 1);
+		return ((t % extent) + extent) % extent;
+	};
+	Vec4 result{};
+	for (unsigned corner = 0; corner < 8; ++corner)
+	{
+		float factor = 1.0f;
+		size_t at = 0;
+		size_t stride = 1;
+		for (unsigned axis = 0; axis < 3; ++axis)
+		{
+			const unsigned step = (corner >> axis) & 1u;
+			factor *= step ? weight[axis] : 1.0f - weight[axis];
+			at += static_cast<size_t>(wrap(base[axis] + static_cast<int>(step), static_cast<int>(size[axis]), address[axis])) * stride;
+			stride *= size[axis];
+		}
+		if (factor == 0.0f)
+			continue;
+		for (unsigned channel = 0; channel < 4; ++channel)
+			result[channel] += factor * float(image.rgba[at * 4 + channel]) / 255.0f;
 	}
 	return result;
 }
@@ -423,7 +432,7 @@ Vec4 sampleImage(const CapturedSampler &sampler, float u, float v)
 Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps, const ConstantBlock &vsConstants,
 	const ConstantBlock &psConstants, uint32_t width, uint32_t height)
 {
-	const SampleFunction noSampler = [](uint32_t, float, float) -> Vec4 { throw std::runtime_error("vertex texture fetch"); };
+	const SampleFunction noSampler = [](uint32_t, float, float, float) -> Vec4 { throw std::runtime_error("vertex texture fetch"); };
 	std::vector<StageOutput> vertices;
 	vertices.reserve(capture.vertices.size());
 	for (const auto &vertex : capture.vertices)
@@ -452,11 +461,13 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 	std::vector<float> secondW(nearW);
 	std::vector<int> owner(depth.size(), -1);
 	std::vector<std::array<float, 3>> weights(depth.size());
+	std::vector<std::array<std::array<float, 2>, 3>> weightSlopes(depth.size());
+	constexpr float jitter = 0.02f;
 	std::vector<float> edgeDistance(depth.size(), 0.0f);
-	const SampleFunction sample = [&](uint32_t slot, float u, float v) -> Vec4 {
+	const SampleFunction sample = [&](uint32_t slot, float u, float v, float w) -> Vec4 {
 		for (const auto &sampler : capture.samplers)
 			if (sampler.slot == slot)
-				return sampleImage(sampler, u, v);
+				return sampleImage(sampler, u, v, w);
 		return {1.0f, 1.0f, 1.0f, 1.0f};
 	};
 	for (size_t t = 0; t + 2 < capture.indices.size(); t += 3)
@@ -514,18 +525,19 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 					depth[at] = z;
 					owner[at] = static_cast<int>(t);
 					weights[at] = b;
+					for (unsigned k = 0; k < 3; ++k)
+					{
+						const auto &p0 = screen[(k + 1) % 3];
+						const auto &p1 = screen[(k + 2) % 3];
+						weightSlopes[at][k] = {-(p1[1] - p0[1]) / area, (p1[0] - p0[0]) / area};
+					}
 					edgeDistance[at] = closest;
 				}
 				else
 					secondW[at] = std::min(secondW[at], w);
 			}
 	}
-	for (size_t at = 0; at < depth.size(); ++at)
-	{
-		if (owner[at] < 0)
-			continue;
-		const size_t t = static_cast<size_t>(owner[at]);
-		const auto &b = weights[at];
+	const auto shade = [&](size_t t, const std::array<float, 3> &b) {
 		std::array<float, 3> perspective;
 		float sum = 0.0f;
 		for (unsigned k = 0; k < 3; ++k)
@@ -547,13 +559,31 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 					input.registers[c][i] += perspective[k] * vertex.colors[c][i];
 			}
 		}
-		const auto output = execute(ps, input, psConstants, sample);
-		const bool kept = !psConstants.alpha[0] || output.color[3] >= psConstants.alpha[1];
+		return execute(ps, input, psConstants, sample).color;
+	};
+	for (size_t at = 0; at < depth.size(); ++at)
+	{
+		if (owner[at] < 0)
+			continue;
+		const size_t t = static_cast<size_t>(owner[at]);
+		const auto color = shade(t, weights[at]);
+		const bool kept = !psConstants.alpha[0] || color[3] >= psConstants.alpha[1];
 		if (!kept)
 			continue;
-		std::copy(output.color.begin(), output.color.end(), frame.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
-		frame.reliable[at] = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
-			std::fabs(output.color[3] - psConstants.alpha[1]) > 0.02f ? 1 : 2;
+		std::copy(color.begin(), color.end(), frame.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
+		bool steady = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
+			(!psConstants.alpha[0] || std::fabs(color[3] - psConstants.alpha[1]) > 0.02f);
+		for (unsigned probe = 0; probe < 4 && steady; ++probe)
+		{
+			const float shift = probe & 1u ? -jitter : jitter;
+			std::array<float, 3> moved = weights[at];
+			for (unsigned k = 0; k < 3; ++k)
+				moved[k] += shift * (probe < 2 ? weightSlopes[at][k][0] : weightSlopes[at][k][1]);
+			const auto other = shade(t, moved);
+			for (unsigned channel = 0; channel < 4; ++channel)
+				steady = steady && std::fabs(other[channel] - color[channel]) <= 1.0f / 255.0f;
+		}
+		frame.reliable[at] = steady ? 1 : 2;
 	}
 	return frame;
 }

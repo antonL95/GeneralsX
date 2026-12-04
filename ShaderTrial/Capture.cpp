@@ -1,5 +1,6 @@
 #include "Capture.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <fstream>
@@ -156,15 +157,17 @@ Image decode(uint32_t format, uint32_t width, uint32_t height, uint32_t rowBytes
 	return image;
 }
 
-void readImage(Reader &in, CapturedSampler &sampler)
+void readImage(Reader &in, CapturedSampler &sampler, bool withDepth)
 {
 	const uint32_t format = in.word();
 	if (!format)
 		sampler.substituted = true;
 	else
 	{
-		const uint32_t width = in.word(), height = in.word(), rowBytes = in.word(), rows = in.word();
-		if (!width || !height || width > 8192 || height > 8192)
+		const uint32_t width = in.word(), height = in.word();
+		const uint32_t depth = withDepth ? in.word() : 0;
+		const uint32_t rowBytes = in.word(), rows = in.word();
+		if (!width || !height || width > 8192 || height > 8192 || depth > 512)
 			throw std::runtime_error("unexpected texture size");
 		if (static_cast<uint64_t>(rowBytes) * rows > maxBytes)
 			throw std::runtime_error("texture too large");
@@ -175,9 +178,13 @@ void readImage(Reader &in, CapturedSampler &sampler)
 		const uint32_t needRows = block ? (height + 3) / 4 : height;
 		const uint32_t needBytes = block ? (width + 3) / 4 * (format == formatDxt1 ? 8u : 16u) :
 			width * (format == formatArgb || format == formatXrgb ? 4u : 2u);
-		if (rows != needRows || rowBytes != needBytes)
+		const uint32_t slices = std::max(depth, 1u);
+		if (rows != needRows * slices || rowBytes != needBytes)
 			throw std::runtime_error("texture rows do not match its format");
-		sampler.image = decode(format, width, height, rowBytes, data);
+		sampler.image = decode(format, width, height * slices, rowBytes, data);
+		sampler.image.height = height;
+		sampler.image.depth = slices;
+		sampler.image.volume = depth > 0;
 	}
 }
 
@@ -299,7 +306,7 @@ std::optional<Capture> readCapture(const std::string &path, std::string &error)
 		if (in.word() != 0x43584652u)
 			throw std::runtime_error("not a capture");
 		const uint32_t version = in.word();
-		if (version != 1u && version != 2u)
+		if (version < 1u || version > 3u)
 			throw std::runtime_error("capture version " + std::to_string(version) + " is not read by the trial");
 		Capture capture;
 		for (auto *tokens : {&capture.vs, &capture.ps})
@@ -343,7 +350,7 @@ std::optional<Capture> readCapture(const std::string &path, std::string &error)
 				const uint32_t state = in.word();
 				sampler.states.emplace_back(state, in.word());
 			}
-			readImage(in, sampler);
+			readImage(in, sampler, version >= 3u);
 			capture.samplers.push_back(std::move(sampler));
 		}
 		capture.label.resize(in.count(1));
@@ -442,7 +449,7 @@ std::optional<FixedCapture> readFixedCapture(const std::string &path, std::strin
 			sampler.slot = stage;
 			for (const auto &[samplerState, stageState] : stageSamplerStates)
 				sampler.states.emplace_back(samplerState, state.stage[stage][stageState]);
-			readImage(in, sampler);
+			readImage(in, sampler, false);
 			capture.samplers.push_back(std::move(sampler));
 		}
 		state.points = capture.primitive == 1;

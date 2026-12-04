@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <stdexcept>
@@ -129,12 +130,12 @@ public:
 		return {buffer, memory};
 	}
 
-	VkImage image(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage)
+	VkImage image(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, uint32_t depth = 0)
 	{
 		VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-		info.imageType = VK_IMAGE_TYPE_2D;
+		info.imageType = depth ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
 		info.format = format;
-		info.extent = {width, height, 1};
+		info.extent = {width, height, std::max(depth, 1u)};
 		info.mipLevels = 1;
 		info.arrayLayers = 1;
 		info.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -150,11 +151,11 @@ public:
 		return image;
 	}
 
-	VkImageView view(VkImage image, VkFormat format, VkImageAspectFlags aspect)
+	VkImageView view(VkImage image, VkFormat format, VkImageAspectFlags aspect, bool volume = false)
 	{
 		VkImageViewCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
 		info.image = image;
-		info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+		info.viewType = volume ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D;
 		info.format = format;
 		info.subresourceRange = {aspect, 0, 1, 0, 1};
 		VkImageView view;
@@ -248,9 +249,9 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	for (const auto &sampler : capture.samplers)
 	{
 		const VkImage texture = vk.image(sampler.image.width, sampler.image.height, VK_FORMAT_R8G8B8A8_UNORM,
-			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+			VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, sampler.image.volume ? sampler.image.depth : 0);
 		textures.push_back(texture);
-		textureViews.push_back(vk.view(texture, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_ASPECT_COLOR_BIT));
+		textureViews.push_back(vk.view(texture, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_ASPECT_COLOR_BIT, sampler.image.volume));
 		staging.push_back(vk.buffer(sampler.image.rgba.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, sampler.image.rgba.data()).first);
 		VkSamplerCreateInfo info{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
 		info.magFilter = VK_FILTER_LINEAR;
@@ -258,7 +259,7 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 		info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
 		info.addressModeU = addressFor(sampler, 1);
 		info.addressModeV = addressFor(sampler, 2);
-		info.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+		info.addressModeW = addressFor(sampler, 3);
 		info.maxLod = 0.0f;
 		VkSampler handle;
 		check(vkCreateSampler(vk.device, &info, nullptr, &handle), "vkCreateSampler");
@@ -489,7 +490,7 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 			VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
 		VkBufferImageCopy region{};
 		region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-		region.imageExtent = {capture.samplers[i].image.width, capture.samplers[i].image.height, 1};
+		region.imageExtent = {capture.samplers[i].image.width, capture.samplers[i].image.height, capture.samplers[i].image.depth};
 		vkCmdCopyBufferToImage(commands, staging[i], textures[i], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 		barrier(commands, textures[i], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 			VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,

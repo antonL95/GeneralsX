@@ -156,9 +156,15 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		{
 			MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
 				width:sampler.image.width height:sampler.image.height mipmapped:NO];
+			if (sampler.image.volume)
+			{
+				descriptor.textureType = MTLTextureType3D;
+				descriptor.depth = sampler.image.depth;
+			}
 			id<MTLTexture> texture = [device newTextureWithDescriptor:descriptor];
-			[texture replaceRegion:MTLRegionMake2D(0, 0, sampler.image.width, sampler.image.height) mipmapLevel:0
-				withBytes:sampler.image.rgba.data() bytesPerRow:sampler.image.width * 4];
+			[texture replaceRegion:MTLRegionMake3D(0, 0, 0, sampler.image.width, sampler.image.height, sampler.image.depth)
+				mipmapLevel:0 slice:0 withBytes:sampler.image.rgba.data() bytesPerRow:sampler.image.width * 4
+				bytesPerImage:sampler.image.width * sampler.image.height * 4];
 			textures.push_back(texture);
 			MTLSamplerDescriptor *samplerDescriptor = [MTLSamplerDescriptor new];
 			samplerDescriptor.minFilter = MTLSamplerMinMagFilterLinear;
@@ -166,6 +172,7 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 			samplerDescriptor.mipFilter = MTLSamplerMipFilterNotMipmapped;
 			samplerDescriptor.sAddressMode = addressFor(sampler, 1);
 			samplerDescriptor.tAddressMode = addressFor(sampler, 2);
+			samplerDescriptor.rAddressMode = addressFor(sampler, 3);
 			samplers.push_back([device newSamplerStateWithDescriptor:samplerDescriptor]);
 		}
 

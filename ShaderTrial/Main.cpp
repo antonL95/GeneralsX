@@ -8,13 +8,16 @@
 #include "Ways.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <limits>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -33,27 +36,106 @@ ConstantBlock constantsFrom(const std::array<std::array<float, 4>, 256> &floats,
 	return block;
 }
 
+struct VisibleTriangles
+{
+	float medianEdge = 0.0f;
+	float centreX = 0.0f;
+	float centreY = 0.0f;
+};
+
+VisibleTriangles visibleTriangles(const Capture &capture, const std::vector<std::array<float, 3>> &screen)
+{
+	std::vector<float> edges;
+	std::vector<std::array<float, 2>> centres;
+	for (size_t i = 0; i + 2 < capture.indices.size(); i += 3)
+	{
+		const auto &a = screen[capture.indices[i]], &b = screen[capture.indices[i + 1]], &c = screen[capture.indices[i + 2]];
+		if (a[2] <= 0.0f || b[2] <= 0.0f || c[2] <= 0.0f)
+			continue;
+		const float cx = (a[0] + b[0] + c[0]) / 3.0f, cy = (a[1] + b[1] + c[1]) / 3.0f;
+		if (std::fabs(cx) > 1.0f || std::fabs(cy) > 1.0f)
+			continue;
+		edges.push_back(std::min({std::hypot(a[0] - b[0], a[1] - b[1]), std::hypot(b[0] - c[0], b[1] - c[1]),
+			std::hypot(c[0] - a[0], c[1] - a[1])}));
+		centres.push_back({cx, cy});
+	}
+	VisibleTriangles result;
+	if (edges.empty())
+		return result;
+	const auto middle = [](std::vector<float> values) {
+		std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2), values.end());
+		return values[values.size() / 2];
+	};
+	result.medianEdge = middle(edges);
+	std::vector<float> xs, ys;
+	for (const auto &[x, y] : centres)
+	{
+		xs.push_back(x);
+		ys.push_back(y);
+	}
+	const float mx = middle(xs), my = middle(ys);
+	const auto nearest = std::min_element(centres.begin(), centres.end(), [&](const auto &l, const auto &r) {
+		return std::hypot(l[0] - mx, l[1] - my) < std::hypot(r[0] - mx, r[1] - my);
+	});
+	result.centreX = (*nearest)[0];
+	result.centreY = (*nearest)[1];
+	return result;
+}
+
 void cropToMesh(const Capture &capture, const Shader &vs, ConstantBlock &vsConstants, uint32_t width, uint32_t height)
 {
 	float minX = std::numeric_limits<float>::infinity(), minY = minX, maxX = -minX, maxY = -minX;
-	const SampleFunction none = [](uint32_t, float, float) -> Vec4 { return {}; };
+	const SampleFunction none = [](uint32_t, float, float, float) -> Vec4 { return {}; };
+	std::vector<std::array<float, 3>> screen;
+	screen.reserve(capture.vertices.size());
 	for (const auto &vertex : capture.vertices)
 	{
 		const auto output = execute(vs, vertexInput(vs, vertex), vsConstants, none);
 		if (output.position[3] <= 0.0f)
+		{
+			screen.push_back({0.0f, 0.0f, 0.0f});
 			continue;
+		}
 		const float x = output.position[0] / output.position[3], y = output.position[1] / output.position[3];
+		screen.push_back({x, y, 1.0f});
 		minX = std::min(minX, x);
 		maxX = std::max(maxX, x);
 		minY = std::min(minY, y);
 		maxY = std::max(maxY, y);
 	}
+	const float meshBounds[4]{minX, minY, maxX, maxY};
+	minX = std::max(minX, -1.0f);
+	minY = std::max(minY, -1.0f);
+	maxX = std::min(maxX, 1.0f);
+	maxY = std::min(maxY, 1.0f);
+	if (!(minX < maxX && minY < maxY))
+	{
+		std::printf("crop: the mesh lies outside the captured view, x %g to %g, y %g to %g, %zu of %zu vertices behind the eye\n",
+			meshBounds[0], meshBounds[2], meshBounds[1], meshBounds[3],
+			static_cast<size_t>(std::count_if(screen.begin(), screen.end(), [](const auto &p) { return p[2] <= 0.0f; })),
+			screen.size());
+		return;
+	}
 	const float margin = 1.08f;
-	const float scaleX = 2.0f / ((maxX - minX) * margin), scaleY = 2.0f / ((maxY - minY) * margin);
+	float halfX = (maxX - minX) * 0.5f * margin, halfY = (maxY - minY) * 0.5f * margin;
+	const auto visible = visibleTriangles(capture, screen);
+	const float edgePixels = visible.medianEdge / std::max(halfX, halfY) * 0.5f * float(std::min(width, height));
+	const float zoom = edgePixels > 0.0f ? std::clamp(6.0f / edgePixels, 1.0f, 16.0f) : 1.0f;
+	float centreX = (minX + maxX) * 0.5f, centreY = (minY + maxY) * 0.5f;
+	if (zoom > 1.0f)
+	{
+		halfX /= zoom;
+		halfY /= zoom;
+		centreX = std::clamp(visible.centreX, minX + halfX, maxX - halfX);
+		centreY = std::clamp(visible.centreY, minY + halfY, maxY - halfY);
+		std::printf("crop: zoomed %.1fx around a visible triangle near the middle of the mesh, median edge %.1f trial pixels\n",
+			zoom, edgePixels * zoom);
+	}
+	const float scaleX = 1.0f / halfX, scaleY = 1.0f / halfY;
 	vsConstants.viewport[0] = scaleX;
 	vsConstants.viewport[1] = scaleY;
-	vsConstants.viewport[2] = -(minX + maxX) * 0.5f * scaleX - 1.0f / float(width);
-	vsConstants.viewport[3] = -(minY + maxY) * 0.5f * scaleY + 1.0f / float(height);
+	vsConstants.viewport[2] = -centreX * scaleX - 1.0f / float(width);
+	vsConstants.viewport[3] = -centreY * scaleY + 1.0f / float(height);
 }
 
 void writePicture(const std::string &path, const Frame &frame)
@@ -170,8 +252,8 @@ int main(int argc, char **argv)
 		std::string states;
 		for (const auto &[state, value] : sampler.states)
 			states += " " + std::to_string(state) + "=" + std::to_string(value);
-		std::printf("sampler s%u: %ux%u format 0x%x%s, states%s\n", sampler.slot, sampler.image.width, sampler.image.height,
-			sampler.image.format, sampler.substituted ? " (not readable, white used)" : "", states.c_str());
+		std::printf("sampler s%u: %ux%u%s format 0x%x%s, states%s\n", sampler.slot, sampler.image.width, sampler.image.height,
+			sampler.image.volume ? ("x" + std::to_string(sampler.image.depth)).c_str() : "", sampler.image.format, sampler.substituted ? " (not readable, white used)" : "", states.c_str());
 	}
 
 	const auto started = std::chrono::steady_clock::now();

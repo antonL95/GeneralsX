@@ -15,6 +15,8 @@ struct Image
 {
 	uint32_t width = 1;
 	uint32_t height = 1;
+	uint32_t depth = 1;
+	bool volume = false;
 	uint32_t format = 0;
 	std::vector<uint8_t> rgba{255, 255, 255, 255};
 };

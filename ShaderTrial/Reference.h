@@ -28,12 +28,12 @@ struct StageOutput
 	bool discarded = false;
 };
 
-using SampleFunction = std::function<Vec4(uint32_t sampler, float u, float v)>;
+using SampleFunction = std::function<Vec4(uint32_t sampler, float u, float v, float w)>;
 
 StageOutput execute(const Shader &shader, const StageInput &input, const ConstantBlock &constants,
 	const SampleFunction &sample);
 StageInput vertexInput(const Shader &vs, const CapturedVertex &vertex);
-Vec4 sampleImage(const CapturedSampler &sampler, float u, float v);
+Vec4 sampleImage(const CapturedSampler &sampler, float u, float v, float w);
 
 struct Frame
 {
