@@ -1,6 +1,7 @@
 #include "RetailShader/Translator.h"
 
 #include "RetailShader/Glsl.h"
+#include "RetailShader/HandWritten.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1168,6 +1169,8 @@ std::optional<Translation> translate(const Shader &shader, const Options &option
 
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error)
 {
+	if (auto written = handWrittenShader(tokens, error))
+		return written;
 	const auto shader = decode(tokens, error);
 	if (!shader)
 		return std::nullopt;

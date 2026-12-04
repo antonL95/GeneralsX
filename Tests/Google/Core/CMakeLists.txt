@@ -60,6 +60,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/RetailShader/RetailShaderEffectStateTest.cpp
     Libraries/RetailShader/RetailShaderFixedDrawTest.cpp
     Libraries/RetailShader/RetailShaderFixedFunctionTest.cpp
+    Libraries/RetailShader/RetailShaderHandWrittenTest.cpp
 )
 
 add_library(corei_googletest INTERFACE)
@@ -71,7 +72,7 @@ target_include_directories(corei_googletest INTERFACE
 
 target_link_libraries(corei_googletest INTERFACE
     comctl32
-    core_retail_shader
+    core_retail_shader_cross
     depsi_googletest
     GTest::gtest
     imm32

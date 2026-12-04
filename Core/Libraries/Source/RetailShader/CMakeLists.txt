@@ -5,6 +5,7 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/FixedDraw.h
     Include/RetailShader/FixedFunction.h
     Include/RetailShader/Glsl.h
+    Include/RetailShader/HandWritten.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
     Source/Cache.cpp
@@ -12,6 +13,7 @@ set(RETAIL_SHADER_SRC
     Source/FixedDraw.cpp
     Source/FixedFunction.cpp
     Source/GlslCommon.cpp
+    Source/HandWritten.cpp
     Source/Emitter.cpp
 )
 
@@ -38,3 +40,4 @@ set_target_properties(core_retail_shader_cross PROPERTIES OUTPUT_NAME retail_sha
 target_sources(core_retail_shader_cross PRIVATE ${RETAIL_SHADER_CROSS_SRC})
 target_link_libraries(core_retail_shader_cross PUBLIC core_retail_shader PRIVATE glslang::glslang glslang::SPIRV
     glslang::glslang-default-resource-limits spirv-cross-msl spirv-cross-core)
+target_compile_definitions(core_retail_shader_cross INTERFACE RETAIL_SHADER_HAS_SPIRV=1)
