@@ -1,7 +1,7 @@
 #include "Dxso.h"
 
 #include "DxsoBridge.h"
-#include "Msl.h"
+#include "RetailShader/Msl.h"
 #include "SpirvPatch.h"
 
 #include <cstring>
@@ -110,30 +110,31 @@ std::optional<GpuProgram> dxsoProgram(const Capture &capture, const Shader &vs, 
 		return program;
 	}
 
-	std::vector<MslBinding> vertexBindings, pixelBindings;
+	RetailShader::MslOptions vertexOptions, pixelOptions;
+	pixelOptions.pixel = true;
 	for (const auto &buffer : program.buffers)
 	{
 		if (buffer.vertex)
-			vertexBindings.push_back({buffer.binding, buffer.metalVertexIndex, false});
+			vertexOptions.resources.push_back({0, buffer.binding, buffer.metalVertexIndex, false});
 		if (buffer.pixel)
-			pixelBindings.push_back({buffer.binding, buffer.metalPixelIndex, false});
+			pixelOptions.resources.push_back({0, buffer.binding, buffer.metalPixelIndex, false});
 	}
-	vertexBindings.push_back({0, program.pushMetalVertexIndex, true});
-	pixelBindings.push_back({0, program.pushMetalPixelIndex, true});
+	vertexOptions.resources.push_back({0, 0, program.pushMetalVertexIndex, true});
+	pixelOptions.resources.push_back({0, 0, program.pushMetalPixelIndex, true});
 	for (uint32_t slot = 0; slot < 16; ++slot)
-		pixelBindings.push_back({dxsoImageSlot(true, slot), slot, false});
-	const auto vertexMsl = spirvToMsl(vertex->spirv, false, vertexBindings, error);
+		pixelOptions.resources.push_back({0, dxsoImageSlot(true, slot), slot, false});
+	const auto vertexMsl = RetailShader::mslFromSpirv(vertex->spirv, vertexOptions, error);
 	if (!vertexMsl)
 		return std::nullopt;
-	const auto pixelMsl = spirvToMsl(pixel->spirv, true, pixelBindings, error);
+	const auto pixelMsl = RetailShader::mslFromSpirv(pixel->spirv, pixelOptions, error);
 	if (!pixelMsl)
 		return std::nullopt;
-	std::ofstream(folder + "/dxso-vs.metal") << vertexMsl->source;
-	std::ofstream(folder + "/dxso-ps.metal") << pixelMsl->source;
+	std::ofstream(folder + "/dxso-vs.metal") << vertexMsl->text;
+	std::ofstream(folder + "/dxso-ps.metal") << pixelMsl->text;
 	program.vertexEntry = vertexMsl->entry;
 	program.pixelEntry = pixelMsl->entry;
-	program.vertexMsl = vertexMsl->source;
-	program.pixelMsl = pixelMsl->source;
+	program.vertexMsl = vertexMsl->text;
+	program.pixelMsl = pixelMsl->text;
 	return program;
 }
 

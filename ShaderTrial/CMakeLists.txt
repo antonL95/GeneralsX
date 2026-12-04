@@ -12,8 +12,6 @@ add_executable(retail_shader_trial
     GpuRun.h
     Main.cpp
     MetalRun.mm
-    Msl.cpp
-    Msl.h
     Reference.cpp
     Reference.h
     Sm.cpp
@@ -35,9 +33,6 @@ target_link_libraries(retail_shader_trial PRIVATE
     "-framework Metal"
     "-framework Foundation"
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libshaderc_combined.a
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-msl.a
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-glsl.a
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-core.a
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
 )
 set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)

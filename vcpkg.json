@@ -22,7 +22,8 @@
       "name": "gamenetworkingsockets",
       "platform": "!osx"
     },
-    "stb"
+    "stb",
+    "spirv-cross"
   ],
   "features": {
     "ffmpeg": {
