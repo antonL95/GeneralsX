@@ -87,13 +87,14 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		vertexDescriptor.layouts[0].stride = sizeof(CapturedVertex);
 
 		MTLRenderPipelineDescriptor *pipelineDescriptor = [MTLRenderPipelineDescriptor new];
+		MTLFunctionConstantValues *constants = [MTLFunctionConstantValues new];
 		pipelineDescriptor.vertexFunction = [vertexLibrary newFunctionWithName:
-			[NSString stringWithUTF8String:program.vertexEntry.c_str()]];
+			[NSString stringWithUTF8String:program.vertexEntry.c_str()] constantValues:constants error:&failure];
 		pipelineDescriptor.fragmentFunction = [pixelLibrary newFunctionWithName:
-			[NSString stringWithUTF8String:program.pixelEntry.c_str()]];
+			[NSString stringWithUTF8String:program.pixelEntry.c_str()] constantValues:constants error:&failure];
 		if (!pipelineDescriptor.vertexFunction || !pipelineDescriptor.fragmentFunction)
 		{
-			error = "Metal entry point not found";
+			error = "Metal entry point: " + describe(failure);
 			return std::nullopt;
 		}
 		pipelineDescriptor.vertexDescriptor = vertexDescriptor;
@@ -163,10 +164,37 @@ std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &progr
 		[encoder setDepthStencilState:depthState];
 		[encoder setCullMode:MTLCullModeNone];
 		[encoder setVertexBuffer:vertices offset:0 atIndex:0];
-		[encoder setVertexBytes:&vsConstants length:sizeof(vsConstants) atIndex:program.vertexConstantBinding];
-		[encoder setFragmentBytes:&psConstants length:sizeof(psConstants) atIndex:program.pixelConstantBinding];
-		if (!program.vertexPush.empty())
-			[encoder setVertexBytes:program.vertexPush.data() length:program.vertexPush.size() atIndex:program.vertexConstantBinding + 1];
+		if (program.buffers.empty())
+		{
+			[encoder setVertexBytes:&vsConstants length:sizeof(vsConstants) atIndex:program.vertexConstantBinding];
+			[encoder setFragmentBytes:&psConstants length:sizeof(psConstants) atIndex:program.pixelConstantBinding];
+		}
+		for (const auto &uniform : program.buffers)
+		{
+			id<MTLBuffer> buffer = [device newBufferWithBytes:uniform.bytes.data() length:uniform.bytes.size()
+				options:MTLResourceStorageModeShared];
+			if (uniform.vertex)
+				[encoder setVertexBuffer:buffer offset:0 atIndex:uniform.metalVertexIndex];
+			if (uniform.pixel)
+				[encoder setFragmentBuffer:buffer offset:0 atIndex:uniform.metalPixelIndex];
+		}
+		if (!program.push.empty())
+		{
+			[encoder setVertexBytes:program.push.data() length:program.push.size() atIndex:program.pushMetalVertexIndex];
+			[encoder setFragmentBytes:program.push.data() length:program.push.size() atIndex:program.pushMetalPixelIndex];
+		}
+		if (program.crop)
+		{
+			const auto &[scaleX, scaleY, offsetX, offsetY] = *program.crop;
+			MTLViewport viewport;
+			viewport.width = double(scaleX) * width;
+			viewport.originX = double(offsetX + 1.0f - scaleX) * 0.5 * width;
+			viewport.height = double(scaleY) * height;
+			viewport.originY = double(1.0f - offsetY) * 0.5 * height - double(scaleY) * 0.5 * height;
+			viewport.znear = 0.0;
+			viewport.zfar = 1.0;
+			[encoder setViewport:viewport];
+		}
 		for (size_t i = 0; i < capture.samplers.size(); ++i)
 		{
 			unsigned index = capture.samplers[i].slot;

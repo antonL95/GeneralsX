@@ -182,7 +182,7 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 {
 	Context vk;
 	VkApplicationInfo application{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-	application.apiVersion = VK_API_VERSION_1_2;
+	application.apiVersion = VK_API_VERSION_1_3;
 	VkInstanceCreateInfo instanceInfo{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
 	instanceInfo.pApplicationInfo = &application;
 	check(vkCreateInstance(&instanceInfo, nullptr, &vk.instance), "vkCreateInstance");
@@ -206,7 +206,13 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	queueInfo.queueCount = 1;
 	queueInfo.pQueuePriorities = &priority;
 	const char *extensions[] = {"VK_KHR_portability_subset"};
+	VkPhysicalDeviceVulkan13Features features13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	features13.shaderDemoteToHelperInvocation = VK_TRUE;
+	VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+	features.pNext = &features13;
+	features.features.shaderClipDistance = VK_TRUE;
 	VkDeviceCreateInfo deviceInfo{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+	deviceInfo.pNext = &features;
 	deviceInfo.queueCreateInfoCount = 1;
 	deviceInfo.pQueueCreateInfos = &queueInfo;
 	deviceInfo.enabledExtensionCount = 1;
@@ -250,14 +256,26 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 		capture.vertices.data()).first;
 	const auto indexBuffer = vk.buffer(capture.indices.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
 		capture.indices.data()).first;
-	const auto vertexConstants = vk.buffer(sizeof(vsConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &vsConstants).first;
-	const auto pixelConstants = vk.buffer(sizeof(psConstants), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &psConstants).first;
+	std::vector<GpuBuffer> uniforms = program.buffers;
+	if (uniforms.empty())
+	{
+		const auto *vertexBytes = reinterpret_cast<const uint8_t *>(&vsConstants);
+		const auto *pixelBytes = reinterpret_cast<const uint8_t *>(&psConstants);
+		uniforms.push_back({true, false, program.vertexSpirvBinding, 0, 0, {vertexBytes, vertexBytes + sizeof(vsConstants)}});
+		uniforms.push_back({false, true, program.pixelSpirvBinding, 0, 0, {pixelBytes, pixelBytes + sizeof(psConstants)}});
+	}
+	std::vector<VkBuffer> uniformBuffers;
+	for (const auto &uniform : uniforms)
+		uniformBuffers.push_back(vk.buffer(uniform.bytes.size(), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, uniform.bytes.data()).first);
+	const auto stagesOf = [](const GpuBuffer &uniform) {
+		return VkShaderStageFlags((uniform.vertex ? VK_SHADER_STAGE_VERTEX_BIT : 0) | (uniform.pixel ? VK_SHADER_STAGE_FRAGMENT_BIT : 0));
+	};
 	const VkDeviceSize readbackSize = static_cast<VkDeviceSize>(width) * height * 16;
 	const auto readback = vk.buffer(readbackSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 
 	std::vector<VkDescriptorSetLayoutBinding> bindings;
-	bindings.push_back({program.vertexSpirvBinding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr});
-	bindings.push_back({program.pixelSpirvBinding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr});
+	for (const auto &uniform : uniforms)
+		bindings.push_back({uniform.binding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, stagesOf(uniform), nullptr});
 	const auto textureBinding = [&](uint32_t slot) {
 		for (const auto &[from, to] : program.textureBindings)
 			if (from == slot)
@@ -275,8 +293,9 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	vk.cleanup.push_back([&vk, setLayout] { vkDestroyDescriptorSetLayout(vk.device, setLayout, nullptr); });
 
 	std::vector<VkPushConstantRange> pushRanges;
-	if (!program.vertexPush.empty())
-		pushRanges.push_back({VK_SHADER_STAGE_VERTEX_BIT, 0, static_cast<uint32_t>(program.vertexPush.size())});
+	const VkShaderStageFlags pushStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+	if (!program.push.empty())
+		pushRanges.push_back({pushStages, 0, static_cast<uint32_t>(program.push.size())});
 	VkPipelineLayoutCreateInfo pipelineLayoutInfo{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
 	pipelineLayoutInfo.setLayoutCount = 1;
 	pipelineLayoutInfo.pSetLayouts = &setLayout;
@@ -286,7 +305,7 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	check(vkCreatePipelineLayout(vk.device, &pipelineLayoutInfo, nullptr, &pipelineLayout), "vkCreatePipelineLayout");
 	vk.cleanup.push_back([&vk, pipelineLayout] { vkDestroyPipelineLayout(vk.device, pipelineLayout, nullptr); });
 
-	VkDescriptorPoolSize poolSizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 2}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 16}};
+	VkDescriptorPoolSize poolSizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16}, {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 16}};
 	VkDescriptorPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
 	poolInfo.maxSets = 1;
 	poolInfo.poolSizeCount = 2;
@@ -300,16 +319,18 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	setInfo.pSetLayouts = &setLayout;
 	VkDescriptorSet set;
 	check(vkAllocateDescriptorSets(vk.device, &setInfo, &set), "vkAllocateDescriptorSets");
-	VkDescriptorBufferInfo bufferInfos[] = {{vertexConstants, 0, sizeof(vsConstants)}, {pixelConstants, 0, sizeof(psConstants)}};
+	std::vector<VkDescriptorBufferInfo> bufferInfos;
+	for (size_t i = 0; i < uniforms.size(); ++i)
+		bufferInfos.push_back({uniformBuffers[i], 0, uniforms[i].bytes.size()});
 	std::vector<VkDescriptorImageInfo> imageInfos;
 	for (size_t i = 0; i < samplers.size(); ++i)
 		imageInfos.push_back({samplers[i], textureViews[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL});
 	std::vector<VkWriteDescriptorSet> writes;
-	for (unsigned i = 0; i < 2; ++i)
+	for (size_t i = 0; i < uniforms.size(); ++i)
 	{
 		VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
 		write.dstSet = set;
-		write.dstBinding = i == 0 ? program.vertexSpirvBinding : program.pixelSpirvBinding;
+		write.dstBinding = uniforms[i].binding;
 		write.descriptorCount = 1;
 		write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 		write.pBufferInfo = &bufferInfos[i];
@@ -387,6 +408,14 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
 	assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 	VkViewport viewport{0.0f, 0.0f, float(width), float(height), 0.0f, 1.0f};
+	if (program.crop)
+	{
+		const auto &[scaleX, scaleY, offsetX, offsetY] = *program.crop;
+		viewport.width = scaleX * float(width);
+		viewport.x = (offsetX + 1.0f - scaleX) * 0.5f * float(width);
+		viewport.height = -scaleY * float(height);
+		viewport.y = (1.0f - offsetY) * 0.5f * float(height) + scaleY * 0.5f * float(height);
+	}
 	VkRect2D scissor{{0, 0}, {width, height}};
 	VkPipelineViewportStateCreateInfo viewportState{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
 	viewportState.viewportCount = 1;
@@ -461,9 +490,9 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	vkCmdBeginRenderPass(commands, &passBegin, VK_SUBPASS_CONTENTS_INLINE);
 	vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 	vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 1, &set, 0, nullptr);
-	if (!program.vertexPush.empty())
-		vkCmdPushConstants(commands, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0,
-			static_cast<uint32_t>(program.vertexPush.size()), program.vertexPush.data());
+	if (!program.push.empty())
+		vkCmdPushConstants(commands, pipelineLayout, pushStages, 0, static_cast<uint32_t>(program.push.size()),
+			program.push.data());
 	const VkDeviceSize zero = 0;
 	vkCmdBindVertexBuffers(commands, 0, 1, &vertexBuffer, &zero);
 	vkCmdBindIndexBuffer(commands, indexBuffer, 0, VK_INDEX_TYPE_UINT32);

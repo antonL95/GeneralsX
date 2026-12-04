@@ -10,12 +10,16 @@ add_executable(retail_shader_trial
     GpuRun.h
     Main.cpp
     MetalRun.mm
+    Msl.cpp
+    Msl.h
     Reference.cpp
     Reference.h
     Sm.cpp
     Sm.h
     Spirv.cpp
     Spirv.h
+    SpirvPatch.cpp
+    SpirvPatch.h
     Translate.cpp
     Translate.h
     VulkanRun.cpp
@@ -30,6 +34,29 @@ target_link_libraries(retail_shader_trial PRIVATE
     "-framework Metal"
     "-framework Foundation"
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libshaderc_combined.a
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-msl.a
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-glsl.a
+    ${SHADER_TRIAL_VULKAN_SDK}/lib/libspirv-cross-core.a
     ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
 )
 set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)
+
+file(GLOB SHADER_TRIAL_DXVK_SOURCE LIST_DIRECTORIES true ${CMAKE_BINARY_DIR}/_deps/dxvk-retail-*-src)
+file(GLOB SHADER_TRIAL_DXVK_BUILD LIST_DIRECTORIES true ${CMAKE_BINARY_DIR}/_deps/dxvk-build-macos-*)
+add_library(retail_shader_trial_dxso OBJECT DxsoBridge.cpp DxsoBridge.h)
+target_compile_features(retail_shader_trial_dxso PRIVATE cxx_std_17)
+target_compile_definitions(retail_shader_trial_dxso PRIVATE DXVK_WSI_SDL3 DXVK_WSI_SDL2)
+target_compile_options(retail_shader_trial_dxso PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers)
+target_include_directories(retail_shader_trial_dxso BEFORE PRIVATE
+    ${SHADER_TRIAL_DXVK_SOURCE}/src
+    ${SHADER_TRIAL_DXVK_BUILD}/include
+    ${SHADER_TRIAL_DXVK_SOURCE}/include
+    ${SHADER_TRIAL_DXVK_SOURCE}/include/vulkan/include
+    ${SHADER_TRIAL_DXVK_SOURCE}/include/spirv/include
+    ${SHADER_TRIAL_DXVK_SOURCE}/include/native
+    ${SHADER_TRIAL_DXVK_SOURCE}/include/native/windows
+    ${SHADER_TRIAL_DXVK_SOURCE}/include/native/directx
+)
+target_sources(retail_shader_trial PRIVATE $<TARGET_OBJECTS:retail_shader_trial_dxso>)
+target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib)
+set_property(TARGET retail_shader_trial APPEND PROPERTY BUILD_RPATH ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9)

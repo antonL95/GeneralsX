@@ -79,7 +79,7 @@ std::optional<Frame> runWay(const std::string &way, const Capture &capture, cons
 	if (way.starts_with("own"))
 		program = ownProgram(vs, ps, metal, folder, error);
 	else
-		program = dxsoProgram(capture, metal, folder, error);
+		program = dxsoProgram(capture, vs, ps, vsConstants, metal, folder, error);
 	if (!program)
 		return std::nullopt;
 	return metal ? renderMetal(capture, *program, vsConstants, psConstants, width, height, error)

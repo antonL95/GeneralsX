@@ -4,6 +4,7 @@
 #include "Reference.h"
 #include "Translate.h"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,6 +16,16 @@ struct VertexAttribute
 {
 	unsigned location;
 	unsigned source;
+};
+
+struct GpuBuffer
+{
+	bool vertex;
+	bool pixel;
+	unsigned binding;
+	unsigned metalVertexIndex;
+	unsigned metalPixelIndex;
+	std::vector<uint8_t> bytes;
 };
 
 struct GpuProgram
@@ -35,8 +46,11 @@ struct GpuProgram
 	unsigned pixelSpirvBinding = 1;
 	unsigned samplerSpirvSet = 0;
 	unsigned samplerSpirvBase = 2;
-	std::vector<uint8_t> vertexPush;
-	std::vector<uint8_t> pixelPush;
+	std::vector<GpuBuffer> buffers;
+	std::vector<uint8_t> push;
+	unsigned pushMetalVertexIndex = 0;
+	unsigned pushMetalPixelIndex = 0;
+	std::optional<std::array<float, 4>> crop;
 };
 
 std::optional<Frame> renderMetal(const Capture &capture, const GpuProgram &program, const ConstantBlock &vsConstants,

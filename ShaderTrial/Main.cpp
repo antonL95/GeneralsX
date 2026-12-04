@@ -133,8 +133,9 @@ int main(int argc, char **argv)
 		printComparison(way + " vs reference", reference, *frame, reference.reliable);
 		frames.emplace(way, std::move(*frame));
 	}
+	const std::vector<uint8_t> everyPixel(reference.reliable.size(), 1);
 	for (auto a = frames.begin(); a != frames.end(); ++a)
 		for (auto b = std::next(a); b != frames.end(); ++b)
-			printComparison(a->first + " vs " + b->first, a->second, b->second, reference.reliable);
+			printComparison(a->first + " vs " + b->first + " (every pixel)", a->second, b->second, everyPixel);
 	return failures ? 1 : 0;
 }
