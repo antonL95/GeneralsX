@@ -88,6 +88,7 @@ void W3DSmudgeManager::ReAcquireResources()
 	REF_PTR_RELEASE(surface);
 
 	m_backgroundTexture = MSGNEW("TextureClass") TextureClass(surface_desc.Width,surface_desc.Height,surface_desc.Format,MIP_LEVELS_1,TextureClass::POOL_DEFAULT, true);
+	DX8Wrapper::Texture_Named(m_backgroundTexture->Peek_D3D_Base_Texture(), "smudge-background");
 
 	m_backBufferWidth = surface_desc.Width;
 	m_backBufferHeight = surface_desc.Height;
@@ -358,6 +359,7 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		REF_PTR_RELEASE(m_backgroundTexture);
 		m_backgroundTexture = MSGNEW("TextureClass") TextureClass(surface_desc.Width, surface_desc.Height,
 			surface_desc.Format, MIP_LEVELS_1, TextureClass::POOL_DEFAULT, true);
+		DX8Wrapper::Texture_Named(m_backgroundTexture->Peek_D3D_Base_Texture(), "smudge-background");
 	}
 
 	CameraClass &camera=rinfo.Camera;

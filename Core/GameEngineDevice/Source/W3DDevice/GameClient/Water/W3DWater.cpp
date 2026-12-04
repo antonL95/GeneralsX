@@ -952,6 +952,8 @@ void WaterRenderObjClass::ReAcquireResources()
 	}
 
 	// GeneralsX @bugfix fbraz3 09/10/2026 Invalidate reflection reuse cache on device reset / resource reacquire
+	if (m_pReflectionTexture)
+		DX8Wrapper::Texture_Named(m_pReflectionTexture->Peek_D3D_Base_Texture(), "water-reflection");
 	m_reflectionReused = FALSE;
 	m_reflectionTextureValid = FALSE;
 	memset(&m_reflectionCameraTransform, 0, sizeof(Matrix3D));
