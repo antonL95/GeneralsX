@@ -82,7 +82,7 @@ bool Write_BGRA(const std::string &path, int width, int height, const std::uint8
 	return written;
 }
 
-bool Write_Back_Buffer(const std::string &path)
+bool Read_Back_Buffer(std::vector<std::uint8_t> &pixels, int &width, int &height)
 {
 	SurfaceClass *surface = DX8Wrapper::_Get_DX8_Back_Buffer();
 	if (surface == nullptr)
@@ -91,7 +91,6 @@ bool Write_Back_Buffer(const std::string &path)
 	surface->Get_Description(desc);
 	if (desc.Format != WW3D_FORMAT_A8R8G8B8 && desc.Format != WW3D_FORMAT_X8R8G8B8)
 	{
-		std::fprintf(stderr, "PICTURE %s back buffer format %d not written\n", path.c_str(), static_cast<int>(desc.Format));
 		surface->Release_Ref();
 		return false;
 	}
@@ -99,15 +98,38 @@ bool Write_Back_Buffer(const std::string &path)
 	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
 	surface->Release_Ref();
 	int pitch = 0;
-	const void *bits = copy->Lock(&pitch);
-	bool written = false;
-	if (bits != nullptr)
+	const auto *bits = static_cast<const std::uint8_t *>(copy->Lock(&pitch));
+	if (bits == nullptr)
 	{
-		written = Write_BGRA(path, static_cast<int>(desc.Width), static_cast<int>(desc.Height),
-			static_cast<const std::uint8_t *>(bits), pitch);
-		copy->Unlock();
+		copy->Release_Ref();
+		return false;
 	}
+	width = static_cast<int>(desc.Width);
+	height = static_cast<int>(desc.Height);
+	const std::size_t rowBytes = static_cast<std::size_t>(width) * 4;
+	pixels.resize(rowBytes * height);
+	for (int y = 0; y < height; ++y)
+	{
+		std::uint8_t *row = pixels.data() + rowBytes * y;
+		std::memcpy(row, bits + static_cast<std::size_t>(y) * pitch, rowBytes);
+		for (int x = 0; x < width; ++x)
+			row[x * 4 + 3] = 0xff;
+	}
+	copy->Unlock();
 	copy->Release_Ref();
-	return written;
+	return true;
+}
+
+bool Write_Back_Buffer(const std::string &path)
+{
+	std::vector<std::uint8_t> pixels;
+	int width = 0;
+	int height = 0;
+	if (!Read_Back_Buffer(pixels, width, height))
+	{
+		std::fprintf(stderr, "PICTURE %s back buffer not read\n", path.c_str());
+		return false;
+	}
+	return Write_BGRA(path, width, height, pixels.data(), width * 4);
 }
 }

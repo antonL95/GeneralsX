@@ -22,6 +22,8 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 
 W3DLayerFrame::~W3DLayerFrame()
 {
+	if (OldFrame)
+		Layer->Release_Texture(OldFrame);
 	Mirrors.reset();
 	Layer.reset();
 }
@@ -54,10 +56,37 @@ void W3DLayerFrame::Resize_Scene(int width, int height)
 	SceneHeight = height;
 }
 
+void W3DLayerFrame::Upload_Old_Frame(const W3DLayerPicture &picture)
+{
+	if (picture.width != OldFrameWidth || picture.height != OldFrameHeight)
+	{
+		if (OldFrame)
+			Layer->Release_Texture(OldFrame);
+		Render::TextureDesc desc;
+		desc.format = Render::PixelFormat::BGRA8;
+		desc.width = static_cast<std::uint32_t>(picture.width);
+		desc.height = static_cast<std::uint32_t>(picture.height);
+		desc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::CopySource | Render::TextureUsage::CopyDestination;
+		desc.label = "old frame";
+		OldFrame = Layer->Create_Texture(desc);
+		OldFrameWidth = picture.width;
+		OldFrameHeight = picture.height;
+	}
+	Render::TextureRegion region;
+	region.width = static_cast<std::uint32_t>(picture.width);
+	region.height = static_cast<std::uint32_t>(picture.height);
+	Layer->Upload_Texture(OldFrame, region, picture.pixels, static_cast<std::uint32_t>(picture.width) * 4,
+		static_cast<std::uint32_t>(picture.width * picture.height) * 4);
+}
+
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
-	const std::string *picturePath, bool present)
+	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
 	Mirrors->Flush();
+	if (oldFrame != nullptr && oldFrame->pixels != nullptr && oldFrame->width > 0 && oldFrame->height > 0)
+		Upload_Old_Frame(*oldFrame);
+	else
+		oldFrame = nullptr;
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 		return;
 	if (gameWidth != SceneWidth || gameHeight != SceneHeight)
@@ -83,18 +112,23 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Layer->Begin_Pass(scene);
 	Layer->End_Pass();
 
+	const bool showOld = oldFrame != nullptr && OldFrame;
+	const Render::TextureId shown = showOld ? OldFrame : SceneColor;
+	const int shownWidth = showOld ? OldFrameWidth : gameWidth;
+	const int shownHeight = showOld ? OldFrameHeight : gameHeight;
+
 	Render::ReadbackId picture;
 	if (picturePath)
 	{
 		Render::TextureRegion region;
-		region.width = static_cast<std::uint32_t>(gameWidth);
-		region.height = static_cast<std::uint32_t>(gameHeight);
-		picture = Layer->Read_Texture(SceneColor, region);
+		region.width = static_cast<std::uint32_t>(shownWidth);
+		region.height = static_cast<std::uint32_t>(shownHeight);
+		picture = Layer->Read_Texture(shown, region);
 	}
 
-	const Render::FitRect fit = Render::Fit_Rect(gameWidth, gameHeight, targetWidth, targetHeight);
+	const Render::FitRect fit = Render::Fit_Rect(shownWidth, shownHeight, targetWidth, targetHeight);
 	Render::PresentDesc presentDesc;
-	presentDesc.source = SceneColor;
+	presentDesc.source = shown;
 	presentDesc.destination = {fit.x, fit.y, static_cast<std::uint32_t>(fit.width), static_cast<std::uint32_t>(fit.height)};
 	presentDesc.gammaRamp = !windowed && HasRamp ? Ramp : nullptr;
 	if (present)
@@ -106,8 +140,8 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		while (!Layer->Readback_Ready(picture) && std::chrono::steady_clock::now() < end)
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
-		std::vector<std::uint8_t> pixels(static_cast<std::size_t>(gameWidth) * gameHeight * 4);
-		if (Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(gameWidth) * 4))
-			PictureDump::Write_BGRA(*picturePath, gameWidth, gameHeight, pixels.data(), gameWidth * 4);
+		std::vector<std::uint8_t> pixels(static_cast<std::size_t>(shownWidth) * shownHeight * 4);
+		if (Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(shownWidth) * 4))
+			PictureDump::Write_BGRA(*picturePath, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
 	}
 }
