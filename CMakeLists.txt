@@ -169,5 +169,9 @@ if(RTS_BUILD_OPTION_BENCHMARKS)
     add_subdirectory(Benchmarks)
 endif()
 
+if(RTS_BUILD_OPTION_SHADER_TRIAL)
+    add_subdirectory(ShaderTrial)
+endif()
+
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")
 feature_summary(WHAT DISABLED_FEATURES DESCRIPTION "Disabled features:")
