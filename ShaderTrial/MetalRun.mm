@@ -13,7 +13,7 @@ MTLVertexFormat formatFor(unsigned source)
 {
 	switch (source)
 	{
-		case 0: case 1: return MTLVertexFormatFloat3;
+		case 0: case 1: case 6: case 7: return MTLVertexFormatFloat3;
 		case 2: case 3: return MTLVertexFormatFloat2;
 		case 4: return MTLVertexFormatUChar4Normalized_BGRA;
 	}
@@ -45,6 +45,8 @@ size_t offsetFor(unsigned source)
 		case 2: return offsetof(CapturedVertex, uv);
 		case 3: return offsetof(CapturedVertex, uv1);
 		case 4: return offsetof(CapturedVertex, color);
+		case 6: return offsetof(CapturedVertex, tangent);
+		case 7: return offsetof(CapturedVertex, bitangent);
 	}
 	return 0;
 }

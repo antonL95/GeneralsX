@@ -85,6 +85,7 @@ VisibleTriangles visibleTriangles(const Capture &capture, const std::vector<std:
 void cropToMesh(const Capture &capture, const Shader &vs, ConstantBlock &vsConstants, uint32_t width, uint32_t height)
 {
 	float minX = std::numeric_limits<float>::infinity(), minY = minX, maxX = -minX, maxY = -minX;
+	float nearDepth = minX, farDepth = -minX;
 	const SampleFunction none = [](uint32_t, float, float, float) -> Vec4 { return {}; };
 	std::vector<std::array<float, 3>> screen;
 	screen.reserve(capture.vertices.size());
@@ -98,6 +99,8 @@ void cropToMesh(const Capture &capture, const Shader &vs, ConstantBlock &vsConst
 		}
 		const float x = output.position[0] / output.position[3], y = output.position[1] / output.position[3];
 		screen.push_back({x, y, 1.0f});
+		nearDepth = std::min(nearDepth, output.position[2] / output.position[3]);
+		farDepth = std::max(farDepth, output.position[2] / output.position[3]);
 		minX = std::min(minX, x);
 		maxX = std::max(maxX, x);
 		minY = std::min(minY, y);
@@ -119,6 +122,10 @@ void cropToMesh(const Capture &capture, const Shader &vs, ConstantBlock &vsConst
 	const float margin = 1.08f;
 	float halfX = (maxX - minX) * 0.5f * margin, halfY = (maxY - minY) * 0.5f * margin;
 	const auto visible = visibleTriangles(capture, screen);
+	if (visible.medianEdge == 0.0f)
+		std::printf("crop: no triangle of the mesh is in view, %zu of %zu vertices behind the eye, depth %g to %g\n",
+			static_cast<size_t>(std::count_if(screen.begin(), screen.end(), [](const auto &p) { return p[2] <= 0.0f; })),
+			screen.size(), nearDepth, farDepth);
 	const float edgePixels = visible.medianEdge / std::max(halfX, halfY) * 0.5f * float(std::min(width, height));
 	const float zoom = edgePixels > 0.0f ? std::clamp(6.0f / edgePixels, 1.0f, 16.0f) : 1.0f;
 	float centreX = (minX + maxX) * 0.5f, centreY = (minY + maxY) * 0.5f;
@@ -288,15 +295,53 @@ int main(int argc, char **argv)
 		}
 		frames.emplace(way, std::move(*frame));
 	}
-	std::printf("reference: the stability rule alone excludes %u pixels; route pairs skip %u depth-tie pixels\n",
-		reference.unstable, reference.depthTies);
+	std::printf("reference: the stability rule alone excludes %u pixels; route pairs skip %u tie pixels (%u depth, %u alpha, %u edge)\n",
+		reference.unstable, reference.depthTies + reference.alphaTies + reference.edgeTies, reference.depthTies,
+		reference.alphaTies, reference.edgeTies);
 	const auto backend = [](const std::string &way) { return way.substr(way.rfind('-') + 1); };
 	for (auto a = frames.begin(); a != frames.end(); ++a)
 		for (auto b = std::next(a); b != frames.end(); ++b)
 		{
 			const bool judged = backend(a->first) == backend(b->first);
+			std::vector<uint8_t> mask = reference.routes;
+			size_t besideReference = 0, dxsoAlone = 0;
+			const bool firstOwn = a->first.rfind("own-", 0) == 0;
+			const bool secondOwn = b->first.rfind("own-", 0) == 0;
+			if (judged)
+				for (size_t i = 0; i < mask.size(); ++i)
+				{
+					if (mask[i] != 1 || !reference.reliable[i])
+						continue;
+					float pair = 0.0f, first = 0.0f, second = 0.0f;
+					for (unsigned c = 0; c < 4; ++c)
+					{
+						const float r = reference.rgba[i * 4 + c];
+						const float x = a->second.rgba[i * 4 + c];
+						const float y = b->second.rgba[i * 4 + c];
+						pair = std::max(pair, std::fabs(x - y));
+						first = std::max(first, std::fabs(x - r));
+						second = std::max(second, std::fabs(y - r));
+					}
+					if (pair > tolerance && first <= tolerance && second <= tolerance)
+					{
+						mask[i] = 3;
+						++besideReference;
+					}
+					else if (pair > tolerance && reference.reliable[i] == 2 && firstOwn != secondOwn &&
+						(firstOwn ? first : second) <= tolerance)
+					{
+						mask[i] = 3;
+						++dxsoAlone;
+					}
+				}
 			const double difference = printComparison(a->first + " vs " + b->first +
-				(judged ? " (judged, all but depth ties)" : " (all but depth ties)"), a->second, b->second, reference.routes);
+				(judged ? " (judged, all but ties)" : " (all but ties)"), a->second, b->second, mask);
+			if (dxsoAlone)
+				std::printf("%s vs %s: %zu unjudged pixels where only the dxso route leaves the reference by more than %.0f/255\n",
+					a->first.c_str(), b->first.c_str(), dxsoAlone, tolerance * 255.0);
+			if (besideReference)
+				std::printf("%s vs %s: %zu pixels differ by more than %.0f/255 but both stay within it of the reference\n",
+					a->first.c_str(), b->first.c_str(), besideReference, tolerance * 255.0);
 			if (judged && difference > tolerance)
 			{
 				std::printf("%s vs %s: differs by more than %.0f/255\n", a->first.c_str(), b->first.c_str(), tolerance * 255.0);

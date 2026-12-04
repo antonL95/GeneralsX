@@ -44,6 +44,8 @@ struct Frame
 	uint32_t unstable = 0;
 	std::vector<uint8_t> routes;
 	uint32_t depthTies = 0;
+	uint32_t alphaTies = 0;
+	uint32_t edgeTies = 0;
 };
 
 Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps, const ConstantBlock &vsConstants,

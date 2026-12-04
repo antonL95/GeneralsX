@@ -373,6 +373,8 @@ StageInput vertexInput(const Shader &vs, const CapturedVertex &vertex)
 			case 1: value = {vertex.normal[0], vertex.normal[1], vertex.normal[2], 1.0f}; break;
 			case 2: value = {vertex.uv[0], vertex.uv[1], 0.0f, 1.0f}; break;
 			case 3: value = {vertex.uv1[0], vertex.uv1[1], 0.0f, 1.0f}; break;
+			case 6: value = {vertex.tangent[0], vertex.tangent[1], vertex.tangent[2], 1.0f}; break;
+			case 7: value = {vertex.bitangent[0], vertex.bitangent[1], vertex.bitangent[2], 1.0f}; break;
 			case 4:
 				value = {float((vertex.color >> 16) & 255u) / 255.0f, float((vertex.color >> 8) & 255u) / 255.0f,
 					float(vertex.color & 255u) / 255.0f, float((vertex.color >> 24) & 255u) / 255.0f};
@@ -446,6 +448,49 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 				component = std::clamp(component, 0.0f, 1.0f);
 		vertices.push_back(output);
 	}
+	std::vector<uint32_t> indices;
+	indices.reserve(capture.indices.size());
+	const auto blend = [](const StageOutput &a, const StageOutput &b, float f) {
+		StageOutput out;
+		for (unsigned i = 0; i < 4; ++i)
+		{
+			out.position[i] = a.position[i] + f * (b.position[i] - a.position[i]);
+			for (unsigned c = 0; c < 8; ++c)
+				out.texcoords[c][i] = a.texcoords[c][i] + f * (b.texcoords[c][i] - a.texcoords[c][i]);
+			for (unsigned c = 0; c < 2; ++c)
+				out.colors[c][i] = a.colors[c][i] + f * (b.colors[c][i] - a.colors[c][i]);
+		}
+		return out;
+	};
+	for (size_t t = 0; t + 2 < capture.indices.size(); t += 3)
+	{
+		const std::array<uint32_t, 3> corner{capture.indices[t], capture.indices[t + 1], capture.indices[t + 2]};
+		unsigned inside = 0;
+		for (const auto index : corner)
+			inside += vertices[index].position[2] >= 0.0f;
+		if (inside == 3)
+		{
+			indices.insert(indices.end(), corner.begin(), corner.end());
+			continue;
+		}
+		if (inside == 0)
+			continue;
+		std::vector<uint32_t> polygon;
+		for (unsigned k = 0; k < 3; ++k)
+		{
+			const uint32_t from = corner[k], to = corner[(k + 1) % 3];
+			const float d0 = vertices[from].position[2], d1 = vertices[to].position[2];
+			if (d0 >= 0.0f)
+				polygon.push_back(from);
+			if ((d0 >= 0.0f) != (d1 >= 0.0f))
+			{
+				vertices.push_back(blend(vertices[from], vertices[to], d0 / (d0 - d1)));
+				polygon.push_back(static_cast<uint32_t>(vertices.size() - 1));
+			}
+		}
+		for (size_t k = 1; k + 1 < polygon.size(); ++k)
+			indices.insert(indices.end(), {polygon[0], polygon[k], polygon[k + 1]});
+	}
 	const float scaleX = std::fabs(vsConstants.viewport[0]), scaleY = std::fabs(vsConstants.viewport[1]);
 	const float frustumLeft = (vsConstants.viewport[2] - scaleX + 1.0f) * 0.5f * float(width);
 	const float frustumRight = (vsConstants.viewport[2] + scaleX + 1.0f) * 0.5f * float(width);
@@ -457,27 +502,36 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 	frame.rgba.assign(static_cast<size_t>(width) * height * 4, 0.0f);
 	frame.reliable.assign(static_cast<size_t>(width) * height, 0);
 	frame.routes.assign(static_cast<size_t>(width) * height, 1);
-	std::vector<float> depth(static_cast<size_t>(width) * height, std::numeric_limits<float>::infinity());
-	std::vector<float> nearW(depth.size(), std::numeric_limits<float>::infinity());
-	std::vector<float> secondW(nearW);
-	std::vector<int> owner(depth.size(), -1);
-	std::vector<std::array<float, 3>> weights(depth.size());
-	std::vector<std::array<std::array<float, 2>, 3>> weightSlopes(depth.size());
+	struct Fragment
+	{
+		uint32_t at;
+		uint32_t triangle;
+		float z;
+		float w;
+		float edge;
+		std::array<float, 3> weights;
+	};
+	std::vector<Fragment> fragments;
+	std::vector<float> nearMissZ(static_cast<size_t>(width) * height, std::numeric_limits<float>::infinity());
 	constexpr float jitter = 0.02f;
-	std::vector<float> edgeDistance(depth.size(), 0.0f);
+	constexpr float edgeTie = 0.02f;
+	constexpr float depthTie = 2.0e-6f;
+	constexpr float alphaTie = 4.0f / 255.0f;
 	const SampleFunction sample = [&](uint32_t slot, float u, float v, float w) -> Vec4 {
 		for (const auto &sampler : capture.samplers)
 			if (sampler.slot == slot)
 				return sampleImage(sampler, u, v, w);
 		return {1.0f, 1.0f, 1.0f, 1.0f};
 	};
-	for (size_t t = 0; t + 2 < capture.indices.size(); t += 3)
+	std::vector<std::array<std::array<float, 4>, 3>> screens(indices.size() / 3);
+	std::vector<float> areas(screens.size(), 0.0f);
+	for (size_t t = 0; t + 2 < indices.size(); t += 3)
 	{
-		std::array<std::array<float, 4>, 3> screen;
+		auto &screen = screens[t / 3];
 		bool clipped = false;
 		for (unsigned k = 0; k < 3; ++k)
 		{
-			const auto &p = vertices[capture.indices[t + k]].position;
+			const auto &p = vertices[indices[t + k]].position;
 			if (p[3] <= 0.0f)
 				clipped = true;
 			const float w = p[3];
@@ -489,6 +543,7 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 			(screen[2][0] - screen[0][0]) * (screen[1][1] - screen[0][1]);
 		if (area == 0.0f)
 			continue;
+		areas[t / 3] = area;
 		const int minX = std::max(0, static_cast<int>(std::floor(std::min({screen[0][0], screen[1][0], screen[2][0]}))));
 		const int maxX = std::min(static_cast<int>(width) - 1, static_cast<int>(std::ceil(std::max({screen[0][0], screen[1][0], screen[2][0]}))));
 		const int minY = std::max(0, static_cast<int>(std::floor(std::min({screen[0][1], screen[1][1], screen[2][1]}))));
@@ -499,6 +554,7 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 				const float px = float(x) + 0.5f, py = float(y) + 0.5f;
 				std::array<float, 3> b;
 				float closest = std::numeric_limits<float>::infinity();
+				float outside = 0.0f;
 				for (unsigned k = 0; k < 3; ++k)
 				{
 					const auto &p0 = screen[(k + 1) % 3];
@@ -506,44 +562,37 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 					const float edge = (p1[0] - p0[0]) * (py - p0[1]) - (p1[1] - p0[1]) * (px - p0[0]);
 					b[k] = edge / area;
 					const float length = std::hypot(p1[0] - p0[0], p1[1] - p0[1]);
-					closest = std::min(closest, length > 0.0f ? std::fabs(edge) / length : 0.0f);
+					const float distance = length > 0.0f ? std::fabs(edge) / length : 0.0f;
+					closest = std::min(closest, distance);
+					if (b[k] < 0.0f)
+						outside = std::max(outside, distance);
 				}
-				if (b[0] < 0.0f || b[1] < 0.0f || b[2] < 0.0f)
-					continue;
 				const float frustum = std::min({px - frustumLeft, frustumRight - px, py - frustumTop, frustumBottom - py});
 				if (frustum < 0.0f)
 					continue;
-				closest = std::min(closest, frustum);
 				const float z = b[0] * screen[0][2] + b[1] * screen[1][2] + b[2] * screen[2][2];
+				const size_t at = static_cast<size_t>(y) * width + static_cast<size_t>(x);
+				if (outside > 0.0f)
+				{
+					if (outside <= edgeTie && z <= 1.0f)
+						nearMissZ[at] = std::min(nearMissZ[at], z);
+					continue;
+				}
 				if (z < 0.0f || z > 1.0f)
 					continue;
-				const size_t at = static_cast<size_t>(y) * width + static_cast<size_t>(x);
 				const float w = 1.0f / (b[0] * screen[0][3] + b[1] * screen[1][3] + b[2] * screen[2][3]);
-				if (z < depth[at])
-				{
-					secondW[at] = nearW[at];
-					nearW[at] = w;
-					depth[at] = z;
-					owner[at] = static_cast<int>(t);
-					weights[at] = b;
-					for (unsigned k = 0; k < 3; ++k)
-					{
-						const auto &p0 = screen[(k + 1) % 3];
-						const auto &p1 = screen[(k + 2) % 3];
-						weightSlopes[at][k] = {-(p1[1] - p0[1]) / area, (p1[0] - p0[0]) / area};
-					}
-					edgeDistance[at] = closest;
-				}
-				else
-					secondW[at] = std::min(secondW[at], w);
+				fragments.push_back({static_cast<uint32_t>(at), static_cast<uint32_t>(t), z, w, std::min(closest, frustum), b});
 			}
 	}
+	std::stable_sort(fragments.begin(), fragments.end(), [](const Fragment &a, const Fragment &b) {
+		return a.at != b.at ? a.at < b.at : a.z < b.z;
+	});
 	const auto shade = [&](size_t t, const std::array<float, 3> &b) {
 		std::array<float, 3> perspective;
 		float sum = 0.0f;
 		for (unsigned k = 0; k < 3; ++k)
 		{
-			perspective[k] = b[k] / vertices[capture.indices[t + k]].position[3];
+			perspective[k] = b[k] / vertices[indices[t + k]].position[3];
 			sum += perspective[k];
 		}
 		for (auto &value : perspective)
@@ -551,7 +600,7 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 		StageInput input;
 		for (unsigned k = 0; k < 3; ++k)
 		{
-			const auto &vertex = vertices[capture.indices[t + k]];
+			const auto &vertex = vertices[indices[t + k]];
 			for (unsigned i = 0; i < 4; ++i)
 			{
 				for (unsigned c = 0; c < 8; ++c)
@@ -562,31 +611,78 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 		}
 		return execute(ps, input, psConstants, sample).color;
 	};
-	for (size_t at = 0; at < depth.size(); ++at)
+	const bool alphaTest = psConstants.alpha[0] != 0.0f;
+	const auto marginal = [&](float alpha) { return alphaTest && std::fabs(alpha - psConstants.alpha[1]) <= alphaTie; };
+	std::vector<uint8_t> resolved(nearMissZ.size(), 0);
+	for (size_t first = 0; first < fragments.size();)
 	{
-		if (owner[at] < 0)
+		const size_t at = fragments[first].at;
+		resolved[at] = 1;
+		size_t end = first;
+		while (end < fragments.size() && fragments[end].at == at)
+			++end;
+		bool alphaAmbiguous = false;
+		bool frontDoubtful = false;
+		size_t visible = end;
+		Vec4 color{};
+		for (size_t i = first; i < end; ++i)
+		{
+			color = shade(fragments[i].triangle, fragments[i].weights);
+			alphaAmbiguous = alphaAmbiguous || marginal(color[3]);
+			if (!alphaTest || color[3] >= psConstants.alpha[1])
+			{
+				visible = i;
+				break;
+			}
+			frontDoubtful = frontDoubtful || std::fabs(color[3] - psConstants.alpha[1]) <= 0.02f;
+		}
+		first = end;
+		if (visible == end)
+		{
+			if (alphaAmbiguous || nearMissZ[at] < std::numeric_limits<float>::infinity())
+			{
+				frame.routes[at] = 2;
+				++(alphaAmbiguous ? frame.alphaTies : frame.edgeTies);
+			}
 			continue;
-		if (secondW[at] - nearW[at] <= 0.00001f * nearW[at])
+		}
+		const auto &front = fragments[visible];
+		const bool hasNext = visible + 1 < end;
+		const float nextZ = hasNext ? fragments[visible + 1].z : std::numeric_limits<float>::infinity();
+		const float nextW = hasNext ? fragments[visible + 1].w : std::numeric_limits<float>::infinity();
+		if (hasNext && (nextZ - front.z <= depthTie || std::fabs(nextW - front.w) <= 0.00001f * front.w))
 		{
 			frame.routes[at] = 2;
 			++frame.depthTies;
 		}
-		const size_t t = static_cast<size_t>(owner[at]);
-		const auto color = shade(t, weights[at]);
-		const bool kept = !psConstants.alpha[0] || color[3] >= psConstants.alpha[1];
-		if (!kept)
-			continue;
+		else if (alphaAmbiguous)
+		{
+			frame.routes[at] = 2;
+			++frame.alphaTies;
+		}
+		else if (front.edge <= edgeTie || nearMissZ[at] <= front.z + depthTie)
+		{
+			frame.routes[at] = 2;
+			++frame.edgeTies;
+		}
 		std::copy(color.begin(), color.end(), frame.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
-		const bool judged = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
-			(!psConstants.alpha[0] || std::fabs(color[3] - psConstants.alpha[1]) > 0.02f);
+		const bool judged = front.edge > 0.75f && nextW - front.w > 0.002f * front.w && !frontDoubtful &&
+			nearMissZ[at] > front.z &&
+			(!alphaTest || std::fabs(color[3] - psConstants.alpha[1]) > 0.02f);
 		bool steady = judged;
+		const auto &screen = screens[front.triangle / 3];
+		const float area = areas[front.triangle / 3];
 		for (unsigned probe = 0; probe < 4 && steady; ++probe)
 		{
 			const float shift = probe & 1u ? -jitter : jitter;
-			std::array<float, 3> moved = weights[at];
+			std::array<float, 3> moved = front.weights;
 			for (unsigned k = 0; k < 3; ++k)
-				moved[k] += shift * (probe < 2 ? weightSlopes[at][k][0] : weightSlopes[at][k][1]);
-			const auto other = shade(t, moved);
+			{
+				const auto &p0 = screen[(k + 1) % 3];
+				const auto &p1 = screen[(k + 2) % 3];
+				moved[k] += shift * (probe < 2 ? -(p1[1] - p0[1]) / area : (p1[0] - p0[0]) / area);
+			}
+			const auto other = shade(front.triangle, moved);
 			for (unsigned channel = 0; channel < 4; ++channel)
 				steady = steady && std::fabs(other[channel] - color[channel]) <= 1.0f / 255.0f;
 		}
@@ -594,6 +690,12 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 		if (judged && !steady)
 			++frame.unstable;
 	}
+	for (size_t at = 0; at < resolved.size(); ++at)
+		if (!resolved[at] && nearMissZ[at] < std::numeric_limits<float>::infinity())
+		{
+			frame.routes[at] = 2;
+			++frame.edgeTies;
+		}
 	return frame;
 }
 

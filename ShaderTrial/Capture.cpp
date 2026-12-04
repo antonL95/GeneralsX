@@ -184,7 +184,7 @@ void readImage(Reader &in, CapturedSampler &sampler, bool withDepth)
 		sampler.image = decode(format, width, height * slices, rowBytes, data);
 		sampler.image.height = height;
 		sampler.image.depth = slices;
-		sampler.image.volume = depth > 0;
+		sampler.image.volume = depth > 1;
 	}
 }
 
@@ -232,7 +232,7 @@ std::vector<uint32_t> triangleList(uint32_t primitive, const std::vector<uint32_
 namespace
 {
 
-constexpr uint32_t declFloat2 = 1, declFloat3 = 2, declColor = 4;
+constexpr uint32_t declFloat2 = 1, declFloat3 = 2, declFloat4 = 3, declColor = 4;
 constexpr uint32_t usagePosition = 0, usageNormal = 3, usageTexcoord = 5, usageTangent = 6, usageBinormal = 7,
 	usageColor = 10;
 
@@ -247,9 +247,9 @@ struct DeclaredElement
 DeclaredElement declaredTarget(uint32_t usage, uint32_t index, uint32_t type, uint32_t offset)
 {
 	const auto floats = [&](size_t target, uint32_t count) {
-		if (type != (count == 2 ? declFloat2 : declFloat3))
+		if (type > declFloat4)
 			throw std::runtime_error("vertex element type " + std::to_string(type) + " is not read by the trial");
-		return DeclaredElement{offset, type, target, count * 4u};
+		return DeclaredElement{offset, type, target, std::min(type + 1u, count) * 4u};
 	};
 	if (usage == usagePosition && index == 0)
 		return floats(offsetof(CapturedVertex, position), 3);

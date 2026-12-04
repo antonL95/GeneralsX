@@ -22,7 +22,7 @@ VkFormat formatFor(unsigned source)
 {
 	switch (source)
 	{
-		case 0: case 1: return VK_FORMAT_R32G32B32_SFLOAT;
+		case 0: case 1: case 6: case 7: return VK_FORMAT_R32G32B32_SFLOAT;
 		case 2: case 3: return VK_FORMAT_R32G32_SFLOAT;
 		case 4: return VK_FORMAT_B8G8R8A8_UNORM;
 	}
@@ -52,6 +52,8 @@ uint32_t offsetFor(unsigned source)
 		case 2: return offsetof(CapturedVertex, uv);
 		case 3: return offsetof(CapturedVertex, uv1);
 		case 4: return offsetof(CapturedVertex, color);
+		case 6: return offsetof(CapturedVertex, tangent);
+		case 7: return offsetof(CapturedVertex, bitangent);
 	}
 	return 0;
 }
