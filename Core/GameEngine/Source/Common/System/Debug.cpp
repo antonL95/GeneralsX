@@ -55,9 +55,8 @@
 #include "thread_compat.h"
 #endif
 
+#include "appstate.h"
 
-// Horrible reference, but we really, really need to know if we are windowed.
-extern bool DX8Wrapper_IsWindowed;
 extern HWND ApplicationHWnd;
 
 extern const char *gAppPrefix; /// So WB can have a different log file name.
@@ -66,7 +65,7 @@ extern const char *gAppPrefix; /// So WB can have a different log file name.
 // ----------------------------------------------------------------------------
 static bool queryIgnoreAsserts()
 {
-	if (!DX8Wrapper_IsWindowed)
+	if (!ApplicationIsWindowed)
 		return true;
 	if (TheGlobalData && TheGlobalData->m_headless)
 		return true;
@@ -222,7 +221,7 @@ void ReleaseCrash(const char *reason)
 
 	/// do additional reporting on the crash, if possible
 
-	if (!DX8Wrapper_IsWindowed) {
+	if (!ApplicationIsWindowed) {
 		if (ApplicationHWnd) {
 			ShowWindow(ApplicationHWnd, SW_HIDE);
 		}
@@ -272,7 +271,7 @@ void ReleaseCrash(const char *reason)
 		theReleaseCrashLogFile = nullptr;
 	}
 
-	if (!DX8Wrapper_IsWindowed) {
+	if (!ApplicationIsWindowed) {
 		if (ApplicationHWnd) {
 			ShowWindow(ApplicationHWnd, SW_HIDE);
 		}
@@ -332,7 +331,7 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 	#ifdef _WIN32
 	extern const Bool TheSystemIsUnicode;
 
-		if (!DX8Wrapper_IsWindowed) {
+		if (!ApplicationIsWindowed) {
 		if (ApplicationHWnd) {
 			ShowWindow(ApplicationHWnd, SW_HIDE);
 		}

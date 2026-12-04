@@ -1,5 +1,7 @@
 set(WWLIB_SRC
     always.h
+    appstate.cpp
+    appstate.h
     argv.cpp
     argv.h
     b64pipe.cpp

@@ -52,6 +52,7 @@
 
 #include "dx8wrapper.h"
 #include "FrameMath.h"
+#include "appstate.h"
 // GeneralsX @build BenderAI 10/02/2026 - Need LoadLibrary/GetProcAddress/FreeLibrary for dynamic loading
 #ifndef _WIN32
 #include "module_compat.h"
@@ -379,10 +380,6 @@ static void Resolve_Present_BackBuffer_Size(int gameW, int gameH, bool isWindowe
 DX8FrameStatistics DX8Wrapper::FrameStatistics;
 static DX8FrameStatistics LastFrameStatistics;
 
-bool DX8Wrapper_IsWindowed = true;
-
-// FPU_PRESERVE
-int DX8Wrapper_PreserveFPU = 0;
 
 /***********************************************************************************
 **
@@ -759,7 +756,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	Render2DClass::Set_Screen_Resolution( RectClass( 0, 0, ResolutionWidth, ResolutionHeight ) );
 	BitDepth = DEFAULT_BIT_DEPTH;
 	IsWindowed = false;
-	DX8Wrapper_IsWindowed = false;
+	ApplicationIsWindowed = false;
 
 	for (int light=0;light<4;++light) CurrentDX8LightEnables[light]=false;
 
@@ -1081,7 +1078,7 @@ bool DX8Wrapper::Create_Device()
 	_DX8SingleThreaded=true;
 #endif
 
-	if (DX8Wrapper_PreserveFPU)
+	if (ApplicationPreserveFPU)
 		Vertex_Processing_Behavior |= D3DCREATE_FPU_PRESERVE;
 
 #ifdef CREATE_DX8_FPU_PRESERVE
@@ -1528,7 +1525,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 
 	if (bits != -1)		BitDepth = bits;
 	if (windowed != -1)	IsWindowed = (windowed != 0);
-	DX8Wrapper_IsWindowed = IsWindowed;
+	ApplicationIsWindowed = IsWindowed;
 
 	WWDEBUG_SAY(("Attempting Set_Render_Device: name: %s (%s:%s), width: %d, height: %d, windowed: %d",
 		_RenderDeviceNameTable[CurRenderDevice].str(),_RenderDeviceDescriptionTable[CurRenderDevice].Get_Driver_Name(),
