@@ -8,21 +8,9 @@
 namespace ShaderTrial
 {
 
-struct DxsoBinding
-{
-	uint32_t binding;
-	uint32_t descriptorType;
-	uint32_t viewType;
-	bool uniformSet;
-	uint32_t set;
-};
-
 struct DxsoResult
 {
 	std::vector<uint32_t> spirv;
-	std::vector<DxsoBinding> bindings;
-	uint32_t pushConstantStages = 0;
-	uint32_t pushConstantSize = 0;
 	uint32_t inputMask = 0;
 	uint32_t outputMask = 0;
 };

@@ -7,6 +7,6 @@
 namespace ShaderTrial
 {
 
-void printComparison(const std::string &title, const Frame &a, const Frame &b, const std::vector<uint8_t> &mask);
+double printComparison(const std::string &title, const Frame &a, const Frame &b, const std::vector<uint8_t> &mask);
 
 }

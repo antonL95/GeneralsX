@@ -40,11 +40,8 @@ struct GpuProgram
 	unsigned vertexConstantBinding = 1;
 	unsigned pixelConstantBinding = 0;
 	std::vector<std::pair<unsigned, unsigned>> textureBindings;
-	unsigned vertexSpirvSet = 0;
 	unsigned vertexSpirvBinding = 0;
-	unsigned pixelSpirvSet = 0;
 	unsigned pixelSpirvBinding = 1;
-	unsigned samplerSpirvSet = 0;
 	unsigned samplerSpirvBase = 2;
 	std::vector<GpuBuffer> buffers;
 	std::vector<uint8_t> push;

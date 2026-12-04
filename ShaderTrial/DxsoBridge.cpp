@@ -50,8 +50,6 @@ std::optional<DxsoResult> compileDxso(const std::vector<uint32_t> &tokens, bool 
 		DxsoResult result;
 		result.spirv.assign(code.data(), code.data() + code.dwords());
 		const auto &created = shader->info();
-		result.pushConstantStages = created.pushConstStages;
-		result.pushConstantSize = created.pushConstSize;
 		result.inputMask = created.inputMask;
 		result.outputMask = created.outputMask;
 		return result;

@@ -2,6 +2,7 @@
 
 #include "Effects.h"
 #include "Sm.h"
+#include "Translate.h"
 
 #include <cctype>
 #include <cstdio>
@@ -42,6 +43,8 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 	std::map<std::string, std::map<std::string, unsigned>> opcodesByModel;
 	std::map<std::string, unsigned> shadersByModel;
 	std::map<std::string, unsigned> acceptedByModel;
+	std::map<std::string, unsigned> translatedByModel;
+	std::map<std::string, unsigned> translationFailures;
 	unsigned relativeShaders = 0, flowShaders = 0, failures = 0;
 	unsigned maxConstant = 0, maxTemp = 0;
 	std::set<std::string> sourceModifiers;
@@ -97,6 +100,13 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				++shadersByModel[model];
 				if (RetailFX::readProgram(object, !shader->pixel))
 					++acceptedByModel[model];
+				std::string mslError, glslError;
+				const bool msl = translate(*shader, Dialect::Msl, mslError).has_value();
+				const bool glsl = translate(*shader, Dialect::Glsl, glslError).has_value();
+				if (msl && glsl)
+					++translatedByModel[model];
+				else
+					++translationFailures[model + " " + (msl ? glslError : mslError)];
 				bool relative = false, flow = false;
 				for (const auto &instruction : shader->code)
 				{
@@ -126,7 +136,10 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 		}
 	}
 	for (const auto &[model, count] : shadersByModel)
-		std::printf("model\t%s\t%u shaders\t%u accepted by retailfxprogram\n", model.c_str(), count, acceptedByModel[model]);
+		std::printf("model\t%s\t%u shaders\t%u accepted by retailfxprogram\t%u translated\n", model.c_str(), count,
+			acceptedByModel[model], translatedByModel[model]);
+	for (const auto &[reason, count] : translationFailures)
+		std::printf("untranslated\t%u\t%s\n", count, reason.c_str());
 	for (const auto &[model, opcodes] : opcodesByModel)
 	{
 		std::printf("opcodes\t%s", model.c_str());

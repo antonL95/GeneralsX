@@ -112,6 +112,7 @@ int main(int argc, char **argv)
 	writePicture(folder + "/reference.ppm", reference);
 	writeRaw(folder + "/reference.f32", reference);
 
+	const double tolerance = 4.0 / 255.0;
 	std::map<std::string, Frame> frames;
 	int failures = 0;
 	for (const auto &way : wayNames())
@@ -130,7 +131,11 @@ int main(int argc, char **argv)
 		std::printf("%s: %.1f ms\n", way.c_str(), ms);
 		writePicture(folder + "/" + way + ".ppm", *frame);
 		writeRaw(folder + "/" + way + ".f32", *frame);
-		printComparison(way + " vs reference", reference, *frame, reference.reliable);
+		if (printComparison(way + " vs reference", reference, *frame, reference.reliable) > tolerance)
+		{
+			std::printf("%s: differs from the reference by more than %.0f/255\n", way.c_str(), tolerance * 255.0);
+			++failures;
+		}
 		frames.emplace(way, std::move(*frame));
 	}
 	const std::vector<uint8_t> everyPixel(reference.reliable.size(), 1);

@@ -7,12 +7,12 @@
 namespace ShaderTrial
 {
 
-void printComparison(const std::string &title, const Frame &a, const Frame &b, const std::vector<uint8_t> &mask)
+double printComparison(const std::string &title, const Frame &a, const Frame &b, const std::vector<uint8_t> &mask)
 {
 	if (a.rgba.size() != b.rgba.size() || mask.size() * 4 != a.rgba.size())
 	{
 		std::printf("%s: size mismatch\n", title.c_str());
-		return;
+		return 1.0;
 	}
 	size_t compared = 0, edges = 0, over1 = 0, over2 = 0, over8 = 0;
 	double sum = 0.0, worst = 0.0;
@@ -41,6 +41,7 @@ void printComparison(const std::string &title, const Frame &a, const Frame &b, c
 		">1/255 %zu, >2/255 %zu, >8/255 %zu\n",
 		title.c_str(), compared, edges, worst, worst * 255.0, worstAt % a.width, worstAt / a.width,
 		compared ? sum / double(compared) : 0.0, over1, over2, over8);
+	return worst;
 }
 
 }

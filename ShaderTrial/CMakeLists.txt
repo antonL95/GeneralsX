@@ -46,7 +46,7 @@ file(GLOB SHADER_TRIAL_DXVK_BUILD LIST_DIRECTORIES true ${CMAKE_BINARY_DIR}/_dep
 add_library(retail_shader_trial_dxso OBJECT DxsoBridge.cpp DxsoBridge.h)
 target_compile_features(retail_shader_trial_dxso PRIVATE cxx_std_17)
 target_compile_definitions(retail_shader_trial_dxso PRIVATE DXVK_WSI_SDL3 DXVK_WSI_SDL2)
-target_compile_options(retail_shader_trial_dxso PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers)
+target_compile_options(retail_shader_trial_dxso PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers -Wno-suggest-override -Wno-nontrivial-memcall)
 target_include_directories(retail_shader_trial_dxso BEFORE PRIVATE
     ${SHADER_TRIAL_DXVK_SOURCE}/src
     ${SHADER_TRIAL_DXVK_BUILD}/include
