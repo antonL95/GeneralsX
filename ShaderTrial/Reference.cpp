@@ -437,6 +437,11 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 				component = std::clamp(component, 0.0f, 1.0f);
 		vertices.push_back(output);
 	}
+	const float scaleX = std::fabs(vsConstants.viewport[0]), scaleY = std::fabs(vsConstants.viewport[1]);
+	const float frustumLeft = (vsConstants.viewport[2] - scaleX + 1.0f) * 0.5f * float(width);
+	const float frustumRight = (vsConstants.viewport[2] + scaleX + 1.0f) * 0.5f * float(width);
+	const float frustumTop = (1.0f - vsConstants.viewport[3] - scaleY) * 0.5f * float(height);
+	const float frustumBottom = (1.0f - vsConstants.viewport[3] + scaleY) * 0.5f * float(height);
 	Frame frame;
 	frame.width = width;
 	frame.height = height;
@@ -493,6 +498,10 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 				}
 				if (b[0] < 0.0f || b[1] < 0.0f || b[2] < 0.0f)
 					continue;
+				const float frustum = std::min({px - frustumLeft, frustumRight - px, py - frustumTop, frustumBottom - py});
+				if (frustum < 0.0f)
+					continue;
+				closest = std::min(closest, frustum);
 				const float z = b[0] * screen[0][2] + b[1] * screen[1][2] + b[2] * screen[2][2];
 				if (z < 0.0f || z > 1.0f)
 					continue;
