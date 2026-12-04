@@ -21,6 +21,7 @@ constexpr uint64_t hashBloomComposite = 0x9182f4f7896edfd5ull;
 constexpr uint64_t hashToneMapOnly = 0xc9fd6d7d985ed10aull;
 constexpr uint64_t hashPostFxaa = 0xca7afaa69476bb3full;
 constexpr uint64_t hashGlowBlur4Tap = 0x115f95418a522e76ull;
+constexpr uint64_t hashColorLookupAtlas = 0x8bec5f40d9ee1799ull;
 constexpr uint64_t hashWaterReflection = 0x24ac028ba46d11f5ull;
 constexpr uint64_t hashMonochrome = 0x9e46fe9d441ce685ull;
 constexpr uint64_t hashWavePixel = 0xad5e44e9ec64fe58ull;
@@ -213,6 +214,27 @@ Translation glowBlur4Tap()
 		"\toC0 = t3 * c3 + oC0;\n");
 }
 
+Translation colorLookupAtlas()
+{
+	return buildPixel(4, 3, {0}, false, {0, 1, 2}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 c1 = clamp(U.c[1], -1.0, 1.0);\n"
+		"\tvec4 c2 = clamp(U.c[2], -1.0, 1.0);\n"
+		"\tvec4 r0 = texture(smp0, in_l0.xy);\n"
+		"\tfloat slice = (r0.z * c0.x + c0.y) * 8.0;\n"
+		"\tslice = (slice * c0.x) * 4.0;\n"
+		"\tfloat frac = fract(slice);\n"
+		"\tfloat index = slice - frac;\n"
+		"\tfloat u = r0.x * c1.x + c1.y;\n"
+		"\tu = index * c2.x + u;\n"
+		"\tvec3 coord1 = vec3(u, r0.y, r0.y);\n"
+		"\tvec3 coord2 = coord1 + c2.xyz;\n"
+		"\tvec4 lut1 = texture(smp1, coord1.xy);\n"
+		"\tvec4 lut2 = texture(smp2, coord2.xy);\n"
+		"\tvec3 graded = lut1.xyz + vec3(frac) * (lut2.xyz - lut1.xyz);\n"
+		"\tvec4 oC0 = vec4(r0.xyz + vec3(c2.w) * (graded - r0.xyz), c0.w);\n");
+}
+
 Translation waterReflection()
 {
 	return buildPixel(1, 1, {0}, false, {0}, false,
@@ -322,6 +344,7 @@ std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, s
 		case hashToneMapOnly: return toneMapOnly();
 		case hashPostFxaa: return postFxaa();
 		case hashGlowBlur4Tap: return glowBlur4Tap();
+		case hashColorLookupAtlas: return colorLookupAtlas();
 		case hashWaterReflection: return waterReflection();
 		case hashMonochrome: return monochrome();
 		case hashWavePixel: return wavePixel();

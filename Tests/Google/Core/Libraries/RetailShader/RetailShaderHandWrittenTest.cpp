@@ -171,6 +171,26 @@ constexpr uint32_t glowBlur4TapTokens[] = {
 	0x0000ffff
 };
 
+constexpr uint32_t colorLookupAtlasTokens[] = {
+	0xffff0104,
+	0x00000042, 0x800f0000, 0xb0e40000,
+	0x00000004, 0x83040001, 0x80aa0000, 0xa0000000, 0xa0550000,
+	0x00000005, 0x82040001, 0x80aa0001, 0xa0000000,
+	0x00000013, 0x80040003, 0x80aa0001,
+	0x00000003, 0x80040001, 0x80aa0001, 0x80aa0003,
+	0x00000004, 0x80010001, 0x80000000, 0xa0000001, 0xa0550001,
+	0x00000004, 0x80010001, 0x80aa0001, 0xa0000002, 0x80000001,
+	0x00000001, 0x80060001, 0x80550000,
+	0x00000002, 0x80070002, 0x80e40001, 0xa0e40002,
+	0x0000fffd,
+	0x00000042, 0x800f0001, 0x80e40001,
+	0x00000042, 0x800f0002, 0x80e40002,
+	0x00000012, 0x80070001, 0x80aa0003, 0x80e40002, 0x80e40001,
+	0x00000012, 0x80070000, 0xa0ff0002, 0x80e40001, 0x80e40000,
+	0x00000001, 0x80080000, 0xa0ff0000,
+	0x0000ffff
+};
+
 constexpr uint32_t waterReflectionTokens[] = {
 	0xffff0101,
 	0x00000051, 0xa00f0001, 0x3eaaaaab, 0x3eaaaaab, 0x3eaaaaab, 0x00000000,
@@ -291,6 +311,11 @@ TEST(RetailShaderHandWrittenTest, PostProcessExtraPs11ShadersMatchContract)
 	checkPixelShader({"ToneMapOnly", toneMapOnlyTokens, 1, 0, {0}, {0}});
 	checkPixelShader({"FXAA", postFxaaTokens, 1, 0, {0, 1, 2, 3}, {0, 1, 2, 3}});
 	checkPixelShader({"GlowBlur4Tap", glowBlur4TapTokens, 1, 4, {0, 1, 2, 3}, {0, 1, 2, 3}});
+}
+
+TEST(RetailShaderHandWrittenTest, ColorLookupAtlasMatchesContract)
+{
+	checkPixelShader({"ColorLookupAtlas", colorLookupAtlasTokens, 4, 3, {0}, {0, 1, 2}});
 }
 
 TEST(RetailShaderHandWrittenTest, WaterReflectionShaderMatchesContract)
