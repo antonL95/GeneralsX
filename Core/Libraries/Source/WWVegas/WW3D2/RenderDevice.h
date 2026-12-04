@@ -346,9 +346,21 @@ constexpr std::uint32_t Uniform_Fixed_Offset(const ShaderDesc &desc)
 	return Uniform_Bool_Offset(desc) + 16;
 }
 
-constexpr std::uint32_t Uniform_Block_Bytes(const ShaderDesc &desc)
+struct VertexClipUniforms
+{
+	float planes[MaxClipPlanes][4];
+};
+
+static_assert(sizeof(VertexClipUniforms) == 96);
+
+constexpr std::uint32_t Uniform_Clip_Offset(const ShaderDesc &desc)
 {
 	return Uniform_Fixed_Offset(desc) + sizeof(FixedStageUniforms);
+}
+
+constexpr std::uint32_t Uniform_Block_Bytes(const ShaderDesc &desc)
+{
+	return Uniform_Clip_Offset(desc) + (desc.stage == ShaderStage::Vertex ? sizeof(VertexClipUniforms) : 0);
 }
 
 constexpr std::uint32_t Effective_Anisotropy(const SamplerDesc &desc)

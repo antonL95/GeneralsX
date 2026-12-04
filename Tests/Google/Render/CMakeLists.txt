@@ -5,6 +5,7 @@ add_executable(z_render_test
     RenderMemoryPoolsTest.cpp
     ${render_dir}/FrameMath.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
+    RenderUniformLayoutTest.cpp
     ${render_test_dir}/RenderTextureConvertTest.cpp
     ${render_test_dir}/RenderTextureDirtyRectTest.cpp
     ${render_test_dir}/RenderTextureFormatTest.cpp
@@ -16,7 +17,8 @@ add_executable(z_render_test
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
 if(APPLE)
-    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp)
+    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp MetalClipTest.mm)
+    set_source_files_properties(MetalClipTest.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
     target_compile_definitions(z_render_test PRIVATE GENERALSX_RENDER_METAL)
     target_link_libraries(z_render_test PRIVATE core_render_metal)
 elseif(TARGET core_render_vulkan)
