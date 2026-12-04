@@ -29,8 +29,14 @@ function(fetch_retail_dxvk output)
   string(SHA256 source_id "${SAGE_DXVK_GIT_REPOSITORY}:${DXVK_RETAIL_REVISION}:${patch_hash}:${fetch_hash}")
   string(SUBSTRING "${source_id}" 0 16 source_id)
 
+  set(dxvk_source_dir "${FETCHCONTENT_BASE_DIR}/dxvk-retail-${source_id}-src")
+  if(EXISTS "${dxvk_source_dir}/.git")
+    set("${output}" "${dxvk_source_dir}" PARENT_SCOPE)
+    return()
+  endif()
+
   FetchContent_Declare(dxvk_retail_source
-    SOURCE_DIR "${FETCHCONTENT_BASE_DIR}/dxvk-retail-${source_id}-src"
+    SOURCE_DIR "${dxvk_source_dir}"
     DOWNLOAD_COMMAND "${CMAKE_COMMAND}"
       "-Dsource=<SOURCE_DIR>"
       "-Drepository=${SAGE_DXVK_GIT_REPOSITORY}"
@@ -214,6 +220,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
     string(SHA256 dxvk_build_id "${dxvk_SOURCE_DIR}")
     string(SUBSTRING "${dxvk_build_id}" 0 16 dxvk_build_id)
     set(build_dir "${CMAKE_BINARY_DIR}/_deps/dxvk-build-linux-arm64-${dxvk_build_id}")
+    set(DXVK_BUILD_DIR "${build_dir}" PARENT_SCOPE)
     set(pkg_path "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
     if(TARGET SDL3-shared)
       set(pc_dir "${CMAKE_CURRENT_BINARY_DIR}/dxvk-pkgconfig")
