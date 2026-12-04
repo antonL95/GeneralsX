@@ -41,6 +41,9 @@ struct Frame
 	uint32_t height = 0;
 	std::vector<float> rgba;
 	std::vector<uint8_t> reliable;
+	uint32_t unstable = 0;
+	std::vector<uint8_t> routes;
+	uint32_t depthTies = 0;
 };
 
 Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps, const ConstantBlock &vsConstants,

@@ -456,6 +456,7 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 	frame.height = height;
 	frame.rgba.assign(static_cast<size_t>(width) * height * 4, 0.0f);
 	frame.reliable.assign(static_cast<size_t>(width) * height, 0);
+	frame.routes.assign(static_cast<size_t>(width) * height, 1);
 	std::vector<float> depth(static_cast<size_t>(width) * height, std::numeric_limits<float>::infinity());
 	std::vector<float> nearW(depth.size(), std::numeric_limits<float>::infinity());
 	std::vector<float> secondW(nearW);
@@ -565,14 +566,20 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 	{
 		if (owner[at] < 0)
 			continue;
+		if (secondW[at] - nearW[at] <= 0.00001f * nearW[at])
+		{
+			frame.routes[at] = 2;
+			++frame.depthTies;
+		}
 		const size_t t = static_cast<size_t>(owner[at]);
 		const auto color = shade(t, weights[at]);
 		const bool kept = !psConstants.alpha[0] || color[3] >= psConstants.alpha[1];
 		if (!kept)
 			continue;
 		std::copy(color.begin(), color.end(), frame.rgba.begin() + static_cast<std::ptrdiff_t>(at * 4));
-		bool steady = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
+		const bool judged = edgeDistance[at] > 0.75f && secondW[at] - nearW[at] > 0.002f * nearW[at] &&
 			(!psConstants.alpha[0] || std::fabs(color[3] - psConstants.alpha[1]) > 0.02f);
+		bool steady = judged;
 		for (unsigned probe = 0; probe < 4 && steady; ++probe)
 		{
 			const float shift = probe & 1u ? -jitter : jitter;
@@ -584,6 +591,8 @@ Frame renderReference(const Capture &capture, const Shader &vs, const Shader &ps
 				steady = steady && std::fabs(other[channel] - color[channel]) <= 1.0f / 255.0f;
 		}
 		frame.reliable[at] = steady ? 1 : 2;
+		if (judged && !steady)
+			++frame.unstable;
 	}
 	return frame;
 }

@@ -288,9 +288,20 @@ int main(int argc, char **argv)
 		}
 		frames.emplace(way, std::move(*frame));
 	}
-	const std::vector<uint8_t> everyPixel(reference.reliable.size(), 1);
+	std::printf("reference: the stability rule alone excludes %u pixels; route pairs skip %u depth-tie pixels\n",
+		reference.unstable, reference.depthTies);
+	const auto backend = [](const std::string &way) { return way.substr(way.rfind('-') + 1); };
 	for (auto a = frames.begin(); a != frames.end(); ++a)
 		for (auto b = std::next(a); b != frames.end(); ++b)
-			printComparison(a->first + " vs " + b->first + " (every pixel)", a->second, b->second, everyPixel);
+		{
+			const bool judged = backend(a->first) == backend(b->first);
+			const double difference = printComparison(a->first + " vs " + b->first +
+				(judged ? " (judged, all but depth ties)" : " (all but depth ties)"), a->second, b->second, reference.routes);
+			if (judged && difference > tolerance)
+			{
+				std::printf("%s vs %s: differs by more than %.0f/255\n", a->first.c_str(), b->first.c_str(), tolerance * 255.0);
+				++failures;
+			}
+		}
 	return failures ? 1 : 0;
 }
