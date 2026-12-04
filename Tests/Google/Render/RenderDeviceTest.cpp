@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -447,6 +448,51 @@ TEST(RenderDevice, ReleasesATextureWhoseUploadIsStillPending)
 	device->Begin_Frame();
 	device->End_Frame();
 	EXPECT_EQ(Read(*device, kept, region, 64, 16), data);
+}
+
+TEST(RenderDevice, ClearsOneCubeFaceAndMipLevelAsATarget)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.kind = TextureKind::Cube;
+	desc.format = PixelFormat::BGRA8;
+	desc.width = 8;
+	desc.height = 8;
+	desc.levels = 2;
+	desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopySource | TextureUsage::CopyDestination;
+	const TextureId cube = device->Create_Texture(desc);
+	ASSERT_TRUE(cube);
+	device->Begin_Frame();
+	for (std::uint32_t face = 0; face < 6; ++face)
+		for (std::uint32_t level = 0; level < 2; ++level)
+		{
+			PassDesc pass;
+			pass.colorCount = 1;
+			pass.color[0].texture = cube;
+			pass.color[0].level = level;
+			pass.color[0].slice = face;
+			pass.color[0].load = LoadAction::Clear;
+			pass.color[0].clearColor[0] = float(face) / 8.0f;
+			pass.color[0].clearColor[1] = float(level) / 2.0f;
+			pass.color[0].clearColor[3] = 1.0f;
+			device->Begin_Pass(pass);
+			device->End_Pass();
+		}
+	device->End_Frame();
+	for (std::uint32_t face = 0; face < 6; ++face)
+		for (std::uint32_t level = 0; level < 2; ++level)
+		{
+			const std::uint32_t size = 8 >> level;
+			TextureRegion region;
+			region.slice = face;
+			region.level = level;
+			region.width = size;
+			region.height = size;
+			const auto pixels = Read(*device, cube, region, size * 4, size);
+			for (std::size_t i = 0; i < std::size_t(size) * size; i += size + 1)
+				Expect_Pixel(pixels, i, 0, int(std::lround(level * 127.5f)), int(std::lround(face * 255.0f / 8.0f)), 255);
+		}
 }
 
 TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
