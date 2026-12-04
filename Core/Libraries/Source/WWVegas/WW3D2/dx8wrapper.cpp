@@ -91,6 +91,7 @@
 #include "WWDebug/wwprofile.h"
 #include "WWLib/ffactory.h"
 #include "dx8caps.h"
+#include "fixedfunctioncapture.h"
 #include "formconv.h"
 #include "dx8texman.h"
 #include "WWLib/bound.h"
@@ -2528,6 +2529,9 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	DX8_RECORD_INDEX_BUFFER_CHANGE();
 
 	DX8_RECORD_DRAW_CALLS();
+	if (FixedFunctionCapture::Enabled())
+		FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
+			dyn_ib_access.IndexBufferOffset, polygon_count, FrameCount);
 	DX8CALL(DrawIndexedPrimitive(
 		D3DPT_TRIANGLELIST,
 		0,		// start vertex
@@ -2641,6 +2645,9 @@ void DX8Wrapper::Draw(
 				}*/
 				DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 				DX8_RECORD_DRAW_CALLS();
+				if (FixedFunctionCapture::Enabled())
+					FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, (D3DPRIMITIVETYPE)primitive_type, min_vertex_index,
+						vertex_count, start_index+render_state.iba_offset, polygon_count, FrameCount);
 				DX8CALL(DrawIndexedPrimitive(
 					(D3DPRIMITIVETYPE)primitive_type,
 					min_vertex_index,

@@ -1,0 +1,412 @@
+#include "RetailShader/FixedDraw.h"
+
+#include "fixedfunctioncapture.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace FixedFunctionCapture
+{
+namespace
+{
+
+unsigned SeenDraws = 0;
+unsigned Written = 0;
+std::set<uint64_t> CapturedKeys;
+
+unsigned Environment_Number(const char *name, unsigned fallback)
+{
+	const char *value = std::getenv(name);
+	return value ? static_cast<unsigned>(std::strtoul(value, nullptr, 10)) : fallback;
+}
+
+class Writer
+{
+public:
+	explicit Writer(const char *path) : File(std::fopen(path, "wb")) {}
+	~Writer()
+	{
+		if (File)
+			std::fclose(File);
+	}
+	Writer(const Writer &) = delete;
+	Writer &operator=(const Writer &) = delete;
+
+	bool Ok() const { return File && Good; }
+	void Bytes(const void *data, size_t size)
+	{
+		if (File && size)
+			Good = std::fwrite(data, 1, size, File) == size && Good;
+	}
+	void Word(uint32_t value) { Bytes(&value, sizeof(value)); }
+	void Floats(const float *values, size_t count) { Bytes(values, count * sizeof(float)); }
+
+private:
+	std::FILE *File;
+	bool Good = true;
+};
+
+struct Draw_Data
+{
+	uint32_t Fvf = 0;
+	uint32_t Stride = 0;
+	std::vector<uint8_t> Vertices;
+	std::vector<uint32_t> Indices;
+	std::vector<uint32_t> PixelShader;
+	RetailShader::FixedDrawState State;
+	std::vector<uint32_t> LightIndices;
+	D3DVIEWPORT8 Viewport{};
+	IDirect3DBaseTexture8 *Textures[capturedStages] = {};
+};
+
+uint32_t Index_Count(D3DPRIMITIVETYPE type, unsigned primitiveCount)
+{
+	switch (type)
+	{
+		case D3DPT_POINTLIST: return primitiveCount;
+		case D3DPT_LINELIST: return primitiveCount * 2;
+		case D3DPT_LINESTRIP: return primitiveCount + 1;
+		case D3DPT_TRIANGLELIST: return primitiveCount * 3;
+		case D3DPT_TRIANGLESTRIP:
+		case D3DPT_TRIANGLEFAN: return primitiveCount + 2;
+		default: return 0;
+	}
+}
+
+void Copy_Matrix(const D3DMATRIX &in, float (&out)[4][4])
+{
+	for (unsigned row = 0; row < 4; ++row)
+		for (unsigned column = 0; column < 4; ++column)
+			out[row][column] = in.m[row][column];
+}
+
+void Copy_Color(const D3DCOLORVALUE &in, float (&out)[4])
+{
+	out[0] = in.r;
+	out[1] = in.g;
+	out[2] = in.b;
+	out[3] = in.a;
+}
+
+RetailShader::TextureKind Texture_Kind(IDirect3DBaseTexture8 *texture)
+{
+	if (!texture)
+		return RetailShader::TextureKind::Texture2D;
+	switch (texture->GetType())
+	{
+		case D3DRTYPE_CUBETEXTURE: return RetailShader::TextureKind::Cube;
+		case D3DRTYPE_VOLUMETEXTURE: return RetailShader::TextureKind::Volume;
+		default: return RetailShader::TextureKind::Texture2D;
+	}
+}
+
+bool Read_Geometry(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
+	unsigned startIndex, unsigned primitiveCount, Draw_Data &data)
+{
+	IDirect3DVertexBuffer8 *vertexBuffer = nullptr;
+	UINT stride = 0;
+	IDirect3DIndexBuffer8 *indexBuffer = nullptr;
+	UINT baseVertex = 0;
+	device->GetStreamSource(0, &vertexBuffer, &stride);
+	device->GetIndices(&indexBuffer, &baseVertex);
+	bool ok = vertexBuffer && indexBuffer && stride == data.Stride;
+	const uint32_t indexCount = Index_Count(type, primitiveCount);
+	if (ok)
+	{
+		D3DINDEXBUFFER_DESC desc{};
+		BYTE *bytes = nullptr;
+		const uint32_t indexSize = SUCCEEDED(indexBuffer->GetDesc(&desc)) && desc.Format == D3DFMT_INDEX32 ? 4u : 2u;
+		ok = indexCount && SUCCEEDED(indexBuffer->Lock(startIndex * indexSize, indexCount * indexSize, &bytes, D3DLOCK_READONLY));
+		if (ok)
+		{
+			for (uint32_t i = 0; i < indexCount; ++i)
+			{
+				uint32_t value = 0;
+				std::memcpy(&value, bytes + i * indexSize, indexSize);
+				ok = ok && value >= minIndex && value < minIndex + vertexCount;
+				data.Indices.push_back(value - minIndex);
+			}
+			indexBuffer->Unlock();
+		}
+	}
+	if (ok)
+	{
+		BYTE *bytes = nullptr;
+		ok = SUCCEEDED(vertexBuffer->Lock((baseVertex + minIndex) * stride, vertexCount * stride, &bytes, D3DLOCK_READONLY));
+		if (ok)
+		{
+			data.Vertices.assign(bytes, bytes + static_cast<size_t>(vertexCount) * stride);
+			vertexBuffer->Unlock();
+		}
+	}
+	if (vertexBuffer)
+		vertexBuffer->Release();
+	if (indexBuffer)
+		indexBuffer->Release();
+	return ok;
+}
+
+void Read_State(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, Draw_Data &data)
+{
+	auto &state = data.State;
+	for (uint32_t index = 0; index < capturedRenderStates; ++index)
+	{
+		DWORD value = 0;
+		if (SUCCEEDED(device->GetRenderState(static_cast<D3DRENDERSTATETYPE>(index), &value)))
+			state.render[index] = value;
+	}
+	for (uint32_t stage = 0; stage < capturedStages; ++stage)
+	{
+		for (uint32_t index = 1; index < capturedStageStates; ++index)
+		{
+			DWORD value = 0;
+			if (SUCCEEDED(device->GetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(index), &value)))
+				state.stage[stage][index] = value;
+		}
+		IDirect3DBaseTexture8 *texture = nullptr;
+		device->GetTexture(stage, &texture);
+		data.Textures[stage] = texture;
+		state.textures[stage] = Texture_Kind(texture);
+	}
+	D3DMATRIX matrix;
+	if (SUCCEEDED(device->GetTransform(D3DTS_WORLD, &matrix)))
+		Copy_Matrix(matrix, state.world);
+	if (SUCCEEDED(device->GetTransform(D3DTS_VIEW, &matrix)))
+		Copy_Matrix(matrix, state.view);
+	if (SUCCEEDED(device->GetTransform(D3DTS_PROJECTION, &matrix)))
+		Copy_Matrix(matrix, state.projection);
+	for (uint32_t stage = 0; stage < capturedStages; ++stage)
+		if (SUCCEEDED(device->GetTransform(static_cast<D3DTRANSFORMSTATETYPE>(D3DTS_TEXTURE0 + stage), &matrix)))
+			Copy_Matrix(matrix, state.texture[stage]);
+	D3DMATERIAL8 material{};
+	if (SUCCEEDED(device->GetMaterial(&material)))
+	{
+		Copy_Color(material.Diffuse, state.material[0]);
+		Copy_Color(material.Ambient, state.material[1]);
+		Copy_Color(material.Specular, state.material[2]);
+		Copy_Color(material.Emissive, state.material[3]);
+		state.materialPower = material.Power;
+	}
+	for (uint32_t index = 0; index < capturedLights; ++index)
+	{
+		BOOL enabled = FALSE;
+		D3DLIGHT8 light{};
+		if (FAILED(device->GetLightEnable(index, &enabled)) || !enabled || FAILED(device->GetLight(index, &light)))
+			continue;
+		RetailShader::FixedLightState out;
+		out.type = light.Type;
+		Copy_Color(light.Diffuse, out.diffuse);
+		Copy_Color(light.Specular, out.specular);
+		Copy_Color(light.Ambient, out.ambient);
+		out.position[0] = light.Position.x;
+		out.position[1] = light.Position.y;
+		out.position[2] = light.Position.z;
+		out.direction[0] = light.Direction.x;
+		out.direction[1] = light.Direction.y;
+		out.direction[2] = light.Direction.z;
+		out.range = light.Range;
+		out.falloff = light.Falloff;
+		out.attenuation[0] = light.Attenuation0;
+		out.attenuation[1] = light.Attenuation1;
+		out.attenuation[2] = light.Attenuation2;
+		out.theta = light.Theta;
+		out.phi = light.Phi;
+		state.lights.push_back(out);
+		data.LightIndices.push_back(index);
+	}
+	device->GetViewport(&data.Viewport);
+	state.viewport[0] = float(data.Viewport.X);
+	state.viewport[1] = float(data.Viewport.Y);
+	state.viewport[2] = float(data.Viewport.Width);
+	state.viewport[3] = float(data.Viewport.Height);
+	state.points = type == D3DPT_POINTLIST;
+}
+
+void Read_Pixel_Shader(IDirect3DDevice8 *device, Draw_Data &data)
+{
+	DWORD handle = 0;
+	DWORD size = 0;
+	if (FAILED(device->GetPixelShader(&handle)) || !handle || FAILED(device->GetPixelShaderFunction(handle, nullptr, &size)) || !size)
+		return;
+	data.PixelShader.resize((size + 3) / 4);
+	if (FAILED(device->GetPixelShaderFunction(handle, data.PixelShader.data(), &size)))
+		data.PixelShader.clear();
+}
+
+void Write_Texture(Writer &out, IDirect3DBaseTexture8 *base)
+{
+	D3DSURFACE_DESC desc{};
+	D3DLOCKED_RECT locked{};
+	auto *texture = base && base->GetType() == D3DRTYPE_TEXTURE ? static_cast<IDirect3DTexture8 *>(base) : nullptr;
+	if (!texture || FAILED(texture->GetLevelDesc(0, &desc)) || FAILED(texture->LockRect(0, &locked, nullptr, D3DLOCK_READONLY)))
+	{
+		out.Word(0);
+		return;
+	}
+	const bool block = desc.Format == D3DFMT_DXT1 || desc.Format == D3DFMT_DXT2 || desc.Format == D3DFMT_DXT3 ||
+		desc.Format == D3DFMT_DXT4 || desc.Format == D3DFMT_DXT5;
+	const uint32_t blockBytes = desc.Format == D3DFMT_DXT1 ? 8u : 16u;
+	uint32_t rowBytes = 0;
+	uint32_t rows = 0;
+	if (block)
+	{
+		rowBytes = (desc.Width + 3) / 4 * blockBytes;
+		rows = (desc.Height + 3) / 4;
+	}
+	else if (desc.Format == D3DFMT_A8R8G8B8 || desc.Format == D3DFMT_X8R8G8B8)
+	{
+		rowBytes = desc.Width * 4;
+		rows = desc.Height;
+	}
+	else if (desc.Format == D3DFMT_A4R4G4B4 || desc.Format == D3DFMT_R5G6B5 || desc.Format == D3DFMT_A1R5G5B5 ||
+		desc.Format == D3DFMT_X1R5G5B5)
+	{
+		rowBytes = desc.Width * 2;
+		rows = desc.Height;
+	}
+	if (!rowBytes || static_cast<uint32_t>(locked.Pitch) < rowBytes)
+	{
+		texture->UnlockRect(0);
+		out.Word(0);
+		return;
+	}
+	out.Word(desc.Format);
+	out.Word(desc.Width);
+	out.Word(desc.Height);
+	out.Word(rowBytes);
+	out.Word(rows);
+	for (uint32_t row = 0; row < rows; ++row)
+		out.Bytes(static_cast<const uint8_t *>(locked.pBits) + static_cast<size_t>(row) * locked.Pitch, rowBytes);
+	texture->UnlockRect(0);
+}
+
+void Write_Capture(const std::string &path, const std::string &label, D3DPRIMITIVETYPE type, const Draw_Data &data)
+{
+	Writer out(path.c_str());
+	const auto &state = data.State;
+	out.Word(captureMagic);
+	out.Word(captureVersion);
+	out.Word(static_cast<uint32_t>(label.size()));
+	out.Bytes(label.data(), label.size());
+	out.Word(type);
+	out.Word(data.Fvf);
+	out.Word(data.Stride);
+	out.Word(static_cast<uint32_t>(data.Vertices.size() / data.Stride));
+	out.Bytes(data.Vertices.data(), data.Vertices.size());
+	out.Word(static_cast<uint32_t>(data.Indices.size()));
+	out.Bytes(data.Indices.data(), data.Indices.size() * sizeof(uint32_t));
+	out.Bytes(state.render.data(), sizeof(state.render));
+	for (const auto &stage : state.stage)
+		out.Bytes(stage.data(), sizeof(stage));
+	out.Floats(&state.world[0][0], 16);
+	out.Floats(&state.view[0][0], 16);
+	out.Floats(&state.projection[0][0], 16);
+	for (const auto &matrix : state.texture)
+		out.Floats(&matrix[0][0], 16);
+	out.Floats(&state.material[0][0], 16);
+	out.Floats(&state.materialPower, 1);
+	out.Word(static_cast<uint32_t>(state.lights.size()));
+	for (size_t index = 0; index < state.lights.size(); ++index)
+	{
+		const auto &light = state.lights[index];
+		out.Word(data.LightIndices[index]);
+		out.Word(light.type);
+		out.Floats(light.diffuse, 4);
+		out.Floats(light.specular, 4);
+		out.Floats(light.ambient, 4);
+		out.Floats(light.position, 3);
+		out.Floats(light.direction, 3);
+		out.Floats(&light.range, 1);
+		out.Floats(&light.falloff, 1);
+		out.Floats(light.attenuation, 3);
+		out.Floats(&light.theta, 1);
+		out.Floats(&light.phi, 1);
+	}
+	out.Word(data.Viewport.X);
+	out.Word(data.Viewport.Y);
+	out.Word(data.Viewport.Width);
+	out.Word(data.Viewport.Height);
+	out.Floats(&data.Viewport.MinZ, 1);
+	out.Floats(&data.Viewport.MaxZ, 1);
+	out.Word(static_cast<uint32_t>(data.PixelShader.size()));
+	out.Bytes(data.PixelShader.data(), data.PixelShader.size() * sizeof(uint32_t));
+	for (uint32_t stage = 0; stage < capturedStages; ++stage)
+	{
+		out.Word(static_cast<uint32_t>(state.textures[stage]));
+		Write_Texture(out, data.Textures[stage]);
+	}
+	std::fprintf(stderr, "[FixedFunctionCapture] %s: %zu vertices, %zu indices, %s: %s\n", label.c_str(),
+		data.Vertices.size() / data.Stride, data.Indices.size(), path.c_str(), out.Ok() ? "ok" : "failed");
+}
+
+}
+
+bool Enabled()
+{
+	static const bool enabled = std::getenv("GENERALSX_CAPTURE_FF_DRAW") != nullptr;
+	return enabled;
+}
+
+void Capture_Indexed_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, unsigned minIndex, unsigned vertexCount,
+	unsigned startIndex, unsigned primitiveCount, unsigned long frame)
+{
+	if (Written >= Environment_Number("GENERALSX_CAPTURE_FF_DRAW_COUNT", 1) ||
+		frame < Environment_Number("GENERALSX_CAPTURE_FF_DRAW_FRAME", 0))
+		return;
+	DWORD vertexShader = 0;
+	if (FAILED(device->GetVertexShader(&vertexShader)) || (vertexShader & 1u))
+		return;
+	if (SeenDraws++ < Environment_Number("GENERALSX_CAPTURE_FF_DRAW_INDEX", 0))
+		return;
+	Draw_Data data;
+	data.Fvf = vertexShader;
+	std::string error;
+	const auto elements = RetailShader::fvfElements(data.Fvf, data.Stride, error);
+	if (!elements)
+	{
+		std::fprintf(stderr, "[FixedFunctionCapture] skipped draw: %s\n", error.c_str());
+		return;
+	}
+	data.State.elements = *elements;
+	Read_State(device, type, data);
+	Read_Pixel_Shader(device, data);
+	const auto release = [&data]() {
+		for (auto *texture : data.Textures)
+			if (texture)
+				texture->Release();
+	};
+	const bool pixelFixed = data.PixelShader.empty();
+	const auto vertexKey = RetailShader::fixedVertexKey(data.State, pixelFixed, error);
+	const auto pixelKey = pixelFixed ? RetailShader::fixedPixelKey(data.State, error) : std::optional<RetailShader::FixedPixelKey>{};
+	if (!vertexKey || (pixelFixed && !pixelKey))
+	{
+		std::fprintf(stderr, "[FixedFunctionCapture] skipped draw: %s\n", error.c_str());
+		release();
+		return;
+	}
+	uint64_t key = RetailShader::fixedKeyHash(*vertexKey);
+	key = key * 31 + (pixelKey ? RetailShader::fixedKeyHash(*pixelKey) : data.PixelShader.size());
+	if (std::getenv("GENERALSX_CAPTURE_FF_DRAW_DISTINCT") && !CapturedKeys.insert(key).second)
+	{
+		release();
+		return;
+	}
+	if (!Read_Geometry(device, type, minIndex, vertexCount, startIndex, primitiveCount, data))
+	{
+		std::fprintf(stderr, "[FixedFunctionCapture] skipped draw: geometry not readable\n");
+		CapturedKeys.erase(key);
+		release();
+		return;
+	}
+	char label[96];
+	std::snprintf(label, sizeof(label), "frame%lu-draw%u-key%016llx", frame, SeenDraws - 1, static_cast<unsigned long long>(key));
+	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_FF_DRAW")) + "." + std::to_string(Written++);
+	Write_Capture(path, label, type, data);
+	release();
+}
+
+}

@@ -73,6 +73,8 @@ set(WW3D2_SRC
     retailfxstate.h
     dynamesh.cpp
     dynamesh.h
+    fixedfunctioncapture.cpp
+    fixedfunctioncapture.h
     font3d.cpp
     font3d.h
     fontnames.h
