@@ -23,6 +23,23 @@ void setGoal(const RetailTestCommands::Context& ctx)
 	TheAI->pathfinder()->updateGoal(owner, &ctx.position, owner->getLayer());
 }
 
+void kill(const RetailTestCommands::Context& ctx)
+{
+	if (Object* object = ctx.requireObject(TRUE))
+		object->kill();
+}
+
+void nudge(const RetailTestCommands::Context& ctx)
+{
+	Object* object = ctx.requireObject();
+	if (!object || !ctx.hasPosition)
+		return;
+	Coord3D position = *object->getPosition();
+	position.x = ctx.position.x;
+	position.y = ctx.position.y;
+	object->setPosition(&position);
+}
+
 void probe(const RetailTestCommands::Context& ctx)
 {
 	Object* mover = ctx.requireObject();
@@ -49,6 +66,8 @@ void registerRetailPathNeighbourTestCommands()
 #if !RTS_GENERALS
 	registerAction("path-goal-set", setGoal);
 	registerAction("path-neighbour-probe", probe);
+	registerAction("path-kill", kill);
+	registerAction("path-nudge", nudge);
 #endif
 }
 }

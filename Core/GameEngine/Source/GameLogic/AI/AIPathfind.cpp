@@ -7270,7 +7270,7 @@ void Pathfinder::updatePos( Object *obj, const Coord3D *newPos)
 		return; // only consider ai objects.
 
 	ICoord2D curCell = *ai->getCurPathfindCell();
-	if (!ai->isDoingGroundMovement())
+	if (obj->isEffectivelyDead() || !ai->isDoingGroundMovement())
 	{
 		if (curCell.x>=0 && curCell.y>=0)
 		{

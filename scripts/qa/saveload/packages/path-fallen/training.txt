@@ -1,0 +1,27 @@
+150 create Player_1 PathFallenMover 0 600,3200,0
+150 create Player_1 PathFallenBody 0 615,3205,0
+151 stance Player_1 PathFallenMover 0 HoldGround
+152 path-neighbour-probe Player_1 PathFallenMover 0 alive 610 3200
+153 path-kill Player_1 PathFallenBody 0
+155 path-neighbour-probe Player_1 PathFallenMover 0 lying 610 3200
+156 path-nudge Player_1 PathFallenBody 0 - 616 3206
+158 path-neighbour-probe Player_1 PathFallenMover 0 moved 610 3200
+159 destroy Player_1 PathFallenMover 0
+159 destroy Player_1 PathFallenBody 0
+170 create Player_1 PathFallenMover 0 600,3200,0
+170 create PlyrCreeps PathFallenBody 0 615,3205,0
+171 stance Player_1 PathFallenMover 0 HoldGround
+171 stance PlyrCreeps PathFallenBody 0 HoldGround
+172 path-kill PlyrCreeps PathFallenBody 0
+173 path-nudge PlyrCreeps PathFallenBody 0 - 616 3206
+175 path-neighbour-probe Player_1 PathFallenMover 0 enemy-moved 610 3200
+176 destroy Player_1 PathFallenMover 0
+176 destroy PlyrCreeps PathFallenBody 0
+240 create Player_1 PathFallenMover 0 600,3200,0
+240 create Player_1 PathFallenBody 0 585,3205,0
+241 stance Player_1 PathFallenMover 0 HoldGround
+242 path-kill Player_1 PathFallenBody 0
+243 path-nudge Player_1 PathFallenBody 0 - 584 3204
+246 path-neighbour-probe Player_1 PathFallenMover 0 resumed 590 3200
+247 destroy Player_1 PathFallenMover 0
+247 destroy Player_1 PathFallenBody 0
