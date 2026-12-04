@@ -336,6 +336,13 @@ static void calcDirectionToApplyThrust(
 
 }
 
+static Bool isRetailLocomotorINI()
+{
+	return RetailFileLayers::enabled() || INIAudit::isEnabled();
+}
+
+static_assert(RotwkLocomotorRules::DEFAULT_DURATION_FRAMES == LOGICFRAMES_PER_SECOND);
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -361,7 +368,7 @@ LocomotorTemplate::LocomotorTemplate()
 	m_speedScale = DiagonalCompensation2D;
 #endif
 	m_behaviorZ = Z_NO_Z_MOTIVE_FORCE;
-	m_appearance = LOCO_OTHER;
+	m_appearance = isRetailLocomotorINI() ? LOCO_WHEELS_FOUR : LOCO_OTHER;
 	m_movePriority = LOCO_MOVES_MIDDLE;
 	m_preferredHeight = 0;
 	m_preferredHeightDamping = 1.0f;
@@ -554,11 +561,6 @@ static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, con
 	*(Real *)store = fricPerFrame;
 }
 
-static Bool usesRotwkLocomotorFields()
-{
-	return RetailFileLayers::enabled() || INIAudit::isEnabled();
-}
-
 static void skipNonRotwkField(INI* ini)
 {
 	DEBUG_CRASH(("[LINE: %d - FILE: '%s'] Unknown field in Locomotor", ini->getLineNum(), ini->getFilename().str()));
@@ -568,7 +570,7 @@ static void skipNonRotwkField(INI* ini)
 template <INIFieldParseProc parse>
 static void parseRotwkField(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		parse(ini, instance, store, userData);
 	else
 		skipNonRotwkField(ini);
@@ -583,7 +585,7 @@ static UnsignedInt scanRotwkDurationFrames(INI* ini)
 
 void LocomotorTemplate::parseRotwkSpeedDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.speedDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
 	else
 		INI::parseVelocityReal(ini, instance, store, userData);
@@ -591,7 +593,7 @@ void LocomotorTemplate::parseRotwkSpeedDamaged(INI* ini, void* instance, void* s
 
 void LocomotorTemplate::parseRotwkMinSpeed(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.minSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
 	else
 		INI::parseVelocityReal(ini, instance, store, userData);
@@ -599,7 +601,7 @@ void LocomotorTemplate::parseRotwkMinSpeed(INI* ini, void* instance, void* store
 
 void LocomotorTemplate::parseRotwkMinTurnSpeed(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.minTurnSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
 	else
 		INI::parseVelocityReal(ini, instance, store, userData);
@@ -607,7 +609,7 @@ void LocomotorTemplate::parseRotwkMinTurnSpeed(INI* ini, void* instance, void* s
 
 void LocomotorTemplate::parseRotwkLift(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftFraction = INI::scanPercentToReal(ini->getNextToken());
 	else
 		INI::parseAccelerationReal(ini, instance, store, userData);
@@ -615,7 +617,7 @@ void LocomotorTemplate::parseRotwkLift(INI* ini, void* instance, void* store, co
 
 void LocomotorTemplate::parseRotwkLiftDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
 	else
 		INI::parseAccelerationReal(ini, instance, store, userData);
@@ -623,7 +625,7 @@ void LocomotorTemplate::parseRotwkLiftDamaged(INI* ini, void* instance, void* st
 
 void LocomotorTemplate::parseRotwkAcceleration(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.accelerationFrames = scanRotwkDurationFrames(ini);
 	else
 		INI::parseAccelerationReal(ini, instance, store, userData);
@@ -631,7 +633,7 @@ void LocomotorTemplate::parseRotwkAcceleration(INI* ini, void* instance, void* s
 
 void LocomotorTemplate::parseRotwkBraking(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.brakingFrames = scanRotwkDurationFrames(ini);
 	else
 		INI::parseAccelerationReal(ini, instance, store, userData);
@@ -639,7 +641,7 @@ void LocomotorTemplate::parseRotwkBraking(INI* ini, void* instance, void* store,
 
 void LocomotorTemplate::parseRotwkTurnTime(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFrames = scanRotwkDurationFrames(ini);
 	else
 		skipNonRotwkField(ini);
@@ -647,7 +649,7 @@ void LocomotorTemplate::parseRotwkTurnTime(INI* ini, void* instance, void* store
 
 void LocomotorTemplate::parseRotwkTurnTimeDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 		static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFramesDamaged = scanRotwkDurationFrames(ini);
 	else
 		skipNonRotwkField(ini);
@@ -656,7 +658,7 @@ void LocomotorTemplate::parseRotwkTurnTimeDamaged(INI* ini, void* instance, void
 void LocomotorTemplate::parseCanMoveBackwards(INI* ini, void*, void* store, const void*)
 {
 	const char* token = ini->getNextToken();
-	if (usesRotwkLocomotorFields())
+	if (isRetailLocomotorINI())
 	{
 		char* end = nullptr;
 		const long value = std::strtol(token, &end, 10);
