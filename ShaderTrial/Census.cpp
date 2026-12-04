@@ -1,16 +1,19 @@
 #include "Census.h"
 
 #include "Effects.h"
-#include "Sm.h"
-#include "Translate.h"
+#include "RetailShader/Translator.h"
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <set>
 
 namespace ShaderTrial
 {
+
+using namespace RetailShader;
 
 namespace
 {
@@ -25,6 +28,18 @@ bool shaderEntry(const std::string &name)
 		c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 	return extension == ".fx" || extension == ".fxo" || extension == ".vso" || extension == ".pso" ||
 		extension == ".vsh" || extension == ".psh";
+}
+
+void writeGlsl(const std::string &name, unsigned index, bool pixel, const std::string &text)
+{
+	const char *folder = std::getenv("CENSUS_GLSL_DIR");
+	if (!folder)
+		return;
+	std::string file = name + "_" + std::to_string(index);
+	for (auto &c : file)
+		if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_')
+			c = '_';
+	std::ofstream(std::string(folder) + "/" + file + (pixel ? ".frag" : ".vert")) << text;
 }
 
 uint64_t fnv(const std::vector<uint8_t> &bytes)
@@ -58,7 +73,35 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 			const auto hash = fnv(*bytes);
 			std::printf("entry\t%s\t%s\t%u\t%016llx\n", archiveName.c_str(), member.name.c_str(), member.size,
 				static_cast<unsigned long long>(hash));
-			if (member.name.size() < 4 || member.name.substr(member.name.size() - 4) != ".fxo" || !analysed.insert(hash).second)
+			if (!analysed.insert(hash).second)
+				continue;
+			const std::string extension = member.name.size() >= 4 ? member.name.substr(member.name.size() - 4) : "";
+			if (extension == ".vso" || extension == ".pso")
+			{
+				std::string error;
+				const auto shader = decode(tokensOf(*bytes), error);
+				std::string model = "d3d8 decode failed";
+				bool translated = false;
+				if (shader)
+				{
+					model = std::string("d3d8 ") + (shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
+						std::to_string(shader->minor);
+					Options options;
+					translated = translate(*shader, options, error).has_value();
+					options.language = Language::Glsl;
+					const auto glsl = translate(*shader, options, error);
+					translated = translated && glsl.has_value();
+					if (glsl)
+						writeGlsl(archiveName + "_" + member.name, 0, shader->pixel, glsl->text);
+				}
+				++shadersByModel[model];
+				if (translated)
+					++translatedByModel[model];
+				else
+					++translationFailures[model + " " + error];
+				continue;
+			}
+			if (extension != ".fxo")
 				continue;
 			std::string error;
 			const auto effect = RetailFX::parse(*bytes, error);
@@ -101,8 +144,14 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				if (RetailFX::readProgram(object, !shader->pixel))
 					++acceptedByModel[model];
 				std::string mslError, glslError;
-				const bool msl = translate(*shader, Dialect::Msl, mslError).has_value();
-				const bool glsl = translate(*shader, Dialect::Glsl, glslError).has_value();
+				Options options;
+				options.language = Language::Msl;
+				const bool msl = translate(*shader, options, mslError).has_value();
+				options.language = Language::Glsl;
+				const auto glslText = translate(*shader, options, glslError);
+				const bool glsl = glslText.has_value();
+				if (glslText)
+					writeGlsl(archiveName + "_" + member.name, shaders, shader->pixel, glslText->text);
 				if (msl && glsl)
 					++translatedByModel[model];
 				else
