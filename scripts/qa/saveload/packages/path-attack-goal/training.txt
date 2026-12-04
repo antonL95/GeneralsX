@@ -1,0 +1,19 @@
+150 create Player_1 PathAttackFoot 0 600,3100,0
+150 create Player_1 PathAttackOwner 0 655,3105,0
+152 path-goal-set Player_1 PathAttackOwner 0 - 615 3105
+152 path-neighbour-probe Player_1 PathAttackFoot 0 foot-attack 610 3100
+152 path-neighbour-probe Player_1 PathAttackFoot 0 foot-move 610 3100
+153 destroy Player_1 PathAttackFoot 0
+153 destroy Player_1 PathAttackOwner 0
+160 create Player_1 PathAttackVehicle 0 600,3100,0
+160 create Player_1 PathAttackOwner 0 655,3105,0
+162 path-goal-set Player_1 PathAttackOwner 0 - 615 3105
+162 path-neighbour-probe Player_1 PathAttackVehicle 0 vehicle-attack 610 3100
+163 destroy Player_1 PathAttackVehicle 0
+163 destroy Player_1 PathAttackOwner 0
+240 create Player_1 PathAttackFoot 0 600,3100,0
+240 create Player_1 PathAttackOwner 0 655,3105,0
+242 path-goal-set Player_1 PathAttackOwner 0 - 585 3105
+246 path-neighbour-probe Player_1 PathAttackFoot 0 resumed-attack 590 3100
+247 destroy Player_1 PathAttackFoot 0
+247 destroy Player_1 PathAttackOwner 0

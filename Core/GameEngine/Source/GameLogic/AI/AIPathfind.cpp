@@ -2017,7 +2017,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 	return true;
 }
 
-static UnsignedInt occupantCost(const Object* obj, const TCheckMovementInfo& info, Int dx, Int dy, Bool attackSearch)
+static UnsignedInt occupantCost(const TCheckMovementInfo& info, Int dx, Int dy, Bool attackSearch)
 {
 	UnsignedInt cost = 0;
 	const Bool near = dx < 10 && dy < 10;
@@ -2028,7 +2028,7 @@ static UnsignedInt occupantCost(const Object* obj, const TCheckMovementInfo& inf
 	if (info.allyFixedCount > 0)
 		cost += COST_DIAGONAL;
 	if (attackSearch && info.allyGoal)
-		cost += obj->isKindOf(KINDOF_VEHICLE) ? 3*COST_ORTHOGONAL : COST_ORTHOGONAL;
+		cost += 3*COST_ORTHOGONAL;
 	return cost;
 }
 
@@ -2063,7 +2063,7 @@ Pathfinder::NeighbourCheck Pathfinder::checkNeighbourForTest(const Object* obj, 
 	result.sameHordeMoving = info.sameHordeMoving;
 	result.goal = info.allyGoal;
 	result.enemy = info.enemyFixed;
-	result.cost = occupantCost(obj, info, std::abs(result.to.x - result.from.x), std::abs(result.to.y - result.from.y), attackSearch);
+	result.cost = occupantCost(info, std::abs(result.to.x - result.from.x), std::abs(result.to.y - result.from.y), attackSearch);
 	return result;
 }
 
@@ -3330,7 +3330,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			}
 
 			newCostSoFar = newCell->costSoFar( parentCell );
-			newCostSoFar += occupantCost(obj, info, dx, dy, goalCell && attackDistance != NO_ATTACK);
+			newCostSoFar += occupantCost(info, dx, dy, goalCell && attackDistance != NO_ATTACK);
 
 			if (newCell->getType() == PathfindCell::CELL_CLIFF && !newCell->getPinched() ) {
 				Coord3D toPos;
