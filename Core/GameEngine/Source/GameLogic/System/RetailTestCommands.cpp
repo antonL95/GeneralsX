@@ -261,7 +261,20 @@ void load()
 		float angle = 0.0f;
 		const int fields = std::sscanf(line, "%u %31s %63s %127s %d %383s %f %f %f", &command.frame, action, player, target,
 			&command.ordinal, structure, &x, &y, &angle);
-		if (fields < 5 || (std::string_view(action) == "place" && fields != 6 && fields < 8))
+		if (fields < 5)
+		{
+			const int shortFields = std::sscanf(line, "%u %31s %383s %63s", &command.frame, action, structure, player);
+			if (shortFields >= 3 && std::string_view(action) == "dump-templates")
+			{
+				command.action = action;
+				command.structure = structure;
+				if (shortFields >= 4)
+					command.player = player;
+				s_commands.push_back(std::move(command));
+			}
+			continue;
+		}
+		if (std::string_view(action) == "place" && fields != 6 && fields < 8)
 			continue;
 		command.action = action;
 		command.player = player;
