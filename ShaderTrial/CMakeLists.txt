@@ -9,6 +9,7 @@ add_executable(retail_shader_trial
     Compare.h
     Dxso.cpp
     Dxso.h
+    FixedDxvkBridge.h
     FixedWays.cpp
     FixedWays.h
     GpuRun.h
@@ -53,6 +54,13 @@ target_include_directories(retail_shader_trial_dxso BEFORE PRIVATE
     ${SHADER_TRIAL_DXVK_SOURCE}/include/native/directx
 )
 target_sources(retail_shader_trial PRIVATE $<TARGET_OBJECTS:retail_shader_trial_dxso>)
+add_library(retail_shader_trial_ffdxvk OBJECT FixedDxvkBridge.cpp FixedDxvkBridge.h)
+target_compile_features(retail_shader_trial_ffdxvk PRIVATE cxx_std_20)
+target_compile_definitions(retail_shader_trial_ffdxvk PRIVATE DXVK_WSI_SDL3 DXVK_WSI_SDL2)
+target_compile_options(retail_shader_trial_ffdxvk PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers -Wno-suggest-override -Wno-nontrivial-memcall -Wno-inconsistent-missing-override)
+target_include_directories(retail_shader_trial_ffdxvk PRIVATE $<TARGET_PROPERTY:core_retail_shader_cross,INTERFACE_INCLUDE_DIRECTORIES>)
+target_include_directories(retail_shader_trial_ffdxvk BEFORE PRIVATE $<TARGET_PROPERTY:retail_shader_trial_dxso,INCLUDE_DIRECTORIES>)
+target_sources(retail_shader_trial PRIVATE $<TARGET_OBJECTS:retail_shader_trial_ffdxvk>)
 target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib)
 set_property(TARGET retail_shader_trial APPEND PROPERTY BUILD_RPATH ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9)
 

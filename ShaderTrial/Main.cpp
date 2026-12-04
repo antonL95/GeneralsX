@@ -88,6 +88,11 @@ int runFixed(const std::string &path, const std::string &folder, const std::stri
 	{
 		if (ways.find(way) == std::string::npos)
 			continue;
+		if (!fixedWayApplies(way, *capture))
+		{
+			std::printf("%s: not run, a pixel shader is bound\n", way.c_str());
+			continue;
+		}
 		const auto begin = std::chrono::steady_clock::now();
 		auto frame = runFixedWay(way, *capture, width, height, folder, error);
 		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
@@ -122,7 +127,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (isFixedCapture(argv[1]))
-		return runFixed(argv[1], argv[2], argc > 3 ? argv[3] : "ff-vulkan,ff-metal");
+		return runFixed(argv[1], argv[2], argc > 3 ? argv[3] : "ff-vulkan,ff-metal,ff-dxvk-vulkan,ff-dxvk-metal");
 	std::string error;
 	const auto capture = readCapture(argv[1], error);
 	if (!capture)

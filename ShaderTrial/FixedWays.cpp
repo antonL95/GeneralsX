@@ -1,7 +1,10 @@
 #include "FixedWays.h"
 
+#include "FixedDxvkBridge.h"
 #include "GpuRun.h"
+#include "SpirvPatch.h"
 
+#include "RetailShader/Msl.h"
 #include "RetailShader/Spirv.h"
 
 #include <algorithm>
@@ -166,18 +169,103 @@ std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, 
 	return program;
 }
 
+constexpr unsigned dxvkMetalVertexBuffers[] = {1, 2};
+constexpr unsigned dxvkMetalPixelBuffers[] = {0, 1, 2};
+constexpr unsigned dxvkMetalPushVertex = 4;
+constexpr unsigned dxvkMetalPushPixel = 3;
+
+std::optional<GpuProgram> dxvkProgram(const FixedCapture &capture, bool metal, uint32_t width, uint32_t height,
+	const std::string &folder, std::string &error)
+{
+	auto dxvk = fixedDxvkProgram(capture.state, error);
+	if (!dxvk)
+		return std::nullopt;
+	for (uint32_t location = 0; location < 32; ++location)
+		if ((dxvk->pixelInputMask >> location & 1u) && !(dxvk->vertexOutputMask >> location & 1u))
+			if (!zeroUnwrittenInput(dxvk->pixelSpirv, location, error))
+				return std::nullopt;
+	GpuProgram program;
+	const uint32_t zeroOffset = capture.stride;
+	const uint32_t stride = capture.stride + 16;
+	for (const auto &input : dxvk->inputs)
+	{
+		const auto element = std::find_if(capture.state.elements.begin(), capture.state.elements.end(), [&](const auto &item) {
+			return item.usage == input.usage && item.index == input.index;
+		});
+		if (element == capture.state.elements.end())
+			program.attributes.push_back({input.location, 0, AttributeFormat::Float4, zeroOffset});
+		else
+			program.attributes.push_back({input.location, 0, attributeFormat(element->type), element->offset});
+	}
+	const size_t vertexCount = capture.vertices.size() / capture.stride;
+	std::vector<uint8_t> widened(vertexCount * stride, 0);
+	for (size_t i = 0; i < vertexCount; ++i)
+		std::memcpy(widened.data() + i * stride, capture.vertices.data() + i * capture.stride, capture.stride);
+	program.stream = VertexStream{std::move(widened), stride};
+	program.crop = cropFor(capture, width, height);
+	unsigned vertexBuffers = 0, pixelBuffers = 0;
+	for (auto &buffer : dxvk->buffers)
+		program.buffers.push_back({buffer.vertex, buffer.pixel, buffer.binding,
+			buffer.vertex ? dxvkMetalVertexBuffers[vertexBuffers++] : 0, buffer.pixel ? dxvkMetalPixelBuffers[pixelBuffers++] : 0,
+			std::move(buffer.bytes)});
+	program.push = std::move(dxvk->push);
+	program.pushMetalVertexIndex = dxvkMetalPushVertex;
+	program.pushMetalPixelIndex = dxvkMetalPushPixel;
+	if (!metal)
+	{
+		program.vertexEntry = program.pixelEntry = "main";
+		program.vertexSpirv = std::move(dxvk->vertexSpirv);
+		program.pixelSpirv = std::move(dxvk->pixelSpirv);
+		for (const auto &sampler : capture.samplers)
+			program.textureBindings.emplace_back(sampler.slot, fixedDxvkImageSlot(sampler.slot));
+		return program;
+	}
+	MslOptions vertexOptions, pixelOptions;
+	pixelOptions.pixel = true;
+	for (const auto &buffer : program.buffers)
+	{
+		if (buffer.vertex)
+			vertexOptions.resources.push_back({0, buffer.binding, buffer.metalVertexIndex, false});
+		if (buffer.pixel)
+			pixelOptions.resources.push_back({0, buffer.binding, buffer.metalPixelIndex, false});
+	}
+	vertexOptions.resources.push_back({0, 0, program.pushMetalVertexIndex, true});
+	pixelOptions.resources.push_back({0, 0, program.pushMetalPixelIndex, true});
+	for (uint32_t slot = 0; slot < fixedStageCount; ++slot)
+		pixelOptions.resources.push_back({0, fixedDxvkImageSlot(slot), slot, false});
+	const auto vertexMsl = mslFromSpirv(dxvk->vertexSpirv, vertexOptions, error);
+	if (!vertexMsl)
+		return std::nullopt;
+	const auto pixelMsl = mslFromSpirv(dxvk->pixelSpirv, pixelOptions, error);
+	if (!pixelMsl)
+		return std::nullopt;
+	save(folder + "/ff-dxvk-vs.metal", vertexMsl->text);
+	save(folder + "/ff-dxvk-ps.metal", pixelMsl->text);
+	program.vertexEntry = vertexMsl->entry;
+	program.pixelEntry = pixelMsl->entry;
+	program.vertexMsl = vertexMsl->text;
+	program.pixelMsl = pixelMsl->text;
+	return program;
+}
+
 }
 
 std::vector<std::string> fixedWayNames()
 {
-	return {"ff-vulkan", "ff-metal"};
+	return {"ff-vulkan", "ff-metal", "ff-dxvk-vulkan", "ff-dxvk-metal"};
+}
+
+bool fixedWayApplies(const std::string &way, const FixedCapture &capture)
+{
+	return way.starts_with("ff-dxvk") ? capture.ps.empty() : true;
 }
 
 std::optional<Frame> runFixedWay(const std::string &way, const FixedCapture &capture, uint32_t width, uint32_t height,
 	const std::string &folder, std::string &error)
 {
-	const bool metal = way == "ff-metal";
-	const auto program = fixedProgram(capture, metal, width, height, folder, error);
+	const bool metal = way.ends_with("metal");
+	const auto program = way.starts_with("ff-dxvk") ? dxvkProgram(capture, metal, width, height, folder, error) :
+		fixedProgram(capture, metal, width, height, folder, error);
 	if (!program)
 		return std::nullopt;
 	Capture adapter;
