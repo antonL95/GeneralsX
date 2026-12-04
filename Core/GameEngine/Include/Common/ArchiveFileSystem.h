@@ -154,6 +154,7 @@ public:
 	virtual Bool	loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite = FALSE) = 0;
 
 	virtual void loadMods() = 0;
+	virtual void loadModArchives() = 0;
 
 	// GeneralsX @bugfix felipebraz 02/10/2026 Check if a file is provided by an overriding mod archive (!*.big or script files)
 	Bool					hasModArchiveOverride(const Char *filename) const;

@@ -70,7 +70,8 @@ void WorkerAIUpdateModuleData::addRetailHarvestFields(MultiIniFieldParse& p)
 
 Bool WorkerAIUpdate::acceptsToppledApproach(Object* worker, const LocomotorSet& locomotors, Coord3D& candidate)
 {
-	return TheAI->pathfinder()->adjustDestination(worker, locomotors, &candidate) &&
+	return TheAI->pathfinder()->adjustDestination(worker, locomotors, &candidate, nullptr,
+		Pathfinder::DestinationSearch::NearestInFirstRing) &&
 		!TheAI->pathfinder()->isPointOnWall(&candidate);
 }
 

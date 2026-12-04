@@ -15,6 +15,7 @@
 #include "d3dx8math.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -28,11 +29,40 @@ void pushQuad(std::vector<uint32_t> &indices, uint32_t base)
 	indices.insert(indices.end(), {base, base + 2, base + 3, base, base + 1, base + 2});
 }
 
+std::atomic<std::uint64_t> nextHeldSerial{1};
+std::atomic<RetailFX::HeldArrayObserver *> heldArrayObserver{nullptr};
+
+}
+
+void RetailFX::Set_Held_Array_Observer(HeldArrayObserver *observer)
+{
+	heldArrayObserver.store(observer);
+}
+
+RetailFX::HeldArrayObserver *RetailFX::Held_Array_Observer_For_Draw()
+{
+	return DX8Wrapper::Observer_Thread() ? heldArrayObserver.load() : nullptr;
+}
+
+void RetailFX::Release_Held_Array(std::uint64_t serial)
+{
+	if (auto *observer = heldArrayObserver.load())
+		observer->Held_Released(serial);
+}
+
+std::uint64_t RetailFX::Next_Held_Serial()
+{
+	return nextHeldSerial.fetch_add(1);
 }
 
 class RetailTerrainRuntime
 {
 public:
+	RetailTerrainRuntime() : serial(RetailFX::Next_Held_Serial()) {}
+	~RetailTerrainRuntime() { RetailFX::Release_Held_Array(serial); }
+	RetailTerrainRuntime(const RetailTerrainRuntime &) = delete;
+	RetailTerrainRuntime &operator=(const RetailTerrainRuntime &) = delete;
+
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::unique_ptr<RetailFX::NativePass> shadowPass;
 	std::vector<RetailFX::TerrainVertex> base;
@@ -41,6 +71,9 @@ public:
 	std::vector<uint32_t> indices;
 	std::vector<uint32_t> blendIndices;
 	std::vector<uint32_t> thirdIndices;
+	std::uint64_t serial = 0;
+	std::uint64_t indexGeneration = 0;
+	std::size_t indexQuads = 0;
 	bool drew = false;
 	bool drewShadow = false;
 	bool failed = false;
@@ -317,12 +350,47 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, zWrite);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
 
+	const std::size_t quads = runtime.indices.size() / 6;
+	if (quads != runtime.indexQuads)
+	{
+		runtime.indexQuads = quads;
+		++runtime.indexGeneration;
+	}
+	auto *indexObserver = RetailFX::Held_Array_Observer_For_Draw();
+	const std::uint64_t heldIndexBytes = runtime.indices.size() * sizeof(runtime.indices[0]);
+	const bool indicesHeld = indexObserver &&
+		indexObserver->Held_Prepare(runtime.serial, runtime.indexGeneration, "effect-terrain-indices", nullptr, 0,
+			runtime.indices.data(), static_cast<std::uint32_t>(heldIndexBytes));
+
 	authoredShadow = shadowReady && runtime.shadowPass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture, runtime.third, runtime.thirdIndices, thirdAtlas);
 	if (authoredShadow)
+	{
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
-	const bool drawn = authoredShadow || (runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
-		runtime.blend, runtime.blendIndices, setBinding, getTexture));
+		if (indicesHeld)
+		{
+			indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
+			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
+				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
+				{User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
+		}
+		else
+			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
+				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
+				{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
+	}
+	const bool drawnPlain = !authoredShadow && runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
+		runtime.blend, runtime.blendIndices, setBinding, getTexture);
+	if (drawnPlain && indicesHeld)
+	{
+		indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
+			{User_Pointer_Span(runtime.blendIndices)});
+	}
+	else if (drawnPlain)
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
+			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices)});
+	const bool drawn = authoredShadow || drawnPlain;
 	auto &reported = authoredShadow ? runtime.drewShadow : runtime.drew;
 	if (drawn && !reported)
 	{

@@ -35,6 +35,13 @@
 #include "Common/Xfer.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicRngTrace.h"
+
+#if defined(__GNUC__) || defined(__clang__)
+#define LOGIC_RNG_CALLER __builtin_extract_return_addr(__builtin_return_address(0))
+#else
+#define LOGIC_RNG_CALLER nullptr
+#endif
 
 #undef DEBUG_RANDOM_AUDIO
 #undef DEBUG_RANDOM_CLIENT
@@ -332,15 +339,20 @@ Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 #if RETAIL_COMPATIBLE_CRC
 	const UnsignedInt delta = hi - lo + 1;
 	if (delta == 0)
-		return hi;
 #else
 	if (lo >= hi)
+#endif
+	{
+		LogicRngTrace::record("int", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
-
+	}
+#if !RETAIL_COMPATIBLE_CRC
 	const UnsignedInt delta = hi - lo + 1;
 #endif
 
-	const Int rval = ((Int)(randomValue(theGameLogicSeed) % delta)) + lo;
+	const UnsignedInt raw = randomValue(theGameLogicSeed);
+	const Int rval = ((Int)(raw % delta)) + lo;
+	LogicRngTrace::record("int", file, line, lo, hi, rval, raw, true, LOGIC_RNG_CALLER);
 
 #ifdef DEBUG_RANDOM_LOGIC
 	DEBUG_LOG(( "%d: GetGameLogicRandomValue = %d (%d - %d), %s line %d",
@@ -359,15 +371,20 @@ Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 #if RETAIL_COMPATIBLE_CRC
 	const Real delta = hi - lo;
 	if (delta <= 0.0f)
-		return hi;
 #else
 	if (lo >= hi)
+#endif
+	{
+		LogicRngTrace::record("real", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
-
+	}
+#if !RETAIL_COMPATIBLE_CRC
 	const Real delta = hi - lo;
 #endif
 
-	const Real rval = ((Real)(randomValue(theGameLogicSeed)) * theMultFactor) * delta + lo;
+	const UnsignedInt raw = randomValue(theGameLogicSeed);
+	const Real rval = ((Real)(raw) * theMultFactor) * delta + lo;
+	LogicRngTrace::record("real", file, line, lo, hi, rval, raw, true, LOGIC_RNG_CALLER);
 
 #ifdef DEBUG_RANDOM_LOGIC
 	DEBUG_LOG(( "%d: GetGameLogicRandomValueReal = %f, %s line %d",
@@ -391,13 +408,18 @@ Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line
 #endif
 
 	if (lo >= hi)
+	{
+		LogicRngTrace::record("int unchanged", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
+	}
 
 	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
 	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
 
 	const UnsignedInt delta = hi - lo + 1;
-	const Int rval = ((Int)(randomValue(seed) % delta)) + lo;
+	const UnsignedInt raw = randomValue(seed);
+	const Int rval = ((Int)(raw % delta)) + lo;
+	LogicRngTrace::record("int unchanged", file, line, lo, hi, rval, raw, false, LOGIC_RNG_CALLER);
 
 #ifdef DEBUG_RANDOM_LOGIC
 	DEBUG_LOG(( "%d: GetGameLogicRandomValueUnchanged = %d (%d - %d), %s line %d",
@@ -421,13 +443,18 @@ Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, i
 #endif
 
 	if (lo >= hi)
+	{
+		LogicRngTrace::record("real unchanged", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
+	}
 
 	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
 	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
 
 	const Real delta = hi - lo;
-	const Real rval = ((Real)(randomValue(seed)) * theMultFactor) * delta + lo;
+	const UnsignedInt raw = randomValue(seed);
+	const Real rval = ((Real)(raw) * theMultFactor) * delta + lo;
+	LogicRngTrace::record("real unchanged", file, line, lo, hi, rval, raw, false, LOGIC_RNG_CALLER);
 
 #ifdef DEBUG_RANDOM_LOGIC
 	DEBUG_LOG(( "%d: GetGameLogicRandomValueRealUnchanged = %f, %s line %d",
@@ -437,6 +464,8 @@ Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, i
 	DEBUG_ASSERTCRASH(rval >= lo && rval <= hi, ("Bad random val"));
 	return rval;
 }
+
+#undef LOGIC_RNG_CALLER
 
 //--------------------------------------------------------------------------------------------------------------
 // GameClientRandomVariable

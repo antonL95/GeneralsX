@@ -51,6 +51,8 @@
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/BuildAssistant.h"
+#include "GameLogic/Module/CastleBehavior.h"
+#include "GameLogic/TerrainLogic.h"
 #include "Common/Recorder.h"
 #include "Common/SpecialPower.h"
 
@@ -69,6 +71,7 @@
 #include "GameClient/GameWindowID.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Keyboard.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
@@ -1704,6 +1707,100 @@ void InGameUI::evaluateSoloNexus( Drawable *newlyAddedDrawable )
 }
 
 
+namespace
+{
+void tracePlacement(const Drawable* ghost, const ICoord2D& screen, const Coord3D& world, Bool checked, LegalBuildCode lbc)
+{
+	static const Bool enabled = std::getenv("GENERALSX_TEST_PLACEMENTTRACE") != nullptr;
+	if (!enabled || !TheGameLogic || !TheGameClient || !TheTacticalView || !ghost)
+		return;
+	const Coord3D* drawn = ghost->getPosition();
+	ICoord2D back = { 0, 0 };
+	TheTacticalView->worldToScreen(&world, &back);
+	char legality[16] = "-";
+	if (checked)
+		std::snprintf(legality, sizeof(legality), "%d", static_cast<int>(lbc));
+	std::fprintf(stderr, "TEST placement frame=%u client=%u template=%s id=%u screen=%d,%d world=%.1f,%.1f,%.1f ghost=%.1f,%.1f back=%d,%d hidden=%d opacity=%.2f lbc=%s\n",
+		TheGameLogic->getFrame(), TheGameClient->getFrame(), ghost->getTemplate()->getName().str(),
+		static_cast<unsigned>(ghost->getID()), screen.x, screen.y, world.x, world.y, world.z,
+		drawn->x, drawn->y, back.x, back.y, ghost->isDrawableEffectivelyHidden() ? 1 : 0,
+		ghost->getEffectiveOpacity(), legality);
+}
+}
+
+void InGameUI::createCastlePreview(const ThingTemplate* build, const Object* source, Real angle)
+{
+	destroyCastlePreview();
+	const Player* player = source ? source->getControllingPlayer() : ThePlayerList->getLocalPlayer();
+	if (!build || !player || !RetailFileLayers::enabled())
+		return;
+	UnsignedInt drawableStatus = DRAWABLE_STATUS_NO_STATE_PARTICLES;
+	drawableStatus |= TheGlobalData->m_objectPlacementShadows ? DRAWABLE_STATUS_SHADOWS : 0;
+	for (const CastleBehavior::PreviewPiece& piece : CastleBehavior::previewPieces(*build, *player))
+	{
+		Drawable* draw = TheThingFactory->newDrawable(piece.type, drawableStatus);
+		if (!draw)
+			continue;
+		draw->setIndicatorColor(TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ? player->getPlayerNightColor() : player->getPlayerColor());
+		draw->setOrientation(normalizeAngle(angle + piece.angle));
+		draw->setDrawableOpacity(TheGlobalData->m_objectPlacementOpacity);
+		draw->setModelConditionState(MODELCONDITION_BUILD_PLACEMENT_CURSOR);
+		m_castlePreview.push_back({draw, piece.offsetX, piece.offsetY, piece.angle, piece.type->isKindOf(KINDOF_BASE_SITE)});
+	}
+}
+
+void InGameUI::updateCastlePreview(const Coord3D& world, Real angle, Bool checked, UnsignedInt options, const Object* builder)
+{
+	static const Bool trace = std::getenv("GENERALSX_TEST_PLACEMENTTRACE") != nullptr;
+	if (m_castlePreview.empty() || !m_placeIcon[0])
+		return;
+	const Matrix3D transform = *m_placeIcon[0]->getTransformMatrix();
+	for (std::size_t index = 0; index < m_castlePreview.size(); ++index)
+	{
+		const CastlePreviewIcon& icon = m_castlePreview[index];
+		Vector3 rotated;
+		Matrix3D::Transform_Vector(transform, Vector3(icon.offsetX, icon.offsetY, 0.0f), &rotated);
+		Coord3D position;
+		position.x = rotated.X;
+		position.y = rotated.Y;
+		position.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(position.x, position.y) : world.z;
+		const Real orientation = normalizeAngle(angle + icon.angle);
+		icon.drawable->setPosition(&position);
+		icon.drawable->setOrientation(orientation);
+		char legality[16] = "-";
+		if (checked && icon.baseSite)
+		{
+			const LegalBuildCode lbc = TheBuildAssistant->isLocationLegalToBuild(&position, icon.drawable->getTemplate(),
+				orientation, options, builder, nullptr);
+			static const RGBColor invalidTint = {1.0f, -1.0f, -1.0f};
+			icon.drawable->colorTint(lbc == LBC_OK ? nullptr : &invalidTint);
+			icon.drawable->setDrawableOpacity(lbc == LBC_OK ? TheGlobalData->m_objectPlacementOpacity : 0.82f);
+			std::snprintf(legality, sizeof(legality), "%d", static_cast<int>(lbc));
+		}
+		if (trace && TheGameLogic)
+		{
+			const Real dx = position.x - world.x;
+			const Real dy = position.y - world.y;
+			std::fprintf(stderr, "TEST placement-piece frame=%u template=%s index=%u world=%.1f,%.1f,%.1f distance=%.1f offset=%.1f hidden=%d opacity=%.2f lbc=%s\n",
+				TheGameLogic->getFrame(), icon.drawable->getTemplate()->getName().str(), static_cast<unsigned>(index),
+				position.x, position.y, position.z, std::sqrt(dx * dx + dy * dy),
+				std::sqrt(icon.offsetX * icon.offsetX + icon.offsetY * icon.offsetY),
+				icon.drawable->isDrawableEffectivelyHidden() ? 1 : 0, icon.drawable->getEffectiveOpacity(), legality);
+		}
+	}
+}
+
+void InGameUI::destroyCastlePreview()
+{
+	for (const CastlePreviewIcon& icon : m_castlePreview)
+	{
+		if (TheTerrainVisual)
+			TheTerrainVisual->removeFactionBibDrawable(icon.drawable);
+		TheGameClient->destroyDrawable(icon.drawable);
+	}
+	m_castlePreview.clear();
+}
+
 void InGameUI::handleBuildPlacements()
 {
 	if (m_pendingWallOptions)
@@ -1785,25 +1882,29 @@ void InGameUI::handleBuildPlacements()
 			// delay time between checks or we need to come up with a way of recording what is
 			// valid and what isn't or "fudge" the results to feel "ok"
 			//
+			const UnsignedInt placementOptions = BuildAssistant::USE_QUICK_PATHFIND |
+				BuildAssistant::TERRAIN_RESTRICTIONS |
+				BuildAssistant::CLEAR_PATH |
+				BuildAssistant::NO_OBJECT_OVERLAP |
+				BuildAssistant::SHROUD_REVEALED |
+				BuildAssistant::IGNORE_STEALTHED |
+				( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 );
 			if( TheGameClient->getFrame() & 0x1 )
 			{
 				TheTerrainVisual->removeAllBibs();
 
 				Object *builderObject = TheGameLogic->findObjectByID( getPendingPlaceSourceObjectID() );
+				const Bool queueConstruction = TheKeyboard && (TheKeyboard->getModifierFlags() & KEY_STATE_SHIFT);
+				const Object *replacedSite = queueConstruction ? nullptr :
+					TheBuildAssistant->getReplaceableConstruction( builderObject, m_pendingPlaceType );
 
 				LegalBuildCode lbc;
 				lbc = TheBuildAssistant->isLocationLegalToBuild( &world,
 																												 m_pendingPlaceType,
 																												 angle,
-																												 BuildAssistant::USE_QUICK_PATHFIND |
-																												 BuildAssistant::TERRAIN_RESTRICTIONS |
-																												 BuildAssistant::CLEAR_PATH |
-																												 BuildAssistant::NO_OBJECT_OVERLAP |
-																												 BuildAssistant::SHROUD_REVEALED |
-																												 BuildAssistant::IGNORE_STEALTHED |
-																												 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 ),
+																												 placementOptions,
 																												 builderObject,
-																												 nullptr );
+											 nullptr, replacedSite );
 
 				if (RetailFileLayers::enabled())
 				{
@@ -1826,6 +1927,13 @@ void InGameUI::handleBuildPlacements()
 				} else {
 					TheTerrainVisual->removeFactionBibDrawable(m_placeIcon[0]);
 				}
+				tracePlacement(m_placeIcon[0], loc, world, TRUE, lbc);
+				updateCastlePreview(world, angle, TRUE, placementOptions, builderObject);
+			}
+			else
+			{
+				tracePlacement(m_placeIcon[0], loc, world, FALSE, LBC_OK);
+				updateCastlePreview(world, angle, FALSE, placementOptions, nullptr);
 			}
 		}
 
@@ -3564,6 +3672,8 @@ void InGameUI::destroyPlacementIcons()
 {
 	Int i;
 
+	destroyCastlePreview();
+
 	for( i = 0; i < TheGlobalData->m_maxLineBuildObjects; ++i )
 	{
 
@@ -3677,6 +3787,7 @@ void InGameUI::placeBuildAvailable( const ThingTemplate *build, Drawable *buildD
 			// set the "icon" in the icon array at the first index
 			DEBUG_ASSERTCRASH( m_placeIcon[ 0 ] == nullptr, ("placeBuildAvailable, build icon array is not empty!") );
 			m_placeIcon[ 0 ] = draw;
+			createCastlePreview( build, sourceObject, angle );
 
 		}
 		else

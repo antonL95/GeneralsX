@@ -175,7 +175,7 @@ protected:
 	Int m_dataSize;			///< size of m_data.
 	UnsignedShort *m_data;
 	unsigned m_heightSampleBytes = 1;
-	Bool m_readAuditBlendTiles = false;
+	Bool m_readLegacyBlendTiles = false;
 	Real m_heightScale = MAP_HEIGHT_SCALE;
 
   UnsignedByte *m_seismicUpdateFlag;  ///< array of bits to prevent ovelapping physics-update regions from doubling effects on shared cells
@@ -310,7 +310,7 @@ protected:
 	explicit WorldHeightMap(Bool initializeEditor = true);
 
 public: // constructors/destructors
-	WorldHeightMap(ChunkInputStream *pFile, Bool bHMapOnly=false, Bool legacyBlendOnly=false);
+	WorldHeightMap(ChunkInputStream *pFile, Bool bHMapOnly=false, Bool legacyBlendOnly=false, Bool readLegacyBlendTiles=false);
 	const AsciiString &getRetailLookupTexture() const { return m_retailLookupTexture; }
 	Real getRetailLookupBlend() const { return m_retailLookupBlend; }
 	Bool hasRetailEnvironment() const { return m_retailEnvironment; }
@@ -339,6 +339,8 @@ public:  // height map info.
 	static Bool isValidMapSize(Int width, Int height, Int borderSize); ///< Within MAX_MAP_DIMENSION and MAX_MAP_AREA, width and height include the border
 
 	UnsignedShort *getDataPtr() { return m_data; }
+	const UnsignedShort *getDataPtr() const { return m_data; }
+	Int getDataSize() const { return m_dataSize; }
 	unsigned getHeightSampleBytes() const { return m_heightSampleBytes; }
 	Real getHeightScale() const { return m_heightScale; }
 	Int getTilePixelExtent() const { return m_tilePixelExtent; }
@@ -426,6 +428,7 @@ public:  // tile and texture info.
 	void setFlipState(Int xIndex, Int yIndex, Bool value);
 	void clearFlipStates();
 	Bool getCliffState(Int xIndex, Int yIndex) const;
+	Bool hasCliffStates() const { return m_cellCliffState != nullptr; }
 	Bool getExtraAlphaUVData(Int xIndex, Int yIndex, float U[4], float V[4], UnsignedByte alpha[4], Bool *flip, Bool *cliff);
 	/// UV mapping data for a cell to map into the alpha terrain texture.
 	void getAlphaUVData(Int xIndex, Int yIndex, float U[4], float V[4], UnsignedByte alpha[4], Bool *flip);

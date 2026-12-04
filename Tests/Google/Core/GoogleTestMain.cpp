@@ -16,7 +16,12 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <SDL3/SDL_metal.h>
+#include "Lib/BaseType.h"
+#endif
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -33,6 +38,14 @@ HWND ApplicationHWnd = nullptr;
 const char *gAppPrefix = "GoogleTest_";
 const Char *g_strFile = "data\\Generals.str";
 const Char *g_csfFile = "data\\%s\\Generals.csf";
+
+#ifndef _WIN32
+int __argc = 0;
+char **__argv = nullptr;
+SDL_Window *TheSDL3Window = nullptr;
+SDL_Window *TheSDL3DeviceWindow = nullptr;
+SDL_MetalView TheSDL3MetalView = nullptr;
+#endif
 
 static void failTestOnCrash(const char *message)
 {
@@ -89,11 +102,17 @@ static int runTests(int argc, char **argv)
 
 int main(int argc, char **argv)
 {
+#ifndef _WIN32
+	__argc = argc;
+	__argv = argv;
+#endif
 	return runTests(argc, argv);
 }
 
+#ifdef _WIN32
 // The engine refers to WinMain when it dumps exception info, so the executable must define it.
 Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, Int nCmdShow)
 {
 	return runTests(__argc, __argv);
 }
+#endif

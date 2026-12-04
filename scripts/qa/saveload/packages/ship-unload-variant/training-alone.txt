@@ -1,0 +1,2 @@
+195 create Player_1 ElvenLorienSentryHorde 0 2500,1000,0
+198 destroy Player_1 ElvenLorienSentryHorde 0

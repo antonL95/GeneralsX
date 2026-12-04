@@ -86,6 +86,10 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DTreeBuffer.h
     Include/W3DDevice/GameClient/W3DVideoBuffer.h
     Include/W3DDevice/GameClient/W3DView.h
+    Include/W3DDevice/GameClient/W3DLayerFrame.h
+    Include/W3DDevice/GameClient/W3DLayerTextureState.h
+    Include/W3DDevice/GameClient/W3DLayerTextures.h
+    Include/W3DDevice/GameClient/W3DPictureDump.h
     Include/W3DDevice/GameClient/W3DScreenshot.h
 #    Include/W3DDevice/GameClient/W3DVolumetricShadow.h
     Include/W3DDevice/GameClient/W3DWater.h
@@ -192,6 +196,12 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DTreeBuffer.cpp
     Source/W3DDevice/GameClient/W3DVideoBuffer.cpp
     Source/W3DDevice/GameClient/W3DView.cpp
+    Source/W3DDevice/GameClient/W3DLayerBuffers.cpp
+    Source/W3DDevice/GameClient/W3DLayerFrame.cpp
+    Source/W3DDevice/GameClient/W3DLayerTextures.cpp
+    Source/W3DDevice/GameClient/W3DLayerTextures9.cpp
+    Source/W3DDevice/GameClient/W3DTextureAudit.cpp
+    Source/W3DDevice/GameClient/W3DPictureDump.cpp
     Source/W3DDevice/GameClient/W3DScreenshot.cpp
     Source/W3DDevice/GameClient/stb_image_write_impl.cpp
 #    Source/W3DDevice/GameClient/W3dWaypointBuffer.cpp

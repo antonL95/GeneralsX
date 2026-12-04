@@ -977,6 +977,8 @@ int RunAssetProbe(const char *reportPath, bool mapSidesOnly)
 	big.init();
 	CommandLine::parseCommandLineForModInit();
 	big.loadMods();
+	RetailFileLayers::mountMod();
+	big.loadModArchives();
 	if (mapSidesOnly)
 		CommandLine::parseCommandLineForEngineInit();
 	Inventory inventory;

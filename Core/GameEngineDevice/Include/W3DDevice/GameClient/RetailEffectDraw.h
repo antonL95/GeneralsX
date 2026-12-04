@@ -3,7 +3,9 @@
 #include "WW3D2/retailfx.h"
 #include "WW3D2/retailfxprogram.h"
 
+#include <cstdint>
 #include <memory>
+#include <span>
 
 namespace RetailFX
 {
@@ -68,6 +70,46 @@ struct NormalMappedVertex
 	float uv1[2]{};
 	uint32_t color = 0xffffffffu;
 };
+
+struct RigidMeshDraw
+{
+	std::uint64_t serial = 0;
+	std::uint64_t generation = 0;
+	const char *mesh = "";
+	std::span<const NormalMappedVertex> vertices;
+	std::span<const uint32_t> indices;
+};
+
+class RigidMeshObserver
+{
+public:
+	virtual bool Rigid_Prepare(const RigidMeshDraw &draw) = 0;
+	virtual void Rigid_Drawn(const RigidMeshDraw &draw) = 0;
+	virtual void Rigid_Temporary_Drawn(std::uint64_t bytes) = 0;
+	virtual void Rigid_Released(std::uint64_t serial) = 0;
+
+protected:
+	~RigidMeshObserver() = default;
+};
+
+void Set_Rigid_Mesh_Observer(RigidMeshObserver *observer);
+
+class HeldArrayObserver
+{
+public:
+	virtual bool Held_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, const void *vertices,
+		std::uint32_t vertexBytes, const void *indices, std::uint32_t indexBytes) = 0;
+	virtual void Held_Drawn(std::uint64_t serial, const char *name, std::uint64_t bytes) = 0;
+	virtual void Held_Released(std::uint64_t serial) = 0;
+
+protected:
+	~HeldArrayObserver() = default;
+};
+
+void Set_Held_Array_Observer(HeldArrayObserver *observer);
+HeldArrayObserver *Held_Array_Observer_For_Draw();
+void Release_Held_Array(std::uint64_t serial);
+std::uint64_t Next_Held_Serial();
 
 class NativePass
 {

@@ -3,7 +3,7 @@
 #include "GameClient/ClientLuaEvents.h"
 
 #include "Common/DrawModule.h"
-#include "Common/File.h"
+#include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"

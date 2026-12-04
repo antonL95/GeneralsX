@@ -530,7 +530,7 @@ RefCountPtr<WorldHeightMap> WorldHeightMap::readAuditMap(DataChunkInput &file)
 {
 	RefCountPtr<WorldHeightMap> map;
 	map.Assign_No_Add_Ref(NEW WorldHeightMap(false));
-	map->m_readAuditBlendTiles = true;
+	map->m_readLegacyBlendTiles = true;
 	RegisterLogicalMapParsers(file, true);
 	if (!file.parse(map.Peek()))
 		return {};
@@ -576,7 +576,7 @@ void WorldHeightMap::finalizeImportedPolygons(Bool install)
 *	Input: ChunkInputStream,
 *
 */
-WorldHeightMap::WorldHeightMap(ChunkInputStream *pStrm, Bool logicalDataOnly, Bool legacyBlendOnly):
+WorldHeightMap::WorldHeightMap(ChunkInputStream *pStrm, Bool logicalDataOnly, Bool legacyBlendOnly, Bool readLegacyBlendTiles):
 	m_width(0), m_height(0),  m_dataSize(0), m_data(nullptr), m_cellFlipState(nullptr), m_seismicUpdateFlag(nullptr), m_seismicZVelocities(nullptr),
 	m_drawOriginX(0),	m_cellCliffState(nullptr), m_drawOriginY(0),
 	m_numTextureClasses(0),
@@ -590,6 +590,7 @@ WorldHeightMap::WorldHeightMap(ChunkInputStream *pStrm, Bool logicalDataOnly, Bo
 	m_terrainTex(nullptr), m_alphaTerrainTex(nullptr), m_numBitmapTiles(0), m_numBlendedTiles(1)
 {
 
+	m_readLegacyBlendTiles = readLegacyBlendTiles;
 	DataChunkInput file( pStrm );
 	const AsciiString& root = AsciiString::TheEmptyString;
 
@@ -1422,7 +1423,7 @@ Bool WorldHeightMap::ParseLogicalBlendTileDataChunk(DataChunkInput &file, DataCh
 			file.skipUnsupportedRequiredChunk(*info);
 		return true;
 	}
-	if (info->version <= K_BLEND_TILE_VERSION_8 && !map->m_readAuditBlendTiles)
+	if (info->version <= K_BLEND_TILE_VERSION_8 && !map->m_readLegacyBlendTiles)
 		return true;
 	return map->ParseBlendTileData(file, info, false);
 }

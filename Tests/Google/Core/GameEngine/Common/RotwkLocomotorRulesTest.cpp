@@ -99,6 +99,17 @@ TEST(RotwkLocomotorRulesTest, TurnTimeIsOneFullTurn)
 	EXPECT_FLOAT_EQ(resolved.turnRateDamaged, resolved.turnRate);
 }
 
+TEST(RotwkLocomotorRulesTest, UnauthoredDurationsDefaultToFiveRetailFrames)
+{
+	const auto frames = RotwkDuration::engineFrames(5, 30);
+	const auto resolved = RotwkLocomotorRules::resolve({}, 3.0f, zeroFallback());
+	EXPECT_FLOAT_EQ(resolved.turnRate, RotwkLocomotorRules::FULL_TURN / frames);
+	EXPECT_FLOAT_EQ(resolved.turnRateDamaged, RotwkLocomotorRules::FULL_TURN / frames);
+	EXPECT_FLOAT_EQ(resolved.acceleration, 3.0f / frames);
+	EXPECT_FLOAT_EQ(resolved.accelerationDamaged, 3.0f / frames);
+	EXPECT_FLOAT_EQ(resolved.braking, 3.0f / frames);
+}
+
 TEST(RotwkLocomotorRulesTest, UnauthoredBackingUpSpeedDefaultsToThreeQuarters)
 {
 	RotwkLocomotorRules::Authored authored;

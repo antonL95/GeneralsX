@@ -7,6 +7,7 @@ namespace RotwkLocomotorRules
 inline constexpr float FULL_TURN = 6.28318530718f;
 inline constexpr int NO_FORMATION_PRIORITY = 0;
 inline constexpr int DEFAULT_FORMATION_PRIORITY = 7;
+inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 30;
 
 struct Authored
 {
@@ -36,9 +37,9 @@ struct Authored
 	bool backingUpStopWhenTurning = false;
 	bool crewPowered = false;
 	int formationPriority = DEFAULT_FORMATION_PRIORITY;
-	unsigned int accelerationFrames = 0;
-	unsigned int brakingFrames = 0;
-	unsigned int turnFrames = 0;
+	unsigned int accelerationFrames = DEFAULT_DURATION_FRAMES;
+	unsigned int brakingFrames = DEFAULT_DURATION_FRAMES;
+	unsigned int turnFrames = DEFAULT_DURATION_FRAMES;
 	unsigned int turnFramesDamaged = 0;
 };
 

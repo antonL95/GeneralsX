@@ -37,6 +37,7 @@
 #pragma once
 
 #include "WWLib/always.h"
+#include "WWLib/syncclock.h"
 #include "WWMath/vector3.h"
 #include "WW3D2/layer.h"
 #include "WW3D2/w3derr.h"
@@ -168,35 +169,13 @@ public:
 
 	static void Flip_To_Primary();
 
-	// TheSuperHackers @info Add amount of milliseconds that the simulation has advanced in this render frame.
-	// This can be a fraction of a logic step.
-	static void Update_Logic_Frame_Time(float milliseconds);
-	/*
-	** Timing
-	** By calling the Sync function, the application can move the ww3d library time forward.  This
-	** will control things like animated uv-offset mappers and render object animations.
-	*/
-	static void						Sync(bool step);
-
-	// Total sync time in milliseconds. Advances in full logic time steps only.
-	static unsigned int		Get_Sync_Time() { return SyncTime; }
-
-	static unsigned int		Get_Previous_Sync_Time() { return PreviousSyncTime; }
-
-	// Current sync frame time in milliseconds. Can be zero when the logic has not stepped forward in the current render update.
-	static unsigned int		Get_Sync_Frame_Time() { return SyncTime - PreviousSyncTime; }
-
-	// Fractional sync frame time. Accumulates for as long as the sync frame is not stepped forward.
-	static unsigned int		Get_Fractional_Sync_Milliseconds() { return (unsigned int)FractionalSyncMs; }
-
-	// Total logic time in milliseconds. Can include fractions of a logic step. Is rounded to integer.
-	static unsigned int		Get_Logic_Time_Milliseconds() { return SyncTime + (unsigned int)FractionalSyncMs; }
-
-	// Logic time step in milliseconds. Can be a fraction of a logic step.
-	static float					Get_Logic_Frame_Time_Milliseconds() { return LogicFrameTimeMs; }
-
-	// Logic time step in seconds. Can be a fraction of a logic step.
-	static float					Get_Logic_Frame_Time_Seconds() { return LogicFrameTimeMs * 0.001f; }
+	static unsigned int		Get_Sync_Time() { return SyncClock::Get_Sync_Time(); }
+	static unsigned int		Get_Previous_Sync_Time() { return SyncClock::Get_Previous_Sync_Time(); }
+	static unsigned int		Get_Sync_Frame_Time() { return SyncClock::Get_Sync_Frame_Time(); }
+	static unsigned int		Get_Fractional_Sync_Milliseconds() { return SyncClock::Get_Fractional_Sync_Milliseconds(); }
+	static unsigned int		Get_Logic_Time_Milliseconds() { return SyncClock::Get_Logic_Time_Milliseconds(); }
+	static float					Get_Logic_Frame_Time_Milliseconds() { return SyncClock::Get_Logic_Frame_Time_Milliseconds(); }
+	static float					Get_Logic_Frame_Time_Seconds() { return SyncClock::Get_Logic_Frame_Time_Seconds(); }
 
 	// Returns the render frame count.
 	static unsigned int		Get_Frame_Count() { return FrameCount; }
@@ -353,23 +332,6 @@ private:
 	static void					Allocate_Debug_Resources();
 	static void					Release_Debug_Resources();
 
-	// Logic frame time, in milliseconds
-	static float LogicFrameTimeMs;
-
-	// Accumulated synchronized frame time in milliseconds
-	static float FractionalSyncMs;
-
-	// Timing info:
-	// The absolute synchronized frame time (in milliseconds) supplied by the
-	// application at the start of every frame. Note that wraparound cases
-	// etc. need to be considered.
-	static unsigned int SyncTime;
-
-	// The previously set absolute sync time - this is used to get the interval between
-	// the most recently set sync time and the previous one. Assuming the
-	// application sets sync time at the start of every frame, this represents
-	// the frame interval.
-	static unsigned int PreviousSyncTime;
 
 	static float						PixelCenterX;
 	static float						PixelCenterY;

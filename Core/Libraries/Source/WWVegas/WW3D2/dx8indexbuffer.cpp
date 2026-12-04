@@ -203,6 +203,8 @@ IndexBufferClass::WriteLockClass::WriteLockClass(IndexBufferClass* index_buffer_
 			index_buffer->Get_Index_Count()*sizeof(WORD),
 			(unsigned char**)&indices,
 			flags));
+		written_offset=0;
+		written_bytes=index_buffer->Get_Index_Count()*sizeof(WORD);
 		break;
 	case BUFFER_TYPE_SORTING:
 		indices=static_cast<SortingIndexBufferClass*>(index_buffer)->index_buffer;
@@ -224,6 +226,8 @@ IndexBufferClass::WriteLockClass::~WriteLockClass()
 	switch (index_buffer->Type()) {
 	case BUFFER_TYPE_DX8:
 		DX8_Assert();
+		DX8Wrapper::Buffer_Written(static_cast<DX8IndexBufferClass*>(index_buffer)->index_buffer, written_offset, written_bytes,
+			indices);
 		DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(index_buffer)->index_buffer->Unlock());
 		break;
 	case BUFFER_TYPE_SORTING:
@@ -254,6 +258,8 @@ IndexBufferClass::AppendLockClass::AppendLockClass(IndexBufferClass* index_buffe
 			index_range*sizeof(unsigned short),
 			(unsigned char**)&indices,
 			0));
+		written_offset=start_index*sizeof(unsigned short);
+		written_bytes=index_range*sizeof(unsigned short);
 		break;
 	case BUFFER_TYPE_SORTING:
 		indices=static_cast<SortingIndexBufferClass*>(index_buffer)->index_buffer+start_index;
@@ -272,6 +278,8 @@ IndexBufferClass::AppendLockClass::~AppendLockClass()
 	switch (index_buffer->Type()) {
 	case BUFFER_TYPE_DX8:
 		DX8_Assert();
+		DX8Wrapper::Buffer_Written(static_cast<DX8IndexBufferClass*>(index_buffer)->index_buffer, written_offset, written_bytes,
+			indices);
 		DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(index_buffer)->index_buffer->Unlock());
 		break;
 	case BUFFER_TYPE_SORTING:
@@ -312,6 +320,7 @@ DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType u
 		&index_buffer);
 
 	if (SUCCEEDED(ret)) {
+		DX8Wrapper::Buffer_Created(index_buffer, true, sizeof(WORD)*index_count, (usage&USAGE_DYNAMIC) != 0);
 		return;
 	}
 
@@ -335,6 +344,7 @@ DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType u
 
 	if (SUCCEEDED(ret)) {
 		WWDEBUG_SAY(("...Index buffer creation successful"));
+		DX8Wrapper::Buffer_Created(index_buffer, true, sizeof(WORD)*index_count, (usage&USAGE_DYNAMIC) != 0);
 	}
 
 	// If it still fails it is fatal
@@ -345,6 +355,7 @@ DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType u
 
 DX8IndexBufferClass::~DX8IndexBufferClass()
 {
+	DX8Wrapper::Buffer_Released(index_buffer);
 	index_buffer->Release();
 }
 
@@ -467,6 +478,7 @@ DynamicIBAccessClass::WriteLockClass::~WriteLockClass()
 	DX8_THREAD_ASSERT();
 	switch (DynamicIBAccess->Get_Type()) {
 	case BUFFER_TYPE_DYNAMIC_DX8:
+		DX8Wrapper::Dynamic_Written(true, DynamicIBAccess->Get_Index_Count()*sizeof(WORD), Indices, __builtin_return_address(0));
 		DX8_Assert();
 		DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(DynamicIBAccess->IndexBuffer)->Get_DX8_Index_Buffer()->Unlock());
 		break;

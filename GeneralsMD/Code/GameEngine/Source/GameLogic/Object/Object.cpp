@@ -87,6 +87,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/FiringTracker.h"
@@ -1147,6 +1148,9 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 
 	// Switch //////////////////////////
 	m_team = team;
+	if (team && !restoring && (!TheGameState || !TheGameState->isInLoadGame()))
+		AISkirmishPlayer::noteRetailUnitOwnershipChange(*this, oldTeam ? oldTeam->getControllingPlayer() : nullptr,
+			team->getControllingPlayer());
 
 	// After Switch //////////////////////////
 	if (m_team)
@@ -5484,8 +5488,7 @@ void Object::applyRetailTeamProduction()
 				giveUpgrade(upgrade);
 		}
 	}
-	if (m_retailThreatRank > getExperienceTracker()->getRank())
-		getExperienceTracker()->setMinRetailRank(m_retailThreatRank);
+	getExperienceTracker()->applyRetailTeamRank(m_retailThreatRank);
 }
 
 Real Object::getRetailThreatValue() const

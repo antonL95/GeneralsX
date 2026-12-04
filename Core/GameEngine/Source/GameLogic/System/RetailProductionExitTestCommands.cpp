@@ -126,6 +126,35 @@ void sampleProductionAnchor(const RetailTestCommands::Context& ctx)
 {
 	std::fprintf(stderr, "TEST production-exit-anchor %u exists=%d\n", ctx.frame, ctx.findObject(true) != nullptr);
 }
+
+void sampleFactoryExitStatus(const RetailTestCommands::Context& ctx)
+{
+	const Object* producer = ctx.requireObject();
+	if (!producer)
+		return;
+	for (const Object* product = TheGameLogic->getFirstObject(); product; product = product->getNextObject())
+	{
+		if (product->getProducerID() != producer->getID() || product->isEffectivelyDead())
+			continue;
+		const Object* container = product->getContainedBy();
+		const Char* role = product->isKindOf(KINDOF_HORDE) ? "anchor" :
+			(container && container->isKindOf(KINDOF_HORDE) ? "member" : "unit");
+		const auto* ai = product->getAI();
+		std::fprintf(stderr, "TEST factory-exit-status %u %s %u %s %d %d %d %d %d\n", ctx.frame,
+			producer->getTemplate()->getName().str(), static_cast<unsigned>(product->getID()), role,
+			product->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY),
+			ai && ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH,
+			ai != nullptr, product->isDisabledByType(DISABLED_HELD),
+			ai && ai->getCurrentStateID() == AI_FOLLOW_PATH);
+	}
+}
+
+void interruptFactoryExit(const RetailTestCommands::Context& ctx)
+{
+	Object* unit = ctx.requireObject(true);
+	if (auto* ai = unit ? unit->getAI() : nullptr)
+		ai->aiIdle(CMD_FROM_AI);
+}
 }
 #endif
 
@@ -141,6 +170,8 @@ void registerRetailProductionExitTestCommands()
 	registerAction("production-exit-kill-member", killProductionMember);
 	registerAction("production-exit-queue-state", sampleProductionQueue);
 	registerAction("production-exit-anchor", sampleProductionAnchor);
+	registerAction("factory-exit-status", sampleFactoryExitStatus);
+	registerAction("factory-exit-interrupt", interruptFactoryExit);
 #endif
 }
 }

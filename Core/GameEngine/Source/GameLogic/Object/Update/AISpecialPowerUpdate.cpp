@@ -1057,7 +1057,8 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	const Bool targetAreaSummon = policy == "AI_SPECIAL_POWER_TARGETAOE_SUMMON";
 	if (module && targetAreaSummon)
 		orderSummonTowardVictim(*source, *module);
-	if (!module || !module->isReady() || !module->isRetailCastAllowed(castOptions) ||
+	if (!module || source->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
+		!module->isReady() || !module->isRetailCastAllowed(castOptions) ||
 		!TheSpecialPowerStore->canUseSpecialPower(source, power, castOptions))
 		return checkAgain;
 

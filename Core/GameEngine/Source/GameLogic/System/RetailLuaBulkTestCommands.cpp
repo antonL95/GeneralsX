@@ -2,7 +2,7 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
-#include "Common/File.h"
+#include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"

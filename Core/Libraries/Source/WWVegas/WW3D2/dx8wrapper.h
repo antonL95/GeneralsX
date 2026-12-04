@@ -47,6 +47,10 @@
 // Use angle brackets (not quotes) to skip local d3d8.h stub and get DXVK headers
 // DXVK's d3d8.h includes d3d8types.h internally - no manual includes needed
 #include <d3d8.h>
+#include <atomic>
+#include <cstddef>
+#include <initializer_list>
+#include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
 #include "WWLib/wwstring.h"
@@ -59,6 +63,7 @@
 #include "texture.h"
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
+#include "FrameMath.h"
 #include "WW3D2/vertmaterial.h"
 
 /*
@@ -231,6 +236,53 @@ struct RenderStateStruct
 	~RenderStateStruct();
 
 	RenderStateStruct& operator= (const RenderStateStruct& src);
+};
+
+struct IDirect3DBaseTexture9;
+
+class DX8TextureObserver
+{
+public:
+	virtual void Texture_Created(IDirect3DBaseTexture8 *texture) = 0;
+	virtual void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) = 0;
+	virtual void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name) = 0;
+	virtual void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name) = 0;
+	virtual void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level, unsigned face, const RECT *rect) = 0;
+	virtual void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect) = 0;
+	virtual void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) = 0;
+	virtual void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) = 0;
+
+	static constexpr unsigned AllLevels = 0xffffffffu;
+
+protected:
+	~DX8TextureObserver() = default;
+};
+
+struct UserPointerSpan
+{
+	const void *data = nullptr;
+	std::size_t bytes = 0;
+};
+
+template <class Container>
+UserPointerSpan User_Pointer_Span(const Container &container)
+{
+	return {container.data(), container.size() * sizeof(container[0])};
+}
+
+class DX8BufferObserver
+{
+public:
+	virtual void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) = 0;
+	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
+	virtual void Buffer_Released(const void *buffer) = 0;
+	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) = 0;
+	virtual void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
+		const UserPointerSpan *indices, unsigned indexSpans) = 0;
+	virtual void Buffer_Drawn(const void *buffer) = 0;
+
+protected:
+	~DX8BufferObserver() = default;
 };
 
 /**
@@ -570,6 +622,100 @@ public:
 	static void *Get_Effect_Device9();
 	static void *Get_Effect_Texture9(IDirect3DBaseTexture8 *texture);
 	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens);
+	static bool Is_Draw_List_Enabled() { return DrawListEnabled; }
+	static void Draw_List_Frame(unsigned frame);
+	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
+	static void Draw_List_Label(const char *label);
+	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
+	static void Set_Texture_Observer(DX8TextureObserver *observer)
+	{
+		TextureObserver = observer;
+		ObserverThread = std::this_thread::get_id();
+	}
+	static void Set_Buffer_Observer(DX8BufferObserver *observer)
+	{
+		BufferObserver = observer;
+		ObserverThread = std::this_thread::get_id();
+	}
+	static bool Observer_Thread()
+	{
+		if (std::this_thread::get_id() == ObserverThread)
+			return true;
+		OffThreadObserverCalls.fetch_add(1, std::memory_order_relaxed);
+		Record_Off_Thread_Call();
+		return false;
+	}
+	static void Record_Off_Thread_Call();
+	static void Off_Thread_Observer_Calls_By_Thread(char *text, unsigned size);
+	static unsigned long long Off_Thread_Observer_Calls() { return OffThreadObserverCalls.load(std::memory_order_relaxed); }
+	static void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic)
+	{
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr)
+			BufferObserver->Buffer_Created(buffer, index, bytes, dynamic);
+	}
+	static void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data)
+	{
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr && data != nullptr && bytes != 0)
+			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
+	}
+	static void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
+	{
+		if (BufferObserver != nullptr && Observer_Thread() && data != nullptr && bytes != 0)
+			BufferObserver->Dynamic_Written(index, bytes, data, caller);
+	}
+	static void User_Pointer_Drawn(const char *writer, std::initializer_list<UserPointerSpan> vertices,
+		std::initializer_list<UserPointerSpan> indices)
+	{
+		if (BufferObserver != nullptr && Observer_Thread())
+			BufferObserver->User_Pointer_Drawn(writer, vertices.begin(), static_cast<unsigned>(vertices.size()), indices.begin(),
+				static_cast<unsigned>(indices.size()));
+	}
+	static void Buffer_Released(const void *buffer)
+	{
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr)
+			BufferObserver->Buffer_Released(buffer);
+	}
+	static void Texture_Created(IDirect3DBaseTexture8 *texture)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
+			TextureObserver->Texture_Created(texture);
+	}
+	static bool Has_Texture_Observer() { return TextureObserver != nullptr; }
+	static void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr && name != nullptr)
+			TextureObserver->Effect_Texture_Named(texture, name);
+	}
+	static void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr && name != nullptr && name[0] != '\0')
+			TextureObserver->Texture_Named(texture, name);
+	}
+	static void Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
+			TextureObserver->Effect_Texture_Created(texture);
+	}
+	static void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level = 0, unsigned face = 0, const RECT *rect = nullptr)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
+			TextureObserver->Texture_Written(texture, level, face, rect);
+	}
+	static void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect = nullptr)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && surface != nullptr)
+			TextureObserver->Surface_Written(surface, rect);
+	}
+	static void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && source != nullptr && destination != nullptr)
+			TextureObserver->Texture_Updated(source, destination);
+	}
+	static void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
+	{
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
+			TextureObserver->Effect_Texture_Written(texture, level);
+	}
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
 	/// Returns the display format - added by TR for video playback - not part of W3D
 	static WW3DFormat	getBackBufferFormat();
@@ -716,6 +862,11 @@ protected:
 	// shader system updates KJM ^
 
 	static bool								world_identity;
+	static bool						DrawListEnabled;
+	static DX8TextureObserver *TextureObserver;
+	static DX8BufferObserver *BufferObserver;
+	static std::thread::id ObserverThread;
+	static std::atomic<unsigned long long> OffThreadObserverCalls;
 	static unsigned						RenderStates[256];
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
@@ -1005,6 +1156,7 @@ WWINLINE void DX8Wrapper::_Copy_DX8_Rects(
   cRects,
   pDestinationSurface,
   pDestPointsArray));
+	Surface_Written(pDestinationSurface);
 }
 
 WWINLINE Vector4 DX8Wrapper::Convert_Color(unsigned color)
@@ -1273,10 +1425,7 @@ WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& 
 
 	if (!Get_Current_Caps()->Support_ZBias() && ZNear!=ZFar) {
 		Matrix4x4 tmp=ProjectionMatrix;
-		float tmp_zbias=ZBias;
-		tmp_zbias*=(1.0f/16.0f);
-		tmp_zbias*=1.0f / (ZFar - ZNear);
-		tmp[2][2]-=tmp_zbias*tmp[3][2];
+		Render::Apply_Z_Bias(&tmp[0][0], ZBias, ZNear, ZFar);
 		DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&tmp));
 	}
 	else {
@@ -1295,10 +1444,7 @@ WWINLINE void DX8Wrapper::Set_DX8_ZBias(int zbias)
 		// GeneralsX @refactor BenderAI 10/02/2026
 		// Changed D3DMATRIX → Matrix4x4 to match ProjectionMatrix type change
 		Matrix4x4 tmp=ProjectionMatrix;
-		float tmp_zbias=ZBias;
-		tmp_zbias*=(1.0f/16.0f);
-		tmp_zbias*=1.0f / (ZFar - ZNear);
-		tmp[2][2]-=tmp_zbias*tmp[3][2];
+		Render::Apply_Z_Bias(&tmp[0][0], ZBias, ZNear, ZFar);
 		DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&tmp));
 	}
 	else {

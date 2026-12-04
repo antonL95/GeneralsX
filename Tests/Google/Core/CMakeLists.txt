@@ -54,6 +54,11 @@ set(COREI_GOOGLETEST_SRC
     Libraries/WW3D2/W3dBfmeChunksTest.cpp
     Libraries/WW3D2/W3dFxMaterialTest.cpp
     Libraries/WW3D2/RetailFxTest.cpp
+    Libraries/WW3D2/RenderTextureConvertTest.cpp
+    Libraries/WW3D2/RenderTextureDescTest.cpp
+    Libraries/WW3D2/RenderTextureDirtyRectTest.cpp
+    Libraries/WW3D2/RenderTextureFormatTest.cpp
+    Libraries/WW3D2/RenderTextureSamplerTest.cpp
     Libraries/WW3D2/FontNamesTest.cpp
     Libraries/RetailShader/RetailShaderTest.cpp
     Libraries/RetailShader/RetailShaderCacheTest.cpp
@@ -72,11 +77,11 @@ target_include_directories(corei_googletest INTERFACE
     "${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2")
 
 target_link_libraries(corei_googletest INTERFACE
-    comctl32
     core_retail_shader_cross
     depsi_googletest
     GTest::gtest
-    imm32
-    vfw32
-    winmm
 )
+
+if(WIN32)
+    target_link_libraries(corei_googletest INTERFACE comctl32 imm32 vfw32 winmm)
+endif()

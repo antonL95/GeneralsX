@@ -43,12 +43,12 @@
 #include "GameClient/UiTest.h"
 #include "GameLogic/RetailStepCrcLog.h"
 #include "GameNetwork/NetworkDefs.h"
+#include "appstate.h"
 
 
 
 
 Bool TheDebugIgnoreSyncErrors = FALSE;
-extern Int DX8Wrapper_PreserveFPU;
 
 #ifdef DEBUG_CRC
 Int TheCRCFirstFrameToLog = -1;
@@ -130,6 +130,22 @@ Int parseWin(char *args[], int)
 	return 1;
 }
 
+static Int parseRenderer(char *args[], Int num)
+{
+	if (num > 1 && strcmp(args[1], "default") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_DEFAULT;
+	else if (num > 1 && strcmp(args[1], "metal") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_METAL;
+	else if (num > 1 && strcmp(args[1], "vulkan") == 0)
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_VULKAN;
+	else
+	{
+		printf("-renderer needs 'default', 'metal' or 'vulkan'\n");
+		exit(1);
+	}
+	return 2;
+}
+
 //=============================================================================
 //=============================================================================
 Int parseNoMusic(char *args[], int)
@@ -155,7 +171,7 @@ Int parseFPUPreserve(char *args[], int argc)
 {
 	if (argc > 1)
 	{
-		DX8Wrapper_PreserveFPU = atoi(args[1]);
+		ApplicationPreserveFPU = atoi(args[1]);
 	}
 	return 2;
 }
@@ -430,11 +446,7 @@ Int parseHeadless(char *args[], int num)
 	TheWritableGlobalData->m_playIntro = FALSE;
 	TheWritableGlobalData->m_playSizzle = FALSE;
 
-	// TheSuperHackers @fix bobtista 03/02/2026 Set DX8Wrapper_IsWindowed to false in headless
-	// mode so that ignoringAsserts() works correctly throughout the entire process lifetime,
-	// including during shutdown after TheGlobalData has been destroyed.
-	extern bool DX8Wrapper_IsWindowed;
-	DX8Wrapper_IsWindowed = false;
+	ApplicationIsWindowed = false;
 
 	return 1;
 }
@@ -1244,6 +1256,7 @@ static CommandLineParam paramsForStartup[] =
 	{ "-retailFileLayers", parseRetailFileLayers },
 	{ "-bfme2", parseBfme2 },
 	{ "-win", parseWin },
+	{ "-renderer", parseRenderer },
 	{ "-fullscreen", parseNoWin },
 
 	// TheSuperHackers @feature helmutbuhler 11/04/2025

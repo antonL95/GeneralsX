@@ -261,7 +261,20 @@ void load()
 		float angle = 0.0f;
 		const int fields = std::sscanf(line, "%u %31s %63s %127s %d %383s %f %f %f", &command.frame, action, player, target,
 			&command.ordinal, structure, &x, &y, &angle);
-		if (fields < 5 || (std::string_view(action) == "place" && fields != 6 && fields < 8))
+		if (fields < 5)
+		{
+			const int shortFields = std::sscanf(line, "%u %31s %383s %63s", &command.frame, action, structure, player);
+			if (shortFields >= 3 && std::string_view(action) == "dump-templates")
+			{
+				command.action = action;
+				command.structure = structure;
+				if (shortFields >= 4)
+					command.player = player;
+				s_commands.push_back(std::move(command));
+			}
+			continue;
+		}
+		if (std::string_view(action) == "place" && fields != 6 && fields < 8)
 			continue;
 		command.action = action;
 		command.player = player;
@@ -762,7 +775,9 @@ void createObject(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST frame %u: cannot create %s for %s\n", frame, command.target.c_str(), command.player.c_str());
 		return;
 	}
-	Object* obj = TheThingFactory->newObject(what, player->getDefaultTeam());
+	const ObjectStatusMaskType status = command.action == "create-leaving-factory"
+		? MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY) : OBJECT_STATUS_MASK_NONE;
+	Object* obj = TheThingFactory->newObject(what, player->getDefaultTeam(), status);
 	Coord3D pos;
 	pos.set(x, y, TheTerrainLogic->getGroundHeight(x, y));
 	obj->setPosition(&pos);
@@ -2650,7 +2665,7 @@ void dispatch(const Command& command, unsigned int frame)
 		}
 		return;
 	}
-	if (command.action == "create")
+	if (command.action == "create" || command.action == "create-leaving-factory")
 	{
 		createObject(command, frame);
 		return;
@@ -3539,6 +3554,22 @@ void dispatch(const Command& command, unsigned int frame)
 			TheTerrainLogic->getGroundHeight(cx, cy - 40.0f),
 			TheTerrainLogic->getGroundHeight(cx + 40.0f, cy),
 			TheTerrainLogic->getGroundHeight(cx - 40.0f, cy));
+	}
+	else if (command.action == "busy")
+	{
+		if (AIUpdateInterface* ai = obj->getAI())
+			ai->aiBusy(CMD_FROM_SCRIPT);
+		std::fprintf(stderr, "TEST frame %u: busy %s id=%u busy=%d\n", frame, command.target.c_str(),
+			static_cast<unsigned>(obj->getID()), obj->getAI() && obj->getAI()->isBusy() ? 1 : 0);
+	}
+	else if (command.action == "setstatus")
+	{
+		const ObjectStatusTypes status = command.structure == "WORKER_REPAIRING" ? OBJECT_STATUS_WORKER_REPAIRING :
+			command.structure == "IS_USING_ABILITY" ? OBJECT_STATUS_IS_USING_ABILITY : OBJECT_STATUS_NONE;
+		if (status != OBJECT_STATUS_NONE)
+			obj->setStatus(MAKE_OBJECT_STATUS_MASK(status));
+		std::fprintf(stderr, "TEST frame %u: setstatus %s id=%u %s %d\n", frame, command.target.c_str(),
+			static_cast<unsigned>(obj->getID()), command.structure.c_str(), status != OBJECT_STATUS_NONE ? 1 : 0);
 	}
 	else if (command.action == "placecheck" && command.hasLocation)
 	{

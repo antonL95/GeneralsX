@@ -1927,6 +1927,9 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 	if( what == nullptr || pos == nullptr || owningPlayer == nullptr )
 		return nullptr;
 
+	const Bool allowReplacement = !isRebuild && !queued;
+	Object *replacedSite = allowReplacement ? TheBuildAssistant->getReplaceableConstruction( getObject(), what ) : nullptr;
+
 	// sanity
 	DEBUG_ASSERTCRASH( getObject()->getControllingPlayer() == owningPlayer,
 										 ("Dozer::Construct - The controlling player of the Dozer is not the owning player passed in") );
@@ -1939,14 +1942,14 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 		Bool dozerIsAI = owningPlayer->getPlayerType() == PLAYER_COMPUTER;
 		if( dozerIsAI )
 		{
-			if (RetailFileLayers::enabled() && TheBuildAssistant->canMakeUnit(getObject(), what) != CANMAKE_OK)
+			if (RetailFileLayers::enabled() && TheBuildAssistant->canMakeUnit(getObject(), what, allowReplacement) != CANMAKE_OK)
 				return nullptr;
 		}
 		else
 		{
 
 			// make sure the player is capable of building this
-			if( TheBuildAssistant->canMakeUnit( getObject(), what ) != CANMAKE_OK)
+			if( TheBuildAssistant->canMakeUnit( getObject(), what, allowReplacement ) != CANMAKE_OK)
 				return nullptr;
 
 			// validate the the position to build at is valid
@@ -1956,11 +1959,18 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 																										 BuildAssistant::NO_OBJECT_OVERLAP |
 																										 BuildAssistant::SHROUD_REVEALED |
 																										 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS : 0 ),
-																										 getObject(), nullptr ) != LBC_OK )
+											 getObject(), nullptr, replacedSite ) != LBC_OK )
 				return nullptr;
 
 		}
 
+	}
+
+	if( replacedSite )
+	{
+		cancelTask( DOZER_TASK_BUILD );
+		owningPlayer->getMoney()->deposit( replacedSite->getConstructionCostPaid(), TRUE, FALSE );
+		TheGameLogic->destroyObject( replacedSite );
 	}
 
 	//

@@ -67,6 +67,7 @@ public:	 // AISkirmish specific methods.
 	static Bool controlsHumanSkirmishSides();
 	static Bool rollRetailSpecialPowerActivation(const Player& player);
 	static Bool hasRetailCombatChain(const ThingTemplate& attacker);
+	static void noteRetailUnitOwnershipChange(const Object& object, Player* previousOwner, Player* newOwner);
 	const std::vector<ObjectID>& getRetailUnitRegistry() const { return m_retailUnitRegistry; }
 	const std::vector<RetailBattleSiteRecord>& getRetailBattleSites() const { return m_retailBattleSites; }
 	const Team::HealRequest* getRetailAreaHeal() const { return m_retailAreaHealHeld ? &m_retailAreaHeal : nullptr; }
@@ -168,8 +169,11 @@ protected:
 		Bool retiring = FALSE;
 		Real selectedThreat = 0.0f;
 		Int requestMinimum = 0;
+		std::vector<ObjectID> reservedMembers;
 	};
 	std::vector<RetailTacticalTarget> m_retailTargets;
+	Bool isRetailRecruitReserved(ObjectID unit, ObjectID allowedTarget = INVALID_ID) const;
+	Bool isRetailTacticRecruit(const Object& object) const;
 	struct RetailThreatScan
 	{
 		Coord3D point{};

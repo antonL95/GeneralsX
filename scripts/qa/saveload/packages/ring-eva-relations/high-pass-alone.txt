@@ -1,0 +1,12 @@
+250 ringchain-gollum Player_2 RingEvaGollum 0
+270 ringchain-kill-gollum Player_2 RingEvaGollum 0
+285 ringchain-state Player_2 - 0
+295 ringchain-carrier Player_2 RingEvaCarrier 0
+310 ringchain-pickup Player_2 RingEvaCarrier 0
+460 ringchain-state Player_2 - 0
+460 ringchain-eva Player_1 RingPickedUpEnemy 0
+465 ringchain-deliver Player_2 - 0
+1100 ringchain-state Player_2 - 0
+1100 ringchain-eva Player_1 AlliedPlayerGainsRing 0
+1100 ringchain-eva Player_1 EnemyPlayerGainsRing 0
+1100 ringchain-eva Player_1 LocalPlayerGainsRing 0

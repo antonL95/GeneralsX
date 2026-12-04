@@ -557,6 +557,7 @@ HRESULT WaterRenderObjClass::initBumpMap(LPDIRECT3DTEXTURE8 *pTex, TextureClass 
 		}
 
 		pTex[0]->UnlockRect(level);
+		DX8Wrapper::Texture_Written(pTex[0], level);
 		surf->Unlock();
 		REF_PTR_RELEASE (surf);
 	}
@@ -640,6 +641,7 @@ HRESULT WaterRenderObjClass::initBumpMap(LPDIRECT3DTEXTURE8 *pTex, TextureClass 
     }
 
     m_pBumpTexture[i]->UnlockRect(0);
+    DX8Wrapper::Texture_Written(m_pBumpTexture[i], 0);
     surf->Unlock();
 #endif
 
@@ -950,6 +952,8 @@ void WaterRenderObjClass::ReAcquireResources()
 	}
 
 	// GeneralsX @bugfix fbraz3 09/10/2026 Invalidate reflection reuse cache on device reset / resource reacquire
+	if (m_pReflectionTexture)
+		DX8Wrapper::Texture_Named(m_pReflectionTexture->Peek_D3D_Base_Texture(), "water-reflection");
 	m_reflectionReused = FALSE;
 	m_reflectionTextureValid = FALSE;
 	memset(&m_reflectionCameraTransform, 0, sizeof(Matrix3D));

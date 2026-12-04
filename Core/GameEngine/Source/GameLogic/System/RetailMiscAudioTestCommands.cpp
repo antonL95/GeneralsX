@@ -21,6 +21,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/RetailMatchScreens.h"
+#include "GameClient/WindowLayout.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameNetwork/ConnectionManager.h"
@@ -139,6 +140,35 @@ void constructWithoutMoney(const RetailTestCommands::Context& ctx)
 	construct(ctx, GameMessage::MSG_DOZER_CONSTRUCT);
 }
 
+void traceBuildReplacement(const RetailTestCommands::Context& ctx, Bool setBudget)
+{
+	const Object* builder = ctx.requireObject(true);
+	const ThingTemplate* type = TheThingFactory->findTemplate(ctx.argument, FALSE);
+	if (!builder || !type)
+		return;
+	Player* owner = builder->getControllingPlayer();
+	Money* money = owner->getMoney();
+	if (setBudget)
+	{
+		money->withdraw(money->countMoney(), FALSE);
+		money->deposit(type->calcCostToBuild(owner), FALSE, FALSE);
+		return;
+	}
+	Int oldSites = 0;
+	Int newSites = 0;
+	for (const Object* site = TheGameLogic->getFirstObject(); site; site = site->getNextObject())
+	{
+		if (site->isEffectivelyDead() || site->getTemplate() != type || site->getProducerID() != builder->getID())
+			continue;
+		if (site->getPosition()->x == ctx.position.x && site->getPosition()->y == ctx.position.y)
+			++newSites;
+		else
+			++oldSites;
+	}
+	std::fprintf(stderr, "BUILD REPLACE frame=%u money=%u old=%d new=%d\n",
+		ctx.frame, money->countMoney(), oldSites, newSites);
+}
+
 void clickDisabledButton(const RetailTestCommands::Context& ctx)
 {
 	if (!TheWindowManager)
@@ -150,6 +180,39 @@ void clickDisabledButton(const RetailTestCommands::Context& ctx)
 	const GameWindow* hit = child ? parent->winPointInChild(12, 12, FALSE, TRUE) : nullptr;
 	std::fprintf(stderr, "AUDIO MISC frame=%u disabled-click hit-parent=%d\n", ctx.frame, hit == parent);
 	TheWindowManager->winDestroy(parent);
+}
+
+void testShellMusic(const RetailTestCommands::Context& ctx)
+{
+	if (!TheAudio || !TheWindowManager)
+		return;
+	WindowLayout* layout = newInstance(WindowLayout);
+	const Bool shown = createRetailReturnMenu(*layout);
+	std::fprintf(stderr, "AUDIO MISC frame=%u shell shown=%d\n", ctx.frame, shown);
+	if (!shown)
+	{
+		deleteInstance(layout);
+		return;
+	}
+	auto& misc = *TheAudio->friend_getMiscAudio();
+	const AudioEventRTS low = misc.m_lowLODShellMusic;
+	const AudioEventRTS high = misc.m_highLODShellMusic;
+	misc.m_lowLODShellMusic.setEventName("ShellLowLOD01");
+	misc.m_highLODShellMusic.setEventName("ShellLowLODNew2");
+	const Bool shellMapOn = std::exchange(TheWritableGlobalData->m_shellMapOn, std::string_view(ctx.argument) == "high");
+	layout->runInit();
+	layout->runUpdate();
+	GameWindow* window = layout->getFirstWindow();
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_DOWN, KEY_STATE_UP);
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ENTER, KEY_STATE_UP);
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ESC, KEY_STATE_DOWN);
+	layout->runUpdate();
+	layout->runUpdate();
+	layout->destroyWindows();
+	deleteInstance(layout);
+	TheWritableGlobalData->m_shellMapOn = shellMapOn;
+	misc.m_lowLODShellMusic = low;
+	misc.m_highLODShellMusic = high;
 }
 
 void handleMiscAudio(const RetailTestCommands::Context& ctx)
@@ -176,6 +239,8 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		targetWithSpecialPower(ctx);
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
+	else if (cmd == "build-budget" || cmd == "build-state")
+		traceBuildReplacement(ctx, cmd == "build-budget");
 	else if (cmd == "score")
 	{
 		RetailMatchResults results = collectRetailMatchResults(FALSE);
@@ -191,6 +256,8 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 	}
 	else if (cmd == "chat")
 		ConnectionManager::playIncomingChatNotification();
+	else if (cmd == "shell")
+		testShellMusic(ctx);
 	else if (cmd == "transition-start" && TheTransitionHandler)
 		TheTransitionHandler->setGroup(ctx.argument, TRUE);
 	else if (cmd == "transition-stop" && TheTransitionHandler)

@@ -44,6 +44,7 @@
 #include <d3d8.h>
 #include <d3dx8core.h>
 #include "dx8wrapper.h"
+#include <typeinfo>
 #include "WWLib/TARGA.h"
 #include <WWLib/nstrdup.h>
 #include "w3d_file.h"
@@ -271,6 +272,12 @@ IDirect3DBaseTexture8 * TextureBaseClass::Peek_D3D_Base_Texture() const
 //! Set the d3d texture pointer.  Handles ref counts properly.
 /*!
 */
+void TextureBaseClass::Poke_Texture(IDirect3DBaseTexture8* tex)
+{
+	D3DTexture = tex;
+	DX8Wrapper::Texture_Named(D3DTexture, Name);
+}
+
 void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 {
 	// (gth) Generals does stuff directly with the D3DTexture pointer so lets
@@ -283,6 +290,7 @@ void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 	D3DTexture = tex;
 	if (D3DTexture != nullptr) {
 		D3DTexture->AddRef();
+		DX8Wrapper::Texture_Named(D3DTexture, Name);
 	}
 }
 
@@ -973,6 +981,11 @@ void TextureClass::Apply(unsigned int stage)
 	DX8_RECORD_TEXTURE(this);
 
 	// Set texture itself
+	if (DX8Wrapper::Is_Draw_List_Enabled())
+		DX8Wrapper::Draw_List_Name_Texture(Peek_D3D_Base_Texture(), static_cast<const char *>(Get_Texture_Name()));
+	if (DX8Wrapper::Has_Texture_Observer())
+		DX8Wrapper::Texture_Named(Peek_D3D_Base_Texture(), Get_Texture_Name().Is_Empty() ? typeid(*this).name() : static_cast<const char *>(Get_Texture_Name()));
+
 	if (WW3D::Is_Texturing_Enabled())
 	{
 		DX8Wrapper::Set_DX8_Texture(stage, Peek_D3D_Base_Texture());

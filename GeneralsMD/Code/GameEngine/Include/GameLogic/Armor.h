@@ -57,6 +57,7 @@ public:
 	*/
 	Real adjustDamage(DamageType t, Real damage, Bool flanked = FALSE) const;
 	Real applyFlankPenalty(Real multiplier, Bool flanked) const;
+	Real getDamageCoefficient(DamageType t) const { return m_damageCoefficient[t]; }
 
 	static void parseArmorCoefficients( INI* ini, void *instance, void* /* store */, const void* userData );
 
@@ -127,11 +128,13 @@ public:
 		return Armor(tmpl);	// my, that was easy
 	}
 
+	typedef std::hash_map< NameKeyType, ArmorTemplate, rts::hash<NameKeyType>, rts::equal_to<NameKeyType> > ArmorTemplateMap;
+	const ArmorTemplateMap& getArmorTemplates() const { return m_armorTemplates; }
+
 	static void parseArmorDefinition(INI* ini);
 
 private:
 
-	typedef std::hash_map< NameKeyType, ArmorTemplate, rts::hash<NameKeyType>, rts::equal_to<NameKeyType>/**/> ArmorTemplateMap;
 	ArmorTemplateMap m_armorTemplates;
 
 };

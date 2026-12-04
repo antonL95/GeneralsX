@@ -6,7 +6,7 @@
 
 #include "GameLogic/LuaScriptEngine.h"
 
-#include "Common/File.h"
+#include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameState.h"
 #include "Common/ThingTemplate.h"

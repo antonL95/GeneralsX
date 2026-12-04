@@ -202,6 +202,7 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 
 	}
 	DX8_ErrorCode(surface_level->UnlockRect());
+	DX8Wrapper::Surface_Written(surface_level);
 	surface_level->Release();
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, (UINT)0, D3DX_FILTER_BOX));
 	if (WW3D::Get_Texture_Reduction()) {
@@ -1165,7 +1166,6 @@ void W3DTreeBuffer::updateVertexBuffer()
 					!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
 				continue;
 			}
-			m_anyPushChanged = true;
 			if (!m_trees[curTree].visible) continue;
 			Real scale = m_trees[curTree].scale;
 			Vector3 loc = m_trees[curTree].location;
@@ -1964,6 +1964,9 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
 		return nullptr;
 	};
 	const bool drawn = m_vegetationPass->drawVegetation(device, m_retailVertices[batch], m_retailIndices[batch], setBinding, getTexture);
+	if (drawn)
+		DX8Wrapper::User_Pointer_Drawn("effect-vegetation", {User_Pointer_Span(m_retailVertices[batch])},
+			{User_Pointer_Span(m_retailIndices[batch])});
 	if (!m_tracedVegetation && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS")) {
 		m_tracedVegetation = true;
 		std::fprintf(stderr, "[RetailFX] %s Vegetation Default (%d atlas vertices)\n",
@@ -1986,12 +1989,14 @@ void W3DTreeBuffer::update(Real timeScale)
 		if(m_trees[curTree].m_toppleState == TOPPLE_FALLING ||
 			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
 			updateTopplingTree(m_trees+curTree, timeScale);
+			m_anyPushChanged = true;
 		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
 			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
 					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
 				sinkTree(m_trees[curTree], *moduleData, timeScale);
 			}
 		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
+			m_anyPushChanged = true;
 			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
 			if (m_trees[curTree].pushAside>=1.0f) {
 				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;

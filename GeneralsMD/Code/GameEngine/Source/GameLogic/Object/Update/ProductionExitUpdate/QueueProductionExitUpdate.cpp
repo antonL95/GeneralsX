@@ -225,6 +225,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 		}
 		if (RetailFileLayers::enabled() && md->m_noExitPath && !m_rallyPointExists)
 		{
+			newObj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY));
 			if (ai)
 				ai->aiIdle(CMD_FROM_AI);
 		}
@@ -334,7 +335,7 @@ void QueueProductionExitUpdate::spawnNextHordeMember()
 		finishHordeExit();
 		return;
 	}
-	Object* member = TheThingFactory->newObject(type, anchor->getTeam());
+	Object* member = TheThingFactory->newProducedObject(type, anchor->getTeam());
 	member->setProducer(getObject());
 	horde->addProducedMember(member);
 	if (member->getContainedBy() != anchor)

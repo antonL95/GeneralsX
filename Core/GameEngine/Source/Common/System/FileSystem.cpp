@@ -73,7 +73,8 @@ namespace
 			filename[0] == '\\' || strchr(filename, ':'))
 			return {};
 
-		return {TheGlobalData->m_modDir, RetailFileLayers::languageDirectory()};
+		const bool modVisible = RetailFileLayers::isVisible(RetailFileLayers::Layer::ModLoose, RetailFileLayers::modMounted());
+		return {modVisible ? TheGlobalData->m_modDir : AsciiString::TheEmptyString, RetailFileLayers::languageDirectory()};
 	}
 
 	void insertVirtualFilename(FilenameList& filenames, const char* path)
@@ -208,6 +209,19 @@ void		FileSystem::reset()
 	USE_PERF_TIMER(FileSystem)
 	TheLocalFileSystem->reset();
 	TheArchiveFileSystem->reset();
+}
+
+void FileSystem::mountRetailMod()
+{
+	if (!RetailFileLayers::enabled() || RetailFileLayers::modMounted())
+		return;
+	RetailFileLayers::mountMod();
+	if (TheArchiveFileSystem)
+		TheArchiveFileSystem->loadModArchives();
+#if ENABLE_FILESYSTEM_EXISTENCE_CACHE
+	FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+	m_fileExist.clear();
+#endif
 }
 
 DrawFileCheck::Scope::Scope(Bool checked) : m_previous(drawFilesChecked)

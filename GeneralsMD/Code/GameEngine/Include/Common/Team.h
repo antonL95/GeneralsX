@@ -229,6 +229,9 @@ public:
 
 private:
 	std::vector<HealRequest> m_healRequests;
+	enum class ProductionState : UnsignedByte { Unused, Open, Closed };
+	ProductionState m_productionState = ProductionState::Unused;
+	Bool isProductionReady() const;
 
 	Bool					m_enteredOrExited;  ///< True if a team member entered or exited a trigger area this frame.
 	Bool					m_active;						///< True if a team is complete.  False while members are being added.
@@ -365,6 +368,14 @@ public:
 	*/
 	Bool isCreated() {return m_created;}
 
+	void beginProduction() { m_productionState = ProductionState::Open; }
+	void endProduction()
+	{
+		if (m_productionState == ProductionState::Open)
+			m_productionState = ProductionState::Closed;
+	}
+	Bool isProductionOpen() const { return m_productionState == ProductionState::Open; }
+
 	/**
 		Note that a team member entered or exited a trigger area.
 	*/
@@ -391,7 +402,7 @@ public:
 	Bool someInsideSomeOutside(PolygonTrigger *pTrigger, UnsignedInt whichToConsider) const;///< One or more in, one or more out.
 	Bool noneInside(PolygonTrigger *pTrigger, UnsignedInt whichToConsider) const;					///< No members are in the area.
 
-	Object * tryToRecruit(const ThingTemplate *, const Coord3D *teamHome, Real maxDist); ///< Try to recruit the closest unit of this thing type.  Return true if successful.
+	Object * tryToRecruit(const ThingTemplate *, const Coord3D *teamHome, Real maxDist, Bool allowLeavingFactory);
 
 	/**
 		return our relationship with the other team.

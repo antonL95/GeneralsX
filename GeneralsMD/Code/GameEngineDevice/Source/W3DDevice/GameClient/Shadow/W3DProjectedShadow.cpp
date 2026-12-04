@@ -277,6 +277,8 @@ Bool W3DProjectedShadowManager::ReAcquireResources()
 			//try again without.
 			m_dynamicRenderTarget=DX8Wrapper::Create_Render_Target (DEFAULT_RENDER_TARGET_WIDTH, DEFAULT_RENDER_TARGET_HEIGHT);
 	}
+	if (m_dynamicRenderTarget)
+		DX8Wrapper::Texture_Named(m_dynamicRenderTarget->Peek_D3D_Base_Texture(), "projected-shadow");
 
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 

@@ -39,6 +39,8 @@
 #include "WW3D2/lightenvironment.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 
+#include <memory>
+
 class VideoBuffer;
 class W3DDebugDisplay;
 class DisplayString;
@@ -50,6 +52,7 @@ class RTS2DScene;
 class RTS3DInterfaceScene;
 class TextureClass;
 class RectClass;
+class W3DLayerFrame;
 
 
 //=============================================================================
@@ -167,6 +170,7 @@ public:
 	static W3DAssetManager *m_assetManager;		///< W3D asset manager
 
 	void drawFPSStats();								///< draw the fps on the screen
+	void applyTestRenderSize();
 	virtual Real getAverageFPS() override;						///< return the average FPS.
 	virtual Real getCurrentFPS() override;						///< return the current FPS.
 	virtual Int getLastFrameDrawCalls() override;				///< returns the number of draw calls issued in the previous frame
@@ -192,6 +196,7 @@ protected:
 	virtual void onFlush() override;
 
 	Byte m_initialized;												///< TRUE when system is initialized
+	std::unique_ptr<W3DLayerFrame> m_layerFrame;
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
 	Bool m_passDrawn = FALSE;

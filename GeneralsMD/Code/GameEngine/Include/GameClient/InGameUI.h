@@ -719,6 +719,9 @@ protected:
 	// ----------------------------------------------------------------------------------------------
 
 	void destroyPlacementIcons();
+	void createCastlePreview(const ThingTemplate* build, const Object* source, Real angle);
+	void updateCastlePreview(const Coord3D& world, Real angle, Bool checked, UnsignedInt options, const Object* builder);
+	void destroyCastlePreview();
 	void handleBuildPlacements();
 	void drawWallSpanPreview();
 	void updatePlannedBuildGhosts();
@@ -779,6 +782,15 @@ protected:
 	UnsignedInt m_retailAttackFrame = 0;
 	Bool m_retailAttackActive = FALSE;
 	Bool m_retailPlacementValid = FALSE;
+	struct CastlePreviewIcon
+	{
+		Drawable* drawable;
+		Real offsetX;
+		Real offsetY;
+		Real angle;
+		Bool baseSite;
+	};
+	std::vector<CastlePreviewIcon> m_castlePreview;
 	AsciiString m_terrainClaimDecal;
 	AsciiString m_placementClaimDecal;
 	struct PlacementClaimFont

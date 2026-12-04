@@ -1403,8 +1403,8 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 	{
 		const Real ux = dx / dist;
 		const Real uy = dy / dist;
-		const Bool isHorde = HordeContain::get(exitObj) != nullptr;
-		const Real extraInland = (isHorde ? 3.0f : 2.0f) * PATHFIND_CELL_SIZE_F;
+		const HordeContain* horde = HordeContain::get(exitObj);
+		const Real extraInland = (horde ? 3.0f : 2.0f) * PATHFIND_CELL_SIZE_F;
 		const Real shipClearance = 5.0f * PATHFIND_CELL_SIZE_F;
 		const Real fromShipMin = dist < shipClearance ? (shipClearance - dist) : 0.0f;
 		Real dryStopStep = fromShipMin > extraInland ? fromShipMin : extraInland;
@@ -1440,14 +1440,31 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 			}
 		}
 
-		if (isHorde)
+		if (horde)
 		{
+			Pathfinder* pathfinder = TheAI->pathfinder();
+			const auto isDryClear = [pathfinder](const Coord3D& position)
+			{
+				const PathfindCell* cell = pathfinder->getCell(LAYER_GROUND, &position);
+				return cell && cell->getType() == PathfindCell::CELL_CLEAR &&
+					!TheTerrainLogic->isUnderwater(position.x, position.y);
+			};
+			std::vector<Coord2D> memberOffsets;
+			for (const Object* member : *horde->getContainedItemsList())
+			{
+				if (member && !member->isEffectivelyDead())
+				{
+					const Coord3D slot = horde->getMemberPosition(member->getID(), FALSE);
+					memberOffsets.push_back({slot.x - landPos.x, slot.y - landPos.y});
+				}
+			}
 			const Real shiftStep = 2.0f * PATHFIND_CELL_SIZE_F;
 			const Real innerRadius = 3.0f * PATHFIND_CELL_SIZE_F;
 			const Real outerRadius = 5.0f * PATHFIND_CELL_SIZE_F;
 			Coord3D bestCenter = exitDest;
 			Int bestScore = -1;
 			Real bestDistSq = 0.0f;
+			Bool foundFormation = FALSE;
 			for (Int sy = -2; sy <= 2; ++sy)
 			{
 				for (Int sx = -2; sx <= 2; ++sx)
@@ -1459,6 +1476,20 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 					if (TheTerrainLogic->isUnderwater(center.x, center.y))
 						continue;
 					if (loco && !TheAI->pathfinder()->validMovementTerrain(LAYER_GROUND, loco, &center))
+						continue;
+					const Real shiftDistSq = static_cast<Real>(sx * sx + sy * sy);
+					if ((!foundFormation || shiftDistSq < bestDistSq) && isDryClear(center) &&
+						!memberOffsets.empty() &&
+						std::all_of(memberOffsets.begin(), memberOffsets.end(), [&](const Coord2D& offset)
+						{
+							return isDryClear({center.x + offset.x, center.y + offset.y, center.z});
+						}))
+					{
+						foundFormation = TRUE;
+						bestDistSq = shiftDistSq;
+						bestCenter = center;
+					}
+					if (foundFormation)
 						continue;
 					Int score = 0;
 					for (Int ring = 0; ring < 2; ++ring)
@@ -1482,7 +1513,6 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 							}
 						}
 					}
-					const Real shiftDistSq = static_cast<Real>(sx * sx + sy * sy);
 					if (score > bestScore || (score == bestScore && shiftDistSq < bestDistSq))
 					{
 						bestScore = score;
@@ -1490,6 +1520,17 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 						bestCenter = center;
 					}
 				}
+			}
+			if (foundFormation)
+			{
+				exitObj->setPosition(&bestCenter);
+				if (ai)
+				{
+					ai->aiIdle(CMD_FROM_AI);
+					pathfinder->updateGoal(exitObj, &bestCenter, LAYER_GROUND);
+				}
+				pathfinder->addObjectToPathfindMap(exitObj);
+				return TRUE;
 			}
 			exitDest = bestCenter;
 		}

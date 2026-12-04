@@ -51,6 +51,7 @@
 #include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 
+#include <limits>
 #include <map>
 #include <queue>
 #include <set>
@@ -2265,7 +2266,8 @@ Bool Pathfinder::adjustToLandingDestination(Object *obj, Coord3D *dest)
  * Find an unoccupied spot for a unit to move to.
  * Returns false if there are no spots available within a reasonable radius.
  */
-Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet, Coord3D *dest, const Coord3D *groupDest)
+Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet, Coord3D *dest,
+	const Coord3D *groupDest, DestinationSearch search)
 {
 	if( obj->isKindOf(KINDOF_PROJECTILE) )
 	{
@@ -2323,6 +2325,8 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 	//
 	Int limit = TheGlobalData->m_maxCellsAdjustDestination;
 	Int segmentLength = 1;
+	const Bool isRetailRingSearch = search == DestinationSearch::NearestInFirstRing;
+	const Int noDistance = std::numeric_limits<Int>::max();
 	const ICoord2D directions[4] = {
 		{1, 0},
 		{0, 1},
@@ -2330,24 +2334,40 @@ Bool Pathfinder::adjustDestination(Object *obj, const LocomotorSet& locomotorSet
 		{0, -1}
 	};
 	while (limit>0) {
+		Coord3D nearestDestination = *dest;
+		Int nearestDistanceSquared = noDistance;
 		for (Int dir = 0; dir < 4; dir++) {
 			for (Int count = segmentLength; count>0; count--) {
 				i+=directions[dir].x;
 				j+=directions[dir].y;
 				limit--;
-				if (checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, dest, groupDest)) {
-					return true;
+				const Int dx = i - cell.x;
+				const Int dy = j - cell.y;
+				const Int distanceSquared = isRetailRingSearch ? dx * dx + dy * dy : 0;
+				Coord3D candidate = *dest;
+				if (distanceSquared < nearestDistanceSquared &&
+					checkForAdjust(obj, locomotorSet, isHuman, i, j, layer, iRadius, center, &candidate, groupDest)) {
+					if (!isRetailRingSearch) {
+						*dest = candidate;
+						return true;
+					}
+					nearestDestination = candidate;
+					nearestDistanceSquared = distanceSquared;
 				}
 			}
 			if (dir & 1) {
 				segmentLength++;
 			}
 		}
+		if (nearestDistanceSquared != noDistance) {
+			*dest = nearestDestination;
+			return true;
+		}
 	}
 
 	if (groupDest) {
 		// Didn't work, so just do simple adjust.
-		return(adjustDestination(obj, locomotorSet, dest, nullptr));
+		return adjustDestination(obj, locomotorSet, dest, nullptr, search);
 	}
 	return false;
 }

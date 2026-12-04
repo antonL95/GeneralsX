@@ -31,6 +31,7 @@
 // SYSTEM INCLUDES
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <SDL3/SDL_metal.h>
 #include <cstdlib>
 #include <cctype>
 #include <cstring>
@@ -78,6 +79,8 @@ HWND ApplicationHWnd = nullptr;  ///< our application window handle
 // GeneralsX @feature felipebraz 16/02/2026
 // SDL3 window created in main() before GameMain(), stored globally for engine access
 SDL_Window* TheSDL3Window = nullptr;
+SDL_Window* TheSDL3DeviceWindow = nullptr;
+SDL_MetalView TheSDL3MetalView = nullptr;
 
 // GAME TEXT FILE PATHS
 // TheSuperHackers @build felipebraz 13/02/2026
@@ -290,6 +293,8 @@ int main(int argc, char* argv[])
 		// This prevents LLVM SIGSEGV crash during Vulkan driver enumeration
 		// Must be done here, not in SDL3GameEngine::init() which is too late
 		fprintf(stderr, "INFO: Initializing SDL3 video subsystem...\n");
+		if (const char *hiddenAudit = std::getenv("GENERALSX_TEXTURE_AUDIT_HIDDEN"); hiddenAudit && std::strcmp(hiddenAudit, "1") == 0)
+			SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1");
 		if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
 			fprintf(stderr, "FATAL: Failed to initialize SDL3: %s\n", SDL_GetError());
 			return 1;
@@ -314,6 +319,14 @@ int main(int argc, char* argv[])
 		// Create SDL3 window with Vulkan support
 		fprintf(stderr, "INFO: Creating SDL3 Vulkan window...\n");
 		Uint32 windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
+#ifdef __APPLE__
+		const bool layerWindow = TheGlobalData != nullptr && TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL;
+		if (layerWindow)
+			windowFlags = SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+#else
+		const bool layerWindow = false;
+#endif
+		const bool vulkanLayer = TheGlobalData != nullptr && TheGlobalData->m_renderBackend == RENDER_BACKEND_VULKAN;
 #ifdef __APPLE__
 		// GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
 		// DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
@@ -355,6 +368,29 @@ int main(int argc, char* argv[])
 			}
 		}
 
+		TheSDL3DeviceWindow = TheSDL3Window;
+		if (layerWindow) {
+			TheSDL3MetalView = SDL_Metal_CreateView(TheSDL3Window);
+			TheSDL3DeviceWindow = SDL_CreateWindow(title, 1024, 768,
+				SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+			if (!TheSDL3MetalView || !TheSDL3DeviceWindow) {
+				fprintf(stderr, "FATAL: Failed to create the Metal view or the hidden device window: %s\n", SDL_GetError());
+				SDL_Quit();
+				return 1;
+			}
+			fprintf(stderr, "INFO: Metal view on the visible window, old device on a hidden window\n");
+		}
+		else if (vulkanLayer) {
+			TheSDL3DeviceWindow = SDL_CreateWindow(title, 1024, 768,
+				SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE);
+			if (!TheSDL3DeviceWindow) {
+				fprintf(stderr, "FATAL: Failed to create the hidden device window: %s\n", SDL_GetError());
+				SDL_Quit();
+				return 1;
+			}
+			fprintf(stderr, "INFO: Vulkan layer on the visible window, old device on a hidden window\n");
+		}
+
 		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
 		ApplicationHWnd = (HWND)TheSDL3Window;
 		fprintf(stderr, "INFO: SDL3 window created successfully\n");
@@ -374,6 +410,13 @@ int main(int argc, char* argv[])
 	}
 
 	// Cleanup SDL3 resources
+	if (TheSDL3MetalView) {
+		SDL_Metal_DestroyView(TheSDL3MetalView);
+		TheSDL3MetalView = nullptr;
+	}
+	if (TheSDL3DeviceWindow && TheSDL3DeviceWindow != TheSDL3Window)
+		SDL_DestroyWindow(TheSDL3DeviceWindow);
+	TheSDL3DeviceWindow = nullptr;
 	if (TheSDL3Window) {
 		SDL_DestroyWindow(TheSDL3Window);
 		TheSDL3Window = nullptr;

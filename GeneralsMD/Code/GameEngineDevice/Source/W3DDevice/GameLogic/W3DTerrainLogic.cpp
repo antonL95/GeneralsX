@@ -37,6 +37,7 @@
 #include "Common/GlobalData.h"
 #include "Common/Xfer.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/TerrainVisual.h"
 
 #include "GameClient/MapUtil.h"
 #include "GameLogic/AI.h"
@@ -95,8 +96,35 @@ void W3DTerrainLogic::reset()
 void W3DTerrainLogic::newMap( Bool saveGame )
 {
 
-	TheTerrainRenderObject->loadRoadsAndBridges( this, saveGame );
+	if (TheTerrainRenderObject->prepareRoadsAndBridges())
+		addMapBridges();
 	TerrainLogic::newMap( saveGame );
+}
+
+void W3DTerrainLogic::addMapBridges()
+{
+	constexpr Real BRIDGE_FLOAT_AMT = 0.25f;
+	for (MapObject *pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
+		if (!pMapObj->getFlag(FLAG_BRIDGE_POINT1))
+			continue;
+		MapObject *pMapObj2 = pMapObj->getNext();
+		if (!pMapObj2 || !pMapObj2->getFlag(FLAG_BRIDGE_POINT2)) {
+			DEBUG_LOG(("Missing second bridge point.  Ignoring first."));
+		}
+		if (pMapObj2 == nullptr)
+			break;
+		if (!pMapObj2->getFlag(FLAG_BRIDGE_POINT2))
+			continue;
+		Vector3 from(pMapObj->getLocation()->x, pMapObj->getLocation()->y, 0);
+		from.Z = m_heightField.getHeightMapHeight(from.X, from.Y, nullptr) + BRIDGE_FLOAT_AMT;
+		Vector3 to(pMapObj2->getLocation()->x, pMapObj2->getLocation()->y, 0);
+		to.Z = m_heightField.getHeightMapHeight(to.X, to.Y, nullptr) + BRIDGE_FLOAT_AMT;
+		BridgeInfo info;
+		if (TheTerrainRenderObject->addBridge(from, to, pMapObj->getName(), &info))
+			addBridgeToLogic(&info, pMapObj->getProperties(), pMapObj->getName());
+		pMapObj = pMapObj2;
+	}
+	updateBridgeDamageStates();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -128,7 +156,7 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 
 	// allocate new height map data to read from file
 	// this will be a dummy object only containing logical map data
-	terrainHeightMap = NEW WorldHeightMap(pStrm, true);
+	terrainHeightMap = NEW WorldHeightMap(pStrm, true, false, !query);
 
 	if (terrainHeightMap)
 	{
@@ -169,8 +197,6 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 		}
 		m_mapMinZ = terrainHeightMap->toWorldHeight(minHt);
 		m_mapMaxZ = terrainHeightMap->toWorldHeight(maxHt);
-		//release temporary object used for loading height values
-		REF_PTR_RELEASE(terrainHeightMap);
 	}
 	else
 		return FALSE;	//could not create heightmap object.  File not found?
@@ -178,7 +204,14 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 	// Note - It is very important that this get called AFTER the map is read in.  jba.
 	// enhancing functionality
 	if( TerrainLogic::loadMap( filename, query ) == false )
+	{
+		REF_PTR_RELEASE(terrainHeightMap);
 		return FALSE;
+	}
+
+	if (!query)
+		assignHeightField(*terrainHeightMap);
+	REF_PTR_RELEASE(terrainHeightMap);
 
 	// Map file now contains lighting & time of day info.
 	if( TheWritableGlobalData->setTimeOfDay( TheGlobalData->m_timeOfDay ) )
@@ -248,7 +281,7 @@ void W3DTerrainLogic::getExtentIncludingBorder( Region3D *extent ) const
 	extent->lo.x = 0.0f;
 	extent->lo.y = 0.0f;
 
-	Real border = TheTerrainRenderObject->getMap()->getBorderSizeInline() * MAP_XY_FACTOR;
+	Real border = m_heightField.getBorderSize() * MAP_XY_FACTOR;
 	extent->lo.x -= border;
 	extent->lo.y -= border;
 	extent->hi.x = (m_mapDX * MAP_XY_FACTOR)-border;
@@ -258,14 +291,7 @@ void W3DTerrainLogic::getExtentIncludingBorder( Region3D *extent ) const
 //-------------------------------------------------------------------------------------------------
 Bool W3DTerrainLogic::isClearLineOfSight(const Coord3D& pos, const Coord3D& posOther) const
 {
-	if (TheTerrainRenderObject)
-	{
-		return TheTerrainRenderObject->isClearLineOfSight(pos, posOther);
-	}
-	else
-	{
-		return false;
-	}
+	return m_heightField.isClearLineOfSight(pos, posOther);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -273,26 +299,7 @@ Bool W3DTerrainLogic::isClearLineOfSight(const Coord3D& pos, const Coord3D& posO
 //-------------------------------------------------------------------------------------------------
 Real W3DTerrainLogic::getGroundHeight( Real x, Real y, Coord3D* normal ) const
 {
-#define USE_THE_TERRAIN_OBJECT
-#ifdef USE_THE_TERRAIN_OBJECT
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// W3DTerrainLogic shouldn't depend on TheTerrainRenderObject!
-	if (TheTerrainRenderObject)
-	{
-		return TheTerrainRenderObject->getHeightMapHeight(x,y,normal);
-	}
-	else
-	{
-		if (normal)
-		{
-			//return a default normal pointing up
-			normal->x=0.0f;
-			normal->y=0.0f;
-			normal->z=1.0f;
-		}
-		return 0;
-	}
-#endif
+	return m_heightField.getHeightMapHeight(x, y, normal);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -300,8 +307,6 @@ Real W3DTerrainLogic::getGroundHeight( Real x, Real y, Coord3D* normal ) const
 //-------------------------------------------------------------------------------------------------
 Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, Coord3D* normal, Bool clip ) const
 {
-#ifdef USE_THE_TERRAIN_OBJECT
-
 	const Real height = getGroundHeight(x, y, normal);
 
 	if (layer != LAYER_GROUND)
@@ -343,8 +348,6 @@ Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, C
 	}
 
 	return height;
-
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -352,9 +355,7 @@ Real W3DTerrainLogic::getLayerHeight( Real x, Real y, PathfindLayerEnum layer, C
 //-------------------------------------------------------------------------------------------------
 Bool W3DTerrainLogic::isCliffCell( Real x, Real y) const
 {
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// W3DTerrainLogic shouldn't depend on TheTerrainRenderObject!
-	return TheTerrainRenderObject->isCliffCell(x,y);
+	return m_heightField.isCliffCell(x, y);
 
 }
 
@@ -395,5 +396,34 @@ void W3DTerrainLogic::loadPostProcess()
 
 	// extend base class
 	TerrainLogic::loadPostProcess();
+	if (!m_heightField.takeLoadedFromSave())
+		copyHeightFieldFromVisual();
 
+}
+
+void W3DTerrainLogic::copyHeightFieldFromVisual()
+{
+	WorldHeightMap *map = TheTerrainVisual ? TheTerrainVisual->getLogicHeightMap() : nullptr;
+	if (map == nullptr)
+		return;
+	if (m_heightField.isLoaded() && m_heightField.getXExtent() == map->getXExtent() &&
+		m_heightField.getYExtent() == map->getYExtent())
+	{
+		m_heightField.setSamples(map->getDataPtr(), map->getDataSize());
+		return;
+	}
+	assignHeightField(*map);
+}
+
+void W3DTerrainLogic::assignHeightField(const WorldHeightMap &map)
+{
+	const Int width = map.getXExtent();
+	const Int height = map.getYExtent();
+	std::vector<UnsignedByte> cliffs(static_cast<std::size_t>(width) * height);
+	if (map.hasCliffStates())
+		for (Int y = 0; y < height; ++y)
+			for (Int x = 0; x < width; ++x)
+				cliffs[static_cast<std::size_t>(y) * width + x] = map.getCliffState(x, y) ? 1 : 0;
+	m_heightField.assign(width, height, map.getBorderSizeInline(), map.getHeightScale(), map.getHeightSampleBytes(),
+		map.getDataPtr(), map.getDataSize(), std::move(cliffs));
 }

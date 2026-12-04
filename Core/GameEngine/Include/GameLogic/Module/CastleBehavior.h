@@ -100,6 +100,15 @@ public:
 	void applyKeepUpgrades(Object& member) const;
 	Bool isOwnedMemberTemplate(const ThingTemplate& type) const;
 
+	struct PreviewPiece
+	{
+		const ThingTemplate* type;
+		Real offsetX;
+		Real offsetY;
+		Real angle;
+	};
+	static std::vector<PreviewPiece> previewPieces(const ThingTemplate& castle, const Player& player);
+
 private:
 	void unpack(Bool charge = FALSE);
 	void checkKeep();

@@ -30,19 +30,24 @@ function(fetch_retail_dxvk output)
   string(SUBSTRING "${source_id}" 0 16 source_id)
 
   set(dxvk_source_dir "${FETCHCONTENT_BASE_DIR}/dxvk-retail-${source_id}-src")
-  if(EXISTS "${dxvk_source_dir}/.git")
+  set(fetch_command "${CMAKE_COMMAND}"
+    "-Dsource=${dxvk_source_dir}"
+    "-Drepository=${SAGE_DXVK_GIT_REPOSITORY}"
+    "-Drevision=${DXVK_RETAIL_REVISION}"
+    "-Dpatch=${patch}"
+    -P "${fetch}")
+  if(EXISTS "${dxvk_source_dir}/.git" AND NOT FETCHCONTENT_SOURCE_DIR_DXVK_RETAIL_SOURCE)
+    execute_process(COMMAND ${fetch_command} RESULT_VARIABLE result)
+    if(NOT result STREQUAL "0")
+      message(FATAL_ERROR "DXVK managed checkout reuse failed at ${dxvk_source_dir}.")
+    endif()
     set("${output}" "${dxvk_source_dir}" PARENT_SCOPE)
     return()
   endif()
 
   FetchContent_Declare(dxvk_retail_source
     SOURCE_DIR "${dxvk_source_dir}"
-    DOWNLOAD_COMMAND "${CMAKE_COMMAND}"
-      "-Dsource=<SOURCE_DIR>"
-      "-Drepository=${SAGE_DXVK_GIT_REPOSITORY}"
-      "-Drevision=${DXVK_RETAIL_REVISION}"
-      "-Dpatch=${patch}"
-      -P "${fetch}"
+    DOWNLOAD_COMMAND ${fetch_command}
     UPDATE_COMMAND ""
     PATCH_COMMAND ""
   )

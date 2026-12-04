@@ -37,6 +37,8 @@
 #include "Common/STLTypedefs.h"
 #include "GameClient/TerrainRoads.h"
 #include "GameLogic/RetailTerrainFire.h"
+#include "GameLogic/TerrainHeightField.h"
+#include "GameLogic/TerrainWaterGrid.h"
 
 typedef std::vector<ICoord2D> VecICoord2D;
 
@@ -253,6 +255,11 @@ public:
 
 	virtual Bool isUnderwater( Real x, Real y, Real *waterZ = nullptr, Real *terrainZ = nullptr );			///< is point under water
 	virtual Bool isCliffCell( Real x, Real y) const;			///< is point cliff cell
+	const TerrainHeightField& heightField() const { return m_heightField; }
+	Snapshot* heightFieldSnapshot() { return &m_heightField; }
+	void setRawMapHeight(const ICoord2D *gridPos, Int height);
+	Int getRawMapHeight(const ICoord2D *gridPos) const;
+	Real getRawMapHeightScale() const;
 	RetailTerrainFire& retailFire() { return m_retailFire; }
 	const RetailTerrainFire& retailFire() const { return m_retailFire; }
 	virtual const WaterHandle* getWaterHandle( Real x, Real y );					///< get water handle at this location
@@ -329,6 +336,7 @@ public:
   void flattenTerrain(Object *obj);  ///< Flatten the terrain under a building.
   void createCraterInTerrain(Object *obj);  ///< Flatten the terrain under a building.
 
+	static Bool isMapVegetation(const ThingTemplate& thing);
 	void registerMapTree(const ThingTemplate& thing, const Coord3D& pos, Real angle = 0.0f, Real scale = 1.0f);
 	Bool takeLargestExploredTreeGroup(Int playerIndex, Coord3D& position);
 	static constexpr ObjectID GRABBABLE_TREE_PROXY_ID = static_cast<ObjectID>(99999996);
@@ -374,6 +382,8 @@ protected:
 	void xferImportedRiverState(Xfer* xfer);
 	void xferWaterUpdates(Xfer* xfer, Bool includeRivers);
 	RetailTerrainFire m_retailFire;
+	TerrainHeightField m_heightField;
+	TerrainWaterGrid m_waterGrid;
 	std::map<std::pair<Int, Int>, ObjectID> m_retailTaint;
 	std::map<std::pair<ObjectID, Int>, PathfindLayerEnum> m_loadedAuthoredRampLayers;
 

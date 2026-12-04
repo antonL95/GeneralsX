@@ -50,6 +50,13 @@ class WeaponBonusSet;
 enum BodyDamageType CPP_11(: Int);
 enum AIDebugOptions CPP_11(: Int);
 
+enum RenderBackendChoice CPP_11(: Int)
+{
+	RENDER_BACKEND_DEFAULT,
+	RENDER_BACKEND_METAL,
+	RENDER_BACKEND_VULKAN
+};
+
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
 constexpr const Int MAX_GLOBAL_LIGHTS = 3;
@@ -142,6 +149,7 @@ public:
 	Bool m_checkForUpdates;
 
 	Bool m_windowed;
+	RenderBackendChoice m_renderBackend;
 	Int m_xResolution;
 	Int m_yResolution;
 	Int m_maxShellScreens;  ///< this many shells layouts can be loaded at once

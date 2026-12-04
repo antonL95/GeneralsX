@@ -34,6 +34,12 @@ constexpr UnsignedInt DEFECTION_RECHECK_RETAIL_FRAMES = 10;
 constexpr UnsignedInt DEFECTION_RECHECK_FRAMES =
 	RotwkDuration::engineFrames(DEFECTION_RECHECK_RETAIL_FRAMES, LOGICFRAMES_PER_SECOND);
 
+void idleAfterTeleport(Object& object)
+{
+	if (AIUpdateInterface* ai = object.getAI())
+		ai->aiIdle(object.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ? CMD_FROM_AI : CMD_FROM_PLAYER);
+}
+
 void teleportObjectWithMembers(Object* unit, const Coord3D& dest)
 {
 	if (!unit || unit->isEffectivelyDead() || unit->isDestroyed())
@@ -42,8 +48,7 @@ void teleportObjectWithMembers(Object* unit, const Coord3D& dest)
 	const Real dx = dest.x - oldPos.x;
 	const Real dy = dest.y - oldPos.y;
 	unit->setPosition(&dest);
-	if (AIUpdateInterface* ai = unit->getAI())
-		ai->aiIdle(CMD_FROM_AI);
+	idleAfterTeleport(*unit);
 	if (unit->isKindOf(KINDOF_HORDE) && unit->getContain())
 	{
 		const ContainedItemsList* items = unit->getContain()->getContainedItemsList();
@@ -61,8 +66,7 @@ void teleportObjectWithMembers(Object* unit, const Coord3D& dest)
 				memberPos.y += dy;
 				memberPos.z = TheTerrainLogic->getGroundHeight(memberPos.x, memberPos.y);
 				member->setPosition(&memberPos);
-				if (AIUpdateInterface* memberAI = member->getAI())
-					memberAI->aiIdle(CMD_FROM_AI);
+				idleAfterTeleport(*member);
 			}
 		}
 	}

@@ -45,7 +45,9 @@
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 
+#include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/AIStateMachine.h"
 #include "GameLogic/SidesList.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -911,6 +913,7 @@ void TeamPrototype::setControllingPlayer(Player *newController)
 		return;
 	}
 
+	Player* previousOwner = m_owningPlayer;
 	if (m_owningPlayer)
 		m_owningPlayer->removeTeamFromList(this);
 
@@ -918,6 +921,12 @@ void TeamPrototype::setControllingPlayer(Player *newController)
 
 	// impossible to get here with a nullptr pointer.
 	m_owningPlayer->addTeamToList(this);
+	if (previousOwner != newController && (!TheGameState || !TheGameState->isInLoadGame()))
+	{
+		for (auto team = iterate_TeamInstanceList(); !team.done(); team.advance())
+			for (auto member = team.cur()->iterate_TeamMemberList(); !member.done(); member.advance())
+				AISkirmishPlayer::noteRetailUnitOwnershipChange(*member.cur(), previousOwner, newController);
+	}
 }
 
 // ------------------------------------------------------------------------
@@ -1871,8 +1880,36 @@ Bool Team::hasAnyObjects() const
 	return false;
 }
 
-// ------------------------------------------------------------------------
-/** Clears m_enteredExited, checks & clears m_created. */
+static Bool isPendingHordeMemberReady(const Object* member)
+{
+	const AIUpdateInterface* ai = member->getAI();
+	if (!ai)
+		return FALSE;
+	const StateID state = ai->getCurrentStateID();
+	return state == AI_IDLE || (state == AI_MOVE_TO && !member->getLogicModelConditions().test(MODELCONDITION_MOVING));
+}
+
+Bool Team::isProductionReady() const
+{
+	for (DLINK_ITERATOR<Object> it = iterate_TeamMemberList(); !it.done(); it.advance())
+	{
+		const Object* member = it.cur();
+		if (member->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			return FALSE;
+		const HordeContain* horde = HordeContain::get(member);
+		if (!horde)
+			continue;
+		if (!horde->getContainCount())
+			return FALSE;
+		for (const Object* rider : *horde->getContainedItemsList())
+		{
+			if (horde->isPendingMember(rider->getID()) && !isPendingHordeMemberReady(rider))
+				return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 void Team::updateState()
 {
 	m_enteredOrExited = false;
@@ -1882,6 +1919,8 @@ void Team::updateState()
 	const TeamTemplateInfo *pInfo = m_proto->getTemplateInfo();
 	if (m_created)
 	{
+		if (isProductionOpen() || (m_productionState == ProductionState::Closed && !isProductionReady()))
+			return;
 		m_created = false;
 		// Run the on create script, if any.
 		if (!pInfo->m_scriptOnCreate.isEmpty())
@@ -2410,7 +2449,7 @@ static Bool isInBuildVariations(const ThingTemplate* ttWithVariations, const Thi
 
 // ------------------------------------------------------------------------
 /* Try to recruit a unit from other teams of this player. */
-Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHome, Real maxDist)
+Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHome, Real maxDist, Bool allowLeavingFactory)
 {
 	Player *myPlayer = getControllingPlayer();
 	Object *obj=nullptr;
@@ -2424,7 +2463,8 @@ Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHo
 			if (!isInBuildVariations(tTemplate, obj->getTemplate()))
 				continue;
 		}
-		if (obj->getControllingPlayer() != myPlayer)
+		if (obj->getControllingPlayer() != myPlayer ||
+			(!allowLeavingFactory && obj->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY)))
 			continue;
 		Team *team = obj->getTeam();
 		Bool isDefaultTeam = false;
@@ -2829,7 +2869,15 @@ void Team::removeHealRequest(Int index)
 
 void Team::xferRetailBlocks( Xfer *xfer, Bool present )
 {
+	std::function<void(Xfer*)> productionState;
+	if (xfer->getXferMode() == XFER_LOAD || m_productionState != ProductionState::Unused)
+	{
+		productionState = [this](Xfer* block) {
+			block->xferUser(&m_productionState, sizeof(m_productionState));
+		};
+	}
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"team-production-state", productionState, [this] { m_productionState = ProductionState::Unused; }},
 		{"ai-heal-requests", [this](Xfer* block)
 		{
 			UnsignedInt count = static_cast<UnsignedInt>(m_healRequests.size());

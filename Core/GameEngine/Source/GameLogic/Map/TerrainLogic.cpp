@@ -1000,6 +1000,7 @@ void TerrainLogic::reset()
 	m_retailTaint.clear();
 	m_loadedAuthoredRampLayers.clear();
 	m_retailFire.reset();
+	m_heightField.clear();
 	m_mapTreesBeforeLegacyLoad.clear();
 	m_legacyMapTreesHaveLedger = FALSE;
 
@@ -1224,11 +1225,18 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 		TheTerrainVisual->setWaterGridHeightClamps( nullptr,
 																								TheGlobalData->m_vertexWaterHeightClampLow[ waterSettingIndex ],
 																								TheGlobalData->m_vertexWaterHeightClampHi[ waterSettingIndex ] );
+		m_waterGrid.setTransform( TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
 		TheTerrainVisual->setWaterTransform( nullptr,
 																				 TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
+		m_waterGrid.setResolution( TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
+															 TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
+															 TheGlobalData->m_vertexWaterGridSize[ waterSettingIndex ] );
 		TheTerrainVisual->setWaterGridResolution( nullptr,
 																							TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
 																							TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
@@ -1241,7 +1249,7 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 
 	}
 
-	// notify the terrain visual of the change
+	m_waterGrid.setActive( enable );
 	TheTerrainVisual->enableWaterGrid( enable );
 
 }
@@ -2244,7 +2252,7 @@ Bool TerrainLogic::isUnderwater( Real x, Real y, Real *waterZ, Real *terrainZ )
 	//
 	Real wZ = 0.0f;
 	if( waterHandle == &m_gridWaterHandle )
-		TheTerrainVisual->getWaterGridHeight( x, y, &wZ );
+		m_waterGrid.getHeight( x, y, &wZ );
 	else
 		wZ = getWaterHeight( waterHandle );
 
@@ -2301,10 +2309,8 @@ const WaterHandle* TerrainLogic::getWaterHandle( Real x, Real y )
 
 	/**@todo: Remove this after we have all water types included
 		in water triggers.  For now do special check for water grid mesh. */
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// We shouldn't depend on TerrainVisual here.
 	Real meshZ;
-	if( TheTerrainVisual->getWaterGridHeight( x, y, &meshZ ) )
+	if( m_waterGrid.getHeight( x, y, &meshZ ) )
 	{
 
 		//
@@ -2397,14 +2403,14 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 	{
 
 		// get transform information
-		Matrix3D transform;
-		TheTerrainVisual->getWaterTransform( water, &transform );
+		Matrix3D transform = m_waterGrid.getTransform();
 
 		// save the old height
 		previousHeight = transform.Get_Z_Translation();
 
 		// set the new height
 		transform.Set_Z_Translation( height );
+		m_waterGrid.setTransform( transform );
 		TheTerrainVisual->setWaterTransform( &transform );
 
 	}
@@ -2584,7 +2590,7 @@ void TerrainLogic::findAxisAlignedBoundingRect( const WaterHandle *water, Region
 
 		// compute the 4 corners of the table according to the grids and grid spacing
 		Real gridX, gridY, cellSize;
-		TheTerrainVisual->getWaterGridResolution( water, &gridX, &gridY, &cellSize );
+		m_waterGrid.getResolution( &gridX, &gridY, &cellSize );
 		p[ 0 ].x = 0;
 		p[ 0 ].y = 0;
 		p[ 1 ].x = gridX * cellSize;
@@ -2596,8 +2602,7 @@ void TerrainLogic::findAxisAlignedBoundingRect( const WaterHandle *water, Region
 
 		// transform the 4 points using the transform matrix of the water
 		Vector3 v;
-		Matrix3D transform;
-		TheTerrainVisual->getWaterTransform( water, &transform );
+		const Matrix3D &transform = m_waterGrid.getTransform();
 		for( i = 0; i < 4; i++ )
 		{
 
@@ -2807,11 +2812,11 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			}
 			if (numSamples == 0) return;
 			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/TheTerrainVisual->getRawMapHeightScale());
+			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
 
 			// Compare to the height at the building's origin, because setRawMapHeight will only lower,
 			// not raise.  jba
-			Int centerHeight = REAL_TO_INT_FLOOR(getGroundHeight(pos->x, pos->y)/TheTerrainVisual->getRawMapHeightScale());
+			Int centerHeight = REAL_TO_INT_FLOOR(getGroundHeight(pos->x, pos->y)/getRawMapHeightScale());
 			if (rawDataHeight>centerHeight) rawDataHeight = centerHeight;
 
 			for (i=iMin.x; i<=iMax.x; i++) {
@@ -2829,33 +2834,33 @@ void TerrainLogic::flattenTerrain(Object *obj)
 						ICoord2D gridPos;
 						gridPos.x = i;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 						//Added the corners so it does a whole 3X3 square... ML
 						gridPos.x = i-1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 					}
 				}
@@ -2900,7 +2905,7 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			}
 			if (numSamples == 0) return;
 			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/TheTerrainVisual->getRawMapHeightScale());
+			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
 			for (i=iMin.x; i<=iMax.x; i++) {
 				for (j=iMin.y; j<=iMax.y; ++j) {
 					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
@@ -2914,33 +2919,33 @@ void TerrainLogic::flattenTerrain(Object *obj)
 						ICoord2D gridPos;
 						gridPos.x = i;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 						//Added the corners so it does a whole 3X3 square... ML
 						gridPos.x = i-1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i+1;
 						gridPos.y = j-1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 						gridPos.x = i-1;
 						gridPos.y = j+1;
-						TheTerrainVisual->setRawMapHeight(&gridPos, rawDataHeight);
+						setRawMapHeight(&gridPos, rawDataHeight);
 
 
 					}
@@ -3013,9 +3018,9 @@ void TerrainLogic::createCraterInTerrain(Object *obj)
 				gridPos.x = i;
 				gridPos.y = j;
 
-				Real displacementAmount = radius * (1.0f - distance / radius) * (MAP_HEIGHT_SCALE / TheTerrainVisual->getRawMapHeightScale());
-				Int targetHeight = MAX(1, TheTerrainVisual->getRawMapHeight(&gridPos) - displacementAmount);
-				TheTerrainVisual->setRawMapHeight(&gridPos, targetHeight);
+				Real displacementAmount = radius * (1.0f - distance / radius) * (MAP_HEIGHT_SCALE / getRawMapHeightScale());
+				Int targetHeight = MAX(1, getRawMapHeight(&gridPos) - displacementAmount);
+				setRawMapHeight(&gridPos, targetHeight);
 			}
 		}
 	}
@@ -3055,6 +3060,22 @@ void adjustTargetedTreePowerGroups(std::vector<UnsignedInt>& targeted, size_t er
 		return false;
 	});
 }
+}
+
+Bool TerrainLogic::isMapVegetation(const ThingTemplate& thing)
+{
+	if (!RetailFileLayers::enabled() ||
+		(!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
+		return FALSE;
+
+	const ModuleInfo& modules = thing.getDrawModuleInfo();
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		const ModuleData* module = modules.getNthData(i);
+		if (module && module->getAsW3DTreeDrawModuleData())
+			return TRUE;
+	}
+	return FALSE;
 }
 
 void TerrainLogic::registerMapTree(const ThingTemplate& thing, const Coord3D& pos, Real angle, Real scale)
@@ -3928,3 +3949,27 @@ void TerrainLogic::loadPostProcess()
 
 }
 
+void TerrainLogic::setRawMapHeight(const ICoord2D *gridPos, Int height)
+{
+	if (m_heightField.isLoaded())
+	{
+		Int x = gridPos->x + m_heightField.getBorderSize();
+		Int y = gridPos->y + m_heightField.getBorderSize();
+		if (m_heightField.getHeight(x, y) > height)
+			m_heightField.setRawHeight(x, y, height);
+	}
+	if (TheTerrainVisual)
+		TheTerrainVisual->setRawMapHeight(gridPos, height);
+}
+
+Int TerrainLogic::getRawMapHeight(const ICoord2D *gridPos) const
+{
+	if (!m_heightField.isLoaded())
+		return 0;
+	return m_heightField.getHeight(gridPos->x + m_heightField.getBorderSize(), gridPos->y + m_heightField.getBorderSize());
+}
+
+Real TerrainLogic::getRawMapHeightScale() const
+{
+	return m_heightField.isLoaded() ? m_heightField.getHeightScale() : MAP_HEIGHT_SCALE;
+}

@@ -158,9 +158,73 @@ public:
 	void validate();
 	void applyRotwkSetSpeed(Real speedPerSecond);
 
+	const AsciiString& getName() const { return m_name; }
+	const LocomotorTemplate* getRotwkVariantBase() const { return m_rotwkVariantBase; }
+	const RotwkLocomotorRules::Authored& getRotwkAuthored() const { return m_rotwk; }
+	LocomotorSurfaceTypeMask getSurfaces() const { return m_surfaces; }
+	Real getMaxSpeed() const { return m_maxSpeed; }
+	Real getMaxSpeedDamaged() const { return m_maxSpeedDamaged; }
+	Real getMinSpeed() const { return m_minSpeed; }
+	Real getAcceleration() const { return m_acceleration; }
+	Real getLift() const { return m_lift; }
+	Real getLiftDamaged() const { return m_liftDamaged; }
+	Real getBraking() const { return m_braking; }
+	Real getMinTurnSpeed() const { return m_minTurnSpeed; }
+	Real getPreferredHeight() const { return m_preferredHeight; }
+	Real getPreferredAttackHeight() const { return m_preferredAttackHeight; }
+	Real getPreferredHeightDamping() const { return m_preferredHeightDamping; }
+	Real getCirclingRadius() const { return m_circlingRadius; }
+	Real getSpeedLimitZ() const { return m_speedLimitZ; }
+	Real getMaxThrustAngle() const { return m_maxThrustAngle; }
+	LocomotorBehaviorZ getBehaviorZ() const { return m_behaviorZ; }
 	LocomotorAppearance getAppearance() const { return m_appearance; }
+	Real getAccelPitchLimit() const { return m_accelPitchLimit; }
+	Real getBounceKick() const { return m_bounceKick; }
+	Real getPitchStiffness() const { return m_pitchStiffness; }
+	Real getRollStiffness() const { return m_rollStiffness; }
+	Real getPitchDamping() const { return m_pitchDamping; }
+	Real getRollDamping() const { return m_rollDamping; }
+	Real getPitchByZVelCoef() const { return m_pitchByZVelCoef; }
+	Real getForwardVelCoef() const { return m_forwardVelCoef; }
+	Real getLateralVelCoef() const { return m_lateralVelCoef; }
+	Real getForwardAccelCoef() const { return m_forwardAccelCoef; }
+	Real getLateralAccelCoef() const { return m_lateralAccelCoef; }
+	Real getUniformAxialDamping() const { return m_uniformAxialDamping; }
+	Real getTurnPivotOffset() const { return m_turnPivotOffset; }
+	Int getAirborneTargetingHeight() const { return m_airborneTargetingHeight; }
+	Real getCloseEnoughDist() const { return m_closeEnoughDist; }
+	Bool isCloseEnoughDist3D() const { return m_isCloseEnoughDist3D; }
+	Real getSlideIntoPlaceTime() const { return m_ultraAccurateSlideIntoPlaceFactor; }
+	Bool getLocomotorWorksWhenDead() const { return m_locomotorWorksWhenDead; }
+	Bool getAllowMotiveForceWhileAirborne() const { return m_allowMotiveForceWhileAirborne; }
+	Bool getApply2DFrictionWhenAirborne() const { return m_apply2DFrictionWhenAirborne; }
+	Bool getDownhillOnly() const { return m_downhillOnly; }
+	Bool getStickToGround() const { return m_stickToGround; }
+	Int getCanMoveBackward() const { return m_canMoveBackward; }
+	Bool hasSuspension() const { return m_hasSuspension; }
+	Real getMaximumWheelExtension() const { return m_maximumWheelExtension; }
+	Real getMaximumWheelCompression() const { return m_maximumWheelCompression; }
+	Real getWheelTurnAngle() const { return m_wheelTurnAngle; }
+	Real getWanderWidthFactor() const { return m_wanderWidthFactor; }
+	Real getWanderLengthFactor() const { return m_wanderLengthFactor; }
+	Real getWanderAboutPointRadius() const { return m_wanderAboutPointRadius; }
+	Real getRudderCorrectionDegree() const { return m_rudderCorrectionDegree; }
+	Real getRudderCorrectionRate() const { return m_rudderCorrectionRate; }
+	Real getElevatorCorrectionDegree() const { return m_elevatorCorrectionDegree; }
+	Real getElevatorCorrectionRate() const { return m_elevatorCorrectionRate; }
 	Real getAeleronCorrectionDegree() const { return m_aeleronCorrectionDegree; }
 	Real getAeleronCorrectionRate() const { return m_aeleronCorrectionRate; }
+	Real getSwoopStandoffRadius() const { return m_swoopStandoffRadius; }
+	Real getSwoopStandoffHeight() const { return m_swoopStandoffHeight; }
+	Real getSwoopTerminalVelocity() const { return m_swoopTerminalVelocity; }
+	Real getSwoopAccelerationRate() const { return m_swoopAccelerationRate; }
+	Real getLookAheadMult() const { return m_lookAheadMult; }
+	Bool getNonDirtyTransform() const { return m_nonDirtyTransform; }
+	Real getSlowTurnRadius() const { return m_slowTurnRadius; }
+	Real getFastTurnRadius() const { return m_fastTurnRadius; }
+	Bool getWaitForFormation() const { return m_waitForFormation; }
+	Real getMaxTurnWithoutReform() const { return m_maxTurnWithoutReform; }
+	Bool getTurnWhileMoving() const { return m_turnWhileMoving; }
 
 	static void parseRotwkSpeedDamaged(INI* ini, void* instance, void* store, const void* userData);
 	static void parseRotwkMinSpeed(INI* ini, void* instance, void* store, const void* userData);
@@ -626,6 +690,9 @@ public:
 	LocomotorTemplate *newOverride(LocomotorTemplate *locoTemplate);
 
 
+	typedef std::map< NameKeyType, LocomotorTemplate*, std::less<NameKeyType> > LocomotorTemplateMap;
+	const LocomotorTemplateMap& getLocomotorTemplates() const { return m_locomotorTemplates; }
+
 	static void parseLocomotorTemplateDefinition(INI* ini);
 
 protected:
@@ -634,8 +701,6 @@ private:
 
 	static void applyRotwkVariantSource(LocomotorTemplate* variant, const LocomotorTemplate* source);
 	void refreshRotwkVariants(const LocomotorTemplate* base, const LocomotorTemplate* effective);
-
-	typedef std::map< NameKeyType, LocomotorTemplate*, std::less<NameKeyType>/**/> LocomotorTemplateMap;
 
 	LocomotorTemplateMap m_locomotorTemplates;
 

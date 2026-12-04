@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicRngTrace.h"
 
 #include <algorithm>
 
@@ -2095,9 +2096,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			pos.z += TheTerrainLogic->getGroundHeight( pos.x, pos.y );
 			Real angle = normalizeAngle(pMapObj->getAngle());
 
-			if (RetailFileLayers::enabled() &&
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle))
+			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
+				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);
@@ -2149,9 +2150,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			pos.z += TheTerrainLogic->getGroundHeight( pos.x, pos.y );
 			Real angle = normalizeAngle(pMapObj->getAngle());
 
-			if (RetailFileLayers::enabled() &&
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle))
+			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
+				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);
@@ -4427,6 +4428,7 @@ void GameLogic::update()
 				USE_PERF_TIMER(GameLogic_update_normal)
 
 				m_curUpdateModule = u;
+				LogicRngTrace::Scope rngTrace(u->friend_getObject(), "GameLogic::normalUpdate");
 
 				#ifdef DEBUG_LOGGING
 					UpdateSleepTime sleep = u->update();
@@ -4478,6 +4480,7 @@ void GameLogic::update()
 
 				//DEBUG_LOG(("calling update %08lx (%d %d)...",update,update->friend_getNextCallFrame(),update->friend_getNextCallPhase()));
 				m_curUpdateModule = u;
+				LogicRngTrace::Scope rngTrace(u->friend_getObject(), "GameLogic::sleepyUpdate");
 
 				if (RetailLogicBenchmark::active())
 				{

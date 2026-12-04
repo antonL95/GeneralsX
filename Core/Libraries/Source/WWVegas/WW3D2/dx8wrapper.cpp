@@ -50,7 +50,15 @@
 #define WINVER 0x0500 // Required to access GetMonitorInfo in VC6.
 #endif
 
+#include <cstdio>
+#include <pthread.h>
+#include <string>
+#include <mutex>
+#include <map>
 #include "dx8wrapper.h"
+#include "layertexturehook.h"
+#include "FrameMath.h"
+#include "appstate.h"
 // GeneralsX @build BenderAI 10/02/2026 - Need LoadLibrary/GetProcAddress/FreeLibrary for dynamic loading
 #ifndef _WIN32
 #include "module_compat.h"
@@ -164,6 +172,60 @@ static bool Is_MSAA_Mode_Supported(
 // GeneralsX @feature xxorza 15/04/2026 Unified pillarbox for fullscreen and windowed
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getNativeDisplaySize = nullptr;
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getWindowSize = nullptr;
+DX8TextureObserver *DX8Wrapper::TextureObserver = nullptr;
+DX8BufferObserver *DX8Wrapper::BufferObserver = nullptr;
+std::thread::id DX8Wrapper::ObserverThread;
+std::atomic<unsigned long long> DX8Wrapper::OffThreadObserverCalls{0};
+
+namespace
+{
+std::mutex OffThreadMutex;
+std::map<std::string, unsigned long long> OffThreadCalls;
+}
+
+void DX8Wrapper::Record_Off_Thread_Call()
+{
+	char name[64] = {};
+#if defined(__APPLE__) || defined(__linux__)
+	pthread_getname_np(pthread_self(), name, sizeof(name));
+#endif
+	std::lock_guard<std::mutex> lock(OffThreadMutex);
+	++OffThreadCalls[name[0] != '\0' ? name : "unnamed"];
+}
+
+void DX8Wrapper::Off_Thread_Observer_Calls_By_Thread(char *text, unsigned size)
+{
+	if (size == 0)
+		return;
+	text[0] = '\0';
+	std::lock_guard<std::mutex> lock(OffThreadMutex);
+	unsigned used = 0;
+	for (const auto &entry : OffThreadCalls)
+	{
+		const int written = std::snprintf(text + used, size - used, "%s%s:%llu", used == 0 ? "" : ",", entry.first.c_str(), entry.second);
+		if (written < 0 || static_cast<unsigned>(written) >= size - used)
+			break;
+		used += static_cast<unsigned>(written);
+	}
+	if (used == 0)
+		std::snprintf(text, size, "-");
+}
+
+void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
+{
+	DX8Wrapper::Effect_Texture_Created(texture);
+}
+
+void Layer_Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
+{
+	DX8Wrapper::Effect_Texture_Named(texture, name);
+}
+
+void Layer_Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
+{
+	DX8Wrapper::Effect_Texture_Written(texture, level);
+}
+
 bool DX8Wrapper::s_pillarboxEnabled = false;
 bool DX8Wrapper::s_pillarboxActive = false;
 int DX8Wrapper::s_bbW = 0;
@@ -245,15 +307,8 @@ bool DX8Wrapper::Pillarbox_Setup(int gameW, int gameH)
 
 	// Cache backbuffer size and compute aspect-correct fit rect once
 	s_bbW = bbW; s_bbH = bbH;
-	float gameAspect = (float)gameW / (float)gameH;
-	float bbAspect = (float)bbW / (float)bbH;
-	if (bbAspect > gameAspect) {
-		s_dstW = (int)(bbH * gameAspect); s_dstH = bbH;
-		s_dstX = (bbW - s_dstW) / 2; s_dstY = 0;
-	} else {
-		s_dstW = bbW; s_dstH = (int)(bbW / gameAspect);
-		s_dstX = 0; s_dstY = (bbH - s_dstH) / 2;
-	}
+	const Render::FitRect fit = Render::Fit_Rect(gameW, gameH, bbW, bbH);
+	s_dstX = fit.x; s_dstY = fit.y; s_dstW = fit.width; s_dstH = fit.height;
 	s_pillarboxEnabled = true;
 	fprintf(stderr, "INFO: Pillarbox: game=%dx%d, backbuffer=%dx%d, present=%ux%u, windowed=%d\n",
 		gameW,
@@ -386,10 +441,6 @@ static void Resolve_Present_BackBuffer_Size(int gameW, int gameH, bool isWindowe
 DX8FrameStatistics DX8Wrapper::FrameStatistics;
 static DX8FrameStatistics LastFrameStatistics;
 
-bool DX8Wrapper_IsWindowed = true;
-
-// FPU_PRESERVE
-int DX8Wrapper_PreserveFPU = 0;
 
 /***********************************************************************************
 **
@@ -461,6 +512,7 @@ unsigned							DX8Wrapper::DrawPolygonLowBoundLimit=0;
 D3DADAPTER_IDENTIFIER8		DX8Wrapper::CurrentAdapterIdentifier;
 
 unsigned long DX8Wrapper::FrameCount = 0;
+bool DX8Wrapper::DrawListEnabled = false;
 
 bool								_DX8SingleThreaded										= false;
 
@@ -534,6 +586,82 @@ void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
 		reinterpret_cast<const DWORD *>(tokens), &shader)))
 		return nullptr;
 	return shader;
+}
+
+namespace
+{
+	using DrawListFrame = void (WINAPI *)(uint32_t);
+	using DrawListNameTexture = void (WINAPI *)(void *, const char *);
+	using DrawListLabel = void (WINAPI *)(const char *);
+
+	struct DrawListEntryPoints
+	{
+		HINSTANCE lib = nullptr;
+		DrawListFrame frame = nullptr;
+		DrawListNameTexture nameTexture = nullptr;
+		DrawListLabel label = nullptr;
+	};
+
+	const DrawListEntryPoints &Draw_List_Entry_Points()
+	{
+		static DrawListEntryPoints points;
+		if (points.lib != D3D8Lib && D3D8Lib)
+		{
+			points.lib = D3D8Lib;
+			points.frame = reinterpret_cast<DrawListFrame>(GetProcAddress(D3D8Lib, "DXVKDrawListFrame"));
+			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
+			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
+			if (!points.frame || !points.nameTexture || !points.label)
+				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST is set but the d3d8 library lacks the draw list entry points\n");
+		}
+		return points;
+	}
+}
+
+void DX8Wrapper::Draw_List_Frame(unsigned frame)
+{
+	if (!DrawListEnabled)
+		return;
+	if (const auto call = Draw_List_Entry_Points().frame)
+		call(frame);
+}
+
+void DX8Wrapper::Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name)
+{
+	if (!DrawListEnabled || !texture)
+		return;
+	const auto call = Draw_List_Entry_Points().nameTexture;
+	void *texture9 = call ? Get_Effect_Texture9(texture) : nullptr;
+	if (texture9)
+		call(texture9, name);
+}
+
+void DX8Wrapper::Draw_List_Label(const char *label)
+{
+	if (!DrawListEnabled)
+		return;
+	if (const auto call = Draw_List_Entry_Points().label)
+		call(label);
+}
+
+bool DX8Wrapper::Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used)
+{
+	using DeviceMemory = void (WINAPI *)(IDirect3DDevice8 *, uint64_t *, uint64_t *);
+	static HINSTANCE lib = nullptr;
+	static DeviceMemory call = nullptr;
+	if (lib != D3D8Lib)
+	{
+		lib = D3D8Lib;
+		call = lib ? reinterpret_cast<DeviceMemory>(GetProcAddress(lib, "DXVKGetDeviceMemory")) : nullptr;
+	}
+	if (!call || !D3DDevice)
+		return false;
+	uint64_t deviceAllocated = 0;
+	uint64_t deviceUsed = 0;
+	call(D3DDevice, &deviceAllocated, &deviceUsed);
+	allocated = deviceAllocated;
+	used = deviceUsed;
+	return true;
 }
 
 DX8_CleanupHook	 *DX8Wrapper::m_pCleanupHook=nullptr;
@@ -664,6 +792,9 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 {
 	WWASSERT(!IsInitted);
 
+	const char *drawList = getenv("GENERALSX_DRAW_LIST");
+	DrawListEnabled = drawList != nullptr && *drawList != '\0';
+
 	// zero memory
 	memset(Textures,0,sizeof(IDirect3DBaseTexture8*)*MAX_TEXTURE_STAGES);
 	memset(RenderStates,0,sizeof(unsigned)*256);
@@ -686,7 +817,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	Render2DClass::Set_Screen_Resolution( RectClass( 0, 0, ResolutionWidth, ResolutionHeight ) );
 	BitDepth = DEFAULT_BIT_DEPTH;
 	IsWindowed = false;
-	DX8Wrapper_IsWindowed = false;
+	ApplicationIsWindowed = false;
 
 	for (int light=0;light<4;++light) CurrentDX8LightEnables[light]=false;
 
@@ -1008,7 +1139,7 @@ bool DX8Wrapper::Create_Device()
 	_DX8SingleThreaded=true;
 #endif
 
-	if (DX8Wrapper_PreserveFPU)
+	if (ApplicationPreserveFPU)
 		Vertex_Processing_Behavior |= D3DCREATE_FPU_PRESERVE;
 
 #ifdef CREATE_DX8_FPU_PRESERVE
@@ -1455,7 +1586,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 
 	if (bits != -1)		BitDepth = bits;
 	if (windowed != -1)	IsWindowed = (windowed != 0);
-	DX8Wrapper_IsWindowed = IsWindowed;
+	ApplicationIsWindowed = IsWindowed;
 
 	WWDEBUG_SAY(("Attempting Set_Render_Device: name: %s (%s:%s), width: %d, height: %d, windowed: %d",
 		_RenderDeviceNameTable[CurRenderDevice].str(),_RenderDeviceDescriptionTable[CurRenderDevice].Get_Driver_Name(),
@@ -2561,6 +2692,13 @@ void DX8Wrapper::Draw(
 	SNAPSHOT_SAY(("DX8 - draw"));
 
 	Apply_Render_State_Changes();
+	if (BufferObserver != nullptr)
+	{
+		if (render_state.vertex_buffers[0] && render_state.vertex_buffer_types[0] == BUFFER_TYPE_DX8)
+			BufferObserver->Buffer_Drawn(static_cast<DX8VertexBufferClass*>(render_state.vertex_buffers[0])->Get_DX8_Vertex_Buffer());
+		if (render_state.index_buffer && render_state.index_buffer_type == BUFFER_TYPE_DX8)
+			BufferObserver->Buffer_Drawn(static_cast<DX8IndexBufferClass*>(render_state.index_buffer)->Get_DX8_Index_Buffer());
+	}
 
 	// Debug feature to disable triangle drawing...
 	if (!_Is_Triangle_Draw_Enabled()) return;
@@ -2972,6 +3110,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		DX8_ErrorCode(ret);
 		// Just return the texture, no reduction
 		// allowed for render targets.
+		Texture_Created(texture);
 		return texture;
 	}
 
@@ -3030,6 +3169,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	}
 #endif
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3075,6 +3215,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		texture->Release();
 		return MissingTexture::_Get_Missing_Texture();
 	}
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3109,6 +3250,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		DX8_ErrorCode(D3DXFilterTexture(texture, nullptr, 0, D3DX_FILTER_BOX));
 	}
 
+	Texture_Created(texture);
 	return texture;
 
 }
@@ -3191,6 +3333,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 	// Just return the texture, no reduction
 	// allowed for render targets.
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3278,6 +3421,7 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 		DX8_ErrorCode(ret);
 		// Just return the texture, no reduction
 		// allowed for render targets.
+		Texture_Created(texture);
 		return texture;
 	}
 
@@ -3329,6 +3473,7 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 	}
 	DX8_ErrorCode(ret);
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3408,6 +3553,7 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	}
 	DX8_ErrorCode(ret);
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3462,6 +3608,7 @@ void DX8Wrapper::_Update_Texture(TextureClass *system, TextureClass *video)
 	WWASSERT(system->Get_Pool()==TextureClass::POOL_SYSTEMMEM);
 	WWASSERT(video->Get_Pool()==TextureClass::POOL_DEFAULT);
 	DX8CALL(UpdateTexture(system->Peek_D3D_Base_Texture(),video->Peek_D3D_Base_Texture()));
+	Texture_Updated(system->Peek_D3D_Base_Texture(),video->Peek_D3D_Base_Texture());
 }
 
 void DX8Wrapper::Compute_Caps(WW3DFormat display_format)
@@ -4189,39 +4336,14 @@ unsigned int DX8Wrapper::Get_Free_Texture_RAM()
 // Contrast - controls the difference between the maximum and the minimum of the curve
 void DX8Wrapper::Set_Gamma(float gamma,float bright,float contrast,bool calibrate,bool uselimit)
 {
-	gamma=Bound(gamma,0.6f,6.0f);
-	bright=Bound(bright,-0.5f,0.5f);
-	contrast=Bound(contrast,0.5f,2.0f);
-	float oo_gamma=1.0f/gamma;
-
 	DX8_Assert();
 	DX8_RECORD_DX8_CALLS();
 
 	DWORD flag=(calibrate?D3DSGR_CALIBRATE:D3DSGR_NO_CALIBRATION);
 
 	D3DGAMMARAMP ramp;
-	float			 limit;
-
-	// IML: I'm not really sure what the intent of the 'limit' variable is. It does not produce useful results for my purposes.
-	if (uselimit) {
-		limit=(contrast-1)/2*contrast;
-	} else {
-		limit = 0.0f;
-	}
-
-	// HY - arrived at this equation after much trial and error.
-	for (int i=0; i<256; i++) {
-		float in,out;
-		in=i/256.0f;
-		float x=in-limit;
-		x=Bound(x,0.0f,1.0f);
-		x=powf(x,oo_gamma);
-		out=contrast*x+bright;
-		out=Bound(out,0.0f,1.0f);
-		ramp.red[i]=(WORD) (out*65535);
-		ramp.green[i]=(WORD) (out*65535);
-		ramp.blue[i]=(WORD) (out*65535);
-	}
+	static_assert(sizeof(ramp) == sizeof(std::uint16_t) * 3 * Render::GammaRampEntries);
+	Render::Gamma_Ramp(gamma, bright, contrast, uselimit, reinterpret_cast<std::uint16_t *>(&ramp));
 
 	if (Get_Current_Caps()->Support_Gamma())	{
 		DX8Wrapper::_Get_D3D_Device8()->SetGammaRamp(flag,&ramp);

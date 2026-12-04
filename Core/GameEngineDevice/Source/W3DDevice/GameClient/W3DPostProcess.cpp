@@ -70,6 +70,31 @@ struct PostQuadVertex4 {
 	float u3, v3;
 };
 
+static void Use_Plain_Texcoords(int stageCount)
+{
+	for (int stage = 0; stage < stageCount; ++stage)
+	{
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, stage);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	}
+}
+
+static void Leave_Texture_Transform_For_Test()
+{
+	static const bool requested = std::getenv("GENERALSX_TEST_POST_LEFTOVER_TRANSFORM") != nullptr;
+	if (!requested)
+		return;
+	Matrix4x4 scale(true);
+	scale[0][0] = 0.5f;
+	scale[1][1] = 0.5f;
+	for (int stage = 0; stage < 2; ++stage)
+	{
+		DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE(D3DTS_TEXTURE0 + stage), scale);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, 0);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
+	}
+}
+
 W3DPostProcess::W3DPostProcess()
 	: m_initialized(false)
 	, m_isSceneActive(false)
@@ -259,6 +284,8 @@ bool W3DPostProcess::reacquireResources()
 			m_sceneWidth, m_sceneHeight, hr);
 		return false;
 	}
+	DX8Wrapper::Texture_Created(m_sceneTexture);
+	DX8Wrapper::Texture_Named(m_sceneTexture, "post-scene");
 	m_sceneTexture->GetSurfaceLevel(0, &m_sceneSurface);
 
 	// 2. Dedicated non-MSAA depth-stencil buffer matching scene resolution
@@ -296,6 +323,8 @@ bool W3DPostProcess::reacquireResources()
 			releaseResources();
 			return false;
 		}
+		DX8Wrapper::Texture_Created(m_bloomTexture[i]);
+		DX8Wrapper::Texture_Named(m_bloomTexture[i], "post-bloom");
 		m_bloomTexture[i]->GetSurfaceLevel(0, &m_bloomSurface[i]);
 	}
 
@@ -309,6 +338,8 @@ bool W3DPostProcess::reacquireResources()
 		releaseResources();
 		return false;
 	}
+	DX8Wrapper::Texture_Created(m_compositeTexture);
+	DX8Wrapper::Texture_Named(m_compositeTexture, "post-composite");
 	m_compositeTexture->GetSurfaceLevel(0, &m_compositeSurface);
 
 	return true;
@@ -357,6 +388,8 @@ bool W3DPostProcess::prepareRetailLookup()
 				FAILED(device->CreateTexture(RetailLookupAtlasWidth, size, 1, 0, D3DFMT_X8R8G8B8,
 					D3DPOOL_MANAGED, &m_retailLookup)))
 				return false;
+			DX8Wrapper::Texture_Created(m_retailLookup);
+			DX8Wrapper::Texture_Named(m_retailLookup, "post-lookup");
 
 			D3DLOCKED_RECT rect;
 			if (FAILED(m_retailLookup->LockRect(0, &rect, nullptr, 0)))
@@ -378,7 +411,10 @@ bool W3DPostProcess::prepareRetailLookup()
 					}
 				}
 			}
-			return SUCCEEDED(m_retailLookup->UnlockRect(0));
+			if (FAILED(m_retailLookup->UnlockRect(0)))
+				return false;
+			DX8Wrapper::Texture_Written(m_retailLookup, 0);
+			return true;
 		};
 		if (!createAtlas() && m_retailLookup)
 		{
@@ -534,6 +570,7 @@ bool W3DPostProcess::endSceneAndApply()
 	bool doHDR = TheGlobalData ? TheGlobalData->isPostProcessHDR() : false;
 	bool doFXAA = TheGlobalData ? TheGlobalData->isPostProcessFXAA() : false;
 	bool lookupApplied = false;
+	Leave_Texture_Transform_For_Test();
 	if (m_retailLookupBlend > 0.0f)
 	{
 		D3DVIEWPORT8 viewport = {0, 0, (DWORD)m_sceneWidth, (DWORD)m_sceneHeight, 0.0f, 1.0f};
@@ -693,12 +730,11 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		x1 += glowViewport->X;
 		y0 += glowViewport->Y;
 		y1 += glowViewport->Y;
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCCOLOR);
 	}
 
+	Use_Plain_Texcoords(tex1 ? 2 : 1);
 	pDev->SetTexture(0, tex0);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
@@ -746,6 +782,7 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX2);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex2));
+		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 	else
 	{
@@ -757,6 +794,7 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex1));
+		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 
 	pDev->SetPixelShader(0);
@@ -776,6 +814,7 @@ void W3DPostProcess::renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, i
 	float x1 = (float)width - 0.5f;
 	float y1 = (float)height - 0.5f;
 
+	Use_Plain_Texcoords(4);
 	for (int stage = 0; stage < 4; ++stage)
 	{
 		pDev->SetTexture(stage, tex);
@@ -832,6 +871,7 @@ void W3DPostProcess::renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, i
 
 	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX4);
 	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4));
+	DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 
 	pDev->SetPixelShader(0);
 	for (int stage = 0; stage < 4; ++stage)
@@ -950,6 +990,8 @@ bool W3DPostProcess::ensureRetailGlowResources(D3DFORMAT depthFormat)
 			releaseRetailGlowResources();
 			return false;
 		}
+		DX8Wrapper::Texture_Created(m_glowTexture[i]);
+		DX8Wrapper::Texture_Named(m_glowTexture[i], "post-glow");
 	}
 	if (FAILED(device->CreateDepthStencilSurface(size, size, depthFormat,
 		D3DMULTISAMPLE_NONE, &m_glowDepthSurface)) ||
@@ -1023,6 +1065,8 @@ bool W3DPostProcess::renderGlowBlurPass(IDirect3DTexture8 *srcTex, IDirect3DSurf
 				u + uOff[2], v + vOff[2], u + uOff[3], v + vOff[3]};
 		}
 		drawn = SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4)));
+		if (drawn)
+			DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 
 	device->SetPixelShader(0);

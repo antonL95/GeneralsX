@@ -26,6 +26,7 @@
 // Implementation of AI behavior states
 // Author: Michael S. Booth, January 2002
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicRngTrace.h"
 
 
 #include "Common/ActionManager.h"
@@ -1511,6 +1512,7 @@ StateReturnType AIIdleState::onEnter()
 
 	// reset the idle countdown so that we don't do expensive checks too often,
 	// randomized so we avoid spikes
+	LogicRngTrace::Scope rngTrace(obj, "AIIdleState::onEnter", true);
 	m_initialSleepOffset = (UnsignedShort)GameLogicRandomValue(0, IDLE_COUNTDOWN_DELAY);
 
 	// never sleep at the start, since we have to do checkGoalPos first time thru
@@ -3104,6 +3106,31 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 }
 
 //----------------------------------------------------------------------------------------------------------
+static Bool canContinueAttackMoveApproach(const AIUpdateInterface& ai, const Object& source, const Object& target)
+{
+	Real limit = ai.getStopChaseDistance();
+	if (limit <= 0.0f)
+		return true;
+	const Coord3D delta = *target.getPosition() - *source.getPosition();
+	const auto* targetAI = target.getAI();
+	const auto* locomotor = targetAI ? targetAI->getCurLocomotor() : nullptr;
+	const auto* facing = target.getUnitDirectionVector2D();
+	if (!locomotor || delta.x * facing->x + delta.y * facing->y < 0.0f ||
+		locomotor->getRetailScalarSpeed() <= targetAI->getCurLocomotorSpeed() * 0.25f)
+		return true;
+	const UnsignedInt mood = ai.getMoodMatrixValue();
+	if (!(mood & MM_Controller_Player))
+	{
+		switch (mood & MM_Mood_Bitmask)
+		{
+		case MM_Mood_Sleep: limit = 0.0f; break;
+		case MM_Mood_Alert: limit *= TheAI->getAiData()->m_alertRangeModifier; break;
+		case MM_Mood_Aggressive: limit *= TheAI->getAiData()->m_aggressiveRangeModifier; break;
+		}
+	}
+	return sqr(delta.x) + sqr(delta.y) + sqr(delta.z) <= sqr(limit);
+}
+
 StateReturnType AIAttackApproachTargetState::updateInternal()
 {
 	AIUpdateInterface* ai = getMachineOwner()->getAI();
@@ -3122,7 +3149,10 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 	Object *victim = getMachineGoalObject();
 	if (victim)
 	{
-		if ((!weapon || !weapon->isWithinAttackRange(source, victim)) && !ai->stanceAllowsChase(victim))
+		const Bool canApproach = ai->getCurrentStateID() == AI_ATTACK_MOVE_TO
+			? canContinueAttackMoveApproach(*ai, *source, *victim)
+			: (weapon && weapon->isWithinAttackRange(source, victim)) || ai->stanceAllowsChase(victim);
+		if (!canApproach)
 			return STATE_FAILURE;
  		if (source->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)
 		{
@@ -3841,8 +3871,11 @@ void AIFollowPathState::onExit( StateExitType status )
 	AIInternalMoveToState::onExit( status );
 
 	// turn off precision-z-pos when we exit, just in case.
-	AIUpdateInterface *ai = getMachineOwner()->getAI();
+	Object* object = getMachineOwner();
+	AIUpdateInterface *ai = object->getAI();
 	if (!ai) return;
+	if (!object->isKindOf(KINDOF_HORDE) && object->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+		object->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY));
 	if (getID() == AI_FOLLOW_FORMATION_PATH)
 		ai->setWaitingForFormationWaypoint(FALSE);
 	ai->endRetailGroupRoute(status == EXIT_NORMAL && ai->friend_getGoalPathPosition(m_index) == nullptr);

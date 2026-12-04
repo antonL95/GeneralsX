@@ -9,6 +9,7 @@
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
@@ -176,7 +177,11 @@ bool RetailTerrainShadow::prepare(Int size)
 	m_size = size;
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	const auto createDepthMap = [&](D3DFORMAT format) {
-		return SUCCEEDED(device->CreateTexture(size, size, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &m_texture));
+		if (FAILED(device->CreateTexture(size, size, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &m_texture)))
+			return false;
+		DX8Wrapper::Texture_Created(m_texture);
+		DX8Wrapper::Texture_Named(m_texture, "terrain-shadow");
+		return true;
 	};
 	m_floatDepth = DX8Wrapper::Get_Effect_Device9() && createDepthMap(ShadowDepthFloat);
 	return (m_floatDepth || createDepthMap(D3DFMT_A8R8G8B8)) && SUCCEEDED(m_texture->GetSurfaceLevel(0, &m_surface)) &&
@@ -327,6 +332,10 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 	const HRESULT result = device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vertices, triangles,
 		model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
 		m_vertices.data(), sizeof(CasterVertex));
+	if (SUCCEEDED(result))
+		DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster",
+			{{m_vertices.data(), static_cast<std::size_t>(vertices) * sizeof(CasterVertex)}},
+			{{model->Get_Polygon_Array(), static_cast<std::size_t>(triangles) * sizeof(TriIndex)}});
 	if (tracingShadows())
 	{
 		shadowTrace.failures += FAILED(result);

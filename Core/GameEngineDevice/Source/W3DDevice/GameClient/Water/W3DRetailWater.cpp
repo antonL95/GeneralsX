@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <locale>
 #include <map>
 #include <memory>
@@ -253,9 +254,35 @@ bool makeGeometry(const PolygonTrigger &polygon, std::vector<RetailFX::WaterVert
 
 }
 
+struct HeldWaterGeometry
+{
+	HeldWaterGeometry() : serial(RetailFX::Next_Held_Serial()) {}
+	~HeldWaterGeometry() { RetailFX::Release_Held_Array(serial); }
+	HeldWaterGeometry(const HeldWaterGeometry &) = delete;
+	HeldWaterGeometry &operator=(const HeldWaterGeometry &) = delete;
+
+	std::uint64_t serial = 0;
+	std::uint64_t generation = 0;
+	std::vector<RetailFX::WaterVertex> vertices;
+	std::vector<uint16_t> indices;
+
+	void Note_Build(const std::vector<RetailFX::WaterVertex> &builtVertices, const std::vector<uint16_t> &builtIndices)
+	{
+		const auto same = [](const auto &a, const auto &b) {
+			return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0])) == 0;
+		};
+		if (generation != 0 && same(vertices, builtVertices) && same(indices, builtIndices))
+			return;
+		vertices = builtVertices;
+		indices = builtIndices;
+		++generation;
+	}
+};
+
 class RetailStandingWater
 {
 public:
+	std::map<Int, HeldWaterGeometry> held;
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::unique_ptr<RetailFX::NativePass> fullPass;
 	std::unique_ptr<RetailFX::NativePass> pcaPass;
@@ -460,6 +487,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 	}
 	if (!runtime.pass->drawRiverWater(device, vertices, indices, setBinding, accessTexture))
 		return false;
+	DX8Wrapper::User_Pointer_Drawn("effect-river-water", {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 	if (std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") && runtime.traced.insert(polygon.getID()).second)
 		std::fprintf(stderr, "[RetailFX] Drew RiverWater Default_M (%s) sections=%zu opacity=%.3f scroll=%.3f additive=%d\n",
 			polygon.getTriggerName().str(), sections, settings->opacity, settings->uvScrollSpeed, settings->additive);
@@ -612,12 +640,37 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	std::vector<uint16_t> indices;
 	if (!makeGeometry(polygon, vertices, indices, pcaFrame.has_value()))
 		return false;
+	auto *heldObserver = RetailFX::Held_Array_Observer_For_Draw();
+	HeldWaterGeometry *held = nullptr;
+	bool geometryHeld = false;
+	if (heldObserver)
+	{
+		held = &runtime.held[polygon.getID()];
+		held->Note_Build(vertices, indices);
+		geometryHeld = heldObserver->Held_Prepare(held->serial, held->generation, "effect-water", vertices.data(),
+			static_cast<std::uint32_t>(vertices.size() * sizeof(vertices[0])), indices.data(),
+			static_cast<std::uint32_t>(indices.size() * sizeof(indices[0])));
+	}
+	const auto countDraw = [&](bool fromHeld) {
+		if (fromHeld)
+			heldObserver->Held_Drawn(held->serial, "effect-water", (vertices.size() * sizeof(vertices[0])) + (indices.size() * sizeof(indices[0])));
+		else
+			DX8Wrapper::User_Pointer_Drawn("effect-water", {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
+	};
 	const bool pca = pcaFrame && runtime.pcaPass->drawWater(device, vertices, indices, setBinding, getTexture, settings.additive);
+	if (pca)
+		countDraw(geometryHeld);
 	if (pcaFrame && !pca)
 		for (auto &vertex : vertices)
 			vertex.terrain[0] = vertex.terrain[1] = 0.0f;
+	const bool laterHeld = geometryHeld && !(pcaFrame && !pca);
 	const bool full = useFull && reflection && runtime.fullPass->drawWater(device, vertices, indices, setBinding, getTexture, settings.additive);
-	const bool drawn = pca || full || (runtime.pass && runtime.pass->drawWater(device, vertices, indices, setBinding, getTexture, settings.additive));
+	if (full)
+		countDraw(laterHeld);
+	const bool plain = !pca && !full && runtime.pass && runtime.pass->drawWater(device, vertices, indices, setBinding, getTexture, settings.additive);
+	if (plain)
+		countDraw(laterHeld);
+	const bool drawn = pca || full || plain;
 	auto &reported = pca ? runtime.drewPca : full ? runtime.drewFull : runtime.drew;
 	if (drawn && !reported)
 	{

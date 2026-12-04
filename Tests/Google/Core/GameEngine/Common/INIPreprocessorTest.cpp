@@ -1,7 +1,9 @@
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <gtest/gtest.h>
 
+#include "Common/INIMath.h"
 #include "Common/INIPreprocessor.h"
 
 namespace
@@ -81,6 +83,51 @@ TEST(INIPreprocessor, NamesAreCaseSensitive)
 {
 	INIPreprocessor preprocessor(nullptr);
 	EXPECT_EQ(run(preprocessor, "#define CRITICAL 13\nPriority = critical\n"), "\nPriority = critical\n");
+}
+
+TEST(INIPreprocessor, NumericFieldReadsADefineWrittenInAnotherCase)
+{
+	INIPreprocessor preprocessor(nullptr);
+	const std::string text =
+		"#define GLORFINDEL_LVL3_EXP_AWARD 40\n"
+		"ExperienceLevel CampaignThranduilLevel3\n"
+		"\tExperienceAward = Glorfindel_LVL3_EXP_AWARD\n"
+		"End\n";
+	const std::string out = run(preprocessor, text);
+	EXPECT_NE(out.find("\tExperienceAward = Glorfindel_LVL3_EXP_AWARD\n"), std::string::npos);
+	std::string value;
+	ASSERT_TRUE(preprocessor.findDefineIgnoringCase("Glorfindel_LVL3_EXP_AWARD", value));
+	EXPECT_EQ(value, "40");
+	EXPECT_EQ(evaluateINIDefineValue<int>(value, [](const char* token) { return static_cast<int>(std::strtol(token, nullptr, 10)); }), 40);
+}
+
+TEST(INIPreprocessor, CaseInsensitiveLookupPrefersTheExactName)
+{
+	INIPreprocessor preprocessor(nullptr);
+	run(preprocessor, "#define ABC 1\n#define Abc 2\n");
+	std::string value;
+	ASSERT_TRUE(preprocessor.findDefineIgnoringCase("Abc", value));
+	EXPECT_EQ(value, "2");
+	ASSERT_TRUE(preprocessor.findDefineIgnoringCase("aBC", value));
+	EXPECT_EQ(value, "1");
+}
+
+TEST(INIPreprocessor, CaseInsensitiveLookupExpandsNestedDefines)
+{
+	INIPreprocessor preprocessor(nullptr);
+	run(preprocessor, "#define BASE_AWARD 30\n#define LEVEL_AWARD #ADD( BASE_AWARD 10 )\n");
+	std::string value;
+	ASSERT_TRUE(preprocessor.findDefineIgnoringCase("Level_Award", value));
+	EXPECT_EQ(value, "#ADD( 30 10 )");
+}
+
+TEST(INIPreprocessor, CaseInsensitiveLookupMissesUnknownNames)
+{
+	INIPreprocessor preprocessor(nullptr);
+	run(preprocessor, "#define LEVEL_AWARD 40\n");
+	std::string value = "unchanged";
+	EXPECT_FALSE(preprocessor.findDefineIgnoringCase("Level_Awards", value));
+	EXPECT_EQ(value, "unchanged");
 }
 
 TEST(INIPreprocessor, LowercaseNamesWarn)

@@ -32,7 +32,7 @@
 
 void StancesBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
-	BehaviorModuleData::buildFieldParse(p);
+	UpdateModuleData::buildFieldParse(p);
 	static const FieldParse fields[] =
 	{
 		{ "StanceTemplate", INI::parseAsciiString, nullptr, offsetof(StancesBehaviorModuleData, m_stanceTemplate) },
@@ -569,8 +569,8 @@ UpdateSleepTime NotifyTargetsOfImminentProbableCrushingUpdate::update()
 #endif
 
 StancesBehavior::StancesBehavior(Thing* thing, const ModuleData* data) :
-	BehaviorModule(thing, data),
-	m_stance(AttributeModifierRules::STANCE_BATTLE)
+	UpdateModule(thing, data),
+	m_stance(AttributeModifierRules::STANCE_UNINITIALIZED)
 {
 }
 
@@ -591,7 +591,27 @@ StancesBehavior* StancesBehavior::find(const Object* obj)
 
 void StancesBehavior::onObjectCreated()
 {
-	setStance(m_stance);
+	if (getObject()->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+	{
+		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+		return;
+	}
+	setStance(getStance());
+	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
+}
+
+UpdateSleepTime StancesBehavior::update()
+{
+	if (getObject()->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+		return UPDATE_SLEEP_NONE;
+	if (m_stance == AttributeModifierRules::STANCE_UNINITIALIZED)
+		setStance(AttributeModifierRules::STANCE_BATTLE);
+	return UPDATE_SLEEP_FOREVER;
+}
+
+Int StancesBehavior::getStance() const
+{
+	return m_stance == AttributeModifierRules::STANCE_UNINITIALIZED ? AttributeModifierRules::STANCE_BATTLE : m_stance;
 }
 
 Bool StancesBehavior::holdsGround(Int stance)
@@ -668,10 +688,13 @@ void StancesBehavior::crc(Xfer* xfer)
 
 void StancesBehavior::xfer(Xfer* xfer)
 {
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
-	BehaviorModule::xfer(xfer);
+	if (version >= 2)
+		UpdateModule::xfer(xfer);
+	else
+		BehaviorModule::xfer(xfer);
 	xfer->xferInt(&m_stance);
 	xfer->xferAsciiString(&m_appliedModifier);
 }

@@ -442,8 +442,12 @@ public:
 	Bool canGrabTarget(const Object* source, const Object* target) const;
 	Bool usesContainedProjectile() const { return m_hasProjectileFilterInContainer && !m_projectileSelf; }
 	Real getUnmodifiedAttackRange() const;
+	Real getUnmodifiedMinimumAttackRange() const { return m_minimumAttackRange; }
 	Real getMinimumAttackRange() const;
 	Int getDelayBetweenShots(const WeaponBonus& bonus) const;
+	Int getMinDelayBetweenShots() const { return m_minDelayBetweenShots; }
+	Int getMaxDelayBetweenShots() const { return m_maxDelayBetweenShots; }
+	Int getRawPreAttackDelay() const { return m_preAttackDelay; }
 	Int getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) const;
 	Real getPrimaryDamage(const WeaponBonus& bonus) const;
 	Real getPrimaryDamageRadius(const WeaponBonus& bonus) const;
@@ -523,6 +527,7 @@ public:
 	Bool isPlayFXWhenStealthed() const { return m_playFXWhenStealthed; }
 	Bool getDieOnDetonate() const { return m_dieOnDetonate; }
 	Bool hasNuggets() const { return !m_nuggets.empty(); }
+	const std::vector<WeaponNugget>& getNuggets() const { return m_nuggets; }
 	Bool usesInnateAttributes() const { return m_useInnateAttributes; }
 	Bool hasProjectileNuggets() const;
 	Bool hasImpactNuggets() const;
@@ -1032,6 +1037,7 @@ public:
 	const WeaponTemplate *findWeaponTemplate(const AsciiString& name) const;
 	const WeaponTemplate *findWeaponTemplate(const char* name) const;
 	const WeaponTemplate *findWeaponTemplateByNameKey( NameKeyType key ) const { return findWeaponTemplatePrivate( key ); }
+	const std::vector<WeaponTemplate*>& getWeaponTemplates() const { return m_weaponTemplateVector; }
 
 	// this dynamically allocates a new Weapon, which is owned (and must be freed!) by the caller.
 	Weapon* allocateNewWeapon(const WeaponTemplate *tmpl, WeaponSlotType wslot) const

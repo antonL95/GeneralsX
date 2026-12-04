@@ -321,6 +321,19 @@ ThingTemplate *ThingFactory::findTemplateInternal( const AsciiString& name, Bool
 //=============================================================================
 Object *ThingFactory::newObject( const ThingTemplate *tmplate, Team *team, ObjectStatusMaskType statusBits )
 {
+	return newObjectFromExactTemplate(selectBuildVariation(tmplate), team, statusBits);
+}
+
+Object* ThingFactory::newProducedObject(const ThingTemplate* tmplate, Team* team)
+{
+	tmplate = selectBuildVariation(tmplate);
+	const ObjectStatusMaskType status = tmplate->isKindOf(KINDOF_HORDE) ? OBJECT_STATUS_MASK_NONE :
+		MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY);
+	return newObjectFromExactTemplate(tmplate, team, status);
+}
+
+const ThingTemplate* ThingFactory::selectBuildVariation(const ThingTemplate* tmplate)
+{
 	if (tmplate == nullptr)
 		throw ERROR_BAD_ARG;
 
@@ -334,7 +347,7 @@ Object *ThingFactory::newObject( const ThingTemplate *tmplate, Team *team, Objec
 			tmplate = tmp;
 	}
 
-	return newObjectFromExactTemplate(tmplate, team, statusBits);
+	return tmplate;
 }
 
 Object *ThingFactory::newObjectFromExactTemplate( const ThingTemplate *tmplate, Team *team, ObjectStatusMaskType statusBits, ObjectID id,

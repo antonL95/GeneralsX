@@ -1668,7 +1668,7 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 		{
 			origin = *curTeam->getFirstItemIn_TeamMemberList()->getPosition();
 		}
-		Object *unit = curTeam->tryToRecruit(curThing, &origin, TheAI->getAiData()->m_maxRecruitDistance);
+		Object *unit = curTeam->tryToRecruit(curThing, &origin, TheAI->getAiData()->m_maxRecruitDistance, FALSE);
 		if (unit)
 		{
 			order->m_numCompleted = 1;
@@ -2573,6 +2573,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 			// create inactive team to place members into as they are built
 			// when team is complete, the team is activated
 			team->m_team = TheTeamFactory->createInactiveTeam( teamProto->getName() );
+			team->m_team->beginProduction();
 			AsciiString teamName = teamProto->getName();
 			teamName.concat(" - starting team build.");
 			TheScriptEngine->AppendDebugMessage(teamName, false);
@@ -2639,7 +2640,7 @@ void AIPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recruitRadiu
 			{
 				int count = unitInfo[i].maxUnits;
 				while (count>0) {
-					Object *unit = theTeam->tryToRecruit(thing, &teamProto->getTemplateInfo()->m_homeLocation, recruitRadius);
+					Object *unit = theTeam->tryToRecruit(thing, &teamProto->getTemplateInfo()->m_homeLocation, recruitRadius, FALSE);
 					if (unit)
 					{
 						unitsRecruited++;
@@ -2735,7 +2736,7 @@ void AIPlayer::queueUnits()
 			}
 			while (order->isWaitingToBuild()) {
 
-				Object *unit = team->m_team->tryToRecruit(order->m_thing, &home, TheAI->getAiData()->m_maxRecruitDistance);
+				Object *unit = team->m_team->tryToRecruit(order->m_thing, &home, TheAI->getAiData()->m_maxRecruitDistance, FALSE);
 				if (unit)
 				{
 					order->m_numCompleted++;
@@ -2906,6 +2907,7 @@ void AIPlayer::checkQueuedTeams()
 				{
 					if (team->areBuildsComplete()) {
 						// Move to ready queue
+						team->m_team->endProduction();
 						removeFrom_TeamBuildQueue(team);
 						prependTo_TeamReadyQueue(team);
 					}	else {
@@ -2934,6 +2936,7 @@ void AIPlayer::checkQueuedTeams()
 			if (team && team->isAllBuilt())
 			{
 				// Move to ready queue
+				team->m_team->endProduction();
 				removeFrom_TeamBuildQueue(team);
 				prependTo_TeamReadyQueue(team);
 				iter = iterate_TeamBuildQueue();
@@ -3642,6 +3645,7 @@ Bool TeamInQueue::areBuildsComplete()
 // ------------------------------------------------------------------------------------------------
 void TeamInQueue::disband()
 {
+	m_team->endProduction();
 	Team *newTeam = m_team->getPrototype()->getControllingPlayer()->getDefaultTeam();
 	AsciiString teamName = m_team->getPrototype()->getName();
 	teamName.concat(" - team disbanded, build time expired.");

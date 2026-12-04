@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "Common/BfmeAssetPath.h"
-#include "Common/File.h"
+#include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/Module.h"
 #include "Common/ThingTemplate.h"

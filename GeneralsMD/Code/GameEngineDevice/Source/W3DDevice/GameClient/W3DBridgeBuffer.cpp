@@ -167,8 +167,6 @@ Bool W3DBridge::cullBridge(CameraClass * camera)
 
 }
 
-#define BRIDGE_FLOAT_AMT (0.25f)
-
 //=============================================================================
 // W3DBridge::init
 //=============================================================================
@@ -808,40 +806,6 @@ void W3DBridgeBuffer::clearAllBridges()
 }
 
 //=============================================================================
-// W3DBridgeBuffer::loadBridges
-//=============================================================================
-/** loadBridges.  When loaded, tell the terrain logic where the bridge is. */
-//=============================================================================
-void W3DBridgeBuffer::loadBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame)
-{
-	// TheSuperHackers @logic-client-separation helmutbuhler 26/4/2025
-	// W3DBridgeBuffer shouldn't add objects to W3DTerrainLogic
-	clearAllBridges();
-	MapObject *pMapObj;
-	MapObject *pMapObj2;
-	for (pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
-		if (pMapObj->getFlag(FLAG_BRIDGE_POINT1)) {
-			pMapObj2 = pMapObj->getNext();
-			if ( !pMapObj2 || !pMapObj2->getFlag(FLAG_BRIDGE_POINT2)) {
-				DEBUG_LOG(("Missing second bridge point.  Ignoring first."));
-			}
-			if (pMapObj2==nullptr) break;
-			if (!pMapObj2->getFlag(FLAG_BRIDGE_POINT2)) continue;
-			Vector3 from, to;
-			from.Set(pMapObj->getLocation()->x, pMapObj->getLocation()->y, 0);
-			from.Z = TheTerrainRenderObject->getHeightMapHeight(from.X, from.Y, nullptr) + BRIDGE_FLOAT_AMT;
-			to.Set(pMapObj2->getLocation()->x, pMapObj2->getLocation()->y, 0);
-			to.Z = TheTerrainRenderObject->getHeightMapHeight(to.X, to.Y, nullptr) + BRIDGE_FLOAT_AMT;
-			addBridge(from, to, pMapObj->getName(), pTerrainLogic, pMapObj->getProperties());
-			pMapObj = pMapObj2;
-		}
-	}
-	if (pTerrainLogic) {
-		pTerrainLogic->updateBridgeDamageStates();
-	}
-}
-
-//=============================================================================
 //=============================================================================
 static RenderObjClass* createTower( SimpleSceneClass *scene,
 																		W3DAssetManager *assetManager,
@@ -1075,26 +1039,23 @@ void W3DBridgeBuffer::worldBuilderUpdateBridgeTowers( W3DAssetManager *assetMana
 //=============================================================================
 /** Adds a bridge.  Name is the GDF object name. */
 //=============================================================================
-void W3DBridgeBuffer::addBridge(Vector3 fromLoc, Vector3 toLoc, AsciiString name, W3DTerrainLogic *pTerrainLogic, Dict *props)
+Bool W3DBridgeBuffer::addBridge(Vector3 fromLoc, Vector3 toLoc, AsciiString name, BridgeInfo *info)
 {
 	if (m_numBridges >= MAX_BRIDGES) {
-		return;
+		return false;
 	}
 
 	if (!m_initialized) {
-		return;
+		return false;
 	}
 	m_bridges[m_numBridges].init(fromLoc, toLoc, name);
-	if (m_bridges[m_numBridges].load(BODY_PRISTINE)) {
-		W3DBridge *pBridge = m_bridges+m_numBridges;
-		if (pTerrainLogic) {
-			BridgeInfo info;
-			pBridge->getBridgeInfo(&info);
-			info.bridgeIndex = m_numBridges;
-			pTerrainLogic->addBridgeToLogic(&info, props, name);
-		}
-		m_numBridges++;
+	if (!m_bridges[m_numBridges].load(BODY_PRISTINE)) {
+		return false;
 	}
+	m_bridges[m_numBridges].getBridgeInfo(info);
+	info->bridgeIndex = m_numBridges;
+	m_numBridges++;
+	return true;
 }
 
 //=============================================================================

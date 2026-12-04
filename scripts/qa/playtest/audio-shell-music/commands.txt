@@ -1,0 +1,4 @@
+10 audio-loop-trace - - 0 virtual
+20 audio-misc-shell - - 0 low
+30 audio-misc-shell - - 0 high
+42 quit - - 0

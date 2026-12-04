@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstring>
+#include <functional>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 enum INIMathFunction
 {
@@ -64,4 +67,43 @@ Type evaluateINIMath(INIMathFunction function, NextToken nextToken, Scan scan)
 			throw INIMathError("#DIVIDE( by zero");
 	}
 	return static_cast<Type>(first / second);
+}
+
+template <typename Type, typename Scan>
+Type evaluateINIDefineValue(const std::string& value, Scan scan)
+{
+	std::vector<std::string> tokens;
+	std::size_t begin = 0;
+	while (begin < value.size())
+	{
+		if (value[begin] == ' ' || value[begin] == '\t' || value[begin] == '\r' || value[begin] == '\n')
+		{
+			++begin;
+			continue;
+		}
+		std::size_t end = begin;
+		while (end < value.size() && value[end] != ' ' && value[end] != '\t' && value[end] != '\r' && value[end] != '\n')
+			++end;
+		tokens.push_back(value.substr(begin, end - begin));
+		begin = end;
+	}
+	if (tokens.empty())
+		throw INIMathError("define value is empty");
+
+	std::size_t next = 0;
+	const auto nextToken = [&tokens, &next]() -> const char* {
+		if (next >= tokens.size())
+			throw INIMathError("define value ends inside a math call");
+		return tokens[next++].c_str();
+	};
+	std::function<Type(const char*)> scanToken = [&](const char* token) -> Type {
+		const INIMathFunction function = findINIMathFunction(token);
+		if (function != INI_MATH_NONE)
+			return evaluateINIMath<Type>(function, nextToken, scanToken);
+		return scan(token);
+	};
+	const Type result = scanToken(nextToken());
+	if (next != tokens.size())
+		throw INIMathError("define value holds more than one value");
+	return result;
 }

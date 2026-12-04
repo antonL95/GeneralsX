@@ -121,7 +121,10 @@
 #include "dx8rendererdebugger.h"
 #include <WWDebug/wwprofile.h>
 
+#include <chrono>
 #include <cstring>
+#include <map>
+#include <set>
 #include <vector>
 
 static unsigned MeshDebugIdCount;
@@ -514,13 +517,85 @@ void MeshClass::Scale(float scalex, float scaley, float scalez)
  * HISTORY:                                                                                    *
  *   3/4/2001   gth : Created.                                                                 *
  *=============================================================================================*/
+namespace
+{
+bool SkinWorkEnabled = false;
+MeshSkinWork SkinWork;
+std::map<const MeshClass *, unsigned long long> SkinRouteInstances[MESH_SKIN_ROUTE_COUNT];
+MeshSkinRoute SkinRouteDraws[MESH_SKIN_ROUTE_COUNT];
+std::set<const MeshClass *> DeformedThisFrame;
+
+class SkinWorkTimer
+{
+public:
+	SkinWorkTimer() : Start(SkinWorkEnabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point()) {}
+	void Stop(size_t vertices)
+	{
+		if (!SkinWorkEnabled)
+			return;
+		SkinWork.calls += 1;
+		SkinWork.vertices += vertices;
+		SkinWork.microseconds += static_cast<unsigned long long>(
+			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - Start).count());
+	}
+
+private:
+	std::chrono::steady_clock::time_point Start;
+};
+}
+
+void MeshClass::Count_Skin_Work(bool enabled)
+{
+	SkinWorkEnabled = enabled;
+	SkinWork = MeshSkinWork();
+}
+
+MeshSkinWork MeshClass::Take_Skin_Work()
+{
+	const MeshSkinWork work = SkinWork;
+	SkinWork = MeshSkinWork();
+	return work;
+}
+
+void MeshClass::Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes)
+{
+	if (!SkinWorkEnabled || route >= MESH_SKIN_ROUTE_COUNT || mesh == nullptr)
+		return;
+	SkinRouteInstances[route].emplace(mesh, vertexBytes);
+	SkinRouteDraws[route].draws += 1;
+	SkinRouteDraws[route].drawBytes += vertexBytes;
+}
+
+void MeshClass::Take_Skin_Routes(MeshSkinRoute (&routes)[MESH_SKIN_ROUTE_COUNT])
+{
+	for (unsigned route = 0; route < MESH_SKIN_ROUTE_COUNT; ++route)
+	{
+		MeshSkinRoute result = SkinRouteDraws[route];
+		for (const auto &instance : SkinRouteInstances[route])
+		{
+			result.instances += 1;
+			result.uniqueBytes += instance.second;
+			if (DeformedThisFrame.count(instance.first) != 0)
+				result.deformed += 1;
+			else
+				result.cached += 1;
+		}
+		routes[route] = result;
+		SkinRouteInstances[route].clear();
+		SkinRouteDraws[route] = MeshSkinRoute();
+	}
+	DeformedThisFrame.clear();
+}
+
 void	MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm)
 {
 	WWASSERT(Model->Get_Flag(MeshGeometryClass::SKIN));
+	SkinWorkTimer timer;
 	const auto &pose = Update_Pose_Cache(true);
 	const size_t bytes = pose.Positions.size() * sizeof(Vector3);
 	memcpy(dst_vert, pose.Positions.data(), bytes);
 	memcpy(dst_norm, pose.Normals.data(), bytes);
+	timer.Stop(pose.Positions.size());
 }
 
 
@@ -542,8 +617,10 @@ void MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert)
 	WWASSERT(Container != nullptr);
 	WWASSERT(Container->Get_HTree() != nullptr);
 
+	SkinWorkTimer timer;
 	const auto &pose = Update_Pose_Cache(false);
 	memcpy(dst_vert, pose.Positions.data(), pose.Positions.size() * sizeof(Vector3));
+	timer.Stop(pose.Positions.size());
 }
 
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
@@ -564,6 +641,11 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 		return cache;
 	}
 
+	if (SkinWorkEnabled)
+	{
+		SkinWork.deforms += 1;
+		DeformedThisFrame.insert(this);
+	}
 	const bool normals = need_normals || cache.NormalsRequested;
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;

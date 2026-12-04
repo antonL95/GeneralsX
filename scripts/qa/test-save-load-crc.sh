@@ -60,6 +60,24 @@ case "$mode" in
     *) usage ;;
 esac
 
+window=$registry/packages/$only/$fixture_mode.window
+if [ -n "$single_only" ] && [ "${PKGS1_FULL_RANGE:-}" != 1 ] && [ -f "$window" ]; then
+    {
+        read -r window_save window_end extra &&
+            [ -z "$extra" ] &&
+            case "$window_save:$window_end" in
+                :*|*:|0*|*:0*|*[!0-9:]*) false ;;
+                *) [ "$window_save" -lt "$window_end" ] ;;
+            esac
+    } < "$window" || {
+        printf 'Invalid standalone fixture window %s. Expected positive SAVE_FRAME and MINIMUM_END_FRAME.\n' "$window" >&2
+        exit 2
+    }
+    save_frame=$window_save
+    [ "$end" -ge "$window_end" ] || end=$window_end
+    count=$((end - save_frame))
+fi
+
 group=
 case "$shard" in
     *-short|*-long) group=${shard##*-}; shard_tag_name=$shard; shard=${shard%-*} ;;
@@ -366,8 +384,12 @@ run() {
     if [ "$mode" != zero-hour ]; then
         set -- -mod "$aotr" -bfme2 "$bfme2" "$@"
     fi
+    case "$phase" in
+        resume) phase_engine=${PKGS1_RESUME_ENGINE:-$engine} ;;
+        *) phase_engine=${PKGS1_SAVE_ENGINE:-$engine} ;;
+    esac
     SAVE_LOAD_PHASE=$phase sh "$fixtures/run-engine.sh" "${SAVE_LOAD_PHASE_TIMEOUT:-900}" "$out/$env_name.env" -- \
-        "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
+        "$phase_engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap "$@" > "$out/$phase.log" 2>&1 || {
         tail -40 "$out/$phase.log" >&2
         grep '^Phase timeout:' "$out/$phase.log" || :
         return 1

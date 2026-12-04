@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/Player.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
@@ -59,29 +60,31 @@ void UpgradeDie::onDie( const DamageInfo *damageInfo )
 {
 	if (!isDieApplicable(damageInfo))
 		return;
+	const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade(getUpgradeDieModuleData()->m_upgradeName);
+	if (!upgrade)
+		return;
+	if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER)
+	{
+		if (Player *player = getObject()->getControllingPlayer())
+			player->removeUpgrade(upgrade);
+		return;
+	}
+
 	//Look for the object that created me.
 	Object *producer = TheGameLogic->findObjectByID( getObject()->getProducerID() );
 	if( producer )
 	{
-		//Okay, we found our parent... now look for the upgrade.
-		const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade( getUpgradeDieModuleData()->m_upgradeName );
-
-		if( upgrade )
+		if( producer->hasUpgrade( upgrade ) )
 		{
-			//We found the upgrade, now see if the parent object has it set...
-			if( producer->hasUpgrade( upgrade ) )
-			{
-				//Cool, now remove it.
-				producer->removeUpgrade( upgrade );
-			}
-			else
-			{
-				DEBUG_CRASH( ("Object %s just died, but is trying to free upgrade %s in it's producer %s%s",
-					getObject()->getTemplate()->getName().str(),
-					getUpgradeDieModuleData()->m_upgradeName.str(),
-					producer->getTemplate()->getName().str(),
-					", which the producer doesn't have. This is used in cases where the producer builds an upgrade that can die... like ranger building scout drones.") );
-			}
+			producer->removeUpgrade( upgrade );
+		}
+		else
+		{
+			DEBUG_CRASH( ("Object %s just died, but is trying to free upgrade %s in it's producer %s%s",
+				getObject()->getTemplate()->getName().str(),
+				getUpgradeDieModuleData()->m_upgradeName.str(),
+				producer->getTemplate()->getName().str(),
+				", which the producer doesn't have. This is used in cases where the producer builds an upgrade that can die... like ranger building scout drones.") );
 		}
 	}
 }
