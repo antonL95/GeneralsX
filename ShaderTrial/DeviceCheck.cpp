@@ -1,6 +1,7 @@
 #include "DeviceCheck.h"
 
 #include "Capture.h"
+#include "FixedSynthetic.h"
 #include "RetailPass.h"
 #include "RetailShader/Bytecode.h"
 #include "RetailShader/FixedDraw.h"
@@ -223,72 +224,78 @@ void DeviceCheck::fixedCaptures(const std::filesystem::path &folder)
 {
 	std::vector<std::filesystem::path> captures;
 	for (const auto &entry : std::filesystem::directory_iterator(folder))
-		if (entry.path().filename().string().starts_with("capture.bin") && isFixedCapture(entry.path().string()))
+		if (entry.is_regular_file() && isFixedCapture(entry.path().string()))
 			captures.push_back(entry.path());
 	std::sort(captures.begin(), captures.end());
-	std::set<std::pair<std::uint64_t, std::uint64_t>> seen;
 	for (const auto &path : captures)
 	{
 		std::string error;
 		const auto capture = readFixedCapture(path.string(), error);
-		const std::string label = path.filename().string();
 		if (!capture)
 		{
-			fail(label, "capture", error);
+			fail(path.filename().string(), "capture", error);
 			continue;
 		}
-		const bool pixelFixed = capture->ps.empty();
-		const auto vertexKey = RetailShader::fixedVertexKey(capture->state, pixelFixed, error);
-		const auto pixelKey = pixelFixed ? RetailShader::fixedPixelKey(capture->state, error) : std::nullopt;
-		if (!vertexKey || (pixelFixed && !pixelKey))
-		{
-			fail(label, "fixed-key", error);
-			continue;
-		}
-		const auto keys = std::make_pair(RetailShader::fixedKeyHash(*vertexKey),
-			pixelFixed ? RetailShader::fixedKeyHash(*pixelKey) : RetailShader::bytecodeHash(capture->ps));
-		if (!seen.insert(keys).second)
-			continue;
-		auto vertex = RetailShader::fixedVertexShader(*vertexKey, error);
-		auto pixel = pixelFixed ? RetailShader::fixedPixelShader(*pixelKey, error)
-								: RetailShader::translateToSpirv(capture->ps, RetailShader::Options{}, error);
-		if (!vertex || !pixel)
-		{
-			fail(label, "fixed-translate", error);
-			continue;
-		}
-		for (auto *translation : {&*vertex, &*pixel})
-			if (translation->spirv.empty())
-			{
-				auto spirv = RetailShader::spirvFromGlsl(translation->text, translation->interface.pixel, error);
-				if (spirv)
-					translation->spirv = std::move(*spirv);
-			}
-		if (vertex->spirv.empty() || pixel->spirv.empty())
-		{
-			fail(label, "fixed-spirv", error);
-			continue;
-		}
-		++m_counts.fixedKeys;
-		Render::ShaderId vertexId, pixelId;
-		if (!shader(*vertex, label + " ff-vs", &vertexId) || !shader(*pixel, label + " ff-ps", &pixelId))
-			continue;
-		RetailShader::FixedVertexKey clipKey = *vertexKey;
-		clipKey.clipPlanes = clipKey.position != RetailShader::PositionKind::Screen;
-		if (clipKey.clipPlanes && !vertexKey->clipPlanes)
-		{
-			auto clip = RetailShader::fixedVertexShader(clipKey, error);
-			auto spirv = clip ? RetailShader::spirvFromGlsl(clip->text, false, error) : std::nullopt;
-			if (!spirv)
-				fail(label, "fixed-clip", error);
-			else
-			{
-				clip->spirv = std::move(*spirv);
-				shader(*clip, label + " ff-vs-clip");
-			}
-		}
-		pipeline(*vertex, vertexId, pixelId, RetailShader::PassState{}, false, label + " ff");
+		fixedDraw(capture->state, capture->ps, path.filename().string());
 	}
+	for (const auto &draw : syntheticFixedDraws())
+		fixedDraw(draw.state, {}, draw.name);
+}
+
+void DeviceCheck::fixedDraw(const RetailShader::FixedDrawState &state, const std::vector<uint32_t> &ps, const std::string &label)
+{
+	std::string error;
+	const bool pixelFixed = ps.empty();
+	const auto vertexKey = RetailShader::fixedVertexKey(state, pixelFixed, error);
+	const auto pixelKey = pixelFixed ? RetailShader::fixedPixelKey(state, error) : std::nullopt;
+	if (!vertexKey || (pixelFixed && !pixelKey))
+	{
+		fail(label, "fixed-key", error);
+		return;
+	}
+	const auto keys = std::make_pair(RetailShader::fixedKeyHash(*vertexKey),
+		pixelFixed ? RetailShader::fixedKeyHash(*pixelKey) : RetailShader::bytecodeHash(ps));
+	if (!m_fixedSeen.insert(keys).second)
+		return;
+	auto vertex = RetailShader::fixedVertexShader(*vertexKey, error);
+	auto pixel = pixelFixed ? RetailShader::fixedPixelShader(*pixelKey, error)
+							: RetailShader::translateToSpirv(ps, RetailShader::Options{}, error);
+	if (!vertex || !pixel)
+	{
+		fail(label, "fixed-translate", error);
+		return;
+	}
+	for (auto *translation : {&*vertex, &*pixel})
+		if (translation->spirv.empty())
+		{
+			auto spirv = RetailShader::spirvFromGlsl(translation->text, translation->interface.pixel, error);
+			if (spirv)
+				translation->spirv = std::move(*spirv);
+		}
+	if (vertex->spirv.empty() || pixel->spirv.empty())
+	{
+		fail(label, "fixed-spirv", error);
+		return;
+	}
+	++m_counts.fixedKeys;
+	Render::ShaderId vertexId, pixelId;
+	if (!shader(*vertex, label + " ff-vs", &vertexId) || !shader(*pixel, label + " ff-ps", &pixelId))
+		return;
+	RetailShader::FixedVertexKey clipKey = *vertexKey;
+	clipKey.clipPlanes = clipKey.position != RetailShader::PositionKind::Screen;
+	if (clipKey.clipPlanes && !vertexKey->clipPlanes)
+	{
+		auto clip = RetailShader::fixedVertexShader(clipKey, error);
+		auto spirv = clip ? RetailShader::spirvFromGlsl(clip->text, false, error) : std::nullopt;
+		if (!spirv)
+			fail(label, "fixed-clip", error);
+		else
+		{
+			clip->spirv = std::move(*spirv);
+			shader(*clip, label + " ff-vs-clip");
+		}
+	}
+	pipeline(*vertex, vertexId, pixelId, RetailShader::PassState{}, false, label + " ff");
 }
 
 

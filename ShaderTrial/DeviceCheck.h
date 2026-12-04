@@ -2,14 +2,17 @@
 
 #include "RenderDevice.h"
 #include "RetailShader/EffectState.h"
+#include "RetailShader/FixedDraw.h"
 #include "RetailShader/Translator.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace ShaderTrial
 {
@@ -33,12 +36,14 @@ public:
 	const DeviceCounts &counts() const { return m_counts; }
 
 private:
+	void fixedDraw(const RetailShader::FixedDrawState &state, const std::vector<uint32_t> &ps, const std::string &label);
 	void fail(const std::string &label, const std::string &stage, const std::string &message);
 	bool pipeline(const RetailShader::Translation &vertex, Render::ShaderId vertexId, Render::ShaderId pixelId,
 		const RetailShader::PassState &state, bool positionOnly, const std::string &label);
 
 	std::unique_ptr<Render::Device> m_device;
 	std::map<std::pair<std::uint64_t, bool>, Render::ShaderId> m_shaders;
+	std::set<std::pair<std::uint64_t, std::uint64_t>> m_fixedSeen;
 	DeviceCounts m_counts;
 };
 

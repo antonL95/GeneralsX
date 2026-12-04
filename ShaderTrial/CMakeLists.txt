@@ -120,6 +120,8 @@ add_executable(retail_shader_device
     DeviceCheck.cpp
     DeviceCheck.h
     DeviceMain.cpp
+    FixedSynthetic.cpp
+    FixedSynthetic.h
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RetailPass.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp
@@ -137,6 +139,8 @@ add_executable(retail_shader_ffkeys
     FixedDescribe.cpp
     FixedDescribe.h
     FixedKeysMain.cpp
+    FixedSynthetic.cpp
+    FixedSynthetic.h
 )
 target_compile_features(retail_shader_ffkeys PRIVATE cxx_std_20)
 target_link_libraries(retail_shader_ffkeys PRIVATE core_retail_shader)

@@ -1,10 +1,24 @@
 #include "Capture.h"
 #include "FixedDescribe.h"
+#include "FixedSynthetic.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <vector>
+
+namespace
+{
+
+void describe(const RetailShader::FixedDrawState &state, bool pixelFixed, const std::string &name)
+{
+	std::printf("vertex\t%s\t%s\n", ShaderTrial::describeFixedVertex(state, pixelFixed).c_str(), name.c_str());
+	std::printf("pixel\t%s\t%s\n", pixelFixed ? ShaderTrial::describeFixedPixel(state).c_str() : "shader", name.c_str());
+	std::printf("fog\t%s\t%s\t%s\n", ShaderTrial::describeFog(state).c_str(), pixelFixed ? "ffpixel" : "shaderpixel", name.c_str());
+	std::printf("alphatest\t%s\t%s\n", ShaderTrial::describeAlphaTest(state).c_str(), name.c_str());
+}
+
+}
 
 int main(int argc, char **argv)
 {
@@ -30,13 +44,10 @@ int main(int argc, char **argv)
 			++failures;
 			continue;
 		}
-		const bool pixelFixed = capture->ps.empty();
-		std::printf("vertex\t%s\t%s\n", ShaderTrial::describeFixedVertex(capture->state, pixelFixed).c_str(), name.c_str());
-		std::printf("pixel\t%s\t%s\n", pixelFixed ? ShaderTrial::describeFixedPixel(capture->state).c_str() : "shader", name.c_str());
-		std::printf("fog\t%s\t%s\t%s\n", ShaderTrial::describeFog(capture->state).c_str(), pixelFixed ? "ffpixel" : "shaderpixel",
-			name.c_str());
-		std::printf("alphatest\t%s\t%s\n", ShaderTrial::describeAlphaTest(capture->state).c_str(), name.c_str());
+		describe(capture->state, capture->ps.empty(), name);
 	}
+	for (const auto &draw : ShaderTrial::syntheticFixedDraws())
+		describe(draw.state, true, draw.name);
 	std::printf("captures\t%zu\tfailures=%u\n", captures.size(), failures);
 	return failures ? 1 : 0;
 }
