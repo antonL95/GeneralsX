@@ -7,6 +7,8 @@
 #include "GameLogic/Armor.h"
 #include "GameLogic/ArmorSet.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/Locomotor.h"
+#include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ActiveBody.h"
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Weapon.h"
@@ -39,6 +41,171 @@ const ActiveBodyModuleData* findActiveBodyData(const ThingTemplate& tmpl)
 	return nullptr;
 }
 
+const AIUpdateModuleData* findAIUpdateData(const ThingTemplate& tmpl)
+{
+	const ModuleInfo& modules = tmpl.getBehaviorModuleInfo();
+	const Int count = modules.getCount();
+	for (Int i = 0; i < count; ++i)
+	{
+		if (const auto* ai = dynamic_cast<const AIUpdateModuleData*>(modules.getNthData(i)))
+			return ai;
+	}
+	return nullptr;
+}
+
+std::string baseLocomotorName(const LocomotorTemplate* tmpl)
+{
+	if (!tmpl)
+		return {};
+	const LocomotorTemplate* base = tmpl->getRotwkVariantBase() ? tmpl->getRotwkVariantBase() : tmpl;
+	return base->getName().str();
+}
+
+void writeLocoFloat(FILE* out, const char* name, const char* field, Real value)
+{
+	const double normalized = value == 0.0f ? 0.0 : static_cast<double>(value);
+	std::fprintf(out, "locomotor\t%s\t%s\t%.4f\n", name, field, normalized);
+}
+
+void writeLocoInt(FILE* out, const char* name, const char* field, Int value)
+{
+	std::fprintf(out, "locomotor\t%s\t%s\t%d\n", name, field, value);
+}
+
+void writeLocoUInt(FILE* out, const char* name, const char* field, UnsignedInt value)
+{
+	std::fprintf(out, "locomotor\t%s\t%s\t%u\n", name, field, value);
+}
+
+void writeLocoBool(FILE* out, const char* name, const char* field, Bool value)
+{
+	std::fprintf(out, "locomotor\t%s\t%s\t%d\n", name, field, value ? 1 : 0);
+}
+
+std::size_t dumpLocomotorTemplate(FILE* out, const LocomotorTemplate& loco, Bool retail, Int frameScale)
+{
+	const char* name = loco.getName().str();
+	const RotwkLocomotorRules::Authored& rotwk = loco.getRotwkAuthored();
+	const Real scale = static_cast<Real>(frameScale);
+	const UnsignedInt uScale = static_cast<UnsignedInt>(frameScale);
+
+	const Real speed = loco.getMaxSpeed() * scale;
+	const Real speedLimitZ = loco.getSpeedLimitZ() == FAST_AS_POSSIBLE
+		? loco.getSpeedLimitZ()
+		: loco.getSpeedLimitZ() * scale;
+	const Real speedDamaged = retail
+		? (rotwk.speedDamagedFraction >= 0.0f ? rotwk.speedDamagedFraction : 1.0f)
+		: loco.getMaxSpeedDamaged() * scale;
+	const Real minSpeed = retail
+		? rotwk.minSpeedFraction
+		: loco.getMinSpeed() * scale;
+	const Real minTurnSpeed = retail
+		? (rotwk.minTurnSpeedFraction >= 0.0f ? rotwk.minTurnSpeedFraction : loco.getMinTurnSpeed())
+		: loco.getMinTurnSpeed() * scale;
+	const Real lift = retail
+		? (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLift())
+		: loco.getLift();
+	const Real liftDamaged = retail
+		? (rotwk.liftDamagedFraction >= 0.0f
+			? rotwk.liftDamagedFraction
+			: (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLiftDamaged()))
+		: loco.getLiftDamaged();
+	const UnsignedInt turnTime = rotwk.turnFrames / uScale;
+	const UnsignedInt turnTimeDamaged = (rotwk.turnFramesDamaged > 0 ? rotwk.turnFramesDamaged : rotwk.turnFrames) / uScale;
+	const UnsignedInt acceleration = rotwk.accelerationFrames / uScale;
+	const UnsignedInt braking = rotwk.brakingFrames / uScale;
+
+	writeLocoFloat(out, name, "AccDecTrigger", rotwk.accelDecelTrigger);
+	writeLocoUInt(out, name, "Acceleration", acceleration);
+	writeLocoFloat(out, name, "AccelerationPitchLimit", loco.getAccelPitchLimit());
+	writeLocoFloat(out, name, "AeleronCorrectionDegree", loco.getAeleronCorrectionDegree());
+	writeLocoFloat(out, name, "AeleronCorrectionRate", loco.getAeleronCorrectionRate());
+	writeLocoInt(out, name, "AirborneTargetingHeight", loco.getAirborneTargetingHeight());
+	writeLocoBool(out, name, "AllowAirborneMotiveForce", loco.getAllowMotiveForceWhileAirborne());
+	writeLocoInt(out, name, "Appearance", static_cast<Int>(loco.getAppearance()));
+	writeLocoBool(out, name, "Apply2DFrictionWhenAirborne", loco.getApply2DFrictionWhenAirborne());
+	writeLocoFloat(out, name, "BackingUpAngle", rotwk.backingUpAngle);
+	writeLocoFloat(out, name, "BackingUpDistanceMax", rotwk.backingUpDistanceMax);
+	writeLocoFloat(out, name, "BackingUpDistanceMin", rotwk.backingUpDistanceMin);
+	writeLocoFloat(out, name, "BackingUpSpeed", rotwk.backingUpSpeedFraction);
+	writeLocoBool(out, name, "BackingUpStopWhenTurning", rotwk.backingUpStopWhenTurning);
+	writeLocoFloat(out, name, "BounceAmount", loco.getBounceKick() * scale);
+	writeLocoUInt(out, name, "Braking", braking);
+	writeLocoBool(out, name, "BurningDeathIsCavalry", rotwk.burningDeathIsCavalry);
+	writeLocoFloat(out, name, "BurningDeathRadius", rotwk.burningDeathRadius);
+	writeLocoInt(out, name, "CanMoveBackwards", loco.getCanMoveBackward());
+	writeLocoBool(out, name, "ChargeAvailable", rotwk.chargeAvailable);
+	writeLocoBool(out, name, "ChargeIgnoresCondition", rotwk.chargeIgnoresCondition);
+	writeLocoFloat(out, name, "ChargeSpeed", rotwk.chargeSpeedFraction);
+	writeLocoFloat(out, name, "CirclingRadius", loco.getCirclingRadius());
+	writeLocoFloat(out, name, "CloseEnoughDist", loco.getCloseEnoughDist());
+	writeLocoBool(out, name, "CloseEnoughDist3D", loco.isCloseEnoughDist3D());
+	writeLocoBool(out, name, "CrewPowered", rotwk.crewPowered);
+	writeLocoBool(out, name, "DownhillOnly", loco.getDownhillOnly());
+	writeLocoFloat(out, name, "ElevatorCorrectionDegree", loco.getElevatorCorrectionDegree());
+	writeLocoFloat(out, name, "ElevatorCorrectionRate", loco.getElevatorCorrectionRate());
+	writeLocoBool(out, name, "EnableHighSpeedTurnModelconditions", rotwk.enableHighSpeedTurnModelConditions);
+	writeLocoFloat(out, name, "FastTurnRadius", loco.getFastTurnRadius());
+	writeLocoInt(out, name, "FormationPriority", rotwk.formationPriority);
+	writeLocoFloat(out, name, "ForwardAccelerationPitchFactor", loco.getForwardAccelCoef());
+	writeLocoFloat(out, name, "ForwardVelocityPitchFactor", loco.getForwardVelCoef());
+	writeLocoFloat(out, name, "FrontWheelTurnAngle", loco.getWheelTurnAngle());
+	writeLocoBool(out, name, "HasSuspension", loco.hasSuspension());
+	writeLocoFloat(out, name, "LateralAccelerationRollFactor", loco.getLateralAccelCoef());
+	writeLocoFloat(out, name, "LateralVelocityRollFactor", loco.getLateralVelCoef());
+	writeLocoFloat(out, name, "Lift", lift);
+	writeLocoFloat(out, name, "LiftDamaged", liftDamaged);
+	writeLocoBool(out, name, "LocomotorWorksWhenDead", loco.getLocomotorWorksWhenDead());
+	writeLocoFloat(out, name, "LookAheadMult", loco.getLookAheadMult());
+	writeLocoFloat(out, name, "MaxOverlappedHeight", rotwk.maxOverlappedHeight);
+	writeLocoFloat(out, name, "MaxThrustAngle", loco.getMaxThrustAngle());
+	writeLocoFloat(out, name, "MaxTurnWithoutReform", loco.getMaxTurnWithoutReform());
+	writeLocoFloat(out, name, "MaximumWheelCompression", loco.getMaximumWheelCompression());
+	writeLocoFloat(out, name, "MaximumWheelExtension", loco.getMaximumWheelExtension());
+	writeLocoFloat(out, name, "MinSpeed", minSpeed);
+	writeLocoFloat(out, name, "MinTurnSpeed", minTurnSpeed);
+	writeLocoBool(out, name, "NonDirtyTransform", loco.getNonDirtyTransform());
+	writeLocoFloat(out, name, "PitchDamping", loco.getPitchDamping());
+	writeLocoFloat(out, name, "PitchInDirectionOfZVelFactor", loco.getPitchByZVelCoef());
+	writeLocoFloat(out, name, "PitchStiffness", loco.getPitchStiffness());
+	writeLocoFloat(out, name, "PreferredAttackHeight", loco.getPreferredAttackHeight());
+	writeLocoFloat(out, name, "PreferredHeight", loco.getPreferredHeight());
+	writeLocoFloat(out, name, "PreferredHeightDamping", loco.getPreferredHeightDamping());
+	writeLocoFloat(out, name, "RiverModifier", rotwk.riverModifier);
+	writeLocoFloat(out, name, "RollDamping", loco.getRollDamping());
+	writeLocoFloat(out, name, "RollStiffness", loco.getRollStiffness());
+	writeLocoFloat(out, name, "RudderCorrectionDegree", loco.getRudderCorrectionDegree());
+	writeLocoFloat(out, name, "RudderCorrectionRate", loco.getRudderCorrectionRate());
+	writeLocoBool(out, name, "ScalesWalls", rotwk.scalesWalls);
+	writeLocoFloat(out, name, "SlideIntoPlaceTime", loco.getSlideIntoPlaceTime() / scale);
+	writeLocoFloat(out, name, "SlowTurnRadius", loco.getSlowTurnRadius());
+	writeLocoFloat(out, name, "Speed", speed);
+	writeLocoFloat(out, name, "SpeedDamaged", speedDamaged);
+	writeLocoFloat(out, name, "SpeedLimitZ", speedLimitZ);
+	writeLocoBool(out, name, "StickToGround", loco.getStickToGround());
+	writeLocoInt(out, name, "Surfaces", static_cast<Int>(loco.getSurfaces()));
+	writeLocoFloat(out, name, "SwoopAccelerationRate", loco.getSwoopAccelerationRate());
+	writeLocoFloat(out, name, "SwoopStandoffHeight", loco.getSwoopStandoffHeight());
+	writeLocoFloat(out, name, "SwoopStandoffRadius", loco.getSwoopStandoffRadius());
+	writeLocoFloat(out, name, "SwoopTerminalVelocity", loco.getSwoopTerminalVelocity());
+	writeLocoFloat(out, name, "TurnPivotOffset", loco.getTurnPivotOffset());
+	writeLocoFloat(out, name, "TurnThreshold", rotwk.turnThreshold);
+	writeLocoFloat(out, name, "TurnThresholdHS", rotwk.turnThresholdHighSpeed);
+	writeLocoUInt(out, name, "TurnTime", turnTime);
+	writeLocoUInt(out, name, "TurnTimeDamaged", turnTimeDamaged);
+	writeLocoBool(out, name, "TurnWhileMoving", loco.getTurnWhileMoving());
+	writeLocoFloat(out, name, "UniformAxialDamping", loco.getUniformAxialDamping());
+	writeLocoBool(out, name, "UseTerrainSmoothing", rotwk.useTerrainSmoothing);
+	writeLocoBool(out, name, "WaitForFormation", loco.getWaitForFormation());
+	writeLocoFloat(out, name, "WalkDistance", rotwk.walkDistance);
+	writeLocoFloat(out, name, "WanderAboutPointRadius", loco.getWanderAboutPointRadius());
+	writeLocoFloat(out, name, "WanderLengthFactor", loco.getWanderLengthFactor());
+	writeLocoFloat(out, name, "WanderWidthFactor", loco.getWanderWidthFactor());
+	writeLocoInt(out, name, "ZAxisBehavior", static_cast<Int>(loco.getBehaviorZ()));
+
+	return 87;
+}
+
 void dumpTemplates(const RetailTestCommands::Context& ctx)
 {
 	const char* path = ctx.argument;
@@ -48,7 +215,7 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 		std::fflush(stderr);
 		return;
 	}
-	if (!TheThingFactory || !TheWeaponStore || !TheArmorStore || !TheNameKeyGenerator)
+	if (!TheThingFactory || !TheWeaponStore || !TheArmorStore || !TheLocomotorStore || !TheNameKeyGenerator)
 	{
 		std::fprintf(stderr, "TEST frame %u: dump-templates stores unavailable\n", ctx.frame);
 		std::fflush(stderr);
@@ -103,6 +270,7 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 	std::size_t objectRows = 0;
 	std::size_t armorSetRows = 0;
 	std::size_t weaponSetRows = 0;
+	std::size_t locoSetRows = 0;
 
 	for (const ThingTemplate* tmpl : templates)
 	{
@@ -150,6 +318,38 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 				++weaponSetRows;
 				usedWeapons[weaponName] = weapon;
 			}
+		}
+
+		std::map<Int, std::pair<std::string, Real>> locoSets;
+		if (const AIUpdateModuleData* aiData = findAIUpdateData(*tmpl))
+		{
+			for (const auto& entry : aiData->m_locomotorTemplates)
+			{
+				const LocomotorTemplate* first = nullptr;
+				for (const LocomotorTemplate* candidate : entry.second)
+				{
+					if (candidate)
+					{
+						first = candidate;
+						break;
+					}
+				}
+				if (first)
+					locoSets[static_cast<Int>(entry.first)] = { baseLocomotorName(first), 0.0f };
+			}
+		}
+		for (const ThingTemplate::RotWKLocomotorSet& entry : tmpl->getRotWKObjectData().locomotorSets)
+		{
+			if (entry.setType < 0)
+				continue;
+			locoSets[entry.setType] = { baseLocomotorName(entry.resolved), entry.speed };
+		}
+		for (const auto& entry : locoSets)
+		{
+			std::fprintf(out, "locoset\t%s\tset%d.locomotor\t%s\n", name, entry.first, entry.second.first.c_str());
+			const double speedVal = entry.second.second == 0.0f ? 0.0 : static_cast<double>(entry.second.second);
+			std::fprintf(out, "locoset\t%s\tset%d.speed\t%.4f\n", name, entry.first, speedVal);
+			locoSetRows += 2;
 		}
 	}
 
@@ -240,11 +440,32 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 		}
 	}
 
+	std::vector<const LocomotorTemplate*> locomotors;
+	for (const auto& entry : TheLocomotorStore->getLocomotorTemplates())
+	{
+		const LocomotorTemplate* base = entry.second;
+		if (!base || base->getRotwkVariantBase() != nullptr)
+			continue;
+		const auto* loco = static_cast<const LocomotorTemplate*>(base->getFinalOverride());
+		if (!loco || loco->getName().isEmpty())
+			continue;
+		locomotors.push_back(loco);
+	}
+	std::sort(locomotors.begin(), locomotors.end(), [](const LocomotorTemplate* a, const LocomotorTemplate* b)
+	{
+		return std::strcmp(a->getName().str(), b->getName().str()) < 0;
+	});
+
+	const Bool retail = RetailFileLayers::enabled();
+	std::size_t locomotorRows = 0;
+	for (const LocomotorTemplate* loco : locomotors)
+		locomotorRows += dumpLocomotorTemplate(out, *loco, retail, frameScale);
+
 	std::fclose(out);
 	std::fprintf(stderr,
-		"TEST frame %u: dump-templates path=%s side=%s object=%zu armorset=%zu weaponset=%zu weapon=%zu armor=%zu\n",
+		"TEST frame %u: dump-templates path=%s side=%s object=%zu armorset=%zu weaponset=%zu locoset=%zu weapon=%zu armor=%zu locomotor=%zu\n",
 		ctx.frame, path, sideFilter.empty() ? "*" : sideFilter.c_str(),
-		objectRows, armorSetRows, weaponSetRows, weaponRows, armorRows);
+		objectRows, armorSetRows, weaponSetRows, locoSetRows, weaponRows, armorRows, locomotorRows);
 	std::fflush(stderr);
 }
 }
