@@ -63,6 +63,17 @@ std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, co
 	return translation;
 }
 
+bool finishWithSpirv(Translation &translation, bool pixel, std::string &error)
+{
+	if (!translation.spirv.empty())
+		return true;
+	auto spirv = spirvFromGlsl(translation.text, pixel, error);
+	if (!spirv)
+		return false;
+	translation.spirv = std::move(*spirv);
+	return true;
+}
+
 MslOptions mslContract(const Interface &interface)
 {
 	return mslContract(interface.pixel, textureSlotMask(interface));

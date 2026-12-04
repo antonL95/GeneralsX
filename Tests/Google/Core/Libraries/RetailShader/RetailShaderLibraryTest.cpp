@@ -1,5 +1,9 @@
 #include "RetailShader/ShaderLibrary.h"
 
+#ifdef RETAIL_SHADER_HAS_SPIRV
+#include "RetailShader/Spirv.h"
+#endif
+
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -273,3 +277,66 @@ TEST(RetailShaderLibraryTest, RemovesCachesOfOtherTranslatorVersions)
 	EXPECT_EQ(removeStaleCaches(folder / "missing"), 0u);
 	std::filesystem::remove_all(folder);
 }
+
+TEST(RetailShaderLibraryTest, OpensInItsFolderAndClearsOtherVersions)
+{
+	const auto folder = cachePath("retail-shader-library-open") / "ShaderCache";
+	std::filesystem::remove_all(folder.parent_path());
+	std::string error;
+	{
+		Counters counters;
+		auto opened = openShaderLibrary(folder, countingTranslate(counters), countingFinish(counters));
+		ASSERT_TRUE(opened.library);
+		EXPECT_TRUE(opened.folderReady);
+		EXPECT_EQ(opened.staleRemoved, 0u);
+		EXPECT_TRUE(std::filesystem::is_directory(folder));
+		ASSERT_NE(opened.library->shaderFor(pixelProgram(2), Options{}, error), nullptr) << error;
+		ASSERT_TRUE(opened.library->save(error)) << error;
+	}
+	EXPECT_TRUE(std::filesystem::exists(folder / cacheFileName()));
+	std::ofstream(folder / "retail-shader-v1.cache", std::ios::binary) << "x";
+	Counters counters;
+	auto opened = openShaderLibrary(folder, countingTranslate(counters), countingFinish(counters));
+	EXPECT_EQ(opened.staleRemoved, 1u);
+	EXPECT_EQ(opened.library->stats().loaded, 1u);
+	ASSERT_NE(opened.library->shaderFor(pixelProgram(2), Options{}, error), nullptr) << error;
+	EXPECT_EQ(counters.translated, 0u);
+	std::filesystem::remove_all(folder.parent_path());
+}
+
+TEST(RetailShaderLibraryTest, WorksInMemoryWhenTheFolderCannotBeMade)
+{
+	const auto blocker = cachePath("retail-shader-library-blocker");
+	std::filesystem::remove_all(blocker);
+	std::ofstream(blocker, std::ios::binary) << "x";
+	Counters counters;
+	auto opened = openShaderLibrary(blocker / "ShaderCache", countingTranslate(counters), countingFinish(counters));
+	ASSERT_TRUE(opened.library);
+	EXPECT_FALSE(opened.folderReady);
+	std::string error;
+	ASSERT_NE(opened.library->shaderFor(pixelProgram(2), Options{}, error), nullptr) << error;
+	EXPECT_TRUE(opened.library->save(error)) << error;
+	EXPECT_FALSE(std::filesystem::exists(blocker / "ShaderCache"));
+	std::filesystem::remove(blocker);
+}
+
+#ifdef RETAIL_SHADER_HAS_SPIRV
+TEST(RetailShaderLibraryTest, FinishesGlslOnlyTranslationsWithSpirv)
+{
+	Translation translation;
+	translation.text = "#version 450\nlayout(location = 0) out vec4 target;\nvoid main() { target = vec4(1.0); }\n";
+	std::string error;
+	ASSERT_TRUE(finishWithSpirv(translation, true, error)) << error;
+	ASSERT_GT(translation.spirv.size(), 5u);
+	EXPECT_EQ(translation.spirv[0], 0x07230203u);
+	const std::vector<uint32_t> kept = {0x07230203u, 7u};
+	translation.spirv = kept;
+	EXPECT_TRUE(finishWithSpirv(translation, true, error));
+	EXPECT_EQ(translation.spirv, kept);
+	Translation broken;
+	broken.text = "#version 450\nvoid main() { undefined_name = 1; }\n";
+	EXPECT_FALSE(finishWithSpirv(broken, true, error));
+	EXPECT_FALSE(error.empty());
+	EXPECT_TRUE(broken.spirv.empty());
+}
+#endif

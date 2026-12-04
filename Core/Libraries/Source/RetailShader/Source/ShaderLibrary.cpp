@@ -152,4 +152,18 @@ bool ShaderLibrary::save(std::string &error)
 	return false;
 }
 
+OpenedLibrary openShaderLibrary(const std::filesystem::path &folder, TranslateFunction translate, FinishFunction finish,
+	std::uintmax_t sizeLimit)
+{
+	OpenedLibrary opened;
+	std::error_code code;
+	std::filesystem::create_directories(folder, code);
+	opened.folderReady = !code && std::filesystem::is_directory(folder, code);
+	if (opened.folderReady)
+		opened.staleRemoved = removeStaleCaches(folder);
+	opened.library = std::make_unique<ShaderLibrary>(opened.folderReady ? folder / cacheFileName() : std::filesystem::path(),
+		std::move(translate), std::move(finish), sizeLimit);
+	return opened;
+}
+
 }

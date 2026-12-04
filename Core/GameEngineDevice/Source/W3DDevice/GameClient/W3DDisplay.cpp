@@ -44,6 +44,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DTextureAudit.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/W3DShaderLibrary.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
@@ -503,6 +504,7 @@ W3DDisplay::W3DDisplay()
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
+	W3DShaderLibrary::Close();
 	m_layerFrame.reset();
 	W3DBuffDraw::reset();
 #ifdef PROFILER_ENABLED
@@ -1162,6 +1164,8 @@ void W3DDisplay::init()
 				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
 			}
+			if (metal)
+				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
 		}
 #endif
 		WW3DErrorType ww3d_result = WW3D::Init( deviceWindow );

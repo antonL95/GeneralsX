@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -62,5 +63,15 @@ private:
 	std::uintmax_t m_sizeLimit;
 	bool m_dirty = false;
 };
+
+struct OpenedLibrary
+{
+	std::unique_ptr<ShaderLibrary> library;
+	size_t staleRemoved = 0;
+	bool folderReady = false;
+};
+
+OpenedLibrary openShaderLibrary(const std::filesystem::path &folder, TranslateFunction translate, FinishFunction finish,
+	std::uintmax_t sizeLimit = cacheFileLimit);
 
 }

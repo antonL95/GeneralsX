@@ -1,0 +1,70 @@
+#include "W3DDevice/GameClient/W3DShaderLibrary.h"
+
+#pragma push_macro("interface")
+#undef interface
+#include "RetailShader/ShaderLibrary.h"
+#include "RetailShader/Spirv.h"
+#pragma pop_macro("interface")
+
+#include <cstdio>
+#include <memory>
+#include <string>
+
+namespace W3DShaderLibrary
+{
+namespace
+{
+
+std::unique_ptr<RetailShader::ShaderLibrary> &Library()
+{
+	static std::unique_ptr<RetailShader::ShaderLibrary> library;
+	return library;
+}
+
+}
+
+bool Open(const std::filesystem::path &userData)
+{
+	if (Library())
+		return true;
+	if (userData.empty())
+	{
+		std::fprintf(stderr, "[ShaderCache] no user data folder, shaders stay in memory\n");
+		Library() = std::make_unique<RetailShader::ShaderLibrary>(std::filesystem::path(), RetailShader::translateToSpirv,
+			RetailShader::finishWithSpirv);
+		return false;
+	}
+	const std::filesystem::path folder = userData / Folder_Name;
+	auto opened = RetailShader::openShaderLibrary(folder, RetailShader::translateToSpirv, RetailShader::finishWithSpirv);
+	Library() = std::move(opened.library);
+	const RetailShader::LibraryStats &stats = Library()->stats();
+	if (!opened.folderReady)
+		std::fprintf(stderr, "[ShaderCache] cannot create %s, shaders stay in memory\n", folder.string().c_str());
+	else
+		std::fprintf(stderr, "[ShaderCache] %s: %zu shaders loaded, %zu old cache files removed\n",
+			(folder / RetailShader::cacheFileName()).string().c_str(), stats.loaded, opened.staleRemoved);
+	if (!stats.loadError.empty())
+		std::fprintf(stderr, "[ShaderCache] cache file dropped: %s\n", stats.loadError.c_str());
+	return opened.folderReady;
+}
+
+RetailShader::ShaderLibrary *Get()
+{
+	return Library().get();
+}
+
+void Close()
+{
+	auto &library = Library();
+	if (!library)
+		return;
+	const RetailShader::LibraryStats &stats = library->stats();
+	std::string error;
+	if (!library->save(error))
+		std::fprintf(stderr, "[ShaderCache] %s\n", error.c_str());
+	std::fprintf(stderr, "[ShaderCache] %zu loaded, %zu built, %zu reused, %zu failed\n", stats.loaded, stats.built,
+		stats.hits, stats.failures);
+	library.reset();
+}
+
+}
