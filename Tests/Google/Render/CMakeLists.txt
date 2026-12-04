@@ -1,14 +1,22 @@
 set(render_dir ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
+set(render_test_dir ${PROJECT_SOURCE_DIR}/Tests/Google/Core/Libraries/WW3D2)
 add_executable(z_render_test
     FrameMathTest.cpp
     RenderMemoryPoolsTest.cpp
     ${render_dir}/FrameMath.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
+    ${render_test_dir}/RenderTextureConvertTest.cpp
+    ${render_test_dir}/RenderTextureDirtyRectTest.cpp
+    ${render_test_dir}/RenderTextureFormatTest.cpp
+    ${render_dir}/RenderDevice.cpp
+    ${render_dir}/RenderTextureConvert.cpp
+    ${render_dir}/RenderTextureDirtyRect.cpp
+    ${render_dir}/RenderTextureFormat.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
 if(APPLE)
-    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp ${render_dir}/RenderDevice.cpp)
+    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp)
     target_compile_definitions(z_render_test PRIVATE GENERALSX_RENDER_METAL)
     target_link_libraries(z_render_test PRIVATE core_render_metal)
 elseif(TARGET core_render_vulkan)
