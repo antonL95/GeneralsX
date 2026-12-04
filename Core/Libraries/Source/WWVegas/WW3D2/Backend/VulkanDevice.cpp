@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "RenderMemoryPools.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -201,8 +202,16 @@ void Layout_Barrier(VkCommandBuffer commands, VkImage image, VkImageAspectFlags 
 
 struct Allocation
 {
+	PoolAllocation pool;
 	VkDeviceMemory memory = VK_NULL_HANDLE;
+	VkDeviceSize offset = 0;
 	VkDeviceSize size = 0;
+	void *mapped = nullptr;
+};
+
+struct MemoryBlock
+{
+	VkDeviceMemory memory = VK_NULL_HANDLE;
 	void *mapped = nullptr;
 };
 
@@ -310,6 +319,9 @@ public:
 		vkGetPhysicalDeviceQueueFamilyProperties(Vk.physical, &families, familyProperties.data());
 		Timestamps = familyProperties[Vk.family].timestampValidBits != 0 && Limits.timestampPeriod > 0.0f;
 		HostMemoryDevice = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
+		Pools = std::make_unique<MemoryPools>(MemoryBlockSource{
+			[this](std::uint32_t type, std::uint64_t bytes, std::uint64_t &handle) { return Create_Block(type, bytes, handle); },
+			[this](std::uint64_t handle) { Destroy_Block(handle); }});
 	}
 
 	~VulkanDevice() override
@@ -347,6 +359,7 @@ public:
 		}
 		vkDestroyCommandPool(Vk.device, LoosePool, nullptr);
 		vkDestroySemaphore(Vk.device, Timeline, nullptr);
+		Pools.reset();
 		vkDestroyDevice(Vk.device, nullptr);
 		if (Vk.surface != VK_NULL_HANDLE)
 			vkDestroySurfaceKHR(Vk.instance, Vk.surface, nullptr);
@@ -1109,26 +1122,59 @@ private:
 		return false;
 	}
 
+	bool Create_Block(std::uint32_t type, std::uint64_t bytes, std::uint64_t &handle)
+	{
+		VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+		info.allocationSize = bytes;
+		info.memoryTypeIndex = type;
+		MemoryBlock block;
+		if (vkAllocateMemory(Vk.device, &info, nullptr, &block.memory) != VK_SUCCESS)
+			return false;
+		if ((Memory.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0 &&
+			vkMapMemory(Vk.device, block.memory, 0, VK_WHOLE_SIZE, 0, &block.mapped) != VK_SUCCESS)
+		{
+			vkFreeMemory(Vk.device, block.memory, nullptr);
+			return false;
+		}
+		handle = NextBlock++;
+		MemoryBlocks[handle] = block;
+		return true;
+	}
+
+	void Destroy_Block(std::uint64_t handle)
+	{
+		const auto found = MemoryBlocks.find(handle);
+		if (found == MemoryBlocks.end())
+			return;
+		if (found->second.mapped != nullptr)
+			vkUnmapMemory(Vk.device, found->second.memory);
+		vkFreeMemory(Vk.device, found->second.memory, nullptr);
+		MemoryBlocks.erase(found);
+	}
+
 	bool Allocate(const VkMemoryRequirements &requirements, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred,
-		Allocation &allocation)
+		ResourceTiling tiling, Allocation &allocation)
 	{
 		std::uint32_t type = 0;
 		if (!Find_Memory_Type(requirements.memoryTypeBits, required, preferred, type))
 			return false;
-		VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-		info.allocationSize = requirements.size;
-		info.memoryTypeIndex = type;
-		if (vkAllocateMemory(Vk.device, &info, nullptr, &allocation.memory) != VK_SUCCESS)
+		const PoolAllocation pool = Pools->Allocate(type, tiling, requirements.size, std::max<VkDeviceSize>(requirements.alignment, 1));
+		if (!pool)
 			return false;
+		const MemoryBlock &block = MemoryBlocks[pool.block];
+		allocation.pool = pool;
+		allocation.memory = block.memory;
+		allocation.offset = pool.offset;
 		allocation.size = requirements.size;
-		if ((required & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0 &&
-			vkMapMemory(Vk.device, allocation.memory, 0, VK_WHOLE_SIZE, 0, &allocation.mapped) != VK_SUCCESS)
-		{
-			vkFreeMemory(Vk.device, allocation.memory, nullptr);
-			allocation = {};
-			return false;
-		}
+		allocation.mapped = block.mapped != nullptr ? static_cast<std::uint8_t *>(block.mapped) + pool.offset : nullptr;
 		return true;
+	}
+
+	void Release(Allocation &allocation)
+	{
+		if (allocation.pool)
+			Pools->Free(allocation.pool);
+		allocation = {};
 	}
 
 	bool Make_Buffer(VkDeviceSize bytes, VkBufferUsageFlags usage, VkMemoryPropertyFlags required,
@@ -1142,8 +1188,8 @@ private:
 			return false;
 		VkMemoryRequirements requirements{};
 		vkGetBufferMemoryRequirements(Vk.device, entry.buffer, &requirements);
-		if (!Allocate(requirements, required, preferred, entry.memory) ||
-			vkBindBufferMemory(Vk.device, entry.buffer, entry.memory.memory, 0) != VK_SUCCESS)
+		if (!Allocate(requirements, required, preferred, ResourceTiling::Linear, entry.memory) ||
+			vkBindBufferMemory(Vk.device, entry.buffer, entry.memory.memory, entry.memory.offset) != VK_SUCCESS)
 		{
 			Destroy_Buffer(entry);
 			return false;
@@ -1195,8 +1241,8 @@ private:
 			return false;
 		VkMemoryRequirements requirements{};
 		vkGetImageMemoryRequirements(Vk.device, entry.image, &requirements);
-		if (!Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, entry.memory) ||
-			vkBindImageMemory(Vk.device, entry.image, entry.memory.memory, 0) != VK_SUCCESS)
+		if (!Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, ResourceTiling::Optimal, entry.memory) ||
+			vkBindImageMemory(Vk.device, entry.image, entry.memory.memory, entry.memory.offset) != VK_SUCCESS)
 		{
 			Destroy_Texture(entry);
 			return false;
@@ -1229,8 +1275,7 @@ private:
 	{
 		if (entry.buffer != VK_NULL_HANDLE)
 			vkDestroyBuffer(Vk.device, entry.buffer, nullptr);
-		if (entry.memory.memory != VK_NULL_HANDLE)
-			vkFreeMemory(Vk.device, entry.memory.memory, nullptr);
+		Release(entry.memory);
 		entry = {};
 	}
 
@@ -1243,8 +1288,7 @@ private:
 			vkDestroyImageView(Vk.device, entry.sampled, nullptr);
 		if (entry.image != VK_NULL_HANDLE)
 			vkDestroyImage(Vk.device, entry.image, nullptr);
-		if (entry.memory.memory != VK_NULL_HANDLE)
-			vkFreeMemory(Vk.device, entry.memory.memory, nullptr);
+		Release(entry.memory);
 		entry = {};
 	}
 
@@ -1572,13 +1616,14 @@ private:
 			return false;
 		VkMemoryRequirements requirements{};
 		vkGetImageMemoryRequirements(Vk.device, RampTexture.image, &requirements);
-		if (!Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, RampTexture.memory))
+		if (!Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, ResourceTiling::Optimal, RampTexture.memory))
 		{
 			if (error)
 				*error = "no memory for the gamma ramp";
 			return false;
 		}
-		if (!Check(vkBindImageMemory(Vk.device, RampTexture.image, RampTexture.memory.memory, 0), "gamma ramp memory", error))
+		if (!Check(vkBindImageMemory(Vk.device, RampTexture.image, RampTexture.memory.memory, RampTexture.memory.offset),
+				"gamma ramp memory", error))
 			return false;
 		VkImageViewCreateInfo view{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
 		view.image = RampTexture.image;
@@ -1840,6 +1885,9 @@ private:
 	Capabilities Capability;
 	bool Timestamps = false;
 	bool HostMemoryDevice = false;
+	std::unique_ptr<MemoryPools> Pools;
+	std::unordered_map<std::uint64_t, MemoryBlock> MemoryBlocks;
+	std::uint64_t NextBlock = 1;
 
 	VkSemaphore Timeline = VK_NULL_HANDLE;
 	std::uint64_t Submitted = 0;

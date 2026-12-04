@@ -1,7 +1,9 @@
 set(render_dir ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
 add_executable(z_render_test
     FrameMathTest.cpp
+    RenderMemoryPoolsTest.cpp
     ${render_dir}/FrameMath.cpp
+    ${render_dir}/Backend/RenderMemoryPools.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
