@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <vector>
 
 namespace
@@ -110,4 +111,37 @@ TEST(RetailShaderCacheTest, RejectsStaleOrDamagedCaches)
 	trailing.push_back(0);
 	EXPECT_FALSE(target.deserialize(trailing, error));
 	EXPECT_EQ(target.size(), 1u);
+}
+
+TEST(RetailShaderCacheTest, SpirvAndCustomTranslatorsPersistThroughAFile)
+{
+	TranslationCache cache;
+	std::string error;
+	unsigned calls = 0;
+	const TranslateFunction withSpirv = [&](std::span<const uint32_t> tokens, const Options &options, std::string &failure) {
+		++calls;
+		auto translation = translate(tokens, options, failure);
+		if (translation)
+			translation->spirv = {0x07230203u, 0x00010000u, 42u};
+		return translation;
+	};
+	ASSERT_NE(cache.translateCached(pixelProgram(2), Options{}, withSpirv, error), nullptr) << error;
+	ASSERT_NE(cache.translateCached(pixelProgram(2), Options{}, withSpirv, error), nullptr) << error;
+	EXPECT_EQ(calls, 1u);
+
+	const auto folder = std::filesystem::temp_directory_path() / "retail_shader_cache_test";
+	std::filesystem::create_directories(folder);
+	const auto path = folder / "shaders.cache";
+	ASSERT_TRUE(cache.save(path, error)) << error;
+	EXPECT_FALSE(std::filesystem::exists(path.string() + ".tmp"));
+
+	TranslationCache loaded;
+	ASSERT_TRUE(loaded.load(path, error)) << error;
+	const auto *entry = loaded.find(cacheKey(pixelProgram(2), Options{}));
+	ASSERT_NE(entry, nullptr);
+	EXPECT_EQ(entry->translation.spirv, (std::vector<uint32_t>{0x07230203u, 0x00010000u, 42u}));
+
+	EXPECT_FALSE(loaded.load(folder / "missing.cache", error));
+	EXPECT_EQ(loaded.size(), 1u);
+	std::filesystem::remove_all(folder);
 }

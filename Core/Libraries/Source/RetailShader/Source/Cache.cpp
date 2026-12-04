@@ -1,7 +1,10 @@
 #include "RetailShader/Cache.h"
 
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
+#include <system_error>
 
 namespace RetailShader
 {
@@ -9,7 +12,8 @@ namespace
 {
 
 constexpr uint32_t cacheMagic = 0x43485352u;
-constexpr uint32_t cacheFormat = 1;
+constexpr uint32_t cacheFormat = 2;
+constexpr std::uintmax_t cacheFileLimit = 256u << 20;
 
 uint64_t mix(uint64_t hash, uint8_t byte)
 {
@@ -61,6 +65,12 @@ public:
 	{
 		bytes({reinterpret_cast<const uint8_t *>(value.data()), value.size()});
 	}
+	void words(std::span<const uint32_t> data)
+	{
+		u32(static_cast<uint32_t>(data.size()));
+		for (const uint32_t word : data)
+			u32(word);
+	}
 	std::vector<uint8_t> take() { return std::move(m_bytes); }
 
 private:
@@ -96,6 +106,13 @@ public:
 		need(size);
 		std::vector<uint8_t> value(m_data.begin() + m_at, m_data.begin() + m_at + size);
 		m_at += size;
+		return value;
+	}
+	std::vector<uint32_t> words()
+	{
+		std::vector<uint32_t> value(count(4));
+		for (auto &word : value)
+			word = u32();
 		return value;
 	}
 	std::string text()
@@ -233,10 +250,20 @@ CacheEntry &TranslationCache::insert(const CacheKey &key, CacheEntry entry)
 const CacheEntry *TranslationCache::translateCached(std::span<const uint32_t> tokens, const Options &options,
 	std::string &error)
 {
+	return translateCached(tokens, options,
+		[](std::span<const uint32_t> code, const Options &settings, std::string &failure) {
+			return translate(code, settings, failure);
+		},
+		error);
+}
+
+const CacheEntry *TranslationCache::translateCached(std::span<const uint32_t> tokens, const Options &options,
+	const TranslateFunction &translateFunction, std::string &error)
+{
 	const CacheKey key = cacheKey(tokens, options);
 	if (const auto *entry = find(key))
 		return entry;
-	auto translation = translate(tokens, options, error);
+	auto translation = translateFunction(tokens, options, error);
 	if (!translation)
 		return nullptr;
 	return &insert(key, CacheEntry{std::move(*translation), {}});
@@ -257,6 +284,7 @@ std::vector<uint8_t> TranslationCache::serialize() const
 		writer.u64(key.options);
 		writer.text(entry.translation.text);
 		writer.text(entry.translation.entry);
+		writer.words(entry.translation.spirv);
 		writeInterface(writer, entry.translation.interface);
 		writer.bytes(entry.binary);
 	}
@@ -285,6 +313,7 @@ bool TranslationCache::deserialize(std::span<const uint8_t> bytes, std::string &
 			CacheEntry entry;
 			entry.translation.text = reader.text();
 			entry.translation.entry = reader.text();
+			entry.translation.spirv = reader.words();
 			entry.translation.interface = readInterface(reader);
 			entry.binary = reader.bytes();
 			entries.insert_or_assign(key, std::move(entry));
@@ -299,6 +328,55 @@ bool TranslationCache::deserialize(std::span<const uint8_t> bytes, std::string &
 		error = failure.what();
 		return false;
 	}
+}
+
+bool TranslationCache::load(const std::filesystem::path &path, std::string &error)
+{
+	std::error_code code;
+	const auto size = std::filesystem::file_size(path, code);
+	if (code)
+	{
+		error = "cannot read " + path.string() + ": " + code.message();
+		return false;
+	}
+	if (size > cacheFileLimit)
+	{
+		error = "cache file too large";
+		return false;
+	}
+	std::vector<uint8_t> bytes(static_cast<size_t>(size));
+	std::ifstream file(path, std::ios::binary);
+	if (!file.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(bytes.size())))
+	{
+		error = "cannot read " + path.string();
+		return false;
+	}
+	return deserialize(bytes, error);
+}
+
+bool TranslationCache::save(const std::filesystem::path &path, std::string &error) const
+{
+	const auto bytes = serialize();
+	auto temporary = path;
+	temporary += ".tmp";
+	{
+		std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+		if (!file.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size())) ||
+			!file.flush())
+		{
+			error = "cannot write " + temporary.string();
+			return false;
+		}
+	}
+	std::error_code code;
+	std::filesystem::rename(temporary, path, code);
+	if (code)
+	{
+		std::filesystem::remove(temporary, code);
+		error = "cannot replace " + path.string();
+		return false;
+	}
+	return true;
 }
 
 }
