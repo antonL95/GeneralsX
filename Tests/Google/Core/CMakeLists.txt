@@ -61,6 +61,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/RetailShader/RetailShaderFixedDrawTest.cpp
     Libraries/RetailShader/RetailShaderFixedFunctionTest.cpp
     Libraries/RetailShader/RetailShaderHandWrittenTest.cpp
+    Libraries/RetailShader/RetailShaderLibraryTest.cpp
 )
 
 add_library(corei_googletest INTERFACE)

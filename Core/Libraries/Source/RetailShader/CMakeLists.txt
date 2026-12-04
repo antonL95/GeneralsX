@@ -6,6 +6,7 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/FixedFunction.h
     Include/RetailShader/Glsl.h
     Include/RetailShader/HandWritten.h
+    Include/RetailShader/ShaderLibrary.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
     Source/Cache.cpp
@@ -14,6 +15,7 @@ set(RETAIL_SHADER_SRC
     Source/FixedFunction.cpp
     Source/GlslCommon.cpp
     Source/HandWritten.cpp
+    Source/ShaderLibrary.cpp
     Source/Emitter.cpp
 )
 
