@@ -96,6 +96,11 @@ MTLPixelFormat Metal_Format(PixelFormat format)
 		return MTLPixelFormatDepth32Float_Stencil8;
 	case PixelFormat::Depth24Stencil8:
 		return MTLPixelFormatDepth24Unorm_Stencil8;
+	case PixelFormat::BGR5A1:
+	case PixelFormat::BGR5X1:
+		return MTLPixelFormatBGR5A1Unorm;
+	case PixelFormat::B5G6R5:
+		return MTLPixelFormatB5G6R5Unorm;
 	}
 	return MTLPixelFormatInvalid;
 }
@@ -236,6 +241,7 @@ public:
 		Capability.depth24Stencil8 = Gpu.depth24Stencil8PixelFormatSupported;
 		Capability.depth32FloatStencil8 = true;
 		Capability.bcTextures = Gpu.supportsBCTextureCompression;
+		Capability.packed16 = [Gpu supportsFamily:MTLGPUFamilyApple1];
 		Capability.depthClipControl = true;
 		Capability.maxTextureSize = 16384;
 		Capability.maxAnisotropy = 16;
@@ -377,7 +383,7 @@ public:
 			usage |= MTLTextureUsageRenderTarget;
 		const MTLTextureSwizzleChannels opaque = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed,
 			MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
-		const bool opaqueFormat = desc.format == PixelFormat::BGRX8;
+		const bool opaqueFormat = desc.format == PixelFormat::BGRX8 || desc.format == PixelFormat::BGR5X1;
 		const bool swizzleView = opaqueFormat && (usage & MTLTextureUsageRenderTarget) != 0;
 		if (swizzleView)
 			usage |= MTLTextureUsagePixelFormatView;

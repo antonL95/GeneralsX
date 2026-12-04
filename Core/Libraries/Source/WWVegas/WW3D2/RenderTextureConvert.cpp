@@ -418,13 +418,32 @@ bool Is_Premultiplied_Alpha(LegacyFormat format)
 	return format == LegacyFormat::DXT2 || format == LegacyFormat::DXT4;
 }
 
-TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey)
+TargetFormatInfo Target_Format_Info(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16)
 {
-	return {Target_Pixel_Format(format, supportsDepth24Stencil8, hasColorKey), Is_Premultiplied_Alpha(format)};
+	return {Target_Pixel_Format(format, supportsDepth24Stencil8, hasColorKey, supportsPacked16), Is_Premultiplied_Alpha(format)};
 }
 
-PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey)
+bool Is_Packed16_Format(PixelFormat format)
 {
+	return format == PixelFormat::BGR5A1 || format == PixelFormat::BGR5X1 || format == PixelFormat::B5G6R5;
+}
+
+PixelFormat Target_Pixel_Format(LegacyFormat format, bool supportsDepth24Stencil8, bool hasColorKey, bool supportsPacked16)
+{
+	if (supportsPacked16 && !hasColorKey)
+	{
+		switch (format)
+		{
+		case LegacyFormat::A1R5G5B5:
+			return PixelFormat::BGR5A1;
+		case LegacyFormat::X1R5G5B5:
+			return PixelFormat::BGR5X1;
+		case LegacyFormat::R5G6B5:
+			return PixelFormat::B5G6R5;
+		default:
+			break;
+		}
+	}
 	switch (format)
 	{
 	case LegacyFormat::A8R8G8B8:
@@ -586,6 +605,9 @@ std::uint32_t Pixel_Bytes_Per_Element(PixelFormat format)
 	case PixelFormat::A8:
 		return 1;
 	case PixelFormat::RG8Snorm:
+	case PixelFormat::BGR5A1:
+	case PixelFormat::BGR5X1:
+	case PixelFormat::B5G6R5:
 		return 2;
 	case PixelFormat::RGBA8:
 	case PixelFormat::BGRA8:
@@ -704,7 +726,7 @@ bool Convert_Subresource(const ConvertSubresourceDesc &desc)
 	if (Is_Depth_Format(desc.sourceFormat))
 		return false;
 	const PixelFormat targetFormat = Target_Pixel_Format(desc.sourceFormat, desc.options.supportsDepth24Stencil8,
-		desc.options.colorKey.enabled);
+		desc.options.colorKey.enabled, desc.options.supportsPacked16);
 	if (targetFormat == PixelFormat::Undefined)
 		return false;
 	if ((desc.sourceFormat == LegacyFormat::P8 || desc.sourceFormat == LegacyFormat::A8P8) &&
@@ -733,7 +755,7 @@ bool Convert_Subresource(const ConvertSubresourceDesc &desc)
 	const auto *srcBase = static_cast<const std::uint8_t *>(desc.source);
 	auto *dstBase = static_cast<std::uint8_t *>(desc.destination);
 
-	if (Is_Block_Compressed(desc.sourceFormat))
+	if (Is_Block_Compressed(desc.sourceFormat) || Is_Packed16_Format(targetFormat))
 	{
 		for (std::uint32_t z = 0; z < desc.depth; ++z)
 		{

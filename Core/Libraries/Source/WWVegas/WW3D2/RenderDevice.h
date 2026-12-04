@@ -64,7 +64,10 @@ enum class PixelFormat : std::uint8_t
 	Depth16,
 	Depth32Float,
 	Depth32FloatStencil8,
-	Depth24Stencil8
+	Depth24Stencil8,
+	BGR5A1,
+	BGR5X1,
+	B5G6R5
 };
 
 enum class TextureKind : std::uint8_t
@@ -572,6 +575,7 @@ struct Capabilities
 	bool depth24Stencil8 = false;
 	bool depth32FloatStencil8 = false;
 	bool bcTextures = false;
+	bool packed16 = false;
 	bool depthClipControl = false;
 	std::uint32_t maxTextureSize = 0;
 	std::uint32_t maxAnisotropy = 1;

@@ -273,4 +273,35 @@ TEST(RenderTextureDescTest, RejectsInvalidCombinationsAndMissingCapabilities)
 	EXPECT_EQ(plan.desc.levels, 1u);
 	EXPECT_EQ(plan.desc.samples, 4u);
 }
+
+TEST(RenderTextureDesc, Packed16KeepsSixteenBitTexelsWhenTheDeviceCan)
+{
+	for (const LegacyFormat format : {LegacyFormat::A1R5G5B5, LegacyFormat::X1R5G5B5, LegacyFormat::R5G6B5})
+	{
+		TextureRequest req;
+		req.width = 256;
+		req.height = 128;
+		req.requestedLevels = 3;
+		req.legacyFormat = format;
+		req.role = TextureRole::Sampled;
+		Capabilities caps = Make_Metal_Caps();
+		TexturePlan expanded;
+		std::string error;
+		ASSERT_TRUE(Build_Texture_Plan(req, caps, expanded, &error)) << error;
+		EXPECT_EQ(expanded.totalDestinationBytes, expanded.totalSourceBytes * 2);
+		caps.packed16 = true;
+		TexturePlan packed;
+		ASSERT_TRUE(Build_Texture_Plan(req, caps, packed, &error)) << error;
+		EXPECT_EQ(packed.totalDestinationBytes, packed.totalSourceBytes);
+		EXPECT_FALSE(packed.requiresCpuConversion);
+		const PixelFormat expected = format == LegacyFormat::A1R5G5B5 ? PixelFormat::BGR5A1
+			: format == LegacyFormat::X1R5G5B5                         ? PixelFormat::BGR5X1
+																		: PixelFormat::B5G6R5;
+		EXPECT_EQ(packed.desc.format, expected);
+		req.hasColorKey = true;
+		TexturePlan keyed;
+		ASSERT_TRUE(Build_Texture_Plan(req, caps, keyed, &error)) << error;
+		EXPECT_EQ(keyed.desc.format, PixelFormat::BGRA8);
+	}
+}
 }

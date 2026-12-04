@@ -41,8 +41,11 @@ std::uint32_t Resolve_Mip_Levels(TextureKind kind, std::uint32_t width, std::uin
 	return Resolve_Mip_Levels(kind, width, height, depth, static_cast<std::uint32_t>(mipCount));
 }
 
-bool Is_Direct_Copy_Format(LegacyFormat format, bool hasColorKey)
+bool Is_Direct_Copy_Format(LegacyFormat format, bool hasColorKey, bool packed16)
 {
+	if (packed16 && !hasColorKey &&
+		(format == LegacyFormat::A1R5G5B5 || format == LegacyFormat::X1R5G5B5 || format == LegacyFormat::R5G6B5))
+		return true;
 	switch (format)
 	{
 	case LegacyFormat::A8R8G8B8:
@@ -129,7 +132,7 @@ bool Build_Texture_Plan(const TextureRequest &request, const Capabilities &caps,
 	const bool isDepth = Is_Depth_Format(request.legacyFormat);
 	const bool isCompressed = Is_Block_Compressed(request.legacyFormat);
 	const TargetFormatInfo targetInfo =
-		Target_Format_Info(request.legacyFormat, caps.depth24Stencil8, request.hasColorKey);
+		Target_Format_Info(request.legacyFormat, caps.depth24Stencil8, request.hasColorKey, caps.packed16);
 	if (targetInfo.format == PixelFormat::Undefined)
 	{
 		Set_Error(error, "Texture legacy format does not map to a valid PixelFormat");
@@ -247,9 +250,9 @@ bool Build_Texture_Plan(const TextureRequest &request, const Capabilities &caps,
 	out.depthFormat = isDepth;
 	out.requiresUpload = requiresUpload;
 	out.cpuWrittenEveryFrame = cpuWrittenEveryFrame;
-	out.requiresCpuConversion = requiresUpload && !Is_Direct_Copy_Format(request.legacyFormat, request.hasColorKey);
+	out.requiresCpuConversion = requiresUpload && !Is_Direct_Copy_Format(request.legacyFormat, request.hasColorKey, caps.packed16);
 
-	const bool directCopy = !isDepth && Is_Direct_Copy_Format(request.legacyFormat, request.hasColorKey);
+	const bool directCopy = !isDepth && Is_Direct_Copy_Format(request.legacyFormat, request.hasColorKey, caps.packed16);
 	const std::uint32_t alignment = request.stagingAlignment == 0 ? 1u : request.stagingAlignment;
 	std::uint64_t stagingCursor = 0;
 

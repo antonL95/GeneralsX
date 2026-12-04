@@ -18,7 +18,7 @@ add_executable(z_render_test
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
 if(APPLE)
-    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp RenderTextureDeviceTest.cpp MetalClipTest.mm)
+    target_sources(z_render_test PRIVATE RenderDeviceTest.cpp RenderTextureDeviceTest.cpp RenderPacked16Test.cpp MetalClipTest.mm)
     set_source_files_properties(MetalClipTest.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
     target_compile_definitions(z_render_test PRIVATE GENERALSX_RENDER_METAL)
     target_link_libraries(z_render_test PRIVATE core_render_metal)

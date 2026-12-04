@@ -26,6 +26,10 @@ FormatInfo Format_Info(PixelFormat format)
 	case PixelFormat::RGBA8Snorm:
 	case PixelFormat::R32Float:
 		return {1, 1, 4, false, false};
+	case PixelFormat::BGR5A1:
+	case PixelFormat::BGR5X1:
+	case PixelFormat::B5G6R5:
+		return {1, 1, 2, false, false};
 	case PixelFormat::RGBA16Float:
 		return {1, 1, 8, false, false};
 	case PixelFormat::BC1:

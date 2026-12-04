@@ -70,7 +70,7 @@ std::uint32_t Resolve_Mip_Levels(TextureKind kind, std::uint32_t width, std::uin
 	std::uint32_t requestedLevels);
 std::uint32_t Resolve_Mip_Levels(TextureKind kind, std::uint32_t width, std::uint32_t height, std::uint32_t depth,
 	MipCountType mipCount);
-bool Is_Direct_Copy_Format(LegacyFormat format, bool hasColorKey = false);
+bool Is_Direct_Copy_Format(LegacyFormat format, bool hasColorKey = false, bool packed16 = false);
 
 bool Build_Texture_Plan(const TextureRequest &request, const Capabilities &caps, TexturePlan &out,
 	std::string *error = nullptr);
