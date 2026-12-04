@@ -1,19 +1,20 @@
 diff --git a/src/d3d8/d3d8.sym b/src/d3d8/d3d8.sym
-index 3d13a87..01165e4 100644
+index 3d13a87..14efcad 100644
 --- a/src/d3d8/d3d8.sym
 +++ b/src/d3d8/d3d8.sym
-@@ -4,6 +4,9 @@
+@@ -4,6 +4,10 @@
      ValidateVertexShader;
      DebugSetMute;
      Direct3DCreate8;
 +    DXVKGetD3D9EffectDevice;
 +    DXVKGetD3D9EffectTexture;
 +    DXVKCreateD3D9EffectShader;
++    DXVKGetDeviceMemory;
  
    local:
      *;
 diff --git a/src/d3d8/d3d8_main.cpp b/src/d3d8/d3d8_main.cpp
-index e4c5213..2cb9519 100644
+index e4c5213..68ccf7a 100644
 --- a/src/d3d8/d3d8_main.cpp
 +++ b/src/d3d8/d3d8_main.cpp
 @@ -1,4 +1,5 @@
@@ -22,7 +23,7 @@ index e4c5213..2cb9519 100644
  
  namespace dxvk {
  
-@@ -121,4 +122,48 @@ extern "C" {
+@@ -121,4 +122,64 @@ extern "C" {
      return pDirect3D;
    }
  
@@ -70,6 +71,22 @@ index e4c5213..2cb9519 100644
 +    return bridge->CreateEffectShader(vertex, function, shader);
 +  }
 +
++  DLLEXPORT void __stdcall DXVKGetDeviceMemory(IDirect3DDevice8* device8, uint64_t* allocated, uint64_t* used) {
++    if (!allocated || !used)
++      return;
++    *allocated = 0;
++    *used = 0;
++    if (!device8)
++      return;
++    auto* device = static_cast<dxvk::D3D8Device*>(device8);
++    auto lock = device->LockDevice();
++    dxvk::Com<IDxvkD3D8EffectBridge> bridge;
++    if (FAILED(device->GetD3D9()->QueryInterface(__uuidof(IDxvkD3D8EffectBridge),
++        reinterpret_cast<void**>(&bridge))))
++      return;
++    bridge->GetDeviceMemory(allocated, used);
++  }
++
  }
 diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
 index bbfaee0..851f038 100644
@@ -86,10 +103,10 @@ index bbfaee0..851f038 100644
    local:
      *;
 diff --git a/src/d3d9/d3d9_bridge.cpp b/src/d3d9/d3d9_bridge.cpp
-index d801c56..f3e56b2 100644
+index d801c56..ab744a2 100644
 --- a/src/d3d9/d3d9_bridge.cpp
 +++ b/src/d3d9/d3d9_bridge.cpp
-@@ -88,6 +88,20 @@ namespace dxvk {
+@@ -88,6 +88,30 @@ namespace dxvk {
      return D3D_OK;
    }
  
@@ -107,26 +124,37 @@ index d801c56..f3e56b2 100644
 +    return status;
 +  }
 +
++  void DxvkD3D8Bridge::GetDeviceMemory(uint64_t* allocated, uint64_t* used) {
++    const Rc<DxvkDevice>& device = m_device->GetDXVKDevice();
++    const VkPhysicalDeviceMemoryProperties memory = device->adapter()->memoryProperties();
++    for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
++      const DxvkMemoryStats stats = device->getMemoryStats(i);
++      *allocated += stats.memoryAllocated;
++      *used += stats.memoryUsed;
++    }
++  }
++
    DxvkD3D8InterfaceBridge::DxvkD3D8InterfaceBridge(D3D9InterfaceEx* pObject)
      : m_interface(pObject) {
    }
 diff --git a/src/d3d9/d3d9_bridge.h b/src/d3d9/d3d9_bridge.h
-index 4d554c9..e31cc82 100644
+index 4d554c9..d697d8a 100644
 --- a/src/d3d9/d3d9_bridge.h
 +++ b/src/d3d9/d3d9_bridge.h
-@@ -39,6 +39,11 @@ IDxvkD3D8Bridge : public IUnknown {
+@@ -39,6 +39,12 @@ IDxvkD3D8Bridge : public IUnknown {
  /**
   * \brief D3D9 instance interface for D3D8 interop
   */
 +MIDL_INTERFACE("3AB6D33D-5572-4F66-B007-215B584B7754")
 +IDxvkD3D8EffectBridge : public IUnknown {
 +  virtual HRESULT CreateEffectShader(BOOL vertex, const DWORD* function, void** shader) = 0;
++  virtual void GetDeviceMemory(uint64_t* allocated, uint64_t* used) = 0;
 +};
 +
  MIDL_INTERFACE("D3D9D3D8-A407-773E-18E9-CAFEBEEF3000")
  IDxvkD3D8InterfaceBridge : public IUnknown {
    /**
-@@ -55,6 +60,7 @@ IDxvkD3D8InterfaceBridge : public IUnknown {
+@@ -55,6 +61,7 @@ IDxvkD3D8InterfaceBridge : public IUnknown {
  };
  
  #ifndef _MSC_VER
@@ -134,7 +162,7 @@ index 4d554c9..e31cc82 100644
  __CRT_UUID_DECL(IDxvkD3D8Bridge, 0xD3D9D3D8, 0x42A9, 0x4C1E, 0xAA, 0x97, 0xBE, 0xEF, 0xCA, 0xFE, 0x20, 0x00);
  __CRT_UUID_DECL(IDxvkD3D8InterfaceBridge, 0xD3D9D3D8, 0xA407, 0x773E, 0x18, 0xE9, 0xCA, 0xFE, 0xBE, 0xEF, 0x30, 0x00);
  #endif
-@@ -64,7 +70,7 @@ namespace dxvk {
+@@ -64,7 +71,7 @@ namespace dxvk {
    class D3D9DeviceEx;
    class D3D9InterfaceEx;
  
@@ -143,11 +171,13 @@ index 4d554c9..e31cc82 100644
  
    public:
  
-@@ -84,6 +90,8 @@ namespace dxvk {
+@@ -84,6 +91,10 @@ namespace dxvk {
          const RECT*               pSrcRect,
          const POINT*              pDestPoint);
  
 +    HRESULT CreateEffectShader(BOOL vertex, const DWORD* function, void** shader) override;
++
++    void GetDeviceMemory(uint64_t* allocated, uint64_t* used) override;
 +
    private:
  

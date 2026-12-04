@@ -3066,6 +3066,15 @@ AGAIN:
 							static_cast<unsigned long long>(stats.transientBytes),
 							static_cast<unsigned long long>(stats.uploadedBytes),
 							static_cast<unsigned long long>(stats.gpuAllocatedBytes));
+						unsigned long long hiddenAllocated = 0;
+						unsigned long long hiddenUsed = 0;
+						const bool hiddenKnown = DX8Wrapper::Hidden_Device_Memory(hiddenAllocated, hiddenUsed);
+						std::fprintf(stderr,
+							"TEST layer-memory frame=%u dxvk_allocated=%lld dxvk_used=%lld metal_total=%llu layer_own=%llu\n",
+							TheGameLogic->getFrame(), hiddenKnown ? static_cast<long long>(hiddenAllocated) : -1LL,
+							hiddenKnown ? static_cast<long long>(hiddenUsed) : -1LL,
+							static_cast<unsigned long long>(stats.gpuAllocatedBytes),
+							static_cast<unsigned long long>(stats.ownedBytes));
 					}
 				}
 #endif

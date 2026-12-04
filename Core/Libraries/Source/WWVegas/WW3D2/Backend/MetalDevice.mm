@@ -311,6 +311,7 @@ public:
 			buffer.label = @(desc.label);
 		const BufferId id{NextId++};
 		Buffers[id.value] = buffer;
+		OwnedBytes += buffer.allocatedSize;
 		if (desc.initialData)
 			Update_Buffer(id, 0, desc.initialData, desc.bytes);
 		return id;
@@ -329,8 +330,11 @@ public:
 
 	void Release_Buffer(BufferId buffer) override
 	{
-		if (Transient.count(buffer.value) == 0)
-			Buffers.erase(buffer.value);
+		const auto found = Buffers.find(buffer.value);
+		if (found == Buffers.end() || Transient.count(buffer.value) != 0)
+			return;
+		OwnedBytes -= found->second.allocatedSize;
+		Buffers.erase(found);
 	}
 
 	TextureId Create_Texture(const TextureDesc &desc) override
@@ -379,6 +383,7 @@ public:
 			texture.label = @(desc.label);
 		const TextureId id{NextId++};
 		Textures[id.value] = {texture, desc};
+		OwnedBytes += texture.allocatedSize;
 		return id;
 	}
 
@@ -403,8 +408,11 @@ public:
 
 	void Release_Texture(TextureId texture) override
 	{
-		if (texture.value != BackbufferTextureValue)
-			Textures.erase(texture.value);
+		const auto found = Textures.find(texture.value);
+		if (found == Textures.end() || texture.value == BackbufferTextureValue)
+			return;
+		OwnedBytes -= found->second.texture.allocatedSize;
+		Textures.erase(found);
 	}
 
 	SamplerId Create_Sampler(const SamplerDesc &desc) override
@@ -510,6 +518,7 @@ public:
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - FrameStart).count();
 		Stats.gpuMilliseconds = GpuMilliseconds->load();
 		Stats.gpuAllocatedBytes = Gpu.currentAllocatedSize;
+		Stats.ownedBytes = OwnedBytes;
 		Finished = Stats;
 		InFrame = false;
 		++FrameIndex;
@@ -539,7 +548,12 @@ public:
 		layerDesc.width = width;
 		layerDesc.height = height;
 		layerDesc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopySource;
-		Textures[BackbufferTextureValue] = {[Gpu newTextureWithDescriptor:desc], layerDesc};
+		const auto previous = Textures.find(BackbufferTextureValue);
+		if (previous != Textures.end())
+			OwnedBytes -= previous->second.texture.allocatedSize;
+		id<MTLTexture> backbuffer = [Gpu newTextureWithDescriptor:desc];
+		OwnedBytes += backbuffer.allocatedSize;
+		Textures[BackbufferTextureValue] = {backbuffer, layerDesc};
 	}
 
 	TransientAllocation Allocate_Transient(BufferUsage, std::uint32_t bytes) override
@@ -564,6 +578,7 @@ public:
 				return {};
 			const std::uint32_t id = NextId++;
 			Buffers[id] = chunk;
+			OwnedBytes += chunk.allocatedSize;
 			Transient.insert({id, true});
 			slot.chunks.push_back(id);
 			slot.offset = 0;
@@ -1078,6 +1093,7 @@ private:
 	id<MTLSamplerState> PresentNearest;
 
 	std::uint32_t NextId = BackbufferTextureValue + 1;
+	std::uint64_t OwnedBytes = 0;
 	std::uint64_t FrameIndex = 0;
 	bool InFrame = false;
 	std::uint32_t BackbufferWidth = 0;

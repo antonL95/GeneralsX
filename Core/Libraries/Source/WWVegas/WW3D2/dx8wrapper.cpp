@@ -586,6 +586,26 @@ void DX8Wrapper::Draw_List_Label(const char *label)
 		call(label);
 }
 
+bool DX8Wrapper::Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used)
+{
+	using DeviceMemory = void (WINAPI *)(IDirect3DDevice8 *, uint64_t *, uint64_t *);
+	static HINSTANCE lib = nullptr;
+	static DeviceMemory call = nullptr;
+	if (lib != D3D8Lib)
+	{
+		lib = D3D8Lib;
+		call = lib ? reinterpret_cast<DeviceMemory>(GetProcAddress(lib, "DXVKGetDeviceMemory")) : nullptr;
+	}
+	if (!call || !D3DDevice)
+		return false;
+	uint64_t deviceAllocated = 0;
+	uint64_t deviceUsed = 0;
+	call(D3DDevice, &deviceAllocated, &deviceUsed);
+	allocated = deviceAllocated;
+	used = deviceUsed;
+	return true;
+}
+
 DX8_CleanupHook	 *DX8Wrapper::m_pCleanupHook=nullptr;
 static std::vector<DX8_CleanupHook*> s_cleanupHooks;
 

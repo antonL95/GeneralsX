@@ -575,6 +575,7 @@ public:
 	static void Draw_List_Frame(unsigned frame);
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
 	static void Draw_List_Label(const char *label);
+	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
 	/// Returns the display format - added by TR for video playback - not part of W3D
 	static WW3DFormat	getBackBufferFormat();
