@@ -1,11 +1,13 @@
 set(RETAIL_SHADER_SRC
     Include/RetailShader/Bytecode.h
     Include/RetailShader/Cache.h
+    Include/RetailShader/EffectState.h
     Include/RetailShader/Msl.h
     Include/RetailShader/Spirv.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
     Source/Cache.cpp
+    Source/EffectState.cpp
     Source/Cross/MslFromSpirv.cpp
     Source/Cross/SpirvFromGlsl.cpp
     Source/Emitter.cpp

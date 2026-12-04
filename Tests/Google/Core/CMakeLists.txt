@@ -57,6 +57,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/WW3D2/FontNamesTest.cpp
     Libraries/RetailShader/RetailShaderTest.cpp
     Libraries/RetailShader/RetailShaderCacheTest.cpp
+    Libraries/RetailShader/RetailShaderEffectStateTest.cpp
 )
 
 add_library(corei_googletest INTERFACE)
