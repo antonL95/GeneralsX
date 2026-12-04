@@ -1,6 +1,10 @@
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 
+#include "WW3D2/RenderTextureFormat.h"
+
 #include <cstdio>
+#include <map>
+#include <tuple>
 
 #include "W3DLayerTextureTrack.inl"
 
@@ -94,4 +98,39 @@ const W3DLayerTextureMirror *W3DLayerTextures::Find(const void *texture) const
 W3DLayerTextureTotals W3DLayerTextures::Counts() const
 {
 	return Shared->totals;
+}
+
+void W3DLayerTextures::Print_Bytes(unsigned frame) const
+{
+	struct Group
+	{
+		std::uint64_t count = 0;
+		std::uint64_t levels = 0;
+		std::uint64_t layerBytes = 0;
+		std::uint64_t sourceBytes = 0;
+	};
+	std::map<std::tuple<int, int, int, unsigned>, Group> groups;
+	for (const auto &entry : Shared->mirrors)
+	{
+		const Render::TexturePlan &plan = entry.second.plan;
+		const bool target = Render::Has_Usage(plan.desc.usage, Render::TextureUsage::ColorTarget) ||
+			Render::Has_Usage(plan.desc.usage, Render::TextureUsage::DepthTarget);
+		Group &group =
+			groups[{target ? 1 : 0, static_cast<int>(plan.sourceFormat), static_cast<int>(plan.desc.format), entry.second.pool}];
+		++group.count;
+		group.levels += plan.desc.levels;
+		group.layerBytes += plan.totalDestinationBytes;
+		group.sourceBytes += plan.totalSourceBytes;
+	}
+	for (const auto &entry : groups)
+	{
+		const Group &group = entry.second;
+		std::fprintf(stderr,
+			"TEST layer-texture-bytes frame=%u kind=%s pool=%u source=%s layer_format=%d count=%llu levels=%llu layer_bytes=%llu "
+			"source_bytes=%llu\n",
+			frame, std::get<0>(entry.first) ? "target" : "sampled", std::get<3>(entry.first),
+			Render::Legacy_Format_Name(static_cast<Render::LegacyFormat>(std::get<1>(entry.first))), std::get<2>(entry.first),
+			static_cast<unsigned long long>(group.count), static_cast<unsigned long long>(group.levels),
+			static_cast<unsigned long long>(group.layerBytes), static_cast<unsigned long long>(group.sourceBytes));
+	}
 }

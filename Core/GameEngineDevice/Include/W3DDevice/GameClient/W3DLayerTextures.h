@@ -18,6 +18,7 @@ public:
 
 	const W3DLayerTextureMirror *Find(const void *texture) const;
 	W3DLayerTextureTotals Counts() const;
+	void Print_Bytes(unsigned frame) const;
 
 private:
 	std::shared_ptr<W3DLayerTextureState> Shared;

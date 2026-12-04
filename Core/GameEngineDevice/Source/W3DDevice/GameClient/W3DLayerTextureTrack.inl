@@ -52,8 +52,9 @@ Render::LegacyFormat Legacy_Format(unsigned format)
 }
 
 template <typename Desc>
-void Describe_Level(const Desc &desc, Render::TextureRequest &request, unsigned &format, unsigned &usage)
+void Describe_Level(const Desc &desc, Render::TextureRequest &request, unsigned &format, unsigned &usage, unsigned &pool)
 {
+	pool = desc.Pool;
 	request.width = desc.Width;
 	request.height = desc.Height;
 	format = desc.Format;
@@ -61,7 +62,7 @@ void Describe_Level(const Desc &desc, Render::TextureRequest &request, unsigned 
 }
 
 template <typename Api>
-bool Describe(typename Api::Base *texture, Render::TextureRequest &request)
+bool Describe(typename Api::Base *texture, Render::TextureRequest &request, unsigned &pool)
 {
 	unsigned format = 0;
 	unsigned usage = 0;
@@ -73,7 +74,7 @@ bool Describe(typename Api::Base *texture, Render::TextureRequest &request)
 		if (FAILED(static_cast<typename Api::Flat *>(texture)->GetLevelDesc(0, &desc)))
 			return false;
 		request.kind = Render::TextureKind::Texture2D;
-		Describe_Level(desc, request, format, usage);
+		Describe_Level(desc, request, format, usage, pool);
 		break;
 	}
 	case D3DRTYPE_CUBETEXTURE:
@@ -82,7 +83,7 @@ bool Describe(typename Api::Base *texture, Render::TextureRequest &request)
 		if (FAILED(static_cast<typename Api::Cube *>(texture)->GetLevelDesc(0, &desc)))
 			return false;
 		request.kind = Render::TextureKind::Cube;
-		Describe_Level(desc, request, format, usage);
+		Describe_Level(desc, request, format, usage, pool);
 		break;
 	}
 	case D3DRTYPE_VOLUMETEXTURE:
@@ -91,7 +92,7 @@ bool Describe(typename Api::Base *texture, Render::TextureRequest &request)
 		if (FAILED(static_cast<typename Api::Box *>(texture)->GetLevelDesc(0, &desc)))
 			return false;
 		request.kind = Render::TextureKind::Volume;
-		Describe_Level(desc, request, format, usage);
+		Describe_Level(desc, request, format, usage, pool);
 		request.depth = desc.Depth;
 		break;
 	}
@@ -153,13 +154,15 @@ void Track(const std::shared_ptr<W3DLayerTextureState> &state, typename Api::Bas
 	if (state->device == nullptr || texture == nullptr || state->mirrors.count(texture) != 0)
 		return;
 	Render::TextureRequest request;
-	if (!Describe<Api>(texture, request))
+	unsigned pool = 0;
+	if (!Describe<Api>(texture, request, pool))
 	{
 		state->Refuse(request, "undescribed");
 		return;
 	}
 	W3DLayerTextureMirror mirror;
 	mirror.effectTexture = effectTexture;
+	mirror.pool = pool;
 	if (!state->Add(texture, request, mirror))
 		return;
 	auto *tracker = new MirrorTracker(state, texture);
