@@ -130,3 +130,13 @@ target_compile_features(retail_shader_device PRIVATE cxx_std_20)
 target_include_directories(retail_shader_device PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
 target_link_libraries(retail_shader_device PRIVATE core_render_metal core_retail_shader_cross)
 target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)
+
+add_executable(retail_shader_ffkeys
+    Capture.cpp
+    Capture.h
+    FixedDescribe.cpp
+    FixedDescribe.h
+    FixedKeysMain.cpp
+)
+target_compile_features(retail_shader_ffkeys PRIVATE cxx_std_20)
+target_link_libraries(retail_shader_ffkeys PRIVATE core_retail_shader)
