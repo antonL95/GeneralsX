@@ -37,8 +37,11 @@ target_link_libraries(retail_shader_trial PRIVATE
 )
 set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)
 
-file(GLOB SHADER_TRIAL_DXVK_SOURCE LIST_DIRECTORIES true ${CMAKE_BINARY_DIR}/_deps/dxvk-retail-*-src)
-file(GLOB SHADER_TRIAL_DXVK_BUILD LIST_DIRECTORIES true ${CMAKE_BINARY_DIR}/_deps/dxvk-build-macos-*)
+if(NOT dxvk_SOURCE_DIR OR NOT DXVK_BUILD_DIR)
+    message(FATAL_ERROR "The shader trial needs the DXVK source and build folders from cmake/dx8.cmake")
+endif()
+set(SHADER_TRIAL_DXVK_SOURCE ${dxvk_SOURCE_DIR})
+set(SHADER_TRIAL_DXVK_BUILD ${DXVK_BUILD_DIR})
 add_library(retail_shader_trial_dxso OBJECT DxsoBridge.cpp DxsoBridge.h)
 target_compile_features(retail_shader_trial_dxso PRIVATE cxx_std_17)
 target_compile_definitions(retail_shader_trial_dxso PRIVATE DXVK_WSI_SDL3 DXVK_WSI_SDL2)
