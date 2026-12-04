@@ -268,6 +268,8 @@ void SDL3GameEngine::pollSDL3Events(void)
 
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
+		if (TheSDL3DeviceWindow != TheSDL3Window && SDL_GetWindowFromEvent(&event) == TheSDL3DeviceWindow)
+			continue;
 		switch (event.type) {
 			case SDL_EVENT_QUIT:
 				m_quitting = true;

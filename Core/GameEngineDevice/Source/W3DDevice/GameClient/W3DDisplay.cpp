@@ -1114,7 +1114,15 @@ void W3DDisplay::init()
 
 		// GeneralsX @bugfix felipebraz 16/02/2026 Add detailed WW3D init logging
 		fprintf(stderr, "DEBUG: About to call WW3D::Init() with ApplicationHWnd=%p\n", ApplicationHWnd);
-		WW3DErrorType ww3d_result = WW3D::Init( ApplicationHWnd );
+		void *deviceWindow = ApplicationHWnd;
+#ifdef SAGE_USE_SDL3
+		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL)
+		{
+			extern SDL_Window* TheSDL3DeviceWindow;
+			deviceWindow = TheSDL3DeviceWindow;
+		}
+#endif
+		WW3DErrorType ww3d_result = WW3D::Init( deviceWindow );
 
 		// Decode error type
 		const char* error_names[] = {
