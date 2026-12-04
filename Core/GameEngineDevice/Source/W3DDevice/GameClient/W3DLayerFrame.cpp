@@ -6,9 +6,9 @@
 #include <thread>
 #include <vector>
 
-std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(void *metalLayer, std::string *error)
+std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, void *nativeWindow, std::string *error)
 {
-	auto device = Render::Create_Device(Render::Backend::Metal, metalLayer, error);
+	auto device = Render::Create_Device(backend, nativeWindow, error);
 	if (!device)
 		return nullptr;
 	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device)));

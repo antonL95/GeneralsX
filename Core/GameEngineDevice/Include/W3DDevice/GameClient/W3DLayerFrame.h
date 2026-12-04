@@ -10,7 +10,7 @@
 class W3DLayerFrame
 {
 public:
-	static std::unique_ptr<W3DLayerFrame> Create(void *metalLayer, std::string *error);
+	static std::unique_ptr<W3DLayerFrame> Create(Render::Backend backend, void *nativeWindow, std::string *error);
 
 	void Set_Gamma(float gamma, float bright, float contrast);
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath);

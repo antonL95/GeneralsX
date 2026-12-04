@@ -1092,6 +1092,11 @@ void W3DDisplay::init()
 			fprintf(stderr, "ERROR: -renderer metal is not available in this build\n");
 			throw ERROR_INVALID_D3D;
 		}
+		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_VULKAN && !Render::Backend_Available(Render::Backend::Vulkan))
+		{
+			fprintf(stderr, "ERROR: -renderer vulkan is not available in this build\n");
+			throw ERROR_INVALID_D3D;
+		}
 
 		if (TheGlobalData->m_incrementalAGPBuf)
 		{
@@ -1121,7 +1126,7 @@ void W3DDisplay::init()
 		fprintf(stderr, "DEBUG: About to call WW3D::Init() with ApplicationHWnd=%p\n", ApplicationHWnd);
 		void *deviceWindow = ApplicationHWnd;
 #ifdef SAGE_USE_SDL3
-		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL)
+		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
 		{
 			extern SDL_Window* TheSDL3DeviceWindow;
 			deviceWindow = TheSDL3DeviceWindow;
@@ -1147,14 +1152,18 @@ void W3DDisplay::init()
 		}
 
 #ifdef SAGE_USE_SDL3
-		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL)
+		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
 		{
 			extern SDL_MetalView TheSDL3MetalView;
+			extern SDL_Window* TheSDL3Window;
+			const bool metal = TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL;
 			std::string layerError;
-			m_layerFrame = W3DLayerFrame::Create(SDL_Metal_GetLayer(TheSDL3MetalView), &layerError);
+			m_layerFrame = metal
+				? W3DLayerFrame::Create(Render::Backend::Metal, SDL_Metal_GetLayer(TheSDL3MetalView), &layerError)
+				: W3DLayerFrame::Create(Render::Backend::Vulkan, TheSDL3Window, &layerError);
 			if (!m_layerFrame)
 			{
-				fprintf(stderr, "ERROR: the Metal drawing layer did not start: %s\n", layerError.c_str());
+				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
 			}
 		}
