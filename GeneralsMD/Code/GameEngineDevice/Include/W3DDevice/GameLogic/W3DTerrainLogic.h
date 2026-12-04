@@ -75,6 +75,7 @@ protected:
 	virtual void loadPostProcess() override;
 
 	void copyHeightFieldFromVisual(Bool whole);
+	void addMapBridges();
 
 	Real m_mapMinZ;	///< Minimum terrain z value.
 	Real m_mapMaxZ;	///< Maximum terrain z value.

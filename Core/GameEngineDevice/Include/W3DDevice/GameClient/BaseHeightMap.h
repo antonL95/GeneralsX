@@ -42,6 +42,7 @@ class RetailTerrainShadow;
 class W3DBibBuffer;
 class W3DRoadBuffer;
 class W3DBridgeBuffer;
+class BridgeInfo;
 class W3DWaypointBuffer;
 class W3DTerrainLogic;
 class W3DAssetManager;
@@ -209,7 +210,8 @@ public:
 	void drawScorches();
 	void clearAllScorches();
 	void setTimeOfDay( TimeOfDay tod );
-	void loadRoadsAndBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame); ///< Load the roads from the map objects.
+	Bool prepareRoadsAndBridges();
+	Bool addBridge(const Vector3 &from, const Vector3 &to, AsciiString name, BridgeInfo *info);
 	void worldBuilderUpdateBridgeTowers( W3DAssetManager *assetManager, SimpleSceneClass *scene );							///< for the editor updating of bridge tower visuals
 	Int  getStaticDiffuse(Int x, Int y); ///< Gets the diffuse terrain lighting value for a point on the mesh.
 

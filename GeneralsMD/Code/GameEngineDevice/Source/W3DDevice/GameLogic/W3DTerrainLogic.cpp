@@ -96,8 +96,35 @@ void W3DTerrainLogic::reset()
 void W3DTerrainLogic::newMap( Bool saveGame )
 {
 
-	TheTerrainRenderObject->loadRoadsAndBridges( this, saveGame );
+	if (TheTerrainRenderObject->prepareRoadsAndBridges())
+		addMapBridges();
 	TerrainLogic::newMap( saveGame );
+}
+
+void W3DTerrainLogic::addMapBridges()
+{
+	constexpr Real BRIDGE_FLOAT_AMT = 0.25f;
+	for (MapObject *pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
+		if (!pMapObj->getFlag(FLAG_BRIDGE_POINT1))
+			continue;
+		MapObject *pMapObj2 = pMapObj->getNext();
+		if (!pMapObj2 || !pMapObj2->getFlag(FLAG_BRIDGE_POINT2)) {
+			DEBUG_LOG(("Missing second bridge point.  Ignoring first."));
+		}
+		if (pMapObj2 == nullptr)
+			break;
+		if (!pMapObj2->getFlag(FLAG_BRIDGE_POINT2))
+			continue;
+		Vector3 from(pMapObj->getLocation()->x, pMapObj->getLocation()->y, 0);
+		from.Z = m_heightField.getHeightMapHeight(from.X, from.Y, nullptr) + BRIDGE_FLOAT_AMT;
+		Vector3 to(pMapObj2->getLocation()->x, pMapObj2->getLocation()->y, 0);
+		to.Z = m_heightField.getHeightMapHeight(to.X, to.Y, nullptr) + BRIDGE_FLOAT_AMT;
+		BridgeInfo info;
+		if (TheTerrainRenderObject->addBridge(from, to, pMapObj->getName(), &info))
+			addBridgeToLogic(&info, pMapObj->getProperties(), pMapObj->getName());
+		pMapObj = pMapObj2;
+	}
+	updateBridgeDamageStates();
 }
 
 //-------------------------------------------------------------------------------------------------

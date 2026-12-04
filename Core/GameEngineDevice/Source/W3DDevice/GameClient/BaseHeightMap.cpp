@@ -1460,15 +1460,10 @@ RenderObjClass *	 BaseHeightMapRenderObjClass::Clone() const
 	return nullptr;
 }
 
-//=============================================================================
-// BaseHeightMapRenderObjClass::loadRoadsAndBridges
-//=============================================================================
-/** Loads the roads from the map objects. */
-//=============================================================================
-void BaseHeightMapRenderObjClass::loadRoadsAndBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame)
+Bool BaseHeightMapRenderObjClass::prepareRoadsAndBridges()
 {
 	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
-		return;	//device not ready to render anything
+		return FALSE;
 
 #ifdef DO_ROADS
 	if (m_roadBuffer) {
@@ -1476,8 +1471,14 @@ void BaseHeightMapRenderObjClass::loadRoadsAndBridges(W3DTerrainLogic *pTerrainL
 	}
 #endif
 	if (m_bridgeBuffer) {
-		m_bridgeBuffer->loadBridges(pTerrainLogic, saveGame);
+		m_bridgeBuffer->clearAllBridges();
 	}
+	return m_bridgeBuffer != nullptr;
+}
+
+Bool BaseHeightMapRenderObjClass::addBridge(const Vector3 &from, const Vector3 &to, AsciiString name, BridgeInfo *info)
+{
+	return m_bridgeBuffer && m_bridgeBuffer->addBridge(from, to, name, info);
 }
 
 // ============================================================================

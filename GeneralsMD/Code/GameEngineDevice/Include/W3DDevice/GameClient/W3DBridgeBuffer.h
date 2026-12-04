@@ -162,7 +162,7 @@ public:
 	/// Called when the view changes, and sort key needs to be recalculated.
 	/// Normally sortKey gets calculated when a bridge becomes visible.
 	void doFullUpdate() {m_updateVis = true;};
-	void loadBridges(W3DTerrainLogic *pTerrainLogic, Bool saveGame); ///< Loads the bridges from the map objects list.
+	Bool addBridge(Vector3 fromLoc, Vector3 toLoc, AsciiString name, BridgeInfo *info);
 	void worldBuilderUpdateBridgeTowers( W3DAssetManager *assetManager, SimpleSceneClass *scene );			///< for the editor and showing visual bridge towers
 	void updateCenter(CameraClass *camera, RefRenderObjListIterator *pLightsIterator);
 	enum { MAX_BRIDGE_VERTEX=12000, //make sure it stays under 65535
@@ -180,8 +180,6 @@ protected:
 	Bool		m_initialized;		///< True if the subsystem initialized.
 	Bool		m_updateVis;			///< True if the camera moved, and we need to recalculate visibility.
 	Bool		m_anythingChanged;	///< Set to true if visibility changed.
-	/// Add a bridge at location.  Name is the gdf item name.
-	void addBridge(Vector3 fromLoc, Vector3 toLoc, AsciiString name, W3DTerrainLogic *pTerrainLogic, Dict *props);
 	void loadBridgesInVertexAndIndexBuffers(RefRenderObjListIterator *pLightsIterator); ///< Fills the index and vertex buffers for drawing.
 	void allocateBridgeBuffers();							 ///< Allocates the buffers.
 	void cull(CameraClass * camera);						 ///< Culls the bridges.
