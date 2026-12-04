@@ -2643,7 +2643,10 @@ void W3DDisplay::draw()
 		return;
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic)
+	{
 		DX8Wrapper::Draw_List_Frame(TheGameLogic->getFrame());
+		DX8Wrapper::Draw_List_Label("world");
+	}
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)
@@ -2914,11 +2917,13 @@ AGAIN:
 				drawViews();
 
 				// GeneralsX @feature fbraz3 08/10/2026 Apply bloom, HDR tone curve, and FXAA before UI drawing
+				DX8Wrapper::Draw_List_Label("post");
 				if (TheW3DPostProcess)
 				{
 					TheW3DPostProcess->endSceneAndApply();
 				}
 
+				DX8Wrapper::Draw_List_Label("interface");
 				const DrawFileCheck::Scope interfaceFiles(FALSE);
 				TheInGameUI->DRAW();
 
