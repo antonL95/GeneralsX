@@ -6,6 +6,42 @@ namespace Render
 std::unique_ptr<Device> Create_Metal_Device(void *nativeWindow, bool offscreen, std::string *error);
 #endif
 
+FormatInfo Format_Info(PixelFormat format)
+{
+	switch (format)
+	{
+	case PixelFormat::Undefined:
+		return {1, 1, 0, false, false};
+	case PixelFormat::R8:
+	case PixelFormat::A8:
+		return {1, 1, 1, false, false};
+	case PixelFormat::RG8Snorm:
+		return {1, 1, 2, false, false};
+	case PixelFormat::RGBA8:
+	case PixelFormat::BGRA8:
+	case PixelFormat::BGRX8:
+	case PixelFormat::RGBA8Snorm:
+	case PixelFormat::R32Float:
+		return {1, 1, 4, false, false};
+	case PixelFormat::RGBA16Float:
+		return {1, 1, 8, false, false};
+	case PixelFormat::BC1:
+		return {4, 4, 8, false, false};
+	case PixelFormat::BC2:
+	case PixelFormat::BC3:
+		return {4, 4, 16, false, false};
+	case PixelFormat::Depth16:
+		return {1, 1, 2, true, false};
+	case PixelFormat::Depth32Float:
+		return {1, 1, 4, true, false};
+	case PixelFormat::Depth32FloatStencil8:
+		return {1, 1, 8, true, true};
+	case PixelFormat::Depth24Stencil8:
+		return {1, 1, 4, true, true};
+	}
+	return {1, 1, 0, false, false};
+}
+
 bool Backend_Available(Backend backend)
 {
 	switch (backend)

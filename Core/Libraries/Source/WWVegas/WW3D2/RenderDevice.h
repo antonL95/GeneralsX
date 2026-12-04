@@ -356,6 +356,17 @@ constexpr std::uint32_t Effective_Anisotropy(const SamplerDesc &desc)
 	return desc.minFilter == Filter::Anisotropic || desc.magFilter == Filter::Anisotropic ? desc.maxAnisotropy : 1;
 }
 
+struct FormatInfo
+{
+	std::uint32_t blockWidth = 1;
+	std::uint32_t blockHeight = 1;
+	std::uint32_t blockBytes = 0;
+	bool depth = false;
+	bool stencil = false;
+};
+
+FormatInfo Format_Info(PixelFormat format);
+
 struct VertexAttribute
 {
 	std::uint32_t location = 0;
@@ -567,6 +578,14 @@ struct FrameStats
 	double gpuMilliseconds = 0.0;
 };
 
+struct PresentDesc
+{
+	TextureId source;
+	ScissorRect destination;
+	float clearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+	const std::uint16_t *gammaRamp = nullptr;
+};
+
 struct DrawRecord
 {
 	std::uint32_t sequence = 0;
@@ -656,6 +675,8 @@ public:
 	virtual ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) = 0;
 	virtual bool Readback_Ready(ReadbackId readback) const = 0;
 	virtual bool Take_Readback(ReadbackId readback, void *destination, std::uint32_t rowPitch) = 0;
+
+	virtual void Present_Texture(const PresentDesc &desc) = 0;
 
 	virtual void Push_Label(const char *label) = 0;
 	virtual void Pop_Label() = 0;
