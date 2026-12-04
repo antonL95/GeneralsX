@@ -96,7 +96,7 @@
 #include "GameClient/Shadow.h"
 #include "GameClient/GameText.h"
 
-#include "WW3D2/ww3d.h"
+#include "WWLib/syncclock.h"
 #include "WWMath/quat.h"
 
 #define VERY_TRANSPARENT_MATERIAL_PASS_OPACITY (0.001f)
@@ -1691,17 +1691,17 @@ void Drawable::applyPhysicsXform(Matrix3D* mtx)
 	if (m_physicsXform != nullptr)
 	{
 		// TheSuperHackers @tweak Advance physics only on WW Sync frames.
-		if (WW3D::Get_Sync_Frame_Time() != 0)
+		if (SyncClock::Get_Sync_Frame_Time() != 0)
 		{
 			m_physicsXform->setPrevTotals();
 			calcPhysicsXform(*m_physicsXform);
 
 			// New or previously undrawn objects have no result from the previous logic step.
-			if (m_physicsXform->m_syncTime != WW3D::Get_Previous_Sync_Time())
+			if (m_physicsXform->m_syncTime != SyncClock::Get_Previous_Sync_Time())
 			{
 				m_physicsXform->setPrevTotals();
 			}
-			m_physicsXform->m_syncTime = WW3D::Get_Sync_Time();
+			m_physicsXform->m_syncTime = SyncClock::Get_Sync_Time();
 		}
 
 		// TheSuperHackers @tweak bobtista 14/09/2026 Interpolate the rendered transform between

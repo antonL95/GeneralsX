@@ -113,6 +113,8 @@ set(WWLIB_SRC
     STRAW.h
     strtok_r.cpp
     strtok_r.h
+    syncclock.cpp
+    syncclock.h
     #swap.h
     systimer.cpp
     systimer.h

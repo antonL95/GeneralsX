@@ -2228,10 +2228,9 @@ void W3DDisplay::update()
 			TheTerrainTracksRenderObjClassSystem->update();
 	}
 
-	WW3D::Update_Logic_Frame_Time(TheFramePacer->getLogicTimeStepMilliseconds());
+	SyncClock::Update_Logic_Frame_Time(TheFramePacer->getLogicTimeStepMilliseconds());
 
-	// TheSuperHackers @info This binds the WW3D update to the logic update.
-	WW3D::Sync(TheGameLogic->hasUpdated());
+	SyncClock::Sync(TheGameLogic->hasUpdated());
 
 	// update all views of the world - recomputes data which will affect drawing
 	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
