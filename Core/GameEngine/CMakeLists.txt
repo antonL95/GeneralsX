@@ -546,6 +546,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/RetailTerrainFire.h
     Include/GameLogic/TerrainHeightField.h
     Include/GameLogic/TerrainLogic.h
+    Include/GameLogic/TerrainWaterGrid.h
 #    Include/GameLogic/TurretAI.h
 #    Include/GameLogic/VictoryConditions.h
 #    Include/GameLogic/Weapon.h
@@ -1016,6 +1017,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Map/RetailTerrainFire.cpp
     Source/GameLogic/Map/TerrainHeightField.cpp
     Source/GameLogic/Map/TerrainLogic.cpp
+    Source/GameLogic/Map/TerrainWaterGrid.cpp
 #    Source/GameLogic/Object/Armor.cpp
 #    Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BehaviorModule.cpp

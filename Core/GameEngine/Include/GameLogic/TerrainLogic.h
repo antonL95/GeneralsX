@@ -38,6 +38,7 @@
 #include "GameClient/TerrainRoads.h"
 #include "GameLogic/RetailTerrainFire.h"
 #include "GameLogic/TerrainHeightField.h"
+#include "GameLogic/TerrainWaterGrid.h"
 
 typedef std::vector<ICoord2D> VecICoord2D;
 
@@ -380,6 +381,7 @@ protected:
 	void xferWaterUpdates(Xfer* xfer, Bool includeRivers);
 	RetailTerrainFire m_retailFire;
 	TerrainHeightField m_heightField;
+	TerrainWaterGrid m_waterGrid;
 	std::map<std::pair<Int, Int>, ObjectID> m_retailTaint;
 	std::map<std::pair<ObjectID, Int>, PathfindLayerEnum> m_loadedAuthoredRampLayers;
 

@@ -1225,11 +1225,18 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 		TheTerrainVisual->setWaterGridHeightClamps( nullptr,
 																								TheGlobalData->m_vertexWaterHeightClampLow[ waterSettingIndex ],
 																								TheGlobalData->m_vertexWaterHeightClampHi[ waterSettingIndex ] );
+		m_waterGrid.setTransform( TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
+															TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
 		TheTerrainVisual->setWaterTransform( nullptr,
 																				 TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
 																				 TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
+		m_waterGrid.setResolution( TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
+															 TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
+															 TheGlobalData->m_vertexWaterGridSize[ waterSettingIndex ] );
 		TheTerrainVisual->setWaterGridResolution( nullptr,
 																							TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
 																							TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
@@ -1242,7 +1249,7 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 
 	}
 
-	// notify the terrain visual of the change
+	m_waterGrid.setActive( enable );
 	TheTerrainVisual->enableWaterGrid( enable );
 
 }
@@ -2245,7 +2252,7 @@ Bool TerrainLogic::isUnderwater( Real x, Real y, Real *waterZ, Real *terrainZ )
 	//
 	Real wZ = 0.0f;
 	if( waterHandle == &m_gridWaterHandle )
-		TheTerrainVisual->getWaterGridHeight( x, y, &wZ );
+		m_waterGrid.getHeight( x, y, &wZ );
 	else
 		wZ = getWaterHeight( waterHandle );
 
@@ -2302,10 +2309,8 @@ const WaterHandle* TerrainLogic::getWaterHandle( Real x, Real y )
 
 	/**@todo: Remove this after we have all water types included
 		in water triggers.  For now do special check for water grid mesh. */
-	// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-	// We shouldn't depend on TerrainVisual here.
 	Real meshZ;
-	if( TheTerrainVisual->getWaterGridHeight( x, y, &meshZ ) )
+	if( m_waterGrid.getHeight( x, y, &meshZ ) )
 	{
 
 		//
@@ -2398,14 +2403,14 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 	{
 
 		// get transform information
-		Matrix3D transform;
-		TheTerrainVisual->getWaterTransform( water, &transform );
+		Matrix3D transform = m_waterGrid.getTransform();
 
 		// save the old height
 		previousHeight = transform.Get_Z_Translation();
 
 		// set the new height
 		transform.Set_Z_Translation( height );
+		m_waterGrid.setTransform( transform );
 		TheTerrainVisual->setWaterTransform( &transform );
 
 	}
@@ -2585,7 +2590,7 @@ void TerrainLogic::findAxisAlignedBoundingRect( const WaterHandle *water, Region
 
 		// compute the 4 corners of the table according to the grids and grid spacing
 		Real gridX, gridY, cellSize;
-		TheTerrainVisual->getWaterGridResolution( water, &gridX, &gridY, &cellSize );
+		m_waterGrid.getResolution( &gridX, &gridY, &cellSize );
 		p[ 0 ].x = 0;
 		p[ 0 ].y = 0;
 		p[ 1 ].x = gridX * cellSize;
@@ -2597,8 +2602,7 @@ void TerrainLogic::findAxisAlignedBoundingRect( const WaterHandle *water, Region
 
 		// transform the 4 points using the transform matrix of the water
 		Vector3 v;
-		Matrix3D transform;
-		TheTerrainVisual->getWaterTransform( water, &transform );
+		const Matrix3D &transform = m_waterGrid.getTransform();
 		for( i = 0; i < 4; i++ )
 		{
 
