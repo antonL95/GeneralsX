@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 #include <string>
 
 namespace RetailFX
@@ -17,7 +18,8 @@ namespace
 {
 
 unsigned seenDraws = 0;
-bool written = false;
+unsigned written = 0;
+std::set<std::string, std::less<>> capturedLabels;
 
 unsigned environmentNumber(const char *name, unsigned fallback)
 {
@@ -101,23 +103,25 @@ void writeTexture(Writer &out, void *handle)
 
 bool captureWanted(const CaptureDraw &draw)
 {
-	if (written || !std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW"))
+	if (!std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") ||
+		written >= environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_COUNT", 1) ||
+		capturedLabels.find(draw.label) != capturedLabels.end())
 		return false;
 	if (const char *filter = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW_MESH");
 		filter && draw.label.find(filter) == std::string_view::npos)
 		return false;
 	if (draw.indices.size() / 3 < environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_MIN_TRIANGLES", 1))
 		return false;
-	return seenDraws++ == environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_INDEX", 0);
+	return seenDraws++ >= environmentNumber("GENERALSX_CAPTURE_RETAIL_DRAW_INDEX", 0);
 }
 
 void writeCapture(void *handle, const CaptureDraw &draw, const Program &vs, const Program &ps,
 	const Registers &vertexRegs, const Registers &pixelRegs, std::span<const CaptureSampler> samplers)
 {
-	written = true;
+	capturedLabels.emplace(draw.label);
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
-	const char *path = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW");
-	Writer out(path);
+	const std::string path = std::string(std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW")) + "." + std::to_string(written++);
+	Writer out(path.c_str());
 	D3DVIEWPORT9 viewport{};
 	device->GetViewport(&viewport);
 	out.word(captureMagic);
@@ -159,7 +163,7 @@ void writeCapture(void *handle, const CaptureDraw &draw, const Program &vs, cons
 	out.word(static_cast<uint32_t>(draw.label.size()));
 	out.bytes(draw.label.data(), draw.label.size());
 	std::fprintf(stderr, "[RetailFX] Captured draw %.*s (%zu triangles) to %s: %s\n",
-		static_cast<int>(draw.label.size()), draw.label.data(), draw.indices.size() / 3, path, out.ok() ? "ok" : "failed");
+		static_cast<int>(draw.label.size()), draw.label.data(), draw.indices.size() / 3, path.c_str(), out.ok() ? "ok" : "failed");
 }
 
 #else
