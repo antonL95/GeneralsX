@@ -324,10 +324,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..e0cf710
+index 0000000..58593cd
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,402 @@
+@@ -0,0 +1,533 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -340,6 +340,7 @@ index 0000000..e0cf710
 +#include <cstdio>
 +#include <cstdlib>
 +#include <mutex>
++#include <map>
 +#include <set>
 +#include <string>
 +#include <unordered_map>
@@ -364,6 +365,7 @@ index 0000000..e0cf710
 +      std::unordered_map<const void*, uint32_t>     textureIds;
 +      std::unordered_map<const void*, uint32_t>     surfaceIds;
 +      bool                                          constants = false;
++      bool                                          fullStreams = false;
 +      std::string                                   label = "-";
 +    };
 +
@@ -410,13 +412,15 @@ index 0000000..e0cf710
 +      }
 +      const char* constants = std::getenv("GENERALSX_DRAW_LIST_CONSTANTS");
 +      r.constants = constants && *constants;
++      const char* fullStreams = std::getenv("GENERALSX_DRAW_LIST_FULL_STREAMS");
++      r.fullStreams = fullStreams && *fullStreams;
 +      r.file = std::fopen(path, "w");
 +      if (!r.file)
 +        return;
 +      std::fprintf(r.file,
 +        "frame\tseq\tkind\tprim\tcount\tbase\tminv\tnverts\tstart\tlabel\tdecl\tvs\tps\tvsm\tpsm\tstreams\tindex\ttextures\t"
-+        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip%s\n",
-+        r.constants ? "\tvsv\tpsv" : "");
++        "rt\tds\tviewport\tscissor\trs\tss\ttss\tvsc\tpsc\tworld\tview\tproj\txf\tmaterial\tlights\tclip%s%s\n",
++        r.constants ? "\tvsv\tpsv" : "", r.fullStreams ? "\tfullstreams" : "");
 +    }
 +
 +    uint32_t idOf(std::unordered_map<const void*, uint32_t>& ids, const void* object) {
@@ -459,6 +463,117 @@ index 0000000..e0cf710
 +      if (!data)
 +        return "nomap";
 +      return hex(hashBytes(static_cast<const uint8_t*>(data) + offset, size_t(length)));
++    }
++
++    struct ByteRange {
++      uint32_t offset;
++      uint32_t size;
++    };
++
++    uint32_t elementSize(BYTE type) {
++      switch (type) {
++        case D3DDECLTYPE_FLOAT1:    return 4;
++        case D3DDECLTYPE_FLOAT2:    return 8;
++        case D3DDECLTYPE_FLOAT3:    return 12;
++        case D3DDECLTYPE_FLOAT4:    return 16;
++        case D3DDECLTYPE_D3DCOLOR:  return 4;
++        case D3DDECLTYPE_UBYTE4:    return 4;
++        case D3DDECLTYPE_SHORT2:    return 4;
++        case D3DDECLTYPE_SHORT4:    return 8;
++        case D3DDECLTYPE_UBYTE4N:   return 4;
++        case D3DDECLTYPE_SHORT2N:   return 4;
++        case D3DDECLTYPE_SHORT4N:   return 8;
++        case D3DDECLTYPE_USHORT2N:  return 4;
++        case D3DDECLTYPE_USHORT4N:  return 8;
++        case D3DDECLTYPE_UDEC3:     return 4;
++        case D3DDECLTYPE_DEC3N:     return 4;
++        case D3DDECLTYPE_FLOAT16_2: return 4;
++        case D3DDECLTYPE_FLOAT16_4: return 8;
++        default:                    return 0;
++      }
++    }
++
++    bool fixedFunctionUses(const Direct3DState9& state, const D3DVERTEXELEMENT9& element) {
++      const auto& rs = item(state.renderStates);
++      const auto& stages = item(state.textureStages);
++      const bool pixelShader = state.pixelShader != nullptr;
++      switch (element.Usage) {
++        case D3DDECLUSAGE_POSITION:
++        case D3DDECLUSAGE_POSITIONT:
++        case D3DDECLUSAGE_COLOR:
++        case D3DDECLUSAGE_PSIZE:
++          return true;
++        case D3DDECLUSAGE_BLENDWEIGHT:
++        case D3DDECLUSAGE_BLENDINDICES:
++          return rs[D3DRS_VERTEXBLEND] != D3DVBF_DISABLE || rs[D3DRS_INDEXEDVERTEXBLENDENABLE];
++        case D3DDECLUSAGE_FOG:
++          return rs[D3DRS_FOGENABLE] != FALSE;
++        case D3DDECLUSAGE_NORMAL:
++          if (rs[D3DRS_LIGHTING])
++            return true;
++          [[fallthrough]];
++        case D3DDECLUSAGE_TEXCOORD:
++          for (uint32_t stage = 0; stage < caps::TextureStageCount; stage++) {
++            if (!pixelShader && stages[stage][DXVK_TSS_COLOROP] == D3DTOP_DISABLE)
++              break;
++            const DWORD index = stages[stage][DXVK_TSS_TEXCOORDINDEX];
++            const DWORD generation = index & ~0xFFFFu;
++            if (element.Usage == D3DDECLUSAGE_NORMAL) {
++              if (generation == D3DTSS_TCI_CAMERASPACENORMAL || generation == D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR
++               || generation == D3DTSS_TCI_SPHEREMAP)
++                return true;
++            }
++            else if (generation == D3DTSS_TCI_PASSTHRU && (index & 0xFFFFu) == element.UsageIndex)
++              return true;
++          }
++          return false;
++        default:
++          return false;
++      }
++    }
++
++    bool elementUsed(const Direct3DState9& state, const D3D9CommonShader* vertexShader, const D3DVERTEXELEMENT9& element) {
++      if (element.Stream == 0xFF || element.Type == D3DDECLTYPE_UNUSED)
++        return false;
++      if (vertexShader == nullptr)
++        return fixedFunctionUses(state, element);
++      const DxsoIsgn& inputs = vertexShader->GetIsgn();
++      for (uint32_t i = 0; i < inputs.elemCount; i++) {
++        const DxsoSemantic& semantic = inputs.elems[i].semantic;
++        if (uint32_t(semantic.usage) == element.Usage && semantic.usageIndex == element.UsageIndex)
++          return true;
++      }
++      return false;
++    }
++
++    std::string hashVertices(const uint8_t* data, uint64_t available, uint32_t stride, uint64_t vertices,
++                             const std::vector<ByteRange>& ranges) {
++      if (!data)
++        return "nomap";
++      if (!stride || !vertices)
++        return "empty";
++      uint64_t hash = HashSeed;
++      for (uint64_t vertex = 0; vertex < vertices; vertex++) {
++        for (const ByteRange& range : ranges) {
++          const uint64_t at = vertex * stride + range.offset;
++          if (at + range.size > available)
++            return hex(hashValue(vertex, hash)) + "~short";
++          hash = hashBytes(data + at, range.size, hash);
++        }
++      }
++      return hex(hash);
++    }
++
++    std::string vertexRange(const D3D9CommonBuffer* buffer, uint64_t offset, uint32_t stride, uint64_t vertices,
++                            const std::vector<ByteRange>& ranges) {
++      if (!buffer)
++        return "none";
++      const uint64_t size = buffer->Desc()->Size;
++      if (offset >= size || !vertices)
++        return "empty";
++      const auto allocation = buffer->GetMappedSlice();
++      const uint8_t* data = allocation != nullptr ? static_cast<const uint8_t*>(allocation->mapPtr()) : nullptr;
++      return hashVertices(data ? data + offset : nullptr, size - offset, stride, vertices, ranges);
 +    }
 +
 +    std::string textureName(Recorder& r, IDirect3DBaseTexture9* texture) {
@@ -606,21 +721,28 @@ index 0000000..e0cf710
 +
 +    const uint32_t count = vertexCount(call.primitiveType, call.primitiveCount);
 +
++    const D3D9CommonShader* vertexShaderInfo = GetCommonShader(state.vertexShader);
 +    std::string decl = "-";
-+    std::set<uint32_t> streams;
++    std::map<uint32_t, std::vector<ByteRange>> streams;
 +    if (state.vertexDecl != nullptr) {
 +      const auto& elements = state.vertexDecl->GetElements();
 +      uint64_t hash = hashValue(state.vertexDecl->GetFVF());
 +      for (const auto& element : elements) {
 +        hash = hashValue(element, hash);
-+        streams.insert(element.Stream);
++        if (element.Stream == 0xFF)
++          continue;
++        auto& ranges = streams[element.Stream];
++        if (elementUsed(state, vertexShaderInfo, element))
++          ranges.push_back({ element.Offset, elementSize(element.Type) });
 +      }
 +      decl = hex(hash);
 +    }
 +
 +    std::string streamText;
-+    for (uint32_t stream : streams) {
++    std::string fullText;
++    for (const auto& [stream, ranges] : streams) {
 +      std::string range;
++      std::string full;
 +      uint32_t stride = 0;
 +      uint32_t offset = 0;
 +      const uint64_t first = call.indexed ? uint64_t(int64_t(call.baseVertexIndex) + call.minVertexIndex) : call.start;
@@ -628,17 +750,24 @@ index 0000000..e0cf710
 +      if (call.userVertices && stream == 0) {
 +        stride = call.userStride;
 +        const uint64_t vertices = call.indexed ? uint64_t(call.minVertexIndex) + call.numVertices : count;
-+        range = hex(hashBytes(call.userVertices, size_t(vertices * stride)));
++        range = hashVertices(static_cast<const uint8_t*>(call.userVertices), vertices * stride, stride, vertices, ranges);
++        if (r.fullStreams)
++          full = hex(hashBytes(call.userVertices, size_t(vertices * stride)));
 +      }
 +      else if (stream < item(state.vertexBuffers).size()) {
 +        const D3D9VBO& vbo = state.vertexBuffers[stream];
 +        stride = vbo.stride;
 +        offset = vbo.offset;
-+        range = bufferRange(GetCommonBuffer(vbo.vertexBuffer.ptr()), offset + first * stride, used * stride);
++        range = vertexRange(GetCommonBuffer(vbo.vertexBuffer.ptr()), offset + first * stride, stride, used, ranges);
++        if (r.fullStreams)
++          full = bufferRange(GetCommonBuffer(vbo.vertexBuffer.ptr()), offset + first * stride, used * stride);
 +      }
 +      if (!streamText.empty())
 +        streamText += ",";
 +      streamText += std::to_string(stream) + ":" + std::to_string(stride) + ":" + std::to_string(offset) + ":" + range;
++      if (!fullText.empty())
++        fullText += ",";
++      fullText += std::to_string(stream) + ":" + full;
 +    }
 +    if (streamText.empty())
 +      streamText = "-";
@@ -710,6 +839,8 @@ index 0000000..e0cf710
 +    if (r.constants)
 +      std::fprintf(r.file, "\t%s\t%s", constantValues(vs, item(state.vsConsts)).c_str(),
 +        constantValues(ps, item(state.psConsts)).c_str());
++    if (r.fullStreams)
++      std::fprintf(r.file, "\t%s", fullText.empty() ? "-" : fullText.c_str());
 +    std::fputc('\n', r.file);
 +  }
 +
