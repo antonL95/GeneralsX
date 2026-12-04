@@ -271,6 +271,33 @@ if(APPLE)
     target_compile_definitions(corei_ww3d2 INTERFACE GENERALSX_RENDER_METAL)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Vulkan REQUIRED)
+    find_program(GENERALSX_GLSLANG_VALIDATOR glslangValidator REQUIRED)
+    set(vulkan_shader_dir "${CMAKE_CURRENT_BINARY_DIR}/vulkan_shaders")
+    set(vulkan_shader_headers)
+    foreach(stage IN ITEMS Vert Frag)
+        string(TOLOWER "${stage}" stage_extension)
+        set(shader_name "VulkanPresent${stage}")
+        set(shader_source "${CMAKE_CURRENT_SOURCE_DIR}/Backend/Shaders/VulkanPresent.${stage_extension}")
+        set(shader_header "${vulkan_shader_dir}/${shader_name}.h")
+        add_custom_command(
+            OUTPUT "${shader_header}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${vulkan_shader_dir}"
+            COMMAND ${GENERALSX_GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --vn ${shader_name} -o "${shader_header}" "${shader_source}"
+            DEPENDS "${shader_source}"
+            VERBATIM)
+        list(APPEND vulkan_shader_headers "${shader_header}")
+    endforeach()
+    add_library(core_render_vulkan STATIC Backend/VulkanDevice.cpp ${vulkan_shader_headers})
+    target_include_directories(core_render_vulkan PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${vulkan_shader_dir}")
+    set_target_properties(core_render_vulkan PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    target_compile_options(core_render_vulkan PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+    target_link_libraries(core_render_vulkan PUBLIC Vulkan::Vulkan SDL3::SDL3)
+    target_link_libraries(corei_ww3d2 INTERFACE core_render_vulkan)
+    target_compile_definitions(corei_ww3d2 INTERFACE GENERALSX_RENDER_VULKAN)
+endif()
+
 target_sources(corei_ww3d2 INTERFACE ${WW3D2_SRC})
 
 # GeneralsX @build fbraz 11/02/2026 BenderAI - Enable FreeType text rendering on Linux/macOS

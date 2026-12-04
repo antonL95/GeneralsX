@@ -5,6 +5,9 @@ namespace Render
 #if defined(GENERALSX_RENDER_METAL)
 std::unique_ptr<Device> Create_Metal_Device(void *nativeWindow, bool offscreen, std::string *error);
 #endif
+#if defined(GENERALSX_RENDER_VULKAN)
+std::unique_ptr<Device> Create_Vulkan_Device(void *nativeWindow, bool offscreen, std::string *error);
+#endif
 
 FormatInfo Format_Info(PixelFormat format)
 {
@@ -53,7 +56,11 @@ bool Backend_Available(Backend backend)
 		return false;
 #endif
 	case Backend::Vulkan:
+#if defined(GENERALSX_RENDER_VULKAN)
+		return true;
+#else
 		return false;
+#endif
 	}
 	return false;
 }
@@ -68,6 +75,10 @@ std::unique_ptr<Device> Create(Backend backend, void *nativeWindow, bool offscre
 #else
 	(void)nativeWindow;
 	(void)offscreen;
+#endif
+#if defined(GENERALSX_RENDER_VULKAN)
+	if (backend == Backend::Vulkan)
+		return Create_Vulkan_Device(nativeWindow, offscreen, error);
 #endif
 	if (error)
 		*error = backend == Backend::Metal ? "the Metal backend is not built" : "the Vulkan backend is not built";
