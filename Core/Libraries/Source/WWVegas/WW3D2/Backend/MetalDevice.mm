@@ -806,19 +806,21 @@ public:
 	ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) override
 	{
 		const TextureEntry *entry = Find_Texture(texture);
-		if (entry == nullptr || Encoder != nil || region.width == 0 || region.height == 0)
+		if (entry == nullptr || Encoder != nil || region.width == 0 || region.height == 0 || region.depth == 0)
 			return {};
 		const FormatInfo info = Format_Info(entry->desc.format);
 		if (info.depth || info.blockBytes == 0)
 			return {};
 		auto readback = std::make_shared<ReadbackEntry>();
 		readback->rowBytes = Blocks(region.width, info.blockWidth) * info.blockBytes;
-		readback->rows = Blocks(region.height, info.blockHeight);
+		const std::uint32_t imageRows = Blocks(region.height, info.blockHeight);
+		readback->rows = imageRows * region.depth;
 		readback->buffer = [Gpu newBufferWithLength:readback->rowBytes * readback->rows options:MTLResourceStorageModeShared];
 		[Copy_Encoder() copyFromTexture:entry->texture sourceSlice:region.slice sourceLevel:region.level
-			sourceOrigin:MTLOriginMake(region.x, region.y, region.z) sourceSize:MTLSizeMake(region.width, region.height, 1)
-			toBuffer:readback->buffer destinationOffset:0 destinationBytesPerRow:readback->rowBytes
-			destinationBytesPerImage:readback->rowBytes * readback->rows];
+			sourceOrigin:MTLOriginMake(region.x, region.y, region.z)
+			sourceSize:MTLSizeMake(region.width, region.height, region.depth) toBuffer:readback->buffer
+			destinationOffset:0 destinationBytesPerRow:readback->rowBytes
+			destinationBytesPerImage:readback->rowBytes * imageRows];
 		id<MTLCommandBuffer> owner = InFrame ? Commands : LooseCopies;
 		[owner addCompletedHandler:^(id<MTLCommandBuffer>) {
 			readback->ready.store(true);

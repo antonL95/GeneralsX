@@ -1,0 +1,221 @@
+#include "RenderDevice.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <thread>
+#include <vector>
+
+namespace
+{
+using namespace Render;
+
+std::unique_ptr<Device> Make_Device()
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Metal, &error);
+	EXPECT_TRUE(device) << error;
+	return device;
+}
+
+std::vector<std::uint8_t> Read(Device &device, TextureId texture, const TextureRegion &region, std::uint32_t rowBytes,
+	std::uint32_t rows)
+{
+	std::vector<std::uint8_t> pixels(std::size_t(rowBytes) * rows);
+	const ReadbackId readback = device.Read_Texture(texture, region);
+	EXPECT_TRUE(readback);
+	if (!readback)
+		return {};
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device.Readback_Ready(readback))
+	{
+		if (std::chrono::steady_clock::now() > end)
+		{
+			ADD_FAILURE() << "readback timed out";
+			return {};
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	EXPECT_TRUE(device.Take_Readback(readback, pixels.data(), rowBytes));
+	return pixels;
+}
+
+std::vector<std::uint8_t> Pattern(std::size_t bytes, std::uint8_t seed)
+{
+	std::vector<std::uint8_t> data(bytes);
+	for (std::size_t i = 0; i < bytes; ++i)
+		data[i] = static_cast<std::uint8_t>(seed + i * 29 + (i >> 4));
+	return data;
+}
+
+TextureRegion Region(std::uint32_t width, std::uint32_t height, std::uint32_t level = 0, std::uint32_t slice = 0)
+{
+	TextureRegion region;
+	region.level = level;
+	region.slice = slice;
+	region.width = width;
+	region.height = height;
+	return region;
+}
+
+TEST(RenderTextureDevice, CubeFacesKeepTheirOwnBytes)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.kind = TextureKind::Cube;
+	desc.format = PixelFormat::BGRA8;
+	desc.width = 8;
+	desc.height = 8;
+	desc.levels = 2;
+	const TextureId cube = device->Create_Texture(desc);
+	ASSERT_TRUE(cube);
+	for (std::uint32_t level = 0; level < 2; ++level)
+	{
+		const std::uint32_t size = 8 >> level;
+		std::vector<std::vector<std::uint8_t>> faces;
+		for (std::uint32_t face = 0; face < 6; ++face)
+		{
+			faces.push_back(Pattern(std::size_t(size) * size * 4, std::uint8_t(face * 40 + level)));
+			device->Upload_Texture(cube, Region(size, size, level, face), faces.back().data(), size * 4, 0);
+		}
+		for (std::uint32_t face = 0; face < 6; ++face)
+			EXPECT_EQ(Read(*device, cube, Region(size, size, level, face), size * 4, size), faces[face])
+				<< "face " << face << " level " << level;
+	}
+}
+
+TEST(RenderTextureDevice, VolumeSlicesRoundTrip)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.kind = TextureKind::Volume;
+	desc.format = PixelFormat::RGBA8;
+	desc.width = 4;
+	desc.height = 4;
+	desc.depth = 4;
+	const TextureId volume = device->Create_Texture(desc);
+	ASSERT_TRUE(volume);
+	TextureRegion whole = Region(4, 4);
+	whole.depth = 4;
+	const auto data = Pattern(4 * 4 * 4 * 4, 7);
+	device->Upload_Texture(volume, whole, data.data(), 16, 64);
+	EXPECT_EQ(Read(*device, volume, whole, 16, 16), data);
+
+	TextureRegion middle = Region(2, 2);
+	middle.x = 1;
+	middle.y = 2;
+	middle.z = 1;
+	middle.depth = 2;
+	const auto patch = Pattern(2 * 2 * 2 * 4, 90);
+	device->Upload_Texture(volume, middle, patch.data(), 8, 16);
+	EXPECT_EQ(Read(*device, volume, middle, 8, 4), patch);
+}
+
+TEST(RenderTextureDevice, FullMipChainDownToOnePixel)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	for (const PixelFormat format : {PixelFormat::BGRA8, PixelFormat::BC1, PixelFormat::BC3})
+	{
+		const FormatInfo info = Format_Info(format);
+		if (info.blockWidth > 1 && !device->Caps().bcTextures)
+			continue;
+		TextureDesc desc;
+		desc.format = format;
+		desc.width = 16;
+		desc.height = 8;
+		desc.levels = 5;
+		const TextureId texture = device->Create_Texture(desc);
+		ASSERT_TRUE(texture);
+		for (std::uint32_t level = 0; level < 5; ++level)
+		{
+			const std::uint32_t width = std::max(16u >> level, 1u);
+			const std::uint32_t height = std::max(8u >> level, 1u);
+			const std::uint32_t rowBytes = (width + info.blockWidth - 1) / info.blockWidth * info.blockBytes;
+			const std::uint32_t rows = (height + info.blockHeight - 1) / info.blockHeight;
+			const auto data = Pattern(std::size_t(rowBytes) * rows, std::uint8_t(level * 13 + 1));
+			device->Upload_Texture(texture, Region(width, height, level), data.data(), rowBytes, 0);
+			EXPECT_EQ(Read(*device, texture, Region(width, height, level), rowBytes, rows), data)
+				<< "format " << int(format) << " level " << level;
+		}
+	}
+}
+
+TEST(RenderTextureDevice, CopiesARegionBetweenTextures)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.format = PixelFormat::BGRA8;
+	desc.width = 8;
+	desc.height = 8;
+	desc.usage = TextureUsage::Sampled | TextureUsage::CopySource | TextureUsage::CopyDestination;
+	const TextureId source = device->Create_Texture(desc);
+	const TextureId destination = device->Create_Texture(desc);
+	ASSERT_TRUE(source);
+	ASSERT_TRUE(destination);
+	const auto sourceData = Pattern(8 * 8 * 4, 3);
+	const auto destinationData = Pattern(8 * 8 * 4, 150);
+	device->Upload_Texture(source, Region(8, 8), sourceData.data(), 32, 0);
+	device->Upload_Texture(destination, Region(8, 8), destinationData.data(), 32, 0);
+
+	TextureRegion from = Region(3, 2);
+	from.x = 1;
+	from.y = 4;
+	TextureRegion to = Region(3, 2);
+	to.x = 5;
+	to.y = 0;
+	device->Copy_Texture(source, from, destination, to);
+
+	auto expected = destinationData;
+	for (std::uint32_t y = 0; y < 2; ++y)
+		for (std::uint32_t x = 0; x < 3; ++x)
+			for (std::uint32_t c = 0; c < 4; ++c)
+				expected[((to.y + y) * 8 + to.x + x) * 4 + c] = sourceData[((from.y + y) * 8 + from.x + x) * 4 + c];
+	EXPECT_EQ(Read(*device, destination, Region(8, 8), 32, 8), expected);
+}
+
+TEST(RenderTextureDevice, CopiesACubeFaceIntoATexture)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc cubeDesc;
+	cubeDesc.kind = TextureKind::Cube;
+	cubeDesc.format = PixelFormat::RGBA8;
+	cubeDesc.width = 4;
+	cubeDesc.height = 4;
+	const TextureId cube = device->Create_Texture(cubeDesc);
+	TextureDesc flatDesc;
+	flatDesc.format = PixelFormat::RGBA8;
+	flatDesc.width = 4;
+	flatDesc.height = 4;
+	const TextureId flat = device->Create_Texture(flatDesc);
+	ASSERT_TRUE(cube);
+	ASSERT_TRUE(flat);
+	const auto face = Pattern(4 * 4 * 4, 61);
+	device->Upload_Texture(cube, Region(4, 4, 0, 3), face.data(), 16, 0);
+	device->Copy_Texture(cube, Region(4, 4, 0, 3), flat, Region(4, 4));
+	EXPECT_EQ(Read(*device, flat, Region(4, 4), 16, 4), face);
+}
+
+TEST(RenderTextureDevice, ReleasedTexturesAreForgotten)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc desc;
+	desc.format = PixelFormat::RGBA8;
+	desc.width = 4;
+	desc.height = 4;
+	const TextureId texture = device->Create_Texture(desc);
+	ASSERT_TRUE(texture);
+	device->Release_Texture(texture);
+	EXPECT_FALSE(device->Read_Texture(texture, Region(4, 4)));
+	const auto data = Pattern(64, 1);
+	device->Upload_Texture(texture, Region(4, 4), data.data(), 16, 0);
+	device->Release_Texture(texture);
+}
+}
