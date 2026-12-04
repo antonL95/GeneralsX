@@ -1,5 +1,7 @@
 #include "RetailShader/Translator.h"
 
+#include "GlslCommon.h"
+
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
@@ -382,16 +384,6 @@ private:
 		m_samplers[slot] = m_options.textureKinds[slot];
 	}
 
-	std::string registerDeclarations() const
-	{
-		std::string result;
-		if (m_interface.floatConstantsUsed)
-			result += " vec4 c[" + text(m_interface.floatConstantsUsed) + "];";
-		if (m_interface.intConstantsUsed)
-			result += " ivec4 i[" + text(m_interface.intConstantsUsed) + "];";
-		return result;
-	}
-
 	std::string prelude() const
 	{
 		std::string result;
@@ -400,10 +392,8 @@ private:
 				"#define rsqrt inversesqrt\n#define saturate(x) clamp(x, 0.0, 1.0)\n#define fract_ fract\n"
 				"#define BITS(x) uintBitsToFloat(x)\n#define DISCARD discard\n"
 				"#define CONSTANTS int unusedConstants\n#define PASS_CONSTANTS 0\n"
-				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n"
-				"layout(std140, set = 0, binding = ") + text(m_shader.pixel ? glslPixelConstantBinding : glslVertexConstantBinding) +
-				") uniform Constants {" + registerDeclarations() + " uint b; vec4 alphaTest; vec4 fogColor; vec4 fog;"
-				" vec4 bumpMatrix[" + text(bumpStageCount) + "]; vec4 bumpLuminance[" + text(bumpStageCount) + "]; } U;\n";
+				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n") +
+			Glsl::uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed);
 		result +=
 			"float d_mul1(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }\n"
 			"float4 d_mul(float4 a, float4 b) { return float4(d_mul1(a.x, b.x), d_mul1(a.y, b.y), d_mul1(a.z, b.z),"
@@ -446,18 +436,7 @@ private:
 			result += "\treturn U.c[i];\n}\n";
 		}
 		if (m_shader.pixel)
-			result += "bool d_alpha_pass(float a, CONSTANTS)\n{\n"
-				"\tif (U.alphaTest.x == 0.0) return true;\n"
-				"\tfloat v = floor(saturate(a) * 255.0 + 0.5);\n\tfloat r = U.alphaTest.y;\n\tint f = int(U.alphaTest.z);\n"
-				"\tif (f == 1) return false;\n\tif (f == 2) return v < r;\n\tif (f == 3) return v == r;\n"
-				"\tif (f == 4) return v <= r;\n\tif (f == 5) return v > r;\n\tif (f == 6) return v != r;\n"
-				"\tif (f == 7) return v >= r;\n\treturn true;\n}\n"
-				"float d_fog_factor(float vertexFog, float depth, CONSTANTS)\n{\n"
-				"\tint mode = int(U.fog.x);\n\tif (mode == 1) return saturate(vertexFog);\n"
-				"\tif (mode == 2) return saturate(exp(-depth * U.fog.w));\n"
-				"\tif (mode == 3) { float d = depth * U.fog.w; return saturate(exp(-d * d)); }\n"
-				"\tif (mode == 4) return saturate((U.fog.z - depth) / max(U.fog.z - U.fog.y, 1.0e-6));\n"
-				"\treturn 1.0;\n}\n";
+			result += Glsl::alphaTestFunction() + Glsl::fogFactorFunction();
 		return result;
 	}
 
