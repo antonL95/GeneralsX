@@ -39,6 +39,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "textureloader.h"
+#include "texturecpucopy.h"
 #include "WWLib/mutex.h"
 #include "WWLib/thread.h"
 #include "fixed_clock_compat.h"
@@ -1768,6 +1769,9 @@ void TextureLoadTaskClass::Unlock_Surfaces()
 		if (LockedSurfacePtr[i])
 		{
 			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+			if (i == 0 && TextureCpuCopies::Wanted(Texture->Get_Texture_Name(), Get_Bytes_Per_Pixel(Format)))
+				TextureCpuCopies::Keep(Texture->Get_Texture_Name(), Width, Height, Format, Get_Bytes_Per_Pixel(Format),
+					LockedSurfacePtr[0], LockedSurfacePitch[0]);
 			DX8_ErrorCode(Peek_D3D_Texture()->UnlockRect(i));
 			DX8Wrapper::Texture_Written(Peek_D3D_Texture(), i);
 		}
