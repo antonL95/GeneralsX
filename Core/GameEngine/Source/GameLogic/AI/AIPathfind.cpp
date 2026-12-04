@@ -1930,7 +1930,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 
 			Bool check = false;
 			Object *unit = nullptr;
-			if (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING) {
+			if (!inPreviousFootprint && (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
 				unit = TheGameLogic->findObjectByID(posUnit);
 				const Bool movingAlly = unit && obj->getRelationship(unit) == ALLIES;
 				if (movingAlly && isSameHorde(obj, unit)) {
