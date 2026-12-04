@@ -1,0 +1,268 @@
+#include "RetailShader/HandWritten.h"
+
+#include "RetailShader/Glsl.h"
+
+#include <string>
+#include <vector>
+
+namespace RetailShader
+{
+namespace
+{
+
+constexpr uint64_t hashTerrainShadowDepth = 0xfeb9f0ed804c5fd4ull;
+constexpr uint64_t hashTerrainShadowCutoutDepth = 0x09c53d8b8f7e1737ull;
+constexpr uint64_t hashTerrainShadowReceive = 0x26316cac92958477ull;
+constexpr uint64_t hashBloomExtract = 0xd52018d32cedbe06ull;
+constexpr uint64_t hashBloomBlur4Tap = 0x3e75919bf6a787faull;
+constexpr uint64_t hashBloomCompositeHdr = 0x6c594c6bd28a029cull;
+constexpr uint64_t hashWaterReflection = 0x24ac028ba46d11f5ull;
+constexpr uint64_t hashMonochrome = 0x9e46fe9d441ce685ull;
+constexpr uint64_t hashWavePixel = 0xad5e44e9ec64fe58ull;
+constexpr uint64_t hashWaveVertex = 0x2b5c232c439d3674ull;
+
+std::string text(uint32_t value)
+{
+	return std::to_string(value);
+}
+
+Translation buildPixel(uint32_t minor, uint32_t floatConstants, const std::vector<uint32_t> &texcoords, bool diffuse,
+	const std::vector<uint32_t> &textures, bool usesBumpMatrices, const std::string &body)
+{
+	Interface iface;
+	iface.pixel = true;
+	iface.major = 1;
+	iface.minor = minor;
+	iface.floatConstantsUsed = floatConstants;
+	iface.usesBumpMatrices = usesBumpMatrices;
+
+	std::string glsl = "#version 450\n" + Glsl::uniformBlock(true, floatConstants, 0) + Glsl::alphaTestFunction() +
+		Glsl::fogFactorFunction();
+
+	for (const uint32_t index : texcoords)
+	{
+		const uint32_t location = varyingTexcoord + index;
+		glsl += "layout(location = " + text(location) + ") in vec4 in_l" + text(location) + ";\n";
+		iface.varyings.push_back({location, UsageTexcoord, index});
+	}
+	if (diffuse)
+	{
+		glsl += "layout(location = " + text(varyingColor) + ") in vec4 in_l" + text(varyingColor) + ";\n";
+		iface.varyings.push_back({varyingColor, UsageColor, 0});
+	}
+	glsl += "layout(location = " + text(varyingFog) + ") in vec4 in_l" + text(varyingFog) + ";\n";
+	iface.varyings.push_back({varyingFog, UsageFog, 0});
+
+	for (const uint32_t slot : textures)
+	{
+		glsl += "layout(set = 0, binding = " + text(glslPixelTextureBinding + slot) + ") uniform sampler2D smp" +
+			text(slot) + ";\n";
+		iface.textures.push_back({slot, TextureKind::Texture2D, false});
+	}
+
+	glsl += "layout(location = 0) out vec4 out_c0;\n"
+		"void main()\n{\n" + body +
+		"\toC0.xyz = mix(U.fogColor.xyz, oC0.xyz, d_fog_factor(in_l" + text(varyingFog) + ".x, 1.0 / gl_FragCoord.w, 0));\n"
+		"\tif (!d_alpha_pass(oC0.w, 0)) discard;\n"
+		"\tout_c0 = oC0;\n"
+		"}\n";
+
+	return {std::move(glsl), {}, "main", std::move(iface)};
+}
+
+Translation terrainShadowDepth()
+{
+	return buildPixel(4, 1, {0}, false, {}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 oC0 = vec4(in_l0.xyz, 0.0);\n"
+		"\tfloat scaled = oC0.x * c0.x * 8.0;\n"
+		"\tscaled = scaled * c0.x * 8.0;\n"
+		"\tscaled = scaled * c0.y * 4.0;\n"
+		"\toC0.y = fract(scaled);\n"
+		"\toC0.x = oC0.y * c0.z + oC0.x;\n"
+		"\toC0.w = c0.x;\n");
+}
+
+Translation terrainShadowCutoutDepth()
+{
+	return buildPixel(4, 1, {0, 1}, false, {1}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 oC0 = vec4(in_l0.xyz, 0.0);\n"
+		"\tvec4 cutout = texture(smp1, in_l1.xy);\n"
+		"\tfloat scaled = oC0.x * c0.x * 8.0;\n"
+		"\tscaled = scaled * c0.x * 8.0;\n"
+		"\tscaled = scaled * c0.y * 4.0;\n"
+		"\toC0.y = fract(scaled);\n"
+		"\toC0.x = oC0.y * c0.z + oC0.x;\n"
+		"\toC0.w = cutout.w;\n");
+}
+
+Translation terrainShadowReceive()
+{
+	return buildPixel(4, 3, {0, 1, 2, 3}, false, {0, 1, 2, 3}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 c1 = clamp(U.c[1], -1.0, 1.0);\n"
+		"\tvec4 c2 = clamp(U.c[2], -1.0, 1.0);\n"
+		"\tvec3 coord = in_l0.xyz;\n"
+		"\tvec4 s0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 s1 = texture(smp1, in_l1.xy);\n"
+		"\tvec4 s2 = texture(smp2, in_l2.xy);\n"
+		"\tvec4 s3 = texture(smp3, in_l3.xy);\n"
+		"\tvec2 frac = fract(coord.xy * c2.x);\n"
+		"\tfloat depth = coord.z - c0.y;\n"
+		"\tfloat k0 = (depth - (s0.y * c0.x + s0.x)) >= 0.0 ? c0.z : c0.w;\n"
+		"\tfloat k1 = (depth - (s1.y * c0.x + s1.x)) >= 0.0 ? c0.z : c0.w;\n"
+		"\tfloat k2 = (depth - (s2.y * c0.x + s2.x)) >= 0.0 ? c0.z : c0.w;\n"
+		"\tfloat k3 = (depth - (s3.y * c0.x + s3.x)) >= 0.0 ? c0.z : c0.w;\n"
+		"\tfloat row0 = k0 + frac.x * (k1 - k0);\n"
+		"\tfloat row1 = k2 + frac.x * (k3 - k2);\n"
+		"\tfloat shade = row0 + frac.y * (row1 - row0);\n"
+		"\tvec4 oC0 = vec4(shade * c1.xyz + c1.www, s0.w);\n");
+}
+
+Translation bloomExtract()
+{
+	return buildPixel(1, 0, {0}, false, {0}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec3 weights = vec3(uintBitsToFloat(0x3e991687u), uintBitsToFloat(0x3f1645a2u), uintBitsToFloat(0x3de978d5u));\n"
+		"\tvec3 threshold = vec3(uintBitsToFloat(0x3f333333u));\n"
+		"\tvec3 lum = vec3(dot(t0.xyz, weights));\n"
+		"\tvec3 excess = clamp(lum - threshold, 0.0, 1.0);\n"
+		"\tvec4 oC0 = vec4(t0.xyz * excess, 1.0);\n");
+}
+
+Translation bloomBlur4Tap()
+{
+	return buildPixel(1, 0, {0, 1, 2, 3}, false, {0, 1, 2, 3}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 t1 = texture(smp1, in_l1.xy);\n"
+		"\tvec4 t2 = texture(smp2, in_l2.xy);\n"
+		"\tvec4 t3 = texture(smp3, in_l3.xy);\n"
+		"\tvec4 oC0 = ((t0 + t1) + (t2 + t3)) * 0.25;\n");
+}
+
+Translation bloomCompositeHdr()
+{
+	return buildPixel(1, 0, {0, 1}, false, {0, 1}, false,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 t1 = texture(smp1, in_l1.xy);\n"
+		"\tvec3 intensity = vec3(uintBitsToFloat(0x3f266666u));\n"
+		"\tvec3 shoulder = vec3(uintBitsToFloat(0x3e4ccccdu));\n"
+		"\tvec3 sum = t1.xyz * intensity + t0.xyz;\n"
+		"\tvec3 factor = 1.0 - sum * shoulder;\n"
+		"\tvec4 oC0 = vec4(sum * factor, t0.w);\n");
+}
+
+Translation waterReflection()
+{
+	return buildPixel(1, 1, {0}, false, {0}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec2 uv = in_l0.w != 0.0 ? in_l0.xy / in_l0.w : in_l0.xy;\n"
+		"\tvec4 t0 = texture(smp0, uv);\n"
+		"\tfloat third = uintBitsToFloat(0x3eaaaaabu);\n"
+		"\tfloat invLum = 1.0 - dot(t0.xyz, vec3(third));\n"
+		"\tfloat doubled = invLum + invLum;\n"
+		"\tfloat boosted = doubled + doubled;\n"
+		"\tvec4 oC0 = vec4(1.0 - vec3(boosted) * c0.xyz, c0.w);\n");
+}
+
+Translation monochrome()
+{
+	return buildPixel(1, 3, {0}, false, {0}, false,
+		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
+		"\tvec4 c1 = clamp(U.c[1], -1.0, 1.0);\n"
+		"\tvec4 c2 = clamp(U.c[2], -1.0, 1.0);\n"
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 tinted = vec4(dot(t0.xyz, c0.xyz)) * c1;\n"
+		"\tvec4 oC0 = t0 + c2 * (tinted - t0);\n");
+}
+
+Translation wavePixel()
+{
+	return buildPixel(1, 0, {0, 1}, true, {0, 1}, true,
+		"\tvec4 t0 = texture(smp0, in_l0.xy);\n"
+		"\tvec4 bm = U.bumpMatrix[1];\n"
+		"\tvec2 uv1 = vec2(in_l1.x + bm.x * t0.x + bm.z * t0.y, in_l1.y + bm.y * t0.x + bm.w * t0.y);\n"
+		"\tvec4 t1 = texture(smp1, uv1);\n"
+		"\tvec4 oC0 = t1 * in_l" + text(varyingColor) + ";\n");
+}
+
+Translation waveVertex()
+{
+	Interface iface;
+	iface.pixel = false;
+	iface.major = 1;
+	iface.minor = 1;
+	iface.floatConstantsUsed = 7;
+	iface.inputs = {
+		{0, UsagePosition, 0, true},
+		{1, UsageColor, 0, true},
+		{2, UsageTexcoord, 0, true}
+	};
+
+	std::string glsl = "#version 450\n" + Glsl::uniformBlock(false, 7, 0) +
+		"layout(location = 0) in vec4 in_v0;\n"
+		"layout(location = 1) in vec4 in_v1;\n"
+		"layout(location = 2) in vec4 in_v2;\n"
+		"invariant gl_Position;\n";
+
+	for (uint32_t i = 0; i < 8; ++i)
+	{
+		const uint32_t loc = varyingTexcoord + i;
+		glsl += "layout(location = " + text(loc) + ") out vec4 out_l" + text(loc) + ";\n";
+		iface.varyings.push_back({loc, UsageTexcoord, i});
+	}
+	for (uint32_t i = 0; i < 2; ++i)
+	{
+		const uint32_t loc = varyingColor + i;
+		glsl += "layout(location = " + text(loc) + ") out vec4 out_l" + text(loc) + ";\n";
+		iface.varyings.push_back({loc, UsageColor, i});
+	}
+	glsl += "layout(location = " + text(varyingFog) + ") out vec4 out_l" + text(varyingFog) + ";\n";
+	iface.varyings.push_back({varyingFog, UsageFog, 0});
+
+	glsl += "void main()\n{\n"
+		"\tvec4 pos = vec4(dot(in_v0, U.c[2]), dot(in_v0, U.c[3]), dot(in_v0, U.c[4]), dot(in_v0, U.c[5]));\n"
+		"\tgl_Position = pos;\n"
+		"\tfloat invW = pos.w == 1.0 ? 1.0 : 1.0 / pos.w;\n"
+		"\tvec2 proj = pos.xy * invW;\n"
+		"\tout_l0 = in_v2;\n"
+		"\tout_l1 = vec4(proj * U.c[6].xy + U.c[6].zw, 0.0, 0.0);\n"
+		"\tout_l2 = vec4(0.0);\n"
+		"\tout_l3 = vec4(0.0);\n"
+		"\tout_l4 = vec4(0.0);\n"
+		"\tout_l5 = vec4(0.0);\n"
+		"\tout_l6 = vec4(0.0);\n"
+		"\tout_l7 = vec4(0.0);\n"
+		"\tout_l8 = clamp(in_v1, 0.0, 1.0);\n"
+		"\tout_l9 = vec4(0.0);\n"
+		"\tout_l10 = vec4(0.0);\n"
+		"}\n";
+
+	return {std::move(glsl), {}, "main", std::move(iface)};
+}
+
+}
+
+std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error)
+{
+	(void)error;
+	if (tokens.empty())
+		return std::nullopt;
+	switch (bytecodeHash(tokens))
+	{
+		case hashTerrainShadowDepth: return terrainShadowDepth();
+		case hashTerrainShadowCutoutDepth: return terrainShadowCutoutDepth();
+		case hashTerrainShadowReceive: return terrainShadowReceive();
+		case hashBloomExtract: return bloomExtract();
+		case hashBloomBlur4Tap: return bloomBlur4Tap();
+		case hashBloomCompositeHdr: return bloomCompositeHdr();
+		case hashWaterReflection: return waterReflection();
+		case hashMonochrome: return monochrome();
+		case hashWavePixel: return wavePixel();
+		case hashWaveVertex: return waveVertex();
+	}
+	return std::nullopt;
+}
+
+}
