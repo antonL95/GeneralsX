@@ -51,6 +51,7 @@
 #include "W3DDevice/Common/W3DRadar.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
 #include "W3DDevice/GameClient/W3DWebBrowser.h"
+#include "W3DDevice/GameClient/RetailShaderDump.h"
 #include "StdDevice/Common/StdLocalFileSystem.h"
 #include "Common/BIGFileSystem.h"
 #include "Common/GlobalData.h"
@@ -172,6 +173,11 @@ void SDL3GameEngine::init(void)
 		m_IsInitialized = true;
 		m_IsActive = true;
 		GameEngine::init();
+		if (RetailFX::dumpShadersIfRequested())
+		{
+			std::fflush(stderr);
+			std::_Exit(0);
+		}
 		return;
 	}
 
