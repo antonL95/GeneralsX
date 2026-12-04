@@ -107,6 +107,7 @@ set(WW3D2_SRC
     inttest.h
     layer.cpp
     layer.h
+    layertexturehook.h
     #light.cpp
     #light.h
     #lightenvironment.cpp

@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 
+#include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
 #include <chrono>
@@ -15,8 +16,14 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 }
 
 W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
-	: Layer(std::move(device))
+	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer))
 {
+}
+
+W3DLayerFrame::~W3DLayerFrame()
+{
+	Mirrors.reset();
+	Layer.reset();
 }
 
 void W3DLayerFrame::Set_Gamma(float gamma, float bright, float contrast)

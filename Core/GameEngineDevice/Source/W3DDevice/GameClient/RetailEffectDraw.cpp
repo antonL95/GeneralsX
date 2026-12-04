@@ -1,6 +1,7 @@
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 
 #if defined(__linux__) || defined(__APPLE__)
+#include "WW3D2/layertexturehook.h"
 #include <d3d9.h>
 #endif
 
@@ -428,6 +429,7 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 		if (FAILED(device->CreateTexture(1, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr)))
 			return nullptr;
 		data->white.reset(texture);
+		Layer_Effect_Texture_Created(texture);
 		D3DLOCKED_RECT texels{};
 		if (FAILED(texture->LockRect(0, &texels, nullptr, 0)))
 			return nullptr;

@@ -3,6 +3,7 @@
 #include "WW3D2/retailfxprogram.h"
 
 #if defined(__linux__) || defined(__APPLE__)
+#include "WW3D2/layertexturehook.h"
 #include <d3d9.h>
 #endif
 
@@ -80,6 +81,7 @@ Com<IDirect3DVolumeTexture9> makeVolume(IDirect3DDevice9 *device, std::span<cons
 		D3DPOOL_MANAGED, &texture, nullptr)))
 		return {};
 	Com<IDirect3DVolumeTexture9> volume(texture);
+	Layer_Effect_Texture_Created(texture);
 	D3DLOCKED_BOX box{};
 	if (FAILED(volume->LockBox(0, &box, nullptr, 0)))
 		return {};

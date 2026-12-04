@@ -176,7 +176,10 @@ bool RetailTerrainShadow::prepare(Int size)
 	m_size = size;
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	const auto createDepthMap = [&](D3DFORMAT format) {
-		return SUCCEEDED(device->CreateTexture(size, size, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &m_texture));
+		if (FAILED(device->CreateTexture(size, size, 1, D3DUSAGE_RENDERTARGET, format, D3DPOOL_DEFAULT, &m_texture)))
+			return false;
+		DX8Wrapper::Texture_Created(m_texture);
+		return true;
 	};
 	m_floatDepth = DX8Wrapper::Get_Effect_Device9() && createDepthMap(ShadowDepthFloat);
 	return (m_floatDepth || createDepthMap(D3DFMT_A8R8G8B8)) && SUCCEEDED(m_texture->GetSurfaceLevel(0, &m_surface)) &&

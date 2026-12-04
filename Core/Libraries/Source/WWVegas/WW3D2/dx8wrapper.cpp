@@ -51,6 +51,7 @@
 #endif
 
 #include "dx8wrapper.h"
+#include "layertexturehook.h"
 #include "FrameMath.h"
 #include "appstate.h"
 // GeneralsX @build BenderAI 10/02/2026 - Need LoadLibrary/GetProcAddress/FreeLibrary for dynamic loading
@@ -165,6 +166,13 @@ static bool Is_MSAA_Mode_Supported(
 // GeneralsX @feature xxorza 15/04/2026 Unified pillarbox for fullscreen and windowed
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getNativeDisplaySize = nullptr;
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getWindowSize = nullptr;
+DX8TextureObserver *DX8Wrapper::TextureObserver = nullptr;
+
+void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
+{
+	DX8Wrapper::Effect_Texture_Created(texture);
+}
+
 bool DX8Wrapper::s_pillarboxEnabled = false;
 bool DX8Wrapper::s_pillarboxActive = false;
 int DX8Wrapper::s_bbW = 0;
@@ -3036,6 +3044,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		DX8_ErrorCode(ret);
 		// Just return the texture, no reduction
 		// allowed for render targets.
+		Texture_Created(texture);
 		return texture;
 	}
 
@@ -3094,6 +3103,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	}
 #endif
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3139,6 +3149,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		texture->Release();
 		return MissingTexture::_Get_Missing_Texture();
 	}
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3173,6 +3184,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		DX8_ErrorCode(D3DXFilterTexture(texture, nullptr, 0, D3DX_FILTER_BOX));
 	}
 
+	Texture_Created(texture);
 	return texture;
 
 }
@@ -3255,6 +3267,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 	// Just return the texture, no reduction
 	// allowed for render targets.
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3342,6 +3355,7 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 		DX8_ErrorCode(ret);
 		// Just return the texture, no reduction
 		// allowed for render targets.
+		Texture_Created(texture);
 		return texture;
 	}
 
@@ -3393,6 +3407,7 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 	}
 	DX8_ErrorCode(ret);
 
+	Texture_Created(texture);
 	return texture;
 }
 
@@ -3472,6 +3487,7 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	}
 	DX8_ErrorCode(ret);
 
+	Texture_Created(texture);
 	return texture;
 }
 

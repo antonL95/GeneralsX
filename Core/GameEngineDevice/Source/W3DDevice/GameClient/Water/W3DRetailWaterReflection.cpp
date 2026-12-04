@@ -1,6 +1,7 @@
 #include "W3DRetailWaterReflection.h"
 
 #if defined(__linux__) || defined(__APPLE__)
+#include "WW3D2/layertexturehook.h"
 #include <d3d9.h>
 #endif
 
@@ -87,6 +88,7 @@ bool WaterReflectionImage::prepare(void *deviceHandle, void *sourceHandle, const
 			description.Format, D3DPOOL_DEFAULT, &texture, nullptr)))
 			return false;
 		m_texture = texture;
+		Layer_Effect_Texture_Created(texture);
 	}
 
 	IDirect3DSurface9 *surface = nullptr;

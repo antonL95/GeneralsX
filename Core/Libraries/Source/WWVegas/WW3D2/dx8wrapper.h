@@ -234,6 +234,18 @@ struct RenderStateStruct
 	RenderStateStruct& operator= (const RenderStateStruct& src);
 };
 
+struct IDirect3DBaseTexture9;
+
+class DX8TextureObserver
+{
+public:
+	virtual void Texture_Created(IDirect3DBaseTexture8 *texture) = 0;
+	virtual void Effect_Texture_Created(IDirect3DBaseTexture9 *texture) = 0;
+
+protected:
+	~DX8TextureObserver() = default;
+};
+
 /**
 ** DX8Wrapper
 **
@@ -576,6 +588,17 @@ public:
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
 	static void Draw_List_Label(const char *label);
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
+	static void Set_Texture_Observer(DX8TextureObserver *observer) { TextureObserver = observer; }
+	static void Texture_Created(IDirect3DBaseTexture8 *texture)
+	{
+		if (TextureObserver != nullptr && texture != nullptr)
+			TextureObserver->Texture_Created(texture);
+	}
+	static void Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
+	{
+		if (TextureObserver != nullptr && texture != nullptr)
+			TextureObserver->Effect_Texture_Created(texture);
+	}
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
 	/// Returns the display format - added by TR for video playback - not part of W3D
 	static WW3DFormat	getBackBufferFormat();
@@ -723,6 +746,7 @@ protected:
 
 	static bool								world_identity;
 	static bool						DrawListEnabled;
+	static DX8TextureObserver *TextureObserver;
 	static unsigned						RenderStates[256];
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];

@@ -259,6 +259,7 @@ bool W3DPostProcess::reacquireResources()
 			m_sceneWidth, m_sceneHeight, hr);
 		return false;
 	}
+	DX8Wrapper::Texture_Created(m_sceneTexture);
 	m_sceneTexture->GetSurfaceLevel(0, &m_sceneSurface);
 
 	// 2. Dedicated non-MSAA depth-stencil buffer matching scene resolution
@@ -296,6 +297,7 @@ bool W3DPostProcess::reacquireResources()
 			releaseResources();
 			return false;
 		}
+		DX8Wrapper::Texture_Created(m_bloomTexture[i]);
 		m_bloomTexture[i]->GetSurfaceLevel(0, &m_bloomSurface[i]);
 	}
 
@@ -309,6 +311,7 @@ bool W3DPostProcess::reacquireResources()
 		releaseResources();
 		return false;
 	}
+	DX8Wrapper::Texture_Created(m_compositeTexture);
 	m_compositeTexture->GetSurfaceLevel(0, &m_compositeSurface);
 
 	return true;
@@ -357,6 +360,7 @@ bool W3DPostProcess::prepareRetailLookup()
 				FAILED(device->CreateTexture(RetailLookupAtlasWidth, size, 1, 0, D3DFMT_X8R8G8B8,
 					D3DPOOL_MANAGED, &m_retailLookup)))
 				return false;
+			DX8Wrapper::Texture_Created(m_retailLookup);
 
 			D3DLOCKED_RECT rect;
 			if (FAILED(m_retailLookup->LockRect(0, &rect, nullptr, 0)))
@@ -950,6 +954,7 @@ bool W3DPostProcess::ensureRetailGlowResources(D3DFORMAT depthFormat)
 			releaseRetailGlowResources();
 			return false;
 		}
+		DX8Wrapper::Texture_Created(m_glowTexture[i]);
 	}
 	if (FAILED(device->CreateDepthStencilSurface(size, size, depthFormat,
 		D3DMULTISAMPLE_NONE, &m_glowDepthSurface)) ||

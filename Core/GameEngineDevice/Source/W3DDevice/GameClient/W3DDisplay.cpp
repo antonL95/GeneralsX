@@ -41,6 +41,9 @@ static void drawFramerateBar();
 #include "WW3D2/hanim.h"
 #include "WW3D2/RenderDevice.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "W3DDevice/GameClient/W3DTextureAudit.h"
+#include "W3DDevice/GameClient/W3DLayerBuffers.h"
+#include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
@@ -607,9 +610,22 @@ static bool SDL3_GetWindowSizeInPixels(int& outW, int& outH, float& outDensity)
 }
 
 // GeneralsX @bugfix GitHub Copilot 28/04/2026 Ensure SDL3 fullscreen transition actually lands in native fullscreen and foreground.
+static void Require_Hidden_Windows(const char *stage)
+{
+	if (!TextureAudit::Hidden())
+		return;
+	extern SDL_Window* TheSDL3Window;
+	extern SDL_Window* TheSDL3DeviceWindow;
+	const bool mainHidden = TheSDL3Window != nullptr && (SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_HIDDEN) != 0;
+	const bool deviceHidden = TheSDL3DeviceWindow != nullptr && TheSDL3DeviceWindow != TheSDL3Window &&
+		(SDL_GetWindowFlags(TheSDL3DeviceWindow) & SDL_WINDOW_HIDDEN) != 0;
+	TextureAudit::Require_Hidden(stage, TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL, TheGlobalData->m_windowed,
+		TheGlobalData->m_audioOn, mainHidden, deviceHidden);
+}
+
 static void SDL3_EnsureNativeFullscreen(SDL_Window* window)
 {
-	if (!window) return;
+	if (!window || TextureAudit::Hidden()) return;
 
 	for (int attempt = 0; attempt < 3; ++attempt) {
 		SDL_PumpEvents();
@@ -1131,6 +1147,21 @@ void W3DDisplay::init()
 			extern SDL_Window* TheSDL3DeviceWindow;
 			deviceWindow = TheSDL3DeviceWindow;
 		}
+		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
+		{
+			extern SDL_MetalView TheSDL3MetalView;
+			extern SDL_Window* TheSDL3Window;
+			const bool metal = TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL;
+			std::string layerError;
+			m_layerFrame = metal
+				? W3DLayerFrame::Create(Render::Backend::Metal, SDL_Metal_GetLayer(TheSDL3MetalView), &layerError)
+				: W3DLayerFrame::Create(Render::Backend::Vulkan, TheSDL3Window, &layerError);
+			if (!m_layerFrame)
+			{
+				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
+				throw ERROR_INVALID_D3D;
+			}
+		}
 #endif
 		WW3DErrorType ww3d_result = WW3D::Init( deviceWindow );
 
@@ -1151,28 +1182,13 @@ void W3DDisplay::init()
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 		}
 
-#ifdef SAGE_USE_SDL3
-		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
-		{
-			extern SDL_MetalView TheSDL3MetalView;
-			extern SDL_Window* TheSDL3Window;
-			const bool metal = TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL;
-			std::string layerError;
-			m_layerFrame = metal
-				? W3DLayerFrame::Create(Render::Backend::Metal, SDL_Metal_GetLayer(TheSDL3MetalView), &layerError)
-				: W3DLayerFrame::Create(Render::Backend::Vulkan, TheSDL3Window, &layerError);
-			if (!m_layerFrame)
-			{
-				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
-				throw ERROR_INVALID_D3D;
-			}
-		}
-#endif
-
 		// GeneralsX @bugfix felipebraz 16/02/2026 Show window after DirectX8/DXVK initialized
 		#ifndef _WIN32
 		extern SDL_Window* TheSDL3Window;
-		if (TheSDL3Window) {
+		if (TextureAudit::Hidden()) {
+			Require_Hidden_Windows("start");
+			TextureAudit::Start_Watchdog();
+		} else if (TheSDL3Window) {
 			fprintf(stderr, "DEBUG: Showing SDL3 window after WW3D init...\n");
 			SDL_ShowWindow(TheSDL3Window);
 		}
@@ -1239,6 +1255,11 @@ void W3DDisplay::init()
 			}
 
 			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
+			if (const char *testMsaa = std::getenv("GENERALSX_TEST_MSAA"))
+			{
+				TheWritableGlobalData->m_antiAliasLevel = static_cast<UnsignedInt>(std::strtoul(testMsaa, nullptr, 10));
+				fprintf(stderr, "TEST msaa requested=%u\n", TheWritableGlobalData->m_antiAliasLevel);
+			}
 			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);
 
 			renderDeviceError = WW3D::Set_Render_Device(
@@ -2669,6 +2690,46 @@ static Bool checkAssetSmokeTextureSwap(W3DAssetManager& assets, const char* mode
 		secondSwapped == before && laterSwapped == before && restored == before && secondRestored == before;
 }
 
+void W3DDisplay::applyTestRenderSize()
+{
+	struct Change
+	{
+		UnsignedInt frame;
+		UnsignedInt width;
+		UnsignedInt height;
+	};
+	static std::vector<Change> changes;
+	static bool parsed = false;
+	if (!parsed)
+	{
+		parsed = true;
+		const char *value = std::getenv("GENERALSX_TEST_RENDER_SIZE");
+		while (value != nullptr && *value != '\0')
+		{
+			Change change{};
+			if (std::sscanf(value, "%u:%ux%u", &change.frame, &change.width, &change.height) == 3 && change.width != 0 &&
+				change.height != 0)
+				changes.push_back(change);
+			value = std::strchr(value, ',');
+			if (value != nullptr)
+				++value;
+		}
+	}
+	if (changes.empty() || TheGameLogic == nullptr)
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	for (auto change = changes.begin(); change != changes.end(); ++change)
+	{
+		if (change->frame != frame)
+			continue;
+		const Bool changed = setRenderSize(change->width, change->height);
+		std::fprintf(stderr, "TEST render-size frame=%u size=%ux%u changed=%d\n", frame, change->width, change->height,
+			changed ? 1 : 0);
+		changes.erase(change);
+		return;
+	}
+}
+
 void W3DDisplay::draw()
 {
 	//USE_PERF_TIMER(W3DDisplay_draw)
@@ -2682,6 +2743,14 @@ void W3DDisplay::draw()
 
 	if (TheGlobalData->m_headless)
 		return;
+#ifdef SAGE_USE_SDL3
+	if (m_layerFrame && TheGameLogic)
+	{
+		m_layerFrame->Textures().Set_Frame(TheGameLogic->getFrame());
+		m_layerFrame->Buffers().Set_Frame(TheGameLogic->getFrame());
+	}
+#endif
+	applyTestRenderSize();
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic)
 	{
@@ -2876,9 +2945,37 @@ AGAIN:
 	}
 
 	m_passDrawn = TRUE;
+#ifdef SAGE_USE_SDL3
+	struct LayerFrameScope
+	{
+		W3DLayerFrame *frame;
+		explicit LayerFrameScope(W3DLayerFrame *layerFrame) : frame(layerFrame)
+		{
+			if (frame)
+				frame->Begin();
+		}
+		~LayerFrameScope()
+		{
+			if (!frame)
+				return;
+			frame->Abandon();
+			if (frame->Frames_Opened() != frame->Frames_Ended())
+				std::fprintf(stderr, "TEST layer-frame-span-error frame=%u opened=%llu ended=%llu\n",
+					TheGameLogic ? TheGameLogic->getFrame() : 0u, static_cast<unsigned long long>(frame->Frames_Opened()),
+					static_cast<unsigned long long>(frame->Frames_Ended()));
+		}
+		LayerFrameScope(const LayerFrameScope &) = delete;
+		LayerFrameScope &operator=(const LayerFrameScope &) = delete;
+	} const layerFrameScope(m_layerFrame.get());
+#endif
 	static const bool traceRenderTime = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	using RenderClock = std::chrono::steady_clock;
 	const bool timeRender = traceRenderTime && RetailFileLayers::enabled();
+	static const bool countSkinWork = [&]
+	{
+		MeshClass::Count_Skin_Work(timeRender);
+		return timeRender;
+	}();
 	const bool logSpikes = RenderSpikeLog::enabled();
 	static auto lastDrawEnd = RenderClock::now();
 
@@ -3047,13 +3144,36 @@ AGAIN:
 				// render is all done!
 				const char* uiTestCapture = UiTest::capturePath();
 				const Bool oldPathPicture = !m_layerFrame && PictureDump::Wanted(TheGameLogic->getFrame());
-				WW3D::End_Render(uiTestCapture == nullptr && !oldPathPicture);
+				WW3D::End_Render(uiTestCapture == nullptr && !oldPathPicture && !m_layerFrame);
 				if (oldPathPicture)
 				{
 					PictureDump::Write_Back_Buffer(PictureDump::Path(TheGameLogic->getFrame()));
 					if (uiTestCapture == nullptr)
 						DX8Wrapper::Present();
 				}
+#ifdef SAGE_USE_SDL3
+				W3DLayerPicture oldFrame;
+				static std::vector<std::uint8_t> oldFramePixels;
+				double oldFrameReadMs = 0.0;
+				if (m_layerFrame)
+				{
+					const auto readStart = RenderClock::now();
+					const bool oldFrameRead = PictureDump::Read_Back_Buffer(oldFramePixels, oldFrame.width, oldFrame.height);
+					oldFrameReadMs = std::chrono::duration<double, std::milli>(RenderClock::now() - readStart).count();
+					if (oldFrameRead)
+					{
+						oldFrame.pixels = oldFramePixels.data();
+						if (PictureDump::Wanted(TheGameLogic->getFrame()))
+						{
+							std::string oldPath = PictureDump::Path(TheGameLogic->getFrame());
+							oldPath.insert(oldPath.size() - 4, "-old");
+							PictureDump::Write_BGRA(oldPath, oldFrame.width, oldFrame.height, oldFrame.pixels, oldFrame.width * 4);
+						}
+					}
+					if (uiTestCapture == nullptr)
+						DX8Wrapper::Present();
+				}
+#endif
 #ifdef SAGE_USE_SDL3
 				if (m_layerFrame)
 				{
@@ -3063,26 +3183,77 @@ AGAIN:
 					SDL_GetWindowSizeInPixels(TheSDL3Window, &targetWidth, &targetHeight);
 					const std::string picturePath = PictureDump::Wanted(TheGameLogic->getFrame())
 						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
+					Require_Hidden_Windows("frame");
+					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
-						picturePath.empty() ? nullptr : &picturePath);
+						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), &oldFrame);
+					static const long bindTwinsAt = [] {
+						const char *at = std::getenv("GENERALSX_TEST_TWINS_BIND_AT");
+						return at != nullptr ? std::strtol(at, nullptr, 10) : -1L;
+					}();
+					if (bindTwinsAt >= 0 && TheGameLogic->getFrame() == static_cast<unsigned>(bindTwinsAt))
+					{
+						m_layerFrame->Textures().Bind_All();
+						m_layerFrame->Buffers().Bind_All();
+					}
+					if (TextureAudit::Wanted(TheGameLogic->getFrame()))
+					{
+						m_layerFrame->Textures().Audit(TheGameLogic->getFrame());
+						m_layerFrame->Buffers().Audit(TheGameLogic->getFrame());
+					}
 					if (timeRender)
 					{
+						std::fprintf(stderr, "TEST layer-old-frame frame=%u read_ms=%.3f size=%dx%d bytes=%llu scene_samples=%u old_samples=%d\n",
+							TheGameLogic->getFrame(), oldFrameReadMs, oldFrame.width, oldFrame.height,
+							static_cast<unsigned long long>(oldFramePixels.size()), m_layerFrame->Samples(),
+							static_cast<int>(WW3D::Get_MSAA_Mode()));
 						const Render::FrameStats &stats = m_layerFrame->Device().Last_Frame_Stats();
 						std::fprintf(stderr,
-							"TEST layer-frame frame=%u cpu_ms=%.3f gpu_ms=%.3f passes=%u draws=%u transient=%llu uploaded=%llu gpu_bytes=%llu\n",
+							"TEST layer-frame frame=%u cpu_ms=%.3f gpu_ms=%.3f passes=%u draws=%u transient=%llu uploaded=%llu gpu_bytes=%llu "
+							"frame_span_ms=%.3f\n",
 							TheGameLogic->getFrame(), stats.cpuMilliseconds, stats.gpuMilliseconds, stats.passes, stats.draws,
 							static_cast<unsigned long long>(stats.transientBytes),
 							static_cast<unsigned long long>(stats.uploadedBytes),
-							static_cast<unsigned long long>(stats.gpuAllocatedBytes));
+							static_cast<unsigned long long>(stats.gpuAllocatedBytes), stats.frameSpanMilliseconds);
 						unsigned long long hiddenAllocated = 0;
 						unsigned long long hiddenUsed = 0;
 						const bool hiddenKnown = DX8Wrapper::Hidden_Device_Memory(hiddenAllocated, hiddenUsed);
 						std::fprintf(stderr,
-							"TEST layer-memory frame=%u dxvk_allocated=%lld dxvk_used=%lld metal_total=%llu layer_own=%llu\n",
+							"TEST layer-memory frame=%u dxvk_allocated=%lld dxvk_used=%lld metal_total=%llu layer_own=%llu "
+							"transient_held=%llu transient_peak=%llu\n",
 							TheGameLogic->getFrame(), hiddenKnown ? static_cast<long long>(hiddenAllocated) : -1LL,
 							hiddenKnown ? static_cast<long long>(hiddenUsed) : -1LL,
 							static_cast<unsigned long long>(stats.gpuAllocatedBytes),
-							static_cast<unsigned long long>(stats.ownedBytes));
+							static_cast<unsigned long long>(stats.ownedBytes),
+							static_cast<unsigned long long>(stats.transientHeldBytes),
+							static_cast<unsigned long long>(stats.transientPeakBytes));
+						const W3DLayerTextureTotals textures = m_layerFrame->Textures().Counts();
+						std::fprintf(stderr,
+							"TEST layer-textures frame=%u created=%llu released=%llu refused=%llu live=%llu writes=%llu uploads=%llu "
+							"upload_bytes=%llu failed=%llu\n",
+							TheGameLogic->getFrame(), static_cast<unsigned long long>(textures.created),
+							static_cast<unsigned long long>(textures.released), static_cast<unsigned long long>(textures.refused),
+							static_cast<unsigned long long>(textures.live), static_cast<unsigned long long>(textures.writes),
+							static_cast<unsigned long long>(textures.uploads),
+							static_cast<unsigned long long>(textures.uploadedBytes),
+							static_cast<unsigned long long>(textures.failedUploads));
+						const W3DLayerBufferTotals buffers = m_layerFrame->Buffers().Counts();
+						std::fprintf(stderr,
+							"TEST layer-twins frame=%u textures=%llu texture_bytes=%llu pending_textures=%llu eager_updated=%llu "
+							"buffers=%llu buffer_bytes=%llu pending_buffers=%llu\n",
+							TheGameLogic->getFrame(), static_cast<unsigned long long>(textures.live),
+							static_cast<unsigned long long>(textures.liveBytes), static_cast<unsigned long long>(textures.pending),
+							static_cast<unsigned long long>(textures.eagerUpdated), static_cast<unsigned long long>(buffers.live),
+							static_cast<unsigned long long>(buffers.liveBytes), static_cast<unsigned long long>(buffers.waiting));
+						m_layerFrame->Textures().Print_Bytes(TheGameLogic->getFrame());
+						char offThread[256];
+						DX8Wrapper::Off_Thread_Observer_Calls_By_Thread(offThread, sizeof(offThread));
+						std::fprintf(stderr, "TEST layer-frame-span frame=%u opened=%llu ended=%llu off_thread_observer_calls=%llu by_thread=%s\n",
+							TheGameLogic->getFrame(), static_cast<unsigned long long>(m_layerFrame->Frames_Opened()),
+							static_cast<unsigned long long>(m_layerFrame->Frames_Ended()), DX8Wrapper::Off_Thread_Observer_Calls(), offThread);
+						m_layerFrame->Buffers().Print_Counts(TheGameLogic->getFrame());
+						if (TheGameLogic->getFrame() == 80)
+							m_layerFrame->Textures().Print_Largest(TheGameLogic->getFrame(), 50);
 					}
 				}
 #endif
@@ -3102,6 +3273,12 @@ AGAIN:
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
 					std::fprintf(stderr, "TEST render-time frame=%u us=%lld cpu_us=%lld\n",
 						TheGameLogic->getFrame(), static_cast<long long>(microseconds), cpuMicroseconds);
+					if (countSkinWork)
+					{
+						const MeshSkinWork skin = MeshClass::Take_Skin_Work();
+						std::fprintf(stderr, "TEST layer-skin frame=%u calls=%llu vertices=%llu deforms=%llu us=%llu\n",
+							TheGameLogic->getFrame(), skin.calls, skin.vertices, skin.deforms, skin.microseconds);
+					}
 				}
 				if (uiTestCapture)
 				{

@@ -2768,6 +2768,7 @@ void W3DShaderManager::init()
 			SAFE_RELEASE(m_oldRenderSurface);
 			m_renderTexture = nullptr;
 		} else {
+			DX8Wrapper::Texture_Created(m_renderTexture);
 			hr = m_renderTexture->GetSurfaceLevel(0, &m_newRenderSurface);
 			if (hr != S_OK)
 			{
