@@ -35,6 +35,7 @@
 #include "GameClient/Water.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/fixedfunctioncapture.h"
 #include "WW3D2/ww3d.h"
 #include "WWLib/TARGA.h"
 
@@ -781,6 +782,8 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 			{ x1, y1, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX2);
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex2), 4);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex2));
 		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
@@ -793,6 +796,8 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 			{ x1, y1, 0.0f, 1.0f, 1.0f, 1.0f }
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex1), 4);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex1));
 		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
@@ -870,6 +875,8 @@ void W3DPostProcess::renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, i
 	};
 
 	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX4);
+	if (FixedFunctionCapture::Enabled())
+		FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4), 4);
 	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4));
 	DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 
@@ -1064,6 +1071,8 @@ bool W3DPostProcess::renderGlowBlurPass(IDirect3DTexture8 *srcTex, IDirect3DSurf
 				u + uOff[0], v + vOff[0], u + uOff[1], v + vOff[1],
 				u + uOff[2], v + vOff[2], u + uOff[3], v + vOff[3]};
 		}
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(device, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4), 4);
 		drawn = SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4)));
 		if (drawn)
 			DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
