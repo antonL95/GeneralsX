@@ -18,6 +18,10 @@
 #include <thread>
 #include <vector>
 
+#if !defined(DEVICE_CHECK_BACKEND)
+#define DEVICE_CHECK_BACKEND Metal
+#endif
+
 namespace ShaderTrial
 {
 namespace
@@ -76,7 +80,7 @@ std::vector<const std::vector<std::uint8_t> *> programsOf(const RetailFX::Effect
 
 bool DeviceCheck::open(std::string &error)
 {
-	m_device = Render::Create_Offscreen_Device(Render::Backend::Metal, &error);
+	m_device = Render::Create_Offscreen_Device(Render::Backend::DEVICE_CHECK_BACKEND, &error);
 	return m_device != nullptr;
 }
 

@@ -76,7 +76,7 @@ int main(int argc, char **argv)
 	std::string error;
 	if (!check.open(error))
 	{
-		std::fprintf(stderr, "no Metal device: %s\n", error.c_str());
+		std::fprintf(stderr, "no render device: %s\n", error.c_str());
 		return 2;
 	}
 	std::vector<std::filesystem::path> files;
