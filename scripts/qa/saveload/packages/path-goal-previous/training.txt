@@ -1,0 +1,48 @@
+150 create Player_1 PathGoalMover 0 600,2700,0
+150 create Player_1 PathGoalOwner 0 655,2705,0
+152 path-goal-set Player_1 PathGoalOwner 0 - 605 2705
+152 path-neighbour-probe Player_1 PathGoalMover 0 A 610 2700
+153 destroy Player_1 PathGoalMover 0
+153 destroy Player_1 PathGoalOwner 0
+160 create Player_1 PathGoalMover 0 600,2700,0
+160 create Player_1 PathGoalOwner 0 655,2705,0
+162 path-goal-set Player_1 PathGoalOwner 0 - 615 2705
+162 path-neighbour-probe Player_1 PathGoalMover 0 B 610 2700
+163 destroy Player_1 PathGoalMover 0
+163 destroy Player_1 PathGoalOwner 0
+170 create Player_1 PathGoalRect 0 600,2700,0
+170 create Player_1 PathGoalOwner 0 655,2705,0
+170 create Player_1 PathGoalStander 0 595,2705,0
+172 path-goal-set Player_1 PathGoalOwner 0 - 585 2705
+172 path-neighbour-probe Player_1 PathGoalRect 0 C 590 2700
+173 destroy Player_1 PathGoalRect 0
+173 destroy Player_1 PathGoalOwner 0
+173 destroy Player_1 PathGoalStander 0
+180 create Player_1 PathGoalRect 0 600,2700,0
+180 create Player_1 PathGoalOwner 0 655,2705,0
+180 create Player_1 PathGoalStander 0 605,2705,0
+182 path-goal-set Player_1 PathGoalOwner 0 - 615 2705
+182 path-neighbour-probe Player_1 PathGoalRect 0 C2 610 2700
+183 destroy Player_1 PathGoalRect 0
+183 destroy Player_1 PathGoalOwner 0
+183 destroy Player_1 PathGoalStander 0
+190 create Player_1 PathGoalMover 0 600,2700,0
+190 create Player_1 PathGoalOwner 0 655,2705,0
+192 path-goal-set Player_1 PathGoalOwner 0 - 605 2705
+192 path-neighbour-probe Player_1 PathGoalMover 0 D-none 610 2700
+193 destroy Player_1 PathGoalMover 0
+193 destroy Player_1 PathGoalOwner 0
+200 create Player_1 PathGoalRect 0 600,2700,0
+200 create Player_1 PathGoalOwner 0 655,2705,0
+200 create Player_1 PathGoalStander 0 615,2705,0
+202 path-goal-set Player_1 PathGoalOwner 0 - 615 2695
+202 path-neighbour-probe Player_1 PathGoalRect 0 E 610 2700
+203 destroy Player_1 PathGoalRect 0
+203 destroy Player_1 PathGoalOwner 0
+203 destroy Player_1 PathGoalStander 0
+232 create Player_1 PathGoalMover 0 600,2700,0
+232 create Player_1 PathGoalOwner 0 655,2705,0
+234 path-goal-set Player_1 PathGoalOwner 0 - 605 2705
+250 path-neighbour-probe Player_1 PathGoalMover 0 H 610 2700
+251 destroy Player_1 PathGoalMover 0
+251 destroy Player_1 PathGoalOwner 0

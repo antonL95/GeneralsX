@@ -1910,9 +1910,11 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			if (isBlockedForHuman(*cell, obj))
 				return FALSE;
 
+			const Bool inPreviousFootprint = info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j);
 			PathfindCell::CellFlags flags = cell->getFlags();
 			if ((flags == PathfindCell::UNIT_GOAL) || (flags == PathfindCell::UNIT_GOAL_OTHER_MOVING)) {
-				info.allyGoal = true;
+				if (!inPreviousFootprint)
+					info.allyGoal = true;
 			} else if (flags == PathfindCell::NO_UNITS) {
 				continue;  // Nobody is here, so it's ok.
 			}
@@ -1970,14 +1972,15 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 				continue;
 			}
 			if (passesOverOccupant(obj, unit, ally)) {
-				info.allyGoal = false;
+				if (!inPreviousFootprint)
+					info.allyGoal = false;
 				continue;
 			}
 			if (!ally && obj->isKindOf(KINDOF_INFANTRY) && unit->isKindOf(KINDOF_INFANTRY)) {
 				continue;
 			}
 			if (ally) {
-				if (info.previousCell && isInFootprint(*info.previousCell, info.radius, numCellsAbove, i, j))
+				if (inPreviousFootprint)
 					continue;
 				if (!unit->getAIUpdateInterface()) {
 					return false;
