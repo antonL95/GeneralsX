@@ -65,16 +65,7 @@ std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, co
 
 MslOptions mslContract(const Interface &interface)
 {
-	MslOptions options;
-	options.pixel = interface.pixel;
-	if (interface.pixel)
-		options.resources.push_back({0, glslPixelConstantBinding, mslPixelConstantBuffer, false});
-	else
-		options.resources.push_back({0, glslVertexConstantBinding, mslVertexConstantBuffer, false});
-	for (const auto &texture : interface.textures)
-		options.resources.push_back({0, (texture.vertexStage ? glslVertexTextureBinding : glslPixelTextureBinding) + texture.slot,
-			texture.slot, false});
-	return options;
+	return mslContract(interface.pixel, textureSlotMask(interface));
 }
 
 std::optional<Translation> translateToMslThroughSpirv(std::span<const uint32_t> tokens, const Options &options,

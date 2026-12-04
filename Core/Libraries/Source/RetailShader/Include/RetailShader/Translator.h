@@ -148,6 +148,8 @@ struct Interface
 	bool usesBumpMatrices = false;
 };
 
+uint32_t textureSlotMask(const Interface &interface);
+
 struct Translation
 {
 	std::string text;

@@ -6,6 +6,7 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/FixedFunction.h
     Include/RetailShader/Glsl.h
     Include/RetailShader/HandWritten.h
+    Include/RetailShader/Msl.h
     Include/RetailShader/ShaderLibrary.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
@@ -15,12 +16,12 @@ set(RETAIL_SHADER_SRC
     Source/FixedFunction.cpp
     Source/GlslCommon.cpp
     Source/HandWritten.cpp
+    Source/MslContract.cpp
     Source/ShaderLibrary.cpp
     Source/Emitter.cpp
 )
 
 set(RETAIL_SHADER_CROSS_SRC
-    Include/RetailShader/Msl.h
     Include/RetailShader/Spirv.h
     Source/Cross/MslFromSpirv.cpp
     Source/Cross/SpirvFromGlsl.cpp

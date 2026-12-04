@@ -1,3 +1,4 @@
+#include "RetailShader/Msl.h"
 #include "RetailShader/Translator.h"
 
 #include <gtest/gtest.h>
@@ -271,4 +272,25 @@ TEST(RetailShaderTest, ClipVariantWritesClipDistancesFromTheBlockAfterTheFixedSt
 	EXPECT_FALSE(contains(pixel->text, "clipPlanes"));
 	EXPECT_FALSE(contains(pixel->text, "gl_ClipDistance"));
 	EXPECT_EQ(uniformClipBytes, 96u);
+}
+
+TEST(RetailShaderTest, MslContractComesFromTheStageAndTextureSlotMask)
+{
+	const auto pixel = translated(killingPixelShader(2));
+	EXPECT_EQ(textureSlotMask(pixel.interface), 1u);
+	const auto contract = mslContract(true, 0x5u);
+	EXPECT_TRUE(contract.pixel);
+	ASSERT_EQ(contract.resources.size(), 3u);
+	EXPECT_EQ(contract.resources[0].binding, glslPixelConstantBinding);
+	EXPECT_EQ(contract.resources[0].index, mslPixelConstantBuffer);
+	EXPECT_EQ(contract.resources[1].binding, glslPixelTextureBinding);
+	EXPECT_EQ(contract.resources[1].index, 0u);
+	EXPECT_EQ(contract.resources[2].binding, glslPixelTextureBinding + 2);
+	EXPECT_EQ(contract.resources[2].index, 2u);
+	const auto vertex = mslContract(false, 0x8u);
+	ASSERT_EQ(vertex.resources.size(), 2u);
+	EXPECT_EQ(vertex.resources[0].index, mslVertexConstantBuffer);
+	EXPECT_EQ(vertex.resources[1].binding, glslVertexTextureBinding + 3);
+	EXPECT_EQ(vertex.resources[1].index, 3u);
+	EXPECT_EQ(textureSlotMask(translated(skinnedVertexShader()).interface), 0u);
 }

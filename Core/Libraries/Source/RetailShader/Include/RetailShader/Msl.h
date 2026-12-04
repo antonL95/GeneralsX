@@ -29,6 +29,7 @@ struct MslShader
 	std::string entry;
 };
 
+MslOptions mslContract(bool pixel, uint32_t textureSlotMask);
 std::optional<MslShader> mslFromSpirv(std::span<const uint32_t> spirv, const MslOptions &options, std::string &error);
 
 }
