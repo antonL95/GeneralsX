@@ -2015,6 +2015,56 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 	return true;
 }
 
+static UnsignedInt occupantCost(const Object* obj, const TCheckMovementInfo& info, Int dx, Int dy, Bool attackSearch)
+{
+	UnsignedInt cost = 0;
+	const Bool near = dx < 10 && dy < 10;
+	if (info.sameHordeMoving && near)
+		cost += 3*COST_DIAGONAL;
+	else if (info.allyMoving && near && info.allyFixedCount == 0)
+		cost += COST_DIAGONAL;
+	if (info.allyFixedCount > 0)
+		cost += COST_DIAGONAL;
+	if (attackSearch && info.allyGoal)
+		cost += obj->isKindOf(KINDOF_VEHICLE) ? 3*COST_ORTHOGONAL : COST_ORTHOGONAL;
+	return cost;
+}
+
+Pathfinder::NeighbourCheck Pathfinder::checkNeighbourForTest(const Object* obj, const Coord3D& to, Bool withPreviousCell, Bool attackSearch)
+{
+	NeighbourCheck result;
+	getRadiusAndCenter(obj, result.radius, result.center);
+	const auto cellOf = [this, &result](const Coord3D& position) {
+		Coord3D adjusted = position;
+		if (!result.center) {
+			adjusted.x += PATHFIND_CELL_SIZE_F/2;
+			adjusted.y += PATHFIND_CELL_SIZE_F/2;
+		}
+		ICoord2D cell;
+		worldToCell(&adjusted, &cell);
+		return cell;
+	};
+	result.from = cellOf(*obj->getPosition());
+	result.to = cellOf(to);
+
+	TCheckMovementInfo info;
+	info.cell = result.to;
+	info.layer = obj->getLayer();
+	info.centerInCell = result.center;
+	info.radius = result.radius;
+	info.considerTransient = false;
+	info.acceptableSurfaces = LOCOMOTORSURFACE_GROUND;
+	info.previousCell = withPreviousCell ? &result.from : nullptr;
+	result.passable = checkForMovement(obj, info);
+	result.allies = info.allyFixedCount;
+	result.allyMoving = info.allyMoving;
+	result.sameHordeMoving = info.sameHordeMoving;
+	result.goal = info.allyGoal;
+	result.enemy = info.enemyFixed;
+	result.cost = occupantCost(obj, info, std::abs(result.to.x - result.from.x), std::abs(result.to.y - result.from.y), attackSearch);
+	return result;
+}
+
 /**
  * Adjusts a coordinate to the center of it's cell.
  */
@@ -3278,12 +3328,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			}
 
 			newCostSoFar = newCell->costSoFar( parentCell );
-			if (info.sameHordeMoving && dx<10 && dy<10) {
-				newCostSoFar += 3*COST_DIAGONAL;
-			}
-			else if (info.allyMoving && dx<10 && dy<10 && info.allyFixedCount == 0) {
-				newCostSoFar += COST_DIAGONAL;
-			}
+			newCostSoFar += occupantCost(obj, info, dx, dy, goalCell && attackDistance != NO_ATTACK);
 
 			if (newCell->getType() == PathfindCell::CELL_CLIFF && !newCell->getPinched() ) {
 				Coord3D toPos;
@@ -3298,12 +3343,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 				newCostSoFar += COST_ORTHOGONAL;
 			}
 
-			newCell->setBlockedByAlly(false);
-			if (info.allyFixedCount>0) {
-				newCostSoFar += COST_DIAGONAL;
-				if (!canPathThroughUnits)
-					newCell->setBlockedByAlly(true);
-			}
+			newCell->setBlockedByAlly(info.allyFixedCount > 0 && !canPathThroughUnits);
 
 			Int costRemaining = 0;
 			if (goalCell) {
@@ -3316,14 +3356,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 					costRemaining -= attackDistance/2;
 					if (costRemaining<0)
 						costRemaining=0;
-					if (info.allyGoal) {
-						if (obj->isKindOf(KINDOF_VEHICLE)) {
-							newCostSoFar += 3*COST_ORTHOGONAL;
-						}	else {
-							// Infantry can pass through infantry.
-							newCostSoFar += COST_ORTHOGONAL;
-						}
-					}
 				}
 			}
 
