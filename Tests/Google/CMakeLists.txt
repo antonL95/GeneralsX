@@ -1,5 +1,6 @@
 add_subdirectory(Dependencies)
 add_subdirectory(Core)
+add_subdirectory(Render)
 
 if(RTS_BUILD_ZEROHOUR)
     add_subdirectory(Lua)

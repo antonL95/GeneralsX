@@ -1,0 +1,406 @@
+#include "RenderDevice.h"
+
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <cstdint>
+#include <cstring>
+#include <thread>
+#include <vector>
+
+namespace
+{
+using namespace Render;
+
+std::unique_ptr<Device> Make_Device()
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Metal, &error);
+	EXPECT_TRUE(device) << error;
+	return device;
+}
+
+bool Wait(Device &device, ReadbackId readback)
+{
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device.Readback_Ready(readback))
+	{
+		if (std::chrono::steady_clock::now() > end)
+			return false;
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	return true;
+}
+
+std::vector<std::uint8_t> Read(Device &device, TextureId texture, const TextureRegion &region, std::uint32_t rowBytes,
+	std::uint32_t rows)
+{
+	const ReadbackId readback = device.Read_Texture(texture, region);
+	EXPECT_TRUE(readback);
+	if (!readback)
+		return {};
+	EXPECT_TRUE(Wait(device, readback));
+	std::vector<std::uint8_t> pixels(std::size_t(rowBytes) * rows);
+	EXPECT_TRUE(device.Take_Readback(readback, pixels.data(), rowBytes));
+	return pixels;
+}
+
+TextureId Color_Target(Device &device, PixelFormat format, std::uint32_t width, std::uint32_t height)
+{
+	TextureDesc desc;
+	desc.format = format;
+	desc.width = width;
+	desc.height = height;
+	desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopySource |
+		TextureUsage::CopyDestination;
+	return device.Create_Texture(desc);
+}
+
+void Clear_Pass(Device &device, TextureId target, float r, float g, float b, float a)
+{
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = r;
+	pass.color[0].clearColor[1] = g;
+	pass.color[0].clearColor[2] = b;
+	pass.color[0].clearColor[3] = a;
+	device.Begin_Pass(pass);
+	device.End_Pass();
+}
+
+void Expect_Pixel(const std::vector<std::uint8_t> &pixels, std::size_t index, int b, int g, int r, int a)
+{
+	ASSERT_GE(pixels.size(), index * 4 + 4);
+	EXPECT_NEAR(pixels[index * 4 + 0], b, 1) << "pixel " << index;
+	EXPECT_NEAR(pixels[index * 4 + 1], g, 1) << "pixel " << index;
+	EXPECT_NEAR(pixels[index * 4 + 2], r, 1) << "pixel " << index;
+	EXPECT_NEAR(pixels[index * 4 + 3], a, 1) << "pixel " << index;
+}
+
+TEST(RenderDevice, MetalIsAvailable)
+{
+	EXPECT_TRUE(Backend_Available(Backend::Metal));
+	EXPECT_FALSE(Backend_Available(Backend::Vulkan));
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_EQ(device->Caps().backendName, "metal");
+	EXPECT_TRUE(device->Caps().depth32FloatStencil8);
+	EXPECT_EQ(device->Caps().uniformAlignment, 256u);
+}
+
+TEST(RenderDevice, ClearsAndReadsBack)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId target = Color_Target(*device, PixelFormat::BGRA8, 8, 4);
+	ASSERT_TRUE(target);
+	device->Begin_Frame();
+	Clear_Pass(*device, target, 0.25f, 0.5f, 0.75f, 1.0f);
+	TextureRegion region;
+	region.width = 8;
+	region.height = 4;
+	const ReadbackId readback = device->Read_Texture(target, region);
+	ASSERT_TRUE(readback);
+	EXPECT_FALSE(device->Readback_Ready(readback));
+	device->End_Frame();
+	ASSERT_TRUE(Wait(*device, readback));
+	std::vector<std::uint8_t> pixels(8 * 4 * 4);
+	ASSERT_TRUE(device->Take_Readback(readback, pixels.data(), 8 * 4));
+	for (std::size_t i = 0; i < 32; ++i)
+		Expect_Pixel(pixels, i, 191, 128, 64, 255);
+	EXPECT_FALSE(device->Take_Readback(readback, pixels.data(), 8 * 4));
+	EXPECT_EQ(device->Last_Frame_Stats().passes, 1u);
+	EXPECT_EQ(device->Frame_Index(), 1u);
+}
+
+TEST(RenderDevice, LeavesUnclearedPixelsWhenLoading)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId target = Color_Target(*device, PixelFormat::BGRA8, 4, 4);
+	device->Begin_Frame();
+	Clear_Pass(*device, target, 1.0f, 0.0f, 0.0f, 1.0f);
+	PassDesc load;
+	load.colorCount = 1;
+	load.color[0].texture = target;
+	load.color[0].load = LoadAction::Load;
+	device->Begin_Pass(load);
+	device->End_Pass();
+	device->End_Frame();
+	TextureRegion region;
+	region.width = 4;
+	region.height = 4;
+	const auto pixels = Read(*device, target, region, 16, 4);
+	for (std::size_t i = 0; i < 16; ++i)
+		Expect_Pixel(pixels, i, 0, 0, 255, 255);
+}
+
+struct FormatCase
+{
+	PixelFormat format;
+	const char *name;
+};
+
+class UploadRoundTrip : public ::testing::TestWithParam<FormatCase>
+{
+};
+
+std::vector<std::uint8_t> Pattern(std::size_t bytes, std::uint8_t seed)
+{
+	std::vector<std::uint8_t> data(bytes);
+	for (std::size_t i = 0; i < bytes; ++i)
+		data[i] = static_cast<std::uint8_t>(seed + i * 37 + (i >> 5));
+	return data;
+}
+
+TEST_P(UploadRoundTrip, ReturnsTheUploadedBytes)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const PixelFormat format = GetParam().format;
+	const FormatInfo info = Format_Info(format);
+	if (info.blockWidth > 1 && !device->Caps().bcTextures)
+		GTEST_SKIP() << "no BC textures";
+	TextureDesc desc;
+	desc.format = format;
+	desc.width = 16;
+	desc.height = 16;
+	desc.levels = 2;
+	const TextureId texture = device->Create_Texture(desc);
+	ASSERT_TRUE(texture) << GetParam().name;
+
+	for (std::uint32_t level = 0; level < 2; ++level)
+	{
+		const std::uint32_t size = 16 >> level;
+		const std::uint32_t rowBytes = (size + info.blockWidth - 1) / info.blockWidth * info.blockBytes;
+		const std::uint32_t rows = (size + info.blockHeight - 1) / info.blockHeight;
+		const auto data = Pattern(std::size_t(rowBytes) * rows, std::uint8_t(level * 11 + 3));
+		TextureRegion region;
+		region.level = level;
+		region.width = size;
+		region.height = size;
+		device->Upload_Texture(texture, region, data.data(), rowBytes, 0);
+		EXPECT_EQ(Read(*device, texture, region, rowBytes, rows), data) << GetParam().name << " level " << level;
+	}
+
+	TextureRegion part;
+	part.x = 4;
+	part.y = 8;
+	part.width = 8;
+	part.height = 4;
+	const std::uint32_t partRowBytes = 8 / info.blockWidth * info.blockBytes;
+	const std::uint32_t partRows = 4 / info.blockHeight;
+	const auto partData = Pattern(std::size_t(partRowBytes) * partRows, 200);
+	device->Begin_Frame();
+	device->Upload_Texture(texture, part, partData.data(), partRowBytes, 0);
+	device->End_Frame();
+	EXPECT_EQ(Read(*device, texture, part, partRowBytes, partRows), partData) << GetParam().name << " region";
+}
+
+INSTANTIATE_TEST_SUITE_P(Formats, UploadRoundTrip,
+	::testing::Values(FormatCase{PixelFormat::RGBA8, "RGBA8"}, FormatCase{PixelFormat::BGRA8, "BGRA8"},
+		FormatCase{PixelFormat::BGRX8, "BGRX8"}, FormatCase{PixelFormat::RGBA16Float, "RGBA16Float"},
+		FormatCase{PixelFormat::R8, "R8"}, FormatCase{PixelFormat::A8, "A8"}, FormatCase{PixelFormat::RG8Snorm, "RG8Snorm"},
+		FormatCase{PixelFormat::RGBA8Snorm, "RGBA8Snorm"}, FormatCase{PixelFormat::R32Float, "R32Float"},
+		FormatCase{PixelFormat::BC1, "BC1"}, FormatCase{PixelFormat::BC2, "BC2"}, FormatCase{PixelFormat::BC3, "BC3"}),
+	[](const ::testing::TestParamInfo<FormatCase> &info) { return std::string(info.param.name); });
+
+TEST(RenderDevice, CreatesTheDepthFormatsTheCapsAllow)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	for (const PixelFormat format : {PixelFormat::Depth16, PixelFormat::Depth32Float, PixelFormat::Depth32FloatStencil8})
+	{
+		TextureDesc desc;
+		desc.format = format;
+		desc.width = 8;
+		desc.height = 8;
+		desc.usage = TextureUsage::DepthTarget;
+		EXPECT_TRUE(device->Create_Texture(desc));
+	}
+	TextureDesc packed;
+	packed.format = PixelFormat::Depth24Stencil8;
+	packed.usage = TextureUsage::DepthTarget;
+	EXPECT_EQ(bool(device->Create_Texture(packed)), device->Caps().depth24Stencil8);
+}
+
+TEST(RenderDevice, ClearsDepthAndStencilInAPass)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId color = Color_Target(*device, PixelFormat::BGRA8, 4, 4);
+	TextureDesc depthDesc;
+	depthDesc.format = PixelFormat::Depth32FloatStencil8;
+	depthDesc.width = 4;
+	depthDesc.height = 4;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const TextureId depth = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(depth);
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = color;
+	pass.color[0].load = LoadAction::Clear;
+	pass.depth.texture = depth;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.stencilLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::DontCare;
+	pass.depth.stencilStore = StoreAction::DontCare;
+	device->Begin_Pass(pass);
+	device->Set_Viewport({0.0f, 0.0f, 4.0f, 4.0f, 0.0f, 1.0f});
+	device->Set_Scissor({-2, -2, 100, 100});
+	device->Set_Stencil_Reference(3);
+	device->End_Pass();
+	device->End_Frame();
+	EXPECT_EQ(device->Last_Frame_Stats().passes, 1u);
+}
+
+TEST(RenderDevice, UploadsDuringAFrameLandBeforeItsPasses)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId target = Color_Target(*device, PixelFormat::BGRA8, 4, 4);
+	const std::vector<std::uint8_t> white(4 * 4 * 4, 0xFF);
+	TextureRegion region;
+	region.width = 4;
+	region.height = 4;
+	device->Begin_Frame();
+	Clear_Pass(*device, target, 0.0f, 0.0f, 1.0f, 1.0f);
+	device->Upload_Texture(target, region, white.data(), 16, 0);
+	device->End_Frame();
+	const auto pixels = Read(*device, target, region, 16, 4);
+	for (std::size_t i = 0; i < 16; ++i)
+		Expect_Pixel(pixels, i, 255, 0, 0, 255);
+}
+
+TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_FALSE(device->Allocate_Transient(BufferUsage::Uniform, 64));
+	std::vector<TransientAllocation> first;
+	for (std::uint32_t frame = 0; frame < 6; ++frame)
+	{
+		device->Begin_Frame();
+		std::vector<TransientAllocation> allocations;
+		for (std::uint32_t bytes : {100u, 5u << 20, 5u << 20, 20u << 20})
+		{
+			const TransientAllocation allocation = device->Allocate_Transient(BufferUsage::Vertex, bytes);
+			ASSERT_TRUE(allocation);
+			EXPECT_EQ(allocation.offset % 256, 0u);
+			std::memset(allocation.cpu, int(frame), bytes);
+			allocations.push_back(allocation);
+		}
+		EXPECT_EQ(allocations[0].offset, 0u);
+		EXPECT_EQ(allocations[1].offset, 256u);
+		EXPECT_NE(allocations[2].buffer.value, allocations[1].buffer.value);
+		EXPECT_NE(allocations[3].buffer.value, allocations[2].buffer.value);
+		if (frame == 0)
+			first = allocations;
+		if (frame % FramesInFlight == 0)
+			for (std::size_t i = 0; i < allocations.size(); ++i)
+				EXPECT_EQ(allocations[i].buffer.value, first[i].buffer.value) << "frame " << frame;
+		else
+			EXPECT_NE(allocations[0].buffer.value, first[0].buffer.value);
+		device->End_Frame();
+		EXPECT_GE(device->Last_Frame_Stats().transientBytes, (30ull << 20));
+	}
+}
+
+TEST(RenderDevice, CachesSamplersByDescription)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	SamplerDesc linear;
+	const SamplerId a = device->Create_Sampler(linear);
+	ASSERT_TRUE(a);
+	EXPECT_EQ(device->Create_Sampler(linear).value, a.value);
+	SamplerDesc ignoredAnisotropy = linear;
+	ignoredAnisotropy.maxAnisotropy = 8;
+	EXPECT_EQ(device->Create_Sampler(ignoredAnisotropy).value, a.value);
+	SamplerDesc anisotropic = linear;
+	anisotropic.minFilter = Filter::Anisotropic;
+	anisotropic.maxAnisotropy = 4;
+	SamplerDesc anisotropic8 = anisotropic;
+	anisotropic8.maxAnisotropy = 8;
+	const SamplerId b = device->Create_Sampler(anisotropic);
+	const SamplerId c = device->Create_Sampler(anisotropic8);
+	EXPECT_NE(b.value, a.value);
+	EXPECT_NE(c.value, b.value);
+	SamplerDesc clamp = linear;
+	clamp.addressU = AddressMode::Clamp;
+	EXPECT_NE(device->Create_Sampler(clamp).value, a.value);
+}
+
+std::vector<std::uint8_t> Present(Device &device, const std::uint16_t *ramp)
+{
+	device.Resize_Backbuffer(16, 8);
+	const TextureId source = Color_Target(device, PixelFormat::BGRA8, 8, 8);
+	std::vector<std::uint8_t> red(8 * 8 * 4);
+	for (std::size_t i = 0; i < 64; ++i)
+	{
+		red[i * 4 + 0] = 0;
+		red[i * 4 + 1] = 0;
+		red[i * 4 + 2] = 255;
+		red[i * 4 + 3] = 255;
+	}
+	TextureRegion region;
+	region.width = 8;
+	region.height = 8;
+	device.Upload_Texture(source, region, red.data(), 32, 0);
+	device.Begin_Frame();
+	PresentDesc present;
+	present.source = source;
+	present.destination = {4, 0, 8, 8};
+	present.gammaRamp = ramp;
+	device.Present_Texture(present);
+	device.End_Frame();
+	TextureRegion whole;
+	whole.width = 16;
+	whole.height = 8;
+	return Read(device, device.Backbuffer(), whole, 64, 8);
+}
+
+TEST(RenderDevice, PresentsIntoTheFitRectWithBars)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const auto pixels = Present(*device, nullptr);
+	for (std::size_t y = 0; y < 8; ++y)
+		for (std::size_t x = 0; x < 16; ++x)
+		{
+			const bool inside = x >= 4 && x < 12;
+			Expect_Pixel(pixels, y * 16 + x, 0, 0, inside ? 255 : 0, 255);
+		}
+}
+
+TEST(RenderDevice, PresentsThroughTheGammaRamp)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::vector<std::uint16_t> ramp(3 * 256);
+	for (std::size_t channel = 0; channel < 3; ++channel)
+		for (std::size_t i = 0; i < 256; ++i)
+			ramp[channel * 256 + i] = std::uint16_t(65535 - i * 257);
+	const auto pixels = Present(*device, ramp.data());
+	Expect_Pixel(pixels, 0, 0, 0, 0, 255);
+	Expect_Pixel(pixels, 6, 255, 255, 0, 255);
+}
+
+TEST(RenderDevice, RefusesWhatWaitsForLaterChunks)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::string error;
+	EXPECT_FALSE(device->Create_Shader(ShaderDesc{}, &error));
+	EXPECT_FALSE(error.empty());
+	PipelineDesc points;
+	points.topology = Topology::PointList;
+	error.clear();
+	EXPECT_FALSE(device->Create_Pipeline(points, &error));
+	EXPECT_FALSE(error.empty());
+	EXPECT_EQ(device->Pipeline_Cache_Size(), 0u);
+}
+}
