@@ -40,6 +40,8 @@ static void drawFramerateBar();
 #include <string>
 #include "WW3D2/hanim.h"
 #include "WW3D2/RenderDevice.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
 #include <stdlib.h>
@@ -497,6 +499,7 @@ W3DDisplay::W3DDisplay()
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
+	m_layerFrame.reset();
 	W3DBuffDraw::reset();
 #ifdef PROFILER_ENABLED
 	delete m_profilerFrameCapture;
@@ -774,6 +777,8 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 		return;	//we don't allow gamma to change in window because it would affect desktop.
 
 	Renderer::Set_Gamma(gamma,bright,contrast,calibrate, false);
+	if (m_layerFrame)
+		m_layerFrame->Set_Gamma(gamma, bright, contrast);
 }
 
 /** Set resolution of display */
@@ -1140,6 +1145,20 @@ void W3DDisplay::init()
 			fprintf(stderr, "ERROR: WW3D::Init() failed with %s - DirectX8/DXVK initialization error\n", error_name);
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 		}
+
+#ifdef SAGE_USE_SDL3
+		if (TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL)
+		{
+			extern SDL_MetalView TheSDL3MetalView;
+			std::string layerError;
+			m_layerFrame = W3DLayerFrame::Create(SDL_Metal_GetLayer(TheSDL3MetalView), &layerError);
+			if (!m_layerFrame)
+			{
+				fprintf(stderr, "ERROR: the Metal drawing layer did not start: %s\n", layerError.c_str());
+				throw ERROR_INVALID_D3D;
+			}
+		}
+#endif
 
 		// GeneralsX @bugfix felipebraz 16/02/2026 Show window after DirectX8/DXVK initialized
 		#ifndef _WIN32
@@ -3019,7 +3038,27 @@ AGAIN:
 #endif
 				// render is all done!
 				const char* uiTestCapture = UiTest::capturePath();
-				WW3D::End_Render(uiTestCapture == nullptr);
+				const Bool oldPathPicture = !m_layerFrame && PictureDump::Wanted(TheGameLogic->getFrame());
+				WW3D::End_Render(uiTestCapture == nullptr && !oldPathPicture);
+				if (oldPathPicture)
+				{
+					PictureDump::Write_Back_Buffer(PictureDump::Path(TheGameLogic->getFrame()));
+					if (uiTestCapture == nullptr)
+						DX8Wrapper::Present();
+				}
+#ifdef SAGE_USE_SDL3
+				if (m_layerFrame)
+				{
+					extern SDL_Window* TheSDL3Window;
+					int targetWidth = 0;
+					int targetHeight = 0;
+					SDL_GetWindowSizeInPixels(TheSDL3Window, &targetWidth, &targetHeight);
+					const std::string picturePath = PictureDump::Wanted(TheGameLogic->getFrame())
+						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
+					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
+						picturePath.empty() ? nullptr : &picturePath);
+				}
+#endif
 				if (logSpikes)
 				{
 					const auto drawEnd = RenderClock::now();
