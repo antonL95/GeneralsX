@@ -45,6 +45,8 @@ int main(int argc, char **argv)
 			continue;
 		}
 		describe(capture->state, capture->ps.empty(), name);
+		if (const auto plain = ShaderTrial::withoutLeftoverTransforms(capture->state))
+			describe(*plain, capture->ps.empty(), "synthetic:" + name + "-plain-texcoords");
 	}
 	for (const auto &draw : ShaderTrial::syntheticFixedDraws())
 		describe(draw.state, true, draw.name);

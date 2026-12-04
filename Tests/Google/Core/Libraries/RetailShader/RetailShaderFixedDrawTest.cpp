@@ -135,6 +135,35 @@ TEST(RetailShaderFixedDraw, ClippingOffDisablesTheClipPlanes)
 	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
 }
 
+TEST(RetailShaderFixedDraw, LeftoverTransformOnAStageTheFixedPixelSkipsKeepsTheKey)
+{
+	auto state = terrainState();
+	std::string error;
+	const auto plain = fixedKeyHash(*fixedVertexKey(state, true, error));
+	state.stage[1][11] = 0;
+	state.stage[1][24] = 2;
+	state.stage[3][24] = 2;
+	EXPECT_EQ(fixedKeyHash(*fixedVertexKey(state, true, error)), plain);
+	state.stage[0][24] = 2;
+	EXPECT_NE(fixedKeyHash(*fixedVertexKey(state, true, error)), plain);
+}
+
+TEST(RetailShaderFixedDraw, LeftoverTransformReachesAShaderPixel)
+{
+	auto state = terrainState();
+	uint32_t stride = 0;
+	std::string error;
+	state.elements = *fvfElements(0x004 | 0x100, stride, error);
+	const auto plain = fixedKeyHash(*fixedVertexKey(state, false, error));
+	auto leftover = state;
+	leftover.stage[0][24] = 2;
+	EXPECT_NE(fixedKeyHash(*fixedVertexKey(leftover, false, error)), plain);
+	leftover = state;
+	leftover.stage[1][11] = 0;
+	leftover.stage[1][24] = 2;
+	EXPECT_NE(fixedKeyHash(*fixedVertexKey(leftover, false, error)), plain);
+}
+
 TEST(RetailShaderFixedDraw, RangeFogOnlyCountsWithVertexFog)
 {
 	auto state = terrainState();

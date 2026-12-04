@@ -7,6 +7,7 @@ namespace
 
 constexpr uint32_t fvfScreenPosition = 0x004;
 constexpr uint32_t fvfOneTexCoord = 0x100;
+constexpr uint32_t usageScreenPosition = 9;
 
 constexpr uint32_t zEnable = 7, fillMode = 8, zWriteEnable = 14, alphaTestEnable = 15, cullMode = 22;
 constexpr uint32_t alphaBlendEnable = 27, fogEnable = 28, stencilEnable = 52, lighting = 137, colorVertex = 141;
@@ -100,6 +101,24 @@ RetailShader::FixedDrawState waterReflectionCopy()
 std::vector<SyntheticFixedDraw> syntheticFixedDraws()
 {
 	return {{"synthetic:water-reflection-copy", waterReflectionCopy()}};
+}
+
+std::optional<RetailShader::FixedDrawState> withoutLeftoverTransforms(const RetailShader::FixedDrawState &state)
+{
+	if (state.elements.empty() || state.elements.front().usage != usageScreenPosition)
+		return std::nullopt;
+	auto plain = state;
+	bool changed = false;
+	for (uint32_t stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+	{
+		auto &tss = plain.stage[stage];
+		changed |= tss[texCoordIndex] != stage || tss[transformFlags] != 0;
+		tss[texCoordIndex] = stage;
+		tss[transformFlags] = 0;
+	}
+	if (!changed)
+		return std::nullopt;
+	return plain;
 }
 
 }

@@ -2,6 +2,7 @@
 
 #include "RetailShader/FixedDraw.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,5 +16,6 @@ struct SyntheticFixedDraw
 };
 
 std::vector<SyntheticFixedDraw> syntheticFixedDraws();
+std::optional<RetailShader::FixedDrawState> withoutLeftoverTransforms(const RetailShader::FixedDrawState &state);
 
 }

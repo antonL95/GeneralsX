@@ -237,6 +237,8 @@ void DeviceCheck::fixedCaptures(const std::filesystem::path &folder)
 			continue;
 		}
 		fixedDraw(capture->state, capture->ps, path.filename().string());
+		if (const auto plain = withoutLeftoverTransforms(capture->state))
+			fixedDraw(*plain, capture->ps, "synthetic:" + path.filename().string() + "-plain-texcoords");
 	}
 	for (const auto &draw : syntheticFixedDraws())
 		fixedDraw(draw.state, {}, draw.name);
