@@ -23,6 +23,7 @@ constexpr uint32_t fogEnd = 37;
 constexpr uint32_t fogDensity = 38;
 constexpr uint32_t rangeFogEnable = 48;
 constexpr uint32_t textureFactor = 60;
+constexpr uint32_t clipping = 136;
 constexpr uint32_t lighting = 137;
 constexpr uint32_t clipPlaneEnable = 152;
 constexpr uint32_t ambient = 139;
@@ -282,7 +283,7 @@ std::optional<FixedVertexKey> fixedVertexKey(const FixedDrawState &state, bool p
 	key.rangeFog = state.render[Render::fogEnable] && !state.render[Render::fogTableMode] && state.render[Render::rangeFogEnable];
 	key.pointSize = state.points;
 	key.pointScale = state.points && state.render[Render::pointScaleEnable];
-	key.clipPlanes = !screen && (state.render[Render::clipPlaneEnable] & ((1u << clipPlaneSlots) - 1)) != 0;
+	key.clipPlanes = !screen && state.render[Render::clipping] && (state.render[Render::clipPlaneEnable] & ((1u << clipPlaneSlots) - 1)) != 0;
 	return key;
 }
 

@@ -119,7 +119,20 @@ TEST(RetailShaderFixedDraw, ClipPlaneEnableSelectsTheClipVariant)
 	state.render[152] = 0x40;
 	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
 	state.render[152] = 0x01;
+	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
+	state.render[136] = 1;
 	EXPECT_TRUE(fixedVertexKey(state, true, error)->clipPlanes);
+}
+
+TEST(RetailShaderFixedDraw, ClippingOffDisablesTheClipPlanes)
+{
+	auto state = terrainState();
+	std::string error;
+	state.render[152] = 0x3f;
+	state.render[136] = 1;
+	EXPECT_TRUE(fixedVertexKey(state, true, error)->clipPlanes);
+	state.render[136] = 0;
+	EXPECT_FALSE(fixedVertexKey(state, true, error)->clipPlanes);
 }
 
 TEST(RetailShaderFixedDraw, RangeFogOnlyCountsWithVertexFog)
