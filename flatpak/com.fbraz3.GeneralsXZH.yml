@@ -73,7 +73,6 @@ modules:
           -DCMAKE_BUILD_TYPE=RelWithDebInfo \
           -DCMAKE_INSTALL_PREFIX=/app \
           -DRTS_BUILD_ZEROHOUR=ON \
-          -DRTS_BUILD_GENERALS=OFF \
           -DRTS_BUILD_CORE_TOOLS=OFF \
           -DRTS_BUILD_CORE_EXTRAS=OFF \
           -DRTS_BUILD_ZEROHOUR_TOOLS=OFF \
