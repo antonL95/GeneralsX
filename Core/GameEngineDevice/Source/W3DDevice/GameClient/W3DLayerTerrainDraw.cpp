@@ -1280,7 +1280,11 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 			Safe_Error(error, "missing terrain fixed texture binding");
 			return false;
 		}
-		Layer.Set_Textures(Render::ShaderStage::Pixel, use.slot, &call.textures[use.slot], 1);
+		if (!Layer.Set_Textures(Render::ShaderStage::Pixel, use.slot, &call.textures[use.slot], 1))
+		{
+			Safe_Error(error, "terrain fixed texture binding rejected");
+			return false;
+		}
 	}
 	Render::DrawIndexedArguments args;
 	args.indexCount = call.indexCount;
@@ -1750,17 +1754,40 @@ bool W3DLayerTerrainDraw::Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall
 
 bool W3DLayerTerrainDraw::Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCall &call, std::string *error)
 {
+	auto pipeline = RetailShadowLayer::Terrain_Scorch_Pipeline(Targets);
+	Render::SamplerDesc sampler = call.sampler;
+	if (call.isTrack)
+	{
+		pipeline.label = "terrain track";
+		sampler.mipFilter = Render::MipFilter::None;
+	}
+	if (!Draw_Decal_Pass(call, pipeline, sampler, call.isTrack, error))
+		return false;
+	if (call.isTrack)
+		++FrameCounts.trackDraws;
+	else
+		++FrameCounts.scorchDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Projected_Decal(const W3DLayerTerrainDecalCall &call,
+	RetailShadowLayer::DecalBlend blend, std::string *error)
+{
+	const auto pipeline = RetailShadowLayer::Decal_Pipeline(Targets, blend);
+	if (!Draw_Decal_Pass(call, pipeline, call.sampler, true, error))
+		return false;
+	++FrameCounts.projectedDecalDraws[static_cast<std::size_t>(blend)];
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Decal_Pass(const W3DLayerTerrainDecalCall &call,
+	const Render::PipelineDesc &pipeline, const Render::SamplerDesc &samplerDesc, bool modulateAlpha, std::string *error)
+{
 	if (!call.texture)
 	{
-		Safe_Error(error, "missing scorch or track texture");
+		Safe_Error(error, "missing decal texture");
 		return false;
 	}
-	Render::SamplerDesc samplerDesc;
-	samplerDesc.addressU = call.isTrack ? Render::AddressMode::Wrap : Render::AddressMode::Clamp;
-	samplerDesc.addressV = call.isTrack ? Render::AddressMode::Wrap : Render::AddressMode::Clamp;
-	samplerDesc.minFilter = Render::Filter::Linear;
-	samplerDesc.magFilter = Render::Filter::Linear;
-	samplerDesc.mipFilter = Render::MipFilter::None;
 	const Render::SamplerId sampler = Layer.Create_Sampler(samplerDesc);
 	if (!sampler)
 	{
@@ -1790,31 +1817,17 @@ bool W3DLayerTerrainDraw::Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCa
 	fixedCall.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
 	fixedCall.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse;
 	fixedCall.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(
-		call.isTrack ? RetailShader::StageOperation::Modulate : RetailShader::StageOperation::SelectArg1);
+		modulateAlpha ? RetailShader::StageOperation::Modulate : RetailShader::StageOperation::SelectArg1);
 	fixedCall.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
 	fixedCall.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
 	fixedCall.fixed.stage[0][StageTexcoordIndex] = 0u;
 	fixedCall.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
 	fixedCall.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
 	fixedCall.textures[0] = {call.texture, sampler};
-	fixedCall.blend.enabled = true;
-	fixedCall.blend.sourceColor = Render::BlendFactor::SourceAlpha;
-	fixedCall.blend.destinationColor = Render::BlendFactor::InverseSourceAlpha;
-	fixedCall.blend.colorOperation = Render::BlendOperation::Add;
-	fixedCall.blend.sourceAlpha = Render::BlendFactor::SourceAlpha;
-	fixedCall.blend.destinationAlpha = Render::BlendFactor::InverseSourceAlpha;
-	fixedCall.blend.alphaOperation = Render::BlendOperation::Add;
-	fixedCall.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
-	fixedCall.depthStencil.depthTest = true;
-	fixedCall.depthStencil.depthWrite = false;
-	fixedCall.depthStencil.depthCompare = Render::CompareFunction::LessEqual;
+	fixedCall.blend = pipeline.blend[0];
+	fixedCall.depthStencil = pipeline.depthStencil;
+	fixedCall.raster = pipeline.raster;
 	fixedCall.raster.cull = call.cull;
-	fixedCall.label = call.isTrack ? "terrain track" : "terrain scorch";
-	if (!Draw_Fixed(fixedCall, error))
-		return false;
-	if (call.isTrack)
-		++FrameCounts.trackDraws;
-	else
-		++FrameCounts.scorchDraws;
-	return true;
+	fixedCall.label = pipeline.label;
+	return Draw_Fixed(fixedCall, error);
 }

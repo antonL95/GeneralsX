@@ -1,3 +1,4 @@
+#include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
@@ -1575,6 +1576,7 @@ TEST(RenderTerrain, TerrainScorchesAndTracksAlphaBlend)
 	Fill_Identity(scorchCall.view);
 	Fill_Identity(scorchCall.projection);
 	scorchCall.texture = scorchTex;
+	scorchCall.sampler = RetailShadowLayer::Terrain_Scorch_Sampler(true, false);
 	scorchCall.isTrack = false;
 	ASSERT_TRUE(drawer.Draw_Scorch_Or_Track_Pass(scorchCall, &error)) << error;
 
@@ -1618,6 +1620,95 @@ TEST(RenderTerrain, TerrainScorchesAndTracksAlphaBlend)
 	device->Release_Texture(scorchTex);
 	device->Release_Texture(depthTarget);
 	device->Release_Texture(colorTarget);
+}
+
+TEST(RenderTerrain, ProjectedDecalsBlendOnlyInFrontOfTerrain)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const auto color = Make_Color_Target(*device, size, size, "projected decal color");
+	const auto depth = Make_Depth_Target(*device, size, size, depthFormat);
+	const auto texture = Upload_BGRA8_Texture(*device, 1, 1, {60, 60, 60, 128}, "projected decal texture");
+	ASSERT_TRUE(color);
+	ASSERT_TRUE(depth);
+	ASSERT_TRUE(texture);
+
+	const XyzDUv1Vertex vertices[] = {
+		{-1.0f, 1.0f, 0.4f, 0xffffffffu, 0.0f, 0.0f},
+		{0.0f, 1.0f, 0.4f, 0xffffffffu, 1.0f, 0.0f},
+		{0.0f, -1.0f, 0.4f, 0xffffffffu, 1.0f, 1.0f},
+		{-1.0f, -1.0f, 0.4f, 0xffffffffu, 0.0f, 1.0f},
+		{0.0f, 1.0f, 0.6f, 0xffffffffu, 0.0f, 0.0f},
+		{1.0f, 1.0f, 0.6f, 0xffffffffu, 1.0f, 0.0f},
+		{1.0f, -1.0f, 0.6f, 0xffffffffu, 1.0f, 1.0f},
+		{0.0f, -1.0f, 0.6f, 0xffffffffu, 0.0f, 1.0f}
+	};
+	const std::uint16_t indices[] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+	const auto vb = device->Create_Buffer({BufferUsage::Vertex, sizeof(vertices), vertices, "projected decal vertices"});
+	const auto ib = device->Create_Buffer({BufferUsage::Index, sizeof(indices), indices, "projected decal indices"});
+	ASSERT_TRUE(vb);
+	ASSERT_TRUE(ib);
+
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
+	TargetFormats formats;
+	formats.colorCount = 1;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, float(size), float(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = color;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depth;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "projected decal frame";
+
+	W3DLayerTerrainDecalCall call;
+	call.fvf = RetailShadowLayer::DecalFvf;
+	call.vertexBuffer = vb;
+	call.indexBuffer = ib;
+	call.indexCount = static_cast<std::uint32_t>(std::size(indices));
+	call.texture = texture;
+	call.sampler.mipFilter = MipFilter::None;
+	Fill_Identity(call.world);
+	Fill_Identity(call.view);
+	Fill_Identity(call.projection);
+
+	using RetailShadowLayer::DecalBlend;
+	const std::pair<DecalBlend, int> cases[] = {
+		{DecalBlend::Multiplicative, 24}, {DecalBlend::Alpha, 80}, {DecalBlend::Additive, 160}
+	};
+	for (const auto &[blend, expected] : cases)
+	{
+		SCOPED_TRACE(static_cast<unsigned>(blend));
+		device->Begin_Frame();
+		device->Begin_Pass(pass);
+		drawer.Begin(formats, viewport, scissor);
+		Draw_Terrain_Depth_Prepass(*device, drawer, 0.5f);
+		Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xff646464u);
+		ASSERT_TRUE(drawer.Draw_Projected_Decal(call, blend, &error)) << error;
+		drawer.End();
+		device->End_Pass();
+		device->End_Frame();
+
+		const auto pixels = Read_Texture_Sync(*device, color, size, size, size * 4u);
+		ASSERT_EQ(pixels.size(), size * size * 4u);
+		EXPECT_NEAR(pixels[(8 * size + 3) * 4 + 2], expected, 3);
+		EXPECT_NEAR(pixels[(8 * size + 12) * 4 + 2], 100, 3);
+		EXPECT_EQ(drawer.Counts().projectedDecalDraws[static_cast<std::size_t>(blend)], 1u);
+	}
+	device->Release_Buffer(ib);
+	device->Release_Buffer(vb);
+	device->Release_Texture(texture);
+	device->Release_Texture(depth);
+	device->Release_Texture(color);
 }
 
 void Expect_Matrix_Near(const float (&actual)[4][4], const float (&expected)[4][4], float tolerance)

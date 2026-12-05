@@ -18,6 +18,11 @@
 
 class W3DLayerRenderCache;
 
+namespace RetailShadowLayer
+{
+enum class DecalBlend : std::uint8_t;
+}
+
 struct W3DLayerTerrainCounts
 {
 	std::uint64_t atlasSampleDraws = 0;
@@ -33,6 +38,7 @@ struct W3DLayerTerrainCounts
 	std::uint64_t blend3Draws = 0;
 	std::uint64_t scorchDraws = 0;
 	std::uint64_t trackDraws = 0;
+	std::array<std::uint64_t, 3> projectedDecalDraws{};
 };
 
 struct W3DLayerTerrainAtlas
@@ -212,6 +218,7 @@ struct W3DLayerTerrainDecalCall
 	float view[4][4] = {};
 	float projection[4][4] = {};
 	Render::TextureId texture;
+	Render::SamplerDesc sampler;
 	bool isTrack = false;
 	Render::CullMode cull = Render::CullMode::None;
 };
@@ -305,6 +312,8 @@ public:
 	bool Draw_Shore_Pass(const W3DLayerTerrainShoreCall &call, std::string *error = nullptr);
 	bool Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall &call, std::string *error = nullptr);
 	bool Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCall &call, std::string *error = nullptr);
+	bool Draw_Projected_Decal(const W3DLayerTerrainDecalCall &call, RetailShadowLayer::DecalBlend blend,
+		std::string *error = nullptr);
 	bool Draw_Atlas_Sample(Render::TextureId atlas, const Render::SamplerDesc &samplerDesc, float minU, float minV,
 		float maxU, float maxV, std::string *error = nullptr);
 
@@ -312,6 +321,9 @@ public:
 	void Reset_Counts() { FrameCounts = {}; }
 
 private:
+	bool Draw_Decal_Pass(const W3DLayerTerrainDecalCall &call, const Render::PipelineDesc &pipeline,
+		const Render::SamplerDesc &sampler, bool modulateAlpha, std::string *error);
+
 	struct EffectSampler
 	{
 		std::uint32_t slot = 0;

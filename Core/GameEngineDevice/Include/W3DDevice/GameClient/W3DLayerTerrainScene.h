@@ -4,6 +4,7 @@
 #include "WW3D2/RenderDevice.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -28,6 +29,7 @@ class WorldHeightMap;
 struct VertexFormatXYZDUV1;
 struct VertexFormatXYZNDUV2;
 struct W3DLayerTerrainCounts;
+enum ShadowType : int;
 
 struct W3DLayerRetailTerrainBlockSerials
 {
@@ -124,6 +126,10 @@ public:
 		const WorldHeightMap *map, const ShaderClass &shader);
 	bool Submit_Scorch(DX8VertexBufferClass *vb, DX8IndexBufferClass *ib, unsigned indexCount,
 		TextureClass *scorchTexture, const ShaderClass &shader);
+	void Record_Decal_Vertices(unsigned firstVertex, std::span<const std::byte> bytes);
+	void Record_Decal_Indices(unsigned firstIndex, std::span<const std::uint16_t> indices);
+	bool Submit_Projected_Decal(unsigned firstVertex, unsigned vertexCount, unsigned firstIndex,
+		unsigned indexCount, TextureClass *texture, ShadowType type);
 	Render::TransientAllocation Stage_Track_Vertices(const VertexFormatXYZDUV1 *vertices, unsigned vertexCount);
 	bool Submit_Track(const Render::TransientAllocation &stagedVertices, DX8IndexBufferClass *ib,
 		unsigned indexCount, int baseVertex, const Matrix3D &worldTransform,

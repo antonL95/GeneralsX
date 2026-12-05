@@ -1,6 +1,8 @@
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 
+#include "Common/GlobalData.h"
 #include "Common/MapObject.h"
+#include "GameClient/Shadow.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
@@ -50,10 +52,40 @@ static_assert(offsetof(W3DLayerVegetationVertex, color) == offsetof(RetailFX::Ve
 
 struct W3DLayerTerrainScene::Scratch
 {
+	struct DecalStream
+	{
+		std::size_t first = 0;
+		std::vector<std::byte> bytes;
+
+		void Write(std::size_t offset, std::span<const std::byte> source)
+		{
+			if (offset == 0 || offset < first || offset - first > bytes.size())
+			{
+				first = offset;
+				bytes.clear();
+			}
+			const std::size_t local = offset - first;
+			bytes.resize(local + source.size());
+			std::copy(source.begin(), source.end(), bytes.begin() + local);
+		}
+
+		std::span<const std::byte> Read(std::size_t offset, std::size_t size) const
+		{
+			if (offset < first)
+				return {};
+			const std::size_t local = offset - first;
+			if (local > bytes.size() || size > bytes.size() - local)
+				return {};
+			return std::span<const std::byte>(bytes).subspan(local, size);
+		}
+	};
+
 	std::vector<W3DLayerTerrainBlockDraw> blocks;
 	std::vector<Render::BufferId> shadowTiles;
 	std::vector<W3DLayerTerrainVertex> thirdVertices;
 	std::vector<W3DLayerVegetationVertex> vegetationVertices;
+	DecalStream decalVertices;
+	DecalStream decalIndices;
 };
 
 namespace
@@ -238,6 +270,8 @@ void W3DLayerTerrainScene::Begin(const Render::TargetFormats &formats, int width
 	SceneHeight = height;
 	Frame = frame;
 	ActiveCamera = {};
+	ScratchData->decalVertices.bytes.clear();
+	ScratchData->decalIndices.bytes.clear();
 	Draw->Reset_Counts();
 	Refusals.clear();
 	const Render::Viewport viewport{0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
@@ -257,7 +291,7 @@ void W3DLayerTerrainScene::End(unsigned frame)
 	const auto &counts = Draw->Counts();
 	std::fprintf(stderr,
 		"TEST layer-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
-		"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu\n",
+		"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu decal_alpha=%llu decal_additive=%llu decal_multiplicative=%llu\n",
 		frame,
 		static_cast<unsigned long long>(counts.terrainDepthDraws),
 		static_cast<unsigned long long>(counts.terrainBaseDraws),
@@ -270,7 +304,10 @@ void W3DLayerTerrainScene::End(unsigned frame)
 		static_cast<unsigned long long>(counts.blend3Draws),
 		static_cast<unsigned long long>(counts.scorchDraws),
 		static_cast<unsigned long long>(counts.trackDraws),
-		static_cast<unsigned long long>(counts.terrainShadowDraws));
+		static_cast<unsigned long long>(counts.terrainShadowDraws),
+		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Alpha)]),
+		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Additive)]),
+		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Multiplicative)]));
 	for (const auto &[reason, count] : Refusals)
 		std::fprintf(stderr, "TEST layer-terrain-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
 	Refusals.clear();
@@ -933,10 +970,104 @@ bool W3DLayerTerrainScene::Submit_Scorch(DX8VertexBufferClass *vb, DX8IndexBuffe
 	call.texture = textureId;
 	call.isTrack = false;
 	call.cull = Cull_From_Shader(shader);
+	call.sampler = RetailShadowLayer::Terrain_Scorch_Sampler(TheGlobalData && TheGlobalData->m_bilinearTerrainTex,
+		TheGlobalData && TheGlobalData->m_trilinearTerrainTex);
 	std::string error;
 	if (!Draw->Draw_Scorch_Or_Track_Pass(call, &error))
 	{
 		Refuse("terrain-scorch-draw", error);
+		return false;
+	}
+	return true;
+}
+
+void W3DLayerTerrainScene::Record_Decal_Vertices(unsigned firstVertex, std::span<const std::byte> bytes)
+{
+	ScratchData->decalVertices.Write(std::size_t(firstVertex) * sizeof(VertexFormatXYZDUV1), bytes);
+}
+
+void W3DLayerTerrainScene::Record_Decal_Indices(unsigned firstIndex, std::span<const std::uint16_t> indices)
+{
+	ScratchData->decalIndices.Write(std::size_t(firstIndex) * sizeof(std::uint16_t), std::as_bytes(indices));
+}
+
+bool W3DLayerTerrainScene::Submit_Projected_Decal(unsigned firstVertex, unsigned vertexCount,
+	unsigned firstIndex, unsigned indexCount, TextureClass *texture, ShadowType type)
+{
+	if (!SceneActive || indexCount == 0 || ShaderClass::Is_Backface_Culling_Inverted())
+		return false;
+	if (!ActiveCamera.valid)
+	{
+		Refuse("projected-decal-camera");
+		return false;
+	}
+	RetailShadowLayer::DecalBlend blend;
+	if (type & SHADOW_ALPHA_DECAL)
+		blend = RetailShadowLayer::DecalBlend::Alpha;
+	else if (type & SHADOW_ADDITIVE_DECAL)
+		blend = RetailShadowLayer::DecalBlend::Additive;
+	else if (type & SHADOW_DECAL)
+		blend = RetailShadowLayer::DecalBlend::Multiplicative;
+	else
+	{
+		Refuse("projected-decal-blend");
+		return false;
+	}
+	const auto vertices = ScratchData->decalVertices.Read(std::size_t(firstVertex) * sizeof(VertexFormatXYZDUV1),
+		std::size_t(vertexCount) * sizeof(VertexFormatXYZDUV1));
+	const auto indices = ScratchData->decalIndices.Read(std::size_t(firstIndex) * sizeof(std::uint16_t),
+		std::size_t(indexCount) * sizeof(std::uint16_t));
+	if (vertices.empty() || indices.empty())
+	{
+		Refuse("projected-decal-geometry");
+		return false;
+	}
+	const auto textureId = Bind_Texture(texture);
+	if (!textureId)
+	{
+		Refuse("projected-decal-texture");
+		return false;
+	}
+	const auto vb = Layer.Allocate_Transient(Render::BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size()));
+	const auto ib = Layer.Allocate_Transient(Render::BufferUsage::Index, static_cast<std::uint32_t>(indices.size()));
+	if (!vb || !ib)
+	{
+		Refuse("projected-decal-transient");
+		return false;
+	}
+	std::memcpy(vb.cpu, vertices.data(), vertices.size());
+	std::memcpy(ib.cpu, indices.data(), indices.size());
+
+	W3DLayerTerrainDecalCall call;
+	call.fvf = RetailShadowLayer::DecalFvf;
+	call.vertexBuffer = vb.buffer;
+	call.vertexOffset = vb.offset;
+	call.indexBuffer = ib.buffer;
+	call.indexOffset = ib.offset;
+	call.indexCount = indexCount;
+	Fill_Identity(call.world);
+	std::memcpy(call.view, ActiveCamera.view, sizeof(call.view));
+	std::memcpy(call.projection, ActiveCamera.projection, sizeof(call.projection));
+	call.texture = textureId;
+	call.cull = Render::CullMode::Front;
+	const auto &state = DX8Wrapper::Tracked_State();
+	const auto pointFilter = [&](unsigned slot) {
+		return state.Value(Render::Stage_State_Slot(0, slot)).value_or(D3DTEXF_LINEAR) == D3DTEXF_POINT;
+	};
+	const auto &filter = texture->Get_Filter();
+	call.sampler.addressU = filter.Get_U_Addr_Mode() == TextureFilterClass::TEXTURE_ADDRESS_CLAMP
+		? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
+	call.sampler.addressV = filter.Get_V_Addr_Mode() == TextureFilterClass::TEXTURE_ADDRESS_CLAMP
+		? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
+	call.sampler.minFilter = pointFilter(D3DTSS_MINFILTER) ? Render::Filter::Nearest : Render::Filter::Linear;
+	call.sampler.magFilter = pointFilter(D3DTSS_MAGFILTER) ? Render::Filter::Nearest : Render::Filter::Linear;
+	call.sampler.mipFilter = Render::MipFilter::None;
+	if (state.Value(Render::Stage_State_Slot(0, D3DTSS_MINFILTER)) == D3DTEXF_ANISOTROPIC)
+		call.sampler.maxAnisotropy = state.Value(Render::Stage_State_Slot(0, D3DTSS_MAXANISOTROPY)).value_or(1);
+	std::string error;
+	if (!Draw->Draw_Projected_Decal(call, blend, &error))
+	{
+		Refuse("projected-decal-draw", error);
 		return false;
 	}
 	return true;

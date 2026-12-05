@@ -2114,6 +2114,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	// Draw tree shadows.
 	// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Trees use decal shadows even when volumetric shadows are enabled
 	if (m_shadow && legacyShadows) {
+		W3DLayerTerrainScene::ScopedCamera layerCamera(W3DLayerTerrainScene::Active(), camera);
 		for (curTree=0; curTree<m_numTrees; curTree++) {
 			Int type = m_trees[curTree].treeType;
 			// GeneralsX @bugfix fbraz3 01/10/2026 Issue #347: Bounds check type

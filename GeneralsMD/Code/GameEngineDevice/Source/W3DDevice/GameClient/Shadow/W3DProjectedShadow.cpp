@@ -35,6 +35,7 @@
 #include "WWLib/always.h"
 #include "GameClient/View.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/dx8fvf.h"
 #include "WW3D2/light.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/hlod.h"
@@ -50,6 +51,7 @@
 #include "Common/GlobalData.h"
 #include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "WW3D2/statistics.h"
 #include "Common/Debug.h"
@@ -63,9 +65,11 @@
 #include "WWMath/wwmath.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <span>
 
 /** @todo: We're going to have a pool of a couple rendertargets to use
 in rare cases when dynamic shadows need to be generated.  Maybe we can
@@ -103,6 +107,10 @@ struct SHADOW_DECAL_VERTEX	//vertex structure passed to D3D
 		DWORD diffuse;
 		float u,v;
 };
+
+static_assert(sizeof(SHADOW_DECAL_VERTEX) == sizeof(VertexFormatXYZDUV1));
+static_assert(offsetof(SHADOW_DECAL_VERTEX, diffuse) == offsetof(VertexFormatXYZDUV1, diffuse));
+static_assert(offsetof(SHADOW_DECAL_VERTEX, u) == offsetof(VertexFormatXYZDUV1, u1));
 
 #define SHADOW_DECAL_FVF	D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_DIFFUSE
 
@@ -823,6 +831,9 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(nShadowDecalPolysInBatch,nShadowDecalVertsInBatch,ShaderClass::_PresetOpaqueShader);
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
+		if (auto *terrainScene = W3DLayerTerrainScene::Active())
+			terrainScene->Submit_Projected_Decal(nShadowDecalStartBatchVertex, nShadowDecalVertsInBatch,
+				nShadowDecalStartBatchIndex, nShadowDecalPolysInBatch * 3, texture->getTexture(), type);
 	}
 
 //	m_pDev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);	//should reject background pixels
@@ -1176,6 +1187,7 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 				return;
 		}
 
+		const auto *firstVertex = pvVertices;
 		//code to deal with rotated shadows based on sun direction, fix this later.  For now shadow rotates with object rotation.
 		//shadow->m_shadowTexture[0]->getDecalUVAxis(&uVector,&vVector);
 		//uVector *= 20.0f/dx;//shadow->m_decalRadius;	//scale texture to fit object
@@ -1232,6 +1244,10 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 			}
 		}
 
+		auto *terrainScene = W3DLayerTerrainScene::Active();
+		if (terrainScene && firstVertex)
+			terrainScene->Record_Decal_Vertices(nShadowDecalVertsInBuf,
+				std::as_bytes(std::span(firstVertex, static_cast<std::size_t>(numVerts))));
 		shadowDecalVertexBufferD3D->Unlock();
 
 		if (nShadowDecalIndicesInBuf > (SHADOW_DECAL_INDEX_SIZE-numIndex))	//check if room for model verts
@@ -1252,6 +1268,7 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 				return;
 		}
 
+		const auto *firstIndex = pvIndices;
 		if(pvIndices)
 		{
 			//fill each cell's vertex indices
@@ -1282,6 +1299,9 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 			}
 		}
 
+		if (terrainScene && firstIndex)
+			terrainScene->Record_Decal_Indices(nShadowDecalIndicesInBuf,
+				std::span(firstIndex, static_cast<std::size_t>(numIndex)));
 		shadowDecalIndexBufferD3D->Unlock();
 
 		Int numPolys = (endX - startX)*(endY - startY)*2;	//2 triangles per cell
@@ -1542,6 +1562,7 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 	if (!m_shadowList && !m_decalList)
 		return	projectionCount;	//there are no shadows to render.
 
+	W3DLayerTerrainScene::ScopedCamera layerCamera(W3DLayerTerrainScene::Active(), &rinfo.Camera);
 	W3DProjectedShadow *shadow;
 	static AABoxClass aaBox;
 	static SphereClass sphere;
