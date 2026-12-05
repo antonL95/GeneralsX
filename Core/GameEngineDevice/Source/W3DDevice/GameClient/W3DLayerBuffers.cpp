@@ -1,8 +1,13 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 
+#include <cxxabi.h>
+#include <dlfcn.h>
+#include <execinfo.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 #include <tuple>
@@ -34,6 +39,30 @@ void Mark_Written(std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t
 
 namespace
 {
+std::string Creator()
+{
+	void *frames[12];
+	const int count = backtrace(frames, 12);
+	for (int frame = 1; frame < count; ++frame)
+	{
+		Dl_info info;
+		if (dladdr(frames[frame], &info) == 0 || info.dli_sname == nullptr)
+			continue;
+		int status = 0;
+		char *demangled = abi::__cxa_demangle(info.dli_sname, nullptr, nullptr, &status);
+		std::string name = status == 0 && demangled != nullptr ? demangled : info.dli_sname;
+		std::free(demangled);
+		if (name.find("W3DLayerBuffers") != std::string::npos || name.find("DX8Wrapper") != std::string::npos ||
+			name.find("VertexBufferClass") != std::string::npos || name.find("IndexBufferClass") != std::string::npos)
+			continue;
+		const std::size_t open = name.find('(');
+		if (open != std::string::npos)
+			name.resize(open);
+		return name;
+	}
+	return "-";
+}
+
 bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::vector<std::uint8_t> &copy)
 {
 	BYTE *data = nullptr;
@@ -57,6 +86,7 @@ bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::
 
 W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device)
 {
+	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
 	DX8Wrapper::Set_Buffer_Observer(this);
 }
 
@@ -64,36 +94,27 @@ W3DLayerBuffers::~W3DLayerBuffers()
 {
 	DX8Wrapper::Set_Buffer_Observer(nullptr);
 	for (auto &entry : Twins)
-		Layer.Release_Buffer(entry.second.id);
+		if (entry.second.id)
+			Layer.Release_Buffer(entry.second.id);
 }
 
 void W3DLayerBuffers::Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic)
 {
+	Buffer_Released(buffer);
 	if (dynamic)
 	{
 		++Totals.dynamic;
 		return;
 	}
-	Render::BufferDesc desc;
-	desc.usage = index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex;
-	desc.bytes = bytes;
-	desc.label = index ? "w3d-index" : "w3d-vertex";
-	const Render::BufferId id = bytes == 0 ? Render::BufferId{} : Layer.Create_Buffer(desc);
-	if (!id)
-	{
-		++Totals.failed;
-		return;
-	}
-	Buffer_Released(buffer);
+	++Totals.observed;
 	W3DLayerBufferTwin twin;
-	twin.id = id;
 	twin.index = index;
 	twin.bytes = bytes;
 	twin.createdFrame = Frame;
+	if (TagCreators)
+		twin.creator = Creator();
 	Twins.insert_or_assign(buffer, std::move(twin));
-	++Totals.created;
-	++Totals.live;
-	Totals.liveBytes += bytes;
+	++Totals.waiting;
 }
 
 void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data)
@@ -107,6 +128,23 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 		++Totals.ignoredWrites;
 		return;
 	}
+	if (!twin.id)
+	{
+		Render::BufferDesc desc;
+		desc.usage = twin.index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex;
+		desc.bytes = twin.bytes;
+		desc.label = twin.index ? "w3d-index" : "w3d-vertex";
+		twin.id = Layer.Create_Buffer(desc);
+		if (!twin.id)
+		{
+			++Totals.failed;
+			return;
+		}
+		--Totals.waiting;
+		++Totals.created;
+		++Totals.live;
+		Totals.liveBytes += twin.bytes;
+	}
 	Layer.Update_Buffer(twin.id, offset, data, bytes);
 	Mark_Written(twin.written, offset, bytes);
 	++Totals.writes;
@@ -118,10 +156,15 @@ void W3DLayerBuffers::Buffer_Released(const void *buffer)
 	const auto found = Twins.find(buffer);
 	if (found == Twins.end())
 		return;
-	Layer.Release_Buffer(found->second.id);
-	Totals.liveBytes -= found->second.bytes;
-	--Totals.live;
-	++Totals.released;
+	if (found->second.id)
+	{
+		Layer.Release_Buffer(found->second.id);
+		Totals.liveBytes -= found->second.bytes;
+		--Totals.live;
+		++Totals.released;
+	}
+	else
+		--Totals.waiting;
 	Twins.erase(found);
 }
 
@@ -134,9 +177,10 @@ const W3DLayerBufferTwin *W3DLayerBuffers::Find(const void *buffer) const
 void W3DLayerBuffers::Print_Counts(unsigned frame) const
 {
 	std::fprintf(stderr,
-		"TEST layer-buffers frame=%u created=%llu released=%llu live=%llu live_bytes=%llu dynamic=%llu failed=%llu writes=%llu "
-		"written_bytes=%llu ignored_writes=%llu\n",
-		frame, static_cast<unsigned long long>(Totals.created), static_cast<unsigned long long>(Totals.released),
+		"TEST layer-buffers frame=%u observed=%llu waiting=%llu created=%llu released=%llu live=%llu live_bytes=%llu dynamic=%llu "
+		"failed=%llu writes=%llu written_bytes=%llu ignored_writes=%llu\n",
+		frame, static_cast<unsigned long long>(Totals.observed), static_cast<unsigned long long>(Totals.waiting),
+		static_cast<unsigned long long>(Totals.created), static_cast<unsigned long long>(Totals.released),
 		static_cast<unsigned long long>(Totals.live), static_cast<unsigned long long>(Totals.liveBytes),
 		static_cast<unsigned long long>(Totals.dynamic), static_cast<unsigned long long>(Totals.failed),
 		static_cast<unsigned long long>(Totals.writes), static_cast<unsigned long long>(Totals.writtenBytes),
@@ -153,15 +197,15 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 		order.emplace_back(entry.second.id.value, entry.first);
 	std::sort(order.begin(), order.end());
 	std::vector<std::uint8_t> expected;
-	std::map<std::tuple<bool, std::uint32_t, unsigned>, std::uint32_t> unwrittenGroups;
+	std::map<std::tuple<std::string, bool, std::uint32_t>, std::uint32_t> waitingGroups;
 	for (const auto &entry : order)
 	{
 		const W3DLayerBufferTwin &twin = Twins.at(entry.second);
 		++audit.buffers;
-		if (twin.written.empty())
+		if (!twin.id)
 		{
-			++audit.unwritten;
-			++unwrittenGroups[std::make_tuple(twin.index, twin.bytes, twin.createdFrame)];
+			++audit.noTwin;
+			++waitingGroups[std::make_tuple(twin.creator.empty() ? std::string("-") : twin.creator, twin.index, twin.bytes)];
 			continue;
 		}
 		if (!Lock_For_Reading(entry.second, twin.index, twin.bytes, expected))
@@ -208,15 +252,16 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 		else
 			++audit.mismatched;
 	}
-	for (const auto &group : unwrittenGroups)
-		std::fprintf(stderr, "TEST buffer-audit-unwritten frame=%u kind=%s bytes=%u created_frame=%u count=%u\n", frame,
-			std::get<0>(group.first) ? "index" : "vertex", std::get<1>(group.first), std::get<2>(group.first), group.second);
+	for (const auto &group : waitingGroups)
+		std::fprintf(stderr, "TEST buffer-audit-no-twin frame=%u creator=%s kind=%s bytes=%u count=%u\n", frame,
+			std::get<0>(group.first).c_str(), std::get<1>(group.first) ? "index" : "vertex", std::get<2>(group.first),
+			group.second);
 	std::fprintf(stderr,
-		"TEST buffer-audit frame=%u buffers=%llu checked=%llu matched=%llu mismatched=%llu unwritten=%llu ranges=%llu bytes=%llu "
+		"TEST buffer-audit frame=%u buffers=%llu checked=%llu matched=%llu mismatched=%llu no_twin=%llu ranges=%llu bytes=%llu "
 		"lock_failed=%llu readback_failed=%llu\n",
 		frame, static_cast<unsigned long long>(audit.buffers), static_cast<unsigned long long>(audit.checked),
 		static_cast<unsigned long long>(audit.matched), static_cast<unsigned long long>(audit.mismatched),
-		static_cast<unsigned long long>(audit.unwritten), static_cast<unsigned long long>(audit.ranges),
+		static_cast<unsigned long long>(audit.noTwin), static_cast<unsigned long long>(audit.ranges),
 		static_cast<unsigned long long>(audit.bytes), static_cast<unsigned long long>(audit.lockFailed),
 		static_cast<unsigned long long>(audit.readbackFailed));
 	return audit;

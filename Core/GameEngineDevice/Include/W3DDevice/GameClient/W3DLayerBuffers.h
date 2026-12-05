@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <map>
+#include <string>
 #include <unordered_map>
 
 struct W3DLayerBufferTwin
@@ -13,14 +14,17 @@ struct W3DLayerBufferTwin
 	bool index = false;
 	std::uint32_t bytes = 0;
 	unsigned createdFrame = 0;
+	std::string creator;
 	std::map<std::uint32_t, std::uint32_t> written;
 };
 
 struct W3DLayerBufferTotals
 {
+	std::uint64_t observed = 0;
 	std::uint64_t created = 0;
 	std::uint64_t released = 0;
 	std::uint64_t live = 0;
+	std::uint64_t waiting = 0;
 	std::uint64_t liveBytes = 0;
 	std::uint64_t dynamic = 0;
 	std::uint64_t failed = 0;
@@ -35,7 +39,7 @@ struct W3DLayerBufferAudit
 	std::uint64_t checked = 0;
 	std::uint64_t matched = 0;
 	std::uint64_t mismatched = 0;
-	std::uint64_t unwritten = 0;
+	std::uint64_t noTwin = 0;
 	std::uint64_t ranges = 0;
 	std::uint64_t bytes = 0;
 	std::uint64_t lockFailed = 0;
@@ -68,5 +72,6 @@ private:
 	Render::Device &Layer;
 	std::unordered_map<const void *, W3DLayerBufferTwin> Twins;
 	W3DLayerBufferTotals Totals;
+	bool TagCreators = false;
 	unsigned Frame = 0;
 };
