@@ -2318,12 +2318,6 @@ void W3DDisplay::prepareDraw()
 		TheW3DPostProcess->prepareRetailLookup();
 }
 
-void W3DDisplay::prewarmResolvedMapModel(unsigned drawableId, RenderObjClass &object)
-{
-	if (m_layerFrame && TheGameLogic)
-		m_layerFrame->Buffers().Prewarm_Resolved_Map_Model(drawableId, object, TheGameLogic->getFrame());
-}
-
 //=============================================================================
 void W3DDisplay::processWindowResize()
 {

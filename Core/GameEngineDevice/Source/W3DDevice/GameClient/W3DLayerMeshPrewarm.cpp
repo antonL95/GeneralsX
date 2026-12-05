@@ -1,7 +1,10 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 
 #include "GameClient/Drawable.h"
-#include "GameClient/GameClient.h"
+#include "GameClient/DrawableInfo.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/CastleBehavior.h"
+#include "GameLogic/Object.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
@@ -10,6 +13,7 @@
 #include "WW3D2/w3dfxmaterial.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <limits>
 #include <unordered_set>
 
@@ -38,7 +42,10 @@ static void Collect_Mesh_Models(RenderObjClass &object, std::unordered_set<MeshM
 void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 {
 	if (MapMeshBindings)
+	{
+		Prewarm_Unpacked_Map_Castles(scene, frame);
 		return;
+	}
 	MapMeshBindings = true;
 	FirstMapFrame = true;
 	Frame = frame;
@@ -46,10 +53,10 @@ void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 	Layer.Flush_Uploads();
 	if (!SkipMeshPrewarm)
 	{
-		if (TheGameClient)
-			for (auto *drawable = TheGameClient->firstDrawable(); drawable; drawable = drawable->getNextDrawable())
-				if (drawable->getObject())
-					MapDrawableIds.insert(drawable->getID());
+		if (TheGameLogic)
+			for (const auto *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+				if (const auto *castle = CastleBehavior::find(object); castle && castle->hasPendingInitialUnpack())
+					PendingMapCastles.push_back(object->getID());
 		std::unordered_set<MeshModelClass *> seen;
 		std::vector<MeshModelClass *> models;
 		SceneIterator *objects = scene.Create_Iterator();
@@ -67,13 +74,39 @@ void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 	MeshPrewarmCounts = {};
 }
 
-void W3DLayerBuffers::Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjClass &object, unsigned frame)
+void W3DLayerBuffers::Prewarm_Unpacked_Map_Castles(SceneClass &scene, unsigned frame)
 {
-	if (!MapMeshBindings || InFrame || MapDrawableIds.find(drawableId) == MapDrawableIds.end())
+	if (PendingMapCastles.empty() || InFrame || !TheGameLogic)
+		return;
+	std::unordered_set<DrawableID> members;
+	std::erase_if(PendingMapCastles, [&](ObjectID id) {
+		const auto *object = TheGameLogic->findObjectByID(id);
+		const auto *castle = object && !object->isDestroyed() ? CastleBehavior::find(object) : nullptr;
+		if (!castle)
+			return true;
+		if (!castle->isUnpacked())
+			return !castle->hasPendingInitialUnpack();
+		for (const auto memberId : castle->getMemberIDs())
+			if (const auto *member = TheGameLogic->findObjectByID(memberId))
+				if (const auto *drawable = member->getDrawable())
+					members.insert(drawable->getID());
+		return true;
+	});
+	if (members.empty())
 		return;
 	std::unordered_set<MeshModelClass *> seen;
 	std::vector<MeshModelClass *> models;
-	Collect_Mesh_Models(object, seen, models);
+	SceneIterator *objects = scene.Create_Iterator();
+	for (objects->First(); !objects->Is_Done(); objects->Next())
+	{
+		auto *object = objects->Current_Item();
+		const auto *info = static_cast<const DrawableInfo *>(object->Get_User_Data());
+		if (info && info->m_drawable && members.find(info->m_drawable->getID()) != members.end())
+			Collect_Mesh_Models(*object, seen, models);
+	}
+	scene.Destroy_Iterator(objects);
+	Frame = frame;
+	Layer.Flush_Uploads();
 	for (auto *model : models)
 	{
 		Mesh_Registered(*model);
@@ -82,7 +115,7 @@ void W3DLayerBuffers::Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjC
 	if (MeshPrewarmCounts.models)
 	{
 		MeshPrewarmCounts.uploadsSubmitted = Layer.Flush_Uploads();
-		Print_Mesh_Prewarm("map-state-resolved", frame);
+		Print_Mesh_Prewarm("map-castle-unpack", frame);
 		MeshPrewarmCounts = {};
 	}
 }
@@ -90,7 +123,7 @@ void W3DLayerBuffers::Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjC
 void W3DLayerBuffers::Reset_Map_Meshes()
 {
 	MapMeshBindings = false;
-	MapDrawableIds.clear();
+	PendingMapCastles.clear();
 	FirstMapFrame = false;
 	MeshPrewarmCounts = {};
 	Mesh_Registrations_Invalidated();

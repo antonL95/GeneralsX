@@ -87,6 +87,8 @@ public:
 	Bool shouldDoOnBuildComplete() const override { return !m_buildComplete; }
 	UpdateSleepTime update() override;
 	Bool isUnpacked() const { return m_unpacked; }
+	Bool hasPendingInitialUnpack() const { return m_pendingUnpack && !m_orderedUnpack; }
+	const std::vector<ObjectID>& getMemberIDs() const { return m_members; }
 	static CastleBehavior* find(const Object* object);
 	Object* getKeep() const;
 	ObjectID getCastleObjectID() const;

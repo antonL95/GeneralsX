@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Common/GameType.h"
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderHeldArrays.h"
@@ -11,11 +12,9 @@
 #include <set>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 class SceneClass;
-class RenderObjClass;
 class W3DLayerTextures;
 
 struct W3DLayerBufferTwin
@@ -162,7 +161,6 @@ public:
 	void Mesh_Unregistered(const MeshModelClass &model) override;
 	void Mesh_Registrations_Invalidated() override;
 	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
-	void Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjClass &object, unsigned frame);
 	void Reset_Map_Meshes();
 	const W3DLayerMeshTwin *Find_Mesh(const MeshModelClass &model) const;
 	const W3DLayerDynamicWrite *Find_Dynamic_Vertex_Write(const void *buffer, unsigned first) const;
@@ -188,7 +186,7 @@ private:
 	Render::Device &Layer;
 	W3DLayerTextures &Textures;
 	std::unordered_map<const MeshModelClass *, W3DLayerMeshTwin> MeshTwins;
-	std::unordered_set<unsigned> MapDrawableIds;
+	std::vector<ObjectID> PendingMapCastles;
 	std::map<std::pair<const void *, unsigned>, W3DLayerDynamicWrite> DynamicVertexWrites;
 	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
 	bool MapMeshBindings = false;
@@ -196,6 +194,7 @@ private:
 	bool SkipMeshPrewarm = false;
 	bool AuditMeshPrewarm = false;
 	void Prepare_Mesh(MeshModelClass &model);
+	void Prewarm_Unpacked_Map_Castles(SceneClass &scene, unsigned frame);
 	void Print_Mesh_Prewarm(const char *phase, unsigned frame) const;
 	std::unordered_map<const void *, W3DLayerBufferTwin> Twins;
 	W3DLayerBufferTotals Totals;
