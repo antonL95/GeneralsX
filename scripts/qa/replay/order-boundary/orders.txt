@@ -1,0 +1,4 @@
+3404 select Player_1 MenFortressCitadel 0
+3443 queuebutton Player_1 MenFortressCitadel 0 Command_ConstructMenPorter
+3452 queuebutton Player_1 MenFortressCitadel 0 Command_ConstructMenPorter
+3499 rally Player_1 MenFortressCitadel 0 78.6104,291.0848
