@@ -759,7 +759,8 @@ public:
 	static const char* Get_DX8_Debug_Monitor_Token_Name(unsigned value);
 	static const char* Get_DX8_Blend_Op_Name(unsigned value);
 
-	static void Invalidate_Cached_Render_States();
+	enum class SnapshotInvalidation { Discard, Preserve };
+	static void Invalidate_Cached_Render_States(SnapshotInvalidation snapshot = SnapshotInvalidation::Discard);
 	static void Set_Transform_Dirty();
 
 	static void Set_Draw_Polygon_Low_Bound_Limit(unsigned n) { DrawPolygonLowBoundLimit=n; }
@@ -872,13 +873,15 @@ protected:
 	static DX8BufferObserver *BufferObserver;
 	static std::thread::id ObserverThread;
 	static std::atomic<unsigned long long> OffThreadObserverCalls;
-	static Render::StateBlock			StateCache;
-	static unsigned						(&RenderStates)[256];
-	static unsigned						(&TextureStageStates)[MAX_TEXTURE_STAGES][32];
+	static constexpr unsigned UnknownCachedState = 0x12345678u;
+	static unsigned RenderStates[Render::SnapshotRenderStates];
+	static unsigned TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
+	static Render::StateBlock			TrackedSnapshotState;
 	static Render::StateSnapshots		StateSnapshotTable;
 	static std::uint32_t				CurrentStateSnapshot;
 	static bool							StateSnapshotSkipRender;
 	static bool							StateSnapshotCheck;
+	static void Track_State_Snapshot(std::size_t slot, unsigned value, bool skipHash);
 	static void Check_State_Snapshot(std::uint32_t id);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
 
@@ -1114,10 +1117,11 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 	}
 #endif
 
-	if (!StateSnapshotSkipRender)
-		StateSnapshotTable.Changed(Render::Render_State_Slot(state), RenderStates[state], value);
 	RenderStates[state]=value;
-	DX8CALL(SetRenderState( state, value ));
+	HRESULT result;
+	DX8CALL_HRES(SetRenderState(state, value), result)
+	if (SUCCEEDED(result))
+		Track_State_Snapshot(Render::Render_State_Slot(state), value, StateSnapshotSkipRender);
 	DX8_RECORD_RENDER_STATE_CHANGE();
 }
 
@@ -1147,9 +1151,11 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 	}
 #endif
 
-	StateSnapshotTable.Changed(Render::Stage_State_Slot(stage, (unsigned int)state), TextureStageStates[stage][(unsigned int)state], value);
 	TextureStageStates[stage][(unsigned int)state]=value;
-	DX8CALL(SetTextureStageState( stage, state, value ));
+	HRESULT result;
+	DX8CALL_HRES(SetTextureStageState(stage, state, value), result)
+	if (SUCCEEDED(result))
+		Track_State_Snapshot(Render::Stage_State_Slot(stage, state), value, false);
 	DX8_RECORD_TEXTURE_STAGE_STATE_CHANGE();
 }
 

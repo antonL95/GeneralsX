@@ -713,7 +713,7 @@ bool W3DPostProcess::endSceneAndApply()
 	pDev->SetTexture(3, nullptr);
 	pDev->SetPixelShader(0);
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	DX8Wrapper::Invalidate_Cached_Render_States(DX8Wrapper::SnapshotInvalidation::Preserve);
 	return true;
 }
 

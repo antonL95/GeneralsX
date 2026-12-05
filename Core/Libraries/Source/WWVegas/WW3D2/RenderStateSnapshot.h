@@ -1,7 +1,10 @@
 #pragma once
 
+#include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -11,13 +14,18 @@ constexpr std::size_t SnapshotRenderStates = 256;
 constexpr std::size_t SnapshotStages = 8;
 constexpr std::size_t SnapshotStageStates = 32;
 constexpr std::size_t SnapshotSlots = SnapshotRenderStates + SnapshotStages * SnapshotStageStates;
-constexpr std::uint32_t SnapshotUnknownValue = 0x12345678u;
 constexpr std::uint32_t NoSnapshot = 0xffffffffu;
 
-struct StateBlock
+class StateBlock
 {
-	std::uint32_t render[SnapshotRenderStates] = {};
-	std::uint32_t stage[SnapshotStages][SnapshotStageStates] = {};
+public:
+	std::optional<std::uint32_t> Value(std::size_t slot) const;
+	void Set(std::size_t slot, std::optional<std::uint32_t> value);
+	bool operator==(const StateBlock &other) const = default;
+
+private:
+	std::array<std::uint32_t, SnapshotSlots> values{};
+	std::bitset<SnapshotSlots> known;
 };
 
 constexpr std::size_t Render_State_Slot(std::size_t state)
@@ -30,10 +38,7 @@ constexpr std::size_t Stage_State_Slot(std::size_t stage, std::size_t state)
 	return SnapshotRenderStates + stage * SnapshotStageStates + state;
 }
 
-std::uint32_t Slot_Value(const StateBlock &block, std::size_t slot);
-std::uint64_t Slot_Term(std::size_t slot, std::uint32_t value);
 std::uint64_t Block_Hash(const StateBlock &block);
-bool Same_Block(const StateBlock &a, const StateBlock &b);
 
 struct SnapshotFrameStats
 {
@@ -46,7 +51,7 @@ class StateSnapshots
 {
 public:
 	void Reset(const StateBlock &live);
-	void Changed(std::size_t slot, std::uint32_t oldValue, std::uint32_t newValue);
+	void Changed(std::size_t slot, std::optional<std::uint32_t> oldValue, std::optional<std::uint32_t> newValue);
 	std::uint32_t Capture(const StateBlock &live);
 	void Begin_Frame();
 

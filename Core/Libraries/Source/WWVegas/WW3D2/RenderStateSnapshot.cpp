@@ -1,20 +1,24 @@
 #include "RenderStateSnapshot.h"
 
-#include <cstring>
-
 namespace Render
 {
-std::uint32_t Slot_Value(const StateBlock &block, std::size_t slot)
+std::optional<std::uint32_t> StateBlock::Value(std::size_t slot) const
 {
-	if (slot < SnapshotRenderStates)
-		return block.render[slot];
-	const std::size_t index = slot - SnapshotRenderStates;
-	return block.stage[index / SnapshotStageStates][index % SnapshotStageStates];
+	if (known[slot])
+		return values[slot];
+	return std::nullopt;
 }
 
-std::uint64_t Slot_Term(std::size_t slot, std::uint32_t value)
+void StateBlock::Set(std::size_t slot, std::optional<std::uint32_t> value)
 {
-	std::uint64_t z = (static_cast<std::uint64_t>(slot) << 32) | value;
+	values[slot] = value.value_or(0);
+	known[slot] = value.has_value();
+}
+
+static std::uint64_t Slot_Term(std::size_t slot, std::optional<std::uint32_t> value)
+{
+	const std::uint64_t slotAndValidity = static_cast<std::uint64_t>(slot) * 2 + value.has_value();
+	std::uint64_t z = (slotAndValidity << 32) | value.value_or(0);
 	z += 0x9e3779b97f4a7c15ull;
 	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
 	z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
@@ -25,13 +29,8 @@ std::uint64_t Block_Hash(const StateBlock &block)
 {
 	std::uint64_t result = 0;
 	for (std::size_t slot = 0; slot < SnapshotSlots; ++slot)
-		result ^= Slot_Term(slot, Slot_Value(block, slot));
+		result ^= Slot_Term(slot, block.Value(slot));
 	return result;
-}
-
-bool Same_Block(const StateBlock &a, const StateBlock &b)
-{
-	return std::memcmp(&a, &b, sizeof(StateBlock)) == 0;
 }
 
 void StateSnapshots::Reset(const StateBlock &live)
@@ -40,7 +39,7 @@ void StateSnapshots::Reset(const StateBlock &live)
 	dirty = true;
 }
 
-void StateSnapshots::Changed(std::size_t slot, std::uint32_t oldValue, std::uint32_t newValue)
+void StateSnapshots::Changed(std::size_t slot, std::optional<std::uint32_t> oldValue, std::optional<std::uint32_t> newValue)
 {
 	hash ^= Slot_Term(slot, oldValue) ^ Slot_Term(slot, newValue);
 	dirty = true;
@@ -56,7 +55,7 @@ std::uint32_t StateSnapshots::Capture(const StateBlock &live)
 	const auto range = byHash.equal_range(hash);
 	for (auto it = range.first; it != range.second; ++it)
 	{
-		if (Same_Block(blocks[it->second], live))
+		if (blocks[it->second] == live)
 		{
 			last = it->second;
 			return last;

@@ -483,9 +483,12 @@ Vector3							DX8Wrapper::Ambient_Color;
 bool								DX8Wrapper::world_identity;
 static_assert(sizeof(unsigned) == sizeof(std::uint32_t));
 static_assert(MAX_TEXTURE_STAGES == Render::SnapshotStages);
-Render::StateBlock				DX8Wrapper::StateCache;
-unsigned							(&DX8Wrapper::RenderStates)[256] = reinterpret_cast<unsigned (&)[256]>(DX8Wrapper::StateCache.render);
-unsigned							(&DX8Wrapper::TextureStageStates)[MAX_TEXTURE_STAGES][32] = reinterpret_cast<unsigned (&)[MAX_TEXTURE_STAGES][32]>(DX8Wrapper::StateCache.stage);
+static_assert(Render::SnapshotRenderStates == 256);
+static_assert(Render::SnapshotStageStates == 32);
+static_assert(Render::SnapshotStages == MAX_TEXTURE_STAGES);
+unsigned DX8Wrapper::RenderStates[Render::SnapshotRenderStates];
+unsigned DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
+Render::StateBlock DX8Wrapper::TrackedSnapshotState;
 Render::StateSnapshots			DX8Wrapper::StateSnapshotTable;
 std::uint32_t						DX8Wrapper::CurrentStateSnapshot = Render::NoSnapshot;
 bool								DX8Wrapper::StateSnapshotSkipRender = getenv("GENERALSX_TEST_STATE_SNAPSHOT_SKIP") != nullptr;
@@ -712,7 +715,7 @@ void DX8Wrapper::State_Snapshot_Frame(unsigned frame)
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
 {
 	const Render::StateBlock &snapshot = StateSnapshotTable.Block(id);
-	if (!Render::Same_Block(snapshot, StateCache))
+	if (snapshot != TrackedSnapshotState)
 		++StateSnapshotCheckCounts.stale;
 	IDirect3DDevice8 *device = _Get_D3D_Device8();
 	if (!device)
@@ -722,9 +725,9 @@ void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
 	bool mismatch = false;
 	for (std::size_t slot = 0; slot < Render::SnapshotSlots; ++slot)
 	{
-		const std::uint32_t captured = Render::Slot_Value(snapshot, slot);
-		const bool sentinel = captured == Render::SnapshotUnknownValue;
-		const std::optional<DWORD> expected = sentinel ? StateSnapshotDeviceDefaults[slot] : std::optional<DWORD>(captured);
+		const std::optional<std::uint32_t> captured = snapshot.Value(slot);
+		const bool sentinel = !captured;
+		const std::optional<DWORD> expected = sentinel ? StateSnapshotDeviceDefaults[slot] : std::optional<DWORD>(*captured);
 		unknown += sentinel;
 		if (!expected)
 			continue;
@@ -741,7 +744,7 @@ void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
 		StateSnapshotSlotReported[sentinel][slot] = true;
 		fprintf(stderr, "TEST state-snapshot-mismatch frame=%u kind=%s stage=%u state=%u source=%s snapshot=0x%08x expected=0x%08lx device=0x%08lx label=%s\n",
 			StateSnapshotFrameNumber, deviceSlot.renderState ? "render" : "stage", deviceSlot.stage, deviceSlot.state,
-			sentinel ? "device-default" : "cache", static_cast<unsigned>(captured), static_cast<unsigned long>(*expected),
+			sentinel ? "device-default" : "tracked", static_cast<unsigned>(captured.value_or(UnknownCachedState)), static_cast<unsigned long>(*expected),
 			static_cast<unsigned long>(*value), StateSnapshotLabel);
 	}
 	if (mismatch)
@@ -750,6 +753,16 @@ void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
 		StateSnapshotCheckCounts.unknown = unknown;
 	if (sentinelsChecked > StateSnapshotCheckCounts.sentinelsChecked)
 		StateSnapshotCheckCounts.sentinelsChecked = sentinelsChecked;
+}
+
+void DX8Wrapper::Track_State_Snapshot(std::size_t slot, unsigned value, bool skipHash)
+{
+	const std::optional<std::uint32_t> previous = TrackedSnapshotState.Value(slot);
+	if (previous == value)
+		return;
+	if (!skipHash)
+		StateSnapshotTable.Changed(slot, previous, value);
+	TrackedSnapshotState.Set(slot, value);
 }
 
 void DX8Wrapper::Draw_List_Label(const char *label)
@@ -1130,19 +1143,19 @@ void DX8Wrapper::Set_Default_Global_Render_States()
 	// Set dither mode here?
 }
 
-void DX8Wrapper::Invalidate_Cached_Render_States()
+void DX8Wrapper::Invalidate_Cached_Render_States(SnapshotInvalidation snapshot)
 {
 	render_state_changed=0;
 
 	int a;
 	for (a=0;a<sizeof(RenderStates)/sizeof(unsigned);++a) {
-		RenderStates[a]=0x12345678;
+		RenderStates[a]=UnknownCachedState;
 	}
 	for (a=0;a<MAX_TEXTURE_STAGES;++a)
 	{
 		for (int b=0; b<32;b++)
 		{
-			TextureStageStates[a][b]=0x12345678;
+			TextureStageStates[a][b]=UnknownCachedState;
 		}
 		//Need to explicitly set texture to null, otherwise app will not be able to
 		//set it to null because of redundant state checker. MW
@@ -1153,7 +1166,11 @@ void DX8Wrapper::Invalidate_Cached_Render_States()
 		}
 		Textures[a]=nullptr;
 	}
-	StateSnapshotTable.Reset(StateCache);
+	if (snapshot == SnapshotInvalidation::Discard)
+	{
+		TrackedSnapshotState = {};
+		StateSnapshotTable.Reset(TrackedSnapshotState);
+	}
 
 	ShaderClass::Invalidate();
 
@@ -2820,7 +2837,7 @@ void DX8Wrapper::Draw(
 	Apply_Render_State_Changes();
 	if (StateSnapshotTable.Distinct() >= StateSnapshotTableLimit)
 		StateSnapshotTable.Begin_Frame();
-	CurrentStateSnapshot = StateSnapshotTable.Capture(StateCache);
+	CurrentStateSnapshot = StateSnapshotTable.Capture(TrackedSnapshotState);
 	if (StateSnapshotCheck)
 		Check_State_Snapshot(CurrentStateSnapshot);
 	if (BufferObserver != nullptr)
