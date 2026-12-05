@@ -7213,7 +7213,7 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 					continue;
 				while (remaining > 0)
 				{
-					Object* recruit = team->tryToRecruit(filter, &position, radius);
+					Object* recruit = team->tryToRecruit(filter, &position, radius, TRUE);
 					if (!recruit || recruit->getTeam() == team || recruit->isEffectivelyDead())
 						break;
 					if (first)

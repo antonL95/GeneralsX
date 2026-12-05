@@ -402,7 +402,7 @@ public:
 	Bool someInsideSomeOutside(PolygonTrigger *pTrigger, UnsignedInt whichToConsider) const;///< One or more in, one or more out.
 	Bool noneInside(PolygonTrigger *pTrigger, UnsignedInt whichToConsider) const;					///< No members are in the area.
 
-	Object * tryToRecruit(const ThingTemplate *, const Coord3D *teamHome, Real maxDist); ///< Try to recruit the closest unit of this thing type.  Return true if successful.
+	Object * tryToRecruit(const ThingTemplate *, const Coord3D *teamHome, Real maxDist, Bool allowLeavingFactory);
 
 	/**
 		return our relationship with the other team.

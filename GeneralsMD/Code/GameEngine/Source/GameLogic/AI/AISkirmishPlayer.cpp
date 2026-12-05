@@ -2209,7 +2209,7 @@ void AISkirmishPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recr
 			{
 				int count = unitInfo[i].maxUnits;
 				while (count>0) {
-					Object *unit = theTeam->tryToRecruit(thing, &teamProto->getTemplateInfo()->m_homeLocation, recruitRadius);
+					Object *unit = theTeam->tryToRecruit(thing, &teamProto->getTemplateInfo()->m_homeLocation, recruitRadius, FALSE);
 					if (unit)
 					{
 						unitsRecruited++;
@@ -2445,6 +2445,7 @@ Bool AISkirmishPlayer::isRetailTacticRecruit(const Object& object) const
 	const AIUpdateInterface* ai = object.getAI();
 	if (object.getTeam() != m_player->getDefaultTeam() || !object.isMobile() || !ai || !ai->isIdle() ||
 		object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
+		object.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
 		isRetailRecruitReserved(object.getID()))
 		return FALSE;
 	const auto* horde = static_cast<const HordeAIUpdate*>(object.findUpdateModule(NAMEKEY("HordeAIUpdate")));
@@ -3782,7 +3783,8 @@ void AISkirmishPlayer::updateRetail()
 		for (Object* plot : plots)
 			collectOffers(*plot, FoundationAIUpdate::find(*plot));
 		for (Object* builder : builders)
-			collectOffers(*builder, nullptr);
+			if (!builder->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+				collectOffers(*builder, nullptr);
 		std::stable_sort(requests.begin(), requests.end(), [](const BuildRequest& a, const BuildRequest& b) {
 			if (a.priority != b.priority)
 				return a.priority > b.priority;
@@ -4001,7 +4003,8 @@ void AISkirmishPlayer::updateRetail()
 	{
 		const ThingTemplate* type = TheThingFactory->findTemplate(rules->wallNode, FALSE);
 		const auto builder = std::find_if(builders.begin(), builders.end(), [](Object* object) {
-			return object->getAI()->isIdle() && !object->getAI()->getDozerAIInterface()->isAnyTaskPending();
+			return !object->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) &&
+				object->getAI()->isIdle() && !object->getAI()->getDozerAIInterface()->isAnyTaskPending();
 		});
 		if (type && type->isKindOf(KINDOF_WALL_HUB) && builder != builders.end())
 		{
@@ -4237,7 +4240,8 @@ void AISkirmishPlayer::updateRetail()
 			Object* selected = nullptr;
 			for (Object* builder : builders)
 			{
-				if (!builder->getAI()->isIdle() || builder->getAI()->getDozerAIInterface()->isAnyTaskPending())
+				if (builder->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
+					!builder->getAI()->isIdle() || builder->getAI()->getDozerAIInterface()->isAnyTaskPending())
 					continue;
 				const CommandSet* set = retailCommands(*builder);
 				if (!set)
@@ -4345,7 +4349,8 @@ void AISkirmishPlayer::updateRetail()
 				};
 				for (Object* builder : builders)
 				{
-					if (builder->getTeam() != m_player->getDefaultTeam() || !builder->getAI()->isIdle() ||
+					if (builder->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) ||
+						builder->getTeam() != m_player->getDefaultTeam() || !builder->getAI()->isIdle() ||
 						builder->getAI()->getDozerAIInterface()->isAnyTaskPending() || (porter && rank(builder) >= rank(porter)))
 						continue;
 					const ThingTemplate* offer = retailLumberMillOffer(*builder, *planned);
@@ -4542,7 +4547,8 @@ void AISkirmishPlayer::updateRetail()
 		return;
 	const auto eligible = [&](const Object& unit, const Object* objective, UnsignedInt owner, const Coord3D& point) -> Bool {
 		const ObjectID objectiveID = objective ? objective->getID() : INVALID_ID;
-		if (isRetailRecruitReserved(unit.getID(), objectiveID) || m_retailObjectives.contains({unit.getID(), objectiveID, owner}))
+		if (unit.testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY) || isRetailRecruitReserved(unit.getID(), objectiveID) ||
+			m_retailObjectives.contains({unit.getID(), objectiveID, owner}))
 			return FALSE;
 		if (objective)
 			return canRetailTacticAttack(unit, *objective);
@@ -4877,7 +4883,8 @@ void AISkirmishPlayer::updateRetail()
 		}
 		if (structureRequest)
 			for (ObjectID id : assigned.reservedMembers)
-				if (const Object* member = TheGameLogic->findObjectByID(id))
+				if (const Object* member = TheGameLogic->findObjectByID(id);
+					member && !member->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
 					team.push_back(member);
 		if (team.size() < static_cast<size_t>(assigned.requestMinimum))
 		{

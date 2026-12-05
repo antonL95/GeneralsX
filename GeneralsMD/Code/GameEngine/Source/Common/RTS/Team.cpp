@@ -2449,7 +2449,7 @@ static Bool isInBuildVariations(const ThingTemplate* ttWithVariations, const Thi
 
 // ------------------------------------------------------------------------
 /* Try to recruit a unit from other teams of this player. */
-Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHome, Real maxDist)
+Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHome, Real maxDist, Bool allowLeavingFactory)
 {
 	Player *myPlayer = getControllingPlayer();
 	Object *obj=nullptr;
@@ -2463,7 +2463,8 @@ Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHo
 			if (!isInBuildVariations(tTemplate, obj->getTemplate()))
 				continue;
 		}
-		if (obj->getControllingPlayer() != myPlayer)
+		if (obj->getControllingPlayer() != myPlayer ||
+			(!allowLeavingFactory && obj->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY)))
 			continue;
 		Team *team = obj->getTeam();
 		Bool isDefaultTeam = false;

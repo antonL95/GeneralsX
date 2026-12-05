@@ -1,0 +1,19 @@
+44 power-reveal - - 0
+45 create Player_1 GondorFarm 0 2180,3050,0
+45 create Player_2 MordorFighterHorde 0 1830,3100,0
+45 create Player_2 MordorFighterHorde 1 1840,3150,0
+45 create Player_2 MordorFighterHorde 2 1840,3200,0
+45 create Player_2 MordorFighterHorde 3 1790,3150,0
+45 create Player_2 MordorFighterHorde 4 1790,3200,0
+95 create Player_2 FactoryExitNearestDefenseAnchor 0 1900,2760,0
+95 create Player_2 FactoryExitNearestDefenseAnchor 1 1900,2940,0
+95 create Player_2 FactoryExitNearestDefenseFootSoldier 0 2300,2450,0
+95 create Player_2 FactoryExitNearestDefenseFootSoldier 1 2440,2570,0
+95 create Player_2 FactoryExitNearestDefenseFootSoldier 2 2430,2720,0
+95 create Player_2 FactoryExitNearestDefenseFootSoldier 3 2420,2900,0
+100 create Player_1 FactoryExitNearestDefenseArcherHorde 0 2050,2840,180
+101 attack Player_1 FactoryExitNearestDefenseArcherHorde 0 Player_2:FactoryExitNearestDefenseAnchor:0
+125 create Player_2 FactoryExitNearestForwardBuilder 0 1990,3050,0
+125 cash Player_2 - 0 1800
+125 create Player_2 FactoryExitNearestBlocked 0 1990,2920,0
+125 objupgrade Player_2 FactoryExitNearestBlocked 0 Upgrade_FactoryExitNearest
