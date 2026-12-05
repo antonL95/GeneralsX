@@ -24,7 +24,7 @@ class W3DLayerMeshDraw final : public DX8MeshDrawObserver, public RetailFX::Laye
 {
 public:
 	W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
-		const W3DLayerRenderCache &cache, bool liveDefaultMesh);
+		const W3DLayerRenderCache &cache, bool liveDefaultMesh, bool nativeWorld);
 	~W3DLayerMeshDraw();
 	void Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection = false);
 	void End(unsigned frame);
@@ -33,10 +33,11 @@ public:
 	bool Mesh_Draw(const DX8MeshDraw &draw) override;
 	bool Scene_Active() const override { return Active; }
 	bool Effect_Scene_Active() const override { return Active; }
-	bool Native_World_Active() const override { return Active && LiveDefaultMesh && !Reflection; }
-	bool Replaces_Retail_Mesh() const override { return Native_World_Active(); }
+	bool Native_World_Active() const override;
+	bool Replaces_Retail_Mesh() const override { return LiveDefaultMesh && Native_World_Active(); }
 	void Retail_Mesh_Result(unsigned submitted, unsigned fallback) override;
 	void Sorted_Default_Mesh_Result(bool submitted) override;
+	void Live_Fixed_Mesh_Result(bool sorted, bool submitted) override;
 	void Begin_Effect_Batch() override;
 	bool End_Effect_Batch(bool prepared) override;
 	bool Effect_Shadow_Ready(const void *texture) override;
@@ -104,6 +105,7 @@ private:
 	W3DLayerTextures &Textures;
 	const W3DLayerRenderCache &Cache;
 	const bool LiveDefaultMesh;
+	const bool NativeWorld;
 	Render::TargetFormats Targets;
 	std::map<std::pair<std::uint32_t, bool>, Render::VertexLayoutId> EffectLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
@@ -122,6 +124,9 @@ private:
 	unsigned DefaultMeshFallbacks = 0;
 	unsigned DefaultMeshSortedSubmitted = 0;
 	unsigned DefaultMeshSortedFallbacks = 0;
+	unsigned FixedMeshSubmitted = 0;
+	unsigned FixedSortedSubmitted = 0;
+	unsigned FixedMeshFallbacks = 0;
 	unsigned SortedRanges = 0;
 	unsigned SortedTriangles = 0;
 	unsigned SortedFixedSubmitted = 0;

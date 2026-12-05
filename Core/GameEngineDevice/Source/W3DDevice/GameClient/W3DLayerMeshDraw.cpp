@@ -9,6 +9,7 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShaderLibrary.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
+#include "W3DDevice/GameClient/W3DWater.h"
 #include "WW3D2/RenderEffectLayouts.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8indexbuffer.h"
@@ -431,8 +432,8 @@ struct W3DLayerMeshDraw::SortedProgram
 };
 
 W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
-	const W3DLayerRenderCache &cache, bool liveDefaultMesh)
-	: Device(device), Buffers(buffers), Textures(textures), Cache(cache), LiveDefaultMesh(liveDefaultMesh)
+	const W3DLayerRenderCache &cache, bool liveDefaultMesh, bool nativeWorld)
+	: Device(device), Buffers(buffers), Textures(textures), Cache(cache), LiveDefaultMesh(liveDefaultMesh), NativeWorld(nativeWorld)
 {
 	if (const char *frame = std::getenv("GENERALSX_TEST_LAYER_MESH_ROWS"))
 	{
@@ -470,9 +471,15 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 	Active = true;
 }
 
+bool W3DLayerMeshDraw::Native_World_Active() const
+{
+	return Active && NativeWorld && !Reflection && (!TheWaterRenderObj || !TheWaterRenderObj->isRenderingMirror());
+}
+
 void W3DLayerMeshDraw::End(unsigned frame)
 {
 	const bool reportRetail = Replaces_Retail_Mesh();
+	const bool reportFixed = Native_World_Active() && DX8Wrapper::Live_Fixed_Enabled();
 	Active = false;
 	if (Wants_Picture())
 	{
@@ -491,6 +498,9 @@ void W3DLayerMeshDraw::End(unsigned frame)
 		std::fprintf(stderr,
 			"TEST layer-retail-mesh frame=%u immediate=%u sorted=%u immediate_fallback=%u sorted_fallback=%u\n",
 			frame, DefaultMeshSubmitted, DefaultMeshSortedSubmitted, DefaultMeshFallbacks, DefaultMeshSortedFallbacks);
+	if (reportFixed)
+		std::fprintf(stderr, "TEST layer-live-fixed frame=%u mesh=%u sorted=%u fallback=%u\n",
+			frame, FixedMeshSubmitted, FixedSortedSubmitted, FixedMeshFallbacks);
 	if (SortedRanges)
 		std::fprintf(stderr, "TEST %s-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
 			scope, frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
@@ -500,6 +510,7 @@ void W3DLayerMeshDraw::End(unsigned frame)
 	EffectSubmitted = 0;
 	EffectShadowFallbacks = 0;
 	DefaultMeshSubmitted = DefaultMeshFallbacks = DefaultMeshSortedSubmitted = DefaultMeshSortedFallbacks = 0;
+	FixedMeshSubmitted = FixedSortedSubmitted = FixedMeshFallbacks = 0;
 	SortedRanges = SortedTriangles = SortedFixedSubmitted = SortedEffectSubmitted = SortedTrianglesSubmitted = 0;
 	Refusals.clear();
 }
@@ -885,6 +896,14 @@ void W3DLayerMeshDraw::Retail_Mesh_Result(unsigned submitted, unsigned fallback)
 void W3DLayerMeshDraw::Sorted_Default_Mesh_Result(bool submitted)
 {
 	++(submitted ? DefaultMeshSortedSubmitted : DefaultMeshSortedFallbacks);
+}
+
+void W3DLayerMeshDraw::Live_Fixed_Mesh_Result(bool sorted, bool submitted)
+{
+	if (submitted)
+		++(sorted ? FixedSortedSubmitted : FixedMeshSubmitted);
+	else
+		++FixedMeshFallbacks;
 }
 
 void W3DLayerMeshDraw::Begin_Effect_Batch()
@@ -1282,7 +1301,7 @@ bool W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry,
 	if (draw.requireSubmission)
 	{
 		if (!Device.Try_Draw_Indexed(arguments))
-			return Refuse("default-mesh-sorted-submit");
+			return Refuse(draw.effect ? "default-mesh-sorted-submit" : "fixed-mesh-submit");
 	}
 	else
 		Device.Draw_Indexed(arguments);
