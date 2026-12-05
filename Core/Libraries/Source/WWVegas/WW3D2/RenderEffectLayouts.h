@@ -17,10 +17,11 @@ enum class EffectVertexFormat : std::uint8_t
 	ShadowTerrain,
 	Model,
 	DefaultMesh,
-	Vegetation
+	Vegetation,
+	GpuParticle
 };
 
-constexpr std::uint32_t EffectVertexFormatCount = 8;
+constexpr std::uint32_t EffectVertexFormatCount = 9;
 constexpr std::uint32_t MaxEffectElements = 5;
 
 struct EffectFormatTable
@@ -73,6 +74,8 @@ constexpr EffectFormatTable Effect_Format(EffectVertexFormat format)
 		return {{position, normal, Effect_Element(24, AttributeFormat::Float2, VertexUsage::TexCoord, 0),
 			Effect_Element(32, AttributeFormat::Float2, VertexUsage::TexCoord, 1),
 			Effect_Element(40, AttributeFormat::ColorBGRA8, VertexUsage::Color, 0)}, 5, 44};
+	case EffectVertexFormat::GpuParticle:
+		return {};
 	}
 	return {};
 }

@@ -13,7 +13,7 @@ using namespace Render;
 
 constexpr EffectVertexFormat AllFormats[] = {EffectVertexFormat::Water, EffectVertexFormat::PcaWater,
 	EffectVertexFormat::RiverWater, EffectVertexFormat::Terrain, EffectVertexFormat::ShadowTerrain, EffectVertexFormat::Model,
-	EffectVertexFormat::DefaultMesh, EffectVertexFormat::Vegetation};
+	EffectVertexFormat::DefaultMesh, EffectVertexFormat::Vegetation, EffectVertexFormat::GpuParticle};
 
 std::vector<ShaderInput> Reading_Every_Element(const VertexElements &elements)
 {
@@ -58,6 +58,18 @@ TEST(RenderEffectLayouts, FormatsMatchTheEffectDeclarations)
 	EXPECT_EQ(model.elements[3].usage, VertexUsage::Binormal);
 	const VertexElements mesh = Effect_Elements(EffectVertexFormat::DefaultMesh);
 	EXPECT_EQ(mesh.elements[4].usage, VertexUsage::Color);
+	const VertexElements gpu = Effect_Elements(EffectVertexFormat::GpuParticle);
+	ASSERT_TRUE(gpu.valid);
+	EXPECT_EQ(gpu.stride, 40u);
+	ASSERT_EQ(gpu.elements.size(), 3u);
+	EXPECT_EQ(gpu.elements[0].format, AttributeFormat::Float4);
+	EXPECT_EQ(gpu.elements[0].usage, VertexUsage::Position);
+	EXPECT_EQ(gpu.elements[1].offset, 16u);
+	EXPECT_EQ(gpu.elements[1].format, AttributeFormat::Float4);
+	EXPECT_EQ(gpu.elements[1].usage, VertexUsage::TexCoord);
+	EXPECT_EQ(gpu.elements[2].offset, 32u);
+	EXPECT_EQ(gpu.elements[2].format, AttributeFormat::Float2);
+	EXPECT_EQ(gpu.elements[2].usageIndex, 1u);
 	EXPECT_EQ(mesh.elements[4].offset, 64u);
 	EXPECT_EQ(Effect_Elements(EffectVertexFormat::Vegetation).stride, 44u);
 }
