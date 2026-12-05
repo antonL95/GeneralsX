@@ -1705,6 +1705,22 @@ void InGameUI::evaluateSoloNexus( Drawable *newlyAddedDrawable )
 }
 
 
+namespace
+{
+void tracePlacement(const Drawable* ghost, const ICoord2D& screen, const Coord3D& world, Bool checked, LegalBuildCode lbc)
+{
+	static const Bool enabled = std::getenv("GENERALSX_TEST_PLACEMENTTRACE") != nullptr;
+	if (!enabled || !TheGameLogic || !TheGameClient || !TheTacticalView || !ghost)
+		return;
+	const Coord3D* drawn = ghost->getPosition();
+	ICoord2D back = { 0, 0 };
+	TheTacticalView->worldToScreen(&world, &back);
+	std::fprintf(stderr, "TEST placement frame=%u client=%u screen=%d,%d world=%.1f,%.1f,%.1f ghost=%.1f,%.1f back=%d,%d checked=%d lbc=%d\n",
+		TheGameLogic->getFrame(), TheGameClient->getFrame(), screen.x, screen.y, world.x, world.y, world.z,
+		drawn->x, drawn->y, back.x, back.y, checked ? 1 : 0, static_cast<int>(lbc));
+}
+}
+
 void InGameUI::handleBuildPlacements()
 {
 	if (m_pendingWallOptions)
@@ -1830,7 +1846,10 @@ void InGameUI::handleBuildPlacements()
 				} else {
 					TheTerrainVisual->removeFactionBibDrawable(m_placeIcon[0]);
 				}
+				tracePlacement(m_placeIcon[0], loc, world, TRUE, lbc);
 			}
+			else
+				tracePlacement(m_placeIcon[0], loc, world, FALSE, LBC_OK);
 		}
 
 		//
