@@ -2,9 +2,9 @@
 164 destroy * CaptureFlag 0
 165 create Player_1 GondorFarm 0 2180,3050,0
 165 create Player_2 SkirmishRoamingPriorityFarm 0 2740,3070,0
-165 create Player_2 SkirmishRoamingPriorityHorde 0 1830,3100,0
-165 create Player_2 SkirmishRoamingPriorityHorde 1 1840,3150,0
-165 create Player_2 SkirmishRoamingPriorityHorde 2 1840,3200,0
-165 create Player_2 SkirmishRoamingPriorityHorde 3 1790,3150,0
-165 create Player_2 SkirmishRoamingPriorityHorde 4 1790,3200,0
-165 create Player_2 SkirmishRoamingPriorityHorde 5 1750,3180,0
+165 create Player_2 MordorBlackRiderHorde 0 1830,3100,0
+165 create Player_2 MordorBlackRiderHorde 1 1840,3150,0
+165 create Player_2 MordorBlackRiderHorde 2 1840,3200,0
+165 create Player_2 MordorCatapult 0 1790,3150,0
+165 create Player_2 SkirmishRoamingPriorityHorde 0 1790,3200,0
+165 create Player_2 SkirmishRoamingPriorityHorde 1 1750,3180,0
