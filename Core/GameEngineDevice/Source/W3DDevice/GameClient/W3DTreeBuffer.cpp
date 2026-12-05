@@ -1966,8 +1966,8 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
 	};
 	const bool drawn = m_vegetationPass->drawVegetation(device, m_retailVertices[batch], m_retailIndices[batch], setBinding, getTexture);
 	if (drawn)
-		DX8Wrapper::User_Pointer_Drawn("effect-vegetation", m_retailVertices[batch].size() * sizeof(m_retailVertices[batch][0]),
-			m_retailIndices[batch].size() * sizeof(m_retailIndices[batch][0]));
+		DX8Wrapper::User_Pointer_Drawn("effect-vegetation", {User_Pointer_Span(m_retailVertices[batch])},
+			{User_Pointer_Span(m_retailIndices[batch])});
 	if (!m_tracedVegetation && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS")) {
 		m_tracedVegetation = true;
 		std::fprintf(stderr, "[RetailFX] %s Vegetation Default (%d atlas vertices)\n",

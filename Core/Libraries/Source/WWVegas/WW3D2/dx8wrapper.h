@@ -49,6 +49,7 @@
 #include <d3d8.h>
 #include <atomic>
 #include <cstddef>
+#include <initializer_list>
 #include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
@@ -257,6 +258,18 @@ protected:
 	~DX8TextureObserver() = default;
 };
 
+struct UserPointerSpan
+{
+	const void *data = nullptr;
+	std::size_t bytes = 0;
+};
+
+template <class Container>
+UserPointerSpan User_Pointer_Span(const Container &container)
+{
+	return {container.data(), container.size() * sizeof(container[0])};
+}
+
 class DX8BufferObserver
 {
 public:
@@ -264,7 +277,8 @@ public:
 	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
 	virtual void Buffer_Released(const void *buffer) = 0;
 	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) = 0;
-	virtual void User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes) = 0;
+	virtual void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
+		const UserPointerSpan *indices, unsigned indexSpans) = 0;
 	virtual void Buffer_Drawn(const void *buffer) = 0;
 
 protected:
@@ -649,10 +663,12 @@ public:
 		if (BufferObserver != nullptr && Observer_Thread() && data != nullptr && bytes != 0)
 			BufferObserver->Dynamic_Written(index, bytes, data, caller);
 	}
-	static void User_Pointer_Drawn(const char *writer, std::size_t vertexBytes, std::size_t indexBytes)
+	static void User_Pointer_Drawn(const char *writer, std::initializer_list<UserPointerSpan> vertices,
+		std::initializer_list<UserPointerSpan> indices)
 	{
 		if (BufferObserver != nullptr && Observer_Thread())
-			BufferObserver->User_Pointer_Drawn(writer, static_cast<unsigned>(vertexBytes), static_cast<unsigned>(indexBytes));
+			BufferObserver->User_Pointer_Drawn(writer, vertices.begin(), static_cast<unsigned>(vertices.size()), indices.begin(),
+				static_cast<unsigned>(indices.size()));
 	}
 	static void Buffer_Released(const void *buffer)
 	{

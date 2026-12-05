@@ -323,14 +323,14 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	{
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
 		DX8Wrapper::User_Pointer_Drawn("effect-terrain",
-			(runtime.base.size() + runtime.blend.size() + runtime.third.size()) * sizeof(runtime.base[0]),
-			(runtime.indices.size() + runtime.blendIndices.size() + runtime.thirdIndices.size()) * sizeof(runtime.indices[0]));
+			{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
+			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
 	}
 	const bool drawnPlain = !authoredShadow && runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture);
 	if (drawnPlain)
-		DX8Wrapper::User_Pointer_Drawn("effect-terrain", (runtime.base.size() + runtime.blend.size()) * sizeof(runtime.base[0]),
-			(runtime.indices.size() + runtime.blendIndices.size()) * sizeof(runtime.indices[0]));
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
+			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices)});
 	const bool drawn = authoredShadow || drawnPlain;
 	auto &reported = authoredShadow ? runtime.drewShadow : runtime.drew;
 	if (drawn && !reported)

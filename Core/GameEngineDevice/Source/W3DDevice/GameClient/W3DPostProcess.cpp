@@ -757,7 +757,7 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX2);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex2));
-		DX8Wrapper::User_Pointer_Drawn("post-process", sizeof(quad), 0);
+		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 	else
 	{
@@ -769,7 +769,7 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		};
 		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
 		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex1));
-		DX8Wrapper::User_Pointer_Drawn("post-process", sizeof(quad), 0);
+		DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 
 	pDev->SetPixelShader(0);
@@ -845,7 +845,7 @@ void W3DPostProcess::renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, i
 
 	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX4);
 	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4));
-	DX8Wrapper::User_Pointer_Drawn("post-process", sizeof(quad), 0);
+	DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 
 	pDev->SetPixelShader(0);
 	for (int stage = 0; stage < 4; ++stage)
@@ -1040,7 +1040,7 @@ bool W3DPostProcess::renderGlowBlurPass(IDirect3DTexture8 *srcTex, IDirect3DSurf
 		}
 		drawn = SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(PostQuadVertex4)));
 		if (drawn)
-			DX8Wrapper::User_Pointer_Drawn("post-process", sizeof(quad), 0);
+			DX8Wrapper::User_Pointer_Drawn("post-process", {{&quad, sizeof(quad)}}, {});
 	}
 
 	device->SetPixelShader(0);

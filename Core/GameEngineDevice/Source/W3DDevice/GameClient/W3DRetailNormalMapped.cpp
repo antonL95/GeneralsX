@@ -492,8 +492,7 @@ bool drawEffectPass(
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef);
 		if (drawn)
-			DX8Wrapper::User_Pointer_Drawn(writer,
-				vertices.size() * sizeof(vertices[0]), indices.size() * sizeof(indices[0]));
+			DX8Wrapper::User_Pointer_Drawn(writer, {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 		return drawn;
 	};
 	const auto variant = (havePoint ? 1u : 0u) | (fog[0][0] != 0.0f ? 2u : 0u);

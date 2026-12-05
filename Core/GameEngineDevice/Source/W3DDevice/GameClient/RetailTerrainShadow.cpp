@@ -333,8 +333,9 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 		model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
 		m_vertices.data(), sizeof(CasterVertex));
 	if (SUCCEEDED(result))
-		DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster", static_cast<std::size_t>(vertices) * sizeof(CasterVertex),
-			static_cast<std::size_t>(triangles) * sizeof(TriIndex));
+		DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster",
+			{{m_vertices.data(), static_cast<std::size_t>(vertices) * sizeof(CasterVertex)}},
+			{{model->Get_Polygon_Array(), static_cast<std::size_t>(triangles) * sizeof(TriIndex)}});
 	if (tracingShadows())
 	{
 		shadowTrace.failures += FAILED(result);

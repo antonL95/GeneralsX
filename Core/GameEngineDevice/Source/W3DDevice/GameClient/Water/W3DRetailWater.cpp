@@ -460,7 +460,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 	}
 	if (!runtime.pass->drawRiverWater(device, vertices, indices, setBinding, accessTexture))
 		return false;
-	DX8Wrapper::User_Pointer_Drawn("effect-river-water", vertices.size() * sizeof(vertices[0]), indices.size() * sizeof(indices[0]));
+	DX8Wrapper::User_Pointer_Drawn("effect-river-water", {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 	if (std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") && runtime.traced.insert(polygon.getID()).second)
 		std::fprintf(stderr, "[RetailFX] Drew RiverWater Default_M (%s) sections=%zu opacity=%.3f scroll=%.3f additive=%d\n",
 			polygon.getTriggerName().str(), sections, settings->opacity, settings->uvScrollSpeed, settings->additive);
@@ -622,7 +622,7 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	const bool drawn = pca || full || plain;
 	const unsigned waterDraws = (pca ? 1u : 0u) + (full ? 1u : 0u) + (plain ? 1u : 0u);
 	for (unsigned draw = 0; draw < waterDraws; ++draw)
-		DX8Wrapper::User_Pointer_Drawn("effect-water", vertices.size() * sizeof(vertices[0]), indices.size() * sizeof(indices[0]));
+		DX8Wrapper::User_Pointer_Drawn("effect-water", {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 	auto &reported = pca ? runtime.drewPca : full ? runtime.drewFull : runtime.drew;
 	if (drawn && !reported)
 	{

@@ -50,6 +50,23 @@ bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std
 
 namespace
 {
+std::uint64_t Content_Hash(const void *data, std::size_t bytes)
+{
+	const auto *bytesIn = static_cast<const std::uint8_t *>(data);
+	std::uint64_t hash = 0x9e3779b97f4a7c15ull ^ bytes;
+	std::size_t offset = 0;
+	for (; offset + 8 <= bytes; offset += 8)
+	{
+		std::uint64_t word;
+		std::memcpy(&word, bytesIn + offset, 8);
+		hash = (hash ^ word) * 0xff51afd7ed558ccdull;
+		hash ^= hash >> 32;
+	}
+	for (; offset < bytes; ++offset)
+		hash = (hash ^ bytesIn[offset]) * 0x100000001b3ull;
+	return hash;
+}
+
 std::string Creator()
 {
 	void *frames[12];
@@ -99,6 +116,7 @@ W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
+	HashWriters = CountWriters && std::getenv("GENERALSX_TEST_WRITER_HASH") != nullptr;
 	DX8Wrapper::Set_Buffer_Observer(this);
 }
 
@@ -230,13 +248,38 @@ const std::string &W3DLayerBuffers::Caller_Name(const void *caller)
 	return CallerNames.emplace(caller, std::move(name)).first->second;
 }
 
-void W3DLayerBuffers::User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes)
+void W3DLayerBuffers::Hash_Span(const std::string &writer, W3DLayerTransientWriter &entry, const void *data, std::size_t bytes)
+{
+	if (data == nullptr || bytes == 0)
+		return;
+	std::vector<std::uint64_t> &hashes = FrameSpanHashes[writer];
+	const std::uint64_t hash = Content_Hash(data, bytes);
+	const auto previous = PreviousSpanHashes.find(writer);
+	const std::size_t position = hashes.size();
+	if (previous != PreviousSpanHashes.end() && position < previous->second.size() && previous->second[position] == hash)
+	{
+		++entry.sameSpans;
+		entry.sameBytes += bytes;
+	}
+	hashes.push_back(hash);
+	++entry.spans;
+}
+
+void W3DLayerBuffers::User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
+	const UserPointerSpan *indices, unsigned indexSpans)
 {
 	if (!CountWriters)
 		return;
-	W3DLayerTransientWriter &entry = FrameWriters[writer != nullptr ? writer : "-"];
+	const std::string name = writer != nullptr ? writer : "-";
+	W3DLayerTransientWriter &entry = FrameWriters[name];
 	entry.route = "user_pointer";
-	entry.bytes += static_cast<std::uint64_t>(vertexBytes) + indexBytes;
+	for (const auto &group : {std::make_pair(vertices, vertexSpans), std::make_pair(indices, indexSpans)})
+		for (unsigned span = 0; span < group.second; ++span)
+		{
+			entry.bytes += group.first[span].bytes;
+			if (HashWriters)
+				Hash_Span(name, entry, group.first[span].data, group.first[span].bytes);
+		}
 	++entry.calls;
 }
 
@@ -244,10 +287,13 @@ void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *da
 {
 	if (CountWriters)
 	{
-		W3DLayerTransientWriter &entry = FrameWriters[Caller_Name(caller) + (index ? ".index" : ".vertex")];
+		const std::string name = Caller_Name(caller) + (index ? ".index" : ".vertex");
+		W3DLayerTransientWriter &entry = FrameWriters[name];
 		entry.route = "dynamic";
 		entry.bytes += bytes;
 		++entry.calls;
+		if (HashWriters)
+			Hash_Span(name, entry, data, bytes);
 	}
 	if (!InFrame)
 		++Totals.dynamicOutsideFrame;
@@ -316,6 +362,16 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 		std::fprintf(stderr, "TEST layer-transient-writers frame=%u writer=%s route=%s bytes=%llu calls=%llu\n", frame,
 			writer.first.c_str(), writer.second.route, static_cast<unsigned long long>(writer.second.bytes),
 			static_cast<unsigned long long>(writer.second.calls));
+	if (HashWriters)
+	{
+		for (const auto &writer : FrameWriters)
+			std::fprintf(stderr, "TEST layer-writer-content frame=%u writer=%s spans=%llu bytes=%llu same_spans=%llu same_bytes=%llu\n",
+				frame, writer.first.c_str(), static_cast<unsigned long long>(writer.second.spans),
+				static_cast<unsigned long long>(writer.second.bytes), static_cast<unsigned long long>(writer.second.sameSpans),
+				static_cast<unsigned long long>(writer.second.sameBytes));
+		PreviousSpanHashes = std::move(FrameSpanHashes);
+		FrameSpanHashes.clear();
+	}
 	FrameWriters.clear();
 	if (CountWriters)
 	{

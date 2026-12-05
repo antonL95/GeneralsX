@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 struct W3DLayerBufferTwin
 {
@@ -22,6 +23,9 @@ struct W3DLayerBufferTwin
 struct W3DLayerTransientWriter
 {
 	const char *route = "";
+	std::uint64_t spans = 0;
+	std::uint64_t sameSpans = 0;
+	std::uint64_t sameBytes = 0;
 	std::uint64_t bytes = 0;
 	std::uint64_t calls = 0;
 };
@@ -82,7 +86,8 @@ public:
 	void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) override;
 	void Buffer_Released(const void *buffer) override;
 	void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) override;
-	void User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes) override;
+	void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
+		const UserPointerSpan *indices, unsigned indexSpans) override;
 	void Buffer_Drawn(const void *buffer) override;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
@@ -113,5 +118,9 @@ private:
 	std::map<std::string, W3DLayerTransientWriter> FrameWriters;
 	std::map<const void *, std::string> CallerNames;
 	bool CountWriters = false;
+	bool HashWriters = false;
+	std::map<std::string, std::vector<std::uint64_t>> PreviousSpanHashes;
+	std::map<std::string, std::vector<std::uint64_t>> FrameSpanHashes;
 	const std::string &Caller_Name(const void *caller);
+	void Hash_Span(const std::string &writer, W3DLayerTransientWriter &entry, const void *data, std::size_t bytes);
 };
