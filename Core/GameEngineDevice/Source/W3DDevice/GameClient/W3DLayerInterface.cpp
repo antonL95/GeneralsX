@@ -2,7 +2,9 @@
 
 #include "LayerGlyphPage.h"
 #include "LayerUiBatch.h"
+#include "LayerVideoFrame.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/W3DVideoBuffer.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
@@ -112,8 +114,27 @@ struct CapturedBatch
 {
 	LayerUiBatch batch;
 	RefCountPtr<TextureClass> texture;
+	std::shared_ptr<const W3DVideoFrameData> video;
 	Render::SamplerDesc sampler;
 };
+
+std::optional<VideoPixelFormat> Video_Format(VideoBuffer::Type type)
+{
+	switch (type)
+	{
+	case VideoBuffer::TYPE_A8R8G8B8: return VideoPixelFormat::Bgra;
+	case VideoBuffer::TYPE_X8R8G8B8: return VideoPixelFormat::Bgrx;
+	case VideoBuffer::TYPE_R5G6B5: return VideoPixelFormat::R5G6B5;
+	case VideoBuffer::TYPE_X1R5G5B5: return VideoPixelFormat::X1R5G5B5;
+	case VideoBuffer::TYPE_R8G8B8:
+#ifdef RTS_HAS_FFMPEG
+		return VideoPixelFormat::Rgb24;
+#else
+		return VideoPixelFormat::Bgr24;
+#endif
+	default: return std::nullopt;
+	}
+}
 
 struct CapturedGlyphPage
 {
@@ -131,6 +152,8 @@ struct W3DLayerInterface::State
 	std::vector<CapturedBatch> collected;
 	std::vector<LayerUiPreparedBatch> prepared;
 	std::unordered_map<TextureClass *, CapturedGlyphPage> glyphs;
+	std::unordered_map<TextureClass *, std::shared_ptr<const W3DVideoFrameData>> videoSources;
+	std::unordered_map<const W3DVideoFrameData *, std::unique_ptr<LayerVideoFrame>> videoPrepared;
 	std::unique_ptr<LayerUiBatchPass> renderer;
 	unsigned frame = 0;
 	int width = 0;
@@ -147,6 +170,8 @@ void W3DLayerInterface::Begin_Capture(unsigned frame)
 {
 	Data->collected.clear();
 	Data->prepared.clear();
+	Data->videoPrepared.clear();
+	Data->videoSources.clear();
 	for (auto it = Data->glyphs.begin(); it != Data->glyphs.end();)
 	{
 		if (it->second.texture->Num_Refs() == 1)
@@ -187,8 +212,10 @@ void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
 		shader.Get_Texturing() == ShaderClass::TEXTURING_ENABLE ? LayerUiShade::Textured : LayerUiShade::Diffuse;
 	if (capture.batch.shade != LayerUiShade::Diffuse)
 	{
+		if (const auto found = Data->videoSources.find(view.texture); found != Data->videoSources.end())
+			capture.video = found->second;
 		const auto sampler = Capture_Sampler();
-		if (!view.texture || (!sampler && Data->glyphs.find(view.texture) == Data->glyphs.end()))
+		if (!view.texture || (!sampler && !capture.video && Data->glyphs.find(view.texture) == Data->glyphs.end()))
 		{
 			Data->failure = "unsupported Render2D texture or sampler state";
 			return;
@@ -205,6 +232,16 @@ void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
 	}
 	capture.batch.indices.assign(view.indices, view.indices + view.indexCount);
 	Data->collected.push_back(std::move(capture));
+}
+
+void W3DLayerInterface::Record_Video_Source(TextureClass *texture, const std::shared_ptr<const W3DVideoFrameData> &frame)
+{
+	if (!Data->pending)
+		return;
+	if (texture && frame)
+		Data->videoSources[texture] = frame;
+	else if (Data->failure.empty())
+		Data->failure = "video draw has no captured CPU frame";
 }
 
 void W3DLayerInterface::Record_Glyph_Page(TextureClass &texture, SurfaceClass &source)
@@ -267,7 +304,25 @@ bool W3DLayerInterface::Prepare(Render::Device &device, W3DLayerTextures &mirror
 	for (auto &entry : Data->collected)
 	{
 		TextureId texture;
-		if (entry.texture)
+		if (entry.video)
+		{
+			const auto &source = *entry.video;
+			auto &prepared = Data->videoPrepared[&source];
+			if (!prepared)
+			{
+				const auto format = Video_Format(source.format);
+				if (!format)
+					return refuse("unsupported CPU video format");
+				auto video = std::make_unique<LayerVideoFrame>(device);
+				if (!video->Publish(*format, source.width, source.height, source.storageWidth, source.storageHeight,
+						source.pitch, source.pixels) || !video->Prepare_Before_Overlay(Data->failure))
+					return refuse("could not prepare an interface video frame");
+				prepared = std::move(video);
+			}
+			texture = prepared->Texture();
+			entry.batch.sampler = prepared->Sampler();
+		}
+		else if (entry.texture)
 		{
 			const auto found = Data->glyphs.find(entry.texture.Peek());
 			if (found != Data->glyphs.end())
@@ -295,8 +350,9 @@ bool W3DLayerInterface::Prepare(Render::Device &device, W3DLayerTextures &mirror
 					return refuse("unavailable Render2D texture or filter");
 				entry.batch.sampler = device.Create_Sampler(entry.sampler);
 			}
-			entry.batch.resolvePreparedTexture = [texture] { return texture; };
 		}
+		if (entry.texture)
+			entry.batch.resolvePreparedTexture = [texture] { return texture; };
 		LayerUiPreparedBatch batch;
 		if (!Data->renderer->Prepare(entry.batch, batch, Data->failure))
 			return refuse("could not prepare a Render2D batch");

@@ -4447,7 +4447,7 @@ VideoBuffer*	W3DDisplay::createVideoBuffer()
 		return nullptr;
 #ifdef RTS_HAS_FFMPEG
 	if (caps->Support_Texture_Format(WW3D_FORMAT_A8R8G8B8))
-		return NEW W3DVideoBuffer(VideoBuffer::TYPE_A8R8G8B8);
+		return NEW W3DVideoBuffer(VideoBuffer::TYPE_A8R8G8B8, m_layerInterface != nullptr);
 #endif
 	VideoBuffer::Type format = VideoBuffer::TYPE_UNKNOWN;
 
@@ -4490,7 +4490,7 @@ VideoBuffer*	W3DDisplay::createVideoBuffer()
 	if (TheGameLODManager && (!TheGameLODManager->didMemPass() || W3DShaderManager::getChipset() == DC_GEFORCE2))
 		format = VideoBuffer::TYPE_R5G6B5;
 
-	W3DVideoBuffer *buffer = NEW W3DVideoBuffer( format );
+	W3DVideoBuffer *buffer = NEW W3DVideoBuffer(format, m_layerInterface != nullptr);
 
 	return buffer;
 }
@@ -4540,6 +4540,8 @@ void W3DDisplay::drawScaledVideoBuffer( VideoBuffer *buffer, VideoStreamInterfac
 void W3DDisplay::drawVideoBuffer( VideoBuffer *buffer, Int startX, Int startY, Int endX, Int endY )
 {
 	W3DVideoBuffer *vbuffer = (W3DVideoBuffer*) buffer;
+	if (m_layerInterface)
+		m_layerInterface->Record_Video_Source(vbuffer->texture(), vbuffer->Layer_Frame());
 
 	setup2DRenderState(vbuffer->texture(), DRAW_IMAGE_ALPHA, FALSE);
 

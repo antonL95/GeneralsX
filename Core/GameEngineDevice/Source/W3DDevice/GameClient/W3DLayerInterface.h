@@ -5,6 +5,8 @@
 
 #include <memory>
 
+struct W3DVideoFrameData;
+
 class W3DLayerInterface final : public W3DLayerInterfacePass, public Render2DObserver
 {
 public:
@@ -14,6 +16,7 @@ public:
 	void Begin_Capture(unsigned frame);
 	void Record_Batch(const Render2DBatchView &batch) override;
 	void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source) override;
+	void Record_Video_Source(TextureClass *texture, const std::shared_ptr<const W3DVideoFrameData> &frame);
 	bool Prepare(Render::Device &device, W3DLayerTextures &mirrors) override;
 	void Draw(Render::Device &device, const Render::TargetFormats &targets, int width, int height) override;
 

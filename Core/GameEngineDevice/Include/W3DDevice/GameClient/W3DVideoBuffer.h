@@ -46,6 +46,9 @@
 //----------------------------------------------------------------------------
 
 #include "GameClient/VideoPlayer.h"
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 //----------------------------------------------------------------------------
 //           Forward References
@@ -53,6 +56,17 @@
 
 class TextureClass;
 class SurfaceClass;
+
+struct W3DVideoFrameData
+{
+	VideoBuffer::Type format;
+	unsigned width;
+	unsigned height;
+	unsigned storageWidth;
+	unsigned storageHeight;
+	unsigned pitch;
+	std::vector<std::uint8_t> pixels;
+};
 
 //----------------------------------------------------------------------------
 //           Type Defines
@@ -76,7 +90,7 @@ class W3DVideoBuffer : public VideoBuffer
 
 	public:
 
-		W3DVideoBuffer( Type format );
+			explicit W3DVideoBuffer(Type format, bool captureForLayer = false);
 		virtual ~W3DVideoBuffer() override;
 
 		virtual	Bool		allocate( UnsignedInt width, UnsignedInt height) override; ///< Allocates buffer
@@ -86,9 +100,18 @@ class W3DVideoBuffer : public VideoBuffer
 		virtual Bool		valid() override;				///< Is the buffer valid to use
 
 		TextureClass		*texture();			///< Returns texture object
+			const std::shared_ptr<const W3DVideoFrameData> &Layer_Frame() const { return m_layerFrame; }
 
 		static WW3DFormat TypeToW3DFormat( VideoBuffer::Type format );
 		static VideoBuffer::Type W3DFormatToType( WW3DFormat w3dFormat );
+
+	private:
+		void Capture_Layer_Frame();
+
+		const bool m_captureForLayer;
+		bool m_captureAllocated = false;
+		const std::uint8_t *m_layerWrite = nullptr;
+		std::shared_ptr<const W3DVideoFrameData> m_layerFrame;
 };
 
 

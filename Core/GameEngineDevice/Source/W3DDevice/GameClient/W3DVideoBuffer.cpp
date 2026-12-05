@@ -101,10 +101,11 @@
 // W3DVideoBuffer::W3DVideoBuffer
 //============================================================================
 
-W3DVideoBuffer::W3DVideoBuffer( VideoBuffer::Type format )
+W3DVideoBuffer::W3DVideoBuffer(VideoBuffer::Type format, bool captureForLayer)
 : VideoBuffer(format),
 	m_texture(nullptr),
-	m_surface(nullptr)
+	m_surface(nullptr),
+	m_captureForLayer(captureForLayer)
 {
 
 }
@@ -146,6 +147,7 @@ Bool W3DVideoBuffer::allocate( UnsignedInt width, UnsignedInt height )
 	}
 
 	unlock();
+	m_captureAllocated = m_captureForLayer;
 
 
 	return TRUE;
@@ -179,6 +181,8 @@ void*		W3DVideoBuffer::lock()
 	{
 		mem = m_surface->Lock( (Int*) &m_pitch );
 	}
+	if (m_captureAllocated)
+		m_layerWrite = static_cast<const std::uint8_t *>(mem);
 
 	return mem;
 }
@@ -191,10 +195,28 @@ void		W3DVideoBuffer::unlock()
 {
 	if ( m_surface != nullptr )
 	{
+		if (m_layerWrite && m_captureAllocated)
+			Capture_Layer_Frame();
+		m_layerWrite = nullptr;
 		m_surface->Unlock();
 		m_surface->Release_Ref();
 		m_surface = nullptr;
 	}
+}
+
+void W3DVideoBuffer::Capture_Layer_Frame()
+{
+	const auto bytes = Get_Bytes_Per_Pixel(TypeToW3DFormat(m_format));
+	const auto rowBytes = std::uint64_t(m_width) * bytes;
+	if (!bytes || !m_height || rowBytes > m_pitch)
+	{
+		m_layerFrame.reset();
+		return;
+	}
+	const auto size = std::size_t(m_height - 1) * m_pitch + rowBytes;
+	m_layerFrame = std::make_shared<W3DVideoFrameData>(W3DVideoFrameData{
+		m_format, m_width, m_height, m_textureWidth, m_textureHeight, m_pitch,
+		std::vector<std::uint8_t>(m_layerWrite, m_layerWrite + size)});
 }
 
 //============================================================================
@@ -212,6 +234,8 @@ Bool		W3DVideoBuffer::valid()
 
 void	W3DVideoBuffer::free()
 {
+	m_captureAllocated = false;
+	m_layerFrame.reset();
 	unlock();
 
 	if ( m_texture )
