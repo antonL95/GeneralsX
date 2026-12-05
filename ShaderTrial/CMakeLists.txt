@@ -176,6 +176,8 @@ add_executable(retail_shader_writer
     DumpPrograms.h
     FixedSynthetic.cpp
     FixedSynthetic.h
+    MslContraction.cpp
+    MslContraction.h
     ProbePatch.cpp
     ProbePatch.h
     SpirvReflect.cpp

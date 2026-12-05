@@ -3,6 +3,7 @@
 #include "FixedSynthetic.h"
 #include "ProbePatch.h"
 #include "SpirvReflect.h"
+#include "MslContraction.h"
 #include "SpirvShape.h"
 #include "WriterDraw.h"
 
@@ -36,7 +37,8 @@ enum class Mode
 	Ulp,
 	Digest,
 	Shape,
-	ShapeMutate
+	ShapeMutate,
+	Contraction
 };
 
 using TranslateFunction = std::function<std::optional<RetailShader::Translation>(const RetailShader::Options &, std::string &)>;
@@ -333,7 +335,7 @@ int main(int argc, char **argv)
 	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest|shape|shape-mutate|shape-ulp|shape-swap]\n"
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest|shape|shape-mutate|shape-ulp|shape-swap|contraction|contraction-split]\n"
 			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n"
 			"       retail_shader_writer <dump folder> show-fixed <key hash> [glsl|glsl-clip|spirv|spirv-clip|own|own-clip|msl|own-msl|shape|shape-clip|own-shape|own-shape-clip]\n");
 		return 2;
@@ -342,6 +344,7 @@ int main(int argc, char **argv)
 	bool ownCandidate = true;
 	bool shapeUlp = false;
 	bool shapeSwap = false;
+	bool contractionSplit = false;
 	if (argc == 3)
 	{
 		const std::string name = argv[2];
@@ -357,6 +360,8 @@ int main(int argc, char **argv)
 			mode = Mode::Digest;
 		else if (name == "shape")
 			mode = Mode::Shape;
+		else if (name == "contraction" || name == "contraction-split")
+			mode = Mode::Contraction;
 		else if (name == "shape-mutate" || name == "shape-ulp" || name == "shape-swap")
 			mode = Mode::ShapeMutate;
 		else if (name != "own")
@@ -364,13 +369,14 @@ int main(int argc, char **argv)
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
 			return 2;
 		}
-		ownCandidate = name.rfind("own", 0) == 0 || mode == Mode::Shape || mode == Mode::ShapeMutate;
+		ownCandidate = name.rfind("own", 0) == 0 || mode == Mode::Shape || mode == Mode::ShapeMutate || mode == Mode::Contraction;
 		shapeUlp = name == "shape-ulp";
 		shapeSwap = name == "shape-swap";
+		contractionSplit = name == "contraction-split";
 	}
 	ShaderTrial::WriterDraw drawer;
 	std::string openError;
-	if (mode != Mode::Digest && mode != Mode::Shape && mode != Mode::ShapeMutate && !drawer.open(openError))
+	if (mode != Mode::Digest && mode != Mode::Shape && mode != Mode::ShapeMutate && mode != Mode::Contraction && !drawer.open(openError))
 	{
 		std::fprintf(stderr, "device: %s\n", openError.c_str());
 		return 2;
@@ -421,6 +427,47 @@ int main(int argc, char **argv)
 			std::printf("digest\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), keyText(RetailShader::glslTextHash(
 				std::string_view(reinterpret_cast<const char *>(own->spirv.data()), own->spirv.size() * 4))).c_str());
 			++tally.own;
+			continue;
+		}
+		if (mode == Mode::Contraction)
+		{
+			++tally.own;
+			std::string mslError;
+			const auto ownMsl = RetailShader::mslFromSpirv(own->spirv, RetailShader::mslContract(own->interface), mslError);
+			const auto glslangMsl = ownMsl ? RetailShader::mslFromSpirv(glslang->spirv, RetailShader::mslContract(glslang->interface), mslError) : std::nullopt;
+			std::optional<std::string> ownText;
+			if (ownMsl && glslangMsl)
+				ownText = contractionSplit ? ShaderTrial::splitFirstFusedProduct(ownMsl->text, mslError) : std::optional<std::string>(ownMsl->text);
+			if (contractionSplit && ownMsl && glslangMsl && !ownText && mslError.empty())
+			{
+				++unmutable;
+				continue;
+			}
+			const auto comparison = ownText ? ShaderTrial::compareContraction(*ownText, glslangMsl->text, mslError) : std::nullopt;
+			if (!comparison)
+			{
+				std::printf("mismatch\t%s\t%s\t%s\tcontraction\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(), firstLine(mslError).c_str());
+				++mismatches;
+				continue;
+			}
+			const bool same = comparison->differences.empty() && comparison->unmatched.empty();
+			if (contractionSplit)
+			{
+				if (comparison->differences.empty() || !comparison->unmatched.empty())
+				{
+					std::printf("blind\t%s\t%s\t%s\tsplit product not reported\n", hash.c_str(), model.c_str(), item.name.c_str());
+					++undetected;
+				}
+				continue;
+			}
+			std::printf("contraction\t%s\t%s\t%s\t%s\tfused=%u\tsplit=%u\tonly-own=%u\tonly-glslang=%u\tdiffer=%zu\n", hash.c_str(), model.c_str(),
+				item.name.c_str(), same ? "same" : "differs", comparison->fusedBoth, comparison->splitBoth, comparison->onlyOwn,
+				comparison->onlyReference, comparison->differences.size());
+			for (const auto &line : comparison->differences)
+				std::printf("contraction-difference\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), line.c_str());
+			for (const auto &line : comparison->unmatched)
+				std::printf("contraction-unmatched\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), line.c_str());
+			same ? ++shapeEqual : ++shapeDiffer;
 			continue;
 		}
 		if (mode == Mode::ShapeMutate)
@@ -581,9 +628,11 @@ int main(int argc, char **argv)
 	}
 	std::printf("total\tprograms=%u\town=%u\tunsupported=%u\tmismatches=%u\tdraws=%u\tkept-pixels=%u\tvacuous=%u\n", programs,
 		own, refused, mismatches, draws, kept, vacuous);
-	if (mode == Mode::Mutate || mode == Mode::Ulp || mode == Mode::ShapeMutate)
+	if (mode == Mode::Mutate || mode == Mode::Ulp || mode == Mode::ShapeMutate || contractionSplit)
 		std::printf("mutate\tunmutable=%u\tundetected=%u\n", unmutable, undetected);
 	if (mode == Mode::Shape)
 		std::printf("shape\tequal=%u\tequal-apart-from-branches=%u\tdiffers=%u\n", shapeEqual, shapeBranches, shapeDiffer);
+	if (mode == Mode::Contraction && !contractionSplit)
+		std::printf("contraction\tsame=%u\tdiffers=%u\n", shapeEqual, shapeDiffer);
 	return mismatches || undetected || vacuous ? 1 : 0;
 }
