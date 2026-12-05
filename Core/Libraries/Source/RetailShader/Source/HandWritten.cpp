@@ -13,8 +13,6 @@ namespace RetailShader
 namespace
 {
 
-constexpr uint64_t hashTerrainShadowDepth = 0xfeb9f0ed804c5fd4ull;
-constexpr uint64_t hashTerrainShadowCutoutDepth = 0x09c53d8b8f7e1737ull;
 constexpr uint64_t hashTerrainShadowReceive = 0x26316cac92958477ull;
 constexpr uint64_t hashBloomExtract = 0xd52018d32cedbe06ull;
 constexpr uint64_t hashBloomBlur4Tap = 0x3e75919bf6a787faull;
@@ -405,8 +403,8 @@ Translation handWrittenByHash(uint64_t hash, const Options &options, bool &found
 	found = true;
 	switch (hash)
 	{
-		case hashTerrainShadowDepth: return terrainShadowDepth();
-		case hashTerrainShadowCutoutDepth: return terrainShadowCutoutDepth();
+		case terrainShadowDepthHash: return terrainShadowDepth();
+		case terrainShadowCutoutDepthHash: return terrainShadowCutoutDepth();
 		case hashTerrainShadowReceive: return terrainShadowReceive();
 		case hashBloomExtract: return bloomExtract();
 		case hashBloomBlur4Tap: return bloomBlur4Tap();
@@ -441,8 +439,13 @@ std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, s
 {
 	if (tokens.empty())
 		return std::nullopt;
+	return handWrittenShader(bytecodeHash(tokens), error, options);
+}
+
+std::optional<Translation> handWrittenShader(uint64_t sourceHash, std::string &error, const Options &options)
+{
 	bool found = false;
-	auto translation = handWrittenByHash(bytecodeHash(tokens), options, found);
+	auto translation = handWrittenByHash(sourceHash, options, found);
 	if (!found)
 		return std::nullopt;
 	return withOwnSpirv(std::move(translation), options, error);

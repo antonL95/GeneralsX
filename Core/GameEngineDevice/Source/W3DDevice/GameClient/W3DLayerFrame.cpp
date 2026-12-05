@@ -3,6 +3,7 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
+#include "W3DDevice/GameClient/W3DLayerShadows.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
@@ -26,6 +27,7 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 	if (Layer->Caps().shaderPipelines)
 	{
 		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
+		ShadowCasters = std::make_unique<W3DLayerShadows>(*Layer, *Mirrors, *Cache);
 		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache);
 		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors, *Cache);
 	}
@@ -38,6 +40,7 @@ W3DLayerFrame::~W3DLayerFrame()
 		Layer->Release_Texture(InterfaceColor);
 	TerrainScene.reset();
 	MeshDraw.reset();
+	ShadowCasters.reset();
 	Cache.reset();
 	if (Scene.color)
 		Layer->Release_Texture(Scene.color);
@@ -175,6 +178,8 @@ void W3DLayerFrame::Begin()
 	if (FrameOpen)
 		return;
 	Layer->Begin_Frame();
+	if (ShadowCasters)
+		ShadowCasters->Begin_Frame();
 	BufferTwins->Set_In_Frame(true);
 	FrameOpen = true;
 	++Opened;
@@ -184,6 +189,8 @@ void W3DLayerFrame::End()
 {
 	BufferTwins->Set_In_Frame(false);
 	Layer->End_Frame();
+	if (ShadowCasters)
+		ShadowCasters->Finish_Readback();
 	if (MeshDraw)
 		MeshDraw->Check_Readbacks();
 	FrameOpen = false;
@@ -207,6 +214,7 @@ bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame, cons
 		return false;
 	Scene.frame = frame;
 	Mirrors->Flush();
+	ShadowCasters->Draw_Casters(frame);
 	if (preScene)
 		preScene(Scene);
 	Begin_Scene_Pass();

@@ -233,12 +233,22 @@ TEST(RetailShadowLayerSpec, HandWrittenTerrainShadowShadersResolveSpirv)
 	ASSERT_TRUE(depth.has_value()) << error;
 	EXPECT_TRUE(depth->interface.textures.empty());
 	EXPECT_TRUE(RetailShader::handWrittenSpirv(depth->text).has_value());
+	EXPECT_EQ(Shadow_Caster_Pixel_Hash(TerrainShadowMapMode::Opaque), RetailShader::bytecodeHash(DepthShaderTokens));
 
 	const auto cutout = RetailShader::handWrittenShader(CutoutDepthShaderTokens, error);
 	ASSERT_TRUE(cutout.has_value()) << error;
 	ASSERT_EQ(cutout->interface.textures.size(), 1u);
 	EXPECT_EQ(cutout->interface.textures[0].slot, 1u);
 	EXPECT_TRUE(RetailShader::handWrittenSpirv(cutout->text).has_value());
+	EXPECT_EQ(Shadow_Caster_Pixel_Hash(TerrainShadowMapMode::Cutout), RetailShader::bytecodeHash(CutoutDepthShaderTokens));
+
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto cutoutByHash = RetailShader::handWrittenShader(Shadow_Caster_Pixel_Hash(TerrainShadowMapMode::Cutout),
+		error, options);
+	ASSERT_TRUE(cutoutByHash.has_value()) << error;
+	EXPECT_EQ(cutoutByHash->text, cutout->text);
+	EXPECT_FALSE(cutoutByHash->spirv.empty());
 
 	const auto receive = RetailShader::handWrittenShader(ReceiveShaderTokens, error);
 	ASSERT_TRUE(receive.has_value()) << error;

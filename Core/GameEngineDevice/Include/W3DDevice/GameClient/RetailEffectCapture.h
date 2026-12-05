@@ -39,5 +39,6 @@ struct CaptureDraw
 bool captureWanted(const CaptureDraw &draw);
 void writeCapture(void *device, void *declaration, const CaptureDraw &draw, const Program &vs, const Program &ps,
 	const Registers &vertexRegs, const Registers &pixelRegs, std::span<const CaptureSampler> samplers);
+void dumpShadowSurfaceR32F(void *device, void *texture, const char *path);
 
 }

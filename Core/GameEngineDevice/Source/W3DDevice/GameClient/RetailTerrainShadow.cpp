@@ -7,6 +7,8 @@
 #include "GameClient/Snow.h"
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "W3DDevice/GameClient/RetailEffectCapture.h"
+#include "W3DDevice/GameClient/W3DLayerShadows.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
@@ -336,6 +338,9 @@ void RetailTerrainShadow::flushBatch(IDirect3DDevice8 *device, IDirect3DTexture8
 		batch.indices.clear();
 		return;
 	}
+	if (m_layerCasters)
+		m_layerCasters->Queue_Casters(std::as_bytes(std::span(batch.vertices)), std::as_bytes(std::span(batch.indices)),
+			Render::IndexFormat::UInt16, cutout);
 
 	if (m_vbOffset + vertexCount > MaxBatchVertices)
 		m_vbOffset = 0;
@@ -472,6 +477,10 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 	{
 		std::vector<CasterVertex> fallback(vertices);
 		projectMesh(geometry, uv, transform, vertices, skin, fallback.data());
+		if (m_layerCasters)
+			m_layerCasters->Queue_Casters(std::as_bytes(std::span(fallback)),
+				std::as_bytes(std::span(polygons, static_cast<std::size_t>(triangles))),
+				sizeof(TriIndex) == 6 ? Render::IndexFormat::UInt16 : Render::IndexFormat::UInt32, cutout);
 		device->SetTexture(1, cutout);
 		device->SetPixelShader(cutout ? m_cutoutShader : m_depthShader);
 		device->SetRenderState(D3DRS_ALPHATESTENABLE, cutout != nullptr);
@@ -536,7 +545,8 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	}
 }
 
-void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size)
+void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size,
+	W3DLayerShadows *layerCasters)
 {
 	DrawListLabelScope drawListLabel("terrain-shadow-map");
 	m_ready = false;
@@ -615,6 +625,7 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		m_opaque.vertices.clear();
 		m_opaque.indices.clear();
 		releaseCutoutTextures();
+		m_layerCasters = layerCasters;
 
 		SceneIterator *it = scene.Create_Iterator();
 		for (it->First(); !it->Is_Done(); it->Next())
@@ -634,6 +645,7 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		if (TheTerrainRenderObject)
 			TheTerrainRenderObject->castRetailTreeShadows(*this);
 		flushAllBatches(device);
+		m_layerCasters = nullptr;
 		device->SetStreamSource(0, previousVb, previousStride);
 		device->SetIndices(previousIb, previousBaseVertex);
 		device->SetTexture(1, nullptr);
@@ -644,6 +656,14 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		DX8Wrapper::Invalidate_Cached_Render_States();
 		ShaderClass::Invalidate();
 		m_ready = true;
+		if (layerCasters)
+		{
+			void *effectTexture = m_floatDepth ? DX8Wrapper::Get_Effect_Texture9(m_texture) : nullptr;
+			layerCasters->Finish_Casters(static_cast<unsigned>(m_size), m_floatDepth ? m_texture : nullptr, effectTexture);
+			const auto path = W3DLayerShadows::Audit_Path(TheGameLogic->getFrame(), "dxvk");
+			if (effectTexture && !path.empty())
+				RetailFX::dumpShadowSurfaceR32F(DX8Wrapper::Get_Effect_Device9(), effectTexture, path.c_str());
+		}
 	}
 	if (tracingShadows())
 		std::fprintf(stderr,

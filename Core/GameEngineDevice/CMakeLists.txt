@@ -90,6 +90,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DLayerFrame.h
     Include/W3DDevice/GameClient/W3DLayerMeshDraw.h
     Include/W3DDevice/GameClient/W3DLayerRenderCache.h
+    Include/W3DDevice/GameClient/W3DLayerShadows.h
     Include/W3DDevice/GameClient/W3DLayerTerrainDraw.h
     Include/W3DDevice/GameClient/W3DLayerTerrainScene.h
     Include/W3DDevice/GameClient/W3DLayerPost.h
@@ -208,6 +209,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DLayerFrame.cpp
     Source/W3DDevice/GameClient/W3DLayerMeshDraw.cpp
     Source/W3DDevice/GameClient/W3DLayerRenderCache.cpp
+    Source/W3DDevice/GameClient/W3DLayerShadows.cpp
     Source/W3DDevice/GameClient/W3DLayerTerrainDraw.cpp
     Source/W3DDevice/GameClient/W3DLayerTerrainScene.cpp
     Source/W3DDevice/GameClient/W3DLayerMeshPrewarm.cpp

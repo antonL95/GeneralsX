@@ -72,6 +72,7 @@ bool Shadow_Volume_Layout(Render::VertexLayoutDesc &layout);
 bool Screen_Quad_Layout(Render::VertexLayoutDesc &layout);
 
 RetailShader::FixedVertexKey Shadow_Caster_Vertex_Key();
+std::uint64_t Shadow_Caster_Pixel_Hash(TerrainShadowMapMode mode);
 RetailShader::FixedVertexKey Terrain_Shadow_Receive_Vertex_Key();
 RetailShader::FixedVertexKey Terrain_Scorch_Vertex_Key();
 RetailShader::FixedPixelKey Terrain_Scorch_Pixel_Key();

@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
 
+#include "RetailShader/HandWritten.h"
 #include "WW3D2/RenderEffectLayouts.h"
 
 #include <cstring>
@@ -88,6 +89,11 @@ RetailShader::FixedVertexKey Shadow_Caster_Vertex_Key()
 	key.stages[1].source = RetailShader::TexcoordSource::Vertex;
 	key.stages[1].index = 1;
 	return key;
+}
+
+std::uint64_t Shadow_Caster_Pixel_Hash(TerrainShadowMapMode mode)
+{
+	return mode == TerrainShadowMapMode::Cutout ? RetailShader::terrainShadowCutoutDepthHash : RetailShader::terrainShadowDepthHash;
 }
 
 RetailShader::FixedVertexKey Terrain_Shadow_Receive_Vertex_Key()

@@ -10,6 +10,7 @@ class CameraClass;
 class MeshClass;
 class RenderObjClass;
 class SceneClass;
+class W3DLayerShadows;
 
 class RetailTerrainShadow : public DX8_CleanupHook
 {
@@ -19,7 +20,8 @@ public:
 	void ReleaseResources() override;
 	void ReAcquireResources() override;
 
-	void render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size);
+	void render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size,
+		W3DLayerShadows *layerCasters = nullptr);
 	void castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree = FALSE);
 	bool contains(const Vector3 &position, Real radius) const;
 	bool beginTerrainPass();
@@ -84,6 +86,7 @@ private:
 	CasterBatch m_opaque;
 	std::vector<CutoutBatch> m_cutouts;
 	std::size_t m_activeCutouts = 0;
+	W3DLayerShadows *m_layerCasters = nullptr;
 };
 
 extern RetailTerrainShadow *TheRetailTerrainShadow;

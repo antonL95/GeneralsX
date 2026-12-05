@@ -270,11 +270,46 @@ void writeCapture(void *handle, void *declaration, const CaptureDraw &draw, cons
 		label.c_str(), draw.indices.size() / 3, path.c_str(), out.ok() ? "ok" : "failed");
 }
 
+void dumpShadowSurfaceR32F(void *deviceHandle, void *textureHandle, const char *path)
+{
+	auto *device = static_cast<IDirect3DDevice9 *>(deviceHandle);
+	auto *texture = static_cast<IDirect3DTexture9 *>(textureHandle);
+	if (!device || !texture || !path || !*path)
+		return;
+	IDirect3DSurface9 *level = nullptr;
+	if (FAILED(texture->GetSurfaceLevel(0, &level)))
+		return;
+	const Com<IDirect3DSurface9> source(level);
+	D3DSURFACE_DESC desc{};
+	IDirect3DSurface9 *copy = nullptr;
+	if (FAILED(source->GetDesc(&desc)) || desc.Format != D3DFMT_R32F ||
+		FAILED(device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &copy, nullptr)))
+		return;
+	const Com<IDirect3DSurface9> target(copy);
+	D3DLOCKED_RECT locked{};
+	if (FAILED(device->GetRenderTargetData(source.get(), target.get())) ||
+		FAILED(target->LockRect(&locked, nullptr, D3DLOCK_READONLY)))
+		return;
+	const size_t rowBytes = static_cast<size_t>(desc.Width) * sizeof(float);
+	if (std::FILE *file = std::fopen(path, "wb"))
+	{
+		bool wrote = static_cast<size_t>(locked.Pitch) >= rowBytes;
+		for (UINT row = 0; wrote && row < desc.Height; ++row)
+			wrote = std::fwrite(static_cast<const uint8_t *>(locked.pBits) + static_cast<size_t>(row) * locked.Pitch,
+				1, rowBytes, file) == rowBytes;
+		wrote = wrote && std::ferror(file) == 0;
+		std::fclose(file);
+		std::fprintf(stderr, "SHADOW_RT %s %ux%u %s\n", path, desc.Width, desc.Height, wrote ? "written" : "failed");
+	}
+	target->UnlockRect();
+}
+
 #else
 
 bool captureWanted(const CaptureDraw &) { return false; }
 void writeCapture(void *, void *, const CaptureDraw &, const Program &, const Program &, const Registers &, const Registers &,
 	std::span<const CaptureSampler>) {}
+void dumpShadowSurfaceR32F(void *, void *, const char *) {}
 
 #endif
 
