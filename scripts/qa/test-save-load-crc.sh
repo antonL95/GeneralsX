@@ -456,6 +456,7 @@ check_packages() {
     failed=
     diverged=
     unreportable=
+    assertions=
     for name in $packages; do
         if check_package_step "$name" check "$1" && check_package_step "$name" check resume; then
             check_package_step "$name" compare && continue
@@ -493,6 +494,10 @@ check_packages() {
             printf 'Fixture failed: %s (%s)\n' "$name" "$out" >&2
         fi
         hard="${hard:+$hard }$name"
+        case " $diverged $unreportable " in
+            *" $name "*) ;;
+            *) assertions="${assertions:+$assertions }$name" ;;
+        esac
     done
     [ -z "$hard" ]
 }
@@ -541,6 +546,9 @@ fi
 
 fixtures_failed=0
 check_packages continue || fixtures_failed=1
+if [ -n "$assertions" ]; then
+    printf 'Fixture assertion candidates: %s\n' "$assertions"
+fi
 
 for phase in continue resume; do
     awk -v first="$save_frame" -v last="$end" '
@@ -559,7 +567,7 @@ paste "$out/continue.crc" "$out/resume.crc" | awk '
 '
 [ "$command_points_over" = 0 ] || exit 1
 [ "$fixtures_failed" = 1 ] || exit 0
-if [ -z "$diverged$unreportable" ]; then
+if [ "$assertions" = "$hard" ]; then
     printf 'Fixture assertion only: %s\n' "$hard"
 fi
 exit 1
