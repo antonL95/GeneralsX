@@ -67,6 +67,7 @@ if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderLayerUiBatchTest.cpp ${game_client_dir}/LayerUiBatch.cpp
         RenderLayerGlyphPageTest.cpp ${game_client_dir}/LayerGlyphPage.cpp)
     target_sources(z_render_test PRIVATE RenderLayerCursorTest.cpp ${game_client_dir}/LayerCursorPass.cpp)
+    target_sources(z_render_test PRIVATE RenderLayerVideoTest.cpp ${game_client_dir}/LayerVideoFrame.cpp)
     target_include_directories(z_render_test PRIVATE ${game_client_dir} ${render_dir}/..)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
