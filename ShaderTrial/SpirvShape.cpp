@@ -40,6 +40,13 @@ struct Module
 	std::map<uint32_t, std::vector<uint32_t>> predecessors;
 	std::map<uint32_t, uint32_t> headerOfMerge;
 	std::map<uint32_t, const Instruction *> conditionalBranchOf;
+	std::unordered_map<uint32_t, uint32_t> forwarded;
+
+	uint32_t forward(uint32_t id) const
+	{
+		const auto found = forwarded.find(id);
+		return found == forwarded.end() ? id : found->second;
+	}
 
 	const Instruction *find(uint32_t id) const
 	{
@@ -47,6 +54,29 @@ struct Module
 		return found == byResult.end() ? nullptr : &instructions[found->second];
 	}
 };
+
+std::optional<std::vector<uint32_t>> outputLocation(const Module &module, uint32_t pointer)
+{
+	std::vector<uint32_t> chain;
+	const Instruction *instruction = module.find(pointer);
+	while (instruction != nullptr && (instruction->opcode == spv::OpAccessChain || instruction->opcode == spv::OpInBoundsAccessChain))
+	{
+		std::vector<uint32_t> indices;
+		for (size_t index = 1; index < instruction->operands.size(); ++index)
+		{
+			const Instruction *constant = module.find(instruction->operands[index].words[0]);
+			if (constant == nullptr || constant->opcode != spv::OpConstant)
+				return std::nullopt;
+			indices.push_back(constant->operands[0].words[0]);
+		}
+		chain.insert(chain.begin(), indices.begin(), indices.end());
+		instruction = module.find(instruction->operands[0].words[0]);
+	}
+	if (instruction == nullptr || instruction->opcode != spv::OpVariable || instruction->operands[0].words[0] != spv::StorageClassOutput)
+		return std::nullopt;
+	chain.insert(chain.begin(), instruction->result);
+	return chain;
+}
 
 bool isIdOperand(spv_operand_type_t type)
 {
@@ -124,6 +154,33 @@ std::optional<Module> parseModule(const std::vector<uint32_t> &words, std::strin
 			for (size_t index = 1; index < instruction.operands.size(); index += index == 1 ? 1 : 2)
 				module.predecessors[instruction.operands[index].words[0]].push_back(block);
 	}
+	std::map<std::vector<uint32_t>, uint32_t> stored;
+	uint32_t storedBlock = 0;
+	for (const auto &instruction : module.instructions)
+	{
+		if (instruction.block != storedBlock)
+		{
+			stored.clear();
+			storedBlock = instruction.block;
+		}
+		if (instruction.opcode != spv::OpStore && instruction.opcode != spv::OpLoad)
+			continue;
+		const auto key = outputLocation(module, instruction.operands[0].words[0]);
+		if (!key)
+			continue;
+		if (instruction.opcode == spv::OpStore)
+		{
+			for (auto entry = stored.begin(); entry != stored.end();)
+			{
+				const size_t shared = std::min(entry->first.size(), key->size());
+				const bool overlaps = std::equal(entry->first.begin(), entry->first.begin() + shared, key->begin());
+				entry = overlaps ? stored.erase(entry) : std::next(entry);
+			}
+			stored[*key] = instruction.operands[1].words[0];
+		}
+		else if (const auto found = stored.find(*key); found != stored.end())
+			module.forwarded[instruction.result] = found->second;
+	}
 	return module;
 }
 
@@ -145,6 +202,7 @@ std::pair<uint32_t, uint32_t> component(const Module &module, uint32_t id, uint3
 {
 	for (;;)
 	{
+		id = module.forward(id);
 		const Instruction *instruction = module.find(id);
 		if (instruction == nullptr)
 			return {id, index};
@@ -418,6 +476,8 @@ public:
 
 	bool same(uint32_t ownId, uint32_t referenceId)
 	{
+		ownId = m_own.forward(ownId);
+		referenceId = m_reference.forward(referenceId);
 		const auto pair = std::make_pair(ownId, referenceId);
 		if (const auto known = m_memo.find(pair); known != m_memo.end())
 		{
