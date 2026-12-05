@@ -616,6 +616,7 @@ public:
 		vkResetDescriptorPool(Vk.device, slot.descriptors, 0);
 		InFrame = true;
 		FrameStart = std::chrono::steady_clock::now();
+		FirstPassSeen = false;
 		Stats = {};
 		slot.chunk = 0;
 		slot.offset = 0;
@@ -693,8 +694,10 @@ public:
 		Acquired = false;
 		Upload = VK_NULL_HANDLE;
 		Commands = VK_NULL_HANDLE;
+		const auto frameEnd = std::chrono::steady_clock::now();
+		Stats.frameSpanMilliseconds = std::chrono::duration<double, std::milli>(frameEnd - FrameStart).count();
 		Stats.cpuMilliseconds =
-			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - FrameStart).count();
+			FirstPassSeen ? std::chrono::duration<double, std::milli>(frameEnd - FirstPassStart).count() : 0.0;
 		Stats.gpuMilliseconds = GpuMilliseconds;
 		Stats.ownedBytes = OwnedBytes;
 		Stats.gpuAllocatedBytes = Gpu_Allocated_Bytes();
@@ -780,6 +783,11 @@ public:
 	{
 		if (!InFrame)
 			return;
+		if (!FirstPassSeen)
+		{
+			FirstPassSeen = true;
+			FirstPassStart = std::chrono::steady_clock::now();
+		}
 		End_Rendering();
 		std::array<VkRenderingAttachmentInfo, MaxColorTargets> colors{};
 		std::uint32_t colorCount = 0;
@@ -2097,6 +2105,8 @@ private:
 	FrameStats Stats;
 	FrameStats Finished;
 	std::chrono::steady_clock::time_point FrameStart;
+	std::chrono::steady_clock::time_point FirstPassStart;
+	bool FirstPassSeen = false;
 	double GpuMilliseconds = 0.0;
 };
 

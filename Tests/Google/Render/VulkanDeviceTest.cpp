@@ -2,9 +2,11 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace
@@ -46,5 +48,42 @@ TEST(VulkanDevice, AFrameFullOfUploadsGivesItsStagingBack)
 	}
 	EXPECT_LE(device->Last_Frame_Stats().ownedBytes, settled + std::uint64_t(FramesInFlight) * 2 * (8u << 20));
 	device->Release_Buffer(buffer);
+}
+
+TEST(VulkanDevice, TimesTheFrameSpanAndThePassesApart)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+	TextureDesc targetDesc;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.width = 4;
+	targetDesc.height = 4;
+	targetDesc.usage = TextureUsage::ColorTarget;
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+
+	device->Begin_Frame();
+	std::this_thread::sleep_for(std::chrono::milliseconds(20));
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device->Begin_Pass(pass);
+	device->End_Pass();
+	device->End_Frame();
+	const FrameStats worked = device->Last_Frame_Stats();
+	EXPECT_GT(worked.cpuMilliseconds, 0.0);
+	EXPECT_GE(worked.frameSpanMilliseconds, worked.cpuMilliseconds);
+	EXPECT_GE(worked.frameSpanMilliseconds, 20.0);
+	EXPECT_LT(worked.cpuMilliseconds, worked.frameSpanMilliseconds);
+
+	device->Begin_Frame();
+	std::this_thread::sleep_for(std::chrono::milliseconds(2));
+	device->End_Frame();
+	const FrameStats idle = device->Last_Frame_Stats();
+	EXPECT_EQ(idle.cpuMilliseconds, 0.0);
+	EXPECT_GT(idle.frameSpanMilliseconds, 0.0);
+	device->Release_Texture(target);
 }
 }
