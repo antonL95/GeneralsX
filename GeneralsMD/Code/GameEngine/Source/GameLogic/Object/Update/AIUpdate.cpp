@@ -2605,7 +2605,9 @@ Bool AIUpdateInterface::steerInFormation()
 	clearGroundFormationStep();
 	if (groundStep)
 	{
-		if (hasMemberRoute() && !HordeContain::isFormationLineOpen(obj, goal.position) && planMemberRoute(goal.slot))
+		if (hasMemberRoute() && (!HordeContain::isFormationLineOpen(obj, goal.position) ||
+			!TheAI->pathfinder()->canTakeGroundFormationStep(obj, *obj->getPosition(), goal.slot, m_ignoreObstacleID)) &&
+			planMemberRoute(goal.slot))
 			return steerAlongMemberRoute(goal.speed);
 	}
 	else if (HordeContain::canSteerToFormationGoal(obj, goal))
