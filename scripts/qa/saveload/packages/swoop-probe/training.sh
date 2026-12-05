@@ -9,7 +9,7 @@ prepare() {
 }
 
 check() {
-    covers 1120 || return 0
+    covers 300 && covers 1120 || return 0
     awk -F'\t' -v fps=30 '
         function dist(frame) { return sqrt((x[frame] - 589.298) ^ 2 + (y[frame] - 573.668) ^ 2) }
         function near(value, wanted, tolerance, label) {
@@ -83,4 +83,12 @@ check() {
             exit failed > 0
         }
     ' "$log"
+}
+
+compare() {
+    for phase_name in continue resume; do
+        awk -v frame="$save_frame" '/^TEST giant-bird-route frame=/ && substr($3, 7) + 0 > frame' \
+            "$out/$phase_name.log" > "$out/swoop-probe-$phase_name.trace"
+    done
+    cmp "$out/swoop-probe-continue.trace" "$out/swoop-probe-resume.trace"
 }
