@@ -463,4 +463,72 @@ TEST(RenderTextureDevice, MultisampledClearResolvesIntoASingleSampleTarget)
 	}
 	EXPECT_FALSE(device->Read_Texture(samples, Region(8, 4)));
 }
+
+TEST(RenderTextureDevice, ResolvesAtEverySampleCountTheCapsOffer)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const std::uint32_t mask = device->Caps().sampleCountMask;
+	EXPECT_EQ(mask & 1u, 1u);
+	EXPECT_EQ(mask & ~0xfu, 0u);
+	const PixelFormat depthFormat =
+		device->Caps().depth24Stencil8 ? PixelFormat::Depth24Stencil8 : PixelFormat::Depth32FloatStencil8;
+	for (std::uint32_t bit = 1; bit < 4; ++bit)
+	{
+		if ((mask & (1u << bit)) == 0)
+			continue;
+		const std::uint32_t samples = 1u << bit;
+		TextureDesc msaa;
+		msaa.format = PixelFormat::BGRA8;
+		msaa.width = 4;
+		msaa.height = 2;
+		msaa.samples = samples;
+		msaa.usage = TextureUsage::ColorTarget;
+		const TextureId color = device->Create_Texture(msaa);
+		ASSERT_TRUE(color) << samples;
+		TextureDesc depthDesc = msaa;
+		depthDesc.format = depthFormat;
+		depthDesc.usage = TextureUsage::DepthTarget;
+		const TextureId depth = device->Create_Texture(depthDesc);
+		ASSERT_TRUE(depth) << samples;
+		TextureDesc single = msaa;
+		single.samples = 1;
+		single.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+		const TextureId resolved = device->Create_Texture(single);
+		ASSERT_TRUE(resolved) << samples;
+
+		device->Begin_Frame();
+		PassDesc pass;
+		pass.colorCount = 1;
+		pass.color[0].texture = color;
+		pass.color[0].load = LoadAction::Clear;
+		pass.color[0].store = StoreAction::DontCare;
+		pass.color[0].clearColor[0] = 0.0f;
+		pass.color[0].clearColor[1] = 1.0f;
+		pass.color[0].clearColor[2] = 1.0f;
+		pass.color[0].clearColor[3] = 1.0f;
+		pass.color[0].resolveTarget = resolved;
+		pass.depth.texture = depth;
+		pass.depth.depthLoad = LoadAction::Clear;
+		pass.depth.depthStore = StoreAction::DontCare;
+		pass.depth.stencilLoad = LoadAction::Clear;
+		pass.depth.stencilStore = StoreAction::DontCare;
+		device->Begin_Pass(pass);
+		device->End_Pass();
+		device->End_Frame();
+
+		const auto pixels = Read(*device, resolved, Region(4, 2), 4 * 4, 2);
+		ASSERT_EQ(pixels.size(), 32u) << samples;
+		for (std::size_t texel = 0; texel < 8; ++texel)
+		{
+			EXPECT_EQ(pixels[texel * 4 + 0], 255) << samples << " " << texel;
+			EXPECT_EQ(pixels[texel * 4 + 1], 255) << samples << " " << texel;
+			EXPECT_EQ(pixels[texel * 4 + 2], 0) << samples << " " << texel;
+		}
+		EXPECT_FALSE(device->Read_Texture(color, Region(4, 2)));
+		device->Release_Texture(color);
+		device->Release_Texture(depth);
+		device->Release_Texture(resolved);
+	}
+}
 }
