@@ -2493,19 +2493,23 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 		return false;  //These are not crashes, as the object may have died before this message came in
 
 	Player *builderPlayer = constructorObject->getControllingPlayer();
-	const Bool affordable = builderPlayer->getMoney()->countMoney() >= static_cast<UnsignedInt>( std::max( 0, place->calcCostToBuild( builderPlayer ) ) );
+	const UnsignedInt cost = static_cast<UnsignedInt>( std::max( 0, place->calcCostToBuild( builderPlayer ) ) );
+#if RTS_GENERALS
+	const Bool affordable = builderPlayer->getMoney()->countMoney() >= cost;
+#else
+	const Bool single = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT;
+	const Bool queued = single && RetailFileLayers::enabled() && msg->getArgumentCount() == 4 &&
+		msg->getArgumentDataType(3) == ARGUMENTDATATYPE_BOOLEAN && msg->getArgument(3)->boolean;
+	const Bool affordable = TheBuildAssistant->canAffordConstruction( constructorObject, place, cost, single && !queued );
+#endif
 
 	if( msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT )
 	{
 #if RTS_GENERALS
 		TheBuildAssistant->buildObjectNow(constructorObject, place, &loc, angle,
-			constructorObject->getControllingPlayer());
+			builderPlayer);
 #else
-		const Bool queued = RetailFileLayers::enabled() && msg->getArgumentCount() == 4 &&
-			msg->getArgumentDataType(3) == ARGUMENTDATATYPE_BOOLEAN &&
-			msg->getArgument(3)->boolean;
-		TheBuildAssistant->buildObjectNow( constructorObject, place, &loc, angle,
-			constructorObject->getControllingPlayer(), nullptr, queued );
+		TheBuildAssistant->buildObjectNow( constructorObject, place, &loc, angle, builderPlayer, nullptr, queued );
 #endif
 	}
 	else

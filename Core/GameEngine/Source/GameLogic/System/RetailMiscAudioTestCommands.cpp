@@ -140,6 +140,35 @@ void constructWithoutMoney(const RetailTestCommands::Context& ctx)
 	construct(ctx, GameMessage::MSG_DOZER_CONSTRUCT);
 }
 
+void traceBuildReplacement(const RetailTestCommands::Context& ctx, Bool setBudget)
+{
+	const Object* builder = ctx.requireObject(true);
+	const ThingTemplate* type = TheThingFactory->findTemplate(ctx.argument, FALSE);
+	if (!builder || !type)
+		return;
+	Player* owner = builder->getControllingPlayer();
+	Money* money = owner->getMoney();
+	if (setBudget)
+	{
+		money->withdraw(money->countMoney(), FALSE);
+		money->deposit(type->calcCostToBuild(owner), FALSE, FALSE);
+		return;
+	}
+	Int oldSites = 0;
+	Int newSites = 0;
+	for (const Object* site = TheGameLogic->getFirstObject(); site; site = site->getNextObject())
+	{
+		if (site->isEffectivelyDead() || site->getTemplate() != type || site->getProducerID() != builder->getID())
+			continue;
+		if (site->getPosition()->x == ctx.position.x && site->getPosition()->y == ctx.position.y)
+			++newSites;
+		else
+			++oldSites;
+	}
+	std::fprintf(stderr, "BUILD REPLACE frame=%u money=%u old=%d new=%d\n",
+		ctx.frame, money->countMoney(), oldSites, newSites);
+}
+
 void clickDisabledButton(const RetailTestCommands::Context& ctx)
 {
 	if (!TheWindowManager)
@@ -210,6 +239,8 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		targetWithSpecialPower(ctx);
 	else if (cmd == "broke")
 		constructWithoutMoney(ctx);
+	else if (cmd == "build-budget" || cmd == "build-state")
+		traceBuildReplacement(ctx, cmd == "build-budget");
 	else if (cmd == "score")
 	{
 		RetailMatchResults results = collectRetailMatchResults(FALSE);

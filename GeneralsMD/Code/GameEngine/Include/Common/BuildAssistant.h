@@ -187,7 +187,9 @@ public:
 	virtual Bool isLineBuildTemplate( const ThingTemplate *tTemplate );
 
 	/// are all the requirements for making this unit satisfied
-	virtual CanMakeType canMakeUnit( Object *builder, const ThingTemplate *whatToBuild ) const;
+	virtual CanMakeType canMakeUnit( Object *builder, const ThingTemplate *whatToBuild, Bool allowReplacement = TRUE ) const;
+	Object *getReplaceableConstruction( Object *builder, const ThingTemplate *what ) const;
+	Bool canAffordConstruction( Object *builder, const ThingTemplate *what, UnsignedInt cost, Bool allowReplacement ) const;
 
 	/// are all the requirements for making this unit (except available cash) are satisfied
 	virtual Bool isPossibleToMakeUnit( Object *builder, const ThingTemplate *whatToBuild ) const;

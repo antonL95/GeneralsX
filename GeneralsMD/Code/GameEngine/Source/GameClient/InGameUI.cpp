@@ -69,6 +69,7 @@
 #include "GameClient/GameWindowID.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Keyboard.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailHudExtras.h"
@@ -1790,6 +1791,9 @@ void InGameUI::handleBuildPlacements()
 				TheTerrainVisual->removeAllBibs();
 
 				Object *builderObject = TheGameLogic->findObjectByID( getPendingPlaceSourceObjectID() );
+				const Bool queueConstruction = TheKeyboard && (TheKeyboard->getModifierFlags() & KEY_STATE_SHIFT);
+				const Object *replacedSite = queueConstruction ? nullptr :
+					TheBuildAssistant->getReplaceableConstruction( builderObject, m_pendingPlaceType );
 
 				LegalBuildCode lbc;
 				lbc = TheBuildAssistant->isLocationLegalToBuild( &world,
@@ -1803,7 +1807,7 @@ void InGameUI::handleBuildPlacements()
 																												 BuildAssistant::IGNORE_STEALTHED |
 																												 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 ),
 																												 builderObject,
-																												 nullptr );
+											 nullptr, replacedSite );
 
 				if (RetailFileLayers::enabled())
 				{

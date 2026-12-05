@@ -338,6 +338,32 @@ static Bool clearsSiteOnArrival( Object *constructorObject, const ThingTemplate 
 	return ai != nullptr && ai->getWorkerAIInterface() == nullptr;
 }
 
+Object *BuildAssistant::getReplaceableConstruction( Object *builder, const ThingTemplate *what ) const
+{
+	if( !what || !what->isKindOf( KINDOF_STRUCTURE ) || !clearsSiteOnArrival( builder, what ) )
+		return nullptr;
+	DozerAIInterface *dozer = builder->getAIUpdateInterface()->getDozerAIInterface();
+	if( !dozer )
+		return nullptr;
+	Object *site = TheGameLogic->findObjectByID( dozer->getTaskTarget( DOZER_TASK_BUILD ) );
+	if( !site || site->isDestroyed() || site->isEffectivelyDead() ||
+		site->getBuilderID() != builder->getID() || site->getProducerID() != builder->getID() ||
+		site->getControllingPlayer() != builder->getControllingPlayer() || site->getConstructionCostPaid() < 0 ||
+		!site->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || site->testStatus( OBJECT_STATUS_RECONSTRUCTING ) ||
+		site->getConstructionPercent() != 0.0f ||
+		!site->getLogicModelConditions().test( MODELCONDITION_AWAITING_CONSTRUCTION ) )
+		return nullptr;
+	return site;
+}
+
+Bool BuildAssistant::canAffordConstruction( Object *builder, const ThingTemplate *what, UnsignedInt cost, Bool allowReplacement ) const
+{
+	const UnsignedInt cash = builder->getControllingPlayer()->getMoney()->countMoney();
+	if( cash >= cost )
+		return TRUE;
+	const Object *site = allowReplacement ? getReplaceableConstruction( builder, what ) : nullptr;
+	return site && static_cast<UnsignedInt>( site->getConstructionCostPaid() ) >= cost - cash;
+}
 
 //-------------------------------------------------------------------------------------------------
 /** Nice little method to wrap up creating an object from a build */
@@ -1432,7 +1458,7 @@ Bool BuildAssistant::isPossibleToMakeUnit( Object *builder, const ThingTemplate 
 /** This method will check to make sure it is possible to build the requested unit. and
   * that the player has enough money for 'whatToBuild' */
 //-------------------------------------------------------------------------------------------------
-CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *whatToBuild ) const
+CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *whatToBuild, Bool allowReplacement ) const
 {
 
 	// sanity
@@ -1493,7 +1519,7 @@ CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *w
 		if( HeroRoster::price( player, whatToBuild ).cost > static_cast<Int>( money->countMoney() ) )
 			return CANMAKE_NO_MONEY;
 	}
-	else if( whatToBuild->calcCostToBuild( player ) > money->countMoney() )
+	else if( !canAffordConstruction( builder, whatToBuild, whatToBuild->calcCostToBuild( player ), allowReplacement ) )
 		return CANMAKE_NO_MONEY;
 
 	if (RetailFileLayers::enabled() && !player->hasEnoughCommandPoints(whatToBuild))
