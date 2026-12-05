@@ -13,6 +13,6 @@
 126 destroy Player_2 MordorFighterHorde 3
 200 destroy Player_1 TacticHeroOvercapThreat 0
 220 create Player_2 MordorGothmog 0 1810,3090,0
-230 create Player_2 MordorFighterHorde 3 1840,3250,0
-230 create Player_2 MordorFighterHorde 4 1840,3300,0
-230 create Player_2 MordorFighterHorde 5 1840,3350,0
+230 create Player_2 MordorBatteringRam 0 1920,3070,0
+230 create Player_2 MordorBatteringRam 1 1920,3110,0
+230 create Player_2 MordorFighterHorde 3 1840,3350,0
