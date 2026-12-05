@@ -31,6 +31,7 @@ class DeviceCheck
 {
 public:
 	bool open(std::string &error);
+	void setOptions(const RetailShader::Options &options) { m_options = options; }
 	bool shader(const RetailShader::Translation &translation, const std::string &label, Render::ShaderId *id = nullptr);
 	void effect(const std::filesystem::path &file);
 	void fixedCaptures(const std::filesystem::path &folder);
@@ -58,6 +59,7 @@ private:
 	static constexpr std::uint32_t quadWidth = 8;
 	static constexpr std::uint32_t quadHeight = 6;
 	std::unique_ptr<Render::Device> m_device;
+	RetailShader::Options m_options;
 	std::uint32_t m_builderPixels = 0;
 	std::map<std::pair<std::uint64_t, bool>, Render::ShaderId> m_shaders;
 	std::set<std::pair<std::uint64_t, std::uint64_t>> m_fixedSeen;

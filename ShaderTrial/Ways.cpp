@@ -44,27 +44,30 @@ enum class OwnRoute
 };
 
 std::optional<RetailShader::Translation> ownTranslation(const std::vector<uint32_t> &tokens, OwnRoute route,
-	std::string &error)
+	RetailShader::SpirvWriter writer, std::string &error)
 {
-	const RetailShader::Options options;
+	RetailShader::Options options;
+	options.spirvWriter = writer;
 	if (route == OwnRoute::Vulkan)
 		return RetailShader::translateToSpirv(tokens, options, error);
 	return RetailShader::translateToMslThroughSpirv(tokens, options, error);
 }
 
 std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock &vsConstants,
-	const ConstantBlock &psConstants, OwnRoute route, const std::string &folder, std::string &error)
+	const ConstantBlock &psConstants, OwnRoute route, RetailShader::SpirvWriter writer, const std::string &folder,
+	std::string &error)
 {
-	const auto vertex = ownTranslation(capture.vs, route, error);
+	const auto vertex = ownTranslation(capture.vs, route, writer, error);
 	if (!vertex)
 		return std::nullopt;
-	const auto pixel = ownTranslation(capture.ps, route, error);
+	const auto pixel = ownTranslation(capture.ps, route, writer, error);
 	if (!pixel)
 		return std::nullopt;
 	const bool metal = route != OwnRoute::Vulkan;
 	const std::string extension = metal ? ".metal" : ".glsl";
-	save(folder + "/own-vs" + extension, vertex->text);
-	save(folder + "/own-ps" + extension, pixel->text);
+	const std::string prefix = folder + (writer == RetailShader::SpirvWriter::Own ? "/writer" : "/own");
+	save(prefix + "-vs" + extension, vertex->text);
+	save(prefix + "-ps" + extension, pixel->text);
 	GpuProgram program;
 	program.attributes = ownAttributes(vertex->interface);
 	program.crop = std::array<float, 4>{vsConstants.viewport[0], vsConstants.viewport[1], vsConstants.viewport[2],
@@ -91,7 +94,7 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 
 std::vector<std::string> wayNames()
 {
-	return {"own-metal", "own-vulkan", "dxso-vulkan", "dxso-metal"};
+	return {"own-metal", "own-vulkan", "writer-metal", "writer-vulkan", "dxso-vulkan", "dxso-metal"};
 }
 
 std::optional<Frame> runWay(const std::string &way, const Capture &capture, const Shader &vs, const Shader &ps,
@@ -100,10 +103,11 @@ std::optional<Frame> runWay(const std::string &way, const Capture &capture, cons
 {
 	std::optional<GpuProgram> program;
 	const bool metal = way.ends_with("metal");
-	if (way == "own-vulkan")
-		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::Vulkan, folder, error);
-	else if (way == "own-metal")
-		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::MetalThroughSpirv, folder, error);
+	const auto writer = way.starts_with("writer-") ? RetailShader::SpirvWriter::Own : RetailShader::SpirvWriter::Glslang;
+	if (way == "own-vulkan" || way == "writer-vulkan")
+		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::Vulkan, writer, folder, error);
+	else if (way == "own-metal" || way == "writer-metal")
+		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::MetalThroughSpirv, writer, folder, error);
 	else
 		program = dxsoProgram(capture, vs, ps, vsConstants, metal, folder, error);
 	if (!program)

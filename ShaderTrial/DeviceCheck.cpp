@@ -225,7 +225,7 @@ void DeviceCheck::effect(const std::filesystem::path &file)
 					continue;
 				for (const auto *program : programsOf(*effect, state))
 				{
-					auto translation = RetailShader::translateToSpirv(RetailShader::tokensFromBytes(*program), RetailShader::Options{}, error);
+					auto translation = RetailShader::translateToSpirv(RetailShader::tokensFromBytes(*program), m_options, error);
 					if (!translation)
 					{
 						fail(label, "translate", error);
@@ -295,9 +295,9 @@ void DeviceCheck::fixedDraw(const RetailShader::FixedDrawState &state, const std
 		pixelFixed ? RetailShader::fixedKeyHash(*pixelKey) : RetailShader::bytecodeHash(ps));
 	if (!m_fixedSeen.insert(keys).second)
 		return;
-	auto vertex = RetailShader::fixedVertexShader(*vertexKey, error);
-	auto pixel = pixelFixed ? RetailShader::fixedPixelShader(*pixelKey, error)
-							: RetailShader::translateToSpirv(ps, RetailShader::Options{}, error);
+	auto vertex = RetailShader::fixedVertexShader(*vertexKey, error, m_options);
+	auto pixel = pixelFixed ? RetailShader::fixedPixelShader(*pixelKey, error, m_options)
+							: RetailShader::translateToSpirv(ps, m_options, error);
 	if (!vertex || !pixel)
 	{
 		fail(label, "fixed-translate", error);
@@ -323,15 +323,11 @@ void DeviceCheck::fixedDraw(const RetailShader::FixedDrawState &state, const std
 	clipKey.clipPlanes = clipKey.position != RetailShader::PositionKind::Screen;
 	if (clipKey.clipPlanes && !vertexKey->clipPlanes)
 	{
-		auto clip = RetailShader::fixedVertexShader(clipKey, error);
-		auto spirv = clip ? RetailShader::spirvFromGlsl(clip->text, false, error) : std::nullopt;
-		if (!spirv)
+		auto clip = RetailShader::fixedVertexShader(clipKey, error, m_options);
+		if (!clip || !RetailShader::finishWithSpirv(*clip, false, error))
 			fail(label, "fixed-clip", error);
 		else
-		{
-			clip->spirv = std::move(*spirv);
 			shader(*clip, label + " ff-vs-clip");
-		}
 	}
 	pipeline(*vertex, vertexId, pixelId, RetailShader::PassState{}, false, label + " ff");
 }
@@ -500,7 +496,7 @@ bool DeviceCheck::readPixels(Render::TextureId target, std::uint32_t width, std:
 bool DeviceCheck::postPasses()
 {
 	std::string error;
-	auto vertex = RetailShader::postQuadVertex();
+	auto vertex = RetailShader::postQuadVertex(m_options);
 	if (!RetailShader::finishWithSpirv(vertex, false, error))
 	{
 		fail("post-quad", "glsl", error);
@@ -519,7 +515,7 @@ bool DeviceCheck::postPasses()
 	for (const auto &[name, tokens] : passes)
 	{
 		const std::string label = std::string("post ") + name;
-		auto pixel = RetailShader::handWrittenShader(tokens, error);
+		auto pixel = RetailShader::handWrittenShader(tokens, error, m_options);
 		if (!pixel || !RetailShader::finishWithSpirv(*pixel, true, error))
 		{
 			fail(label, "post-pixel", error);

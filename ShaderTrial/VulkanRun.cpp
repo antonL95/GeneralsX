@@ -3,6 +3,7 @@
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <stdexcept>
@@ -197,6 +198,7 @@ void barrier(VkCommandBuffer commands, VkImage image, VkImageLayout from, VkImag
 Frame render(const Capture &capture, const GpuProgram &program, const ConstantBlock &vsConstants,
 	const ConstantBlock &psConstants, uint32_t width, uint32_t height)
 {
+	setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 1);
 	Context vk;
 	VkApplicationInfo application{VK_STRUCTURE_TYPE_APPLICATION_INFO};
 	application.apiVersion = VK_API_VERSION_1_3;

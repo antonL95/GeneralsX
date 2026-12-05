@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -67,12 +68,20 @@ std::vector<std::pair<std::string, std::vector<std::uint32_t>>> programsOf(const
 
 int main(int argc, char **argv)
 {
+	RetailShader::Options options;
+	if (argc > 1 && std::string_view(argv[1]) == "--own-writer")
+	{
+		options.spirvWriter = RetailShader::SpirvWriter::Own;
+		--argc;
+		++argv;
+	}
 	if (argc < 2)
 	{
-		std::fprintf(stderr, "usage: retail_shader_device <dump folder> [capture folder]\n");
+		std::fprintf(stderr, "usage: retail_shader_device [--own-writer] <dump folder> [capture folder]\n");
 		return 2;
 	}
 	ShaderTrial::DeviceCheck check;
+	check.setOptions(options);
 	std::string error;
 	if (!check.open(error))
 	{
@@ -88,7 +97,7 @@ int main(int argc, char **argv)
 		for (const auto &[name, tokens] : programsOf(file))
 		{
 			++programs;
-			const auto translation = RetailShader::translateToSpirv(tokens, RetailShader::Options{}, error);
+			const auto translation = RetailShader::translateToSpirv(tokens, options, error);
 			if (!translation)
 			{
 				std::printf("fail\t%s\ttranslate\t%s\n", name.c_str(), error.c_str());
@@ -99,7 +108,7 @@ int main(int argc, char **argv)
 			if (translation->interface.pixel)
 				continue;
 			++vertices;
-			RetailShader::Options clipOptions;
+			RetailShader::Options clipOptions = options;
 			clipOptions.clipPlanes = true;
 			const auto clip = RetailShader::translateToSpirv(tokens, clipOptions, error);
 			if (clip && check.shader(*clip, name + " clip"))
@@ -117,8 +126,8 @@ int main(int argc, char **argv)
 	const bool integers = check.integerInputDraws();
 	const bool builder = check.builderDraw();
 	const auto &counts = check.counts();
-	std::printf("device\tprograms=%u\tcreated=%u\tclip=%u/%u\tunique=%u\tpipelines=%u\tfixed-keys=%u\tpost-passes=%u\tprecision-decorations=%u\tfailures=%u\tmissing-input-draw=%s\tpost-copy-draw=%s\tinteger-input-draws=%s\tbuilder-draw=%s\n",
-		programs, created, clips, vertices, counts.shaders, counts.pipelines, counts.fixedKeys, counts.postPasses, counts.precisionDecorations, counts.failures,
+	std::printf("device\twriter=%s\tprograms=%u\tcreated=%u\tclip=%u/%u\tunique=%u\tpipelines=%u\tfixed-keys=%u\tpost-passes=%u\tprecision-decorations=%u\tfailures=%u\tmissing-input-draw=%s\tpost-copy-draw=%s\tinteger-input-draws=%s\tbuilder-draw=%s\n",
+		options.spirvWriter == RetailShader::SpirvWriter::Own ? "own" : "glslang", programs, created, clips, vertices, counts.shaders, counts.pipelines, counts.fixedKeys, counts.postPasses, counts.precisionDecorations, counts.failures,
 		drawn ? "ok" : "fail", post ? "ok" : "fail", integers ? "ok" : "fail", builder ? ("ok " + std::to_string(check.builderPixels()) + " kept").c_str() : "fail");
 	return counts.failures || counts.precisionDecorations || created != programs || clips != vertices || !drawn || !post || !integers || !builder ? 1 : 0;
 }

@@ -84,10 +84,13 @@ std::array<float, 4> cropFor(const FixedCapture &capture, uint32_t width, uint32
 
 bool finish(Translation &translation, bool metal, std::string &error)
 {
-	auto spirv = spirvFromGlsl(translation.text, translation.interface.pixel, error);
-	if (!spirv)
-		return false;
-	translation.spirv = std::move(*spirv);
+	if (translation.spirv.empty())
+	{
+		auto spirv = spirvFromGlsl(translation.text, translation.interface.pixel, error);
+		if (!spirv)
+			return false;
+		translation.spirv = std::move(*spirv);
+	}
 	if (!metal)
 		return true;
 	const auto msl = mslFromSpirv(translation.spirv, mslContract(translation.interface), error);
@@ -98,14 +101,14 @@ bool finish(Translation &translation, bool metal, std::string &error)
 	return true;
 }
 
-std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, uint32_t width, uint32_t height,
-	const std::string &folder, std::string &error)
+std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, const Options &options, uint32_t width,
+	uint32_t height, const std::string &folder, std::string &error)
 {
 	const bool pixelFixed = capture.ps.empty();
 	const auto vertexKey = fixedVertexKey(capture.state, pixelFixed, error);
 	if (!vertexKey)
 		return std::nullopt;
-	auto vertex = fixedVertexShader(*vertexKey, error);
+	auto vertex = fixedVertexShader(*vertexKey, error, options);
 	if (!vertex)
 		return std::nullopt;
 	std::optional<Translation> pixel;
@@ -114,13 +117,14 @@ std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, 
 		const auto pixelKey = fixedPixelKey(capture.state, error);
 		if (!pixelKey)
 			return std::nullopt;
-		pixel = fixedPixelShader(*pixelKey, error);
+		pixel = fixedPixelShader(*pixelKey, error, options);
 	}
 	else
-		pixel = translate(capture.ps, Options{}, error);
+		pixel = translate(capture.ps, options, error);
 	if (!pixel)
 		return std::nullopt;
-	const std::string prefix = folder + (metal ? "/ff-metal" : "/ff-vulkan");
+	const bool own = options.spirvWriter == SpirvWriter::Own;
+	const std::string prefix = folder + (own ? (metal ? "/ff-writer-metal" : "/ff-writer-vulkan") : (metal ? "/ff-metal" : "/ff-vulkan"));
 	save(prefix + "-vs.glsl", vertex->text);
 	save(prefix + "-ps.glsl", pixel->text);
 	if (!finish(*vertex, metal, error) || !finish(*pixel, metal, error))
@@ -252,7 +256,7 @@ std::optional<GpuProgram> dxvkProgram(const FixedCapture &capture, bool metal, u
 
 std::vector<std::string> fixedWayNames()
 {
-	return {"ff-vulkan", "ff-metal", "ff-dxvk-vulkan", "ff-dxvk-metal"};
+	return {"ff-vulkan", "ff-metal", "ff-writer-vulkan", "ff-writer-metal", "ff-dxvk-vulkan", "ff-dxvk-metal"};
 }
 
 bool fixedWayApplies(const std::string &way, const FixedCapture &capture)
@@ -264,8 +268,11 @@ std::optional<Frame> runFixedWay(const std::string &way, const FixedCapture &cap
 	const std::string &folder, std::string &error)
 {
 	const bool metal = way.ends_with("metal");
+	Options options;
+	if (way.starts_with("ff-writer"))
+		options.spirvWriter = SpirvWriter::Own;
 	const auto program = way.starts_with("ff-dxvk") ? dxvkProgram(capture, metal, width, height, folder, error) :
-		fixedProgram(capture, metal, width, height, folder, error);
+		fixedProgram(capture, metal, options, width, height, folder, error);
 	if (!program)
 		return std::nullopt;
 	Capture adapter;

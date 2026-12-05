@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -160,6 +161,26 @@ void writeRaw(const std::string &path, const Frame &frame)
 	file.write(reinterpret_cast<const char *>(frame.rgba.data()), static_cast<std::streamsize>(frame.rgba.size() * sizeof(float)));
 }
 
+int sameBitsAsGlslang(const std::map<std::string, Frame> &frames, const std::string &writer, const std::string &glslang)
+{
+	const auto own = frames.find(writer), reference = frames.find(glslang);
+	if (own == frames.end() || reference == frames.end())
+		return 0;
+	size_t differing = 0, first = 0;
+	for (size_t i = 0; i < own->second.rgba.size(); ++i)
+		if (std::bit_cast<uint32_t>(own->second.rgba[i]) != std::bit_cast<uint32_t>(reference->second.rgba[i]) &&
+			!(std::isnan(own->second.rgba[i]) && std::isnan(reference->second.rgba[i])) && differing++ == 0)
+			first = i;
+	if (!differing)
+	{
+		std::printf("%s vs %s: same bits in every pixel\n", writer.c_str(), glslang.c_str());
+		return 0;
+	}
+	std::printf("%s vs %s: %zu values differ in bits, first at pixel %zu component %zu (%.9g vs %.9g)\n", writer.c_str(),
+		glslang.c_str(), differing, first / 4, first % 4, own->second.rgba[first], reference->second.rgba[first]);
+	return 1;
+}
+
 int runFixed(const std::string &path, const std::string &folder, const std::string &ways)
 {
 	std::string error;
@@ -215,6 +236,7 @@ int runFixed(const std::string &path, const std::string &folder, const std::stri
 				++failures;
 			}
 		}
+	failures += sameBitsAsGlslang(frames, "ff-writer-vulkan", "ff-vulkan") + sameBitsAsGlslang(frames, "ff-writer-metal", "ff-metal");
 	return failures ? 1 : 0;
 }
 
@@ -228,7 +250,8 @@ int main(int argc, char **argv)
 		return 2;
 	}
 	if (isFixedCapture(argv[1]))
-		return runFixed(argv[1], argv[2], argc > 3 ? argv[3] : "ff-vulkan,ff-metal,ff-dxvk-vulkan,ff-dxvk-metal");
+		return runFixed(argv[1], argv[2],
+			argc > 3 ? argv[3] : "ff-vulkan,ff-metal,ff-writer-vulkan,ff-writer-metal,ff-dxvk-vulkan,ff-dxvk-metal");
 	std::string error;
 	const auto capture = readCapture(argv[1], error);
 	if (!capture)
@@ -244,7 +267,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	const std::string folder = argv[2];
-	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,dxso-vulkan,dxso-metal";
+	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,writer-metal,writer-vulkan,dxso-vulkan,dxso-metal";
 	std::ofstream(folder + "/vs.asm") << disassemble(*vs);
 	std::ofstream(folder + "/ps.asm") << disassemble(*ps);
 	const uint32_t width = 256, height = 256;
@@ -296,6 +319,7 @@ int main(int argc, char **argv)
 		}
 		frames.emplace(way, std::move(*frame));
 	}
+	failures += sameBitsAsGlslang(frames, "writer-vulkan", "own-vulkan") + sameBitsAsGlslang(frames, "writer-metal", "own-metal");
 	std::printf("reference: the stability rule alone excludes %u pixels; route pairs skip %u tie pixels (%u depth, %u alpha, %u edge)\n",
 		reference.unstable, reference.depthTies + reference.alphaTies + reference.edgeTies, reference.depthTies,
 		reference.alphaTies, reference.edgeTies);
@@ -306,8 +330,8 @@ int main(int argc, char **argv)
 			const bool judged = backend(a->first) == backend(b->first);
 			std::vector<uint8_t> mask = reference.routes;
 			size_t besideReference = 0, dxsoAlone = 0;
-			const bool firstOwn = a->first.rfind("own-", 0) == 0;
-			const bool secondOwn = b->first.rfind("own-", 0) == 0;
+			const bool firstOwn = a->first.rfind("own-", 0) == 0 || a->first.rfind("writer-", 0) == 0;
+			const bool secondOwn = b->first.rfind("own-", 0) == 0 || b->first.rfind("writer-", 0) == 0;
 			if (judged)
 				for (size_t i = 0; i < mask.size(); ++i)
 				{
