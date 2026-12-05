@@ -34,7 +34,8 @@ std::string text(uint32_t value)
 }
 
 Translation buildPixel(uint32_t minor, uint32_t floatConstants, const std::vector<uint32_t> &texcoords, bool diffuse,
-	const std::vector<uint32_t> &textures, bool usesBumpMatrices, const std::string &body)
+	const std::vector<uint32_t> &textures, bool usesBumpMatrices, const std::string &body,
+	const char *alphaTest = "\tif (!d_alpha_pass(oC0.w, 0)) discard;\n")
 {
 	Interface iface;
 	iface.pixel = true;
@@ -70,7 +71,7 @@ Translation buildPixel(uint32_t minor, uint32_t floatConstants, const std::vecto
 	glsl += "layout(location = 0) out vec4 out_c0;\n"
 		"void main()\n{\n" + body +
 		"\toC0.xyz = mix(U.fogColor.xyz, oC0.xyz, d_fog_factor(in_l" + text(varyingFog) + ".x, 1.0 / gl_FragCoord.w, 0));\n"
-		"\tif (!d_alpha_pass(oC0.w, 0)) discard;\n"
+		+ alphaTest +
 		"\tout_c0 = oC0;\n"
 		"}\n";
 
@@ -101,7 +102,10 @@ Translation terrainShadowCutoutDepth()
 		"\tscaled = scaled * c0.y * 4.0;\n"
 		"\toC0.y = fract(scaled);\n"
 		"\toC0.x = oC0.y * c0.z + oC0.x;\n"
-		"\toC0.w = cutout.w;\n");
+		"\toC0.w = cutout.w;\n",
+		"\tif (c0.z == 0.0) {\n"
+		"\t\tif (U.alphaTest.x != 0.0 && !(oC0.w > U.alphaTest.y / 255.0)) discard;\n"
+		"\t} else if (!d_alpha_pass(oC0.w, 0)) discard;\n");
 }
 
 Translation terrainShadowReceive()
