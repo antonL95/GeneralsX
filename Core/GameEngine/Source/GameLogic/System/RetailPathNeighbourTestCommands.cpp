@@ -2,8 +2,11 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 #include <string_view>
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -101,6 +104,24 @@ Object* firstMember(const Object* horde)
 	return first;
 }
 
+void routeProbe(const RetailTestCommands::Context& ctx)
+{
+	const Object* horde = ctx.requireObject();
+	const ContainModuleInterface* contain = horde ? horde->getContain() : nullptr;
+	if (!contain)
+		return;
+	std::vector<ObjectID> routed;
+	for (const Object* member : *contain->getContainedItemsList())
+		if (const AIUpdateInterface* ai = member->getAI(); ai && ai->hasMemberRoute())
+			routed.push_back(member->getID());
+	std::sort(routed.begin(), routed.end());
+	std::string ids;
+	for (const ObjectID id : routed)
+		ids += (ids.empty() ? "" : ",") + std::to_string(id);
+	std::fprintf(stderr, "TEST path-member-routes %u %s routes=%zu members=%s\n", ctx.frame, ctx.argument, routed.size(),
+		ids.empty() ? "-" : ids.c_str());
+}
+
 void mateProbe(const RetailTestCommands::Context& ctx)
 {
 	Object* mover = firstMember(ctx.requireObject());
@@ -129,6 +150,7 @@ void registerRetailPathNeighbourTestCommands()
 	registerAction("path-goal-set", setGoal);
 	registerAction("path-neighbour-probe", probe);
 	registerAction("path-mate-probe", mateProbe);
+	registerAction("path-member-routes", routeProbe);
 	registerAction("path-kill", kill);
 	registerAction("path-nudge", nudge);
 #endif
