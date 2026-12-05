@@ -66,6 +66,7 @@ if(APPLE OR TARGET core_render_vulkan)
     set(game_client_dir ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient)
     target_sources(z_render_test PRIVATE RenderLayerUiBatchTest.cpp ${game_client_dir}/LayerUiBatch.cpp
         RenderLayerGlyphPageTest.cpp ${game_client_dir}/LayerGlyphPage.cpp)
+    target_sources(z_render_test PRIVATE RenderLayerCursorTest.cpp ${game_client_dir}/LayerCursorPass.cpp)
     target_include_directories(z_render_test PRIVATE ${game_client_dir} ${render_dir}/..)
 endif()
 if(APPLE OR TARGET core_render_vulkan)

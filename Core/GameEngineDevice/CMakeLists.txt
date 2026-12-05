@@ -179,6 +179,8 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/LayerUiBatch.h
     Source/W3DDevice/GameClient/LayerGlyphPage.cpp
     Source/W3DDevice/GameClient/LayerGlyphPage.h
+    Source/W3DDevice/GameClient/LayerCursorPass.cpp
+    Source/W3DDevice/GameClient/LayerCursorPass.h
     Source/W3DDevice/GameClient/W3DParticleSys.cpp
     Source/W3DDevice/GameClient/W3DPostProcess.cpp
     Source/W3DDevice/GameClient/W3DRetailPostEffect.cpp
