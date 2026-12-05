@@ -70,6 +70,15 @@ struct PostQuadVertex4 {
 	float u3, v3;
 };
 
+static void Use_Plain_Texcoords(int stageCount)
+{
+	for (int stage = 0; stage < stageCount; ++stage)
+	{
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, stage);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	}
+}
+
 static void Leave_Texture_Transform_For_Test()
 {
 	static const bool requested = std::getenv("GENERALSX_TEST_POST_LEFTOVER_TRANSFORM") != nullptr;
@@ -721,12 +730,11 @@ void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int 
 		x1 += glowViewport->X;
 		y0 += glowViewport->Y;
 		y1 += glowViewport->Y;
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCCOLOR);
 	}
 
+	Use_Plain_Texcoords(tex1 ? 2 : 1);
 	pDev->SetTexture(0, tex0);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
@@ -806,6 +814,7 @@ void W3DPostProcess::renderQuad4Tap(IDirect3DTexture8 *tex, DWORD pixelShader, i
 	float x1 = (float)width - 0.5f;
 	float y1 = (float)height - 0.5f;
 
+	Use_Plain_Texcoords(4);
 	for (int stage = 0; stage < 4; ++stage)
 	{
 		pDev->SetTexture(stage, tex);
