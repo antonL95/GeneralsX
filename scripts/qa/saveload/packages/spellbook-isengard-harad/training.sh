@@ -46,7 +46,7 @@ COMBATPARTIALS state frame=604 object=PlyrCreeps:GoblinFighter:0 health=50.0 max
 CMDTRIGGER cast frame=610 player=Player_1 button=Command_SpellBookHaradBurningSands slot=10 valid=0
 COMBATPARTIALS state frame=620 object=PlyrCreeps:SpellScorchFoot:0 health=1000.0 max=1000.0 list=SunFlareTrollToStone remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=620 object=Player_1:SpellScorchHall:0 health=7000.0 max=10000.0 list=SunFlareTrollToStone remaining=-1 dealt=1.000 taken=1.000
-COMBATPARTIALS state frame=620 object=PlyrCreeps:MordorMountainTroll:0 health=1900.0 max=2500.0 list=SunFlareTrollToStone remaining=587 dealt=1.000 taken=0.250
+COMBATPARTIALS state frame=620 object=PlyrCreeps:MordorMountainTroll:0 health=2476.0 max=2500.0 list=SunFlareTrollToStone remaining=587 dealt=1.000 taken=0.010
 COMBATPARTIALS state frame=620 object=PlyrCreeps:GoblinFighter:0 health=1.0 max=50.0 list=SunFlareTrollToStone remaining=-1 dealt=1.000 taken=1.000
 TEST weather frame=1195 state=4 end=1201
 TEST weather frame=1210 state=0 end=0
