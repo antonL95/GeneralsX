@@ -45,6 +45,7 @@
 
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/HeightMap.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "Common/PerfTimer.h"
 #include "Common/GlobalData.h"
 #include "Common/Debug.h"
@@ -60,6 +61,7 @@
 #include "GameLogic/Object.h"
 #include "GameClient/Drawable.h"
 #include <algorithm>
+#include <vector>
 
 
 #define BRIDGE_OFFSET_FACTOR	0.25f	//amount to raise tracks above bridges.
@@ -834,15 +836,17 @@ Try improving the fit to vertical surfaces like cliffs.
 	diffuseLight = REAL_TO_INT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16);
 	Real numFadedEdges=m_maxTankTrackEdges-m_maxTankTrackOpaqueEdges;
 
-	//check if there is anything to draw and fill vertex buffer
+	auto *terrainScene = W3DLayerTerrainScene::Active();
+	std::vector<VertexFormatXYZDUV1> layerVertices;
 	if (m_edgesToFlush >= 2)
 	{
+		if (terrainScene)
+			layerVertices.reserve(static_cast<std::size_t>(m_edgesToFlush) * 2);
 		DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexBuffer);
 		VertexFormatXYZDUV1 *verts = (VertexFormatXYZDUV1*)lockVtxBuffer.Get_Vertex_Array();
 		trackStartIndex=0;
 
 		mod=m_usedModules;
-		//Fill our vertex buffer with all the tracks
 		while( mod )
 		{
 			Int i,index;
@@ -856,52 +860,53 @@ Try improving the fit to vertical surfaces like cliffs.
 					if (index >= m_maxTankTrackEdges)
 						index=0;
 
-					endPoint=&mod->m_edges[index].endPointPos[0];	//left endpoint
+					endPoint=&mod->m_edges[index].endPointPos[0];
 					endPointUV=&mod->m_edges[index].endPointUV[0];
 
 					distanceFade=1.0f;
 
-					if ((mod->m_activeEdgeCount -1 -i) >= m_maxTankTrackOpaqueEdges)// && i < (MAX_PER_TRACK_EDGE_COUNT-FORCE_FADE_AT_EDGE))
+					if ((mod->m_activeEdgeCount -1 -i) >= m_maxTankTrackOpaqueEdges)
 					{
-						//we're getting close to the limit on the number of track pieces allowed
-						//so force it to fade out.
 						distanceFade=1.0f-(float)((mod->m_activeEdgeCount -i)-m_maxTankTrackOpaqueEdges)/numFadedEdges;
 					}
 
-					distanceFade *= mod->m_edges[index].alpha;	//adjust fade with distance from start of track
+					distanceFade *= mod->m_edges[index].alpha;
 
-					verts->x=endPoint->X;
-					verts->y=endPoint->Y;
-					verts->z=endPoint->Z;
+					VertexFormatXYZDUV1 leftVertex{};
+					leftVertex.x=endPoint->X;
+					leftVertex.y=endPoint->Y;
+					leftVertex.z=endPoint->Z;
+					leftVertex.u1=endPointUV->X;
+					leftVertex.v1=endPointUV->Y;
+					leftVertex.diffuse=diffuseLight | ( REAL_TO_INT(distanceFade*255.0f) <<24);
+					*verts++ = leftVertex;
+					if (terrainScene)
+						layerVertices.push_back(leftVertex);
 
-					verts->u1=endPointUV->X;
-					verts->v1=endPointUV->Y;
-
-					//fade the alpha channel with distance
-					verts->diffuse=diffuseLight | ( REAL_TO_INT(distanceFade*255.0f) <<24);
-					verts++;
-
-					endPoint=&mod->m_edges[index].endPointPos[1];	//right endpoint
+					endPoint=&mod->m_edges[index].endPointPos[1];
 					endPointUV=&mod->m_edges[index].endPointUV[1];
 
-					verts->x=endPoint->X;
-					verts->y=endPoint->Y;
-					verts->z=endPoint->Z;
-
-					verts->u1=endPointUV->X;
-					verts->v1=endPointUV->Y;			///@todo: Add diffuse lighting.
-
-					verts->diffuse=diffuseLight | ( REAL_TO_INT(distanceFade*255.0f) <<24);
-					verts++;
+					VertexFormatXYZDUV1 rightVertex{};
+					rightVertex.x=endPoint->X;
+					rightVertex.y=endPoint->Y;
+					rightVertex.z=endPoint->Z;
+					rightVertex.u1=endPointUV->X;
+					rightVertex.v1=endPointUV->Y;
+					rightVertex.diffuse=diffuseLight | ( REAL_TO_INT(distanceFade*255.0f) <<24);
+					*verts++ = rightVertex;
+					if (terrainScene)
+						layerVertices.push_back(rightVertex);
 				}
 			}
 			mod = mod->m_nextSystem;
 		}
 	}
 
-	//draw the filled vertex buffers
 	if (m_edgesToFlush >= 2)
 	{
+		const Render::TransientAllocation stagedTracks = terrainScene
+			? terrainScene->Stage_Track_Vertices(layerVertices.data(), static_cast<unsigned>(layerVertices.size()))
+			: Render::TransientAllocation{};
 		ShaderClass::Invalidate();
 		DX8Wrapper::Set_Material(m_vertexMaterialClass);
 		DX8Wrapper::Set_Shader(m_shaderClass);
@@ -910,7 +915,8 @@ Try improving the fit to vertical surfaces like cliffs.
 
 		trackStartIndex=0;
 		mod=m_usedModules;
-		DX8Wrapper::Set_Transform(D3DTS_WORLD,mod->Transform);
+		const Matrix3D trackWorld = mod->Transform;
+		DX8Wrapper::Set_Transform(D3DTS_WORLD,trackWorld);
 		while (mod)
 		{
 			if (mod->m_activeEdgeCount >= 2 && mod->Is_Really_Visible())
@@ -918,6 +924,10 @@ Try improving the fit to vertical surfaces like cliffs.
 				DX8Wrapper::Set_Texture(0,mod->m_stageZeroTexture);
 				DX8Wrapper::Set_Index_Buffer_Index_Offset(trackStartIndex);
 				DX8Wrapper::Draw_Triangles(	0,(mod->m_activeEdgeCount-1)*2, 0, mod->m_activeEdgeCount*2);
+				if (terrainScene)
+					terrainScene->Submit_Track(stagedTracks, m_indexBuffer,
+						static_cast<unsigned>((mod->m_activeEdgeCount - 1) * 6),
+						trackStartIndex, trackWorld, mod->m_stageZeroTexture, m_shaderClass);
 
 				trackStartIndex += mod->m_activeEdgeCount*2;
 			}
@@ -925,7 +935,15 @@ Try improving the fit to vertical surfaces like cliffs.
 		}
 	}
 
-	m_edgesToFlush=0;	//reset count for next flush
+	m_edgesToFlush=0;
+}
+
+void TerrainTracksRenderObjClassSystem::forEachLayerResource(
+	const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const
+{
+	fn(nullptr, nullptr, m_indexBuffer);
+	for (const TerrainTracksRenderObjClass *mod = m_usedModules; mod; mod = mod->m_nextSystem)
+		fn(mod->m_stageZeroTexture, nullptr, nullptr);
 }
 
 /**Removes all remaining tracks from the rendering system*/

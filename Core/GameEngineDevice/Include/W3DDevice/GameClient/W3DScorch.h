@@ -19,6 +19,7 @@
 #pragma once
 
 #include <deque>
+#include <functional>
 
 #include "WWMath/vector3.h"
 #include "Common/GameType.h"
@@ -41,6 +42,8 @@ public:
 	virtual void invalidateTexture() = 0;
 	virtual void addScorch(Vector3 location, Real radius, Scorches type) = 0;
 	virtual void drawScorches(WorldHeightMap& map) = 0;
+	virtual void forEachLayerResource(
+		const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &) const {}
 };
 
 class W3DScorch : public W3DScorchInterface
@@ -55,7 +58,9 @@ public:
 	virtual void invalidateBuffers() override;
 	virtual void invalidateTexture() override;
 	virtual void addScorch(Vector3 location, Real radius, Scorches type) override;
-	virtual void drawScorches(WorldHeightMap& map) override;    ///< Draws the scorch mark polygons in m_vertexScorch.
+	virtual void drawScorches(WorldHeightMap& map) override;
+	void forEachLayerResource(
+		const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const override;
 
 private:
 	typedef struct

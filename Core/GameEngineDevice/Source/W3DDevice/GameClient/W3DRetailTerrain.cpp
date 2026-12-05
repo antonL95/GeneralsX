@@ -8,6 +8,7 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/dx8wrapper.h"
@@ -455,6 +456,14 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, TRUE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	renderTerrainPass(&camera);
+	if (auto *terrainScene = W3DLayerTerrainScene::Active(); terrainScene && Is_Hidden() == 0)
+	{
+		W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, &camera);
+		for (Int y = 0; y < m_numVBTilesY; ++y)
+			for (Int x = 0; x < m_numVBTilesX; ++x)
+				terrainScene->Submit_Depth_Prepass(getVertexBufferTile(x, y), m_indexBuffer,
+					static_cast<unsigned>(HEIGHTMAP_POLYGON_NUM * 3), m_shaderClass);
+	}
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, zFunc);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, zWrite);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
@@ -542,6 +551,61 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
 			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices)});
 	const bool drawn = authoredShadow || drawnPlain;
+	if (drawn)
+	{
+		if (auto *terrainScene = W3DLayerTerrainScene::Active())
+		{
+			W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, &camera);
+			float layerWorld[4][4] = {};
+			float layerView[4][4] = {};
+			float layerInvView[4][4] = {};
+			float layerProjection[4][4] = {};
+			float layerViewProjection[4][4] = {};
+			W3DLayerTerrainScene::Camera_Effect_Matrices(camera, layerWorld, layerView, layerInvView,
+				layerProjection, layerViewProjection);
+			const auto layerFog = W3DLayerTerrainScene::Fog_From_Scene(Scene);
+			const auto layerSetBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> floats,
+				std::span<int> bools) {
+				if (!bools.empty() || floats.empty())
+					return;
+				const auto &name = binding.name;
+				if (name == "World" || name == "WorldI")
+					W3DLayerTerrainScene::Write_Matrix_Registers(floats, layerWorld);
+				else if (name == "WorldViewI" || name == "ViewI")
+					W3DLayerTerrainScene::Write_Matrix_Registers(floats, layerInvView);
+				else if (name == "WorldViewProjection")
+					W3DLayerTerrainScene::Write_Matrix_Registers(floats, layerViewProjection);
+				else if (name == "Fog")
+					std::copy_n(layerFog.begin(), std::min(layerFog.size(), floats.size()), floats.begin());
+				else
+					setBinding(binding, floats, bools);
+			};
+
+			std::vector<W3DLayerRetailTerrainBlockSerials> blockSerials;
+			blockSerials.reserve(runtime.blocks.size());
+			for (const auto &block : runtime.blocks)
+			{
+				W3DLayerRetailTerrainBlockSerials entry;
+				entry.baseSerial = block.baseSerial;
+				entry.baseIndexCount = static_cast<std::uint32_t>(((block.baseEnd - block.baseStart) / 4) * 6);
+				entry.blendSerial = block.blendSerial;
+				entry.blendIndexCount = static_cast<std::uint32_t>(((block.blendEnd - block.blendStart) / 4) * 6);
+				blockSerials.push_back(entry);
+			}
+			W3DLayerRetailTerrainTextures layerTextures;
+			layerTextures.base = m_stageZeroTexture;
+			layerTextures.cloud = peekCloudTexture();
+			layerTextures.macro = m_stageThreeTexture;
+			layerTextures.thirdAtlas = authoredShadow ? m_stageOneTexture : nullptr;
+			layerTextures.shadowMap = authoredShadow ? shadowTexture : nullptr;
+			terrainScene->Submit_Retail_Terrain(authoredShadow, blocksHeld ? runtime.serial : 0, blockSerials,
+				authoredShadow ? std::span<const RetailFX::TerrainVertex>(runtime.third)
+				               : std::span<const RetailFX::TerrainVertex>{},
+				authoredShadow ? std::span<const std::uint32_t>(runtime.thirdIndices)
+				               : std::span<const std::uint32_t>{},
+				layerSetBinding, layerTextures);
+		}
+	}
 	auto &reported = authoredShadow ? runtime.drewShadow : runtime.drew;
 	if (drawn && !reported)
 	{

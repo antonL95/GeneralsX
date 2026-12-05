@@ -32,6 +32,8 @@
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
 
+#include <functional>
+
 #define MAX_TRACK_EDGE_COUNT	100	//maximum number of edges or divisions in track mark
 #define MAX_TRACK_OPAQUE_EDGE	25	//linear fade of edges will begin at this edge
 #define FADE_TIME_FRAMES 300000	// 300 seconds at 30 fps - time to fade out an edge and remove it from the system.
@@ -129,6 +131,8 @@ public:
 
 	TerrainTracksRenderObjClass *bindTrack(RenderObjClass *renderObject, Real length, const Char *texturename);	///<track object to be controlled by owner
 	void unbindTrack( TerrainTracksRenderObjClass *mod );	///<releases control of track object
+	void forEachLayerResource(
+		const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const;
 
 protected:
 	DX8VertexBufferClass		*m_vertexBuffer;	///<vertex buffer used to draw all tracks

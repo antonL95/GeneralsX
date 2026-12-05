@@ -82,6 +82,7 @@ public:
 	virtual	void adjustTerrainLOD(Int adj) override;
 	virtual void reset() override;
 	void prepareDraw() override;
+	void forEachLayerTerrainBuffer(const std::function<void(DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const override;
 	virtual void doPartialUpdate(const IRegion2D &partialRange, WorldHeightMap *htMap, RefRenderObjListIterator *pLightsIterator) override;
 
 	virtual void oversizeTerrain(Int tilesToOversize) override; ///< Oversize the visible terrain area.

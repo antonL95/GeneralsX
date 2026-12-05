@@ -60,6 +60,7 @@ enum
 #include "W3DDevice/GameClient/W3DTreeBuffer.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1893,7 +1894,7 @@ void W3DTreeBuffer::pushAsideTree(DrawableID id, const Coord3D *pusherPos,
 
 DECLARE_PERF_TIMER(Tree_Render)
 
-bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
+bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraClass *camera)
 {
 	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject || ShaderClass::Is_Backface_Culling_Inverted() ||
 		m_retailVertices[batch].size() != static_cast<size_t>(m_curNumTreeVertices[batch]) ||
@@ -1965,8 +1966,44 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway)
 	};
 	const bool drawn = m_vegetationPass->drawVegetation(device, m_retailVertices[batch], m_retailIndices[batch], setBinding, getTexture);
 	if (drawn)
+	{
 		DX8Wrapper::User_Pointer_Drawn("effect-vegetation", {User_Pointer_Span(m_retailVertices[batch])},
 			{User_Pointer_Span(m_retailIndices[batch])});
+		if (auto *terrainScene = W3DLayerTerrainScene::Active(); terrainScene && camera)
+		{
+			W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, camera);
+			float layerWorld[4][4] = {};
+			float layerView[4][4] = {};
+			float layerInvView[4][4] = {};
+			float layerProjection[4][4] = {};
+			float layerViewProjection[4][4] = {};
+			W3DLayerTerrainScene::Camera_Effect_Matrices(*camera, layerWorld, layerView, layerInvView,
+				layerProjection, layerViewProjection);
+			const auto layerFog = W3DLayerTerrainScene::Fog_From_Scene(TheTerrainRenderObject->Get_Scene());
+			const auto layerSetBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values,
+				std::span<int> bools) {
+				if (values.empty())
+					return;
+				const auto &name = binding.name;
+				if (name == "WorldViewProjection")
+					W3DLayerTerrainScene::Write_Matrix_Registers(values, layerViewProjection);
+				else if (name == "World")
+					W3DLayerTerrainScene::Write_Matrix_Registers(values, layerWorld);
+				else if (name == "ViewI")
+					W3DLayerTerrainScene::Write_Matrix_Registers(values, layerInvView);
+				else if (name == "Fog")
+					std::copy_n(layerFog.begin(), std::min(layerFog.size(), values.size()), values.begin());
+				else
+					setBinding(binding, values, bools);
+			};
+			W3DLayerRetailVegetationTextures layerTextures;
+			layerTextures.base = m_treeTexture;
+			layerTextures.shroud = shroud->getShroudTexture();
+			layerTextures.cloud = TheTerrainRenderObject->peekCloudTexture();
+			terrainScene->Submit_Retail_Vegetation(m_retailVertices[batch], m_retailIndices[batch],
+				layerSetBinding, layerTextures);
+		}
+	}
 	if (!m_tracedVegetation && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS")) {
 		m_tracedVegetation = true;
 		std::fprintf(stderr, "[RetailFX] %s Vegetation Default (%d atlas vertices)\n",
@@ -2257,7 +2294,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		if (m_curNumTreeIndices[bNdx]==0) {
 			break;
 		}
-		if (drawRetailVegetation(bNdx, swayFactor))
+		if (drawRetailVegetation(bNdx, swayFactor, camera))
 			continue;
 		DX8Wrapper::Set_Index_Buffer(m_indexTree[bNdx],0);
 		DX8Wrapper::Set_Vertex_Buffer(m_vertexTree[bNdx]);

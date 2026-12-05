@@ -240,6 +240,7 @@ public:
 	void freeTreeBuffers();									 ///< Frees the index and vertex buffers.
 	void releaseModelShadows();
 	void castRetailShadows(RetailTerrainShadow &shadow);
+	TextureClass *peekTreeTexture() const { return m_treeTexture; }
 
 private:
 	enum { MAX_TREE_VERTEX=30000,
@@ -312,7 +313,7 @@ protected:
 	void updateSway(const BreezeInfo& info);
 	void loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *pDynamicLightsIterator); ///< Fills the index and vertex buffers for drawing.
 	void updateVertexBuffer(); ///< Fills the index and vertex buffers for drawing.
-	bool drawRetailVegetation(Int batch, const Vector3 *sway);
+	bool drawRetailVegetation(Int batch, const Vector3 *sway, CameraClass *camera);
 	void drawModelShadows(CameraClass *camera, Real stretchX, Real stretchY); ///< the object trees' shadows
 	Int  addShadowTexture(TextureClass *tex);	///< index of this texture in the shadow list, adding it if new
 	void cull(const CameraClass * camera);						 ///< Culls the trees.

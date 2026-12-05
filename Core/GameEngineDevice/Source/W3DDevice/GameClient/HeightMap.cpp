@@ -79,6 +79,7 @@
 #include "W3DDevice/GameClient/W3DBridgeBuffer.h"
 #include "W3DDevice/GameClient/W3DWaypointBuffer.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DWater.h"
@@ -1968,6 +1969,8 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	}
 #endif
 
+	W3DLayerTerrainScene::ScopedCamera layerCameraScope(W3DLayerTerrainScene::Active(), &rinfo.Camera);
+
 	DX8Wrapper::Set_Light_Environment(rinfo.light_environment);
 
 	// Force shaders to update.
@@ -2198,6 +2201,22 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		{
 			rinfo.Peek_Additional_Pass(0)->Install_Materials();
 			renderTerrainPass(&rinfo.Camera);
+			if (auto *terrainScene = W3DLayerTerrainScene::Active(); terrainScene && Is_Hidden() == 0)
+			{
+#if defined(RTS_DEBUG)
+				const bool alphaFogOfWar = TheGlobalData && TheGlobalData->m_fogOfWarOn;
+#else
+				const bool alphaFogOfWar = false;
+#endif
+				const ShaderClass shroudShader = alphaFogOfWar
+					? ShaderClass::_PresetAlphaSpriteShader
+					: ShaderClass::_PresetMultiplicativeSpriteShader;
+				for (Int row = 0; row < m_numVBTilesY; ++row)
+					for (Int col = 0; col < m_numVBTilesX; ++col)
+						terrainScene->Submit_Shroud(getVertexBufferTile(col, row), m_indexBuffer,
+							static_cast<unsigned>(HEIGHTMAP_POLYGON_NUM * 3), m_shroud, m_map,
+							alphaFogOfWar, shroudShader);
+			}
 			rinfo.Peek_Additional_Pass(0)->UnInstall_Materials();
 		}
 
@@ -2227,6 +2246,18 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 
 
 ///Performs additional terrain rendering pass, blending in the black shroud texture.
+void HeightMapRenderObjClass::forEachLayerTerrainBuffer(
+	const std::function<void(DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const
+{
+	BaseHeightMapRenderObjClass::forEachLayerTerrainBuffer(fn);
+	fn(nullptr, m_indexBuffer);
+	if (m_vertexBufferTiles)
+	{
+		for (Int i = 0; i < m_numVertexBufferTiles; ++i)
+			fn(m_vertexBufferTiles[i], nullptr);
+	}
+}
+
 void HeightMapRenderObjClass::renderTerrainPass(CameraClass *pCamera)
 {
 	DX8Wrapper::Set_Transform(D3DTS_WORLD,Matrix3D(true));
@@ -2283,6 +2314,10 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 	if (maxBlendTiles > 10000)	//we can only fit about 10000 tiles into a single VB.
 		maxBlendTiles = 10000;
 
+	auto *terrainScene = W3DLayerTerrainScene::Active();
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
+	std::vector<std::uint16_t> layerIndices;
+
 	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,DX8_FVF_XYZNDUV2,maxBlendTiles*4);
 	DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,maxBlendTiles*6);
 	{
@@ -2296,7 +2331,6 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 
 		const UnsignedShort* data = m_map->getDataPtr();
 
-		//Loop over visible terrain and extract all the tiles that need extra blend
 		Int drawEdgeY=m_map->getDrawOrgY()+m_map->getDrawHeight()-1;
 		Int drawEdgeX=m_map->getDrawOrgX()+m_map->getDrawWidth()-1;
 		if (drawEdgeX > (m_map->getXExtent()-1))
@@ -2309,7 +2343,7 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 		for (Int j=0; j<m_numExtraBlendTiles; j++)
 		{
 			if (vertexCount >= (maxBlendTiles*4))
-				break;	//no room in vertex buffer
+				break;
 
 			Real U[4],V[4];
 			UnsignedByte alpha[4];
@@ -2321,86 +2355,56 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 				y >= drawStartY && y < drawEdgeY &&
 				m_map->getExtraAlphaUVData(x,y,U,V,alpha,&flipState, &cliffState))
 			{
-				//this tile is inside visible region and has 3rd blend layer.
-
 				Int idx = x+y*xExtent;
 
 				Real p0=m_map->toWorldHeight(data[idx]);
 				Real p1=m_map->toWorldHeight(data[idx+1]);
 				Real p2=m_map->toWorldHeight(data[idx + 1 + xExtent]);
 				Real p3=m_map->toWorldHeight(data[idx + xExtent]);
-				if (cliffState && abs(p0-p2) > abs(p1-p3))	//cliffs sometimes force a flip
+				if (cliffState && abs(p0-p2) > abs(p1-p3))
 					flipState = TRUE;
 
-				vb->x=(x-border)*MAP_XY_FACTOR;
-				vb->y=(y-border)*MAP_XY_FACTOR;
-				vb->z=p0;
-				vb->nx=0;
-				vb->ny=0;
-				vb->nz=0;
-				vb->diffuse=(alpha[0]<<24)|(getStaticDiffuse(x,y) & 0x00ffffff);
-				vb->u1=U[0];
-				vb->v1=V[0];
-				vb->u2=0;
-				vb->v2=0;
-				vb++;
+				const Int cx[4] = {x, x + 1, x + 1, x};
+				const Int cy[4] = {y, y, y + 1, y + 1};
+				const Real pz[4] = {p0, p1, p2, p3};
+				for (Int c = 0; c < 4; ++c)
+				{
+					VertexFormatXYZNDUV2 v{};
+					v.x = (cx[c] - border) * MAP_XY_FACTOR;
+					v.y = (cy[c] - border) * MAP_XY_FACTOR;
+					v.z = pz[c];
+					v.diffuse = (static_cast<UnsignedInt>(alpha[c]) << 24) | (getStaticDiffuse(cx[c], cy[c]) & 0x00ffffffu);
+					v.u1 = U[c];
+					v.v1 = V[c];
+					*vb++ = v;
+					if (terrainScene)
+						layerVerts.push_back(v);
+				}
 
-				vb->x=(x+1-border)*MAP_XY_FACTOR;
-				vb->y=(y-border)*MAP_XY_FACTOR;
-				vb->z=p1;
-				vb->nx=0;
-				vb->ny=0;
-				vb->nz=0;
-				vb->diffuse=(alpha[1]<<24)|(getStaticDiffuse(x+1,y) & 0x00ffffff);
-				vb->u1=U[1];
-				vb->v1=V[1];
-				vb->u2=0;
-				vb->v2=0;
-				vb++;
-
-				vb->x=(x+1-border)*MAP_XY_FACTOR;
-				vb->y=(y+1-border)*MAP_XY_FACTOR;
-				vb->z=p2;
-				vb->nx=0;
-				vb->ny=0;
-				vb->nz=0;
-				vb->diffuse=(alpha[2]<<24)|(getStaticDiffuse(x+1,y+1) & 0x00ffffff);
-				vb->u1=U[2];
-				vb->v1=V[2];
-				vb->u2=0;
-				vb->v2=0;
-				vb++;
-
-				vb->x=(x-border)*MAP_XY_FACTOR;
-				vb->y=(y+1-border)*MAP_XY_FACTOR;
-				vb->z=p3;
-				vb->nx=0;
-				vb->ny=0;
-				vb->nz=0;
-				vb->diffuse=(alpha[3]<<24)|(getStaticDiffuse(x,y+1) & 0x00ffffff);
-				vb->u1=U[3];
-				vb->v1=V[3];
-				vb->u2=0;
-				vb->v2=0;
-				vb++;
-
+				UnsignedShort q[6];
 				if (flipState)
 				{
-					ib[0]=1+vertexCount;
-					ib[1]=3+vertexCount;
-					ib[2]=0+vertexCount;
-					ib[3]=1+vertexCount;
-					ib[4]=2+vertexCount;
-					ib[5]=3+vertexCount;
+					q[0] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[1] = static_cast<UnsignedShort>(3 + vertexCount);
+					q[2] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[3] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[4] = static_cast<UnsignedShort>(2 + vertexCount);
+					q[5] = static_cast<UnsignedShort>(3 + vertexCount);
 				}
 				else
 				{
-					ib[0]=0+vertexCount;
-					ib[1]=2+vertexCount;
-					ib[2]=3+vertexCount;
-					ib[3]=0+vertexCount;
-					ib[4]=1+vertexCount;
-					ib[5]=2+vertexCount;
+					q[0] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[1] = static_cast<UnsignedShort>(2 + vertexCount);
+					q[2] = static_cast<UnsignedShort>(3 + vertexCount);
+					q[3] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[4] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[5] = static_cast<UnsignedShort>(2 + vertexCount);
+				}
+				for (Int c = 0; c < 6; ++c)
+				{
+					ib[c] = q[c];
+					if (terrainScene)
+						layerIndices.push_back(q[c]);
 				}
 				ib += 6;
 				vertexCount +=4;
@@ -2467,10 +2471,15 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 			{
 				W3DShaderManager::setShader(st, pass);
 				if (Is_Hidden() == 0) {
-					DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);	//draw a quad, 2 triangles, 4 verts
+					DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);
 					m_numVisibleExtraBlendTiles += indexCount/6;
 				}
 			}
+			if (terrainScene && Is_Hidden() == 0)
+				terrainScene->Submit_Blend3(layerVerts.data(), static_cast<unsigned>(layerVerts.size()),
+					layerIndices.data(), static_cast<unsigned>(layerIndices.size()),
+					m_stageOneTexture, doCloud ? m_stageTwoTexture : nullptr,
+					useMacroTexture() ? m_stageThreeTexture : nullptr, m_map, shader);
 			W3DShaderManager::resetShader(st);
 		}
   }

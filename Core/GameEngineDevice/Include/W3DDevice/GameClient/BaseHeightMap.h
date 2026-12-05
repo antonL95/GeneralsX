@@ -36,6 +36,8 @@
 #include "Common/GameType.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 
+#include <functional>
+
 #define MAX_ENABLED_DYNAMIC_LIGHTS 20
 class W3DTreeBuffer;
 class RetailTerrainShadow;
@@ -189,6 +191,8 @@ public:
 	void removeModelShadow(DrawableID id);
 	W3DBridgeBuffer *getBridgeBuffer() { return m_bridgeBuffer; }
 	const W3DPropBuffer *getPropBuffer() const { return m_propBuffer; }
+	virtual void forEachLayerTerrainTexture(const std::function<void(TextureClass *)> &fn) const;
+	virtual void forEachLayerTerrainBuffer(const std::function<void(DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const;
 
 	/// Add a bib at location.
 	void addTerrainBib(Vector3 corners[4], ObjectID id, Bool highlight);

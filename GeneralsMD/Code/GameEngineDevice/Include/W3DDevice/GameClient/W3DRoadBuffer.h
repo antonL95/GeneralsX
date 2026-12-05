@@ -60,6 +60,8 @@
 #include "Common/GameType.h"
 #include "Common/AsciiString.h"
 
+#include <functional>
+
 //-----------------------------------------------------------------------------
 //           Forward References
 //-----------------------------------------------------------------------------
@@ -172,6 +174,7 @@ public:
 	Int getUniqueID() {return m_uniqueID;};
 	DX8VertexBufferClass	*getVB() {return m_vertexRoad;};
 	DX8IndexBufferClass		*getIB() {return m_indexRoad;}
+	TextureClass			*getTexture() const {return m_roadTexture;}
 	Int getNumVertices() {return m_numRoadVertices;}
 	void setNumIndices(Int num) {m_numRoadIndices=num;}
 	void setNumVertices(Int num) {m_numRoadVertices=num;}
@@ -209,6 +212,8 @@ public:
 	void updateLighting();
 	/// Notifies that the camera moved.
 	void updateCenter();
+	void forEachLayerResource(
+		const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const;
 
 protected:
 	RoadType *m_roadTypes;	///<Roads texture

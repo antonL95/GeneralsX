@@ -60,6 +60,7 @@
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
@@ -3323,6 +3324,7 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	}
 	m_updateBuffers = false;
 
+	W3DLayerTerrainScene::ScopedCamera cameraScope(W3DLayerTerrainScene::Active(), camera);
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {
 			if (stacking != m_roadTypes[i].getStacking()) {
@@ -3352,8 +3354,15 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 #endif
 			}
 
-			if (!wireframe)	//shader was applied at least once?
+			if (!wireframe)
+			{
+				if (auto *terrainScene = W3DLayerTerrainScene::Active())
+					terrainScene->Submit_Road(m_roadTypes[i].getVB(), m_roadTypes[i].getIB(),
+						static_cast<unsigned>(m_roadTypes[i].getNumIndices()),
+						m_roadTypes[i].getTexture(), cloudTexture, noiseTexture, m_map,
+						ShaderClass::_PresetOpaqueShader);
  				W3DShaderManager::resetShader(st);
+			}
 		}
 	}
 #ifdef LOG_STATS
@@ -3388,6 +3397,15 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	}
 #endif
 	m_curRoadType = 0;
+}
+
+void W3DRoadBuffer::forEachLayerResource(
+	const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const
+{
+	if (!m_roadTypes)
+		return;
+	for (Int i = 0; i < m_maxRoadTypes; ++i)
+		fn(m_roadTypes[i].getTexture(), m_roadTypes[i].getVB(), m_roadTypes[i].getIB());
 }
 
 

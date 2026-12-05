@@ -23,6 +23,7 @@
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/dx8wrapper.h"
 
@@ -128,6 +129,16 @@ void W3DScorch::drawScorches(WorldHeightMap& map)
 
 	DX8Wrapper::Set_Texture(0, m_scorchTexture);
 	DX8Wrapper::Draw_Triangles(0, m_curNumScorchIndices / 3, 0, m_curNumScorchVertices);
+	if (auto *terrainScene = W3DLayerTerrainScene::Active())
+		terrainScene->Submit_Scorch(m_vertexScorch, m_indexScorch,
+			static_cast<unsigned>(m_curNumScorchIndices), m_scorchTexture,
+			ShaderClass::_PresetAlphaShader);
+}
+
+void W3DScorch::forEachLayerResource(
+	const std::function<void(TextureClass *, DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const
+{
+	fn(m_scorchTexture, m_vertexScorch, m_indexScorch);
 }
 
 static Real getMapHeight(WorldHeightMap& map, Int x, Int y)

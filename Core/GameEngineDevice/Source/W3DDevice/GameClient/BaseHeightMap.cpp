@@ -78,6 +78,7 @@
 #include "W3DDevice/GameClient/W3DBridgeBuffer.h"
 #include "W3DDevice/GameClient/W3DWaypointBuffer.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DScorch.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -2422,6 +2423,10 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,D3DCOLORWRITEENABLE_ALPHA);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_TEXCOORDINDEX, 0);
 
+	auto *terrainScene = W3DLayerTerrainScene::Active();
+	W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, pCamera);
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
+	std::vector<std::uint16_t> layerIndices;
 
 	while (j != m_numShoreLineTiles)
 	{
@@ -2429,7 +2434,6 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 		DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,DEFAULT_MAX_BATCH_SHORELINE_TILES*6);
 
 		{
-			//Need to put this in another code block so vb/ib gets automatically locked/unlocked by destructors
 			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 			VertexFormatXYZNDUV2 *vb= lock.Get_Formatted_Vertex_Array();
 			DynamicIBAccessClass::WriteLockClass lockib(&ib_access);
@@ -2438,12 +2442,13 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 			{	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,D3DCOLORWRITEENABLE_BLUE|D3DCOLORWRITEENABLE_GREEN|D3DCOLORWRITEENABLE_RED);
 				return;
 			}
+			layerVerts.clear();
+			layerIndices.clear();
 
-			//Loop over visible terrain and extract all the tiles that need shoreline blend
 			for (; j<m_numShoreLineTiles; j++)
 			{
 				if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES*4))
-					break;	//no room in vertex buffer
+					break;
 
 				shoreLineTileInfo *shoreInfo=&m_shoreLineTilePositions[j];
 
@@ -2452,77 +2457,43 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 
 				if (x >= drawStartX && x < drawEdgeX &&	y >= drawStartY && y < drawEdgeY)
 				{
-					//this tile is inside visible region
+					const Real u[4] = {shoreInfo->t0, shoreInfo->t1, shoreInfo->t2, shoreInfo->t3};
+					for (Int c = 0; c < 4; ++c)
+					{
+						VertexFormatXYZNDUV2 v{};
+						v.x = shoreInfo->verts[c * 3 + 0];
+						v.y = shoreInfo->verts[c * 3 + 1];
+						v.z = shoreInfo->verts[c * 3 + 2];
+						v.u1 = u[c];
+						*vb++ = v;
+						if (terrainScene)
+							layerVerts.push_back(v);
+					}
 
-					vb->x = shoreInfo->verts[0];
-					vb->y = shoreInfo->verts[1];
-					vb->z = shoreInfo->verts[2];
-					vb->nx=0;	//filling these to keep AGP write buffer happy.
-					vb->ny=0;
-					vb->nz=0;
-					vb->diffuse=0;
-					vb->u1=shoreInfo->t0;
-					vb->v1=0;
-					vb->u2=0;
-					vb->v2=0;
-					vb++;
-
-					vb->x = shoreInfo->verts[3];
-					vb->y = shoreInfo->verts[4];
-					vb->z = shoreInfo->verts[5];
-					vb->nx=0;	//filling these to keep AGP write buffer happy.
-					vb->ny=0;
-					vb->nz=0;
-					vb->diffuse=0;
-					vb->u1=shoreInfo->t1;
-					vb->v1=0;
-					vb->u2=0;
-					vb->v2=0;
-					vb++;
-
-					vb->x = shoreInfo->verts[6];
-					vb->y = shoreInfo->verts[7];
-					vb->z = shoreInfo->verts[8];
-					vb->nx=0;	//filling these to keep AGP write buffer happy.
-					vb->ny=0;
-					vb->nz=0;
-					vb->diffuse=0;
-					vb->u1=shoreInfo->t2;
-					vb->v1=0;
-					vb->u2=0;
-					vb->v2=0;
-					vb++;
-
-					vb->x = shoreInfo->verts[9];
-					vb->y = shoreInfo->verts[10];
-					vb->z = shoreInfo->verts[11];
-					vb->nx=0;	//filling these to keep AGP write buffer happy.
-					vb->ny=0;
-					vb->nz=0;
-					vb->diffuse=0;
-					vb->u1=shoreInfo->t3;
-					vb->v1=0;
-					vb->u2=0;
-					vb->v2=0;
-					vb++;
-
+					UnsignedShort q[6];
 					if (m_map->getQuickFlipState(x,y))
 					{
-						ib[0]=1+vertexCount;
-						ib[1]=3+vertexCount;
-						ib[2]=0+vertexCount;
-						ib[3]=1+vertexCount;
-						ib[4]=2+vertexCount;
-						ib[5]=3+vertexCount;
+						q[0] = static_cast<UnsignedShort>(1 + vertexCount);
+						q[1] = static_cast<UnsignedShort>(3 + vertexCount);
+						q[2] = static_cast<UnsignedShort>(0 + vertexCount);
+						q[3] = static_cast<UnsignedShort>(1 + vertexCount);
+						q[4] = static_cast<UnsignedShort>(2 + vertexCount);
+						q[5] = static_cast<UnsignedShort>(3 + vertexCount);
 					}
 					else
 					{
-						ib[0]=0+vertexCount;
-						ib[1]=2+vertexCount;
-						ib[2]=3+vertexCount;
-						ib[3]=0+vertexCount;
-						ib[4]=1+vertexCount;
-						ib[5]=2+vertexCount;
+						q[0] = static_cast<UnsignedShort>(0 + vertexCount);
+						q[1] = static_cast<UnsignedShort>(2 + vertexCount);
+						q[2] = static_cast<UnsignedShort>(3 + vertexCount);
+						q[3] = static_cast<UnsignedShort>(0 + vertexCount);
+						q[4] = static_cast<UnsignedShort>(1 + vertexCount);
+						q[5] = static_cast<UnsignedShort>(2 + vertexCount);
+					}
+					for (Int c = 0; c < 6; ++c)
+					{
+						ib[c] = q[c];
+						if (terrainScene)
+							layerIndices.push_back(q[c]);
 					}
 					ib += 6;
 					vertexCount +=4;
@@ -2535,7 +2506,11 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass *pCamera)
 		{
 			DX8Wrapper::Set_Index_Buffer(ib_access,0);
 			DX8Wrapper::Set_Vertex_Buffer(vb_access);
-			DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);	//draw a quad, 2 triangles, 4 verts
+			DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);
+			if (terrainScene)
+				terrainScene->Submit_Shore(layerVerts.data(), static_cast<unsigned>(layerVerts.size()),
+					layerIndices.data(), static_cast<unsigned>(layerIndices.size()),
+					m_destAlphaTexture, unlitShader);
 			m_numVisibleShoreLineTiles += indexCount/6;
 		}
 
@@ -2610,6 +2585,10 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 
 	Bool isDone=FALSE;
 	Int lastRenderedTile=0;
+	auto *terrainScene = W3DLayerTerrainScene::Active();
+	W3DLayerTerrainScene::ScopedCamera cameraScope(terrainScene, pCamera);
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
+	std::vector<std::uint16_t> layerIndices;
 
 	while (!isDone)
 	{
@@ -2617,7 +2596,6 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 		DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,DEFAULT_MAX_BATCH_SHORELINE_TILES*6);
 
 		{
-			//Need to put this in another code block so vb/ib gets automatically locked/unlocked by destructors
 			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 			VertexFormatXYZNDUV2 *vb= lock.Get_Formatted_Vertex_Array();
 			DynamicIBAccessClass::WriteLockClass lockib(&ib_access);
@@ -2626,20 +2604,61 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 			{	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,D3DCOLORWRITEENABLE_BLUE|D3DCOLORWRITEENABLE_GREEN|D3DCOLORWRITEENABLE_RED);
 				return;
 			}
+			layerVerts.clear();
+			layerIndices.clear();
+			auto emitShoreQuad = [&](const shoreLineTileInfo &info, Bool flip) {
+				const Real u[4] = {info.t0, info.t1, info.t2, info.t3};
+				for (Int c = 0; c < 4; ++c)
+				{
+					VertexFormatXYZNDUV2 v{};
+					v.x = info.verts[c * 3 + 0];
+					v.y = info.verts[c * 3 + 1];
+					v.z = info.verts[c * 3 + 2];
+					v.u1 = u[c];
+					*vb++ = v;
+					if (terrainScene)
+						layerVerts.push_back(v);
+				}
+				UnsignedShort q[6];
+				if (flip)
+				{
+					q[0] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[1] = static_cast<UnsignedShort>(3 + vertexCount);
+					q[2] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[3] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[4] = static_cast<UnsignedShort>(2 + vertexCount);
+					q[5] = static_cast<UnsignedShort>(3 + vertexCount);
+				}
+				else
+				{
+					q[0] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[1] = static_cast<UnsignedShort>(2 + vertexCount);
+					q[2] = static_cast<UnsignedShort>(3 + vertexCount);
+					q[3] = static_cast<UnsignedShort>(0 + vertexCount);
+					q[4] = static_cast<UnsignedShort>(1 + vertexCount);
+					q[5] = static_cast<UnsignedShort>(2 + vertexCount);
+				}
+				for (Int c = 0; c < 6; ++c)
+				{
+					ib[c] = q[c];
+					if (terrainScene)
+						layerIndices.push_back(q[c]);
+				}
+				ib += 6;
+				vertexCount += 4;
+				indexCount += 6;
+			};
 
-			//Loop over visible terrain and extract all the tiles that need shoreline blend
-			if (m_shoreLineSortInfosXMajor)	//map is wider than taller.
+			if (m_shoreLineSortInfosXMajor)
 			{
 				Int x=drawStartX;
 				for (; x<drawEdgeX; x++)
 				{
-					//figure out how many tiles are available in this column
 					shoreLineTileSortInfo *sortInfo=&m_shoreLineSortInfos[x];
 
 					if (!sortInfo->numTiles)
-						continue;	//no tiles in this column.
+						continue;
 
-					//Clamp visible area to actual tiles in this column
 					Int startY=drawStartY;
 					if (sortInfo->minTileCoordinate > startY)
 						startY = sortInfo->minTileCoordinate;
@@ -2648,106 +2667,32 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass *pCamera)
 						edgeY = sortInfo->maxTileCoordinate+1;
 
 					if ((edgeY-startY) <= 0)
-						continue;	//no tiles visible in this column.
+						continue;
 
-					//Pointer to first tile in this column
 					shoreLineTileInfo *shoreInfo=m_shoreLineTilePositions+sortInfo->tileStartIndex+lastRenderedTile;
-					//Loop over tiles in this column and render visible ones
 					for (Int k=lastRenderedTile; k<sortInfo->numTiles; k++)
 					{
 						Int tileY = shoreInfo->m_xy >> 16;
 						if (tileY < startY)
-						{	shoreInfo++;	//advance to next tile.
-							continue;	//this tile is not visible
+						{	shoreInfo++;
+							continue;
 						}
 
 						if (tileY >= edgeY)
-							break;	//since tiles are x-sorted, there will not be any visible ones after this one.
+							break;
 
 						if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES*4))
 						{	lastRenderedTile=k;
 							goto flushVertexBuffer0;
 						}
 
-						vb->x = shoreInfo->verts[0];
-						vb->y = shoreInfo->verts[1];
-						vb->z = shoreInfo->verts[2];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t0;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[3];
-						vb->y = shoreInfo->verts[4];
-						vb->z = shoreInfo->verts[5];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t1;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[6];
-						vb->y = shoreInfo->verts[7];
-						vb->z = shoreInfo->verts[8];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t2;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[9];
-						vb->y = shoreInfo->verts[10];
-						vb->z = shoreInfo->verts[11];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t3;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						if (m_map->getQuickFlipState(x,tileY))
-						{
-							ib[0]=1+vertexCount;
-							ib[1]=3+vertexCount;
-							ib[2]=0+vertexCount;
-							ib[3]=1+vertexCount;
-							ib[4]=2+vertexCount;
-							ib[5]=3+vertexCount;
-						}
-						else
-						{
-							ib[0]=0+vertexCount;
-							ib[1]=2+vertexCount;
-							ib[2]=3+vertexCount;
-							ib[3]=0+vertexCount;
-							ib[4]=1+vertexCount;
-							ib[5]=2+vertexCount;
-						}
-						ib += 6;
-						vertexCount +=4;
-						indexCount +=6;
-						shoreInfo++;	//advance to next tile.
+						emitShoreQuad(*shoreInfo, m_map->getQuickFlipState(x, tileY));
+						shoreInfo++;
 					}
 					lastRenderedTile=0;
 				}
 flushVertexBuffer0:
-				drawStartX = x;	//record how far we've moved so far
+				drawStartX = x;
 				isDone = x >= drawEdgeX;
 			}
 			else
@@ -2755,13 +2700,11 @@ flushVertexBuffer0:
 				Int y=drawStartY;
 				for (; y<drawEdgeY; y++)
 				{
-					//figure out how many tiles are available in this row
 					shoreLineTileSortInfo *sortInfo=&m_shoreLineSortInfos[y];
 
 					if (!sortInfo->numTiles)
-						continue;	//no tiles in this row.
+						continue;
 
-					//Clamp visible area to actual tiles in this row
 					Int startX=drawStartX;
 					if (sortInfo->minTileCoordinate > startX)
 						startX = sortInfo->minTileCoordinate;
@@ -2770,106 +2713,32 @@ flushVertexBuffer0:
 						edgeX = sortInfo->maxTileCoordinate+1;
 
 					if ((edgeX-startX) <= 0)
-						continue;	//no tiles visible in this row.
+						continue;
 
-					//Pointer to first tile in this row
 					shoreLineTileInfo *shoreInfo=m_shoreLineTilePositions+sortInfo->tileStartIndex+lastRenderedTile;
-					//Loop over tiles in this row and render visible ones
 					for (Int k=lastRenderedTile; k<sortInfo->numTiles; k++)
 					{
 						Int tileX = shoreInfo->m_xy & 0xffff;
 						if (tileX < startX)
-						{	shoreInfo++;	//advance to next tile.
-							continue;	//this tile is not visible
+						{	shoreInfo++;
+							continue;
 						}
 
 						if (tileX >= edgeX)
-							break;	//since tiles are x-sorted, there will not be any visible ones after this one.
+							break;
 
 						if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES*4))
 						{	lastRenderedTile=k;
 							goto flushVertexBuffer1;
 						}
 
-						vb->x = shoreInfo->verts[0];
-						vb->y = shoreInfo->verts[1];
-						vb->z = shoreInfo->verts[2];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t0;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[3];
-						vb->y = shoreInfo->verts[4];
-						vb->z = shoreInfo->verts[5];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t1;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[6];
-						vb->y = shoreInfo->verts[7];
-						vb->z = shoreInfo->verts[8];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t2;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						vb->x = shoreInfo->verts[9];
-						vb->y = shoreInfo->verts[10];
-						vb->z = shoreInfo->verts[11];
-						vb->nx=0;	//filling these to keep AGP write buffer happy.
-						vb->ny=0;
-						vb->nz=0;
-						vb->diffuse=0;
-						vb->u1=shoreInfo->t3;
-						vb->v1=0;
-						vb->u2=0;
-						vb->v2=0;
-						vb++;
-
-						if (m_map->getQuickFlipState(tileX,y))
-						{
-							ib[0]=1+vertexCount;
-							ib[1]=3+vertexCount;
-							ib[2]=0+vertexCount;
-							ib[3]=1+vertexCount;
-							ib[4]=2+vertexCount;
-							ib[5]=3+vertexCount;
-						}
-						else
-						{
-							ib[0]=0+vertexCount;
-							ib[1]=2+vertexCount;
-							ib[2]=3+vertexCount;
-							ib[3]=0+vertexCount;
-							ib[4]=1+vertexCount;
-							ib[5]=2+vertexCount;
-						}
-						ib += 6;
-						vertexCount +=4;
-						indexCount +=6;
-						shoreInfo++;	//advance to next tile.
+						emitShoreQuad(*shoreInfo, m_map->getQuickFlipState(tileX, y));
+						shoreInfo++;
 					}
 					lastRenderedTile=0;
 				}
 flushVertexBuffer1:
-				drawStartY = y;	//record how far we've moved so far
+				drawStartY = y;
 				isDone = y >= drawEdgeY;
 			}
 		}
@@ -2878,7 +2747,11 @@ flushVertexBuffer1:
 		{
 			DX8Wrapper::Set_Index_Buffer(ib_access,0);
 			DX8Wrapper::Set_Vertex_Buffer(vb_access);
-			DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);	//draw a quad, 2 triangles, 4 verts
+			DX8Wrapper::Draw_Triangles(	0,indexCount/3, 0,	vertexCount);
+			if (terrainScene)
+				terrainScene->Submit_Shore(layerVerts.data(), static_cast<unsigned>(layerVerts.size()),
+					layerIndices.data(), static_cast<unsigned>(layerIndices.size()),
+					m_destAlphaTexture, unlitShader);
 			m_numVisibleShoreLineTiles += indexCount/6;
 		}
 
@@ -2897,6 +2770,63 @@ void BaseHeightMapRenderObjClass::prepareDraw()
 		m_treeBuffer->prepareDraw();
 	if (m_map && Scene && m_bridgeBuffer && TheTerrainLogic)
 		m_bridgeBuffer->updateBridgeDamage();
+}
+
+void BaseHeightMapRenderObjClass::forEachLayerTerrainTexture(const std::function<void(TextureClass *)> &fn) const
+{
+	fn(m_stageZeroTexture);
+	fn(m_stageOneTexture);
+	fn(m_stageTwoTexture);
+	fn(m_retailDarkCloudTexture);
+	fn(m_stageThreeTexture);
+	fn(m_destAlphaTexture);
+	if (m_shroud)
+		fn(m_shroud->getShroudTexture());
+	if (m_treeBuffer)
+		fn(m_treeBuffer->peekTreeTexture());
+#ifdef DO_ROADS
+	if (m_roadBuffer)
+		m_roadBuffer->forEachLayerResource([&](TextureClass *texture, DX8VertexBufferClass *, DX8IndexBufferClass *) {
+			fn(texture);
+		});
+#endif
+	if (m_scorches)
+		m_scorches->forEachLayerResource([&](TextureClass *texture, DX8VertexBufferClass *, DX8IndexBufferClass *) {
+			fn(texture);
+		});
+	if (m_staticScorches)
+		m_staticScorches->forEachLayerResource([&](TextureClass *texture, DX8VertexBufferClass *, DX8IndexBufferClass *) {
+			fn(texture);
+		});
+	if (TheTerrainTracksRenderObjClassSystem)
+		TheTerrainTracksRenderObjClassSystem->forEachLayerResource(
+			[&](TextureClass *texture, DX8VertexBufferClass *, DX8IndexBufferClass *) {
+				fn(texture);
+			});
+}
+
+void BaseHeightMapRenderObjClass::forEachLayerTerrainBuffer(
+	const std::function<void(DX8VertexBufferClass *, DX8IndexBufferClass *)> &fn) const
+{
+#ifdef DO_ROADS
+	if (m_roadBuffer)
+		m_roadBuffer->forEachLayerResource([&](TextureClass *, DX8VertexBufferClass *vb, DX8IndexBufferClass *ib) {
+			fn(vb, ib);
+		});
+#endif
+	if (m_scorches)
+		m_scorches->forEachLayerResource([&](TextureClass *, DX8VertexBufferClass *vb, DX8IndexBufferClass *ib) {
+			fn(vb, ib);
+		});
+	if (m_staticScorches)
+		m_staticScorches->forEachLayerResource([&](TextureClass *, DX8VertexBufferClass *vb, DX8IndexBufferClass *ib) {
+			fn(vb, ib);
+		});
+	if (TheTerrainTracksRenderObjClassSystem)
+		TheTerrainTracksRenderObjClassSystem->forEachLayerResource(
+			[&](TextureClass *, DX8VertexBufferClass *vb, DX8IndexBufferClass *ib) {
+				fn(vb, ib);
+			});
 }
 
 void BaseHeightMapRenderObjClass::updateTrees(Real timeScale)
