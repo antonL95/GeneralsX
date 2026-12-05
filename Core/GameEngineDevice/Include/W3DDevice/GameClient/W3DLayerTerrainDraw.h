@@ -75,6 +75,7 @@ struct W3DLayerVegetationCall
 	std::span<const std::uint16_t> indices;
 	RetailFX::SetBinding setBinding;
 	std::function<Render::TextureId(std::string_view)> getTexture;
+	std::array<std::uint32_t, 8> samplerMaxAnisotropy{};
 };
 
 struct W3DLayerTerrainBlockDraw

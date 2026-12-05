@@ -2231,6 +2231,15 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 	expectedNoise.mipFilter = MipFilter::None;
 	const SamplerId noiseSampler = device->Create_Sampler(expectedNoise);
 
+	SamplerDesc expectedVegBase;
+	expectedVegBase.addressU = AddressMode::Clamp;
+	expectedVegBase.addressV = AddressMode::Clamp;
+	expectedVegBase.minFilter = Filter::Anisotropic;
+	expectedVegBase.magFilter = Filter::Anisotropic;
+	expectedVegBase.mipFilter = MipFilter::Linear;
+	expectedVegBase.maxAnisotropy = 2u;
+	const SamplerId vegBaseSampler = device->Create_Sampler(expectedVegBase);
+
 	struct CapturedDraw
 	{
 		std::string label;
@@ -2279,7 +2288,10 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 
 	W3DLayerRenderCache cache(*device);
 	W3DLayerTerrainDraw drawer(*device, cache);
-	ASSERT_TRUE(drawer.Configure_Vegetation_Effect(Make_Vegetation_Effect(), &error)) << error;
+	RetailFX::Effect linearVeg = Make_Vegetation_Effect();
+	linearVeg.parameters[0] = Make_Sampler2D_Param("BaseSampler", "BaseTexture", 3, 3);
+	linearVeg.parameters[0].value.samplerStates.back() = Make_Const_State(171, 2);
+	ASSERT_TRUE(drawer.Configure_Vegetation_Effect(linearVeg, &error)) << error;
 
 	TargetFormats formats;
 	formats.color[0] = PixelFormat::BGRA8;
@@ -2333,6 +2345,7 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 	vegCall.indices = indices;
 	vegCall.setBinding = [](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {};
 	vegCall.getTexture = [&](std::string_view) -> TextureId { return tex; };
+	vegCall.samplerMaxAnisotropy[0] = 2u;
 	ASSERT_TRUE(drawer.Draw_Retail_Vegetation(vegCall, &error)) << error;
 
 	drawer.End();
@@ -2350,6 +2363,8 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 	EXPECT_EQ(recorder.draws[1].destinationAlpha, BlendFactor::SourceColor);
 	EXPECT_EQ(recorder.draws[2].label, "terrain retail vegetation");
 	EXPECT_EQ(recorder.draws[2].writeMask, ColorWriteRed | ColorWriteGreen | ColorWriteBlue);
+	EXPECT_EQ(recorder.draws[2].sampler0.value, vegBaseSampler.value);
+	EXPECT_EQ(recorder.draws[2].sampler1.value, blend3BaseSampler.value);
 
 	device->Release_Texture(tex);
 	device->Release_Texture(depthTarget);

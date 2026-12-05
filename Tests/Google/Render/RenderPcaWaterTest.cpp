@@ -430,4 +430,102 @@ TEST(RenderPcaWater, DrawsAnAuthoredPcaCapture)
 	EXPECT_EQ(binds, capture->samplers.size());
 }
 
+TEST(RenderPcaWater, StandingWaterSm2AndWorldWriteMaskMatchLegacy)
+{
+	using namespace Render;
+	using namespace RetailShader;
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr unsigned sampler2DDeclaration = 0x90000000u;
+	RetailFX::Program vertex;
+	vertex.tokens = {
+		0xfffe0200,
+		Op(OpDcl, 2), 0x80000000u | UsagePosition, Destination(RegInput, 0),
+		Op(OpDcl, 2), 0x80000000u | UsageNormal, Destination(RegInput, 1),
+		Op(OpMov, 2), Destination(RegRasterOut, 0), Source(RegInput, 0),
+		Op(OpMov, 2), Destination(RegTexcoordOut, 0), Source(RegInput, 1),
+		0x0000ffff,
+	};
+	RetailFX::Program pixel;
+	pixel.tokens = {
+		0xffff0200,
+		Op(OpDcl, 2), 0x80000000u, Destination(RegTexture, 0),
+		Op(OpDcl, 2), sampler2DDeclaration, Destination(RegSampler, 0),
+		Op(OpTex, 3), Destination(RegTemp, 0), Source(RegTexture, 0), Source(RegSampler, 0),
+		Op(OpMov, 2), Destination(RegColorOut, 0), Source(RegTemp, 0),
+		0x0000ffff,
+	};
+
+	TextureDesc sourceDesc;
+	sourceDesc.format = PixelFormat::BGRA8;
+	const TextureId source = device->Create_Texture(sourceDesc);
+	ASSERT_TRUE(source);
+	const std::array<std::uint8_t, 4> texel{64, 128, 192, 255};
+	device->Upload_Texture(source, {.width = 1, .height = 1}, texel.data(), texel.size(), 0);
+
+	RetailFX::PcaWaterSurface surface;
+	surface.vertices = {{-1, -1, 0.5f, {}}, {3, -1, 0.5f, {}}, {-1, 3, 0.5f, {}}};
+	surface.indices = {0, 1, 2};
+	surface.textures.push_back({0u, Render::TextureKind::Texture2D, [&] { return source; }});
+
+	PassRecord state;
+	state.state.depthTest = true;
+	state.state.depthWrite = true;
+	state.state.blend = true;
+	state.state.sourceColor = RetailShader::BlendFactor::SourceAlpha;
+	state.state.destinationColor = RetailShader::BlendFactor::InverseSourceAlpha;
+	TargetFormats targets;
+	targets.colorCount = 1;
+	targets.color[0] = PixelFormat::BGRA8;
+	targets.depth = device->Caps().depth24Stencil8 ? PixelFormat::Depth24Stencil8 : PixelFormat::Depth32FloatStencil8;
+
+	RetailFX::RetailPcaWaterPass water(*device);
+	ASSERT_TRUE(water.Setup(vertex, pixel, state, surface, targets, false, error)) << error;
+
+	struct Recorder final : DrawRecorder
+	{
+		std::uint8_t writeMask = 0;
+		void Frame(std::uint32_t) override {}
+		void Record(const DrawRecord &record) override
+		{
+			if (record.pipelineDesc)
+				writeMask = record.pipelineDesc->blend[0].writeMask;
+		}
+		void Name_Texture(TextureId, const char *) override {}
+	} recorder;
+	device->Set_Recorder(&recorder);
+
+	TextureDesc colorDesc = sourceDesc;
+	colorDesc.width = colorDesc.height = 4;
+	colorDesc.usage = TextureUsage::ColorTarget;
+	const TextureId colorTarget = device->Create_Texture(colorDesc);
+	TextureDesc depthDesc;
+	depthDesc.width = depthDesc.height = 4;
+	depthDesc.format = targets.depth;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const TextureId depthTarget = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(colorTarget && depthTarget);
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	device->Begin_Pass(pass);
+	device->Set_Viewport({0.0f, 0.0f, 4.0f, 4.0f, 0.0f, 1.0f});
+	ASSERT_TRUE(water.Draw(surface, [](const auto &, auto, auto) {}));
+	device->End_Pass();
+	device->End_Frame();
+	device->Set_Recorder(nullptr);
+
+	EXPECT_EQ(recorder.writeMask, ColorWriteRed | ColorWriteGreen | ColorWriteBlue);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+	device->Release_Texture(source);
+}
+
 }
