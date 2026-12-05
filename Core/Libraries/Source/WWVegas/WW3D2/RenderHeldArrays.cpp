@@ -43,7 +43,7 @@ HeldWrite HeldArrays::Write(std::uint64_t key, std::uint64_t generation, const v
 {
 	HeldWrite outcome;
 	++Totals.writes;
-	if (vertices == nullptr || vertexBytes == 0 || (indexBytes != 0 && indices == nullptr))
+	if ((vertexBytes == 0 && indexBytes == 0) || (vertexBytes != 0 && vertices == nullptr) || (indexBytes != 0 && indices == nullptr))
 	{
 		++Totals.failed;
 		return outcome;
@@ -77,10 +77,11 @@ HeldWrite HeldArrays::Write(std::uint64_t key, std::uint64_t generation, const v
 	}
 	if (entry.drawnFrame == Frame)
 	{
-		outcome.transientVertices = Copy_To_Transient(Layer, BufferUsage::Vertex, vertices, vertexBytes);
+		if (vertexBytes != 0)
+			outcome.transientVertices = Copy_To_Transient(Layer, BufferUsage::Vertex, vertices, vertexBytes);
 		if (indexBytes != 0)
 			outcome.transientIndices = Copy_To_Transient(Layer, BufferUsage::Index, indices, indexBytes);
-		if (!outcome.transientVertices || (indexBytes != 0 && !outcome.transientIndices))
+		if ((vertexBytes != 0 && !outcome.transientVertices) || (indexBytes != 0 && !outcome.transientIndices))
 		{
 			++Totals.failed;
 			outcome.result = HeldWriteResult::Failed;
@@ -93,7 +94,8 @@ HeldWrite HeldArrays::Write(std::uint64_t key, std::uint64_t generation, const v
 	}
 	if (entry.vertexBytes == vertexBytes && entry.indexBytes == indexBytes)
 	{
-		Layer.Update_Buffer(entry.vertices, 0, vertices, vertexBytes);
+		if (vertexBytes != 0)
+			Layer.Update_Buffer(entry.vertices, 0, vertices, vertexBytes);
 		if (indexBytes != 0)
 			Layer.Update_Buffer(entry.indices, 0, indices, indexBytes);
 		Totals.uploadedBytes += static_cast<std::uint64_t>(vertexBytes) + indexBytes;
@@ -156,15 +158,19 @@ std::uint64_t HeldArrays::Generation(std::uint64_t key) const
 
 bool HeldArrays::Fill(Entry &entry, const void *vertices, std::uint32_t vertexBytes, const void *indices, std::uint32_t indexBytes)
 {
-	entry.vertices = Create_With(Layer, BufferUsage::Vertex, vertices, vertexBytes);
-	if (!entry.vertices)
-		return false;
+	if (vertexBytes != 0)
+	{
+		entry.vertices = Create_With(Layer, BufferUsage::Vertex, vertices, vertexBytes);
+		if (!entry.vertices)
+			return false;
+	}
 	if (indexBytes != 0)
 	{
 		entry.indices = Create_With(Layer, BufferUsage::Index, indices, indexBytes);
 		if (!entry.indices)
 		{
-			Layer.Release_Buffer(entry.vertices);
+			if (entry.vertices)
+				Layer.Release_Buffer(entry.vertices);
 			entry.vertices = {};
 			return false;
 		}

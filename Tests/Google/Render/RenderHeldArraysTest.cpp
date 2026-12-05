@@ -240,7 +240,49 @@ TEST(RenderHeldArrays, InvalidWritesFailWithoutCreatingBuffers)
 	EXPECT_EQ(held.Write(1, 1, nullptr, 68, nullptr, 0).result, HeldWriteResult::Failed);
 	EXPECT_EQ(held.Write(1, 1, vertices.data(), 0, nullptr, 0).result, HeldWriteResult::Failed);
 	EXPECT_EQ(held.Write(1, 1, vertices.data(), 68, nullptr, 12).result, HeldWriteResult::Failed);
-	EXPECT_EQ(held.Stats().failed, 3u);
+	EXPECT_EQ(held.Write(1, 1, nullptr, 0, nullptr, 12).result, HeldWriteResult::Failed);
+	EXPECT_EQ(held.Stats().failed, 4u);
 	EXPECT_EQ(held.Stats().arrays, 0u);
 	EXPECT_FALSE(held.Vertex_Buffer(1));
+}
+
+TEST(RenderHeldArrays, IndexOnlyArraysAreHeldReplacedAndCopiedWithoutAVertexBuffer)
+{
+	auto device = Make_Held_Device();
+	ASSERT_TRUE(device);
+	HeldArrays held(*device);
+	const auto first = Pattern(96, 1);
+	const auto second = Pattern(96, 2);
+	const auto longer = Pattern(144, 3);
+	const HeldWrite created = held.Write(20, 1, nullptr, 0, first.data(), Size(first));
+	ASSERT_EQ(created.result, HeldWriteResult::Created);
+	EXPECT_FALSE(created.vertices);
+	ASSERT_TRUE(created.indices);
+	EXPECT_EQ(Read_Held(*device, created.indices, 0, Size(first)), first);
+	EXPECT_EQ(held.Stats().heldBytes, 96u);
+
+	held.Next_Frame();
+	device->Begin_Frame();
+	held.Mark_Drawn(20);
+	const HeldWrite fallback = held.Write(20, 2, nullptr, 0, second.data(), Size(second));
+	ASSERT_EQ(fallback.result, HeldWriteResult::Fallback);
+	EXPECT_FALSE(fallback.transientVertices);
+	ASSERT_TRUE(fallback.transientIndices);
+	const ReadbackId copied = device->Read_Buffer(fallback.transientIndices.buffer, fallback.transientIndices.offset, Size(second));
+	device->End_Frame();
+	ASSERT_TRUE(copied);
+	ASSERT_TRUE(Wait_For(*device, copied));
+	std::vector<std::uint8_t> data(Size(second));
+	ASSERT_TRUE(device->Take_Readback(copied, data.data(), Size(second)));
+	EXPECT_EQ(data, second);
+	EXPECT_EQ(Read_Held(*device, created.indices, 0, Size(first)), first);
+
+	held.Next_Frame();
+	const HeldWrite replaced = held.Write(20, 3, nullptr, 0, longer.data(), Size(longer));
+	ASSERT_EQ(replaced.result, HeldWriteResult::Replaced);
+	EXPECT_FALSE(replaced.vertices);
+	EXPECT_EQ(Read_Held(*device, replaced.indices, 0, Size(longer)), longer);
+	EXPECT_EQ(held.Stats().heldBytes, 144u);
+	held.Release(20);
+	EXPECT_EQ(held.Stats().heldBytes, 0u);
 }
