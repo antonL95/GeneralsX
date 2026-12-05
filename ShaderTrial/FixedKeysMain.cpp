@@ -2,6 +2,9 @@
 #include "FixedDescribe.h"
 #include "FixedSynthetic.h"
 
+#include "RetailShader/Bytecode.h"
+
+#include <cinttypes>
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -45,6 +48,8 @@ int main(int argc, char **argv)
 			continue;
 		}
 		describe(capture->state, capture->ps.empty(), name);
+		if (!capture->ps.empty())
+			std::printf("pixelshader\t%016" PRIx64 "\t%s\n", RetailShader::bytecodeHash(capture->ps), name.c_str());
 		if (const auto plain = ShaderTrial::withoutLeftoverTransforms(capture->state))
 			describe(*plain, capture->ps.empty(), "synthetic:" + name + "-plain-texcoords");
 	}

@@ -103,29 +103,31 @@ void addFixed(std::vector<Work> &work, const RetailShader::FixedDrawState &state
 	work.push_back(std::move(item));
 }
 
+void addProgram(std::vector<Work> &work, const std::vector<uint32_t> &tokens, const std::string &name)
+{
+	std::string error;
+	const auto shader = RetailShader::decode(tokens, error);
+	if (!shader)
+		return;
+	for (const bool clip : {false, true})
+	{
+		if (clip && shader->pixel)
+			continue;
+		const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
+			std::to_string(shader->minor) + (clip ? "+clip" : "");
+		work.push_back({keyText(RetailShader::bytecodeHash(tokens)), model, name, clip, !shader->pixel,
+			[tokens](const RetailShader::Options &options, std::string &failure) {
+				return RetailShader::translateToSpirv(tokens, options, failure);
+			}});
+	}
+}
+
 std::vector<Work> collectWork(const std::filesystem::path &dump)
 {
 	std::vector<Work> work;
 	for (const auto &file : ShaderTrial::dumpFiles(dump.string()))
 		for (const auto &program : ShaderTrial::programsOf(file))
-		{
-			std::string error;
-			const auto shader = RetailShader::decode(program.tokens, error);
-			if (!shader)
-				continue;
-			for (const bool clip : {false, true})
-			{
-				if (clip && shader->pixel)
-					continue;
-				const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
-					std::to_string(shader->minor) + (clip ? "+clip" : "");
-				const auto tokens = program.tokens;
-				work.push_back({keyText(RetailShader::bytecodeHash(tokens)), model, program.name, clip, !shader->pixel,
-					[tokens](const RetailShader::Options &options, std::string &failure) {
-						return RetailShader::translateToSpirv(tokens, options, failure);
-					}});
-			}
-		}
+			addProgram(work, program.tokens, program.name);
 	std::vector<std::filesystem::path> captures;
 	const auto folder = dump.parent_path();
 	if (std::filesystem::is_directory(folder))
@@ -144,6 +146,8 @@ std::vector<Work> collectWork(const std::filesystem::path &dump)
 			continue;
 		}
 		addFixed(work, capture->state, capture->ps.empty(), name);
+		if (!capture->ps.empty())
+			addProgram(work, capture->ps, "capture:" + name);
 		if (const auto plain = ShaderTrial::withoutLeftoverTransforms(capture->state))
 			addFixed(work, *plain, capture->ps.empty(), "synthetic:" + name + "-plain-texcoords");
 	}
