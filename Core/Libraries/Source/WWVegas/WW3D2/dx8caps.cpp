@@ -517,16 +517,17 @@ void DX8Caps::Shutdown()
 
 void DX8Caps::Init_Caps(IDirect3DDevice8* D3DDevice)
 {
-	D3DDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING,TRUE);
+	const bool hardwareVertexProcessing =
+		(DX8Wrapper::Get_Vertex_Processing_Behavior() & D3DCREATE_HARDWARE_VERTEXPROCESSING) != 0;
+	if (!hardwareVertexProcessing) {
+		D3DDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING,TRUE);
+	}
 	DX8CALL(GetDeviceCaps(&Caps));
 
-	if ((Caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT)==D3DDEVCAPS_HWTRANSFORMANDLIGHT) {
-		SupportTnL=true;
-
+	SupportTnL=(Caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT)==D3DDEVCAPS_HWTRANSFORMANDLIGHT;
+	if (SupportTnL && !hardwareVertexProcessing) {
 		D3DDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING,FALSE);
 		DX8CALL(GetDeviceCaps(&Caps));
-	} else {
-		SupportTnL=false;
 	}
 }
 
