@@ -830,13 +830,11 @@ private:
 		return operand.modifier == ModNot ? m_module.op(Op::LogicalNot, m_bool, {value}) : value;
 	}
 
-	Id compare(uint32_t control, Id a, Id b)
+	Id notEqual(uint32_t control, Id a, Id b)
 	{
-		static const std::array<Op, 7> comparisons{Op::FOrdLessThanEqual, Op::FOrdGreaterThan, Op::FOrdEqual,
-			Op::FOrdGreaterThanEqual, Op::FOrdLessThan, Op::FUnordNotEqual, Op::FOrdLessThanEqual};
-		if (control < 1 || control > 6)
-			throw Unsupported("comparison " + std::to_string(control));
-		return m_module.op(comparisons[control], m_bool, {a, b});
+		if (control != 5)
+			throw Unsupported("comparison " + std::to_string(control) + " other than not equal");
+		return m_module.op(Op::FUnordNotEqual, m_bool, {a, b});
 	}
 
 	Id intRegisterComponent(uint32_t index, uint32_t component)
@@ -1066,7 +1064,7 @@ private:
 			case OpIfc:
 			{
 				const Branch branch{m_module.newId(), m_module.newId(), m_module.newId(), false};
-				m_module.selection(compare(instruction.control, scalarSource(instruction, 0), scalarSource(instruction, 1)),
+				m_module.selection(notEqual(instruction.control, scalarSource(instruction, 0), scalarSource(instruction, 1)),
 					branch.then, branch.otherwise, branch.merge);
 				m_module.label(branch.then);
 				m_branches.push_back(branch);
