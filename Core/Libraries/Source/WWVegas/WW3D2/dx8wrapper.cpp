@@ -50,7 +50,9 @@
 #define WINVER 0x0500 // Required to access GetMonitorInfo in VC6.
 #endif
 
+#include <array>
 #include <cstdio>
+#include <optional>
 #include <pthread.h>
 #include <string>
 #include <mutex>
@@ -659,21 +661,49 @@ struct StateSnapshotCheckFrame
 	unsigned stale = 0;
 	unsigned deviceMismatch = 0;
 	unsigned unknown = 0;
+	unsigned sentinelsChecked = 0;
 };
 StateSnapshotCheckFrame StateSnapshotCheckCounts;
 unsigned StateSnapshotFrameNumber = 0;
-bool StateSnapshotSlotReported[Render::SnapshotSlots] = {};
+bool StateSnapshotSlotReported[2][Render::SnapshotSlots] = {};
+std::array<std::optional<DWORD>, Render::SnapshotSlots> StateSnapshotDeviceDefaults;
 const char *StateSnapshotLabel = "world";
 constexpr std::size_t StateSnapshotTableLimit = 16384;
+
+struct StateSnapshotDeviceSlot
+{
+	bool renderState;
+	unsigned stage;
+	unsigned state;
+
+	explicit StateSnapshotDeviceSlot(std::size_t slot)
+		: renderState(slot < Render::SnapshotRenderStates),
+		  stage(renderState ? 0 : static_cast<unsigned>((slot - Render::SnapshotRenderStates) / Render::SnapshotStageStates)),
+		  state(static_cast<unsigned>(renderState ? slot : (slot - Render::SnapshotRenderStates) % Render::SnapshotStageStates))
+	{
+	}
+
+	std::optional<DWORD> Read(IDirect3DDevice8 *device) const
+	{
+		if (!state)
+			return std::nullopt;
+		DWORD value = 0;
+		const HRESULT result = renderState ? device->GetRenderState(static_cast<D3DRENDERSTATETYPE>(state), &value)
+			: device->GetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), &value);
+		if (FAILED(result))
+			return std::nullopt;
+		return value;
+	}
+};
 }
 
 void DX8Wrapper::State_Snapshot_Frame(unsigned frame)
 {
 	const Render::SnapshotFrameStats &stats = StateSnapshotTable.Frame_Stats();
 	if (StateSnapshotCheck && stats.draws > 0)
-		fprintf(stderr, "TEST state-snapshot frame=%u draws=%u dirty=%u distinct=%u stale=%u unknown=%u device_mismatch=%u\n",
+		fprintf(stderr, "TEST state-snapshot frame=%u draws=%u dirty=%u distinct=%u stale=%u unknown=%u device_mismatch=%u sentinels_checked=%u\n",
 			StateSnapshotFrameNumber, stats.draws, stats.dirty, stats.distinct, StateSnapshotCheckCounts.stale,
-			StateSnapshotCheckCounts.unknown, StateSnapshotCheckCounts.deviceMismatch);
+			StateSnapshotCheckCounts.unknown, StateSnapshotCheckCounts.deviceMismatch, StateSnapshotCheckCounts.sentinelsChecked);
 	StateSnapshotTable.Begin_Frame();
 	StateSnapshotCheckCounts = {};
 	StateSnapshotFrameNumber = frame;
@@ -681,42 +711,45 @@ void DX8Wrapper::State_Snapshot_Frame(unsigned frame)
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
 {
-	if (!Render::Same_Block(StateSnapshotTable.Block(id), StateCache))
+	const Render::StateBlock &snapshot = StateSnapshotTable.Block(id);
+	if (!Render::Same_Block(snapshot, StateCache))
 		++StateSnapshotCheckCounts.stale;
 	IDirect3DDevice8 *device = _Get_D3D_Device8();
 	if (!device)
 		return;
 	unsigned unknown = 0;
+	unsigned sentinelsChecked = 0;
 	bool mismatch = false;
 	for (std::size_t slot = 0; slot < Render::SnapshotSlots; ++slot)
 	{
-		const std::uint32_t cached = Render::Slot_Value(StateCache, slot);
-		if (cached == Render::SnapshotUnknownValue)
-		{
-			++unknown;
+		const std::uint32_t captured = Render::Slot_Value(snapshot, slot);
+		const bool sentinel = captured == Render::SnapshotUnknownValue;
+		const std::optional<DWORD> expected = sentinel ? StateSnapshotDeviceDefaults[slot] : std::optional<DWORD>(captured);
+		unknown += sentinel;
+		if (!expected)
 			continue;
-		}
-		DWORD value = 0;
-		const bool renderState = slot < Render::SnapshotRenderStates;
-		const std::size_t index = renderState ? slot : slot - Render::SnapshotRenderStates;
-		const unsigned stage = renderState ? 0 : static_cast<unsigned>(index / Render::SnapshotStageStates);
-		const unsigned state = renderState ? static_cast<unsigned>(index) : static_cast<unsigned>(index % Render::SnapshotStageStates);
-		const HRESULT result = renderState ? device->GetRenderState(static_cast<D3DRENDERSTATETYPE>(state), &value)
-			: device->GetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), &value);
-		if (FAILED(result) || value == cached)
+		const StateSnapshotDeviceSlot deviceSlot(slot);
+		const std::optional<DWORD> value = deviceSlot.Read(device);
+		if (!value)
+			continue;
+		sentinelsChecked += sentinel;
+		if (value == expected)
 			continue;
 		mismatch = true;
-		if (StateSnapshotSlotReported[slot])
+		if (StateSnapshotSlotReported[sentinel][slot])
 			continue;
-		StateSnapshotSlotReported[slot] = true;
-		fprintf(stderr, "TEST state-snapshot-mismatch frame=%u kind=%s stage=%u state=%u cache=0x%08x device=0x%08lx label=%s\n",
-			StateSnapshotFrameNumber, renderState ? "render" : "stage", stage, state, static_cast<unsigned>(cached),
-			static_cast<unsigned long>(value), StateSnapshotLabel);
+		StateSnapshotSlotReported[sentinel][slot] = true;
+		fprintf(stderr, "TEST state-snapshot-mismatch frame=%u kind=%s stage=%u state=%u source=%s snapshot=0x%08x expected=0x%08lx device=0x%08lx label=%s\n",
+			StateSnapshotFrameNumber, deviceSlot.renderState ? "render" : "stage", deviceSlot.stage, deviceSlot.state,
+			sentinel ? "device-default" : "cache", static_cast<unsigned>(captured), static_cast<unsigned long>(*expected),
+			static_cast<unsigned long>(*value), StateSnapshotLabel);
 	}
 	if (mismatch)
 		++StateSnapshotCheckCounts.deviceMismatch;
 	if (unknown > StateSnapshotCheckCounts.unknown)
 		StateSnapshotCheckCounts.unknown = unknown;
+	if (sentinelsChecked > StateSnapshotCheckCounts.sentinelsChecked)
+		StateSnapshotCheckCounts.sentinelsChecked = sentinelsChecked;
 }
 
 void DX8Wrapper::Draw_List_Label(const char *label)
@@ -1282,6 +1315,12 @@ bool DX8Wrapper::Create_Device()
 	}
 
 	dbgHelpGuard.deactivate();
+
+	if (StateSnapshotCheck)
+	{
+		for (std::size_t slot = 0; slot < Render::SnapshotSlots; ++slot)
+			StateSnapshotDeviceDefaults[slot] = StateSnapshotDeviceSlot(slot).Read(D3DDevice);
+	}
 
 	/*
 	** Initialize all subsystems
