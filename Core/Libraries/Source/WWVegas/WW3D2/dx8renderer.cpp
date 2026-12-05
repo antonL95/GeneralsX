@@ -40,6 +40,7 @@
 //#define ENABLE_CATEGORY_LOG
 //#define ENABLE_STRIPING
 
+#include <algorithm>
 #include <optional>
 #include "dx8renderer.h"
 #include "dx8wrapper.h"
@@ -1319,13 +1320,7 @@ void DX8SkinFVFCategoryContainer::Render()
 	DX8Wrapper::Set_Vertex_Buffer(nullptr);	// Free up the reference to the current vertex buffer
 														// (in case it is the dynamic, which may have to be resized)
 
-	//'Generals' customization to allow more than 65535 vertices
-	unsigned int maxVertexCount=VisibleVertexCount;
-	if (maxVertexCount > 65535)
-	{
-		//clamp vertex count to maximum size that can be indexed by 16-bit index
-		maxVertexCount = 65535;
-	}
+	unsigned int maxVertexCount=0;
 
 	std::optional<DynamicVBAccessClass> vb;
 	SNAPSHOT_SAY(("DynamicVBAccess - %s - %d vertices",sorting ? "sorting" : "non-sorting",VisibleVertexCount));
@@ -1336,6 +1331,21 @@ void DX8SkinFVFCategoryContainer::Render()
 		visible->Set_Used_Skin_Vertices(false);
 	bool deferredRound = false;
 	const bool mirrored = ShaderClass::Is_Backface_Culling_Inverted();
+	const auto roundVertexCount = [&](MeshClass *start, bool deferred) {
+		unsigned int total = 0;
+		for (MeshClass *candidate = start; candidate; candidate = candidate->Peek_Next_Visible_Skin())
+		{
+			const int offset = candidate->Get_Base_Vertex_Offset();
+			if (deferred && (!candidate->Needs_Skin_Vertices() ||
+				(offset != VERTEX_BUFFER_DEFERRED && offset != VERTEX_BUFFER_OVERFLOW)))
+				continue;
+			const bool faded = candidate->Get_Alpha_Override() != 1.0f || candidate->Get_Animation_Opacity() != 1.0f;
+			if (!deferred && !sorting && !mirrored && !faded && !candidate->Needs_Skin_Vertices())
+				continue;
+			total += candidate->Peek_Model()->Get_Vertex_Count();
+		}
+		return std::clamp(total, 1u, 65535u);
+	};
 
 	MeshClass * mesh = VisibleSkinHead;
 	MeshClass * remainingMesh = VisibleSkinHead;
@@ -1345,6 +1355,7 @@ void DX8SkinFVFCategoryContainer::Render()
 		{
 			DX8Wrapper::Set_Vertex_Buffer(nullptr);
 			vb.reset();
+			maxVertexCount = roundVertexCount(mesh, deferredRound);
 			vb.emplace(sorting ? BUFFER_TYPE_DYNAMIC_SORTING : BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, maxVertexCount);
 		}
 		{	DynamicVBAccessClass::WriteLockClass l(&*vb);
