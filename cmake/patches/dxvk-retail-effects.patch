@@ -418,7 +418,7 @@ index 4313f6a..816630f 100644
      int32_t baseVertexIndex = 0;
 @@ -2875,6 +2896,7 @@ namespace dxvk {
      PrepareDraw(PrimitiveType, !dynamicSysmemVBOs, false);
-
+ 
      EmitCs([this,
 +      drawStateToken,
        cPrimType    = PrimitiveType,
@@ -427,12 +427,12 @@ index 4313f6a..816630f 100644
 @@ -2890,6 +2912,8 @@ namespace dxvk {
        draw.instanceCount = 1u;
        draw.firstVertex   = cStartVertex;
-
+ 
 +      if (drawStateToken)
 +        ctx->setDrawStateToken(drawStateToken);
        ctx->draw(1u, &draw);
      });
-
+ 
 @@ -2911,6 +2935,20 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
@@ -456,7 +456,7 @@ index 4313f6a..816630f 100644
      uint32_t indexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
 @@ -2927,6 +2965,7 @@ namespace dxvk {
      PrepareDraw(PrimitiveType, !dynamicSysmemVBOs, !dynamicSysmemIBO);
-
+ 
      EmitCs([this,
 +      drawStateToken,
        cPrimType        = PrimitiveType,
@@ -465,12 +465,12 @@ index 4313f6a..816630f 100644
 @@ -2943,6 +2982,8 @@ namespace dxvk {
        draw.firstIndex    = cStartIndex;
        draw.vertexOffset  = cBaseVertexIndex;
-
+ 
 +      if (drawStateToken)
 +        ctx->setDrawStateToken(drawStateToken);
        ctx->drawIndexed(1u, &draw);
      });
-
+ 
 @@ -2963,6 +3004,17 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
@@ -491,7 +491,7 @@ index 4313f6a..816630f 100644
      uint32_t vertexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
 @@ -2974,6 +3026,7 @@ namespace dxvk {
      FillUPVertexBuffer(upSlice.mapPtr, pVertexStreamZeroData, dataSize, bufferSize);
-
+ 
      EmitCs([this,
 +      drawStateToken,
        cBufferSlice  = std::move(upSlice.slice),
@@ -499,7 +499,7 @@ index 4313f6a..816630f 100644
        cStride       = VertexStreamZeroStride,
 @@ -2987,6 +3040,8 @@ namespace dxvk {
        draw.instanceCount = 1u;
-
+ 
        ctx->bindVertexBuffer(0, std::move(cBufferSlice), cStride);
 +      if (drawStateToken)
 +        ctx->setDrawStateToken(drawStateToken);
@@ -531,14 +531,14 @@ index 4313f6a..816630f 100644
      uint32_t vertexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
 @@ -3034,6 +3105,7 @@ namespace dxvk {
      std::memcpy(data + vertexBufferSize, pIndexData, indicesSize);
-
+ 
      EmitCs([this,
 +      drawStateToken,
        cVertexSize   = vertexBufferSize,
        cBufferSlice  = std::move(upSlice.slice),
        cPrimType     = PrimitiveType,
 @@ -3053,6 +3125,8 @@ namespace dxvk {
-
+ 
        ctx->bindVertexBuffer(0, cBufferSlice.subSlice(0, cVertexSize), cStride);
        ctx->bindIndexBuffer(cBufferSlice.subSlice(cVertexSize, cBufferSlice.length() - cVertexSize), cIndexType);
 +      if (drawStateToken)
@@ -870,10 +870,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..c548375
+index 0000000..6beaec1
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,846 @@
+@@ -0,0 +1,897 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -914,7 +914,12 @@ index 0000000..c548375
 +      std::FILE*                                    creations = nullptr;
 +      uint32_t                                      creationFrame = 0;
 +      const void*                                   engineImage = nullptr;
-+      uint32_t                                      first = 0;
++      struct FrameRange {
++        uint32_t first = 0;
++        uint32_t last = 0;
++      };
++      bool                                          filterFrames = false;
++      std::vector<FrameRange>                       frameRanges;
 +      uint32_t                                      last = UINT32_MAX;
 +      uint32_t                                      frame = 0;
 +      uint32_t                                      sequence = 0;
@@ -989,6 +994,56 @@ index 0000000..c548375
 +      return hashBytes(&value, sizeof(value), hash);
 +    }
 +
++    void parseFrameList(const char* spec, std::vector<Recorder::FrameRange>& ranges, uint32_t& lastFrame) {
++      const char* cursor = spec;
++      uint32_t maxFrame = 0;
++      while (cursor && *cursor) {
++        while (*cursor == ' ' || *cursor == '\t' || *cursor == ',')
++          ++cursor;
++        if (!*cursor)
++          break;
++        char* end = nullptr;
++        const unsigned long first = std::strtoul(cursor, &end, 10);
++        if (end == cursor)
++          break;
++        unsigned long last = first;
++        cursor = end;
++        while (*cursor == ' ' || *cursor == '\t')
++          ++cursor;
++        if (*cursor == '-') {
++          ++cursor;
++          while (*cursor == ' ' || *cursor == '\t')
++            ++cursor;
++          const unsigned long parsedLast = std::strtoul(cursor, &end, 10);
++          if (end == cursor)
++            break;
++          last = parsedLast;
++          cursor = end;
++        }
++        if (first <= last) {
++          ranges.push_back({uint32_t(first), uint32_t(last)});
++          if (uint32_t(last) > maxFrame)
++            maxFrame = uint32_t(last);
++        }
++        while (*cursor == ' ' || *cursor == '\t')
++          ++cursor;
++        if (*cursor == ',')
++          ++cursor;
++        else if (*cursor)
++          break;
++      }
++      lastFrame = ranges.empty() ? 0 : maxFrame;
++    }
++
++    bool frameWanted(const Recorder& r, uint32_t label) {
++      if (!r.filterFrames)
++        return true;
++      for (const auto& range : r.frameRanges)
++        if (label >= range.first && label <= range.last)
++          return true;
++      return false;
++    }
++
 +    void configure(Recorder& r) {
 +      if (r.configured)
 +        return;
@@ -1006,13 +1061,9 @@ index 0000000..c548375
 +      const char* path = std::getenv("GENERALSX_DRAW_LIST");
 +      if (!path || !*path)
 +        return;
-+      if (const char* frames = std::getenv("GENERALSX_DRAW_LIST_FRAMES")) {
-+        unsigned first = 0;
-+        unsigned last = 0;
-+        if (std::sscanf(frames, "%u-%u", &first, &last) == 2) {
-+          r.first = first;
-+          r.last = last;
-+        }
++      if (const char* frames = std::getenv("GENERALSX_DRAW_LIST_FRAMES"); frames && *frames) {
++        r.filterFrames = true;
++        parseFrameList(frames, r.frameRanges, r.last);
 +      }
 +      const char* constants = std::getenv("GENERALSX_DRAW_LIST_CONSTANTS");
 +      r.constants = constants && *constants;
@@ -1433,7 +1484,7 @@ index 0000000..c548375
 +      }
 +      return;
 +    }
-+    if (label < r.first || !r.recorded.insert(label).second)
++    if (!frameWanted(r, label) || !r.recorded.insert(label).second)
 +      return;
 +    r.frame = label;
 +    r.sequence = 0;
@@ -1798,11 +1849,11 @@ index e51357f..5a9de01 100644
 +#include "d3d9_draw_list.h"
  #include "d3d9_surface.h"
  #include "d3d9_monitor.h"
-
+ 
 @@ -864,6 +865,18 @@ namespace dxvk {
        viewInfo.layerIndex = 0u;
        viewInfo.layerCount = 1u;
-
+ 
 +      if (unlikely(D3D9DrawList::Active())) {
 +        bool useGamma = false;
 +        if (!m_presentParams.Windowed) {
@@ -1856,7 +1907,7 @@ index e3d2a92..cf1ede8 100644
 +#include <mutex>
  #include <vector>
  #include <utility>
-
+ 
 @@ -143,6 +146,8 @@ namespace dxvk {
      m_device->submitCommandList(this->endRecording(reason),
        m_latencyTracker, m_latencyFrameId, status);
@@ -1868,8 +1919,8 @@ index e3d2a92..cf1ede8 100644
      // case the application is CPU-bound.
 @@ -1719,12 +1724,120 @@ namespace dxvk {
    }
-
-
+ 
+ 
 +  void DxvkContext::recordDrawState(uint64_t token) {
 +    static std::FILE* const file = [] {
 +      const char* path = std::getenv("GENERALSX_DXVK_DRAW_STATE");
@@ -2001,14 +2052,14 @@ index de223e3..ea80184 100644
              uint32_t          count,
        const VkDrawIndirectCommand* draws);
 @@ -1409,6 +1411,8 @@ namespace dxvk {
-
+ 
      DxvkContextFlags        m_flags;
      DxvkContextState        m_state;
 +    uint64_t                m_drawStateToken = 0;
 +    void recordDrawState(uint64_t token);
      DxvkContextFeatures     m_features;
      DxvkDescriptorState     m_descriptorState;
-
+ 
 diff --git a/src/dxvk/dxvk_descriptor.cpp b/src/dxvk/dxvk_descriptor.cpp
 index 120c9f1..f4494f5 100644
 --- a/src/dxvk/dxvk_descriptor.cpp

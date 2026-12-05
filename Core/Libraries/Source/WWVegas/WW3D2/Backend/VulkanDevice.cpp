@@ -53,6 +53,51 @@ std::uint32_t Blocks(std::uint32_t pixels, std::uint32_t block)
 	return (pixels + block - 1) / block;
 }
 
+struct FrameRange
+{
+	std::uint32_t first = 0;
+	std::uint32_t last = 0;
+};
+
+void Parse_Frame_List(const char *spec, std::vector<FrameRange> &ranges)
+{
+	const char *cursor = spec;
+	while (cursor && *cursor)
+	{
+		while (*cursor == ' ' || *cursor == '\t' || *cursor == ',')
+			++cursor;
+		if (!*cursor)
+			break;
+		char *end = nullptr;
+		const unsigned long first = std::strtoul(cursor, &end, 10);
+		if (end == cursor)
+			break;
+		unsigned long last = first;
+		cursor = end;
+		while (*cursor == ' ' || *cursor == '\t')
+			++cursor;
+		if (*cursor == '-')
+		{
+			++cursor;
+			while (*cursor == ' ' || *cursor == '\t')
+				++cursor;
+			const unsigned long parsedLast = std::strtoul(cursor, &end, 10);
+			if (end == cursor)
+				break;
+			last = parsedLast;
+			cursor = end;
+		}
+		if (first <= last)
+			ranges.push_back({static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(last)});
+		while (*cursor == ' ' || *cursor == '\t')
+			++cursor;
+		if (*cursor == ',')
+			++cursor;
+		else if (*cursor)
+			break;
+	}
+}
+
 VkFormat Vulkan_Format(PixelFormat format)
 {
 	switch (format)
@@ -450,8 +495,11 @@ public:
 					*error = "could not open Vulkan draw state audit output";
 				return false;
 			}
-			if (const char *frame = std::getenv("GENERALSX_LAYER_DRAW_STATE_FRAME"))
-				StateAuditFrame = static_cast<std::uint32_t>(std::strtoul(frame, nullptr, 10));
+			if (const char *frame = std::getenv("GENERALSX_LAYER_DRAW_STATE_FRAME"); frame && *frame)
+			{
+				StateAuditFilterFrames = true;
+				Parse_Frame_List(frame, StateAuditFrames);
+			}
 		}
 		Load_Debug_Functions();
 		VkSemaphoreTypeCreateInfo timelineType{VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
@@ -1400,7 +1448,14 @@ private:
 
 	bool State_Audit_Active() const
 	{
-		return StateAudit && (StateAuditFrame == ~0u || DrawAuditFrame == StateAuditFrame);
+		if (!StateAudit)
+			return false;
+		if (!StateAuditFilterFrames)
+			return true;
+		for (const FrameRange &range : StateAuditFrames)
+			if (DrawAuditFrame >= range.first && DrawAuditFrame <= range.last)
+				return true;
+		return false;
 	}
 
 	void Audit_Text(const char *text)
@@ -2790,7 +2845,8 @@ private:
 	DrawRecorder *Recorder = nullptr;
 	DrawRecording Recording;
 	std::unique_ptr<std::FILE, decltype(&std::fclose)> StateAudit{nullptr, &std::fclose};
-	std::uint32_t StateAuditFrame = ~0u;
+	bool StateAuditFilterFrames = false;
+	std::vector<FrameRange> StateAuditFrames;
 	std::uint32_t StateAuditSequence = 0;
 	FrameStats Stats;
 	FrameStats Finished;
