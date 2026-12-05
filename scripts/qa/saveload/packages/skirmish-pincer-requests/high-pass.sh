@@ -6,31 +6,32 @@ prepare() {
 
 check() {
     grep -Fq ' create Player_1 PincerRequestsFarm ' "$out/commands.txt" || return 0
-    awk -F '\t' -v phase="$phase" '
+    awk -F '\t' -v phase="$phase" -v own_build_save_frame=325 '
         FNR == NR && /^TEST frame 45: create PincerRequestsFarm for Player_1 / {
             split($0, words, " ")
             split(words[8], id, "=")
             farm = id[2]
         }
         FNR == NR { next }
-        $1 == "AI_TACTIC_SELECT" && $2 == 304 && $3 == 4 && $4 == farm && $7 == "PincerAttack" {
-            draws++
-        }
-        $1 == "AI_TACTIC_REQUEST" && $2 == 304 && $3 == 4 && $4 == farm {
-            if ($5 == "PincerAttack" && $7 == 2 && $8 == 4) requests[$6]++
+        $3 != 4 || $4 != farm || $2 >= own_build_save_frame { next }
+        $1 == "AI_TACTIC_SELECT" && $7 == "PincerAttack" { draws[$2]++ }
+        $1 == "AI_TACTIC_REQUEST" && $5 == "PincerAttack" {
+            if (($6 == 0 || $6 == 1) && $7 == 2 && $8 == 4) requests[$2, $6]++
             else bad++
         }
-        $1 == "AI_THREAT_ADMIT" && $2 == 304 && $3 == 4 && $4 == farm && $5 == 0 && $7 == 3 { firstHeld++ }
-        $1 == "AI_TEAM_HOLD" && $2 == 304 && $3 == 4 && $4 == farm && $5 == 0 && $6 == 2 { secondHeld++ }
+        $1 == "AI_THREAT_ADMIT" && $5 == 0 && $7 == 3 { firstHeld[$2]++ }
+        $1 == "AI_TEAM_HOLD" && $5 == 0 && $6 == 2 { secondHeld[$2]++ }
         END {
-            expected = phase == "continue" ? 1 : 0
-            if (draws != expected || requests[0] != expected || requests[1] != expected ||
-                firstHeld != expected || secondHeld != expected || bad) {
-                printf "Expected %d Pincer selection and two 2..4 requests, saw %d selection, %d/%d requests (%s)\n", expected, draws, requests[0], requests[1], phase
-                printf "Expected separate holds for a three-member team and an empty team, saw %d/%d\n", firstHeld, secondHeld
-                exit 1
+            for (frame in draws) {
+                ++count
+                if (draws[frame] != 1 || requests[frame, 0] != 1 || requests[frame, 1] != 1 ||
+                    firstHeld[frame] != 1 || secondHeld[frame] != 1) {
+                    printf "Pincer at frame %s needs two 2..4 requests and separate holds, saw requests %d/%d and holds %d/%d\n", frame, requests[frame, 0], requests[frame, 1], firstHeld[frame], secondHeld[frame]
+                    bad++
+                }
             }
-            printf "PASS PincerAttack dispatch (%s)\n", phase
+            if ((phase == "continue" && !count) || (phase == "resume" && count) || bad) exit 1
+            printf "PASS PincerAttack dispatch picks=%d (%s)\n", count, phase
         }
     ' "$out/continue.log" "$log"
 }
