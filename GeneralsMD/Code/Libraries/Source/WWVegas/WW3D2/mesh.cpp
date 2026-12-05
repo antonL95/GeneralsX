@@ -123,6 +123,8 @@
 
 #include <chrono>
 #include <cstring>
+#include <map>
+#include <set>
 #include <vector>
 
 static unsigned MeshDebugIdCount;
@@ -519,6 +521,9 @@ namespace
 {
 bool SkinWorkEnabled = false;
 MeshSkinWork SkinWork;
+std::map<const MeshClass *, unsigned long long> SkinRouteInstances[MESH_SKIN_ROUTE_COUNT];
+MeshSkinRoute SkinRouteDraws[MESH_SKIN_ROUTE_COUNT];
+std::set<const MeshClass *> DeformedThisFrame;
 
 class SkinWorkTimer
 {
@@ -550,6 +555,36 @@ MeshSkinWork MeshClass::Take_Skin_Work()
 	const MeshSkinWork work = SkinWork;
 	SkinWork = MeshSkinWork();
 	return work;
+}
+
+void MeshClass::Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes)
+{
+	if (!SkinWorkEnabled || route >= MESH_SKIN_ROUTE_COUNT || mesh == nullptr)
+		return;
+	SkinRouteInstances[route].emplace(mesh, vertexBytes);
+	SkinRouteDraws[route].draws += 1;
+	SkinRouteDraws[route].drawBytes += vertexBytes;
+}
+
+void MeshClass::Take_Skin_Routes(MeshSkinRoute (&routes)[MESH_SKIN_ROUTE_COUNT])
+{
+	for (unsigned route = 0; route < MESH_SKIN_ROUTE_COUNT; ++route)
+	{
+		MeshSkinRoute result = SkinRouteDraws[route];
+		for (const auto &instance : SkinRouteInstances[route])
+		{
+			result.instances += 1;
+			result.uniqueBytes += instance.second;
+			if (DeformedThisFrame.count(instance.first) != 0)
+				result.deformed += 1;
+			else
+				result.cached += 1;
+		}
+		routes[route] = result;
+		SkinRouteInstances[route].clear();
+		SkinRouteDraws[route] = MeshSkinRoute();
+	}
+	DeformedThisFrame.clear();
 }
 
 void	MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm)
@@ -607,7 +642,10 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 	}
 
 	if (SkinWorkEnabled)
+	{
 		SkinWork.deforms += 1;
+		DeformedThisFrame.insert(this);
+	}
 	const bool normals = need_normals || cache.NormalsRequested;
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;

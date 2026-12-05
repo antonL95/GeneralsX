@@ -1400,6 +1400,7 @@ void DX8SkinFVFCategoryContainer::Render()
 				VertexFormatXYZNDUV2* verts=dest_verts+vertex_offset;
 
 				mesh->Get_Deformed_Vertices(loc,norm);
+				MeshClass::Note_Skin_Draw(MESH_SKIN_ROUTE_DX8, mesh, mesh_vertex_count * sizeof(VertexFormatXYZNDUV2));
 
 				for (int v=0;v<mesh_vertex_count;++v) {
 					verts[v].x=(*loc)[0];

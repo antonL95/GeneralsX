@@ -1,5 +1,7 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 
+#include "WW3D2/mesh.h"
+
 #include <cxxabi.h>
 #include <dlfcn.h>
 #include <execinfo.h>
@@ -315,6 +317,18 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 			writer.first.c_str(), writer.second.route, static_cast<unsigned long long>(writer.second.bytes),
 			static_cast<unsigned long long>(writer.second.calls));
 	FrameWriters.clear();
+	if (CountWriters)
+	{
+		MeshSkinRoute routes[MESH_SKIN_ROUTE_COUNT];
+		MeshClass::Take_Skin_Routes(routes);
+		const char *names[MESH_SKIN_ROUTE_COUNT] = {"dx8", "effect"};
+		for (unsigned route = 0; route < MESH_SKIN_ROUTE_COUNT; ++route)
+			std::fprintf(stderr,
+				"TEST layer-skin-route frame=%u route=%s instances=%llu unique_bytes=%llu draws=%llu draw_bytes=%llu deformed=%llu "
+				"cached=%llu\n",
+				frame, names[route], routes[route].instances, routes[route].uniqueBytes, routes[route].draws,
+				routes[route].drawBytes, routes[route].deformed, routes[route].cached);
+	}
 	std::fprintf(stderr,
 		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu "
 		"copied_bytes=%llu outside_frame=%llu failed=%llu\n",

@@ -77,6 +77,23 @@ struct MeshSkinWork
 	unsigned long long microseconds = 0;
 };
 
+struct MeshSkinRoute
+{
+	unsigned long long instances = 0;
+	unsigned long long uniqueBytes = 0;
+	unsigned long long draws = 0;
+	unsigned long long drawBytes = 0;
+	unsigned long long deformed = 0;
+	unsigned long long cached = 0;
+};
+
+enum MeshSkinRouteKind : unsigned
+{
+	MESH_SKIN_ROUTE_DX8 = 0,
+	MESH_SKIN_ROUTE_EFFECT = 1,
+	MESH_SKIN_ROUTE_COUNT = 2
+};
+
 class MeshClass : public RenderObjClass
 {
 	W3DMPO_CODE(MeshClass)
@@ -149,6 +166,8 @@ public:
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
 	static void						Count_Skin_Work(bool enabled);
 	static MeshSkinWork				Take_Skin_Work();
+	static void						Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes);
+	static void						Take_Skin_Routes(MeshSkinRoute (&routes)[MESH_SKIN_ROUTE_COUNT]);
 
 	void								Set_Lighting_Environment(LightEnvironmentClass * light_env) { if (light_env) {m_localLightEnv=*light_env;LightEnvironment = &m_localLightEnv;} else {LightEnvironment = nullptr;} }
 	LightEnvironmentClass *		Get_Lighting_Environment() { return LightEnvironment; }

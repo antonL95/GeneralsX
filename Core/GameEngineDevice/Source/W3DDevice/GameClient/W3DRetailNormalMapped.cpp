@@ -813,7 +813,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		return true;
 	}
 
-	return drawEffectPass(
+	const bool drawn = drawEffectPass(
 		device,
 		normalMapped,
 		&material,
@@ -842,6 +842,9 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		geometry.indices,
 		false,
 		model.Get_Flag(MeshGeometryClass::SKIN) ? "effect-mesh-skinned" : "effect-mesh-rigid");
+	if (drawn && model.Get_Flag(MeshGeometryClass::SKIN))
+		MeshClass::Note_Skin_Draw(MESH_SKIN_ROUTE_EFFECT, &mesh, vertices.size() * sizeof(vertices[0]));
+	return drawn;
 }
 
 }
