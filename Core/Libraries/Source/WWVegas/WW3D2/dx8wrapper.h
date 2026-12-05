@@ -241,10 +241,17 @@ struct RenderStateStruct
 
 struct IDirect3DBaseTexture9;
 class MeshModelClass;
+struct SortedRetailEffectData;
+
+struct DX8SortSnapshot
+{
+	std::uint32_t id = Render::NoSnapshot;
+	std::uint32_t generation = 0;
+};
 
 struct DX8MeshDraw
 {
-	const MeshModelClass &model;
+	const MeshModelClass *model;
 	const Render::StateBlock &states;
 	const RenderStateStruct &bindings;
 	IDirect3DBaseTexture8 *const *textures;
@@ -254,6 +261,9 @@ struct DX8MeshDraw
 	unsigned minVertex;
 	unsigned vertexCount;
 	bool programmablePixel;
+	const DX8SortSnapshot *insertSnapshot = nullptr;
+	const SortedRetailEffectData *effect = nullptr;
+	const RenderStateStruct *effectState = nullptr;
 };
 
 class DX8MeshDrawObserver
@@ -261,11 +271,16 @@ class DX8MeshDrawObserver
 public:
 	DX8MeshDrawObserver();
 	virtual void Mesh_Draw(const DX8MeshDraw &draw) = 0;
+	virtual bool Scene_Active() const = 0;
+	virtual bool Wants_Sort_Snapshot() const = 0;
 
 	Matrix4x4 projection;
 	Matrix4x4 textureTransforms[MAX_TEXTURE_STAGES];
 	D3DMATERIAL8 material{};
 	D3DVIEWPORT8 viewport{};
+	Matrix4x4 world;
+	Matrix4x4 view;
+	std::optional<D3DLIGHT8> lights[4];
 
 protected:
 	~DX8MeshDrawObserver() = default;
@@ -356,7 +371,8 @@ class DX8Wrapper
 		unsigned short start_index,
 		unsigned short polygon_count,
 		unsigned short min_vertex_index,
-		unsigned short vertex_count);
+		unsigned short vertex_count,
+		const DX8SortSnapshot *insertSnapshot);
 
 	static void Draw(
 		unsigned primitive_type,
@@ -364,7 +380,8 @@ class DX8Wrapper
 		unsigned short polygon_count,
 		unsigned short min_vertex_index=0,
 		unsigned short vertex_count=0,
-		const MeshModelClass *mesh=nullptr);
+		const MeshModelClass *mesh=nullptr,
+		const DX8SortSnapshot *insertSnapshot=nullptr);
 	static void Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transform, const Matrix4x4& matrix);
 
 public:
@@ -663,6 +680,18 @@ public:
 	static const char *Current_Draw_List_Label();
 	static void State_Snapshot_Frame(unsigned frame);
 	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
+	static bool Mesh_Draw_Tracked() { return MeshDrawObserver && MeshDrawObserver->Scene_Active(); }
+	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
+	static DX8SortSnapshot Capture_Sort_Insert();
+	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);
+	static void Draw_Sorted_Triangles(unsigned short startIndex, unsigned short polygonCount,
+		unsigned short minVertex, unsigned short vertexCount, const DX8SortSnapshot &insertSnapshot)
+	{
+		Draw(D3DPT_TRIANGLELIST, startIndex, polygonCount, minVertex, vertexCount, nullptr, &insertSnapshot);
+	}
+	static void Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
+		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
+		const DX8SortSnapshot &insertSnapshot);
 	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned short firstIndex,
 		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount)
 	{
@@ -919,6 +948,8 @@ protected:
 	static Render::StateBlock			TrackedSnapshotState;
 	static Render::StateSnapshots		StateSnapshotTable;
 	static std::uint32_t				CurrentStateSnapshot;
+	static std::uint32_t				StateSnapshotGeneration;
+	static std::uint32_t				Capture_Tracked_State();
 	static bool							StateSnapshotSkipRender;
 	static bool							StateSnapshotCheck;
 	static void Track_State_Snapshot(std::size_t slot, unsigned value, bool skipHash);
@@ -1057,7 +1088,15 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 			m[2][0],m[2][1],m[2][2],m[2][3],
 			m[3][0],m[3][1],m[3][2],m[3][3]));
 		DX8_RECORD_MATRIX_CHANGE();
-		DX8CALL(SetTransform(transform,(D3DMATRIX*)&m));
+		HRESULT result;
+		DX8CALL_HRES(SetTransform(transform,(D3DMATRIX*)&m), result);
+		if (MeshDrawObserver && SUCCEEDED(result))
+		{
+			if (transform == D3DTS_WORLD)
+				MeshDrawObserver->world = m;
+			else if (transform == D3DTS_VIEW)
+				MeshDrawObserver->view = m;
+		}
 	}
 }
 
@@ -1133,15 +1172,21 @@ WWINLINE void DX8Wrapper::Set_DX8_Light(int index, D3DLIGHT8* light)
 {
 	if (light) {
 		DX8_RECORD_LIGHT_CHANGE();
-		DX8CALL(SetLight(index,light));
-		DX8CALL(LightEnable(index,TRUE));
+		HRESULT lightResult, enableResult;
+		DX8CALL_HRES(SetLight(index,light), lightResult);
+		DX8CALL_HRES(LightEnable(index,TRUE), enableResult);
+		if (MeshDrawObserver && SUCCEEDED(lightResult) && SUCCEEDED(enableResult))
+			MeshDrawObserver->lights[index] = *light;
 		CurrentDX8LightEnables[index]=true;
 		SNAPSHOT_SAY(("DX8 - SetLight %d",index));
 	}
 	else if (CurrentDX8LightEnables[index]) {
 		DX8_RECORD_LIGHT_CHANGE();
 		CurrentDX8LightEnables[index]=false;
-		DX8CALL(LightEnable(index,FALSE));
+		HRESULT result;
+		DX8CALL_HRES(LightEnable(index,FALSE), result);
+		if (MeshDrawObserver && SUCCEEDED(result))
+			MeshDrawObserver->lights[index].reset();
 		SNAPSHOT_SAY(("DX8 - DisableLight %d",index));
 	}
 }

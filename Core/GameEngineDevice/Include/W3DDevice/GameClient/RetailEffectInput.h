@@ -52,15 +52,11 @@ inline void writeMatrix(std::span<Register> values, const D3DXMATRIX &matrix)
 		values[i] = {matrix.m[0][i], matrix.m[1][i], matrix.m[2][i], matrix.m[3][i]};
 }
 
-inline std::array<Register, 4> fogBindings(IDirect3DDevice8 *device)
+inline std::array<Register, 4> fogBindings(std::uint32_t fogEnabled, std::uint32_t fogColor,
+	std::uint32_t fogStart, std::uint32_t fogEnd)
 {
-	DWORD fogEnabled = 0, fogColor = 0, fogStart = 0, fogEnd = 0;
-	device->GetRenderState(D3DRS_FOGENABLE, &fogEnabled);
-	device->GetRenderState(D3DRS_FOGCOLOR, &fogColor);
-	device->GetRenderState(D3DRS_FOGSTART, &fogStart);
-	device->GetRenderState(D3DRS_FOGEND, &fogEnd);
-	const float start = std::bit_cast<float>(static_cast<uint32_t>(fogStart));
-	const float end = std::max(std::bit_cast<float>(static_cast<uint32_t>(fogEnd)), start + 1.0f);
+	const float start = std::bit_cast<float>(fogStart);
+	const float end = std::max(std::bit_cast<float>(fogEnd), start + 1.0f);
 	const auto channel = [&](unsigned shift) { return static_cast<float>((fogColor >> shift) & 255) / 255.0f; };
 	return {{
 		{fogEnabled ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f},
@@ -68,6 +64,16 @@ inline std::array<Register, 4> fogBindings(IDirect3DDevice8 *device)
 		{start, 0.0f, 0.0f, 0.0f},
 		{end, 0.0f, 0.0f, 0.0f}
 	}};
+}
+
+inline std::array<Register, 4> fogBindings(IDirect3DDevice8 *device)
+{
+	DWORD fogEnabled = 0, fogColor = 0, fogStart = 0, fogEnd = 0;
+	device->GetRenderState(D3DRS_FOGENABLE, &fogEnabled);
+	device->GetRenderState(D3DRS_FOGCOLOR, &fogColor);
+	device->GetRenderState(D3DRS_FOGSTART, &fogStart);
+	device->GetRenderState(D3DRS_FOGEND, &fogEnd);
+	return fogBindings(fogEnabled, fogColor, fogStart, fogEnd);
 }
 
 }

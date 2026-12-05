@@ -42,6 +42,7 @@ struct SortedRetailEffectData
 	float point[3][4]{};
 	float ambientLight[4]{};
 	float fog[4][4]{};
+	float trackedFog[4][4]{};
 	bool hasPointLight = false;
 	char meshName[128]{};
 };
@@ -58,11 +59,14 @@ struct SortedRetailEffectRange
 	const std::uint32_t *captureIndices;
 };
 
+struct DX8SortSnapshot;
+
 struct SortedRetailEffectRun
 {
 	RenderStateStruct &state;
 	const SortedRetailEffectData &effect;
 	SortedRetailEffectRange range;
+	const DX8SortSnapshot &insertSnapshot;
 };
 
 using SortedEffectDraw = std::size_t (*)(std::span<const SortedRetailEffectRun> runs);

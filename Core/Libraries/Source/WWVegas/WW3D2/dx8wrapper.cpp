@@ -491,6 +491,7 @@ unsigned DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStag
 Render::StateBlock DX8Wrapper::TrackedSnapshotState;
 Render::StateSnapshots			DX8Wrapper::StateSnapshotTable;
 std::uint32_t						DX8Wrapper::CurrentStateSnapshot = Render::NoSnapshot;
+std::uint32_t DX8Wrapper::StateSnapshotGeneration = 0;
 bool								DX8Wrapper::StateSnapshotSkipRender = getenv("GENERALSX_TEST_STATE_SNAPSHOT_SKIP") != nullptr;
 bool								DX8Wrapper::StateSnapshotCheck = getenv("GENERALSX_TEST_STATE_SNAPSHOT_CHECK") != nullptr;
 IDirect3DBaseTexture8 *		DX8Wrapper::Textures[MAX_TEXTURE_STAGES];
@@ -522,6 +523,8 @@ DX8MeshDrawObserver *DX8Wrapper::MeshDrawObserver = nullptr;
 DX8MeshDrawObserver::DX8MeshDrawObserver()
 {
 	projection.Make_Identity();
+	world.Make_Identity();
+	view.Make_Identity();
 	for (auto &transform : textureTransforms)
 		transform.Make_Identity();
 	material.Diffuse = {1, 1, 1, 1};
@@ -720,8 +723,45 @@ void DX8Wrapper::State_Snapshot_Frame(unsigned frame)
 			StateSnapshotFrameNumber, stats.draws, stats.dirty, stats.distinct, StateSnapshotCheckCounts.stale,
 			StateSnapshotCheckCounts.unknown, StateSnapshotCheckCounts.deviceMismatch, StateSnapshotCheckCounts.sentinelsChecked);
 	StateSnapshotTable.Begin_Frame();
+	++StateSnapshotGeneration;
 	StateSnapshotCheckCounts = {};
 	StateSnapshotFrameNumber = frame;
+}
+
+std::uint32_t DX8Wrapper::Capture_Tracked_State()
+{
+	if (StateSnapshotTable.Distinct() >= StateSnapshotTableLimit)
+	{
+		StateSnapshotTable.Begin_Frame();
+		++StateSnapshotGeneration;
+	}
+	return StateSnapshotTable.Capture(TrackedSnapshotState);
+}
+
+DX8SortSnapshot DX8Wrapper::Capture_Sort_Insert()
+{
+	if (!MeshDrawObserver || !MeshDrawObserver->Wants_Sort_Snapshot())
+		return {};
+	const auto id = Capture_Tracked_State();
+	return {id, StateSnapshotGeneration};
+}
+
+const Render::StateBlock *DX8Wrapper::Find_Sort_Insert(DX8SortSnapshot snapshot)
+{
+	if (snapshot.generation != StateSnapshotGeneration || snapshot.id >= StateSnapshotTable.Distinct())
+		return nullptr;
+	return &StateSnapshotTable.Block(snapshot.id);
+}
+
+void DX8Wrapper::Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
+	unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
+	const DX8SortSnapshot &insertSnapshot)
+{
+	if (!Mesh_Draw_Tracked())
+		return;
+	const auto id = Capture_Tracked_State();
+	MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(id), render_state, Textures, D3DPT_TRIANGLELIST,
+		firstIndex, polygonCount, minVertex, vertexCount, false, &insertSnapshot, &effect, &state});
 }
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
@@ -1182,6 +1222,7 @@ void DX8Wrapper::Invalidate_Cached_Render_States(SnapshotInvalidation snapshot)
 	{
 		TrackedSnapshotState = {};
 		StateSnapshotTable.Reset(TrackedSnapshotState);
+		++StateSnapshotGeneration;
 	}
 
 	ShaderClass::Invalidate();
@@ -2755,7 +2796,8 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	unsigned short start_index,
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
-	unsigned short vertex_count)
+	unsigned short vertex_count,
+	const DX8SortSnapshot *insertSnapshot)
 {
 	WWASSERT(render_state.vertex_buffer_types[0]==BUFFER_TYPE_SORTING || render_state.vertex_buffer_types[0]==BUFFER_TYPE_DYNAMIC_SORTING);
 	WWASSERT(render_state.index_buffer_type==BUFFER_TYPE_SORTING || render_state.index_buffer_type==BUFFER_TYPE_DYNAMIC_SORTING);
@@ -2818,6 +2860,19 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	DX8_RECORD_INDEX_BUFFER_CHANGE();
 
 	DX8_RECORD_DRAW_CALLS();
+	if (insertSnapshot && MeshDrawObserver)
+	{
+		RenderStateStruct bindings;
+		REF_PTR_SET(bindings.vertex_buffers[0], dyn_vb_access.VertexBuffer);
+		REF_PTR_SET(bindings.index_buffer, dyn_ib_access.IndexBuffer);
+		bindings.vertex_buffer_types[0] = BUFFER_TYPE_DYNAMIC_DX8;
+		bindings.index_buffer_type = BUFFER_TYPE_DYNAMIC_DX8;
+		bindings.vba_offset = dyn_vb_access.VertexBufferOffset;
+		bindings.iba_offset = dyn_ib_access.IndexBufferOffset;
+		bindings.index_base_offset = 0;
+		MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
+			D3DPT_TRIANGLELIST, bindings.iba_offset, polygon_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot});
+	}
 	if (FixedFunctionCapture::Enabled())
 		FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
 			dyn_ib_access.IndexBufferOffset, polygon_count);
@@ -2843,7 +2898,8 @@ void DX8Wrapper::Draw(
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
-	const MeshModelClass *mesh)
+	const MeshModelClass *mesh,
+	const DX8SortSnapshot *insertSnapshot)
 {
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
 
@@ -2851,9 +2907,7 @@ void DX8Wrapper::Draw(
 	SNAPSHOT_SAY(("DX8 - draw"));
 
 	Apply_Render_State_Changes();
-	if (StateSnapshotTable.Distinct() >= StateSnapshotTableLimit)
-		StateSnapshotTable.Begin_Frame();
-	CurrentStateSnapshot = StateSnapshotTable.Capture(TrackedSnapshotState);
+	CurrentStateSnapshot = Capture_Tracked_State();
 	if (StateSnapshotCheck)
 		Check_State_Snapshot(CurrentStateSnapshot);
 	if (BufferObserver != nullptr)
@@ -2947,10 +3001,10 @@ void DX8Wrapper::Draw(
 				}*/
 				DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 				DX8_RECORD_DRAW_CALLS();
-				if (mesh && MeshDrawObserver)
-					MeshDrawObserver->Mesh_Draw({*mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
+				if ((mesh || insertSnapshot) && MeshDrawObserver)
+					MeshDrawObserver->Mesh_Draw({mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
 						static_cast<D3DPRIMITIVETYPE>(primitive_type), unsigned(start_index + render_state.iba_offset),
-						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0});
+						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot});
 				if (FixedFunctionCapture::Enabled())
 					FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, (D3DPRIMITIVETYPE)primitive_type, min_vertex_index,
 						vertex_count, start_index+render_state.iba_offset, polygon_count);
@@ -2980,7 +3034,7 @@ void DX8Wrapper::Draw(
 			break;
 		case BUFFER_TYPE_SORTING:
 		case BUFFER_TYPE_DYNAMIC_SORTING:
-			Draw_Sorting_IB_VB(primitive_type,start_index,polygon_count,min_vertex_index,vertex_count);
+			Draw_Sorting_IB_VB(primitive_type,start_index,polygon_count,min_vertex_index,vertex_count,insertSnapshot);
 			break;
 		case BUFFER_TYPE_INVALID:
 			WWASSERT(0);

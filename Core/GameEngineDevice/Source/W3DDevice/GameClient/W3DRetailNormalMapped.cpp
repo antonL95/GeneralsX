@@ -630,8 +630,17 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 	if (!device || runs.empty())
 		return 0;
 	const auto &first = runs.front();
+	const auto observe = [&](const SortedRetailEffectRange &range) {
+		DX8Wrapper::Observe_Sorted_Effect(first.state, first.effect, range.startIndex, range.polygonCount,
+			range.minVertex, range.vertexCount, first.insertSnapshot);
+	};
 	if (runs.size() == 1)
-		return drawSortedRetailMesh(device, first) ? 1 : 0;
+	{
+		if (!drawSortedRetailMesh(device, first))
+			return 0;
+		observe(first.range);
+		return 1;
+	}
 
 	std::shared_ptr<const NativePass::PreparedSortedDraw> prepared;
 	if (!drawSortedRetailMesh(device, first, &prepared))
@@ -659,8 +668,16 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 		++count;
 	}
 	if (NativePass::drawPreparedSorted(device, *prepared, merged))
+	{
+		observe(merged);
 		return count;
-	return count > 1 && NativePass::drawPreparedSorted(device, *prepared, first.range) ? 1 : 0;
+	}
+	if (count > 1 && NativePass::drawPreparedSorted(device, *prepared, first.range))
+	{
+		observe(first.range);
+		return 1;
+	}
+	return 0;
 }
 
 bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *secondary,
@@ -849,6 +866,15 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		effectData.hasPointLight = havePoint;
 		for (size_t i = 0; i < fog.size(); ++i)
 			writeSortedLight(effectData.fog[i], fog[i]);
+		if (DX8Wrapper::Mesh_Draw_Tracked())
+		{
+			const auto &state = DX8Wrapper::Tracked_State();
+			const auto trackedFog = fogBindings(state.Value(D3DRS_FOGENABLE).value_or(0),
+				state.Value(D3DRS_FOGCOLOR).value_or(0), state.Value(D3DRS_FOGSTART).value_or(0),
+				state.Value(D3DRS_FOGEND).value_or(std::bit_cast<std::uint32_t>(1.0f)));
+			for (size_t i = 0; i < trackedFog.size(); ++i)
+				writeSortedLight(effectData.trackedFog[i], trackedFog[i]);
+		}
 		for (size_t i = 0; i < directional.size(); ++i)
 			writeSortedLight(effectData.directional[i], directional[i]);
 		for (size_t i = 0; i < point.size(); ++i)

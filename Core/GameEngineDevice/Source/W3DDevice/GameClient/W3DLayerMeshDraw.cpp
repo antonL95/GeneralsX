@@ -1,17 +1,25 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 
+#include "W3DDevice/GameClient/HeightMap.h"
+#include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShaderLibrary.h"
+#include "W3DDevice/GameClient/W3DShroud.h"
 #include "WW3D2/RenderEffectLayouts.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/meshmdl.h"
+#include "WW3D2/sortingrenderer.h"
+#include "WW3D2/vertmaterial.h"
 
 #undef interface
 #include "RetailShader/ShaderLibrary.h"
 #include "WW3D2/RetailPass.h"
+#include "WW3D2/retailfxstate.h"
 
 #include <algorithm>
 #include <array>
@@ -25,6 +33,64 @@
 
 namespace
 {
+const RetailFX::Value *Effect_Parameter(const RetailFX::Effect &effect, std::string_view name)
+{
+	const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+		[name](const auto &item) { return item.value.name == name; });
+	return parameter != effect.parameters.end() ? &parameter->value : nullptr;
+}
+
+std::optional<RetailFX::Program> Sorted_Program(const RetailFX::Effect &effect, const RetailFX::State &state, bool vertex)
+{
+	if (state.resourceUsage == RetailFX::ResourceUsage::Program)
+		return RetailFX::readProgram(state.resource, vertex);
+	if (state.resourceUsage != RetailFX::ResourceUsage::ArraySelector ||
+		state.parameterReference != (vertex ? "VS_Array" : "PS_Array"))
+		return {};
+	const auto *array = Effect_Parameter(effect, state.parameterReference);
+	const unsigned variant = vertex ? 0 : 37;
+	if (!array || variant >= array->elements.size())
+		return {};
+	const auto object = array->elements[variant].object;
+	return object && *object < effect.objects.size() ? RetailFX::readProgram(effect.objects[*object], vertex) : std::nullopt;
+}
+
+bool Sorted_Pass_Override(unsigned operation)
+{
+	switch (operation)
+	{
+	case 3: case 4: case 6: case 7: case 8: case 13:
+		return true;
+	default:
+		return operation >= 165 && operation <= 171;
+	}
+}
+
+std::optional<RetailShader::BlendFactor> Sorted_Blend(std::uint8_t value)
+{
+	using Source = RetailFX::BlendFactor;
+	using Target = RetailShader::BlendFactor;
+	switch (static_cast<Source>(value))
+	{
+	case Source::Zero: return Target::Zero;
+	case Source::One: return Target::One;
+	case Source::SrcColor: return Target::SourceColor;
+	case Source::InvSrcColor: return Target::InverseSourceColor;
+	case Source::SrcAlpha: return Target::SourceAlpha;
+	case Source::InvSrcAlpha: return Target::InverseSourceAlpha;
+	case Source::DestColor: return Target::DestinationColor;
+	}
+	return {};
+}
+
+void Apply_Registers(const RetailFX::Registers &input, RetailShader::Constants &output)
+{
+	for (unsigned i = 0; i < input.floats.size(); ++i)
+		std::copy(input.floats[i].begin(), input.floats[i].end(), output.c[i]);
+	for (unsigned i = 0; i < input.booleans.size(); ++i)
+		output.setBool(i, input.booleans[i] != 0);
+}
+
 struct StateMapping
 {
 	unsigned state;
@@ -147,8 +213,8 @@ void Fill_Fixed_State(const DX8MeshDraw &draw, const DX8MeshDrawObserver &tracke
 				fixed.stage[stage][i] = *value;
 		Copy_Matrix(tracked.textureTransforms[stage], fixed.texture[stage]);
 	}
-	Copy_Matrix(draw.bindings.world, fixed.world);
-	Copy_Matrix(draw.bindings.view, fixed.view);
+	Copy_Matrix(draw.insertSnapshot ? tracked.world : draw.bindings.world, fixed.world);
+	Copy_Matrix(draw.insertSnapshot ? tracked.view : draw.bindings.view, fixed.view);
 	Copy_Matrix(tracked.projection, fixed.projection);
 	Copy_Color(tracked.material.Diffuse, fixed.material[0]);
 	Copy_Color(tracked.material.Ambient, fixed.material[1]);
@@ -156,7 +222,12 @@ void Fill_Fixed_State(const DX8MeshDraw &draw, const DX8MeshDrawObserver &tracke
 	Copy_Color(tracked.material.Emissive, fixed.material[3]);
 	fixed.materialPower = tracked.material.Power;
 	for (unsigned i = 0; i < std::size(draw.bindings.Lights); ++i)
-		if (draw.bindings.LightEnable[i])
+		if (draw.insertSnapshot)
+		{
+			if (tracked.lights[i])
+				fixed.lights.push_back(Fixed_Light(*tracked.lights[i]));
+		}
+		else if (draw.bindings.LightEnable[i])
 			fixed.lights.push_back(Fixed_Light(draw.bindings.Lights[i]));
 	fixed.viewport[0] = float(tracked.viewport.X);
 	fixed.viewport[1] = float(tracked.viewport.Y);
@@ -295,6 +366,68 @@ unsigned long long Hash_Bytes(const std::vector<std::uint8_t> &bytes)
 }
 }
 
+struct W3DLayerMeshDraw::SortedProgram
+{
+	RetailFX::Program vertex;
+	RetailFX::Program pixel;
+	std::vector<RetailShader::StateInput> states;
+	std::array<std::optional<RetailShader::SamplerState>, RetailShader::textureSlotCount> samplers;
+	Render::VertexLayoutId layout;
+
+	bool Load()
+	{
+		const auto effect = RetailFX::loadEffectFile("shaders/compiled/defaultw3d.fxo");
+		if (!effect)
+			return false;
+		const auto technique = std::find_if(effect->techniques.begin(), effect->techniques.end(),
+			[](const auto &item) { return item.name == "Default"; });
+		if (technique == effect->techniques.end() || technique->passes.size() != 1)
+			return false;
+		for (const auto &state : technique->passes.front().states)
+		{
+			if (state.operation == 146 || state.operation == 147)
+			{
+				const bool isVertex = state.operation == 146;
+				auto program = Sorted_Program(*effect, state, isVertex);
+				if (!program)
+					return false;
+				(isVertex ? vertex : pixel) = std::move(*program);
+			}
+			else if (state.resourceUsage != RetailFX::ResourceUsage::Program || !Sorted_Pass_Override(state.operation))
+			{
+				if (state.resourceUsage || state.index || state.value.words.size() != 1)
+					return false;
+				RetailShader::StateInput input;
+				input.operation = state.operation;
+				input.words = state.value.words;
+				states.push_back(std::move(input));
+			}
+		}
+		for (const auto &binding : pixel.bindings)
+		{
+			if (binding.bank != 3)
+				continue;
+			const auto *sampler = Effect_Parameter(*effect, binding.name);
+			if (!sampler || binding.count != 1 || binding.first >= samplers.size())
+				return false;
+			std::string error;
+			auto inputs = RetailFX::stateInputs(sampler->samplerStates, error);
+			if (!inputs)
+				return false;
+			for (auto &input : *inputs)
+				input.index = binding.first;
+			auto record = RetailShader::decodePass(*inputs);
+			if (!record.deferred.empty() || record.samplers.size() != 1 || record.samplers.front().second.texture.empty() ||
+				std::any_of(record.notes.begin(), record.notes.end(), [](const auto &note) {
+					return note.disposition == RetailShader::Disposition::Unsupported;
+				}))
+				return false;
+			samplers[binding.first] = std::move(record.samplers.front().second);
+		}
+		return !vertex.tokens.empty() && !pixel.tokens.empty();
+	}
+};
+
 W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures)
 	: Device(device), Buffers(buffers), Textures(textures),
 	  Pipelines([&device](const Render::PipelineDesc &desc, std::string *error) { return device.Create_Pipeline(desc, error); })
@@ -305,12 +438,24 @@ W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buff
 		AuditFrame = static_cast<unsigned>(std::strtoul(frame, &end, 10));
 		Audit = end != frame && *end == '\0';
 	}
+	Render::TextureDesc white;
+	white.label = "sorted effect white";
+	SortedWhite = Device.Create_Texture(white);
+	if (SortedWhite)
+	{
+		const std::uint32_t pixel = 0xffffffffu;
+		Render::TextureRegion region;
+		region.width = region.height = 1;
+		Device.Upload_Texture(SortedWhite, region, &pixel, sizeof(pixel), sizeof(pixel));
+	}
 	DX8Wrapper::Set_Mesh_Draw_Observer(this);
 }
 
 W3DLayerMeshDraw::~W3DLayerMeshDraw()
 {
 	DX8Wrapper::Set_Mesh_Draw_Observer(nullptr);
+	if (SortedWhite)
+		Device.Release_Texture(SortedWhite);
 }
 
 void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame)
@@ -332,21 +477,24 @@ void W3DLayerMeshDraw::End(unsigned frame)
 		}
 	}
 	std::fprintf(stderr, "TEST layer-mesh-draws frame=%u submitted=%u\n", frame, Submitted);
+	if (SortedRanges)
+		std::fprintf(stderr, "TEST layer-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
+			frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
 	for (const auto &[reason, count] : Refusals)
 		std::fprintf(stderr, "TEST layer-mesh-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
 	Submitted = 0;
+	SortedRanges = SortedTriangles = SortedFixedSubmitted = SortedEffectSubmitted = SortedTrianglesSubmitted = 0;
 	Refusals.clear();
 }
 
-void W3DLayerMeshDraw::Record_Audit(const DX8MeshDraw &draw, const Render::VertexBufferBinding &vertices,
-	Render::BufferId indices, unsigned firstIndex, unsigned indexCount, unsigned stride, unsigned firstVertex)
+void W3DLayerMeshDraw::Record_Audit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride)
 {
 	AuditRow row;
-	row.model = draw.model.Get_Name();
-	row.vertices = vertices.buffer;
-	row.indices = indices;
-	row.vertexOffset = vertices.offset + (draw.minVertex - firstVertex) * stride;
-	row.indexOffset = firstIndex * sizeof(std::uint16_t);
+	row.model = draw.model ? draw.model->Get_Name() : draw.effect ? "sorted-effect" : "sorted-fixed";
+	row.vertices = geometry.vertices.buffer;
+	row.indices = geometry.indices;
+	row.vertexOffset = geometry.vertices.offset + (draw.minVertex - geometry.firstVertex) * stride;
+	row.indexOffset = geometry.indexOffset + geometry.firstIndex * sizeof(std::uint16_t);
 	row.vertexBytes.resize(draw.vertexCount * stride);
 	row.indexBytes.resize(indexCount * sizeof(std::uint16_t));
 	const auto &bindings = draw.bindings;
@@ -364,10 +512,35 @@ void W3DLayerMeshDraw::Record_Audit(const DX8MeshDraw &draw, const Render::Verte
 		auto *bytes = row.indexBytes.data() + i * sizeof(std::uint16_t);
 		std::uint16_t word;
 		std::memcpy(&word, bytes, sizeof(word));
-		word = static_cast<std::uint16_t>(word - firstVertex);
+		word = static_cast<std::uint16_t>(word - geometry.firstVertex);
 		std::memcpy(bytes, &word, sizeof(word));
 	}
 	row.stateEqual = Known_State_Equals_Device(draw.states);
+	if (draw.effect)
+	{
+		D3DXMATRIX legacyProjection;
+		row.stateEqual = row.stateEqual &&
+			std::memcmp(draw.effect->trackedFog, draw.effect->fog, sizeof(draw.effect->fog)) == 0 &&
+			SUCCEEDED(DX8Wrapper::_Get_D3D_Device8()->GetTransform(D3DTS_PROJECTION, &legacyProjection)) &&
+			std::memcmp(&projection[0][0], &legacyProjection, sizeof(legacyProjection)) == 0;
+	}
+	if (draw.insertSnapshot)
+	{
+		const auto *insert = DX8Wrapper::Find_Sort_Insert(*draw.insertSnapshot);
+		std::fprintf(stderr, "TEST layer-sort-range frame=%u row=%zu effect=%d index_first=%u index_count=%u vertex_first=%u vertex_count=%u insert=%016llx flush=%016llx\n",
+			Frame, AuditRows.size(), draw.effect != nullptr, draw.firstIndex, indexCount, draw.minVertex, draw.vertexCount,
+			static_cast<unsigned long long>(insert ? Render::Block_Hash(*insert) : 0),
+			static_cast<unsigned long long>(Render::Block_Hash(draw.states)));
+		if (insert && *insert != draw.states)
+			for (unsigned slot = 0; slot < Render::SnapshotSlots; ++slot)
+			{
+				const auto before = insert->Value(slot);
+				const auto after = draw.states.Value(slot);
+				if (before != after)
+					std::fprintf(stderr, "TEST layer-sort-state frame=%u row=%zu slot=%u insert_known=%d insert=%08x flush_known=%d flush=%08x\n",
+						Frame, AuditRows.size(), slot, before.has_value(), before.value_or(0), after.has_value(), after.value_or(0));
+			}
+	}
 	AuditRows.push_back(std::move(row));
 }
 
@@ -406,6 +579,77 @@ void W3DLayerMeshDraw::Refuse(const char *reason, const std::string &detail)
 		std::fprintf(stderr, "TEST layer-mesh-refusal-detail reason=%s detail=%s\n", reason, detail.c_str());
 }
 
+std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(const DX8MeshDraw &draw,
+	unsigned indexCount, unsigned stride)
+{
+	const auto &bindings = draw.bindings;
+	const unsigned vertexBase = bindings.index_base_offset;
+	const unsigned vertexEnd = vertexBase + draw.minVertex + draw.vertexCount;
+	auto *vertex = bindings.vertex_buffers[0];
+	auto *index = bindings.index_buffer;
+	if (!vertex || !index)
+		return std::nullopt;
+
+	const auto dynamicVertex = [&]() -> Render::VertexBufferBinding {
+		const auto *span = Buffers.Find_Dynamic_Vertex_Write(vertex, bindings.vba_offset);
+		if (!span || !span->allocation || vertexEnd > span->bytes / stride)
+			return {};
+		return {span->allocation.buffer, span->allocation.offset + vertexBase * stride};
+	};
+	if (const auto *twin = draw.model ? Buffers.Find_Mesh(*draw.model) : nullptr; twin && twin->indices)
+	{
+		const auto &registration = twin->registration;
+		if (draw.firstIndex < registration.firstIndex)
+			return std::nullopt;
+		const unsigned firstIndex = draw.firstIndex - registration.firstIndex;
+		const unsigned firstVertex = twin->vertices ? registration.firstVertex : 0;
+		if (firstIndex > registration.indexCount || indexCount > registration.indexCount - firstIndex ||
+			draw.minVertex < firstVertex ||
+			draw.minVertex - firstVertex + draw.vertexCount > static_cast<unsigned>(draw.model->Get_Vertex_Count()))
+			return std::nullopt;
+		const auto vertices = twin->vertices ? Render::VertexBufferBinding{twin->vertices, 0} : dynamicVertex();
+		if (!vertices.buffer)
+			return std::nullopt;
+		return Geometry{vertices, twin->indices, 0, firstIndex, firstVertex};
+	}
+
+	const auto existing = [&](const void *key, unsigned begin, unsigned end) -> Render::BufferId {
+		const auto *twin = Buffers.Find(key);
+		if (!twin || !twin->id)
+			return {};
+		const auto next = twin->written.upper_bound(begin);
+		return next != twin->written.begin() && std::prev(next)->second >= end ? twin->id : Render::BufferId{};
+	};
+	Render::VertexBufferBinding vertices;
+	if (bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8)
+		vertices = dynamicVertex();
+	else if (bindings.vertex_buffer_types[0] == BUFFER_TYPE_DX8)
+	{
+		const auto *resource = static_cast<DX8VertexBufferClass *>(vertex)->Get_DX8_Vertex_Buffer();
+		const unsigned base = bindings.vba_offset + vertexBase;
+		vertices = {existing(resource, (base + draw.minVertex) * stride, (bindings.vba_offset + vertexEnd) * stride),
+			base * stride};
+	}
+	if (!vertices.buffer)
+		return std::nullopt;
+	if (bindings.index_buffer_type == BUFFER_TYPE_DYNAMIC_DX8 && draw.firstIndex >= bindings.iba_offset)
+	{
+		const auto *span = Buffers.Find_Dynamic_Index_Write(index, bindings.iba_offset);
+		const unsigned firstIndex = draw.firstIndex - bindings.iba_offset;
+		if (span && span->allocation && firstIndex + indexCount <= span->bytes / sizeof(std::uint16_t))
+			return Geometry{vertices, span->allocation.buffer, span->allocation.offset, firstIndex, 0};
+	}
+	else if (bindings.index_buffer_type == BUFFER_TYPE_DX8)
+	{
+		const auto *resource = static_cast<DX8IndexBufferClass *>(index)->Get_DX8_Index_Buffer();
+		const auto mirror = existing(resource, draw.firstIndex * sizeof(std::uint16_t),
+			(draw.firstIndex + indexCount) * sizeof(std::uint16_t));
+		if (mirror)
+			return Geometry{vertices, mirror, 0, draw.firstIndex, 0};
+	}
+	return std::nullopt;
+}
+
 Render::VertexLayoutId W3DLayerMeshDraw::Layout(unsigned fvf)
 {
 	auto [found, inserted] = Layouts.try_emplace(fvf);
@@ -435,55 +679,231 @@ Render::ShaderId W3DLayerMeshDraw::Shader(Render::ShaderStage stage, std::uint64
 		desc.boolRegisters = layout.boolRegisters;
 		desc.textureSlotMask = RetailShader::textureSlotMask(source.interface);
 		desc.sourceHash = key;
-		desc.label = stage == Render::ShaderStage::Vertex ? "mesh fixed vertex" : "mesh fixed pixel";
+		desc.label = stage == Render::ShaderStage::Vertex ? "mesh vertex" : "mesh pixel";
 		found->second = Device.Create_Shader(desc, &error);
 	}
 	return found->second;
+}
+
+void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
+	unsigned indexCount, unsigned stride)
+{
+	if (!SortProgramLoaded)
+	{
+		SortProgramLoaded = true;
+		auto program = std::make_unique<SortedProgram>();
+		if (program->Load())
+			SortProgram = std::move(program);
+	}
+	if (!SortProgram || !draw.effectState || !draw.effectState->material || !TheTerrainRenderObject)
+		return Refuse("sorted-effect-pass");
+	auto *shroud = TheTerrainRenderObject->getShroud();
+	if (!shroud || shroud->getTextureWidth() <= 0 || shroud->getTextureHeight() <= 0 ||
+		shroud->getCellWidth() <= 0 || shroud->getCellHeight() <= 0)
+		return Refuse("sorted-effect-shroud");
+
+	auto &program = *SortProgram;
+	const auto &effect = *draw.effect;
+	const auto &bindings = *draw.effectState;
+	RetailShader::FixedDrawState fixed;
+	Fill_Fixed_State(draw, *this, fixed);
+	auto inherited = Decode_Pass(fixed);
+	if (!inherited)
+		return Refuse("sorted-effect-state");
+	RetailShader::PassRecord pass;
+	pass.state = std::move(*inherited);
+	for (const auto &input : program.states)
+		if (!RetailShader::applyState(pass, input, input.words.front()))
+			return Refuse("sorted-effect-state", RetailShader::effectState(input.operation).name);
+	auto &state = pass.state;
+	state.alphaTest = effect.alphaTest;
+	if (effect.alphaTest)
+	{
+		state.alphaReference = effect.alphaRef;
+		state.alphaCompare = RetailShader::Compare::GreaterEqual;
+	}
+	state.blend = effect.alphaBlend;
+	if (effect.alphaBlend)
+	{
+		state.colorOperation = RetailShader::BlendOperation::Add;
+		state.separateAlpha = false;
+		state.sourceColor = Sorted_Blend(effect.srcBlend);
+		state.destinationColor = Sorted_Blend(effect.dstBlend);
+		if (!state.sourceColor || !state.destinationColor)
+			return Refuse("sorted-effect-blend");
+	}
+	state.depthWrite = effect.depthWrite;
+	state.cull = effect.twoSided ? RetailShader::CullMode::None : RetailShader::CullMode::Front;
+	state.fog = false;
+
+	const auto source = [](TextureBaseClass *texture) {
+		return texture && !texture->Is_Missing_Texture() ? texture->Peek_D3D_Base_Texture() : nullptr;
+	};
+	const auto *baseTexture = source(bindings.Textures[0]);
+	const auto *shroudTexture = source(shroud->getShroudTexture());
+	const auto *cloudTexture = source(TheTerrainRenderObject->peekCloudTexture());
+	std::array<Render::TextureBinding, RetailShader::textureSlotCount> textures{};
+	RetailPass::BoundStages stages;
+	for (unsigned slot = 0; slot < textures.size(); ++slot)
+	{
+		const auto &sampler = program.samplers[slot];
+		if (!sampler)
+			continue;
+		const auto &name = sampler->texture;
+		const auto *texture = name == "DiffuseTexture" || name == "Texture_0" ? baseTexture :
+			name == "ShroudTexture" ? shroudTexture : name == "CloudTexture" ? cloudTexture : nullptr;
+		auto id = texture ? Textures.Bind(texture) : name == "CloudTexture" ? SortedWhite : Render::TextureId{};
+		if (!id)
+			return Refuse("sorted-effect-texture-source", name);
+		std::vector<RetailPass::Issue> issues;
+		Render::SamplerDesc defaults;
+		defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
+		defaults.mipFilter = Render::MipFilter::None;
+		textures[slot] = {id, Device.Create_Sampler(RetailPass::samplerFor(*sampler, defaults, &issues))};
+		if (!textures[slot].sampler || !issues.empty())
+			return Refuse("sorted-effect-sampler", name);
+		stages.kinds[slot] = Render::TextureKind::Texture2D;
+	}
+	const auto options = RetailPass::optionsFor(state, stages, true);
+	std::string error;
+	auto *library = W3DShaderLibrary::Get();
+	const auto *vertex = library ? library->shaderFor(program.vertex.tokens, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(program.pixel.tokens, options, error) : nullptr;
+	if (!vertex || !pixel)
+		return Refuse("sorted-effect-shader", error);
+	if (!program.layout)
+	{
+		std::vector<Render::ShaderInput> inputs;
+		for (const auto &input : vertex->translation.interface.inputs)
+		{
+			Render::VertexUsage usage;
+			if (!Render::Usage_From_D3D(input.usage, usage))
+				return Refuse("sorted-effect-layout");
+			inputs.push_back({input.location, usage, input.usageIndex});
+		}
+		Render::VertexLayoutDesc desc;
+		const unsigned fvf = draw.bindings.vertex_buffers[0]->FVF_Info().Get_FVF();
+		if (!Render::Effect_Layout(Render::Elements_From_Fvf(fvf), inputs, desc))
+			return Refuse("sorted-effect-layout");
+		program.layout = Device.Create_Vertex_Layout(desc);
+	}
+	if (!program.layout || !viewport.Width || !viewport.Height)
+		return Refuse("sorted-effect-layout-or-viewport");
+
+	Render::PipelineDesc base;
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(program.vertex.tokens), vertex->translation, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(program.pixel.tokens), pixel->translation, error);
+	if (!base.vertexShader || !base.pixelShader)
+		return Refuse("sorted-effect-shader", error);
+	base.vertexLayout = program.layout;
+	base.targets = Targets;
+	base.label = "sorted effect";
+	std::vector<RetailPass::Issue> issues;
+	const auto desc = RetailPass::pipelineFor(state, base, &issues);
+	if (!issues.empty())
+		return Refuse("sorted-effect-pipeline-state", issues.front().reason);
+	const auto pipeline = Pipelines.Get(desc, &error);
+	if (!pipeline)
+		return Refuse("sorted-effect-pipeline", error);
+
+	D3DXMATRIX viewMatrix, projectionMatrix, inverseView;
+	std::memcpy(&viewMatrix, &bindings.view[0][0], sizeof(viewMatrix));
+	std::memcpy(&projectionMatrix, &projection[0][0], sizeof(projectionMatrix));
+	if (!D3DXMatrixInverse(&inverseView, nullptr, &viewMatrix))
+		return Refuse("sorted-effect-view");
+	const auto worldMatrix = bindings.world.Transpose();
+	const float scaleU = 1.0f / (shroud->getCellWidth() * static_cast<float>(shroud->getTextureWidth()));
+	const float scaleV = 1.0f / (shroud->getCellHeight() * static_cast<float>(shroud->getTextureHeight()));
+	const RetailFX::Register shroudUV{scaleU, scaleV,
+		(shroud->getCellWidth() - shroud->getDrawOriginX()) * scaleU,
+		(shroud->getCellHeight() - shroud->getDrawOriginY()) * scaleV};
+	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int>) {
+		if (values.empty())
+			return;
+		const auto copy = [&](const auto &data) {
+			for (std::size_t i = 0; i < std::min(values.size(), std::size(data)); ++i)
+				std::copy_n(data[i], 4, values[i].begin());
+		};
+		const auto color = [&](auto get) {
+			Vector3 value;
+			(bindings.material->*get)(&value);
+			values[0] = {value.X, value.Y, value.Z, 0.0f};
+		};
+		const auto &name = binding.name;
+		if (name == "World")
+			for (std::size_t i = 0; i < std::min(values.size(), std::size_t{4}); ++i)
+				values[i] = {worldMatrix[i][0], worldMatrix[i][1], worldMatrix[i][2], worldMatrix[i][3]};
+		else if (name == "View") RetailFX::writeMatrix(values, viewMatrix);
+		else if (name == "Projection") RetailFX::writeMatrix(values, projectionMatrix);
+		else if (name == "ViewI") RetailFX::writeMatrix(values, inverseView);
+		else if (name == "Shroud") values[0] = shroudUV;
+		else if (name == "Fog") copy(effect.trackedFog);
+		else if (name == "DirectionalLight") copy(effect.directional);
+		else if (name == "PointLight") copy(effect.point);
+		else if (name == "AmbientLightColor") std::copy_n(effect.ambientLight, 4, values[0].begin());
+		else if (name == "DiffuseColor") values[0] = {1, 1, 1, 1};
+		else if (name == "ColorAmbient") color(&VertexMaterialClass::Get_Ambient);
+		else if (name == "ColorDiffuse") color(&VertexMaterialClass::Get_Diffuse);
+		else if (name == "ColorSpecular") color(&VertexMaterialClass::Get_Specular);
+		else if (name == "ColorEmissive") color(&VertexMaterialClass::Get_Emissive);
+		else if (name == "Shininess") values[0][0] = bindings.material->Get_Shininess();
+		else if (name == "Opacity") values[0][0] = effect.vertexOpacity;
+		else if (name == "OpacityOverride") values[0][0] = effect.overrideOpacity;
+		else if (name == "HouseColorEnable") values[0][0] = 0.0f;
+		else if (name == "Cloud") values[0] = W3DShaderManager::getRetailCloudUV();
+	};
+	RetailFX::Registers vertexRegisters, pixelRegisters;
+	if (!RetailFX::fillRegisters(program.vertex, setBinding, vertexRegisters) ||
+		!RetailFX::fillRegisters(program.pixel, setBinding, pixelRegisters))
+		return Refuse("sorted-effect-registers");
+	RetailShader::Constants vs, ps;
+	Apply_Registers(vertexRegisters, vs);
+	Apply_Registers(pixelRegisters, ps);
+	RetailPass::fixedUniformsFor(state, ps.fixed);
+	const auto vertexUniforms = Pack_Uniforms(Device, vertex->translation.interface, vs);
+	const auto pixelUniforms = Pack_Uniforms(Device, pixel->translation.interface, ps);
+	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
+		return Refuse("sorted-effect-uniforms");
+	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
+		return Refuse("sorted-effect-texture-binding");
+
+	Submit(draw, geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state.stencilReference.value_or(0));
 }
 
 void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 {
 	if (!Active)
 		return;
+	if (draw.insertSnapshot)
+	{
+		++SortedRanges;
+		SortedTriangles += draw.primitiveCount;
+	}
 	const auto *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps && caps->Get_Vendor() == DX8Caps::VENDOR_3DFX && caps->Get_Device() == DX8Caps::DEVICE_3DFX_VOODOO_3)
 		return Refuse("voodoo3");
 	if (draw.programmablePixel)
 		return Refuse("programmable-pixel");
-	const auto *twin = Buffers.Find_Mesh(draw.model);
-	if (!twin || !twin->indices || !draw.bindings.vertex_buffers[0])
-		return Refuse("mesh-geometry");
-	const auto &registration = twin->registration;
+	if (!draw.bindings.vertex_buffers[0])
+		return Refuse(draw.insertSnapshot ? "sorted-geometry" : "mesh-geometry");
 	const bool strip = draw.topology == D3DPT_TRIANGLESTRIP;
 	const unsigned indexCount = strip ? draw.primitiveCount + 2 : draw.primitiveCount * 3;
-	const unsigned firstIndex = draw.firstIndex - registration.firstIndex;
-	if (draw.firstIndex < registration.firstIndex || firstIndex > registration.indexCount ||
-		indexCount > registration.indexCount - firstIndex)
-		return Refuse("index-range");
 	const auto &fvfInfo = draw.bindings.vertex_buffers[0]->FVF_Info();
 	const unsigned fvf = fvfInfo.Get_FVF();
 	const unsigned stride = fvfInfo.Get_FVF_Size();
+	if (!stride)
+		return Refuse("vertex-layout");
+	const auto geometry = Resolve_Geometry(draw, indexCount, stride);
+	if (!geometry)
+		return Refuse(draw.insertSnapshot ? "sorted-geometry" : "mesh-geometry");
+	if (draw.effect)
+		return Draw_Sorted_Effect(draw, *geometry, indexCount, stride);
 	std::string error;
 	std::uint32_t fixedStride = 0;
 	auto elements = RetailShader::fvfElements(fvf, fixedStride, error);
 	const auto layout = Layout(fvf);
 	if (!elements || !layout || fixedStride != stride)
 		return Refuse("vertex-layout", error);
-
-	Render::VertexBufferBinding vertices{twin->vertices, 0};
-	unsigned firstVertex = registration.firstVertex;
-	if (!vertices.buffer)
-	{
-		const auto *span = Buffers.Find_Dynamic_Vertex_Write(draw.bindings.vertex_buffers[0], draw.bindings.vba_offset);
-		const unsigned lastVertex = draw.bindings.index_base_offset + draw.minVertex + draw.vertexCount;
-		if (!span || !span->allocation || lastVertex > span->bytes / stride)
-			return Refuse("skin-stream");
-		vertices = {span->allocation.buffer, span->allocation.offset + draw.bindings.index_base_offset * stride};
-		firstVertex = 0;
-	}
-	if (draw.minVertex < firstVertex ||
-		draw.minVertex - firstVertex + draw.vertexCount > static_cast<unsigned>(draw.model.Get_Vertex_Count()))
-		return Refuse("vertex-range");
 
 	RetailShader::FixedDrawState fixed;
 	Fill_Fixed_State(draw, *this, fixed);
@@ -511,7 +931,15 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	{
 		const unsigned slot = use.slot;
 		if (slot >= textures.size() || !draw.textures[slot])
+		{
+			if (Wants_Picture() && slot < textures.size())
+				std::fprintf(stderr,
+					"TEST layer-mesh-unsourced-sample frame=%u model=%s slot=%u color_op=%u alpha_op=%u color_arg1=%u color_arg2=%u alpha_arg1=%u alpha_arg2=%u\n",
+					Frame, draw.model ? draw.model->Get_Name() : "sorted-fixed", slot, fixed.stage[slot][D3DTSS_COLOROP],
+					fixed.stage[slot][D3DTSS_ALPHAOP], fixed.stage[slot][D3DTSS_COLORARG1], fixed.stage[slot][D3DTSS_COLORARG2],
+					fixed.stage[slot][D3DTSS_ALPHAARG1], fixed.stage[slot][D3DTSS_ALPHAARG2]);
 			return Refuse("texture-source");
+		}
 		const auto sampler = Decode_Sampler(fixed, slot);
 		if (!sampler)
 			return Refuse("sampler-state");
@@ -549,17 +977,29 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
 		return Refuse("texture-binding");
 
+	Submit(draw, *geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state->stencilReference.value_or(0));
+}
+
+void W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
+	Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
+	std::uint8_t stencilReference)
+{
 	Device.Set_Pipeline(pipeline);
 	Device.Set_Viewport({float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height), viewport.MinZ, viewport.MaxZ});
 	Device.Set_Scissor({static_cast<int>(viewport.X), static_cast<int>(viewport.Y),
 		static_cast<std::uint32_t>(viewport.Width), static_cast<std::uint32_t>(viewport.Height)});
-	Device.Set_Stencil_Reference(state->stencilReference.value_or(0));
-	Device.Set_Vertex_Buffers(0, &vertices, 1);
-	Device.Set_Index_Buffer(twin->indices, 0, Render::IndexFormat::UInt16);
+	Device.Set_Stencil_Reference(stencilReference);
+	Device.Set_Vertex_Buffers(0, &geometry.vertices, 1);
+	Device.Set_Index_Buffer(geometry.indices, geometry.indexOffset, Render::IndexFormat::UInt16);
 	Device.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
 	Device.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
-	Device.Draw_Indexed({indexCount, firstIndex});
-	if (Audit && Frame == AuditFrame)
-		Record_Audit(draw, vertices, twin->indices, firstIndex, indexCount, stride, firstVertex);
+	Device.Draw_Indexed({indexCount, geometry.firstIndex});
+	if (Wants_Picture())
+		Record_Audit(draw, geometry, indexCount, stride);
+	if (draw.insertSnapshot)
+	{
+		++(draw.effect ? SortedEffectSubmitted : SortedFixedSubmitted);
+		SortedTrianglesSubmitted += draw.primitiveCount;
+	}
 	++Submitted;
 }

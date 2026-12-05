@@ -168,6 +168,7 @@ public:
 	unsigned short min_vertex_index;		// First index used in the vb
 	unsigned short vertex_count;			// Number of vertices used in vb
 	bool has_effect = false;
+	DX8SortSnapshot insert_snapshot;
 	SortedRetailEffectData effect_data;
 	const VertexFormatXYZNDUV2* effect_vertices = nullptr;
 };
@@ -257,7 +258,8 @@ void SortingRendererClass::Insert_Triangles_Impl(
 	const SortedRetailEffectData* effect)
 {
 	if (!WW3D::Is_Sorting_Enabled()) {
-		DX8Wrapper::Draw_Triangles(start_index,polygon_count,min_vertex_index,vertex_count);
+		DX8Wrapper::Draw_Sorted_Triangles(start_index, polygon_count, min_vertex_index, vertex_count,
+			DX8Wrapper::Capture_Sort_Insert());
 		return;
 	}
 
@@ -281,6 +283,7 @@ void SortingRendererClass::Insert_Triangles_Impl(
 	state->min_vertex_index=min_vertex_index;
 	state->vertex_count=vertex_count;
 	state->has_effect = effect != nullptr;
+	state->insert_snapshot = DX8Wrapper::Capture_Sort_Insert();
 	state->effect_vertices = nullptr;
 	if (effect)
 		state->effect_data = *effect;
@@ -608,10 +611,11 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 		DX8Wrapper::Apply_Render_State_Changes();
 
-		const auto renderLegacy = [&](RenderStateStruct &state, const SortedRetailEffectRange &range) {
+		const auto renderLegacy = [&](RenderStateStruct &state, const SortedRetailEffectRange &range,
+			const DX8SortSnapshot &insertSnapshot) {
 			Apply_Render_State(state);
-			DX8Wrapper::Draw_Triangles(range.startIndex - dyn_ib_access.IndexBufferOffset,
-				range.polygonCount, range.minVertex, range.vertexCount);
+			DX8Wrapper::Draw_Sorted_Triangles(range.startIndex - dyn_ib_access.IndexBufferOffset,
+				range.polygonCount, range.minVertex, range.vertexCount, insertSnapshot);
 		};
 		const auto flushEffectRuns = [&] {
 			std::span<const SortedRetailEffectRun> pending(effectRuns);
@@ -620,7 +624,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 				if (drawn) {
 					pending = pending.subspan(drawn);
 				} else {
-					renderLegacy(pending.front().state, pending.front().range);
+					renderLegacy(pending.front().state, pending.front().range, pending.front().insertSnapshot);
 					pending = pending.subspan(1);
 				}
 			}
@@ -635,7 +639,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 				nullptr, nullptr};
 			if (state->has_effect && sortedEffectDraw && DX8Wrapper::_Is_Triangle_Draw_Enabled()) {
 				if (batchEffects) {
-					effectRuns.push_back({state->sorting_state, state->effect_data, range});
+					effectRuns.push_back({state->sorting_state, state->effect_data, range, state->insert_snapshot});
 					return;
 				}
 				if (captureEffects) {
@@ -649,12 +653,12 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					range.captureVertices = state->effect_vertices;
 					range.captureIndices = captureIndices.data();
 				}
-				const SortedRetailEffectRun captureRun{state->sorting_state, state->effect_data, range};
+				const SortedRetailEffectRun captureRun{state->sorting_state, state->effect_data, range, state->insert_snapshot};
 				if (sortedEffectDraw({&captureRun, 1}))
 					return;
 			}
 			flushEffectRuns();
-			renderLegacy(state->sorting_state, range);
+			renderLegacy(state->sorting_state, range, state->insert_snapshot);
 		};
 
 		unsigned count_to_render=1;
@@ -719,7 +723,8 @@ void SortingRendererClass::Flush()
 		}
 		else {
 			DX8Wrapper::Set_Render_State(state->sorting_state);
-			DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+			DX8Wrapper::Draw_Sorted_Triangles(state->start_index, state->polygon_count, state->min_vertex_index,
+				state->vertex_count, state->insert_snapshot);
 			DX8Wrapper::Release_Render_State();
 			Release_Refs(state);
 			clean_list.push_front(state);
