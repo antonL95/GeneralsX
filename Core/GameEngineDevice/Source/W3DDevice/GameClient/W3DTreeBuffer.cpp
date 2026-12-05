@@ -1166,7 +1166,6 @@ void W3DTreeBuffer::updateVertexBuffer()
 					!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED)) {
 				continue;
 			}
-			m_anyPushChanged = true;
 			if (!m_trees[curTree].visible) continue;
 			Real scale = m_trees[curTree].scale;
 			Vector3 loc = m_trees[curTree].location;
@@ -1990,12 +1989,14 @@ void W3DTreeBuffer::update(Real timeScale)
 		if(m_trees[curTree].m_toppleState == TOPPLE_FALLING ||
 			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
 			updateTopplingTree(m_trees+curTree, timeScale);
+			m_anyPushChanged = true;
 		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
 			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
 					(moduleData->m_killWhenToppled || BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_SINK))) {
 				sinkTree(m_trees[curTree], *moduleData, timeScale);
 			}
 		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
+			m_anyPushChanged = true;
 			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
 			if (m_trees[curTree].pushAside>=1.0f) {
 				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;
