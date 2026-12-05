@@ -5,11 +5,13 @@
 #include "WW3D2/RenderDevice.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
 class W3DLayerBuffers;
 class W3DLayerMeshDraw;
+class W3DLayerTerrainScene;
 class W3DLayerTextures;
 
 struct W3DLayerPicture
@@ -17,6 +19,17 @@ struct W3DLayerPicture
 	const std::uint8_t *pixels = nullptr;
 	int width = 0;
 	int height = 0;
+};
+
+struct W3DLayerScene
+{
+	Render::TextureId color;
+	Render::TextureId depth;
+	Render::TextureId resolved;
+	Render::TargetFormats formats;
+	int width = 0;
+	int height = 0;
+	unsigned frame = 0;
 };
 
 class W3DLayerFrame
@@ -27,15 +40,17 @@ public:
 
 	void Set_Gamma(float gamma, float bright, float contrast);
 	void Set_Samples(std::uint32_t samples);
-	std::uint32_t Samples() const { return SceneSamples; }
+	std::uint32_t Samples() const { return Scene.formats.samples; }
 	void Set_Post(const W3DLayerPostSettings &settings, int glowSize);
 	void Set_Old_Scene(const W3DLayerPicture *picture) { OldScene = picture; }
 	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Begin();
-	bool Begin_Mesh_Scene(int width, int height, unsigned frame);
+	using Pre_Scene_Pass = std::function<void(const W3DLayerScene &)>;
+	bool Begin_Mesh_Scene(int width, int height, unsigned frame, const Pre_Scene_Pass &preScene = {});
 	void End_Mesh_Scene(unsigned frame);
+	const W3DLayerScene *Active_Scene() const { return ScenePassOpen ? &Scene : nullptr; }
 	void Abandon();
 	bool Frame_Open() const { return FrameOpen; }
 	std::uint64_t Frames_Opened() const { return Opened; }
@@ -43,10 +58,11 @@ public:
 	Render::Device &Device() { return *Layer; }
 	W3DLayerTextures &Textures() { return *Mirrors; }
 	W3DLayerBuffers &Buffers() { return *BufferTwins; }
+	W3DLayerTerrainScene *Terrain() { return TerrainScene.get(); }
 
 private:
 	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
-	void Resize_Scene(int width, int height);
+	bool Ensure_Scene(int width, int height);
 	void Begin_Scene_Pass();
 	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
 	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
@@ -57,6 +73,7 @@ private:
 	std::unique_ptr<W3DLayerTextures> Mirrors;
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
 	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
+	std::unique_ptr<W3DLayerTerrainScene> TerrainScene;
 	std::unique_ptr<W3DLayerPost> Post;
 	W3DLayerPostSettings PostSettings;
 	int GlowSize = 0;
@@ -64,13 +81,8 @@ private:
 	Render::TextureId OldSceneTexture;
 	int OldSceneWidth = 0;
 	int OldSceneHeight = 0;
-	Render::TextureId SceneColor;
-	Render::TextureId SceneDepth;
-	Render::TextureId SceneResolved;
+	W3DLayerScene Scene;
 	std::uint32_t WantedSamples = 1;
-	std::uint32_t SceneSamples = 1;
-	int SceneWidth = 0;
-	int SceneHeight = 0;
 	Render::TextureId OldFrame;
 	int OldFrameWidth = 0;
 	int OldFrameHeight = 0;
@@ -78,6 +90,7 @@ private:
 	int TargetHeight = 0;
 	bool HasRamp = false;
 	bool FrameOpen = false;
+	bool ScenePassOpen = false;
 	bool MeshSceneDrawn = false;
 	std::uint64_t Opened = 0;
 	std::uint64_t Ended = 0;

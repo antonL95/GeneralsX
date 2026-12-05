@@ -2,6 +2,7 @@
 
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
@@ -22,14 +23,22 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer, *Mirrors)), Post(std::make_unique<W3DLayerPost>(*Layer))
 {
 	if (Layer->Caps().shaderPipelines)
+	{
 		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors);
+		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors);
+	}
 }
 
 W3DLayerFrame::~W3DLayerFrame()
 {
+	TerrainScene.reset();
 	MeshDraw.reset();
-	if (SceneResolved)
-		Layer->Release_Texture(SceneResolved);
+	if (Scene.color)
+		Layer->Release_Texture(Scene.color);
+	if (Scene.depth)
+		Layer->Release_Texture(Scene.depth);
+	if (Scene.resolved)
+		Layer->Release_Texture(Scene.resolved);
 	if (OldFrame)
 		Layer->Release_Texture(OldFrame);
 	if (OldSceneTexture)
@@ -62,37 +71,45 @@ void W3DLayerFrame::Set_Post(const W3DLayerPostSettings &settings, int glowSize)
 	GlowSize = glowSize;
 }
 
-void W3DLayerFrame::Resize_Scene(int width, int height)
+bool W3DLayerFrame::Ensure_Scene(int width, int height)
 {
-	if (SceneColor)
-		Layer->Release_Texture(SceneColor);
-	if (SceneDepth)
-		Layer->Release_Texture(SceneDepth);
-	if (SceneResolved)
-		Layer->Release_Texture(SceneResolved);
-	SceneResolved = {};
-	SceneSamples = WantedSamples;
+	if (width == Scene.width && height == Scene.height && WantedSamples == Scene.formats.samples &&
+		Scene.color && Scene.depth && (WantedSamples == 1 || Scene.resolved))
+		return true;
+	if (Scene.color)
+		Layer->Release_Texture(Scene.color);
+	if (Scene.depth)
+		Layer->Release_Texture(Scene.depth);
+	if (Scene.resolved)
+		Layer->Release_Texture(Scene.resolved);
+	Scene.resolved = {};
+	Scene.formats.color[0] = Render::PixelFormat::BGRA8;
+	Scene.formats.colorCount = 1;
+	Scene.formats.depth = Layer->Caps().depth24Stencil8 ?
+		Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
+	Scene.formats.samples = WantedSamples;
 	Render::TextureDesc color;
-	color.format = Render::PixelFormat::BGRA8;
+	color.format = Scene.formats.color[0];
 	color.width = static_cast<std::uint32_t>(width);
 	color.height = static_cast<std::uint32_t>(height);
 	color.usage = Render::TextureUsage::Sampled | Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
 	color.label = "scene colour";
-	if (SceneSamples > 1)
+	if (Scene.formats.samples > 1)
 	{
-		SceneResolved = Layer->Create_Texture(color);
-		color.samples = SceneSamples;
+		Scene.resolved = Layer->Create_Texture(color);
+		color.samples = Scene.formats.samples;
 		color.usage = Render::TextureUsage::ColorTarget;
 		color.label = "scene colour samples";
 	}
-	SceneColor = Layer->Create_Texture(color);
+	Scene.color = Layer->Create_Texture(color);
 	Render::TextureDesc depth = color;
-	depth.format = Layer->Caps().depth24Stencil8 ? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
+	depth.format = Scene.formats.depth;
 	depth.usage = Render::TextureUsage::DepthTarget;
 	depth.label = "scene depth";
-	SceneDepth = Layer->Create_Texture(depth);
-	SceneWidth = width;
-	SceneHeight = height;
+	Scene.depth = Layer->Create_Texture(depth);
+	Scene.width = width;
+	Scene.height = height;
+	return Scene.color && Scene.depth && (WantedSamples == 1 || Scene.resolved);
 }
 
 void W3DLayerFrame::Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height,
@@ -162,33 +179,35 @@ void W3DLayerFrame::Abandon()
 {
 	if (!FrameOpen)
 		return;
+	if (ScenePassOpen)
+		End_Mesh_Scene(Scene.frame);
 	Mirrors->Flush();
 	End();
 }
 
-bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame)
+bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame, const Pre_Scene_Pass &preScene)
 {
-	if (!MeshDraw || !FrameOpen || width <= 0 || height <= 0)
+	if (!MeshDraw || !FrameOpen || ScenePassOpen || width <= 0 || height <= 0 || !Ensure_Scene(width, height))
 		return false;
-	if (width != SceneWidth || height != SceneHeight || WantedSamples != SceneSamples)
-		Resize_Scene(width, height);
-	if (!SceneColor || !SceneDepth)
-		return false;
+	Scene.frame = frame;
 	Mirrors->Flush();
+	if (preScene)
+		preScene(Scene);
 	Begin_Scene_Pass();
-	Render::TargetFormats formats;
-	formats.color[0] = Render::PixelFormat::BGRA8;
-	formats.colorCount = 1;
-	formats.depth = Layer->Caps().depth24Stencil8 ? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
-	formats.samples = SceneSamples;
-	MeshDraw->Begin(formats, frame);
+	ScenePassOpen = true;
+	MeshDraw->Begin(Scene.formats, frame);
+	TerrainScene->Begin(Scene.formats, width, height, frame);
 	return true;
 }
 
 void W3DLayerFrame::End_Mesh_Scene(unsigned frame)
 {
+	if (!ScenePassOpen)
+		return;
 	Layer->End_Pass();
+	ScenePassOpen = false;
 	MeshDraw->End(frame);
+	TerrainScene->End(frame);
 	MeshSceneDrawn = true;
 }
 
@@ -196,14 +215,14 @@ void W3DLayerFrame::Begin_Scene_Pass()
 {
 	Render::PassDesc scene;
 	scene.colorCount = 1;
-	scene.color[0].texture = SceneColor;
+	scene.color[0].texture = Scene.color;
 	scene.color[0].load = Render::LoadAction::Clear;
-	if (SceneResolved)
+	if (Scene.resolved)
 	{
 		scene.color[0].store = Render::StoreAction::DontCare;
-		scene.color[0].resolveTarget = SceneResolved;
+		scene.color[0].resolveTarget = Scene.resolved;
 	}
-	scene.depth.texture = SceneDepth;
+	scene.depth.texture = Scene.depth;
 	scene.depth.depthLoad = Render::LoadAction::Clear;
 	scene.depth.stencilLoad = Render::LoadAction::Clear;
 	scene.depth.depthStore = Render::StoreAction::DontCare;
@@ -221,8 +240,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		Mirrors->Flush();
 		return;
 	}
-	if (gameWidth != SceneWidth || gameHeight != SceneHeight || WantedSamples != SceneSamples)
-		Resize_Scene(gameWidth, gameHeight);
+	if (!Ensure_Scene(gameWidth, gameHeight))
+	{
+		Abandon();
+		return;
+	}
 	Post->Resize(gameWidth, gameHeight, GlowSize);
 	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
 	{
@@ -246,7 +268,8 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	const bool fromOldScene = OldScene != nullptr && OldScene->pixels != nullptr && OldScene->width > 0 && OldScene->height > 0;
 	if (fromOldScene)
 		Upload_Picture(*OldScene, OldSceneTexture, OldSceneWidth, OldSceneHeight, "old scene");
-	const Render::TextureId postInput = fromOldScene ? OldSceneTexture : SceneResolved ? SceneResolved : SceneColor;
+	const Render::TextureId nativeScene = Scene.resolved ? Scene.resolved : Scene.color;
+	const Render::TextureId postInput = fromOldScene ? OldSceneTexture : nativeScene;
 	const Render::TextureId postOutput = Post->Apply(postInput, PostSettings);
 	const int postWidth = fromOldScene ? OldSceneWidth : gameWidth;
 	const int postHeight = fromOldScene ? OldSceneHeight : gameHeight;
@@ -265,7 +288,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		if (fromOldScene)
 			postPicture = Read_Shown(postOutput, postWidth, postHeight);
 		if (MeshSceneDrawn && MeshDraw->Wants_Picture())
-			meshPicture = Read_Shown(SceneResolved ? SceneResolved : SceneColor, gameWidth, gameHeight);
+			meshPicture = Read_Shown(nativeScene, gameWidth, gameHeight);
 	}
 
 	const Render::FitRect fit = Render::Fit_Rect(shownWidth, shownHeight, targetWidth, targetHeight);

@@ -41,6 +41,7 @@ static void drawFramerateBar();
 #include "WW3D2/hanim.h"
 #include "WW3D2/RenderDevice.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DTextureAudit.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
@@ -1385,7 +1386,11 @@ void W3DDisplay::init()
 void W3DDisplay::reset()
 {
 	if (m_layerFrame)
+	{
 		m_layerFrame->Buffers().Reset_Map_Meshes();
+		if (auto *terrain = m_layerFrame->Terrain())
+			terrain->Reset_Map();
+	}
 
 	W3DBuffDraw::reset();
 
@@ -2308,6 +2313,9 @@ void W3DDisplay::prepareDraw()
 	if (m_layerFrame && m_3DScene && TheGameLogic)
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
 	TheTerrainRenderObject->prepareDraw();
+	if (m_layerFrame && TheGameLogic)
+		if (auto *terrain = m_layerFrame->Terrain())
+			terrain->Prewarm_Map(*TheTerrainRenderObject, TheGameLogic->getFrame());
 	if (TheWaterRenderObj)
 		TheWaterRenderObj->prepareRetailWater();
 	if (TheParticleSystemManager)
