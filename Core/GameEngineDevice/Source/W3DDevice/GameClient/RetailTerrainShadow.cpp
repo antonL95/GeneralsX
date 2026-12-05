@@ -302,6 +302,11 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 	const Vector2 *uv = texture ? model->Get_UV_Array() : nullptr;
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DTexture8 *cutout = uv ? texture->Peek_D3D_Texture() : nullptr;
+	if (uv && !cutout)
+	{
+		texture->Init();
+		cutout = texture->Peek_D3D_Texture();
+	}
 	m_vertices.resize(vertices);
 	for (Int i = 0; i < vertices; ++i)
 	{
