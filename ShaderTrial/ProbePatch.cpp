@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <tuple>
 #include <stdexcept>
 
 namespace ShaderTrial
@@ -38,6 +39,7 @@ constexpr uint32_t opDecorate = 71;
 constexpr uint32_t opMemberDecorate = 72;
 constexpr uint32_t opCompositeConstruct = 80;
 constexpr uint32_t opCompositeExtract = 81;
+constexpr uint32_t opVectorShuffle = 79;
 constexpr uint32_t opConvertSToF = 111;
 constexpr uint32_t opFAdd = 129;
 constexpr uint32_t opFSub = 131;
@@ -585,7 +587,7 @@ bool probePixel(std::vector<uint32_t> &code, uint32_t output, std::string &error
 	}
 }
 
-std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ulp)
+std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ulp, unsigned skip)
 {
 	static const std::pair<uint32_t, uint32_t> swaps[] = {
 		{opFAdd, opFSub}, {opFSub, opFAdd}, {opFMul, opFAdd}, {opFDiv, opFMul}};
@@ -602,6 +604,9 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 	uint32_t entry = 0;
 	std::set<uint32_t> loaded;
 	std::map<uint32_t, std::vector<std::pair<uint32_t, uint32_t>>> uses;
+	std::map<uint32_t, std::vector<size_t>> operandUsers;
+	std::map<uint32_t, size_t> definedAt;
+	std::map<uint32_t, uint32_t> resultType, vectorSize;
 	bool inFunctions = false;
 	for (size_t at = 5; at < code.size();)
 	{
@@ -609,6 +614,17 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		if (count == 0)
 			break;
 		const uint32_t opcode = code[at] & 0xffffu;
+		if (opcode == opTypeVector)
+			vectorSize[code[at + 1]] = code[at + 3];
+		if (inFunctions && opcode >= opLoad && opcode < opLoopMerge && opcode != opStore && count >= 3)
+		{
+			resultType[code[at + 2]] = code[at + 1];
+			definedAt[code[at + 2]] = at;
+			for (size_t i = 3; i < count; ++i)
+				operandUsers[code[at + i]].push_back(at);
+		}
+		else if (inFunctions && opcode == opStore)
+			operandUsers[code[at + 2]].push_back(at);
 		if (opcode == opEntryPoint)
 			entry = code[at + 2];
 		if (opcode == opFunction)
@@ -640,8 +656,46 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		}
 		at += count;
 	}
+	const auto components = [&](uint32_t value) {
+		const auto type = resultType.find(value);
+		if (type == resultType.end())
+			return 1u;
+		const auto size = vectorSize.find(type->second);
+		return size == vectorSize.end() ? 1u : size->second;
+	};
 	std::map<uint32_t, bool> deadMemo;
-	std::function<bool(uint32_t, int)> deadValue = [&](uint32_t result, int depth) {
+	std::function<bool(uint32_t, int)> deadValue;
+	std::function<bool(uint32_t, uint32_t, int)> deadLane = [&](uint32_t vector, uint32_t lane, int depth) {
+		if (depth > 64)
+			return false;
+		if (deadValue(vector, depth + 1))
+			return true;
+		for (const size_t at : operandUsers[vector])
+		{
+			const uint32_t opcode = code[at] & 0xffffu;
+			const uint32_t count = code[at] >> 16;
+			if (opcode == opVectorShuffle)
+			{
+				const uint32_t first = code[at + 3], second = code[at + 4], firstSize = components(first);
+				for (uint32_t j = 0; j + 5 < count; ++j)
+				{
+					const uint32_t pick = code[at + 5 + j];
+					const bool selected = (first == vector && pick == lane) || (second == vector && pick == firstSize + lane);
+					if (selected && !deadLane(code[at + 2], j, depth + 1))
+						return false;
+				}
+			}
+			else if (opcode == opCompositeExtract && count == 5)
+			{
+				if (code[at + 4] == lane && !deadValue(code[at + 2], depth + 1))
+					return false;
+			}
+			else
+				return false;
+		}
+		return true;
+	};
+	deadValue = [&](uint32_t result, int depth) {
 		if (depth > 64)
 			return false;
 		if (const auto found = deadMemo.find(result); found != deadMemo.end())
@@ -651,6 +705,20 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		{
 			if (storePointer)
 				isDead = !loaded.count(storePointer);
+			else if (user != 0 && definedAt.count(user) && (code[definedAt[user]] & 0xffffu) == opCompositeConstruct)
+			{
+				const size_t at = definedAt[user];
+				const uint32_t count = code[at] >> 16;
+				uint32_t lane = 0;
+				for (uint32_t i = 3; i < count && isDead; ++i)
+				{
+					const uint32_t part = code[at + i];
+					const uint32_t width = components(part);
+					if (part == result)
+						isDead = width == 1 ? deadLane(user, lane, depth + 1) : deadValue(user, depth + 1);
+					lane += width;
+				}
+			}
 			else
 				isDead = user != 0 && deadValue(user, depth + 1);
 			if (!isDead)
@@ -660,36 +728,35 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		return isDead;
 	};
 	const auto dead = [&](uint32_t result) { return deadValue(result, 0); };
-	for (const auto &[from, to] : swaps)
-	{
-		size_t last = 0;
-		uint32_t function = 0, lastFunction = 0;
-		for (size_t at = 5; at < code.size();)
-		{
-			const uint32_t count = code[at] >> 16;
-			if (count == 0)
-				break;
-			if ((code[at] & 0xffffu) == opFunction)
-				function = code[at + 2];
-			if ((code[at] & 0xffffu) == from && function == entry && !dead(code[at + 2]))
-			{
-				last = at;
-				lastFunction = function;
-			}
-			at += count;
-		}
-		if (ulp)
-			continue;
-		if (last)
-		{
-			code[last] = (code[last] & 0xffff0000u) | to;
-			const auto name = names.find(lastFunction);
-			return std::to_string(from) + "->" + std::to_string(to) + " at word " + std::to_string(last) + " in " +
-				(name == names.end() ? "function " + std::to_string(lastFunction) : name->second);
-		}
-	}
 	if (!ulp)
-		return std::nullopt;
+	{
+		std::vector<std::tuple<size_t, uint32_t, uint32_t>> candidates;
+		for (const auto &[from, to] : swaps)
+		{
+			std::vector<size_t> found;
+			uint32_t function = 0;
+			for (size_t at = 5; at < code.size();)
+			{
+				const uint32_t count = code[at] >> 16;
+				if (count == 0)
+					break;
+				if ((code[at] & 0xffffu) == opFunction)
+					function = code[at + 2];
+				if ((code[at] & 0xffffu) == from && function == entry && !dead(code[at + 2]))
+					found.push_back(at);
+				at += count;
+			}
+			for (auto at = found.rbegin(); at != found.rend(); ++at)
+				candidates.emplace_back(*at, from, to);
+		}
+		if (skip >= candidates.size())
+			return std::nullopt;
+		const auto [at, from, to] = candidates[skip];
+		code[at] = (code[at] & 0xffff0000u) | to;
+		const auto name = names.find(entry);
+		return std::to_string(from) + "->" + std::to_string(to) + " at word " + std::to_string(at) + " in " +
+			(name == names.end() ? "function " + std::to_string(entry) : name->second);
+	}
 	std::map<uint32_t, size_t> floatConstants;
 	std::set<uint32_t> floatTypes;
 	for (size_t at = 5; at < code.size();)
@@ -704,7 +771,7 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 			floatConstants[code[at + 2]] = at + 3;
 		at += count;
 	}
-	std::optional<std::pair<size_t, uint32_t>> choice;
+	std::vector<std::pair<size_t, uint32_t>> choices;
 	uint32_t function = 0;
 	for (size_t at = 5; at < code.size();)
 	{
@@ -718,11 +785,12 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 			!dead(code[at + 2]))
 			for (size_t i = 3; i < count; ++i)
 				if (const auto found = floatConstants.find(code[at + i]); found != floatConstants.end())
-					choice = std::make_pair(found->second, code[at + i]);
+					choices.emplace_back(found->second, code[at + i]);
 		at += count;
 	}
-	if (!choice)
+	if (skip >= choices.size())
 		return std::nullopt;
+	const auto *choice = &choices[choices.size() - 1 - skip];
 	const uint32_t before = code[choice->first];
 	code[choice->first] = before + 1;
 	return "constant " + std::to_string(choice->second) + " bits " + std::to_string(before) + "->" + std::to_string(before + 1);

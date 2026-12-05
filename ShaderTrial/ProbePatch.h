@@ -23,6 +23,6 @@ struct VertexProbe
 
 bool probeVertex(std::vector<uint32_t> &code, VertexProbe &probe, float centerShiftX, float centerShiftY, std::string &error);
 bool probePixel(std::vector<uint32_t> &code, uint32_t output, std::string &error);
-std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ulp);
+std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ulp, unsigned skip = 0);
 
 }

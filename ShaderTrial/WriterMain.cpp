@@ -85,6 +85,8 @@ std::string firstDifference(const std::string &a, const std::string &b)
 
 }
 
+constexpr unsigned mutationAttempts = 8;
+
 int main(int argc, char **argv)
 {
 	if (argc >= 4 && argc <= 5 && std::string(argv[2]) == "show")
@@ -211,6 +213,7 @@ int main(int argc, char **argv)
 					continue;
 				}
 				std::string mutation;
+				const auto pristine = own->spirv;
 				if (mode == Mode::Mutate || mode == Mode::Ulp)
 				{
 					const auto done = ShaderTrial::mutateArithmetic(own->spirv, mode == Mode::Ulp);
@@ -269,6 +272,20 @@ int main(int argc, char **argv)
 				}
 				if (mode == Mode::Mutate || mode == Mode::Ulp)
 				{
+					for (unsigned attempt = 1; !drawn.difference && attempt < mutationAttempts; ++attempt)
+					{
+						auto fallback = pristine;
+						const auto next = ShaderTrial::mutateArithmetic(fallback, mode == Mode::Ulp, attempt);
+						if (!next)
+							break;
+						if (!drawer.compare(*glslang, fallback, drawn, drawError))
+							break;
+						draws += drawn.draws;
+						std::printf("fallback\t%s\t%s\t%s\tattempt %u\t%s\tafter %s\n", hash.c_str(), model.c_str(),
+							program.name.c_str(), attempt, drawn.difference ? "detected" : "undetected", next->c_str());
+						if (!drawn.difference)
+							mutation += "; " + *next;
+					}
 					if (drawn.difference)
 						++tally.pixels;
 					else
