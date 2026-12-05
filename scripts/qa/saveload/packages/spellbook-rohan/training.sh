@@ -37,13 +37,13 @@ COMBATPARTIALS state frame=402 object=Player_1:SpellRohanFoot:0 health=50.0 max=
 CMDTRIGGER power frame=403 power=SpellBookRohanCloudBreak module=1 ready=0 readyIn=13498 requirements=1 allowed=1 accepted=1
 CMDTRIGGER power frame=403 power=SpellBookCloudBreak_Healing module=1 ready=0 readyIn=106 requirements=1 allowed=1 accepted=1
 COMBATPARTIALS state frame=403 object=Player_1:SpellRohanFoot:0 health=50.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
-COMBATPARTIALS state frame=404 object=Player_1:SpellRohanFoot:0 health=53.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
+COMBATPARTIALS state frame=404 object=Player_1:SpellRohanFoot:0 health=50.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
 COMBATPARTIALS state frame=409 object=Player_1:SpellRohanFoot:0 health=53.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
-COMBATPARTIALS state frame=410 object=Player_1:SpellRohanFoot:0 health=56.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
+COMBATPARTIALS state frame=410 object=Player_1:SpellRohanFoot:0 health=53.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
 CMDTRIGGER cast frame=410 player=Player_1 button=Command_SpellBookRohanCloudBreak slot=8 valid=0
-COMBATPARTIALS state frame=430 object=Player_1:SpellRohanFoot:0 health=65.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
-COMBATPARTIALS state frame=430 object=Player_1:SpellRohanChampion:0 health=65.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
-COMBATPARTIALS state frame=430 object=Player_1:SpellRohanBeast:0 health=65.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=430 object=Player_1:SpellRohanFoot:0 health=62.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=0.860
+COMBATPARTIALS state frame=430 object=Player_1:SpellRohanChampion:0 health=62.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=430 object=Player_1:SpellRohanBeast:0 health=62.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=430 object=Player_1:SpellRohanEngine:0 health=50.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=430 object=PlyrCreeps:SpellRohanFoot:0 health=50.0 max=100.0 list=- remaining=-1 dealt=1.000 taken=1.000
 TEST powergap-objects frame=845 template=CloudBreak_Healing count=1 remaining=6

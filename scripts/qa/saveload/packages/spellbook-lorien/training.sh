@@ -31,7 +31,7 @@ COMBATPARTIALS state frame=401 object=PlyrCreeps:SpellLorienChampion:0 health=10
 COMBATPARTIALS state frame=401 object=PlyrCreeps:SpellLorienChampion:0 health=100.0 max=100.0 list=CloudBreak_AiyaErendilDebuff remaining=-1 dealt=1.000 taken=1.000
 TEST weather frame=402 state=1 end=1301
 TEST powergap-objects frame=402 template=CloudBreak_AiyaErendil count=1 remaining=899
-MAPWIDE count frame=402 template=CloudBreakSunbeamLorien count=90 minLife=151 maxLife=209 extent=0,0,3600,3250
+MAPWIDE count frame=402 template=CloudBreakSunbeamLorien count=90 minLife=149 maxLife=209 extent=0,0,3600,3250
 COMBATPARTIALS state frame=402 object=Player_1:SpellLorienFoot:0 health=100.0 max=100.0 list=CloudBreak_AiyaErendil remaining=-1 dealt=1.250 taken=0.800
 COMBATPARTIALS state frame=402 object=Player_1:SpellLorienFoot:0 health=100.0 max=100.0 list=CloudBreak_AiyaErendilDebuff remaining=-1 dealt=1.250 taken=0.800
 COMBATPARTIALS state frame=402 object=Player_1:SpellLorienFoot:1 health=100.0 max=100.0 list=CloudBreak_AiyaErendil remaining=-1 dealt=1.000 taken=1.000

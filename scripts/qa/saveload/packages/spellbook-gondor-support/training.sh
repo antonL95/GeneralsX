@@ -28,7 +28,7 @@ COMBATPARTIALS cast frame=274 button=Command_SpellBookDolAmrothAllies valid=1
 COMBATPARTIALS cast frame=275 button=Command_SpellBookSpawnElessar valid=0
 COMBATPARTIALS ready frame=276 button=Command_SpellBookSpawnElessar ready=1 readyFrame=250
 SPELLPAYLOADS summon frame=276 object=Player_1:IthilienGarden:0 pos=2601,1300 health=999999.0 max=999999.0 justBuilt=0 contained=-1 lifeLeft=8987
-SPELLPAYLOADS summon frame=276 object=Player_1:GondorGardenRanger_Summoned:4 pos=2528,1426 health=250.0 max=250.0 justBuilt=0 contained=-1 lifeLeft=8987
+SPELLPAYLOADS summon frame=276 object=Player_1:GondorGardenRanger_Summoned:4 pos=2576,1402 health=250.0 max=250.0 justBuilt=0 contained=-1 lifeLeft=8987
 SPELLPAYLOADS summon frame=276 object=Player_1:GondorGardenRanger_Summoned:5 missing=1
 COMBATPARTIALS cast frame=277 button=Command_SpellBookSpawnElessar valid=1
 COMBATPARTIALS ready frame=280 button=Command_SpellBookGondorRebuild ready=0 readyFrame=5661
@@ -50,7 +50,7 @@ COMBATPARTIALS state frame=600 object=Player_1:SpellGondorFoot:1 health=5000.0 m
 COMBATPARTIALS state frame=600 object=Player_1:SpellGondorFoot:2 health=5000.0 max=5000.0 list=IthilienGondorBuff remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=600 object=Player_1:SpellGondorBeast:0 health=5000.0 max=5000.0 list=IthilienGondorBuff remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=600 object=Player_1:SpellGondorChampion:0 health=5000.0 max=5000.0 list=IthilienGondorBuff remaining=-1 dealt=1.000 taken=1.000
-COMBATPARTIALS state frame=600 object=PlyrCreeps:SpellGondorFoot:0 health=2690.0 max=5000.0 list=IthilienGondorBuff remaining=-1 dealt=1.000 taken=1.000
+COMBATPARTIALS state frame=600 object=PlyrCreeps:SpellGondorFoot:0 health=2900.0 max=5000.0 list=IthilienGondorBuff remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=900 object=Player_1:SpellGondorHouse:0 health=4000.0 max=5000.0 list=SpellBookBuildingHeal remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=900 object=Player_1:SpellGondorHouse:1 health=4000.0 max=5000.0 list=SpellBookBuildingHeal remaining=-1 dealt=1.000 taken=1.000
 COMBATPARTIALS state frame=900 object=Player_1:SpellGondorHouse:2 health=1000.0 max=5000.0 list=SpellBookBuildingHeal remaining=-1 dealt=1.000 taken=1.000
