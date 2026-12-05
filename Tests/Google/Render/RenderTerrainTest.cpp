@@ -2261,7 +2261,7 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 		}
 		void Name_Texture(TextureId, const char *) override {}
 	} recorder;
-	device->Set_Draw_Recorder(&recorder);
+	device->Set_Recorder(&recorder);
 
 	const XyzNDUv2Vertex blendVerts[4] = {
 		{-1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 0.0f, 0.0f, 0.0f, 0.0f},
@@ -2338,7 +2338,7 @@ TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
 	drawer.End();
 	device->End_Pass();
 	device->End_Frame();
-	device->Set_Draw_Recorder(nullptr);
+	device->Set_Recorder(nullptr);
 
 	ASSERT_EQ(recorder.draws.size(), 3u);
 	EXPECT_EQ(recorder.draws[0].label, "terrain blend3 pass0");
