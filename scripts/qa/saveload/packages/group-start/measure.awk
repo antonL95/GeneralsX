@@ -69,10 +69,10 @@ END {
     for (id in actorAnchor) {
         anchor = actorAnchor[id]
         printf "actor %d %s %d %s moving=%s forward=%s aligned=%s\n", actorLayout[id], anchorName[anchor], id,
-            id == anchor ? "anchor" : "member",
-            id in firstMoving ? firstMoving[id] : "none",
-            id in firstForward ? firstForward[id] : "none",
-            id in firstAligned ? firstAligned[id] : "none"
+            (id == anchor ? "anchor" : "member"),
+            (id in firstMoving ? firstMoving[id] : "none"),
+            (id in firstForward ? firstForward[id] : "none"),
+            (id in firstAligned ? firstAligned[id] : "none")
     }
     for (layout = 0; layout < 2; ++layout) {
         printf "cohort %d actors=%d\n", layout, actors[layout]
