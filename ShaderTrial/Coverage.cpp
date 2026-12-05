@@ -66,7 +66,7 @@ int main(int argc, char **argv)
 			auto &tally = tallies[model];
 			++tally.shaders;
 			std::string spirvError;
-			const auto spirv = RetailShader::translateToSpirv(program.tokens, RetailShader::Options{}, spirvError);
+			const auto spirv = RetailShader::translateToSpirv(program.tokens, RetailShader::Options{.spirvWriter = RetailShader::SpirvWriter::Glslang}, spirvError);
 			const auto fail = [&](const char *stage, const std::string &message) {
 				std::printf("fail\t%s\t%s\t%s\t%s\n", program.name.c_str(), model.c_str(), stage, firstLine(message).c_str());
 				++reasons[model + " " + stage];
@@ -107,6 +107,7 @@ int main(int argc, char **argv)
 			if (!shader->pixel)
 			{
 				RetailShader::Options clipOptions;
+				clipOptions.spirvWriter = RetailShader::SpirvWriter::Glslang;
 				clipOptions.clipPlanes = true;
 				std::string clipError;
 				const auto clip = RetailShader::translateToSpirv(program.tokens, clipOptions, clipError);

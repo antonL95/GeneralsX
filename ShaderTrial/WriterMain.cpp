@@ -218,6 +218,7 @@ int main(int argc, char **argv)
 				{
 					std::string error;
 					RetailShader::Options options;
+					options.spirvWriter = RetailShader::SpirvWriter::Glslang;
 					options.clipPlanes = what.find("clip") != std::string::npos;
 					if (what.find("own") != std::string::npos)
 						options.spirvWriter = RetailShader::SpirvWriter::Own;
@@ -261,6 +262,7 @@ int main(int argc, char **argv)
 			if (item.hash != argv[3] || item.clip != (what.find("clip") != std::string::npos))
 				continue;
 			RetailShader::Options options;
+			options.spirvWriter = RetailShader::SpirvWriter::Glslang;
 			options.clipPlanes = item.clip;
 			if (what.find("own") != std::string::npos)
 				options.spirvWriter = RetailShader::SpirvWriter::Own;
@@ -341,6 +343,7 @@ int main(int argc, char **argv)
 		auto &tally = tallies[model];
 		++tally.programs;
 		RetailShader::Options reference;
+		reference.spirvWriter = RetailShader::SpirvWriter::Glslang;
 		reference.clipPlanes = clip;
 		std::string referenceError;
 		const auto glslang = item.translate(reference, referenceError);

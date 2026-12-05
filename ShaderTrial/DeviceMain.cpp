@@ -69,6 +69,7 @@ std::vector<std::pair<std::string, std::vector<std::uint32_t>>> programsOf(const
 int main(int argc, char **argv)
 {
 	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Glslang;
 	if (argc > 1 && std::string_view(argv[1]) == "--own-writer")
 	{
 		options.spirvWriter = RetailShader::SpirvWriter::Own;

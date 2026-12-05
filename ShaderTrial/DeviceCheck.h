@@ -59,7 +59,7 @@ private:
 	static constexpr std::uint32_t quadWidth = 8;
 	static constexpr std::uint32_t quadHeight = 6;
 	std::unique_ptr<Render::Device> m_device;
-	RetailShader::Options m_options;
+	RetailShader::Options m_options{.spirvWriter = RetailShader::SpirvWriter::Glslang};
 	std::uint32_t m_builderPixels = 0;
 	std::map<std::pair<std::uint64_t, bool>, Render::ShaderId> m_shaders;
 	std::set<std::pair<std::uint64_t, std::uint64_t>> m_fixedSeen;

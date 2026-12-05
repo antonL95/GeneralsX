@@ -273,6 +273,7 @@ std::optional<Frame> runFixedWay(const std::string &way, const FixedCapture &cap
 {
 	const bool metal = way.ends_with("metal");
 	Options options;
+	options.spirvWriter = SpirvWriter::Glslang;
 	if (way.starts_with("ff-writer"))
 		options.spirvWriter = SpirvWriter::Own;
 	const auto program = way.starts_with("ff-dxvk") ? dxvkProgram(capture, metal, width, height, folder, error) :

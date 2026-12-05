@@ -692,7 +692,7 @@ bool DeviceCheck::builderDraw()
 	if (!validSpirv("builder vs", sample.vertex) || !validSpirv("builder ps", sample.pixel))
 		return false;
 	std::string error;
-	auto glslVertex = RetailShader::postQuadVertex();
+	auto glslVertex = RetailShader::postQuadVertex(RetailShader::Options{.spirvWriter = RetailShader::SpirvWriter::Glslang});
 	const auto glslPixel = RetailShader::spirvFromGlsl(sample.pixelGlsl, true, error);
 	if (!RetailShader::finishWithSpirv(glslVertex, false, error) || !glslPixel)
 	{

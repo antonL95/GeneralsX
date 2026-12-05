@@ -86,7 +86,7 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				{
 					model = std::string("d3d8 ") + (shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
 						std::to_string(shader->minor);
-					const Options options;
+					const Options options{.spirvWriter = SpirvWriter::Glslang};
 					const auto glsl = translate(*shader, options, error);
 					translated = glsl.has_value();
 					if (glsl)
@@ -142,7 +142,7 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				if (RetailFX::readProgram(object, !shader->pixel))
 					++acceptedByModel[model];
 				std::string glslError;
-				const Options options;
+				const Options options{.spirvWriter = SpirvWriter::Glslang};
 				const auto glslText = translate(*shader, options, glslError);
 				const bool glsl = glslText.has_value();
 				if (glslText)

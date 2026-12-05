@@ -336,14 +336,15 @@ bool validateSpirv(const std::vector<uint32_t> &spirv, std::string &error)
 std::optional<ST::GpuProgram> buildOwnProgram(const TrialCase &test, bool metal, const std::filesystem::path &folder,
 	std::string &error)
 {
-	auto vs = test.checkVsHandWritten ? handWrittenShader(test.vsTokens, error) : translate(test.vsTokens, Options{}, error);
+	const Options glslang{.spirvWriter = SpirvWriter::Glslang};
+	auto vs = test.checkVsHandWritten ? handWrittenShader(test.vsTokens, error, glslang) : translate(test.vsTokens, glslang, error);
 	if (!vs)
 	{
 		if (error.empty())
 			error = "handWrittenShader missed vertex shader";
 		return std::nullopt;
 	}
-	auto ps = handWrittenShader(test.psTokens, error);
+	auto ps = handWrittenShader(test.psTokens, error, glslang);
 	if (!ps)
 	{
 		if (error.empty())
