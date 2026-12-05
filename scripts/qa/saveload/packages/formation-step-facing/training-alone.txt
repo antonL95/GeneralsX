@@ -1,0 +1,7 @@
+238 hordespawn Player_1 FormationStepFacingHorde 0 - 1650 770 1.570796327
+246 pkg10-position Player_1 FormationStepFacingOutside 0 1630,770,45
+246 pkg10-position Player_1 FormationStepFacingInside 0 1670,770,89
+246 horde-turn Player_1 FormationStepFacingHorde 0
+246 logall - - 0
+308 horde-turn Player_1 FormationStepFacingHorde 0
+308 logall - - 0
