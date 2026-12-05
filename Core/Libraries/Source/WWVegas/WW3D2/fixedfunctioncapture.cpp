@@ -1,4 +1,7 @@
+#include "RetailShader/Bytecode.h"
 #include "RetailShader/FixedDraw.h"
+#include "RetailShader/FixedFunction.h"
+#include "RetailShader/Translator.h"
 
 #include "fixedfunctioncapture.h"
 
@@ -6,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -20,6 +24,19 @@ unsigned Frame = 0;
 bool FrameKnown = false;
 unsigned Written = 0;
 std::set<uint64_t> CapturedKeys;
+
+struct Census_Entry
+{
+	uint64_t Vertex = 0;
+	uint64_t Pixel = 0;
+	bool PixelShader = false;
+	unsigned Draws = 0;
+	unsigned First_Frame = 0;
+	std::string Result;
+};
+
+std::map<std::pair<uint64_t, uint64_t>, Census_Entry> Census;
+unsigned Census_Written_Frame = 0;
 
 unsigned Environment_Number(const char *name, unsigned fallback)
 {
@@ -351,11 +368,93 @@ void Write_Capture(const std::string &path, const std::string &label, D3DPRIMITI
 		data.Vertices.size() / data.Stride, data.Indices.size(), path.c_str(), out.Ok() ? "ok" : "failed");
 }
 
+
+const char *Census_Path()
+{
+	static const char *path = std::getenv("GENERALSX_FIXED_KEY_CENSUS");
+	return path;
+}
+
+void Write_Census()
+{
+	FILE *file = std::fopen(Census_Path(), "w");
+	if (!file)
+		return;
+	unsigned refused = 0;
+	for (const auto &[key, entry] : Census)
+	{
+		refused += entry.Result != "ok";
+		std::fprintf(file, "key\t%016llx\t%s\t%016llx\tdraws=%u\tfirst-frame=%u\t%s\n",
+			static_cast<unsigned long long>(entry.Vertex), entry.PixelShader ? "ps" : "ff-ps",
+			static_cast<unsigned long long>(entry.Pixel), entry.Draws, entry.First_Frame, entry.Result.c_str());
+	}
+	std::fprintf(file, "census\tkeys=%zu\trefused=%u\tlast-frame=%u\n", Census.size(), refused, Frame);
+	std::fclose(file);
+}
+
+std::string Own_Writer_Result(const RetailShader::FixedVertexKey &vertexKey, const RetailShader::FixedPixelKey *pixelKey,
+	const std::vector<uint32_t> &pixelShader)
+{
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	std::string error;
+	if (!RetailShader::fixedVertexShader(vertexKey, error, options))
+		return "refused vertex: " + error;
+	if (vertexKey.position != RetailShader::PositionKind::Screen && !vertexKey.clipPlanes)
+	{
+		RetailShader::FixedVertexKey clipKey = vertexKey;
+		clipKey.clipPlanes = true;
+		if (!RetailShader::fixedVertexShader(clipKey, error, options))
+			return "refused vertex clip: " + error;
+	}
+	if (pixelKey && !RetailShader::fixedPixelShader(*pixelKey, error, options))
+		return "refused pixel: " + error;
+	if (!pixelKey && !RetailShader::translate(pixelShader, options, error))
+		return "refused pixel shader: " + error;
+	return "ok";
+}
+
+void Census_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type)
+{
+	DWORD vertexShader = 0;
+	if (FAILED(device->GetVertexShader(&vertexShader)) || (vertexShader & 1u))
+		return;
+	Draw_Data data;
+	data.Fvf = vertexShader;
+	std::string error;
+	const auto elements = RetailShader::fvfElements(data.Fvf, data.Stride, error);
+	if (!elements)
+		return;
+	data.State.elements = *elements;
+	Read_State(device, type, data);
+	Read_Pixel_Shader(device, data);
+	for (auto *texture : data.Textures)
+		if (texture)
+			texture->Release();
+	const bool pixelFixed = data.PixelShader.empty();
+	const auto vertexKey = RetailShader::fixedVertexKey(data.State, pixelFixed, error);
+	const auto pixelKey = pixelFixed ? RetailShader::fixedPixelKey(data.State, error) : std::optional<RetailShader::FixedPixelKey>{};
+	if (!vertexKey || (pixelFixed && !pixelKey))
+		return;
+	const uint64_t vertexHash = RetailShader::fixedKeyHash(*vertexKey);
+	const uint64_t pixelHash = pixelKey ? RetailShader::fixedKeyHash(*pixelKey) : RetailShader::bytecodeHash(data.PixelShader);
+	auto [entry, added] = Census.try_emplace(std::make_pair(vertexHash, pixelHash));
+	++entry->second.Draws;
+	if (!added)
+		return;
+	entry->second.Vertex = vertexHash;
+	entry->second.Pixel = pixelHash;
+	entry->second.PixelShader = !pixelFixed;
+	entry->second.First_Frame = Frame;
+	entry->second.Result = Own_Writer_Result(*vertexKey, pixelKey ? &*pixelKey : nullptr, data.PixelShader);
+	Write_Census();
+}
+
 }
 
 bool Enabled()
 {
-	static const bool enabled = std::getenv("GENERALSX_CAPTURE_FF_DRAW") != nullptr;
+	static const bool enabled = std::getenv("GENERALSX_CAPTURE_FF_DRAW") != nullptr || Census_Path() != nullptr;
 	return enabled;
 }
 
@@ -377,10 +476,19 @@ void Set_Frame(unsigned frame)
 {
 	Frame = frame;
 	FrameKnown = true;
+	if (Census_Path() && !Census.empty() && frame >= Census_Written_Frame + 30)
+	{
+		Census_Written_Frame = frame;
+		Write_Census();
+	}
 }
 
 static void Capture_Draw(IDirect3DDevice8 *device, D3DPRIMITIVETYPE type, const std::function<bool(Draw_Data &)> &readGeometry)
 {
+	if (Census_Path())
+		Census_Draw(device, type);
+	if (!std::getenv("GENERALSX_CAPTURE_FF_DRAW"))
+		return;
 	if (Written >= Environment_Number("GENERALSX_CAPTURE_FF_DRAW_COUNT", 1) || !Frame_Wanted())
 		return;
 	DWORD vertexShader = 0;
