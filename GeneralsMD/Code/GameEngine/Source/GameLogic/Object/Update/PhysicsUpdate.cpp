@@ -737,10 +737,8 @@ UpdateSleepTime PhysicsBehavior::update()
 		else
 		{
 			HordeContain::constrainGroundMovement(obj, m_vel);
-			Coord3D movement = m_vel;
-			HordeContain::separateGroundMovement(obj, movement);
-			mtx.Adjust_X_Translation(movement.x);
-			mtx.Adjust_Y_Translation(movement.y);
+			mtx.Adjust_X_Translation(m_vel.x);
+			mtx.Adjust_Y_Translation(m_vel.y);
 			mtx.Adjust_Z_Translation(m_vel.z);
 		}
 
