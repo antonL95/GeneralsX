@@ -246,6 +246,8 @@ struct ReadbackEntry
 	std::uint32_t rowBytes = 0;
 	std::uint32_t rows = 0;
 	std::uint64_t value = 0;
+	VkFormat depthFormat = VK_FORMAT_UNDEFINED;
+	std::uint32_t width = 0;
 };
 
 struct StagingArena
@@ -1007,7 +1009,9 @@ public:
 		if (entry == nullptr || entry->desc.samples > 1)
 			return {};
 		const FormatInfo info = Format_Info(entry->desc.format);
-		if (info.depth || info.blockBytes == 0)
+		if (info.depth)
+			return Read_Depth(*entry, region);
+		if (info.blockBytes == 0)
 			return {};
 		const std::uint32_t depth = entry->desc.kind == TextureKind::Volume ? region.depth : 1;
 		if (depth == 0)
@@ -1030,6 +1034,54 @@ public:
 		const ReadbackId id{NextId++};
 		Readbacks[id.value] = readback;
 		return id;
+	}
+
+	ReadbackId Read_Depth(const TextureEntry &entry, const TextureRegion &region)
+	{
+		if (entry.desc.kind != TextureKind::Texture2D || region.depth != 1 || region.slice != 0 ||
+			region.level >= entry.desc.levels)
+			return {};
+		const std::uint32_t levelWidth = std::max(1u, entry.desc.width >> region.level);
+		const std::uint32_t levelHeight = std::max(1u, entry.desc.height >> region.level);
+		if (std::uint64_t(region.x) + region.width > levelWidth || std::uint64_t(region.y) + region.height > levelHeight)
+			return {};
+		ReadbackEntry readback;
+		readback.depthFormat = entry.format;
+		readback.width = region.width;
+		readback.rowBytes = region.width * (entry.format == VK_FORMAT_D16_UNORM ? 2u : 4u);
+		readback.rows = region.height;
+		if (!Make_Buffer(VkDeviceSize(readback.rowBytes) * readback.rows, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+				readback.staging))
+			return {};
+		VkBufferImageCopy copy{};
+		copy.imageSubresource = Subresource(entry, region);
+		copy.imageOffset = Offset(entry, region);
+		copy.imageExtent = {region.width, region.height, 1};
+		VkCommandBuffer commands = Copy_Commands();
+		vkCmdCopyImageToBuffer(commands, entry.image, VK_IMAGE_LAYOUT_GENERAL, readback.staging.buffer, 1, &copy);
+		Host_Barrier(commands);
+		readback.value = InFrame ? Submitted + 1 : Flush_Loose();
+		const ReadbackId id{NextId++};
+		Readbacks[id.value] = readback;
+		return id;
+	}
+
+	static float Depth_Value(VkFormat format, const std::uint8_t *texel)
+	{
+		if (format == VK_FORMAT_D16_UNORM)
+		{
+			std::uint16_t value = 0;
+			std::memcpy(&value, texel, sizeof(value));
+			return float(value) / 65535.0f;
+		}
+		std::uint32_t word = 0;
+		std::memcpy(&word, texel, sizeof(word));
+		if (format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_X8_D24_UNORM_PACK32)
+			return float(word & 0xFFFFFFu) / 16777215.0f;
+		float value = 0.0f;
+		std::memcpy(&value, &word, sizeof(value));
+		return value;
 	}
 
 	ReadbackId Read_Buffer(BufferId buffer, std::uint32_t offset, std::uint32_t bytes) override
@@ -1068,8 +1120,22 @@ public:
 		const ReadbackEntry &entry = found->second;
 		const auto *source = static_cast<const std::uint8_t *>(entry.staging.memory.mapped);
 		auto *target = static_cast<std::uint8_t *>(destination);
+		const std::uint32_t texelBytes = entry.depthFormat == VK_FORMAT_D16_UNORM ? 2u : 4u;
 		for (std::uint32_t row = 0; row < entry.rows; ++row)
-			std::memcpy(target + std::size_t(row) * rowPitch, source + std::size_t(row) * entry.rowBytes, entry.rowBytes);
+		{
+			const std::uint8_t *line = source + std::size_t(row) * entry.rowBytes;
+			std::uint8_t *out = target + std::size_t(row) * rowPitch;
+			if (entry.depthFormat == VK_FORMAT_UNDEFINED)
+			{
+				std::memcpy(out, line, entry.rowBytes);
+				continue;
+			}
+			for (std::uint32_t x = 0; x < entry.width; ++x)
+			{
+				const float value = Depth_Value(entry.depthFormat, line + std::size_t(x) * texelBytes);
+				std::memcpy(out + std::size_t(x) * sizeof(value), &value, sizeof(value));
+			}
+		}
 		Destroy_Buffer(found->second.staging);
 		Readbacks.erase(found);
 		return true;
