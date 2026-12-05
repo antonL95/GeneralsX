@@ -239,6 +239,82 @@ void main() { depthValue = payload.r; }
 	EXPECT_FLOAT_EQ(value(7, 4), 1.0f);
 }
 
+TEST(RenderDevice, ChecksIndexedDrawsAndReportsWhichOnesItIssued)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+	const auto target = Color_Target(*device, PixelFormat::BGRA8, 8, 8);
+	ASSERT_TRUE(target);
+	std::string error;
+	const auto desc = Test_Draw_Desc(*device, PixelFormat::BGRA8, R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = payload; }
+)", error);
+	ASSERT_TRUE(desc.vertexLayout) << error;
+	const auto pipeline = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(pipeline) << error;
+
+	const std::array<TestVertex, 4> corners{{
+		{-1, -1, 0.5f, 1, 0, 0, 1},
+		{0, -1, 0.5f, 1, 0, 0, 1},
+		{-1, 1, 0.5f, 1, 0, 0, 1},
+		{0, 1, 0.5f, 1, 0, 0, 1}
+	}};
+	BufferDesc vertexDesc;
+	vertexDesc.usage = BufferUsage::Vertex;
+	vertexDesc.bytes = sizeof(corners);
+	vertexDesc.initialData = corners.data();
+	const BufferId vertices = device->Create_Buffer(vertexDesc);
+	ASSERT_TRUE(vertices);
+	const std::array<std::uint16_t, 6> quad{0, 1, 2, 2, 1, 3};
+	BufferDesc indexDesc;
+	indexDesc.usage = BufferUsage::Index;
+	indexDesc.bytes = sizeof(quad);
+	indexDesc.initialData = quad.data();
+	const BufferId indices = device->Create_Buffer(indexDesc);
+	ASSERT_TRUE(indices);
+
+	const DrawIndexedArguments both{6};
+	EXPECT_FALSE(device->Try_Draw_Indexed(both));
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[2] = 1.0f;
+	pass.color[0].clearColor[3] = 1.0f;
+	device->Begin_Pass(pass);
+	const VertexBufferBinding binding{vertices, 0};
+	device->Set_Pipeline(pipeline);
+	device->Set_Viewport({0, 0, 8, 8});
+	device->Set_Scissor({0, 0, 8, 8});
+	device->Set_Vertex_Buffers(0, &binding, 1);
+	device->Set_Index_Buffer(BufferId{}, 0, IndexFormat::UInt16);
+	EXPECT_FALSE(device->Try_Draw_Indexed(both));
+	device->Set_Index_Buffer(indices, 0, IndexFormat::UInt16);
+	EXPECT_FALSE(device->Try_Draw_Indexed({0}));
+	EXPECT_TRUE(device->Try_Draw_Indexed(both));
+	device->End_Pass();
+	device->End_Frame();
+	EXPECT_EQ(device->Last_Frame_Stats().draws, 1u);
+
+	TextureRegion region;
+	region.width = region.height = 8;
+	const auto pixels = Read(*device, target, region, 32, 8);
+	ASSERT_EQ(pixels.size(), 64 * 4);
+	for (unsigned y = 0; y < 8; ++y)
+		for (unsigned x = 0; x < 8; ++x)
+			if (x < 4)
+				Expect_Pixel(pixels, y * 8 + x, 0, 0, 255, 255);
+			else
+				Expect_Pixel(pixels, y * 8 + x, 255, 0, 0, 255);
+	device->Release_Buffer(indices);
+	device->Release_Buffer(vertices);
+}
+
 TEST(RenderDevice, StencilVolumeWrapAndClampSurviveTheFillPass)
 {
 	auto device = Make_Device();
