@@ -113,7 +113,7 @@ struct Sampler
 {
 	unsigned slot;
 	std::string texture;
-	std::vector<std::pair<D3DSAMPLERSTATETYPE, DWORD>> states;
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> states;
 	bool white = false;
 };
 
@@ -149,7 +149,7 @@ std::optional<Sampler> readSampler(const Effect &effect, const Binding &binding)
 		if (state.operation == 164 && state.resourceUsage == ResourceUsage::Parameter)
 			sampler.texture = state.parameterReference;
 		else if (state.operation >= 165 && state.operation <= 175 && !state.resourceUsage && state.value.words.size() == 1)
-			sampler.states.emplace_back(static_cast<D3DSAMPLERSTATETYPE>(state.operation - 164), state.value.words[0]);
+			sampler.states.emplace_back(state.operation - 164, state.value.words[0]);
 		else
 			return {};
 	}
@@ -391,7 +391,8 @@ struct NativePass::Data
 	bool drawResolved(IDirect3DDevice9 *device, const EffectBindings &bindings,
 		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture,
 		UINT boundStride, bool *submitted = nullptr) const;
-	bool applyMeshState(ScopedDeviceState &state, const MeshDrawState &mesh) const;
+	template<typename Set>
+	bool applyMeshState(const Set &set, const MeshDrawState &mesh) const;
 };
 
 struct NativePass::PreparedSortedDraw
@@ -772,7 +773,7 @@ bool NativePass::Data::drawResolved(IDirect3DDevice9 *device, const EffectBindin
 			if (!saved.setTexture(sampler.slot, bindings.textures[sampler.slot]))
 				return false;
 			for (const auto &[state, value] : sampler.states)
-				if (!saved.setSamplerState(sampler.slot, state, value))
+				if (!saved.setSamplerState(sampler.slot, static_cast<D3DSAMPLERSTATETYPE>(state), value))
 					return false;
 		}
 		return SUCCEEDED(device->SetVertexDeclaration(drawDeclaration)) &&
@@ -804,20 +805,20 @@ D3DBLEND toD3DBlend(BlendFactor factor)
 	return D3DBLEND_SRCALPHA;
 }
 
-bool NativePass::Data::applyMeshState(ScopedDeviceState &state, const MeshDrawState &mesh) const
+template<typename Set>
+bool NativePass::Data::applyMeshState(const Set &set, const MeshDrawState &mesh) const
 {
 	const bool blend = mesh.alphaBlend || composite;
-	return state.setRenderState(D3DRS_ALPHATESTENABLE, mesh.alphaTest ? TRUE : FALSE) &&
-		(!mesh.alphaTest || (state.setRenderState(D3DRS_ALPHAREF, mesh.alphaRef) &&
-			state.setRenderState(D3DRS_ALPHAFUNC, mesh.alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL))) &&
-		state.setRenderState(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE) &&
-		(!blend || (state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) &&
-			state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE))) &&
-		(!mesh.alphaBlend || (state.setRenderState(D3DRS_SRCBLEND, toD3DBlend(mesh.srcBlend)) &&
-			state.setRenderState(D3DRS_DESTBLEND, toD3DBlend(mesh.dstBlend)))) &&
-		state.setRenderState(D3DRS_FOGENABLE, FALSE) &&
-		(!(useCategoryDepthAndCull || mesh.alphaBlend) || state.setRenderState(D3DRS_ZWRITEENABLE, mesh.depthWrite ? TRUE : FALSE)) &&
-		(!(useCategoryDepthAndCull || mesh.twoSided) || state.setRenderState(D3DRS_CULLMODE, mesh.twoSided ? D3DCULL_NONE : D3DCULL_CW));
+	return set(D3DRS_ALPHATESTENABLE, mesh.alphaTest ? TRUE : FALSE) &&
+		(!mesh.alphaTest || (set(D3DRS_ALPHAREF, mesh.alphaRef) &&
+			set(D3DRS_ALPHAFUNC, mesh.alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL))) &&
+		set(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE) &&
+		(!blend || (set(D3DRS_BLENDOP, D3DBLENDOP_ADD) && set(D3DRS_SEPARATEALPHABLENDENABLE, FALSE))) &&
+		(!mesh.alphaBlend || (set(D3DRS_SRCBLEND, toD3DBlend(mesh.srcBlend)) &&
+			set(D3DRS_DESTBLEND, toD3DBlend(mesh.dstBlend)))) &&
+		set(D3DRS_FOGENABLE, FALSE) &&
+		(!(useCategoryDepthAndCull || mesh.alphaBlend) || set(D3DRS_ZWRITEENABLE, mesh.depthWrite ? TRUE : FALSE)) &&
+		(!(useCategoryDepthAndCull || mesh.twoSided) || set(D3DRS_CULLMODE, mesh.twoSided ? D3DCULL_NONE : D3DCULL_CW));
 }
 
 static bool drawSortedRange(IDirect3DDevice9 *device, const SortedRetailEffectRange &range)
@@ -830,7 +831,7 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture,
 	bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
 	BlendFactor srcBlend, BlendFactor dstBlend, uint8_t alphaRef, bool alphaTestLessEqual, std::string_view label,
-	const SortedRetailEffectRange *sorted)
+	const SortedRetailEffectRange *sorted, const LayerMeshSource *layerSource, bool layerOnly)
 {
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	if (!sorted && (vertices.empty() || indices.empty()))
@@ -847,14 +848,40 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 		capture.indices = {sorted->captureIndices, static_cast<std::size_t>(sorted->polygonCount) * 3};
 	}
 	const MeshDrawState mesh{alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, alphaTestLessEqual};
-	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
-		if (!m_data->applyMeshState(state, mesh))
+	EffectBindings bindings;
+	if ((!layerOnly && !device) || !m_data->resolve(setBinding, getTexture, bindings))
+		return false;
+	const bool drawn = layerOnly || m_data->drawResolved(device, bindings, [&](ScopedDeviceState &state) {
+		if (!m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
+			return state.setRenderState(type, value);
+		}, mesh))
 			return false;
 		if (sorted)
 			return drawSortedRange(device, *sorted);
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
 	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
+	if (!drawn || !layerSource || sorted)
+		return drawn;
+	if (auto *observer = Layer_Mesh_Observer_For_Draw())
+	{
+		std::vector<std::pair<std::uint32_t, std::uint32_t>> states(m_data->states.begin(), m_data->states.end());
+		m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
+			if (type != D3DRS_SEPARATEALPHABLENDENABLE)
+				states.emplace_back(type, value);
+			return true;
+		}, mesh);
+		std::array<LayerMeshSampler, std::tuple_size_v<decltype(bindings.textures)>> samplers;
+		std::size_t count = 0;
+		for (const auto &sampler : m_data->samplers)
+		{
+			const bool white = bindings.textures[sampler.slot] == m_data->white.get();
+			samplers[count++] = {sampler.slot, white ? nullptr : layerSource->texture(sampler.texture), sampler.states, white};
+		}
+		observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps, setBinding,
+			bindings.vertex, bindings.pixel, states, {samplers.data(), count}, m_data->label.c_str()});
+	}
+	return true;
 }
 
 std::shared_ptr<const NativePass::PreparedSortedDraw> NativePass::prepareSorted(const SetBinding &setBinding,
@@ -893,7 +920,9 @@ bool NativePass::drawPreparedSorted(void *handle, const PreparedSortedDraw &prep
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	bool submitted = false;
 	prepared.pass->drawResolved(device, prepared.bindings, [&](ScopedDeviceState &state) {
-		return prepared.pass->applyMeshState(state, prepared.state) && drawSortedRange(device, range);
+		return prepared.pass->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
+			return state.setRenderState(type, value);
+		}, prepared.state) && drawSortedRange(device, range);
 	}, nullptr, range.vertexStride, &submitted);
 	return submitted;
 }
@@ -930,7 +959,7 @@ bool NativePass::drawTerrain(void *, std::span<const TerrainVertex>, std::span<c
 
 bool NativePass::drawNormalMapped(void *, std::span<const NormalMappedVertex>, std::span<const uint32_t>,
 	const SetBinding &, const std::function<void *(std::string_view)> &, bool, bool, bool, bool,
-	BlendFactor, BlendFactor, uint8_t, bool, std::string_view, const SortedRetailEffectRange *) { return false; }
+	BlendFactor, BlendFactor, uint8_t, bool, std::string_view, const SortedRetailEffectRange *, const LayerMeshSource *, bool) { return false; }
 
 std::shared_ptr<const NativePass::PreparedSortedDraw> NativePass::prepareSorted(const SetBinding &,
 	const std::function<void *(std::string_view)> &, bool, bool, bool, bool, BlendFactor, BlendFactor, uint8_t) const { return {}; }

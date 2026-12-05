@@ -71,6 +71,7 @@ namespace
 {
 std::atomic<std::uint64_t> nextPackedMeshSerial{1};
 std::atomic<RigidMeshObserver *> rigidObserver{nullptr};
+std::atomic<LayerMeshObserver *> layerObserver{nullptr};
 
 RigidMeshObserver *drawObserver()
 {
@@ -81,6 +82,17 @@ RigidMeshObserver *drawObserver()
 void Set_Rigid_Mesh_Observer(RigidMeshObserver *observer)
 {
 	rigidObserver.store(observer);
+}
+
+void Set_Layer_Mesh_Observer(LayerMeshObserver *observer)
+{
+	layerObserver.store(observer);
+}
+
+LayerMeshObserver *Layer_Mesh_Observer_For_Draw()
+{
+	auto *observer = layerObserver.load();
+	return observer && DX8Wrapper::Observer_Thread() && observer->Effect_Scene_Active() ? observer : nullptr;
 }
 
 PackedMesh::PackedMesh() : serial(nextPackedMeshSerial.fetch_add(1)) {}
@@ -413,7 +425,8 @@ bool drawEffectPass(
 	void *shadow = nullptr;
 	const bool useShadows = normalMapped && !alphaBlend && material && material->technique == 2 && TheRetailTerrainShadow &&
 		TheRetailTerrainShadow->getAuthoredShadow(shadow, worldToShadow, shadowTexel);
-	const auto cloud = !normalMapped || useShadows ? nativeTexture(TheTerrainRenderObject->peekCloudTexture()) : nullptr;
+	auto *cloudTexture = !normalMapped || useShadows ? TheTerrainRenderObject->peekCloudTexture() : nullptr;
+	const auto cloud = nativeTexture(cloudTexture);
 	if ((normalMapped && !normal) || !base || !mask)
 		return false;
 
@@ -531,9 +544,27 @@ bool drawEffectPass(
 		return *preparedSorted != nullptr;
 	}
 
-	const auto draw = [&](NativePass &effectPass) {
+	std::optional<LayerMeshSource> layerSource;
+	auto *layer = normalMapped && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	if (layer)
+	{
+		layerSource = {heldDraw ? heldDraw->serial : 0, static_cast<unsigned>(meshPass), static_cast<unsigned>(materialId),
+			[&](std::string_view name) -> const void * {
+				if (name == "ShadowMap")
+					return shadow;
+				const auto *texture = name == "NormalMap" ? normalTexturePtr :
+					name == "DiffuseTexture" || name == "Texture_0" ? diffuse :
+					name == "ShroudTexture" ? shroud->getShroudTexture() :
+					name == "CloudTexture" ? cloudTexture : nullptr;
+				return texture ? texture->Peek_D3D_Base_Texture() : nullptr;
+			}};
+	}
+	const bool layerShadowReady = !layer || !useShadows || layer->Effect_Shadow_Ready(shadow);
+	const auto draw = [&](NativePass &effectPass, bool shadowPass = false) {
+		const auto *source = layerSource && (!shadowPass || layerShadowReady) ? &*layerSource : nullptr;
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
-			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "", sorted);
+			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "",
+			sorted, source);
 		if (drawn && heldObserver != nullptr)
 			heldObserver->Rigid_Drawn(*heldDraw);
 		else if (drawn && !sorted)
@@ -543,8 +574,12 @@ bool drawEffectPass(
 	const auto variant = (havePoint ? 1u : 0u) | (fog[0][0] != 0.0f ? 2u : 0u);
 	const auto &shadowedPass = runtime->shadowed[variant];
 	const bool drewShadows = useShadows && shadowedPass && runtime->composite &&
-		draw(*shadowedPass) && draw(*runtime->composite);
+		draw(*shadowedPass, true) && draw(*runtime->composite, true);
 	const bool drawn = drewShadows || draw(*pass);
+	if (drewShadows && layerSource && !layerShadowReady)
+		pass->drawNormalMapped(nullptr, vertices, indices, setBinding, getTexture,
+			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, {}, nullptr,
+			&*layerSource, true);
 	if (drewShadows)
 		label = "NormalMapped Default with authored shadows";
 	if (drawn && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") &&

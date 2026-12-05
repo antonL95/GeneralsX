@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <thread>
 
@@ -450,11 +451,13 @@ W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buff
 		Device.Upload_Texture(SortedWhite, region, &pixel, sizeof(pixel), sizeof(pixel));
 	}
 	DX8Wrapper::Set_Mesh_Draw_Observer(this);
+	RetailFX::Set_Layer_Mesh_Observer(this);
 }
 
 W3DLayerMeshDraw::~W3DLayerMeshDraw()
 {
 	DX8Wrapper::Set_Mesh_Draw_Observer(nullptr);
+	RetailFX::Set_Layer_Mesh_Observer(nullptr);
 	if (SortedWhite)
 		Device.Release_Texture(SortedWhite);
 }
@@ -478,12 +481,17 @@ void W3DLayerMeshDraw::End(unsigned frame)
 		}
 	}
 	std::fprintf(stderr, "TEST layer-mesh-draws frame=%u submitted=%u\n", frame, Submitted);
+	if (EffectSubmitted || EffectShadowFallbacks)
+		std::fprintf(stderr, "TEST layer-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
+			frame, EffectSubmitted, EffectShadowFallbacks);
 	if (SortedRanges)
 		std::fprintf(stderr, "TEST layer-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
 			frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
 	for (const auto &[reason, count] : Refusals)
 		std::fprintf(stderr, "TEST layer-mesh-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
 	Submitted = 0;
+	EffectSubmitted = 0;
+	EffectShadowFallbacks = 0;
 	SortedRanges = SortedTriangles = SortedFixedSubmitted = SortedEffectSubmitted = SortedTrianglesSubmitted = 0;
 	Refusals.clear();
 }
@@ -848,6 +856,223 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		return Refuse("sorted-effect-texture-binding");
 
 	Submit(draw, geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state.stencilReference.value_or(0));
+}
+
+bool W3DLayerMeshDraw::Effect_Shadow_Ready(const void *texture)
+{
+	if (Textures.Find_External(texture))
+		return true;
+	++EffectShadowFallbacks;
+	return false;
+}
+
+void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
+{
+	if (!Active)
+		return;
+	if (!viewport.Width || !viewport.Height)
+		return Refuse("normalmapped-viewport");
+	if (draw.vertices.empty() || draw.indices.empty() ||
+		draw.vertices.size_bytes() > std::numeric_limits<std::uint32_t>::max() ||
+		draw.indices.size_bytes() > std::numeric_limits<std::uint32_t>::max())
+		return Refuse("normalmapped-geometry");
+
+	RetailShader::FixedDrawState fixed;
+	fixed.render = Default_Render_States();
+	const auto &inherited = DX8Wrapper::Tracked_State();
+	for (unsigned i = 0; i < Render::SnapshotRenderStates; ++i)
+		if (const auto value = inherited.Value(Render::Render_State_Slot(i)))
+			fixed.render[i] = *value;
+	const auto fog = RetailFX::fogBindings(fixed.render[D3DRS_FOGENABLE], fixed.render[D3DRS_FOGCOLOR],
+		fixed.render[D3DRS_FOGSTART], fixed.render[D3DRS_FOGEND]);
+	for (const auto &[slot, value] : draw.states)
+	{
+		if (slot >= fixed.render.size())
+			return Refuse("normalmapped-render-state");
+		fixed.render[slot] = value;
+	}
+	const auto decoded = Decode_Pass(fixed);
+	if (!decoded)
+		return Refuse("normalmapped-render-state");
+	if (fixed.render[D3DRS_ZBIAS] || fixed.render[D3DRS_CLIPPLANEENABLE])
+		return Refuse("normalmapped-clipping-or-depth-bias");
+	RetailShader::PassRecord pass;
+	pass.state = *decoded;
+	for (const StateMapping field : {StateMapping{D3DRS_ALPHATESTENABLE, Effect_Operation("D3DRS_ALPHATESTENABLE")},
+		StateMapping{D3DRS_ALPHAREF, Effect_Operation("D3DRS_ALPHAREF")},
+		StateMapping{D3DRS_ALPHAFUNC, Effect_Operation("D3DRS_ALPHAFUNC")}})
+	{
+		RetailShader::StateInput input;
+		input.operation = field.operation;
+		if (!RetailShader::applyState(pass, input, fixed.render[field.state]))
+			return Refuse("normalmapped-alpha-state");
+	}
+
+	RetailPass::BoundStages bound;
+	std::array<Render::TextureBinding, RetailShader::textureSlotCount> textures{};
+	const unsigned firstSamplerOperation = Effect_Operation("AddressU");
+	for (const auto &sampler : draw.samplers)
+	{
+		if (sampler.slot >= textures.size())
+			return Refuse("normalmapped-sampler-slot");
+		const auto texture = sampler.white ? SortedWhite : Textures.Bind(sampler.texture);
+		if (!texture)
+			return Refuse("normalmapped-texture-source");
+		RetailShader::PassRecord recipe;
+		for (const auto &[state, value] : sampler.states)
+		{
+			RetailShader::StateInput input;
+			input.operation = firstSamplerOperation + state - 1;
+			input.index = sampler.slot;
+			if (!RetailShader::applyState(recipe, input, value))
+				return Refuse("normalmapped-sampler-state", RetailShader::effectState(input.operation).name);
+		}
+		Render::SamplerDesc defaults;
+		defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
+		defaults.mipFilter = Render::MipFilter::None;
+		std::vector<RetailPass::Issue> issues;
+		const auto samplerDesc = recipe.samplers.empty() ? defaults : RetailPass::samplerFor(
+			recipe.samplers.front().second, defaults, &issues);
+		if (!issues.empty())
+			return Refuse("normalmapped-sampler-state", issues.front().reason);
+		textures[sampler.slot] = {texture, Device.Create_Sampler(samplerDesc)};
+		if (!textures[sampler.slot].sampler)
+			return Refuse("normalmapped-sampler");
+		bound.kinds[sampler.slot] = Render::TextureKind::Texture2D;
+	}
+
+	std::string error;
+	auto *library = W3DShaderLibrary::Get();
+	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, RetailPass::optionsFor(pass.state, bound, true), error) : nullptr;
+	if (!vertex || !pixel)
+		return Refuse("normalmapped-shader", error);
+	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
+	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
+	Render::PipelineDesc base;
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, vertex->translation, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, pixel->translation, error);
+	if (!base.vertexShader || !base.pixelShader)
+		return Refuse("normalmapped-shader", error);
+	auto [layout, inserted] = EffectLayouts.try_emplace(base.vertexShader.value);
+	if (inserted)
+	{
+		std::vector<Render::ShaderInput> inputs;
+		for (const auto &input : vertex->translation.shaderInterface.inputs)
+		{
+			Render::VertexUsage usage;
+			if (!Render::Usage_From_D3D(input.usage, usage))
+				return Refuse("normalmapped-layout");
+			inputs.push_back({input.location, usage, input.usageIndex});
+		}
+		Render::VertexLayoutDesc desc;
+		if (!Render::Effect_Layout(Render::Effect_Elements(Render::EffectVertexFormat::Model), inputs, desc))
+			return Refuse("normalmapped-layout");
+		layout->second = Cache.Layout(desc);
+	}
+	if (!layout->second)
+		return Refuse("normalmapped-layout");
+	base.vertexLayout = layout->second;
+	base.targets = Targets;
+	base.label = "normalmapped effect";
+	std::vector<RetailPass::Issue> issues;
+	const auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
+	if (!issues.empty())
+		return Refuse("normalmapped-pipeline-state", issues.front().reason);
+	const auto pipeline = Cache.Pipeline(desc, &error);
+	if (!pipeline)
+		return Refuse("normalmapped-pipeline", error);
+
+	D3DXMATRIX viewMatrix, projectionMatrix, inverseView;
+	std::memcpy(&viewMatrix, &view[0][0], sizeof(viewMatrix));
+	std::memcpy(&projectionMatrix, &projection[0][0], sizeof(projectionMatrix));
+	if (!D3DXMatrixInverse(&inverseView, nullptr, &viewMatrix))
+		return Refuse("normalmapped-view");
+	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values,
+		std::span<int> flags) {
+		if (binding.name == "View")
+			RetailFX::writeMatrix(values, viewMatrix);
+		else if (binding.name == "Projection")
+			RetailFX::writeMatrix(values, projectionMatrix);
+		else if (binding.name == "ViewI")
+			RetailFX::writeMatrix(values, inverseView);
+		else if (binding.name == "Fog")
+			std::copy_n(fog.begin(), std::min(values.size(), fog.size()), values.begin());
+		else
+			draw.setBinding(binding, values, flags);
+	};
+	RetailFX::Registers vertexRegisters, pixelRegisters;
+	if (!RetailFX::fillRegisters(draw.vertex, setBinding, vertexRegisters) ||
+		!RetailFX::fillRegisters(draw.pixel, setBinding, pixelRegisters))
+		return Refuse("normalmapped-registers");
+	RetailShader::Constants vs, ps;
+	Apply_Registers(vertexRegisters, vs);
+	Apply_Registers(pixelRegisters, ps);
+	RetailPass::fixedUniformsFor(pass.state, ps.fixed);
+	const auto vertexUniforms = Pack_Uniforms(Device, vertex->translation.shaderInterface, vs);
+	const auto pixelUniforms = Pack_Uniforms(Device, pixel->translation.shaderInterface, ps);
+	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
+		return Refuse("normalmapped-uniforms");
+
+	Geometry geometry;
+	if (draw.source.heldSerial)
+	{
+		geometry.vertices.buffer = Buffers.Find_Rigid_Vertex(draw.source.heldSerial);
+		geometry.indices = Buffers.Find_Rigid_Index(draw.source.heldSerial);
+	}
+	const bool held = geometry.vertices.buffer && geometry.indices;
+	if (!held)
+	{
+		const auto vb = Device.Allocate_Transient(Render::BufferUsage::Vertex, static_cast<std::uint32_t>(draw.vertices.size_bytes()));
+		const auto ib = Device.Allocate_Transient(Render::BufferUsage::Index, static_cast<std::uint32_t>(draw.indices.size_bytes()));
+		if (!vb || !ib)
+			return Refuse("normalmapped-geometry");
+		std::memcpy(vb.cpu, draw.vertices.data(), draw.vertices.size_bytes());
+		std::memcpy(ib.cpu, draw.indices.data(), draw.indices.size_bytes());
+		geometry.vertices = {vb.buffer, vb.offset};
+		geometry.indices = ib.buffer;
+		geometry.indexOffset = ib.offset;
+	}
+
+	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
+		return Refuse("normalmapped-texture-binding");
+	Device.Push_Label(draw.label);
+	Device.Set_Pipeline(pipeline);
+	Device.Set_Viewport({float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height), viewport.MinZ, viewport.MaxZ});
+	Device.Set_Scissor({static_cast<int>(viewport.X), static_cast<int>(viewport.Y), viewport.Width, viewport.Height});
+	Device.Set_Depth_Bias({});
+	Device.Set_Stencil_Reference(pass.state.stencilReference.value_or(0));
+	Device.Set_Vertex_Buffers(0, &geometry.vertices, 1);
+	Device.Set_Index_Buffer(geometry.indices, geometry.indexOffset, Render::IndexFormat::UInt32);
+	Device.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
+	Device.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
+	const auto indexCount = static_cast<std::uint32_t>(draw.indices.size());
+	Device.Draw_Indexed({indexCount});
+	Device.Pop_Label();
+	++Submitted;
+	++EffectSubmitted;
+	if (Wants_Picture())
+	{
+		AuditRow row;
+		row.model = draw.label;
+		row.vertices = geometry.vertices.buffer;
+		row.indices = geometry.indices;
+		row.vertexOffset = geometry.vertices.offset;
+		row.indexOffset = geometry.indexOffset;
+		const auto *vertices = reinterpret_cast<const std::uint8_t *>(draw.vertices.data());
+		const auto *indices = reinterpret_cast<const std::uint8_t *>(draw.indices.data());
+		row.vertexBytes.assign(vertices, vertices + draw.vertices.size_bytes());
+		row.indexBytes.assign(indices, indices + draw.indices.size_bytes());
+		row.stateEqual = vertexRegisters.floats == draw.legacyVertexRegisters.floats &&
+			vertexRegisters.booleans == draw.legacyVertexRegisters.booleans &&
+			pixelRegisters.floats == draw.legacyPixelRegisters.floats &&
+			pixelRegisters.booleans == draw.legacyPixelRegisters.booleans;
+		const auto auditRow = AuditRows.size();
+		AuditRows.push_back(std::move(row));
+		std::fprintf(stderr, "TEST layer-normalmapped-row frame=%u row=%zu pass=%u material=%u variant=%s vs=%016llx ps=%016llx vertices=%zu indices=%u held=%d\n",
+			Frame, auditRow, draw.source.meshPass, draw.source.material, draw.label, static_cast<unsigned long long>(vertexHash),
+			static_cast<unsigned long long>(pixelHash), draw.vertices.size(), indexCount, held);
+	}
 }
 
 void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)

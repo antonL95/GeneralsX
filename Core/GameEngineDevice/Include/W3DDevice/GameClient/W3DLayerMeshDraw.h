@@ -1,5 +1,6 @@
 #pragma once
 
+#include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/dx8wrapper.h"
 
@@ -17,7 +18,7 @@ namespace RetailShader
 struct Translation;
 }
 
-class W3DLayerMeshDraw final : public DX8MeshDrawObserver
+class W3DLayerMeshDraw final : public DX8MeshDrawObserver, public RetailFX::LayerMeshObserver
 {
 public:
 	W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
@@ -29,6 +30,9 @@ public:
 	bool Wants_Picture() const { return Audit && Frame == AuditFrame; }
 	void Mesh_Draw(const DX8MeshDraw &draw) override;
 	bool Scene_Active() const override { return Active; }
+	bool Effect_Scene_Active() const override { return Active; }
+	bool Effect_Shadow_Ready(const void *texture) override;
+	void Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 
 private:
@@ -71,6 +75,7 @@ private:
 	W3DLayerTextures &Textures;
 	const W3DLayerRenderCache &Cache;
 	Render::TargetFormats Targets;
+	std::map<std::uint32_t, Render::VertexLayoutId> EffectLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
 	std::map<std::string, unsigned> Refusals;
 	std::unique_ptr<SortedProgram> SortProgram;
@@ -80,6 +85,8 @@ private:
 	unsigned Frame = 0;
 	unsigned AuditLockFailures = 0;
 	unsigned Submitted = 0;
+	unsigned EffectSubmitted = 0;
+	unsigned EffectShadowFallbacks = 0;
 	unsigned SortedRanges = 0;
 	unsigned SortedTriangles = 0;
 	unsigned SortedFixedSubmitted = 0;

@@ -167,6 +167,8 @@ public:
 	const W3DLayerDynamicWrite *Find_Dynamic_Index_Write(const void *buffer, unsigned first) const;
 	Render::BufferId Find_Held_Vertex(std::uint64_t serial) const { return Held.Vertex_Buffer(serial); }
 	Render::BufferId Find_Held_Index(std::uint64_t serial) const { return Held.Index_Buffer(serial); }
+	Render::BufferId Find_Rigid_Vertex(std::uint64_t serial) const { return Rigid.Vertex_Buffer(serial); }
+	Render::BufferId Find_Rigid_Index(std::uint64_t serial) const { return Rigid.Index_Buffer(serial); }
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
 	void Set_In_Frame(bool inFrame);

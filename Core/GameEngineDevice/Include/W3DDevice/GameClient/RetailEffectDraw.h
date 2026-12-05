@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <utility>
 
 struct SortedRetailEffectRange;
 
@@ -82,6 +83,51 @@ struct RigidMeshDraw
 	std::span<const uint32_t> indices;
 };
 
+struct LayerMeshSource
+{
+	std::uint64_t heldSerial = 0;
+	unsigned meshPass = 0;
+	unsigned material = 0;
+	std::function<const void *(std::string_view)> texture;
+};
+
+struct LayerMeshSampler
+{
+	unsigned slot = 0;
+	const void *texture = nullptr;
+	std::span<const std::pair<std::uint32_t, std::uint32_t>> states;
+	bool white = false;
+};
+
+struct LayerMeshDraw
+{
+	const LayerMeshSource &source;
+	std::span<const NormalMappedVertex> vertices;
+	std::span<const std::uint32_t> indices;
+	const Program &vertex;
+	const Program &pixel;
+	const SetBinding &setBinding;
+	const Registers &legacyVertexRegisters;
+	const Registers &legacyPixelRegisters;
+	std::span<const std::pair<std::uint32_t, std::uint32_t>> states;
+	std::span<const LayerMeshSampler> samplers;
+	const char *label = nullptr;
+};
+
+class LayerMeshObserver
+{
+public:
+	virtual bool Effect_Scene_Active() const = 0;
+	virtual bool Effect_Shadow_Ready(const void *texture) = 0;
+	virtual void Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
+
+protected:
+	~LayerMeshObserver() = default;
+};
+
+void Set_Layer_Mesh_Observer(LayerMeshObserver *observer);
+LayerMeshObserver *Layer_Mesh_Observer_For_Draw();
+
 class RigidMeshObserver
 {
 public:
@@ -146,7 +192,7 @@ public:
 		bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
 		BlendFactor srcBlend = BlendFactor::SrcAlpha, BlendFactor dstBlend = BlendFactor::InvSrcAlpha,
 		uint8_t alphaRef = 0x60, bool alphaTestLessEqual = false, std::string_view label = {},
-		const SortedRetailEffectRange *sorted = nullptr);
+		const SortedRetailEffectRange *sorted = nullptr, const LayerMeshSource *layerSource = nullptr, bool layerOnly = false);
 	std::shared_ptr<const PreparedSortedDraw> prepareSorted(const SetBinding &setBinding,
 		const std::function<void *(std::string_view)> &getTexture,
 		bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
