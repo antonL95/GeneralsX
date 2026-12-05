@@ -168,13 +168,27 @@ void W3DLayerBuffers::Buffer_Released(const void *buffer)
 	Twins.erase(found);
 }
 
+void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *)
+{
+	if (index)
+	{
+		++Totals.dynamicIndexWrites;
+		Totals.dynamicIndexBytes += bytes;
+	}
+	else
+	{
+		++Totals.dynamicVertexWrites;
+		Totals.dynamicVertexBytes += bytes;
+	}
+}
+
 const W3DLayerBufferTwin *W3DLayerBuffers::Find(const void *buffer) const
 {
 	const auto found = Twins.find(buffer);
 	return found == Twins.end() ? nullptr : &found->second;
 }
 
-void W3DLayerBuffers::Print_Counts(unsigned frame) const
+void W3DLayerBuffers::Print_Counts(unsigned frame)
 {
 	std::fprintf(stderr,
 		"TEST layer-buffers frame=%u observed=%llu waiting=%llu created=%llu released=%llu live=%llu live_bytes=%llu dynamic=%llu "
@@ -185,6 +199,14 @@ void W3DLayerBuffers::Print_Counts(unsigned frame) const
 		static_cast<unsigned long long>(Totals.dynamic), static_cast<unsigned long long>(Totals.failed),
 		static_cast<unsigned long long>(Totals.writes), static_cast<unsigned long long>(Totals.writtenBytes),
 		static_cast<unsigned long long>(Totals.ignoredWrites));
+	std::fprintf(stderr,
+		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu\n",
+		frame, static_cast<unsigned long long>(Totals.dynamicVertexWrites - FrameStart.dynamicVertexWrites),
+		static_cast<unsigned long long>(Totals.dynamicVertexBytes - FrameStart.dynamicVertexBytes),
+		static_cast<unsigned long long>(Totals.dynamicIndexWrites - FrameStart.dynamicIndexWrites),
+		static_cast<unsigned long long>(Totals.dynamicIndexBytes - FrameStart.dynamicIndexBytes),
+		static_cast<unsigned long long>(Totals.writtenBytes - FrameStart.writtenBytes));
+	FrameStart = Totals;
 }
 
 W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)

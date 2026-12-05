@@ -260,6 +260,7 @@ public:
 	virtual void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) = 0;
 	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
 	virtual void Buffer_Released(const void *buffer) = 0;
+	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data) = 0;
 
 protected:
 	~DX8BufferObserver() = default;
@@ -618,6 +619,11 @@ public:
 	{
 		if (BufferObserver != nullptr && buffer != nullptr && data != nullptr && bytes != 0)
 			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
+	}
+	static void Dynamic_Written(bool index, unsigned bytes, const void *data)
+	{
+		if (BufferObserver != nullptr && data != nullptr && bytes != 0)
+			BufferObserver->Dynamic_Written(index, bytes, data);
 	}
 	static void Buffer_Released(const void *buffer)
 	{
