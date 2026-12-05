@@ -116,6 +116,19 @@ struct LayerMeshDraw
 	bool defaultMesh = false;
 };
 
+struct LayerGpuParticleDraw
+{
+	std::span<const std::byte> vertices;
+	std::span<const std::uint16_t> indices;
+	const Program &vertex;
+	const Program &pixel;
+	const Registers &vertexRegisters;
+	const Registers &pixelRegisters;
+	std::span<const std::pair<std::uint32_t, std::uint32_t>> states;
+	std::span<const LayerMeshSampler> samplers;
+	const char *label = nullptr;
+};
+
 class LayerMeshObserver
 {
 public:
@@ -126,6 +139,7 @@ public:
 	virtual bool End_Effect_Batch(bool prepared) = 0;
 	virtual bool Effect_Shadow_Ready(const void *texture) = 0;
 	virtual bool Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
+	virtual bool Effect_Gpu_Particle_Draw(const LayerGpuParticleDraw &) { return false; }
 
 protected:
 	~LayerMeshObserver() = default;

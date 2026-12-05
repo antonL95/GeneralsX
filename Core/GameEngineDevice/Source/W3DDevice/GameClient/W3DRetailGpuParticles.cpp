@@ -234,8 +234,29 @@ bool GpuParticlePass::draw(void *handle, void *atlas, std::span<const GpuParticl
 			if (FAILED(device->SetSamplerState(i, state, value)))
 				return false;
 	}
-	return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
+	const bool drawn = SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 		static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX16, vertices.data(), sizeof(GpuParticleVertex)));
+	if (drawn)
+	{
+		if (auto *observer = Layer_Mesh_Observer_For_Draw(); observer && observer->Effect_Scene_Active())
+		{
+			std::array<std::pair<std::uint32_t, std::uint32_t>, std::size(states)> layerStates;
+			for (size_t i = 0; i < std::size(states); ++i)
+				layerStates[i] = {static_cast<std::uint32_t>(states[i].first), static_cast<std::uint32_t>(states[i].second)};
+			std::array<std::vector<std::pair<std::uint32_t, std::uint32_t>>, 2> samplerStates;
+			std::array<LayerMeshSampler, 2> layerSamplers;
+			for (size_t i = 0; i < m_data->samplers.size(); ++i)
+			{
+				samplerStates[i].reserve(m_data->samplers[i].size());
+				for (const auto &[state, value] : m_data->samplers[i])
+					samplerStates[i].emplace_back(static_cast<std::uint32_t>(state), static_cast<std::uint32_t>(value));
+				layerSamplers[i] = {static_cast<std::uint32_t>(i), texture, samplerStates[i], false};
+			}
+			observer->Effect_Gpu_Particle_Draw({std::as_bytes(vertices), indices, m_data->vertexProgram,
+				m_data->pixelPrograms[*pixel], vertexValues, pixelValues, layerStates, layerSamplers, "gpu particles"});
+		}
+	}
+	return drawn;
 }
 
 #else

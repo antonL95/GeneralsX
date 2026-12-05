@@ -75,7 +75,9 @@ constexpr EffectFormatTable Effect_Format(EffectVertexFormat format)
 			Effect_Element(32, AttributeFormat::Float2, VertexUsage::TexCoord, 1),
 			Effect_Element(40, AttributeFormat::ColorBGRA8, VertexUsage::Color, 0)}, 5, 44};
 	case EffectVertexFormat::GpuParticle:
-		return {};
+		return {{Effect_Element(0, AttributeFormat::Float4, VertexUsage::Position, 0),
+			Effect_Element(16, AttributeFormat::Float4, VertexUsage::TexCoord, 0),
+			Effect_Element(32, AttributeFormat::Float2, VertexUsage::TexCoord, 1)}, 3, 40};
 	}
 	return {};
 }

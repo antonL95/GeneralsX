@@ -270,6 +270,7 @@ struct DX8MeshDraw
 	std::span<const std::byte> transientVertices = {};
 	std::span<const std::uint16_t> transientIndices = {};
 	std::span<const Matrix4x4> textureTransforms = {};
+	bool pointParticles = false;
 };
 
 class DX8MeshDrawObserver
@@ -393,7 +394,8 @@ class DX8Wrapper
 		unsigned short vertex_count=0,
 		const MeshModelClass *mesh=nullptr,
 		const DX8SortSnapshot *insertSnapshot=nullptr,
-		std::source_location source = std::source_location::current());
+		std::source_location source = std::source_location::current(),
+		bool pointParticles = false);
 	static void Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transform, const Matrix4x4& matrix);
 
 public:
@@ -502,6 +504,12 @@ public:
 		unsigned short vertex_count,
 		std::source_location source = std::source_location::current());
 	static void Draw_Triangles(
+		unsigned short start_index,
+		unsigned short polygon_count,
+		unsigned short min_vertex_index,
+		unsigned short vertex_count,
+		std::source_location source = std::source_location::current());
+	static void Draw_Point_Group_Triangles(
 		unsigned short start_index,
 		unsigned short polygon_count,
 		unsigned short min_vertex_index,

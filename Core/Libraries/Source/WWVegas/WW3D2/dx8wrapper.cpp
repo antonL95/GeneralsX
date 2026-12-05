@@ -2990,7 +2990,8 @@ void DX8Wrapper::Draw(
 	unsigned short vertex_count,
 	const MeshModelClass *mesh,
 	const DX8SortSnapshot *insertSnapshot,
-	std::source_location source)
+	std::source_location source,
+	bool pointParticles)
 {
 	const DrawListSourceScope drawSource(source);
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
@@ -3093,10 +3094,11 @@ void DX8Wrapper::Draw(
 				}*/
 				DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 				DX8_RECORD_DRAW_CALLS();
-				if ((mesh || insertSnapshot) && MeshDrawObserver &&
+				if ((mesh || insertSnapshot || pointParticles) && MeshDrawObserver &&
 					Observe_Fixed_Mesh({mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
 						static_cast<D3DPRIMITIVETYPE>(primitive_type), unsigned(start_index + render_state.iba_offset),
-						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot},
+						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot,
+						nullptr, nullptr, false, pointParticles},
 						(Vertex_Shader & D3DFVF_RESERVED0) != 0))
 					break;
 				if (FixedFunctionCapture::Enabled())
@@ -3178,6 +3180,16 @@ void DX8Wrapper::Draw_Triangles(
 	std::source_location source)
 {
 	Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count,nullptr,nullptr,source);
+}
+
+void DX8Wrapper::Draw_Point_Group_Triangles(
+	unsigned short start_index,
+	unsigned short polygon_count,
+	unsigned short min_vertex_index,
+	unsigned short vertex_count,
+	std::source_location source)
+{
+	Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count,nullptr,nullptr,source,true);
 }
 
 // ----------------------------------------------------------------------------

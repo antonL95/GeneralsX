@@ -42,6 +42,7 @@ public:
 	bool End_Effect_Batch(bool prepared) override;
 	bool Effect_Shadow_Ready(const void *texture) override;
 	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
+	bool Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 
 private:
@@ -108,6 +109,7 @@ private:
 	const bool NativeWorld;
 	Render::TargetFormats Targets;
 	std::map<std::pair<std::uint32_t, bool>, Render::VertexLayoutId> EffectLayouts;
+	std::map<std::uint32_t, Render::VertexLayoutId> GpuParticleLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
 	std::map<std::string, unsigned> Refusals;
 	std::unique_ptr<SortedProgram> SortProgram;

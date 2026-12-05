@@ -1191,6 +1191,143 @@ bool W3DLayerMeshDraw::Submit_Effect(PreparedEffect &prepared)
 	return true;
 }
 
+bool W3DLayerMeshDraw::Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw)
+{
+	if (!Active)
+		return false;
+	if (!viewport.Width || !viewport.Height)
+		return Refuse("gpu-particle-viewport");
+	if (draw.vertices.empty() || draw.indices.empty() ||
+		draw.vertices.size_bytes() > std::numeric_limits<std::uint32_t>::max() ||
+		draw.indices.size_bytes() > std::numeric_limits<std::uint32_t>::max())
+		return Refuse("gpu-particle-geometry");
+
+	RetailShader::FixedDrawState fixed;
+	fixed.render = Default_Render_States();
+	for (const auto &[slot, value] : draw.states)
+	{
+		if (slot >= fixed.render.size())
+			return Refuse("gpu-particle-render-state");
+		fixed.render[slot] = value;
+	}
+	const auto decoded = Decode_Pass(fixed);
+	if (!decoded)
+		return Refuse("gpu-particle-render-state");
+	RetailShader::PassRecord pass;
+	pass.state = *decoded;
+
+	std::array<Render::TextureBinding, Render::MaxPixelTextures> textures{};
+	RetailPass::BoundStages bound;
+	const unsigned firstSamplerOperation = Effect_Operation("AddressU");
+	for (const auto &sampler : draw.samplers)
+	{
+		if (sampler.slot >= textures.size())
+			return Refuse("gpu-particle-sampler-slot");
+		const auto texture = sampler.white ? SortedWhite : Textures.Bind(sampler.texture);
+		if (!texture)
+			return Refuse("gpu-particle-texture-source");
+		RetailShader::PassRecord recipe;
+		for (const auto &[state, value] : sampler.states)
+		{
+			RetailShader::StateInput input;
+			input.operation = firstSamplerOperation + state - 1;
+			input.index = sampler.slot;
+			if (!RetailShader::applyState(recipe, input, value))
+				return Refuse("gpu-particle-sampler-state", RetailShader::effectState(input.operation).name);
+		}
+		Render::SamplerDesc defaults;
+		defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
+		defaults.mipFilter = Render::MipFilter::None;
+		std::vector<RetailPass::Issue> issues;
+		const auto samplerDesc = recipe.samplers.empty() ? defaults : RetailPass::samplerFor(
+			recipe.samplers.front().second, defaults, &issues);
+		if (!issues.empty())
+			return Refuse("gpu-particle-sampler-state", issues.front().reason);
+		textures[sampler.slot] = {texture, Device.Create_Sampler(samplerDesc)};
+		if (!textures[sampler.slot].sampler)
+			return Refuse("gpu-particle-sampler");
+		bound.kinds[sampler.slot] = Render::TextureKind::Texture2D;
+	}
+
+	std::string error;
+	auto *library = W3DShaderLibrary::Get();
+	const auto *vertex = library ? library->shaderFor(draw.vertex.tokens, {}, error) : nullptr;
+	const auto *pixel = vertex ? library->shaderFor(draw.pixel.tokens, RetailPass::optionsFor(pass.state, bound, true), error) : nullptr;
+	if (!vertex || !pixel)
+		return Refuse("gpu-particle-shader", error);
+	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
+	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
+	Render::PipelineDesc base;
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, vertex->translation, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, pixel->translation, error);
+	if (!base.vertexShader || !base.pixelShader)
+		return Refuse("gpu-particle-shader", error);
+	auto [layout, inserted] = GpuParticleLayouts.try_emplace(base.vertexShader.value);
+	if (inserted)
+	{
+		std::vector<Render::ShaderInput> inputs;
+		for (const auto &input : vertex->translation.shaderInterface.inputs)
+		{
+			Render::VertexUsage usage;
+			if (!Render::Usage_From_D3D(input.usage, usage))
+				return Refuse("gpu-particle-layout");
+			inputs.push_back({input.location, usage, input.usageIndex});
+		}
+		Render::VertexLayoutDesc desc;
+		if (!Render::Effect_Layout(Render::Effect_Elements(Render::EffectVertexFormat::GpuParticle), inputs, desc))
+			return Refuse("gpu-particle-layout");
+		layout->second = Cache.Layout(desc);
+	}
+	if (!layout->second)
+		return Refuse("gpu-particle-layout");
+	base.vertexLayout = layout->second;
+	base.targets = Targets;
+	base.label = draw.label ? draw.label : "gpu particles";
+	std::vector<RetailPass::Issue> issues;
+	const auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
+	if (!issues.empty())
+		return Refuse("gpu-particle-pipeline-state", issues.front().reason);
+	const auto pipeline = Cache.Pipeline(desc, &error);
+	if (!pipeline)
+		return Refuse("gpu-particle-pipeline", error);
+
+	RetailShader::Constants vs, ps;
+	Apply_Registers(draw.vertexRegisters, vs);
+	Apply_Registers(draw.pixelRegisters, ps);
+	RetailPass::fixedUniformsFor(pass.state, ps.fixed);
+	const auto vertexUniforms = Pack_Uniforms(Device, vertex->translation.shaderInterface, vs);
+	const auto pixelUniforms = Pack_Uniforms(Device, pixel->translation.shaderInterface, ps);
+	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
+		return Refuse("gpu-particle-uniforms");
+
+	const auto vb = Device.Allocate_Transient(Render::BufferUsage::Vertex, static_cast<std::uint32_t>(draw.vertices.size_bytes()));
+	const auto ib = Device.Allocate_Transient(Render::BufferUsage::Index, static_cast<std::uint32_t>(draw.indices.size_bytes()));
+	if (!vb || !ib)
+		return Refuse("gpu-particle-geometry");
+	std::memcpy(vb.cpu, draw.vertices.data(), draw.vertices.size_bytes());
+	std::memcpy(ib.cpu, draw.indices.data(), draw.indices.size_bytes());
+
+	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
+		return Refuse("gpu-particle-texture-binding");
+	const Render::VertexBufferBinding vertexBinding{vb.buffer, vb.offset};
+	Device.Push_Label(base.label);
+	Device.Set_Pipeline(pipeline);
+	Device.Set_Viewport({float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height), viewport.MinZ, viewport.MaxZ});
+	Device.Set_Scissor({static_cast<int>(viewport.X), static_cast<int>(viewport.Y), viewport.Width, viewport.Height});
+	Device.Set_Depth_Bias({});
+	Device.Set_Stencil_Reference(pass.state.stencilReference.value_or(0));
+	Device.Set_Vertex_Buffers(0, &vertexBinding, 1);
+	Device.Set_Index_Buffer(ib.buffer, ib.offset, Render::IndexFormat::UInt16);
+	Device.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
+	Device.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
+	const bool submitted = Device.Try_Draw_Indexed({static_cast<std::uint32_t>(draw.indices.size())});
+	Device.Pop_Label();
+	if (!submitted)
+		return Refuse("gpu-particle-submit");
+	++Submitted;
+	return true;
+}
+
 bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 {
 	if (!Active)
@@ -1281,7 +1418,7 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	base.vertexLayout = layout;
 	base.targets = Targets;
 	base.topology = strip ? Render::Topology::TriangleStrip : Render::Topology::TriangleList;
-	base.label = "mesh fixed";
+	base.label = draw.pointParticles ? "point particles" : "mesh fixed";
 	std::vector<RetailPass::Issue> issues;
 	const auto desc = RetailPass::pipelineFor(*state, base, &issues);
 	if (!issues.empty())
