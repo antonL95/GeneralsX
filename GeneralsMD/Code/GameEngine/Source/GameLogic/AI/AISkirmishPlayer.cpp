@@ -4382,20 +4382,24 @@ void AISkirmishPlayer::updateRetail()
 		}
 		return FALSE;
 	};
-	Bool raidActive = FALSE;
-	Bool flagActive = FALSE;
-	Bool millActive = FALSE;
 	if (canRunTargetless)
 	{
 		if (difficulty == DIFFICULTY_EASY && m_retailRoamNextFrame == 0)
 			m_retailRoamNextFrame = frame + 5 * LOGICFRAMES_PER_SECOND;
-		millActive = updateLumberMill(FALSE);
-		raidActive = updateRetailFarmRaid(soldiers, keep, phase, frame, FALSE, trace);
-		flagActive = updateRetailFlagCapture(owned, frame, targetlessLimit > static_cast<Int>(raidActive) + static_cast<Int>(millActive), trace);
+		Bool millActive = updateLumberMill(FALSE);
+		const Bool raidActive = updateRetailFarmRaid(soldiers, keep, phase, frame, FALSE, trace);
+		const Bool flagActive = updateRetailFlagCapture(owned, frame, targetlessLimit > static_cast<Int>(raidActive) + static_cast<Int>(millActive), trace);
 		if (!raidActive && !millActive)
 			buildForward();
 		if (!millActive && targetlessLimit > static_cast<Int>(flagActive) + static_cast<Int>(raidActive))
 			millActive = updateLumberMill(TRUE);
+		const Int held = static_cast<Int>(raidActive) + static_cast<Int>(flagActive) + static_cast<Int>(millActive);
+		if (held < targetlessLimit)
+		{
+			const Bool startedRaid = !raidActive && updateRetailFarmRaid(soldiers, keep, phase, frame, TRUE, trace);
+			if (!startedRaid && difficulty == DIFFICULTY_EASY && keep)
+				updateRetailRoamingDefense(soldiers, roamBuildings, *keep, frame, trace);
+		}
 	}
 	{
 		PROFILER_SECTION_NAME("SkirmishAI::expansion");
@@ -4733,19 +4737,6 @@ void AISkirmishPlayer::updateRetail()
 		for (size_t i = 0; i < m_retailTargets.size(); ++i)
 		{
 			const Int kind = rules->tacticalTargets[i];
-			if (kind == RETAIL_TARGET_TARGETLESS)
-			{
-				const Int held = static_cast<Int>(raidActive) + static_cast<Int>(flagActive) + static_cast<Int>(millActive);
-				if (held < slotLimit(i) && (held == 0) == requireEmpty)
-				{
-					if (!raidActive && updateRetailFarmRaid(soldiers, keep, phase, frame, TRUE, trace))
-						return;
-					if (difficulty == DIFFICULTY_EASY && keep &&
-						updateRetailRoamingDefense(soldiers, roamBuildings, *keep, frame, trace))
-						return;
-				}
-				continue;
-			}
 			const auto* candidates = kind == RETAIL_TARGET_ENEMY_STRUCTURE ? &structures
 				: kind == RETAIL_TARGET_DEFENSIVE ? &defenses
 				: kind == RETAIL_TARGET_OPPORTUNITY ? &opportunities : nullptr;
