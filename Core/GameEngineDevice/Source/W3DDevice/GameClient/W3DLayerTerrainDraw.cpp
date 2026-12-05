@@ -23,6 +23,12 @@ static_assert(offsetof(W3DLayerTerrainVertex, normal) == 12);
 static_assert(offsetof(W3DLayerTerrainVertex, diffuse) == 24);
 static_assert(offsetof(W3DLayerTerrainVertex, uv) == 28);
 static_assert(offsetof(W3DLayerTerrainVertex, fill) == 36);
+static_assert(sizeof(W3DLayerVegetationVertex) == 44);
+static_assert(offsetof(W3DLayerVegetationVertex, position) == 0);
+static_assert(offsetof(W3DLayerVegetationVertex, normal) == 12);
+static_assert(offsetof(W3DLayerVegetationVertex, uv) == 24);
+static_assert(offsetof(W3DLayerVegetationVertex, sway) == 32);
+static_assert(offsetof(W3DLayerVegetationVertex, color) == 40);
 
 constexpr std::uint32_t FvfXyzDUv1 = 0x142u;
 constexpr std::uint32_t RenderStateLighting = 137u;
@@ -239,6 +245,7 @@ W3DLayerTerrainDraw::~W3DLayerTerrainDraw()
 {
 	Release_Terrain_Variant(PlainTerrain);
 	Release_Terrain_Variant(ShadowTerrain);
+	Release_Terrain_Variant(Vegetation);
 	for (const auto &[key, cached] : FixedShaders)
 		if (cached.id)
 			Layer.Release_Shader(cached.id);
@@ -707,6 +714,325 @@ bool W3DLayerTerrainDraw::Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &c
 	}
 
 	Layer.Set_Depth_Bias({});
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass,
+	TerrainVariant &out, std::string *error)
+{
+	std::string localError;
+	Release_Terrain_Variant(out);
+
+	RetailFX::Pass filteredPass;
+	filteredPass.name = pass.name;
+	std::optional<RetailFX::Program> vertexProgram;
+	std::optional<RetailFX::Program> pixelProgram;
+
+	for (const RetailFX::State &state : pass.states)
+	{
+		if (state.operation == 146 || state.operation == 147)
+		{
+			const bool vertex = state.operation == 146;
+			const auto expectedType = vertex ? RetailFX::ValueType::VertexShader : RetailFX::ValueType::PixelShader;
+			if (state.value.type != expectedType)
+			{
+				Safe_Error(error, "vegetation effect shader state type mismatch");
+				return false;
+			}
+			const std::vector<std::uint8_t> *bytes = &state.resource;
+			if (state.resourceUsage == RetailFX::ResourceUsage::ArraySelector)
+			{
+				if (vertex || state.parameterReference != "PS_Array")
+				{
+					Safe_Error(error, "unexpected vegetation shader array selector");
+					return false;
+				}
+				const auto param = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+					[&](const RetailFX::Parameter &item) { return item.value.name == state.parameterReference; });
+				if (param == effect.parameters.end() || param->value.elements.empty())
+				{
+					Safe_Error(error, "vegetation effect missing PS_Array[0]");
+					return false;
+				}
+				const auto objectIndex = param->value.elements[0].object;
+				if (!objectIndex || *objectIndex >= effect.objects.size())
+				{
+					Safe_Error(error, "vegetation effect PS_Array[0] object missing");
+					return false;
+				}
+				bytes = &effect.objects[*objectIndex];
+			}
+			else if (state.resourceUsage != RetailFX::ResourceUsage::Program)
+			{
+				Safe_Error(error, "unsupported vegetation shader resource usage");
+				return false;
+			}
+			auto program = RetailFX::readProgram(*bytes, vertex);
+			if (!program)
+			{
+				Safe_Error(error, vertex ? "unreadable vegetation vertex shader" : "unreadable vegetation pixel shader");
+				return false;
+			}
+			if (vertex)
+				vertexProgram = std::move(*program);
+			else
+				pixelProgram = std::move(*program);
+			continue;
+		}
+		if (state.resourceUsage == RetailFX::ResourceUsage::Program && state.operation == 13)
+			continue;
+		filteredPass.states.push_back(state);
+	}
+
+	if (!vertexProgram || !pixelProgram || vertexProgram->tokens.empty() || pixelProgram->tokens.empty())
+	{
+		Safe_Error(error, "vegetation effect missing vertex or pixel shader");
+		return false;
+	}
+
+	const auto prepared = RetailFX::preparePass(filteredPass, localError);
+	if (!prepared)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	const auto parameterDefault = [&](std::string_view name) -> std::optional<RetailFX::ParameterValue> {
+		for (const RetailFX::Parameter &item : effect.parameters)
+			if (item.value.name == name)
+				return RetailFX::ParameterValue{RetailFX::stateValueType(item.value.type), item.value.words};
+		return std::nullopt;
+	};
+	const auto record = RetailFX::evaluatePass(*prepared,
+		[](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {}, parameterDefault, localError);
+	if (!record)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	for (const RetailFX::Binding &binding : pixelProgram->bindings)
+	{
+		if (binding.bank != 3)
+			continue;
+		const auto param = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+			[&](const RetailFX::Parameter &item) { return item.value.name == binding.name; });
+		if (param == effect.parameters.end() || binding.count != 1)
+		{
+			Safe_Error(error, "vegetation effect missing sampler parameter " + binding.name);
+			return false;
+		}
+		const auto inputs = RetailFX::stateInputs(param->value.samplerStates, localError);
+		if (!inputs)
+		{
+			Safe_Error(error, localError);
+			return false;
+		}
+		std::vector<RetailShader::StateNote> notes;
+		std::vector<RetailShader::DeferredState> deferred;
+		const RetailShader::SamplerState samplerState = RetailShader::decodeSampler(*inputs, notes, deferred);
+		if (!deferred.empty() || samplerState.texture.empty())
+		{
+			Safe_Error(error, "vegetation effect invalid sampler " + binding.name);
+			return false;
+		}
+		const Render::SamplerId sampler = Layer.Create_Sampler(RetailPass::samplerFor(samplerState));
+		if (!sampler)
+		{
+			Safe_Error(error, "failed to create vegetation sampler " + binding.name);
+			return false;
+		}
+		EffectSampler entry;
+		entry.slot = binding.first;
+		entry.texture = samplerState.texture;
+		entry.sampler = sampler;
+		entry.whiteFallback = false;
+		out.samplers.push_back(std::move(entry));
+	}
+
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto vertexTranslation = RetailShader::translate(vertexProgram->tokens, options, localError);
+	if (!vertexTranslation || vertexTranslation->spirv.empty())
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	const auto pixelTranslation = RetailShader::translate(pixelProgram->tokens, options, localError);
+	if (!pixelTranslation || pixelTranslation->spirv.empty())
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	if (!Build_Effect_Vertex_Layout(Layer, Render::EffectVertexFormat::Vegetation, vertexTranslation->interface,
+		out.vertexLayout, localError))
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const auto vsLayout = RetailShader::uniformLayout(vertexTranslation->interface);
+	Render::ShaderDesc vsDesc;
+	vsDesc.stage = Render::ShaderStage::Vertex;
+	vsDesc.spirv = vertexTranslation->spirv.data();
+	vsDesc.spirvWords = vertexTranslation->spirv.size();
+	vsDesc.entryPoint = vertexTranslation->entry.c_str();
+	vsDesc.floatRegisters = vsLayout.floatRegisters;
+	vsDesc.intRegisters = vsLayout.intRegisters;
+	vsDesc.boolRegisters = vsLayout.boolRegisters;
+	vsDesc.textureSlotMask = RetailShader::textureSlotMask(vertexTranslation->interface);
+	vsDesc.sourceHash = RetailShader::bytecodeHash(vertexProgram->tokens);
+	vsDesc.label = "terrain vegetation vs";
+	out.vertexShader = Layer.Create_Shader(vsDesc, &localError);
+	if (!out.vertexShader)
+	{
+		Release_Terrain_Variant(out);
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const auto psLayout = RetailShader::uniformLayout(pixelTranslation->interface);
+	Render::ShaderDesc psDesc;
+	psDesc.stage = Render::ShaderStage::Pixel;
+	psDesc.spirv = pixelTranslation->spirv.data();
+	psDesc.spirvWords = pixelTranslation->spirv.size();
+	psDesc.entryPoint = pixelTranslation->entry.c_str();
+	psDesc.floatRegisters = psLayout.floatRegisters;
+	psDesc.intRegisters = psLayout.intRegisters;
+	psDesc.boolRegisters = psLayout.boolRegisters;
+	psDesc.textureSlotMask = RetailShader::textureSlotMask(pixelTranslation->interface);
+	psDesc.sourceHash = RetailShader::bytecodeHash(pixelProgram->tokens);
+	psDesc.label = "terrain vegetation ps";
+	out.pixelShader = Layer.Create_Shader(psDesc, &localError);
+	if (!out.pixelShader)
+	{
+		Release_Terrain_Variant(out);
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	out.vertexProgram = std::move(*vertexProgram);
+	out.pixelProgram = std::move(*pixelProgram);
+	out.vertexInterface = vertexTranslation->interface;
+	out.pixelInterface = pixelTranslation->interface;
+	out.passState = record->state;
+	out.ready = true;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Configure_Vegetation_Effect(const RetailFX::Effect &effect, std::string *error)
+{
+	Release_Terrain_Variant(Vegetation);
+	Ensure_White_Texture();
+
+	const auto technique = std::find_if(effect.techniques.begin(), effect.techniques.end(),
+		[](const RetailFX::Technique &item) { return item.name == "Default"; });
+	if (technique == effect.techniques.end() || technique->passes.size() != 1)
+	{
+		Safe_Error(error, "vegetation effect missing single-pass Default technique");
+		return false;
+	}
+	return Build_Vegetation_Variant(effect, technique->passes.front(), Vegetation, error);
+}
+
+bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &call, std::string *error)
+{
+	if (!Active || !Vegetation.ready || call.vertices.empty() || call.indices.empty() || !call.setBinding || !call.getTexture)
+	{
+		Safe_Error(error, "retail vegetation draw inactive or incomplete");
+		return false;
+	}
+
+	RetailFX::Registers vertexRegs;
+	RetailFX::Registers pixelRegs;
+	if (!RetailFX::fillRegisters(Vegetation.vertexProgram, call.setBinding, vertexRegs) ||
+		!RetailFX::fillRegisters(Vegetation.pixelProgram, call.setBinding, pixelRegs))
+	{
+		Safe_Error(error, "failed to evaluate vegetation effect registers");
+		return false;
+	}
+
+	RetailShader::Constants vertexConstants;
+	RetailShader::Constants pixelConstants;
+	Copy_Registers_To_Constants(vertexRegs, vertexConstants);
+	Copy_Registers_To_Constants(pixelRegs, pixelConstants);
+	RetailPass::fixedUniformsFor(Vegetation.passState, pixelConstants.fixed);
+	const Render::UniformBinding vsUniform = Pack_Constants(Vegetation.vertexInterface, vertexConstants);
+	const Render::UniformBinding psUniform = Pack_Constants(Vegetation.pixelInterface, pixelConstants);
+	if (!vsUniform.buffer || !psUniform.buffer)
+	{
+		Safe_Error(error, "failed to allocate vegetation uniforms");
+		return false;
+	}
+
+	Ensure_White_Texture();
+	std::vector<std::pair<std::uint32_t, Render::TextureBinding>> boundTextures;
+	boundTextures.reserve(Vegetation.samplers.size());
+	for (const EffectSampler &sampler : Vegetation.samplers)
+	{
+		Render::TextureId texture = call.getTexture(sampler.texture);
+		if (!texture && sampler.texture == "CloudTexture")
+			texture = WhiteTexture;
+		if (!texture)
+		{
+			Safe_Error(error, "missing retail vegetation texture " + sampler.texture);
+			return false;
+		}
+		boundTextures.push_back({sampler.slot, Render::TextureBinding{texture, sampler.sampler}});
+	}
+
+	Render::PipelineDesc desc;
+	desc.vertexShader = Vegetation.vertexShader;
+	desc.pixelShader = Vegetation.pixelShader;
+	desc.vertexLayout = Vegetation.vertexLayout;
+	desc.targets = Targets;
+	desc.topology = Render::Topology::TriangleList;
+	desc.label = "terrain retail vegetation";
+	std::vector<RetailPass::Issue> issues;
+	desc = RetailPass::pipelineFor(Vegetation.passState, desc, &issues);
+	if (!issues.empty())
+	{
+		Safe_Error(error, issues.front().reason);
+		return false;
+	}
+	desc.blend[0].enabled = false;
+	desc.raster.cull = Render::CullMode::None;
+
+	std::string localError;
+	const Render::PipelineId pipeline = Pipelines.Get(desc, &localError);
+	if (!pipeline)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const auto vbBytes = static_cast<std::uint32_t>(call.vertices.size_bytes());
+	const auto ibBytes = static_cast<std::uint32_t>(call.indices.size_bytes());
+	const Render::TransientAllocation vb = Layer.Allocate_Transient(Render::BufferUsage::Vertex, vbBytes);
+	const Render::TransientAllocation ib = Layer.Allocate_Transient(Render::BufferUsage::Index, ibBytes);
+	if (!vb || !ib)
+	{
+		Safe_Error(error, "failed to allocate vegetation geometry");
+		return false;
+	}
+	std::memcpy(vb.cpu, call.vertices.data(), vbBytes);
+	std::memcpy(ib.cpu, call.indices.data(), ibBytes);
+
+	Layer.Set_Pipeline(pipeline);
+	Layer.Set_Viewport(CurrentViewport);
+	Layer.Set_Scissor(CurrentScissor);
+	Layer.Set_Depth_Bias({});
+	const Render::VertexBufferBinding vertexBinding{vb.buffer, vb.offset};
+	Layer.Set_Vertex_Buffers(0, &vertexBinding, 1);
+	Layer.Set_Index_Buffer(ib.buffer, ib.offset, Render::IndexFormat::UInt16);
+	Layer.Set_Uniforms(Render::ShaderStage::Vertex, vsUniform);
+	Layer.Set_Uniforms(Render::ShaderStage::Pixel, psUniform);
+	for (const auto &[slot, binding] : boundTextures)
+		Layer.Set_Textures(Render::ShaderStage::Pixel, slot, &binding, 1);
+	Render::DrawIndexedArguments args;
+	args.indexCount = static_cast<std::uint32_t>(call.indices.size());
+	Layer.Draw_Indexed(args);
+	++FrameCounts.vegetationDraws;
 	return true;
 }
 

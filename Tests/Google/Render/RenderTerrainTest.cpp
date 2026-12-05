@@ -714,4 +714,212 @@ TEST(RenderTerrain, RetailTerrainBaseBlendThirdAndCliffFlip)
 	device->Release_Texture(depthTarget);
 	device->Release_Texture(colorTarget);
 }
+
+RetailFX::Effect Make_Vegetation_Effect()
+{
+	std::vector<std::uint32_t> vsWords;
+	vsWords.push_back(0xfffe0200u);
+	Append_Ctab(vsWords, 0xfffe0200u, {
+		{"WorldViewProjection", 2, 0, 4},
+		{"SwayOffsets", 2, 4, 2},
+		{"Shroud", 2, 6, 1}
+	});
+	vsWords.insert(vsWords.end(), {
+		0x0200001fu, 0x80000000u, 0x900f0000u,
+		0x0200001fu, 0x80000003u, 0x900f0001u,
+		0x0200001fu, 0x80000005u, 0x900f0002u,
+		0x0200001fu, 0x80010005u, 0x900f0003u,
+		0x0200001fu, 0x8000000au, 0x900f0004u,
+		0x04000004u, 0x80070000u, 0x90000003u, 0xa0e40005u, 0x90e40000u,
+		0x02000001u, 0x80080000u, 0x90ff0000u,
+		0x03000009u, 0xc0010000u, 0x80e40000u, 0xa0e40000u,
+		0x03000009u, 0xc0020000u, 0x80e40000u, 0xa0e40001u,
+		0x03000009u, 0xc0040000u, 0x80e40000u, 0xa0e40002u,
+		0x03000009u, 0xc0080000u, 0x80e40000u, 0xa0e40003u,
+		0x02000001u, 0xd00f0000u, 0x90e40004u,
+		0x02000001u, 0xe00f0000u, 0x90e40002u,
+		0x04000004u, 0xe0030001u, 0x80e40000u, 0xa0e40006u, 0xa0ee0006u,
+		0x0000ffffu
+	});
+
+	std::vector<std::uint32_t> psWords;
+	psWords.push_back(0xffff0200u);
+	Append_Ctab(psWords, 0xffff0200u, {
+		{"BaseSampler", 3, 0, 1},
+		{"ShroudSampler", 3, 1, 1},
+		{"CloudSampler", 3, 2, 1}
+	});
+	psWords.insert(psWords.end(), {
+		0x0200001fu, 0x80000000u, 0x900f0000u,
+		0x0200001fu, 0x80000000u, 0xb0030000u,
+		0x0200001fu, 0x80000000u, 0xb0030001u,
+		0x0200001fu, 0x90000000u, 0xa00f0800u,
+		0x0200001fu, 0x90000000u, 0xa00f0801u,
+		0x0200001fu, 0x90000000u, 0xa00f0802u,
+		0x03000042u, 0x800f0000u, 0xb0e40000u, 0xa0e40800u,
+		0x03000042u, 0x800f0001u, 0xb0e40001u, 0xa0e40801u,
+		0x03000042u, 0x800f0002u, 0xb0e40001u, 0xa0e40802u,
+		0x03000005u, 0x80070000u, 0x80e40000u, 0x80e40001u,
+		0x03000005u, 0x80070000u, 0x80e40000u, 0x80e40002u,
+		0x03000005u, 0x800f0000u, 0x80e40000u, 0x90e40000u,
+		0x02000001u, 0x800f0800u, 0x80e40000u,
+		0x0000ffffu
+	});
+
+	RetailFX::Effect effect;
+	effect.objects.push_back(Encode_Words(psWords));
+	effect.parameters.push_back(Make_Sampler2D_Param("BaseSampler", "BaseTexture", 3, 1));
+	effect.parameters.push_back(Make_Sampler2D_Param("ShroudSampler", "ShroudTexture", 3, 1));
+	effect.parameters.push_back(Make_Sampler2D_Param("CloudSampler", "CloudTexture", 3, 1));
+
+	RetailFX::Parameter psArray{};
+	psArray.value.name = "PS_Array";
+	psArray.value.type = RetailFX::ValueType::PixelShader;
+	psArray.value.elements.resize(1);
+	psArray.value.elements[0].object = 0u;
+	effect.parameters.push_back(std::move(psArray));
+
+	RetailFX::Pass pass;
+	pass.name = "P0";
+	for (const auto &[op, value] : std::array<std::pair<std::uint32_t, std::uint32_t>, 7>{{
+		{0, 1}, {3, 1}, {9, 4}, {4, 1}, {10, 128}, {11, 7}, {14, 0}}})
+		pass.states.push_back(Make_Const_State(op, value));
+
+	RetailFX::State vsState{};
+	vsState.operation = 146;
+	vsState.value.type = RetailFX::ValueType::VertexShader;
+	vsState.resourceUsage = RetailFX::ResourceUsage::Program;
+	vsState.resource = Encode_Words(vsWords);
+	pass.states.push_back(std::move(vsState));
+
+	RetailFX::State psState{};
+	psState.operation = 147;
+	psState.value.type = RetailFX::ValueType::PixelShader;
+	psState.resourceUsage = RetailFX::ResourceUsage::ArraySelector;
+	psState.parameterReference = "PS_Array";
+	pass.states.push_back(std::move(psState));
+
+	RetailFX::Technique technique;
+	technique.name = "Default";
+	technique.passes.push_back(std::move(pass));
+	effect.techniques.push_back(std::move(technique));
+	return effect;
+}
+
+TEST(RenderTerrain, RetailVegetationSwayAndAlphaTest)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "vegetation color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	std::vector<std::uint8_t> treePixels(4 * 4 * 4, 0);
+	for (int y = 0; y < 4; ++y)
+		for (int x = 0; x < 4; ++x)
+		{
+			const std::size_t at = static_cast<std::size_t>(y * 4 + x) * 4;
+			treePixels[at + 0] = 0;
+			treePixels[at + 1] = 255;
+			treePixels[at + 2] = 0;
+			treePixels[at + 3] = y < 2 ? 0 : 255;
+		}
+	const TextureId treeAtlas = Upload_BGRA8_Texture(*device, 4, 4, treePixels, "tree atlas");
+	const TextureId shroudTex = Upload_BGRA8_Texture(*device, 1, 1, {128, 128, 128, 255}, "tree shroud");
+	const TextureId cloudTex = Upload_BGRA8_Texture(*device, 1, 1, {204, 204, 204, 255}, "tree cloud");
+	ASSERT_TRUE(treeAtlas);
+	ASSERT_TRUE(shroudTex);
+	ASSERT_TRUE(cloudTex);
+
+	W3DLayerTerrainDraw drawer(*device);
+	ASSERT_TRUE(drawer.Configure_Vegetation_Effect(Make_Vegetation_Effect(), &error)) << error;
+	ASSERT_TRUE(drawer.Vegetation_Effect_Ready());
+
+	const std::vector<W3DLayerVegetationVertex> vertices = {
+		{{-0.75f, 0.75f, 0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{-0.25f, 0.75f, 0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{-0.25f, -0.75f, 0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{-0.75f, -0.75f, 0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, 0xffffffffu}
+	};
+	const std::vector<std::uint16_t> indices = {0, 1, 2, 0, 2, 3};
+
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.color[0].clearColor[0] = 0.8f;
+	pass.color[0].clearColor[1] = 0.0f;
+	pass.color[0].clearColor[2] = 0.0f;
+	pass.color[0].clearColor[3] = 1.0f;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "retail vegetation frame";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+
+	W3DLayerVegetationCall call;
+	call.vertices = vertices;
+	call.indices = indices;
+	call.setBinding = [](const RetailFX::Binding &binding, std::span<RetailFX::Register> floats, std::span<int>) {
+		if (binding.name == "WorldViewProjection" && floats.size() >= 4)
+		{
+			floats[0] = {1.0f, 0.0f, 0.0f, 0.0f};
+			floats[1] = {0.0f, 1.0f, 0.0f, 0.0f};
+			floats[2] = {0.0f, 0.0f, 1.0f, 0.0f};
+			floats[3] = {0.0f, 0.0f, 0.0f, 1.0f};
+		}
+		else if (binding.name == "SwayOffsets" && floats.size() >= 2)
+		{
+			floats[0] = {0.0f, 0.0f, 0.0f, 0.0f};
+			floats[1] = {0.75f, 0.0f, 0.0f, 0.0f};
+		}
+		else if (binding.name == "Shroud" && !floats.empty())
+			floats[0] = {0.5f, -0.5f, 0.5f, 0.5f};
+	};
+	call.getTexture = [&](std::string_view name) -> TextureId {
+		if (name == "BaseTexture") return treeAtlas;
+		if (name == "ShroudTexture") return shroudTex;
+		if (name == "CloudTexture") return cloudTex;
+		return {};
+	};
+	ASSERT_TRUE(drawer.Draw_Retail_Vegetation(call, &error)) << error;
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	ASSERT_EQ(pixels.size(), size * size * 4u);
+	const std::size_t unswayedLeft = (11 * size + 4) * 4;
+	const std::size_t cutoutTopRight = (4 * size + 10) * 4;
+	const std::size_t opaqueBottomRight = (11 * size + 10) * 4;
+	EXPECT_GT(pixels[unswayedLeft + 2], 180u);
+	EXPECT_LT(pixels[unswayedLeft + 1], 10u);
+	EXPECT_GT(pixels[cutoutTopRight + 2], 180u);
+	EXPECT_LT(pixels[cutoutTopRight + 1], 10u);
+	EXPECT_NEAR(pixels[opaqueBottomRight + 1], 102, 5);
+	EXPECT_LT(pixels[opaqueBottomRight + 2], 10u);
+	EXPECT_EQ(drawer.Counts().vegetationDraws, 1u);
+
+	device->Release_Texture(cloudTex);
+	device->Release_Texture(shroudTex);
+	device->Release_Texture(treeAtlas);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
 }

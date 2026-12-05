@@ -52,6 +52,23 @@ struct W3DLayerTerrainVertex
 	std::uint32_t fill = 0;
 };
 
+struct W3DLayerVegetationVertex
+{
+	float position[3] = {};
+	float normal[3] = {};
+	float uv[2] = {};
+	float sway[2] = {};
+	std::uint32_t color = 0;
+};
+
+struct W3DLayerVegetationCall
+{
+	std::span<const W3DLayerVegetationVertex> vertices;
+	std::span<const std::uint16_t> indices;
+	RetailFX::SetBinding setBinding;
+	std::function<Render::TextureId(std::string_view)> getTexture;
+};
+
 struct W3DLayerTerrainBlockDraw
 {
 	Render::BufferId baseVertices;
@@ -113,6 +130,10 @@ public:
 	bool Terrain_Effect_Ready(bool shadowPass = false) const;
 	bool Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &call, std::string *error = nullptr);
 
+	bool Configure_Vegetation_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
+	bool Vegetation_Effect_Ready() const { return Vegetation.ready; }
+	bool Draw_Retail_Vegetation(const W3DLayerVegetationCall &call, std::string *error = nullptr);
+
 	bool Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::string *error = nullptr);
 	bool Draw_Atlas_Sample(Render::TextureId atlas, const Render::SamplerDesc &samplerDesc, float minU, float minV,
 		float maxU, float maxV, std::string *error = nullptr);
@@ -153,6 +174,8 @@ private:
 	void Ensure_White_Texture();
 	bool Build_Terrain_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, bool shadowVariant,
 		TerrainVariant &out, std::string *error);
+	bool Build_Vegetation_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, TerrainVariant &out,
+		std::string *error);
 	const CachedShader *Fixed_Shader(Render::ShaderStage stage, const RetailShader::FixedDrawState &fixed,
 		std::string *error);
 	Render::VertexLayoutId Fvf_Layout(std::uint32_t fvf);
@@ -167,6 +190,7 @@ private:
 	Render::TextureId WhiteTexture;
 	TerrainVariant PlainTerrain;
 	TerrainVariant ShadowTerrain;
+	TerrainVariant Vegetation;
 	std::map<std::uint32_t, Render::VertexLayoutId> FvfLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, CachedShader> FixedShaders;
 	W3DLayerTerrainCounts FrameCounts;
