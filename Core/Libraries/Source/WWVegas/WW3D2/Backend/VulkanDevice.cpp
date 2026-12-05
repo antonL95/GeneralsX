@@ -328,6 +328,7 @@ public:
 		Capability.depth32FloatStencil8 = Depth_Format_Supported(VK_FORMAT_D32_SFLOAT_S8_UINT);
 		Capability.bcTextures = Vk.features.textureCompressionBC == VK_TRUE;
 		Capability.depthClipControl = Vk.features.depthClamp == VK_TRUE;
+		Capability.sampleCountMask = Target_Sample_Counts();
 		Capability.maxTextureSize = Limits.maxImageDimension2D;
 		Capability.maxAnisotropy =
 			Vk.features.samplerAnisotropy == VK_TRUE ? std::max<std::uint32_t>(1, std::uint32_t(Limits.maxSamplerAnisotropy)) : 1;
@@ -983,7 +984,7 @@ public:
 		if (Rendering || region.width == 0 || region.height == 0)
 			return {};
 		TextureEntry *entry = Target_Texture(texture);
-		if (entry == nullptr)
+		if (entry == nullptr || entry->desc.samples > 1)
 			return {};
 		const FormatInfo info = Format_Info(entry->desc.format);
 		if (info.depth || info.blockBytes == 0)
@@ -1137,6 +1138,31 @@ private:
 		VkFormatProperties properties{};
 		vkGetPhysicalDeviceFormatProperties(Vk.physical, format, &properties);
 		return (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) != 0;
+	}
+
+	VkSampleCountFlags Image_Sample_Counts(VkFormat format, VkImageUsageFlags usage) const
+	{
+		VkImageFormatProperties properties{};
+		if (vkGetPhysicalDeviceImageFormatProperties(Vk.physical, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0,
+				&properties) != VK_SUCCESS)
+			return VK_SAMPLE_COUNT_1_BIT;
+		return properties.sampleCounts;
+	}
+
+	std::uint32_t Target_Sample_Counts() const
+	{
+		constexpr VkImageUsageFlags Copies = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+		VkSampleCountFlags counts = Limits.framebufferColorSampleCounts & Limits.framebufferDepthSampleCounts &
+			Limits.framebufferStencilSampleCounts;
+		counts &= Image_Sample_Counts(VK_FORMAT_B8G8R8A8_UNORM, Copies | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+		const VkImageUsageFlags depthUsage = Copies | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+		counts &= Image_Sample_Counts(VK_FORMAT_D32_SFLOAT, depthUsage);
+		if (Capability.depth24Stencil8)
+			counts &= Image_Sample_Counts(VK_FORMAT_D24_UNORM_S8_UINT, depthUsage);
+		else if (Capability.depth32FloatStencil8)
+			counts &= Image_Sample_Counts(VK_FORMAT_D32_SFLOAT_S8_UINT, depthUsage);
+		return std::uint32_t(counts & (VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT |
+			VK_SAMPLE_COUNT_8_BIT)) | 1u;
 	}
 
 	bool Find_Memory_Type(std::uint32_t bits, VkMemoryPropertyFlags required, VkMemoryPropertyFlags preferred,
