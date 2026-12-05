@@ -151,6 +151,7 @@ public:
 	Real getCenterOfMassOffset() const { return getPhysicsBehaviorModuleData()->m_centerOfMassOffset; }
 
 	const Coord3D *getAcceleration() const { return &m_prevAccel; }		///< get last frame's acceleration
+	const Coord3D& getPendingAcceleration() const { return m_accel; }
 	const Coord3D *getVelocity() const { return &m_vel; }			///< get current velocity
 	Real getVelocityMagnitude() const;																		///< return velocity magnitude (speed)
 	Real getForwardSpeed2D() const;															///< compute speed along object's 2d direction vector

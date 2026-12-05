@@ -1,0 +1,5 @@
+246 create Player_1 GondorFaramir 0 3200,2560,0
+246 create PlyrCreeps GoblinCaveTroll 0 3212,2564,180
+250 enemy-contact-force-probe Player_1 GondorFaramir 0 PlyrCreeps:GoblinCaveTroll:0
+251 destroy Player_1 GondorFaramir 0
+251 destroy PlyrCreeps GoblinCaveTroll 0
