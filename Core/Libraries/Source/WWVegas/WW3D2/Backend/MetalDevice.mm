@@ -251,6 +251,10 @@ public:
 		Capability.depthClipControl = true;
 		Capability.maxTextureSize = 16384;
 		Capability.maxAnisotropy = 16;
+		Capability.sampleCountMask = 0;
+		for (std::uint32_t bit = 0; bit < 4; ++bit)
+			if ([Gpu supportsTextureSampleCount:1u << bit])
+				Capability.sampleCountMask |= 1u << bit;
 		Capability.uniformAlignment = 256;
 		if (Layer != nil)
 		{

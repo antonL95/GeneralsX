@@ -579,6 +579,7 @@ struct Capabilities
 	bool depthClipControl = false;
 	std::uint32_t maxTextureSize = 0;
 	std::uint32_t maxAnisotropy = 1;
+	std::uint32_t sampleCountMask = 1;
 	std::uint32_t uniformAlignment = 256;
 };
 

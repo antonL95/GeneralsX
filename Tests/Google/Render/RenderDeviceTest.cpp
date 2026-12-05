@@ -97,6 +97,8 @@ TEST(RenderDevice, MetalIsAvailable)
 	EXPECT_EQ(device->Caps().backendName, RENDER_TEST_BACKEND_NAME);
 	EXPECT_TRUE(device->Caps().depth32FloatStencil8);
 	EXPECT_EQ(device->Caps().uniformAlignment, 256u);
+	EXPECT_EQ(device->Caps().sampleCountMask & 1u, 1u);
+	EXPECT_EQ(device->Caps().sampleCountMask & 4u, 4u);
 }
 
 TEST(RenderDevice, ClearsAndReadsBack)
