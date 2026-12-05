@@ -60,6 +60,27 @@
 #include "assetmgr.h"
 #include <limits>
 
+namespace
+{
+thread_local Render2DObserver *BatchObserver = nullptr;
+}
+
+ScopedRender2DObserver::ScopedRender2DObserver(Render2DObserver *observer) : Previous(BatchObserver)
+{
+	BatchObserver = observer;
+}
+
+ScopedRender2DObserver::~ScopedRender2DObserver()
+{
+	BatchObserver = Previous;
+}
+
+void Render2DClass::Observe_Glyph_Page(TextureClass &texture, SurfaceClass &source)
+{
+	if (BatchObserver)
+		BatchObserver->Record_Glyph_Page(texture, source);
+}
+
 RectClass							Render2DClass::ScreenResolution( 0,0,0,0 );
 
 
@@ -707,6 +728,9 @@ void Render2DClass::Render()
 	else
 		DX8Wrapper::Set_Shader(Shader);
 	DX8Wrapper::Draw_Triangles(0,Indices.Count()/3,0,Vertices.Count());
+	if (BatchObserver)
+		BatchObserver->Record_Batch({&Vertices[0], &UVCoordinates[0], &Colors[0], &Indices[0],
+			Vertices.Count(), Indices.Count(), ZValue, width, height, Texture, Shader, IsGrayScale});
 
 	DX8Wrapper::Set_Transform(D3DTS_VIEW,view);
 	DX8Wrapper::Set_Transform(D3DTS_PROJECTION,proj);

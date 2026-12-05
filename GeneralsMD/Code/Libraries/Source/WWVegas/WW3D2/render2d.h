@@ -48,8 +48,45 @@
 
 class	Font3DInstanceClass;
 class TextureClass;
+class SurfaceClass;
 class	Vector3;
 class	Vector4;
+
+struct Render2DBatchView
+{
+	const Vector2 *positions;
+	const Vector2 *uv;
+	const unsigned long *colors;
+	const unsigned short *indices;
+	int vertexCount;
+	int indexCount;
+	float depth;
+	int width;
+	int height;
+	TextureClass *texture;
+	const ShaderClass &shader;
+	bool grayscale;
+};
+
+class Render2DObserver
+{
+public:
+	virtual ~Render2DObserver() = default;
+	virtual void Record_Batch(const Render2DBatchView &batch) = 0;
+	virtual void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source) = 0;
+};
+
+class ScopedRender2DObserver
+{
+public:
+	explicit ScopedRender2DObserver(Render2DObserver *observer);
+	~ScopedRender2DObserver();
+	ScopedRender2DObserver(const ScopedRender2DObserver &) = delete;
+	ScopedRender2DObserver &operator=(const ScopedRender2DObserver &) = delete;
+
+private:
+	Render2DObserver *Previous;
+};
 
 /*
 ** Macros
@@ -101,6 +138,7 @@ public:
 	virtual	void	Reset();
 	void	Render();
 	void	Flush_If_Needed(int required_indices);
+	static void Observe_Glyph_Page(TextureClass &texture, SurfaceClass &source);
 
 	void	Set_Coordinate_Range( const RectClass & range );
 
