@@ -1,0 +1,2 @@
+274 pkg20-fx-list Player_1 HaradCaranLambar 0 FX_CaranShatterhammer
+274 hero-ability-probe PlyrCreeps GondorBattleTower 0 breaker_before
