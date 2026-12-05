@@ -313,7 +313,8 @@ void RetailFX::LiveWater::Prepare_Pca(int polygonId, float plane, const W3DLayer
 	const NativePass::WaterLayerProgram &program, const std::function<TextureClass *(std::string_view)> &findTexture)
 {
 	const auto refuse = [&](const char *why) {
-		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d reason=%s\n", m_frame, polygonId, why);
+		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d plane=%g reason=%s\n",
+			m_frame, polygonId, plane, why);
 	};
 	const auto reflection = m_reflection.For_Plane(plane);
 	if (!reflection || reflection.value == scene.color.value || reflection.value == scene.resolved.value)
@@ -561,10 +562,9 @@ void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
 {
 	if (!m_layerWater || !m_layerWater->Wants_Reflection() || !TheTerrainRenderObject)
 		return;
-	const auto *map = TheTerrainRenderObject->getMap();
 	auto *shroud = TheTerrainRenderObject->getShroud();
 	auto *device = DX8Wrapper::Get_Effect_Device9();
-	if (!map || !shroud || !device || map->getStandingWater().empty())
+	if (!TheTerrainRenderObject->getMap() || !shroud || !device)
 		return;
 	loadRetailStandingWater(device);
 	auto &runtime = *m_retailStandingWater;
@@ -574,14 +574,16 @@ void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
 		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u reason=authored-program\n", scene.frame);
 		return;
 	}
-	for (const auto &polygon : map->getStandingWater())
+	for (const auto *polygon = PolygonTrigger::getFirstPolygonTrigger(); polygon; polygon = polygon->getNext())
 	{
-		const auto &settings = *polygon->getStandingWater();
-		const auto &material = runtime.load(settings);
-		if (!material || !material->pca || polygon->getNumPoints() == 0)
+		const auto *settings = polygon->getStandingWater();
+		if (!settings || polygon->getNumPoints() == 0)
+			continue;
+		const auto &material = runtime.load(*settings);
+		if (!material || !material->pca)
 			continue;
 		m_layerWater->Prepare_Pca(polygon->getID(), static_cast<float>(polygon->getPoint(0)->z),
-			scene, settings.additive, *program, [&](std::string_view name) {
+			scene, settings->additive, *program, [&](std::string_view name) {
 				return standingTexture(*material, *shroud, name, true);
 			});
 	}
