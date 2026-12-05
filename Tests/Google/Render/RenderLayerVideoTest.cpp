@@ -76,7 +76,7 @@ TEST(RenderLayerVideo, ConvertsPitchedFramesAndUpdatesTheSameTexture)
 }
 
 #if __has_include("LayerUiBatch.h")
-TEST(RenderLayerVideo, CompositesAlphaAndCropsTheAllocation)
+TEST(RenderLayerVideo, CompositesAlphaAndCropsAcrossFrameReplacement)
 {
 	std::string error;
 	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
@@ -84,8 +84,6 @@ TEST(RenderLayerVideo, CompositesAlphaAndCropsTheAllocation)
 	LayerVideoFrame video(*device);
 	constexpr std::array<std::uint8_t, 16> bgra{0, 0, 240, 85, 200, 0, 0, 255, 0, 200, 0, 255, 0, 0, 0, 0};
 	ASSERT_TRUE(video.Publish(VideoPixelFormat::Bgra, 2, 2, 4, 4, 8, bgra));
-	ASSERT_TRUE(video.Prepare_Before_Overlay(error)) << error;
-	const auto uv = video.Visible_UV();
 	constexpr std::uint32_t size = 4;
 	TextureDesc desc;
 	desc.width = desc.height = size;
@@ -97,32 +95,57 @@ TEST(RenderLayerVideo, CompositesAlphaAndCropsTheAllocation)
 		return LayerUiVertex{{2 * (x - ViewportPixelCenterShift) / size - 1, 1 - 2 * (y - ViewportPixelCenterShift) / size, 0},
 			{u, v}, 0xffffffffu};
 	};
-	LayerUiBatch batch;
-	batch.vertices = {vertex(1, 1, 0, 0), vertex(3, 1, uv[0], 0), vertex(1, 3, 0, uv[1]), vertex(3, 3, uv[0], uv[1])};
-	batch.indices = {0, 1, 2, 1, 3, 2};
-	batch.resolvePreparedTexture = [&video] { return video.Texture(); };
-	batch.sampler = video.Sampler();
 	LayerUiBatchPass renderer(*device, desc.format);
-	device->Begin_Frame();
-	PassDesc pass;
-	pass.colorCount = 1;
-	pass.color[0].texture = target;
-	pass.color[0].load = LoadAction::Clear;
-	pass.color[0].clearColor[2] = 90.0f / 255.0f;
-	pass.color[0].clearColor[3] = 1;
-	device->Begin_Pass(pass);
-	const bool drawn = renderer.Draw(batch, size, size, error);
-	device->End_Pass();
-	device->End_Frame();
-	ASSERT_TRUE(drawn) << error;
-	std::array<Pixel, 16> pixels{};
-	ReadVideoPixels(*device, target, {.width = size, .height = size}, pixels);
+	using Overlay = std::array<Pixel, size * size>;
+	const auto draw = [&](float right, Overlay &pixels) {
+		ASSERT_TRUE(video.Prepare_Before_Overlay(error)) << error;
+		const auto uv = video.Visible_UV();
+		LayerUiBatch batch;
+		batch.vertices = {vertex(1, 1, 0, 0), vertex(right, 1, uv[0], 0),
+			vertex(1, 3, 0, uv[1]), vertex(right, 3, uv[0], uv[1])};
+		batch.indices = {0, 1, 2, 1, 3, 2};
+		batch.resolvePreparedTexture = [&video] { return video.Texture(); };
+		batch.sampler = video.Sampler();
+		device->Begin_Frame();
+		PassDesc pass;
+		pass.colorCount = 1;
+		pass.color[0].texture = target;
+		pass.color[0].load = LoadAction::Clear;
+		pass.color[0].clearColor[2] = 90.0f / 255.0f;
+		pass.color[0].clearColor[3] = 1;
+		device->Begin_Pass(pass);
+		const bool drawn = renderer.Draw(batch, size, size, error);
+		device->End_Pass();
+		device->End_Frame();
+		ASSERT_TRUE(drawn) << error;
+		ASSERT_NO_FATAL_FAILURE(ReadVideoPixels(*device, target, {.width = size, .height = size}, pixels));
+	};
+	Overlay pixels{};
+	ASSERT_NO_FATAL_FAILURE(draw(3, pixels));
 	EXPECT_EQ(pixels[5][0], 60);
 	EXPECT_EQ(pixels[5][2], 80);
 	EXPECT_EQ(pixels[6][0], 200);
 	EXPECT_EQ(pixels[9][1], 200);
 	EXPECT_EQ(pixels[10][0], 90);
 	EXPECT_EQ(pixels[0][0], 90);
+
+	const auto allocated = video.Texture();
+	ASSERT_TRUE(allocated);
+	const auto background = pixels[0];
+	constexpr std::array<std::uint8_t, 12> replacement{0, 0, 120, 85, 0xca, 0xfe, 0xba, 0xbe, 0, 180, 0, 255};
+	ASSERT_TRUE(video.Publish(VideoPixelFormat::Bgra, 1, 2, 4, 4, 8, replacement));
+	EXPECT_FALSE(video.Texture());
+	ASSERT_NO_FATAL_FAILURE(draw(2, pixels));
+	EXPECT_EQ(video.Texture().value, allocated.value);
+	EXPECT_EQ(pixels[5][0], 60);
+	EXPECT_EQ(pixels[5][1], 0);
+	EXPECT_EQ(pixels[5][2], 40);
+	EXPECT_EQ(pixels[9], (Pixel{0, 180, 0, 255}));
+	for (std::size_t i = 0; i < pixels.size(); ++i)
+	{
+		if (i != 5 && i != 9)
+			EXPECT_EQ(pixels[i], background) << i;
+	}
 	device->Release_Texture(target);
 }
 #endif
