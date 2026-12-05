@@ -10,6 +10,8 @@ namespace
 
 using namespace RetailShader;
 
+const Options glslang{.spirvWriter = SpirvWriter::Glslang};
+
 bool contains(const std::string &text, const std::string &part)
 {
 	return text.find(part) != std::string::npos;
@@ -36,7 +38,7 @@ FixedPixelKey modulateStage()
 std::string pixelText(const FixedPixelKey &key)
 {
 	std::string error;
-	const auto translation = fixedPixelShader(key, error);
+	const auto translation = fixedPixelShader(key, error, glslang);
 	EXPECT_TRUE(translation.has_value()) << error;
 	return translation ? translation->text : std::string();
 }
@@ -44,7 +46,7 @@ std::string pixelText(const FixedPixelKey &key)
 std::string vertexText(const FixedVertexKey &key)
 {
 	std::string error;
-	const auto translation = fixedVertexShader(key, error);
+	const auto translation = fixedVertexShader(key, error, glslang);
 	EXPECT_TRUE(translation.has_value()) << error;
 	return translation ? translation->text : std::string();
 }
@@ -61,7 +63,7 @@ TEST(RetailShaderFixedFunction, RegisterMapFitsTheVertexBlock)
 TEST(RetailShaderFixedFunction, VertexHalfUsesTheSharedBlockAndLegacyVaryings)
 {
 	std::string error;
-	const auto translation = fixedVertexShader(unlitTextured(), error);
+	const auto translation = fixedVertexShader(unlitTextured(), error, glslang);
 	ASSERT_TRUE(translation) << error;
 	EXPECT_EQ(translation->entry, "main");
 	EXPECT_FALSE(translation->interface.pixel);
@@ -80,7 +82,7 @@ TEST(RetailShaderFixedFunction, PixelHalfSamplesOnlyStagesThatReadTheTexture)
 	key.stages[1].colorOperation = StageOperation::Modulate;
 	key.stages[1].colorArguments = {StageArgument::Current, StageArgument::Current, StageArgument::Factor};
 	std::string error;
-	const auto translation = fixedPixelShader(key, error);
+	const auto translation = fixedPixelShader(key, error, glslang);
 	ASSERT_TRUE(translation) << error;
 	ASSERT_EQ(translation->interface.textures.size(), 1u);
 	EXPECT_EQ(translation->interface.textures[0].slot, 0u);
@@ -147,7 +149,7 @@ TEST(RetailShaderFixedFunction, AlphaOperationsReadAlphaOnly)
 	EXPECT_TRUE(contains(pixelText(key), "vec4(tex.w).w * vec4(U.c[0].w).w"));
 	key.stages[0].alphaOperation = StageOperation::ModulateAlphaAddColor;
 	std::string error;
-	EXPECT_FALSE(fixedPixelShader(key, error));
+	EXPECT_FALSE(fixedPixelShader(key, error, glslang));
 	EXPECT_TRUE(contains(error, "on alpha"));
 }
 
@@ -164,7 +166,7 @@ TEST(RetailShaderFixedFunction, BumpEnvMapOffsetsTheNextStage)
 	key.stages[0].colorOperation = StageOperation::BumpEnvMapLuminance;
 	key.stages[1] = modulateStage().stages[0];
 	std::string error;
-	const auto translation = fixedPixelShader(key, error);
+	const auto translation = fixedPixelShader(key, error, glslang);
 	ASSERT_TRUE(translation) << error;
 	EXPECT_TRUE(translation->interface.usesBumpMatrices);
 	EXPECT_EQ(translation->interface.textures.size(), 2u);
@@ -172,7 +174,7 @@ TEST(RetailShaderFixedFunction, BumpEnvMapOffsetsTheNextStage)
 	EXPECT_TRUE(contains(translation->text, "U.bumpMatrix[0].x * bumpOffset.x + U.bumpMatrix[0].z * bumpOffset.y"));
 	EXPECT_TRUE(contains(translation->text, "bumpOffset.z * U.bumpLuminance[0].x + U.bumpLuminance[0].y"));
 	key.stages[1].colorOperation = StageOperation::Disable;
-	EXPECT_FALSE(fixedPixelShader(key, error));
+	EXPECT_FALSE(fixedPixelShader(key, error, glslang));
 }
 
 TEST(RetailShaderFixedFunction, PixelHalfEndsWithSpecularFogAndAlphaTest)
@@ -196,7 +198,7 @@ TEST(RetailShaderFixedFunction, ProjectedAndCubeStages)
 	key.stages[0].projected = true;
 	key.stages[0].texture = TextureKind::Cube;
 	std::string error;
-	const auto translation = fixedPixelShader(key, error);
+	const auto translation = fixedPixelShader(key, error, glslang);
 	ASSERT_TRUE(translation) << error;
 	EXPECT_TRUE(contains(translation->text, "coordinate.xyz /= coordinate.w;"));
 	EXPECT_TRUE(contains(translation->text, "uniform samplerCube smp0"));

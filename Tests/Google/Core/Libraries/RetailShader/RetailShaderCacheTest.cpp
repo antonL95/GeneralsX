@@ -44,11 +44,11 @@ TEST(RetailShaderCacheTest, KeyDependsOnBytecodeAndOptions)
 	Options clip;
 	clip.clipPlanes = true;
 	EXPECT_NE(key, cacheKey(program, clip));
-	Options own;
-	own.spirvWriter = SpirvWriter::Own;
-	EXPECT_NE(key, cacheKey(program, own));
-	clip.spirvWriter = SpirvWriter::Own;
-	EXPECT_NE(cacheKey(program, clip), cacheKey(program, own));
+	Options glslangWriter;
+	glslangWriter.spirvWriter = SpirvWriter::Glslang;
+	EXPECT_NE(key, cacheKey(program, glslangWriter));
+	clip.spirvWriter = SpirvWriter::Glslang;
+	EXPECT_NE(cacheKey(program, clip), cacheKey(program, glslangWriter));
 	EXPECT_NE(cacheKey(program, clip), key);
 }
 

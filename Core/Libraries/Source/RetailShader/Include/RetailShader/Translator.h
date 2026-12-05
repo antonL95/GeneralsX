@@ -113,7 +113,7 @@ struct Options
 	std::array<TextureKind, textureSlotCount> textureKinds{};
 	uint32_t projectedTextures = 0;
 	bool clipPlanes = false;
-	SpirvWriter spirvWriter = SpirvWriter::Glslang;
+	SpirvWriter spirvWriter = SpirvWriter::Own;
 };
 
 struct VertexInput

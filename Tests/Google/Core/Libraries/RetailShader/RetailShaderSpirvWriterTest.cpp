@@ -13,6 +13,8 @@ namespace
 
 using namespace RetailShader;
 
+const Options glslang{.spirvWriter = SpirvWriter::Glslang};
+
 const std::vector<uint32_t> positionOnly = {
 	0xfffe0101,
 	0x00000001, 0xc00f0000, 0x90e40000,
@@ -33,13 +35,17 @@ const std::vector<uint32_t> postCopy = {
 	0x0000ffff,
 };
 
-TEST(RetailShaderSpirvWriter, GlslangStaysTheDefault)
+TEST(RetailShaderSpirvWriter, OwnWriterIsTheDefault)
 {
+	EXPECT_EQ(Options{}.spirvWriter, SpirvWriter::Own);
 	std::string error;
 	const auto translation = translate(positionOnly, Options{}, error);
 	ASSERT_TRUE(translation) << error;
-	EXPECT_TRUE(translation->spirv.empty());
+	EXPECT_FALSE(translation->spirv.empty());
 	EXPECT_FALSE(translation->text.empty());
+	const auto glslangRoute = translate(positionOnly, glslang, error);
+	ASSERT_TRUE(glslangRoute) << error;
+	EXPECT_TRUE(glslangRoute->spirv.empty());
 }
 
 const std::vector<uint32_t> pixelColour = {
@@ -99,7 +105,7 @@ TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFalli
 	std::string error;
 	EXPECT_FALSE(translate(pixelColourModelOneFour, own, error));
 	EXPECT_NE(error.find("own SPIR-V writer does not cover ps_1_4"), std::string::npos) << error;
-	EXPECT_TRUE(translate(pixelColourModelOneFour, Options{}, error)) << error;
+	EXPECT_TRUE(translate(pixelColourModelOneFour, glslang, error)) << error;
 }
 
 TEST(RetailShaderSpirvWriter, HandWrittenShadersTakeTheGeneratedWordsOfTheirGlsl)
@@ -114,11 +120,11 @@ TEST(RetailShaderSpirvWriter, HandWrittenShadersTakeTheGeneratedWordsOfTheirGlsl
 	EXPECT_EQ(written->spirv, *generated);
 	ASSERT_FALSE(written->spirv.empty());
 	EXPECT_EQ(written->spirv.front(), 0x07230203u);
-	EXPECT_TRUE(translate(postCopy, Options{}, error)->spirv.empty());
+	EXPECT_TRUE(translate(postCopy, glslang, error)->spirv.empty());
 	const auto quad = postQuadVertex(own);
 	EXPECT_EQ(quad.spirv, handWrittenSpirv(quad.text).value_or(std::vector<uint32_t>{}));
 	EXPECT_FALSE(quad.spirv.empty());
-	EXPECT_TRUE(postQuadVertex().spirv.empty());
+	EXPECT_TRUE(postQuadVertex(glslang).spirv.empty());
 }
 
 TEST(RetailShaderSpirvWriter, EveryHandWrittenShaderHasGeneratedWords)
@@ -155,7 +161,7 @@ TEST(RetailShaderSpirvWriter, OwnWriterWritesTheFixedFunctionFormsTheCapturesRea
 	ASSERT_TRUE(pixelShader) << error;
 	ASSERT_FALSE(pixelShader->spirv.empty());
 	EXPECT_EQ(pixelShader->spirv.front(), 0x07230203u);
-	EXPECT_TRUE(fixedPixelShader(pixel, error)->spirv.empty());
+	EXPECT_TRUE(fixedPixelShader(pixel, error, glslang)->spirv.empty());
 	FixedVertexKey vertex;
 	vertex.normal = true;
 	vertex.diffuse = true;
@@ -178,13 +184,13 @@ TEST(RetailShaderSpirvWriter, OwnWriterRefusesFixedFunctionFormsNoCaptureReaches
 	pixel.stages[0].colorOperation = StageOperation::DotProduct3;
 	EXPECT_FALSE(fixedPixelShader(pixel, error, own));
 	EXPECT_NE(error.find("own SPIR-V writer does not cover fixed function colour operation"), std::string::npos) << error;
-	EXPECT_TRUE(fixedPixelShader(pixel, error)) << error;
+	EXPECT_TRUE(fixedPixelShader(pixel, error, glslang)) << error;
 	FixedVertexKey vertex;
 	vertex.normal = true;
 	vertex.lighting = true;
 	vertex.lights[0] = LightKind::Spot;
 	EXPECT_FALSE(fixedVertexShader(vertex, error, own));
 	EXPECT_NE(error.find("point and spot lights"), std::string::npos) << error;
-	EXPECT_TRUE(fixedVertexShader(vertex, error)) << error;
+	EXPECT_TRUE(fixedVertexShader(vertex, error, glslang)) << error;
 }
 }

@@ -12,11 +12,13 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace RetailShader
 {
 
 using FinishFunction = std::function<bool(Translation &, bool pixel, std::string &)>;
+using ReportFunction = std::function<void(const std::string &)>;
 
 struct FixedProgram
 {
@@ -33,6 +35,7 @@ struct LibraryStats
 	size_t built = 0;
 	size_t failures = 0;
 	size_t dropped = 0;
+	size_t fallbacks = 0;
 	std::string loadError;
 };
 
@@ -47,18 +50,28 @@ public:
 	static void fixedConstants(const FixedDrawState &state, bool pixelShaderBound, Constants &vertex, Constants &pixel);
 	bool save(std::string &error);
 	const LibraryStats &stats() const { return m_stats; }
+	void setWriter(SpirvWriter writer) { m_writer = writer; }
+	SpirvWriter writer() const { return m_writer; }
+	void setReport(ReportFunction report) { m_report = std::move(report); }
 
 private:
+	using BuildFunction = std::function<std::optional<Translation>(SpirvWriter, std::string &)>;
+
 	const CacheEntry *lookup(const CacheKey &key, std::string &error);
 	const CacheEntry *store(const CacheKey &key, std::optional<Translation> translation, std::string &error);
-	const CacheEntry *fixedStage(uint64_t hash, bool pixel, const std::function<std::optional<Translation>(std::string &)> &build,
-		std::string &error);
+	const CacheEntry *entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
+		const BuildFunction &build, std::string &error);
+	const CacheEntry *fixedStage(uint64_t hash, bool pixel,
+		const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error);
 
 	std::filesystem::path m_cacheFile;
 	TranslateFunction m_translate;
 	FinishFunction m_finish;
 	TranslationCache m_cache;
 	std::map<CacheKey, std::string> m_failed;
+	std::map<CacheKey, CacheKey> m_fallbacks;
+	SpirvWriter m_writer = SpirvWriter::Own;
+	ReportFunction m_report;
 	LibraryStats m_stats;
 	std::uintmax_t m_sizeLimit;
 	bool m_dirty = false;
@@ -70,6 +83,8 @@ struct OpenedLibrary
 	size_t staleRemoved = 0;
 	bool folderReady = false;
 };
+
+std::optional<SpirvWriter> spirvWriterNamed(std::string_view name);
 
 OpenedLibrary openShaderLibrary(const std::filesystem::path &folder, TranslateFunction translate, FinishFunction finish,
 	std::uintmax_t sizeLimit = cacheFileLimit);

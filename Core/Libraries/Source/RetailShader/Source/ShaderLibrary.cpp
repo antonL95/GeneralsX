@@ -1,5 +1,8 @@
 #include "RetailShader/ShaderLibrary.h"
 
+#include "RetailShader/Bytecode.h"
+
+#include <cstdio>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -11,13 +14,21 @@ namespace
 
 constexpr uint64_t fixedVertexMarker = 1;
 constexpr uint64_t fixedPixelMarker = 2;
+constexpr uint64_t fixedOwnWriterMarker = 4;
 
-CacheKey fixedCacheKey(uint64_t hash, bool pixel)
+CacheKey fixedCacheKey(uint64_t hash, bool pixel, SpirvWriter writer)
 {
 	CacheKey key;
 	key.bytecode = hash;
-	key.check = pixel ? fixedPixelMarker : fixedVertexMarker;
+	key.check = (pixel ? fixedPixelMarker : fixedVertexMarker) | (writer == SpirvWriter::Own ? fixedOwnWriterMarker : 0);
 	return key;
+}
+
+std::string hex(uint64_t value)
+{
+	char text[17];
+	std::snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(value));
+	return text;
 }
 
 }
@@ -68,29 +79,63 @@ const CacheEntry *ShaderLibrary::store(const CacheKey &key, std::optional<Transl
 	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}});
 }
 
-const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error)
+const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
+	const BuildFunction &build, std::string &error)
 {
 	error.clear();
-	const CacheKey key = cacheKey(tokens, options);
+	const CacheKey key = keyFor(m_writer);
+	if (const auto fallback = m_fallbacks.find(key); fallback != m_fallbacks.end())
+		return lookup(fallback->second, error);
 	if (const auto *entry = lookup(key, error))
 		return entry;
 	if (!error.empty())
 		return nullptr;
-	return store(key, m_translate(tokens, options, error), error);
+	auto translation = build(m_writer, error);
+	if (translation || m_writer != SpirvWriter::Own)
+		return store(key, std::move(translation), error);
+	const std::string refusal = error;
+	error.clear();
+	const CacheKey fallbackKey = keyFor(SpirvWriter::Glslang);
+	const CacheEntry *entry = lookup(fallbackKey, error);
+	if (!entry && error.empty())
+		entry = store(fallbackKey, build(SpirvWriter::Glslang, error), error);
+	if (!entry)
+	{
+		m_failed.emplace(key, error);
+		return nullptr;
+	}
+	m_fallbacks.emplace(key, fallbackKey);
+	m_stats.fallbacks = m_fallbacks.size();
+	if (m_report)
+		m_report("own SPIR-V writer refused " + label + ": " + refusal + ", glslang used");
+	return entry;
+}
+
+const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error)
+{
+	const auto withWriter = [&](SpirvWriter writer) {
+		Options chosen = options;
+		chosen.spirvWriter = writer;
+		return chosen;
+	};
+	return entryFor([&](SpirvWriter writer) { return cacheKey(tokens, withWriter(writer)); }, "shader " + hex(bytecodeHash(tokens)),
+		[&](SpirvWriter writer, std::string &failure) { return m_translate(tokens, withWriter(writer), failure); }, error);
 }
 
 const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel,
-	const std::function<std::optional<Translation>(std::string &)> &build, std::string &error)
+	const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error)
 {
-	const CacheKey key = fixedCacheKey(hash, pixel);
-	if (const auto *entry = lookup(key, error))
-		return entry;
-	if (!error.empty())
-		return nullptr;
-	auto translation = build(error);
-	if (translation && !m_finish(*translation, pixel, error))
-		translation.reset();
-	return store(key, std::move(translation), error);
+	return entryFor([&](SpirvWriter writer) { return fixedCacheKey(hash, pixel, writer); },
+		std::string(pixel ? "fixed pixel key " : "fixed vertex key ") + hex(hash),
+		[&](SpirvWriter writer, std::string &failure) {
+			Options options;
+			options.spirvWriter = writer;
+			auto translation = build(options, failure);
+			if (translation && !m_finish(*translation, pixel, failure))
+				translation.reset();
+			return translation;
+		},
+		error);
 }
 
 std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error)
@@ -102,7 +147,7 @@ std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state,
 	FixedProgram program;
 	program.vertexKey = fixedKeyHash(*vertexKey);
 	program.vertex = fixedStage(program.vertexKey, false,
-		[&](std::string &failure) { return fixedVertexShader(*vertexKey, failure); }, error);
+		[&](const Options &options, std::string &failure) { return fixedVertexShader(*vertexKey, failure, options); }, error);
 	if (!program.vertex)
 		return std::nullopt;
 	if (pixelShaderBound)
@@ -112,7 +157,7 @@ std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state,
 		return std::nullopt;
 	program.pixelKey = fixedKeyHash(*pixelKey);
 	program.pixel = fixedStage(program.pixelKey, true,
-		[&](std::string &failure) { return fixedPixelShader(*pixelKey, failure); }, error);
+		[&](const Options &options, std::string &failure) { return fixedPixelShader(*pixelKey, failure, options); }, error);
 	if (!program.pixel)
 		return std::nullopt;
 	return program;
@@ -150,6 +195,15 @@ bool ShaderLibrary::save(std::string &error)
 	}
 	error = "shader cache passed " + std::to_string(m_sizeLimit >> 20) + " MB, the file is dropped and the next run rebuilds it";
 	return false;
+}
+
+std::optional<SpirvWriter> spirvWriterNamed(std::string_view name)
+{
+	if (name == "own")
+		return SpirvWriter::Own;
+	if (name == "glslang")
+		return SpirvWriter::Glslang;
+	return std::nullopt;
 }
 
 OpenedLibrary openShaderLibrary(const std::filesystem::path &folder, TranslateFunction translate, FinishFunction finish,

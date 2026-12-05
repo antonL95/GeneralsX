@@ -96,7 +96,7 @@ bool contains(const std::string &text, const std::string &part)
 
 Translation translated(const std::vector<uint32_t> &tokens)
 {
-	const Options options;
+	const Options options{.spirvWriter = SpirvWriter::Glslang};
 	std::string error;
 	const auto result = translate(tokens, options, error);
 	EXPECT_TRUE(result.has_value()) << error;
