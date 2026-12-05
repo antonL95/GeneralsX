@@ -599,6 +599,8 @@ struct FrameStats
 	double gpuMilliseconds = 0.0;
 	std::uint64_t gpuAllocatedBytes = 0;
 	std::uint64_t ownedBytes = 0;
+	std::uint64_t transientHeldBytes = 0;
+	std::uint64_t transientPeakBytes = 0;
 };
 
 struct PresentDesc

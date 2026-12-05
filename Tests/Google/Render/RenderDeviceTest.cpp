@@ -440,6 +440,38 @@ TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
 	}
 }
 
+TEST(RenderDevice, TransientHeldCountsEveryChunkOfBothSlotsAndPeakKeepsTheLargestFrame)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr std::uint64_t MiB = 1ull << 20;
+	const auto frame = [&](std::initializer_list<std::uint32_t> sizes) {
+		device->Begin_Frame();
+		for (std::uint32_t bytes : sizes)
+			EXPECT_TRUE(device->Allocate_Transient(BufferUsage::Vertex, bytes));
+		device->End_Frame();
+		return device->Last_Frame_Stats();
+	};
+	FrameStats stats = frame({100u, 5u << 20, 5u << 20, 20u << 20});
+	EXPECT_EQ(stats.transientHeldBytes, 36 * MiB);
+	const std::uint64_t heavy = stats.transientBytes;
+	EXPECT_GE(heavy, 30 * MiB);
+	EXPECT_EQ(stats.transientPeakBytes, heavy);
+	stats = frame({1u << 20});
+	EXPECT_EQ(stats.transientHeldBytes, 44 * MiB);
+	EXPECT_EQ(stats.transientPeakBytes, heavy);
+	for (int light = 0; light < 4; ++light)
+	{
+		stats = frame({1u << 20});
+		EXPECT_EQ(stats.transientHeldBytes, 44 * MiB);
+		EXPECT_EQ(stats.transientPeakBytes, heavy);
+	}
+	stats = frame({30u << 20, 30u << 20});
+	EXPECT_EQ(stats.transientHeldBytes, 104 * MiB);
+	EXPECT_GE(stats.transientPeakBytes, 60 * MiB);
+	EXPECT_EQ(stats.transientPeakBytes, stats.transientBytes);
+}
+
 std::vector<std::uint8_t> Read_Bytes(Device &device, BufferId buffer, std::uint32_t offset, std::uint32_t bytes)
 {
 	const ReadbackId readback = device.Read_Buffer(buffer, offset, bytes);
