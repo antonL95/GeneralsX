@@ -1102,6 +1102,71 @@ TEST(RenderPostChain, ColorLookup3DVolumeMatchesCpuReference)
 	device->Release_Texture(scene);
 }
 
+TEST(RenderPostChain, LazyLookupLoaderConfiguresAndDrawsOnFirstLookupFrame)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	W3DLayerPost post(*device);
+	std::string error;
+	if (!Backend_Has_Shaders(post, error))
+		GTEST_SKIP() << error;
+
+	int loads = 0;
+	post.Set_Lookup_Effect_Loader([&]() -> std::optional<RetailFX::Effect> {
+		++loads;
+		return Make_Lookup_Effect();
+	});
+
+	constexpr std::uint32_t width = 16;
+	constexpr std::uint32_t height = 16;
+	const auto scenePixels = Pattern_BGRA(width, height);
+	const TextureId scene = Upload_BGRA(*device, width, height, scenePixels, "lazy lookup scene");
+	const auto voxels = Build_Lookup_Volume_BGRX();
+	const TextureId volume = Upload_Lookup_Volume(*device, voxels, "lazy lookup volume");
+	post.Resize(static_cast<int>(width), static_cast<int>(height), 0);
+
+	W3DLayerPostSettings off;
+	off.enabled = true;
+	off.lookupBlend = 0.0f;
+	off.lookupVolume = volume;
+	device->Begin_Frame();
+	const TextureId untouched = post.Apply(scene, off);
+	device->End_Frame();
+	EXPECT_EQ(untouched.value, scene.value);
+	EXPECT_EQ(loads, 0);
+	EXPECT_FALSE(post.Has_Lookup_Effect());
+
+	for (const float blend : {1.0f, 0.5f})
+	{
+		W3DLayerPostSettings settings;
+		settings.enabled = true;
+		settings.lookupBlend = blend;
+		settings.lookupVolume = volume;
+
+		device->Begin_Frame();
+		const TextureId output = post.Apply(scene, settings);
+		ASSERT_TRUE(output);
+		EXPECT_NE(output.value, scene.value);
+		EXPECT_EQ(loads, 1);
+		EXPECT_TRUE(post.Has_Lookup_Effect());
+		TextureRegion region;
+		region.width = width;
+		region.height = height;
+		const ReadbackId readback = device->Read_Texture(output, region);
+		ASSERT_TRUE(readback);
+		device->End_Frame();
+
+		ASSERT_TRUE(Wait_Readback(*device, readback));
+		std::vector<std::uint8_t> actual(width * height * 4);
+		ASSERT_TRUE(device->Take_Readback(readback, actual.data(), width * 4));
+		const auto expected = Cpu_Color_Lookup(scenePixels, voxels, width, height, blend);
+		Expect_Images_Near(actual, expected, 2, "lazy lookup");
+	}
+
+	device->Release_Texture(volume);
+	device->Release_Texture(scene);
+}
+
 TEST(RenderPostChain, ColorLookupChainsWithBloomHdrAndFxaa)
 {
 	auto device = Make_Device();

@@ -253,6 +253,12 @@ void W3DLayerPost::Release_Lookup()
 	LookupFixedState = {};
 }
 
+void W3DLayerPost::Set_Lookup_Effect_Loader(LookupEffectLoader loader)
+{
+	LookupLoader = std::move(loader);
+	LookupLoadAttempted = false;
+}
+
 bool W3DLayerPost::Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error)
 {
 	std::string localError;

@@ -1,15 +1,13 @@
 #pragma once
 
 #include "WW3D2/RenderDevice.h"
+#include "WW3D2/retailfx.h"
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
-
-namespace RetailFX
-{
-struct Effect;
-}
 
 struct W3DLayerGlowConfig
 {
@@ -59,8 +57,11 @@ public:
 	W3DLayerPost(const W3DLayerPost &) = delete;
 	W3DLayerPost &operator=(const W3DLayerPost &) = delete;
 
+	using LookupEffectLoader = std::function<std::optional<RetailFX::Effect>()>;
+
 	void Resize(int width, int height, int glowSize);
 	bool Build_Pipelines(std::string *error = nullptr);
+	void Set_Lookup_Effect_Loader(LookupEffectLoader loader);
 	bool Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
 	bool Has_Lookup_Effect() const { return static_cast<bool>(LookupPipeline); }
 	bool Ensure_Glow_Targets();
@@ -149,6 +150,8 @@ private:
 	std::uint32_t LookupSceneSlot = 0;
 	std::uint32_t LookupVolumeSlot = 1;
 	Render::FixedStageUniforms LookupFixedState = {};
+	LookupEffectLoader LookupLoader;
+	bool LookupLoadAttempted = false;
 	bool PipelinesReady = false;
 	int Width = 0;
 	int Height = 0;
