@@ -214,4 +214,26 @@ TEST(RenderStateSnapshot, BeginFrameDropsTheTable)
 	EXPECT_EQ(snapshots.Frame_Stats().dirty, 1u);
 	EXPECT_EQ(snapshots.Block(id), live);
 }
+
+TEST(RenderStateSnapshot, MaxAnisotropySurvivesCacheDiscard)
+{
+	StateSnapshots snapshots;
+	StateBlock live;
+	snapshots.Reset(live);
+	constexpr std::size_t maxAnisotropyState = 21;
+	for (std::size_t stage = 0; stage < SnapshotStages; ++stage)
+		Set_Slot(snapshots, live, Stage_State_Slot(stage, maxAnisotropyState), 2u);
+	Set_Slot(snapshots, live, Stage_State_Slot(0, 16), 3u);
+
+	snapshots.Discard_Live(live, false);
+	for (std::size_t stage = 0; stage < SnapshotStages; ++stage)
+		EXPECT_EQ(live.Value(Stage_State_Slot(stage, maxAnisotropyState)), 2u);
+	EXPECT_FALSE(live.Value(Stage_State_Slot(0, 16)));
+	EXPECT_EQ(snapshots.Hash(), Block_Hash(live));
+
+	snapshots.Discard_Live(live, true);
+	for (std::size_t stage = 0; stage < SnapshotStages; ++stage)
+		EXPECT_FALSE(live.Value(Stage_State_Slot(stage, maxAnisotropyState)));
+	EXPECT_EQ(snapshots.Hash(), Block_Hash(live));
+}
 }

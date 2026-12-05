@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "RenderStateSnapshot.h"
 #include "RetailPass.h"
 #include "RetailShader/Spirv.h"
 
@@ -407,8 +408,15 @@ TEST(RenderDevice, WorldMeshPipelineAndSamplerMatchLegacyIssuedState)
 	samplerState.minFilter = RetailShader::Filter::Anisotropic;
 	samplerState.magFilter = RetailShader::Filter::Linear;
 	samplerState.mipFilter = RetailShader::MipFilter::Linear;
+	StateSnapshots snapshots;
+	StateBlock live;
+	snapshots.Reset(live);
+	constexpr std::size_t maxAnisotropySlot = Stage_State_Slot(0, 21);
+	snapshots.Changed(maxAnisotropySlot, live.Value(maxAnisotropySlot), 2u);
+	live.Set(maxAnisotropySlot, 2u);
+	snapshots.Discard_Live(live, false);
 	const auto sampler = device->Create_Sampler(
-		RetailPass::samplerFor(samplerState, RetailPass::worldSamplerDefaults(2)));
+		RetailPass::samplerFor(samplerState, RetailPass::worldSamplerDefaults(live.Value(maxAnisotropySlot).value_or(1))));
 	ASSERT_TRUE(sampler);
 
 	std::string error;
