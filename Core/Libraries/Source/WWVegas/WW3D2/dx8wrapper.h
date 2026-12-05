@@ -273,6 +273,7 @@ class DX8MeshDrawObserver
 public:
 	DX8MeshDrawObserver();
 	virtual bool Mesh_Draw(const DX8MeshDraw &draw) = 0;
+	virtual void Live_Fixed_Mesh_Result(bool sorted, bool submitted) = 0;
 	virtual bool Scene_Active() const = 0;
 	virtual bool Native_World_Active() const = 0;
 	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
@@ -377,6 +378,7 @@ class DX8Wrapper
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		const DX8SortSnapshot *insertSnapshot);
+	static bool Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex);
 
 	static void Draw(
 		unsigned primitive_type,
@@ -700,6 +702,7 @@ public:
 	static void State_Snapshot_Frame(unsigned frame);
 	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
 	static bool Mesh_Draw_Tracked() { return MeshDrawObserver && MeshDrawObserver->Scene_Active(); }
+	static bool Live_Fixed_Enabled();
 	static bool Native_World_Active()
 	{
 		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Native_World_Active();

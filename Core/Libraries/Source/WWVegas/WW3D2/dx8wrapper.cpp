@@ -52,6 +52,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <pthread.h>
 #include <string>
@@ -803,6 +804,25 @@ bool DX8Wrapper::Observe_Sorted_Effect(const RenderStateStruct &state, const Sor
 	if (replace)
 		MeshDrawObserver->Sorted_Default_Mesh_Result(submitted);
 	return submitted;
+}
+
+bool DX8Wrapper::Live_Fixed_Enabled()
+{
+	static const bool enabled = [] {
+		const char *value = std::getenv("GENERALSX_TEST_LAYER_LIVE_FIXED");
+		return value && value[0] == '1' && value[1] == '\0';
+	}();
+	return enabled;
+}
+
+bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
+{
+	draw.requireSubmission = Live_Fixed_Enabled() && !programmableVertex && !draw.programmablePixel &&
+		Native_World_Active();
+	const bool submitted = MeshDrawObserver->Mesh_Draw(draw);
+	if (draw.requireSubmission)
+		MeshDrawObserver->Live_Fixed_Mesh_Result(draw.insertSnapshot != nullptr, submitted);
+	return draw.requireSubmission && submitted;
 }
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
@@ -2912,6 +2932,7 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	DX8_RECORD_INDEX_BUFFER_CHANGE();
 
 	DX8_RECORD_DRAW_CALLS();
+	bool replaced = false;
 	if (insertSnapshot && MeshDrawObserver)
 	{
 		RenderStateStruct bindings;
@@ -2922,18 +2943,17 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 		bindings.vba_offset = dyn_vb_access.VertexBufferOffset;
 		bindings.iba_offset = dyn_ib_access.IndexBufferOffset;
 		bindings.index_base_offset = 0;
-		MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
-			D3DPT_TRIANGLELIST, bindings.iba_offset, polygon_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot});
+		replaced = Observe_Fixed_Mesh({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
+			D3DPT_TRIANGLELIST, bindings.iba_offset, polygon_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot},
+			fvf == 0 && (Vertex_Shader & D3DFVF_RESERVED0) != 0);
 	}
-	if (FixedFunctionCapture::Enabled())
-		FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
-			dyn_ib_access.IndexBufferOffset, polygon_count);
-	DX8CALL(DrawIndexedPrimitive(
-		D3DPT_TRIANGLELIST,
-		0,		// start vertex
-		vertex_count,
-		dyn_ib_access.IndexBufferOffset,
-		polygon_count));
+	if (!replaced)
+	{
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
+				dyn_ib_access.IndexBufferOffset, polygon_count);
+		DX8CALL(DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, vertex_count, dyn_ib_access.IndexBufferOffset, polygon_count));
+	}
 
 	DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 }
@@ -3055,10 +3075,12 @@ void DX8Wrapper::Draw(
 				}*/
 				DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 				DX8_RECORD_DRAW_CALLS();
-				if ((mesh || insertSnapshot) && MeshDrawObserver)
-					MeshDrawObserver->Mesh_Draw({mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
+				if ((mesh || insertSnapshot) && MeshDrawObserver &&
+					Observe_Fixed_Mesh({mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
 						static_cast<D3DPRIMITIVETYPE>(primitive_type), unsigned(start_index + render_state.iba_offset),
-						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot});
+						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot},
+						(Vertex_Shader & D3DFVF_RESERVED0) != 0))
+					break;
 				if (FixedFunctionCapture::Enabled())
 					FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, (D3DPRIMITIVETYPE)primitive_type, min_vertex_index,
 						vertex_count, start_index+render_state.iba_offset, polygon_count);
