@@ -146,3 +146,10 @@ add_executable(retail_shader_ffkeys
 )
 target_compile_features(retail_shader_ffkeys PRIVATE cxx_std_20)
 target_link_libraries(retail_shader_ffkeys PRIVATE core_retail_shader)
+
+add_executable(retail_shader_postglsl
+    PostGlslMain.cpp
+    PostTokens.h
+)
+target_compile_features(retail_shader_postglsl PRIVATE cxx_std_20)
+target_link_libraries(retail_shader_postglsl PRIVATE core_retail_shader)
