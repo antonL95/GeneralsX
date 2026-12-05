@@ -1,16 +1,23 @@
+#include "Capture.h"
 #include "DumpPrograms.h"
+#include "FixedSynthetic.h"
 #include "ProbePatch.h"
 #include "SpirvReflect.h"
 #include "WriterDraw.h"
 
 #include "RetailShader/Bytecode.h"
+#include "RetailShader/FixedDraw.h"
+#include "RetailShader/HandWritten.h"
 #include "RetailShader/Msl.h"
 #include "RetailShader/Spirv.h"
 
 #include <spirv-tools/libspirv.hpp>
 
 #include <cinttypes>
+#include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -25,8 +32,123 @@ enum class Mode
 	Twin,
 	Negative,
 	Mutate,
-	Ulp
+	Ulp,
+	Digest
 };
+
+using TranslateFunction = std::function<std::optional<RetailShader::Translation>(const RetailShader::Options &, std::string &)>;
+
+struct Work
+{
+	std::string hash;
+	std::string model;
+	std::string name;
+	bool clip = false;
+	bool clipVariant = true;
+	TranslateFunction translate;
+};
+
+std::optional<RetailShader::Translation> withSpirv(std::optional<RetailShader::Translation> translation, std::string &error)
+{
+	if (translation && !RetailShader::finishWithSpirv(*translation, translation->interface.pixel, error))
+		return std::nullopt;
+	return translation;
+}
+
+std::string keyText(uint64_t hash)
+{
+	char buffer[20];
+	std::snprintf(buffer, sizeof(buffer), "%016" PRIx64, hash);
+	return buffer;
+}
+
+void addFixed(std::vector<Work> &work, const RetailShader::FixedDrawState &state, bool pixelFixed, const std::string &name)
+{
+	std::string error;
+	const auto vertexKey = RetailShader::fixedVertexKey(state, pixelFixed, error);
+	if (vertexKey)
+	{
+		const bool screen = vertexKey->position == RetailShader::PositionKind::Screen;
+		for (const bool clip : {false, true})
+		{
+			if (clip && screen)
+				continue;
+			Work item{keyText(RetailShader::fixedKeyHash(*vertexKey)), clip ? "ff-vs+clip" : "ff-vs", name, clip, !screen, {}};
+			const auto key = *vertexKey;
+			item.translate = [key](const RetailShader::Options &options, std::string &failure) {
+				auto variant = key;
+				variant.clipPlanes = options.clipPlanes;
+				return withSpirv(RetailShader::fixedVertexShader(variant, failure, options), failure);
+			};
+			work.push_back(std::move(item));
+		}
+	}
+	else
+		std::printf("fixed-key\t%s\tvertex\t%s\n", name.c_str(), error.c_str());
+	if (!pixelFixed)
+		return;
+	const auto pixelKey = RetailShader::fixedPixelKey(state, error);
+	if (!pixelKey)
+	{
+		std::printf("fixed-key\t%s\tpixel\t%s\n", name.c_str(), error.c_str());
+		return;
+	}
+	Work item{keyText(RetailShader::fixedKeyHash(*pixelKey)), "ff-ps", name, false, false, {}};
+	const auto key = *pixelKey;
+	item.translate = [key](const RetailShader::Options &options, std::string &failure) {
+		return withSpirv(RetailShader::fixedPixelShader(key, failure, options), failure);
+	};
+	work.push_back(std::move(item));
+}
+
+std::vector<Work> collectWork(const std::filesystem::path &dump)
+{
+	std::vector<Work> work;
+	for (const auto &file : ShaderTrial::dumpFiles(dump.string()))
+		for (const auto &program : ShaderTrial::programsOf(file))
+		{
+			std::string error;
+			const auto shader = RetailShader::decode(program.tokens, error);
+			if (!shader)
+				continue;
+			for (const bool clip : {false, true})
+			{
+				if (clip && shader->pixel)
+					continue;
+				const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
+					std::to_string(shader->minor) + (clip ? "+clip" : "");
+				const auto tokens = program.tokens;
+				work.push_back({keyText(RetailShader::bytecodeHash(tokens)), model, program.name, clip, !shader->pixel,
+					[tokens](const RetailShader::Options &options, std::string &failure) {
+						return RetailShader::translateToSpirv(tokens, options, failure);
+					}});
+			}
+		}
+	std::vector<std::filesystem::path> captures;
+	const auto folder = dump.parent_path();
+	if (std::filesystem::is_directory(folder))
+		for (const auto &entry : std::filesystem::directory_iterator(folder))
+			if (entry.is_regular_file() && ShaderTrial::isFixedCapture(entry.path().string()))
+				captures.push_back(entry.path());
+	std::sort(captures.begin(), captures.end());
+	for (const auto &path : captures)
+	{
+		std::string error;
+		const auto capture = ShaderTrial::readFixedCapture(path.string(), error);
+		const std::string name = path.filename().string();
+		if (!capture)
+		{
+			std::printf("fixed-capture\t%s\t%s\n", name.c_str(), error.c_str());
+			continue;
+		}
+		addFixed(work, capture->state, capture->ps.empty(), name);
+		if (const auto plain = ShaderTrial::withoutLeftoverTransforms(capture->state))
+			addFixed(work, *plain, capture->ps.empty(), "synthetic:" + name + "-plain-texcoords");
+	}
+	for (const auto &draw : ShaderTrial::syntheticFixedDraws())
+		addFixed(work, draw.state, true, draw.name);
+	return work;
+}
 
 struct Tally
 {
@@ -44,9 +166,7 @@ std::string firstLine(const std::string &text)
 
 std::string hashText(const std::vector<uint32_t> &tokens)
 {
-	char buffer[20];
-	std::snprintf(buffer, sizeof(buffer), "%016" PRIx64, RetailShader::bytecodeHash(tokens));
-	return buffer;
+	return keyText(RetailShader::bytecodeHash(tokens));
 }
 
 bool validate(const std::vector<uint32_t> &words, std::string &message)
@@ -135,7 +255,7 @@ int main(int argc, char **argv)
 	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp]\n"
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest]\n"
 			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n");
 		return 2;
 	}
@@ -152,6 +272,8 @@ int main(int argc, char **argv)
 			mode = Mode::Mutate;
 		else if (name == "ulp" || name == "own-ulp")
 			mode = Mode::Ulp;
+		else if (name == "own-digest")
+			mode = Mode::Digest;
 		else if (name != "own")
 		{
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
@@ -161,7 +283,7 @@ int main(int argc, char **argv)
 	}
 	ShaderTrial::WriterDraw drawer;
 	std::string openError;
-	if (!drawer.open(openError))
+	if (mode != Mode::Digest && !drawer.open(openError))
 	{
 		std::fprintf(stderr, "device: %s\n", openError.c_str());
 		return 2;
@@ -171,141 +293,141 @@ int main(int argc, char **argv)
 	std::map<std::string, unsigned> unsupported;
 	unsigned mismatches = 0;
 	std::set<std::string> seen;
-	for (const auto &file : ShaderTrial::dumpFiles(argv[1]))
-		for (const auto &program : ShaderTrial::programsOf(file))
+	for (const auto &item : collectWork(argv[1]))
+	{
+		const std::string &hash = item.hash, &model = item.model;
+		const bool clip = item.clip;
+		if (!seen.insert(hash + model).second)
+			continue;
+		auto &tally = tallies[model];
+		++tally.programs;
+		RetailShader::Options reference;
+		reference.clipPlanes = clip;
+		std::string referenceError;
+		const auto glslang = item.translate(reference, referenceError);
+		if (!glslang)
 		{
-			std::string error;
-			const auto shader = RetailShader::decode(program.tokens, error);
-			if (!shader)
-				continue;
-			const std::string hash = hashText(program.tokens);
-			for (const bool clip : {false, true})
-			{
-				if (clip && shader->pixel)
-					continue;
-				const std::string model = std::string(shader->pixel ? "ps_" : "vs_") + std::to_string(shader->major) + "_" +
-					std::to_string(shader->minor) + (clip ? "+clip" : "");
-				if (!seen.insert(hash + model).second)
-					continue;
-				auto &tally = tallies[model];
-				++tally.programs;
-				RetailShader::Options reference;
-				reference.clipPlanes = clip;
-				std::string referenceError;
-				const auto glslang = RetailShader::translateToSpirv(program.tokens, reference, referenceError);
-				if (!glslang)
-				{
-					std::printf("mismatch\t%s\t%s\t%s\tglslang\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-						firstLine(referenceError).c_str());
-					++mismatches;
-					continue;
-				}
-				RetailShader::Options candidate = reference;
-				if (ownCandidate)
-					candidate.spirvWriter = RetailShader::SpirvWriter::Own;
-				else if (mode == Mode::Negative)
-					candidate.clipPlanes = !clip;
-				std::string candidateError;
-				auto own = RetailShader::translateToSpirv(program.tokens, candidate, candidateError);
-				if (!own)
-				{
-					++unsupported[model + "\t" + firstLine(candidateError)];
-					continue;
-				}
-				std::string mutation;
-				const auto pristine = own->spirv;
-				if (mode == Mode::Mutate || mode == Mode::Ulp)
-				{
-					const auto done = ShaderTrial::mutateArithmetic(own->spirv, mode == Mode::Ulp);
-					if (!done)
-					{
-						++unmutable;
-						std::printf("unmutable\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), program.name.c_str());
-						continue;
-					}
-					mutation = *done;
-				}
-				++tally.own;
-				std::string message;
-				if (!validate(own->spirv, message))
-				{
-					std::printf("mismatch\t%s\t%s\t%s\tspirv-val\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-						message.c_str());
-					++mismatches;
-					continue;
-				}
-				++tally.valid;
-				const auto ownInterface = ShaderTrial::describeInterface(own->spirv, message);
-				std::string referenceMessage;
-				const auto referenceInterface = ShaderTrial::describeInterface(glslang->spirv, referenceMessage);
-				if (!ownInterface || !referenceInterface)
-				{
-					std::printf("mismatch\t%s\t%s\t%s\treflect\t%s%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-						message.c_str(), referenceMessage.c_str());
-					++mismatches;
-					continue;
-				}
-				if (*ownInterface != *referenceInterface)
-				{
-					std::printf("mismatch\t%s\t%s\t%s\tinterface\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-						firstDifference(*ownInterface, *referenceInterface).c_str());
-					++mismatches;
-					continue;
-				}
-				++tally.interface;
-				ShaderTrial::DrawResult drawn;
-				std::string drawError;
-				if (!drawer.compare(*glslang, own->spirv, drawn, drawError))
-				{
-					std::printf("mismatch\t%s\t%s\t%s\tdraw-setup\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-						firstLine(drawError).c_str());
-					++mismatches;
-					continue;
-				}
-				draws += drawn.draws;
-				kept += drawn.keptPixels;
-				if (drawn.keptPixels == 0 && !drawn.difference)
-				{
-					std::printf("vacuous\t%s\t%s\t%s\tevery pixel discarded in every draw\n", hash.c_str(), model.c_str(),
-						program.name.c_str());
-					++vacuous;
-				}
-				if (mode == Mode::Mutate || mode == Mode::Ulp)
-				{
-					for (unsigned attempt = 1; !drawn.difference && attempt < mutationAttempts; ++attempt)
-					{
-						auto fallback = pristine;
-						const auto next = ShaderTrial::mutateArithmetic(fallback, mode == Mode::Ulp, attempt);
-						if (!next)
-							break;
-						if (!drawer.compare(*glslang, fallback, drawn, drawError))
-							break;
-						draws += drawn.draws;
-						std::printf("fallback\t%s\t%s\t%s\tattempt %u\t%s\tafter %s\n", hash.c_str(), model.c_str(),
-							program.name.c_str(), attempt, drawn.difference ? "detected" : "undetected", next->c_str());
-						if (!drawn.difference)
-							mutation += "; " + *next;
-					}
-					if (drawn.difference)
-						++tally.pixels;
-					else
-					{
-						std::printf("undetected\t%s\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
-							mutation.c_str());
-						++undetected;
-					}
-					continue;
-				}
-				if (drawn.difference)
-				{
-					std::printf("mismatch\t%s\t%s\t%s\tpixels\t%s: %s, %u of 64 pixels differ\n", hash.c_str(), model.c_str(),
-						program.name.c_str(), drawn.difference->probe.c_str(), drawn.difference->detail.c_str(), drawn.changedPixels);
-					++mismatches;
-					continue;
-				}
-				++tally.pixels;
-			}
+			std::printf("mismatch\t%s\t%s\t%s\tglslang\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				firstLine(referenceError).c_str());
+			++mismatches;
+			continue;
 		}
+		RetailShader::Options candidate = reference;
+		if (ownCandidate)
+			candidate.spirvWriter = RetailShader::SpirvWriter::Own;
+		else if (mode == Mode::Negative)
+		{
+			if (!item.clipVariant)
+				continue;
+			candidate.clipPlanes = !clip;
+		}
+		std::string candidateError;
+		auto own = item.translate(candidate, candidateError);
+		if (!own)
+		{
+			++unsupported[model + "\t" + firstLine(candidateError)];
+			continue;
+		}
+		if (mode == Mode::Digest)
+		{
+			std::printf("digest\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), keyText(RetailShader::glslTextHash(
+				std::string_view(reinterpret_cast<const char *>(own->spirv.data()), own->spirv.size() * 4))).c_str());
+			++tally.own;
+			continue;
+		}
+		std::string mutation;
+		const auto pristine = own->spirv;
+		if (mode == Mode::Mutate || mode == Mode::Ulp)
+		{
+			const auto done = ShaderTrial::mutateArithmetic(own->spirv, mode == Mode::Ulp);
+			if (!done)
+			{
+				++unmutable;
+				std::printf("unmutable\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), item.name.c_str());
+				continue;
+			}
+			mutation = *done;
+		}
+		++tally.own;
+		std::string message;
+		if (!validate(own->spirv, message))
+		{
+			std::printf("mismatch\t%s\t%s\t%s\tspirv-val\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				message.c_str());
+			++mismatches;
+			continue;
+		}
+		++tally.valid;
+		const auto ownInterface = ShaderTrial::describeInterface(own->spirv, message);
+		std::string referenceMessage;
+		const auto referenceInterface = ShaderTrial::describeInterface(glslang->spirv, referenceMessage);
+		if (!ownInterface || !referenceInterface)
+		{
+			std::printf("mismatch\t%s\t%s\t%s\treflect\t%s%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				message.c_str(), referenceMessage.c_str());
+			++mismatches;
+			continue;
+		}
+		if (*ownInterface != *referenceInterface)
+		{
+			std::printf("mismatch\t%s\t%s\t%s\tinterface\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				firstDifference(*ownInterface, *referenceInterface).c_str());
+			++mismatches;
+			continue;
+		}
+		++tally.interface;
+		ShaderTrial::DrawResult drawn;
+		std::string drawError;
+		if (!drawer.compare(*glslang, own->spirv, drawn, drawError))
+		{
+			std::printf("mismatch\t%s\t%s\t%s\tdraw-setup\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				firstLine(drawError).c_str());
+			++mismatches;
+			continue;
+		}
+		draws += drawn.draws;
+		kept += drawn.keptPixels;
+		if (drawn.keptPixels == 0 && !drawn.difference)
+		{
+			std::printf("vacuous\t%s\t%s\t%s\tevery pixel discarded in every draw\n", hash.c_str(), model.c_str(),
+				item.name.c_str());
+			++vacuous;
+		}
+		if (mode == Mode::Mutate || mode == Mode::Ulp)
+		{
+			for (unsigned attempt = 1; !drawn.difference && attempt < mutationAttempts; ++attempt)
+			{
+				auto fallback = pristine;
+				const auto next = ShaderTrial::mutateArithmetic(fallback, mode == Mode::Ulp, attempt);
+				if (!next)
+					break;
+				if (!drawer.compare(*glslang, fallback, drawn, drawError))
+					break;
+				draws += drawn.draws;
+				std::printf("fallback\t%s\t%s\t%s\tattempt %u\t%s\tafter %s\n", hash.c_str(), model.c_str(),
+					item.name.c_str(), attempt, drawn.difference ? "detected" : "undetected", next->c_str());
+				if (!drawn.difference)
+					mutation += "; " + *next;
+			}
+			if (drawn.difference)
+				++tally.pixels;
+			else
+			{
+				std::printf("undetected\t%s\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+					mutation.c_str());
+				++undetected;
+			}
+			continue;
+		}
+		if (drawn.difference)
+		{
+			std::printf("mismatch\t%s\t%s\t%s\tpixels\t%s: %s, %u of 64 pixels differ\n", hash.c_str(), model.c_str(),
+				item.name.c_str(), drawn.difference->probe.c_str(), drawn.difference->detail.c_str(), drawn.changedPixels);
+			++mismatches;
+			continue;
+		}
+		++tally.pixels;
+	}
 	unsigned programs = 0, own = 0;
 	for (const auto &[model, tally] : tallies)
 	{

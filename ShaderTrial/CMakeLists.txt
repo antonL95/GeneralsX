@@ -140,8 +140,12 @@ target_link_libraries(retail_shader_device PRIVATE core_render_metal core_retail
 target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)
 
 add_executable(retail_shader_writer
+    Capture.cpp
+    Capture.h
     DumpPrograms.cpp
     DumpPrograms.h
+    FixedSynthetic.cpp
+    FixedSynthetic.h
     ProbePatch.cpp
     ProbePatch.h
     SpirvReflect.cpp
