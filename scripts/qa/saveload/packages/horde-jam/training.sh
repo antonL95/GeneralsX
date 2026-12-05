@@ -25,7 +25,11 @@ check() {
                     trailingY = $7
                 }
             }
-            if ($4 == trailingRider) riderMoving[frame] = $10 != 0
+            if ($4 == trailingRider) {
+                riderMoving[frame] = $10 != 0
+                riderX[frame] = $6
+                if (!slotClear && $11 >= farmExitX) slotClear = frame
+            }
         }
         END {
             for (frame = 389; frame < 400; ++frame) {
@@ -37,6 +41,9 @@ check() {
             fallbackKept = fallbackFrame && riderMoving[fallbackFrame + 1]
             printf "Farm fallback: rider %d moves at frame %d; still moving next frame=%d\n",
                 trailingRider, fallbackFrame, fallbackKept
+            advancesPastFallback = fallbackFrame && slotClear > fallbackFrame && riderX[slotClear] > riderX[fallbackFrame]
+            printf "Farm catch-up: rider x=%.3f when its slot clears at frame %d, fallback x=%.3f\n",
+                riderX[slotClear], slotClear, riderX[fallbackFrame]
             for (id in riders)
                 if (cleared[id]) ++clearedCount
             frame = cleared[trailingRider]
@@ -44,7 +51,7 @@ check() {
             dy = trailingY - anchorY[frame]
             printf "Farm detour: rider %d crossed at frame %d, anchor moving=%d, distance=%.1f; %d riders crossed by %d, anchor stopped at %d\n",
                 trailingRider, frame, anchorMoving[frame], sqrt(dx * dx + dy * dy), clearedCount, lastClear, stopped
-            exit !(fallbackKept && length(riders) == 10 && clearedCount == 10 && stopped && frame &&
+            exit !(fallbackKept && advancesPastFallback && length(riders) == 10 && clearedCount == 10 && stopped && frame &&
                 anchorMoving[frame] && lastClear <= stopped + regroupFrames)
         }
     ' "$log"
