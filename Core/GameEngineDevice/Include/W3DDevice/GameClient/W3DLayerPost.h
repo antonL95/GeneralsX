@@ -5,6 +5,11 @@
 #include <cstdint>
 #include <string>
 
+namespace RetailFX
+{
+struct Effect;
+}
+
 struct W3DLayerPostSettings
 {
 	bool enabled = false;
@@ -36,6 +41,8 @@ public:
 
 	void Resize(int width, int height, int glowSize);
 	bool Build_Pipelines(std::string *error = nullptr);
+	bool Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
+	bool Has_Lookup_Effect() const { return static_cast<bool>(LookupPipeline); }
 	Render::TextureId Apply(Render::TextureId scene, const W3DLayerPostSettings &settings);
 	bool Can_Draw_Into(Render::TextureId texture, int width, int height) const;
 	W3DLayerPostCounts Counts() const;
@@ -76,7 +83,10 @@ private:
 	void Ensure_Targets(const W3DLayerPostSettings &settings, bool copyOnly);
 	void Release_Targets();
 	void Release_Shaders();
+	void Release_Lookup();
 	Render::TextureId Next_Composite(Render::TextureId current) const;
+	bool Draw_Lookup(Render::TextureId source, Render::TextureId volume, Render::TextureId destination, int width, int height,
+		float blend);
 	bool Draw_Pass(PassShader shader, Render::TextureId destination, int width, int height, const Render::TextureId *sources,
 		std::uint32_t sourceCount, const float (*tapOffsets)[2], const float (*pixelConstants)[4], std::uint32_t pixelConstantCount,
 		const char *label);
@@ -93,8 +103,22 @@ private:
 	Render::PipelineId Pipelines[ShaderCount] = {};
 	Render::VertexLayoutId QuadLayout;
 	Render::SamplerId LinearClamp;
+	Render::ShaderId LookupVertexShader;
+	Render::ShaderId LookupPixelShader;
+	Render::PipelineId LookupPipeline;
+	Render::VertexLayoutId LookupLayout;
+	Render::SamplerId LookupSceneSampler;
+	Render::SamplerId LookupVolumeSampler;
 	std::uint32_t VertexUniformBytes = 0;
 	std::uint32_t PixelUniformBytes[ShaderCount] = {};
+	std::uint32_t LookupVertexUniformBytes = 0;
+	std::uint32_t LookupPixelUniformBytes = 0;
+	std::uint32_t LookupPixelFixedOffset = 0;
+	std::uint32_t LookupPixelFloatRegisters = 0;
+	std::uint32_t LookupBlendRegister = 0;
+	std::uint32_t LookupSceneSlot = 0;
+	std::uint32_t LookupVolumeSlot = 1;
+	Render::FixedStageUniforms LookupFixedState = {};
 	bool PipelinesReady = false;
 	int Width = 0;
 	int Height = 0;

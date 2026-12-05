@@ -1,11 +1,22 @@
 #include "W3DDevice/GameClient/W3DLayerPost.h"
 
+#include "RetailShader/EffectState.h"
 #include "RetailShader/HandWritten.h"
+#include "RetailShader/Translator.h"
+#include "WW3D2/RenderEffectLayouts.h"
+#include "WW3D2/RetailPass.h"
+#include "WW3D2/retailfx.h"
+#include "WW3D2/retailfxprogram.h"
+#include "WW3D2/retailfxstate.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -42,6 +53,14 @@ const char *const PipelineLabels[] = {
 	"post glow blur"
 };
 
+struct LookupVertex
+{
+	float x;
+	float y;
+	float u;
+	float v;
+};
+
 }
 
 W3DLayerPost::W3DLayerPost(Render::Device &device) : Layer(device) {}
@@ -50,6 +69,7 @@ W3DLayerPost::~W3DLayerPost()
 {
 	Release_Targets();
 	Release_Shaders();
+	Release_Lookup();
 }
 
 const char *W3DLayerPost::Test_Flag_List()
@@ -135,13 +155,13 @@ void W3DLayerPost::Ensure(Target target)
 
 void W3DLayerPost::Ensure_Targets(const W3DLayerPostSettings &settings, bool copyOnly)
 {
+	const bool hasLookup = settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume) && Has_Lookup_Effect();
 	const bool hasComposite = settings.bloom || settings.hdr;
 	const bool hasFxaa = settings.fxaa;
-	const bool hasLookup = settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume);
 	int fullPasses = (hasLookup ? 1 : 0) + (hasComposite ? 1 : 0) + (hasFxaa ? 1 : 0);
 	if (fullPasses == 0 && (copyOnly || settings.copy))
 		fullPasses = 1;
-	if (fullPasses >= 1 || settings.lookupBlend > 0.0f)
+	if (fullPasses >= 1)
 		Ensure(Composite);
 	if (fullPasses >= 2)
 		Ensure(Composite1);
@@ -184,6 +204,263 @@ void W3DLayerPost::Release_Shaders()
 	PipelinesReady = false;
 }
 
+void W3DLayerPost::Release_Lookup()
+{
+	if (LookupVertexShader)
+		Layer.Release_Shader(LookupVertexShader);
+	if (LookupPixelShader)
+		Layer.Release_Shader(LookupPixelShader);
+	LookupVertexShader = {};
+	LookupPixelShader = {};
+	LookupPipeline = {};
+	LookupLayout = {};
+	LookupSceneSampler = {};
+	LookupVolumeSampler = {};
+	LookupVertexUniformBytes = 0;
+	LookupPixelUniformBytes = 0;
+	LookupPixelFixedOffset = 0;
+	LookupPixelFloatRegisters = 0;
+	LookupBlendRegister = 0;
+	LookupSceneSlot = 0;
+	LookupVolumeSlot = 1;
+	LookupFixedState = {};
+}
+
+bool W3DLayerPost::Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error)
+{
+	std::string localError;
+	std::string *message = error ? error : &localError;
+	Release_Lookup();
+
+	const auto technique = std::find_if(effect.techniques.begin(), effect.techniques.end(),
+		[](const RetailFX::Technique &item) { return item.name == "Default"; });
+	if (technique == effect.techniques.end() || technique->passes.size() != 1)
+	{
+		*message = "lookup effect missing single-pass Default technique";
+		return false;
+	}
+
+	const RetailFX::Pass &pass = technique->passes.front();
+	const auto prepared = RetailFX::preparePass(pass, *message);
+	if (!prepared)
+		return false;
+
+	const auto parameterDefault = [&](std::string_view parameter) -> std::optional<RetailFX::ParameterValue> {
+		for (const auto &item : effect.parameters)
+			if (item.value.name == parameter)
+				return RetailFX::ParameterValue{RetailFX::stateValueType(item.value.type), item.value.words};
+		return std::nullopt;
+	};
+	const auto record = RetailFX::evaluatePass(*prepared,
+		[](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {}, parameterDefault, *message);
+	if (!record)
+		return false;
+
+	const auto findProgram = [&](unsigned operation, bool vertex) -> std::optional<RetailFX::Program> {
+		const auto state = std::find_if(pass.states.begin(), pass.states.end(),
+			[operation](const RetailFX::State &item) { return item.operation == operation; });
+		if (state == pass.states.end() || state->index != 0 ||
+			state->resourceUsage != RetailFX::ResourceUsage::Program ||
+			state->value.type != (vertex ? RetailFX::ValueType::VertexShader : RetailFX::ValueType::PixelShader))
+			return std::nullopt;
+		return RetailFX::readProgram(state->resource, vertex);
+	};
+	const auto vertexProgram = findProgram(146, true);
+	const auto pixelProgram = findProgram(147, false);
+	if (!vertexProgram || !pixelProgram || !vertexProgram->instructions.empty() || !pixelProgram->instructions.empty())
+	{
+		*message = "lookup effect missing readable shaders";
+		return false;
+	}
+
+	const auto findBinding = [&](std::string_view name, unsigned bank, std::uint32_t &slot) -> bool {
+		const auto found = std::find_if(pixelProgram->bindings.begin(), pixelProgram->bindings.end(),
+			[name, bank](const RetailFX::Binding &binding) {
+				return binding.name == name && binding.bank == bank && binding.count >= 1;
+			});
+		if (found == pixelProgram->bindings.end())
+			return false;
+		slot = found->first;
+		return true;
+	};
+	std::uint32_t blendRegister = 0;
+	std::uint32_t sceneSlot = 0;
+	std::uint32_t volumeSlot = 1;
+	if (!findBinding("BlendFactor", 2, blendRegister) ||
+		!findBinding("FrameBufferSampler", 3, sceneSlot) ||
+		!findBinding("LookupTableSampler", 3, volumeSlot) ||
+		sceneSlot >= Render::MaxPixelTextures || volumeSlot >= Render::MaxPixelTextures || sceneSlot == volumeSlot)
+	{
+		*message = "lookup effect missing expected shader bindings";
+		return false;
+	}
+
+	const auto makeSampler = [&](std::string_view name, RetailFX::ValueType expectedType, std::string_view expectedTexture,
+		Render::SamplerId &outSampler) -> bool {
+		const auto param = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+			[name](const RetailFX::Parameter &item) { return item.value.name == name; });
+		if (param == effect.parameters.end() || param->value.type != expectedType)
+		{
+			*message = std::string("lookup effect missing sampler ") + std::string(name);
+			return false;
+		}
+		const auto inputs = RetailFX::stateInputs(param->value.samplerStates, *message);
+		if (!inputs)
+			return false;
+		std::vector<RetailShader::StateNote> notes;
+		std::vector<RetailShader::DeferredState> deferred;
+		const RetailShader::SamplerState state = RetailShader::decodeSampler(*inputs, notes, deferred);
+		if (!deferred.empty() || state.texture != expectedTexture)
+		{
+			*message = std::string("lookup effect sampler invalid ") + std::string(name);
+			return false;
+		}
+		Render::SamplerDesc base;
+		base.mipFilter = Render::MipFilter::None;
+		outSampler = Layer.Create_Sampler(RetailPass::samplerFor(state, base));
+		if (!outSampler)
+		{
+			*message = std::string("failed to create lookup sampler ") + std::string(name);
+			return false;
+		}
+		return true;
+	};
+
+	if (!makeSampler("FrameBufferSampler", RetailFX::ValueType::Sampler2D, "FrameBufferTexture", LookupSceneSampler) ||
+		!makeSampler("LookupTableSampler", RetailFX::ValueType::Sampler3D, "LookupTexture", LookupVolumeSampler))
+	{
+		Release_Lookup();
+		return false;
+	}
+
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto vertexTranslation = RetailShader::translate(vertexProgram->tokens, options, *message);
+	if (!vertexTranslation || vertexTranslation->spirv.empty())
+	{
+		Release_Lookup();
+		return false;
+	}
+	const auto pixelTranslation = RetailShader::translate(pixelProgram->tokens, options, *message);
+	if (!pixelTranslation || pixelTranslation->spirv.empty())
+	{
+		Release_Lookup();
+		return false;
+	}
+	const bool hasVolume = std::any_of(pixelTranslation->shaderInterface.textures.begin(),
+		pixelTranslation->shaderInterface.textures.end(), [volumeSlot](const RetailShader::TextureUse &use) {
+			return !use.vertexStage && use.slot == volumeSlot && use.kind == RetailShader::TextureKind::Volume;
+		});
+	if (!hasVolume)
+	{
+		*message = "lookup pixel shader does not declare 3D volume sampler";
+		Release_Lookup();
+		return false;
+	}
+
+	Render::VertexElements elements;
+	elements.elements = {
+		Render::Effect_Element(0, Render::AttributeFormat::Float2, Render::VertexUsage::Position, 0),
+		Render::Effect_Element(8, Render::AttributeFormat::Float2, Render::VertexUsage::TexCoord, 0)
+	};
+	elements.stride = sizeof(LookupVertex);
+	elements.valid = true;
+	std::vector<Render::ShaderInput> shaderInputs;
+	shaderInputs.reserve(vertexTranslation->shaderInterface.inputs.size());
+	for (const RetailShader::VertexInput &input : vertexTranslation->shaderInterface.inputs)
+	{
+		Render::VertexUsage usage = Render::VertexUsage::Position;
+		if (!Render::Usage_From_D3D(input.usage, usage))
+		{
+			*message = "unsupported lookup vertex input usage";
+			Release_Lookup();
+			return false;
+		}
+		shaderInputs.push_back({input.location, usage, input.usageIndex});
+	}
+	Render::VertexLayoutDesc layoutDesc;
+	if (!Render::Effect_Layout(elements, shaderInputs, layoutDesc))
+	{
+		*message = "lookup vertex shader inputs do not match quad layout";
+		Release_Lookup();
+		return false;
+	}
+	LookupLayout = Layer.Create_Vertex_Layout(layoutDesc);
+	if (!LookupLayout)
+	{
+		*message = "failed to create lookup vertex layout";
+		Release_Lookup();
+		return false;
+	}
+
+	Render::ShaderDesc vsDesc;
+	vsDesc.stage = Render::ShaderStage::Vertex;
+	vsDesc.spirv = vertexTranslation->spirv.data();
+	vsDesc.spirvWords = vertexTranslation->spirv.size();
+	vsDesc.entryPoint = vertexTranslation->entry.c_str();
+	vsDesc.floatRegisters = vertexTranslation->shaderInterface.floatConstantsUsed;
+	vsDesc.intRegisters = vertexTranslation->shaderInterface.intConstantsUsed;
+	vsDesc.boolRegisters = vertexTranslation->shaderInterface.boolConstantsUsed;
+	vsDesc.textureSlotMask = RetailShader::textureSlotMask(vertexTranslation->shaderInterface);
+	vsDesc.sourceHash = RetailShader::glslTextHash(vertexTranslation->text);
+	vsDesc.label = "post lookup vs";
+	LookupVertexUniformBytes = Render::Uniform_Block_Bytes(vsDesc);
+	LookupVertexShader = Layer.Create_Shader(vsDesc, message);
+	if (!LookupVertexShader)
+	{
+		Release_Lookup();
+		return false;
+	}
+
+	Render::ShaderDesc psDesc;
+	psDesc.stage = Render::ShaderStage::Pixel;
+	psDesc.spirv = pixelTranslation->spirv.data();
+	psDesc.spirvWords = pixelTranslation->spirv.size();
+	psDesc.entryPoint = pixelTranslation->entry.c_str();
+	psDesc.floatRegisters = pixelTranslation->shaderInterface.floatConstantsUsed;
+	psDesc.intRegisters = pixelTranslation->shaderInterface.intConstantsUsed;
+	psDesc.boolRegisters = pixelTranslation->shaderInterface.boolConstantsUsed;
+	psDesc.textureSlotMask = RetailShader::textureSlotMask(pixelTranslation->shaderInterface);
+	psDesc.sourceHash = RetailShader::glslTextHash(pixelTranslation->text);
+	psDesc.label = "post lookup ps";
+	LookupPixelUniformBytes = Render::Uniform_Block_Bytes(psDesc);
+	LookupPixelFixedOffset = Render::Uniform_Fixed_Offset(psDesc);
+	LookupPixelFloatRegisters = psDesc.floatRegisters;
+	LookupPixelShader = Layer.Create_Shader(psDesc, message);
+	if (!LookupPixelShader)
+	{
+		Release_Lookup();
+		return false;
+	}
+
+	Render::PipelineDesc base;
+	base.vertexShader = LookupVertexShader;
+	base.pixelShader = LookupPixelShader;
+	base.vertexLayout = LookupLayout;
+	base.topology = Render::Topology::TriangleStrip;
+	base.raster.cull = Render::CullMode::None;
+	base.depthStencil.depthTest = false;
+	base.depthStencil.depthWrite = false;
+	base.targets.colorCount = 1;
+	base.targets.color[0] = Render::PixelFormat::BGRA8;
+	base.label = "post color lookup";
+	const Render::PipelineDesc pipelineDesc = RetailPass::pipelineFor(record->state, base);
+	LookupPipeline = Layer.Create_Pipeline(pipelineDesc, message);
+	if (!LookupPipeline)
+	{
+		Release_Lookup();
+		return false;
+	}
+
+	RetailShader::FixedState fixed;
+	RetailPass::fixedUniformsFor(record->state, fixed);
+	std::memcpy(&LookupFixedState, &fixed, sizeof(LookupFixedState));
+	LookupBlendRegister = blendRegister;
+	LookupSceneSlot = sceneSlot;
+	LookupVolumeSlot = volumeSlot;
+	return true;
+}
+
 bool W3DLayerPost::Build_Pipelines(std::string *error)
 {
 	if (PipelinesReady)
@@ -209,9 +486,9 @@ bool W3DLayerPost::Build_Pipelines(std::string *error)
 	vertexDesc.spirv = vertex.spirv.data();
 	vertexDesc.spirvWords = vertex.spirv.size();
 	vertexDesc.entryPoint = vertex.entry.c_str();
-	vertexDesc.floatRegisters = vertex.interface.floatConstantsUsed;
-	vertexDesc.intRegisters = vertex.interface.intConstantsUsed;
-	vertexDesc.boolRegisters = vertex.interface.boolConstantsUsed;
+	vertexDesc.floatRegisters = vertex.shaderInterface.floatConstantsUsed;
+	vertexDesc.intRegisters = vertex.shaderInterface.intConstantsUsed;
+	vertexDesc.boolRegisters = vertex.shaderInterface.boolConstantsUsed;
 	vertexDesc.textureSlotMask = 0;
 	vertexDesc.sourceHash = RetailShader::glslTextHash(vertex.text);
 	vertexDesc.label = "post quad vs";
@@ -251,10 +528,10 @@ bool W3DLayerPost::Build_Pipelines(std::string *error)
 		pixelDesc.spirv = words->data();
 		pixelDesc.spirvWords = words->size();
 		pixelDesc.entryPoint = found->translation.entry.c_str();
-		pixelDesc.floatRegisters = found->translation.interface.floatConstantsUsed;
-		pixelDesc.intRegisters = found->translation.interface.intConstantsUsed;
-		pixelDesc.boolRegisters = found->translation.interface.boolConstantsUsed;
-		pixelDesc.textureSlotMask = RetailShader::textureSlotMask(found->translation.interface);
+		pixelDesc.floatRegisters = found->translation.shaderInterface.floatConstantsUsed;
+		pixelDesc.intRegisters = found->translation.shaderInterface.intConstantsUsed;
+		pixelDesc.boolRegisters = found->translation.shaderInterface.boolConstantsUsed;
+		pixelDesc.textureSlotMask = RetailShader::textureSlotMask(found->translation.shaderInterface);
 		pixelDesc.sourceHash = RetailShader::glslTextHash(found->translation.text);
 		pixelDesc.label = PipelineLabels[index];
 		PixelUniformBytes[index] = Render::Uniform_Block_Bytes(pixelDesc);
@@ -286,6 +563,63 @@ bool W3DLayerPost::Build_Pipelines(std::string *error)
 	}
 
 	PipelinesReady = true;
+	return true;
+}
+
+bool W3DLayerPost::Draw_Lookup(Render::TextureId source, Render::TextureId volume, Render::TextureId destination,
+	int width, int height, float blend)
+{
+	if (!LookupPipeline || !source || !volume || !destination || width <= 0 || height <= 0 || !std::isfinite(blend))
+		return false;
+
+	const float x = -1.0f / static_cast<float>(width);
+	const float y = 1.0f / static_cast<float>(height);
+	const LookupVertex quad[4] = {
+		{-1.0f + x, 1.0f + y, 0.0f, 0.0f},
+		{1.0f + x, 1.0f + y, 1.0f, 0.0f},
+		{-1.0f + x, -1.0f + y, 0.0f, 1.0f},
+		{1.0f + x, -1.0f + y, 1.0f, 1.0f}
+	};
+	const Render::TransientAllocation vertices = Layer.Allocate_Transient(Render::BufferUsage::Vertex, sizeof(quad));
+	const Render::TransientAllocation vertexUniforms = Layer.Allocate_Transient(Render::BufferUsage::Uniform, LookupVertexUniformBytes);
+	const Render::TransientAllocation pixelUniforms = Layer.Allocate_Transient(Render::BufferUsage::Uniform, LookupPixelUniformBytes);
+	if (!vertices || !vertexUniforms || !pixelUniforms)
+		return false;
+
+	std::memcpy(vertices.cpu, quad, sizeof(quad));
+	std::memset(vertexUniforms.cpu, 0, LookupVertexUniformBytes);
+	std::memset(pixelUniforms.cpu, 0, LookupPixelUniformBytes);
+	if (LookupBlendRegister < LookupPixelFloatRegisters)
+	{
+		auto *psFloats = static_cast<float *>(pixelUniforms.cpu);
+		psFloats[LookupBlendRegister * 4 + 0] = blend;
+	}
+	std::memcpy(static_cast<std::uint8_t *>(pixelUniforms.cpu) + LookupPixelFixedOffset, &LookupFixedState, sizeof(LookupFixedState));
+
+	const Render::VertexBufferBinding vertexBinding{vertices.buffer, vertices.offset};
+	const Render::TextureBinding sceneBinding{source, LookupSceneSampler};
+	const Render::TextureBinding volumeBinding{volume, LookupVolumeSampler};
+
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = destination;
+	pass.color[0].load = Render::LoadAction::DontCare;
+	pass.color[0].store = Render::StoreAction::Store;
+	pass.label = "post color lookup";
+
+	Layer.Begin_Pass(pass);
+	Layer.Set_Pipeline(LookupPipeline);
+	Layer.Set_Viewport({0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f});
+	Layer.Set_Scissor({0, 0, static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)});
+	Layer.Set_Vertex_Buffers(0, &vertexBinding, 1);
+	Layer.Set_Uniforms(Render::ShaderStage::Vertex, {vertexUniforms.buffer, vertexUniforms.offset, LookupVertexUniformBytes});
+	Layer.Set_Uniforms(Render::ShaderStage::Pixel, {pixelUniforms.buffer, pixelUniforms.offset, LookupPixelUniformBytes});
+	Layer.Set_Textures(Render::ShaderStage::Pixel, LookupSceneSlot, &sceneBinding, 1);
+	Layer.Set_Textures(Render::ShaderStage::Pixel, LookupVolumeSlot, &volumeBinding, 1);
+	Render::DrawArguments draw;
+	draw.vertexCount = 4;
+	Layer.Draw(draw);
+	Layer.End_Pass();
 	return true;
 }
 
@@ -382,19 +716,31 @@ Render::TextureId W3DLayerPost::Apply(Render::TextureId scene, const W3DLayerPos
 	if (!scene || Width <= 0 || Height <= 0)
 		return scene;
 
+	const bool doLookup = settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume) && Has_Lookup_Effect();
 	const bool doBloom = settings.bloom;
 	const bool doHdr = settings.hdr;
 	const bool doFxaa = settings.fxaa;
-	const bool anyEffect = doBloom || doHdr || doFxaa;
+	const bool anyEffect = doLookup || doBloom || doHdr || doFxaa;
 	const bool doCopy = !anyEffect && (settings.copy || envActive);
 	if (!anyEffect && !doCopy)
 		return scene;
 
 	Ensure_Targets(settings, doCopy);
-	if (!Build_Pipelines())
+	const bool needQuadPipelines = doBloom || doHdr || doFxaa || doCopy;
+	if (needQuadPipelines && !Build_Pipelines())
 		return scene;
 
 	Render::TextureId current = scene;
+
+	if (doLookup)
+	{
+		const Render::TextureId destination = Next_Composite(current);
+		if (!destination)
+			return scene;
+		if (!Draw_Lookup(current, settings.lookupVolume, destination, Width, Height, settings.lookupBlend))
+			return scene;
+		current = destination;
+	}
 
 	if (doBloom && Targets[Bloom0] && Targets[Bloom1])
 	{

@@ -2,6 +2,7 @@
 
 #include "RetailShader/HandWritten.h"
 #include "WW3D2/RenderDevice.h"
+#include "WW3D2/retailfx.h"
 
 #include <gtest/gtest.h>
 
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -118,14 +120,14 @@ ShaderId Create_Post_Shader(Device &device, const RetailShader::Translation &tra
 		spirv = *words;
 	}
 	ShaderDesc desc;
-	desc.stage = translation.interface.pixel ? ShaderStage::Pixel : ShaderStage::Vertex;
+	desc.stage = translation.shaderInterface.pixel ? ShaderStage::Pixel : ShaderStage::Vertex;
 	desc.spirv = spirv.data();
 	desc.spirvWords = spirv.size();
 	desc.entryPoint = translation.entry.c_str();
-	desc.floatRegisters = translation.interface.floatConstantsUsed;
-	desc.intRegisters = translation.interface.intConstantsUsed;
-	desc.boolRegisters = translation.interface.boolConstantsUsed;
-	desc.textureSlotMask = RetailShader::textureSlotMask(translation.interface);
+	desc.floatRegisters = translation.shaderInterface.floatConstantsUsed;
+	desc.intRegisters = translation.shaderInterface.intConstantsUsed;
+	desc.boolRegisters = translation.shaderInterface.boolConstantsUsed;
+	desc.textureSlotMask = RetailShader::textureSlotMask(translation.shaderInterface);
 	desc.sourceHash = RetailShader::glslTextHash(translation.text);
 	desc.label = label;
 	uniformBytes = Uniform_Block_Bytes(desc);
@@ -793,6 +795,366 @@ TEST(RenderPostChain, ResizeRecreatesPostTargetsAtNewResolution)
 
 	device->Release_Texture(bigScene);
 	device->Release_Texture(smallScene);
+}
+
+struct CtabEntry
+{
+	const char *name;
+	std::uint32_t bank;
+	std::uint32_t first;
+	std::uint32_t count;
+};
+
+void Append_Ctab(std::vector<std::uint32_t> &words, std::uint32_t version, const std::vector<CtabEntry> &entries)
+{
+	std::vector<std::uint32_t> table(7 + entries.size() * 5, 0);
+	table[0] = 28u;
+	table[2] = version;
+	table[3] = static_cast<std::uint32_t>(entries.size());
+	table[4] = entries.empty() ? 0u : 28u;
+	for (std::size_t i = 0; i < entries.size(); ++i)
+	{
+		const std::uint32_t nameOffset = static_cast<std::uint32_t>(table.size() * 4);
+		table[7 + i * 5 + 0] = nameOffset;
+		table[7 + i * 5 + 1] = (entries[i].bank & 0xffffu) | (entries[i].first << 16);
+		table[7 + i * 5 + 2] = entries[i].count & 0xffffu;
+		const std::size_t length = std::strlen(entries[i].name) + 1;
+		const std::size_t paddedWords = (length + 3) / 4;
+		const std::size_t startWord = table.size();
+		table.resize(startWord + paddedWords, 0);
+		std::memcpy(reinterpret_cast<std::uint8_t *>(table.data() + startWord), entries[i].name, length);
+	}
+	words.push_back(0x0000fffeu | (static_cast<std::uint32_t>(1 + table.size()) << 16));
+	words.push_back(0x42415443u);
+	words.insert(words.end(), table.begin(), table.end());
+}
+
+std::vector<std::uint8_t> Encode_Words(std::span<const std::uint32_t> words)
+{
+	std::vector<std::uint8_t> bytes(words.size() * 4);
+	for (std::size_t i = 0; i < words.size(); ++i)
+	{
+		bytes[i * 4 + 0] = static_cast<std::uint8_t>(words[i] & 0xffu);
+		bytes[i * 4 + 1] = static_cast<std::uint8_t>((words[i] >> 8) & 0xffu);
+		bytes[i * 4 + 2] = static_cast<std::uint8_t>((words[i] >> 16) & 0xffu);
+		bytes[i * 4 + 3] = static_cast<std::uint8_t>((words[i] >> 24) & 0xffu);
+	}
+	return bytes;
+}
+
+RetailFX::State Make_Const_State(std::uint32_t operation, std::uint32_t word)
+{
+	RetailFX::State state{};
+	state.operation = operation;
+	state.value.type = RetailFX::ValueType::Int;
+	state.value.words = {word};
+	return state;
+}
+
+RetailFX::Parameter Make_Sampler_Param(const char *name, RetailFX::ValueType type, const char *textureName, bool volume)
+{
+	RetailFX::Parameter param{};
+	param.value.name = name;
+	param.value.type = type;
+	RetailFX::State texRef{};
+	texRef.operation = 164;
+	texRef.value.type = RetailFX::ValueType::Texture;
+	texRef.resourceUsage = RetailFX::ResourceUsage::Parameter;
+	texRef.parameterReference = textureName;
+	param.value.samplerStates.push_back(std::move(texRef));
+	param.value.samplerStates.push_back(Make_Const_State(165, 3));
+	param.value.samplerStates.push_back(Make_Const_State(166, 3));
+	if (volume)
+		param.value.samplerStates.push_back(Make_Const_State(167, 3));
+	param.value.samplerStates.push_back(Make_Const_State(169, 2));
+	param.value.samplerStates.push_back(Make_Const_State(170, 2));
+	param.value.samplerStates.push_back(Make_Const_State(171, 0));
+	return param;
+}
+
+RetailFX::Effect Make_Lookup_Effect()
+{
+	std::vector<std::uint32_t> vsWords;
+	vsWords.push_back(0xfffe0101u);
+	Append_Ctab(vsWords, 0xfffe0101u, {});
+	vsWords.insert(vsWords.end(), {
+		0x0000001fu, 0x80000000u, 0x900f0000u,
+		0x0000001fu, 0x80000005u, 0x900f0001u,
+		0x00000001u, 0xc00f0000u, 0x90e40000u,
+		0x00000001u, 0xe00f0000u, 0x90e40001u,
+		0x0000ffffu
+	});
+
+	std::vector<std::uint32_t> psWords;
+	psWords.push_back(0xffff0200u);
+	Append_Ctab(psWords, 0xffff0200u, {
+		{"BlendFactor", 2, 0, 1},
+		{"FrameBufferSampler", 3, 0, 1},
+		{"LookupTableSampler", 3, 1, 1}
+	});
+	psWords.insert(psWords.end(), {
+		0x0200001fu, 0x80000000u, 0xb0030000u,
+		0x0200001fu, 0x90000000u, 0xa00f0800u,
+		0x0200001fu, 0xa0000000u, 0xa00f0801u,
+		0x03000042u, 0x800f0000u, 0xb0e40000u, 0xa0e40800u,
+		0x03000042u, 0x800f0001u, 0x80e40000u, 0xa0e40801u,
+		0x04000012u, 0x80070000u, 0xa0000000u, 0x80e40001u, 0x80e40000u,
+		0x02000001u, 0x800f0800u, 0x80e40000u,
+		0x0000ffffu
+	});
+
+	RetailFX::Effect effect;
+	effect.parameters.push_back(Make_Sampler_Param("FrameBufferSampler", RetailFX::ValueType::Sampler2D, "FrameBufferTexture", false));
+	effect.parameters.push_back(Make_Sampler_Param("LookupTableSampler", RetailFX::ValueType::Sampler3D, "LookupTexture", true));
+
+	RetailFX::Pass pass;
+	pass.name = "P0";
+	for (const auto &[op, value] : std::array<std::pair<std::uint32_t, std::uint32_t>, 7>{{
+		{59, 0}, {0, 0}, {3, 0}, {8, 1}, {13, 0}, {4, 0}, {14, 0}}})
+		pass.states.push_back(Make_Const_State(op, value));
+
+	RetailFX::State vsState{};
+	vsState.operation = 146;
+	vsState.value.type = RetailFX::ValueType::VertexShader;
+	vsState.resourceUsage = RetailFX::ResourceUsage::Program;
+	vsState.resource = Encode_Words(vsWords);
+	pass.states.push_back(std::move(vsState));
+
+	RetailFX::State psState{};
+	psState.operation = 147;
+	psState.value.type = RetailFX::ValueType::PixelShader;
+	psState.resourceUsage = RetailFX::ResourceUsage::Program;
+	psState.resource = Encode_Words(psWords);
+	pass.states.push_back(std::move(psState));
+
+	RetailFX::Technique technique;
+	technique.name = "Default";
+	technique.passes.push_back(std::move(pass));
+	effect.techniques.push_back(std::move(technique));
+	return effect;
+}
+
+constexpr std::uint32_t LookupVolumeSize = 32;
+
+std::vector<std::uint8_t> Build_Lookup_Volume_BGRX()
+{
+	std::vector<std::uint8_t> voxels(std::size_t(LookupVolumeSize) * LookupVolumeSize * LookupVolumeSize * 4);
+	for (std::uint32_t b = 0; b < LookupVolumeSize; ++b)
+		for (std::uint32_t g = 0; g < LookupVolumeSize; ++g)
+			for (std::uint32_t r = 0; r < LookupVolumeSize; ++r)
+			{
+				const float fr = static_cast<float>(r) / static_cast<float>(LookupVolumeSize - 1);
+				const float fg = static_cast<float>(g) / static_cast<float>(LookupVolumeSize - 1);
+				const float fb = static_cast<float>(b) / static_cast<float>(LookupVolumeSize - 1);
+				const float outR = Clamp01(0.10f + 0.35f * fr + 0.50f * fb);
+				const float outG = Clamp01(0.05f + 0.65f * fg + 0.25f * fr);
+				const float outB = Clamp01(0.90f - 0.55f * fb - 0.25f * fg);
+				const std::size_t idx = ((std::size_t(b) * LookupVolumeSize + g) * LookupVolumeSize + r) * 4;
+				voxels[idx + 0] = To_Byte(outB);
+				voxels[idx + 1] = To_Byte(outG);
+				voxels[idx + 2] = To_Byte(outR);
+				voxels[idx + 3] = 255;
+			}
+	return voxels;
+}
+
+TextureId Upload_Lookup_Volume(Device &device, const std::vector<std::uint8_t> &voxels, const char *label)
+{
+	TextureDesc desc;
+	desc.kind = TextureKind::Volume;
+	desc.format = PixelFormat::BGRX8;
+	desc.width = LookupVolumeSize;
+	desc.height = LookupVolumeSize;
+	desc.depth = LookupVolumeSize;
+	desc.usage = TextureUsage::Sampled | TextureUsage::CopyDestination;
+	desc.label = label;
+	const TextureId volume = device.Create_Texture(desc);
+	EXPECT_TRUE(volume);
+	TextureRegion region;
+	region.width = LookupVolumeSize;
+	region.height = LookupVolumeSize;
+	region.depth = LookupVolumeSize;
+	device.Upload_Texture(volume, region, voxels.data(), LookupVolumeSize * 4, LookupVolumeSize * LookupVolumeSize * 4);
+	return volume;
+}
+
+Float4 Read_Voxel_RGBA(const std::vector<std::uint8_t> &voxels, int r, int g, int b)
+{
+	const std::size_t idx = ((static_cast<std::size_t>(b) * LookupVolumeSize + static_cast<std::size_t>(g)) *
+		LookupVolumeSize + static_cast<std::size_t>(r)) * 4;
+	return {voxels[idx + 2] / 255.0f, voxels[idx + 1] / 255.0f, voxels[idx + 0] / 255.0f, 1.0f};
+}
+
+Float4 Sample_Linear_Clamp_3D(const std::vector<std::uint8_t> &voxels, float u, float v, float w)
+{
+	const float maxIdx = static_cast<float>(LookupVolumeSize - 1);
+	const float fx = std::clamp(u * static_cast<float>(LookupVolumeSize) - 0.5f, 0.0f, maxIdx);
+	const float fy = std::clamp(v * static_cast<float>(LookupVolumeSize) - 0.5f, 0.0f, maxIdx);
+	const float fz = std::clamp(w * static_cast<float>(LookupVolumeSize) - 0.5f, 0.0f, maxIdx);
+	const int x0 = static_cast<int>(std::floor(fx));
+	const int y0 = static_cast<int>(std::floor(fy));
+	const int z0 = static_cast<int>(std::floor(fz));
+	const int x1 = std::min(x0 + 1, static_cast<int>(LookupVolumeSize - 1));
+	const int y1 = std::min(y0 + 1, static_cast<int>(LookupVolumeSize - 1));
+	const int z1 = std::min(z0 + 1, static_cast<int>(LookupVolumeSize - 1));
+	const float tx = fx - static_cast<float>(x0);
+	const float ty = fy - static_cast<float>(y0);
+	const float tz = fz - static_cast<float>(z0);
+
+	Float4 out{};
+	for (int ch = 0; ch < 4; ++ch)
+	{
+		const float c000 = Read_Voxel_RGBA(voxels, x0, y0, z0)[ch];
+		const float c100 = Read_Voxel_RGBA(voxels, x1, y0, z0)[ch];
+		const float c010 = Read_Voxel_RGBA(voxels, x0, y1, z0)[ch];
+		const float c110 = Read_Voxel_RGBA(voxels, x1, y1, z0)[ch];
+		const float c001 = Read_Voxel_RGBA(voxels, x0, y0, z1)[ch];
+		const float c101 = Read_Voxel_RGBA(voxels, x1, y0, z1)[ch];
+		const float c011 = Read_Voxel_RGBA(voxels, x0, y1, z1)[ch];
+		const float c111 = Read_Voxel_RGBA(voxels, x1, y1, z1)[ch];
+		const float c00 = c000 + (c100 - c000) * tx;
+		const float c10 = c010 + (c110 - c010) * tx;
+		const float c01 = c001 + (c101 - c001) * tx;
+		const float c11 = c011 + (c111 - c011) * tx;
+		const float c0 = c00 + (c10 - c00) * ty;
+		const float c1 = c01 + (c11 - c01) * ty;
+		out[ch] = c0 + (c1 - c0) * tz;
+	}
+	return out;
+}
+
+std::vector<std::uint8_t> Cpu_Color_Lookup(const std::vector<std::uint8_t> &scene, const std::vector<std::uint8_t> &voxels,
+	std::uint32_t width, std::uint32_t height, float blend)
+{
+	std::vector<std::uint8_t> out(std::size_t(width) * height * 4, 0);
+	for (std::uint32_t y = 0; y < height; ++y)
+		for (std::uint32_t x = 0; x < width; ++x)
+		{
+			const Float4 src = Read_Texel_RGBA(scene, width, static_cast<int>(x), static_cast<int>(y));
+			const Float4 graded = Sample_Linear_Clamp_3D(voxels, src[0], src[1], src[2]);
+			Float4 rgba = src;
+			for (int ch = 0; ch < 3; ++ch)
+				rgba[ch] = src[ch] + blend * (graded[ch] - src[ch]);
+			Store_BGRA(out, width, x, y, rgba);
+		}
+	return out;
+}
+
+TEST(RenderPostChain, ColorLookup3DVolumeMatchesCpuReference)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	W3DLayerPost post(*device);
+	std::string error;
+	if (!Backend_Has_Shaders(post, error))
+		GTEST_SKIP() << error;
+
+	const RetailFX::Effect effect = Make_Lookup_Effect();
+	ASSERT_TRUE(post.Configure_Lookup_Effect(effect, &error)) << error;
+	EXPECT_TRUE(post.Has_Lookup_Effect());
+
+	constexpr std::uint32_t width = 16;
+	constexpr std::uint32_t height = 16;
+	const auto scenePixels = Pattern_BGRA(width, height);
+	const TextureId scene = Upload_BGRA(*device, width, height, scenePixels, "lookup scene");
+	const auto voxels = Build_Lookup_Volume_BGRX();
+	const TextureId volume = Upload_Lookup_Volume(*device, voxels, "lookup volume");
+	post.Resize(static_cast<int>(width), static_cast<int>(height), 0);
+
+	for (const float blend : {0.5f, 1.0f})
+	{
+		W3DLayerPostSettings settings;
+		settings.enabled = true;
+		settings.lookupBlend = blend;
+		settings.lookupVolume = volume;
+
+		device->Begin_Frame();
+		const TextureId output = post.Apply(scene, settings);
+		ASSERT_TRUE(output);
+		EXPECT_NE(output.value, scene.value);
+		EXPECT_EQ(post.Counts().targets, 1u);
+		TextureRegion region;
+		region.width = width;
+		region.height = height;
+		const ReadbackId readback = device->Read_Texture(output, region);
+		ASSERT_TRUE(readback);
+		device->End_Frame();
+
+		ASSERT_TRUE(Wait_Readback(*device, readback));
+		std::vector<std::uint8_t> actual(width * height * 4);
+		ASSERT_TRUE(device->Take_Readback(readback, actual.data(), width * 4));
+		const auto expected = Cpu_Color_Lookup(scenePixels, voxels, width, height, blend);
+		const std::string tag = "lookup blend=" + std::to_string(blend);
+		Expect_Images_Near(actual, expected, 2, tag.c_str());
+		EXPECT_NE(actual, scenePixels);
+	}
+
+	W3DLayerPostSettings off;
+	off.enabled = true;
+	off.lookupBlend = 0.0f;
+	off.lookupVolume = volume;
+	device->Begin_Frame();
+	const TextureId untouched = post.Apply(scene, off);
+	device->End_Frame();
+	EXPECT_EQ(untouched.value, scene.value);
+
+	device->Release_Texture(volume);
+	device->Release_Texture(scene);
+}
+
+TEST(RenderPostChain, ColorLookupChainsWithBloomHdrAndFxaa)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	W3DLayerPost post(*device);
+	std::string error;
+	if (!Backend_Has_Shaders(post, error))
+		GTEST_SKIP() << error;
+
+	const RetailFX::Effect effect = Make_Lookup_Effect();
+	ASSERT_TRUE(post.Configure_Lookup_Effect(effect, &error)) << error;
+
+	constexpr std::uint32_t width = 16;
+	constexpr std::uint32_t height = 16;
+	const auto scenePixels = High_Contrast_Scene(width, height);
+	const TextureId scene = Upload_BGRA(*device, width, height, scenePixels, "lookup chain scene");
+	const auto voxels = Build_Lookup_Volume_BGRX();
+	const TextureId volume = Upload_Lookup_Volume(*device, voxels, "lookup chain volume");
+	post.Resize(static_cast<int>(width), static_cast<int>(height), 0);
+
+	W3DLayerPostSettings settings;
+	settings.enabled = true;
+	settings.lookupBlend = 0.75f;
+	settings.lookupVolume = volume;
+	settings.bloom = true;
+	settings.hdr = true;
+	settings.fxaa = true;
+
+	device->Begin_Frame();
+	const TextureId output = post.Apply(scene, settings);
+	ASSERT_TRUE(output);
+	EXPECT_NE(output.value, scene.value);
+	EXPECT_EQ(post.Counts().targets, 4u);
+	TextureRegion region;
+	region.width = width;
+	region.height = height;
+	const ReadbackId readback = device->Read_Texture(output, region);
+	ASSERT_TRUE(readback);
+	device->End_Frame();
+
+	ASSERT_TRUE(Wait_Readback(*device, readback));
+	std::vector<std::uint8_t> actual(width * height * 4);
+	ASSERT_TRUE(device->Take_Readback(readback, actual.data(), width * 4));
+
+	const auto graded = Cpu_Color_Lookup(scenePixels, voxels, width, height, 0.75f);
+	const auto expected = Cpu_Post_Chain(graded, width, height, true, true, true);
+	Expect_Images_Near(actual, expected, 2, "lookup+bloom+hdr+fxaa");
+
+	const auto withoutLookup = Cpu_Post_Chain(scenePixels, width, height, true, true, true);
+	EXPECT_NE(actual, withoutLookup);
+
+	device->Release_Texture(volume);
+	device->Release_Texture(scene);
 }
 
 }
