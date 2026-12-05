@@ -520,6 +520,7 @@ public:
 	Bool checkGroundFormationStep(const Coord3D& step, Bool& allowed);
 	Bool hasGroundFormationFallback(ObjectID anchor) const { return m_groundFormationFallbackAnchor == anchor; }
 	void clearGroundFormationFallback() { m_groundFormationFallbackAnchor = INVALID_ID; }
+	void issueGroundFormationFallback(ObjectID anchor, const Coord3D& slot);
 	UnsignedInt getPathAge() const { return TheGameLogic->getFrame() - m_pathTimestamp; }	///< return the "age" of the path
 	Bool isPathAvailable( const Coord3D *destination ) const; ///< does a path exist between us and the destination
 	Bool isQuickPathAvailable( const Coord3D *destination ) const;  ///< does a path (using quick pathfind) exist between us and the destination

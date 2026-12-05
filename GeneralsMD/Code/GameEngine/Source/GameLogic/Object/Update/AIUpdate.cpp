@@ -2455,6 +2455,8 @@ void AIUpdateInterface::friend_startingMove()
  */
 void AIUpdateInterface::friend_endingMove()
 {
+	if (m_groundFormationFallbackAnchor != INVALID_ID && getAIStateType() == AI_MOVE_TO)
+		clearGroundFormationFallback();
 	m_movementComplete = TRUE;
 	m_isMoving = FALSE;
 }
@@ -2552,6 +2554,13 @@ void AIUpdateInterface::beginGroundFormationStep(const Object& anchor, const Coo
 {
 	m_groundFormationAnchor = anchor.getID();
 	m_groundFormationSlot = slot;
+}
+
+void AIUpdateInterface::issueGroundFormationFallback(ObjectID anchor, const Coord3D& slot)
+{
+	aiMoveToPositionEvenIfSleeping(&slot, CMD_FROM_SCRIPT);
+	if (getAIStateType() == AI_MOVE_TO)
+		m_groundFormationFallbackAnchor = anchor;
 }
 
 Bool AIUpdateInterface::checkGroundFormationStep(const Coord3D& step, Bool& allowed)

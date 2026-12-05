@@ -943,7 +943,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (farFromSlot)
 			ai->dropMemberRoute();
 		const Bool directStep = HordeContain::canAttemptGroundFormationStep(member, goal);
-		if (farFromSlot || (directStep && ai->hasGroundFormationFallback(horde->getID())) || (!directStep &&
+		const Bool groundFallback = ai->hasGroundFormationFallback(horde->getID());
+		if (groundFallback && ai->getAIStateType() == AI_MOVE_TO)
+			continue;
+		if (farFromSlot || (directStep && groundFallback) || (!directStep &&
 			!HordeContain::canSteerToFormationGoal(member, goal) &&
 			(HordeContain::isFormationLineOpen(member, goal.turnInPlace ? goal.slot : goal.position) || !ai->planMemberRoute(goal.slot))))
 		{
@@ -951,7 +954,12 @@ UpdateSleepTime HordeAIUpdate::update()
 				continue;
 			if (ai->isAttacking() || (refresh && (ai->isIdle() ||
 				distanceSquared(*ai->getGoalPosition(), goal.slot) > FORMATION_REPATH_DISTANCE * FORMATION_REPATH_DISTANCE)))
-				ai->aiMoveToPositionEvenIfSleeping(&goal.slot, CMD_FROM_SCRIPT);
+			{
+				if (groundFallback)
+					ai->issueGroundFormationFallback(horde->getID(), goal.slot);
+				else
+					ai->aiMoveToPositionEvenIfSleeping(&goal.slot, CMD_FROM_SCRIPT);
+			}
 		}
 		else if (!ai->isIdle() || ai->isSteppingAsideForAlly())
 			ai->aiIdle(CMD_FROM_SCRIPT);
