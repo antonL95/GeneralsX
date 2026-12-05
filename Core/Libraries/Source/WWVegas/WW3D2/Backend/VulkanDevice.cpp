@@ -60,6 +60,8 @@ VkFormat Vulkan_Format(PixelFormat format)
 		return VK_FORMAT_B8G8R8A8_UNORM;
 	case PixelFormat::RGBA16Float:
 		return VK_FORMAT_R16G16B16A16_SFLOAT;
+	case PixelFormat::RGBA32Float:
+		return VK_FORMAT_R32G32B32A32_SFLOAT;
 	case PixelFormat::R8:
 	case PixelFormat::A8:
 		return VK_FORMAT_R8_UNORM;
@@ -331,6 +333,10 @@ public:
 		Capability.bcTextures = Vk.features.textureCompressionBC == VK_TRUE;
 		Capability.depthClipControl = Vk.features.depthClamp == VK_TRUE;
 		Capability.sampleCountMask = Target_Sample_Counts();
+		Capability.float32Filterable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) &&
+			Format_Has(VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
+		Capability.float32Blendable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) &&
+			Format_Has(VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT);
 		Capability.maxTextureSize = Limits.maxImageDimension2D;
 		Capability.maxAnisotropy =
 			Vk.features.samplerAnisotropy == VK_TRUE ? std::max<std::uint32_t>(1, std::uint32_t(Limits.maxSamplerAnisotropy)) : 1;
@@ -1163,6 +1169,13 @@ private:
 		if (error)
 			*error = Vulkan_Error(what, result);
 		return false;
+	}
+
+	bool Format_Has(VkFormat format, VkFormatFeatureFlags features) const
+	{
+		VkFormatProperties properties{};
+		vkGetPhysicalDeviceFormatProperties(Vk.physical, format, &properties);
+		return (properties.optimalTilingFeatures & features) == features;
 	}
 
 	bool Depth_Format_Supported(VkFormat format) const

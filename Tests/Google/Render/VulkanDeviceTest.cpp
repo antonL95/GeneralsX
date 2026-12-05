@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <thread>
@@ -85,5 +86,25 @@ TEST(VulkanDevice, TimesTheFrameSpanAndThePassesApart)
 	EXPECT_EQ(idle.cpuMilliseconds, 0.0);
 	EXPECT_GT(idle.frameSpanMilliseconds, 0.0);
 	device->Release_Texture(target);
+}
+
+TEST(VulkanDevice, CreatesBothFloat32FormatsAndPrintsTheirCaps)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+	const Capabilities &caps = device->Caps();
+	for (const PixelFormat format : {PixelFormat::R32Float, PixelFormat::RGBA32Float})
+	{
+		TextureDesc desc;
+		desc.format = format;
+		desc.width = 4;
+		desc.height = 4;
+		desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget;
+		const TextureId texture = device->Create_Texture(desc);
+		EXPECT_TRUE(texture) << static_cast<int>(format);
+		device->Release_Texture(texture);
+	}
+	std::printf("float32Filterable=%d float32Blendable=%d\n", caps.float32Filterable, caps.float32Blendable);
 }
 }
