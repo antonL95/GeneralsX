@@ -64,6 +64,7 @@
 #include "dx8vertexbuffer.h"
 #include "dx8indexbuffer.h"
 #include "FrameMath.h"
+#include "RenderStateSnapshot.h"
 #include "WW3D2/vertmaterial.h"
 
 /*
@@ -627,6 +628,9 @@ public:
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
 	static void Draw_List_Label(const char *label);
 	static const char *Current_Draw_List_Label();
+	static void State_Snapshot_Frame(unsigned frame);
+	static std::uint32_t Current_State_Snapshot() { return CurrentStateSnapshot; }
+	static const Render::StateSnapshots &State_Snapshots() { return StateSnapshotTable; }
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
 	static void Set_Texture_Observer(DX8TextureObserver *observer)
 	{
@@ -868,8 +872,14 @@ protected:
 	static DX8BufferObserver *BufferObserver;
 	static std::thread::id ObserverThread;
 	static std::atomic<unsigned long long> OffThreadObserverCalls;
-	static unsigned						RenderStates[256];
-	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
+	static Render::StateBlock			StateCache;
+	static unsigned						(&RenderStates)[256];
+	static unsigned						(&TextureStageStates)[MAX_TEXTURE_STAGES][32];
+	static Render::StateSnapshots		StateSnapshotTable;
+	static std::uint32_t				CurrentStateSnapshot;
+	static bool							StateSnapshotSkipRender;
+	static bool							StateSnapshotCheck;
+	static void Check_State_Snapshot(std::uint32_t id);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
 
 	// These fog settings are constant for all objects in a given scene,
@@ -1104,6 +1114,8 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 	}
 #endif
 
+	if (!StateSnapshotSkipRender)
+		StateSnapshotTable.Changed(Render::Render_State_Slot(state), RenderStates[state], value);
 	RenderStates[state]=value;
 	DX8CALL(SetRenderState( state, value ));
 	DX8_RECORD_RENDER_STATE_CHANGE();
@@ -1135,6 +1147,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 	}
 #endif
 
+	StateSnapshotTable.Changed(Render::Stage_State_Slot(stage, (unsigned int)state), TextureStageStates[stage][(unsigned int)state], value);
 	TextureStageStates[stage][(unsigned int)state]=value;
 	DX8CALL(SetTextureStageState( stage, state, value ));
 	DX8_RECORD_TEXTURE_STAGE_STATE_CHANGE();

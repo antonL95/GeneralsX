@@ -479,8 +479,15 @@ Vector3							DX8Wrapper::Ambient_Color;
 // shader system additions KJM ^
 
 bool								DX8Wrapper::world_identity;
-unsigned							DX8Wrapper::RenderStates[256];
-unsigned							DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][32];
+static_assert(sizeof(unsigned) == sizeof(std::uint32_t));
+static_assert(MAX_TEXTURE_STAGES == Render::SnapshotStages);
+Render::StateBlock				DX8Wrapper::StateCache;
+unsigned							(&DX8Wrapper::RenderStates)[256] = reinterpret_cast<unsigned (&)[256]>(DX8Wrapper::StateCache.render);
+unsigned							(&DX8Wrapper::TextureStageStates)[MAX_TEXTURE_STAGES][32] = reinterpret_cast<unsigned (&)[MAX_TEXTURE_STAGES][32]>(DX8Wrapper::StateCache.stage);
+Render::StateSnapshots			DX8Wrapper::StateSnapshotTable;
+std::uint32_t						DX8Wrapper::CurrentStateSnapshot = Render::NoSnapshot;
+bool								DX8Wrapper::StateSnapshotSkipRender = getenv("GENERALSX_TEST_STATE_SNAPSHOT_SKIP") != nullptr;
+bool								DX8Wrapper::StateSnapshotCheck = getenv("GENERALSX_TEST_STATE_SNAPSHOT_CHECK") != nullptr;
 IDirect3DBaseTexture8 *		DX8Wrapper::Textures[MAX_TEXTURE_STAGES];
 RenderStateStruct				DX8Wrapper::render_state;
 unsigned							DX8Wrapper::render_state_changed;
@@ -645,8 +652,76 @@ const char *DX8Wrapper::Current_Draw_List_Label()
 	return CurrentDrawListLabel;
 }
 
+namespace
+{
+struct StateSnapshotCheckFrame
+{
+	unsigned stale = 0;
+	unsigned deviceMismatch = 0;
+	unsigned unknown = 0;
+};
+StateSnapshotCheckFrame StateSnapshotCheckCounts;
+unsigned StateSnapshotFrameNumber = 0;
+bool StateSnapshotSlotReported[Render::SnapshotSlots] = {};
+const char *StateSnapshotLabel = "world";
+constexpr std::size_t StateSnapshotTableLimit = 16384;
+}
+
+void DX8Wrapper::State_Snapshot_Frame(unsigned frame)
+{
+	const Render::SnapshotFrameStats &stats = StateSnapshotTable.Frame_Stats();
+	if (StateSnapshotCheck && stats.draws > 0)
+		fprintf(stderr, "TEST state-snapshot frame=%u draws=%u dirty=%u distinct=%u stale=%u unknown=%u device_mismatch=%u\n",
+			StateSnapshotFrameNumber, stats.draws, stats.dirty, stats.distinct, StateSnapshotCheckCounts.stale,
+			StateSnapshotCheckCounts.unknown, StateSnapshotCheckCounts.deviceMismatch);
+	StateSnapshotTable.Begin_Frame();
+	StateSnapshotCheckCounts = {};
+	StateSnapshotFrameNumber = frame;
+}
+
+void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)
+{
+	if (!Render::Same_Block(StateSnapshotTable.Block(id), StateCache))
+		++StateSnapshotCheckCounts.stale;
+	IDirect3DDevice8 *device = _Get_D3D_Device8();
+	if (!device)
+		return;
+	unsigned unknown = 0;
+	bool mismatch = false;
+	for (std::size_t slot = 0; slot < Render::SnapshotSlots; ++slot)
+	{
+		const std::uint32_t cached = Render::Slot_Value(StateCache, slot);
+		if (cached == Render::SnapshotUnknownValue)
+		{
+			++unknown;
+			continue;
+		}
+		DWORD value = 0;
+		const bool renderState = slot < Render::SnapshotRenderStates;
+		const std::size_t index = renderState ? slot : slot - Render::SnapshotRenderStates;
+		const unsigned stage = renderState ? 0 : static_cast<unsigned>(index / Render::SnapshotStageStates);
+		const unsigned state = renderState ? static_cast<unsigned>(index) : static_cast<unsigned>(index % Render::SnapshotStageStates);
+		const HRESULT result = renderState ? device->GetRenderState(static_cast<D3DRENDERSTATETYPE>(state), &value)
+			: device->GetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), &value);
+		if (FAILED(result) || value == cached)
+			continue;
+		mismatch = true;
+		if (StateSnapshotSlotReported[slot])
+			continue;
+		StateSnapshotSlotReported[slot] = true;
+		fprintf(stderr, "TEST state-snapshot-mismatch frame=%u kind=%s stage=%u state=%u cache=0x%08x device=0x%08lx label=%s\n",
+			StateSnapshotFrameNumber, renderState ? "render" : "stage", stage, state, static_cast<unsigned>(cached),
+			static_cast<unsigned long>(value), StateSnapshotLabel);
+	}
+	if (mismatch)
+		++StateSnapshotCheckCounts.deviceMismatch;
+	if (unknown > StateSnapshotCheckCounts.unknown)
+		StateSnapshotCheckCounts.unknown = unknown;
+}
+
 void DX8Wrapper::Draw_List_Label(const char *label)
 {
+	StateSnapshotLabel = label;
 	if (!DrawListEnabled)
 		return;
 	CurrentDrawListLabel = label ? label : "world";
@@ -1045,6 +1120,7 @@ void DX8Wrapper::Invalidate_Cached_Render_States()
 		}
 		Textures[a]=nullptr;
 	}
+	StateSnapshotTable.Reset(StateCache);
 
 	ShaderClass::Invalidate();
 
@@ -2703,6 +2779,11 @@ void DX8Wrapper::Draw(
 	SNAPSHOT_SAY(("DX8 - draw"));
 
 	Apply_Render_State_Changes();
+	if (StateSnapshotTable.Distinct() >= StateSnapshotTableLimit)
+		StateSnapshotTable.Begin_Frame();
+	CurrentStateSnapshot = StateSnapshotTable.Capture(StateCache);
+	if (StateSnapshotCheck)
+		Check_State_Snapshot(CurrentStateSnapshot);
 	if (BufferObserver != nullptr)
 	{
 		if (render_state.vertex_buffers[0] && render_state.vertex_buffer_types[0] == BUFFER_TYPE_DX8)

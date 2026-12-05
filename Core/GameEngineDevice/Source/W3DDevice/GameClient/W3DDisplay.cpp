@@ -2759,6 +2759,7 @@ void W3DDisplay::draw()
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic)
 	{
+		DX8Wrapper::State_Snapshot_Frame(TheGameLogic->getFrame());
 		DX8Wrapper::Draw_List_Frame(TheGameLogic->getFrame());
 		DX8Wrapper::Draw_List_Label("world");
 		if (FixedFunctionCapture::Enabled())
