@@ -12,6 +12,14 @@
 
 namespace
 {
+void probeIdle(const RetailTestCommands::Context& ctx)
+{
+	const Object* source = ctx.requireObject(true);
+	if (const auto* ai = source ? source->getAI() : nullptr)
+		std::fprintf(stderr, "TEST skirmish-idle frame=%u unit=%u idle=%d\n",
+			ctx.frame, static_cast<UnsignedInt>(source->getID()), ai->isIdle());
+}
+
 void probeGuard(const RetailTestCommands::Context& ctx)
 {
 	const Object* source = ctx.requireObject(true);
@@ -71,6 +79,7 @@ namespace RetailTestCommands
 void registerRetailSkirmishTacticTestCommands()
 {
 #if !RTS_GENERALS
+	registerAction("skirmish-tactic-idle", probeIdle);
 	registerAction("skirmish-tactic-guard", probeGuard);
 	registerAction("skirmish-tactic-attack", probeAttack);
 	registerAction("skirmish-tactic-advance", probeAdvance);

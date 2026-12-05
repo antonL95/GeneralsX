@@ -27,14 +27,30 @@ check() {
                 split(words[8], id, "=")
                 capable = id[2]
             }
-            $1 == "AI_FLAG_CAPTURE" && $3 == 4 && !squad { size = $7; squad = $9 }
+            /^TEST skirmish-idle frame=124 / {
+                split($0, words, " ")
+                split(words[4], id, "=")
+                split(words[5], state, "=")
+                idle[id[2]] = state[2] + 0
+            }
+            $1 == "AI_FLAG_CAPTURE" && $2 == 124 && $3 == 4 && !squad {
+                size = $7; eligible = $8; squad = $9
+            }
             END {
-                split(capable "," escort[2] "," escort[1], order, ",")
-                expected = order[1]
+                count = 1
+                order[1] = capable
+                for (i = 2; i >= 1; i--)
+                    if (idle[escort[i]]) order[++count] = escort[i]
+                if (!capable || escorts != 2 || !(escort[1] in idle) || !(escort[2] in idle) ||
+                    !squad || size < 1 || size > count || eligible != count) {
+                    print "Flag squad or its eligible recruits were missing"
+                    exit 1
+                }
+                expected = capable
                 for (i = 2; i <= size; i++)
                     expected = expected "," order[i]
-                if (!squad || squad != expected) {
-                    print "Flag squad " squad " is not the unit registry prefix " expected
+                if (squad != expected) {
+                    print "Flag squad " squad " is not the eligible unit registry prefix " expected
                     exit 1
                 }
             }

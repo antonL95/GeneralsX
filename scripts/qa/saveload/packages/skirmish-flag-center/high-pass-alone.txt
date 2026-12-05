@@ -5,6 +5,8 @@
 100 create Player_2 MordorFighterHorde 0 2300,2000,0
 101 capture Player_1 SkirmishFlagCenterEscortHorde 1 Player_2
 107 capture Player_1 SkirmishFlagCenterEscortHorde 0 Player_2
+124 skirmish-tactic-idle Player_2 SkirmishFlagCenterEscortHorde 0
+124 skirmish-tactic-idle Player_2 SkirmishFlagCenterEscortHorde 1
 200 skirmish-tactic-capture Player_2 MordorFighterHorde 0 PlyrCivilian:SkirmishFlagCenterTargetFlag:0
 200 skirmish-tactic-guard Player_2 SkirmishFlagCenterEscortHorde 1 Player_2:MordorFighterHorde:0
 201 skirmish-tactic-capture Player_2 MordorFighterHorde 0 PlyrCivilian:SkirmishFlagCenterTargetFlag:0
