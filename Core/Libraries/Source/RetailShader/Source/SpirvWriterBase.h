@@ -223,6 +223,36 @@ protected:
 	}
 
 
+	Id perVertexOutput(bool clip)
+	{
+		const Id clipArray = m_module.typeArray(m_float, clip ? clipPlaneSlots : 1);
+		const Id cullArray = m_module.typeArray(m_float, 1);
+		const Id perVertex = m_module.typeStruct({m_vec4, m_float, clipArray, cullArray});
+		m_module.decorate(perVertex, Decoration::Block);
+		m_module.memberDecorate(perVertex, 0, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::Position)});
+		m_module.memberDecorate(perVertex, 0, Decoration::Invariant);
+		m_module.memberDecorate(perVertex, 1, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::PointSize)});
+		m_module.memberDecorate(perVertex, 2, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::ClipDistance)});
+		m_module.memberDecorate(perVertex, 3, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::CullDistance)});
+		return m_module.globalVariable(m_module.typePointer(StorageClass::Output, perVertex), StorageClass::Output);
+	}
+
+	void storePosition(Id perVertex, Id position, bool clip)
+	{
+		const Id outputVec4 = m_module.typePointer(StorageClass::Output, m_vec4);
+		store(m_module.op(Op::AccessChain, outputVec4, {perVertex, intConstant(0)}), position);
+		if (!clip)
+			return;
+		const Id outputFloat = m_module.typePointer(StorageClass::Output, m_float);
+		for (uint32_t plane = 0; plane < clipPlaneSlots; ++plane)
+		{
+			const Id planeValue = uniformRegister(m_memberClip, intConstant(static_cast<int32_t>(plane)));
+			const Id distance = m_module.op(Op::Dot, m_float, {planeValue, position});
+			store(m_module.op(Op::AccessChain, outputFloat, {perVertex, intConstant(2), intConstant(static_cast<int32_t>(plane))}),
+				distance);
+		}
+	}
+
 	Module m_module;
 	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;

@@ -180,8 +180,10 @@ enum class Glsl450 : uint32_t
 	FMax = 40,
 	FClamp = 43,
 	FMix = 46,
+	Length = 66,
 	Cross = 68,
-	Normalize = 69
+	Normalize = 69,
+	Reflect = 71
 };
 
 class Module

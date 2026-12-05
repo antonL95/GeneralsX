@@ -1,3 +1,4 @@
+#include "RetailShader/FixedFunction.h"
 #include "RetailShader/HandWritten.h"
 #include "RetailShader/Translator.h"
 
@@ -138,5 +139,52 @@ TEST(RetailShaderSpirvWriter, GlslWithoutGeneratedWordsIsRefusedNotCompiled)
 	auto shaders = handWrittenShaders();
 	shaders.front().translation.text += " ";
 	EXPECT_FALSE(handWrittenSpirv(shaders.front().translation.text));
+}
+
+TEST(RetailShaderSpirvWriter, OwnWriterWritesTheFixedFunctionFormsTheCapturesReach)
+{
+	Options own;
+	own.spirvWriter = SpirvWriter::Own;
+	std::string error;
+	FixedPixelKey pixel;
+	pixel.stages[0].colorOperation = StageOperation::Modulate;
+	pixel.stages[0].colorArguments = {StageArgument::Current, StageArgument::Texture, StageArgument::Diffuse};
+	pixel.stages[0].alphaOperation = StageOperation::SelectArg1;
+	pixel.stages[0].alphaArguments = {StageArgument::Current, StageArgument::Texture, StageArgument::Diffuse};
+	const auto pixelShader = fixedPixelShader(pixel, error, own);
+	ASSERT_TRUE(pixelShader) << error;
+	ASSERT_FALSE(pixelShader->spirv.empty());
+	EXPECT_EQ(pixelShader->spirv.front(), 0x07230203u);
+	EXPECT_TRUE(fixedPixelShader(pixel, error)->spirv.empty());
+	FixedVertexKey vertex;
+	vertex.normal = true;
+	vertex.diffuse = true;
+	vertex.texcoordSizes[0] = 2;
+	vertex.lighting = true;
+	vertex.lights[0] = LightKind::Directional;
+	vertex.clipPlanes = true;
+	const auto vertexShader = fixedVertexShader(vertex, error, own);
+	ASSERT_TRUE(vertexShader) << error;
+	ASSERT_FALSE(vertexShader->spirv.empty());
+	EXPECT_EQ(vertexShader->spirv.front(), 0x07230203u);
+}
+
+TEST(RetailShaderSpirvWriter, OwnWriterRefusesFixedFunctionFormsNoCaptureReaches)
+{
+	Options own;
+	own.spirvWriter = SpirvWriter::Own;
+	std::string error;
+	FixedPixelKey pixel;
+	pixel.stages[0].colorOperation = StageOperation::DotProduct3;
+	EXPECT_FALSE(fixedPixelShader(pixel, error, own));
+	EXPECT_NE(error.find("own SPIR-V writer does not cover fixed function colour operation"), std::string::npos) << error;
+	EXPECT_TRUE(fixedPixelShader(pixel, error)) << error;
+	FixedVertexKey vertex;
+	vertex.normal = true;
+	vertex.lighting = true;
+	vertex.lights[0] = LightKind::Spot;
+	EXPECT_FALSE(fixedVertexShader(vertex, error, own));
+	EXPECT_NE(error.find("point and spot lights"), std::string::npos) << error;
+	EXPECT_TRUE(fixedVertexShader(vertex, error)) << error;
 }
 }

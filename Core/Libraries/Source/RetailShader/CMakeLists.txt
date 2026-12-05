@@ -18,6 +18,7 @@ set(RETAIL_SHADER_SRC
     Source/EffectState.cpp
     Source/FixedDraw.cpp
     Source/FixedFunction.cpp
+    Source/FixedSpirv.cpp
     Source/GlslCommon.cpp
     Source/HandWritten.cpp
     Source/HandWrittenSpirv.h

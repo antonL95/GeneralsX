@@ -113,16 +113,7 @@ private:
 			m_inputIds[reg] = id;
 			m_interfaceIds.push_back(id);
 		}
-		const Id clipArray = m_module.typeArray(m_float, clipPlanes() ? clipPlaneSlots : 1);
-		const Id cullArray = m_module.typeArray(m_float, 1);
-		const Id perVertex = m_module.typeStruct({m_vec4, m_float, clipArray, cullArray});
-		m_module.decorate(perVertex, Decoration::Block);
-		m_module.memberDecorate(perVertex, 0, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::Position)});
-		m_module.memberDecorate(perVertex, 0, Decoration::Invariant);
-		m_module.memberDecorate(perVertex, 1, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::PointSize)});
-		m_module.memberDecorate(perVertex, 2, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::ClipDistance)});
-		m_module.memberDecorate(perVertex, 3, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::CullDistance)});
-		m_perVertex = m_module.globalVariable(m_module.typePointer(StorageClass::Output, perVertex), StorageClass::Output);
+		m_perVertex = perVertexOutput(clipPlanes());
 		m_interfaceIds.push_back(m_perVertex);
 		m_varyingSlots = m_varyings;
 		if (m_shader.major >= 3)
@@ -290,19 +281,7 @@ private:
 	void vertexEpilogue()
 	{
 		const Id p = load(m_shader.major >= 3 ? m_outputLocals.at(m_positionRegister) : m_oPos, m_vec4);
-		const Id outputVec4 = m_module.typePointer(StorageClass::Output, m_vec4);
-		store(m_module.op(Op::AccessChain, outputVec4, {m_perVertex, intConstant(0)}), p);
-		if (clipPlanes())
-		{
-			const Id outputFloat = m_module.typePointer(StorageClass::Output, m_float);
-			for (uint32_t plane = 0; plane < clipPlaneSlots; ++plane)
-			{
-				const Id planeValue = uniformRegister(m_memberClip, intConstant(static_cast<int32_t>(plane)));
-				const Id distance = m_module.op(Op::Dot, m_float, {planeValue, p});
-				store(m_module.op(Op::AccessChain, outputFloat, {m_perVertex, intConstant(2), intConstant(static_cast<int32_t>(plane))}),
-					distance);
-			}
-		}
+		storePosition(m_perVertex, p, clipPlanes());
 		const Id zero = floatConstant(0.0f), one = floatConstant(1.0f);
 		for (const auto &[location, slot] : m_varyingSlots)
 		{

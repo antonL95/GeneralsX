@@ -1,6 +1,7 @@
 #include "RetailShader/FixedFunction.h"
 
 #include "RetailShader/Glsl.h"
+#include "RetailShader/SpirvWriter.h"
 
 #include <map>
 #include <set>
@@ -529,14 +530,17 @@ uint64_t fixedKeyHash(const FixedPixelKey &key)
 
 std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::string &error, const Options &options)
 {
-	if (options.spirvWriter == SpirvWriter::Own)
-	{
-		error = "own SPIR-V writer does not cover fixed function yet";
-		return std::nullopt;
-	}
 	try
 	{
-		return VertexGenerator(key).run();
+		auto translation = VertexGenerator(key).run();
+		if (options.spirvWriter == SpirvWriter::Own)
+		{
+			auto words = writeFixedVertexSpirv(key, error);
+			if (!words)
+				return std::nullopt;
+			translation.spirv = std::move(*words);
+		}
+		return translation;
 	}
 	catch (const std::exception &failure)
 	{
@@ -547,17 +551,19 @@ std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::str
 
 std::optional<Translation> fixedPixelShader(const FixedPixelKey &key, std::string &error, const Options &options)
 {
-	if (options.spirvWriter == SpirvWriter::Own)
-	{
-		error = "own SPIR-V writer does not cover fixed function yet";
-		return std::nullopt;
-	}
 	try
 	{
 		PixelGenerator generator(key);
 		auto translation = generator.run();
 		if (generator.declaresBump())
 			translation.text.insert(translation.text.find("\tvec4 diffuse"), "\tvec3 bumpOffset = vec3(0.0);\n");
+		if (options.spirvWriter == SpirvWriter::Own)
+		{
+			auto words = writeFixedPixelSpirv(key, error);
+			if (!words)
+				return std::nullopt;
+			translation.spirv = std::move(*words);
+		}
 		return translation;
 	}
 	catch (const std::exception &failure)
