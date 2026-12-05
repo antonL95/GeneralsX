@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "RetailPass.h"
 #include "RetailShader/Spirv.h"
 
 #include <gtest/gtest.h>
@@ -375,6 +376,99 @@ void main() { color = payload; }
 		std::fclose(file);
 	}
 	EXPECT_EQ(frames, (std::vector<std::uint32_t>{2, 4}));
+	std::remove(path.c_str());
+}
+
+TEST(RenderDevice, WorldMeshPipelineAndSamplerMatchLegacyIssuedState)
+{
+	if (TestedBackend != Backend::Vulkan)
+		GTEST_SKIP() << "the issued state audit belongs to the Vulkan backend";
+	const std::string path = ::testing::TempDir() + "layer-world-mesh-state.jsonl";
+	std::remove(path.c_str());
+	setenv("GENERALSX_LAYER_DRAW_STATE", path.c_str(), 1);
+	setenv("GENERALSX_LAYER_DRAW_STATE_FRAME", "1", 1);
+	auto device = Make_Device();
+	unsetenv("GENERALSX_LAYER_DRAW_STATE");
+	unsetenv("GENERALSX_LAYER_DRAW_STATE_FRAME");
+	ASSERT_TRUE(device);
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+	const auto target = Color_Target(*device, PixelFormat::BGRA8, 8, 8);
+	ASSERT_TRUE(target);
+	TextureDesc texDesc;
+	texDesc.width = 4;
+	texDesc.height = 4;
+	texDesc.format = PixelFormat::BGRA8;
+	texDesc.label = "world mesh tex";
+	const auto texture = device->Create_Texture(texDesc);
+	ASSERT_TRUE(texture);
+
+	RetailShader::SamplerState samplerState;
+	samplerState.minFilter = RetailShader::Filter::Anisotropic;
+	samplerState.magFilter = RetailShader::Filter::Linear;
+	samplerState.mipFilter = RetailShader::MipFilter::Linear;
+	const auto sampler = device->Create_Sampler(
+		RetailPass::samplerFor(samplerState, RetailPass::worldSamplerDefaults(2)));
+	ASSERT_TRUE(sampler);
+
+	std::string error;
+	auto base = Test_Draw_Desc(*device, PixelFormat::BGRA8, R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = payload; }
+)", error);
+	ASSERT_TRUE(base.vertexLayout) << error;
+	const auto psWords = RetailShader::spirvFromGlsl(R"(#version 450
+layout(set = 0, binding = 2) uniform sampler2D tex0;
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = payload * texture(tex0, vec2(0.5, 0.5)); }
+)", true, error);
+	ASSERT_TRUE(psWords) << error;
+	ShaderDesc psDesc;
+	psDesc.stage = ShaderStage::Pixel;
+	psDesc.spirv = psWords->data();
+	psDesc.spirvWords = psWords->size();
+	psDesc.textureSlotMask = 1u;
+	base.pixelShader = device->Create_Shader(psDesc, &error);
+	ASSERT_TRUE(base.pixelShader) << error;
+	base.label = "world mesh state";
+	RetailShader::PassState passState;
+	const auto pipelineDesc = RetailPass::worldPipelineFor(passState, base);
+	const auto pipeline = device->Create_Pipeline(pipelineDesc, &error);
+	ASSERT_TRUE(pipeline) << error;
+
+	const std::array<TestVertex, 3> triangle{{
+		{-1, -1, 0.5f, 1, 0, 0, 1},
+		{1, -1, 0.5f, 1, 0, 0, 1},
+		{-1, 1, 0.5f, 1, 0, 0, 1}
+	}};
+	device->Set_Draw_Audit_Frame(1);
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device->Begin_Pass(pass);
+	const TextureBinding binding{texture, sampler};
+	ASSERT_TRUE(device->Set_Textures(ShaderStage::Pixel, 0, &binding, 1));
+	Draw_Test_Vertices(*device, pipeline, triangle);
+	device->End_Pass();
+	device->End_Frame();
+	device.reset();
+
+	std::string record;
+	if (FILE *file = std::fopen(path.c_str(), "r"))
+	{
+		char line[8192];
+		while (std::fgets(line, sizeof(line), file))
+			if (std::strstr(line, "world mesh state"))
+				record = line;
+		std::fclose(file);
+	}
+	ASSERT_FALSE(record.empty());
+	EXPECT_NE(record.find("\"writeMask\":7"), std::string::npos) << record;
+	EXPECT_NE(record.find("\"anisotropy\":2"), std::string::npos) << record;
 	std::remove(path.c_str());
 }
 

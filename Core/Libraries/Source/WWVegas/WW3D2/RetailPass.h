@@ -44,10 +44,13 @@ struct Issue
 
 Render::PipelineDesc pipelineFor(const RetailShader::PassState &state, Render::PipelineDesc base,
 	std::vector<Issue> *issues = nullptr);
+Render::PipelineDesc worldPipelineFor(const RetailShader::PassState &state, Render::PipelineDesc base,
+	std::vector<Issue> *issues = nullptr);
 DynamicState dynamicFor(const RetailShader::PassState &state);
 void fixedUniformsFor(const RetailShader::PassState &state, RetailShader::FixedState &fixed);
 Render::SamplerDesc samplerFor(const RetailShader::SamplerState &state, Render::SamplerDesc base = {},
 	std::vector<Issue> *issues = nullptr);
+Render::SamplerDesc worldSamplerDefaults(std::uint32_t inheritedMaxAnisotropy);
 
 RetailShader::Options optionsFor(const RetailShader::PassState &state, const BoundStages &bound, bool legacyPixelShader,
 	RetailShader::Options base = {});

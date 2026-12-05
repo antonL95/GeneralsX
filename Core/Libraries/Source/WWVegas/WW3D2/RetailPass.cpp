@@ -244,6 +244,23 @@ Render::SamplerDesc samplerFor(const SamplerState &state, Render::SamplerDesc ba
 	return base;
 }
 
+Render::PipelineDesc worldPipelineFor(const RetailShader::PassState &state, Render::PipelineDesc base,
+	std::vector<Issue> *issues)
+{
+	auto desc = pipelineFor(state, std::move(base), issues);
+	desc.blend[0].writeMask &= Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+	return desc;
+}
+
+Render::SamplerDesc worldSamplerDefaults(std::uint32_t inheritedMaxAnisotropy)
+{
+	Render::SamplerDesc defaults;
+	defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
+	defaults.mipFilter = Render::MipFilter::None;
+	defaults.maxAnisotropy = std::max(1u, inheritedMaxAnisotropy);
+	return defaults;
+}
+
 RetailShader::Options optionsFor(const PassState &state, const BoundStages &bound, bool legacyPixelShader,
 	RetailShader::Options base)
 {
