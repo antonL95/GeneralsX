@@ -223,6 +223,11 @@ target_precompile_headers(z_gameenginedevice PRIVATE
     [["PchCompat.h"]] # TheSuperHackers @build 08/02/2026 Platform-safe windows.h wrapper
 )
 
+set_source_files_properties(
+    ${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerTerrainDraw.cpp
+    PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+)
+
 target_link_libraries(z_gameenginedevice PRIVATE
     corei_gameenginedevice_private
     zi_always

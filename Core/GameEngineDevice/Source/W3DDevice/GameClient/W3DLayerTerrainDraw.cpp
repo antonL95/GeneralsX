@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
+#include "WW3D2/FrameMath.h"
 #include "WW3D2/RenderEffectLayouts.h"
 #include "WW3D2/RenderTextureConvert.h"
 #include "WW3D2/RenderTextureDesc.h"
@@ -66,6 +67,31 @@ void Set_Identity(float (&matrix)[4][4])
 	matrix[3][3] = 1.0f;
 }
 
+void Multiply_RowMajor(const float (&a)[4][4], const float (&b)[4][4], float (&out)[4][4])
+{
+	float result[4][4] = {};
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			result[r][c] = a[r][0] * b[0][c] + a[r][1] * b[1][c] + a[r][2] * b[2][c] + a[r][3] * b[3][c];
+	std::memcpy(out, result, sizeof(out));
+}
+
+void Make_Translation_RowMajor(float tx, float ty, float tz, float (&out)[4][4])
+{
+	Set_Identity(out);
+	out[3][0] = tx;
+	out[3][1] = ty;
+	out[3][2] = tz;
+}
+
+void Make_Scaling_RowMajor(float sx, float sy, float sz, float (&out)[4][4])
+{
+	Set_Identity(out);
+	out[0][0] = sx;
+	out[1][1] = sy;
+	out[2][2] = sz;
+}
+
 std::string Safe_Error(std::string *out, const std::string &text)
 {
 	if (out)
@@ -112,6 +138,113 @@ bool Build_Effect_Vertex_Layout(Render::Device &device, Render::EffectVertexForm
 	}
 	return true;
 }
+}
+
+bool Compute_Terrain_Viewport(const W3DLayerTerrainViewportInput &input,
+	Render::Viewport &viewport, Render::ScissorRect &scissor)
+{
+	if (input.targetWidth <= 0 || input.targetHeight <= 0)
+		return false;
+	const Render::ViewportPixels pixels = Render::Camera_Viewport(
+		input.minX, input.minY, input.maxX, input.maxY, input.targetWidth, input.targetHeight);
+	if (pixels.width == 0 || pixels.height == 0)
+		return false;
+	viewport.x = static_cast<float>(pixels.x);
+	viewport.y = static_cast<float>(pixels.y);
+	viewport.width = static_cast<float>(pixels.width);
+	viewport.height = static_cast<float>(pixels.height);
+	viewport.minDepth = input.minDepth;
+	viewport.maxDepth = input.maxDepth;
+	scissor.x = static_cast<std::int32_t>(pixels.x);
+	scissor.y = static_cast<std::int32_t>(pixels.y);
+	scissor.width = static_cast<std::uint32_t>(pixels.width);
+	scissor.height = static_cast<std::uint32_t>(pixels.height);
+	return true;
+}
+
+void Transpose_D3D_Projection(const float (&d3dProjectionColMajor)[4][4], float zNear, float zFar,
+	int zBias, float (&outRowMajor)[4][4])
+{
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			outRowMajor[r][c] = d3dProjectionColMajor[c][r];
+	if (zBias != 0 && zNear != zFar)
+		Render::Apply_Z_Bias(&outRowMajor[0][0], zBias, zNear, zFar);
+}
+
+void Compute_D3D_Projection_From_WW(const float (&wwProjectionColMajor)[4][4], float zNear, float zFar,
+	bool perspective, int zBias, float (&outRowMajor)[4][4])
+{
+	float remapped[4][4] = {};
+	std::memcpy(remapped, wwProjectionColMajor, sizeof(remapped));
+	if (zFar != zNear)
+	{
+		const float oozdiff = static_cast<float>(1.0 / (zFar - zNear));
+		if (perspective)
+		{
+			remapped[2][2] = -(zFar) * oozdiff;
+			remapped[2][3] = -(zFar * zNear) * oozdiff;
+		}
+		else
+		{
+			remapped[2][2] = -oozdiff;
+			remapped[2][3] = -zNear * oozdiff;
+		}
+	}
+	Transpose_D3D_Projection(remapped, zNear, zFar, zBias, outRowMajor);
+}
+
+bool Compute_Shroud_Projection_Matrix(const float (&inverseView)[4][4],
+	const W3DLayerShroudProjectionInput &input, float (&outMatrix)[4][4])
+{
+	if (input.cellWidth <= 0.0f || input.cellHeight <= 0.0f || input.textureWidth <= 0 || input.textureHeight <= 0)
+		return false;
+	const float xoffset = input.hasMap ? (-input.drawOriginX + input.cellWidth) : 0.0f;
+	const float yoffset = input.hasMap ? (-input.drawOriginY + input.cellHeight) : 0.0f;
+	const float scaleX = 1.0f / (input.cellWidth * static_cast<float>(input.textureWidth));
+	const float scaleY = 1.0f / (input.cellHeight * static_cast<float>(input.textureHeight));
+	float offset[4][4] = {};
+	float scale[4][4] = {};
+	float temp[4][4] = {};
+	Make_Translation_RowMajor(xoffset, yoffset, 0.0f, offset);
+	Make_Scaling_RowMajor(scaleX, scaleY, 1.0f, scale);
+	Multiply_RowMajor(inverseView, offset, temp);
+	Multiply_RowMajor(temp, scale, outMatrix);
+	return true;
+}
+
+void Compute_Noise1_Projection_Matrix(const float (&inverseView)[4][4],
+	const std::array<float, 4> &cloudUV, float (&outMatrix)[4][4])
+{
+	float scale[4][4] = {};
+	float offset[4][4] = {};
+	float temp[4][4] = {};
+	Make_Scaling_RowMajor(cloudUV[0], cloudUV[1], 1.0f, scale);
+	Make_Translation_RowMajor(cloudUV[2], cloudUV[3], 0.0f, offset);
+	Multiply_RowMajor(inverseView, scale, temp);
+	Multiply_RowMajor(temp, offset, outMatrix);
+}
+
+void Compute_Noise2_Projection_Matrix(const float (&inverseView)[4][4],
+	const W3DLayerNoise2ProjectionInput &input, float (&outMatrix)[4][4])
+{
+	float scale[4][4] = {};
+	if (input.macroStretched)
+	{
+		const int border = 2 * input.borderSize;
+		const float width = static_cast<float>(input.xExtent - border - 1) * input.mapXYFactor;
+		const float height = static_cast<float>(input.yExtent - border - 1) * input.mapXYFactor;
+		if (width > 0.0f && height > 0.0f)
+		{
+			Make_Scaling_RowMajor(1.0f / width, 1.0f / height, 1.0f, scale);
+			Multiply_RowMajor(inverseView, scale, outMatrix);
+			return;
+		}
+	}
+	const float stretchFactor = 1.0f / (63.0f * input.mapXYFactor / 2.0f);
+	const float repeat = input.hasRetailEnvironment ? (1.0f / 660.0f) : stretchFactor;
+	Make_Scaling_RowMajor(repeat, repeat, 1.0f, scale);
+	Multiply_RowMajor(inverseView, scale, outMatrix);
 }
 
 void Box_Filter_A1R5G5B5_Mip(const std::uint16_t *source, std::uint32_t sourceWidth, std::uint32_t sourceHeight,
@@ -356,6 +489,12 @@ void W3DLayerTerrainDraw::Begin(const Render::TargetFormats &formats, const Rend
 	CurrentViewport = viewport;
 	CurrentScissor = scissor;
 	Active = true;
+}
+
+void W3DLayerTerrainDraw::Set_Viewport(const Render::Viewport &viewport, const Render::ScissorRect &scissor)
+{
+	CurrentViewport = viewport;
+	CurrentScissor = scissor;
 }
 
 void W3DLayerTerrainDraw::End()

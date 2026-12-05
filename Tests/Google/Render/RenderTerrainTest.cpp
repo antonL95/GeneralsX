@@ -8,13 +8,16 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if !defined(RENDER_TEST_BACKEND)
@@ -1564,5 +1567,334 @@ TEST(RenderTerrain, TerrainScorchesAndTracksAlphaBlend)
 	device->Release_Texture(scorchTex);
 	device->Release_Texture(depthTarget);
 	device->Release_Texture(colorTarget);
+}
+
+void Expect_Matrix_Near(const float (&actual)[4][4], const float (&expected)[4][4], float tolerance)
+{
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+		{
+			const float scale = std::max(1.0f, std::max(std::abs(actual[r][c]), std::abs(expected[r][c])));
+			EXPECT_NEAR(actual[r][c], expected[r][c], tolerance * scale) << "row=" << r << " col=" << c;
+		}
+}
+
+void Make_Camera_View_And_Inverse(float yaw, float pitch, float eyeX, float eyeY, float eyeZ,
+	float (&viewRowMajor)[4][4], float (&invViewRowMajor)[4][4])
+{
+	const float cy = std::cos(yaw);
+	const float sy = std::sin(yaw);
+	const float cp = std::cos(pitch);
+	const float sp = std::sin(pitch);
+
+	const float r00 = cy;
+	const float r01 = -sy * cp;
+	const float r02 = sy * sp;
+	const float r10 = sy;
+	const float r11 = cy * cp;
+	const float r12 = -cy * sp;
+	const float r20 = 0.0f;
+	const float r21 = sp;
+	const float r22 = cp;
+
+	invViewRowMajor[0][0] = r00;
+	invViewRowMajor[0][1] = r10;
+	invViewRowMajor[0][2] = r20;
+	invViewRowMajor[0][3] = 0.0f;
+	invViewRowMajor[1][0] = r01;
+	invViewRowMajor[1][1] = r11;
+	invViewRowMajor[1][2] = r21;
+	invViewRowMajor[1][3] = 0.0f;
+	invViewRowMajor[2][0] = r02;
+	invViewRowMajor[2][1] = r12;
+	invViewRowMajor[2][2] = r22;
+	invViewRowMajor[2][3] = 0.0f;
+	invViewRowMajor[3][0] = eyeX;
+	invViewRowMajor[3][1] = eyeY;
+	invViewRowMajor[3][2] = eyeZ;
+	invViewRowMajor[3][3] = 1.0f;
+
+	viewRowMajor[0][0] = r00;
+	viewRowMajor[0][1] = r01;
+	viewRowMajor[0][2] = r02;
+	viewRowMajor[0][3] = 0.0f;
+	viewRowMajor[1][0] = r10;
+	viewRowMajor[1][1] = r11;
+	viewRowMajor[1][2] = r12;
+	viewRowMajor[1][3] = 0.0f;
+	viewRowMajor[2][0] = r20;
+	viewRowMajor[2][1] = r21;
+	viewRowMajor[2][2] = r22;
+	viewRowMajor[2][3] = 0.0f;
+	viewRowMajor[3][0] = -(r00 * eyeX + r10 * eyeY + r20 * eyeZ);
+	viewRowMajor[3][1] = -(r01 * eyeX + r11 * eyeY + r21 * eyeZ);
+	viewRowMajor[3][2] = -(r02 * eyeX + r12 * eyeY + r22 * eyeZ);
+	viewRowMajor[3][3] = 1.0f;
+}
+
+bool Invert_4x4_RowMajor(const float (&m)[4][4], float (&inv)[4][4])
+{
+	double a[4][8] = {};
+	for (unsigned r = 0; r < 4; ++r)
+	{
+		for (unsigned c = 0; c < 4; ++c)
+			a[r][c] = m[r][c];
+		a[r][r + 4] = 1.0;
+	}
+	for (unsigned col = 0; col < 4; ++col)
+	{
+		unsigned pivot = col;
+		for (unsigned r = col + 1; r < 4; ++r)
+			if (std::abs(a[r][col]) > std::abs(a[pivot][col]))
+				pivot = r;
+		if (std::abs(a[pivot][col]) < 1e-12)
+			return false;
+		if (pivot != col)
+			for (unsigned c = 0; c < 8; ++c)
+				std::swap(a[col][c], a[pivot][c]);
+		const double div = a[col][col];
+		for (unsigned c = 0; c < 8; ++c)
+			a[col][c] /= div;
+		for (unsigned r = 0; r < 4; ++r)
+		{
+			if (r == col)
+				continue;
+			const double factor = a[r][col];
+			for (unsigned c = 0; c < 8; ++c)
+				a[r][c] -= factor * a[col][c];
+		}
+	}
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			inv[r][c] = static_cast<float>(a[r][c + 4]);
+	return true;
+}
+
+void Multiply_4x4_Ref(const float (&a)[4][4], const float (&b)[4][4], float (&out)[4][4])
+{
+	float r[4][4] = {};
+	for (unsigned i = 0; i < 4; ++i)
+		for (unsigned j = 0; j < 4; ++j)
+			r[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j] + a[i][3] * b[3][j];
+	std::memcpy(out, r, sizeof(out));
+}
+
+TEST(RenderTerrain, TerrainViewportMatchesCameraApply)
+{
+	W3DLayerTerrainViewportInput full;
+	full.minX = 0.0f;
+	full.minY = 0.0f;
+	full.maxX = 1.0f;
+	full.maxY = 1.0f;
+	full.targetWidth = 1280;
+	full.targetHeight = 720;
+	full.minDepth = 0.0f;
+	full.maxDepth = 1.0f;
+	Viewport vp;
+	ScissorRect scissor;
+	ASSERT_TRUE(Compute_Terrain_Viewport(full, vp, scissor));
+	EXPECT_FLOAT_EQ(vp.x, 0.0f);
+	EXPECT_FLOAT_EQ(vp.y, 0.0f);
+	EXPECT_FLOAT_EQ(vp.width, 1280.0f);
+	EXPECT_FLOAT_EQ(vp.height, 720.0f);
+	EXPECT_FLOAT_EQ(vp.minDepth, 0.0f);
+	EXPECT_FLOAT_EQ(vp.maxDepth, 1.0f);
+	EXPECT_EQ(scissor.x, 0);
+	EXPECT_EQ(scissor.y, 0);
+	EXPECT_EQ(scissor.width, 1280u);
+	EXPECT_EQ(scissor.height, 720u);
+
+	W3DLayerTerrainViewportInput tactical;
+	tactical.minX = 0.05f;
+	tactical.minY = 0.025f;
+	tactical.maxX = 0.95f;
+	tactical.maxY = 0.8125f;
+	tactical.targetWidth = 1024;
+	tactical.targetHeight = 768;
+	tactical.minDepth = 0.05f;
+	tactical.maxDepth = 0.95f;
+	ASSERT_TRUE(Compute_Terrain_Viewport(tactical, vp, scissor));
+	const unsigned int legacyX = static_cast<unsigned int>(tactical.minX * static_cast<float>(tactical.targetWidth));
+	const unsigned int legacyY = static_cast<unsigned int>(tactical.minY * static_cast<float>(tactical.targetHeight));
+	const unsigned int legacyW = static_cast<unsigned int>((tactical.maxX - tactical.minX) * static_cast<float>(tactical.targetWidth));
+	const unsigned int legacyH = static_cast<unsigned int>((tactical.maxY - tactical.minY) * static_cast<float>(tactical.targetHeight));
+	EXPECT_FLOAT_EQ(vp.x, static_cast<float>(legacyX));
+	EXPECT_FLOAT_EQ(vp.y, static_cast<float>(legacyY));
+	EXPECT_FLOAT_EQ(vp.width, static_cast<float>(legacyW));
+	EXPECT_FLOAT_EQ(vp.height, static_cast<float>(legacyH));
+	EXPECT_FLOAT_EQ(vp.minDepth, 0.05f);
+	EXPECT_FLOAT_EQ(vp.maxDepth, 0.95f);
+	EXPECT_EQ(scissor.x, static_cast<std::int32_t>(legacyX));
+	EXPECT_EQ(scissor.y, static_cast<std::int32_t>(legacyY));
+	EXPECT_EQ(scissor.width, legacyW);
+	EXPECT_EQ(scissor.height, legacyH);
+
+	W3DLayerTerrainViewportInput empty = tactical;
+	empty.maxX = empty.minX;
+	EXPECT_FALSE(Compute_Terrain_Viewport(empty, vp, scissor));
+}
+
+TEST(RenderTerrain, TerrainProjectionMatchesLegacyCamera)
+{
+	const float zNear = 10.0f;
+	const float zFar = 2500.0f;
+	float wwPersp[4][4] = {};
+	wwPersp[0][0] = 1.6f;
+	wwPersp[1][1] = 2.133333f;
+	wwPersp[2][2] = -(zFar + zNear) / (zFar - zNear);
+	wwPersp[2][3] = -(2.0f * zFar * zNear) / (zFar - zNear);
+	wwPersp[3][2] = -1.0f;
+
+	float actual[4][4] = {};
+	Compute_D3D_Projection_From_WW(wwPersp, zNear, zFar, true, 0, actual);
+
+	float legacyCol[4][4] = {};
+	std::memcpy(legacyCol, wwPersp, sizeof(legacyCol));
+	const float oozdiff = static_cast<float>(1.0 / (zFar - zNear));
+	legacyCol[2][2] = -zFar * oozdiff;
+	legacyCol[2][3] = -(zFar * zNear) * oozdiff;
+	float legacyRow[4][4] = {};
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			legacyRow[r][c] = legacyCol[c][r];
+	Expect_Matrix_Near(actual, legacyRow, 1e-6f);
+
+	float actualBiased[4][4] = {};
+	Compute_D3D_Projection_From_WW(wwPersp, zNear, zFar, true, 4, actualBiased);
+	float legacyBiased[4][4] = {};
+	std::memcpy(legacyBiased, legacyRow, sizeof(legacyBiased));
+	legacyBiased[2][2] -= (4.0f / 16.0f) * (1.0f / (zFar - zNear)) * legacyBiased[3][2];
+	Expect_Matrix_Near(actualBiased, legacyBiased, 1e-6f);
+
+	float wwOrtho[4][4] = {};
+	wwOrtho[0][0] = 0.004f;
+	wwOrtho[1][1] = 0.005f;
+	wwOrtho[2][2] = -2.0f / (zFar - zNear);
+	wwOrtho[2][3] = -(zFar + zNear) / (zFar - zNear);
+	wwOrtho[3][3] = 1.0f;
+	float actualOrtho[4][4] = {};
+	Compute_D3D_Projection_From_WW(wwOrtho, zNear, zFar, false, 0, actualOrtho);
+	float legacyOrtho[4][4] = {};
+	for (unsigned r = 0; r < 4; ++r)
+		for (unsigned c = 0; c < 4; ++c)
+			legacyOrtho[r][c] = wwOrtho[c][r];
+	legacyOrtho[2][2] = -oozdiff;
+	legacyOrtho[3][2] = -zNear * oozdiff;
+	Expect_Matrix_Near(actualOrtho, legacyOrtho, 1e-6f);
+}
+
+TEST(RenderTerrain, ShroudProjectionMatchesLegacyShader)
+{
+	float view[4][4] = {};
+	float invView[4][4] = {};
+	Make_Camera_View_And_Inverse(0.62f, -0.78f, 1420.5f, 985.25f, 340.0f, view, invView);
+
+	float legacyInv[4][4] = {};
+	ASSERT_TRUE(Invert_4x4_RowMajor(view, legacyInv));
+	Expect_Matrix_Near(invView, legacyInv, 1e-4f);
+
+	W3DLayerShroudProjectionInput input;
+	input.cellWidth = 20.0f;
+	input.cellHeight = 20.0f;
+	input.drawOriginX = 120.0f;
+	input.drawOriginY = 80.0f;
+	input.textureWidth = 128;
+	input.textureHeight = 128;
+	input.hasMap = true;
+
+	float actual[4][4] = {};
+	ASSERT_TRUE(Compute_Shroud_Projection_Matrix(invView, input, actual));
+
+	float legacyOffset[4][4] = {};
+	Fill_Identity(legacyOffset);
+	legacyOffset[3][0] = -input.drawOriginX + input.cellWidth;
+	legacyOffset[3][1] = -input.drawOriginY + input.cellHeight;
+	float legacyScale[4][4] = {};
+	Fill_Identity(legacyScale);
+	legacyScale[0][0] = 1.0f / (input.cellWidth * static_cast<float>(input.textureWidth));
+	legacyScale[1][1] = 1.0f / (input.cellHeight * static_cast<float>(input.textureHeight));
+	float temp[4][4] = {};
+	float legacy[4][4] = {};
+	Multiply_4x4_Ref(legacyInv, legacyOffset, temp);
+	Multiply_4x4_Ref(temp, legacyScale, legacy);
+	Expect_Matrix_Near(actual, legacy, 1e-5f);
+
+	const float worldPt[4] = {1520.0f, 1060.0f, 42.0f, 1.0f};
+	float camPt[4] = {};
+	for (unsigned c = 0; c < 4; ++c)
+		camPt[c] = worldPt[0] * view[0][c] + worldPt[1] * view[1][c] + worldPt[2] * view[2][c] + worldPt[3] * view[3][c];
+	const float u = camPt[0] * actual[0][0] + camPt[1] * actual[1][0] + camPt[2] * actual[2][0] + camPt[3] * actual[3][0];
+	const float v = camPt[0] * actual[0][1] + camPt[1] * actual[1][1] + camPt[2] * actual[2][1] + camPt[3] * actual[3][1];
+	EXPECT_NEAR(u, (worldPt[0] - input.drawOriginX + input.cellWidth) / (input.cellWidth * input.textureWidth), 1e-4f);
+	EXPECT_NEAR(v, (worldPt[1] - input.drawOriginY + input.cellHeight) / (input.cellHeight * input.textureHeight), 1e-4f);
+}
+
+TEST(RenderTerrain, RoadNoiseProjectionsMatchLegacyShader)
+{
+	float view[4][4] = {};
+	float invView[4][4] = {};
+	Make_Camera_View_And_Inverse(-0.45f, -0.82f, 2100.0f, 1650.0f, 410.0f, view, invView);
+
+	float legacyInv[4][4] = {};
+	ASSERT_TRUE(Invert_4x4_RowMajor(view, legacyInv));
+
+	const std::array<float, 4> cloudUV = {1.0f / 720.0f, 1.0f / 640.0f, 0.3125f, 0.6875f};
+	float actualNoise1[4][4] = {};
+	Compute_Noise1_Projection_Matrix(invView, cloudUV, actualNoise1);
+
+	float legacyScale1[4][4] = {};
+	Fill_Identity(legacyScale1);
+	legacyScale1[0][0] = cloudUV[0];
+	legacyScale1[1][1] = cloudUV[1];
+	float legacyOffset1[4][4] = {};
+	Fill_Identity(legacyOffset1);
+	legacyOffset1[3][0] = cloudUV[2];
+	legacyOffset1[3][1] = cloudUV[3];
+	float temp1[4][4] = {};
+	float legacyNoise1[4][4] = {};
+	Multiply_4x4_Ref(legacyInv, legacyScale1, temp1);
+	Multiply_4x4_Ref(temp1, legacyOffset1, legacyNoise1);
+	Expect_Matrix_Near(actualNoise1, legacyNoise1, 1e-5f);
+
+	W3DLayerNoise2ProjectionInput stretched;
+	stretched.macroStretched = true;
+	stretched.hasRetailEnvironment = true;
+	stretched.xExtent = 320;
+	stretched.yExtent = 260;
+	stretched.borderSize = 20;
+	stretched.mapXYFactor = 10.0f;
+	float actualStretched[4][4] = {};
+	Compute_Noise2_Projection_Matrix(invView, stretched, actualStretched);
+	float legacyScaleS[4][4] = {};
+	Fill_Identity(legacyScaleS);
+	legacyScaleS[0][0] = 1.0f / ((320 - 40 - 1) * 10.0f);
+	legacyScaleS[1][1] = 1.0f / ((260 - 40 - 1) * 10.0f);
+	float legacyStretched[4][4] = {};
+	Multiply_4x4_Ref(legacyInv, legacyScaleS, legacyStretched);
+	Expect_Matrix_Near(actualStretched, legacyStretched, 1e-5f);
+
+	W3DLayerNoise2ProjectionInput retailRepeat = stretched;
+	retailRepeat.macroStretched = false;
+	float actualRetail[4][4] = {};
+	Compute_Noise2_Projection_Matrix(invView, retailRepeat, actualRetail);
+	float legacyScaleR[4][4] = {};
+	Fill_Identity(legacyScaleR);
+	legacyScaleR[0][0] = 1.0f / 660.0f;
+	legacyScaleR[1][1] = 1.0f / 660.0f;
+	float legacyRetail[4][4] = {};
+	Multiply_4x4_Ref(legacyInv, legacyScaleR, legacyRetail);
+	Expect_Matrix_Near(actualRetail, legacyRetail, 1e-5f);
+
+	W3DLayerNoise2ProjectionInput legacyRepeat = retailRepeat;
+	legacyRepeat.hasRetailEnvironment = false;
+	float actualLegacy[4][4] = {};
+	Compute_Noise2_Projection_Matrix(invView, legacyRepeat, actualLegacy);
+	float legacyScaleL[4][4] = {};
+	Fill_Identity(legacyScaleL);
+	legacyScaleL[0][0] = 1.0f / (63.0f * 10.0f / 2.0f);
+	legacyScaleL[1][1] = 1.0f / (63.0f * 10.0f / 2.0f);
+	float legacyRepeated[4][4] = {};
+	Multiply_4x4_Ref(legacyInv, legacyScaleL, legacyRepeated);
+	Expect_Matrix_Near(actualLegacy, legacyRepeated, 1e-5f);
 }
 }

@@ -204,6 +204,57 @@ struct W3DLayerTerrainDecalCall
 	Render::CullMode cull = Render::CullMode::None;
 };
 
+struct W3DLayerTerrainViewportInput
+{
+	float minX = 0.0f;
+	float minY = 0.0f;
+	float maxX = 1.0f;
+	float maxY = 1.0f;
+	int targetWidth = 0;
+	int targetHeight = 0;
+	float minDepth = 0.0f;
+	float maxDepth = 1.0f;
+};
+
+struct W3DLayerShroudProjectionInput
+{
+	float cellWidth = 0.0f;
+	float cellHeight = 0.0f;
+	float drawOriginX = 0.0f;
+	float drawOriginY = 0.0f;
+	int textureWidth = 0;
+	int textureHeight = 0;
+	bool hasMap = false;
+};
+
+struct W3DLayerNoise2ProjectionInput
+{
+	bool macroStretched = false;
+	bool hasRetailEnvironment = false;
+	int xExtent = 0;
+	int yExtent = 0;
+	int borderSize = 0;
+	float mapXYFactor = 10.0f;
+};
+
+bool Compute_Terrain_Viewport(const W3DLayerTerrainViewportInput &input,
+	Render::Viewport &viewport, Render::ScissorRect &scissor);
+
+void Transpose_D3D_Projection(const float (&d3dProjectionColMajor)[4][4], float zNear, float zFar,
+	int zBias, float (&outRowMajor)[4][4]);
+
+void Compute_D3D_Projection_From_WW(const float (&wwProjectionColMajor)[4][4], float zNear, float zFar,
+	bool perspective, int zBias, float (&outRowMajor)[4][4]);
+
+bool Compute_Shroud_Projection_Matrix(const float (&inverseView)[4][4],
+	const W3DLayerShroudProjectionInput &input, float (&outMatrix)[4][4]);
+
+void Compute_Noise1_Projection_Matrix(const float (&inverseView)[4][4],
+	const std::array<float, 4> &cloudUV, float (&outMatrix)[4][4]);
+
+void Compute_Noise2_Projection_Matrix(const float (&inverseView)[4][4],
+	const W3DLayerNoise2ProjectionInput &input, float (&outMatrix)[4][4]);
+
 void Box_Filter_A1R5G5B5_Mip(const std::uint16_t *source, std::uint32_t sourceWidth, std::uint32_t sourceHeight,
 	std::uint16_t *destination);
 
@@ -224,6 +275,7 @@ public:
 	W3DLayerTerrainDraw &operator=(const W3DLayerTerrainDraw &) = delete;
 
 	void Begin(const Render::TargetFormats &formats, const Render::Viewport &viewport, const Render::ScissorRect &scissor);
+	void Set_Viewport(const Render::Viewport &viewport, const Render::ScissorRect &scissor);
 	void End();
 
 	bool Configure_Terrain_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
