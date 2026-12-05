@@ -838,7 +838,8 @@ public:
 	ReadbackId Read_Texture(TextureId texture, const TextureRegion &region) override
 	{
 		const TextureEntry *entry = Find_Texture(texture);
-		if (entry == nullptr || Encoder != nil || region.width == 0 || region.height == 0 || region.depth == 0)
+		if (entry == nullptr || Encoder != nil || region.width == 0 || region.height == 0 || region.depth == 0 ||
+			entry->desc.samples > 1)
 			return {};
 		const FormatInfo info = Format_Info(entry->desc.format);
 		if (info.depth)

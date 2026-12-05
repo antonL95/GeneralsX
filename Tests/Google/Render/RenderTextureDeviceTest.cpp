@@ -408,4 +408,59 @@ TEST(RenderTextureDevice, ReadsDepthBackAsFloats)
 		EXPECT_FALSE(device->Read_Texture(depth, outside));
 	}
 }
+
+TEST(RenderTextureDevice, MultisampledClearResolvesIntoASingleSampleTarget)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	TextureDesc msaa;
+	msaa.format = PixelFormat::BGRA8;
+	msaa.width = 8;
+	msaa.height = 4;
+	msaa.samples = 4;
+	msaa.usage = TextureUsage::ColorTarget;
+	const TextureId samples = device->Create_Texture(msaa);
+	ASSERT_TRUE(samples);
+	TextureDesc single = msaa;
+	single.samples = 1;
+	single.usage = TextureUsage::ColorTarget | TextureUsage::Sampled | TextureUsage::CopySource;
+	const TextureId resolved = device->Create_Texture(single);
+	ASSERT_TRUE(resolved);
+	TextureDesc depthDesc = msaa;
+	depthDesc.format = PixelFormat::Depth32Float;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const TextureId depth = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(depth);
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = samples;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::DontCare;
+	pass.color[0].clearColor[0] = 1.0f;
+	pass.color[0].clearColor[1] = 0.5f;
+	pass.color[0].clearColor[2] = 0.25f;
+	pass.color[0].clearColor[3] = 1.0f;
+	pass.color[0].resolveTarget = resolved;
+	pass.depth.texture = depth;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::DontCare;
+	pass.depth.stencilLoad = LoadAction::DontCare;
+	pass.depth.stencilStore = StoreAction::DontCare;
+	device->Begin_Pass(pass);
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read(*device, resolved, Region(8, 4), 8 * 4, 4);
+	ASSERT_EQ(pixels.size(), 128u);
+	for (std::size_t texel = 0; texel < 32; ++texel)
+	{
+		EXPECT_NEAR(pixels[texel * 4 + 0], 64, 1) << texel;
+		EXPECT_NEAR(pixels[texel * 4 + 1], 128, 1) << texel;
+		EXPECT_EQ(pixels[texel * 4 + 2], 255) << texel;
+		EXPECT_EQ(pixels[texel * 4 + 3], 255) << texel;
+	}
+	EXPECT_FALSE(device->Read_Texture(samples, Region(8, 4)));
+}
 }
