@@ -25,7 +25,11 @@ while read -r base; do
     while read -r address; do
         printf '0x%x\n' "$((address - 1))"
     done < "$temporary/addresses" > "$temporary/return-pcs"
-    atos -o "$binary" -l "$base" -fullPath -f "$temporary/return-pcs" > "$temporary/lines"
+    atos -o "$binary" -l "$base" -fullPath -inlineFrames -d DXVK_ATOS_END -f "$temporary/return-pcs" > "$temporary/inline-frames"
+    awk '
+        $0 == "DXVK_ATOS_END" { print (site == "" ? "-" : site); site=""; next }
+        site == "" && /(^|\/)(Core|GeneralsMD|Generals|Patches|Tests)\/.*:[1-9][0-9]*\)$/ { site=$0 }
+    ' "$temporary/inline-frames" > "$temporary/lines"
     if [[ $(wc -l < "$temporary/addresses") != "$(wc -l < "$temporary/lines")" ]]; then
         printf 'atos returned the wrong number of rows for %s\n' "$base" >&2
         exit 1
