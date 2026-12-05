@@ -68,4 +68,5 @@ std::uint32_t Attribute_Bytes(AttributeFormat format);
 using LocationOf = std::function<bool(VertexUsage usage, std::uint32_t usageIndex, std::uint32_t &location)>;
 
 bool Layout_From_Elements(const VertexElements &elements, const LocationOf &locationOf, VertexLayoutDesc &layout);
+bool Fixed_Function_Location(VertexUsage usage, std::uint32_t usageIndex, std::uint32_t &location);
 }

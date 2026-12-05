@@ -150,4 +150,43 @@ TEST(RenderVertexElements, LeavesOutElementsWithoutALocation)
 	EXPECT_EQ(layout.attributes[0].offset, 24u);
 	EXPECT_EQ(layout.streams[0].stride, 32u);
 }
+
+TEST(RenderVertexElements, FixedFunctionLocationsFollowTheShaderInputs)
+{
+	const VertexElements elements =
+		Elements_From_Fvf(Fvf::Xyz | Fvf::Normal | Fvf::Diffuse | Fvf::Specular | Tex(8));
+	VertexLayoutDesc layout;
+	ASSERT_TRUE(Layout_From_Elements(elements, Fixed_Function_Location, layout));
+	ASSERT_EQ(layout.attributeCount, 12u);
+	const std::uint32_t expected[12] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+	for (std::uint32_t index = 0; index < 12; ++index)
+	{
+		EXPECT_EQ(layout.attributes[index].location, expected[index]) << index;
+		EXPECT_EQ(layout.attributes[index].offset, elements.elements[index].offset) << index;
+	}
+	EXPECT_EQ(layout.attributes[2].format, AttributeFormat::ColorBGRA8);
+	EXPECT_EQ(layout.attributes[3].format, AttributeFormat::ColorBGRA8);
+}
+
+TEST(RenderVertexElements, FixedFunctionLeavesOutBlendWeights)
+{
+	const VertexElements elements = Elements_From_Fvf(Fvf::XyzB2 | Fvf::Normal | Tex(1));
+	VertexLayoutDesc layout;
+	ASSERT_TRUE(Layout_From_Elements(elements, Fixed_Function_Location, layout));
+	ASSERT_EQ(layout.attributeCount, 3u);
+	EXPECT_EQ(layout.attributes[0].location, 0u);
+	EXPECT_EQ(layout.attributes[1].location, 1u);
+	EXPECT_EQ(layout.attributes[1].offset, 20u);
+	EXPECT_EQ(layout.attributes[2].location, 4u);
+	EXPECT_EQ(layout.streams[0].stride, 40u);
+}
+
+TEST(RenderVertexElements, ScreenPositionsShareLocationZero)
+{
+	std::uint32_t location = 99;
+	EXPECT_TRUE(Fixed_Function_Location(VertexUsage::PositionTransformed, 0, location));
+	EXPECT_EQ(location, 0u);
+	EXPECT_FALSE(Fixed_Function_Location(VertexUsage::TexCoord, 8, location));
+	EXPECT_FALSE(Fixed_Function_Location(VertexUsage::Color, 2, location));
+}
 }

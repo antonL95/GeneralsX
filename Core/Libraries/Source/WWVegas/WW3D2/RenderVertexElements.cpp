@@ -114,4 +114,26 @@ bool Layout_From_Elements(const VertexElements &elements, const LocationOf &loca
 	layout.streams[0].stride = elements.stride;
 	return true;
 }
+
+bool Fixed_Function_Location(VertexUsage usage, std::uint32_t usageIndex, std::uint32_t &location)
+{
+	switch (usage)
+	{
+	case VertexUsage::Position:
+	case VertexUsage::PositionTransformed:
+		location = 0;
+		return usageIndex == 0;
+	case VertexUsage::Normal:
+		location = 1;
+		return usageIndex == 0;
+	case VertexUsage::Color:
+		location = 2 + usageIndex;
+		return usageIndex < 2;
+	case VertexUsage::TexCoord:
+		location = 4 + usageIndex;
+		return usageIndex < 8;
+	default:
+		return false;
+	}
+}
 }
