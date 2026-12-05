@@ -44,14 +44,18 @@ elseif(TARGET core_render_vulkan)
     target_link_libraries(z_render_test PRIVATE core_render_vulkan core_retail_shader_cross)
     set(shader_trial_dir ${PROJECT_SOURCE_DIR}/ShaderTrial)
     add_executable(retail_shader_device_vulkan
+        ${shader_trial_dir}/BuilderSample.cpp
         ${shader_trial_dir}/Capture.cpp
         ${shader_trial_dir}/DeviceCheck.cpp
         ${shader_trial_dir}/DeviceMain.cpp
+        ${shader_trial_dir}/FixedSynthetic.cpp
         ${render_dir}/RetailPass.cpp
         ${render_dir}/retailfx.cpp
         ${render_dir}/retailfxprogram.cpp
         ${render_dir}/retailfxstate.cpp
         ${render_dir}/RenderDevice.cpp
+        ${render_dir}/RenderPipelineCache.cpp
+        ${render_dir}/RenderPipelineList.cpp
     )
     target_compile_features(retail_shader_device_vulkan PRIVATE cxx_std_20)
     target_include_directories(retail_shader_device_vulkan PRIVATE ${render_dir} ${shader_trial_dir})

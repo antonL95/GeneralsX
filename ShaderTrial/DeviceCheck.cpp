@@ -22,12 +22,18 @@
 #include <ctime>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <span>
-#include <spirv-tools/libspirv.hpp>
 #include <set>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#if defined(GENERALSX_RENDER_VULKAN)
+#include <SDL3/SDL_process.h>
+#else
+#include <spirv-tools/libspirv.hpp>
+#endif
 
 #if !defined(DEVICE_CHECK_BACKEND)
 #define DEVICE_CHECK_BACKEND Metal
@@ -50,6 +56,42 @@ std::string firstLine(const std::string &text)
 {
 	return text.substr(0, std::min(text.find('\n'), std::size_t(240)));
 }
+
+#if defined(GENERALSX_RENDER_VULKAN)
+bool validateSpirv(const char *environment, const std::vector<std::uint32_t> &words, std::string &message)
+{
+	const char *args[] = {"spirv-val", "--target-env", environment, "-", nullptr};
+	const auto properties = SDL_CreateProperties();
+	if (!properties)
+	{
+		message = SDL_GetError();
+		return false;
+	}
+	SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args);
+	SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP);
+	SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
+	SDL_SetBooleanProperty(properties, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+	const std::unique_ptr<SDL_Process, decltype(&SDL_DestroyProcess)> process(
+		SDL_CreateProcessWithProperties(properties), SDL_DestroyProcess);
+	SDL_DestroyProperties(properties);
+	if (!process)
+	{
+		message = SDL_GetError();
+		return false;
+	}
+	SDL_IOStream *input = SDL_GetProcessInput(process.get());
+	const std::size_t bytes = words.size() * sizeof(words.front());
+	const bool written = input && SDL_WriteIO(input, words.data(), bytes) == bytes;
+	const bool closed = input && SDL_CloseIO(input);
+	int exitCode = -1;
+	const std::unique_ptr<char, decltype(&SDL_free)> output(
+		static_cast<char *>(SDL_ReadProcess(process.get(), nullptr, &exitCode)), SDL_free);
+	if (written && closed && output && exitCode == 0)
+		return true;
+	message = output && *output.get() ? output.get() : "spirv-val failed to validate input";
+	return false;
+}
+#endif
 
 Render::VertexLayoutDesc layoutFor(const RetailShader::Interface &vertex, bool positionOnly)
 {
@@ -828,6 +870,17 @@ bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
 
 bool DeviceCheck::validSpirv(const std::string &label, const std::vector<std::uint32_t> &words)
 {
+#if defined(GENERALSX_RENDER_VULKAN)
+	for (const char *version : {"1.0", "1.3"})
+	{
+		std::string message;
+		if (!validateSpirv((std::string("vulkan") + version).c_str(), words, message))
+		{
+			fail(label, std::string("spirv-val-") + version, message);
+			return false;
+		}
+	}
+#else
 	for (const auto environment : {SPV_ENV_VULKAN_1_0, SPV_ENV_VULKAN_1_3})
 	{
 		spvtools::SpirvTools tools(environment);
@@ -842,6 +895,7 @@ bool DeviceCheck::validSpirv(const std::string &label, const std::vector<std::ui
 			return false;
 		}
 	}
+#endif
 	return true;
 }
 
