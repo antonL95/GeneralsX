@@ -3,6 +3,7 @@
 #include "FixedSynthetic.h"
 #include "ProbePatch.h"
 #include "SpirvReflect.h"
+#include "SpirvShape.h"
 #include "WriterDraw.h"
 
 #include "RetailShader/Bytecode.h"
@@ -33,7 +34,8 @@ enum class Mode
 	Negative,
 	Mutate,
 	Ulp,
-	Digest
+	Digest,
+	Shape
 };
 
 using TranslateFunction = std::function<std::optional<RetailShader::Translation>(const RetailShader::Options &, std::string &)>;
@@ -284,9 +286,20 @@ int main(int argc, char **argv)
 				std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), msl ? msl->text.c_str() : error.c_str());
 				return msl ? 0 : 1;
 			}
+			auto words = translation->spirv;
+			if (what.find("shape") != std::string::npos)
+			{
+				const auto canonical = ShaderTrial::canonicalShape(words, error);
+				if (!canonical)
+				{
+					std::printf("%s\n", error.c_str());
+					return 1;
+				}
+				words = *canonical;
+			}
 			spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_0);
 			std::string text;
-			tools.Disassemble(translation->spirv, &text, SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES | SPV_BINARY_TO_TEXT_OPTION_INDENT);
+			tools.Disassemble(words, &text, SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES | SPV_BINARY_TO_TEXT_OPTION_INDENT);
 			std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), text.c_str());
 			return 0;
 		}
@@ -295,9 +308,9 @@ int main(int argc, char **argv)
 	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest]\n"
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest|shape]\n"
 			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n"
-			"       retail_shader_writer <dump folder> show-fixed <key hash> [glsl|glsl-clip|spirv|spirv-clip|own|own-clip|msl|own-msl]\n");
+			"       retail_shader_writer <dump folder> show-fixed <key hash> [glsl|glsl-clip|spirv|spirv-clip|own|own-clip|msl|own-msl|shape|shape-clip|own-shape|own-shape-clip]\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;
@@ -315,16 +328,18 @@ int main(int argc, char **argv)
 			mode = Mode::Ulp;
 		else if (name == "own-digest")
 			mode = Mode::Digest;
+		else if (name == "shape")
+			mode = Mode::Shape;
 		else if (name != "own")
 		{
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
 			return 2;
 		}
-		ownCandidate = name.rfind("own", 0) == 0;
+		ownCandidate = name.rfind("own", 0) == 0 || mode == Mode::Shape;
 	}
 	ShaderTrial::WriterDraw drawer;
 	std::string openError;
-	if (mode != Mode::Digest && !drawer.open(openError))
+	if (mode != Mode::Digest && mode != Mode::Shape && !drawer.open(openError))
 	{
 		std::fprintf(stderr, "device: %s\n", openError.c_str());
 		return 2;
@@ -332,7 +347,7 @@ int main(int argc, char **argv)
 	unsigned draws = 0, kept = 0, unmutable = 0, undetected = 0, vacuous = 0;
 	std::map<std::string, Tally> tallies;
 	std::map<std::string, unsigned> unsupported;
-	unsigned mismatches = 0;
+	unsigned mismatches = 0, shapeEqual = 0, shapeBranches = 0, shapeDiffer = 0;
 	std::set<std::string> seen;
 	for (const auto &item : collectWork(argv[1]))
 	{
@@ -375,6 +390,34 @@ int main(int argc, char **argv)
 			std::printf("digest\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), keyText(RetailShader::glslTextHash(
 				std::string_view(reinterpret_cast<const char *>(own->spirv.data()), own->spirv.size() * 4))).c_str());
 			++tally.own;
+			continue;
+		}
+		if (mode == Mode::Shape)
+		{
+			++tally.own;
+			std::string shapeError;
+			const auto shape = ShaderTrial::compareShapes(own->spirv, glslang->spirv, shapeError);
+			if (!shape)
+			{
+				std::printf("mismatch\t%s\t%s\t%s\tshape\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+					firstLine(shapeError).c_str());
+				++mismatches;
+				continue;
+			}
+			const bool branches = shape->selectsAgainstBranches != 0;
+			std::printf("shape\t%s\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(),
+				!shape->equal ? ("differs\t" + shape->difference).c_str()
+				: branches ? ("equal-apart-from-branches\t" + std::to_string(shape->selectsAgainstBranches) + " selects against branches").c_str()
+				: "equal");
+			if (shape->equal && !branches)
+			{
+				++tally.pixels;
+				++shapeEqual;
+			}
+			else if (shape->equal)
+				++shapeBranches;
+			else
+				++shapeDiffer;
 			continue;
 		}
 		std::string mutation;
@@ -474,7 +517,8 @@ int main(int argc, char **argv)
 	for (const auto &[model, tally] : tallies)
 	{
 		std::printf("model\t%s\tprograms=%u\town=%u\tspirv-val=%u\tinterface=%u\t%s=%u\n", model.c_str(), tally.programs,
-			tally.own, tally.valid, tally.interface, mode == Mode::Mutate || mode == Mode::Ulp ? "detected" : "pixels", tally.pixels);
+			tally.own, tally.valid, tally.interface,
+			mode == Mode::Mutate || mode == Mode::Ulp ? "detected" : mode == Mode::Shape ? "shape-equal" : "pixels", tally.pixels);
 		programs += tally.programs;
 		own += tally.own;
 	}
@@ -488,5 +532,7 @@ int main(int argc, char **argv)
 		own, refused, mismatches, draws, kept, vacuous);
 	if (mode == Mode::Mutate || mode == Mode::Ulp)
 		std::printf("mutate\tunmutable=%u\tundetected=%u\n", unmutable, undetected);
+	if (mode == Mode::Shape)
+		std::printf("shape\tequal=%u\tequal-apart-from-branches=%u\tdiffers=%u\n", shapeEqual, shapeBranches, shapeDiffer);
 	return mismatches || undetected || vacuous ? 1 : 0;
 }
