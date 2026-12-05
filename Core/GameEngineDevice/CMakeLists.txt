@@ -309,9 +309,7 @@ target_link_libraries(corei_gameenginedevice_public INTERFACE
 
 if(WIN32)
     target_link_libraries(corei_gameenginedevice_public INTERFACE
-        deps_bink
         d3d8lib
-        deps_miles
     )
 endif()
 

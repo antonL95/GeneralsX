@@ -35,7 +35,6 @@
                 "SAGE_USE_MINIAUDIO": "ON",
                 "SAGE_USE_GLM": "ON",
                 "SAGE_UPDATE_CHECK": "ON",
-                "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON"
             }
         },
@@ -54,7 +53,6 @@
                 "SAGE_USE_MINIAUDIO": "OFF",
                 "SAGE_USE_GLM": "ON",
                 "SAGE_UPDATE_CHECK": "ON",
-                "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON"
             }
         },
@@ -77,7 +75,6 @@
                 "SAGE_USE_GLM": "ON",
                 "SAGE_USE_MOLTENVK": "ON",
                 "SAGE_UPDATE_CHECK": "ON",
-                "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON",
                 "RTS_BUILD_OPTION_SAGE_PATCH": "ON"
             },
@@ -105,7 +102,6 @@
                 "SAGE_USE_GLM": "ON",
                 "SAGE_USE_MOLTENVK": "ON",
                 "SAGE_UPDATE_CHECK": "ON",
-                "RTS_CRASHDUMP_ENABLE": "OFF",
                 "RTS_BUILD_OPTION_FFMPEG": "ON",
                 "RTS_BUILD_OPTION_SAGE_PATCH": "ON"
             },

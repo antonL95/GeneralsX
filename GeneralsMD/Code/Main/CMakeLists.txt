@@ -25,14 +25,11 @@ set_target_properties(z_generals PROPERTIES OUTPUT_NAME GeneralsXZH)
 # GeneralsX @build BenderAI 13/02/2026 Windows-specific libraries
 if(WIN32)
     target_link_libraries(z_generals PRIVATE
-        deps_bink
         comctl32
-        core_debug
         d3d8
         dinput8
         dxguid
         imm32
-        deps_miles
         vfw32
         winmm
     )
@@ -40,7 +37,6 @@ endif()
 
 # Cross-platform core libraries
 target_link_libraries(z_generals PRIVATE
-    core_profile_legacy
     d3dx8
     z_gameengine
     z_gameenginedevice

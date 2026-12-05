@@ -45,12 +45,6 @@
 #if defined(DEBUG_STACKTRACE) || defined(IG_DEBUG_STACKTRACE)
 	#include "Common/StackDump.h"
 #endif
-#ifdef RTS_ENABLE_CRASHDUMP
-#include "MiniDumper/MiniDumper.h"
-#endif
-// GeneralsX @build fbraz 24/02/2026 Include thread_compat.h directly to ensure THREAD_ID
-// is available on non-Windows builds regardless of the precompiled header chain used
-// (Core files may be compiled with different PreRTS.h from GeneralsMD or Generals).
 #ifndef _WIN32
 #include "thread_compat.h"
 #endif
@@ -195,22 +189,6 @@ static const char *getCurrentTimeString()
 	return asctime(newtime);
 }
 
-
-static void TriggerMiniDump()
-{
-#ifdef RTS_ENABLE_CRASHDUMP
-	if (TheMiniDumper && TheMiniDumper->IsInitialized())
-	{
-		// Create both minimal and full memory dumps
-		TheMiniDumper->TriggerMiniDump(DumpType_Minimal);
-		TheMiniDumper->TriggerMiniDump(DumpType_Full);
-	}
-
-	MiniDumper::shutdownMiniDumper();
-#endif
-}
-
-
 void ReleaseCrash(const char *reason)
 {
 	const DebugCrashHandler crashHandler = DebugGetCrashHandler();
@@ -226,8 +204,6 @@ void ReleaseCrash(const char *reason)
 			ShowWindow(ApplicationHWnd, SW_HIDE);
 		}
 	}
-
-	TriggerMiniDump();
 
 	char prevbuf[ _MAX_PATH ];
 	char curbuf[ _MAX_PATH ];
@@ -316,8 +292,6 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 	{
 		crashHandler(m.str());
 	}
-
-	TriggerMiniDump();
 
 	UnicodeString prompt = TheGameText->fetch(p);
 	UnicodeString mesg = TheGameText->fetch(m);

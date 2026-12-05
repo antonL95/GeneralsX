@@ -1281,7 +1281,6 @@ target_include_directories(corei_gameengine_public INTERFACE
 target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
     core_browserdispatch
-    core_minidumper
     corei_platform
     d3d8lib
     deps_dbghelp
