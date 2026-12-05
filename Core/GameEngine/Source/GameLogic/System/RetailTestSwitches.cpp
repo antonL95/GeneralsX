@@ -13,6 +13,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/KeyDefs.h"
+#include "GameClient/MapUtil.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicRngTrace.h"
@@ -20,9 +21,11 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <array>
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 #if defined(__APPLE__) || defined(__linux__)
@@ -136,6 +139,12 @@ Bool traceLabel(const char* value, std::string& label)
 Bool s_replayCleared = FALSE;
 Bool s_measuringWalls = FALSE;
 Int s_wallRebuilds = 0;
+
+[[noreturn]] void rejectTestStart(Int slot, const char* reason)
+{
+	std::fprintf(stderr, "TEST setup: slot%d.start %s\n", slot, reason);
+	std::exit(EXIT_FAILURE);
+}
 }
 
 LogicRngTrace::Scope::Scope(const Object* object, const char* phase, bool includeContainer)
@@ -198,6 +207,8 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 	if (!value || applied)
 		return;
 	applied = TRUE;
+	std::array<std::optional<Int>, MAX_SLOTS> starts{};
+	bool hasExplicitStart = false;
 	for (const std::string& entry : split(value, ';'))
 	{
 		const size_t equals = entry.find('=');
@@ -220,6 +231,22 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 		{
 			game.setLocalIP(game.getSlot(std::atoi(setting.c_str()))->getIP());
 		}
+		else if (key.starts_with("slot") && key.ends_with(".start"))
+		{
+			const char* indexEnd = key.data() + key.size() - std::string_view(".start").size();
+			Int index = -1;
+			const auto parsedIndex = std::from_chars(key.data() + 4, indexEnd, index);
+			Int start = -1;
+			const auto end = setting.data() + setting.size();
+			const auto parsedStart = std::from_chars(setting.data(), end, start);
+			if (parsedIndex.ec != std::errc{} || parsedIndex.ptr != indexEnd || index < 0 || index >= MAX_SLOTS ||
+				parsedStart.ec != std::errc{} || parsedStart.ptr != end || start < 0 || start >= MAX_SLOTS)
+				rejectTestStart(index, "out of range");
+			if (starts[index])
+				rejectTestStart(index, "specified twice");
+			starts[index] = start;
+			hasExplicitStart = true;
+		}
 		else if (key.size() > 6 && key.compare(0, 4, "slot") == 0 && key[5] == '.')
 		{
 			GameSlot* slot = game.getSlot(key[4] - '0');
@@ -236,6 +263,37 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 				slot->m_origPlayerTemplate = std::atoi(setting.c_str());
 		}
 	}
+	if (!hasExplicitStart)
+		return;
+
+	const MapMetaData* map = TheMapCache ? TheMapCache->findMap(game.getMap()) : nullptr;
+	std::array<bool, MAX_SLOTS> occupiedStarts{};
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameSlot* slot = game.getSlot(i);
+		if (!slot || !slot->isOccupied())
+		{
+			if (starts[i])
+				rejectTestStart(i, "requires an occupied slot");
+			continue;
+		}
+		const Int start = starts[i].value_or(slot->getStartPos());
+		if (start < 0)
+			continue;
+		if (!map || start >= map->m_numPlayers || start >= MAX_SLOTS)
+			rejectTestStart(i, "out of range");
+		if (occupiedStarts[start])
+			rejectTestStart(i, "duplicates a map start");
+		occupiedStarts[start] = true;
+		if (starts[i])
+			slot->setStartPos(start);
+	}
+}
+
+Bool RetailTestSwitches::suppressStartObjects()
+{
+	static const TestSwitch setting("GENERALSX_TEST_NO_START_OBJECTS");
+	return setting.get() != nullptr;
 }
 
 Bool RetailTestSwitches::suppressEndGameTimer(UnsignedInt frame)

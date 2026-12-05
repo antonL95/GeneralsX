@@ -57,6 +57,7 @@
 #include "GameClient/InGameUI.h"
 
 #include "GameLogic/ExperienceLevelStore.h"
+#include "GameLogic/RetailFeatureTestCommands.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -424,20 +425,22 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 	Money *money = player->getMoney();
 	Int costPaid = -1;
 	Int framesOverride = -1;
+	UnsignedInt withdrawn;
 	HeroRules::Price price;
 	if (getUnitPriceOverride(unitType, price))
 	{
 		costPaid = price.cost;
 		framesOverride = static_cast<Int>( price.frames );
-		money->withdraw( costPaid );
+		withdrawn = money->withdraw( costPaid );
 	}
 	else
 	{
 		const Int cost = unitType->calcCostToBuild(player);
-		money->withdraw(cost);
+		withdrawn = money->withdraw(cost);
 		if (RetailFileLayers::enabled())
 			costPaid = cost;
 	}
+	RetailFeatureTestCommands::recordUnitPurchase(*getObject(), *unitType, withdrawn);
 
 	// allocate a new production entry
 	ProductionEntry *production = newInstance(ProductionEntry);

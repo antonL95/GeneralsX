@@ -13,6 +13,7 @@ class RetailTestSwitches
 {
 public:
 	static void setupGame(GameInfo& game);
+	static Bool suppressStartObjects();
 	static Bool suppressEndGameTimer(UnsignedInt frame);
 	static Bool suppressVictory();
 	static void linkWaypointPath(TerrainLogic& terrain);

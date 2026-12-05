@@ -647,6 +647,9 @@ static Object * placeObjectAtPosition(Int slotNum, AsciiString objectTemplateNam
 
 static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, Player *pPlayer, const PlayerTemplate *pTemplate)
 {
+	if (RetailTestSwitches::suppressStartObjects())
+		return;
+
 	Int startPos = pSlot->getStartPos();
 	AsciiString waypointName;
 	waypointName.format("Player_%d_Start", startPos+1); // start pos waypoints are 1-based
