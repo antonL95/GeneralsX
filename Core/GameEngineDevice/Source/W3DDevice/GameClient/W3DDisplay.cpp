@@ -42,6 +42,10 @@ static void drawFramerateBar();
 #include "WW3D2/RenderDevice.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
+#include "W3DLayerInterface.h"
+#include <cstdlib>
+#include <cstring>
+#include <optional>
 #include "W3DDevice/GameClient/W3DTextureAudit.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
@@ -1164,6 +1168,12 @@ void W3DDisplay::init()
 			{
 				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
+			}
+			if (const char *enabled = std::getenv("GENERALSX_TEST_LAYER_UI"); enabled && std::strcmp(enabled, "1") == 0)
+			{
+				auto interfacePass = std::make_unique<W3DLayerInterface>();
+				m_layerInterface = interfacePass.get();
+				m_layerFrame->Set_Interface_Pass(std::move(interfacePass));
 			}
 			if (m_layerFrame->Device().Caps().shaderPipelines)
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
@@ -3116,6 +3126,12 @@ AGAIN:
 #endif
 				DX8Wrapper::Draw_List_Label("interface");
 				const DrawFileCheck::Scope interfaceFiles(FALSE);
+					std::optional<ScopedRender2DObserver> layerUiCapture;
+					if (m_layerInterface)
+					{
+						m_layerInterface->Begin_Capture(TheGameLogic->getFrame());
+						layerUiCapture.emplace(m_layerInterface);
+					}
 				TheInGameUI->DRAW();
 
 				// end of video example code
@@ -3196,6 +3212,7 @@ AGAIN:
 #endif
 				// render is all done!
 				const char* uiTestCapture = UiTest::capturePath();
+					layerUiCapture.reset();
 				const Bool oldPathPicture = !m_layerFrame && PictureDump::Wanted(TheGameLogic->getFrame());
 				WW3D::End_Render(uiTestCapture == nullptr && !oldPathPicture && !m_layerFrame);
 				if (oldPathPicture)

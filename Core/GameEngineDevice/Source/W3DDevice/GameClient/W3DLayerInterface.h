@@ -1,0 +1,23 @@
+#pragma once
+
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "WW3D2/render2d.h"
+
+#include <memory>
+
+class W3DLayerInterface final : public W3DLayerInterfacePass, public Render2DObserver
+{
+public:
+	W3DLayerInterface();
+	~W3DLayerInterface() override;
+
+	void Begin_Capture(unsigned frame);
+	void Record_Batch(const Render2DBatchView &batch) override;
+	void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source) override;
+	bool Prepare(Render::Device &device, W3DLayerTextures &mirrors) override;
+	void Draw(Render::Device &device, const Render::TargetFormats &targets, int width, int height) override;
+
+private:
+	struct State;
+	std::unique_ptr<State> Data;
+};

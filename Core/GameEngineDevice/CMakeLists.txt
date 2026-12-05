@@ -223,6 +223,8 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DLayerTerrainDraw.cpp
     Source/W3DDevice/GameClient/W3DLayerTerrainScene.cpp
     Source/W3DDevice/GameClient/W3DLayerMeshPrewarm.cpp
+    Source/W3DDevice/GameClient/W3DLayerInterface.cpp
+    Source/W3DDevice/GameClient/W3DLayerInterface.h
     Source/W3DDevice/GameClient/W3DLayerPost.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures9.cpp
