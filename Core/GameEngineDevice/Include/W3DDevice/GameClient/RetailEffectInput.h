@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common/File.h"
+#include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/dx8wrapper.h"
