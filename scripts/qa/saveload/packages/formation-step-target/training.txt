@@ -1,9 +1,9 @@
 243 create Player_1 FormationStepKnight 0 1557.38,901.25,0
 243 create Player_1 FormationStepKnight 1 1522,902,0
-245 formation-step-target Player_1 FormationStepKnight 0 cliff-same 1559 902
-245 formation-step-target Player_1 FormationStepKnight 0 cliff-clear 1535 905
-245 formation-step-target Player_1 FormationStepKnight 1 clear-clear 1535 905
-245 formation-step-target Player_1 FormationStepKnight 1 clear-cliff 1557 901
+245 formation-step-target Player_1 FormationStepKnight 0 cliff-same@1557,902 1559 902
+245 formation-step-target Player_1 FormationStepKnight 0 cliff-clear@1522,902 1532 902
+245 formation-step-target Player_1 FormationStepKnight 1 clear-clear@1522,922 1532 902
+245 formation-step-target Player_1 FormationStepKnight 1 clear-cliff@1532,902 1557 901
 245 formation-step-target Player_1 FormationStepKnight 1 clear-step-cliff-slot@1552,902 1532 902
 245 formation-step-target Player_1 FormationStepKnight 0 cliff-step-clear-slot@1532,902 1551 902
 250 destroy Player_1 FormationStepKnight 1

@@ -514,6 +514,10 @@ public:
 	Bool planMemberRoute(const Coord3D& slot);
 	void dropMemberRoute();
 	Bool hasMemberRoute() const { return m_memberRoute != nullptr; }
+	void beginGroundFormationStep(const Object& anchor, const Coord3D& slot);
+	void clearGroundFormationStep() { m_groundFormationAnchor = INVALID_ID; }
+	Bool hasPendingGroundFormationStep() const { return m_groundFormationAnchor != INVALID_ID; }
+	Bool checkGroundFormationStep(const Coord3D& step, Bool& allowed);
 	UnsignedInt getPathAge() const { return TheGameLogic->getFrame() - m_pathTimestamp; }	///< return the "age" of the path
 	Bool isPathAvailable( const Coord3D *destination ) const; ///< does a path exist between us and the destination
 	Bool isQuickPathAvailable( const Coord3D *destination ) const;  ///< does a path (using quick pathfind) exist between us and the destination
@@ -824,6 +828,8 @@ private:
 	// Pathfinding ---------------------------------------------------------------------------------------------
 	Path*				m_path;											///< current path to follow (for moving)
 	Path*				m_memberRoute = nullptr;
+	ObjectID m_groundFormationAnchor = INVALID_ID;
+	Coord3D m_groundFormationSlot{};
 	ObjectID		m_requestedVictimID;
 	Coord3D			m_requestedDestination;
 	Coord3D			m_requestedDestination2;

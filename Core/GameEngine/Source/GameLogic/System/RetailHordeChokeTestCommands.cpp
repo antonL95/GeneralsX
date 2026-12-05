@@ -9,6 +9,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 #include "WWMath/wwmath.h"
@@ -93,48 +94,72 @@ void logFormationStep(const RetailTestCommands::Context& ctx)
 	const Object* rider = ctx.requireObject(true);
 	if (!rider || !ctx.hasPosition || !rider->getAI())
 		return;
-	HordeContain::FormationGoal goal{};
 	const Coord3D step = ctx.groundLocation();
-	Coord3D slot = step;
+	Coord3D slot{};
 	char label[32];
-	const Bool separateSlot = std::sscanf(ctx.argument, "%31[^@]@%f,%f", label, &slot.x, &slot.y) == 3;
-	if (separateSlot)
-		slot.z = TheTerrainLogic->getGroundHeight(slot.x, slot.y);
-	else
-		slot = step;
-	goal.position = goal.slot = slot;
+	if (std::sscanf(ctx.argument, "%31[^@]@%f,%f", label, &slot.x, &slot.y) != 3)
+		return;
+	slot.z = TheTerrainLogic->getGroundHeight(slot.x, slot.y);
 	const Coord3D* start = rider->getPosition();
 	const auto layer = rider->getLayer();
 	Pathfinder* pathfinder = TheAI->pathfinder();
-	ICoord2D startIndex, targetIndex;
-	if (pathfinder->worldToCell(start, &startIndex) || pathfinder->worldToCell(&step, &targetIndex))
+	ICoord2D startIndex, targetIndex, slotIndex;
+	if (pathfinder->worldToCell(start, &startIndex) || pathfinder->worldToCell(&step, &targetIndex) ||
+		pathfinder->worldToCell(&slot, &slotIndex))
 		return;
 	const auto* startCell = pathfinder->getCell(layer, startIndex.x, startIndex.y);
 	const auto* targetCell = pathfinder->getCell(layer, targetIndex.x, targetIndex.y);
-	if (!startCell || !targetCell)
+	const auto* slotCell = pathfinder->getCell(layer, slotIndex.x, slotIndex.y);
+	if (!startCell || !targetCell || !slotCell)
 		return;
-	const Bool allowed = HordeContain::canSteerToFormationGoal(rider, goal);
-	if (separateSlot)
-	{
-		ICoord2D slotIndex;
-		if (pathfinder->worldToCell(&slot, &slotIndex))
-			return;
-		const auto* slotCell = pathfinder->getCell(layer, slotIndex.x, slotIndex.y);
-		if (!slotCell)
-			return;
-		std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d step=%d,%d,%d slot=%d,%d,%d layer=%d,%d,%d,%d allowed=%d\n",
-			ctx.frame, label, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
-			targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()),
-			slotIndex.x, slotIndex.y, static_cast<Int>(slotCell->getType()), static_cast<Int>(layer),
-			static_cast<Int>(startCell->getLayer()), static_cast<Int>(targetCell->getLayer()),
-			static_cast<Int>(slotCell->getLayer()), allowed);
-		return;
-	}
-	std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d target=%d,%d,%d layer=%d,%d,%d allowed=%d\n",
-		ctx.frame, ctx.argument, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
-		targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()), static_cast<Int>(layer),
+	const Bool allowed = pathfinder->canTakeGroundFormationStep(rider, step, slot, INVALID_ID);
+	std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d step=%d,%d,%d slot=%d,%d,%d layer=%d,%d,%d,%d allowed=%d\n",
+		ctx.frame, label, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
+		targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()),
+		slotIndex.x, slotIndex.y, static_cast<Int>(slotCell->getType()), static_cast<Int>(layer),
 		static_cast<Int>(startCell->getLayer()), static_cast<Int>(targetCell->getLayer()),
-		allowed);
+		static_cast<Int>(slotCell->getLayer()), allowed);
+}
+
+void probeGroundFormationHandoff(const RetailTestCommands::Context& ctx)
+{
+	Object* anchor = ctx.requireObject(true);
+	const auto* horde = HordeContain::get(anchor);
+	if (!horde)
+		return;
+	Object* rider = nullptr;
+	for (Object* member : *horde->getContainedItemsList())
+		if (!member->isEffectivelyDead() && member->getAI() && member->getPhysics() &&
+			(!rider || member->getID() < rider->getID()))
+			rider = member;
+	if (!rider)
+		return;
+	auto* ai = rider->getAI();
+	auto* physics = rider->getPhysics();
+	if (ctx.hasPosition)
+	{
+		Coord3D slot{};
+		const Bool direct = std::string_view(ctx.argument) != "-";
+		if (direct && std::sscanf(ctx.argument, "%f,%f", &slot.x, &slot.y) != 2)
+			return;
+		const Coord3D start = ctx.groundLocation();
+		rider->setPosition(&start);
+		ai->aiIdle(CMD_FROM_SCRIPT);
+		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
+		physics->resetDynamicPhysics();
+		TheGameLogic->friend_awakenUpdateModule(rider, ai, ctx.frame + 2);
+		TheGameLogic->friend_awakenUpdateModule(rider, physics, ctx.frame + 2);
+		if (direct)
+		{
+			slot.z = TheTerrainLogic->getGroundHeight(slot.x, slot.y);
+			ai->beginGroundFormationStep(*anchor, slot);
+		}
+		const Coord3D force{physics->getMass(), 0.0f, 0.0f};
+		physics->applyMotiveForce(&force);
+	}
+	const auto& position = *rider->getPosition();
+	std::fprintf(stderr, "TEST formation-handoff %u pending=%d idle=%d physics-frame=%u x=%.3f y=%.3f\n",
+		ctx.frame, ai->hasPendingGroundFormationStep(), ai->isIdle(), physics->friend_getNextCallFrame(), position.x, position.y);
 }
 }
 #endif
@@ -146,6 +171,7 @@ void registerRetailHordeChokeTestCommands()
 #if !RTS_GENERALS
 	registerAction("horde-choke", logHordeChoke);
 	registerAction("formation-step-target", logFormationStep);
+	registerAction("formation-step-handoff", probeGroundFormationHandoff);
 #endif
 }
 }

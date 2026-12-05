@@ -1797,7 +1797,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 				dx *= dist;
 				dy *= dist;
 				Coord3D movement = {dx * vel, dy * vel, 0.0f};
-				HordeContain::constrainGroundMovement(obj, movement);
+				physics->constrainGroundTranslation(movement);
 				pos.x += movement.x;
 				pos.y += movement.y;
 			}

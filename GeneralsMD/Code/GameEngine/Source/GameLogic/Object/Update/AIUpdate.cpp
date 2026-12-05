@@ -29,6 +29,7 @@
 
 #include "PreRTS.h"
 
+#include <cmath>
 #include <utility>
 
 #define DEFINE_LOCOMOTORSET_NAMES					// for TheLocomotorSetNames[]
@@ -2545,6 +2546,34 @@ Bool AIUpdateInterface::stepMoveOrientation()
 	return TRUE;
 }
 
+void AIUpdateInterface::beginGroundFormationStep(const Object& anchor, const Coord3D& slot)
+{
+	m_groundFormationAnchor = anchor.getID();
+	m_groundFormationSlot = slot;
+}
+
+Bool AIUpdateInterface::checkGroundFormationStep(const Coord3D& step, Bool& allowed)
+{
+	if (!hasPendingGroundFormationStep())
+		return FALSE;
+	const Object* object = getObject();
+	const Object* anchor = object->getContainedBy();
+	if (!anchor || anchor->getID() != m_groundFormationAnchor || !isIdle() || m_locomotorGoalType != NONE ||
+		object->isEffectivelyDead() || object->isSignificantlyAboveTerrain() || !isDoingGroundMovement() ||
+		object->getLayer() != LAYER_GROUND || !std::isfinite(step.x) || !std::isfinite(step.y) || !std::isfinite(step.z) ||
+		TheTerrainLogic->getLayerForDestination(&step) != LAYER_GROUND)
+		return FALSE;
+	allowed = TheAI->pathfinder()->canTakeGroundFormationStep(object, step, m_groundFormationSlot, m_ignoreObstacleID);
+	if (allowed)
+		dropMemberRoute();
+	else
+	{
+		clearGroundFormationStep();
+		planMemberRoute(m_groundFormationSlot);
+	}
+	return TRUE;
+}
+
 Bool AIUpdateInterface::steerInFormation()
 {
 	if (!RetailFileLayers::enabled() || !isIdle())
@@ -2555,10 +2584,20 @@ Bool AIUpdateInterface::steerInFormation()
 	HordeContain::FormationGoal goal;
 	if (!horde || !horde->getFormationGoal(obj, goal))
 	{
+		clearGroundFormationStep();
 		dropMemberRoute();
 		return FALSE;
 	}
-	if (HordeContain::canSteerToFormationGoal(obj, goal))
+	const Bool groundStep = HordeContain::canAttemptGroundFormationStep(obj, goal);
+	if (groundStep && m_groundFormationAnchor == anchor->getID())
+		return TRUE;
+	clearGroundFormationStep();
+	if (groundStep)
+	{
+		if (hasMemberRoute() && !HordeContain::isFormationLineOpen(obj, goal.position) && planMemberRoute(goal.slot))
+			return steerAlongMemberRoute(goal.speed);
+	}
+	else if (HordeContain::canSteerToFormationGoal(obj, goal))
 		dropMemberRoute();
 	else if (!HordeContain::isFormationLineOpen(obj, goal.turnInPlace ? goal.slot : goal.position) && planMemberRoute(goal.slot))
 		return steerAlongMemberRoute(goal.speed);
@@ -2581,6 +2620,8 @@ Bool AIUpdateInterface::steerInFormation()
 	}
 
 	obj->setModelConditionState(MODELCONDITION_MOVING);
+	if (groundStep)
+		beginGroundFormationStep(*anchor, goal.slot);
 	if (goal.backing)
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed, TRUE, goal.backingSource);
 	else if (m_curLocomotor->getAppearance() == LOCO_LEGS_TWO)
@@ -2590,6 +2631,8 @@ Bool AIUpdateInterface::steerInFormation()
 	}
 	else
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed);
+	if (groundStep && !obj->getPhysics()->isMotive())
+		clearGroundFormationStep();
 	return TRUE;
 }
 
@@ -3175,6 +3218,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		return;
 	if (!StrafeAreaUpdate::acceptsCommand(*getObject(), parms->m_cmdSource))
 		return;
+	clearGroundFormationStep();
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
@@ -6237,7 +6281,16 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 
 void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 {
-	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	RetailSaveBlocks::Block<Xfer> formationStep{
+		"ground-formation-step", {}, [this] { clearGroundFormationStep(); }
+	};
+	if (loading || hasPendingGroundFormationStep())
+		formationStep.transfer = [this](Xfer* x) {
+			x->xferObjectID(&m_groundFormationAnchor);
+			x->xferCoord3D(&m_groundFormationSlot);
+		};
+	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{ "member-route", [this](Xfer* x) {
 			Bool hasRoute = m_memberRoute != nullptr;
 			x->xferBool(&hasRoute);
@@ -6356,7 +6409,8 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 			m_luaConditionSnapshotLoaded = TRUE;
 		}, [this] {
 			m_luaConditionSnapshotLoaded = FALSE;
-		} }
+		} },
+		formationStep
 	});
 }
 

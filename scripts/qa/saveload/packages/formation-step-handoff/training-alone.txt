@@ -1,0 +1,7 @@
+230 hordespawn Player_1 FormationStepSleepHorde 0 - 1490 860 0
+243 formation-step-handoff Player_1 FormationStepSleepHorde 0 1532,902 1552 902
+244 formation-step-handoff Player_1 FormationStepSleepHorde 0 -
+245 formation-step-handoff Player_1 FormationStepSleepHorde 0 -
+248 formation-step-handoff Player_1 FormationStepSleepHorde 0 - 1552 902
+249 formation-step-handoff Player_1 FormationStepSleepHorde 0 -
+250 formation-step-handoff Player_1 FormationStepSleepHorde 0 -

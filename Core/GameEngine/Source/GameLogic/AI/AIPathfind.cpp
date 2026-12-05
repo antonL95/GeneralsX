@@ -1718,6 +1718,28 @@ static Bool isBlockedForHuman(const PathfindCell& cell, const Object* unit)
 	return owner && owner->getPlayerType() == PLAYER_HUMAN;
 }
 
+Bool Pathfinder::canTakeGroundFormationStep(const Object* member, const Coord3D& step, const Coord3D& slot, ObjectID ignoredObstacle)
+{
+	Int radius;
+	Bool centered;
+	getRadiusAndCenter(member, radius, centered);
+	const Real offset = centered ? 0.0f : PATHFIND_CELL_SIZE_F / 2;
+	const Coord3D stepSample{step.x + offset, step.y + offset, step.z};
+	const Coord3D slotSample{slot.x + offset, slot.y + offset, slot.z};
+	ICoord2D stepCell, slotCell;
+	if (worldToCell(&stepSample, &stepCell))
+		return FALSE;
+	if (!worldToCell(&slotSample, &slotCell) && stepCell.x == slotCell.x && stepCell.y == slotCell.y)
+		return TRUE;
+	const PathfindCell* cell = getCell(LAYER_GROUND, stepCell.x, stepCell.y);
+	if (!cell || isBlockedForHuman(*cell, member))
+		return FALSE;
+	const auto surfaces = routingSurfaces(member->getAI()->getLocomotorSet(), member);
+	return (ignoredObstacle != INVALID_ID && cell->isSoleObstacle(ignoredObstacle)) ||
+		canTraverseScalableObstacle(cell, surfaces, member) ||
+		(validLocomotorSurfacesForCellType(cell->getType()) & surfaces) != 0;
+}
+
 Bool Pathfinder::validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask acceptableSurfaces,
 																			 PathfindCell *toCell, PathfindCell *fromCell, const Object *unit )
 {

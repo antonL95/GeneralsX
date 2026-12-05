@@ -163,6 +163,7 @@ public:
 	virtual Bool updateAodFormation() { return FALSE; }
 	virtual void notifyLargeUnit(const Object*) {}
 	static Bool canSteerToFormationGoal(const Object* member, const FormationGoal& goal);
+	static Bool canAttemptGroundFormationStep(const Object* member, const FormationGoal& goal);
 	static Bool isFormationLineOpen(const Object* member, const Coord3D& target);
 	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
 	void holdRiderAdvance(const Object* member, const FormationGoal& goal);

@@ -132,6 +132,7 @@ public:
 		this frame. (lateral and z-friction will still be applied.)
 	*/
 	void applyMotiveForce( const Coord3D *force );
+	void constrainGroundTranslation(Coord3D& movement);
 
 	/** This is a force clear for when objects are going out of bounds, so the locomotor
 		can push them back into legal space. */

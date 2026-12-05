@@ -652,6 +652,30 @@ void PhysicsBehavior::setFlightPathVelocity(const Coord3D& velocity)
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 }
 
+void PhysicsBehavior::constrainGroundTranslation(Coord3D& movement)
+{
+	Object* object = getObject();
+	AIUpdateInterface* ai = object->getAI();
+	if (ai && ai->hasPendingGroundFormationStep() && !getIsStunned() &&
+		(movement.x != 0.0f || movement.y != 0.0f))
+	{
+		Bool allowed;
+		const Coord3D step = *object->getPosition() + movement;
+		if (ai->checkGroundFormationStep(step, allowed))
+		{
+			if (!allowed)
+			{
+				movement.x = movement.y = 0.0f;
+				m_vel.x = m_vel.y = 0.0f;
+				m_accel.x = m_accel.y = 0.0f;
+				m_velMag = INVALID_VEL_MAG;
+			}
+			return;
+		}
+	}
+	HordeContain::constrainGroundMovement(object, movement);
+}
+
 UpdateSleepTime PhysicsBehavior::update()
 {
 	USE_PERF_TIMER(PhysicsBehavior)
@@ -736,7 +760,7 @@ UpdateSleepTime PhysicsBehavior::update()
 		}
 		else
 		{
-			HordeContain::constrainGroundMovement(obj, m_vel);
+			constrainGroundTranslation(m_vel);
 			mtx.Adjust_X_Translation(m_vel.x);
 			mtx.Adjust_Y_Translation(m_vel.y);
 			mtx.Adjust_Z_Translation(m_vel.z);
@@ -902,6 +926,9 @@ UpdateSleepTime PhysicsBehavior::update()
 			obj->setTransformMatrix(&mtx);
 		}
 	}
+
+	if (AIUpdateInterface* ai = obj->getAI())
+		ai->clearGroundFormationStep();
 
 	// reset the acceleration for accumulation next frame
 	m_accel.zero();

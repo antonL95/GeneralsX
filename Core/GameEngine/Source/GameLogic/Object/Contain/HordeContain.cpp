@@ -2402,6 +2402,13 @@ Bool HordeContain::canSteerToFormationGoal(const Object* member, const Formation
 	return isFormationLineOpen(member, goal.position);
 }
 
+Bool HordeContain::canAttemptGroundFormationStep(const Object* member, const FormationGoal& goal)
+{
+	return !goal.turnInPlace && !goal.backing && member->getPhysics() && member->getLayer() == LAYER_GROUND &&
+		!member->isEffectivelyDead() && !member->isSignificantlyAboveTerrain() && member->getAI()->isDoingGroundMovement() &&
+		TheTerrainLogic->getLayerForDestination(&goal.position) == LAYER_GROUND;
+}
+
 Bool HordeContain::isDetouringToSlot(const Object* member, const Coord3D& slot)
 {
 	const AIUpdateInterface* ai = member->getAI();
