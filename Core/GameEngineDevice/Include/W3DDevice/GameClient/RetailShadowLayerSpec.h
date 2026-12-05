@@ -5,6 +5,7 @@
 #include "WW3D2/RenderVertexElements.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace RetailShadowLayer
 {
@@ -114,6 +115,8 @@ void Build_Screen_Quad(
 
 RetailShader::Constants Build_Shadow_Caster_Vertex_Constants(float width, float height);
 RetailShader::Constants Build_Shadow_Caster_Pixel_Constants(bool floatDepth, bool cutout);
+std::vector<std::uint8_t> Pack_Shadow_Caster_Pixel_Constants(const RetailShader::Translation &source,
+	bool floatDepth, bool cutout);
 RetailShader::Constants Build_Screen_Quad_Vertex_Constants(float x, float y, float width, float height);
 RetailShader::Constants Build_World_View_Proj_Vertex_Constants(
 	const float (&world)[4][4], const float (&view)[4][4], const float (&projection)[4][4]);

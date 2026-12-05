@@ -140,8 +140,7 @@ bool W3DLayerShadows::Prepare_Program(bool cutout, std::string &error)
 	Pipelines[cutout] = Cache.Pipeline(pipeline, &error);
 	if (!Pipelines[cutout])
 		return false;
-	PixelConstants[cutout] = RetailShadowLayer::Build_Shadow_Caster_Pixel_Constants(true, cutout)
-		.pack(RetailShader::uniformLayout(pixel->interface));
+	PixelConstants[cutout] = RetailShadowLayer::Pack_Shadow_Caster_Pixel_Constants(*pixel, true, cutout);
 	return true;
 }
 
