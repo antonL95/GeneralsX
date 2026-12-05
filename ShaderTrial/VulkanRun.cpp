@@ -234,7 +234,9 @@ Frame render(const Capture &capture, const GpuProgram &program, const ConstantBl
 	deviceInfo.pNext = &features;
 	deviceInfo.queueCreateInfoCount = 1;
 	deviceInfo.pQueueCreateInfos = &queueInfo;
+#ifdef __APPLE__
 	deviceInfo.enabledExtensionCount = 1;
+#endif
 	deviceInfo.ppEnabledExtensionNames = extensions;
 	check(vkCreateDevice(vk.physical, &deviceInfo, nullptr, &vk.device), "vkCreateDevice");
 	vkGetDeviceQueue(vk.device, vk.family, 0, &vk.queue);
