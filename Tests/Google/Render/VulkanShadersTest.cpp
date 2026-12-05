@@ -414,4 +414,22 @@ TEST(VulkanShaders, DrawsATriangleFanOverTheWholeTarget)
 	for (std::size_t i = 0; i < pixels.size(); ++i)
 		EXPECT_EQ(pixels[i], 255) << "byte " << i;
 }
+
+TEST(VulkanShaders, RefusesTexturesOutsideTheInterfaceSlotMask)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const auto words = Compile(PixelWithTextures, true);
+	ShaderDesc desc;
+	desc.stage = ShaderStage::Pixel;
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
+	desc.textureSlotMask = (1u << 0) | (1u << 2) | (1u << 4);
+	std::string error;
+	EXPECT_TRUE(device->Create_Shader(desc, &error)) << error;
+	desc.textureSlotMask = (1u << 0) | (1u << 2);
+	error.clear();
+	EXPECT_FALSE(device->Create_Shader(desc, &error));
+	EXPECT_NE(error.find("outside its interface"), std::string::npos) << error;
+}
 }

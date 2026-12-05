@@ -632,6 +632,17 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 				return {};
 			}
 		}
+		std::uint32_t reflectedSlots = 0;
+		const std::uint32_t firstTexture = desc.stage == ShaderStage::Vertex ? VertexTextureBinding : PixelTextureBinding;
+		for (std::uint32_t slot = 0; slot < TextureSlotCount; ++slot)
+			if (reflected.bindings[firstTexture + slot] != BindingKind::Unused)
+				reflectedSlots |= 1u << slot;
+		if (desc.textureSlotMask != 0 && (reflectedSlots & ~desc.textureSlotMask) != 0)
+		{
+			fail(error, "the shader samples texture slots " + std::to_string(reflectedSlots) +
+				" outside its interface's slots " + std::to_string(desc.textureSlotMask));
+			return {};
+		}
 		if (reflected.clipDistances && !clipDistances)
 		{
 			fail(error, "the shader writes clip distances, which the device does not offer");
