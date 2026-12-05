@@ -707,6 +707,9 @@ public:
 		Stats.gpuMilliseconds = GpuMilliseconds;
 		Stats.ownedBytes = OwnedBytes;
 		Stats.gpuAllocatedBytes = Gpu_Allocated_Bytes();
+		TransientPeakBytes = std::max(TransientPeakBytes, Stats.transientBytes);
+		Stats.transientHeldBytes = TransientHeldBytes;
+		Stats.transientPeakBytes = TransientPeakBytes;
 		Finished = Stats;
 		InFrame = false;
 		++FrameIndex;
@@ -771,6 +774,7 @@ public:
 			const std::uint32_t id = NextId++;
 			Buffers[id] = chunk;
 			OwnedBytes += chunk.memory.size;
+			TransientHeldBytes += chunk.size;
 			Transient.insert({id, true});
 			slot.chunks.push_back(id);
 			slot.offset = 0;
@@ -2097,6 +2101,8 @@ private:
 
 	std::uint32_t NextId = BackbufferTextureValue + 1;
 	std::uint64_t OwnedBytes = 0;
+	std::uint64_t TransientHeldBytes = 0;
+	std::uint64_t TransientPeakBytes = 0;
 	std::uint64_t FrameIndex = 0;
 	bool InFrame = false;
 	bool Rendering = false;
