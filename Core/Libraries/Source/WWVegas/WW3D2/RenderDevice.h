@@ -745,7 +745,11 @@ public:
 	virtual void Pop_Label() = 0;
 
 	virtual void Set_Recorder(DrawRecorder *recorder) = 0;
+	void Set_Draw_Audit_Frame(std::uint32_t frame) { DrawAuditFrame = frame; }
 	virtual const FrameStats &Last_Frame_Stats() const = 0;
+
+protected:
+	std::uint32_t DrawAuditFrame = 0;
 };
 
 enum class Backend : std::uint8_t

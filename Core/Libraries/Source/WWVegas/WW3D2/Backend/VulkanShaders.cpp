@@ -437,7 +437,7 @@ VkDescriptorSetLayout Make_Set_Layout(VkDevice device)
 
 VkPipeline Make_Pipeline(VkDevice device, VkPipelineLayout layout, const PipelineDesc &desc, const Shader &vertex,
 	const Shader *pixel, const VertexLayoutDesc &vertices, const Targets &targets, const PipelineFeatures &features,
-	std::string *error)
+	std::string *error, PipelineAudit *audit)
 {
 	if (vertex.stage != ShaderStage::Vertex || (pixel && pixel->stage != ShaderStage::Pixel))
 	{
@@ -591,6 +591,8 @@ VkPipeline Make_Pipeline(VkDevice device, VkPipelineLayout layout, const Pipelin
 		fail(error, "vkCreateGraphicsPipelines failed with " + std::to_string(int(result)));
 		return VK_NULL_HANDLE;
 	}
+	if (audit)
+		*audit = {targets, assembly.topology, raster, multisample, depthStencil, blends[0], attributes, attributeCount};
 	return pipeline;
 }
 

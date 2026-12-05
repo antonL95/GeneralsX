@@ -20,9 +20,10 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 	if (!device)
 		return nullptr;
 	const char *liveMesh = std::getenv("GENERALSX_TEST_LAYER_LIVE_MESH");
-	const bool shaderMetal = backend == Render::Backend::Metal && device->Caps().shaderPipelines;
-	const bool liveDefaultMesh = shaderMetal && liveMesh && std::string_view(liveMesh) == "1";
-	const bool nativeWorld = liveDefaultMesh || (shaderMetal && DX8Wrapper::Live_Fixed_Enabled());
+	const bool auditVulkan = backend == Render::Backend::Vulkan && std::getenv("GENERALSX_LAYER_DRAW_STATE");
+	const bool shaderLayer = (backend == Render::Backend::Metal || auditVulkan) && device->Caps().shaderPipelines;
+	const bool liveDefaultMesh = shaderLayer && liveMesh && std::string_view(liveMesh) == "1";
+	const bool nativeWorld = liveDefaultMesh || (shaderLayer && DX8Wrapper::Live_Fixed_Enabled());
 	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device), liveDefaultMesh, nativeWorld));
 }
 
@@ -244,6 +245,7 @@ bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame, cons
 	if (!MeshDraw || !FrameOpen || ScenePassOpen || ReflectionWorldOpen || width <= 0 || height <= 0 || !Ensure_Scene(width, height))
 		return false;
 	Scene.frame = frame;
+	Layer->Set_Draw_Audit_Frame(frame);
 	Mirrors->Flush();
 	ShadowCasters->Draw_Casters(frame);
 	if (preScene)

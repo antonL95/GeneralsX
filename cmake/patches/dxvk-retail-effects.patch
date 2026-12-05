@@ -185,7 +185,7 @@ index 4d554c9..d697d8a 100644
  
      D3D9DeviceEx* m_device;
 diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
-index 4313f6a..c8384b0 100644
+index 4313f6a..816630f 100644
 --- a/src/d3d9/d3d9_device.cpp
 +++ b/src/d3d9/d3d9_device.cpp
 @@ -1,6 +1,7 @@
@@ -399,26 +399,45 @@ index 4313f6a..c8384b0 100644
      }
    }
  
-@@ -2858,6 +2869,15 @@ namespace dxvk {
+@@ -2858,6 +2869,16 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
  
++    uint64_t drawStateToken = 0;
 +    if (unlikely(D3D9DrawList::Active())) {
 +      D3D9DrawListCall call;
 +      call.kind = "dp";
 +      call.primitiveType = PrimitiveType;
 +      call.primitiveCount = PrimitiveCount;
 +      call.start = StartVertex;
-+      D3D9DrawList::Record(m_state, call);
++      drawStateToken = D3D9DrawList::Record(m_state, call);
 +    }
 +
      bool dynamicSysmemVBOs;
      uint32_t firstIndex     = 0;
      int32_t baseVertexIndex = 0;
-@@ -2911,6 +2931,19 @@ namespace dxvk {
+@@ -2875,6 +2896,7 @@ namespace dxvk {
+     PrepareDraw(PrimitiveType, !dynamicSysmemVBOs, false);
+
+     EmitCs([this,
++      drawStateToken,
+       cPrimType    = PrimitiveType,
+       cPrimCount   = PrimitiveCount,
+       cStartVertex = StartVertex
+@@ -2890,6 +2912,8 @@ namespace dxvk {
+       draw.instanceCount = 1u;
+       draw.firstVertex   = cStartVertex;
+
++      if (drawStateToken)
++        ctx->setDrawStateToken(drawStateToken);
+       ctx->draw(1u, &draw);
+     });
+
+@@ -2911,6 +2935,20 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
  
++    uint64_t drawStateToken = 0;
 +    if (unlikely(D3D9DrawList::Active())) {
 +      D3D9DrawListCall call;
 +      call.kind = "dip";
@@ -429,16 +448,34 @@ index 4313f6a..c8384b0 100644
 +      call.numVertices = NumVertices;
 +      call.start = StartIndex;
 +      call.indexed = true;
-+      D3D9DrawList::Record(m_state, call);
++      drawStateToken = D3D9DrawList::Record(m_state, call);
 +    }
 +
      bool dynamicSysmemVBOs;
      bool dynamicSysmemIBO;
      uint32_t indexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
-@@ -2963,6 +2996,16 @@ namespace dxvk {
+@@ -2927,6 +2965,7 @@ namespace dxvk {
+     PrepareDraw(PrimitiveType, !dynamicSysmemVBOs, !dynamicSysmemIBO);
+
+     EmitCs([this,
++      drawStateToken,
+       cPrimType        = PrimitiveType,
+       cPrimCount       = PrimitiveCount,
+       cStartIndex      = StartIndex,
+@@ -2943,6 +2982,8 @@ namespace dxvk {
+       draw.firstIndex    = cStartIndex;
+       draw.vertexOffset  = cBaseVertexIndex;
+
++      if (drawStateToken)
++        ctx->setDrawStateToken(drawStateToken);
+       ctx->drawIndexed(1u, &draw);
+     });
+
+@@ -2963,6 +3004,17 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
  
++    uint64_t drawStateToken = 0;
 +    if (unlikely(D3D9DrawList::Active())) {
 +      D3D9DrawListCall call;
 +      call.kind = "dpup";
@@ -446,16 +483,34 @@ index 4313f6a..c8384b0 100644
 +      call.primitiveCount = PrimitiveCount;
 +      call.userVertices = pVertexStreamZeroData;
 +      call.userStride = VertexStreamZeroStride;
-+      D3D9DrawList::Record(m_state, call);
++      drawStateToken = D3D9DrawList::Record(m_state, call);
 +    }
 +
      PrepareDraw(PrimitiveType, false, false);
  
      uint32_t vertexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
-@@ -3016,6 +3059,21 @@ namespace dxvk {
+@@ -2974,6 +3026,7 @@ namespace dxvk {
+     FillUPVertexBuffer(upSlice.mapPtr, pVertexStreamZeroData, dataSize, bufferSize);
+
+     EmitCs([this,
++      drawStateToken,
+       cBufferSlice  = std::move(upSlice.slice),
+       cPrimType     = PrimitiveType,
+       cStride       = VertexStreamZeroStride,
+@@ -2987,6 +3040,8 @@ namespace dxvk {
+       draw.instanceCount = 1u;
+
+       ctx->bindVertexBuffer(0, std::move(cBufferSlice), cStride);
++      if (drawStateToken)
++        ctx->setDrawStateToken(drawStateToken);
+       ctx->draw(1u, &draw);
+       ctx->bindVertexBuffer(0, DxvkBufferSlice(), 0);
+     });
+@@ -3016,6 +3071,22 @@ namespace dxvk {
      if (unlikely(!PrimitiveCount))
        return S_OK;
  
++    uint64_t drawStateToken = 0;
 +    if (unlikely(D3D9DrawList::Active())) {
 +      D3D9DrawListCall call;
 +      call.kind = "dipup";
@@ -468,13 +523,30 @@ index 4313f6a..c8384b0 100644
 +      call.userStride = VertexStreamZeroStride;
 +      call.userIndices = pIndexData;
 +      call.userIndexFormat = IndexDataFormat;
-+      D3D9DrawList::Record(m_state, call);
++      drawStateToken = D3D9DrawList::Record(m_state, call);
 +    }
 +
      PrepareDraw(PrimitiveType, false, false);
  
      uint32_t vertexCount = GetVertexCount(PrimitiveType, PrimitiveCount);
-@@ -3209,10 +3267,11 @@ namespace dxvk {
+@@ -3034,6 +3105,7 @@ namespace dxvk {
+     std::memcpy(data + vertexBufferSize, pIndexData, indicesSize);
+
+     EmitCs([this,
++      drawStateToken,
+       cVertexSize   = vertexBufferSize,
+       cBufferSlice  = std::move(upSlice.slice),
+       cPrimType     = PrimitiveType,
+@@ -3053,6 +3125,8 @@ namespace dxvk {
+
+       ctx->bindVertexBuffer(0, cBufferSlice.subSlice(0, cVertexSize), cStride);
+       ctx->bindIndexBuffer(cBufferSlice.subSlice(cVertexSize, cBufferSlice.length() - cVertexSize), cIndexType);
++      if (drawStateToken)
++        ctx->setDrawStateToken(drawStateToken);
+       ctx->drawIndexed(1u, &draw);
+       ctx->bindVertexBuffer(0, DxvkBufferSlice(), 0);
+       ctx->bindIndexBuffer(DxvkBufferSlice(), VK_INDEX_TYPE_UINT32);
+@@ -3209,10 +3283,11 @@ namespace dxvk {
    HRESULT STDMETHODCALLTYPE D3D9DeviceEx::CreateVertexDeclaration(
      const D3DVERTEXELEMENT9*            pVertexElements,
            IDirect3DVertexDeclaration9** ppDecl) {
@@ -487,7 +559,7 @@ index 4313f6a..c8384b0 100644
  
      const D3DVERTEXELEMENT9* counter = pVertexElements;
      while (counter->Stream != 0xFF)
-@@ -3223,11 +3282,11 @@ namespace dxvk {
+@@ -3223,11 +3298,11 @@ namespace dxvk {
      try {
        const Com<D3D9VertexDecl> decl = new D3D9VertexDecl(this, pVertexElements, declCount);
        *ppDecl = decl.ref();
@@ -501,7 +573,7 @@ index 4313f6a..c8384b0 100644
      }
    }
  
-@@ -3314,24 +3373,32 @@ namespace dxvk {
+@@ -3314,24 +3389,32 @@ namespace dxvk {
    HRESULT STDMETHODCALLTYPE D3D9DeviceEx::CreateVertexShader(
      const DWORD*                   pFunction,
            IDirect3DVertexShader9** ppShader) {
@@ -537,7 +609,7 @@ index 4313f6a..c8384b0 100644
      }
  
      DxsoModuleInfo moduleInfo;
-@@ -3345,15 +3412,15 @@ namespace dxvk {
+@@ -3345,15 +3428,15 @@ namespace dxvk {
        VK_SHADER_STAGE_VERTEX_BIT,
        pFunction,
        &moduleInfo)))
@@ -556,7 +628,7 @@ index 4313f6a..c8384b0 100644
        }
      }
  
-@@ -3363,7 +3430,7 @@ namespace dxvk {
+@@ -3363,7 +3446,7 @@ namespace dxvk {
        pFunction,
        bytecodeLength));
  
@@ -565,7 +637,7 @@ index 4313f6a..c8384b0 100644
    }
  
  
-@@ -3703,22 +3770,30 @@ namespace dxvk {
+@@ -3703,22 +3786,30 @@ namespace dxvk {
    HRESULT STDMETHODCALLTYPE D3D9DeviceEx::CreatePixelShader(
      const DWORD*                  pFunction,
            IDirect3DPixelShader9** ppShader) {
@@ -599,7 +671,7 @@ index 4313f6a..c8384b0 100644
      }
  
      DxsoModuleInfo moduleInfo;
-@@ -3732,7 +3807,7 @@ namespace dxvk {
+@@ -3732,7 +3823,7 @@ namespace dxvk {
        VK_SHADER_STAGE_FRAGMENT_BIT,
        pFunction,
        &moduleInfo)))
@@ -608,7 +680,7 @@ index 4313f6a..c8384b0 100644
  
      *ppShader = ref(new D3D9PixelShader(this,
        &m_shaderAllocator,
-@@ -3740,7 +3815,7 @@ namespace dxvk {
+@@ -3740,7 +3831,7 @@ namespace dxvk {
        pFunction,
        bytecodeLength));
  
@@ -617,7 +689,7 @@ index 4313f6a..c8384b0 100644
    }
  
  
-@@ -4110,19 +4185,20 @@ namespace dxvk {
+@@ -4110,19 +4201,20 @@ namespace dxvk {
            IDirect3DSurface9** ppSurface,
            HANDLE*             pSharedHandle,
            DWORD               Usage) {
@@ -641,7 +713,7 @@ index 4313f6a..c8384b0 100644
  
      D3D9_COMMON_TEXTURE_DESC desc;
      desc.Width              = Width;
-@@ -4141,7 +4217,7 @@ namespace dxvk {
+@@ -4141,7 +4233,7 @@ namespace dxvk {
      desc.IsLockable         = Lockable;
  
      if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_SURFACE, &desc)))
@@ -650,7 +722,7 @@ index 4313f6a..c8384b0 100644
  
      try {
        const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, IsExtended(), nullptr, pSharedHandle);
-@@ -4149,11 +4225,11 @@ namespace dxvk {
+@@ -4149,11 +4241,11 @@ namespace dxvk {
        *ppSurface = surface.ref();
        m_losableResourceCounter++;
  
@@ -664,7 +736,7 @@ index 4313f6a..c8384b0 100644
      }
    }
  
-@@ -4166,10 +4242,11 @@ namespace dxvk {
+@@ -4166,10 +4258,11 @@ namespace dxvk {
            IDirect3DSurface9** ppSurface,
            HANDLE*             pSharedHandle,
            DWORD               Usage) {
@@ -677,7 +749,7 @@ index 4313f6a..c8384b0 100644
  
      D3D9_COMMON_TEXTURE_DESC desc;
      desc.Width              = Width;
-@@ -4189,10 +4266,10 @@ namespace dxvk {
+@@ -4189,10 +4282,10 @@ namespace dxvk {
      desc.IsLockable         = TRUE;
  
      if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_SURFACE, &desc)))
@@ -690,7 +762,7 @@ index 4313f6a..c8384b0 100644
  
      try {
        const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, IsExtended(), nullptr, pSharedHandle);
-@@ -4202,11 +4279,11 @@ namespace dxvk {
+@@ -4202,11 +4295,11 @@ namespace dxvk {
        if (desc.Pool == D3DPOOL_DEFAULT)
          m_losableResourceCounter++;
  
@@ -704,7 +776,7 @@ index 4313f6a..c8384b0 100644
      }
    }
  
-@@ -4221,10 +4298,11 @@ namespace dxvk {
+@@ -4221,10 +4314,11 @@ namespace dxvk {
            IDirect3DSurface9** ppSurface,
            HANDLE*             pSharedHandle,
            DWORD               Usage) {
@@ -717,7 +789,7 @@ index 4313f6a..c8384b0 100644
  
      D3D9_COMMON_TEXTURE_DESC desc;
      desc.Width              = Width;
-@@ -4243,7 +4321,7 @@ namespace dxvk {
+@@ -4243,7 +4337,7 @@ namespace dxvk {
      desc.IsLockable         = IsLockableDepthStencilFormat(desc.Format);
  
      if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_SURFACE, &desc)))
@@ -726,7 +798,7 @@ index 4313f6a..c8384b0 100644
  
      try {
        const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, IsExtended(), nullptr, pSharedHandle);
-@@ -4251,11 +4329,11 @@ namespace dxvk {
+@@ -4251,11 +4345,11 @@ namespace dxvk {
        *ppSurface = surface.ref();
        m_losableResourceCounter++;
  
@@ -740,7 +812,7 @@ index 4313f6a..c8384b0 100644
      }
    }
  
-@@ -4288,23 +4366,24 @@ namespace dxvk {
+@@ -4288,23 +4382,24 @@ namespace dxvk {
            D3DPRESENT_PARAMETERS* pPresentationParameters,
      const D3DDISPLAYMODEEX*      pFullscreenDisplayMode,
            IDirect3DSwapChain9**  ppSwapChain) {
@@ -769,7 +841,7 @@ index 4313f6a..c8384b0 100644
      }
  
      m_implicitSwapchain->Invalidate(pPresentationParameters->hDeviceWindow);
-@@ -4316,10 +4395,10 @@ namespace dxvk {
+@@ -4316,10 +4411,10 @@ namespace dxvk {
      }
      catch (const DxvkError & e) {
        Logger::err(e.message());
@@ -798,10 +870,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..3502d38
+index 0000000..c548375
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,814 @@
+@@ -0,0 +1,846 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -1418,7 +1490,7 @@ index 0000000..3502d38
 +    return result;
 +  }
 +
-+  void D3D9DrawList::Record(const Direct3DState9& state, const D3D9DrawListCall& call) {
++  uint64_t D3D9DrawList::Record(const Direct3DState9& state, const D3D9DrawListCall& call) {
 +    Recorder& r = recorder();
 +    std::lock_guard<std::mutex> guard(r.mutex);
 +    if (s_census) {
@@ -1444,7 +1516,7 @@ index 0000000..3502d38
 +      }
 +    }
 +    if (!r.file || !s_active)
-+      return;
++      return 0;
 +
 +    const uint32_t count = vertexCount(call.primitiveType, call.primitiveCount);
 +
@@ -1589,6 +1661,38 @@ index 0000000..3502d38
 +      std::fprintf(r.file, "\t%s", textureTransformHash.c_str());
 +    }
 +    std::fputc('\n', r.file);
++    static const char* const stateFile = std::getenv("GENERALSX_DXVK_DRAW_STATE");
++    return stateFile ? (uint64_t(r.frame) << 32u) | r.sequence : 0;
++  }
++
++  void D3D9DrawList::RecordPresent(uint32_t sourceFormat, uint32_t swapchainFormat, uint32_t colorSpace,
++    const D3DGAMMARAMP* gamma) {
++    static std::FILE* const file = [] {
++      const char* path = std::getenv("GENERALSX_DXVK_PRESENT_STATE");
++      return path ? std::fopen(path, "w") : nullptr;
++    }();
++    if (!file)
++      return;
++    auto& r = recorder();
++    const std::lock_guard lock(r.mutex);
++    if (!s_active)
++      return;
++    std::fprintf(file, "{\"frame\":%u,\"label\":\"present\",\"state\":{"
++      "\"sourceFormat\":%u,\"swapchainFormat\":%u,\"colorSpace\":%u,\"gammaEnabled\":%u,\"gammaRamp\":",
++      r.frame, sourceFormat, swapchainFormat, colorSpace, unsigned(gamma != nullptr));
++    if (gamma) {
++      std::fputc('"', file);
++      for (uint32_t i = 0; i < 256u; ++i)
++        std::fprintf(file, "%02x%02x%02x%02x%02x%02xffff",
++          gamma->red[i] & 255u, unsigned(gamma->red[i] >> 8u),
++          gamma->green[i] & 255u, unsigned(gamma->green[i] >> 8u),
++          gamma->blue[i] & 255u, unsigned(gamma->blue[i] >> 8u));
++      std::fputc('"', file);
++    } else {
++      std::fputs("null", file);
++    }
++    std::fputs("}}\n", file);
++    std::fflush(file);
 +  }
 +
 +}
@@ -1618,10 +1722,10 @@ index 0000000..3502d38
 +}
 diff --git a/src/d3d9/d3d9_draw_list.h b/src/d3d9/d3d9_draw_list.h
 new file mode 100644
-index 0000000..bf0419d
+index 0000000..641f1b6
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.h
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,63 @@
 +#pragma once
 +
 +#include "d3d9_state.h"
@@ -1659,7 +1763,9 @@ index 0000000..bf0419d
 +
 +    static bool Active() { return s_active || s_census; }
 +
-+    static void Record(const Direct3DState9& state, const D3D9DrawListCall& call);
++    static uint64_t Record(const Direct3DState9& state, const D3D9DrawListCall& call);
++    static void RecordPresent(uint32_t sourceFormat, uint32_t swapchainFormat, uint32_t colorSpace,
++      const D3DGAMMARAMP* gamma);
 +
 +    static void Frame(uint32_t label);
 +
@@ -1683,6 +1789,35 @@ index 0000000..bf0419d
 +  };
 +
 +}
+diff --git a/src/d3d9/d3d9_swapchain.cpp b/src/d3d9/d3d9_swapchain.cpp
+index e51357f..5a9de01 100644
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -1,4 +1,5 @@
+ #include "d3d9_swapchain.h"
++#include "d3d9_draw_list.h"
+ #include "d3d9_surface.h"
+ #include "d3d9_monitor.h"
+
+@@ -864,6 +865,18 @@ namespace dxvk {
+       viewInfo.layerIndex = 0u;
+       viewInfo.layerCount = 1u;
+
++      if (unlikely(D3D9DrawList::Active())) {
++        bool useGamma = false;
++        if (!m_presentParams.Windowed) {
++          for (uint32_t i = 0; i < NumControlPoints && !useGamma; ++i) {
++            const auto identity = MapGammaControlPoint(float(i) / float(NumControlPoints - 1));
++            useGamma = m_ramp.red[i] != identity || m_ramp.green[i] != identity || m_ramp.blue[i] != identity;
++          }
++        }
++        D3D9DrawList::RecordPresent(unsigned(swapImageView->info().format), unsigned(viewInfo.format),
++          unsigned(backBuffer->info().colorSpace), useGamma ? &m_ramp : nullptr);
++      }
++
+       m_parent->EmitCs([
+         cDevice         = m_device,
+         cPresenter      = m_wctx->presenter,
 diff --git a/src/d3d9/meson.build b/src/d3d9/meson.build
 index 320ae91..ea1a7a9 100644
 --- a/src/d3d9/meson.build
@@ -1710,10 +1845,19 @@ index 6d99b81..aec613a 100644
      }
  
 diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
-index e3d2a92..7be0a8c 100644
+index e3d2a92..099a69c 100644
 --- a/src/dxvk/dxvk_context.cpp
 +++ b/src/dxvk/dxvk_context.cpp
-@@ -143,6 +143,8 @@ namespace dxvk {
+@@ -1,5 +1,8 @@
++#include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ #include <map>
++#include <mutex>
+ #include <vector>
+ #include <utility>
+
+@@ -143,6 +146,8 @@ namespace dxvk {
      m_device->submitCommandList(this->endRecording(reason),
        m_latencyTracker, m_latencyFrameId, status);
  
@@ -1722,6 +1866,144 @@ index e3d2a92..7be0a8c 100644
      // Ensure that subsequent submissions do not see the tracker.
      // It is important to hide certain internal submissions in
      // case the application is CPU-bound.
+@@ -1719,12 +1724,115 @@ namespace dxvk {
+   }
+
+
++  void DxvkContext::recordDrawState(uint64_t token) {
++    static std::FILE* const file = [] {
++      const char* path = std::getenv("GENERALSX_DXVK_DRAW_STATE");
++      return path ? std::fopen(path, "w") : nullptr;
++    }();
++    if (!file)
++      return;
++    static std::mutex mutex;
++    const std::lock_guard lock(mutex);
++    const auto& state = m_state.gp.state;
++    const auto& blend = state.omBlend[0];
++    const auto& dynamic = m_state.dyn;
++    const auto readOnly = state.rt.getDepthStencilReadOnlyAspects();
++    const auto bias = state.rs.depthBiasEnable() ? dynamic.depthBias : DxvkDepthBias{};
++    const auto& viewport = m_state.vp.viewports[0];
++    const auto& scissor = m_state.vp.scissorRects[0];
++    const auto extent = m_state.om.framebufferInfo.size();
++    const int left = std::clamp(scissor.offset.x, 0, int(extent.width));
++    const int top = std::clamp(scissor.offset.y, 0, int(extent.height));
++    const int right = std::clamp(scissor.offset.x + int(scissor.extent.width), left, int(extent.width));
++    const int bottom = std::clamp(scissor.offset.y + int(scissor.extent.height), top, int(extent.height));
++    std::fprintf(file, "{\"frame\":%u,\"sequence\":%u,\"state\":{"
++      "\"target\":{\"colorFormat\":%u,\"depthFormat\":%u,\"samples\":%u},"
++      "\"topology\":%u,\"cull\":%u,\"frontFace\":%u,"
++      "\"viewport\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"scissor\":[%d,%d,%d,%d],"
++      "\"blend\":{\"enabled\":%u,\"colorSource\":%u,\"colorDestination\":%u,\"colorOp\":%u,"
++      "\"alphaSource\":%u,\"alphaDestination\":%u,\"alphaOp\":%u,\"writeMask\":%u},"
++      "\"depth\":{\"test\":%u,\"write\":%u,\"compare\":%u,"
++      "\"bias\":{\"constant\":%.9g,\"slope\":%.9g,\"clamp\":%.9g}},"
++      "\"stencil\":{\"test\":%u,\"reference\":%u",
++      uint32_t(token >> 32u), uint32_t(token) - 1u,
++      unsigned(state.rt.getColorFormat(0)), unsigned(state.rt.getDepthStencilFormat()),
++      unsigned(m_state.om.framebufferInfo.getSampleCount()),
++      unsigned(state.ia.primitiveTopology()), unsigned(dynamic.cullMode), unsigned(dynamic.frontFace),
++      viewport.x, viewport.y, viewport.width, viewport.height, viewport.minDepth, viewport.maxDepth,
++      left, top, right - left, bottom - top,
++      unsigned(blend.blendEnable()), unsigned(blend.srcColorBlendFactor()), unsigned(blend.dstColorBlendFactor()),
++      unsigned(blend.colorBlendOp()), unsigned(blend.srcAlphaBlendFactor()), unsigned(blend.dstAlphaBlendFactor()),
++      unsigned(blend.alphaBlendOp()), unsigned(blend.colorWriteMask()), unsigned(state.ds.enableDepthTest()),
++      unsigned(state.ds.enableDepthWrite() && !(readOnly & VK_IMAGE_ASPECT_DEPTH_BIT)), unsigned(state.ds.depthCompareOp()),
++      bias.depthBiasConstant, bias.depthBiasSlope, bias.depthBiasClamp,
++      unsigned(state.ds.enableStencilTest()), dynamic.stencilReference);
++    for (bool front : {true, false}) {
++      const auto stencil = (front ? state.dsFront : state.dsBack).state(!(readOnly & VK_IMAGE_ASPECT_STENCIL_BIT));
++      std::fprintf(file, ",\"%s\":[%u,%u,%u,%u,%u,%u]",
++        front ? "front" : "back", unsigned(stencil.failOp), unsigned(stencil.passOp),
++        unsigned(stencil.depthFailOp), unsigned(stencil.compareOp), stencil.compareMask, stencil.writeMask);
++    }
++    std::fputs("},\"layout\":[", file);
++    for (uint32_t i = 0; i < state.il.attributeCount(); ++i) {
++      const auto& attribute = state.ilAttributes[i];
++      std::fprintf(file, "%s[%u,%u,%u,%u]", i ? "," : "",
++        attribute.location(), attribute.binding(), unsigned(attribute.format()), attribute.offset());
++    }
++    std::fputs("],\"push\":\"", file);
++    const auto& layout = m_state.gp.pipeline->getBindings()->layout();
++    const auto range = layout.getPushConstantRange(
++      m_flags.test(DxvkContextFlag::GpIndependentSets));
++    for (uint32_t i = 0; i < range.size; ++i)
++      std::fprintf(file, "%02x", unsigned(uint8_t(m_state.pc.data[range.offset + i])));
++    std::fputs("\",\"resources\":[", file);
++    bool first = true;
++    for (auto set : bit::BitMask(layout.getSetMask())) {
++      for (uint32_t slot = 0; slot < layout.getBindingCount(set); ++slot) {
++        const auto& binding = layout.getBinding(set, slot);
++        const auto& resource = m_rc[binding.resourceBinding];
++        std::fprintf(file, "%s{\"set\":%u,\"binding\":%u,\"slot\":%u,\"stage\":%u,\"type\":%u",
++          first ? "" : ",", set, slot, binding.resourceBinding, unsigned(binding.stage), unsigned(binding.descriptorType));
++        first = false;
++        if (binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE && resource.imageView != nullptr)
++          std::fprintf(file, ",\"format\":%u", unsigned(resource.imageView->info().format));
++        if (binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER && resource.sampler != nullptr) {
++          const auto& key = resource.sampler->key().u.p;
++          std::fprintf(file, ",\"sampler\":{\"min\":%u,\"mag\":%u,\"mip\":%u,\"address\":[%u,%u,%u],"
++            "\"lod\":[%.9g,%.9g,%.9g],\"anisotropy\":%.9g}",
++            unsigned(key.minFilter), unsigned(key.magFilter), unsigned(key.mipMode),
++            unsigned(key.addressU), unsigned(key.addressV), unsigned(key.addressW),
++            bit::decodeFixed<uint32_t, 4, 8>(key.minLod), bit::decodeFixed<uint32_t, 4, 8>(key.maxLod),
++            bit::decodeFixed<int32_t, 6, 8>(key.lodBias), double(std::max(1u, uint32_t(key.anisotropy))));
++        }
++        if (binding.descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) {
++          const auto& buffer = resource.bufferSlice;
++          const auto* data = static_cast<const uint8_t*>(buffer.mapPtr(0));
++          std::fputs(",\"bytes\":", file);
++          if (data) {
++            std::fputc('"', file);
++            for (VkDeviceSize i = 0; i < buffer.length(); ++i)
++              std::fprintf(file, "%02x", unsigned(data[i]));
++            std::fputc('"', file);
++          } else {
++            std::fputs("null", file);
++          }
++        }
++        std::fputc('}', file);
++      }
++    }
++    std::fputs("]}}\n", file);
++    std::fflush(file);
++  }
++
+   template<bool Indexed, typename T>
+   void DxvkContext::drawGeneric(
+           uint32_t                  count,
+     const T*                        draws) {
++    const uint64_t drawStateToken = std::exchange(m_drawStateToken, 0);
+     if (this->commitGraphicsState<Indexed, false>()) {
+       if (count == 1u) {
++        if (drawStateToken)
++          this->recordDrawState(drawStateToken);
+         // Most common case, just emit a single draw
+         if constexpr (Indexed) {
+           m_cmd->cmdDrawIndexed(draws->indexCount, draws->instanceCount,
+diff --git a/src/dxvk/dxvk_context.h b/src/dxvk/dxvk_context.h
+index de223e3..ea80184 100644
+--- a/src/dxvk/dxvk_context.h
++++ b/src/dxvk/dxvk_context.h
+@@ -755,6 +755,8 @@ namespace dxvk {
+      * \param [in] count Number of draws
+      * \param [in] draws Draw parameters
+      */
++    void setDrawStateToken(uint64_t token) { m_drawStateToken = token; }
++
+     void draw(
+             uint32_t          count,
+       const VkDrawIndirectCommand* draws);
+@@ -1409,6 +1411,8 @@ namespace dxvk {
+
+     DxvkContextFlags        m_flags;
+     DxvkContextState        m_state;
++    uint64_t                m_drawStateToken = 0;
++    void recordDrawState(uint64_t token);
+     DxvkContextFeatures     m_features;
+     DxvkDescriptorState     m_descriptorState;
+
 diff --git a/src/dxvk/dxvk_descriptor.cpp b/src/dxvk/dxvk_descriptor.cpp
 index 120c9f1..f4494f5 100644
 --- a/src/dxvk/dxvk_descriptor.cpp

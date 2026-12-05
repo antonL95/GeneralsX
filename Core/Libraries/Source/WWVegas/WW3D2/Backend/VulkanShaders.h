@@ -60,6 +60,18 @@ struct PipelineFeatures
 	bool defaultPointSize = false;
 };
 
+struct PipelineAudit
+{
+	Targets targets;
+	VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+	VkPipelineRasterizationStateCreateInfo raster{};
+	VkPipelineMultisampleStateCreateInfo multisample{};
+	VkPipelineDepthStencilStateCreateInfo depthStencil{};
+	VkPipelineColorBlendAttachmentState blend{};
+	std::array<VkVertexInputAttributeDescription, MaxVertexAttributes> attributes{};
+	std::uint32_t attributeCount = 0;
+};
+
 struct SpirvInterface
 {
 	bool valid = false;
@@ -75,7 +87,7 @@ VkFormat Vertex_Format(AttributeFormat format);
 VkDescriptorSetLayout Make_Set_Layout(VkDevice device);
 VkPipeline Make_Pipeline(VkDevice device, VkPipelineLayout layout, const PipelineDesc &desc, const Shader &vertex,
 	const Shader *pixel, const VertexLayoutDesc &vertices, const Targets &targets, const PipelineFeatures &features,
-	std::string *error);
+	std::string *error, PipelineAudit *audit = nullptr);
 
 class ShaderSet
 {

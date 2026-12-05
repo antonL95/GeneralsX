@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <functional>
@@ -440,6 +441,18 @@ public:
 
 	bool Ready(std::string *error)
 	{
+		if (const char *path = std::getenv("GENERALSX_LAYER_DRAW_STATE"))
+		{
+			StateAudit.reset(std::fopen(path, "w"));
+			if (!StateAudit)
+			{
+				if (error)
+					*error = "could not open Vulkan draw state audit output";
+				return false;
+			}
+			if (const char *frame = std::getenv("GENERALSX_LAYER_DRAW_STATE_FRAME"))
+				StateAuditFrame = static_cast<std::uint32_t>(std::strtoul(frame, nullptr, 10));
+		}
 		Load_Debug_Functions();
 		VkSemaphoreTypeCreateInfo timelineType{VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
 		timelineType.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
@@ -616,7 +629,7 @@ public:
 		if (vkCreateSampler(Vk.device, &info, nullptr, &sampler) != VK_SUCCESS)
 			return {};
 		const SamplerId id{NextId++};
-		Samplers[id.value] = {sampler, Uses_Linear_Filter(desc)};
+		Samplers[id.value] = {sampler, Uses_Linear_Filter(desc), info};
 		SamplerIds[key] = id;
 		return id;
 	}
@@ -666,8 +679,10 @@ public:
 		features.fillModeNonSolid = Vk.features.fillModeNonSolid == VK_TRUE;
 		features.defaultPointSize = Vk.maintenance5;
 		PipelineEntry entry;
+		if (StateAudit)
+			entry.audit = std::make_unique<VulkanShaders::PipelineAudit>();
 		entry.pipeline = VulkanShaders::Make_Pipeline(Vk.device, DrawLayout, desc, *vertex, pixel,
-			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, features, error);
+			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, features, error, entry.audit.get());
 		if (entry.pipeline == VK_NULL_HANDLE)
 			return {};
 		entry.recorded = {desc, desc.label ? desc.label : ""};
@@ -679,7 +694,7 @@ public:
 				if (pixel->bindings[i] != VulkanShaders::BindingKind::Unused)
 					entry.bindings[i] = pixel->bindings[i];
 		const PipelineId id{NextId++};
-		Pipelines[id.value] = entry;
+		Pipelines.emplace(id.value, std::move(entry));
 		return id;
 	}
 
@@ -711,6 +726,7 @@ public:
 		FirstPassSeen = false;
 		Stats = {};
 		Recording.sequence = 0;
+		StateAuditSequence = 0;
 		slot.chunk = 0;
 		slot.offset = 0;
 		slot.timed = false;
@@ -958,7 +974,7 @@ public:
 		RenderingLabel = Begin_Label(desc.label);
 		CurrentPipeline = {};
 		Begin_Draw_State();
-		Recording.Begin_Pass(Recorder ? desc.label : nullptr, TargetWidth, TargetHeight);
+		Recording.Begin_Pass(Recorder || StateAudit ? desc.label : nullptr, TargetWidth, TargetHeight);
 		++Stats.passes;
 	}
 
@@ -1078,7 +1094,7 @@ public:
 			return;
 		vkCmdDraw(Commands, arguments.vertexCount, arguments.instanceCount, arguments.firstVertex, arguments.firstInstance);
 		++Stats.draws;
-		if (Recorder)
+		if (Recorder || State_Audit_Active())
 		{
 			DrawRecord record;
 			record.drawArguments = arguments;
@@ -1096,7 +1112,7 @@ public:
 		vkCmdDrawIndexed(Commands, arguments.indexCount, arguments.instanceCount, arguments.firstIndex, arguments.baseVertex,
 			arguments.firstInstance);
 		++Stats.draws;
-		if (Recorder)
+		if (Recorder || State_Audit_Active())
 		{
 			DrawRecord record;
 			record.indexed = true;
@@ -1317,6 +1333,8 @@ public:
 				vkCmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, PresentLayout, 0, 1, &set, 0, nullptr);
 				vkCmdPushConstants(Commands, PresentLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(useRamp), &useRamp);
 				vkCmdDraw(Commands, 3, 1, 0, 0);
+				if (State_Audit_Active())
+					Record_Present_Audit(*source, *target, viewport, scissor, useRamp);
 			}
 		}
 		if (label)
@@ -1371,12 +1389,161 @@ private:
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		VulkanShaders::BindingKinds bindings{};
 		RecordedPipeline recorded;
+		std::unique_ptr<VulkanShaders::PipelineAudit> audit;
 	};
+
+	bool State_Audit_Active() const
+	{
+		return StateAudit && (StateAuditFrame == ~0u || DrawAuditFrame == StateAuditFrame);
+	}
+
+	void Audit_Text(const char *text)
+	{
+		std::fputc('"', StateAudit.get());
+		for (const auto *c = reinterpret_cast<const unsigned char *>(text); *c; ++c)
+		{
+			if (*c == '"' || *c == '\\')
+				std::fputc('\\', StateAudit.get());
+			if (*c < 32)
+				std::fprintf(StateAudit.get(), "\\u%04x", unsigned(*c));
+			else
+				std::fputc(*c, StateAudit.get());
+		}
+		std::fputc('"', StateAudit.get());
+	}
+
+	void Audit_Bytes(const void *data, std::size_t bytes)
+	{
+		if (!data)
+		{
+			std::fputs("null", StateAudit.get());
+			return;
+		}
+		std::fputc('"', StateAudit.get());
+		const auto *raw = static_cast<const std::uint8_t *>(data);
+		for (std::size_t i = 0; i < bytes; ++i)
+			std::fprintf(StateAudit.get(), "%02x", unsigned(raw[i]));
+		std::fputc('"', StateAudit.get());
+	}
+
+	void Record_Present_Audit(const TextureEntry &source, const TextureEntry &target, const VkViewport &viewport,
+		const VkRect2D &scissor, std::uint32_t useRamp)
+	{
+		auto *file = StateAudit.get();
+		std::fprintf(file, "{\"frame\":%u,\"sequence\":%u,\"label\":\"present\",\"state\":{"
+			"\"sourceFormat\":%u,\"swapchainFormat\":%u,\"colorSpace\":%u,\"gammaEnabled\":%u,"
+			"\"viewport\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"scissor\":[%d,%d,%u,%u],\"gammaRamp\":",
+			DrawAuditFrame, StateAuditSequence++, unsigned(source.format), unsigned(target.format),
+			unsigned(SwapchainColorSpace), useRamp, viewport.x, viewport.y, viewport.width, viewport.height,
+			viewport.minDepth, viewport.maxDepth, scissor.offset.x, scissor.offset.y,
+			scissor.extent.width, scissor.extent.height);
+		Audit_Bytes(useRamp ? LoadedRamp.data() : nullptr, sizeof(LoadedRamp));
+		std::fputs("}}\n", file);
+	}
+
+	void Record_State_Audit(const DrawRecord &record, const PipelineEntry &entry)
+	{
+		auto *file = StateAudit.get();
+		const auto &state = *entry.audit;
+		const auto &blend = state.blend;
+		const auto &depth = state.depthStencil;
+		const auto bias = state.raster.depthBiasEnable ? Recording.depthBias : DepthBias{};
+		const auto &viewport = Recording.viewport;
+		const auto &scissor = Recording.scissor;
+		std::fprintf(file, "{\"frame\":%u,\"sequence\":%u,\"label\":",
+			DrawAuditFrame, StateAuditSequence++);
+		Audit_Text(entry.recorded.label.c_str());
+		std::fprintf(file, ",\"elements\":%u,\"state\":{"
+			"\"target\":{\"colorFormat\":%u,\"depthFormat\":%u,\"samples\":%u},"
+			"\"topology\":%u,\"cull\":%u,\"frontFace\":%u,"
+			"\"viewport\":[%.9g,%.9g,%.9g,%.9g,%.9g,%.9g],\"scissor\":[%d,%d,%u,%u],"
+			"\"blend\":{\"enabled\":%u,\"colorSource\":%u,\"colorDestination\":%u,\"colorOp\":%u,"
+			"\"alphaSource\":%u,\"alphaDestination\":%u,\"alphaOp\":%u,\"writeMask\":%u},"
+			"\"depth\":{\"test\":%u,\"write\":%u,\"compare\":%u,"
+			"\"bias\":{\"constant\":%.9g,\"slope\":%.9g,\"clamp\":%.9g}},"
+			"\"stencil\":{\"test\":%u,\"reference\":%u",
+			record.indexed ? record.arguments.indexCount : record.drawArguments.vertexCount,
+			unsigned(state.targets.color[0]), unsigned(state.targets.depth), unsigned(state.multisample.rasterizationSamples),
+			unsigned(state.topology), unsigned(state.raster.cullMode), unsigned(state.raster.frontFace),
+			viewport.x + ViewportPixelCenterShift, viewport.y + ViewportPixelCenterShift + viewport.height,
+			viewport.width, -viewport.height, viewport.minDepth, viewport.maxDepth,
+			scissor.x, scissor.y, scissor.width, scissor.height,
+			unsigned(blend.blendEnable), unsigned(blend.srcColorBlendFactor), unsigned(blend.dstColorBlendFactor),
+			unsigned(blend.colorBlendOp), unsigned(blend.srcAlphaBlendFactor), unsigned(blend.dstAlphaBlendFactor),
+			unsigned(blend.alphaBlendOp), unsigned(blend.colorWriteMask), unsigned(depth.depthTestEnable),
+			unsigned(depth.depthWriteEnable), unsigned(depth.depthCompareOp), bias.constant, bias.slope, bias.clamp,
+			unsigned(depth.stencilTestEnable), unsigned(Recording.stencilReference));
+		for (const bool front : {true, false})
+		{
+			const auto &stencil = front ? depth.front : depth.back;
+			std::fprintf(file, ",\"%s\":[%u,%u,%u,%u,%u,%u]", front ? "front" : "back",
+				unsigned(stencil.failOp), unsigned(stencil.passOp), unsigned(stencil.depthFailOp),
+				unsigned(stencil.compareOp), stencil.compareMask, stencil.writeMask);
+		}
+		std::fputs("},\"layout\":[", file);
+		for (std::uint32_t i = 0; i < state.attributeCount; ++i)
+		{
+			const auto &attribute = state.attributes[i];
+			std::fprintf(file, "%s[%u,%u,%u,%u]", i ? "," : "",
+				attribute.location, attribute.binding, unsigned(attribute.format), attribute.offset);
+		}
+		std::fputs("],\"push\":\"\",\"uniformBytes\":{", file);
+		for (std::uint32_t stage = 0; stage < BoundUniforms.size(); ++stage)
+		{
+			std::fputs(stage == 0 ? "\"vertex\":" : ",\"pixel\":", file);
+			const auto &bound = BoundUniforms[stage];
+			const auto buffer = Buffers.find(bound.buffer.value);
+			const auto range = Uniform_Info(bound);
+			const void *bytes = buffer != Buffers.end() && buffer->second.memory.mapped &&
+				range.buffer == buffer->second.buffer
+				? static_cast<const std::uint8_t *>(buffer->second.memory.mapped) + range.offset : nullptr;
+			Audit_Bytes(bytes, range.range);
+		}
+		std::fputs("},\"textures\":[", file);
+		bool first = true;
+		for (std::uint32_t binding = VulkanShaders::PixelTextureBinding; binding < entry.bindings.size(); ++binding)
+		{
+			const auto kind = entry.bindings[binding];
+			if (kind < VulkanShaders::BindingKind::Texture2D)
+				continue;
+			const bool vertex = binding >= VulkanShaders::VertexTextureBinding;
+			const auto slot = binding - (vertex ? VulkanShaders::VertexTextureBinding : VulkanShaders::PixelTextureBinding);
+			const TextureBinding bound = vertex
+				? (slot < BoundVertexTextures.size() ? BoundVertexTextures[slot] : TextureBinding{})
+				: BoundPixelTextures[slot];
+			const auto *texture = Find_Texture(bound.texture);
+			const auto descriptor = Texture_Info(binding, kind);
+			const auto sampler = Samplers.find(bound.sampler.value);
+			const auto &sampled = texture && descriptor.imageView == texture->sampled
+				? *texture : EmptyTextures[std::size_t(kind) - std::size_t(VulkanShaders::BindingKind::Texture2D)];
+			std::fprintf(file, "%s{\"stage\":\"%s\",\"slot\":%u,\"format\":%u,\"sampler\":",
+				first ? "" : ",", vertex ? "vertex" : "pixel", slot, unsigned(sampled.format));
+			first = false;
+			if (sampler != Samplers.end())
+			{
+				const auto &s = sampler->second.audit;
+				std::fprintf(file, "{\"min\":%u,\"mag\":%u,\"mip\":%u,\"address\":[%u,%u,%u],"
+					"\"lod\":[%.9g,%.9g,%.9g],\"anisotropy\":%.9g}",
+					unsigned(s.minFilter), unsigned(s.magFilter), unsigned(s.mipmapMode),
+					unsigned(s.addressModeU), unsigned(s.addressModeV), unsigned(s.addressModeW),
+					s.minLod, s.maxLod, s.mipLodBias, s.maxAnisotropy);
+			}
+			else
+				std::fputs("null", file);
+			std::fputc('}', file);
+		}
+		std::fputs("]}}\n", file);
+	}
 
 	void Record_Draw(DrawRecord record)
 	{
 		record.pipeline = CurrentPipeline;
-		const auto &pipeline = Pipelines.at(CurrentPipeline.value).recorded;
+		const auto &entry = Pipelines.at(CurrentPipeline.value);
+		if (State_Audit_Active())
+			Record_State_Audit(record, entry);
+		if (!Recorder)
+			return;
+		const auto &pipeline = entry.recorded;
 		const auto layout = Layouts.find(pipeline.desc.vertexLayout.value);
 		Recording.Emit(*Recorder, record, pipeline, layout == Layouts.end() ? nullptr : &layout->second,
 			BoundVertexTextures.data(), BoundPixelTextures.data(), BoundUniforms,
@@ -2431,6 +2598,7 @@ private:
 		info.minImageCount = images;
 		info.imageFormat = chosen.format;
 		info.imageColorSpace = chosen.colorSpace;
+		SwapchainColorSpace = chosen.colorSpace;
 		info.imageExtent = extent;
 		info.imageArrayLayers = 1;
 		info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
@@ -2547,6 +2715,7 @@ private:
 	std::deque<Retired> RetiredObjects;
 
 	VkSwapchainKHR Swapchain = VK_NULL_HANDLE;
+	VkColorSpaceKHR SwapchainColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 	std::vector<SwapchainImage> SwapchainImages;
 	std::uint32_t AcquiredImage = 0;
 	bool Acquired = false;
@@ -2559,6 +2728,7 @@ private:
 	{
 		VkSampler state;
 		bool linear;
+		VkSamplerCreateInfo audit;
 	};
 	std::unordered_map<std::uint32_t, SamplerEntry> Samplers;
 	std::map<SamplerKey, SamplerId> SamplerIds;
@@ -2613,6 +2783,9 @@ private:
 	std::uint32_t OpenLabels = 0;
 	DrawRecorder *Recorder = nullptr;
 	DrawRecording Recording;
+	std::unique_ptr<std::FILE, decltype(&std::fclose)> StateAudit{nullptr, &std::fclose};
+	std::uint32_t StateAuditFrame = ~0u;
+	std::uint32_t StateAuditSequence = 0;
 	FrameStats Stats;
 	FrameStats Finished;
 	std::chrono::steady_clock::time_point FrameStart;
