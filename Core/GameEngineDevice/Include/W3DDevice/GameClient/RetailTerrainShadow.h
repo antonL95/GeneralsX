@@ -12,6 +12,17 @@ class RenderObjClass;
 class SceneClass;
 class W3DLayerShadows;
 
+struct W3DTerrainShadowReceiver
+{
+	const void *texture = nullptr;
+	float worldToShadow[4][4] = {};
+	float fillRed = 0.0f;
+	float fillGreen = 0.0f;
+	float fillBlue = 0.0f;
+	float viewDistance = 0.0f;
+	int mapSize = 0;
+};
+
 class RetailTerrainShadow : public DX8_CleanupHook
 {
 public:
@@ -28,6 +39,7 @@ public:
 	void endTerrainPass();
 	bool isReady() const { return m_ready; }
 	bool getAuthoredShadow(void *&texture, D3DMATRIX &worldToShadow, float &texelSize) const;
+	bool getLayerReceiver(W3DTerrainShadowReceiver &receiver) const;
 	void traceReceiver(bool compiled, bool authored, bool legacy) const;
 
 private:

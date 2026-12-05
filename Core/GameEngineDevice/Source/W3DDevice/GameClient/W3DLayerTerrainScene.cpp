@@ -3,6 +3,7 @@
 #include "Common/MapObject.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
@@ -21,6 +22,7 @@
 #include "WWMath/matrix4.h"
 
 #undef interface
+#include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
 #include <algorithm>
@@ -49,6 +51,7 @@ static_assert(offsetof(W3DLayerVegetationVertex, color) == offsetof(RetailFX::Ve
 struct W3DLayerTerrainScene::Scratch
 {
 	std::vector<W3DLayerTerrainBlockDraw> blocks;
+	std::vector<Render::BufferId> shadowTiles;
 	std::vector<W3DLayerTerrainVertex> thirdVertices;
 	std::vector<W3DLayerVegetationVertex> vegetationVertices;
 };
@@ -254,7 +257,7 @@ void W3DLayerTerrainScene::End(unsigned frame)
 	const auto &counts = Draw->Counts();
 	std::fprintf(stderr,
 		"TEST layer-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
-		"roads=%llu blend3=%llu scorch=%llu tracks=%llu\n",
+		"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu\n",
 		frame,
 		static_cast<unsigned long long>(counts.terrainDepthDraws),
 		static_cast<unsigned long long>(counts.terrainBaseDraws),
@@ -266,7 +269,8 @@ void W3DLayerTerrainScene::End(unsigned frame)
 		static_cast<unsigned long long>(counts.roadDraws),
 		static_cast<unsigned long long>(counts.blend3Draws),
 		static_cast<unsigned long long>(counts.scorchDraws),
-		static_cast<unsigned long long>(counts.trackDraws));
+		static_cast<unsigned long long>(counts.trackDraws),
+		static_cast<unsigned long long>(counts.terrainShadowDraws));
 	for (const auto &[reason, count] : Refusals)
 		std::fprintf(stderr, "TEST layer-terrain-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
 	Refusals.clear();
@@ -425,6 +429,65 @@ bool W3DLayerTerrainScene::Submit_Depth_Prepass(DX8VertexBufferClass *vb, DX8Ind
 	return true;
 }
 
+bool W3DLayerTerrainScene::Submit_Shadow_Receiver(std::span<DX8VertexBufferClass *const> tiles, DX8IndexBufferClass *ib,
+	unsigned indexCount, const RetailTerrainShadow &shadow, const ShaderClass &shader)
+{
+	if (!SceneActive || tiles.empty() || !ib || indexCount == 0)
+		return false;
+	W3DTerrainShadowReceiver receiver;
+	if (!shadow.getLayerReceiver(receiver))
+		return false;
+	if (!ActiveCamera.valid)
+	{
+		Refuse("terrain-shadow-camera");
+		return false;
+	}
+	const auto texture = Textures.Find_External(receiver.texture);
+	if (!texture)
+	{
+		Refuse("terrain-shadow-texture");
+		return false;
+	}
+	const auto indices = Buffers.Bind(ib->Get_DX8_Index_Buffer());
+	if (!indices)
+	{
+		Refuse("terrain-shadow-indices");
+		return false;
+	}
+	auto &vertices = ScratchData->shadowTiles;
+	vertices.clear();
+	vertices.reserve(tiles.size());
+	for (auto *tile : tiles)
+	{
+		if (!tile || tile->FVF_Info().Get_FVF() != RetailShadowLayer::TerrainShadowReceiveFvf)
+		{
+			Refuse("terrain-shadow-layout");
+			return false;
+		}
+		const auto held = Buffers.Bind(tile->Get_DX8_Vertex_Buffer());
+		if (!held)
+		{
+			Refuse("terrain-shadow-vertices");
+			return false;
+		}
+		vertices.push_back(held);
+	}
+	float world[4][4];
+	Fill_Identity(world);
+	W3DLayerTerrainShadowCall call{vertices, indices, texture, indexCount, Cull_From_Shader(shader),
+		RetailShadowLayer::Build_Terrain_Shadow_Receive_Vertex_Constants(world, ActiveCamera.view,
+			ActiveCamera.projection, ActiveCamera.inverseView, receiver.worldToShadow, receiver.mapSize),
+		RetailShadowLayer::Build_Terrain_Shadow_Receive_Pixel_Constants(receiver.viewDistance,
+			receiver.fillRed, receiver.fillGreen, receiver.fillBlue, receiver.mapSize)};
+	std::string error;
+	if (!Draw->Draw_Shadow_Receiver(call, &error))
+	{
+		Refuse("terrain-shadow-receiver", error);
+		return false;
+	}
+	return true;
+}
+
 bool W3DLayerTerrainScene::Submit_Retail_Terrain(bool shadowPass, std::uint64_t quadIndexSerial,
 	std::span<const W3DLayerRetailTerrainBlockSerials> blocks,
 	std::span<const RetailFX::TerrainVertex> thirdVertices,
@@ -492,8 +555,7 @@ bool W3DLayerTerrainScene::Submit_Retail_Terrain(bool shadowPass, std::uint64_t 
 	Render::TextureId shadowMapId;
 	if (shadowPass)
 	{
-		if (textures.shadowMap)
-			shadowMapId = Textures.Bind(textures.shadowMap);
+		shadowMapId = Textures.Find_External(textures.shadowMap);
 		if (!shadowMapId)
 		{
 			Refuse("terrain-shadow-texture");

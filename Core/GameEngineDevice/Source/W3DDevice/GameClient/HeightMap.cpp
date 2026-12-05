@@ -2142,6 +2142,13 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 				renderTerrainPass(&rinfo.Camera);
 				TheRetailTerrainShadow->endTerrainPass();
 			}
+			if (!authoredShadow && TheRetailTerrainShadow && m_vertexBufferTiles && Is_Hidden() == 0)
+			{
+				if (auto *terrainScene = W3DLayerTerrainScene::Active())
+					terrainScene->Submit_Shadow_Receiver(
+						{m_vertexBufferTiles, static_cast<std::size_t>(m_numVertexBufferTiles)}, m_indexBuffer,
+						static_cast<unsigned>(HEIGHTMAP_POLYGON_NUM * 3), *TheRetailTerrainShadow, m_shaderClass);
+			}
 			if (TheRetailTerrainShadow)
 				TheRetailTerrainShadow->traceReceiver(compiledTerrain, authoredShadow, legacyShadow);
 		}

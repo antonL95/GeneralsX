@@ -14,6 +14,7 @@ class BaseHeightMapRenderObjClass;
 class CameraClass;
 class DX8IndexBufferClass;
 class DX8VertexBufferClass;
+class RetailTerrainShadow;
 class Matrix3D;
 class SceneClass;
 class ShaderClass;
@@ -97,6 +98,8 @@ public:
 
 	bool Submit_Depth_Prepass(DX8VertexBufferClass *vb, DX8IndexBufferClass *ib, unsigned indexCount,
 		const ShaderClass &shader);
+	bool Submit_Shadow_Receiver(std::span<DX8VertexBufferClass *const> tiles, DX8IndexBufferClass *ib,
+		unsigned indexCount, const RetailTerrainShadow &shadow, const ShaderClass &shader);
 	bool Submit_Retail_Terrain(bool shadowPass, std::uint64_t quadIndexSerial,
 		std::span<const W3DLayerRetailTerrainBlockSerials> blocks,
 		std::span<const RetailFX::TerrainVertex> thirdVertices,

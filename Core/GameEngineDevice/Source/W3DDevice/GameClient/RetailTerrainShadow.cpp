@@ -713,6 +713,23 @@ bool RetailTerrainShadow::getAuthoredShadow(void *&texture, D3DMATRIX &worldToSh
 	return true;
 }
 
+bool RetailTerrainShadow::getLayerReceiver(W3DTerrainShadowReceiver &receiver) const
+{
+	if (!m_ready || !m_floatDepth)
+		return false;
+	D3DMATRIX projection;
+	worldToShadowMatrix(projection);
+	std::memcpy(receiver.worldToShadow, &projection, sizeof(receiver.worldToShadow));
+	const RGBColor light = terrainLightWithoutSun();
+	receiver.texture = m_texture;
+	receiver.fillRed = light.red;
+	receiver.fillGreen = light.green;
+	receiver.fillBlue = light.blue;
+	receiver.viewDistance = m_viewDistance;
+	receiver.mapSize = m_size;
+	return true;
+}
+
 bool RetailTerrainShadow::beginTerrainPass()
 {
 	if (!m_ready || ShaderClass::Is_Backface_Culling_Inverted())

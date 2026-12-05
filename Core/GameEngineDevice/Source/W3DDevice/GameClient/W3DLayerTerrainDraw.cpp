@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
+#include "W3DDevice/GameClient/RetailShadowLayerSpec.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 
 #include "WW3D2/FrameMath.h"
@@ -10,11 +11,13 @@
 #include "WW3D2/RetailPass.h"
 #include "WW3D2/retailfxstate.h"
 #include "RetailShader/EffectState.h"
+#include "RetailShader/HandWritten.h"
 #include "RetailShader/Translator.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <vector>
 
@@ -1355,6 +1358,85 @@ bool W3DLayerTerrainDraw::Draw_Atlas_Sample(Render::TextureId atlas, const Rende
 	if (!Draw_Fixed(call, error))
 		return false;
 	++FrameCounts.atlasSampleDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Shadow_Receiver(const W3DLayerTerrainShadowCall &call, std::string *error)
+{
+	if (!Active || call.tiles.empty() || !call.indices || !call.texture || call.indexCount == 0)
+		return false;
+
+	std::string localError;
+	const auto vertex = Cache.Fixed_Vertex(RetailShadowLayer::Terrain_Shadow_Receive_Vertex_Key(), localError);
+	if (!vertex)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	if (!ShadowReceivePixel)
+	{
+		RetailShader::Options options;
+		options.spirvWriter = RetailShader::SpirvWriter::Own;
+		auto pixel = RetailShader::handWrittenShader(RetailShader::terrainShadowReceiveHash, localError, options);
+		if (!pixel)
+		{
+			Safe_Error(error, localError);
+			return false;
+		}
+		ShadowReceivePixel = Cache.Shader(Render::ShaderStage::Pixel, RetailShader::terrainShadowReceiveHash,
+			*pixel, "terrain-shadow", &localError);
+		if (!ShadowReceivePixel)
+		{
+			Safe_Error(error, localError);
+			return false;
+		}
+		ShadowReceivePixelInterface = std::move(pixel->interface);
+	}
+
+	auto desc = RetailShadowLayer::Terrain_Shadow_Receive_Pipeline(Targets);
+	desc.vertexShader = vertex.id;
+	desc.pixelShader = ShadowReceivePixel;
+	desc.vertexLayout = Cache.Fvf_Layout(RetailShadowLayer::TerrainShadowReceiveFvf);
+	desc.raster.cull = call.cull;
+	const auto pipeline = Cache.Pipeline(desc, &localError);
+	if (!pipeline)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	const auto sampler = Layer.Create_Sampler(RetailShadowLayer::Terrain_Shadow_Receive_Sampler());
+	const auto vertexUniforms = Pack_Constants(*vertex.layout, call.vertexConstants);
+	const auto pixelUniforms = Pack_Constants(ShadowReceivePixelInterface, call.pixelConstants);
+	if (!sampler || !vertexUniforms.buffer || !pixelUniforms.buffer)
+	{
+		Safe_Error(error, "could not allocate terrain shadow receiver bindings");
+		return false;
+	}
+
+	const Render::TextureBinding texture{call.texture, sampler};
+	const Render::TextureBinding stages[] = {texture, texture, texture, texture};
+	Layer.Push_Label(desc.label);
+	if (!Layer.Set_Textures(Render::ShaderStage::Pixel, 0, stages, std::size(stages)))
+	{
+		Layer.Pop_Label();
+		Safe_Error(error, "could not bind terrain shadow receiver texture");
+		return false;
+	}
+	Layer.Set_Pipeline(pipeline);
+	Layer.Set_Viewport(CurrentViewport);
+	Layer.Set_Scissor(CurrentScissor);
+	Layer.Set_Depth_Bias({});
+	Layer.Set_Index_Buffer(call.indices, 0, Render::IndexFormat::UInt16);
+	Layer.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
+	Layer.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
+	for (const auto tile : call.tiles)
+	{
+		const Render::VertexBufferBinding binding{tile, 0};
+		Layer.Set_Vertex_Buffers(0, &binding, 1);
+		Layer.Draw_Indexed({call.indexCount});
+	}
+	Layer.Pop_Label();
+	FrameCounts.terrainShadowDraws += call.tiles.size();
 	return true;
 }
 

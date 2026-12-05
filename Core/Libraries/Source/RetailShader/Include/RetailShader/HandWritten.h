@@ -22,6 +22,7 @@ constexpr uint32_t postQuadTaps = 4;
 constexpr uint32_t postQuadShiftRegister = postQuadTaps;
 constexpr uint64_t terrainShadowDepthHash = 0xfeb9f0ed804c5fd4ull;
 constexpr uint64_t terrainShadowCutoutDepthHash = 0x09c53d8b8f7e1737ull;
+constexpr uint64_t terrainShadowReceiveHash = 0x26316cac92958477ull;
 
 Translation postQuadVertex(const Options &options = {});
 std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options = {});

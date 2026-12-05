@@ -250,12 +250,13 @@ TEST(RetailShadowLayerSpec, HandWrittenTerrainShadowShadersResolveSpirv)
 	EXPECT_EQ(cutoutByHash->text, cutout->text);
 	EXPECT_FALSE(cutoutByHash->spirv.empty());
 
-	const auto receive = RetailShader::handWrittenShader(ReceiveShaderTokens, error);
+	EXPECT_EQ(RetailShader::terrainShadowReceiveHash, RetailShader::bytecodeHash(ReceiveShaderTokens));
+	const auto receive = RetailShader::handWrittenShader(RetailShader::terrainShadowReceiveHash, error, options);
 	ASSERT_TRUE(receive.has_value()) << error;
 	ASSERT_EQ(receive->interface.textures.size(), 4u);
 	for (std::uint32_t slot = 0; slot < 4; ++slot)
 		EXPECT_EQ(receive->interface.textures[slot].slot, slot);
-	EXPECT_TRUE(RetailShader::handWrittenSpirv(receive->text).has_value());
+	EXPECT_FALSE(receive->spirv.empty());
 }
 
 TEST(RetailShadowLayerSpec, TerrainShadowMapAndReceivePipelinesMatchCapturedStates)
@@ -280,6 +281,12 @@ TEST(RetailShadowLayerSpec, TerrainShadowMapAndReceivePipelinesMatchCapturedStat
 	EXPECT_EQ(receive.blend[0].sourceColor, Render::BlendFactor::DestinationColor);
 	EXPECT_EQ(receive.blend[0].destinationColor, Render::BlendFactor::Zero);
 	EXPECT_EQ(receive.blend[0].writeMask, 0x7u);
+	auto multisampled = Scene_Targets();
+	multisampled.samples = 4;
+	const auto receiveMsaa = Terrain_Shadow_Receive_Pipeline(multisampled);
+	EXPECT_EQ(receiveMsaa.targets.samples, multisampled.samples);
+	EXPECT_EQ(receiveMsaa.depthStencil.depthCompare, Render::CompareFunction::Equal);
+	EXPECT_EQ(receiveMsaa.blend[0].sourceColor, Render::BlendFactor::DestinationColor);
 }
 
 TEST(RetailShadowLayerSpec, ScorchDecalAndTreeShadowPipelinesMatchCapturedStates)

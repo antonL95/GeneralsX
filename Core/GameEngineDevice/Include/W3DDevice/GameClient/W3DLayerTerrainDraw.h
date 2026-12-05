@@ -25,6 +25,7 @@ struct W3DLayerTerrainCounts
 	std::uint64_t terrainBaseDraws = 0;
 	std::uint64_t terrainBlendDraws = 0;
 	std::uint64_t terrainThirdDraws = 0;
+	std::uint64_t terrainShadowDraws = 0;
 	std::uint64_t vegetationDraws = 0;
 	std::uint64_t shroudDraws = 0;
 	std::uint64_t shoreDraws = 0;
@@ -124,6 +125,17 @@ struct W3DLayerTerrainDepthCall
 	float view[4][4] = {};
 	float projection[4][4] = {};
 	Render::CullMode cull = Render::CullMode::None;
+};
+
+struct W3DLayerTerrainShadowCall
+{
+	std::span<const Render::BufferId> tiles;
+	Render::BufferId indices;
+	Render::TextureId texture;
+	std::uint32_t indexCount = 0;
+	Render::CullMode cull = Render::CullMode::None;
+	RetailShader::Constants vertexConstants;
+	RetailShader::Constants pixelConstants;
 };
 
 struct W3DLayerTerrainShroudCall
@@ -288,6 +300,7 @@ public:
 
 	bool Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::string *error = nullptr);
 	bool Draw_Depth_Prepass(const W3DLayerTerrainDepthCall &call, std::string *error = nullptr);
+	bool Draw_Shadow_Receiver(const W3DLayerTerrainShadowCall &call, std::string *error = nullptr);
 	bool Draw_Shroud_Pass(const W3DLayerTerrainShroudCall &call, std::string *error = nullptr);
 	bool Draw_Shore_Pass(const W3DLayerTerrainShoreCall &call, std::string *error = nullptr);
 	bool Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall &call, std::string *error = nullptr);
@@ -335,6 +348,8 @@ private:
 	Render::Viewport CurrentViewport;
 	Render::ScissorRect CurrentScissor;
 	Render::TextureId WhiteTexture;
+	Render::ShaderId ShadowReceivePixel;
+	RetailShader::Interface ShadowReceivePixelInterface;
 	TerrainVariant PlainTerrain;
 	TerrainVariant ShadowTerrain;
 	TerrainVariant Vegetation;

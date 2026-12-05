@@ -13,7 +13,6 @@ namespace RetailShader
 namespace
 {
 
-constexpr uint64_t hashTerrainShadowReceive = 0x26316cac92958477ull;
 constexpr uint64_t hashBloomExtract = 0xd52018d32cedbe06ull;
 constexpr uint64_t hashBloomBlur4Tap = 0x3e75919bf6a787faull;
 constexpr uint64_t hashBloomCompositeHdr = 0x6c594c6bd28a029cull;
@@ -409,7 +408,7 @@ Translation handWrittenByHash(uint64_t hash, const Options &options, bool &found
 	{
 		case terrainShadowDepthHash: return terrainShadowDepth();
 		case terrainShadowCutoutDepthHash: return terrainShadowCutoutDepth();
-		case hashTerrainShadowReceive: return terrainShadowReceive();
+		case terrainShadowReceiveHash: return terrainShadowReceive();
 		case hashBloomExtract: return bloomExtract();
 		case hashBloomBlur4Tap: return bloomBlur4Tap();
 		case hashBloomCompositeHdr: return bloomCompositeHdr();
