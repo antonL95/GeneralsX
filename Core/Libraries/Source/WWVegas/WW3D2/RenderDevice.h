@@ -648,6 +648,8 @@ struct DrawRecord
 	std::uint32_t sequence = 0;
 	bool indexed = false;
 	IndexFormat indexFormat = IndexFormat::UInt16;
+	BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
 	PipelineId pipeline;
 	const PipelineDesc *pipelineDesc = nullptr;
 	const VertexLayoutDesc *vertexLayout = nullptr;
@@ -664,6 +666,7 @@ struct DrawRecord
 	ScissorRect scissor;
 	DepthBias depthBias;
 	std::uint8_t stencilReference = 0;
+	DrawArguments drawArguments;
 	DrawIndexedArguments arguments;
 	const char *label = nullptr;
 };
