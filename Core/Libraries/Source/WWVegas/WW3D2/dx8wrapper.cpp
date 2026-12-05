@@ -3098,7 +3098,7 @@ void DX8Wrapper::Draw(
 					Observe_Fixed_Mesh({mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
 						static_cast<D3DPRIMITIVETYPE>(primitive_type), unsigned(start_index + render_state.iba_offset),
 						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0, insertSnapshot,
-						nullptr, nullptr, false, pointParticles},
+						nullptr, nullptr, false, {}, {}, {}, pointParticles},
 						(Vertex_Shader & D3DFVF_RESERVED0) != 0))
 					break;
 				if (FixedFunctionCapture::Enabled())
