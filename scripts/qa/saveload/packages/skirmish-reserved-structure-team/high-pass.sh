@@ -16,8 +16,8 @@ check() {
             if (words[5] == "ReservedTeamFlagRecruit") unreserved = id[2]
         }
         FNR == NR {
-            if ($3 == 4 && $4 == farm && $2 < 120 &&
-                ($1 == "AI_TEAM_HOLD" || ($1 == "AI_THREAT_ADMIT" && $5 == 0))) held++
+            if ($1 == "AI_THREAT_ADMIT" && $3 == 4 && $4 == farm && $2 < 120 &&
+                $5 == 0 && $7 == 5) held++
             next
         }
         $1 == "AI_FLAG_CAPTURE" && $3 == 4 && $5 == flag {
@@ -31,14 +31,14 @@ check() {
             else unexpected = $5
         }
         END {
-            if (!held) print "No held structure request before the flag appeared"
+            if (!held) print "No threat-held structure request with five recruits before the flag appeared"
             if (stolen) print "Flag squad took unit " stolen " from the pending structure request"
             if (!captured) print "No flag squad made solely of the unreserved recruit"
             for (memberID in released) count++
-            if (count != 3) print "Expected the three reserved units to attack when the threat was removed"
+            if (count != 5) print "Expected the five reserved units to attack when the threat was removed"
             if (unexpected) print "Structure team took the flag recruit " unexpected
-            if (!held || stolen || !captured || count != 3 || unexpected) exit 1
-            print "PASS held structure team keeps its three recruits through flag recruitment and releases them"
+            if (!held || stolen || !captured || count != 5 || unexpected) exit 1
+            print "PASS threat-held structure team keeps its five recruits through flag recruitment and releases them"
         }
     ' "$out/continue.log" "$log"
 }
