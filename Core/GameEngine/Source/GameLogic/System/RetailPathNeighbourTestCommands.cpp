@@ -12,6 +12,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Object.h"
 
 namespace
@@ -110,16 +111,23 @@ void routeProbe(const RetailTestCommands::Context& ctx)
 	const ContainModuleInterface* contain = horde ? horde->getContain() : nullptr;
 	if (!contain)
 		return;
+	const HordeContain* formation = HordeContain::get(horde);
 	std::vector<ObjectID> routed;
+	size_t turning = 0;
 	for (const Object* member : *contain->getContainedItemsList())
 		if (const AIUpdateInterface* ai = member->getAI(); ai && ai->hasMemberRoute())
+		{
 			routed.push_back(member->getID());
+			HordeContain::FormationGoal goal;
+			if (formation && formation->getFormationGoal(member, goal) && goal.turnInPlace)
+				++turning;
+		}
 	std::sort(routed.begin(), routed.end());
 	std::string ids;
 	for (const ObjectID id : routed)
 		ids += (ids.empty() ? "" : ",") + std::to_string(id);
-	std::fprintf(stderr, "TEST path-member-routes %u %s routes=%zu members=%s\n", ctx.frame, ctx.argument, routed.size(),
-		ids.empty() ? "-" : ids.c_str());
+	std::fprintf(stderr, "TEST path-member-routes %u %s routes=%zu members=%s turning=%zu\n", ctx.frame, ctx.argument, routed.size(),
+		ids.empty() ? "-" : ids.c_str(), turning);
 }
 
 void mateProbe(const RetailTestCommands::Context& ctx)
