@@ -1,0 +1,14 @@
+44 power-reveal - - 0
+44 destroy * CaptureFlag 0
+45 create Player_1 TacticSelectionFarm 0 2180,3050,0
+45 create Player_1 TacticSelectionThreat 0 2190,3050,0
+45 create Player_2 MordorFighterHorde 0 1830,3100,0
+45 create Player_2 MordorFighterHorde 1 1840,3150,0
+45 create Player_2 MordorFighterHorde 2 1840,3200,0
+62 skirmish-tactic-probe Player_2 MordorFighterHorde 0 Player_1:TacticSelectionFarm:0
+62 skirmish-tactic-probe Player_2 MordorFighterHorde 1 Player_1:TacticSelectionFarm:0
+62 skirmish-tactic-probe Player_2 MordorFighterHorde 2 Player_1:TacticSelectionFarm:0
+120 create Player_2 MordorFighterHorde 3 1980,3050,0
+122 skirmish-tactic-probe Player_2 MordorFighterHorde 3 Player_1:TacticSelectionFarm:0
+126 destroy Player_2 MordorFighterHorde 3
+200 destroy Player_1 TacticSelectionThreat 0

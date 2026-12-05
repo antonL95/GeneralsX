@@ -121,6 +121,37 @@ const char* const retailTacticalKindNames[] = {
 	"ENEMY_STRUCTURE", "DEFENSIVE", "OPPORTUNITY", "EXPANSION", "TARGETLESS", nullptr
 };
 
+enum class RetailAttackTactic
+{
+	SimpleAttack,
+	FormationAttack,
+	FlankAttack,
+	PincerAttack,
+	FeintAttack,
+	BasePenetration,
+	SimpleSiege,
+	SiegeGates
+};
+
+struct RetailAttackTacticEntry
+{
+	RetailAttackTactic tactic;
+	const char* name;
+};
+
+constexpr RetailAttackTacticEntry retailAttackTactics[] = {
+	{RetailAttackTactic::SimpleAttack, "SimpleAttack"},
+	{RetailAttackTactic::SimpleAttack, "SimpleAttack"},
+	{RetailAttackTactic::FormationAttack, "FormationAttack"},
+	{RetailAttackTactic::FormationAttack, "FormationAttack"},
+	{RetailAttackTactic::FlankAttack, "FlankAttack"},
+	{RetailAttackTactic::PincerAttack, "PincerAttack"},
+	{RetailAttackTactic::FeintAttack, "FeintAttack"},
+	{RetailAttackTactic::BasePenetration, "BasePenetration"},
+	{RetailAttackTactic::SimpleSiege, "SimpleSiege"},
+	{RetailAttackTactic::SiegeGates, "SiegeGates"},
+};
+
 Bool screensRetailOpportunity(const Object& object)
 {
 	if (!object.isKindOf(KINDOF_STRUCTURE) || !object.isKindOf(KINDOF_IMMOBILE) ||
@@ -829,6 +860,21 @@ const Waypoint* retailPlayerStart(Player& player)
 	AsciiString name;
 	name.format("Player_%d_Start", index + 1);
 	return TheTerrainLogic->getWaypointByName(name);
+}
+
+Bool retailStartAllowsFlanking(Player& player)
+{
+	const Waypoint* start = retailPlayerStart(player);
+	if (!start)
+		return TRUE;
+	for (MapObject* entry = MapObject::getFirstMapObject(); entry; entry = entry->getNext())
+		if (entry->isWaypoint() && entry->getWaypointID() == start->getID())
+		{
+			Bool hasType;
+			constexpr Int excludedStartType = 5;
+			return entry->getProperties()->getInt(NAMEKEY("waypointType"), &hasType) != excludedStartType;
+		}
+	return TRUE;
 }
 
 Bool isRetailTacticVisible(const Object& object, Int playerIndex)
@@ -4832,6 +4878,93 @@ void AISkirmishPlayer::updateRetail()
 		recruitLimit = std::min(recruitLimit, RETAIL_OPPORTUNITY_TEAM_CAP);
 	auto& assigned = m_retailTargets[chosenSlot];
 	const Bool structureRequest = target && chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE;
+	if (target && !chosen->collector &&
+		((structureRequest && assigned.requestMinimum == 0) || chosenKind == RETAIL_TARGET_OPPORTUNITY))
+	{
+		const Bool factory = target->isKindOf(KINDOF_DOZER_FACTORY) &&
+			!target->testStatus(OBJECT_STATUS_DESTROYED) && !target->isEffectivelyDead();
+
+		Bool hasRouteUnit = FALSE;
+		Bool reachable = FALSE;
+		Bool siegeUnit = FALSE;
+		for (ObjectID id : m_retailUnitRegistry)
+		{
+			const Object* unit = TheGameLogic->findObjectByID(id);
+			if (!unit)
+				continue;
+			hasRouteUnit = TRUE;
+			if (!reachable && (unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) &&
+				!unit->isKindOf(KINDOF_IMMOBILE) && !unit->isKindOf(KINDOF_UNATTACKABLE))
+				reachable = TheAI->pathfinder()->quickDoesPathExistToObject(unit, unit->getPosition(), target);
+			siegeUnit |= unit->getTeam() == m_player->getDefaultTeam() && unit->isKindOf(KINDOF_SIEGEENGINE) &&
+				!unit->isEffectivelyDead() && !unit->isKindOf(KINDOF_UNATTACKABLE);
+		}
+
+		const Waypoint* start = retailPlayerStart(*m_player);
+		const Coord3D base = start ? *start->getLocation() : Coord3D{};
+		const Coord3D delta = *destination - base;
+		constexpr Real minFlankDistanceSquared = 2000000.0f;
+		const Bool distant = sqr(delta.x) + sqr(delta.y) + sqr(delta.z) >= minFlankDistanceSquared;
+		Player* owner = target->getControllingPlayer();
+		const Bool flankableStart = distant && owner && retailStartAllowsFlanking(*owner);
+
+		Bool siegeTarget = FALSE;
+		if (chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE && (!hasRouteUnit || !reachable))
+			for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+			{
+				const Player* opponent = ThePlayerList->getNthPlayer(i);
+				if (opponent && opponent->getPlayerType() == PLAYER_COMPUTER &&
+					m_player->getRelationship(opponent->getDefaultTeam()) == ENEMIES)
+				{
+					siegeTarget = retailStrategicEnemy(*opponent) != nullptr;
+					break;
+				}
+			}
+
+		const auto acceptsTactic = [&](RetailAttackTactic tactic) -> Bool {
+			const Bool siege = tactic == RetailAttackTactic::SimpleSiege || tactic == RetailAttackTactic::SiegeGates;
+			if (hasRouteUnit && reachable == siege)
+				return FALSE;
+			switch (tactic)
+			{
+			case RetailAttackTactic::SimpleAttack:
+			case RetailAttackTactic::FormationAttack:
+				return TRUE;
+			case RetailAttackTactic::FlankAttack:
+				return flankableStart && owner->getPlayerType() == PLAYER_HUMAN;
+			case RetailAttackTactic::PincerAttack:
+				return flankableStart && !target->isKindOf(KINDOF_LINKED_TO_FLAG);
+			case RetailAttackTactic::FeintAttack:
+				return chosenKind != RETAIL_TARGET_OPPORTUNITY;
+			case RetailAttackTactic::BasePenetration:
+				return phase >= 1 && factory && siegeUnit;
+			case RetailAttackTactic::SimpleSiege:
+			case RetailAttackTactic::SiegeGates:
+				return siegeTarget && siegeUnit == (tactic == RetailAttackTactic::SimpleSiege);
+			}
+			return FALSE;
+		};
+		std::array<const RetailAttackTacticEntry*, std::size(retailAttackTactics)> eligibleTactics{};
+		Int count = 0;
+		for (const auto& entry : retailAttackTactics)
+			if (acceptsTactic(entry.tactic))
+				eligibleTactics[count++] = &entry;
+		if (count == 0)
+		{
+			if (trace)
+				std::fprintf(stderr, "AI_TACTIC_INELIGIBLE\t%u\t%d\t%d\t%d\t%d\n",
+					frame, playerIndex, target->getID(), hasRouteUnit, reachable);
+			return;
+		}
+		const Int draw = GameLogicRandomValue(0, count - 1);
+		if (trace)
+		{
+			std::fprintf(stderr, "AI_TACTIC_SELECT\t%u\t%d\t%d\t", frame, playerIndex, target->getID());
+			for (Int i = 0; i < count; ++i)
+				std::fprintf(stderr, "%s%s", i == 0 ? "" : ",", eligibleTactics[i]->name);
+			std::fprintf(stderr, "\t%d\t%s\n", draw, eligibleTactics[draw]->name);
+		}
+	}
 	Real threatAtSelection = 0.0f;
 	if (target && !chosen->defense && !chosen->collector)
 	{

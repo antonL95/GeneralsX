@@ -7,6 +7,8 @@
 45 create Player_2 MordorFighterHorde 2 1840,3200,0
 45 create Player_2 MordorFighterHorde 3 1790,3150,0
 45 create Player_2 MordorFighterHorde 4 1790,3200,0
+60 create-leaving-factory Player_2 MordorFighterHorde 5 1980,3050,0
+66 destroy Player_2 MordorFighterHorde 5
 120 create PlyrCivilian ReservedTeamFlag 0 2000,3100,0
 135 create Player_2 ReservedTeamFlagRecruit 0 1820,3220,0
 135 objupgrade Player_2 ReservedTeamFlagRecruit 0 Upgrade_ReservedTeamFlagRecruit

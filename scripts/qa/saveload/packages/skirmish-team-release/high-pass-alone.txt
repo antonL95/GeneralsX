@@ -3,3 +3,5 @@
 45 create Player_2 MordorFighterHorde 0 1830,3100,0
 45 create Player_2 MordorFighterHorde 1 1840,3150,0
 45 create Player_2 MordorFighterHorde 2 1840,3200,0
+60 create-leaving-factory Player_2 MordorFighterHorde 3 1980,3050,0
+66 destroy Player_2 MordorFighterHorde 3
