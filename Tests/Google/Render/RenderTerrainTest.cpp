@@ -765,6 +765,166 @@ TEST(RenderTerrain, RetailTerrainBaseBlendThirdAndCliffFlip)
 	device->Release_Texture(colorTarget);
 }
 
+TEST(RenderTerrain, SlopedRetailTerrainCoversItsDepthPrepass)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+
+	constexpr std::uint32_t size = 64;
+	constexpr float perspective = 0.25f;
+	const auto color = Make_Color_Target(*device, size, size, "sloped terrain color");
+	const auto white = Upload_BGRA8_Texture(*device, 1, 1, {255, 255, 255, 255}, "sloped terrain white");
+	TextureDesc depthDesc;
+	depthDesc.format = PixelFormat::Depth32FloatStencil8;
+	depthDesc.width = size;
+	depthDesc.height = size;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const auto depth = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(color && depth && white);
+
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
+	ASSERT_TRUE(drawer.Configure_Terrain_Effect(Make_Terrain_Effect(), &error)) << error;
+
+	struct DepthVertex
+	{
+		float x, y, z, nx, ny, nz, u1, v1, u2, v2;
+	};
+	std::vector<DepthVertex> depthVertices;
+	std::vector<W3DLayerTerrainVertex> baseVertices;
+	std::vector<std::uint16_t> depthIndices;
+	std::vector<std::uint32_t> retailIndices;
+	constexpr std::array depths{0.35f, 0.62f, 0.81f};
+	constexpr std::array rows{0.875f, 0.0f, -0.875f};
+	for (std::size_t row = 0; row + 1 < rows.size(); ++row)
+	{
+		const auto first = static_cast<std::uint16_t>(baseVertices.size());
+		const auto vertex = [&](float x, std::size_t edge) {
+			const float z = depths[edge];
+			const float w = 1.0f + perspective * z;
+			depthVertices.push_back({x * w, rows[edge] * w, z, 0, 0, 1, 0, 0, 0, 0});
+			baseVertices.push_back({{x * w, rows[edge] * w, z}, {0, 0, 1}, 0xff00ff00u, {0, 0}, 0xff00ff00u});
+		};
+		vertex(-0.875f, row);
+		vertex(0.875f, row);
+		vertex(0.875f, row + 1);
+		vertex(-0.875f, row + 1);
+		for (const unsigned index : {0u, 2u, 3u, 0u, 1u, 2u})
+		{
+			depthIndices.push_back(static_cast<std::uint16_t>(first + index));
+			retailIndices.push_back(first + index);
+		}
+	}
+
+	const DepthVertex occluder[] = {
+		{-0.25f, 0.25f, 0.1f, 0, 0, 1, 0, 0, 0, 0},
+		{0.25f, 0.25f, 0.1f, 0, 0, 1, 0, 0, 0, 0},
+		{0.25f, -0.25f, 0.1f, 0, 0, 1, 0, 0, 0, 0},
+		{-0.25f, -0.25f, 0.1f, 0, 0, 1, 0, 0, 0, 0},
+	};
+	const std::uint16_t occluderIndices[] = {0, 2, 3, 0, 1, 2};
+	const auto drawDepth = [&](std::span<const DepthVertex> vertices, std::span<const std::uint16_t> indices, float offset) {
+		const auto vb = device->Allocate_Transient(BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size_bytes()));
+		const auto ib = device->Allocate_Transient(BufferUsage::Index, static_cast<std::uint32_t>(indices.size_bytes()));
+		ASSERT_TRUE(vb && ib);
+		std::memcpy(vb.cpu, vertices.data(), vertices.size_bytes());
+		std::memcpy(ib.cpu, indices.data(), indices.size_bytes());
+		W3DLayerTerrainDepthCall call;
+		call.fvf = 0x212u;
+		call.vertexBuffer = vb.buffer;
+		call.vertexOffset = vb.offset;
+		call.indexBuffer = ib.buffer;
+		call.indexOffset = ib.offset;
+		call.indexCount = static_cast<std::uint32_t>(indices.size());
+		for (unsigned i = 0; i < 4; ++i)
+			call.world[i][i] = call.view[i][i] = call.projection[i][i] = 1.0f;
+		call.projection[2][3] = perspective;
+		call.projection[3][2] = offset;
+		call.cull = CullMode::None;
+		ASSERT_TRUE(drawer.Draw_Depth_Prepass(call, &error)) << error;
+	};
+
+	HeldArrays held(*device);
+	ASSERT_EQ(held.Write(1, 1, nullptr, 0, retailIndices.data(),
+		static_cast<std::uint32_t>(retailIndices.size() * sizeof(retailIndices[0]))).result, HeldWriteResult::Created);
+	ASSERT_EQ(held.Write(2, 1, baseVertices.data(),
+		static_cast<std::uint32_t>(baseVertices.size() * sizeof(baseVertices[0])), nullptr, 0).result, HeldWriteResult::Created);
+	for (auto &vertex : baseVertices)
+		vertex.diffuse = vertex.fill = 0x8000ffffu;
+	ASSERT_EQ(held.Write(3, 1, baseVertices.data(),
+		static_cast<std::uint32_t>(baseVertices.size() * sizeof(baseVertices[0])), nullptr, 0).result, HeldWriteResult::Created);
+	const auto indexCount = static_cast<std::uint32_t>(retailIndices.size());
+	const W3DLayerTerrainBlockDraw block{held.Vertex_Buffer(2), indexCount, held.Vertex_Buffer(3), indexCount};
+	W3DLayerRetailTerrainCall call;
+	call.quadIndices = held.Index_Buffer(1);
+	call.blocks = std::span<const W3DLayerTerrainBlockDraw>(&block, 1);
+	call.setBinding = [](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int>) {
+		if (binding.name != "WorldViewProjection" || values.size() < 4)
+			return;
+		values[0] = {1, 0, 0, 0};
+		values[1] = {0, 1, 0, 0};
+		values[2] = {0, 0, 1, 0};
+		values[3] = {0, 0, perspective, 1};
+	};
+	call.getTexture = [&](std::string_view) { return white; };
+
+	const auto render = [&](bool prepass, float offset) {
+		TargetFormats formats;
+		formats.color[0] = PixelFormat::BGRA8;
+		formats.colorCount = 1;
+		formats.depth = depthDesc.format;
+		PassDesc pass;
+		pass.colorCount = 1;
+		pass.color[0].texture = color;
+		pass.color[0].load = LoadAction::Clear;
+		pass.color[0].clearColor[0] = 0.25f;
+		pass.depth.texture = depth;
+		pass.depth.depthLoad = LoadAction::Clear;
+		pass.depth.clearDepth = 1.0f;
+		device->Begin_Frame();
+		device->Begin_Pass(pass);
+		drawer.Begin(formats, {0, 0, size, size, 0, 1}, {0, 0, size, size});
+		if (prepass)
+		{
+			drawDepth(depthVertices, depthIndices, offset);
+			drawDepth(occluder, occluderIndices, 0.0f);
+		}
+		EXPECT_TRUE(drawer.Draw_Retail_Terrain(call, &error)) << error;
+		drawer.End();
+		device->End_Pass();
+		device->End_Frame();
+		return Read_Texture_Sync(*device, color, size, size, size * 4u);
+	};
+
+	const auto authoredOnly = render(false, 0.0f);
+	ASSERT_EQ(authoredOnly.size(), size * size * 4u);
+	for (const float offset : {0.0f, -4.0e-7f})
+	{
+		SCOPED_TRACE(offset);
+		const auto combined = render(true, offset);
+		ASSERT_EQ(combined.size(), authoredOnly.size());
+		unsigned visible = 0, changed = 0;
+		for (unsigned y = 8; y < 56; ++y)
+			for (unsigned x = 8; x < 56; ++x)
+			{
+				const auto pixel = (y * size + x) * 4u;
+				if ((x >= 22 && x < 42) && (y >= 22 && y < 42))
+					continue;
+				visible += authoredOnly[pixel + 1] > 128;
+				changed += std::memcmp(&authoredOnly[pixel], &combined[pixel], 3) != 0;
+			}
+		EXPECT_GT(visible, 1700u);
+		EXPECT_EQ(changed, 0u);
+		const auto center = (size / 2 * size + size / 2) * 4u;
+		EXPECT_GT(authoredOnly[center + 1], 128u);
+		EXPECT_EQ(combined[center + 1], 0u);
+		EXPECT_NEAR(combined[center + 2], 64u, 1u);
+	}
+}
+
 RetailFX::Effect Make_Vegetation_Effect()
 {
 	std::vector<std::uint32_t> vsWords;
