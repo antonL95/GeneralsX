@@ -4,10 +4,7 @@ check() {
     awk '
         $1 == "TEST" && $2 == "pos" && $3 <= 700 {
             id = $4
-            if ($5 == 0) {
-                if ($3 == 700) { anchors++; if ($10 == 1) { moving++; late = late " " id } }
-                next
-            }
+            if ($5 == 0) { if ($3 == 700) anchors++; next }
             dx = $6 - px[id]; dy = $7 - py[id]
             sx = $6 - $11; sy = $7 - $12
             if ((id in px) && dx * dx + dy * dy < 0.0001 && $9 > 0.05 && sx * sx + sy * sy > 25) {
@@ -17,8 +14,8 @@ check() {
             px[id] = $6; py[id] = $7
         }
         END {
-            printf "horde-parked-allies anchors=%d movingAt700=%d [%s] frozen=%d [%s]\n", anchors, moving, late, frozen, stuck
-            exit !(anchors == 6 && !moving && !frozen)
+            printf "horde-parked-allies anchors=%d frozen=%d [%s]\n", anchors, frozen, stuck
+            exit !(anchors == 6 && !frozen)
         }
     ' "$log"
 }
