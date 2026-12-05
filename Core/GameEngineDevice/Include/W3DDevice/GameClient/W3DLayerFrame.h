@@ -58,6 +58,10 @@ public:
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Begin();
+	bool Prepare_Reflection_World();
+	bool Draw_Reflection_World(const Render::TargetFormats &formats, int width, int height, unsigned frame,
+		const std::function<void()> &drawWorld);
+	static bool Is_Drawing_Reflection_World() { return ReflectionWorldOpen; }
 	using Pre_Scene_Pass = std::function<void(const W3DLayerScene &)>;
 	bool Begin_Mesh_Scene(int width, int height, unsigned frame, const Pre_Scene_Pass &preScene = {});
 	void End_Mesh_Scene(unsigned frame);
@@ -111,6 +115,7 @@ private:
 	bool HasRamp = false;
 	bool FrameOpen = false;
 	bool ScenePassOpen = false;
+	inline static thread_local bool ReflectionWorldOpen = false;
 	bool MeshSceneDrawn = false;
 	std::uint64_t Opened = 0;
 	std::uint64_t Ended = 0;

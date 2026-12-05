@@ -462,17 +462,18 @@ W3DLayerMeshDraw::~W3DLayerMeshDraw()
 		Device.Release_Texture(SortedWhite);
 }
 
-void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame)
+void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection)
 {
 	Targets = formats;
 	Frame = frame;
+	Reflection = reflection;
 	Active = true;
 }
 
 void W3DLayerMeshDraw::End(unsigned frame)
 {
 	Active = false;
-	if (Audit && frame == AuditFrame)
+	if (Wants_Picture())
 	{
 		for (auto &row : AuditRows)
 		{
@@ -480,15 +481,16 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			row.indexReadback = Device.Read_Buffer(row.indices, row.indexOffset, static_cast<unsigned>(row.indexBytes.size()));
 		}
 	}
-	std::fprintf(stderr, "TEST layer-mesh-draws frame=%u submitted=%u\n", frame, Submitted);
+	const char *scope = Reflection ? "reflection" : "layer";
+	std::fprintf(stderr, "TEST %s-mesh-draws frame=%u submitted=%u\n", scope, frame, Submitted);
 	if (EffectSubmitted || EffectShadowFallbacks)
-		std::fprintf(stderr, "TEST layer-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
-			frame, EffectSubmitted, EffectShadowFallbacks);
+		std::fprintf(stderr, "TEST %s-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
+			scope, frame, EffectSubmitted, EffectShadowFallbacks);
 	if (SortedRanges)
-		std::fprintf(stderr, "TEST layer-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
-			frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
+		std::fprintf(stderr, "TEST %s-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
+			scope, frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
 	for (const auto &[reason, count] : Refusals)
-		std::fprintf(stderr, "TEST layer-mesh-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
+		std::fprintf(stderr, "TEST %s-mesh-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
 	Submitted = 0;
 	EffectSubmitted = 0;
 	EffectShadowFallbacks = 0;
@@ -589,7 +591,8 @@ void W3DLayerMeshDraw::Refuse(const char *reason, const std::string &detail)
 {
 	auto &count = Refusals[reason];
 	if (count++ == 0 && !detail.empty())
-		std::fprintf(stderr, "TEST layer-mesh-refusal-detail reason=%s detail=%s\n", reason, detail.c_str());
+		std::fprintf(stderr, "TEST %s-mesh-refusal-detail reason=%s detail=%s\n",
+			Reflection ? "reflection" : "layer", reason, detail.c_str());
 }
 
 std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(const DX8MeshDraw &draw,

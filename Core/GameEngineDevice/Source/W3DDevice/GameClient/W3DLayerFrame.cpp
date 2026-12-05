@@ -208,9 +208,34 @@ void W3DLayerFrame::Abandon()
 	End();
 }
 
+bool W3DLayerFrame::Prepare_Reflection_World()
+{
+	if (!MeshDraw || !TerrainScene || !FrameOpen || ScenePassOpen || ReflectionWorldOpen || MeshSceneDrawn)
+		return false;
+	Mirrors->Flush();
+	Layer->Flush_Uploads();
+	return true;
+}
+
+bool W3DLayerFrame::Draw_Reflection_World(const Render::TargetFormats &formats, int width, int height,
+	unsigned frame, const std::function<void()> &drawWorld)
+{
+	if (!MeshDraw || !TerrainScene || !FrameOpen || ScenePassOpen || ReflectionWorldOpen || MeshSceneDrawn ||
+		width <= 0 || height <= 0 || !drawWorld)
+		return false;
+	ReflectionWorldOpen = true;
+	MeshDraw->Begin(formats, frame, true);
+	TerrainScene->Begin(formats, width, height, frame);
+	drawWorld();
+	TerrainScene->End(frame, true);
+	MeshDraw->End(frame);
+	ReflectionWorldOpen = false;
+	return true;
+}
+
 bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame, const Pre_Scene_Pass &preScene)
 {
-	if (!MeshDraw || !FrameOpen || ScenePassOpen || width <= 0 || height <= 0 || !Ensure_Scene(width, height))
+	if (!MeshDraw || !FrameOpen || ScenePassOpen || ReflectionWorldOpen || width <= 0 || height <= 0 || !Ensure_Scene(width, height))
 		return false;
 	Scene.frame = frame;
 	Mirrors->Flush();

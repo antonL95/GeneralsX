@@ -5,6 +5,7 @@
 #include "GameClient/Shadow.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
@@ -281,7 +282,7 @@ void W3DLayerTerrainScene::Begin(const Render::TargetFormats &formats, int width
 	ActiveTerrainScene.store(this);
 }
 
-void W3DLayerTerrainScene::End(unsigned frame)
+void W3DLayerTerrainScene::End(unsigned frame, bool reflection)
 {
 	W3DLayerTerrainScene *expected = this;
 	ActiveTerrainScene.compare_exchange_strong(expected, nullptr);
@@ -289,10 +290,11 @@ void W3DLayerTerrainScene::End(unsigned frame)
 	ActiveCamera = {};
 	Draw->End();
 	const auto &counts = Draw->Counts();
+	const char *scope = reflection ? "reflection" : "layer";
 	std::fprintf(stderr,
-		"TEST layer-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
+		"TEST %s-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
 		"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu decal_alpha=%llu decal_additive=%llu decal_multiplicative=%llu\n",
-		frame,
+		scope, frame,
 		static_cast<unsigned long long>(counts.terrainDepthDraws),
 		static_cast<unsigned long long>(counts.terrainBaseDraws),
 		static_cast<unsigned long long>(counts.terrainBlendDraws),
@@ -309,7 +311,7 @@ void W3DLayerTerrainScene::End(unsigned frame)
 		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Additive)]),
 		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Multiplicative)]));
 	for (const auto &[reason, count] : Refusals)
-		std::fprintf(stderr, "TEST layer-terrain-refusals frame=%u reason=%s count=%u\n", frame, reason.c_str(), count);
+		std::fprintf(stderr, "TEST %s-terrain-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
 	Refusals.clear();
 }
 
@@ -396,7 +398,8 @@ void W3DLayerTerrainScene::Refuse(const char *reason, const std::string &detail)
 {
 	auto &count = Refusals[reason];
 	if (count++ == 0 && !detail.empty())
-		std::fprintf(stderr, "TEST layer-terrain-refusal-detail reason=%s detail=%s\n", reason, detail.c_str());
+		std::fprintf(stderr, "TEST %s-terrain-refusal-detail reason=%s detail=%s\n",
+			W3DLayerFrame::Is_Drawing_Reflection_World() ? "reflection" : "layer", reason, detail.c_str());
 }
 
 Render::TextureId W3DLayerTerrainScene::Bind_Texture(TextureClass *texture)

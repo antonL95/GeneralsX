@@ -24,10 +24,10 @@ public:
 	W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
 		const W3DLayerRenderCache &cache);
 	~W3DLayerMeshDraw();
-	void Begin(const Render::TargetFormats &formats, unsigned frame);
+	void Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection = false);
 	void End(unsigned frame);
 	void Check_Readbacks();
-	bool Wants_Picture() const { return Audit && Frame == AuditFrame; }
+	bool Wants_Picture() const { return Audit && !Reflection && Frame == AuditFrame; }
 	void Mesh_Draw(const DX8MeshDraw &draw) override;
 	bool Scene_Active() const override { return Active; }
 	bool Effect_Scene_Active() const override { return Active; }
@@ -93,6 +93,7 @@ private:
 	unsigned SortedEffectSubmitted = 0;
 	unsigned SortedTrianglesSubmitted = 0;
 	bool Audit = false;
+	bool Reflection = false;
 	bool Active = false;
 	bool SortProgramLoaded = false;
 };

@@ -32,6 +32,7 @@
 #include "GameClient/GameClient.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -439,7 +440,7 @@ UnsignedInt W3DParticleSystemManager::drawGpuFallback(RenderInfoClass &rinfo, Pa
  */
 void DoParticles( RenderInfoClass &rinfo )
 {
-	if (TheParticleSystemManager)
+	if (TheParticleSystemManager && !W3DLayerFrame::Is_Drawing_Reflection_World())
 		TheParticleSystemManager->doParticles(rinfo);
 }
 

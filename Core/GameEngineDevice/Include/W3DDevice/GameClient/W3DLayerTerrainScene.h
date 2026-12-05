@@ -94,7 +94,7 @@ public:
 	static void Write_Matrix_Registers(std::span<RetailFX::Register> values, const float (&matrix)[4][4]);
 
 	void Begin(const Render::TargetFormats &formats, int width, int height, unsigned frame);
-	void End(unsigned frame);
+	void End(unsigned frame, bool reflection = false);
 	void Prewarm_Map(BaseHeightMapRenderObjClass &terrain, unsigned frame);
 	void Reset_Map();
 
