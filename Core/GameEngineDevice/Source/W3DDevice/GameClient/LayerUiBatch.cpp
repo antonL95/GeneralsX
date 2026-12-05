@@ -92,12 +92,13 @@ LayerUiBatchPass::~LayerUiBatchPass()
 			m_device.Release_Shader(shader);
 }
 
-Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, std::string &error)
+Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend mode, std::string &error)
 {
 	using namespace Render;
 	const auto index = static_cast<std::size_t>(shade);
-	if (m_pipelines[index])
-		return m_pipelines[index];
+	auto &pipeline = m_pipelines[index][static_cast<std::size_t>(mode)];
+	if (pipeline)
+		return pipeline;
 	if (!m_vertex)
 		m_vertex = Make_Shader(m_device, vertexSource, ShaderStage::Vertex, false, error);
 	if (!m_vertex)
@@ -134,11 +135,17 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, std::string &e
 	blend.enabled = shade != LayerUiShade::Grayscale;
 	blend.sourceColor = blend.sourceAlpha = BlendFactor::SourceAlpha;
 	blend.destinationColor = blend.destinationAlpha = BlendFactor::InverseSourceAlpha;
+	if (mode == LayerUiBlend::Multiply)
+	{
+		blend.sourceColor = blend.sourceAlpha = BlendFactor::Zero;
+		blend.destinationColor = BlendFactor::SourceColor;
+		blend.destinationAlpha = BlendFactor::SourceAlpha;
+	}
 	desc.targets.colorCount = 1;
 	desc.targets.color[0] = m_targetFormat;
 	desc.label = "interface 2D batch";
-	m_pipelines[index] = m_device.Create_Pipeline(desc, &error);
-	return m_pipelines[index];
+	pipeline = m_device.Create_Pipeline(desc, &error);
+	return pipeline;
 }
 
 bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight,
@@ -148,7 +155,9 @@ bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWid
 	error.clear();
 	if (batch.indices.empty())
 		return true;
-	if (batch.shade >= LayerUiShade::Count || !drawableWidth || !drawableHeight || batch.vertices.empty() ||
+	if (batch.shade >= LayerUiShade::Count || batch.blend >= LayerUiBlend::Count ||
+		(batch.blend == LayerUiBlend::Multiply && batch.shade != LayerUiShade::Textured) ||
+		!drawableWidth || !drawableHeight || batch.vertices.empty() ||
 		batch.vertices.size() > std::numeric_limits<std::uint16_t>::max() + 1u ||
 		batch.indices.size() % 3 || batch.indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint16_t) ||
 		*std::max_element(batch.indices.begin(), batch.indices.end()) >= batch.vertices.size())
@@ -167,7 +176,7 @@ bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWid
 			return false;
 		}
 	}
-	const auto pipeline = Pipeline(batch.shade, error);
+	const auto pipeline = Pipeline(batch.shade, batch.blend, error);
 	if (!pipeline)
 		return false;
 	const auto vertexBytes = static_cast<std::uint32_t>(batch.vertices.size() * sizeof(LayerUiVertex));

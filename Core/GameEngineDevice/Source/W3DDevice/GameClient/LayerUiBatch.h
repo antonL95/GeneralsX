@@ -27,6 +27,13 @@ enum class LayerUiShade : std::uint8_t
 	Count,
 };
 
+enum class LayerUiBlend : std::uint8_t
+{
+	Alpha,
+	Multiply,
+	Count,
+};
+
 struct LayerUiBatch
 {
 	std::vector<LayerUiVertex> vertices;
@@ -34,6 +41,7 @@ struct LayerUiBatch
 	LayerUiShade shade = LayerUiShade::Textured;
 	std::function<Render::TextureId()> resolvePreparedTexture;
 	Render::SamplerId sampler;
+	LayerUiBlend blend = LayerUiBlend::Alpha;
 };
 
 class LayerUiBatchPass
@@ -47,14 +55,15 @@ public:
 	bool Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error);
 
 private:
-	Render::PipelineId Pipeline(LayerUiShade shade, std::string &error);
+	Render::PipelineId Pipeline(LayerUiShade shade, LayerUiBlend blend, std::string &error);
 
 	Render::Device &m_device;
 	const Render::PixelFormat m_targetFormat;
 	Render::ShaderId m_vertex;
 	Render::VertexLayoutId m_layout;
 	std::array<Render::ShaderId, static_cast<std::size_t>(LayerUiShade::Count)> m_pixels{};
-	std::array<Render::PipelineId, static_cast<std::size_t>(LayerUiShade::Count)> m_pipelines{};
+	using BlendPipelines = std::array<Render::PipelineId, static_cast<std::size_t>(LayerUiBlend::Count)>;
+	std::array<BlendPipelines, static_cast<std::size_t>(LayerUiShade::Count)> m_pipelines{};
 };
 
 }
