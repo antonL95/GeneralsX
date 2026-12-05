@@ -590,6 +590,30 @@ std::vector<std::uint8_t> Read_Bytes(Device &device, BufferId buffer, std::uint3
 	return data;
 }
 
+TEST(RenderDevice, FlushesAndCountsUploadsBeforeAFrame)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_EQ(device->Flush_Uploads(), 0u);
+	const std::vector<std::uint8_t> data(256, 0x7d);
+	const BufferDesc desc{BufferUsage::Vertex, 256, data.data()};
+	const BufferId buffer = device->Create_Buffer(desc);
+	ASSERT_TRUE(buffer);
+	const TextureId texture = Color_Target(*device, PixelFormat::RGBA8, 64, 1);
+	ASSERT_TRUE(texture);
+	TextureRegion region;
+	region.width = 64;
+	region.height = 1;
+	device->Upload_Texture(texture, region, data.data(), 256, 256);
+	EXPECT_EQ(device->Flush_Uploads(), 2u);
+	EXPECT_EQ(device->Flush_Uploads(), 0u);
+	EXPECT_EQ(device->Frame_Index(), 0u);
+	EXPECT_EQ(Read_Bytes(*device, buffer, 0, 256), data);
+	EXPECT_EQ(Read(*device, texture, region, 256, 1), data);
+	device->Release_Texture(texture);
+	device->Release_Buffer(buffer);
+}
+
 TEST(RenderDevice, ReadsBackWhatABufferHolds)
 {
 	auto device = Make_Device();

@@ -41,6 +41,9 @@
 //#define ENABLE_STRIPING
 
 #include <algorithm>
+#include <array>
+#include <cstring>
+#include <iterator>
 #include <optional>
 #include "dx8renderer.h"
 #include "dx8wrapper.h"
@@ -1009,6 +1012,45 @@ public:
 
 // ----------------------------------------------------------------------------
 
+static void Pack_Rigid_Mesh_Vertices(const Vertex_Split_Table& splitTable, const FVFInfoClass& format, void* vertices)
+{
+	auto* data = static_cast<std::uint8_t*>(vertices);
+	const unsigned fvf = format.Get_FVF();
+	const unsigned stride = format.Get_FVF_Size();
+	const Vector3* positions = splitTable.Get_Vertex_Array();
+	const Vector3* normals = splitTable.Get_Vertex_Normal_Array();
+	const unsigned* diffuse = splitTable.Get_Color_Array(0);
+	const unsigned* specular = splitTable.Get_Color_Array(1);
+	for (unsigned i = 0; i < splitTable.Get_Vertex_Count(); ++i)
+	{
+		auto* vertex = data + i * stride;
+		std::memcpy(vertex + format.Get_Location_Offset(), &positions[i], sizeof(Vector3));
+		if ((fvf & D3DFVF_NORMAL) && normals)
+			std::memcpy(vertex + format.Get_Normal_Offset(), &normals[i], sizeof(Vector3));
+		if (fvf & D3DFVF_DIFFUSE)
+		{
+			const unsigned color = diffuse ? diffuse[i] : 0xffffffffu;
+			std::memcpy(vertex + format.Get_Diffuse_Offset(), &color, sizeof(color));
+		}
+		if (fvf & D3DFVF_SPECULAR)
+		{
+			const unsigned color = specular ? specular[i] : 0xffffffffu;
+			std::memcpy(vertex + format.Get_Specular_Offset(), &color, sizeof(color));
+		}
+	}
+
+	const unsigned uvCount = (fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT;
+	for (unsigned uv = 0; uv < uvCount; ++uv)
+	{
+		if (const Vector2* values = splitTable.Get_UV_Array(uv))
+		{
+			auto* dest = data + format.Get_Tex_Offset(uv);
+			for (unsigned i = 0; i < splitTable.Get_Vertex_Count(); ++i)
+				std::memcpy(dest + i * stride, &values[i], sizeof(Vector2));
+		}
+	}
+}
+
 void DX8RigidFVFCategoryContainer::Add_Mesh(MeshModelClass* mmc_)
 {
 	WWASSERT(Check_If_Mesh_Fits(mmc_));
@@ -1040,81 +1082,7 @@ void DX8RigidFVFCategoryContainer::Add_Mesh(MeshModelClass* mmc_)
 	*/
 
 	VertexBufferClass::AppendLockClass l(vertex_buffer,used_vertices,split_table.Get_Vertex_Count());
-	const FVFInfoClass fi=vertex_buffer->FVF_Info();
-	unsigned char *vb=(unsigned char*) l.Get_Vertex_Array();
-	unsigned int i;
-	const Vector3 *locs=split_table.Get_Vertex_Array();
-	const Vector3 *norms=split_table.Get_Vertex_Normal_Array();
-	const unsigned *diffuse=split_table.Get_Color_Array(0);
-	const unsigned *specular=split_table.Get_Color_Array(1);
-	for (i=0; i<split_table.Get_Vertex_Count(); i++)
-	{
-		*(Vector3*)(vb+fi.Get_Location_Offset())=locs[i];
-
-		if ((FVF&D3DFVF_NORMAL)==D3DFVF_NORMAL && norms) {
-			*(Vector3*)(vb+fi.Get_Normal_Offset())=norms[i];
-		}
-
-		if ((FVF&D3DFVF_DIFFUSE)==D3DFVF_DIFFUSE) {
-			if (diffuse) {
-				*(unsigned int*)(vb+fi.Get_Diffuse_Offset())=diffuse[i];
-			} else {
-				*(unsigned int*)(vb+fi.Get_Diffuse_Offset()) = 0xFFFFFFFF;
-			}
-		}
-
-		if ((FVF&D3DFVF_SPECULAR)==D3DFVF_SPECULAR) {
-			if (specular) {
-				*(unsigned int*)(vb+fi.Get_Specular_Offset())=specular[i];
-			} else {
-				*(unsigned int*)(vb+fi.Get_Specular_Offset()) = 0xFFFFFFFF;
-			}
-		}
-
-		vb+=fi.Get_FVF_Size();
-	}
-
-
-	/*
-	** Append the UV coordinates to the vertex buffer
-	*/
-	int uvcount = 0;
-	if ((FVF&D3DFVF_TEX1) == D3DFVF_TEX1) {
-		uvcount = 1;
-	}
-	if ((FVF&D3DFVF_TEX2) == D3DFVF_TEX2) {
-		uvcount = 2;
-	}
-	if ((FVF&D3DFVF_TEX3) == D3DFVF_TEX3) {
-		uvcount = 3;
-	}
-	if ((FVF&D3DFVF_TEX4) == D3DFVF_TEX4) {
-		uvcount = 4;
-	}
-	if ((FVF&D3DFVF_TEX5) == D3DFVF_TEX5) {
-		uvcount = 5;
-	}
-	if ((FVF&D3DFVF_TEX6) == D3DFVF_TEX6) {
-		uvcount = 6;
-	}
-	if ((FVF&D3DFVF_TEX7) == D3DFVF_TEX7) {
-		uvcount = 7;
-	}
-	if ((FVF&D3DFVF_TEX8) == D3DFVF_TEX8) {
-		uvcount = 8;
-	}
-
-	for (int j=0; j<uvcount; j++) {
-		unsigned char *vb=(unsigned char*) l.Get_Vertex_Array();
-		const Vector2*uvs=split_table.Get_UV_Array(j);
-		if (uvs) {
-			for (i=0; i<split_table.Get_Vertex_Count(); i++)
-			{
-				*(Vector2*)(vb+fi.Get_Tex_Offset(j))=uvs[i];
-				vb+=fi.Get_FVF_Size();
-			}
-		}
-	}
+	Pack_Rigid_Mesh_Vertices(split_table, vertex_buffer->FVF_Info(), l.Get_Vertex_Array());
 
 	Generate_Texture_Categories(split_table,used_vertices);
 
@@ -2243,6 +2211,8 @@ static void Add_Rigid_Mesh_To_Container(FVFCategoryList* container_list,unsigned
 
 void DX8MeshRendererClass::Unregister_Mesh_Type(MeshModelClass* mmc)
 {
+	if (meshObserver && DX8Wrapper::Observer_Thread())
+		meshObserver->Mesh_Unregistered(*mmc);
 	while (DX8PolygonRendererClass* n=mmc->PolygonRendererList.Remove_Head()) {
 		delete n;
 	}
@@ -2255,6 +2225,98 @@ void DX8MeshRendererClass::Unregister_Mesh_Type(MeshModelClass* mmc)
 		delete gf;
 	}
 
+}
+
+std::optional<W3DMeshRegistration> DX8MeshRendererClass::Mesh_Registration(MeshModelClass& model)
+{
+	auto* first = model.PolygonRendererList.Peek_Head();
+	if (!first)
+		return std::nullopt;
+	W3DMeshRegistration registration;
+	registration.firstVertex = first->Get_Vertex_Offset();
+	registration.firstIndex = first->Get_Index_Offset();
+	registration.fvf = first->Get_Texture_Category()->Get_Container()->Get_FVF();
+	for (DX8PolygonRendererListIterator polygons(&model.PolygonRendererList); !polygons.Is_Done(); polygons.Next())
+	{
+		auto* polygon = polygons.Peek_Obj();
+		if (polygon->Get_Vertex_Offset() != registration.firstVertex ||
+			polygon->Get_Index_Offset() != registration.firstIndex + registration.indexCount)
+			return W3DMeshRegistration{};
+		registration.indexCount += polygon->Get_Index_Count();
+	}
+	return registration;
+}
+
+bool DX8MeshRendererClass::Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry)
+{
+#ifdef ENABLE_STRIPING
+	return false;
+#else
+	const auto gapMode = WW3D::Get_NPatches_Gap_Filling_Mode();
+	const bool gapFilling = WW3D::Get_NPatches_Level() > 1
+		? gapMode != WW3D::NPATCHES_GAP_FILLING_DISABLED : gapMode == WW3D::NPATCHES_GAP_FILLING_FORCE;
+	const bool sorting = model.Get_Flag(MeshGeometryClass::SORT) && WW3D::Is_Sorting_Enabled() &&
+		model.Get_Sort_Level() == SORT_LEVEL_NONE;
+	const int vertexCount = model.Get_Vertex_Count();
+	if (sorting || gapFilling || model.Get_Gap_Filler() || vertexCount <= 0 ||
+		vertexCount > 65536 || !model.Get_Vertex_Array() || model.Get_Polygon_Count() <= 0 || !model.Get_Polygon_Array())
+		return false;
+
+	struct Category
+	{
+		std::array<TextureClass*, MeshMatDescClass::MAX_TEX_STAGES> textures;
+		VertexMaterialClass* material;
+		ShaderClass shader;
+		std::vector<std::uint16_t> indices;
+	};
+
+	Vertex_Split_Table splitTable(&model);
+	W3DMeshGeometry packed;
+	const bool skin = model.Get_Flag(MeshGeometryClass::SKIN) && model.VertexBoneLink;
+	if (!skin)
+	{
+		packed.fvf = DX8FVFCategoryContainer::Define_FVF(&model, false);
+		const FVFInfoClass format(packed.fvf);
+		packed.vertices.resize(std::size_t(vertexCount) * format.Get_FVF_Size());
+		Pack_Rigid_Mesh_Vertices(splitTable, format, packed.vertices.data());
+	}
+
+	for (unsigned pass = 0; pass < splitTable.Get_Pass_Count(); ++pass)
+	{
+		std::vector<Category> categories;
+		const auto* polygons = reinterpret_cast<const TriIndex*>(splitTable.Get_Polygon_Array(pass));
+		for (unsigned polygon = 0; polygon < splitTable.Get_Polygon_Count(); ++polygon)
+		{
+			Category candidate{};
+			for (unsigned stage = 0; stage < candidate.textures.size(); ++stage)
+				candidate.textures[stage] = splitTable.Peek_Texture(polygon, pass, stage);
+			candidate.material = splitTable.Peek_Material(polygon, pass);
+			candidate.shader = splitTable.Peek_Shader(polygon, pass);
+			auto category = std::find_if(categories.begin(), categories.end(), [&](const Category& current) {
+				return current.textures == candidate.textures &&
+					Equal_Material(current.material, candidate.material) && current.shader.Get_Bits() == candidate.shader.Get_Bits();
+			});
+			if (category == categories.end())
+			{
+				categories.push_back(std::move(candidate));
+				category = std::prev(categories.end());
+			}
+			for (unsigned vertex = 0; vertex < 3; ++vertex)
+			{
+				const auto index = polygons[polygon][vertex];
+				if (index >= vertexCount)
+					return false;
+				category->indices.push_back(index);
+			}
+		}
+		for (const Category& category : categories)
+			packed.indices.insert(packed.indices.end(), category.indices.begin(), category.indices.end());
+	}
+	if (packed.indices.empty())
+		return false;
+	geometry = std::move(packed);
+	return true;
+#endif
 }
 
 
@@ -2465,6 +2527,8 @@ static void Invalidate_FVF_Category_Container_List(FVFCategoryList& list)
 void DX8MeshRendererClass::Invalidate( bool shutdown)
 {
 	WWMEMLOG(MEM_RENDERER);
+	if (meshObserver && DX8Wrapper::Observer_Thread())
+		meshObserver->Mesh_Registrations_Invalidated();
 	_RegisteredMeshList.Reset_List();
 
 	for (int i=0;i<texture_category_container_lists_rigid.Count();++i) {

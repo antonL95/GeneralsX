@@ -200,6 +200,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DView.cpp
     Source/W3DDevice/GameClient/W3DLayerBuffers.cpp
     Source/W3DDevice/GameClient/W3DLayerFrame.cpp
+    Source/W3DDevice/GameClient/W3DLayerMeshPrewarm.cpp
     Source/W3DDevice/GameClient/W3DLayerPost.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures9.cpp

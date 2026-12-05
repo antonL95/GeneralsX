@@ -660,6 +660,7 @@ public:
 	virtual void Upload_Texture(TextureId texture, const TextureRegion &region, const void *data, std::uint32_t rowPitch,
 		std::uint32_t slicePitch) = 0;
 	virtual void Release_Texture(TextureId texture) = 0;
+	virtual std::uint64_t Flush_Uploads() = 0;
 
 	virtual SamplerId Create_Sampler(const SamplerDesc &desc) = 0;
 

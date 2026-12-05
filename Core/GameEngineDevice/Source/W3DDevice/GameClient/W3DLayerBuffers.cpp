@@ -114,15 +114,19 @@ bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::
 }
 }
 
-W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device), Rigid(device), Held(device)
+W3DLayerBuffers::W3DLayerBuffers(Render::Device &device, W3DLayerTextures &textures)
+	: Layer(device), Textures(textures), Rigid(device), Held(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
 	MirrorAll = std::getenv("GENERALSX_TEST_TWINS_MIRROR_ALL") != nullptr;
+	SkipMeshPrewarm = std::getenv("GENERALSX_TEST_MESH_PREWARM_SKIP") != nullptr;
+	AuditMeshPrewarm = SkipMeshPrewarm || std::getenv("GENERALSX_TEST_MESH_PREWARM") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	HashWriters = CountWriters && std::getenv("GENERALSX_TEST_WRITER_HASH") != nullptr;
 	if (const char *every = std::getenv("GENERALSX_TEST_HELD_TRIM_EVERY"); every && CountWriters)
 		ForcedTrimEvery = static_cast<unsigned>(std::strtoul(every, nullptr, 10));
 	DX8Wrapper::Set_Buffer_Observer(this);
+	TheDX8MeshRenderer.Set_Mesh_Observer(this);
 	RetailFX::Set_Rigid_Mesh_Observer(this);
 	RetailFX::Set_Held_Array_Observer(this);
 }
@@ -131,7 +135,9 @@ W3DLayerBuffers::~W3DLayerBuffers()
 {
 	RetailFX::Set_Held_Array_Observer(nullptr);
 	RetailFX::Set_Rigid_Mesh_Observer(nullptr);
+	TheDX8MeshRenderer.Set_Mesh_Observer(nullptr);
 	DX8Wrapper::Set_Buffer_Observer(nullptr);
+	Mesh_Registrations_Invalidated();
 	for (auto &entry : Twins)
 		if (entry.second.id)
 			Layer.Release_Buffer(entry.second.id);
@@ -318,7 +324,13 @@ void W3DLayerBuffers::Set_In_Frame(bool inFrame)
 {
 	InFrame = inFrame;
 	if (!inFrame)
+	{
+		if (MapMeshBindings && (FirstMapFrame || MeshPrewarmCounts.models || MeshPrewarmCounts.attached))
+			Print_Mesh_Prewarm(FirstMapFrame ? "first-frame" : "frame", Frame);
+		FirstMapFrame = false;
+		MeshPrewarmCounts = {};
 		return;
+	}
 	++FrameSerial;
 	Drain_Rigid_Releases();
 	Rigid.Next_Frame();

@@ -3,7 +3,7 @@
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderHeldArrays.h"
-#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/dx8renderer.h"
 
 #include <cstdint>
 #include <map>
@@ -12,6 +12,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+class SceneClass;
+class W3DLayerTextures;
 
 struct W3DLayerBufferTwin
 {
@@ -106,12 +109,35 @@ struct W3DLayerRigidHash
 	unsigned frame = 0;
 };
 
+struct W3DLayerMeshTwin
+{
+	Render::BufferId vertices;
+	Render::BufferId indices;
+	unsigned fvf = 0;
+	unsigned indexCount = 0;
+	W3DMeshRegistration registration;
+};
+
+struct W3DLayerMeshPrewarmCounts
+{
+	unsigned models = 0;
+	unsigned attached = 0;
+	unsigned late = 0;
+	unsigned unavailable = 0;
+	unsigned bufferUploads = 0;
+	std::uint64_t bufferBytes = 0;
+	std::uint64_t textureUploads = 0;
+	std::uint64_t textureBytes = 0;
+	std::uint64_t uploadsSubmitted = 0;
+};
+
 bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
 
-class W3DLayerBuffers final : public DX8BufferObserver, public RetailFX::RigidMeshObserver, public RetailFX::HeldArrayObserver
+class W3DLayerBuffers final : public DX8BufferObserver, public W3DMeshObserver, public RetailFX::RigidMeshObserver,
+	public RetailFX::HeldArrayObserver
 {
 public:
-	explicit W3DLayerBuffers(Render::Device &device);
+	W3DLayerBuffers(Render::Device &device, W3DLayerTextures &textures);
 	~W3DLayerBuffers();
 	W3DLayerBuffers(const W3DLayerBuffers &) = delete;
 	W3DLayerBuffers &operator=(const W3DLayerBuffers &) = delete;
@@ -123,6 +149,12 @@ public:
 	void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
 		const UserPointerSpan *indices, unsigned indexSpans) override;
 	void Buffer_Drawn(const void *buffer) override;
+	void Mesh_Registered(MeshModelClass &model) override;
+	void Mesh_Unregistered(const MeshModelClass &model) override;
+	void Mesh_Registrations_Invalidated() override;
+	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
+	void Reset_Map_Meshes();
+	const W3DLayerMeshTwin *Find_Mesh(const MeshModelClass &model) const;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
 	void Set_In_Frame(bool inFrame);
@@ -143,6 +175,15 @@ public:
 
 private:
 	Render::Device &Layer;
+	W3DLayerTextures &Textures;
+	std::unordered_map<const MeshModelClass *, W3DLayerMeshTwin> MeshTwins;
+	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
+	bool MapMeshBindings = false;
+	bool FirstMapFrame = false;
+	bool SkipMeshPrewarm = false;
+	bool AuditMeshPrewarm = false;
+	void Prepare_Mesh(MeshModelClass &model);
+	void Print_Mesh_Prewarm(const char *phase, unsigned frame) const;
 	std::unordered_map<const void *, W3DLayerBufferTwin> Twins;
 	W3DLayerBufferTotals Totals;
 	W3DLayerBufferTotals FrameStart;

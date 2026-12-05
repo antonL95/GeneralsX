@@ -18,7 +18,7 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 
 W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
-	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer)), Post(std::make_unique<W3DLayerPost>(*Layer))
+	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer, *Mirrors)), Post(std::make_unique<W3DLayerPost>(*Layer))
 {
 }
 

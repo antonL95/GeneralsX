@@ -48,6 +48,10 @@
 #include "dx8wrapper.h"
 #include "WW3D2/meshmatdesc.h"
 
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 class IndexBufferClass;
 class VertexBufferClass;
 class DX8RenderTypeArrayClass;
@@ -63,6 +67,32 @@ class PolyRenderTaskClass;
 class TextureClass;
 class VertexMaterialClass;
 class CameraClass;
+
+struct W3DMeshGeometry
+{
+	unsigned fvf = 0;
+	std::vector<std::uint8_t> vertices;
+	std::vector<std::uint16_t> indices;
+};
+
+struct W3DMeshRegistration
+{
+	unsigned firstVertex = 0;
+	unsigned firstIndex = 0;
+	unsigned indexCount = 0;
+	unsigned fvf = 0;
+};
+
+class W3DMeshObserver
+{
+public:
+	virtual void Mesh_Registered(MeshModelClass& model) = 0;
+	virtual void Mesh_Unregistered(const MeshModelClass& model) = 0;
+	virtual void Mesh_Registrations_Invalidated() = 0;
+
+protected:
+	~W3DMeshObserver() = default;
+};
 
 #define RECORD_RENDER(I,P) render_stats[I].count++; render_stats[I].polys+=P;
 
@@ -316,6 +346,14 @@ class DX8MeshRendererClass
 public:
 	DX8MeshRendererClass();
 	~DX8MeshRendererClass();
+	static bool Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry);
+	static std::optional<W3DMeshRegistration> Mesh_Registration(MeshModelClass& model);
+	void Set_Mesh_Observer(W3DMeshObserver* observer) { meshObserver = observer; }
+	void Notify_Mesh_Registered(MeshModelClass& model)
+	{
+		if (meshObserver && DX8Wrapper::Observer_Thread())
+			meshObserver->Mesh_Registered(model);
+	}
 
 	void						Init();
 	void						Shutdown();
@@ -342,6 +380,7 @@ protected:
 
 	void Render_Decal_Meshes();
 
+	W3DMeshObserver* meshObserver = nullptr;
 	bool													enable_lighting;
 	CameraClass *										camera;
 

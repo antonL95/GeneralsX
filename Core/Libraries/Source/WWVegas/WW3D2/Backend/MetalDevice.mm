@@ -348,8 +348,12 @@ public:
 		if (found == Buffers.end() || bytes == 0 || offset + bytes > found->second.length)
 			return;
 		id<MTLBuffer> staging = [Gpu newBufferWithBytes:data length:bytes options:MTLResourceStorageModeShared];
+		if (staging == nil)
+			return;
 		[Upload_Encoder() copyFromBuffer:staging sourceOffset:0 toBuffer:found->second destinationOffset:offset size:bytes];
 		Stats.uploadedBytes += bytes;
+		if (!InFrame)
+			++LooseUploadCount;
 		Flush_Loose_Uploads();
 	}
 
@@ -439,12 +443,29 @@ public:
 		const std::uint32_t imageBytes = slicePitch != 0 ? slicePitch : rowPitch * rows;
 		const std::uint32_t bytes = imageBytes * region.depth;
 		id<MTLBuffer> staging = [Gpu newBufferWithBytes:data length:bytes options:MTLResourceStorageModeShared];
+		if (staging == nil)
+			return;
 		[Upload_Encoder() copyFromBuffer:staging sourceOffset:0 sourceBytesPerRow:rowPitch sourceBytesPerImage:imageBytes
 			sourceSize:MTLSizeMake(region.width, region.height, region.depth) toTexture:entry->texture
 			destinationSlice:region.slice destinationLevel:region.level
 			destinationOrigin:MTLOriginMake(region.x, region.y, region.z)];
 		Stats.uploadedBytes += bytes;
+		if (!InFrame)
+			++LooseUploadCount;
 		Flush_Loose_Uploads();
+	}
+
+	std::uint64_t Flush_Uploads() override
+	{
+		if (InFrame || LooseUploadCount == 0)
+			return 0;
+		Flush_Loose_Uploads();
+		id<MTLCommandBuffer> fence = [Queue commandBuffer];
+		[fence commit];
+		[fence waitUntilCompleted];
+		const auto submitted = LooseUploadCount;
+		LooseUploadCount = 0;
+		return submitted;
 	}
 
 	void Release_Texture(TextureId texture) override
@@ -1274,6 +1295,7 @@ private:
 	std::uint64_t TransientPeakBytes = 0;
 	std::uint64_t FrameIndex = 0;
 	bool InFrame = false;
+	std::uint64_t LooseUploadCount = 0;
 	std::uint32_t BackbufferWidth = 0;
 	std::uint32_t BackbufferHeight = 0;
 	std::uint32_t TargetWidth = 0;

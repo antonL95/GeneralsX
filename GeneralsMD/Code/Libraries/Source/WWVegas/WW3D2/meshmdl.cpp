@@ -195,6 +195,7 @@ void MeshModelClass::Register_For_Rendering()
 	}
 
 	TheDX8MeshRenderer.Register_Mesh_Type(this);
+	TheDX8MeshRenderer.Notify_Mesh_Registered(*this);
 }
 
 void MeshModelClass::Replace_Texture(TextureClass* texture,TextureClass* new_texture)

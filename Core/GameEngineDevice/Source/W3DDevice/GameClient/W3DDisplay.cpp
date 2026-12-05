@@ -1384,6 +1384,9 @@ void W3DDisplay::init()
 //=============================================================================
 void W3DDisplay::reset()
 {
+	if (m_layerFrame)
+		m_layerFrame->Buffers().Reset_Map_Meshes();
+
 	W3DBuffDraw::reset();
 
 	Display::reset();
@@ -2302,6 +2305,8 @@ void W3DDisplay::prepareDraw()
 #endif
 
 	const ScopedMapperClockDeferral deferMapperClocks;
+	if (m_layerFrame && m_3DScene && TheGameLogic)
+		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
 	TheTerrainRenderObject->prepareDraw();
 	if (TheWaterRenderObj)
 		TheWaterRenderObj->prepareRetailWater();

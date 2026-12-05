@@ -493,6 +493,8 @@ public:
 		const VkBufferCopy copy{staged.offset, offset, bytes};
 		vkCmdCopyBuffer(commands, staged.buffer, found->second.buffer, 1, &copy);
 		Stats.uploadedBytes += bytes;
+		if (!InFrame)
+			++LooseUploadCount;
 		Finish_Upload_Commands();
 	}
 
@@ -544,7 +546,17 @@ public:
 		VkCommandBuffer commands = Upload_Commands();
 		vkCmdCopyBufferToImage(commands, staged.buffer, entry->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
 		Stats.uploadedBytes += bytes;
+		if (!InFrame)
+			++LooseUploadCount;
 		Finish_Upload_Commands();
+	}
+
+	std::uint64_t Flush_Uploads() override
+	{
+		if (InFrame || LooseUploadCount == 0)
+			return 0;
+		Wait_Value(Flush_Loose());
+		return std::exchange(LooseUploadCount, 0);
 	}
 
 	void Release_Texture(TextureId texture) override
@@ -2205,6 +2217,7 @@ private:
 	std::uint64_t TransientPeakBytes = 0;
 	std::uint64_t FrameIndex = 0;
 	bool InFrame = false;
+	std::uint64_t LooseUploadCount = 0;
 	bool Rendering = false;
 	bool RenderingLabel = false;
 	std::uint32_t BackbufferWidth = 0;
