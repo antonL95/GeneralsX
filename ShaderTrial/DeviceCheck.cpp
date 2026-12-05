@@ -1,6 +1,7 @@
 #include "DeviceCheck.h"
 
 #include "Capture.h"
+#include "BuilderSample.h"
 #include "FixedSynthetic.h"
 #include "PostTokens.h"
 #include "RetailPass.h"
@@ -20,6 +21,7 @@
 #include <fstream>
 #include <iterator>
 #include <span>
+#include <spirv-tools/libspirv.hpp>
 #include <set>
 #include <thread>
 #include <vector>
@@ -96,6 +98,34 @@ void DeviceCheck::fail(const std::string &label, const std::string &stage, const
 	++m_counts.failures;
 }
 
+namespace
+{
+
+constexpr std::uint32_t opDecorate = 71;
+constexpr std::uint32_t opMemberDecorate = 72;
+constexpr std::uint32_t relaxedPrecision = 0;
+constexpr std::uint32_t noContraction = 42;
+
+unsigned precisionDecorations(const std::vector<std::uint32_t> &words)
+{
+	unsigned found = 0;
+	for (std::size_t at = 5; at < words.size();)
+	{
+		const std::uint32_t count = words[at] >> 16;
+		const std::uint32_t opcode = words[at] & 0xffffu;
+		if (count == 0)
+			break;
+		const std::size_t decoration = opcode == opDecorate ? at + 2 : opcode == opMemberDecorate ? at + 3 : 0;
+		if (decoration && decoration < words.size() &&
+			(words[decoration] == relaxedPrecision || words[decoration] == noContraction))
+			++found;
+		at += count;
+	}
+	return found;
+}
+
+}
+
 bool DeviceCheck::shader(const RetailShader::Translation &translation, const std::string &label, Render::ShaderId *id)
 {
 	const auto key = std::make_pair(spirvHash(translation.spirv), translation.interface.pixel);
@@ -122,6 +152,7 @@ bool DeviceCheck::shader(const RetailShader::Translation &translation, const std
 		return false;
 	}
 	++m_counts.shaders;
+	m_counts.precisionDecorations += precisionDecorations(translation.spirv);
 	m_shaders.emplace(key, shader);
 	if (id)
 		*id = shader;
@@ -526,10 +557,11 @@ bool DeviceCheck::postPasses()
 	return built && copy && postCopyDraw(copy);
 }
 
-bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
+namespace
 {
-	constexpr std::uint32_t width = 8;
-	constexpr std::uint32_t height = 6;
+
+std::vector<std::uint8_t> quadSource(std::uint32_t width, std::uint32_t height)
+{
 	std::vector<std::uint8_t> source(width * height * 4);
 	for (std::uint32_t i = 0; i < width * height; ++i)
 	{
@@ -538,15 +570,23 @@ bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
 		source[i * 4 + 2] = static_cast<std::uint8_t>((i % width) * 30);
 		source[i * 4 + 3] = static_cast<std::uint8_t>((i / width) * 40 + 15);
 	}
+	return source;
+}
+
+}
+
+bool DeviceCheck::quadPixels(const std::string &label, Render::PipelineId pipeline, const std::vector<float> &pixelUniforms,
+	const std::vector<std::uint8_t> &source, std::vector<std::uint8_t> &pixels)
+{
 	Render::TextureDesc sourceDesc;
 	sourceDesc.format = Render::PixelFormat::BGRA8;
-	sourceDesc.width = width;
-	sourceDesc.height = height;
+	sourceDesc.width = quadWidth;
+	sourceDesc.height = quadHeight;
 	const Render::TextureId texture = m_device->Create_Texture(sourceDesc);
 	Render::TextureRegion region;
-	region.width = width;
-	region.height = height;
-	m_device->Upload_Texture(texture, region, source.data(), width * 4, width * height * 4);
+	region.width = quadWidth;
+	region.height = quadHeight;
+	m_device->Upload_Texture(texture, region, source.data(), quadWidth * 4, quadWidth * quadHeight * 4);
 	Render::TextureDesc targetDesc = sourceDesc;
 	targetDesc.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
 	const Render::TextureId target = m_device->Create_Texture(targetDesc);
@@ -557,17 +597,18 @@ bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
 	const Render::SamplerId sampler = m_device->Create_Sampler(samplerDesc);
 
 	std::vector<float> vertexUniforms(256, 0.0f);
-	vertexUniforms[RetailShader::postQuadShiftRegister * 4] = 1.0f / width;
-	vertexUniforms[RetailShader::postQuadShiftRegister * 4 + 1] = 1.0f / height;
-	const std::vector<float> pixelUniforms(256, 0.0f);
+	vertexUniforms[RetailShader::postQuadShiftRegister * 4] = 1.0f / quadWidth;
+	vertexUniforms[RetailShader::postQuadShiftRegister * 4 + 1] = 1.0f / quadHeight;
+	std::vector<float> pixelBlock = pixelUniforms;
+	pixelBlock.resize(256, 0.0f);
 	Render::BufferDesc vertexBuffer;
 	vertexBuffer.usage = Render::BufferUsage::Uniform;
 	vertexBuffer.bytes = static_cast<std::uint32_t>(vertexUniforms.size() * sizeof(float));
 	vertexBuffer.initialData = vertexUniforms.data();
 	Render::BufferDesc pixelBuffer = vertexBuffer;
-	pixelBuffer.initialData = pixelUniforms.data();
-	const Render::BufferId vertexBlock = m_device->Create_Buffer(vertexBuffer);
-	const Render::BufferId pixelBlock = m_device->Create_Buffer(pixelBuffer);
+	pixelBuffer.initialData = pixelBlock.data();
+	const Render::BufferId vertexId = m_device->Create_Buffer(vertexBuffer);
+	const Render::BufferId pixelId = m_device->Create_Buffer(pixelBuffer);
 
 	m_device->Begin_Frame();
 	Render::PassDesc pass;
@@ -575,31 +616,145 @@ bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
 	pass.color[0].texture = target;
 	pass.color[0].load = Render::LoadAction::Clear;
 	m_device->Begin_Pass(pass);
-	m_device->Set_Pipeline(copy);
-	m_device->Set_Viewport({0.0f, 0.0f, float(width), float(height), 0.0f, 1.0f});
-	m_device->Set_Uniforms(Render::ShaderStage::Vertex, {vertexBlock, 0, vertexBuffer.bytes});
-	m_device->Set_Uniforms(Render::ShaderStage::Pixel, {pixelBlock, 0, pixelBuffer.bytes});
+	m_device->Set_Pipeline(pipeline);
+	m_device->Set_Viewport({0.0f, 0.0f, float(quadWidth), float(quadHeight), 0.0f, 1.0f});
+	m_device->Set_Uniforms(Render::ShaderStage::Vertex, {vertexId, 0, vertexBuffer.bytes});
+	m_device->Set_Uniforms(Render::ShaderStage::Pixel, {pixelId, 0, pixelBuffer.bytes});
 	const Render::TextureBinding binding{texture, sampler};
 	m_device->Set_Textures(Render::ShaderStage::Pixel, 0, &binding, 1);
 	Render::DrawArguments draw;
 	draw.vertexCount = 3;
 	m_device->Draw(draw);
 	m_device->End_Pass();
-	std::vector<std::uint8_t> pixels;
-	if (!readPixels(target, width, height, pixels))
+	if (!readPixels(target, quadWidth, quadHeight, pixels))
 	{
-		fail("post-copy-draw", "readback", "no readback");
+		fail(label, "readback", "no readback");
 		return false;
 	}
-	for (std::uint32_t i = 0; i < width * height; ++i)
+	return true;
+}
+
+Render::PipelineId DeviceCheck::quadPipeline(const std::string &label, Render::ShaderId vertex, Render::ShaderId pixel)
+{
+	Render::PipelineDesc desc;
+	desc.vertexShader = vertex;
+	desc.pixelShader = pixel;
+	desc.vertexLayout = m_device->Create_Vertex_Layout(Render::VertexLayoutDesc{});
+	desc.raster.cull = Render::CullMode::None;
+	desc.depthStencil.depthTest = false;
+	desc.depthStencil.depthWrite = false;
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = Render::PixelFormat::BGRA8;
+	desc.label = label.c_str();
+	std::string error;
+	const Render::PipelineId pipeline = m_device->Create_Pipeline(desc, &error);
+	if (!pipeline)
+		fail(label, "pipeline", error);
+	return pipeline;
+}
+
+bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
+{
+	const auto source = quadSource(quadWidth, quadHeight);
+	std::vector<std::uint8_t> pixels;
+	if (!quadPixels("post-copy-draw", copy, {}, source, pixels))
+		return false;
+	for (std::uint32_t i = 0; i < quadWidth * quadHeight; ++i)
 		for (std::uint32_t channel = 0; channel < 4; ++channel)
 			if (pixels[i * 4 + channel] != source[i * 4 + channel])
 			{
-				fail("post-copy-draw", "pixel", "pixel " + std::to_string(i % width) + "," + std::to_string(i / width) + " channel " +
-					std::to_string(channel) + " is " + std::to_string(pixels[i * 4 + channel]) + ", source texel is " +
+				fail("post-copy-draw", "pixel", "pixel " + std::to_string(i % quadWidth) + "," + std::to_string(i / quadWidth) +
+					" channel " + std::to_string(channel) + " is " + std::to_string(pixels[i * 4 + channel]) + ", source texel is " +
 					std::to_string(source[i * 4 + channel]));
 				return false;
 			}
+	return true;
+}
+
+bool DeviceCheck::validSpirv(const std::string &label, const std::vector<std::uint32_t> &words)
+{
+	for (const auto environment : {SPV_ENV_VULKAN_1_0, SPV_ENV_VULKAN_1_3})
+	{
+		spvtools::SpirvTools tools(environment);
+		std::string message;
+		tools.SetMessageConsumer([&](spv_message_level_t, const char *, const spv_position_t &, const char *text) {
+			if (message.empty())
+				message = text;
+		});
+		if (!tools.Validate(words))
+		{
+			fail(label, environment == SPV_ENV_VULKAN_1_0 ? "spirv-val-1.0" : "spirv-val-1.3", message);
+			return false;
+		}
+	}
+	return true;
+}
+
+bool DeviceCheck::builderDraw()
+{
+	const auto sample = ShaderTrial::builderSample();
+	if (!validSpirv("builder vs", sample.vertex) || !validSpirv("builder ps", sample.pixel))
+		return false;
+	std::string error;
+	auto glslVertex = RetailShader::postQuadVertex();
+	const auto glslPixel = RetailShader::spirvFromGlsl(sample.pixelGlsl, true, error);
+	if (!RetailShader::finishWithSpirv(glslVertex, false, error) || !glslPixel)
+	{
+		fail("builder twin", "glsl", error);
+		return false;
+	}
+	const auto create = [&](const std::vector<std::uint32_t> &words, bool pixel, std::uint32_t registers, const char *label) {
+		Render::ShaderDesc desc;
+		desc.stage = pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
+		desc.spirv = words.data();
+		desc.spirvWords = words.size();
+		desc.floatRegisters = registers;
+		desc.textureSlotMask = pixel ? 1u : 0u;
+		desc.label = label;
+		std::string message;
+		const Render::ShaderId id = m_device->Create_Shader(desc, &message);
+		if (!id)
+			fail(label, "shader", message);
+		return id;
+	};
+	const std::uint32_t vertexRegisters = RetailShader::postQuadShiftRegister + 1;
+	const Render::ShaderId builderVertex = create(sample.vertex, false, vertexRegisters, "builder vs");
+	const Render::ShaderId builderPixel = create(sample.pixel, true, ShaderTrial::builderSampleRegisters, "builder ps");
+	const Render::ShaderId twinVertex = create(glslVertex.spirv, false, vertexRegisters, "builder twin vs");
+	const Render::ShaderId twinPixel = create(*glslPixel, true, ShaderTrial::builderSampleRegisters, "builder twin ps");
+	if (!builderVertex || !builderPixel || !twinVertex || !twinPixel)
+		return false;
+	const Render::PipelineId builder = quadPipeline("builder pipeline", builderVertex, builderPixel);
+	const Render::PipelineId twin = quadPipeline("builder twin pipeline", twinVertex, twinPixel);
+	if (!builder || !twin)
+		return false;
+	const std::vector<float> constants{0.1f, 0.2f, 0.0f, 0.0f, 0.25f, 0.1f, 0.0f, 0.0f, 0.15f, 0.05f, 0.0f, 0.0f, 0.2f, 0.0f,
+		0.0f, 0.0f};
+	const auto source = quadSource(quadWidth, quadHeight);
+	std::vector<std::uint8_t> builderPixels, twinPixels;
+	if (!quadPixels("builder draw", builder, constants, source, builderPixels) ||
+		!quadPixels("builder twin draw", twin, constants, source, twinPixels))
+		return false;
+	std::uint32_t written = 0;
+	for (std::uint32_t i = 0; i < quadWidth * quadHeight; ++i)
+	{
+		written += builderPixels[i * 4 + 3] != 0;
+		for (std::uint32_t channel = 0; channel < 4; ++channel)
+			if (builderPixels[i * 4 + channel] != twinPixels[i * 4 + channel])
+			{
+				fail("builder draw", "pixel", "pixel " + std::to_string(i % quadWidth) + "," + std::to_string(i / quadWidth) +
+					" channel " + std::to_string(channel) + " is " + std::to_string(builderPixels[i * 4 + channel]) +
+					", glslang twin gives " + std::to_string(twinPixels[i * 4 + channel]));
+				return false;
+			}
+	}
+	if (written == 0 || written == quadWidth * quadHeight)
+	{
+		fail("builder draw", "coverage", "discard kept " + std::to_string(written) + " of " +
+			std::to_string(quadWidth * quadHeight) + " pixels");
+		return false;
+	}
+	m_builderPixels = written;
 	return true;
 }
 

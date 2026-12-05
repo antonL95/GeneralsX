@@ -23,6 +23,7 @@ struct DeviceCounts
 	unsigned pipelines = 0;
 	unsigned fixedKeys = 0;
 	unsigned postPasses = 0;
+	unsigned precisionDecorations = 0;
 	unsigned failures = 0;
 };
 
@@ -35,6 +36,8 @@ public:
 	void fixedCaptures(const std::filesystem::path &folder);
 	bool missingInputDraw();
 	bool integerInputDraws();
+	bool builderDraw();
+	std::uint32_t builderPixels() const { return m_builderPixels; }
 	bool postPasses();
 	const DeviceCounts &counts() const { return m_counts; }
 
@@ -43,12 +46,19 @@ private:
 	bool inputDraw(const std::string &label, const char *vertexSource, const Render::VertexLayoutDesc &layout,
 		const std::uint8_t *attribute, std::uint32_t attributeBytes, const std::uint8_t expected[4]);
 	bool postCopyDraw(Render::PipelineId copy);
+	bool quadPixels(const std::string &label, Render::PipelineId pipeline, const std::vector<float> &pixelUniforms,
+		const std::vector<std::uint8_t> &source, std::vector<std::uint8_t> &pixels);
+	Render::PipelineId quadPipeline(const std::string &label, Render::ShaderId vertex, Render::ShaderId pixel);
+	bool validSpirv(const std::string &label, const std::vector<std::uint32_t> &words);
 	bool readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels);
 	void fail(const std::string &label, const std::string &stage, const std::string &message);
 	bool pipeline(const RetailShader::Translation &vertex, Render::ShaderId vertexId, Render::ShaderId pixelId,
 		const RetailShader::PassState &state, bool positionOnly, const std::string &label);
 
+	static constexpr std::uint32_t quadWidth = 8;
+	static constexpr std::uint32_t quadHeight = 6;
 	std::unique_ptr<Render::Device> m_device;
+	std::uint32_t m_builderPixels = 0;
 	std::map<std::pair<std::uint64_t, bool>, Render::ShaderId> m_shaders;
 	std::set<std::pair<std::uint64_t, std::uint64_t>> m_fixedSeen;
 	DeviceCounts m_counts;
