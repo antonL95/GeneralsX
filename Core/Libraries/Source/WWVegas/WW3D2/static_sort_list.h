@@ -87,6 +87,7 @@ class DefaultStaticSortListClass : public StaticSortListClass
 		unsigned int				MinSort;
 		unsigned int				MaxSort;
 
+		RefRenderObjListClass RetainedRoots[MAX_SORT_LEVEL + 1];
 		// An array of lists - each object in a given list has same SortLevel.
 		RefRenderObjListClass 	SortLists[MAX_SORT_LEVEL + 1];
 

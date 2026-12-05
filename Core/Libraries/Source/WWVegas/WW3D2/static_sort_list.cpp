@@ -49,7 +49,6 @@
 
 DefaultStaticSortListClass::DefaultStaticSortListClass() :
 	StaticSortListClass(),
-	SortLists(),
 	MinSort(1),
 	MaxSort(MAX_SORT_LEVEL)
 {
@@ -69,6 +68,11 @@ void DefaultStaticSortListClass::Add_To_List(RenderObjClass * robj, unsigned int
 		return;
 	}
 	SortLists[sort_level].Add_Tail(robj, false);
+	if (auto* root = robj->Get_Container()) {
+		while (auto* parent = root->Get_Container())
+			root = parent;
+		RetainedRoots[sort_level].Add_Tail(root);
+	}
 }
 
 void DefaultStaticSortListClass::Render_And_Clear(RenderInfoClass & rinfo)
@@ -92,6 +96,7 @@ void DefaultStaticSortListClass::Render_And_Clear(RenderInfoClass & rinfo)
 			}
 		}
 		if (render) TheDX8MeshRenderer.Flush();
+		RetainedRoots[sort_level].Reset_List();
 	}
 }
 
