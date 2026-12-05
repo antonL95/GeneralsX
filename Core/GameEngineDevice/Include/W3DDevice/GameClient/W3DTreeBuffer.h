@@ -52,6 +52,7 @@
 #include "WW3D2/w3d_file.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/dx8vertexbuffer.h"
+#include "WW3D2/dx8fvf.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
@@ -260,6 +261,7 @@ private:
 	DX8IndexBufferClass			*m_indexTree[MAX_BUFFERS];	///<indices defining a triangles for the tree drawing.
 	std::array<std::vector<RetailFX::VegetationVertex>, MAX_BUFFERS> m_retailVertices;
 	std::array<std::vector<uint16_t>, MAX_BUFFERS> m_retailIndices;
+	std::array<std::vector<VertexFormatXYZNDUV1>, MAX_BUFFERS> m_reflectionVertices;
 	std::unique_ptr<RetailFX::NativePass> m_vegetationPass;
 	bool m_vegetationInitialized = false;
 	bool m_tracedVegetation = false;

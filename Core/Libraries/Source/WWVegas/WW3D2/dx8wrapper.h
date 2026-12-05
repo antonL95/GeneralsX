@@ -51,6 +51,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <source_location>
+#include <span>
 #include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
@@ -266,6 +267,8 @@ struct DX8MeshDraw
 	const SortedRetailEffectData *effect = nullptr;
 	const RenderStateStruct *effectState = nullptr;
 	bool requireSubmission = false;
+	std::span<const std::byte> transientVertices = {};
+	std::span<const std::uint16_t> transientIndices = {};
 };
 
 class DX8MeshDrawObserver
@@ -708,6 +711,8 @@ public:
 	{
 		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Native_World_Active();
 	}
+	static void Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
+		std::span<const std::uint16_t> indices);
 	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
 	static DX8SortSnapshot Capture_Sort_Insert();
 	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);

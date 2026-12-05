@@ -60,11 +60,14 @@ enum
 #include "W3DDevice/GameClient/W3DTreeBuffer.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <string_view>
 #include <WW3D2/assetmgr.h>
 #include <WW3D2/ddsfile.h>
 #include <WW3D2/texture.h>
@@ -897,6 +900,18 @@ UnsignedInt W3DTreeBuffer::doLighting(const Vector3 *normal,
 
 }
 
+namespace
+{
+bool Retain_Reflection_Vertices()
+{
+	static const bool enabled = [] {
+		const char *value = std::getenv("GENERALSX_TEST_LAYER_WATER");
+		return value && std::string_view(value) == "1";
+	}();
+	return enabled && RetailFileLayers::enabled();
+}
+}
+
 //=============================================================================
 // W3DTreeBuffer::loadTreesInVertexAndIndexBuffers
 //=============================================================================
@@ -921,12 +936,15 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 	Int curTree=0;
 	Int bNdx;
 	const Bool retail = RetailFileLayers::enabled();
+	const bool retainReflection = Retain_Reflection_Vertices();
 	const GlobalData::TerrainLighting *objectLighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
 	for (bNdx=0; bNdx<MAX_BUFFERS && m_vertexTree[bNdx]; bNdx++) {
 		auto &retailVertices = m_retailVertices[bNdx];
 		auto &retailIndices = m_retailIndices[bNdx];
+		auto &reflectionVertices = m_reflectionVertices[bNdx];
 		retailVertices.clear();
 		retailIndices.clear();
+		reflectionVertices.clear();
 		m_curNumTreeVertices[bNdx] = 0;
 		m_curNumTreeIndices[bNdx] = 0;
 		if (curTree >= m_numTrees) {
@@ -1120,6 +1138,8 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 		}
 		if (retail)
 			retailIndices.assign(ib, curIb);
+		if (retainReflection)
+			reflectionVertices.assign(vb, curVb);
 	}
 
 }
@@ -1234,6 +1254,9 @@ void W3DTreeBuffer::updateVertexBuffer()
 				curVb++;
 			}
 		}
+		auto &reflectionVertices = m_reflectionVertices[bNdx];
+		if (!reflectionVertices.empty())
+			std::copy_n(vb, reflectionVertices.size(), reflectionVertices.begin());
 	}
 }
 
@@ -1318,6 +1341,7 @@ void W3DTreeBuffer::freeTreeBuffers()
 	for	(i=0; i<MAX_BUFFERS; i++) {
 		REF_PTR_RELEASE(m_vertexTree[i]);
 		REF_PTR_RELEASE(m_indexTree[i]);
+		m_reflectionVertices[i].clear();
 	}
 
 	if (m_dwTreePixelShader)
@@ -2306,6 +2330,12 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(0,  D3DTSS_TEXCOORDINDEX, 0);
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXCOORDINDEX, 1);
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+		}
+		else if (mirrored && W3DLayerFrame::Is_Drawing_Reflection_World())
+		{
+			const auto &vertices = m_reflectionVertices[bNdx];
+			DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(vertices.size()),
+				std::as_bytes(std::span(vertices)), m_retailIndices[bNdx]);
 		}
 		DX8Wrapper::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
 	}

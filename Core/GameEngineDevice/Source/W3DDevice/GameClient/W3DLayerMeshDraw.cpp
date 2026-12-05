@@ -616,6 +616,23 @@ bool W3DLayerMeshDraw::Refuse(const char *reason, const std::string &detail)
 std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(const DX8MeshDraw &draw,
 	unsigned indexCount, unsigned stride)
 {
+	if (!draw.transientVertices.empty())
+	{
+		const auto vertices = draw.transientVertices;
+		const auto indices = draw.transientIndices;
+		if (indices.empty() || vertices.size() / stride != draw.vertexCount || vertices.size() % stride != 0 ||
+			vertices.size() > std::numeric_limits<std::uint32_t>::max() || indices.size() != indexCount ||
+			indices.size_bytes() > std::numeric_limits<std::uint32_t>::max() ||
+			*std::max_element(indices.begin(), indices.end()) >= draw.vertexCount)
+			return std::nullopt;
+		const auto vb = Device.Allocate_Transient(Render::BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size()));
+		const auto ib = Device.Allocate_Transient(Render::BufferUsage::Index, static_cast<std::uint32_t>(indices.size_bytes()));
+		if (!vb || !ib)
+			return std::nullopt;
+		std::memcpy(vb.cpu, vertices.data(), vertices.size());
+		std::memcpy(ib.cpu, indices.data(), indices.size_bytes());
+		return Geometry{{vb.buffer, vb.offset}, ib.buffer, ib.offset, 0, 0};
+	}
 	const auto &bindings = draw.bindings;
 	const unsigned vertexBase = bindings.index_base_offset;
 	const unsigned vertexEnd = vertexBase + draw.minVertex + draw.vertexCount;
@@ -1305,7 +1322,10 @@ bool W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry,
 	}
 	else
 		Device.Draw_Indexed(arguments);
-	if (Wants_Picture())
+	if (Reflection && !draw.transientVertices.empty())
+		std::fprintf(stderr, "TEST reflection-tree-draw frame=%u vertices=%u indices=%u\n",
+			Frame, draw.vertexCount, indexCount);
+	if (Wants_Picture() && draw.transientVertices.empty())
 		Record_Audit(draw, geometry, indexCount, stride);
 	if (draw.insertSnapshot)
 	{
