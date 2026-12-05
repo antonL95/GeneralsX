@@ -17,6 +17,13 @@ const std::vector<uint32_t> positionOnly = {
 	0x0000ffff,
 };
 
+const std::vector<uint32_t> positionOnlyModelTwo = {
+	0xfffe0200,
+	0x0200001f, 0x80000000, 0x900f0000,
+	0x02000001, 0xc00f0000, 0x90e40000,
+	0x0000ffff,
+};
+
 const std::vector<uint32_t> postCopy = {
 	0xffff0101,
 	0x00000042, 0xb00f0000,
@@ -39,15 +46,16 @@ const std::vector<uint32_t> pixelColour = {
 	0x0000ffff,
 };
 
-TEST(RetailShaderSpirvWriter, OwnWriterWritesVertexShaderModelOne)
+TEST(RetailShaderSpirvWriter, OwnWriterWritesVertexShaderModelsOneAndTwo)
 {
 	Options own;
 	own.spirvWriter = SpirvWriter::Own;
+	for (const auto &tokens : {positionOnly, positionOnlyModelTwo})
 	for (const bool clip : {false, true})
 	{
 		own.clipPlanes = clip;
 		std::string error;
-		const auto translation = translate(positionOnly, own, error);
+		const auto translation = translate(tokens, own, error);
 		ASSERT_TRUE(translation) << error;
 		ASSERT_GT(translation->spirv.size(), 5u);
 		EXPECT_EQ(translation->spirv[0], 0x07230203u);

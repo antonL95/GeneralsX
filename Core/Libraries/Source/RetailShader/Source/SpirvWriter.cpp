@@ -30,7 +30,7 @@ public:
 
 	std::vector<uint32_t> run()
 	{
-		if (m_shader.pixel || m_shader.major >= 2)
+		if (m_shader.pixel || m_shader.major >= 3)
 			throw Unsupported(std::string(m_shader.pixel ? "ps_" : "vs_") + std::to_string(m_shader.major) + "_" +
 				std::to_string(m_shader.minor) + " yet");
 		collect();
@@ -50,6 +50,8 @@ public:
 				throw Unsupported("co-issued instructions");
 			statement(instruction);
 		}
+		if (!m_branches.empty() || !m_loops.empty())
+			throw Unsupported("unbalanced flow control");
 		vertexEpilogue();
 		m_module.opVoid(Op::Return);
 		m_module.endFunction();
@@ -117,7 +119,11 @@ private:
 			addArray(m_vec4, m_interface.floatConstantsUsed);
 		}
 		if (m_interface.intConstantsUsed)
+		{
+			m_memberI = static_cast<uint32_t>(members.size());
 			addArray(m_ivec4, m_interface.intConstantsUsed);
+		}
+		m_memberB = static_cast<uint32_t>(members.size());
 		members.push_back(m_uint);
 		offsets.push_back(offset);
 		offset += uniformBoolBytes;
@@ -443,6 +449,84 @@ private:
 		return vec4(one, ry, rz, one);
 	}
 
+	Id normalize(Id v)
+	{
+		const Id d = dp3(v, v);
+		const Id isZero = m_module.op(Op::FOrdEqual, m_bool, {d, floatConstant(0.0f)});
+		const Id scaled = m_module.op(Op::VectorTimesScalar, m_vec4, {v, ext(Glsl450::InverseSqrt, m_float, {d})});
+		const Id condition = m_module.op(Op::CompositeConstruct, m_bvec4, {isZero, isZero, isZero, isZero});
+		return m_module.op(Op::Select, m_vec4, {condition, splatConstant(0.0f), scaled});
+	}
+
+	Id boolSource(const Source &operand)
+	{
+		if (operand.type != RegConstBool)
+			throw Unsupported("condition register type " + std::to_string(operand.type));
+		Id value;
+		const auto def = m_boolDefs.find(operand.index);
+		if (def != m_boolDefs.end())
+			value = m_module.constantBool(def->second);
+		else
+		{
+			const Id pointer = m_module.op(Op::AccessChain, m_module.typePointer(StorageClass::Uniform, m_uint),
+				{m_uniform, intConstant(static_cast<int32_t>(m_memberB))});
+			const Id bits = m_module.op(Op::BitwiseAnd, m_uint, {load(pointer, m_uint), m_module.constantUint(1u << operand.index)});
+			value = m_module.op(Op::INotEqual, m_bool, {bits, m_module.constantUint(0)});
+		}
+		return operand.modifier == ModNot ? m_module.op(Op::LogicalNot, m_bool, {value}) : value;
+	}
+
+	Id intRegisterComponent(uint32_t index, uint32_t component)
+	{
+		const auto def = m_intDefs.find(index);
+		if (def != m_intDefs.end())
+			return intConstant(static_cast<int32_t>(def->second[component]));
+		const Id pointer = m_module.op(Op::AccessChain, m_module.typePointer(StorageClass::Uniform, m_ivec4),
+			{m_uniform, intConstant(static_cast<int32_t>(m_memberI)), intConstant(static_cast<int32_t>(index))});
+		return this->component(load(pointer, m_ivec4), component, m_int);
+	}
+
+	Id intVariable(Id initial)
+	{
+		const Id id = m_module.localVariable(m_module.typePointer(StorageClass::Function, m_int));
+		store(id, initial);
+		return id;
+	}
+
+	void beginLoop(const Instruction &instruction)
+	{
+		const Source &constant = instruction.sources.at(0);
+		Loop loop{};
+		loop.counter = intVariable(intConstant(0));
+		loop.header = m_module.newId();
+		loop.check = m_module.newId();
+		loop.body = m_module.newId();
+		loop.continueTarget = m_module.newId();
+		loop.merge = m_module.newId();
+		m_module.opVoid(Op::Branch, {loop.header});
+		m_module.label(loop.header);
+		m_module.loopHeader(loop.merge, loop.continueTarget, loop.check);
+		m_module.label(loop.check);
+		const Id limit = ext(Glsl450::SMin, m_int, {intRegisterComponent(constant.index, 0), intConstant(255)});
+		const Id running = m_module.op(Op::SLessThan, m_bool, {load(loop.counter, m_int), limit});
+		m_module.opVoid(Op::BranchConditional, {running, loop.body, loop.merge});
+		m_module.label(loop.body);
+		m_loops.push_back(loop);
+	}
+
+	void endLoop()
+	{
+		if (m_loops.empty())
+			throw Unsupported("loop end without a loop");
+		const Loop loop = m_loops.back();
+		m_loops.pop_back();
+		m_module.opVoid(Op::Branch, {loop.continueTarget});
+		m_module.label(loop.continueTarget);
+		store(loop.counter, m_module.op(Op::IAdd, m_int, {load(loop.counter, m_int), intConstant(1)}));
+		m_module.opVoid(Op::Branch, {loop.header});
+		m_module.label(loop.merge);
+	}
+
 	Id matrix(const Instruction &instruction)
 	{
 		unsigned rows = 4, columns = 4;
@@ -504,11 +588,18 @@ private:
 			case OpSlt: return compareSelect(Op::FOrdLessThan, src(0), src(1), one4, zero4);
 			case OpSge: return compareSelect(Op::FOrdGreaterThanEqual, src(0), src(1), one4, zero4);
 			case OpLit: return lit(src(0));
-			case OpDst:
+			case OpNrm: return normalize(src(0));
+			case OpSinCos:
 			{
-				const Id a = src(0), b = src(1);
-				return vec4(floatConstant(1.0f), m_module.op(Op::FMul, m_float, {component(a, 1), component(b, 1)}),
-					component(a, 2), component(b, 3));
+				const Id angle = x(0);
+				return vec4(ext(Glsl450::Cos, m_float, {angle}), ext(Glsl450::Sin, m_float, {angle}), floatConstant(0.0f),
+					floatConstant(0.0f));
+			}
+			case OpLrp:
+			{
+				const Id c = src(2);
+				const Id product = mulVector(src(0), m_module.op(Op::FSub, m_vec4, {src(1), src(2)}));
+				return m_module.op(Op::FAdd, m_vec4, {c, product});
 			}
 			case OpFrc:
 			{
@@ -559,7 +650,8 @@ private:
 		{
 			if (!m_addressId)
 				throw Unsupported("address register write without a declaration");
-			const Id rounded = m_module.op(Op::ConvertFToS, m_ivec4, {ext(Glsl450::Floor, m_vec4, {result})});
+			const Id rounding = m_shader.major < 2 ? result : m_module.op(Op::FAdd, m_vec4, {result, splatConstant(0.5f)});
+			const Id rounded = m_module.op(Op::ConvertFToS, m_ivec4, {ext(Glsl450::Floor, m_vec4, {rounding})});
 			store(m_addressId, merge(load(m_addressId, m_ivec4), rounded, mask, m_ivec4));
 			return;
 		}
@@ -581,15 +673,70 @@ private:
 		{
 			case OpDcl: case OpDef: case OpDefi: case OpDefb: case OpNop:
 				return;
+			case OpRep: beginLoop(instruction); return;
+			case OpEndRep: endLoop(); return;
+			case OpIf:
+			{
+				const Branch branch{m_module.newId(), m_module.newId(), m_module.newId(), false};
+				m_module.selection(boolSource(instruction.sources.at(0)), branch.then, branch.otherwise, branch.merge);
+				m_module.label(branch.then);
+				m_branches.push_back(branch);
+				return;
+			}
+			case OpElse:
+			{
+				if (m_branches.empty() || m_branches.back().elseSeen)
+					throw Unsupported("else without an if");
+				auto &branch = m_branches.back();
+				m_module.opVoid(Op::Branch, {branch.merge});
+				m_module.label(branch.otherwise);
+				branch.elseSeen = true;
+				return;
+			}
+			case OpEndIf:
+			{
+				if (m_branches.empty())
+					throw Unsupported("endif without an if");
+				const Branch branch = m_branches.back();
+				m_branches.pop_back();
+				m_module.opVoid(Op::Branch, {branch.merge});
+				if (!branch.elseSeen)
+				{
+					m_module.label(branch.otherwise);
+					m_module.opVoid(Op::Branch, {branch.merge});
+				}
+				m_module.label(branch.merge);
+				return;
+			}
 		}
 		storeResult(instruction, value(instruction));
 	}
 
+	struct Branch
+	{
+		Id then;
+		Id otherwise;
+		Id merge;
+		bool elseSeen;
+	};
+
+	struct Loop
+	{
+		Id counter;
+		Id header;
+		Id check;
+		Id body;
+		Id continueTarget;
+		Id merge;
+	};
+
 	Module m_module;
+	std::vector<Loop> m_loops;
+	std::vector<Branch> m_branches;
 	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
 	Id m_uniform = 0, m_perVertex = 0;
-	uint32_t m_memberC = 0, m_memberClip = 0;
+	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberClip = 0;
 	std::set<Id> m_strided;
 	std::map<uint32_t, Id> m_inputIds, m_inputCopies, m_outputIds;
 	std::map<uint32_t, VaryingSlot> m_varyingSlots;

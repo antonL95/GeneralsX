@@ -175,6 +175,7 @@ enum class Glsl450 : uint32_t
 	Sqrt = 31,
 	InverseSqrt = 32,
 	FMin = 37,
+	SMin = 39,
 	FMax = 40,
 	FClamp = 43,
 	FMix = 46,
