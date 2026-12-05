@@ -1154,6 +1154,10 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 				MeshDrawObserver->world = m;
 			else if (transform == D3DTS_VIEW)
 				MeshDrawObserver->view = m;
+			else if (transform == D3DTS_PROJECTION)
+				MeshDrawObserver->projection = m;
+			else if (transform >= D3DTS_TEXTURE0 && transform <= D3DTS_TEXTURE7)
+				MeshDrawObserver->textureTransforms[transform - D3DTS_TEXTURE0] = m;
 		}
 	}
 }

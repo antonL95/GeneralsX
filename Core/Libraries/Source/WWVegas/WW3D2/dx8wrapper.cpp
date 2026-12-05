@@ -490,6 +490,7 @@ static_assert(Render::SnapshotStageStates == 32);
 static_assert(Render::SnapshotStages == MAX_TEXTURE_STAGES);
 static_assert(Render::SnapshotFogStart == D3DRS_FOGSTART);
 static_assert(Render::SnapshotFogEnd == D3DRS_FOGEND);
+static_assert(Render::SnapshotMaxAnisotropy == D3DTSS_MAXANISOTROPY);
 unsigned DX8Wrapper::RenderStates[Render::SnapshotRenderStates];
 unsigned DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
 Render::StateBlock DX8Wrapper::TrackedSnapshotState;

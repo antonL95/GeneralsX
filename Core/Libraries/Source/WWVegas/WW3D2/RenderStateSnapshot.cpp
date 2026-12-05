@@ -43,6 +43,9 @@ void StateSnapshots::Discard_Live(StateBlock &live, bool deviceReset)
 {
 	const auto fogStart = live.Value(SnapshotFogStart);
 	const auto fogEnd = live.Value(SnapshotFogEnd);
+	std::array<std::optional<std::uint32_t>, SnapshotStages> maxAnisotropy{};
+	for (std::size_t stage = 0; stage < SnapshotStages; ++stage)
+		maxAnisotropy[stage] = live.Value(Stage_State_Slot(stage, SnapshotMaxAnisotropy));
 	live = {};
 	if (deviceReset)
 		Begin_Frame();
@@ -50,6 +53,8 @@ void StateSnapshots::Discard_Live(StateBlock &live, bool deviceReset)
 	{
 		live.Set(SnapshotFogStart, fogStart);
 		live.Set(SnapshotFogEnd, fogEnd);
+		for (std::size_t stage = 0; stage < SnapshotStages; ++stage)
+			live.Set(Stage_State_Slot(stage, SnapshotMaxAnisotropy), maxAnisotropy[stage]);
 	}
 	Reset(live);
 }

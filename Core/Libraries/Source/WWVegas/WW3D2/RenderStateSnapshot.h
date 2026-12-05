@@ -16,6 +16,7 @@ constexpr std::size_t SnapshotStageStates = 32;
 constexpr std::size_t SnapshotSlots = SnapshotRenderStates + SnapshotStages * SnapshotStageStates;
 constexpr std::size_t SnapshotFogStart = 36;
 constexpr std::size_t SnapshotFogEnd = 37;
+constexpr std::size_t SnapshotMaxAnisotropy = 21;
 constexpr std::uint32_t NoSnapshot = 0xffffffffu;
 
 class StateBlock
