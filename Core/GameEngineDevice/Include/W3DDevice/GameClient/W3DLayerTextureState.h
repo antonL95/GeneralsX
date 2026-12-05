@@ -69,6 +69,29 @@ struct W3DLayerTextureState
 	unsigned frame = 0;
 	bool mirrorAll = false;
 
+	bool Register_External(const void *key, Render::TextureId id)
+	{
+		if (!key || !id)
+			return false;
+		external.insert_or_assign(key, id);
+		return true;
+	}
+
+	Render::TextureId Find_External(const void *key) const
+	{
+		const auto found = external.find(key);
+		return found == external.end() ? Render::TextureId{} : found->second;
+	}
+
+	bool Unregister_External(const void *key, Render::TextureId id)
+	{
+		const auto found = external.find(key);
+		if (found == external.end() || found->second.value != id.value)
+			return false;
+		external.erase(found);
+		return true;
+	}
+
 	bool Add(const void *texture, const Render::TextureRequest &request, W3DLayerTextureMirror &mirror);
 	bool Create(const void *texture, W3DLayerTextureMirror &mirror);
 	void Forget(const void *texture);
@@ -82,6 +105,9 @@ struct W3DLayerTextureState
 	void Compare(const W3DLayerTextureMirror &mirror, const std::vector<Render::TextureRegion> &regions,
 		const std::vector<std::vector<std::uint8_t>> &expected, const std::vector<Render::SubresourceLayout> &layouts,
 		W3DLayerTextureAudit &audit);
+
+private:
+	std::unordered_map<const void *, Render::TextureId> external;
 };
 
 void Track_Effect_Texture(const std::shared_ptr<W3DLayerTextureState> &state, IDirect3DBaseTexture9 *texture);

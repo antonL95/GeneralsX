@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "W3DDevice/GameClient/W3DLayerTextureState.h"
 #include "RenderTextureConvert.h"
 #include "RenderTextureDesc.h"
 #include "RenderTextureDirtyRect.h"
@@ -18,6 +19,29 @@
 
 namespace
 {
+TEST(RenderExternalTexture, BothLegacyHandlesShareTheTargetAndCanBeReplaced)
+{
+	W3DLayerTextureState textures;
+	const int dx8 = 0, dx9 = 0;
+	const Render::TextureId original{11}, replacement{19};
+	EXPECT_FALSE(textures.Register_External(nullptr, original));
+	EXPECT_FALSE(textures.Register_External(&dx8, {}));
+	ASSERT_TRUE(textures.Register_External(&dx8, original));
+	ASSERT_TRUE(textures.Register_External(&dx9, original));
+	EXPECT_EQ(textures.Find_External(&dx8).value, original.value);
+	EXPECT_EQ(textures.Find_External(&dx9).value, original.value);
+	ASSERT_TRUE(textures.Register_External(&dx8, replacement));
+	EXPECT_FALSE(textures.Unregister_External(&dx8, original));
+	EXPECT_EQ(textures.Find_External(&dx8).value, replacement.value);
+	EXPECT_TRUE(textures.Unregister_External(&dx9, original));
+	EXPECT_FALSE(textures.Find_External(&dx9));
+	EXPECT_TRUE(textures.Unregister_External(&dx8, replacement));
+	EXPECT_FALSE(textures.Find_External(&dx8));
+	EXPECT_TRUE(textures.mirrors.empty());
+	EXPECT_EQ(textures.totals.created, 0u);
+	EXPECT_EQ(textures.totals.released, 0u);
+}
+
 using namespace Render;
 
 std::unique_ptr<Device> Make_Device()

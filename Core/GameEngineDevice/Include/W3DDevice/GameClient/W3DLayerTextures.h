@@ -24,6 +24,8 @@ public:
 	void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) override;
 	void Flush();
 	Render::TextureId Bind(const void *texture);
+	bool Register_External(const void *texture, Render::TextureId id) { return Shared->Register_External(texture, id); }
+	bool Unregister_External(const void *texture, Render::TextureId id) { return Shared->Unregister_External(texture, id); }
 	void Bind_All();
 	W3DLayerTextureAudit Audit(unsigned frame);
 

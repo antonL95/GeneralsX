@@ -65,6 +65,7 @@ bool W3DLayerTextureState::Create(const void *texture, W3DLayerTextureMirror &mi
 
 void W3DLayerTextureState::Forget(const void *texture)
 {
+	external.erase(texture);
 	const auto found = mirrors.find(texture);
 	if (found == mirrors.end())
 		return;
@@ -371,6 +372,8 @@ void W3DLayerTextures::Flush_One(const void *texture, W3DLayerTextureMirror &mir
 
 Render::TextureId W3DLayerTextures::Bind(const void *texture)
 {
+	if (const auto external = Shared->Find_External(texture))
+		return external;
 	const auto found = Shared->mirrors.find(texture);
 	if (found == Shared->mirrors.end())
 		return {};

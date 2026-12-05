@@ -24,7 +24,9 @@ add_executable(z_render_test
     ${render_dir}/RenderTextureFormat.cpp
     ${render_dir}/RenderVertexElements.cpp
 )
-target_include_directories(z_render_test PRIVATE ${render_dir})
+target_include_directories(z_render_test PRIVATE ${render_dir}
+    ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas
+    ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)
 if(APPLE)
     target_sources(z_render_test PRIVATE RenderDeviceTest.cpp ${render_dir}/RenderDevice.cpp RenderTextureDeviceTest.cpp RenderPacked16Test.cpp RenderSkinStreamsTest.cpp ${render_dir}/RenderSkinStreams.cpp RenderHeldArraysTest.cpp ${render_dir}/RenderHeldArrays.cpp MetalClipTest.mm)
