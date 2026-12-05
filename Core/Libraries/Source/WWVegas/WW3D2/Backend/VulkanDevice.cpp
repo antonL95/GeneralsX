@@ -71,6 +71,11 @@ VkFormat Vulkan_Format(PixelFormat format)
 		return VK_FORMAT_R8G8B8A8_SNORM;
 	case PixelFormat::R32Float:
 		return VK_FORMAT_R32_SFLOAT;
+	case PixelFormat::BGR5A1:
+	case PixelFormat::BGR5X1:
+		return VK_FORMAT_A1R5G5B5_UNORM_PACK16;
+	case PixelFormat::B5G6R5:
+		return VK_FORMAT_R5G6B5_UNORM_PACK16;
 	case PixelFormat::BC1:
 		return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
 	case PixelFormat::BC2:
@@ -91,7 +96,7 @@ VkFormat Vulkan_Format(PixelFormat format)
 
 VkComponentMapping Sampled_Swizzle(PixelFormat format)
 {
-	if (format == PixelFormat::BGRX8)
+	if (format == PixelFormat::BGRX8 || format == PixelFormat::BGR5X1)
 		return {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
 			VK_COMPONENT_SWIZZLE_ONE};
 	if (format == PixelFormat::A8)
@@ -335,6 +340,11 @@ public:
 		Capability.bcTextures = Vk.features.textureCompressionBC == VK_TRUE;
 		Capability.depthClipControl = Vk.features.depthClamp == VK_TRUE;
 		Capability.sampleCountMask = Target_Sample_Counts();
+		constexpr VkFormatFeatureFlags Packed16Features = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+			VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+			VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+		Capability.packed16 = Format_Has(VK_FORMAT_A1R5G5B5_UNORM_PACK16, Packed16Features) &&
+			Format_Has(VK_FORMAT_R5G6B5_UNORM_PACK16, Packed16Features);
 		Capability.float32Filterable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) &&
 			Format_Has(VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
 		Capability.float32Blendable = Format_Has(VK_FORMAT_R32_SFLOAT, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) &&
