@@ -10,6 +10,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/TerrainLogic.h"
 #include "WWMath/wwmath.h"
 
 namespace
@@ -93,22 +94,47 @@ void logFormationStep(const RetailTestCommands::Context& ctx)
 	if (!rider || !ctx.hasPosition || !rider->getAI())
 		return;
 	HordeContain::FormationGoal goal{};
-	goal.position = ctx.groundLocation();
+	const Coord3D step = ctx.groundLocation();
+	Coord3D slot = step;
+	char label[32];
+	const Bool separateSlot = std::sscanf(ctx.argument, "%31[^@]@%f,%f", label, &slot.x, &slot.y) == 3;
+	if (separateSlot)
+		slot.z = TheTerrainLogic->getGroundHeight(slot.x, slot.y);
+	else
+		slot = step;
+	goal.position = goal.slot = slot;
 	const Coord3D* start = rider->getPosition();
 	const auto layer = rider->getLayer();
 	Pathfinder* pathfinder = TheAI->pathfinder();
 	ICoord2D startIndex, targetIndex;
-	if (pathfinder->worldToCell(start, &startIndex) || pathfinder->worldToCell(&goal.position, &targetIndex))
+	if (pathfinder->worldToCell(start, &startIndex) || pathfinder->worldToCell(&step, &targetIndex))
 		return;
 	const auto* startCell = pathfinder->getCell(layer, startIndex.x, startIndex.y);
 	const auto* targetCell = pathfinder->getCell(layer, targetIndex.x, targetIndex.y);
 	if (!startCell || !targetCell)
 		return;
+	const Bool allowed = HordeContain::canSteerToFormationGoal(rider, goal);
+	if (separateSlot)
+	{
+		ICoord2D slotIndex;
+		if (pathfinder->worldToCell(&slot, &slotIndex))
+			return;
+		const auto* slotCell = pathfinder->getCell(layer, slotIndex.x, slotIndex.y);
+		if (!slotCell)
+			return;
+		std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d step=%d,%d,%d slot=%d,%d,%d layer=%d,%d,%d,%d allowed=%d\n",
+			ctx.frame, label, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
+			targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()),
+			slotIndex.x, slotIndex.y, static_cast<Int>(slotCell->getType()), static_cast<Int>(layer),
+			static_cast<Int>(startCell->getLayer()), static_cast<Int>(targetCell->getLayer()),
+			static_cast<Int>(slotCell->getLayer()), allowed);
+		return;
+	}
 	std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d target=%d,%d,%d layer=%d,%d,%d allowed=%d\n",
 		ctx.frame, ctx.argument, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
 		targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()), static_cast<Int>(layer),
 		static_cast<Int>(startCell->getLayer()), static_cast<Int>(targetCell->getLayer()),
-		HordeContain::canSteerToFormationGoal(rider, goal));
+		allowed);
 }
 }
 #endif
