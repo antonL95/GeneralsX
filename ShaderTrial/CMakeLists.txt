@@ -224,3 +224,10 @@ add_executable(retail_shader_handwritten_spirv
 target_compile_features(retail_shader_handwritten_spirv PRIVATE cxx_std_20)
 target_link_libraries(retail_shader_handwritten_spirv PRIVATE core_retail_shader_cross)
 target_include_directories(retail_shader_handwritten_spirv PRIVATE $<TARGET_PROPERTY:glslang::glslang,INTERFACE_INCLUDE_DIRECTORIES>)
+
+add_executable(retail_shader_metal_contraction
+    MetalContractionMain.mm
+)
+target_compile_features(retail_shader_metal_contraction PRIVATE cxx_std_20)
+set_source_files_properties(MetalContractionMain.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc;-ffp-contract=off")
+target_link_libraries(retail_shader_metal_contraction PRIVATE "-framework Metal" "-framework Foundation")

@@ -1089,8 +1089,6 @@ private:
 	const Node *syntacticProduct(const Node &node)
 	{
 		const Node *current = &peel(node);
-		if (current->kind == Node::Kind::Unary && current->text == "-")
-			current = &peel(*current->children[0]);
 		while (current->kind == Node::Kind::Call && current->children.size() == 2 && current->children[0]->kind == Node::Kind::Name)
 		{
 			const auto type = scalarType(current->children[0]->text);
