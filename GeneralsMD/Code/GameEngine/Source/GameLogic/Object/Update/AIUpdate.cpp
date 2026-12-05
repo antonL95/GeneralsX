@@ -2593,8 +2593,6 @@ Bool AIUpdateInterface::steerInFormation()
 		return FALSE;
 	}
 	const Bool groundStep = HordeContain::canAttemptGroundFormationStep(obj, goal);
-	if (groundStep && m_groundFormationAnchor == anchor->getID())
-		return TRUE;
 	clearGroundFormationStep();
 	if (groundStep)
 	{
