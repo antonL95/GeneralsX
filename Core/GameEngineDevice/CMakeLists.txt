@@ -177,6 +177,8 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DMouse.cpp
     Source/W3DDevice/GameClient/LayerUiBatch.cpp
     Source/W3DDevice/GameClient/LayerUiBatch.h
+    Source/W3DDevice/GameClient/LayerGlyphPage.cpp
+    Source/W3DDevice/GameClient/LayerGlyphPage.h
     Source/W3DDevice/GameClient/W3DParticleSys.cpp
     Source/W3DDevice/GameClient/W3DPostProcess.cpp
     Source/W3DDevice/GameClient/W3DRetailPostEffect.cpp
