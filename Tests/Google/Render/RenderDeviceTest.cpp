@@ -316,6 +316,38 @@ TEST(RenderDevice, PrintsWhetherFloat32TargetsFilterAndBlend)
 		caps.float32Blendable);
 }
 
+TEST(RenderDevice, Float32BlendAndFilterRequireTheirOwnCaps)
+{
+	Capabilities caps;
+	PipelineDesc pipeline;
+	pipeline.targets.colorCount = 1;
+	pipeline.blend[0].enabled = true;
+	SamplerDesc sampler;
+	for (const PixelFormat format : {PixelFormat::R32Float, PixelFormat::RGBA32Float})
+	{
+		pipeline.targets.color[0] = format;
+		EXPECT_FALSE(Supports_Target_Blend(caps, pipeline));
+		EXPECT_FALSE(Supports_Texture_Filter(caps, format, sampler));
+		caps.float32Blendable = true;
+		EXPECT_TRUE(Supports_Target_Blend(caps, pipeline));
+		EXPECT_FALSE(Supports_Texture_Filter(caps, format, sampler));
+		caps.float32Blendable = false;
+		caps.float32Filterable = true;
+		EXPECT_FALSE(Supports_Target_Blend(caps, pipeline));
+		EXPECT_TRUE(Supports_Texture_Filter(caps, format, sampler));
+		caps.float32Filterable = false;
+	}
+	pipeline.blend[0].enabled = false;
+	EXPECT_TRUE(Supports_Target_Blend(caps, pipeline));
+	sampler.minFilter = Filter::Nearest;
+	sampler.magFilter = Filter::Nearest;
+	sampler.mipFilter = MipFilter::Nearest;
+	EXPECT_TRUE(Supports_Texture_Filter(caps, PixelFormat::R32Float, sampler));
+	sampler.mipFilter = MipFilter::Linear;
+	EXPECT_FALSE(Supports_Texture_Filter(caps, PixelFormat::R32Float, sampler));
+	EXPECT_TRUE(Supports_Texture_Filter(caps, PixelFormat::RGBA16Float, sampler));
+}
+
 TEST(RenderDevice, ClearsDepthAndStencilInAPass)
 {
 	auto device = Make_Device();

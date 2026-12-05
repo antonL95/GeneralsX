@@ -580,11 +580,43 @@ struct Capabilities
 	bool depthClipControl = false;
 	bool float32Filterable = false;
 	bool float32Blendable = false;
+	bool shaderPipelines = false;
 	std::uint32_t maxTextureSize = 0;
 	std::uint32_t maxAnisotropy = 1;
 	std::uint32_t sampleCountMask = 1;
 	std::uint32_t uniformAlignment = 256;
 };
+
+constexpr bool Is_Float32_Color(PixelFormat format)
+{
+	return format == PixelFormat::R32Float || format == PixelFormat::RGBA32Float;
+}
+
+constexpr bool Uses_Linear_Filter(const SamplerDesc &sampler)
+{
+	return sampler.minFilter != Filter::Nearest || sampler.magFilter != Filter::Nearest ||
+		sampler.mipFilter == MipFilter::Linear;
+}
+
+inline bool Supports_Texture_Filter(const Capabilities &caps, PixelFormat format, bool linear)
+{
+	return caps.float32Filterable || !Is_Float32_Color(format) || !linear;
+}
+
+inline bool Supports_Texture_Filter(const Capabilities &caps, PixelFormat format, const SamplerDesc &sampler)
+{
+	return Supports_Texture_Filter(caps, format, Uses_Linear_Filter(sampler));
+}
+
+inline bool Supports_Target_Blend(const Capabilities &caps, const PipelineDesc &pipeline)
+{
+	if (caps.float32Blendable)
+		return true;
+	for (std::uint32_t i = 0; i < pipeline.targets.colorCount && i < MaxColorTargets; ++i)
+		if (pipeline.blend[i].enabled && Is_Float32_Color(pipeline.targets.color[i]))
+			return false;
+	return true;
+}
 
 struct FrameStats
 {
@@ -691,7 +723,7 @@ public:
 	virtual void Set_Vertex_Buffers(std::uint32_t firstStream, const VertexBufferBinding *bindings, std::uint32_t count) = 0;
 	virtual void Set_Index_Buffer(BufferId buffer, std::uint32_t offset, IndexFormat format) = 0;
 	virtual void Set_Uniforms(ShaderStage stage, const UniformBinding &binding) = 0;
-	virtual void Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) = 0;
+	virtual bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) = 0;
 
 	virtual void Draw(const DrawArguments &arguments) = 0;
 	virtual void Draw_Indexed(const DrawIndexedArguments &arguments) = 0;

@@ -517,6 +517,18 @@ float								DX8Wrapper::ZFar;
 // GeneralsX @refactor BenderAI 10/02/2026 - Use Matrix4x4 not D3DMATRIX (fighter19 pattern)
 Matrix4x4						DX8Wrapper::ProjectionMatrix;
 Matrix4x4						DX8Wrapper::DX8Transforms[D3DTS_WORLD+1];
+DX8MeshDrawObserver *DX8Wrapper::MeshDrawObserver = nullptr;
+
+DX8MeshDrawObserver::DX8MeshDrawObserver()
+{
+	projection.Make_Identity();
+	for (auto &transform : textureTransforms)
+		transform.Make_Identity();
+	material.Diffuse = {1, 1, 1, 1};
+	material.Ambient = {1, 1, 1, 1};
+	material.Power = 1.0f;
+	viewport.MaxZ = 1.0f;
+}
 
 DX8Caps*							DX8Wrapper::CurrentCaps = nullptr;
 
@@ -2630,7 +2642,10 @@ void DX8Wrapper::Clear(bool clear_color, bool clear_z_stencil, const Vector3 &co
 void DX8Wrapper::Set_Viewport(CONST D3DVIEWPORT8* pViewport)
 {
 	DX8_THREAD_ASSERT();
-	DX8CALL(SetViewport(pViewport));
+	HRESULT result;
+	DX8CALL_HRES(SetViewport(pViewport), result);
+	if (MeshDrawObserver && pViewport && SUCCEEDED(result))
+		MeshDrawObserver->viewport = *pViewport;
 }
 
 // ----------------------------------------------------------------------------
@@ -2827,7 +2842,8 @@ void DX8Wrapper::Draw(
 	unsigned short start_index,
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
-	unsigned short vertex_count)
+	unsigned short vertex_count,
+	const MeshModelClass *mesh)
 {
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
 
@@ -2931,6 +2947,10 @@ void DX8Wrapper::Draw(
 				}*/
 				DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
 				DX8_RECORD_DRAW_CALLS();
+				if (mesh && MeshDrawObserver)
+					MeshDrawObserver->Mesh_Draw({*mesh, StateSnapshotTable.Block(CurrentStateSnapshot), render_state, Textures,
+						static_cast<D3DPRIMITIVETYPE>(primitive_type), unsigned(start_index + render_state.iba_offset),
+						polygon_count, min_vertex_index, vertex_count, Pixel_Shader != 0});
 				if (FixedFunctionCapture::Enabled())
 					FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, (D3DPRIMITIVETYPE)primitive_type, min_vertex_index,
 						vertex_count, start_index+render_state.iba_offset, polygon_count);

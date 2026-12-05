@@ -11,9 +11,11 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class SceneClass;
+class RenderObjClass;
 class W3DLayerTextures;
 
 struct W3DLayerBufferTwin
@@ -118,6 +120,12 @@ struct W3DLayerMeshTwin
 	W3DMeshRegistration registration;
 };
 
+struct W3DLayerDynamicWrite
+{
+	Render::TransientAllocation allocation;
+	unsigned bytes = 0;
+};
+
 struct W3DLayerMeshPrewarmCounts
 {
 	unsigned models = 0;
@@ -145,7 +153,8 @@ public:
 	void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) override;
 	void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) override;
 	void Buffer_Released(const void *buffer) override;
-	void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) override;
+	void Dynamic_Written(bool index, const void *buffer, unsigned first, unsigned bytes, const void *data,
+		const void *caller) override;
 	void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
 		const UserPointerSpan *indices, unsigned indexSpans) override;
 	void Buffer_Drawn(const void *buffer) override;
@@ -153,8 +162,10 @@ public:
 	void Mesh_Unregistered(const MeshModelClass &model) override;
 	void Mesh_Registrations_Invalidated() override;
 	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
+	void Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjClass &object, unsigned frame);
 	void Reset_Map_Meshes();
 	const W3DLayerMeshTwin *Find_Mesh(const MeshModelClass &model) const;
+	const W3DLayerDynamicWrite *Find_Dynamic_Vertex_Write(const void *buffer, unsigned first) const;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
 	void Set_In_Frame(bool inFrame);
@@ -177,6 +188,8 @@ private:
 	Render::Device &Layer;
 	W3DLayerTextures &Textures;
 	std::unordered_map<const MeshModelClass *, W3DLayerMeshTwin> MeshTwins;
+	std::unordered_set<unsigned> MapDrawableIds;
+	std::map<std::pair<const void *, unsigned>, W3DLayerDynamicWrite> DynamicVertexWrites;
 	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
 	bool MapMeshBindings = false;
 	bool FirstMapFrame = false;

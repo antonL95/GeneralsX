@@ -240,6 +240,36 @@ struct RenderStateStruct
 };
 
 struct IDirect3DBaseTexture9;
+class MeshModelClass;
+
+struct DX8MeshDraw
+{
+	const MeshModelClass &model;
+	const Render::StateBlock &states;
+	const RenderStateStruct &bindings;
+	IDirect3DBaseTexture8 *const *textures;
+	D3DPRIMITIVETYPE topology;
+	unsigned firstIndex;
+	unsigned primitiveCount;
+	unsigned minVertex;
+	unsigned vertexCount;
+	bool programmablePixel;
+};
+
+class DX8MeshDrawObserver
+{
+public:
+	DX8MeshDrawObserver();
+	virtual void Mesh_Draw(const DX8MeshDraw &draw) = 0;
+
+	Matrix4x4 projection;
+	Matrix4x4 textureTransforms[MAX_TEXTURE_STAGES];
+	D3DMATERIAL8 material{};
+	D3DVIEWPORT8 viewport{};
+
+protected:
+	~DX8MeshDrawObserver() = default;
+};
 
 class DX8TextureObserver
 {
@@ -277,7 +307,8 @@ public:
 	virtual void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) = 0;
 	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
 	virtual void Buffer_Released(const void *buffer) = 0;
-	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) = 0;
+	virtual void Dynamic_Written(bool index, const void *buffer, unsigned first, unsigned bytes, const void *data,
+		const void *caller) = 0;
 	virtual void User_Pointer_Drawn(const char *writer, const UserPointerSpan *vertices, unsigned vertexSpans,
 		const UserPointerSpan *indices, unsigned indexSpans) = 0;
 	virtual void Buffer_Drawn(const void *buffer) = 0;
@@ -332,7 +363,9 @@ class DX8Wrapper
 		unsigned short start_index,
 		unsigned short polygon_count,
 		unsigned short min_vertex_index=0,
-		unsigned short vertex_count=0);
+		unsigned short vertex_count=0,
+		const MeshModelClass *mesh=nullptr);
+	static void Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transform, const Matrix4x4& matrix);
 
 public:
 #ifdef EXTENDED_STATS
@@ -629,6 +662,12 @@ public:
 	static void Draw_List_Label(const char *label);
 	static const char *Current_Draw_List_Label();
 	static void State_Snapshot_Frame(unsigned frame);
+	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
+	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned short firstIndex,
+		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount)
+	{
+		Draw(strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex, primitiveCount, minVertex, vertexCount, &model);
+	}
 	static std::uint32_t Current_State_Snapshot() { return CurrentStateSnapshot; }
 	static const Render::StateSnapshots &State_Snapshots() { return StateSnapshotTable; }
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
@@ -663,10 +702,11 @@ public:
 		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr && data != nullptr && bytes != 0)
 			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
 	}
-	static void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
+	static void Dynamic_Written(bool index, const void *buffer, unsigned first, unsigned bytes, const void *data,
+		const void *caller)
 	{
 		if (BufferObserver != nullptr && Observer_Thread() && data != nullptr && bytes != 0)
-			BufferObserver->Dynamic_Written(index, bytes, data, caller);
+			BufferObserver->Dynamic_Written(index, buffer, first, bytes, data, caller);
 	}
 	static void User_Pointer_Drawn(const char *writer, std::initializer_list<UserPointerSpan> vertices,
 		std::initializer_list<UserPointerSpan> indices)
@@ -882,6 +922,7 @@ protected:
 	static bool							StateSnapshotSkipRender;
 	static bool							StateSnapshotCheck;
 	static void Track_State_Snapshot(std::size_t slot, unsigned value, bool skipHash);
+	static DX8MeshDrawObserver *MeshDrawObserver;
 	static void Check_State_Snapshot(std::uint32_t id);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
 
@@ -1082,7 +1123,10 @@ WWINLINE void DX8Wrapper::Set_DX8_Material(const D3DMATERIAL8* mat)
 	DX8_RECORD_MATERIAL_CHANGE();
 	WWASSERT(mat);
 	SNAPSHOT_SAY(("DX8 - SetMaterial"));
-	DX8CALL(SetMaterial(mat));
+	HRESULT result;
+	DX8CALL_HRES(SetMaterial(mat), result);
+	if (MeshDrawObserver && mat && SUCCEEDED(result))
+		MeshDrawObserver->material = *mat;
 }
 
 WWINLINE void DX8Wrapper::Set_DX8_Light(int index, D3DLIGHT8* light)
@@ -1452,6 +1496,18 @@ WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
 
 // GeneralsX @refactor BenderAI 10/02/2026
 // Applied fighter19 pattern: store Matrix4x4 transposed, cast to D3DMATRIX* for D3D calls
+WWINLINE void DX8Wrapper::Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transform, const Matrix4x4& matrix)
+{
+	HRESULT result;
+	DX8CALL_HRES(SetTransform(transform, reinterpret_cast<const D3DMATRIX*>(&matrix)), result);
+	if (!MeshDrawObserver || FAILED(result))
+		return;
+	if (transform == D3DTS_PROJECTION)
+		MeshDrawObserver->projection = matrix;
+	else if (transform >= D3DTS_TEXTURE0 && transform <= D3DTS_TEXTURE7)
+		MeshDrawObserver->textureTransforms[transform - D3DTS_TEXTURE0] = matrix;
+}
+
 WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& matrix, float znear, float zfar)
 {
 	ZFar=zfar;
@@ -1461,10 +1517,10 @@ WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& 
 	if (!Get_Current_Caps()->Support_ZBias() && ZNear!=ZFar) {
 		Matrix4x4 tmp=ProjectionMatrix;
 		Render::Apply_Z_Bias(&tmp[0][0], ZBias, ZNear, ZFar);
-		DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&tmp));
+		Set_Immediate_Transform(D3DTS_PROJECTION, tmp);
 	}
 	else {
-		DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&ProjectionMatrix));
+		Set_Immediate_Transform(D3DTS_PROJECTION, ProjectionMatrix);
 	}
 }
 
@@ -1480,7 +1536,7 @@ WWINLINE void DX8Wrapper::Set_DX8_ZBias(int zbias)
 		// Changed D3DMATRIX → Matrix4x4 to match ProjectionMatrix type change
 		Matrix4x4 tmp=ProjectionMatrix;
 		Render::Apply_Z_Bias(&tmp[0][0], ZBias, ZNear, ZFar);
-		DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&tmp));
+		Set_Immediate_Transform(D3DTS_PROJECTION, tmp);
 	}
 	else {
 		Set_DX8_Render_State (D3DRS_ZBIAS, ZBias);
@@ -1507,13 +1563,13 @@ WWINLINE void DX8Wrapper::Set_Transform(D3DTRANSFORMSTATETYPE transform,const Ma
 			Matrix4x4 ProjectionMatrix=m.Transpose();
 			ZFar=0.0f;
 			ZNear=0.0f;
-			DX8CALL(SetTransform(D3DTS_PROJECTION,(D3DMATRIX*)&ProjectionMatrix));
+			Set_Immediate_Transform(D3DTS_PROJECTION, ProjectionMatrix);
 		}
 		break;
 	default:
 		DX8_RECORD_MATRIX_CHANGE();
 		Matrix4x4 m2=m.Transpose();
-		DX8CALL(SetTransform(transform,(D3DMATRIX*)&m2));
+		Set_Immediate_Transform(transform, m2);
 		break;
 	}
 }
@@ -1536,7 +1592,7 @@ WWINLINE void DX8Wrapper::Set_Transform(D3DTRANSFORMSTATETYPE transform,const Ma
 	default:
 		DX8_RECORD_MATRIX_CHANGE();
 		Matrix4x4 m2=Matrix4x4(m).Transpose();
-		DX8CALL(SetTransform(transform,(D3DMATRIX*)&m2));
+		Set_Immediate_Transform(transform, m2);
 		break;
 	}
 }

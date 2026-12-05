@@ -478,7 +478,8 @@ DynamicIBAccessClass::WriteLockClass::~WriteLockClass()
 	DX8_THREAD_ASSERT();
 	switch (DynamicIBAccess->Get_Type()) {
 	case BUFFER_TYPE_DYNAMIC_DX8:
-		DX8Wrapper::Dynamic_Written(true, DynamicIBAccess->Get_Index_Count()*sizeof(WORD), Indices, __builtin_return_address(0));
+		DX8Wrapper::Dynamic_Written(true, DynamicIBAccess->IndexBuffer, DynamicIBAccess->IndexBufferOffset,
+			DynamicIBAccess->Get_Index_Count()*sizeof(WORD), Indices, __builtin_return_address(0));
 		DX8_Assert();
 		DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(DynamicIBAccess->IndexBuffer)->Get_DX8_Index_Buffer()->Unlock());
 		break;

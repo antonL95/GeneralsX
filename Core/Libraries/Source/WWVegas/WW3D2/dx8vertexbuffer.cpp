@@ -924,7 +924,8 @@ DynamicVBAccessClass::WriteLockClass::~WriteLockClass()
 		WWASSERT(!dx8_lock);
 		WWDEBUG_SAY(("DynamicVertexBuffer->Unlock()"));
 #endif
-		DX8Wrapper::Dynamic_Written(false, DynamicVBAccess->Get_Vertex_Count()*DynamicVBAccess->FVF_Info().Get_FVF_Size(), Vertices,
+		DX8Wrapper::Dynamic_Written(false, DynamicVBAccess->VertexBuffer, DynamicVBAccess->VertexBufferOffset,
+			DynamicVBAccess->Get_Vertex_Count()*DynamicVBAccess->FVF_Info().Get_FVF_Size(), Vertices,
 			__builtin_return_address(0));
 		DX8_Assert();
 		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(DynamicVBAccess->VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());

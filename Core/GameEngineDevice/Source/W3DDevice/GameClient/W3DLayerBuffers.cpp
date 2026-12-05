@@ -332,6 +332,7 @@ void W3DLayerBuffers::Set_In_Frame(bool inFrame)
 		return;
 	}
 	++FrameSerial;
+	DynamicVertexWrites.clear();
 	Drain_Rigid_Releases();
 	Rigid.Next_Frame();
 	Held.Next_Frame();
@@ -664,7 +665,8 @@ W3DLayerTransientWriter &W3DLayerBuffers::Count_Writer(const std::string &name, 
 	return entry;
 }
 
-void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
+void W3DLayerBuffers::Dynamic_Written(bool index, const void *buffer, unsigned first, unsigned bytes, const void *data,
+	const void *caller)
 {
 	if (CountWriters)
 	{
@@ -679,6 +681,8 @@ void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *da
 	{
 		const Render::TransientAllocation copy =
 			Layer.Allocate_Transient(index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex, bytes);
+		if (!index)
+			DynamicVertexWrites.insert_or_assign({buffer, first}, W3DLayerDynamicWrite{copy, bytes});
 		if (copy)
 		{
 			std::memcpy(copy.cpu, data, bytes);
@@ -697,6 +701,12 @@ void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *da
 		++Totals.dynamicVertexWrites;
 		Totals.dynamicVertexBytes += bytes;
 	}
+}
+
+const W3DLayerDynamicWrite *W3DLayerBuffers::Find_Dynamic_Vertex_Write(const void *buffer, unsigned first) const
+{
+	const auto found = DynamicVertexWrites.find({buffer, first});
+	return found == DynamicVertexWrites.end() ? nullptr : &found->second;
 }
 
 void W3DLayerBuffers::Buffer_Drawn(const void *buffer)

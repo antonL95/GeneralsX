@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <deque>
@@ -393,7 +394,7 @@ public:
 		Destroy_Texture(RampTexture);
 		Destroy_Swapchain();
 		for (auto &sampler : Samplers)
-			vkDestroySampler(Vk.device, sampler.second, nullptr);
+			vkDestroySampler(Vk.device, sampler.second.state, nullptr);
 		vkDestroySampler(Vk.device, PresentLinear, nullptr);
 		vkDestroySampler(Vk.device, PresentNearest, nullptr);
 		for (auto &pipeline : PresentPipelines)
@@ -593,7 +594,7 @@ public:
 		if (vkCreateSampler(Vk.device, &info, nullptr, &sampler) != VK_SUCCESS)
 			return {};
 		const SamplerId id{NextId++};
-		Samplers[id.value] = sampler;
+		Samplers[id.value] = {sampler, Uses_Linear_Filter(desc)};
 		SamplerIds[key] = id;
 		return id;
 	}
@@ -618,6 +619,12 @@ public:
 
 	PipelineId Create_Pipeline(const PipelineDesc &desc, std::string *error) override
 	{
+		if (!Supports_Target_Blend(Capability, desc))
+		{
+			if (error)
+				*error = "Vulkan float32 render targets do not support blending";
+			return {};
+		}
 		if (desc.topology == Topology::PointList || desc.topology == Topology::TriangleFan)
 		{
 			if (error)
@@ -977,14 +984,24 @@ public:
 			BoundUniforms[stage == ShaderStage::Vertex ? 0 : 1] = binding;
 	}
 
-	void Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
+	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
 	{
 		if (!Rendering)
-			return;
+			return false;
 		TextureBinding *slots = stage == ShaderStage::Vertex ? BoundVertexTextures.data() : BoundPixelTextures.data();
 		const std::uint32_t limit = stage == ShaderStage::Vertex ? MaxVertexTextures : MaxPixelTextures;
 		for (std::uint32_t i = 0; i < count && firstSlot + i < limit; ++i)
+		{
+			const auto *texture = Find_Texture(bindings[i].texture);
+			const auto sampler = Samplers.find(bindings[i].sampler.value);
+			if (texture && sampler != Samplers.end() && !Supports_Texture_Filter(Capability, texture->desc.format, sampler->second.linear))
+			{
+				std::fprintf(stderr, "Vulkan float32 texture does not support linear filtering, slot %u\n", firstSlot + i);
+				return false;
+			}
 			slots[firstSlot + i] = bindings[i];
+		}
+		return true;
 	}
 
 	void Draw(const DrawArguments &arguments) override
@@ -2190,7 +2207,12 @@ private:
 	std::unordered_map<std::uint32_t, BufferEntry> Buffers;
 	std::unordered_map<std::uint32_t, bool> Transient;
 	std::unordered_map<std::uint32_t, TextureEntry> Textures;
-	std::unordered_map<std::uint32_t, VkSampler> Samplers;
+	struct SamplerEntry
+	{
+		VkSampler state;
+		bool linear;
+	};
+	std::unordered_map<std::uint32_t, SamplerEntry> Samplers;
 	std::map<SamplerKey, SamplerId> SamplerIds;
 	std::unordered_map<std::uint32_t, VertexLayoutDesc> Layouts;
 	std::unordered_map<std::uint32_t, PipelineEntry> Pipelines;

@@ -1,6 +1,7 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
+#include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
@@ -20,10 +21,13 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
 	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer, *Mirrors)), Post(std::make_unique<W3DLayerPost>(*Layer))
 {
+	if (Layer->Caps().shaderPipelines)
+		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors);
 }
 
 W3DLayerFrame::~W3DLayerFrame()
 {
+	MeshDraw.reset();
 	if (SceneResolved)
 		Layer->Release_Texture(SceneResolved);
 	if (OldFrame)
@@ -147,7 +151,10 @@ void W3DLayerFrame::End()
 {
 	BufferTwins->Set_In_Frame(false);
 	Layer->End_Frame();
+	if (MeshDraw)
+		MeshDraw->Check_Readbacks();
 	FrameOpen = false;
+	MeshSceneDrawn = false;
 	++Ended;
 }
 
@@ -157,6 +164,52 @@ void W3DLayerFrame::Abandon()
 		return;
 	Mirrors->Flush();
 	End();
+}
+
+bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame)
+{
+	if (!MeshDraw || !FrameOpen || width <= 0 || height <= 0)
+		return false;
+	if (width != SceneWidth || height != SceneHeight || WantedSamples != SceneSamples)
+		Resize_Scene(width, height);
+	if (!SceneColor || !SceneDepth)
+		return false;
+	Mirrors->Flush();
+	Begin_Scene_Pass();
+	Render::TargetFormats formats;
+	formats.color[0] = Render::PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = Layer->Caps().depth24Stencil8 ? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
+	formats.samples = SceneSamples;
+	MeshDraw->Begin(formats, frame);
+	return true;
+}
+
+void W3DLayerFrame::End_Mesh_Scene(unsigned frame)
+{
+	Layer->End_Pass();
+	MeshDraw->End(frame);
+	MeshSceneDrawn = true;
+}
+
+void W3DLayerFrame::Begin_Scene_Pass()
+{
+	Render::PassDesc scene;
+	scene.colorCount = 1;
+	scene.color[0].texture = SceneColor;
+	scene.color[0].load = Render::LoadAction::Clear;
+	if (SceneResolved)
+	{
+		scene.color[0].store = Render::StoreAction::DontCare;
+		scene.color[0].resolveTarget = SceneResolved;
+	}
+	scene.depth.texture = SceneDepth;
+	scene.depth.depthLoad = Render::LoadAction::Clear;
+	scene.depth.stencilLoad = Render::LoadAction::Clear;
+	scene.depth.depthStore = Render::StoreAction::DontCare;
+	scene.depth.stencilStore = Render::StoreAction::DontCare;
+	scene.label = "scene";
+	Layer->Begin_Pass(scene);
 }
 
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
@@ -184,23 +237,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		Upload_Picture(*oldFrame, OldFrame, OldFrameWidth, OldFrameHeight, "old frame");
 	else
 		oldFrame = nullptr;
-	Render::PassDesc scene;
-	scene.colorCount = 1;
-	scene.color[0].texture = SceneColor;
-	scene.color[0].load = Render::LoadAction::Clear;
-	if (SceneResolved)
+	if (!MeshSceneDrawn)
 	{
-		scene.color[0].store = Render::StoreAction::DontCare;
-		scene.color[0].resolveTarget = SceneResolved;
+		Begin_Scene_Pass();
+		Layer->End_Pass();
 	}
-	scene.depth.texture = SceneDepth;
-	scene.depth.depthLoad = Render::LoadAction::Clear;
-	scene.depth.stencilLoad = Render::LoadAction::Clear;
-	scene.depth.depthStore = Render::StoreAction::DontCare;
-	scene.depth.stencilStore = Render::StoreAction::DontCare;
-	scene.label = "scene";
-	Layer->Begin_Pass(scene);
-	Layer->End_Pass();
 
 	const bool fromOldScene = OldScene != nullptr && OldScene->pixels != nullptr && OldScene->width > 0 && OldScene->height > 0;
 	if (fromOldScene)
@@ -217,11 +258,14 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 
 	Render::ReadbackId picture;
 	Render::ReadbackId postPicture;
+	Render::ReadbackId meshPicture;
 	if (picturePath)
 	{
 		picture = Read_Shown(shown, shownWidth, shownHeight);
 		if (fromOldScene)
 			postPicture = Read_Shown(postOutput, postWidth, postHeight);
+		if (MeshSceneDrawn)
+			meshPicture = Read_Shown(SceneResolved ? SceneResolved : SceneColor, gameWidth, gameHeight);
 	}
 
 	const Render::FitRect fit = Render::Fit_Rect(shownWidth, shownHeight, targetWidth, targetHeight);
@@ -240,5 +284,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		std::string postPath = *picturePath;
 		postPath.insert(postPath.size() - 4, "-post");
 		Write_Picture(postPicture, postPath, postWidth, postHeight);
+	}
+	if (meshPicture)
+	{
+		std::string meshPath = *picturePath;
+		meshPath.insert(meshPath.size() - 4, "-mesh");
+		Write_Picture(meshPicture, meshPath, gameWidth, gameHeight);
 	}
 }

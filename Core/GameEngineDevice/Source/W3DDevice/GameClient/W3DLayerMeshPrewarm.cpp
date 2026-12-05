@@ -1,5 +1,7 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 
+#include "GameClient/Drawable.h"
+#include "GameClient/GameClient.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
@@ -44,6 +46,10 @@ void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 	Layer.Flush_Uploads();
 	if (!SkipMeshPrewarm)
 	{
+		if (TheGameClient)
+			for (auto *drawable = TheGameClient->firstDrawable(); drawable; drawable = drawable->getNextDrawable())
+				if (drawable->getObject())
+					MapDrawableIds.insert(drawable->getID());
 		std::unordered_set<MeshModelClass *> seen;
 		std::vector<MeshModelClass *> models;
 		SceneIterator *objects = scene.Create_Iterator();
@@ -61,9 +67,30 @@ void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 	MeshPrewarmCounts = {};
 }
 
+void W3DLayerBuffers::Prewarm_Resolved_Map_Model(unsigned drawableId, RenderObjClass &object, unsigned frame)
+{
+	if (!MapMeshBindings || InFrame || MapDrawableIds.find(drawableId) == MapDrawableIds.end())
+		return;
+	std::unordered_set<MeshModelClass *> seen;
+	std::vector<MeshModelClass *> models;
+	Collect_Mesh_Models(object, seen, models);
+	for (auto *model : models)
+	{
+		Mesh_Registered(*model);
+		model->Release_Ref();
+	}
+	if (MeshPrewarmCounts.models)
+	{
+		MeshPrewarmCounts.uploadsSubmitted = Layer.Flush_Uploads();
+		Print_Mesh_Prewarm("map-state-resolved", frame);
+		MeshPrewarmCounts = {};
+	}
+}
+
 void W3DLayerBuffers::Reset_Map_Meshes()
 {
 	MapMeshBindings = false;
+	MapDrawableIds.clear();
 	FirstMapFrame = false;
 	MeshPrewarmCounts = {};
 	Mesh_Registrations_Invalidated();

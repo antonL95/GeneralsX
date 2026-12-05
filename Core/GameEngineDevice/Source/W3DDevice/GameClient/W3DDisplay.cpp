@@ -1164,7 +1164,7 @@ void W3DDisplay::init()
 				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
 			}
-			if (metal)
+			if (m_layerFrame->Device().Caps().shaderPipelines)
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
 		}
 #endif
@@ -2163,8 +2163,19 @@ void W3DDisplay::calculateTerrainLOD()
 			updateViews();
 			if (WW3D::Begin_Render( true, true, Vector3( 0.0f, 0.0f, 0.0f ) ) == WW3D_ERROR_OK)
 			{
-				// draw all views of the world
+#ifdef SAGE_USE_SDL3
+				bool layerMeshScene = false;
+				if (m_layerFrame)
+				{
+					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
+					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame());
+				}
+#endif
 				drawViews();
+#ifdef SAGE_USE_SDL3
+				if (layerMeshScene)
+					m_layerFrame->End_Mesh_Scene(TheGameLogic->getFrame());
+#endif
 				// render is all done!
 				WW3D::End_Render();
 			}
@@ -2316,6 +2327,12 @@ void W3DDisplay::prepareDraw()
 	W3DBuffDraw::prepareDraw(rts::getObservedOrLocalPlayerIndex_Safe());
 	if (TheW3DPostProcess)
 		TheW3DPostProcess->prepareRetailLookup();
+}
+
+void W3DDisplay::prewarmResolvedMapModel(unsigned drawableId, RenderObjClass &object)
+{
+	if (m_layerFrame && TheGameLogic)
+		m_layerFrame->Buffers().Prewarm_Resolved_Map_Model(drawableId, object, TheGameLogic->getFrame());
 }
 
 //=============================================================================

@@ -124,7 +124,9 @@ inline void DX8PolygonRendererClass::Render(/*const Matrix3D & tm,*/int base_ver
 	DX8Wrapper::Set_Index_Buffer_Index_Offset(base_vertex_offset);
 	if (strip) {
 		SNAPSHOT_SAY(("Draw_Strip(%d,%d,%d,%d)",index_offset,index_count-2,min_vertex_index,vertex_index_range));
-		DX8Wrapper::Draw_Strip(
+		DX8Wrapper::Draw_Mesh(
+			*mmc,
+			true,
 			index_offset,
 			index_count-2,
 			min_vertex_index,
@@ -132,7 +134,9 @@ inline void DX8PolygonRendererClass::Render(/*const Matrix3D & tm,*/int base_ver
 	}
 	else {
 		SNAPSHOT_SAY(("Draw_Triangles(%d,%d,%d,%d)",index_offset,index_count-2,min_vertex_index,vertex_index_range));
-		DX8Wrapper::Draw_Triangles(
+		DX8Wrapper::Draw_Mesh(
+			*mmc,
+			false,
 			index_offset,
 			index_count/3,
 			min_vertex_index,

@@ -4361,6 +4361,8 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 			//
 			m_renderObject->Set_Transform(transform);
 			onRenderObjRecreated();
+			if (m_renderObject && W3DDisplay::m_3DScene && TheDisplay)
+				static_cast<W3DDisplay *>(TheDisplay)->prewarmResolvedMapModel(draw->getID(), *m_renderObject);
 		}
 	}
 	else

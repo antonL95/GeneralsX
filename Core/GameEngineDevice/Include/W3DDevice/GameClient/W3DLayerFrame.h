@@ -9,6 +9,7 @@
 #include <string>
 
 class W3DLayerBuffers;
+class W3DLayerMeshDraw;
 class W3DLayerTextures;
 
 struct W3DLayerPicture
@@ -33,6 +34,8 @@ public:
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Begin();
+	bool Begin_Mesh_Scene(int width, int height, unsigned frame);
+	void End_Mesh_Scene(unsigned frame);
 	void Abandon();
 	bool Frame_Open() const { return FrameOpen; }
 	std::uint64_t Frames_Opened() const { return Opened; }
@@ -44,6 +47,7 @@ public:
 private:
 	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
 	void Resize_Scene(int width, int height);
+	void Begin_Scene_Pass();
 	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
 	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
 	void Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height);
@@ -52,6 +56,7 @@ private:
 	std::unique_ptr<Render::Device> Layer;
 	std::unique_ptr<W3DLayerTextures> Mirrors;
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
+	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
 	std::unique_ptr<W3DLayerPost> Post;
 	W3DLayerPostSettings PostSettings;
 	int GlowSize = 0;
@@ -73,6 +78,7 @@ private:
 	int TargetHeight = 0;
 	bool HasRamp = false;
 	bool FrameOpen = false;
+	bool MeshSceneDrawn = false;
 	std::uint64_t Opened = 0;
 	std::uint64_t Ended = 0;
 	std::uint16_t Ramp[3 * Render::GammaRampEntries] = {};

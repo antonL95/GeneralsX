@@ -9,6 +9,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -254,6 +255,7 @@ public:
 		Capability.depthClipControl = true;
 		Capability.float32Filterable = Gpu.supports32BitFloatFiltering;
 		Capability.float32Blendable = ![Gpu supportsFamily:MTLGPUFamilyApple1];
+		Capability.shaderPipelines = true;
 		Capability.maxTextureSize = 16384;
 		Capability.maxAnisotropy = 16;
 		Capability.sampleCountMask = 0;
@@ -498,7 +500,7 @@ public:
 		if (sampler == nil)
 			return {};
 		const SamplerId id{NextId++};
-		Samplers[id.value] = sampler;
+		Samplers[id.value] = {sampler, Uses_Linear_Filter(desc)};
 		SamplerIds[key] = id;
 		return id;
 	}
@@ -521,6 +523,12 @@ public:
 
 	PipelineId Create_Pipeline(const PipelineDesc &desc, std::string *error) override
 	{
+		if (!Supports_Target_Blend(Capability, desc))
+		{
+			if (error)
+				*error = "Metal float32 render targets do not support blending";
+			return {};
+		}
 		if (desc.topology == Topology::PointList || desc.topology == Topology::TriangleFan)
 		{
 			if (error)
@@ -839,17 +847,22 @@ public:
 			[Encoder setFragmentBuffer:buffer offset:binding.offset atIndex:PixelUniformBufferIndex];
 	}
 
-	void Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
+	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
 	{
 		if (Encoder == nil)
-			return;
+			return false;
 		const std::uint32_t slots = stage == ShaderStage::Vertex ? MaxVertexTextures : MaxPixelTextures;
 		for (std::uint32_t i = 0; i < count && firstSlot + i < slots; ++i)
 		{
 			const TextureEntry *entry = Find_Texture(bindings[i].texture);
 			const auto sampler = Samplers.find(bindings[i].sampler.value);
+			if (entry && sampler != Samplers.end() && !Supports_Texture_Filter(Capability, entry->desc.format, sampler->second.linear))
+			{
+				std::fprintf(stderr, "Metal float32 texture does not support linear filtering, slot %u\n", firstSlot + i);
+				return false;
+			}
 			id<MTLTexture> texture = entry ? entry->Sampled() : nil;
-			id<MTLSamplerState> state = sampler == Samplers.end() ? nil : sampler->second;
+			id<MTLSamplerState> state = sampler == Samplers.end() ? nil : sampler->second.state;
 			if (stage == ShaderStage::Vertex)
 			{
 				[Encoder setVertexTexture:texture atIndex:firstSlot + i];
@@ -861,6 +874,7 @@ public:
 				[Encoder setFragmentSamplerState:state atIndex:firstSlot + i];
 			}
 		}
+		return true;
 	}
 
 	void Draw(const DrawArguments &arguments) override
@@ -1271,7 +1285,12 @@ private:
 	std::unordered_map<std::uint32_t, id<MTLBuffer>> Buffers;
 	std::unordered_map<std::uint32_t, bool> Transient;
 	std::unordered_map<std::uint32_t, TextureEntry> Textures;
-	std::unordered_map<std::uint32_t, id<MTLSamplerState>> Samplers;
+	struct SamplerEntry
+	{
+		id<MTLSamplerState> state;
+		bool linear;
+	};
+	std::unordered_map<std::uint32_t, SamplerEntry> Samplers;
 	std::map<SamplerKey, SamplerId> SamplerIds;
 	std::unordered_map<std::uint32_t, VertexLayoutDesc> Layouts;
 	std::unordered_map<std::uint32_t, PipelineEntry> Pipelines;
