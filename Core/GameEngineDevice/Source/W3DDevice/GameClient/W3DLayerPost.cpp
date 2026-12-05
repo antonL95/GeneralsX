@@ -346,6 +346,24 @@ bool W3DLayerPost::Draw_Pass(PassShader shader, Render::TextureId destination, i
 	return true;
 }
 
+Render::TextureId W3DLayerPost::Next_Composite(Render::TextureId current) const
+{
+	return current.value == Targets[Composite].value ? Targets[Composite1] : Targets[Composite];
+}
+
+bool W3DLayerPost::Draw_Quad_4Tap(PassShader shader, Render::TextureId destination, int width, int height,
+	Render::TextureId source, float offsetU, float offsetV, const char *label)
+{
+	const float taps[RetailShader::postQuadTaps][2] = {
+		{-1.5f * offsetU, -1.5f * offsetV},
+		{-0.5f * offsetU, -0.5f * offsetV},
+		{0.5f * offsetU, 0.5f * offsetV},
+		{1.5f * offsetU, 1.5f * offsetV}
+	};
+	const Render::TextureId sources[4] = {source, source, source, source};
+	return Draw_Pass(shader, destination, width, height, sources, 4, taps, nullptr, 0, label);
+}
+
 void W3DLayerPost::Resize(int width, int height, int glowSize)
 {
 	if (width == Width && height == Height && glowSize == GlowSize)
@@ -364,15 +382,85 @@ Render::TextureId W3DLayerPost::Apply(Render::TextureId scene, const W3DLayerPos
 	if (!scene || Width <= 0 || Height <= 0)
 		return scene;
 
-	const bool wantCopy = settings.copy || envActive;
-	Ensure_Targets(settings, wantCopy);
-
-	if (!wantCopy || !Targets[Composite] || !Build_Pipelines())
+	const bool doBloom = settings.bloom;
+	const bool doHdr = settings.hdr;
+	const bool doFxaa = settings.fxaa;
+	const bool anyEffect = doBloom || doHdr || doFxaa;
+	const bool doCopy = !anyEffect && (settings.copy || envActive);
+	if (!anyEffect && !doCopy)
 		return scene;
 
-	if (!Draw_Pass(ShaderCopy, Targets[Composite], Width, Height, &scene, 1, nullptr, nullptr, 0, "post copy"))
+	Ensure_Targets(settings, doCopy);
+	if (!Build_Pipelines())
 		return scene;
-	return Targets[Composite];
+
+	Render::TextureId current = scene;
+
+	if (doBloom && Targets[Bloom0] && Targets[Bloom1])
+	{
+		const int bloomW = Target_Width(Bloom0);
+		const int bloomH = Target_Height(Bloom0);
+		if (!Draw_Pass(ShaderBloomExtract, Targets[Bloom0], bloomW, bloomH, &current, 1, nullptr, nullptr, 0,
+				"post bloom extract"))
+			return scene;
+		if (!Draw_Quad_4Tap(ShaderBloomBlur4Tap, Targets[Bloom1], bloomW, bloomH, Targets[Bloom0],
+				1.5f / static_cast<float>(bloomW), 0.0f, "post bloom blur h"))
+			return scene;
+		if (!Draw_Quad_4Tap(ShaderBloomBlur4Tap, Targets[Bloom0], bloomW, bloomH, Targets[Bloom1],
+				0.0f, 1.5f / static_cast<float>(bloomH), "post bloom blur v"))
+			return scene;
+	}
+
+	if (doBloom || doHdr)
+	{
+		const Render::TextureId destination = Next_Composite(current);
+		if (!destination)
+			return scene;
+		if (doBloom && doHdr && Targets[Bloom0])
+		{
+			const Render::TextureId sources[2] = {current, Targets[Bloom0]};
+			if (!Draw_Pass(ShaderBloomCompositeHdr, destination, Width, Height, sources, 2, nullptr, nullptr, 0,
+					"post bloom composite hdr"))
+				return scene;
+		}
+		else if (doBloom && Targets[Bloom0])
+		{
+			const Render::TextureId sources[2] = {current, Targets[Bloom0]};
+			if (!Draw_Pass(ShaderBloomComposite, destination, Width, Height, sources, 2, nullptr, nullptr, 0,
+					"post bloom composite"))
+				return scene;
+		}
+		else
+		{
+			if (!Draw_Pass(ShaderToneMapOnly, destination, Width, Height, &current, 1, nullptr, nullptr, 0,
+					"post tone map"))
+				return scene;
+		}
+		current = destination;
+	}
+
+	if (doFxaa)
+	{
+		const Render::TextureId destination = Next_Composite(current);
+		if (!destination)
+			return scene;
+		if (!Draw_Quad_4Tap(ShaderFxaa, destination, Width, Height, current,
+				1.0f / static_cast<float>(Width), 1.0f / static_cast<float>(Height), "post fxaa"))
+			return scene;
+		current = destination;
+	}
+
+	if (doCopy)
+	{
+		const Render::TextureId destination = Next_Composite(current);
+		if (!destination)
+			return scene;
+		if (!Draw_Pass(ShaderCopy, destination, Width, Height, &current, 1, nullptr, nullptr, 0, "post copy"))
+			return scene;
+		current = destination;
+	}
+
+	return current;
 }
 
 bool W3DLayerPost::Can_Draw_Into(Render::TextureId texture, int width, int height) const

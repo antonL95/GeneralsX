@@ -76,9 +76,12 @@ private:
 	void Ensure_Targets(const W3DLayerPostSettings &settings, bool copyOnly);
 	void Release_Targets();
 	void Release_Shaders();
+	Render::TextureId Next_Composite(Render::TextureId current) const;
 	bool Draw_Pass(PassShader shader, Render::TextureId destination, int width, int height, const Render::TextureId *sources,
 		std::uint32_t sourceCount, const float (*tapOffsets)[2], const float (*pixelConstants)[4], std::uint32_t pixelConstantCount,
 		const char *label);
+	bool Draw_Quad_4Tap(PassShader shader, Render::TextureId destination, int width, int height, Render::TextureId source,
+		float offsetU, float offsetV, const char *label);
 	std::uint64_t Target_Bytes(Target target) const;
 	int Target_Width(Target target) const;
 	int Target_Height(Target target) const;
