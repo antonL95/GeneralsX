@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -308,6 +310,53 @@ bool DeviceCheck::missingInputDraw()
 {
 	const char *vertexSource = "#version 450\nlayout(location = 0) in vec4 position;\nlayout(location = 1) in vec4 color;\n"
 		"layout(location = 0) out vec4 shade;\nvoid main() { shade = color; gl_Position = position; }\n";
+	Render::VertexLayoutDesc layout;
+	layout.attributes[0] = {0, 0, 0, Render::AttributeFormat::Float4};
+	layout.attributeCount = 1;
+	layout.streams[0].stride = 16;
+	layout.streamCount = 1;
+	const std::uint8_t expected[4] = {0, 0, 0, 255};
+	return inputDraw("missing-input-draw", vertexSource, layout, {}, 0, expected);
+}
+
+bool DeviceCheck::integerInputDraws()
+{
+	struct Case
+	{
+		const char *label;
+		Render::AttributeFormat format;
+		std::uint8_t bytes[8];
+		const char *shade;
+		std::uint8_t expected[4];
+	};
+	const Case cases[] = {
+		{"ubyte4-input-draw", Render::AttributeFormat::UByte4, {10, 20, 200, 255}, "value / 255.0", {10, 20, 200, 255}},
+		{"color-bgra8-input-draw", Render::AttributeFormat::ColorBGRA8, {10, 20, 200, 128}, "value", {200, 20, 10, 128}},
+		{"short2-input-draw", Render::AttributeFormat::Short2, {0x2c, 0x01, 0x9c, 0xff}, "vec4((value.xy + 400.0) / 1000.0, 0.0, 1.0)",
+			{178, 77, 0, 255}},
+		{"short4-input-draw", Render::AttributeFormat::Short4, {0x2c, 0x01, 0x9c, 0xff, 0x00, 0x00, 0xe8, 0x03},
+			"(value + 400.0) / 1400.0", {128, 55, 73, 255}},
+	};
+	bool passed = true;
+	for (const auto &test : cases)
+	{
+		const std::string vertexSource = std::string("#version 450\nlayout(location = 0) in vec4 position;\n"
+			"layout(location = 1) in vec4 value;\nlayout(location = 0) out vec4 shade;\n"
+			"void main() { shade = ") + test.shade + "; gl_Position = position; }\n";
+		Render::VertexLayoutDesc layout;
+		layout.attributes[0] = {0, 0, 0, Render::AttributeFormat::Float4};
+		layout.attributes[1] = {1, 0, 16, test.format};
+		layout.attributeCount = 2;
+		layout.streams[0].stride = 24;
+		layout.streamCount = 1;
+		passed &= inputDraw(test.label, vertexSource.c_str(), layout, test.bytes, sizeof(test.bytes), test.expected);
+	}
+	return passed;
+}
+
+bool DeviceCheck::inputDraw(const std::string &label, const char *vertexSource, const Render::VertexLayoutDesc &layout,
+	const std::uint8_t *attribute, std::uint32_t attributeBytes, const std::uint8_t expected[4])
+{
 	const char *pixelSource = "#version 450\nlayout(location = 0) in vec4 shade;\nlayout(location = 0) out vec4 target;\n"
 		"void main() { target = shade; }\n";
 	std::string error;
@@ -315,7 +364,7 @@ bool DeviceCheck::missingInputDraw()
 	const auto pixelSpirv = vertexSpirv ? RetailShader::spirvFromGlsl(pixelSource, true, error) : std::nullopt;
 	if (!pixelSpirv)
 	{
-		fail("missing-input-draw", "glsl", error);
+		fail(label, "glsl", error);
 		return false;
 	}
 	Render::ShaderDesc vertexDesc;
@@ -330,14 +379,9 @@ bool DeviceCheck::missingInputDraw()
 	const Render::ShaderId pixel = vertex ? m_device->Create_Shader(pixelDesc, &error) : Render::ShaderId{};
 	if (!pixel)
 	{
-		fail("missing-input-draw", "shader", error);
+		fail(label, "shader", error);
 		return false;
 	}
-	Render::VertexLayoutDesc layout;
-	layout.attributes[0] = {0, 0, 0, Render::AttributeFormat::Float4};
-	layout.attributeCount = 1;
-	layout.streams[0].stride = 16;
-	layout.streamCount = 1;
 	Render::PipelineDesc desc;
 	desc.vertexShader = vertex;
 	desc.pixelShader = pixel;
@@ -348,13 +392,21 @@ bool DeviceCheck::missingInputDraw()
 	const Render::PipelineId pipeline = m_device->Create_Pipeline(desc, &error);
 	if (!pipeline)
 	{
-		fail("missing-input-draw", "pipeline", error);
+		fail(label, "pipeline", error);
 		return false;
 	}
-	const float corners[] = {-1.0f, -1.0f, 0.5f, 1.0f, 3.0f, -1.0f, 0.5f, 1.0f, -1.0f, 3.0f, 0.5f, 1.0f};
+	const float corners[3][4] = {{-1.0f, -1.0f, 0.5f, 1.0f}, {3.0f, -1.0f, 0.5f, 1.0f}, {-1.0f, 3.0f, 0.5f, 1.0f}};
+	const std::uint32_t stride = layout.streams[0].stride;
+	std::vector<std::uint8_t> vertices(stride * 3, 0);
+	for (std::size_t i = 0; i < 3; ++i)
+	{
+		std::memcpy(vertices.data() + i * stride, corners[i], sizeof(corners[i]));
+		if (attributeBytes)
+			std::memcpy(vertices.data() + i * stride + 16, attribute, attributeBytes);
+	}
 	Render::BufferDesc bufferDesc;
-	bufferDesc.bytes = sizeof(corners);
-	bufferDesc.initialData = corners;
+	bufferDesc.bytes = static_cast<std::uint32_t>(vertices.size());
+	bufferDesc.initialData = vertices.data();
 	const Render::BufferId buffer = m_device->Create_Buffer(bufferDesc);
 	Render::TextureDesc targetDesc;
 	targetDesc.format = Render::PixelFormat::BGRA8;
@@ -381,18 +433,24 @@ bool DeviceCheck::missingInputDraw()
 	std::vector<std::uint8_t> pixels;
 	if (!readPixels(target, 4, 4, pixels))
 	{
-		fail("missing-input-draw", "readback", "no readback");
+		fail(label, "readback", "no readback");
 		return false;
 	}
 	for (std::size_t i = 0; i < 16; ++i)
-		if (pixels[i * 4] != 0 || pixels[i * 4 + 1] != 0 || pixels[i * 4 + 2] != 0 || pixels[i * 4 + 3] != 255)
-		{
-			fail("missing-input-draw", "pixel", "pixel " + std::to_string(i) + " is " + std::to_string(pixels[i * 4 + 2]) + " " + std::to_string(pixels[i * 4 + 1]) + " " + std::to_string(pixels[i * 4]) + " " + std::to_string(pixels[i * 4 + 3]) + ", not the (0, 0, 0, 1) missing input colour");
-			return false;
-		}
+	{
+		const std::uint8_t rgba[4] = {pixels[i * 4 + 2], pixels[i * 4 + 1], pixels[i * 4], pixels[i * 4 + 3]};
+		for (std::size_t channel = 0; channel < 4; ++channel)
+			if (std::abs(int(rgba[channel]) - int(expected[channel])) > 1)
+			{
+				fail(label, "pixel", "pixel " + std::to_string(i) + " is " + std::to_string(rgba[0]) + " " +
+					std::to_string(rgba[1]) + " " + std::to_string(rgba[2]) + " " + std::to_string(rgba[3]) + ", expected " +
+					std::to_string(expected[0]) + " " + std::to_string(expected[1]) + " " + std::to_string(expected[2]) + " " +
+					std::to_string(expected[3]));
+				return false;
+			}
+	}
 	return true;
 }
-
 
 bool DeviceCheck::readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels)
 {

@@ -34,11 +34,14 @@ public:
 	void effect(const std::filesystem::path &file);
 	void fixedCaptures(const std::filesystem::path &folder);
 	bool missingInputDraw();
+	bool integerInputDraws();
 	bool postPasses();
 	const DeviceCounts &counts() const { return m_counts; }
 
 private:
 	void fixedDraw(const RetailShader::FixedDrawState &state, const std::vector<uint32_t> &ps, const std::string &label);
+	bool inputDraw(const std::string &label, const char *vertexSource, const Render::VertexLayoutDesc &layout,
+		const std::uint8_t *attribute, std::uint32_t attributeBytes, const std::uint8_t expected[4]);
 	bool postCopyDraw(Render::PipelineId copy);
 	bool readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels);
 	void fail(const std::string &label, const std::string &stage, const std::string &message);
