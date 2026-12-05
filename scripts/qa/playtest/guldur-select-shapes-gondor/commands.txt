@@ -1,0 +1,3 @@
+20 create Player_1 GondorBarracks 0 3150,850,0
+21 reveal Player_1 GondorBarracks 0
+40 select Player_1 GondorBarracks 0
