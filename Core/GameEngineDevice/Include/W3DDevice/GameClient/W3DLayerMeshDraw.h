@@ -24,6 +24,7 @@ public:
 	void Begin(const Render::TargetFormats &formats, unsigned frame);
 	void End(unsigned frame);
 	void Check_Readbacks();
+	bool Wants_Picture() const { return Audit && Frame == AuditFrame; }
 	void Mesh_Draw(const DX8MeshDraw &draw) override;
 
 private:

@@ -264,7 +264,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		picture = Read_Shown(shown, shownWidth, shownHeight);
 		if (fromOldScene)
 			postPicture = Read_Shown(postOutput, postWidth, postHeight);
-		if (MeshSceneDrawn)
+		if (MeshSceneDrawn && MeshDraw->Wants_Picture())
 			meshPicture = Read_Shown(SceneResolved ? SceneResolved : SceneColor, gameWidth, gameHeight);
 	}
 
