@@ -1,0 +1,10 @@
+250 create Player_1 GondorFarm 0 2020,2897,0
+251 snapshot-partition-cells Player_1 GondorFarm 0
+252 objupgrade Player_1 GondorFarm 0 Upgrade_StructureLevel1
+254 snapshot-partition-cells Player_1 GondorFarm 0
+260 hordespawn Player_1 RivendellDunedainOutriderHorde 0 - 1750 2890 0
+261 track Player_1 RivendellDunedainOutriderHorde 0
+299 hordelog Player_1 RivendellDunedainOutriderHorde 0
+300 move Player_1 RivendellDunedainOutriderHorde 0 - 2300 2890
+650 destroy Player_1 RivendellDunedainOutriderHorde 0
+650 destroy Player_1 GondorFarm 0
