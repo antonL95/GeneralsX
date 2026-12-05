@@ -19,7 +19,7 @@ public:
 	~GpuParticlePass();
 
 	bool draw(void *device, void *atlas, std::span<const GpuParticleVertex> vertices,
-		std::span<const uint16_t> indices, const SetBinding &setBinding);
+		std::span<const uint16_t> indices, const SetBinding &setBinding, void *layerAtlas = nullptr);
 
 private:
 	struct Data;

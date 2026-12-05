@@ -193,7 +193,7 @@ std::unique_ptr<GpuParticlePass> GpuParticlePass::make(void *handle, const Effec
 }
 
 bool GpuParticlePass::draw(void *handle, void *atlas, std::span<const GpuParticleVertex> vertices,
-	std::span<const uint16_t> indices, const SetBinding &setBinding)
+	std::span<const uint16_t> indices, const SetBinding &setBinding, void *layerAtlas)
 {
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
 	auto *texture = static_cast<IDirect3DBaseTexture9 *>(atlas);
@@ -250,7 +250,7 @@ bool GpuParticlePass::draw(void *handle, void *atlas, std::span<const GpuParticl
 				samplerStates[i].reserve(m_data->samplers[i].size());
 				for (const auto &[state, value] : m_data->samplers[i])
 					samplerStates[i].emplace_back(static_cast<std::uint32_t>(state), static_cast<std::uint32_t>(value));
-				layerSamplers[i] = {static_cast<std::uint32_t>(i), texture, samplerStates[i], false};
+				layerSamplers[i] = {static_cast<std::uint32_t>(i), layerAtlas ? layerAtlas : texture, samplerStates[i], false};
 			}
 			observer->Effect_Gpu_Particle_Draw({std::as_bytes(vertices), indices, m_data->vertexProgram,
 				m_data->pixelPrograms[*pixel], vertexValues, pixelValues, layerStates, layerSamplers, "gpu particles"});
@@ -265,7 +265,7 @@ struct GpuParticlePass::Data {};
 
 std::unique_ptr<GpuParticlePass> GpuParticlePass::make(void *, const Effect &, NativePass::CreateShader) { return {}; }
 bool GpuParticlePass::draw(void *, void *, std::span<const GpuParticleVertex>,
-	std::span<const uint16_t>, const SetBinding &) { return false; }
+	std::span<const uint16_t>, const SetBinding &, void *) { return false; }
 
 #endif
 

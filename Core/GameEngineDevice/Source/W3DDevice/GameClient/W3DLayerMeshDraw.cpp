@@ -789,6 +789,7 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		Render::SamplerDesc defaults;
 		defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
 		defaults.mipFilter = Render::MipFilter::None;
+		defaults.maxAnisotropy = std::max(1u, draw.states.Value(Render::Stage_State_Slot(slot, D3DTSS_MAXANISOTROPY)).value_or(1));
 		textures[slot] = {id, Device.Create_Sampler(RetailPass::samplerFor(*sampler, defaults, &issues))};
 		if (!textures[slot].sampler || !issues.empty())
 			return Refuse("sorted-effect-sampler", name);
@@ -829,9 +830,10 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	base.targets = Targets;
 	base.label = "sorted effect";
 	std::vector<RetailPass::Issue> issues;
-	const auto desc = RetailPass::pipelineFor(state, base, &issues);
+	auto desc = RetailPass::pipelineFor(state, base, &issues);
 	if (!issues.empty())
 		return Refuse("sorted-effect-pipeline-state", issues.front().reason);
+	desc.blend[0].writeMask &= Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("sorted-effect-pipeline", error);
@@ -1012,6 +1014,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		Render::SamplerDesc defaults;
 		defaults.minFilter = defaults.magFilter = Render::Filter::Nearest;
 		defaults.mipFilter = Render::MipFilter::None;
+		defaults.maxAnisotropy = std::max(1u, inherited.Value(Render::Stage_State_Slot(sampler.slot, D3DTSS_MAXANISOTROPY)).value_or(1));
 		std::vector<RetailPass::Issue> issues;
 		const auto samplerDesc = recipe.samplers.empty() ? defaults : RetailPass::samplerFor(
 			recipe.samplers.front().second, defaults, &issues);
@@ -1059,9 +1062,10 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	base.targets = Targets;
 	base.label = draw.defaultMesh ? "default mesh effect" : "normalmapped effect";
 	std::vector<RetailPass::Issue> issues;
-	const auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
+	auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
 	if (!issues.empty())
 		return Refuse("normalmapped-pipeline-state", issues.front().reason);
+	desc.blend[0].writeMask &= Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("normalmapped-pipeline", error);
@@ -1286,9 +1290,10 @@ bool W3DLayerMeshDraw::Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticle
 	base.targets = Targets;
 	base.label = draw.label ? draw.label : "gpu particles";
 	std::vector<RetailPass::Issue> issues;
-	const auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
+	auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
 	if (!issues.empty())
 		return Refuse("gpu-particle-pipeline-state", issues.front().reason);
+	desc.blend[0].writeMask &= Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("gpu-particle-pipeline", error);
@@ -1422,9 +1427,10 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	base.topology = strip ? Render::Topology::TriangleStrip : Render::Topology::TriangleList;
 	base.label = draw.pointParticles ? "point particles" : "mesh fixed";
 	std::vector<RetailPass::Issue> issues;
-	const auto desc = RetailPass::pipelineFor(*state, base, &issues);
+	auto desc = RetailPass::pipelineFor(*state, base, &issues);
 	if (!issues.empty())
 		return Refuse("pipeline-state", issues.front().reason);
+	desc.blend[0].writeMask &= Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("pipeline", error);

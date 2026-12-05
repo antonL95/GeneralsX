@@ -340,7 +340,8 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 	indices.reserve(capacity * 6);
 	UnsignedInt drawn = 0;
 	const auto draw = [&] {
-		if (!indices.empty() && m_gpuParticlePass->draw(device, atlas, vertices, indices, setBinding))
+		if (!indices.empty() && m_gpuParticlePass->draw(device, atlas, vertices, indices, setBinding,
+				texture ? texture->Peek_D3D_Base_Texture() : nullptr))
 			drawn += static_cast<UnsignedInt>(vertices.size() / 4);
 		vertices.clear();
 		indices.clear();
