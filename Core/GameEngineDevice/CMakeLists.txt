@@ -60,6 +60,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DParticleSys.h
     Include/W3DDevice/GameClient/W3DPostProcess.h
     Include/W3DDevice/GameClient/W3DPostProcessShaders.h
+    Include/W3DDevice/GameClient/RetailShadowLayerSpec.h
     Include/W3DDevice/GameClient/RetailTerrainShadow.h
     Include/W3DDevice/GameClient/RetailEffectCapture.h
     Include/W3DDevice/GameClient/RetailShaderDump.h
@@ -182,6 +183,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/RetailEffectDraw.cpp
     Source/W3DDevice/GameClient/W3DRetailTerrain.cpp
     Source/W3DDevice/GameClient/W3DRetailNormalMapped.cpp
+    Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
     Source/W3DDevice/GameClient/RetailTerrainShadow.cpp
 #    Source/W3DDevice/GameClient/W3DPoly.cpp
     Source/W3DDevice/GameClient/W3DProfilerFrameCapture.cpp
