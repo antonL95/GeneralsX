@@ -2163,19 +2163,8 @@ void W3DDisplay::calculateTerrainLOD()
 			updateViews();
 			if (WW3D::Begin_Render( true, true, Vector3( 0.0f, 0.0f, 0.0f ) ) == WW3D_ERROR_OK)
 			{
-#ifdef SAGE_USE_SDL3
-				bool layerMeshScene = false;
-				if (m_layerFrame)
-				{
-					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
-					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame());
-				}
-#endif
+				// draw all views of the world
 				drawViews();
-#ifdef SAGE_USE_SDL3
-				if (layerMeshScene)
-					m_layerFrame->End_Mesh_Scene(TheGameLogic->getFrame());
-#endif
 				// render is all done!
 				WW3D::End_Render();
 			}
@@ -3089,8 +3078,19 @@ AGAIN:
 					TheW3DPostProcess->beginScene();
 				}
 
-				// draw all views of the world
+#ifdef SAGE_USE_SDL3
+				bool layerMeshScene = false;
+				if (m_layerFrame)
+				{
+					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
+					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame());
+				}
+#endif
 				drawViews();
+#ifdef SAGE_USE_SDL3
+				if (layerMeshScene)
+					m_layerFrame->End_Mesh_Scene(TheGameLogic->getFrame());
+#endif
 
 				// GeneralsX @feature fbraz3 08/10/2026 Apply bloom, HDR tone curve, and FXAA before UI drawing
 				DX8Wrapper::Draw_List_Label("post");
