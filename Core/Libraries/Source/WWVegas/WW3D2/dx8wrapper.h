@@ -377,6 +377,7 @@ class DX8Wrapper
 		unsigned short polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
+		bool meshDraw,
 		const DX8SortSnapshot *insertSnapshot);
 	static bool Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex);
 

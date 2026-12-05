@@ -2869,6 +2869,7 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
+	bool meshDraw,
 	const DX8SortSnapshot *insertSnapshot)
 {
 	WWASSERT(render_state.vertex_buffer_types[0]==BUFFER_TYPE_SORTING || render_state.vertex_buffer_types[0]==BUFFER_TYPE_DYNAMIC_SORTING);
@@ -2933,7 +2934,9 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 
 	DX8_RECORD_DRAW_CALLS();
 	bool replaced = false;
-	if (insertSnapshot && MeshDrawObserver)
+	const bool programmableVertex = fvf == 0 && (Vertex_Shader & D3DFVF_RESERVED0) != 0;
+	if (MeshDrawObserver && (insertSnapshot || (meshDraw && !programmableVertex && Pixel_Shader == 0 &&
+		Live_Fixed_Enabled() && Native_World_Active())))
 	{
 		RenderStateStruct bindings;
 		REF_PTR_SET(bindings.vertex_buffers[0], dyn_vb_access.VertexBuffer);
@@ -2945,7 +2948,7 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 		bindings.index_base_offset = 0;
 		replaced = Observe_Fixed_Mesh({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
 			D3DPT_TRIANGLELIST, bindings.iba_offset, polygon_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot},
-			fvf == 0 && (Vertex_Shader & D3DFVF_RESERVED0) != 0);
+			programmableVertex);
 	}
 	if (!replaced)
 	{
@@ -3110,7 +3113,8 @@ void DX8Wrapper::Draw(
 			break;
 		case BUFFER_TYPE_SORTING:
 		case BUFFER_TYPE_DYNAMIC_SORTING:
-			Draw_Sorting_IB_VB(primitive_type,start_index,polygon_count,min_vertex_index,vertex_count,insertSnapshot);
+			Draw_Sorting_IB_VB(primitive_type, start_index, polygon_count, min_vertex_index, vertex_count,
+				mesh != nullptr, insertSnapshot);
 			break;
 		case BUFFER_TYPE_INVALID:
 			WWASSERT(0);
