@@ -5,6 +5,7 @@
 #include <cstdio>
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
+#include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
@@ -126,6 +127,57 @@ void sampleProductionAnchor(const RetailTestCommands::Context& ctx)
 {
 	std::fprintf(stderr, "TEST production-exit-anchor %u exists=%d\n", ctx.frame, ctx.findObject(true) != nullptr);
 }
+
+void sampleFactoryExitStatus(const RetailTestCommands::Context& ctx)
+{
+	const Object* producer = ctx.requireObject();
+	if (!producer)
+		return;
+	for (const Object* product = TheGameLogic->getFirstObject(); product; product = product->getNextObject())
+	{
+		if (product->getProducerID() != producer->getID() || product->isEffectivelyDead())
+			continue;
+		const Object* container = product->getContainedBy();
+		const Char* role = product->isKindOf(KINDOF_HORDE) ? "anchor" :
+			(container && container->isKindOf(KINDOF_HORDE) ? "member" : "unit");
+		const auto* ai = product->getAI();
+		std::fprintf(stderr, "TEST factory-exit-status %u %s %u %s %d %d\n", ctx.frame,
+			producer->getTemplate()->getName().str(), static_cast<unsigned>(product->getID()), role,
+			product->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY),
+			ai && ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH);
+	}
+}
+
+void checkFactoryExitRecruitment(const RetailTestCommands::Context& ctx)
+{
+	Object* unit = ctx.requireObject(true);
+	if (!unit)
+		return;
+	Player* owner = unit->getControllingPlayer();
+	const TeamPrototype* defaultPrototype = owner->getDefaultTeam()->getPrototype();
+	for (TeamPrototype* prototype : *owner->getPlayerTeams())
+	{
+		if (prototype == defaultPrototype)
+			continue;
+		const TeamTemplateInfo* info = prototype->getTemplateInfo();
+		const Int priority = info->m_productionPriority;
+		info->m_productionPriority = defaultPrototype->getTemplateInfo()->m_productionPriority + 1;
+		Team* team = TheTeamFactory->createTemporaryTeam(prototype);
+		const Object* recruit = team->tryToRecruit(unit->getTemplate(), unit->getPosition(), 100.0f, FALSE);
+		deleteInstance(team);
+		info->m_productionPriority = priority;
+		std::fprintf(stderr, "TEST factory-exit-recruit %u leaving=%d recruitable=%d\n", ctx.frame,
+			unit->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY), recruit == unit);
+		return;
+	}
+}
+
+void interruptFactoryExit(const RetailTestCommands::Context& ctx)
+{
+	Object* unit = ctx.requireObject(true);
+	if (auto* ai = unit ? unit->getAI() : nullptr)
+		ai->aiIdle(CMD_FROM_AI);
+}
 }
 #endif
 
@@ -141,6 +193,9 @@ void registerRetailProductionExitTestCommands()
 	registerAction("production-exit-kill-member", killProductionMember);
 	registerAction("production-exit-queue-state", sampleProductionQueue);
 	registerAction("production-exit-anchor", sampleProductionAnchor);
+	registerAction("factory-exit-status", sampleFactoryExitStatus);
+	registerAction("factory-exit-recruit", checkFactoryExitRecruitment);
+	registerAction("factory-exit-interrupt", interruptFactoryExit);
 #endif
 }
 }

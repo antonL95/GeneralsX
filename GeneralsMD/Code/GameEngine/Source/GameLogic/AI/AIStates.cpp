@@ -3871,8 +3871,11 @@ void AIFollowPathState::onExit( StateExitType status )
 	AIInternalMoveToState::onExit( status );
 
 	// turn off precision-z-pos when we exit, just in case.
-	AIUpdateInterface *ai = getMachineOwner()->getAI();
+	Object* object = getMachineOwner();
+	AIUpdateInterface *ai = object->getAI();
 	if (!ai) return;
+	if (!object->isKindOf(KINDOF_HORDE) && object->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY))
+		object->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY));
 	if (getID() == AI_FOLLOW_FORMATION_PATH)
 		ai->setWaitingForFormationWaypoint(FALSE);
 	ai->endRetailGroupRoute(status == EXIT_NORMAL && ai->friend_getGoalPathPosition(m_index) == nullptr);

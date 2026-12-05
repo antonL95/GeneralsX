@@ -85,6 +85,7 @@ public:
 		this will throw an exception on failure; it will never return null.
 	*/
 	Object *newObject( const ThingTemplate *tmplate, Team *team, ObjectStatusMaskType statusMask = OBJECT_STATUS_MASK_NONE );
+	Object* newProducedObject(const ThingTemplate* tmplate, Team* team);
 	Object *newObjectFromExactTemplate( const ThingTemplate *tmplate, Team *team, ObjectStatusMaskType statusMask, ObjectID id = INVALID_ID,
 		std::vector<AsciiString> executedCommands = {} );
 
@@ -97,6 +98,7 @@ public:
 
 private:
 
+	const ThingTemplate* selectBuildVariation(const ThingTemplate* tmplate);
 	/// free all template database data
 	void freeDatabase();
 

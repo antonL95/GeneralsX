@@ -968,7 +968,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 					//
 					if( d->m_numDoorAnimations == 0 || door == nullptr || door->m_doorWaitOpenFrame != 0 )
 					{
-						Object *newObj = TheThingFactory->newObject( production->m_objectToProduce,
+						Object *newObj = TheThingFactory->newProducedObject( production->m_objectToProduce,
 																creationBuilding->getControllingPlayer()->getDefaultTeam() );
 
 						newObj->setProducer(creationBuilding);
