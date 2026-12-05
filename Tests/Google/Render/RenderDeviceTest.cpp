@@ -1,13 +1,16 @@
 #include "RenderDevice.h"
+#include "RetailShader/Spirv.h"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -90,6 +93,67 @@ void Expect_Pixel(const std::vector<std::uint8_t> &pixels, std::size_t index, in
 	EXPECT_NEAR(pixels[index * 4 + 3], a, 1) << "pixel " << index;
 }
 
+struct TestVertex
+{
+	float x, y, z;
+	float r, g, b, a;
+};
+
+ShaderId Test_Shader(Device &device, const char *glsl, ShaderStage stage, std::string &error)
+{
+	const auto words = RetailShader::spirvFromGlsl(glsl, stage == ShaderStage::Pixel, error);
+	if (!words)
+		return {};
+	ShaderDesc shader;
+	shader.stage = stage;
+	shader.spirv = words->data();
+	shader.spirvWords = words->size();
+	return device.Create_Shader(shader, &error);
+}
+
+PipelineDesc Test_Draw_Desc(Device &device, PixelFormat format, const char *fragment, std::string &error)
+{
+	constexpr const char *vertex = R"(#version 450
+layout(location=0) in vec3 position;
+layout(location=1) in vec4 color;
+layout(location=0) out vec4 payload;
+void main() { gl_Position = vec4(position, 1.0); payload = color; }
+)";
+	PipelineDesc desc;
+	desc.vertexShader = Test_Shader(device, vertex, ShaderStage::Vertex, error);
+	if (!desc.vertexShader)
+		return desc;
+	desc.pixelShader = Test_Shader(device, fragment, ShaderStage::Pixel, error);
+	if (!desc.pixelShader)
+		return desc;
+	VertexLayoutDesc layout;
+	layout.attributes[0] = {0, 0, 0, AttributeFormat::Float3};
+	layout.attributes[1] = {1, 0, 12, AttributeFormat::Float4};
+	layout.attributeCount = 2;
+	layout.streams[0].stride = sizeof(TestVertex);
+	layout.streamCount = 1;
+	desc.vertexLayout = device.Create_Vertex_Layout(layout);
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = format;
+	desc.raster.cull = CullMode::None;
+	desc.depthStencil.depthTest = false;
+	desc.depthStencil.depthWrite = false;
+	return desc;
+}
+
+void Draw_Test_Vertices(Device &device, PipelineId pipeline, std::span<const TestVertex> vertices)
+{
+	const auto allocation = device.Allocate_Transient(BufferUsage::Vertex, static_cast<std::uint32_t>(vertices.size_bytes()));
+	ASSERT_TRUE(allocation);
+	std::memcpy(allocation.cpu, vertices.data(), vertices.size_bytes());
+	const VertexBufferBinding binding{allocation.buffer, allocation.offset};
+	device.Set_Pipeline(pipeline);
+	device.Set_Viewport({0, 0, 8, 8});
+	device.Set_Scissor({0, 0, 8, 8});
+	device.Set_Vertex_Buffers(0, &binding, 1);
+	device.Draw({static_cast<std::uint32_t>(vertices.size())});
+}
+
 TEST(RenderDevice, MetalIsAvailable)
 {
 	EXPECT_TRUE(Backend_Available(TestedBackend));
@@ -126,6 +190,144 @@ TEST(RenderDevice, ClearsAndReadsBack)
 	EXPECT_FALSE(device->Take_Readback(readback, pixels.data(), 8 * 4));
 	EXPECT_EQ(device->Last_Frame_Stats().passes, 1u);
 	EXPECT_EQ(device->Frame_Index(), 1u);
+}
+
+TEST(RenderDevice, ClearsAndDrawsTheR32FloatShadowTarget)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+	const auto target = Color_Target(*device, PixelFormat::R32Float, 8, 8);
+	ASSERT_TRUE(target);
+	std::string error;
+	const auto desc = Test_Draw_Desc(*device, PixelFormat::R32Float, R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out float depthValue;
+void main() { depthValue = payload.r; }
+)", error);
+	ASSERT_TRUE(desc.vertexLayout) << error;
+	const auto pipeline = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(pipeline) << error;
+	const std::array<TestVertex, 3> triangle{{
+		{-1, -1, 0.5f, 0.25f, 0, 0, 1},
+		{0, -1, 0.5f, 0.25f, 0, 0, 1},
+		{-1, 1, 0.5f, 0.25f, 0, 0, 1}
+	}};
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = 1.0f;
+	pass.color[0].clearColor[3] = 1.0f;
+	device->Begin_Pass(pass);
+	Draw_Test_Vertices(*device, pipeline, triangle);
+	device->End_Pass();
+	device->End_Frame();
+
+	TextureRegion region;
+	region.width = region.height = 8;
+	const auto bytes = Read(*device, target, region, 8 * sizeof(float), 8);
+	ASSERT_EQ(bytes.size(), 64 * sizeof(float));
+	const auto value = [&](unsigned x, unsigned y) {
+		float result;
+		std::memcpy(&result, bytes.data() + (y * 8 + x) * sizeof(float), sizeof(result));
+		return result;
+	};
+	EXPECT_FLOAT_EQ(value(0, 4), 0.25f);
+	EXPECT_FLOAT_EQ(value(7, 4), 1.0f);
+}
+
+TEST(RenderDevice, StencilVolumeWrapAndClampSurviveTheFillPass)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+	const auto color = Color_Target(*device, PixelFormat::BGRA8, 8, 8);
+	ASSERT_TRUE(color);
+	TextureDesc depth;
+	depth.width = depth.height = 8;
+	depth.format = device->Caps().depth24Stencil8 ? PixelFormat::Depth24Stencil8 : PixelFormat::Depth32FloatStencil8;
+	depth.usage = TextureUsage::DepthTarget;
+	const auto stencil = device->Create_Texture(depth);
+	ASSERT_TRUE(stencil);
+
+	std::string error;
+	auto desc = Test_Draw_Desc(*device, PixelFormat::BGRA8, R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = payload; }
+)", error);
+	ASSERT_TRUE(desc.vertexLayout) << error;
+	desc.targets.depth = depth.format;
+	desc.topology = Topology::TriangleStrip;
+	desc.depthStencil.depthTest = true;
+	desc.depthStencil.stencilTest = true;
+	desc.blend[0].writeMask = 0;
+	desc.depthStencil.front.pass = desc.depthStencil.back.pass = StencilOperation::IncrementWrap;
+	const auto increment = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(increment) << error;
+	desc.depthStencil.front.pass = desc.depthStencil.back.pass = StencilOperation::DecrementClamp;
+	const auto decrement = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(decrement) << error;
+	desc.depthStencil.depthCompare = CompareFunction::Always;
+	desc.depthStencil.stencilReadMask = 0x7f;
+	desc.depthStencil.front.compare = desc.depthStencil.back.compare = CompareFunction::LessEqual;
+	desc.depthStencil.front.pass = desc.depthStencil.back.pass = StencilOperation::Keep;
+	desc.blend[0].enabled = true;
+	desc.blend[0].writeMask = ColorWriteRed | ColorWriteGreen | ColorWriteBlue;
+	desc.blend[0].sourceColor = BlendFactor::DestinationColor;
+	desc.blend[0].destinationColor = BlendFactor::Zero;
+	const auto fill = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(fill) << error;
+
+	const auto strip = [](float left, float bottom, float right, float top) {
+		return std::array<TestVertex, 4>{{
+			{left, bottom, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f},
+			{right, bottom, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f},
+			{left, top, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f},
+			{right, top, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f}
+		}};
+	};
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = color;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = 0.8f;
+	pass.color[0].clearColor[1] = 0.6f;
+	pass.color[0].clearColor[2] = 0.4f;
+	pass.color[0].clearColor[3] = 1.0f;
+	pass.depth.texture = stencil;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.stencilLoad = LoadAction::Clear;
+	pass.depth.clearStencil = 0xff;
+	device->Begin_Pass(pass);
+	Draw_Test_Vertices(*device, increment, strip(-1, -1, 0, 1));
+	Draw_Test_Vertices(*device, decrement, strip(-1, -1, 1, 0));
+	device->End_Pass();
+
+	pass.color[0].load = LoadAction::Load;
+	pass.depth.depthLoad = LoadAction::Load;
+	pass.depth.stencilLoad = LoadAction::Load;
+	device->Begin_Pass(pass);
+	device->Set_Stencil_Reference(1);
+	Draw_Test_Vertices(*device, fill, strip(-1, -1, 1, 1));
+	device->End_Pass();
+	device->End_Frame();
+
+	TextureRegion region;
+	region.width = region.height = 8;
+	const auto pixels = Read(*device, color, region, 32, 8);
+	ASSERT_EQ(pixels.size(), 64 * 4);
+	for (unsigned y = 0; y < 8; ++y)
+		for (unsigned x = 0; x < 8; ++x)
+			if (x < 4)
+				Expect_Pixel(pixels, y * 8 + x, 102, 153, 204, 255);
+			else
+				Expect_Pixel(pixels, y * 8 + x, 51, 77, 102, 255);
 }
 
 TEST(RenderDevice, LeavesUnclearedPixelsWhenLoading)
