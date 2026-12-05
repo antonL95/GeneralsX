@@ -478,6 +478,7 @@ public:
 				return false;
 			}
 		}
+		Capability.shaderPipelines = true;
 		return true;
 	}
 
