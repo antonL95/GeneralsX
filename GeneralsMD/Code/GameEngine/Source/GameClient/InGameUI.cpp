@@ -1715,9 +1715,14 @@ void tracePlacement(const Drawable* ghost, const ICoord2D& screen, const Coord3D
 	const Coord3D* drawn = ghost->getPosition();
 	ICoord2D back = { 0, 0 };
 	TheTacticalView->worldToScreen(&world, &back);
-	std::fprintf(stderr, "TEST placement frame=%u client=%u screen=%d,%d world=%.1f,%.1f,%.1f ghost=%.1f,%.1f back=%d,%d checked=%d lbc=%d\n",
-		TheGameLogic->getFrame(), TheGameClient->getFrame(), screen.x, screen.y, world.x, world.y, world.z,
-		drawn->x, drawn->y, back.x, back.y, checked ? 1 : 0, static_cast<int>(lbc));
+	char legality[16] = "-";
+	if (checked)
+		std::snprintf(legality, sizeof(legality), "%d", static_cast<int>(lbc));
+	std::fprintf(stderr, "TEST placement frame=%u client=%u template=%s id=%u screen=%d,%d world=%.1f,%.1f,%.1f ghost=%.1f,%.1f back=%d,%d hidden=%d opacity=%.2f lbc=%s\n",
+		TheGameLogic->getFrame(), TheGameClient->getFrame(), ghost->getTemplate()->getName().str(),
+		static_cast<unsigned>(ghost->getID()), screen.x, screen.y, world.x, world.y, world.z,
+		drawn->x, drawn->y, back.x, back.y, ghost->isDrawableEffectivelyHidden() ? 1 : 0,
+		ghost->getEffectiveOpacity(), legality);
 }
 }
 

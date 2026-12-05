@@ -1,5 +1,5 @@
 12 create Player_1 MenPorter 0 3150,850,0
 13 reveal Player_1 MenPorter 0
 42 place Player_1 MenPorter 0 GondorBarracks
-62 cancel - - 0
-64 place Player_1 MenPorter 0 RohanFortressCitadel
+52 escape - - 0
+64 place Player_1 MenPorter 0 MenFortress
