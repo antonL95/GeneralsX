@@ -1009,9 +1009,12 @@ public:
 		const FormatInfo info = Format_Info(entry->desc.format);
 		if (info.depth || info.blockBytes == 0)
 			return {};
+		const std::uint32_t depth = entry->desc.kind == TextureKind::Volume ? region.depth : 1;
+		if (depth == 0)
+			return {};
 		ReadbackEntry readback;
 		readback.rowBytes = Blocks(region.width, info.blockWidth) * info.blockBytes;
-		readback.rows = Blocks(region.height, info.blockHeight);
+		readback.rows = Blocks(region.height, info.blockHeight) * depth;
 		if (!Make_Buffer(VkDeviceSize(readback.rowBytes) * readback.rows, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
 				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
 				readback.staging))
@@ -1019,7 +1022,7 @@ public:
 		VkBufferImageCopy copy{};
 		copy.imageSubresource = Subresource(*entry, region);
 		copy.imageOffset = Offset(*entry, region);
-		copy.imageExtent = {region.width, region.height, 1};
+		copy.imageExtent = {region.width, region.height, depth};
 		VkCommandBuffer commands = Copy_Commands();
 		vkCmdCopyImageToBuffer(commands, entry->image, VK_IMAGE_LAYOUT_GENERAL, readback.staging.buffer, 1, &copy);
 		Host_Barrier(commands);
