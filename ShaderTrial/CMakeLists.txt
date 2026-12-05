@@ -49,6 +49,9 @@ endif()
 set(SHADER_TRIAL_DXVK_SOURCE ${dxvk_SOURCE_DIR})
 set(SHADER_TRIAL_DXVK_BUILD ${DXVK_BUILD_DIR})
 add_library(retail_shader_trial_dxso OBJECT DxsoBridge.cpp DxsoBridge.h)
+if(NOT APPLE)
+    target_sources(retail_shader_trial_dxso PRIVATE DxvkLogger.cpp)
+endif()
 target_compile_features(retail_shader_trial_dxso PRIVATE cxx_std_17)
 target_compile_definitions(retail_shader_trial_dxso PRIVATE DXVK_WSI_SDL3 DXVK_WSI_SDL2)
 target_compile_options(retail_shader_trial_dxso PRIVATE -Wno-unused-parameter -Wno-missing-field-initializers -Wno-suggest-override -Wno-nontrivial-memcall)
@@ -73,7 +76,20 @@ target_sources(retail_shader_trial PRIVATE $<TARGET_OBJECTS:retail_shader_trial_
 if(APPLE)
     target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib)
 else()
-    target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.so.0.20600)
+    target_link_libraries(retail_shader_trial PRIVATE
+        -Wl,--start-group
+        ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.so.0.20600.p/d3d9_options.cpp.o
+        ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.so.0.20600.p/d3d9_util.cpp.o
+        ${SHADER_TRIAL_DXVK_BUILD}/src/dxso/libdxso.a
+        ${SHADER_TRIAL_DXVK_BUILD}/src/dxvk/libdxvk.a
+        ${SHADER_TRIAL_DXVK_BUILD}/src/spirv/libspirv.a
+        ${SHADER_TRIAL_DXVK_BUILD}/src/vulkan/libvkcommon.a
+        ${SHADER_TRIAL_DXVK_BUILD}/src/wsi/libwsi.a
+        ${SHADER_TRIAL_DXVK_BUILD}/src/util/libutil.a
+        ${SHADER_TRIAL_DXVK_BUILD}/subprojects/libdisplay-info/libdisplay-info.a
+        -Wl,--end-group
+        ${CMAKE_DL_LIBS}
+    )
 endif()
 set_property(TARGET retail_shader_trial APPEND PROPERTY BUILD_RPATH ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9)
 
