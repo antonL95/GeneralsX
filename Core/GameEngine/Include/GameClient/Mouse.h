@@ -54,6 +54,8 @@
 #include "Common/AsciiString.h"
 #include "Common/UnicodeString.h"
 
+namespace RetailFX { struct LayerCursorState; }
+
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 
 enum GameMode CPP_11(: Int);
@@ -297,6 +299,7 @@ public:
 																									 stream for the raw state. */
 
 	virtual void prepareDraw() {}
+	virtual bool Capture_Layer_Cursor(RetailFX::LayerCursorState &) { return false; }
 	virtual void draw() override;													///< draw the mouse
 	virtual void setPosition( Int x, Int y );						///< set the mouse position
 	virtual void setCursor( MouseCursor cursor ) = 0;		///< set mouse cursor

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WW3D2/RenderDevice.h"
+#include "W3DDevice/GameClient/LayerCursorImage.h"
 
 #include <atomic>
 #include <cstdint>
@@ -11,25 +12,6 @@
 
 namespace RetailFX
 {
-
-struct LayerCursorImage
-{
-	LayerCursorImage(std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> bgra);
-
-	const std::uint32_t width;
-	const std::uint32_t height;
-	const std::vector<std::uint8_t> bgra;
-};
-
-struct LayerCursorState
-{
-	std::int32_t x = 0;
-	std::int32_t y = 0;
-	std::int32_t hotspotX = 0;
-	std::int32_t hotspotY = 0;
-	bool visible = false;
-	std::shared_ptr<const LayerCursorImage> image;
-};
 
 class LayerCursorMailbox
 {
@@ -53,6 +35,8 @@ public:
 	LayerCursorPass &operator=(const LayerCursorPass &) = delete;
 
 	bool Prepare_Before_Overlay(LayerCursorMailbox &mailbox, std::string &error);
+	bool Prepare_Geometry(std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error);
+	void Draw_Prepared(std::uint32_t drawableWidth, std::uint32_t drawableHeight);
 	bool Draw_In_Overlay(std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error);
 
 private:
@@ -68,6 +52,7 @@ private:
 	Render::ShaderId m_pixel;
 	Render::SamplerId m_sampler;
 	Render::PipelineId m_pipeline;
+	Render::UniformBinding m_bounds;
 };
 
 }

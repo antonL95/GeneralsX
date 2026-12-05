@@ -39,6 +39,7 @@
 #include "GameClient/Display.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/UiPixelSpace.h"
+#include "W3DDevice/GameClient/LayerCursorImage.h"
 // GeneralsX @bugfix BenderAI 22/02/2026 Add SDL3_image for cursor loading
 // SDL3_image now finds system libpng via pkg-config (CMAKE_PREFIX_PATH reordered in cmake/sdl3.cmake)
 #include <SDL3_image/SDL_image.h>
@@ -62,6 +63,10 @@ struct AnimatedCursor {
 	std::array<SDL_Surface*, MAX_2D_CURSOR_ANIM_FRAMES> m_frameSurfaces{};
 	int m_frameCount = 0;
 	int m_frameRate = 0; // the time a frame is displayed in 1/60th of a second
+	std::array<std::shared_ptr<const RetailFX::LayerCursorImage>, MAX_2D_CURSOR_ANIM_FRAMES> m_layerFrames{};
+	Uint32 m_layerFrameDuration = 0;
+	Int m_hotspotX = 0;
+	Int m_hotspotY = 0;
 
 	~AnimatedCursor()
 	{
@@ -255,6 +260,8 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath, CursorTint t
 		tintCursorSurface(surface, tint);
 		cursor->m_frameSurfaces[0] = surface;
 		cursor->m_frameCount = 1;
+		cursor->m_hotspotX = x;
+		cursor->m_hotspotY = y;
 		cursor->m_cursor = SDL_CreateColorCursor(surface, x, y);
 		return cursor->m_cursor ? cursor.release() : nullptr;
 	}
@@ -363,11 +370,17 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath, CursorTint t
 					if (hot_spot_y >= first_surface->h) hot_spot_y = first_surface->h - 1;
 				}
 
+					cursor->m_hotspotX = hot_spot_x;
+					cursor->m_hotspotY = hot_spot_y;
 				// GeneralsX @bugfix felipebraz 28/04/2026 Use SDL native animated cursor to ensure frame playback.
 				if (tint == CursorTint::Gold && first_surface)
 					cursor->m_cursor = SDL_CreateColorCursor(first_surface, hot_spot_x, hot_spot_y);
-				else
+					else
+					{
 					cursor->m_cursor = SDL_CreateAnimatedCursor(frame_infos, frame_index, hot_spot_x, hot_spot_y);
+						if (cursor->m_cursor)
+							cursor->m_layerFrameDuration = frame_duration_ms;
+					}
 				if (!cursor->m_cursor)
 				{
 					DEBUG_LOG(("SDL3Mouse::loadCursorFromFile: SDL_CreateAnimatedCursor failed [%s]", SDL_GetError()));
@@ -459,6 +472,7 @@ void SDL3Mouse::reset(void)
 
 	m_lastSetCursor = INVALID_MOUSE_CURSOR;
 	m_lastSetDirectionFrame = -1;
+	m_layerAnimation = nullptr;
 
 	// Clear event buffer - Fighter19 pattern
 	// GeneralsX @refactor felipebraz 16/02/2026
@@ -598,6 +612,61 @@ void SDL3Mouse::setCursor(MouseCursor cursor)
 void SDL3Mouse::prepareDraw()
 {
 	setCursor(m_currentCursor);
+}
+
+bool SDL3Mouse::Capture_Layer_Cursor(RetailFX::LayerCursorState &state)
+{
+	ICoord2D position;
+	if (!TheDisplay || !getEdgeScrollPosition(position) || position.x < 0 || position.y < 0 ||
+		unsigned(position.x) >= TheDisplay->getWidth() || unsigned(position.y) >= TheDisplay->getHeight())
+		return false;
+
+	auto *active = SDL_GetCursor();
+	AnimatedCursor *cursor = nullptr;
+	if (m_currentCursor != NONE)
+	{
+		auto resource = m_currentCursor;
+		if (RetailFileLayers::enabled() && !cursorResources[resource][m_directionFrame])
+		{
+			if (resource == BUILD_PLACEMENT)
+				resource = MOVETO;
+			else if (resource == INVALID_BUILD_PLACEMENT)
+				resource = GENERIC_INVALID;
+		}
+		cursor = cursorResources[resource][m_directionFrame];
+	}
+	if (!cursor || cursor->m_cursor != active)
+		cursor = cursorResources[NORMAL][0];
+	if (!cursor || !cursor->m_cursor || cursor->m_cursor != active || cursor->m_frameCount <= 0)
+		return false;
+
+	const auto now = SDL_GetTicks();
+	if (m_layerAnimation != cursor)
+	{
+		m_layerAnimation = cursor;
+		m_layerAnimationStart = now;
+	}
+	const auto index = cursor->m_layerFrameDuration ?
+		(now - m_layerAnimationStart) / cursor->m_layerFrameDuration % cursor->m_frameCount : 0;
+	auto &image = cursor->m_layerFrames[index];
+	if (!image)
+	{
+		auto *source = cursor->m_frameSurfaces[index];
+		if (!source)
+			return false;
+		std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> converted(
+			SDL_ConvertSurface(source, SDL_PIXELFORMAT_BGRA32), SDL_DestroySurface);
+		if (!converted)
+			return false;
+		const auto rowBytes = std::size_t(converted->w) * 4;
+		std::vector<std::uint8_t> pixels(rowBytes * converted->h);
+		for (int row = 0; row < converted->h; ++row)
+			std::memcpy(pixels.data() + rowBytes * row,
+				static_cast<const std::uint8_t *>(converted->pixels) + std::size_t(converted->pitch) * row, rowBytes);
+		image = std::make_shared<RetailFX::LayerCursorImage>(converted->w, converted->h, std::move(pixels));
+	}
+	state = {position.x, position.y, cursor->m_hotspotX, cursor->m_hotspotY, true, image};
+	return true;
 }
 
 void SDL3Mouse::draw(void)

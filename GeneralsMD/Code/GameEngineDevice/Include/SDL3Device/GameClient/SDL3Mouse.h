@@ -54,6 +54,7 @@ public:
 	virtual void reset(void);
 	virtual void update(void);
 	void prepareDraw() override;
+	bool Capture_Layer_Cursor(RetailFX::LayerCursorState &state) override;
 	virtual void draw(void) override;
 	virtual void initCursorResources(void);
 
@@ -129,6 +130,8 @@ private:
 	void setCursorDirection(MouseCursor cursor);
 	MouseCursor m_lastSetCursor;
 	Int m_lastSetDirectionFrame;
+	AnimatedCursor *m_layerAnimation = nullptr;
+	Uint64 m_layerAnimationStart = 0;
 };
 
 #endif // !_WIN32

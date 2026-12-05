@@ -509,6 +509,10 @@ W3DDisplay::W3DDisplay()
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
+#ifdef SAGE_USE_SDL3
+	if (m_layerCursorHidden)
+		SDL_ShowCursor();
+#endif
 	W3DShaderLibrary::Close();
 	m_layerFrame.reset();
 	W3DBuffDraw::reset();
@@ -3138,7 +3142,11 @@ AGAIN:
 
 				// draw the mouse
 				if( TheMouse && !UiTest::isActive() )
+					{
 					TheMouse->DRAW();
+						if (m_layerInterface)
+							m_layerInterface->Capture_Cursor(*TheMouse);
+					}
 
 				if ( m_videoStream && m_videoBuffer )
 				{
@@ -3274,6 +3282,14 @@ AGAIN:
 					m_layerFrame->Set_Old_Scene(oldScene.pixels != nullptr ? &oldScene : nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
 						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), &oldFrame);
+						if (m_layerInterface)
+						{
+							const bool hide = !TextureAudit::Hidden() && m_layerInterface->Cursor_Drawn();
+							if (hide && SDL_CursorVisible())
+								m_layerCursorHidden = SDL_HideCursor();
+							else if (!hide && m_layerCursorHidden)
+								m_layerCursorHidden = !SDL_ShowCursor();
+						}
 					m_layerFrame->Set_Old_Scene(nullptr);
 					static const long bindTwinsAt = [] {
 						const char *at = std::getenv("GENERALSX_TEST_TWINS_BIND_AT");

@@ -1,5 +1,7 @@
 #include "W3DLayerInterface.h"
 
+#include "GameClient/Mouse.h"
+#include "LayerCursorPass.h"
 #include "LayerGlyphPage.h"
 #include "LayerUiBatch.h"
 #include "LayerVideoFrame.h"
@@ -155,6 +157,10 @@ struct W3DLayerInterface::State
 	std::unordered_map<TextureClass *, std::shared_ptr<const W3DVideoFrameData>> videoSources;
 	std::unordered_map<const W3DVideoFrameData *, std::unique_ptr<LayerVideoFrame>> videoPrepared;
 	std::unique_ptr<LayerUiBatchPass> renderer;
+	LayerCursorMailbox cursorMailbox;
+	std::unique_ptr<LayerCursorPass> cursor;
+	bool cursorCaptured = false;
+	bool cursorDrawn = false;
 	unsigned frame = 0;
 	int width = 0;
 	int height = 0;
@@ -182,7 +188,22 @@ void W3DLayerInterface::Begin_Capture(unsigned frame)
 	Data->frame = frame;
 	Data->width = Data->height = 0;
 	Data->failure.clear();
+	Data->cursorCaptured = false;
+	Data->cursorDrawn = false;
 	Data->pending = true;
+}
+
+void W3DLayerInterface::Capture_Cursor(Mouse &mouse)
+{
+	LayerCursorState state;
+	Data->cursorCaptured = mouse.Capture_Layer_Cursor(state);
+	if (Data->cursorCaptured)
+		Data->cursorMailbox.Publish(std::move(state));
+}
+
+bool W3DLayerInterface::Cursor_Drawn() const
+{
+	return Data->cursorDrawn;
 }
 
 void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
@@ -358,6 +379,14 @@ bool W3DLayerInterface::Prepare(Render::Device &device, W3DLayerTextures &mirror
 			return refuse("could not prepare a Render2D batch");
 		Data->prepared.push_back(batch);
 	}
+	if (Data->cursorCaptured)
+	{
+		if (!Data->cursor)
+			Data->cursor = std::make_unique<LayerCursorPass>(device, PixelFormat::BGRA8);
+		if (!Data->cursor->Prepare_Before_Overlay(Data->cursorMailbox, Data->failure) ||
+			!Data->cursor->Prepare_Geometry(Data->width, Data->height, Data->failure))
+			return refuse("could not prepare an interface cursor");
+	}
 	return true;
 }
 
@@ -365,6 +394,11 @@ void W3DLayerInterface::Draw(Render::Device &, const Render::TargetFormats &, in
 {
 	for (const auto &batch : Data->prepared)
 		Data->renderer->Draw_Prepared(batch, width, height);
+	if (Data->cursorCaptured)
+	{
+		Data->cursor->Draw_Prepared(width, height);
+		Data->cursorDrawn = true;
+	}
 	std::fprintf(stderr, "TEST layer-interface frame=%u batches=%zu\n", Data->frame, Data->prepared.size());
 	std::fflush(stderr);
 }

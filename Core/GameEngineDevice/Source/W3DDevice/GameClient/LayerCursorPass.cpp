@@ -182,9 +182,10 @@ bool LayerCursorPass::Prepare_Before_Overlay(LayerCursorMailbox &mailbox, std::s
 	return true;
 }
 
-bool LayerCursorPass::Draw_In_Overlay(std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error)
+bool LayerCursorPass::Prepare_Geometry(std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error)
 {
 	using namespace Render;
+	m_bounds = {};
 	error.clear();
 	if (std::this_thread::get_id() != m_renderThread)
 	{
@@ -212,12 +213,28 @@ bool LayerCursorPass::Draw_In_Overlay(std::uint32_t drawableWidth, std::uint32_t
 		return false;
 	}
 	std::memcpy(block.cpu, bounds.data(), sizeof(bounds));
+	m_bounds = {block.buffer, block.offset, sizeof(bounds)};
+	return true;
+}
+
+void LayerCursorPass::Draw_Prepared(std::uint32_t drawableWidth, std::uint32_t drawableHeight)
+{
+	using namespace Render;
+	if (!m_bounds.buffer)
+		return;
 	m_device.Set_Pipeline(m_pipeline);
 	m_device.Set_Viewport({0.0f, 0.0f, static_cast<float>(drawableWidth), static_cast<float>(drawableHeight), 0.0f, 1.0f});
-	m_device.Set_Uniforms(ShaderStage::Vertex, {block.buffer, block.offset, sizeof(bounds)});
+	m_device.Set_Uniforms(ShaderStage::Vertex, m_bounds);
 	const TextureBinding image{m_texture, m_sampler};
 	m_device.Set_Textures(ShaderStage::Pixel, 0, &image, 1);
 	m_device.Draw({4});
+}
+
+bool LayerCursorPass::Draw_In_Overlay(std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error)
+{
+	if (!Prepare_Geometry(drawableWidth, drawableHeight, error))
+		return false;
+	Draw_Prepared(drawableWidth, drawableHeight);
 	return true;
 }
 

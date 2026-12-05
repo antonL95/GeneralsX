@@ -199,6 +199,7 @@ protected:
 	Byte m_initialized;												///< TRUE when system is initialized
 	std::unique_ptr<W3DLayerFrame> m_layerFrame;
 	W3DLayerInterface *m_layerInterface = nullptr;
+	bool m_layerCursorHidden = false;
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
 	Bool m_passDrawn = FALSE;
