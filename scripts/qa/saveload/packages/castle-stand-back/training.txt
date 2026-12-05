@@ -119,3 +119,61 @@
 1190 destroy Player_1 CastleStandBackShelter 1
 1190 destroy Player_1 CastleStandBackShelter 0
 1000 castle-stand-back-enter-state PlyrCreeps GondorFighter 0
+560 create PlyrCivilian CastleEarlyWaitWall 0 1150,2150,0
+560 create PlyrCivilian CastleEarlyWaitWall 1 1650,2150,0
+560 create PlyrCivilian CastleEarlyWaitWall 2 2150,2150,0
+560 create PlyrCivilian CastleEarlyWaitWall 3 2650,2150,0
+860 create Player_1 CastleEarlyWaitStand 0 1120,2135,0
+860 create Player_1 CastleEarlyWaitStand 1 1620,2135,0
+860 create Player_1 CastleEarlyWaitStand 2 2120,2135,0
+860 create Player_1 CastleEarlyWaitChase 0 2620,2135,0
+860 create PlyrCreeps CastleEarlyWaitTarget 0 1150,2350,0
+860 create PlyrCreeps CastleEarlyWaitTarget 1 1650,2150,0
+860 create PlyrCreeps CastleEarlyWaitTarget 2 2150,2150,0
+860 create PlyrCreeps CastleEarlyWaitTarget 3 2650,2350,0
+861 siege-portal-place-wall Player_1 CastleEarlyWaitStand 0 1120,2135,0
+861 siege-portal-place-wall Player_1 CastleEarlyWaitStand 1 1620,2135,0
+861 siege-portal-place-wall Player_1 CastleEarlyWaitStand 2 2120,2135,0
+861 siege-portal-place-wall Player_1 CastleEarlyWaitChase 0 2620,2135,0
+861 siege-portal-place-wall PlyrCreeps CastleEarlyWaitTarget 1 1650,2150,0
+861 siege-portal-place-wall PlyrCreeps CastleEarlyWaitTarget 2 2150,2150,0
+869 siege-portal-probe Player_1 CastleEarlyWaitStand 0 PlyrCreeps:CastleEarlyWaitTarget:0
+869 siege-portal-probe Player_1 CastleEarlyWaitStand 1 PlyrCreeps:CastleEarlyWaitTarget:1
+869 siege-portal-probe Player_1 CastleEarlyWaitStand 2 PlyrCreeps:CastleEarlyWaitTarget:2
+869 siege-portal-probe Player_1 CastleEarlyWaitChase 0 PlyrCreeps:CastleEarlyWaitTarget:3
+866 skirmish-tactic-probe Player_1 CastleEarlyWaitStand 0 PlyrCreeps:CastleEarlyWaitTarget:0
+867 skirmish-tactic-probe Player_1 CastleEarlyWaitStand 1 PlyrCreeps:CastleEarlyWaitTarget:1
+868 skirmish-tactic-probe Player_1 CastleEarlyWaitStand 2 PlyrCreeps:CastleEarlyWaitTarget:2
+869 skirmish-tactic-probe Player_1 CastleEarlyWaitChase 0 PlyrCreeps:CastleEarlyWaitTarget:3
+870 attack Player_1 CastleEarlyWaitStand 0 PlyrCreeps:CastleEarlyWaitTarget:0
+870 attack Player_1 CastleEarlyWaitStand 1 PlyrCreeps:CastleEarlyWaitTarget:1
+870 attack Player_1 CastleEarlyWaitStand 2 PlyrCreeps:CastleEarlyWaitTarget:2
+870 attack Player_1 CastleEarlyWaitChase 0 PlyrCreeps:CastleEarlyWaitTarget:3
+872 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 0
+872 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 1
+872 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 2
+872 castle-stand-back-enter-state Player_1 CastleEarlyWaitChase 0
+874 pkg58-teleport PlyrCreeps CastleEarlyWaitTarget 1 1650,2350
+876 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 1
+876 siege-portal-probe Player_1 CastleEarlyWaitStand 1 PlyrCreeps:CastleEarlyWaitTarget:1
+876 skirmish-tactic-probe Player_1 CastleEarlyWaitStand 1 PlyrCreeps:CastleEarlyWaitTarget:1
+910 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 0
+910 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 1
+910 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 2
+910 castle-stand-back-enter-state Player_1 CastleEarlyWaitChase 0
+910 health PlyrCreeps CastleEarlyWaitTarget 2
+940 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 0
+940 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 1
+1180 castle-stand-back-enter-state Player_1 CastleEarlyWaitStand 1
+1190 destroy Player_1 CastleEarlyWaitChase 0
+1190 destroy Player_1 CastleEarlyWaitStand 2
+1190 destroy Player_1 CastleEarlyWaitStand 1
+1190 destroy Player_1 CastleEarlyWaitStand 0
+1190 destroy PlyrCreeps CastleEarlyWaitTarget 3
+1190 destroy PlyrCreeps CastleEarlyWaitTarget 2
+1190 destroy PlyrCreeps CastleEarlyWaitTarget 1
+1190 destroy PlyrCreeps CastleEarlyWaitTarget 0
+1190 destroy PlyrCivilian CastleEarlyWaitWall 3
+1190 destroy PlyrCivilian CastleEarlyWaitWall 2
+1190 destroy PlyrCivilian CastleEarlyWaitWall 1
+1190 destroy PlyrCivilian CastleEarlyWaitWall 0
