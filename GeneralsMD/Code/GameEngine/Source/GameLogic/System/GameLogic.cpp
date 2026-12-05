@@ -4356,31 +4356,35 @@ void GameLogic::update()
 	Bool generateForSolo = isSoloGameOrReplay && ((m_frame % REPLAY_CRC_INTERVAL) == 0);
 #endif // DEBUG_CRC
 
-	if (generateForSolo || generateForMP)
+	const Bool generateCRC = generateForSolo || generateForMP;
+	const Bool isPlayback = TheRecorder && TheRecorder->isPlaybackMode();
+	GameMessage* simulationCRC = nullptr;
+	if (generateCRC && isPlayback && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK)
+	{
+		simulationCRC = newInstance(GameMessage)(GameMessage::MSG_LOGIC_CRC);
+		TheCommandList->appendMessage(simulationCRC);
+	}
+	if (isPlayback)
+		TheRecorder->UPDATE();
+
+	if (generateCRC)
 	{
 		m_CRC = getCRC( CRC_RECALC );
 		if (RetailSkirmishProbe::enabled())
 			RetailSkirmishProbe::crc(m_frame, m_CRC);
-		bool isPlayback = (TheRecorder && TheRecorder->isPlaybackMode());
 
-		GameMessage *msg = newInstance(GameMessage)(GameMessage::MSG_LOGIC_CRC);
+		GameMessage* msg = simulationCRC ? simulationCRC : newInstance(GameMessage)(GameMessage::MSG_LOGIC_CRC);
 		msg->appendIntegerArgument(m_CRC);
 		msg->appendBooleanArgument(isPlayback);
-
-		// TheSuperHackers @info helmutbuhler 13/04/2025
-		// During replay simulation, we bypass TheMessageStream and instead put the CRC message
-		// directly into TheCommandList because we don't update TheMessageStream during simulation.
-		GameMessageList *messageList = TheMessageStream;
-		if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK)
-			messageList = TheCommandList;
-		messageList->appendMessage(msg);
+		if (!simulationCRC)
+			TheMessageStream->GameMessageList::appendMessage(msg);
 
 		DEBUG_LOG(("Appended %sCRC on frame %d: %8.8X", isPlayback ? "Playback " : "", m_frame, m_CRC));
 	}
 	if (RetailStepCrcLog::enabled() && getGameMode() != GAME_SHELL && getGameMode() != GAME_NONE)
 	{
 		PROFILER_SECTION_NAME("StepCRC");
-		RetailStepCrcLog::write(m_frame, (generateForSolo || generateForMP) ? m_CRC : getCRC(CRC_RECALC));
+		RetailStepCrcLog::write(m_frame, generateCRC ? m_CRC : getCRC(CRC_RECALC));
 	}
 
 	// collect stats
@@ -4389,10 +4393,8 @@ void GameLogic::update()
 		TheStatsCollector->update();
 	}
 
-	// Update the Recorder
-	{
+	if (!isPlayback)
 		TheRecorder->UPDATE();
-	}
 
 	if (m_weatherModifier.endFrame && m_frame >= m_weatherModifier.endFrame)
 		clearRetailWeatherModifier();
