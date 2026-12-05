@@ -412,8 +412,9 @@ private:
 		const bool sampled = usesTexture(key.colorOperation, key.colorArguments) ||
 			(alphaEnabled && usesTexture(key.alphaOperation, key.alphaArguments));
 		const bool bumped = stage > 0 && bump(m_key.stages[stage - 1].colorOperation);
-		std::string out = "\t{\n\t\tvec4 tex = vec4(1.0);\n";
-		if (sampled || bump(key.colorOperation))
+		std::string out = key.textureBound ? "\t{\n\t\tvec4 tex = vec4(1.0);\n" :
+			"\t{\n\t\tvec4 tex = vec4(0.0, 0.0, 0.0, 1.0);\n";
+		if (key.textureBound && (sampled || bump(key.colorOperation)))
 		{
 			m_samplers[stage] = key.texture;
 			std::string coordinate;
@@ -491,7 +492,8 @@ void addStage(Hasher &hasher, const FixedVertexStage &stage)
 void addStage(Hasher &hasher, const FixedPixelStage &stage)
 {
 	uint64_t value = static_cast<uint64_t>(stage.colorOperation) | static_cast<uint64_t>(stage.alphaOperation) << 8 |
-		uint64_t(stage.resultTemp) << 16 | static_cast<uint64_t>(stage.texture) << 24 | uint64_t(stage.projected) << 32;
+		uint64_t(stage.resultTemp) << 16 | static_cast<uint64_t>(stage.texture) << 24 | uint64_t(stage.projected) << 32 |
+		uint64_t(!stage.textureBound) << 33;
 	hasher.add(value);
 	for (unsigned i = 0; i < 3; ++i)
 		hasher.add(uint64_t(stage.colorArguments[i]) | uint64_t(stage.alphaArguments[i]) << 8);

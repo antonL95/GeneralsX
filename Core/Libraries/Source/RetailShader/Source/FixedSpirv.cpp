@@ -130,8 +130,8 @@ private:
 	bool sampled(uint32_t stage) const
 	{
 		const FixedPixelStage &key = m_key.stages[stage];
-		return usesTexture(key.colorOperation, key.colorArguments) ||
-			(key.alphaOperation != StageOperation::Disable && usesTexture(key.alphaOperation, key.alphaArguments));
+		return key.textureBound && (usesTexture(key.colorOperation, key.colorArguments) ||
+			(key.alphaOperation != StageOperation::Disable && usesTexture(key.alphaOperation, key.alphaArguments)));
 	}
 
 	void interface(uint32_t stageCount)
@@ -225,7 +225,8 @@ private:
 	void stageCode(uint32_t stage)
 	{
 		const FixedPixelStage &key = m_key.stages[stage];
-		Id texture = splatConstant(1.0f);
+		const Id zero = floatConstant(0.0f);
+		Id texture = key.textureBound ? splatConstant(1.0f) : vec4(zero, zero, zero, floatConstant(1.0f));
 		if (sampled(stage))
 		{
 			const Id coordinate = input(varyingTexcoord + stage);

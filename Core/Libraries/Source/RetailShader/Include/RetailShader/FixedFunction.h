@@ -164,6 +164,7 @@ struct FixedPixelStage
 	std::array<uint8_t, 3> alphaArguments{StageArgument::Current, StageArgument::Texture, StageArgument::Current};
 	bool resultTemp = false;
 	TextureKind texture = TextureKind::Texture2D;
+	bool textureBound = true;
 	bool projected = false;
 
 	auto operator<=>(const FixedPixelStage &) const = default;

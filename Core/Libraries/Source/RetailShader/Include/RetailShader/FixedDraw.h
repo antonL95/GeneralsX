@@ -61,6 +61,7 @@ struct FixedDrawState
 	float viewport[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 	bool points = false;
 	std::array<TextureKind, fixedStageCount> textures{};
+	std::uint32_t unboundTextures = 0;
 };
 
 std::optional<std::vector<FixedVertexElement>> fvfElements(uint32_t fvf, uint32_t &stride, std::string &error);

@@ -919,6 +919,8 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
 		if (const auto *mirror = Textures.Find(draw.textures[stage]))
 			fixed.textures[stage] = Fixed_Texture_Kind(mirror->plan.desc.kind);
+		else if (!draw.textures[stage])
+			fixed.unboundTextures |= 1u << stage;
 
 	const auto state = Decode_Pass(fixed);
 	if (!state)

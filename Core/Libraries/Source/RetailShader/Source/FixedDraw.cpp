@@ -214,10 +214,25 @@ std::optional<std::vector<FixedVertexElement>> fvfElements(uint32_t fvf, uint32_
 
 uint32_t activeFixedStages(const FixedDrawState &state)
 {
-	uint32_t count = 0;
-	while (count < fixedStageCount && state.stage[count][Stage::colorOperation] > uint32_t(StageOperation::Disable))
-		++count;
-	return count;
+	for (uint32_t count = 0; count < fixedStageCount; ++count)
+	{
+		const auto &stage = state.stage[count];
+		const auto op = static_cast<StageOperation>(stage[Stage::colorOperation]);
+		if (stage[Stage::colorOperation] <= uint32_t(StageOperation::Disable))
+			return count;
+		if ((state.unboundTextures & (1u << count)) == 0)
+			continue;
+		const auto texture = [&](unsigned arg) {
+			return (stage[arg] & StageArgument::SelectMask) == StageArgument::Texture;
+		};
+		const bool usesFirst = op != StageOperation::SelectArg2;
+		const bool usesSecond = op != StageOperation::SelectArg1 && op != StageOperation::Premodulate;
+		const bool usesThird = op == StageOperation::MultiplyAdd || op == StageOperation::Lerp;
+		if ((usesFirst && texture(Stage::colorArgument1)) || (usesSecond && texture(Stage::colorArgument2)) ||
+			(usesThird && texture(Stage::colorArgument0)))
+			return count;
+	}
+	return fixedStageCount;
 }
 
 std::optional<FixedVertexKey> fixedVertexKey(const FixedDrawState &state, bool pixelFixed, std::string &error)
@@ -313,7 +328,19 @@ std::optional<FixedPixelKey> fixedPixelKey(const FixedDrawState &state, std::str
 		out.alphaArguments = {uint8_t(in[Stage::alphaArgument0]), uint8_t(in[Stage::alphaArgument1]), uint8_t(in[Stage::alphaArgument2])};
 		out.resultTemp = in[Stage::result] == Stage::resultTemp;
 		out.texture = state.textures[stage];
+		out.textureBound = (state.unboundTextures & (1u << stage)) == 0;
 		out.projected = (in[Stage::transformFlags] & Stage::projectedFlag) != 0;
+	}
+	if (stages && stages < fixedStageCount &&
+		state.stage[stages][Stage::colorOperation] > uint32_t(StageOperation::Disable))
+	{
+		auto &first = key.stages.front();
+		if (first.resultTemp && first.alphaOperation == StageOperation::Disable)
+		{
+			first.alphaOperation = StageOperation::SelectArg1;
+			first.alphaArguments[1] = StageArgument::Diffuse;
+		}
+		key.stages[stages - 1].resultTemp = false;
 	}
 	key.specularAdd = state.render[Render::specularEnable] != 0;
 	key.pointSprite = state.points && state.render[Render::pointSpriteEnable];
