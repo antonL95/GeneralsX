@@ -145,6 +145,15 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 		++Totals.live;
 		Totals.liveBytes += twin.bytes;
 	}
+	if (InFrame)
+	{
+		++Totals.writtenInFrame;
+		if (twin.drawnFrame == FrameSerial)
+		{
+			++Totals.rewrittenAfterDrawn;
+			++RewrittenCreators[twin.creator.empty() ? std::string("-") : twin.creator];
+		}
+	}
 	Layer.Update_Buffer(twin.id, offset, data, bytes);
 	Mark_Written(twin.written, offset, bytes);
 	++Totals.writes;
@@ -168,8 +177,22 @@ void W3DLayerBuffers::Buffer_Released(const void *buffer)
 	Twins.erase(found);
 }
 
-void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *)
+void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *data)
 {
+	if (!InFrame)
+		++Totals.dynamicOutsideFrame;
+	else
+	{
+		const Render::TransientAllocation copy =
+			Layer.Allocate_Transient(index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex, bytes);
+		if (copy)
+		{
+			std::memcpy(copy.cpu, data, bytes);
+			Totals.dynamicCopiedBytes += bytes;
+		}
+		else
+			++Totals.dynamicFailed;
+	}
 	if (index)
 	{
 		++Totals.dynamicIndexWrites;
@@ -182,6 +205,13 @@ void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *)
 	}
 }
 
+void W3DLayerBuffers::Buffer_Drawn(const void *buffer)
+{
+	const auto found = Twins.find(buffer);
+	if (found != Twins.end())
+		found->second.drawnFrame = FrameSerial;
+}
+
 const W3DLayerBufferTwin *W3DLayerBuffers::Find(const void *buffer) const
 {
 	const auto found = Twins.find(buffer);
@@ -192,20 +222,28 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 {
 	std::fprintf(stderr,
 		"TEST layer-buffers frame=%u observed=%llu waiting=%llu created=%llu released=%llu live=%llu live_bytes=%llu dynamic=%llu "
-		"failed=%llu writes=%llu written_bytes=%llu ignored_writes=%llu\n",
+		"failed=%llu writes=%llu written_bytes=%llu ignored_writes=%llu written_in_frame=%llu rewritten_after_drawn=%llu\n",
 		frame, static_cast<unsigned long long>(Totals.observed), static_cast<unsigned long long>(Totals.waiting),
 		static_cast<unsigned long long>(Totals.created), static_cast<unsigned long long>(Totals.released),
 		static_cast<unsigned long long>(Totals.live), static_cast<unsigned long long>(Totals.liveBytes),
 		static_cast<unsigned long long>(Totals.dynamic), static_cast<unsigned long long>(Totals.failed),
 		static_cast<unsigned long long>(Totals.writes), static_cast<unsigned long long>(Totals.writtenBytes),
-		static_cast<unsigned long long>(Totals.ignoredWrites));
+		static_cast<unsigned long long>(Totals.ignoredWrites), static_cast<unsigned long long>(Totals.writtenInFrame),
+		static_cast<unsigned long long>(Totals.rewrittenAfterDrawn));
+	for (const auto &creator : RewrittenCreators)
+		std::fprintf(stderr, "TEST layer-buffers-rewritten frame=%u creator=%s count=%llu\n", frame, creator.first.c_str(),
+			static_cast<unsigned long long>(creator.second));
 	std::fprintf(stderr,
-		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu\n",
+		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu "
+		"copied_bytes=%llu outside_frame=%llu failed=%llu\n",
 		frame, static_cast<unsigned long long>(Totals.dynamicVertexWrites - FrameStart.dynamicVertexWrites),
 		static_cast<unsigned long long>(Totals.dynamicVertexBytes - FrameStart.dynamicVertexBytes),
 		static_cast<unsigned long long>(Totals.dynamicIndexWrites - FrameStart.dynamicIndexWrites),
 		static_cast<unsigned long long>(Totals.dynamicIndexBytes - FrameStart.dynamicIndexBytes),
-		static_cast<unsigned long long>(Totals.writtenBytes - FrameStart.writtenBytes));
+		static_cast<unsigned long long>(Totals.writtenBytes - FrameStart.writtenBytes),
+		static_cast<unsigned long long>(Totals.dynamicCopiedBytes - FrameStart.dynamicCopiedBytes),
+		static_cast<unsigned long long>(Totals.dynamicOutsideFrame - FrameStart.dynamicOutsideFrame),
+		static_cast<unsigned long long>(Totals.dynamicFailed - FrameStart.dynamicFailed));
 	FrameStart = Totals;
 }
 

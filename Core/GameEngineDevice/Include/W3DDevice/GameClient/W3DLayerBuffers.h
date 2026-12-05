@@ -16,6 +16,7 @@ struct W3DLayerBufferTwin
 	unsigned createdFrame = 0;
 	std::string creator;
 	std::map<std::uint32_t, std::uint32_t> written;
+	std::uint64_t drawnFrame = 0;
 };
 
 struct W3DLayerBufferTotals
@@ -35,6 +36,11 @@ struct W3DLayerBufferTotals
 	std::uint64_t dynamicVertexBytes = 0;
 	std::uint64_t dynamicIndexWrites = 0;
 	std::uint64_t dynamicIndexBytes = 0;
+	std::uint64_t dynamicCopiedBytes = 0;
+	std::uint64_t dynamicOutsideFrame = 0;
+	std::uint64_t dynamicFailed = 0;
+	std::uint64_t writtenInFrame = 0;
+	std::uint64_t rewrittenAfterDrawn = 0;
 };
 
 struct W3DLayerBufferAudit
@@ -66,8 +72,15 @@ public:
 	void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) override;
 	void Buffer_Released(const void *buffer) override;
 	void Dynamic_Written(bool index, unsigned bytes, const void *data) override;
+	void Buffer_Drawn(const void *buffer) override;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
+	void Set_In_Frame(bool inFrame)
+	{
+		InFrame = inFrame;
+		if (inFrame)
+			++FrameSerial;
+	}
 	const W3DLayerBufferTwin *Find(const void *buffer) const;
 	W3DLayerBufferTotals Counts() const { return Totals; }
 	void Print_Counts(unsigned frame);
@@ -80,4 +93,7 @@ private:
 	W3DLayerBufferTotals FrameStart;
 	bool TagCreators = false;
 	unsigned Frame = 0;
+	bool InFrame = false;
+	std::uint64_t FrameSerial = 1;
+	std::map<std::string, std::uint64_t> RewrittenCreators;
 };

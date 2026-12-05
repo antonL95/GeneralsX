@@ -47,6 +47,8 @@
 // Use angle brackets (not quotes) to skip local d3d8.h stub and get DXVK headers
 // DXVK's d3d8.h includes d3d8types.h internally - no manual includes needed
 #include <d3d8.h>
+#include <atomic>
+#include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
 #include "WWLib/wwstring.h"
@@ -261,6 +263,7 @@ public:
 	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
 	virtual void Buffer_Released(const void *buffer) = 0;
 	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data) = 0;
+	virtual void Buffer_Drawn(const void *buffer) = 0;
 
 protected:
 	~DX8BufferObserver() = default;
@@ -608,67 +611,86 @@ public:
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
 	static void Draw_List_Label(const char *label);
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
-	static void Set_Texture_Observer(DX8TextureObserver *observer) { TextureObserver = observer; }
-	static void Set_Buffer_Observer(DX8BufferObserver *observer) { BufferObserver = observer; }
+	static void Set_Texture_Observer(DX8TextureObserver *observer)
+	{
+		TextureObserver = observer;
+		ObserverThread = std::this_thread::get_id();
+	}
+	static void Set_Buffer_Observer(DX8BufferObserver *observer)
+	{
+		BufferObserver = observer;
+		ObserverThread = std::this_thread::get_id();
+	}
+	static bool Observer_Thread()
+	{
+		if (std::this_thread::get_id() == ObserverThread)
+			return true;
+		OffThreadObserverCalls.fetch_add(1, std::memory_order_relaxed);
+		Record_Off_Thread_Call();
+		return false;
+	}
+	static void Record_Off_Thread_Call();
+	static void Off_Thread_Observer_Calls_By_Thread(char *text, unsigned size);
+	static unsigned long long Off_Thread_Observer_Calls() { return OffThreadObserverCalls.load(std::memory_order_relaxed); }
 	static void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic)
 	{
-		if (BufferObserver != nullptr && buffer != nullptr)
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr)
 			BufferObserver->Buffer_Created(buffer, index, bytes, dynamic);
 	}
 	static void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data)
 	{
-		if (BufferObserver != nullptr && buffer != nullptr && data != nullptr && bytes != 0)
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr && data != nullptr && bytes != 0)
 			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
 	}
 	static void Dynamic_Written(bool index, unsigned bytes, const void *data)
 	{
-		if (BufferObserver != nullptr && data != nullptr && bytes != 0)
+		if (BufferObserver != nullptr && Observer_Thread() && data != nullptr && bytes != 0)
 			BufferObserver->Dynamic_Written(index, bytes, data);
 	}
 	static void Buffer_Released(const void *buffer)
 	{
-		if (BufferObserver != nullptr && buffer != nullptr)
+		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr)
 			BufferObserver->Buffer_Released(buffer);
 	}
 	static void Texture_Created(IDirect3DBaseTexture8 *texture)
 	{
-		if (TextureObserver != nullptr && texture != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
 			TextureObserver->Texture_Created(texture);
 	}
 	static bool Has_Texture_Observer() { return TextureObserver != nullptr; }
 	static void Effect_Texture_Named(IDirect3DBaseTexture9 *texture, const char *name)
 	{
-		if (TextureObserver != nullptr && texture != nullptr && name != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr && name != nullptr)
 			TextureObserver->Effect_Texture_Named(texture, name);
 	}
 	static void Texture_Named(IDirect3DBaseTexture8 *texture, const char *name)
 	{
-		if (TextureObserver != nullptr && texture != nullptr && name != nullptr && name[0] != '\0')
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr && name != nullptr && name[0] != '\0')
 			TextureObserver->Texture_Named(texture, name);
 	}
 	static void Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 	{
-		if (TextureObserver != nullptr && texture != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
 			TextureObserver->Effect_Texture_Created(texture);
 	}
 	static void Texture_Written(IDirect3DBaseTexture8 *texture, unsigned level = 0, unsigned face = 0, const RECT *rect = nullptr)
 	{
-		if (TextureObserver != nullptr && texture != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
 			TextureObserver->Texture_Written(texture, level, face, rect);
 	}
 	static void Surface_Written(IDirect3DSurface8 *surface, const RECT *rect = nullptr)
 	{
-		if (TextureObserver != nullptr && surface != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && surface != nullptr)
 			TextureObserver->Surface_Written(surface, rect);
 	}
 	static void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination)
 	{
-		if (TextureObserver != nullptr && source != nullptr && destination != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && source != nullptr && destination != nullptr)
 			TextureObserver->Texture_Updated(source, destination);
 	}
 	static void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level)
 	{
-		if (TextureObserver != nullptr && texture != nullptr)
+		if (TextureObserver != nullptr && Observer_Thread() && texture != nullptr)
 			TextureObserver->Effect_Texture_Written(texture, level);
 	}
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
@@ -820,6 +842,8 @@ protected:
 	static bool						DrawListEnabled;
 	static DX8TextureObserver *TextureObserver;
 	static DX8BufferObserver *BufferObserver;
+	static std::thread::id ObserverThread;
+	static std::atomic<unsigned long long> OffThreadObserverCalls;
 	static unsigned						RenderStates[256];
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];

@@ -50,6 +50,11 @@
 #define WINVER 0x0500 // Required to access GetMonitorInfo in VC6.
 #endif
 
+#include <cstdio>
+#include <pthread.h>
+#include <string>
+#include <mutex>
+#include <map>
 #include "dx8wrapper.h"
 #include "layertexturehook.h"
 #include "FrameMath.h"
@@ -168,6 +173,42 @@ DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getNativeDisplaySize = nullptr;
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getWindowSize = nullptr;
 DX8TextureObserver *DX8Wrapper::TextureObserver = nullptr;
 DX8BufferObserver *DX8Wrapper::BufferObserver = nullptr;
+std::thread::id DX8Wrapper::ObserverThread;
+std::atomic<unsigned long long> DX8Wrapper::OffThreadObserverCalls{0};
+
+namespace
+{
+std::mutex OffThreadMutex;
+std::map<std::string, unsigned long long> OffThreadCalls;
+}
+
+void DX8Wrapper::Record_Off_Thread_Call()
+{
+	char name[64] = {};
+#if defined(__APPLE__) || defined(__linux__)
+	pthread_getname_np(pthread_self(), name, sizeof(name));
+#endif
+	std::lock_guard<std::mutex> lock(OffThreadMutex);
+	++OffThreadCalls[name[0] != '\0' ? name : "unnamed"];
+}
+
+void DX8Wrapper::Off_Thread_Observer_Calls_By_Thread(char *text, unsigned size)
+{
+	if (size == 0)
+		return;
+	text[0] = '\0';
+	std::lock_guard<std::mutex> lock(OffThreadMutex);
+	unsigned used = 0;
+	for (const auto &entry : OffThreadCalls)
+	{
+		const int written = std::snprintf(text + used, size - used, "%s%s:%llu", used == 0 ? "" : ",", entry.first.c_str(), entry.second);
+		if (written < 0 || static_cast<unsigned>(written) >= size - used)
+			break;
+		used += static_cast<unsigned>(written);
+	}
+	if (used == 0)
+		std::snprintf(text, size, "-");
+}
 
 void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 {
@@ -2647,6 +2688,13 @@ void DX8Wrapper::Draw(
 	SNAPSHOT_SAY(("DX8 - draw"));
 
 	Apply_Render_State_Changes();
+	if (BufferObserver != nullptr)
+	{
+		if (render_state.vertex_buffers[0] && render_state.vertex_buffer_types[0] == BUFFER_TYPE_DX8)
+			BufferObserver->Buffer_Drawn(static_cast<DX8VertexBufferClass*>(render_state.vertex_buffers[0])->Get_DX8_Vertex_Buffer());
+		if (render_state.index_buffer && render_state.index_buffer_type == BUFFER_TYPE_DX8)
+			BufferObserver->Buffer_Drawn(static_cast<DX8IndexBufferClass*>(render_state.index_buffer)->Get_DX8_Index_Buffer());
+	}
 
 	// Debug feature to disable triangle drawing...
 	if (!_Is_Triangle_Draw_Enabled()) return;

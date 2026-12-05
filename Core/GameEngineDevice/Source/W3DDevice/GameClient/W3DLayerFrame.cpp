@@ -105,11 +105,38 @@ void W3DLayerFrame::Upload_Old_Frame(const W3DLayerPicture &picture)
 		static_cast<std::uint32_t>(picture.width * picture.height) * 4);
 }
 
+void W3DLayerFrame::Begin()
+{
+	if (FrameOpen)
+		return;
+	Layer->Begin_Frame();
+	BufferTwins->Set_In_Frame(true);
+	FrameOpen = true;
+	++Opened;
+}
+
+void W3DLayerFrame::End()
+{
+	BufferTwins->Set_In_Frame(false);
+	Layer->End_Frame();
+	FrameOpen = false;
+	++Ended;
+}
+
+void W3DLayerFrame::Abandon()
+{
+	if (!FrameOpen)
+		return;
+	Mirrors->Flush();
+	End();
+}
+
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
 	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 	{
+		Abandon();
 		Mirrors->Flush();
 		return;
 	}
@@ -122,7 +149,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		TargetHeight = targetHeight;
 	}
 
-	Layer->Begin_Frame();
+	Begin();
 	Mirrors->Flush();
 	if (oldFrame != nullptr && oldFrame->pixels != nullptr && oldFrame->width > 0 && oldFrame->height > 0)
 		Upload_Old_Frame(*oldFrame);
@@ -167,7 +194,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	presentDesc.gammaRamp = !windowed && HasRamp ? Ramp : nullptr;
 	if (present)
 		Layer->Present_Texture(presentDesc);
-	Layer->End_Frame();
+	End();
 
 	if (picture)
 	{
