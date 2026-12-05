@@ -30,7 +30,7 @@ public:
 
 	std::vector<uint32_t> run()
 	{
-		if (m_shader.major >= 3 || (legacyPixel() && m_shader.minor != 1))
+		if (legacyPixel() && m_shader.minor != 1)
 			throw Unsupported(std::string(m_shader.pixel ? "ps_" : "vs_") + std::to_string(m_shader.major) + "_" +
 				std::to_string(m_shader.minor) + " yet");
 		collect();
@@ -43,6 +43,8 @@ public:
 		{
 			if (m_interface.writesDepth)
 				throw Unsupported("depth output");
+			if (!m_misc.empty())
+				throw Unsupported("vPos and vFace");
 			if (m_colorOutputs.size() > 1 || (m_colorOutputs.size() == 1 && !m_colorOutputs.count(0)))
 				throw Unsupported("colour outputs other than oC0");
 			if (legacyPixel())
@@ -93,7 +95,8 @@ public:
 			relativeConstantFunction();
 		if (m_shader.pixel)
 		{
-			fogFactorFunction();
+			if (m_fogFunction)
+				fogFactorFunction();
 			alphaPassFunction();
 			m_module.entryPoint(ExecutionModel::Fragment, main, "main", m_interfaceIds);
 			m_module.executionMode(main, ExecutionMode::OriginUpperLeft);
@@ -222,6 +225,26 @@ private:
 		m_perVertex = m_module.globalVariable(m_module.typePointer(StorageClass::Output, perVertex), StorageClass::Output);
 		m_interfaceIds.push_back(m_perVertex);
 		m_varyingSlots = m_varyings;
+		if (m_shader.major >= 3)
+		{
+			bool position = false;
+			for (const auto &[reg, slot] : m_outputs)
+			{
+				if (slot.usage == UsagePosition && slot.index == 0)
+				{
+					m_positionRegister = reg;
+					position = true;
+					continue;
+				}
+				if (slot.usage == UsagePointSize)
+					continue;
+				const uint32_t location = slot.usage == UsageFog ? varyingFog : varyingLocation(slot.usage, slot.index);
+				m_varyingSlots[location] = slot;
+				m_outputRegisters[location] = reg;
+			}
+			if (!position)
+				throw Unsupported("vertex shader without position output");
+		}
 		for (uint32_t index = 0; index < 8; ++index)
 			m_varyingSlots.emplace(varyingTexcoord + index, VaryingSlot{UsageTexcoord, index});
 		for (uint32_t index = 0; index < 2; ++index)
@@ -252,7 +275,8 @@ private:
 			m_pixelSources[varyingTexcoord + index] = {RegTexture, index};
 		for (const auto index : m_legacyCoordinates)
 			m_pixelSources[varyingTexcoord + index] = {RegTexture, index};
-		m_pixelSources[varyingFog] = {RegRasterOut, 0};
+		if (m_shader.major < 3)
+			m_pixelSources[varyingFog] = {RegRasterOut, 0};
 		for (const auto &[location, source] : m_pixelSources)
 		{
 			const Id id = m_module.globalVariable(inputPointer, StorageClass::Input);
@@ -260,9 +284,12 @@ private:
 			m_inputIds[location] = id;
 			m_interfaceIds.push_back(id);
 		}
-		m_fragCoord = m_module.globalVariable(inputPointer, StorageClass::Input);
-		m_module.decorate(m_fragCoord, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::FragCoord)});
-		m_interfaceIds.push_back(m_fragCoord);
+		if (m_shader.major < 3)
+		{
+			m_fragCoord = m_module.globalVariable(inputPointer, StorageClass::Input);
+			m_module.decorate(m_fragCoord, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::FragCoord)});
+			m_interfaceIds.push_back(m_fragCoord);
+		}
 		for (const auto &[slot, kind] : m_samplers)
 		{
 			const Dim dim = kind == TextureKind::Cube ? Dim::Cube : kind == TextureKind::Volume ? Dim::Dim3D : Dim::Dim2D;
@@ -289,9 +316,12 @@ private:
 			else
 				m_fogIn = copy;
 		}
-		m_fragDepthValue = m_module.localVariable(m_functionFloat);
-		store(m_fragDepthValue, m_module.op(Op::FDiv, m_float,
-			{floatConstant(1.0f), component(load(m_fragCoord, m_vec4), 3)}));
+		if (m_fragCoord)
+		{
+			m_fragDepthValue = m_module.localVariable(m_functionFloat);
+			store(m_fragDepthValue, m_module.op(Op::FDiv, m_float,
+				{floatConstant(1.0f), component(load(m_fragCoord, m_vec4), 3)}));
+		}
 		const Id zero4 = splatConstant(0.0f);
 		for (unsigned i = 0; i < m_temps; ++i)
 			m_tempIds.push_back(localVec4(zero4));
@@ -307,8 +337,17 @@ private:
 	{
 		if (legacyPixel())
 			store(m_oC0, load(m_tempIds.at(0), m_vec4));
-		m_fogFunction = m_module.newId();
 		m_alphaFunction = m_module.newId();
+		if (m_shader.major < 3)
+			fogEpilogue();
+		const Id passes = m_module.op(Op::FunctionCall, m_bool, {m_alphaFunction, component(load(m_oC0, m_vec4), 3)});
+		discardWhen(m_module.op(Op::LogicalNot, m_bool, {passes}));
+		store(m_colourOutput, load(m_oC0, m_vec4));
+	}
+
+	void fogEpilogue()
+	{
+		m_fogFunction = m_module.newId();
 		const Id vec3 = m_module.typeVector(m_float, 3);
 		const Id colour = load(m_oC0, m_vec4);
 		const Id fogColour = fixedRegister(1);
@@ -319,9 +358,6 @@ private:
 		const Id mixed = ext(Glsl450::FMix, vec3, {fogRgb, colourRgb, m_module.op(Op::CompositeConstruct, vec3, {factor, factor, factor})});
 		const Id current = load(m_oC0, m_vec4);
 		store(m_oC0, m_module.op(Op::VectorShuffle, m_vec4, {current, mixed, 4, 5, 6, 3}));
-		const Id passes = m_module.op(Op::FunctionCall, m_bool, {m_alphaFunction, component(load(m_oC0, m_vec4), 3)});
-		discardWhen(m_module.op(Op::LogicalNot, m_bool, {passes}));
-		store(m_colourOutput, load(m_oC0, m_vec4));
 	}
 
 	void discardWhen(Id condition)
@@ -442,6 +478,14 @@ private:
 		store(m_oFog, floatConstant(0.0f));
 		m_oPts = m_module.localVariable(m_functionFloat);
 		store(m_oPts, floatConstant(0.0f));
+		if (m_shader.major >= 3)
+		{
+			const Id origin = m_module.constantComposite(m_vec4,
+				{floatConstant(0.0f), floatConstant(0.0f), floatConstant(0.0f), floatConstant(1.0f)});
+			for (const auto &[reg, slot] : m_outputs)
+				m_outputLocals[reg] = localVec4(slot.usage == UsagePosition && slot.index == 0 ? origin : zero4);
+			return;
+		}
 		for (unsigned i = 0; i < 2; ++i)
 			m_oD[i] = localVec4(zero4);
 		for (unsigned i = 0; i < 8; ++i)
@@ -450,7 +494,7 @@ private:
 
 	void vertexEpilogue()
 	{
-		const Id p = load(m_oPos, m_vec4);
+		const Id p = load(m_shader.major >= 3 ? m_outputLocals.at(m_positionRegister) : m_oPos, m_vec4);
 		const Id outputVec4 = m_module.typePointer(StorageClass::Output, m_vec4);
 		store(m_module.op(Op::AccessChain, outputVec4, {m_perVertex, intConstant(0)}), p);
 		if (clipPlanes())
@@ -468,7 +512,10 @@ private:
 		for (const auto &[location, slot] : m_varyingSlots)
 		{
 			Id value;
-			if (!m_varyings.count(location))
+			if (m_shader.major >= 3)
+				value = m_outputRegisters.count(location) ? load(m_outputLocals.at(m_outputRegisters.at(location)), m_vec4) :
+					splatConstant(0.0f);
+			else if (!m_varyings.count(location))
 				value = splatConstant(0.0f);
 			else if (slot.usage == UsageTexcoord)
 				value = load(m_oT.at(slot.index), m_vec4);
@@ -548,7 +595,10 @@ private:
 					return load(m_oPos, m_vec4);
 				return splat(load(index == 1 ? m_oFog : m_oPts, m_float));
 			case RegAttrOut: return load(m_oD.at(index), m_vec4);
-			case RegTexcoordOut: return load(m_oT.at(index), m_vec4);
+			case RegTexcoordOut:
+				if (m_shader.major >= 3)
+					return load(m_outputLocals.at(index), m_vec4);
+				return load(m_oT.at(index), m_vec4);
 			case RegColorOut:
 				if (index != 0)
 					break;
@@ -780,6 +830,15 @@ private:
 		return operand.modifier == ModNot ? m_module.op(Op::LogicalNot, m_bool, {value}) : value;
 	}
 
+	Id compare(uint32_t control, Id a, Id b)
+	{
+		static const std::array<Op, 7> comparisons{Op::FOrdLessThanEqual, Op::FOrdGreaterThan, Op::FOrdEqual,
+			Op::FOrdGreaterThanEqual, Op::FOrdLessThan, Op::FUnordNotEqual, Op::FOrdLessThanEqual};
+		if (control < 1 || control > 6)
+			throw Unsupported("comparison " + std::to_string(control));
+		return m_module.op(comparisons[control], m_bool, {a, b});
+	}
+
 	Id intRegisterComponent(uint32_t index, uint32_t component)
 	{
 		const auto def = m_intDefs.find(index);
@@ -944,7 +1003,10 @@ private:
 					return m_oPos;
 				return destination.index == 1 ? m_oFog : m_oPts;
 			case RegAttrOut: return m_oD.at(destination.index);
-			case RegTexcoordOut: return m_oT.at(destination.index);
+			case RegTexcoordOut:
+				if (m_shader.major >= 3)
+					return m_outputLocals.at(destination.index);
+				return m_oT.at(destination.index);
 		}
 		throw Unsupported("register type " + std::to_string(destination.type) + " as a destination");
 	}
@@ -1001,6 +1063,15 @@ private:
 			case OpTexkill: kill(instruction); return;
 			case OpTexbem: bump(instruction); return;
 			case OpEndRep: endLoop(); return;
+			case OpIfc:
+			{
+				const Branch branch{m_module.newId(), m_module.newId(), m_module.newId(), false};
+				m_module.selection(compare(instruction.control, scalarSource(instruction, 0), scalarSource(instruction, 1)),
+					branch.then, branch.otherwise, branch.merge);
+				m_module.label(branch.then);
+				m_branches.push_back(branch);
+				return;
+			}
 			case OpIf:
 			{
 				const Branch branch{m_module.newId(), m_module.newId(), m_module.newId(), false};
@@ -1082,6 +1153,8 @@ private:
 	std::vector<Id> m_interfaceIds, m_tempIds;
 	Id m_addressId = 0, m_oPos = 0, m_oFog = 0, m_oPts = 0;
 	std::array<Id, 2> m_oD{};
+	std::map<uint32_t, Id> m_outputLocals, m_outputRegisters;
+	uint32_t m_positionRegister = 0;
 	std::array<Id, 8> m_oT{};
 	Id m_crel = 0, m_crelType = 0;
 };
