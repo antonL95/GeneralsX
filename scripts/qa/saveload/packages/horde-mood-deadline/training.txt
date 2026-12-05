@@ -1,20 +1,20 @@
 199 create PlyrCivilian HordeMoodDeadlinePhasePad 0 125,3800,0
 200 create Player_1 HordeMoodDeadlineSubject 0 1450,430,90
-200 create Player_1 HordeMoodDeadlineSubject 1 1050,430,90
+200 create Player_1 HordeMoodDeadlineControl 0 1050,430,90
 205 attackmove Player_1 HordeMoodDeadlineSubject 0 200,0
-205 attackmove Player_1 HordeMoodDeadlineSubject 1 200,0
+205 attackmove Player_1 HordeMoodDeadlineControl 0 200,0
 237 attack-move-mood-set-deadline Player_1 HordeMoodDeadlineSubject 0 246
-237 attack-move-mood-set-deadline Player_1 HordeMoodDeadlineSubject 1 246
+237 attack-move-mood-set-deadline Player_1 HordeMoodDeadlineControl 0 246
 242 create PlyrCreeps HordeMoodDeadlineBait 0 1530,485,0
 244 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 0
-244 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 1
+244 attack-move-mood-clock Player_1 HordeMoodDeadlineControl 0
 246 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 0
-246 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 1
+246 attack-move-mood-clock Player_1 HordeMoodDeadlineControl 0
 247 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 0
-247 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 1
+247 attack-move-mood-clock Player_1 HordeMoodDeadlineControl 0
 254 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 0
-254 attack-move-mood-clock Player_1 HordeMoodDeadlineSubject 1
+254 attack-move-mood-clock Player_1 HordeMoodDeadlineControl 0
 275 destroy Player_1 HordeMoodDeadlineSubject 0
-275 destroy Player_1 HordeMoodDeadlineSubject 1
+275 destroy Player_1 HordeMoodDeadlineControl 0
 275 destroy PlyrCreeps HordeMoodDeadlineBait 0
 275 destroy PlyrCivilian HordeMoodDeadlinePhasePad 0
