@@ -22,6 +22,7 @@ struct DeviceCounts
 	unsigned shaders = 0;
 	unsigned pipelines = 0;
 	unsigned fixedKeys = 0;
+	unsigned postPasses = 0;
 	unsigned failures = 0;
 };
 
@@ -33,10 +34,13 @@ public:
 	void effect(const std::filesystem::path &file);
 	void fixedCaptures(const std::filesystem::path &folder);
 	bool missingInputDraw();
+	bool postPasses();
 	const DeviceCounts &counts() const { return m_counts; }
 
 private:
 	void fixedDraw(const RetailShader::FixedDrawState &state, const std::vector<uint32_t> &ps, const std::string &label);
+	bool postCopyDraw(Render::PipelineId copy);
+	bool readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels);
 	void fail(const std::string &label, const std::string &stage, const std::string &message);
 	bool pipeline(const RetailShader::Translation &vertex, Render::ShaderId vertexId, Render::ShaderId pixelId,
 		const RetailShader::PassState &state, bool positionOnly, const std::string &label);

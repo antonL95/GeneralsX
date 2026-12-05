@@ -95,6 +95,7 @@ add_executable(retail_shader_handwritten
     CoverageMetal.mm
     GpuRun.h
     HandWrittenTrial.cpp
+    PostTokens.h
     MetalRun.mm
     SpirvPatch.cpp
     SpirvPatch.h
@@ -122,6 +123,7 @@ add_executable(retail_shader_device
     DeviceMain.cpp
     FixedSynthetic.cpp
     FixedSynthetic.h
+    PostTokens.h
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RetailPass.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp

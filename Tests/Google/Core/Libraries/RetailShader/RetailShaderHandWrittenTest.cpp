@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -321,4 +322,37 @@ TEST(RetailShaderHandWrittenTest, ColorLookupAtlasMatchesContract)
 TEST(RetailShaderHandWrittenTest, WaterReflectionShaderMatchesContract)
 {
 	checkPixelShader({"WaterReflection", waterReflectionTokens, 1, 1, {0}, {0}});
+}
+
+TEST(RetailShaderHandWrittenTest, PostQuadVertexFeedsEveryPostPixelShader)
+{
+	const Translation vertex = postQuadVertex();
+	EXPECT_FALSE(vertex.interface.pixel);
+	EXPECT_TRUE(vertex.interface.inputs.empty());
+	EXPECT_EQ(vertex.interface.floatConstantsUsed, postQuadShiftRegister + 1);
+	EXPECT_NE(vertex.text.find("gl_VertexIndex"), std::string::npos);
+
+	const std::span<const uint32_t> pixels[] = {bloomExtractTokens, bloomBlur4TapTokens, bloomCompositeHdrTokens,
+		postCopyTokens, bloomCompositeTokens, toneMapOnlyTokens, postFxaaTokens, glowBlur4TapTokens, colorLookupAtlasTokens};
+	for (const auto tokens : pixels)
+	{
+		std::string error;
+		const auto pixel = handWrittenShader(tokens, error);
+		ASSERT_TRUE(pixel.has_value()) << error;
+		for (const auto &input : pixel->interface.varyings)
+		{
+			const auto fed = std::find_if(vertex.interface.varyings.begin(), vertex.interface.varyings.end(),
+				[&](const auto &output) { return output.location == input.location; });
+			ASSERT_NE(fed, vertex.interface.varyings.end()) << "location " << input.location;
+			EXPECT_EQ(fed->usage, input.usage) << "location " << input.location;
+			EXPECT_EQ(fed->usageIndex, input.usageIndex) << "location " << input.location;
+		}
+	}
+
+#ifdef RETAIL_SHADER_HAS_SPIRV
+	std::string error;
+	const auto spirv = spirvFromGlsl(vertex.text, false, error);
+	ASSERT_TRUE(spirv.has_value()) << error;
+	EXPECT_EQ((*spirv)[0], 0x07230203u);
+#endif
 }

@@ -2,10 +2,12 @@
 
 #include "Capture.h"
 #include "FixedSynthetic.h"
+#include "PostTokens.h"
 #include "RetailPass.h"
 #include "RetailShader/Bytecode.h"
 #include "RetailShader/FixedDraw.h"
 #include "RetailShader/FixedFunction.h"
+#include "RetailShader/HandWritten.h"
 #include "RetailShader/Spirv.h"
 #include "retailfx.h"
 #include "retailfxstate.h"
@@ -15,6 +17,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <set>
 #include <thread>
 #include <vector>
@@ -375,16 +378,8 @@ bool DeviceCheck::missingInputDraw()
 	draw.vertexCount = 3;
 	m_device->Draw(draw);
 	m_device->End_Pass();
-	Render::TextureRegion region;
-	region.width = 4;
-	region.height = 4;
-	const Render::ReadbackId readback = m_device->Read_Texture(target, region);
-	m_device->End_Frame();
-	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-	while (!m_device->Readback_Ready(readback) && std::chrono::steady_clock::now() < end)
-		std::this_thread::sleep_for(std::chrono::milliseconds(1));
-	std::vector<std::uint8_t> pixels(4 * 4 * 4);
-	if (!m_device->Take_Readback(readback, pixels.data(), 16))
+	std::vector<std::uint8_t> pixels;
+	if (!readPixels(target, 4, 4, pixels))
 	{
 		fail("missing-input-draw", "readback", "no readback");
 		return false;
@@ -395,6 +390,158 @@ bool DeviceCheck::missingInputDraw()
 			fail("missing-input-draw", "pixel", "pixel " + std::to_string(i) + " is " + std::to_string(pixels[i * 4 + 2]) + " " + std::to_string(pixels[i * 4 + 1]) + " " + std::to_string(pixels[i * 4]) + " " + std::to_string(pixels[i * 4 + 3]) + ", not the (0, 0, 0, 1) missing input colour");
 			return false;
 		}
+	return true;
+}
+
+
+bool DeviceCheck::readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels)
+{
+	Render::TextureRegion region;
+	region.width = width;
+	region.height = height;
+	const Render::ReadbackId readback = m_device->Read_Texture(target, region);
+	m_device->End_Frame();
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!m_device->Readback_Ready(readback) && std::chrono::steady_clock::now() < end)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	pixels.assign(width * height * 4, 0);
+	return m_device->Take_Readback(readback, pixels.data(), width * 4);
+}
+
+bool DeviceCheck::postPasses()
+{
+	std::string error;
+	auto vertex = RetailShader::postQuadVertex();
+	if (!RetailShader::finishWithSpirv(vertex, false, error))
+	{
+		fail("post-quad", "glsl", error);
+		return false;
+	}
+	Render::ShaderId vertexId;
+	if (!shader(vertex, "post-quad vs", &vertexId))
+		return false;
+	const std::pair<const char *, std::span<const std::uint32_t>> passes[] = {{"BloomExtract", bloomExtractTokens},
+		{"BloomBlur4Tap", bloomBlur4TapTokens}, {"BloomCompositeHDR", bloomCompositeHdrTokens}, {"Copy", postCopyTokens},
+		{"BloomComposite", bloomCompositeTokens}, {"ToneMapOnly", toneMapOnlyTokens}, {"FXAA", postFxaaTokens},
+		{"GlowBlur4Tap", glowBlur4TapTokens}, {"ColorLookupAtlas", colorLookupAtlasTokens}};
+	const Render::VertexLayoutId layout = m_device->Create_Vertex_Layout(Render::VertexLayoutDesc{});
+	Render::PipelineId copy;
+	bool built = true;
+	for (const auto &[name, tokens] : passes)
+	{
+		const std::string label = std::string("post ") + name;
+		auto pixel = RetailShader::handWrittenShader(tokens, error);
+		if (!pixel || !RetailShader::finishWithSpirv(*pixel, true, error))
+		{
+			fail(label, "post-pixel", error);
+			built = false;
+			continue;
+		}
+		Render::ShaderId pixelId;
+		if (!shader(*pixel, label + " ps", &pixelId))
+		{
+			built = false;
+			continue;
+		}
+		Render::PipelineDesc desc;
+		desc.vertexShader = vertexId;
+		desc.pixelShader = pixelId;
+		desc.vertexLayout = layout;
+		desc.raster.cull = Render::CullMode::None;
+		desc.depthStencil.depthTest = false;
+		desc.depthStencil.depthWrite = false;
+		desc.targets.colorCount = 1;
+		desc.targets.color[0] = Render::PixelFormat::BGRA8;
+		desc.label = label.c_str();
+		const Render::PipelineId pipeline = m_device->Create_Pipeline(desc, &error);
+		if (!pipeline)
+		{
+			fail(label, "pipeline", error);
+			built = false;
+			continue;
+		}
+		++m_counts.pipelines;
+		++m_counts.postPasses;
+		if (std::string_view(name) == "Copy")
+			copy = pipeline;
+	}
+	return built && copy && postCopyDraw(copy);
+}
+
+bool DeviceCheck::postCopyDraw(Render::PipelineId copy)
+{
+	constexpr std::uint32_t width = 8;
+	constexpr std::uint32_t height = 6;
+	std::vector<std::uint8_t> source(width * height * 4);
+	for (std::uint32_t i = 0; i < width * height; ++i)
+	{
+		source[i * 4] = static_cast<std::uint8_t>(i * 5);
+		source[i * 4 + 1] = static_cast<std::uint8_t>(255 - i * 3);
+		source[i * 4 + 2] = static_cast<std::uint8_t>((i % width) * 30);
+		source[i * 4 + 3] = static_cast<std::uint8_t>((i / width) * 40 + 15);
+	}
+	Render::TextureDesc sourceDesc;
+	sourceDesc.format = Render::PixelFormat::BGRA8;
+	sourceDesc.width = width;
+	sourceDesc.height = height;
+	const Render::TextureId texture = m_device->Create_Texture(sourceDesc);
+	Render::TextureRegion region;
+	region.width = width;
+	region.height = height;
+	m_device->Upload_Texture(texture, region, source.data(), width * 4, width * height * 4);
+	Render::TextureDesc targetDesc = sourceDesc;
+	targetDesc.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
+	const Render::TextureId target = m_device->Create_Texture(targetDesc);
+	Render::SamplerDesc samplerDesc;
+	samplerDesc.addressU = Render::AddressMode::Clamp;
+	samplerDesc.addressV = Render::AddressMode::Clamp;
+	samplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId sampler = m_device->Create_Sampler(samplerDesc);
+
+	std::vector<float> vertexUniforms(256, 0.0f);
+	vertexUniforms[RetailShader::postQuadShiftRegister * 4] = 1.0f / width;
+	vertexUniforms[RetailShader::postQuadShiftRegister * 4 + 1] = 1.0f / height;
+	const std::vector<float> pixelUniforms(256, 0.0f);
+	Render::BufferDesc vertexBuffer;
+	vertexBuffer.usage = Render::BufferUsage::Uniform;
+	vertexBuffer.bytes = static_cast<std::uint32_t>(vertexUniforms.size() * sizeof(float));
+	vertexBuffer.initialData = vertexUniforms.data();
+	Render::BufferDesc pixelBuffer = vertexBuffer;
+	pixelBuffer.initialData = pixelUniforms.data();
+	const Render::BufferId vertexBlock = m_device->Create_Buffer(vertexBuffer);
+	const Render::BufferId pixelBlock = m_device->Create_Buffer(pixelBuffer);
+
+	m_device->Begin_Frame();
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = Render::LoadAction::Clear;
+	m_device->Begin_Pass(pass);
+	m_device->Set_Pipeline(copy);
+	m_device->Set_Viewport({0.0f, 0.0f, float(width), float(height), 0.0f, 1.0f});
+	m_device->Set_Uniforms(Render::ShaderStage::Vertex, {vertexBlock, 0, vertexBuffer.bytes});
+	m_device->Set_Uniforms(Render::ShaderStage::Pixel, {pixelBlock, 0, pixelBuffer.bytes});
+	const Render::TextureBinding binding{texture, sampler};
+	m_device->Set_Textures(Render::ShaderStage::Pixel, 0, &binding, 1);
+	Render::DrawArguments draw;
+	draw.vertexCount = 3;
+	m_device->Draw(draw);
+	m_device->End_Pass();
+	std::vector<std::uint8_t> pixels;
+	if (!readPixels(target, width, height, pixels))
+	{
+		fail("post-copy-draw", "readback", "no readback");
+		return false;
+	}
+	for (std::uint32_t i = 0; i < width * height; ++i)
+		for (std::uint32_t channel = 0; channel < 4; ++channel)
+			if (pixels[i * 4 + channel] != source[i * 4 + channel])
+			{
+				fail("post-copy-draw", "pixel", "pixel " + std::to_string(i % width) + "," + std::to_string(i / width) + " channel " +
+					std::to_string(channel) + " is " + std::to_string(pixels[i * 4 + channel]) + ", source texel is " +
+					std::to_string(source[i * 4 + channel]));
+				return false;
+			}
 	return true;
 }
 

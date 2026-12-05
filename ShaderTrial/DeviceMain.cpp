@@ -113,8 +113,10 @@ int main(int argc, char **argv)
 	if (argc > 2)
 		check.fixedCaptures(argv[2]);
 	const bool drawn = check.missingInputDraw();
+	const bool post = check.postPasses();
 	const auto &counts = check.counts();
-	std::printf("device\tprograms=%u\tcreated=%u\tclip=%u/%u\tunique=%u\tpipelines=%u\tfixed-keys=%u\tfailures=%u\tmissing-input-draw=%s\n", programs,
-		created, clips, vertices, counts.shaders, counts.pipelines, counts.fixedKeys, counts.failures, drawn ? "ok" : "fail");
-	return counts.failures || created != programs || clips != vertices ? 1 : 0;
+	std::printf("device\tprograms=%u\tcreated=%u\tclip=%u/%u\tunique=%u\tpipelines=%u\tfixed-keys=%u\tpost-passes=%u\tfailures=%u\tmissing-input-draw=%s\tpost-copy-draw=%s\n",
+		programs, created, clips, vertices, counts.shaders, counts.pipelines, counts.fixedKeys, counts.postPasses, counts.failures,
+		drawn ? "ok" : "fail", post ? "ok" : "fail");
+	return counts.failures || created != programs || clips != vertices || !drawn || !post ? 1 : 0;
 }

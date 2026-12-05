@@ -329,6 +329,37 @@ Translation waveVertex(bool clipPlanes)
 
 }
 
+Translation postQuadVertex()
+{
+	Interface iface;
+	iface.pixel = false;
+	iface.major = 1;
+	iface.minor = 1;
+	iface.floatConstantsUsed = postQuadShiftRegister + 1;
+
+	std::string glsl = "#version 450\n" + Glsl::uniformBlock(false, iface.floatConstantsUsed, 0) + "invariant gl_Position;\n";
+	std::string body;
+	for (uint32_t tap = 0; tap < postQuadTaps; ++tap)
+	{
+		const uint32_t loc = varyingTexcoord + tap;
+		glsl += "layout(location = " + text(loc) + ") out vec4 out_l" + text(loc) + ";\n";
+		iface.varyings.push_back({loc, UsageTexcoord, tap});
+		body += "\tout_l" + text(loc) + " = vec4(corner + U.c[" + text(tap) + "].xy, 0.0, 1.0);\n";
+	}
+	glsl += "layout(location = " + text(varyingFog) + ") out vec4 out_l" + text(varyingFog) + ";\n";
+	iface.varyings.push_back({varyingFog, UsageFog, 0});
+
+	const std::string shift = "U.c[" + text(postQuadShiftRegister) + "]";
+	glsl += "void main()\n{\n"
+		"\tvec2 corner = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));\n"
+		"\tgl_Position = vec4(corner.x * 2.0 - 1.0 - " + shift + ".x, 1.0 - corner.y * 2.0 + " + shift + ".y, 0.0, 1.0);\n" +
+		body +
+		"\tout_l" + text(varyingFog) + " = vec4(1.0);\n"
+		"}\n";
+
+	return {std::move(glsl), {}, "main", std::move(iface)};
+}
+
 std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options)
 {
 	(void)error;
