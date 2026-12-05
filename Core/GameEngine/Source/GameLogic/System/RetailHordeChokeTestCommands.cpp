@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Object.h"
@@ -84,6 +86,30 @@ void logHordeChoke(const RetailTestCommands::Context& ctx)
 		ctx.frame, active, ai && ai->isMoving(), blockedRoutes, inThroat, throughCorner, penetration, slotError, steering,
 		position.x, position.y);
 }
+
+void logFormationStep(const RetailTestCommands::Context& ctx)
+{
+	const Object* rider = ctx.requireObject(true);
+	if (!rider || !ctx.hasPosition || !rider->getAI())
+		return;
+	HordeContain::FormationGoal goal{};
+	goal.position = ctx.groundLocation();
+	const Coord3D* start = rider->getPosition();
+	const auto layer = rider->getLayer();
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	ICoord2D startIndex, targetIndex;
+	if (pathfinder->worldToCell(start, &startIndex) || pathfinder->worldToCell(&goal.position, &targetIndex))
+		return;
+	const auto* startCell = pathfinder->getCell(layer, startIndex.x, startIndex.y);
+	const auto* targetCell = pathfinder->getCell(layer, targetIndex.x, targetIndex.y);
+	if (!startCell || !targetCell)
+		return;
+	std::fprintf(stderr, "TEST formation-step %u %s start=%d,%d,%d target=%d,%d,%d layer=%d,%d,%d allowed=%d\n",
+		ctx.frame, ctx.argument, startIndex.x, startIndex.y, static_cast<Int>(startCell->getType()),
+		targetIndex.x, targetIndex.y, static_cast<Int>(targetCell->getType()), static_cast<Int>(layer),
+		static_cast<Int>(startCell->getLayer()), static_cast<Int>(targetCell->getLayer()),
+		HordeContain::canSteerToFormationGoal(rider, goal));
+}
 }
 #endif
 
@@ -93,6 +119,7 @@ void registerRetailHordeChokeTestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("horde-choke", logHordeChoke);
+	registerAction("formation-step-target", logFormationStep);
 #endif
 }
 }
