@@ -19,7 +19,10 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
+#include <string_view>
 
 namespace
 {
@@ -27,6 +30,25 @@ namespace
 void pushQuad(std::vector<uint32_t> &indices, uint32_t base)
 {
 	indices.insert(indices.end(), {base, base + 2, base + 3, base, base + 1, base + 2});
+}
+
+bool heldCheckWanted()
+{
+	static const bool wanted = std::getenv("GENERALSX_TEST_TERRAIN_HELD_CHECK") != nullptr;
+	return wanted;
+}
+
+bool heldBumpSkipped(std::string_view input)
+{
+	static const char *skip = std::getenv("GENERALSX_TEST_TERRAIN_HELD_SKIP");
+	return skip != nullptr && input == skip;
+}
+
+bool sameSpan(const std::vector<RetailFX::TerrainVertex> &copy, const std::vector<RetailFX::TerrainVertex> &vertices,
+	std::size_t start, std::size_t end)
+{
+	return copy.size() == end - start &&
+		(copy.empty() || std::memcmp(copy.data(), vertices.data() + start, copy.size() * sizeof(RetailFX::TerrainVertex)) == 0);
 }
 
 std::atomic<std::uint64_t> nextHeldSerial{1};
@@ -80,6 +102,9 @@ struct RetailTerrainBlock
 	std::size_t baseEnd = 0;
 	std::size_t blendStart = 0;
 	std::size_t blendEnd = 0;
+	std::uint64_t checkedGeneration = 0;
+	std::vector<RetailFX::TerrainVertex> checkBase;
+	std::vector<RetailFX::TerrainVertex> checkBlend;
 };
 
 class RetailTerrainRuntime
@@ -334,9 +359,12 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	};
 
 	RetailTerrainKey key;
-	key.lightScale[0] = lightScale.red;
-	key.lightScale[1] = lightScale.green;
-	key.lightScale[2] = lightScale.blue;
+	if (!heldBumpSkipped("light"))
+	{
+		key.lightScale[0] = lightScale.red;
+		key.lightScale[1] = lightScale.green;
+		key.lightScale[2] = lightScale.blue;
+	}
 	key.sun[0] = sun.red;
 	key.sun[1] = sun.green;
 	key.sun[2] = sun.blue;
@@ -348,7 +376,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	key.taintColor[2] = taintColor.blue;
 	key.encodingScale = encodingScale;
 	key.applyTaint = applyTaint;
-	key.taintRevision = applyTaint ? TheTerrainLogic->retailTaintRevision() : 0;
+	key.taintRevision = applyTaint && !heldBumpSkipped("taint") ? TheTerrainLogic->retailTaintRevision() : 0;
 	key.shadowReady = shadowReady;
 	if (runtime.keyGeneration == 0 || !(key == runtime.key))
 	{
@@ -374,7 +402,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		for (Int x = 0; x < m_numVBTilesX; ++x)
 		{
 			auto &block = runtime.blocks[static_cast<std::size_t>(y * m_numVBTilesX + x)];
-			const std::uint64_t backupGeneration = backupBlockGeneration(x, y);
+			const std::uint64_t backupGeneration = heldBumpSkipped("backup") ? 0 : backupBlockGeneration(x, y);
 			if (block.generation == 0 || block.backupGeneration != backupGeneration || block.keyGeneration != runtime.keyGeneration)
 			{
 				block.backupGeneration = backupGeneration;
@@ -431,6 +459,30 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, zWrite);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
 
+	if (heldCheckWanted())
+	{
+		std::size_t same = 0;
+		std::size_t replaced = 0;
+		std::size_t stale = 0;
+		for (auto &block : runtime.blocks)
+		{
+			if (block.checkedGeneration == block.generation)
+			{
+				const bool equal = sameSpan(block.checkBase, runtime.base, block.baseStart, block.baseEnd) &&
+					sameSpan(block.checkBlend, runtime.blend, block.blendStart, block.blendEnd);
+				++(equal ? same : stale);
+				if (equal)
+					continue;
+			}
+			else
+				++replaced;
+			block.checkedGeneration = block.generation;
+			block.checkBase.assign(runtime.base.begin() + block.baseStart, runtime.base.begin() + block.baseEnd);
+			block.checkBlend.assign(runtime.blend.begin() + block.blendStart, runtime.blend.begin() + block.blendEnd);
+		}
+		std::fprintf(stderr, "TEST terrain-held-check frame=%u blocks=%zu same=%zu replaced=%zu stale=%zu\n",
+			TheGameClient ? TheGameClient->getFrame() : 0u, runtime.blocks.size(), same, replaced, stale);
+	}
 	if (runtime.blockIndices.empty())
 		for (uint32_t quad = 0; quad < VERTEX_BUFFER_TILE_LENGTH * VERTEX_BUFFER_TILE_LENGTH; ++quad)
 			pushQuad(runtime.blockIndices, quad * 4);
