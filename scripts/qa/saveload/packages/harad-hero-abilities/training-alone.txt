@@ -1,2 +1,7 @@
 274 pkg20-fx-list Player_1 HaradCaranLambar 0 FX_CaranShatterhammer
 274 hero-ability-probe PlyrCreeps GondorBattleTower 0 breaker_before
+800 pkg20-fx-list Player_1 HaradBurodapan 0 FX_BurodapanGiveNothingBack
+805 paused-ocl-probe Player_1 HaradBurodapan 0 Command_GiveNothingBack 2370 2560
+806 hero-ability-press Player_1 HaradBurodapan 0 Command_GiveNothingBack 2370 2560
+825 hero-ability-probe Player_1 HaradBurodapan 0 givenothing_water|SpecialAbilityGiveNothingBack
+827 paused-ocl-probe Player_1 HaradBurodapan 0 Command_GiveNothingBack 2330 2580

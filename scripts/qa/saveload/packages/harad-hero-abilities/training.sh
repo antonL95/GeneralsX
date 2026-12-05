@@ -2,10 +2,17 @@ trace_active() {
     grep -q '^274 pkg20-fx-list Player_1 HaradCaranLambar 0 FX_CaranShatterhammer$' "$out/commands.txt"
 }
 
+give_nothing_control() {
+    grep -q '^805 paused-ocl-probe Player_1 HaradBurodapan 0 Command_GiveNothingBack 2370 2560$' "$out/commands.txt"
+}
+
 prepare() {
     trace_active || return 0
     for run_phase in start resume; do
         printf '%s\n' 'GENERALSX_TEST_TRACE_FX_POSITION=harad1514:270-400' >> "$out/$run_phase.env"
+        if give_nothing_control; then
+            printf '%s\n' 'GENERALSX_TEST_TRACE_FX_OBJECT=harad1514:825-940' >> "$out/$run_phase.env"
+        fi
     done
 }
 
@@ -27,6 +34,17 @@ check_breaker_fx() {
     require_line 274 '^TEST hero-ability-probe frame=274 tag=breaker_before .* hp=1500\.0/1500\.0 ' caran-breaker-full-health &&
     require_line 310 '^TEST hero-ability-probe frame=310 tag=breaker_mid .* cond=[^ ]*SPECIAL_WEAPON_ONE[^ ]*UNPACKING' caran-breaker-animation &&
     require_fx FX_CaranShatterhammer position 311
+}
+
+check_give_nothing_back() {
+    give_nothing_control || return 0
+    require_line 805 '^TEST paused-ocl-probe frame=805 ready=1 allowed=0 target=0 water=1$' buro-givenothing-water-rejected &&
+    require_line 806 '^TEST hero-ability-press frame=806 .* button=Command_GiveNothingBack .* accepted=1' buro-givenothing-water-order &&
+    require_line 825 '^TEST hero-ability-probe frame=825 tag=givenothing_water .* power=SpecialAbilityGiveNothingBack ready=1 .* active=0$' buro-givenothing-water-still-ready &&
+    require_line 827 '^TEST paused-ocl-probe frame=827 ready=1 allowed=1 target=1 water=0$' buro-givenothing-land-allowed &&
+    require_line 907 '^TEST damage frame=907 weapon=BurodapanGiveNothingBackWeaponWarhead .* victim=[0-9]+\(GondorFighter\) .* health=350\.00->[0-2][0-9][0-9]\.' buro-givenothing-warhead-damage &&
+    require_line 910 '^TEST hero-ability-probe frame=910 tag=givenothing_caster .* cond=[^ ]*PACKING[^ ]*SPECIAL_WEAPON_ONE' buro-givenothing-animation &&
+    require_fx FX_BurodapanGiveNothingBack object 907
 }
 
 require_line() {
@@ -74,6 +92,7 @@ check() {
     require_line 830 '^TEST hero-ability-press frame=830 .* button=Command_GiveNothingBack .* accepted=1' buro-givenothing-press &&
     require_line 910 '^TEST hero-ability-probe frame=910 tag=givenothing_caster .* ready=0' buro-givenothing-recharge &&
     require_line 885 '^TEST hero-ability-world frame=885 tag=givenothing_fx template=BurodapanGiveNothingBackFX .* total=[1-9]' buro-givenothing-fx &&
+    check_give_nothing_back &&
     require_line 990 '^TEST hero-ability-press frame=990 .* button=Command_SpecialAbilityWateryGraves .* accepted=1' buro-watery-press &&
     require_line 1060 '^TEST hero-ability-probe frame=1060 tag=watery_caster .* ready=0' buro-watery-recharge &&
     require_line 1060 '^TEST hero-ability-probe frame=1060 tag=watery_after .* mods=BurodapanWateryGravesStructureWeapon' buro-watery-mod &&
