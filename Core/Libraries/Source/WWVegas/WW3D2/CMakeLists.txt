@@ -183,6 +183,8 @@ set(WW3D2_SRC
     RenderTextureFormat.h
     RenderTextureSampler.cpp
     RenderTextureSampler.h
+    RenderHeldArrays.cpp
+    RenderHeldArrays.h
     RenderSkinStreams.cpp
     RenderSkinStreams.h
     RenderVertexElements.cpp
