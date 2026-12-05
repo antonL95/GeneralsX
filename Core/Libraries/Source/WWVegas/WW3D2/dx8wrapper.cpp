@@ -627,6 +627,7 @@ namespace
 	using DrawListNameTexture = void (WINAPI *)(void *, const char *);
 	using DrawListLabel = void (WINAPI *)(const char *);
 	using DrawListSource = void (WINAPI *)(const char *, uint32_t);
+	using DrawListEngineImage = void (WINAPI *)(const void *);
 
 	struct DrawListEntryPoints
 	{
@@ -635,6 +636,7 @@ namespace
 		DrawListNameTexture nameTexture = nullptr;
 		DrawListLabel label = nullptr;
 		DrawListSource source = nullptr;
+		DrawListEngineImage engineImage = nullptr;
 	};
 
 	const DrawListEntryPoints &Draw_List_Entry_Points()
@@ -647,6 +649,7 @@ namespace
 			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
 			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
 			points.source = reinterpret_cast<DrawListSource>(GetProcAddress(D3D8Lib, "DXVKDrawListSource"));
+			points.engineImage = reinterpret_cast<DrawListEngineImage>(GetProcAddress(D3D8Lib, "DXVKDrawListEngineImage"));
 			if (!points.frame || !points.nameTexture || !points.label)
 				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST or GENERALSX_SAMPLER_CENSUS is set but the d3d8 library lacks the draw list entry points\n");
 		}
@@ -1092,6 +1095,13 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 		if (D3D8Lib == nullptr) {
 			fprintf(stderr, "ERROR: DX8Wrapper::Init() - Failed to load D3D8 library\n");
 			return false;	// Return false at this point if init failed
+		}
+
+		if (DrawListSourcesEnabled)
+		{
+			static const char imageAnchor = 0;
+			if (const auto call = Draw_List_Entry_Points().engineImage)
+				call(&imageAnchor);
 		}
 
 		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Getting Direct3DCreate8 function pointer...\n");

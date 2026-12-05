@@ -89,10 +89,10 @@ index e4c5213..68ccf7a 100644
 +
  }
 diff --git a/src/d3d9/d3d9.sym b/src/d3d9/d3d9.sym
-index bbfaee0..e370925 100644
+index bbfaee0..74cf8cd 100644
 --- a/src/d3d9/d3d9.sym
 +++ b/src/d3d9/d3d9.sym
-@@ -20,6 +20,10 @@
+@@ -20,6 +20,11 @@
      Direct3D9ForceHybridEnumeration;
      Direct3DCreate9On12;
      Direct3DCreate9On12Ex;
@@ -100,6 +100,7 @@ index bbfaee0..e370925 100644
 +    DXVKDrawListNameTexture;
 +    DXVKDrawListLabel;
 +    DXVKDrawListSource;
++    DXVKDrawListEngineImage;
  
    local:
      *;
@@ -797,10 +798,10 @@ index 1a020e6..8cb8c98 100644
              IDirect3DVertexShader9** ppShader);
 diff --git a/src/d3d9/d3d9_draw_list.cpp b/src/d3d9/d3d9_draw_list.cpp
 new file mode 100644
-index 0000000..69ccce9
+index 0000000..3502d38
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,768 @@
+@@ -0,0 +1,814 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -820,6 +821,11 @@ index 0000000..69ccce9
 +#include <unordered_map>
 +#include <vector>
 +
++#if defined(__APPLE__) || defined(__linux__)
++#include <dlfcn.h>
++#include <execinfo.h>
++#endif
++
 +namespace dxvk {
 +
 +  bool D3D9DrawList::s_active = false;
@@ -835,6 +841,7 @@ index 0000000..69ccce9
 +      std::FILE*                                    sources = nullptr;
 +      std::FILE*                                    creations = nullptr;
 +      uint32_t                                      creationFrame = 0;
++      const void*                                   engineImage = nullptr;
 +      uint32_t                                      first = 0;
 +      uint32_t                                      last = UINT32_MAX;
 +      uint32_t                                      frame = 0;
@@ -863,6 +870,26 @@ index 0000000..69ccce9
 +    };
 +
 +    thread_local SourceSite currentSource;
++
++    struct ReturnSite {
++      const void* image = nullptr;
++      const void* address = nullptr;
++    };
++
++    ReturnSite engineReturnSite([[maybe_unused]] const Recorder& r) {
++#if defined(__APPLE__) || defined(__linux__)
++      if (!currentSource.line && r.engineImage) {
++        void* frames[32];
++        const int count = backtrace(frames, sizeof(frames) / sizeof(*frames));
++        for (int i = 0; i < count; ++i) {
++          Dl_info info;
++          if (dladdr(frames[i], &info) && info.dli_fbase == r.engineImage)
++            return {r.engineImage, frames[i]};
++        }
++      }
++#endif
++      return {};
++    }
 +
 +    const char* creationPath() {
 +      static const char* const path = std::getenv("GENERALSX_RESOURCE_CENSUS");
@@ -897,7 +924,7 @@ index 0000000..69ccce9
 +      if (const char* path = creationPath()) {
 +        r.creations = std::fopen(path, "w");
 +        if (r.creations)
-+          std::fputs("frame\tlabel\tfile\tline\tkind\twidth\theight\tdepth\tlevels\tbytes\tformat\thresult\n", r.creations);
++          std::fputs("frame\tlabel\tfile\tline\tkind\twidth\theight\tdepth\tlevels\tbytes\tformat\thresult\timage_base\treturn_address\n", r.creations);
 +      }
 +      if (const char* census = std::getenv("GENERALSX_SAMPLER_CENSUS")) {
 +        r.censusPath = census;
@@ -925,7 +952,7 @@ index 0000000..69ccce9
 +      if (const char* sources = std::getenv("GENERALSX_DRAW_LIST_SOURCES"); sources && *sources) {
 +        r.sources = std::fopen(sources, "w");
 +        if (r.sources)
-+          std::fputs("frame\tseq\tlabel\tfile\tline\n", r.sources);
++          std::fputs("frame\tseq\tlabel\tfile\tline\timage_base\treturn_address\n", r.sources);
 +      }
 +      const char* values = std::getenv("GENERALSX_DRAW_LIST_VALUES");
 +      if (values && *values) {
@@ -1363,6 +1390,16 @@ index 0000000..69ccce9
 +    currentSource = file && *file && line ? SourceSite{file, line} : SourceSite{};
 +  }
 +
++  void D3D9DrawList::EngineImage([[maybe_unused]] const void* anchor) {
++#if defined(__APPLE__) || defined(__linux__)
++    Recorder& r = recorder();
++    std::lock_guard<std::mutex> guard(r.mutex);
++    Dl_info info;
++    if (dladdr(anchor, &info))
++      r.engineImage = info.dli_fbase;
++#endif
++  }
++
 +  HRESULT D3D9DrawList::Creation(const D3D9ResourceRequest& request, HRESULT result) {
 +    if (!creationPath())
 +      return result;
@@ -1370,10 +1407,13 @@ index 0000000..69ccce9
 +    std::lock_guard<std::mutex> guard(r.mutex);
 +    configure(r);
 +    if (r.creations) {
-+      std::fprintf(r.creations, "%u\t%s\t%s\t%u\t%s\t%u\t%u\t%u\t%u\t%llu\t%u\t0x%08x\n",
++      const ReturnSite site = engineReturnSite(r);
++      std::fprintf(r.creations, "%u\t%s\t%s\t%u\t%s\t%u\t%u\t%u\t%u\t%llu\t%u\t0x%08x\t0x%llx\t0x%llx\n",
 +        r.creationFrame, r.label.c_str(), currentSource.file, currentSource.line, request.kind,
 +        request.width, request.height, request.depth, request.levels,
-+        static_cast<unsigned long long>(request.bytes), request.format, static_cast<uint32_t>(result));
++        static_cast<unsigned long long>(request.bytes), request.format, static_cast<uint32_t>(result),
++        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(site.image)),
++        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(site.address)));
 +    }
 +    return result;
 +  }
@@ -1502,8 +1542,11 @@ index 0000000..69ccce9
 +    const RECT& sc = state.scissorRect;
 +
 +    if (r.sources) {
-+      std::fprintf(r.sources, "%u\t%u\t%s\t%s\t%u\n",
-+        r.frame, r.sequence, r.label.c_str(), currentSource.file, currentSource.line);
++      const ReturnSite site = engineReturnSite(r);
++      std::fprintf(r.sources, "%u\t%u\t%s\t%s\t%u\t0x%llx\t0x%llx\n",
++        r.frame, r.sequence, r.label.c_str(), currentSource.file, currentSource.line,
++        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(site.image)),
++        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(site.address)));
 +    }
 +    std::fprintf(r.file,
 +      "%u\t%u\t%s\t%u\t%u\t%d\t%u\t%u\t%u\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t"
@@ -1568,13 +1611,17 @@ index 0000000..69ccce9
 +    dxvk::D3D9DrawList::Source(file, line);
 +  }
 +
++  DLLEXPORT void __stdcall DXVKDrawListEngineImage(const void* anchor) {
++    dxvk::D3D9DrawList::EngineImage(anchor);
++  }
++
 +}
 diff --git a/src/d3d9/d3d9_draw_list.h b/src/d3d9/d3d9_draw_list.h
 new file mode 100644
-index 0000000..00e66be
+index 0000000..bf0419d
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.h
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,61 @@
 +#pragma once
 +
 +#include "d3d9_state.h"
@@ -1621,6 +1668,7 @@ index 0000000..00e66be
 +    static void Label(const char* label);
 +
 +    static void Source(const char* file, uint32_t line);
++    static void EngineImage(const void* anchor);
 +
 +    static HRESULT Creation(const D3D9ResourceRequest& request, HRESULT result);
 +
