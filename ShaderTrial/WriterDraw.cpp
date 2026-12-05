@@ -548,7 +548,7 @@ bool WriterDraw::draw(Render::ShaderId vertex, Render::ShaderId pixel, const Ret
 bool WriterDraw::compare(const RetailShader::Translation &reference, const std::vector<uint32_t> &candidate,
 	DrawResult &result, std::string &error)
 {
-	return reference.interface.pixel ? comparePixel(reference, candidate, result, error) :
+	return reference.shaderInterface.pixel ? comparePixel(reference, candidate, result, error) :
 		compareVertex(reference, candidate, result, error);
 }
 
@@ -561,7 +561,7 @@ bool WriterDraw::comparePixel(const RetailShader::Translation &reference, const 
 	std::vector<uint32_t> probes;
 	for (const auto &output : stage->outputs)
 		probes.push_back(output.location);
-	if (reference.interface.writesDepth)
+	if (reference.shaderInterface.writesDepth)
 		probes.push_back(probeDepthOutput);
 	for (const auto output : probes)
 	{
@@ -571,8 +571,8 @@ bool WriterDraw::comparePixel(const RetailShader::Translation &reference, const 
 			!validPatch(own, "own pixel probe", error) || !validPatch(glslang, "glslang pixel probe", error))
 			return false;
 		const std::string probe = output == probeDepthOutput ? "depth" : "oC" + std::to_string(output);
-		const Render::ShaderId ownId = shader(own, Render::ShaderStage::Pixel, &reference.interface, error);
-		const Render::ShaderId referenceId = shader(glslang, Render::ShaderStage::Pixel, &reference.interface, error);
+		const Render::ShaderId ownId = shader(own, Render::ShaderStage::Pixel, &reference.shaderInterface, error);
+		const Render::ShaderId referenceId = shader(glslang, Render::ShaderStage::Pixel, &reference.shaderInterface, error);
 		if (!ownId || !referenceId)
 			return false;
 		std::vector<std::pair<Seed, FixedState>> runs;
@@ -587,8 +587,8 @@ bool WriterDraw::comparePixel(const RetailShader::Translation &reference, const 
 			if (!feeder)
 				return false;
 			Probe ownPixels, referencePixels;
-			if (!draw(feeder, ownId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, ownPixels, error, state) ||
-				!draw(feeder, referenceId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, referencePixels, error,
+			if (!draw(feeder, ownId, reference.shaderInterface, {}, Render::Topology::TriangleList, 3, seed, ownPixels, error, state) ||
+				!draw(feeder, referenceId, reference.shaderInterface, {}, Render::Topology::TriangleList, 3, seed, referencePixels, error,
 					state))
 				return false;
 			result.draws += 2;
@@ -624,8 +624,8 @@ bool WriterDraw::compareVertex(const RetailShader::Translation &reference, const
 	std::vector<uint32_t> inputs;
 	for (const auto &input : stage->inputs)
 		inputs.push_back(input.location);
-	const Render::ShaderId ownId = shader(own, Render::ShaderStage::Vertex, &reference.interface, error);
-	const Render::ShaderId referenceId = shader(glslang, Render::ShaderStage::Vertex, &reference.interface, error);
+	const Render::ShaderId ownId = shader(own, Render::ShaderStage::Vertex, &reference.shaderInterface, error);
+	const Render::ShaderId referenceId = shader(glslang, Render::ShaderStage::Vertex, &reference.shaderInterface, error);
 	if (!ownId || !referenceId)
 		return false;
 	for (const auto &output : stage->outputs)
@@ -636,9 +636,9 @@ bool WriterDraw::compareVertex(const RetailShader::Translation &reference, const
 		for (const Seed seed : {Seed::Plain, Seed::Edge, Seed::Gentle, Seed::Bright})
 		{
 			Probe ownPixels, referencePixels;
-			if (!draw(ownId, capture, reference.interface, inputs, Render::Topology::TriangleList, pixelCount * 3, seed, ownPixels,
+			if (!draw(ownId, capture, reference.shaderInterface, inputs, Render::Topology::TriangleList, pixelCount * 3, seed, ownPixels,
 					error) ||
-				!draw(referenceId, capture, reference.interface, inputs, Render::Topology::TriangleList, pixelCount * 3, seed,
+				!draw(referenceId, capture, reference.shaderInterface, inputs, Render::Topology::TriangleList, pixelCount * 3, seed,
 					referencePixels, error))
 				return false;
 			result.draws += 2;

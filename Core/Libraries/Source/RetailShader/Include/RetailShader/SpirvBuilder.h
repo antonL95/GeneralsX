@@ -212,7 +212,7 @@ public:
 	Id localVariable(Id pointerType);
 
 	void capability(Capability capability);
-	void entryPoint(ExecutionModel model, Id function, const std::string &name, const std::vector<Id> &interface);
+	void entryPoint(ExecutionModel model, Id function, const std::string &name, const std::vector<Id> &interfaceIds);
 	void executionMode(Id function, ExecutionMode mode);
 	void name(Id id, const std::string &text);
 	void decorate(Id id, Decoration decoration, const std::vector<uint32_t> &literals = {});

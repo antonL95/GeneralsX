@@ -58,9 +58,9 @@ std::string maskText(uint32_t mask)
 
 }
 
-UniformLayout uniformLayout(const Interface &interface)
+UniformLayout uniformLayout(const Interface &shaderInterface)
 {
-	return {interface.floatConstantsUsed, interface.intConstantsUsed, interface.boolConstantsUsed};
+	return {shaderInterface.floatConstantsUsed, shaderInterface.intConstantsUsed, shaderInterface.boolConstantsUsed};
 }
 
 std::vector<uint8_t> Constants::pack(const UniformLayout &layout) const
@@ -155,7 +155,7 @@ public:
 		Translation translation;
 		translation.text = prelude() + (m_shader.pixel ? pixelEntry(body) : vertexEntry(body));
 		translation.entry = "main";
-		translation.interface = m_interface;
+		translation.shaderInterface = m_interface;
 		return translation;
 	}
 

@@ -96,7 +96,7 @@ int main(int argc, char **argv)
 				ok = false;
 			}
 			std::string stageError;
-			const auto cross = RetailShader::mslFromSpirv(spirv->spirv, RetailShader::mslContract(spirv->interface), stageError);
+			const auto cross = RetailShader::mslFromSpirv(spirv->spirv, RetailShader::mslContract(spirv->shaderInterface), stageError);
 			if (cross && ShaderTrial::compileMsl(cross->text, stageError))
 				++tally.cross;
 			else
@@ -117,7 +117,7 @@ int main(int argc, char **argv)
 						clipMessage = text;
 				});
 				const auto clipCross = clip && validator.Validate(clip->spirv)
-					? RetailShader::mslFromSpirv(clip->spirv, RetailShader::mslContract(clip->interface), clipError)
+					? RetailShader::mslFromSpirv(clip->spirv, RetailShader::mslContract(clip->shaderInterface), clipError)
 					: std::nullopt;
 				if (clipCross && clipCross->text.find("[[clip_distance]]") != std::string::npos &&
 					ShaderTrial::compileMsl(clipCross->text, clipError))

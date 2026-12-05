@@ -227,36 +227,36 @@ void checkPixelShader(const ExpectedPixelShader &expected)
 	ASSERT_TRUE(routed.has_value()) << expected.name << ": " << error;
 	EXPECT_EQ(routed->text, direct->text) << expected.name;
 	EXPECT_EQ(direct->entry, "main") << expected.name;
-	EXPECT_TRUE(direct->interface.pixel) << expected.name;
-	EXPECT_EQ(direct->interface.major, 1u) << expected.name;
-	EXPECT_EQ(direct->interface.minor, expected.minor) << expected.name;
-	EXPECT_TRUE(direct->interface.inputs.empty()) << expected.name;
-	EXPECT_EQ(direct->interface.floatConstantsUsed, expected.floatConstants) << expected.name;
-	EXPECT_EQ(direct->interface.intConstantsUsed, 0u) << expected.name;
-	EXPECT_EQ(direct->interface.boolConstantsUsed, 0u) << expected.name;
-	EXPECT_FALSE(direct->interface.relativeConstants) << expected.name;
-	EXPECT_FALSE(direct->interface.writesDepth) << expected.name;
-	EXPECT_FALSE(direct->interface.usesBumpMatrices) << expected.name;
+	EXPECT_TRUE(direct->shaderInterface.pixel) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.major, 1u) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.minor, expected.minor) << expected.name;
+	EXPECT_TRUE(direct->shaderInterface.inputs.empty()) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.floatConstantsUsed, expected.floatConstants) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.intConstantsUsed, 0u) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.boolConstantsUsed, 0u) << expected.name;
+	EXPECT_FALSE(direct->shaderInterface.relativeConstants) << expected.name;
+	EXPECT_FALSE(direct->shaderInterface.writesDepth) << expected.name;
+	EXPECT_FALSE(direct->shaderInterface.usesBumpMatrices) << expected.name;
 
-	ASSERT_EQ(direct->interface.textures.size(), expected.textureSlots.size()) << expected.name;
+	ASSERT_EQ(direct->shaderInterface.textures.size(), expected.textureSlots.size()) << expected.name;
 	for (size_t i = 0; i < expected.textureSlots.size(); ++i)
 	{
-		EXPECT_EQ(direct->interface.textures[i].slot, expected.textureSlots[i]) << expected.name;
-		EXPECT_EQ(direct->interface.textures[i].kind, TextureKind::Texture2D) << expected.name;
-		EXPECT_FALSE(direct->interface.textures[i].vertexStage) << expected.name;
+		EXPECT_EQ(direct->shaderInterface.textures[i].slot, expected.textureSlots[i]) << expected.name;
+		EXPECT_EQ(direct->shaderInterface.textures[i].kind, TextureKind::Texture2D) << expected.name;
+		EXPECT_FALSE(direct->shaderInterface.textures[i].vertexStage) << expected.name;
 	}
 
-	ASSERT_EQ(direct->interface.varyings.size(), expected.texcoords.size() + 1) << expected.name;
+	ASSERT_EQ(direct->shaderInterface.varyings.size(), expected.texcoords.size() + 1) << expected.name;
 	for (size_t i = 0; i < expected.texcoords.size(); ++i)
 	{
-		EXPECT_EQ(direct->interface.varyings[i].location, varyingTexcoord + expected.texcoords[i]) << expected.name;
-		EXPECT_EQ(direct->interface.varyings[i].usage, static_cast<uint32_t>(UsageTexcoord)) << expected.name;
-		EXPECT_EQ(direct->interface.varyings[i].usageIndex, expected.texcoords[i]) << expected.name;
+		EXPECT_EQ(direct->shaderInterface.varyings[i].location, varyingTexcoord + expected.texcoords[i]) << expected.name;
+		EXPECT_EQ(direct->shaderInterface.varyings[i].usage, static_cast<uint32_t>(UsageTexcoord)) << expected.name;
+		EXPECT_EQ(direct->shaderInterface.varyings[i].usageIndex, expected.texcoords[i]) << expected.name;
 	}
-	EXPECT_EQ(direct->interface.varyings.back().location, varyingFog) << expected.name;
-	EXPECT_EQ(direct->interface.varyings.back().usage, static_cast<uint32_t>(UsageFog)) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.varyings.back().location, varyingFog) << expected.name;
+	EXPECT_EQ(direct->shaderInterface.varyings.back().usage, static_cast<uint32_t>(UsageFog)) << expected.name;
 
-	const auto layout = uniformLayout(direct->interface);
+	const auto layout = uniformLayout(direct->shaderInterface);
 	EXPECT_EQ(layout.floatRegisters, expected.floatConstants) << expected.name;
 	EXPECT_EQ(layout.bytes(), expected.floatConstants * uniformRegisterBytes + uniformBoolBytes + uniformFixedBytes)
 		<< expected.name;
@@ -327,9 +327,9 @@ TEST(RetailShaderHandWrittenTest, WaterReflectionShaderMatchesContract)
 TEST(RetailShaderHandWrittenTest, PostQuadVertexFeedsEveryPostPixelShader)
 {
 	const Translation vertex = postQuadVertex();
-	EXPECT_FALSE(vertex.interface.pixel);
-	EXPECT_TRUE(vertex.interface.inputs.empty());
-	EXPECT_EQ(vertex.interface.floatConstantsUsed, postQuadShiftRegister + 1);
+	EXPECT_FALSE(vertex.shaderInterface.pixel);
+	EXPECT_TRUE(vertex.shaderInterface.inputs.empty());
+	EXPECT_EQ(vertex.shaderInterface.floatConstantsUsed, postQuadShiftRegister + 1);
 	EXPECT_NE(vertex.text.find("gl_VertexIndex"), std::string::npos);
 
 	const std::span<const uint32_t> pixels[] = {bloomExtractTokens, bloomBlur4TapTokens, bloomCompositeHdrTokens,
@@ -339,11 +339,11 @@ TEST(RetailShaderHandWrittenTest, PostQuadVertexFeedsEveryPostPixelShader)
 		std::string error;
 		const auto pixel = handWrittenShader(tokens, error);
 		ASSERT_TRUE(pixel.has_value()) << error;
-		for (const auto &input : pixel->interface.varyings)
+		for (const auto &input : pixel->shaderInterface.varyings)
 		{
-			const auto fed = std::find_if(vertex.interface.varyings.begin(), vertex.interface.varyings.end(),
+			const auto fed = std::find_if(vertex.shaderInterface.varyings.begin(), vertex.shaderInterface.varyings.end(),
 				[&](const auto &output) { return output.location == input.location; });
-			ASSERT_NE(fed, vertex.interface.varyings.end()) << "location " << input.location;
+			ASSERT_NE(fed, vertex.shaderInterface.varyings.end()) << "location " << input.location;
 			EXPECT_EQ(fed->usage, input.usage) << "location " << input.location;
 			EXPECT_EQ(fed->usageIndex, input.usageIndex) << "location " << input.location;
 		}

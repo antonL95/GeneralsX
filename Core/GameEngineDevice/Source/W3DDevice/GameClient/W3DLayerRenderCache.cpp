@@ -95,7 +95,7 @@ Render::ShaderId W3DLayerRenderCache::Shader(const Render::ShaderDesc &desc, std
 Render::ShaderId W3DLayerRenderCache::Shader(Render::ShaderStage stage, std::uint64_t sourceHash,
 	const RetailShader::Translation &source, const char *label, std::string *error) const
 {
-	const auto layout = RetailShader::uniformLayout(source.interface);
+	const auto layout = RetailShader::uniformLayout(source.shaderInterface);
 	Render::ShaderDesc desc;
 	desc.stage = stage;
 	desc.spirv = source.spirv.data();
@@ -104,7 +104,7 @@ Render::ShaderId W3DLayerRenderCache::Shader(Render::ShaderStage stage, std::uin
 	desc.floatRegisters = layout.floatRegisters;
 	desc.intRegisters = layout.intRegisters;
 	desc.boolRegisters = layout.boolRegisters;
-	desc.textureSlotMask = RetailShader::textureSlotMask(source.interface);
+	desc.textureSlotMask = RetailShader::textureSlotMask(source.shaderInterface);
 	desc.sourceHash = sourceHash;
 	desc.label = label;
 	return Shader(desc, error);
@@ -123,7 +123,7 @@ W3DLayerRenderCache::FixedShader W3DLayerRenderCache::Fixed_Vertex(
 	const auto id = Shader(Render::ShaderStage::Vertex, RetailShader::fixedKeyHash(key), *source, "fixed vertex", &error);
 	if (!id)
 		return {};
-	return Fixed->vertices.emplace(key, FixedPrograms::Program{id, std::move(source->interface)}).first->second.Reference();
+	return Fixed->vertices.emplace(key, FixedPrograms::Program{id, std::move(source->shaderInterface)}).first->second.Reference();
 }
 
 W3DLayerRenderCache::FixedShader W3DLayerRenderCache::Fixed_Pixel(
@@ -139,5 +139,5 @@ W3DLayerRenderCache::FixedShader W3DLayerRenderCache::Fixed_Pixel(
 	const auto id = Shader(Render::ShaderStage::Pixel, RetailShader::fixedKeyHash(key), *source, "fixed pixel", &error);
 	if (!id)
 		return {};
-	return Fixed->pixels.emplace(key, FixedPrograms::Program{id, std::move(source->interface)}).first->second.Reference();
+	return Fixed->pixels.emplace(key, FixedPrograms::Program{id, std::move(source->shaderInterface)}).first->second.Reference();
 }

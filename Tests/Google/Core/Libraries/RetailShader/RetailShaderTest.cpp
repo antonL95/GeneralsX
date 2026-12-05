@@ -133,11 +133,11 @@ TEST(RetailShaderTest, RejectsTruncatedAndForeignTokens)
 TEST(RetailShaderTest, VertexInputsKeepTheirRegisterAsLocation)
 {
 	const auto result = translated(skinnedVertexShader());
-	ASSERT_EQ(result.interface.inputs.size(), 3u);
-	EXPECT_EQ(result.interface.inputs[1].location, 3u);
-	EXPECT_EQ(result.interface.inputs[1].usage, static_cast<uint32_t>(UsageBlendIndices));
-	EXPECT_EQ(result.interface.inputs[2].location, 5u);
-	EXPECT_TRUE(result.interface.relativeConstants);
+	ASSERT_EQ(result.shaderInterface.inputs.size(), 3u);
+	EXPECT_EQ(result.shaderInterface.inputs[1].location, 3u);
+	EXPECT_EQ(result.shaderInterface.inputs[1].usage, static_cast<uint32_t>(UsageBlendIndices));
+	EXPECT_EQ(result.shaderInterface.inputs[2].location, 5u);
+	EXPECT_TRUE(result.shaderInterface.relativeConstants);
 	EXPECT_NE(result.text.find("layout(location = 3) in vec4 in_v3;"), std::string::npos);
 	EXPECT_NE(result.text.find("invariant gl_Position;"), std::string::npos);
 }
@@ -145,7 +145,7 @@ TEST(RetailShaderTest, VertexInputsKeepTheirRegisterAsLocation)
 TEST(RetailShaderTest, VertexShadersWriteEveryLegacyVarying)
 {
 	const auto result = translated(skinnedVertexShader());
-	EXPECT_EQ(result.interface.varyings.size(), 11u);
+	EXPECT_EQ(result.shaderInterface.varyings.size(), 11u);
 	EXPECT_NE(result.text.find("layout(location = 10) out vec4 out_l10;"), std::string::npos);
 	EXPECT_EQ(result.entry, "main");
 }
@@ -153,11 +153,11 @@ TEST(RetailShaderTest, VertexShadersWriteEveryLegacyVarying)
 TEST(RetailShaderTest, PixelShaderRecordsTexturesAndDiscard)
 {
 	const auto result = translated(killingPixelShader(2));
-	ASSERT_EQ(result.interface.textures.size(), 1u);
-	EXPECT_EQ(result.interface.textures[0].slot, 0u);
-	EXPECT_EQ(result.interface.textures[0].kind, TextureKind::Texture2D);
-	EXPECT_TRUE(result.interface.discards);
-	EXPECT_TRUE(result.interface.pixel);
+	ASSERT_EQ(result.shaderInterface.textures.size(), 1u);
+	EXPECT_EQ(result.shaderInterface.textures[0].slot, 0u);
+	EXPECT_EQ(result.shaderInterface.textures[0].kind, TextureKind::Texture2D);
+	EXPECT_TRUE(result.shaderInterface.discards);
+	EXPECT_TRUE(result.shaderInterface.pixel);
 	EXPECT_NE(result.text.find("discard"), std::string::npos);
 }
 
@@ -180,12 +180,12 @@ TEST(RetailShaderTest, SamplingAnUndeclaredSamplerFails)
 TEST(RetailShaderTest, LoopCounterAddressesConstants)
 {
 	const auto result = translated(loopingVertexShader());
-	EXPECT_TRUE(result.interface.relativeConstants);
-	EXPECT_EQ(result.interface.intConstantsUsed, 1u);
+	EXPECT_TRUE(result.shaderInterface.relativeConstants);
+	EXPECT_EQ(result.shaderInterface.intConstantsUsed, 1u);
 	EXPECT_NE(result.text.find("crel("), std::string::npos);
-	ASSERT_FALSE(result.interface.varyings.empty());
+	ASSERT_FALSE(result.shaderInterface.varyings.empty());
 	bool texcoordOne = false;
-	for (const auto &varying : result.interface.varyings)
+	for (const auto &varying : result.shaderInterface.varyings)
 		texcoordOne = texcoordOne || (varying.location == varyingTexcoord + 1 && varying.usage == UsageTexcoord);
 	EXPECT_TRUE(texcoordOne);
 }
@@ -203,7 +203,7 @@ TEST(RetailShaderTest, UniformBlockFollowsTheLayerLayout)
 {
 	EXPECT_EQ(uniformFixedBytes, 304u);
 	const auto skinned = translated(skinnedVertexShader());
-	const auto layout = uniformLayout(skinned.interface);
+	const auto layout = uniformLayout(skinned.shaderInterface);
 	EXPECT_EQ(layout.floatRegisters, floatConstantCount);
 	EXPECT_EQ(layout.intOffset(), 4096u);
 	EXPECT_EQ(layout.boolOffset(), 4096u + layout.intRegisters * 16u);
@@ -213,7 +213,7 @@ TEST(RetailShaderTest, UniformBlockFollowsTheLayerLayout)
 
 	const auto pixel = translated(killingPixelShader(2));
 	EXPECT_EQ(pixel.text.find("ivec4 i["), std::string::npos);
-	EXPECT_LT(uniformLayout(pixel.interface).floatRegisters, pixelFloatConstantCount);
+	EXPECT_LT(uniformLayout(pixel.shaderInterface).floatRegisters, pixelFloatConstantCount);
 }
 
 TEST(RetailShaderTest, ConstantsPackIntoTheLayout)
@@ -277,7 +277,7 @@ TEST(RetailShaderTest, ClipVariantWritesClipDistancesFromTheBlockAfterTheFixedSt
 TEST(RetailShaderTest, MslContractComesFromTheStageAndTextureSlotMask)
 {
 	const auto pixel = translated(killingPixelShader(2));
-	EXPECT_EQ(textureSlotMask(pixel.interface), 1u);
+	EXPECT_EQ(textureSlotMask(pixel.shaderInterface), 1u);
 	const auto contract = mslContract(true, 0x5u);
 	EXPECT_TRUE(contract.pixel);
 	ASSERT_EQ(contract.resources.size(), 3u);
@@ -292,5 +292,5 @@ TEST(RetailShaderTest, MslContractComesFromTheStageAndTextureSlotMask)
 	EXPECT_EQ(vertex.resources[0].index, mslVertexConstantBuffer);
 	EXPECT_EQ(vertex.resources[1].binding, glslVertexTextureBinding + 3);
 	EXPECT_EQ(vertex.resources[1].index, 3u);
-	EXPECT_EQ(textureSlotMask(translated(skinnedVertexShader()).interface), 0u);
+	EXPECT_EQ(textureSlotMask(translated(skinnedVertexShader()).shaderInterface), 0u);
 }

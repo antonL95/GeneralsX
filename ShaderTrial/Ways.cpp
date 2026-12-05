@@ -69,13 +69,13 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 	save(prefix + "-vs" + extension, vertex->text);
 	save(prefix + "-ps" + extension, pixel->text);
 	GpuProgram program;
-	program.attributes = ownAttributes(vertex->interface);
+	program.attributes = ownAttributes(vertex->shaderInterface);
 	program.crop = std::array<float, 4>{vsConstants.viewport[0], vsConstants.viewport[1], vsConstants.viewport[2],
 		vsConstants.viewport[3]};
 	program.buffers.push_back({true, false, RetailShader::glslVertexConstantBinding, RetailShader::mslVertexConstantBuffer, 0,
-		libraryConstants(vsConstants, capture, vertex->interface)});
+		libraryConstants(vsConstants, capture, vertex->shaderInterface)});
 	program.buffers.push_back({false, true, RetailShader::glslPixelConstantBinding, 0, RetailShader::mslPixelConstantBuffer,
-		libraryConstants(psConstants, capture, pixel->interface)});
+		libraryConstants(psConstants, capture, pixel->shaderInterface)});
 	program.samplerSpirvBase = RetailShader::glslPixelTextureBinding;
 	program.vertexEntry = vertex->entry;
 	program.pixelEntry = pixel->entry;

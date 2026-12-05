@@ -36,7 +36,7 @@ ShaderId Make_Shader(Device &device, Translation &source, ShaderStage stage, std
 {
 	if (!finishWithSpirv(source, stage == ShaderStage::Pixel, error))
 		return {};
-	const auto layout = uniformLayout(source.interface);
+	const auto layout = uniformLayout(source.shaderInterface);
 	ShaderDesc desc;
 	desc.stage = stage;
 	desc.spirv = source.spirv.data();
@@ -45,14 +45,14 @@ ShaderId Make_Shader(Device &device, Translation &source, ShaderStage stage, std
 	desc.floatRegisters = layout.floatRegisters;
 	desc.intRegisters = layout.intRegisters;
 	desc.boolRegisters = layout.boolRegisters;
-	desc.textureSlotMask = textureSlotMask(source.interface);
+	desc.textureSlotMask = textureSlotMask(source.shaderInterface);
 	desc.sourceHash = hash;
 	return device.Create_Shader(desc, &error);
 }
 
 UniformBinding Put_Uniforms(Device &device, const Translation &source, const Constants &constants)
 {
-	const auto data = constants.pack(uniformLayout(source.interface));
+	const auto data = constants.pack(uniformLayout(source.shaderInterface));
 	const auto bytes = static_cast<std::uint32_t>(data.size());
 	const auto allocation = device.Allocate_Transient(BufferUsage::Uniform, bytes);
 	if (!allocation)

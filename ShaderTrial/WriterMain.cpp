@@ -55,7 +55,7 @@ struct Work
 
 std::optional<RetailShader::Translation> withSpirv(std::optional<RetailShader::Translation> translation, std::string &error)
 {
-	if (translation && !RetailShader::finishWithSpirv(*translation, translation->interface.pixel, error))
+	if (translation && !RetailShader::finishWithSpirv(*translation, translation->shaderInterface.pixel, error))
 		return std::nullopt;
 	return translation;
 }
@@ -266,10 +266,10 @@ int main(int argc, char **argv)
 					if (what.find("msl") != std::string::npos)
 					{
 						uint32_t slots = 0;
-						for (const auto &texture : translation->interface.textures)
+						for (const auto &texture : translation->shaderInterface.textures)
 							slots |= 1u << texture.slot;
 						const auto msl = RetailShader::mslFromSpirv(translation->spirv,
-							RetailShader::mslContract(translation->interface.pixel, slots), error);
+							RetailShader::mslContract(translation->shaderInterface.pixel, slots), error);
 						std::printf("%s\n%s\n", program.name.c_str(), msl ? msl->text.c_str() : error.c_str());
 						return msl ? 0 : 1;
 					}
@@ -309,7 +309,7 @@ int main(int argc, char **argv)
 			}
 			if (what.find("msl") != std::string::npos)
 			{
-				const auto msl = RetailShader::mslFromSpirv(translation->spirv, RetailShader::mslContract(translation->interface), error);
+				const auto msl = RetailShader::mslFromSpirv(translation->spirv, RetailShader::mslContract(translation->shaderInterface), error);
 				std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), msl ? msl->text.c_str() : error.c_str());
 				return msl ? 0 : 1;
 			}
@@ -433,8 +433,8 @@ int main(int argc, char **argv)
 		{
 			++tally.own;
 			std::string mslError;
-			const auto ownMsl = RetailShader::mslFromSpirv(own->spirv, RetailShader::mslContract(own->interface), mslError);
-			const auto glslangMsl = ownMsl ? RetailShader::mslFromSpirv(glslang->spirv, RetailShader::mslContract(glslang->interface), mslError) : std::nullopt;
+			const auto ownMsl = RetailShader::mslFromSpirv(own->spirv, RetailShader::mslContract(own->shaderInterface), mslError);
+			const auto glslangMsl = ownMsl ? RetailShader::mslFromSpirv(glslang->spirv, RetailShader::mslContract(glslang->shaderInterface), mslError) : std::nullopt;
 			std::optional<std::string> ownText;
 			if (ownMsl && glslangMsl)
 				ownText = contractionSplit ? ShaderTrial::splitFirstFusedProduct(ownMsl->text, mslError) : std::optional<std::string>(ownMsl->text);

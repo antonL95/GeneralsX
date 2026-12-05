@@ -486,7 +486,7 @@ RetailShader::Constants Build_Shadow_Caster_Pixel_Constants(bool floatDepth, boo
 std::vector<std::uint8_t> Pack_Shadow_Caster_Pixel_Constants(const RetailShader::Translation &source,
 	bool floatDepth, bool cutout)
 {
-	return Build_Shadow_Caster_Pixel_Constants(floatDepth, cutout).pack(RetailShader::uniformLayout(source.interface));
+	return Build_Shadow_Caster_Pixel_Constants(floatDepth, cutout).pack(RetailShader::uniformLayout(source.shaderInterface));
 }
 
 RetailShader::Constants Build_Screen_Quad_Vertex_Constants(float x, float y, float width, float height)

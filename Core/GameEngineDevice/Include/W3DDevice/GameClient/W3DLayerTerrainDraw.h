@@ -339,7 +339,7 @@ private:
 		TerrainVariant &out, std::string *error);
 	bool Build_Vegetation_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, TerrainVariant &out,
 		std::string *error);
-	Render::UniformBinding Pack_Constants(const RetailShader::Interface &interface,
+	Render::UniformBinding Pack_Constants(const RetailShader::Interface &shaderInterface,
 		const RetailShader::Constants &constants);
 
 	Render::Device &Layer;

@@ -4,11 +4,11 @@
 namespace RetailShader
 {
 
-uint32_t textureSlotMask(const Interface &interface)
+uint32_t textureSlotMask(const Interface &shaderInterface)
 {
 	uint32_t mask = 0;
-	for (const auto &texture : interface.textures)
-		if (texture.vertexStage == !interface.pixel && texture.slot < 32)
+	for (const auto &texture : shaderInterface.textures)
+		if (texture.vertexStage == !shaderInterface.pixel && texture.slot < 32)
 			mask |= 1u << texture.slot;
 	return mask;
 }

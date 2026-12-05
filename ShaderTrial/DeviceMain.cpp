@@ -106,7 +106,7 @@ int main(int argc, char **argv)
 			}
 			if (check.shader(*translation, name))
 				++created;
-			if (translation->interface.pixel)
+			if (translation->shaderInterface.pixel)
 				continue;
 			++vertices;
 			RetailShader::Options clipOptions = options;

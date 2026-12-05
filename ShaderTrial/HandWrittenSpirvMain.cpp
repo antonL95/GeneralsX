@@ -19,7 +19,7 @@ int main()
 	for (const auto &shader : shaders)
 	{
 		std::string error;
-		const auto words = RetailShader::spirvFromGlsl(shader.translation.text, shader.translation.interface.pixel, error);
+		const auto words = RetailShader::spirvFromGlsl(shader.translation.text, shader.translation.shaderInterface.pixel, error);
 		if (!words)
 		{
 			std::fprintf(stderr, "%s: %s\n", shader.name.c_str(), error.c_str());

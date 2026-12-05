@@ -98,8 +98,8 @@ void Expect_Vertex_Matches_Layout(
 	const auto translated = RetailShader::fixedVertexShader(key, error);
 	ASSERT_TRUE(translated.has_value()) << error;
 	EXPECT_FALSE(translated->spirv.empty());
-	EXPECT_EQ(translated->interface.inputs.size(), layout.attributeCount);
-	for (const auto &input : translated->interface.inputs)
+	EXPECT_EQ(translated->shaderInterface.inputs.size(), layout.attributeCount);
+	for (const auto &input : translated->shaderInterface.inputs)
 	{
 		bool found = false;
 		for (std::uint32_t i = 0; i < layout.attributeCount; ++i)
@@ -120,7 +120,7 @@ void Expect_Pixel_Translates(const RetailShader::FixedPixelKey &key, std::size_t
 	const auto translated = RetailShader::fixedPixelShader(key, error);
 	ASSERT_TRUE(translated.has_value()) << error;
 	EXPECT_FALSE(translated->spirv.empty());
-	EXPECT_EQ(translated->interface.textures.size(), expectedTextures);
+	EXPECT_EQ(translated->shaderInterface.textures.size(), expectedTextures);
 }
 
 TEST(RetailShadowLayerSpec, VertexLayoutsMatchCapturedDrawListFvfs)
@@ -231,14 +231,14 @@ TEST(RetailShadowLayerSpec, HandWrittenTerrainShadowShadersResolveSpirv)
 	std::string error;
 	const auto depth = RetailShader::handWrittenShader(DepthShaderTokens, error);
 	ASSERT_TRUE(depth.has_value()) << error;
-	EXPECT_TRUE(depth->interface.textures.empty());
+	EXPECT_TRUE(depth->shaderInterface.textures.empty());
 	EXPECT_TRUE(RetailShader::handWrittenSpirv(depth->text).has_value());
 	EXPECT_EQ(Shadow_Caster_Pixel_Hash(TerrainShadowMapMode::Opaque), RetailShader::bytecodeHash(DepthShaderTokens));
 
 	const auto cutout = RetailShader::handWrittenShader(CutoutDepthShaderTokens, error);
 	ASSERT_TRUE(cutout.has_value()) << error;
-	ASSERT_EQ(cutout->interface.textures.size(), 1u);
-	EXPECT_EQ(cutout->interface.textures[0].slot, 1u);
+	ASSERT_EQ(cutout->shaderInterface.textures.size(), 1u);
+	EXPECT_EQ(cutout->shaderInterface.textures[0].slot, 1u);
 	EXPECT_TRUE(RetailShader::handWrittenSpirv(cutout->text).has_value());
 	EXPECT_EQ(Shadow_Caster_Pixel_Hash(TerrainShadowMapMode::Cutout), RetailShader::bytecodeHash(CutoutDepthShaderTokens));
 
@@ -253,9 +253,9 @@ TEST(RetailShadowLayerSpec, HandWrittenTerrainShadowShadersResolveSpirv)
 	EXPECT_EQ(RetailShader::terrainShadowReceiveHash, RetailShader::bytecodeHash(ReceiveShaderTokens));
 	const auto receive = RetailShader::handWrittenShader(RetailShader::terrainShadowReceiveHash, error, options);
 	ASSERT_TRUE(receive.has_value()) << error;
-	ASSERT_EQ(receive->interface.textures.size(), 4u);
+	ASSERT_EQ(receive->shaderInterface.textures.size(), 4u);
 	for (std::uint32_t slot = 0; slot < 4; ++slot)
-		EXPECT_EQ(receive->interface.textures[slot].slot, slot);
+		EXPECT_EQ(receive->shaderInterface.textures[slot].slot, slot);
 	EXPECT_FALSE(receive->spirv.empty());
 }
 

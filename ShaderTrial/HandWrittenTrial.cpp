@@ -373,9 +373,9 @@ std::optional<ST::GpuProgram> buildOwnProgram(const TrialCase &test, bool metal,
 	program.attributes = test.attributes;
 	program.stream = ST::VertexStream{test.vertexBytes, test.vertexStride};
 	program.buffers.push_back({true, false, glslVertexConstantBinding, mslVertexConstantBuffer, 0,
-		test.vsConstants.pack(uniformLayout(vs->interface))});
+		test.vsConstants.pack(uniformLayout(vs->shaderInterface))});
 	program.buffers.push_back({false, true, glslPixelConstantBinding, 0, mslPixelConstantBuffer,
-		psConst.pack(uniformLayout(ps->interface))});
+		psConst.pack(uniformLayout(ps->shaderInterface))});
 	program.samplerSpirvBase = glslPixelTextureBinding;
 
 	if (!metal)
@@ -387,10 +387,10 @@ std::optional<ST::GpuProgram> buildOwnProgram(const TrialCase &test, bool metal,
 		return program;
 	}
 
-	const auto vsMsl = mslFromSpirv(vs->spirv, mslContract(vs->interface), error);
+	const auto vsMsl = mslFromSpirv(vs->spirv, mslContract(vs->shaderInterface), error);
 	if (!vsMsl || !ST::compileMsl(vsMsl->text, error))
 		return std::nullopt;
-	const auto psMsl = mslFromSpirv(ps->spirv, mslContract(ps->interface), error);
+	const auto psMsl = mslFromSpirv(ps->spirv, mslContract(ps->shaderInterface), error);
 	if (!psMsl || !ST::compileMsl(psMsl->text, error))
 		return std::nullopt;
 	std::ofstream(folder / (test.name + "-vs.metal")) << vsMsl->text;

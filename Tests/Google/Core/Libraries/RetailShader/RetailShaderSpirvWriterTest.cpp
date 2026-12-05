@@ -94,7 +94,7 @@ TEST(RetailShaderSpirvWriter, OwnWriterWritesPixelShaderModelsOneOneAndTwo)
 		ASSERT_TRUE(translation) << error;
 		ASSERT_GT(translation->spirv.size(), 5u);
 		EXPECT_EQ(translation->spirv[0], 0x07230203u);
-		EXPECT_TRUE(translation->interface.pixel);
+		EXPECT_TRUE(translation->shaderInterface.pixel);
 	}
 }
 

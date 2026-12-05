@@ -185,12 +185,12 @@ void Module::capability(Capability capability)
 	append(m_capabilities, Op::Capability, {value});
 }
 
-void Module::entryPoint(ExecutionModel model, Id function, const std::string &name, const std::vector<Id> &interface)
+void Module::entryPoint(ExecutionModel model, Id function, const std::string &name, const std::vector<Id> &interfaceIds)
 {
 	std::vector<uint32_t> operands{raw(model), function};
 	const auto text = literalString(name);
 	operands.insert(operands.end(), text.begin(), text.end());
-	operands.insert(operands.end(), interface.begin(), interface.end());
+	operands.insert(operands.end(), interfaceIds.begin(), interfaceIds.end());
 	append(m_entryPoints, Op::EntryPoint, operands);
 }
 

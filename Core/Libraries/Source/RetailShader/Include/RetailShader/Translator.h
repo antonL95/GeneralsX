@@ -155,18 +155,18 @@ struct Interface
 	bool usesBumpMatrices = false;
 };
 
-uint32_t textureSlotMask(const Interface &interface);
+uint32_t textureSlotMask(const Interface &shaderInterface);
 
 struct Translation
 {
 	std::string text;
 	std::vector<uint32_t> spirv;
 	std::string entry;
-	Interface interface;
+	Interface shaderInterface;
 };
 
 uint32_t varyingLocation(uint32_t usage, uint32_t index);
-UniformLayout uniformLayout(const Interface &interface);
+UniformLayout uniformLayout(const Interface &shaderInterface);
 std::optional<Translation> translate(const Shader &shader, const Options &options, std::string &error);
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error);
 

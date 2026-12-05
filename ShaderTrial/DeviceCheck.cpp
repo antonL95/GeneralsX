@@ -277,7 +277,7 @@ unsigned precisionDecorations(const std::vector<std::uint32_t> &words)
 
 bool DeviceCheck::shader(const RetailShader::Translation &translation, const std::string &label, Render::ShaderId *id)
 {
-	const auto key = std::make_pair(spirvHash(translation.spirv), translation.interface.pixel);
+	const auto key = std::make_pair(spirvHash(translation.spirv), translation.shaderInterface.pixel);
 	if (const auto found = m_shaders.find(key); found != m_shaders.end())
 	{
 		if (id)
@@ -285,13 +285,13 @@ bool DeviceCheck::shader(const RetailShader::Translation &translation, const std
 		return true;
 	}
 	Render::ShaderDesc desc;
-	desc.stage = translation.interface.pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
+	desc.stage = translation.shaderInterface.pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
 	desc.spirv = translation.spirv.data();
 	desc.spirvWords = translation.spirv.size();
-	desc.floatRegisters = translation.interface.floatConstantsUsed;
-	desc.intRegisters = translation.interface.intConstantsUsed;
-	desc.boolRegisters = translation.interface.boolConstantsUsed;
-	desc.textureSlotMask = RetailShader::textureSlotMask(translation.interface);
+	desc.floatRegisters = translation.shaderInterface.floatConstantsUsed;
+	desc.intRegisters = translation.shaderInterface.intConstantsUsed;
+	desc.boolRegisters = translation.shaderInterface.boolConstantsUsed;
+	desc.textureSlotMask = RetailShader::textureSlotMask(translation.shaderInterface);
 	desc.label = label.c_str();
 	std::string error;
 	const double wall = wallSeconds();
@@ -324,7 +324,7 @@ bool DeviceCheck::pipeline(const RetailShader::Translation &vertex, Render::Shad
 		std::printf("issue\t%s\t%s\t%s\n", label.c_str(), issue.state, issue.reason.c_str());
 	desc.vertexShader = vertexId;
 	desc.pixelShader = pixelId;
-	desc.vertexLayout = layout(layoutFor(vertex.interface, positionOnly));
+	desc.vertexLayout = layout(layoutFor(vertex.shaderInterface, positionOnly));
 	desc.topology = Render::Topology::TriangleList;
 	desc.label = label.c_str();
 	std::string error;
@@ -465,7 +465,7 @@ void DeviceCheck::fixedDraw(const RetailShader::FixedDrawState &state, const std
 	for (auto *translation : {&*vertex, &*pixel})
 		if (translation->spirv.empty())
 		{
-			auto spirv = RetailShader::spirvFromGlsl(translation->text, translation->interface.pixel, error);
+			auto spirv = RetailShader::spirvFromGlsl(translation->text, translation->shaderInterface.pixel, error);
 			if (spirv)
 				translation->spirv = std::move(*spirv);
 		}

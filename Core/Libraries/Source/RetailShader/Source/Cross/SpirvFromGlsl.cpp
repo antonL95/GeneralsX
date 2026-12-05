@@ -58,7 +58,7 @@ std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, co
 		return std::nullopt;
 	if (!translation->spirv.empty())
 		return translation;
-	auto spirv = spirvFromGlsl(translation->text, translation->interface.pixel, error);
+	auto spirv = spirvFromGlsl(translation->text, translation->shaderInterface.pixel, error);
 	if (!spirv)
 		return std::nullopt;
 	translation->spirv = std::move(*spirv);
@@ -76,9 +76,9 @@ bool finishWithSpirv(Translation &translation, bool pixel, std::string &error)
 	return true;
 }
 
-MslOptions mslContract(const Interface &interface)
+MslOptions mslContract(const Interface &shaderInterface)
 {
-	return mslContract(interface.pixel, textureSlotMask(interface));
+	return mslContract(shaderInterface.pixel, textureSlotMask(shaderInterface));
 }
 
 std::optional<Translation> translateToMslThroughSpirv(std::span<const uint32_t> tokens, const Options &options,
@@ -87,7 +87,7 @@ std::optional<Translation> translateToMslThroughSpirv(std::span<const uint32_t> 
 	auto translation = translateToSpirv(tokens, options, error);
 	if (!translation)
 		return std::nullopt;
-	const auto msl = mslFromSpirv(translation->spirv, mslContract(translation->interface), error);
+	const auto msl = mslFromSpirv(translation->spirv, mslContract(translation->shaderInterface), error);
 	if (!msl)
 		return std::nullopt;
 	translation->text = msl->text;

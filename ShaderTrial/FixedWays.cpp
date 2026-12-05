@@ -86,14 +86,14 @@ bool finish(Translation &translation, bool metal, std::string &error)
 {
 	if (translation.spirv.empty())
 	{
-		auto spirv = spirvFromGlsl(translation.text, translation.interface.pixel, error);
+		auto spirv = spirvFromGlsl(translation.text, translation.shaderInterface.pixel, error);
 		if (!spirv)
 			return false;
 		translation.spirv = std::move(*spirv);
 	}
 	if (!metal)
 		return true;
-	const auto msl = mslFromSpirv(translation.spirv, mslContract(translation.interface), error);
+	const auto msl = mslFromSpirv(translation.spirv, mslContract(translation.shaderInterface), error);
 	if (!msl)
 		return false;
 	translation.text = msl->text;
@@ -147,16 +147,16 @@ std::optional<GpuProgram> fixedProgram(const FixedCapture &capture, bool metal, 
 	else
 		pixelConstants.fixed = fixedPixel.fixed;
 	GpuProgram program;
-	for (const auto &input : vertex->interface.inputs)
+	for (const auto &input : vertex->shaderInterface.inputs)
 		for (const auto &element : capture.state.elements)
 			if (element.usage == input.usage && element.index == input.usageIndex)
 				program.attributes.push_back({input.location, 0, attributeFormat(element.type), element.offset});
 	program.stream = VertexStream{capture.vertices, capture.stride};
 	program.crop = cropFor(capture, width, height);
 	program.buffers.push_back({true, false, glslVertexConstantBinding, mslVertexConstantBuffer, 0,
-		vertexConstants.pack(uniformLayout(vertex->interface))});
+		vertexConstants.pack(uniformLayout(vertex->shaderInterface))});
 	program.buffers.push_back({false, true, glslPixelConstantBinding, 0, mslPixelConstantBuffer,
-		pixelConstants.pack(uniformLayout(pixel->interface))});
+		pixelConstants.pack(uniformLayout(pixel->shaderInterface))});
 	program.samplerSpirvBase = glslPixelTextureBinding;
 	program.vertexEntry = vertex->entry;
 	program.pixelEntry = pixel->entry;

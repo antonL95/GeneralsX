@@ -640,7 +640,7 @@ bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, 
 
 	const Render::EffectVertexFormat layoutFormat =
 		shadowVariant ? Render::EffectVertexFormat::ShadowTerrain : Render::EffectVertexFormat::Terrain;
-	if (!Build_Effect_Vertex_Layout(Cache, layoutFormat, vertexTranslation->interface, out.vertexLayout, localError))
+	if (!Build_Effect_Vertex_Layout(Cache, layoutFormat, vertexTranslation->shaderInterface, out.vertexLayout, localError))
 	{
 		Safe_Error(error, localError);
 		return false;
@@ -666,8 +666,8 @@ bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, 
 
 	out.vertexProgram = std::move(*vertexProgram);
 	out.pixelProgram = std::move(*pixelProgram);
-	out.vertexInterface = vertexTranslation->interface;
-	out.pixelInterface = pixelTranslation->interface;
+	out.vertexInterface = vertexTranslation->shaderInterface;
+	out.pixelInterface = pixelTranslation->shaderInterface;
 	out.passState = record->state;
 	out.ready = true;
 	return true;
@@ -1033,7 +1033,7 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 		return false;
 	}
 
-	if (!Build_Effect_Vertex_Layout(Cache, Render::EffectVertexFormat::Vegetation, vertexTranslation->interface,
+	if (!Build_Effect_Vertex_Layout(Cache, Render::EffectVertexFormat::Vegetation, vertexTranslation->shaderInterface,
 		out.vertexLayout, localError))
 	{
 		Safe_Error(error, localError);
@@ -1060,8 +1060,8 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 
 	out.vertexProgram = std::move(*vertexProgram);
 	out.pixelProgram = std::move(*pixelProgram);
-	out.vertexInterface = vertexTranslation->interface;
-	out.pixelInterface = pixelTranslation->interface;
+	out.vertexInterface = vertexTranslation->shaderInterface;
+	out.pixelInterface = pixelTranslation->shaderInterface;
 	out.passState = record->state;
 	out.ready = true;
 	return true;
@@ -1183,10 +1183,10 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 	return true;
 }
 
-Render::UniformBinding W3DLayerTerrainDraw::Pack_Constants(const RetailShader::Interface &interface,
+Render::UniformBinding W3DLayerTerrainDraw::Pack_Constants(const RetailShader::Interface &shaderInterface,
 	const RetailShader::Constants &constants)
 {
-	const auto layout = RetailShader::uniformLayout(interface);
+	const auto layout = RetailShader::uniformLayout(shaderInterface);
 	const auto bytes = constants.pack(layout);
 	const auto size = static_cast<std::uint32_t>(bytes.size());
 	const Render::TransientAllocation allocation = Layer.Allocate_Transient(Render::BufferUsage::Uniform, size);
@@ -1390,7 +1390,7 @@ bool W3DLayerTerrainDraw::Draw_Shadow_Receiver(const W3DLayerTerrainShadowCall &
 			Safe_Error(error, localError);
 			return false;
 		}
-		ShadowReceivePixelInterface = std::move(pixel->interface);
+		ShadowReceivePixelInterface = std::move(pixel->shaderInterface);
 	}
 
 	auto desc = RetailShadowLayer::Terrain_Shadow_Receive_Pipeline(Targets);

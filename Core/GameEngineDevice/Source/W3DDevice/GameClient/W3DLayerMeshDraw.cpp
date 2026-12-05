@@ -754,7 +754,7 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	if (!program.layout)
 	{
 		std::vector<Render::ShaderInput> inputs;
-		for (const auto &input : vertex->translation.interface.inputs)
+		for (const auto &input : vertex->translation.shaderInterface.inputs)
 		{
 			Render::VertexUsage usage;
 			if (!Render::Usage_From_D3D(input.usage, usage))
@@ -840,8 +840,8 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	Apply_Registers(vertexRegisters, vs);
 	Apply_Registers(pixelRegisters, ps);
 	RetailPass::fixedUniformsFor(state, ps.fixed);
-	const auto vertexUniforms = Pack_Uniforms(Device, vertex->translation.interface, vs);
-	const auto pixelUniforms = Pack_Uniforms(Device, pixel->translation.interface, ps);
+	const auto vertexUniforms = Pack_Uniforms(Device, vertex->translation.shaderInterface, vs);
+	const auto pixelUniforms = Pack_Uniforms(Device, pixel->translation.shaderInterface, ps);
 	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
 		return Refuse("sorted-effect-uniforms");
 	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
@@ -909,7 +909,7 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	const auto &pixelShader = program->pixel->translation;
 
 	std::array<Render::TextureBinding, RetailShader::fixedStageCount> textures{};
-	for (const auto &use : pixelShader.interface.textures)
+	for (const auto &use : pixelShader.shaderInterface.textures)
 	{
 		const unsigned slot = use.slot;
 		if (slot >= textures.size() || !draw.textures[slot])
@@ -952,8 +952,8 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	RetailShader::Constants vs;
 	RetailShader::Constants ps;
 	RetailShader::ShaderLibrary::fixedConstants(fixed, false, vs, ps);
-	const auto vertexUniforms = Pack_Uniforms(Device, vertexShader.interface, vs);
-	const auto pixelUniforms = Pack_Uniforms(Device, pixelShader.interface, ps);
+	const auto vertexUniforms = Pack_Uniforms(Device, vertexShader.shaderInterface, vs);
+	const auto pixelUniforms = Pack_Uniforms(Device, pixelShader.shaderInterface, ps);
 	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
 		return Refuse("uniform-allocation");
 	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))

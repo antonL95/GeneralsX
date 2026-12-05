@@ -91,8 +91,8 @@ TEST(RetailShaderCacheTest, SerializedCacheRoundTrips)
 	ASSERT_NE(restored, nullptr);
 	EXPECT_EQ(restored->translation.text, entry->translation.text);
 	EXPECT_EQ(restored->translation.entry, entry->translation.entry);
-	ASSERT_EQ(restored->translation.interface.textures.size(), 1u);
-	EXPECT_EQ(restored->translation.interface.textures[0].kind, TextureKind::Cube);
+	ASSERT_EQ(restored->translation.shaderInterface.textures.size(), 1u);
+	EXPECT_EQ(restored->translation.shaderInterface.textures[0].kind, TextureKind::Cube);
 	EXPECT_EQ(restored->binary, (std::vector<uint8_t>{1, 2, 3}));
 	EXPECT_EQ(loaded.serialize(), bytes);
 }

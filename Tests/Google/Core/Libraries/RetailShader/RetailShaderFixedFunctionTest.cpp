@@ -66,14 +66,14 @@ TEST(RetailShaderFixedFunction, VertexHalfUsesTheSharedBlockAndLegacyVaryings)
 	const auto translation = fixedVertexShader(unlitTextured(), error, glslang);
 	ASSERT_TRUE(translation) << error;
 	EXPECT_EQ(translation->entry, "main");
-	EXPECT_FALSE(translation->interface.pixel);
-	EXPECT_EQ(translation->interface.floatConstantsUsed, FixedRegister::vertexCount);
+	EXPECT_FALSE(translation->shaderInterface.pixel);
+	EXPECT_EQ(translation->shaderInterface.floatConstantsUsed, FixedRegister::vertexCount);
 	EXPECT_TRUE(contains(translation->text, "uniform Constants { vec4 c[80]; uint b; vec4 alphaTest;"));
-	ASSERT_EQ(translation->interface.inputs.size(), 3u);
-	EXPECT_EQ(translation->interface.inputs[1].usage, UsageColor);
-	EXPECT_EQ(translation->interface.inputs[2].usage, UsageTexcoord);
-	EXPECT_EQ(translation->interface.varyings.size(), varyingFog + 1);
-	EXPECT_EQ(uniformLayout(translation->interface).bytes(), 80u * 16 + 16 + uniformFixedBytes);
+	ASSERT_EQ(translation->shaderInterface.inputs.size(), 3u);
+	EXPECT_EQ(translation->shaderInterface.inputs[1].usage, UsageColor);
+	EXPECT_EQ(translation->shaderInterface.inputs[2].usage, UsageTexcoord);
+	EXPECT_EQ(translation->shaderInterface.varyings.size(), varyingFog + 1);
+	EXPECT_EQ(uniformLayout(translation->shaderInterface).bytes(), 80u * 16 + 16 + uniformFixedBytes);
 }
 
 TEST(RetailShaderFixedFunction, PixelHalfSamplesOnlyStagesThatReadTheTexture)
@@ -84,8 +84,8 @@ TEST(RetailShaderFixedFunction, PixelHalfSamplesOnlyStagesThatReadTheTexture)
 	std::string error;
 	const auto translation = fixedPixelShader(key, error, glslang);
 	ASSERT_TRUE(translation) << error;
-	ASSERT_EQ(translation->interface.textures.size(), 1u);
-	EXPECT_EQ(translation->interface.textures[0].slot, 0u);
+	ASSERT_EQ(translation->shaderInterface.textures.size(), 1u);
+	EXPECT_EQ(translation->shaderInterface.textures[0].slot, 0u);
 	EXPECT_TRUE(contains(translation->text, "texture(smp0, coordinate.xy)"));
 	EXPECT_FALSE(contains(translation->text, "smp1"));
 	EXPECT_TRUE(contains(translation->text, "in_l0;"));
@@ -168,8 +168,8 @@ TEST(RetailShaderFixedFunction, BumpEnvMapOffsetsTheNextStage)
 	std::string error;
 	const auto translation = fixedPixelShader(key, error, glslang);
 	ASSERT_TRUE(translation) << error;
-	EXPECT_TRUE(translation->interface.usesBumpMatrices);
-	EXPECT_EQ(translation->interface.textures.size(), 2u);
+	EXPECT_TRUE(translation->shaderInterface.usesBumpMatrices);
+	EXPECT_EQ(translation->shaderInterface.textures.size(), 2u);
 	EXPECT_TRUE(contains(translation->text, "vec3 bumpOffset = vec3(0.0);"));
 	EXPECT_TRUE(contains(translation->text, "U.bumpMatrix[0].x * bumpOffset.x + U.bumpMatrix[0].z * bumpOffset.y"));
 	EXPECT_TRUE(contains(translation->text, "bumpOffset.z * U.bumpLuminance[0].x + U.bumpLuminance[0].y"));
@@ -203,7 +203,7 @@ TEST(RetailShaderFixedFunction, ProjectedAndCubeStages)
 	EXPECT_TRUE(contains(translation->text, "coordinate.xyz /= coordinate.w;"));
 	EXPECT_TRUE(contains(translation->text, "uniform samplerCube smp0"));
 	EXPECT_TRUE(contains(translation->text, "texture(smp0, coordinate.xyz)"));
-	EXPECT_EQ(translation->interface.textures[0].kind, TextureKind::Cube);
+	EXPECT_EQ(translation->shaderInterface.textures[0].kind, TextureKind::Cube);
 }
 
 TEST(RetailShaderFixedFunction, PassthroughCoordinatesFollowTheDeclaredSize)

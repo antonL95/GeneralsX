@@ -291,7 +291,7 @@ std::vector<uint8_t> TranslationCache::serialize() const
 		writer.text(entry.translation.text);
 		writer.text(entry.translation.entry);
 		writer.words(entry.translation.spirv);
-		writeInterface(writer, entry.translation.interface);
+		writeInterface(writer, entry.translation.shaderInterface);
 		writer.bytes(entry.binary);
 	}
 	return writer.take();
@@ -320,7 +320,7 @@ bool TranslationCache::deserialize(std::span<const uint8_t> bytes, std::string &
 			entry.translation.text = reader.text();
 			entry.translation.entry = reader.text();
 			entry.translation.spirv = reader.words();
-			entry.translation.interface = readInterface(reader);
+			entry.translation.shaderInterface = readInterface(reader);
 			entry.binary = reader.bytes();
 			entries.insert_or_assign(key, std::move(entry));
 		}
