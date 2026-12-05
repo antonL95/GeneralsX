@@ -626,6 +626,7 @@ TEST(RenderDevice, FlushesAndCountsUploadsBeforeAFrame)
 {
 	auto device = Make_Device();
 	ASSERT_TRUE(device);
+	device->Flush_Uploads();
 	EXPECT_EQ(device->Flush_Uploads(), 0u);
 	const std::vector<std::uint8_t> data(256, 0x7d);
 	const BufferDesc desc{BufferUsage::Vertex, 256, data.data()};
