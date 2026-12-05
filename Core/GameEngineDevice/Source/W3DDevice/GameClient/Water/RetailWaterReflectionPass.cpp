@@ -169,7 +169,12 @@ Render::TextureId RetailWaterReflectionPass::Draw(Render::TextureId source, std:
 	m_device.Set_Viewport({0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f});
 	m_device.Set_Uniforms(Render::ShaderStage::Vertex, {uniform.buffer, uniform.offset, sizeof(constants)});
 	const Render::TextureBinding binding{source, m_sampler};
-	m_device.Set_Textures(Render::ShaderStage::Pixel, 0, &binding, 1);
+	if (!m_device.Set_Textures(Render::ShaderStage::Pixel, 0, &binding, 1))
+	{
+		m_device.End_Pass();
+		error = "Water reflection source binding failed";
+		return {};
+	}
 	m_device.Draw({4});
 	m_device.End_Pass();
 	return m_target;

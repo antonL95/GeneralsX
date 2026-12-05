@@ -34,6 +34,7 @@
 
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "RetailLiveWater.h"
+#include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/W3DWaterTracks.h"
@@ -1672,6 +1673,23 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 	ShaderClass::Invert_Backface_Culling(false);
 
 	WW3D::End_Render(false);
+
+	if (usedSharedTraversal && TheGameLogic && PictureDump::Wanted(TheGameLogic->getFrame()))
+	{
+		SurfaceClass *surface = m_pReflectionTexture->Get_Surface_Level();
+		if (surface)
+		{
+			std::vector<std::uint8_t> pixels;
+			int width = 0, height = 0;
+			if (PictureDump::Read_Surface(surface->Peek_D3D_Surface(), pixels, width, height))
+			{
+				std::string path = PictureDump::Path(TheGameLogic->getFrame());
+				path.insert(path.size() - 4, "-reflection-dxvk");
+				PictureDump::Write_BGRA(path, width, height, pixels.data(), width * 4);
+			}
+			surface->Release_Ref();
+		}
+	}
 
 	// Change the rendertarget back to the main backbuffer
 	DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);

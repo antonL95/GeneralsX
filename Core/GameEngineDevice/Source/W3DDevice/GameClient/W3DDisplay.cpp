@@ -3125,7 +3125,13 @@ AGAIN:
 				if (m_layerFrame)
 				{
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
-					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame());
+					W3DLayerFrame::Pre_Scene_Pass prepareWater;
+					if (layerWaterScope.water)
+						prepareWater = [&](const W3DLayerScene &scene) {
+							layerWaterScope.water->prepareLayerStandingWater(scene);
+							m_layerFrame->Device().Flush_Uploads();
+						};
+					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame(), prepareWater);
 				}
 #endif
 				drawViews();
@@ -3312,6 +3318,8 @@ AGAIN:
 								m_layerCursorHidden = !SDL_ShowCursor();
 						}
 					m_layerFrame->Set_Old_Scene(nullptr);
+					if (layerWaterScope.water)
+						m_layerWater->Finish_Frame();
 					static const long bindTwinsAt = [] {
 						const char *at = std::getenv("GENERALSX_TEST_TWINS_BIND_AT");
 						return at != nullptr ? std::strtol(at, nullptr, 10) : -1L;

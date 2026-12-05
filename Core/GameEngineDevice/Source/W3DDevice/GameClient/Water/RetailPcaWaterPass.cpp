@@ -35,6 +35,28 @@ Render::ShaderId Build_Shader(Render::Device &device, RetailShader::Translation 
 
 RetailPcaWaterPass::RetailPcaWaterPass(Render::Device &device) : m_device(device) {}
 
+bool Bind_Pca_Water_Textures(PcaWaterSurface &surface, const RetailShader::PassRecord &state,
+	Render::TextureId reflection, const FindPcaWaterTexture &findTexture)
+{
+	surface.textures.clear();
+	std::vector<PcaWaterTextureSource> textures;
+	bool hasReflection = false;
+	for (const auto &[slot, sampler] : state.samplers)
+	{
+		const bool isReflection = sampler.texture == "WaterReflectionTexture";
+		const auto texture = isReflection ? std::optional(PcaWaterTexture{reflection, Render::TextureKind::Texture2D})
+			: findTexture ? findTexture(sampler.texture) : std::nullopt;
+		if (!texture || !texture->id)
+			return false;
+		textures.push_back({slot, texture->kind, [id = texture->id] { return id; }});
+		hasReflection |= isReflection;
+	}
+	if (!hasReflection)
+		return false;
+	surface.textures = std::move(textures);
+	return true;
+}
+
 RetailPcaWaterPass::~RetailPcaWaterPass()
 {
 	if (m_vertex.shader)
@@ -223,7 +245,8 @@ bool RetailPcaWaterPass::Draw(const PcaWaterSurface &surface, const SetBinding &
 	m_device.Set_Index_Buffer(indices.buffer, indices.offset, Render::IndexFormat::UInt16);
 	Load_Uniforms(m_vertex, Render::ShaderStage::Vertex, vertexRegisters, vsUniforms);
 	Load_Uniforms(m_pixel, Render::ShaderStage::Pixel, pixelRegisters, psUniforms);
-	m_device.Set_Textures(Render::ShaderStage::Pixel, 0, bindings.data(), bindings.size());
+	if (!m_device.Set_Textures(Render::ShaderStage::Pixel, 0, bindings.data(), bindings.size()))
+		return false;
 	m_device.Draw_Indexed({static_cast<std::uint32_t>(surface.indices.size())});
 	return true;
 }

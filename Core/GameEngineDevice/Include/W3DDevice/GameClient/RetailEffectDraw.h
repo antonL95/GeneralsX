@@ -9,6 +9,7 @@
 #include <utility>
 
 struct SortedRetailEffectRange;
+namespace RetailShader { struct PassRecord; }
 
 namespace RetailFX
 {
@@ -162,6 +163,13 @@ std::uint64_t Next_Held_Serial();
 class NativePass
 {
 public:
+	struct WaterLayerProgram
+	{
+		const Program &vertex;
+		const Program &pixel;
+		const RetailShader::PassRecord &state;
+	};
+
 	~NativePass();
 	struct PreparedSortedDraw;
 
@@ -178,6 +186,7 @@ public:
 	static std::unique_ptr<NativePass> makeNormalMappedComposite(void *device, const Effect &effect, CreateShader createShader);
 	static std::unique_ptr<NativePass> makeDefaultMesh(void *device, const Effect &effect, CreateShader createShader);
 	static std::unique_ptr<NativePass> makeVegetation(void *device, const Effect &effect, CreateShader createShader);
+	std::optional<WaterLayerProgram> pcaLayerProgram() const;
 
 	bool drawWater(void *device, std::span<const WaterVertex> vertices, std::span<const uint16_t> indices,
 		const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture, bool additive);

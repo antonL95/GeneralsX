@@ -52,6 +52,7 @@ class PolygonTrigger;
 class RetailRiverWater;
 class RetailStandingWater;
 namespace RetailFX { class LiveWater; }
+struct W3DLayerScene;
 class WaterTracksRenderSystem;
 class Xfer;
 class ZTextureClass;
@@ -111,6 +112,7 @@ public:
 	void toggleCloudLayer(Bool state)	{	m_useCloudLayer=state;}	///<enables/disables the cloud layer
 	void updateRenderTargetTextures(CameraClass *cam);	///< renders into any required textures.
 	void setLayerWater(RetailFX::LiveWater *water) { m_layerWater = water; }
+	void prepareLayerStandingWater(const W3DLayerScene &scene);
 	void ReleaseResources();	///< Release all dx8 resources so the device can be reset.
 	void ReAcquireResources();  ///< Reacquire all resources after device reset.
 	static Real getWaterHeight(Real x, Real y);

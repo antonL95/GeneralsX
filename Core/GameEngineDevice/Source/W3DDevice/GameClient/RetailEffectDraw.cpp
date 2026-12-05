@@ -1,6 +1,7 @@
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 
 #include "W3DDevice/GameClient/RetailEffectCapture.h"
+#include "WW3D2/retailfxstate.h"
 
 #if defined(__linux__) || defined(__APPLE__)
 #include "WW3D2/layertexturehook.h"
@@ -359,6 +360,7 @@ struct NativePass::Data
 	Program vs;
 	Program ps;
 	std::optional<Program> riverBlend;
+	std::optional<RetailShader::PassRecord> waterLayerState;
 	bool useCategoryDepthAndCull = false;
 	bool composite = false;
 	std::string label;
@@ -402,6 +404,13 @@ struct NativePass::PreparedSortedDraw
 	EffectBindings bindings;
 	std::array<Com<IDirect3DBaseTexture9>, 16> retainedTextures;
 };
+
+std::optional<NativePass::WaterLayerProgram> NativePass::pcaLayerProgram() const
+{
+	if (!m_data->waterLayerState)
+		return std::nullopt;
+	return WaterLayerProgram{m_data->vs, m_data->ps, *m_data->waterLayerState};
+}
 
 std::unique_ptr<NativePass> NativePass::makeWater(void *handle, const Effect &effect, CreateShader createShader)
 {
@@ -569,6 +578,37 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 		}
 		sampler->white = terrain && sampler->texture == "ShroudTexture";
 		data->samplers.push_back(std::move(*sampler));
+	}
+	if (pcaWater)
+	{
+		const char *enabled = std::getenv("GENERALSX_TEST_LAYER_WATER");
+		if (enabled && std::string_view(enabled) == "1")
+		{
+			std::string error;
+			if (auto inputs = stateInputs(technique->passes.front().states, error))
+			{
+				auto record = RetailShader::decodePass(*inputs);
+				for (const auto &binding : data->ps.bindings)
+				{
+					if (binding.bank != 3)
+						continue;
+					const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+						[&](const auto &item) { return item.value.name == binding.name; });
+					if (parameter == effect.parameters.end())
+						break;
+					auto samplerInputs = stateInputs(parameter->value.samplerStates, error);
+					if (!samplerInputs)
+						break;
+					auto sampler = RetailShader::decodeSampler(*samplerInputs, record.notes, record.deferred);
+					record.samplers.emplace_back(binding.first, std::move(sampler));
+				}
+				if (record.samplers.size() == data->samplers.size() && record.deferred.empty() &&
+					std::none_of(record.notes.begin(), record.notes.end(), [](const auto &note) {
+						return note.disposition == RetailShader::Disposition::Unsupported;
+					}))
+					data->waterLayerState = std::move(record);
+			}
+		}
 	}
 	if (terrain || defaultMesh || vegetation || shadowModel)
 	{
@@ -930,6 +970,7 @@ bool NativePass::drawPreparedSorted(void *handle, const PreparedSortedDraw &prep
 #else
 
 struct NativePass::Data {};
+std::optional<NativePass::WaterLayerProgram> NativePass::pcaLayerProgram() const { return std::nullopt; }
 
 std::unique_ptr<NativePass> NativePass::makeWater(void *, const Effect &, CreateShader) { return nullptr; }
 std::unique_ptr<NativePass> NativePass::makeFullWater(void *, const Effect &, CreateShader) { return nullptr; }

@@ -209,9 +209,8 @@ void main() { colour = tint.value; }
 	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
 	const TextureId target = device->Create_Texture(targetDesc);
 	ASSERT_TRUE(target);
-	TextureId reflection;
+	WaterReflectionFrame reflection;
 	PcaWaterSurface surface;
-	surface.textures.push_back({samplerSlot, TextureKind::Texture2D, [&] { return reflection; }});
 	const auto addProbe = [&](unsigned lane, unsigned sourceX) {
 		const float u = (sourceX + 0.5f) / resolvedWidth;
 		const float v = 1.5f / sceneSize;
@@ -232,6 +231,9 @@ void main() { colour = tint.value; }
 	addProbe(1, 6);
 	addProbe(2, 12);
 	RetailShader::PassRecord state;
+	RetailShader::SamplerState mirrorSampler;
+	mirrorSampler.texture = "WaterReflectionTexture";
+	state.samplers.emplace_back(samplerSlot, mirrorSampler);
 	state.state.depthTest = false;
 	state.state.depthWrite = false;
 	TargetFormats targets;
@@ -239,7 +241,6 @@ void main() { colour = tint.value; }
 	targets.color[0] = targetDesc.format;
 	const auto [vertex, pixel] = Pca_Chart_Programs();
 	RetailPcaWaterPass water(*device);
-	ASSERT_TRUE(water.Setup(vertex, pixel, state, surface, targets, false, error)) << error;
 
 	RetailWaterReflectionScene scene(*device);
 	RetailWaterReflectionPass resolve(*device);
@@ -250,6 +251,8 @@ void main() { colour = tint.value; }
 	{
 		SCOPED_TRACE(frame);
 		device->Begin_Frame();
+		reflection.Begin();
+		EXPECT_FALSE(Bind_Pca_Water_Textures(surface, state, reflection.For_Plane(1.0f), {}));
 		const TextureId sceneColor = scene.Draw(camera, 1, mirrorBounds, FrontFace::CounterClockwise, sceneSize, sceneSize,
 			[&](const ReflectedSceneView &view, PixelFormat depthFormat) {
 				scenePipeline.raster.frontFace = view.frontFace;
@@ -279,9 +282,11 @@ void main() { colour = tint.value; }
 			});
 		bool drawn = false;
 		if (sceneColor)
-			reflection = resolve.Draw(sceneColor, resolvedWidth, sceneSize, resolveBounds, error);
-		if (sceneColor && reflection)
+			reflection.Set(1, resolve.Draw(sceneColor, resolvedWidth, sceneSize, resolveBounds, error));
+		if (Bind_Pca_Water_Textures(surface, state, reflection.For_Plane(1), {}))
 		{
+			if (frame == 0)
+				EXPECT_TRUE(water.Setup(vertex, pixel, state, surface, targets, false, error)) << error;
 			PassDesc pass;
 			pass.colorCount = 1;
 			pass.color[0].texture = target;
@@ -309,6 +314,15 @@ void main() { colour = tint.value; }
 		ASSERT_TRUE(device->Take_Readback(read, actual.data(), sizeof(actual)));
 		EXPECT_EQ(actual, (std::array<Pixel, outputWidth>{expected[frame], expected[frame], white, white, white, white}));
 	}
+	device->Begin_Frame();
+	reflection.Begin();
+	const auto refused = scene.Draw(camera, 1, mirrorBounds, FrontFace::CounterClockwise, sceneSize, sceneSize,
+		[](const ReflectedSceneView &, PixelFormat) { return false; });
+	reflection.Set(1, refused);
+	EXPECT_FALSE(Bind_Pca_Water_Textures(surface, state, reflection.For_Plane(1), {}));
+	EXPECT_TRUE(surface.textures.empty());
+	device->End_Frame();
+	EXPECT_EQ(device->Last_Frame_Stats().draws, 0u);
 	device->Release_Texture(target);
 }
 

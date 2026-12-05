@@ -6,7 +6,9 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace RetailFX
@@ -25,6 +27,17 @@ struct PcaWaterSurface
 	std::vector<std::uint16_t> indices;
 	std::vector<PcaWaterTextureSource> textures;
 };
+
+struct PcaWaterTexture
+{
+	Render::TextureId id;
+	Render::TextureKind kind;
+};
+
+using FindPcaWaterTexture = std::function<std::optional<PcaWaterTexture>(std::string_view)>;
+
+bool Bind_Pca_Water_Textures(PcaWaterSurface &surface, const RetailShader::PassRecord &state,
+	Render::TextureId reflection, const FindPcaWaterTexture &findTexture);
 
 class RetailPcaWaterPass
 {

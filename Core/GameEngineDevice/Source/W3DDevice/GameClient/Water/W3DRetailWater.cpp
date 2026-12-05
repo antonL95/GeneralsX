@@ -12,6 +12,8 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/assetmgr.h"
@@ -24,6 +26,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +36,7 @@
 #include <memory>
 #include <set>
 #include <sstream>
+#include <thread>
 
 namespace
 {
@@ -84,6 +88,25 @@ struct WaterMaterial
 	Reference<TextureClass> wave;
 	std::optional<PcaWater> pca;
 };
+
+TextureClass *standingTexture(const WaterMaterial &water, W3DShroud &shroud, std::string_view name, bool usePca)
+{
+	if (name == "WaterBumpTexture")
+		return water.bump.get();
+	if (name == "WaterEnvTexture")
+		return water.environment.get();
+	if (name == "WaveTexture")
+		return water.wave.get();
+	if (name == "ShroudTexture")
+		return shroud.getShroudTexture();
+	if (usePca)
+	{
+		const auto property = std::find(pcaTextureNames.begin(), pcaTextureNames.end(), name);
+		if (property != pcaTextureNames.end())
+			return water.pca->textures[property - pcaTextureNames.begin()].get();
+	}
+	return nullptr;
+}
 
 const W3dFx::Material *findMaterial(RenderObjClass &object)
 {
@@ -266,6 +289,103 @@ void RetailFX::LiveWater::Begin_Frame(unsigned frame)
 {
 	m_frame = frame;
 	m_reflection.Begin();
+	m_surfaces.clear();
+}
+
+void RetailFX::LiveWater::Finish_Frame()
+{
+	if (!m_reflectionPicture)
+		return;
+	auto &device = m_layer.Device();
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device.Readback_Ready(m_reflectionPicture) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> pixels(static_cast<std::size_t>(m_pictureSize) * m_pictureSize * 4);
+	if (!device.Take_Readback(m_reflectionPicture, pixels.data(), m_pictureSize * 4))
+		return;
+	m_reflectionPicture = {};
+	std::string path = PictureDump::Path(m_pictureFrame);
+	path.insert(path.size() - 4, "-reflection-layer");
+	PictureDump::Write_BGRA(path, m_pictureSize, m_pictureSize, pixels.data(), m_pictureSize * 4);
+}
+
+void RetailFX::LiveWater::Prepare_Pca(int polygonId, float plane, const W3DLayerScene &scene, bool additive,
+	const NativePass::WaterLayerProgram &program, const std::function<TextureClass *(std::string_view)> &findTexture)
+{
+	const auto refuse = [&](const char *why) {
+		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d reason=%s\n", m_frame, polygonId, why);
+	};
+	const auto reflection = m_reflection.For_Plane(plane);
+	if (!reflection || reflection.value == scene.color.value || reflection.value == scene.resolved.value)
+		return refuse("reflection-unavailable");
+
+	const auto &formats = scene.formats;
+	if (formats.color[0] != m_formats.color[0] || formats.depth != m_formats.depth || formats.samples != m_formats.samples)
+	{
+		for (auto &pass : m_pca)
+			pass.reset();
+		m_formats = formats;
+	}
+	PcaWaterSurface surface;
+	auto &textures = m_layer.Textures();
+	const auto bindTexture = [&](std::string_view name) -> std::optional<PcaWaterTexture> {
+		auto *source = findTexture(name);
+		if (!source)
+			return {};
+		if (!source->Is_Initialized())
+			source->Init();
+		if (source->Is_Missing_Texture())
+			return {};
+		auto *texture = source->Peek_D3D_Base_Texture();
+		if (!texture)
+			return {};
+		if (!textures.Find(texture))
+		{
+			textures.Texture_Created(texture);
+			textures.Texture_Named(texture, source->Get_Texture_Name().str());
+		}
+		const auto id = textures.Bind(texture);
+		const auto *mirror = textures.Find(texture);
+		if (!id || !mirror)
+			return {};
+		return PcaWaterTexture{id, mirror->plan.desc.kind};
+	};
+	if (!Bind_Pca_Water_Textures(surface, program.state, reflection, bindTexture))
+		return refuse("texture-source");
+
+	auto &pass = m_pca[additive];
+	if (!pass)
+	{
+		auto candidate = std::make_unique<RetailPcaWaterPass>(m_layer.Device());
+		std::string error;
+		if (!candidate->Setup(program.vertex, program.pixel, program.state, surface, formats, additive, error))
+			return refuse(error.c_str());
+		pass = std::move(candidate);
+	}
+	m_surfaces.try_emplace(polygonId, PreparedSurface{std::move(surface), reflection, pass.get()});
+}
+
+void RetailFX::LiveWater::Draw_Pca(int polygonId, std::vector<WaterVertex> &vertices, std::vector<std::uint16_t> &indices,
+	const Render::Viewport &viewport, const SetBinding &setBinding)
+{
+	const auto prepared = m_surfaces.find(polygonId);
+	if (prepared == m_surfaces.end() || !m_layer.Active_Scene())
+		return;
+	auto &entry = prepared->second;
+	auto &device = m_layer.Device();
+	device.Set_Viewport(viewport);
+	device.Set_Scissor({static_cast<int>(viewport.x), static_cast<int>(viewport.y),
+		static_cast<unsigned>(viewport.width), static_cast<unsigned>(viewport.height)});
+	entry.surface.vertices.swap(vertices);
+	entry.surface.indices.swap(indices);
+	const bool drawn = entry.pass->Draw(entry.surface, setBinding);
+	entry.surface.indices.swap(indices);
+	entry.surface.vertices.swap(vertices);
+	if (drawn)
+		std::fprintf(stderr, "TEST layer-water-pca frame=%u polygon=%d texture=%u indices=%zu\n",
+			m_frame, polygonId, entry.reflection.value, indices.size());
+	else
+		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d reason=draw\n", m_frame, polygonId);
 }
 
 bool RetailFX::LiveWater::Wants_Reflection() const
@@ -294,8 +414,16 @@ void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, c
 	const auto sampled = world ? m_copy.Draw(world, size, size, bounds, error) : Render::TextureId{};
 	m_reflection.Set(plane, sampled);
 	if (sampled)
+	{
 		std::fprintf(stderr, "TEST layer-water-reflection frame=%u plane=%g world=%u texture=%u\n",
 			m_frame, plane, world.value, sampled.value);
+		if (!m_reflectionPicture && PictureDump::Wanted(m_frame))
+		{
+			m_pictureFrame = m_frame;
+			m_pictureSize = static_cast<unsigned>(size);
+			m_reflectionPicture = m_layer.Device().Read_Texture(world, {.width = m_pictureSize, .height = m_pictureSize});
+		}
+	}
 	else
 		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=%s\n",
 			m_frame, error.empty() ? "world-pass" : error.c_str());
@@ -426,6 +554,36 @@ void WaterRenderObjClass::prepareRetailWater()
 						RetailFX::nativeTexture(texture.get());
 			}
 		}
+	}
+}
+
+void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
+{
+	if (!m_layerWater || !m_layerWater->Wants_Reflection() || !TheTerrainRenderObject)
+		return;
+	const auto *map = TheTerrainRenderObject->getMap();
+	auto *shroud = TheTerrainRenderObject->getShroud();
+	auto *device = DX8Wrapper::Get_Effect_Device9();
+	if (!map || !shroud || !device || map->getStandingWater().empty())
+		return;
+	loadRetailStandingWater(device);
+	auto &runtime = *m_retailStandingWater;
+	const auto program = runtime.pcaPass ? runtime.pcaPass->pcaLayerProgram() : std::nullopt;
+	if (!program)
+	{
+		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u reason=authored-program\n", scene.frame);
+		return;
+	}
+	for (const auto &polygon : map->getStandingWater())
+	{
+		const auto &settings = *polygon->getStandingWater();
+		const auto &material = runtime.load(settings);
+		if (!material || !material->pca || polygon->getNumPoints() == 0)
+			continue;
+		m_layerWater->Prepare_Pca(polygon->getID(), static_cast<float>(polygon->getPoint(0)->z),
+			scene, settings.additive, *program, [&](std::string_view name) {
+				return standingTexture(*material, *shroud, name, true);
+			});
 	}
 }
 
@@ -664,29 +822,23 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 		}
 	};
 	const auto getTexture = [&](std::string_view name) -> void * {
-		if (name == "WaterBumpTexture")
-			return RetailFX::nativeTexture(water.bump.get());
-		if (name == "WaterEnvTexture")
-			return RetailFX::nativeTexture(water.environment.get());
 		if (name == "WaterReflectionTexture")
 			return reflection;
-		if (name == "WaveTexture")
-			return RetailFX::nativeTexture(water.wave.get());
-		if (name == "ShroudTexture")
-			return RetailFX::nativeTexture(shroud->getShroudTexture());
-		if (pcaFrame)
-		{
-			const auto property = std::find(pcaTextureNames.begin(), pcaTextureNames.end(), name);
-			if (property != pcaTextureNames.end())
-				return RetailFX::nativeTexture(water.pca->textures[property - pcaTextureNames.begin()].get());
-		}
-		return nullptr;
+		return RetailFX::nativeTexture(standingTexture(water, *shroud, name, pcaFrame.has_value()));
 	};
 
 	std::vector<RetailFX::WaterVertex> vertices;
 	std::vector<uint16_t> indices;
 	if (!makeGeometry(polygon, vertices, indices, pcaFrame.has_value()))
 		return false;
+	if (m_layerWater && pcaFrame)
+	{
+		D3DVIEWPORT8 viewport{};
+		if (SUCCEEDED(m_pDev->GetViewport(&viewport)))
+			m_layerWater->Draw_Pca(polygon.getID(), vertices, indices,
+				{static_cast<float>(viewport.X), static_cast<float>(viewport.Y), static_cast<float>(viewport.Width),
+					static_cast<float>(viewport.Height), viewport.MinZ, viewport.MaxZ}, setBinding);
+	}
 	auto *heldObserver = RetailFX::Held_Array_Observer_For_Draw();
 	HeldWaterGeometry *held = nullptr;
 	bool geometryHeld = false;
