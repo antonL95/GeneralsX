@@ -1,0 +1,34 @@
+200 create Player_1 GondorGandalf 0 330,550,0
+200 reveal Player_1 GondorGandalf 0
+205 power Player_1 GondorGandalf 0 SpecialAbilityToggleMounted
+345 hero-ability-probe Player_1 GondorGandalf 0 creep-stall-mounted
+345 probe-world Player_1 GondorGandalf 0
+345 probe-world PlyrCreeps MinorSpider_Slaved 0
+350 select Player_1 GondorGandalf 0
+350 group-route-attackmove Player_1 GondorGandalf 0 - 780 550
+354 probe-world Player_1 GondorGandalf 0
+360 probe-world Player_1 GondorGandalf 0
+370 steering-path Player_1 GondorGandalf 0 -
+370 eagle-trace Player_1 GondorGandalf 0 -
+380 probe-world Player_1 GondorGandalf 0
+390 steering-path Player_1 GondorGandalf 0 -
+390 eagle-trace Player_1 GondorGandalf 0 -
+400 probe-world Player_1 GondorGandalf 0
+410 probe-world Player_1 GondorGandalf 0
+420 probe-world Player_1 GondorGandalf 0
+430 steering-path Player_1 GondorGandalf 0 -
+430 eagle-trace Player_1 GondorGandalf 0 -
+450 probe-world Player_1 GondorGandalf 0
+450 steering-path Player_1 GondorGandalf 0 -
+450 eagle-trace Player_1 GondorGandalf 0 -
+500 probe-world Player_1 GondorGandalf 0
+600 probe-world Player_1 GondorGandalf 0
+600 probe-world PlyrCreeps MinorSpider_Slaved 0
+600 steering-path Player_1 GondorGandalf 0 -
+600 eagle-trace Player_1 GondorGandalf 0 -
+900 probe-world Player_1 GondorGandalf 0
+900 steering-path Player_1 GondorGandalf 0 -
+900 eagle-trace Player_1 GondorGandalf 0 -
+1190 probe-world Player_1 GondorGandalf 0
+1190 probe-world PlyrCreeps MinorSpider_Slaved 0
+1190 hero-ability-probe Player_1 GondorGandalf 0 creep-stall-end
