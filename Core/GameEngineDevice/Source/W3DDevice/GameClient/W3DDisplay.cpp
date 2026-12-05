@@ -1176,7 +1176,8 @@ void W3DDisplay::init()
 				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
 			}
-			if (const char *enabled = std::getenv("GENERALSX_TEST_LAYER_UI"); enabled && std::strcmp(enabled, "1") == 0)
+			const char *uiEnabled = std::getenv("GENERALSX_TEST_LAYER_UI");
+			if (m_layerFrame->Uses_Native_World() || (uiEnabled && std::strcmp(uiEnabled, "1") == 0))
 			{
 				auto interfacePass = std::make_unique<W3DLayerInterface>();
 				m_layerInterface = interfacePass.get();
@@ -3133,9 +3134,21 @@ AGAIN:
 						};
 					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame(), prepareWater);
 				}
+				std::optional<ScopedRender2DObserver> layerOverlayCapture;
+				if (layerMeshScene && m_layerInterface && m_layerFrame->Active_Scene())
+				{
+					m_layerInterface->Begin_Scene_Overlay(m_layerFrame->Device(), m_layerFrame->Textures(),
+						m_layerFrame->Active_Scene()->formats, TheGameLogic->getFrame());
+					layerOverlayCapture.emplace(m_layerInterface);
+				}
 #endif
 				drawViews();
 #ifdef SAGE_USE_SDL3
+				if (layerOverlayCapture)
+				{
+					layerOverlayCapture.reset();
+					m_layerInterface->End_Scene_Overlay();
+				}
 				if (layerMeshScene)
 					m_layerFrame->End_Mesh_Scene(TheGameLogic->getFrame());
 #endif

@@ -755,8 +755,9 @@ void W3DRadar::captureLayerPixels(RetailFX::RadarLayer layer, WW3DFormat format,
 	int left, int top, int right, int bottom)
 {
 	static const bool enabled = [] {
-		const char *value = std::getenv("GENERALSX_TEST_LAYER_UI");
-		return value && std::strcmp(value, "1") == 0;
+		const char *ui = std::getenv("GENERALSX_TEST_LAYER_UI");
+		const char *mesh = std::getenv("GENERALSX_TEST_LAYER_LIVE_MESH");
+		return (ui && std::strcmp(ui, "1") == 0) || (mesh && std::strcmp(mesh, "1") == 0) || DX8Wrapper::Live_Fixed_Enabled();
 	}();
 	if (!enabled || !TheGlobalData || TheGlobalData->m_renderBackend == RENDER_BACKEND_DEFAULT)
 		return;

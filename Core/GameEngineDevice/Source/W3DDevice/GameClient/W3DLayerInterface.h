@@ -14,6 +14,8 @@ public:
 	W3DLayerInterface();
 	~W3DLayerInterface() override;
 
+	void Begin_Scene_Overlay(Render::Device &device, W3DLayerTextures &mirrors, const Render::TargetFormats &targets, unsigned frame);
+	void End_Scene_Overlay();
 	void Begin_Capture(unsigned frame);
 	void Record_Batch(const Render2DBatchView &batch) override;
 	void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source) override;

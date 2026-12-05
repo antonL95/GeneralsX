@@ -27,6 +27,15 @@ namespace
 
 using namespace RetailFX;
 
+Render::CullMode Cull_From_Shader(const ShaderClass &shader)
+{
+	if (shader.Get_Cull_Mode() == ShaderClass::CULL_MODE_DISABLE)
+		return Render::CullMode::None;
+	return ShaderClass::Is_Backface_Culling_Inverted()
+		? Render::CullMode::Back
+		: Render::CullMode::Front;
+}
+
 std::optional<LayerUiBlend> Blend_For(const ShaderClass &shader)
 {
 	const auto source = shader.Get_Src_Blend_Func();
@@ -161,6 +170,12 @@ struct W3DLayerInterface::State
 	std::unordered_map<TextureClass *, std::shared_ptr<const W3DVideoFrameData>> videoSources;
 	std::unordered_map<const W3DVideoFrameData *, std::unique_ptr<LayerVideoFrame>> videoPrepared;
 	std::unique_ptr<LayerUiBatchPass> renderer;
+	std::unique_ptr<LayerUiBatchPass> overlayRenderer;
+	Render::TargetFormats overlayTargets;
+	Render::Device *overlayDevice = nullptr;
+	W3DLayerTextures *overlayMirrors = nullptr;
+	unsigned overlayFrame = 0;
+	bool overlayActive = false;
 	W3DRadar *radarOwner = nullptr;
 	std::unique_ptr<LayerRadarTextures> radar;
 	std::array<bool, static_cast<std::size_t>(RadarLayer::Count)> radarSeeded{};
@@ -178,6 +193,35 @@ struct W3DLayerInterface::State
 W3DLayerInterface::W3DLayerInterface() : Data(std::make_unique<State>()) {}
 
 W3DLayerInterface::~W3DLayerInterface() = default;
+
+void W3DLayerInterface::Begin_Scene_Overlay(Render::Device &device, W3DLayerTextures &mirrors,
+	const Render::TargetFormats &targets, unsigned frame)
+{
+	Data->overlayDevice = &device;
+	Data->overlayMirrors = &mirrors;
+	Data->overlayFrame = frame;
+	if (!Data->overlayRenderer ||
+		Data->overlayTargets.color[0] != targets.color[0] ||
+		Data->overlayTargets.depth != targets.depth ||
+		Data->overlayTargets.samples != targets.samples)
+	{
+		LayerUiPassOptions options;
+		options.targets = targets;
+		options.depthTest = true;
+		options.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+		options.label = "overlay 2D batch";
+		Data->overlayRenderer = std::make_unique<LayerUiBatchPass>(device, options);
+		Data->overlayTargets = targets;
+	}
+	Data->overlayActive = true;
+}
+
+void W3DLayerInterface::End_Scene_Overlay()
+{
+	Data->overlayActive = false;
+	Data->overlayDevice = nullptr;
+	Data->overlayMirrors = nullptr;
+}
 
 void W3DLayerInterface::Begin_Capture(unsigned frame)
 {
@@ -222,6 +266,61 @@ bool W3DLayerInterface::Cursor_Drawn() const
 
 void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
 {
+	if (Data->overlayActive)
+	{
+		if (view.vertexCount <= 0 || view.indexCount <= 0 || view.width <= 0 || view.height <= 0)
+			return;
+		const auto &shader = view.shader;
+		const auto blend = view.grayscale ? std::optional<LayerUiBlend>(LayerUiBlend::Solid) : Blend_For(shader);
+		if (!blend || (!view.grayscale && (shader.Get_Depth_Mask() != ShaderClass::DEPTH_WRITE_DISABLE ||
+			shader.Get_Alpha_Test() != ShaderClass::ALPHATEST_DISABLE || shader.Get_Fog_Func() != ShaderClass::FOG_DISABLE ||
+			shader.Uses_Secondary_Gradient() || shader.Uses_Post_Detail_Texture())))
+		{
+			std::fprintf(stderr, "TEST layer-overlay-refusal frame=%u reason=unsupported Render2D shader state\n", Data->overlayFrame);
+			std::fflush(stderr);
+			return;
+		}
+		LayerUiBatch batch;
+		batch.blend = *blend;
+		batch.cull = view.grayscale ? Cull_From_Shader(ShaderClass::_PresetOpaqueShader) : Cull_From_Shader(shader);
+		batch.shade = view.grayscale ? LayerUiShade::Grayscale :
+			shader.Get_Texturing() == ShaderClass::TEXTURING_ENABLE ? LayerUiShade::Textured : LayerUiShade::Diffuse;
+		if (batch.shade != LayerUiShade::Diffuse)
+		{
+			const auto sampler = Capture_Sampler();
+			if (!view.texture || !sampler)
+			{
+				std::fprintf(stderr, "TEST layer-overlay-refusal frame=%u reason=unsupported Render2D texture or sampler state\n", Data->overlayFrame);
+				std::fflush(stderr);
+				return;
+			}
+			auto *legacyTexture = view.texture->Peek_D3D_Base_Texture();
+			const auto texture = Data->overlayMirrors->Bind(legacyTexture);
+			const auto *mirror = Data->overlayMirrors->Find(legacyTexture);
+			if (!texture || !mirror || !Render::Supports_Texture_Filter(Data->overlayDevice->Caps(), mirror->plan.desc.format, *sampler))
+			{
+				std::fprintf(stderr, "TEST layer-overlay-refusal frame=%u reason=unavailable Render2D texture or filter\n", Data->overlayFrame);
+				std::fflush(stderr);
+				return;
+			}
+			batch.sampler = Data->overlayDevice->Create_Sampler(*sampler);
+			batch.resolvePreparedTexture = [texture] { return texture; };
+		}
+		batch.vertices.reserve(view.vertexCount);
+		for (int vertex = 0; vertex < view.vertexCount; ++vertex)
+		{
+			batch.vertices.push_back({{view.positions[vertex].X, view.positions[vertex].Y, view.depth},
+				{view.uv[vertex].X, view.uv[vertex].Y}, static_cast<std::uint32_t>(view.colors[vertex])});
+		}
+		batch.indices.assign(view.indices, view.indices + view.indexCount);
+		std::string error;
+		if (!Data->overlayRenderer->Draw(batch, static_cast<std::uint32_t>(view.width), static_cast<std::uint32_t>(view.height), error))
+		{
+			std::fprintf(stderr, "TEST layer-overlay-refusal frame=%u reason=%s\n", Data->overlayFrame, error.c_str());
+			std::fflush(stderr);
+		}
+		return;
+	}
 	if (!Data->pending || !Data->failure.empty())
 		return;
 	if (view.vertexCount <= 0 || view.indexCount <= 0 || view.width <= 0 || view.height <= 0 ||
@@ -243,6 +342,7 @@ void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
 	}
 	CapturedBatch capture;
 	capture.batch.blend = *blend;
+	capture.batch.cull = view.grayscale ? Cull_From_Shader(ShaderClass::_PresetOpaqueShader) : Cull_From_Shader(shader);
 	capture.batch.shade = view.grayscale ? LayerUiShade::Grayscale :
 		shader.Get_Texturing() == ShaderClass::TEXTURING_ENABLE ? LayerUiShade::Textured : LayerUiShade::Diffuse;
 	if (capture.batch.shade != LayerUiShade::Diffuse)

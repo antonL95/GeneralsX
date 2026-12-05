@@ -77,10 +77,32 @@ ShaderId Make_Shader(Device &device, const char *source, ShaderStage stage, bool
 	desc.label = stage == ShaderStage::Vertex ? "2D batch vertex" : "2D batch pixel";
 	return device.Create_Shader(desc, &error);
 }
+LayerUiPassOptions Default_Options(PixelFormat targetFormat)
+{
+	LayerUiPassOptions options;
+	options.targets.colorCount = 1;
+	options.targets.color[0] = targetFormat;
+	return options;
+}
+
+std::size_t Cull_Index(CullMode cull)
+{
+	switch (cull)
+	{
+	case CullMode::None: return 0;
+	case CullMode::Front: return 1;
+	case CullMode::Back: return 2;
+	}
+	return 0;
+}
 }
 
 LayerUiBatchPass::LayerUiBatchPass(Render::Device &device, Render::PixelFormat targetFormat)
-	: m_device(device), m_targetFormat(targetFormat)
+	: LayerUiBatchPass(device, Default_Options(targetFormat))
+{}
+
+LayerUiBatchPass::LayerUiBatchPass(Render::Device &device, const LayerUiPassOptions &options)
+	: m_device(device), m_options(options)
 {}
 
 LayerUiBatchPass::~LayerUiBatchPass()
@@ -92,11 +114,11 @@ LayerUiBatchPass::~LayerUiBatchPass()
 			m_device.Release_Shader(shader);
 }
 
-Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend mode, std::string &error)
+Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend mode, Render::CullMode cull, std::string &error)
 {
 	using namespace Render;
 	const auto index = static_cast<std::size_t>(shade);
-	auto &pipeline = m_pipelines[index][static_cast<std::size_t>(mode)];
+	auto &pipeline = m_pipelines[index][static_cast<std::size_t>(mode)][Cull_Index(cull)];
 	if (pipeline)
 		return pipeline;
 	if (!m_vertex)
@@ -128,27 +150,28 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend m
 	desc.vertexShader = m_vertex;
 	desc.pixelShader = m_pixels[index];
 	desc.vertexLayout = m_layout;
-	desc.raster.cull = CullMode::None;
-	desc.depthStencil.depthTest = false;
+	desc.raster.cull = cull;
+	desc.raster.frontFace = FrontFace::Clockwise;
+	desc.depthStencil.depthTest = m_options.depthTest;
 	desc.depthStencil.depthWrite = false;
+	desc.depthStencil.depthCompare = CompareFunction::Always;
 	auto &blend = desc.blend[0];
 	blend.enabled = shade != LayerUiShade::Grayscale && mode != LayerUiBlend::Solid;
 	blend.sourceColor = blend.sourceAlpha = BlendFactor::SourceAlpha;
 	blend.destinationColor = blend.destinationAlpha = BlendFactor::InverseSourceAlpha;
+	blend.writeMask = m_options.writeMask;
 	if (mode == LayerUiBlend::Multiply)
 	{
 		blend.sourceColor = blend.sourceAlpha = BlendFactor::Zero;
-		blend.destinationColor = BlendFactor::SourceColor;
-		blend.destinationAlpha = BlendFactor::SourceAlpha;
+		blend.destinationColor = blend.destinationAlpha = BlendFactor::SourceColor;
 	}
 	if (mode == LayerUiBlend::Additive)
 	{
 		blend.sourceColor = blend.sourceAlpha = BlendFactor::One;
 		blend.destinationColor = blend.destinationAlpha = BlendFactor::One;
 	}
-	desc.targets.colorCount = 1;
-	desc.targets.color[0] = m_targetFormat;
-	desc.label = "interface 2D batch";
+	desc.targets = m_options.targets;
+	desc.label = m_options.label ? m_options.label : "interface 2D batch";
 	pipeline = m_device.Create_Pipeline(desc, &error);
 	return pipeline;
 }
@@ -181,7 +204,7 @@ bool LayerUiBatchPass::Prepare(const LayerUiBatch &batch, LayerUiPreparedBatch &
 			return false;
 		}
 	}
-	const auto pipeline = Pipeline(batch.shade, batch.blend, error);
+	const auto pipeline = Pipeline(batch.shade, batch.blend, batch.cull, error);
 	if (!pipeline)
 		return false;
 	const auto vertexBytes = static_cast<std::uint32_t>(batch.vertices.size() * sizeof(LayerUiVertex));
@@ -208,6 +231,7 @@ void LayerUiBatchPass::Draw_Prepared(const LayerUiPreparedBatch &prepared,
 		return;
 	m_device.Set_Pipeline(prepared.pipeline);
 	m_device.Set_Viewport({0.0f, 0.0f, static_cast<float>(drawableWidth), static_cast<float>(drawableHeight), 0.0f, 1.0f});
+	m_device.Set_Scissor({0, 0, drawableWidth, drawableHeight});
 	m_device.Set_Vertex_Buffers(0, &prepared.vertices, 1);
 	m_device.Set_Index_Buffer(prepared.indices, prepared.indexOffset, IndexFormat::UInt16);
 	if (prepared.texture.texture)

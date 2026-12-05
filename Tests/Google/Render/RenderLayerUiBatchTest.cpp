@@ -319,6 +319,7 @@ TEST(RenderLayerUiBatchState, MultiplyBlendAndDepthCompareMatchLegacyIssuedState
 
 	LayerUiBatch batch = Quad(white, LayerUiShade::Textured, source, sampler);
 	batch.blend = LayerUiBlend::Multiply;
+	batch.cull = CullMode::Front;
 	LayerUiBatchPass renderer(*device, PixelFormat::BGRA8);
 	device->Set_Draw_Audit_Frame(1);
 	device->Begin_Frame();
@@ -329,22 +330,60 @@ TEST(RenderLayerUiBatchState, MultiplyBlendAndDepthCompareMatchLegacyIssuedState
 	device->Begin_Pass(pass);
 	ASSERT_TRUE(renderer.Draw(batch, size, size, error)) << error;
 	device->End_Pass();
+
+	TextureDesc depthDesc;
+	depthDesc.width = depthDesc.height = size;
+	depthDesc.format = PixelFormat::Depth24Stencil8;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const TextureId depth = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(depth);
+	LayerUiPassOptions overlayOptions;
+	overlayOptions.targets.colorCount = 1;
+	overlayOptions.targets.color[0] = PixelFormat::BGRA8;
+	overlayOptions.targets.depth = PixelFormat::Depth24Stencil8;
+	overlayOptions.depthTest = true;
+	overlayOptions.writeMask = ColorWriteRed | ColorWriteGreen | ColorWriteBlue;
+	overlayOptions.label = "overlay 2D batch";
+	LayerUiBatchPass overlayRenderer(*device, overlayOptions);
+	LayerUiBatch overlayBatch = Quad(white, LayerUiShade::Textured, source, sampler);
+	overlayBatch.cull = CullMode::Front;
+	PassDesc scenePass;
+	scenePass.colorCount = 1;
+	scenePass.color[0].texture = target;
+	scenePass.color[0].load = LoadAction::Load;
+	scenePass.depth.texture = depth;
+	scenePass.depth.depthLoad = LoadAction::Clear;
+	scenePass.depth.stencilLoad = LoadAction::Clear;
+	device->Begin_Pass(scenePass);
+	ASSERT_TRUE(overlayRenderer.Draw(overlayBatch, size, size, error)) << error;
+	device->End_Pass();
 	device->End_Frame();
 	device.reset();
 
-	std::string record;
+	std::string interfaceRecord;
+	std::string overlayRecord;
 	if (FILE *file = std::fopen(path.c_str(), "r"))
 	{
 		char line[8192];
 		while (std::fgets(line, sizeof(line), file))
+		{
 			if (std::strstr(line, "interface 2D batch"))
-				record = line;
+				interfaceRecord = line;
+			if (std::strstr(line, "overlay 2D batch"))
+				overlayRecord = line;
+		}
 		std::fclose(file);
 	}
-	ASSERT_FALSE(record.empty());
-	EXPECT_NE(record.find("\"alphaDestination\":2"), std::string::npos) << record;
-	EXPECT_NE(record.find("\"compare\":7"), std::string::npos) << record;
-	EXPECT_NE(record.find("\"scissor\":[0,0,8,8]"), std::string::npos) << record;
+	ASSERT_FALSE(interfaceRecord.empty());
+	EXPECT_NE(interfaceRecord.find("\"cull\":1,\"frontFace\":1"), std::string::npos) << interfaceRecord;
+	EXPECT_NE(interfaceRecord.find("\"alphaDestination\":2"), std::string::npos) << interfaceRecord;
+	EXPECT_NE(interfaceRecord.find("\"compare\":7"), std::string::npos) << interfaceRecord;
+	EXPECT_NE(interfaceRecord.find("\"scissor\":[0,0,8,8]"), std::string::npos) << interfaceRecord;
+	ASSERT_FALSE(overlayRecord.empty());
+	EXPECT_NE(overlayRecord.find("\"cull\":1,\"frontFace\":1"), std::string::npos) << overlayRecord;
+	EXPECT_NE(overlayRecord.find("\"writeMask\":7"), std::string::npos) << overlayRecord;
+	EXPECT_NE(overlayRecord.find("\"depth\":{\"test\":1,\"write\":0,\"compare\":7"), std::string::npos) << overlayRecord;
+	EXPECT_NE(overlayRecord.find("\"scissor\":[0,0,8,8]"), std::string::npos) << overlayRecord;
 	std::remove(path.c_str());
 }
 }
