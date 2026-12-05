@@ -15,8 +15,9 @@ struct SelectionDecal
 	AsciiString texture;
 	AsciiString texture2;
 	AsciiString style;
-	Real opacityMin = 0.0f;
-	Real opacityMax = 0.0f;
+	Real opacityMin = 1.0f;
+	Real opacityMax = 1.0f;
+	Real opacityThrobTime = 1000.0f;
 	Real minRadius = 0.0f;
 	Real maxRadius = 0.0f;
 	Int maxSelectedUnits = 0;

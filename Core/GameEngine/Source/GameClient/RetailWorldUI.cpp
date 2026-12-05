@@ -300,6 +300,27 @@ Real selectionRadius(const ExperienceLevelStore::SelectionDecal& decal, Real rad
 	return std::clamp(radius, minimum, maximum);
 }
 
+Real singleSelectionWidth(const ExperienceLevelStore::SelectionDecal& decal)
+{
+	return std::min(decal.minRadius, decal.maxRadius);
+}
+
+Int throbbingSelectionAlpha(const ExperienceLevelStore::SelectionDecal& decal, UnsignedInt clientFrame)
+{
+	constexpr Real ClientFramesPerMillisecond = 0.03f;
+	const UnsignedInt period = std::max<UnsignedInt>(1,
+		static_cast<UnsignedInt>(std::ceil(ClientFramesPerMillisecond * decal.opacityThrobTime)));
+	const Real phase = static_cast<Real>(clientFrame % period) * WWMATH_TWO_PI / static_cast<Real>(period);
+	const Real pulse = (std::sin(phase) + 1.0f) * 0.5f;
+	const Real opacity = decal.opacityMin + pulse * (decal.opacityMax - decal.opacityMin);
+	return std::clamp(static_cast<Int>(opacity * 255.0f), 0, 255);
+}
+
+Bool ownedByLocalPlayer(const Object& object)
+{
+	return !ThePlayerList || object.getControllingPlayer() == ThePlayerList->getLocalPlayer();
+}
+
 Color selectionTint(const Object& object)
 {
 	const Player* owner = object.getControllingPlayer();
@@ -549,11 +570,12 @@ void RetailWorldUI::updateSelection(std::map<DrawableID, WorldGroundDecal>& deca
 				active.insert(id);
 		}
 		else if (decal && decal->style.compareNoCase("SHADOW_ALPHA_DECAL") == 0 &&
-			isVisibleSelectionDrawable(draw) && !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			isVisibleSelectionDrawable(draw) && !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) &&
+			ownedByLocalPlayer(*object) && decal->minRadius != 0.0f && decal->maxRadius != 0.0f)
 		{
-			const Real radius = selectionRadius(*decal, unitCircle(*draw, FALSE).radius);
-			decals[id].set(decal->texture, *draw->getPosition(), radius * 2.0f, radius * 2.0f,
-				static_cast<Int>(std::clamp(decal->opacityMax, 0.0f, 1.0f) * 255), selectionTint(*object));
+			const Real width = singleSelectionWidth(*decal);
+			decals[id].set(decal->texture, *draw->getPosition(), width, width,
+				throbbingSelectionAlpha(*decal, TheGameClient->getFrame()), selectionTint(*object));
 			active.insert(id);
 		}
 	};

@@ -95,6 +95,7 @@ void parseSelectionDecal(INI* ini, void*, void* store, const void*)
 		{ "Style", INI::parseAsciiString, nullptr, offsetof(SelectionDecal, style) },
 		{ "OpacityMin", INI::parsePercentToReal, nullptr, offsetof(SelectionDecal, opacityMin) },
 		{ "OpacityMax", INI::parsePercentToReal, nullptr, offsetof(SelectionDecal, opacityMax) },
+		{ "OpacityThrobTime", INI::parseReal, nullptr, offsetof(SelectionDecal, opacityThrobTime) },
 		{ "MinRadius", INI::parseReal, nullptr, offsetof(SelectionDecal, minRadius) },
 		{ "MaxRadius", INI::parseReal, nullptr, offsetof(SelectionDecal, maxRadius) },
 		{ "MaxSelectedUnits", INI::parseInt, nullptr, offsetof(SelectionDecal, maxSelectedUnits) },
