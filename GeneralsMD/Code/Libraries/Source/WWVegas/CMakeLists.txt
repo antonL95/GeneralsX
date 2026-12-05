@@ -4,9 +4,8 @@ add_library(z_wwcommon INTERFACE)
 # GeneralsX @build BenderAI 13/02/2026 d3d8lib is INTERFACE (headers only) - safe for all
 target_link_libraries(z_wwcommon INTERFACE
     core_wwcommon
-    d3d8lib     # INTERFACE target: provides DXVK/DirectX types (DWORD, BOOL, etc.)
+    d3d8lib
     deps_miles
-    stlport
 )
 
 target_include_directories(z_wwcommon INTERFACE

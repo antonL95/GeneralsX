@@ -93,11 +93,7 @@ if(SAGE_USE_NGMP)
         set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
         set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
-        if(WIN32)
-            set(USE_CRYPTO "BCrypt" CACHE STRING "" FORCE)
-        else()
-            set(USE_CRYPTO "OpenSSL" CACHE STRING "" FORCE)
-        endif()
+        set(USE_CRYPTO "OpenSSL" CACHE STRING "" FORCE)
         set(ENABLE_ICE ON CACHE BOOL "" FORCE)
         set(USE_STEAMWEBRTC OFF CACHE BOOL "" FORCE)
         FetchContent_Declare(
@@ -162,47 +158,9 @@ if(SAGE_USE_NGMP)
     elseif(TARGET GameNetworkingSockets_s)
         target_link_libraries(core_config INTERFACE GameNetworkingSockets_s)
         target_compile_definitions(core_config INTERFACE SAGE_USE_GAMENETWORKINGSOCKETS=1)
-    elseif(WIN32 AND MSVC)
-        set(_VNS_DIR "")
-        set(_VNS_INC "")
-        # Reject stale cached paths pointing to external reference repositories
-        if(SAGE_VALVE_NETWORKING_SOCKETS_DIR)
-            if(SAGE_VALVE_NETWORKING_SOCKETS_DIR MATCHES "references/.*GameClient")
-                unset(SAGE_VALVE_NETWORKING_SOCKETS_DIR CACHE)
-            elseif(EXISTS "${SAGE_VALVE_NETWORKING_SOCKETS_DIR}/GameNetworkingSockets.lib")
-                set(_VNS_DIR "${SAGE_VALVE_NETWORKING_SOCKETS_DIR}")
-                set(_VNS_INC "${SAGE_VALVE_NETWORKING_SOCKETS_DIR}")
-            endif()
-        endif()
-
-        if(NOT _VNS_DIR AND EXISTS "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngine/Source/GameNetwork/GeneralsOnline/Vendor/ValveNetworkingSockets/GameNetworkingSockets.lib")
-            set(_VNS_DIR "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngine/Source/GameNetwork/GeneralsOnline/Vendor/ValveNetworkingSockets")
-            set(_VNS_INC "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngine/Include/GameNetwork/GeneralsOnline/Vendor/ValveNetworkingSockets")
-        endif()
-
-        if(_VNS_DIR)
-            message(STATUS "[NGMP] Found prebuilt ValveNetworkingSockets for Windows MSVC: ${_VNS_DIR}")
-            target_include_directories(core_config INTERFACE "${_VNS_INC}")
-            target_link_directories(core_config INTERFACE "${_VNS_DIR}")
-            target_link_libraries(core_config INTERFACE
-                "${_VNS_DIR}/GameNetworkingSockets.lib"
-                "${_VNS_DIR}/abseil_dll.lib"
-                "${_VNS_DIR}/libcrypto.lib"
-                "${_VNS_DIR}/libprotobuf.lib"
-                "${_VNS_DIR}/libssl.lib"
-                "${_VNS_DIR}/steamwebrtc.lib"
-                "${_VNS_DIR}/webrtc-lite.lib"
-                ws2_32 crypt32 bcrypt iphlpapi delayimp
-            )
-            target_link_options(core_config INTERFACE
-                "/DELAYLOAD:GameNetworkingSockets.dll"
-            )
-            target_compile_definitions(core_config INTERFACE SAGE_USE_GAMENETWORKINGSOCKETS=1)
-            set(SAGE_VALVE_NETWORKING_SOCKETS_DIR "${_VNS_DIR}" CACHE PATH "Path to prebuilt ValveNetworkingSockets DLLs" FORCE)
-        endif()
     endif()
 
-    if(NOT TARGET GameNetworkingSockets AND NOT TARGET GameNetworkingSockets::GameNetworkingSockets AND NOT TARGET GameNetworkingSockets_s AND NOT (WIN32 AND MSVC AND _VNS_DIR))
+    if(NOT TARGET GameNetworkingSockets AND NOT TARGET GameNetworkingSockets::GameNetworkingSockets AND NOT TARGET GameNetworkingSockets_s)
         message(WARNING "[NGMP WARNING] GameNetworkingSockets target was NOT configured! SAGE_USE_GAMENETWORKINGSOCKETS will be disabled and P2P multiplayer will not work!")
     endif()
 

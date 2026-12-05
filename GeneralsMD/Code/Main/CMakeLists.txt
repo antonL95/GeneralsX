@@ -73,10 +73,6 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/BuildVersion.h
 "
 )
 
-if(MSVC)
-    target_link_options(z_generals PRIVATE "/NODEFAULTLIB:libci.lib")
-endif()
-
 target_include_directories(z_generals PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
@@ -90,25 +86,3 @@ target_sources(z_generals PRIVATE
     # Linux stubs for P2-P3 platform functions (P2-P3 - TheSuperHackers @build 13/02/2026 BenderAI Session 37)
     $<$<NOT:$<BOOL:${WIN32}>>:LinuxStubs.cpp>
 )
-
-# RC files optional for MinGW builds
-# Icon: LoadIcon() handles missing resource gracefully (uses default system icon)
-# Manifest: DPI awareness metadata (nice to have but not essential)
-if(MSVC)
-    # VS2005 and later adds default manifest, we need to turn it off to prevent conflict with custom manifest
-    if(NOT IS_VS6_BUILD)
-        target_link_options(z_generals PRIVATE
-            "/MANIFEST:NO"
-        )
-    endif()
-
-    target_sources(z_generals PRIVATE
-        RTS.RC
-    )
-endif()
-
-# Strip debug symbols to separate file for MinGW Release builds
-# This creates generalszh${RTS_BUILD_OUTPUT_SUFFIX}.exe.debug (similar to MSVC .pdb files)
-if(MINGW AND COMMAND add_debug_strip_target)
-    add_debug_strip_target(z_generals)
-endif()

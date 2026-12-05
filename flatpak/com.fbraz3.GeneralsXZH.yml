@@ -81,7 +81,6 @@ modules:
           -DRTS_BUILD_OPTION_PROFILE=OFF \
           -DRTS_BUILD_OPTION_FFMPEG=ON \
           -DRTS_CRASHDUMP_ENABLE=OFF \
-          -DSAGE_USE_DX8=OFF \
           -DSAGE_USE_SDL3=ON \
           -DSAGE_USE_OPENAL=OFF \
           -DSAGE_USE_MINIAUDIO=ON \

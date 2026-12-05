@@ -57,15 +57,9 @@ target_link_libraries(core_libraries PRIVATE
 # Targets that do have a precompiled header must still list Precompiled/BasePrecomp.h
 # as their first entry, because the Visual Studio generator prepends the precompiled
 # header to the forced include list, so this one would otherwise be read too late.
-if (MSVC)
-    target_compile_options(core_libraries PUBLIC
-        "$<$<COMPILE_LANGUAGE:CXX>:/FIPrecompiled/BasePrecomp.h>"
-    )
-else()
-    target_compile_options(core_libraries PUBLIC
-        "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include Precompiled/BasePrecomp.h>"
-    )
-endif()
+target_compile_options(core_libraries PUBLIC
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include Precompiled/BasePrecomp.h>"
+)
 
 if(APPLE AND TARGET dxvk_macos_build)
     add_dependencies(core_libraries dxvk_macos_build)

@@ -41,10 +41,9 @@ if(WIN32)
     )
 
     target_link_libraries(core_debug PRIVATE
-        depsi_always # Gives force included headers. Link early.
+        depsi_always
         core_config
         deps_utility
-        stlport
     )
 else()
     add_library(core_debug INTERFACE)

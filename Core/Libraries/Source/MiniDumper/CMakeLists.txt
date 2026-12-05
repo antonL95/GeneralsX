@@ -12,9 +12,8 @@ target_include_directories(core_minidumper PUBLIC
 )
 
 target_link_libraries(core_minidumper PUBLIC
-    core_libraries # Gives force included headers. Link early.
+    core_libraries
     deps_dbghelp
-    stlport
 )
 
 target_link_libraries(core_minidumper PRIVATE

@@ -1282,18 +1282,11 @@ target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
     core_browserdispatch
     core_minidumper
-    #core_wwvegas
     corei_platform
     d3d8lib
     deps_dbghelp
     gamespy::gamespy
-    stlport
 )
-
-# ReactOS ATL for MinGW-w64 only (MSVC uses native ATL)
-if(MINGW)
-    target_link_libraries(corei_gameengine_public INTERFACE reactos_atl)
-endif()
 
 # GeneralsX @feature BenderAI 21/04/2026 UpdateChecker shared implementation (SAGE_UPDATE_CHECK builds only)
 # Compiled into both g_gameengine and z_gameengine via INTERFACE source propagation.

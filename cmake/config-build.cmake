@@ -4,7 +4,6 @@ option(RTS_BUILD_OPTION_PROFILE "Build code with the \"Profile\" configuration."
 option(RTS_BUILD_OPTION_PROFILE_TRACY "Build code with Tracy profiling enabled." OFF)
 option(RTS_BUILD_OPTION_DEBUG "Build code with the \"Debug\" configuration." OFF)
 option(RTS_BUILD_OPTION_ASAN "Build code with Address Sanitizer." OFF)
-option(RTS_BUILD_OPTION_VC6_FULL_DEBUG "Build VC6 with full debug info." OFF)
 option(RTS_BUILD_OPTION_FFMPEG "Enable FFmpeg support" OFF)
 option(RTS_BUILD_OPTION_DEEP_CRC "Enable deep CRC snapshots on sync mismatch" ON)
 
@@ -27,8 +26,8 @@ option(SAGE_USE_MOLTENVK "Use MoltenVK for Vulkan on macOS (Phase 5 macOS port)"
 # brightness, camera/scroll INI overrides). Compiles to a separate shared lib
 # that is loaded via DYLD_INSERT_LIBRARIES (macOS) / LD_PRELOAD (Linux) at runtime.
 option(RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS/Linux, requires SDL3)" ON)
-cmake_dependent_option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF "NOT IS_VS6_BUILD" OFF)
-cmake_dependent_option(RTS_BUILD_OPTION_BENCHMARKS "Build the benchmarks." OFF "NOT IS_VS6_BUILD" OFF)
+option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF)
+option(RTS_BUILD_OPTION_BENCHMARKS "Build the benchmarks." OFF)
 option(RTS_BUILD_OPTION_SHADER_TRIAL "Build the retail shader translation trial." OFF)
 
 if(NOT RTS_BUILD_ZEROHOUR)
@@ -40,7 +39,6 @@ add_feature_info(ZeroHourStuff RTS_BUILD_ZEROHOUR "Build Zero Hour code")
 add_feature_info(ProfileBuild RTS_BUILD_OPTION_PROFILE "Building as a \"Profile\" build")
 add_feature_info(DebugBuild RTS_BUILD_OPTION_DEBUG "Building as a \"Debug\" build")
 add_feature_info(AddressSanitizer RTS_BUILD_OPTION_ASAN "Building with address sanitizer")
-add_feature_info(Vc6FullDebug RTS_BUILD_OPTION_VC6_FULL_DEBUG "Building VC6 with full debug info")
 add_feature_info(FFmpegSupport RTS_BUILD_OPTION_FFMPEG "Building with FFmpeg support")
 add_feature_info(DeepCRC RTS_BUILD_OPTION_DEEP_CRC "Enable deep CRC snapshots on sync mismatch")
 add_feature_info(SDL3Windowing SAGE_USE_SDL3 "Using SDL3 for windowing (Linux/macOS)")
@@ -59,25 +57,11 @@ if(RTS_BUILD_ZEROHOUR)
     add_feature_info(ZeroHourDocs RTS_BUILD_ZEROHOUR_DOCS "Build Zero Hour Documentation")
 endif()
 
-if(NOT IS_VS6_BUILD)
-    # Because we set CMAKE_CXX_STANDARD_REQUIRED and CMAKE_CXX_EXTENSIONS in the compilers.cmake this should be enforced.
-    target_compile_features(deps_config INTERFACE cxx_std_20)
-endif()
-
-if(IS_VS6_BUILD AND RTS_BUILD_OPTION_VC6_FULL_DEBUG)
-    target_compile_options(deps_config INTERFACE ${RTS_FLAGS} /Zi)
-else()
-    target_compile_options(deps_config INTERFACE ${RTS_FLAGS})
-endif()
+target_compile_features(deps_config INTERFACE cxx_std_20)
+target_compile_options(deps_config INTERFACE ${RTS_FLAGS})
 
 if(UNIX)
     target_compile_definitions(deps_config INTERFACE _UNIX)
-endif()
-
-
-# This disables a lot of warnings steering developers to use windows only functions/function names.
-if(MSVC)
-    target_compile_definitions(core_config INTERFACE _CRT_NONSTDC_NO_WARNINGS _CRT_SECURE_NO_WARNINGS $<$<CONFIG:DEBUG>:_DEBUG_CRT>)
 endif()
 
 if(UNIX)
@@ -126,11 +110,7 @@ if(SAGE_UPDATE_CHECK)
 endif()
 
 # GeneralsX @feature GeneralsOnline NGMP protocol option
-if(IS_VS6_BUILD)
-    option(SAGE_USE_NGMP "Use NGMP (GeneralsOnline) multiplayer protocol" OFF)
-else()
-    option(SAGE_USE_NGMP "Use NGMP (GeneralsOnline) multiplayer protocol" ON)
-endif()
+option(SAGE_USE_NGMP "Use NGMP (GeneralsOnline) multiplayer protocol" ON)
 add_feature_info(NGMPProtocol SAGE_USE_NGMP "Using NGMP multiplayer protocol (GeneralsOnline)")
 
 if(SAGE_USE_NGMP)

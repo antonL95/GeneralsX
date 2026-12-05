@@ -17,12 +17,6 @@ target_sources(deps_precompiled PRIVATE ${PRECOMPILED_SRC})
 # Force included rather than precompiled, because a precompiled header entry
 # inherited from an interface library always sorts after the consuming target's
 # own entries, and these things must be defined before any other header is read.
-if (MSVC)
-    target_compile_options(deps_precompiled INTERFACE
-        "$<$<COMPILE_LANGUAGE:CXX>:/FIPrecompiled/precompiled.h>"
-    )
-else()
-    target_compile_options(deps_precompiled INTERFACE
-        "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include Precompiled/precompiled.h>"
-    )
-endif()
+target_compile_options(deps_precompiled INTERFACE
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include Precompiled/precompiled.h>"
+)

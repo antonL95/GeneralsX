@@ -16,7 +16,6 @@ target_include_directories(deps_dbghelp PUBLIC
 )
 
 target_link_libraries(deps_dbghelp PRIVATE
-    depsi_always # Gives force included headers. Link early.
+    depsi_always
     deps_utility
-    stlport
 )

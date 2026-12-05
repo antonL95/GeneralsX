@@ -1,24 +1,8 @@
 cmake_minimum_required(VERSION 3.28)
 
-# Use packagename_ROOT for FindPackage.
 if(POLICY CMP0074)
     cmake_policy(SET CMP0074 NEW)
 endif()
-
-# Disable default MSVC setting CRT type so we can set it ourselves.
-if(POLICY CMP0091)
-    cmake_policy(SET CMP0091 NEW)
-endif()
-
-# Disable default MSVC warning level so we can set it ourselves.
-if(POLICY CMP0092)
-    cmake_policy(SET CMP0092 NEW)
-endif()
-
-# Allow specifying MSVC debug configurations.
-#if(POLICY CMP0141)
-#    cmake_policy(SET CMP0141 NEW)
-#endif()
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/")
 
@@ -55,21 +39,8 @@ include(cmake/ccache.cmake)
 # This file handles extra settings wanted/needed for different compilers.
 include(cmake/compilers.cmake)
 
-# Debug symbol stripping for Release builds (MinGW)
-include(cmake/debug_strip.cmake)
-
 include(FetchContent)
 
-# MinGW-w64 specific configuration
-if(MINGW)
-    include(cmake/mingw.cmake)
-    include(cmake/reactos-atl.cmake)
-    include(cmake/widl.cmake)
-endif()
-
-# Always include DX8 headers (needed for both Windows and Linux builds)
-# On Windows: min-dx8-sdk headers
-# On Linux: DXVK headers (for D3D8→Vulkan translation)
 include(cmake/dx8.cmake)
 
 # GeneralsX @build BenderAI 10/02/2026
@@ -92,12 +63,6 @@ endif()
 # GeneralsX @build BenderAI 11/02/2026
 if(SAGE_USE_SDL3)
     include(cmake/sdl3.cmake)
-endif()
-
-if (IS_VS6_BUILD)
-    include(cmake/stlport.cmake)
-else()
-    add_library(stlport INTERFACE)
 endif()
 
 include(cmake/config.cmake)

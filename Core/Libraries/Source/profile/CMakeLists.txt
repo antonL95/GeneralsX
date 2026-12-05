@@ -31,9 +31,8 @@ target_precompile_headers(core_profile_legacy PRIVATE
 )
 
 target_link_libraries(core_profile_legacy PRIVATE
-    depsi_always # Gives force included headers. Link early.
+    depsi_always
     core_config
     core_debug
     deps_utility
-    stlport
 )

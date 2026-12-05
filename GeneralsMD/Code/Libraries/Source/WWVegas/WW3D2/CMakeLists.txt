@@ -240,26 +240,6 @@ target_include_directories(z_ww3d2 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
-target_compile_definitions(z_ww3d2 PRIVATE
-    $<$<BOOL:${IS_VS6_BUILD}>:WINVER=0x0500>
-)
-
-# GeneralsX @build fbraz 03/02/2026 Disable PCH on Linux (fighter19 pattern)
-# PCH causes header ordering issues with CompatLib wrapper headers on Linux
-# Windows builds keep PCH for performance (VC6/Win32 compatibility)
-if(WIN32)
-    target_precompile_headers(z_ww3d2 PRIVATE
-        [["Precompiled/BasePrecomp.h"]] # Must be first
-        [["dx8wrapper.h"]]
-        [["WWLib/always.h"]]
-        [["Utility/STLUtils.h"]]
-        [["WWLib/win.h"]]
-        [["WWLib/WWCommon.h"]]
-        [["WWLib/wwstring.h"]]
-        <windows.h>
-    )
-endif()
-
 target_link_libraries(z_ww3d2 PRIVATE
     corei_gameengine_include
     core_wwdebug
