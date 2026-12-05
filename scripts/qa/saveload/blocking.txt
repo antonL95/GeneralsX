@@ -12,7 +12,7 @@ ambient-roam report-only
 amoeba-melee blocking
 anticategory-sides blocking
 aod-horde blocking
-aod-payload report-only
+aod-payload blocking
 arc-turn-speed report-only
 army-of-the-dead blocking
 attack-move blocking
@@ -32,7 +32,7 @@ button-triggers report-only
 cah-replace blocking
 camouflage-reach report-only
 can-move-backwards-int blocking
-capture-captor report-only
+capture-captor blocking
 castle-area-backfill blocking
 castle-member-eva report-only
 castle-perimeter blocking
@@ -219,7 +219,7 @@ pkg35-weather report-only
 pkg36-building blocking
 pkg37-burn report-only
 pkg43-skirmish report-only
-pkg44-upgrades report-only
+pkg44-upgrades blocking
 pkg45-air blocking
 pkg46-defense blocking
 pkg47-recruitment report-only
@@ -376,7 +376,7 @@ timed-special-ability-end blocking
 timed-upgrade-removal blocking
 toggle-defaults report-only
 toggle-hidden blocking
-transport-contain report-only
+transport-contain blocking
 transport-fade-default report-only
 tree-approach-ring report-only
 tree-approach-wall blocking
