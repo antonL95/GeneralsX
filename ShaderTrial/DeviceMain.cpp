@@ -126,9 +126,10 @@ int main(int argc, char **argv)
 	const bool post = check.postPasses();
 	const bool integers = check.integerInputDraws();
 	const bool builder = check.builderDraw();
+	const bool repeated = check.repeatPassPipelines();
 	const auto &counts = check.counts();
 	std::printf("device\twriter=%s\tprograms=%u\tcreated=%u\tclip=%u/%u\tunique=%u\tpipelines=%u\tfixed-keys=%u\tpost-passes=%u\tprecision-decorations=%u\tfailures=%u\tmissing-input-draw=%s\tpost-copy-draw=%s\tinteger-input-draws=%s\tbuilder-draw=%s\n",
 		options.spirvWriter == RetailShader::SpirvWriter::Own ? "own" : "glslang", programs, created, clips, vertices, counts.shaders, counts.pipelines, counts.fixedKeys, counts.postPasses, counts.precisionDecorations, counts.failures,
 		drawn ? "ok" : "fail", post ? "ok" : "fail", integers ? "ok" : "fail", builder ? ("ok " + std::to_string(check.builderPixels()) + " kept").c_str() : "fail");
-	return counts.failures || counts.precisionDecorations || created != programs || clips != vertices || !drawn || !post || !integers || !builder ? 1 : 0;
+	return counts.failures || counts.precisionDecorations || created != programs || clips != vertices || !drawn || !post || !integers || !builder || !repeated ? 1 : 0;
 }

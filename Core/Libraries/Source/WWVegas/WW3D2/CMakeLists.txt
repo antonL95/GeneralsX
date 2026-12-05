@@ -198,6 +198,8 @@ set(WW3D2_SRC
     RenderTextureWW3DFormat.cpp
     RenderTextureWW3DFormat.h
     Renderer.h
+    RenderPipelineCache.cpp
+    RenderPipelineCache.h
     RetailPass.cpp
     RetailPass.h
     renderobjectrecycler.cpp

@@ -163,6 +163,7 @@ add_executable(retail_shader_device
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxstate.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderDevice.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderPipelineCache.cpp
 )
 target_compile_features(retail_shader_device PRIVATE cxx_std_20)
 target_include_directories(retail_shader_device PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2 ${SHADER_TRIAL_VULKAN_SDK}/include)

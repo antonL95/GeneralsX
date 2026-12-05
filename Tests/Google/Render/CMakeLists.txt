@@ -3,6 +3,7 @@ set(render_test_dir ${PROJECT_SOURCE_DIR}/Tests/Google/Core/Libraries/WW3D2)
 add_executable(z_render_test
     FrameMathTest.cpp
     RenderMemoryPoolsTest.cpp
+    RenderPipelineCacheTest.cpp
     RenderUniformLayoutTest.cpp
     ${render_test_dir}/RenderEffectLayoutsTest.cpp
     ${render_test_dir}/RenderTextureConvertTest.cpp
@@ -12,6 +13,7 @@ add_executable(z_render_test
     ${render_dir}/FrameMath.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
     ${render_dir}/RenderEffectLayouts.cpp
+    ${render_dir}/RenderPipelineCache.cpp
     ${render_dir}/RenderTextureConvert.cpp
     ${render_dir}/RenderTextureDesc.cpp
     ${render_dir}/RenderTextureDirtyRect.cpp

@@ -89,7 +89,32 @@ std::vector<const std::vector<std::uint8_t> *> programsOf(const RetailFX::Effect
 bool DeviceCheck::open(std::string &error)
 {
 	m_device = Render::Create_Offscreen_Device(Render::Backend::DEVICE_CHECK_BACKEND, &error);
-	return m_device != nullptr;
+	if (!m_device)
+		return false;
+	m_pipelines = std::make_unique<Render::PipelineCache>(
+		[device = m_device.get()](const Render::PipelineDesc &desc, std::string *reason) { return device->Create_Pipeline(desc, reason); });
+	return true;
+}
+
+bool DeviceCheck::repeatPassPipelines()
+{
+	const auto before = m_pipelines->Stats();
+	const std::uint32_t devicePipelines = m_device->Pipeline_Cache_Size();
+	std::vector<std::string> errors;
+	const std::size_t warmed = m_pipelines->Warm(m_passPipelines, &errors);
+	unsigned missing = 0;
+	for (const auto &desc : m_passPipelines)
+	{
+		std::string error;
+		missing += !m_pipelines->Get(desc, &error);
+	}
+	const auto &after = m_pipelines->Stats();
+	const bool unchanged = warmed == 0 && errors.empty() && missing == 0 && after.created == before.created &&
+		m_device->Pipeline_Cache_Size() == devicePipelines;
+	std::printf("pipeline-cache\tpass-requests=%zu\tcreated=%zu\tshared=%zu\trepeat-created=%zu\trepeat-device=%u\trepeat-missing=%u\t%s\n",
+		m_passPipelines.size(), before.created, before.hits, after.created - before.created,
+		m_device->Pipeline_Cache_Size() - devicePipelines, missing, unchanged ? "ok" : "fail");
+	return unchanged;
 }
 
 void DeviceCheck::fail(const std::string &label, const std::string &stage, const std::string &message)
@@ -176,11 +201,13 @@ bool DeviceCheck::pipeline(const RetailShader::Translation &vertex, Render::Shad
 	desc.topology = Render::Topology::TriangleList;
 	desc.label = label.c_str();
 	std::string error;
-	if (!m_device->Create_Pipeline(desc, &error))
+	if (!m_pipelines->Get(desc, &error))
 	{
 		fail(label, positionOnly ? "pipeline-missing-inputs" : "pipeline", error);
 		return false;
 	}
+	desc.label = nullptr;
+	m_passPipelines.push_back(desc);
 	++m_counts.pipelines;
 	return true;
 }

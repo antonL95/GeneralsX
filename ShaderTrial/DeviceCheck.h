@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RenderDevice.h"
+#include "RenderPipelineCache.h"
 #include "RetailShader/EffectState.h"
 #include "RetailShader/FixedDraw.h"
 #include "RetailShader/Translator.h"
@@ -40,6 +41,7 @@ public:
 	bool builderDraw();
 	std::uint32_t builderPixels() const { return m_builderPixels; }
 	bool postPasses();
+	bool repeatPassPipelines();
 	const DeviceCounts &counts() const { return m_counts; }
 
 private:
@@ -64,6 +66,8 @@ private:
 	std::map<std::pair<std::uint64_t, bool>, Render::ShaderId> m_shaders;
 	std::set<std::pair<std::uint64_t, std::uint64_t>> m_fixedSeen;
 	DeviceCounts m_counts;
+	std::unique_ptr<Render::PipelineCache> m_pipelines;
+	std::vector<Render::PipelineDesc> m_passPipelines;
 };
 
 }
