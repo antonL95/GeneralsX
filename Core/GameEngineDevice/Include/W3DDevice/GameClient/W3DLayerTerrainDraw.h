@@ -2,13 +2,20 @@
 
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderPipelineCache.h"
+#include "WW3D2/retailfx.h"
+#include "WW3D2/retailfxprogram.h"
+#include "RetailShader/EffectState.h"
 #include "RetailShader/FixedDraw.h"
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 struct W3DLayerTerrainCounts
 {
@@ -34,6 +41,35 @@ struct W3DLayerTerrainAtlas
 	std::uint32_t height = 0;
 	std::uint32_t levels = 0;
 	std::uint64_t totalBytes = 0;
+};
+
+struct W3DLayerTerrainVertex
+{
+	float position[3] = {};
+	float normal[3] = {};
+	std::uint32_t diffuse = 0;
+	float uv[2] = {};
+	std::uint32_t fill = 0;
+};
+
+struct W3DLayerTerrainBlockDraw
+{
+	Render::BufferId baseVertices;
+	std::uint32_t baseIndexCount = 0;
+	Render::BufferId blendVertices;
+	std::uint32_t blendIndexCount = 0;
+};
+
+struct W3DLayerRetailTerrainCall
+{
+	bool shadowPass = false;
+	Render::BufferId quadIndices;
+	std::span<const W3DLayerTerrainBlockDraw> blocks;
+	std::span<const W3DLayerTerrainVertex> thirdVertices;
+	std::span<const std::uint32_t> thirdIndices;
+	Render::TextureId thirdAtlas;
+	RetailFX::SetBinding setBinding;
+	std::function<Render::TextureId(std::string_view)> getTexture;
 };
 
 struct W3DLayerFixedTerrainCall
@@ -73,6 +109,10 @@ public:
 	void Begin(const Render::TargetFormats &formats, const Render::Viewport &viewport, const Render::ScissorRect &scissor);
 	void End();
 
+	bool Configure_Terrain_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
+	bool Terrain_Effect_Ready(bool shadowPass = false) const;
+	bool Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &call, std::string *error = nullptr);
+
 	bool Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::string *error = nullptr);
 	bool Draw_Atlas_Sample(Render::TextureId atlas, const Render::SamplerDesc &samplerDesc, float minU, float minV,
 		float maxU, float maxV, std::string *error = nullptr);
@@ -87,6 +127,32 @@ private:
 		RetailShader::Interface interface;
 	};
 
+	struct EffectSampler
+	{
+		std::uint32_t slot = 0;
+		std::string texture;
+		Render::SamplerId sampler;
+		bool whiteFallback = false;
+	};
+
+	struct TerrainVariant
+	{
+		Render::ShaderId vertexShader;
+		Render::ShaderId pixelShader;
+		Render::VertexLayoutId vertexLayout;
+		RetailFX::Program vertexProgram;
+		RetailFX::Program pixelProgram;
+		RetailShader::Interface vertexInterface;
+		RetailShader::Interface pixelInterface;
+		RetailShader::PassState passState;
+		std::vector<EffectSampler> samplers;
+		bool ready = false;
+	};
+
+	void Release_Terrain_Variant(TerrainVariant &variant);
+	void Ensure_White_Texture();
+	bool Build_Terrain_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, bool shadowVariant,
+		TerrainVariant &out, std::string *error);
 	const CachedShader *Fixed_Shader(Render::ShaderStage stage, const RetailShader::FixedDrawState &fixed,
 		std::string *error);
 	Render::VertexLayoutId Fvf_Layout(std::uint32_t fvf);
@@ -98,6 +164,9 @@ private:
 	Render::TargetFormats Targets;
 	Render::Viewport CurrentViewport;
 	Render::ScissorRect CurrentScissor;
+	Render::TextureId WhiteTexture;
+	TerrainVariant PlainTerrain;
+	TerrainVariant ShadowTerrain;
 	std::map<std::uint32_t, Render::VertexLayoutId> FvfLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, CachedShader> FixedShaders;
 	W3DLayerTerrainCounts FrameCounts;

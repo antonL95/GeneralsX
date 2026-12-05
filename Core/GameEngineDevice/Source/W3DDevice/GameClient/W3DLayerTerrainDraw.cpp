@@ -4,13 +4,26 @@
 #include "WW3D2/RenderTextureConvert.h"
 #include "WW3D2/RenderTextureDesc.h"
 #include "WW3D2/RenderTextureDirtyRect.h"
+#include "WW3D2/RetailPass.h"
+#include "WW3D2/retailfxstate.h"
+#include "RetailShader/EffectState.h"
+#include "RetailShader/Translator.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 namespace
 {
+static_assert(sizeof(W3DLayerTerrainVertex) == 40);
+static_assert(offsetof(W3DLayerTerrainVertex, position) == 0);
+static_assert(offsetof(W3DLayerTerrainVertex, normal) == 12);
+static_assert(offsetof(W3DLayerTerrainVertex, diffuse) == 24);
+static_assert(offsetof(W3DLayerTerrainVertex, uv) == 28);
+static_assert(offsetof(W3DLayerTerrainVertex, fill) == 36);
+
 constexpr std::uint32_t FvfXyzDUv1 = 0x142u;
 constexpr std::uint32_t RenderStateLighting = 137u;
 constexpr std::uint32_t RenderStateColorVertex = 141u;
@@ -23,6 +36,7 @@ constexpr std::uint32_t StageAlphaOp = 4u;
 constexpr std::uint32_t StageAlphaArg1 = 5u;
 constexpr std::uint32_t StageAlphaArg2 = 6u;
 constexpr std::uint32_t StageTexcoordIndex = 11u;
+constexpr float RetailTerrainDepthBias = -0.000001f;
 
 struct AtlasSampleVertex
 {
@@ -48,6 +62,46 @@ std::string Safe_Error(std::string *out, const std::string &text)
 	if (out)
 		*out = text;
 	return text;
+}
+
+void Copy_Registers_To_Constants(const RetailFX::Registers &registers, RetailShader::Constants &constants)
+{
+	for (unsigned i = 0; i < RetailShader::floatConstantCount; ++i)
+		std::memcpy(constants.c[i], registers.floats[i].data(), sizeof(constants.c[i]));
+	constants.boolMask = 0;
+	for (unsigned i = 0; i < RetailShader::boolConstantCount; ++i)
+		constants.setBool(i, registers.booleans[i] != 0);
+}
+
+bool Build_Effect_Vertex_Layout(Render::Device &device, Render::EffectVertexFormat format,
+	const RetailShader::Interface &vertexInterface, Render::VertexLayoutId &outLayout, std::string &error)
+{
+	const Render::VertexElements elements = Render::Effect_Elements(format);
+	std::vector<Render::ShaderInput> shaderInputs;
+	shaderInputs.reserve(vertexInterface.inputs.size());
+	for (const RetailShader::VertexInput &input : vertexInterface.inputs)
+	{
+		Render::VertexUsage usage = Render::VertexUsage::Position;
+		if (!Render::Usage_From_D3D(input.usage, usage))
+		{
+			error = "unsupported terrain shader input usage";
+			return false;
+		}
+		shaderInputs.push_back({input.location, usage, input.usageIndex});
+	}
+	Render::VertexLayoutDesc layoutDesc;
+	if (!Render::Effect_Layout(elements, shaderInputs, layoutDesc))
+	{
+		error = "terrain vertex shader inputs do not match effect layout";
+		return false;
+	}
+	outLayout = device.Create_Vertex_Layout(layoutDesc);
+	if (!outLayout)
+	{
+		error = "failed to create terrain effect vertex layout";
+		return false;
+	}
+	return true;
 }
 }
 
@@ -183,10 +237,45 @@ W3DLayerTerrainDraw::W3DLayerTerrainDraw(Render::Device &device)
 
 W3DLayerTerrainDraw::~W3DLayerTerrainDraw()
 {
+	Release_Terrain_Variant(PlainTerrain);
+	Release_Terrain_Variant(ShadowTerrain);
 	for (const auto &[key, cached] : FixedShaders)
 		if (cached.id)
 			Layer.Release_Shader(cached.id);
 	FixedShaders.clear();
+	if (WhiteTexture)
+		Layer.Release_Texture(WhiteTexture);
+	WhiteTexture = {};
+}
+
+void W3DLayerTerrainDraw::Release_Terrain_Variant(TerrainVariant &variant)
+{
+	if (variant.vertexShader)
+		Layer.Release_Shader(variant.vertexShader);
+	if (variant.pixelShader)
+		Layer.Release_Shader(variant.pixelShader);
+	variant = {};
+}
+
+void W3DLayerTerrainDraw::Ensure_White_Texture()
+{
+	if (WhiteTexture)
+		return;
+	Render::TextureDesc desc;
+	desc.format = Render::PixelFormat::BGRA8;
+	desc.width = 1;
+	desc.height = 1;
+	desc.levels = 1;
+	desc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::CopyDestination;
+	desc.label = "terrain effect white";
+	WhiteTexture = Layer.Create_Texture(desc);
+	if (!WhiteTexture)
+		return;
+	const std::uint8_t white[4] = {255, 255, 255, 255};
+	Render::TextureRegion region;
+	region.width = 1;
+	region.height = 1;
+	Layer.Upload_Texture(WhiteTexture, region, white, 4, 0);
 }
 
 void W3DLayerTerrainDraw::Begin(const Render::TargetFormats &formats, const Render::Viewport &viewport,
@@ -201,6 +290,424 @@ void W3DLayerTerrainDraw::Begin(const Render::TargetFormats &formats, const Rend
 void W3DLayerTerrainDraw::End()
 {
 	Active = false;
+}
+
+bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass,
+	bool shadowVariant, TerrainVariant &out, std::string *error)
+{
+	std::string localError;
+	Release_Terrain_Variant(out);
+
+	RetailFX::Pass filteredPass;
+	filteredPass.name = pass.name;
+	std::optional<RetailFX::Program> vertexProgram;
+	std::optional<RetailFX::Program> pixelProgram;
+
+	for (const RetailFX::State &state : pass.states)
+	{
+		if (state.operation == 146 || state.operation == 147)
+		{
+			const bool vertex = state.operation == 146;
+			const auto expectedType = vertex ? RetailFX::ValueType::VertexShader : RetailFX::ValueType::PixelShader;
+			if (state.value.type != expectedType)
+			{
+				Safe_Error(error, "terrain effect shader state type mismatch");
+				return false;
+			}
+			const std::vector<std::uint8_t> *bytes = &state.resource;
+			if (state.resourceUsage == RetailFX::ResourceUsage::ArraySelector)
+			{
+				if (vertex || state.parameterReference != "PSDefault_Array")
+				{
+					Safe_Error(error, "unexpected terrain shader array selector");
+					return false;
+				}
+				const unsigned variantIndex = shadowVariant ? 9u : 4u;
+				const auto param = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+					[&](const RetailFX::Parameter &item) { return item.value.name == state.parameterReference; });
+				if (param == effect.parameters.end() || param->value.elements.size() <= variantIndex)
+				{
+					Safe_Error(error, "terrain effect missing PSDefault_Array variant");
+					return false;
+				}
+				const auto objectIndex = param->value.elements[variantIndex].object;
+				if (!objectIndex || *objectIndex >= effect.objects.size())
+				{
+					Safe_Error(error, "terrain effect PSDefault_Array object missing");
+					return false;
+				}
+				bytes = &effect.objects[*objectIndex];
+			}
+			else if (state.resourceUsage != RetailFX::ResourceUsage::Program)
+			{
+				Safe_Error(error, "unsupported terrain shader resource usage");
+				return false;
+			}
+			auto program = RetailFX::readProgram(*bytes, vertex);
+			if (!program)
+			{
+				Safe_Error(error, vertex ? "unreadable terrain vertex shader" : "unreadable terrain pixel shader");
+				return false;
+			}
+			if (vertex)
+				vertexProgram = std::move(*program);
+			else
+				pixelProgram = std::move(*program);
+			continue;
+		}
+		if (state.resourceUsage == RetailFX::ResourceUsage::Program && (state.operation == 3 || state.operation == 13))
+			continue;
+		filteredPass.states.push_back(state);
+	}
+
+	if (!vertexProgram || !pixelProgram || vertexProgram->tokens.empty() || pixelProgram->tokens.empty())
+	{
+		Safe_Error(error, "terrain effect missing vertex or pixel shader");
+		return false;
+	}
+
+	const auto prepared = RetailFX::preparePass(filteredPass, localError);
+	if (!prepared)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	const auto parameterDefault = [&](std::string_view name) -> std::optional<RetailFX::ParameterValue> {
+		for (const RetailFX::Parameter &item : effect.parameters)
+			if (item.value.name == name)
+				return RetailFX::ParameterValue{RetailFX::stateValueType(item.value.type), item.value.words};
+		return std::nullopt;
+	};
+	const auto record = RetailFX::evaluatePass(*prepared,
+		[](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {}, parameterDefault, localError);
+	if (!record)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	for (const RetailFX::Binding &binding : pixelProgram->bindings)
+	{
+		if (binding.bank != 3)
+			continue;
+		const auto param = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+			[&](const RetailFX::Parameter &item) { return item.value.name == binding.name; });
+		if (param == effect.parameters.end() || binding.count != 1)
+		{
+			Safe_Error(error, "terrain effect missing sampler parameter " + binding.name);
+			return false;
+		}
+		const auto inputs = RetailFX::stateInputs(param->value.samplerStates, localError);
+		if (!inputs)
+		{
+			Safe_Error(error, localError);
+			return false;
+		}
+		std::vector<RetailShader::StateNote> notes;
+		std::vector<RetailShader::DeferredState> deferred;
+		const RetailShader::SamplerState samplerState = RetailShader::decodeSampler(*inputs, notes, deferred);
+		if (!deferred.empty() || samplerState.texture.empty())
+		{
+			Safe_Error(error, "terrain effect invalid sampler " + binding.name);
+			return false;
+		}
+		const Render::SamplerId sampler = Layer.Create_Sampler(RetailPass::samplerFor(samplerState));
+		if (!sampler)
+		{
+			Safe_Error(error, "failed to create terrain effect sampler " + binding.name);
+			return false;
+		}
+		EffectSampler entry;
+		entry.slot = binding.first;
+		entry.texture = samplerState.texture;
+		entry.sampler = sampler;
+		entry.whiteFallback = samplerState.texture == "ShroudTexture";
+		out.samplers.push_back(std::move(entry));
+	}
+
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto vertexTranslation = RetailShader::translate(vertexProgram->tokens, options, localError);
+	if (!vertexTranslation || vertexTranslation->spirv.empty())
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+	const auto pixelTranslation = RetailShader::translate(pixelProgram->tokens, options, localError);
+	if (!pixelTranslation || pixelTranslation->spirv.empty())
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const Render::EffectVertexFormat layoutFormat =
+		shadowVariant ? Render::EffectVertexFormat::ShadowTerrain : Render::EffectVertexFormat::Terrain;
+	if (!Build_Effect_Vertex_Layout(Layer, layoutFormat, vertexTranslation->interface, out.vertexLayout, localError))
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const auto vsLayout = RetailShader::uniformLayout(vertexTranslation->interface);
+	Render::ShaderDesc vsDesc;
+	vsDesc.stage = Render::ShaderStage::Vertex;
+	vsDesc.spirv = vertexTranslation->spirv.data();
+	vsDesc.spirvWords = vertexTranslation->spirv.size();
+	vsDesc.entryPoint = vertexTranslation->entry.c_str();
+	vsDesc.floatRegisters = vsLayout.floatRegisters;
+	vsDesc.intRegisters = vsLayout.intRegisters;
+	vsDesc.boolRegisters = vsLayout.boolRegisters;
+	vsDesc.textureSlotMask = RetailShader::textureSlotMask(vertexTranslation->interface);
+	vsDesc.sourceHash = RetailShader::bytecodeHash(vertexProgram->tokens);
+	vsDesc.label = shadowVariant ? "terrain shadow vs" : "terrain plain vs";
+	out.vertexShader = Layer.Create_Shader(vsDesc, &localError);
+	if (!out.vertexShader)
+	{
+		Release_Terrain_Variant(out);
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const auto psLayout = RetailShader::uniformLayout(pixelTranslation->interface);
+	Render::ShaderDesc psDesc;
+	psDesc.stage = Render::ShaderStage::Pixel;
+	psDesc.spirv = pixelTranslation->spirv.data();
+	psDesc.spirvWords = pixelTranslation->spirv.size();
+	psDesc.entryPoint = pixelTranslation->entry.c_str();
+	psDesc.floatRegisters = psLayout.floatRegisters;
+	psDesc.intRegisters = psLayout.intRegisters;
+	psDesc.boolRegisters = psLayout.boolRegisters;
+	psDesc.textureSlotMask = RetailShader::textureSlotMask(pixelTranslation->interface);
+	psDesc.sourceHash = RetailShader::bytecodeHash(pixelProgram->tokens);
+	psDesc.label = shadowVariant ? "terrain shadow ps" : "terrain plain ps";
+	out.pixelShader = Layer.Create_Shader(psDesc, &localError);
+	if (!out.pixelShader)
+	{
+		Release_Terrain_Variant(out);
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	out.vertexProgram = std::move(*vertexProgram);
+	out.pixelProgram = std::move(*pixelProgram);
+	out.vertexInterface = vertexTranslation->interface;
+	out.pixelInterface = pixelTranslation->interface;
+	out.passState = record->state;
+	out.ready = true;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Configure_Terrain_Effect(const RetailFX::Effect &effect, std::string *error)
+{
+	Release_Terrain_Variant(PlainTerrain);
+	Release_Terrain_Variant(ShadowTerrain);
+	Ensure_White_Texture();
+
+	const auto technique = std::find_if(effect.techniques.begin(), effect.techniques.end(),
+		[](const RetailFX::Technique &item) { return item.name == "Default"; });
+	if (technique == effect.techniques.end() || technique->passes.size() != 1)
+	{
+		Safe_Error(error, "terrain effect missing single-pass Default technique");
+		return false;
+	}
+
+	std::string plainError;
+	std::string shadowError;
+	const bool plainOk = Build_Terrain_Variant(effect, technique->passes.front(), false, PlainTerrain, &plainError);
+	const bool shadowOk = Build_Terrain_Variant(effect, technique->passes.front(), true, ShadowTerrain, &shadowError);
+	if (!plainOk && !shadowOk)
+	{
+		Safe_Error(error, plainError.empty() ? shadowError : plainError);
+		return false;
+	}
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Terrain_Effect_Ready(bool shadowPass) const
+{
+	return shadowPass ? ShadowTerrain.ready : PlainTerrain.ready;
+}
+
+bool W3DLayerTerrainDraw::Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &call, std::string *error)
+{
+	const TerrainVariant &variant = call.shadowPass ? ShadowTerrain : PlainTerrain;
+	if (!Active || !variant.ready || !call.quadIndices || call.blocks.empty() || !call.setBinding || !call.getTexture)
+	{
+		Safe_Error(error, "retail terrain draw inactive or incomplete");
+		return false;
+	}
+	if (!call.thirdIndices.empty() && (!call.thirdAtlas || call.thirdVertices.empty()))
+	{
+		Safe_Error(error, "retail terrain third pass missing vertices or atlas");
+		return false;
+	}
+
+	RetailFX::Registers vertexRegs;
+	RetailFX::Registers pixelRegs;
+	if (!RetailFX::fillRegisters(variant.vertexProgram, call.setBinding, vertexRegs) ||
+		!RetailFX::fillRegisters(variant.pixelProgram, call.setBinding, pixelRegs))
+	{
+		Safe_Error(error, "failed to evaluate terrain effect registers");
+		return false;
+	}
+
+	RetailShader::Constants vertexConstants;
+	RetailShader::Constants pixelConstants;
+	Copy_Registers_To_Constants(vertexRegs, vertexConstants);
+	Copy_Registers_To_Constants(pixelRegs, pixelConstants);
+	RetailPass::fixedUniformsFor(variant.passState, pixelConstants.fixed);
+	const Render::UniformBinding vsUniform = Pack_Constants(variant.vertexInterface, vertexConstants);
+	const Render::UniformBinding psUniform = Pack_Constants(variant.pixelInterface, pixelConstants);
+	if (!vsUniform.buffer || !psUniform.buffer)
+	{
+		Safe_Error(error, "failed to allocate retail terrain uniforms");
+		return false;
+	}
+
+	Ensure_White_Texture();
+	std::vector<std::pair<std::uint32_t, Render::TextureBinding>> boundTextures;
+	boundTextures.reserve(variant.samplers.size());
+	Render::SamplerId slot0Sampler;
+	for (const EffectSampler &sampler : variant.samplers)
+	{
+		Render::TextureId texture = sampler.whiteFallback ? WhiteTexture : call.getTexture(sampler.texture);
+		if (!texture && sampler.texture == "CloudTexture")
+			texture = WhiteTexture;
+		if (!texture)
+		{
+			Safe_Error(error, "missing retail terrain texture " + sampler.texture);
+			return false;
+		}
+		if (sampler.slot == 0)
+			slot0Sampler = sampler.sampler;
+		boundTextures.push_back({sampler.slot, Render::TextureBinding{texture, sampler.sampler}});
+	}
+
+	Render::PipelineDesc baseDesc;
+	baseDesc.vertexShader = variant.vertexShader;
+	baseDesc.pixelShader = variant.pixelShader;
+	baseDesc.vertexLayout = variant.vertexLayout;
+	baseDesc.targets = Targets;
+	baseDesc.topology = Render::Topology::TriangleList;
+	baseDesc.label = call.shadowPass ? "terrain retail shadow base" : "terrain retail base";
+	std::vector<RetailPass::Issue> issues;
+	baseDesc = RetailPass::pipelineFor(variant.passState, baseDesc, &issues);
+	if (!issues.empty())
+	{
+		Safe_Error(error, issues.front().reason);
+		return false;
+	}
+	baseDesc.blend[0].enabled = false;
+	baseDesc.blend[0].writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+	baseDesc.depthStencil.depthWrite = false;
+	baseDesc.raster.depthBias = true;
+
+	std::string localError;
+	const Render::PipelineId basePipeline = Pipelines.Get(baseDesc, &localError);
+	if (!basePipeline)
+	{
+		Safe_Error(error, localError);
+		return false;
+	}
+
+	const bool hasBlendBlocks = std::any_of(call.blocks.begin(), call.blocks.end(),
+		[](const W3DLayerTerrainBlockDraw &block) { return block.blendVertices && block.blendIndexCount > 0; });
+	const bool needsBlendPipeline = hasBlendBlocks || !call.thirdIndices.empty();
+	Render::PipelineId blendPipeline;
+	if (needsBlendPipeline)
+	{
+		Render::PipelineDesc blendDesc = baseDesc;
+		blendDesc.blend[0].enabled = true;
+		blendDesc.blend[0].sourceColor = Render::BlendFactor::SourceAlpha;
+		blendDesc.blend[0].destinationColor = Render::BlendFactor::InverseSourceAlpha;
+		blendDesc.blend[0].colorOperation = Render::BlendOperation::Add;
+		blendDesc.blend[0].sourceAlpha = Render::BlendFactor::SourceAlpha;
+		blendDesc.blend[0].destinationAlpha = Render::BlendFactor::InverseSourceAlpha;
+		blendDesc.blend[0].alphaOperation = Render::BlendOperation::Add;
+		blendDesc.blend[0].writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+		blendDesc.label = call.shadowPass ? "terrain retail shadow blend" : "terrain retail blend";
+		blendPipeline = Pipelines.Get(blendDesc, &localError);
+		if (!blendPipeline)
+		{
+			Safe_Error(error, localError);
+			return false;
+		}
+	}
+
+	const Render::DepthBias terrainBias{RetailTerrainDepthBias, 0.0f, 0.0f};
+	Layer.Set_Pipeline(basePipeline);
+	Layer.Set_Viewport(CurrentViewport);
+	Layer.Set_Scissor(CurrentScissor);
+	Layer.Set_Depth_Bias(terrainBias);
+	Layer.Set_Uniforms(Render::ShaderStage::Vertex, vsUniform);
+	Layer.Set_Uniforms(Render::ShaderStage::Pixel, psUniform);
+	for (const auto &[slot, binding] : boundTextures)
+		Layer.Set_Textures(Render::ShaderStage::Pixel, slot, &binding, 1);
+	Layer.Set_Index_Buffer(call.quadIndices, 0, Render::IndexFormat::UInt32);
+
+	for (const W3DLayerTerrainBlockDraw &block : call.blocks)
+	{
+		if (!block.baseVertices || block.baseIndexCount == 0)
+			continue;
+		const Render::VertexBufferBinding vb{block.baseVertices, 0};
+		Layer.Set_Vertex_Buffers(0, &vb, 1);
+		Render::DrawIndexedArguments args;
+		args.indexCount = block.baseIndexCount;
+		Layer.Draw_Indexed(args);
+		++FrameCounts.terrainBaseDraws;
+	}
+
+	if (needsBlendPipeline)
+	{
+		Layer.Set_Pipeline(blendPipeline);
+		Layer.Set_Viewport(CurrentViewport);
+		Layer.Set_Scissor(CurrentScissor);
+		Layer.Set_Depth_Bias(terrainBias);
+		Layer.Set_Uniforms(Render::ShaderStage::Vertex, vsUniform);
+		Layer.Set_Uniforms(Render::ShaderStage::Pixel, psUniform);
+		for (const auto &[slot, binding] : boundTextures)
+			Layer.Set_Textures(Render::ShaderStage::Pixel, slot, &binding, 1);
+		Layer.Set_Index_Buffer(call.quadIndices, 0, Render::IndexFormat::UInt32);
+
+		for (const W3DLayerTerrainBlockDraw &block : call.blocks)
+		{
+			if (!block.blendVertices || block.blendIndexCount == 0)
+				continue;
+			const Render::VertexBufferBinding vb{block.blendVertices, 0};
+			Layer.Set_Vertex_Buffers(0, &vb, 1);
+			Render::DrawIndexedArguments args;
+			args.indexCount = block.blendIndexCount;
+			Layer.Draw_Indexed(args);
+			++FrameCounts.terrainBlendDraws;
+		}
+
+		if (!call.thirdIndices.empty())
+		{
+			const auto vbBytes = static_cast<std::uint32_t>(call.thirdVertices.size_bytes());
+			const auto ibBytes = static_cast<std::uint32_t>(call.thirdIndices.size_bytes());
+			const Render::TransientAllocation thirdVb = Layer.Allocate_Transient(Render::BufferUsage::Vertex, vbBytes);
+			const Render::TransientAllocation thirdIb = Layer.Allocate_Transient(Render::BufferUsage::Index, ibBytes);
+			if (!thirdVb || !thirdIb || !slot0Sampler)
+			{
+				Safe_Error(error, "failed to allocate retail terrain third pass buffers");
+				return false;
+			}
+			std::memcpy(thirdVb.cpu, call.thirdVertices.data(), vbBytes);
+			std::memcpy(thirdIb.cpu, call.thirdIndices.data(), ibBytes);
+			const Render::TextureBinding thirdBinding{call.thirdAtlas, slot0Sampler};
+			Layer.Set_Textures(Render::ShaderStage::Pixel, 0, &thirdBinding, 1);
+			const Render::VertexBufferBinding vb{thirdVb.buffer, thirdVb.offset};
+			Layer.Set_Vertex_Buffers(0, &vb, 1);
+			Layer.Set_Index_Buffer(thirdIb.buffer, thirdIb.offset, Render::IndexFormat::UInt32);
+			Render::DrawIndexedArguments args;
+			args.indexCount = static_cast<std::uint32_t>(call.thirdIndices.size());
+			Layer.Draw_Indexed(args);
+			++FrameCounts.terrainThirdDraws;
+		}
+	}
+
+	Layer.Set_Depth_Bias({});
+	return true;
 }
 
 Render::VertexLayoutId W3DLayerTerrainDraw::Fvf_Layout(std::uint32_t fvf)
