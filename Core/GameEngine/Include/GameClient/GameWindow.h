@@ -460,7 +460,6 @@ class GameWindowDummy : public GameWindow
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(GameWindowDummy, "GameWindowDummy")
 public:
 	virtual void winDrawBorder() override {}
-	virtual void* winGetUserData() override { return nullptr; }
 };
 
 // ModalWindow ----------------------------------------------------------------

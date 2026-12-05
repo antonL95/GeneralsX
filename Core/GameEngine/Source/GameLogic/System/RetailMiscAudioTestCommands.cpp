@@ -21,6 +21,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/RetailMatchScreens.h"
+#include "GameClient/WindowLayout.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameNetwork/ConnectionManager.h"
@@ -152,6 +153,39 @@ void clickDisabledButton(const RetailTestCommands::Context& ctx)
 	TheWindowManager->winDestroy(parent);
 }
 
+void testShellMusic(const RetailTestCommands::Context& ctx)
+{
+	if (!TheAudio || !TheWindowManager)
+		return;
+	WindowLayout* layout = newInstance(WindowLayout);
+	const Bool shown = createRetailReturnMenu(*layout);
+	std::fprintf(stderr, "AUDIO MISC frame=%u shell shown=%d\n", ctx.frame, shown);
+	if (!shown)
+	{
+		deleteInstance(layout);
+		return;
+	}
+	auto& misc = *TheAudio->friend_getMiscAudio();
+	const AudioEventRTS low = misc.m_lowLODShellMusic;
+	const AudioEventRTS high = misc.m_highLODShellMusic;
+	misc.m_lowLODShellMusic.setEventName("ShellLowLOD01");
+	misc.m_highLODShellMusic.setEventName("ShellLowLODNew2");
+	const Bool shellMapOn = std::exchange(TheWritableGlobalData->m_shellMapOn, std::string_view(ctx.argument) == "high");
+	layout->runInit();
+	layout->runUpdate();
+	GameWindow* window = layout->getFirstWindow();
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_DOWN, KEY_STATE_UP);
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ENTER, KEY_STATE_UP);
+	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ESC, KEY_STATE_DOWN);
+	layout->runUpdate();
+	layout->runUpdate();
+	layout->destroyWindows();
+	deleteInstance(layout);
+	TheWritableGlobalData->m_shellMapOn = shellMapOn;
+	misc.m_lowLODShellMusic = low;
+	misc.m_highLODShellMusic = high;
+}
+
 void handleMiscAudio(const RetailTestCommands::Context& ctx)
 {
 	const std::string_view cmd = ctx.action.substr(std::string_view("audio-misc-").size());
@@ -191,6 +225,8 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 	}
 	else if (cmd == "chat")
 		ConnectionManager::playIncomingChatNotification();
+	else if (cmd == "shell")
+		testShellMusic(ctx);
 	else if (cmd == "transition-start" && TheTransitionHandler)
 		TheTransitionHandler->setGroup(ctx.argument, TRUE);
 	else if (cmd == "transition-stop" && TheTransitionHandler)

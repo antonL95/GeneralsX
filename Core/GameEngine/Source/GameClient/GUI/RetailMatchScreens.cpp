@@ -7,6 +7,7 @@
 #include "RetailHeroEditor.h"
 #include "RetailMenuPainter.h"
 
+#include "Common/AudioAffect.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/FileSystem.h"
@@ -1164,6 +1165,7 @@ namespace
 		UnicodeString description;
 		ShellLoadPage loadPage;
 		Bool setup = FALSE;
+		AudioHandle shellMusic = AHSV_NoSound;
 		Int homeFocus = -1;
 		Bool settingsPressed = FALSE;
 		Bool rulesTab = FALSE;
@@ -1308,8 +1310,24 @@ namespace
 			playSubMenuMusic();
 		}
 
-		static void playSubMenuMusic()
+		void playShellMusic()
 		{
+			if (!TheAudio || (!TheAudio->isOn(AudioAffect_Music) && !TheAudio->isHeadlessVirtualPlayback()) ||
+				(shellMusic != AHSV_NoSound && TheAudio->isCurrentlyPlaying(shellMusic)))
+				return;
+			const MiscAudio *misc = TheAudio->getMiscAudio();
+			AudioEventRTS music = TheGlobalData && !TheGlobalData->m_shellMapOn ?
+				misc->m_lowLODShellMusic : misc->m_highLODShellMusic;
+			if (music.getEventName().isEmpty())
+				return;
+			TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
+			music.setShouldFade(TRUE);
+			shellMusic = TheAudio->addAudioEvent(&music);
+		}
+
+		void playSubMenuMusic()
+		{
+			shellMusic = AHSV_NoSound;
 			if (!TheAudio)
 				return;
 			TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
@@ -2356,11 +2374,15 @@ Bool createRetailReturnMenu(WindowLayout &layout)
 		TheWindowManager->winSetFocus(window);
 	});
 	layout.setUpdate([](WindowLayout *screen, void *) {
-		if (!TheWindowManager->winGetFocus() && TheShell->getScreenLayout(TheShell->getScreenCount() - 1) == screen)
+		GameWindow *window = screen->getFirstWindow();
+		if (!window || window->winIsHidden())
+			return;
+		auto &menu = *static_cast<ReturnMenu *>(window->winGetUserData());
+		if (!menu.setup)
+			menu.playShellMusic();
+		if (!TheWindowManager->winGetFocus() && TheShell->top() == screen)
 		{
-			GameWindow *window = screen->getFirstWindow();
-			if (window && !window->winIsHidden())
-				TheWindowManager->winSetFocus(window);
+			TheWindowManager->winSetFocus(window);
 		}
 	});
 	layout.setShutdown([](WindowLayout *screen, void *) {
