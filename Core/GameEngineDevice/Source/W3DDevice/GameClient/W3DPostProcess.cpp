@@ -21,6 +21,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "W3DDevice/GameClient/W3DPostProcess.h"
+#include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "W3DDevice/GameClient/W3DPostProcessShaders.h"
 #include "W3DDevice/GameClient/W3DRetailPostEffect.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -571,6 +572,9 @@ bool W3DPostProcess::endSceneAndApply()
 	bool doHDR = TheGlobalData ? TheGlobalData->isPostProcessHDR() : false;
 	bool doFXAA = TheGlobalData ? TheGlobalData->isPostProcessFXAA() : false;
 	bool lookupApplied = false;
+	static const bool readOldScene = std::getenv("GENERALSX_TEST_POST_FROM_OLD_SCENE") != nullptr;
+	if (readOldScene)
+		m_oldSceneRead = PictureDump::Read_Surface(m_sceneSurface, m_oldScenePixels, m_oldSceneWidth, m_oldSceneHeight);
 	Leave_Texture_Transform_For_Test();
 	if (m_retailLookupBlend > 0.0f)
 	{
@@ -711,6 +715,16 @@ bool W3DPostProcess::endSceneAndApply()
 
 	DX8Wrapper::Invalidate_Cached_Render_States();
 	return true;
+}
+
+const std::uint8_t *W3DPostProcess::takeOldScene(int &width, int &height)
+{
+	if (!m_oldSceneRead)
+		return nullptr;
+	m_oldSceneRead = false;
+	width = m_oldSceneWidth;
+	height = m_oldSceneHeight;
+	return m_oldScenePixels.data();
 }
 
 void W3DPostProcess::renderQuad(IDirect3DTexture8 *tex0, DWORD pixelShader, int width, int height,

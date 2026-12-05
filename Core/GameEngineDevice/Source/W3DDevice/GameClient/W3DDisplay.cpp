@@ -3053,6 +3053,14 @@ AGAIN:
 					delete TheRetailTerrainShadow;
 					TheRetailTerrainShadow = nullptr;
 				}
+				W3DLayerPostSettings testPostFlags;
+				if (W3DLayerPost::Test_Flags(testPostFlags) && TheWritableGlobalData)
+				{
+					TheWritableGlobalData->m_enablePostProcessing = TRUE;
+					TheWritableGlobalData->m_postProcessBloom = testPostFlags.bloom;
+					TheWritableGlobalData->m_postProcessHDR = testPostFlags.hdr;
+					TheWritableGlobalData->m_postProcessFXAA = testPostFlags.fxaa;
+				}
 				if (TheW3DPostProcess)
 				{
 					TheW3DPostProcess->beginScene();
@@ -3196,8 +3204,22 @@ AGAIN:
 						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
 					Require_Hidden_Windows("frame");
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
+					W3DLayerPostSettings postSettings;
+					postSettings.bloom = TheGlobalData->isPostProcessBloom();
+					postSettings.hdr = TheGlobalData->isPostProcessHDR();
+					postSettings.fxaa = TheGlobalData->isPostProcessFXAA();
+					W3DLayerPicture oldScene;
+					if (TheW3DPostProcess)
+					{
+						postSettings.lookupBlend = TheW3DPostProcess->lookupBlend();
+						postSettings.glow = TheW3DPostProcess->glowEnabled();
+						oldScene.pixels = TheW3DPostProcess->takeOldScene(oldScene.width, oldScene.height);
+					}
+					m_layerFrame->Set_Post(postSettings, postSettings.glow ? TheW3DPostProcess->glowTextureWidth() : 0);
+					m_layerFrame->Set_Old_Scene(oldScene.pixels != nullptr ? &oldScene : nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
 						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), &oldFrame);
+					m_layerFrame->Set_Old_Scene(nullptr);
 					static const long bindTwinsAt = [] {
 						const char *at = std::getenv("GENERALSX_TEST_TWINS_BIND_AT");
 						return at != nullptr ? std::strtol(at, nullptr, 10) : -1L;
@@ -3257,6 +3279,12 @@ AGAIN:
 							static_cast<unsigned long long>(textures.eagerUpdated), static_cast<unsigned long long>(buffers.live),
 							static_cast<unsigned long long>(buffers.liveBytes), static_cast<unsigned long long>(buffers.waiting));
 						m_layerFrame->Textures().Print_Bytes(TheGameLogic->getFrame());
+						const W3DLayerPostCounts post = m_layerFrame->Post_Counts();
+						std::fprintf(stderr,
+							"TEST layer-post frame=%u bloom=%d hdr=%d fxaa=%d glow=%d lookup=%.3f targets=%u target_bytes=%llu size=%dx%d glow_size=%d\n",
+							TheGameLogic->getFrame(), postSettings.bloom ? 1 : 0, postSettings.hdr ? 1 : 0, postSettings.fxaa ? 1 : 0,
+							postSettings.glow ? 1 : 0, postSettings.lookupBlend, post.targets, static_cast<unsigned long long>(post.bytes),
+							post.width, post.height, post.glowSize);
 						char offThread[256];
 						DX8Wrapper::Off_Thread_Observer_Calls_By_Thread(offThread, sizeof(offThread));
 						std::fprintf(stderr, "TEST layer-frame-span frame=%u opened=%llu ended=%llu off_thread_observer_calls=%llu by_thread=%s\n",

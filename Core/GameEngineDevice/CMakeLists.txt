@@ -87,6 +87,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DVideoBuffer.h
     Include/W3DDevice/GameClient/W3DView.h
     Include/W3DDevice/GameClient/W3DLayerFrame.h
+    Include/W3DDevice/GameClient/W3DLayerPost.h
     Include/W3DDevice/GameClient/W3DLayerTextureState.h
     Include/W3DDevice/GameClient/W3DLayerTextures.h
     Include/W3DDevice/GameClient/W3DShaderLibrary.h
@@ -199,6 +200,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DView.cpp
     Source/W3DDevice/GameClient/W3DLayerBuffers.cpp
     Source/W3DDevice/GameClient/W3DLayerFrame.cpp
+    Source/W3DDevice/GameClient/W3DLayerPost.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures.cpp
     Source/W3DDevice/GameClient/W3DLayerTextures9.cpp
     Source/W3DDevice/GameClient/W3DTextureAudit.cpp

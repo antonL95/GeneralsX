@@ -29,6 +29,7 @@
 #include "Common/AsciiString.h"
 #include "WW3D2/dx8wrapper.h"
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -66,6 +67,10 @@ public:
 	void applyRetailGlow(RTS3DScene &scene, CameraClass &camera);
 
 	bool isPostProcessActive() const { return m_isSceneActive; }
+	Real lookupBlend() const { return m_retailLookupBlend; }
+	bool glowEnabled() const { return m_retailGlowLoaded && m_retailGlow.enabled; }
+	Int glowTextureWidth() const { return m_retailGlow.textureWidth; }
+	const std::uint8_t *takeOldScene(int &width, int &height);
 
 private:
 	struct RetailGlowConfig
@@ -141,6 +146,10 @@ private:
 	IDirect3DSurface8 *m_glowSurface[2] = { nullptr, nullptr };
 	IDirect3DSurface8 *m_glowDepthSurface = nullptr;
 	DWORD m_psGlowBlur4Tap = 0;
+	std::vector<std::uint8_t> m_oldScenePixels;
+	int m_oldSceneWidth = 0;
+	int m_oldSceneHeight = 0;
+	bool m_oldSceneRead = false;
 };
 
 extern W3DPostProcess *TheW3DPostProcess;

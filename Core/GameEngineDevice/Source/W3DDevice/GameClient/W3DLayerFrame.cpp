@@ -18,7 +18,7 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 
 W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
-	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer))
+	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer)), Post(std::make_unique<W3DLayerPost>(*Layer))
 {
 }
 
@@ -28,6 +28,9 @@ W3DLayerFrame::~W3DLayerFrame()
 		Layer->Release_Texture(SceneResolved);
 	if (OldFrame)
 		Layer->Release_Texture(OldFrame);
+	if (OldSceneTexture)
+		Layer->Release_Texture(OldSceneTexture);
+	Post.reset();
 	BufferTwins.reset();
 	Mirrors.reset();
 	Layer.reset();
@@ -47,6 +50,12 @@ void W3DLayerFrame::Set_Samples(std::uint32_t samples)
 		if (mask & count)
 			chosen = count;
 	WantedSamples = chosen;
+}
+
+void W3DLayerFrame::Set_Post(const W3DLayerPostSettings &settings, int glowSize)
+{
+	PostSettings = settings;
+	GlowSize = glowSize;
 }
 
 void W3DLayerFrame::Resize_Scene(int width, int height)
@@ -82,27 +91,46 @@ void W3DLayerFrame::Resize_Scene(int width, int height)
 	SceneHeight = height;
 }
 
-void W3DLayerFrame::Upload_Old_Frame(const W3DLayerPicture &picture)
+void W3DLayerFrame::Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height,
+	const char *label)
 {
-	if (picture.width != OldFrameWidth || picture.height != OldFrameHeight)
+	if (picture.width != width || picture.height != height)
 	{
-		if (OldFrame)
-			Layer->Release_Texture(OldFrame);
+		if (texture)
+			Layer->Release_Texture(texture);
 		Render::TextureDesc desc;
 		desc.format = Render::PixelFormat::BGRA8;
 		desc.width = static_cast<std::uint32_t>(picture.width);
 		desc.height = static_cast<std::uint32_t>(picture.height);
 		desc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::CopySource | Render::TextureUsage::CopyDestination;
-		desc.label = "old frame";
-		OldFrame = Layer->Create_Texture(desc);
-		OldFrameWidth = picture.width;
-		OldFrameHeight = picture.height;
+		desc.label = label;
+		texture = Layer->Create_Texture(desc);
+		width = picture.width;
+		height = picture.height;
 	}
 	Render::TextureRegion region;
 	region.width = static_cast<std::uint32_t>(picture.width);
 	region.height = static_cast<std::uint32_t>(picture.height);
-	Layer->Upload_Texture(OldFrame, region, picture.pixels, static_cast<std::uint32_t>(picture.width) * 4,
+	Layer->Upload_Texture(texture, region, picture.pixels, static_cast<std::uint32_t>(picture.width) * 4,
 		static_cast<std::uint32_t>(picture.width * picture.height) * 4);
+}
+
+Render::ReadbackId W3DLayerFrame::Read_Shown(Render::TextureId texture, int width, int height)
+{
+	Render::TextureRegion region;
+	region.width = static_cast<std::uint32_t>(width);
+	region.height = static_cast<std::uint32_t>(height);
+	return Layer->Read_Texture(texture, region);
+}
+
+void W3DLayerFrame::Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height)
+{
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!Layer->Readback_Ready(picture) && std::chrono::steady_clock::now() < end)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * height * 4);
+	if (Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(width) * 4))
+		PictureDump::Write_BGRA(path, width, height, pixels.data(), width * 4);
 }
 
 void W3DLayerFrame::Begin()
@@ -142,6 +170,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	}
 	if (gameWidth != SceneWidth || gameHeight != SceneHeight || WantedSamples != SceneSamples)
 		Resize_Scene(gameWidth, gameHeight);
+	Post->Resize(gameWidth, gameHeight, GlowSize);
 	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
 	{
 		Layer->Resize_Backbuffer(static_cast<std::uint32_t>(targetWidth), static_cast<std::uint32_t>(targetHeight));
@@ -152,7 +181,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Begin();
 	Mirrors->Flush();
 	if (oldFrame != nullptr && oldFrame->pixels != nullptr && oldFrame->width > 0 && oldFrame->height > 0)
-		Upload_Old_Frame(*oldFrame);
+		Upload_Picture(*oldFrame, OldFrame, OldFrameWidth, OldFrameHeight, "old frame");
 	else
 		oldFrame = nullptr;
 	Render::PassDesc scene;
@@ -173,18 +202,26 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Layer->Begin_Pass(scene);
 	Layer->End_Pass();
 
+	const bool fromOldScene = OldScene != nullptr && OldScene->pixels != nullptr && OldScene->width > 0 && OldScene->height > 0;
+	if (fromOldScene)
+		Upload_Picture(*OldScene, OldSceneTexture, OldSceneWidth, OldSceneHeight, "old scene");
+	const Render::TextureId postInput = fromOldScene ? OldSceneTexture : SceneResolved ? SceneResolved : SceneColor;
+	const Render::TextureId postOutput = Post->Apply(postInput, PostSettings);
+	const int postWidth = fromOldScene ? OldSceneWidth : gameWidth;
+	const int postHeight = fromOldScene ? OldSceneHeight : gameHeight;
+
 	const bool showOld = oldFrame != nullptr && OldFrame;
-	const Render::TextureId shown = showOld ? OldFrame : SceneResolved ? SceneResolved : SceneColor;
-	const int shownWidth = showOld ? OldFrameWidth : gameWidth;
-	const int shownHeight = showOld ? OldFrameHeight : gameHeight;
+	const Render::TextureId shown = showOld ? OldFrame : postOutput;
+	const int shownWidth = showOld ? OldFrameWidth : postWidth;
+	const int shownHeight = showOld ? OldFrameHeight : postHeight;
 
 	Render::ReadbackId picture;
+	Render::ReadbackId postPicture;
 	if (picturePath)
 	{
-		Render::TextureRegion region;
-		region.width = static_cast<std::uint32_t>(shownWidth);
-		region.height = static_cast<std::uint32_t>(shownHeight);
-		picture = Layer->Read_Texture(shown, region);
+		picture = Read_Shown(shown, shownWidth, shownHeight);
+		if (fromOldScene)
+			postPicture = Read_Shown(postOutput, postWidth, postHeight);
 	}
 
 	const Render::FitRect fit = Render::Fit_Rect(shownWidth, shownHeight, targetWidth, targetHeight);
@@ -197,12 +234,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	End();
 
 	if (picture)
+		Write_Picture(picture, *picturePath, shownWidth, shownHeight);
+	if (postPicture)
 	{
-		const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-		while (!Layer->Readback_Ready(picture) && std::chrono::steady_clock::now() < end)
-			std::this_thread::sleep_for(std::chrono::milliseconds(1));
-		std::vector<std::uint8_t> pixels(static_cast<std::size_t>(shownWidth) * shownHeight * 4);
-		if (Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(shownWidth) * 4))
-			PictureDump::Write_BGRA(*picturePath, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
+		std::string postPath = *picturePath;
+		postPath.insert(postPath.size() - 4, "-post");
+		Write_Picture(postPicture, postPath, postWidth, postHeight);
 	}
 }

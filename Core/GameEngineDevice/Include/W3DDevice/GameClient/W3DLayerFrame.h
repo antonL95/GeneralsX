@@ -1,5 +1,6 @@
 #pragma once
 
+#include "W3DDevice/GameClient/W3DLayerPost.h"
 #include "WW3D2/FrameMath.h"
 #include "WW3D2/RenderDevice.h"
 
@@ -26,6 +27,9 @@ public:
 	void Set_Gamma(float gamma, float bright, float contrast);
 	void Set_Samples(std::uint32_t samples);
 	std::uint32_t Samples() const { return SceneSamples; }
+	void Set_Post(const W3DLayerPostSettings &settings, int glowSize);
+	void Set_Old_Scene(const W3DLayerPicture *picture) { OldScene = picture; }
+	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Begin();
@@ -40,12 +44,21 @@ public:
 private:
 	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
 	void Resize_Scene(int width, int height);
-	void Upload_Old_Frame(const W3DLayerPicture &picture);
+	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
+	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
+	void Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height);
 	void End();
 
 	std::unique_ptr<Render::Device> Layer;
 	std::unique_ptr<W3DLayerTextures> Mirrors;
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
+	std::unique_ptr<W3DLayerPost> Post;
+	W3DLayerPostSettings PostSettings;
+	int GlowSize = 0;
+	const W3DLayerPicture *OldScene = nullptr;
+	Render::TextureId OldSceneTexture;
+	int OldSceneWidth = 0;
+	int OldSceneHeight = 0;
 	Render::TextureId SceneColor;
 	Render::TextureId SceneDepth;
 	Render::TextureId SceneResolved;
