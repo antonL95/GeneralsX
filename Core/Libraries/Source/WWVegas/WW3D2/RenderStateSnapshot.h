@@ -14,6 +14,8 @@ constexpr std::size_t SnapshotRenderStates = 256;
 constexpr std::size_t SnapshotStages = 8;
 constexpr std::size_t SnapshotStageStates = 32;
 constexpr std::size_t SnapshotSlots = SnapshotRenderStates + SnapshotStages * SnapshotStageStates;
+constexpr std::size_t SnapshotFogStart = 36;
+constexpr std::size_t SnapshotFogEnd = 37;
 constexpr std::uint32_t NoSnapshot = 0xffffffffu;
 
 class StateBlock
@@ -52,6 +54,7 @@ class StateSnapshots
 {
 public:
 	void Reset(const StateBlock &live);
+	void Discard_Live(StateBlock &live, bool deviceReset);
 	void Changed(std::size_t slot, std::optional<std::uint32_t> oldValue, std::optional<std::uint32_t> newValue);
 	std::uint32_t Capture(const StateBlock &live);
 	void Begin_Frame();

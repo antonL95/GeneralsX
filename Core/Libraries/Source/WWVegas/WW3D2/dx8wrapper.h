@@ -828,7 +828,7 @@ public:
 	static const char* Get_DX8_Debug_Monitor_Token_Name(unsigned value);
 	static const char* Get_DX8_Blend_Op_Name(unsigned value);
 
-	enum class SnapshotInvalidation { Discard, Preserve };
+	enum class SnapshotInvalidation { Discard, Preserve, DeviceReset };
 	static void Invalidate_Cached_Render_States(SnapshotInvalidation snapshot = SnapshotInvalidation::Discard);
 	static void Set_Transform_Dirty();
 

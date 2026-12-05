@@ -519,10 +519,14 @@ void W3DLayerMeshDraw::Record_Audit(const DX8MeshDraw &draw, const Geometry &geo
 	if (draw.effect)
 	{
 		D3DXMATRIX legacyProjection;
-		row.stateEqual = row.stateEqual &&
-			std::memcmp(draw.effect->trackedFog, draw.effect->fog, sizeof(draw.effect->fog)) == 0 &&
-			SUCCEEDED(DX8Wrapper::_Get_D3D_Device8()->GetTransform(D3DTS_PROJECTION, &legacyProjection)) &&
+		const bool fogEqual = std::memcmp(draw.effect->trackedFog, draw.effect->fog, sizeof(draw.effect->fog)) == 0;
+		const bool projectionEqual = SUCCEEDED(DX8Wrapper::_Get_D3D_Device8()->GetTransform(D3DTS_PROJECTION, &legacyProjection)) &&
 			std::memcmp(&projection[0][0], &legacyProjection, sizeof(legacyProjection)) == 0;
+		if (!row.stateEqual || !fogEqual || !projectionEqual)
+			std::fprintf(stderr,
+				"TEST layer-sorted-effect-state frame=%u row=%zu known_equal=%d fog_equal=%d projection_equal=%d fog_end_legacy=%g fog_end_layer=%g\n",
+				Frame, AuditRows.size(), row.stateEqual, fogEqual, projectionEqual, draw.effect->fog[3][0], draw.effect->trackedFog[3][0]);
+		row.stateEqual = row.stateEqual && fogEqual && projectionEqual;
 	}
 	if (draw.insertSnapshot)
 	{

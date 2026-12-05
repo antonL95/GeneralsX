@@ -2,6 +2,7 @@
 
 #include "RenderStateSnapshot.h"
 
+#include <cstring>
 #include <cstdint>
 #include <set>
 
@@ -117,6 +118,34 @@ TEST(RenderStateSnapshot, ReturningToAnEarlierStateReusesItsBlock)
 	EXPECT_EQ(snapshots.Distinct(), 2u);
 	EXPECT_EQ(snapshots.Frame_Stats().dirty, 3u);
 	EXPECT_EQ(snapshots.Block(b).Value(Render_State_Slot(27)), 1u);
+}
+
+TEST(RenderStateSnapshot, FogDistancesAndInsertSnapshotSurviveCacheDiscard)
+{
+	StateSnapshots snapshots;
+	StateBlock live;
+	snapshots.Reset(live);
+	float end = 1000.0f;
+	std::uint32_t endBits;
+	std::memcpy(&endBits, &end, sizeof(endBits));
+	Set_Slot(snapshots, live, SnapshotFogStart, 0u);
+	Set_Slot(snapshots, live, SnapshotFogEnd, endBits);
+	Set_Slot(snapshots, live, Render_State_Slot(168), 7u);
+	const auto inserted = snapshots.Capture(live);
+
+	snapshots.Discard_Live(live, false);
+	EXPECT_EQ(live.Value(SnapshotFogStart), 0u);
+	EXPECT_EQ(live.Value(SnapshotFogEnd), endBits);
+	EXPECT_FALSE(live.Value(Render_State_Slot(168)));
+	EXPECT_EQ(snapshots.Block(inserted).Value(Render_State_Slot(168)), 7u);
+	EXPECT_EQ(snapshots.Block(snapshots.Capture(live)).Value(SnapshotFogEnd), endBits);
+	EXPECT_EQ(snapshots.Hash(), Block_Hash(live));
+
+	snapshots.Discard_Live(live, true);
+	EXPECT_FALSE(live.Value(SnapshotFogStart));
+	EXPECT_FALSE(live.Value(SnapshotFogEnd));
+	EXPECT_EQ(snapshots.Distinct(), 0u);
+	EXPECT_EQ(snapshots.Hash(), Block_Hash(live));
 }
 
 TEST(RenderStateSnapshot, EveryCaptureEqualsTheLiveCachesAfterRandomWrites)

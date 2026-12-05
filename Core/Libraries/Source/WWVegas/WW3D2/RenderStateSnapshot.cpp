@@ -39,6 +39,21 @@ void StateSnapshots::Reset(const StateBlock &live)
 	dirty = true;
 }
 
+void StateSnapshots::Discard_Live(StateBlock &live, bool deviceReset)
+{
+	const auto fogStart = live.Value(SnapshotFogStart);
+	const auto fogEnd = live.Value(SnapshotFogEnd);
+	live = {};
+	if (deviceReset)
+		Begin_Frame();
+	else
+	{
+		live.Set(SnapshotFogStart, fogStart);
+		live.Set(SnapshotFogEnd, fogEnd);
+	}
+	Reset(live);
+}
+
 void StateSnapshots::Changed(std::size_t slot, std::optional<std::uint32_t> oldValue, std::optional<std::uint32_t> newValue)
 {
 	hash ^= Slot_Term(slot, oldValue) ^ Slot_Term(slot, newValue);

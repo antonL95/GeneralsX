@@ -486,6 +486,8 @@ static_assert(MAX_TEXTURE_STAGES == Render::SnapshotStages);
 static_assert(Render::SnapshotRenderStates == 256);
 static_assert(Render::SnapshotStageStates == 32);
 static_assert(Render::SnapshotStages == MAX_TEXTURE_STAGES);
+static_assert(Render::SnapshotFogStart == D3DRS_FOGSTART);
+static_assert(Render::SnapshotFogEnd == D3DRS_FOGEND);
 unsigned DX8Wrapper::RenderStates[Render::SnapshotRenderStates];
 unsigned DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][Render::SnapshotStageStates];
 Render::StateBlock DX8Wrapper::TrackedSnapshotState;
@@ -1018,7 +1020,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	WWDEBUG_SAY(("Reset DX8Wrapper statistics"));
 	Reset_Statistics();
 
-	Invalidate_Cached_Render_States();
+	Invalidate_Cached_Render_States(SnapshotInvalidation::DeviceReset);
 
 	if (!lite) {
 #ifndef _WIN32
@@ -1218,11 +1220,12 @@ void DX8Wrapper::Invalidate_Cached_Render_States(SnapshotInvalidation snapshot)
 		}
 		Textures[a]=nullptr;
 	}
-	if (snapshot == SnapshotInvalidation::Discard)
+	if (snapshot != SnapshotInvalidation::Preserve)
 	{
-		TrackedSnapshotState = {};
-		StateSnapshotTable.Reset(TrackedSnapshotState);
-		++StateSnapshotGeneration;
+		const bool deviceReset = snapshot == SnapshotInvalidation::DeviceReset;
+		StateSnapshotTable.Discard_Live(TrackedSnapshotState, deviceReset);
+		if (deviceReset)
+			++StateSnapshotGeneration;
 	}
 
 	ShaderClass::Invalidate();
@@ -1454,7 +1457,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 				if (s_cleanupHooks[i]) s_cleanupHooks[i]->ReAcquireResources();
 			}
 		}
-		Invalidate_Cached_Render_States();
+		Invalidate_Cached_Render_States(SnapshotInvalidation::DeviceReset);
 		Set_Default_Global_Render_States();
 		SHD_INIT_SHADERS;
 		WWDEBUG_SAY(("Device reset completed"));
