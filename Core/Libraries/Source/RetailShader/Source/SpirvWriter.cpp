@@ -1,7 +1,7 @@
 #include "RetailShader/SpirvWriter.h"
 
 #include "Analysis.h"
-#include "RetailShader/SpirvBuilder.h"
+#include "SpirvWriterBase.h"
 
 #include <array>
 #include <map>
@@ -15,15 +15,9 @@ namespace RetailShader
 namespace
 {
 
-using namespace Spirv;
+using namespace SpirvWriting;
 
-class Unsupported : public std::runtime_error
-{
-public:
-	explicit Unsupported(const std::string &what) : std::runtime_error("own SPIR-V writer does not cover " + what) {}
-};
-
-class BytecodeWriter : private Analysis
+class BytecodeWriter : private Analysis, private WriterBase
 {
 public:
 	BytecodeWriter(const Shader &shader, const Options &options) : Analysis(shader, options) {}
@@ -38,7 +32,7 @@ public:
 		m_module.capability(Capability::Shader);
 		if (clipPlanes())
 			m_module.capability(Capability::ClipDistance);
-		uniformBlock();
+		uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed, clipPlanes());
 		if (m_shader.pixel)
 		{
 			if (m_interface.writesDepth)
@@ -109,100 +103,6 @@ public:
 private:
 	bool clipPlanes() const { return !m_shader.pixel && m_options.clipPlanes; }
 
-	void types()
-	{
-		m_float = m_module.typeFloat();
-		m_int = m_module.typeInt();
-		m_uint = m_module.typeUint();
-		m_bool = m_module.typeBool();
-		m_vec4 = m_module.typeVector(m_float, 4);
-		m_ivec4 = m_module.typeVector(m_int, 4);
-		m_bvec4 = m_module.typeVector(m_bool, 4);
-		m_functionVec4 = m_module.typePointer(StorageClass::Function, m_vec4);
-		m_functionFloat = m_module.typePointer(StorageClass::Function, m_float);
-		m_functionIvec4 = m_module.typePointer(StorageClass::Function, m_ivec4);
-	}
-
-	Id floatConstant(float value) { return m_module.constantFloat(value); }
-	Id intConstant(int32_t value) { return m_module.constantInt(value); }
-
-	Id splatConstant(float value)
-	{
-		const Id part = floatConstant(value);
-		return m_module.constantComposite(m_vec4, {part, part, part, part});
-	}
-
-	Id splat(Id scalar) { return m_module.op(Op::CompositeConstruct, m_vec4, {scalar, scalar, scalar, scalar}); }
-	Id component(Id vector, uint32_t index, Id type = 0)
-	{
-		return m_module.op(Op::CompositeExtract, type ? type : m_float, {vector, index});
-	}
-	Id load(Id pointer, Id type) { return m_module.op(Op::Load, type, {pointer}); }
-	void store(Id pointer, Id value) { m_module.opVoid(Op::Store, {pointer, value}); }
-	Id ext(Glsl450 instruction, Id type, const std::vector<uint32_t> &operands)
-	{
-		return m_module.ext(type, instruction, operands);
-	}
-	Id vec4(Id x, Id y, Id z, Id w) { return m_module.op(Op::CompositeConstruct, m_vec4, {x, y, z, w}); }
-
-	void uniformBlock()
-	{
-		std::vector<Id> members;
-		std::vector<uint32_t> offsets;
-		uint32_t offset = 0;
-		const auto addArray = [&](Id element, uint32_t length) {
-			const Id type = m_module.typeArray(element, length);
-			if (m_strided.insert(type).second)
-				m_module.decorate(type, Decoration::ArrayStride, {uniformRegisterBytes});
-			members.push_back(type);
-			offsets.push_back(offset);
-			offset += length * uniformRegisterBytes;
-		};
-		if (m_interface.floatConstantsUsed)
-		{
-			m_memberC = static_cast<uint32_t>(members.size());
-			addArray(m_vec4, m_interface.floatConstantsUsed);
-		}
-		if (m_interface.intConstantsUsed)
-		{
-			m_memberI = static_cast<uint32_t>(members.size());
-			addArray(m_ivec4, m_interface.intConstantsUsed);
-		}
-		m_memberB = static_cast<uint32_t>(members.size());
-		members.push_back(m_uint);
-		m_memberFixed = static_cast<uint32_t>(members.size());
-		offsets.push_back(offset);
-		offset += uniformBoolBytes;
-		for (unsigned i = 0; i < 3; ++i)
-		{
-			members.push_back(m_vec4);
-			offsets.push_back(offset);
-			offset += uniformRegisterBytes;
-		}
-		addArray(m_vec4, bumpStageCount);
-		addArray(m_vec4, bumpStageCount);
-		if (clipPlanes())
-		{
-			m_memberClip = static_cast<uint32_t>(members.size());
-			addArray(m_vec4, clipPlaneSlots);
-		}
-		const Id block = m_module.typeStruct(members);
-		m_module.decorate(block, Decoration::Block);
-		for (uint32_t i = 0; i < members.size(); ++i)
-			m_module.memberDecorate(block, i, Decoration::Offset, {offsets[i]});
-		m_uniform = m_module.globalVariable(m_module.typePointer(StorageClass::Uniform, block), StorageClass::Uniform);
-		m_module.decorate(m_uniform, Decoration::DescriptorSet, {0});
-		m_module.decorate(m_uniform, Decoration::Binding,
-			{m_shader.pixel ? glslPixelConstantBinding : glslVertexConstantBinding});
-		m_uniformVec4 = m_module.typePointer(StorageClass::Uniform, m_vec4);
-	}
-
-	Id uniformRegister(uint32_t member, Id index)
-	{
-		return load(m_module.op(Op::AccessChain, m_uniformVec4, {m_uniform, intConstant(static_cast<int32_t>(member)), index}),
-			m_vec4);
-	}
-
 	void vertexInterface()
 	{
 		const Id inputPointer = m_module.typePointer(StorageClass::Input, m_vec4);
@@ -258,12 +158,6 @@ private:
 			m_outputIds[location] = id;
 			m_interfaceIds.push_back(id);
 		}
-	}
-
-	Id fixedRegister(uint32_t offset)
-	{
-		return load(m_module.op(Op::AccessChain, m_uniformVec4,
-			{m_uniform, intConstant(static_cast<int32_t>(m_memberFixed + offset))}), m_vec4);
 	}
 
 	void pixelInterface()
@@ -358,105 +252,6 @@ private:
 		const Id mixed = ext(Glsl450::FMix, vec3, {fogRgb, colourRgb, m_module.op(Op::CompositeConstruct, vec3, {factor, factor, factor})});
 		const Id current = load(m_oC0, m_vec4);
 		store(m_oC0, m_module.op(Op::VectorShuffle, m_vec4, {current, mixed, 4, 5, 6, 3}));
-	}
-
-	void discardWhen(Id condition)
-	{
-		const Id taken = m_module.newId(), next = m_module.newId();
-		m_module.selection(condition, taken, next, next);
-		m_module.label(taken);
-		m_module.opVoid(Op::Kill);
-		m_module.label(next);
-	}
-
-	void returnWhen(Id condition, Id value)
-	{
-		const Id taken = m_module.newId(), next = m_module.newId();
-		m_module.selection(condition, taken, next, next);
-		m_module.label(taken);
-		m_module.opVoid(Op::ReturnValue, {value});
-		m_module.label(next);
-	}
-
-	void fogFactorFunction()
-	{
-		m_module.beginFunction(m_fogFunction, m_float, m_module.typeFunction(m_float, {m_float, m_float}));
-		const Id vertexFog = m_module.parameter(m_float);
-		const Id depth = m_module.parameter(m_float);
-		m_module.label();
-		const Id zero = floatConstant(0.0f), one = floatConstant(1.0f);
-		const auto clamped = [&](Id value) { return ext(Glsl450::FClamp, m_float, {value, zero, one}); };
-		const Id fog = fixedRegister(2);
-		const Id mode = m_module.op(Op::ConvertFToS, m_int, {component(fog, 0)});
-		const auto modeIs = [&](int32_t value) { return m_module.op(Op::IEqual, m_bool, {mode, intConstant(value)}); };
-		returnWhen(modeIs(1), clamped(vertexFog));
-		{
-			const Id taken = m_module.newId(), next = m_module.newId();
-			m_module.selection(modeIs(2), taken, next, next);
-			m_module.label(taken);
-			const Id density = component(fixedRegister(2), 3);
-			m_module.opVoid(Op::ReturnValue, {clamped(ext(Glsl450::Exp, m_float,
-				{m_module.op(Op::FMul, m_float, {m_module.op(Op::FNegate, m_float, {depth}), density})}))});
-			m_module.label(next);
-		}
-		{
-			const Id taken = m_module.newId(), next = m_module.newId();
-			m_module.selection(modeIs(3), taken, next, next);
-			m_module.label(taken);
-			const Id d = m_module.op(Op::FMul, m_float, {depth, component(fixedRegister(2), 3)});
-			m_module.opVoid(Op::ReturnValue, {clamped(ext(Glsl450::Exp, m_float,
-				{m_module.op(Op::FMul, m_float, {m_module.op(Op::FNegate, m_float, {d}), d})}))});
-			m_module.label(next);
-		}
-		{
-			const Id taken = m_module.newId(), next = m_module.newId();
-			m_module.selection(modeIs(4), taken, next, next);
-			m_module.label(taken);
-			const Id end = component(fixedRegister(2), 2);
-			const Id range = m_module.op(Op::FSub, m_float, {component(fixedRegister(2), 2), component(fixedRegister(2), 1)});
-			const Id linear = m_module.op(Op::FDiv, m_float, {m_module.op(Op::FSub, m_float, {end, depth}),
-				ext(Glsl450::FMax, m_float, {range, floatConstant(1.0e-6f)})});
-			m_module.opVoid(Op::ReturnValue, {clamped(linear)});
-			m_module.label(next);
-		}
-		m_module.opVoid(Op::ReturnValue, {one});
-		m_module.endFunction();
-	}
-
-	void alphaPassFunction()
-	{
-		m_module.beginFunction(m_alphaFunction, m_bool, m_module.typeFunction(m_bool, {m_float}));
-		const Id alpha = m_module.parameter(m_float);
-		m_module.label();
-		const Id yes = m_module.constantBool(true);
-		const Id test = fixedRegister(0);
-		returnWhen(m_module.op(Op::FOrdEqual, m_bool, {component(test, 0), floatConstant(0.0f)}), yes);
-		const Id scaled = m_module.op(Op::FMul, m_float,
-			{ext(Glsl450::FClamp, m_float, {alpha, floatConstant(0.0f), floatConstant(1.0f)}), floatConstant(255.0f)});
-		const Id v = ext(Glsl450::Floor, m_float, {m_module.op(Op::FAdd, m_float, {scaled, floatConstant(0.5f)})});
-		const Id r = component(fixedRegister(0), 1);
-		const Id f = m_module.op(Op::ConvertFToS, m_int, {component(fixedRegister(0), 2)});
-		const auto functionIs = [&](int32_t value) { return m_module.op(Op::IEqual, m_bool, {f, intConstant(value)}); };
-		returnWhen(functionIs(1), m_module.constantBool(false));
-		static const std::array<Op, 6> comparisons{Op::FOrdLessThan, Op::FOrdEqual, Op::FOrdLessThanEqual, Op::FOrdGreaterThan,
-			Op::FUnordNotEqual, Op::FOrdGreaterThanEqual};
-		for (int32_t i = 0; i < 6; ++i)
-		{
-			const Id taken = m_module.newId(), next = m_module.newId();
-			m_module.selection(functionIs(i + 2), taken, next, next);
-			m_module.label(taken);
-			m_module.opVoid(Op::ReturnValue, {m_module.op(comparisons[i], m_bool, {v, r})});
-			m_module.label(next);
-		}
-		m_module.opVoid(Op::ReturnValue, {yes});
-		m_module.endFunction();
-	}
-
-	Id localVec4(Id initial)
-	{
-		const Id id = m_module.localVariable(m_functionVec4);
-		store(id, initial);
-		return id;
 	}
 
 	void vertexLocals()
@@ -1137,15 +932,9 @@ private:
 	std::map<uint32_t, Sampler> m_samplerIds;
 	Id m_oC0 = 0, m_colourOutput = 0;
 	Id m_fogIn = 0, m_fragCoord = 0, m_fragDepthValue = 0;
-	Id m_fogFunction = 0, m_alphaFunction = 0;
-	Module m_module;
 	std::vector<Loop> m_loops;
 	std::vector<Branch> m_branches;
-	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
-	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
-	Id m_uniform = 0, m_perVertex = 0;
-	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0, m_memberClip = 0;
-	std::set<Id> m_strided;
+	Id m_perVertex = 0;
 	std::map<uint32_t, Id> m_inputIds, m_inputCopies, m_outputIds;
 	std::map<uint32_t, VaryingSlot> m_varyingSlots;
 	std::vector<Id> m_interfaceIds, m_tempIds;

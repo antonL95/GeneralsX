@@ -180,8 +180,8 @@ struct FixedPixelKey
 
 uint64_t fixedKeyHash(const FixedVertexKey &key);
 uint64_t fixedKeyHash(const FixedPixelKey &key);
-std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::string &error);
-std::optional<Translation> fixedPixelShader(const FixedPixelKey &key, std::string &error);
+std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::string &error, const Options &options = {});
+std::optional<Translation> fixedPixelShader(const FixedPixelKey &key, std::string &error, const Options &options = {});
 void setTransposed(Constants &constants, uint32_t first, const float (&matrix)[4][4]);
 
 }

@@ -25,6 +25,7 @@ set(RETAIL_SHADER_SRC
     Source/ShaderLibrary.cpp
     Source/SpirvBuilder.cpp
     Source/SpirvWriter.cpp
+    Source/SpirvWriterBase.h
     Source/Emitter.cpp
 )
 

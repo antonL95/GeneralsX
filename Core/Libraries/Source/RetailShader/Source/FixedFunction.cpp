@@ -527,8 +527,13 @@ uint64_t fixedKeyHash(const FixedPixelKey &key)
 	return hasher.value();
 }
 
-std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::string &error)
+std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::string &error, const Options &options)
 {
+	if (options.spirvWriter == SpirvWriter::Own)
+	{
+		error = "own SPIR-V writer does not cover fixed function yet";
+		return std::nullopt;
+	}
 	try
 	{
 		return VertexGenerator(key).run();
@@ -540,8 +545,13 @@ std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::str
 	}
 }
 
-std::optional<Translation> fixedPixelShader(const FixedPixelKey &key, std::string &error)
+std::optional<Translation> fixedPixelShader(const FixedPixelKey &key, std::string &error, const Options &options)
 {
+	if (options.spirvWriter == SpirvWriter::Own)
+	{
+		error = "own SPIR-V writer does not cover fixed function yet";
+		return std::nullopt;
+	}
 	try
 	{
 		PixelGenerator generator(key);
