@@ -10,6 +10,8 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/ShaderLibrary.h
     Include/RetailShader/SpirvBuilder.h
     Include/RetailShader/Translator.h
+    Source/Analysis.cpp
+    Source/Analysis.h
     Source/Bytecode.cpp
     Source/Cache.cpp
     Source/EffectState.cpp
