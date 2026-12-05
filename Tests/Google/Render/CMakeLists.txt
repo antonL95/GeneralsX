@@ -54,8 +54,10 @@ if(APPLE OR TARGET core_render_vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
     set(water_dir ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/Water)
-    target_sources(z_render_test PRIVATE RenderWaterReflectionTest.cpp
-        ${water_dir}/RetailWaterReflectionPass.cpp ${water_dir}/RetailWaterReflectionScene.cpp)
-    target_include_directories(z_render_test PRIVATE ${water_dir} ${render_dir}/..)
+    target_sources(z_render_test PRIVATE RenderWaterReflectionTest.cpp RenderPcaWaterTest.cpp
+        ${water_dir}/RetailWaterReflectionPass.cpp ${water_dir}/RetailWaterReflectionScene.cpp
+        ${water_dir}/RetailPcaWaterPass.cpp)
+    target_include_directories(z_render_test PRIVATE ${water_dir} ${render_dir}/..
+        ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
 endif()
 add_test(NAME z_render_test COMMAND z_render_test)
