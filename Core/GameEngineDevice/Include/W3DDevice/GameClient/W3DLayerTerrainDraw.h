@@ -1,7 +1,6 @@
 #pragma once
 
 #include "WW3D2/RenderDevice.h"
-#include "WW3D2/RenderPipelineCache.h"
 #include "WW3D2/RenderTextureConvert.h"
 #include "WW3D2/retailfx.h"
 #include "WW3D2/retailfxprogram.h"
@@ -11,12 +10,13 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+class W3DLayerRenderCache;
 
 struct W3DLayerTerrainCounts
 {
@@ -269,7 +269,7 @@ bool Upload_Shroud_Dirty_Rect(Render::Device &device, Render::TextureId shroudTe
 class W3DLayerTerrainDraw
 {
 public:
-	explicit W3DLayerTerrainDraw(Render::Device &device);
+	W3DLayerTerrainDraw(Render::Device &device, const W3DLayerRenderCache &cache);
 	~W3DLayerTerrainDraw();
 	W3DLayerTerrainDraw(const W3DLayerTerrainDraw &) = delete;
 	W3DLayerTerrainDraw &operator=(const W3DLayerTerrainDraw &) = delete;
@@ -299,12 +299,6 @@ public:
 	void Reset_Counts() { FrameCounts = {}; }
 
 private:
-	struct CachedShader
-	{
-		Render::ShaderId id;
-		RetailShader::Interface interface;
-	};
-
 	struct EffectSampler
 	{
 		std::uint32_t slot = 0;
@@ -327,20 +321,16 @@ private:
 		bool ready = false;
 	};
 
-	void Release_Terrain_Variant(TerrainVariant &variant);
 	void Ensure_White_Texture();
 	bool Build_Terrain_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, bool shadowVariant,
 		TerrainVariant &out, std::string *error);
 	bool Build_Vegetation_Variant(const RetailFX::Effect &effect, const RetailFX::Pass &pass, TerrainVariant &out,
 		std::string *error);
-	const CachedShader *Fixed_Shader(Render::ShaderStage stage, const RetailShader::FixedDrawState &fixed,
-		std::string *error);
-	Render::VertexLayoutId Fvf_Layout(std::uint32_t fvf);
 	Render::UniformBinding Pack_Constants(const RetailShader::Interface &interface,
 		const RetailShader::Constants &constants);
 
 	Render::Device &Layer;
-	Render::PipelineCache Pipelines;
+	const W3DLayerRenderCache &Cache;
 	Render::TargetFormats Targets;
 	Render::Viewport CurrentViewport;
 	Render::ScissorRect CurrentScissor;
@@ -348,8 +338,6 @@ private:
 	TerrainVariant PlainTerrain;
 	TerrainVariant ShadowTerrain;
 	TerrainVariant Vegetation;
-	std::map<std::uint32_t, Render::VertexLayoutId> FvfLayouts;
-	std::map<std::pair<Render::ShaderStage, std::uint64_t>, CachedShader> FixedShaders;
 	W3DLayerTerrainCounts FrameCounts;
 	bool Active = false;
 };

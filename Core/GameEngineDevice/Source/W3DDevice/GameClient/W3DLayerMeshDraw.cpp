@@ -4,6 +4,7 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
+#include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShaderLibrary.h"
@@ -428,9 +429,9 @@ struct W3DLayerMeshDraw::SortedProgram
 	}
 };
 
-W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures)
-	: Device(device), Buffers(buffers), Textures(textures),
-	  Pipelines([&device](const Render::PipelineDesc &desc, std::string *error) { return device.Create_Pipeline(desc, error); })
+W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
+	const W3DLayerRenderCache &cache)
+	: Device(device), Buffers(buffers), Textures(textures), Cache(cache)
 {
 	if (const char *frame = std::getenv("GENERALSX_TEST_LAYER_MESH_ROWS"))
 	{
@@ -654,38 +655,13 @@ std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(con
 	return std::nullopt;
 }
 
-Render::VertexLayoutId W3DLayerMeshDraw::Layout(unsigned fvf)
-{
-	auto [found, inserted] = Layouts.try_emplace(fvf);
-	if (inserted)
-	{
-		Render::VertexLayoutDesc desc;
-		if (Render::Layout_From_Fvf(fvf, desc))
-			found->second = Device.Create_Vertex_Layout(desc);
-	}
-	return found->second;
-}
-
 Render::ShaderId W3DLayerMeshDraw::Shader(Render::ShaderStage stage, std::uint64_t key,
 	const RetailShader::Translation &source, std::string &error)
 {
 	auto [found, inserted] = Shaders.try_emplace({stage, key});
 	if (inserted)
-	{
-		const auto layout = RetailShader::uniformLayout(source.interface);
-		Render::ShaderDesc desc;
-		desc.stage = stage;
-		desc.spirv = source.spirv.data();
-		desc.spirvWords = source.spirv.size();
-		desc.entryPoint = source.entry.c_str();
-		desc.floatRegisters = layout.floatRegisters;
-		desc.intRegisters = layout.intRegisters;
-		desc.boolRegisters = layout.boolRegisters;
-		desc.textureSlotMask = RetailShader::textureSlotMask(source.interface);
-		desc.sourceHash = key;
-		desc.label = stage == Render::ShaderStage::Vertex ? "mesh vertex" : "mesh pixel";
-		found->second = Device.Create_Shader(desc, &error);
-	}
+		found->second = Cache.Shader(stage, key, source, stage == Render::ShaderStage::Vertex ? "mesh vertex" : "mesh pixel",
+			&error);
 	return found->second;
 }
 
@@ -789,7 +765,7 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		const unsigned fvf = draw.bindings.vertex_buffers[0]->FVF_Info().Get_FVF();
 		if (!Render::Effect_Layout(Render::Elements_From_Fvf(fvf), inputs, desc))
 			return Refuse("sorted-effect-layout");
-		program.layout = Device.Create_Vertex_Layout(desc);
+		program.layout = Cache.Layout(desc);
 	}
 	if (!program.layout || !viewport.Width || !viewport.Height)
 		return Refuse("sorted-effect-layout-or-viewport");
@@ -806,7 +782,7 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	const auto desc = RetailPass::pipelineFor(state, base, &issues);
 	if (!issues.empty())
 		return Refuse("sorted-effect-pipeline-state", issues.front().reason);
-	const auto pipeline = Pipelines.Get(desc, &error);
+	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("sorted-effect-pipeline", error);
 
@@ -905,7 +881,7 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	std::string error;
 	std::uint32_t fixedStride = 0;
 	auto elements = RetailShader::fvfElements(fvf, fixedStride, error);
-	const auto layout = Layout(fvf);
+	const auto layout = Cache.Fvf_Layout(fvf);
 	if (!elements || !layout || fixedStride != stride)
 		return Refuse("vertex-layout", error);
 
@@ -969,7 +945,7 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	const auto desc = RetailPass::pipelineFor(*state, base, &issues);
 	if (!issues.empty())
 		return Refuse("pipeline-state", issues.front().reason);
-	const auto pipeline = Pipelines.Get(desc, &error);
+	const auto pipeline = Cache.Pipeline(desc, &error);
 	if (!pipeline)
 		return Refuse("pipeline", error);
 

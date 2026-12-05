@@ -1,5 +1,7 @@
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
+#include "W3DDevice/GameClient/W3DLayerRenderCache.h"
+
 #include "WW3D2/FrameMath.h"
 #include "WW3D2/RenderEffectLayouts.h"
 #include "WW3D2/RenderTextureConvert.h"
@@ -108,7 +110,7 @@ void Copy_Registers_To_Constants(const RetailFX::Registers &registers, RetailSha
 		constants.setBool(i, registers.booleans[i] != 0);
 }
 
-bool Build_Effect_Vertex_Layout(Render::Device &device, Render::EffectVertexFormat format,
+bool Build_Effect_Vertex_Layout(const W3DLayerRenderCache &cache, Render::EffectVertexFormat format,
 	const RetailShader::Interface &vertexInterface, Render::VertexLayoutId &outLayout, std::string &error)
 {
 	const Render::VertexElements elements = Render::Effect_Elements(format);
@@ -130,7 +132,7 @@ bool Build_Effect_Vertex_Layout(Render::Device &device, Render::EffectVertexForm
 		error = "terrain vertex shader inputs do not match effect layout";
 		return false;
 	}
-	outLayout = device.Create_Vertex_Layout(layoutDesc);
+	outLayout = cache.Layout(layoutDesc);
 	if (!outLayout)
 	{
 		error = "failed to create terrain effect vertex layout";
@@ -432,33 +434,16 @@ bool Upload_Shroud_Dirty_Rect(Render::Device &device, Render::TextureId shroudTe
 	return true;
 }
 
-W3DLayerTerrainDraw::W3DLayerTerrainDraw(Render::Device &device)
-	: Layer(device),
-	  Pipelines([&device](const Render::PipelineDesc &desc, std::string *error) { return device.Create_Pipeline(desc, error); })
+W3DLayerTerrainDraw::W3DLayerTerrainDraw(Render::Device &device, const W3DLayerRenderCache &cache)
+	: Layer(device), Cache(cache)
 {
 }
 
 W3DLayerTerrainDraw::~W3DLayerTerrainDraw()
 {
-	Release_Terrain_Variant(PlainTerrain);
-	Release_Terrain_Variant(ShadowTerrain);
-	Release_Terrain_Variant(Vegetation);
-	for (const auto &[key, cached] : FixedShaders)
-		if (cached.id)
-			Layer.Release_Shader(cached.id);
-	FixedShaders.clear();
 	if (WhiteTexture)
 		Layer.Release_Texture(WhiteTexture);
 	WhiteTexture = {};
-}
-
-void W3DLayerTerrainDraw::Release_Terrain_Variant(TerrainVariant &variant)
-{
-	if (variant.vertexShader)
-		Layer.Release_Shader(variant.vertexShader);
-	if (variant.pixelShader)
-		Layer.Release_Shader(variant.pixelShader);
-	variant = {};
 }
 
 void W3DLayerTerrainDraw::Ensure_White_Texture()
@@ -506,7 +491,7 @@ bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, 
 	bool shadowVariant, TerrainVariant &out, std::string *error)
 {
 	std::string localError;
-	Release_Terrain_Variant(out);
+	out = {};
 
 	RetailFX::Pass filteredPass;
 	filteredPass.name = pass.name;
@@ -652,48 +637,26 @@ bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, 
 
 	const Render::EffectVertexFormat layoutFormat =
 		shadowVariant ? Render::EffectVertexFormat::ShadowTerrain : Render::EffectVertexFormat::Terrain;
-	if (!Build_Effect_Vertex_Layout(Layer, layoutFormat, vertexTranslation->interface, out.vertexLayout, localError))
+	if (!Build_Effect_Vertex_Layout(Cache, layoutFormat, vertexTranslation->interface, out.vertexLayout, localError))
 	{
 		Safe_Error(error, localError);
 		return false;
 	}
 
-	const auto vsLayout = RetailShader::uniformLayout(vertexTranslation->interface);
-	Render::ShaderDesc vsDesc;
-	vsDesc.stage = Render::ShaderStage::Vertex;
-	vsDesc.spirv = vertexTranslation->spirv.data();
-	vsDesc.spirvWords = vertexTranslation->spirv.size();
-	vsDesc.entryPoint = vertexTranslation->entry.c_str();
-	vsDesc.floatRegisters = vsLayout.floatRegisters;
-	vsDesc.intRegisters = vsLayout.intRegisters;
-	vsDesc.boolRegisters = vsLayout.boolRegisters;
-	vsDesc.textureSlotMask = RetailShader::textureSlotMask(vertexTranslation->interface);
-	vsDesc.sourceHash = RetailShader::bytecodeHash(vertexProgram->tokens);
-	vsDesc.label = shadowVariant ? "terrain shadow vs" : "terrain plain vs";
-	out.vertexShader = Layer.Create_Shader(vsDesc, &localError);
+	out.vertexShader = Cache.Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(vertexProgram->tokens),
+		*vertexTranslation, shadowVariant ? "terrain shadow vs" : "terrain plain vs", &localError);
 	if (!out.vertexShader)
 	{
-		Release_Terrain_Variant(out);
+		out = {};
 		Safe_Error(error, localError);
 		return false;
 	}
 
-	const auto psLayout = RetailShader::uniformLayout(pixelTranslation->interface);
-	Render::ShaderDesc psDesc;
-	psDesc.stage = Render::ShaderStage::Pixel;
-	psDesc.spirv = pixelTranslation->spirv.data();
-	psDesc.spirvWords = pixelTranslation->spirv.size();
-	psDesc.entryPoint = pixelTranslation->entry.c_str();
-	psDesc.floatRegisters = psLayout.floatRegisters;
-	psDesc.intRegisters = psLayout.intRegisters;
-	psDesc.boolRegisters = psLayout.boolRegisters;
-	psDesc.textureSlotMask = RetailShader::textureSlotMask(pixelTranslation->interface);
-	psDesc.sourceHash = RetailShader::bytecodeHash(pixelProgram->tokens);
-	psDesc.label = shadowVariant ? "terrain shadow ps" : "terrain plain ps";
-	out.pixelShader = Layer.Create_Shader(psDesc, &localError);
+	out.pixelShader = Cache.Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(pixelProgram->tokens),
+		*pixelTranslation, shadowVariant ? "terrain shadow ps" : "terrain plain ps", &localError);
 	if (!out.pixelShader)
 	{
-		Release_Terrain_Variant(out);
+		out = {};
 		Safe_Error(error, localError);
 		return false;
 	}
@@ -709,8 +672,8 @@ bool W3DLayerTerrainDraw::Build_Terrain_Variant(const RetailFX::Effect &effect, 
 
 bool W3DLayerTerrainDraw::Configure_Terrain_Effect(const RetailFX::Effect &effect, std::string *error)
 {
-	Release_Terrain_Variant(PlainTerrain);
-	Release_Terrain_Variant(ShadowTerrain);
+	PlainTerrain = {};
+	ShadowTerrain = {};
 	Ensure_White_Texture();
 
 	const auto technique = std::find_if(effect.techniques.begin(), effect.techniques.end(),
@@ -813,7 +776,7 @@ bool W3DLayerTerrainDraw::Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &c
 	baseDesc.raster.depthBias = true;
 
 	std::string localError;
-	const Render::PipelineId basePipeline = Pipelines.Get(baseDesc, &localError);
+	const Render::PipelineId basePipeline = Cache.Pipeline(baseDesc, &localError);
 	if (!basePipeline)
 	{
 		Safe_Error(error, localError);
@@ -836,7 +799,7 @@ bool W3DLayerTerrainDraw::Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &c
 		blendDesc.blend[0].alphaOperation = Render::BlendOperation::Add;
 		blendDesc.blend[0].writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 		blendDesc.label = call.shadowPass ? "terrain retail shadow blend" : "terrain retail blend";
-		blendPipeline = Pipelines.Get(blendDesc, &localError);
+		blendPipeline = Cache.Pipeline(blendDesc, &localError);
 		if (!blendPipeline)
 		{
 			Safe_Error(error, localError);
@@ -924,7 +887,7 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 	TerrainVariant &out, std::string *error)
 {
 	std::string localError;
-	Release_Terrain_Variant(out);
+	out = {};
 
 	RetailFX::Pass filteredPass;
 	filteredPass.name = pass.name;
@@ -1067,49 +1030,27 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 		return false;
 	}
 
-	if (!Build_Effect_Vertex_Layout(Layer, Render::EffectVertexFormat::Vegetation, vertexTranslation->interface,
+	if (!Build_Effect_Vertex_Layout(Cache, Render::EffectVertexFormat::Vegetation, vertexTranslation->interface,
 		out.vertexLayout, localError))
 	{
 		Safe_Error(error, localError);
 		return false;
 	}
 
-	const auto vsLayout = RetailShader::uniformLayout(vertexTranslation->interface);
-	Render::ShaderDesc vsDesc;
-	vsDesc.stage = Render::ShaderStage::Vertex;
-	vsDesc.spirv = vertexTranslation->spirv.data();
-	vsDesc.spirvWords = vertexTranslation->spirv.size();
-	vsDesc.entryPoint = vertexTranslation->entry.c_str();
-	vsDesc.floatRegisters = vsLayout.floatRegisters;
-	vsDesc.intRegisters = vsLayout.intRegisters;
-	vsDesc.boolRegisters = vsLayout.boolRegisters;
-	vsDesc.textureSlotMask = RetailShader::textureSlotMask(vertexTranslation->interface);
-	vsDesc.sourceHash = RetailShader::bytecodeHash(vertexProgram->tokens);
-	vsDesc.label = "terrain vegetation vs";
-	out.vertexShader = Layer.Create_Shader(vsDesc, &localError);
+	out.vertexShader = Cache.Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(vertexProgram->tokens),
+		*vertexTranslation, "terrain vegetation vs", &localError);
 	if (!out.vertexShader)
 	{
-		Release_Terrain_Variant(out);
+		out = {};
 		Safe_Error(error, localError);
 		return false;
 	}
 
-	const auto psLayout = RetailShader::uniformLayout(pixelTranslation->interface);
-	Render::ShaderDesc psDesc;
-	psDesc.stage = Render::ShaderStage::Pixel;
-	psDesc.spirv = pixelTranslation->spirv.data();
-	psDesc.spirvWords = pixelTranslation->spirv.size();
-	psDesc.entryPoint = pixelTranslation->entry.c_str();
-	psDesc.floatRegisters = psLayout.floatRegisters;
-	psDesc.intRegisters = psLayout.intRegisters;
-	psDesc.boolRegisters = psLayout.boolRegisters;
-	psDesc.textureSlotMask = RetailShader::textureSlotMask(pixelTranslation->interface);
-	psDesc.sourceHash = RetailShader::bytecodeHash(pixelProgram->tokens);
-	psDesc.label = "terrain vegetation ps";
-	out.pixelShader = Layer.Create_Shader(psDesc, &localError);
+	out.pixelShader = Cache.Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(pixelProgram->tokens),
+		*pixelTranslation, "terrain vegetation ps", &localError);
 	if (!out.pixelShader)
 	{
-		Release_Terrain_Variant(out);
+		out = {};
 		Safe_Error(error, localError);
 		return false;
 	}
@@ -1125,7 +1066,7 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 
 bool W3DLayerTerrainDraw::Configure_Vegetation_Effect(const RetailFX::Effect &effect, std::string *error)
 {
-	Release_Terrain_Variant(Vegetation);
+	Vegetation = {};
 	Ensure_White_Texture();
 
 	const auto technique = std::find_if(effect.techniques.begin(), effect.techniques.end(),
@@ -1202,7 +1143,7 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 	desc.raster.cull = Render::CullMode::None;
 
 	std::string localError;
-	const Render::PipelineId pipeline = Pipelines.Get(desc, &localError);
+	const Render::PipelineId pipeline = Cache.Pipeline(desc, &localError);
 	if (!pipeline)
 	{
 		Safe_Error(error, localError);
@@ -1239,103 +1180,6 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 	return true;
 }
 
-Render::VertexLayoutId W3DLayerTerrainDraw::Fvf_Layout(std::uint32_t fvf)
-{
-	auto [found, inserted] = FvfLayouts.try_emplace(fvf);
-	if (inserted)
-	{
-		Render::VertexLayoutDesc desc;
-		if (Render::Layout_From_Fvf(fvf, desc))
-			found->second = Layer.Create_Vertex_Layout(desc);
-	}
-	return found->second;
-}
-
-const W3DLayerTerrainDraw::CachedShader *W3DLayerTerrainDraw::Fixed_Shader(Render::ShaderStage stage,
-	const RetailShader::FixedDrawState &fixed, std::string *error)
-{
-	std::string localError;
-	std::uint64_t hash = 0;
-	if (stage == Render::ShaderStage::Vertex)
-	{
-		const auto key = RetailShader::fixedVertexKey(fixed, true, localError);
-		if (!key)
-		{
-			Safe_Error(error, localError);
-			return nullptr;
-		}
-		hash = RetailShader::fixedKeyHash(*key);
-		if (const auto existing = FixedShaders.find({stage, hash}); existing != FixedShaders.end())
-			return &existing->second;
-		RetailShader::Options options;
-		options.spirvWriter = RetailShader::SpirvWriter::Own;
-		const auto translation = RetailShader::fixedVertexShader(*key, localError, options);
-		if (!translation || translation->spirv.empty())
-		{
-			Safe_Error(error, localError);
-			return nullptr;
-		}
-		const auto layout = RetailShader::uniformLayout(translation->interface);
-		Render::ShaderDesc desc;
-		desc.stage = stage;
-		desc.spirv = translation->spirv.data();
-		desc.spirvWords = translation->spirv.size();
-		desc.entryPoint = translation->entry.c_str();
-		desc.floatRegisters = layout.floatRegisters;
-		desc.intRegisters = layout.intRegisters;
-		desc.boolRegisters = layout.boolRegisters;
-		desc.textureSlotMask = RetailShader::textureSlotMask(translation->interface);
-		desc.sourceHash = hash;
-		desc.label = "terrain fixed vertex";
-		const Render::ShaderId id = Layer.Create_Shader(desc, &localError);
-		if (!id)
-		{
-			Safe_Error(error, localError);
-			return nullptr;
-		}
-		auto [placed, ok] = FixedShaders.emplace(std::make_pair(stage, hash), CachedShader{id, translation->interface});
-		return &placed->second;
-	}
-
-	const auto key = RetailShader::fixedPixelKey(fixed, localError);
-	if (!key)
-	{
-		Safe_Error(error, localError);
-		return nullptr;
-	}
-	hash = RetailShader::fixedKeyHash(*key);
-	if (const auto existing = FixedShaders.find({stage, hash}); existing != FixedShaders.end())
-		return &existing->second;
-	RetailShader::Options options;
-	options.spirvWriter = RetailShader::SpirvWriter::Own;
-	const auto translation = RetailShader::fixedPixelShader(*key, localError, options);
-	if (!translation || translation->spirv.empty())
-	{
-		Safe_Error(error, localError);
-		return nullptr;
-	}
-	const auto layout = RetailShader::uniformLayout(translation->interface);
-	Render::ShaderDesc desc;
-	desc.stage = stage;
-	desc.spirv = translation->spirv.data();
-	desc.spirvWords = translation->spirv.size();
-	desc.entryPoint = translation->entry.c_str();
-	desc.floatRegisters = layout.floatRegisters;
-	desc.intRegisters = layout.intRegisters;
-	desc.boolRegisters = layout.boolRegisters;
-	desc.textureSlotMask = RetailShader::textureSlotMask(translation->interface);
-	desc.sourceHash = hash;
-	desc.label = "terrain fixed pixel";
-	const Render::ShaderId id = Layer.Create_Shader(desc, &localError);
-	if (!id)
-	{
-		Safe_Error(error, localError);
-		return nullptr;
-	}
-	auto [placed, ok] = FixedShaders.emplace(std::make_pair(stage, hash), CachedShader{id, translation->interface});
-	return &placed->second;
-}
-
 Render::UniformBinding W3DLayerTerrainDraw::Pack_Constants(const RetailShader::Interface &interface,
 	const RetailShader::Constants &constants)
 {
@@ -1359,7 +1203,7 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	std::string localError;
 	std::uint32_t stride = 0;
 	auto elements = RetailShader::fvfElements(call.fvf, stride, localError);
-	const Render::VertexLayoutId vertexLayout = Fvf_Layout(call.fvf);
+	const Render::VertexLayoutId vertexLayout = Cache.Fvf_Layout(call.fvf);
 	if (!elements || !vertexLayout)
 	{
 		Safe_Error(error, localError.empty() ? "unsupported terrain FVF" : localError);
@@ -1373,13 +1217,15 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	fixed.viewport[2] = CurrentViewport.width;
 	fixed.viewport[3] = CurrentViewport.height;
 
-	const CachedShader *vertex = Fixed_Shader(Render::ShaderStage::Vertex, fixed, &localError);
+	const auto vertexKey = RetailShader::fixedVertexKey(fixed, true, localError);
+	const auto vertex = vertexKey ? Cache.Fixed_Vertex(*vertexKey, localError) : W3DLayerRenderCache::FixedShader{};
 	if (!vertex)
 	{
 		Safe_Error(error, localError);
 		return false;
 	}
-	const CachedShader *pixel = Fixed_Shader(Render::ShaderStage::Pixel, fixed, &localError);
+	const auto pixelKey = RetailShader::fixedPixelKey(fixed, localError);
+	const auto pixel = pixelKey ? Cache.Fixed_Pixel(*pixelKey, localError) : W3DLayerRenderCache::FixedShader{};
 	if (!pixel)
 	{
 		Safe_Error(error, localError);
@@ -1387,8 +1233,8 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	}
 
 	Render::PipelineDesc desc;
-	desc.vertexShader = vertex->id;
-	desc.pixelShader = pixel->id;
+	desc.vertexShader = vertex.id;
+	desc.pixelShader = pixel.id;
 	desc.vertexLayout = vertexLayout;
 	desc.targets = Targets;
 	desc.blend[0] = call.blend;
@@ -1396,7 +1242,7 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	desc.raster = call.raster;
 	desc.topology = call.topology;
 	desc.label = call.label;
-	const Render::PipelineId pipeline = Pipelines.Get(desc, &localError);
+	const Render::PipelineId pipeline = Cache.Pipeline(desc, &localError);
 	if (!pipeline)
 	{
 		Safe_Error(error, localError);
@@ -1407,8 +1253,8 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	RetailShader::Constants pixelConstants;
 	RetailShader::fixedVertexConstants(fixed, vertexConstants);
 	RetailShader::fixedPixelConstants(fixed, pixelConstants);
-	const Render::UniformBinding vsUniform = Pack_Constants(vertex->interface, vertexConstants);
-	const Render::UniformBinding psUniform = Pack_Constants(pixel->interface, pixelConstants);
+	const Render::UniformBinding vsUniform = Pack_Constants(*vertex.layout, vertexConstants);
+	const Render::UniformBinding psUniform = Pack_Constants(*pixel.layout, pixelConstants);
 	if (!vsUniform.buffer || !psUniform.buffer)
 	{
 		Safe_Error(error, "failed to allocate terrain fixed uniforms");
@@ -1424,7 +1270,7 @@ bool W3DLayerTerrainDraw::Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::
 	Layer.Set_Index_Buffer(call.indexBuffer, call.indexOffset, call.indexFormat);
 	Layer.Set_Uniforms(Render::ShaderStage::Vertex, vsUniform);
 	Layer.Set_Uniforms(Render::ShaderStage::Pixel, psUniform);
-	for (const RetailShader::TextureUse &use : pixel->interface.textures)
+	for (const RetailShader::TextureUse &use : pixel.layout->textures)
 	{
 		if (use.slot >= call.textures.size() || !call.textures[use.slot].texture || !call.textures[use.slot].sampler)
 		{

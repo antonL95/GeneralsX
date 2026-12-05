@@ -2,6 +2,7 @@
 
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
+#include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
@@ -24,8 +25,9 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 {
 	if (Layer->Caps().shaderPipelines)
 	{
-		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors);
-		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors);
+		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
+		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache);
+		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors, *Cache);
 	}
 }
 
@@ -36,6 +38,7 @@ W3DLayerFrame::~W3DLayerFrame()
 		Layer->Release_Texture(InterfaceColor);
 	TerrainScene.reset();
 	MeshDraw.reset();
+	Cache.reset();
 	if (Scene.color)
 		Layer->Release_Texture(Scene.color);
 	if (Scene.depth)

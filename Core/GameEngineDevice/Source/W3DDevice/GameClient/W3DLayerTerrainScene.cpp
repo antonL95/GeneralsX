@@ -127,9 +127,10 @@ W3DLayerTerrainScene::ScopedCamera::~ScopedCamera()
 		Scene->Apply_Camera_State(Previous);
 }
 
-W3DLayerTerrainScene::W3DLayerTerrainScene(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures)
+W3DLayerTerrainScene::W3DLayerTerrainScene(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
+	const W3DLayerRenderCache &cache)
 	: Layer(device), Buffers(buffers), Textures(textures),
-	  Draw(std::make_unique<W3DLayerTerrainDraw>(device)), ScratchData(std::make_unique<Scratch>())
+	  Draw(std::make_unique<W3DLayerTerrainDraw>(device, cache)), ScratchData(std::make_unique<Scratch>())
 {
 }
 

@@ -11,6 +11,7 @@
 
 class W3DLayerBuffers;
 class W3DLayerMeshDraw;
+class W3DLayerRenderCache;
 class W3DLayerTerrainScene;
 class W3DLayerTextures;
 
@@ -68,6 +69,7 @@ public:
 	W3DLayerTextures &Textures() { return *Mirrors; }
 	W3DLayerBuffers &Buffers() { return *BufferTwins; }
 	W3DLayerTerrainScene *Terrain() { return TerrainScene.get(); }
+	const W3DLayerRenderCache *Render_Cache() const { return Cache.get(); }
 
 private:
 	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
@@ -82,6 +84,7 @@ private:
 	std::unique_ptr<Render::Device> Layer;
 	std::unique_ptr<W3DLayerTextures> Mirrors;
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
+	std::unique_ptr<W3DLayerRenderCache> Cache;
 	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
 	std::unique_ptr<W3DLayerTerrainScene> TerrainScene;
 	std::unique_ptr<W3DLayerPost> Post;

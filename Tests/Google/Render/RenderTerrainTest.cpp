@@ -1,6 +1,8 @@
+#include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainDraw.h"
 
 #include "RenderDevice.h"
+#include "RenderEffectLayouts.h"
 #include "RenderHeldArrays.h"
 #include "RenderTextureConvert.h"
 #include "RenderTextureDesc.h"
@@ -27,6 +29,47 @@
 namespace
 {
 using namespace Render;
+
+TEST(RenderTerrain, SharedCacheReusesShadersAndLayoutsAndKeepsPipelineStateDistinct)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+
+	W3DLayerRenderCache cache(*device);
+	const auto vertex = cache.Fixed_Vertex({}, error);
+	const auto pixel = cache.Fixed_Pixel({}, error);
+	ASSERT_TRUE(vertex && pixel) << error;
+	EXPECT_EQ(cache.Fixed_Vertex({}, error).id.value, vertex.id.value);
+	EXPECT_EQ(cache.Fixed_Pixel({}, error).layout, pixel.layout);
+
+	constexpr std::uint32_t positionFvf = 0x002;
+	const auto layout = cache.Fvf_Layout(positionFvf);
+	ASSERT_TRUE(layout);
+	VertexLayoutDesc desc;
+	ASSERT_TRUE(Layout_From_Fvf(positionFvf, desc));
+	EXPECT_EQ(cache.Layout(desc).value, layout.value);
+
+	PipelineDesc pipeline;
+	pipeline.vertexShader = vertex.id;
+	pipeline.pixelShader = pixel.id;
+	pipeline.vertexLayout = layout;
+	pipeline.targets.color[0] = PixelFormat::BGRA8;
+	pipeline.targets.colorCount = 1;
+	pipeline.depthStencil.depthTest = false;
+	pipeline.depthStencil.depthWrite = false;
+	pipeline.label = "shared cache first draw";
+	const auto original = cache.Pipeline(pipeline, &error);
+	ASSERT_TRUE(original) << error;
+	pipeline.label = "shared cache second draw";
+	EXPECT_EQ(cache.Pipeline(pipeline, &error).value, original.value);
+	pipeline.blend[0].writeMask = ColorWriteRed;
+	const auto masked = cache.Pipeline(pipeline, &error);
+	ASSERT_TRUE(masked) << error;
+	EXPECT_NE(masked.value, original.value);
+}
 
 std::uint16_t Pack_A1R5G5B5(std::uint8_t r8, std::uint8_t g8, std::uint8_t b8, bool opaque)
 {
@@ -181,7 +224,8 @@ TEST(RenderTerrain, AtlasPacked16MultiMipMatchesReference)
 	const TextureId expandedTarget = Make_Color_Target(*device, 16, 16, "expanded atlas target");
 	ASSERT_TRUE(packedTarget);
 	ASSERT_TRUE(expandedTarget);
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 
 	auto checkMip = [&](std::uint32_t mip, Filter filter, float minU, float minV, float maxU, float maxV) {
 		SamplerDesc sampler;
@@ -573,7 +617,8 @@ TEST(RenderTerrain, RetailTerrainBaseBlendThirdAndCliffFlip)
 	ASSERT_TRUE(macroTex);
 	ASSERT_TRUE(shadowTex);
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	ASSERT_TRUE(drawer.Configure_Terrain_Effect(Make_Terrain_Effect(), &error)) << error;
 	ASSERT_TRUE(drawer.Terrain_Effect_Ready(false));
 	ASSERT_TRUE(drawer.Terrain_Effect_Ready(true));
@@ -840,7 +885,8 @@ TEST(RenderTerrain, RetailVegetationSwayAndAlphaTest)
 	ASSERT_TRUE(shroudTex);
 	ASSERT_TRUE(cloudTex);
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	ASSERT_TRUE(drawer.Configure_Vegetation_Effect(Make_Vegetation_Effect(), &error)) << error;
 	ASSERT_TRUE(drawer.Vegetation_Effect_Ready());
 
@@ -1063,7 +1109,8 @@ TEST(RenderTerrain, TerrainShroudCameraSpaceProjectionAndDirtyUpdate)
 	ASSERT_TRUE(terrainVb);
 	ASSERT_TRUE(terrainIb);
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	auto renderShroudFrame = [&]() {
 		TargetFormats formats;
 		formats.color[0] = PixelFormat::BGRA8;
@@ -1181,7 +1228,8 @@ TEST(RenderTerrain, TerrainShoreDestAlphaOnly)
 	};
 	const std::uint16_t shoreIndices[6] = {0, 1, 2, 0, 2, 3};
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	TargetFormats formats;
 	formats.color[0] = PixelFormat::BGRA8;
 	formats.colorCount = 1;
@@ -1287,7 +1335,8 @@ TEST(RenderTerrain, TerrainRoadsCameraSpaceNoise)
 	ASSERT_TRUE(roadVb);
 	ASSERT_TRUE(roadIb);
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	TargetFormats formats;
 	formats.color[0] = PixelFormat::BGRA8;
 	formats.colorCount = 1;
@@ -1382,7 +1431,8 @@ TEST(RenderTerrain, TerrainBlend3CameraSpaceNoise)
 	};
 	const std::uint16_t blendIndices[6] = {1, 3, 0, 1, 2, 3};
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	TargetFormats formats;
 	formats.color[0] = PixelFormat::BGRA8;
 	formats.colorCount = 1;
@@ -1492,7 +1542,8 @@ TEST(RenderTerrain, TerrainScorchesAndTracksAlphaBlend)
 	ASSERT_TRUE(trackVb);
 	ASSERT_TRUE(quadIb);
 
-	W3DLayerTerrainDraw drawer(*device);
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
 	TargetFormats formats;
 	formats.color[0] = PixelFormat::BGRA8;
 	formats.colorCount = 1;

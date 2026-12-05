@@ -19,6 +19,7 @@ class SceneClass;
 class ShaderClass;
 class TextureClass;
 class W3DLayerBuffers;
+class W3DLayerRenderCache;
 class W3DLayerTerrainDraw;
 class W3DLayerTextures;
 class W3DShroud;
@@ -77,7 +78,8 @@ public:
 		CameraState Previous;
 	};
 
-	W3DLayerTerrainScene(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures);
+	W3DLayerTerrainScene(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
+		const W3DLayerRenderCache &cache);
 	~W3DLayerTerrainScene();
 	W3DLayerTerrainScene(const W3DLayerTerrainScene &) = delete;
 	W3DLayerTerrainScene &operator=(const W3DLayerTerrainScene &) = delete;
