@@ -668,10 +668,12 @@ std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(con
 
 	const auto existing = [&](const void *key, unsigned begin, unsigned end) -> Render::BufferId {
 		const auto *twin = Buffers.Find(key);
-		if (!twin || !twin->id)
+		if (!twin)
 			return {};
 		const auto next = twin->written.upper_bound(begin);
-		return next != twin->written.begin() && std::prev(next)->second >= end ? twin->id : Render::BufferId{};
+		if (next == twin->written.begin() || std::prev(next)->second < end)
+			return {};
+		return twin->id ? twin->id : Buffers.Bind(key);
 	};
 	Render::VertexBufferBinding vertices;
 	if (bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8)
