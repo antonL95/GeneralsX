@@ -20,10 +20,14 @@ check() {
             if ($3 == 610) { arrived = $8; error = $10; stopped = !$5; x = $12; y = $13 }
         }
         $1 == "TEST" && $2 == "path-member-routes" {
-            split($5, r, "=")
-            if (r[2] > 0 && moving[$3]) { routed++; if (!firstRoute) firstRoute = $3 }
-            split($7, t, "=")
-            if (t[2] > 0) { turning++; if (!firstTurn) firstTurn = $3 }
+            routes = 0
+            turns = 0
+            for (i = 4; i <= NF; i++) {
+                if ($i ~ /^routes=/) routes = substr($i, 8) + 0
+                if ($i ~ /^turning=/) turns = substr($i, 9) + 0
+            }
+            if (routes > 0 && moving[$3]) { routed++; if (!firstRoute) firstRoute = $3 }
+            if (turns > 0) { turning++; if (!firstTurn) firstTurn = $3 }
         }
         END {
             printf "horde-choke-riders samples=%d throat=%d penetration=%.4f frame=%d routed=%d firstRoute=%d turning=%d firstTurn=%d arrived=%d slotError=%.4f anchor=(%.2f,%.2f)\n", samples, throat, penetration, overlapFrame, routed, firstRoute, turning, firstTurn, arrived, error, x, y
