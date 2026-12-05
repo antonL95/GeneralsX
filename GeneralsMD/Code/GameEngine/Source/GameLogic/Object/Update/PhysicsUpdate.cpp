@@ -1631,6 +1631,9 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 
 
 	m_lastCollidee = other->getID();
+	if (ai && !immobile && !otherImmobile && !obj->isAboveTerrain() && !other->isAboveTerrain() &&
+		obj->getRelationship(other) == ENEMIES)
+		return;
 
 	Real dist = WWMath::SqrtfOrigin(distSqr);
 	Real overlap = usRadius + themRadius - dist;
