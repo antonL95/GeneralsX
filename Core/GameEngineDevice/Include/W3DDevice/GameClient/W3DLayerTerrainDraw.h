@@ -2,6 +2,7 @@
 
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/RenderPipelineCache.h"
+#include "WW3D2/RenderTextureConvert.h"
 #include "WW3D2/retailfx.h"
 #include "WW3D2/retailfxprogram.h"
 #include "RetailShader/EffectState.h"
@@ -109,11 +110,110 @@ struct W3DLayerFixedTerrainCall
 	const char *label = "terrain fixed";
 };
 
+struct W3DLayerTerrainDepthCall
+{
+	std::uint32_t fvf = 0x212u;
+	Render::BufferId vertexBuffer;
+	std::uint32_t vertexOffset = 0;
+	Render::BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	std::uint32_t firstIndex = 0;
+	std::int32_t baseVertex = 0;
+	float world[4][4] = {};
+	float view[4][4] = {};
+	float projection[4][4] = {};
+	Render::CullMode cull = Render::CullMode::None;
+};
+
+struct W3DLayerTerrainShroudCall
+{
+	std::uint32_t fvf = 0x212u;
+	Render::BufferId vertexBuffer;
+	std::uint32_t vertexOffset = 0;
+	Render::BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	std::uint32_t firstIndex = 0;
+	std::int32_t baseVertex = 0;
+	float world[4][4] = {};
+	float view[4][4] = {};
+	float projection[4][4] = {};
+	float shroudProjection[4][4] = {};
+	Render::TextureId shroudTexture;
+	bool filterLinear = true;
+	bool alphaFogOfWar = false;
+	Render::CullMode cull = Render::CullMode::None;
+};
+
+struct W3DLayerTerrainShoreCall
+{
+	std::uint32_t fvf = 0x252u;
+	Render::BufferId vertexBuffer;
+	std::uint32_t vertexOffset = 0;
+	Render::BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	std::uint32_t firstIndex = 0;
+	std::int32_t baseVertex = 0;
+	float world[4][4] = {};
+	float view[4][4] = {};
+	float projection[4][4] = {};
+	Render::TextureId destAlphaLut;
+	Render::CullMode cull = Render::CullMode::None;
+};
+
+struct W3DLayerTerrainRoadCall
+{
+	std::uint32_t fvf = 0x142u;
+	Render::BufferId vertexBuffer;
+	std::uint32_t vertexOffset = 0;
+	Render::BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	std::uint32_t firstIndex = 0;
+	std::int32_t baseVertex = 0;
+	float world[4][4] = {};
+	float view[4][4] = {};
+	float projection[4][4] = {};
+	Render::TextureId baseTexture;
+	Render::TextureId noise1Texture;
+	float noise1Matrix[4][4] = {};
+	Render::TextureId noise2Texture;
+	float noise2Matrix[4][4] = {};
+	bool isBlend3 = false;
+	bool clampBase = false;
+	Render::CullMode cull = Render::CullMode::None;
+};
+
+struct W3DLayerTerrainDecalCall
+{
+	std::uint32_t fvf = 0x142u;
+	Render::BufferId vertexBuffer;
+	std::uint32_t vertexOffset = 0;
+	Render::BufferId indexBuffer;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	std::uint32_t firstIndex = 0;
+	std::int32_t baseVertex = 0;
+	float world[4][4] = {};
+	float view[4][4] = {};
+	float projection[4][4] = {};
+	Render::TextureId texture;
+	bool isTrack = false;
+	Render::CullMode cull = Render::CullMode::None;
+};
+
 void Box_Filter_A1R5G5B5_Mip(const std::uint16_t *source, std::uint32_t sourceWidth, std::uint32_t sourceHeight,
 	std::uint16_t *destination);
 
 W3DLayerTerrainAtlas Create_Terrain_Atlas(Render::Device &device, std::uint32_t width, std::uint32_t height,
 	std::uint32_t levels, const std::uint16_t *level0, bool usePacked16, std::string *error = nullptr);
+
+bool Upload_Shroud_Dirty_Rect(Render::Device &device, Render::TextureId shroudTexture,
+	Render::LegacyFormat sourceFormat, std::uint32_t textureWidth, std::uint32_t textureHeight,
+	const Render::TextureRegion &dirtyRect, const void *fullCpuBuffer, std::uint32_t fullRowPitch,
+	std::string *error = nullptr);
 
 class W3DLayerTerrainDraw
 {
@@ -135,6 +235,11 @@ public:
 	bool Draw_Retail_Vegetation(const W3DLayerVegetationCall &call, std::string *error = nullptr);
 
 	bool Draw_Fixed(const W3DLayerFixedTerrainCall &call, std::string *error = nullptr);
+	bool Draw_Depth_Prepass(const W3DLayerTerrainDepthCall &call, std::string *error = nullptr);
+	bool Draw_Shroud_Pass(const W3DLayerTerrainShroudCall &call, std::string *error = nullptr);
+	bool Draw_Shore_Pass(const W3DLayerTerrainShoreCall &call, std::string *error = nullptr);
+	bool Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall &call, std::string *error = nullptr);
+	bool Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCall &call, std::string *error = nullptr);
 	bool Draw_Atlas_Sample(Render::TextureId atlas, const Render::SamplerDesc &samplerDesc, float minU, float minV,
 		float maxU, float maxV, std::string *error = nullptr);
 

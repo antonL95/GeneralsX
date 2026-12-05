@@ -42,6 +42,9 @@ constexpr std::uint32_t StageAlphaOp = 4u;
 constexpr std::uint32_t StageAlphaArg1 = 5u;
 constexpr std::uint32_t StageAlphaArg2 = 6u;
 constexpr std::uint32_t StageTexcoordIndex = 11u;
+constexpr std::uint32_t StageTransformFlags = 24u;
+constexpr std::uint32_t TexcoordCameraPosition = 0x00020000u;
+constexpr std::uint32_t TransformCount2 = 2u;
 constexpr float RetailTerrainDepthBias = -0.000001f;
 
 struct AtlasSampleVertex
@@ -233,6 +236,67 @@ W3DLayerTerrainAtlas Create_Terrain_Atlas(Render::Device &device, std::uint32_t 
 	result.levels = plan.desc.levels;
 	result.totalBytes = plan.totalDestinationBytes;
 	return result;
+}
+
+bool Upload_Shroud_Dirty_Rect(Render::Device &device, Render::TextureId shroudTexture,
+	Render::LegacyFormat sourceFormat, std::uint32_t textureWidth, std::uint32_t textureHeight,
+	const Render::TextureRegion &dirtyRect, const void *fullCpuBuffer, std::uint32_t fullRowPitch,
+	std::string *error)
+{
+	if (!shroudTexture || !fullCpuBuffer || textureWidth == 0 || textureHeight == 0)
+	{
+		Safe_Error(error, "invalid shroud dirty rect arguments");
+		return false;
+	}
+	Render::TextureRequest request;
+	request.width = textureWidth;
+	request.height = textureHeight;
+	request.requestedLevels = 1;
+	request.legacyFormat = sourceFormat;
+	request.role = Render::TextureRole::Sampled;
+	request.copyDestination = true;
+	Render::TexturePlan plan;
+	std::string planError;
+	if (!Render::Build_Texture_Plan(request, device.Caps(), plan, &planError))
+	{
+		Safe_Error(error, planError);
+		return false;
+	}
+	Render::DirtyRectAccumulator dirty = Render::DirtyRectAccumulator::From_Texture_Source(plan.desc, sourceFormat);
+	if (!dirty.Mark_Region(dirtyRect))
+	{
+		Safe_Error(error, "shroud dirty region out of bounds");
+		return false;
+	}
+	const Render::SourceSubresourcePitch pitch{fullRowPitch, 0};
+	std::vector<Render::DirtyUploadRegion> uploads;
+	if (!dirty.Build_Upload_Regions(sourceFormat, uploads, &pitch, 1, false, &planError))
+	{
+		Safe_Error(error, planError);
+		return false;
+	}
+	const auto *baseBytes = static_cast<const std::uint8_t *>(fullCpuBuffer);
+	for (const Render::DirtyUploadRegion &upload : uploads)
+	{
+		std::vector<std::uint8_t> staging(upload.destinationLayout.totalBytes);
+		Render::ConvertSubresourceDesc convert;
+		convert.sourceFormat = sourceFormat;
+		convert.width = upload.region.width;
+		convert.height = upload.region.height;
+		convert.depth = 1;
+		convert.source = baseBytes + upload.sourceByteOffset;
+		convert.sourceRowPitch = fullRowPitch;
+		convert.destination = staging.data();
+		convert.destinationRowPitch = upload.destinationLayout.rowBytes;
+		convert.options.supportsPacked16 = device.Caps().packed16;
+		if (!Render::Convert_Subresource(convert))
+		{
+			Safe_Error(error, "shroud dirty rect conversion failed");
+			return false;
+		}
+		device.Upload_Texture(shroudTexture, upload.region, staging.data(), upload.destinationLayout.rowBytes, 0);
+	}
+	return true;
 }
 
 W3DLayerTerrainDraw::W3DLayerTerrainDraw(Render::Device &device)
@@ -1306,5 +1370,384 @@ bool W3DLayerTerrainDraw::Draw_Atlas_Sample(Render::TextureId atlas, const Rende
 	if (!Draw_Fixed(call, error))
 		return false;
 	++FrameCounts.atlasSampleDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Depth_Prepass(const W3DLayerTerrainDepthCall &call, std::string *error)
+{
+	W3DLayerFixedTerrainCall fixedCall;
+	fixedCall.fvf = call.fvf;
+	fixedCall.vertexBuffer = call.vertexBuffer;
+	fixedCall.vertexOffset = call.vertexOffset;
+	fixedCall.indexBuffer = call.indexBuffer;
+	fixedCall.indexOffset = call.indexOffset;
+	fixedCall.indexCount = call.indexCount;
+	fixedCall.firstIndex = call.firstIndex;
+	fixedCall.baseVertex = call.baseVertex;
+	std::memcpy(fixedCall.fixed.world, call.world, sizeof(call.world));
+	std::memcpy(fixedCall.fixed.view, call.view, sizeof(call.view));
+	std::memcpy(fixedCall.fixed.projection, call.projection, sizeof(call.projection));
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		Set_Identity(fixedCall.fixed.texture[stage]);
+	fixedCall.fixed.render[RenderStateClipping] = 1u;
+	fixedCall.fixed.render[RenderStateLighting] = 0u;
+	fixedCall.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.blend.enabled = false;
+	fixedCall.blend.writeMask = 0u;
+	fixedCall.depthStencil.depthTest = true;
+	fixedCall.depthStencil.depthWrite = true;
+	fixedCall.depthStencil.depthCompare = Render::CompareFunction::LessEqual;
+	fixedCall.raster.cull = call.cull;
+	fixedCall.label = "terrain depth prepass";
+	if (!Draw_Fixed(fixedCall, error))
+		return false;
+	++FrameCounts.terrainDepthDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Shroud_Pass(const W3DLayerTerrainShroudCall &call, std::string *error)
+{
+	if (!call.shroudTexture)
+	{
+		Safe_Error(error, "missing shroud texture");
+		return false;
+	}
+	Render::SamplerDesc samplerDesc;
+	samplerDesc.addressU = Render::AddressMode::Clamp;
+	samplerDesc.addressV = Render::AddressMode::Clamp;
+	samplerDesc.minFilter = call.filterLinear ? Render::Filter::Linear : Render::Filter::Nearest;
+	samplerDesc.magFilter = call.filterLinear ? Render::Filter::Linear : Render::Filter::Nearest;
+	samplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId sampler = Layer.Create_Sampler(samplerDesc);
+	if (!sampler)
+	{
+		Safe_Error(error, "failed to create shroud sampler");
+		return false;
+	}
+
+	W3DLayerFixedTerrainCall fixedCall;
+	fixedCall.fvf = call.fvf;
+	fixedCall.vertexBuffer = call.vertexBuffer;
+	fixedCall.vertexOffset = call.vertexOffset;
+	fixedCall.indexBuffer = call.indexBuffer;
+	fixedCall.indexOffset = call.indexOffset;
+	fixedCall.indexCount = call.indexCount;
+	fixedCall.firstIndex = call.firstIndex;
+	fixedCall.baseVertex = call.baseVertex;
+	std::memcpy(fixedCall.fixed.world, call.world, sizeof(call.world));
+	std::memcpy(fixedCall.fixed.view, call.view, sizeof(call.view));
+	std::memcpy(fixedCall.fixed.projection, call.projection, sizeof(call.projection));
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		Set_Identity(fixedCall.fixed.texture[stage]);
+	std::memcpy(fixedCall.fixed.texture[0], call.shroudProjection, sizeof(call.shroudProjection));
+	fixedCall.fixed.render[RenderStateClipping] = 1u;
+	fixedCall.fixed.render[RenderStateLighting] = 0u;
+	fixedCall.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	fixedCall.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Current;
+	fixedCall.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	fixedCall.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Current;
+	fixedCall.fixed.stage[0][StageTexcoordIndex] = TexcoordCameraPosition;
+	fixedCall.fixed.stage[0][StageTransformFlags] = TransformCount2;
+	fixedCall.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.textures[0] = {call.shroudTexture, sampler};
+	fixedCall.blend.enabled = true;
+	if (call.alphaFogOfWar)
+	{
+		fixedCall.blend.sourceColor = Render::BlendFactor::SourceAlpha;
+		fixedCall.blend.destinationColor = Render::BlendFactor::InverseSourceAlpha;
+	}
+	else
+	{
+		fixedCall.blend.sourceColor = Render::BlendFactor::DestinationColor;
+		fixedCall.blend.destinationColor = Render::BlendFactor::Zero;
+	}
+	fixedCall.blend.colorOperation = Render::BlendOperation::Add;
+	fixedCall.blend.sourceAlpha = Render::BlendFactor::Zero;
+	fixedCall.blend.destinationAlpha = Render::BlendFactor::One;
+	fixedCall.blend.alphaOperation = Render::BlendOperation::Add;
+	fixedCall.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+	fixedCall.depthStencil.depthTest = true;
+	fixedCall.depthStencil.depthWrite = false;
+	fixedCall.depthStencil.depthCompare = Render::CompareFunction::Equal;
+	fixedCall.raster.cull = call.cull;
+	fixedCall.label = "terrain shroud";
+	if (!Draw_Fixed(fixedCall, error))
+		return false;
+	++FrameCounts.shroudDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Shore_Pass(const W3DLayerTerrainShoreCall &call, std::string *error)
+{
+	if (!call.destAlphaLut)
+	{
+		Safe_Error(error, "missing shoreline destination alpha LUT");
+		return false;
+	}
+	Render::SamplerDesc samplerDesc;
+	samplerDesc.addressU = Render::AddressMode::Clamp;
+	samplerDesc.addressV = Render::AddressMode::Clamp;
+	samplerDesc.minFilter = Render::Filter::Linear;
+	samplerDesc.magFilter = Render::Filter::Linear;
+	samplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId sampler = Layer.Create_Sampler(samplerDesc);
+	if (!sampler)
+	{
+		Safe_Error(error, "failed to create shoreline sampler");
+		return false;
+	}
+
+	W3DLayerFixedTerrainCall fixedCall;
+	fixedCall.fvf = call.fvf;
+	fixedCall.vertexBuffer = call.vertexBuffer;
+	fixedCall.vertexOffset = call.vertexOffset;
+	fixedCall.indexBuffer = call.indexBuffer;
+	fixedCall.indexOffset = call.indexOffset;
+	fixedCall.indexCount = call.indexCount;
+	fixedCall.firstIndex = call.firstIndex;
+	fixedCall.baseVertex = call.baseVertex;
+	std::memcpy(fixedCall.fixed.world, call.world, sizeof(call.world));
+	std::memcpy(fixedCall.fixed.view, call.view, sizeof(call.view));
+	std::memcpy(fixedCall.fixed.projection, call.projection, sizeof(call.projection));
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		Set_Identity(fixedCall.fixed.texture[stage]);
+	fixedCall.fixed.render[RenderStateClipping] = 1u;
+	fixedCall.fixed.render[RenderStateLighting] = 0u;
+	fixedCall.fixed.render[RenderStateColorVertex] = 1u;
+	fixedCall.fixed.render[RenderStateDiffuseSource] = 1u;
+	fixedCall.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	fixedCall.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse;
+	fixedCall.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	fixedCall.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
+	fixedCall.fixed.stage[0][StageTexcoordIndex] = 0u;
+	fixedCall.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.textures[0] = {call.destAlphaLut, sampler};
+	fixedCall.blend.enabled = false;
+	fixedCall.blend.writeMask = Render::ColorWriteAlpha;
+	fixedCall.depthStencil.depthTest = true;
+	fixedCall.depthStencil.depthWrite = false;
+	fixedCall.depthStencil.depthCompare = Render::CompareFunction::LessEqual;
+	fixedCall.raster.cull = call.cull;
+	fixedCall.label = "terrain shore";
+	if (!Draw_Fixed(fixedCall, error))
+		return false;
+	++FrameCounts.shoreDraws;
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall &call, std::string *error)
+{
+	if (!call.baseTexture)
+	{
+		Safe_Error(error, "missing road or blend3 base texture");
+		return false;
+	}
+	Render::SamplerDesc baseSamplerDesc;
+	baseSamplerDesc.addressU = call.clampBase ? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
+	baseSamplerDesc.addressV = call.clampBase ? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
+	baseSamplerDesc.minFilter = Render::Filter::Linear;
+	baseSamplerDesc.magFilter = Render::Filter::Linear;
+	baseSamplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId baseSampler = Layer.Create_Sampler(baseSamplerDesc);
+
+	Render::SamplerDesc noiseSamplerDesc;
+	noiseSamplerDesc.addressU = Render::AddressMode::Wrap;
+	noiseSamplerDesc.addressV = Render::AddressMode::Wrap;
+	noiseSamplerDesc.minFilter = Render::Filter::Nearest;
+	noiseSamplerDesc.magFilter = Render::Filter::Nearest;
+	noiseSamplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId noiseSampler = Layer.Create_Sampler(noiseSamplerDesc);
+	if (!baseSampler || !noiseSampler)
+	{
+		Safe_Error(error, "failed to create road or blend3 sampler");
+		return false;
+	}
+
+	auto initCommon = [&](W3DLayerFixedTerrainCall &fixedCall) {
+		fixedCall.fvf = call.fvf;
+		fixedCall.vertexBuffer = call.vertexBuffer;
+		fixedCall.vertexOffset = call.vertexOffset;
+		fixedCall.indexBuffer = call.indexBuffer;
+		fixedCall.indexOffset = call.indexOffset;
+		fixedCall.indexCount = call.indexCount;
+		fixedCall.firstIndex = call.firstIndex;
+		fixedCall.baseVertex = call.baseVertex;
+		std::memcpy(fixedCall.fixed.world, call.world, sizeof(call.world));
+		std::memcpy(fixedCall.fixed.view, call.view, sizeof(call.view));
+		std::memcpy(fixedCall.fixed.projection, call.projection, sizeof(call.projection));
+		for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+			Set_Identity(fixedCall.fixed.texture[stage]);
+		fixedCall.fixed.render[RenderStateClipping] = 1u;
+		fixedCall.fixed.render[RenderStateLighting] = 0u;
+		fixedCall.fixed.render[RenderStateColorVertex] = 1u;
+		fixedCall.fixed.render[RenderStateDiffuseSource] = 1u;
+		fixedCall.depthStencil.depthTest = true;
+		fixedCall.depthStencil.depthWrite = false;
+		fixedCall.depthStencil.depthCompare = Render::CompareFunction::LessEqual;
+		fixedCall.raster.cull = call.cull;
+	};
+
+	W3DLayerFixedTerrainCall pass0;
+	initCommon(pass0);
+	pass0.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+	pass0.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+	pass0.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse;
+	pass0.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+	pass0.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+	pass0.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
+	pass0.fixed.stage[0][StageTexcoordIndex] = 0u;
+	pass0.textures[0] = {call.baseTexture, baseSampler};
+	if (call.noise1Texture)
+	{
+		std::memcpy(pass0.fixed.texture[1], call.noise1Matrix, sizeof(call.noise1Matrix));
+		pass0.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+		pass0.fixed.stage[1][StageColorArg1] = RetailShader::StageArgument::Texture;
+		pass0.fixed.stage[1][StageColorArg2] = RetailShader::StageArgument::Current;
+		pass0.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+		pass0.fixed.stage[1][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+		pass0.fixed.stage[1][StageAlphaArg2] = RetailShader::StageArgument::Current;
+		pass0.fixed.stage[1][StageTexcoordIndex] = TexcoordCameraPosition;
+		pass0.fixed.stage[1][StageTransformFlags] = TransformCount2;
+		pass0.textures[1] = {call.noise1Texture, noiseSampler};
+		pass0.fixed.stage[2][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+		pass0.fixed.stage[2][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	}
+	else
+	{
+		pass0.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+		pass0.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	}
+	pass0.blend.enabled = true;
+	pass0.blend.sourceColor = Render::BlendFactor::SourceAlpha;
+	pass0.blend.destinationColor = Render::BlendFactor::InverseSourceAlpha;
+	pass0.blend.colorOperation = Render::BlendOperation::Add;
+	pass0.blend.sourceAlpha = Render::BlendFactor::SourceAlpha;
+	pass0.blend.destinationAlpha = Render::BlendFactor::InverseSourceAlpha;
+	pass0.blend.alphaOperation = Render::BlendOperation::Add;
+	pass0.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+	pass0.label = call.isBlend3 ? "terrain blend3 pass0" : "terrain road pass0";
+	if (!Draw_Fixed(pass0, error))
+		return false;
+	if (call.isBlend3)
+		++FrameCounts.blend3Draws;
+	else
+		++FrameCounts.roadDraws;
+
+	if (call.noise1Texture && call.noise2Texture)
+	{
+		W3DLayerFixedTerrainCall pass1;
+		initCommon(pass1);
+		std::memcpy(pass1.fixed.texture[1], call.noise2Matrix, sizeof(call.noise2Matrix));
+		pass1.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg2);
+		pass1.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+		pass1.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse | RetailShader::StageArgument::AlphaReplicate;
+		pass1.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+		pass1.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+		pass1.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
+		pass1.fixed.stage[0][StageTexcoordIndex] = 0u;
+		pass1.textures[0] = {call.baseTexture, baseSampler};
+		pass1.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::BlendCurrentAlpha);
+		pass1.fixed.stage[1][StageColorArg1] = RetailShader::StageArgument::Texture;
+		pass1.fixed.stage[1][StageColorArg2] = RetailShader::StageArgument::Current;
+		pass1.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+		pass1.fixed.stage[1][StageTexcoordIndex] = TexcoordCameraPosition;
+		pass1.fixed.stage[1][StageTransformFlags] = TransformCount2;
+		pass1.textures[1] = {call.noise2Texture, noiseSampler};
+		pass1.fixed.stage[2][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+		pass1.fixed.stage[2][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+		pass1.blend.enabled = true;
+		pass1.blend.sourceColor = Render::BlendFactor::Zero;
+		pass1.blend.destinationColor = Render::BlendFactor::SourceColor;
+		pass1.blend.colorOperation = Render::BlendOperation::Add;
+		pass1.blend.sourceAlpha = Render::BlendFactor::Zero;
+		pass1.blend.destinationAlpha = Render::BlendFactor::One;
+		pass1.blend.alphaOperation = Render::BlendOperation::Add;
+		pass1.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+		pass1.label = call.isBlend3 ? "terrain blend3 pass1" : "terrain road pass1";
+		if (!Draw_Fixed(pass1, error))
+			return false;
+		if (call.isBlend3)
+			++FrameCounts.blend3Draws;
+		else
+			++FrameCounts.roadDraws;
+	}
+	return true;
+}
+
+bool W3DLayerTerrainDraw::Draw_Scorch_Or_Track_Pass(const W3DLayerTerrainDecalCall &call, std::string *error)
+{
+	if (!call.texture)
+	{
+		Safe_Error(error, "missing scorch or track texture");
+		return false;
+	}
+	Render::SamplerDesc samplerDesc;
+	samplerDesc.addressU = call.isTrack ? Render::AddressMode::Wrap : Render::AddressMode::Clamp;
+	samplerDesc.addressV = call.isTrack ? Render::AddressMode::Wrap : Render::AddressMode::Clamp;
+	samplerDesc.minFilter = Render::Filter::Linear;
+	samplerDesc.magFilter = Render::Filter::Linear;
+	samplerDesc.mipFilter = Render::MipFilter::None;
+	const Render::SamplerId sampler = Layer.Create_Sampler(samplerDesc);
+	if (!sampler)
+	{
+		Safe_Error(error, "failed to create decal sampler");
+		return false;
+	}
+
+	W3DLayerFixedTerrainCall fixedCall;
+	fixedCall.fvf = call.fvf;
+	fixedCall.vertexBuffer = call.vertexBuffer;
+	fixedCall.vertexOffset = call.vertexOffset;
+	fixedCall.indexBuffer = call.indexBuffer;
+	fixedCall.indexOffset = call.indexOffset;
+	fixedCall.indexCount = call.indexCount;
+	fixedCall.firstIndex = call.firstIndex;
+	fixedCall.baseVertex = call.baseVertex;
+	std::memcpy(fixedCall.fixed.world, call.world, sizeof(call.world));
+	std::memcpy(fixedCall.fixed.view, call.view, sizeof(call.view));
+	std::memcpy(fixedCall.fixed.projection, call.projection, sizeof(call.projection));
+	for (unsigned stage = 0; stage < RetailShader::fixedStageCount; ++stage)
+		Set_Identity(fixedCall.fixed.texture[stage]);
+	fixedCall.fixed.render[RenderStateClipping] = 1u;
+	fixedCall.fixed.render[RenderStateLighting] = 0u;
+	fixedCall.fixed.render[RenderStateColorVertex] = 1u;
+	fixedCall.fixed.render[RenderStateDiffuseSource] = 1u;
+	fixedCall.fixed.stage[0][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Modulate);
+	fixedCall.fixed.stage[0][StageColorArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageColorArg2] = RetailShader::StageArgument::Diffuse;
+	fixedCall.fixed.stage[0][StageAlphaOp] = static_cast<std::uint32_t>(
+		call.isTrack ? RetailShader::StageOperation::Modulate : RetailShader::StageOperation::SelectArg1);
+	fixedCall.fixed.stage[0][StageAlphaArg1] = RetailShader::StageArgument::Texture;
+	fixedCall.fixed.stage[0][StageAlphaArg2] = RetailShader::StageArgument::Diffuse;
+	fixedCall.fixed.stage[0][StageTexcoordIndex] = 0u;
+	fixedCall.fixed.stage[1][StageColorOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.fixed.stage[1][StageAlphaOp] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	fixedCall.textures[0] = {call.texture, sampler};
+	fixedCall.blend.enabled = true;
+	fixedCall.blend.sourceColor = Render::BlendFactor::SourceAlpha;
+	fixedCall.blend.destinationColor = Render::BlendFactor::InverseSourceAlpha;
+	fixedCall.blend.colorOperation = Render::BlendOperation::Add;
+	fixedCall.blend.sourceAlpha = Render::BlendFactor::SourceAlpha;
+	fixedCall.blend.destinationAlpha = Render::BlendFactor::InverseSourceAlpha;
+	fixedCall.blend.alphaOperation = Render::BlendOperation::Add;
+	fixedCall.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
+	fixedCall.depthStencil.depthTest = true;
+	fixedCall.depthStencil.depthWrite = false;
+	fixedCall.depthStencil.depthCompare = Render::CompareFunction::LessEqual;
+	fixedCall.raster.cull = call.cull;
+	fixedCall.label = call.isTrack ? "terrain track" : "terrain scorch";
+	if (!Draw_Fixed(fixedCall, error))
+		return false;
+	if (call.isTrack)
+		++FrameCounts.trackDraws;
+	else
+		++FrameCounts.scorchDraws;
 	return true;
 }

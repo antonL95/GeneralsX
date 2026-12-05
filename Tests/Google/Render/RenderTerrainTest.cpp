@@ -3,6 +3,7 @@
 #include "RenderDevice.h"
 #include "RenderHeldArrays.h"
 #include "RenderTextureConvert.h"
+#include "RenderTextureDesc.h"
 #include "retailfx.h"
 
 #include <gtest/gtest.h>
@@ -919,6 +920,648 @@ TEST(RenderTerrain, RetailVegetationSwayAndAlphaTest)
 	device->Release_Texture(cloudTex);
 	device->Release_Texture(shroudTex);
 	device->Release_Texture(treeAtlas);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
+
+void Fill_Identity(float (&m)[4][4])
+{
+	std::memset(m, 0, sizeof(m));
+	m[0][0] = 1.0f;
+	m[1][1] = 1.0f;
+	m[2][2] = 1.0f;
+	m[3][3] = 1.0f;
+}
+
+void Fill_Camera_To_Unit_UV(float (&m)[4][4])
+{
+	std::memset(m, 0, sizeof(m));
+	m[0][0] = 0.5f;
+	m[1][1] = -0.5f;
+	m[2][2] = 1.0f;
+	m[3][0] = 0.5f;
+	m[3][1] = 0.5f;
+	m[3][3] = 1.0f;
+}
+
+struct XyzNUv2Vertex
+{
+	float x, y, z;
+	float nx, ny, nz;
+	float u1, v1, u2, v2;
+};
+
+struct XyzNDUv2Vertex
+{
+	float x, y, z;
+	float nx, ny, nz;
+	std::uint32_t diffuse;
+	float u1, v1, u2, v2;
+};
+
+struct XyzDUv1Vertex
+{
+	float x, y, z;
+	std::uint32_t diffuse;
+	float u1, v1;
+};
+
+void Draw_Solid_Terrain_Quad(Device &device, W3DLayerTerrainDraw &drawer, float z, std::uint32_t diffuseBGRA)
+{
+	const XyzDUv1Vertex verts[4] = {
+		{-1.0f, 1.0f, z, diffuseBGRA, 0.0f, 0.0f},
+		{1.0f, 1.0f, z, diffuseBGRA, 1.0f, 0.0f},
+		{1.0f, -1.0f, z, diffuseBGRA, 1.0f, 1.0f},
+		{-1.0f, -1.0f, z, diffuseBGRA, 0.0f, 1.0f}
+	};
+	const std::uint16_t indices[6] = {0, 1, 2, 0, 2, 3};
+	const TransientAllocation vb = device.Allocate_Transient(BufferUsage::Vertex, sizeof(verts));
+	const TransientAllocation ib = device.Allocate_Transient(BufferUsage::Index, sizeof(indices));
+	ASSERT_TRUE(vb);
+	ASSERT_TRUE(ib);
+	std::memcpy(vb.cpu, verts, sizeof(verts));
+	std::memcpy(ib.cpu, indices, sizeof(indices));
+
+	W3DLayerFixedTerrainCall call;
+	call.fvf = 0x142u;
+	call.vertexBuffer = vb.buffer;
+	call.vertexOffset = vb.offset;
+	call.indexBuffer = ib.buffer;
+	call.indexOffset = ib.offset;
+	call.indexCount = 6;
+	Fill_Identity(call.fixed.world);
+	Fill_Identity(call.fixed.view);
+	Fill_Identity(call.fixed.projection);
+	call.fixed.render[136] = 1u;
+	call.fixed.render[137] = 0u;
+	call.fixed.render[141] = 1u;
+	call.fixed.render[145] = 1u;
+	call.fixed.stage[0][1] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	call.fixed.stage[0][2] = RetailShader::StageArgument::Diffuse;
+	call.fixed.stage[0][4] = static_cast<std::uint32_t>(RetailShader::StageOperation::SelectArg1);
+	call.fixed.stage[0][5] = RetailShader::StageArgument::Diffuse;
+	call.fixed.stage[1][1] = static_cast<std::uint32_t>(RetailShader::StageOperation::Disable);
+	call.blend.enabled = false;
+	call.blend.writeMask = ColorWriteAll;
+	call.depthStencil.depthTest = true;
+	call.depthStencil.depthWrite = false;
+	call.depthStencil.depthCompare = CompareFunction::LessEqual;
+	call.raster.cull = CullMode::None;
+	call.label = "terrain solid base";
+	std::string error;
+	ASSERT_TRUE(drawer.Draw_Fixed(call, &error)) << error;
+}
+
+TEST(RenderTerrain, TerrainShroudCameraSpaceProjectionAndDirtyUpdate)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "shroud color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	TextureRequest shroudReq;
+	shroudReq.width = 4;
+	shroudReq.height = 4;
+	shroudReq.requestedLevels = 1;
+	shroudReq.legacyFormat = LegacyFormat::R5G6B5;
+	shroudReq.role = TextureRole::Sampled;
+	shroudReq.copyDestination = true;
+	shroudReq.label = "terrain shroud r5g6b5";
+	TexturePlan shroudPlan;
+	ASSERT_TRUE(Build_Texture_Plan(shroudReq, device->Caps(), shroudPlan, &error)) << error;
+	const TextureId shroudTex = device->Create_Texture(shroudPlan.desc);
+	ASSERT_TRUE(shroudTex);
+
+	std::vector<std::uint16_t> shroudCpu(4 * 4, 0x0000u);
+	for (int y = 0; y < 4; ++y)
+		for (int x = 2; x < 4; ++x)
+			shroudCpu[y * 4 + x] = 0xffffu;
+	TextureRegion fullRegion;
+	fullRegion.width = 4;
+	fullRegion.height = 4;
+	ASSERT_TRUE(Upload_Shroud_Dirty_Rect(*device, shroudTex, LegacyFormat::R5G6B5, 4, 4, fullRegion,
+		shroudCpu.data(), 4 * sizeof(std::uint16_t), &error)) << error;
+
+	const XyzNUv2Vertex terrainVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f},
+		{-1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f}
+	};
+	const std::uint16_t terrainIndices[6] = {0, 1, 2, 0, 2, 3};
+	const BufferId terrainVb = device->Create_Buffer({BufferUsage::Vertex, sizeof(terrainVerts), terrainVerts, "shroud vb"});
+	const BufferId terrainIb = device->Create_Buffer({BufferUsage::Index, sizeof(terrainIndices), terrainIndices, "shroud ib"});
+	ASSERT_TRUE(terrainVb);
+	ASSERT_TRUE(terrainIb);
+
+	W3DLayerTerrainDraw drawer(*device);
+	auto renderShroudFrame = [&]() {
+		TargetFormats formats;
+		formats.color[0] = PixelFormat::BGRA8;
+		formats.colorCount = 1;
+		formats.depth = depthFormat;
+		const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+		const ScissorRect scissor{0, 0, size, size};
+
+		device->Begin_Frame();
+		PassDesc pass;
+		pass.colorCount = 1;
+		pass.color[0].texture = colorTarget;
+		pass.color[0].load = LoadAction::Clear;
+		pass.color[0].store = StoreAction::Store;
+		pass.depth.texture = depthTarget;
+		pass.depth.depthLoad = LoadAction::Clear;
+		pass.depth.depthStore = StoreAction::Store;
+		pass.depth.clearDepth = 1.0f;
+		pass.label = "terrain shroud frame";
+		device->Begin_Pass(pass);
+		drawer.Begin(formats, viewport, scissor);
+
+		W3DLayerTerrainDepthCall depthCall;
+		depthCall.vertexBuffer = terrainVb;
+		depthCall.indexBuffer = terrainIb;
+		depthCall.indexCount = 6;
+		Fill_Identity(depthCall.world);
+		Fill_Identity(depthCall.view);
+		Fill_Identity(depthCall.projection);
+		EXPECT_TRUE(drawer.Draw_Depth_Prepass(depthCall, &error)) << error;
+
+		Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xff00cc00u);
+
+		W3DLayerTerrainShroudCall shroudCall;
+		shroudCall.vertexBuffer = terrainVb;
+		shroudCall.indexBuffer = terrainIb;
+		shroudCall.indexCount = 6;
+		Fill_Identity(shroudCall.world);
+		Fill_Identity(shroudCall.view);
+		Fill_Identity(shroudCall.projection);
+		Fill_Camera_To_Unit_UV(shroudCall.shroudProjection);
+		shroudCall.shroudTexture = shroudTex;
+		shroudCall.filterLinear = false;
+		EXPECT_TRUE(drawer.Draw_Shroud_Pass(shroudCall, &error)) << error;
+
+		drawer.End();
+		device->End_Pass();
+		device->End_Frame();
+		return Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	};
+
+	const auto frame1 = renderShroudFrame();
+	ASSERT_EQ(frame1.size(), size * size * 4u);
+	const std::size_t leftPx = (8 * size + 3) * 4;
+	const std::size_t rightPx = (8 * size + 12) * 4;
+	EXPECT_LT(frame1[leftPx + 1], 10u);
+	EXPECT_NEAR(frame1[rightPx + 1], 204, 4);
+	EXPECT_LT(frame1[rightPx + 2], 10u);
+	EXPECT_LT(frame1[rightPx + 0], 10u);
+
+	for (int y = 0; y < 4; ++y)
+		for (int x = 0; x < 2; ++x)
+			shroudCpu[y * 4 + x] = 0xffffu;
+	TextureRegion leftDirty;
+	leftDirty.x = 0;
+	leftDirty.y = 0;
+	leftDirty.width = 2;
+	leftDirty.height = 4;
+	ASSERT_TRUE(Upload_Shroud_Dirty_Rect(*device, shroudTex, LegacyFormat::R5G6B5, 4, 4, leftDirty,
+		shroudCpu.data(), 4 * sizeof(std::uint16_t), &error)) << error;
+
+	const auto frame2 = renderShroudFrame();
+	EXPECT_NEAR(frame2[leftPx + 1], 204, 4);
+	EXPECT_LT(frame2[leftPx + 2], 10u);
+	EXPECT_EQ(drawer.Counts().terrainDepthDraws, 2u);
+	EXPECT_EQ(drawer.Counts().shroudDraws, 2u);
+
+	device->Release_Buffer(terrainIb);
+	device->Release_Buffer(terrainVb);
+	device->Release_Texture(shroudTex);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
+
+TEST(RenderTerrain, TerrainShoreDestAlphaOnly)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "shore color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	std::vector<std::uint8_t> lutPixels(256 * 4);
+	for (int x = 0; x < 256; ++x)
+	{
+		const int alpha = x > 200 ? 200 : x;
+		lutPixels[x * 4 + 0] = 255;
+		lutPixels[x * 4 + 1] = 255;
+		lutPixels[x * 4 + 2] = 255;
+		lutPixels[x * 4 + 3] = static_cast<std::uint8_t>(alpha);
+	}
+	const TextureId destAlphaLut = Upload_BGRA8_Texture(*device, 256, 1, lutPixels, "dest alpha lut");
+	ASSERT_TRUE(destAlphaLut);
+
+	const XyzNDUv2Vertex shoreVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0u, 0.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0u, 1.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0u, 1.0f, 0.0f, 0.0f, 0.0f},
+		{-1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0u, 0.0f, 0.0f, 0.0f, 0.0f}
+	};
+	const std::uint16_t shoreIndices[6] = {0, 1, 2, 0, 2, 3};
+
+	W3DLayerTerrainDraw drawer(*device);
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	const TransientAllocation vb = device->Allocate_Transient(BufferUsage::Vertex, sizeof(shoreVerts));
+	const TransientAllocation ib = device->Allocate_Transient(BufferUsage::Index, sizeof(shoreIndices));
+	ASSERT_TRUE(vb);
+	ASSERT_TRUE(ib);
+	std::memcpy(vb.cpu, shoreVerts, sizeof(shoreVerts));
+	std::memcpy(ib.cpu, shoreIndices, sizeof(shoreIndices));
+
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "terrain shore frame";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+	Draw_Terrain_Depth_Prepass(*device, drawer, 0.5f);
+	Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xff28b450u);
+
+	W3DLayerTerrainShoreCall shoreCall;
+	shoreCall.vertexBuffer = vb.buffer;
+	shoreCall.vertexOffset = vb.offset;
+	shoreCall.indexBuffer = ib.buffer;
+	shoreCall.indexOffset = ib.offset;
+	shoreCall.indexCount = 6;
+	Fill_Identity(shoreCall.world);
+	Fill_Identity(shoreCall.view);
+	Fill_Identity(shoreCall.projection);
+	shoreCall.destAlphaLut = destAlphaLut;
+	ASSERT_TRUE(drawer.Draw_Shore_Pass(shoreCall, &error)) << error;
+
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	ASSERT_EQ(pixels.size(), size * size * 4u);
+	for (std::uint32_t x = 0; x < size; ++x)
+	{
+		const std::size_t at = (8 * size + x) * 4;
+		EXPECT_NEAR(pixels[at + 0], 80, 2);
+		EXPECT_NEAR(pixels[at + 1], 180, 2);
+		EXPECT_NEAR(pixels[at + 2], 40, 2);
+	}
+	EXPECT_LT(pixels[(8 * size + 1) * 4 + 3], 40u);
+	EXPECT_NEAR(pixels[(8 * size + 7) * 4 + 3], 120, 12);
+	EXPECT_NEAR(pixels[(8 * size + 14) * 4 + 3], 200, 4);
+	EXPECT_EQ(drawer.Counts().shoreDraws, 1u);
+
+	device->Release_Texture(destAlphaLut);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
+
+TEST(RenderTerrain, TerrainRoadsCameraSpaceNoise)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "road color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	const TextureId roadTex = Upload_BGRA8_Texture(*device, 1, 1, {255, 255, 255, 204}, "road base");
+	const std::vector<std::uint8_t> noise1Data = {
+		64, 64, 64, 255,   255, 255, 255, 255,
+		64, 64, 64, 255,   255, 255, 255, 255
+	};
+	const std::vector<std::uint8_t> noise2Data = {
+		128, 128, 128, 255,   128, 128, 128, 255,
+		255, 255, 255, 255,   255, 255, 255, 255
+	};
+	const TextureId noise1Tex = Upload_BGRA8_Texture(*device, 2, 2, noise1Data, "road cloud noise");
+	const TextureId noise2Tex = Upload_BGRA8_Texture(*device, 2, 2, noise2Data, "road macro noise");
+	ASSERT_TRUE(roadTex);
+	ASSERT_TRUE(noise1Tex);
+	ASSERT_TRUE(noise2Tex);
+
+	const XyzDUv1Vertex roadVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0xffffffffu, 0.5f, 0.5f},
+		{1.0f, 1.0f, 0.5f, 0xffffffffu, 0.5f, 0.5f},
+		{1.0f, -1.0f, 0.5f, 0xffffffffu, 0.5f, 0.5f},
+		{-1.0f, -1.0f, 0.5f, 0xffffffffu, 0.5f, 0.5f}
+	};
+	const std::uint16_t roadIndices[6] = {0, 1, 2, 0, 2, 3};
+	const BufferId roadVb = device->Create_Buffer({BufferUsage::Vertex, sizeof(roadVerts), roadVerts, "road vb"});
+	const BufferId roadIb = device->Create_Buffer({BufferUsage::Index, sizeof(roadIndices), roadIndices, "road ib"});
+	ASSERT_TRUE(roadVb);
+	ASSERT_TRUE(roadIb);
+
+	W3DLayerTerrainDraw drawer(*device);
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "terrain road frame";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+	Draw_Terrain_Depth_Prepass(*device, drawer, 0.5f);
+	Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xff006400u);
+
+	W3DLayerTerrainRoadCall roadCall;
+	roadCall.fvf = 0x142u;
+	roadCall.vertexBuffer = roadVb;
+	roadCall.indexBuffer = roadIb;
+	roadCall.indexCount = 6;
+	Fill_Identity(roadCall.world);
+	Fill_Identity(roadCall.view);
+	Fill_Identity(roadCall.projection);
+	roadCall.baseTexture = roadTex;
+	roadCall.noise1Texture = noise1Tex;
+	Fill_Camera_To_Unit_UV(roadCall.noise1Matrix);
+	roadCall.noise2Texture = noise2Tex;
+	Fill_Camera_To_Unit_UV(roadCall.noise2Matrix);
+	roadCall.isBlend3 = false;
+	ASSERT_TRUE(drawer.Draw_Road_Or_Blend3_Pass(roadCall, &error)) << error;
+
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	ASSERT_EQ(pixels.size(), size * size * 4u);
+	const std::size_t bottomLeft = (12 * size + 3) * 4;
+	const std::size_t bottomRight = (12 * size + 12) * 4;
+	const std::size_t topRight = (3 * size + 12) * 4;
+	EXPECT_GT(pixels[bottomRight + 2], pixels[bottomLeft + 2] * 2);
+	EXPECT_GT(pixels[bottomRight + 2], pixels[topRight + 2] + 40);
+	EXPECT_GT(pixels[bottomRight + 1], pixels[bottomRight + 2] + 10);
+	EXPECT_EQ(drawer.Counts().roadDraws, 2u);
+
+	device->Release_Buffer(roadIb);
+	device->Release_Buffer(roadVb);
+	device->Release_Texture(noise2Tex);
+	device->Release_Texture(noise1Tex);
+	device->Release_Texture(roadTex);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
+
+TEST(RenderTerrain, TerrainBlend3CameraSpaceNoise)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "blend3 color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	const std::vector<std::uint16_t> redAtlasPixels(4 * 4, Pack_A1R5G5B5(248, 0, 0, true));
+	const W3DLayerTerrainAtlas redAtlas = Create_Terrain_Atlas(*device, 4, 4, 1, redAtlasPixels.data(), true, &error);
+	ASSERT_TRUE(redAtlas.texture) << error;
+
+	const std::vector<std::uint8_t> noiseData = {
+		80, 80, 80, 255,     80, 80, 80, 255,
+		255, 255, 255, 255,  255, 255, 255, 255
+	};
+	const TextureId noiseTex = Upload_BGRA8_Texture(*device, 2, 2, noiseData, "blend3 noise");
+	ASSERT_TRUE(noiseTex);
+
+	const XyzNDUv2Vertex blendVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 0.5f, 0.5f, 0.0f, 0.0f},
+		{1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0x00ffffffu, 0.5f, 0.5f, 0.0f, 0.0f},
+		{1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0x00ffffffu, 0.5f, 0.5f, 0.0f, 0.0f},
+		{-1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 0.5f, 0.5f, 0.0f, 0.0f}
+	};
+	const std::uint16_t blendIndices[6] = {1, 3, 0, 1, 2, 3};
+
+	W3DLayerTerrainDraw drawer(*device);
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	const TransientAllocation vb = device->Allocate_Transient(BufferUsage::Vertex, sizeof(blendVerts));
+	const TransientAllocation ib = device->Allocate_Transient(BufferUsage::Index, sizeof(blendIndices));
+	ASSERT_TRUE(vb);
+	ASSERT_TRUE(ib);
+	std::memcpy(vb.cpu, blendVerts, sizeof(blendVerts));
+	std::memcpy(ib.cpu, blendIndices, sizeof(blendIndices));
+
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "terrain blend3 frame";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+	Draw_Terrain_Depth_Prepass(*device, drawer, 0.5f);
+	Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xff0000b4u);
+
+	W3DLayerTerrainRoadCall blendCall;
+	blendCall.fvf = 0x252u;
+	blendCall.vertexBuffer = vb.buffer;
+	blendCall.vertexOffset = vb.offset;
+	blendCall.indexBuffer = ib.buffer;
+	blendCall.indexOffset = ib.offset;
+	blendCall.indexCount = 6;
+	Fill_Identity(blendCall.world);
+	Fill_Identity(blendCall.view);
+	Fill_Identity(blendCall.projection);
+	blendCall.baseTexture = redAtlas.texture;
+	blendCall.noise1Texture = noiseTex;
+	Fill_Camera_To_Unit_UV(blendCall.noise1Matrix);
+	blendCall.isBlend3 = true;
+	blendCall.clampBase = true;
+	ASSERT_TRUE(drawer.Draw_Road_Or_Blend3_Pass(blendCall, &error)) << error;
+
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	ASSERT_EQ(pixels.size(), size * size * 4u);
+	const std::size_t topLeft = (2 * size + 1) * 4;
+	const std::size_t bottomLeft = (13 * size + 1) * 4;
+	const std::size_t midRight = (8 * size + 15) * 4;
+	EXPECT_GT(pixels[bottomLeft + 2], pixels[topLeft + 2] + 100);
+	EXPECT_GT(pixels[midRight + 0], 150u);
+	EXPECT_LT(pixels[midRight + 2], 30u);
+	EXPECT_EQ(drawer.Counts().blend3Draws, 1u);
+
+	device->Release_Texture(noiseTex);
+	device->Release_Texture(redAtlas.texture);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
+
+TEST(RenderTerrain, TerrainScorchesAndTracksAlphaBlend)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "decal color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+
+	const TextureId scorchTex = Upload_BGRA8_Texture(*device, 1, 1, {20, 20, 20, 204}, "scorch tex");
+	const TextureId trackTex = Upload_BGRA8_Texture(*device, 1, 1, {40, 40, 40, 255}, "track tex");
+	ASSERT_TRUE(scorchTex);
+	ASSERT_TRUE(trackTex);
+
+	const XyzDUv1Vertex scorchVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0xffffffffu, 0.0f, 0.0f},
+		{0.0f, 1.0f, 0.5f, 0xffffffffu, 1.0f, 0.0f},
+		{0.0f, -1.0f, 0.5f, 0xffffffffu, 1.0f, 1.0f},
+		{-1.0f, -1.0f, 0.5f, 0xffffffffu, 0.0f, 1.0f}
+	};
+	const XyzDUv1Vertex trackVerts[8] = {
+		{0.25f, 0.75f, 0.5f, 0xffffffffu, 0.0f, 0.0f},
+		{0.75f, 0.75f, 0.5f, 0xffffffffu, 1.0f, 0.0f},
+		{0.75f, 0.25f, 0.5f, 0xffffffffu, 1.0f, 1.0f},
+		{0.25f, 0.25f, 0.5f, 0xffffffffu, 0.0f, 1.0f},
+		{0.25f, -0.25f, 0.5f, 0x80ffffffu, 0.0f, 0.0f},
+		{0.75f, -0.25f, 0.5f, 0x80ffffffu, 1.0f, 0.0f},
+		{0.75f, -0.75f, 0.5f, 0x80ffffffu, 1.0f, 1.0f},
+		{0.25f, -0.75f, 0.5f, 0x80ffffffu, 0.0f, 1.0f}
+	};
+	const std::uint16_t quadIndices[6] = {0, 1, 2, 0, 2, 3};
+	const BufferId scorchVb = device->Create_Buffer({BufferUsage::Vertex, sizeof(scorchVerts), scorchVerts, "scorch vb"});
+	const BufferId trackVb = device->Create_Buffer({BufferUsage::Vertex, sizeof(trackVerts), trackVerts, "track vb"});
+	const BufferId quadIb = device->Create_Buffer({BufferUsage::Index, sizeof(quadIndices), quadIndices, "decal ib"});
+	ASSERT_TRUE(scorchVb);
+	ASSERT_TRUE(trackVb);
+	ASSERT_TRUE(quadIb);
+
+	W3DLayerTerrainDraw drawer(*device);
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "terrain decals frame";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+	Draw_Terrain_Depth_Prepass(*device, drawer, 0.5f);
+	Draw_Solid_Terrain_Quad(*device, drawer, 0.5f, 0xffc8c8c8u);
+
+	W3DLayerTerrainDecalCall scorchCall;
+	scorchCall.vertexBuffer = scorchVb;
+	scorchCall.indexBuffer = quadIb;
+	scorchCall.indexCount = 6;
+	Fill_Identity(scorchCall.world);
+	Fill_Identity(scorchCall.view);
+	Fill_Identity(scorchCall.projection);
+	scorchCall.texture = scorchTex;
+	scorchCall.isTrack = false;
+	ASSERT_TRUE(drawer.Draw_Scorch_Or_Track_Pass(scorchCall, &error)) << error;
+
+	W3DLayerTerrainDecalCall track0;
+	track0.vertexBuffer = trackVb;
+	track0.indexBuffer = quadIb;
+	track0.indexCount = 6;
+	track0.baseVertex = 0;
+	Fill_Identity(track0.world);
+	Fill_Identity(track0.view);
+	Fill_Identity(track0.projection);
+	track0.texture = trackTex;
+	track0.isTrack = true;
+	ASSERT_TRUE(drawer.Draw_Scorch_Or_Track_Pass(track0, &error)) << error;
+
+	W3DLayerTerrainDecalCall track1 = track0;
+	track1.baseVertex = 4;
+	ASSERT_TRUE(drawer.Draw_Scorch_Or_Track_Pass(track1, &error)) << error;
+
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+
+	const auto pixels = Read_Texture_Sync(*device, colorTarget, size, size, size * 4u);
+	ASSERT_EQ(pixels.size(), size * size * 4u);
+	const std::size_t scorchPx = (8 * size + 3) * 4;
+	const std::size_t bareTerrainPx = (8 * size + 12) * 4;
+	const std::size_t trackOpaquePx = (4 * size + 12) * 4;
+	const std::size_t trackFadedPx = (12 * size + 12) * 4;
+	EXPECT_NEAR(pixels[scorchPx + 2], 56, 4);
+	EXPECT_NEAR(pixels[bareTerrainPx + 2], 200, 3);
+	EXPECT_NEAR(pixels[trackOpaquePx + 2], 40, 4);
+	EXPECT_NEAR(pixels[trackFadedPx + 2], 120, 6);
+	EXPECT_EQ(drawer.Counts().scorchDraws, 1u);
+	EXPECT_EQ(drawer.Counts().trackDraws, 2u);
+
+	device->Release_Buffer(quadIb);
+	device->Release_Buffer(trackVb);
+	device->Release_Buffer(scorchVb);
+	device->Release_Texture(trackTex);
+	device->Release_Texture(scorchTex);
 	device->Release_Texture(depthTarget);
 	device->Release_Texture(colorTarget);
 }
