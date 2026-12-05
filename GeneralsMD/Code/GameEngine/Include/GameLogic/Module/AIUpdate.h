@@ -543,6 +543,7 @@ public:
 	void crcRetailAttackState(Xfer* xfer);
 	void crcRetailLocomotion(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
+	void xferGroundFormationStep(Xfer* xfer);
 	UnsignedInt getRetailRampageDeadline() const { return m_rampageUntil; }
 	const Coord3D& getRetailPursuitOrigin() const { return m_autoAttackOrigin; }
 	Real getStopChaseDistance() const { return getAIUpdateModuleData()->m_stopChaseDistance; }

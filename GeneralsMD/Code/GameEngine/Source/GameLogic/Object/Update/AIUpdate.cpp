@@ -5977,6 +5977,8 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 	AsciiString name = m_curLocomotor ? m_curLocomotor->getTemplateName() : AsciiString();
 	xfer->xferAsciiString(&name);
 	xfer->xferSnapshot(m_curLocomotor);
+	if (hasPendingGroundFormationStep())
+		xferGroundFormationStep(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -6279,6 +6281,12 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xferRetailBlocks(xfer, version >= 16);
 }
 
+void AIUpdateInterface::xferGroundFormationStep(Xfer* xfer)
+{
+	xfer->xferObjectID(&m_groundFormationAnchor);
+	xfer->xferCoord3D(&m_groundFormationSlot);
+}
+
 void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
@@ -6286,10 +6294,7 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		"ground-formation-step", {}, [this] { clearGroundFormationStep(); }
 	};
 	if (loading || hasPendingGroundFormationStep())
-		formationStep.transfer = [this](Xfer* x) {
-			x->xferObjectID(&m_groundFormationAnchor);
-			x->xferCoord3D(&m_groundFormationSlot);
-		};
+		formationStep.transfer = [this](Xfer* x) { xferGroundFormationStep(x); };
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{ "member-route", [this](Xfer* x) {
 			Bool hasRoute = m_memberRoute != nullptr;

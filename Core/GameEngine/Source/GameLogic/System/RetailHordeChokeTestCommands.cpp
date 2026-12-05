@@ -145,6 +145,7 @@ void probeGroundFormationHandoff(const RetailTestCommands::Context& ctx)
 		const Coord3D start = ctx.groundLocation();
 		rider->setPosition(&start);
 		ai->aiIdle(CMD_FROM_SCRIPT);
+		ai->setLocomotorGoalNone();
 		rider->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
 		physics->resetDynamicPhysics();
 		TheGameLogic->friend_awakenUpdateModule(rider, ai, ctx.frame + 2);
