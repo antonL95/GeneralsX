@@ -626,6 +626,7 @@ public:
 	static void Draw_List_Frame(unsigned frame);
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
 	static void Draw_List_Label(const char *label);
+	static const char *Current_Draw_List_Label();
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
 	static void Set_Texture_Observer(DX8TextureObserver *observer)
 	{
@@ -931,10 +932,16 @@ protected:
 class DrawListLabelScope
 {
 public:
-	explicit DrawListLabelScope(const char *label) { DX8Wrapper::Draw_List_Label(label); }
-	~DrawListLabelScope() { DX8Wrapper::Draw_List_Label("world"); }
+	explicit DrawListLabelScope(const char *label) : Previous(DX8Wrapper::Current_Draw_List_Label())
+	{
+		DX8Wrapper::Draw_List_Label(label);
+	}
+	~DrawListLabelScope() { DX8Wrapper::Draw_List_Label(Previous); }
 	DrawListLabelScope(const DrawListLabelScope &) = delete;
 	DrawListLabelScope &operator=(const DrawListLabelScope &) = delete;
+
+private:
+	const char *Previous = "world";
 };
 
 // shader system updates KJM v

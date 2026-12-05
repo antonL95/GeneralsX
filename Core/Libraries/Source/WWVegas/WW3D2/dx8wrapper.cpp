@@ -638,12 +638,20 @@ void DX8Wrapper::Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const ch
 		call(texture9, name);
 }
 
+static const char *CurrentDrawListLabel = "world";
+
+const char *DX8Wrapper::Current_Draw_List_Label()
+{
+	return CurrentDrawListLabel;
+}
+
 void DX8Wrapper::Draw_List_Label(const char *label)
 {
 	if (!DrawListEnabled)
 		return;
+	CurrentDrawListLabel = label ? label : "world";
 	if (const auto call = Draw_List_Entry_Points().label)
-		call(label);
+		call(CurrentDrawListLabel);
 }
 
 bool DX8Wrapper::Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used)

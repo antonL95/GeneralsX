@@ -3692,6 +3692,7 @@ void W3DVolumetricShadow::resetSilhouette( Int meshIndex )
 // ============================================================================
 void W3DVolumetricShadowManager::renderStencilShadows()
 {
+	DrawListLabelScope drawListLabel("shadow-volume-fill");
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	if (!m_pDev)
@@ -3766,6 +3767,7 @@ void W3DVolumetricShadowManager::renderStencilShadows()
 
 void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 {
+	DrawListLabelScope drawListLabel("shadow-volume");
 	W3DVolumetricShadow *shadow;
 	Int numRenderedShadows = 0;
 

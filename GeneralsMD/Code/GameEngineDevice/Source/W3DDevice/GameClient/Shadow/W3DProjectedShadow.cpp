@@ -338,6 +338,7 @@ void W3DProjectedShadowManager::invalidateCachedLightPositions()
 
 void W3DProjectedShadowManager::updateRenderTargetTextures()
 {
+	DrawListLabelScope drawListLabel("shadow-projected-rt");
 	///@todo: Don't update texture for shadows that can't be seen!!
 
 	W3DProjectedShadow *shadow;
@@ -361,6 +362,7 @@ void W3DProjectedShadowManager::updateRenderTargetTextures()
 ///Renders shadow on part of terrain covered by world-space bounding box.
 Int W3DProjectedShadowManager::renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box)
 {
+	DrawListLabelScope drawListLabel("shadow-projected-terrain");
 	static	Matrix4x4 mWorld(true);	//initialize to identity matrix
 	struct SHADOW_VOLUME_VERTEX	//vertex structure passed to D3D
 	{
@@ -740,6 +742,9 @@ void TestBlendRender(RenderInfoClass & rinfo)
 
 void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type)
 {
+	const bool isTerrainDecal = DX8Wrapper::Is_Draw_List_Enabled() &&
+		strcmp(DX8Wrapper::Current_Draw_List_Label(), "terrain-decal") == 0;
+	DrawListLabelScope drawListLabel(isTerrainDecal ? "terrain-decal" : "shadow-decal");
 	static	Matrix4x4 mWorld(true);	//initialize to identity matrix
 
 	if (nShadowDecalVertsInBatch == 0 && nShadowDecalPolysInBatch == 0)
@@ -1675,6 +1680,7 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 	}
 	if (m_decalList)
 	{
+		DrawListLabelScope drawListLabel("terrain-decal");
 		//keep track of active decal texture so we can render all decals at once.
 		W3DShadowTexture *lastShadowDecalTexture=nullptr;
 		ShadowType lastShadowType = SHADOW_NONE;
