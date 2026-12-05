@@ -229,6 +229,9 @@ public:
 
 private:
 	std::vector<HealRequest> m_healRequests;
+	enum class ProductionState : UnsignedByte { Unused, Open, Closed };
+	ProductionState m_productionState = ProductionState::Unused;
+	Bool isProductionReady() const;
 
 	Bool					m_enteredOrExited;  ///< True if a team member entered or exited a trigger area this frame.
 	Bool					m_active;						///< True if a team is complete.  False while members are being added.
@@ -364,6 +367,14 @@ public:
 		Is this team just createc?  (stays true one logic frame.)
 	*/
 	Bool isCreated() {return m_created;}
+
+	void beginProduction() { m_productionState = ProductionState::Open; }
+	void endProduction()
+	{
+		if (m_productionState == ProductionState::Open)
+			m_productionState = ProductionState::Closed;
+	}
+	Bool isProductionOpen() const { return m_productionState == ProductionState::Open; }
 
 	/**
 		Note that a team member entered or exited a trigger area.

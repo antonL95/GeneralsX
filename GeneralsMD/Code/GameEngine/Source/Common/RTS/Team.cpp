@@ -46,6 +46,7 @@
 #include "GameClient/Drawable.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/AIStateMachine.h"
 #include "GameLogic/SidesList.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -1871,8 +1872,36 @@ Bool Team::hasAnyObjects() const
 	return false;
 }
 
-// ------------------------------------------------------------------------
-/** Clears m_enteredExited, checks & clears m_created. */
+static Bool isPendingHordeMemberReady(const Object* member)
+{
+	const AIUpdateInterface* ai = member->getAI();
+	if (!ai)
+		return FALSE;
+	const StateID state = ai->getCurrentStateID();
+	return state == AI_IDLE || (state == AI_MOVE_TO && !ai->isMoving());
+}
+
+Bool Team::isProductionReady() const
+{
+	for (DLINK_ITERATOR<Object> it = iterate_TeamMemberList(); !it.done(); it.advance())
+	{
+		const Object* member = it.cur();
+		if (member->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			return FALSE;
+		const HordeContain* horde = HordeContain::get(member);
+		if (!horde)
+			continue;
+		if (!horde->getContainCount())
+			return FALSE;
+		for (const Object* rider : *horde->getContainedItemsList())
+		{
+			if (horde->isPendingMember(rider->getID()) && !isPendingHordeMemberReady(rider))
+				return FALSE;
+		}
+	}
+	return TRUE;
+}
+
 void Team::updateState()
 {
 	m_enteredOrExited = false;
@@ -1882,6 +1911,8 @@ void Team::updateState()
 	const TeamTemplateInfo *pInfo = m_proto->getTemplateInfo();
 	if (m_created)
 	{
+		if (isProductionOpen() || (m_productionState == ProductionState::Closed && !isProductionReady()))
+			return;
 		m_created = false;
 		// Run the on create script, if any.
 		if (!pInfo->m_scriptOnCreate.isEmpty())
@@ -2829,7 +2860,15 @@ void Team::removeHealRequest(Int index)
 
 void Team::xferRetailBlocks( Xfer *xfer, Bool present )
 {
+	std::function<void(Xfer*)> productionState;
+	if (xfer->getXferMode() == XFER_LOAD || m_productionState != ProductionState::Unused)
+	{
+		productionState = [this](Xfer* block) {
+			block->xferUser(&m_productionState, sizeof(m_productionState));
+		};
+	}
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{"team-production-state", productionState, [this] { m_productionState = ProductionState::Unused; }},
 		{"ai-heal-requests", [this](Xfer* block)
 		{
 			UnsignedInt count = static_cast<UnsignedInt>(m_healRequests.size());

@@ -96,6 +96,7 @@ void printRankedUnit(const RetailTestCommands::Context& ctx)
 
 const AsciiString hordeCreated("TeamProductionHordeCreated");
 const AsciiString hordeTeam("TeamProductionHorde");
+const AsciiString snapshotTeam("teamPlyrCivilian");
 
 void installHordeOnCreate()
 {
@@ -118,24 +119,50 @@ void installHordeOnCreate()
 	list->addScript(script, 0);
 }
 
-void buildRankedHorde(const RetailTestCommands::Context& ctx)
+void queueRankedHorde(const RetailTestCommands::Context& ctx, Bool snapshot)
 {
 	Object* factory = ctx.requireObject();
 	Player* owner = factory ? factory->getControllingPlayer() : nullptr;
 	if (!owner || !owner->getAIPlayer())
 		return;
-	installHordeOnCreate();
 	Dict team;
 	team.setAsciiString(TheKey_teamOnCreateScript, hordeCreated);
 	team.setAsciiString(TheKey_teamUnitType1, ctx.argument);
-	team.setInt(TheKey_teamUnitMinCount1, 1);
-	team.setInt(TheKey_teamUnitMaxCount1, 1);
+	team.setInt(TheKey_teamUnitMinCount1, snapshot ? 2 : 1);
+	team.setInt(TheKey_teamUnitMaxCount1, snapshot ? 2 : 1);
 	team.setInt(TheKey_teamUnitExperienceLevel1, 3);
 	team.setAsciiString(TheKey_teamUnitUpgradeList1, "Upgrade_TeamProductionHorde");
-	TheTeamFactory->initTeam(hordeTeam, owner->getPlayerName(), TRUE, &team);
+	TeamPrototype* prototype;
+	if (snapshot)
+	{
+		prototype = TheTeamFactory->findTeamPrototype(snapshotTeam);
+		if (!prototype)
+		{
+			std::fprintf(stderr, "TEST team-production snapshot team unavailable\n");
+			return;
+		}
+		prototype->setControllingPlayer(owner);
+		*const_cast<TeamTemplateInfo*>(prototype->getTemplateInfo()) = TeamTemplateInfo(&team);
+	}
+	else
+	{
+		installHordeOnCreate();
+		TheTeamFactory->initTeam(hordeTeam, owner->getPlayerName(), TRUE, &team);
+		prototype = TheTeamFactory->findTeamPrototype(hordeTeam);
+	}
 	owner->addToBuildList(factory);
 	owner->setCanBuildUnits(TRUE);
-	owner->buildSpecificTeam(TheTeamFactory->findTeamPrototype(hordeTeam));
+	owner->buildSpecificTeam(prototype);
+}
+
+void buildRankedHorde(const RetailTestCommands::Context& ctx)
+{
+	queueRankedHorde(ctx, FALSE);
+}
+
+void buildRankedHordePair(const RetailTestCommands::Context& ctx)
+{
+	queueRankedHorde(ctx, TRUE);
 }
 
 void observeHordeProduction(const RetailTestCommands::Context& ctx)
@@ -162,6 +189,9 @@ void observeHordeProduction(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST team-production frame=%u onCreate=%d rank=%d threatRank=%d upgrade=%d members=%d pending=%d ready=%d upgraded=%d\n",
 		ctx.frame, TheScriptEngine->getCounterValue(hordeCreated), anchor->getExperienceTracker()->getRank(),
 		anchor->getRetailThreatRank(), anchor->hasUpgrade(upgrade), members, pending, ready, upgraded);
+	if (anchor->getTeam()->getName() == snapshotTeam)
+		std::fprintf(stderr, "TEST team-production-open frame=%u open=%d members=%d\n",
+			ctx.frame, anchor->getTeam()->isProductionOpen(), members);
 }
 
 void paidCastle(const RetailTestCommands::Context& ctx)
@@ -209,6 +239,7 @@ void registerRetailSkirmishAIRowsOmniTestCommands()
 	registerAction("skirmish-omni-castle", printCastle);
 	registerAction("skirmish-omni-id", printObjectId);
 	registerAction("team-production-build", buildRankedHorde);
+	registerAction("team-production-build-pair", buildRankedHordePair);
 	registerAction("team-production-observe", observeHordeProduction);
 #endif
 }

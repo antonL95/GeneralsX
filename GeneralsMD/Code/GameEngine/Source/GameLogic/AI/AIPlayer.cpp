@@ -2573,6 +2573,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 			// create inactive team to place members into as they are built
 			// when team is complete, the team is activated
 			team->m_team = TheTeamFactory->createInactiveTeam( teamProto->getName() );
+			team->m_team->beginProduction();
 			AsciiString teamName = teamProto->getName();
 			teamName.concat(" - starting team build.");
 			TheScriptEngine->AppendDebugMessage(teamName, false);
@@ -2906,6 +2907,7 @@ void AIPlayer::checkQueuedTeams()
 				{
 					if (team->areBuildsComplete()) {
 						// Move to ready queue
+						team->m_team->endProduction();
 						removeFrom_TeamBuildQueue(team);
 						prependTo_TeamReadyQueue(team);
 					}	else {
@@ -2934,6 +2936,7 @@ void AIPlayer::checkQueuedTeams()
 			if (team && team->isAllBuilt())
 			{
 				// Move to ready queue
+				team->m_team->endProduction();
 				removeFrom_TeamBuildQueue(team);
 				prependTo_TeamReadyQueue(team);
 				iter = iterate_TeamBuildQueue();
@@ -3642,6 +3645,7 @@ Bool TeamInQueue::areBuildsComplete()
 // ------------------------------------------------------------------------------------------------
 void TeamInQueue::disband()
 {
+	m_team->endProduction();
 	Team *newTeam = m_team->getPrototype()->getControllingPlayer()->getDefaultTeam();
 	AsciiString teamName = m_team->getPrototype()->getName();
 	teamName.concat(" - team disbanded, build time expired.");

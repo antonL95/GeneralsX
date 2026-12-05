@@ -1,0 +1,5 @@
+120 create PlyrCreeps TeamProductionHordeFactory 0 600,600,0
+121 team-production-build-pair PlyrCreeps TeamProductionHordeFactory 0 TeamProductionHordeUnit
+155 team-production-observe PlyrCreeps TeamProductionHordeUnit 0
+156 team-production-observe PlyrCreeps TeamProductionHordeUnit 0
+205 team-production-observe PlyrCreeps TeamProductionHordeUnit 0
