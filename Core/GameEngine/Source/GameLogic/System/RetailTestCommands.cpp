@@ -3555,6 +3555,22 @@ void dispatch(const Command& command, unsigned int frame)
 			TheTerrainLogic->getGroundHeight(cx + 40.0f, cy),
 			TheTerrainLogic->getGroundHeight(cx - 40.0f, cy));
 	}
+	else if (command.action == "busy")
+	{
+		if (AIUpdateInterface* ai = obj->getAI())
+			ai->aiBusy(CMD_FROM_SCRIPT);
+		std::fprintf(stderr, "TEST frame %u: busy %s id=%u busy=%d\n", frame, command.target.c_str(),
+			static_cast<unsigned>(obj->getID()), obj->getAI() && obj->getAI()->isBusy() ? 1 : 0);
+	}
+	else if (command.action == "setstatus")
+	{
+		const ObjectStatusTypes status = command.structure == "WORKER_REPAIRING" ? OBJECT_STATUS_WORKER_REPAIRING :
+			command.structure == "IS_USING_ABILITY" ? OBJECT_STATUS_IS_USING_ABILITY : OBJECT_STATUS_NONE;
+		if (status != OBJECT_STATUS_NONE)
+			obj->setStatus(MAKE_OBJECT_STATUS_MASK(status));
+		std::fprintf(stderr, "TEST frame %u: setstatus %s id=%u %s %d\n", frame, command.target.c_str(),
+			static_cast<unsigned>(obj->getID()), command.structure.c_str(), status != OBJECT_STATUS_NONE ? 1 : 0);
+	}
 	else if (command.action == "placecheck" && command.hasLocation)
 	{
 		const ThingTemplate* what = TheThingFactory->findTemplate(command.structure.c_str(), FALSE);
