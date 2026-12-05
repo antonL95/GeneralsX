@@ -57,6 +57,7 @@ public:
 	void advanceRetailLevel(Real experience, Bool feedback);
 	void setMinRetailRank(Int rank, Bool feedback = FALSE);
 	Bool gainRetailLevels(Int count, Int rankCap = 0, Bool trainableOnly = TRUE, Bool feedback = TRUE);
+	void applyRetailTeamRank(Int rank);
 	Int getExperienceValue( const Object* killer ) const;										///< How much do give for being killed
 	Int getCurrentExperience() const { return m_currentExperience; };	///< How much experience do I have at the moment?
 	Bool isTrainable() const;																						///< Can I gain experience?
@@ -82,6 +83,8 @@ public:
 	virtual void loadPostProcess() override;
 
 private:
+	void advanceRetailLevel(Real experience, Bool feedback, Bool shareHordeRank);
+	Bool gainRetailLevels(Int count, Int rankCap, Bool trainableOnly, Bool feedback, Bool shareHordeRank);
 	Bool isBelowRetailRankCap() const;
 	ExperienceTracker* resolveScriptExperienceSink(Real* scaledPoints);
 	void xferRetailBlocks(Xfer* xfer, Bool present);

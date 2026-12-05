@@ -5484,8 +5484,7 @@ void Object::applyRetailTeamProduction()
 				giveUpgrade(upgrade);
 		}
 	}
-	if (m_retailThreatRank > getExperienceTracker()->getRank())
-		getExperienceTracker()->setMinRetailRank(m_retailThreatRank);
+	getExperienceTracker()->applyRetailTeamRank(m_retailThreatRank);
 }
 
 Real Object::getRetailThreatValue() const
