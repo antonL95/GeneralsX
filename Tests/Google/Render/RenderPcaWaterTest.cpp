@@ -1,6 +1,9 @@
 #include "RetailPcaWaterPass.h"
+#include "RetailWaterReflectionPass.h"
+#include "RetailWaterReflectionScene.h"
 #include "Capture.h"
 #include "RetailShader/Bytecode.h"
+#include "RetailShader/Spirv.h"
 
 #include <gtest/gtest.h>
 
@@ -9,8 +12,10 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <limits>
+#include <numeric>
 #include <string>
 #include <thread>
 #include <utility>
@@ -42,15 +47,11 @@ constexpr std::uint32_t Op(std::uint32_t operation, std::uint32_t operands)
 	return operation | (operands << 24);
 }
 
-TEST(RenderPcaWater, RetainsSurfaceSourcesAndDrawsTheSm3Pass)
-{
-	using namespace Render;
-	using namespace RetailShader;
-	std::string error;
-	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
-	ASSERT_TRUE(device) << error;
+constexpr unsigned samplerSlot = 5;
 
-	constexpr unsigned samplerSlot = 5;
+std::pair<RetailFX::Program, RetailFX::Program> Pca_Chart_Programs()
+{
+	using namespace RetailShader;
 	constexpr unsigned constantRegister = 12;
 	constexpr unsigned sampler2DDeclaration = 0x90000000u;
 	RetailFX::Program vertex;
@@ -74,6 +75,17 @@ TEST(RenderPcaWater, RetainsSurfaceSourcesAndDrawsTheSm3Pass)
 		0x0000ffff,
 	};
 	pixel.bindings.push_back({"fixture scale", 2, constantRegister, 1, {}});
+	return {std::move(vertex), std::move(pixel)};
+}
+
+TEST(RenderPcaWater, RetainsSurfaceSourcesAndDrawsTheSm3Pass)
+{
+	using namespace Render;
+	using namespace RetailShader;
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	const auto [vertex, pixel] = Pca_Chart_Programs();
 
 	TextureDesc sourceDesc;
 	sourceDesc.format = PixelFormat::BGRA8;
@@ -134,6 +146,170 @@ TEST(RenderPcaWater, RetainsSurfaceSourcesAndDrawsTheSm3Pass)
 	std::array<std::uint8_t, 4> actual{};
 	ASSERT_TRUE(device->Take_Readback(read, actual.data(), actual.size()));
 	EXPECT_EQ(actual, (std::array<std::uint8_t, 4>{32, 64, 96, 255}));
+}
+
+TEST(RenderPcaWater, SamplesTheCurrentCroppedReflection)
+{
+	using namespace Render;
+	using namespace RetailFX;
+	using Vector = std::array<float, 4>;
+	using Pixel = std::array<std::uint8_t, 4>;
+	constexpr ReflectionCamera camera{
+		.cameraToWorld = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 3}}},
+		.viewPlane = {-1, -1, 1, 1},
+		.nearDistance = 0.25f,
+		.farDistance = 10.0f};
+	constexpr Vector mirrorBounds{-0.5f, -1, 0.5f, 1};
+	constexpr Vector resolveBounds{-1, -1, 0, 1};
+	constexpr std::array<Vector, 6> world{{
+		{-1.35f, -1.95f, 2, 1}, {-0.9f, 1.95f, 2, 1}, {-0.45f, -1.95f, 2, 1},
+		{0.15f, -0.65f, 0, 1}, {0.3f, 0.65f, 0, 1}, {0.45f, -0.65f, 0, 1}}};
+	constexpr unsigned sceneSize = 8;
+	constexpr unsigned resolvedWidth = 2 * sceneSize;
+	constexpr unsigned outputWidth = 6;
+	constexpr unsigned outputHeight = 2;
+	constexpr const char *sceneVertex = R"(#version 450
+layout(std140, set = 0, binding = 0) uniform Vertices { vec4 positions[6]; } vertices;
+void main() { gl_Position = vertices.positions[gl_VertexIndex]; }
+)";
+	constexpr const char *scenePixel = R"(#version 450
+layout(std140, set = 0, binding = 1) uniform Tint { vec4 value; } tint;
+layout(location = 0) out vec4 colour;
+void main() { colour = tint.value; }
+)";
+
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	const auto createShader = [&](const char *source, ShaderStage stage, unsigned registers) {
+		const auto words = RetailShader::spirvFromGlsl(source, stage == ShaderStage::Pixel, error);
+		if (!words)
+			return ShaderId{};
+		ShaderDesc desc;
+		desc.stage = stage;
+		desc.spirv = words->data();
+		desc.spirvWords = words->size();
+		desc.floatRegisters = registers;
+		return device->Create_Shader(desc, &error);
+	};
+	PipelineDesc scenePipeline;
+	scenePipeline.vertexShader = createShader(sceneVertex, ShaderStage::Vertex, world.size());
+	ASSERT_TRUE(scenePipeline.vertexShader) << error;
+	scenePipeline.pixelShader = createShader(scenePixel, ShaderStage::Pixel, 1);
+	ASSERT_TRUE(scenePipeline.pixelShader) << error;
+	scenePipeline.vertexLayout = device->Create_Vertex_Layout({});
+	scenePipeline.raster.cull = CullMode::Back;
+	scenePipeline.targets.colorCount = 1;
+	scenePipeline.targets.color[0] = PixelFormat::BGRA8;
+
+	TextureDesc targetDesc;
+	targetDesc.width = outputWidth;
+	targetDesc.height = outputHeight;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+	TextureId reflection;
+	PcaWaterSurface surface;
+	surface.textures.push_back({samplerSlot, TextureKind::Texture2D, [&] { return reflection; }});
+	const auto addProbe = [&](unsigned lane, unsigned sourceX) {
+		const float u = (sourceX + 0.5f) / resolvedWidth;
+		const float v = 1.5f / sceneSize;
+		const auto vertex = [&](float x, float y) {
+			return WaterVertex{2 * (x - ViewportPixelCenterShift) / outputWidth - 1,
+				1 - 2 * (y - ViewportPixelCenterShift) / outputHeight, 0.5f, {}, {u, v}};
+		};
+		const float left = 2.0f * lane;
+		const auto first = static_cast<std::uint16_t>(surface.vertices.size());
+		surface.vertices.push_back(vertex(left, 0));
+		surface.vertices.push_back(vertex(left + 2, 0));
+		surface.vertices.push_back(vertex(left, outputHeight));
+		surface.vertices.push_back(vertex(left + 2, outputHeight));
+		for (const auto offset : {0, 1, 2, 1, 3, 2})
+			surface.indices.push_back(first + offset);
+	};
+	addProbe(0, 2);
+	addProbe(1, 6);
+	addProbe(2, 12);
+	RetailShader::PassRecord state;
+	state.state.depthTest = false;
+	state.state.depthWrite = false;
+	TargetFormats targets;
+	targets.colorCount = 1;
+	targets.color[0] = targetDesc.format;
+	const auto [vertex, pixel] = Pca_Chart_Programs();
+	RetailPcaWaterPass water(*device);
+	ASSERT_TRUE(water.Setup(vertex, pixel, state, surface, targets, false, error)) << error;
+
+	RetailWaterReflectionScene scene(*device);
+	RetailWaterReflectionPass resolve(*device);
+	constexpr Pixel white{255, 255, 255, 255};
+	constexpr std::array<Vector, 2> tints{{{1, 0, 0, 1}, {0, 1, 0, 1}}};
+	constexpr std::array<Pixel, 2> expected{{{0, 0, 255, 255}, {0, 255, 0, 255}}};
+	for (std::size_t frame = 0; frame < tints.size(); ++frame)
+	{
+		SCOPED_TRACE(frame);
+		device->Begin_Frame();
+		const TextureId sceneColor = scene.Draw(camera, 1, mirrorBounds, FrontFace::CounterClockwise, sceneSize, sceneSize,
+			[&](const ReflectedSceneView &view, PixelFormat depthFormat) {
+				scenePipeline.raster.frontFace = view.frontFace;
+				scenePipeline.targets.depth = depthFormat;
+				const auto pipeline = device->Create_Pipeline(scenePipeline, &error);
+				std::array<Vector, world.size()> clip{};
+				for (std::size_t i = 0; i < world.size(); ++i)
+				{
+					Vector point{0, 0, 0, 1};
+					for (std::size_t row = 0; row < view.worldToCamera.size(); ++row)
+						point[row] = std::inner_product(view.worldToCamera[row].begin(), view.worldToCamera[row].end(),
+							world[i].begin(), 0.0f);
+					for (std::size_t row = 0; row < view.projection.size(); ++row)
+						clip[i][row] = std::inner_product(view.projection[row].begin(), view.projection[row].end(), point.begin(), 0.0f);
+				}
+				const auto positions = device->Allocate_Transient(BufferUsage::Uniform, sizeof(clip));
+				const auto tint = device->Allocate_Transient(BufferUsage::Uniform, sizeof(Vector));
+				if (!pipeline || !positions || !tint)
+					return false;
+				std::memcpy(positions.cpu, clip.data(), sizeof(clip));
+				std::memcpy(tint.cpu, tints[frame].data(), sizeof(Vector));
+				device->Set_Pipeline(pipeline);
+				device->Set_Uniforms(ShaderStage::Vertex, {positions.buffer, positions.offset, sizeof(clip)});
+				device->Set_Uniforms(ShaderStage::Pixel, {tint.buffer, tint.offset, sizeof(Vector)});
+				device->Draw({world.size()});
+				return true;
+			});
+		bool drawn = false;
+		if (sceneColor)
+			reflection = resolve.Draw(sceneColor, resolvedWidth, sceneSize, resolveBounds, error);
+		if (sceneColor && reflection)
+		{
+			PassDesc pass;
+			pass.colorCount = 1;
+			pass.color[0].texture = target;
+			pass.color[0].load = LoadAction::Clear;
+			device->Begin_Pass(pass);
+			device->Set_Viewport({0, 0, outputWidth, outputHeight, 0, 1});
+			drawn = water.Draw(surface, [](const auto &, auto values, auto) {
+				if (!values.empty())
+					values[0] = {1, 1, 1, 1};
+			});
+			device->End_Pass();
+		}
+		device->End_Frame();
+		ASSERT_TRUE(drawn) << error;
+		EXPECT_EQ(device->Last_Frame_Stats().draws, 3u);
+		const auto read = device->Read_Texture(target, {.y = 1, .width = outputWidth, .height = 1});
+		ASSERT_TRUE(read);
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		while (!device->Readback_Ready(read))
+		{
+			ASSERT_LT(std::chrono::steady_clock::now(), deadline);
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		std::array<Pixel, outputWidth> actual{};
+		ASSERT_TRUE(device->Take_Readback(read, actual.data(), sizeof(actual)));
+		EXPECT_EQ(actual, (std::array<Pixel, outputWidth>{expected[frame], expected[frame], white, white, white, white}));
+	}
+	device->Release_Texture(target);
 }
 
 TEST(RenderPcaWater, DrawsAnAuthoredPcaCapture)
