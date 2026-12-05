@@ -945,7 +945,16 @@ UpdateSleepTime HordeAIUpdate::update()
 		const Bool directStep = HordeContain::canAttemptGroundFormationStep(member, goal);
 		const Bool groundFallback = ai->hasGroundFormationFallback(horde->getID());
 		if (groundFallback && ai->getAIStateType() == AI_MOVE_TO)
+		{
+			const Coord3D& requestedSlot = *ai->getGoalPosition();
+			const Path* path = ai->getPath();
+			const PathNode* end = path ? path->getLastNode() : nullptr;
+			if (refresh && !ai->isWaitingForPath() && end &&
+				distanceSquared(*end->getPosition(), requestedSlot) > sqr(PATHFIND_CELL_SIZE_F) &&
+				distanceSquared(requestedSlot, goal.slot) > sqr(FORMATION_REPATH_DISTANCE))
+				ai->issueGroundFormationFallback(horde->getID(), goal.slot);
 			continue;
+		}
 		if (farFromSlot || (directStep && groundFallback) || (!directStep &&
 			!HordeContain::canSteerToFormationGoal(member, goal) &&
 			(HordeContain::isFormationLineOpen(member, goal.turnInPlace ? goal.slot : goal.position) || !ai->planMemberRoute(goal.slot))))
