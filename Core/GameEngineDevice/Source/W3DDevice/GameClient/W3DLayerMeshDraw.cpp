@@ -431,8 +431,8 @@ struct W3DLayerMeshDraw::SortedProgram
 };
 
 W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
-	const W3DLayerRenderCache &cache)
-	: Device(device), Buffers(buffers), Textures(textures), Cache(cache)
+	const W3DLayerRenderCache &cache, bool liveDefaultMesh)
+	: Device(device), Buffers(buffers), Textures(textures), Cache(cache), LiveDefaultMesh(liveDefaultMesh)
 {
 	if (const char *frame = std::getenv("GENERALSX_TEST_LAYER_MESH_ROWS"))
 	{
@@ -472,6 +472,7 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 
 void W3DLayerMeshDraw::End(unsigned frame)
 {
+	const bool reportRetail = Replaces_Retail_Mesh();
 	Active = false;
 	if (Wants_Picture())
 	{
@@ -486,6 +487,10 @@ void W3DLayerMeshDraw::End(unsigned frame)
 	if (EffectSubmitted || EffectShadowFallbacks)
 		std::fprintf(stderr, "TEST %s-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
 			scope, frame, EffectSubmitted, EffectShadowFallbacks);
+	if (reportRetail)
+		std::fprintf(stderr,
+			"TEST layer-retail-mesh frame=%u immediate=%u sorted=%u immediate_fallback=%u sorted_fallback=%u\n",
+			frame, DefaultMeshSubmitted, DefaultMeshSortedSubmitted, DefaultMeshFallbacks, DefaultMeshSortedFallbacks);
 	if (SortedRanges)
 		std::fprintf(stderr, "TEST %s-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
 			scope, frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
@@ -494,6 +499,7 @@ void W3DLayerMeshDraw::End(unsigned frame)
 	Submitted = 0;
 	EffectSubmitted = 0;
 	EffectShadowFallbacks = 0;
+	DefaultMeshSubmitted = DefaultMeshFallbacks = DefaultMeshSortedSubmitted = DefaultMeshSortedFallbacks = 0;
 	SortedRanges = SortedTriangles = SortedFixedSubmitted = SortedEffectSubmitted = SortedTrianglesSubmitted = 0;
 	Refusals.clear();
 }
@@ -587,12 +593,13 @@ void W3DLayerMeshDraw::Check_Readbacks()
 	AuditLockFailures = 0;
 }
 
-void W3DLayerMeshDraw::Refuse(const char *reason, const std::string &detail)
+bool W3DLayerMeshDraw::Refuse(const char *reason, const std::string &detail)
 {
 	auto &count = Refusals[reason];
 	if (count++ == 0 && !detail.empty())
 		std::fprintf(stderr, "TEST %s-mesh-refusal-detail reason=%s detail=%s\n",
 			Reflection ? "reflection" : "layer", reason, detail.c_str());
+	return false;
 }
 
 std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(const DX8MeshDraw &draw,
@@ -676,7 +683,7 @@ Render::ShaderId W3DLayerMeshDraw::Shader(Render::ShaderStage stage, std::uint64
 	return found->second;
 }
 
-void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
+bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
 	unsigned indexCount, unsigned stride)
 {
 	if (!SortProgramLoaded)
@@ -858,7 +865,7 @@ void W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
 		return Refuse("sorted-effect-texture-binding");
 
-	Submit(draw, geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state.stencilReference.value_or(0));
+	return Submit(draw, geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state.stencilReference.value_or(0));
 }
 
 bool W3DLayerMeshDraw::Effect_Shadow_Ready(const void *texture)
@@ -869,10 +876,41 @@ bool W3DLayerMeshDraw::Effect_Shadow_Ready(const void *texture)
 	return false;
 }
 
-void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
+void W3DLayerMeshDraw::Retail_Mesh_Result(unsigned submitted, unsigned fallback)
+{
+	DefaultMeshSubmitted += submitted;
+	DefaultMeshFallbacks += fallback;
+}
+
+void W3DLayerMeshDraw::Sorted_Default_Mesh_Result(bool submitted)
+{
+	++(submitted ? DefaultMeshSortedSubmitted : DefaultMeshSortedFallbacks);
+}
+
+void W3DLayerMeshDraw::Begin_Effect_Batch()
+{
+	EffectBatch.clear();
+	PreparingEffectBatch = true;
+}
+
+bool W3DLayerMeshDraw::End_Effect_Batch(bool prepared)
+{
+	PreparingEffectBatch = false;
+	if (prepared)
+		for (auto &effect : EffectBatch)
+			if (!Submit_Effect(effect))
+			{
+				prepared = false;
+				break;
+			}
+	EffectBatch.clear();
+	return prepared;
+}
+
+bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 {
 	if (!Active)
-		return;
+		return false;
 	if (!viewport.Width || !viewport.Height)
 		return Refuse("normalmapped-viewport");
 	if (draw.vertices.empty() || draw.indices.empty() ||
@@ -911,8 +949,9 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			return Refuse("normalmapped-alpha-state");
 	}
 
+	PreparedEffect prepared;
+	auto &textures = prepared.textures;
 	RetailPass::BoundStages bound;
-	std::array<Render::TextureBinding, RetailShader::textureSlotCount> textures{};
 	const unsigned firstSamplerOperation = Effect_Operation("AddressU");
 	for (const auto &sampler : draw.samplers)
 	{
@@ -957,7 +996,7 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, pixel->translation, error);
 	if (!base.vertexShader || !base.pixelShader)
 		return Refuse("normalmapped-shader", error);
-	auto [layout, inserted] = EffectLayouts.try_emplace(base.vertexShader.value);
+	auto [layout, inserted] = EffectLayouts.try_emplace(std::pair{base.vertexShader.value, draw.defaultMesh});
 	if (inserted)
 	{
 		std::vector<Render::ShaderInput> inputs;
@@ -969,7 +1008,8 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			inputs.push_back({input.location, usage, input.usageIndex});
 		}
 		Render::VertexLayoutDesc desc;
-		if (!Render::Effect_Layout(Render::Effect_Elements(Render::EffectVertexFormat::Model), inputs, desc))
+		const auto format = draw.defaultMesh ? Render::EffectVertexFormat::DefaultMesh : Render::EffectVertexFormat::Model;
+		if (!Render::Effect_Layout(Render::Effect_Elements(format), inputs, desc))
 			return Refuse("normalmapped-layout");
 		layout->second = Cache.Layout(desc);
 	}
@@ -977,7 +1017,7 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		return Refuse("normalmapped-layout");
 	base.vertexLayout = layout->second;
 	base.targets = Targets;
-	base.label = "normalmapped effect";
+	base.label = draw.defaultMesh ? "default mesh effect" : "normalmapped effect";
 	std::vector<RetailPass::Issue> issues;
 	const auto desc = RetailPass::pipelineFor(pass.state, base, &issues);
 	if (!issues.empty())
@@ -1017,7 +1057,7 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
 		return Refuse("normalmapped-uniforms");
 
-	Geometry geometry;
+	auto &geometry = prepared.geometry;
 	if (draw.source.heldSerial)
 	{
 		geometry.vertices.buffer = Buffers.Find_Rigid_Vertex(draw.source.heldSerial);
@@ -1037,26 +1077,16 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		geometry.indexOffset = ib.offset;
 	}
 
-	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
-		return Refuse("normalmapped-texture-binding");
-	Device.Push_Label(draw.label);
-	Device.Set_Pipeline(pipeline);
-	Device.Set_Viewport({float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height), viewport.MinZ, viewport.MaxZ});
-	Device.Set_Scissor({static_cast<int>(viewport.X), static_cast<int>(viewport.Y), viewport.Width, viewport.Height});
-	Device.Set_Depth_Bias({});
-	Device.Set_Stencil_Reference(pass.state.stencilReference.value_or(0));
-	Device.Set_Vertex_Buffers(0, &geometry.vertices, 1);
-	Device.Set_Index_Buffer(geometry.indices, geometry.indexOffset, Render::IndexFormat::UInt32);
-	Device.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
-	Device.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
-	const auto indexCount = static_cast<std::uint32_t>(draw.indices.size());
-	Device.Draw_Indexed({indexCount});
-	Device.Pop_Label();
-	++Submitted;
-	++EffectSubmitted;
+	prepared.pipeline = pipeline;
+	prepared.vertexUniforms = vertexUniforms;
+	prepared.pixelUniforms = pixelUniforms;
+	prepared.label = draw.label;
+	prepared.indexCount = static_cast<unsigned>(draw.indices.size());
+	prepared.stencilReference = pass.state.stencilReference.value_or(0);
+	prepared.defaultMesh = draw.defaultMesh;
 	if (Wants_Picture())
 	{
-		AuditRow row;
+		auto &row = prepared.audit.emplace();
 		row.model = draw.label;
 		row.vertices = geometry.vertices.buffer;
 		row.indices = geometry.indices;
@@ -1070,18 +1100,63 @@ void W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 			vertexRegisters.booleans == draw.legacyVertexRegisters.booleans &&
 			pixelRegisters.floats == draw.legacyPixelRegisters.floats &&
 			pixelRegisters.booleans == draw.legacyPixelRegisters.booleans;
-		const auto auditRow = AuditRows.size();
-		AuditRows.push_back(std::move(row));
-		std::fprintf(stderr, "TEST layer-normalmapped-row frame=%u row=%zu pass=%u material=%u variant=%s vs=%016llx ps=%016llx vertices=%zu indices=%u held=%d\n",
-			Frame, auditRow, draw.source.meshPass, draw.source.material, draw.label, static_cast<unsigned long long>(vertexHash),
-			static_cast<unsigned long long>(pixelHash), draw.vertices.size(), indexCount, held);
+		prepared.vertexHash = vertexHash;
+		prepared.pixelHash = pixelHash;
+		prepared.vertexCount = static_cast<unsigned>(draw.vertices.size());
+		prepared.meshPass = draw.source.meshPass;
+		prepared.material = draw.source.material;
+		prepared.held = held;
 	}
+	if (!PreparingEffectBatch)
+		return Submit_Effect(prepared);
+	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
+		return Refuse("normalmapped-texture-binding");
+	EffectBatch.push_back(std::move(prepared));
+	return true;
 }
 
-void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
+bool W3DLayerMeshDraw::Submit_Effect(PreparedEffect &prepared)
+{
+	const auto &textures = prepared.textures;
+	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
+		return Refuse("normalmapped-texture-binding");
+	const auto &geometry = prepared.geometry;
+	Device.Push_Label(prepared.label);
+	Device.Set_Pipeline(prepared.pipeline);
+	Device.Set_Viewport({float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height), viewport.MinZ, viewport.MaxZ});
+	Device.Set_Scissor({static_cast<int>(viewport.X), static_cast<int>(viewport.Y), viewport.Width, viewport.Height});
+	Device.Set_Depth_Bias({});
+	Device.Set_Stencil_Reference(prepared.stencilReference);
+	Device.Set_Vertex_Buffers(0, &geometry.vertices, 1);
+	Device.Set_Index_Buffer(geometry.indices, geometry.indexOffset, Render::IndexFormat::UInt32);
+	Device.Set_Uniforms(Render::ShaderStage::Vertex, prepared.vertexUniforms);
+	Device.Set_Uniforms(Render::ShaderStage::Pixel, prepared.pixelUniforms);
+	const bool replace = Replaces_Retail_Mesh();
+	const bool submitted = !replace || Device.Try_Draw_Indexed({prepared.indexCount});
+	if (!replace)
+		Device.Draw_Indexed({prepared.indexCount});
+	Device.Pop_Label();
+	if (!submitted)
+		return Refuse("retail-mesh-submit");
+	++Submitted;
+	if (!prepared.defaultMesh)
+		++EffectSubmitted;
+	if (prepared.audit)
+	{
+		const auto auditRow = AuditRows.size();
+		AuditRows.push_back(std::move(*prepared.audit));
+		std::fprintf(stderr, "TEST layer-%s-row frame=%u row=%zu pass=%u material=%u variant=%s vs=%016llx ps=%016llx vertices=%u indices=%u held=%d\n",
+			prepared.defaultMesh ? "default-mesh" : "normalmapped", Frame, auditRow, prepared.meshPass, prepared.material, prepared.label,
+			static_cast<unsigned long long>(prepared.vertexHash), static_cast<unsigned long long>(prepared.pixelHash),
+			prepared.vertexCount, prepared.indexCount, prepared.held);
+	}
+	return true;
+}
+
+bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 {
 	if (!Active)
-		return;
+		return false;
 	if (draw.insertSnapshot)
 	{
 		++SortedRanges;
@@ -1187,10 +1262,10 @@ void W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	if (!Device.Set_Textures(Render::ShaderStage::Pixel, 0, textures.data(), static_cast<unsigned>(textures.size())))
 		return Refuse("texture-binding");
 
-	Submit(draw, *geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state->stencilReference.value_or(0));
+	return Submit(draw, *geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state->stencilReference.value_or(0));
 }
 
-void W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
+bool W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 	Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 	std::uint8_t stencilReference)
 {
@@ -1203,7 +1278,14 @@ void W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry,
 	Device.Set_Index_Buffer(geometry.indices, geometry.indexOffset, Render::IndexFormat::UInt16);
 	Device.Set_Uniforms(Render::ShaderStage::Vertex, vertexUniforms);
 	Device.Set_Uniforms(Render::ShaderStage::Pixel, pixelUniforms);
-	Device.Draw_Indexed({indexCount, geometry.firstIndex});
+	const Render::DrawIndexedArguments arguments{indexCount, geometry.firstIndex};
+	if (draw.requireSubmission)
+	{
+		if (!Device.Try_Draw_Indexed(arguments))
+			return Refuse("default-mesh-sorted-submit");
+	}
+	else
+		Device.Draw_Indexed(arguments);
 	if (Wants_Picture())
 		Record_Audit(draw, geometry, indexCount, stride);
 	if (draw.insertSnapshot)
@@ -1212,4 +1294,5 @@ void W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry,
 		SortedTrianglesSubmitted += draw.primitiveCount;
 	}
 	++Submitted;
+	return true;
 }

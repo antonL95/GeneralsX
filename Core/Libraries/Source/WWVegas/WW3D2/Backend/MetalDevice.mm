@@ -889,16 +889,22 @@ public:
 
 	void Draw_Indexed(const DrawIndexedArguments &arguments) override
 	{
+		Try_Draw_Indexed(arguments);
+	}
+
+	bool Try_Draw_Indexed(const DrawIndexedArguments &arguments) override
+	{
 		const auto pipeline = Pipelines.find(CurrentPipeline.value);
 		const auto indices = Buffers.find(IndexBuffer.value);
 		if (Encoder == nil || pipeline == Pipelines.end() || indices == Buffers.end() || arguments.indexCount == 0)
-			return;
+			return false;
 		const bool wide = Indices == IndexFormat::UInt32;
 		[Encoder drawIndexedPrimitives:pipeline->second.primitive indexCount:arguments.indexCount
 			indexType:wide ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16 indexBuffer:indices->second
 			indexBufferOffset:IndexOffset + arguments.firstIndex * (wide ? 4 : 2) instanceCount:arguments.instanceCount
 			baseVertex:arguments.baseVertex baseInstance:arguments.firstInstance];
 		++Stats.draws;
+		return true;
 	}
 
 	void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,

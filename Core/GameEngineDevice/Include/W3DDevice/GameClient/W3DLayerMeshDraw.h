@@ -4,8 +4,10 @@
 #include "WW3D2/RenderDevice.h"
 #include "WW3D2/dx8wrapper.h"
 
+#include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,17 +24,23 @@ class W3DLayerMeshDraw final : public DX8MeshDrawObserver, public RetailFX::Laye
 {
 public:
 	W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buffers, W3DLayerTextures &textures,
-		const W3DLayerRenderCache &cache);
+		const W3DLayerRenderCache &cache, bool liveDefaultMesh);
 	~W3DLayerMeshDraw();
 	void Begin(const Render::TargetFormats &formats, unsigned frame, bool reflection = false);
 	void End(unsigned frame);
 	void Check_Readbacks();
 	bool Wants_Picture() const { return Audit && !Reflection && Frame == AuditFrame; }
-	void Mesh_Draw(const DX8MeshDraw &draw) override;
+	bool Mesh_Draw(const DX8MeshDraw &draw) override;
 	bool Scene_Active() const override { return Active; }
 	bool Effect_Scene_Active() const override { return Active; }
+	bool Native_World_Active() const override { return Active && LiveDefaultMesh && !Reflection; }
+	bool Replaces_Retail_Mesh() const override { return Native_World_Active(); }
+	void Retail_Mesh_Result(unsigned submitted, unsigned fallback) override;
+	void Sorted_Default_Mesh_Result(bool submitted) override;
+	void Begin_Effect_Batch() override;
+	bool End_Effect_Batch(bool prepared) override;
 	bool Effect_Shadow_Ready(const void *texture) override;
-	void Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
+	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 
 private:
@@ -60,11 +68,32 @@ private:
 		bool stateEqual = false;
 	};
 
-	void Refuse(const char *reason, const std::string &detail = {});
+	struct PreparedEffect
+	{
+		Geometry geometry;
+		Render::PipelineId pipeline;
+		Render::UniformBinding vertexUniforms;
+		Render::UniformBinding pixelUniforms;
+		std::array<Render::TextureBinding, Render::MaxPixelTextures> textures{};
+		std::optional<AuditRow> audit;
+		const char *label = nullptr;
+		std::uint64_t vertexHash = 0;
+		std::uint64_t pixelHash = 0;
+		unsigned indexCount = 0;
+		unsigned vertexCount = 0;
+		unsigned meshPass = 0;
+		unsigned material = 0;
+		std::uint8_t stencilReference = 0;
+		bool defaultMesh = false;
+		bool held = false;
+	};
+
+	bool Submit_Effect(PreparedEffect &prepared);
+	bool Refuse(const char *reason, const std::string &detail = {});
 	std::optional<Geometry> Resolve_Geometry(const DX8MeshDraw &draw, unsigned indexCount, unsigned stride);
 	void Record_Audit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride);
-	void Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride);
-	void Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
+	bool Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride);
+	bool Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 		Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 		std::uint8_t stencilReference);
 	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::Translation &source,
@@ -74,19 +103,25 @@ private:
 	W3DLayerBuffers &Buffers;
 	W3DLayerTextures &Textures;
 	const W3DLayerRenderCache &Cache;
+	const bool LiveDefaultMesh;
 	Render::TargetFormats Targets;
-	std::map<std::uint32_t, Render::VertexLayoutId> EffectLayouts;
+	std::map<std::pair<std::uint32_t, bool>, Render::VertexLayoutId> EffectLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
 	std::map<std::string, unsigned> Refusals;
 	std::unique_ptr<SortedProgram> SortProgram;
 	Render::TextureId SortedWhite;
 	std::vector<AuditRow> AuditRows;
+	std::vector<PreparedEffect> EffectBatch;
 	unsigned AuditFrame = 0;
 	unsigned Frame = 0;
 	unsigned AuditLockFailures = 0;
 	unsigned Submitted = 0;
 	unsigned EffectSubmitted = 0;
 	unsigned EffectShadowFallbacks = 0;
+	unsigned DefaultMeshSubmitted = 0;
+	unsigned DefaultMeshFallbacks = 0;
+	unsigned DefaultMeshSortedSubmitted = 0;
+	unsigned DefaultMeshSortedFallbacks = 0;
 	unsigned SortedRanges = 0;
 	unsigned SortedTriangles = 0;
 	unsigned SortedFixedSubmitted = 0;
@@ -95,5 +130,6 @@ private:
 	bool Audit = false;
 	bool Reflection = false;
 	bool Active = false;
+	bool PreparingEffectBatch = false;
 	bool SortProgramLoaded = false;
 };

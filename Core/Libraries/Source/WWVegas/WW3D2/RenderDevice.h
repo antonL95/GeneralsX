@@ -727,6 +727,7 @@ public:
 
 	virtual void Draw(const DrawArguments &arguments) = 0;
 	virtual void Draw_Indexed(const DrawIndexedArguments &arguments) = 0;
+	virtual bool Try_Draw_Indexed(const DrawIndexedArguments &) { return false; }
 
 	virtual void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,
 		const TextureRegion &destinationRegion) = 0;

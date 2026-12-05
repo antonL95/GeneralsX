@@ -265,14 +265,17 @@ struct DX8MeshDraw
 	const DX8SortSnapshot *insertSnapshot = nullptr;
 	const SortedRetailEffectData *effect = nullptr;
 	const RenderStateStruct *effectState = nullptr;
+	bool requireSubmission = false;
 };
 
 class DX8MeshDrawObserver
 {
 public:
 	DX8MeshDrawObserver();
-	virtual void Mesh_Draw(const DX8MeshDraw &draw) = 0;
+	virtual bool Mesh_Draw(const DX8MeshDraw &draw) = 0;
 	virtual bool Scene_Active() const = 0;
+	virtual bool Native_World_Active() const = 0;
+	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
 	virtual bool Wants_Sort_Snapshot() const = 0;
 
 	Matrix4x4 projection;
@@ -697,6 +700,10 @@ public:
 	static void State_Snapshot_Frame(unsigned frame);
 	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
 	static bool Mesh_Draw_Tracked() { return MeshDrawObserver && MeshDrawObserver->Scene_Active(); }
+	static bool Native_World_Active()
+	{
+		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Native_World_Active();
+	}
 	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
 	static DX8SortSnapshot Capture_Sort_Insert();
 	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);
@@ -706,9 +713,9 @@ public:
 	{
 		Draw(D3DPT_TRIANGLELIST, startIndex, polygonCount, minVertex, vertexCount, nullptr, &insertSnapshot, source);
 	}
-	static void Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
+	static bool Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
-		const DX8SortSnapshot &insertSnapshot);
+		const DX8SortSnapshot &insertSnapshot, bool replace = false);
 	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned short firstIndex,
 		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount,
 		std::source_location source = std::source_location::current())

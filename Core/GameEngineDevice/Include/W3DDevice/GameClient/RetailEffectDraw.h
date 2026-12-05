@@ -113,14 +113,19 @@ struct LayerMeshDraw
 	std::span<const std::pair<std::uint32_t, std::uint32_t>> states;
 	std::span<const LayerMeshSampler> samplers;
 	const char *label = nullptr;
+	bool defaultMesh = false;
 };
 
 class LayerMeshObserver
 {
 public:
 	virtual bool Effect_Scene_Active() const = 0;
+	virtual bool Replaces_Retail_Mesh() const = 0;
+	virtual void Retail_Mesh_Result(unsigned submitted, unsigned fallback) = 0;
+	virtual void Begin_Effect_Batch() = 0;
+	virtual bool End_Effect_Batch(bool prepared) = 0;
 	virtual bool Effect_Shadow_Ready(const void *texture) = 0;
-	virtual void Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
+	virtual bool Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
 
 protected:
 	~LayerMeshObserver() = default;

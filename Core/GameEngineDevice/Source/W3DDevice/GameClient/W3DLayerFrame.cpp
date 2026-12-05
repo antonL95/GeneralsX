@@ -9,6 +9,8 @@
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
 #include <chrono>
+#include <cstdlib>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -17,18 +19,21 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 	auto device = Render::Create_Device(backend, nativeWindow, error);
 	if (!device)
 		return nullptr;
-	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device)));
+	const char *liveMesh = std::getenv("GENERALSX_TEST_LAYER_LIVE_MESH");
+	const bool liveDefaultMesh = backend == Render::Backend::Metal && device->Caps().shaderPipelines &&
+		liveMesh && std::string_view(liveMesh) == "1";
+	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device), liveDefaultMesh));
 }
 
-W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
-	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
+W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh)
+	: Layer(std::move(device)), LiveDefaultMesh(liveDefaultMesh), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
 	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer, *Mirrors)), Post(std::make_unique<W3DLayerPost>(*Layer))
 {
 	if (Layer->Caps().shaderPipelines)
 	{
 		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
 		ShadowCasters = std::make_unique<W3DLayerShadows>(*Layer, *Mirrors, *Cache);
-		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache);
+		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache, LiveDefaultMesh);
 		TerrainScene = std::make_unique<W3DLayerTerrainScene>(*Layer, *BufferTwins, *Mirrors, *Cache);
 	}
 }
@@ -364,7 +369,8 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		Layer->End_Pass();
 	}
 
-	const bool fromOldScene = OldScene != nullptr && OldScene->pixels != nullptr && OldScene->width > 0 && OldScene->height > 0;
+	const bool fromOldScene = !LiveDefaultMesh && OldScene != nullptr && OldScene->pixels != nullptr &&
+		OldScene->width > 0 && OldScene->height > 0;
 	if (fromOldScene)
 		Upload_Picture(*OldScene, OldSceneTexture, OldSceneWidth, OldSceneHeight, "old scene");
 	const Render::TextureId nativeScene = Scene.resolved ? Scene.resolved : Scene.color;
@@ -374,7 +380,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	const int postHeight = fromOldScene ? OldSceneHeight : gameHeight;
 
 	const auto interfaceOutput = Draw_Interface(postOutput, postWidth, postHeight);
-	const bool showOld = !interfaceOutput && oldFrame != nullptr && OldFrame;
+	const bool showOld = !LiveDefaultMesh && !interfaceOutput && oldFrame != nullptr && OldFrame;
 	const Render::TextureId shown = interfaceOutput ? interfaceOutput : showOld ? OldFrame : postOutput;
 	const int shownWidth = showOld ? OldFrameWidth : postWidth;
 	const int shownHeight = showOld ? OldFrameHeight : postHeight;

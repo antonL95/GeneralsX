@@ -791,15 +791,18 @@ const Render::StateBlock *DX8Wrapper::Find_Sort_Insert(DX8SortSnapshot snapshot)
 	return &StateSnapshotTable.Block(snapshot.id);
 }
 
-void DX8Wrapper::Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
+bool DX8Wrapper::Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 	unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
-	const DX8SortSnapshot &insertSnapshot)
+	const DX8SortSnapshot &insertSnapshot, bool replace)
 {
 	if (!Mesh_Draw_Tracked())
-		return;
+		return false;
 	const auto id = Capture_Tracked_State();
-	MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(id), render_state, Textures, D3DPT_TRIANGLELIST,
-		firstIndex, polygonCount, minVertex, vertexCount, false, &insertSnapshot, &effect, &state});
+	const bool submitted = MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(id), render_state, Textures, D3DPT_TRIANGLELIST,
+		firstIndex, polygonCount, minVertex, vertexCount, false, &insertSnapshot, &effect, &state, replace});
+	if (replace)
+		MeshDrawObserver->Sorted_Default_Mesh_Result(submitted);
+	return submitted;
 }
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)

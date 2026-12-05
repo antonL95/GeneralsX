@@ -3264,7 +3264,7 @@ AGAIN:
 					return value && value[0] == '1' && value[1] == '\0';
 				}();
 				double oldFrameReadMs = 0.0;
-				if (m_layerFrame)
+				if (m_layerFrame && !m_layerFrame->Uses_Native_World())
 				{
 					const auto readStart = RenderClock::now();
 					const bool oldFrameRead = PictureDump::Read_Back_Buffer(oldFramePixels, oldFrame.width, oldFrame.height);
@@ -3279,9 +3279,9 @@ AGAIN:
 							PictureDump::Write_BGRA(oldPath, oldFrame.width, oldFrame.height, oldFrame.pixels, oldFrame.width * 4);
 						}
 					}
-					if (uiTestCapture == nullptr)
-						DX8Wrapper::Present();
 				}
+				if (m_layerFrame && uiTestCapture == nullptr)
+					DX8Wrapper::Present();
 #endif
 #ifdef SAGE_USE_SDL3
 				if (m_layerFrame)

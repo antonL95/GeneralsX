@@ -68,6 +68,7 @@ public:
 	const W3DLayerScene *Active_Scene() const { return ScenePassOpen ? &Scene : nullptr; }
 	void Abandon();
 	bool Frame_Open() const { return FrameOpen; }
+	bool Uses_Native_World() const { return LiveDefaultMesh; }
 	std::uint64_t Frames_Opened() const { return Opened; }
 	std::uint64_t Frames_Ended() const { return Ended; }
 	Render::Device &Device() { return *Layer; }
@@ -78,7 +79,7 @@ public:
 	W3DLayerShadows *Shadows() { return ShadowCasters.get(); }
 
 private:
-	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
+	W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh);
 	bool Ensure_Scene(int width, int height);
 	void Begin_Scene_Pass();
 	Render::TextureId Draw_Interface(Render::TextureId postOutput, int width, int height);
@@ -88,6 +89,7 @@ private:
 	void End();
 
 	std::unique_ptr<Render::Device> Layer;
+	const bool LiveDefaultMesh;
 	std::unique_ptr<W3DLayerTextures> Mirrors;
 	std::unique_ptr<W3DLayerBuffers> BufferTwins;
 	std::unique_ptr<W3DLayerRenderCache> Cache;

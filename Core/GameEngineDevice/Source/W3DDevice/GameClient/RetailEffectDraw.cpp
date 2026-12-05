@@ -891,20 +891,10 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	EffectBindings bindings;
 	if ((!layerOnly && !device) || !m_data->resolve(setBinding, getTexture, bindings))
 		return false;
-	const bool drawn = layerOnly || m_data->drawResolved(device, bindings, [&](ScopedDeviceState &state) {
-		if (!m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
-			return state.setRenderState(type, value);
-		}, mesh))
+	const auto submitLayer = [&] {
+		auto *observer = layerSource && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+		if (!observer)
 			return false;
-		if (sorted)
-			return drawSortedRange(device, *sorted);
-		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
-			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
-	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
-	if (!drawn || !layerSource || sorted)
-		return drawn;
-	if (auto *observer = Layer_Mesh_Observer_For_Draw())
-	{
 		std::vector<std::pair<std::uint32_t, std::uint32_t>> states(m_data->states.begin(), m_data->states.end());
 		m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
 			if (type != D3DRS_SEPARATEALPHABLENDENABLE)
@@ -918,10 +908,24 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 			const bool white = bindings.textures[sampler.slot] == m_data->white.get();
 			samplers[count++] = {sampler.slot, white ? nullptr : layerSource->texture(sampler.texture), sampler.states, white};
 		}
-		observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps, setBinding,
-			bindings.vertex, bindings.pixel, states, {samplers.data(), count}, m_data->label.c_str()});
-	}
-	return true;
+		return observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps, setBinding,
+			bindings.vertex, bindings.pixel, states, {samplers.data(), count}, m_data->label.c_str(), m_data->useCategoryDepthAndCull});
+	};
+	if (layerOnly)
+		return submitLayer();
+	const bool drawn = m_data->drawResolved(device, bindings, [&](ScopedDeviceState &state) {
+		if (!m_data->applyMeshState([&](D3DRENDERSTATETYPE type, DWORD value) {
+			return state.setRenderState(type, value);
+		}, mesh))
+			return false;
+		if (sorted)
+			return drawSortedRange(device, *sorted);
+		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
+			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
+	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
+	if (drawn)
+		submitLayer();
+	return drawn;
 }
 
 std::shared_ptr<const NativePass::PreparedSortedDraw> NativePass::prepareSorted(const SetBinding &setBinding,

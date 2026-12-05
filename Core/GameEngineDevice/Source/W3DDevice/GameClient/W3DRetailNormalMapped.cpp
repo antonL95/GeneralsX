@@ -545,7 +545,10 @@ bool drawEffectPass(
 	}
 
 	std::optional<LayerMeshSource> layerSource;
-	auto *layer = normalMapped && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	auto *layer = !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	const bool replace = layer && layer->Replaces_Retail_Mesh();
+	if (!normalMapped && !replace)
+		layer = nullptr;
 	if (layer)
 	{
 		layerSource = {heldDraw ? heldDraw->serial : 0, static_cast<unsigned>(meshPass), static_cast<unsigned>(materialId),
@@ -560,23 +563,41 @@ bool drawEffectPass(
 			}};
 	}
 	const bool layerShadowReady = !layer || !useShadows || layer->Effect_Shadow_Ready(shadow);
-	const auto draw = [&](NativePass &effectPass, bool shadowPass = false) {
-		const auto *source = layerSource && (!shadowPass || layerShadowReady) ? &*layerSource : nullptr;
+	const auto draw = [&](NativePass &effectPass, bool shadowPass = false, bool layerOnly = false) {
+		const auto *source = layerSource && (!replace || layerOnly) && (!shadowPass || layerShadowReady)
+			? &*layerSource : nullptr;
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "",
-			sorted, source);
-		if (drawn && heldObserver != nullptr)
+			sorted, source, layerOnly);
+		if (drawn && !layerOnly && heldObserver != nullptr)
 			heldObserver->Rigid_Drawn(*heldDraw);
-		else if (drawn && !sorted)
+		else if (drawn && !layerOnly && !sorted)
 			DX8Wrapper::User_Pointer_Drawn(writer, {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 		return drawn;
 	};
 	const auto variant = (havePoint ? 1u : 0u) | (fog[0][0] != 0.0f ? 2u : 0u);
 	const auto &shadowedPass = runtime->shadowed[variant];
-	const bool drewShadows = useShadows && shadowedPass && runtime->composite &&
-		draw(*shadowedPass, true) && draw(*runtime->composite, true);
-	const bool drawn = drewShadows || draw(*pass);
-	if (drewShadows && layerSource && !layerShadowReady)
+	const bool shadowPair = useShadows && shadowedPass && runtime->composite;
+	bool drewShadows = false;
+	bool drawn = false;
+	if (replace)
+	{
+		if (shadowPair && layerShadowReady)
+		{
+			layer->Begin_Effect_Batch();
+			const bool prepared = draw(*shadowedPass, true, true) && draw(*runtime->composite, true, true);
+			drewShadows = layer->End_Effect_Batch(prepared);
+		}
+		drawn = shadowPair ? drewShadows : draw(*pass, false, true);
+		const unsigned passCount = shadowPair ? 2 : 1;
+		layer->Retail_Mesh_Result(drawn ? passCount : 0, drawn ? 0 : passCount);
+	}
+	if (!drawn)
+	{
+		drewShadows = shadowPair && draw(*shadowedPass, true) && draw(*runtime->composite, true);
+		drawn = drewShadows || draw(*pass);
+	}
+	if (drewShadows && !replace && layerSource && !layerShadowReady)
 		pass->drawNormalMapped(nullptr, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, {}, nullptr,
 			&*layerSource, true);
@@ -665,15 +686,20 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 	if (!device || runs.empty())
 		return 0;
 	const auto &first = runs.front();
+	const auto *layer = Layer_Mesh_Observer_For_Draw();
+	const bool replace = layer && layer->Replaces_Retail_Mesh();
 	const auto observe = [&](const SortedRetailEffectRange &range) {
-		DX8Wrapper::Observe_Sorted_Effect(first.state, first.effect, range.startIndex, range.polygonCount,
-			range.minVertex, range.vertexCount, first.insertSnapshot);
+		return DX8Wrapper::Observe_Sorted_Effect(first.state, first.effect, range.startIndex, range.polygonCount,
+			range.minVertex, range.vertexCount, first.insertSnapshot, replace);
 	};
 	if (runs.size() == 1)
 	{
+		if (replace && observe(first.range))
+			return 1;
 		if (!drawSortedRetailMesh(device, first))
 			return 0;
-		observe(first.range);
+		if (!replace)
+			observe(first.range);
 		return 1;
 	}
 
@@ -702,16 +728,19 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 		merged.polygonCount += next.polygonCount;
 		++count;
 	}
-	if (NativePass::drawPreparedSorted(device, *prepared, merged))
-	{
-		observe(merged);
+	const auto submit = [&](const SortedRetailEffectRange &range) {
+		if (replace && observe(range))
+			return true;
+		if (!NativePass::drawPreparedSorted(device, *prepared, range))
+			return false;
+		if (!replace)
+			observe(range);
+		return true;
+	};
+	if (submit(merged))
 		return count;
-	}
-	if (count > 1 && NativePass::drawPreparedSorted(device, *prepared, first.range))
-	{
-		observe(first.range);
+	if (count > 1 && submit(first.range))
 		return 1;
-	}
 	return 0;
 }
 
