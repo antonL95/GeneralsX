@@ -187,6 +187,8 @@ set(WW3D2_SRC
     RenderHeldArrays.h
     RenderSkinStreams.cpp
     RenderSkinStreams.h
+    RenderEffectLayouts.cpp
+    RenderEffectLayouts.h
     RenderVertexElements.cpp
     RenderVertexElements.h
     RenderTextureWW3DFormat.cpp

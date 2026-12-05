@@ -6,12 +6,14 @@ add_executable(z_render_test
     ${render_dir}/FrameMath.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
     RenderUniformLayoutTest.cpp
+    ${render_test_dir}/RenderEffectLayoutsTest.cpp
     ${render_test_dir}/RenderTextureConvertTest.cpp
     ${render_test_dir}/RenderTextureDirtyRectTest.cpp
     ${render_test_dir}/RenderTextureFormatTest.cpp
     ${render_test_dir}/RenderVertexElementsTest.cpp
     ${render_dir}/FrameMath.cpp
     ${render_dir}/RenderDevice.cpp
+    ${render_dir}/RenderEffectLayouts.cpp
     ${render_dir}/RenderTextureConvert.cpp
     ${render_dir}/RenderTextureDesc.cpp
     ${render_dir}/RenderTextureDirtyRect.cpp

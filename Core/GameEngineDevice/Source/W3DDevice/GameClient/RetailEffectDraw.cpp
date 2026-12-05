@@ -2,10 +2,14 @@
 
 #if defined(__linux__) || defined(__APPLE__)
 #include "WW3D2/layertexturehook.h"
+#include "WW3D2/RenderEffectLayouts.h"
 #include <d3d9.h>
 #endif
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <initializer_list>
 #include <bit>
 #include <cstdio>
 #include <cstring>
@@ -17,6 +21,77 @@ namespace RetailFX
 #if defined(__linux__) || defined(__APPLE__)
 namespace
 {
+
+template<typename Vertex>
+constexpr bool matchesTable(Render::EffectVertexFormat format, std::initializer_list<std::size_t> offsets)
+{
+	const auto table = Render::Effect_Format(format);
+	if (table.stride != sizeof(Vertex) || table.count != offsets.size())
+		return false;
+	std::uint32_t index = 0;
+	for (const std::size_t offset : offsets)
+		if (table.elements[index++].offset != offset)
+			return false;
+	return true;
+}
+
+static_assert(matchesTable<WaterVertex>(Render::EffectVertexFormat::Water, {0, offsetof(WaterVertex, terrain)}));
+static_assert(matchesTable<WaterVertex>(Render::EffectVertexFormat::PcaWater,
+	{0, offsetof(WaterVertex, terrain), offsetof(WaterVertex, uv), offsetof(WaterVertex, wave)}));
+static_assert(matchesTable<RiverWaterVertex>(Render::EffectVertexFormat::RiverWater,
+	{0, offsetof(RiverWaterVertex, color), offsetof(RiverWaterVertex, uv), offsetof(RiverWaterVertex, edge)}));
+static_assert(matchesTable<TerrainVertex>(Render::EffectVertexFormat::Terrain,
+	{0, offsetof(TerrainVertex, normal), offsetof(TerrainVertex, diffuse), offsetof(TerrainVertex, uv)}));
+static_assert(matchesTable<TerrainVertex>(Render::EffectVertexFormat::ShadowTerrain,
+	{0, offsetof(TerrainVertex, normal), offsetof(TerrainVertex, fill), offsetof(TerrainVertex, uv)}));
+static_assert(matchesTable<NormalMappedVertex>(Render::EffectVertexFormat::Model,
+	{0, offsetof(NormalMappedVertex, normal), offsetof(NormalMappedVertex, tangent), offsetof(NormalMappedVertex, bitangent),
+	offsetof(NormalMappedVertex, uv)}));
+static_assert(matchesTable<NormalMappedVertex>(Render::EffectVertexFormat::DefaultMesh,
+	{0, offsetof(NormalMappedVertex, normal), offsetof(NormalMappedVertex, uv), offsetof(NormalMappedVertex, uv1),
+	offsetof(NormalMappedVertex, color)}));
+static_assert(matchesTable<VegetationVertex>(Render::EffectVertexFormat::Vegetation,
+	{0, offsetof(VegetationVertex, normal), offsetof(VegetationVertex, uv), offsetof(VegetationVertex, sway),
+	offsetof(VegetationVertex, color)}));
+
+BYTE declarationType(Render::AttributeFormat format)
+{
+	switch (format)
+	{
+	case Render::AttributeFormat::Float1: return D3DDECLTYPE_FLOAT1;
+	case Render::AttributeFormat::Float2: return D3DDECLTYPE_FLOAT2;
+	case Render::AttributeFormat::Float3: return D3DDECLTYPE_FLOAT3;
+	case Render::AttributeFormat::ColorBGRA8: return D3DDECLTYPE_D3DCOLOR;
+	default: return D3DDECLTYPE_FLOAT4;
+	}
+}
+
+BYTE declarationUsage(Render::VertexUsage usage)
+{
+	switch (usage)
+	{
+	case Render::VertexUsage::Normal: return D3DDECLUSAGE_NORMAL;
+	case Render::VertexUsage::Color: return D3DDECLUSAGE_COLOR;
+	case Render::VertexUsage::TexCoord: return D3DDECLUSAGE_TEXCOORD;
+	case Render::VertexUsage::Tangent: return D3DDECLUSAGE_TANGENT;
+	case Render::VertexUsage::Binormal: return D3DDECLUSAGE_BINORMAL;
+	default: return D3DDECLUSAGE_POSITION;
+	}
+}
+
+std::array<D3DVERTEXELEMENT9, Render::MaxEffectElements + 1> effectDeclaration(Render::EffectVertexFormat format)
+{
+	const auto table = Render::Effect_Format(format);
+	std::array<D3DVERTEXELEMENT9, Render::MaxEffectElements + 1> declaration{};
+	for (std::uint32_t index = 0; index < table.count; ++index)
+	{
+		const auto &element = table.elements[index];
+		declaration[index] = {0, static_cast<WORD>(element.offset), declarationType(element.format), D3DDECLMETHOD_DEFAULT,
+			declarationUsage(element.usage), static_cast<BYTE>(element.usageIndex)};
+	}
+	declaration[table.count] = D3DDECL_END();
+	return declaration;
+}
 
 template<typename T>
 struct Release
@@ -440,61 +515,13 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 		Layer_Effect_Texture_Written(texture, 0);
 	}
 
-	const D3DVERTEXELEMENT9 declaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(WaterVertex, terrain)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		D3DDECL_END()
-	};
-	const D3DVERTEXELEMENT9 pcaDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(WaterVertex, terrain)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		{0, static_cast<WORD>(offsetof(WaterVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		{0, static_cast<WORD>(offsetof(WaterVertex, wave)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
-		D3DDECL_END()
-	};
-	const D3DVERTEXELEMENT9 riverDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(RiverWaterVertex, color)), D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-		{0, static_cast<WORD>(offsetof(RiverWaterVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		{0, static_cast<WORD>(offsetof(RiverWaterVertex, edge)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
-		D3DDECL_END()
-	};
-	const auto terrainColor = static_cast<WORD>(shadowTerrain ? offsetof(TerrainVertex, fill) : offsetof(TerrainVertex, diffuse));
-	const D3DVERTEXELEMENT9 terrainDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(TerrainVertex, normal)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		{0, terrainColor, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-		{0, static_cast<WORD>(offsetof(TerrainVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		D3DDECL_END()
-	};
-	const D3DVERTEXELEMENT9 modelDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, normal)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, tangent)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TANGENT, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, bitangent)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_BINORMAL, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		D3DDECL_END()
-	};
-	const D3DVERTEXELEMENT9 defaultDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, normal)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, uv1)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
-		{0, static_cast<WORD>(offsetof(NormalMappedVertex, color)), D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-		D3DDECL_END()
-	};
-	const D3DVERTEXELEMENT9 vegetationDeclaration[] = {
-		{0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-		{0, static_cast<WORD>(offsetof(VegetationVertex, normal)), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_NORMAL, 0},
-		{0, static_cast<WORD>(offsetof(VegetationVertex, uv)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-		{0, static_cast<WORD>(offsetof(VegetationVertex, sway)), D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
-		{0, static_cast<WORD>(offsetof(VegetationVertex, color)), D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-		D3DDECL_END()
-	};
+	const auto format = terrain ? (shadowTerrain ? Render::EffectVertexFormat::ShadowTerrain : Render::EffectVertexFormat::Terrain) :
+		model ? Render::EffectVertexFormat::Model : defaultMesh ? Render::EffectVertexFormat::DefaultMesh :
+		vegetation ? Render::EffectVertexFormat::Vegetation : river ? Render::EffectVertexFormat::RiverWater :
+		pcaWater ? Render::EffectVertexFormat::PcaWater : Render::EffectVertexFormat::Water;
+	const auto declaration = effectDeclaration(format);
 	IDirect3DVertexDeclaration9 *decl = nullptr;
-	if (FAILED(device->CreateVertexDeclaration(terrain ? terrainDeclaration : model ? modelDeclaration :
-		defaultMesh ? defaultDeclaration : vegetation ? vegetationDeclaration :
-		river ? riverDeclaration : pcaWater ? pcaDeclaration : declaration, &decl)))
+	if (FAILED(device->CreateVertexDeclaration(declaration.data(), &decl)))
 		return nullptr;
 	data->declaration.reset(decl);
 	data->vertex.reset(static_cast<IDirect3DVertexShader9 *>(createShader(true, data->vs.tokens.data())));
