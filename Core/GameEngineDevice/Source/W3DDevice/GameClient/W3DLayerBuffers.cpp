@@ -118,6 +118,8 @@ W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device), Rigid(
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	HashWriters = CountWriters && std::getenv("GENERALSX_TEST_WRITER_HASH") != nullptr;
+	if (const char *every = std::getenv("GENERALSX_TEST_HELD_TRIM_EVERY"); every && CountWriters)
+		ForcedTrimEvery = static_cast<unsigned>(std::strtoul(every, nullptr, 10));
 	DX8Wrapper::Set_Buffer_Observer(this);
 	RetailFX::Set_Rigid_Mesh_Observer(this);
 	RetailFX::Set_Held_Array_Observer(this);
@@ -282,6 +284,26 @@ void W3DLayerBuffers::Set_In_Frame(bool inFrame)
 	Drain_Rigid_Releases();
 	Rigid.Next_Frame();
 	Held.Next_Frame();
+	Trim_Held();
+}
+
+void W3DLayerBuffers::Trim_Held()
+{
+	constexpr std::uint64_t UnusedFrames = 300;
+	const bool forced = ForcedTrimEvery != 0 && FrameSerial % ForcedTrimEvery == 0;
+	const std::uint64_t window = forced ? 0 : UnusedFrames;
+	const auto report = [&](const char *set, Render::HeldArrays &arrays) {
+		const Render::HeldTrim trim = arrays.Trim(window);
+		if (trim.arrays == 0)
+			return;
+		const Render::HeldArrayStats &stats = arrays.Stats();
+		std::fprintf(stderr,
+			"TEST layer-held-trim frame=%u set=%s forced=%d trimmed=%llu bytes=%llu arrays=%llu held_bytes=%llu\n", Frame, set,
+			forced ? 1 : 0, static_cast<unsigned long long>(trim.arrays), static_cast<unsigned long long>(trim.bytes),
+			static_cast<unsigned long long>(stats.arrays), static_cast<unsigned long long>(stats.heldBytes));
+	};
+	report("rigid", Rigid);
+	report("held", Held);
 }
 
 void W3DLayerBuffers::Drain_Rigid_Releases()

@@ -58,6 +58,7 @@ HeldWrite HeldArrays::Write(std::uint64_t key, std::uint64_t generation, const v
 			return outcome;
 		}
 		entry.generation = generation;
+		entry.usedFrame = Frame;
 		++Totals.created;
 		++Totals.arrays;
 		outcome.result = HeldWriteResult::Created;
@@ -67,6 +68,7 @@ HeldWrite HeldArrays::Write(std::uint64_t key, std::uint64_t generation, const v
 		return outcome;
 	}
 	Entry &entry = found->second;
+	entry.usedFrame = Frame;
 	outcome.vertices = entry.vertices;
 	outcome.indices = entry.indices;
 	if (entry.generation == generation)
@@ -125,7 +127,29 @@ void HeldArrays::Mark_Drawn(std::uint64_t key)
 {
 	const auto found = Entries.find(key);
 	if (found != Entries.end())
-		found->second.drawnFrame = Frame;
+		found->second.drawnFrame = found->second.usedFrame = Frame;
+}
+
+HeldTrim HeldArrays::Trim(std::uint64_t unusedFrames)
+{
+	HeldTrim trim;
+	for (auto it = Entries.begin(); it != Entries.end();)
+	{
+		if (Frame - it->second.usedFrame <= unusedFrames)
+		{
+			++it;
+			continue;
+		}
+		const std::uint64_t bytes = static_cast<std::uint64_t>(it->second.vertexBytes) + it->second.indexBytes;
+		Free(it->second);
+		--Totals.arrays;
+		++trim.arrays;
+		trim.bytes += bytes;
+		it = Entries.erase(it);
+	}
+	Totals.trimmed += trim.arrays;
+	Totals.trimmedBytes += trim.bytes;
+	return trim;
 }
 
 void HeldArrays::Release(std::uint64_t key)

@@ -286,3 +286,91 @@ TEST(RenderHeldArrays, IndexOnlyArraysAreHeldReplacedAndCopiedWithoutAVertexBuff
 	held.Release(20);
 	EXPECT_EQ(held.Stats().heldBytes, 0u);
 }
+
+TEST(RenderHeldArrays, TrimFreesOnlyArraysUnusedForTheWindow)
+{
+	auto device = Make_Held_Device();
+	ASSERT_TRUE(device);
+	HeldArrays held(*device);
+	const auto drawn = Pattern(68, 1);
+	const auto edge = Pattern(136, 2);
+	const auto idle = Pattern(204, 3);
+	const auto indices = Pattern(12, 4);
+	held.Write(1, 1, drawn.data(), Size(drawn), indices.data(), Size(indices));
+	held.Write(2, 1, edge.data(), Size(edge), nullptr, 0);
+	held.Write(3, 1, idle.data(), Size(idle), indices.data(), Size(indices));
+	held.Mark_Drawn(3);
+	for (int frame = 0; frame < 2; ++frame)
+	{
+		held.Next_Frame();
+		held.Write(2, 1, edge.data(), Size(edge), nullptr, 0);
+		held.Mark_Drawn(2);
+	}
+	for (int frame = 0; frame < 3; ++frame)
+	{
+		held.Next_Frame();
+		held.Write(1, 1, drawn.data(), Size(drawn), indices.data(), Size(indices));
+		held.Mark_Drawn(1);
+	}
+	held.Next_Frame();
+	const HeldTrim trim = held.Trim(4);
+	EXPECT_EQ(trim.arrays, 1u);
+	EXPECT_EQ(trim.bytes, 216u);
+	EXPECT_FALSE(held.Vertex_Buffer(3));
+	EXPECT_FALSE(held.Index_Buffer(3));
+	EXPECT_TRUE(held.Vertex_Buffer(2));
+	EXPECT_EQ(Read_Held(*device, held.Vertex_Buffer(1), 0, Size(drawn)), drawn);
+	EXPECT_EQ(Read_Held(*device, held.Vertex_Buffer(2), 0, Size(edge)), edge);
+	EXPECT_EQ(held.Stats().arrays, 2u);
+	EXPECT_EQ(held.Stats().heldBytes, 68u + 12u + 136u);
+	EXPECT_EQ(held.Stats().trimmed, 1u);
+	EXPECT_EQ(held.Stats().trimmedBytes, 216u);
+	held.Next_Frame();
+	EXPECT_EQ(held.Trim(4).arrays, 1u);
+	EXPECT_FALSE(held.Vertex_Buffer(2));
+	EXPECT_TRUE(held.Vertex_Buffer(1));
+}
+
+TEST(RenderHeldArrays, ATrimmedArrayComesBackCreatedWithTheCallersBytes)
+{
+	auto device = Make_Held_Device();
+	ASSERT_TRUE(device);
+	HeldArrays held(*device);
+	const auto before = Pattern(68, 1);
+	const auto after = Pattern(68, 9);
+	const auto indices = Pattern(12, 3);
+	const auto newIndices = Pattern(12, 7);
+	held.Write(5, 1, before.data(), Size(before), indices.data(), Size(indices));
+	held.Mark_Drawn(5);
+	held.Next_Frame();
+	EXPECT_EQ(held.Write(5, 1, after.data(), Size(after), newIndices.data(), Size(newIndices)).result, HeldWriteResult::Same);
+	held.Next_Frame();
+	EXPECT_EQ(held.Trim(0).arrays, 1u);
+	EXPECT_EQ(held.Stats().arrays, 0u);
+	EXPECT_EQ(held.Stats().heldBytes, 0u);
+	const HeldWrite write = held.Write(5, 1, after.data(), Size(after), newIndices.data(), Size(newIndices));
+	EXPECT_EQ(write.result, HeldWriteResult::Created);
+	EXPECT_EQ(write.vertices.value, held.Vertex_Buffer(5).value);
+	EXPECT_EQ(Read_Held(*device, write.vertices, 0, Size(after)), after);
+	EXPECT_EQ(Read_Held(*device, write.indices, 0, Size(newIndices)), newIndices);
+	EXPECT_EQ(held.Generation(5), 1u);
+}
+
+TEST(RenderHeldArrays, ATrimmedIndexOnlyArrayComesBackCreated)
+{
+	auto device = Make_Held_Device();
+	ASSERT_TRUE(device);
+	HeldArrays held(*device);
+	const auto before = Pattern(24, 1);
+	const auto after = Pattern(24, 5);
+	held.Write(8, 2, nullptr, 0, before.data(), Size(before));
+	held.Mark_Drawn(8);
+	held.Next_Frame();
+	held.Next_Frame();
+	EXPECT_EQ(held.Trim(0).bytes, 24u);
+	EXPECT_FALSE(held.Index_Buffer(8));
+	const HeldWrite write = held.Write(8, 2, nullptr, 0, after.data(), Size(after));
+	EXPECT_EQ(write.result, HeldWriteResult::Created);
+	EXPECT_FALSE(write.vertices);
+	EXPECT_EQ(Read_Held(*device, write.indices, 0, Size(after)), after);
+}

@@ -38,6 +38,14 @@ struct HeldArrayStats
 	std::uint64_t fallbackBytes = 0;
 	std::uint64_t arrays = 0;
 	std::uint64_t heldBytes = 0;
+	std::uint64_t trimmed = 0;
+	std::uint64_t trimmedBytes = 0;
+};
+
+struct HeldTrim
+{
+	std::uint64_t arrays = 0;
+	std::uint64_t bytes = 0;
 };
 
 class HeldArrays
@@ -53,6 +61,7 @@ public:
 		const void *indices, std::uint32_t indexBytes);
 	void Mark_Drawn(std::uint64_t key);
 	void Release(std::uint64_t key);
+	HeldTrim Trim(std::uint64_t unusedFrames);
 
 	BufferId Vertex_Buffer(std::uint64_t key) const;
 	BufferId Index_Buffer(std::uint64_t key) const;
@@ -68,6 +77,7 @@ private:
 		std::uint32_t indexBytes = 0;
 		std::uint64_t generation = 0;
 		std::uint64_t drawnFrame = 0;
+		std::uint64_t usedFrame = 0;
 	};
 
 	Device &Layer;

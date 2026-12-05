@@ -156,6 +156,8 @@ private:
 	std::map<const void *, std::string> CallerNames;
 	bool CountWriters = false;
 	bool HashWriters = false;
+	unsigned ForcedTrimEvery = 0;
+	void Trim_Held();
 	std::map<std::string, std::vector<std::uint64_t>> PreviousSpanHashes;
 	std::map<std::string, std::vector<std::uint64_t>> FrameSpanHashes;
 	const std::string &Caller_Name(const void *caller);
