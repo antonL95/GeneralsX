@@ -1,0 +1,12 @@
+236 hordespawn Player_1 PathMateKnights 0 - 680 600 0
+238 move Player_1 PathMateKnights 0 - 840 600
+250 path-mate-probe Player_1 PathMateKnights 0 knights-250
+252 path-mate-probe Player_1 PathMateKnights 0 knights-252
+254 path-mate-probe Player_1 PathMateKnights 0 knights-254
+258 destroy Player_1 PathMateKnights 0
+262 hordespawn Player_1 PathMateGuards 0 - 680 600 0
+264 move Player_1 PathMateGuards 0 - 840 600
+272 path-mate-probe Player_1 PathMateGuards 0 guards-272
+274 path-mate-probe Player_1 PathMateGuards 0 guards-274
+276 path-mate-probe Player_1 PathMateGuards 0 guards-276
+290 destroy Player_1 PathMateGuards 0

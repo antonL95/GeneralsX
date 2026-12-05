@@ -2,10 +2,13 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
+#include <cmath>
 #include <cstdio>
 #include <string_view>
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Object.h"
 
 namespace
@@ -40,21 +43,80 @@ void nudge(const RetailTestCommands::Context& ctx)
 	object->setPosition(&position);
 }
 
-void probe(const RetailTestCommands::Context& ctx)
+void printCheck(const RetailTestCommands::Context& ctx, const Object* mover, const Coord3D& to)
 {
-	Object* mover = ctx.requireObject();
-	if (!mover || !ctx.hasPosition)
-		return;
 	const std::string_view name = ctx.argument;
 	const Bool withPreviousCell = !hasSuffix(name, "-none");
 	const Bool attackSearch = name.find("-attack") != std::string_view::npos;
 	const Pathfinder::NeighbourCheck check =
-		TheAI->pathfinder()->checkNeighbourForTest(mover, ctx.position, withPreviousCell, attackSearch);
+		TheAI->pathfinder()->checkNeighbourForTest(mover, to, withPreviousCell, attackSearch);
 	std::fprintf(stderr,
 		"TEST path-neighbour %u %s passable=%d allies=%d moving=%d mate=%d goal=%d enemy=%d cost=%u from=%d,%d to=%d,%d radius=%d center=%d\n",
 		ctx.frame, ctx.argument, static_cast<int>(check.passable), check.allies, static_cast<int>(check.allyMoving),
 		static_cast<int>(check.sameHordeMoving), static_cast<int>(check.goal), static_cast<int>(check.enemy), check.cost,
 		check.from.x, check.from.y, check.to.x, check.to.y, check.radius, static_cast<int>(check.center));
+}
+
+void probe(const RetailTestCommands::Context& ctx)
+{
+	Object* mover = ctx.requireObject();
+	if (!mover || !ctx.hasPosition)
+		return;
+	printCheck(ctx, mover, ctx.position);
+}
+
+const Object* nearestMate(const Object* mover)
+{
+	const Object* horde = mover->getContainedBy();
+	const ContainModuleInterface* contain = horde ? horde->getContain() : nullptr;
+	if (!contain)
+		return nullptr;
+	const Object* nearest = nullptr;
+	Real best = 0.0f;
+	for (const Object* member : *contain->getContainedItemsList())
+	{
+		if (member == mover)
+			continue;
+		const Real dx = member->getPosition()->x - mover->getPosition()->x;
+		const Real dy = member->getPosition()->y - mover->getPosition()->y;
+		const Real distance = dx * dx + dy * dy;
+		if (!nearest || distance < best || (distance == best && member->getID() < nearest->getID()))
+		{
+			nearest = member;
+			best = distance;
+		}
+	}
+	return nearest;
+}
+
+Object* firstMember(const Object* horde)
+{
+	const ContainModuleInterface* contain = horde ? horde->getContain() : nullptr;
+	if (!contain)
+		return nullptr;
+	Object* first = nullptr;
+	for (Object* member : *contain->getContainedItemsList())
+		if (!first || member->getID() < first->getID())
+			first = member;
+	return first;
+}
+
+void mateProbe(const RetailTestCommands::Context& ctx)
+{
+	Object* mover = firstMember(ctx.requireObject());
+	const Object* mate = mover ? nearestMate(mover) : nullptr;
+	if (!mate)
+		return;
+	const Real dx = mate->getPosition()->x - mover->getPosition()->x;
+	const Real dy = mate->getPosition()->y - mover->getPosition()->y;
+	const Real length = std::sqrt(dx * dx + dy * dy);
+	Coord3D to = *mover->getPosition();
+	to.x = mate->getPosition()->x;
+	to.y = mate->getPosition()->y;
+	const AIUpdateInterface* ai = mate->getAI();
+	std::fprintf(stderr, "TEST path-mate %u %s mover=%u mate=%u mate-moving=%d at=%.1f,%.1f to=%.1f,%.1f distance=%.1f\n", ctx.frame, ctx.argument,
+		mover->getID(), mate->getID(), static_cast<int>(ai && ai->isMoving()), mover->getPosition()->x, mover->getPosition()->y, to.x, to.y, length);
+	printCheck(ctx, mover, to);
 }
 }
 #endif
@@ -66,6 +128,7 @@ void registerRetailPathNeighbourTestCommands()
 #if !RTS_GENERALS
 	registerAction("path-goal-set", setGoal);
 	registerAction("path-neighbour-probe", probe);
+	registerAction("path-mate-probe", mateProbe);
 	registerAction("path-kill", kill);
 	registerAction("path-nudge", nudge);
 #endif
