@@ -3161,6 +3161,10 @@ AGAIN:
 #ifdef SAGE_USE_SDL3
 				W3DLayerPicture oldFrame;
 				static std::vector<std::uint8_t> oldFramePixels;
+				static const bool writeOldPicture = [] {
+					const char* value = std::getenv("GENERALSX_PICTURE_OLD");
+					return value && value[0] == '1' && value[1] == '\0';
+				}();
 				double oldFrameReadMs = 0.0;
 				if (m_layerFrame)
 				{
@@ -3170,7 +3174,7 @@ AGAIN:
 					if (oldFrameRead)
 					{
 						oldFrame.pixels = oldFramePixels.data();
-						if (PictureDump::Wanted(TheGameLogic->getFrame()))
+						if (writeOldPicture && PictureDump::Wanted(TheGameLogic->getFrame()))
 						{
 							std::string oldPath = PictureDump::Path(TheGameLogic->getFrame());
 							oldPath.insert(oldPath.size() - 4, "-old");
