@@ -55,11 +55,46 @@ std::uint64_t RetailFX::Next_Held_Serial()
 	return nextHeldSerial.fetch_add(1);
 }
 
+struct RetailTerrainKey
+{
+	float lightScale[3] = {};
+	float sun[3] = {};
+	float direction[3] = {};
+	float taintColor[3] = {};
+	float encodingScale = 0.0f;
+	std::uint64_t taintRevision = 0;
+	bool applyTaint = false;
+	bool shadowReady = false;
+
+	bool operator==(const RetailTerrainKey &) const = default;
+};
+
+struct RetailTerrainBlock
+{
+	std::uint64_t baseSerial = RetailFX::Next_Held_Serial();
+	std::uint64_t blendSerial = RetailFX::Next_Held_Serial();
+	std::uint64_t generation = 0;
+	std::uint64_t backupGeneration = 0;
+	std::uint64_t keyGeneration = 0;
+	std::size_t baseStart = 0;
+	std::size_t baseEnd = 0;
+	std::size_t blendStart = 0;
+	std::size_t blendEnd = 0;
+};
+
 class RetailTerrainRuntime
 {
 public:
 	RetailTerrainRuntime() : serial(RetailFX::Next_Held_Serial()) {}
-	~RetailTerrainRuntime() { RetailFX::Release_Held_Array(serial); }
+	~RetailTerrainRuntime()
+	{
+		RetailFX::Release_Held_Array(serial);
+		for (const auto &block : blocks)
+		{
+			RetailFX::Release_Held_Array(block.baseSerial);
+			RetailFX::Release_Held_Array(block.blendSerial);
+		}
+	}
 	RetailTerrainRuntime(const RetailTerrainRuntime &) = delete;
 	RetailTerrainRuntime &operator=(const RetailTerrainRuntime &) = delete;
 
@@ -71,9 +106,11 @@ public:
 	std::vector<uint32_t> indices;
 	std::vector<uint32_t> blendIndices;
 	std::vector<uint32_t> thirdIndices;
+	std::vector<uint32_t> blockIndices;
+	std::vector<RetailTerrainBlock> blocks;
+	RetailTerrainKey key;
+	std::uint64_t keyGeneration = 0;
 	std::uint64_t serial = 0;
-	std::uint64_t indexGeneration = 0;
-	std::size_t indexQuads = 0;
 	bool drew = false;
 	bool drewShadow = false;
 	bool failed = false;
@@ -296,6 +333,38 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		return nullptr;
 	};
 
+	RetailTerrainKey key;
+	key.lightScale[0] = lightScale.red;
+	key.lightScale[1] = lightScale.green;
+	key.lightScale[2] = lightScale.blue;
+	key.sun[0] = sun.red;
+	key.sun[1] = sun.green;
+	key.sun[2] = sun.blue;
+	key.direction[0] = direction.x;
+	key.direction[1] = direction.y;
+	key.direction[2] = direction.z;
+	key.taintColor[0] = taintColor.red;
+	key.taintColor[1] = taintColor.green;
+	key.taintColor[2] = taintColor.blue;
+	key.encodingScale = encodingScale;
+	key.applyTaint = applyTaint;
+	key.taintRevision = applyTaint ? TheTerrainLogic->retailTaintRevision() : 0;
+	key.shadowReady = shadowReady;
+	if (runtime.keyGeneration == 0 || !(key == runtime.key))
+	{
+		runtime.key = key;
+		++runtime.keyGeneration;
+	}
+
+	const auto blockCount = static_cast<std::size_t>(m_numVBTilesX * m_numVBTilesY);
+	while (runtime.blocks.size() > blockCount)
+	{
+		RetailFX::Release_Held_Array(runtime.blocks.back().baseSerial);
+		RetailFX::Release_Held_Array(runtime.blocks.back().blendSerial);
+		runtime.blocks.pop_back();
+	}
+	runtime.blocks.resize(blockCount);
+
 	runtime.base.clear();
 	runtime.blend.clear();
 	runtime.indices.clear();
@@ -304,6 +373,16 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	{
 		for (Int x = 0; x < m_numVBTilesX; ++x)
 		{
+			auto &block = runtime.blocks[static_cast<std::size_t>(y * m_numVBTilesX + x)];
+			const std::uint64_t backupGeneration = backupBlockGeneration(x, y);
+			if (block.generation == 0 || block.backupGeneration != backupGeneration || block.keyGeneration != runtime.keyGeneration)
+			{
+				block.backupGeneration = backupGeneration;
+				block.keyGeneration = runtime.keyGeneration;
+				++block.generation;
+			}
+			block.baseStart = runtime.base.size();
+			block.blendStart = runtime.blend.size();
 			const auto *source = getVertexBufferBackup(x, y);
 			const Int rows = y + 1 == m_numVBTilesY && m_numBlockRowsInLastVB ? m_numBlockRowsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
 			const Int columns = x + 1 == m_numVBTilesX && m_numBlockColumnsInLastVB ? m_numBlockColumnsInLastVB : VERTEX_BUFFER_TILE_LENGTH;
@@ -337,6 +416,8 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 					}
 				}
 			}
+			block.baseEnd = runtime.base.size();
+			block.blendEnd = runtime.blend.size();
 		}
 	}
 	const DWORD colorWrite = DX8Wrapper::Get_DX8_Render_State(D3DRS_COLORWRITEENABLE);
@@ -350,29 +431,51 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, zWrite);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
 
-	const std::size_t quads = runtime.indices.size() / 6;
-	if (quads != runtime.indexQuads)
+	if (runtime.blockIndices.empty())
+		for (uint32_t quad = 0; quad < VERTEX_BUFFER_TILE_LENGTH * VERTEX_BUFFER_TILE_LENGTH; ++quad)
+			pushQuad(runtime.blockIndices, quad * 4);
+	auto *heldObserver = RetailFX::Held_Array_Observer_For_Draw();
+	const std::uint64_t heldIndexBytes = runtime.blockIndices.size() * sizeof(runtime.blockIndices[0]);
+	bool blocksHeld = heldObserver &&
+		heldObserver->Held_Prepare(runtime.serial, 1, "effect-terrain-quad-indices", nullptr, 0, runtime.blockIndices.data(),
+			static_cast<std::uint32_t>(heldIndexBytes));
+	const auto holdSpan = [&](std::uint64_t serial, std::uint64_t generation, const std::vector<RetailFX::TerrainVertex> &vertices,
+		std::size_t start, std::size_t end) {
+		if (start == end)
+			return true;
+		const auto bytes = static_cast<std::uint32_t>((end - start) * sizeof(RetailFX::TerrainVertex));
+		return heldObserver->Held_Prepare(serial, generation, "effect-terrain-block", vertices.data() + start, bytes, nullptr, 0);
+	};
+	for (const auto &block : runtime.blocks)
 	{
-		runtime.indexQuads = quads;
-		++runtime.indexGeneration;
+		if (!blocksHeld)
+			break;
+		blocksHeld = holdSpan(block.baseSerial, block.generation, runtime.base, block.baseStart, block.baseEnd) &&
+			holdSpan(block.blendSerial, block.generation, runtime.blend, block.blendStart, block.blendEnd);
 	}
-	auto *indexObserver = RetailFX::Held_Array_Observer_For_Draw();
-	const std::uint64_t heldIndexBytes = runtime.indices.size() * sizeof(runtime.indices[0]);
-	const bool indicesHeld = indexObserver &&
-		indexObserver->Held_Prepare(runtime.serial, runtime.indexGeneration, "effect-terrain-indices", nullptr, 0,
-			runtime.indices.data(), static_cast<std::uint32_t>(heldIndexBytes));
+	const auto markHeldDrawn = [&]() {
+		heldObserver->Held_Drawn(runtime.serial, "effect-terrain-quad-indices", heldIndexBytes);
+		for (const auto &block : runtime.blocks)
+		{
+			if (block.baseEnd != block.baseStart)
+				heldObserver->Held_Drawn(block.baseSerial, "effect-terrain-block",
+					(block.baseEnd - block.baseStart) * sizeof(RetailFX::TerrainVertex));
+			if (block.blendEnd != block.blendStart)
+				heldObserver->Held_Drawn(block.blendSerial, "effect-terrain-block",
+					(block.blendEnd - block.blendStart) * sizeof(RetailFX::TerrainVertex));
+		}
+	};
 
 	authoredShadow = shadowReady && runtime.shadowPass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture, runtime.third, runtime.thirdIndices, thirdAtlas);
 	if (authoredShadow)
 	{
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
-		if (indicesHeld)
+		if (blocksHeld)
 		{
-			indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
-			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
-				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
-				{User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
+			markHeldDrawn();
+			DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.third)},
+				{User_Pointer_Span(runtime.thirdIndices)});
 		}
 		else
 			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
@@ -381,12 +484,8 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	}
 	const bool drawnPlain = !authoredShadow && runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture);
-	if (drawnPlain && indicesHeld)
-	{
-		indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
-		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
-			{User_Pointer_Span(runtime.blendIndices)});
-	}
+	if (drawnPlain && blocksHeld)
+		markHeldDrawn();
 	else if (drawnPlain)
 		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
 			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices)});
