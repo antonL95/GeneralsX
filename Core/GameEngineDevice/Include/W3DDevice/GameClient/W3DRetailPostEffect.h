@@ -17,6 +17,7 @@ public:
 	static std::unique_ptr<LookupPass> make(void *device, const Effect &effect, CreateShader createShader,
 		std::span<const uint8_t> pixels, unsigned pixelSize, bool topOrigin);
 	bool draw(void *device, void *frameBuffer, int width, int height, float blend) const;
+	void *volumeTexture() const;
 
 private:
 	struct Data;

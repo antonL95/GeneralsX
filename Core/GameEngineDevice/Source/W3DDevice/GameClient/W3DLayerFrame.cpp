@@ -6,6 +6,7 @@
 #include "W3DDevice/GameClient/W3DLayerShadows.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
 #include <chrono>
@@ -33,6 +34,7 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDe
 {
 	if (Layer->Caps().shaderPipelines)
 	{
+		Post->Set_Lookup_Effect_Loader([] { return RetailFX::loadEffectFile("shaders/compiled/postfx_lookuptable.fxo"); });
 		Cache = std::make_unique<W3DLayerRenderCache>(*Layer);
 		ShadowCasters = std::make_unique<W3DLayerShadows>(*Layer, *Mirrors, *Cache);
 		MeshDraw = std::make_unique<W3DLayerMeshDraw>(*Layer, *BufferTwins, *Mirrors, *Cache, liveDefaultMesh, NativeWorld);

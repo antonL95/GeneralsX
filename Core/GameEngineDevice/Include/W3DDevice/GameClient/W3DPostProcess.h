@@ -68,6 +68,7 @@ public:
 
 	bool isPostProcessActive() const { return m_isSceneActive; }
 	Real lookupBlend() const { return m_retailLookupBlend; }
+	const void *lookupVolume() const;
 	bool glowEnabled() const { return m_retailGlowLoaded && m_retailGlow.enabled; }
 	Int glowTextureWidth() const { return m_retailGlow.textureWidth; }
 	const std::uint8_t *takeOldScene(int &width, int &height);

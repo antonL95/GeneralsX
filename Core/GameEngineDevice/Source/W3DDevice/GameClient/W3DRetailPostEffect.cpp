@@ -256,6 +256,11 @@ bool LookupPass::draw(void *handle, void *frameBuffer, int width, int height, fl
 	return drawn && restored;
 }
 
+void *LookupPass::volumeTexture() const
+{
+	return m_data ? m_data->volume.get() : nullptr;
+}
+
 #else
 
 struct LookupPass::Data {};
@@ -268,6 +273,11 @@ std::unique_ptr<LookupPass> LookupPass::make(void *, const Effect &, CreateShade
 bool LookupPass::draw(void *, void *, int, int, float) const
 {
 	return false;
+}
+
+void *LookupPass::volumeTexture() const
+{
+	return nullptr;
 }
 
 #endif

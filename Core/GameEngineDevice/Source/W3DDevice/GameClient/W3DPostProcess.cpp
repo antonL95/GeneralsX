@@ -191,6 +191,11 @@ void W3DPostProcess::releaseRetailLookup()
 	m_tracedRetailLookup = false;
 }
 
+const void *W3DPostProcess::lookupVolume() const
+{
+	return m_nativeRetailLookup ? m_nativeRetailLookup->volumeTexture() : nullptr;
+}
+
 void W3DPostProcess::update()
 {
 	// No per-frame logic required outside draw

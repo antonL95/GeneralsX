@@ -3295,7 +3295,6 @@ AGAIN:
 					Require_Hidden_Windows("frame");
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					W3DLayerPostSettings postSettings;
-					postSettings.enabled = m_layerFrame->Uses_Native_World() && TheGlobalData->isEnablePostProcessing();
 					postSettings.bloom = TheGlobalData->isPostProcessBloom();
 					postSettings.hdr = TheGlobalData->isPostProcessHDR();
 					postSettings.fxaa = TheGlobalData->isPostProcessFXAA();
@@ -3303,9 +3302,14 @@ AGAIN:
 					if (TheW3DPostProcess)
 					{
 						postSettings.lookupBlend = TheW3DPostProcess->lookupBlend();
+						if (postSettings.lookupBlend > 0.0f)
+							if (const void *volume = TheW3DPostProcess->lookupVolume())
+								postSettings.lookupVolume = m_layerFrame->Textures().Bind(volume);
 						postSettings.glow = TheW3DPostProcess->glowEnabled();
 						oldScene.pixels = TheW3DPostProcess->takeOldScene(oldScene.width, oldScene.height);
 					}
+					postSettings.enabled = m_layerFrame->Uses_Native_World() &&
+						(TheGlobalData->isEnablePostProcessing() || postSettings.lookupBlend > 0.0f);
 					m_layerFrame->Set_Post(postSettings, postSettings.glow ? TheW3DPostProcess->glowTextureWidth() : 0);
 					m_layerFrame->Set_Old_Scene(oldScene.pixels != nullptr ? &oldScene : nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
