@@ -70,6 +70,22 @@ struct PostQuadVertex4 {
 	float u3, v3;
 };
 
+static void Leave_Texture_Transform_For_Test()
+{
+	static const bool requested = std::getenv("GENERALSX_TEST_POST_LEFTOVER_TRANSFORM") != nullptr;
+	if (!requested)
+		return;
+	Matrix4x4 scale(true);
+	scale[0][0] = 0.5f;
+	scale[1][1] = 0.5f;
+	for (int stage = 0; stage < 2; ++stage)
+	{
+		DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE(D3DTS_TEXTURE0 + stage), scale);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, 0);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
+	}
+}
+
 W3DPostProcess::W3DPostProcess()
 	: m_initialized(false)
 	, m_isSceneActive(false)
@@ -545,6 +561,7 @@ bool W3DPostProcess::endSceneAndApply()
 	bool doHDR = TheGlobalData ? TheGlobalData->isPostProcessHDR() : false;
 	bool doFXAA = TheGlobalData ? TheGlobalData->isPostProcessFXAA() : false;
 	bool lookupApplied = false;
+	Leave_Texture_Transform_For_Test();
 	if (m_retailLookupBlend > 0.0f)
 	{
 		D3DVIEWPORT8 viewport = {0, 0, (DWORD)m_sceneWidth, (DWORD)m_sceneHeight, 0.0f, 1.0f};
