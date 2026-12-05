@@ -6,6 +6,7 @@
 #include "PostTokens.h"
 #include "RetailPass.h"
 #include "RetailShader/Bytecode.h"
+#include "RetailShader/Cache.h"
 #include "RetailShader/FixedDraw.h"
 #include "RetailShader/FixedFunction.h"
 #include "RetailShader/HandWritten.h"
@@ -18,12 +19,14 @@
 #include <cmath>
 #include <cstring>
 #include <cstdio>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <span>
 #include <spirv-tools/libspirv.hpp>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if !defined(DEVICE_CHECK_BACKEND)
@@ -67,6 +70,18 @@ Render::VertexLayoutDesc layoutFor(const RetailShader::Interface &vertex, bool p
 	return layout;
 }
 
+double wallSeconds()
+{
+	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+double cpuSeconds()
+{
+	timespec now{};
+	clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+	return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
+}
+
 std::vector<const std::vector<std::uint8_t> *> programsOf(const RetailFX::Effect &effect, const RetailFX::State &state)
 {
 	std::vector<const std::vector<std::uint8_t> *> programs;
@@ -91,9 +106,118 @@ bool DeviceCheck::open(std::string &error)
 	m_device = Render::Create_Offscreen_Device(Render::Backend::DEVICE_CHECK_BACKEND, &error);
 	if (!m_device)
 		return false;
-	m_pipelines = std::make_unique<Render::PipelineCache>(
-		[device = m_device.get()](const Render::PipelineDesc &desc, std::string *reason) { return device->Create_Pipeline(desc, reason); });
+	m_pipelines = std::make_unique<Render::PipelineCache>([this](const Render::PipelineDesc &desc, std::string *reason) {
+		const double wall = wallSeconds();
+		const double cpu = cpuSeconds();
+		const Render::PipelineId id = m_device->Create_Pipeline(desc, reason);
+		timeCreation(wallSeconds() - wall, cpuSeconds() - cpu, true);
+		return id;
+	});
 	return true;
+}
+
+void DeviceCheck::timeCreation(double wall, double cpu, bool pipeline)
+{
+	if (pipeline)
+	{
+		++m_times.pipelines;
+		m_times.pipelineWall += wall;
+		m_times.pipelineCpu += cpu;
+	}
+	else
+	{
+		++m_times.shaders;
+		m_times.shaderWall += wall;
+		m_times.shaderCpu += cpu;
+	}
+	m_times.longest = std::max(m_times.longest, wall);
+}
+
+DeviceTimes DeviceCheck::takeTimes()
+{
+	return std::exchange(m_times, DeviceTimes{});
+}
+
+Render::VertexLayoutId DeviceCheck::layout(const Render::VertexLayoutDesc &desc)
+{
+	for (const auto &[known, id] : m_layouts)
+		if (Render::Same_Vertex_Layout(known, desc))
+			return id;
+	const Render::VertexLayoutId id = m_device->Create_Vertex_Layout(desc);
+	if (id)
+	{
+		m_layouts.emplace_back(desc, id);
+		m_pipelines->Name_Layout(id, desc);
+	}
+	return id;
+}
+
+Render::ShaderStamp DeviceCheck::stamp(const std::vector<std::uint32_t> &tokens)
+{
+	const RetailShader::CacheKey key = RetailShader::cacheKey(tokens, m_options);
+	const Render::ShaderStamp stamp = {key.bytecode, key.check, key.tokens, key.options};
+	m_programTokens.emplace(stamp, tokens);
+	return stamp;
+}
+
+void DeviceCheck::indexEffect(const std::filesystem::path &file)
+{
+	std::ifstream stream(file, std::ios::binary);
+	const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(stream)), {});
+	std::string error;
+	const auto effect = RetailFX::parse(bytes, error);
+	if (!effect)
+		return;
+	for (const auto &technique : effect->techniques)
+		for (const auto &pass : technique.passes)
+			for (const auto &state : pass.states)
+				if (state.operation == 146 || state.operation == 147)
+					for (const auto *program : programsOf(*effect, state))
+						stamp(RetailShader::tokensFromBytes(*program));
+}
+
+std::size_t DeviceCheck::indexPrograms(const std::vector<std::filesystem::path> &files)
+{
+	for (const auto &file : files)
+		if (file.extension() == ".fxo")
+			indexEffect(file);
+	return m_programTokens.size();
+}
+
+const RetailShader::Translation *DeviceCheck::translated(const Render::ShaderStamp &stamp, std::string &error)
+{
+	if (const auto found = m_translations.find(stamp); found != m_translations.end())
+		return &found->second;
+	const auto tokens = m_programTokens.find(stamp);
+	if (tokens == m_programTokens.end())
+	{
+		error = "no program for this stamp";
+		return nullptr;
+	}
+	auto translation = RetailShader::translateToSpirv(tokens->second, m_options, error);
+	if (!translation)
+		return nullptr;
+	return &m_translations.emplace(stamp, std::move(*translation)).first->second;
+}
+
+Render::RecipeWarmResult DeviceCheck::warmPipelines(const std::vector<Render::PipelineRecipe> &recipes)
+{
+	const auto resolveShader = [this](const Render::ShaderStamp &wanted) -> Render::ShaderId {
+		std::string error;
+		const RetailShader::Translation *translation = translated(wanted, error);
+		Render::ShaderId id;
+		if (!translation || !shader(*translation, "warm", &id))
+			return {};
+		m_pipelines->Name_Shader(id, wanted);
+		return id;
+	};
+	const auto resolveLayout = [this](const Render::VertexLayoutDesc &desc) { return layout(desc); };
+	std::vector<std::string> errors;
+	const auto result = m_pipelines->Warm_Recipes(recipes, resolveShader, resolveLayout, &errors);
+	for (const auto &error : errors)
+		std::printf("fail\twarm\tdevice\tpipeline\t%s\n", firstLine(error).c_str());
+	m_counts.failures += static_cast<unsigned>(errors.size());
+	return result;
 }
 
 bool DeviceCheck::repeatPassPipelines()
@@ -170,7 +294,10 @@ bool DeviceCheck::shader(const RetailShader::Translation &translation, const std
 	desc.textureSlotMask = RetailShader::textureSlotMask(translation.interface);
 	desc.label = label.c_str();
 	std::string error;
+	const double wall = wallSeconds();
+	const double cpu = cpuSeconds();
 	const Render::ShaderId shader = m_device->Create_Shader(desc, &error);
+	timeCreation(wallSeconds() - wall, cpuSeconds() - cpu, false);
 	if (!shader)
 	{
 		fail(label, "shader", error);
@@ -197,7 +324,7 @@ bool DeviceCheck::pipeline(const RetailShader::Translation &vertex, Render::Shad
 		std::printf("issue\t%s\t%s\t%s\n", label.c_str(), issue.state, issue.reason.c_str());
 	desc.vertexShader = vertexId;
 	desc.pixelShader = pixelId;
-	desc.vertexLayout = m_device->Create_Vertex_Layout(layoutFor(vertex.interface, positionOnly));
+	desc.vertexLayout = layout(layoutFor(vertex.interface, positionOnly));
 	desc.topology = Render::Topology::TriangleList;
 	desc.label = label.c_str();
 	std::string error;
@@ -246,28 +373,33 @@ void DeviceCheck::effect(const std::filesystem::path &file)
 				continue;
 			}
 			std::vector<RetailShader::Translation> vertices, pixels;
+			std::vector<Render::ShaderStamp> vertexStamps, pixelStamps;
 			for (const auto &state : pass.states)
 			{
 				if (state.operation != 146 && state.operation != 147)
 					continue;
 				for (const auto *program : programsOf(*effect, state))
 				{
-					auto translation = RetailShader::translateToSpirv(RetailShader::tokensFromBytes(*program), m_options, error);
+					const Render::ShaderStamp programStamp = stamp(RetailShader::tokensFromBytes(*program));
+					const RetailShader::Translation *translation = translated(programStamp, error);
 					if (!translation)
 					{
 						fail(label, "translate", error);
 						continue;
 					}
-					(state.operation == 146 ? vertices : pixels).push_back(std::move(*translation));
+					(state.operation == 146 ? vertices : pixels).push_back(*translation);
+					(state.operation == 146 ? vertexStamps : pixelStamps).push_back(programStamp);
 				}
 			}
 			if (vertices.empty())
 				continue;
 			std::vector<Render::ShaderId> vertexIds(vertices.size()), pixelIds(pixels.size());
 			for (std::size_t i = 0; i < vertices.size(); ++i)
-				shader(vertices[i], label + " vs" + std::to_string(i), &vertexIds[i]);
+				if (shader(vertices[i], label + " vs" + std::to_string(i), &vertexIds[i]))
+					m_pipelines->Name_Shader(vertexIds[i], vertexStamps[i]);
 			for (std::size_t i = 0; i < pixels.size(); ++i)
-				shader(pixels[i], label + " ps" + std::to_string(i), &pixelIds[i]);
+				if (shader(pixels[i], label + " ps" + std::to_string(i), &pixelIds[i]))
+					m_pipelines->Name_Shader(pixelIds[i], pixelStamps[i]);
 			const Render::ShaderId firstPixel = pixelIds.empty() ? Render::ShaderId{} : pixelIds[0];
 			for (std::size_t i = 0; i < vertices.size(); ++i)
 			{

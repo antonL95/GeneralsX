@@ -164,11 +164,36 @@ add_executable(retail_shader_device
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxstate.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderDevice.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderPipelineCache.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderPipelineList.cpp
 )
 target_compile_features(retail_shader_device PRIVATE cxx_std_20)
 target_include_directories(retail_shader_device PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2 ${SHADER_TRIAL_VULKAN_SDK}/include)
 target_link_libraries(retail_shader_device PRIVATE core_render_metal core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
 target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)
+
+add_executable(retail_shader_coldstart
+    BuilderSample.cpp
+    BuilderSample.h
+    Capture.cpp
+    Capture.h
+    ColdStartMain.cpp
+    DeviceCheck.cpp
+    DeviceCheck.h
+    FixedSynthetic.cpp
+    FixedSynthetic.h
+    PostTokens.h
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RetailPass.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxstate.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderDevice.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderPipelineCache.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderPipelineList.cpp
+)
+target_compile_features(retail_shader_coldstart PRIVATE cxx_std_20)
+target_include_directories(retail_shader_coldstart PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2 ${SHADER_TRIAL_VULKAN_SDK}/include)
+target_link_libraries(retail_shader_coldstart PRIVATE core_render_metal core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
+target_compile_definitions(retail_shader_coldstart PRIVATE GENERALSX_RENDER_METAL)
 
 add_executable(retail_shader_writer
     Capture.cpp

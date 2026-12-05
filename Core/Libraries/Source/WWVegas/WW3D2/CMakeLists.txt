@@ -200,6 +200,8 @@ set(WW3D2_SRC
     Renderer.h
     RenderPipelineCache.cpp
     RenderPipelineCache.h
+    RenderPipelineList.cpp
+    RenderPipelineList.h
     RetailPass.cpp
     RetailPass.h
     renderobjectrecycler.cpp

@@ -18,6 +18,17 @@
 namespace ShaderTrial
 {
 
+struct DeviceTimes
+{
+	unsigned shaders = 0;
+	unsigned pipelines = 0;
+	double shaderWall = 0;
+	double shaderCpu = 0;
+	double pipelineWall = 0;
+	double pipelineCpu = 0;
+	double longest = 0;
+};
+
 struct DeviceCounts
 {
 	unsigned shaders = 0;
@@ -42,6 +53,10 @@ public:
 	std::uint32_t builderPixels() const { return m_builderPixels; }
 	bool postPasses();
 	bool repeatPassPipelines();
+	std::size_t indexPrograms(const std::vector<std::filesystem::path> &files);
+	Render::RecipeWarmResult warmPipelines(const std::vector<Render::PipelineRecipe> &recipes);
+	const Render::PipelineCache &pipelines() const { return *m_pipelines; }
+	DeviceTimes takeTimes();
 	const DeviceCounts &counts() const { return m_counts; }
 
 private:
@@ -55,6 +70,11 @@ private:
 	bool validSpirv(const std::string &label, const std::vector<std::uint32_t> &words);
 	bool readPixels(Render::TextureId target, std::uint32_t width, std::uint32_t height, std::vector<std::uint8_t> &pixels);
 	void fail(const std::string &label, const std::string &stage, const std::string &message);
+	Render::VertexLayoutId layout(const Render::VertexLayoutDesc &desc);
+	Render::ShaderStamp stamp(const std::vector<std::uint32_t> &tokens);
+	void indexEffect(const std::filesystem::path &file);
+	void timeCreation(double wall, double cpu, bool pipeline);
+	const RetailShader::Translation *translated(const Render::ShaderStamp &stamp, std::string &error);
 	bool pipeline(const RetailShader::Translation &vertex, Render::ShaderId vertexId, Render::ShaderId pixelId,
 		const RetailShader::PassState &state, bool positionOnly, const std::string &label);
 
@@ -68,6 +88,10 @@ private:
 	DeviceCounts m_counts;
 	std::unique_ptr<Render::PipelineCache> m_pipelines;
 	std::vector<Render::PipelineDesc> m_passPipelines;
+	std::vector<std::pair<Render::VertexLayoutDesc, Render::VertexLayoutId>> m_layouts;
+	std::map<Render::ShaderStamp, std::vector<std::uint32_t>> m_programTokens;
+	std::map<Render::ShaderStamp, RetailShader::Translation> m_translations;
+	DeviceTimes m_times;
 };
 
 }
