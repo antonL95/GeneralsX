@@ -169,6 +169,11 @@ protected:
 		const auto block = device->Allocate_Transient(BufferUsage::Uniform, sizeof(constants));
 		ASSERT_TRUE(block);
 		std::memcpy(block.cpu, constants.data(), sizeof(constants));
+		constexpr RetailShader::UniformLayout pixelLayout{};
+		const auto pixelConstants = RetailShader::Constants{}.pack(pixelLayout);
+		const auto pixelBlock = device->Allocate_Transient(BufferUsage::Uniform, pixelLayout.bytes());
+		ASSERT_TRUE(pixelBlock);
+		std::memcpy(pixelBlock.cpu, pixelConstants.data(), pixelConstants.size());
 
 		std::array<TextureBinding, RetailShader::postQuadTaps> bindings{};
 		for (std::size_t slot = 0; slot < sources.size(); ++slot)
@@ -181,6 +186,7 @@ protected:
 		device->Set_Pipeline(pipeline);
 		device->Set_Viewport({0.0f, 0.0f, float(size), float(size), 0.0f, 1.0f});
 		device->Set_Uniforms(ShaderStage::Vertex, {block.buffer, block.offset, sizeof(constants)});
+		device->Set_Uniforms(ShaderStage::Pixel, {pixelBlock.buffer, pixelBlock.offset, pixelLayout.bytes()});
 		device->Set_Textures(ShaderStage::Pixel, 0, bindings.data(), static_cast<std::uint32_t>(sources.size()));
 		device->Draw({3});
 		device->End_Pass();
