@@ -1,0 +1,41 @@
+200 hordespawn Player_1 RouteSaveGuards 0 - 1580 3550 0
+200 create Player_1 RouteSaveBlocker 0 1650,3550,0
+206 move Player_1 RouteSaveGuards 0 - 1760 3550
+230 path-member-routes Player_1 RouteSaveGuards 0 guards
+232 path-member-routes Player_1 RouteSaveGuards 0 guards
+234 path-member-routes Player_1 RouteSaveGuards 0 guards
+236 path-member-routes Player_1 RouteSaveGuards 0 guards
+238 path-member-routes Player_1 RouteSaveGuards 0 guards
+240 path-member-routes Player_1 RouteSaveGuards 0 guards
+242 path-member-routes Player_1 RouteSaveGuards 0 guards
+244 path-member-routes Player_1 RouteSaveGuards 0 guards
+246 path-member-routes Player_1 RouteSaveGuards 0 guards
+248 path-member-routes Player_1 RouteSaveGuards 0 guards
+250 path-member-routes Player_1 RouteSaveGuards 0 guards
+252 path-member-routes Player_1 RouteSaveGuards 0 guards
+254 path-member-routes Player_1 RouteSaveGuards 0 guards
+256 path-member-routes Player_1 RouteSaveGuards 0 guards
+258 path-member-routes Player_1 RouteSaveGuards 0 guards
+260 path-member-routes Player_1 RouteSaveGuards 0 guards
+262 path-member-routes Player_1 RouteSaveGuards 0 guards
+264 path-member-routes Player_1 RouteSaveGuards 0 guards
+266 path-member-routes Player_1 RouteSaveGuards 0 guards
+268 path-member-routes Player_1 RouteSaveGuards 0 guards
+270 path-member-routes Player_1 RouteSaveGuards 0 guards
+272 path-member-routes Player_1 RouteSaveGuards 0 guards
+274 path-member-routes Player_1 RouteSaveGuards 0 guards
+276 path-member-routes Player_1 RouteSaveGuards 0 guards
+278 path-member-routes Player_1 RouteSaveGuards 0 guards
+280 path-member-routes Player_1 RouteSaveGuards 0 guards
+282 path-member-routes Player_1 RouteSaveGuards 0 guards
+284 path-member-routes Player_1 RouteSaveGuards 0 guards
+286 path-member-routes Player_1 RouteSaveGuards 0 guards
+288 path-member-routes Player_1 RouteSaveGuards 0 guards
+290 path-member-routes Player_1 RouteSaveGuards 0 guards
+292 path-member-routes Player_1 RouteSaveGuards 0 guards
+294 path-member-routes Player_1 RouteSaveGuards 0 guards
+296 path-member-routes Player_1 RouteSaveGuards 0 guards
+298 path-member-routes Player_1 RouteSaveGuards 0 guards
+300 path-member-routes Player_1 RouteSaveGuards 0 guards
+330 destroy Player_1 RouteSaveGuards 0
+330 destroy Player_1 RouteSaveBlocker 0
