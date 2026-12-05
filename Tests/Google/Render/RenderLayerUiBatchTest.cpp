@@ -11,6 +11,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <thread>
@@ -278,4 +281,70 @@ TEST_F(RenderLayerUiBatch, PlacesTheSameChartOnTheCursorPixelGrid)
 	EXPECT_EQ(cursorPixels, batchPixels);
 }
 #endif
+
+TEST(RenderLayerUiBatchState, MultiplyBlendAndDepthCompareMatchLegacyIssuedState)
+{
+	if (Backend::RENDER_TEST_BACKEND != Backend::Vulkan)
+		GTEST_SKIP() << "the issued state audit belongs to the Vulkan backend";
+	const std::string path = ::testing::TempDir() + "layer-ui-batch-state.jsonl";
+	std::remove(path.c_str());
+	setenv("GENERALSX_LAYER_DRAW_STATE", path.c_str(), 1);
+	setenv("GENERALSX_LAYER_DRAW_STATE_FRAME", "1", 1);
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	unsetenv("GENERALSX_LAYER_DRAW_STATE");
+	unsetenv("GENERALSX_LAYER_DRAW_STATE_FRAME");
+	ASSERT_TRUE(device) << error;
+
+	TextureDesc targetDesc;
+	targetDesc.width = targetDesc.height = size;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+
+	TextureDesc texDesc;
+	texDesc.width = texDesc.height = extent;
+	texDesc.format = PixelFormat::BGRA8;
+	const TextureId source = device->Create_Texture(texDesc);
+	ASSERT_TRUE(source);
+	device->Upload_Texture(source, {.width = extent, .height = extent}, chart.data(), extent * sizeof(Pixel), 0);
+
+	SamplerDesc samplerDesc;
+	samplerDesc.addressU = samplerDesc.addressV = AddressMode::Wrap;
+	samplerDesc.minFilter = samplerDesc.magFilter = Filter::Linear;
+	samplerDesc.mipFilter = MipFilter::None;
+	const SamplerId sampler = device->Create_Sampler(samplerDesc);
+	ASSERT_TRUE(sampler);
+
+	LayerUiBatch batch = Quad(white, LayerUiShade::Textured, source, sampler);
+	batch.blend = LayerUiBlend::Multiply;
+	LayerUiBatchPass renderer(*device, PixelFormat::BGRA8);
+	device->Set_Draw_Audit_Frame(1);
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device->Begin_Pass(pass);
+	ASSERT_TRUE(renderer.Draw(batch, size, size, error)) << error;
+	device->End_Pass();
+	device->End_Frame();
+	device.reset();
+
+	std::string record;
+	if (FILE *file = std::fopen(path.c_str(), "r"))
+	{
+		char line[8192];
+		while (std::fgets(line, sizeof(line), file))
+			if (std::strstr(line, "interface 2D batch"))
+				record = line;
+		std::fclose(file);
+	}
+	ASSERT_FALSE(record.empty());
+	EXPECT_NE(record.find("\"alphaDestination\":2"), std::string::npos) << record;
+	EXPECT_NE(record.find("\"compare\":7"), std::string::npos) << record;
+	EXPECT_NE(record.find("\"scissor\":[0,0,8,8]"), std::string::npos) << record;
+	std::remove(path.c_str());
+}
 }
