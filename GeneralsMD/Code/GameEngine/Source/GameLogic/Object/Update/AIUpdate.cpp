@@ -2411,6 +2411,8 @@ Bool AIUpdateInterface::planMemberRoute(const Coord3D& slot)
 	}
 	if (!m_memberRoute)
 		m_memberRoute = TheAI->pathfinder()->findMemberRoute(getObject(), slot);
+	if (m_memberRoute)
+		clearGroundFormationFallback();
 	return m_memberRoute != nullptr;
 }
 
@@ -2564,12 +2566,14 @@ Bool AIUpdateInterface::checkGroundFormationStep(const Coord3D& step, Bool& allo
 		TheTerrainLogic->getLayerForDestination(&step) != LAYER_GROUND)
 		return FALSE;
 	allowed = TheAI->pathfinder()->canTakeGroundFormationStep(object, step, m_groundFormationSlot, m_ignoreObstacleID);
+	clearGroundFormationFallback();
 	if (allowed)
 		dropMemberRoute();
 	else
 	{
 		clearGroundFormationStep();
-		planMemberRoute(m_groundFormationSlot);
+		if (!planMemberRoute(m_groundFormationSlot))
+			m_groundFormationFallbackAnchor = anchor->getID();
 	}
 	return TRUE;
 }
@@ -3219,6 +3223,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!StrafeAreaUpdate::acceptsCommand(*getObject(), parms->m_cmdSource))
 		return;
 	clearGroundFormationStep();
+	clearGroundFormationFallback();
 	EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	if (parms->m_cmdSource != CMD_FROM_AI && !isFollowingRetailGroupRoute())
 		clearRetailGroupIdentity();
@@ -5979,6 +5984,8 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 	xfer->xferSnapshot(m_curLocomotor);
 	if (hasPendingGroundFormationStep())
 		xferGroundFormationStep(xfer);
+	if (m_groundFormationFallbackAnchor != INVALID_ID)
+		xfer->xferObjectID(&m_groundFormationFallbackAnchor);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -6295,6 +6302,11 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 	};
 	if (loading || hasPendingGroundFormationStep())
 		formationStep.transfer = [this](Xfer* x) { xferGroundFormationStep(x); };
+	RetailSaveBlocks::Block<Xfer> formationFallback{
+		"ground-formation-fallback", {}, [this] { clearGroundFormationFallback(); }
+	};
+	if (loading || m_groundFormationFallbackAnchor != INVALID_ID)
+		formationFallback.transfer = [this](Xfer* x) { x->xferObjectID(&m_groundFormationFallbackAnchor); };
 	RetailSaveBlocks::transferSection<Xfer>(xfer, loading, present, {
 		{ "member-route", [this](Xfer* x) {
 			Bool hasRoute = m_memberRoute != nullptr;
@@ -6415,7 +6427,8 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			m_luaConditionSnapshotLoaded = FALSE;
 		} },
-		formationStep
+		formationStep,
+		formationFallback
 	});
 }
 

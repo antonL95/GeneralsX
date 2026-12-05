@@ -1258,6 +1258,8 @@ Bool HordeContain::isPassengerAllowedToFire(ObjectID) const
 
 void HordeContain::onRemoving( Object *rider )
 {
+	if (AIUpdateInterface* ai = rider->getAI())
+		ai->clearGroundFormationFallback();
 	if (isBannerCarrier(rider))
 	{
 		const auto* data = findBannerData(rider->getTemplate());

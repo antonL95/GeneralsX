@@ -136,6 +136,7 @@ void probeGroundFormationHandoff(const RetailTestCommands::Context& ctx)
 		return;
 	auto* ai = rider->getAI();
 	auto* physics = rider->getPhysics();
+	const Bool fallbackProbe = ctx.action == "formation-step-fallback";
 	if (ctx.hasPosition)
 	{
 		Coord3D slot{};
@@ -150,6 +151,8 @@ void probeGroundFormationHandoff(const RetailTestCommands::Context& ctx)
 		physics->resetDynamicPhysics();
 		TheGameLogic->friend_awakenUpdateModule(rider, ai, ctx.frame + 2);
 		TheGameLogic->friend_awakenUpdateModule(rider, physics, ctx.frame + 2);
+		if (fallbackProbe)
+			TheGameLogic->friend_awakenUpdateModule(anchor, anchor->getAI(), ctx.frame + 5);
 		if (direct)
 		{
 			slot.z = TheTerrainLogic->getGroundHeight(slot.x, slot.y);
@@ -159,6 +162,13 @@ void probeGroundFormationHandoff(const RetailTestCommands::Context& ctx)
 		physics->applyMotiveForce(&force);
 	}
 	const auto& position = *rider->getPosition();
+	if (fallbackProbe)
+	{
+		std::fprintf(stderr, "TEST formation-fallback %u pending=%d fallback=%d route=%d idle=%d x=%.3f y=%.3f\n",
+			ctx.frame, ai->hasPendingGroundFormationStep(), ai->hasGroundFormationFallback(anchor->getID()),
+			ai->hasMemberRoute(), ai->isIdle(), position.x, position.y);
+		return;
+	}
 	std::fprintf(stderr, "TEST formation-handoff %u pending=%d idle=%d physics-frame=%u x=%.3f y=%.3f\n",
 		ctx.frame, ai->hasPendingGroundFormationStep(), ai->isIdle(), physics->friend_getNextCallFrame(), position.x, position.y);
 }
@@ -173,6 +183,7 @@ void registerRetailHordeChokeTestCommands()
 	registerAction("horde-choke", logHordeChoke);
 	registerAction("formation-step-target", logFormationStep);
 	registerAction("formation-step-handoff", probeGroundFormationHandoff);
+	registerAction("formation-step-fallback", probeGroundFormationHandoff);
 #endif
 }
 }
