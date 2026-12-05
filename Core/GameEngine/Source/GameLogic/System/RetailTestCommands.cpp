@@ -775,7 +775,9 @@ void createObject(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST frame %u: cannot create %s for %s\n", frame, command.target.c_str(), command.player.c_str());
 		return;
 	}
-	Object* obj = TheThingFactory->newObject(what, player->getDefaultTeam());
+	const ObjectStatusMaskType status = command.action == "create-leaving-factory"
+		? MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY) : OBJECT_STATUS_MASK_NONE;
+	Object* obj = TheThingFactory->newObject(what, player->getDefaultTeam(), status);
 	Coord3D pos;
 	pos.set(x, y, TheTerrainLogic->getGroundHeight(x, y));
 	obj->setPosition(&pos);
@@ -2663,7 +2665,7 @@ void dispatch(const Command& command, unsigned int frame)
 		}
 		return;
 	}
-	if (command.action == "create")
+	if (command.action == "create" || command.action == "create-leaving-factory")
 	{
 		createObject(command, frame);
 		return;

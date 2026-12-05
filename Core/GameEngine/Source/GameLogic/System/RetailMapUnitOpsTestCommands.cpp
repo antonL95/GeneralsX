@@ -744,6 +744,9 @@ void teleportProbe(const RetailTestCommands::Context& ctx)
 		unit->setPosition(&origin);
 	}
 	std::fprintf(stderr, "TEST map-unit-ops teleport frame=%u moved=%d missing=%d\n", ctx.frame, moved, missing);
+	if (const auto* ai = unit->getAI())
+		std::fprintf(stderr, "TEST map-unit-ops teleport idle source frame=%u leaving=%d source=%d idle=%d\n",
+			ctx.frame, unit->testStatus(OBJECT_STATUS_IS_LEAVING_FACTORY), ai->getLastCommandSource(), ai->isIdle());
 }
 
 void teamTeleportProbe(const RetailTestCommands::Context& ctx)

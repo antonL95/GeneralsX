@@ -6,14 +6,14 @@
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/UpdateModule.h"
 
-struct StancesBehaviorModuleData : public BehaviorModuleData
+struct StancesBehaviorModuleData : public UpdateModuleData
 {
 	AsciiString m_stanceTemplate;
 
 	static void buildFieldParse(MultiIniFieldParse& p);
 };
 
-class StancesBehavior final : public BehaviorModule
+class StancesBehavior final : public UpdateModule
 {
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( StancesBehavior, "StancesBehavior" )
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( StancesBehavior, StancesBehaviorModuleData )
@@ -22,7 +22,8 @@ public:
 	StancesBehavior(Thing* thing, const ModuleData* data);
 
 	virtual void onObjectCreated() override;
-	Int getStance() const { return m_stance; }
+	UpdateSleepTime update() override;
+	Int getStance() const;
 	const AsciiString& getAppliedModifier() const { return m_appliedModifier; }
 	static Bool holdsGround(Int stance);
 #if !RTS_GENERALS
