@@ -1,7 +1,7 @@
 44 power-reveal - - 0
-60 create Player_2 StrategicBiasArcher 0 2800,1500,0
-60 create PlyrCreeps StrategicBiasNear 0 2860,1500,0
-60 create Player_1 StrategicBiasFar 0 2930,1500,0
+60 create Player_2 StrategicBiasArcher 0 3300,3000,0
+60 create PlyrCreeps StrategicBiasNear 0 3360,3000,0
+60 create Player_1 StrategicBiasFar 0 3430,3000,0
 60 create Player_1 StrategicBiasArcher 0 2800,2000,0
 60 create PlyrCreeps StrategicBiasNear 1 2860,2000,0
 60 create Player_2 StrategicBiasFar 0 2930,2000,0
