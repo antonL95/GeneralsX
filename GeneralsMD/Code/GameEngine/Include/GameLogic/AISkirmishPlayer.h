@@ -158,8 +158,23 @@ protected:
 	{
 		UnsignedInt issuedFrame = 0;
 		UnsignedInt blockedRevision = 0;
+		UnsignedInt tacticFrame = 0;
 	};
 	std::map<std::tuple<ObjectID, ObjectID, UnsignedInt>, RetailObjective> m_retailObjectives;
+	enum class RetailTeamRecruitFilter : Int
+	{
+		Any,
+		CavalryOrDozer,
+		MachineDozerOrHero,
+		ArcherOrDozer
+	};
+	struct RetailTeamRequest
+	{
+		Int minimum = 0;
+		Int maximum = 0;
+		RetailTeamRecruitFilter filter = RetailTeamRecruitFilter::Any;
+		std::vector<ObjectID> members;
+	};
 	struct RetailTacticalTarget
 	{
 		ObjectID object = INVALID_ID;
@@ -168,8 +183,9 @@ protected:
 		UnsignedInt selectedFrame = 0;
 		Bool retiring = FALSE;
 		Real selectedThreat = 0.0f;
-		Int requestMinimum = 0;
-		std::vector<ObjectID> reservedMembers;
+		UnsignedInt tacticFrame = 0;
+		std::array<RetailTeamRequest, 2> requests;
+		Bool hasPendingRequest() const { return requests[0].minimum > 0 || requests[1].minimum > 0; }
 	};
 	std::vector<RetailTacticalTarget> m_retailTargets;
 	Bool isRetailRecruitReserved(ObjectID unit, ObjectID allowedTarget = INVALID_ID) const;

@@ -25,6 +25,11 @@ check() {
                 $6 < 0 || $6 >= count || entries[$6 + 1] != $7)
                 bad = $0
         }
+        $1 == "AI_TACTIC_REQUEST" && $3 == 4 && $4 == farm && $2 < 200 {
+            requests++
+            if ($2 != 124 || $5 != "FormationAttack" || $6 != 0 || $7 != 2 || $8 != 6)
+                badRequest = $0
+        }
         END {
             if (phase == "continue" && (unreachable != 3 || reachable != 1 || !holds)) {
                 printf "Expected 3 unreachable routes, 1 reachable route and a held request, saw %d/%d/%d\n", unreachable, reachable, holds
@@ -33,6 +38,10 @@ check() {
             expected = phase == "continue" ? 1 : 0
             if (selections != expected || rejected != expected || bad) {
                 printf "Expected %d draw and %d rejection for farm %s, saw %d and %d (%s) %s\n", expected, expected, farm, selections, rejected, phase, bad
+                exit 1
+            }
+            if (requests != expected || badRequest) {
+                printf "Expected %d FormationAttack 2..6 request, saw %d (%s) %s\n", expected, requests, phase, badRequest
                 exit 1
             }
             printf "PASS tactic selection draws=%d (%s)\n", selections, phase

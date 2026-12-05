@@ -1,0 +1,9 @@
+44 power-reveal - - 0
+44 destroy * CaptureFlag 0
+45 create Player_1 PincerRequestsFarm 0 1850,2800,0
+45 create Player_1 PincerRequestsThreat 0 1860,2800,0
+45 create Player_2 MordorFighterHorde 0 1830,3100,0
+45 create Player_2 MordorFighterHorde 1 1840,3150,0
+45 create Player_2 MordorFighterHorde 2 1840,3200,0
+60 create-leaving-factory Player_2 MordorFighterHorde 3 1750,2800,0
+62 skirmish-tactic-probe Player_2 MordorFighterHorde 3 Player_1:PincerRequestsFarm:0
