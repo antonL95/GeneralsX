@@ -636,6 +636,20 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool reachingOrderEnd = m_order == AICMD_ATTACKMOVE_TO_POSITION && m_attackTarget == INVALID_ID &&
 		end && locomotor && distanceSquared(*getGoalPosition(), m_orderPosition) <= 16.0f &&
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
+#if RTS_ZEROHOUR
+	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() &&
+		RetailFileLayers::enabled() && horde->isKindOf(KINDOF_CAVALRY))
+	{
+		const Real heading = m_cavalryStartupHeading.value_or(facingBefore);
+		const Bool anchorAligned = !m_cavalryStartupHeading || !locomotor ||
+			fabs(stdAngleDiff(heading, facingBefore)) <= locomotor->getMaxTurnRate(horde->getBodyModule()->getDamageState());
+		if (anchorAligned && reformed->isHeadingAligned(heading, !m_cavalryStartupHeading.has_value()))
+		{
+			m_cavalryReforming = FALSE;
+			m_cavalryStartupHeading.reset();
+		}
+	}
+#endif
 	m_updatingAnchor = TRUE;
 	AIUpdateInterface::update();
 	m_updatingAnchor = FALSE;
@@ -668,18 +682,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		{
 			m_cavalryReforming = FALSE;
 			m_cavalryStartupHeading.reset();
-		}
-		else if (m_cavalryReforming)
-		{
-			const Real facing = horde->getOrientation();
-			const Real heading = m_cavalryStartupHeading.value_or(facing);
-			const Bool anchorAligned = !m_cavalryStartupHeading || !locomotor ||
-				fabs(stdAngleDiff(heading, facing)) <= locomotor->getMaxTurnRate(horde->getBodyModule()->getDamageState());
-			if (anchorAligned && contain->isHeadingAligned(heading, !m_cavalryStartupHeading.has_value()))
-			{
-				m_cavalryReforming = FALSE;
-				m_cavalryStartupHeading.reset();
-			}
 		}
 #endif
 	}
