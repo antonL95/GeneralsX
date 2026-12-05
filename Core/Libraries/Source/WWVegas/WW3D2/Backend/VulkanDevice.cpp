@@ -1,4 +1,5 @@
 #include "RenderDevice.h"
+#include "RenderDrawRecording.h"
 #include "RenderMemoryPools.h"
 #include "RenderTransientChunks.h"
 #include "VulkanShaders.h"
@@ -669,6 +670,8 @@ public:
 			layout == Layouts.end() ? VertexLayoutDesc{} : layout->second, targets, features, error);
 		if (entry.pipeline == VK_NULL_HANDLE)
 			return {};
+		entry.recorded = {desc, desc.label ? desc.label : ""};
+		entry.recorded.desc.label = nullptr;
 		Name(VK_OBJECT_TYPE_PIPELINE, std::uint64_t(entry.pipeline), desc.label);
 		entry.bindings = vertex->bindings;
 		if (pixel)
@@ -707,6 +710,7 @@ public:
 		FrameStart = std::chrono::steady_clock::now();
 		FirstPassSeen = false;
 		Stats = {};
+		Recording.sequence = 0;
 		slot.chunk = 0;
 		slot.offset = 0;
 		slot.timed = false;
@@ -954,6 +958,7 @@ public:
 		RenderingLabel = Begin_Label(desc.label);
 		CurrentPipeline = {};
 		Begin_Draw_State();
+		Recording.Begin_Pass(Recorder ? desc.label : nullptr, TargetWidth, TargetHeight);
 		++Stats.passes;
 	}
 
@@ -980,6 +985,7 @@ public:
 			viewport.y + ViewportPixelCenterShift + viewport.height, viewport.width, -viewport.height, viewport.minDepth,
 			viewport.maxDepth};
 		vkCmdSetViewport(Commands, 0, 1, &flipped);
+		Recording.viewport = viewport;
 	}
 
 	void Set_Scissor(const ScissorRect &scissor) override
@@ -988,18 +994,25 @@ public:
 			return;
 		const VkRect2D rect = Clamp_Rect(scissor, TargetWidth, TargetHeight);
 		vkCmdSetScissor(Commands, 0, 1, &rect);
+		Recording.scissor = {rect.offset.x, rect.offset.y, rect.extent.width, rect.extent.height};
 	}
 
 	void Set_Depth_Bias(const DepthBias &bias) override
 	{
-		if (Rendering)
-			vkCmdSetDepthBias(Commands, bias.constant, Vk.features.depthBiasClamp == VK_TRUE ? bias.clamp : 0.0f, bias.slope);
+		if (!Rendering)
+			return;
+		Recording.depthBias = bias;
+		if (Vk.features.depthBiasClamp != VK_TRUE)
+			Recording.depthBias.clamp = 0.0f;
+		vkCmdSetDepthBias(Commands, bias.constant, Recording.depthBias.clamp, bias.slope);
 	}
 
 	void Set_Stencil_Reference(std::uint8_t reference) override
 	{
-		if (Rendering)
-			vkCmdSetStencilReference(Commands, VK_STENCIL_FACE_FRONT_AND_BACK, reference);
+		if (!Rendering)
+			return;
+		vkCmdSetStencilReference(Commands, VK_STENCIL_FACE_FRONT_AND_BACK, reference);
+		Recording.stencilReference = reference;
 	}
 
 	void Set_Blend_Constant(const float color[4]) override
@@ -1019,6 +1032,7 @@ public:
 				continue;
 			const VkDeviceSize offset = bindings[i].offset;
 			vkCmdBindVertexBuffers(Commands, firstStream + i, 1, &found->second.buffer, &offset);
+			Recording.vertices[firstStream + i] = bindings[i];
 		}
 	}
 
@@ -1064,6 +1078,12 @@ public:
 			return;
 		vkCmdDraw(Commands, arguments.vertexCount, arguments.instanceCount, arguments.firstVertex, arguments.firstInstance);
 		++Stats.draws;
+		if (Recorder)
+		{
+			DrawRecord record;
+			record.drawArguments = arguments;
+			Record_Draw(record);
+		}
 	}
 
 	void Draw_Indexed(const DrawIndexedArguments &arguments) override
@@ -1076,6 +1096,16 @@ public:
 		vkCmdDrawIndexed(Commands, arguments.indexCount, arguments.instanceCount, arguments.firstIndex, arguments.baseVertex,
 			arguments.firstInstance);
 		++Stats.draws;
+		if (Recorder)
+		{
+			DrawRecord record;
+			record.indexed = true;
+			record.indexBuffer = IndexBuffer;
+			record.indexOffset = IndexOffset;
+			record.indexFormat = Indices;
+			record.arguments = arguments;
+			Record_Draw(record);
+		}
 	}
 
 	void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,
@@ -1299,6 +1329,8 @@ public:
 	{
 		const bool recorded = InFrame && Begin_Label(label ? label : "");
 		LabelOnCommands.push_back(recorded);
+		if (Recorder)
+			Recording.labels.emplace_back(label ? label : "");
 		if (recorded)
 			++OpenLabels;
 	}
@@ -1309,6 +1341,8 @@ public:
 			return;
 		const bool recorded = LabelOnCommands.back();
 		LabelOnCommands.pop_back();
+		if (!Recording.labels.empty())
+			Recording.labels.pop_back();
 		if (recorded && InFrame)
 		{
 			End_Label(Commands);
@@ -1316,7 +1350,12 @@ public:
 		}
 	}
 
-	void Set_Recorder(DrawRecorder *recorder) override { Recorder = recorder; }
+	void Set_Recorder(DrawRecorder *recorder) override
+	{
+		Recorder = recorder;
+		if (!Recorder)
+			Recording.labels.clear();
+	}
 
 	const FrameStats &Last_Frame_Stats() const override { return Finished; }
 
@@ -1331,7 +1370,26 @@ private:
 	{
 		VkPipeline pipeline = VK_NULL_HANDLE;
 		VulkanShaders::BindingKinds bindings{};
+		RecordedPipeline recorded;
 	};
+
+	void Record_Draw(DrawRecord record)
+	{
+		record.pipeline = CurrentPipeline;
+		const auto &pipeline = Pipelines.at(CurrentPipeline.value).recorded;
+		const auto layout = Layouts.find(pipeline.desc.vertexLayout.value);
+		Recording.Emit(*Recorder, record, pipeline, layout == Layouts.end() ? nullptr : &layout->second,
+			BoundVertexTextures.data(), BoundPixelTextures.data(), BoundUniforms,
+			[this](BufferId id, std::uint32_t offset, std::uint32_t bytes) -> const void * {
+				if (bytes == 0 || Transient.count(id.value) == 0)
+					return nullptr;
+				const auto found = Buffers.find(id.value);
+				if (found == Buffers.end() || !found->second.memory.mapped ||
+					offset >= found->second.size || bytes > found->second.size - offset)
+					return nullptr;
+				return static_cast<const std::uint8_t *>(found->second.memory.mapped) + offset;
+			});
+	}
 
 	bool Make_Internal_Buffer(BufferEntry &entry, const void *data, std::uint32_t bytes)
 	{
@@ -2554,6 +2612,7 @@ private:
 	std::vector<bool> LabelOnCommands;
 	std::uint32_t OpenLabels = 0;
 	DrawRecorder *Recorder = nullptr;
+	DrawRecording Recording;
 	FrameStats Stats;
 	FrameStats Finished;
 	std::chrono::steady_clock::time_point FrameStart;

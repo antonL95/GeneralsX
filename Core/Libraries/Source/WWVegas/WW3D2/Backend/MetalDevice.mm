@@ -3,6 +3,7 @@
 
 #include "RenderDevice.h"
 #include "MetalShaders.h"
+#include "RenderDrawRecording.h"
 #include "RenderTransientChunks.h"
 
 #include <algorithm>
@@ -561,6 +562,8 @@ public:
 		entry.winding = desc.raster.frontFace == FrontFace::Clockwise ? MTLWindingClockwise : MTLWindingCounterClockwise;
 		entry.fill = desc.raster.fill == FillMode::Wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill;
 		entry.depthClip = desc.raster.depthClip ? MTLDepthClipModeClip : MTLDepthClipModeClamp;
+		entry.recorded = {desc, desc.label ? desc.label : ""};
+		entry.recorded.desc.label = nullptr;
 		const PipelineId id{NextId++};
 		Pipelines[id.value] = entry;
 		return id;
@@ -577,6 +580,7 @@ public:
 		FrameStart = std::chrono::steady_clock::now();
 		FirstPassSeen = false;
 		Stats = {};
+		Recording.sequence = 0;
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
 		slot.chunk = 0;
 		slot.offset = 0;
@@ -748,6 +752,10 @@ public:
 		if (desc.label)
 			Encoder.label = @(desc.label);
 		CurrentPipeline = {};
+		Recording.Begin_Pass(Recorder ? desc.label : nullptr, TargetWidth, TargetHeight);
+		RecordedUniforms = {};
+		RecordedVertexTextures = {};
+		RecordedPixelTextures = {};
 		++Stats.passes;
 	}
 
@@ -784,6 +792,7 @@ public:
 		const MTLViewport metal = {viewport.x + ViewportPixelCenterShift, viewport.y + ViewportPixelCenterShift, viewport.width,
 			viewport.height, viewport.minDepth, viewport.maxDepth};
 		[Encoder setViewport:metal];
+		Recording.viewport = viewport;
 	}
 
 	void Set_Scissor(const ScissorRect &scissor) override
@@ -796,18 +805,24 @@ public:
 		const std::int64_t bottom = std::clamp<std::int64_t>(std::int64_t(scissor.y) + scissor.height, top, TargetHeight);
 		[Encoder setScissorRect:(MTLScissorRect){NSUInteger(left), NSUInteger(top), NSUInteger(right - left),
 			NSUInteger(bottom - top)}];
+		Recording.scissor = {std::int32_t(left), std::int32_t(top), std::uint32_t(right - left),
+			std::uint32_t(bottom - top)};
 	}
 
 	void Set_Depth_Bias(const DepthBias &bias) override
 	{
-		if (Encoder != nil)
-			[Encoder setDepthBias:bias.constant slopeScale:bias.slope clamp:bias.clamp];
+		if (Encoder == nil)
+			return;
+		[Encoder setDepthBias:bias.constant slopeScale:bias.slope clamp:bias.clamp];
+		Recording.depthBias = bias;
 	}
 
 	void Set_Stencil_Reference(std::uint8_t reference) override
 	{
-		if (Encoder != nil)
-			[Encoder setStencilReferenceValue:reference];
+		if (Encoder == nil)
+			return;
+		[Encoder setStencilReferenceValue:reference];
+		Recording.stencilReference = reference;
 	}
 
 	void Set_Blend_Constant(const float color[4]) override
@@ -825,6 +840,7 @@ public:
 			const auto found = Buffers.find(bindings[i].buffer.value);
 			[Encoder setVertexBuffer:found == Buffers.end() ? nil : found->second offset:bindings[i].offset
 				atIndex:VertexStreamBufferBase + firstStream + i];
+			Recording.vertices[firstStream + i] = found == Buffers.end() ? VertexBufferBinding{} : bindings[i];
 		}
 	}
 
@@ -845,6 +861,7 @@ public:
 			[Encoder setVertexBuffer:buffer offset:binding.offset atIndex:VertexUniformBufferIndex];
 		else
 			[Encoder setFragmentBuffer:buffer offset:binding.offset atIndex:PixelUniformBufferIndex];
+		RecordedUniforms[stage == ShaderStage::Vertex ? 0 : 1] = buffer ? binding : UniformBinding{};
 	}
 
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
@@ -852,6 +869,7 @@ public:
 		if (Encoder == nil)
 			return false;
 		const std::uint32_t slots = stage == ShaderStage::Vertex ? MaxVertexTextures : MaxPixelTextures;
+		auto *recorded = stage == ShaderStage::Vertex ? RecordedVertexTextures.data() : RecordedPixelTextures.data();
 		for (std::uint32_t i = 0; i < count && firstSlot + i < slots; ++i)
 		{
 			const TextureEntry *entry = Find_Texture(bindings[i].texture);
@@ -873,6 +891,7 @@ public:
 				[Encoder setFragmentTexture:texture atIndex:firstSlot + i];
 				[Encoder setFragmentSamplerState:state atIndex:firstSlot + i];
 			}
+			recorded[firstSlot + i] = {texture ? bindings[i].texture : TextureId{}, state ? bindings[i].sampler : SamplerId{}};
 		}
 		return true;
 	}
@@ -885,6 +904,12 @@ public:
 		[Encoder drawPrimitives:pipeline->second.primitive vertexStart:arguments.firstVertex vertexCount:arguments.vertexCount
 			instanceCount:arguments.instanceCount baseInstance:arguments.firstInstance];
 		++Stats.draws;
+		if (Recorder)
+		{
+			DrawRecord record;
+			record.drawArguments = arguments;
+			Record_Draw(record, pipeline->second);
+		}
 	}
 
 	void Draw_Indexed(const DrawIndexedArguments &arguments) override
@@ -904,6 +929,16 @@ public:
 			indexBufferOffset:IndexOffset + arguments.firstIndex * (wide ? 4 : 2) instanceCount:arguments.instanceCount
 			baseVertex:arguments.baseVertex baseInstance:arguments.firstInstance];
 		++Stats.draws;
+		if (Recorder)
+		{
+			DrawRecord record;
+			record.indexed = true;
+			record.indexBuffer = IndexBuffer;
+			record.indexOffset = IndexOffset;
+			record.indexFormat = Indices;
+			record.arguments = arguments;
+			Record_Draw(record, pipeline->second);
+		}
 		return true;
 	}
 
@@ -1120,6 +1155,8 @@ public:
 		else if (Commands != nil)
 			[Commands pushDebugGroup:text];
 		LabelOnEncoder.push_back(Encoder != nil);
+		if (Recorder)
+			Recording.labels.emplace_back(label ? label : "");
 	}
 
 	void Pop_Label() override
@@ -1128,13 +1165,20 @@ public:
 			return;
 		const bool onEncoder = LabelOnEncoder.back();
 		LabelOnEncoder.pop_back();
+		if (!Recording.labels.empty())
+			Recording.labels.pop_back();
 		if (onEncoder && Encoder != nil)
 			[Encoder popDebugGroup];
 		else if (!onEncoder && Commands != nil)
 			[Commands popDebugGroup];
 	}
 
-	void Set_Recorder(DrawRecorder *recorder) override { Recorder = recorder; }
+	void Set_Recorder(DrawRecorder *recorder) override
+	{
+		Recorder = recorder;
+		if (!Recorder)
+			Recording.labels.clear();
+	}
 
 	const FrameStats &Last_Frame_Stats() const override { return Finished; }
 
@@ -1148,7 +1192,24 @@ private:
 		MTLWinding winding = MTLWindingClockwise;
 		MTLTriangleFillMode fill = MTLTriangleFillModeFill;
 		MTLDepthClipMode depthClip = MTLDepthClipModeClip;
+		RecordedPipeline recorded;
 	};
+
+	void Record_Draw(DrawRecord record, const PipelineEntry &pipeline)
+	{
+		record.pipeline = CurrentPipeline;
+		const auto layout = Layouts.find(pipeline.recorded.desc.vertexLayout.value);
+		Recording.Emit(*Recorder, record, pipeline.recorded, layout == Layouts.end() ? nullptr : &layout->second,
+			RecordedVertexTextures.data(), RecordedPixelTextures.data(), RecordedUniforms,
+			[this](BufferId id, std::uint32_t offset, std::uint32_t bytes) -> const void * {
+				if (bytes == 0 || Transient.count(id.value) == 0)
+					return nullptr;
+				const auto found = Buffers.find(id.value);
+				if (found == Buffers.end() || offset >= found->second.length || bytes > found->second.length - offset)
+					return nullptr;
+				return static_cast<const std::uint8_t *>(found->second.contents) + offset;
+			});
+	}
 
 	const TextureEntry *Find_Texture(TextureId texture) const
 	{
@@ -1331,6 +1392,10 @@ private:
 	IndexFormat Indices = IndexFormat::UInt16;
 	std::vector<bool> LabelOnEncoder;
 	DrawRecorder *Recorder = nullptr;
+	DrawRecording Recording;
+	std::array<UniformBinding, 2> RecordedUniforms{};
+	std::array<TextureBinding, MaxVertexTextures> RecordedVertexTextures{};
+	std::array<TextureBinding, MaxPixelTextures> RecordedPixelTextures{};
 	FrameStats Stats;
 	FrameStats Finished;
 	std::chrono::steady_clock::time_point FrameStart;
