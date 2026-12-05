@@ -127,3 +127,20 @@ TEST(INIMath, MissingClosingParenthesisRunsOutOfTokens)
 	Tokens tokens({"1", "2"});
 	EXPECT_THROW(scanFloat(tokens, "#ADD("), INIMathError);
 }
+
+TEST(INIMath, DefineValuesReadAsANumberOrAMathCall)
+{
+	const auto plainInt = [](const char* token) { return static_cast<int>(std::strtol(token, nullptr, 10)); };
+	const auto plainFloat = [](const char* token) { return std::strtof(token, nullptr); };
+	EXPECT_EQ(evaluateINIDefineValue<int>("40", plainInt), 40);
+	EXPECT_EQ(evaluateINIDefineValue<int>(" #ADD( 30 10 ) ", plainInt), 40);
+	EXPECT_EQ(evaluateINIDefineValue<float>("#MULTIPLY( #ADD( 1 1 ) 2.5 )", plainFloat), 5.0f);
+}
+
+TEST(INIMath, MalformedDefineValuesThrow)
+{
+	const auto plainInt = [](const char* token) { return static_cast<int>(std::strtol(token, nullptr, 10)); };
+	EXPECT_THROW(evaluateINIDefineValue<int>("", plainInt), INIMathError);
+	EXPECT_THROW(evaluateINIDefineValue<int>("#ADD( 30", plainInt), INIMathError);
+	EXPECT_THROW(evaluateINIDefineValue<int>("40 2", plainInt), INIMathError);
+}

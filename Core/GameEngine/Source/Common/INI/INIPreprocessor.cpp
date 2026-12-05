@@ -42,6 +42,16 @@ bool isDefineLine(const std::string& text)
 	return startsWithKeyword(trim(text), "#define");
 }
 
+char asciiLower(char c)
+{
+	return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
+bool equalsIgnoringCase(const std::string& a, const std::string& b)
+{
+	return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) { return asciiLower(x) == asciiLower(y); });
+}
+
 std::size_t labelLength(const std::string& token)
 {
 	const std::size_t colon = token.find(':');
@@ -97,6 +107,21 @@ void INIPreprocessor::clearDefines()
 std::size_t INIPreprocessor::getDefineCount() const
 {
 	return m_defines.size();
+}
+
+bool INIPreprocessor::findDefineIgnoringCase(const std::string& name, std::string& expandedValue) const
+{
+	std::map<std::string, std::string>::const_iterator it = m_defines.find(name);
+	if (it == m_defines.end())
+		it = std::find_if(m_defines.begin(), m_defines.end(),
+			[&name](const std::pair<const std::string, std::string>& define) { return equalsIgnoringCase(define.first, name); });
+	if (it == m_defines.end())
+		return false;
+	std::vector<Piece> expanded;
+	if (!substitute(split(it->second), expanded, 1, false))
+		return false;
+	expandedValue = trim(join(expanded));
+	return true;
 }
 
 const std::vector<std::string>& INIPreprocessor::getWarnings() const

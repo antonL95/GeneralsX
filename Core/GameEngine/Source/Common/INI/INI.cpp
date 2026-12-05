@@ -2317,11 +2317,55 @@ static Type scanMath(INIMathFunction function, Type (*scan)(const char*))
 	}
 }
 
+static bool startsLikeNumber(const char* token)
+{
+	return (token[0] >= '0' && token[0] <= '9') || token[0] == '-' || token[0] == '+' || token[0] == '.';
+}
+
+class DefineDepthGuard
+{
+public:
+	explicit DefineDepthGuard(int& depth) : m_depth(depth) { ++m_depth; }
+	~DefineDepthGuard() { --m_depth; }
+	DefineDepthGuard(const DefineDepthGuard&) = delete;
+	DefineDepthGuard& operator=(const DefineDepthGuard&) = delete;
+
+private:
+	int& m_depth;
+};
+
+template <typename Type>
+static bool scanDefine(const char* token, Type (*scan)(const char*), Type& value)
+{
+	static int depth = 0;
+	if (token == nullptr || token[0] == '\0' || startsLikeNumber(token) || depth >= INIPreprocessor::MAX_DEFINE_DEPTH)
+		return false;
+	std::string expanded;
+	if (!getPreprocessor().findDefineIgnoringCase(token, expanded))
+		return false;
+	const DefineDepthGuard guard(depth);
+	try
+	{
+		value = evaluateINIDefineValue<Type>(expanded, scan);
+	}
+	catch (const INIMathError& error)
+	{
+		fprintf(stderr, "[INI] %s: %s\n", token, error.what());
+		fflush(stderr);
+		throw INI_INVALID_DATA;
+	}
+	return true;
+}
+
 /*static*/ Int INI::scanInt(const char* token)
 {
 	const INIMathFunction math = findINIMathFunction(token);
 	if (math != INI_MATH_NONE)
 		return scanMath<Int>(math, &INI::scanInt);
+
+	Int defined = 0;
+	if (scanDefine<Int>(token, &INI::scanInt, defined))
+		return defined;
 
 #if USE_STD_FROM_CHARS_PARSING == 1
 	return scanType<Int>(token);
@@ -2346,6 +2390,10 @@ static Type scanMath(INIMathFunction function, Type (*scan)(const char*))
 	if (math != INI_MATH_NONE)
 		return scanMath<UnsignedInt>(math, &INI::scanUnsignedInt);
 
+	UnsignedInt defined = 0;
+	if (scanDefine<UnsignedInt>(token, &INI::scanUnsignedInt, defined))
+		return defined;
+
 #if USE_STD_FROM_CHARS_PARSING == 1
 	return scanType<UnsignedInt>(token);
 #else
@@ -2368,6 +2416,10 @@ static Type scanMath(INIMathFunction function, Type (*scan)(const char*))
 	const INIMathFunction math = findINIMathFunction(token);
 	if (math != INI_MATH_NONE)
 		return scanMath<Real>(math, &INI::scanReal);
+
+	Real defined = 0;
+	if (scanDefine<Real>(token, &INI::scanReal, defined))
+		return defined;
 
 #if USE_STD_FROM_CHARS_PARSING == 1
 	return scanType<Real>(token);
