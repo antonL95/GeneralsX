@@ -998,6 +998,7 @@ void TerrainLogic::reset()
 	m_mapTrees.clear();
 	clearTreePowerGroups();
 	m_retailTaint.clear();
+	++m_retailTaintRevision;
 	m_loadedAuthoredRampLayers.clear();
 	m_retailFire.reset();
 	m_heightField.clear();
@@ -1122,9 +1123,11 @@ void TerrainLogic::newMap( Bool saveGame )
 	m_mapTrees.clear();
 	clearTreePowerGroups();
 	m_retailTaint.clear();
+	++m_retailTaintRevision;
 	m_mapTreesBeforeLegacyLoad.clear();
 	m_legacyMapTreesHaveLedger = FALSE;
 	m_retailTaint.clear();
+	++m_retailTaintRevision;
 
 	// Set waypoint's z value, now that the height map is loaded.
 	for( Waypoint *way = m_waypointListHead; way; way = way->getNext() )
@@ -3546,6 +3549,7 @@ void TerrainLogic::paintRetailTaint(const Coord3D& position, Real radius, Object
 			}
 		});
 	};
+	++m_retailTaintRevision;
 	edit(radius * 1.25f, INVALID_ID);
 	if (owner != INVALID_ID)
 		edit(radius, owner);
@@ -3587,7 +3591,8 @@ Real TerrainLogic::retailTaintWeight(Real x, Real y) const
 
 void TerrainLogic::removeRetailTaint(ObjectID owner)
 {
-	std::erase_if(m_retailTaint, [owner](const auto& cell) { return cell.second == owner; });
+	if (std::erase_if(m_retailTaint, [owner](const auto& cell) { return cell.second == owner; }) != 0)
+		++m_retailTaintRevision;
 }
 
 void TerrainLogic::xferRetailTaint(Xfer* xfer)
@@ -3597,6 +3602,7 @@ void TerrainLogic::xferRetailTaint(Xfer* xfer)
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_retailTaint.clear();
+		++m_retailTaintRevision;
 		for (UnsignedInt i = 0; i < count; ++i)
 		{
 			std::pair<Int, Int> cell;
@@ -3667,7 +3673,7 @@ void TerrainLogic::xferRetailBlocks(Xfer* xfer, Bool present)
 		"terrain-fire", [this](Xfer* block) { m_retailFire.xfer(block); }, [this] { m_retailFire.prepareLegacyLoad(); }
 	};
 	const RetailSaveBlocks::Block<Xfer> taint{
-		"terrain-taint", [this](Xfer* block) { xferRetailTaint(block); }, [this] { m_retailTaint.clear(); }
+		"terrain-taint", [this](Xfer* block) { xferRetailTaint(block); }, [this] { m_retailTaint.clear(); ++m_retailTaintRevision; }
 	};
 	const RetailSaveBlocks::Block<Xfer> rampLayers{
 		"authored-ramp-layers", [this](Xfer* block) { xferAuthoredRampLayers(block); }, [this] { m_loadedAuthoredRampLayers.clear(); }

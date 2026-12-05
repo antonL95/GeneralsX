@@ -362,6 +362,7 @@ public:
 	void paintRetailTaint(const Coord3D& position, Real radius, ObjectID owner);
 	ObjectID retailTaintOwner(Real x, Real y) const;
 	Bool hasRetailTaint() const { return !m_retailTaint.empty(); }
+	std::uint64_t retailTaintRevision() const { return m_retailTaintRevision; }
 	Real retailTaintWeight(Real x, Real y) const;
 	void removeRetailTaint(ObjectID owner);
 
@@ -385,6 +386,7 @@ protected:
 	TerrainHeightField m_heightField;
 	TerrainWaterGrid m_waterGrid;
 	std::map<std::pair<Int, Int>, ObjectID> m_retailTaint;
+	std::uint64_t m_retailTaintRevision = 0;
 	std::map<std::pair<ObjectID, Int>, PathfindLayerEnum> m_loadedAuthoredRampLayers;
 
 	/// Chunk parser callback.

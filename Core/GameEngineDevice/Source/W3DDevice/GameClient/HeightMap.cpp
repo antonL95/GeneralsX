@@ -136,6 +136,7 @@ void HeightMapRenderObjClass::freeIndexVertexBuffers()
 	m_vertexBufferBackup = nullptr;
 
 	m_numVertexBufferTiles = 0;
+	markAllBackupBlocks();
 }
 
 //=============================================================================
@@ -162,6 +163,29 @@ DX8VertexBufferClass *HeightMapRenderObjClass::getVertexBufferTile(Int x, Int y)
 VERTEX_FORMAT *HeightMapRenderObjClass::getVertexBufferBackup(Int x, Int y)
 {
 	return m_vertexBufferBackup + y*m_numVBTilesX*HEIGHTMAP_VERTEX_NUM + x*HEIGHTMAP_VERTEX_NUM;
+}
+
+void HeightMapRenderObjClass::markBackupBlock(const VERTEX_FORMAT *data)
+{
+	if (!m_vertexBufferBackup || data < m_vertexBufferBackup)
+		return;
+	const std::size_t block = static_cast<std::size_t>(data - m_vertexBufferBackup) / HEIGHTMAP_VERTEX_NUM;
+	if (block < m_backupBlockGenerations.size())
+		m_backupBlockGenerations[block] = ++m_backupGenerationClock;
+}
+
+void HeightMapRenderObjClass::markAllBackupBlocks()
+{
+	m_backupBlockGenerations.assign(m_vertexBufferBackup ? static_cast<std::size_t>(m_numVertexBufferTiles) : 0, 0);
+	const std::uint64_t generation = ++m_backupGenerationClock;
+	for (std::uint64_t &block : m_backupBlockGenerations)
+		block = generation;
+}
+
+std::uint64_t HeightMapRenderObjClass::backupBlockGeneration(Int x, Int y) const
+{
+	const std::size_t block = static_cast<std::size_t>(y * m_numVBTilesX + x);
+	return block < m_backupBlockGenerations.size() ? m_backupBlockGenerations[block] : 0;
 }
 
 //=============================================================================
@@ -319,6 +343,7 @@ mapped into this VB.
 //=============================================================================
 Int HeightMapRenderObjClass::updateVB(DX8VertexBufferClass	*pVB, VERTEX_FORMAT *data, Int x0, Int y0, Int x1, Int y1, Int originX, Int originY, WorldHeightMap *pMap, RefRenderObjListIterator *pLightsIterator)
 {
+	markBackupBlock(data);
 	Int i,j;
 	Vector3 lightRay[MAX_GLOBAL_LIGHTS];
 	Int xCoord, yCoord;
@@ -564,6 +589,7 @@ The vertex locations and texture coords are unchanged.
 */
 Int HeightMapRenderObjClass::updateVBForLight(DX8VertexBufferClass	*pVB, VERTEX_FORMAT *data, Int x0, Int y0, Int x1, Int y1, Int originX, Int originY, W3DDynamicLight *pLights[], Int numLights)
 {
+	markBackupBlock(data);
 
 #if (OPTIMIZED_HEIGHTMAP_LIGHTING)	// (gth) if optimizations are enabled, jump over to the "optimized" version of this function.
 	return updateVBForLightOptimized( pVB, data, x0, y0, x1, y1, originX, originY, pLights, numLights );
@@ -709,6 +735,7 @@ Int HeightMapRenderObjClass::updateVBForLight(DX8VertexBufferClass	*pVB, VERTEX_
 
 Int HeightMapRenderObjClass::updateVBForLightOptimized(DX8VertexBufferClass	*pVB, VERTEX_FORMAT *data, Int x0, Int y0, Int x1, Int y1, Int originX, Int originY, W3DDynamicLight *pLights[], Int numLights)
 {
+	markBackupBlock(data);
 	Int i,j,k;
 	Int vn0,un0,vp1,up1;
 	Vector3 l2r,n2f,normalAtTexel;
@@ -1148,6 +1175,7 @@ void HeightMapRenderObjClass::ReleaseResources()
 void HeightMapRenderObjClass::ReAcquireResources()
 {
 	BaseHeightMapRenderObjClass::ReAcquireResources();
+	markAllBackupBlocks();
 }
 
 //=============================================================================
@@ -1158,6 +1186,7 @@ void HeightMapRenderObjClass::ReAcquireResources()
 void HeightMapRenderObjClass::reset()
 {
 	BaseHeightMapRenderObjClass::reset();
+	markAllBackupBlocks();
 	m_oversizeDrawWidth = 0;
 	m_oversizeDrawHeight = 0;
 }
@@ -1341,6 +1370,7 @@ Int HeightMapRenderObjClass::initHeightData(Int x, Int y, WorldHeightMap *pMap, 
 
 		m_vertexBufferTiles = NEW DX8VertexBufferClass*[m_numVertexBufferTiles];
 		m_vertexBufferBackup = NEW VERTEX_FORMAT [m_numVertexBufferTiles * HEIGHTMAP_VERTEX_NUM];
+		markAllBackupBlocks();
 
 		for (i=0; i<m_numVertexBufferTiles; i++) {
 #ifdef USE_NORMALS

@@ -37,6 +37,9 @@
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 
+#include <cstdint>
+#include <vector>
+
 
 // Adjust the triangles to make cliff sides most attractive.  jba.
 #define FLIP_TRIANGLES 1
@@ -108,6 +111,11 @@ protected:
 
 	DX8VertexBufferClass *getVertexBufferTile(Int x, Int y);
 	VERTEX_FORMAT *getVertexBufferBackup(Int x, Int y);
+	void markBackupBlock(const VERTEX_FORMAT *data);
+	void markAllBackupBlocks();
+	std::uint64_t backupBlockGeneration(Int x, Int y) const;
+	std::vector<std::uint64_t> m_backupBlockGenerations;
+	std::uint64_t m_backupGenerationClock = 0;
 	UnsignedInt doTheDynamicLight(VERTEX_FORMAT *vb, VERTEX_FORMAT *vbMirror, Vector3*light, Vector3*normal, W3DDynamicLight *pLights[], Int numLights);
 	Int getXWithOrigin(Int x);
 	Int getYWithOrigin(Int x);
