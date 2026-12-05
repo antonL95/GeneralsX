@@ -1131,3 +1131,233 @@ index 320ae91..ea1a7a9 100644
  ]
  
  d3d9_ld_args      = []
+diff --git a/src/dxvk/dxvk_cmdlist.h b/src/dxvk/dxvk_cmdlist.h
+--- a/src/dxvk/dxvk_cmdlist.h
++++ b/src/dxvk/dxvk_cmdlist.h
+@@ -1156,6 +1156,7 @@ namespace dxvk {
+       const Rc<DxvkDescriptorPool>&       pool,
+       const Rc<DxvkDescriptorManager>&    manager) {
+       pool->updateStats(m_statCounters);
++      manager->addInFlightPool();
+       m_descriptorPools.push_back({ pool, manager });
+     }
+ 
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -143,6 +143,8 @@ namespace dxvk {
+     m_device->submitCommandList(this->endRecording(reason),
+       m_latencyTracker, m_latencyFrameId, status);
+ 
++    m_descriptorManager->waitForLiveSetLimit();
++
+     // Ensure that subsequent submissions do not see the tracker.
+     // It is important to hide certain internal submissions in
+     // case the application is CPU-bound.
+diff --git a/src/dxvk/dxvk_descriptor.cpp b/src/dxvk/dxvk_descriptor.cpp
+--- a/src/dxvk/dxvk_descriptor.cpp
++++ b/src/dxvk/dxvk_descriptor.cpp
+@@ -1,8 +1,50 @@
++#include <algorithm>
++#include <fstream>
++#include <limits>
++#include <string>
++
+ #include "dxvk_descriptor.h"
+ #include "dxvk_device.h"
+ 
+ namespace dxvk {
+ 
++  static uint32_t lavapipeLiveSetLimit(DxvkDevice* device) {
++#ifdef __linux__
++    if (!device->adapter()->matchesDriver(VK_DRIVER_ID_MESA_LLVMPIPE))
++      return 0u;
++
++    std::ifstream limitFile("/proc/sys/vm/max_map_count");
++    uint64_t mapLimit = 0u;
++
++    if (!(limitFile >> mapLimit))
++      return 0u;
++
++    std::ifstream mapsFile("/proc/self/maps");
++
++    if (!mapsFile)
++      return 0u;
++
++    uint64_t mapCount = 0u;
++    std::string line;
++
++    while (std::getline(mapsFile, line))
++      mapCount += 1u;
++
++    if (mapCount >= mapLimit)
++      return 0u;
++
++    uint64_t setLimit = std::min<uint64_t>((mapLimit - mapCount) / 2u,
++      std::numeric_limits<uint32_t>::max());
++
++    Logger::info(str::format("DXVK: lavapipe live descriptor set limit ", setLimit,
++      " (vm.max_map_count ", mapLimit, ", mappings in use ", mapCount, ")"));
++    return uint32_t(setLimit);
++#else
++    return 0u;
++#endif
++  }
++
++
+   DxvkDescriptorSetList::DxvkDescriptorSetList() {
+ 
+   }
+@@ -52,6 +94,7 @@ namespace dxvk {
+       uint64_t(-int64_t(m_descriptorPools.size())));
+     m_device->addStatCtr(DxvkStatCounter::DescriptorSetCount,
+       uint64_t(-int64_t(m_setsAllocated)));
++    m_manager->removeLiveSets(m_setsAllocated);
+   }
+ 
+ 
+@@ -66,6 +109,9 @@ namespace dxvk {
+     if (endFrame)
+       return true;
+ 
++    if (m_manager->isLiveSetCountAbove(2u))
++      return true;
++
+     // Submit very large descriptor pools to prevent extreme
+     // memory bloat. This may be necessary for off-screen
+     // rendering applications, or in situations where games
+@@ -110,6 +156,9 @@ namespace dxvk {
+       needsReset = double(m_setsUsed) * factor < double(m_setsAllocated);
+     }
+ 
++    if (m_manager->isLiveSetCountAbove(2u))
++      needsReset = true;
++
+     m_setsUsed = 0;
+ 
+     if (!needsReset) {
+@@ -126,6 +175,7 @@ namespace dxvk {
+       m_setLists.clear();
+       m_setMaps.clear();
+ 
++      m_manager->removeLiveSets(m_setsAllocated);
+       m_setsAllocated = 0;
+     }
+ 
+@@ -201,6 +251,7 @@ namespace dxvk {
+ 
+       list->addSet(set);
+       m_setsAllocated += 1;
++      m_manager->addLiveSets(1u);
+     }
+ 
+     return set;
+@@ -240,6 +291,7 @@ namespace dxvk {
+     // we will typically end up using all available pool memory before
+     // the descriptor set limit becomes the limiting factor.
+     m_maxSets = env::is32BitHostPlatform() ? 24576u : 49152u;
++    m_liveSetLimit = lavapipeLiveSetLimit(device);
+   }
+ 
+ 
+@@ -269,6 +321,40 @@ namespace dxvk {
+     pool->reset();
+ 
+     m_pools.returnObject(pool);
++    notifyPoolRecycled();
++  }
++
++
++  void DxvkDescriptorManager::addInFlightPool() {
++    if (!m_liveSetLimit)
++      return;
++
++    std::lock_guard<dxvk::mutex> lock(m_liveSetMutex);
++    m_inFlightPools += 1u;
++  }
++
++
++  void DxvkDescriptorManager::waitForLiveSetLimit() {
++    if (!isLiveSetCountAbove(1u))
++      return;
++
++    std::unique_lock<dxvk::mutex> lock(m_liveSetMutex);
++    m_liveSetCond.wait(lock, [this] {
++      return !isLiveSetCountAbove(1u) || m_inFlightPools == 0u;
++    });
++  }
++
++
++  void DxvkDescriptorManager::notifyPoolRecycled() {
++    if (!m_liveSetLimit)
++      return;
++
++    { std::lock_guard<dxvk::mutex> lock(m_liveSetMutex);
++      if (m_inFlightPools > 0u)
++        m_inFlightPools -= 1u;
++    }
++
++    m_liveSetCond.notify_all();
+   }
+ 
+ 
+diff --git a/src/dxvk/dxvk_descriptor.h b/src/dxvk/dxvk_descriptor.h
+--- a/src/dxvk/dxvk_descriptor.h
++++ b/src/dxvk/dxvk_descriptor.h
+@@ -1,7 +1,11 @@
+ #pragma once
+ 
++#include <atomic>
++#include <condition_variable>
++#include <mutex>
+ #include <vector>
+ 
++#include "../util/thread.h"
+ #include "dxvk_include.h"
+ #include "dxvk_pipelayout.h"
+ #include "dxvk_recycler.h"
+@@ -184,6 +188,25 @@ namespace dxvk {
+       return m_maxSets;
+     }
+ 
++    bool isLiveSetCountAbove(uint32_t fraction) const {
++      return m_liveSetLimit
++        && m_liveSets.load(std::memory_order_relaxed) > m_liveSetLimit / fraction;
++    }
++
++    void addLiveSets(uint32_t count) {
++      if (m_liveSetLimit)
++        m_liveSets.fetch_add(count, std::memory_order_relaxed);
++    }
++
++    void removeLiveSets(uint32_t count) {
++      if (m_liveSetLimit)
++        m_liveSets.fetch_sub(count, std::memory_order_relaxed);
++    }
++
++    void addInFlightPool();
++
++    void waitForLiveSetLimit();
++
+     /**
+      * \brief Retrieves or creates a descriptor type
+      * \returns The descriptor pool
+@@ -222,10 +245,18 @@ namespace dxvk {
+ 
+     DxvkDevice*                         m_device;
+     uint32_t                            m_maxSets = 0;
++    uint32_t                            m_liveSetLimit = 0;
++    std::atomic<uint32_t>               m_liveSets = { 0u };
+     DxvkRecycler<DxvkDescriptorPool, 8> m_pools;
+ 
++    dxvk::mutex                         m_liveSetMutex;
++    dxvk::condition_variable            m_liveSetCond;
++    uint32_t                            m_inFlightPools = 0;
++
+     dxvk::mutex                         m_mutex;
+     std::array<VkDescriptorPool, 8>     m_vkPools;
+     size_t                              m_vkPoolCount = 0;
++
++    void notifyPoolRecycled();
+ 
+   };
