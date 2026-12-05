@@ -122,11 +122,12 @@ int main(int argc, char **argv)
 	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp]\n"
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp]\n"
 			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip]\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;
+	bool ownCandidate = true;
 	if (argc == 3)
 	{
 		const std::string name = argv[2];
@@ -134,15 +135,16 @@ int main(int argc, char **argv)
 			mode = Mode::Twin;
 		else if (name == "negative")
 			mode = Mode::Negative;
-		else if (name == "mutate")
+		else if (name == "mutate" || name == "own-mutate")
 			mode = Mode::Mutate;
-		else if (name == "ulp")
+		else if (name == "ulp" || name == "own-ulp")
 			mode = Mode::Ulp;
 		else if (name != "own")
 		{
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
 			return 2;
 		}
+		ownCandidate = name.rfind("own", 0) == 0;
 	}
 	ShaderTrial::WriterDraw drawer;
 	std::string openError;
@@ -186,7 +188,7 @@ int main(int argc, char **argv)
 					continue;
 				}
 				RetailShader::Options candidate = reference;
-				if (mode == Mode::Own)
+				if (ownCandidate)
 					candidate.spirvWriter = RetailShader::SpirvWriter::Own;
 				else if (mode == Mode::Negative)
 					candidate.clipPlanes = !clip;
