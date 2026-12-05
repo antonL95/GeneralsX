@@ -41,7 +41,7 @@ elseif(TARGET core_render_vulkan)
         RENDER_TEST_BACKEND_NAME="vulkan")
     target_sources(z_render_test PRIVATE VulkanDeviceTest.cpp RenderTextureDeviceTest.cpp RenderPacked16Test.cpp RenderBlockDecodeTest.cpp)
     target_sources(z_render_test PRIVATE VulkanShadersTest.cpp)
-    target_link_libraries(z_render_test PRIVATE core_render_vulkan core_retail_shader_cross)
+    target_link_libraries(z_render_test PRIVATE core_render_vulkan)
     set(shader_trial_dir ${PROJECT_SOURCE_DIR}/ShaderTrial)
     add_executable(retail_shader_device_vulkan
         ${shader_trial_dir}/BuilderSample.cpp
@@ -64,6 +64,7 @@ elseif(TARGET core_render_vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
+        RenderPostShaderTest.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerPost.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerRenderCache.cpp
