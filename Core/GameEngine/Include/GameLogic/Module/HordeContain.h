@@ -164,6 +164,7 @@ public:
 	virtual void notifyLargeUnit(const Object*) {}
 	static Bool canSteerToFormationGoal(const Object* member, const FormationGoal& goal);
 	static Bool isFormationLineOpen(const Object* member, const Coord3D& target);
+	static Bool isDetouringToSlot(const Object* member, const Coord3D& slot);
 	void holdRiderAdvance(const Object* member, const FormationGoal& goal);
 	static void constrainGroundMovement(const Object* member, Coord3D& movement);
 	static void separateGroundMovement(const Object* member, Coord3D& movement);

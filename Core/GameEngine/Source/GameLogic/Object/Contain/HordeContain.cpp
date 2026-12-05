@@ -2384,7 +2384,7 @@ void HordeContain::holdRiderAdvance(const Object* member, const FormationGoal& g
 Bool HordeContain::canSteerToFormationGoal(const Object* member, const FormationGoal& goal)
 {
 	if (goal.turnInPlace)
-		return TRUE;
+		return !isDetouringToSlot(member, goal.slot);
 	const Locomotor* locomotor = member->getAI()->getCurLocomotor();
 	if (!locomotor)
 		return FALSE;
@@ -2398,6 +2398,14 @@ Bool HordeContain::canSteerToFormationGoal(const Object* member, const Formation
 		!pathfinder->isMovementSegmentPassable(member, surfaces, layer, position, goal.position, TRUE))
 		return FALSE;
 	return isFormationLineOpen(member, goal.position);
+}
+
+Bool HordeContain::isDetouringToSlot(const Object* member, const Coord3D& slot)
+{
+	const AIUpdateInterface* ai = member->getAI();
+	const Bool followingPath = ai->hasMemberRoute() || (ai->isMoving() && ai->getPath() && !ai->isBlockedAndStuck());
+	return followingPath && !TheAI->pathfinder()->isGroundPathPassable(member->getCrusherLevel() > 0, *member->getPosition(),
+		member->getLayer(), slot, 1);
 }
 
 Bool HordeContain::isFormationLineOpen(const Object* member, const Coord3D& target)

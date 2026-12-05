@@ -939,8 +939,10 @@ UpdateSleepTime HordeAIUpdate::update()
 		if (farFromSlot)
 			ai->dropMemberRoute();
 		if (farFromSlot || (!HordeContain::canSteerToFormationGoal(member, goal) &&
-			(HordeContain::isFormationLineOpen(member, goal.position) || !ai->planMemberRoute(goal.slot))))
+			(HordeContain::isFormationLineOpen(member, goal.turnInPlace ? goal.slot : goal.position) || !ai->planMemberRoute(goal.slot))))
 		{
+			if (!ai->isAttacking() && HordeContain::isDetouringToSlot(member, goal.slot))
+				continue;
 			if (ai->isAttacking() || (refresh && (ai->isIdle() ||
 				distanceSquared(*ai->getGoalPosition(), goal.slot) > FORMATION_REPATH_DISTANCE * FORMATION_REPATH_DISTANCE)))
 				ai->aiMoveToPositionEvenIfSleeping(&goal.slot, CMD_FROM_SCRIPT);
