@@ -2,6 +2,7 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
+#include <algorithm>
 #include <cstdio>
 
 #include "Common/SpecialPower.h"
@@ -19,6 +20,38 @@
 
 namespace
 {
+void settleAtDock(const RetailTestCommands::Context& ctx)
+{
+	Object* carrier = ctx.requireObject();
+	auto* siege = SiegeAIUpdate::find(carrier);
+	const auto* wall = SiegeDockingBehavior::find(ctx.target);
+	if (!siege || !siege->isApproaching() || !wall)
+		return;
+
+	SiegeDockingBehavior::Socket sockets[10];
+	const Int count = wall->getSockets(carrier, sockets);
+	if (count <= 0)
+		return;
+	const Coord3D goal = siege->getDockPosition();
+	const auto* socket = std::min_element(sockets, sockets + count, [&goal](const auto& a, const auto& b) {
+		return (a.position - goal).lengthSqr() < (b.position - goal).lengthSqr();
+	});
+
+	siege->destroyPath();
+	siege->setLocomotorGoalNone();
+	siege->aiIdle(CMD_FROM_AI);
+	carrier->setPosition(&goal);
+	carrier->setOrientation(socket->facing);
+
+	Int freeAlternatives = 0;
+	for (Int slot = 0; slot < count; ++slot)
+		if (sockets + slot != socket && wall->available(carrier, slot))
+			++freeAlternatives;
+	const auto* portal = DynamicPortalBehaviour::find(carrier);
+	std::fprintf(stderr, "TEST dock settled frame=%u slot=%td sockets=%d alternatives=%d above=%d idle=%d\n",
+		ctx.frame, socket - sockets, count, freeAlternatives, portal && portal->canDockOnWall(), siege->isIdle());
+}
+
 void reportSiegeState(const RetailTestCommands::Context& ctx)
 {
 	const Object* object = ctx.requireObject();
@@ -89,6 +122,7 @@ void registerRetailPackage27TestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("pkg27-state", reportSiegeState);
+	registerAction("pkg27-dock-settle", settleAtDock);
 	registerAction("pkg27-enter", issueOrder);
 	registerAction("pkg27-ai-dock", issueOrder);
 	registerAction("pkg27-script-dock", issueOrder);
