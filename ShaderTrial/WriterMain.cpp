@@ -1,5 +1,7 @@
 #include "DumpPrograms.h"
+#include "ProbePatch.h"
 #include "SpirvReflect.h"
+#include "WriterDraw.h"
 
 #include "RetailShader/Bytecode.h"
 #include "RetailShader/Spirv.h"
@@ -20,7 +22,9 @@ enum class Mode
 {
 	Own,
 	Twin,
-	Negative
+	Negative,
+	Mutate,
+	Ulp
 };
 
 struct Tally
@@ -29,6 +33,7 @@ struct Tally
 	unsigned own = 0;
 	unsigned valid = 0;
 	unsigned interface = 0;
+	unsigned pixels = 0;
 };
 
 std::string firstLine(const std::string &text)
@@ -81,9 +86,24 @@ std::string firstDifference(const std::string &a, const std::string &b)
 
 int main(int argc, char **argv)
 {
+	if (argc == 4 && std::string(argv[2]) == "show")
+	{
+		for (const auto &file : ShaderTrial::dumpFiles(argv[1]))
+			for (const auto &program : ShaderTrial::programsOf(file))
+				if (hashText(program.tokens) == argv[3])
+				{
+					std::string error;
+					const auto translation = RetailShader::translate(program.tokens, RetailShader::Options{}, error);
+					std::printf("%s\n%s\n", program.name.c_str(), translation ? translation->text.c_str() : error.c_str());
+					return translation ? 0 : 1;
+				}
+		std::fprintf(stderr, "no program with hash %s\n", argv[3]);
+		return 1;
+	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative]\n");
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp]\n"
+			"       retail_shader_writer <dump folder> show <program hash>\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;
@@ -94,12 +114,24 @@ int main(int argc, char **argv)
 			mode = Mode::Twin;
 		else if (name == "negative")
 			mode = Mode::Negative;
+		else if (name == "mutate")
+			mode = Mode::Mutate;
+		else if (name == "ulp")
+			mode = Mode::Ulp;
 		else if (name != "own")
 		{
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
 			return 2;
 		}
 	}
+	ShaderTrial::WriterDraw drawer;
+	std::string openError;
+	if (!drawer.open(openError))
+	{
+		std::fprintf(stderr, "device: %s\n", openError.c_str());
+		return 2;
+	}
+	unsigned draws = 0, kept = 0, unmutable = 0, undetected = 0, vacuous = 0;
 	std::map<std::string, Tally> tallies;
 	std::map<std::string, unsigned> unsupported;
 	unsigned mismatches = 0;
@@ -139,11 +171,23 @@ int main(int argc, char **argv)
 				else if (mode == Mode::Negative)
 					candidate.clipPlanes = !clip;
 				std::string candidateError;
-				const auto own = RetailShader::translateToSpirv(program.tokens, candidate, candidateError);
+				auto own = RetailShader::translateToSpirv(program.tokens, candidate, candidateError);
 				if (!own)
 				{
 					++unsupported[model + "\t" + firstLine(candidateError)];
 					continue;
+				}
+				std::string mutation;
+				if (mode == Mode::Mutate || mode == Mode::Ulp)
+				{
+					const auto done = ShaderTrial::mutateArithmetic(own->spirv, mode == Mode::Ulp);
+					if (!done)
+					{
+						++unmutable;
+						std::printf("unmutable\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), program.name.c_str());
+						continue;
+					}
+					mutation = *done;
 				}
 				++tally.own;
 				std::string message;
@@ -173,13 +217,50 @@ int main(int argc, char **argv)
 					continue;
 				}
 				++tally.interface;
+				ShaderTrial::DrawResult drawn;
+				std::string drawError;
+				if (!drawer.compare(*glslang, own->spirv, drawn, drawError))
+				{
+					std::printf("mismatch\t%s\t%s\t%s\tdraw-setup\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
+						firstLine(drawError).c_str());
+					++mismatches;
+					continue;
+				}
+				draws += drawn.draws;
+				kept += drawn.keptPixels;
+				if (drawn.keptPixels == 0 && !drawn.difference)
+				{
+					std::printf("vacuous\t%s\t%s\t%s\tevery pixel discarded in every draw\n", hash.c_str(), model.c_str(),
+						program.name.c_str());
+					++vacuous;
+				}
+				if (mode == Mode::Mutate || mode == Mode::Ulp)
+				{
+					if (drawn.difference)
+						++tally.pixels;
+					else
+					{
+						std::printf("undetected\t%s\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), program.name.c_str(),
+							mutation.c_str());
+						++undetected;
+					}
+					continue;
+				}
+				if (drawn.difference)
+				{
+					std::printf("mismatch\t%s\t%s\t%s\tpixels\t%s: %s, %u of 64 pixels differ\n", hash.c_str(), model.c_str(),
+						program.name.c_str(), drawn.difference->probe.c_str(), drawn.difference->detail.c_str(), drawn.changedPixels);
+					++mismatches;
+					continue;
+				}
+				++tally.pixels;
 			}
 		}
 	unsigned programs = 0, own = 0;
 	for (const auto &[model, tally] : tallies)
 	{
-		std::printf("model\t%s\tprograms=%u\town=%u\tspirv-val=%u\tinterface=%u\n", model.c_str(), tally.programs, tally.own,
-			tally.valid, tally.interface);
+		std::printf("model\t%s\tprograms=%u\town=%u\tspirv-val=%u\tinterface=%u\t%s=%u\n", model.c_str(), tally.programs,
+			tally.own, tally.valid, tally.interface, mode == Mode::Mutate || mode == Mode::Ulp ? "detected" : "pixels", tally.pixels);
 		programs += tally.programs;
 		own += tally.own;
 	}
@@ -189,6 +270,9 @@ int main(int argc, char **argv)
 		std::printf("unsupported\t%u\t%s\n", count, reason.c_str());
 		refused += count;
 	}
-	std::printf("total\tprograms=%u\town=%u\tunsupported=%u\tmismatches=%u\n", programs, own, refused, mismatches);
-	return mismatches ? 1 : 0;
+	std::printf("total\tprograms=%u\town=%u\tunsupported=%u\tmismatches=%u\tdraws=%u\tkept-pixels=%u\tvacuous=%u\n", programs,
+		own, refused, mismatches, draws, kept, vacuous);
+	if (mode == Mode::Mutate || mode == Mode::Ulp)
+		std::printf("mutate\tunmutable=%u\tundetected=%u\n", unmutable, undetected);
+	return mismatches || undetected || vacuous ? 1 : 0;
 }

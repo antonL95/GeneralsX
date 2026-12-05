@@ -142,17 +142,23 @@ target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)
 add_executable(retail_shader_writer
     DumpPrograms.cpp
     DumpPrograms.h
+    ProbePatch.cpp
+    ProbePatch.h
     SpirvReflect.cpp
     SpirvReflect.h
+    WriterDraw.cpp
+    WriterDraw.h
     WriterMain.cpp
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/RenderDevice.cpp
 )
 target_compile_features(retail_shader_writer PRIVATE cxx_std_20)
 target_include_directories(retail_shader_writer PRIVATE
     ${SHADER_TRIAL_VULKAN_SDK}/include
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2
 )
-target_link_libraries(retail_shader_writer PRIVATE core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
+target_link_libraries(retail_shader_writer PRIVATE core_render_metal core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
+target_compile_definitions(retail_shader_writer PRIVATE GENERALSX_RENDER_METAL)
 
 add_executable(retail_shader_ffkeys
     Capture.cpp

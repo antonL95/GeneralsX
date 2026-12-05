@@ -34,6 +34,11 @@ constexpr uint32_t opDecorate = 71;
 constexpr uint32_t opMemberDecorate = 72;
 
 constexpr uint32_t decorationBuiltIn = 11;
+constexpr uint32_t decorationLocation = 30;
+constexpr uint32_t decorationBinding = 33;
+constexpr uint32_t storageUniformConstant = 0;
+constexpr uint32_t storageInput = 1;
+constexpr uint32_t storageOutput = 3;
 constexpr uint32_t storageFunction = 7;
 
 struct Module
@@ -209,6 +214,82 @@ std::optional<std::string> describeInterface(const std::vector<uint32_t> &code, 
 		std::sort(lines.begin(), lines.end());
 		for (const auto &line : lines)
 			result += line + "\n";
+		return result;
+	}
+	catch (const std::exception &failure)
+	{
+		error = failure.what();
+		return std::nullopt;
+	}
+}
+
+
+std::optional<StageInterface> stageInterface(const std::vector<uint32_t> &code, std::string &error)
+{
+	try
+	{
+		const Module module = parse(code);
+		StageInterface result;
+		for (const auto &[id, variable] : module.variables)
+		{
+			const auto [pointer, storage] = variable;
+			const auto decorations = module.decorations.find(id);
+			const auto pointee = module.types.at(pointer).at(3);
+			if (storage == storageUniformConstant)
+			{
+				const auto &type = module.types.at(pointee);
+				if (type[0] != opTypeSampledImage)
+					throw std::runtime_error("uniform constant that is not a sampled image");
+				SamplerBinding sampler;
+				sampler.dim = module.types.at(type[2]).at(3);
+				bool bound = false;
+				if (decorations != module.decorations.end())
+					for (const auto &decoration : decorations->second)
+						if (decoration[0] == decorationBinding)
+						{
+							sampler.binding = decoration[1];
+							bound = true;
+						}
+				if (!bound)
+					throw std::runtime_error("sampler without binding");
+				result.samplers.push_back(sampler);
+				continue;
+			}
+			if (storage != storageInput && storage != storageOutput)
+				continue;
+			if (decorations == module.decorations.end())
+				continue;
+			StageVariable stage;
+			bool located = false;
+			for (const auto &decoration : decorations->second)
+			{
+				if (decoration[0] == decorationBuiltIn)
+				{
+					located = false;
+					break;
+				}
+				if (decoration[0] == decorationLocation)
+				{
+					stage.location = decoration[1];
+					located = true;
+				}
+				else
+					stage.decorations.push_back(decoration);
+			}
+			if (!located)
+				continue;
+			const auto &type = module.types.at(pointee);
+			if (type[0] == opTypeVector)
+				stage.components = type[3];
+			else if (type[0] != opTypeFloat)
+				throw std::runtime_error("stage variable at location " + number(stage.location) + " is not float");
+			(storage == storageInput ? result.inputs : result.outputs).push_back(stage);
+		}
+		const auto byLocation = [](const StageVariable &a, const StageVariable &b) { return a.location < b.location; };
+		std::sort(result.inputs.begin(), result.inputs.end(), byLocation);
+		std::sort(result.outputs.begin(), result.outputs.end(), byLocation);
+		std::sort(result.samplers.begin(), result.samplers.end(),
+			[](const SamplerBinding &a, const SamplerBinding &b) { return a.binding < b.binding; });
 		return result;
 	}
 	catch (const std::exception &failure)
