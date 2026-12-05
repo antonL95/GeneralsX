@@ -180,6 +180,45 @@ TEST_F(RenderLayerUiBatch, ModulatesTexturesWithStraightAlphaInSubmissionOrder)
 	EXPECT_EQ(actual[0], black);
 }
 
+TEST_F(RenderLayerUiBatch, PreparesBeforeThePassAndLoadsThePostColor)
+{
+	constexpr Pixel background{25, 50, 75, 255};
+	auto solid = Quad({30, 60, 90, 255}, LayerUiShade::Diffuse);
+	solid.blend = LayerUiBlend::Solid;
+	auto additive = Quad({12, 24, 36, 255}, LayerUiShade::Diffuse);
+	additive.blend = LayerUiBlend::Additive;
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = background[2] / 255.0f;
+	pass.color[0].clearColor[1] = background[1] / 255.0f;
+	pass.color[0].clearColor[2] = background[0] / 255.0f;
+	pass.color[0].clearColor[3] = 1;
+	device->Begin_Pass(pass);
+	device->End_Pass();
+
+	LayerUiPreparedBatch first, second;
+	ASSERT_TRUE(draw->Prepare(solid, first, error)) << error;
+	ASSERT_TRUE(draw->Prepare(additive, second, error)) << error;
+	solid.vertices.clear();
+	additive.indices.clear();
+
+	pass.color[0].load = LoadAction::Load;
+	pass.color[0].clearColor[0] = pass.color[0].clearColor[1] = pass.color[0].clearColor[2] = 0;
+	device->Begin_Pass(pass);
+	draw->Draw_Prepared(first, size, size);
+	draw->Draw_Prepared(second, size, size);
+	End_Overlay();
+
+	Overlay actual{};
+	Read_Overlay(actual);
+	EXPECT_EQ(actual[0], background);
+	EXPECT_EQ(actual[top * size + left], (Pixel{42, 84, 126, 255}));
+}
+
 TEST_F(RenderLayerUiBatch, MatchesTheLegacyGrayscaleStages)
 {
 	const TextureId source = Upload_Chart();
