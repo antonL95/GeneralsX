@@ -33,16 +33,36 @@ TEST(RetailShaderSpirvWriter, GlslangStaysTheDefault)
 	EXPECT_FALSE(translation->text.empty());
 }
 
-TEST(RetailShaderSpirvWriter, OwnWriterNeverFallsBackToGlslang)
+const std::vector<uint32_t> pixelColour = {
+	0xffff0101,
+	0x00000001, 0x800f0000, 0x90e40000,
+	0x0000ffff,
+};
+
+TEST(RetailShaderSpirvWriter, OwnWriterWritesVertexShaderModelOne)
+{
+	Options own;
+	own.spirvWriter = SpirvWriter::Own;
+	for (const bool clip : {false, true})
+	{
+		own.clipPlanes = clip;
+		std::string error;
+		const auto translation = translate(positionOnly, own, error);
+		ASSERT_TRUE(translation) << error;
+		ASSERT_GT(translation->spirv.size(), 5u);
+		EXPECT_EQ(translation->spirv[0], 0x07230203u);
+		EXPECT_EQ(translation->spirv[1], 0x00010000u);
+	}
+}
+
+TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFallingBack)
 {
 	Options own;
 	own.spirvWriter = SpirvWriter::Own;
 	std::string error;
-	const auto translation = translate(positionOnly, own, error);
-	if (translation)
-		EXPECT_FALSE(translation->spirv.empty());
-	else
-		EXPECT_NE(error.find("own SPIR-V writer"), std::string::npos) << error;
+	EXPECT_FALSE(translate(pixelColour, own, error));
+	EXPECT_NE(error.find("own SPIR-V writer does not cover ps_1_1"), std::string::npos) << error;
+	EXPECT_TRUE(translate(pixelColour, Options{}, error)) << error;
 }
 
 TEST(RetailShaderSpirvWriter, HandWrittenShadersRefuseTheOwnWriterForNow)

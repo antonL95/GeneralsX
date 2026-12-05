@@ -142,6 +142,7 @@ enum class BuiltIn : uint32_t
 	Position = 0,
 	PointSize = 1,
 	ClipDistance = 3,
+	CullDistance = 4,
 	FragCoord = 15,
 	FrontFacing = 17,
 	FragDepth = 22,
@@ -214,6 +215,7 @@ public:
 	void memberDecorate(Id structure, uint32_t member, Decoration decoration, const std::vector<uint32_t> &literals = {});
 
 	Id beginFunction(Id result, Id functionType);
+	void beginFunction(Id function, Id result, Id functionType);
 	Id parameter(Id type);
 	Id label();
 	void label(Id id);

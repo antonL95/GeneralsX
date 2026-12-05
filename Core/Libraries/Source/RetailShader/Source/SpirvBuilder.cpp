@@ -223,6 +223,13 @@ void Module::memberDecorate(Id structure, uint32_t member, Decoration decoration
 
 Id Module::beginFunction(Id result, Id functionType)
 {
+	const Id id = newId();
+	beginFunction(id, result, functionType);
+	return id;
+}
+
+void Module::beginFunction(Id function, Id result, Id functionType)
+{
 	if (m_inFunction)
 		throw std::runtime_error("function inside a function");
 	m_inFunction = true;
@@ -230,9 +237,7 @@ Id Module::beginFunction(Id result, Id functionType)
 	m_functionHead.clear();
 	m_functionLocals.clear();
 	m_functionBody.clear();
-	const Id id = newId();
-	append(m_functionHead, Op::Function, {result, id, 0, functionType});
-	return id;
+	append(m_functionHead, Op::Function, {result, function, 0, functionType});
 }
 
 Id Module::parameter(Id type)
