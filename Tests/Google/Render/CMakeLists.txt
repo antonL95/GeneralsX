@@ -43,8 +43,9 @@ elseif(TARGET core_render_vulkan)
     target_link_libraries(z_render_test PRIVATE core_render_vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
-    target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp
+    target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
+        ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerPost.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerRenderCache.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerTerrainDraw.cpp
         ${render_dir}/RetailPass.cpp ${render_dir}/retailfx.cpp ${render_dir}/retailfxprogram.cpp ${render_dir}/retailfxstate.cpp)
