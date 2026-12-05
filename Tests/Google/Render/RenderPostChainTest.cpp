@@ -1157,4 +1157,205 @@ TEST(RenderPostChain, ColorLookupChainsWithBloomHdrAndFxaa)
 	device->Release_Texture(scene);
 }
 
+std::vector<std::uint8_t> Cpu_Glow_Blur(const std::vector<std::uint8_t> &src, std::uint32_t size, bool vertical,
+	const std::vector<W3DLayerGlowTap> &taps)
+{
+	std::vector<std::uint8_t> out(std::size_t(size) * size * 4, 0);
+	const float invSize = 1.0f / static_cast<float>(size);
+	for (std::uint32_t y = 0; y < size; ++y)
+		for (std::uint32_t x = 0; x < size; ++x)
+		{
+			const float u = (static_cast<float>(x) + 0.5f) * invSize;
+			const float v = (static_cast<float>(y) + 0.5f) * invSize;
+			Float4 acc = {0.0f, 0.0f, 0.0f, 0.0f};
+			for (std::size_t batch = 0; batch < taps.size(); batch += 4)
+			{
+				Float4 sum = {0.0f, 0.0f, 0.0f, 0.0f};
+				for (std::size_t k = 0; k < 4; ++k)
+				{
+					const W3DLayerGlowTap tap = (batch + k < taps.size()) ? taps[batch + k] : W3DLayerGlowTap{};
+					const float offset = tap.offset * invSize;
+					const float su = vertical ? u : u + offset;
+					const float sv = vertical ? v + offset : v;
+					const float w = std::clamp(tap.weight, -1.0f, 1.0f);
+					const Float4 sample = Sample_Linear_Clamp(src, size, size, su, sv);
+					for (int ch = 0; ch < 4; ++ch)
+						sum[ch] += sample[ch] * w;
+				}
+				for (int ch = 0; ch < 4; ++ch)
+					sum[ch] = Clamp01(sum[ch]);
+				if (batch == 0)
+					acc = sum;
+				else
+					for (int ch = 0; ch < 4; ++ch)
+						acc[ch] = Clamp01(sum[ch] + acc[ch] * (1.0f - sum[ch]));
+			}
+			Store_BGRA(out, size, x, y, acc);
+		}
+	return out;
+}
+
+std::vector<std::uint8_t> Cpu_Glow_Composite(const std::vector<std::uint8_t> &background, std::uint32_t width,
+	std::uint32_t height, const std::vector<std::uint8_t> &glow, std::uint32_t glowSize, const Viewport &viewport)
+{
+	std::vector<std::uint8_t> out = background;
+	const std::uint32_t vx = static_cast<std::uint32_t>(viewport.x);
+	const std::uint32_t vy = static_cast<std::uint32_t>(viewport.y);
+	const std::uint32_t vw = static_cast<std::uint32_t>(viewport.width);
+	const std::uint32_t vh = static_cast<std::uint32_t>(viewport.height);
+	for (std::uint32_t y = vy; y < vy + vh && y < height; ++y)
+		for (std::uint32_t x = vx; x < vx + vw && x < width; ++x)
+		{
+			const float u = (static_cast<float>(x - vx) + 0.5f) / static_cast<float>(vw);
+			const float v = (static_cast<float>(y - vy) + 0.5f) / static_cast<float>(vh);
+			const Float4 src = Sample_Linear_Clamp(glow, glowSize, glowSize, u, v);
+			const Float4 dst = Read_Texel_RGBA(background, width, static_cast<int>(x), static_cast<int>(y));
+			Float4 blended{};
+			for (int ch = 0; ch < 4; ++ch)
+				blended[ch] = Clamp01(src[ch] + dst[ch] * (1.0f - src[ch]));
+			Store_BGRA(out, width, x, y, blended);
+		}
+	return out;
+}
+
+TEST(RenderPostChain, GlowKernelMatchesRetailFormula)
+{
+	W3DLayerGlowConfig invalid;
+	invalid.diameter = 0;
+	invalid.textureWidth = 16;
+	EXPECT_TRUE(Build_Retail_Glow_Kernel(invalid).empty());
+	invalid.diameter = 17;
+	EXPECT_TRUE(Build_Retail_Glow_Kernel(invalid).empty());
+
+	W3DLayerGlowConfig config;
+	config.diameter = 7;
+	config.intensity = 0.8f;
+	config.textureWidth = 16;
+	config.radiusScale1 = 1.5f;
+	config.amplitude1 = 0.25f;
+	config.radiusScale2 = 0.5f;
+	config.amplitude2 = 0.15f;
+	const auto taps = Build_Retail_Glow_Kernel(config);
+	ASSERT_EQ(taps.size(), 8u);
+	EXPECT_EQ(taps.back().offset, 0.0f);
+	EXPECT_EQ(taps.back().weight, 0.0f);
+
+	const float scale = 15.0f / 7.0f;
+	const float ampScale = (1.0f + scale) * 0.5f;
+	for (int i = 0; i < 7; ++i)
+	{
+		const float offset = static_cast<float>(i) - 3.0f - 0.1f;
+		const float dist = offset / 3.0f;
+		const float sq = dist * dist;
+		const float expectedWeight = ampScale *
+			(config.amplitude1 / std::exp(sq * config.radiusScale1) +
+			 config.amplitude2 / std::exp(sq * config.radiusScale2)) * config.intensity;
+		EXPECT_NEAR(taps[static_cast<std::size_t>(i)].offset, offset, 1e-6f);
+		EXPECT_NEAR(taps[static_cast<std::size_t>(i)].weight, expectedWeight, 1e-6f);
+	}
+}
+
+TEST(RenderPostChain, GlowBlurAndCompositeMatchesCpuReference)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	W3DLayerPost post(*device);
+	std::string error;
+	if (!Backend_Has_Shaders(post, error))
+		GTEST_SKIP() << error;
+
+	constexpr std::uint32_t targetW = 16;
+	constexpr std::uint32_t targetH = 16;
+	constexpr std::uint32_t glowSize = 16;
+
+	W3DLayerGlowConfig config;
+	config.diameter = 7;
+	config.intensity = 1.0f;
+	config.textureWidth = static_cast<int>(glowSize);
+	config.radiusScale1 = 1.5f;
+	config.amplitude1 = 0.25f;
+	config.radiusScale2 = 0.5f;
+	config.amplitude2 = 0.15f;
+	const auto taps = Build_Retail_Glow_Kernel(config);
+	ASSERT_EQ(taps.size(), 8u);
+
+	std::vector<std::uint8_t> glowPixels(std::size_t(glowSize) * glowSize * 4, 0);
+	for (std::uint32_t y = 6; y < 10; ++y)
+		for (std::uint32_t x = 6; x < 10; ++x)
+			Store_BGRA(glowPixels, glowSize, x, y, {0.95f, 0.45f, 0.10f, 1.0f});
+	const TextureId glowSource = Upload_BGRA(*device, glowSize, glowSize, glowPixels, "glow test source");
+
+	std::vector<std::uint8_t> background(std::size_t(targetW) * targetH * 4, 0);
+	for (std::uint32_t y = 0; y < targetH; ++y)
+		for (std::uint32_t x = 0; x < targetW; ++x)
+			Store_BGRA(background, targetW, x, y, {
+				0.10f + 0.02f * static_cast<float>(x),
+				0.20f + 0.02f * static_cast<float>(y),
+				0.40f,
+				0.85f
+			});
+
+	TextureDesc targetDesc;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.width = targetW;
+	targetDesc.height = targetH;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::Sampled | TextureUsage::CopySource | TextureUsage::CopyDestination;
+	targetDesc.label = "glow composite target";
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+	TextureRegion fullRegion;
+	fullRegion.width = targetW;
+	fullRegion.height = targetH;
+	device->Upload_Texture(target, fullRegion, background.data(), targetW * 4, targetW * targetH * 4);
+
+	post.Resize(static_cast<int>(targetW), static_cast<int>(targetH), static_cast<int>(glowSize));
+	const Viewport viewport{2.0f, 2.0f, 12.0f, 12.0f, 0.0f, 1.0f};
+
+	device->Begin_Frame();
+	ASSERT_TRUE(post.Apply_Glow(glowSource, target, viewport, taps));
+	const TextureId blurred = post.Glow_Target();
+	ASSERT_TRUE(blurred);
+	EXPECT_TRUE(post.Glow_Depth_Target());
+	EXPECT_EQ(post.Counts().targets, 3u);
+	TextureRegion glowRegion;
+	glowRegion.width = glowSize;
+	glowRegion.height = glowSize;
+	const ReadbackId blurReadback = device->Read_Texture(blurred, glowRegion);
+	const ReadbackId compReadback = device->Read_Texture(target, fullRegion);
+	ASSERT_TRUE(blurReadback);
+	ASSERT_TRUE(compReadback);
+	device->End_Frame();
+
+	ASSERT_TRUE(Wait_Readback(*device, blurReadback));
+	ASSERT_TRUE(Wait_Readback(*device, compReadback));
+	std::vector<std::uint8_t> actualBlur(glowSize * glowSize * 4);
+	std::vector<std::uint8_t> actualComp(targetW * targetH * 4);
+	ASSERT_TRUE(device->Take_Readback(blurReadback, actualBlur.data(), glowSize * 4));
+	ASSERT_TRUE(device->Take_Readback(compReadback, actualComp.data(), targetW * 4));
+
+	const auto expectedBlurH = Cpu_Glow_Blur(glowPixels, glowSize, false, taps);
+	const auto expectedBlur = Cpu_Glow_Blur(expectedBlurH, glowSize, true, taps);
+	Expect_Images_Near(actualBlur, expectedBlur, 3, "glow blur target");
+
+	const auto expectedComp = Cpu_Glow_Composite(background, targetW, targetH, expectedBlur, glowSize, viewport);
+	Expect_Images_Near(actualComp, expectedComp, 3, "glow composite target");
+
+	for (std::uint32_t y = 0; y < targetH; ++y)
+		for (std::uint32_t x = 0; x < targetW; ++x)
+			if (x < 2 || x >= 14 || y < 2 || y >= 14)
+				for (std::uint32_t ch = 0; ch < 4; ++ch)
+				{
+					const std::size_t idx = (std::size_t(y) * targetW + x) * 4 + ch;
+					EXPECT_EQ(actualComp[idx], background[idx]) << "outside (" << x << "," << y << ") ch " << ch;
+				}
+
+	const std::size_t cornerInside = (2 * targetW + 2) * 4;
+	EXPECT_GE(actualComp[cornerInside + 0], background[cornerInside + 0]);
+	const std::size_t centerInside = (8 * targetW + 8) * 4;
+	EXPECT_GT(actualComp[centerInside + 2], background[centerInside + 2] + 40);
+
+	device->Release_Texture(target);
+	device->Release_Texture(glowSource);
+}
+
 }

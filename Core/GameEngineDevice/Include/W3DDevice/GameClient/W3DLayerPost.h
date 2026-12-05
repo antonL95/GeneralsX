@@ -4,11 +4,31 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace RetailFX
 {
 struct Effect;
 }
+
+struct W3DLayerGlowConfig
+{
+	int diameter = 17;
+	float intensity = 1.0f;
+	int textureWidth = 256;
+	float radiusScale1 = 0.0f;
+	float amplitude1 = 0.0f;
+	float radiusScale2 = 0.0f;
+	float amplitude2 = 0.0f;
+};
+
+struct W3DLayerGlowTap
+{
+	float offset = 0.0f;
+	float weight = 0.0f;
+};
+
+std::vector<W3DLayerGlowTap> Build_Retail_Glow_Kernel(const W3DLayerGlowConfig &config);
 
 struct W3DLayerPostSettings
 {
@@ -43,10 +63,15 @@ public:
 	bool Build_Pipelines(std::string *error = nullptr);
 	bool Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
 	bool Has_Lookup_Effect() const { return static_cast<bool>(LookupPipeline); }
+	bool Ensure_Glow_Targets();
+	bool Apply_Glow(Render::TextureId glowSource, Render::TextureId destination, const Render::Viewport &viewport,
+		const std::vector<W3DLayerGlowTap> &taps);
 	Render::TextureId Apply(Render::TextureId scene, const W3DLayerPostSettings &settings);
 	bool Can_Draw_Into(Render::TextureId texture, int width, int height) const;
 	W3DLayerPostCounts Counts() const;
 	Render::TextureId Bloom_Target() const { return Targets[Bloom0]; }
+	Render::TextureId Glow_Target() const { return Targets[Glow0]; }
+	Render::TextureId Glow_Depth_Target() const { return Targets[GlowDepth]; }
 
 	static bool Test_Flags(W3DLayerPostSettings &settings);
 
@@ -87,6 +112,9 @@ private:
 	Render::TextureId Next_Composite(Render::TextureId current) const;
 	bool Draw_Lookup(Render::TextureId source, Render::TextureId volume, Render::TextureId destination, int width, int height,
 		float blend);
+	bool Draw_Glow_Blur(Render::TextureId source, Render::TextureId destination, bool vertical,
+		const std::vector<W3DLayerGlowTap> &taps);
+	bool Draw_Glow_Composite(Render::TextureId source, Render::TextureId destination, const Render::Viewport &viewport);
 	bool Draw_Pass(PassShader shader, Render::TextureId destination, int width, int height, const Render::TextureId *sources,
 		std::uint32_t sourceCount, const float (*tapOffsets)[2], const float (*pixelConstants)[4], std::uint32_t pixelConstantCount,
 		const char *label);
@@ -101,6 +129,8 @@ private:
 	Render::ShaderId VertexShader;
 	Render::ShaderId PixelShaders[ShaderCount] = {};
 	Render::PipelineId Pipelines[ShaderCount] = {};
+	Render::PipelineId GlowBlurBlendPipeline;
+	Render::PipelineId GlowCompositePipeline;
 	Render::VertexLayoutId QuadLayout;
 	Render::SamplerId LinearClamp;
 	Render::ShaderId LookupVertexShader;

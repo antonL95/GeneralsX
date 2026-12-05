@@ -65,6 +65,31 @@ struct LookupVertex
 
 W3DLayerPost::W3DLayerPost(Render::Device &device) : Layer(device) {}
 
+std::vector<W3DLayerGlowTap> Build_Retail_Glow_Kernel(const W3DLayerGlowConfig &config)
+{
+	std::vector<W3DLayerGlowTap> taps;
+	const int diameter = config.diameter;
+	if (diameter < 1 || diameter > config.textureWidth)
+		return taps;
+
+	const float scale = 15.0f / static_cast<float>(diameter);
+	const float amplitudeScale = scale > 1.0f ? (1.0f + scale) * 0.5f : scale;
+	const float half = static_cast<float>(diameter - 1) * 0.5f;
+	for (int i = 0; i < diameter; ++i)
+	{
+		const float offset = static_cast<float>(i) - half - 0.1f;
+		const float distance = half > 0.0f ? offset / half : 0.0f;
+		const float squared = distance * distance;
+		const float weight = amplitudeScale *
+			(config.amplitude1 / std::exp(squared * config.radiusScale1) +
+			 config.amplitude2 / std::exp(squared * config.radiusScale2));
+		if (weight > 0.01f)
+			taps.push_back({offset, weight * config.intensity});
+	}
+	taps.resize((taps.size() + 3) / 4 * 4);
+	return taps;
+}
+
 W3DLayerPost::~W3DLayerPost()
 {
 	Release_Targets();
@@ -201,6 +226,8 @@ void W3DLayerPost::Release_Shaders()
 	VertexShader = {};
 	for (Render::PipelineId &pipeline : Pipelines)
 		pipeline = {};
+	GlowBlurBlendPipeline = {};
+	GlowCompositePipeline = {};
 	PipelinesReady = false;
 }
 
@@ -562,6 +589,35 @@ bool W3DLayerPost::Build_Pipelines(std::string *error)
 		}
 	}
 
+	const auto makeBlendPipeline = [&](PassShader shader, const char *label) -> Render::PipelineId {
+		Render::PipelineDesc blendDesc;
+		blendDesc.vertexShader = VertexShader;
+		blendDesc.pixelShader = PixelShaders[shader];
+		blendDesc.vertexLayout = QuadLayout;
+		blendDesc.raster.cull = Render::CullMode::None;
+		blendDesc.depthStencil.depthTest = false;
+		blendDesc.depthStencil.depthWrite = false;
+		blendDesc.blend[0].enabled = true;
+		blendDesc.blend[0].sourceColor = Render::BlendFactor::One;
+		blendDesc.blend[0].destinationColor = Render::BlendFactor::InverseSourceColor;
+		blendDesc.blend[0].colorOperation = Render::BlendOperation::Add;
+		blendDesc.blend[0].sourceAlpha = Render::BlendFactor::One;
+		blendDesc.blend[0].destinationAlpha = Render::BlendFactor::InverseSourceColor;
+		blendDesc.blend[0].alphaOperation = Render::BlendOperation::Add;
+		blendDesc.targets.colorCount = 1;
+		blendDesc.targets.color[0] = Render::PixelFormat::BGRA8;
+		blendDesc.label = label;
+		return Layer.Create_Pipeline(blendDesc, message);
+	};
+
+	GlowBlurBlendPipeline = makeBlendPipeline(ShaderGlowBlur4Tap, "post glow blur blend");
+	GlowCompositePipeline = makeBlendPipeline(ShaderCopy, "post glow composite");
+	if (!GlowBlurBlendPipeline || !GlowCompositePipeline)
+	{
+		Release_Shaders();
+		return false;
+	}
+
 	PipelinesReady = true;
 	return true;
 }
@@ -621,6 +677,145 @@ bool W3DLayerPost::Draw_Lookup(Render::TextureId source, Render::TextureId volum
 	Layer.Draw(draw);
 	Layer.End_Pass();
 	return true;
+}
+
+bool W3DLayerPost::Ensure_Glow_Targets()
+{
+	if (GlowSize <= 0)
+		return false;
+	Ensure(Glow0);
+	Ensure(Glow1);
+	Ensure(GlowDepth);
+	return static_cast<bool>(Targets[Glow0]) && static_cast<bool>(Targets[Glow1]) && static_cast<bool>(Targets[GlowDepth]);
+}
+
+bool W3DLayerPost::Draw_Glow_Blur(Render::TextureId source, Render::TextureId destination, bool vertical,
+	const std::vector<W3DLayerGlowTap> &taps)
+{
+	if (!PipelinesReady || !GlowBlurBlendPipeline || !source || !destination || GlowSize <= 0 || taps.empty())
+		return false;
+
+	const float invSize = 1.0f / static_cast<float>(GlowSize);
+	const Render::TextureBinding bindings[4] = {
+		{source, LinearClamp},
+		{source, LinearClamp},
+		{source, LinearClamp},
+		{source, LinearClamp}
+	};
+
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = destination;
+	pass.color[0].load = Render::LoadAction::DontCare;
+	pass.color[0].store = Render::StoreAction::Store;
+	pass.label = vertical ? "post glow blur v" : "post glow blur h";
+
+	Layer.Begin_Pass(pass);
+	Layer.Set_Viewport({0.0f, 0.0f, static_cast<float>(GlowSize), static_cast<float>(GlowSize), 0.0f, 1.0f});
+	Layer.Set_Scissor({0, 0, static_cast<std::uint32_t>(GlowSize), static_cast<std::uint32_t>(GlowSize)});
+	Layer.Set_Textures(Render::ShaderStage::Pixel, 0, bindings, 4);
+
+	for (std::size_t batch = 0; batch < taps.size(); batch += 4)
+	{
+		const Render::TransientAllocation vertexUniforms = Layer.Allocate_Transient(Render::BufferUsage::Uniform, VertexUniformBytes);
+		const Render::TransientAllocation pixelUniforms =
+			Layer.Allocate_Transient(Render::BufferUsage::Uniform, PixelUniformBytes[ShaderGlowBlur4Tap]);
+		if (!vertexUniforms || !pixelUniforms)
+		{
+			Layer.End_Pass();
+			return false;
+		}
+		std::memset(vertexUniforms.cpu, 0, VertexUniformBytes);
+		std::memset(pixelUniforms.cpu, 0, PixelUniformBytes[ShaderGlowBlur4Tap]);
+		auto *vsFloats = static_cast<float *>(vertexUniforms.cpu);
+		auto *psFloats = static_cast<float *>(pixelUniforms.cpu);
+		for (std::size_t k = 0; k < RetailShader::postQuadTaps; ++k)
+		{
+			const W3DLayerGlowTap tap = (batch + k < taps.size()) ? taps[batch + k] : W3DLayerGlowTap{};
+			const float offset = tap.offset * invSize;
+			vsFloats[k * 4 + 0] = vertical ? 0.0f : offset;
+			vsFloats[k * 4 + 1] = vertical ? offset : 0.0f;
+			psFloats[k * 4 + 0] = tap.weight;
+			psFloats[k * 4 + 1] = tap.weight;
+			psFloats[k * 4 + 2] = tap.weight;
+			psFloats[k * 4 + 3] = tap.weight;
+		}
+		vsFloats[RetailShader::postQuadShiftRegister * 4 + 0] = invSize;
+		vsFloats[RetailShader::postQuadShiftRegister * 4 + 1] = invSize;
+
+		Layer.Set_Pipeline(batch == 0 ? Pipelines[ShaderGlowBlur4Tap] : GlowBlurBlendPipeline);
+		Layer.Set_Uniforms(Render::ShaderStage::Vertex, {vertexUniforms.buffer, vertexUniforms.offset, VertexUniformBytes});
+		Layer.Set_Uniforms(Render::ShaderStage::Pixel,
+			{pixelUniforms.buffer, pixelUniforms.offset, PixelUniformBytes[ShaderGlowBlur4Tap]});
+		Render::DrawArguments draw;
+		draw.vertexCount = 3;
+		Layer.Draw(draw);
+	}
+
+	Layer.End_Pass();
+	return true;
+}
+
+bool W3DLayerPost::Draw_Glow_Composite(Render::TextureId source, Render::TextureId destination,
+	const Render::Viewport &viewport)
+{
+	if (!PipelinesReady || !GlowCompositePipeline || !source || !destination || viewport.width <= 0.0f || viewport.height <= 0.0f)
+		return false;
+
+	const Render::TransientAllocation vertexUniforms = Layer.Allocate_Transient(Render::BufferUsage::Uniform, VertexUniformBytes);
+	const Render::TransientAllocation pixelUniforms =
+		Layer.Allocate_Transient(Render::BufferUsage::Uniform, PixelUniformBytes[ShaderCopy]);
+	if (!vertexUniforms || !pixelUniforms)
+		return false;
+
+	std::memset(vertexUniforms.cpu, 0, VertexUniformBytes);
+	std::memset(pixelUniforms.cpu, 0, PixelUniformBytes[ShaderCopy]);
+	auto *vsFloats = static_cast<float *>(vertexUniforms.cpu);
+	vsFloats[RetailShader::postQuadShiftRegister * 4 + 0] = 1.0f / viewport.width;
+	vsFloats[RetailShader::postQuadShiftRegister * 4 + 1] = 1.0f / viewport.height;
+
+	const Render::TextureBinding binding{source, LinearClamp};
+	const Render::ScissorRect scissor{
+		static_cast<std::int32_t>(viewport.x),
+		static_cast<std::int32_t>(viewport.y),
+		static_cast<std::uint32_t>(viewport.width),
+		static_cast<std::uint32_t>(viewport.height)
+	};
+
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = destination;
+	pass.color[0].load = Render::LoadAction::Load;
+	pass.color[0].store = Render::StoreAction::Store;
+	pass.label = "post glow composite";
+
+	Layer.Begin_Pass(pass);
+	Layer.Set_Pipeline(GlowCompositePipeline);
+	Layer.Set_Viewport(viewport);
+	Layer.Set_Scissor(scissor);
+	Layer.Set_Uniforms(Render::ShaderStage::Vertex, {vertexUniforms.buffer, vertexUniforms.offset, VertexUniformBytes});
+	Layer.Set_Uniforms(Render::ShaderStage::Pixel, {pixelUniforms.buffer, pixelUniforms.offset, PixelUniformBytes[ShaderCopy]});
+	Layer.Set_Textures(Render::ShaderStage::Pixel, 0, &binding, 1);
+	Render::DrawArguments draw;
+	draw.vertexCount = 3;
+	Layer.Draw(draw);
+	Layer.End_Pass();
+	return true;
+}
+
+bool W3DLayerPost::Apply_Glow(Render::TextureId glowSource, Render::TextureId destination, const Render::Viewport &viewport,
+	const std::vector<W3DLayerGlowTap> &taps)
+{
+	if (!destination || GlowSize <= 0 || taps.empty() || viewport.width <= 0.0f || viewport.height <= 0.0f)
+		return false;
+	if (!Ensure_Glow_Targets() || !Build_Pipelines())
+		return false;
+	const Render::TextureId source = glowSource ? glowSource : Targets[Glow0];
+	if (!Draw_Glow_Blur(source, Targets[Glow1], false, taps))
+		return false;
+	if (!Draw_Glow_Blur(Targets[Glow1], Targets[Glow0], true, taps))
+		return false;
+	return Draw_Glow_Composite(Targets[Glow0], destination, viewport);
 }
 
 bool W3DLayerPost::Draw_Pass(PassShader shader, Render::TextureId destination, int width, int height,
