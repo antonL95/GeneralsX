@@ -6,6 +6,7 @@
 #include <spirv-tools/optimizer.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -434,26 +435,39 @@ std::optional<Diamond> diamondOf(const Module &module, const Instruction &phi)
 {
 	if (phi.opcode != spv::OpPhi || phi.operands.size() != 4)
 		return std::nullopt;
-	const auto header = module.headerOfMerge.find(phi.block);
-	if (header == module.headerOfMerge.end())
-		return std::nullopt;
-	const auto branch = module.conditionalBranchOf.find(header->second);
-	if (branch == module.conditionalBranchOf.end())
-		return std::nullopt;
-	const uint32_t trueLabel = branch->second->operands[1].words[0];
-	const uint32_t falseLabel = branch->second->operands[2].words[0];
-	Diamond diamond;
-	diamond.condition = branch->second->operands[0].words[0];
-	for (size_t index = 0; index < 4; index += 2)
-	{
-		const auto arm = armOf(module, header->second, trueLabel, falseLabel, phi.block, phi.operands[index + 1].words[0]);
-		if (!arm)
+	const auto split = [&](uint32_t header) -> std::optional<Diamond> {
+		const auto branch = module.conditionalBranchOf.find(header);
+		if (branch == module.conditionalBranchOf.end())
 			return std::nullopt;
-		(*arm ? diamond.whenTrue : diamond.whenFalse) = phi.operands[index].words[0];
+		const uint32_t trueLabel = branch->second->operands[1].words[0];
+		const uint32_t falseLabel = branch->second->operands[2].words[0];
+		Diamond diamond;
+		diamond.condition = branch->second->operands[0].words[0];
+		for (size_t index = 0; index < 4; index += 2)
+		{
+			const auto arm = armOf(module, header, trueLabel, falseLabel, phi.block, phi.operands[index + 1].words[0]);
+			if (!arm)
+				return std::nullopt;
+			(*arm ? diamond.whenTrue : diamond.whenFalse) = phi.operands[index].words[0];
+		}
+		if (diamond.whenTrue == 0 || diamond.whenFalse == 0)
+			return std::nullopt;
+		return diamond;
+	};
+	if (const auto header = module.headerOfMerge.find(phi.block); header != module.headerOfMerge.end())
+		if (const auto diamond = split(header->second))
+			return diamond;
+	uint32_t current = phi.operands[1].words[0];
+	for (int step = 0; step < 256; ++step)
+	{
+		if (const auto diamond = split(current))
+			return diamond;
+		const auto found = module.predecessors.find(current);
+		if (found == module.predecessors.end() || found->second.empty())
+			return std::nullopt;
+		current = found->second.front();
 	}
-	if (diamond.whenTrue == 0 || diamond.whenFalse == 0)
-		return std::nullopt;
-	return diamond;
+	return std::nullopt;
 }
 
 std::string opName(uint32_t opcode)
@@ -491,25 +505,27 @@ public:
 		const Instruction *reference = m_reference.find(referenceId);
 		if (own == nullptr || reference == nullptr)
 			return fail(own == nullptr ? "own id without definition" : "glslang id without definition");
-		if (m_inProgress.count(pair) != 0)
+		if (const auto active = m_inProgress.find(pair); active != m_inProgress.end())
 		{
-			m_cycleHit = true;
+			m_shallowestAssumption = std::min(m_shallowestAssumption, active->second);
 			return true;
 		}
-		m_inProgress.insert(pair);
-		const bool outerCycle = m_cycleHit;
-		m_cycleHit = false;
+		const size_t depth = m_inProgress.size();
+		m_inProgress.emplace(pair, depth);
+		const size_t outerAssumption = m_shallowestAssumption;
+		m_shallowestAssumption = noAssumption;
 		m_path.push_back(opName(own->opcode));
 		const bool result = plumbing(own->opcode) || plumbing(reference->opcode)
 			? sameComponents(*own, *reference, ownId, referenceId)
 			: sameInstruction(*own, *reference, ownId, referenceId);
 		m_path.pop_back();
 		m_inProgress.erase(pair);
-		if (!result || !m_cycleHit)
+		const bool settled = m_shallowestAssumption >= depth;
+		if (!result || settled)
 			m_memo[pair] = result;
 		if (!result)
 			m_failures[pair] = m_lastFailure;
-		m_cycleHit = outerCycle || m_cycleHit;
+		m_shallowestAssumption = std::min(outerAssumption, settled ? noAssumption : m_shallowestAssumption);
 		return result;
 	}
 
@@ -588,6 +604,22 @@ private:
 		return result;
 	}
 
+	bool sameThroughIdenticalArms(Lane own, const Instruction &phi, uint32_t referenceIndex)
+	{
+		const auto diamond = diamondOf(m_reference, phi);
+		if (!diamond)
+			return false;
+		const auto referenceLane = [&](uint32_t id) {
+			const Instruction *part = m_reference.find(id);
+			return component(m_reference, id, part != nullptr && componentCount(m_reference, part->type) != 0 ? referenceIndex : wholeValue);
+		};
+		const bool quiet = m_quiet;
+		m_quiet = true;
+		const bool matched = sameResolved(own, referenceLane(diamond->whenTrue), "") && sameResolved(own, referenceLane(diamond->whenFalse), "");
+		m_quiet = quiet;
+		return matched;
+	}
+
 	bool sameLaneUncached(Lane own, Lane reference, const std::string &where)
 	{
 		const Instruction *ownInstruction = m_own.find(own.first);
@@ -598,6 +630,9 @@ private:
 					? " (" + opName(ownInstruction->opcode) + " vs " + opName(referenceInstruction->opcode) + ")"
 					: ""));
 		};
+		if (ownInstruction != nullptr && referenceInstruction != nullptr && referenceInstruction->opcode == spv::OpPhi &&
+			ownInstruction->opcode != spv::OpPhi && sameThroughIdenticalArms(own, *referenceInstruction, reference.second))
+			return true;
 		if (ownInstruction != nullptr && referenceInstruction != nullptr && referenceInstruction->opcode == spv::OpPhi &&
 			(ownInstruction->opcode == spv::OpSelect || ownInstruction->opcode == spv::OpLogicalOr || ownInstruction->opcode == spv::OpLogicalAnd))
 			if (const auto diamond = diamondOf(m_reference, *referenceInstruction))
@@ -612,19 +647,13 @@ private:
 				};
 				m_selectPairs.insert({own.first, reference.first});
 				m_path.push_back(opName(ownInstruction->opcode) + " lane against branch");
-				bool result = sameResolved(ownLane(ownInstruction->operands[0].words[0]), referenceLane(diamond->condition), "");
-				if (result && ownInstruction->opcode == spv::OpSelect)
-					result = sameResolved(ownLane(ownInstruction->operands[1].words[0]), referenceLane(diamond->whenTrue), "") &&
-						sameResolved(ownLane(ownInstruction->operands[2].words[0]), referenceLane(diamond->whenFalse), "");
-				else if (result)
-				{
-					const bool isOr = ownInstruction->opcode == spv::OpLogicalOr;
-					const Instruction *shortCircuit = m_reference.find(isOr ? diamond->whenTrue : diamond->whenFalse);
-					if (shortCircuit == nullptr || shortCircuit->opcode != (isOr ? spv::OpConstantTrue : spv::OpConstantFalse))
-						result = fail(opName(ownInstruction->opcode) + " against a branch that does not short-circuit");
-					else
-						result = sameResolved(ownLane(ownInstruction->operands[1].words[0]), referenceLane(isOr ? diamond->whenFalse : diamond->whenTrue), "");
-				}
+				bool result;
+				if (ownInstruction->opcode == spv::OpSelect)
+					result = sameSelectOrNested(ownInstruction->operands[0].words[0], ownInstruction->operands[1].words[0],
+						ownInstruction->operands[2].words[0], *diamond, ownLane, referenceLane);
+				else
+					result = sameShortCircuit(ownInstruction->opcode == spv::OpLogicalOr, ownInstruction->operands[0].words[0],
+						ownInstruction->operands[1].words[0], *diamond, ownLane, referenceLane);
 				m_path.pop_back();
 				return result;
 			}
@@ -735,6 +764,76 @@ private:
 		return result;
 	}
 
+	using LaneOf = std::function<Lane(uint32_t)>;
+
+	bool sameShortCircuit(bool isOr, uint32_t ownFirst, uint32_t ownSecond, const Diamond &diamond, const LaneOf &ownLane, const LaneOf &referenceLane)
+	{
+		const auto skipValue = [&](uint32_t value) {
+			const Instruction *constant = m_reference.find(referenceLane(value).first);
+			if (constant != nullptr && constant->opcode == (isOr ? spv::OpConstantTrue : spv::OpConstantFalse))
+				return true;
+			return sameResolved(ownLane(ownFirst), referenceLane(value), "");
+		};
+		const bool quiet = m_quiet;
+		m_quiet = true;
+		bool matched = sameResolved(ownLane(ownFirst), referenceLane(diamond.condition), "") &&
+			(isOr ? skipValue(diamond.whenTrue) && sameResolved(ownLane(ownSecond), referenceLane(diamond.whenFalse), "")
+				  : skipValue(diamond.whenFalse) && sameResolved(ownLane(ownSecond), referenceLane(diamond.whenTrue), ""));
+		if (!matched)
+		{
+			const Instruction *negation = m_reference.find(referenceLane(diamond.condition).first);
+			matched = negation != nullptr && negation->opcode == spv::OpLogicalNot &&
+				sameResolved(ownLane(ownFirst), referenceLane(negation->operands[0].words[0]), "") &&
+				(isOr ? sameResolved(ownLane(ownSecond), referenceLane(diamond.whenTrue), "") && skipValue(diamond.whenFalse)
+					  : skipValue(diamond.whenTrue) && sameResolved(ownLane(ownSecond), referenceLane(diamond.whenFalse), ""));
+		}
+		m_quiet = quiet;
+		return matched || fail(std::string(isOr ? "||" : "&&") + " against a branch that is not a short circuit of the same operands");
+	}
+
+	bool sameNestedSelect(uint32_t ownCondition, uint32_t ownTrue, uint32_t ownFalse, const Diamond &outer, const LaneOf &ownLane, const LaneOf &referenceLane)
+	{
+		const Instruction *combined = m_own.find(ownLane(ownCondition).first);
+		if (combined == nullptr || (combined->opcode != spv::OpLogicalAnd && combined->opcode != spv::OpLogicalOr))
+			return fail("select condition against nested branches");
+		const bool isAnd = combined->opcode == spv::OpLogicalAnd;
+		const Instruction *innerPhi = m_reference.find(referenceLane(isAnd ? outer.whenTrue : outer.whenFalse).first);
+		const auto inner = innerPhi != nullptr ? diamondOf(m_reference, *innerPhi) : std::nullopt;
+		if (!inner)
+			return fail(std::string(isAnd ? "&&" : "||") + " against a branch without a nested branch");
+		return sameResolved(ownLane(combined->operands[0].words[0]), referenceLane(outer.condition), "") &&
+			sameResolved(ownLane(combined->operands[1].words[0]), referenceLane(inner->condition), "") &&
+			sameResolved(ownLane(ownTrue), referenceLane(inner->whenTrue), "") &&
+			sameResolved(ownLane(ownFalse), referenceLane(inner->whenFalse), "") &&
+			sameResolved(ownLane(isAnd ? ownFalse : ownTrue), referenceLane(isAnd ? outer.whenFalse : outer.whenTrue), "");
+	}
+
+	bool sameSelectOrNested(uint32_t ownCondition, uint32_t ownTrue, uint32_t ownFalse, const Diamond &diamond, const LaneOf &ownLane, const LaneOf &referenceLane)
+	{
+		const auto direct = [&] {
+			return sameResolved(ownLane(ownCondition), referenceLane(diamond.condition), "") &&
+				sameResolved(ownLane(ownTrue), referenceLane(diamond.whenTrue), "") &&
+				sameResolved(ownLane(ownFalse), referenceLane(diamond.whenFalse), "");
+		};
+		const bool quiet = m_quiet;
+		m_quiet = true;
+		bool matched = direct();
+		std::string nestedFailure;
+		if (!matched)
+		{
+			matched = sameNestedSelect(ownCondition, ownTrue, ownFalse, diamond, ownLane, referenceLane);
+			nestedFailure = m_lastFailure;
+		}
+		m_quiet = quiet;
+		if (matched)
+			return true;
+		const bool hadDifference = !m_difference.empty();
+		direct();
+		if (!hadDifference && !m_difference.empty())
+			m_difference += " (as nested branches: " + nestedFailure + ")";
+		return false;
+	}
+
 	std::optional<bool> sameSelectAndBranch(const Instruction &own, const Instruction &reference, uint32_t ownId, uint32_t referenceId)
 	{
 		if (reference.opcode != spv::OpPhi || own.opcode == spv::OpPhi)
@@ -742,35 +841,30 @@ private:
 		const auto diamond = diamondOf(m_reference, reference);
 		if (!diamond)
 			return std::nullopt;
-		uint32_t condition = 0, whenTrue = 0, whenFalse = 0;
-		const Instruction *trueConstant = nullptr;
-		const Instruction *falseConstant = nullptr;
+		if (sameThroughIdenticalArms({ownId, wholeValue}, reference, wholeValue))
+			return true;
+		const LaneOf whole = [](uint32_t id) { return Lane{id, wholeValue}; };
+		if (const uint32_t count = componentCount(m_own, own.type); own.opcode == spv::OpSelect && count != 0)
+		{
+			if (!same(own.type, reference.type))
+				return false;
+			m_selectPairs.insert({ownId, referenceId});
+			for (uint32_t index = 0; index < count; ++index)
+				if (!sameLane({ownId, index}, {referenceId, index}, "component " + std::to_string(index) + ": "))
+					return false;
+			return true;
+		}
 		if (own.opcode == spv::OpSelect)
 		{
-			condition = own.operands[0].words[0];
-			whenTrue = own.operands[1].words[0];
-			whenFalse = own.operands[2].words[0];
+			m_selectPairs.insert({ownId, referenceId});
+			return sameSelectOrNested(own.operands[0].words[0], own.operands[1].words[0], own.operands[2].words[0], *diamond, whole, whole);
 		}
-		else if (own.opcode == spv::OpLogicalOr || own.opcode == spv::OpLogicalAnd)
+		if (own.opcode == spv::OpLogicalOr || own.opcode == spv::OpLogicalAnd)
 		{
-			condition = own.operands[0].words[0];
-			const Instruction *shortCircuit = m_reference.find(own.opcode == spv::OpLogicalOr ? diamond->whenTrue : diamond->whenFalse);
-			const uint32_t expected = own.opcode == spv::OpLogicalOr ? spv::OpConstantTrue : spv::OpConstantFalse;
-			if (shortCircuit == nullptr || shortCircuit->opcode != expected)
-				return fail(opName(own.opcode) + " against a branch that does not short-circuit");
-			(own.opcode == spv::OpLogicalOr ? trueConstant : falseConstant) = shortCircuit;
-			(own.opcode == spv::OpLogicalOr ? whenFalse : whenTrue) = own.operands[1].words[0];
+			m_selectPairs.insert({ownId, referenceId});
+			return sameShortCircuit(own.opcode == spv::OpLogicalOr, own.operands[0].words[0], own.operands[1].words[0], *diamond, whole, whole);
 		}
-		else
-			return std::nullopt;
-		m_selectPairs.insert({ownId, referenceId});
-		if (!same(condition, diamond->condition))
-			return false;
-		if (trueConstant == nullptr && !same(whenTrue, diamond->whenTrue))
-			return false;
-		if (falseConstant == nullptr && !same(whenFalse, diamond->whenFalse))
-			return false;
-		return true;
+		return std::nullopt;
 	}
 
 	static std::optional<std::vector<uint32_t>> constantBits(const Module &module, const Instruction &instruction)
@@ -837,12 +931,13 @@ private:
 	const Module &m_own;
 	const Module &m_reference;
 	std::map<std::pair<uint32_t, uint32_t>, bool> m_memo;
-	std::set<std::pair<uint32_t, uint32_t>> m_inProgress;
+	static constexpr size_t noAssumption = static_cast<size_t>(-1);
+	std::map<std::pair<uint32_t, uint32_t>, size_t> m_inProgress;
+	size_t m_shallowestAssumption = noAssumption;
 	std::map<std::pair<uint32_t, uint32_t>, std::string> m_failures;
 	std::map<std::pair<std::pair<uint32_t, uint32_t>, std::pair<uint32_t, uint32_t>>, bool> m_laneMemo;
 	std::map<std::pair<std::pair<uint32_t, uint32_t>, std::pair<uint32_t, uint32_t>>, std::string> m_laneFailures;
 	std::string m_lastFailure;
-	bool m_cycleHit = false;
 	std::vector<std::string> m_path;
 	std::string m_difference;
 	std::set<std::pair<uint32_t, uint32_t>> m_selectPairs;

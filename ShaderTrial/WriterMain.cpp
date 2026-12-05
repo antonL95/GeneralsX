@@ -35,7 +35,8 @@ enum class Mode
 	Mutate,
 	Ulp,
 	Digest,
-	Shape
+	Shape,
+	ShapeMutate
 };
 
 using TranslateFunction = std::function<std::optional<RetailShader::Translation>(const RetailShader::Options &, std::string &)>;
@@ -154,6 +155,26 @@ std::vector<Work> collectWork(const std::filesystem::path &dump)
 	for (const auto &draw : ShaderTrial::syntheticFixedDraws())
 		addFixed(work, draw.state, true, draw.name);
 	return work;
+}
+
+std::optional<std::string> swapSelects(std::vector<uint32_t> &words)
+{
+	unsigned swapped = 0;
+	for (size_t index = 5; index < words.size();)
+	{
+		const uint32_t count = words[index] >> 16;
+		if (count == 0)
+			return std::nullopt;
+		if ((words[index] & 0xffffu) == 169u && count == 6 && words[index + 4] != words[index + 5])
+		{
+			std::swap(words[index + 4], words[index + 5]);
+			++swapped;
+		}
+		index += count;
+	}
+	if (swapped == 0)
+		return std::nullopt;
+	return std::to_string(swapped) + " selects with arms swapped";
 }
 
 struct Tally
@@ -312,13 +333,15 @@ int main(int argc, char **argv)
 	}
 	if (argc < 2 || argc > 3)
 	{
-		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest|shape]\n"
+		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest|shape|shape-mutate|shape-ulp|shape-swap]\n"
 			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n"
 			"       retail_shader_writer <dump folder> show-fixed <key hash> [glsl|glsl-clip|spirv|spirv-clip|own|own-clip|msl|own-msl|shape|shape-clip|own-shape|own-shape-clip]\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;
 	bool ownCandidate = true;
+	bool shapeUlp = false;
+	bool shapeSwap = false;
 	if (argc == 3)
 	{
 		const std::string name = argv[2];
@@ -334,16 +357,20 @@ int main(int argc, char **argv)
 			mode = Mode::Digest;
 		else if (name == "shape")
 			mode = Mode::Shape;
+		else if (name == "shape-mutate" || name == "shape-ulp" || name == "shape-swap")
+			mode = Mode::ShapeMutate;
 		else if (name != "own")
 		{
 			std::fprintf(stderr, "unknown mode %s\n", argv[2]);
 			return 2;
 		}
-		ownCandidate = name.rfind("own", 0) == 0 || mode == Mode::Shape;
+		ownCandidate = name.rfind("own", 0) == 0 || mode == Mode::Shape || mode == Mode::ShapeMutate;
+		shapeUlp = name == "shape-ulp";
+		shapeSwap = name == "shape-swap";
 	}
 	ShaderTrial::WriterDraw drawer;
 	std::string openError;
-	if (mode != Mode::Digest && mode != Mode::Shape && !drawer.open(openError))
+	if (mode != Mode::Digest && mode != Mode::Shape && mode != Mode::ShapeMutate && !drawer.open(openError))
 	{
 		std::fprintf(stderr, "device: %s\n", openError.c_str());
 		return 2;
@@ -394,6 +421,26 @@ int main(int argc, char **argv)
 			std::printf("digest\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), keyText(RetailShader::glslTextHash(
 				std::string_view(reinterpret_cast<const char *>(own->spirv.data()), own->spirv.size() * 4))).c_str());
 			++tally.own;
+			continue;
+		}
+		if (mode == Mode::ShapeMutate)
+		{
+			++tally.own;
+			const auto change = shapeSwap ? swapSelects(own->spirv) : ShaderTrial::mutateArithmetic(own->spirv, shapeUlp);
+			if (!change)
+			{
+				++unmutable;
+				continue;
+			}
+			std::string shapeError;
+			const auto shape = ShaderTrial::compareShapes(own->spirv, glslang->spirv, shapeError);
+			if (shape && shape->equal)
+			{
+				std::printf("blind\t%s\t%s\t%s\t%s\n", hash.c_str(), model.c_str(), item.name.c_str(), change->c_str());
+				++undetected;
+			}
+			else
+				++tally.pixels;
 			continue;
 		}
 		if (mode == Mode::Shape)
@@ -534,7 +581,7 @@ int main(int argc, char **argv)
 	}
 	std::printf("total\tprograms=%u\town=%u\tunsupported=%u\tmismatches=%u\tdraws=%u\tkept-pixels=%u\tvacuous=%u\n", programs,
 		own, refused, mismatches, draws, kept, vacuous);
-	if (mode == Mode::Mutate || mode == Mode::Ulp)
+	if (mode == Mode::Mutate || mode == Mode::Ulp || mode == Mode::ShapeMutate)
 		std::printf("mutate\tunmutable=%u\tundetected=%u\n", unmutable, undetected);
 	if (mode == Mode::Shape)
 		std::printf("shape\tequal=%u\tequal-apart-from-branches=%u\tdiffers=%u\n", shapeEqual, shapeBranches, shapeDiffer);
