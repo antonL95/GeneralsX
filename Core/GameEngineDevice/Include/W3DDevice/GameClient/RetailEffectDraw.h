@@ -94,18 +94,22 @@ protected:
 
 void Set_Rigid_Mesh_Observer(RigidMeshObserver *observer);
 
-class HeldIndexObserver
+class HeldArrayObserver
 {
 public:
-	virtual bool Indices_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, std::span<const uint32_t> indices) = 0;
-	virtual void Indices_Drawn(std::uint64_t serial, std::uint64_t bytes) = 0;
-	virtual void Indices_Released(std::uint64_t serial) = 0;
+	virtual bool Held_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, const void *vertices,
+		std::uint32_t vertexBytes, const void *indices, std::uint32_t indexBytes) = 0;
+	virtual void Held_Drawn(std::uint64_t serial, const char *name, std::uint64_t bytes) = 0;
+	virtual void Held_Released(std::uint64_t serial) = 0;
 
 protected:
-	~HeldIndexObserver() = default;
+	~HeldArrayObserver() = default;
 };
 
-void Set_Held_Index_Observer(HeldIndexObserver *observer);
+void Set_Held_Array_Observer(HeldArrayObserver *observer);
+HeldArrayObserver *Held_Array_Observer_For_Draw();
+void Release_Held_Array(std::uint64_t serial);
+std::uint64_t Next_Held_Serial();
 
 class NativePass
 {

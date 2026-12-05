@@ -29,30 +29,37 @@ void pushQuad(std::vector<uint32_t> &indices, uint32_t base)
 	indices.insert(indices.end(), {base, base + 2, base + 3, base, base + 1, base + 2});
 }
 
-std::atomic<std::uint64_t> nextTerrainSerial{1};
-std::atomic<RetailFX::HeldIndexObserver *> heldIndexObserver{nullptr};
-
-RetailFX::HeldIndexObserver *drawIndexObserver()
-{
-	return DX8Wrapper::Observer_Thread() ? heldIndexObserver.load() : nullptr;
-}
+std::atomic<std::uint64_t> nextHeldSerial{1};
+std::atomic<RetailFX::HeldArrayObserver *> heldArrayObserver{nullptr};
 
 }
 
-void RetailFX::Set_Held_Index_Observer(HeldIndexObserver *observer)
+void RetailFX::Set_Held_Array_Observer(HeldArrayObserver *observer)
 {
-	heldIndexObserver.store(observer);
+	heldArrayObserver.store(observer);
+}
+
+RetailFX::HeldArrayObserver *RetailFX::Held_Array_Observer_For_Draw()
+{
+	return DX8Wrapper::Observer_Thread() ? heldArrayObserver.load() : nullptr;
+}
+
+void RetailFX::Release_Held_Array(std::uint64_t serial)
+{
+	if (auto *observer = heldArrayObserver.load())
+		observer->Held_Released(serial);
+}
+
+std::uint64_t RetailFX::Next_Held_Serial()
+{
+	return nextHeldSerial.fetch_add(1);
 }
 
 class RetailTerrainRuntime
 {
 public:
-	RetailTerrainRuntime() : serial(nextTerrainSerial.fetch_add(1)) {}
-	~RetailTerrainRuntime()
-	{
-		if (auto *observer = heldIndexObserver.load())
-			observer->Indices_Released(serial);
-	}
+	RetailTerrainRuntime() : serial(RetailFX::Next_Held_Serial()) {}
+	~RetailTerrainRuntime() { RetailFX::Release_Held_Array(serial); }
 	RetailTerrainRuntime(const RetailTerrainRuntime &) = delete;
 	RetailTerrainRuntime &operator=(const RetailTerrainRuntime &) = delete;
 
@@ -349,10 +356,11 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		runtime.indexQuads = quads;
 		++runtime.indexGeneration;
 	}
-	auto *indexObserver = drawIndexObserver();
-	const bool indicesHeld = indexObserver &&
-		indexObserver->Indices_Prepare(runtime.serial, runtime.indexGeneration, "effect-terrain", runtime.indices);
+	auto *indexObserver = RetailFX::Held_Array_Observer_For_Draw();
 	const std::uint64_t heldIndexBytes = runtime.indices.size() * sizeof(runtime.indices[0]);
+	const bool indicesHeld = indexObserver &&
+		indexObserver->Held_Prepare(runtime.serial, runtime.indexGeneration, "effect-terrain-indices", nullptr, 0,
+			runtime.indices.data(), static_cast<std::uint32_t>(heldIndexBytes));
 
 	authoredShadow = shadowReady && runtime.shadowPass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture, runtime.third, runtime.thirdIndices, thirdAtlas);
@@ -361,7 +369,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
 		if (indicesHeld)
 		{
-			indexObserver->Indices_Drawn(runtime.serial, heldIndexBytes);
+			indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
 			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
 				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
 				{User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
@@ -375,7 +383,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		runtime.blend, runtime.blendIndices, setBinding, getTexture);
 	if (drawnPlain && indicesHeld)
 	{
-		indexObserver->Indices_Drawn(runtime.serial, heldIndexBytes);
+		indexObserver->Held_Drawn(runtime.serial, "effect-terrain-indices", heldIndexBytes);
 		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
 			{User_Pointer_Span(runtime.blendIndices)});
 	}

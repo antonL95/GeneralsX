@@ -108,7 +108,7 @@ struct W3DLayerRigidHash
 
 bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
 
-class W3DLayerBuffers final : public DX8BufferObserver, public RetailFX::RigidMeshObserver, public RetailFX::HeldIndexObserver
+class W3DLayerBuffers final : public DX8BufferObserver, public RetailFX::RigidMeshObserver, public RetailFX::HeldArrayObserver
 {
 public:
 	explicit W3DLayerBuffers(Render::Device &device);
@@ -130,9 +130,10 @@ public:
 	void Rigid_Drawn(const RetailFX::RigidMeshDraw &draw) override;
 	void Rigid_Temporary_Drawn(std::uint64_t bytes) override;
 	void Rigid_Released(std::uint64_t serial) override;
-	bool Indices_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, std::span<const uint32_t> indices) override;
-	void Indices_Drawn(std::uint64_t serial, std::uint64_t bytes) override;
-	void Indices_Released(std::uint64_t serial) override;
+	bool Held_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, const void *vertices,
+		std::uint32_t vertexBytes, const void *indices, std::uint32_t indexBytes) override;
+	void Held_Drawn(std::uint64_t serial, const char *name, std::uint64_t bytes) override;
+	void Held_Released(std::uint64_t serial) override;
 	const W3DLayerBufferTwin *Find(const void *buffer) const;
 	W3DLayerBufferTotals Counts() const { return Totals; }
 	void Print_Counts(unsigned frame);
@@ -167,9 +168,9 @@ private:
 	std::vector<std::uint64_t> RigidReleases;
 	void Drain_Rigid_Releases();
 	void Audit_Rigid(unsigned frame);
-	Render::HeldArrays HeldIndices;
-	W3DLayerRigidFrame IndexFrame;
-	std::map<std::uint64_t, W3DLayerRigidCopy> IndexCopies;
-	std::vector<std::uint64_t> IndexReleases;
-	void Audit_Indices(unsigned frame);
+	Render::HeldArrays Held;
+	W3DLayerRigidFrame HeldFrame;
+	std::map<std::uint64_t, W3DLayerRigidCopy> HeldCopies;
+	std::vector<std::uint64_t> HeldReleases;
+	void Audit_Held(unsigned frame);
 };

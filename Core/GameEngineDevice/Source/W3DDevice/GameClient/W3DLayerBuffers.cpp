@@ -113,19 +113,19 @@ bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::
 }
 }
 
-W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device), Rigid(device), HeldIndices(device)
+W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device), Rigid(device), Held(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	HashWriters = CountWriters && std::getenv("GENERALSX_TEST_WRITER_HASH") != nullptr;
 	DX8Wrapper::Set_Buffer_Observer(this);
 	RetailFX::Set_Rigid_Mesh_Observer(this);
-	RetailFX::Set_Held_Index_Observer(this);
+	RetailFX::Set_Held_Array_Observer(this);
 }
 
 W3DLayerBuffers::~W3DLayerBuffers()
 {
-	RetailFX::Set_Held_Index_Observer(nullptr);
+	RetailFX::Set_Held_Array_Observer(nullptr);
 	RetailFX::Set_Rigid_Mesh_Observer(nullptr);
 	DX8Wrapper::Set_Buffer_Observer(nullptr);
 	for (auto &entry : Twins)
@@ -281,17 +281,17 @@ void W3DLayerBuffers::Set_In_Frame(bool inFrame)
 	++FrameSerial;
 	Drain_Rigid_Releases();
 	Rigid.Next_Frame();
-	HeldIndices.Next_Frame();
+	Held.Next_Frame();
 }
 
 void W3DLayerBuffers::Drain_Rigid_Releases()
 {
 	std::vector<std::uint64_t> releases;
-	std::vector<std::uint64_t> indexReleases;
+	std::vector<std::uint64_t> heldReleases;
 	{
 		std::lock_guard<std::mutex> lock(RigidReleaseLock);
 		releases.swap(RigidReleases);
-		indexReleases.swap(IndexReleases);
+		heldReleases.swap(HeldReleases);
 	}
 	for (const std::uint64_t serial : releases)
 	{
@@ -299,121 +299,127 @@ void W3DLayerBuffers::Drain_Rigid_Releases()
 		RigidHashes.erase(serial);
 		RigidCopies.erase(serial);
 	}
-	for (const std::uint64_t serial : indexReleases)
+	for (const std::uint64_t serial : heldReleases)
 	{
-		HeldIndices.Release(serial);
-		IndexCopies.erase(serial);
+		Held.Release(serial);
+		HeldCopies.erase(serial);
 	}
 }
 
-bool W3DLayerBuffers::Indices_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, std::span<const uint32_t> indices)
+bool W3DLayerBuffers::Held_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, const void *vertices,
+	std::uint32_t vertexBytes, const void *indices, std::uint32_t indexBytes)
 {
 	if (!InFrame)
 	{
-		++IndexFrame.outsideFrame;
+		++HeldFrame.outsideFrame;
 		return false;
 	}
 	Drain_Rigid_Releases();
-	const std::uint32_t bytes = static_cast<std::uint32_t>(indices.size_bytes());
-	const Render::HeldWrite write = HeldIndices.Write(serial, generation, nullptr, 0, indices.data(), bytes);
+	const Render::HeldWrite write = Held.Write(serial, generation, vertices, vertexBytes, indices, indexBytes);
 	bool held = false;
 	switch (write.result)
 	{
 	case Render::HeldWriteResult::Created:
-		++IndexFrame.created;
+		++HeldFrame.created;
 		held = true;
 		break;
 	case Render::HeldWriteResult::Same:
-		++IndexFrame.same;
+		++HeldFrame.same;
 		held = true;
 		break;
 	case Render::HeldWriteResult::Replaced:
-		++IndexFrame.replaced;
+		++HeldFrame.replaced;
 		held = true;
 		break;
 	case Render::HeldWriteResult::Fallback:
-		++IndexFrame.fallback;
+		++HeldFrame.fallback;
 		break;
 	case Render::HeldWriteResult::Failed:
-		++IndexFrame.failed;
+		++HeldFrame.failed;
 		break;
 	}
 	if (CountWriters &&
 		(write.result == Render::HeldWriteResult::Replaced || write.result == Render::HeldWriteResult::Fallback))
-		std::fprintf(stderr, "TEST layer-held-indices-refill frame=%u name=%s serial=%llu generation=%llu bytes=%u result=%s\n", Frame,
-			name, static_cast<unsigned long long>(serial), static_cast<unsigned long long>(generation), bytes,
+		std::fprintf(stderr, "TEST layer-held-refill frame=%u name=%s serial=%llu generation=%llu bytes=%u result=%s\n", Frame,
+			name, static_cast<unsigned long long>(serial), static_cast<unsigned long long>(generation), vertexBytes + indexBytes,
 			write.result == Render::HeldWriteResult::Replaced ? "replaced" : "fallback");
 	if (held && TextureAudit::Wanted(Frame))
 	{
-		W3DLayerRigidCopy &copy = IndexCopies[serial];
+		W3DLayerRigidCopy &copy = HeldCopies[serial];
 		copy.mesh = name;
-		const auto *data = reinterpret_cast<const std::uint8_t *>(indices.data());
-		copy.vertices.clear();
-		copy.indices.assign(data, data + bytes);
+		const auto *vertexData = static_cast<const std::uint8_t *>(vertices);
+		const auto *indexData = static_cast<const std::uint8_t *>(indices);
+		copy.vertices.assign(vertexData, vertexData + vertexBytes);
+		copy.indices.assign(indexData, indexData + indexBytes);
 	}
 	return held;
 }
 
-void W3DLayerBuffers::Indices_Drawn(std::uint64_t serial, std::uint64_t bytes)
+void W3DLayerBuffers::Held_Drawn(std::uint64_t serial, const char *name, std::uint64_t bytes)
 {
-	HeldIndices.Mark_Drawn(serial);
-	++IndexFrame.draws;
-	IndexFrame.drawnBytes += bytes;
-	IndexFrame.meshes.insert(serial);
+	Held.Mark_Drawn(serial);
+	++HeldFrame.draws;
+	HeldFrame.drawnBytes += bytes;
+	HeldFrame.meshes.insert(serial);
 	if (CountWriters)
 	{
-		W3DLayerTransientWriter &entry = FrameWriters["effect-terrain-indices-held"];
+		W3DLayerTransientWriter &entry = FrameWriters[std::string(name) + "-held"];
 		entry.route = "held";
 		entry.bytes += bytes;
 		++entry.calls;
 	}
 }
 
-void W3DLayerBuffers::Indices_Released(std::uint64_t serial)
+void W3DLayerBuffers::Held_Released(std::uint64_t serial)
 {
 	std::lock_guard<std::mutex> lock(RigidReleaseLock);
-	IndexReleases.push_back(serial);
+	HeldReleases.push_back(serial);
 }
 
-void W3DLayerBuffers::Audit_Indices(unsigned frame)
+void W3DLayerBuffers::Audit_Held(unsigned frame)
 {
 	std::uint64_t checked = 0;
 	std::uint64_t matched = 0;
 	std::uint64_t mismatched = 0;
 	std::uint64_t readbackFailed = 0;
 	std::uint64_t bytes = 0;
-	std::vector<std::uint8_t> actual;
-	for (const auto &entry : IndexCopies)
-	{
-		const W3DLayerRigidCopy &copy = entry.second;
-		const std::uint32_t length = static_cast<std::uint32_t>(copy.indices.size());
-		const Render::BufferId buffer = HeldIndices.Index_Buffer(entry.first);
-		const Render::ReadbackId readback = buffer && length ? Layer.Read_Buffer(buffer, 0, length) : Render::ReadbackId{};
+	const auto read = [this](Render::BufferId buffer, std::size_t length, std::vector<std::uint8_t> &out) {
+		out.assign(length, 0);
+		if (length == 0)
+			return true;
+		const Render::ReadbackId readback = buffer ? Layer.Read_Buffer(buffer, 0, static_cast<std::uint32_t>(length)) : Render::ReadbackId{};
 		const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		while (readback && !Layer.Readback_Ready(readback) && std::chrono::steady_clock::now() < end)
 			std::this_thread::sleep_for(std::chrono::microseconds(200));
-		actual.assign(length, 0);
-		if (!readback || !Layer.Take_Readback(readback, actual.data(), length))
+		return readback && Layer.Take_Readback(readback, out.data(), static_cast<std::uint32_t>(length));
+	};
+	std::vector<std::uint8_t> vertices;
+	std::vector<std::uint8_t> indices;
+	for (const auto &entry : HeldCopies)
+	{
+		const W3DLayerRigidCopy &copy = entry.second;
+		if (!read(Held.Vertex_Buffer(entry.first), copy.vertices.size(), vertices) ||
+			!read(Held.Index_Buffer(entry.first), copy.indices.size(), indices))
 		{
 			++readbackFailed;
 			continue;
 		}
 		++checked;
-		bytes += length;
-		if (actual == copy.indices)
+		bytes += copy.vertices.size() + copy.indices.size();
+		if (vertices == copy.vertices && indices == copy.indices)
 			++matched;
 		else
 		{
 			++mismatched;
-			std::fprintf(stderr, "TEST index-audit-mismatch frame=%u name=%s serial=%llu bytes=%u\n", frame, copy.mesh.c_str(),
-				static_cast<unsigned long long>(entry.first), length);
+			std::fprintf(stderr, "TEST held-audit-mismatch frame=%u name=%s serial=%llu vertices_equal=%d indices_equal=%d\n", frame,
+				copy.mesh.c_str(), static_cast<unsigned long long>(entry.first), vertices == copy.vertices, indices == copy.indices);
 		}
 	}
-	std::fprintf(stderr, "TEST index-audit frame=%u arrays=%zu checked=%llu matched=%llu mismatched=%llu bytes=%llu readback_failed=%llu\n",
-		frame, IndexCopies.size(), static_cast<unsigned long long>(checked), static_cast<unsigned long long>(matched),
+	std::fprintf(stderr, "TEST held-audit frame=%u arrays=%zu checked=%llu matched=%llu mismatched=%llu bytes=%llu readback_failed=%llu\n",
+		frame, HeldCopies.size(), static_cast<unsigned long long>(checked), static_cast<unsigned long long>(matched),
 		static_cast<unsigned long long>(mismatched), static_cast<unsigned long long>(bytes),
 		static_cast<unsigned long long>(readbackFailed));
-	IndexCopies.clear();
+	HeldCopies.clear();
 }
 
 bool W3DLayerBuffers::Rigid_Prepare(const RetailFX::RigidMeshDraw &draw)
@@ -684,17 +690,17 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 		static_cast<unsigned long long>(held.arrays), static_cast<unsigned long long>(held.heldBytes),
 		static_cast<unsigned long long>(held.uploadedBytes));
 	RigidFrame = W3DLayerRigidFrame{};
-	const Render::HeldArrayStats &indexHeld = HeldIndices.Stats();
+	const Render::HeldArrayStats &heldStats = Held.Stats();
 	std::fprintf(stderr,
-		"TEST layer-held-indices frame=%u arrays_drawn=%zu draws=%llu drawn_bytes=%llu created=%llu same=%llu replaced=%llu "
+		"TEST layer-held-arrays frame=%u arrays_drawn=%zu draws=%llu drawn_bytes=%llu created=%llu same=%llu replaced=%llu "
 		"fallback=%llu failed=%llu outside_frame=%llu arrays=%llu held_bytes=%llu uploaded_total=%llu\n",
-		frame, IndexFrame.meshes.size(), static_cast<unsigned long long>(IndexFrame.draws),
-		static_cast<unsigned long long>(IndexFrame.drawnBytes), static_cast<unsigned long long>(IndexFrame.created),
-		static_cast<unsigned long long>(IndexFrame.same), static_cast<unsigned long long>(IndexFrame.replaced),
-		static_cast<unsigned long long>(IndexFrame.fallback), static_cast<unsigned long long>(IndexFrame.failed),
-		static_cast<unsigned long long>(IndexFrame.outsideFrame), static_cast<unsigned long long>(indexHeld.arrays),
-		static_cast<unsigned long long>(indexHeld.heldBytes), static_cast<unsigned long long>(indexHeld.uploadedBytes));
-	IndexFrame = W3DLayerRigidFrame{};
+		frame, HeldFrame.meshes.size(), static_cast<unsigned long long>(HeldFrame.draws),
+		static_cast<unsigned long long>(HeldFrame.drawnBytes), static_cast<unsigned long long>(HeldFrame.created),
+		static_cast<unsigned long long>(HeldFrame.same), static_cast<unsigned long long>(HeldFrame.replaced),
+		static_cast<unsigned long long>(HeldFrame.fallback), static_cast<unsigned long long>(HeldFrame.failed),
+		static_cast<unsigned long long>(HeldFrame.outsideFrame), static_cast<unsigned long long>(heldStats.arrays),
+		static_cast<unsigned long long>(heldStats.heldBytes), static_cast<unsigned long long>(heldStats.uploadedBytes));
+	HeldFrame = W3DLayerRigidFrame{};
 	if (CountWriters)
 	{
 		MeshSkinRoute routes[MESH_SKIN_ROUTE_COUNT];
@@ -791,7 +797,7 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 			std::get<0>(group.first).c_str(), std::get<1>(group.first) ? "index" : "vertex", std::get<2>(group.first),
 			group.second);
 	Audit_Rigid(frame);
-	Audit_Indices(frame);
+	Audit_Held(frame);
 	std::fprintf(stderr,
 		"TEST buffer-audit frame=%u buffers=%llu checked=%llu matched=%llu mismatched=%llu no_twin=%llu ranges=%llu bytes=%llu "
 		"lock_failed=%llu readback_failed=%llu\n",
