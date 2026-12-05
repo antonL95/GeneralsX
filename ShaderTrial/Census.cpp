@@ -59,6 +59,27 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 	std::map<std::string, unsigned> shadersByModel;
 	std::map<std::string, unsigned> acceptedByModel;
 	std::map<std::string, unsigned> translatedByModel;
+	std::map<std::string, unsigned> ownByModel;
+	std::map<std::string, unsigned> ownRefusals;
+	const auto ownWriter = [&](const Shader &shader, const std::string &model, const std::string &where) {
+		std::string ownError;
+		const Options ownOptions{.spirvWriter = SpirvWriter::Own};
+		bool accepted = translate(shader, ownOptions, ownError).has_value();
+		if (accepted && !shader.pixel)
+		{
+			const Options clipOptions{.clipPlanes = true, .spirvWriter = SpirvWriter::Own};
+			accepted = translate(shader, clipOptions, ownError).has_value();
+			if (!accepted)
+				ownError = "clip planes: " + ownError;
+		}
+		if (accepted)
+			++ownByModel[model];
+		else
+		{
+			++ownRefusals[model + " " + ownError];
+			std::printf("own-refused\t%s\t%s\t%s\n", model.c_str(), where.c_str(), ownError.c_str());
+		}
+	};
 	std::map<std::string, unsigned> translationFailures;
 	unsigned relativeShaders = 0, flowShaders = 0, failures = 0;
 	unsigned maxConstant = 0, maxTemp = 0;
@@ -89,6 +110,8 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 					const Options options{.spirvWriter = SpirvWriter::Glslang};
 					const auto glsl = translate(*shader, options, error);
 					translated = glsl.has_value();
+					if (glsl)
+						ownWriter(*shader, model, archiveName + "_" + member.name);
 					if (glsl)
 						writeGlsl(archiveName + "_" + member.name, 0, shader->pixel, glsl->text);
 				}
@@ -148,7 +171,10 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 				if (glslText)
 					writeGlsl(archiveName + "_" + member.name, shaders, shader->pixel, glslText->text);
 				if (glsl)
+				{
 					++translatedByModel[model];
+					ownWriter(*shader, model, archiveName + "_" + member.name + "#" + std::to_string(shaders));
+				}
 				else
 					++translationFailures[model + " " + glslError];
 				bool relative = false, flow = false;
@@ -184,6 +210,10 @@ int runCensus(const std::vector<std::pair<std::string, BigArchive>> &archives)
 			acceptedByModel[model], translatedByModel[model]);
 	for (const auto &[reason, count] : translationFailures)
 		std::printf("untranslated\t%u\t%s\n", count, reason.c_str());
+	for (const auto &[model, count] : translatedByModel)
+		std::printf("own-writer\t%s\t%u of %u translated shaders\n", model.c_str(), ownByModel[model], count);
+	for (const auto &[reason, count] : ownRefusals)
+		std::printf("own-refusal\t%u\t%s\n", count, reason.c_str());
 	for (const auto &[model, opcodes] : opcodesByModel)
 	{
 		std::printf("opcodes\t%s", model.c_str());
