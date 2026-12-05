@@ -9,11 +9,14 @@ add_executable(z_render_test
     ${render_test_dir}/RenderTextureConvertTest.cpp
     ${render_test_dir}/RenderTextureDirtyRectTest.cpp
     ${render_test_dir}/RenderTextureFormatTest.cpp
+    ${render_test_dir}/RenderVertexElementsTest.cpp
+    ${render_dir}/FrameMath.cpp
     ${render_dir}/RenderDevice.cpp
     ${render_dir}/RenderTextureConvert.cpp
     ${render_dir}/RenderTextureDesc.cpp
     ${render_dir}/RenderTextureDirtyRect.cpp
     ${render_dir}/RenderTextureFormat.cpp
+    ${render_dir}/RenderVertexElements.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir})
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)

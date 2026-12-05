@@ -183,6 +183,8 @@ set(WW3D2_SRC
     RenderTextureFormat.h
     RenderTextureSampler.cpp
     RenderTextureSampler.h
+    RenderVertexElements.cpp
+    RenderVertexElements.h
     RenderTextureWW3DFormat.cpp
     RenderTextureWW3DFormat.h
     Renderer.h
