@@ -202,8 +202,6 @@ set(WW3D2_SRC
     #surfaceclass.h
     #texproject.cpp
     #texproject.h
-    #textdraw.cpp
-    #textdraw.h
     #texture.cpp
     #texture.h
     #texturefilter.cpp
