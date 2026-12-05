@@ -2199,4 +2199,160 @@ TEST(RenderTerrain, RoadNoiseProjectionsMatchLegacyShader)
 	Multiply_4x4_Ref(legacyInv, legacyScaleL, legacyRepeated);
 	Expect_Matrix_Near(actualLegacy, legacyRepeated, 1e-5f);
 }
+
+TEST(RenderTerrain, Blend3AndVegetationIssuedStateMatchesLegacy)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	constexpr std::uint32_t size = 16;
+	PixelFormat depthFormat = PixelFormat::Depth24Stencil8;
+	const TextureId colorTarget = Make_Color_Target(*device, size, size, "state color");
+	const TextureId depthTarget = Make_Depth_Target(*device, size, size, depthFormat);
+	const TextureId tex = Upload_BGRA8_Texture(*device, 2, 2, std::vector<std::uint8_t>(16, 255), "state tex");
+	ASSERT_TRUE(colorTarget);
+	ASSERT_TRUE(depthTarget);
+	ASSERT_TRUE(tex);
+
+	SamplerDesc expectedBlend3Base;
+	expectedBlend3Base.addressU = AddressMode::Clamp;
+	expectedBlend3Base.addressV = AddressMode::Clamp;
+	expectedBlend3Base.minFilter = Filter::Nearest;
+	expectedBlend3Base.magFilter = Filter::Nearest;
+	expectedBlend3Base.mipFilter = MipFilter::None;
+	const SamplerId blend3BaseSampler = device->Create_Sampler(expectedBlend3Base);
+
+	SamplerDesc expectedNoise;
+	expectedNoise.addressU = AddressMode::Wrap;
+	expectedNoise.addressV = AddressMode::Wrap;
+	expectedNoise.minFilter = Filter::Linear;
+	expectedNoise.magFilter = Filter::Linear;
+	expectedNoise.mipFilter = MipFilter::None;
+	const SamplerId noiseSampler = device->Create_Sampler(expectedNoise);
+
+	struct CapturedDraw
+	{
+		std::string label;
+		std::uint8_t writeMask = 0;
+		BlendFactor destinationAlpha = BlendFactor::Zero;
+		SamplerId sampler0;
+		SamplerId sampler1;
+	};
+	struct Recorder final : DrawRecorder
+	{
+		std::vector<CapturedDraw> draws;
+		void Frame(std::uint32_t) override {}
+		void Record(const DrawRecord &record) override
+		{
+			CapturedDraw item;
+			item.label = record.pipelineDesc && record.pipelineDesc->label ? record.pipelineDesc->label : "";
+			if (record.pipelineDesc)
+			{
+				item.writeMask = record.pipelineDesc->blend[0].writeMask;
+				item.destinationAlpha = record.pipelineDesc->blend[0].destinationAlpha;
+			}
+			if (record.pixelTextures)
+			{
+				item.sampler0 = record.pixelTextures[0].sampler;
+				item.sampler1 = record.pixelTextures[1].sampler;
+			}
+			draws.push_back(std::move(item));
+		}
+		void Name_Texture(TextureId, const char *) override {}
+	} recorder;
+	device->Set_Draw_Recorder(&recorder);
+
+	const XyzNDUv2Vertex blendVerts[4] = {
+		{-1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 0.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, 1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 1.0f, 0.0f, 0.0f, 0.0f},
+		{1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 1.0f, 1.0f, 0.0f, 0.0f},
+		{-1.0f, -1.0f, 0.5f, 0.0f, 0.0f, 1.0f, 0xffffffffu, 0.0f, 1.0f, 0.0f, 0.0f}
+	};
+	const std::uint16_t indices[6] = {0, 1, 2, 0, 2, 3};
+	const std::vector<W3DLayerVegetationVertex> vegVerts = {
+		{{-0.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{0.5f, 0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{0.5f, -0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}, 0xffffffffu},
+		{{-0.5f, -0.5f, 0.5f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, 0xffffffffu}
+	};
+
+	W3DLayerRenderCache cache(*device);
+	W3DLayerTerrainDraw drawer(*device, cache);
+	ASSERT_TRUE(drawer.Configure_Vegetation_Effect(Make_Vegetation_Effect(), &error)) << error;
+
+	TargetFormats formats;
+	formats.color[0] = PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	formats.depth = depthFormat;
+	const Viewport viewport{0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	const ScissorRect scissor{0, 0, size, size};
+
+	device->Begin_Frame();
+	const TransientAllocation vb = device->Allocate_Transient(BufferUsage::Vertex, sizeof(blendVerts));
+	const TransientAllocation ib = device->Allocate_Transient(BufferUsage::Index, sizeof(indices));
+	ASSERT_TRUE(vb);
+	ASSERT_TRUE(ib);
+	std::memcpy(vb.cpu, blendVerts, sizeof(blendVerts));
+	std::memcpy(ib.cpu, indices, sizeof(indices));
+
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = colorTarget;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::Store;
+	pass.depth.texture = depthTarget;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.depthStore = StoreAction::Store;
+	pass.depth.clearDepth = 1.0f;
+	pass.label = "terrain state check";
+	device->Begin_Pass(pass);
+	drawer.Begin(formats, viewport, scissor);
+
+	W3DLayerTerrainRoadCall blendCall;
+	blendCall.fvf = 0x252u;
+	blendCall.vertexBuffer = vb.buffer;
+	blendCall.vertexOffset = vb.offset;
+	blendCall.indexBuffer = ib.buffer;
+	blendCall.indexOffset = ib.offset;
+	blendCall.indexCount = 6;
+	Fill_Identity(blendCall.world);
+	Fill_Identity(blendCall.view);
+	Fill_Identity(blendCall.projection);
+	blendCall.baseTexture = tex;
+	blendCall.noise1Texture = tex;
+	blendCall.noise2Texture = tex;
+	Fill_Camera_To_Unit_UV(blendCall.noise1Matrix);
+	Fill_Camera_To_Unit_UV(blendCall.noise2Matrix);
+	blendCall.isBlend3 = true;
+	blendCall.clampBase = true;
+	ASSERT_TRUE(drawer.Draw_Road_Or_Blend3_Pass(blendCall, &error)) << error;
+
+	W3DLayerVegetationCall vegCall;
+	vegCall.vertices = vegVerts;
+	vegCall.indices = indices;
+	vegCall.setBinding = [](const RetailFX::Binding &, std::span<RetailFX::Register>, std::span<int>) {};
+	vegCall.getTexture = [&](std::string_view) -> TextureId { return tex; };
+	ASSERT_TRUE(drawer.Draw_Retail_Vegetation(vegCall, &error)) << error;
+
+	drawer.End();
+	device->End_Pass();
+	device->End_Frame();
+	device->Set_Draw_Recorder(nullptr);
+
+	ASSERT_EQ(recorder.draws.size(), 3u);
+	EXPECT_EQ(recorder.draws[0].label, "terrain blend3 pass0");
+	EXPECT_EQ(recorder.draws[0].sampler0.value, blend3BaseSampler.value);
+	EXPECT_EQ(recorder.draws[0].sampler1.value, noiseSampler.value);
+	EXPECT_EQ(recorder.draws[1].label, "terrain blend3 pass1");
+	EXPECT_EQ(recorder.draws[1].sampler0.value, blend3BaseSampler.value);
+	EXPECT_EQ(recorder.draws[1].sampler1.value, noiseSampler.value);
+	EXPECT_EQ(recorder.draws[1].destinationAlpha, BlendFactor::SourceColor);
+	EXPECT_EQ(recorder.draws[2].label, "terrain retail vegetation");
+	EXPECT_EQ(recorder.draws[2].writeMask, ColorWriteRed | ColorWriteGreen | ColorWriteBlue);
+
+	device->Release_Texture(tex);
+	device->Release_Texture(depthTarget);
+	device->Release_Texture(colorTarget);
+}
 }
