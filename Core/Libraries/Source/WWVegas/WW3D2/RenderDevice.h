@@ -592,6 +592,7 @@ struct FrameStats
 	std::uint64_t transientBytes = 0;
 	std::uint64_t uploadedBytes = 0;
 	double cpuMilliseconds = 0.0;
+	double frameSpanMilliseconds = 0.0;
 	double gpuMilliseconds = 0.0;
 	std::uint64_t gpuAllocatedBytes = 0;
 	std::uint64_t ownedBytes = 0;

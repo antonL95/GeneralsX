@@ -41,6 +41,8 @@ struct W3DLayerBufferTotals
 	std::uint64_t dynamicFailed = 0;
 	std::uint64_t writtenInFrame = 0;
 	std::uint64_t rewrittenAfterDrawn = 0;
+	std::uint64_t rewrittenOverlapping = 0;
+	std::uint64_t rewrittenAppending = 0;
 };
 
 struct W3DLayerBufferAudit
@@ -59,6 +61,7 @@ struct W3DLayerBufferAudit
 };
 
 void Mark_Written(std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
+bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
 
 class W3DLayerBuffers final : public DX8BufferObserver
 {
@@ -95,5 +98,7 @@ private:
 	unsigned Frame = 0;
 	bool InFrame = false;
 	std::uint64_t FrameSerial = 1;
-	std::map<std::string, std::uint64_t> RewrittenCreators;
+	std::map<std::string, std::uint64_t> OverlappingCreators;
+	std::map<std::string, std::uint64_t> AppendingCreators;
+	std::map<std::string, std::uint64_t> InFrameCreators;
 };

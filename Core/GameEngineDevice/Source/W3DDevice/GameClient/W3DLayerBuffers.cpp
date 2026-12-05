@@ -37,6 +37,15 @@ void Mark_Written(std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t
 	written.emplace(begin, end);
 }
 
+bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes)
+{
+	const std::uint32_t end = offset + bytes;
+	auto next = written.upper_bound(offset);
+	if (next != written.begin() && std::prev(next)->second > offset)
+		return true;
+	return next != written.end() && next->first < end;
+}
+
 namespace
 {
 std::string Creator()
@@ -147,11 +156,24 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 	}
 	if (InFrame)
 	{
+		const std::string creator = twin.creator.empty() ? std::string("-") : twin.creator;
 		++Totals.writtenInFrame;
+		++InFrameCreators[creator];
 		if (twin.drawnFrame == FrameSerial)
 		{
 			++Totals.rewrittenAfterDrawn;
-			++RewrittenCreators[twin.creator.empty() ? std::string("-") : twin.creator];
+			if (Overlaps_Written(twin.written, offset, bytes))
+			{
+				++Totals.rewrittenOverlapping;
+				++OverlappingCreators[creator];
+				std::fprintf(stderr, "TEST layer-buffers-overlap frame=%u creator=%s kind=%s bytes=%u range=%u+%u\n", Frame,
+					creator.c_str(), twin.index ? "index" : "vertex", twin.bytes, offset, bytes);
+			}
+			else
+			{
+				++Totals.rewrittenAppending;
+				++AppendingCreators[creator];
+			}
 		}
 	}
 	Layer.Update_Buffer(twin.id, offset, data, bytes);
@@ -222,17 +244,22 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 {
 	std::fprintf(stderr,
 		"TEST layer-buffers frame=%u observed=%llu waiting=%llu created=%llu released=%llu live=%llu live_bytes=%llu dynamic=%llu "
-		"failed=%llu writes=%llu written_bytes=%llu ignored_writes=%llu written_in_frame=%llu rewritten_after_drawn=%llu\n",
+		"failed=%llu writes=%llu written_bytes=%llu ignored_writes=%llu written_in_frame=%llu rewritten_after_drawn=%llu "
+		"rewritten_overlapping=%llu rewritten_appending=%llu\n",
 		frame, static_cast<unsigned long long>(Totals.observed), static_cast<unsigned long long>(Totals.waiting),
 		static_cast<unsigned long long>(Totals.created), static_cast<unsigned long long>(Totals.released),
 		static_cast<unsigned long long>(Totals.live), static_cast<unsigned long long>(Totals.liveBytes),
 		static_cast<unsigned long long>(Totals.dynamic), static_cast<unsigned long long>(Totals.failed),
 		static_cast<unsigned long long>(Totals.writes), static_cast<unsigned long long>(Totals.writtenBytes),
 		static_cast<unsigned long long>(Totals.ignoredWrites), static_cast<unsigned long long>(Totals.writtenInFrame),
-		static_cast<unsigned long long>(Totals.rewrittenAfterDrawn));
-	for (const auto &creator : RewrittenCreators)
-		std::fprintf(stderr, "TEST layer-buffers-rewritten frame=%u creator=%s count=%llu\n", frame, creator.first.c_str(),
-			static_cast<unsigned long long>(creator.second));
+		static_cast<unsigned long long>(Totals.rewrittenAfterDrawn), static_cast<unsigned long long>(Totals.rewrittenOverlapping),
+		static_cast<unsigned long long>(Totals.rewrittenAppending));
+	const std::pair<const char *, const std::map<std::string, std::uint64_t> *> groups[] = {
+		{"overlapping", &OverlappingCreators}, {"appending", &AppendingCreators}, {"in_frame", &InFrameCreators}};
+	for (const auto &group : groups)
+		for (const auto &creator : *group.second)
+			std::fprintf(stderr, "TEST layer-buffers-creator frame=%u kind=%s creator=%s count=%llu\n", frame, group.first,
+				creator.first.c_str(), static_cast<unsigned long long>(creator.second));
 	std::fprintf(stderr,
 		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu "
 		"copied_bytes=%llu outside_frame=%llu failed=%llu\n",

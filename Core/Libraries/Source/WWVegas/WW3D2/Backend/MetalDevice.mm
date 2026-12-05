@@ -517,6 +517,7 @@ public:
 		dispatch_semaphore_wait(InFlight, DISPATCH_TIME_FOREVER);
 		InFrame = true;
 		FrameStart = std::chrono::steady_clock::now();
+		FirstPassSeen = false;
 		Stats = {};
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
 		slot.chunk = 0;
@@ -550,8 +551,10 @@ public:
 		}];
 		[Commands commit];
 		Commands = nil;
+		const auto frameEnd = std::chrono::steady_clock::now();
+		Stats.frameSpanMilliseconds = std::chrono::duration<double, std::milli>(frameEnd - FrameStart).count();
 		Stats.cpuMilliseconds =
-			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - FrameStart).count();
+			FirstPassSeen ? std::chrono::duration<double, std::milli>(frameEnd - FirstPassStart).count() : 0.0;
 		Stats.gpuMilliseconds = GpuMilliseconds->load();
 		Stats.gpuAllocatedBytes = Gpu.currentAllocatedSize;
 		Stats.ownedBytes = OwnedBytes;
@@ -633,6 +636,11 @@ public:
 	{
 		if (!InFrame)
 			return;
+		if (!FirstPassSeen)
+		{
+			FirstPassSeen = true;
+			FirstPassStart = std::chrono::steady_clock::now();
+		}
 		End_Open_Encoders();
 		MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
 		TargetWidth = 0;
@@ -1242,6 +1250,8 @@ private:
 	FrameStats Stats;
 	FrameStats Finished;
 	std::chrono::steady_clock::time_point FrameStart;
+	std::chrono::steady_clock::time_point FirstPassStart;
+	bool FirstPassSeen = false;
 	std::shared_ptr<std::atomic<double>> GpuMilliseconds = std::make_shared<std::atomic<double>>(0.0);
 };
 }
