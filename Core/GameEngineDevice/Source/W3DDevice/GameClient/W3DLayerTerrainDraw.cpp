@@ -51,7 +51,23 @@ constexpr std::uint32_t StageTexcoordIndex = 11u;
 constexpr std::uint32_t StageTransformFlags = 24u;
 constexpr std::uint32_t TexcoordCameraPosition = 0x00020000u;
 constexpr std::uint32_t TransformCount2 = 2u;
-constexpr float RetailTerrainDepthBias = -0.000001f;
+constexpr float RetailTerrainNormalizedDepthBias = -0.000001f;
+
+float Retail_Terrain_Depth_Bias(Render::PixelFormat depth)
+{
+	switch (depth)
+	{
+	case Render::PixelFormat::Depth16:
+		return RetailTerrainNormalizedDepthBias * 0x1p16f;
+	case Render::PixelFormat::Depth24Stencil8:
+		return RetailTerrainNormalizedDepthBias * 0x1p24f;
+	case Render::PixelFormat::Depth32Float:
+	case Render::PixelFormat::Depth32FloatStencil8:
+		return RetailTerrainNormalizedDepthBias * 0x1p23f;
+	default:
+		return 0.0f;
+	}
+}
 
 struct AtlasSampleVertex
 {
@@ -810,7 +826,7 @@ bool W3DLayerTerrainDraw::Draw_Retail_Terrain(const W3DLayerRetailTerrainCall &c
 		}
 	}
 
-	const Render::DepthBias terrainBias{RetailTerrainDepthBias, 0.0f, 0.0f};
+	const Render::DepthBias terrainBias{Retail_Terrain_Depth_Bias(Targets.depth), 0.0f, 0.0f};
 	Layer.Set_Pipeline(basePipeline);
 	Layer.Set_Viewport(CurrentViewport);
 	Layer.Set_Scissor(CurrentScissor);
