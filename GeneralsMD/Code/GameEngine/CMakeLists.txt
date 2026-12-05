@@ -101,7 +101,6 @@ set(GAMEENGINE_SRC
     Include/Common/Science.h
     Include/Common/ScopedMutex.h
     Include/Common/ScoreKeeper.h
-#    Include/Common/simpleplayer.h
     Include/Common/SkirmishBattleHonors.h
     Include/Common/SkirmishPreferences.h
 #    Include/Common/Snapshot.h
@@ -126,7 +125,6 @@ set(GAMEENGINE_SRC
 #    Include/Common/UnicodeString.h
     Include/Common/UnitTimings.h
     Include/Common/Upgrade.h
-#    Include/Common/urllaunch.h
 #    Include/Common/UserPreferences.h
 #    Include/Common/version.h
     Include/Common/WellKnownKeys.h
@@ -457,9 +455,6 @@ set(GAMEENGINE_SRC
 #    Include/GameNetwork/GameSpy/PingThread.h
 #    Include/GameNetwork/GameSpy/StagingRoomGameInfo.h
 #    Include/GameNetwork/GameSpy/ThreadUtils.h
-#    Include/GameNetwork/GameSpyChat.h
-#    Include/GameNetwork/GameSpyGameInfo.h
-#    Include/GameNetwork/GameSpyGP.h
 #    Include/GameNetwork/GameSpyOverlay.h
 #    Include/GameNetwork/GameSpyThread.h
     Include/GameNetwork/GUIUtil.h
@@ -490,8 +485,6 @@ set(GAMEENGINE_SRC
 #    Source/Common/Audio/GameAudio.cpp
 #    Source/Common/Audio/GameMusic.cpp
 #    Source/Common/Audio/GameSounds.cpp
-    #Source/Common/Audio/simpleplayer.cpp # unused
-    #Source/Common/Audio/urllaunch.cpp # unused
 #    Source/Common/Bezier/BezFwdIterator.cpp
 #    Source/Common/Bezier/BezierSegment.cpp
     Source/Common/BitFlags.cpp
@@ -967,9 +960,6 @@ set(GAMEENGINE_SRC
 #    Source/GameNetwork/FrameMetrics.cpp
 #    Source/GameNetwork/GameInfo.cpp
 #    Source/GameNetwork/GameMessageParser.cpp
-#    #Source/GameNetwork/GameSpyChat.cpp
-#    #Source/GameNetwork/GameSpyGameInfo.cpp
-#    #Source/GameNetwork/GameSpyGP.cpp
 #    Source/GameNetwork/GameSpy/Chat.cpp
 #    Source/GameNetwork/GameSpy/GSConfig.cpp
 #    Source/GameNetwork/GameSpy/LadderDefs.cpp

@@ -58,10 +58,7 @@ struct PoolSizeRec
 	Int overflow;
 };
 
-#if RTS_GENERALS
-#include "GameMemoryInitDMA_Generals.inl"
-#include "GameMemoryInitPools_Generals.inl"
-#elif RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 #include "GameMemoryInitDMA_GeneralsMD.inl"
 #include "GameMemoryInitPools_GeneralsMD.inl"
 #endif

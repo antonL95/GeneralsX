@@ -196,7 +196,6 @@ set(GAMEENGINE_SRC
 #    Include/Common/Science.h
 #    Include/Common/ScopedMutex.h
 #    Include/Common/ScoreKeeper.h
-    #Include/Common/simpleplayer.h # unused
 #    Include/Common/SkirmishBattleHonors.h
 #    Include/Common/SkirmishPreferences.h
     Include/Common/Snapshot.h
@@ -221,7 +220,6 @@ set(GAMEENGINE_SRC
     Include/Common/UnicodeString.h
 #    Include/Common/UnitTimings.h
 #    Include/Common/Upgrade.h
-    #Include/Common/urllaunch.h # unused
     Include/Common/UserPreferences.h
     Include/Common/version.h
 #    Include/Common/WellKnownKeys.h
@@ -582,9 +580,6 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/GameSpy/PingThread.h
     Include/GameNetwork/GameSpy/StagingRoomGameInfo.h
     Include/GameNetwork/GameSpy/ThreadUtils.h
-#    Include/GameNetwork/GameSpyChat.h # unused
-#    Include/GameNetwork/GameSpyGameInfo.h # unused
-#    Include/GameNetwork/GameSpyGP.h # unused
     Include/GameNetwork/GameSpyOverlay.h
     Include/GameNetwork/GameSpyThread.h
 #    Include/GameNetwork/GUIUtil.h
@@ -619,8 +614,6 @@ set(GAMEENGINE_SRC
     Source/Common/Audio/RetailScriptAudio.cpp
     Source/Common/Audio/GameMusic.cpp
     Source/Common/Audio/GameSounds.cpp
-    #Source/Common/Audio/simpleplayer.cpp # unused
-    #Source/Common/Audio/urllaunch.cpp # unused
     Source/Common/Bezier/BezFwdIterator.cpp
     Source/Common/Bezier/BezierSegment.cpp
 #    Source/Common/BitFlags.cpp
@@ -774,9 +767,7 @@ set(GAMEENGINE_SRC
     Source/Common/System/GameCommon.cpp
     Source/Common/System/GameMemory.cpp
     Source/Common/System/GameMemoryInit.cpp
-    Source/Common/System/GameMemoryInitDMA_Generals.inl
     Source/Common/System/GameMemoryInitDMA_GeneralsMD.inl
-    Source/Common/System/GameMemoryInitPools_Generals.inl
     Source/Common/System/GameMemoryInitPools_GeneralsMD.inl
     Source/Common/System/GameMemoryNull.cpp
     Source/Common/System/GameType.cpp
@@ -1193,9 +1184,6 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/FrameMetrics.cpp
     Source/GameNetwork/GameInfo.cpp
     Source/GameNetwork/GameMessageParser.cpp
-    #Source/GameNetwork/GameSpyChat.cpp # unused
-    #Source/GameNetwork/GameSpyGameInfo.cpp # unused
-    #Source/GameNetwork/GameSpyGP.cpp # unused
     Source/GameNetwork/GameSpy/Chat.cpp
     Source/GameNetwork/GameSpy/GSConfig.cpp
     Source/GameNetwork/GameSpy/LadderDefs.cpp
