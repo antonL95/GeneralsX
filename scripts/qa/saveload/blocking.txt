@@ -1,111 +1,411 @@
-accdectrigger-default
-aigroup-save
-aod-horde
-aod-payload
-arc-turn-speed
-attack-move-resume
-backing-up-default
-building-walk
-burning-death-temp-condition
-button-triggers
-cah-replace
-can-move-backwards-int
-capture-captor
-castle-wildlife
-cavalry-attack-move
-cavalry-turn-c1
-cirdan-summon
-corner-rounding
-crack-of-doom-keep
-determinism-pkg31
-drag-arrival-facing
-early-save
-emitter-expiry
-exit-replenish
-exit-stuck
-fast-turn-default
-fortress-timed-model
-friendly-contact
-group-formation-layout
-group-route-rows
-group-speed
-group-start
-guard-state-save
-hc-stances-melee
-hc-wall-climb
-hc0016-turn
-hero-bump
-hero-speed
-high-pass-parity
-horde-contact
-horde-speed
-horde-turn
-hound-follow
-ini-skirmish-tuning
-locomotor-fields
-locomotor-gait
-locomotor-store
-lua-actions
-lua-ai-states
-lua-bulk
-lua-bulk-edges
-lua-bulk-effects
-lua-creation-bulk
-lua-events-2
-lua-fear
-lua-handler-effects
-lua-inventory
-lua-logic
-map-camera-restriction
-map-ini-reset
-map-script-cleanup
-map-script-counters
-map-script-hide-ui
-map-script-unit-ops
-map-script-world-lights
-marsh-crossing
-non-dirty-transform
-original-team
-partition
-partition-fortress-destroy
-pathfind-retail-budgets
-patrol-goal-path
-pkg-ini-pathfinder
-pkg33-steering
-pkg33-steering-b
-pkg45-air
-pkg69-grond-reverse
-powers-fire
-retaliation
-script-cast-bypass
-script-fog-reveal
-script-gate-ops
-script-player-set-sum
-script-portal-path
-script-recruit-radius
-script-save
-script-this
-script-unit-ops
-script-volume-override
-scripts-economy
-sequential-stop
-ship-unload
-skirmish-observer
-skirmish-opcodes
-skirmish-waypoint
-spellbook
-steer-dropped
-sweep-1119
-swoop-probe
-team-health-kinds
-team-script-ops
-tree-approach-wall
-tree-cover
-tree-grab-approach
-tree-proxies
-tree-toppled-approach
-wall-height
-waypoint-formation
-weather-condition-events
-wolf-path
-yield-stall
+package policy
+ability-custom-animation report-only
+ability-partials blocking
+accdectrigger-default blocking
+ai-passive-spell report-only
+ai-power-reservations report-only
+ai-powers report-only
+ai-powers-2 report-only
+ai-retaliate-friends blocking
+aigroup-save blocking
+ambient-roam report-only
+amoeba-melee blocking
+anticategory-sides blocking
+aod-horde blocking
+aod-payload report-only
+arc-turn-speed report-only
+army-of-the-dead blocking
+attack-move blocking
+attack-move-resume blocking
+attackmove-ai-mood blocking
+auto-abilities report-only
+backing-up-default blocking
+bat-claw blocking
+beast-rampage report-only
+bezier-ground-hit blocking
+build-variations blocking
+builder-caravan blocking
+building-collapse report-only
+building-walk blocking
+burning-death-temp-condition report-only
+button-triggers report-only
+cah-replace blocking
+camouflage-reach report-only
+can-move-backwards-int blocking
+capture-captor report-only
+castle-area-backfill blocking
+castle-member-eva report-only
+castle-perimeter blocking
+castle-rank-one blocking
+castle-repack report-only
+castle-stand-back blocking
+castle-wildlife report-only
+cavalry-attack-move blocking
+cavalry-turn-c1 blocking
+chained-button report-only
+charging-producer report-only
+cirdan-summon blocking
+combat-leftovers report-only
+combo-split blocking
+conditional-unlock blocking
+construction blocking
+container-fields blocking
+context-commands blocking
+context-once blocking
+controlbar-override-order blocking
+corner-rounding blocking
+crack-of-doom-keep report-only
+creep-enter blocking
+death-debris blocking
+deep-water blocking
+default-states blocking
+deposit-xp report-only
+determinism-pkg31 blocking
+determinism-pkg49 report-only
+dominate-revert blocking
+drag-arrival-facing report-only
+drag-formation report-only
+eagle-attack blocking
+early-save blocking
+emitter-expiry report-only
+engaged-latch report-only
+entwife blocking
+exit-handoff blocking
+exit-replenish blocking
+exit-stuck blocking
+factory-exit-movement blocking
+factory-exit-status blocking
+fast-turn-default blocking
+fear-recovery blocking
+fireweapon-cadence blocking
+flamesprayer-charging report-only
+forest-fire-attack blocking
+formation-buttons report-only
+fortress-expansion-completion blocking
+fortress-horn blocking
+fortress-timed-model report-only
+fountain-guard-reform blocking
+friendly-contact blocking
+garrison-contain blocking
+garrison-dock blocking
+giant-bat report-only
+giant-bird-swoop blocking
+group-formation-layout report-only
+group-route-rows blocking
+group-speed report-only
+group-start blocking
+guard-state-save blocking
+gwanthaur-abilities report-only
+hall-of-fire blocking
+harad-hero-abilities report-only
+hc-battle-chase blocking
+hc-combat-flanking-armor report-only
+hc-crush-knockback report-only
+hc-guard-retaliate report-only
+hc-stances-melee report-only
+hc-wall-climb blocking
+hc0016-turn blocking
+hero-bump blocking
+hero-creep-stall blocking
+hero-speed blocking
+hero-unlock blocking
+high-pass-parity blocking
+hobbit-stealth blocking
+horde-choke blocking
+horde-choke-riders blocking
+horde-climb blocking
+horde-contact report-only
+horde-contact-target report-only
+horde-jam blocking
+horde-member-status report-only
+horde-parked-allies blocking
+horde-parked-allies-arrival blocking
+horde-reform-phases report-only
+horde-route-save blocking
+horde-speed report-only
+horde-turn blocking
+horn-of-karna blocking
+hound-follow blocking
+hud-builder report-only
+idle-worker-destroy report-only
+ini-ai-base report-only
+ini-ai-data report-only
+ini-duplicate-blocks report-only
+ini-skirmish-tuning report-only
+ini-source-order report-only
+knight-horde-turn blocking
+largegroup-audio report-only
+linked-limit blocking
+locked-weapon blocking
+locomotor-fields blocking
+locomotor-gait report-only
+locomotor-store blocking
+lua-actions report-only
+lua-ai-states report-only
+lua-bulk blocking
+lua-bulk-edges report-only
+lua-bulk-effects report-only
+lua-creation-bulk blocking
+lua-events-2 blocking
+lua-fear blocking
+lua-handler-effects report-only
+lua-inventory blocking
+lua-logic blocking
+maggot-dogs blocking
+mallorn-replacements report-only
+map-ai-dozer report-only
+map-camera-entered-area report-only
+map-camera-restriction report-only
+map-ini-reset blocking
+map-play-movie-in-game report-only
+map-roster-balin report-only
+map-script-audio report-only
+map-script-camera-ui report-only
+map-script-cleanup blocking
+map-script-counters report-only
+map-script-deselect blocking
+map-script-hide-ui report-only
+map-script-shroud report-only
+map-script-special-powers report-only
+map-script-unit-ops blocking
+map-script-world-lights report-only
+marsh-crossing blocking
+melee-contact-relay blocking
+mounted-sync blocking
+non-dirty-transform blocking
+objectives-tribute report-only
+ocl-fade-in blocking
+ocl-intensity blocking
+original-team blocking
+outrider-exit blocking
+own-attack-alert report-only
+partition blocking
+partition-fortress-destroy blocking
+passenger-ejection blocking
+path-attack-goal report-only
+path-enemy-previous report-only
+path-fallen report-only
+path-goal-owner report-only
+path-goal-previous report-only
+path-horde-mate report-only
+path-moving-previous report-only
+pathfind-retail-budgets report-only
+patrol-goal-path blocking
+paused-ocl report-only
+physics-rest-kill report-only
+pkg-armor-flank report-only
+pkg-contained-weaponset report-only
+pkg-garrison-range report-only
+pkg-ini-ai-tuning report-only
+pkg-ini-combat-fields report-only
+pkg-ini-gamedata-gameplay report-only
+pkg-ini-pathfinder report-only
+pkg-ini-ui-misc report-only
+pkg-ini-victory-system report-only
+pkg11 blocking
+pkg20 blocking
+pkg23-economy blocking
+pkg26-walls blocking
+pkg27-siege blocking
+pkg28-upgrades blocking
+pkg29-abilities report-only
+pkg29-targeted blocking
+pkg30-targeting blocking
+pkg32-upgrades report-only
+pkg33-steering blocking
+pkg33-steering-b blocking
+pkg34-nuggets report-only
+pkg35-weather report-only
+pkg36-building blocking
+pkg37-burn report-only
+pkg43-skirmish report-only
+pkg44-upgrades report-only
+pkg45-air blocking
+pkg46-defense blocking
+pkg47-recruitment report-only
+pkg49-sound report-only
+pkg56-promotion blocking
+pkg57-shock report-only
+pkg58-cadence report-only
+pkg59-60-body report-only
+pkg61-reach report-only
+pkg62-windup blocking
+pkg64-harad blocking
+pkg65-build-grants blocking
+pkg67-ai-powers blocking
+pkg68-production-bonus report-only
+pkg69-grond-reverse report-only
+porter-construction blocking
+power-targets blocking
+power-timing-castdown blocking
+power-timing-rain blocking
+powergap-spellbook blocking
+powers-fire report-only
+pre-wall blocking
+probe-horde-infantry blocking
+probe-horde-reversal blocking
+probe-horde-spearwall blocking
+probe-horde-turns blocking
+probe-world-cavalry blocking
+production-exit blocking
+production-queue blocking
+ramp-removal-cells blocking
+reform-regroup report-only
+registered-placement blocking
+repair-rubble blocking
+requirements-filter report-only
+resource-ground report-only
+retaliation report-only
+ring-chain blocking
+ring-chain-evil blocking
+ring-drop blocking
+ring-eva-relations blocking
+ring-fortress-death blocking
+ring-hero-roster blocking
+ring-special-carriers blocking
+ring-special-pickup-probe blocking
+rohan-allies blocking
+rotwk-hotkeys report-only
+salvage-rewards report-only
+scales-walls blocking
+script-cast-bypass report-only
+script-fade-freeze report-only
+script-fog-reveal report-only
+script-gate-ops blocking
+script-player-set-sum report-only
+script-portal-path blocking
+script-recruit-radius report-only
+script-save blocking
+script-this report-only
+script-unit-ops report-only
+script-volume-override report-only
+scripts-economy report-only
+selectable-kinds report-only
+sequential-stop blocking
+ship-unload blocking
+ship-unload-variant blocking
+siege-dock-retry blocking
+siege-horde-deploy blocking
+siege-portal blocking
+skirmish-ai-economy-scoring report-only
+skirmish-ai-rows-omni report-only
+skirmish-ai-tactics blocking
+skirmish-anti-rush report-only
+skirmish-anti-upgrades report-only
+skirmish-area-heal report-only
+skirmish-attack-tactic-selection report-only
+skirmish-battle-sites report-only
+skirmish-build-overlap blocking
+skirmish-defense-rules report-only
+skirmish-expansion report-only
+skirmish-farm-raid blocking
+skirmish-farm-raid-filter blocking
+skirmish-flag report-only
+skirmish-flag-acquisition-order report-only
+skirmish-flag-center blocking
+skirmish-flag-escort blocking
+skirmish-fortress-draw report-only
+skirmish-large-defense report-only
+skirmish-leaving-factory blocking
+skirmish-leaving-factory-nearest blocking
+skirmish-lumber-mill blocking
+skirmish-observer blocking
+skirmish-opcodes report-only
+skirmish-opening report-only
+skirmish-pincer-requests report-only
+skirmish-raid-perimeter blocking
+skirmish-remainder blocking
+skirmish-reserved-structure-team blocking
+skirmish-ring blocking
+skirmish-ring-gollum report-only
+skirmish-roaming-defense report-only
+skirmish-roaming-priority report-only
+skirmish-strategic-bias report-only
+skirmish-strategic-enemy report-only
+skirmish-tactic-hero-overcap blocking
+skirmish-team-release blocking
+skirmish-threat-admission blocking
+skirmish-upgrade-strategies report-only
+skirmish-waypoint report-only
+smaug-levels report-only
+spawn-angle report-only
+spawn-voices report-only
+spellbook blocking
+spellbook-arnor-flood report-only
+spellbook-command-trigger report-only
+spellbook-darkness report-only
+spellbook-edr-field report-only
+spellbook-edr-payloads report-only
+spellbook-elves blocking
+spellbook-erebor report-only
+spellbook-evil-frost report-only
+spellbook-fuel-fires report-only
+spellbook-gondor-support report-only
+spellbook-guldur blocking
+spellbook-isengard-early report-only
+spellbook-isengard-harad report-only
+spellbook-lorien report-only
+spellbook-lorien-strike report-only
+spellbook-mapwide report-only
+spellbook-mirkwood-undermine report-only
+spellbook-mordor blocking
+spellbook-mordor-summons report-only
+spellbook-payloads blocking
+spellbook-payloads-2 blocking
+spellbook-power-limit report-only
+spellbook-rohan report-only
+spellbook-wild-early report-only
+spirit-of-zigur report-only
+steer-dropped blocking
+subobject-creation-fade report-only
+summon-busy report-only
+summon-rules report-only
+sweep-1119 blocking
+swoop-probe blocking
+team-health-kinds report-only
+team-horde-production blocking
+team-horde-production-rank blocking
+team-horde-production-rank-exact report-only
+team-horde-production-snapshot blocking
+team-script-ops report-only
+terrain-cross-player blocking
+terrain-fire blocking
+timed-lifetime-update blocking
+timed-modifier-duration blocking
+timed-special-ability-end blocking
+timed-upgrade-removal blocking
+toggle-defaults report-only
+toggle-hidden blocking
+transport-contain report-only
+transport-fade-default report-only
+tree-approach-ring report-only
+tree-approach-wall blocking
+tree-buffer report-only
+tree-cover blocking
+tree-depletion report-only
+tree-grab-approach blocking
+tree-proxies blocking
+tree-toppled-approach report-only
+troll-spin-death blocking
+tunnel-contain blocking
+unit-command-trigger report-only
+unpause-special-power report-only
+upgrade-die-scope blocking
+upgrade-rows report-only
+wall-batch report-only
+wall-height blocking
+wall-ramp blocking
+waypoint-formation blocking
+weapon-fx-trigger blocking
+weapon-mode-persist blocking
+weapon-switch-anim report-only
+weapon-switch-upgrades report-only
+weather-buttons blocking
+weather-condition-events report-only
+weather-rain report-only
+weather-winter report-only
+which-special-power blocking
+wizard-blast blocking
+wolf-path report-only
+worker-depot-production blocking
+yield-stall blocking
