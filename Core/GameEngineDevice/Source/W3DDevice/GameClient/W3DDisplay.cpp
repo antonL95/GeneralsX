@@ -3295,6 +3295,7 @@ AGAIN:
 					Require_Hidden_Windows("frame");
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					W3DLayerPostSettings postSettings;
+					postSettings.enabled = m_layerFrame->Uses_Native_World() && TheGlobalData->isEnablePostProcessing();
 					postSettings.bloom = TheGlobalData->isPostProcessBloom();
 					postSettings.hdr = TheGlobalData->isPostProcessHDR();
 					postSettings.fxaa = TheGlobalData->isPostProcessFXAA();
