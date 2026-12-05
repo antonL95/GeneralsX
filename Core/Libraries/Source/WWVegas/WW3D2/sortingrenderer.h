@@ -19,6 +19,7 @@
 #pragma once
 
 #include "WWLib/always.h"
+#include <cstdint>
 
 class SortingNodeStruct;
 class SphereClass;
@@ -44,9 +45,20 @@ struct SortedRetailEffectData
 	char meshName[128]{};
 };
 
+struct SortedRetailEffectRange
+{
+	int baseVertex;
+	unsigned minVertex;
+	unsigned vertexCount;
+	unsigned startIndex;
+	unsigned polygonCount;
+	unsigned vertexStride;
+	const VertexFormatXYZNDUV2 *captureVertices;
+	const std::uint32_t *captureIndices;
+};
+
 using SortedEffectDraw = bool (*)(const RenderStateStruct& state, const SortedRetailEffectData& effect,
-	const VertexFormatXYZNDUV2* vertices, unsigned vertexCount,
-	const unsigned short* indices, unsigned polygonCount);
+	const SortedRetailEffectRange& range);
 
 class SortingRendererClass
 {

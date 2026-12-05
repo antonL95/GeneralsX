@@ -7,6 +7,8 @@
 #include <memory>
 #include <span>
 
+struct SortedRetailEffectRange;
+
 namespace RetailFX
 {
 
@@ -142,7 +144,8 @@ public:
 		const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture,
 		bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
 		BlendFactor srcBlend = BlendFactor::SrcAlpha, BlendFactor dstBlend = BlendFactor::InvSrcAlpha,
-		uint8_t alphaRef = 0x60, bool alphaTestLessEqual = false, std::string_view label = {});
+		uint8_t alphaRef = 0x60, bool alphaTestLessEqual = false, std::string_view label = {},
+		const SortedRetailEffectRange *sorted = nullptr);
 	bool drawVegetation(void *device, std::span<const VegetationVertex> vertices, std::span<const uint16_t> indices,
 		const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture);
 

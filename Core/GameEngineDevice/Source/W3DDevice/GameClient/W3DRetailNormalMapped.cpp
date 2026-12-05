@@ -117,7 +117,6 @@ public:
 	std::unique_ptr<NativePass> composite;
 	std::set<std::tuple<std::string, unsigned, unsigned, bool, bool>> traced;
 	std::vector<NormalMappedVertex> posed;
-	std::vector<uint32_t> sortedIndices;
 	std::vector<Vector3> positions;
 	std::vector<Vector3> normals;
 	std::array<bool, 2> initialized{};
@@ -388,7 +387,7 @@ bool drawEffectPass(
 	BlendFactor dstBlend,
 	std::span<const NormalMappedVertex> vertices,
 	std::span<const uint32_t> indices,
-	bool sorted,
+	const SortedRetailEffectRange *sorted,
 	const char *writer,
 	const Matrix4x4 *viewOverride = nullptr,
 	RigidMeshObserver *heldObserver = nullptr,
@@ -525,10 +524,10 @@ bool drawEffectPass(
 	};
 	const auto draw = [&](NativePass &effectPass) {
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
-			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "");
+			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "", sorted);
 		if (drawn && heldObserver != nullptr)
 			heldObserver->Rigid_Drawn(*heldDraw);
-		else if (drawn)
+		else if (drawn && !sorted)
 			DX8Wrapper::User_Pointer_Drawn(writer, {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 		return drawn;
 	};
@@ -540,7 +539,7 @@ bool drawEffectPass(
 	if (drewShadows)
 		label = "NormalMapped Default with authored shadows";
 	if (drawn && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") &&
-		runtime->traced.emplace(meshName ? meshName : "", meshPass, materialId, alphaBlend, sorted).second)
+		runtime->traced.emplace(meshName ? meshName : "", meshPass, materialId, alphaBlend, sorted != nullptr).second)
 	{
 		std::fprintf(stderr, "[RetailFX] Drew %s (%s)\n", label, meshName ? meshName : "");
 		if (normalMapped)
@@ -548,7 +547,7 @@ bool drawEffectPass(
 				meshName ? meshName : "", meshPass, materialId, indices.size() / 3, alphaBlend, overrideOpacity);
 		else if (sorted)
 			std::fprintf(stderr, "[RetailFX] DefaultW3D sorted (%s) triangles=%zu opacity=%.3f override=%.3f\n",
-				meshName ? meshName : "", indices.size() / 3, vertexOpacity, overrideOpacity);
+				meshName ? meshName : "", static_cast<std::size_t>(sorted->polygonCount), vertexOpacity, overrideOpacity);
 	}
 	const auto slot = normalMapped ? 0u : 1u;
 	if (!drawn && !runtime->reportedFailure[slot])
@@ -560,45 +559,16 @@ bool drawEffectPass(
 }
 
 bool drawSortedRetailMesh(const RenderStateStruct &state, const SortedRetailEffectData &effect,
-	const VertexFormatXYZNDUV2 *sortedVerts, unsigned vertexCount,
-	const unsigned short *sortedIndices, unsigned polygonCount)
+	const SortedRetailEffectRange &range)
 {
-	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject || !sortedVerts || !sortedIndices ||
-		vertexCount == 0 || polygonCount == 0 || !state.material || !state.Textures[0])
+	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject ||
+		range.vertexCount == 0 || range.polygonCount == 0 || !state.material || !state.Textures[0])
 		return false;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return false;
 	if (!runtime)
 		runtime = std::make_unique<NormalMappedRuntime>();
-
-	runtime->posed.resize(vertexCount);
-	for (unsigned i = 0; i < vertexCount; ++i)
-	{
-		const auto &src = sortedVerts[i];
-		auto &dst = runtime->posed[i];
-		dst.position[0] = src.x;
-		dst.position[1] = src.y;
-		dst.position[2] = src.z;
-		dst.normal[0] = src.nx;
-		dst.normal[1] = src.ny;
-		dst.normal[2] = src.nz;
-		dst.tangent[0] = 0.0f;
-		dst.tangent[1] = 0.0f;
-		dst.tangent[2] = 0.0f;
-		dst.bitangent[0] = 0.0f;
-		dst.bitangent[1] = 0.0f;
-		dst.bitangent[2] = 0.0f;
-		dst.uv[0] = src.u1;
-		dst.uv[1] = src.v1;
-		dst.uv1[0] = src.u2;
-		dst.uv1[1] = src.v2;
-		dst.color = src.diffuse;
-	}
-	const unsigned indexCount = polygonCount * 3;
-	runtime->sortedIndices.resize(indexCount);
-	for (unsigned i = 0; i < indexCount; ++i)
-		runtime->sortedIndices[i] = sortedIndices[i];
 
 	std::array<Register, 4> fog;
 	for (size_t i = 0; i < fog.size(); ++i)
@@ -637,9 +607,9 @@ bool drawSortedRetailMesh(const RenderStateStruct &state, const SortedRetailEffe
 		effect.twoSided,
 		static_cast<BlendFactor>(effect.srcBlend),
 		static_cast<BlendFactor>(effect.dstBlend),
-		runtime->posed,
-		runtime->sortedIndices,
-		true,
+		{},
+		{},
+		&range,
 		"effect-mesh-sorted",
 		&state.view);
 }
@@ -886,7 +856,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		dstBlend,
 		vertices,
 		geometry.indices,
-		false,
+		nullptr,
 		writer,
 		nullptr,
 		held ? observer : nullptr,

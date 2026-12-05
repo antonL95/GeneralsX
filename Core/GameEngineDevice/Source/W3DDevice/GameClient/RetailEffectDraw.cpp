@@ -5,6 +5,7 @@
 #if defined(__linux__) || defined(__APPLE__)
 #include "WW3D2/layertexturehook.h"
 #include "WW3D2/RenderEffectLayouts.h"
+#include "WW3D2/sortingrenderer.h"
 #include <d3d9.h>
 #endif
 
@@ -184,6 +185,11 @@ public:
 
 	bool valid() const { return m_valid; }
 
+	IDirect3DVertexDeclaration9 *boundGeometryDeclaration(UINT stride) const
+	{
+		return m_stream && m_indices && m_streamStride == stride ? m_declaration.get() : nullptr;
+	}
+
 	bool setRenderState(D3DRENDERSTATETYPE state, DWORD value)
 	{
 		DWORD previous;
@@ -357,7 +363,8 @@ struct NativePass::Data
 
 	bool draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
 		const std::function<void *(std::string_view)> &getTexture,
-		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture = nullptr);
+		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture = nullptr,
+		UINT boundStride = 0);
 };
 
 std::unique_ptr<NativePass> NativePass::makeWater(void *handle, const Effect &effect, CreateShader createShader)
@@ -672,7 +679,7 @@ bool NativePass::drawVegetation(void *handle, std::span<const VegetationVertex> 
 
 bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBinding,
 	const std::function<void *(std::string_view)> &getTexture, const std::function<bool(ScopedDeviceState &)> &issueDraw,
-	const CaptureDraw *capture)
+	const CaptureDraw *capture, UINT boundStride)
 {
 	Registers vertexRegs, pixelRegs;
 	if (!device || !fillRegisters(vs, setBinding, vertexRegs) || !fillRegisters(ps, setBinding, pixelRegs))
@@ -688,6 +695,13 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 			return false;
 		textures[sampler.slot] = texture;
 	}
+	ScopedDeviceState saved(device);
+	if (!saved.valid())
+		return false;
+	auto *drawDeclaration = boundStride ? saved.boundGeometryDeclaration(boundStride) : declaration.get();
+	if (!drawDeclaration)
+		return false;
+
 	if (capture && captureWanted(*capture))
 	{
 		std::vector<CaptureSampler> captured;
@@ -698,12 +712,9 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 				entry.states.emplace_back(state, value);
 			captured.push_back(std::move(entry));
 		}
-		writeCapture(device, declaration.get(), *capture, vs, ps, vertexRegs, pixelRegs, captured);
+		writeCapture(device, drawDeclaration, *capture, vs, ps, vertexRegs, pixelRegs, captured);
 	}
 
-	ScopedDeviceState saved(device);
-	if (!saved.valid())
-		return false;
 	const bool ready = [&] {
 		for (const auto &[state, value] : states)
 			if (!saved.setRenderState(state, value))
@@ -716,7 +727,7 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 				if (!saved.setSamplerState(sampler.slot, state, value))
 					return false;
 		}
-		return SUCCEEDED(device->SetVertexDeclaration(declaration.get())) &&
+		return SUCCEEDED(device->SetVertexDeclaration(drawDeclaration)) &&
 			SUCCEEDED(device->SetVertexShader(vertex.get())) &&
 			SUCCEEDED(device->SetPixelShader(pixel.get())) &&
 			saved.setVertexConstants(vs.floatReads, vertexRegs) &&
@@ -746,15 +757,23 @@ D3DBLEND toD3DBlend(BlendFactor factor)
 bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVertex> vertices, std::span<const uint32_t> indices,
 	const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture,
 	bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
-	BlendFactor srcBlend, BlendFactor dstBlend, uint8_t alphaRef, bool alphaTestLessEqual, std::string_view label)
+	BlendFactor srcBlend, BlendFactor dstBlend, uint8_t alphaRef, bool alphaTestLessEqual, std::string_view label,
+	const SortedRetailEffectRange *sorted)
 {
 	auto *device = static_cast<IDirect3DDevice9 *>(handle);
-	if (vertices.empty() || indices.empty())
+	if (!sorted && (vertices.empty() || indices.empty()))
 		return false;
-	const CaptureDraw capture{label,
+	CaptureDraw capture{label,
 		{reinterpret_cast<const uint8_t *>(vertices.data()), vertices.size_bytes()},
 		static_cast<uint32_t>(sizeof(NormalMappedVertex)), indices, alphaTest, alphaRef, alphaBlend,
 		static_cast<uint32_t>(toD3DBlend(srcBlend)), static_cast<uint32_t>(toD3DBlend(dstBlend)), twoSided, m_data->label};
+	if (sorted && sorted->captureVertices)
+	{
+		capture.vertices = {reinterpret_cast<const uint8_t *>(sorted->captureVertices),
+			static_cast<std::size_t>(sorted->vertexCount) * sorted->vertexStride};
+		capture.stride = sorted->vertexStride;
+		capture.indices = {sorted->captureIndices, static_cast<std::size_t>(sorted->polygonCount) * 3};
+	}
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
 		const bool categoryState = m_data->useCategoryDepthAndCull;
 		const bool blend = alphaBlend || m_data->composite;
@@ -770,9 +789,12 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 			((categoryState || alphaBlend) && !state.setRenderState(D3DRS_ZWRITEENABLE, depthWrite ? TRUE : FALSE)) ||
 			((categoryState || twoSided) && !state.setRenderState(D3DRS_CULLMODE, twoSided ? D3DCULL_NONE : D3DCULL_CW)))
 			return false;
+		if (sorted)
+			return SUCCEEDED(device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, sorted->baseVertex, sorted->minVertex,
+				sorted->vertexCount, sorted->startIndex, sorted->polygonCount));
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
-	}, &capture);
+	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
 }
 
 #else
@@ -807,7 +829,7 @@ bool NativePass::drawTerrain(void *, std::span<const TerrainVertex>, std::span<c
 
 bool NativePass::drawNormalMapped(void *, std::span<const NormalMappedVertex>, std::span<const uint32_t>,
 	const SetBinding &, const std::function<void *(std::string_view)> &, bool, bool, bool, bool,
-	BlendFactor, BlendFactor, uint8_t, bool, std::string_view) { return false; }
+	BlendFactor, BlendFactor, uint8_t, bool, std::string_view, const SortedRetailEffectRange *) { return false; }
 
 #endif
 

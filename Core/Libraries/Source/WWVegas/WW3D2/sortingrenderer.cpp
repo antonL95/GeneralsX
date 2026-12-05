@@ -49,6 +49,7 @@
 #include "statistics.h"
 #include <WWDebug/wwprofile.h>
 #include <algorithm>
+#include <cstdlib>
 #include <list>
 #include <vector>
 
@@ -573,6 +574,8 @@ void SortingRendererClass::Flush_Sorting_Pool()
 	}
 
 	Sort(tis, tis + overlapping_polygon_count);
+	const bool captureEffects = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	std::vector<std::uint32_t> captureIndices;
 
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
@@ -606,16 +609,21 @@ void SortingRendererClass::Flush_Sorting_Pool()
 		auto renderNodeRun = [&](unsigned startIndex, unsigned countToRender, unsigned runNodeId) {
 			SortingNodeStruct* state = overlapping_nodes[runNodeId];
 			if (state->has_effect && sortedEffectDraw && DX8Wrapper::_Is_Triangle_Draw_Enabled()) {
-				static std::vector<unsigned short> sortedIndices;
-				sortedIndices.resize(countToRender * 3);
-				for (unsigned a = 0; a < countToRender; ++a) {
-					const ShortVectorIStruct& tri = tis[chunkOffset + startIndex + a].tri;
-					sortedIndices[a * 3 + 0] = tri.i - state->min_vertex_index;
-					sortedIndices[a * 3 + 1] = tri.j - state->min_vertex_index;
-					sortedIndices[a * 3 + 2] = tri.k - state->min_vertex_index;
+				if (captureEffects) {
+					captureIndices.resize(countToRender * 3);
+					for (unsigned a = 0; a < countToRender; ++a) {
+						const ShortVectorIStruct& tri = tis[chunkOffset + startIndex + a].tri;
+						captureIndices[a * 3 + 0] = tri.i - state->min_vertex_index;
+						captureIndices[a * 3 + 1] = tri.j - state->min_vertex_index;
+						captureIndices[a * 3 + 2] = tri.k - state->min_vertex_index;
+					}
 				}
-				if (sortedEffectDraw(state->sorting_state, state->effect_data,
-						state->effect_vertices, state->vertex_count, sortedIndices.data(), countToRender))
+				const SortedRetailEffectRange range{
+					dyn_vb_access.VertexBufferOffset, state->min_vertex_index, state->vertex_count,
+					dyn_ib_access.IndexBufferOffset + startIndex * 3, countToRender, sizeof(VertexFormatXYZNDUV2),
+					captureEffects ? state->effect_vertices : nullptr,
+					captureEffects ? captureIndices.data() : nullptr};
+				if (sortedEffectDraw(state->sorting_state, state->effect_data, range))
 					return;
 			}
 			Apply_Render_State(state->sorting_state);
