@@ -2400,8 +2400,6 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 //-------------------------------------------------------------------------------------------------
 Bool AIUpdateInterface::planMemberRoute(const Coord3D& slot)
 {
-	if (getObject()->isKindOf(KINDOF_CAVALRY))
-		return FALSE;
 	if (m_memberRoute && m_memberRoute->getLastNode())
 	{
 		const Coord3D* end = m_memberRoute->getLastNode()->getPosition();
