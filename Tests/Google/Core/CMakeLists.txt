@@ -30,7 +30,6 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RetailGameTextTest.cpp
     GameEngine/Common/RetailTestCommandRegistryTest.cpp
     GameEngine/Common/INIMathTest.cpp
-    GameEngine/Common/MoodAttackRandomTest.cpp
     GameEngine/Common/RetailStrategicChoiceTest.cpp
     GameEngine/Common/INIPreprocessorTest.cpp
     GameEngine/Common/INILegacyLinesTest.cpp
@@ -51,6 +50,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/UiRadialRingTest.cpp
     GameEngine/Common/UiRelayoutTest.cpp
     GameEngine/Common/WeightedAudioRulesTest.cpp
+    GameEngine/GameLogic/MoodAttackRandomTest.cpp
     Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WW3D2/W3dBfmeChunksTest.cpp
     Libraries/WW3D2/W3dFxMaterialTest.cpp
