@@ -5045,6 +5045,29 @@ void AISkirmishPlayer::updateRetail()
 				chosen->defense ? "defend" : collect ? "collect" : target ? "attack" : "scout",
 				unit->getID(), target ? target->getID() : 0, chosen->shroud);
 	};
+	const auto matchesRequest = [](const Object& unit, RetailTeamRecruitFilter filter) -> Bool {
+		switch (filter)
+		{
+		case RetailTeamRecruitFilter::Any:
+			return TRUE;
+		case RetailTeamRecruitFilter::CavalryOrDozer:
+			return unit.isKindOf(KINDOF_CAVALRY) || unit.isKindOf(KINDOF_DOZER);
+		case RetailTeamRecruitFilter::MachineDozerOrHero:
+			return unit.isKindOf(KINDOF_MACHINE) || unit.isKindOf(KINDOF_DOZER) || unit.isKindOf(KINDOF_HERO);
+		case RetailTeamRecruitFilter::ArcherOrDozer:
+			return unit.isKindOf(KINDOF_ARCHER) || unit.isKindOf(KINDOF_DOZER);
+		}
+		return FALSE;
+	};
+	const auto recruitHeroes = [&](RetailTeamRecruitFilter filter, const auto& recruit) {
+		if (!structureRequest && !chosen->defense)
+			return;
+		for (ObjectID id : m_retailUnitRegistry)
+			if (Object* unit = TheGameLogic->findObjectByID(id);
+				unit && unit->isKindOf(KINDOF_HERO) && matchesRequest(*unit, filter) &&
+				isRetailTacticRecruit(*unit) && eligible(*unit, target, objectiveOwner, *destination))
+				recruit(unit);
+	};
 	if (chosen->collector)
 		issueOrder(chosen->collector, TRUE);
 	else if (attackRequest)
@@ -5066,20 +5089,6 @@ void AISkirmishPlayer::updateRetail()
 		std::set<ObjectID> reserved;
 		for (const auto& request : assigned.requests)
 			reserved.insert(request.members.begin(), request.members.end());
-		const auto matchesRequest = [](const Object& unit, RetailTeamRecruitFilter filter) -> Bool {
-			switch (filter)
-			{
-			case RetailTeamRecruitFilter::Any:
-				return TRUE;
-			case RetailTeamRecruitFilter::CavalryOrDozer:
-				return unit.isKindOf(KINDOF_CAVALRY) || unit.isKindOf(KINDOF_DOZER);
-			case RetailTeamRecruitFilter::MachineDozerOrHero:
-				return unit.isKindOf(KINDOF_MACHINE) || unit.isKindOf(KINDOF_DOZER) || unit.isKindOf(KINDOF_HERO);
-			case RetailTeamRecruitFilter::ArcherOrDozer:
-				return unit.isKindOf(KINDOF_ARCHER) || unit.isKindOf(KINDOF_DOZER);
-			}
-			return FALSE;
-		};
 		for (auto& request : assigned.requests)
 		{
 			if (request.minimum == 0)
@@ -5093,6 +5102,10 @@ void AISkirmishPlayer::updateRetail()
 					reserved.insert(unit->getID()).second)
 					request.members.push_back(unit->getID());
 			}
+			recruitHeroes(request.filter, [&](Object* hero) {
+				if (reserved.insert(hero->getID()).second)
+					request.members.push_back(hero->getID());
+			});
 			std::vector<const Object*> members;
 			for (ObjectID id : request.members)
 				if (const Object* unit = TheGameLogic->findObjectByID(id);
@@ -5131,6 +5144,7 @@ void AISkirmishPlayer::updateRetail()
 			if (static_cast<size_t>(committed) >= recruitLimit)
 				break;
 		}
+		recruitHeroes(RetailTeamRecruitFilter::Any, [&](Object* hero) { issueOrder(hero, FALSE); });
 	}
 	if (committed > 0 && assigned.selectedFrame == 0)
 		assigned = {chosen->id(), chosen->defendedID(), objectiveOwner, frame, FALSE};
