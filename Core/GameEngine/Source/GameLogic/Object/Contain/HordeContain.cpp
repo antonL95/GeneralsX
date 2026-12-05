@@ -2267,7 +2267,9 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	const AIUpdateInterface* hordeAI = horde->getAI();
 	const PhysicsBehavior* physics = horde->getPhysics();
 	goal.hordeMoving = hordeAI && hordeAI->isMoving() && physics;
-	const HordeAIUpdate* cavalryAI = goal.hordeMoving && RetailFileLayers::enabled() &&
+	const AIUpdateInterface* memberAI = member->getAI();
+	const Bool routed = memberAI && memberAI->hasMemberRoute();
+	const HordeAIUpdate* cavalryAI = goal.hordeMoving && !routed && RetailFileLayers::enabled() &&
 		horde->isKindOf(KINDOF_CAVALRY) && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
