@@ -209,7 +209,7 @@ Bool SiegeAIUpdate::isAllowedToAdjustDestination() const
 	return m_phase != Approaching || !m_skipAdjustPosition;
 }
 
-Bool SiegeAIUpdate::chooseSocket(SiegeDockingBehavior& wall, CommandSourceType source)
+Bool SiegeAIUpdate::chooseSocket(SiegeDockingBehavior& wall, CommandSourceType source, Bool keepPreviousReservations)
 {
 	Object* carrier = getObject();
 	SiegeDockingBehavior::Socket sockets[10];
@@ -243,7 +243,8 @@ Bool SiegeAIUpdate::chooseSocket(SiegeDockingBehavior& wall, CommandSourceType s
 	m_rejected |= 1 << selected;
 	m_dockPosition = sockets[selected].position;
 	m_dockFacing = sockets[selected].facing;
-	wall.release(carrier);
+	if (!keepPreviousReservations)
+		wall.release(carrier);
 	wall.reserve(carrier, selected);
 	if (closest > 0.0f)
 	{
@@ -491,7 +492,7 @@ UpdateSleepTime SiegeAIUpdate::update()
 		}
 		else if (isIdle())
 		{
-			if (!chooseSocket(*wall, CMD_FROM_AI))
+			if (!chooseSocket(*wall, CMD_FROM_AI, TRUE))
 			{
 				if (chooseNearbyWall(*target, CMD_FROM_AI))
 					wall->release(carrier);

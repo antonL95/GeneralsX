@@ -73,7 +73,7 @@ private:
 	enum Phase { Idle, Approaching, Lowering, Docked, Raising };
 	void transferDock(Xfer* xfer);
 	void resetDock();
-	Bool chooseSocket(SiegeDockingBehavior& wall, CommandSourceType source);
+	Bool chooseSocket(SiegeDockingBehavior& wall, CommandSourceType source, Bool keepPreviousReservations = FALSE);
 	Bool chooseNearbyWall(const Object& wall, CommandSourceType source);
 	void setPhase(Phase phase);
 
