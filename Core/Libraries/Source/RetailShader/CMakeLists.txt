@@ -8,6 +8,7 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/HandWritten.h
     Include/RetailShader/Msl.h
     Include/RetailShader/ShaderLibrary.h
+    Include/RetailShader/SpirvBuilder.h
     Include/RetailShader/Translator.h
     Source/Bytecode.cpp
     Source/Cache.cpp
@@ -18,6 +19,7 @@ set(RETAIL_SHADER_SRC
     Source/HandWritten.cpp
     Source/MslContract.cpp
     Source/ShaderLibrary.cpp
+    Source/SpirvBuilder.cpp
     Source/Emitter.cpp
 )
 
