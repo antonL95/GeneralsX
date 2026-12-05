@@ -28,6 +28,7 @@
 #include "WW3D2/w3dfxmaterial.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -39,6 +40,11 @@ namespace RetailFX
 
 struct PackedMesh
 {
+	PackedMesh();
+	~PackedMesh();
+	PackedMesh(const PackedMesh &) = delete;
+	PackedMesh &operator=(const PackedMesh &) = delete;
+
 	struct Source
 	{
 		const W3dFx::Mesh *fx = nullptr;
@@ -56,7 +62,33 @@ struct PackedMesh
 	} source;
 	std::vector<NormalMappedVertex> vertices;
 	std::vector<uint32_t> indices;
+	std::uint64_t serial = 0;
+	std::uint64_t generation = 0;
 };
+
+namespace
+{
+std::atomic<std::uint64_t> nextPackedMeshSerial{1};
+std::atomic<RigidMeshObserver *> rigidObserver{nullptr};
+
+RigidMeshObserver *drawObserver()
+{
+	return DX8Wrapper::Observer_Thread() ? rigidObserver.load() : nullptr;
+}
+}
+
+void Set_Rigid_Mesh_Observer(RigidMeshObserver *observer)
+{
+	rigidObserver.store(observer);
+}
+
+PackedMesh::PackedMesh() : serial(nextPackedMeshSerial.fetch_add(1)) {}
+
+PackedMesh::~PackedMesh()
+{
+	if (auto *observer = rigidObserver.load())
+		observer->Rigid_Released(serial);
+}
 
 namespace
 {
@@ -145,6 +177,7 @@ bool fillMesh(MeshModelClass &model, const W3dFx::Mesh *fx, PackedMesh &geometry
 	if (geometry.indices.size() != renderer.Get_Index_Count())
 		return false;
 	geometry.source = source;
+	++geometry.generation;
 	return true;
 }
 
@@ -357,7 +390,9 @@ bool drawEffectPass(
 	std::span<const uint32_t> indices,
 	bool sorted,
 	const char *writer,
-	const Matrix4x4 *viewOverride = nullptr)
+	const Matrix4x4 *viewOverride = nullptr,
+	RigidMeshObserver *heldObserver = nullptr,
+	const RigidMeshDraw *heldDraw = nullptr)
 {
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
 	NativePass *pass = ensureRetailPass(device, normalMapped, label);
@@ -491,7 +526,9 @@ bool drawEffectPass(
 	const auto draw = [&](NativePass &effectPass) {
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef);
-		if (drawn)
+		if (drawn && heldObserver != nullptr)
+			heldObserver->Rigid_Drawn(*heldDraw);
+		else if (drawn)
 			DX8Wrapper::User_Pointer_Drawn(writer, {User_Pointer_Span(vertices)}, {User_Pointer_Span(indices)});
 		return drawn;
 	};
@@ -812,6 +849,16 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		return true;
 	}
 
+	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
+	const char *writer = skinned ? "effect-mesh-skinned" : cacheable ? "effect-mesh-rigid" : "effect-mesh-rigid-temporary";
+	auto *observer = skinned ? nullptr : drawObserver();
+	RigidMeshDraw rigid;
+	bool held = false;
+	if (observer && cacheable)
+	{
+		rigid = {geometry.serial, geometry.generation, mesh.Get_Name(), vertices, geometry.indices};
+		held = observer->Rigid_Prepare(rigid);
+	}
 	const bool drawn = drawEffectPass(
 		device,
 		normalMapped,
@@ -840,8 +887,13 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		vertices,
 		geometry.indices,
 		false,
-		model.Get_Flag(MeshGeometryClass::SKIN) ? "effect-mesh-skinned" : "effect-mesh-rigid");
-	if (drawn && model.Get_Flag(MeshGeometryClass::SKIN))
+		writer,
+		nullptr,
+		held ? observer : nullptr,
+		held ? &rigid : nullptr);
+	if (drawn && observer && !cacheable)
+		observer->Rigid_Temporary_Drawn((vertices.size() * sizeof(vertices[0])) + (geometry.indices.size() * sizeof(geometry.indices[0])));
+	if (drawn && skinned)
 		MeshClass::Note_Skin_Draw(MESH_SKIN_ROUTE_EFFECT, &mesh, vertices.size() * sizeof(vertices[0]));
 	return drawn;
 }

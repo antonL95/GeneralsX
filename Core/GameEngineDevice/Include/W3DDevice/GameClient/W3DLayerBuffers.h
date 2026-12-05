@@ -1,10 +1,14 @@
 #pragma once
 
+#include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
+#include "WW3D2/RenderHeldArrays.h"
 #include "WW3D2/dx8wrapper.h"
 
 #include <cstdint>
 #include <map>
+#include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -72,9 +76,39 @@ struct W3DLayerBufferAudit
 };
 
 void Mark_Written(std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
+struct W3DLayerRigidFrame
+{
+	std::uint64_t draws = 0;
+	std::uint64_t drawnBytes = 0;
+	std::uint64_t created = 0;
+	std::uint64_t same = 0;
+	std::uint64_t replaced = 0;
+	std::uint64_t fallback = 0;
+	std::uint64_t failed = 0;
+	std::uint64_t outsideFrame = 0;
+	std::uint64_t drift = 0;
+	std::uint64_t temporaryDraws = 0;
+	std::uint64_t temporaryBytes = 0;
+	std::set<std::uint64_t> meshes;
+};
+
+struct W3DLayerRigidCopy
+{
+	std::string mesh;
+	std::vector<std::uint8_t> vertices;
+	std::vector<std::uint8_t> indices;
+};
+
+struct W3DLayerRigidHash
+{
+	std::uint64_t generation = 0;
+	std::uint64_t hash = 0;
+	unsigned frame = 0;
+};
+
 bool Overlaps_Written(const std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
 
-class W3DLayerBuffers final : public DX8BufferObserver
+class W3DLayerBuffers final : public DX8BufferObserver, public RetailFX::RigidMeshObserver
 {
 public:
 	explicit W3DLayerBuffers(Render::Device &device);
@@ -91,12 +125,11 @@ public:
 	void Buffer_Drawn(const void *buffer) override;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
-	void Set_In_Frame(bool inFrame)
-	{
-		InFrame = inFrame;
-		if (inFrame)
-			++FrameSerial;
-	}
+	void Set_In_Frame(bool inFrame);
+	bool Rigid_Prepare(const RetailFX::RigidMeshDraw &draw) override;
+	void Rigid_Drawn(const RetailFX::RigidMeshDraw &draw) override;
+	void Rigid_Temporary_Drawn(std::uint64_t bytes) override;
+	void Rigid_Released(std::uint64_t serial) override;
 	const W3DLayerBufferTwin *Find(const void *buffer) const;
 	W3DLayerBufferTotals Counts() const { return Totals; }
 	void Print_Counts(unsigned frame);
@@ -123,4 +156,12 @@ private:
 	std::map<std::string, std::vector<std::uint64_t>> FrameSpanHashes;
 	const std::string &Caller_Name(const void *caller);
 	void Hash_Span(const std::string &writer, W3DLayerTransientWriter &entry, const void *data, std::size_t bytes);
+	Render::HeldArrays Rigid;
+	W3DLayerRigidFrame RigidFrame;
+	std::map<std::uint64_t, W3DLayerRigidCopy> RigidCopies;
+	std::map<std::uint64_t, W3DLayerRigidHash> RigidHashes;
+	std::mutex RigidReleaseLock;
+	std::vector<std::uint64_t> RigidReleases;
+	void Drain_Rigid_Releases();
+	void Audit_Rigid(unsigned frame);
 };
