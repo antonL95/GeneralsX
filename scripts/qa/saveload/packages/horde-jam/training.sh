@@ -25,8 +25,18 @@ check() {
                     trailingY = $7
                 }
             }
+            if ($4 == trailingRider) riderMoving[frame] = $10 != 0
         }
         END {
+            for (frame = 389; frame < 400; ++frame) {
+                if (riderMoving[frame]) {
+                    fallbackFrame = frame
+                    break
+                }
+            }
+            fallbackKept = fallbackFrame && riderMoving[fallbackFrame + 1]
+            printf "Farm fallback: rider %d moves at frame %d; still moving next frame=%d\n",
+                trailingRider, fallbackFrame, fallbackKept
             for (id in riders)
                 if (cleared[id]) ++clearedCount
             frame = cleared[trailingRider]
@@ -34,7 +44,7 @@ check() {
             dy = trailingY - anchorY[frame]
             printf "Farm detour: rider %d crossed at frame %d, anchor moving=%d, distance=%.1f; %d riders crossed by %d, anchor stopped at %d\n",
                 trailingRider, frame, anchorMoving[frame], sqrt(dx * dx + dy * dy), clearedCount, lastClear, stopped
-            exit !(length(riders) == 10 && clearedCount == 10 && stopped && frame &&
+            exit !(fallbackKept && length(riders) == 10 && clearedCount == 10 && stopped && frame &&
                 anchorMoving[frame] && lastClear <= stopped + regroupFrames)
         }
     ' "$log"
