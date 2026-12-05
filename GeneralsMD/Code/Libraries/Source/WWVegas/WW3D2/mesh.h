@@ -44,6 +44,7 @@
 #include "lightenvironment.h"
 
 #include <memory>
+#include <span>
 
 class MeshBuilderClass;
 class HModelClass;
@@ -164,6 +165,7 @@ public:
 
 	void								Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm);
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
+	std::span<const Vector3>			Peek_Deformed_Positions();
 	static void						Count_Skin_Work(bool enabled);
 	static MeshSkinWork				Take_Skin_Work();
 	static void						Note_Skin_Draw(MeshSkinRouteKind route, const MeshClass *mesh, size_t vertexBytes);

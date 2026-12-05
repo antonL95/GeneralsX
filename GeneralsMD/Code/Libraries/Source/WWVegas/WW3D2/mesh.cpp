@@ -623,6 +623,18 @@ void MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert)
 	timer.Stop(pose.Positions.size());
 }
 
+std::span<const Vector3> MeshClass::Peek_Deformed_Positions()
+{
+	WWASSERT(Model->Get_Flag(MeshGeometryClass::SKIN));
+	WWASSERT(Container != nullptr);
+	WWASSERT(Container->Get_HTree() != nullptr);
+
+	SkinWorkTimer timer;
+	const auto &pose = Update_Pose_Cache(false);
+	timer.Stop(pose.Positions.size());
+	return pose.Positions;
+}
+
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 {
 	const HTreeClass *tree = Container->Get_HTree();

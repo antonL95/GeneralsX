@@ -23,12 +23,16 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 RetailTerrainShadow *TheRetailTerrainShadow = nullptr;
 
 namespace
 {
 constexpr auto ShadowDepthFloat = static_cast<D3DFORMAT>(114);
+constexpr DWORD CasterFvf = D3DFVF_XYZRHW | D3DFVF_TEX2;
+constexpr unsigned MaxBatchVertices = 65535;
+constexpr unsigned MaxBatchIndices = 262144;
 
 struct ShadowTrace
 {
@@ -152,6 +156,13 @@ void RetailTerrainShadow::ReleaseResources()
 	m_ready = false;
 	m_floatDepth = false;
 	m_size = 0;
+	m_vbOffset = 0;
+	m_ibOffset = 0;
+	m_opaque.vertices.clear();
+	m_opaque.indices.clear();
+	releaseCutoutTextures();
+	if (m_ib) { m_ib->Release(); m_ib = nullptr; }
+	if (m_vb) { m_vb->Release(); m_vb = nullptr; }
 	if (m_depth) { m_depth->Release(); m_depth = nullptr; }
 	if (m_surface) { m_surface->Release(); m_surface = nullptr; }
 	if (m_texture) { m_texture->Release(); m_texture = nullptr; }
@@ -172,7 +183,7 @@ void RetailTerrainShadow::ReAcquireResources()
 bool RetailTerrainShadow::prepare(Int size)
 {
 	if (m_size == size)
-		return m_texture && m_surface && m_depth && m_depthShader && m_cutoutShader && m_receiveShader;
+		return m_texture && m_surface && m_depth && m_vb && m_ib && m_depthShader && m_cutoutShader && m_receiveShader;
 
 	ReleaseResources();
 	m_size = size;
@@ -187,6 +198,10 @@ bool RetailTerrainShadow::prepare(Int size)
 	m_floatDepth = DX8Wrapper::Get_Effect_Device9() && createDepthMap(ShadowDepthFloat);
 	return (m_floatDepth || createDepthMap(D3DFMT_A8R8G8B8)) && SUCCEEDED(m_texture->GetSurfaceLevel(0, &m_surface)) &&
 		SUCCEEDED(device->CreateDepthStencilSurface(size, size, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, &m_depth)) &&
+		SUCCEEDED(device->CreateVertexBuffer(MaxBatchVertices * sizeof(CasterVertex),
+			D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, CasterFvf, D3DPOOL_DEFAULT, &m_vb)) &&
+		SUCCEEDED(device->CreateIndexBuffer(MaxBatchIndices * sizeof(std::uint16_t),
+			D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_ib)) &&
 		SUCCEEDED(device->CreatePixelShader(DepthShader, &m_depthShader)) &&
 		SUCCEEDED(device->CreatePixelShader(CutoutDepthShader, &m_cutoutShader)) &&
 		SUCCEEDED(device->CreatePixelShader(ReceiveShader, &m_receiveShader));
@@ -281,12 +296,139 @@ void RetailTerrainShadow::traceFit(const Vector3 *corners) const
 	}
 }
 
+RetailTerrainShadow::CasterBatch &RetailTerrainShadow::cutoutBatch(IDirect3DTexture8 *texture)
+{
+	for (std::size_t i = 0; i < m_activeCutouts; ++i)
+		if (m_cutouts[i].texture == texture)
+			return m_cutouts[i].geometry;
+	if (m_activeCutouts == m_cutouts.size())
+		m_cutouts.emplace_back();
+	auto &bucket = m_cutouts[m_activeCutouts++];
+	bucket.texture = texture;
+	texture->AddRef();
+	bucket.geometry.vertices.clear();
+	bucket.geometry.indices.clear();
+	return bucket.geometry;
+}
+
+void RetailTerrainShadow::releaseCutoutTextures()
+{
+	for (std::size_t i = 0; i < m_activeCutouts; ++i)
+	{
+		if (m_cutouts[i].texture)
+		{
+			m_cutouts[i].texture->Release();
+			m_cutouts[i].texture = nullptr;
+		}
+		m_cutouts[i].geometry.vertices.clear();
+		m_cutouts[i].geometry.indices.clear();
+	}
+	m_activeCutouts = 0;
+}
+
+void RetailTerrainShadow::flushBatch(IDirect3DDevice8 *device, IDirect3DTexture8 *cutout, CasterBatch &batch)
+{
+	const auto vertexCount = static_cast<unsigned>(batch.vertices.size());
+	const auto indexCount = static_cast<unsigned>(batch.indices.size());
+	if (!vertexCount || !indexCount)
+	{
+		batch.vertices.clear();
+		batch.indices.clear();
+		return;
+	}
+
+	if (m_vbOffset + vertexCount > MaxBatchVertices)
+		m_vbOffset = 0;
+	if (m_ibOffset + indexCount > MaxBatchIndices)
+		m_ibOffset = 0;
+
+	const DWORD vbFlags = m_vbOffset == 0 ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE;
+	const DWORD ibFlags = m_ibOffset == 0 ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE;
+	const UINT vbBytes = vertexCount * sizeof(CasterVertex);
+	const UINT ibBytes = indexCount * sizeof(std::uint16_t);
+
+	BYTE *vbDest = nullptr;
+	BYTE *ibDest = nullptr;
+	HRESULT result = m_vb->Lock(m_vbOffset * sizeof(CasterVertex), vbBytes, &vbDest, vbFlags);
+	if (SUCCEEDED(result))
+	{
+		std::memcpy(vbDest, batch.vertices.data(), vbBytes);
+		result = m_vb->Unlock();
+	}
+	if (SUCCEEDED(result))
+	{
+		result = m_ib->Lock(m_ibOffset * sizeof(std::uint16_t), ibBytes, &ibDest, ibFlags);
+		if (SUCCEEDED(result))
+		{
+			std::memcpy(ibDest, batch.indices.data(), ibBytes);
+			result = m_ib->Unlock();
+		}
+	}
+
+	if (SUCCEEDED(result))
+	{
+		device->SetTexture(1, cutout);
+		device->SetPixelShader(cutout ? m_cutoutShader : m_depthShader);
+		device->SetRenderState(D3DRS_ALPHATESTENABLE, cutout != nullptr);
+		if (tracingShadows())
+		{
+			DWORD coordIndex = 0, transformFlags = 0;
+			const HRESULT coordResult = device->GetTextureStageState(1, D3DTSS_TEXCOORDINDEX, &coordIndex);
+			const HRESULT transformResult = device->GetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, &transformFlags);
+			if (FAILED(coordResult) || FAILED(transformResult) || coordIndex != 1 || transformFlags != D3DTTFF_DISABLE)
+			{
+				++shadowTrace.casterStage1Mismatches;
+				if (shadowTrace.casterStage1Mismatches == 1)
+					std::fprintf(stderr, "[Retail Shadow] bad caster stage 1 pass=%u game=%u coord=%u texTransform=%u\n",
+						shadowTrace.sequence, TheGameLogic->getFrame(), static_cast<unsigned>(coordIndex),
+						static_cast<unsigned>(transformFlags));
+			}
+		}
+		device->SetStreamSource(0, m_vb, sizeof(CasterVertex));
+		device->SetIndices(m_ib, m_vbOffset);
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Indexed_Draw(device, D3DPT_TRIANGLELIST, 0, vertexCount, m_ibOffset, indexCount / 3);
+		result = device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, vertexCount, m_ibOffset, indexCount / 3);
+		m_vbOffset += vertexCount;
+		m_ibOffset += indexCount;
+	}
+
+	if (tracingShadows())
+		shadowTrace.failures += FAILED(result);
+
+	batch.vertices.clear();
+	batch.indices.clear();
+}
+
+void RetailTerrainShadow::flushAllBatches(IDirect3DDevice8 *device)
+{
+	flushBatch(device, nullptr, m_opaque);
+	for (std::size_t i = 0; i < m_activeCutouts; ++i)
+		flushBatch(device, m_cutouts[i].texture, m_cutouts[i].geometry);
+	releaseCutoutTextures();
+}
+
+void RetailTerrainShadow::projectMesh(const Vector3 *geometry, const Vector2 *uv, const Matrix3D &transform,
+	Int vertices, bool skin, CasterVertex *dest) const
+{
+	for (Int i = 0; i < vertices; ++i)
+	{
+		Vector3 world = geometry[i];
+		if (!skin)
+			Matrix3D::Transform_Vector(transform, geometry[i], &world);
+		Vector3 p;
+		project(world, p);
+		dest[i] = {p.X * m_size - 0.5f, p.Y * m_size - 0.5f, p.Z, 1.0f,
+			p.Z, 0.0f, uv ? uv[i].X : 0.0f, uv ? uv[i].Y : 0.0f};
+	}
+}
+
 void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree)
 {
 	auto *model = mesh.Peek_Model();
 	const auto vertices = model->Get_Vertex_Count();
 	const auto triangles = model->Get_Polygon_Count();
-	if (!vertices || !triangles || vertices > 65535)
+	if (!vertices || !triangles || vertices > static_cast<Int>(MaxBatchVertices))
 		return;
 	const bool skin = model->Get_Flag(MeshGeometryClass::SKIN);
 	if (skin && (!mesh.Get_Container() || !mesh.Get_Container()->Get_HTree()))
@@ -294,9 +436,10 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 	const Vector3 *geometry = model->Get_Vertex_Array();
 	if (skin)
 	{
-		m_deformed.resize(vertices);
-		mesh.Get_Deformed_Vertices(m_deformed.data());
-		geometry = m_deformed.data();
+		const auto positions = mesh.Peek_Deformed_Positions();
+		if (positions.size() < static_cast<std::size_t>(vertices))
+			return;
+		geometry = positions.data();
 	}
 	auto *texture = tree || mesh.Is_Alpha() ? model->Peek_Single_Texture() : nullptr;
 	const Vector2 *uv = texture ? model->Get_UV_Array() : nullptr;
@@ -307,58 +450,69 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 		texture->Init();
 		cutout = texture->Peek_D3D_Texture();
 	}
-	m_vertices.resize(vertices);
-	for (Int i = 0; i < vertices; ++i)
-	{
-		Vector3 world = geometry[i];
-		if (!skin)
-			Matrix3D::Transform_Vector(transform, geometry[i], &world);
-		Vector3 p;
-		project(world, p);
-		m_vertices[i] = {p.X * m_size - 0.5f, p.Y * m_size - 0.5f, p.Z, 1.0f,
-			p.Z, 0.0f, uv ? uv[i].X : 0.0f, uv ? uv[i].Y : 0.0f};
-	}
-	device->SetTexture(1, cutout);
-	device->SetPixelShader(cutout ? m_cutoutShader : m_depthShader);
-	device->SetRenderState(D3DRS_ALPHATESTENABLE, cutout != nullptr);
-	if (tracingShadows())
-	{
-		DWORD coordIndex = 0, transformFlags = 0;
-		const HRESULT coordResult = device->GetTextureStageState(1, D3DTSS_TEXCOORDINDEX, &coordIndex);
-		const HRESULT transformResult = device->GetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, &transformFlags);
-		if (FAILED(coordResult) || FAILED(transformResult) || coordIndex != 1 || transformFlags != D3DTTFF_DISABLE)
-		{
-			++shadowTrace.casterStage1Mismatches;
-			if (shadowTrace.casterStage1Mismatches == 1)
-				std::fprintf(stderr, "[Retail Shadow] bad caster stage 1 pass=%u game=%u coord=%u texTransform=%u\n",
-					shadowTrace.sequence, TheGameLogic->getFrame(), static_cast<unsigned>(coordIndex),
-					static_cast<unsigned>(transformFlags));
-		}
-	}
-	if (FixedFunctionCapture::Enabled())
-		FixedFunctionCapture::Capture_Up_Draw(device, D3DPT_TRIANGLELIST, triangles, m_vertices.data(), sizeof(CasterVertex), vertices,
-			model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32);
-	const HRESULT result = device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vertices, triangles,
-		model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
-		m_vertices.data(), sizeof(CasterVertex));
-	if (SUCCEEDED(result))
-		DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster",
-			{{m_vertices.data(), static_cast<std::size_t>(vertices) * sizeof(CasterVertex)}},
-			{{model->Get_Polygon_Array(), static_cast<std::size_t>(triangles) * sizeof(TriIndex)}});
-	if (tracingShadows())
-	{
-		shadowTrace.failures += FAILED(result);
+
+	const auto recordTrace = [&](const CasterVertex *projected) {
+		if (!tracingShadows())
+			return;
 		if (tree)
 		{
 			++shadowTrace.trees;
 			shadowTrace.treeCutouts += cutout != nullptr;
-			for (const auto &vertex : m_vertices)
-				for (float value : {vertex.x, vertex.y, vertex.depth})
+			for (Int i = 0; i < vertices; ++i)
+				for (float value : {projected[i].x, projected[i].y, projected[i].depth})
 					shadowTrace.treeHash = (shadowTrace.treeHash ^ std::bit_cast<uint32_t>(value)) * 16777619u;
 		}
 		else
 			++shadowTrace.props;
+	};
+
+	const auto indexCount = static_cast<std::size_t>(triangles) * 3;
+	const TriIndex *polygons = model->Get_Polygon_Array();
+	if (indexCount > MaxBatchIndices)
+	{
+		std::vector<CasterVertex> fallback(vertices);
+		projectMesh(geometry, uv, transform, vertices, skin, fallback.data());
+		device->SetTexture(1, cutout);
+		device->SetPixelShader(cutout ? m_cutoutShader : m_depthShader);
+		device->SetRenderState(D3DRS_ALPHATESTENABLE, cutout != nullptr);
+		if (FixedFunctionCapture::Enabled())
+			FixedFunctionCapture::Capture_Up_Draw(device, D3DPT_TRIANGLELIST, triangles, fallback.data(), sizeof(CasterVertex), vertices,
+				polygons, sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32);
+		const HRESULT result = device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vertices, triangles,
+			polygons, sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
+			fallback.data(), sizeof(CasterVertex));
+		if (SUCCEEDED(result))
+			DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster",
+				{{fallback.data(), static_cast<std::size_t>(vertices) * sizeof(CasterVertex)}},
+				{{polygons, static_cast<std::size_t>(triangles) * sizeof(TriIndex)}});
+		if (tracingShadows())
+			shadowTrace.failures += FAILED(result);
+		recordTrace(fallback.data());
+		return;
 	}
+
+	CasterBatch &batch = cutout ? cutoutBatch(cutout) : m_opaque;
+	if (batch.vertices.size() + static_cast<std::size_t>(vertices) > MaxBatchVertices ||
+		batch.indices.size() + indexCount > MaxBatchIndices)
+		flushBatch(device, cutout, batch);
+
+	const std::size_t baseVertex = batch.vertices.size();
+	batch.vertices.resize(baseVertex + static_cast<std::size_t>(vertices));
+	projectMesh(geometry, uv, transform, vertices, skin, batch.vertices.data() + baseVertex);
+
+	const std::size_t baseIndex = batch.indices.size();
+	batch.indices.resize(baseIndex + indexCount);
+	const auto offset = static_cast<std::uint16_t>(baseVertex);
+	for (Int i = 0; i < triangles; ++i)
+	{
+		const auto &tri = polygons[i];
+		const std::size_t dst = baseIndex + static_cast<std::size_t>(i) * 3;
+		batch.indices[dst] = static_cast<std::uint16_t>(offset + tri.I);
+		batch.indices[dst + 1] = static_cast<std::uint16_t>(offset + tri.J);
+		batch.indices[dst + 2] = static_cast<std::uint16_t>(offset + tri.K);
+	}
+
+	recordTrace(batch.vertices.data() + baseVertex);
 }
 
 void RetailTerrainShadow::castObject(RenderObjClass &object)
@@ -410,10 +564,16 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *target = nullptr;
 	IDirect3DSurface8 *depth = nullptr;
+	IDirect3DVertexBuffer8 *previousVb = nullptr;
+	IDirect3DIndexBuffer8 *previousIb = nullptr;
+	UINT previousStride = 0;
+	UINT previousBaseVertex = 0;
 	D3DVIEWPORT8 viewport;
 	device->GetRenderTarget(&target);
 	device->GetDepthStencilSurface(&depth);
 	device->GetViewport(&viewport);
+	device->GetStreamSource(0, &previousVb, &previousStride);
+	device->GetIndices(&previousIb, &previousBaseVertex);
 	DWORD coordIndex = 0, texTransform = 0, zBias = 0;
 	if (tracingShadows())
 	{
@@ -441,7 +601,7 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		device->SetRenderState(D3DRS_FOGENABLE, FALSE);
 		device->SetRenderState(D3DRS_STENCILENABLE, FALSE);
 		device->SetRenderState(D3DRS_COLORWRITEENABLE, 15);
-		device->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX2);
+		device->SetVertexShader(CasterFvf);
 		const float encode[4] = {1.0f, 255.0f / 256.0f, m_floatDepth ? 0.0f : -1.0f / 255.0f, 0.0f};
 		device->SetPixelShaderConstant(0, encode, 1);
 		setStage(1, D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
@@ -450,6 +610,11 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 			device->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, stage);
 			device->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 		}
+		m_vbOffset = 0;
+		m_ibOffset = 0;
+		m_opaque.vertices.clear();
+		m_opaque.indices.clear();
+		releaseCutoutTextures();
 
 		SceneIterator *it = scene.Create_Iterator();
 		for (it->First(); !it->Is_Done(); it->Next())
@@ -468,6 +633,9 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		scene.Destroy_Iterator(it);
 		if (TheTerrainRenderObject)
 			TheTerrainRenderObject->castRetailTreeShadows(*this);
+		flushAllBatches(device);
+		device->SetStreamSource(0, previousVb, previousStride);
+		device->SetIndices(previousIb, previousBaseVertex);
 		device->SetTexture(1, nullptr);
 		device->SetPixelShader(0);
 		device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
@@ -488,6 +656,8 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 	if (tracingShadows() && TheW3DShadowManager)
 		std::fprintf(stderr, "[Retail Shadow] light game=%u lightning=%d ray=(%.3f,%.3f,%.3f) color=%08x\n",
 			TheGameLogic->getFrame(), lightning, m_ray.X, m_ray.Y, m_ray.Z, TheW3DShadowManager->getShadowColor());
+	if (previousVb) previousVb->Release();
+	if (previousIb) previousIb->Release();
 	if (target) target->Release();
 	if (depth) depth->Release();
 }
