@@ -12,6 +12,10 @@
 #include <thread>
 #include <vector>
 
+#if !defined(RENDER_TEST_BACKEND)
+#define RENDER_TEST_BACKEND Metal
+#endif
+
 namespace
 {
 using namespace Render;
@@ -19,7 +23,7 @@ using namespace Render;
 std::unique_ptr<Device> Make_Device()
 {
 	std::string error;
-	auto device = Create_Offscreen_Device(Backend::Metal, &error);
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
 	EXPECT_TRUE(device) << error;
 	return device;
 }

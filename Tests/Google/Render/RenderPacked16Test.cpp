@@ -12,6 +12,10 @@
 #include <thread>
 #include <vector>
 
+#if !defined(RENDER_TEST_BACKEND)
+#define RENDER_TEST_BACKEND Metal
+#endif
+
 namespace
 {
 using namespace Render;
@@ -57,7 +61,7 @@ TEST_P(Packed16, UploadsSixteenBitTexelsAndSamplesThemAsTheOldPathDoes)
 {
 	const Packed16Case &param = GetParam();
 	std::string error;
-	auto device = Create_Offscreen_Device(Backend::Metal, &error);
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
 	ASSERT_TRUE(device) << error;
 	ASSERT_TRUE(device->Caps().packed16);
 	TextureRequest request;
