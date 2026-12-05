@@ -210,6 +210,7 @@ public:
 	Bool m_rampageRequiresAflame = FALSE;
 	UnsignedInt m_timeToEjectPassengersOnRampage = 0;
 	Real m_stopChaseDistance = 0.0f;
+	Bool m_standGround = FALSE;
 	Bool m_fadeOnPortals = FALSE;
 	Real m_holdGroundCloseRangeDistance = 0.0f;
 	Bool m_canAttackWhileContained = FALSE;
@@ -538,6 +539,7 @@ public:
 	UnsignedInt getRetailRampageDeadline() const { return m_rampageUntil; }
 	const Coord3D& getRetailPursuitOrigin() const { return m_autoAttackOrigin; }
 	Real getStopChaseDistance() const { return getAIUpdateModuleData()->m_stopChaseDistance; }
+	Bool shouldStandGround() const { return getAIUpdateModuleData()->m_standGround; }
 	void braceForCrush(UnsignedInt deadline);
 	void clearCrushBrace();
 	Bool stanceAllowsChase(const Object* target) const;

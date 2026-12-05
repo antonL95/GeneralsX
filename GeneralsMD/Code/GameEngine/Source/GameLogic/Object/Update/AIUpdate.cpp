@@ -171,6 +171,7 @@ const LocomotorTemplateVector* AIUpdateModuleData::findLocomotorTemplateVector(L
 			{ "TimeToEjectPassengersOnRampage", INI::parseDurationUnsignedInt, nullptr, offsetof(AIUpdateModuleData, m_timeToEjectPassengersOnRampage) },
 			{ "HoldGroundCloseRangeDistance", INI::parseReal, nullptr, offsetof(AIUpdateModuleData, m_holdGroundCloseRangeDistance) },
 			{ "StopChaseDistance", INI::parseReal, nullptr, offsetof(AIUpdateModuleData, m_stopChaseDistance) },
+			{ "StandGround", INI::parseBool, nullptr, offsetof(AIUpdateModuleData, m_standGround) },
 			{ "FadeOnPortals", INI::parseBool, nullptr, offsetof(AIUpdateModuleData, m_fadeOnPortals) },
 			{ "CanAttackWhileContained", INI::parseBool, nullptr, offsetof(AIUpdateModuleData, m_canAttackWhileContained) },
 			{ nullptr, nullptr, nullptr, 0 }

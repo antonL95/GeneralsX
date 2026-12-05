@@ -2710,7 +2710,20 @@ static Real meleeApproachThreshold(const TAiData* tuning)
 }
 
 static constexpr Real approachReachRadius = 150.0f;
+static constexpr UnsignedInt approachEntryWaitFrames = 2 * LOGICFRAMES_PER_SECOND;
 static constexpr UnsignedInt approachWaitFrames = 10 * LOGICFRAMES_PER_SECOND;
+
+static Bool shouldWaitForUnreachableWallTarget(const AIUpdateInterface& ai, const Object* source,
+	const Object* target, const Weapon* weapon)
+{
+	if (!ai.shouldStandGround() || source->getLayer() != LAYER_WALL || !weapon ||
+		weapon->isWithinAttackRange(source, target))
+		return FALSE;
+
+	const Coord3D* destination = target->getPosition();
+	return !ai.isPathAvailable(destination) &&
+		!TheAI->pathfinder()->canReachZoneThroughPortals(ai.getLocomotorSet(), source, source->getPosition(), destination);
+}
 
 static Bool isApproachTargetReachable(Object* source, const Weapon* weapon, const Coord3D& target)
 {
@@ -3076,6 +3089,12 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 		{
 			return STATE_SUCCESS;  // break out, and do the pursuit state.
 		}
+		if (shouldWaitForUnreachableWallTarget(*ai, source, victim, weapon))
+		{
+			ai->setLocomotorGoalNone();
+			ai->setApproachWaitUntil(TheGameLogic->getFrame() + approachEntryWaitFrames);
+			return STATE_CONTINUE;
+		}
 	} else {
 		// Attacking a position.  For a variety of reasons, we need to destroy any existing path or we spin. jba. [8/25/2003]
 		ai->destroyPath();
@@ -3199,6 +3218,12 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		}
 		if (const UnsignedInt waitUntil = ai->getApproachWaitUntil(); waitUntil != 0)
 			return TheGameLogic->getFrame() > waitUntil ? STATE_FAILURE : STATE_CONTINUE;
+		if (shouldWaitForUnreachableWallTarget(*ai, source, victim, weapon))
+		{
+			ai->setLocomotorGoalNone();
+			ai->setApproachWaitUntil(TheGameLogic->getFrame() + approachWaitFrames);
+			return STATE_CONTINUE;
+		}
 		const Bool onMeleeStagingPath = weapon && weapon->getTemplate()->isMeleeWeapon() &&
 			!ai->isAttackPath() &&
 			(m_goalPosition.x != m_prevVictimPos.x || m_goalPosition.y != m_prevVictimPos.y);
