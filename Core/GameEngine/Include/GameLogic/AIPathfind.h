@@ -167,6 +167,7 @@ public:
 	Path *getAircraftPath( const Object *obj, const Coord3D *to);
 	Path *findGroundPath( const Coord3D *from, const Coord3D *to, Int pathRadius,
 		Bool crusher);	///< Find a short, valid path of the desired width on the ground.
+	Path *findMemberRoute(const Object *member, const Coord3D& goal);
 
 	void addObjectToPathfindMap( class Object *obj );				///< Classify the given object's cells in the map
 	void removeObjectFromPathfindMap( class Object *obj );	///< De-classify the given object's cells in the map
@@ -192,7 +193,6 @@ public:
 		Bool passable = FALSE;
 		Int allies = 0;
 		Bool allyMoving = FALSE;
-		Bool sameHordeMoving = FALSE;
 		Bool goal = FALSE;
 		Bool enemy = FALSE;
 		UnsignedInt cost = 0;

@@ -123,7 +123,6 @@ struct TCheckMovementInfo
 	const std::set<ObjectID>* departingGroup = nullptr;
 	const ICoord2D* previousCell = nullptr;
 	// Output
-	Bool sameHordeMoving = FALSE;
 	Int								allyFixedCount;
 	Bool							enemyFixed;
 	Bool							allyMoving;
@@ -1880,7 +1879,6 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 {
 	info.allyFixedCount = 0;
 	info.allyMoving = false;
-	info.sameHordeMoving = FALSE;
 	info.allyGoal = false;
 	info.enemyFixed = false;
 
@@ -1935,10 +1933,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			if (flags == PathfindCell::UNIT_PRESENT_MOVING || flags == PathfindCell::UNIT_GOAL_OTHER_MOVING) {
 				unit = TheGameLogic->findObjectByID(posUnit);
 				const Bool movingAlly = unit && obj->getRelationship(unit) == ALLIES;
-				if (movingAlly && isSameHorde(obj, unit)) {
-					info.sameHordeMoving = TRUE;
-				}
-				else if (movingAlly && !ignoresOccupantKind(obj, unit, TRUE) && !passesOverOccupant(obj, unit, TRUE)) {
+				if (movingAlly && !ignoresOccupantKind(obj, unit, TRUE) && !passesOverOccupant(obj, unit, TRUE)) {
 					info.allyMoving = true;
 				}
 				if (info.considerTransient) {
@@ -2021,9 +2016,7 @@ static UnsignedInt occupantCost(const TCheckMovementInfo& info, Int dx, Int dy, 
 {
 	UnsignedInt cost = 0;
 	const Bool near = dx < 10 && dy < 10;
-	if (info.sameHordeMoving && near)
-		cost += 3*COST_DIAGONAL;
-	else if (info.allyMoving && near && info.allyFixedCount == 0)
+	if (info.allyMoving && near && info.allyFixedCount == 0)
 		cost += COST_DIAGONAL;
 	if (info.allyFixedCount > 0)
 		cost += COST_DIAGONAL;
@@ -2060,7 +2053,6 @@ Pathfinder::NeighbourCheck Pathfinder::checkNeighbourForTest(const Object* obj, 
 	result.passable = checkForMovement(obj, info);
 	result.allies = info.allyFixedCount;
 	result.allyMoving = info.allyMoving;
-	result.sameHordeMoving = info.sameHordeMoving;
 	result.goal = info.allyGoal;
 	result.enemy = info.enemyFixed;
 	result.cost = occupantCost(info, std::abs(result.to.x - result.from.x), std::abs(result.to.y - result.from.y), attackSearch);
@@ -4408,6 +4400,132 @@ Path *Pathfinder::findGroundPath( const Coord3D *from,
 		goalCell->releaseInfo();
 	}
 	return nullptr;
+}
+
+static UnsignedInt memberRouteEstimate(const PathfindCell& cell, const PathfindCell& goal)
+{
+	Int dx = cell.getXIndex() - goal.getXIndex();
+	Int dy = cell.getYIndex() - goal.getYIndex();
+	if (dx < 0) dx = -dx;
+	if (dy < 0) dy = -dy;
+	const Int longer = dx > dy ? dx : dy;
+	const Int shorter = dx > dy ? dy : dx;
+	return COST_ORTHOGONAL*longer + 4*shorter;
+}
+
+static Bool joinsLayer(const PathfindCell& from, const PathfindCell& to)
+{
+	return to.getLayer() == from.getLayer() || to.getLayer() == from.getConnectLayer() ||
+		to.getConnectLayer() == from.getLayer() ||
+		(from.getConnectLayer() == LAYER_WALL && to.getConnectLayer() == LAYER_WALL);
+}
+
+Path *Pathfinder::findMemberRoute(const Object *member, const Coord3D& goal)
+{
+	enum { MEMBER_ROUTE_MAX_OPENED = 200, MEMBER_ROUTE_OBSTACLE_COST = 1000, MEMBER_ROUTE_PINCH_RANGE = 3 };
+	if (!m_isMapReady || !member || !member->getAI())
+		return nullptr;
+	Int radius;
+	Bool center;
+	getRadiusAndCenter(member, radius, center);
+	const auto cellOf = [this, center](const Coord3D& position) {
+		Coord3D adjusted = position;
+		if (!center) {
+			adjusted.x += PATHFIND_CELL_SIZE_F/2;
+			adjusted.y += PATHFIND_CELL_SIZE_F/2;
+		}
+		ICoord2D cell;
+		worldToCell(&adjusted, &cell);
+		return cell;
+	};
+	const ICoord2D startIndex = cellOf(*member->getPosition());
+	const ICoord2D goalIndex = cellOf(goal);
+	if (startIndex.x == goalIndex.x && startIndex.y == goalIndex.y)
+		return nullptr;
+
+	const LocomotorSurfaceTypeMask surfaces = routingSurfaces(member->getAI()->getLocomotorSet(), member);
+	const Bool isCrusher = member->getCrusherLevel() > 0;
+	m_ignoreObstacleID = INVALID_ID;
+	PathfindCell *goalCell = getCell(TheTerrainLogic->getLayerForDestination(&goal), goalIndex.x, goalIndex.y);
+	if (!goalCell || !validMovementPosition(isCrusher, surfaces, goalCell, nullptr, member))
+		return nullptr;
+	PathfindCell *startCell = getCell(member->getLayer(), startIndex.x, startIndex.y);
+	if (!startCell)
+		return nullptr;
+	DEBUG_ASSERTCRASH(m_openList.empty() && m_closedList.empty(), ("Dangling lists."));
+	if (!goalCell->allocateInfo(goalIndex))
+		return nullptr;
+	if (!startCell->allocateInfo(startIndex)) {
+		goalCell->releaseInfo();
+		return nullptr;
+	}
+	startCell->startPathfind(nullptr);
+	startCell->setTotalCost(memberRouteEstimate(*startCell, *goalCell));
+#if RETAIL_COMPATIBLE_PATHFINDING
+	if (!s_useFixedPathfinding) {
+		m_openList.reset(startCell);
+	}
+	else
+#endif
+	{
+		m_openList.reset();
+		startCell->putOnSortedOpenList(m_openList);
+	}
+	m_closedList.reset();
+
+	static const ICoord2D delta[] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 } };
+	const Int adjacent[5] = { 0, 1, 2, 3, 0 };
+	Int opened = 0;
+	Path *route = nullptr;
+	while (!m_openList.empty()) {
+		PathfindCell *parentCell = m_openList.getHead();
+		parentCell->removeFromOpenList(m_openList);
+		if (parentCell == goalCell) {
+			route = newInstance(Path);
+			prependCells(route, member->getPosition(), goalCell, center);
+			for (PathNode *node = route->getFirstNode(); node; node = node->getNext())
+				node->setNextOptimized(node->getNext());
+			route->markOptimized();
+			break;
+		}
+		parentCell->putOnClosedList(m_closedList);
+		if (opened > MEMBER_ROUTE_MAX_OPENED)
+			break;
+		checkChangeLayers(parentCell);
+		Bool open[8] = { 0 };
+		for (Int i = 0; i < 8; ++i) {
+			const ICoord2D index = { parentCell->getXIndex() + delta[i].x, parentCell->getYIndex() + delta[i].y };
+			PathfindCell *cell = getCell(parentCell->getLayer(), index.x, index.y);
+			if (!cell || (cell->hasInfo() && (cell->getOpen() || cell->getClosed())) || !joinsLayer(*parentCell, *cell))
+				continue;
+			if (i >= 4 && !open[adjacent[i-4]] && !open[adjacent[i-3]])
+				continue;
+			const Bool fresh = !cell->hasInfo();
+			if (fresh && !cell->allocateInfo(index))
+				continue;
+			if (!validMovementPosition(isCrusher, surfaces, cell, parentCell, member)) {
+				cell->putOnClosedList(m_closedList);
+				continue;
+			}
+			open[i] = true;
+			if (fresh)
+				++opened;
+			UnsignedInt cost = cell->costSoFar(parentCell);
+			const Int toGoal = abs(index.x - goalIndex.x) + abs(index.y - goalIndex.y);
+			if (cell->getPinched() && toGoal > MEMBER_ROUTE_PINCH_RANGE)
+				cost += COST_ORTHOGONAL;
+			if (cell->getType() == PathfindCell::CELL_OBSTACLE)
+				cost += MEMBER_ROUTE_OBSTACLE_COST;
+			cell->setBlockedByAlly(false);
+			cell->setCostSoFar(cost);
+			cell->setParentCell(parentCell);
+			cell->setTotalCost(cost + memberRouteEstimate(*cell, *goalCell));
+			cell->putOnSortedOpenList(m_openList);
+		}
+	}
+	cleanOpenAndClosedLists();
+	goalCell->releaseInfo();
+	return route;
 }
 
 /**

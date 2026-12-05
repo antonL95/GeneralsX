@@ -51,9 +51,9 @@ void printCheck(const RetailTestCommands::Context& ctx, const Object* mover, con
 	const Pathfinder::NeighbourCheck check =
 		TheAI->pathfinder()->checkNeighbourForTest(mover, to, withPreviousCell, attackSearch);
 	std::fprintf(stderr,
-		"TEST path-neighbour %u %s passable=%d allies=%d moving=%d mate=%d goal=%d enemy=%d cost=%u from=%d,%d to=%d,%d radius=%d center=%d\n",
+		"TEST path-neighbour %u %s passable=%d allies=%d moving=%d goal=%d enemy=%d cost=%u from=%d,%d to=%d,%d radius=%d center=%d\n",
 		ctx.frame, ctx.argument, static_cast<int>(check.passable), check.allies, static_cast<int>(check.allyMoving),
-		static_cast<int>(check.sameHordeMoving), static_cast<int>(check.goal), static_cast<int>(check.enemy), check.cost,
+		static_cast<int>(check.goal), static_cast<int>(check.enemy), check.cost,
 		check.from.x, check.from.y, check.to.x, check.to.y, check.radius, static_cast<int>(check.center));
 }
 

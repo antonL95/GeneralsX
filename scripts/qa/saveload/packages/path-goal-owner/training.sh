@@ -5,7 +5,7 @@ check() {
         $1 == "TEST" && $2 == "path-neighbour" {
             seen++
             name = $4
-            split($6, allies, "="); split($9, goal, "="); split($12, from, "="); split($13, to, "=")
+            split($6, allies, "="); split($8, goal, "="); split($11, from, "="); split($12, to, "=")
             split(to[2], cell, ",")
             got = goal[2] " " allies[2] " " cell[1]
             if (!(name in want) || from[2] != "60,300" || cell[2] != 300 || got != want[name]) {

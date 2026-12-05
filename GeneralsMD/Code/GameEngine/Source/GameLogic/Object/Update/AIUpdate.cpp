@@ -703,6 +703,7 @@ void AIUpdateInterface::onObjectCreated()
 //-------------------------------------------------------------------------------------------------
 AIUpdateInterface::~AIUpdateInterface()
 {
+	dropMemberRoute();
 	m_locomotorSet.clear();
 	m_curLocomotor = nullptr;
 
@@ -2397,6 +2398,29 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::planMemberRoute(const Coord3D& slot)
+{
+	if (getObject()->isKindOf(KINDOF_CAVALRY))
+		return FALSE;
+	if (m_memberRoute && m_memberRoute->getLastNode())
+	{
+		const Coord3D* end = m_memberRoute->getLastNode()->getPosition();
+		const Real dx = end->x - slot.x;
+		const Real dy = end->y - slot.y;
+		if (dx * dx + dy * dy > PATHFIND_CELL_SIZE_F * PATHFIND_CELL_SIZE_F)
+			dropMemberRoute();
+	}
+	if (!m_memberRoute)
+		m_memberRoute = TheAI->pathfinder()->findMemberRoute(getObject(), slot);
+	return m_memberRoute != nullptr;
+}
+
+void AIUpdateInterface::dropMemberRoute()
+{
+	deleteInstance(m_memberRoute);
+	m_memberRoute = nullptr;
+}
+
 /**
  * Destroy the current path, and set it to null
  */
@@ -2531,8 +2555,20 @@ Bool AIUpdateInterface::steerInFormation()
 	const Object* anchor = obj->getContainedBy();
 	const HordeContain* horde = HordeContain::get(anchor);
 	HordeContain::FormationGoal goal;
-	if (!horde || !horde->getFormationGoal(obj, goal) || !HordeContain::canSteerToFormationGoal(obj, goal))
+	if (!horde || !horde->getFormationGoal(obj, goal))
+	{
+		dropMemberRoute();
 		return FALSE;
+	}
+	if (HordeContain::canSteerToFormationGoal(obj, goal))
+		dropMemberRoute();
+	else if (planMemberRoute(goal.slot))
+		return steerAlongMemberRoute(goal.speed);
+	else
+	{
+		dropMemberRoute();
+		return FALSE;
+	}
 
 	const Real ARRIVED_DISTANCE = 2.0f;
 	const Real FACING_TOLERANCE = 0.05f;
@@ -2556,6 +2592,22 @@ Bool AIUpdateInterface::steerInFormation()
 	}
 	else
 		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, goal.position, goal.distance, goal.speed);
+	return TRUE;
+}
+
+Bool AIUpdateInterface::steerAlongMemberRoute(Real speed)
+{
+	Object* obj = getObject();
+	ClosestPointOnPathInfo onRoute;
+	m_memberRoute->computePointOnPath(obj, m_locomotorSet, *obj->getPosition(), onRoute);
+	obj->setModelConditionState(MODELCONDITION_MOVING);
+	if (m_curLocomotor->getAppearance() == LOCO_LEGS_TWO)
+	{
+		Bool blocked = FALSE;
+		m_curLocomotor->locoUpdate_moveTowardsPosition(obj, onRoute.posOnPath, onRoute.distAlongPath, speed, &blocked);
+	}
+	else
+		m_curLocomotor->locoUpdate_moveTowardsFormationSlot(obj, onRoute.posOnPath, onRoute.distAlongPath, speed);
 	return TRUE;
 }
 
@@ -6188,6 +6240,20 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, present, {
+		{ "member-route", [this](Xfer* x) {
+			Bool hasRoute = m_memberRoute != nullptr;
+			x->xferBool(&hasRoute);
+			if (x->getXferMode() == XFER_LOAD)
+			{
+				dropMemberRoute();
+				if (hasRoute)
+					m_memberRoute = newInstance(Path);
+			}
+			if (hasRoute)
+				x->xferSnapshot(m_memberRoute);
+		}, [this] {
+			dropMemberRoute();
+		} },
 		{ "approach-wait", [this](Xfer* x) {
 			x->xferUnsignedInt(&m_approachWaitUntil);
 		}, [this] {
