@@ -188,6 +188,8 @@ VertexBufferClass::WriteLockClass::WriteLockClass(VertexBufferClass* VertexBuffe
 			0,
 			(unsigned char**)&Vertices,
 			flags));	//flags
+		WrittenOffset=0;
+		WrittenBytes=VertexBuffer->Get_Vertex_Count()*VertexBuffer->FVF_Info().Get_FVF_Size();
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer;
@@ -209,6 +211,8 @@ VertexBufferClass::WriteLockClass::~WriteLockClass()
 		WWDEBUG_SAY(("VertexBuffer->Unlock()"));
 #endif
 		DX8_Assert();
+		DX8Wrapper::Buffer_Written(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer(), WrittenOffset,
+			WrittenBytes, Vertices);
 		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
 		break;
 	case BUFFER_TYPE_SORTING:
@@ -254,6 +258,8 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 			index_range*VertexBuffer->FVF_Info().Get_FVF_Size(),
 			(unsigned char**)&Vertices,
 			0));	// Default (no) flags
+		WrittenOffset=start_index*VertexBuffer->FVF_Info().Get_FVF_Size();
+		WrittenBytes=index_range*VertexBuffer->FVF_Info().Get_FVF_Size();
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer+start_index;
@@ -275,6 +281,8 @@ VertexBufferClass::AppendLockClass::~AppendLockClass()
 #ifdef VERTEX_BUFFER_LOG
 		WWDEBUG_SAY(("VertexBuffer->Unlock()"));
 #endif
+		DX8Wrapper::Buffer_Written(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer(), WrittenOffset,
+			WrittenBytes, Vertices);
 		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
 		break;
 	case BUFFER_TYPE_SORTING:
@@ -413,6 +421,7 @@ DX8VertexBufferClass::~DX8VertexBufferClass()
 	_DX8VertexBufferCount--;
 	WWDEBUG_SAY(("Current vertex buffer count: %d",_DX8VertexBufferCount));
 #endif
+	DX8Wrapper::Buffer_Released(VertexBuffer);
 	VertexBuffer->Release();
 }
 
@@ -458,6 +467,7 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
 		&VertexBuffer);
 	if (SUCCEEDED(ret)) {
+		DX8Wrapper::Buffer_Created(VertexBuffer, false, FVF_Info().Get_FVF_Size()*VertexCount, (usage&USAGE_DYNAMIC) != 0);
 		return;
 	}
 
@@ -484,6 +494,7 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 
 	if (SUCCEEDED(ret)) {
 		WWDEBUG_SAY(("...Vertex buffer creation successful"));
+		DX8Wrapper::Buffer_Created(VertexBuffer, false, FVF_Info().Get_FVF_Size()*VertexCount, (usage&USAGE_DYNAMIC) != 0);
 	}
 
 	// If it still fails it is fatal

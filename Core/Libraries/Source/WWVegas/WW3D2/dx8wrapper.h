@@ -254,6 +254,17 @@ protected:
 	~DX8TextureObserver() = default;
 };
 
+class DX8BufferObserver
+{
+public:
+	virtual void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) = 0;
+	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
+	virtual void Buffer_Released(const void *buffer) = 0;
+
+protected:
+	~DX8BufferObserver() = default;
+};
+
 /**
 ** DX8Wrapper
 **
@@ -597,6 +608,22 @@ public:
 	static void Draw_List_Label(const char *label);
 	static bool Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used);
 	static void Set_Texture_Observer(DX8TextureObserver *observer) { TextureObserver = observer; }
+	static void Set_Buffer_Observer(DX8BufferObserver *observer) { BufferObserver = observer; }
+	static void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic)
+	{
+		if (BufferObserver != nullptr && buffer != nullptr)
+			BufferObserver->Buffer_Created(buffer, index, bytes, dynamic);
+	}
+	static void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data)
+	{
+		if (BufferObserver != nullptr && buffer != nullptr && data != nullptr && bytes != 0)
+			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
+	}
+	static void Buffer_Released(const void *buffer)
+	{
+		if (BufferObserver != nullptr && buffer != nullptr)
+			BufferObserver->Buffer_Released(buffer);
+	}
 	static void Texture_Created(IDirect3DBaseTexture8 *texture)
 	{
 		if (TextureObserver != nullptr && texture != nullptr)
@@ -786,6 +813,7 @@ protected:
 	static bool								world_identity;
 	static bool						DrawListEnabled;
 	static DX8TextureObserver *TextureObserver;
+	static DX8BufferObserver *BufferObserver;
 	static unsigned						RenderStates[256];
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];

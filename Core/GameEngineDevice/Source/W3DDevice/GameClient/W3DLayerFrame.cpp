@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 
+#include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
@@ -16,7 +17,8 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 }
 
 W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
-	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer))
+	: Layer(std::move(device)), Mirrors(std::make_unique<W3DLayerTextures>(*Layer)),
+	  BufferTwins(std::make_unique<W3DLayerBuffers>(*Layer))
 {
 }
 
@@ -26,6 +28,7 @@ W3DLayerFrame::~W3DLayerFrame()
 		Layer->Release_Texture(SceneResolved);
 	if (OldFrame)
 		Layer->Release_Texture(OldFrame);
+	BufferTwins.reset();
 	Mirrors.reset();
 	Layer.reset();
 }

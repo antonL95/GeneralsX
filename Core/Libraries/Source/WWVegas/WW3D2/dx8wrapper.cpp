@@ -167,6 +167,7 @@ static bool Is_MSAA_Mode_Supported(
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getNativeDisplaySize = nullptr;
 DX8Wrapper::DisplaySizeFunc DX8Wrapper::s_getWindowSize = nullptr;
 DX8TextureObserver *DX8Wrapper::TextureObserver = nullptr;
+DX8BufferObserver *DX8Wrapper::BufferObserver = nullptr;
 
 void Layer_Effect_Texture_Created(IDirect3DBaseTexture9 *texture)
 {

@@ -72,6 +72,8 @@ public:
 	{
 		IndexBufferClass* index_buffer;
 		unsigned short* indices;
+		unsigned written_offset = 0;
+		unsigned written_bytes = 0;
 	public:
 		WriteLockClass(IndexBufferClass* index_buffer, int flags=0);
 		~WriteLockClass();
@@ -83,6 +85,8 @@ public:
 	{
 		IndexBufferClass* index_buffer;
 		unsigned short* indices;
+		unsigned written_offset = 0;
+		unsigned written_bytes = 0;
 	public:
 		AppendLockClass(IndexBufferClass* index_buffer,unsigned start_index, unsigned index_range);
 		~AppendLockClass();

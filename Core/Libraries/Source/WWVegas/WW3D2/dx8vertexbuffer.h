@@ -62,6 +62,8 @@ class VertexBufferLockClass
 protected:
 	VertexBufferClass* VertexBuffer;
 	void* Vertices;
+	unsigned WrittenOffset = 0;
+	unsigned WrittenBytes = 0;
 
 	// This class can't be used directly, so constructor as to be protected
 	VertexBufferLockClass(VertexBufferClass* vertex_buffer_) : VertexBuffer(vertex_buffer_) {}

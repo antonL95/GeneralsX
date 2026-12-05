@@ -1,0 +1,72 @@
+#pragma once
+
+#include "WW3D2/RenderDevice.h"
+#include "WW3D2/dx8wrapper.h"
+
+#include <cstdint>
+#include <map>
+#include <unordered_map>
+
+struct W3DLayerBufferTwin
+{
+	Render::BufferId id;
+	bool index = false;
+	std::uint32_t bytes = 0;
+	unsigned createdFrame = 0;
+	std::map<std::uint32_t, std::uint32_t> written;
+};
+
+struct W3DLayerBufferTotals
+{
+	std::uint64_t created = 0;
+	std::uint64_t released = 0;
+	std::uint64_t live = 0;
+	std::uint64_t liveBytes = 0;
+	std::uint64_t dynamic = 0;
+	std::uint64_t failed = 0;
+	std::uint64_t writes = 0;
+	std::uint64_t writtenBytes = 0;
+	std::uint64_t ignoredWrites = 0;
+};
+
+struct W3DLayerBufferAudit
+{
+	std::uint64_t buffers = 0;
+	std::uint64_t checked = 0;
+	std::uint64_t matched = 0;
+	std::uint64_t mismatched = 0;
+	std::uint64_t unwritten = 0;
+	std::uint64_t ranges = 0;
+	std::uint64_t bytes = 0;
+	std::uint64_t lockFailed = 0;
+	std::uint64_t readbackFailed = 0;
+	std::uint64_t printed = 0;
+	unsigned frame = 0;
+};
+
+void Mark_Written(std::map<std::uint32_t, std::uint32_t> &written, std::uint32_t offset, std::uint32_t bytes);
+
+class W3DLayerBuffers final : public DX8BufferObserver
+{
+public:
+	explicit W3DLayerBuffers(Render::Device &device);
+	~W3DLayerBuffers();
+	W3DLayerBuffers(const W3DLayerBuffers &) = delete;
+	W3DLayerBuffers &operator=(const W3DLayerBuffers &) = delete;
+
+	void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) override;
+	void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) override;
+	void Buffer_Released(const void *buffer) override;
+
+	void Set_Frame(unsigned frame) { Frame = frame; }
+	const W3DLayerBufferTwin *Find(const void *buffer) const;
+	W3DLayerBufferTotals Counts() const { return Totals; }
+	void Print_Counts(unsigned frame) const;
+	W3DLayerBufferAudit Audit(unsigned frame);
+
+private:
+	Render::Device &Layer;
+	std::unordered_map<const void *, W3DLayerBufferTwin> Twins;
+	W3DLayerBufferTotals Totals;
+	unsigned Frame = 0;
+};
