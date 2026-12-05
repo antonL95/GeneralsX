@@ -609,10 +609,8 @@ void *DX8Wrapper::Get_Effect_Texture9(IDirect3DBaseTexture8 *texture)
 	return getTexture ? getTexture(texture) : nullptr;
 }
 
-void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens,
-	std::source_location source)
+void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
 {
-	const DrawListSourceScope drawSource(source);
 	if (!D3D8Lib || !D3DDevice)
 		return nullptr;
 	const auto createShader = Effect_Entry_Points(D3D8Lib).createShader;

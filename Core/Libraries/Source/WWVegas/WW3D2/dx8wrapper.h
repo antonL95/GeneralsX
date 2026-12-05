@@ -688,8 +688,7 @@ public:
 	static IDirect3DDevice8* _Get_D3D_Device8() { return D3DDevice; }
 	static void *Get_Effect_Device9();
 	static void *Get_Effect_Texture9(IDirect3DBaseTexture8 *texture);
-	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens,
-		std::source_location source = std::source_location::current());
+	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens);
 	static bool Is_Draw_List_Enabled() { return DrawListEnabled; }
 	static void Draw_List_Frame(unsigned frame);
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
