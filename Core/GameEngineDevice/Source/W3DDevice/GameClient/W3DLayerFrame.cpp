@@ -22,6 +22,8 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 
 W3DLayerFrame::~W3DLayerFrame()
 {
+	if (SceneResolved)
+		Layer->Release_Texture(SceneResolved);
 	if (OldFrame)
 		Layer->Release_Texture(OldFrame);
 	Mirrors.reset();
@@ -34,18 +36,39 @@ void W3DLayerFrame::Set_Gamma(float gamma, float bright, float contrast)
 	HasRamp = true;
 }
 
+void W3DLayerFrame::Set_Samples(std::uint32_t samples)
+{
+	const std::uint32_t mask = Layer->Caps().sampleCountMask;
+	std::uint32_t chosen = 1;
+	for (std::uint32_t count = 2; count <= 8 && count <= samples; count *= 2)
+		if (mask & count)
+			chosen = count;
+	WantedSamples = chosen;
+}
+
 void W3DLayerFrame::Resize_Scene(int width, int height)
 {
 	if (SceneColor)
 		Layer->Release_Texture(SceneColor);
 	if (SceneDepth)
 		Layer->Release_Texture(SceneDepth);
+	if (SceneResolved)
+		Layer->Release_Texture(SceneResolved);
+	SceneResolved = {};
+	SceneSamples = WantedSamples;
 	Render::TextureDesc color;
 	color.format = Render::PixelFormat::BGRA8;
 	color.width = static_cast<std::uint32_t>(width);
 	color.height = static_cast<std::uint32_t>(height);
 	color.usage = Render::TextureUsage::Sampled | Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
 	color.label = "scene colour";
+	if (SceneSamples > 1)
+	{
+		SceneResolved = Layer->Create_Texture(color);
+		color.samples = SceneSamples;
+		color.usage = Render::TextureUsage::ColorTarget;
+		color.label = "scene colour samples";
+	}
 	SceneColor = Layer->Create_Texture(color);
 	Render::TextureDesc depth = color;
 	depth.format = Layer->Caps().depth24Stencil8 ? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8;
@@ -89,7 +112,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		oldFrame = nullptr;
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 		return;
-	if (gameWidth != SceneWidth || gameHeight != SceneHeight)
+	if (gameWidth != SceneWidth || gameHeight != SceneHeight || WantedSamples != SceneSamples)
 		Resize_Scene(gameWidth, gameHeight);
 	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
 	{
@@ -103,6 +126,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	scene.colorCount = 1;
 	scene.color[0].texture = SceneColor;
 	scene.color[0].load = Render::LoadAction::Clear;
+	if (SceneResolved)
+	{
+		scene.color[0].store = Render::StoreAction::DontCare;
+		scene.color[0].resolveTarget = SceneResolved;
+	}
 	scene.depth.texture = SceneDepth;
 	scene.depth.depthLoad = Render::LoadAction::Clear;
 	scene.depth.stencilLoad = Render::LoadAction::Clear;
@@ -113,7 +141,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Layer->End_Pass();
 
 	const bool showOld = oldFrame != nullptr && OldFrame;
-	const Render::TextureId shown = showOld ? OldFrame : SceneColor;
+	const Render::TextureId shown = showOld ? OldFrame : SceneResolved ? SceneResolved : SceneColor;
 	const int shownWidth = showOld ? OldFrameWidth : gameWidth;
 	const int shownHeight = showOld ? OldFrameHeight : gameHeight;
 
