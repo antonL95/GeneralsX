@@ -78,6 +78,8 @@ MTLPixelFormat Metal_Format(PixelFormat format)
 		return MTLPixelFormatBGRA8Unorm;
 	case PixelFormat::RGBA16Float:
 		return MTLPixelFormatRGBA16Float;
+	case PixelFormat::RGBA32Float:
+		return MTLPixelFormatRGBA32Float;
 	case PixelFormat::R8:
 		return MTLPixelFormatR8Unorm;
 	case PixelFormat::A8:
@@ -249,6 +251,8 @@ public:
 		Capability.bcTextures = Gpu.supportsBCTextureCompression;
 		Capability.packed16 = [Gpu supportsFamily:MTLGPUFamilyApple1];
 		Capability.depthClipControl = true;
+		Capability.float32Filterable = Gpu.supports32BitFloatFiltering;
+		Capability.float32Blendable = ![Gpu supportsFamily:MTLGPUFamilyApple1];
 		Capability.maxTextureSize = 16384;
 		Capability.maxAnisotropy = 16;
 		Capability.sampleCountMask = 0;

@@ -620,6 +620,7 @@ std::uint32_t Pixel_Bytes_Per_Element(PixelFormat format)
 		return 8;
 	case PixelFormat::BC2:
 	case PixelFormat::BC3:
+	case PixelFormat::RGBA32Float:
 		return 16;
 	default:
 		return 0;

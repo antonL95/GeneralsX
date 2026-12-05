@@ -32,6 +32,8 @@ FormatInfo Format_Info(PixelFormat format)
 		return {1, 1, 2, false, false};
 	case PixelFormat::RGBA16Float:
 		return {1, 1, 8, false, false};
+	case PixelFormat::RGBA32Float:
+		return {1, 1, 16, false, false};
 	case PixelFormat::BC1:
 		return {4, 4, 8, false, false};
 	case PixelFormat::BC2:

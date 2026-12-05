@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <thread>
 #include <vector>
@@ -214,7 +215,7 @@ INSTANTIATE_TEST_SUITE_P(Formats, UploadRoundTrip,
 	::testing::Values(FormatCase{PixelFormat::RGBA8, "RGBA8"}, FormatCase{PixelFormat::BGRA8, "BGRA8"},
 		FormatCase{PixelFormat::BGRX8, "BGRX8"}, FormatCase{PixelFormat::RGBA16Float, "RGBA16Float"},
 		FormatCase{PixelFormat::R8, "R8"}, FormatCase{PixelFormat::A8, "A8"}, FormatCase{PixelFormat::RG8Snorm, "RG8Snorm"},
-		FormatCase{PixelFormat::RGBA8Snorm, "RGBA8Snorm"}, FormatCase{PixelFormat::R32Float, "R32Float"},
+		FormatCase{PixelFormat::RGBA8Snorm, "RGBA8Snorm"}, FormatCase{PixelFormat::R32Float, "R32Float"}, FormatCase{PixelFormat::RGBA32Float, "RGBA32Float"},
 		FormatCase{PixelFormat::BC1, "BC1"}, FormatCase{PixelFormat::BC2, "BC2"}, FormatCase{PixelFormat::BC3, "BC3"}),
 	[](const ::testing::TestParamInfo<FormatCase> &info) { return std::string(info.param.name); });
 
@@ -235,6 +236,40 @@ TEST(RenderDevice, CreatesTheDepthFormatsTheCapsAllow)
 	packed.format = PixelFormat::Depth24Stencil8;
 	packed.usage = TextureUsage::DepthTarget;
 	EXPECT_EQ(bool(device->Create_Texture(packed)), device->Caps().depth24Stencil8);
+}
+
+TEST(RenderDevice, ClearsAnRGBA32FloatTargetToTheExactBits)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const TextureId target = Color_Target(*device, PixelFormat::RGBA32Float, 4, 2);
+	ASSERT_TRUE(target);
+	const float clear[4] = {0.1f, -3.0e-7f, 1.0f / 3.0f, 65537.5f};
+	device->Begin_Frame();
+	Clear_Pass(*device, target, clear[0], clear[1], clear[2], clear[3]);
+	device->End_Frame();
+	TextureRegion region;
+	region.width = 4;
+	region.height = 2;
+	const auto pixels = Read(*device, target, region, 4 * 16, 2);
+	ASSERT_EQ(pixels.size(), std::size_t(4 * 16 * 2));
+	for (std::size_t pixel = 0; pixel < 8; ++pixel)
+		for (std::size_t channel = 0; channel < 4; ++channel)
+		{
+			std::uint32_t read = 0, expected = 0;
+			std::memcpy(&read, pixels.data() + pixel * 16 + channel * 4, 4);
+			std::memcpy(&expected, &clear[channel], 4);
+			EXPECT_EQ(read, expected) << "pixel " << pixel << " channel " << channel;
+		}
+}
+
+TEST(RenderDevice, PrintsWhetherFloat32TargetsFilterAndBlend)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	const Capabilities &caps = device->Caps();
+	std::printf("caps %s float32Filterable=%d float32Blendable=%d\n", caps.backendName.c_str(), caps.float32Filterable,
+		caps.float32Blendable);
 }
 
 TEST(RenderDevice, ClearsDepthAndStencilInAPass)
