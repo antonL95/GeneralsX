@@ -139,7 +139,6 @@
 5 map-camera-entered-area
 5 map-camera-restriction
 5 map-script-hide-ui
-5 map-script-victory-screen
 5 map-script-deselect
 5 map-script-world-lights
 5 pkg-ini-ui-misc
@@ -159,7 +158,6 @@
 4 gwanthaur-abilities
 4 chained-button
 4 harad-hero-abilities
-1 drag-preview-decals
 1 fortress-horn
 1 hc-wall-climb
 1 locomotor-gait
@@ -207,7 +205,6 @@
 2 toggle-defaults
 5 transport-contain
 2 tree-depletion
-2 worker-depot-rounding
 3 accdectrigger-default
 3 aod-horde
 3 castle-member-eva
