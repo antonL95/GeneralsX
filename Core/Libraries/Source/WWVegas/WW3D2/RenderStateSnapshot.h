@@ -21,7 +21,8 @@ class StateBlock
 public:
 	std::optional<std::uint32_t> Value(std::size_t slot) const;
 	void Set(std::size_t slot, std::optional<std::uint32_t> value);
-	bool operator==(const StateBlock &other) const = default;
+	bool operator==(const StateBlock &other) const { return values == other.values && known == other.known; }
+	bool operator!=(const StateBlock &other) const { return !(*this == other); }
 
 private:
 	std::array<std::uint32_t, SnapshotSlots> values{};
