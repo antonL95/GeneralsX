@@ -3,8 +3,10 @@
 #include "GameClient/Mouse.h"
 #include "LayerCursorPass.h"
 #include "LayerGlyphPage.h"
+#include "LayerRadarTextures.h"
 #include "LayerUiBatch.h"
 #include "LayerVideoFrame.h"
+#include "W3DDevice/Common/W3DRadar.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
 #include "WW3D2/dx8wrapper.h"
@@ -117,7 +119,9 @@ struct CapturedBatch
 	LayerUiBatch batch;
 	RefCountPtr<TextureClass> texture;
 	std::shared_ptr<const W3DVideoFrameData> video;
+	RadarLayer radarLayer = RadarLayer::Count;
 	Render::SamplerDesc sampler;
+	bool hasSampler = false;
 };
 
 std::optional<VideoPixelFormat> Video_Format(VideoBuffer::Type type)
@@ -157,6 +161,9 @@ struct W3DLayerInterface::State
 	std::unordered_map<TextureClass *, std::shared_ptr<const W3DVideoFrameData>> videoSources;
 	std::unordered_map<const W3DVideoFrameData *, std::unique_ptr<LayerVideoFrame>> videoPrepared;
 	std::unique_ptr<LayerUiBatchPass> renderer;
+	W3DRadar *radarOwner = nullptr;
+	std::unique_ptr<LayerRadarTextures> radar;
+	std::array<bool, static_cast<std::size_t>(RadarLayer::Count)> radarSeeded{};
 	LayerCursorMailbox cursorMailbox;
 	std::unique_ptr<LayerCursorPass> cursor;
 	bool cursorCaptured = false;
@@ -178,6 +185,13 @@ void W3DLayerInterface::Begin_Capture(unsigned frame)
 	Data->prepared.clear();
 	Data->videoPrepared.clear();
 	Data->videoSources.clear();
+	auto *radar = dynamic_cast<W3DRadar *>(TheRadar);
+	if (Data->radarOwner != radar)
+	{
+		Data->radarOwner = radar;
+		Data->radar.reset();
+		Data->radarSeeded = {};
+	}
 	for (auto it = Data->glyphs.begin(); it != Data->glyphs.end();)
 	{
 		if (it->second.texture->Num_Refs() == 1)
@@ -235,15 +249,21 @@ void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
 	{
 		if (const auto found = Data->videoSources.find(view.texture); found != Data->videoSources.end())
 			capture.video = found->second;
+		if (view.texture && Data->radarOwner)
+			capture.radarLayer = Data->radarOwner->Layer_Image(view.texture);
 		const auto sampler = Capture_Sampler();
-		if (!view.texture || (!sampler && !capture.video && Data->glyphs.find(view.texture) == Data->glyphs.end()))
+		if (!view.texture || (!sampler && !capture.video && capture.radarLayer == RadarLayer::Count &&
+			Data->glyphs.find(view.texture) == Data->glyphs.end()))
 		{
 			Data->failure = "unsupported Render2D texture or sampler state";
 			return;
 		}
 		capture.texture = view.texture;
 		if (sampler)
+		{
 			capture.sampler = *sampler;
+			capture.hasSampler = true;
+		}
 	}
 	capture.batch.vertices.reserve(view.vertexCount);
 	for (int vertex = 0; vertex < view.vertexCount; ++vertex)
@@ -342,6 +362,31 @@ bool W3DLayerInterface::Prepare(Render::Device &device, W3DLayerTextures &mirror
 			}
 			texture = prepared->Texture();
 			entry.batch.sampler = prepared->Sampler();
+		}
+		else if (entry.radarLayer != RadarLayer::Count)
+		{
+			const auto layer = entry.radarLayer;
+			auto &pixels = Data->radarOwner->Layer_Pixels(layer);
+			if (!Data->radar)
+				Data->radar = std::make_unique<LayerRadarTextures>(device);
+			if (pixels.pixels.empty() || !Data->radar->Configure(layer, pixels.width, pixels.height, pixels.format))
+				return refuse("unavailable CPU radar image");
+			auto &seeded = Data->radarSeeded[static_cast<std::size_t>(layer)];
+			if (!seeded)
+				pixels.dirty.Mark_All();
+			const auto bytes = Source_Bytes_Per_Element(pixels.format);
+			for (const auto &region : pixels.dirty.Regions())
+			{
+				const auto offset = std::size_t(region.y) * pixels.pitch + region.x * bytes;
+				if (!Data->radar->Write(layer, region, pixels.pitch, std::span(pixels.pixels).subspan(offset)))
+					return refuse("invalid CPU radar dirty rectangle");
+			}
+			pixels.dirty.Clear();
+			seeded = true;
+			if (!Data->radar->Prepare_Source(layer, Data->failure))
+				return refuse("could not prepare an interface radar image");
+			texture = Data->radar->Texture(layer);
+			entry.batch.sampler = entry.hasSampler ? device.Create_Sampler(entry.sampler) : Data->radar->Sampler();
 		}
 		else if (entry.texture)
 		{

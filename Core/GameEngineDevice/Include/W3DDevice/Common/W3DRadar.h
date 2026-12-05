@@ -33,7 +33,9 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/Radar.h"
+#include "W3DDevice/Common/RadarLayer.h"
 #include "WW3D2/ww3dformat.h"
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
@@ -77,6 +79,13 @@ public:
 	virtual void refreshObjects() override;
 
 	virtual void notifyViewChanged() override; ///< signals that the camera view has changed
+	RetailFX::RadarLayer Layer_Image(TextureClass *texture) const;
+	RetailFX::RadarLayerPixels &Layer_Pixels(RetailFX::RadarLayer layer);
+
+private:
+	void captureLayerPixels(RetailFX::RadarLayer layer, WW3DFormat format, const void *pixels, int pitch,
+		int left, int top, int right, int bottom);
+	std::array<RetailFX::RadarLayerPixels, static_cast<std::size_t>(RetailFX::RadarLayer::Count)> m_layerPixels;
 
 protected:
 

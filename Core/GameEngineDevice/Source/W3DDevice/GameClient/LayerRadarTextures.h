@@ -1,6 +1,6 @@
 #pragma once
 
-#include "WW3D2/RenderTextureDirtyRect.h"
+#include "W3DDevice/Common/RadarLayer.h"
 
 #include <array>
 #include <functional>
@@ -8,14 +8,6 @@
 
 namespace RetailFX
 {
-
-enum class RadarLayer : std::uint8_t
-{
-	Terrain,
-	Objects,
-	Shroud,
-	Count,
-};
 
 enum class RadarShroud : std::uint8_t
 {
@@ -44,7 +36,9 @@ public:
 	bool Write(RadarLayer layer, const Render::TextureRegion &region, std::uint32_t rowPitch,
 		std::span<const std::uint8_t> pixels);
 	bool Prepare_Before_Overlay(bool generatedTerrain, RadarShroud shroud, std::string &error);
+	bool Prepare_Source(RadarLayer layer, std::string &error);
 	Render::TextureId Texture(RadarLayer layer) const;
+	Render::SamplerId Sampler() const { return m_sampler; }
 	bool Draw_Images(Render::TextureId mapArt, Render::SamplerId mapArtSampler, RadarShroud shroud,
 		const std::function<bool(const RadarImage &)> &draw) const;
 
@@ -61,6 +55,7 @@ private:
 	};
 
 	bool Prepare_Image(RadarLayer layer, std::string &error);
+	bool Prepare_Sampler(std::string &error);
 
 	Render::Device &m_device;
 	std::array<ImageSource, static_cast<std::size_t>(RadarLayer::Count)> m_images;

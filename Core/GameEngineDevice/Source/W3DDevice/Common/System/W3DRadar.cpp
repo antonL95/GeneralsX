@@ -68,6 +68,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <algorithm>
 
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
@@ -733,11 +734,90 @@ void W3DRadar::prepareDraw()
 		updateShroudStatus();
 }
 
+RetailFX::RadarLayer W3DRadar::Layer_Image(TextureClass *texture) const
+{
+	using RetailFX::RadarLayer;
+	if (texture == m_terrainTexture)
+		return RadarLayer::Terrain;
+	if (texture == m_overlayTexture)
+		return RadarLayer::Objects;
+	if (texture == m_shroudTexture)
+		return RadarLayer::Shroud;
+	return RadarLayer::Count;
+}
+
+RetailFX::RadarLayerPixels &W3DRadar::Layer_Pixels(RetailFX::RadarLayer layer)
+{
+	return m_layerPixels[static_cast<std::size_t>(layer)];
+}
+
+void W3DRadar::captureLayerPixels(RetailFX::RadarLayer layer, WW3DFormat format, const void *pixels, int pitch,
+	int left, int top, int right, int bottom)
+{
+	static const bool enabled = [] {
+		const char *value = std::getenv("GENERALSX_TEST_LAYER_UI");
+		return value && std::strcmp(value, "1") == 0;
+	}();
+	if (!enabled || !TheGlobalData || TheGlobalData->m_renderBackend == RENDER_BACKEND_DEFAULT)
+		return;
+
+	using Render::LegacyFormat;
+	LegacyFormat packed;
+	switch (format)
+	{
+	case WW3D_FORMAT_A8R8G8B8: packed = LegacyFormat::A8R8G8B8; break;
+	case WW3D_FORMAT_X8R8G8B8: packed = LegacyFormat::X8R8G8B8; break;
+	case WW3D_FORMAT_R8G8B8: packed = LegacyFormat::R8G8B8; break;
+	case WW3D_FORMAT_R5G6B5: packed = LegacyFormat::R5G6B5; break;
+	case WW3D_FORMAT_X1R5G5B5: packed = LegacyFormat::X1R5G5B5; break;
+	case WW3D_FORMAT_A4R4G4B4: packed = LegacyFormat::A4R4G4B4; break;
+	default: return;
+	}
+	left = std::max(left, 0);
+	top = std::max(top, 0);
+	right = std::min(right, m_textureWidth - 1);
+	bottom = std::min(bottom, m_textureHeight - 1);
+	if (right < left || bottom < top)
+		return;
+	const auto bytes = Render::Source_Bytes_Per_Element(packed);
+	const auto rowPitch = std::uint32_t(m_textureWidth) * bytes;
+	if (pixels && (pitch < 0 || std::uint32_t(pitch) < rowPitch))
+		return;
+	auto &snapshot = Layer_Pixels(layer);
+	if (snapshot.format != packed || snapshot.width != unsigned(m_textureWidth) || snapshot.height != unsigned(m_textureHeight))
+	{
+		snapshot.format = packed;
+		snapshot.width = m_textureWidth;
+		snapshot.height = m_textureHeight;
+		snapshot.pitch = rowPitch;
+		snapshot.pixels.assign(std::size_t(rowPitch) * snapshot.height, 0);
+		snapshot.dirty.Reset({Render::TextureKind::Texture2D, snapshot.width, snapshot.height});
+		snapshot.dirty.Mark_All();
+	}
+	const auto columns = std::uint32_t(right - left + 1);
+	const auto rows = std::uint32_t(bottom - top + 1);
+	auto *destination = snapshot.pixels.data() + std::size_t(top) * rowPitch + left * bytes;
+	for (std::uint32_t row = 0; row < rows; ++row)
+	{
+		if (pixels)
+		{
+			const auto *source = static_cast<const std::uint8_t *>(pixels) + std::size_t(top + row) * pitch + left * bytes;
+			std::memcpy(destination, source, columns * bytes);
+		}
+		else
+			std::memset(destination, 0, columns * bytes);
+		destination += rowPitch;
+	}
+	snapshot.dirty.Mark_Rect(0, left, top, columns, rows);
+}
+
 void W3DRadar::updateObjectTexture(TextureClass *texture)
 {
 	// reset the overlay texture
 	SurfaceClass *surface = texture->Get_Surface_Level();
 	surface->Clear();
+	captureLayerPixels(RetailFX::RadarLayer::Objects, m_overlayTextureFormat, nullptr, 0,
+		0, 0, m_textureWidth - 1, m_textureHeight - 1);
 	REF_PTR_RELEASE(surface);
 
 	// rebuild the object overlay
@@ -966,6 +1046,9 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 
 	}
 
+	if (pBits)
+		captureLayerPixels(RetailFX::RadarLayer::Objects, surfaceDesc.Format, pBits, pitch,
+			0, 0, m_textureWidth - 1, m_textureHeight - 1);
 	surface->Unlock();
 	REF_PTR_RELEASE(surface);
 
@@ -1208,6 +1291,8 @@ void W3DRadar::reset()
 	if( surface )
 	{
 		surface->Clear();
+		captureLayerPixels(RetailFX::RadarLayer::Terrain, m_terrainTextureFormat, nullptr, 0,
+			0, 0, m_textureWidth - 1, m_textureHeight - 1);
 		REF_PTR_RELEASE(surface);
 	}
 
@@ -1215,6 +1300,8 @@ void W3DRadar::reset()
 	if( surface )
 	{
 		surface->Clear();
+		captureLayerPixels(RetailFX::RadarLayer::Objects, m_overlayTextureFormat, nullptr, 0,
+			0, 0, m_textureWidth - 1, m_textureHeight - 1);
 		REF_PTR_RELEASE(surface);
 	}
 
@@ -1528,6 +1615,9 @@ void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 	}
 
 	// all done with the surface
+	if (pBits)
+		captureLayerPixels(RetailFX::RadarLayer::Terrain, surfaceDesc.Format, pBits, pitch,
+			0, 0, m_textureWidth - 1, m_textureHeight - 1);
 	surface->Unlock();
 	REF_PTR_RELEASE(surface);
 
@@ -1565,6 +1655,9 @@ void W3DRadar::clearShroud()
 		surface->Draw_H_Line(y, 0, m_textureWidth-1, color, bytesPerPixel, pBits, pitch);
 	}
 
+	if (pBits)
+		captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, pBits, pitch,
+			0, 0, m_textureWidth - 1, m_textureHeight - 1);
 	surface->Unlock();
 	REF_PTR_RELEASE(surface);
 }
@@ -1650,6 +1743,9 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 			}
 		}
 
+		if (pBits)
+			captureLayerPixels(RetailFX::RadarLayer::Shroud, surfaceDesc.Format, pBits, pitch,
+				radarMinX, radarMinY, radarMaxX, radarMaxY);
 		surface->Unlock();
 		REF_PTR_RELEASE(surface);
 	}
@@ -1668,6 +1764,9 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 				m_shroudSurface->Draw_Pixel( x, y, pixelColor, m_shroudSurfacePixelSize, m_shroudSurfaceBits, m_shroudSurfacePitch );
 			}
 		}
+		if (m_shroudSurfaceBits)
+			captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudSurfaceFormat, m_shroudSurfaceBits, m_shroudSurfacePitch,
+				radarMinX, radarMinY, radarMaxX, radarMaxY);
 	}
 }
 

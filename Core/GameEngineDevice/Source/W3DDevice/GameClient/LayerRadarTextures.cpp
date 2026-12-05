@@ -75,8 +75,26 @@ bool LayerRadarTextures::Write(RadarLayer layer, const Render::TextureRegion &re
 
 bool LayerRadarTextures::Prepare_Before_Overlay(bool generatedTerrain, RadarShroud shroud, std::string &error)
 {
-	using namespace Render;
 	error.clear();
+	return Prepare_Sampler(error) && (!generatedTerrain || Prepare_Image(RadarLayer::Terrain, error)) &&
+		Prepare_Image(RadarLayer::Objects, error) &&
+		(shroud == RadarShroud::Hidden || Prepare_Image(RadarLayer::Shroud, error));
+}
+
+bool LayerRadarTextures::Prepare_Source(RadarLayer layer, std::string &error)
+{
+	error.clear();
+	if (static_cast<std::size_t>(layer) >= m_images.size())
+	{
+		error = "invalid radar layer";
+		return false;
+	}
+	return Prepare_Sampler(error) && Prepare_Image(layer, error);
+}
+
+bool LayerRadarTextures::Prepare_Sampler(std::string &error)
+{
+	using namespace Render;
 	if (!m_sampler)
 	{
 		SamplerDesc sampler;
@@ -90,9 +108,7 @@ bool LayerRadarTextures::Prepare_Before_Overlay(bool generatedTerrain, RadarShro
 			return false;
 		}
 	}
-	return (!generatedTerrain || Prepare_Image(RadarLayer::Terrain, error)) &&
-		Prepare_Image(RadarLayer::Objects, error) &&
-		(shroud == RadarShroud::Hidden || Prepare_Image(RadarLayer::Shroud, error));
+	return true;
 }
 
 bool LayerRadarTextures::Prepare_Image(RadarLayer layer, std::string &error)
