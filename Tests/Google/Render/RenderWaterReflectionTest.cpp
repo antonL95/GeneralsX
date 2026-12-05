@@ -1,10 +1,14 @@
 #include "RetailWaterReflectionPass.h"
+#include "RetailWaterReflectionScene.h"
+#include "RetailShader/Spirv.h"
 
 #include <gtest/gtest.h>
 
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
+#include <numeric>
 #include <string>
 #include <thread>
 
@@ -30,6 +34,19 @@ constexpr Pixel white{255, 255, 255, 255};
 constexpr float Clip_Edge(std::uint32_t edge)
 {
 	return 2.0f * edge / size - 1.0f;
+}
+
+void Read_Chart(Device &device, TextureId texture, Chart &pixels)
+{
+	const ReadbackId read = device.Read_Texture(texture, {.width = size, .height = size});
+	ASSERT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device.Readback_Ready(read))
+	{
+		ASSERT_LT(std::chrono::steady_clock::now(), deadline) << "Reflection readback timed out";
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	ASSERT_TRUE(device.Take_Readback(read, pixels.data(), size * sizeof(Pixel)));
 }
 
 class RenderWaterReflection : public testing::Test
@@ -63,15 +80,7 @@ protected:
 		ASSERT_TRUE(reflected) << error;
 		ASSERT_EQ(device->Last_Frame_Stats().draws, 1u);
 
-		const ReadbackId read = device->Read_Texture(reflected, region);
-		ASSERT_TRUE(read);
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-		while (!device->Readback_Ready(read))
-		{
-			ASSERT_LT(std::chrono::steady_clock::now(), deadline) << "Reflection readback timed out";
-			std::this_thread::sleep_for(std::chrono::milliseconds(1));
-		}
-		ASSERT_TRUE(device->Take_Readback(read, m_pixels.data(), size * sizeof(Pixel)));
+		Read_Chart(*device, reflected, m_pixels);
 	}
 
 	const Pixel &At(std::uint32_t x, std::uint32_t y) const { return m_pixels[y * size + x]; }
@@ -104,5 +113,112 @@ TEST_F(RenderWaterReflection, LinearlyFiltersBetweenSourceTexels)
 	EXPECT_EQ(At(left, top)[0], 23);
 	EXPECT_EQ(At(left + 1, top)[0], 39);
 	EXPECT_EQ(At(right - 1, top)[0], 71);
+}
+
+constexpr RetailFX::ReflectionCamera camera{
+	.cameraToWorld = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 3}}},
+	.viewPlane = {-1, -1, 1, 1},
+	.nearDistance = 0.25f,
+	.farDistance = 10.0f};
+constexpr std::array<float, 4> sceneBounds{-0.5f, -1.0f, 0.5f, 1.0f};
+
+std::array<float, 4> Project(const RetailFX::ReflectedSceneView &view, const std::array<float, 4> &world)
+{
+	std::array<float, 4> cameraPoint{0, 0, 0, 1};
+	for (std::size_t row = 0; row < view.worldToCamera.size(); ++row)
+		cameraPoint[row] = std::inner_product(view.worldToCamera[row].begin(), view.worldToCamera[row].end(), world.begin(), 0.0f);
+	std::array<float, 4> projected{};
+	for (std::size_t row = 0; row < projected.size(); ++row)
+		projected[row] = std::inner_product(view.projection[row].begin(), view.projection[row].end(), cameraPoint.begin(), 0.0f);
+	return projected;
+}
+
+TEST(RenderWaterReflectionScene, CropsTheMirrorViewAndClipsAtTheAuthoredHeight)
+{
+	const auto view = RetailFX::Make_Reflected_Scene_View(camera, 1.0f, sceneBounds, FrontFace::CounterClockwise);
+	ASSERT_TRUE(view);
+	EXPECT_EQ(view->frontFace, FrontFace::Clockwise);
+	const auto edge = Project(*view, {1, 0, 1, 1});
+	EXPECT_FLOAT_EQ(edge[0], edge[3]);
+	EXPECT_FLOAT_EQ(edge[2], 0);
+	EXPECT_GT(Project(*view, {0, 0, 2, 1})[2], 0.0f);
+	EXPECT_LT(Project(*view, {0, 0, 0, 1})[2], 0.0f);
+}
+
+ShaderId Make_Chart_Shader(Device &device, const char *source, ShaderStage stage)
+{
+	std::string error;
+	const bool pixel = stage == ShaderStage::Pixel;
+	const auto words = RetailShader::spirvFromGlsl(source, pixel, error);
+	EXPECT_TRUE(words) << error;
+	if (!words)
+		return {};
+	ShaderDesc desc;
+	desc.stage = stage;
+	desc.spirv = words->data();
+	desc.spirvWords = words->size();
+	desc.floatRegisters = pixel ? 0u : 6u;
+	const ShaderId shader = device.Create_Shader(desc, &error);
+	EXPECT_TRUE(shader) << error;
+	return shader;
+}
+
+TEST(RenderWaterReflectionScene, DrawsAboveWaterAndRejectsBelowWater)
+{
+	constexpr const char *vertexSource = R"(#version 450
+layout(std140, set = 0, binding = 0) uniform Vertices { vec4 positions[6]; } vertices;
+void main() { gl_Position = vertices.positions[gl_VertexIndex]; }
+)";
+	constexpr const char *pixelSource = R"(#version 450
+layout(location = 0) out vec4 colour;
+void main() { colour = vec4(1, 0, 0, 1); }
+)";
+	constexpr std::array<std::array<float, 4>, 6> world{{
+		{-1.35f, -1.95f, 2, 1}, {-0.9f, 1.95f, 2, 1}, {-0.45f, -1.95f, 2, 1},
+		{0.15f, -0.65f, 0, 1}, {0.3f, 0.65f, 0, 1}, {0.45f, -0.65f, 0, 1}}};
+
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+	const ShaderId vertex = Make_Chart_Shader(*device, vertexSource, ShaderStage::Vertex);
+	const ShaderId pixel = Make_Chart_Shader(*device, pixelSource, ShaderStage::Pixel);
+	const VertexLayoutId layout = device->Create_Vertex_Layout({});
+	ASSERT_TRUE(vertex && pixel && layout);
+
+	RetailFX::RetailWaterReflectionScene scene(*device);
+	device->Begin_Frame();
+	const TextureId reflection = scene.Draw(camera, 1.0f, sceneBounds, FrontFace::CounterClockwise, size, size,
+		[&](const RetailFX::ReflectedSceneView &view, PixelFormat depthFormat) {
+			PipelineDesc desc;
+			desc.vertexShader = vertex;
+			desc.pixelShader = pixel;
+			desc.vertexLayout = layout;
+			desc.raster.cull = CullMode::Back;
+			desc.raster.frontFace = view.frontFace;
+			desc.targets.colorCount = 1;
+			desc.targets.color[0] = PixelFormat::BGRA8;
+			desc.targets.depth = depthFormat;
+			const PipelineId pipeline = device->Create_Pipeline(desc, &error);
+			std::array<std::array<float, 4>, world.size()> clip{};
+			for (std::size_t i = 0; i < world.size(); ++i)
+				clip[i] = Project(view, world[i]);
+			const auto uniform = device->Allocate_Transient(BufferUsage::Uniform, sizeof(clip));
+			if (!pipeline || !uniform)
+				return false;
+			std::memcpy(uniform.cpu, clip.data(), sizeof(clip));
+			device->Set_Pipeline(pipeline);
+			device->Set_Uniforms(ShaderStage::Vertex, {uniform.buffer, uniform.offset, sizeof(clip)});
+			device->Draw({6});
+			return true;
+		});
+	device->End_Frame();
+	ASSERT_TRUE(reflection) << error;
+	EXPECT_EQ(device->Last_Frame_Stats().draws, 1u);
+	Chart pixels{};
+	Read_Chart(*device, reflection, pixels);
+	EXPECT_EQ(pixels[4 * size + 2], (Pixel{0, 0, 255, 255}));
+	for (std::uint32_t y = 0; y < size; ++y)
+		for (std::uint32_t x = size / 2; x < size; ++x)
+			EXPECT_EQ(pixels[y * size + x], white) << x << "," << y;
 }
 }
