@@ -422,18 +422,17 @@ check_package_step() {
     if check_output=$(package_step "$@" 2>&1); then
         [ -z "$check_output" ] || printf '%s\n' "$check_output"
     else
+        check_status=$?
         printf 'Package assertion failed%s: %s (%s%s)\n' "$shard_tag" "$1" "$2" "${3:+ $3}" >&2
         [ -z "$check_output" ] || printf '%s\n' "$check_output" >&2
-        return 1
+        return "$check_status"
     fi
 }
 
 rerun_alone() {
-    if PKGS1_STATE_DIR="$2" sh "$runner" --only "$1" "$build" "$mode" "$save_frame" "$count" > "$2/result.log" 2>&1; then
-        printf '0\n' > "$2/status"
-    else
-        printf '1\n' > "$2/status"
-    fi
+    rerun_status=0
+    PKGS1_STATE_DIR="$2" sh "$runner" --only "$1" "$build" "$mode" "$save_frame" "$count" > "$2/result.log" 2>&1 || rerun_status=$?
+    printf '%s\n' "$rerun_status" > "$2/status"
 }
 
 rerun_all() {
@@ -456,14 +455,15 @@ rerun_all() {
 check_packages() {
     failed=
     diverged=
+    unreportable=
     for name in $packages; do
-        if ! check_package_step "$name" check "$1" ||
-           ! check_package_step "$name" check resume; then
-            failed="${failed:+$failed }$name"
-        elif ! check_package_step "$name" compare; then
-            failed="${failed:+$failed }$name"
-            diverged="${diverged:+$diverged }$name"
+        if check_package_step "$name" check "$1" && check_package_step "$name" check resume; then
+            check_package_step "$name" compare && continue
+            diverged="$diverged $name"
+        elif [ "$?" -ne 1 ]; then
+            unreportable="$unreportable $name"
         fi
+        failed="${failed:+$failed }$name"
     done
     if [ -z "$only" ]; then
         rerun_all
@@ -483,6 +483,10 @@ check_packages() {
                         ;;
                 esac
                 continue
+            fi
+            if [ "$(cat "$isolated/status")" != 1 ] ||
+               [ "$(tail -n 1 "$isolated/result.log")" != "Fixture assertion only: $name" ]; then
+                unreportable="$unreportable $name"
             fi
             printf 'Fixture failed both alone and combined%s: %s (%s)\n' "$shard_tag" "$name" "$isolated" >&2
         else
@@ -553,4 +557,9 @@ paste "$out/continue.crc" "$out/resume.crc" | awk '
     $1 != $3 || $2 != $4 { if (!different++) print "First mismatch", $0 }
     END { print "Compared " NR " frames. Differences " different + 0; exit (different > 0) }
 '
-[ "$command_points_over" = 0 ] && [ "$fixtures_failed" = 0 ]
+[ "$command_points_over" = 0 ] || exit 1
+[ "$fixtures_failed" = 1 ] || exit 0
+if [ -z "$diverged$unreportable" ]; then
+    printf 'Fixture assertion only: %s\n' "$hard"
+fi
+exit 1
