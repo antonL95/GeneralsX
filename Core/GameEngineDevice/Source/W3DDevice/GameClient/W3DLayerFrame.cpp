@@ -108,13 +108,11 @@ void W3DLayerFrame::Upload_Old_Frame(const W3DLayerPicture &picture)
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
 	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
-	Mirrors->Flush();
-	if (oldFrame != nullptr && oldFrame->pixels != nullptr && oldFrame->width > 0 && oldFrame->height > 0)
-		Upload_Old_Frame(*oldFrame);
-	else
-		oldFrame = nullptr;
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
+	{
+		Mirrors->Flush();
 		return;
+	}
 	if (gameWidth != SceneWidth || gameHeight != SceneHeight || WantedSamples != SceneSamples)
 		Resize_Scene(gameWidth, gameHeight);
 	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
@@ -125,6 +123,11 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	}
 
 	Layer->Begin_Frame();
+	Mirrors->Flush();
+	if (oldFrame != nullptr && oldFrame->pixels != nullptr && oldFrame->width > 0 && oldFrame->height > 0)
+		Upload_Old_Frame(*oldFrame);
+	else
+		oldFrame = nullptr;
 	Render::PassDesc scene;
 	scene.colorCount = 1;
 	scene.color[0].texture = SceneColor;
