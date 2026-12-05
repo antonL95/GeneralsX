@@ -469,6 +469,13 @@ void GiantBirdAIUpdate::buildFlightPath(const Coord3D& goal, const Coord3D* next
 		m_flightPoints[insert] = point;
 		++m_flightPointCount;
 		++inserted;
+		const Coord3D& first = m_flightPoints[1];
+		m_flightPoints[0] = first + scaled(flightDirection(m_flightPoints[0] - first),
+			flightLength(m_flightPoints[2] - first));
+		const UnsignedInt finalGuide = m_flightPointCount - 1;
+		const Coord3D& last = m_flightPoints[finalGuide - 1];
+		m_flightPoints[finalGuide] = last + scaled(flightDirection(m_flightPoints[finalGuide] - last),
+			flightLength(m_flightPoints[finalGuide - 2] - last));
 		sampleFlightPath();
 		distance = midpoint + radius;
 	}
