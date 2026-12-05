@@ -227,6 +227,8 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/Water/W3DRetailWater.cpp
     Source/W3DDevice/GameClient/Water/W3DRetailWaterReflection.cpp
     Source/W3DDevice/GameClient/Water/W3DRetailWaterReflection.h
+    Source/W3DDevice/GameClient/Water/RetailWaterReflectionPass.cpp
+    Source/W3DDevice/GameClient/Water/RetailWaterReflectionPass.h
     Source/W3DDevice/GameClient/Water/W3DWaterTracks.cpp
     Source/W3DDevice/GameClient/WorldHeightMap.cpp
 #    Source/W3DDevice/GameLogic/W3DGameLogic.cpp
