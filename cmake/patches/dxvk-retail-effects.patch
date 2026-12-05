@@ -357,7 +357,7 @@ new file mode 100644
 index 0000000..e104178
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.cpp
-@@ -0,0 +1,667 @@
+@@ -0,0 +1,707 @@
 +#include "d3d9_draw_list.h"
 +
 +#include "d3d9_buffer.h"
@@ -381,6 +381,8 @@ index 0000000..e104178
 +
 +  bool D3D9DrawList::s_active = false;
 +
++  bool D3D9DrawList::s_census = false;
++
 +  namespace {
 +
 +    struct Recorder {
@@ -400,6 +402,8 @@ index 0000000..e104178
 +      std::FILE*                                    valuesFile = nullptr;
 +      std::set<std::string>                         valuesSeen;
 +      std::string                                   label = "-";
++      std::string                                   censusPath;
++      std::map<std::string, uint64_t>               census;
 +    };
 +
 +    Recorder& recorder() {
@@ -432,6 +436,11 @@ index 0000000..e104178
 +      if (r.configured)
 +        return;
 +      r.configured = true;
++      if (const char* census = std::getenv("GENERALSX_SAMPLER_CENSUS")) {
++        r.censusPath = census;
++        if (!r.censusPath.empty())
++          D3D9DrawList::EnableCensus();
++      }
 +      const char* path = std::getenv("GENERALSX_DRAW_LIST");
 +      if (!path || !*path)
 +        return;
@@ -825,6 +834,15 @@ index 0000000..e104178
 +    std::lock_guard<std::mutex> guard(r.mutex);
 +    configure(r);
 +    s_active = false;
++    if (s_census) {
++      if (std::FILE* census = std::fopen(r.censusPath.c_str(), "w")) {
++        std::fputs("model\tps\tstage\ttype\tprojected\tdraws\n", census);
++        for (const auto& [key, draws] : r.census)
++          std::fprintf(census, "%s\t%llu\n", key.c_str(), static_cast<unsigned long long>(draws));
++        std::fprintf(census, "frame\t%u\n", label);
++        std::fclose(census);
++      }
++    }
 +    if (!r.file)
 +      return;
 +    std::fflush(r.file);
@@ -867,6 +885,28 @@ index 0000000..e104178
 +  void D3D9DrawList::Record(const Direct3DState9& state, const D3D9DrawListCall& call) {
 +    Recorder& r = recorder();
 +    std::lock_guard<std::mutex> guard(r.mutex);
++    if (s_census) {
++      std::string model = shaderModel(state.pixelShader.ptr());
++      std::string pixel = "-";
++      if (state.pixelShader != nullptr) {
++        UINT size = 0;
++        if (SUCCEEDED(state.pixelShader->GetFunction(nullptr, &size)) && size >= sizeof(DWORD)) {
++          std::vector<uint8_t> bytes(size);
++          state.pixelShader->GetFunction(bytes.data(), &size);
++          pixel = hex(hashBytes(bytes.data(), bytes.size()));
++        }
++      }
++      const auto& stages = item(state.textureStages);
++      for (uint32_t stage = 0; stage < stages.size() && stage < SamplerCount; stage++) {
++        IDirect3DBaseTexture9* texture = state.textures[stage];
++        if (!texture)
++          continue;
++        const D3DRESOURCETYPE type = texture->GetType();
++        const char* kind = type == D3DRTYPE_CUBETEXTURE ? "cube" : type == D3DRTYPE_VOLUMETEXTURE ? "volume" : type == D3DRTYPE_TEXTURE ? "2d" : "other";
++        const bool projected = (stages[stage][DXVK_TSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
++        r.census[model + "\t" + pixel + "\t" + std::to_string(stage) + "\t" + kind + "\t" + (projected ? "1" : "0")]++;
++      }
++    }
 +    if (!r.file || !s_active)
 +      return;
 +
@@ -1030,7 +1070,7 @@ new file mode 100644
 index 0000000..f21d401
 --- /dev/null
 +++ b/src/d3d9/d3d9_draw_list.h
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,46 @@
 +#pragma once
 +
 +#include "d3d9_state.h"
@@ -1056,7 +1096,7 @@ index 0000000..f21d401
 +
 +  public:
 +
-+    static bool Active() { return s_active; }
++    static bool Active() { return s_active || s_census; }
 +
 +    static void Record(const Direct3DState9& state, const D3D9DrawListCall& call);
 +
@@ -1066,9 +1106,13 @@ index 0000000..f21d401
 +
 +    static void Label(const char* label);
 +
++    static void EnableCensus() { s_census = true; }
++
 +  private:
 +
 +    static bool s_active;
++
++    static bool s_census;
 +
 +  };
 +

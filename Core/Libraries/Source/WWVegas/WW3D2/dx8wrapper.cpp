@@ -614,7 +614,7 @@ namespace
 			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
 			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
 			if (!points.frame || !points.nameTexture || !points.label)
-				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST is set but the d3d8 library lacks the draw list entry points\n");
+				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST or GENERALSX_SAMPLER_CENSUS is set but the d3d8 library lacks the draw list entry points\n");
 		}
 		return points;
 	}
@@ -795,7 +795,8 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	WWASSERT(!IsInitted);
 
 	const char *drawList = getenv("GENERALSX_DRAW_LIST");
-	DrawListEnabled = drawList != nullptr && *drawList != '\0';
+	const char *samplerCensus = getenv("GENERALSX_SAMPLER_CENSUS");
+	DrawListEnabled = (drawList != nullptr && *drawList != '\0') || (samplerCensus != nullptr && *samplerCensus != '\0');
 
 	// zero memory
 	memset(Textures,0,sizeof(IDirect3DBaseTexture8*)*MAX_TEXTURE_STAGES);
