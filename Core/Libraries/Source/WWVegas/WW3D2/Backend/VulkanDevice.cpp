@@ -1009,6 +1009,28 @@ public:
 		return id;
 	}
 
+	ReadbackId Read_Buffer(BufferId buffer, std::uint32_t offset, std::uint32_t bytes) override
+	{
+		const auto found = Buffers.find(buffer.value);
+		if (Rendering || found == Buffers.end() || bytes == 0 || std::uint64_t(offset) + bytes > found->second.size)
+			return {};
+		ReadbackEntry readback;
+		readback.rowBytes = bytes;
+		readback.rows = 1;
+		if (!Make_Buffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+				readback.staging))
+			return {};
+		VkCommandBuffer commands = Copy_Commands();
+		const VkBufferCopy copy{offset, 0, bytes};
+		vkCmdCopyBuffer(commands, found->second.buffer, readback.staging.buffer, 1, &copy);
+		Host_Barrier(commands);
+		readback.value = InFrame ? Submitted + 1 : Flush_Loose();
+		const ReadbackId id{NextId++};
+		Readbacks[id.value] = readback;
+		return id;
+	}
+
 	bool Readback_Ready(ReadbackId readback) const override
 	{
 		const auto found = Readbacks.find(readback.value);
