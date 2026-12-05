@@ -43,7 +43,10 @@ elseif(TARGET core_render_vulkan)
     target_link_libraries(z_render_test PRIVATE core_render_vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
-    target_sources(z_render_test PRIVATE RenderFixedNullTextureTest.cpp)
-    target_link_libraries(z_render_test PRIVATE core_retail_shader_cross)
+    target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp
+        ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerTerrainDraw.cpp
+        ${render_dir}/RetailPass.cpp ${render_dir}/retailfx.cpp ${render_dir}/retailfxprogram.cpp ${render_dir}/retailfxstate.cpp)
+    target_include_directories(z_render_test PRIVATE ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas)
+    target_link_libraries(z_render_test PRIVATE core_retail_shader core_retail_shader_cross)
 endif()
 add_test(NAME z_render_test COMMAND z_render_test)
