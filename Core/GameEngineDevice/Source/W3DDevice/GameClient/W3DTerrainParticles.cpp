@@ -92,6 +92,7 @@ W3DTerrainParticles::W3DTerrainParticles()
 
 void W3DTerrainParticles::render()
 {
+	DrawListLabelScope drawListLabel("terrain-particles");
 	if (m_pointCount <= 0 || !m_pointLoc || !TheTerrainRenderObject)
 		return;
 

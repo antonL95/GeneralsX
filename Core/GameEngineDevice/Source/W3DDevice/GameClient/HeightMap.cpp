@@ -1892,6 +1892,7 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 {
 	//USE_PERF_TIMER(Terrain_Render)
+	DrawListLabelScope drawListLabel("terrain-base");
 
 	Int i,j,devicePasses;
 	W3DShaderManager::ShaderTypes st;
@@ -2039,8 +2040,10 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 
 	Int pass;
 	bool authoredShadow = false;
+	DX8Wrapper::Draw_List_Label("terrain-retail");
 	const bool compiledTerrain = !doMultiPassWireFrame && !m_disableTextures && !Is_Hidden() &&
 		!ShaderClass::Is_Backface_Culling_Inverted() && doCloud && useMacroTexture() && drawRetailTerrain(rinfo.Camera, authoredShadow);
+	DX8Wrapper::Draw_List_Label("terrain-base");
 	// GeneralsX @bugfix fbraz3 08/10/2026 A water mirror leaves the ground out (Reforged pattern)
 	for (pass = 0; !compiledTerrain && pass < devicePasses && !ShaderClass::Is_Backface_Culling_Inverted(); ++pass) {
 #ifdef TIMING_TESTS
@@ -2091,12 +2094,15 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		// GeneralsX @bugfix fbraz3 08/10/2026 A water mirror leaves the ground out, and everything drawn onto it
 		if (!ShaderClass::Is_Backface_Culling_Inverted())
 		{
+			DX8Wrapper::Draw_List_Label("terrain-shore");
 			//Draw feathered shorelines
 			renderShoreLines(&rinfo.Camera);
 
 			//Do additional pass over any tiles that have 3 textures blended together.
+			DX8Wrapper::Draw_List_Label("terrain-blend3");
 			if (TheGlobalData->m_use3WayTerrainBlends && !authoredShadow)
 				renderExtraBlendTiles();
+			DX8Wrapper::Draw_List_Label("terrain-shadow");
 			const bool legacyShadow = !authoredShadow && TheRetailTerrainShadow && TheRetailTerrainShadow->beginTerrainPass();
 			if (legacyShadow)
 			{
@@ -2117,6 +2123,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		m_stageTwoTexture->restore();
 
 		ShaderClass::Invalidate();
+		DX8Wrapper::Draw_List_Label("terrain-roads");
 		if (!ShaderClass::Is_Backface_Culling_Inverted()) {
 			DX8Wrapper::Set_Material(m_vertexMaterialClass);
 			if (Scene) {
@@ -2127,6 +2134,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 			}
 		}
 	#endif
+	DX8Wrapper::Draw_List_Label("terrain-props");
 	if (m_propBuffer) {
 		m_propBuffer->drawProps(rinfo);
 	}
@@ -2135,6 +2143,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		m_stageTwoTexture->restore();
 
 		// GeneralsX @bugfix fbraz3 08/10/2026 Skip scorches during reflection pass (inverted culling)
+		DX8Wrapper::Draw_List_Label("terrain-scorch");
 		if (!ShaderClass::Is_Backface_Culling_Inverted()) {
 			drawScorches();
 		}
@@ -2145,12 +2154,15 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		ShaderClass::Invalidate();
 		DX8Wrapper::Apply_Render_State_Changes();
 
+		DX8Wrapper::Draw_List_Label("terrain-bridges");
 		m_bridgeBuffer->drawBridges(&rinfo.Camera, m_disableTextures, doCloud?m_stageTwoTexture:nullptr);
 
+		DX8Wrapper::Draw_List_Label("terrain-tracks");
 		// GeneralsX @bugfix fbraz3 08/10/2026 Skip terrain tracks during reflection pass (inverted culling)
 		if (TheTerrainTracksRenderObjClassSystem && !ShaderClass::Is_Backface_Culling_Inverted())
 			TheTerrainTracksRenderObjClassSystem->flush();
 
+		DX8Wrapper::Draw_List_Label("terrain-shroud");
 		// The water a reflection lands on is shrouded already; avoid double shroud in mirror
 		if (m_shroud && rinfo.Additional_Pass_Count() && !ShaderClass::Is_Backface_Culling_Inverted())
 		{
@@ -2165,9 +2177,11 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	else
 			m_bridgeBuffer->drawBridges(&rinfo.Camera, m_disableTextures, m_stageTwoTexture);
 
+	DX8Wrapper::Draw_List_Label("terrain-waypoints");
   if ( m_waypointBuffer )
 	  m_waypointBuffer->drawWaypoints(rinfo);
 
+	DX8Wrapper::Draw_List_Label("terrain-bibs");
 	if (!ShaderClass::Is_Backface_Culling_Inverted())
 		m_bibBuffer->renderBibs();
 

@@ -928,6 +928,15 @@ protected:
 	friend class DX8VertexBufferClass;
 };
 
+class DrawListLabelScope
+{
+public:
+	explicit DrawListLabelScope(const char *label) { DX8Wrapper::Draw_List_Label(label); }
+	~DrawListLabelScope() { DX8Wrapper::Draw_List_Label("world"); }
+	DrawListLabelScope(const DrawListLabelScope &) = delete;
+	DrawListLabelScope &operator=(const DrawListLabelScope &) = delete;
+};
+
 // shader system updates KJM v
 WWINLINE void DX8Wrapper::Set_Vertex_Shader(DWORD vertex_shader)
 {

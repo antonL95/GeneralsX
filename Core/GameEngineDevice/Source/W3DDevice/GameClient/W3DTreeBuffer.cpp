@@ -2683,6 +2683,7 @@ void W3DTreeBuffer::removeModelShadow(DrawableID id)
 //=============================================================================
 void W3DTreeBuffer::drawModelShadows(CameraClass *camera, Real stretchX, Real stretchY)
 {
+	DrawListLabelScope drawListLabel("terrain-tree-shadows");
 	if (m_numModelShadows == 0 || m_numShadowTextures == 0) {
 		return;
 	}

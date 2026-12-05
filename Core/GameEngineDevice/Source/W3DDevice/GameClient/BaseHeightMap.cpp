@@ -2915,6 +2915,7 @@ called after flush. */
 //=============================================================================
 void BaseHeightMapRenderObjClass::renderTrees(CameraClass * camera)
 {
+	DrawListLabelScope drawListLabel("terrain-trees");
 #ifdef EXTENDED_STATS
 	if (DX8Wrapper::stats.m_disableObjects) {
 		return;

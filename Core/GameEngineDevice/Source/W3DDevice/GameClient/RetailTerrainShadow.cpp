@@ -379,6 +379,7 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 
 void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size)
 {
+	DrawListLabelScope drawListLabel("terrain-shadow-map");
 	m_ready = false;
 	const auto& settings = RetailINIStartup::shadowSettings();
 	if (settings.mapSize)

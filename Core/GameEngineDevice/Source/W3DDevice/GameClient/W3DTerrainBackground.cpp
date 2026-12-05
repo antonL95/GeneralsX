@@ -755,6 +755,7 @@ void W3DTerrainBackground::updateTexture()
 //=============================================================================
 void W3DTerrainBackground::drawVisiblePolys(RenderInfoClass & rinfo, Bool disableTextures)
 {
+	DrawListLabelScope drawListLabel("terrain-background");
 #if 1
 	if (m_curNumTerrainIndices == 0) {
 		return;

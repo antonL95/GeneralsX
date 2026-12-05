@@ -455,6 +455,7 @@ void FlatHeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector
 
 void FlatHeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 {
+	DrawListLabelScope drawListLabel("terrain-flat");
 	//USE_PERF_TIMER(Terrain_Render)
 
 	Int devicePasses;
