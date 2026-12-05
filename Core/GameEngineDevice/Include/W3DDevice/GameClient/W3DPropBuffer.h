@@ -123,6 +123,17 @@ public:
 	/// Called when the view changes, and sort key needs to be recalculated.
 	void doFullUpdate() {m_doCull = true;};
 
+	template <typename Visitor>
+	void forEachRenderObject(Visitor &&visit) const
+	{
+		for (Int i = 0; i < m_numPropTypes; ++i)
+			if (m_propTypes[i].m_robj)
+				visit(*m_propTypes[i].m_robj);
+		for (Int i = 0; i < m_numProps; ++i)
+			if (m_props[i].m_robj)
+				visit(*m_props[i].m_robj);
+	}
+
 protected:
 	// snapshot methods
 	virtual void crc( Xfer *xfer ) override;

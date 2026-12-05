@@ -188,6 +188,7 @@ public:
 	/// Give it back, when the drawable goes away or changes its model.
 	void removeModelShadow(DrawableID id);
 	W3DBridgeBuffer *getBridgeBuffer() { return m_bridgeBuffer; }
+	const W3DPropBuffer *getPropBuffer() const { return m_propBuffer; }
 
 	/// Add a bib at location.
 	void addTerrainBib(Vector3 corners[4], ObjectID id, Bool highlight);

@@ -5,7 +5,9 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Object.h"
+#include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
+#include "W3DDevice/GameClient/W3DPropBuffer.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
 #include "WW3D2/mesh.h"
@@ -63,6 +65,11 @@ void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 		for (objects->First(); !objects->Is_Done(); objects->Next())
 			Collect_Mesh_Models(*objects->Current_Item(), seen, models);
 		scene.Destroy_Iterator(objects);
+		if (TheTerrainRenderObject)
+			if (const auto *props = TheTerrainRenderObject->getPropBuffer())
+				props->forEachRenderObject([&](RenderObjClass &object) {
+					Collect_Mesh_Models(object, seen, models);
+				});
 		for (auto *model : models)
 		{
 			Mesh_Registered(*model);
