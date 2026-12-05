@@ -464,16 +464,47 @@ void CastleBehavior::repack()
 	TheAI->pathfinder()->addObjectToPathfindMap(packed);
 }
 
-const CastleBehaviorModuleData::CampEntry* CastleBehavior::findCamp(const Player& player) const
+namespace
+{
+const CastleBehaviorModuleData::CampEntry* findCampEntry(const CastleBehaviorModuleData& data, const Player& player)
 {
 	const AsciiString side = player.getSide();
-	const auto* data = getCastleBehaviorModuleData();
-	const auto faction = std::find_if(data->m_castles.begin(), data->m_castles.end(),
+	const auto faction = std::find_if(data.m_castles.begin(), data.m_castles.end(),
 		[&side](const CastleBehaviorModuleData::CampEntry& entry)
 		{
 			return stricmp(entry.faction.str(), side.str()) == 0;
 		});
-	return faction == data->m_castles.end() ? nullptr : &*faction;
+	return faction == data.m_castles.end() ? nullptr : &*faction;
+}
+}
+
+const CastleBehaviorModuleData::CampEntry* CastleBehavior::findCamp(const Player& player) const
+{
+	return findCampEntry(*getCastleBehaviorModuleData(), player);
+}
+
+std::vector<CastleBehavior::PreviewPiece> CastleBehavior::previewPieces(const ThingTemplate& castle, const Player& player)
+{
+	std::vector<PreviewPiece> pieces;
+	const ModuleInfo& modules = castle.getBehaviorModuleInfo();
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		if (modules.getNthName(i) != "CastleBehavior")
+			continue;
+		const auto* data = static_cast<const CastleBehaviorModuleData*>(modules.getNthData(i));
+		const auto* faction = data ? findCampEntry(*data, player) : nullptr;
+		const auto* camp = faction ? readCastleCamp(faction->camp) : nullptr;
+		if (!camp)
+			return pieces;
+		pieces.reserve(camp->members.size());
+		for (const auto& member : camp->members)
+		{
+			if (const ThingTemplate* type = findCastleMemberTemplate(member.templateName))
+				pieces.push_back({type, member.offsetX, member.offsetY, member.angle});
+		}
+		return pieces;
+	}
+	return pieces;
 }
 
 const CastleTemplates::Camp* CastleBehavior::findUnpackedCamp() const
