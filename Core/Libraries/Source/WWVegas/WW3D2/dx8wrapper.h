@@ -269,6 +269,7 @@ struct DX8MeshDraw
 	bool requireSubmission = false;
 	std::span<const std::byte> transientVertices = {};
 	std::span<const std::uint16_t> transientIndices = {};
+	std::span<const Matrix4x4> textureTransforms = {};
 };
 
 class DX8MeshDrawObserver
@@ -712,7 +713,7 @@ public:
 		return MeshDrawObserver && Observer_Thread() && MeshDrawObserver->Native_World_Active();
 	}
 	static void Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
-		std::span<const std::uint16_t> indices);
+		std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform);
 	static const Render::StateBlock &Tracked_State() { return TrackedSnapshotState; }
 	static DX8SortSnapshot Capture_Sort_Insert();
 	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);

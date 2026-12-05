@@ -2251,7 +2251,13 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_TEXCOORDINDEX, 1);
 	// Draw all the trees.
 	DX8Wrapper::Apply_Render_State_Changes();
-	W3DShaderManager::setShroudTex(1);
+	const bool reflectFixedTrees = camera && mirrored && !m_dwTreeVertexShader && W3DLayerFrame::Is_Drawing_Reflection_World();
+	Matrix4x4 reflectedView;
+	if (reflectFixedTrees)
+		reflectedView = Matrix4x4(camera->Get_View_Matrix()).Transpose();
+	Matrix4x4 shroudTransform;
+	const bool hasShroud = W3DShaderManager::setShroudTex(1,
+		reflectFixedTrees ? &reflectedView : nullptr, reflectFixedTrees ? &shroudTransform : nullptr);
 	DX8Wrapper::Apply_Render_State_Changes();
 
 	if (m_dwTreeVertexShader) {
@@ -2331,11 +2337,11 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXCOORDINDEX, 1);
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 		}
-		else if (mirrored && W3DLayerFrame::Is_Drawing_Reflection_World())
+		else if (reflectFixedTrees)
 		{
 			const auto &vertices = m_reflectionVertices[bNdx];
 			DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(vertices.size()),
-				std::as_bytes(std::span(vertices)), m_retailIndices[bNdx]);
+				std::as_bytes(std::span(vertices)), m_retailIndices[bNdx], 1, hasShroud ? &shroudTransform : nullptr);
 		}
 		DX8Wrapper::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
 	}

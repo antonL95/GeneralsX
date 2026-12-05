@@ -826,14 +826,18 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 }
 
 void DX8Wrapper::Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,
-	std::span<const std::uint16_t> indices)
+	std::span<const std::uint16_t> indices, unsigned textureStage, const Matrix4x4 *textureTransform)
 {
 	if (!Mesh_Draw_Tracked() || vertices.empty() || indices.empty() || indices.size() % 3 != 0)
 		return;
 	const auto id = Capture_Tracked_State();
-	MeshDrawObserver->Mesh_Draw({nullptr, StateSnapshotTable.Block(id), render_state, Textures, D3DPT_TRIANGLELIST,
+	const auto &state = StateSnapshotTable.Block(id);
+	auto transforms = std::to_array(MeshDrawObserver->textureTransforms);
+	if (textureTransform && textureStage < transforms.size())
+		transforms[textureStage] = *textureTransform;
+	MeshDrawObserver->Mesh_Draw({nullptr, state, render_state, Textures, D3DPT_TRIANGLELIST,
 		0, static_cast<unsigned>(indices.size() / 3), 0, vertexCount, Pixel_Shader != 0,
-		nullptr, nullptr, nullptr, false, vertices, indices});
+		nullptr, nullptr, nullptr, false, vertices, indices, transforms});
 }
 
 void DX8Wrapper::Check_State_Snapshot(std::uint32_t id)

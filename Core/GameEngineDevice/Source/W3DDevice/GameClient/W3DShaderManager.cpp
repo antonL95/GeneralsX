@@ -3429,7 +3429,7 @@ Real W3DShaderManager::GetCPUBenchTime()
 /** Puts the shroud texture into a texture stage.
  */
 //=============================================================================
-Int W3DShaderManager::setShroudTex(Int stage)
+Int W3DShaderManager::setShroudTex(Int stage, const Matrix4x4 *layerView, Matrix4x4 *layerTextureTransform)
 {
 	//We need to scale so shroud texel stretches over one full terrain cell.  Each texel
 	//is 1/128 the size of full texture. (assuming 128x128 vid-mem texture).
@@ -3449,10 +3449,6 @@ Int W3DShaderManager::setShroudTex(Int stage)
 
 		Matrix4x4 curView;
 		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
-
-		D3DXMATRIX inv;
-		float det;
-		D3DXMatrixInverse(&inv, &det, (D3DXMATRIX*)&curView);
 
 		D3DXMATRIX scale,offset;
 
@@ -3476,8 +3472,16 @@ Int W3DShaderManager::setShroudTex(Int stage)
 		width = 1.0f/(width*shroud->getTextureWidth());
 		height = 1.0f/(height*shroud->getTextureHeight());
 		D3DXMatrixScaling(&scale, width, height, 1);
-		*((D3DXMATRIX*)&curView) = (inv * offset) * scale;
-		DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+stage), curView);
+		const auto textureTransform = [&](const Matrix4x4 &view) {
+			D3DXMATRIX inverse;
+			D3DXMatrixInverse(&inverse, nullptr, reinterpret_cast<const D3DXMATRIX *>(&view));
+			Matrix4x4 result;
+			*reinterpret_cast<D3DXMATRIX *>(&result) = (inverse * offset) * scale;
+			return result;
+		};
+		DX8Wrapper::_Set_DX8_Transform(static_cast<D3DTRANSFORMSTATETYPE>(D3DTS_TEXTURE0 + stage), textureTransform(curView));
+		if (layerView && layerTextureTransform)
+			*layerTextureTransform = textureTransform(*layerView);
 		return TRUE;
 	}
 	return FALSE;

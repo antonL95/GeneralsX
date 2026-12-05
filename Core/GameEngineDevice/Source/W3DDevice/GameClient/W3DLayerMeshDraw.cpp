@@ -214,7 +214,9 @@ void Fill_Fixed_State(const DX8MeshDraw &draw, const DX8MeshDrawObserver &tracke
 		for (unsigned i = 0; i < Render::SnapshotStageStates; ++i)
 			if (const auto value = draw.states.Value(Render::Stage_State_Slot(stage, i)))
 				fixed.stage[stage][i] = *value;
-		Copy_Matrix(tracked.textureTransforms[stage], fixed.texture[stage]);
+		const auto &textureTransform = stage < draw.textureTransforms.size()
+			? draw.textureTransforms[stage] : tracked.textureTransforms[stage];
+		Copy_Matrix(textureTransform, fixed.texture[stage]);
 	}
 	Copy_Matrix(draw.insertSnapshot ? tracked.world : draw.bindings.world, fixed.world);
 	Copy_Matrix(draw.insertSnapshot ? tracked.view : draw.bindings.view, fixed.view);
