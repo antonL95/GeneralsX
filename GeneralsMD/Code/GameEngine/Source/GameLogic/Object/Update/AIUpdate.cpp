@@ -2562,7 +2562,7 @@ Bool AIUpdateInterface::steerInFormation()
 	}
 	if (HordeContain::canSteerToFormationGoal(obj, goal))
 		dropMemberRoute();
-	else if (planMemberRoute(goal.slot))
+	else if (!HordeContain::isFormationLineOpen(obj, goal.position) && planMemberRoute(goal.slot))
 		return steerAlongMemberRoute(goal.speed);
 	else
 	{

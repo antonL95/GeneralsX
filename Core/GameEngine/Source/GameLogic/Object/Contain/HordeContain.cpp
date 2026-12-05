@@ -2397,8 +2397,17 @@ Bool HordeContain::canSteerToFormationGoal(const Object* member, const Formation
 		pathfinder->validMovementTerrain(layer, locomotor, &position) &&
 		!pathfinder->isMovementSegmentPassable(member, surfaces, layer, position, goal.position, TRUE))
 		return FALSE;
-	return pathfinder->validMovementTerrain(layer, locomotor, &goal.position) &&
-		pathfinder->isLinePassable(member, surfaces, layer, position, goal.position, FALSE, TRUE);
+	return isFormationLineOpen(member, goal.position);
+}
+
+Bool HordeContain::isFormationLineOpen(const Object* member, const Coord3D& target)
+{
+	const Locomotor* locomotor = member->getAI()->getCurLocomotor();
+	if (!locomotor)
+		return FALSE;
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	return pathfinder->validMovementTerrain(member->getLayer(), locomotor, &target) &&
+		pathfinder->isLinePassable(member, locomotor->getLegalSurfaces(), member->getLayer(), *member->getPosition(), target, FALSE, TRUE);
 }
 
 void HordeContain::constrainGroundMovement(const Object* member, Coord3D& movement)

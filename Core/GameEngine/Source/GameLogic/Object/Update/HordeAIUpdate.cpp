@@ -938,7 +938,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		const Bool farFromSlot = !cavalry && goal.error > FORMATION_PATHFIND_DISTANCE;
 		if (farFromSlot)
 			ai->dropMemberRoute();
-		if (farFromSlot || (!HordeContain::canSteerToFormationGoal(member, goal) && !ai->planMemberRoute(goal.slot)))
+		if (farFromSlot || (!HordeContain::canSteerToFormationGoal(member, goal) &&
+			(HordeContain::isFormationLineOpen(member, goal.position) || !ai->planMemberRoute(goal.slot))))
 		{
 			if (ai->isAttacking() || (refresh && (ai->isIdle() ||
 				distanceSquared(*ai->getGoalPosition(), goal.slot) > FORMATION_REPATH_DISTANCE * FORMATION_REPATH_DISTANCE)))
