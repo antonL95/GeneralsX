@@ -333,6 +333,7 @@ void W3DLayerBuffers::Set_In_Frame(bool inFrame)
 	}
 	++FrameSerial;
 	DynamicVertexWrites.clear();
+	DynamicIndexWrites.clear();
 	Drain_Rigid_Releases();
 	Rigid.Next_Frame();
 	Held.Next_Frame();
@@ -681,8 +682,8 @@ void W3DLayerBuffers::Dynamic_Written(bool index, const void *buffer, unsigned f
 	{
 		const Render::TransientAllocation copy =
 			Layer.Allocate_Transient(index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex, bytes);
-		if (!index)
-			DynamicVertexWrites.insert_or_assign({buffer, first}, W3DLayerDynamicWrite{copy, bytes});
+		auto &writes = index ? DynamicIndexWrites : DynamicVertexWrites;
+		writes.insert_or_assign({buffer, first}, W3DLayerDynamicWrite{copy, bytes});
 		if (copy)
 		{
 			std::memcpy(copy.cpu, data, bytes);
@@ -707,6 +708,12 @@ const W3DLayerDynamicWrite *W3DLayerBuffers::Find_Dynamic_Vertex_Write(const voi
 {
 	const auto found = DynamicVertexWrites.find({buffer, first});
 	return found == DynamicVertexWrites.end() ? nullptr : &found->second;
+}
+
+const W3DLayerDynamicWrite *W3DLayerBuffers::Find_Dynamic_Index_Write(const void *buffer, unsigned first) const
+{
+	const auto found = DynamicIndexWrites.find({buffer, first});
+	return found == DynamicIndexWrites.end() ? nullptr : &found->second;
 }
 
 void W3DLayerBuffers::Buffer_Drawn(const void *buffer)

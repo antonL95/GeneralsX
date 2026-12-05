@@ -164,6 +164,7 @@ public:
 	void Reset_Map_Meshes();
 	const W3DLayerMeshTwin *Find_Mesh(const MeshModelClass &model) const;
 	const W3DLayerDynamicWrite *Find_Dynamic_Vertex_Write(const void *buffer, unsigned first) const;
+	const W3DLayerDynamicWrite *Find_Dynamic_Index_Write(const void *buffer, unsigned first) const;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
 	void Set_In_Frame(bool inFrame);
@@ -188,6 +189,7 @@ private:
 	std::unordered_map<const MeshModelClass *, W3DLayerMeshTwin> MeshTwins;
 	std::vector<ObjectID> PendingMapCastles;
 	std::map<std::pair<const void *, unsigned>, W3DLayerDynamicWrite> DynamicVertexWrites;
+	std::map<std::pair<const void *, unsigned>, W3DLayerDynamicWrite> DynamicIndexWrites;
 	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
 	bool MapMeshBindings = false;
 	bool FirstMapFrame = false;
