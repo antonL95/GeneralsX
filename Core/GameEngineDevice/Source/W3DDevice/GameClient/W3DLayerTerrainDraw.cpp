@@ -1159,6 +1159,7 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 		return false;
 	}
 	desc.blend[0].enabled = false;
+	desc.blend[0].writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 	desc.raster.cull = Render::CullMode::None;
 
 	std::string localError;
@@ -1639,16 +1640,16 @@ bool W3DLayerTerrainDraw::Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall
 	Render::SamplerDesc baseSamplerDesc;
 	baseSamplerDesc.addressU = call.clampBase ? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
 	baseSamplerDesc.addressV = call.clampBase ? Render::AddressMode::Clamp : Render::AddressMode::Wrap;
-	baseSamplerDesc.minFilter = Render::Filter::Linear;
-	baseSamplerDesc.magFilter = Render::Filter::Linear;
+	baseSamplerDesc.minFilter = call.isBlend3 ? Render::Filter::Nearest : Render::Filter::Linear;
+	baseSamplerDesc.magFilter = call.isBlend3 ? Render::Filter::Nearest : Render::Filter::Linear;
 	baseSamplerDesc.mipFilter = Render::MipFilter::None;
 	const Render::SamplerId baseSampler = Layer.Create_Sampler(baseSamplerDesc);
 
 	Render::SamplerDesc noiseSamplerDesc;
 	noiseSamplerDesc.addressU = Render::AddressMode::Wrap;
 	noiseSamplerDesc.addressV = Render::AddressMode::Wrap;
-	noiseSamplerDesc.minFilter = Render::Filter::Nearest;
-	noiseSamplerDesc.magFilter = Render::Filter::Nearest;
+	noiseSamplerDesc.minFilter = Render::Filter::Linear;
+	noiseSamplerDesc.magFilter = Render::Filter::Linear;
 	noiseSamplerDesc.mipFilter = Render::MipFilter::None;
 	const Render::SamplerId noiseSampler = Layer.Create_Sampler(noiseSamplerDesc);
 	if (!baseSampler || !noiseSampler)
@@ -1754,7 +1755,7 @@ bool W3DLayerTerrainDraw::Draw_Road_Or_Blend3_Pass(const W3DLayerTerrainRoadCall
 		pass1.blend.destinationColor = Render::BlendFactor::SourceColor;
 		pass1.blend.colorOperation = Render::BlendOperation::Add;
 		pass1.blend.sourceAlpha = Render::BlendFactor::Zero;
-		pass1.blend.destinationAlpha = Render::BlendFactor::One;
+		pass1.blend.destinationAlpha = Render::BlendFactor::SourceColor;
 		pass1.blend.alphaOperation = Render::BlendOperation::Add;
 		pass1.blend.writeMask = Render::ColorWriteRed | Render::ColorWriteGreen | Render::ColorWriteBlue;
 		pass1.label = call.isBlend3 ? "terrain blend3 pass1" : "terrain road pass1";
