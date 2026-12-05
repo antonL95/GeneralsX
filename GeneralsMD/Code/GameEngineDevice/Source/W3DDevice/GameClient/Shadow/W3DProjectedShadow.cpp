@@ -46,12 +46,14 @@
 #include "Lib/BaseType.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "d3dx8math.h"
+#include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "WW3D2/statistics.h"
 #include "Common/Debug.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
@@ -60,6 +62,10 @@
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WWMath/wwmath.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 
 /** @todo: We're going to have a pool of a couple rendertargets to use
 in rare cases when dynamic shadows need to be generated.  Maybe we can
@@ -224,7 +230,7 @@ W3DProjectedShadowManager::W3DProjectedShadowManager()
 
 W3DProjectedShadowManager::~W3DProjectedShadowManager()
 {
-
+	clearDynamicDecalFades();
 	ReleaseResources();
 	m_dynamicRenderTarget = nullptr;
 	m_renderTargetHasAlpha = FALSE;
@@ -240,7 +246,7 @@ W3DProjectedShadowManager::~W3DProjectedShadowManager()
 
 void W3DProjectedShadowManager::reset()
 {
-
+	clearDynamicDecalFades();
 	DEBUG_ASSERTCRASH(m_shadowList == nullptr, ("Reset of non-empty projected shadow list"));
 	DEBUG_ASSERTCRASH(m_decalList == nullptr, ("Reset of non-empty projected decal list"));
 
@@ -1178,15 +1184,7 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 */
 		DEBUG_ASSERTCRASH(numVerts == ((endY-startY+1)*(endX-startX+1)), ("queueDecal VB size mismatch"));
 
-		UnsignedInt diffuse = shadow->m_diffuse;
-		if (RetailFileLayers::enabled() && (shadow->m_type & SHADOW_ADDITIVE_DECAL))
-		{
-			const UnsignedInt opacity = std::min(shadow->m_opacity, 255u);
-			const UnsignedInt red = ((shadow->m_color >> 16) & 255u) * opacity / 255u;
-			const UnsignedInt green = ((shadow->m_color >> 8) & 255u) * opacity / 255u;
-			const UnsignedInt blue = (shadow->m_color & 255u) * opacity / 255u;
-			diffuse = 0xff000000u | (red << 16) | (green << 8) | blue;
-		}
+		const UnsignedInt diffuse = shadow->m_diffuse;
 		if(pvVertices)
 		{
 			if (layerHeight)
@@ -1458,8 +1456,78 @@ void W3DProjectedShadowManager::prepareShadows()
 	m_drawStartY=hmap->getDrawOrgY();
 }
 
+namespace
+{
+std::uint64_t fadeDuration(Int durationMs)
+{
+	return static_cast<std::uint64_t>(std::max(0, durationMs)) * LOGICFRAMES_PER_SECOND;
+}
+
+std::uint64_t fadeElapsed(UnsignedInt startFrame, UnsignedInt frame)
+{
+	return frame >= startFrame ? static_cast<std::uint64_t>(frame - startFrame) * MSEC_PER_SECOND : 0;
+}
+}
+
+Bool W3DProjectedShadowManager::DecalFade::isComplete(UnsignedInt frame) const
+{
+	return fadeElapsed(startFrame, frame) >= fadeDuration(durationMs);
+}
+
+Int W3DProjectedShadowManager::DecalFade::opacityAt(UnsignedInt frame) const
+{
+	const Int end = std::clamp(endOpacity, 0, 255);
+	const std::uint64_t duration = fadeDuration(durationMs);
+	const std::uint64_t elapsed = fadeElapsed(startFrame, frame);
+	if (elapsed >= duration)
+		return end;
+	const Int start = std::clamp(startOpacity, 0, 255);
+	return static_cast<Int>((start * (duration - elapsed) + end * elapsed + duration - 1) / duration);
+}
+
+void W3DProjectedShadowManager::fadeDynamicDecal(Shadow* decal, UnsignedInt objectId, const DecalFade& fade)
+{
+	m_fadingDecals.push_back({decal, objectId, fade});
+}
+
+void W3DProjectedShadowManager::traceDynamicDecal(const Shadow* decal, UnsignedInt objectId, UnsignedInt frame, Int opacity, const char* phase) const
+{
+	static const bool trace = std::getenv("GENERALSX_TEST_DYNDECAL") != nullptr;
+	if (!trace)
+		return;
+	const auto* projected = static_cast<const W3DProjectedShadow*>(decal);
+	std::fprintf(stderr, "TEST dyndecal frame=%u object=%u texture=%s type=%s opacity=%d phase=%s\n",
+		frame, objectId, projected->m_shadowTexture[0]->Get_Name(),
+		projected->m_type == SHADOW_ALPHA_DECAL ? "alpha" : "additive", opacity, phase);
+}
+
+void W3DProjectedShadowManager::updateDynamicDecalFades()
+{
+	if (m_fadingDecals.empty() || !TheGameLogic)
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	std::erase_if(m_fadingDecals, [this, frame](const FadingDecal& entry)
+	{
+		const Int opacity = entry.fade.opacityAt(frame);
+		const Bool done = entry.fade.isComplete(frame);
+		entry.decal->setOpacity(opacity);
+		traceDynamicDecal(entry.decal, entry.objectId, frame, opacity, done ? "released" : "fading");
+		if (done)
+			entry.decal->release();
+		return done;
+	});
+}
+
+void W3DProjectedShadowManager::clearDynamicDecalFades()
+{
+	for (const FadingDecal& entry : m_fadingDecals)
+		entry.decal->release();
+	m_fadingDecals.clear();
+}
+
 Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 {
+	updateDynamicDecalFades();
 	Int projectionCount=0;
 	Bool queuedReceivers=FALSE;
 
@@ -1685,14 +1753,13 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 	{
 		//Adding a new decal texture
 		TextureClass *w3dTexture=WW3DAssetManager::Get_Instance()->Get_Texture(texture_name);
+		DEBUG_ASSERTCRASH(w3dTexture != nullptr, ("Could not load decal texture: %s",texture_name));
+		if (!w3dTexture)
+			return nullptr;
+
 		w3dTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 		w3dTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 		w3dTexture->Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
-
-		DEBUG_ASSERTCRASH(w3dTexture != nullptr, ("Could not load decal texture: %s",texture_name));
-
-		if (!w3dTexture)
-			return nullptr;
 
 		st = NEW W3DShadowTexture;	// poolify
 		(void)SET_REF_OWNER( st );
@@ -2233,7 +2300,7 @@ void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
 
 void W3DProjectedShadowManager::removeAllShadows()
 {
-
+	m_fadingDecals.clear();
 	W3DProjectedShadow *cur_shadow=nullptr;
 	W3DProjectedShadow *next_shadow=m_shadowList;
 	m_shadowList = nullptr;

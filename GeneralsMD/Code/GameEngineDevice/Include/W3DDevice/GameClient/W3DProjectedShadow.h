@@ -34,6 +34,9 @@
 #pragma once
 
 #include "GameClient/Shadow.h"
+#include "WW3D2/lightenvironment.h"
+
+#include <vector>
 
 class W3DShadowTexture;	//forward reference
 class W3DShadowTextureManager;	//forward reference
@@ -50,6 +53,17 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 			};
 */
 	public:
+		struct DecalFade
+		{
+			UnsignedInt startFrame;
+			Int durationMs;
+			Int startOpacity;
+			Int endOpacity;
+
+			Bool isComplete(UnsignedInt frame) const;
+			Int opacityAt(UnsignedInt frame) const;
+		};
+
 		W3DProjectedShadowManager();
 		virtual ~W3DProjectedShadowManager() override;
 		Bool init();					///<allocate one-time shadow assets for length of entire game.
@@ -63,6 +77,8 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 
 		virtual Shadow	*addDecal(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo) override;	///<add a non-shadow decal
 		virtual Shadow *addDecal(Shadow::ShadowTypeInfo *shadowInfo, Int textureSize = 0) override;
+		void fadeDynamicDecal(Shadow* decal, UnsignedInt objectId, const DecalFade& fade);
+		void traceDynamicDecal(const Shadow* decal, UnsignedInt objectId, UnsignedInt frame, Int opacity, const char* phase) const;
 		W3DProjectedShadow	*addShadow( RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw);	///<add a new shadow with texture of given name or that of robj.
 		W3DProjectedShadow	*createDecalShadow( Shadow::ShadowTypeInfo *shadowInfo);	///<add a new shadow with texture of given name or that of robj.
 		void removeShadow (W3DProjectedShadow *shadow);
@@ -75,12 +91,23 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		void flushDecals(W3DShadowTexture *texture, ShadowType type);	///<empty queue by rendering all decals with given texture
 
 	private:
+		struct FadingDecal
+		{
+			Shadow* decal;
+			UnsignedInt objectId;
+			DecalFade fade;
+		};
+
+		void updateDynamicDecalFades();
+		void clearDynamicDecalFades();
+
 		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);	///<render shadow on map terrain.
 		void updateShadowNumbers(ShadowType shadowType, Int addNum);
 
 	private:
 		W3DProjectedShadow *m_shadowList;
 		W3DProjectedShadow *m_decalList;
+		std::vector<FadingDecal> m_fadingDecals;
 		TextureClass	*m_dynamicRenderTarget;	///<offscreen video memory texture used to render all shadow textures.
 		Bool m_renderTargetHasAlpha;					///<does render target have destination alpha support?
 		CameraClass		*m_shadowCamera;					///<camera used to render all shadow textures - configured by projector

@@ -30,6 +30,8 @@
 
 #pragma once
 
+#include <algorithm>
+
 //
 // skeleton definition of shadow types
 //
@@ -180,46 +182,25 @@ inline void Shadow::enableShadowInvisible(Bool isEnabled)
 	m_isInvisibleEnabled=isEnabled;
 }
 
-///@todo: Pull these out so casting, etc. is only done for visible decals.
 inline void Shadow::setOpacity(Int value)
 {
-	m_opacity=value;
+	m_opacity = std::clamp(value, 0, 255);
 
 	if (m_type & SHADOW_ALPHA_DECAL)
+		m_diffuse = (m_color & 0x00ffffffu) | (m_opacity << 24);
+	else if (m_type & SHADOW_ADDITIVE_DECAL)
 	{
-		m_diffuse = (m_color & 0x00ffffff) + (value << 24);
-//		m_diffuse = m_color | (value << 24);ML changed
-	}
-	else
-	{
-		if (m_type & SHADOW_ADDITIVE_DECAL)
-		{
-			Real fvalue=(Real)m_opacity/255.0f;
-			m_diffuse=REAL_TO_INT(((Real)(m_color & 0xff) * fvalue))
-					|REAL_TO_INT(((Real)((m_color >> 8) & 0xff) * fvalue))
-					|REAL_TO_INT(((Real)((m_color >> 16) & 0xff) * fvalue));
-		}
+		const UnsignedInt blue = (m_color & 0xffu) * m_opacity / 255u;
+		const UnsignedInt green = ((m_color >> 8) & 0xffu) * m_opacity / 255u;
+		const UnsignedInt red = ((m_color >> 16) & 0xffu) * m_opacity / 255u;
+		m_diffuse = 0xff000000u | (red << 16) | (green << 8) | blue;
 	}
 }
 
 inline void Shadow::setColor(Color value)
 {
-	m_color = value & 0x00ffffff;	//filter out alpha
-
-	if (m_type & SHADOW_ALPHA_DECAL)
-	{
-		m_diffuse=m_color | (m_opacity << 24);
-	}
-	else
-	{
-		if (m_type & SHADOW_ADDITIVE_DECAL)
-		{
-			Real fvalue=(Real)m_opacity/255.0f;
-			m_diffuse=REAL_TO_INT(((Real)(m_color & 0xff) * fvalue))
-					|REAL_TO_INT(((Real)((m_color >> 8) & 0xff) * fvalue))
-					|REAL_TO_INT(((Real)((m_color >> 16) & 0xff) * fvalue));
-		}
-	}
+	m_color = value & 0x00ffffffu;
+	setOpacity(m_opacity);
 }
 
 inline void Shadow::setPosition(Real x, Real y, Real z)

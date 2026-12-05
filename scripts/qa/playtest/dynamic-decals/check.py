@@ -29,7 +29,7 @@ def check(log):
         log,
         re.MULTILINE,
     ):
-        if texture.lower() == TEXTURE:
+        if texture.lower().removesuffix(".tga") == TEXTURE:
             events.add((int(frame), object_id, kind, int(opacity), phase))
     if not events:
         raise RuntimeError("The dynamic model condition was active but emitted no additive ground decal")

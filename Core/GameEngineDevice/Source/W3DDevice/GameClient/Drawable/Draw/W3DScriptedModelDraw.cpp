@@ -2,8 +2,10 @@
 #define DEFINE_WEAPONSLOTTYPE_NAMES
 
 #include "W3DDevice/GameClient/Module/W3DScriptedModelDraw.h"
+#include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
+#include "Common/GlobalData.h"
 #include "GameClient/FXList.h"
 #include "Common/ModuleFactory.h"
 #include "Common/BitFlagsIO.h"
@@ -19,6 +21,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/RadiusDecal.h"
 #include "GameClient/ParticleSys.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
@@ -27,6 +30,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -767,25 +771,129 @@ W3DScriptedModelDraw::W3DScriptedModelDraw(Thing* thing, const ModuleData* data)
 
 W3DScriptedModelDraw::~W3DScriptedModelDraw()
 {
+	releaseDynamicDecal();
 	destroyWadingParticleSystem();
 }
 
 void W3DScriptedModelDraw::doDrawModule(const Matrix3D* transformMtx)
 {
 	W3DModelDraw::doDrawModule(transformMtx);
+	updateDynamicDecal(*transformMtx);
 	updateWadingParticleSystem();
+}
+
+void W3DScriptedModelDraw::updateDynamicDecal(const Matrix3D& transform)
+{
+	auto* manager = TheW3DProjectedShadowManager;
+	const Drawable* drawable = getDrawable();
+	if (!manager || !TheGameLogic || !drawable || !TheGlobalData->m_useShadowDecals)
+		return;
+
+	const auto* data = static_cast<const W3DScriptedModelDrawModuleData*>(getModuleData());
+	const auto* state = data->findShadowModelState(getCurState());
+	Shadow::ShadowTypeInfo info;
+	if (state && state->shadowTexture.isNotEmpty() && !state->shadowTexture.isNone() &&
+		state->shadowSizeX > 0 && state->shadowSizeY > 0)
+	{
+		if (state->shadow.compareNoCase("SHADOW_ALPHA_DECAL_DYNAMIC") == 0)
+			info.m_type = SHADOW_ALPHA_DECAL;
+		else if (state->shadow.compareNoCase("SHADOW_ADDITIVE_DECAL_DYNAMIC") == 0)
+			info.m_type = SHADOW_ADDITIVE_DECAL;
+	}
+
+	const auto* renderObject = getRenderObject();
+	const Bool modelChanged = std::exchange(m_dynamicDecalModelRecreated, FALSE) || m_dynamicDecalModel != renderObject;
+	if (!m_dynamicDecal && info.m_type == SHADOW_NONE)
+		return;
+
+	const Object* object = drawable->getObject();
+	const UnsignedInt objectId = object ? static_cast<UnsignedInt>(object->getID()) : static_cast<UnsignedInt>(drawable->getID());
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (m_dynamicDecal && (modelChanged || info.m_type == SHADOW_NONE))
+	{
+		const auto& previous = *m_dynamicDecalState;
+		manager->fadeDynamicDecal(m_dynamicDecal, objectId,
+			{frame, previous.shadowOpacityFadeOutTime, previous.shadowOpacityPeak, previous.shadowOpacityEnd});
+		m_dynamicDecal = nullptr;
+		m_dynamicDecalState = nullptr;
+	}
+	if (info.m_type == SHADOW_NONE)
+		return;
+
+	if (!m_dynamicDecal)
+	{
+		info.allowWorldAlign = TRUE;
+		info.m_sizeX = state->shadowSizeX;
+		info.m_sizeY = state->shadowSizeY;
+		strlcpy(info.m_ShadowName, state->shadowTexture.str(), sizeof(info.m_ShadowName));
+		m_dynamicDecal = manager->addDecal(&info);
+		if (!m_dynamicDecal)
+			return;
+		m_dynamicDecalState = state;
+		m_dynamicDecalModel = renderObject;
+		m_dynamicDecalStartFrame = frame;
+	}
+
+	const auto& active = *m_dynamicDecalState;
+	const W3DProjectedShadowManager::DecalFade rise{
+		m_dynamicDecalStartFrame, active.shadowOpacityFadeInTime, active.shadowOpacityStart, active.shadowOpacityPeak};
+	const Int opacity = rise.opacityAt(frame);
+	const Vector3 position = transform.Get_Translation();
+	m_dynamicDecal->setPosition(position.X, position.Y, position.Z);
+	m_dynamicDecal->setAngle(drawable->getOrientation());
+	m_dynamicDecal->setOpacity(opacity);
+	updateDynamicDecalVisibility();
+	manager->traceDynamicDecal(m_dynamicDecal, objectId, frame, opacity, "active");
+}
+
+void W3DScriptedModelDraw::updateDynamicDecalVisibility()
+{
+	if (m_dynamicDecal)
+	{
+		const Drawable* drawable = getDrawable();
+		m_dynamicDecal->enableShadowRender(drawable->getShadowsEnabled() && !drawable->isDrawableEffectivelyHidden() && !isHiddenByScript());
+		m_dynamicDecal->enableShadowInvisible(getFullyObscuredByShroud());
+	}
+}
+
+void W3DScriptedModelDraw::onRenderObjRecreated()
+{
+	m_dynamicDecalModelRecreated = TRUE;
 }
 
 void W3DScriptedModelDraw::setHidden(Bool h)
 {
 	W3DModelDraw::setHidden(h);
+	updateDynamicDecalVisibility();
 	updateWadingParticleSystem();
 }
 
 void W3DScriptedModelDraw::setFullyObscuredByShroud(Bool fullyObscured)
 {
 	W3DModelDraw::setFullyObscuredByShroud(fullyObscured);
+	updateDynamicDecalVisibility();
 	updateWadingParticleSystem();
+}
+
+void W3DScriptedModelDraw::setShadowsEnabled(Bool enable)
+{
+	W3DModelDraw::setShadowsEnabled(enable);
+	updateDynamicDecalVisibility();
+}
+
+void W3DScriptedModelDraw::releaseShadows()
+{
+	releaseDynamicDecal();
+	W3DModelDraw::releaseShadows();
+}
+
+void W3DScriptedModelDraw::releaseDynamicDecal()
+{
+	if (m_dynamicDecal && TheW3DProjectedShadowManager)
+		m_dynamicDecal->release();
+	m_dynamicDecal = nullptr;
+	m_dynamicDecalState = nullptr;
+	m_dynamicDecalModel = nullptr;
 }
 
 void W3DScriptedModelDraw::destroyWadingParticleSystem()
@@ -905,16 +1013,25 @@ void W3DScriptedModelDraw::loadPostProcess()
 const W3DScriptedModelDrawModuleData::ModelState* W3DScriptedModelDrawModuleData::findPlacementDecal(
 	const ModelConditionFlags& flags) const
 {
-	const ModelConditionInfo* model = W3DModelDrawModuleData::findBestInfo(flags);
-	if (!model || m_shadowForceDisable)
+	const auto* state = findShadowModelState(W3DModelDrawModuleData::findBestInfo(flags));
+	return state && state->shadow.compareNoCase("SHADOW_ALPHA_DECAL") == 0 && state->shadowTexture.isNotEmpty() ?
+		state : nullptr;
+}
+
+const W3DScriptedModelDrawModuleData::ModelState* W3DScriptedModelDrawModuleData::findShadowModelState(
+	const ModelConditionInfo* model) const
+{
+	if (!model || m_shadowForceDisable || m_modelStates.empty())
 		return nullptr;
 
-	const auto found = m_modelStates.find(model - m_conditionStates.data());
-	if (found == m_modelStates.end())
+	if (model->m_modelState)
+		model = model->m_modelState;
+	const auto* first = m_conditionStates.data();
+	const std::less<const ModelConditionInfo*> before;
+	if (before(model, first) || !before(model, first + m_conditionStates.size()))
 		return nullptr;
-	const ModelState& state = found->second;
-	return state.shadow.compareNoCase("SHADOW_ALPHA_DECAL") == 0 && state.shadowTexture.isNotEmpty() ?
-		&state : nullptr;
+	const auto found = m_modelStates.find(model - first);
+	return found != m_modelStates.end() ? &found->second : nullptr;
 }
 
 void W3DScriptedModelDraw::updatePlacementDecal(const Drawable* ghost, WorldGroundDecal& decal)

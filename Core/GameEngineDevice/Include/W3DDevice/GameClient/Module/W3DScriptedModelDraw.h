@@ -98,6 +98,7 @@ public:
 	ScriptedStateResult runStateScript(const ModelConditionInfo* previous, const ModelConditionInfo* destination,
 		const TransitionContext& context, DrawScript::Environment& globals, Bool inTransition) const;
 	const ModelState* findPlacementDecal(const ModelConditionFlags& flags) const;
+	const ModelState* findShadowModelState(const ModelConditionInfo* model) const;
 	Bool isGlowEnabled() const override { return m_glowEnabled; }
 	Bool isGlowEmissive() const override { return m_glowEmissive; }
 	Bool isAffectedByStealth() const override { return m_affectedByStealth; }
@@ -176,10 +177,13 @@ public:
 	void doDrawModule(const Matrix3D* transformMtx) override;
 	void setHidden(Bool h) override;
 	void setFullyObscuredByShroud(Bool fullyObscured) override;
+	void setShadowsEnabled(Bool enable) override;
+	void releaseShadows() override;
 	static void updatePlacementDecal(const Drawable* ghost, WorldGroundDecal& decal);
 	static ModuleData* friend_newModuleData(INI* ini);
 
 protected:
+	void onRenderObjRecreated() override;
 	ScriptedStateResult evaluateStateScript(const ModelConditionInfo* previous, const ModelConditionInfo* destination,
 		Int previousAnimation, Real previousFraction, Bool inTransition) override;
 #if !RTS_GENERALS
@@ -187,10 +191,18 @@ protected:
 #endif
 
 private:
+	void updateDynamicDecal(const Matrix3D& transform);
+	void updateDynamicDecalVisibility();
+	void releaseDynamicDecal();
 	void updateWadingParticleSystem();
 	void destroyWadingParticleSystem();
 
 	DrawScript::Environment m_scriptGlobals;
+	Shadow* m_dynamicDecal = nullptr;
+	const W3DScriptedModelDrawModuleData::ModelState* m_dynamicDecalState = nullptr;
+	const RenderObjClass* m_dynamicDecalModel = nullptr;
+	UnsignedInt m_dynamicDecalStartFrame = 0;
+	Bool m_dynamicDecalModelRecreated = FALSE;
 	ParticleSystemID m_wadingParticleSystemID = INVALID_PARTICLE_SYSTEM_ID;
 	const ParticleSystemTemplate* m_wadingParticleTemplate = nullptr;
 	Bool m_wadingParticleTemplateResolved = FALSE;
