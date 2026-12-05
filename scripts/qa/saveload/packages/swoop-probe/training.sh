@@ -3,6 +3,7 @@ prepare() {
     while [ "$frame" -le 1120 ] && [ "$frame" -le "$end" ]; do
         printf '%s probe-world * MordorWitchKingOnFellBeast 0\n' "$frame"
         printf '%s probe-world * SpiderLair 0\n' "$frame"
+        printf '%s giant-bird-route-trace Player_1 MordorWitchKingOnFellBeast 0\n' "$frame"
         frame=$((frame + 1))
     done
 }
@@ -16,6 +17,38 @@ check() {
                 printf "swoop-probe %s=%.1f wanted %.1f within %.1f\n", label, value, wanted, tolerance
                 failed++
             }
+        }
+        function checkRecovery(strike, swoop,    sample, prior, cursor, planar, minCursor, minPlanar, cruise) {
+            minCursor = minPlanar = 1000000
+            for (sample = strike + 12; sample <= strike + 54; sample += fps / 5) {
+                prior = sample - fps / 5
+                if (!(prior in route) || !(sample in route) || !(prior in z) || !(sample in z)) {
+                    printf "swoop recovery %d missing route samples at %d and %d\n", swoop, prior, sample
+                    failed++
+                    return
+                }
+                cursor = route[sample] - route[prior]
+                planar = sqrt((x[sample] - x[prior]) ^ 2 + (y[sample] - y[prior]) ^ 2)
+                if (cursor < minCursor) minCursor = cursor
+                if (planar < minPlanar) minPlanar = planar
+            }
+            cruise = 0
+            for (sample = strike + 1; sample <= strike + 4 * fps; ++sample)
+                if ((sample in z) && z[sample] >= z[300] - 2) { cruise = sample - strike; break }
+            printf "swoop recovery %d min_cursor_per_tick=%.2f min_planar_per_tick=%.2f cruise_frames=%d\n",
+                swoop, minCursor, minPlanar, cruise
+            if (minCursor < 8 || minPlanar < 8 || cruise == 0 || cruise > 78) {
+                printf "FAIL swoop recovery %d stalled or took more than 78 frames to regain cruise height\n", swoop
+                failed++
+            }
+        }
+        /^TEST giant-bird-route / {
+            count = split($0, words, " ")
+            for (i = 3; i <= count; ++i) {
+                split(words[i], field, "=")
+                row[field[1]] = field[2] + 0
+            }
+            route[row["frame"]] = row["distance"]
         }
         $1 == "PROBE" && ($4 == "MordorWitchKingOnFellBeast" || $4 == "SpiderLair") {
             split($6, p, "[=,]")
@@ -45,6 +78,7 @@ check() {
                 near(z[low], 83, 8, "low_z" k)
                 if (k < 3) near(dist(high), 193, 20, "high_d" k)
                 if (k < 3) near(z[high], 196, 10, "high_z" k)
+                if (k < 3) checkRecovery(hit[k], k)
             }
             exit failed > 0
         }
