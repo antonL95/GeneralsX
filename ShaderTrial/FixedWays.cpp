@@ -256,7 +256,11 @@ std::optional<GpuProgram> dxvkProgram(const FixedCapture &capture, bool metal, u
 
 std::vector<std::string> fixedWayNames()
 {
+#ifdef __APPLE__
 	return {"ff-vulkan", "ff-metal", "ff-writer-vulkan", "ff-writer-metal", "ff-dxvk-vulkan", "ff-dxvk-metal"};
+#else
+	return {"ff-vulkan", "ff-writer-vulkan", "ff-dxvk-vulkan"};
+#endif
 }
 
 bool fixedWayApplies(const std::string &way, const FixedCapture &capture)

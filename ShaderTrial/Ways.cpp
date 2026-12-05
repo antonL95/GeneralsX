@@ -94,7 +94,11 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 
 std::vector<std::string> wayNames()
 {
+#ifdef __APPLE__
 	return {"own-metal", "own-vulkan", "writer-metal", "writer-vulkan", "dxso-vulkan", "dxso-metal"};
+#else
+	return {"own-vulkan", "writer-vulkan", "dxso-vulkan"};
+#endif
 }
 
 std::optional<Frame> runWay(const std::string &way, const Capture &capture, const Shader &vs, const Shader &ps,

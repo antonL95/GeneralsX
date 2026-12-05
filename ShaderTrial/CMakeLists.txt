@@ -14,7 +14,6 @@ add_executable(retail_shader_trial
     FixedWays.h
     GpuRun.h
     Main.cpp
-    MetalRun.mm
     Reference.cpp
     Reference.h
     Sm.cpp
@@ -27,15 +26,22 @@ add_executable(retail_shader_trial
 )
 
 target_compile_features(retail_shader_trial PRIVATE cxx_std_20)
-set_source_files_properties(MetalRun.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
-target_include_directories(retail_shader_trial PRIVATE ${SHADER_TRIAL_VULKAN_SDK}/include)
-target_link_libraries(retail_shader_trial PRIVATE
-    core_retail_shader_cross
-    "-framework Metal"
-    "-framework Foundation"
-    ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
-)
-set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)
+target_link_libraries(retail_shader_trial PRIVATE core_retail_shader_cross)
+if(APPLE)
+    target_sources(retail_shader_trial PRIVATE MetalRun.mm)
+    set_source_files_properties(MetalRun.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc")
+    target_include_directories(retail_shader_trial PRIVATE ${SHADER_TRIAL_VULKAN_SDK}/include)
+    target_link_libraries(retail_shader_trial PRIVATE
+        "-framework Metal"
+        "-framework Foundation"
+        ${SHADER_TRIAL_VULKAN_SDK}/lib/libMoltenVK.dylib
+    )
+    set_target_properties(retail_shader_trial PROPERTIES BUILD_RPATH ${SHADER_TRIAL_VULKAN_SDK}/lib)
+else()
+    find_package(Vulkan REQUIRED)
+    target_sources(retail_shader_trial PRIVATE MetalAbsent.cpp)
+    target_link_libraries(retail_shader_trial PRIVATE Vulkan::Vulkan)
+endif()
 
 if(NOT dxvk_SOURCE_DIR OR NOT DXVK_BUILD_DIR)
     message(FATAL_ERROR "The shader trial needs the DXVK source and build folders from cmake/dx8.cmake")
@@ -64,8 +70,16 @@ target_compile_options(retail_shader_trial_ffdxvk PRIVATE -Wno-unused-parameter 
 target_include_directories(retail_shader_trial_ffdxvk PRIVATE $<TARGET_PROPERTY:core_retail_shader_cross,INTERFACE_INCLUDE_DIRECTORIES>)
 target_include_directories(retail_shader_trial_ffdxvk BEFORE PRIVATE $<TARGET_PROPERTY:retail_shader_trial_dxso,INCLUDE_DIRECTORIES>)
 target_sources(retail_shader_trial PRIVATE $<TARGET_OBJECTS:retail_shader_trial_ffdxvk>)
-target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib)
+if(APPLE)
+    target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.0.dylib)
+else()
+    target_link_libraries(retail_shader_trial PRIVATE ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9/libdxvk_d3d9.so.0.20600)
+endif()
 set_property(TARGET retail_shader_trial APPEND PROPERTY BUILD_RPATH ${SHADER_TRIAL_DXVK_BUILD}/src/d3d9)
+
+if(NOT APPLE)
+    return()
+endif()
 
 add_executable(retail_shader_coverage
     Coverage.cpp
