@@ -1,0 +1,5 @@
+44 power-reveal - - 0
+44 destroy * CaptureFlag 0
+45 create Player_2 FactoryStatusFlagFactory 0 1870,1760,0
+75 production-exit-queue Player_2 FactoryStatusFlagFactory 0 FactoryStatusFlagHorde
+205 create PlyrCivilian FactoryStatusFlag 0 2100,1800,0
