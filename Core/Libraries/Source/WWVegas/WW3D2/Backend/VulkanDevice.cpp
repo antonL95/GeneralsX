@@ -1104,9 +1104,14 @@ public:
 
 	void Draw_Indexed(const DrawIndexedArguments &arguments) override
 	{
+		Try_Draw_Indexed(arguments);
+	}
+
+	bool Try_Draw_Indexed(const DrawIndexedArguments &arguments) override
+	{
 		const auto indices = Buffers.find(IndexBuffer.value);
 		if (indices == Buffers.end() || arguments.indexCount == 0 || !Prepare_Draw())
-			return;
+			return false;
 		vkCmdBindIndexBuffer(Commands, indices->second.buffer, IndexOffset,
 			Indices == IndexFormat::UInt32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
 		vkCmdDrawIndexed(Commands, arguments.indexCount, arguments.instanceCount, arguments.firstIndex, arguments.baseVertex,
@@ -1122,6 +1127,7 @@ public:
 			record.arguments = arguments;
 			Record_Draw(record);
 		}
+		return true;
 	}
 
 	void Copy_Texture(TextureId source, const TextureRegion &sourceRegion, TextureId destination,
