@@ -87,7 +87,3 @@ target_link_libraries(corei_googletest INTERFACE
     depsi_googletest
     GTest::gtest
 )
-
-if(WIN32)
-    target_link_libraries(corei_googletest INTERFACE comctl32 imm32 vfw32 winmm)
-endif()

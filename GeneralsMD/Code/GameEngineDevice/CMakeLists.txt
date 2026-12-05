@@ -72,17 +72,10 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameLogic/W3DGameLogic.h
     Include/W3DDevice/GameLogic/W3DGhostObject.h
     Include/W3DDevice/GameLogic/W3DTerrainLogic.h
-#    Include/Win32Device/Common/Win32GameEngine.h
-#    Include/Win32Device/Common/Win32LocalFile.h
-#    Include/Win32Device/Common/Win32LocalFileSystem.h
-    # Linux SDL3/OpenAL devices (Phase 1 - TheSuperHackers @feature CnC_Generals_Linux 07/02/2026)
     Include/SDL3GameEngine.h
     Include/OpenALAudioManager.h
-    # Linux SDL3 input devices (Phase 1.5 - TheSuperHackers @build 10/02/2026 Bender)
     Include/SDL3Device/GameClient/SDL3Mouse.h
     Include/SDL3Device/GameClient/SDL3Keyboard.h
-#    Source/MilesAudioDevice/MilesAudioManager.cpp
-#    Source/VideoDevice/Bink/BinkVideoPlayer.cpp
 #    Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp
 #    Source/W3DDevice/Common/System/W3DRadar.cpp
 #    Source/W3DDevice/Common/Thing/W3DModuleFactory.cpp
@@ -164,43 +157,18 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameLogic/W3DGameLogic.cpp
     Source/W3DDevice/GameLogic/W3DGhostObject.cpp
     Source/W3DDevice/GameLogic/W3DTerrainLogic.cpp
-#    Source/Win32Device/Common/Win32GameEngine.cpp
-#    Source/Win32Device/GameClient/Win32DIMouse.cpp
-#    Source/Win32Device/GameClient/Win32Mouse.cpp
 )
 
-# GeneralsX @TheSuperHackers @build BenderAI 11/02/2026 Separate Windows and Linux platform-specific files
-if(WIN32)
-    # Windows-specific files (DirectX 8, Miles Sound, Win32 API)
-    list(APPEND GAMEENGINEDEVICE_SRC
-#        Source/Win32Device/Common/Win32BIGFile.cpp
-#        Source/Win32Device/Common/Win32BIGFileSystem.cpp
-        ${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Source/Win32Device/Common/Win32GameEngine.cpp
-#        Source/Win32Device/Common/Win32LocalFile.cpp
-#        Source/Win32Device/Common/Win32LocalFileSystem.cpp
-        ${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Source/Win32Device/Common/Win32OSDisplay.cpp
-        ${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Source/Win32Device/GameClient/Win32DIKeyboard.cpp
-#        Source/Win32Device/GameClient/Win32DIMouse.cpp
-        ${CMAKE_SOURCE_DIR}/Core/GameEngineDevice/Source/Win32Device/GameClient/Win32Mouse.cpp
-    )
-else()
-    # Linux-specific files (SDL3, OpenAL+FFmpeg audio, DXVK)
-    list(APPEND GAMEENGINEDEVICE_SRC
-        Source/SDL3GameEngine.cpp
-        Source/SDL3Device/GameClient/SDL3Mouse.cpp
-        Source/SDL3Device/GameClient/SDL3Keyboard.cpp
-        Source/VideoDevice/BinkVideoPlayerStub.cpp
-    )
+list(APPEND GAMEENGINEDEVICE_SRC
+    Source/SDL3GameEngine.cpp
+    Source/SDL3Device/GameClient/SDL3Mouse.cpp
+    Source/SDL3Device/GameClient/SDL3Keyboard.cpp
+)
 
-    # GeneralsX @refactor fbraz3 31/03/2026 OpenALAudioDevice sources moved to Core/GameEngineDevice
-    # OpenALAudioManager.cpp, OpenALAudioStream.cpp, OpenALAudioCache.cpp and FFmpegFile.cpp
-    # are now provided by corei_gameenginedevice_private when SAGE_USE_OPENAL is enabled.
-    # GeneralsX @feature fbraz 11/06/2026 MiniAudio sources also provided by Core when SAGE_USE_MINIAUDIO is enabled.
-    if(NOT SAGE_USE_OPENAL AND NOT SAGE_USE_MINIAUDIO)
-        list(APPEND GAMEENGINEDEVICE_SRC
-            Source/OpenALAudioManager.cpp
-        )
-    endif()
+if(NOT SAGE_USE_OPENAL AND NOT SAGE_USE_MINIAUDIO)
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Source/OpenALAudioManager.cpp
+    )
 endif()
 
 add_library(z_gameenginedevice STATIC)

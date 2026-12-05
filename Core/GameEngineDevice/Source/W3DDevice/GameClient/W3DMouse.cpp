@@ -108,16 +108,6 @@ W3DMouse::W3DMouse()
 
 W3DMouse::~W3DMouse()
 {
-#ifdef _WIN32
-	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	if (m_pDev)
-	{
-		m_pDev->ShowCursor(FALSE);	//kill DX8 cursor
-		Win32Mouse::setCursor(ARROW); //enable default windows cursor
-	}
-#endif
-
 	freeD3DAssets();
 	freeW3DAssets();
 
@@ -333,12 +323,7 @@ void W3DMouse::freeW3DAssets()
 //-------------------------------------------------------------------------------------------------
 void W3DMouse::init()
 {
-
-	//check if system already initialized and texture assets loaded.
-	#ifdef _WIN32
-	Win32Mouse::init();
-	#endif
-	setCursor(ARROW);	//set default starting cursor image
+	setCursor(ARROW);
 
 	WWASSERT(!thread.Is_Running());
 
@@ -355,12 +340,6 @@ void W3DMouse::init()
 //-------------------------------------------------------------------------------------------------
 void W3DMouse::reset()
 {
-
-	// extend
-	#ifdef _WIN32
-	Win32Mouse::reset();
-	#endif
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -372,22 +351,7 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	CriticalSectionClass::LockClass m(mutex);
 
 	m_directionFrame=0;
-#ifdef _WIN32
-	if (m_currentRedrawMode == RM_WINDOWS)
-	{
-		//Windows default cursor needs to refreshed whenever we get a WM_SETCURSOR
-		m_currentD3DCursor=NONE;
-		m_currentW3DCursor=NONE;
-		m_currentPolygonCursor=NONE;
-		setCursorDirection(cursor);
-		if (m_drawing)	//only allow cursor to change when drawing the cursor (once per frame) to fix flickering.
-			Win32Mouse::setCursor(cursor);
-		m_currentCursor = cursor;
-		return;
-	}
-#endif
 
-	// extend
 	Mouse::setCursor( cursor );
 
 	// if we're already on this cursor ignore the rest of code to stop cursor flickering.

@@ -45,27 +45,18 @@
 #include "W3DDevice/GameClient/W3DGameWindowManager.h"
 #include "W3DDevice/GameClient/W3DGameFont.h"
 #include "W3DDevice/GameClient/W3DDisplayStringManager.h"
-#include "VideoDevice/Bink/BinkVideoPlayer.h"
 #ifdef RTS_HAS_FFMPEG
 #include "VideoDevice/FFmpeg/FFmpegVideoPlayer.h"
 #endif
-#include "Win32Device/GameClient/Win32DIKeyboard.h"
-#include "Win32Device/GameClient/Win32DIMouse.h"
-#include "Win32Device/GameClient/Win32Mouse.h"
 #include "W3DDevice/GameClient/W3DMouse.h"
 
-// TheSuperHackers @build 10/02/2026 BenderAI - Phase 1.5 SDL3 input devices
-#ifndef _WIN32
 #include <cstdlib>
 #include "SDL3Device/GameClient/SDL3Mouse.h"
 #include "SDL3Device/GameClient/SDL3Keyboard.h"
-#include "SDL3GameEngine.h"  // For getSDLWindow()
-#endif
+#include "SDL3GameEngine.h"
 #include "W3DDevice/GameClient/W3DSnow.h"
 
 class ThingTemplate;
-
-extern Win32Mouse *TheWin32Mouse;
 
 ///////////////////////////////////////////////////////////////////////////////
 // PROTOTYPES /////////////////////////////////////////////////////////////////
@@ -120,9 +111,9 @@ protected:
   /// Manager for display strings
 	virtual DisplayStringManager *createDisplayStringManager() override { return NEW W3DDisplayStringManager; }
 #ifdef RTS_HAS_FFMPEG
-	virtual VideoPlayerInterface *createVideoPlayer() { return NEW FFmpegVideoPlayer; }
+	virtual VideoPlayerInterface *createVideoPlayer() override { return NEW FFmpegVideoPlayer; }
 #else
-	virtual VideoPlayerInterface *createVideoPlayer() override { return NEW BinkVideoPlayer; }
+	virtual VideoPlayerInterface *createVideoPlayer() override { return nullptr; }
 #endif
 	/// factory for creating the TerrainVisual
 	virtual TerrainVisual *createTerrainVisual() override { return NEW W3DTerrainVisual; }
@@ -134,30 +125,16 @@ protected:
 
 };
 
-// TheSuperHackers @build 10/02/2026 BenderAI - Phase 1.5 SDL3 input factory wiring
 inline Keyboard *W3DGameClient::createKeyboard() {
-#ifndef _WIN32
-	return NEW SDL3Keyboard();  // Linux: SDL3 keyboard
-#else
-	return NEW DirectInputKeyboard;  // Windows: DirectInput keyboard
-#endif
+	return NEW SDL3Keyboard();
 }
 
 inline Mouse *W3DGameClient::createMouse()
 {
-// GeneralsX @bugfix BenderAI 14/03/2026 SDL3 mouse creation must fail fast instead of returning nullptr.
-#ifndef _WIN32
-	// Linux: SDL3 mouse requires the pre-initialized SDL3GameEngine window.
 	SDL3GameEngine* sdlEngine = dynamic_cast<SDL3GameEngine*>(TheGameEngine);
 	if (sdlEngine && sdlEngine->getSDLWindow()) {
 		return NEW SDL3Mouse(sdlEngine->getSDLWindow());
 	}
 	fprintf(stderr, "FATAL: W3DGameClient::createMouse() requires SDL3GameEngine with an initialized SDL window\n");
 	std::abort();
-#else
-	// Windows: W3DMouse (wraps Win32Mouse with 3D cursor)
-	Win32Mouse * mouse = NEW W3DMouse;
-	TheWin32Mouse = mouse;   ///< global cheat for the WndProc()
-	return mouse;
-#endif
 }

@@ -170,7 +170,7 @@ static void drawFramerateBar();
 #include "GameLogic/TerrainLogic.h"
 #endif
 
-#include "WinMain.h"
+extern HWND ApplicationHWnd;
 
 
 // DEFINE AND ENUMS ///////////////////////////////////////////////////////////

@@ -1,7 +1,4 @@
-# GeneralsX @build BenderAI 13/02/2026 Disable Miles/Bink for Linux (Windows-only)
 set(GAMEENGINEDEVICE_SRC
-#    Include/MilesAudioDevice/MilesAudioManager.h
-#    Include/VideoDevice/Bink/BinkVideoPlayer.h (see GeneralsMD/Code/GameEngineDevice/Include/W3DDevice/GameClient/W3DGameClient.h createVideoPlayer)
 #    Include/W3DDevice/Common/W3DConvert.h
     Include/W3DDevice/Common/W3DFunctionLexicon.h
 #    Include/W3DDevice/Common/W3DModuleFactory.h
@@ -254,30 +251,10 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameLogic/W3DTerrainLogic.cpp
 )
 
-# GeneralsX @build BenderAI 13/02/2026 Platform-specific file implementations
-if(WIN32)
-    # Windows-specific files (use Windows API for filesystem)
-    list(APPEND GAMEENGINEDEVICE_SRC
-        Include/MilesAudioDevice/MilesAudioManager.h
-        Include/VideoDevice/Bink/BinkVideoPlayer.h
-        Include/Win32Device/Common/Win32LANInterface.h
-        Include/Win32Device/Common/Win32LocalFile.h
-        Include/Win32Device/Common/Win32LocalFileSystem.h
-        Source/MilesAudioDevice/MilesAudioManager.cpp
-        Source/VideoDevice/Bink/BinkVideoPlayer.cpp
-        Source/Win32Device/Common/Win32LANInterface.cpp
-        Source/Win32Device/Common/Win32LocalFile.cpp
-        Source/Win32Device/Common/Win32LocalFileSystem.cpp
-#        Source/Win32Device/Common/Win32OSDisplay.cpp
-#        Source/Win32Device/GameClient/Win32DIKeyboard.cpp
-    )
-else()
-    # GeneralsX @refactor Mr. Meesseeks 17/09/2026 POSIX network interface implementation
-    list(APPEND GAMEENGINEDEVICE_SRC
-        Include/StdDevice/Common/StdLANInterface.h
-        Source/StdDevice/Common/StdLANInterface.cpp
-    )
-endif()
+list(APPEND GAMEENGINEDEVICE_SRC
+    Include/StdDevice/Common/StdLANInterface.h
+    Source/StdDevice/Common/StdLANInterface.cpp
+)
 
 list(APPEND GAMEENGINEDEVICE_SRC
     Include/StdDevice/Common/StdLocalFile.h
@@ -306,12 +283,6 @@ target_link_libraries(corei_gameenginedevice_public INTERFACE
     corei_gameengine_public
     core_retail_shader_cross
 )
-
-if(WIN32)
-    target_link_libraries(corei_gameenginedevice_public INTERFACE
-        d3d8lib
-    )
-endif()
 
 # GeneralsX @build BenderAI 13/02/2026 OpenAL audio library for Linux
 # GeneralsX @bugfix fbraz 10/03/2026 Use FetchContent target when available, fallback to find_package
