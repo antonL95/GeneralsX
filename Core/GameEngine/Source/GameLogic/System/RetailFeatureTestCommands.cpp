@@ -1,9 +1,12 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailFeatureTestCommands.h"
 
+#include "Common/MessageStream.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
+#include "GameClient/CommandButtonRules.h"
+#include "GameClient/ControlBar.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/ArmorSet.h"
 #include "GameLogic/GameLogic.h"
@@ -11,6 +14,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Weapon.h"
@@ -177,6 +181,39 @@ void neutral(const RetailTestCommands::Context& ctx)
 	second->setPlayerRelationship(first, NEUTRAL);
 }
 
+void queueButton(const RetailTestCommands::Context& ctx)
+{
+	Object* producer = ctx.requireObject(true);
+	if (!producer || !ctx.player || producer->getControllingPlayer() != ctx.player)
+		return;
+
+	ProductionUpdateInterface* production = producer->getProductionUpdateInterface();
+	const CommandSet* set = TheRetailCommandCatalog
+		? TheRetailCommandCatalog->findCommandSet(producer->getCommandSetString()) : nullptr;
+	for (Int slot = 0; production && set && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
+	{
+		const CommandButton* button = set->getCommandButton(slot);
+		if (!button || button->getCommandType() != GUI_COMMAND_UNIT_BUILD || !button->getThingTemplate() ||
+			button->getName().compareNoCase(ctx.argument) != 0)
+			continue;
+
+		const PlayerIndex player = ctx.player->getPlayerIndex();
+		GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+		select->friend_setPlayerIndex(player);
+		select->appendBooleanArgument(TRUE);
+		select->appendObjectIDArgument(producer->getID());
+		GameMessage* queue = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UNIT_CREATE);
+		queue->friend_setPlayerIndex(player);
+		queue->appendIntegerArgument(button->getThingTemplate()->getTemplateID());
+		queue->appendIntegerArgument(production->requestUniqueUnitID());
+		std::fprintf(stderr, "TEST frame %u: feature-queuebutton %s on object %u player=%d\n",
+			ctx.frame, ctx.argument, static_cast<unsigned>(producer->getID()), player);
+		return;
+	}
+	std::fprintf(stderr, "TEST frame %u: feature-queuebutton cannot resolve %s on object %u\n",
+		ctx.frame, ctx.argument, static_cast<unsigned>(producer->getID()));
+}
+
 void registerCase(const RetailTestCommands::Context& ctx)
 {
 	if (!rowsPath())
@@ -269,6 +306,7 @@ void registerRetailFeatureTestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("feature-neutral", neutral);
+	registerAction("feature-queuebutton", queueButton);
 	registerAction("feature-case", registerCase);
 	registerAction("feature-row", reportCase);
 #endif
