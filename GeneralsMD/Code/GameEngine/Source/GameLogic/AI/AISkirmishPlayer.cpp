@@ -815,16 +815,6 @@ Bool isRetailDefenseRecruit(const Object& object)
 			(object.isKindOf(KINDOF_CAN_ATTACK) || object.isKindOf(KINDOF_HERO) || object.isKindOf(KINDOF_SUPPORT))));
 }
 
-Bool isRetailTacticRecruit(const Object& object, const Player& owner)
-{
-	const AIUpdateInterface* ai = object.getAI();
-	if (object.getTeam() != owner.getDefaultTeam() || !object.isMobile() || !ai || !ai->isIdle() ||
-		object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object))
-		return FALSE;
-	const auto* horde = static_cast<const HordeAIUpdate*>(object.findUpdateModule(NAMEKEY("HordeAIUpdate")));
-	return !horde || (!horde->hasAttackOrder() && !horde->hasGuardOrder());
-}
-
 Bool isRetailFarmRaider(const Object& object)
 {
 	return !object.isKindOf(KINDOF_ARCHER) && !object.isKindOf(KINDOF_HERO) &&
@@ -2422,6 +2412,25 @@ void AISkirmishPlayer::syncRetailUnitRegistry()
 	m_retailUnitRegistry.insert(m_retailUnitRegistry.end(), joined.begin(), joined.end());
 }
 
+Bool AISkirmishPlayer::isRetailRecruitReserved(ObjectID unit, ObjectID allowedTarget) const
+{
+	return std::any_of(m_retailTargets.begin(), m_retailTargets.end(), [&](const RetailTacticalTarget& request) {
+		return request.object != allowedTarget &&
+			std::find(request.reservedMembers.begin(), request.reservedMembers.end(), unit) != request.reservedMembers.end();
+	});
+}
+
+Bool AISkirmishPlayer::isRetailTacticRecruit(const Object& object) const
+{
+	const AIUpdateInterface* ai = object.getAI();
+	if (object.getTeam() != m_player->getDefaultTeam() || !object.isMobile() || !ai || !ai->isIdle() ||
+		object.isDisabled() || object.getContainedBy() || !isRetailDefenseRecruit(object) ||
+		isRetailRecruitReserved(object.getID()))
+		return FALSE;
+	const auto* horde = static_cast<const HordeAIUpdate*>(object.findUpdateModule(NAMEKEY("HordeAIUpdate")));
+	return !horde || (!horde->hasAttackOrder() && !horde->hasGuardOrder());
+}
+
 void AISkirmishPlayer::collectRetailAreaHeal()
 {
 	for (TeamPrototype* prototype : *m_player->getPlayerTeams())
@@ -2566,7 +2575,7 @@ Bool AISkirmishPlayer::updateRetailFlagCapture(const std::vector<Object*>& owned
 	std::vector<Object*> recruits;
 	for (ObjectID id : m_retailUnitRegistry)
 		if (Object* unit = TheGameLogic->findObjectByID(id); unit && !unit->isEffectivelyDead() &&
-			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit, *m_player))
+			(unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_SUPPORT)) && isRetailTacticRecruit(*unit))
 			recruits.push_back(unit);
 	if (recruits.empty() || !closestFlagTo(*recruits.front()->getPosition()))
 		return FALSE;
@@ -2804,7 +2813,7 @@ Bool AISkirmishPlayer::updateRetailFarmRaid(const std::vector<Object*>& soldiers
 
 	std::vector<Object*> roster;
 	for (Object* unit : soldiers)
-		if (unit->isAbleToAttack() && isRetailTacticRecruit(*unit, *m_player) && isRetailFarmRaider(*unit) &&
+		if (unit->isAbleToAttack() && isRetailTacticRecruit(*unit) && isRetailFarmRaider(*unit) &&
 			(!raid.issuedFrame || std::find(raid.members.begin(), raid.members.end(), unit->getID()) != raid.members.end()))
 			roster.push_back(unit);
 	const size_t minimum = raid.issuedFrame || phase == 0 ? 1 : 2;
@@ -2912,7 +2921,7 @@ Bool AISkirmishPlayer::updateRetailRoamingDefense(const std::vector<Object*>& so
 		return FALSE;
 	m_retailRoamNextFrame = frame + 5 * LOGICFRAMES_PER_SECOND;
 	const auto recruit = std::find_if(soldiers.begin(), soldiers.end(), [&](const Object* object) {
-		return object->isAbleToAttack() && isRetailTacticRecruit(*object, *m_player) &&
+		return object->isAbleToAttack() && isRetailTacticRecruit(*object) &&
 			object->getAI()->canAcceptRetailPlannerOrder(FALSE);
 	});
 	if (recruit == soldiers.end())
@@ -4104,8 +4113,18 @@ void AISkirmishPlayer::updateRetail()
 		}
 		if (missing || (target.retiring && teamCount(target) == 0))
 			target = {};
-		else if (trace && rules->tacticalTargets[i] == RETAIL_TARGET_OPPORTUNITY && teamCount(target) > 0)
-			std::fprintf(stderr, "AI_OPPORTUNITY_HELD\t%u\t%d\t%d\t%d\n", frame, playerIndex, target.object, teamCount(target));
+		else
+		{
+			if (target.retiring)
+				target.reservedMembers.clear();
+			else
+				std::erase_if(target.reservedMembers, [this](ObjectID id) {
+					const Object* unit = TheGameLogic->findObjectByID(id);
+					return !unit || unit->isEffectivelyDead() || unit->getTeam() != m_player->getDefaultTeam();
+				});
+			if (trace && rules->tacticalTargets[i] == RETAIL_TARGET_OPPORTUNITY && teamCount(target) > 0)
+				std::fprintf(stderr, "AI_OPPORTUNITY_HELD\t%u\t%d\t%d\t%d\n", frame, playerIndex, target.object, teamCount(target));
+		}
 	}
 	}
 	const auto slotLimit = [&](size_t i) {
@@ -4374,7 +4393,7 @@ void AISkirmishPlayer::updateRetail()
 			{
 				for (Object* unit : soldiers)
 				{
-					if (!unit->isAbleToAttack() || !isRetailTacticRecruit(*unit, *m_player))
+					if (!unit->isAbleToAttack() || !isRetailTacticRecruit(*unit))
 						continue;
 					if (auto* horde = static_cast<HordeAIUpdate*>(unit->findUpdateModule(NAMEKEY("HordeAIUpdate"))))
 						horde->issuePlannerOrder(nullptr, expansion.point);
@@ -4495,14 +4514,15 @@ void AISkirmishPlayer::updateRetail()
 			scouting = former != m_retailObjectives.end() && std::get<0>(former->first) == unit->getID() &&
 				std::get<1>(former->first) == INVALID_ID;
 		}
-		if (ready || scouting)
+		if (ready || scouting || isRetailRecruitReserved(unit->getID()))
 			wave.emplace_back(unit, ready);
 	}
 	}
 	if (wave.empty() && !ringPickup)
 		return;
 	const auto eligible = [&](const Object& unit, const Object* objective, UnsignedInt owner, const Coord3D& point) -> Bool {
-		if (m_retailObjectives.contains({unit.getID(), objective ? objective->getID() : INVALID_ID, owner}))
+		const ObjectID objectiveID = objective ? objective->getID() : INVALID_ID;
+		if (isRetailRecruitReserved(unit.getID(), objectiveID) || m_retailObjectives.contains({unit.getID(), objectiveID, owner}))
 			return FALSE;
 		if (objective)
 			return canRetailTacticAttack(unit, *objective);
@@ -4600,7 +4620,7 @@ void AISkirmishPlayer::updateRetail()
 			if (!object->isKindOf(KINDOF_STRUCTURE) || !object->isKindOf(KINDOF_IMMOBILE) || !visibleEnemy(*object))
 				continue;
 			TacticalCandidate candidate{object, object->getPosition(), object->getTeam()->getID(), object->getShroudedStatus(playerIndex)};
-			if (!objectiveDistance(object, candidate.owner, *candidate.position, RETAIL_ATTACK_WAVE_MIN_UNITS, candidate.distance))
+			if (!objectiveDistance(object, candidate.owner, *candidate.position, 1, candidate.distance))
 				continue;
 			if (object->isKindOf(KINDOF_COMMANDCENTER) || object->isKindOf(KINDOF_FS_BASE_DEFENSE))
 				candidate.distance += sqr(RETAIL_DEFENDED_TARGET_DISTANCE);
@@ -4623,6 +4643,7 @@ void AISkirmishPlayer::updateRetail()
 					const auto* horde = static_cast<const HordeAIUpdate*>(unit->findUpdateModule(NAMEKEY("HordeAIUpdate")));
 					if (!ai || !ai->isIdle() || !ai->canAcceptRetailPlannerOrder(FALSE) || !unit->isMobile() ||
 						unit->isDisabled() || unit->getContainedBy() || unit->getTeam() != m_player->getDefaultTeam() ||
+						isRetailRecruitReserved(unit->getID()) ||
 						(horde && horde->hasGuardOrder()) ||
 						m_retailObjectives.contains({unit->getID(), candidate.id(), candidate.owner}) ||
 						collectingRing.contains(unit->getID()) || !canCollectRetailRing(*unit, *ringPickup))
@@ -4792,17 +4813,25 @@ void AISkirmishPlayer::updateRetail()
 	}
 	if (chosenKind == RETAIL_TARGET_OPPORTUNITY)
 		recruitLimit = std::min(recruitLimit, RETAIL_OPPORTUNITY_TEAM_CAP);
+	auto& assigned = m_retailTargets[chosenSlot];
+	const Bool structureRequest = target && chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE;
 	Real threatAtSelection = 0.0f;
 	if (target && !chosen->defense && !chosen->collector)
 	{
-		auto& slot = m_retailTargets[chosenSlot];
-		if (chosenKind == RETAIL_TARGET_ENEMY_STRUCTURE && slot.requestMinimum == 0)
-			slot.requestMinimum = GameLogicRandomValue(RETAIL_STRUCTURE_TEAM_MINIMUM_LOW, RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH);
-		Real selectedThreat = slot.selectedThreat;
-		if (slot.selectedFrame == 0)
+		if (structureRequest && assigned.requestMinimum == 0)
+			assigned.requestMinimum = GameLogicRandomValue(RETAIL_STRUCTURE_TEAM_MINIMUM_LOW, RETAIL_STRUCTURE_TEAM_MINIMUM_HIGH);
+		Real selectedThreat = assigned.selectedThreat;
+		if (assigned.selectedFrame == 0)
 		{
 			pointRetailThreatScan(*target->getPosition(), frame);
 			selectedThreat = m_retailThreatScan.total;
+			if (structureRequest)
+			{
+				assigned.object = target->getID();
+				assigned.owner = objectiveOwner;
+				assigned.selectedFrame = frame;
+				assigned.selectedThreat = selectedThreat;
+			}
 		}
 		refreshRetailThreatScan(frame);
 		RetailBattleSite record;
@@ -4814,15 +4843,27 @@ void AISkirmishPlayer::updateRetail()
 		{
 			if (!eligible(*entry.first, target, objectiveOwner, *destination))
 				continue;
+			if (structureRequest)
+			{
+				const ObjectID id = entry.first->getID();
+				auto& members = assigned.reservedMembers;
+				if (std::find(members.begin(), members.end(), id) == members.end())
+					members.push_back(id);
+				continue;
+			}
 			team.push_back(entry.first);
 			if (team.size() >= recruitLimit)
 				break;
 		}
-		if (team.size() < static_cast<size_t>(slot.requestMinimum))
+		if (structureRequest)
+			for (ObjectID id : assigned.reservedMembers)
+				if (const Object* member = TheGameLogic->findObjectByID(id))
+					team.push_back(member);
+		if (team.size() < static_cast<size_t>(assigned.requestMinimum))
 		{
 			if (trace)
 				std::fprintf(stderr, "AI_TEAM_HOLD\t%u\t%d\t%d\t%zu\t%d\n", frame, playerIndex, target->getID(),
-					team.size(), slot.requestMinimum);
+					team.size(), assigned.requestMinimum);
 			return;
 		}
 		const Bool full = chosenKind == RETAIL_TARGET_OPPORTUNITY && team.size() >= RETAIL_OPPORTUNITY_TEAM_CAP;
@@ -4856,6 +4897,15 @@ void AISkirmishPlayer::updateRetail()
 	};
 	if (chosen->collector)
 		issueOrder(chosen->collector, TRUE);
+	else if (structureRequest)
+	{
+		for (ObjectID id : assigned.reservedMembers)
+			if (Object* member = TheGameLogic->findObjectByID(id);
+				member && eligible(*member, target, objectiveOwner, *destination))
+				issueOrder(member, FALSE);
+		assigned.reservedMembers.clear();
+		assigned.requestMinimum = 0;
+	}
 	else
 	{
 		for (const auto& [unit, ready] : wave)
@@ -4867,7 +4917,6 @@ void AISkirmishPlayer::updateRetail()
 				break;
 		}
 	}
-	auto& assigned = m_retailTargets[chosenSlot];
 	if (committed > 0 && assigned.selectedFrame == 0)
 	{
 		assigned = {chosen->id(), chosen->defendedID(), objectiveOwner, frame, FALSE};
@@ -5195,6 +5244,30 @@ void AISkirmishPlayer::xfer( Xfer *xfer )
 void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	std::function<void(Xfer*)> reservedMembers;
+	if (loading || std::any_of(m_retailTargets.begin(), m_retailTargets.end(), [](const RetailTacticalTarget& request) {
+			return !request.reservedMembers.empty();
+		}))
+	{
+		reservedMembers = [this, loading](Xfer* x) {
+			UnsignedInt slots = static_cast<UnsignedInt>(m_retailTargets.size());
+			x->xferUnsignedInt(&slots);
+			for (UnsignedInt i = 0; i < slots; ++i)
+			{
+				std::vector<ObjectID> members;
+				if (!loading)
+					members = m_retailTargets[i].reservedMembers;
+				UnsignedInt count = static_cast<UnsignedInt>(members.size());
+				x->xferUnsignedInt(&count);
+				if (loading)
+					members.resize(count);
+				for (ObjectID& id : members)
+					x->xferObjectID(&id);
+				if (loading && i < m_retailTargets.size())
+					m_retailTargets[i].reservedMembers = std::move(members);
+			}
+		};
+	}
 	RetailSaveBlocks::transferSection(xfer, loading, present, {
 		{"skirmish-spending", [this, loading](Xfer* x) {
 			x->xferUnsignedInt(&m_retailLastFarmFrame);
@@ -5269,6 +5342,10 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 		}, [this] {
 			for (auto& target : m_retailTargets)
 				target.requestMinimum = 0;
+		}},
+		{"skirmish-target-reservations", reservedMembers, [this] {
+			for (auto& target : m_retailTargets)
+				target.reservedMembers.clear();
 		}},
 		{"skirmish-threat-scan", [this, loading](Xfer* x) {
 			x->xferCoord3D(&m_retailThreatScan.point);
