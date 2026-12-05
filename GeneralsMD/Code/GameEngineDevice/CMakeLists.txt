@@ -73,7 +73,6 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameLogic/W3DGhostObject.h
     Include/W3DDevice/GameLogic/W3DTerrainLogic.h
     Include/SDL3GameEngine.h
-    Include/OpenALAudioManager.h
     Include/SDL3Device/GameClient/SDL3Mouse.h
     Include/SDL3Device/GameClient/SDL3Keyboard.h
 #    Source/W3DDevice/Common/System/W3DFunctionLexicon.cpp
@@ -165,12 +164,6 @@ list(APPEND GAMEENGINEDEVICE_SRC
     Source/SDL3Device/GameClient/SDL3Keyboard.cpp
 )
 
-if(NOT SAGE_USE_OPENAL AND NOT SAGE_USE_MINIAUDIO)
-    list(APPEND GAMEENGINEDEVICE_SRC
-        Source/OpenALAudioManager.cpp
-    )
-endif()
-
 add_library(z_gameenginedevice STATIC)
 
 target_sources(z_gameenginedevice PRIVATE ${GAMEENGINEDEVICE_SRC})
@@ -220,19 +213,6 @@ target_link_libraries(z_gameenginedevice PUBLIC
 if(SAGE_USE_SDL3)
     target_link_libraries(z_gameenginedevice PUBLIC sdl3lib)
 endif()
-# Phase 3: Video playback (FFmpeg) + Phase 2: Audio decoding (FFmpeg)
-# GeneralsX @feature BenderAI 21/02/2026 OpenAL audio backend (Audio + Video via FFmpeg)
-if(SAGE_USE_OPENAL)
-    # GeneralsX @build fbraz 24/02/2026 - On macOS prefer openal-soft over deprecated Apple framework
-    # GeneralsX @bugfix fbraz 10/03/2026 - openal.cmake included from root CMakeLists.txt; OpenAL::OpenAL already defined
-    if(NOT TARGET OpenAL::OpenAL)
-        find_package(OpenAL REQUIRED)
-    endif()
-    target_link_libraries(z_gameenginedevice PUBLIC OpenAL::OpenAL)
-    # GeneralsX @refactor fbraz3 31/03/2026 Private include for OpenALAudioCache.h now provided by corei_gameenginedevice_private
-endif()
-
-# GeneralsX @feature fbraz 11/06/2026 MiniAudio audio backend (alternative to OpenAL)
 if(SAGE_USE_MINIAUDIO)
     if(NOT TARGET miniaudio_lib)
         message(FATAL_ERROR "SAGE_USE_MINIAUDIO is ON but miniaudio_lib target not found. Include cmake/miniaudio.cmake first.")

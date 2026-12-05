@@ -8,8 +8,7 @@ option(RTS_BUILD_OPTION_DEEP_CRC "Enable deep CRC snapshots on sync mismatch" ON
 
 # Linux/macOS audio and windowing options
 option(SAGE_USE_SDL3 "Use SDL3 for windowing/input (Linux/macOS)" OFF)
-option(SAGE_USE_OPENAL "Use OpenAL for audio backend (Linux/macOS) [LEGACY/DEPRECATED]" OFF)
-option(SAGE_USE_MINIAUDIO "Use MiniAudio for audio backend (Linux/macOS)" OFF)
+option(SAGE_USE_MINIAUDIO "Use MiniAudio for audio backend (Linux/macOS)" ON)
 
 # GeneralsX @feature BenderAI 21/04/2026 In-game update checker via GitHub Releases API (SDL3+libcurl builds only)
 # Default ON when SDL3 is enabled, but only if the user has not explicitly set SAGE_UPDATE_CHECK.
@@ -40,7 +39,6 @@ add_feature_info(AddressSanitizer RTS_BUILD_OPTION_ASAN "Building with address s
 add_feature_info(FFmpegSupport RTS_BUILD_OPTION_FFMPEG "Building with FFmpeg support")
 add_feature_info(DeepCRC RTS_BUILD_OPTION_DEEP_CRC "Enable deep CRC snapshots on sync mismatch")
 add_feature_info(SDL3Windowing SAGE_USE_SDL3 "Using SDL3 for windowing (Linux/macOS)")
-add_feature_info(OpenALAudio SAGE_USE_OPENAL "Using OpenAL for audio (Legacy/Deprecated)")
 add_feature_info(MiniAudioAudio SAGE_USE_MINIAUDIO "Using MiniAudio for audio (Linux/macOS - Primary)")
 add_feature_info(UpdateCheck SAGE_UPDATE_CHECK "In-game update check via GitHub Releases API")
 add_feature_info(SagePatch RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS)")
@@ -86,12 +84,6 @@ if(SAGE_USE_SDL3)
     message(STATUS "SDL3 windowing backend enabled")
 endif()
 
-if(SAGE_USE_OPENAL)
-    target_compile_definitions(core_config INTERFACE SAGE_USE_OPENAL)
-    message(STATUS "OpenAL audio backend enabled")
-endif()
-
-# GeneralsX @feature fbraz 11/06/2026 MiniAudio audio backend (alternative to OpenAL)
 if(SAGE_USE_MINIAUDIO)
     target_compile_definitions(core_config INTERFACE SAGE_USE_MINIAUDIO)
     message(STATUS "MiniAudio audio backend enabled")

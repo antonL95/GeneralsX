@@ -80,7 +80,6 @@ modules:
           -DRTS_BUILD_OPTION_DEBUG=OFF \
           -DRTS_BUILD_OPTION_FFMPEG=ON \
           -DSAGE_USE_SDL3=ON \
-          -DSAGE_USE_OPENAL=OFF \
           -DSAGE_USE_MINIAUDIO=ON \
           -DSAGE_USE_GLM=ON \
           -DSAGE_UPDATE_CHECK=ON \
