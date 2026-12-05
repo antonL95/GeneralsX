@@ -135,6 +135,19 @@ Render::TextureId W3DLayerPost::Apply(Render::TextureId scene, const W3DLayerPos
 	return scene;
 }
 
+bool W3DLayerPost::Can_Draw_Into(Render::TextureId texture, int width, int height) const
+{
+	if (!texture)
+		return false;
+	for (int index = 0; index < TargetCount; ++index)
+	{
+		const auto target = static_cast<Target>(index);
+		if (target != GlowDepth && Targets[target].value == texture.value)
+			return Target_Width(target) == width && Target_Height(target) == height;
+	}
+	return false;
+}
+
 W3DLayerPostCounts W3DLayerPost::Counts() const
 {
 	W3DLayerPostCounts counts;

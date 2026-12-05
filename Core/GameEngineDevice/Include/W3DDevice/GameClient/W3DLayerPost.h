@@ -32,6 +32,7 @@ public:
 
 	void Resize(int width, int height, int glowSize);
 	Render::TextureId Apply(Render::TextureId scene, const W3DLayerPostSettings &settings);
+	bool Can_Draw_Into(Render::TextureId texture, int width, int height) const;
 	W3DLayerPostCounts Counts() const;
 
 	static bool Test_Flags(W3DLayerPostSettings &settings);

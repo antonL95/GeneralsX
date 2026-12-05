@@ -14,6 +14,14 @@ class W3DLayerMeshDraw;
 class W3DLayerTerrainScene;
 class W3DLayerTextures;
 
+class W3DLayerInterfacePass
+{
+public:
+	virtual ~W3DLayerInterfacePass() = default;
+	virtual bool Prepare(Render::Device &, W3DLayerTextures &) = 0;
+	virtual void Draw(Render::Device &, const Render::TargetFormats &, int width, int height) = 0;
+};
+
 struct W3DLayerPicture
 {
 	const std::uint8_t *pixels = nullptr;
@@ -42,6 +50,7 @@ public:
 	void Set_Samples(std::uint32_t samples);
 	std::uint32_t Samples() const { return Scene.formats.samples; }
 	void Set_Post(const W3DLayerPostSettings &settings, int glowSize);
+	void Set_Interface_Pass(std::unique_ptr<W3DLayerInterfacePass> pass);
 	void Set_Old_Scene(const W3DLayerPicture *picture) { OldScene = picture; }
 	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
@@ -64,6 +73,7 @@ private:
 	explicit W3DLayerFrame(std::unique_ptr<Render::Device> device);
 	bool Ensure_Scene(int width, int height);
 	void Begin_Scene_Pass();
+	Render::TextureId Draw_Interface(Render::TextureId postOutput, int width, int height);
 	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
 	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
 	void Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height);
@@ -75,6 +85,7 @@ private:
 	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
 	std::unique_ptr<W3DLayerTerrainScene> TerrainScene;
 	std::unique_ptr<W3DLayerPost> Post;
+	std::unique_ptr<W3DLayerInterfacePass> InterfacePass;
 	W3DLayerPostSettings PostSettings;
 	int GlowSize = 0;
 	const W3DLayerPicture *OldScene = nullptr;
@@ -86,6 +97,9 @@ private:
 	Render::TextureId OldFrame;
 	int OldFrameWidth = 0;
 	int OldFrameHeight = 0;
+	Render::TextureId InterfaceColor;
+	int InterfaceWidth = 0;
+	int InterfaceHeight = 0;
 	int TargetWidth = 0;
 	int TargetHeight = 0;
 	bool HasRamp = false;

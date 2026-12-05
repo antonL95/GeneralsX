@@ -3101,6 +3101,14 @@ AGAIN:
 					TheW3DPostProcess->endSceneAndApply();
 				}
 
+#ifdef SAGE_USE_SDL3
+				if (m_layerFrame && std::getenv("GENERALSX_TEST_LAYER_UI_BACKGROUND") && PictureDump::Wanted(TheGameLogic->getFrame()))
+				{
+					std::string background = PictureDump::Path(TheGameLogic->getFrame());
+					background.insert(background.rfind('.'), "-ui-background");
+					PictureDump::Write_Back_Buffer(background);
+				}
+#endif
 				DX8Wrapper::Draw_List_Label("interface");
 				const DrawFileCheck::Scope interfaceFiles(FALSE);
 				TheInGameUI->DRAW();

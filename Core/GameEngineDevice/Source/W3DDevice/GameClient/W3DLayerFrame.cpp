@@ -31,6 +31,9 @@ W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device)
 
 W3DLayerFrame::~W3DLayerFrame()
 {
+	InterfacePass.reset();
+	if (InterfaceColor)
+		Layer->Release_Texture(InterfaceColor);
 	TerrainScene.reset();
 	MeshDraw.reset();
 	if (Scene.color)
@@ -69,6 +72,16 @@ void W3DLayerFrame::Set_Post(const W3DLayerPostSettings &settings, int glowSize)
 {
 	PostSettings = settings;
 	GlowSize = glowSize;
+}
+
+void W3DLayerFrame::Set_Interface_Pass(std::unique_ptr<W3DLayerInterfacePass> pass)
+{
+	InterfacePass = std::move(pass);
+	if (!InterfacePass && InterfaceColor)
+	{
+		Layer->Release_Texture(InterfaceColor);
+		InterfaceColor = {};
+	}
 }
 
 bool W3DLayerFrame::Ensure_Scene(int width, int height)
@@ -231,6 +244,56 @@ void W3DLayerFrame::Begin_Scene_Pass()
 	Layer->Begin_Pass(scene);
 }
 
+Render::TextureId W3DLayerFrame::Draw_Interface(Render::TextureId postOutput, int width, int height)
+{
+	if (!postOutput || !InterfacePass || !InterfacePass->Prepare(*Layer, *Mirrors))
+		return {};
+	Mirrors->Flush();
+	Layer->Flush_Uploads();
+
+	Render::TextureId output = postOutput;
+	const bool sceneTarget = postOutput.value == Scene.resolved.value ||
+		(Scene.formats.samples == 1 && postOutput.value == Scene.color.value);
+	if (!sceneTarget && !Post->Can_Draw_Into(postOutput, width, height))
+	{
+		if (!InterfaceColor || width != InterfaceWidth || height != InterfaceHeight)
+		{
+			if (InterfaceColor)
+				Layer->Release_Texture(InterfaceColor);
+			Render::TextureDesc desc;
+			desc.format = Render::PixelFormat::BGRA8;
+			desc.width = static_cast<std::uint32_t>(width);
+			desc.height = static_cast<std::uint32_t>(height);
+			desc.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::Sampled |
+				Render::TextureUsage::CopySource | Render::TextureUsage::CopyDestination;
+			desc.label = "interface composite";
+			InterfaceColor = Layer->Create_Texture(desc);
+			InterfaceWidth = width;
+			InterfaceHeight = height;
+		}
+		if (!InterfaceColor)
+			return {};
+		Render::TextureRegion region;
+		region.width = static_cast<std::uint32_t>(width);
+		region.height = static_cast<std::uint32_t>(height);
+		Layer->Copy_Texture(postOutput, region, InterfaceColor, region);
+		output = InterfaceColor;
+	}
+
+	Render::TargetFormats formats;
+	formats.color[0] = Render::PixelFormat::BGRA8;
+	formats.colorCount = 1;
+	Render::PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = output;
+	pass.color[0].load = Render::LoadAction::Load;
+	pass.label = "interface";
+	Layer->Begin_Pass(pass);
+	InterfacePass->Draw(*Layer, formats, width, height);
+	Layer->End_Pass();
+	return output;
+}
+
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
 	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
@@ -274,8 +337,9 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	const int postWidth = fromOldScene ? OldSceneWidth : gameWidth;
 	const int postHeight = fromOldScene ? OldSceneHeight : gameHeight;
 
-	const bool showOld = oldFrame != nullptr && OldFrame;
-	const Render::TextureId shown = showOld ? OldFrame : postOutput;
+	const auto interfaceOutput = Draw_Interface(postOutput, postWidth, postHeight);
+	const bool showOld = !interfaceOutput && oldFrame != nullptr && OldFrame;
+	const Render::TextureId shown = interfaceOutput ? interfaceOutput : showOld ? OldFrame : postOutput;
 	const int shownWidth = showOld ? OldFrameWidth : postWidth;
 	const int shownHeight = showOld ? OldFrameHeight : postHeight;
 
