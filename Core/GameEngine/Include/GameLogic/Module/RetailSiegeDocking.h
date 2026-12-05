@@ -89,6 +89,7 @@ private:
 	Real m_wallSearchDistance = 0;
 	Bool m_evacuate = FALSE;
 	Bool m_skipAdjustPosition = FALSE;
+	Bool m_faceDockRetry = FALSE;
 };
 
 class SiegeDeploySpecialPower final : public SpecialPowerModule

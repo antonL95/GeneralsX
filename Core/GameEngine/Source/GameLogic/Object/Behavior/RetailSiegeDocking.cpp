@@ -243,6 +243,7 @@ Bool SiegeAIUpdate::chooseSocket(SiegeDockingBehavior& wall, CommandSourceType s
 	m_rejected |= 1 << selected;
 	m_dockPosition = sockets[selected].position;
 	m_dockFacing = sockets[selected].facing;
+	wall.release(carrier);
 	wall.reserve(carrier, selected);
 	if (closest > 0.0f)
 	{
@@ -271,6 +272,7 @@ Bool SiegeAIUpdate::chooseNearbyWall(const Object& wall, CommandSourceType sourc
 		const Real rightDistance = distanceSquared(center, *right->getPosition());
 		return leftDistance == rightDistance ? left->getID() < right->getID() : leftDistance < rightDistance;
 	});
+	const Int rejected = m_rejected;
 	for (Object* candidate : candidates)
 	{
 		m_rejected = 0;
@@ -280,6 +282,7 @@ Bool SiegeAIUpdate::chooseNearbyWall(const Object& wall, CommandSourceType sourc
 			return TRUE;
 		}
 	}
+	m_rejected = rejected;
 	return FALSE;
 }
 
@@ -308,6 +311,7 @@ Bool SiegeAIUpdate::beginDock(Object* wall, const SiegeDeploySpecialPowerModuleD
 void SiegeAIUpdate::setPhase(Phase phase)
 {
 	m_phase = phase;
+	m_faceDockRetry = FALSE;
 	Object* carrier = getObject();
 	carrier->clearModelConditionState(MODELCONDITION_UNPACKING);
 	carrier->clearModelConditionState(MODELCONDITION_PACKING);
@@ -477,8 +481,9 @@ UpdateSleepTime SiegeAIUpdate::update()
 			setPhase(Lowering);
 			m_deadline = frame + m_lowerDelay;
 		}
-		else if (isIdle() && !aligned)
+		else if (isIdle() && (!aligned || m_faceDockRetry))
 		{
+			m_faceDockRetry = FALSE;
 			Coord3D lookAt = *carrier->getPosition();
 			lookAt.x += WWMath::CosTrig(m_dockFacing);
 			lookAt.y += WWMath::SinTrig(m_dockFacing);
@@ -486,9 +491,13 @@ UpdateSleepTime SiegeAIUpdate::update()
 		}
 		else if (isIdle())
 		{
-			wall->release(carrier);
-			if (!chooseSocket(*wall, CMD_FROM_AI) && !chooseNearbyWall(*target, CMD_FROM_AI))
-				resetDock();
+			if (!chooseSocket(*wall, CMD_FROM_AI))
+			{
+				if (chooseNearbyWall(*target, CMD_FROM_AI))
+					wall->release(carrier);
+				else
+					m_faceDockRetry = TRUE;
+			}
 		}
 	}
 	if (m_phase == Lowering && frame >= m_deadline)
@@ -511,7 +520,15 @@ UpdateSleepTime SiegeAIUpdate::update()
 
 void SiegeAIUpdate::transferDock(Xfer* xfer)
 {
-	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, TRUE, {
+	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	RetailSaveBlocks::Block<Xfer> retry{
+		"siege-ai-dock-retry",
+		{},
+		[this] { m_faceDockRetry = FALSE; }
+	};
+	if (loading || m_faceDockRetry)
+		retry.transfer = [this](Xfer* x) { x->xferBool(&m_faceDockRetry); };
+	RetailSaveBlocks::transferSection(xfer, loading, TRUE, {
 		{ "siege-ai-dock", [this](Xfer* x) {
 			x->xferUser(&m_phase, sizeof(m_phase));
 			x->xferObjectID(&m_wall);
@@ -525,7 +542,8 @@ void SiegeAIUpdate::transferDock(Xfer* xfer)
 			x->xferReal(&m_wallSearchDistance);
 			x->xferBool(&m_evacuate);
 			x->xferBool(&m_skipAdjustPosition);
-		}, {} }
+		}, {} },
+		retry
 	});
 }
 
