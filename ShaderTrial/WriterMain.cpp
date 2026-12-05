@@ -4,6 +4,7 @@
 #include "WriterDraw.h"
 
 #include "RetailShader/Bytecode.h"
+#include "RetailShader/Msl.h"
 #include "RetailShader/Spirv.h"
 
 #include <spirv-tools/libspirv.hpp>
@@ -110,6 +111,16 @@ int main(int argc, char **argv)
 						std::printf("%s\n", error.c_str());
 						return 1;
 					}
+					if (what.find("msl") != std::string::npos)
+					{
+						uint32_t slots = 0;
+						for (const auto &texture : translation->interface.textures)
+							slots |= 1u << texture.slot;
+						const auto msl = RetailShader::mslFromSpirv(translation->spirv,
+							RetailShader::mslContract(translation->interface.pixel, slots), error);
+						std::printf("%s\n%s\n", program.name.c_str(), msl ? msl->text.c_str() : error.c_str());
+						return msl ? 0 : 1;
+					}
 					spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_0);
 					std::string text;
 					tools.Disassemble(translation->spirv, &text,
@@ -123,7 +134,7 @@ int main(int argc, char **argv)
 	if (argc < 2 || argc > 3)
 	{
 		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp]\n"
-			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip]\n");
+			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;

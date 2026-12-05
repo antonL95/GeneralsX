@@ -21,7 +21,19 @@ enum class Seed : uint8_t
 	Bright
 };
 
+enum class FixedState : uint8_t
+{
+	Seeded,
+	AlphaNever,
+	AlphaLess,
+	AlphaEqual,
+	AlphaNotEqual,
+	AlphaAlways,
+	FogFlat
+};
+
 const char *seedName(Seed seed);
+const char *fixedStateName(FixedState state);
 
 struct DrawDifference
 {
@@ -55,7 +67,7 @@ private:
 		const RetailShader::Interface *interface, std::string &error);
 	bool draw(Render::ShaderId vertex, Render::ShaderId pixel, const RetailShader::Interface &stage,
 		const std::vector<uint32_t> &vertexInputs, Render::Topology topology, uint32_t vertexCount, Seed seed, Probe &out,
-		std::string &error);
+		std::string &error, FixedState fixedState = FixedState::Seeded);
 	void bindTextures(const RetailShader::Interface &stage, Seed seed);
 
 	std::unique_ptr<Render::Device> m_device;

@@ -66,7 +66,7 @@ float seededFloat(Seed seed, uint32_t a, uint32_t b)
 	return unit(hash) * 4.0f - 2.0f;
 }
 
-std::vector<uint8_t> uniformBytes(const RetailShader::Interface &interface, Seed seed)
+std::vector<uint8_t> uniformBytes(const RetailShader::Interface &interface, Seed seed, FixedState fixedState)
 {
 	RetailShader::Constants constants;
 	const uint32_t stage = interface.pixel ? 1 : 0;
@@ -101,6 +101,20 @@ std::vector<uint8_t> uniformBytes(const RetailShader::Interface &interface, Seed
 	constants.fixed.fog[1] = seed == Seed::Edge ? seededFloat(seed, 800 + stage, 1) : 0.0f;
 	constants.fixed.fog[2] = seed == Seed::Edge ? seededFloat(seed, 800 + stage, 2) : 2.0f;
 	constants.fixed.fog[3] = seed == Seed::Edge ? seededFloat(seed, 800 + stage, 3) : 0.7f;
+	switch (fixedState)
+	{
+		case FixedState::Seeded: break;
+		case FixedState::AlphaNever: constants.setAlphaTest(true, RetailShader::CompareFunction::Never, 0); break;
+		case FixedState::AlphaLess: constants.setAlphaTest(true, RetailShader::CompareFunction::Less, 128); break;
+		case FixedState::AlphaEqual: constants.setAlphaTest(true, RetailShader::CompareFunction::Equal, 0); break;
+		case FixedState::AlphaNotEqual: constants.setAlphaTest(true, RetailShader::CompareFunction::NotEqual, 255); break;
+		case FixedState::AlphaAlways: constants.setAlphaTest(true, RetailShader::CompareFunction::Always, 0); break;
+		case FixedState::FogFlat:
+			constants.fixed.fog[0] = 4.0f;
+			constants.fixed.fog[1] = 1.25f;
+			constants.fixed.fog[2] = 1.25f;
+			break;
+	}
 	for (uint32_t c = 0; c < 4; ++c)
 	{
 		constants.fixed.fogColor[c] = unit(mixSeed(700 + stage, c));
@@ -326,6 +340,21 @@ const char *seedName(Seed seed)
 	return "unknown";
 }
 
+const char *fixedStateName(FixedState state)
+{
+	switch (state)
+	{
+		case FixedState::Seeded: return "seeded";
+		case FixedState::AlphaNever: return "alpha never";
+		case FixedState::AlphaLess: return "alpha less 128";
+		case FixedState::AlphaEqual: return "alpha equal 0";
+		case FixedState::AlphaNotEqual: return "alpha not equal 255";
+		case FixedState::AlphaAlways: return "alpha always";
+		case FixedState::FogFlat: return "fog linear start equals end";
+	}
+	return "unknown";
+}
+
 bool WriterDraw::open(std::string &error)
 {
 	m_device = Render::Create_Offscreen_Device(Render::Backend::Metal, &error);
@@ -404,7 +433,7 @@ void WriterDraw::bindTextures(const RetailShader::Interface &stage, Seed seed)
 
 bool WriterDraw::draw(Render::ShaderId vertex, Render::ShaderId pixel, const RetailShader::Interface &stage,
 	const std::vector<uint32_t> &vertexInputs, Render::Topology topology, uint32_t vertexCount, Seed seed, Probe &out,
-	std::string &error)
+	std::string &error, FixedState fixedState)
 {
 	Render::PipelineDesc desc;
 	desc.vertexShader = vertex;
@@ -438,7 +467,7 @@ bool WriterDraw::draw(Render::ShaderId vertex, Render::ShaderId pixel, const Ret
 		target.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
 		targets.push_back(m_device->Create_Texture(target));
 	}
-	const auto uniforms = uniformBytes(stage, seed);
+	const auto uniforms = uniformBytes(stage, seed, fixedState);
 	Render::BufferDesc uniformDesc;
 	uniformDesc.usage = Render::BufferUsage::Uniform;
 	uniformDesc.bytes = static_cast<uint32_t>(uniforms.size());
@@ -546,14 +575,21 @@ bool WriterDraw::comparePixel(const RetailShader::Translation &reference, const 
 		const Render::ShaderId referenceId = shader(glslang, Render::ShaderStage::Pixel, &reference.interface, error);
 		if (!ownId || !referenceId)
 			return false;
+		std::vector<std::pair<Seed, FixedState>> runs;
 		for (const Seed seed : {Seed::Plain, Seed::Edge, Seed::Gentle, Seed::Bright})
+			runs.emplace_back(seed, FixedState::Seeded);
+		for (const FixedState state : {FixedState::AlphaNever, FixedState::AlphaLess, FixedState::AlphaEqual,
+				FixedState::AlphaNotEqual, FixedState::AlphaAlways, FixedState::FogFlat})
+			runs.emplace_back(Seed::Plain, state);
+		for (const auto &[seed, state] : runs)
 		{
 			const Render::ShaderId feeder = shader(feederVertex(stage->inputs, seed), Render::ShaderStage::Vertex, nullptr, error);
 			if (!feeder)
 				return false;
 			Probe ownPixels, referencePixels;
-			if (!draw(feeder, ownId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, ownPixels, error) ||
-				!draw(feeder, referenceId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, referencePixels, error))
+			if (!draw(feeder, ownId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, ownPixels, error, state) ||
+				!draw(feeder, referenceId, reference.interface, {}, Render::Topology::TriangleList, 3, seed, referencePixels, error,
+					state))
 				return false;
 			result.draws += 2;
 			for (uint32_t i = 0; i < pixelCount; ++i)
@@ -562,7 +598,8 @@ bool WriterDraw::comparePixel(const RetailShader::Translation &reference, const 
 			if (const auto difference = firstDifference(ownPixels, referencePixels, changed))
 			{
 				result.changedPixels = changed;
-				result.difference = DrawDifference{probe + " " + seedName(seed), *difference};
+				const std::string run = state == FixedState::Seeded ? seedName(seed) : fixedStateName(state);
+				result.difference = DrawDifference{probe + " " + run, *difference};
 				return true;
 			}
 		}
