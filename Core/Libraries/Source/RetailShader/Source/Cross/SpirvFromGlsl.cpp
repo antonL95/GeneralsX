@@ -56,6 +56,8 @@ std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, co
 	auto translation = translate(tokens, options, error);
 	if (!translation)
 		return std::nullopt;
+	if (!translation->spirv.empty())
+		return translation;
 	auto spirv = spirvFromGlsl(translation->text, translation->interface.pixel, error);
 	if (!spirv)
 		return std::nullopt;

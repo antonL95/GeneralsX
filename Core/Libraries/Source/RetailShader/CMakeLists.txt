@@ -9,6 +9,7 @@ set(RETAIL_SHADER_SRC
     Include/RetailShader/Msl.h
     Include/RetailShader/ShaderLibrary.h
     Include/RetailShader/SpirvBuilder.h
+    Include/RetailShader/SpirvWriter.h
     Include/RetailShader/Translator.h
     Source/Analysis.cpp
     Source/Analysis.h
@@ -22,6 +23,7 @@ set(RETAIL_SHADER_SRC
     Source/MslContract.cpp
     Source/ShaderLibrary.cpp
     Source/SpirvBuilder.cpp
+    Source/SpirvWriter.cpp
     Source/Emitter.cpp
 )
 

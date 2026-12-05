@@ -102,11 +102,18 @@ struct Constants
 	std::vector<uint8_t> pack(const UniformLayout &layout) const;
 };
 
+enum class SpirvWriter : uint8_t
+{
+	Glslang,
+	Own
+};
+
 struct Options
 {
 	std::array<TextureKind, textureSlotCount> textureKinds{};
 	uint32_t projectedTextures = 0;
 	bool clipPlanes = false;
+	SpirvWriter spirvWriter = SpirvWriter::Glslang;
 };
 
 struct VertexInput

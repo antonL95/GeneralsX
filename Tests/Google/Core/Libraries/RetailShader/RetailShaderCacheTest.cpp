@@ -44,6 +44,12 @@ TEST(RetailShaderCacheTest, KeyDependsOnBytecodeAndOptions)
 	Options clip;
 	clip.clipPlanes = true;
 	EXPECT_NE(key, cacheKey(program, clip));
+	Options own;
+	own.spirvWriter = SpirvWriter::Own;
+	EXPECT_NE(key, cacheKey(program, own));
+	clip.spirvWriter = SpirvWriter::Own;
+	EXPECT_NE(cacheKey(program, clip), cacheKey(program, own));
+	EXPECT_NE(cacheKey(program, clip), key);
 }
 
 TEST(RetailShaderCacheTest, TranslatesOncePerKey)

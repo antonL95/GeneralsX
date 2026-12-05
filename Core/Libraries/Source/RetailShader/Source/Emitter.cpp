@@ -4,6 +4,7 @@
 
 #include "RetailShader/Glsl.h"
 #include "RetailShader/HandWritten.h"
+#include "RetailShader/SpirvWriter.h"
 
 #include <algorithm>
 #include <cstring>
@@ -918,7 +919,15 @@ std::optional<Translation> translate(const Shader &shader, const Options &option
 {
 	try
 	{
-		return Emitter(shader, options).run();
+		auto translation = Emitter(shader, options).run();
+		if (options.spirvWriter == SpirvWriter::Own)
+		{
+			auto spirv = writeSpirv(shader, options, error);
+			if (!spirv)
+				return std::nullopt;
+			translation.spirv = std::move(*spirv);
+		}
+		return translation;
 	}
 	catch (const std::exception &failure)
 	{
@@ -930,7 +939,14 @@ std::optional<Translation> translate(const Shader &shader, const Options &option
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error)
 {
 	if (auto written = handWrittenShader(tokens, error, options))
+	{
+		if (options.spirvWriter == SpirvWriter::Own)
+		{
+			error = "own SPIR-V writer does not cover hand written shaders yet";
+			return std::nullopt;
+		}
 		return written;
+	}
 	const auto shader = decode(tokens, error);
 	if (!shader)
 		return std::nullopt;

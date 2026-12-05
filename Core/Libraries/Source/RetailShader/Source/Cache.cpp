@@ -43,6 +43,8 @@ uint64_t optionsHash(const Options &options)
 	for (unsigned i = 0; i < 4; ++i)
 		hash = mix(hash, static_cast<uint8_t>(options.projectedTextures >> (i * 8)));
 	hash = mix(hash, options.clipPlanes ? 1 : 0);
+	if (options.spirvWriter != SpirvWriter::Glslang)
+		hash = mix(hash, static_cast<uint8_t>(options.spirvWriter));
 	return hash;
 }
 
