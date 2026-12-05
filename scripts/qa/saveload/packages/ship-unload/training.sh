@@ -1,4 +1,4 @@
-check() {
+check_ship_unload() {
 	covers 670 || return 0
 	awk '
 		function field(name,    i, parts) {
@@ -87,4 +87,8 @@ check() {
 			}
 		}
 	' "$log"
+}
+
+check() {
+	check_ship_unload
 }
