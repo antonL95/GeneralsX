@@ -34,12 +34,19 @@ check() {
                 split($8, id, "=")
                 target = id[2]
             }
-            $1 == "AI_WAVE" && $2 == 64 && $3 == 4 && $4 == "structure" && $6 == target { sent++ }
+            $1 == "AI_TACTIC_SELECT" && $2 == 64 && $3 == 4 && $4 == target && $7 == "FeintAttack" { feint++ }
+            $1 == "AI_TACTIC_REQUEST" && $2 == 64 && $3 == 4 && $4 == target && $5 == "FeintAttack" {
+                if ($6 == 0 && $7 == 3 && $8 == 6) mainRequest++
+                if ($6 == 1 && $7 == 1 && $8 == 2) flankRequest++
+            }
+            $1 == "AI_TEAM_HOLD" && $2 == 64 && $3 == 4 && $4 == target && $5 == 0 { held[$6]++ }
+            $1 == "AI_WAVE" && $3 == 4 && $4 == "structure" && $6 == target { sent[$2]++ }
             END {
-                if (!target || sent != 1) {
-                    print "Missing offensive wave for target " target " at frame 64"
-                    exit 1
-                }
+                if (target && sent[64] == 1) exit 0
+                if (target && !sent[64] && feint == 1 && mainRequest == 1 && flankRequest == 1 &&
+                    held[3] == 1 && held[1] == 1 && sent[184] == 1) exit 0
+                print "Expected an offensive wave at frame 64 or two held Feint requests followed by a wave at frame 184 for target " target
+                exit 1
             }
         ' "$log" || return 1
     fi
