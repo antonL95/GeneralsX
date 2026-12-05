@@ -30,7 +30,7 @@ public:
 
 	std::vector<uint32_t> run()
 	{
-		if (m_shader.pixel || m_shader.major >= 3)
+		if (m_shader.major >= 3 || (m_shader.pixel && m_shader.major < 2))
 			throw Unsupported(std::string(m_shader.pixel ? "ps_" : "vs_") + std::to_string(m_shader.major) + "_" +
 				std::to_string(m_shader.minor) + " yet");
 		collect();
@@ -39,11 +39,23 @@ public:
 		if (clipPlanes())
 			m_module.capability(Capability::ClipDistance);
 		uniformBlock();
-		vertexInterface();
+		if (m_shader.pixel)
+		{
+			if (m_interface.writesDepth)
+				throw Unsupported("depth output");
+			if (m_colorOutputs.size() > 1 || (m_colorOutputs.size() == 1 && !m_colorOutputs.count(0)))
+				throw Unsupported("colour outputs other than oC0");
+			pixelInterface();
+		}
+		else
+			vertexInterface();
 		const Id voidType = m_module.typeVoid();
 		const Id main = m_module.beginFunction(voidType, m_module.typeFunction(voidType, {}));
 		m_module.label();
-		vertexLocals();
+		if (m_shader.pixel)
+			pixelLocals();
+		else
+			vertexLocals();
 		for (const auto &instruction : m_shader.code)
 		{
 			if (instruction.coissue)
@@ -52,12 +64,23 @@ public:
 		}
 		if (!m_branches.empty() || !m_loops.empty())
 			throw Unsupported("unbalanced flow control");
-		vertexEpilogue();
+		if (m_shader.pixel)
+			pixelEpilogue();
+		else
+			vertexEpilogue();
 		m_module.opVoid(Op::Return);
 		m_module.endFunction();
 		if (m_crel)
 			relativeConstantFunction();
-		m_module.entryPoint(ExecutionModel::Vertex, main, "main", m_interfaceIds);
+		if (m_shader.pixel)
+		{
+			fogFactorFunction();
+			alphaPassFunction();
+			m_module.entryPoint(ExecutionModel::Fragment, main, "main", m_interfaceIds);
+			m_module.executionMode(main, ExecutionMode::OriginUpperLeft);
+		}
+		else
+			m_module.entryPoint(ExecutionModel::Vertex, main, "main", m_interfaceIds);
 		return m_module.words();
 	}
 
@@ -125,6 +148,7 @@ private:
 		}
 		m_memberB = static_cast<uint32_t>(members.size());
 		members.push_back(m_uint);
+		m_memberFixed = static_cast<uint32_t>(members.size());
 		offsets.push_back(offset);
 		offset += uniformBoolBytes;
 		for (unsigned i = 0; i < 3; ++i)
@@ -192,6 +216,176 @@ private:
 			m_outputIds[location] = id;
 			m_interfaceIds.push_back(id);
 		}
+	}
+
+	Id fixedRegister(uint32_t offset)
+	{
+		return load(m_module.op(Op::AccessChain, m_uniformVec4,
+			{m_uniform, intConstant(static_cast<int32_t>(m_memberFixed + offset))}), m_vec4);
+	}
+
+	void pixelInterface()
+	{
+		const Id inputPointer = m_module.typePointer(StorageClass::Input, m_vec4);
+		for (const auto &[reg, slot] : m_pixelInputs)
+			m_pixelSources[varyingLocation(slot.usage, slot.index)] = {RegInput, reg};
+		for (const auto index : m_pixelTexcoords)
+			m_pixelSources[varyingTexcoord + index] = {RegTexture, index};
+		m_pixelSources[varyingFog] = {RegRasterOut, 0};
+		for (const auto &[location, source] : m_pixelSources)
+		{
+			const Id id = m_module.globalVariable(inputPointer, StorageClass::Input);
+			m_module.decorate(id, Decoration::Location, {location});
+			m_inputIds[location] = id;
+			m_interfaceIds.push_back(id);
+		}
+		m_fragCoord = m_module.globalVariable(inputPointer, StorageClass::Input);
+		m_module.decorate(m_fragCoord, Decoration::BuiltIn, {static_cast<uint32_t>(BuiltIn::FragCoord)});
+		m_interfaceIds.push_back(m_fragCoord);
+		for (const auto &[slot, kind] : m_samplers)
+		{
+			const Dim dim = kind == TextureKind::Cube ? Dim::Cube : kind == TextureKind::Volume ? Dim::Dim3D : Dim::Dim2D;
+			const Id type = m_module.typeSampledImage(dim);
+			const Id id = m_module.globalVariable(m_module.typePointer(StorageClass::UniformConstant, type), StorageClass::UniformConstant);
+			m_module.decorate(id, Decoration::DescriptorSet, {0});
+			m_module.decorate(id, Decoration::Binding, {glslPixelTextureBinding + slot});
+			m_samplerIds[slot] = {id, type, kind};
+		}
+		m_colourOutput = m_module.globalVariable(m_module.typePointer(StorageClass::Output, m_vec4), StorageClass::Output);
+		m_module.decorate(m_colourOutput, Decoration::Location, {0});
+		m_interfaceIds.push_back(m_colourOutput);
+	}
+
+	void pixelLocals()
+	{
+		for (const auto &[location, source] : m_pixelSources)
+		{
+			const Id copy = localVec4(load(m_inputIds.at(location), m_vec4));
+			if (source.first == RegInput)
+				m_inputCopies[source.second] = copy;
+			else if (source.first == RegTexture)
+				m_texcoordCopies[source.second] = copy;
+			else
+				m_fogIn = copy;
+		}
+		m_fragDepthValue = m_module.localVariable(m_functionFloat);
+		store(m_fragDepthValue, m_module.op(Op::FDiv, m_float,
+			{floatConstant(1.0f), component(load(m_fragCoord, m_vec4), 3)}));
+		const Id zero4 = splatConstant(0.0f);
+		for (unsigned i = 0; i < m_temps; ++i)
+			m_tempIds.push_back(localVec4(zero4));
+		m_oC0 = localVec4(zero4);
+	}
+
+	void pixelEpilogue()
+	{
+		m_fogFunction = m_module.newId();
+		m_alphaFunction = m_module.newId();
+		const Id vec3 = m_module.typeVector(m_float, 3);
+		const Id colour = load(m_oC0, m_vec4);
+		const Id fogColour = fixedRegister(1);
+		const Id fogRgb = m_module.op(Op::VectorShuffle, vec3, {fogColour, fogColour, 0, 1, 2});
+		const Id colourRgb = m_module.op(Op::VectorShuffle, vec3, {colour, colour, 0, 1, 2});
+		const Id factor = m_module.op(Op::FunctionCall, m_float,
+			{m_fogFunction, component(load(m_fogIn, m_vec4), 0), load(m_fragDepthValue, m_float)});
+		const Id mixed = ext(Glsl450::FMix, vec3, {fogRgb, colourRgb, m_module.op(Op::CompositeConstruct, vec3, {factor, factor, factor})});
+		const Id current = load(m_oC0, m_vec4);
+		store(m_oC0, m_module.op(Op::VectorShuffle, m_vec4, {current, mixed, 4, 5, 6, 3}));
+		const Id passes = m_module.op(Op::FunctionCall, m_bool, {m_alphaFunction, component(load(m_oC0, m_vec4), 3)});
+		discardWhen(m_module.op(Op::LogicalNot, m_bool, {passes}));
+		store(m_colourOutput, load(m_oC0, m_vec4));
+	}
+
+	void discardWhen(Id condition)
+	{
+		const Id taken = m_module.newId(), next = m_module.newId();
+		m_module.selection(condition, taken, next, next);
+		m_module.label(taken);
+		m_module.opVoid(Op::Kill);
+		m_module.label(next);
+	}
+
+	void returnWhen(Id condition, Id value)
+	{
+		const Id taken = m_module.newId(), next = m_module.newId();
+		m_module.selection(condition, taken, next, next);
+		m_module.label(taken);
+		m_module.opVoid(Op::ReturnValue, {value});
+		m_module.label(next);
+	}
+
+	void fogFactorFunction()
+	{
+		m_module.beginFunction(m_fogFunction, m_float, m_module.typeFunction(m_float, {m_float, m_float}));
+		const Id vertexFog = m_module.parameter(m_float);
+		const Id depth = m_module.parameter(m_float);
+		m_module.label();
+		const Id zero = floatConstant(0.0f), one = floatConstant(1.0f);
+		const auto clamped = [&](Id value) { return ext(Glsl450::FClamp, m_float, {value, zero, one}); };
+		const Id fog = fixedRegister(2);
+		const Id mode = m_module.op(Op::ConvertFToS, m_int, {component(fog, 0)});
+		const auto modeIs = [&](int32_t value) { return m_module.op(Op::IEqual, m_bool, {mode, intConstant(value)}); };
+		returnWhen(modeIs(1), clamped(vertexFog));
+		{
+			const Id taken = m_module.newId(), next = m_module.newId();
+			m_module.selection(modeIs(2), taken, next, next);
+			m_module.label(taken);
+			const Id density = component(fixedRegister(2), 3);
+			m_module.opVoid(Op::ReturnValue, {clamped(ext(Glsl450::Exp, m_float,
+				{m_module.op(Op::FMul, m_float, {m_module.op(Op::FNegate, m_float, {depth}), density})}))});
+			m_module.label(next);
+		}
+		{
+			const Id taken = m_module.newId(), next = m_module.newId();
+			m_module.selection(modeIs(3), taken, next, next);
+			m_module.label(taken);
+			const Id d = m_module.op(Op::FMul, m_float, {depth, component(fixedRegister(2), 3)});
+			m_module.opVoid(Op::ReturnValue, {clamped(ext(Glsl450::Exp, m_float,
+				{m_module.op(Op::FMul, m_float, {m_module.op(Op::FNegate, m_float, {d}), d})}))});
+			m_module.label(next);
+		}
+		{
+			const Id taken = m_module.newId(), next = m_module.newId();
+			m_module.selection(modeIs(4), taken, next, next);
+			m_module.label(taken);
+			const Id end = component(fixedRegister(2), 2);
+			const Id range = m_module.op(Op::FSub, m_float, {component(fixedRegister(2), 2), component(fixedRegister(2), 1)});
+			const Id linear = m_module.op(Op::FDiv, m_float, {m_module.op(Op::FSub, m_float, {end, depth}),
+				ext(Glsl450::FMax, m_float, {range, floatConstant(1.0e-6f)})});
+			m_module.opVoid(Op::ReturnValue, {clamped(linear)});
+			m_module.label(next);
+		}
+		m_module.opVoid(Op::ReturnValue, {one});
+		m_module.endFunction();
+	}
+
+	void alphaPassFunction()
+	{
+		m_module.beginFunction(m_alphaFunction, m_bool, m_module.typeFunction(m_bool, {m_float}));
+		const Id alpha = m_module.parameter(m_float);
+		m_module.label();
+		const Id yes = m_module.constantBool(true);
+		const Id test = fixedRegister(0);
+		returnWhen(m_module.op(Op::FOrdEqual, m_bool, {component(test, 0), floatConstant(0.0f)}), yes);
+		const Id scaled = m_module.op(Op::FMul, m_float,
+			{ext(Glsl450::FClamp, m_float, {alpha, floatConstant(0.0f), floatConstant(1.0f)}), floatConstant(255.0f)});
+		const Id v = ext(Glsl450::Floor, m_float, {m_module.op(Op::FAdd, m_float, {scaled, floatConstant(0.5f)})});
+		const Id r = component(fixedRegister(0), 1);
+		const Id f = m_module.op(Op::ConvertFToS, m_int, {component(fixedRegister(0), 2)});
+		const auto functionIs = [&](int32_t value) { return m_module.op(Op::IEqual, m_bool, {f, intConstant(value)}); };
+		returnWhen(functionIs(1), m_module.constantBool(false));
+		static const std::array<Op, 6> comparisons{Op::FOrdLessThan, Op::FOrdEqual, Op::FOrdLessThanEqual, Op::FOrdGreaterThan,
+			Op::FUnordNotEqual, Op::FOrdGreaterThanEqual};
+		for (int32_t i = 0; i < 6; ++i)
+		{
+			const Id taken = m_module.newId(), next = m_module.newId();
+			m_module.selection(functionIs(i + 2), taken, next, next);
+			m_module.label(taken);
+			m_module.opVoid(Op::ReturnValue, {m_module.op(comparisons[i], m_bool, {v, r})});
+			m_module.label(next);
+		}
+		m_module.opVoid(Op::ReturnValue, {yes});
+		m_module.endFunction();
 	}
 
 	Id localVec4(Id initial)
@@ -282,13 +476,6 @@ private:
 		m_module.beginFunction(m_crel, m_vec4, m_crelType);
 		const Id index = m_module.parameter(m_int);
 		m_module.label();
-		const auto returnWhen = [&](Id condition, Id value) {
-			const Id taken = m_module.newId(), next = m_module.newId();
-			m_module.selection(condition, taken, next, next);
-			m_module.label(taken);
-			m_module.opVoid(Op::ReturnValue, {value});
-			m_module.label(next);
-		};
 		const Id below = m_module.op(Op::SLessThan, m_bool, {index, intConstant(0)});
 		const Id above = m_module.op(Op::SGreaterThan, m_bool,
 			{index, intConstant(static_cast<int32_t>(m_interface.floatConstantsUsed - 1))});
@@ -319,6 +506,8 @@ private:
 				return uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
 			}
 			case RegAddress:
+				if (m_shader.pixel)
+					return load(m_texcoordCopies.at(index), m_vec4);
 				if (!m_addressId)
 					throw Unsupported("address register read before a write");
 				return m_module.op(Op::ConvertSToF, m_vec4, {load(m_addressId, m_ivec4)});
@@ -328,6 +517,10 @@ private:
 				return splat(load(index == 1 ? m_oFog : m_oPts, m_float));
 			case RegAttrOut: return load(m_oD.at(index), m_vec4);
 			case RegTexcoordOut: return load(m_oT.at(index), m_vec4);
+			case RegColorOut:
+				if (index != 0)
+					break;
+				return load(m_oC0, m_vec4);
 		}
 		throw Unsupported("register type " + std::to_string(type) + " as a source");
 	}
@@ -430,6 +623,11 @@ private:
 
 	Id log(Id x) { return ext(Glsl450::Log2, m_float, {ext(Glsl450::FAbs, m_float, {x})}); }
 
+	Id componentSelect(Op compare, Id a, Id b, Id whenTrue, Id whenFalse)
+	{
+		return m_module.op(Op::Select, m_vec4, {m_module.op(compare, m_bvec4, {a, b}), whenTrue, whenFalse});
+	}
+
 	Id compareSelect(Op compare, Id a, Id b, Id whenTrue, Id whenFalse)
 	{
 		return m_module.op(Op::Select, m_vec4, {m_module.op(compare, m_bvec4, {a, b}), whenTrue, whenFalse});
@@ -447,6 +645,42 @@ private:
 		const Id rz = m_module.op(Op::Select, m_float,
 			{m_module.op(Op::LogicalAnd, m_bool, {xPositive, yPositive}), power, zero});
 		return vec4(one, ry, rz, one);
+	}
+
+	void textureRead(const Instruction &instruction)
+	{
+		if (!m_shader.pixel)
+			throw Unsupported("texld in a vertex shader");
+		const auto &sampler = instruction.sources.at(1);
+		const auto found = m_samplerIds.find(sampler.index);
+		if (found == m_samplerIds.end())
+			throw Unsupported("sampler without a declaration");
+		const auto &[id, type, kind] = found->second;
+		if (instruction.control != 0)
+			throw Unsupported("texld control " + std::to_string(instruction.control));
+		const Id coordinate = source(instruction.sources.at(0));
+		const bool flat = kind == TextureKind::Texture2D;
+		const Id coordinates = flat ?
+			m_module.op(Op::VectorShuffle, m_module.typeVector(m_float, 2), {coordinate, coordinate, 0, 1}) :
+			m_module.op(Op::VectorShuffle, m_module.typeVector(m_float, 3), {coordinate, coordinate, 0, 1, 2});
+		const Id image = load(id, type);
+		const Id sample = m_module.op(Op::ImageSampleImplicitLod, m_vec4, {image, coordinates});
+		storeResult(instruction, swizzle(sample, sampler.swizzle));
+	}
+
+	void kill(const Instruction &instruction)
+	{
+		const auto &destination = instruction.destination;
+		const Id value = registerValue(destination.type, destination.index);
+		const uint32_t mask = destination.mask ? destination.mask : 0xfu;
+		Id condition = 0;
+		for (uint32_t i = 0; i < 4; ++i)
+			if (mask & (1u << i))
+			{
+				const Id below = m_module.op(Op::FOrdLessThan, m_bool, {component(value, i), floatConstant(0.0f)});
+				condition = condition ? m_module.op(Op::LogicalOr, m_bool, {condition, below}) : below;
+			}
+		discardWhen(condition);
 	}
 
 	Id normalize(Id v)
@@ -595,6 +829,14 @@ private:
 				return vec4(ext(Glsl450::Cos, m_float, {angle}), ext(Glsl450::Sin, m_float, {angle}), floatConstant(0.0f),
 					floatConstant(0.0f));
 			}
+			case OpCmp: return componentSelect(Op::FOrdGreaterThanEqual, src(0), zero4, src(1), src(2));
+			case OpAbs: return ext(Glsl450::FAbs, m_vec4, {src(0)});
+			case OpPow:
+			{
+				const Id a = x(0), b = x(1);
+				return splat(ext(Glsl450::Exp2, m_float,
+					{m_module.op(Op::FMul, m_float, {b, ext(Glsl450::Log2, m_float, {ext(Glsl450::FAbs, m_float, {a})})})}));
+			}
 			case OpLrp:
 			{
 				const Id c = src(2);
@@ -613,6 +855,14 @@ private:
 
 	Id targetPointer(const Destination &destination)
 	{
+		if (m_shader.pixel)
+		{
+			if (destination.type == RegTemp)
+				return m_tempIds.at(destination.index);
+			if (destination.type == RegColorOut && destination.index == 0)
+				return m_oC0;
+			throw Unsupported("pixel register type " + std::to_string(destination.type) + " as a destination");
+		}
 		switch (destination.type)
 		{
 			case RegTemp: return m_tempIds.at(destination.index);
@@ -646,7 +896,7 @@ private:
 			result = m_module.op(Op::FDiv, m_vec4, {result, splatConstant(static_cast<float>(1u << -destination.shift))});
 		if (destination.saturate)
 			result = ext(Glsl450::FClamp, m_vec4, {result, splatConstant(0.0f), splatConstant(1.0f)});
-		if (destination.type == RegAddress)
+		if (destination.type == RegAddress && !m_shader.pixel)
 		{
 			if (!m_addressId)
 				throw Unsupported("address register write without a declaration");
@@ -656,7 +906,7 @@ private:
 			return;
 		}
 		const Id target = targetPointer(destination);
-		if (destination.type == RegRasterOut && destination.index != 0)
+		if (!m_shader.pixel && destination.type == RegRasterOut && destination.index != 0)
 		{
 			store(target, component(result, 0));
 			return;
@@ -674,6 +924,8 @@ private:
 			case OpDcl: case OpDef: case OpDefi: case OpDefb: case OpNop:
 				return;
 			case OpRep: beginLoop(instruction); return;
+			case OpTex: textureRead(instruction); return;
+			case OpTexkill: kill(instruction); return;
 			case OpEndRep: endLoop(); return;
 			case OpIf:
 			{
@@ -730,13 +982,26 @@ private:
 		Id merge;
 	};
 
+	struct Sampler
+	{
+		Id id;
+		Id type;
+		TextureKind kind;
+	};
+
+	std::map<uint32_t, std::pair<uint32_t, uint32_t>> m_pixelSources;
+	std::map<uint32_t, Id> m_texcoordCopies;
+	std::map<uint32_t, Sampler> m_samplerIds;
+	Id m_oC0 = 0, m_colourOutput = 0;
+	Id m_fogIn = 0, m_fragCoord = 0, m_fragDepthValue = 0;
+	Id m_fogFunction = 0, m_alphaFunction = 0;
 	Module m_module;
 	std::vector<Loop> m_loops;
 	std::vector<Branch> m_branches;
 	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
 	Id m_uniform = 0, m_perVertex = 0;
-	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberClip = 0;
+	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0, m_memberClip = 0;
 	std::set<Id> m_strided;
 	std::map<uint32_t, Id> m_inputIds, m_inputCopies, m_outputIds;
 	std::map<uint32_t, VaryingSlot> m_varyingSlots;

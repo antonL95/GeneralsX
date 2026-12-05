@@ -63,6 +63,24 @@ TEST(RetailShaderSpirvWriter, OwnWriterWritesVertexShaderModelsOneAndTwo)
 	}
 }
 
+const std::vector<uint32_t> pixelConstantModelTwo = {
+	0xffff0200,
+	0x02000001, 0x800f0800, 0xa0e40000,
+	0x0000ffff,
+};
+
+TEST(RetailShaderSpirvWriter, OwnWriterWritesPixelShaderModelTwo)
+{
+	Options own;
+	own.spirvWriter = SpirvWriter::Own;
+	std::string error;
+	const auto translation = translate(pixelConstantModelTwo, own, error);
+	ASSERT_TRUE(translation) << error;
+	ASSERT_GT(translation->spirv.size(), 5u);
+	EXPECT_EQ(translation->spirv[0], 0x07230203u);
+	EXPECT_TRUE(translation->interface.pixel);
+}
+
 TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFallingBack)
 {
 	Options own;

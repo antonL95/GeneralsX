@@ -170,6 +170,7 @@ enum class Glsl450 : uint32_t
 	Sin = 13,
 	Cos = 14,
 	Pow = 26,
+	Exp = 27,
 	Exp2 = 29,
 	Log2 = 30,
 	Sqrt = 31,
