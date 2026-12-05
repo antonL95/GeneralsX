@@ -22,7 +22,7 @@ if(RTS_BUILD_ZEROHOUR)
             "${z_test_scripts_dir}/LuaScriptEngine.cpp"
             "${z_test_scripts_dir}/LuaState.cpp"
         )
-        target_link_libraries(z_googletest PRIVATE EXPAT::EXPAT z_lua)
+        target_link_libraries(z_googletest PRIVATE EXPAT::EXPAT z_lua z_gameengine z_gameenginedevice)
     endif()
     add_test(NAME z_googletest COMMAND z_googletest)
 endif()
