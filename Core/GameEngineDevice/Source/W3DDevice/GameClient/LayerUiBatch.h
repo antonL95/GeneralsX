@@ -1,0 +1,60 @@
+#pragma once
+
+#include "WW3D2/RenderDevice.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace RetailFX
+{
+
+struct LayerUiVertex
+{
+	std::array<float, 3> biasedClipPosition;
+	std::array<float, 2> uv;
+	std::uint32_t argb;
+};
+
+enum class LayerUiShade : std::uint8_t
+{
+	Textured,
+	Diffuse,
+	Grayscale,
+	Count,
+};
+
+struct LayerUiBatch
+{
+	std::vector<LayerUiVertex> vertices;
+	std::vector<std::uint16_t> indices;
+	LayerUiShade shade = LayerUiShade::Textured;
+	std::function<Render::TextureId()> resolvePreparedTexture;
+	Render::SamplerId sampler;
+};
+
+class LayerUiBatchPass
+{
+public:
+	LayerUiBatchPass(Render::Device &device, Render::PixelFormat targetFormat);
+	~LayerUiBatchPass();
+	LayerUiBatchPass(const LayerUiBatchPass &) = delete;
+	LayerUiBatchPass &operator=(const LayerUiBatchPass &) = delete;
+
+	bool Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error);
+
+private:
+	Render::PipelineId Pipeline(LayerUiShade shade, std::string &error);
+
+	Render::Device &m_device;
+	const Render::PixelFormat m_targetFormat;
+	Render::ShaderId m_vertex;
+	Render::VertexLayoutId m_layout;
+	std::array<Render::ShaderId, static_cast<std::size_t>(LayerUiShade::Count)> m_pixels{};
+	std::array<Render::PipelineId, static_cast<std::size_t>(LayerUiShade::Count)> m_pipelines{};
+};
+
+}

@@ -63,6 +63,11 @@ elseif(TARGET core_render_vulkan)
     target_compile_definitions(retail_shader_device_vulkan PRIVATE GENERALSX_RENDER_VULKAN DEVICE_CHECK_BACKEND=Vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
+    set(game_client_dir ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient)
+    target_sources(z_render_test PRIVATE RenderLayerUiBatchTest.cpp ${game_client_dir}/LayerUiBatch.cpp)
+    target_include_directories(z_render_test PRIVATE ${game_client_dir} ${render_dir}/..)
+endif()
+if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
         RenderPostShaderTest.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
