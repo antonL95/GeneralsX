@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 
 #include "RenderDevice.h"
+#include "RenderTransientChunks.h"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +19,6 @@ namespace Render
 namespace
 {
 constexpr std::uint32_t BackbufferTextureValue = 1;
-constexpr std::uint32_t TransientChunkBytes = 8u << 20;
 constexpr NSUInteger VertexUniformBufferIndex = 1;
 constexpr NSUInteger PixelUniformBufferIndex = 0;
 constexpr NSUInteger VertexStreamBufferBase = 16;
@@ -618,7 +618,7 @@ public:
 		}
 		if (slot.chunk == slot.chunks.size())
 		{
-			id<MTLBuffer> chunk = [Gpu newBufferWithLength:std::max(TransientChunkBytes, size)
+			id<MTLBuffer> chunk = [Gpu newBufferWithLength:Transient_Chunk_Bytes(slot.chunks.size(), size)
 				options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
 			if (chunk == nil)
 				return {};

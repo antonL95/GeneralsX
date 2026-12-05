@@ -135,6 +135,8 @@ public:
 	void Held_Drawn(std::uint64_t serial, const char *name, std::uint64_t bytes) override;
 	void Held_Released(std::uint64_t serial) override;
 	const W3DLayerBufferTwin *Find(const void *buffer) const;
+	Render::BufferId Bind(const void *buffer);
+	void Bind_All();
 	W3DLayerBufferTotals Counts() const { return Totals; }
 	void Print_Counts(unsigned frame);
 	W3DLayerBufferAudit Audit(unsigned frame);
@@ -145,6 +147,8 @@ private:
 	W3DLayerBufferTotals Totals;
 	W3DLayerBufferTotals FrameStart;
 	bool TagCreators = false;
+	bool MirrorAll = false;
+	bool Create_Twin(W3DLayerBufferTwin &twin);
 	unsigned Frame = 0;
 	bool InFrame = false;
 	std::uint64_t FrameSerial = 1;

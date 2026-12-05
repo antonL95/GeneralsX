@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <thread>
 #include <map>
 #include <tuple>
@@ -28,26 +29,37 @@ struct Api8
 
 bool W3DLayerTextureState::Add(const void *texture, const Render::TextureRequest &request, W3DLayerTextureMirror &mirror)
 {
+	mirror.request = request;
+	mirror.createdFrame = frame;
+	W3DLayerTextureMirror &placed = mirrors.emplace(texture, std::move(mirror)).first->second;
+	if (!mirrorAll || Create(texture, placed))
+		return true;
+	mirrors.erase(texture);
+	return false;
+}
+
+bool W3DLayerTextureState::Create(const void *texture, W3DLayerTextureMirror &mirror)
+{
 	std::string error;
-	if (!Render::Build_Texture_Plan(request, device->Caps(), mirror.plan, &error))
+	if (!Render::Build_Texture_Plan(mirror.request, device->Caps(), mirror.plan, &error))
 	{
-		Refuse(request, error);
+		mirror.refused = true;
+		Refuse(mirror.request, error);
 		return false;
 	}
 	mirror.id = device->Create_Texture(mirror.plan.desc);
 	if (!mirror.id)
 	{
-		Refuse(request, "device refused");
+		mirror.refused = true;
+		Refuse(mirror.request, "device refused");
 		return false;
 	}
 	mirror.dirty = Render::DirtyRectAccumulator::From_Texture_Source(mirror.plan.desc, mirror.plan.sourceFormat);
 	mirror.createdFrame = frame;
-	const bool sampledOnly = request.role == Render::TextureRole::Sampled;
-	mirrors.emplace(texture, std::move(mirror));
-	if (sampledOnly)
-		Mark(texture, nullptr, W3DLayerAllLevels, 0);
 	++totals.created;
 	++totals.live;
+	if (mirror.request.role == Render::TextureRole::Sampled)
+		Mark(texture, nullptr, W3DLayerAllLevels, 0);
 	return true;
 }
 
@@ -56,11 +68,14 @@ void W3DLayerTextureState::Forget(const void *texture)
 	const auto found = mirrors.find(texture);
 	if (found == mirrors.end())
 		return;
-	if (device != nullptr)
-		device->Release_Texture(found->second.id);
+	if (found->second.id)
+	{
+		if (device != nullptr)
+			device->Release_Texture(found->second.id);
+		++totals.released;
+		--totals.live;
+	}
 	mirrors.erase(found);
-	++totals.released;
-	--totals.live;
 }
 
 void W3DLayerTextureState::Mark(const void *texture, const Render::TextureRegion *region, std::uint32_t level,
@@ -70,6 +85,12 @@ void W3DLayerTextureState::Mark(const void *texture, const Render::TextureRegion
 	if (found == mirrors.end())
 		return;
 	W3DLayerTextureMirror &mirror = found->second;
+	if (!mirror.id)
+	{
+		if (mirror.request.role == Render::TextureRole::Sampled)
+			++totals.writes;
+		return;
+	}
 	const Render::TextureUsage usage = mirror.plan.desc.usage;
 	if (Render::Has_Usage(usage, Render::TextureUsage::ColorTarget) || Render::Has_Usage(usage, Render::TextureUsage::DepthTarget))
 		return;
@@ -202,6 +223,7 @@ W3DLayerTextures::W3DLayerTextures(Render::Device &device)
 	: Shared(std::make_shared<W3DLayerTextureState>())
 {
 	Shared->device = &device;
+	Shared->mirrorAll = std::getenv("GENERALSX_TEST_TWINS_MIRROR_ALL") != nullptr;
 	DX8Wrapper::Set_Texture_Observer(this);
 }
 
@@ -209,7 +231,8 @@ W3DLayerTextures::~W3DLayerTextures()
 {
 	DX8Wrapper::Set_Texture_Observer(nullptr);
 	for (const auto &entry : Shared->mirrors)
-		Shared->device->Release_Texture(entry.second.id);
+		if (entry.second.id)
+			Shared->device->Release_Texture(entry.second.id);
 	Shared->device = nullptr;
 }
 
@@ -313,6 +336,12 @@ void W3DLayerTextures::Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DB
 	const auto found = Shared->mirrors.find(destination);
 	if (found == Shared->mirrors.end())
 		return;
+	if (!found->second.id)
+	{
+		if (found->second.refused || !Shared->Create(destination, found->second))
+			return;
+		++Shared->totals.eagerUpdated;
+	}
 	found->second.dirty.Clear();
 	found->second.dirty.Mark_All();
 	++Shared->totals.writes;
@@ -326,13 +355,40 @@ void W3DLayerTextures::Flush()
 	for (const void *key : queue)
 	{
 		const auto found = Shared->mirrors.find(key);
-		if (found == Shared->mirrors.end() || !found->second.queued)
-			continue;
-		if (found->second.effectTexture)
-			Flush_Effect_Mirror(*Shared, key, found->second);
-		else
-			Flush_Mirror<Api8>(*Shared, static_cast<IDirect3DBaseTexture8 *>(const_cast<void *>(key)), found->second);
+		if (found != Shared->mirrors.end() && found->second.queued)
+			Flush_One(key, found->second);
 	}
+}
+
+void W3DLayerTextures::Flush_One(const void *texture, W3DLayerTextureMirror &mirror)
+{
+	if (mirror.effectTexture)
+		Flush_Effect_Mirror(*Shared, texture, mirror);
+	else
+		Flush_Mirror<Api8>(*Shared, static_cast<IDirect3DBaseTexture8 *>(const_cast<void *>(texture)), mirror);
+}
+
+Render::TextureId W3DLayerTextures::Bind(const void *texture)
+{
+	const auto found = Shared->mirrors.find(texture);
+	if (found == Shared->mirrors.end())
+		return {};
+	W3DLayerTextureMirror &mirror = found->second;
+	if (!mirror.id && (mirror.refused || !Shared->Create(texture, mirror)))
+		return {};
+	if (mirror.queued)
+		Flush_One(texture, mirror);
+	return mirror.id;
+}
+
+void W3DLayerTextures::Bind_All()
+{
+	std::vector<const void *> pending;
+	for (const auto &entry : Shared->mirrors)
+		if (!entry.second.id && !entry.second.refused)
+			pending.push_back(entry.first);
+	for (const void *texture : pending)
+		Bind(texture);
 }
 
 W3DLayerTextureAudit W3DLayerTextures::Audit(unsigned frame)
@@ -343,7 +399,8 @@ W3DLayerTextureAudit W3DLayerTextures::Audit(unsigned frame)
 	std::vector<std::pair<std::uint64_t, const void *>> order;
 	order.reserve(Shared->mirrors.size());
 	for (const auto &entry : Shared->mirrors)
-		order.emplace_back(entry.second.id.value, entry.first);
+		if (entry.second.id)
+			order.emplace_back(entry.second.id.value, entry.first);
 	std::sort(order.begin(), order.end());
 	for (const auto &entry : order)
 	{
@@ -374,12 +431,18 @@ W3DLayerTextureAudit W3DLayerTextures::Audit(unsigned frame)
 const W3DLayerTextureMirror *W3DLayerTextures::Find(const void *texture) const
 {
 	const auto found = Shared->mirrors.find(texture);
-	return found == Shared->mirrors.end() ? nullptr : &found->second;
+	return found == Shared->mirrors.end() || !found->second.id ? nullptr : &found->second;
 }
 
 W3DLayerTextureTotals W3DLayerTextures::Counts() const
 {
-	return Shared->totals;
+	W3DLayerTextureTotals totals = Shared->totals;
+	for (const auto &entry : Shared->mirrors)
+		if (entry.second.id)
+			totals.liveBytes += entry.second.plan.totalDestinationBytes;
+		else if (!entry.second.refused)
+			++totals.pending;
+	return totals;
 }
 
 void W3DLayerTextures::Print_Bytes(unsigned frame) const
@@ -394,6 +457,8 @@ void W3DLayerTextures::Print_Bytes(unsigned frame) const
 	std::map<std::tuple<int, int, int, unsigned>, Group> groups;
 	for (const auto &entry : Shared->mirrors)
 	{
+		if (!entry.second.id)
+			continue;
 		const Render::TexturePlan &plan = entry.second.plan;
 		const bool target = Render::Has_Usage(plan.desc.usage, Render::TextureUsage::ColorTarget) ||
 			Render::Has_Usage(plan.desc.usage, Render::TextureUsage::DepthTarget);
@@ -422,7 +487,8 @@ void W3DLayerTextures::Print_Largest(unsigned frame, std::size_t count) const
 	std::vector<const W3DLayerTextureMirror *> order;
 	order.reserve(Shared->mirrors.size());
 	for (const auto &entry : Shared->mirrors)
-		order.push_back(&entry.second);
+		if (entry.second.id)
+			order.push_back(&entry.second);
 	std::sort(order.begin(), order.end(), [](const W3DLayerTextureMirror *left, const W3DLayerTextureMirror *right) {
 		if (left->plan.totalDestinationBytes != right->plan.totalDestinationBytes)
 			return left->plan.totalDestinationBytes > right->plan.totalDestinationBytes;

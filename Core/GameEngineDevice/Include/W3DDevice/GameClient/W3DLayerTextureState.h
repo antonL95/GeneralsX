@@ -18,7 +18,9 @@ constexpr std::uint32_t W3DLayerAllLevels = 0xffffffffu;
 struct W3DLayerTextureMirror
 {
 	Render::TextureId id;
+	Render::TextureRequest request;
 	Render::TexturePlan plan;
+	bool refused = false;
 	bool effectTexture = false;
 	unsigned pool = 0;
 	std::string name;
@@ -37,6 +39,9 @@ struct W3DLayerTextureTotals
 	std::uint64_t uploads = 0;
 	std::uint64_t uploadedBytes = 0;
 	std::uint64_t failedUploads = 0;
+	std::uint64_t eagerUpdated = 0;
+	std::uint64_t liveBytes = 0;
+	std::uint64_t pending = 0;
 };
 
 struct W3DLayerTextureAudit
@@ -62,8 +67,10 @@ struct W3DLayerTextureState
 	W3DLayerTextureTotals totals;
 	std::vector<const void *> queue;
 	unsigned frame = 0;
+	bool mirrorAll = false;
 
 	bool Add(const void *texture, const Render::TextureRequest &request, W3DLayerTextureMirror &mirror);
+	bool Create(const void *texture, W3DLayerTextureMirror &mirror);
 	void Forget(const void *texture);
 	void Refuse(const Render::TextureRequest &request, const std::string &error);
 	void Mark(const void *texture, const Render::TextureRegion *region, std::uint32_t level, std::uint32_t slice);

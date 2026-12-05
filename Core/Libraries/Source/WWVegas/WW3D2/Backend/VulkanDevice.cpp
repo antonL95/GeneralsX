@@ -1,5 +1,6 @@
 #include "RenderDevice.h"
 #include "RenderMemoryPools.h"
+#include "RenderTransientChunks.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -26,7 +27,6 @@ namespace Render
 namespace
 {
 constexpr std::uint32_t BackbufferTextureValue = 1;
-constexpr std::uint32_t TransientChunkBytes = 8u << 20;
 constexpr VkDeviceSize StagingChunkBytes = 8u << 20;
 constexpr VkDeviceSize StagingAlignment = 16;
 constexpr VkDeviceSize LooseFlushBytes = 64u << 20;
@@ -778,7 +778,7 @@ public:
 		if (slot.chunk == slot.chunks.size())
 		{
 			BufferEntry chunk;
-			if (!Make_Buffer(std::max(TransientChunkBytes, size),
+			if (!Make_Buffer(Transient_Chunk_Bytes(slot.chunks.size(), size),
 					VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
 					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
 					VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, chunk))

@@ -117,6 +117,7 @@ bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::
 W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device), Rigid(device), Held(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
+	MirrorAll = std::getenv("GENERALSX_TEST_TWINS_MIRROR_ALL") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	HashWriters = CountWriters && std::getenv("GENERALSX_TEST_WRITER_HASH") != nullptr;
 	if (const char *every = std::getenv("GENERALSX_TEST_HELD_TRIM_EVERY"); every && CountWriters)
@@ -166,23 +167,8 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 		++Totals.ignoredWrites;
 		return;
 	}
-	if (!twin.id)
-	{
-		Render::BufferDesc desc;
-		desc.usage = twin.index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex;
-		desc.bytes = twin.bytes;
-		desc.label = twin.index ? "w3d-index" : "w3d-vertex";
-		twin.id = Layer.Create_Buffer(desc);
-		if (!twin.id)
-		{
-			++Totals.failed;
-			return;
-		}
-		--Totals.waiting;
-		++Totals.created;
-		++Totals.live;
-		Totals.liveBytes += twin.bytes;
-	}
+	if (!twin.id && MirrorAll && !Create_Twin(twin))
+		return;
 	if (InFrame)
 	{
 		const std::string creator = twin.creator.empty() ? std::string("-") : twin.creator;
@@ -207,10 +193,62 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 			}
 		}
 	}
-	Layer.Update_Buffer(twin.id, offset, data, bytes);
+	if (twin.id)
+		Layer.Update_Buffer(twin.id, offset, data, bytes);
 	Mark_Written(twin.written, offset, bytes);
 	++Totals.writes;
 	Totals.writtenBytes += bytes;
+}
+
+bool W3DLayerBuffers::Create_Twin(W3DLayerBufferTwin &twin)
+{
+	Render::BufferDesc desc;
+	desc.usage = twin.index ? Render::BufferUsage::Index : Render::BufferUsage::Vertex;
+	desc.bytes = twin.bytes;
+	desc.label = twin.index ? "w3d-index" : "w3d-vertex";
+	twin.id = Layer.Create_Buffer(desc);
+	if (!twin.id)
+	{
+		++Totals.failed;
+		return false;
+	}
+	--Totals.waiting;
+	++Totals.created;
+	++Totals.live;
+	Totals.liveBytes += twin.bytes;
+	return true;
+}
+
+Render::BufferId W3DLayerBuffers::Bind(const void *buffer)
+{
+	const auto found = Twins.find(buffer);
+	if (found == Twins.end())
+		return {};
+	W3DLayerBufferTwin &twin = found->second;
+	if (twin.id)
+		return twin.id;
+	std::vector<std::uint8_t> content;
+	if (!Lock_For_Reading(buffer, twin.index, twin.bytes, content))
+	{
+		++Totals.failed;
+		return {};
+	}
+	if (!Create_Twin(twin))
+		return {};
+	Layer.Update_Buffer(twin.id, 0, content.data(), twin.bytes);
+	twin.written.clear();
+	Mark_Written(twin.written, 0, twin.bytes);
+	return twin.id;
+}
+
+void W3DLayerBuffers::Bind_All()
+{
+	std::vector<const void *> pending;
+	for (const auto &entry : Twins)
+		if (!entry.second.id)
+			pending.push_back(entry.first);
+	for (const void *buffer : pending)
+		Bind(buffer);
 }
 
 void W3DLayerBuffers::Buffer_Released(const void *buffer)

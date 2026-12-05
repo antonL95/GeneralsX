@@ -425,7 +425,8 @@ TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
 			allocations.push_back(allocation);
 		}
 		EXPECT_EQ(allocations[0].offset, 0u);
-		EXPECT_EQ(allocations[1].offset, 256u);
+		EXPECT_EQ(allocations[1].offset, 0u);
+		EXPECT_NE(allocations[1].buffer.value, allocations[0].buffer.value);
 		EXPECT_NE(allocations[2].buffer.value, allocations[1].buffer.value);
 		EXPECT_NE(allocations[3].buffer.value, allocations[2].buffer.value);
 		if (frame == 0)
@@ -453,23 +454,39 @@ TEST(RenderDevice, TransientHeldCountsEveryChunkOfBothSlotsAndPeakKeepsTheLarges
 		return device->Last_Frame_Stats();
 	};
 	FrameStats stats = frame({100u, 5u << 20, 5u << 20, 20u << 20});
-	EXPECT_EQ(stats.transientHeldBytes, 36 * MiB);
+	EXPECT_EQ(stats.transientHeldBytes, 31 * MiB);
 	const std::uint64_t heavy = stats.transientBytes;
 	EXPECT_GE(heavy, 30 * MiB);
 	EXPECT_EQ(stats.transientPeakBytes, heavy);
 	stats = frame({1u << 20});
-	EXPECT_EQ(stats.transientHeldBytes, 44 * MiB);
+	EXPECT_EQ(stats.transientHeldBytes, 32 * MiB);
 	EXPECT_EQ(stats.transientPeakBytes, heavy);
 	for (int light = 0; light < 4; ++light)
 	{
 		stats = frame({1u << 20});
-		EXPECT_EQ(stats.transientHeldBytes, 44 * MiB);
+		EXPECT_EQ(stats.transientHeldBytes, 32 * MiB);
 		EXPECT_EQ(stats.transientPeakBytes, heavy);
 	}
 	stats = frame({30u << 20, 30u << 20});
-	EXPECT_EQ(stats.transientHeldBytes, 104 * MiB);
+	EXPECT_EQ(stats.transientHeldBytes, 92 * MiB);
 	EXPECT_GE(stats.transientPeakBytes, 60 * MiB);
 	EXPECT_EQ(stats.transientPeakBytes, stats.transientBytes);
+}
+
+TEST(RenderDevice, TransientChunksStartAtOneMebibyteAndDoubleUpToEight)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	constexpr std::uint64_t MiB = 1ull << 20;
+	device->Begin_Frame();
+	for (int piece = 0; piece < 23; ++piece)
+		EXPECT_TRUE(device->Allocate_Transient(BufferUsage::Vertex, 1u << 20));
+	device->End_Frame();
+	EXPECT_EQ(device->Last_Frame_Stats().transientHeldBytes, 23 * MiB);
+	device->Begin_Frame();
+	EXPECT_TRUE(device->Allocate_Transient(BufferUsage::Vertex, 64));
+	device->End_Frame();
+	EXPECT_EQ(device->Last_Frame_Stats().transientHeldBytes, 24 * MiB);
 }
 
 std::vector<std::uint8_t> Read_Bytes(Device &device, BufferId buffer, std::uint32_t offset, std::uint32_t bytes)

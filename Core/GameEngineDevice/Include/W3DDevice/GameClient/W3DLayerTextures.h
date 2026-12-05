@@ -23,6 +23,8 @@ public:
 	void Effect_Texture_Written(IDirect3DBaseTexture9 *texture, unsigned level) override;
 	void Texture_Updated(IDirect3DBaseTexture8 *source, IDirect3DBaseTexture8 *destination) override;
 	void Flush();
+	Render::TextureId Bind(const void *texture);
+	void Bind_All();
 	W3DLayerTextureAudit Audit(unsigned frame);
 
 	const W3DLayerTextureMirror *Find(const void *texture) const;
@@ -31,5 +33,6 @@ public:
 	void Print_Largest(unsigned frame, std::size_t count) const;
 
 private:
+	void Flush_One(const void *texture, W3DLayerTextureMirror &mirror);
 	std::shared_ptr<W3DLayerTextureState> Shared;
 };
