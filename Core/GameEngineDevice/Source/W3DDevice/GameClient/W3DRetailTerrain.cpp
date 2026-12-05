@@ -364,10 +364,10 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		key.lightScale[0] = lightScale.red;
 		key.lightScale[1] = lightScale.green;
 		key.lightScale[2] = lightScale.blue;
+		key.sun[0] = sun.red;
+		key.sun[1] = sun.green;
+		key.sun[2] = sun.blue;
 	}
-	key.sun[0] = sun.red;
-	key.sun[1] = sun.green;
-	key.sun[2] = sun.blue;
 	key.direction[0] = direction.x;
 	key.direction[1] = direction.y;
 	key.direction[2] = direction.z;
