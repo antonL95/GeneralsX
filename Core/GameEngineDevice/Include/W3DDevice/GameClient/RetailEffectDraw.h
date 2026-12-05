@@ -94,6 +94,19 @@ protected:
 
 void Set_Rigid_Mesh_Observer(RigidMeshObserver *observer);
 
+class HeldIndexObserver
+{
+public:
+	virtual bool Indices_Prepare(std::uint64_t serial, std::uint64_t generation, const char *name, std::span<const uint32_t> indices) = 0;
+	virtual void Indices_Drawn(std::uint64_t serial, std::uint64_t bytes) = 0;
+	virtual void Indices_Released(std::uint64_t serial) = 0;
+
+protected:
+	~HeldIndexObserver() = default;
+};
+
+void Set_Held_Index_Observer(HeldIndexObserver *observer);
+
 class NativePass
 {
 public:

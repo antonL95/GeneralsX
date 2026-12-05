@@ -15,6 +15,7 @@
 #include "d3dx8math.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -28,11 +29,33 @@ void pushQuad(std::vector<uint32_t> &indices, uint32_t base)
 	indices.insert(indices.end(), {base, base + 2, base + 3, base, base + 1, base + 2});
 }
 
+std::atomic<std::uint64_t> nextTerrainSerial{1};
+std::atomic<RetailFX::HeldIndexObserver *> heldIndexObserver{nullptr};
+
+RetailFX::HeldIndexObserver *drawIndexObserver()
+{
+	return DX8Wrapper::Observer_Thread() ? heldIndexObserver.load() : nullptr;
+}
+
+}
+
+void RetailFX::Set_Held_Index_Observer(HeldIndexObserver *observer)
+{
+	heldIndexObserver.store(observer);
 }
 
 class RetailTerrainRuntime
 {
 public:
+	RetailTerrainRuntime() : serial(nextTerrainSerial.fetch_add(1)) {}
+	~RetailTerrainRuntime()
+	{
+		if (auto *observer = heldIndexObserver.load())
+			observer->Indices_Released(serial);
+	}
+	RetailTerrainRuntime(const RetailTerrainRuntime &) = delete;
+	RetailTerrainRuntime &operator=(const RetailTerrainRuntime &) = delete;
+
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::unique_ptr<RetailFX::NativePass> shadowPass;
 	std::vector<RetailFX::TerrainVertex> base;
@@ -41,6 +64,9 @@ public:
 	std::vector<uint32_t> indices;
 	std::vector<uint32_t> blendIndices;
 	std::vector<uint32_t> thirdIndices;
+	std::uint64_t serial = 0;
+	std::uint64_t indexGeneration = 0;
+	std::size_t indexQuads = 0;
 	bool drew = false;
 	bool drewShadow = false;
 	bool failed = false;
@@ -317,18 +343,43 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, zWrite);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
 
+	const std::size_t quads = runtime.indices.size() / 6;
+	if (quads != runtime.indexQuads)
+	{
+		runtime.indexQuads = quads;
+		++runtime.indexGeneration;
+	}
+	auto *indexObserver = drawIndexObserver();
+	const bool indicesHeld = indexObserver &&
+		indexObserver->Indices_Prepare(runtime.serial, runtime.indexGeneration, "effect-terrain", runtime.indices);
+	const std::uint64_t heldIndexBytes = runtime.indices.size() * sizeof(runtime.indices[0]);
+
 	authoredShadow = shadowReady && runtime.shadowPass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture, runtime.third, runtime.thirdIndices, thirdAtlas);
 	if (authoredShadow)
 	{
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
-		DX8Wrapper::User_Pointer_Drawn("effect-terrain",
-			{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
-			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
+		if (indicesHeld)
+		{
+			indexObserver->Indices_Drawn(runtime.serial, heldIndexBytes);
+			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
+				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
+				{User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
+		}
+		else
+			DX8Wrapper::User_Pointer_Drawn("effect-terrain",
+				{User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend), User_Pointer_Span(runtime.third)},
+				{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices), User_Pointer_Span(runtime.thirdIndices)});
 	}
 	const bool drawnPlain = !authoredShadow && runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture);
-	if (drawnPlain)
+	if (drawnPlain && indicesHeld)
+	{
+		indexObserver->Indices_Drawn(runtime.serial, heldIndexBytes);
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
+			{User_Pointer_Span(runtime.blendIndices)});
+	}
+	else if (drawnPlain)
 		DX8Wrapper::User_Pointer_Drawn("effect-terrain", {User_Pointer_Span(runtime.base), User_Pointer_Span(runtime.blend)},
 			{User_Pointer_Span(runtime.indices), User_Pointer_Span(runtime.blendIndices)});
 	const bool drawn = authoredShadow || drawnPlain;
