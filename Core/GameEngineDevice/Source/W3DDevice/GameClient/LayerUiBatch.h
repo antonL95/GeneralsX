@@ -31,6 +31,8 @@ enum class LayerUiBlend : std::uint8_t
 {
 	Alpha,
 	Multiply,
+	Additive,
+	Solid,
 	Count,
 };
 
@@ -44,6 +46,16 @@ struct LayerUiBatch
 	LayerUiBlend blend = LayerUiBlend::Alpha;
 };
 
+struct LayerUiPreparedBatch
+{
+	Render::PipelineId pipeline;
+	Render::VertexBufferBinding vertices;
+	Render::BufferId indices;
+	std::uint32_t indexOffset = 0;
+	std::uint32_t indexCount = 0;
+	Render::TextureBinding texture;
+};
+
 class LayerUiBatchPass
 {
 public:
@@ -53,6 +65,8 @@ public:
 	LayerUiBatchPass &operator=(const LayerUiBatchPass &) = delete;
 
 	bool Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight, std::string &error);
+	bool Prepare(const LayerUiBatch &batch, LayerUiPreparedBatch &prepared, std::string &error);
+	void Draw_Prepared(const LayerUiPreparedBatch &prepared, std::uint32_t drawableWidth, std::uint32_t drawableHeight);
 
 private:
 	Render::PipelineId Pipeline(LayerUiShade shade, LayerUiBlend blend, std::string &error);

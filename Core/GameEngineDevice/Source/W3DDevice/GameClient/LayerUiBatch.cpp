@@ -132,7 +132,7 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend m
 	desc.depthStencil.depthTest = false;
 	desc.depthStencil.depthWrite = false;
 	auto &blend = desc.blend[0];
-	blend.enabled = shade != LayerUiShade::Grayscale;
+	blend.enabled = shade != LayerUiShade::Grayscale && mode != LayerUiBlend::Solid;
 	blend.sourceColor = blend.sourceAlpha = BlendFactor::SourceAlpha;
 	blend.destinationColor = blend.destinationAlpha = BlendFactor::InverseSourceAlpha;
 	if (mode == LayerUiBlend::Multiply)
@@ -141,6 +141,11 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend m
 		blend.destinationColor = BlendFactor::SourceColor;
 		blend.destinationAlpha = BlendFactor::SourceAlpha;
 	}
+	if (mode == LayerUiBlend::Additive)
+	{
+		blend.sourceColor = blend.sourceAlpha = BlendFactor::One;
+		blend.destinationColor = blend.destinationAlpha = BlendFactor::One;
+	}
 	desc.targets.colorCount = 1;
 	desc.targets.color[0] = m_targetFormat;
 	desc.label = "interface 2D batch";
@@ -148,16 +153,16 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend m
 	return pipeline;
 }
 
-bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight,
-	std::string &error)
+bool LayerUiBatchPass::Prepare(const LayerUiBatch &batch, LayerUiPreparedBatch &prepared, std::string &error)
 {
 	using namespace Render;
+	prepared = {};
 	error.clear();
 	if (batch.indices.empty())
 		return true;
 	if (batch.shade >= LayerUiShade::Count || batch.blend >= LayerUiBlend::Count ||
 		(batch.blend == LayerUiBlend::Multiply && batch.shade != LayerUiShade::Textured) ||
-		!drawableWidth || !drawableHeight || batch.vertices.empty() ||
+		batch.vertices.empty() ||
 		batch.vertices.size() > std::numeric_limits<std::uint16_t>::max() + 1u ||
 		batch.indices.size() % 3 || batch.indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint16_t) ||
 		*std::max_element(batch.indices.begin(), batch.indices.end()) >= batch.vertices.size())
@@ -190,17 +195,38 @@ bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWid
 	}
 	std::memcpy(vertices.cpu, batch.vertices.data(), vertexBytes);
 	std::memcpy(indices.cpu, batch.indices.data(), indexBytes);
-	m_device.Set_Pipeline(pipeline);
+	prepared = {pipeline, {vertices.buffer, vertices.offset}, indices.buffer, indices.offset,
+		static_cast<std::uint32_t>(batch.indices.size()), {source, batch.sampler}};
+	return true;
+}
+
+void LayerUiBatchPass::Draw_Prepared(const LayerUiPreparedBatch &prepared,
+	std::uint32_t drawableWidth, std::uint32_t drawableHeight)
+{
+	using namespace Render;
+	if (!prepared.indexCount)
+		return;
+	m_device.Set_Pipeline(prepared.pipeline);
 	m_device.Set_Viewport({0.0f, 0.0f, static_cast<float>(drawableWidth), static_cast<float>(drawableHeight), 0.0f, 1.0f});
-	const VertexBufferBinding vertexBuffer{vertices.buffer, vertices.offset};
-	m_device.Set_Vertex_Buffers(0, &vertexBuffer, 1);
-	m_device.Set_Index_Buffer(indices.buffer, indices.offset, IndexFormat::UInt16);
-	if (source)
+	m_device.Set_Vertex_Buffers(0, &prepared.vertices, 1);
+	m_device.Set_Index_Buffer(prepared.indices, prepared.indexOffset, IndexFormat::UInt16);
+	if (prepared.texture.texture)
+		m_device.Set_Textures(ShaderStage::Pixel, 0, &prepared.texture, 1);
+	m_device.Draw_Indexed({prepared.indexCount});
+}
+
+bool LayerUiBatchPass::Draw(const LayerUiBatch &batch, std::uint32_t drawableWidth, std::uint32_t drawableHeight,
+	std::string &error)
+{
+	if (!batch.indices.empty() && (!drawableWidth || !drawableHeight))
 	{
-		const TextureBinding texture{source, batch.sampler};
-		m_device.Set_Textures(ShaderStage::Pixel, 0, &texture, 1);
+		error = "Invalid indexed 2D batch";
+		return false;
 	}
-	m_device.Draw_Indexed({static_cast<std::uint32_t>(batch.indices.size())});
+	LayerUiPreparedBatch prepared;
+	if (!Prepare(batch, prepared, error))
+		return false;
+	Draw_Prepared(prepared, drawableWidth, drawableHeight);
 	return true;
 }
 
