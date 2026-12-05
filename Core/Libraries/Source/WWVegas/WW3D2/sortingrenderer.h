@@ -20,6 +20,7 @@
 
 #include "WWLib/always.h"
 #include <cstdint>
+#include <span>
 
 class SortingNodeStruct;
 class SphereClass;
@@ -57,8 +58,14 @@ struct SortedRetailEffectRange
 	const std::uint32_t *captureIndices;
 };
 
-using SortedEffectDraw = bool (*)(const RenderStateStruct& state, const SortedRetailEffectData& effect,
-	const SortedRetailEffectRange& range);
+struct SortedRetailEffectRun
+{
+	RenderStateStruct &state;
+	const SortedRetailEffectData &effect;
+	SortedRetailEffectRange range;
+};
+
+using SortedEffectDraw = std::size_t (*)(std::span<const SortedRetailEffectRun> runs);
 
 class SortingRendererClass
 {

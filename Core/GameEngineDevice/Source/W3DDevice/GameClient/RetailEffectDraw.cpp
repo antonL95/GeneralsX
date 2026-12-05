@@ -325,6 +325,27 @@ private:
 	bool m_restored = false;
 };
 
+struct EffectBindings
+{
+	Registers vertex;
+	Registers pixel;
+	std::array<IDirect3DBaseTexture9 *, 16> textures{};
+};
+
+struct MeshDrawState
+{
+	bool alphaTest;
+	bool alphaBlend;
+	bool depthWrite;
+	bool twoSided;
+	BlendFactor srcBlend;
+	BlendFactor dstBlend;
+	uint8_t alphaRef;
+	bool alphaTestLessEqual;
+
+	bool operator==(const MeshDrawState &) const = default;
+};
+
 }
 
 struct NativePass::Data
@@ -365,6 +386,20 @@ struct NativePass::Data
 		const std::function<void *(std::string_view)> &getTexture,
 		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture = nullptr,
 		UINT boundStride = 0);
+	bool resolve(const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture,
+		EffectBindings &bindings) const;
+	bool drawResolved(IDirect3DDevice9 *device, const EffectBindings &bindings,
+		const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture,
+		UINT boundStride, bool *submitted = nullptr) const;
+	bool applyMeshState(ScopedDeviceState &state, const MeshDrawState &mesh) const;
+};
+
+struct NativePass::PreparedSortedDraw
+{
+	const Data *pass;
+	MeshDrawState state;
+	EffectBindings bindings;
+	std::array<Com<IDirect3DBaseTexture9>, 16> retainedTextures;
 };
 
 std::unique_ptr<NativePass> NativePass::makeWater(void *handle, const Effect &effect, CreateShader createShader)
@@ -681,11 +716,17 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 	const std::function<void *(std::string_view)> &getTexture, const std::function<bool(ScopedDeviceState &)> &issueDraw,
 	const CaptureDraw *capture, UINT boundStride)
 {
-	Registers vertexRegs, pixelRegs;
-	if (!device || !fillRegisters(vs, setBinding, vertexRegs) || !fillRegisters(ps, setBinding, pixelRegs))
+	EffectBindings bindings;
+	return device && resolve(setBinding, getTexture, bindings) &&
+		drawResolved(device, bindings, issueDraw, capture, boundStride);
+}
+
+bool NativePass::Data::resolve(const SetBinding &setBinding, const std::function<void *(std::string_view)> &getTexture,
+	EffectBindings &bindings) const
+{
+	if (!fillRegisters(vs, setBinding, bindings.vertex) || !fillRegisters(ps, setBinding, bindings.pixel))
 		return false;
 
-	std::array<IDirect3DBaseTexture9 *, 16> textures{};
 	for (const auto &sampler : samplers)
 	{
 		auto *texture = sampler.white ? white.get() : static_cast<IDirect3DBaseTexture9 *>(getTexture(sampler.texture));
@@ -693,8 +734,15 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 			texture = white.get();
 		if (!texture)
 			return false;
-		textures[sampler.slot] = texture;
+		bindings.textures[sampler.slot] = texture;
 	}
+	return true;
+}
+
+bool NativePass::Data::drawResolved(IDirect3DDevice9 *device, const EffectBindings &bindings,
+	const std::function<bool(ScopedDeviceState &)> &issueDraw, const CaptureDraw *capture, UINT boundStride,
+	bool *submitted) const
+{
 	ScopedDeviceState saved(device);
 	if (!saved.valid())
 		return false;
@@ -707,12 +755,12 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 		std::vector<CaptureSampler> captured;
 		for (const auto &sampler : samplers)
 		{
-			CaptureSampler entry{sampler.slot, {}, textures[sampler.slot]};
+			CaptureSampler entry{sampler.slot, {}, bindings.textures[sampler.slot]};
 			for (const auto &[state, value] : sampler.states)
 				entry.states.emplace_back(state, value);
 			captured.push_back(std::move(entry));
 		}
-		writeCapture(device, drawDeclaration, *capture, vs, ps, vertexRegs, pixelRegs, captured);
+		writeCapture(device, drawDeclaration, *capture, vs, ps, bindings.vertex, bindings.pixel, captured);
 	}
 
 	const bool ready = [&] {
@@ -721,7 +769,7 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 				return false;
 		for (const auto &sampler : samplers)
 		{
-			if (!saved.setTexture(sampler.slot, textures[sampler.slot]))
+			if (!saved.setTexture(sampler.slot, bindings.textures[sampler.slot]))
 				return false;
 			for (const auto &[state, value] : sampler.states)
 				if (!saved.setSamplerState(sampler.slot, state, value))
@@ -730,11 +778,13 @@ bool NativePass::Data::draw(IDirect3DDevice9 *device, const SetBinding &setBindi
 		return SUCCEEDED(device->SetVertexDeclaration(drawDeclaration)) &&
 			SUCCEEDED(device->SetVertexShader(vertex.get())) &&
 			SUCCEEDED(device->SetPixelShader(pixel.get())) &&
-			saved.setVertexConstants(vs.floatReads, vertexRegs) &&
-			saved.setVertexBooleans(vs.booleanReads, vertexRegs) &&
-			saved.setPixelConstants(ps.floatReads, pixelRegs);
+			saved.setVertexConstants(vs.floatReads, bindings.vertex) &&
+			saved.setVertexBooleans(vs.booleanReads, bindings.vertex) &&
+			saved.setPixelConstants(ps.floatReads, bindings.pixel);
 	}();
 	const bool drawn = ready && issueDraw(saved);
+	if (submitted)
+		*submitted = drawn;
 	const bool restored = saved.restore();
 	return drawn && restored;
 }
@@ -752,6 +802,28 @@ D3DBLEND toD3DBlend(BlendFactor factor)
 		case BlendFactor::DestColor: return D3DBLEND_DESTCOLOR;
 	}
 	return D3DBLEND_SRCALPHA;
+}
+
+bool NativePass::Data::applyMeshState(ScopedDeviceState &state, const MeshDrawState &mesh) const
+{
+	const bool blend = mesh.alphaBlend || composite;
+	return state.setRenderState(D3DRS_ALPHATESTENABLE, mesh.alphaTest ? TRUE : FALSE) &&
+		(!mesh.alphaTest || (state.setRenderState(D3DRS_ALPHAREF, mesh.alphaRef) &&
+			state.setRenderState(D3DRS_ALPHAFUNC, mesh.alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL))) &&
+		state.setRenderState(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE) &&
+		(!blend || (state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) &&
+			state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE))) &&
+		(!mesh.alphaBlend || (state.setRenderState(D3DRS_SRCBLEND, toD3DBlend(mesh.srcBlend)) &&
+			state.setRenderState(D3DRS_DESTBLEND, toD3DBlend(mesh.dstBlend)))) &&
+		state.setRenderState(D3DRS_FOGENABLE, FALSE) &&
+		(!(useCategoryDepthAndCull || mesh.alphaBlend) || state.setRenderState(D3DRS_ZWRITEENABLE, mesh.depthWrite ? TRUE : FALSE)) &&
+		(!(useCategoryDepthAndCull || mesh.twoSided) || state.setRenderState(D3DRS_CULLMODE, mesh.twoSided ? D3DCULL_NONE : D3DCULL_CW));
+}
+
+static bool drawSortedRange(IDirect3DDevice9 *device, const SortedRetailEffectRange &range)
+{
+	return SUCCEEDED(device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, range.baseVertex, range.minVertex,
+		range.vertexCount, range.startIndex, range.polygonCount));
 }
 
 bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVertex> vertices, std::span<const uint32_t> indices,
@@ -774,27 +846,56 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 		capture.stride = sorted->vertexStride;
 		capture.indices = {sorted->captureIndices, static_cast<std::size_t>(sorted->polygonCount) * 3};
 	}
+	const MeshDrawState mesh{alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, alphaTestLessEqual};
 	return m_data->draw(device, setBinding, getTexture, [&](ScopedDeviceState &state) {
-		const bool categoryState = m_data->useCategoryDepthAndCull;
-		const bool blend = alphaBlend || m_data->composite;
-		if (!state.setRenderState(D3DRS_ALPHATESTENABLE, alphaTest ? TRUE : FALSE) ||
-			(alphaTest && (!state.setRenderState(D3DRS_ALPHAREF, alphaRef) ||
-				!state.setRenderState(D3DRS_ALPHAFUNC, alphaTestLessEqual ? D3DCMP_LESSEQUAL : D3DCMP_GREATEREQUAL))) ||
-			!state.setRenderState(D3DRS_ALPHABLENDENABLE, blend ? TRUE : FALSE) ||
-			(blend && (!state.setRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD) ||
-				!state.setRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE))) ||
-			(alphaBlend && (!state.setRenderState(D3DRS_SRCBLEND, toD3DBlend(srcBlend)) ||
-				!state.setRenderState(D3DRS_DESTBLEND, toD3DBlend(dstBlend)))) ||
-			!state.setRenderState(D3DRS_FOGENABLE, FALSE) ||
-			((categoryState || alphaBlend) && !state.setRenderState(D3DRS_ZWRITEENABLE, depthWrite ? TRUE : FALSE)) ||
-			((categoryState || twoSided) && !state.setRenderState(D3DRS_CULLMODE, twoSided ? D3DCULL_NONE : D3DCULL_CW)))
+		if (!m_data->applyMeshState(state, mesh))
 			return false;
 		if (sorted)
-			return SUCCEEDED(device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, sorted->baseVertex, sorted->minVertex,
-				sorted->vertexCount, sorted->startIndex, sorted->polygonCount));
+			return drawSortedRange(device, *sorted);
 		return SUCCEEDED(device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, static_cast<UINT>(vertices.size()),
 			static_cast<UINT>(indices.size() / 3), indices.data(), D3DFMT_INDEX32, vertices.data(), sizeof(NormalMappedVertex)));
 	}, sorted && !sorted->captureVertices ? nullptr : &capture, sorted ? sorted->vertexStride : 0);
+}
+
+std::shared_ptr<const NativePass::PreparedSortedDraw> NativePass::prepareSorted(const SetBinding &setBinding,
+	const std::function<void *(std::string_view)> &getTexture,
+	bool alphaTest, bool alphaBlend, bool depthWrite, bool twoSided,
+	BlendFactor srcBlend, BlendFactor dstBlend, uint8_t alphaRef) const
+{
+	auto prepared = std::make_shared<PreparedSortedDraw>();
+	prepared->pass = m_data.get();
+	prepared->state = {alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false};
+	if (!m_data->resolve(setBinding, getTexture, prepared->bindings))
+		return {};
+	for (const auto &sampler : m_data->samplers)
+	{
+		auto *texture = prepared->bindings.textures[sampler.slot];
+		texture->AddRef();
+		prepared->retainedTextures[sampler.slot].reset(texture);
+	}
+	return prepared;
+}
+
+bool NativePass::sameSortedState(const PreparedSortedDraw &left, const PreparedSortedDraw &right)
+{
+	if (left.pass != right.pass || left.state != right.state || left.bindings.textures != right.bindings.textures)
+		return false;
+	const auto sameRange = [](const auto &a, const auto &b, RegisterRange range) {
+		return !range.count || std::memcmp(a.data() + range.first, b.data() + range.first, range.count * sizeof(a[0])) == 0;
+	};
+	return sameRange(left.bindings.vertex.floats, right.bindings.vertex.floats, left.pass->vs.floatReads) &&
+		sameRange(left.bindings.vertex.booleans, right.bindings.vertex.booleans, left.pass->vs.booleanReads) &&
+		sameRange(left.bindings.pixel.floats, right.bindings.pixel.floats, left.pass->ps.floatReads);
+}
+
+bool NativePass::drawPreparedSorted(void *handle, const PreparedSortedDraw &prepared, const SortedRetailEffectRange &range)
+{
+	auto *device = static_cast<IDirect3DDevice9 *>(handle);
+	bool submitted = false;
+	prepared.pass->drawResolved(device, prepared.bindings, [&](ScopedDeviceState &state) {
+		return prepared.pass->applyMeshState(state, prepared.state) && drawSortedRange(device, range);
+	}, nullptr, range.vertexStride, &submitted);
+	return submitted;
 }
 
 #else
@@ -830,6 +931,13 @@ bool NativePass::drawTerrain(void *, std::span<const TerrainVertex>, std::span<c
 bool NativePass::drawNormalMapped(void *, std::span<const NormalMappedVertex>, std::span<const uint32_t>,
 	const SetBinding &, const std::function<void *(std::string_view)> &, bool, bool, bool, bool,
 	BlendFactor, BlendFactor, uint8_t, bool, std::string_view, const SortedRetailEffectRange *) { return false; }
+
+std::shared_ptr<const NativePass::PreparedSortedDraw> NativePass::prepareSorted(const SetBinding &,
+	const std::function<void *(std::string_view)> &, bool, bool, bool, bool, BlendFactor, BlendFactor, uint8_t) const { return {}; }
+
+bool NativePass::sameSortedState(const PreparedSortedDraw &, const PreparedSortedDraw &) { return false; }
+
+bool NativePass::drawPreparedSorted(void *, const PreparedSortedDraw &, const SortedRetailEffectRange &) { return false; }
 
 #endif
 

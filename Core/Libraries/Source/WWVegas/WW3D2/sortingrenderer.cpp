@@ -575,7 +575,9 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 	Sort(tis, tis + overlapping_polygon_count);
 	const bool captureEffects = std::getenv("GENERALSX_CAPTURE_RETAIL_DRAW") != nullptr;
+	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
 	std::vector<std::uint32_t> captureIndices;
+	std::vector<SortedRetailEffectRun> effectRuns;
 
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
@@ -606,9 +608,36 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 		DX8Wrapper::Apply_Render_State_Changes();
 
+		const auto renderLegacy = [&](RenderStateStruct &state, const SortedRetailEffectRange &range) {
+			Apply_Render_State(state);
+			DX8Wrapper::Draw_Triangles(range.startIndex - dyn_ib_access.IndexBufferOffset,
+				range.polygonCount, range.minVertex, range.vertexCount);
+		};
+		const auto flushEffectRuns = [&] {
+			std::span<const SortedRetailEffectRun> pending(effectRuns);
+			while (!pending.empty()) {
+				const auto drawn = sortedEffectDraw(pending);
+				if (drawn) {
+					pending = pending.subspan(drawn);
+				} else {
+					renderLegacy(pending.front().state, pending.front().range);
+					pending = pending.subspan(1);
+				}
+			}
+			effectRuns.clear();
+		};
+
 		auto renderNodeRun = [&](unsigned startIndex, unsigned countToRender, unsigned runNodeId) {
 			SortingNodeStruct* state = overlapping_nodes[runNodeId];
+			SortedRetailEffectRange range{
+				dyn_vb_access.VertexBufferOffset, state->min_vertex_index, state->vertex_count,
+				dyn_ib_access.IndexBufferOffset + startIndex * 3, countToRender, sizeof(VertexFormatXYZNDUV2),
+				nullptr, nullptr};
 			if (state->has_effect && sortedEffectDraw && DX8Wrapper::_Is_Triangle_Draw_Enabled()) {
+				if (batchEffects) {
+					effectRuns.push_back({state->sorting_state, state->effect_data, range});
+					return;
+				}
 				if (captureEffects) {
 					captureIndices.resize(countToRender * 3);
 					for (unsigned a = 0; a < countToRender; ++a) {
@@ -617,21 +646,15 @@ void SortingRendererClass::Flush_Sorting_Pool()
 						captureIndices[a * 3 + 1] = tri.j - state->min_vertex_index;
 						captureIndices[a * 3 + 2] = tri.k - state->min_vertex_index;
 					}
+					range.captureVertices = state->effect_vertices;
+					range.captureIndices = captureIndices.data();
 				}
-				const SortedRetailEffectRange range{
-					dyn_vb_access.VertexBufferOffset, state->min_vertex_index, state->vertex_count,
-					dyn_ib_access.IndexBufferOffset + startIndex * 3, countToRender, sizeof(VertexFormatXYZNDUV2),
-					captureEffects ? state->effect_vertices : nullptr,
-					captureEffects ? captureIndices.data() : nullptr};
-				if (sortedEffectDraw(state->sorting_state, state->effect_data, range))
+				const SortedRetailEffectRun captureRun{state->sorting_state, state->effect_data, range};
+				if (sortedEffectDraw({&captureRun, 1}))
 					return;
 			}
-			Apply_Render_State(state->sorting_state);
-			DX8Wrapper::Draw_Triangles(
-				startIndex * 3,
-				countToRender,
-				state->min_vertex_index,
-				state->vertex_count);
+			flushEffectRuns();
+			renderLegacy(state->sorting_state, range);
 		};
 
 		unsigned count_to_render=1;
@@ -649,6 +672,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 		if (count_to_render)
 			renderNodeRun(start_index, count_to_render, node_id);
+		flushEffectRuns();
 
 		chunkOffset += chunkCount;
 	}

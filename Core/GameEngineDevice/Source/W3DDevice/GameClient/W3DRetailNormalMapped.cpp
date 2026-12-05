@@ -34,6 +34,7 @@
 #include <memory>
 #include <set>
 #include <tuple>
+#include <unordered_set>
 
 namespace RetailFX
 {
@@ -391,7 +392,8 @@ bool drawEffectPass(
 	const char *writer,
 	const Matrix4x4 *viewOverride = nullptr,
 	RigidMeshObserver *heldObserver = nullptr,
-	const RigidMeshDraw *heldDraw = nullptr)
+	const RigidMeshDraw *heldDraw = nullptr,
+	std::shared_ptr<const NativePass::PreparedSortedDraw> *preparedSorted = nullptr)
 {
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
 	NativePass *pass = ensureRetailPass(device, normalMapped, label);
@@ -522,6 +524,13 @@ bool drawEffectPass(
 		if (name == "ShadowMap") return shadow;
 		return nullptr;
 	};
+	if (preparedSorted)
+	{
+		*preparedSorted = pass->prepareSorted(setBinding, getTexture, alphaTest, alphaBlend,
+			depthWrite, twoSided, srcBlend, dstBlend, alphaRef);
+		return *preparedSorted != nullptr;
+	}
+
 	const auto draw = [&](NativePass &effectPass) {
 		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, false, meshName ? meshName : "", sorted);
@@ -558,17 +567,15 @@ bool drawEffectPass(
 	return drawn;
 }
 
-bool drawSortedRetailMesh(const RenderStateStruct &state, const SortedRetailEffectData &effect,
-	const SortedRetailEffectRange &range)
+bool drawSortedRetailMesh(void *device, const SortedRetailEffectRun &run,
+	std::shared_ptr<const NativePass::PreparedSortedDraw> *prepared = nullptr)
 {
+	const auto &state = run.state;
+	const auto &effect = run.effect;
+	const auto &range = run.range;
 	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject ||
 		range.vertexCount == 0 || range.polygonCount == 0 || !state.material || !state.Textures[0])
 		return false;
-	auto *device = DX8Wrapper::Get_Effect_Device9();
-	if (!device)
-		return false;
-	if (!runtime)
-		runtime = std::make_unique<NormalMappedRuntime>();
 
 	std::array<Register, 4> fog;
 	for (size_t i = 0; i < fog.size(); ++i)
@@ -611,7 +618,49 @@ bool drawSortedRetailMesh(const RenderStateStruct &state, const SortedRetailEffe
 		{},
 		&range,
 		"effect-mesh-sorted",
-		&state.view);
+		&state.view,
+		nullptr,
+		nullptr,
+		prepared);
+}
+
+std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
+{
+	auto *device = DX8Wrapper::Get_Effect_Device9();
+	if (!device || runs.empty())
+		return 0;
+	const auto &first = runs.front();
+	if (runs.size() == 1)
+		return drawSortedRetailMesh(device, first) ? 1 : 0;
+
+	std::shared_ptr<const NativePass::PreparedSortedDraw> prepared;
+	if (!drawSortedRetailMesh(device, first, &prepared))
+		return 0;
+	std::unordered_set<const SortedRetailEffectData *> matchingNodes;
+	auto merged = first.range;
+	std::size_t count = 1;
+	for (const auto &run : runs.subspan(1))
+	{
+		const auto &next = run.range;
+		if (next.baseVertex != merged.baseVertex || next.vertexStride != merged.vertexStride ||
+			next.startIndex != merged.startIndex + merged.polygonCount * 3)
+			break;
+		if (&run.effect != &first.effect && !matchingNodes.contains(&run.effect))
+		{
+			std::shared_ptr<const NativePass::PreparedSortedDraw> other;
+			if (!drawSortedRetailMesh(device, run, &other) || !NativePass::sameSortedState(*prepared, *other))
+				break;
+			matchingNodes.insert(&run.effect);
+		}
+		const unsigned vertexEnd = std::max(merged.minVertex + merged.vertexCount, next.minVertex + next.vertexCount);
+		merged.minVertex = std::min(merged.minVertex, next.minVertex);
+		merged.vertexCount = vertexEnd - merged.minVertex;
+		merged.polygonCount += next.polygonCount;
+		++count;
+	}
+	if (NativePass::drawPreparedSorted(device, *prepared, merged))
+		return count;
+	return count > 1 && NativePass::drawPreparedSorted(device, *prepared, first.range) ? 1 : 0;
 }
 
 bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *secondary,
@@ -885,7 +934,7 @@ void prepareRetailMeshPasses()
 void installRetailMeshDraw()
 {
 	DX8TextureCategoryClass::Set_Effect_Draw(drawRetailMesh);
-	SortingRendererClass::Set_Effect_Draw(drawSortedRetailMesh);
+	SortingRendererClass::Set_Effect_Draw(drawSortedRetailMeshes);
 }
 
 void removeRetailMeshDraw()
