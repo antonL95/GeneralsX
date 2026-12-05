@@ -1316,12 +1316,58 @@ private:
 		return features;
 	}
 
-	VkSampleCountFlags Image_Sample_Counts(VkFormat format, VkImageUsageFlags usage) const
+	bool Validate_Pipeline_Attachments(const TargetFormats &targets, std::string *error) const
+	{
+		VkSampleCountFlags supportedSamples = Limits.framebufferNoAttachmentsSampleCounts;
+		if (targets.colorCount || targets.depth != PixelFormat::Undefined)
+			supportedSamples = VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT |
+				VK_SAMPLE_COUNT_8_BIT | VK_SAMPLE_COUNT_16_BIT | VK_SAMPLE_COUNT_32_BIT | VK_SAMPLE_COUNT_64_BIT;
+		for (std::uint32_t i = 0; i < targets.colorCount && i < MaxColorTargets; ++i)
+		{
+			const auto format = Vulkan_Format(targets.color[i]);
+			if (format == VK_FORMAT_UNDEFINED || Format_Info(targets.color[i]).depth ||
+				!Format_Has(format, VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT))
+			{
+				if (error)
+					*error = "unsupported Vulkan pipeline color attachment format at slot " + std::to_string(i);
+				return false;
+			}
+			supportedSamples &= Limits.framebufferColorSampleCounts &
+				Image_Sample_Counts(format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0);
+		}
+		if (targets.depth != PixelFormat::Undefined)
+		{
+			const auto depth = Format_Info(targets.depth);
+			const auto format = Vulkan_Format(targets.depth);
+			if (format == VK_FORMAT_UNDEFINED || !depth.depth ||
+				!Format_Has(format, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT))
+			{
+				if (error)
+					*error = "unsupported Vulkan pipeline depth attachment format";
+				return false;
+			}
+			supportedSamples &= Limits.framebufferDepthSampleCounts &
+				Image_Sample_Counts(format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, 0);
+			if (depth.stencil)
+				supportedSamples &= Limits.framebufferStencilSampleCounts;
+		}
+		const auto samples = targets.samples;
+		if (samples == 0 || (samples & (samples - 1)) != 0 || (supportedSamples & samples) == 0)
+		{
+			if (error)
+				*error = "unsupported Vulkan pipeline sample count for the attachment formats";
+			return false;
+		}
+		return true;
+	}
+
+	VkSampleCountFlags Image_Sample_Counts(VkFormat format, VkImageUsageFlags usage,
+		VkSampleCountFlags unavailable = VK_SAMPLE_COUNT_1_BIT) const
 	{
 		VkImageFormatProperties properties{};
 		if (vkGetPhysicalDeviceImageFormatProperties(Vk.physical, format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0,
 				&properties) != VK_SUCCESS)
-			return VK_SAMPLE_COUNT_1_BIT;
+			return unavailable;
 		return properties.sampleCounts;
 	}
 
