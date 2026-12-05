@@ -1,0 +1,16 @@
+45 ringchain-gollum Player_1 NeutralGollum_RingHero 0
+75 ringchain-kill-gollum Player_1 NeutralGollum_RingHero 0
+100 ringchain-state Player_1 - 0
+105 ringchain-carrier Player_1 GuldurNecromancer 0
+106 hero-unlock-native Player_1 - 0 -
+106 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+110 ringchain-pickup Player_1 GuldurNecromancer 0
+200 ringchain-state Player_1 - 0
+200 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+200 hero-ability-probe Player_1 GuldurNecromancer 0 special
+270 ringchain-state Player_1 - 0
+270 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+270 hero-ability-probe Player_1 GuldurNecromancer 0 special
+275 kill Player_1 GuldurNecromancer 0 -
+310 ringchain-state Player_1 - 0
+310 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
