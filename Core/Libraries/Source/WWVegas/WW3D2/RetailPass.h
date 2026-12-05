@@ -14,11 +14,12 @@
 namespace RetailPass
 {
 
-constexpr std::uint32_t clipPlanesAfterFixed = RetailShader::uniformFixedBytes;
+static_assert(sizeof(Render::FixedStageUniforms) == RetailShader::uniformFixedBytes);
+static_assert(sizeof(Render::VertexClipUniforms) == RetailShader::uniformClipBytes);
 
 constexpr std::uint32_t Clip_Planes_Offset(const Render::ShaderDesc &desc)
 {
-	return Render::Uniform_Fixed_Offset(desc) + clipPlanesAfterFixed;
+	return Render::Uniform_Clip_Offset(desc);
 }
 
 struct DynamicState
