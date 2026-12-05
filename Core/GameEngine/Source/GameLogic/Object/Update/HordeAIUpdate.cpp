@@ -444,7 +444,7 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 		privateIdle(m_attackSource);
 		target = nullptr;
 	}
-	if (target || !refresh)
+	if (target || (!refresh && m_order != AICMD_ATTACKMOVE_TO_POSITION))
 		return target;
 
 	switch (m_order)
@@ -478,6 +478,8 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 		m_attackTarget = target->getID();
 		return target;
 	}
+	if (!refresh)
+		return nullptr;
 
 	if (m_order != AICMD_HUNT)
 	{
