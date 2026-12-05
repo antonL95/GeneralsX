@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicRngTrace.h"
 
 #include <algorithm>
 
@@ -4427,6 +4428,7 @@ void GameLogic::update()
 				USE_PERF_TIMER(GameLogic_update_normal)
 
 				m_curUpdateModule = u;
+				LogicRngTrace::Scope rngTrace(u->friend_getObject(), "GameLogic::normalUpdate");
 
 				#ifdef DEBUG_LOGGING
 					UpdateSleepTime sleep = u->update();
@@ -4478,6 +4480,7 @@ void GameLogic::update()
 
 				//DEBUG_LOG(("calling update %08lx (%d %d)...",update,update->friend_getNextCallFrame(),update->friend_getNextCallPhase()));
 				m_curUpdateModule = u;
+				LogicRngTrace::Scope rngTrace(u->friend_getObject(), "GameLogic::sleepyUpdate");
 
 				if (RetailLogicBenchmark::active())
 				{

@@ -9,18 +9,25 @@
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RetailINIStartup.h"
+#include "Common/ThingTemplate.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/KeyDefs.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicRngTrace.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
+#if defined(__APPLE__) || defined(__linux__)
+#include <dlfcn.h>
+#endif
 #include <vector>
 
 namespace
@@ -46,6 +53,28 @@ public:
 private:
 	std::string m_value;
 };
+
+UnsignedInt rngTraceEnd()
+{
+	static const UnsignedInt end = [] {
+		const TestSwitch setting("GENERALSX_TEST_LOGIC_RNG_BEFORE");
+		if (!setting.get())
+			return 0u;
+		const std::string_view value(setting.get());
+		UnsignedInt frame = 0;
+		const auto result = std::from_chars(value.data(), value.data() + value.size(), frame);
+		return result.ec == std::errc{} && result.ptr == value.data() + value.size() ? frame : 0u;
+	}();
+	return end;
+}
+
+bool rngTraceActive()
+{
+	const UnsignedInt end = rngTraceEnd();
+	return end != 0 && TheGameLogic && TheGameLogic->getFrame() < end;
+}
+
+thread_local LogicRngTrace::Context rngTraceContext;
 
 std::vector<std::string> split(const std::string& text, char separator)
 {
@@ -107,6 +136,56 @@ Bool traceLabel(const char* value, std::string& label)
 Bool s_replayCleared = FALSE;
 Bool s_measuringWalls = FALSE;
 Int s_wallRebuilds = 0;
+}
+
+LogicRngTrace::Scope::Scope(const Object* object, const char* phase, bool includeContainer)
+	: m_active(rngTraceActive())
+{
+	if (!m_active)
+		return;
+	m_previous = rngTraceContext;
+	const Object* parent = object && includeContainer ? object->getContainedBy() : nullptr;
+	const ThingTemplate* type = object ? object->getTemplate() : nullptr;
+	rngTraceContext = {
+		object ? static_cast<unsigned>(object->getID()) : 0,
+		parent ? static_cast<unsigned>(parent->getID()) : 0,
+		type ? type->getName().str() : "-",
+		phase
+	};
+}
+
+LogicRngTrace::Scope::~Scope()
+{
+	if (m_active)
+		rngTraceContext = m_previous;
+}
+
+void LogicRngTrace::record(const char* type, const char* file, int line, double minimum, double maximum,
+	double result, UnsignedInt raw, bool advancesLogicRng, const void* returnAddress)
+{
+	if (!rngTraceActive())
+		return;
+	const auto frame = TheGameLogic->getFrame();
+	static thread_local UnsignedInt previousFrame = 0;
+	static thread_local unsigned ordinal = 0;
+	if (frame != previousFrame)
+	{
+		previousFrame = frame;
+		ordinal = 0;
+	}
+
+	const char* caller = "-";
+#if defined(__APPLE__) || defined(__linux__)
+	Dl_info info{};
+	if (returnAddress && dladdr(returnAddress, &info) && info.dli_sname)
+		caller = info.dli_sname;
+#else
+	(void)returnAddress;
+#endif
+	const auto& context = rngTraceContext;
+	std::fprintf(stderr, "LOGIC_RNG\t%u\t%u\t%s\t%s\t%d\t%s\t%u\t%s\t%u\t%s\t%a\t%a\t%a\t%08X\t%d\n",
+		frame, ++ordinal, type, file ? file : "-", line, caller, context.objectId, context.templateName,
+		context.parentId, context.phase, minimum, maximum, result, raw, advancesLogicRng ? 1 : 0);
 }
 
 void RetailTestSwitches::setupGame(GameInfo& game)

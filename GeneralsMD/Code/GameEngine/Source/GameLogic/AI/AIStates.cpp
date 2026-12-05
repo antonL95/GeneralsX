@@ -26,6 +26,7 @@
 // Implementation of AI behavior states
 // Author: Michael S. Booth, January 2002
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicRngTrace.h"
 
 
 #include "Common/ActionManager.h"
@@ -1511,6 +1512,7 @@ StateReturnType AIIdleState::onEnter()
 
 	// reset the idle countdown so that we don't do expensive checks too often,
 	// randomized so we avoid spikes
+	LogicRngTrace::Scope rngTrace(obj, "AIIdleState::onEnter", true);
 	m_initialSleepOffset = (UnsignedShort)GameLogicRandomValue(0, IDLE_COUNTDOWN_DELAY);
 
 	// never sleep at the start, since we have to do checkGoalPos first time thru
