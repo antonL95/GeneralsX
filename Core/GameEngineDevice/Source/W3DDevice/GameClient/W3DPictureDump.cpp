@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <set>
 #include <vector>
 
@@ -29,6 +30,14 @@ const Settings &Current()
 		if (frames == nullptr || directory == nullptr || *directory == '\0')
 			return result;
 		result.directory = directory;
+		std::error_code error;
+		std::filesystem::create_directories(result.directory, error);
+		if (error || !std::filesystem::is_directory(result.directory))
+		{
+			std::fprintf(stderr, "PICTURE folder %s cannot be created (%s), no pictures written\n", directory,
+				error ? error.message().c_str() : "not a folder");
+			return result;
+		}
 		for (const char *cursor = frames; *cursor != '\0';)
 		{
 			char *end = nullptr;
@@ -62,7 +71,10 @@ bool Write_BGRA(const std::string &path, int width, int height, const std::uint8
 {
 	FILE *file = std::fopen(path.c_str(), "wb");
 	if (file == nullptr)
+	{
+		std::fprintf(stderr, "PICTURE %s cannot be opened, not written\n", path.c_str());
 		return false;
+	}
 	std::fprintf(file, "P6\n%d %d\n255\n", width, height);
 	std::vector<std::uint8_t> row(static_cast<std::size_t>(width) * 3);
 	for (int y = 0; y < height; ++y)
