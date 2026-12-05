@@ -27,6 +27,7 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/ExperienceLevelRules.h"
 #include "GameLogic/ExperienceTracker.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #if !RTS_GENERALS
 #include "GameLogic/Module/AttributeModifierHelper.h"
@@ -543,7 +544,10 @@ void scoreKill(Object* killer, const Object* victim)
 			previous = share.object;
 			Object* ally = TheGameLogic->findObjectByID(share.object);
 			if (ally && !ally->isEffectivelyDead())
+			{
+				FeatureFence::note(FeatureFence::FenceEvent::Experience, recipient->getID(), ally->getID(), nullptr);
 				ally->getExperienceTracker()->addRetailExperience(points * share.fraction);
+			}
 		}
 	}
 }

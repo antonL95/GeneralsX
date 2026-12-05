@@ -59,6 +59,7 @@
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/RetailFeatureTestCommands.h"
 #include "GameLogic/RetailSkirmishSpending.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/ReplaceSelfUpgrade.h"
@@ -345,6 +346,7 @@ Bool ProductionUpdate::queueUpgrade( const UpgradeTemplate *upgrade )
 	// take the cost for the build away from the player
 	Money *money = player->getMoney();
 	const Int cost = upgrade->calcCostToBuild(player);
+	FeatureFence::ScopedActor fenceActor(getObject()->getID());
 	money->withdraw(cost);
 
 	// allocate a new production entry
@@ -427,6 +429,9 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 	Int framesOverride = -1;
 	UnsignedInt withdrawn;
 	HeroRules::Price price;
+	FeatureFence::ScopedActor fenceActor(getObject()->getID());
+	if (FeatureFence::enabled() && unitType->isKindOf(KINDOF_HERO) && unitType->getMaxSimultaneousOfType() == 1)
+		FeatureFence::notePlayer(FeatureFence::FenceEvent::Hero, player->getPlayerIndex());
 	if (getUnitPriceOverride(unitType, price))
 	{
 		costPaid = price.cost;
@@ -878,6 +883,7 @@ Bool ProductionUpdate::advanceProduction(ProductionEntry *production, Player *pl
 void ProductionUpdate::finishProduction(ProductionEntry *production, Player *player, UnsignedInt now)
 {
 	Object *us = getObject();
+	FeatureFence::ScopedActor fenceActor(us->getID());
 
 	// handle unit production items
 	if( production->m_type == PRODUCTION_UNIT )
@@ -1284,6 +1290,7 @@ Bool ProductionUpdate::cancelUpgrade( ProductionEntry *production )
 
 	// refund money back to the player
 	Money *money = player->getMoney();
+	FeatureFence::ScopedActor fenceActor(getObject()->getID());
 	money->deposit(production->m_costPaid >= 0 ? production->m_costPaid : upgrade->calcCostToBuild(player), TRUE, FALSE);
 
 	// remove this production from the queue
@@ -1318,6 +1325,7 @@ Bool ProductionUpdate::cancelUnitCreate( ProductionEntry *production )
 
 	// give the player the cost of the object back
 	Money *money = player->getMoney();
+	FeatureFence::ScopedActor fenceActor(getObject()->getID());
 	money->deposit( production->m_costPaid >= 0 ? production->m_costPaid : production->m_objectToProduce->calcCostToBuild( player ), TRUE, FALSE );
 
 	// remove from queue list

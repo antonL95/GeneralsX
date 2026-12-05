@@ -95,6 +95,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/CastleTemplateStore.h
     Include/GameLogic/ExperienceLevelRules.h
     Include/GameLogic/ExperienceLevelStore.h
+    Include/GameLogic/FeatureFence.h
     Include/GameLogic/RetailWallMesh.h
     Include/GameLogic/RetailSpawnFootprint.h
     Include/GameLogic/WeaponNuggetRules.h
@@ -692,6 +693,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/HeroRoster.cpp
     Source/GameLogic/Map/CastleTemplateStore.cpp
     Source/GameLogic/System/ExperienceLevelStore.cpp
+    Source/GameLogic/System/FeatureFence.cpp
     Source/GameLogic/System/RetailLogicBenchmark.cpp
     Source/GameLogic/System/RetailStepCrcLog.cpp
     Source/GameLogic/System/LogicEvents.cpp

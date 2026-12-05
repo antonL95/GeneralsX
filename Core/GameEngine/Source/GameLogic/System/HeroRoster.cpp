@@ -15,6 +15,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RespawnModules.h"
 #include "GameLogic/Object.h"
@@ -277,6 +278,7 @@ void recordDeath(Object *hero, HeroRules::State outcome)
 	Entry *entry = entryOf(player, findIndex(player, hero->getHeroIdentityTemplate()));
 	if (!entry)
 		return;
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Hero, player->getPlayerIndex(), hero->getID());
 	entry->state = outcome;
 	if (outcome != HeroRules::State::Revivable)
 		return;
@@ -295,6 +297,7 @@ Bool onHeroProduced(Object *hero)
 	Entry *entry = entryOf(player, findIndex(player, hero->getTemplate()));
 	if (!entry || entry->state != HeroRules::State::Revivable)
 		return FALSE;
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Hero, player->getPlayerIndex(), hero->getID());
 	entry->state = HeroRules::State::Recruitable;
 
 	ExperienceLevelStore::applyPendingLevels(hero);

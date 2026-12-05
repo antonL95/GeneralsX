@@ -9,6 +9,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/ArmorSet.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -237,6 +238,7 @@ void registerCase(const RetailTestCommands::Context& ctx)
 	}
 	cases.insert_or_assign(id, FeatureCase{
 		ctx.player->getPlayerIndex(), ctx.position, ctx.angle, std::move(action), std::move(unit), std::nullopt});
+	FeatureFence::registerCase(id, ctx.player->getPlayerIndex(), ctx.position, ctx.angle);
 }
 
 void reportCase(const RetailTestCommands::Context& ctx)
@@ -281,6 +283,8 @@ void reportCase(const RetailTestCommands::Context& ctx)
 
 	if (std::fclose(out) != 0)
 		std::fprintf(stderr, "TEST frame %u: feature-row cannot write %s\n", ctx.frame, rowsPath());
+	else
+		FeatureFence::finishCase(ctx.argument);
 	feature.reported = true;
 }
 }

@@ -91,6 +91,7 @@
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/FiringTracker.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/Locomotor.h"
@@ -2309,6 +2310,7 @@ void Object::reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPo
 
 	if (posDiff || angDiff)
 	{
+		FeatureFence::observeObject(*this);
 		if (m_partitionData)
 			m_partitionData->makeDirty(true);
 
@@ -2407,6 +2409,10 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	if (body)
 		body->attemptDamage( damageInfo );
 
+	if (FeatureFence::enabled() && body && damageInfo && damageInfo->in.m_damageType != DAMAGE_HEALING &&
+		(damageInfo->out.m_actualDamageDealt > 0.0f || damageInfo->out.m_actualDamageClipped > 0.0f))
+		FeatureFence::note(FeatureFence::FenceEvent::Damage, damageInfo->in.m_sourceID, getID(), nullptr);
+
 	if (retail && damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING)
 		RetailEva::damaged(*this, *damageInfo);
 
@@ -2414,7 +2420,10 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	{
 		const Object* source = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
 		if (source)
+		{
+			FeatureFence::ScopedActor fenceActor(source->getID());
 			PillageModule::onDamageDealt(*source, *this);
+		}
 		if (source && getRelationship(source) == ENEMIES)
 		{
 			EmotionTrackerUpdate::signal(this, EMOTION_ALERT, source);
@@ -3023,6 +3032,9 @@ void Object::onCollide( Object *other, const Coord3D *loc, const Coord3D *normal
 	if (other && (GateOpenAndCloseBehavior::canPass(other, this, FALSE) ||
 		GateOpenAndCloseBehavior::canPass(this, other, FALSE)))
 		return;
+
+	if (FeatureFence::enabled() && other && !getStatusBits().test(OBJECT_STATUS_NO_COLLISIONS))
+		FeatureFence::note(FeatureFence::FenceEvent::Collision, getID(), other->getID(), loc);
 
 	for (BehaviorModule** m = m_behaviors; *m; ++m)
 	{

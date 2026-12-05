@@ -43,6 +43,7 @@
 #include "GameClient/Line2D.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -2797,6 +2798,8 @@ void Pathfinder::doDebugIcons() {
  */
 Path *Pathfinder::getAircraftPath( const Object *obj, const Coord3D *to )
 {
+	if (FeatureFence::enabled() && obj)
+		FeatureFence::note(FeatureFence::FenceEvent::Path, obj->getID(), INVALID_ID, to);
 	// for now, quick path objects don't pathfind, generally airborne units
 	// build a trivial one-node path containing destination, then avoid buildings.
 	Path *thePath = newInstance(Path);
@@ -3398,6 +3401,8 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 Path *Pathfinder::findPath( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
 													 const Coord3D *rawTo)
 {
+	if (FeatureFence::enabled() && obj)
+		FeatureFence::note(FeatureFence::FenceEvent::Path, obj->getID(), INVALID_ID, rawTo);
 	if (!clientSafeQuickDoesPathExist(locomotorSet, from, rawTo, obj) &&
 		!GateOpenAndCloseBehavior::couldConnect(obj)) {
 		return nullptr;
@@ -5922,6 +5927,8 @@ Int Pathfinder::checkPathCost(Object *obj, const LocomotorSet& locomotorSet, con
 Path *Pathfinder::findClosestPath( Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
 																	Coord3D *rawTo, Bool blocked, Real pathCostMultiplier, Bool moveAllies)
 {
+	if (FeatureFence::enabled() && obj)
+		FeatureFence::note(FeatureFence::FenceEvent::Path, obj->getID(), INVALID_ID, rawTo);
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Pathfinding);
 	//CRCDEBUG_LOG(("Pathfinder::findClosestPath()"));
 #ifdef DEBUG_LOGGING
@@ -8068,6 +8075,9 @@ Path *Pathfinder::patchPath( const Object *obj, const LocomotorSet& locomotorSet
 Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomotorSet, const Coord3D *from,
 		const Object *victim, const Coord3D* victimPos, const Weapon *weapon )
 {
+	if (FeatureFence::enabled() && obj)
+		FeatureFence::note(FeatureFence::FenceEvent::Path, obj->getID(),
+			victim ? victim->getID() : INVALID_ID, victim ? victim->getPosition() : victimPos);
 	RetailLogicBenchmark::Scope benchmarkScope(RetailLogicBenchmark::Subsystem::Pathfinding);
 	if (!m_isMapReady)
 		return nullptr; // Should always be ok.

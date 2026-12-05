@@ -98,6 +98,7 @@
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/ExperienceLevelStore.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Scripts.h"
@@ -2478,6 +2479,8 @@ void Player::setBuildingAllowed(const ThingTemplate* type, Bool allowed)
 	if (!type)
 		return;
 	const auto entry = std::find(m_forbiddenBuildings.begin(), m_forbiddenBuildings.end(), type->getName());
+	if (FeatureFence::enabled() && (allowed == (entry != m_forbiddenBuildings.end())) && type->isKindOf(KINDOF_HERO))
+		FeatureFence::notePlayer(FeatureFence::FenceEvent::Hero, getPlayerIndex());
 	if (allowed && entry != m_forbiddenBuildings.end())
 		m_forbiddenBuildings.erase(entry);
 	else if (!allowed && entry == m_forbiddenBuildings.end())
@@ -2599,7 +2602,7 @@ void Player::doBountyForKill(const Object* killer, const Object* victim)
 
 	if( bounty )
 	{
-
+		FeatureFence::ScopedActor fenceActor(killer->getID());
 		getMoney()->deposit( bounty );
 		m_scoreKeeper.addMoneyEarned( bounty );
 
@@ -2779,6 +2782,7 @@ Bool Player::addAdjustedSkillPoints(Int delta)
 	const Int pointCap = cap->getSkillPointsNeeded(campaign);
 	const auto points = static_cast<std::int64_t>(m_skillPoints) + delta;
 	m_skillPoints = static_cast<Int>(std::clamp<std::int64_t>(points, 0, std::max(0, pointCap)));
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Experience, getPlayerIndex());
 
 	Int level = m_rankLevel;
 	while (level < levelCap)
@@ -2808,7 +2812,10 @@ void Player::addRetailSkillPointsForDamage(const Object* source, const Object* v
 	if (!usesCampaignRankThreshold())
 		points *= ExperienceLevelStore::playerSkillPointsScalar(m_rankLevel);
 	if (points >= 1.0f && std::isfinite(points))
+	{
+		FeatureFence::ScopedActor fenceActor(source ? source->getID() : INVALID_ID);
 		addAdjustedSkillPoints(points >= static_cast<Real>(INT_MAX) ? INT_MAX : static_cast<Int>(points));
+	}
 }
 
 //=============================================================================
@@ -2864,6 +2871,7 @@ Bool Player::addScience(ScienceType science)
 	//DEBUG_LOG(("Adding Science %s",TheScienceStore->getInternalNameForScience(science).str()));
 
 	m_sciences.push_back(science);
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Science, getPlayerIndex());
 
 	Object* const book = getRetailSpellBook();
 	const auto enablePower = [this, science](Object* object)
@@ -2921,8 +2929,12 @@ void Player::addSciencePurchasePoints(Int delta)
 	if (m_sciencePurchasePoints < 0)
 		m_sciencePurchasePoints = 0;
 
-	if (oldSPP != m_sciencePurchasePoints && TheControlBar != nullptr)
-		TheControlBar->onPlayerSciencePurchasePointsChanged(this);
+	if (oldSPP != m_sciencePurchasePoints)
+	{
+		FeatureFence::notePlayer(FeatureFence::FenceEvent::Science, getPlayerIndex());
+		if (TheControlBar != nullptr)
+			TheControlBar->onPlayerSciencePurchasePointsChanged(this);
+	}
 
 }
 
@@ -3399,6 +3411,10 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 {
 	Upgrade *u = findUpgrade( upgradeTemplate );
 
+	if (FeatureFence::enabled() && upgradeTemplate->getUpgradeType() == UPGRADE_TYPE_PLAYER &&
+		(!u || u->getStatus() != status))
+		FeatureFence::notePlayer(FeatureFence::FenceEvent::Upgrade, getPlayerIndex());
+
 	// if no upgrade instance found, make a new one
 	if( u == nullptr )
 	{
@@ -3485,6 +3501,8 @@ void Player::removeUpgrade( const UpgradeTemplate *upgradeTemplate )
 
 	if( upgrade )
 	{
+		if (FeatureFence::enabled() && upgradeTemplate->getUpgradeType() == UPGRADE_TYPE_PLAYER)
+			FeatureFence::notePlayer(FeatureFence::FenceEvent::Upgrade, getPlayerIndex());
 		if( upgrade->friend_getNext() )
 			upgrade->friend_getNext()->friend_setPrev( upgrade->friend_getPrev() );
 		if( upgrade->friend_getPrev() )

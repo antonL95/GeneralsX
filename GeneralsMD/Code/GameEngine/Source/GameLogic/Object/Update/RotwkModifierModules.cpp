@@ -23,6 +23,7 @@
 #include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -1544,6 +1545,7 @@ void AttributeModifierAuraUpdate::pulse()
 			return;
 		if (AttributeModifiers::apply(target, list, duration, data->m_antiCategories))
 		{
+			FeatureFence::note(FeatureFence::FenceEvent::Aura, self->getID(), target->getID(), nullptr);
 			++m_targetsLastPulse;
 			if (antiFX)
 				TheGameLogic->playFXObj(antiFX, target);

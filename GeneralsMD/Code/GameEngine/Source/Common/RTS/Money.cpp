@@ -51,6 +51,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Xfer.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 
 // ------------------------------------------------------------------------------------------------
@@ -74,6 +75,7 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 	}
 
 	m_money -= amountToWithdraw;
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Money, m_playerIndex);
 
 	return amountToWithdraw;
 }
@@ -96,6 +98,7 @@ void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncom
 	}
 
 	m_money += amountToDeposit;
+	FeatureFence::notePlayer(FeatureFence::FenceEvent::Money, m_playerIndex);
 
 	if( amountToDeposit > 0 )
 	{

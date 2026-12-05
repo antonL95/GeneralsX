@@ -51,6 +51,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Armor.h"
+#include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
@@ -738,6 +739,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	// sanity check the damage value -- can't apply negative damage
 	if( amount > 0.0f || damageInfo->in.m_kill )
 	{
+		FeatureFence::note(FeatureFence::FenceEvent::Damage, damageInfo->in.m_sourceID, obj->getID(), nullptr);
 		BodyDamageType oldState = m_curDamageState;
 		AIUpdateInterface* ai = obj->getAI();
 		const Bool burning = ai && ai->getRetailBurningDeathDeadline();
