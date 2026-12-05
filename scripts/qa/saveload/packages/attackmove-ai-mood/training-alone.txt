@@ -1,0 +1,18 @@
+200 create Player_2 AngmarDarkRanger 0 2030,1000,0
+200 create Player_2 MordorMumakil 0 2010,1000,0
+204 testcontain Player_2 MordorMumakil 0 Player_2:AngmarDarkRanger:0
+206 capture Player_2 MordorMumakil 0 Player_1
+208 ship-unload-evacuate Player_1 MordorMumakil 0 mood-unload
+228 ship-unload-probe Player_2 AngmarDarkRanger 0 mood-released
+229 destroy Player_1 MordorMumakil 0
+246 create Player_1 GondorCavalry 0 2400,1000,0
+247 reveal Player_2 AngmarDarkRanger 0
+248 pkg12-ai-leash Player_2 AngmarDarkRanger 0 Player_1:GondorCavalry:0
+250 bench-attackmove Player_2 - 0 - 2050 1150
+250 builderscriptmove Player_1 GondorCavalry 0 - 3510 1000
+460 probe-world Player_2 AngmarDarkRanger 0
+460 probe-world Player_1 GondorCavalry 0
+460 eagle-trace Player_2 AngmarDarkRanger 0 Player_1:GondorCavalry:0
+565 probe-world Player_2 AngmarDarkRanger 0
+565 probe-world Player_1 GondorCavalry 0
+565 eagle-trace Player_2 AngmarDarkRanger 0 Player_1:GondorCavalry:0
