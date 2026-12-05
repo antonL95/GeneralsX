@@ -27,6 +27,18 @@ struct ReflectedSceneView
 	Render::FrontFace frontFace;
 };
 
+class WaterReflectionFrame
+{
+public:
+	void Begin() { m_texture = {}; }
+	void Set(float plane, Render::TextureId texture) { m_plane = plane; m_texture = texture; }
+	Render::TextureId For_Plane(float plane) const { return plane == m_plane ? m_texture : Render::TextureId{}; }
+
+private:
+	float m_plane = 0.0f;
+	Render::TextureId m_texture;
+};
+
 std::optional<ReflectedSceneView> Make_Reflected_Scene_View(const ReflectionCamera &camera,
 	float waterLevel, const std::array<float, 4> &clipBounds, Render::FrontFace sceneFrontFace);
 
@@ -35,7 +47,7 @@ class RetailWaterReflectionScene
 public:
 	using DrawScene = std::function<bool(const ReflectedSceneView &, Render::PixelFormat depthFormat)>;
 
-	explicit RetailWaterReflectionScene(Render::Device &device);
+	explicit RetailWaterReflectionScene(Render::Device &device, Render::PixelFormat depthFormat = Render::PixelFormat::Depth32Float);
 	~RetailWaterReflectionScene();
 	RetailWaterReflectionScene(const RetailWaterReflectionScene &) = delete;
 	RetailWaterReflectionScene &operator=(const RetailWaterReflectionScene &) = delete;

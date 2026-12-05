@@ -69,12 +69,12 @@ std::optional<ReflectedSceneView> Make_Reflected_Scene_View(const ReflectionCame
 	return result;
 }
 
-RetailWaterReflectionScene::RetailWaterReflectionScene(Render::Device &device) : m_device(device)
+RetailWaterReflectionScene::RetailWaterReflectionScene(Render::Device &device, Render::PixelFormat depthFormat) : m_device(device)
 {
 	m_colorDesc.format = Render::PixelFormat::BGRA8;
 	m_colorDesc.usage = Render::TextureUsage::ColorTarget | Render::TextureUsage::Sampled | Render::TextureUsage::CopySource;
 	m_colorDesc.label = "reflected water scene color";
-	m_depthDesc.format = Render::PixelFormat::Depth32Float;
+	m_depthDesc.format = depthFormat;
 	m_depthDesc.usage = Render::TextureUsage::DepthTarget;
 	m_depthDesc.label = "reflected water scene depth";
 }
@@ -133,7 +133,8 @@ Render::TextureId RetailWaterReflectionScene::Draw(const ReflectionCamera &camer
 	pass.depth.texture = m_depth;
 	pass.depth.depthLoad = Render::LoadAction::Clear;
 	pass.depth.depthStore = Render::StoreAction::DontCare;
-	pass.depth.stencilLoad = Render::LoadAction::DontCare;
+	pass.depth.stencilLoad = m_depthDesc.format == Render::PixelFormat::Depth32Float
+		? Render::LoadAction::DontCare : Render::LoadAction::Clear;
 	pass.depth.stencilStore = Render::StoreAction::DontCare;
 	m_device.Begin_Pass(pass);
 	m_device.Set_Viewport({0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f});

@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DRetailWaterReflection.h"
+#include "RetailLiveWater.h"
 
 #include "Common/GlobalData.h"
 #include "Common/GameLOD.h"
@@ -10,6 +11,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/assetmgr.h"
@@ -252,6 +254,51 @@ bool makeGeometry(const PolygonTrigger &polygon, std::vector<RetailFX::WaterVert
 	return !indices.empty();
 }
 
+}
+
+RetailFX::LiveWater::LiveWater(W3DLayerFrame &layer)
+	: m_layer(layer), m_world(layer.Device(), layer.Device().Caps().depth24Stencil8
+		? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8), m_copy(layer.Device())
+{
+}
+
+void RetailFX::LiveWater::Begin_Frame(unsigned frame)
+{
+	m_frame = frame;
+	m_reflection.Begin();
+}
+
+bool RetailFX::LiveWater::Wants_Reflection() const
+{
+	return RetailFileLayers::enabled() && useUltraWater();
+}
+
+void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, const std::array<float, 4> &bounds, int size,
+	const std::function<bool(const ReflectedSceneView &)> &drawWorld)
+{
+	if (!m_layer.Prepare_Reflection_World())
+	{
+		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=world-unavailable\n", m_frame);
+		return;
+	}
+	const auto world = m_world.Draw(camera, plane, bounds, Render::FrontFace::Clockwise, size, size,
+		[&](const ReflectedSceneView &view, Render::PixelFormat depth) {
+			Render::TargetFormats formats;
+			formats.color[0] = Render::PixelFormat::BGRA8;
+			formats.colorCount = 1;
+			formats.depth = depth;
+			bool rendered = false;
+			return m_layer.Draw_Reflection_World(formats, size, size, m_frame, [&] { rendered = drawWorld(view); }) && rendered;
+		});
+	std::string error;
+	const auto sampled = world ? m_copy.Draw(world, size, size, bounds, error) : Render::TextureId{};
+	m_reflection.Set(plane, sampled);
+	if (sampled)
+		std::fprintf(stderr, "TEST layer-water-reflection frame=%u plane=%g world=%u texture=%u\n",
+			m_frame, plane, world.value, sampled.value);
+	else
+		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=%s\n",
+			m_frame, error.empty() ? "world-pass" : error.c_str());
 }
 
 struct HeldWaterGeometry

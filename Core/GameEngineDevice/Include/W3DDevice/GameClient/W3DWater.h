@@ -51,6 +51,7 @@
 class PolygonTrigger;
 class RetailRiverWater;
 class RetailStandingWater;
+namespace RetailFX { class LiveWater; }
 class WaterTracksRenderSystem;
 class Xfer;
 class ZTextureClass;
@@ -109,6 +110,7 @@ public:
 	void setTimeOfDay(TimeOfDay tod); ///<change sky/water for time of day
 	void toggleCloudLayer(Bool state)	{	m_useCloudLayer=state;}	///<enables/disables the cloud layer
 	void updateRenderTargetTextures(CameraClass *cam);	///< renders into any required textures.
+	void setLayerWater(RetailFX::LiveWater *water) { m_layerWater = water; }
 	void ReleaseResources();	///< Release all dx8 resources so the device can be reset.
 	void ReAcquireResources();  ///< Reacquire all resources after device reset.
 	static Real getWaterHeight(Real x, Real y);
@@ -262,6 +264,7 @@ protected:
 	void drawStandingWater(const PolygonTrigger &polygon);
 	bool drawRetailStandingWater(const PolygonTrigger &polygon);
 	std::shared_ptr<RetailStandingWater> m_retailStandingWater;
+	RetailFX::LiveWater *m_layerWater = nullptr;
 	std::shared_ptr<RetailRiverWater> m_retailRiverWater;
 	void drawTrapezoidWater(Vector3 points[4], Bool standingWater = false, Bool additive = false,
 		Real scroll = 0.0f);

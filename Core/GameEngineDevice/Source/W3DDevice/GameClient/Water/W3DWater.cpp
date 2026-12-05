@@ -33,6 +33,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 
 #include "W3DDevice/GameClient/W3DWater.h"
+#include "RetailLiveWater.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/W3DWaterTracks.h"
@@ -1479,7 +1480,8 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
-	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
+	if ((!m_layerWater || !m_layerWater->Wants_Reflection()) &&
+		!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
 	{
 		m_reflectionReused = TRUE;
 		return;
@@ -1560,6 +1562,19 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 		return;
 	}
 	Matrix3D	OldCameraMatrix=cam->Get_Transform();
+	const bool layerReflection = m_layerWater && m_layerWater->Wants_Reflection() &&
+		m_waterType == WATER_TYPE_0_TRANSLUCENT && cam->Get_Projection_Type() == CameraClass::PERSPECTIVE;
+	RetailFX::ReflectionCamera layerCamera{};
+	if (layerReflection)
+	{
+		for (unsigned row = 0; row < 3; ++row)
+			for (unsigned column = 0; column < 4; ++column)
+				layerCamera.cameraToWorld[row][column] = OldCameraMatrix[row][column];
+		Vector2 minimum, maximum;
+		cam->Get_View_Plane(minimum, maximum);
+		layerCamera.viewPlane = {minimum.X, minimum.Y, maximum.X, maximum.Y};
+		cam->Get_Clip_Planes(layerCamera.nearDistance, layerCamera.farDistance);
+	}
 	Matrix4x4	FullMatrix4(cam->Get_Transform());	//copy 3x4 matrix into a 4x4
 	Vector3		WaterNormal(0,0,1);	//normal of plane used for reflection
 	Vector4		WaterPlane(WaterNormal.X,WaterNormal.Y,WaterNormal.Z,level);
@@ -1632,7 +1647,19 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 	cam->Apply();
 
 	m_renderingMirror = TRUE;
-	WW3D::Render(m_parentScene,cam);
+	bool usedSharedTraversal = false;
+	if (layerReflection)
+	{
+		m_layerWater->Reflect(layerCamera, level,
+			{m_reflectionAreaMin.X, m_reflectionAreaMin.Y, m_reflectionAreaMax.X, m_reflectionAreaMax.Y},
+			WATER_REFLECTION_SIZE, [&](const RetailFX::ReflectedSceneView &view) {
+				ShaderClass::Invert_Backface_Culling(view.frontFace == Render::FrontFace::CounterClockwise);
+				usedSharedTraversal = true;
+				return WW3D::Render(m_parentScene, cam) == WW3D_ERROR_OK;
+			});
+	}
+	if (!usedSharedTraversal)
+		WW3D::Render(m_parentScene,cam);
 	m_renderingMirror = FALSE;
 
 	cam->Set_Oblique_Near_Plane(nullptr);

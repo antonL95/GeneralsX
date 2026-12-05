@@ -54,6 +54,7 @@ class TextureClass;
 class RectClass;
 class W3DLayerFrame;
 class W3DLayerInterface;
+namespace RetailFX { class LiveWater; }
 
 
 //=============================================================================
@@ -200,6 +201,7 @@ protected:
 	std::unique_ptr<W3DLayerFrame> m_layerFrame;
 	W3DLayerInterface *m_layerInterface = nullptr;
 	bool m_layerCursorHidden = false;
+	std::unique_ptr<RetailFX::LiveWater> m_layerWater;
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
 	Bool m_passDrawn = FALSE;

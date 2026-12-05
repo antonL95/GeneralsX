@@ -38,9 +38,11 @@ static void drawFramerateBar();
 #include <cmath>
 #include <array>
 #include <string>
+#include <string_view>
 #include "WW3D2/hanim.h"
 #include "WW3D2/RenderDevice.h"
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "Water/RetailLiveWater.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DLayerInterface.h"
 #include <cstdlib>
@@ -514,6 +516,7 @@ W3DDisplay::~W3DDisplay()
 		SDL_ShowCursor();
 #endif
 	W3DShaderLibrary::Close();
+	m_layerWater.reset();
 	m_layerFrame.reset();
 	W3DBuffDraw::reset();
 #ifdef PROFILER_ENABLED
@@ -1180,7 +1183,11 @@ void W3DDisplay::init()
 				m_layerFrame->Set_Interface_Pass(std::move(interfacePass));
 			}
 			if (m_layerFrame->Device().Caps().shaderPipelines)
+			{
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
+				if (const char *enabled = std::getenv("GENERALSX_TEST_LAYER_WATER"); enabled && std::string_view(enabled) == "1")
+					m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
+			}
 		}
 #endif
 		WW3DErrorType ww3d_result = WW3D::Init( deviceWindow );
@@ -3002,6 +3009,20 @@ AGAIN:
 		LayerFrameScope(const LayerFrameScope &) = delete;
 		LayerFrameScope &operator=(const LayerFrameScope &) = delete;
 	} const layerFrameScope(m_layerFrame.get());
+	struct LayerWaterScope
+	{
+		WaterRenderObjClass *water;
+		~LayerWaterScope()
+		{
+			if (water)
+				water->setLayerWater(nullptr);
+		}
+	} const layerWaterScope{m_layerWater ? TheWaterRenderObj : nullptr};
+	if (layerWaterScope.water)
+	{
+		m_layerWater->Begin_Frame(TheGameLogic->getFrame());
+		layerWaterScope.water->setLayerWater(m_layerWater.get());
+	}
 #endif
 	static const bool traceRenderTime = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	using RenderClock = std::chrono::steady_clock;

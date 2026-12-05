@@ -145,6 +145,20 @@ TEST(RenderWaterReflectionScene, CropsTheMirrorViewAndClipsAtTheAuthoredHeight)
 	EXPECT_LT(Project(*view, {0, 0, 0, 1})[2], 0.0f);
 }
 
+TEST(RenderWaterReflectionScene, UsesOnlyTheCurrentFramesMatchingReflection)
+{
+	RetailFX::WaterReflectionFrame reflection;
+	reflection.Begin();
+	reflection.Set(1.0f, TextureId{7});
+	EXPECT_EQ(reflection.For_Plane(1.0f).value, 7u);
+	EXPECT_FALSE(reflection.For_Plane(2.0f));
+
+	reflection.Begin();
+	EXPECT_FALSE(reflection.For_Plane(1.0f));
+	reflection.Set(1.0f, {});
+	EXPECT_FALSE(reflection.For_Plane(1.0f));
+}
+
 ShaderId Make_Chart_Shader(Device &device, const char *source, ShaderStage stage)
 {
 	std::string error;
