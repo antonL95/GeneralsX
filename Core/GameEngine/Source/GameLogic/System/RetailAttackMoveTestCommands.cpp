@@ -2,6 +2,7 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
+#include <charconv>
 #include <cstdio>
 #include <string>
 
@@ -10,6 +11,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/HordeAIUpdate.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
 
@@ -55,6 +57,29 @@ void hotkey(const RetailTestCommands::Context& ctx)
 		key.isNotEmpty() ? key.str() : "-", button->getCommandType() == GUI_COMMAND_ATTACK_MOVE,
 		BitIsSet(button->getOptions(), COMMAND_OPTION_NEED_TARGET));
 }
+
+void setMoodDeadline(const RetailTestCommands::Context& ctx)
+{
+	Object* object = ctx.requireObject();
+	auto* ai = object ? dynamic_cast<HordeAIUpdate*>(object->getAI()) : nullptr;
+	const std::string_view argument = ctx.argument;
+	UnsignedInt deadline = 0;
+	const auto parsed = std::from_chars(argument.data(), argument.data() + argument.size(), deadline);
+	if (ai && parsed.ec == std::errc{} && parsed.ptr == argument.data() + argument.size())
+		ai->setNextMoodCheckTime(deadline);
+}
+
+void probeMoodDeadline(const RetailTestCommands::Context& ctx)
+{
+	const Object* object = ctx.requireObject();
+	const auto* ai = object ? dynamic_cast<const HordeAIUpdate*>(object->getAI()) : nullptr;
+	if (!ai)
+		return;
+	const Object* target = ai->getAttackTarget();
+	std::fprintf(stderr, "TEST attack-move-mood-clock %u %d %u %u %s\n", ctx.frame, ctx.ordinal,
+		static_cast<UnsignedInt>(object->getID()), ai->getNextMoodCheckTime(),
+		target ? target->getTemplate()->getName().str() : "-");
+}
 }
 #endif
 
@@ -65,6 +90,8 @@ void registerRetailAttackMoveTestCommands()
 #if !RTS_GENERALS
 	registerAction("attack-move-probe", probe);
 	registerAction("attack-move-hotkey", hotkey);
+	registerAction("attack-move-mood-set-deadline", setMoodDeadline);
+	registerAction("attack-move-mood-clock", probeMoodDeadline);
 #endif
 }
 }
