@@ -39,6 +39,7 @@
 #pragma once
 
 #include "WWLib/always.h"
+#include <source_location>
 #include "WWDebug/wwdebug.h"
 #include "WWMath/sphere.h"
 
@@ -172,7 +173,8 @@ public:
 		USAGE_NPATCHES=4
 	};
 
-	DX8IndexBufferClass(unsigned short index_count,UsageType usage=USAGE_DEFAULT);
+	DX8IndexBufferClass(unsigned short index_count,UsageType usage=USAGE_DEFAULT,
+		std::source_location source = std::source_location::current());
 	virtual ~DX8IndexBufferClass() override;
 
 	void Copy(unsigned int* indices,unsigned start_index,unsigned index_count);

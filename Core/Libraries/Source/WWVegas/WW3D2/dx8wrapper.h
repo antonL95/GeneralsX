@@ -50,6 +50,7 @@
 #include <atomic>
 #include <cstddef>
 #include <initializer_list>
+#include <source_location>
 #include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
@@ -381,7 +382,8 @@ class DX8Wrapper
 		unsigned short min_vertex_index=0,
 		unsigned short vertex_count=0,
 		const MeshModelClass *mesh=nullptr,
-		const DX8SortSnapshot *insertSnapshot=nullptr);
+		const DX8SortSnapshot *insertSnapshot=nullptr,
+		std::source_location source = std::source_location::current());
 	static void Set_Immediate_Transform(D3DTRANSFORMSTATETYPE transform, const Matrix4x4& matrix);
 
 public:
@@ -487,17 +489,20 @@ public:
 		unsigned short start_index,
 		unsigned short polygon_count,
 		unsigned short min_vertex_index,
-		unsigned short vertex_count);
+		unsigned short vertex_count,
+		std::source_location source = std::source_location::current());
 	static void Draw_Triangles(
 		unsigned short start_index,
 		unsigned short polygon_count,
 		unsigned short min_vertex_index,
-		unsigned short vertex_count);
+		unsigned short vertex_count,
+		std::source_location source = std::source_location::current());
 	static void Draw_Strip(
 		unsigned short start_index,
 		unsigned short index_count,
 		unsigned short min_vertex_index,
-		unsigned short vertex_count);
+		unsigned short vertex_count,
+		std::source_location source = std::source_location::current());
 
 	/*
 	** Resources
@@ -510,7 +515,8 @@ public:
 		unsigned int depth,
 		WW3DFormat format,
 		MipCountType mip_level_count,
-		D3DPOOL pool=D3DPOOL_MANAGED
+		D3DPOOL pool=D3DPOOL_MANAGED,
+		std::source_location source = std::source_location::current()
 	);
 
 	static IDirect3DCubeTexture8* _Create_DX8_Cube_Texture
@@ -520,7 +526,8 @@ public:
 		WW3DFormat format,
 		MipCountType mip_level_count,
 		D3DPOOL pool=D3DPOOL_MANAGED,
-		bool rendertarget=false
+		bool rendertarget=false,
+		std::source_location source = std::source_location::current()
 	);
 
 
@@ -530,7 +537,8 @@ public:
 		unsigned int height,
 		WW3DZFormat zformat,
 		MipCountType mip_level_count,
-		D3DPOOL pool=D3DPOOL_MANAGED
+		D3DPOOL pool=D3DPOOL_MANAGED,
+		std::source_location source = std::source_location::current()
 	);
 
 
@@ -541,13 +549,18 @@ public:
 		WW3DFormat format,
 		MipCountType mip_level_count,
 		D3DPOOL pool=D3DPOOL_MANAGED,
-		bool rendertarget=false
+		bool rendertarget=false,
+		std::source_location source = std::source_location::current()
 	);
-	static IDirect3DTexture8 * _Create_DX8_Texture(const char *filename, MipCountType mip_level_count);
-	static IDirect3DTexture8 * _Create_DX8_Texture(IDirect3DSurface8 *surface, MipCountType mip_level_count);
+	static IDirect3DTexture8 * _Create_DX8_Texture(const char *filename, MipCountType mip_level_count,
+		std::source_location source = std::source_location::current());
+	static IDirect3DTexture8 * _Create_DX8_Texture(IDirect3DSurface8 *surface, MipCountType mip_level_count,
+		std::source_location source = std::source_location::current());
 
-	static IDirect3DSurface8 * _Create_DX8_Surface(unsigned int width, unsigned int height, WW3DFormat format);
-	static IDirect3DSurface8 * _Create_DX8_Surface(const char *filename);
+	static IDirect3DSurface8 * _Create_DX8_Surface(unsigned int width, unsigned int height, WW3DFormat format,
+		std::source_location source = std::source_location::current());
+	static IDirect3DSurface8 * _Create_DX8_Surface(const char *filename,
+		std::source_location source = std::source_location::current());
 	static IDirect3DSurface8 * _Get_DX8_Front_Buffer();
 	static SurfaceClass * _Get_DX8_Back_Buffer(unsigned int num=0);
 
@@ -609,12 +622,14 @@ public:
 	**	DX8Wrapper::Set_Render_Target ((IDirect3DSurface8 *)nullptr);
 	**
 	*/
-	static IDirect3DSwapChain8 *	Create_Additional_Swap_Chain (HWND render_window);
+	static IDirect3DSwapChain8 *	Create_Additional_Swap_Chain (HWND render_window,
+		std::source_location source = std::source_location::current());
 
 	/*
 	** Render target interface. If render target format is WW3D_FORMAT_UNKNOWN, current display format is used.
 	*/
-	static TextureClass *	Create_Render_Target (int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN);
+	static TextureClass *	Create_Render_Target (int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN,
+		std::source_location source = std::source_location::current());
 
 	static void					Set_Render_Target (IDirect3DSurface8 *render_target, bool use_default_depth_buffer = false);
 	static void					Set_Render_Target (IDirect3DSurface8* render_target, IDirect3DSurface8* dpeth_buffer);
@@ -642,7 +657,8 @@ public:
 		WW3DFormat format,
 		WW3DZFormat zformat,
 		TextureClass** target,
-		ZTextureClass** depth_buffer
+		ZTextureClass** depth_buffer,
+		std::source_location source = std::source_location::current()
 	);
 	static void					Set_Render_Target_With_Z (TextureClass * texture, ZTextureClass* ztexture=nullptr);
 
@@ -672,7 +688,8 @@ public:
 	static IDirect3DDevice8* _Get_D3D_Device8() { return D3DDevice; }
 	static void *Get_Effect_Device9();
 	static void *Get_Effect_Texture9(IDirect3DBaseTexture8 *texture);
-	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens);
+	static void *Create_Effect_Shader9(bool vertex, const uint32_t *tokens,
+		std::source_location source = std::source_location::current());
 	static bool Is_Draw_List_Enabled() { return DrawListEnabled; }
 	static void Draw_List_Frame(unsigned frame);
 	static void Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name);
@@ -685,17 +702,19 @@ public:
 	static DX8SortSnapshot Capture_Sort_Insert();
 	static const Render::StateBlock *Find_Sort_Insert(DX8SortSnapshot snapshot);
 	static void Draw_Sorted_Triangles(unsigned short startIndex, unsigned short polygonCount,
-		unsigned short minVertex, unsigned short vertexCount, const DX8SortSnapshot &insertSnapshot)
+		unsigned short minVertex, unsigned short vertexCount, const DX8SortSnapshot &insertSnapshot,
+		std::source_location source = std::source_location::current())
 	{
-		Draw(D3DPT_TRIANGLELIST, startIndex, polygonCount, minVertex, vertexCount, nullptr, &insertSnapshot);
+		Draw(D3DPT_TRIANGLELIST, startIndex, polygonCount, minVertex, vertexCount, nullptr, &insertSnapshot, source);
 	}
 	static void Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
 		const DX8SortSnapshot &insertSnapshot);
 	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned short firstIndex,
-		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount)
+		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount,
+		std::source_location source = std::source_location::current())
 	{
-		Draw(strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex, primitiveCount, minVertex, vertexCount, &model);
+		Draw(strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex, primitiveCount, minVertex, vertexCount, &model, nullptr, source);
 	}
 	static std::uint32_t Current_State_Snapshot() { return CurrentStateSnapshot; }
 	static const Render::StateSnapshots &State_Snapshots() { return StateSnapshotTable; }
@@ -938,6 +957,8 @@ protected:
 
 	static bool								world_identity;
 	static bool						DrawListEnabled;
+	static bool DrawListSourcesEnabled;
+	friend class DrawListSourceScope;
 	static DX8TextureObserver *TextureObserver;
 	static DX8BufferObserver *BufferObserver;
 	static std::thread::id ObserverThread;
@@ -1012,6 +1033,19 @@ protected:
 	friend class WW3D;
 	friend class DX8IndexBufferClass;
 	friend class DX8VertexBufferClass;
+};
+
+class DrawListSourceScope
+{
+public:
+	explicit DrawListSourceScope(std::source_location source = std::source_location::current());
+	~DrawListSourceScope();
+	DrawListSourceScope(const DrawListSourceScope&) = delete;
+	DrawListSourceScope& operator=(const DrawListSourceScope&) = delete;
+
+private:
+	std::source_location previous;
+	bool enabled;
 };
 
 class DrawListLabelScope

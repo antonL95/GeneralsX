@@ -297,10 +297,11 @@ IndexBufferClass::AppendLockClass::~AppendLockClass()
 //
 // ----------------------------------------------------------------------------
 
-DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType usage)
+DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType usage, std::source_location source)
 	:
 	IndexBufferClass(BUFFER_TYPE_DX8,index_count_)
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	WWASSERT(index_count);
 	unsigned usage_flags=

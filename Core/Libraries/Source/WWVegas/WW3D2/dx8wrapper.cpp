@@ -398,6 +398,7 @@ void DX8Wrapper::Pillarbox_End()
 	D3DDevice->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_TEX1);
 	if (FixedFunctionCapture::Enabled())
 		FixedFunctionCapture::Capture_Up_Draw(D3DDevice, D3DPT_TRIANGLESTRIP, 2, quad, sizeof(BV), 4);
+	const DrawListSourceScope drawSource;
 	D3DDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(BV));
 	D3DDevice->SetTexture(0, nullptr);
 }
@@ -544,6 +545,7 @@ D3DADAPTER_IDENTIFIER8		DX8Wrapper::CurrentAdapterIdentifier;
 
 unsigned long DX8Wrapper::FrameCount = 0;
 bool DX8Wrapper::DrawListEnabled = false;
+bool DX8Wrapper::DrawListSourcesEnabled = false;
 
 bool								_DX8SingleThreaded										= false;
 
@@ -607,8 +609,10 @@ void *DX8Wrapper::Get_Effect_Texture9(IDirect3DBaseTexture8 *texture)
 	return getTexture ? getTexture(texture) : nullptr;
 }
 
-void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
+void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	if (!D3D8Lib || !D3DDevice)
 		return nullptr;
 	const auto createShader = Effect_Entry_Points(D3D8Lib).createShader;
@@ -624,6 +628,7 @@ namespace
 	using DrawListFrame = void (WINAPI *)(uint32_t);
 	using DrawListNameTexture = void (WINAPI *)(void *, const char *);
 	using DrawListLabel = void (WINAPI *)(const char *);
+	using DrawListSource = void (WINAPI *)(const char *, uint32_t);
 
 	struct DrawListEntryPoints
 	{
@@ -631,6 +636,7 @@ namespace
 		DrawListFrame frame = nullptr;
 		DrawListNameTexture nameTexture = nullptr;
 		DrawListLabel label = nullptr;
+		DrawListSource source = nullptr;
 	};
 
 	const DrawListEntryPoints &Draw_List_Entry_Points()
@@ -642,11 +648,40 @@ namespace
 			points.frame = reinterpret_cast<DrawListFrame>(GetProcAddress(D3D8Lib, "DXVKDrawListFrame"));
 			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
 			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
+			points.source = reinterpret_cast<DrawListSource>(GetProcAddress(D3D8Lib, "DXVKDrawListSource"));
 			if (!points.frame || !points.nameTexture || !points.label)
 				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST or GENERALSX_SAMPLER_CENSUS is set but the d3d8 library lacks the draw list entry points\n");
 		}
 		return points;
 	}
+
+	thread_local std::source_location currentDrawListSource;
+
+	void Set_Draw_List_Source(std::source_location source)
+	{
+		currentDrawListSource = source;
+		if (D3D8Lib)
+		{
+			if (const auto call = Draw_List_Entry_Points().source)
+				call(source.file_name(), source.line());
+		}
+	}
+}
+
+DrawListSourceScope::DrawListSourceScope(std::source_location source)
+	: enabled(DX8Wrapper::DrawListSourcesEnabled)
+{
+	if (enabled)
+	{
+		previous = currentDrawListSource;
+		Set_Draw_List_Source(source);
+	}
+}
+
+DrawListSourceScope::~DrawListSourceScope()
+{
+	if (enabled)
+		Set_Draw_List_Source(previous);
 }
 
 void DX8Wrapper::Draw_List_Frame(unsigned frame)
@@ -979,7 +1014,10 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 
 	const char *drawList = getenv("GENERALSX_DRAW_LIST");
 	const char *samplerCensus = getenv("GENERALSX_SAMPLER_CENSUS");
-	DrawListEnabled = (drawList != nullptr && *drawList != '\0') || (samplerCensus != nullptr && *samplerCensus != '\0');
+	const char *drawSources = getenv("GENERALSX_DRAW_LIST_SOURCES");
+	const char *creationCensus = getenv("GENERALSX_RESOURCE_CENSUS");
+	DrawListSourcesEnabled = (drawSources && *drawSources) || (creationCensus && *creationCensus);
+	DrawListEnabled = (drawList && *drawList) || (samplerCensus && *samplerCensus) || DrawListSourcesEnabled;
 
 	// zero memory
 	memset(Textures,0,sizeof(IDirect3DBaseTexture8*)*MAX_TEXTURE_STAGES);
@@ -2902,8 +2940,10 @@ void DX8Wrapper::Draw(
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	const MeshModelClass *mesh,
-	const DX8SortSnapshot *insertSnapshot)
+	const DX8SortSnapshot *insertSnapshot,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
 
 	DX8_THREAD_ASSERT();
@@ -3061,13 +3101,14 @@ void DX8Wrapper::Draw_Triangles(
 	unsigned short start_index,
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
-	unsigned short vertex_count)
+	unsigned short vertex_count,
+	std::source_location source)
 {
 	if (buffer_type==BUFFER_TYPE_SORTING || buffer_type==BUFFER_TYPE_DYNAMIC_SORTING) {
 		SortingRendererClass::Insert_Triangles(start_index,polygon_count,min_vertex_index,vertex_count);
 	}
 	else {
-		Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count);
+		Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count,nullptr,nullptr,source);
 	}
 }
 
@@ -3081,9 +3122,10 @@ void DX8Wrapper::Draw_Triangles(
 	unsigned short start_index,
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
-	unsigned short vertex_count)
+	unsigned short vertex_count,
+	std::source_location source)
 {
-	Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count);
+	Draw(D3DPT_TRIANGLELIST,start_index,polygon_count,min_vertex_index,vertex_count,nullptr,nullptr,source);
 }
 
 // ----------------------------------------------------------------------------
@@ -3096,9 +3138,10 @@ void DX8Wrapper::Draw_Strip(
 	unsigned short start_index,
 	unsigned short polygon_count,
 	unsigned short min_vertex_index,
-	unsigned short vertex_count)
+	unsigned short vertex_count,
+	std::source_location source)
 {
-	Draw(D3DPT_TRIANGLESTRIP,start_index,polygon_count,min_vertex_index,vertex_count);
+	Draw(D3DPT_TRIANGLESTRIP,start_index,polygon_count,min_vertex_index,vertex_count,nullptr,nullptr,source);
 }
 
 // ----------------------------------------------------------------------------
@@ -3263,9 +3306,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	WW3DFormat format,
 	MipCountType mip_level_count,
 	D3DPOOL pool,
-	bool rendertarget
+	bool rendertarget,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -3401,9 +3446,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 (
 	const char *filename,
-	MipCountType mip_level_count
+	MipCountType mip_level_count,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -3447,9 +3494,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 (
 	IDirect3DSurface8 *surface,
-	MipCountType mip_level_count
+	MipCountType mip_level_count,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -3489,9 +3538,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 	unsigned int height,
 	WW3DZFormat zformat,
 	MipCountType mip_level_count,
-	D3DPOOL pool
+	D3DPOOL pool,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8* texture = nullptr;
@@ -3572,9 +3623,11 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 	WW3DFormat format,
 	MipCountType mip_level_count,
 	D3DPOOL pool,
-	bool rendertarget
+	bool rendertarget,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	WWASSERT(width==height);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
@@ -3712,9 +3765,11 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	unsigned int depth,
 	WW3DFormat format,
 	MipCountType mip_level_count,
-	D3DPOOL pool
+	D3DPOOL pool,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DVolumeTexture8* texture=nullptr;
@@ -3783,8 +3838,10 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 }
 
 
-IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned int height, WW3DFormat format)
+IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned int height, WW3DFormat format,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 
@@ -3798,8 +3855,10 @@ IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned
 	return surface;
 }
 
-IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(const char *filename_)
+IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(const char *filename_,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 
@@ -4045,8 +4104,10 @@ SurfaceClass * DX8Wrapper::_Get_DX8_Back_Buffer(unsigned int num)
 
 
 TextureClass *
-DX8Wrapper::Create_Render_Target (int width, int height, WW3DFormat format)
+DX8Wrapper::Create_Render_Target (int width, int height, WW3DFormat format,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	DX8_RECORD_DX8_CALLS();
@@ -4110,9 +4171,11 @@ void DX8Wrapper::Create_Render_Target
 	WW3DFormat format,
 	WW3DZFormat zformat,
 	TextureClass** target,
-	ZTextureClass** depth_buffer
+	ZTextureClass** depth_buffer,
+	std::source_location source
 )
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	DX8_RECORD_DX8_CALLS();
@@ -4514,8 +4577,10 @@ void DX8Wrapper::Set_Render_Target
 
 
 IDirect3DSwapChain8 *
-DX8Wrapper::Create_Additional_Swap_Chain (HWND render_window)
+DX8Wrapper::Create_Additional_Swap_Chain (HWND render_window,
+	std::source_location source)
 {
+	const DrawListSourceScope drawSource(source);
 	DX8_Assert();
 
 	//

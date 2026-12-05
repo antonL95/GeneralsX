@@ -324,11 +324,12 @@ SortingVertexBufferClass::~SortingVertexBufferClass()
 
 //	bool dynamic=false,bool softwarevp=false);
 
-DX8VertexBufferClass::DX8VertexBufferClass(unsigned FVF, unsigned short vertex_count_, UsageType usage)
+DX8VertexBufferClass::DX8VertexBufferClass(unsigned FVF, unsigned short vertex_count_, UsageType usage, std::source_location source)
 	:
 	VertexBufferClass(BUFFER_TYPE_DX8, FVF, vertex_count_),
 	VertexBuffer(nullptr)
 {
+	const DrawListSourceScope drawSource(source);
 	Create_Vertex_Buffer(usage);
 }
 
@@ -339,11 +340,12 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* normals,
 	const Vector2* tex_coords,
 	unsigned short VertexCount,
-	UsageType usage)
+	UsageType usage, std::source_location source)
 	:
 	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL, VertexCount),
 	VertexBuffer(nullptr)
 {
+	const DrawListSourceScope drawSource(source);
 	WWASSERT(vertices);
 	WWASSERT(normals);
 	WWASSERT(tex_coords);
@@ -360,11 +362,12 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector4* diffuse,
 	const Vector2* tex_coords,
 	unsigned short VertexCount,
-	UsageType usage)
+	UsageType usage, std::source_location source)
 	:
 	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL|D3DFVF_DIFFUSE, VertexCount),
 	VertexBuffer(nullptr)
 {
+	const DrawListSourceScope drawSource(source);
 	WWASSERT(vertices);
 	WWASSERT(normals);
 	WWASSERT(tex_coords);
@@ -381,11 +384,12 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector4* diffuse,
 	const Vector2* tex_coords,
 	unsigned short VertexCount,
-	UsageType usage)
+	UsageType usage, std::source_location source)
 	:
 	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_DIFFUSE, VertexCount),
 	VertexBuffer(nullptr)
 {
+	const DrawListSourceScope drawSource(source);
 	WWASSERT(vertices);
 	WWASSERT(tex_coords);
 	WWASSERT(diffuse);
@@ -400,11 +404,12 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* vertices,
 	const Vector2* tex_coords,
 	unsigned short VertexCount,
-	UsageType usage)
+	UsageType usage, std::source_location source)
 	:
 	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1, VertexCount),
 	VertexBuffer(nullptr)
 {
+	const DrawListSourceScope drawSource(source);
 	WWASSERT(vertices);
 	WWASSERT(tex_coords);
 
