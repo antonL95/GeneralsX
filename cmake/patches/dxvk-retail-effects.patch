@@ -1845,7 +1845,7 @@ index 6d99b81..aec613a 100644
      }
  
 diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
-index e3d2a92..099a69c 100644
+index e3d2a92..cf1ede8 100644
 --- a/src/dxvk/dxvk_context.cpp
 +++ b/src/dxvk/dxvk_context.cpp
 @@ -1,5 +1,8 @@
@@ -1866,7 +1866,7 @@ index e3d2a92..099a69c 100644
      // Ensure that subsequent submissions do not see the tracker.
      // It is important to hide certain internal submissions in
      // case the application is CPU-bound.
-@@ -1719,12 +1724,115 @@ namespace dxvk {
+@@ -1719,12 +1724,120 @@ namespace dxvk {
    }
 
 
@@ -1939,9 +1939,14 @@ index e3d2a92..099a69c 100644
 +        std::fprintf(file, "%s{\"set\":%u,\"binding\":%u,\"slot\":%u,\"stage\":%u,\"type\":%u",
 +          first ? "" : ",", set, slot, binding.resourceBinding, unsigned(binding.stage), unsigned(binding.descriptorType));
 +        first = false;
-+        if (binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE && resource.imageView != nullptr)
++        const bool combined = binding.descriptorType == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
++        const bool bound = !combined || (resource.imageView != nullptr && resource.sampler != nullptr &&
++          resource.imageView->handle(binding.viewType) != VK_NULL_HANDLE);
++        if (combined)
++          std::fprintf(file, ",\"dummy\":%s", bound ? "false" : "true");
++        if (bound && (combined || binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) && resource.imageView != nullptr)
 +          std::fprintf(file, ",\"format\":%u", unsigned(resource.imageView->info().format));
-+        if (binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER && resource.sampler != nullptr) {
++        if (bound && (combined || binding.descriptorType == VK_DESCRIPTOR_TYPE_SAMPLER) && resource.sampler != nullptr) {
 +          const auto& key = resource.sampler->key().u.p;
 +          std::fprintf(file, ",\"sampler\":{\"min\":%u,\"mag\":%u,\"mip\":%u,\"address\":[%u,%u,%u],"
 +            "\"lod\":[%.9g,%.9g,%.9g],\"anisotropy\":%.9g}",
