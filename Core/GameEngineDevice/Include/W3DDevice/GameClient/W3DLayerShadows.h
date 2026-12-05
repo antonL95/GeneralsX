@@ -40,6 +40,7 @@ private:
 
 	bool Ensure_Targets();
 	bool Prepare_Program(bool cutout, std::string &error);
+	Render::TextureId Read_Receiver_Reference(const char *path);
 	void Release_Targets();
 
 	Render::Device &Device;
@@ -52,6 +53,8 @@ private:
 	std::vector<std::uint8_t> ReadbackPixels;
 	Render::TextureId Color;
 	Render::TextureId Depth;
+	Render::TextureId Reference;
+	Render::TextureId Registered;
 	Render::SamplerId CutoutSampler;
 	Render::ReadbackId Readback;
 	std::string ReadbackPath;

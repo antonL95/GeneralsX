@@ -13,6 +13,16 @@
 
 namespace
 {
+bool Audit_Frame_Selected(unsigned frame)
+{
+	const char *selection = std::getenv("GENERALSX_SHADOW_MAP_AUDIT_FRAME");
+	if (!selection || !*selection)
+		return false;
+	char *end = nullptr;
+	const auto wanted = std::strtoul(selection, &end, 10);
+	return !*end && wanted == frame;
+}
+
 Render::UniformBinding Upload_Uniforms(Render::Device &device, const std::vector<std::uint8_t> &data)
 {
 	const auto size = static_cast<std::uint32_t>(data.size());
@@ -38,7 +48,8 @@ W3DLayerShadows::~W3DLayerShadows()
 void W3DLayerShadows::Begin_Frame()
 {
 	for (const void *texture : LegacyTextures)
-		Textures.Unregister_External(texture, Color);
+		Textures.Unregister_External(texture, Registered);
+	Registered = {};
 	LegacyTextures = {};
 	Batches.clear();
 	PendingSize = 0;
@@ -82,8 +93,11 @@ void W3DLayerShadows::Release_Targets()
 		Device.Release_Texture(Color);
 	if (Depth)
 		Device.Release_Texture(Depth);
+	if (Reference)
+		Device.Release_Texture(Reference);
 	Color = {};
 	Depth = {};
+	Reference = {};
 	TargetSize = 0;
 }
 
@@ -211,9 +225,18 @@ void W3DLayerShadows::Draw_Casters(unsigned frame)
 		triangles[cutout] += batch.indexCount / 3;
 	}
 	Device.End_Pass();
-	if (!Refusals)
+	const char *referencePath = std::getenv("GENERALSX_TEST_LAYER_SHADOW_RECEIVER_MAP");
+	if (referencePath && *referencePath && Audit_Frame_Selected(frame))
+	{
+		Registered = Read_Receiver_Reference(referencePath);
+		std::fprintf(stderr, "TEST layer-shadow-receiver-map frame=%u source=reference bound=%d\n",
+			frame, bool(Registered));
+	}
+	else if (!Refusals)
+		Registered = Color;
+	if (Registered)
 		for (const void *texture : LegacyTextures)
-			Textures.Register_External(texture, Color);
+			Textures.Register_External(texture, Registered);
 
 	const auto path = Audit_Path(frame, "layer");
 	if (!path.empty() || Refusals)
@@ -229,15 +252,42 @@ void W3DLayerShadows::Draw_Casters(unsigned frame)
 	}
 }
 
+Render::TextureId W3DLayerShadows::Read_Receiver_Reference(const char *path)
+{
+	std::vector<float> depths(static_cast<std::size_t>(TargetSize) * TargetSize);
+	std::FILE *file = std::fopen(path, "rb");
+	if (!file)
+		return {};
+	const bool read = std::fread(depths.data(), sizeof(float), depths.size(), file) == depths.size() &&
+		std::fgetc(file) == EOF && std::ferror(file) == 0;
+	std::fclose(file);
+	if (!read)
+		return {};
+
+	if (!Reference)
+	{
+		Render::TextureDesc desc;
+		desc.width = desc.height = TargetSize;
+		desc.format = Render::PixelFormat::R32Float;
+		desc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::CopyDestination;
+		desc.label = "terrain shadow receiver reference";
+		Reference = Device.Create_Texture(desc);
+	}
+	if (Reference)
+	{
+		Render::TextureRegion region;
+		region.width = region.height = TargetSize;
+		Device.Upload_Texture(Reference, region, depths.data(), TargetSize * sizeof(float),
+			static_cast<std::uint32_t>(depths.size() * sizeof(float)));
+		Device.Flush_Uploads();
+	}
+	return Reference;
+}
+
 std::string W3DLayerShadows::Audit_Path(unsigned frame, const char *pathKind)
 {
 	const char *directory = std::getenv("GENERALSX_SHADOW_MAP_AUDIT_DIR");
-	const char *selection = std::getenv("GENERALSX_SHADOW_MAP_AUDIT_FRAME");
-	if (!directory || !*directory || !selection || !*selection)
-		return {};
-	char *end = nullptr;
-	const auto wanted = std::strtoul(selection, &end, 10);
-	if (*end || wanted != frame)
+	if (!directory || !*directory || !Audit_Frame_Selected(frame))
 		return {};
 	return std::string(directory) + "/shadow-" + std::to_string(frame) + "-" + pathKind + ".r32f";
 }
