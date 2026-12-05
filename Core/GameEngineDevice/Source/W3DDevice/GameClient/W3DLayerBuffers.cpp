@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -152,6 +153,7 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 		order.emplace_back(entry.second.id.value, entry.first);
 	std::sort(order.begin(), order.end());
 	std::vector<std::uint8_t> expected;
+	std::map<std::tuple<bool, std::uint32_t, unsigned>, std::uint32_t> unwrittenGroups;
 	for (const auto &entry : order)
 	{
 		const W3DLayerBufferTwin &twin = Twins.at(entry.second);
@@ -159,6 +161,7 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 		if (twin.written.empty())
 		{
 			++audit.unwritten;
+			++unwrittenGroups[std::make_tuple(twin.index, twin.bytes, twin.createdFrame)];
 			continue;
 		}
 		if (!Lock_For_Reading(entry.second, twin.index, twin.bytes, expected))
@@ -205,6 +208,9 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 		else
 			++audit.mismatched;
 	}
+	for (const auto &group : unwrittenGroups)
+		std::fprintf(stderr, "TEST buffer-audit-unwritten frame=%u kind=%s bytes=%u created_frame=%u count=%u\n", frame,
+			std::get<0>(group.first) ? "index" : "vertex", std::get<1>(group.first), std::get<2>(group.first), group.second);
 	std::fprintf(stderr,
 		"TEST buffer-audit frame=%u buffers=%llu checked=%llu matched=%llu mismatched=%llu unwritten=%llu ranges=%llu bytes=%llu "
 		"lock_failed=%llu readback_failed=%llu\n",
