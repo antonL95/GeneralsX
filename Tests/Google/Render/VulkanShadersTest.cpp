@@ -424,12 +424,20 @@ TEST(VulkanShaders, RefusesTexturesOutsideTheInterfaceSlotMask)
 	desc.stage = ShaderStage::Pixel;
 	desc.spirv = words.data();
 	desc.spirvWords = words.size();
-	desc.textureSlotMask = (1u << 0) | (1u << 2) | (1u << 4);
-	std::string error;
-	EXPECT_TRUE(device->Create_Shader(desc, &error)) << error;
-	desc.textureSlotMask = (1u << 0) | (1u << 2);
-	error.clear();
-	EXPECT_FALSE(device->Create_Shader(desc, &error));
-	EXPECT_NE(error.find("outside its interface"), std::string::npos) << error;
+	const std::uint32_t narrow = (1u << 0) | (1u << 2);
+	const std::uint32_t wide = narrow | (1u << 4);
+	for (const std::uint32_t mask : {narrow, wide, narrow})
+	{
+		desc.textureSlotMask = mask;
+		std::string error;
+		const ShaderId shader = device->Create_Shader(desc, &error);
+		if (mask == wide)
+			EXPECT_TRUE(shader) << error;
+		else
+		{
+			EXPECT_FALSE(shader);
+			EXPECT_NE(error.find("outside its interface"), std::string::npos) << error;
+		}
+	}
 }
 }

@@ -605,10 +605,7 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 	auto cached = m_modules.find(key);
 	Shader shader;
 	if (cached != m_modules.end())
-	{
 		shader = cached->second.first;
-		++cached->second.second;
-	}
 	else
 	{
 		const SpirvInterface reflected = Reflect(desc.spirv, desc.spirvWords);
@@ -632,17 +629,6 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 				return {};
 			}
 		}
-		std::uint32_t reflectedSlots = 0;
-		const std::uint32_t firstTexture = desc.stage == ShaderStage::Vertex ? VertexTextureBinding : PixelTextureBinding;
-		for (std::uint32_t slot = 0; slot < TextureSlotCount; ++slot)
-			if (reflected.bindings[firstTexture + slot] != BindingKind::Unused)
-				reflectedSlots |= 1u << slot;
-		if (desc.textureSlotMask != 0 && (reflectedSlots & ~desc.textureSlotMask) != 0)
-		{
-			fail(error, "the shader samples texture slots " + std::to_string(reflectedSlots) +
-				" outside its interface's slots " + std::to_string(desc.textureSlotMask));
-			return {};
-		}
 		if (reflected.clipDistances && !clipDistances)
 		{
 			fail(error, "the shader writes clip distances, which the device does not offer");
@@ -663,8 +649,26 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 		shader.clipDistances = reflected.clipDistances;
 		shader.pointSize = reflected.pointSize;
 		shader.bindings = reflected.bindings;
-		m_modules.emplace(key, std::make_pair(shader, 1u));
+		m_modules.emplace(key, std::make_pair(shader, 0u));
+		cached = m_modules.find(key);
 	}
+	std::uint32_t sampledSlots = 0;
+	const std::uint32_t firstTexture = desc.stage == ShaderStage::Vertex ? VertexTextureBinding : PixelTextureBinding;
+	for (std::uint32_t slot = 0; slot < TextureSlotCount; ++slot)
+		if (shader.bindings[firstTexture + slot] != BindingKind::Unused)
+			sampledSlots |= 1u << slot;
+	if (desc.textureSlotMask != 0 && (sampledSlots & ~desc.textureSlotMask) != 0)
+	{
+		if (cached->second.second == 0)
+		{
+			vkDestroyShaderModule(device, shader.module, nullptr);
+			m_modules.erase(cached);
+		}
+		fail(error, "the shader samples texture slots " + std::to_string(sampledSlots) + " outside its interface's slots " +
+			std::to_string(desc.textureSlotMask));
+		return {};
+	}
+	++cached->second.second;
 	const ShaderId id{m_next++};
 	m_shaders.emplace(id.value, Entry{shader, key});
 	return id;
