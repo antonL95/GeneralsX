@@ -30,6 +30,8 @@ constexpr std::uint32_t TransientChunkBytes = 8u << 20;
 constexpr VkDeviceSize StagingChunkBytes = 8u << 20;
 constexpr VkDeviceSize StagingAlignment = 16;
 constexpr VkDeviceSize LooseFlushBytes = 64u << 20;
+constexpr std::size_t FrameStagingChunksKept = 2;
+constexpr std::size_t LooseStagingChunksKept = LooseFlushBytes / StagingChunkBytes;
 constexpr std::size_t LooseArenasInFlight = 2;
 constexpr std::uint32_t PresentRampEntries = 256;
 constexpr std::uint32_t PresentSetsPerFrame = 64;
@@ -604,7 +606,7 @@ public:
 		if (slot.timed)
 			Read_Timestamps(slot);
 		Collect(Completed_Value());
-		Reset_Arena(slot.staging);
+		Reset_Arena(slot.staging, FrameStagingChunksKept);
 		while (!LooseArenas.empty() && LooseArenas.front().first <= Completed_Value())
 		{
 			Destroy_Arena(LooseArenas.front().second);
@@ -1306,12 +1308,14 @@ private:
 		return staged;
 	}
 
-	void Reset_Arena(StagingArena &arena)
+	void Reset_Arena(StagingArena &arena, std::size_t kept)
 	{
+		std::size_t standard = 0;
 		for (auto chunk = arena.chunks.begin(); chunk != arena.chunks.end();)
 		{
-			if (chunk->size <= StagingChunkBytes)
+			if (chunk->size <= StagingChunkBytes && standard < kept)
 			{
+				++standard;
 				++chunk;
 				continue;
 			}
@@ -1479,7 +1483,7 @@ private:
 		{
 			LooseStaging = std::move(LooseArenas.front().second);
 			LooseArenas.pop_front();
-			Reset_Arena(LooseStaging);
+			Reset_Arena(LooseStaging, LooseStagingChunksKept);
 		}
 		return LooseCommands;
 	}

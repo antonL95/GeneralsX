@@ -31,6 +31,7 @@ elseif(TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderDeviceTest.cpp ${render_dir}/RenderDevice.cpp)
     target_compile_definitions(z_render_test PRIVATE GENERALSX_RENDER_VULKAN RENDER_TEST_BACKEND=Vulkan
         RENDER_TEST_BACKEND_NAME="vulkan")
+    target_sources(z_render_test PRIVATE VulkanDeviceTest.cpp)
     target_link_libraries(z_render_test PRIVATE core_render_vulkan)
 endif()
 add_test(NAME z_render_test COMMAND z_render_test)
