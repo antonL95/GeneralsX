@@ -1,15 +1,17 @@
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 
-#include "RetailShader/ShaderLibrary.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DShaderLibrary.h"
 #include "WW3D2/RenderEffectLayouts.h"
-#include "WW3D2/RetailPass.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8indexbuffer.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/meshmdl.h"
+
+#undef interface
+#include "RetailShader/ShaderLibrary.h"
+#include "WW3D2/RetailPass.h"
 
 #include <algorithm>
 #include <array>
