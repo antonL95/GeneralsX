@@ -121,6 +121,7 @@
 #include "dx8rendererdebugger.h"
 #include <WWDebug/wwprofile.h>
 
+#include <chrono>
 #include <cstring>
 #include <vector>
 
@@ -514,13 +515,52 @@ void MeshClass::Scale(float scalex, float scaley, float scalez)
  * HISTORY:                                                                                    *
  *   3/4/2001   gth : Created.                                                                 *
  *=============================================================================================*/
+namespace
+{
+bool SkinWorkEnabled = false;
+MeshSkinWork SkinWork;
+
+class SkinWorkTimer
+{
+public:
+	SkinWorkTimer() : Start(SkinWorkEnabled ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point()) {}
+	void Stop(size_t vertices)
+	{
+		if (!SkinWorkEnabled)
+			return;
+		SkinWork.calls += 1;
+		SkinWork.vertices += vertices;
+		SkinWork.microseconds += static_cast<unsigned long long>(
+			std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - Start).count());
+	}
+
+private:
+	std::chrono::steady_clock::time_point Start;
+};
+}
+
+void MeshClass::Count_Skin_Work(bool enabled)
+{
+	SkinWorkEnabled = enabled;
+	SkinWork = MeshSkinWork();
+}
+
+MeshSkinWork MeshClass::Take_Skin_Work()
+{
+	const MeshSkinWork work = SkinWork;
+	SkinWork = MeshSkinWork();
+	return work;
+}
+
 void	MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm)
 {
 	WWASSERT(Model->Get_Flag(MeshGeometryClass::SKIN));
+	SkinWorkTimer timer;
 	const auto &pose = Update_Pose_Cache(true);
 	const size_t bytes = pose.Positions.size() * sizeof(Vector3);
 	memcpy(dst_vert, pose.Positions.data(), bytes);
 	memcpy(dst_norm, pose.Normals.data(), bytes);
+	timer.Stop(pose.Positions.size());
 }
 
 
@@ -542,8 +582,10 @@ void MeshClass::Get_Deformed_Vertices(Vector3 *dst_vert)
 	WWASSERT(Container != nullptr);
 	WWASSERT(Container->Get_HTree() != nullptr);
 
+	SkinWorkTimer timer;
 	const auto &pose = Update_Pose_Cache(false);
 	memcpy(dst_vert, pose.Positions.data(), pose.Positions.size() * sizeof(Vector3));
+	timer.Stop(pose.Positions.size());
 }
 
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
@@ -564,6 +606,8 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 		return cache;
 	}
 
+	if (SkinWorkEnabled)
+		SkinWork.deforms += 1;
 	const bool normals = need_normals || cache.NormalsRequested;
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;

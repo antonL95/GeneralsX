@@ -69,6 +69,14 @@ struct VertexFormatXYZNDUV2;
 */
 struct MeshPoseCache;
 
+struct MeshSkinWork
+{
+	unsigned long long calls = 0;
+	unsigned long long vertices = 0;
+	unsigned long long deforms = 0;
+	unsigned long long microseconds = 0;
+};
+
 class MeshClass : public RenderObjClass
 {
 	W3DMPO_CODE(MeshClass)
@@ -139,6 +147,8 @@ public:
 
 	void								Get_Deformed_Vertices(Vector3 *dst_vert, Vector3 *dst_norm);
 	void								Get_Deformed_Vertices(Vector3 *dst_vert);
+	static void						Count_Skin_Work(bool enabled);
+	static MeshSkinWork				Take_Skin_Work();
 
 	void								Set_Lighting_Environment(LightEnvironmentClass * light_env) { if (light_env) {m_localLightEnv=*light_env;LightEnvironment = &m_localLightEnv;} else {LightEnvironment = nullptr;} }
 	LightEnvironmentClass *		Get_Lighting_Environment() { return LightEnvironment; }
