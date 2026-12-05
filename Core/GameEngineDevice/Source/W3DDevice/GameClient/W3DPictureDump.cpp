@@ -94,21 +94,16 @@ bool Write_BGRA(const std::string &path, int width, int height, const std::uint8
 	return written;
 }
 
-bool Read_Back_Buffer(std::vector<std::uint8_t> &pixels, int &width, int &height)
+bool Read_Surface(IDirect3DSurface8 *surface, std::vector<std::uint8_t> &pixels, int &width, int &height)
 {
-	SurfaceClass *surface = DX8Wrapper::_Get_DX8_Back_Buffer();
 	if (surface == nullptr)
 		return false;
-	SurfaceClass::SurfaceDescription desc;
-	surface->Get_Description(desc);
-	if (desc.Format != WW3D_FORMAT_A8R8G8B8 && desc.Format != WW3D_FORMAT_X8R8G8B8)
-	{
-		surface->Release_Ref();
+	D3DSURFACE_DESC desc;
+	if (FAILED(surface->GetDesc(&desc)) || (desc.Format != D3DFMT_A8R8G8B8 && desc.Format != D3DFMT_X8R8G8B8))
 		return false;
-	}
-	SurfaceClass *copy = NEW_REF(SurfaceClass, (desc.Width, desc.Height, desc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
-	surface->Release_Ref();
+	SurfaceClass *copy = NEW_REF(SurfaceClass, (desc.Width, desc.Height,
+		desc.Format == D3DFMT_A8R8G8B8 ? WW3D_FORMAT_A8R8G8B8 : WW3D_FORMAT_X8R8G8B8));
+	DX8Wrapper::_Copy_DX8_Rects(surface, nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
 	int pitch = 0;
 	const auto *bits = static_cast<const std::uint8_t *>(copy->Lock(&pitch));
 	if (bits == nullptr)
@@ -130,6 +125,16 @@ bool Read_Back_Buffer(std::vector<std::uint8_t> &pixels, int &width, int &height
 	copy->Unlock();
 	copy->Release_Ref();
 	return true;
+}
+
+bool Read_Back_Buffer(std::vector<std::uint8_t> &pixels, int &width, int &height)
+{
+	SurfaceClass *surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	if (surface == nullptr)
+		return false;
+	const bool read = Read_Surface(surface->Peek_D3D_Surface(), pixels, width, height);
+	surface->Release_Ref();
+	return read;
 }
 
 bool Write_Back_Buffer(const std::string &path)
