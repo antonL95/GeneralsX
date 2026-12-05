@@ -405,6 +405,57 @@ TEST(RenderDevice, TransientMemoryRotatesOverFramesInFlight)
 	}
 }
 
+std::vector<std::uint8_t> Read_Bytes(Device &device, BufferId buffer, std::uint32_t offset, std::uint32_t bytes)
+{
+	const ReadbackId readback = device.Read_Buffer(buffer, offset, bytes);
+	EXPECT_TRUE(readback);
+	if (!readback)
+		return {};
+	EXPECT_TRUE(Wait(device, readback));
+	std::vector<std::uint8_t> data(bytes);
+	EXPECT_TRUE(device.Take_Readback(readback, data.data(), bytes));
+	return data;
+}
+
+TEST(RenderDevice, ReadsBackWhatABufferHolds)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	std::vector<std::uint8_t> expected(4096);
+	for (std::size_t i = 0; i < expected.size(); ++i)
+		expected[i] = static_cast<std::uint8_t>(i * 7 + 3);
+	BufferDesc desc;
+	desc.usage = BufferUsage::Vertex;
+	desc.bytes = static_cast<std::uint32_t>(expected.size());
+	desc.initialData = expected.data();
+	const BufferId buffer = device->Create_Buffer(desc);
+	ASSERT_TRUE(buffer);
+	EXPECT_EQ(Read_Bytes(*device, buffer, 0, desc.bytes), expected);
+
+	std::vector<std::uint8_t> patch(300, 0xa5);
+	device->Update_Buffer(buffer, 1000, patch.data(), static_cast<std::uint32_t>(patch.size()));
+	std::copy(patch.begin(), patch.end(), expected.begin() + 1000);
+	EXPECT_EQ(Read_Bytes(*device, buffer, 0, desc.bytes), expected);
+	EXPECT_EQ(Read_Bytes(*device, buffer, 996, 8),
+		std::vector<std::uint8_t>(expected.begin() + 996, expected.begin() + 1004));
+
+	device->Begin_Frame();
+	std::vector<std::uint8_t> inFrame(16, 0x3c);
+	device->Update_Buffer(buffer, 4080, inFrame.data(), 16);
+	const ReadbackId readback = device->Read_Buffer(buffer, 4080, 16);
+	device->End_Frame();
+	ASSERT_TRUE(readback);
+	ASSERT_TRUE(Wait(*device, readback));
+	std::vector<std::uint8_t> tail(16);
+	ASSERT_TRUE(device->Take_Readback(readback, tail.data(), 16));
+	EXPECT_EQ(tail, inFrame);
+
+	EXPECT_FALSE(device->Read_Buffer(buffer, 4090, 16));
+	EXPECT_FALSE(device->Read_Buffer(buffer, 0, 0));
+	EXPECT_FALSE(device->Read_Buffer(BufferId{}, 0, 4));
+	device->Release_Buffer(buffer);
+}
+
 TEST(RenderDevice, CachesSamplersByDescription)
 {
 	auto device = Make_Device();

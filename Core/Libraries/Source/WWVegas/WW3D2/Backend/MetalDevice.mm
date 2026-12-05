@@ -870,6 +870,28 @@ public:
 		return id;
 	}
 
+	ReadbackId Read_Buffer(BufferId buffer, std::uint32_t offset, std::uint32_t bytes) override
+	{
+		const auto found = Buffers.find(buffer.value);
+		if (found == Buffers.end() || Encoder != nil || bytes == 0 || offset > found->second.length ||
+			bytes > found->second.length - offset)
+			return {};
+		auto readback = std::make_shared<ReadbackEntry>();
+		readback->rowBytes = bytes;
+		readback->rows = 1;
+		readback->buffer = [Gpu newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+		[Copy_Encoder() copyFromBuffer:found->second sourceOffset:offset toBuffer:readback->buffer destinationOffset:0
+			size:bytes];
+		id<MTLCommandBuffer> owner = InFrame ? Commands : LooseCopies;
+		[owner addCompletedHandler:^(id<MTLCommandBuffer>) {
+			readback->ready.store(true);
+		}];
+		Flush_Loose_Copies();
+		const ReadbackId id{NextId++};
+		Readbacks[id.value] = readback;
+		return id;
+	}
+
 	ReadbackId Read_Depth(const TextureEntry &entry, const TextureRegion &region)
 	{
 		if (entry.desc.kind != TextureKind::Texture2D || entry.desc.samples > 1 || region.depth != 1 || region.slice != 0 ||
