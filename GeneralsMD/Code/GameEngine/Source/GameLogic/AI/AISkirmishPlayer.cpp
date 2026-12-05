@@ -2392,6 +2392,26 @@ void AISkirmishPlayer::update()
 	AIPlayer::update();
 }
 
+void AISkirmishPlayer::noteRetailUnitOwnershipChange(const Object& object, Player* previousOwner, Player* newOwner)
+{
+	if (previousOwner == newOwner || !isRetailUnitRegistryKind(object))
+		return;
+
+	const ObjectID id = object.getID();
+	if (auto* previous = dynamic_cast<AISkirmishPlayer*>(previousOwner ? previousOwner->getAIPlayer() : nullptr))
+	{
+		auto& registry = previous->m_retailUnitRegistry;
+		registry.erase(std::remove(registry.begin(), registry.end(), id), registry.end());
+	}
+
+	if (auto* next = dynamic_cast<AISkirmishPlayer*>(newOwner ? newOwner->getAIPlayer() : nullptr))
+	{
+		auto& registry = next->m_retailUnitRegistry;
+		if (std::find(registry.begin(), registry.end(), id) == registry.end())
+			registry.push_back(id);
+	}
+}
+
 void AISkirmishPlayer::syncRetailUnitRegistry()
 {
 	std::set<ObjectID> registered;

@@ -67,6 +67,7 @@ public:	 // AISkirmish specific methods.
 	static Bool controlsHumanSkirmishSides();
 	static Bool rollRetailSpecialPowerActivation(const Player& player);
 	static Bool hasRetailCombatChain(const ThingTemplate& attacker);
+	static void noteRetailUnitOwnershipChange(const Object& object, Player* previousOwner, Player* newOwner);
 	const std::vector<ObjectID>& getRetailUnitRegistry() const { return m_retailUnitRegistry; }
 	const std::vector<RetailBattleSiteRecord>& getRetailBattleSites() const { return m_retailBattleSites; }
 	const Team::HealRequest* getRetailAreaHeal() const { return m_retailAreaHealHeld ? &m_retailAreaHeal : nullptr; }

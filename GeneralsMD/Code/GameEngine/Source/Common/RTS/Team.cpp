@@ -45,6 +45,7 @@
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 
+#include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/SidesList.h"
@@ -912,6 +913,7 @@ void TeamPrototype::setControllingPlayer(Player *newController)
 		return;
 	}
 
+	Player* previousOwner = m_owningPlayer;
 	if (m_owningPlayer)
 		m_owningPlayer->removeTeamFromList(this);
 
@@ -919,6 +921,12 @@ void TeamPrototype::setControllingPlayer(Player *newController)
 
 	// impossible to get here with a nullptr pointer.
 	m_owningPlayer->addTeamToList(this);
+	if (previousOwner != newController && (!TheGameState || !TheGameState->isInLoadGame()))
+	{
+		for (auto team = iterate_TeamInstanceList(); !team.done(); team.advance())
+			for (auto member = team.cur()->iterate_TeamMemberList(); !member.done(); member.advance())
+				AISkirmishPlayer::noteRetailUnitOwnershipChange(*member.cur(), previousOwner, newController);
+	}
 }
 
 // ------------------------------------------------------------------------
