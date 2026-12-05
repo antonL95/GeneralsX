@@ -1,0 +1,8 @@
+45 ringchain-gollum Player_1 RingSpecialGollum 0
+75 ringchain-kill-gollum Player_1 RingSpecialGollum 0
+100 ringchain-state Player_1 - 0
+106 hero-unlock-native Player_1 - 0 -
+106 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+270 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+340 hero-unlock-upgrade Player_1 - 0 Upgrade_NecromancerRingHero
+340 ringchain-state Player_1 - 0
