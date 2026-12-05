@@ -1,6 +1,7 @@
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 
 #include "W3DDevice/GameClient/W3DTextureAudit.h"
+#include "W3DDevice/GameClient/W3DWater.h"
 #include "WW3D2/mesh.h"
 
 #include <cxxabi.h>
@@ -384,12 +385,7 @@ void W3DLayerBuffers::Held_Drawn(std::uint64_t serial, const char *name, std::ui
 	HeldFrame.drawnBytes += bytes;
 	HeldFrame.meshes.insert(serial);
 	if (CountWriters)
-	{
-		W3DLayerTransientWriter &entry = FrameWriters[std::string(name) + "-held"];
-		entry.route = "held";
-		entry.bytes += bytes;
-		++entry.calls;
-	}
+		Count_Writer(std::string(name) + "-held", "held", bytes);
 }
 
 void W3DLayerBuffers::Held_Released(std::uint64_t serial)
@@ -519,12 +515,7 @@ void W3DLayerBuffers::Rigid_Drawn(const RetailFX::RigidMeshDraw &draw)
 	RigidFrame.drawnBytes += bytes;
 	RigidFrame.meshes.insert(draw.serial);
 	if (CountWriters)
-	{
-		W3DLayerTransientWriter &entry = FrameWriters["effect-mesh-rigid-held"];
-		entry.route = "held";
-		entry.bytes += bytes;
-		++entry.calls;
-	}
+		Count_Writer("effect-mesh-rigid-held", "held", bytes);
 }
 
 void W3DLayerBuffers::Rigid_Temporary_Drawn(std::uint64_t bytes)
@@ -596,16 +587,31 @@ void W3DLayerBuffers::User_Pointer_Drawn(const char *writer, const UserPointerSp
 	if (!CountWriters)
 		return;
 	const std::string name = writer != nullptr ? writer : "-";
-	W3DLayerTransientWriter &entry = FrameWriters[name];
-	entry.route = "user_pointer";
+	std::uint64_t bytes = 0;
 	for (const auto &group : {std::make_pair(vertices, vertexSpans), std::make_pair(indices, indexSpans)})
 		for (unsigned span = 0; span < group.second; ++span)
-		{
-			entry.bytes += group.first[span].bytes;
-			if (HashWriters)
+			bytes += group.first[span].bytes;
+	W3DLayerTransientWriter &entry = Count_Writer(name, "user_pointer", bytes);
+	if (HashWriters)
+		for (const auto &group : {std::make_pair(vertices, vertexSpans), std::make_pair(indices, indexSpans)})
+			for (unsigned span = 0; span < group.second; ++span)
 				Hash_Span(name, entry, group.first[span].data, group.first[span].bytes);
-		}
+}
+
+W3DLayerTransientWriter &W3DLayerBuffers::Count_Writer(const std::string &name, const char *route, std::uint64_t bytes)
+{
+	W3DLayerTransientWriter &entry = FrameWriters[name];
+	entry.route = route;
+	entry.bytes += bytes;
 	++entry.calls;
+	if (TheWaterRenderObj && TheWaterRenderObj->isRenderingMirror())
+	{
+		W3DLayerTransientWriter &reflection = ReflectionWriters[name];
+		reflection.route = route;
+		reflection.bytes += bytes;
+		++reflection.calls;
+	}
+	return entry;
 }
 
 void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
@@ -613,10 +619,7 @@ void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *da
 	if (CountWriters)
 	{
 		const std::string name = Caller_Name(caller) + (index ? ".index" : ".vertex");
-		W3DLayerTransientWriter &entry = FrameWriters[name];
-		entry.route = "dynamic";
-		entry.bytes += bytes;
-		++entry.calls;
+		W3DLayerTransientWriter &entry = Count_Writer(name, "dynamic", bytes);
 		if (HashWriters)
 			Hash_Span(name, entry, data, bytes);
 	}
@@ -687,6 +690,11 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 		std::fprintf(stderr, "TEST layer-transient-writers frame=%u writer=%s route=%s bytes=%llu calls=%llu\n", frame,
 			writer.first.c_str(), writer.second.route, static_cast<unsigned long long>(writer.second.bytes),
 			static_cast<unsigned long long>(writer.second.calls));
+	for (const auto &writer : ReflectionWriters)
+		std::fprintf(stderr, "TEST layer-transient-writers-reflection frame=%u writer=%s route=%s bytes=%llu calls=%llu\n", frame,
+			writer.first.c_str(), writer.second.route, static_cast<unsigned long long>(writer.second.bytes),
+			static_cast<unsigned long long>(writer.second.calls));
+	ReflectionWriters.clear();
 	if (HashWriters)
 	{
 		for (const auto &writer : FrameWriters)

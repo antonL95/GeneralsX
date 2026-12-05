@@ -153,6 +153,8 @@ private:
 	std::map<std::string, std::uint64_t> InFrameCreators;
 	std::map<std::string, std::uint64_t> FrameInFrameCreators;
 	std::map<std::string, W3DLayerTransientWriter> FrameWriters;
+	std::map<std::string, W3DLayerTransientWriter> ReflectionWriters;
+	W3DLayerTransientWriter &Count_Writer(const std::string &name, const char *route, std::uint64_t bytes);
 	std::map<const void *, std::string> CallerNames;
 	bool CountWriters = false;
 	bool HashWriters = false;
