@@ -59,6 +59,9 @@ static_assert(sameOrder<Render::AddressMode>(RetailShader::AddressMode::MirrorOn
 static_assert(sameOrder<Render::AddressMode>(RetailShader::AddressMode::Border) == Render::AddressMode::Border);
 static_assert(sameOrder<Render::Filter>(RetailShader::Filter::Anisotropic) == Render::Filter::Anisotropic);
 static_assert(sameOrder<Render::MipFilter>(RetailShader::MipFilter::Linear) == Render::MipFilter::Linear);
+static_assert(sameOrder<RetailShader::TextureKind>(Render::TextureKind::Cube) == RetailShader::TextureKind::Cube);
+static_assert(sameOrder<RetailShader::TextureKind>(Render::TextureKind::Volume) == RetailShader::TextureKind::Volume);
+static_assert(RetailShader::stageStateCount <= RetailShader::textureSlotCount);
 
 constexpr std::uint32_t clipPlaneBits = (1u << Render::MaxClipPlanes) - 1;
 
@@ -238,6 +241,24 @@ Render::SamplerDesc samplerFor(const SamplerState &state, Render::SamplerDesc ba
 	}
 	if (state.srgb.value_or(false))
 		report(issues, "SRGBTexture", "sRGB sampling has no equivalent yet");
+	return base;
+}
+
+RetailShader::Options optionsFor(const PassState &state, const BoundStages &bound, bool legacyPixelShader,
+	RetailShader::Options base)
+{
+	base.textureKinds = {};
+	base.projectedTextures = 0;
+	if (!legacyPixelShader)
+		return base;
+	for (std::uint32_t slot = 0; slot < RetailShader::textureSlotCount; ++slot)
+		if (bound.kinds[slot])
+			base.textureKinds[slot] = sameOrder<RetailShader::TextureKind>(*bound.kinds[slot]);
+	std::uint32_t projected = bound.projected & ((1u << RetailShader::stageStateCount) - 1);
+	for (std::uint32_t stage = 0; stage < RetailShader::stageStateCount; ++stage)
+		if (const auto flag = state.stages[stage].projected)
+			projected = *flag ? projected | 1u << stage : projected & ~(1u << stage);
+	base.projectedTextures = projected;
 	return base;
 }
 

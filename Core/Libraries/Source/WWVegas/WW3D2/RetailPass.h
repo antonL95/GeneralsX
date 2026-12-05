@@ -29,6 +29,12 @@ struct DynamicState
 	std::optional<Render::DepthBias> depthBias;
 };
 
+struct BoundStages
+{
+	std::array<std::optional<Render::TextureKind>, RetailShader::textureSlotCount> kinds{};
+	std::uint32_t projected = 0;
+};
+
 struct Issue
 {
 	const char *state = nullptr;
@@ -41,6 +47,9 @@ DynamicState dynamicFor(const RetailShader::PassState &state);
 void fixedUniformsFor(const RetailShader::PassState &state, RetailShader::FixedState &fixed);
 Render::SamplerDesc samplerFor(const RetailShader::SamplerState &state, Render::SamplerDesc base = {},
 	std::vector<Issue> *issues = nullptr);
+
+RetailShader::Options optionsFor(const RetailShader::PassState &state, const BoundStages &bound, bool legacyPixelShader,
+	RetailShader::Options base = {});
 
 using StateValue = std::function<std::optional<std::uint32_t>(const RetailShader::StateInput &)>;
 

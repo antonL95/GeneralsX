@@ -231,3 +231,17 @@ add_executable(retail_shader_metal_contraction
 target_compile_features(retail_shader_metal_contraction PRIVATE cxx_std_20)
 set_source_files_properties(MetalContractionMain.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-xobjective-c++;-fobjc-arc;-ffp-contract=off")
 target_link_libraries(retail_shader_metal_contraction PRIVATE "-framework Metal" "-framework Foundation")
+
+add_executable(retail_shader_state_census
+    Big.cpp
+    Big.h
+    Effects.cpp
+    Effects.h
+    StateCensus.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxprogram.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfxstate.cpp
+)
+target_compile_features(retail_shader_state_census PRIVATE cxx_std_20)
+target_include_directories(retail_shader_state_census PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2)
+target_link_libraries(retail_shader_state_census PRIVATE core_retail_shader)

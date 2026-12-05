@@ -60,6 +60,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/WW3D2/RenderTextureFormatTest.cpp
     Libraries/WW3D2/RenderTextureSamplerTest.cpp
     Libraries/WW3D2/FontNamesTest.cpp
+    Libraries/WW3D2/RetailPassTableTest.cpp
     Libraries/WW3D2/RetailPassTest.cpp
     Libraries/RetailShader/RetailShaderTest.cpp
     Libraries/RetailShader/RetailShaderCacheTest.cpp
