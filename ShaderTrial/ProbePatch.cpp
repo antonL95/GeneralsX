@@ -602,7 +602,7 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		at += count;
 	}
 	uint32_t entry = 0;
-	std::set<uint32_t> loaded;
+	std::set<uint32_t> loaded, outputs;
 	std::map<uint32_t, std::vector<std::pair<uint32_t, uint32_t>>> uses;
 	std::map<uint32_t, std::vector<size_t>> operandUsers;
 	std::map<uint32_t, size_t> definedAt;
@@ -616,6 +616,8 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		const uint32_t opcode = code[at] & 0xffffu;
 		if (opcode == opTypeVector)
 			vectorSize[code[at + 1]] = code[at + 3];
+		if (opcode == opVariable && count >= 4 && code[at + 3] == storageOutput)
+			outputs.insert(code[at + 2]);
 		if (inFunctions && opcode >= opLoad && opcode < opLoopMerge && opcode != opStore && count >= 3)
 		{
 			resultType[code[at + 2]] = code[at + 1];
@@ -704,7 +706,7 @@ std::optional<std::string> mutateArithmetic(std::vector<uint32_t> &code, bool ul
 		for (const auto &[storePointer, user] : uses[result])
 		{
 			if (storePointer)
-				isDead = !loaded.count(storePointer);
+				isDead = !loaded.count(storePointer) && !outputs.count(storePointer);
 			else if (user != 0 && definedAt.count(user) && (code[definedAt[user]] & 0xffffu) == opCompositeConstruct)
 			{
 				const size_t at = definedAt[user];

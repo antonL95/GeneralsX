@@ -253,10 +253,49 @@ int main(int argc, char **argv)
 		std::fprintf(stderr, "no program with hash %s\n", argv[3]);
 		return 1;
 	}
+	if (argc >= 4 && argc <= 5 && std::string(argv[2]) == "show-fixed")
+	{
+		const std::string what = argc == 5 ? argv[4] : "glsl";
+		for (const auto &item : collectWork(argv[1]))
+		{
+			if (item.hash != argv[3] || item.clip != (what.find("clip") != std::string::npos))
+				continue;
+			RetailShader::Options options;
+			options.clipPlanes = item.clip;
+			if (what.find("own") != std::string::npos)
+				options.spirvWriter = RetailShader::SpirvWriter::Own;
+			std::string error;
+			const auto translation = item.translate(options, error);
+			if (!translation)
+			{
+				std::printf("%s\n", error.c_str());
+				return 1;
+			}
+			if (what.rfind("glsl", 0) == 0)
+			{
+				std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), translation->text.c_str());
+				return 0;
+			}
+			if (what.find("msl") != std::string::npos)
+			{
+				const auto msl = RetailShader::mslFromSpirv(translation->spirv, RetailShader::mslContract(translation->interface), error);
+				std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), msl ? msl->text.c_str() : error.c_str());
+				return msl ? 0 : 1;
+			}
+			spvtools::SpirvTools tools(SPV_ENV_VULKAN_1_0);
+			std::string text;
+			tools.Disassemble(translation->spirv, &text, SPV_BINARY_TO_TEXT_OPTION_FRIENDLY_NAMES | SPV_BINARY_TO_TEXT_OPTION_INDENT);
+			std::printf("%s %s\n%s\n", item.model.c_str(), item.name.c_str(), text.c_str());
+			return 0;
+		}
+		std::fprintf(stderr, "no fixed function key with hash %s\n", argv[3]);
+		return 1;
+	}
 	if (argc < 2 || argc > 3)
 	{
 		std::fprintf(stderr, "usage: retail_shader_writer <dump folder> [own|twin|negative|mutate|ulp|own-mutate|own-ulp|own-digest]\n"
-			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n");
+			"       retail_shader_writer <dump folder> show <program hash> [glsl|spirv|spirv-clip|own|own-clip|msl|own-msl]\n"
+			"       retail_shader_writer <dump folder> show-fixed <key hash> [glsl|glsl-clip|spirv|spirv-clip|own|own-clip|msl|own-msl]\n");
 		return 2;
 	}
 	Mode mode = Mode::Own;
