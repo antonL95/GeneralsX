@@ -60,6 +60,24 @@ case "$mode" in
     *) usage ;;
 esac
 
+window=$registry/packages/$only/$fixture_mode.window
+if [ -n "$single_only" ] && [ "${PKGS1_FULL_RANGE:-}" != 1 ] && [ -f "$window" ]; then
+    {
+        read -r window_save window_end extra &&
+            [ -z "$extra" ] &&
+            case "$window_save:$window_end" in
+                :*|*:|0*|*:0*|*[!0-9:]*) false ;;
+                *) [ "$window_save" -lt "$window_end" ] ;;
+            esac
+    } < "$window" || {
+        printf 'Invalid standalone fixture window %s. Expected positive SAVE_FRAME and MINIMUM_END_FRAME.\n' "$window" >&2
+        exit 2
+    }
+    save_frame=$window_save
+    [ "$end" -ge "$window_end" ] || end=$window_end
+    count=$((end - save_frame))
+fi
+
 group=
 case "$shard" in
     *-short|*-long) group=${shard##*-}; shard_tag_name=$shard; shard=${shard%-*} ;;
