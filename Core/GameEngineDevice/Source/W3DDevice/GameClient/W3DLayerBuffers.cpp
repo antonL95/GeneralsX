@@ -96,6 +96,7 @@ bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::
 W3DLayerBuffers::W3DLayerBuffers(Render::Device &device) : Layer(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
+	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	DX8Wrapper::Set_Buffer_Observer(this);
 }
 
@@ -159,6 +160,8 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 		const std::string creator = twin.creator.empty() ? std::string("-") : twin.creator;
 		++Totals.writtenInFrame;
 		++InFrameCreators[creator];
+		if (CountWriters)
+			++FrameInFrameCreators[creator];
 		if (twin.drawnFrame == FrameSerial)
 		{
 			++Totals.rewrittenAfterDrawn;
@@ -199,8 +202,51 @@ void W3DLayerBuffers::Buffer_Released(const void *buffer)
 	Twins.erase(found);
 }
 
-void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *data)
+const std::string &W3DLayerBuffers::Caller_Name(const void *caller)
 {
+	const auto found = CallerNames.find(caller);
+	if (found != CallerNames.end())
+		return found->second;
+	std::string name;
+	Dl_info info;
+	if (caller != nullptr && dladdr(caller, &info) != 0 && info.dli_sname != nullptr)
+	{
+		int status = 0;
+		char *demangled = abi::__cxa_demangle(info.dli_sname, nullptr, nullptr, &status);
+		name = status == 0 && demangled != nullptr ? demangled : info.dli_sname;
+		std::free(demangled);
+		const std::size_t open = name.find('(');
+		if (open != std::string::npos)
+			name.resize(open);
+	}
+	else
+	{
+		char address[32];
+		std::snprintf(address, sizeof(address), "%p", caller);
+		name = address;
+	}
+	return CallerNames.emplace(caller, std::move(name)).first->second;
+}
+
+void W3DLayerBuffers::User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes)
+{
+	if (!CountWriters)
+		return;
+	W3DLayerTransientWriter &entry = FrameWriters[writer != nullptr ? writer : "-"];
+	entry.route = "user_pointer";
+	entry.bytes += static_cast<std::uint64_t>(vertexBytes) + indexBytes;
+	++entry.calls;
+}
+
+void W3DLayerBuffers::Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
+{
+	if (CountWriters)
+	{
+		W3DLayerTransientWriter &entry = FrameWriters[Caller_Name(caller) + (index ? ".index" : ".vertex")];
+		entry.route = "dynamic";
+		entry.bytes += bytes;
+		++entry.calls;
+	}
 	if (!InFrame)
 		++Totals.dynamicOutsideFrame;
 	else
@@ -260,6 +306,15 @@ void W3DLayerBuffers::Print_Counts(unsigned frame)
 		for (const auto &creator : *group.second)
 			std::fprintf(stderr, "TEST layer-buffers-creator frame=%u kind=%s creator=%s count=%llu\n", frame, group.first,
 				creator.first.c_str(), static_cast<unsigned long long>(creator.second));
+	for (const auto &creator : FrameInFrameCreators)
+		std::fprintf(stderr, "TEST layer-buffers-frame-creator frame=%u creator=%s count=%llu\n", frame, creator.first.c_str(),
+			static_cast<unsigned long long>(creator.second));
+	FrameInFrameCreators.clear();
+	for (const auto &writer : FrameWriters)
+		std::fprintf(stderr, "TEST layer-transient-writers frame=%u writer=%s route=%s bytes=%llu calls=%llu\n", frame,
+			writer.first.c_str(), writer.second.route, static_cast<unsigned long long>(writer.second.bytes),
+			static_cast<unsigned long long>(writer.second.calls));
+	FrameWriters.clear();
 	std::fprintf(stderr,
 		"TEST layer-dynamic frame=%u vertex_writes=%llu vertex_bytes=%llu index_writes=%llu index_bytes=%llu static_bytes=%llu "
 		"copied_bytes=%llu outside_frame=%llu failed=%llu\n",

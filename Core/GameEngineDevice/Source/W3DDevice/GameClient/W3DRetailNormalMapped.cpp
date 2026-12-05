@@ -356,6 +356,7 @@ bool drawEffectPass(
 	std::span<const NormalMappedVertex> vertices,
 	std::span<const uint32_t> indices,
 	bool sorted,
+	const char *writer,
 	const Matrix4x4 *viewOverride = nullptr)
 {
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
@@ -488,8 +489,12 @@ bool drawEffectPass(
 		return nullptr;
 	};
 	const auto draw = [&](NativePass &effectPass) {
-		return effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
+		const bool drawn = effectPass.drawNormalMapped(device, vertices, indices, setBinding, getTexture,
 			alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef);
+		if (drawn)
+			DX8Wrapper::User_Pointer_Drawn(writer,
+				vertices.size() * sizeof(vertices[0]), indices.size() * sizeof(indices[0]));
+		return drawn;
 	};
 	const auto variant = (havePoint ? 1u : 0u) | (fog[0][0] != 0.0f ? 2u : 0u);
 	const auto &shadowedPass = runtime->shadowed[variant];
@@ -599,6 +604,7 @@ bool drawSortedRetailMesh(const RenderStateStruct &state, const SortedRetailEffe
 		runtime->posed,
 		runtime->sortedIndices,
 		true,
+		"effect-mesh-sorted",
 		&state.view);
 }
 
@@ -834,7 +840,8 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		dstBlend,
 		vertices,
 		geometry.indices,
-		false);
+		false,
+		model.Get_Flag(MeshGeometryClass::SKIN) ? "effect-mesh-skinned" : "effect-mesh-rigid");
 }
 
 }

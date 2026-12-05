@@ -48,6 +48,7 @@
 // DXVK's d3d8.h includes d3d8types.h internally - no manual includes needed
 #include <d3d8.h>
 #include <atomic>
+#include <cstddef>
 #include <thread>
 #include "WWMath/matrix4.h"
 #include "statistics.h"
@@ -262,7 +263,8 @@ public:
 	virtual void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) = 0;
 	virtual void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) = 0;
 	virtual void Buffer_Released(const void *buffer) = 0;
-	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data) = 0;
+	virtual void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) = 0;
+	virtual void User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes) = 0;
 	virtual void Buffer_Drawn(const void *buffer) = 0;
 
 protected:
@@ -642,10 +644,15 @@ public:
 		if (BufferObserver != nullptr && Observer_Thread() && buffer != nullptr && data != nullptr && bytes != 0)
 			BufferObserver->Buffer_Written(buffer, offset, bytes, data);
 	}
-	static void Dynamic_Written(bool index, unsigned bytes, const void *data)
+	static void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller)
 	{
 		if (BufferObserver != nullptr && Observer_Thread() && data != nullptr && bytes != 0)
-			BufferObserver->Dynamic_Written(index, bytes, data);
+			BufferObserver->Dynamic_Written(index, bytes, data, caller);
+	}
+	static void User_Pointer_Drawn(const char *writer, std::size_t vertexBytes, std::size_t indexBytes)
+	{
+		if (BufferObserver != nullptr && Observer_Thread())
+			BufferObserver->User_Pointer_Drawn(writer, static_cast<unsigned>(vertexBytes), static_cast<unsigned>(indexBytes));
 	}
 	static void Buffer_Released(const void *buffer)
 	{

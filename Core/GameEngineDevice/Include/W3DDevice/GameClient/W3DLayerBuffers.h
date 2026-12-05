@@ -19,6 +19,13 @@ struct W3DLayerBufferTwin
 	std::uint64_t drawnFrame = 0;
 };
 
+struct W3DLayerTransientWriter
+{
+	const char *route = "";
+	std::uint64_t bytes = 0;
+	std::uint64_t calls = 0;
+};
+
 struct W3DLayerBufferTotals
 {
 	std::uint64_t observed = 0;
@@ -74,7 +81,8 @@ public:
 	void Buffer_Created(const void *buffer, bool index, unsigned bytes, bool dynamic) override;
 	void Buffer_Written(const void *buffer, unsigned offset, unsigned bytes, const void *data) override;
 	void Buffer_Released(const void *buffer) override;
-	void Dynamic_Written(bool index, unsigned bytes, const void *data) override;
+	void Dynamic_Written(bool index, unsigned bytes, const void *data, const void *caller) override;
+	void User_Pointer_Drawn(const char *writer, unsigned vertexBytes, unsigned indexBytes) override;
 	void Buffer_Drawn(const void *buffer) override;
 
 	void Set_Frame(unsigned frame) { Frame = frame; }
@@ -101,4 +109,9 @@ private:
 	std::map<std::string, std::uint64_t> OverlappingCreators;
 	std::map<std::string, std::uint64_t> AppendingCreators;
 	std::map<std::string, std::uint64_t> InFrameCreators;
+	std::map<std::string, std::uint64_t> FrameInFrameCreators;
+	std::map<std::string, W3DLayerTransientWriter> FrameWriters;
+	std::map<const void *, std::string> CallerNames;
+	bool CountWriters = false;
+	const std::string &Caller_Name(const void *caller);
 };

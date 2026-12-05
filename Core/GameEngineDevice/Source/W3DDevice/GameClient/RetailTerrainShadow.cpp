@@ -9,6 +9,7 @@
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/dx8wrapper.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/scene.h"
@@ -331,6 +332,9 @@ void RetailTerrainShadow::castMesh(MeshClass &mesh, const Matrix3D &transform, B
 	const HRESULT result = device->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vertices, triangles,
 		model->Get_Polygon_Array(), sizeof(TriIndex) == 6 ? D3DFMT_INDEX16 : D3DFMT_INDEX32,
 		m_vertices.data(), sizeof(CasterVertex));
+	if (SUCCEEDED(result))
+		DX8Wrapper::User_Pointer_Drawn("terrain-shadow-caster", static_cast<std::size_t>(vertices) * sizeof(CasterVertex),
+			static_cast<std::size_t>(triangles) * sizeof(TriIndex));
 	if (tracingShadows())
 	{
 		shadowTrace.failures += FAILED(result);

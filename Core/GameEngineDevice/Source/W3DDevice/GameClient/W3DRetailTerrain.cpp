@@ -320,9 +320,18 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	authoredShadow = shadowReady && runtime.shadowPass->drawTerrain(device, runtime.base, runtime.indices,
 		runtime.blend, runtime.blendIndices, setBinding, getTexture, runtime.third, runtime.thirdIndices, thirdAtlas);
 	if (authoredShadow)
+	{
 		m_numVisibleExtraBlendTiles = static_cast<Int>(runtime.third.size() / 4);
-	const bool drawn = authoredShadow || (runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
-		runtime.blend, runtime.blendIndices, setBinding, getTexture));
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain",
+			(runtime.base.size() + runtime.blend.size() + runtime.third.size()) * sizeof(runtime.base[0]),
+			(runtime.indices.size() + runtime.blendIndices.size() + runtime.thirdIndices.size()) * sizeof(runtime.indices[0]));
+	}
+	const bool drawnPlain = !authoredShadow && runtime.pass && runtime.pass->drawTerrain(device, runtime.base, runtime.indices,
+		runtime.blend, runtime.blendIndices, setBinding, getTexture);
+	if (drawnPlain)
+		DX8Wrapper::User_Pointer_Drawn("effect-terrain", (runtime.base.size() + runtime.blend.size()) * sizeof(runtime.base[0]),
+			(runtime.indices.size() + runtime.blendIndices.size()) * sizeof(runtime.indices[0]));
+	const bool drawn = authoredShadow || drawnPlain;
 	auto &reported = authoredShadow ? runtime.drewShadow : runtime.drew;
 	if (drawn && !reported)
 	{
