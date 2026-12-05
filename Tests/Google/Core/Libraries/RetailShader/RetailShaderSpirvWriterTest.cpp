@@ -69,16 +69,25 @@ const std::vector<uint32_t> pixelConstantModelTwo = {
 	0x0000ffff,
 };
 
-TEST(RetailShaderSpirvWriter, OwnWriterWritesPixelShaderModelTwo)
+const std::vector<uint32_t> pixelColourModelOneFour = {
+	0xffff0104,
+	0x00000001, 0x800f0000, 0x90e40000,
+	0x0000ffff,
+};
+
+TEST(RetailShaderSpirvWriter, OwnWriterWritesPixelShaderModelsOneOneAndTwo)
 {
 	Options own;
 	own.spirvWriter = SpirvWriter::Own;
-	std::string error;
-	const auto translation = translate(pixelConstantModelTwo, own, error);
-	ASSERT_TRUE(translation) << error;
-	ASSERT_GT(translation->spirv.size(), 5u);
-	EXPECT_EQ(translation->spirv[0], 0x07230203u);
-	EXPECT_TRUE(translation->interface.pixel);
+	for (const auto &tokens : {pixelColour, pixelConstantModelTwo})
+	{
+		std::string error;
+		const auto translation = translate(tokens, own, error);
+		ASSERT_TRUE(translation) << error;
+		ASSERT_GT(translation->spirv.size(), 5u);
+		EXPECT_EQ(translation->spirv[0], 0x07230203u);
+		EXPECT_TRUE(translation->interface.pixel);
+	}
 }
 
 TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFallingBack)
@@ -86,9 +95,9 @@ TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFalli
 	Options own;
 	own.spirvWriter = SpirvWriter::Own;
 	std::string error;
-	EXPECT_FALSE(translate(pixelColour, own, error));
-	EXPECT_NE(error.find("own SPIR-V writer does not cover ps_1_1"), std::string::npos) << error;
-	EXPECT_TRUE(translate(pixelColour, Options{}, error)) << error;
+	EXPECT_FALSE(translate(pixelColourModelOneFour, own, error));
+	EXPECT_NE(error.find("own SPIR-V writer does not cover ps_1_4"), std::string::npos) << error;
+	EXPECT_TRUE(translate(pixelColourModelOneFour, Options{}, error)) << error;
 }
 
 TEST(RetailShaderSpirvWriter, HandWrittenShadersRefuseTheOwnWriterForNow)

@@ -30,7 +30,7 @@ public:
 
 	std::vector<uint32_t> run()
 	{
-		if (m_shader.major >= 3 || (m_shader.pixel && m_shader.major < 2))
+		if (m_shader.major >= 3 || (legacyPixel() && m_shader.minor != 1))
 			throw Unsupported(std::string(m_shader.pixel ? "ps_" : "vs_") + std::to_string(m_shader.major) + "_" +
 				std::to_string(m_shader.minor) + " yet");
 		collect();
@@ -45,6 +45,14 @@ public:
 				throw Unsupported("depth output");
 			if (m_colorOutputs.size() > 1 || (m_colorOutputs.size() == 1 && !m_colorOutputs.count(0)))
 				throw Unsupported("colour outputs other than oC0");
+			if (legacyPixel())
+				for (const auto &[slot, kind] : m_samplers)
+				{
+					if (kind != TextureKind::Texture2D)
+						throw Unsupported("legacy cube or volume textures");
+					if (m_options.projectedTextures & (1u << slot))
+						throw Unsupported("legacy projected textures");
+				}
 			pixelInterface();
 		}
 		else
@@ -56,10 +64,21 @@ public:
 			pixelLocals();
 		else
 			vertexLocals();
-		for (const auto &instruction : m_shader.code)
+		for (size_t i = 0; i < m_shader.code.size(); ++i)
 		{
+			const auto &instruction = m_shader.code[i];
+			if (i + 1 < m_shader.code.size() && m_shader.code[i + 1].coissue)
+			{
+				const auto &second = m_shader.code[i + 1];
+				const Id first = value(instruction);
+				const Id other = value(second);
+				storeResult(instruction, first);
+				storeResult(second, other);
+				++i;
+				continue;
+			}
 			if (instruction.coissue)
-				throw Unsupported("co-issued instructions");
+				throw Unsupported("co-issue without a first instruction");
 			statement(instruction);
 		}
 		if (!m_branches.empty() || !m_loops.empty())
@@ -231,6 +250,8 @@ private:
 			m_pixelSources[varyingLocation(slot.usage, slot.index)] = {RegInput, reg};
 		for (const auto index : m_pixelTexcoords)
 			m_pixelSources[varyingTexcoord + index] = {RegTexture, index};
+		for (const auto index : m_legacyCoordinates)
+			m_pixelSources[varyingTexcoord + index] = {RegTexture, index};
 		m_pixelSources[varyingFog] = {RegRasterOut, 0};
 		for (const auto &[location, source] : m_pixelSources)
 		{
@@ -274,11 +295,18 @@ private:
 		const Id zero4 = splatConstant(0.0f);
 		for (unsigned i = 0; i < m_temps; ++i)
 			m_tempIds.push_back(localVec4(zero4));
+		for (const auto index : m_textureRegisters)
+			m_textureLocals[index] = localVec4(zero4);
+		for (const auto index : m_legacyCoordinates)
+			if (!m_textureLocals.count(index))
+				m_textureLocals[index] = localVec4(zero4);
 		m_oC0 = localVec4(zero4);
 	}
 
 	void pixelEpilogue()
 	{
+		if (legacyPixel())
+			store(m_oC0, load(m_tempIds.at(0), m_vec4));
 		m_fogFunction = m_module.newId();
 		m_alphaFunction = m_module.newId();
 		const Id vec3 = m_module.typeVector(m_float, 3);
@@ -501,11 +529,15 @@ private:
 			case RegConst:
 			{
 				const auto def = m_floatDefs.find(index);
-				if (def != m_floatDefs.end())
-					return literal(def->second);
-				return uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
+				const Id value = def != m_floatDefs.end() ? literal(def->second) :
+					uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
+				if (legacyPixel())
+					return ext(Glsl450::FClamp, m_vec4, {value, splatConstant(-1.0f), splatConstant(1.0f)});
+				return value;
 			}
 			case RegAddress:
+				if (legacyTextureRegisters())
+					return load(m_textureLocals.at(index), m_vec4);
 				if (m_shader.pixel)
 					return load(m_texcoordCopies.at(index), m_vec4);
 				if (!m_addressId)
@@ -647,10 +679,46 @@ private:
 		return vec4(one, ry, rz, one);
 	}
 
+	Id sample2D(uint32_t slot, Id coordinate)
+	{
+		const auto &sampler = m_samplerIds.at(slot);
+		const Id coordinates = m_module.op(Op::VectorShuffle, m_module.typeVector(m_float, 2), {coordinate, coordinate, 0, 1});
+		return m_module.op(Op::ImageSampleImplicitLod, m_vec4, {load(sampler.id, sampler.type), coordinates});
+	}
+
+	void legacyTexture(const Instruction &instruction)
+	{
+		const uint32_t stage = instruction.destination.index;
+		storeResult(instruction, sample2D(stage, load(m_texcoordCopies.at(stage), m_vec4)));
+	}
+
+	void bump(const Instruction &instruction)
+	{
+		const uint32_t stage = instruction.destination.index;
+		if (!legacyTextureRegisters() || stage >= bumpStageCount)
+			throw Unsupported("texbem outside ps_1_1 to ps_1_3");
+		const Id offset = source(instruction.sources.at(0));
+		const Id coordinate = load(m_texcoordCopies.at(stage), m_vec4);
+		const Id matrix = uniformRegister(m_memberFixed + 3, intConstant(static_cast<int32_t>(stage)));
+		const auto term = [&](uint32_t base, uint32_t first, uint32_t second) {
+			const Id withFirst = m_module.op(Op::FAdd, m_float, {component(coordinate, base),
+				m_module.op(Op::FMul, m_float, {component(matrix, first), component(offset, 0)})});
+			return m_module.op(Op::FAdd, m_float, {withFirst, m_module.op(Op::FMul, m_float, {component(matrix, second), component(offset, 1)})});
+		};
+		const Id u = term(0, 0, 2);
+		const Id v = term(1, 1, 3);
+		storeResult(instruction, sample2D(stage, vec4(u, v, floatConstant(0.0f), floatConstant(1.0f))));
+	}
+
 	void textureRead(const Instruction &instruction)
 	{
 		if (!m_shader.pixel)
 			throw Unsupported("texld in a vertex shader");
+		if (legacyPixel())
+		{
+			legacyTexture(instruction);
+			return;
+		}
 		const auto &sampler = instruction.sources.at(1);
 		const auto found = m_samplerIds.find(sampler.index);
 		if (found == m_samplerIds.end())
@@ -670,6 +738,8 @@ private:
 
 	void kill(const Instruction &instruction)
 	{
+		if (legacyPixel())
+			throw Unsupported("texkill in ps_1_x");
 		const auto &destination = instruction.destination;
 		const Id value = registerValue(destination.type, destination.index);
 		const uint32_t mask = destination.mask ? destination.mask : 0xfu;
@@ -830,6 +900,7 @@ private:
 					floatConstant(0.0f));
 			}
 			case OpCmp: return componentSelect(Op::FOrdGreaterThanEqual, src(0), zero4, src(1), src(2));
+			case OpCnd: return componentSelect(Op::FOrdGreaterThan, src(0), splatConstant(0.5f), src(1), src(2));
 			case OpAbs: return ext(Glsl450::FAbs, m_vec4, {src(0)});
 			case OpPow:
 			{
@@ -861,6 +932,8 @@ private:
 				return m_tempIds.at(destination.index);
 			if (destination.type == RegColorOut && destination.index == 0)
 				return m_oC0;
+			if (destination.type == RegTexture && legacyTextureRegisters())
+				return m_textureLocals.at(destination.index);
 			throw Unsupported("pixel register type " + std::to_string(destination.type) + " as a destination");
 		}
 		switch (destination.type)
@@ -926,6 +999,7 @@ private:
 			case OpRep: beginLoop(instruction); return;
 			case OpTex: textureRead(instruction); return;
 			case OpTexkill: kill(instruction); return;
+			case OpTexbem: bump(instruction); return;
 			case OpEndRep: endLoop(); return;
 			case OpIf:
 			{
@@ -990,7 +1064,7 @@ private:
 	};
 
 	std::map<uint32_t, std::pair<uint32_t, uint32_t>> m_pixelSources;
-	std::map<uint32_t, Id> m_texcoordCopies;
+	std::map<uint32_t, Id> m_texcoordCopies, m_textureLocals;
 	std::map<uint32_t, Sampler> m_samplerIds;
 	Id m_oC0 = 0, m_colourOutput = 0;
 	Id m_fogIn = 0, m_fragCoord = 0, m_fragDepthValue = 0;
