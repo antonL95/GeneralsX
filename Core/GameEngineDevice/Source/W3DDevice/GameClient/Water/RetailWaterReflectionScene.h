@@ -33,6 +33,7 @@ public:
 	void Begin() { m_texture = {}; }
 	void Set(float plane, Render::TextureId texture) { m_plane = plane; m_texture = texture; }
 	Render::TextureId For_Plane(float plane) const { return plane == m_plane ? m_texture : Render::TextureId{}; }
+	Render::TextureId Current() const { return m_texture; }
 
 private:
 	float m_plane = 0.0f;

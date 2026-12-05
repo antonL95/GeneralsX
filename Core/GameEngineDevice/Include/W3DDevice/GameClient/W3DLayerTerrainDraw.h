@@ -330,6 +330,7 @@ private:
 		std::uint32_t slot = 0;
 		std::string texture;
 		Render::SamplerId sampler;
+		RetailShader::SamplerState samplerState;
 		bool whiteFallback = false;
 	};
 

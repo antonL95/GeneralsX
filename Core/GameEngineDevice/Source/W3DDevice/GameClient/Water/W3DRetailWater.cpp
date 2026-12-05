@@ -35,6 +35,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <sstream>
 #include <thread>
 
@@ -288,8 +289,39 @@ RetailFX::LiveWater::LiveWater(W3DLayerFrame &layer)
 void RetailFX::LiveWater::Begin_Frame(unsigned frame)
 {
 	m_frame = frame;
+	m_standingSurfaces.clear();
+	m_riverSurfaces.clear();
+}
+
+void RetailFX::LiveWater::Invalidate_Reflection()
+{
 	m_reflection.Begin();
-	m_surfaces.clear();
+	m_pendingWorld = {};
+	m_copyRevision = m_worldRevision;
+}
+
+void RetailFX::LiveWater::Ensure_Reflection_Copy()
+{
+	if (!m_pendingWorld || m_copyRevision == m_worldRevision)
+		return;
+	std::string error;
+	const auto sampled = m_copy.Draw(m_pendingWorld, m_pendingSize, m_pendingSize, m_pendingBounds, error);
+	m_reflection.Set(m_pendingPlane, sampled);
+	m_copyRevision = m_worldRevision;
+	if (!sampled)
+		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=%s\n",
+			m_frame, error.empty() ? "copy-pass" : error.c_str());
+}
+
+void RetailFX::LiveWater::Reset_Passes_If_Formats_Changed(const Render::TargetFormats &formats)
+{
+	if (formats.color[0] == m_formats.color[0] && formats.depth == m_formats.depth && formats.samples == m_formats.samples)
+		return;
+	for (auto &pass : m_standingPasses)
+		pass.reset();
+	for (auto &pass : m_riverPasses)
+		pass.reset();
+	m_formats = formats;
 }
 
 void RetailFX::LiveWater::Finish_Frame()
@@ -309,24 +341,25 @@ void RetailFX::LiveWater::Finish_Frame()
 	PictureDump::Write_BGRA(path, m_pictureSize, m_pictureSize, pixels.data(), m_pictureSize * 4);
 }
 
-void RetailFX::LiveWater::Prepare_Pca(int polygonId, float plane, const W3DLayerScene &scene, bool additive,
-	const NativePass::WaterLayerProgram &program, const std::function<TextureClass *(std::string_view)> &findTexture)
+void RetailFX::LiveWater::Prepare_Standing(int polygonId, StandingVariant variant, float plane,
+	const W3DLayerScene &scene, bool additive, bool needsReflection, const NativePass::WaterLayerProgram &program,
+	const std::function<TextureClass *(std::string_view)> &findTexture)
 {
 	const auto refuse = [&](const char *why) {
 		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d plane=%g reason=%s\n",
 			m_frame, polygonId, plane, why);
 	};
-	const auto reflection = m_reflection.For_Plane(plane);
-	if (!reflection || reflection.value == scene.color.value || reflection.value == scene.resolved.value)
-		return refuse("reflection-unavailable");
+	Render::TextureId reflection{};
+	if (needsReflection)
+	{
+		Ensure_Reflection_Copy();
+		reflection = RetailFileLayers::enabled() ? m_reflection.Current() : m_reflection.For_Plane(plane);
+		if (!reflection || reflection.value == scene.color.value || reflection.value == scene.resolved.value)
+			return refuse("reflection-unavailable");
+	}
 
 	const auto &formats = scene.formats;
-	if (formats.color[0] != m_formats.color[0] || formats.depth != m_formats.depth || formats.samples != m_formats.samples)
-	{
-		for (auto &pass : m_pca)
-			pass.reset();
-		m_formats = formats;
-	}
+	Reset_Passes_If_Formats_Changed(formats);
 	PcaWaterSurface surface;
 	auto &textures = m_layer.Textures();
 	const auto bindTexture = [&](std::string_view name) -> std::optional<PcaWaterTexture> {
@@ -351,26 +384,35 @@ void RetailFX::LiveWater::Prepare_Pca(int polygonId, float plane, const W3DLayer
 			return {};
 		return PcaWaterTexture{id, mirror->plan.desc.kind};
 	};
-	if (!Bind_Pca_Water_Textures(surface, program.state, reflection, bindTexture))
+	if (!Bind_Pca_Water_Textures(surface, program.state, reflection, bindTexture, needsReflection))
 		return refuse("texture-source");
 
-	auto &pass = m_pca[additive];
+	const std::size_t slot = static_cast<std::size_t>(variant) * 2u + (additive ? 1u : 0u);
+	auto &pass = m_standingPasses[slot];
 	if (!pass)
 	{
 		auto candidate = std::make_unique<RetailPcaWaterPass>(m_layer.Device());
 		std::string error;
-		if (!candidate->Setup(program.vertex, program.pixel, program.state, surface, formats, additive, error))
+		const auto format = variant == StandingVariant::Pca
+			? Render::EffectVertexFormat::PcaWater : Render::EffectVertexFormat::Water;
+		const char *label = variant == StandingVariant::Pca ? "PCA water" : "standing water";
+		std::array<std::uint32_t, 8> anisotropy{};
+		const auto &snapshot = DX8Wrapper::State_Snapshots().Block(DX8Wrapper::Current_State_Snapshot());
+		for (std::size_t i = 0; i < anisotropy.size(); ++i)
+			anisotropy[i] = snapshot.Value(Render::Stage_State_Slot(i, D3DTSS_MAXANISOTROPY)).value_or(1u);
+		if (!candidate->Setup(program.vertex, program.pixel, program.state, surface, formats, additive, error,
+			format, label, true, anisotropy))
 			return refuse(error.c_str());
 		pass = std::move(candidate);
 	}
-	m_surfaces.try_emplace(polygonId, PreparedSurface{std::move(surface), reflection, pass.get()});
+	m_standingSurfaces.try_emplace(polygonId, PreparedSurface{std::move(surface), reflection, pass.get()});
 }
 
-void RetailFX::LiveWater::Draw_Pca(int polygonId, std::vector<WaterVertex> &vertices, std::vector<std::uint16_t> &indices,
-	const Render::Viewport &viewport, const SetBinding &setBinding)
+void RetailFX::LiveWater::Draw_Standing(int polygonId, std::vector<WaterVertex> &vertices,
+	std::vector<std::uint16_t> &indices, const Render::Viewport &viewport, const SetBinding &setBinding)
 {
-	const auto prepared = m_surfaces.find(polygonId);
-	if (prepared == m_surfaces.end() || !m_layer.Active_Scene())
+	const auto prepared = m_standingSurfaces.find(polygonId);
+	if (prepared == m_standingSurfaces.end() || !m_layer.Active_Scene())
 		return;
 	auto &entry = prepared->second;
 	auto &device = m_layer.Device();
@@ -382,22 +424,88 @@ void RetailFX::LiveWater::Draw_Pca(int polygonId, std::vector<WaterVertex> &vert
 	const bool drawn = entry.pass->Draw(entry.surface, setBinding);
 	entry.surface.indices.swap(indices);
 	entry.surface.vertices.swap(vertices);
-	if (drawn)
-		std::fprintf(stderr, "TEST layer-water-pca frame=%u polygon=%d texture=%u indices=%zu\n",
-			m_frame, polygonId, entry.reflection.value, indices.size());
-	else
+	if (!drawn)
 		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u polygon=%d reason=draw\n", m_frame, polygonId);
+}
+
+void RetailFX::LiveWater::Prepare_River(int polygonId, const W3DLayerScene &scene, bool additive,
+	const NativePass::WaterLayerProgram &program, const std::function<TextureClass *(std::string_view)> &findTexture)
+{
+	const auto refuse = [&](const char *why) {
+		std::fprintf(stderr, "TEST layer-water-river-refusal frame=%u polygon=%d reason=%s\n",
+			m_frame, polygonId, why);
+	};
+	const auto &formats = scene.formats;
+	Reset_Passes_If_Formats_Changed(formats);
+	PcaWaterSurface surface;
+	auto &textures = m_layer.Textures();
+	const auto bindTexture = [&](std::string_view name) -> std::optional<PcaWaterTexture> {
+		auto *source = findTexture(name);
+		if (!source)
+			return {};
+		if (!source->Is_Initialized())
+			source->Init();
+		if (source->Is_Missing_Texture())
+			return {};
+		auto *texture = source->Peek_D3D_Base_Texture();
+		if (!texture)
+			return {};
+		if (!textures.Find(texture))
+		{
+			textures.Texture_Created(texture);
+			textures.Texture_Named(texture, source->Get_Texture_Name().str());
+		}
+		const auto id = textures.Bind(texture);
+		const auto *mirror = textures.Find(texture);
+		if (!id || !mirror)
+			return {};
+		return PcaWaterTexture{id, mirror->plan.desc.kind};
+	};
+	if (!Bind_Pca_Water_Textures(surface, program.state, {}, bindTexture, false))
+		return refuse("texture-source");
+
+	auto &pass = m_riverPasses[additive ? 1u : 0u];
+	if (!pass)
+	{
+		auto candidate = std::make_unique<RetailPcaWaterPass>(m_layer.Device());
+		std::string error;
+		std::array<std::uint32_t, 8> anisotropy{};
+		const auto &snapshot = DX8Wrapper::State_Snapshots().Block(DX8Wrapper::Current_State_Snapshot());
+		for (std::size_t i = 0; i < anisotropy.size(); ++i)
+			anisotropy[i] = snapshot.Value(Render::Stage_State_Slot(i, D3DTSS_MAXANISOTROPY)).value_or(1u);
+		if (!candidate->Setup(program.vertex, program.pixel, program.state, surface, formats, additive, error,
+			Render::EffectVertexFormat::RiverWater, "river water", false, anisotropy))
+			return refuse(error.c_str());
+		pass = std::move(candidate);
+	}
+	m_riverSurfaces.try_emplace(polygonId, PreparedSurface{std::move(surface), {}, pass.get()});
+}
+
+void RetailFX::LiveWater::Draw_River(int polygonId, std::span<const RiverWaterVertex> vertices,
+	std::span<const std::uint16_t> indices, const Render::Viewport &viewport, const SetBinding &setBinding)
+{
+	const auto prepared = m_riverSurfaces.find(polygonId);
+	if (prepared == m_riverSurfaces.end() || !m_layer.Active_Scene())
+		return;
+	auto &entry = prepared->second;
+	auto &device = m_layer.Device();
+	device.Set_Viewport(viewport);
+	device.Set_Scissor({static_cast<int>(viewport.x), static_cast<int>(viewport.y),
+		static_cast<unsigned>(viewport.width), static_cast<unsigned>(viewport.height)});
+	if (!entry.pass->Draw_Raw(std::as_bytes(vertices), static_cast<std::uint32_t>(vertices.size()),
+		indices, entry.surface.textures, setBinding))
+		std::fprintf(stderr, "TEST layer-water-river-refusal frame=%u polygon=%d reason=draw\n", m_frame, polygonId);
 }
 
 bool RetailFX::LiveWater::Wants_Reflection() const
 {
-	return RetailFileLayers::enabled() && useUltraWater();
+	return RetailFileLayers::enabled();
 }
 
 void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, const std::array<float, 4> &bounds, int size,
 	const std::function<bool(const ReflectedSceneView &)> &drawWorld)
 {
-	if (!m_layer.Prepare_Reflection_World())
+	if (!m_layer.Prepare_Reflection_World(m_frame))
 	{
 		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=world-unavailable\n", m_frame);
 		return;
@@ -411,13 +519,13 @@ void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, c
 			bool rendered = false;
 			return m_layer.Draw_Reflection_World(formats, size, size, m_frame, [&] { rendered = drawWorld(view); }) && rendered;
 		});
-	std::string error;
-	const auto sampled = world ? m_copy.Draw(world, size, size, bounds, error) : Render::TextureId{};
-	m_reflection.Set(plane, sampled);
-	if (sampled)
+	m_pendingWorld = world;
+	m_pendingBounds = bounds;
+	m_pendingSize = size;
+	m_pendingPlane = plane;
+	++m_worldRevision;
+	if (world)
 	{
-		std::fprintf(stderr, "TEST layer-water-reflection frame=%u plane=%g world=%u texture=%u\n",
-			m_frame, plane, world.value, sampled.value);
 		if (!m_reflectionPicture && PictureDump::Wanted(m_frame))
 		{
 			m_pictureFrame = m_frame;
@@ -426,8 +534,10 @@ void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, c
 		}
 	}
 	else
-		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=%s\n",
-			m_frame, error.empty() ? "world-pass" : error.c_str());
+	{
+		m_reflection.Begin();
+		std::fprintf(stderr, "TEST layer-water-reflection-refusal frame=%u reason=world-pass\n", m_frame);
+	}
 }
 
 struct HeldWaterGeometry
@@ -566,26 +676,76 @@ void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!TheTerrainRenderObject->getMap() || !shroud || !device)
 		return;
-	loadRetailStandingWater(device);
-	auto &runtime = *m_retailStandingWater;
-	const auto program = runtime.pcaPass ? runtime.pcaPass->pcaLayerProgram() : std::nullopt;
-	if (!program)
-	{
-		std::fprintf(stderr, "TEST layer-water-pca-refusal frame=%u reason=authored-program\n", scene.frame);
-		return;
-	}
+	const bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
+	const bool reflectionAvailable = m_retailReflectionSourceValid && m_layerWater->Has_Reflection_Source() &&
+		retailReflectionEnabled && TheGlobalData && TheGlobalData->isWaterReflections();
 	for (const auto *polygon = PolygonTrigger::getFirstPolygonTrigger(); polygon; polygon = polygon->getNext())
 	{
-		const auto *settings = polygon->getStandingWater();
-		if (!settings || polygon->getNumPoints() == 0)
-			continue;
-		const auto &material = runtime.load(*settings);
-		if (!material || !material->pca)
-			continue;
-		m_layerWater->Prepare_Pca(polygon->getID(), static_cast<float>(polygon->getPoint(0)->z),
-			scene, settings->additive, *program, [&](std::string_view name) {
-				return standingTexture(*material, *shroud, name, true);
-			});
+		if (const auto *settings = polygon->getStandingWater(); settings && polygon->getNumPoints() > 0)
+		{
+			loadRetailStandingWater(device);
+			auto &runtime = *m_retailStandingWater;
+			const auto &material = runtime.load(*settings);
+			if (!material)
+				continue;
+			const bool usePca = runtime.pcaPass && material->pca && useUltraWater();
+			const bool useFull = runtime.fullPass && material->material.technique == 1;
+			const bool reflectionPlaneMatches = RetailFileLayers::enabled() || m_reflectionLevel == static_cast<Real>(polygon->getPoint(0)->z);
+			const bool hasReflection = reflectionAvailable && reflectionPlaneMatches;
+			const RetailFX::NativePass *chosenPass = nullptr;
+			RetailFX::LiveWater::StandingVariant variant = RetailFX::LiveWater::StandingVariant::Plain;
+			bool needsReflection = false;
+			if (usePca && hasReflection)
+			{
+				chosenPass = runtime.pcaPass.get();
+				variant = RetailFX::LiveWater::StandingVariant::Pca;
+				needsReflection = true;
+			}
+			else if (useFull && hasReflection)
+			{
+				chosenPass = runtime.fullPass.get();
+				variant = RetailFX::LiveWater::StandingVariant::Full;
+				needsReflection = true;
+			}
+			else if (runtime.pass)
+			{
+				chosenPass = runtime.pass.get();
+				variant = RetailFX::LiveWater::StandingVariant::Plain;
+				needsReflection = false;
+			}
+			const auto program = chosenPass ? chosenPass->pcaLayerProgram() : std::nullopt;
+			if (!program)
+				continue;
+			m_layerWater->Prepare_Standing(polygon->getID(), variant, static_cast<float>(polygon->getPoint(0)->z),
+				scene, settings->additive, needsReflection, *program, [&](std::string_view name) {
+					return standingTexture(*material, *shroud, name, variant == RetailFX::LiveWater::StandingVariant::Pca);
+				});
+		}
+		else if (const auto *river = polygon->getRiverWater(); river && polygon->getNumPoints() > 0)
+		{
+			loadRetailRiverWater(device);
+			auto &runtime = *m_retailRiverWater;
+			const auto program = runtime.pass ? runtime.pass->pcaLayerProgram() : std::nullopt;
+			if (!program)
+				continue;
+			const auto riverTex = [&](const AsciiString &name, TextureClass *fallback) -> TextureClass * {
+				return name.isEmpty() ? fallback : runtime.load(name);
+			};
+			m_layerWater->Prepare_River(polygon->getID(), scene, river->additive, *program,
+				[&](std::string_view name) -> TextureClass * {
+					if (name == "ShroudTexture")
+						return shroud->getShroudTexture();
+					if (name == "RiverTexture")
+						return riverTex(river->riverTexture, m_riverTexture);
+					if (name == "NoiseTexture")
+						return riverTex(river->noiseTexture, m_waterNoiseTexture);
+					if (name == "OpacityTexture")
+						return riverTex(river->opacityTexture, m_riverAlphaEdge);
+					if (name == "SparklesTexture")
+						return riverTex(river->sparklesTexture, m_waterSparklesTexture);
+					return nullptr;
+				});
+		}
 	}
 }
 
@@ -691,6 +851,14 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 			const auto d = static_cast<uint16_t>(a + 3);
 			indices.insert(indices.end(), {a, b, d, a, d, c});
 		}
+	}
+	if (m_layerWater)
+	{
+		D3DVIEWPORT8 viewport{};
+		if (SUCCEEDED(m_pDev->GetViewport(&viewport)))
+			m_layerWater->Draw_River(polygon.getID(), vertices, indices,
+				{static_cast<float>(viewport.X), static_cast<float>(viewport.Y), static_cast<float>(viewport.Width),
+					static_cast<float>(viewport.Height), viewport.MinZ, viewport.MaxZ}, setBinding);
 	}
 	if (!runtime.pass->drawRiverWater(device, vertices, indices, setBinding, accessTexture))
 		return false;
@@ -833,11 +1001,11 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	std::vector<uint16_t> indices;
 	if (!makeGeometry(polygon, vertices, indices, pcaFrame.has_value()))
 		return false;
-	if (m_layerWater && pcaFrame)
+	if (m_layerWater)
 	{
 		D3DVIEWPORT8 viewport{};
 		if (SUCCEEDED(m_pDev->GetViewport(&viewport)))
-			m_layerWater->Draw_Pca(polygon.getID(), vertices, indices,
+			m_layerWater->Draw_Standing(polygon.getID(), vertices, indices,
 				{static_cast<float>(viewport.X), static_cast<float>(viewport.Y), static_cast<float>(viewport.Width),
 					static_cast<float>(viewport.Height), viewport.MinZ, viewport.MaxZ}, setBinding);
 	}

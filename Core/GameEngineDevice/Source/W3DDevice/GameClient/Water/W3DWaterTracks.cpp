@@ -67,9 +67,12 @@
 #include "WW3D2/dx8wrapper.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
+#include <span>
 
 static constexpr Int WaterTrackCapacity = 2000;
 
@@ -507,12 +510,16 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	vb->v1 = 1.0f + scroll;
 	vb++;
 
+	VertexFormatXYZDUV1 quad[4];
+	std::memcpy(quad, vb - 4, sizeof(quad));
 	vertexBuffer->Get_DX8_Vertex_Buffer()->Unlock();
 
-	Int idxCount=(m_y-1)*(m_x*2+2) - 2;	//index count
+	Int idxCount=(m_y-1)*(m_x*2+2) - 2;
 
 	DX8Wrapper::Set_Index_Buffer(TheWaterTracksRenderSystem->m_indexBuffer,batchStart);
-	DX8Wrapper::Draw_Strip(0,idxCount-2,0,m_x*m_y);	//there are always n-2 primitives for n index strip.
+	static constexpr std::uint16_t quadIndices[6] = {0, 1, 2, 2, 1, 3};
+	DX8Wrapper::Observe_Transient_Triangles(4, std::as_bytes(std::span(quad)), quadIndices, 0, nullptr);
+	DX8Wrapper::Draw_Strip(0,idxCount-2,0,m_x*m_y);
 
 	return batchStart+m_x*m_y;	//return new offset into unused area of vertex buffer
 }

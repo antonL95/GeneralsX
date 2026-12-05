@@ -58,7 +58,7 @@ public:
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Begin();
-	bool Prepare_Reflection_World();
+	bool Prepare_Reflection_World(unsigned frame);
 	bool Draw_Reflection_World(const Render::TargetFormats &formats, int width, int height, unsigned frame,
 		const std::function<void()> &drawWorld);
 	static bool Is_Drawing_Reflection_World() { return ReflectionWorldOpen; }

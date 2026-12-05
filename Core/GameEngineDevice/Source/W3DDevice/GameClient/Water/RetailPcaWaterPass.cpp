@@ -12,8 +12,9 @@ namespace RetailFX
 namespace
 {
 constexpr auto textureSlots = RetailShader::textureSlotCount;
-constexpr auto vertexFormat = Render::EffectVertexFormat::PcaWater;
-static_assert(sizeof(WaterVertex) == Render::Effect_Format(vertexFormat).stride);
+static_assert(sizeof(WaterVertex) == Render::Effect_Format(Render::EffectVertexFormat::PcaWater).stride);
+static_assert(sizeof(WaterVertex) == Render::Effect_Format(Render::EffectVertexFormat::Water).stride);
+static_assert(sizeof(RiverWaterVertex) == Render::Effect_Format(Render::EffectVertexFormat::RiverWater).stride);
 
 Render::ShaderId Build_Shader(Render::Device &device, RetailShader::Translation &source, std::string &error)
 {
@@ -36,7 +37,7 @@ Render::ShaderId Build_Shader(Render::Device &device, RetailShader::Translation 
 RetailPcaWaterPass::RetailPcaWaterPass(Render::Device &device) : m_device(device) {}
 
 bool Bind_Pca_Water_Textures(PcaWaterSurface &surface, const RetailShader::PassRecord &state,
-	Render::TextureId reflection, const FindPcaWaterTexture &findTexture)
+	Render::TextureId reflection, const FindPcaWaterTexture &findTexture, bool requireReflection)
 {
 	surface.textures.clear();
 	std::vector<PcaWaterTextureSource> textures;
@@ -51,7 +52,7 @@ bool Bind_Pca_Water_Textures(PcaWaterSurface &surface, const RetailShader::PassR
 		textures.push_back({slot, texture->kind, [id = texture->id] { return id; }});
 		hasReflection |= isReflection;
 	}
-	if (!hasReflection)
+	if (requireReflection && !hasReflection)
 		return false;
 	surface.textures = std::move(textures);
 	return true;
@@ -66,7 +67,9 @@ RetailPcaWaterPass::~RetailPcaWaterPass()
 }
 
 bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, const RetailShader::PassRecord &state,
-	const PcaWaterSurface &surface, const Render::TargetFormats &targets, bool additive, std::string &error)
+	const PcaWaterSurface &surface, const Render::TargetFormats &targets, bool additive, std::string &error,
+	Render::EffectVertexFormat vertexFormat, const char *label, bool forceNoCull,
+	std::array<std::uint32_t, 8> samplerMaxAnisotropy)
 {
 	error.clear();
 	if (m_pipeline)
@@ -93,10 +96,10 @@ bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, cons
 	auto ps = RetailShader::translate(pixel.tokens, options, error);
 	if (!ps)
 		return false;
-	if (vs->shaderInterface.pixel || !ps->shaderInterface.pixel || vs->shaderInterface.major != 3 || ps->shaderInterface.major != 3 ||
+	if (vs->shaderInterface.pixel || !ps->shaderInterface.pixel ||
 		RetailShader::textureSlotMask(vs->shaderInterface))
 	{
-		error = "Expected PCA water shader model 3 stages with pixel samplers";
+		error = "Expected water vertex and pixel stages with pixel samplers";
 		return false;
 	}
 
@@ -118,6 +121,7 @@ bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, cons
 		return false;
 	}
 
+	const bool worldTarget = targets.depth != Render::PixelFormat::Undefined;
 	const auto pixelSlots = RetailShader::textureSlotMask(ps->shaderInterface);
 	std::array<Render::SamplerId, textureSlots> samplers{};
 	for (unsigned slot = 0; slot < textureSlots; ++slot)
@@ -131,7 +135,9 @@ bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, cons
 		}
 		const auto found = std::find_if(state.samplers.begin(), state.samplers.end(),
 			[slot](const auto &sampler) { return sampler.first == slot; });
-		const auto desc = found == state.samplers.end() ? Render::SamplerDesc{} : RetailPass::samplerFor(found->second);
+		const std::uint32_t inherited = slot < samplerMaxAnisotropy.size() ? samplerMaxAnisotropy[slot] : 1u;
+		const Render::SamplerDesc baseSampler = worldTarget ? RetailPass::worldSamplerDefaults(inherited) : Render::SamplerDesc{};
+		const auto desc = found == state.samplers.end() ? baseSampler : RetailPass::samplerFor(found->second, baseSampler);
 		samplers[slot] = m_device.Create_Sampler(desc);
 		if (!samplers[slot])
 		{
@@ -159,14 +165,20 @@ bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, cons
 	base.pixelShader = m_pixel.shader;
 	base.vertexLayout = m_device.Create_Vertex_Layout(layout);
 	base.targets = targets;
-	base.label = "PCA water";
-	auto pipeline = RetailPass::pipelineFor(state.state, base);
-	pipeline.raster.cull = Render::CullMode::None;
+	base.label = label ? label : "PCA water";
+	auto pipeline = worldTarget ? RetailPass::worldPipelineFor(state.state, base) : RetailPass::pipelineFor(state.state, base);
+	if (forceNoCull)
+		pipeline.raster.cull = Render::CullMode::None;
 	if (additive)
 	{
 		pipeline.blend[0].destinationColor = Render::BlendFactor::One;
 		if (!state.state.separateAlpha.value_or(false))
 			pipeline.blend[0].destinationAlpha = Render::BlendFactor::One;
+	}
+	else if (vertexFormat == Render::EffectVertexFormat::RiverWater)
+	{
+		pipeline.blend[0].destinationColor = Render::BlendFactor::InverseSourceAlpha;
+		pipeline.blend[0].destinationAlpha = Render::BlendFactor::InverseSourceAlpha;
 	}
 	m_pipeline = m_device.Create_Pipeline(pipeline, &error);
 	if (!m_pipeline)
@@ -180,6 +192,7 @@ bool RetailPcaWaterPass::Setup(const Program &vertex, const Program &pixel, cons
 	m_bound = bound;
 	m_dynamic = RetailPass::dynamicFor(state.state);
 	RetailPass::fixedUniformsFor(state.state, m_fixed);
+	m_vertexStride = Render::Effect_Format(vertexFormat).stride;
 	return true;
 }
 
@@ -199,14 +212,23 @@ void RetailPcaWaterPass::Load_Uniforms(const Stage &stage, Render::ShaderStage s
 
 bool RetailPcaWaterPass::Draw(const PcaWaterSurface &surface, const SetBinding &setBinding)
 {
-	if (!m_pipeline || !setBinding || surface.vertices.empty() || surface.indices.empty() || surface.indices.size() % 3 ||
-		surface.vertices.size() > std::numeric_limits<std::uint16_t>::max() + 1u ||
-		surface.indices.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint16_t) ||
-		*std::max_element(surface.indices.begin(), surface.indices.end()) >= surface.vertices.size())
+	return Draw_Raw(std::as_bytes(std::span(surface.vertices)), static_cast<std::uint32_t>(surface.vertices.size()),
+		surface.indices, surface.textures, setBinding);
+}
+
+bool RetailPcaWaterPass::Draw_Raw(std::span<const std::byte> vertexData, std::uint32_t vertexCount,
+	std::span<const std::uint16_t> indexData, std::span<const PcaWaterTextureSource> textures,
+	const SetBinding &setBinding)
+{
+	if (!m_pipeline || !setBinding || vertexCount == 0 || indexData.empty() || indexData.size() % 3 ||
+		vertexData.size() != static_cast<std::size_t>(vertexCount) * m_vertexStride ||
+		vertexCount > std::numeric_limits<std::uint16_t>::max() + 1u ||
+		indexData.size() > std::numeric_limits<std::uint32_t>::max() / sizeof(std::uint16_t) ||
+		*std::max_element(indexData.begin(), indexData.end()) >= vertexCount)
 		return false;
 
 	std::array<Render::TextureBinding, textureSlots> bindings{};
-	for (const auto &source : surface.textures)
+	for (const auto &source : textures)
 	{
 		if (source.slot >= textureSlots || !source.bind || source.kind != m_bound.kinds[source.slot])
 			return false;
@@ -222,16 +244,16 @@ bool RetailPcaWaterPass::Draw(const PcaWaterSurface &surface, const SetBinding &
 	if (!fillRegisters(m_vertex.program, setBinding, vertexRegisters) || !fillRegisters(m_pixel.program, setBinding, pixelRegisters))
 		return false;
 
-	const auto vertexBytes = static_cast<std::uint32_t>(surface.vertices.size() * sizeof(WaterVertex));
-	const auto indexBytes = static_cast<std::uint32_t>(surface.indices.size() * sizeof(std::uint16_t));
+	const auto vertexBytes = static_cast<std::uint32_t>(vertexData.size());
+	const auto indexBytes = static_cast<std::uint32_t>(indexData.size() * sizeof(std::uint16_t));
 	const auto vertices = m_device.Allocate_Transient(Render::BufferUsage::Vertex, vertexBytes);
 	const auto indices = m_device.Allocate_Transient(Render::BufferUsage::Index, indexBytes);
 	const auto vsUniforms = m_device.Allocate_Transient(Render::BufferUsage::Uniform, m_vertex.layout.bytes());
 	const auto psUniforms = m_device.Allocate_Transient(Render::BufferUsage::Uniform, m_pixel.layout.bytes());
 	if (!vertices || !indices || !vsUniforms || !psUniforms)
 		return false;
-	std::memcpy(vertices.cpu, surface.vertices.data(), vertexBytes);
-	std::memcpy(indices.cpu, surface.indices.data(), indexBytes);
+	std::memcpy(vertices.cpu, vertexData.data(), vertexBytes);
+	std::memcpy(indices.cpu, indexData.data(), indexBytes);
 
 	m_device.Set_Pipeline(m_pipeline);
 	if (m_dynamic.depthBias)
@@ -247,7 +269,7 @@ bool RetailPcaWaterPass::Draw(const PcaWaterSurface &surface, const SetBinding &
 	Load_Uniforms(m_pixel, Render::ShaderStage::Pixel, pixelRegisters, psUniforms);
 	if (!m_device.Set_Textures(Render::ShaderStage::Pixel, 0, bindings.data(), bindings.size()))
 		return false;
-	m_device.Draw_Indexed({static_cast<std::uint32_t>(surface.indices.size())});
+	m_device.Draw_Indexed({static_cast<std::uint32_t>(indexData.size())});
 	return true;
 }
 

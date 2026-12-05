@@ -1474,6 +1474,8 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 	{
 		m_retailReflectionSourceValid = false;
 		m_reflectionTextureValid = FALSE;
+		if (m_layerWater)
+			m_layerWater->Invalidate_Reflection();
 		return;
 	}
 
@@ -1481,8 +1483,7 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
-	if ((!m_layerWater || !m_layerWater->Wants_Reflection()) &&
-		!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
+	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
 	{
 		m_reflectionReused = TRUE;
 		return;

@@ -676,6 +676,9 @@ bool W3DLayerTerrainScene::Submit_Retail_Vegetation(std::span<const RetailFX::Ve
 	call.vertices = vegetationScratch;
 	call.indices = indices;
 	call.setBinding = setBinding;
+	const auto &snapshot = DX8Wrapper::State_Snapshots().Block(DX8Wrapper::Current_State_Snapshot());
+	for (std::size_t slot = 0; slot < call.samplerMaxAnisotropy.size(); ++slot)
+		call.samplerMaxAnisotropy[slot] = snapshot.Value(Render::Stage_State_Slot(slot, D3DTSS_MAXANISOTROPY)).value_or(1u);
 	call.getTexture = [&](std::string_view name) -> Render::TextureId {
 		if (name == "BaseTexture")
 			return baseId;

@@ -1186,7 +1186,8 @@ void W3DDisplay::init()
 			if (m_layerFrame->Device().Caps().shaderPipelines)
 			{
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
-				if (const char *enabled = std::getenv("GENERALSX_TEST_LAYER_WATER"); enabled && std::string_view(enabled) == "1")
+				const char *waterEnabled = std::getenv("GENERALSX_TEST_LAYER_WATER");
+				if (m_layerFrame->Uses_Native_World() || (waterEnabled && std::string_view(waterEnabled) == "1"))
 					m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
 			}
 		}

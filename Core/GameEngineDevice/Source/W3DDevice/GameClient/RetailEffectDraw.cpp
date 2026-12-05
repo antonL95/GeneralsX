@@ -579,35 +579,46 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 		sampler->white = terrain && sampler->texture == "ShroudTexture";
 		data->samplers.push_back(std::move(*sampler));
 	}
-	if (pcaWater)
+	if (kind == Kind::Water || fullWater || pcaWater || river)
 	{
-		const char *enabled = std::getenv("GENERALSX_TEST_LAYER_WATER");
-		if (enabled && std::string_view(enabled) == "1")
+		std::string error;
+		std::vector<State> filteredStates;
+		const auto &sourceStates = technique->passes.front().states;
+		if (river)
 		{
-			std::string error;
-			if (auto inputs = stateInputs(technique->passes.front().states, error))
+			filteredStates.reserve(sourceStates.size());
+			for (const auto &state : sourceStates)
+				if (!(state.operation == 7 && state.resourceUsage == ResourceUsage::Program && !state.index))
+					filteredStates.push_back(state);
+		}
+		if (auto inputs = stateInputs(river ? filteredStates : sourceStates, error))
+		{
+			auto record = RetailShader::decodePass(*inputs);
+			if (river)
 			{
-				auto record = RetailShader::decodePass(*inputs);
-				for (const auto &binding : data->ps.bindings)
-				{
-					if (binding.bank != 3)
-						continue;
-					const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
-						[&](const auto &item) { return item.value.name == binding.name; });
-					if (parameter == effect.parameters.end())
-						break;
-					auto samplerInputs = stateInputs(parameter->value.samplerStates, error);
-					if (!samplerInputs)
-						break;
-					auto sampler = RetailShader::decodeSampler(*samplerInputs, record.notes, record.deferred);
-					record.samplers.emplace_back(binding.first, std::move(sampler));
-				}
-				if (record.samplers.size() == data->samplers.size() && record.deferred.empty() &&
-					std::none_of(record.notes.begin(), record.notes.end(), [](const auto &note) {
-						return note.disposition == RetailShader::Disposition::Unsupported;
-					}))
-					data->waterLayerState = std::move(record);
+				record.state.blend = true;
+				record.state.colorOperation = RetailShader::BlendOperation::Add;
+				record.state.separateAlpha = false;
 			}
+			for (const auto &binding : data->ps.bindings)
+			{
+				if (binding.bank != 3)
+					continue;
+				const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
+					[&](const auto &item) { return item.value.name == binding.name; });
+				if (parameter == effect.parameters.end())
+					break;
+				auto samplerInputs = stateInputs(parameter->value.samplerStates, error);
+				if (!samplerInputs)
+					break;
+				auto sampler = RetailShader::decodeSampler(*samplerInputs, record.notes, record.deferred);
+				record.samplers.emplace_back(binding.first, std::move(sampler));
+			}
+			if (record.samplers.size() == data->samplers.size() && record.deferred.empty() &&
+				std::none_of(record.notes.begin(), record.notes.end(), [](const auto &note) {
+					return note.disposition == RetailShader::Disposition::Unsupported;
+				}))
+				data->waterLayerState = std::move(record);
 		}
 	}
 	if (terrain || defaultMesh || vegetation || shadowModel)

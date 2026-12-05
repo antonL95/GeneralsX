@@ -217,10 +217,11 @@ void W3DLayerFrame::Abandon()
 	End();
 }
 
-bool W3DLayerFrame::Prepare_Reflection_World()
+bool W3DLayerFrame::Prepare_Reflection_World(unsigned frame)
 {
 	if (!MeshDraw || !TerrainScene || !FrameOpen || ScenePassOpen || ReflectionWorldOpen || MeshSceneDrawn)
 		return false;
+	Layer->Set_Draw_Audit_Frame(frame);
 	Mirrors->Flush();
 	Layer->Flush_Uploads();
 	return true;

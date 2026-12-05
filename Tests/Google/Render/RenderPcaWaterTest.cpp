@@ -329,8 +329,23 @@ void main() { colour = tint.value; }
 TEST(RenderPcaWater, DrawsAnAuthoredPcaCapture)
 {
 	using namespace Render;
-	const char *path = std::getenv("GENERALSX_TEST_PCA_CAPTURE");
-	if (!path || !std::filesystem::is_regular_file(path))
+	std::string path;
+	if (const char *envPath = std::getenv("GENERALSX_TEST_PCA_CAPTURE"); envPath && std::filesystem::is_regular_file(envPath))
+		path = envPath;
+	else
+	{
+		for (const char *candidate : {
+			"/app/game/analysis/pca-water/WaterShader_PCA_U.capture",
+			"game/analysis/pca-water/WaterShader_PCA_U.capture"})
+		{
+			if (std::filesystem::is_regular_file(candidate))
+			{
+				path = candidate;
+				break;
+			}
+		}
+	}
+	if (path.empty())
 		GTEST_SKIP() << "Set GENERALSX_TEST_PCA_CAPTURE to an existing authored standing-water capture";
 
 	std::string error;

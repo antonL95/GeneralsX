@@ -1030,6 +1030,7 @@ bool W3DLayerTerrainDraw::Build_Vegetation_Variant(const RetailFX::Effect &effec
 		entry.slot = binding.first;
 		entry.texture = samplerState.texture;
 		entry.sampler = sampler;
+		entry.samplerState = samplerState;
 		entry.whiteFallback = false;
 		out.samplers.push_back(std::move(entry));
 	}
@@ -1141,7 +1142,20 @@ bool W3DLayerTerrainDraw::Draw_Retail_Vegetation(const W3DLayerVegetationCall &c
 			Safe_Error(error, "missing retail vegetation texture " + sampler.texture);
 			return false;
 		}
-		boundTextures.push_back({sampler.slot, Render::TextureBinding{texture, sampler.sampler}});
+		Render::SamplerId samplerId = sampler.sampler;
+		const std::uint32_t inherited = sampler.slot < call.samplerMaxAnisotropy.size()
+			? call.samplerMaxAnisotropy[sampler.slot] : 1u;
+		if (inherited > 1u && !sampler.samplerState.maxAnisotropy)
+		{
+			const auto desc = RetailPass::samplerFor(sampler.samplerState, RetailPass::worldSamplerDefaults(inherited));
+			samplerId = Layer.Create_Sampler(desc);
+			if (!samplerId)
+			{
+				Safe_Error(error, "failed to create vegetation sampler " + sampler.texture);
+				return false;
+			}
+		}
+		boundTextures.push_back({sampler.slot, Render::TextureBinding{texture, samplerId}});
 	}
 
 	Render::PipelineDesc desc;
