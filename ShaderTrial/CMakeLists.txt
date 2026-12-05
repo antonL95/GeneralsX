@@ -69,6 +69,8 @@ set_property(TARGET retail_shader_trial APPEND PROPERTY BUILD_RPATH ${SHADER_TRI
 
 add_executable(retail_shader_coverage
     Coverage.cpp
+    DumpPrograms.cpp
+    DumpPrograms.h
     CoverageMetal.h
     CoverageMetal.mm
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
@@ -136,6 +138,21 @@ target_compile_features(retail_shader_device PRIVATE cxx_std_20)
 target_include_directories(retail_shader_device PRIVATE ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2 ${SHADER_TRIAL_VULKAN_SDK}/include)
 target_link_libraries(retail_shader_device PRIVATE core_render_metal core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
 target_compile_definitions(retail_shader_device PRIVATE GENERALSX_RENDER_METAL)
+
+add_executable(retail_shader_writer
+    DumpPrograms.cpp
+    DumpPrograms.h
+    SpirvReflect.cpp
+    SpirvReflect.h
+    WriterMain.cpp
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2/retailfx.cpp
+)
+target_compile_features(retail_shader_writer PRIVATE cxx_std_20)
+target_include_directories(retail_shader_writer PRIVATE
+    ${SHADER_TRIAL_VULKAN_SDK}/include
+    ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WW3D2
+)
+target_link_libraries(retail_shader_writer PRIVATE core_retail_shader_cross ${SHADER_TRIAL_VULKAN_SDK}/lib/libSPIRV-Tools.a)
 
 add_executable(retail_shader_ffkeys
     Capture.cpp
