@@ -823,6 +823,9 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 		if( isRemovableForConstruction( them ) == TRUE )
 			continue;
 
+		if( them->testStatus( OBJECT_STATUS_WORKER_REPAIRING ) )
+			continue;
+
 		// ignore land mines, cluster mines and demo traps, since you can build on them
 		// doing so will damage them during construction, by the way
 		if (them->isKindOf( KINDOF_MINE ))
@@ -842,16 +845,6 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 		if (!RetailFileLayers::enabled() && builderObject && them->getShroudedStatus(builderObject->getControllingPlayer()->getPlayerIndex()) >= OBJECTSHROUD_FOGGED)
 			return LBC_SHROUD;
 #endif
-
-		//Kris: Patch 1.01 - November 5, 2003
-		//Prevent busy units (black lotus hacking from being moved by trying to place a building -- exploit).
-		if (rel == ALLIES && constructionSite == nullptr)
-		{
-			if (them->testStatus(OBJECT_STATUS_IS_USING_ABILITY) || (them->getAI() && them->getAI()->isBusy()))
-			{
-				return LBC_OBJECTS_IN_THE_WAY;
-			}
-		}
 
 		// an immobile object may obstruct our building depending on flags.
 		if( them->isKindOf( KINDOF_IMMOBILE ) )
