@@ -1878,7 +1878,7 @@ static Bool isPendingHordeMemberReady(const Object* member)
 	if (!ai)
 		return FALSE;
 	const StateID state = ai->getCurrentStateID();
-	return state == AI_IDLE || (state == AI_MOVE_TO && !ai->isMoving());
+	return state == AI_IDLE || (state == AI_MOVE_TO && !member->getLogicModelConditions().test(MODELCONDITION_MOVING));
 }
 
 Bool Team::isProductionReady() const
