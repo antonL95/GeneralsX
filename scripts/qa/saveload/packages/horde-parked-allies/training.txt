@@ -1,0 +1,19 @@
+250 hordespawn Player_1 ParkFoot 0 - 1320 900 90
+250 hordespawn Player_1 ParkFoot 1 - 1380 900 90
+250 hordespawn Player_1 ParkKnight 0 - 1520 900 90
+250 hordespawn Player_1 ParkKnight 1 - 1580 900 90
+250 hordespawn Player_1 ParkFoot 2 - 1720 900 90
+250 hordespawn Player_1 ParkKnight 2 - 1780 900 90
+251 track Player_1 ParkFoot 0
+251 track Player_1 ParkFoot 1
+251 track Player_1 ParkKnight 0
+251 track Player_1 ParkKnight 1
+251 track Player_1 ParkFoot 2
+251 track Player_1 ParkKnight 2
+252 move Player_1 ParkFoot 0 - 1350 1050
+252 move Player_1 ParkFoot 1 - 1365 1050
+252 move Player_1 ParkKnight 0 - 1550 1050
+252 move Player_1 ParkKnight 1 - 1565 1050
+252 move Player_1 ParkFoot 2 - 1750 1050
+252 move Player_1 ParkKnight 2 - 1765 1050
+700 track Player_1 ParkFoot 0
