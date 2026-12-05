@@ -20,6 +20,7 @@ set(RETAIL_SHADER_SRC
     Source/FixedFunction.cpp
     Source/GlslCommon.cpp
     Source/HandWritten.cpp
+    Source/HandWrittenSpirv.h
     Source/MslContract.cpp
     Source/ShaderLibrary.cpp
     Source/SpirvBuilder.cpp

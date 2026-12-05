@@ -1,3 +1,4 @@
+#include "RetailShader/HandWritten.h"
 #include "RetailShader/Translator.h"
 
 #include <gtest/gtest.h>
@@ -100,14 +101,42 @@ TEST(RetailShaderSpirvWriter, OwnWriterRefusesModelsItDoesNotCoverInsteadOfFalli
 	EXPECT_TRUE(translate(pixelColourModelOneFour, Options{}, error)) << error;
 }
 
-TEST(RetailShaderSpirvWriter, HandWrittenShadersRefuseTheOwnWriterForNow)
+TEST(RetailShaderSpirvWriter, HandWrittenShadersTakeTheGeneratedWordsOfTheirGlsl)
 {
 	Options own;
 	own.spirvWriter = SpirvWriter::Own;
 	std::string error;
-	EXPECT_FALSE(translate(postCopy, own, error));
-	EXPECT_NE(error.find("hand written"), std::string::npos) << error;
-	EXPECT_TRUE(translate(postCopy, Options{}, error)) << error;
+	const auto written = translate(postCopy, own, error);
+	ASSERT_TRUE(written) << error;
+	const auto generated = handWrittenSpirv(written->text);
+	ASSERT_TRUE(generated);
+	EXPECT_EQ(written->spirv, *generated);
+	ASSERT_FALSE(written->spirv.empty());
+	EXPECT_EQ(written->spirv.front(), 0x07230203u);
+	EXPECT_TRUE(translate(postCopy, Options{}, error)->spirv.empty());
+	const auto quad = postQuadVertex(own);
+	EXPECT_EQ(quad.spirv, handWrittenSpirv(quad.text).value_or(std::vector<uint32_t>{}));
+	EXPECT_FALSE(quad.spirv.empty());
+	EXPECT_TRUE(postQuadVertex().spirv.empty());
 }
 
+TEST(RetailShaderSpirvWriter, EveryHandWrittenShaderHasGeneratedWords)
+{
+	const auto shaders = handWrittenShaders();
+	EXPECT_EQ(shaders.size(), 18u);
+	for (const auto &shader : shaders)
+	{
+		const auto generated = handWrittenSpirv(shader.translation.text);
+		ASSERT_TRUE(generated) << shader.name;
+		EXPECT_GT(generated->size(), 5u) << shader.name;
+	}
+}
+
+TEST(RetailShaderSpirvWriter, GlslWithoutGeneratedWordsIsRefusedNotCompiled)
+{
+	EXPECT_FALSE(handWrittenSpirv("#version 450\nvoid main() {}\n"));
+	auto shaders = handWrittenShaders();
+	shaders.front().translation.text += " ";
+	EXPECT_FALSE(handWrittenSpirv(shaders.front().translation.text));
+}
 }

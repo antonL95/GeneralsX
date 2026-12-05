@@ -2,6 +2,9 @@
 
 #include "RetailShader/Glsl.h"
 
+#include "HandWrittenSpirv.h"
+
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -327,9 +330,7 @@ Translation waveVertex(bool clipPlanes)
 	return {std::move(glsl), {}, "main", std::move(iface)};
 }
 
-}
-
-Translation postQuadVertex()
+Translation postQuadVertexGlsl()
 {
 	Interface iface;
 	iface.pixel = false;
@@ -360,12 +361,49 @@ Translation postQuadVertex()
 	return {std::move(glsl), {}, "main", std::move(iface)};
 }
 
-std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options)
+}
+
+uint64_t glslTextHash(std::string_view text)
 {
-	(void)error;
-	if (tokens.empty())
+	uint64_t hash = 0xcbf29ce484222325ull;
+	for (const char c : text)
+	{
+		hash ^= static_cast<uint8_t>(c);
+		hash *= 0x100000001b3ull;
+	}
+	return hash;
+}
+
+std::optional<std::vector<uint32_t>> handWrittenSpirv(std::string_view glsl)
+{
+	const uint64_t hash = glslTextHash(glsl);
+	for (const auto &entry : HandWrittenSpirv::shaders)
+		if (entry.glslHash == hash && entry.glslLength == glsl.size())
+			return std::vector<uint32_t>(entry.words.begin(), entry.words.end());
+	return std::nullopt;
+}
+
+namespace
+{
+
+std::optional<Translation> withOwnSpirv(Translation translation, const Options &options, std::string &error)
+{
+	if (options.spirvWriter != SpirvWriter::Own)
+		return translation;
+	auto words = handWrittenSpirv(translation.text);
+	if (!words)
+	{
+		error = "hand written shader has no generated SPIR-V for its GLSL; regenerate HandWrittenSpirv.h";
 		return std::nullopt;
-	switch (bytecodeHash(tokens))
+	}
+	translation.spirv = std::move(*words);
+	return translation;
+}
+
+Translation handWrittenByHash(uint64_t hash, const Options &options, bool &found)
+{
+	found = true;
+	switch (hash)
 	{
 		case hashTerrainShadowDepth: return terrainShadowDepth();
 		case hashTerrainShadowCutoutDepth: return terrainShadowCutoutDepth();
@@ -384,7 +422,54 @@ std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, s
 		case hashWavePixel: return wavePixel();
 		case hashWaveVertex: return waveVertex(options.clipPlanes);
 	}
-	return std::nullopt;
+	found = false;
+	return {};
+}
+
+}
+
+Translation postQuadVertex(const Options &options)
+{
+	std::string error;
+	auto translation = withOwnSpirv(postQuadVertexGlsl(), options, error);
+	if (!translation)
+		throw std::runtime_error(error);
+	return std::move(*translation);
+}
+
+std::optional<Translation> handWrittenShader(std::span<const uint32_t> tokens, std::string &error, const Options &options)
+{
+	if (tokens.empty())
+		return std::nullopt;
+	bool found = false;
+	auto translation = handWrittenByHash(bytecodeHash(tokens), options, found);
+	if (!found)
+		return std::nullopt;
+	return withOwnSpirv(std::move(translation), options, error);
+}
+
+std::vector<NamedTranslation> handWrittenShaders()
+{
+	return {
+		{"TerrainShadowDepth", terrainShadowDepth()},
+		{"TerrainShadowCutoutDepth", terrainShadowCutoutDepth()},
+		{"TerrainShadowReceive", terrainShadowReceive()},
+		{"BloomExtract", bloomExtract()},
+		{"BloomBlur4Tap", bloomBlur4Tap()},
+		{"BloomCompositeHdr", bloomCompositeHdr()},
+		{"PostCopy", postCopy()},
+		{"BloomComposite", bloomComposite()},
+		{"ToneMapOnly", toneMapOnly()},
+		{"PostFxaa", postFxaa()},
+		{"GlowBlur4Tap", glowBlur4Tap()},
+		{"ColorLookupAtlas", colorLookupAtlas()},
+		{"WaterReflection", waterReflection()},
+		{"Monochrome", monochrome()},
+		{"WavePixel", wavePixel()},
+		{"WaveVertex", waveVertex(false)},
+		{"WaveVertexClip", waveVertex(true)},
+		{"PostQuadVertex", postQuadVertexGlsl()},
+	};
 }
 
 }

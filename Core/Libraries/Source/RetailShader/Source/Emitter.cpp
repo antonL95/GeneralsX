@@ -938,15 +938,11 @@ std::optional<Translation> translate(const Shader &shader, const Options &option
 
 std::optional<Translation> translate(std::span<const uint32_t> tokens, const Options &options, std::string &error)
 {
+	error.clear();
 	if (auto written = handWrittenShader(tokens, error, options))
-	{
-		if (options.spirvWriter == SpirvWriter::Own)
-		{
-			error = "own SPIR-V writer does not cover hand written shaders yet";
-			return std::nullopt;
-		}
 		return written;
-	}
+	if (!error.empty())
+		return std::nullopt;
 	const auto shader = decode(tokens, error);
 	if (!shader)
 		return std::nullopt;
