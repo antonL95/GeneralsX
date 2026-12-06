@@ -1463,8 +1463,6 @@ void GameEngine::update()
 			// VERIFY CRC needs to be in this code block.  Please to not pull TheGameLogic->update() inside this block.
 			VERIFY_CRC
 
-			TheRadar->UPDATE();
-
 			/// @todo Move audio init, update, etc, into GameClient update
 
 			{

@@ -4584,10 +4584,6 @@ void GameLogic::update()
 
 
 
-	drainClientEvents();
-	RetailTestCommands::runPostDrain();
-	drainClientEvents();
-
 	// increment world time
 	if (!m_startNewGame)
 	{
@@ -4666,6 +4662,9 @@ void GameLogic::stopParticles(ParticleSystemID id)
 
 void GameLogic::drainClientEvents()
 {
+	if (!m_clientEvents->empty())
+		m_clientEvents->drain();
+	RetailTestCommands::runPostDrain();
 	if (!m_clientEvents->empty())
 		m_clientEvents->drain();
 }

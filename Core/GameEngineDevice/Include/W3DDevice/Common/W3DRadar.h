@@ -109,6 +109,8 @@ protected:
 	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
 	void buildOverlayStaging();
 	void uploadOverlayStaging(TextureClass *texture);
+	void ensureShroudStaging();
+	void uploadShroudStaging(TextureClass *texture);
 	void updateShroudStatus();
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
 	void renderObjectList( const RadarObject *listHead, void *bits, Int pitch, WW3DFormat format, UnsignedInt bytesPerPixel, Bool heroesOnly = FALSE );
@@ -142,6 +144,9 @@ protected:
 	int m_shroudSurfacePitch;											///< shroud surface pitch
 	WW3DFormat m_shroudSurfaceFormat;							///< shroud surface format
 	UnsignedInt m_shroudSurfacePixelSize;					///< shroud surface pixel size
+	std::vector<UnsignedByte> m_shroudStagingPixels;
+	Int m_shroudStagingPitch = 0;
+	Bool m_shroudStagingDirty = FALSE;
 
 	Int m_textureWidth;														///< width for all radar textures
 	Int m_textureHeight;													///< height for all radar textures

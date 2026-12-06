@@ -188,6 +188,9 @@ void W3DRadar::deleteResources()
 	m_overlayStagingPixels.clear();
 	m_overlayStagingPitch = 0;
 	m_overlayStagingDirty = FALSE;
+	m_shroudStagingPixels.clear();
+	m_shroudStagingPitch = 0;
+	m_shroudStagingDirty = FALSE;
 
 	deleteInstance(m_overlayImage);
 	m_overlayImage = nullptr;
@@ -852,6 +855,44 @@ void W3DRadar::uploadOverlayStaging(TextureClass *texture)
 		{
 			std::memcpy(static_cast<UnsignedByte *>(bits) + row * pitch,
 				m_overlayStagingPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(m_overlayStagingPitch),
+				copyBytes);
+		}
+	}
+	surface->Unlock();
+	REF_PTR_RELEASE(surface);
+}
+
+void W3DRadar::ensureShroudStaging()
+{
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(m_shroudTextureFormat);
+	if (m_textureWidth <= 0 || m_textureHeight <= 0 || bytesPerPixel == 0)
+		return;
+	const Int expectedPitch = m_textureWidth * static_cast<Int>(bytesPerPixel);
+	const std::size_t expectedSize = static_cast<std::size_t>(expectedPitch) * static_cast<std::size_t>(m_textureHeight);
+	if (m_shroudStagingPitch != expectedPitch || m_shroudStagingPixels.size() != expectedSize)
+	{
+		m_shroudStagingPitch = expectedPitch;
+		m_shroudStagingPixels.assign(expectedSize, 0);
+	}
+}
+
+void W3DRadar::uploadShroudStaging(TextureClass *texture)
+{
+	m_shroudStagingDirty = FALSE;
+	if (!texture || m_shroudStagingPixels.empty() || m_shroudStagingPitch <= 0 || m_textureHeight <= 0)
+		return;
+	SurfaceClass *surface = texture->Get_Surface_Level();
+	if (!surface)
+		return;
+	int pitch = 0;
+	void *bits = surface->Lock(&pitch);
+	if (bits && pitch > 0)
+	{
+		const std::size_t copyBytes = static_cast<std::size_t>(std::min(pitch, m_shroudStagingPitch));
+		for (Int row = 0; row < m_textureHeight; ++row)
+		{
+			std::memcpy(static_cast<UnsignedByte *>(bits) + row * pitch,
+				m_shroudStagingPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(m_shroudStagingPitch),
 				copyBytes);
 		}
 	}
@@ -1647,34 +1688,28 @@ void W3DRadar::clearShroud()
 		return;
 #endif
 
-	// GeneralsX @bugfix felipebraz 10/06/2025 Defensive null check: on macOS/DXVK the underlying
-	// D3D texture creation may fail silently (DX8_ErrorCode is a no-op in non-debug builds), leaving
-	// Get_Surface_Level() returning nullptr. reset() already does this for the other textures.
 	if (!m_shroudTexture)
 		return;
 
-	SurfaceClass *surface = m_shroudTexture->Get_Surface_Level();
-	if (!surface)
+	ensureShroudStaging();
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(m_shroudTextureFormat);
+	if (m_shroudStagingPixels.empty() || bytesPerPixel == 0)
 		return;
 
-	// fill to clear, shroud will make black.  Don't want to make something black that logic can't clear
-
-	int pitch;
-	void *pBits = surface->Lock(&pitch);
-	const unsigned int bytesPerPixel = surface->Get_Bytes_Per_Pixel();
 	const Color color = RetailFileLayers::enabled() ? GameMakeColor(255, 255, 255, 255) :
 		GameMakeColor(0, 0, 0, 0);
+	const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(m_shroudTextureFormat, color);
 
-	for( Int y = 0; y < m_textureHeight; y++ )
+	for (Int y = 0; y < m_textureHeight; ++y)
 	{
-		surface->Draw_H_Line(y, 0, m_textureWidth-1, color, bytesPerPixel, pBits, pitch);
+		UnsignedByte *row = m_shroudStagingPixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(m_shroudStagingPitch);
+		for (Int x = 0; x < m_textureWidth; ++x)
+			std::memcpy(row + static_cast<std::size_t>(x) * bytesPerPixel, &pixelColor, bytesPerPixel);
 	}
 
-	if (pBits)
-		captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, pBits, pitch,
-			0, 0, m_textureWidth - 1, m_textureHeight - 1);
-	surface->Unlock();
-	REF_PTR_RELEASE(surface);
+	captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, m_shroudStagingPixels.data(), m_shroudStagingPitch,
+		0, 0, m_textureWidth - 1, m_textureHeight - 1);
+	m_shroudStagingDirty = TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1739,78 +1774,34 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 			REAL_TO_INT(tint.blue * light), 255);
 	}
 
-	if (m_shroudSurface == nullptr)
+	ensureShroudStaging();
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(m_shroudTextureFormat);
+	if (m_shroudStagingPixels.empty() || bytesPerPixel == 0)
+		return;
+
+	const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(m_shroudTextureFormat, argbColor);
+	const Int minY = std::max(0, radarMinY);
+	const Int maxY = std::min(m_textureHeight - 1, radarMaxY);
+	const Int minX = std::max(0, radarMinX);
+	const Int maxX = std::min(m_textureWidth - 1, radarMaxX);
+	for (Int y = minY; y <= maxY; ++y)
 	{
-		// This is expensive.
-		SurfaceClass* surface = m_shroudTexture->Get_Surface_Level();
-		DEBUG_ASSERTCRASH( surface, ("W3DRadar: Can't get surface for Shroud texture") );
-		SurfaceClass::SurfaceDescription surfaceDesc;
-		surface->Get_Description(surfaceDesc);
-		int pitch;
-		void *pBits = surface->Lock(&pitch);
-		const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(surfaceDesc.Format);
-		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(surfaceDesc.Format, argbColor);
-
-		for( Int y = radarMinY; y <= radarMaxY; ++y )
-		{
-			for( Int x = radarMinX; x <= radarMaxX; ++x )
-			{
-				surface->Draw_Pixel( x, y, pixelColor, bytesPerPixel, pBits, pitch );
-			}
-		}
-
-		if (pBits)
-			captureLayerPixels(RetailFX::RadarLayer::Shroud, surfaceDesc.Format, pBits, pitch,
-				radarMinX, radarMinY, radarMaxX, radarMaxY);
-		surface->Unlock();
-		REF_PTR_RELEASE(surface);
+		UnsignedByte *row = m_shroudStagingPixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(m_shroudStagingPitch);
+		for (Int x = minX; x <= maxX; ++x)
+			std::memcpy(row + static_cast<std::size_t>(x) * bytesPerPixel, &pixelColor, bytesPerPixel);
 	}
-	else
-	{
-		// This is cheap.
-		DEBUG_ASSERTCRASH(m_shroudSurfaceBits != nullptr, ("W3DRadar::setShroudLevel: m_shroudSurfaceBits is not expected null"));
-		DEBUG_ASSERTCRASH(m_shroudSurfaceFormat != WW3D_FORMAT_UNKNOWN, ("W3DRadar::setShroudLevel: m_shroudSurfaceFormat is not expected UNKNOWN"));
-		DEBUG_ASSERTCRASH(m_shroudSurfacePixelSize != 0, ("W3DRadar::setShroudLevel: m_shroudSurfacePixelSize is not expected 0"));
-		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(m_shroudSurfaceFormat, argbColor);
-
-		for( Int y = radarMinY; y <= radarMaxY; ++y )
-		{
-			for( Int x = radarMinX; x <= radarMaxX; ++x )
-			{
-				m_shroudSurface->Draw_Pixel( x, y, pixelColor, m_shroudSurfacePixelSize, m_shroudSurfaceBits, m_shroudSurfacePitch );
-			}
-		}
-		if (m_shroudSurfaceBits)
-			captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudSurfaceFormat, m_shroudSurfaceBits, m_shroudSurfacePitch,
-				radarMinX, radarMinY, radarMaxX, radarMaxY);
-	}
+	captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, m_shroudStagingPixels.data(), m_shroudStagingPitch,
+		radarMinX, radarMinY, radarMaxX, radarMaxY);
+	m_shroudStagingDirty = TRUE;
 }
 
 void W3DRadar::beginSetShroudLevel()
 {
-	DEBUG_ASSERTCRASH( m_shroudSurface == nullptr, ("W3DRadar::beginSetShroudLevel: m_shroudSurface is expected null") );
-	m_shroudSurface = m_shroudTexture->Get_Surface_Level();
-	DEBUG_ASSERTCRASH( m_shroudSurface != nullptr, ("W3DRadar::beginSetShroudLevel: Can't get surface for Shroud texture") );
-
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	m_shroudSurface->Get_Description(surfaceDesc);
-	m_shroudSurfaceBits = m_shroudSurface->Lock(&m_shroudSurfacePitch);
-	m_shroudSurfaceFormat = surfaceDesc.Format;
-	m_shroudSurfacePixelSize = Get_Bytes_Per_Pixel(surfaceDesc.Format);
+	ensureShroudStaging();
 }
 
 void W3DRadar::endSetShroudLevel()
 {
-	DEBUG_ASSERTCRASH( m_shroudSurface != nullptr, ("W3DRadar::endSetShroudLevel: m_shroudSurface is not expected null") );
-	if (m_shroudSurfaceBits != nullptr)
-	{
-		m_shroudSurface->Unlock();
-		m_shroudSurfaceBits = nullptr;
-		m_shroudSurfacePitch = 0;
-		m_shroudSurfaceFormat = WW3D_FORMAT_UNKNOWN;
-		m_shroudSurfacePixelSize = 0;
-	}
-	REF_PTR_RELEASE(m_shroudSurface);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1869,9 +1860,12 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	// draw the terrain texture
 	TheDisplay->drawImage(m_mapRadarImage ? m_mapRadarImage : m_terrainImage, ul.x, ul.y, lr.x, lr.y);
 
-	if (!Render2DClass::Is_Recording() && m_overlayStagingDirty)
+	if (!Render2DClass::Is_Recording())
 	{
-		uploadOverlayStaging(m_overlayTexture);
+		if (m_overlayStagingDirty)
+			uploadOverlayStaging(m_overlayTexture);
+		if (m_shroudStagingDirty)
+			uploadShroudStaging(m_shroudTexture);
 	}
 
 	// draw the overlay image
@@ -1922,6 +1916,8 @@ void W3DRadar::uploadPreparedOverlay()
 {
 	if (m_overlayStagingDirty)
 		uploadOverlayStaging(m_overlayTexture);
+	if (m_shroudStagingDirty)
+		uploadShroudStaging(m_shroudTexture);
 }
 
 void W3DRadar::refreshTerrain( TerrainLogic *terrain )

@@ -580,6 +580,10 @@ void GameClient::update()
 	PROFILER_FRAME_MARK;
 	PROFILER_SECTION_COLOR(0x2196F3);
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
+	if (TheRadar)
+		TheRadar->UPDATE();
 	// create the FRAME_TICK message
 	GameMessage *frameMsg = TheMessageStream->appendMessage( GameMessage::MSG_FRAME_TICK );
 	frameMsg->appendTimestampArgument( getFrame() );
@@ -846,6 +850,10 @@ void GameClient::step()
 
 void GameClient::updateHeadless()
 {
+	if (TheGameLogic)
+		TheGameLogic->drainClientEvents();
+	if (TheRadar)
+		TheRadar->UPDATE();
 	RetailLogicBenchmark::ParticleScope benchmarkParticleScope;
 	TheParticleSystemManager->update();
 }
