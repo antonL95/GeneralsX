@@ -291,25 +291,19 @@ CanMakeType ProductionUpdate::canQueueUpgrade( const UpgradeTemplate *upgrade ) 
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-static Bool hasProductionUnitExit( const Object *producer )
+static Bool usesTunnelContainOnlyExit( const Object *producer )
 {
 	if( !producer )
 		return FALSE;
 	ExitInterface *exitInterface = producer->getObjectExitInterface();
-	if( !exitInterface )
-		return FALSE;
-	if( RetailFileLayers::enabled() )
-	{
-		ContainModuleInterface *contain = producer->getContain();
-		if( contain && contain->isTunnelContain() && exitInterface == contain->getContainExitInterface() )
-			return FALSE;
-	}
-	return TRUE;
+	ContainModuleInterface *contain = producer->getContain();
+	return exitInterface && contain && contain->isTunnelContain() &&
+		exitInterface == contain->getContainExitInterface();
 }
 
 CanMakeType ProductionUpdate::canQueueCreateUnit( const ThingTemplate *unitType ) const
 {
-	if( !hasProductionUnitExit( getObject() ) )
+	if( usesTunnelContainOnlyExit( getObject() ) )
 		return CANMAKE_NO_PREREQ;
 	if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
 		return CANMAKE_QUEUE_FULL;
@@ -429,7 +423,7 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 {
 	const ProductionUpdateModuleData *data = getProductionUpdateModuleData();
 
-	if( !hasProductionUnitExit( getObject() ) )
+	if( usesTunnelContainOnlyExit( getObject() ) )
 		return FALSE;
 
 	// if we can't create the unit do nothing
