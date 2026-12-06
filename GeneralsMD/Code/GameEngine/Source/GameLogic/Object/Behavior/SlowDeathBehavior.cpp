@@ -346,7 +346,7 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 				Real extraFriction = -3 * SECONDS_PER_LOGICFRAME_REAL;
 				if (LogicRate::isRetailRate())
 				{
-					const Real baseFriction = physics->getForwardFriction();
+					const Real baseFriction = physics->getBaseForwardFriction();
 					const Real retention = (1.0f - baseFriction) / LogicRate::expNeg(3.0f * SECONDS_PER_LOGICFRAME_REAL);
 					extraFriction = (1.0f - retention) - baseFriction;
 				}
