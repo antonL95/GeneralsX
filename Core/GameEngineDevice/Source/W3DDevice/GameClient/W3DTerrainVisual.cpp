@@ -288,6 +288,7 @@ void W3DTerrainVisual::init()
 //-------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::reset()
 {
+	m_pendingVisualEdits.clear();
 	clearRetailFXDecals();
 
 	// extend
@@ -688,8 +689,80 @@ Bool W3DTerrainVisual::load( AsciiString filename )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+Bool W3DTerrainVisual::shouldDeferVisualMutation() const
+{
+	return !m_flushingVisualEdits && TheGameLogic && TheGameLogic->buffersClientEvents();
+}
+
+void W3DTerrainVisual::flushDeferredVisualMutations()
+{
+	if (m_pendingVisualEdits.empty())
+		return;
+	std::vector<PendingVisualEdit> edits;
+	edits.swap(m_pendingVisualEdits);
+	m_flushingVisualEdits = TRUE;
+	for (const PendingVisualEdit &edit : edits)
+	{
+		switch (edit.type)
+		{
+		case PendingVisualEdit::Type::SetRawMapHeight:
+			setRawMapHeight(&edit.gridPos, edit.intVal);
+			break;
+		case PendingVisualEdit::Type::RemoveAllBibs:
+			removeAllBibs();
+			break;
+		case PendingVisualEdit::Type::RemoveBibHighlighting:
+			removeBibHighlighting();
+			break;
+		case PendingVisualEdit::Type::RemoveFactionBib:
+			if (m_terrainRenderObject)
+				m_terrainRenderObject->removeTerrainBib(edit.objectId);
+			break;
+		case PendingVisualEdit::Type::RemoveTreesAndPropsForConstruction:
+			removeTreesAndPropsForConstruction(&edit.posA, edit.geom, edit.r0);
+			break;
+		case PendingVisualEdit::Type::RemoveMapTree:
+			removeMapTree(edit.posA);
+			break;
+		case PendingVisualEdit::Type::FellMapTree:
+			fellMapTree(edit.posA, edit.posB);
+			break;
+		case PendingVisualEdit::Type::SinkMapTree:
+			sinkMapTree(edit.posA);
+			break;
+		case PendingVisualEdit::Type::EnableWaterGrid:
+			enableWaterGrid(edit.boolVal);
+			break;
+		case PendingVisualEdit::Type::SetWaterGridHeightClamps:
+			setWaterGridHeightClamps(nullptr, edit.r0, edit.r1);
+			break;
+		case PendingVisualEdit::Type::SetWaterAttenuationFactors:
+			setWaterAttenuationFactors(nullptr, edit.r0, edit.r1, edit.r2, edit.r3);
+			break;
+		case PendingVisualEdit::Type::SetWaterTransformAngle:
+			setWaterTransform(nullptr, edit.r0, edit.r1, edit.r2, edit.r3);
+			break;
+		case PendingVisualEdit::Type::SetWaterTransformMatrix:
+			setWaterTransform(&edit.matrix);
+			break;
+		case PendingVisualEdit::Type::SetWaterGridResolution:
+			setWaterGridResolution(nullptr, edit.r0, edit.r1, edit.r2);
+			break;
+		}
+	}
+	m_flushingVisualEdits = FALSE;
+}
+
 void W3DTerrainVisual::enableWaterGrid( Bool enable )
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::EnableWaterGrid;
+		edit.boolVal = enable;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	//Get default water type
 	m_isWaterGridRenderingEnabled = enable;
@@ -783,6 +856,15 @@ TerrainType *W3DTerrainVisual::getTerrainTile( Real x, Real y )
 void W3DTerrainVisual::setWaterGridHeightClamps( const WaterHandle *waterTable,
 																								 Real minZ, Real maxZ )
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetWaterGridHeightClamps;
+		edit.r0 = minZ;
+		edit.r1 = maxZ;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	if( m_waterRenderObject )
 		m_waterRenderObject->setGridHeightClamps( minZ, maxZ );
@@ -795,6 +877,17 @@ void W3DTerrainVisual::setWaterGridHeightClamps( const WaterHandle *waterTable,
 void W3DTerrainVisual::setWaterAttenuationFactors( const WaterHandle *waterTable,
 																									 Real a, Real b, Real c, Real range )
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetWaterAttenuationFactors;
+		edit.r0 = a;
+		edit.r1 = b;
+		edit.r2 = c;
+		edit.r3 = range;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	if( m_waterRenderObject )
 		m_waterRenderObject->setGridChangeAttenuationFactors( a, b, c, range );
@@ -807,6 +900,17 @@ void W3DTerrainVisual::setWaterAttenuationFactors( const WaterHandle *waterTable
 void W3DTerrainVisual::setWaterTransform( const WaterHandle *waterTable,
 																					Real angle, Real x, Real y, Real z )
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetWaterTransformAngle;
+		edit.r0 = angle;
+		edit.r1 = x;
+		edit.r2 = y;
+		edit.r3 = z;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	if( m_waterRenderObject )
 		m_waterRenderObject->setGridTransform( angle, x, y, z );
@@ -818,6 +922,14 @@ void W3DTerrainVisual::setWaterTransform( const WaterHandle *waterTable,
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setWaterTransform( const Matrix3D *transform )
 {
+	if (shouldDeferVisualMutation() && transform)
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetWaterTransformMatrix;
+		edit.matrix = *transform;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	if( m_waterRenderObject )
 		m_waterRenderObject->setGridTransform( transform );
@@ -841,6 +953,16 @@ void W3DTerrainVisual::getWaterTransform( const WaterHandle *waterTable, Matrix3
 void W3DTerrainVisual::setWaterGridResolution( const WaterHandle *waterTable,
 																							 Real gridCellsX, Real gridCellsY, Real cellSize )
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetWaterGridResolution;
+		edit.r0 = gridCellsX;
+		edit.r1 = gridCellsY;
+		edit.r2 = cellSize;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 
 	if( m_waterRenderObject )
 		m_waterRenderObject->setGridResolution( gridCellsX, gridCellsY, cellSize );
@@ -906,6 +1028,15 @@ Real W3DTerrainVisual::getRawMapHeightScale() const
 
 void W3DTerrainVisual::setRawMapHeight(const ICoord2D *gridPos, Int height)
 {
+	if (shouldDeferVisualMutation() && gridPos)
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SetRawMapHeight;
+		edit.gridPos = *gridPos;
+		edit.intVal = height;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
   // This method writes to the m_logicHeightMap member,
   // since m_logicHeightMap is the true, golden standard to which m_clientHeightMap
   // interpolates during or after its Seismic simulation displaces it..
@@ -1046,6 +1177,14 @@ void W3DTerrainVisual::removeFactionBibDrawable(Drawable *factionBuilding)
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::removeFactionBib(Object *factionBuilding)
 {
+	if (shouldDeferVisualMutation() && factionBuilding)
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::RemoveFactionBib;
+		edit.objectId = factionBuilding->getID();
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject) {
 		m_terrainRenderObject->removeTerrainBib(factionBuilding->getID());
 	}
@@ -1055,6 +1194,13 @@ void W3DTerrainVisual::removeFactionBib(Object *factionBuilding)
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::removeAllBibs()
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::RemoveAllBibs;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject) {
 		m_terrainRenderObject->removeAllTerrainBibs();
 	}
@@ -1064,6 +1210,13 @@ void W3DTerrainVisual::removeAllBibs()
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::removeBibHighlighting()
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::RemoveBibHighlighting;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject) {
 		m_terrainRenderObject->removeTerrainBibHighlighting();
 	}
@@ -1075,6 +1228,16 @@ void W3DTerrainVisual::removeTreesAndPropsForConstruction(const Coord3D* pos,
 																				const GeometryInfo& geom,
 																				Real angle)
 {
+	if (shouldDeferVisualMutation() && pos)
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::RemoveTreesAndPropsForConstruction;
+		edit.posA = *pos;
+		edit.geom = geom;
+		edit.r0 = angle;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject) {
 		m_terrainRenderObject->removeTreesAndPropsForConstruction(pos, geom, angle);
 	}
@@ -1089,18 +1252,43 @@ Bool W3DTerrainVisual::placeMapVegetation(const ThingTemplate& thing, const Dict
 
 void W3DTerrainVisual::removeMapTree(const Coord3D& pos)
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::RemoveMapTree;
+		edit.posA = pos;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject)
 		m_terrainRenderObject->removeMapTree(pos);
 }
 
 void W3DTerrainVisual::fellMapTree(const Coord3D& pos, const Coord3D& harvesterPos)
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::FellMapTree;
+		edit.posA = pos;
+		edit.posB = harvesterPos;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject)
 		m_terrainRenderObject->fellMapTree(pos, harvesterPos);
 }
 
 void W3DTerrainVisual::sinkMapTree(const Coord3D& pos)
 {
+	if (shouldDeferVisualMutation())
+	{
+		PendingVisualEdit edit;
+		edit.type = PendingVisualEdit::Type::SinkMapTree;
+		edit.posA = pos;
+		m_pendingVisualEdits.push_back(edit);
+		return;
+	}
 	if (m_terrainRenderObject)
 		m_terrainRenderObject->sinkMapTree(pos);
 }

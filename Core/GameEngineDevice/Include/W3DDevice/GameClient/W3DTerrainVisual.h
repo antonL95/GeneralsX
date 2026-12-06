@@ -30,6 +30,7 @@
 #pragma once
 
 #include "GameClient/TerrainVisual.h"
+#include <vector>
 #include "W3DDevice/GameClient/W3DWater.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
@@ -52,6 +53,7 @@ public:
 	virtual void init() override;
 	virtual void reset() override;
 	virtual void update() override;
+	virtual void flushDeferredVisualMutations() override;
 
 	virtual Bool load( AsciiString filename ) override;
 
@@ -159,6 +161,44 @@ protected:
 	virtual void crc( Xfer *xfer ) override;
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
+
+	struct PendingVisualEdit
+	{
+		enum class Type
+		{
+			SetRawMapHeight,
+			RemoveAllBibs,
+			RemoveBibHighlighting,
+			RemoveFactionBib,
+			RemoveTreesAndPropsForConstruction,
+			RemoveMapTree,
+			FellMapTree,
+			SinkMapTree,
+			EnableWaterGrid,
+			SetWaterGridHeightClamps,
+			SetWaterAttenuationFactors,
+			SetWaterTransformAngle,
+			SetWaterTransformMatrix,
+			SetWaterGridResolution
+		};
+		Type type = Type::RemoveAllBibs;
+		ICoord2D gridPos = {0, 0};
+		Int intVal = 0;
+		Bool boolVal = FALSE;
+		ObjectID objectId = INVALID_ID;
+		Coord3D posA = {0.0f, 0.0f, 0.0f};
+		Coord3D posB = {0.0f, 0.0f, 0.0f};
+		GeometryInfo geom = GeometryInfo(GEOMETRY_SPHERE, FALSE, 1.0f, 1.0f, 1.0f);
+		Real r0 = 0.0f;
+		Real r1 = 0.0f;
+		Real r2 = 0.0f;
+		Real r3 = 0.0f;
+		Real r4 = 0.0f;
+		Matrix3D matrix = Matrix3D(true);
+	};
+	std::vector<PendingVisualEdit> m_pendingVisualEdits;
+	Bool m_flushingVisualEdits = FALSE;
+	Bool shouldDeferVisualMutation() const;
 
 #ifdef DO_SEISMIC_SIMULATIONS
   ////////////////////////////////////////////////////

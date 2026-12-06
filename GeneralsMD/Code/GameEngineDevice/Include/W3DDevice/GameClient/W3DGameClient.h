@@ -51,6 +51,7 @@
 #include "W3DDevice/GameClient/W3DMouse.h"
 
 #include <cstdlib>
+#include <vector>
 #include "SDL3Device/GameClient/SDL3Mouse.h"
 #include "SDL3Device/GameClient/SDL3Keyboard.h"
 #include "SDL3GameEngine.h"
@@ -98,6 +99,15 @@ protected:
 
 	/// factory for creating TheDisplay
 	virtual Display *createGameDisplay() override { return NEW W3DDisplay; }
+
+	struct PendingScorch
+	{
+		Coord3D pos;
+		Real radius;
+		Scorches type;
+	};
+	std::vector<PendingScorch> m_pendingScorches;
+	void flushPendingScorches();
 
 	/// factory for creating TheInGameUI
 	virtual InGameUI *createInGameUI() override { return NEW W3DInGameUI; }

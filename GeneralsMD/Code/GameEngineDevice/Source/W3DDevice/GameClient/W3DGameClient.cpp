@@ -48,6 +48,7 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/RayEffect.h"
+#include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
@@ -89,22 +90,29 @@ void W3DGameClient::init()
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::update()
 {
-
-	// call base
+	flushPendingScorches();
 	GameClient::update();
-
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Reset this device client system.  Note we are extending reset functionality from
-	* the device independent client */
-//-------------------------------------------------------------------------------------------------
 void W3DGameClient::reset()
 {
-
-	// call base class
+	m_pendingScorches.clear();
 	GameClient::reset();
+}
 
+void W3DGameClient::flushPendingScorches()
+{
+	if (m_pendingScorches.empty())
+		return;
+	std::vector<PendingScorch> scorches;
+	scorches.swap(m_pendingScorches);
+	if (!TheTerrainRenderObject)
+		return;
+	for (const PendingScorch &scorch : scorches)
+	{
+		Vector3 loc(scorch.pos.x, scorch.pos.y, scorch.pos.z);
+		TheTerrainRenderObject->addScorch(loc, scorch.radius, scorch.type);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -133,6 +141,13 @@ Drawable *W3DGameClient::friend_createDrawable( const ThingTemplate *tmplate,
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::addScorch(const Coord3D *pos, Real radius, Scorches type)
 {
+	if (!pos)
+		return;
+	if (TheGameLogic && TheGameLogic->buffersClientEvents())
+	{
+		m_pendingScorches.push_back({*pos, radius, type});
+		return;
+	}
 	if (TheTerrainRenderObject)
 	{
 		Vector3 loc(pos->x, pos->y, pos->z);

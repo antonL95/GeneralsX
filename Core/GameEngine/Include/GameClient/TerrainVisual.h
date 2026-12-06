@@ -202,6 +202,7 @@ public:
 	virtual void init() override;
 	virtual void reset() override;
 	virtual void update() override;
+	virtual void flushDeferredVisualMutations() {}
 
 	virtual Bool load( AsciiString filename );
 

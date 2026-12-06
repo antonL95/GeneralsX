@@ -582,6 +582,8 @@ void GameClient::update()
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
+	if (TheTerrainVisual)
+		TheTerrainVisual->flushDeferredVisualMutations();
 	if (TheRadar)
 		TheRadar->UPDATE();
 	// create the FRAME_TICK message
@@ -852,6 +854,8 @@ void GameClient::updateHeadless()
 {
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
+	if (TheTerrainVisual)
+		TheTerrainVisual->flushDeferredVisualMutations();
 	if (TheRadar)
 		TheRadar->UPDATE();
 	RetailLogicBenchmark::ParticleScope benchmarkParticleScope;
