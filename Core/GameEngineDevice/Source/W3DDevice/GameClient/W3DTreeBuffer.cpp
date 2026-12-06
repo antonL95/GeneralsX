@@ -2190,6 +2190,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_TEXCOORDINDEX, 1);
 	// Draw all the trees.
 	DX8Wrapper::Apply_Render_State_Changes();
+	const Bool mirrored = TheWaterRenderObj && TheWaterRenderObj->isRenderingMirror();
 	const bool reflectFixedTrees = camera && mirrored && !m_dwTreeVertexShader && W3DLayerFrame::Is_Drawing_Reflection_World();
 	Matrix4x4 reflectedView;
 	if (reflectFixedTrees)

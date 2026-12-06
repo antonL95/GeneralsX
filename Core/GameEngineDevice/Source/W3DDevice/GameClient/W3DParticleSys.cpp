@@ -495,9 +495,10 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	// Number of particles/points being rendered.
 	UnsignedInt pointCount = 0;
 
-	ParticleSystemManager::ParticleSystemList &particleSysList = TheParticleSystemManager->getAllParticleSystems();
+	ParticleSystemManager::ParticleSystemList &particleSysList = getAllParticleSystems();
 	if (RetailFileLayers::enabled())
 		renderModelParticles(rinfo, particleSysList, bbox);
+	std::vector<Particle *> visibleParticles;
 	for( ParticleSystemManager::ParticleSystemListIt it = particleSysList.begin(); it != particleSysList.end(); ++it)
 	{
 		ParticleSystem *sys = (*it);
@@ -519,10 +520,9 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		if (sys->isUsingDrawables())
 			continue;
 
-		// TheSuperHackers @performance Mauller 16/08/2026 Skip processing particle system if no particles are in view.
 		const Bool directedStreak = sys->isUsingStreak() && sys->getRetailTargetEndpoint();
 		AABoxClass streakBounds;
-		UnsignedInt particleCount = 0;
+		visibleParticles.clear();
 		for (Particle* vp = sys->getFirstParticle(); vp; vp = vp->m_systemNext)
 		{
 			const Coord3D* pos = vp->getPosition();
@@ -531,45 +531,36 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			if (directedStreak)
 			{
 				const AABoxClass pointBounds(Vector3(pos->x, pos->y, pos->z), Vector3(psize, psize, psize));
-				if (particleCount++ == 0)
+				if (visibleParticles.empty())
 					streakBounds = pointBounds;
 				else
 					streakBounds.Add_Box(pointBounds);
-				vp->setIsCulled(false);
+				visibleParticles.push_back(vp);
 				continue;
 			}
 
-			//Test if particle is at the screen or terrain edges.
 			if (WWMath::Fabs(pos->x - bcX) > (beX + psize) ||
 				WWMath::Fabs(pos->y - bcY) > (beY + psize) ||
 				WWMath::Fabs(pos->z - bcZ) > (beZ + psize))
 			{
-				vp->setIsCulled(true);
 				continue;
 			}
 
-			vp->setIsCulled(false);
-			particleCount++;
+			visibleParticles.push_back(vp);
 		}
 
-		// Particle system has no particles on screen
-		if (particleCount == 0 || (directedStreak && CollisionMath::Overlap_Test(frustum, streakBounds) == CollisionMath::OUTSIDE))
+		if (visibleParticles.empty() || (directedStreak && CollisionMath::Overlap_Test(frustum, streakBounds) == CollisionMath::OUTSIDE))
 			continue;
 
-		// Handle smudge type particles
 		if (sys->isUsingSmudge())
 		{
 			if (!drawSmudge)
 				continue;
 
-			for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+			for (Particle *p : visibleParticles)
 			{
-				if (p->isCulled())
-					continue;
-
 				if (Smudge *smudge = TheSmudgeManager->findSmudge(p))
 				{
-					// The particle is in view. Draw the smudge!
 					smudge->m_draw = true;
 				}
 			}
@@ -608,12 +599,8 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 
 
-		//set-up all the per-particle
-		for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+		for (Particle *p : visibleParticles)
 		{
-			if (p->isCulled())
-				continue;
-
 			pos = p->getPosition();
 			psize = p->getSize();
 
@@ -780,13 +767,8 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 	}
 
-	// TheSuperHackers @info Flush the last batch if one is pending.
 	flushParticleBatch(rinfo, pointCount);
 
-		/// @todo lorenzen sez: this should be debug only:
-	TheParticleSystemManager->setOnScreenParticleCount(m_onScreenParticleCount);
-
-	//Draw any particles belonging to weather effects
 	if (TheSnowManager)
 		((W3DSnowManager *)TheSnowManager)->render(rinfo);
 

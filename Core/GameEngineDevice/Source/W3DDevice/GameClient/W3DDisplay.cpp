@@ -2432,7 +2432,10 @@ void W3DDisplay::prepareDraw()
 	if (TheW3DProjectedShadowManager)
 		TheW3DProjectedShadowManager->prepareDraw();
 	if (TheParticleSystemManager)
+	{
+		TheParticleSystemManager->DRAW();
 		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
+	}
 	RetailFX::prepareRetailMeshPasses();
 	W3DBuffDraw::prepareDraw(rts::getObservedOrLocalPlayerIndex_Safe());
 	if (TheW3DPostProcess)
@@ -3131,14 +3134,9 @@ AGAIN:
 
 		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
 		{
-			TheParticleSystemManager->DRAW();
-
-			// GeneralsX @feature fbraz3 08/10/2026 Update water render target for all water types (Reforged pattern)
 			if (TheWaterRenderObj)
-				TheWaterRenderObj->updateRenderTargetTextures(primaryW3DView->get3DCamera());	//do a render into each texture
+				TheWaterRenderObj->updateRenderTargetTextures(primaryW3DView->get3DCamera());
 
-			//Can't render into textures while rendering to screen so these textures need to be updated
-			//before we enter main rendering loop.
 			if (TheW3DProjectedShadowManager)
 				TheW3DProjectedShadowManager->updateRenderTargetTextures();
 		}
