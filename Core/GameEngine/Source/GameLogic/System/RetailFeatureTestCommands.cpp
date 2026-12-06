@@ -149,7 +149,8 @@ void writeObject(const Rows& rows, const Object& object)
 	rows.number("object", name, "command_points", type.getRotWKObjectData().commandPoints);
 	rows.number("object", name, "bounty", type.getRotWKObjectData().bountyValue);
 	rows.number("object", name, "buildable", static_cast<Int>(type.getBuildable()));
-	rows.name("object", name, "command_set", object.getCommandSetString().str());
+	rows.name("object", name, "command_set", type.friend_getCommandSetString().str());
+	rows.name("object", name, "live_command_set", object.getCommandSetString().str());
 	writeArmorSet(rows, object, type);
 	writeWeaponSet(rows, object, type);
 	writeLocomotorSet(rows, object, name);
