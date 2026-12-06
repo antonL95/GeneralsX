@@ -53,12 +53,20 @@ TEST(LogicRateTest, RejectsUnsupportedRates)
 
 TEST(LogicRateTest, DeterministicStepInvariantMathMatchesExpectedValues)
 {
+	EXPECT_FLOAT_EQ(LogicRate::pow6(0.0f), 0.0f);
+	EXPECT_FLOAT_EQ(LogicRate::pow6(1.0f), 1.0f);
 	EXPECT_NEAR(LogicRate::pow6(0.9f), 0.531441f, 1e-6f);
 	EXPECT_NEAR(LogicRate::pow6(0.85f), 0.3771495f, 1e-6f);
 	EXPECT_NEAR(LogicRate::pow6(0.6f), 0.046656f, 1e-6f);
+	EXPECT_FLOAT_EQ(LogicRate::expNeg(-1.0f), 1.0f);
 	EXPECT_FLOAT_EQ(LogicRate::expNeg(0.0f), 1.0f);
 	EXPECT_NEAR(LogicRate::expNeg(0.69314718f), 0.5f, 1e-6f);
 	EXPECT_NEAR(LogicRate::expNeg(1.0f), 0.36787944f, 1e-6f);
+	const float nearLimit = LogicRate::expNeg(79.7f);
+	EXPECT_GT(nearLimit, 0.0f);
+	EXPECT_LT(nearLimit, 1e-34f);
+	EXPECT_FLOAT_EQ(LogicRate::expNeg(80.0f), 0.0f);
+	EXPECT_FLOAT_EQ(LogicRate::expNeg(120.0f), 0.0f);
 	ScopedLogicRate guard(5);
 	EXPECT_NEAR(LogicRate::expDecayFactor(5.0f), 1.0f - 0.36787944f, 1e-6f);
 }
