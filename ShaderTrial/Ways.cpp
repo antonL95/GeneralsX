@@ -1,6 +1,5 @@
 #include "Ways.h"
 
-#include "Dxso.h"
 #include "GpuRun.h"
 
 #include "RetailShader/Spirv.h"
@@ -95,9 +94,9 @@ std::optional<GpuProgram> ownProgram(const Capture &capture, const ConstantBlock
 std::vector<std::string> wayNames()
 {
 #ifdef __APPLE__
-	return {"own-metal", "own-vulkan", "writer-metal", "writer-vulkan", "dxso-vulkan", "dxso-metal"};
+	return {"own-metal", "own-vulkan", "writer-metal", "writer-vulkan"};
 #else
-	return {"own-vulkan", "writer-vulkan", "dxso-vulkan"};
+	return {"own-vulkan", "writer-vulkan"};
 #endif
 }
 
@@ -113,7 +112,10 @@ std::optional<Frame> runWay(const std::string &way, const Capture &capture, cons
 	else if (way == "own-metal" || way == "writer-metal")
 		program = ownProgram(capture, vsConstants, psConstants, OwnRoute::MetalThroughSpirv, writer, folder, error);
 	else
-		program = dxsoProgram(capture, vs, ps, vsConstants, metal, folder, error);
+	{
+		error = "unknown way " + way;
+		return std::nullopt;
+	}
 	if (!program)
 		return std::nullopt;
 	return metal ? renderMetal(capture, *program, vsConstants, psConstants, width, height, error)

@@ -41,22 +41,12 @@ include(cmake/compilers.cmake)
 
 include(FetchContent)
 
-include(cmake/dx8.cmake)
-
-# GeneralsX @build BenderAI 10/02/2026
-# Linux/macOS port: Make DXVK headers accessible globally so Core libraries
-# (Debug, WWLib, WWMath, etc.) can access platform compatibility and Windows base types
 if(UNIX)
-    if(APPLE OR DXVK_LINUX_SOURCE)
-        include_directories(
-            ${dxvk_SOURCE_DIR}/include/native
-            ${dxvk_SOURCE_DIR}/include/native/windows
-            ${dxvk_SOURCE_DIR}/include/native/directx
-            ${dxvk_SOURCE_DIR}/include/vulkan
-        )
-    else()
-        include_directories(${dxvk_SOURCE_DIR}/include/dxvk)
-    endif()
+    include_directories(
+        ${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include/native
+        ${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include/native/windows
+        ${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include/native/directx
+    )
 endif()
 
 # SDL3 windowing/input for Linux builds (Phase 1)
@@ -116,10 +106,6 @@ if(RTS_BUILD_ZEROHOUR)
     if(TARGET sage_patch)
         add_dependencies(z_generals sage_patch)
     endif()
-endif()
-
-if(DXVK_LINUX_SOURCE)
-    configure_dxvk_linux_arm64()
 endif()
 
 if(RTS_BUILD_OPTION_TESTS)

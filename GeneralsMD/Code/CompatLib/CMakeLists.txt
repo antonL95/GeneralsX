@@ -53,26 +53,11 @@ add_library(d3dx8 INTERFACE)
 target_link_libraries(d3dx8 INTERFACE d3d8lib)
 endif()
 
-if(NOT dxvk_SOURCE_DIR)
-    message(FATAL_ERROR "DXVK not fetched! Ensure cmake/dx8.cmake was included")
-endif()
-if(APPLE OR DXVK_LINUX_SOURCE)
-    target_include_directories(d3d8lib INTERFACE
-        ${dxvk_SOURCE_DIR}/include/native
-        ${dxvk_SOURCE_DIR}/include/native/windows
-        ${dxvk_SOURCE_DIR}/include/native/directx
-        ${dxvk_SOURCE_DIR}/include/vulkan
-    )
-else()
-    target_include_directories(d3d8lib INTERFACE
-        ${dxvk_SOURCE_DIR}/include/dxvk
-    )
-endif()
-if(NOT APPLE AND NOT DXVK_LINUX_SOURCE)
-    target_link_directories(d3d8lib INTERFACE
-        ${dxvk_SOURCE_DIR}/lib
-    )
-endif()
+target_include_directories(d3d8lib INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/native
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/native/windows
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/native/directx
+)
 
 if (UNIX)
 set(SOURCE_COMPAT
@@ -92,17 +77,6 @@ add_library(CompatLib STATIC ${SOURCE_COMPAT})
 # GeneralsX @build BenderAI 24/02/2026 Phase 5 - Require C++17 for std::filesystem in compat headers
 set_property(TARGET CompatLib PROPERTY CXX_STANDARD 17)
 set_property(TARGET d3dx8 PROPERTY CXX_STANDARD 17)
-
-# GeneralsX @bugfix BenderAI 02/03/2026 - Enforce DXVK source availability before CompatLib compiles
-# On macOS, DXVK is built via ExternalProject (Meson) which clones the source during the BUILD phase,
-# not during configure. This means _deps/dxvk-src/include/native/windows/windows_base.h does not
-# exist when d3dx8 or CompatLib start compiling unless we declare an explicit ordering dependency.
-# On Linux, DXVK is a pre-built tarball fetched via FetchContent (available since configure), so
-# no ordering dependency is needed there.
-if(APPLE AND TARGET dxvk_macos_build)
-    add_dependencies(d3dx8 dxvk_macos_build)
-    add_dependencies(CompatLib dxvk_macos_build)
-endif()
 
 target_include_directories(CompatLib PUBLIC 
     ${CMAKE_CURRENT_SOURCE_DIR}/Include

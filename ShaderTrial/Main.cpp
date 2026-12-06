@@ -218,9 +218,6 @@ int runFixed(const std::string &path, const std::string &folder, const std::stri
 		frames.emplace(way, std::move(*frame));
 	}
 	const auto judged = [&](const std::string &a, const std::string &b) {
-		const bool dxvk = frames.contains("ff-dxvk-vulkan") || frames.contains("ff-dxvk-metal");
-		if (dxvk)
-			return (a == "ff-dxvk-metal" && b == "ff-metal") || (a == "ff-dxvk-vulkan" && b == "ff-vulkan");
 		return a == "ff-metal" && b == "ff-vulkan";
 	};
 	for (auto a = frames.begin(); a != frames.end(); ++a)
@@ -251,7 +248,7 @@ int main(int argc, char **argv)
 	}
 	if (isFixedCapture(argv[1]))
 		return runFixed(argv[1], argv[2],
-			argc > 3 ? argv[3] : "ff-vulkan,ff-metal,ff-writer-vulkan,ff-writer-metal,ff-dxvk-vulkan,ff-dxvk-metal");
+			argc > 3 ? argv[3] : "ff-vulkan,ff-metal,ff-writer-vulkan,ff-writer-metal");
 	std::string error;
 	const auto capture = readCapture(argv[1], error);
 	if (!capture)
@@ -267,7 +264,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	const std::string folder = argv[2];
-	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,writer-metal,writer-vulkan,dxso-vulkan,dxso-metal";
+	const std::string ways = argc > 3 ? argv[3] : "own-metal,own-vulkan,writer-metal,writer-vulkan";
 	std::ofstream(folder + "/vs.asm") << disassemble(*vs);
 	std::ofstream(folder + "/ps.asm") << disassemble(*ps);
 	const uint32_t width = 256, height = 256;

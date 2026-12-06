@@ -17,12 +17,6 @@ if(NOT DEFINED CACHE{SAGE_UPDATE_CHECK})
     set(SAGE_UPDATE_CHECK "${SAGE_USE_SDL3}" CACHE BOOL "Enable in-game update check via GitHub Releases API")
 endif()
 
-# macOS port option (Phase 5)
-option(SAGE_USE_MOLTENVK "Use MoltenVK for Vulkan on macOS (Phase 5 macOS port)" OFF)
-
-# SagePatch — optional QoL features for casual play (screenshot, cursor lock,
-# brightness, camera/scroll INI overrides). Compiles to a separate shared lib
-# that is loaded via DYLD_INSERT_LIBRARIES (macOS) / LD_PRELOAD (Linux) at runtime.
 option(RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS/Linux, requires SDL3)" ON)
 option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF)
 option(RTS_BUILD_OPTION_BENCHMARKS "Build the benchmarks." OFF)
@@ -111,19 +105,4 @@ endif()
 if(RTS_BUILD_OPTION_DEEP_CRC)
     target_compile_definitions(core_config INTERFACE DEEP_CRC_TO_MEMORY=1)
     message(STATUS "Deep CRC logging on sync mismatch enabled")
-endif()
-
-# macOS MoltenVK detection (Phase 5)
-# GeneralsX @build BenderAI 24/02/2026 - Phase 5 macOS port
-if(APPLE AND SAGE_USE_MOLTENVK)
-    find_package(Vulkan REQUIRED COMPONENTS MoltenVK)
-    if(NOT Vulkan_FOUND)
-        message(FATAL_ERROR "MoltenVK not found. Install from https://vulkan.lunarg.com/sdk/home#mac (LunarG installer to ~/VulkanSDK/<version>/macOS)")
-    endif()
-    
-    target_compile_definitions(core_config INTERFACE SAGE_USE_MOLTENVK)
-    target_link_libraries(core_config INTERFACE Vulkan::Vulkan)
-    message(STATUS "MoltenVK (Vulkan on macOS) detected and enabled")
-    message(STATUS "  Vulkan SDK: ${Vulkan_INCLUDE_DIRS}")
-    message(STATUS "  MoltenVK: Will translate Vulkan to Metal")
 endif()

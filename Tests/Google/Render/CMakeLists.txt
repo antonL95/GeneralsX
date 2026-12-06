@@ -96,7 +96,7 @@ if(APPLE OR TARGET core_render_vulkan)
     target_include_directories(z_render_test PRIVATE ${water_dir} ${render_dir}/..
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include ${PROJECT_SOURCE_DIR}/ShaderTrial)
 endif()
-if(TARGET core_render_vulkan)
+if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderLegacyGlyphSampleTest.cpp)
     set_property(SOURCE RenderLegacyGlyphSampleTest.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${render_dir}/../WWLib")
 endif()
