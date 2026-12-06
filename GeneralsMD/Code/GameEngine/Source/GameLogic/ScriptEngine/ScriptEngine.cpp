@@ -5334,8 +5334,6 @@ void ScriptEngine::reset()
 #endif
 #endif
 
-	_updateCurrentParticleCap();
-
 	// delete and clear all sequential scripts.
 	for (SequentialScript *seqScript : m_sequentialScripts)
 		deleteSequentialScriptChain(seqScript);
