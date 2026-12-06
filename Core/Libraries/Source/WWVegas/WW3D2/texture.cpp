@@ -222,41 +222,6 @@ void TextureBaseClass::Invalidate()
 	Initialized=false;
 
 	LastAccessed=WW3D::Get_Sync_Time();
-/*	was battlefield version// If the texture has already been initialised we should exit now
-	if (Initialized) return;
-
-	WWPROFILE(("TextureClass::Init()"));
-
-	// If the texture has recently been inactivated, increase the inactivation time (this texture obviously
-	// should not have been inactivated yet).
-
-	if (InactivationTime && LastInactivationSyncTime) {
-		if ((WW3D::Get_Sync_Time()-LastInactivationSyncTime)<InactivationTime) {
-			ExtendedInactivationTime=3*InactivationTime;
-		}
-		LastInactivationSyncTime=0;
-	}
-
-	if (ThumbnailLoadTask)
-	{
-		return;
-	}
-
-	// Don't invalidate procedural textures
-	if (IsProcedural)
-	{
-		return;
-	}
-
-	if (D3DTexture)
-	{
-		DX8Wrapper::Release_D3D_Resource(D3DTexture);
-		D3DTexture = nullptr;
-	}
-
-	Initialized=false;
-
-	LastAccessed=WW3D::Get_Sync_Time();*/
 }
 
 //**********************************************************************************************
