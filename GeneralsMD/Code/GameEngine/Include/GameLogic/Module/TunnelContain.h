@@ -168,9 +168,8 @@ private:
 	};
 
 	Coord3D toWorld(const Coord3D& offset) const;
-	Coord3D resolveExitStart(Object* obj) const;
 	static void rebindPassenger(Object* passenger, const Object* former, Object* replacement);
-	void exitToOffset(Object* obj, Bool quick, Bool requireContained);
+	void exitToOffset(Object* obj, Bool quick);
 	void unregisterTunnel(Bool died);
 	void updatePassengerBones();
 	void positionPassengerAtBone(Object* passenger);

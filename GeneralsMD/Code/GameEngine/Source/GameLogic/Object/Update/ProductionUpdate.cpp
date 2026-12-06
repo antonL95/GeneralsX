@@ -61,6 +61,7 @@
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/ReplaceSelfUpgrade.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -290,8 +291,26 @@ CanMakeType ProductionUpdate::canQueueUpgrade( const UpgradeTemplate *upgrade ) 
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+static Bool hasProductionUnitExit( const Object *producer )
+{
+	if( !producer )
+		return FALSE;
+	ExitInterface *exitInterface = producer->getObjectExitInterface();
+	if( !exitInterface )
+		return FALSE;
+	if( RetailFileLayers::enabled() )
+	{
+		ContainModuleInterface *contain = producer->getContain();
+		if( contain && contain->isTunnelContain() && exitInterface == contain->getContainExitInterface() )
+			return FALSE;
+	}
+	return TRUE;
+}
+
 CanMakeType ProductionUpdate::canQueueCreateUnit( const ThingTemplate *unitType ) const
 {
+	if( !hasProductionUnitExit( getObject() ) )
+		return CANMAKE_NO_PREREQ;
 	if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
 		return CANMAKE_QUEUE_FULL;
 
@@ -409,6 +428,9 @@ Bool ProductionUpdate::cancelUpgrade( const UpgradeTemplate *upgrade )
 Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, ProductionID productionID )
 {
 	const ProductionUpdateModuleData *data = getProductionUpdateModuleData();
+
+	if( !hasProductionUnitExit( getObject() ) )
+		return FALSE;
 
 	// if we can't create the unit do nothing
 	if( TheBuildAssistant->canMakeUnit( getObject(), unitType ) != CANMAKE_OK )
