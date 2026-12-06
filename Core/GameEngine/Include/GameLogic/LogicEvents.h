@@ -298,6 +298,14 @@ struct ShroudDeltaBatch
 	std::vector<ShroudCellDelta> deltas;
 };
 
+struct BridgeChangedEvent
+{
+};
+
+struct CameraAreaConstraintRecalcEvent
+{
+};
+
 struct StealthDetectionFeedback
 {
 	Int observingPlayerIndex = -1;
@@ -519,7 +527,9 @@ using LogicEvent = std::variant<
 	UISyncGroupSelection,
 	CameraShakeEvent,
 	DrawableCopyShroudStatus,
-	ShroudDeltaBatch>;
+	ShroudDeltaBatch,
+	BridgeChangedEvent,
+	CameraAreaConstraintRecalcEvent>;
 
 class LogicEventBuffer
 {
@@ -588,6 +598,8 @@ void play(const RadarObjectEvent& radar);
 void play(const RadarObjectLifecycle& radar);
 void play(const UIObjectChangedTeam& teamChange);
 void play(const ShroudDeltaBatch& batch);
+void play(const BridgeChangedEvent& event);
+void play(const CameraAreaConstraintRecalcEvent& event);
 void play(const StealthDetectionFeedback& feedback);
 void play(const ScriptCameraCommand& camera);
 void play(const ScriptUiCommand& command);

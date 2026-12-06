@@ -528,6 +528,24 @@ void GameLogic::postShroudDeltaBatch(const ShroudDeltaBatch& batch)
 		LogicEventPlayer::play(batch);
 }
 
+void GameLogic::notifyBridgeChanged()
+{
+	const BridgeChangedEvent event{};
+	if (buffersClientEvents() || isLoadingMap() || isLoadingSave())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
+void GameLogic::notifyCameraAreaConstraintRecalc()
+{
+	const CameraAreaConstraintRecalcEvent event{};
+	if (buffersClientEvents() || isLoadingMap() || isLoadingSave())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
 void GameLogic::setDrawableStealthLook(ObjectID id, StealthLookType look)
 {
 	const DrawableStealthLook stealth{id, look, FALSE, 0.0f, 0.0f, 0};

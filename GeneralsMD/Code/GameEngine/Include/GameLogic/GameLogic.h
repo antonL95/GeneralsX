@@ -186,6 +186,8 @@ public:
 	void notifyUIObjectChangedTeam(ObjectID id, Int oldPlayerIndex, Int newPlayerIndex);
 	void recordShroudDelta(Int cellX, Int cellY, Int playerIndex, CellShroudStatus level);
 	void postShroudDeltaBatch(const ShroudDeltaBatch& batch);
+	void notifyBridgeChanged();
+	void notifyCameraAreaConstraintRecalc();
 	void setDrawableStealthLook(ObjectID id, StealthLookType look);
 	void setDrawableStealthLook(ObjectID id, StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames);
 	void setDrawableEffectiveOpacity(ObjectID id, Real pulseFactor, Real explicitOpacity = -1.0f);
@@ -268,8 +270,18 @@ public:
 
 	//Kris: Cut setGameLoading() and replaced with setLoadingMap() and setLoadingSave() -- reason: nomenclature
 	//void setGameLoading( Bool loading ) { m_loadingScene = loading; }
-	void setLoadingMap( Bool loading ) { m_loadingMap = loading; }
-	void setLoadingSave( Bool loading ) { m_loadingSave = loading; }
+	void setLoadingMap( Bool loading )
+	{
+		m_loadingMap = loading;
+		if (!m_loadingMap && !m_loadingSave)
+			drainClientEvents();
+	}
+	void setLoadingSave( Bool loading )
+	{
+		m_loadingSave = loading;
+		if (!m_loadingMap && !m_loadingSave)
+			drainClientEvents();
+	}
 	void setClearingGameData( Bool clearing ) { m_clearingGameData = clearing; }
 
 	void setGameMode( GameMode mode );

@@ -741,6 +741,18 @@ void LogicEventPlayer::play(const ShroudDeltaBatch& batch)
 		TheRadar->endSetShroudLevel();
 }
 
+void LogicEventPlayer::play(const BridgeChangedEvent&)
+{
+	if (TheTacticalView)
+		TheTacticalView->onBridgeChanged();
+}
+
+void LogicEventPlayer::play(const CameraAreaConstraintRecalcEvent&)
+{
+	if (TheTacticalView)
+		TheTacticalView->forceCameraAreaConstraintRecalc();
+}
+
 void LogicEventPlayer::play(const DrawableStealthLook& stealth)
 {
 	Object* object = TheGameLogic->findObjectByID(stealth.objectID);

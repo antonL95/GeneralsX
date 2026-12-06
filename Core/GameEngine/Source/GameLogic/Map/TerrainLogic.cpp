@@ -1555,14 +1555,10 @@ void TerrainLogic::addBridgeToLogic(BridgeInfo *pInfo, Dict *props, AsciiString 
 	PathfindLayerEnum layer = TheAI->pathfinder()->addBridge(pBridge);
 	pBridge->setLayer(layer);
 
-	if (TheTacticalView) {
-		TheTacticalView->onBridgeChanged();
-	}
+	if (TheGameLogic)
+		TheGameLogic->notifyBridgeChanged();
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Adds a bridge's info get height function for logical terrain */
-//-------------------------------------------------------------------------------------------------
 void TerrainLogic::addLandmarkBridgeToLogic(Object *bridgeObj)
 {
 	Bridge *pBridge = newInstance(Bridge)(bridgeObj);
@@ -1571,9 +1567,8 @@ void TerrainLogic::addLandmarkBridgeToLogic(Object *bridgeObj)
 	PathfindLayerEnum layer = TheAI->pathfinder()->addBridge(pBridge);
 	pBridge->setLayer(layer);
 
-	if (TheTacticalView) {
-		TheTacticalView->onBridgeChanged();
-	}
+	if (TheGameLogic)
+		TheGameLogic->notifyBridgeChanged();
 }
 
 void TerrainLogic::syncAuthoredRamps(Object* object)
@@ -1947,9 +1942,8 @@ void TerrainLogic::updateBridgeDamageStates()
 		pBridge = pBridge->getNext();
 	}
 	m_bridgeDamageStatesChanged = true;
-	if (TheTacticalView) {
-		TheTacticalView->onBridgeChanged();
-	}
+	if (TheGameLogic)
+		TheGameLogic->notifyBridgeChanged();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2079,9 +2073,8 @@ void TerrainLogic::deleteBridges()
 	}
 	m_bridgeListHead = nullptr;
 
-	if (bridgesChanged && TheTacticalView) {
-		TheTacticalView->onBridgeChanged();
-	}
+	if (bridgesChanged && TheGameLogic)
+		TheGameLogic->notifyBridgeChanged();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2143,9 +2136,8 @@ void TerrainLogic::deleteBridge( Bridge *bridge )
 	// delete the bridge in question
 	deleteInstance(bridge);
 
-	if (TheTacticalView) {
-		TheTacticalView->onBridgeChanged();
-	}
+	if (TheGameLogic)
+		TheGameLogic->notifyBridgeChanged();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2731,7 +2723,8 @@ void TerrainLogic::setActiveBoundary(Int newActiveBoundary)
 	// Don't do a newMap on the pathfinder - It uses the largest active boundary to start.  jba.
 	//TheAI->pathfinder()->newMap();
 
-	TheTacticalView->forceCameraAreaConstraintRecalc();
+	if (TheGameLogic)
+		TheGameLogic->notifyCameraAreaConstraintRecalc();
 }
 
 // ------------------------------------------------------------------------------------------------
