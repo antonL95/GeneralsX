@@ -51,7 +51,7 @@ void LogicEventPlayer::play(const ParticleStop& stop)
 
 void LogicEventPlayer::play(const ParticleDestroyAttached& destroy)
 {
-	const Object* object = TheGameLogic->findObjectByID(destroy.objectID);
+	Object* object = TheGameLogic->findObjectByID(destroy.objectID);
 	if (object)
 		TheParticleSystemManager->destroyAttachedSystems(object);
 }
