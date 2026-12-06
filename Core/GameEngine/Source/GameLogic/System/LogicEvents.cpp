@@ -55,3 +55,29 @@ void GameLogic::destroyAttachedParticles(ObjectID id)
 	else
 		LogicEventPlayer::play(destroy);
 }
+
+void GameLogic::setEvaShouldPlay(EvaMessage message)
+{
+	const EvaSetShouldPlay eva{message};
+	if (buffersClientEvents())
+		m_clientEvents->append(eva);
+	else
+		LogicEventPlayer::play(eva);
+}
+
+void GameLogic::setEvaEnabled(Bool enabled)
+{
+	const EvaSetEnabled eva{enabled};
+	if (buffersClientEvents())
+		m_clientEvents->append(eva);
+	else
+		LogicEventPlayer::play(eva);
+}
+
+void GameLogic::playRetailEva(const RetailEvaEvent& event)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}

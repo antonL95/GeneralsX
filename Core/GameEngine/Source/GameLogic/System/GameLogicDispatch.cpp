@@ -2777,7 +2777,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 			{
 				TheRadar->createEvent(object->getPosition(), RADAR_EVENT_INFORMATION);
 				if (ThePlayerList->getLocalPlayer()->getRelationship(msgPlayer->getDefaultTeam()) == ALLIES)
-					TheEva->setShouldPlay(EVA_BeaconDetected);
+					TheGameLogic->setEvaShouldPlay(EVA_BeaconDetected);
 			}
 
 			TheControlBar->markUIDirty(); // check if we should grey out the button

@@ -33,6 +33,7 @@
 #include "GameLogic/ObjectIter.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -793,34 +794,42 @@ void xfer(Xfer* xfer, Bool present)
 	});
 }
 
-void queue(const Player *recipient, const AsciiString &name, const Coord3D *position, Ping ping,
-	const Coord3D *radarPosition)
+void playRecorded(const RetailEvaEvent& record)
 {
-	if (TheGameLogic)
-		TheGameLogic->drainClientEvents();
-	if (!RetailFileLayers::enabled() || !recipient || !ThePlayerList || recipient != rts::getObservedOrLocalPlayer_Safe() || !TheGameLogic)
+	if (!RetailFileLayers::enabled() || !ThePlayerList || !TheGameLogic)
 		return;
+	if (record.recipientPlayerIndex < 0 || record.recipientPlayerIndex >= ThePlayerList->getPlayerCount())
+		return;
+	const Player* recipient = ThePlayerList->getNthPlayer(record.recipientPlayerIndex);
+	if (!recipient || recipient != rts::getObservedOrLocalPlayer_Safe())
+		return;
+
+	const auto frame = TheGameLogic->getFrame();
+	AsciiString name = record.name;
+	if (record.secondDamageFallback.isNotEmpty() && isCoolingDownOrPending(name, frame))
+		name = record.secondDamageFallback;
+
 	const auto key = eventKey(name);
 	const Event* event = findEvent(key);
-	const Coord3D* location = radarPosition ? radarPosition : position;
-	if (location && TheRadar && ping != Ping::None)
+	const Coord3D* position = record.position ? &*record.position : nullptr;
+	const Coord3D* location = record.radarPosition ? &*record.radarPosition : position;
+	if (location && TheRadar && record.ping != Ping::None)
 	{
-		const Bool jumpTo = ping == Ping::Attack || !event || event->jumpTo;
-		const RadarEventType type = radarType(ping);
-		if (ping == Ping::Generic || ping == Ping::Upgrade)
+		const Bool jumpTo = record.ping == Ping::Attack || !event || event->jumpTo;
+		const RadarEventType type = radarType(record.ping);
+		if (record.ping == Ping::Generic || record.ping == Ping::Upgrade)
 			TheRadar->createEvent(location, type, 4.0f, jumpTo);
-		else if (ping == Ping::JumpOnly)
+		else if (record.ping == Ping::JumpOnly)
 		{
 			if (event && jumpTo)
 				TheRadar->tryEvent(type, location);
 		}
-		else if (ping == Ping::Attack || event || name.isEmpty())
+		else if (record.ping == Ping::Attack || event || name.isEmpty())
 			TheRadar->tryEvent(type, location, jumpTo);
 	}
 	if (!event)
 		return;
 
-	const auto frame = TheGameLogic->getFrame();
 	const UnsignedInt end = cooldownEnd(key, *event);
 	if (frame < end)
 	{
@@ -831,6 +840,22 @@ void queue(const Player *recipient, const AsciiString &name, const Coord3D *posi
 	if (std::any_of(s_pending.begin(), s_pending.end(), [event](const Pending &pending) { return pending.event == event; }))
 		return;
 	s_pending.push_back({event, name, frame, position ? *position : Coord3D{}, position != nullptr});
+}
+
+void queue(const Player *recipient, const AsciiString &name, const Coord3D *position, Ping ping,
+	const Coord3D *radarPosition)
+{
+	if (!RetailFileLayers::enabled() || !recipient || !ThePlayerList || !TheGameLogic)
+		return;
+	RetailEvaEvent record;
+	record.recipientPlayerIndex = recipient->getPlayerIndex();
+	record.name = name;
+	if (position)
+		record.position = *position;
+	record.ping = ping;
+	if (radarPosition)
+		record.radarPosition = *radarPosition;
+	TheGameLogic->playRetailEva(record);
 }
 
 Bool getLastPlayed(const AsciiString &name, UnsignedInt &frame, Coord3D *position)
@@ -1020,12 +1045,16 @@ void underAttack(Object &object, const DamageInfo &damage)
 
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	const auto deadline = s_secondDamageDeadlines.find(object.getID());
+	RetailEvaEvent record;
+	record.recipientPlayerIndex = owner->getPlayerIndex();
+	record.name = selected;
 	if (substitutable && isAuthoredEvent(events.evaEventSecondDamageFarFromFirstOwner) &&
-		(deadline == s_secondDamageDeadlines.end() || deadline->second <= frame) &&
-		isCoolingDownOrPending(selected, frame))
-		selected = events.evaEventSecondDamageFarFromFirstOwner;
-
-	queue(owner, selected, object.getPosition(), object.friend_getRadarData() ? Ping::Attack : Ping::None);
+		(deadline == s_secondDamageDeadlines.end() || deadline->second <= frame))
+		record.secondDamageFallback = events.evaEventSecondDamageFarFromFirstOwner;
+	if (const Coord3D* pos = object.getPosition())
+		record.position = *pos;
+	record.ping = object.friend_getRadarData() ? Ping::Attack : Ping::None;
+	TheGameLogic->playRetailEva(record);
 	blockSecondDamageNearby(object, frame);
 }
 #endif

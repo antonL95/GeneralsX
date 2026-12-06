@@ -6093,12 +6093,11 @@ void Object::onDie( DamageInfo *damageInfo )
 	{
 		if (isKindOf(KINDOF_STRUCTURE) && isKindOf(KINDOF_MP_COUNT_FOR_VICTORY))
 		{
-			TheEva->setShouldPlay(EVA_BuldingLost);
+			TheGameLogic->setEvaShouldPlay(EVA_BuldingLost);
 		}
 		else if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE))
 		{
-			TheEva->setShouldPlay(EVA_UnitLost);
-			//Create a fake radar event so the user can use the spacebar to quickly jump to this!
+			TheGameLogic->setEvaShouldPlay(EVA_UnitLost);
 			TheRadar->tryEvent( RADAR_EVENT_FAKE, getPosition() );
 		}
 	}

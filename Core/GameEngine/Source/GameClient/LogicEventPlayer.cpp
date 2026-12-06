@@ -1,9 +1,11 @@
 #include "PreRTS.h"
 
 #include "Common/GameAudio.h"
+#include "GameClient/Eva.h"
 #include "GameClient/FXList.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/RetailEva.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/LogicEvents.h"
@@ -52,6 +54,23 @@ void LogicEventPlayer::play(const ParticleDestroyAttached& destroy)
 	const Object* object = TheGameLogic->findObjectByID(destroy.objectID);
 	if (object)
 		TheParticleSystemManager->destroyAttachedSystems(object);
+}
+
+void LogicEventPlayer::play(const EvaSetShouldPlay& eva)
+{
+	if (TheEva)
+		TheEva->setShouldPlay(eva.message);
+}
+
+void LogicEventPlayer::play(const EvaSetEnabled& eva)
+{
+	if (TheEva)
+		TheEva->setEvaEnabled(eva.enabled);
+}
+
+void LogicEventPlayer::play(const RetailEvaEvent& eva)
+{
+	RetailEva::playRecorded(eva);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

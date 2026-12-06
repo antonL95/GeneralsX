@@ -6,6 +6,9 @@
 
 #include "Common/AudioEventRTS.h"
 #include "GameClient/FXPlayback.h"
+#include "GameClient/RetailEva.h"
+
+enum EvaMessage CPP_11(: Int);
 
 class Drawable;
 class ParticleSystemTemplate;
@@ -39,7 +42,35 @@ struct ParticleDestroyAttached
 	ObjectID objectID = INVALID_ID;
 };
 
-using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn, ParticleStop, ParticleDestroyAttached>;
+struct EvaSetShouldPlay
+{
+	EvaMessage message;
+};
+
+struct EvaSetEnabled
+{
+	Bool enabled = TRUE;
+};
+
+struct RetailEvaEvent
+{
+	Int recipientPlayerIndex = -1;
+	AsciiString name;
+	AsciiString secondDamageFallback;
+	std::optional<Coord3D> position;
+	RetailEva::Ping ping = RetailEva::Ping::None;
+	std::optional<Coord3D> radarPosition;
+};
+
+using LogicEvent = std::variant<
+	AudioEventRTS,
+	FXPlayback,
+	ParticleSpawn,
+	ParticleStop,
+	ParticleDestroyAttached,
+	EvaSetShouldPlay,
+	EvaSetEnabled,
+	RetailEvaEvent>;
 
 class LogicEventBuffer
 {
@@ -63,5 +94,8 @@ void play(const FXPlayback& fx);
 void play(const ParticleSpawn& spawn);
 void play(const ParticleStop& stop);
 void play(const ParticleDestroyAttached& destroy);
+void play(const EvaSetShouldPlay& eva);
+void play(const EvaSetEnabled& eva);
+void play(const RetailEvaEvent& eva);
 void play(const LogicEvent& event);
 }

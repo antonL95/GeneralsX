@@ -1194,10 +1194,9 @@ void SpecialAbilityUpdate::startPreparation()
       if (draw)
         draw->setAnimationCompletionTime(data->m_preparationFrames);
 
-      //Warn the victim so he might have a chance to react!
       if( target && target->isLocallyViewed() )
       {
-        TheEva->setShouldPlay( EVA_BuildingBeingStolen );
+        TheGameLogic->setEvaShouldPlay( EVA_BuildingBeingStolen );
       }
       if (!RetailFileLayers::enabled())
         TheRadar->tryInfiltrationEvent(target);
@@ -1230,10 +1229,9 @@ void SpecialAbilityUpdate::startPreparation()
                                                        MAKE_MODELCONDITION_MASK( MODELCONDITION_FIRING_A ) );
         }
 
-        //Warn the victim so he might have a chance to react!
         if( spTemplate->getSpecialPowerType() == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING && target && target->isLocallyViewed() )
         {
-          TheEva->setShouldPlay( EVA_BuildingBeingStolen );
+          TheGameLogic->setEvaShouldPlay( EVA_BuildingBeingStolen );
         }
         TheRadar->tryInfiltrationEvent( target );
 
@@ -1640,10 +1638,9 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
         break; // we do not want to set a neutral building to our team if we are not in it, that would be confusing!
       }
 
-      //Play the "building stolen" EVA event if the local player is the victim!
       if( target && target->isLocallyViewed() )
       {
-        TheEva->setShouldPlay( EVA_BuildingStolen );
+        TheGameLogic->setEvaShouldPlay( EVA_BuildingStolen );
       }
 
 			Team* newTeam = object->getControllingPlayer()->getDefaultTeam();
@@ -1725,10 +1722,9 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
           if (controller)
             controller->getScoreKeeper()->addMoneyEarned( cash );
 
-          //Play the "cash stolen" EVA event if the local player is the victim!
           if( target && target->isLocallyViewed() )
           {
-            TheEva->setShouldPlay( EVA_CashStolen );
+            TheGameLogic->setEvaShouldPlay( EVA_CashStolen );
           }
 
           //Display cash income floating over the blacklotus

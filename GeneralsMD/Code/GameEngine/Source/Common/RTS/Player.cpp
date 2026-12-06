@@ -1761,16 +1761,15 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
   {
     if ( localPlayer == structure->getControllingPlayer() )
     {
-		  TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_ParticleCannon);
+		  TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Own_ParticleCannon);
     }
     else if ( localPlayer->getRelationship(structure->getTeam()) != ENEMIES )
     {
-      // Note: treating NEUTRAL as ally. Is this correct?
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_ParticleCannon);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Ally_ParticleCannon);
     }
     else
     {
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Enemy_ParticleCannon);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Enemy_ParticleCannon);
     }
   }
 
@@ -1780,16 +1779,15 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
   {
     if ( localPlayer == structure->getControllingPlayer() )
     {
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_Nuke);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Own_Nuke);
     }
     else if ( localPlayer->getRelationship(structure->getTeam()) != ENEMIES )
     {
-      // Note: treating NEUTRAL as ally. Is this correct?
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_Nuke);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Ally_Nuke);
     }
     else
     {
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Enemy_Nuke);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Enemy_Nuke);
     }
   }
 
@@ -1797,16 +1795,15 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
   {
     if ( localPlayer == structure->getControllingPlayer() )
     {
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_ScudStorm);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Own_ScudStorm);
     }
     else if ( localPlayer->getRelationship(structure->getTeam()) != ENEMIES )
     {
-      // Note: treating NEUTRAL as ally. Is this correct?
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_ScudStorm);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Ally_ScudStorm);
     }
     else
     {
-      TheEva->setShouldPlay(EVA_SuperweaponDetected_Enemy_ScudStorm);
+      TheGameLogic->setEvaShouldPlay(EVA_SuperweaponDetected_Enemy_ScudStorm);
     }
   }
 }
@@ -3094,9 +3091,8 @@ Bool Player::setRankLevel(Int newLevel)
 	{
 		if( m_levelUp )
 		{
-			//Play an EVA sound
 			if (isLocalPlayer())
-				TheEva->setShouldPlay( EVA_GeneralLevelUp );
+				TheGameLogic->setEvaShouldPlay( EVA_GeneralLevelUp );
 		}
 
 		// notify of rank-change first

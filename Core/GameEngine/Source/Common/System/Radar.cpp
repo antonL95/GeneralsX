@@ -1133,11 +1133,10 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 		}
 		else if( obj->isKindOf( KINDOF_STRUCTURE ) && obj->isKindOf( KINDOF_MP_COUNT_FOR_VICTORY ) )
 		{
-			// play EVA. If its our object, play Base under attack.
 			if (obj->getControllingPlayer()->isLocalPlayer())
-				TheEva->setShouldPlay(EVA_BaseUnderAttack);
+				TheGameLogic->setEvaShouldPlay(EVA_BaseUnderAttack);
 			else if (player->getRelationship(obj->getTeam()) == ALLIES)
-				TheEva->setShouldPlay(EVA_AllyUnderAttack);
+				TheGameLogic->setEvaShouldPlay(EVA_AllyUnderAttack);
 
 			// display message
 			TheInGameUI->message( "RADAR:StructureUnderAttack" );

@@ -6235,7 +6235,7 @@ void ScriptActions::doUndoRevealMapAtWaypointPermanent(const AsciiString& lookNa
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doEvaEnabledDisabled(Bool setEnabled)
 {
-	TheEva->setEvaEnabled(setEnabled);
+	TheGameLogic->setEvaEnabled(setEnabled);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -738,82 +738,75 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
     {
       if ( localPlayer == getObject()->getControllingPlayer() )
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Own_ParticleCannon);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Own_ParticleCannon);
       }
       else if (relationship != ENEMIES)
       {
-        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Ally_ParticleCannon);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Ally_ParticleCannon);
       }
       else
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Enemy_ParticleCannon);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Enemy_ParticleCannon);
       }
     }
     else if( type == SPECIAL_NEUTRON_MISSILE || type == NUKE_SPECIAL_NEUTRON_MISSILE || type == SUPW_SPECIAL_NEUTRON_MISSILE )
     {
       if ( localPlayer == getObject()->getControllingPlayer() )
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Own_Nuke);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Own_Nuke);
       }
       else if (relationship != ENEMIES)
       {
-        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Ally_Nuke);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Ally_Nuke);
       }
       else
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Enemy_Nuke);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Enemy_Nuke);
       }
     }
 		else if (type == SPECIAL_SCUD_STORM)
     {
       if ( localPlayer == getObject()->getControllingPlayer() )
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Own_ScudStorm);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Own_ScudStorm);
       }
       else if (relationship != ENEMIES)
       {
-        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Ally_ScudStorm);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Ally_ScudStorm);
       }
       else
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Enemy_ScudStorm);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Enemy_ScudStorm);
       }
     }
 		else if (type == SPECIAL_GPS_SCRAMBLER || type == SLTH_SPECIAL_GPS_SCRAMBLER )
     {
-			// This is Ghetto.  Voices should be ini lines in the special power entry.  You shouldn't have to
-			// add to an enum to get a new voice
       if ( localPlayer == getObject()->getControllingPlayer() )
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Own_GPS_Scrambler);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Own_GPS_Scrambler);
       }
       else if (relationship != ENEMIES)
       {
-        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Ally_GPS_Scrambler);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Ally_GPS_Scrambler);
       }
       else
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Enemy_GPS_Scrambler);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Enemy_GPS_Scrambler);
       }
     }
 		else if (type == SPECIAL_SNEAK_ATTACK)
     {
       if ( localPlayer == getObject()->getControllingPlayer() )
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Own_Sneak_Attack);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Own_Sneak_Attack);
       }
       else if (relationship != ENEMIES)
       {
-        // Note: counting relationship NEUTRAL as ally. Not sure if this makes a difference???
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Ally_Sneak_Attack);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Ally_Sneak_Attack);
       }
       else
       {
-        TheEva->setShouldPlay(EVA_SuperweaponLaunched_Enemy_Sneak_Attack);
+        TheGameLogic->setEvaShouldPlay(EVA_SuperweaponLaunched_Enemy_Sneak_Attack);
       }
     }
 	}

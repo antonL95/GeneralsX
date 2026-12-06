@@ -63,7 +63,9 @@ class Team;
 class CommandList;
 class GameMessage;
 class LoadScreen;
+enum EvaMessage CPP_11(: Int);
 class LogicEventBuffer;
+struct RetailEvaEvent;
 class FXList;
 struct ParticleSpawn;
 class AudioEventRTS;
@@ -120,6 +122,9 @@ public:
 	ParticleSystemID startParticles(ParticleSpawn spawn);
 	void stopParticles(ParticleSystemID id);
 	void destroyAttachedParticles(ObjectID id);
+	void setEvaShouldPlay(EvaMessage message);
+	void setEvaEnabled(Bool enabled);
+	void playRetailEva(const RetailEvaEvent& event);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

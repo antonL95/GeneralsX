@@ -279,11 +279,10 @@ UpdateSleepTime StealthDetectorUpdate::update()
  						// ui msg
  						TheInGameUI->message( TheGameText->fetch( "MESSAGE:StealthDiscovered" ) );
 
-            // If revealing this unit is suppose to cause an Eva event, do it
             EvaMessage message = stealth->getEnemyDetectionEvaEvent();
-            if ( message != EVA_Invalid && TheEva != nullptr )
+            if ( message != EVA_Invalid )
             {
-              TheEva->setShouldPlay( message );
+              TheGameLogic->setEvaShouldPlay( message );
             }
 					}
 
@@ -315,11 +314,10 @@ UpdateSleepTime StealthDetectorUpdate::update()
  						// ui msg
  						TheInGameUI->message( TheGameText->fetch( "MESSAGE:StealthNeutralized" ) );
 
-            // If revealing this unit is suppose to cause an Eva event, do it
             EvaMessage message = stealth->getOwnDetectionEvaEvent();
-            if ( message != EVA_Invalid && TheEva != nullptr )
+            if ( message != EVA_Invalid )
             {
-              TheEva->setShouldPlay( message );
+              TheGameLogic->setEvaShouldPlay( message );
             }
 					}
 

@@ -12,6 +12,7 @@ class Player;
 class SpecialPowerTemplate;
 class Xfer;
 struct Coord3D;
+struct RetailEvaEvent;
 
 namespace RetailEva
 {
@@ -36,6 +37,7 @@ void scoredKill(const Object& killer, const Object& victim);
 void xfer(Xfer* xfer, Bool present);
 void queue(const Player *recipient, const AsciiString &name, const Coord3D *position = nullptr,
 	Ping ping = Ping::None, const Coord3D *radarPosition = nullptr);
+void playRecorded(const RetailEvaEvent& record);
 void markFirstSighted(const Object& object);
 #if !RTS_GENERALS
 void underAttack(Object &object, const DamageInfo &damage);
