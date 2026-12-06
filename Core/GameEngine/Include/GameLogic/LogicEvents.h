@@ -308,6 +308,11 @@ struct ScriptCameraCommand
 		ClipDepthMultiplier,
 		RestrictToArea,
 		ForceRedraw,
+		MotionBlurJump,
+		MotionBlur,
+		MotionBlurFollow,
+		MotionBlurEndFollow,
+		BlackWhiteMode,
 	};
 
 	Kind kind = Kind::Follow;

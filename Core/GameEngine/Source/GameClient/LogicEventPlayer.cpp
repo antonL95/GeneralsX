@@ -4,6 +4,7 @@
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
 #include "Common/Radar.h"
+#include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Display.h"
 #include "GameClient/LookAtXlat.h"
@@ -587,6 +588,62 @@ void LogicEventPlayer::play(const ScriptCameraCommand& camera)
 		break;
 	case Kind::ForceRedraw:
 		view->forceRedraw();
+		break;
+	case Kind::MotionBlurJump:
+	{
+		Bool passed = FALSE;
+		if (view->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER))
+		{
+			passed = TRUE;
+			const FilterModes mode = camera.flag ? FM_VIEW_MB_IN_AND_OUT_SATURATE : FM_VIEW_MB_IN_AND_OUT_ALPHA;
+			if (!view->setViewFilterMode(mode))
+			{
+				view->setViewFilter(FT_NULL_FILTER);
+				passed = FALSE;
+			}
+			if (passed)
+			{
+				view->setUserControlled(false);
+				view->setViewFilterPos(&position);
+			}
+		}
+		if (!passed)
+		{
+			view->setUserControlled(false);
+			view->lookAt(&position);
+		}
+		break;
+	}
+	case Kind::MotionBlur:
+		if (view->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER))
+		{
+			const Bool zoomIn = camera.count != 0;
+			const FilterModes mode = camera.flag
+				? (zoomIn ? FM_VIEW_MB_IN_SATURATE : FM_VIEW_MB_OUT_SATURATE)
+				: (zoomIn ? FM_VIEW_MB_IN_ALPHA : FM_VIEW_MB_OUT_ALPHA);
+			if (!view->setViewFilterMode(mode))
+				view->setViewFilter(FT_NULL_FILTER);
+		}
+		break;
+	case Kind::MotionBlurFollow:
+		view->setViewFilterMode(static_cast<FilterModes>(FM_VIEW_MB_PAN_ALPHA + camera.count));
+		view->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER);
+		break;
+	case Kind::MotionBlurEndFollow:
+		view->setViewFilterMode(FM_VIEW_MB_END_PAN_ALPHA);
+		view->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER);
+		break;
+	case Kind::BlackWhiteMode:
+		if (camera.flag)
+		{
+			view->setViewFilterMode(FM_VIEW_BW_BLACK_AND_WHITE);
+			view->setViewFilter(FT_VIEW_BW_FILTER);
+			view->setFadeParameters(camera.count, 1);
+		}
+		else if (view->getViewFilterType() == FT_VIEW_BW_FILTER)
+		{
+			view->setFadeParameters(camera.count, -1);
+		}
 		break;
 	}
 }

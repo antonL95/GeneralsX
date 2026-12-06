@@ -3072,68 +3072,20 @@ void ScriptActions::doCameraMotionBlurJump(const AsciiString& waypointName, Bool
 		return;
 	}
 
-	Bool passed = FALSE;	//assume all filters were applied correctly.
-	Coord3D pos = *way->getLocation();
-	if (TheTacticalView->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER))
-	{
-		passed = TRUE;
-		if (saturate) {
-			if (!TheTacticalView->setViewFilterMode(FM_VIEW_MB_IN_AND_OUT_SATURATE))
-			{
-				//failed to set filter so restore default state
-				TheTacticalView->setViewFilter(FT_NULL_FILTER);
-				passed = FALSE;
-			}
-		} else {
-			if (!TheTacticalView->setViewFilterMode(FM_VIEW_MB_IN_AND_OUT_ALPHA))
-			{
-				//failed to set filter so restore default state
-				TheTacticalView->setViewFilter(FT_NULL_FILTER);
-				passed = FALSE;
-			};
-		}
-		if (passed)
-		{
-			TheTacticalView->setUserControlled(false);
-			TheTacticalView->setViewFilterPos(&pos);
-		}
-	}
-	if (!passed)
-	{
-		//if we failed to apply the filter, we still need to get the camera to the target
-		//so do it another way:
-		TheTacticalView->setUserControlled(false);
-		TheTacticalView->lookAt(&pos);
-	}
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::MotionBlurJump;
+	command.position = *way->getLocation();
+	command.flag = saturate;
+	TheGameLogic->postScriptCameraCommand(command);
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doCameraMotionBlurJump - zoom in at the current location, jump to waypoint, and zoom out.*/
-//-------------------------------------------------------------------------------------------------
 void ScriptActions::doCameraMotionBlur(Bool zoomIn, Bool saturate)
 {
-	if (TheTacticalView->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER))
-	{
-		FilterModes mode;
-		if (saturate) {
-			if (zoomIn) {
-				mode = FM_VIEW_MB_IN_SATURATE;
-			} else {
-				mode = FM_VIEW_MB_OUT_SATURATE;
-			}
-		} else {
-			if (zoomIn) {
-				mode = FM_VIEW_MB_IN_ALPHA;
-			} else {
-				mode = FM_VIEW_MB_OUT_ALPHA;
-			}
-		}
-		if (!TheTacticalView->setViewFilterMode(mode))
-		{
-			//failed to set the filter so restore everything to normal
-			TheTacticalView->setViewFilter(FT_NULL_FILTER);
-		}
-	}
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::MotionBlur;
+	command.count = zoomIn ? 1 : 0;
+	command.flag = saturate;
+	TheGameLogic->postScriptCameraCommand(command);
 }
 
 static PlayerMaskType getHumanPlayerMask()
@@ -3887,20 +3839,11 @@ void ScriptActions::doLetterBoxMode(Bool startLetterbox)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doBlackWhiteMode(Bool startBWMode, Int frames)
 {
-	if (startBWMode)
-	{
-		TheTacticalView->setViewFilterMode(FM_VIEW_BW_BLACK_AND_WHITE);
-		TheTacticalView->setViewFilter(FT_VIEW_BW_FILTER);
-		TheTacticalView->setFadeParameters(frames, 1);
-	}
-	else
-	{
-		if ((TheTacticalView->getViewFilterType()) == FT_VIEW_BW_FILTER)
-		{
-			//mode already set, turn it off
-			TheTacticalView->setFadeParameters(frames, -1);
-		}
-	}
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::BlackWhiteMode;
+	command.flag = startBWMode;
+	command.count = frames;
+	TheGameLogic->postScriptCameraCommand(command);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -8438,13 +8381,20 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doCameraMotionBlurJump(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
 			return;
 		case ScriptAction::CAMERA_MOTION_BLUR_FOLLOW:
-			TheTacticalView->setViewFilterMode((FilterModes)(FM_VIEW_MB_PAN_ALPHA+pAction->getParameter(0)->getInt()));
-			TheTacticalView->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER);
+		{
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::MotionBlurFollow;
+			command.count = pAction->getParameter(0)->getInt();
+			TheGameLogic->postScriptCameraCommand(command);
 			return;
+		}
 		case ScriptAction::CAMERA_MOTION_BLUR_END_FOLLOW:
-			TheTacticalView->setViewFilterMode(FM_VIEW_MB_END_PAN_ALPHA);
-			TheTacticalView->setViewFilter(FT_VIEW_MOTION_BLUR_FILTER);
+		{
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::MotionBlurEndFollow;
+			TheGameLogic->postScriptCameraCommand(command);
 			return;
+		}
 		case ScriptAction::FREEZE_TIME:
 			doFreezeTime();
 			return;
