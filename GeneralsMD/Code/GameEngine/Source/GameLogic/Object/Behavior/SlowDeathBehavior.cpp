@@ -343,9 +343,13 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 				physics->setAllowToFall(true);
 				physics->applyForce(&force);
 				physics->setExtraBounciness(-1.0);					// we don't want this guy to bounce at all
-				const Real extraFriction = LogicRate::isRetailRate()
-					? (LogicRate::pow6(0.85f) - LogicRate::pow6(0.95f))
-					: (-3 * SECONDS_PER_LOGICFRAME_REAL);
+				Real extraFriction = -3 * SECONDS_PER_LOGICFRAME_REAL;
+				if (LogicRate::isRetailRate())
+				{
+					const Real baseFriction = physics->getForwardFriction();
+					const Real retention = (1.0f - baseFriction) / LogicRate::expNeg(3.0f * SECONDS_PER_LOGICFRAME_REAL);
+					extraFriction = (1.0f - retention) - baseFriction;
+				}
 				physics->setExtraFriction(extraFriction);
 				physics->setAllowBouncing(true);
 				Real orientation = WWMath::Atan2Origin(force.y, force.x);

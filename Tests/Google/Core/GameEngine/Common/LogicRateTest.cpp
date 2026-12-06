@@ -96,3 +96,18 @@ TEST(LogicRateTest, ClassDRetailQuantizationActiveAt30AndNoOpAt5)
 			EXPECT_EQ(frame % step, 0u);
 	}
 }
+
+TEST(LogicRateTest, FiveHzFrictionRateReductionUsesActualBaseFriction)
+{
+	ScopedLogicRate guard(5);
+	const float dt = LogicRate::secondsPerFrameReal();
+	const float base10 = LogicRate::expDecayFactor(10.0f);
+	const float retention10 = (1.0f - base10) / LogicRate::expNeg(3.0f * dt);
+	const float extra10 = (1.0f - retention10) - base10;
+	EXPECT_NEAR(base10 + extra10, LogicRate::expDecayFactor(7.0f), 1e-5f);
+
+	const float base1 = LogicRate::expDecayFactor(1.0f);
+	const float retention1 = (1.0f - base1) / LogicRate::expNeg(3.0f * dt);
+	const float extra1 = (1.0f - retention1) - base1;
+	EXPECT_LT(base1 + extra1, 0.0f);
+}
