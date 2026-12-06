@@ -150,6 +150,9 @@ public:
 	void setDrawableIndicatorColor(ObjectID id, Int color);
 	void reactDrawableToBodyDamageStateChange(ObjectID id, BodyDamageType newState);
 	void reactDrawableToGeometryChange(ObjectID id);
+	void setDrawableAnimationLoopDuration(ObjectID id, UnsignedInt numFrames);
+	void setDrawableAnimationCompletionTime(ObjectID id, UnsignedInt numFrames);
+	void setDrawableAnimationFrame(ObjectID id, Int frame);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

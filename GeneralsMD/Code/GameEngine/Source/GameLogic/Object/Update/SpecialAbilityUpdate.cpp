@@ -866,10 +866,7 @@ void SpecialAbilityUpdate::startPacking(Bool success)
   sound.setObjectID( getObject()->getID() );
   TheGameLogic->playSound(sound);
 
-  //Sync the animation length to the time it'll take to pack.
-  Drawable* draw = getObject()->getDrawable();
-  if (draw)
-    draw->setAnimationCompletionTime( m_animFrames );
+  TheGameLogic->setDrawableAnimationCompletionTime( getObject()->getID(), m_animFrames );
   AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
   if (ai)
     ai->aiBusy(CMD_FROM_AI);
@@ -923,10 +920,7 @@ void SpecialAbilityUpdate::startUnpacking()
   sound.setObjectID( getObject()->getID() );
   TheGameLogic->playSound(sound);
 
-  //Sync the animation length to the time it'll take to unpack.
-  Drawable* draw = getObject()->getDrawable();
-  if (draw)
-    draw->setAnimationCompletionTime( m_animFrames );
+  TheGameLogic->setDrawableAnimationCompletionTime( getObject()->getID(), m_animFrames );
   AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
   if (ai)
     ai->aiBusy(CMD_FROM_AI);
@@ -1190,9 +1184,7 @@ void SpecialAbilityUpdate::startPreparation()
 
       getObject()->clearAndSetModelConditionFlags( MAKE_MODELCONDITION_MASK( MODELCONDITION_UNPACKING ),
                                                    MAKE_MODELCONDITION_MASK( MODELCONDITION_RAISING_FLAG ) );
-      Drawable* draw = getObject()->getDrawable();
-      if (draw)
-        draw->setAnimationCompletionTime(data->m_preparationFrames);
+      TheGameLogic->setDrawableAnimationCompletionTime(getObject()->getID(), data->m_preparationFrames);
 
       if( target && target->isLocallyViewed() )
       {

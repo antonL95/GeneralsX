@@ -6278,7 +6278,7 @@ void Object::adjustModelConditionForWeaponStatus()
 				{
 					UnsignedInt preAttackDone = w->getPreAttackFinishedFrame();
 					if (preAttackDone > now)
-						m_drawable->setAnimationLoopDuration(preAttackDone - now);
+						TheGameLogic->setDrawableAnimationLoopDuration(getID(), preAttackDone - now);
 				}
 			}
 		}

@@ -263,3 +263,30 @@ void GameLogic::reactDrawableToGeometryChange(ObjectID id)
 	else
 		LogicEventPlayer::play(geometry);
 }
+
+void GameLogic::setDrawableAnimationLoopDuration(ObjectID id, UnsignedInt numFrames)
+{
+	const DrawableAnimationLoopDuration anim{id, numFrames};
+	if (buffersClientEvents())
+		m_clientEvents->append(anim);
+	else
+		LogicEventPlayer::play(anim);
+}
+
+void GameLogic::setDrawableAnimationCompletionTime(ObjectID id, UnsignedInt numFrames)
+{
+	const DrawableAnimationCompletionTime anim{id, numFrames};
+	if (buffersClientEvents())
+		m_clientEvents->append(anim);
+	else
+		LogicEventPlayer::play(anim);
+}
+
+void GameLogic::setDrawableAnimationFrame(ObjectID id, Int frame)
+{
+	const DrawableAnimationFrame anim{id, frame};
+	if (buffersClientEvents())
+		m_clientEvents->append(anim);
+	else
+		LogicEventPlayer::play(anim);
+}

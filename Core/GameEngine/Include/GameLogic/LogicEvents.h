@@ -173,6 +173,24 @@ struct DrawableGeometryChange
 	ObjectID objectID = INVALID_ID;
 };
 
+struct DrawableAnimationLoopDuration
+{
+	ObjectID objectID = INVALID_ID;
+	UnsignedInt numFrames = 0;
+};
+
+struct DrawableAnimationCompletionTime
+{
+	ObjectID objectID = INVALID_ID;
+	UnsignedInt numFrames = 0;
+};
+
+struct DrawableAnimationFrame
+{
+	ObjectID objectID = INVALID_ID;
+	Int frame = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -198,7 +216,10 @@ using LogicEvent = std::variant<
 	DrawableShadowsEnabled,
 	DrawableIndicatorColor,
 	DrawableBodyDamageStateChange,
-	DrawableGeometryChange>;
+	DrawableGeometryChange,
+	DrawableAnimationLoopDuration,
+	DrawableAnimationCompletionTime,
+	DrawableAnimationFrame>;
 
 class LogicEventBuffer
 {
@@ -242,5 +263,8 @@ void play(const DrawableShadowsEnabled& shadows);
 void play(const DrawableIndicatorColor& indicator);
 void play(const DrawableBodyDamageStateChange& damageState);
 void play(const DrawableGeometryChange& geometry);
+void play(const DrawableAnimationLoopDuration& anim);
+void play(const DrawableAnimationCompletionTime& anim);
+void play(const DrawableAnimationFrame& anim);
 void play(const LogicEvent& event);
 }

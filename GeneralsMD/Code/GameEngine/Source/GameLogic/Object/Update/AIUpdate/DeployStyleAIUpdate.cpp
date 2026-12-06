@@ -246,11 +246,7 @@ UpdateSleepTime DeployStyleAIUpdate::update()
 			{
 				UnsignedInt totalFrames = getPackTime();
 				UnsignedInt framesLeft = m_frameToWaitForDeploy - now;
-				Drawable *draw = self->getDrawable();
-				if( draw )
-				{
-					draw->setAnimationFrame( totalFrames - framesLeft );
-				}
+				TheGameLogic->setDrawableAnimationFrame( self->getID(), totalFrames - framesLeft );
 			}
 			getStateMachine()->setTemporaryState( AI_BUSY, UPDATE_SLEEP_NONE );
 			setLocomotorGoalNone();
@@ -259,11 +255,7 @@ UpdateSleepTime DeployStyleAIUpdate::update()
 			if( data->m_manualDeployAnimations )
 			{
 				UnsignedInt framesLeft = m_frameToWaitForDeploy - now;
-				Drawable *draw = self->getDrawable();
-				if( draw )
-				{
-					draw->setAnimationFrame( framesLeft );
-				}
+				TheGameLogic->setDrawableAnimationFrame( self->getID(), framesLeft );
 			}
 			getStateMachine()->setTemporaryState( AI_BUSY, UPDATE_SLEEP_NONE );
 			setLocomotorGoalNone();
@@ -306,11 +298,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 				m_frameToWaitForDeploy = now + totalFrames - framesLeft;
 				if( data->m_manualDeployAnimations )
 				{
-					Drawable *draw = self->getDrawable();
-					if( draw )
-					{
-						draw->setAnimationFrame( totalFrames - framesLeft );
-					}
+					TheGameLogic->setDrawableAnimationFrame( self->getID(), totalFrames - framesLeft );
 				}
 			}
 			else
@@ -352,11 +340,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 				m_frameToWaitForDeploy = now + totalFrames - framesLeft;
 				if( data->m_manualDeployAnimations )
 				{
-					Drawable *draw = self->getDrawable();
-					if( draw )
-					{
-						draw->setAnimationFrame( framesLeft );
-					}
+					TheGameLogic->setDrawableAnimationFrame( self->getID(), framesLeft );
 				}
 			}
 			else

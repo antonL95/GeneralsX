@@ -544,7 +544,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 			{
 				case PLANSTATUS_BOMBARDMENT:
 					obj->setModelConditionState( MODELCONDITION_DOOR_1_OPENING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_bombardmentPlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_bombardmentPlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_bombardmentPlanAnimationFrames;
 					if( m_bombardmentUnpack.getEventName().isNotEmpty() )
 					{
@@ -563,7 +563,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 
 				case PLANSTATUS_HOLDTHELINE:
 					obj->setModelConditionState( MODELCONDITION_DOOR_2_OPENING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_holdTheLinePlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_holdTheLinePlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_holdTheLinePlanAnimationFrames;
 					if( m_holdTheLineUnpack.getEventName().isNotEmpty() )
 					{
@@ -582,7 +582,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->setModelConditionState( MODELCONDITION_DOOR_3_OPENING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_searchAndDestroyPlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_searchAndDestroyPlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_searchAndDestroyPlanAnimationFrames;
 					if( m_searchAndDestroyUnpack.getEventName().isNotEmpty() )
 					{
@@ -636,7 +636,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 			{
 				case PLANSTATUS_BOMBARDMENT:
 					obj->setModelConditionState( MODELCONDITION_DOOR_1_CLOSING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_bombardmentPlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_bombardmentPlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_bombardmentPlanAnimationFrames;
 					if( m_bombardmentUnpack.getEventName().isNotEmpty() )
 					{
@@ -646,7 +646,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					break;
 				case PLANSTATUS_HOLDTHELINE:
 					obj->setModelConditionState( MODELCONDITION_DOOR_2_CLOSING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_holdTheLinePlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_holdTheLinePlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_holdTheLinePlanAnimationFrames;
 					if( m_holdTheLineUnpack.getEventName().isNotEmpty() )
 					{
@@ -656,7 +656,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					break;
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->setModelConditionState( MODELCONDITION_DOOR_3_CLOSING );
-					obj->getDrawable()->setAnimationLoopDuration( data->m_searchAndDestroyPlanAnimationFrames );
+					TheGameLogic->setDrawableAnimationLoopDuration( obj->getID(), data->m_searchAndDestroyPlanAnimationFrames );
 					m_nextReadyFrame = now + data->m_searchAndDestroyPlanAnimationFrames;
 					if( m_searchAndDestroyUnpack.getEventName().isNotEmpty() )
 					{

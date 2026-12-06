@@ -222,6 +222,30 @@ void LogicEventPlayer::play(const DrawableGeometryChange& geometry)
 		drawable->reactToGeometryChange();
 }
 
+void LogicEventPlayer::play(const DrawableAnimationLoopDuration& anim)
+{
+	Object* object = TheGameLogic->findObjectByID(anim.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setAnimationLoopDuration(anim.numFrames);
+}
+
+void LogicEventPlayer::play(const DrawableAnimationCompletionTime& anim)
+{
+	Object* object = TheGameLogic->findObjectByID(anim.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setAnimationCompletionTime(anim.numFrames);
+}
+
+void LogicEventPlayer::play(const DrawableAnimationFrame& anim)
+{
+	Object* object = TheGameLogic->findObjectByID(anim.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setAnimationFrame(anim.frame);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);
