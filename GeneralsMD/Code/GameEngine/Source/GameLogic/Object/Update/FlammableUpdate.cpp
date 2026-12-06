@@ -428,13 +428,11 @@ void FlammableUpdate::startRetailBurn()
 				TheGameLogic->getFrame(), me->getTemplate()->getName().str(), entry.effect.str(), entry.bone.str());
 
 		const ScopedVisualRandom random(TRUE);
+		Coord3D origin;
 		Matrix3D transform;
-		const Drawable* drawable = me->getDrawable();
-		if (drawable && entry.bone.isNotEmpty() &&
-			drawable->getCurrentWorldspaceClientBonePositions(entry.bone.str(), transform))
+		if (entry.bone.isNotEmpty() &&
+			me->getSingleLogicalBonePosition(entry.bone.str(), &origin, &transform))
 		{
-			const Vector3 translation = transform.Get_Translation();
-			const Coord3D origin{translation.X, translation.Y, translation.Z};
 			TheGameLogic->playFXPos(effect, &origin, &transform);
 		}
 		else

@@ -121,28 +121,28 @@ void LaserUpdate::updateStartPos()
 
 	if( m_parentBoneName.isNotEmpty() )
 	{
-		Matrix3D startPosMatrix;
-
-		if( !parentDrawable->getCurrentWorldspaceClientBonePositions( m_parentBoneName.str(), startPosMatrix ) )
+		const Object *parentObject = parentDrawable->getObject();
+		Coord3D logicalPos;
+		if (parentObject && parentObject->getSingleLogicalBonePosition(m_parentBoneName.str(), &logicalPos, nullptr))
 		{
-			// failed to find the required bone, so just die
-
-			//Kris: Doing this CRASHES THE GAME LATER!!!! Instead, let's set the position to the drawable, then
-			//      create a nasty assert.
-			//TheGameClient->destroyDrawable( getDrawable() );
-
-			m_startPos.set( *parentDrawable->getPosition() );
-			DEBUG_CRASH( ("LaserUpdate::updateStartPos() -- Drawable %s is expecting to find a bone %s but can't. Defaulting to position of drawable.",
-				parentDrawable->getTemplate()->getName().str(), m_parentBoneName.str() ) );
-
-			return;
+			m_startPos = logicalPos;
 		}
+		else
+		{
+			Matrix3D startPosMatrix;
+			if( !parentDrawable->getCurrentWorldspaceClientBonePositions( m_parentBoneName.str(), startPosMatrix ) )
+			{
+				m_startPos.set( *parentDrawable->getPosition() );
+				DEBUG_CRASH( ("LaserUpdate::updateStartPos() -- Drawable %s is expecting to find a bone %s but can't. Defaulting to position of drawable.",
+					parentDrawable->getTemplate()->getName().str(), m_parentBoneName.str() ) );
 
+				return;
+			}
 
-
-		m_startPos.x = startPosMatrix.Get_X_Translation();
-		m_startPos.y = startPosMatrix.Get_Y_Translation();
-		m_startPos.z = startPosMatrix.Get_Z_Translation();
+			m_startPos.x = startPosMatrix.Get_X_Translation();
+			m_startPos.y = startPosMatrix.Get_Y_Translation();
+			m_startPos.z = startPosMatrix.Get_Z_Translation();
+		}
 	}
 	else
 	{
