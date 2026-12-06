@@ -139,7 +139,7 @@ void AutoDepositUpdate::awardInitialCaptureBonus( Player *player )
 		pos.set( *getObject()->getPosition() );
 		pos.z += 10.0f; //add a little z to make it show up above the unit.
 		Color color = player->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
-		TheInGameUI->addFloatingText( moneyString, &pos, color );
+		TheGameLogic->addFloatingText( moneyString, pos, color );
 	}
 
 	m_awardInitialCaptureBonus = FALSE;
@@ -230,7 +230,7 @@ UpdateSleepTime AutoDepositUpdate::update()
 
 
         Color color = getObject()->getControllingPlayer()->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
-			  TheInGameUI->addFloatingText( moneyString, &pos, color );
+			  TheGameLogic->addFloatingText( moneyString, pos, color );
       }
 		}
 	}

@@ -31,6 +31,7 @@
 
 #include "Common/Player.h"
 #include "Common/Xfer.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameClient/Color.h"
@@ -160,7 +161,7 @@ Bool SupplyCenterDockUpdate::action( Object* docker, Object *drone )
 		pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);//dockerPos->z + docker->getGeometryInfo().getHeight();
 		Color color = ownerPlayer->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
 
-		TheInGameUI->addFloatingText(moneys, &pos, color);
+		TheGameLogic->addFloatingText(moneys, pos, color);
 	}
 
 

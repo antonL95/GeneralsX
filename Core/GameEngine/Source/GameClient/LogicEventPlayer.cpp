@@ -3,6 +3,7 @@
 #include "Common/GameAudio.h"
 #include "GameClient/Eva.h"
 #include "GameClient/FXList.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/RetailEva.h"
@@ -244,6 +245,12 @@ void LogicEventPlayer::play(const DrawableAnimationFrame& anim)
 	Drawable* drawable = object ? object->getDrawable() : nullptr;
 	if (drawable)
 		drawable->setAnimationFrame(anim.frame);
+}
+
+void LogicEventPlayer::play(const FloatingTextEvent& text)
+{
+	if (TheInGameUI)
+		TheInGameUI->addFloatingText(text.text, &text.position, text.color);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

@@ -290,3 +290,12 @@ void GameLogic::setDrawableAnimationFrame(ObjectID id, Int frame)
 	else
 		LogicEventPlayer::play(anim);
 }
+
+void GameLogic::addFloatingText(const UnicodeString& text, const Coord3D& position, Int color)
+{
+	const FloatingTextEvent floating{text, position, color};
+	if (buffersClientEvents())
+		m_clientEvents->append(floating);
+	else
+		LogicEventPlayer::play(floating);
+}

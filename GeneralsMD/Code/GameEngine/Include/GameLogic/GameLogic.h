@@ -153,6 +153,7 @@ public:
 	void setDrawableAnimationLoopDuration(ObjectID id, UnsignedInt numFrames);
 	void setDrawableAnimationCompletionTime(ObjectID id, UnsignedInt numFrames);
 	void setDrawableAnimationFrame(ObjectID id, Int frame);
+	void addFloatingText(const UnicodeString& text, const Coord3D& position, Int color);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

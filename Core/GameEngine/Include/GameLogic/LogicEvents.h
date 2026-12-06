@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Common/AudioEventRTS.h"
+#include "Common/UnicodeString.h"
 #include "GameClient/FXPlayback.h"
 #include "GameClient/RetailEva.h"
 
@@ -191,6 +192,13 @@ struct DrawableAnimationFrame
 	Int frame = 0;
 };
 
+struct FloatingTextEvent
+{
+	UnicodeString text;
+	Coord3D position{};
+	Int color = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -219,7 +227,8 @@ using LogicEvent = std::variant<
 	DrawableGeometryChange,
 	DrawableAnimationLoopDuration,
 	DrawableAnimationCompletionTime,
-	DrawableAnimationFrame>;
+	DrawableAnimationFrame,
+	FloatingTextEvent>;
 
 class LogicEventBuffer
 {
@@ -266,5 +275,6 @@ void play(const DrawableGeometryChange& geometry);
 void play(const DrawableAnimationLoopDuration& anim);
 void play(const DrawableAnimationCompletionTime& anim);
 void play(const DrawableAnimationFrame& anim);
+void play(const FloatingTextEvent& text);
 void play(const LogicEvent& event);
 }
