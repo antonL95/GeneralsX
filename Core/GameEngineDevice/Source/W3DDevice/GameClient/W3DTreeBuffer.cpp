@@ -1255,6 +1255,13 @@ W3DTreeBuffer::W3DTreeBuffer()
 	allocateTreeBuffers();
 	m_initialized = true;
 	m_curSwayVersion = -1;
+	for (Int sIdx = 0; sIdx < MAX_SWAY_TYPES; ++sIdx)
+	{
+		m_curSwayOffset[sIdx] = 0.0f;
+		m_curSwayStep[sIdx] = 0.0f;
+		m_curSwayFactor[sIdx] = 0.0f;
+		m_preparedSwayFactor[sIdx].Set(0.0f, 0.0f, 0.0f);
+	}
 
 	m_shadow = nullptr;
 
@@ -1974,6 +1981,32 @@ bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraC
 
 void W3DTreeBuffer::update(Real timeScale)
 {
+	if (TheScriptEngine)
+	{
+		const BreezeInfo& info = TheScriptEngine->getBreezeInfo();
+		if (info.m_breezeVersion != m_curSwayVersion)
+		{
+			updateSway(info);
+		}
+	}
+	for (Int i = 0; i < MAX_SWAY_TYPES; i++)
+	{
+		m_preparedSwayFactor[i].Set(0.0f, 0.0f, 0.0f);
+		m_curSwayOffset[i] += m_curSwayStep[i] * timeScale;
+		if (m_curSwayOffset[i] > NUM_SWAY_ENTRIES - 1)
+		{
+			m_curSwayOffset[i] -= NUM_SWAY_ENTRIES - 1;
+		}
+		Int minOffset = REAL_TO_INT_FLOOR(m_curSwayOffset[i]);
+		if (minOffset >= 0 && minOffset + 1 < NUM_SWAY_ENTRIES)
+		{
+			Real f2 = m_curSwayOffset[i] - minOffset;
+			Real f1 = 1.0f - f2;
+			m_preparedSwayFactor[i] = f1 * m_swayOffsets[minOffset] + f2 * m_swayOffsets[minOffset + 1];
+			m_preparedSwayFactor[i] *= m_curSwayFactor[i];
+		}
+	}
+
 	for (Int curTree=0; curTree<m_numTrees; curTree++) {
 		Int type = m_trees[curTree].treeType;
 		if (type<0 || type>=m_numTreeTypes) {
@@ -2022,39 +2055,8 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	}
 	const Bool showTrees = !RetailFileLayers::enabled() || TheGlobalData->m_useTrees;
 
-	// if breeze changes, always process the full update, even if not visible,
-	// so that things offscreen won't 'pop' when first viewed
-	const BreezeInfo& info = TheScriptEngine->getBreezeInfo();
-	if (info.m_breezeVersion != m_curSwayVersion)
-	{
-		updateSway(info);
-	}
-
-	// TheSuperHackers @tweak The tree sway, topple and sink time steps are now decoupled from the render update.
-	const Bool mirrored = TheWaterRenderObj && TheWaterRenderObj->isRenderingMirror();
-	const Real timeScale = mirrored ? 0.0f : TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
-	Vector3 swayFactor[MAX_SWAY_TYPES];
-	Int i;
-	for (i=0; i<MAX_SWAY_TYPES; i++)
-	{
-		swayFactor[i].Set(0.0f, 0.0f, 0.0f);
-		m_curSwayOffset[i] += m_curSwayStep[i] * timeScale;
-		if (m_curSwayOffset[i] > NUM_SWAY_ENTRIES-1) {
-			m_curSwayOffset[i] -= NUM_SWAY_ENTRIES-1;
-		}
-		Int minOffset = REAL_TO_INT_FLOOR(m_curSwayOffset[i]);
-		if (minOffset>=0 && minOffset+1<NUM_SWAY_ENTRIES) {
-			Real f2 = m_curSwayOffset[i] - minOffset;
-			Real f1 = 1.0f - f2;
-			swayFactor[i] = f1*m_swayOffsets[minOffset] + f2*m_swayOffsets[minOffset+1];
-			swayFactor[i] *= m_curSwayFactor[i];
-		}
-	}
-
 	m_isTerrainPass = false;
 
-	if (showTrees)
-		loadPendingTexture();
 	const bool legacyShadows = showTrees && TheW3DProjectedShadowManager &&
 		(TheGlobalData->m_useShadowDecals || TheGlobalData->m_useShadowVolumes) &&
 		(!TheRetailTerrainShadow || !TheRetailTerrainShadow->isReady());
@@ -2213,9 +2215,8 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		Vector4 noSway(0,0,0,0);
 		DX8Wrapper::_Get_D3D_Device8()->SetVertexShaderConstant(  8, &noSway,  1 );
 
-		// c8 - c8+MAX_SWAY_TYPES - the sway amount.
-		for	(i=0; i<MAX_SWAY_TYPES; i++) {
-			Vector4 sway4(swayFactor[i].X, swayFactor[i].Y, swayFactor[i].Z, 0);
+		for (Int i = 0; i < MAX_SWAY_TYPES; i++) {
+			Vector4 sway4(m_preparedSwayFactor[i].X, m_preparedSwayFactor[i].Y, m_preparedSwayFactor[i].Z, 0);
 			DX8Wrapper::_Get_D3D_Device8()->SetVertexShaderConstant(  9+i, &sway4,  1 );
 		}
 
@@ -2254,7 +2255,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		if (m_curNumTreeIndices[bNdx]==0) {
 			break;
 		}
-		if (drawRetailVegetation(bNdx, swayFactor, camera))
+		if (drawRetailVegetation(bNdx, m_preparedSwayFactor, camera))
 			continue;
 		DX8Wrapper::Set_Index_Buffer(m_indexTree[bNdx],0);
 		DX8Wrapper::Set_Vertex_Buffer(m_vertexTree[bNdx]);

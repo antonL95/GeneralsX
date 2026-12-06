@@ -296,6 +296,7 @@ private:
 	Real		m_curSwayOffset[MAX_SWAY_TYPES];
 	Real		m_curSwayStep[MAX_SWAY_TYPES];
 	Real		m_curSwayFactor[MAX_SWAY_TYPES];
+	Vector3		m_preparedSwayFactor[MAX_SWAY_TYPES];
 
 	W3DProjectedShadow *m_shadow;
 
