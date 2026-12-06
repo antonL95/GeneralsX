@@ -210,7 +210,7 @@ void BuildableHeroListUpgrade::upgradeImplementation()
 	Player* player = getObject()->getControllingPlayer();
 	setRingHeroesBuildable(player, TRUE);
 	if (TheControlBar && player && player->isLocalPlayer())
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 }
 
 void BuildableHeroListUpgrade::setRingHeroesBuildable(Player* player, Bool buildable)

@@ -200,7 +200,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		rallyPointSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
 		TheAudio->addAudioEvent(&rallyPointSet);
 
-		TheControlBar->markUIDirtyIfSelected(obj->getDrawable());
+		TheGameLogic->markControlBarDirtyIfSelected(obj->getID());
 
 	}
 
@@ -2780,7 +2780,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 					TheGameLogic->setEvaShouldPlay(EVA_BeaconDetected);
 			}
 
-			TheControlBar->markUIDirty(); // check if we should grey out the button
+			TheGameLogic->markControlBarDirty();
 		}
 		else
 		{
@@ -2849,7 +2849,7 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 					{
 						destroyObject(beacon); // the owner is telling it to go away.  such is life.
 
-						TheControlBar->markUIDirty(); // check if we should un-grey out the button
+						TheGameLogic->markControlBarDirty();
 					}
 					else if (msgPlayer == ThePlayerList->getLocalPlayer())
 					{

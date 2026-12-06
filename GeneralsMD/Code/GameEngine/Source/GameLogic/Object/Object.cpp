@@ -5968,7 +5968,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 
 	// mark the command bar to redraw
 	if (TheControlBar)
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 
 	if (!RetailFileLayers::enabled() && oldOwner!=newOwner && newOwner->isSkirmishAIPlayer()) {
 		// The skirmish ai doesn't know what to do with captured faction buildings except sell them.

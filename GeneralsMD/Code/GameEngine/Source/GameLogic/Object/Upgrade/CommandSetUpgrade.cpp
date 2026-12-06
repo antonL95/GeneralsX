@@ -32,6 +32,7 @@
 #include "Common/Player.h"
 #include "Common/RetailFileLayers.h"
 #include "GameClient/ControlBar.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CommandSetUpgrade.h"
 #include "GameLogic/Object.h"
 
@@ -98,7 +99,7 @@ void CommandSetUpgrade::upgradeImplementation()
 			if (playerMask.testForAny(upgradeMask))
 			{
 				obj->setCommandSetStringOverride( getCommandSetUpgradeModuleData()->m_newCommandSetAlt );
-				TheControlBar->markUIDirty();// Refresh the UI in case we are selected
+				TheGameLogic->markControlBarDirty();
 				return;
 			}
 		}
@@ -108,13 +109,13 @@ void CommandSetUpgrade::upgradeImplementation()
 		if (objMask.testForAny(upgradeMask))
 		{
 			obj->setCommandSetStringOverride( getCommandSetUpgradeModuleData()->m_newCommandSetAlt );
-			TheControlBar->markUIDirty();// Refresh the UI in case we are selected
+			TheGameLogic->markControlBarDirty();
 			return;
 		}
 	}
 
 	obj->setCommandSetStringOverride( getCommandSetUpgradeModuleData()->m_newCommandSet );
-	TheControlBar->markUIDirty();// Refresh the UI in case we are selected
+	TheGameLogic->markControlBarDirty();
 }
 
 // ------------------------------------------------------------------------------------------------

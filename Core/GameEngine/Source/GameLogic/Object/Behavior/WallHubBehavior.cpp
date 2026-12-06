@@ -302,7 +302,7 @@ Bool WallHubBehavior::construct(const ThingTemplate* requested, const Coord3D& t
 			spanID = structure->getID();
 	}
 	if (TheControlBar)
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 	return TRUE;
 }
 
@@ -379,7 +379,7 @@ Bool WallHubBehavior::cancelSpan(const Object* hub, Player* player)
 			TheGameLogic->destroyObject(piece);
 	}
 	if (TheControlBar)
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 	return TRUE;
 }
 

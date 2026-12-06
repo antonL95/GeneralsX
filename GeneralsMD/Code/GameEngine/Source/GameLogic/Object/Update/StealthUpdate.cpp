@@ -1192,7 +1192,7 @@ void StealthUpdate::disguiseAsObject( const Object *target )
 		m_disguiseHalfpointReached  = false;
 	}
 
-	TheControlBar->markUIDirtyIfSelected(self->getDrawable());
+	TheGameLogic->markControlBarDirtyIfSelected(self->getID());
 
 }
 

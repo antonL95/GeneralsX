@@ -226,6 +226,11 @@ struct AudioVolumeOverride
 	Real volume = 1.0f;
 };
 
+struct ControlBarMarkUIDirty
+{
+	ObjectID onlyIfSelected = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -260,7 +265,8 @@ using LogicEvent = std::variant<
 	AudioPauseAmbient,
 	AudioStopHandle,
 	AudioStopNamed,
-	AudioVolumeOverride>;
+	AudioVolumeOverride,
+	ControlBarMarkUIDirty>;
 
 class LogicEventBuffer
 {
@@ -313,5 +319,6 @@ void play(const AudioPauseAmbient& pause);
 void play(const AudioStopHandle& stop);
 void play(const AudioStopNamed& stop);
 void play(const AudioVolumeOverride& volume);
+void play(const ControlBarMarkUIDirty& dirty);
 void play(const LogicEvent& event);
 }

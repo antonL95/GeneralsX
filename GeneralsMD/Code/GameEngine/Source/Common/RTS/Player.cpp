@@ -1225,7 +1225,7 @@ void Player::becomingLocalPlayer(Bool yes)
 		}
 
 		if( TheControlBar )
-			TheControlBar->markUIDirty();
+			TheGameLogic->markControlBarDirty();
 	}
 	else
 	{
@@ -1750,7 +1750,7 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
 
 	// the GUI needs to re-evaluate the information being displayed to the user now
 	if( TheControlBar )
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 
 	// This object may require us to play some EVA sounds.
 	Player *localPlayer = ThePlayerList->getLocalPlayer();
@@ -2907,7 +2907,7 @@ Bool Player::addScience(ScienceType science)
 		}
 
 		if (TheControlBar)
-			TheControlBar->markUIDirty();
+			TheGameLogic->markControlBarDirty();
 
 	}
 
@@ -2954,7 +2954,7 @@ Bool Player::attemptToPurchaseScience(ScienceType science)
 
 	if( ThePlayerList && TheControlBar && ThePlayerList->getLocalPlayer() == this )
 	{
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 	}
 
 	return true;
@@ -3448,7 +3448,7 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 
 	if( ThePlayerList && TheControlBar && ThePlayerList->getLocalPlayer() == this )
 	{
-		TheControlBar->markUIDirty();
+		TheGameLogic->markControlBarDirty();
 	}
 
 	return u;
@@ -3518,7 +3518,7 @@ void Player::removeUpgrade( const UpgradeTemplate *upgradeTemplate )
 
 		if( ThePlayerList->getLocalPlayer() == this )
 		{
-			TheControlBar->markUIDirty();
+			TheGameLogic->markControlBarDirty();
 		}
 	}
 }

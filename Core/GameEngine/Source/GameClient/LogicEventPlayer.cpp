@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "Common/GameAudio.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/Eva.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
@@ -283,6 +284,20 @@ void LogicEventPlayer::play(const AudioVolumeOverride& volume)
 {
 	if (TheAudio)
 		TheAudio->setAudioEventVolumeOverride(volume.eventName, volume.volume);
+}
+
+void LogicEventPlayer::play(const ControlBarMarkUIDirty& dirty)
+{
+	if (!TheControlBar)
+		return;
+	if (dirty.onlyIfSelected == INVALID_ID)
+	{
+		TheControlBar->markUIDirty();
+		return;
+	}
+	const Object* object = TheGameLogic->findObjectByID(dirty.onlyIfSelected);
+	if (object)
+		TheControlBar->markUIDirtyIfSelected(object->getDrawable());
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

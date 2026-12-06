@@ -45,6 +45,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/ExperienceTracker.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Locomotor.h"
 
@@ -210,7 +211,7 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 
 			//Set the new commandset override
 			obj->setCommandSetStringOverride( data->m_riders[ i ].m_commandSet );
-			TheControlBar->markUIDirty();	// Refresh the UI in case we are selected
+			TheGameLogic->markControlBarDirty();
 
 			//Change the locomotor.
 			AIUpdateInterface* ai = obj->getAI();

@@ -344,3 +344,21 @@ void GameLogic::setAudioVolumeOverride(const AsciiString& eventName, Real volume
 	else
 		LogicEventPlayer::play(overrideVolume);
 }
+
+void GameLogic::markControlBarDirty()
+{
+	const ControlBarMarkUIDirty dirty{INVALID_ID};
+	if (buffersClientEvents())
+		m_clientEvents->append(dirty);
+	else
+		LogicEventPlayer::play(dirty);
+}
+
+void GameLogic::markControlBarDirtyIfSelected(ObjectID id)
+{
+	const ControlBarMarkUIDirty dirty{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(dirty);
+	else
+		LogicEventPlayer::play(dirty);
+}

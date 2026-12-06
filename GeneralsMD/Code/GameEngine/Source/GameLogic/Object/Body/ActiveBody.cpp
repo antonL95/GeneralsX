@@ -1860,7 +1860,7 @@ void ActiveBody::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLeve
 			if( checkOwner == obj )
 			{
 				//Our selected object has been promoted!
-				TheControlBar->markUIDirty();
+				TheGameLogic->markControlBarDirty();
 			}
 			else
 			{
@@ -1871,7 +1871,7 @@ void ActiveBody::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLeve
 					if( checkOwner == containedBy )
 					{
 						//But only if the contained by object is containing me!
-						TheControlBar->markUIDirty();
+						TheGameLogic->markControlBarDirty();
 					}
 				}
 			}

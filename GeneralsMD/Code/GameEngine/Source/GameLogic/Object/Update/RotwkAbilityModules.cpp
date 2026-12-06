@@ -2319,7 +2319,7 @@ UpdateSleepTime MonitorConditionUpdate::update()
 	{
 		m_lastCommandSet = current;
 		if (TheControlBar)
-			TheControlBar->markUIDirtyIfSelected(getObject()->getDrawable());
+			TheGameLogic->markControlBarDirtyIfSelected(getObject()->getID());
 	}
 	return UPDATE_SLEEP(LOGICFRAMES_PER_SECOND / 5);
 }
