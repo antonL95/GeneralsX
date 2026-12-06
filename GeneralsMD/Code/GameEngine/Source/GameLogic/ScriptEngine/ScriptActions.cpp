@@ -5171,16 +5171,21 @@ void ScriptActions::doForceObjectSelection(const AsciiString& teamName, const As
 		return;
 	}
 
-	TheInGameUI->deselectAllDrawables();
-	TheInGameUI->selectDrawable(bestGuess->getDrawable());
-	// play the sound
+	{
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::SelectOnly;
+		command.objectID = bestGuess->getID();
+		TheGameLogic->postScriptUiCommand( command );
+	}
 	AudioEventRTS audioEvent(audioToPlay);
 	audioEvent.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
-	TheAudio->addAudioEvent(&audioEvent);
+	TheGameLogic->playSound(audioEvent);
 
 	if (centerInView) {
-		Coord3D pos = *bestGuess->getPosition();
-		TheTacticalView->moveCameraTo(&pos, 0, 0, FALSE, 0.0f, 0.0f);
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::MoveTo;
+		command.position = *bestGuess->getPosition();
+		TheGameLogic->postScriptCameraCommand( command );
 	}
 }
 

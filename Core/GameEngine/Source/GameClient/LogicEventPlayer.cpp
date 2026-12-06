@@ -435,6 +435,13 @@ void LogicEventPlayer::play(const ScriptUiCommand& command)
 	case Kind::SetCinematicFrames:
 		TheDisplay->setCinematicTextFrames(command.x);
 		break;
+	case Kind::SelectOnly:
+		if (Object* object = TheGameLogic->findObjectByID(command.objectID))
+		{
+			TheInGameUI->deselectAllDrawables();
+			TheInGameUI->selectDrawable(object->getDrawable());
+		}
+		break;
 	case Kind::SetWorldLight:
 		if (TheGameClient)
 			TheGameClient->setScriptWorldLight(command.color, command.amount);

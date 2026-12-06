@@ -348,6 +348,7 @@ struct ScriptUiCommand
 		SetCinematicText,
 		SetCinematicFont,
 		SetCinematicFrames,
+		SelectOnly,
 		SetWorldLight,
 		RestoreWorldLight,
 	};
