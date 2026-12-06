@@ -40,6 +40,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameLogic/GameLogic.h"
+#include <vector>
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
@@ -510,6 +511,21 @@ void W3DGhostObject::freeAllSnapShots()
 // ------------------------------------------------------------------------------------------------
 /** Player has unfogged the object so he no longer needs the snapshot*/
 // ------------------------------------------------------------------------------------------------
+namespace
+{
+std::vector<W3DRenderObjectSnapshot *> g_deferredGhostSnapshots;
+}
+
+void W3DGhostObject::flushDeferredDeletes()
+{
+	if (g_deferredGhostSnapshots.empty())
+		return;
+	std::vector<W3DRenderObjectSnapshot *> pending;
+	pending.swap(g_deferredGhostSnapshots);
+	for (W3DRenderObjectSnapshot *snap : pending)
+		delete snap;
+}
+
 void W3DGhostObject::freeSnapShot(int playerIndex)
 {
 	RT_ACCESS_WRITE("W3DGhostObject.snapshot");
@@ -534,7 +550,10 @@ void W3DGhostObject::freeSnapShot(int playerIndex)
 		while (snap)
 		{
 			nextSnap = snap->m_next;
-			delete snap;
+			if (TheGameLogic && TheGameLogic->buffersClientEvents())
+				g_deferredGhostSnapshots.push_back(snap);
+			else
+				delete snap;
 			snap = nextSnap;
 		}
 		m_parentSnapshots[playerIndex] = nullptr;

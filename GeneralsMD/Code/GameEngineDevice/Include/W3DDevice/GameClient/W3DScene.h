@@ -69,6 +69,7 @@ public:
 
 	void Add_Render_Object(RenderObjClass* object) override;
 	void Remove_Render_Object(RenderObjClass* object) override;
+	void flushPendingSceneOps();
 	void Remove_All_Render_Objects() override;
 	void addFloorRenderObject(RenderObjClass* object, Bool forceToBack);
 
@@ -153,6 +154,15 @@ protected:
 	Bool m_skipCameraLockObjects = FALSE;
 	std::vector<RenderObjClass*> m_floorsDrawnFirst;
 	std::unordered_set<RenderObjClass*> m_floorObjects;
+	struct PendingSceneOp
+	{
+		enum class Type { Add, AddFloor, Remove };
+		Type type;
+		RenderObjClass *object;
+		Bool forceToBack;
+	};
+	std::vector<PendingSceneOp> m_pendingSceneOps;
+	Bool m_flushingSceneOps = FALSE;
 	void renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex, Bool glowOnly = FALSE);
 	void updateFixedLightEnvironments(RenderInfoClass & rinfo);
 	void flushTranslucentObjects(RenderInfoClass & rinfo);

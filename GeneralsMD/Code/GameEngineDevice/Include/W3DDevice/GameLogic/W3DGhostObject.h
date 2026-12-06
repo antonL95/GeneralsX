@@ -48,6 +48,7 @@ public:
 	virtual void snapShot(int playerIndex) override;
 	virtual void updateParentObject(Object *object, PartitionData *mod) override;
 	virtual void freeSnapShot(int playerIndex) override;
+	static void flushDeferredDeletes();
 
 protected:
 	virtual void crc( Xfer *xfer) override;

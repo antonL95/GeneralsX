@@ -201,6 +201,7 @@ public:
 	void copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
+	Bool buffersClientEvents() const;
 
 #if defined(RTS_DEBUG)
 	Int getNumberSleepyUpdates() const {return m_sleepyUpdates.size();} //For profiling, so not in Release.
@@ -504,7 +505,6 @@ private:
 	UnsignedInt m_frame;																		///< Simulation frame number
 	Int m_retailWeather = WEATHER_NONE;
 	UnsignedInt m_retailWeatherEndFrame = 0;
-	Bool buffersClientEvents() const;
 
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
 	UnsignedInt m_nextLoopingSoundToken = AHSV_FirstHandle;

@@ -500,6 +500,7 @@ void GameClient::init()
 /** Reset the game client for a new game */
 void GameClient::reset()
 {
+	flushDeferredDestroyDrawables();
 	m_scriptWorldLight = {};
 	m_clientLuaEvents.reset();
 	if (RetailFileLayers::enabled())
@@ -580,6 +581,7 @@ void GameClient::update()
 	PROFILER_FRAME_MARK;
 	PROFILER_SECTION_COLOR(0x2196F3);
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
+	flushDeferredDestroyDrawables();
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
 	if (TheTerrainVisual)
@@ -852,6 +854,7 @@ void GameClient::step()
 
 void GameClient::updateHeadless()
 {
+	flushDeferredDestroyDrawables();
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
 	if (TheTerrainVisual)
@@ -992,12 +995,26 @@ void GameClient::destroyDrawable( Drawable *draw )
 
 	}
 
-	// remove the drawable from our hash of drawables
 	removeDrawableFromLookupTable( draw );
 
-	// free storage
+	if (TheGameLogic && TheGameLogic->buffersClientEvents())
+	{
+		m_deferredDestroyDrawables.push_back(draw);
+		return;
+	}
+
 	deleteInstance(draw);
 
+}
+
+void GameClient::flushDeferredDestroyDrawables()
+{
+	if (m_deferredDestroyDrawables.empty())
+		return;
+	std::vector<Drawable *> pending;
+	pending.swap(m_deferredDestroyDrawables);
+	for (Drawable *draw : pending)
+		deleteInstance(draw);
 }
 
 // ------------------------------------------------------------------------------------------------

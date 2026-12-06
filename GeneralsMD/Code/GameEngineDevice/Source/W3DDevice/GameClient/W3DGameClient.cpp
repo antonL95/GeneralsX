@@ -51,7 +51,10 @@
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
+#include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
+#include "W3DDevice/GameLogic/W3DGhostObject.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -91,6 +94,9 @@ void W3DGameClient::init()
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::update()
 {
+	if (W3DDisplay::m_3DScene)
+		W3DDisplay::m_3DScene->flushPendingSceneOps();
+	W3DGhostObject::flushDeferredDeletes();
 	W3DModelDraw::flushPendingTransforms();
 	flushPendingScorches();
 	GameClient::update();
@@ -98,6 +104,9 @@ void W3DGameClient::update()
 
 void W3DGameClient::reset()
 {
+	if (W3DDisplay::m_3DScene)
+		W3DDisplay::m_3DScene->flushPendingSceneOps();
+	W3DGhostObject::flushDeferredDeletes();
 	m_pendingScorches.clear();
 	GameClient::reset();
 }
