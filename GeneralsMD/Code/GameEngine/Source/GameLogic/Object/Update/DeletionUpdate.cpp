@@ -60,7 +60,7 @@ void DeletionUpdate::setLifetimeRange( UnsignedInt minFrames, UnsignedInt maxFra
 {
 
 #if defined RTS_DEBUG && defined CRISS_CROSS_GEOMETRY
-	setWakeFrame(getObject(), UPDATE_SLEEP(2));
+	setWakeFrame(getObject(), UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 15))));
 #else
 	UnsignedInt delay = calcSleepDelay(minFrames, maxFrames);
 	setWakeFrame(getObject(), UPDATE_SLEEP(delay));
@@ -99,7 +99,7 @@ UpdateSleepTime DeletionUpdate::update()
 	}
 
 
-	return UPDATE_SLEEP(2);
+	return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 15)));
 #else
 	TheGameLogic->destroyObject( getObject() );
 	return UPDATE_SLEEP_FOREVER;

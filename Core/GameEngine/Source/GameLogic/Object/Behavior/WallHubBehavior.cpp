@@ -961,7 +961,7 @@ UpdateSleepTime WallUpgradeUpdate::update()
 			}
 		}
 		if (!closest)
-			return UPDATE_SLEEP(5);
+			return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 6)));
 		m_supportingWall = closest->getID();
 	}
 
@@ -987,7 +987,7 @@ UpdateSleepTime WallUpgradeUpdate::update()
 		self->clearModelConditionState(MODELCONDITION_SOLD);
 		TheAI->pathfinder()->noteRetailRouteOpening();
 	}
-	return UPDATE_SLEEP(5);
+	return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 6)));
 }
 
 void WallUpgradeUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

@@ -41,8 +41,8 @@
 
 //-------------------------------------------------------------------------------------------------
 BeaconClientUpdateModuleData::BeaconClientUpdateModuleData() :
-	m_framesBetweenRadarPulses(30),
-	m_radarPulseDuration(15)
+	m_framesBetweenRadarPulses(LOGICFRAMES_PER_SECOND),
+	m_radarPulseDuration(std::max(1, LOGICFRAMES_PER_SECOND / 2))
 {
 }
 

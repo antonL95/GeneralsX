@@ -56,7 +56,7 @@
 
 namespace
 {
-constexpr UnsignedInt retailTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+#define retailTick (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 
 UpdateSleepTime sleepUntilRetailFrame(UnsignedInt now, UnsignedInt deadline)
 {
@@ -611,12 +611,12 @@ UpdateSleepTime DualWeaponBehavior::update()
 		return UPDATE_SLEEP_FOREVER;
 
 	if (obj->testWeaponSetFlag(WEAPONSET_HERO_MODE))
-		return UPDATE_SLEEP(5);
+		return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 6)));
 
 	const Object* containedBy = obj->getContainedBy();
 	const Bool inHorde = containedBy != nullptr && containedBy->isKindOf(KINDOF_HORDE);
 	if (containedBy != nullptr && !inHorde)
-		return UPDATE_SLEEP(5);
+		return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 6)));
 
 	const auto* data = getDualWeaponBehaviorModuleData();
 	const Bool currentlyCloseRange = obj->testWeaponSetFlag(WEAPONSET_CLOSE_RANGE);
@@ -691,7 +691,7 @@ UpdateSleepTime DualWeaponBehavior::update()
 			obj->clearModelConditionState(MODELCONDITION_WEAPONSET_CLOSE_RANGE);
 		}
 	}
-	return UPDATE_SLEEP(5);
+	return UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 6)));
 }
 
 void DualWeaponBehavior::crc(Xfer* xfer)

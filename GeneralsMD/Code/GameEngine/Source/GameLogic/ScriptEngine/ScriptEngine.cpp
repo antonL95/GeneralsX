@@ -135,7 +135,7 @@ enum { K_SCRIPTS_DATA_VERSION_1 = 1 };
 enum { MAX_SPIN_COUNT = 20 };
 #define NONE_STRING "<none>"
 
-static const Int FRAMES_TO_SHOW_WIN_LOSE_MESSAGE = 120;
+#define FRAMES_TO_SHOW_WIN_LOSE_MESSAGE (4 * LOGICFRAMES_PER_SECOND)
 
 static const Int FRAMES_TO_FADE_IN_AT_START = 33;
 
@@ -8766,7 +8766,7 @@ Bool ScriptEngine::isTimeFast()
 			}
 		}
 		if (st_AppIsFast) {
-			if ((TheGameLogic->getFrame()%10) == 0) {
+			if ((TheGameLogic->getFrame() % std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 3))) == 0) {
 				return false;
 			}
 			return true;

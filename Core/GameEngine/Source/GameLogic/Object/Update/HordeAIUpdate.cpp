@@ -708,7 +708,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	else
 		horde->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_MELEE_ATTACKING));
 
-	const Bool refresh = (TheGameLogic->getFrame() + horde->getID()) % 8 == 0;
+	const UnsignedInt refreshInterval = std::max(1u, static_cast<UnsignedInt>((LOGICFRAMES_PER_SECOND * 4) / 15));
+	const Bool refresh = (TheGameLogic->getFrame() + horde->getID()) % refreshInterval == 0;
 	target = updateOrder(horde, target, refresh);
 	if (m_order == NO_ORDER)
 		m_plannerOrder = FALSE;

@@ -31,7 +31,7 @@ namespace
 {
 constexpr char scriptPath[] = "Data\\Scripts\\Scripts.lua";
 constexpr char eventsPath[] = "Data\\Scripts\\ScriptEvents.xml";
-constexpr UnsignedInt firstModelEventFrame = 2;
+#define firstModelEventFrame (std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 15)))
 
 std::string readData(const char* path)
 {

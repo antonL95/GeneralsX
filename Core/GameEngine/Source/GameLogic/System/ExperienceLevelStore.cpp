@@ -252,7 +252,7 @@ void apply(Object* obj, const Level& level, bool feedback)
 #endif
 	if (level.conditions.any())
 		obj->setModelConditionFlags(level.conditions);
-	if (feedback && TheGameLogic->getFrame() >= 10)
+	if (feedback && TheGameLogic->getFrame() >= std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 3)))
 	{
 		if (TheFXListStore && level.levelUpFx.isNotEmpty())
 		{

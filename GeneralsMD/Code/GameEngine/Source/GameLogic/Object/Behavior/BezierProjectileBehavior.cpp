@@ -147,7 +147,7 @@ void BezierProjectileBehavior::projectileFireAtObjectOrPosition(const Object* vi
 		{
 			if (Drawable* draw = getObject()->getDrawable())
 			{
-				const UnsignedInt invisibleFrames = static_cast<UnsignedInt>(std::max(0, data->m_invisibleFrames) * 0.03f);
+				const UnsignedInt invisibleFrames = static_cast<UnsignedInt>(ConvertDurationFromMsecsToFrames(static_cast<Real>(std::max(0, data->m_invisibleFrames))));
 				draw->startRetailProjectileFade(invisibleFrames, data->m_fadeInTime);
 			}
 		}

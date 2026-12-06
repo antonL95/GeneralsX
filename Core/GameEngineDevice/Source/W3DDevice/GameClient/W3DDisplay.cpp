@@ -1477,7 +1477,7 @@ void W3DDisplay::reset()
 		TheWritableGlobalData->m_drawSkyBox =0;
 }
 
-const UnsignedInt START_CUMU_FRAME = LOGICFRAMES_PER_SECOND / 2;	// skip first half-sec
+#define START_CUMU_FRAME (std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 2)))
 
 void W3DDisplay::updateAverageFPS()
 {
@@ -3103,9 +3103,9 @@ AGAIN:
 
 		// start render block
 		#if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-    if ( (TheGameLogic->getFrame() % 30 == 1) || ( ! ( !TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode) ) )
+    if ( (TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 1) || ( ! ( !TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode) ) )
 		#else
-	    if ( (TheGameLogic->getFrame() % 30 == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame())) )
+	    if ( (TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame())) )
     #endif
 		{
 			//USE_PERF_TIMER(BigAssRenderLoop)

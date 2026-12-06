@@ -271,7 +271,7 @@ UpdateSleepTime RetailObjectCreationUpgrade::update()
 			watcher->shareUpgrades(*spawned);
 	}
 	if (!m_pending)
-		return m_spawned != INVALID_ID ? UPDATE_SLEEP(15) : UPDATE_SLEEP_FOREVER;
+		return m_spawned != INVALID_ID ? UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 2))) : UPDATE_SLEEP_FOREVER;
 	m_pending = FALSE;
 	if (!object->getControllingPlayer() || !testUpgradeConditions(creationUpgrades(*object)))
 	{
@@ -324,7 +324,7 @@ UpdateSleepTime RetailObjectCreationUpgrade::update()
 		object->removeUpgrade(upgrade);
 		object->updateUpgradeModules();
 	}
-	return m_spawned != INVALID_ID ? UPDATE_SLEEP(15) : UPDATE_SLEEP_FOREVER;
+	return m_spawned != INVALID_ID ? UPDATE_SLEEP(std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 2))) : UPDATE_SLEEP_FOREVER;
 }
 
 void RetailObjectCreationUpgrade::destroySpawn(Bool selling)

@@ -753,11 +753,11 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 	{
 		case REPAIRSTATE_UNPACKING:
 			setRepairModelConditionStates( MODELCONDITION_UNPACKING );
-			m_framesToWait = 15;
+			m_framesToWait = std::max(1, LOGICFRAMES_PER_SECOND / 2);
 			break;
 		case REPAIRSTATE_PACKING:
 			setRepairModelConditionStates( MODELCONDITION_PACKING );
-			m_framesToWait = 15;
+			m_framesToWait = std::max(1, LOGICFRAMES_PER_SECOND / 2);
 			break;
 		case REPAIRSTATE_READY:
 		{
@@ -767,12 +767,12 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 					//We're not in a repair state -- so assume we need to unpack
 					setRepairModelConditionStates( MODELCONDITION_UNPACKING );
 					m_repairState = REPAIRSTATE_UNPACKING;
-					m_framesToWait = 15;
+					m_framesToWait = std::max(1, LOGICFRAMES_PER_SECOND / 2);
 					break;
 				case REPAIRSTATE_WELDING:
 					//We are welding so retract before going into ready state.
 					m_repairState = REPAIRSTATE_RETRACTING;
-					m_framesToWait = 5;
+					m_framesToWait = std::max(1, LOGICFRAMES_PER_SECOND / 6);
 					setRepairModelConditionStates( MODELCONDITION_FIRING_C );
 					moveToNewRepairSpot();
 					break;
@@ -788,7 +788,7 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 			if( m_repairState == REPAIRSTATE_READY )
 			{
 				m_repairState = REPAIRSTATE_EXTENDING;
-				m_framesToWait = 5;
+				m_framesToWait = std::max(1, LOGICFRAMES_PER_SECOND / 6);
 				setRepairModelConditionStates( MODELCONDITION_FIRING_B );
 				break;
 			}

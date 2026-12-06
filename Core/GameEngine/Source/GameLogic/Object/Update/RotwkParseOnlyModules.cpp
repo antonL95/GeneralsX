@@ -463,8 +463,8 @@ void CrushWarningModuleData::buildFieldParse(MultiIniFieldParse& p)
 
 namespace
 {
-constexpr UnsignedInt crushBraceFrames = 20;
-constexpr UnsignedInt framesPerCrushTick = LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND;
+#define crushBraceFrames (std::max(1u, static_cast<UnsignedInt>((LOGICFRAMES_PER_SECOND * 2) / 3)))
+#define framesPerCrushTick (static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND))
 
 struct CrushWarningTarget
 {

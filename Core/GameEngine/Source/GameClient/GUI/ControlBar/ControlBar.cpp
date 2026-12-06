@@ -1823,7 +1823,7 @@ void ControlBar::update()
 				const CommandButton *commandButton = (const CommandButton *)GadgetButtonGetData(button);
 				if( commandButton != nullptr )
 				{
-					if( commandButton->getFlashCount() > 0 && TheGameClient->getFrame() % 10 == 0 )
+					if( commandButton->getFlashCount() > 0 && TheGameClient->getFrame() % std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 3)) == 0 )
 					{
 						if( commandButton->getFlashCount() % 2 == 0 )
 						{
@@ -3816,8 +3816,7 @@ void ControlBar::drawTransitionHandler()
 //		m_transitionHandler->draw();
 }
 enum{
-	RADAR_ATTACK_GLOW_FRAMES = 150,
-	RADAR_ATTACK_GLOW_NUM_TIMES = 15  ///< number of times we'll flash
+	RADAR_ATTACK_GLOW_NUM_TIMES = 15
 };
 
 void ControlBar::triggerRadarAttackGlow()
@@ -3825,7 +3824,7 @@ void ControlBar::triggerRadarAttackGlow()
 	if(!m_radarAttackGlowWindow)
 		return;
 	m_radarAttackGlowOn = TRUE;
-	m_remainingRadarAttackGlowFrames = RADAR_ATTACK_GLOW_FRAMES;
+	m_remainingRadarAttackGlowFrames = 5 * LOGICFRAMES_PER_SECOND;
 	if(BitIsSet(m_radarAttackGlowWindow->winGetStatus(),WIN_STATUS_ENABLED) == TRUE)
 		m_radarAttackGlowWindow->winEnable(FALSE);
 }

@@ -1644,7 +1644,7 @@ void InGameUI::triggerDoubleClickAttackMoveGuardHint()
 	const MouseIO* mouseIO = TheMouse->getMouseStatus();
 	if( TheTacticalView->screenToTerrain( &mouseIO->pos, &m_duringDoubleClickAttackMoveGuardHintStashedPosition ) )
 	{
-		m_duringDoubleClickAttackMoveGuardHintTimer = 11;
+		m_duringDoubleClickAttackMoveGuardHintTimer = std::max(1, (LOGICFRAMES_PER_SECOND * 11) / BaseFps);
 	}
 }
 
@@ -6244,7 +6244,7 @@ void InGameUI::clearWorldAnimations()
 
 }
 
-static const UnsignedInt FRAMES_BEFORE_EXPIRE_TO_FADE = static_cast<float>(LOGICFRAMES_PER_SECOND) * 1;
+#define FRAMES_BEFORE_EXPIRE_TO_FADE (static_cast<UnsignedInt>(static_cast<float>(LOGICFRAMES_PER_SECOND) * 1))
 // ------------------------------------------------------------------------------------------------
 /** Update all world animations and draw the visible ones */
 // ------------------------------------------------------------------------------------------------
@@ -6831,7 +6831,7 @@ void InGameUI::drawGameTime()
 	Int hours = gameSeconds / 60 / 60;
 	Int minutes = (gameSeconds / 60) % 60;
 	Int seconds = gameSeconds % 60;
-	Int frame = currentFrame % 30;
+	Int frame = currentFrame % LOGICFRAMES_PER_SECOND;
 
     UnicodeString gameTimeString;
     gameTimeString.format(L"%2.2d:%2.2d:%2.2d", hours, minutes, seconds);

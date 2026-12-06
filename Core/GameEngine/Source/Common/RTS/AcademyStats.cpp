@@ -72,7 +72,7 @@ const char *const TheAcademyClassificationTypeNames[] =
 };
 static_assert(ARRAY_SIZE(TheAcademyClassificationTypeNames) == ACT_COUNT + 1, "Incorrect array size");
 
-#define FRAMES_BETWEEN_UPDATES 30
+#define FRAMES_BETWEEN_UPDATES LOGICFRAMES_PER_SECOND
 
 
 //------------------------------------------------------------------------------------------------

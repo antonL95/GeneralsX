@@ -79,7 +79,7 @@ PropagandaTowerBehaviorModuleData::PropagandaTowerBehaviorModuleData()
 {
 
 	m_scanRadius = 1.0f;
-	m_scanDelayInFrames = 100;
+	m_scanDelayInFrames = (LOGICFRAMES_PER_SECOND * 10) / 3;
 	m_autoHealPercentPerSecond = 0.01f;
 	m_upgradedAutoHealPercentPerSecond = 0.02f;
 	m_pulseFX = nullptr;

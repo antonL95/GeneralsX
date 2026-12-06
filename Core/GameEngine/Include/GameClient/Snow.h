@@ -70,10 +70,10 @@ class WeatherSetting : public Overridable
 		Coord2D	m_snowXYSpeed = {};
 		Bool	m_lightningEnabled = FALSE;
 		Real	m_lightningFactor[2] = {};
-		Int		m_lightningDuration = 30;
+		Int		m_lightningDuration = LOGICFRAMES_PER_SECOND;
 		Real	m_lightningChance = 0.0f;
 		Bool	m_spellEnabled = TRUE;
-		Int		m_spellDuration = 200;
+		Int		m_spellDuration = (LOGICFRAMES_PER_SECOND * 20) / 3;
 		Coord2D	m_rampControl = { 0.3f, 0.7f };
 		Coord2D	m_rampSpeed = { 0.0f, 100.0f };
 		Coord2D	m_rampSpacing = { 50.0f, 20.0f };

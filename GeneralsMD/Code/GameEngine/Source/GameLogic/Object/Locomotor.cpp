@@ -341,7 +341,6 @@ static Bool isRetailLocomotorINI()
 	return RetailFileLayers::enabled() || INIAudit::isEnabled();
 }
 
-static_assert(RotwkLocomotorRules::DEFAULT_DURATION_FRAMES == LOGICFRAMES_PER_SECOND);
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
@@ -429,6 +428,10 @@ LocomotorTemplate::LocomotorTemplate()
 	m_elevatorCorrectionRate    = 0.0f;
 
 	m_rotwk = RotwkLocomotorRules::Authored();
+	const UnsignedInt defaultDurationFrames = static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND);
+	m_rotwk.accelerationFrames = defaultDurationFrames;
+	m_rotwk.brakingFrames = defaultDurationFrames;
+	m_rotwk.turnFrames = defaultDurationFrames;
 	m_waitForFormation = FALSE;
 	m_maxTurnWithoutReform = 2.0f * PI;
 	m_turnWhileMoving = TRUE;
