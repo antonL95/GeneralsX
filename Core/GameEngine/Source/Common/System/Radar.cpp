@@ -69,27 +69,15 @@ void Radar::deleteList( RadarObject **list )
 	while( *list )
 	{
 		RadarObject *nextObject = (*list)->friend_getNext();
-		(*list)->friend_getObject()->friend_setRadarData( nullptr );
 		deleteInstance(*list);
 		*list = nextObject;
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Delete list resources used by the radar and return them to the memory pools */
-//-------------------------------------------------------------------------------------------------
 void Radar::deleteListResources()
 {
 	deleteList(&m_objectList);
 	deleteList(&m_localObjectList);
-
-#ifdef DEBUG_CRASHING
-	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
-	{
-		DEBUG_ASSERTCRASH( obj->friend_getRadarData() == nullptr,
-			("Radar::deleteListResources: Unexpectedly an object still has radar data assigned") );
-	}
-#endif
 }
 
 // PUBLIC METHODS /////////////////////////////////////////////////////////////////////////////////
@@ -155,7 +143,6 @@ void RadarObject::xfer( Xfer *xfer )
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
 
-		// find the object and save
 		m_object = TheGameLogic->findObjectByID( objectID );
 		if( m_object == nullptr )
 		{
@@ -165,8 +152,8 @@ void RadarObject::xfer( Xfer *xfer )
 
 		}
 
-		// tell the object we now have some radar data
-		m_object->friend_setRadarData( this );
+		m_objectID = objectID;
+		m_object->setOnRadar( TRUE );
 
 	}
 
@@ -386,37 +373,22 @@ void Radar::newMap( TerrainLogic *terrain )
 //-------------------------------------------------------------------------------------------------
 Bool Radar::addObject( Object *obj )
 {
-
-	// get the radar priority for this object
 	RadarPriorityType newPriority = obj->getRadarPriority();
 	if( isPriorityVisible( newPriority ) == FALSE )
 		return FALSE;
 
-	// if this object is on the radar, remove it in favor of the new add
+	removeObject( obj );
+
 	RadarObject **list;
 	RadarObject *newObj;
 
-	// sanity
-	DEBUG_ASSERTCRASH( obj->friend_getRadarData() == nullptr,
-										 ("Radar: addObject - non null radar data for '%s'",
-										 obj->getTemplate()->getName().str()) );
-
-	// allocate a new object
 	newObj = newInstance(RadarObject);
 
-	// set the object data
 	newObj->friend_setObject( obj );
+	newObj->friend_setObjectID( obj->getID() );
 
-	// set color for this object on the radar
 	assignObjectColorToRadarObject( newObj, obj );
 
-	// set a chunk of radar data in the object
-	obj->friend_setRadarData( newObj );
-
-	//
-	// we will put this on either the local object list for objects that belong to the
-	// local player, or on the regular object list for all other objects
-	//
 	if( obj->isLocallyControlled() )
 	{
 		list = &m_localObjectList;
@@ -426,74 +398,73 @@ Bool Radar::addObject( Object *obj )
 		list = &m_objectList;
 	}
 
-	// link object to master list at the head of it's priority section
 	linkRadarObject(newObj, list);
 
 	return TRUE;
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Try to delete an object from a specific list */
-//-------------------------------------------------------------------------------------------------
 Bool Radar::deleteFromList( Object *obj, RadarObject **list )
 {
 	RadarObject *radarObject, *prevObject = nullptr;
 
-	// find the object in list
 	for( radarObject = *list; radarObject; radarObject = radarObject->friend_getNext() )
 	{
 
 		if( radarObject->friend_getObject() == obj )
 		{
 
-			// unlink the object from list
 			if( prevObject == nullptr )
-				*list = radarObject->friend_getNext();  // removing head of list
+				*list = radarObject->friend_getNext();
 			else
 				prevObject->friend_setNext( radarObject->friend_getNext() );
 
-			// set the object radar data to null
-			obj->friend_setRadarData( nullptr );
-
-			// delete the object instance
 			deleteInstance(radarObject);
 
-			// all done, object found and deleted
 			return TRUE;
 
 		}
 
-		// save this object as previous one encountered in the list
 		prevObject = radarObject;
 
 	}
 
-	// object was not found in this list
 	return FALSE;
 
 }
 
-//-------------------------------------------------------------------------------------------------
-/** Remove an object from the radar, the object may reside in any list */
-//-------------------------------------------------------------------------------------------------
-Bool Radar::removeObject( Object *obj )
+Bool Radar::deleteFromListByID( ObjectID id, RadarObject **list )
 {
+	RadarObject *radarObject, *prevObject = nullptr;
 
-	// sanity
-	if( obj->friend_getRadarData() == nullptr )
-		return FALSE;
-
-	if( deleteFromList( obj, &m_localObjectList ) == TRUE )
-		return TRUE;
-	else if( deleteFromList( obj, &m_objectList ) == TRUE )
-		return TRUE;
-	else
+	for (radarObject = *list; radarObject; radarObject = radarObject->friend_getNext())
 	{
-		DEBUG_CRASH( ("Radar: Tried to remove object '%s' which was not found",
-											 obj->getTemplate()->getName().str()) );
-		return FALSE;
+		if (radarObject->getObjectID() == id)
+		{
+			if (prevObject == nullptr)
+				*list = radarObject->friend_getNext();
+			else
+				prevObject->friend_setNext(radarObject->friend_getNext());
+			deleteInstance(radarObject);
+			return TRUE;
+		}
+		prevObject = radarObject;
 	}
 
+	return FALSE;
+}
+
+Bool Radar::removeObject( Object *obj )
+{
+	if( deleteFromList( obj, &m_localObjectList ) == TRUE )
+		return TRUE;
+	return deleteFromList( obj, &m_objectList );
+}
+
+Bool Radar::removeObjectByID( ObjectID id )
+{
+	if (deleteFromListByID(id, &m_localObjectList) == TRUE)
+		return TRUE;
+	return deleteFromListByID(id, &m_objectList);
 }
 
 //-------------------------------------------------------------------------------------------------

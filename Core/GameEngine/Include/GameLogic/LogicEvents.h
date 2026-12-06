@@ -263,6 +263,26 @@ struct RadarObjectEvent
 	Bool infiltration = FALSE;
 };
 
+struct RadarObjectLifecycle
+{
+	enum class Kind
+	{
+		Add,
+		Remove,
+		Refresh,
+	};
+
+	Kind kind = Kind::Add;
+	ObjectID objectID = INVALID_ID;
+};
+
+struct UIObjectChangedTeam
+{
+	ObjectID objectID = INVALID_ID;
+	Int oldPlayerIndex = -1;
+	Int newPlayerIndex = -1;
+};
+
 struct StealthDetectionFeedback
 {
 	Int observingPlayerIndex = -1;
@@ -471,6 +491,8 @@ using LogicEvent = std::variant<
 	InGameUIMessage,
 	RadarCreateEvent,
 	RadarObjectEvent,
+	RadarObjectLifecycle,
+	UIObjectChangedTeam,
 	StealthDetectionFeedback,
 	ScriptCameraCommand,
 	ScriptUiCommand,
@@ -540,6 +562,8 @@ void play(const ControlBarMarkUIDirty& dirty);
 void play(const InGameUIMessage& message);
 void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
+void play(const RadarObjectLifecycle& radar);
+void play(const UIObjectChangedTeam& teamChange);
 void play(const StealthDetectionFeedback& feedback);
 void play(const ScriptCameraCommand& camera);
 void play(const ScriptUiCommand& command);

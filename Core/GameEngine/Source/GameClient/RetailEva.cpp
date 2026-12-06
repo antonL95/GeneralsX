@@ -1053,7 +1053,7 @@ void underAttack(Object &object, const DamageInfo &damage)
 		record.secondDamageFallback = events.evaEventSecondDamageFarFromFirstOwner;
 	if (const Coord3D* pos = object.getPosition())
 		record.position = *pos;
-	record.ping = object.friend_getRadarData() ? Ping::Attack : Ping::None;
+	record.ping = object.isOnRadar() ? Ping::Attack : Ping::None;
 	TheGameLogic->playRetailEva(record);
 	blockSecondDamageNearby(object, frame);
 }

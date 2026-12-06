@@ -178,6 +178,10 @@ public:
 	void postStealthDetectionFeedback(const StealthDetectionFeedback& feedback);
 	void tryRadarUnderAttackEvent(ObjectID id);
 	void tryRadarInfiltrationEvent(ObjectID id);
+	void addRadarObject(ObjectID id);
+	void removeRadarObject(ObjectID id);
+	void refreshRadarObject(ObjectID id);
+	void notifyUIObjectChangedTeam(ObjectID id, Int oldPlayerIndex, Int newPlayerIndex);
 	void setDrawableStealthLook(ObjectID id, StealthLookType look);
 	void setDrawableStealthLook(ObjectID id, StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames);
 	void setDrawableEffectiveOpacity(ObjectID id, Real pulseFactor, Real explicitOpacity = -1.0f);

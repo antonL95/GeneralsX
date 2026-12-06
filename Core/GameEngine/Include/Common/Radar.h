@@ -102,6 +102,8 @@ public:
 	void friend_setObject( Object *obj ) { m_object = obj; }
 	Object *friend_getObject() { return m_object; }
 	const Object *friend_getObject() const { return m_object; }
+	void friend_setObjectID( ObjectID id ) { m_objectID = id; }
+	ObjectID getObjectID() const { return m_objectID; }
 
 	void friend_setNext( RadarObject *next ) { m_next = next; }
 	RadarObject *friend_getNext() { return m_next; }
@@ -120,6 +122,7 @@ protected:
 	virtual void loadPostProcess() override;
 
 	Object *m_object;				///< the object
+	ObjectID m_objectID = INVALID_ID;
 	RadarObject *m_next;		///< next radar object
 	Color m_color;					///< color to draw for this object on the radar
 	ObjectShroudStatus m_shroudStatus = OBJECTSHROUD_SHROUDED;
@@ -198,6 +201,7 @@ public:
 	// adding and removing objects from the radar
 	virtual Bool addObject( Object *obj ); ///< add object to radar
 	virtual Bool removeObject( Object *obj ); ///< remove object from radar
+	Bool removeObjectByID( ObjectID id );
 
 	// radar options
 	void hide( Int playerIndex, Bool hide ) { m_radarHidden[playerIndex] = hide; } ///< hide/show the radar
@@ -247,6 +251,7 @@ protected:
 	void deleteList( RadarObject **list );
 	void deleteListResources();			///< delete list radar resources used
 	Bool deleteFromList( Object *obj, RadarObject **list );	///< try to remove object from specific list
+	Bool deleteFromListByID( ObjectID id, RadarObject **list );
 
 	Real getTerrainAverageZ() const { return m_terrainAverageZ; }
 	Real getWaterAverageZ() const { return m_waterAverageZ; }

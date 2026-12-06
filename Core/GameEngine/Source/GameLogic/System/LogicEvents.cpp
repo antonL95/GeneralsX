@@ -460,6 +460,42 @@ void GameLogic::tryRadarInfiltrationEvent(ObjectID id)
 		LogicEventPlayer::play(radar);
 }
 
+void GameLogic::addRadarObject(ObjectID id)
+{
+	const RadarObjectLifecycle event{RadarObjectLifecycle::Kind::Add, id};
+	if (buffersClientEvents())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
+void GameLogic::removeRadarObject(ObjectID id)
+{
+	const RadarObjectLifecycle event{RadarObjectLifecycle::Kind::Remove, id};
+	if (buffersClientEvents())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
+void GameLogic::refreshRadarObject(ObjectID id)
+{
+	const RadarObjectLifecycle event{RadarObjectLifecycle::Kind::Refresh, id};
+	if (buffersClientEvents())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
+void GameLogic::notifyUIObjectChangedTeam(ObjectID id, Int oldPlayerIndex, Int newPlayerIndex)
+{
+	const UIObjectChangedTeam event{id, oldPlayerIndex, newPlayerIndex};
+	if (buffersClientEvents())
+		m_clientEvents->append(event);
+	else
+		LogicEventPlayer::play(event);
+}
+
 void GameLogic::setDrawableStealthLook(ObjectID id, StealthLookType look)
 {
 	const DrawableStealthLook stealth{id, look, FALSE, 0.0f, 0.0f, 0};

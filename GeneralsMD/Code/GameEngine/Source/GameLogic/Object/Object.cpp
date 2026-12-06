@@ -306,7 +306,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_contain(nullptr),
   m_stealth(nullptr),
 	m_partitionData(nullptr),
-	m_radarData(nullptr),
+	m_onRadar(FALSE),
 	m_drawable(nullptr),
 	m_modelTemplate(nullptr),
 	m_modelScale(1.0f),
@@ -653,10 +653,11 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	//Modules have now been completely created!
 	m_modulesReady = true;
 
-	TheRadar->addObject( this );
-
-	// register the object with the GameLogic
 	TheGameLogic->registerObject( this );
+
+	m_onRadar = Radar::isPriorityVisible(getRadarPriority());
+	if (m_onRadar)
+		TheGameLogic->addRadarObject(getID());
 
 	//disable occlusion for some time after object is created to allow them to exit the factory/building.
 	m_safeOcclusionFrame = TheGameLogic->getFrame()+tt->getOcclusionDelay();
@@ -782,8 +783,11 @@ Object::~Object()
 	// because the radar code will sometimes look at the team info and it is assumed through
 	// the team and player code that the team is valid
 	//
-	if( m_radarData )
-		TheRadar->removeObject( this );
+	if (m_onRadar)
+	{
+		m_onRadar = FALSE;
+		TheGameLogic->removeRadarObject(getID());
+	}
 
 	// emit message announcing object's destruction. Again, order is important; we must do this
 	// before wiping out the team.
@@ -1193,19 +1197,13 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 	// the team changed we have a change in priorities on the radar if we are
 	// a candidate for the radar as it is
 	//
-	if( m_radarData )
-	{
+	if (m_onRadar)
+		TheGameLogic->refreshRadarObject(getID());
 
-		// removing it and adding it will cause a resort to happen
-		TheRadar->removeObject( this );
-		TheRadar->addObject( this );
-	}
-
-	// Tell TheInGameUI that the object has changed hands
 	Int oldPlayerIndex = (oldTeam)?(oldTeam->getControllingPlayer()->getPlayerIndex()):-1;
 	Int newPlayerIndex = (m_team)?(m_team->getControllingPlayer()->getPlayerIndex()):-1;
 	if (oldPlayerIndex != newPlayerIndex)
-		TheInGameUI->objectChangedTeam(this, oldPlayerIndex, newPlayerIndex);
+		TheGameLogic->notifyUIObjectChangedTeam(getID(), oldPlayerIndex, newPlayerIndex);
 }
 
 //=============================================================================
@@ -2508,7 +2506,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			RetailTestSwitches::traceUnderAttack(*this, *damageInfo);
 			RetailEva::underAttack(*this, *damageInfo);
 		}
-		else if (m_radarData && isLocallyControlled())
+		else if (m_onRadar && isLocallyControlled())
 			TheGameLogic->tryRadarUnderAttackEvent(getID());
 	}
 
@@ -2642,8 +2640,11 @@ void Object::setEffectivelyDead(Bool dead)
 	{
 		if (RetailFileLayers::enabled())
 			m_domination = {};
-		if( m_radarData )
-			TheRadar->removeObject( this );
+		if (m_onRadar)
+		{
+			m_onRadar = FALSE;
+			TheGameLogic->removeRadarObject(getID());
+		}
 	}
 }
 
@@ -3463,8 +3464,11 @@ void Object::friend_prepareForMapBoundaryAdjust()
 	// NOTE - DO NOT remove from pathfind map. jba.
 	// NO NO. jba. TheAI->pathfinder()->removeObjectFromPathfindMap( this );
 
-	// remove from the radar, remove from the partition manager
-	TheRadar->removeObject(this);
+	if (m_onRadar)
+	{
+		m_onRadar = FALSE;
+		TheGameLogic->removeRadarObject(getID());
+	}
 	ThePartitionManager->unRegisterObject(this);
 
 	// The whole PartitionManager and all of the Looker data is about to be blown away,
@@ -3483,7 +3487,9 @@ void Object::friend_prepareForMapBoundaryAdjust()
 void Object::friend_notifyOfNewMapBoundary()
 {
 	ThePartitionManager->registerObject(this);
-	TheRadar->addObject(this);
+	m_onRadar = Radar::isPriorityVisible(getRadarPriority());
+	if (m_onRadar)
+		TheGameLogic->addRadarObject(getID());
 	TheAI->pathfinder()->addObjectToPathfindMap( this );
 
 	// Now that the PartitionManager has finished its reset, we need to relook
@@ -5188,8 +5194,11 @@ void Object::xfer( Xfer *xfer )
 	// radar data ... when loading, we will remove all objects from the radar and let
 	// the radar system load itself as a separate chunk of data from the save file
 	//
-	if( xfer->getXferMode() == XFER_LOAD && m_radarData )
-		TheRadar->removeObject( this );
+	if (xfer->getXferMode() == XFER_LOAD && m_onRadar)
+	{
+		m_onRadar = FALSE;
+		TheGameLogic->removeRadarObject(getID());
+	}
 
 	// experience tracker
 	xfer->xferSnapshot( m_experienceTracker );
@@ -6042,10 +6051,17 @@ void Object::onDie( DamageInfo *damageInfo )
 	if (const Object* killer = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID))
 		TheGameLogic->getRetailVictorySystem().recordDeath(*this, *killer);
 
-	if (m_radarData && !keepRadar)
-		TheRadar->removeObject( this );
-	else if (!m_radarData && keepRadar && !isDestroyed())
-		TheRadar->addObject(this);
+	if (m_onRadar && !keepRadar)
+	{
+		m_onRadar = FALSE;
+		TheGameLogic->removeRadarObject(getID());
+	}
+	else if (!m_onRadar && keepRadar && !isDestroyed())
+	{
+		m_onRadar = Radar::isPriorityVisible(getRadarPriority());
+		if (m_onRadar)
+			TheGameLogic->addRadarObject(getID());
+	}
 
 	TheGameLogic->setDrawableTerrainDecalFadeTarget(getID(), 0.0f, -0.03f);
 
@@ -7992,7 +8008,7 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 
 	// But don't do this is if the new team is not a real team.  "'Enemy' infiltration" wouldn't make
 	// sense, and we are probably just reverting a cave or something.
-	if( friend_getRadarData() && newTeam->getControllingPlayer()->isPlayableSide() && myTeam->getControllingPlayer()->isPlayableSide())
+	if (m_onRadar && newTeam->getControllingPlayer()->isPlayableSide() && myTeam->getControllingPlayer()->isPlayableSide())
 	{
 		TheGameLogic->tryRadarInfiltrationEvent( getID() );
 	}

@@ -676,6 +676,41 @@ void LogicEventPlayer::play(const RadarObjectEvent& radar)
 		TheRadar->tryUnderAttackEvent(object);
 }
 
+void LogicEventPlayer::play(const RadarObjectLifecycle& radar)
+{
+	if (!TheRadar)
+		return;
+	using Kind = RadarObjectLifecycle::Kind;
+	switch (radar.kind)
+	{
+	case Kind::Add:
+		if (Object* object = TheGameLogic->findObjectByID(radar.objectID))
+			TheRadar->addObject(object);
+		break;
+	case Kind::Remove:
+		if (Object* object = TheGameLogic->findObjectByID(radar.objectID))
+			TheRadar->removeObject(object);
+		else
+			TheRadar->removeObjectByID(radar.objectID);
+		break;
+	case Kind::Refresh:
+		if (Object* object = TheGameLogic->findObjectByID(radar.objectID))
+		{
+			TheRadar->removeObject(object);
+			TheRadar->addObject(object);
+		}
+		break;
+	}
+}
+
+void LogicEventPlayer::play(const UIObjectChangedTeam& teamChange)
+{
+	if (!TheInGameUI)
+		return;
+	if (Object* object = TheGameLogic->findObjectByID(teamChange.objectID))
+		TheInGameUI->objectChangedTeam(object, teamChange.oldPlayerIndex, teamChange.newPlayerIndex);
+}
+
 void LogicEventPlayer::play(const DrawableStealthLook& stealth)
 {
 	Object* object = TheGameLogic->findObjectByID(stealth.objectID);

@@ -487,9 +487,8 @@ public:
 	void friend_prepareForMapBoundaryAdjust();
 	void friend_notifyOfNewMapBoundary();
 
-	// data for the radar
-	void friend_setRadarData( RadarObject *rd ) { m_radarData = rd; }
-	RadarObject *friend_getRadarData() { return m_radarData; }
+	void setOnRadar( Bool onRadar ) { m_onRadar = onRadar; }
+	Bool isOnRadar() const { return m_onRadar; }
 	RadarPriorityType getRadarPriority() const;
 
 	// contained-by
@@ -885,7 +884,7 @@ private:
 	PhysicsBehavior*							m_physics;	///< physics interface (if any), cached for handy access. (duplicate of entry in the module array!)
 
 	PartitionData*								m_partitionData;	///< our PartitionData
-	RadarObject*									m_radarData;				///< radar data
+	Bool m_onRadar = FALSE;
 	ExperienceTracker*						m_experienceTracker;	///< Manages experience, gaining levels, and value when killed
 
 	Object*												m_containedBy;					/**< an object can only be contained by at most one

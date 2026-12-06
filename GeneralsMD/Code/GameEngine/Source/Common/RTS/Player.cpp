@@ -1217,8 +1217,7 @@ void Player::becomingLocalPlayer(Bool yes)
 
 				if (requireRadarRefresh)
 				{
-					TheRadar->removeObject( object );
-					TheRadar->addObject( object );
+					TheGameLogic->refreshRadarObject(object->getID());
 				}
 			}
 			deleteInstance(iter);

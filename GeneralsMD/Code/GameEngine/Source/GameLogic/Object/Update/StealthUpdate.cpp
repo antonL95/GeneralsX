@@ -1315,9 +1315,7 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 		self->clearModelConditionState( MODELCONDITION_DISGUISED );
 	}
 
-	//Reset the radar (determines color on add)
-	TheRadar->removeObject( self );
-	TheRadar->addObject( self );
+	TheGameLogic->refreshRadarObject(self->getID());
 
 	// couldn't possibly need to restore a disguise now :)
 	m_xferRestoreDisguise = FALSE;
