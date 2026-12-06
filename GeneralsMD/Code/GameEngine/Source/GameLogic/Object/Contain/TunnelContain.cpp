@@ -159,7 +159,7 @@ Bool TunnelContain::getNaturalRallyPoint(Coord3D& position, Bool offset) const
 void TunnelContain::exitObjectViaDoor(Object* obj, ExitDoorType exitDoor)
 {
 	if (RetailFileLayers::enabled())
-		exitToOffset(obj, FALSE);
+		exitToOffset(obj, FALSE, FALSE);
 	else
 		OpenContain::exitObjectViaDoor(obj, exitDoor);
 }
@@ -167,20 +167,13 @@ void TunnelContain::exitObjectViaDoor(Object* obj, ExitDoorType exitDoor)
 void TunnelContain::exitObjectInAHurry(Object* obj)
 {
 	if (RetailFileLayers::enabled())
-		exitToOffset(obj, TRUE);
+		exitToOffset(obj, TRUE, TRUE);
 	else
 		OpenContain::exitObjectInAHurry(obj);
 }
 
-void TunnelContain::exitToOffset(Object* obj, Bool quick)
+Coord3D TunnelContain::resolveExitStart(Object* obj) const
 {
-	if (!obj || !isContained(obj))
-		return;
-
-	removeFromContain(obj);
-	if (obj->getContainedBy())
-		return;
-
 	const Object* tunnel = getObject();
 	const Real angle = tunnel->getOrientation();
 	AIUpdateInterface* ai = obj->getAI();
@@ -205,6 +198,34 @@ void TunnelContain::exitToOffset(Object* obj, Bool quick)
 			}
 		}
 	}
+	return start;
+}
+
+void TunnelContain::exitToOffset(Object* obj, Bool quick, Bool requireContained)
+{
+	if (!obj)
+		return;
+
+	const Bool contained = isContained(obj);
+	if (requireContained && !contained)
+		return;
+
+	if (contained)
+	{
+		removeFromContain(obj);
+		if (obj->getContainedBy())
+			return;
+	}
+	else if (obj->getContainedBy())
+	{
+		return;
+	}
+
+	const Object* tunnel = getObject();
+	const Real angle = tunnel->getOrientation();
+	AIUpdateInterface* ai = obj->getAI();
+	Pathfinder* pathfinder = TheAI->pathfinder();
+	Coord3D start = resolveExitStart(obj);
 	obj->setPosition(&start);
 	obj->setOrientation(angle);
 	obj->setLayer(tunnel->getLayer());
