@@ -293,7 +293,8 @@ void W3DTerrainVisual::reset()
 	// extend
 	TerrainVisual::reset();
 
-	m_terrainRenderObject->reset();
+	if (m_terrainRenderObject)
+		m_terrainRenderObject->reset();
 
 	if (TheW3DShadowManager)
 		TheW3DShadowManager->Reset();
