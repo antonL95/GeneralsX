@@ -39,6 +39,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 class AptScene;
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
@@ -105,10 +106,11 @@ protected:
 	void drawViewBox( Int pixelX, Int pixelY, Int width, Int height );  ///< draw view box
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
 	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
-	void updateObjectTexture(TextureClass *texture);
+	void buildOverlayStaging();
+	void uploadOverlayStaging(TextureClass *texture);
 	void updateShroudStatus();
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
-	void renderObjectList( const RadarObject *listHead, TextureClass *texture, Bool heroesOnly = FALSE );
+	void renderObjectList( const RadarObject *listHead, void *bits, Int pitch, WW3DFormat format, UnsignedInt bytesPerPixel, Bool heroesOnly = FALSE );
 	void interpolateColorForHeight( RGBColor *color,
 																	Real height,
 																	Real hiZ,
@@ -124,9 +126,12 @@ protected:
 	Image *m_mapRadarImage = nullptr;
 	TextureClass *m_terrainTexture;								///< terrain background texture
 
-	WW3DFormat m_overlayTextureFormat;						///< format to use for overlay texture
-	Image *m_overlayImage;												///< overlay image abstraction for drawing
-	TextureClass *m_overlayTexture;								///< overlay texture
+	WW3DFormat m_overlayTextureFormat;
+	Image *m_overlayImage;
+	TextureClass *m_overlayTexture;
+	std::vector<UnsignedByte> m_overlayStagingPixels;
+	Int m_overlayStagingPitch = 0;
+	Bool m_overlayStagingDirty = FALSE;
 
 	WW3DFormat m_shroudTextureFormat;							///< format to use for shroud texture
 	Image *m_shroudImage;													///< shroud image abstraction for drawing

@@ -184,6 +184,9 @@ void W3DRadar::deleteResources()
 	if( m_overlayTexture )
 		m_overlayTexture->Release_Ref();
 	m_overlayTexture = nullptr;
+	m_overlayStagingPixels.clear();
+	m_overlayStagingPitch = 0;
+	m_overlayStagingDirty = FALSE;
 
 	deleteInstance(m_overlayImage);
 	m_overlayImage = nullptr;
@@ -731,8 +734,11 @@ void W3DRadar::prepareDraw()
 	RT_ACCESS_WRITE("W3DRadar.preparedOverlay");
 	if (!rts::localPlayerHasRadar())
 		return;
-	if (!RetailFileLayers::enabled() || TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0)
+	const Bool refreshOverlay = TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0;
+	if (!RetailFileLayers::enabled() || refreshOverlay)
 		updateShroudStatus();
+	if (refreshOverlay && m_overlayTexture)
+		buildOverlayStaging();
 }
 
 RetailFX::RadarLayer W3DRadar::Layer_Image(TextureClass *texture) const
@@ -808,23 +814,48 @@ void W3DRadar::captureLayerPixels(RetailFX::RadarLayer layer, WW3DFormat format,
 	snapshot.dirty.Mark_Rect(0, left, top, columns, rows);
 }
 
-void W3DRadar::updateObjectTexture(TextureClass *texture)
+void W3DRadar::buildOverlayStaging()
 {
-	// reset the overlay texture
-	SurfaceClass *surface = texture->Get_Surface_Level();
-	surface->Clear();
-	captureLayerPixels(RetailFX::RadarLayer::Objects, m_overlayTextureFormat, nullptr, 0,
-		0, 0, m_textureWidth - 1, m_textureHeight - 1);
-	REF_PTR_RELEASE(surface);
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(m_overlayTextureFormat);
+	if (m_textureWidth <= 0 || m_textureHeight <= 0 || bytesPerPixel == 0)
+		return;
+	m_overlayStagingPitch = m_textureWidth * static_cast<Int>(bytesPerPixel);
+	m_overlayStagingPixels.assign(static_cast<std::size_t>(m_overlayStagingPitch) * static_cast<std::size_t>(m_textureHeight), 0);
 
-	// rebuild the object overlay
-	renderObjectList( m_objectList, texture );
-	renderObjectList( m_localObjectList, texture );
+	renderObjectList(m_objectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel);
+	renderObjectList(m_localObjectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel);
 	if (RetailFileLayers::enabled())
 	{
-		renderObjectList(m_objectList, texture, TRUE);
-		renderObjectList(m_localObjectList, texture, TRUE);
+		renderObjectList(m_objectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
+		renderObjectList(m_localObjectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
 	}
+	captureLayerPixels(RetailFX::RadarLayer::Objects, m_overlayTextureFormat, m_overlayStagingPixels.data(), m_overlayStagingPitch,
+		0, 0, m_textureWidth - 1, m_textureHeight - 1);
+	m_overlayStagingDirty = TRUE;
+}
+
+void W3DRadar::uploadOverlayStaging(TextureClass *texture)
+{
+	m_overlayStagingDirty = FALSE;
+	if (!texture || m_overlayStagingPixels.empty() || m_overlayStagingPitch <= 0 || m_textureHeight <= 0)
+		return;
+	SurfaceClass *surface = texture->Get_Surface_Level();
+	if (!surface)
+		return;
+	int pitch = 0;
+	void *bits = surface->Lock(&pitch);
+	if (bits && pitch > 0)
+	{
+		const std::size_t copyBytes = static_cast<std::size_t>(std::min(pitch, m_overlayStagingPitch));
+		for (Int row = 0; row < m_textureHeight; ++row)
+		{
+			std::memcpy(static_cast<UnsignedByte *>(bits) + row * pitch,
+				m_overlayStagingPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(m_overlayStagingPitch),
+				copyBytes);
+		}
+	}
+	surface->Unlock();
+	REF_PTR_RELEASE(surface);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -889,8 +920,14 @@ Color readOverlayPixel(const void* pixel, unsigned bytesPerPixel)
 	return color;
 }
 
+void writeOverlayPixel(void *bits, Int pitch, UnsignedInt bytesPerPixel, Int x, Int y, UnsignedInt pixelColor)
+{
+	UnsignedByte *dst = static_cast<UnsignedByte *>(bits) + y * pitch + x * bytesPerPixel;
+	std::memcpy(dst, &pixelColor, bytesPerPixel);
+}
+
 template <Int HalfSize>
-void drawHeroMask(SurfaceClass& surface, WW3DFormat format, unsigned bytesPerPixel, void* bits, Int pitch,
+void drawHeroMask(WW3DFormat format, unsigned bytesPerPixel, void* bits, Int pitch,
 	const ICoord2D& center, Color color, const UnsignedByte (&mask)[HalfSize][HalfSize])
 {
 	UnsignedByte red, green, blue, alpha;
@@ -920,32 +957,19 @@ void drawHeroMask(SurfaceClass& surface, WW3DFormat format, unsigned bytesPerPix
 				blended = GameMakeColor(blend(oldRed, red), blend(oldGreen, green), blend(oldBlue, blue),
 					255 - (255 - oldAlpha) * (255 - opacity) / 255);
 			}
-			surface.Draw_Pixel(px, py, ARGB_Color_To_WW3D_Color(format, blended), bytesPerPixel, bits, pitch);
+			writeOverlayPixel(bits, pitch, bytesPerPixel, px, py, ARGB_Color_To_WW3D_Color(format, blended));
 		}
 	}
 }
 }
 
-void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *texture, Bool heroesOnly )
+void W3DRadar::renderObjectList( const RadarObject *listHead, void *pBits, Int pitch, WW3DFormat format, UnsignedInt bytesPerPixel, Bool heroesOnly )
 {
-
-	// sanity
-	if( listHead == nullptr || texture == nullptr )
+	if( listHead == nullptr || pBits == nullptr )
 		return;
 
-	// get surface for texture to render into
-	SurfaceClass *surface = texture->Get_Surface_Level();
-
-	// loop through all objects and draw
 	ICoord2D radarPoint;
-
 	Player *player = rts::getObservedOrLocalPlayer();
-
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	surface->Get_Description(surfaceDesc);
-	int pitch;
-	void *pBits = surface->Lock(&pitch);
-	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(surfaceDesc.Format);
 	const Bool retail = RetailFileLayers::enabled();
 	const Bool logMarks = heroesOnly && std::getenv("GENERALSX_RETAIL_RADAR_LOG");
 
@@ -989,8 +1013,8 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 				argbColor = GameMakeColor(red, green, blue, alpha);
 			}
 			const auto brighten = [](Int component) { return component + (255 - component) / 2; };
-			drawHeroMask(*surface, surfaceDesc.Format, bytesPerPixel, pBits, pitch, radarPoint, argbColor, halo);
-			drawHeroMask(*surface, surfaceDesc.Format, bytesPerPixel, pBits, pitch, radarPoint,
+			drawHeroMask(format, bytesPerPixel, pBits, pitch, radarPoint, argbColor, halo);
+			drawHeroMask(format, bytesPerPixel, pBits, pitch, radarPoint,
 				GameMakeColor(brighten(red), brighten(green), brighten(blue), alpha), core);
 			if (logMarks)
 			{
@@ -1023,32 +1047,24 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 
 		}
 
-		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(surfaceDesc.Format, argbColor);
+		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(format, argbColor);
 
-		// draw the blip, but make sure the points are legal
 		if( legalRadarPoint( radarPoint.x, radarPoint.y ) )
-			surface->Draw_Pixel( radarPoint.x, radarPoint.y, pixelColor, bytesPerPixel, pBits, pitch );
+			writeOverlayPixel( pBits, pitch, bytesPerPixel, radarPoint.x, radarPoint.y, pixelColor );
 
 		radarPoint.y++;
 		if( legalRadarPoint( radarPoint.x, radarPoint.y ) )
-			surface->Draw_Pixel( radarPoint.x, radarPoint.y, pixelColor, bytesPerPixel, pBits, pitch );
+			writeOverlayPixel( pBits, pitch, bytesPerPixel, radarPoint.x, radarPoint.y, pixelColor );
 
 		radarPoint.x++;
 		if( legalRadarPoint( radarPoint.x, radarPoint.y ) )
-			surface->Draw_Pixel( radarPoint.x, radarPoint.y, pixelColor, bytesPerPixel, pBits, pitch );
+			writeOverlayPixel( pBits, pitch, bytesPerPixel, radarPoint.x, radarPoint.y, pixelColor );
 
 		radarPoint.y--;
 		if( legalRadarPoint( radarPoint.x, radarPoint.y ) )
-			surface->Draw_Pixel( radarPoint.x, radarPoint.y, pixelColor, bytesPerPixel, pBits, pitch );
+			writeOverlayPixel( pBits, pitch, bytesPerPixel, radarPoint.x, radarPoint.y, pixelColor );
 
 	}
-
-	if (pBits)
-		captureLayerPixels(RetailFX::RadarLayer::Objects, surfaceDesc.Format, pBits, pitch,
-			0, 0, m_textureWidth - 1, m_textureHeight - 1);
-	surface->Unlock();
-	REF_PTR_RELEASE(surface);
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1852,10 +1868,9 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	// draw the terrain texture
 	TheDisplay->drawImage(m_mapRadarImage ? m_mapRadarImage : m_terrainImage, ul.x, ul.y, lr.x, lr.y);
 
-	// refresh the overlay texture once every so many frames
-	if( TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0 )
+	if (m_overlayStagingDirty)
 	{
-		updateObjectTexture(m_overlayTexture);
+		uploadOverlayStaging(m_overlayTexture);
 	}
 
 	// draw the overlay image
@@ -1922,7 +1937,8 @@ void W3DRadar::refreshObjects()
 		if (m_overlayTexture != nullptr)
 		{
 			updateShroudStatus();
-			updateObjectTexture(m_overlayTexture);
+			buildOverlayStaging();
+			uploadOverlayStaging(m_overlayTexture);
 		}
 	}
 }
