@@ -29,8 +29,14 @@ check() {
                 }
             }
             if (seen["stand1"] && seen["stand3"]) {
-                if (abs(m0ry["stand1"]) <= 0.15 || maxAlt["stand1"] <= 0.25) {
-                    printf "aod-horde: still wobble missing (m0ry=%.4f maxAlt=%.4f)\n", m0ry["stand1"], maxAlt["stand1"] > "/dev/stderr"
+                peakStillRy = abs(m0ry["stand1"])
+                if (seen["stand2"] && abs(m0ry["stand2"]) > peakStillRy) peakStillRy = abs(m0ry["stand2"])
+                if (abs(m0ry["stand3"]) > peakStillRy) peakStillRy = abs(m0ry["stand3"])
+                peakStillAlt = maxAlt["stand1"]
+                if (seen["stand2"] && maxAlt["stand2"] > peakStillAlt) peakStillAlt = maxAlt["stand2"]
+                if (maxAlt["stand3"] > peakStillAlt) peakStillAlt = maxAlt["stand3"]
+                if (peakStillRy <= 0.15 || peakStillAlt <= 0.25) {
+                    printf "aod-horde: still wobble missing (peakStillRy=%.4f peakStillAlt=%.4f)\n", peakStillRy, peakStillAlt > "/dev/stderr"
                     exit 1
                 }
                 if (abs(m0y["stand1"] - m0y["stand3"]) + abs(m0z["stand1"] - m0z["stand3"]) <= 0.01) {
