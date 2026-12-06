@@ -2150,6 +2150,13 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 #if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && buildTime > 0)
 		buildTime = std::max<Int>(1, static_cast<Int>(buildTime * RetailSkirmishSpending::brutalFactor(*player, TRUE)));
+	if (const char* capText = std::getenv("GENERALSX_FEATURE_MAX_BUILD_FRAMES"))
+	{
+		char* end = nullptr;
+		const long cap = std::strtol(capText, &end, 10);
+		if (end && end != capText && *end == '\0' && cap > 0 && buildTime > cap)
+			buildTime = static_cast<Int>(cap);
+	}
 #endif
 	return(buildTime);
 }
