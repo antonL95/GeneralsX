@@ -2400,6 +2400,7 @@ void W3DDisplay::prepareDraw()
 		extern SDL_Window* TheSDL3Window;
 		if (TheSDL3Window)
 			SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+		Require_Hidden_Windows("frame");
 	}
 #endif
 	if (TheRetailTerrainShadow)
@@ -2501,6 +2502,7 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 		extern SDL_Window* TheSDL3Window;
 		if (TheSDL3Window)
 			SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+		Require_Hidden_Windows("frame");
 	}
 #endif
 	if (TheRetailTerrainShadow)
@@ -3398,7 +3400,6 @@ AGAIN:
 					}
 					const std::string picturePath = PictureDump::Wanted(logicFrame)
 						? PictureDump::Path(logicFrame) : std::string();
-					Require_Hidden_Windows("frame");
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					W3DLayerPostSettings postSettings;
 					postSettings.bloom = TheGlobalData->isPostProcessBloom();

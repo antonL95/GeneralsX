@@ -344,7 +344,7 @@ void TextureLoader::Deinit()
 
 bool TextureLoader::Is_DX8_Thread()
 {
-	return (ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+	return (ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::Get_Render_Thread_ID());
 }
 
 
@@ -1346,22 +1346,20 @@ void TextureLoadTaskClass::Apply(bool initialize)
 {
 	WWASSERT(D3DTexture);
 
-	// GeneralsX @bugfix fbraz 04/05/2026 Avoid null dereference if task lost its texture association mid-flight.
 	if (Texture == nullptr)
 	{
-		D3DTexture->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DTexture);
 		D3DTexture = nullptr;
 		return;
 	}
 
-	// Verify that none of the mip levels are locked
 	for (unsigned i=0;i<MipLevelCount;++i) {
 		WWASSERT(LockedSurfacePtr[i]==nullptr);
 	}
 
 	Texture->Apply_New_Surface(D3DTexture, initialize);
 
-	D3DTexture->Release();
+	DX8Wrapper::Release_D3D_Resource(D3DTexture);
 	D3DTexture = nullptr;
 }
 
@@ -1767,7 +1765,7 @@ void TextureLoadTaskClass::Unlock_Surfaces()
 	{
 		if (LockedSurfacePtr[i])
 		{
-			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::Get_Render_Thread_ID());
 			DX8_ErrorCode(Peek_D3D_Texture()->UnlockRect(i));
 			DX8Wrapper::Texture_Written(Peek_D3D_Texture(), i);
 		}
@@ -1778,7 +1776,7 @@ void TextureLoadTaskClass::Unlock_Surfaces()
 	IDirect3DTexture8* tex = DX8Wrapper::_Create_DX8_Texture(Width, Height, Format, Texture->MipLevelCount,D3DPOOL_DEFAULT);
 	DX8CALL(UpdateTexture(Peek_D3D_Texture(),tex));
 	DX8Wrapper::Texture_Updated(Peek_D3D_Texture(),tex);
-	Peek_D3D_Texture()->Release();
+	DX8Wrapper::Release_D3D_Resource(Peek_D3D_Texture());
 	D3DTexture=tex;
 	WWDEBUG_SAY(("Created non-managed texture (%s)",Texture->Get_Full_Path()));
 #endif
@@ -2151,7 +2149,7 @@ void CubeTextureLoadTaskClass::Unlock_Surfaces()
 		{
 			if (LockedCubeSurfacePtr[f][i])
 			{
-				WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+				WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::Get_Render_Thread_ID());
 				DX8_ErrorCode
 				(
 					Peek_D3D_Cube_Texture()->UnlockRect((D3DCUBEMAP_FACES)f,i)
@@ -2173,7 +2171,7 @@ void CubeTextureLoadTaskClass::Unlock_Surfaces()
 	);
 	DX8CALL(UpdateTexture(Peek_D3D_Volume_Texture(),tex));
 	DX8Wrapper::Texture_Updated(Peek_D3D_Volume_Texture(),tex);
-	Peek_D3D_Volume_Texture()->Release();
+	DX8Wrapper::Release_D3D_Resource(Peek_D3D_Volume_Texture());
 	D3DTexture=tex;
 	WWDEBUG_SAY(("Created non-managed texture (%s)",Texture->Get_Full_Path()));
 #endif
@@ -2467,7 +2465,7 @@ void VolumeTextureLoadTaskClass::Unlock_Surfaces()
 	{
 		if (LockedSurfacePtr[i])
 		{
-			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::Get_Render_Thread_ID());
 			DX8_ErrorCode
 			(
 				Peek_D3D_Volume_Texture()->UnlockBox(i)
@@ -2481,7 +2479,7 @@ void VolumeTextureLoadTaskClass::Unlock_Surfaces()
 	IDirect3DTexture8* tex = DX8Wrapper::_Create_DX8_Volume_Texture(Width, Height, Depth, Format, Texture->MipLevelCount,D3DPOOL_DEFAULT);
 	DX8CALL(UpdateTexture(Peek_D3D_Volume_Texture(),tex));
 	DX8Wrapper::Texture_Updated(Peek_D3D_Volume_Texture(),tex);
-	Peek_D3D_Volume_Texture()->Release();
+	DX8Wrapper::Release_D3D_Resource(Peek_D3D_Volume_Texture());
 	D3DTexture=tex;
 	WWDEBUG_SAY(("Created non-managed texture (%s)",Texture->Get_Full_Path()));
 #endif
