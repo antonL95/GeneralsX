@@ -1895,6 +1895,11 @@ void W3DView::snapshotRenderCamera()
 		m_render3DCamera = NEW_REF(CameraClass, (*m_3DCamera));
 }
 
+void W3DView::clearRenderCamera()
+{
+	REF_PTR_RELEASE(m_render3DCamera);
+}
+
 void W3DView::prepareOverlay2D()
 {
 	m_overlay2DCommands.Clear();

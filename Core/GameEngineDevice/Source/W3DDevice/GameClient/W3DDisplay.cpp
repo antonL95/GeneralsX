@@ -1451,6 +1451,8 @@ void W3DDisplay::clearPrepared2D()
 void W3DDisplay::reset()
 {
 	clearPrepared2D();
+	for (View *view = m_viewList; view; view = getNextView(view))
+		static_cast<W3DView *>(view)->clearRenderCamera();
 	if (m_layerFrame)
 	{
 		m_layerFrame->Buffers().Reset_Map_Meshes();
@@ -2571,6 +2573,8 @@ void W3DDisplay::prepare2D()
 
 void W3DDisplay::finishDraw()
 {
+	for (View *view = m_viewList; view; view = getNextView(view))
+		static_cast<W3DView *>(view)->clearRenderCamera();
 	if (TheGlobalData->m_headless)
 		return;
 #ifdef SAGE_USE_SDL3
