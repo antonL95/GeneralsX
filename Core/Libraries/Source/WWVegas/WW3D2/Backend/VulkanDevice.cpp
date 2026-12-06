@@ -152,6 +152,8 @@ VkComponentMapping Sampled_Swizzle(PixelFormat format)
 			VK_COMPONENT_SWIZZLE_ONE};
 	if (format == PixelFormat::A8)
 		return {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R};
+	if (format == PixelFormat::R32Float)
+		return {VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_ONE};
 	return {};
 }
 

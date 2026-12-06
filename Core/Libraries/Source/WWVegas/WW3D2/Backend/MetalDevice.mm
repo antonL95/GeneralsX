@@ -406,14 +406,17 @@ public:
 			usage |= MTLTextureUsageRenderTarget;
 		if (info.depth)
 			usage |= MTLTextureUsageShaderRead;
-		const MTLTextureSwizzleChannels opaque = MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed,
-			MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
 		const bool opaqueFormat = desc.format == PixelFormat::BGRX8 || desc.format == PixelFormat::BGR5X1;
-		const bool swizzleView = opaqueFormat && (usage & MTLTextureUsageRenderTarget) != 0;
+		const bool r32FloatFormat = desc.format == PixelFormat::R32Float;
+		const MTLTextureSwizzleChannels swizzle = r32FloatFormat
+			? MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed, MTLTextureSwizzleOne, MTLTextureSwizzleOne, MTLTextureSwizzleOne)
+			: MTLTextureSwizzleChannelsMake(MTLTextureSwizzleRed, MTLTextureSwizzleGreen, MTLTextureSwizzleBlue, MTLTextureSwizzleOne);
+		const bool needsSwizzle = opaqueFormat || r32FloatFormat;
+		const bool swizzleView = needsSwizzle && (usage & MTLTextureUsageRenderTarget) != 0;
 		if (swizzleView)
 			usage |= MTLTextureUsagePixelFormatView;
-		else if (opaqueFormat)
-			textureDesc.swizzle = opaque;
+		else if (needsSwizzle)
+			textureDesc.swizzle = swizzle;
 		textureDesc.usage = usage;
 		id<MTLTexture> texture = [Gpu newTextureWithDescriptor:textureDesc];
 		if (texture == nil)
@@ -423,7 +426,7 @@ public:
 		{
 			const NSUInteger slices = desc.kind == TextureKind::Cube ? 6 : 1;
 			sampled = [texture newTextureViewWithPixelFormat:format textureType:textureDesc.textureType
-				levels:NSMakeRange(0, desc.levels) slices:NSMakeRange(0, slices) swizzle:opaque];
+				levels:NSMakeRange(0, desc.levels) slices:NSMakeRange(0, slices) swizzle:swizzle];
 			if (sampled == nil)
 				return {};
 		}
