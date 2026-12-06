@@ -241,4 +241,51 @@ TEST_P(FixedNullTexture, SurvivingAlphaReadUsesOpaqueBlack)
 }
 
 INSTANTIATE_TEST_SUITE_P(SpirvWriters, FixedNullTexture, testing::Values(SpirvWriter::Own));
+
+TEST(FixedSpirvWriter, SupportsStageOperationAddInAlphaAndColor)
+{
+	RetailShader::FixedPixelKey key{};
+	key.stages[0].colorOperation = RetailShader::StageOperation::Add;
+	key.stages[0].colorArguments = {0, RetailShader::StageArgument::Texture, RetailShader::StageArgument::Diffuse};
+	key.stages[0].alphaOperation = RetailShader::StageOperation::Add;
+	key.stages[0].alphaArguments = {0, RetailShader::StageArgument::Texture, RetailShader::StageArgument::Diffuse};
+	key.stages[0].textureBound = true;
+	key.stages[1].colorOperation = RetailShader::StageOperation::Disable;
+	std::string error;
+	const auto translation = RetailShader::fixedPixelShader(key, error, {.spirvWriter = RetailShader::SpirvWriter::Own});
+	ASSERT_TRUE(translation) << error;
+	EXPECT_FALSE(translation->spirv.empty());
+}
+
+TEST(FixedSpirvWriter, UnsupportedOpRefusesAndLogsOnce)
+{
+	RetailShader::ShaderLibrary library({}, RetailShader::translateToSpirv, RetailShader::finishWithSpirv);
+	std::vector<std::string> reports;
+	library.setReport([&reports](const std::string &message) { reports.push_back(message); });
+	FixedDrawState state = Draw_State();
+	state.stage[0][ColorOp] = static_cast<std::uint32_t>(StageOperation::DotProduct3);
+	state.stage[0][ColorArg1] = StageArgument::Texture;
+	state.stage[0][ColorArg2] = StageArgument::Diffuse;
+	std::string error;
+	EXPECT_FALSE(library.fixedFor(state, false, error));
+	EXPECT_NE(error.find("fixed function colour operation"), std::string::npos) << error;
+	ASSERT_EQ(reports.size(), 1u);
+	EXPECT_NE(reports[0].find("own SPIR-V writer refused fixed pixel key"), std::string::npos) << reports[0];
+	error.clear();
+	EXPECT_FALSE(library.fixedFor(state, false, error));
+	EXPECT_EQ(reports.size(), 1u);
+}
+
+TEST(FixedSpirvWriter, SupportsPointAndSpotLights)
+{
+	RetailShader::FixedVertexKey key{};
+	key.normal = true;
+	key.lighting = true;
+	key.lights[0] = RetailShader::LightKind::Point;
+	key.lights[1] = RetailShader::LightKind::Spot;
+	std::string error;
+	const auto translation = RetailShader::fixedVertexShader(key, error, {.spirvWriter = RetailShader::SpirvWriter::Own});
+	ASSERT_TRUE(translation) << error;
+	EXPECT_FALSE(translation->spirv.empty());
+}
 }

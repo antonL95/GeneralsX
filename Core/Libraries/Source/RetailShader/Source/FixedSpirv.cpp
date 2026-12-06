@@ -86,6 +86,7 @@ private:
 			case StageOperation::SelectArg1:
 			case StageOperation::SelectArg2:
 			case StageOperation::Modulate:
+			case StageOperation::Add:
 				return true;
 			case StageOperation::Modulate2x:
 			case StageOperation::ModulateAlphaAddColor:
@@ -200,6 +201,7 @@ private:
 			case StageOperation::SelectArg1: return x1;
 			case StageOperation::SelectArg2: return x2;
 			case StageOperation::Modulate: return m_module.op(Op::FMul, m_vec3, {x1, x2});
+			case StageOperation::Add: return m_module.op(Op::FAdd, m_vec3, {x1, x2});
 			case StageOperation::Modulate2x:
 				return m_module.op(Op::FMul, m_vec3, {m_module.op(Op::VectorTimesScalar, m_vec3, {x1, floatConstant(2.0f)}), x2});
 			case StageOperation::ModulateAlphaAddColor:
@@ -218,6 +220,7 @@ private:
 		{
 			case StageOperation::SelectArg1: return x1;
 			case StageOperation::SelectArg2: return x2;
+			case StageOperation::Add: return m_module.op(Op::FAdd, m_float, {x1, x2});
 			default: return m_module.op(Op::FMul, m_float, {x1, x2});
 		}
 	}
@@ -312,8 +315,8 @@ private:
 				throw Unsupported("fixed function texture coordinate sets wider than four");
 		if (m_key.lighting)
 			for (const auto light : m_key.lights)
-				if (light != LightKind::None && light != LightKind::Directional)
-					throw Unsupported("fixed function point and spot lights");
+				if (light != LightKind::None && light != LightKind::Directional && light != LightKind::Point && light != LightKind::Spot)
+					throw Unsupported("fixed function light kind");
 		for (const auto &stage : m_key.stages)
 		{
 			if (stage.transformCount > 4 || stage.index >= fixedTexcoordSetCount)
@@ -467,12 +470,53 @@ private:
 			toViewer = m_key.localViewer ? ext(Glsl450::Normalize, m_vec3, {xyz(m_eye)}) : vec3Constant(0.0f, 0.0f, 1.0f);
 		for (uint32_t index = 0; index < fixedLightCount; ++index)
 		{
-			if (m_key.lights[index] == LightKind::None)
+			const LightKind kind = m_key.lights[index];
+			if (kind == LightKind::None)
 				continue;
 			const uint32_t base = FixedRegister::light + index * FixedRegister::lightRegisters;
-			const Id toLight = ext(Glsl450::Normalize, m_vec3,
-				{m_module.op(Op::FNegate, m_vec3, {xyz(reg(base + FixedLight::direction))})});
-			const Id attenuation = floatConstant(1.0f);
+			const Id direction = xyz(reg(base + FixedLight::direction));
+			Id toLight = 0;
+			Id attenuation = 0;
+			if (kind == LightKind::Directional)
+			{
+				toLight = ext(Glsl450::Normalize, m_vec3, {m_module.op(Op::FNegate, m_vec3, {direction})});
+				attenuation = floatConstant(1.0f);
+			}
+			else
+			{
+				const Id factors = reg(base + FixedLight::attenuation);
+				const Id delta = m_module.op(Op::FSub, m_vec3, {xyz(reg(base + FixedLight::position)), xyz(m_eye)});
+				const Id distance = ext(Glsl450::Length, m_float, {delta});
+				toLight = branchSelect(m_module.op(Op::FOrdGreaterThan, m_bool, {distance, floatConstant(0.0f)}), m_vec3,
+					[&] { return m_module.op(Op::VectorTimesScalar, m_vec3, {delta, m_module.op(Op::FDiv, m_float, {floatConstant(1.0f), distance})}); },
+					[&] { return vec3Constant(0.0f, 0.0f, 0.0f); });
+				const Id quad = m_module.op(Op::FAdd, m_float,
+					{component(factors, 2), m_module.op(Op::FMul, m_float, {distance, component(factors, 3)})});
+				const Id poly = m_module.op(Op::FAdd, m_float,
+					{component(factors, 1), m_module.op(Op::FMul, m_float, {distance, quad})});
+				const Id denom = ext(Glsl450::FMax, m_float, {poly, floatConstant(1.0e-30f)});
+				attenuation = branchSelect(m_module.op(Op::FOrdGreaterThan, m_bool, {distance, component(factors, 0)}), m_float,
+					[&] { return floatConstant(0.0f); },
+					[&] { return m_module.op(Op::FDiv, m_float, {floatConstant(1.0f), denom}); });
+				if (kind == LightKind::Spot)
+				{
+					const Id spot = reg(base + FixedLight::spot);
+					const Id rho = dot(m_module.op(Op::FNegate, m_vec3, {toLight}), direction);
+					const Id cone = branchSelect(m_module.op(Op::FOrdGreaterThan, m_bool, {rho, component(spot, 1)}), m_float,
+						[&] { return floatConstant(1.0f); },
+						[&] {
+							return branchSelect(m_module.op(Op::FOrdLessThanEqual, m_bool, {rho, component(spot, 2)}), m_float,
+								[&] { return floatConstant(0.0f); },
+								[&] {
+									const Id ratio = m_module.op(Op::FDiv, m_float,
+										{m_module.op(Op::FSub, m_float, {rho, component(spot, 2)}),
+											m_module.op(Op::FSub, m_float, {component(spot, 1), component(spot, 2)})});
+									return clampUnit(ext(Glsl450::Pow, m_float, {ratio, component(spot, 0)}), m_float);
+								});
+						});
+					attenuation = m_module.op(Op::FMul, m_float, {attenuation, cone});
+				}
+			}
 			const Id facing = clampUnit(dot(m_normal, toLight), m_float);
 			ambientSum = m_module.op(Op::FAdd, m_vec4,
 				{ambientSum, m_module.op(Op::VectorTimesScalar, m_vec4, {reg(base + FixedLight::ambient), attenuation})});

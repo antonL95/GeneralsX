@@ -1165,17 +1165,6 @@ bool TexProjectClass::Compute_Texture
 
 	}
 
-#if 0
-
-	/*
-	** Render the object with the BW Renderer into our color surface
-	*/
-	BWRenderClass bwr((unsigned char*)shadow_surface->getDataPtr(),tex_size);
-	bwr.Fill(0xff);
-	context->BWRenderer = &bwr;
-	model->Special_Render(*context);
-	context->BWRenderer = nullptr;
-#endif
 	return true;
 }
 

@@ -16,8 +16,6 @@ set(WW3D2_SRC
     Backend/DX8Backend.cpp
     bitmaphandler.cpp
     bitmaphandler.h
-    bmp2d.cpp
-    bmp2d.h
     #boxrobj.cpp
     #boxrobj.h
     bwrender.cpp
@@ -282,7 +280,6 @@ set(WW3D2_SRC
     ww3dformat.cpp
     ww3dformat.h
     ww3dids.h
-    ww3dtrig.h
 )
 
 if(WIN32)

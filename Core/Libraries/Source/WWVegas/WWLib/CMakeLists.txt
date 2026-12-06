@@ -94,8 +94,6 @@ set(WWLIB_SRC
     TARGA.h
     textfile.cpp
     textfile.h
-    tgatodxt.cpp
-    tgatodxt.h
     thread.cpp
     thread.h
     trect.h

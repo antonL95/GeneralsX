@@ -79,7 +79,7 @@ const CacheEntry *ShaderLibrary::store(const CacheKey &key, std::optional<Transl
 	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}});
 }
 
-const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &,
+const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
 	const BuildFunction &build, std::string &error)
 {
 	error.clear();
@@ -89,7 +89,10 @@ const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWrit
 	if (!error.empty())
 		return nullptr;
 	auto translation = build(m_writer, error);
-	return store(key, std::move(translation), error);
+	const CacheEntry *stored = store(key, std::move(translation), error);
+	if (!stored && m_report)
+		m_report("own SPIR-V writer refused " + label + ": " + error);
+	return stored;
 }
 
 const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error)

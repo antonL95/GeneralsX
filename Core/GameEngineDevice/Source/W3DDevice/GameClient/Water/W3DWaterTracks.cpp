@@ -1208,34 +1208,6 @@ void WaterTracksRenderSystem::loadTracks()
 		file->close();
 	}
 
-#if 0	//Obsolete code used before there was another editor to place waves.
-	//Look for all waypoints that start with "waveStart_"
-	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
-	{
-		if (way->getName().startsWith("waveStart_") && way->getNumLinks() == 1)
-		{
-			Waypoint *nextWay = way->getLink(0);
-			Coord3D startPos = *way->getLocation();
-			Coord3D endPos = *nextWay->getLocation();
-
-			//initialize surface layer (1)
-			WaterTracksObj *umod=TheWaterTracksRenderSystem->bindTrack(1);
-			if (umod)
-			{
-				umod->init(DEFAULT_FINAL_WAVE_HEIGHT,DEFAULT_FINAL_WAVE_WIDTH,Vector2(startPos.x,startPos.y),Vector2(endPos.x,endPos.y),"wave1.tga",0);
-			}
-/*
-			//initialize foam layer (0)
-			umod=TheWaterTracksRenderSystem->bindTrack(0);
-			if (umod)
-			{
-				umod->init(2.5f*MAP_XY_FACTOR,5.0f*MAP_XY_FACTOR,Vector2(startPos.x,startPos.y),Vector2(endPos.x,endPos.y),"wave2.tga");
-//				umod->m_fadeMs += 1500;	//take extra 500 ms to fade out wave.
-//				umod->m_retreatFrac = 1.0f;	//don't move wave back after it hits final position.
-			}*/
-		}
-	}
-#endif
 }
 
 /**@todo: this is a quick hack for adding/removing/testing breaking waves inside the client.

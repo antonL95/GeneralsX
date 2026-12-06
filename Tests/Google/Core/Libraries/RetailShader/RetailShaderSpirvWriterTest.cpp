@@ -187,10 +187,9 @@ TEST(RetailShaderSpirvWriter, OwnWriterRefusesFixedFunctionFormsNoCaptureReaches
 	EXPECT_TRUE(fixedPixelShader(pixel, error, glslang)) << error;
 	FixedVertexKey vertex;
 	vertex.normal = true;
-	vertex.lighting = true;
-	vertex.lights[0] = LightKind::Spot;
+	vertex.pointSize = true;
 	EXPECT_FALSE(fixedVertexShader(vertex, error, own));
-	EXPECT_NE(error.find("point and spot lights"), std::string::npos) << error;
+	EXPECT_NE(error.find("point size"), std::string::npos) << error;
 	EXPECT_TRUE(fixedVertexShader(vertex, error, glslang)) << error;
 }
 }

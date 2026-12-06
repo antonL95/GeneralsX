@@ -167,17 +167,6 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 	if (surface_desc.Format == D3DFMT_A8R8G8B8) {
 		Int tileNdx;
 		Int pixelBytes = 4;
-#if 0 // Fill unused texture for debug display.
-		UnsignedInt cellX, cellY;
-		for (cellX = 0; cellX < surface_desc.Width; cellX++) {
-			for (cellY = 0; cellY < surface_desc.Height; cellY++) {
-				UnsignedByte *pBGR = ((UnsignedByte *)locked_rect.pBits)+(cellY*surface_desc.Width+cellX)*pixelBytes;
-				//*((Short*)pBGR) =  0x8000 + (((255-2*cellY)>>3)<<10) + ((4*cellX)>>4);
-				*((Int*)pBGR) =  0xFF000000 | ( (((255-cellY))<<16) + ((cellX)) );
-
-			}
-		}
-#endif
 		for (tileNdx=0; tileNdx < buffer->getNumTiles(); tileNdx++) {
 			TileData *pTile = buffer->getSourceTile(tileNdx);
 			if (!pTile) continue;
@@ -424,44 +413,6 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 	m_curSwayVersion = info.m_breezeVersion;
 }
 
-#if 0 // sort is not used, and messes up the order jba. [6/6/2003]
-//=============================================================================
-// W3DTreeBuffer::sort
-//=============================================================================
-/** Sorts the trees.  Does num_iterations of a bubble sort.  This is good because
-it ends immediately if the trees are already sorted (which is most of the time)
-and will perform a fixed amount of work each frame until it becomes sorted. */
-//=============================================================================
-void W3DTreeBuffer::sort(Int numIterations)
-{
-	// sort in descending order.
-	Int iter;
-	Bool swap = false;
-	for (iter = 0; iter<numIterations; iter++) {
-		Int cur = 0;
-		// Note - only sorts the visible trees.
-		while (cur<m_numTrees-iter && !m_trees[cur].visible) {
-			cur++;
-		}
-		Int i;
-		for (i=cur+1; i<m_numTrees-iter; i++) {
-			if (m_trees[i].visible) {
-				if (m_trees[cur].sortKey > m_trees[i].sortKey) {
-					TTree tmp = m_trees[cur];
-					m_trees[cur] = m_trees[i];
-					m_trees[i] = tmp;
-					swap = true;
-				}
-				cur = i;
-			}
-		}
-		if (!swap) {
-			return;
-		}
-		m_anythingChanged = true;
-	}
-}
-#endif
 
 /********** GDIFileStream2 class ****************************/
 class GDIFileStream2 : public InputStream
@@ -986,19 +937,6 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 
 			Bool doVertexLighting = true;
 
-	#if 0 // no dynamic lighting.
-			for (pDynamicLightsIterator->First(); !pDynamicLightsIterator->Is_Done(); pDynamicLightsIterator->Next())
-			{
-				W3DDynamicLight *pLight = (W3DDynamicLight*)pDynamicLightsIterator->Peek_Obj();
-				if (!pLight->isEnabled()) {
-					continue; // he is turned off.
-				}
-				if (CollisionMath::Overlap_Test(m_trees[curTree].bounds, pLight->Get_Bounding_Sphere()) == CollisionMath::OUTSIDE) {
-					continue; // this tree is outside of the light's influence.
-				}
-				doVertexLighting = true;
-			}
-	#endif
 			Vector3 emissive(0.0f,0.0f,0.0f);
 			MaterialInfoClass * matInfo = m_treeTypes[type].m_mesh->Get_Material_Info();
 			if (matInfo) {
@@ -2302,14 +2240,6 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		}
 
 		DX8Wrapper::Set_Vertex_Shader(m_dwTreeVertexShader);
-#if 0
-		DX8Wrapper::Set_Pixel_Shader(m_dwTreePixelShader);
-		// a.c. 6/16 - allow switching between normal and 2X mode for terrain
-		Real mulTwoX = 0.5f;
-		if(TheGlobalData && TheGlobalData->m_useOverbright)
-			mulTwoX = 1.0f;
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(1, D3DXVECTOR4(mulTwoX, mulTwoX, mulTwoX, mulTwoX), 1);
-#endif
 
 	} else {
 		DX8Wrapper::Set_Vertex_Shader(DX8_FVF_XYZNDUV1);
