@@ -17,7 +17,7 @@
 
 namespace
 {
-	constexpr UnsignedInt DROP_FRAME = 10 * LOGICFRAMES_PER_SECOND;
+#define DROP_FRAME (static_cast<UnsignedInt>(10 * LOGICFRAMES_PER_SECOND))
 
 	Bool requested()
 	{

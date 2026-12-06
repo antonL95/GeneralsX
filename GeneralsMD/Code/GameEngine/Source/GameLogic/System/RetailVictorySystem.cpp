@@ -23,7 +23,7 @@ namespace
 {
 constexpr Real MINIMUM_CELL_SIZE = 100.0f;
 constexpr Real HALF_CELL = 0.5f;
-constexpr UnsignedInt UPDATE_INTERVAL = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+#define UPDATE_INTERVAL (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 
 Bool participates(const Player& player)
 {

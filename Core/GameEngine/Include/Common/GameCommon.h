@@ -63,14 +63,45 @@
 // ----------------------------------------------------------------------------------------------
 enum
 {
-	BaseFps = 30, // The historic base frame rate for this game. This value must never change.
-	LOGICFRAMES_PER_SECOND = WWSyncPerSecond,
+	BaseFps = 30,
 	MSEC_PER_SECOND = 1000
 };
-const Real LOGICFRAMES_PER_MSEC_REAL = (((Real)LOGICFRAMES_PER_SECOND) / ((Real)MSEC_PER_SECOND));
-const Real MSEC_PER_LOGICFRAME_REAL = (((Real)MSEC_PER_SECOND) / ((Real)LOGICFRAMES_PER_SECOND));
-const Real LOGICFRAMES_PER_SECONDS_REAL = (Real)LOGICFRAMES_PER_SECOND;
-const Real SECONDS_PER_LOGICFRAME_REAL = 1.0f / LOGICFRAMES_PER_SECONDS_REAL;
+
+namespace LogicRate
+{
+inline constexpr Int DEFAULT_FRAMES_PER_SECOND = WWSyncPerSecond;
+inline constexpr Int RETAIL_FRAMES_PER_SECOND = 5;
+
+inline Int s_framesPerSecond = DEFAULT_FRAMES_PER_SECOND;
+inline Real s_framesPerSecondReal = (Real)DEFAULT_FRAMES_PER_SECOND;
+inline Real s_secondsPerFrameReal = 1.0f / (Real)DEFAULT_FRAMES_PER_SECOND;
+inline Real s_framesPerMsecReal = ((Real)DEFAULT_FRAMES_PER_SECOND) / ((Real)MSEC_PER_SECOND);
+inline Real s_msecPerFrameReal = ((Real)MSEC_PER_SECOND) / ((Real)DEFAULT_FRAMES_PER_SECOND);
+
+inline Int framesPerSecond() { return s_framesPerSecond; }
+inline Real framesPerSecondReal() { return s_framesPerSecondReal; }
+inline Real secondsPerFrameReal() { return s_secondsPerFrameReal; }
+inline Real framesPerMsecReal() { return s_framesPerMsecReal; }
+inline Real msecPerFrameReal() { return s_msecPerFrameReal; }
+inline Bool isRetailRate() { return s_framesPerSecond == RETAIL_FRAMES_PER_SECOND; }
+
+inline void setFramesPerSecond(Int fps)
+{
+	if (fps != DEFAULT_FRAMES_PER_SECOND && fps != RETAIL_FRAMES_PER_SECOND)
+		return;
+	s_framesPerSecond = fps;
+	s_framesPerSecondReal = (Real)fps;
+	s_secondsPerFrameReal = 1.0f / s_framesPerSecondReal;
+	s_framesPerMsecReal = s_framesPerSecondReal / ((Real)MSEC_PER_SECOND);
+	s_msecPerFrameReal = ((Real)MSEC_PER_SECOND) / s_framesPerSecondReal;
+}
+}
+
+#define LOGICFRAMES_PER_SECOND (LogicRate::framesPerSecond())
+#define LOGICFRAMES_PER_MSEC_REAL (LogicRate::framesPerMsecReal())
+#define MSEC_PER_LOGICFRAME_REAL (LogicRate::msecPerFrameReal())
+#define LOGICFRAMES_PER_SECONDS_REAL (LogicRate::framesPerSecondReal())
+#define SECONDS_PER_LOGICFRAME_REAL (LogicRate::secondsPerFrameReal())
 
 // ----------------------------------------------------------------------------------------------
 // note that this returns a REAL value, not an int... most callers will want to

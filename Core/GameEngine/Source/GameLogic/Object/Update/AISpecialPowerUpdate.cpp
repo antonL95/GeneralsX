@@ -114,8 +114,8 @@ void parseSpecialPowerAIType(INI* ini, void*, void* store, const void*)
 }
 
 #if RTS_ZEROHOUR
-constexpr UpdateSleepTime retailPolicyCooldown = UPDATE_SLEEP(LOGICFRAMES_PER_SECOND * 5);
-constexpr UpdateSleepTime retailPolicyPoll = UPDATE_SLEEP(RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND));
+#define retailPolicyCooldown UPDATE_SLEEP(LOGICFRAMES_PER_SECOND * 5)
+#define retailPolicyPoll UPDATE_SLEEP(RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 
 enum class CombatPowerTargets
 {

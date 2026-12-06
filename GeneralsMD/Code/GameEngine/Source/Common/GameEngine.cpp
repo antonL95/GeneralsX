@@ -1174,9 +1174,9 @@ void GameEngine::init()
 			TheWritableGlobalData->m_framesPerSecondLimit = targetFps;
 		}
 
-		TheFramePacer->setLogicTimeScaleFps(BaseFps);
+		TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
 		TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
-		TheFramePacer->enableLogicTimeScale(BaseFps < TheGlobalData->m_framesPerSecondLimit);
+		TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheGlobalData->m_framesPerSecondLimit);
 		if (TheGlobalData->m_loadSaveGame.isNotEmpty())
 			RetailSkirmishProbe::configureResume();
 

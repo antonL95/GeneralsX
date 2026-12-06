@@ -32,7 +32,7 @@
 
 #pragma once
 
-const Int SLAVED_UPDATE_RATE = LOGICFRAMES_PER_SECOND/4; ///< This is a low priority module that only needs to be called every this many frames
+#define SLAVED_UPDATE_RATE (std::max(1, LOGICFRAMES_PER_SECOND / 4))
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/INI.h"

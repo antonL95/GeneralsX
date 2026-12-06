@@ -80,7 +80,7 @@ const Real STUN_RELIEF_EPSILON = 0.5f;
 
 #include "Common/CRCDebug.h"
 
-const Int MOTIVE_FRAMES = static_cast<float>(LOGICFRAMES_PER_SECOND) / 3;
+#define MOTIVE_FRAMES (static_cast<Int>(static_cast<float>(LOGICFRAMES_PER_SECOND) / 3))
 
 #define SLEEPY_PHYSICS
 
@@ -1224,7 +1224,7 @@ Bool PhysicsBehavior::launchWithRetailVelocity(const Coord3D& velocity)
 	const Coord3D& position = *victim->getPosition();
 	const Real ground = TheTerrainLogic->getLayerHeight(position.x, position.y, victim->getLayer());
 	Real remainingHeight = position.z - ground;
-	constexpr Real framesPerTick = LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND;
+	const Real framesPerTick = LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND;
 	const Real gravity = std::abs(TheGlobalData->m_gravity) * getPhysicsBehaviorModuleData()->m_gravityMult *
 		framesPerTick * framesPerTick;
 	if (!(gravity > 0.0f))
@@ -1295,7 +1295,7 @@ void PhysicsBehavior::launchFromWeaponImpact(const Coord3D& direction, Real amou
 			launched = launchWithRetailVelocity({impulse.x, impulse.y, lift});
 		if (launched)
 		{
-			constexpr UnsignedInt minimumCurveFrames = RotwkDuration::engineFrames(3, LOGICFRAMES_PER_SECOND);
+			const UnsignedInt minimumCurveFrames = RotwkDuration::engineFrames(3, LOGICFRAMES_PER_SECOND);
 			m_impactFlightDuration = std::max(m_impactFlightDuration, minimumCurveFrames);
 			m_impactFlightFrames = m_impactFlightDuration;
 			m_impactHeight = std::max(m_impactHeight, 0.5f);
@@ -1332,7 +1332,7 @@ void PhysicsBehavior::finishImpactFlight()
 
 	const UnsignedInt low = std::min(data->m_shockStunnedTimeLow, data->m_shockStunnedTimeHigh);
 	const UnsignedInt high = std::max(data->m_shockStunnedTimeLow, data->m_shockStunnedTimeHigh);
-	constexpr UnsignedInt framesPerRetailTick = LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND;
+	const UnsignedInt framesPerRetailTick = LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND;
 	const UnsignedInt stun = GameLogicRandomValue(low / framesPerRetailTick, high / framesPerRetailTick) * framesPerRetailTick;
 	m_impactStandFrame = now + stun;
 	m_impactEndFrame = m_impactStandFrame + data->m_shockStandingTime;

@@ -3425,7 +3425,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 	Int randomDelay = 0;
 	if (RetailFileLayers::enabled() && m_template->m_preAttackRandomAmount)
 	{
-		constexpr Int framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+		const Int framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 		const Int retailDelay = GameLogicRandomValue(0, m_template->m_preAttackRandomAmount / framesPerTick);
 		randomDelay = RotwkDuration::engineFrames(retailDelay, LOGICFRAMES_PER_SECOND);
 	}
@@ -3486,7 +3486,7 @@ Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, Bool 
 	//Fire the weapon at the position. Internally, it'll store the weapon projectile ID if so created.
 	ObjectID projectileID = INVALID_ID;
 	const Bool ignoreRange = true;
-	constexpr UnsignedInt framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	const Bool playFireFX = !retailTimedFX || !RetailFileLayers::enabled() || !m_lastFireFrame ||
 		m_lastFireFrame / framesPerTick != TheGameLogic->getFrame() / framesPerTick;
 	privateFireWeapon(source, nullptr, pos, false, ignoreRange, 0, &projectileID, TRUE, INVALID_ID, playFireFX);

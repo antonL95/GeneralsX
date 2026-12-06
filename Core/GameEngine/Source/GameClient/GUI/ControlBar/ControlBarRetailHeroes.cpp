@@ -60,7 +60,7 @@ constexpr Real BurstSize = 112.0f;
 constexpr Real SelectHeroesX = -15.0f;
 constexpr Real SelectHeroesY = 30.0f;
 constexpr Real SelectHeroesSize = 32.5f;
-constexpr UnsignedInt AttackedFrames = LOGICFRAMES_PER_SECOND * 2;
+#define AttackedFrames (static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND * 2))
 constexpr UnsignedInt LevelUpMs = 1200;
 constexpr UnsignedInt FlickerMs = 400;
 constexpr Int ButtonNone = -2;

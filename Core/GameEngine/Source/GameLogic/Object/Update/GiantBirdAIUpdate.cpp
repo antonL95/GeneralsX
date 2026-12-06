@@ -33,8 +33,8 @@
 namespace
 {
 #if !RTS_GENERALS
-constexpr UnsignedInt FRAMES_PER_RETAIL_TICK = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-constexpr UnsignedInt FOLLOW_THROUGH_DURATION = RotwkDuration::engineFrames(40, LOGICFRAMES_PER_SECOND);
+#define FRAMES_PER_RETAIL_TICK (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
+#define FOLLOW_THROUGH_DURATION (RotwkDuration::engineFrames(40, LOGICFRAMES_PER_SECOND))
 constexpr Real GRAB_TOSS_SPEED_SCALE = 0.5f;
 constexpr Real GRAB_TOSS_VERTICAL_VELOCITY = -6.0f;
 
@@ -201,7 +201,7 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 				const Coord3D& heading = *bird->getUnitDirectionVector2D();
 				forward.Set(heading.x, heading.y, 0.0f);
 			}
-			constexpr Real framesPerRetailTick =
+			const Real framesPerRetailTick =
 				static_cast<Real>(LOGICFRAMES_PER_SECOND) / RotwkDuration::FRAMES_PER_SECOND;
 			const Real birdSpeed = bird->getPhysics() ? bird->getPhysics()->getVelocityMagnitude() : getCurLocomotorSpeed();
 			const Real halfRetailSpeed = birdSpeed * framesPerRetailTick * GRAB_TOSS_SPEED_SCALE;

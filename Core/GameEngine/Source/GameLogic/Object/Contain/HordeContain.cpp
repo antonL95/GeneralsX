@@ -81,7 +81,7 @@ Bool liesBehind(const Object& object, const Coord3D& point)
 	return (point.x - position.x) * direction.x + (point.y - position.y) * direction.y < 0.0f;
 }
 
-constexpr Real RETAIL_LOGIC_STEP_FRAMES = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
+#define RETAIL_LOGIC_STEP_FRAMES (static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f)
 
 Bool isRiderTurningFirst(const Object& member, Real heading)
 {
@@ -398,7 +398,7 @@ void HorseHordeContain::loadPostProcess()
 
 Bool HorseHordeContain::isHeadingAligned(Real heading, Bool retailStep) const
 {
-	constexpr Real RETAIL_LOGIC_STEP_SCALE = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
+	const Real RETAIL_LOGIC_STEP_SCALE = static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f;
 	Real turnStep = 0.0f;
 	for (const Object* member : getContainList())
 	{

@@ -136,7 +136,7 @@ void SubObjectsUpgrade::onDrawableBoundToObject()
 
 Bool SubObjectsUpgrade::canFade() const
 {
-	constexpr UnsignedInt creationFrames = RotwkDuration::engineFrames(3, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt creationFrames = RotwkDuration::engineFrames(3, LOGICFRAMES_PER_SECOND);
 	return RetailFileLayers::enabled() && TheGameLogic &&
 		!getSubObjectsUpgradeModuleData()->m_skipFadeOnCreate &&
 		(getObject()->getProducerID() != INVALID_ID ||

@@ -25,7 +25,7 @@
 namespace
 {
 constexpr Int SLICE_COUNT = 10;
-constexpr UnsignedInt UPDATE_INTERVAL = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+#define UPDATE_INTERVAL (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 constexpr Int MAX_FUEL = 65535;
 constexpr Int MAX_DECAY = 1023;
 constexpr Int MAX_BURN_RATE = 4095;

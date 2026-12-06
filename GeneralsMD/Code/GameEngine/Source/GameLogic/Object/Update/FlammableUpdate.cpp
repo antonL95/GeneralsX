@@ -62,8 +62,8 @@
 
 namespace
 {
-constexpr UnsignedInt retailTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-constexpr UnsignedInt waterQuenchDelay = 3 * LOGICFRAMES_PER_SECOND;
+#define retailTick (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
+#define waterQuenchDelay (static_cast<UnsignedInt>(3 * LOGICFRAMES_PER_SECOND))
 
 void parseFireFX(INI* ini, void*, void* store, const void*)
 {

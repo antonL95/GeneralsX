@@ -37,7 +37,7 @@
 
 namespace
 {
-constexpr UnsignedInt STRUCTURE_CHECK_FRAMES = LOGICFRAMES_PER_SECOND / 2;
+#define STRUCTURE_CHECK_FRAMES (std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 2)))
 
 Bool commandSetOffers(const Object& foundation, const ThingTemplate& what)
 {

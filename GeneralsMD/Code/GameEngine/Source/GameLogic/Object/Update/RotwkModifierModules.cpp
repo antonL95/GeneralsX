@@ -1091,7 +1091,7 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 	Object* subject = anchor ? anchor : self;
 	auto* ai = subject->getAI();
 	const Bool idle = !ai || ai->isIdle();
-	constexpr UnsignedInt retailTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt retailTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	const UnsignedInt interval = std::max(data->m_tauntInterval, retailTick);
 	if (scriptedFear)
 	{

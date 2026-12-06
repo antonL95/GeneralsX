@@ -125,7 +125,7 @@ UpdateSleepTime FloodUpdate::update()
 {
 	if (!RetailFileLayers::enabled())
 		return UPDATE_SLEEP_FOREVER;
-	constexpr UnsignedInt tickFrames = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt tickFrames = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	if (m_sample == 0)
 		spawnMembers();
 

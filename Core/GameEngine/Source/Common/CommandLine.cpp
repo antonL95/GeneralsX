@@ -1216,6 +1216,66 @@ static Int parseBfme2(char* args[], Int num)
 	return 2;
 }
 
+static Int parseLogicRate(char* args[], Int num)
+{
+	if (num < 2 || args[1][0] == '-')
+	{
+		fprintf(stderr, "-logicRate requires a rate (5 or 30)\n");
+		return 1;
+	}
+	const Int rate = atoi(args[1]);
+	if (rate != LogicRate::DEFAULT_FRAMES_PER_SECOND && rate != LogicRate::RETAIL_FRAMES_PER_SECOND)
+	{
+		fprintf(stderr, "-logicRate supports only 5 or 30, keeping %d\n", LogicRate::framesPerSecond());
+		return 2;
+	}
+	return 2;
+}
+
+static void preScanStartupLogicRate()
+{
+#ifndef _WIN32
+	extern int __argc;
+	extern char **__argv;
+#endif
+	int argc = __argc;
+	char **argv = __argv;
+	if (argc > 0)
+	{
+		argc -= 1;
+		argv += 1;
+	}
+	Bool retailEnabled = RetailFileLayers::enabled();
+	Int requestedRate = 0;
+	for (int arg = 0; arg < argc; ++arg)
+	{
+		const char* normalizedArg = argv[arg];
+		if (normalizedArg != nullptr && normalizedArg[0] == '-' && normalizedArg[1] == '-')
+			normalizedArg += 1;
+		if (normalizedArg == nullptr)
+			continue;
+		if (stricmp(normalizedArg, "-retailFileLayers") == 0)
+		{
+			retailEnabled = TRUE;
+		}
+		else if (stricmp(normalizedArg, "-bfme2") == 0 && arg + 1 < argc && argv[arg + 1][0] != '-')
+		{
+			retailEnabled = TRUE;
+			++arg;
+		}
+		else if (stricmp(normalizedArg, "-logicRate") == 0 && arg + 1 < argc)
+		{
+			requestedRate = atoi(argv[arg + 1]);
+			++arg;
+		}
+	}
+	if (retailEnabled &&
+		(requestedRate == LogicRate::DEFAULT_FRAMES_PER_SECOND || requestedRate == LogicRate::RETAIL_FRAMES_PER_SECOND))
+	{
+		LogicRate::setFramesPerSecond(requestedRate);
+	}
+}
+
 #ifdef DEBUG_LOGGING
 Int parseSetDebugLevel(char *args[], int num)
 {
@@ -1261,6 +1321,7 @@ static CommandLineParam paramsForStartup[] =
 #endif
 	{ "-retailFileLayers", parseRetailFileLayers },
 	{ "-bfme2", parseBfme2 },
+	{ "-logicRate", parseLogicRate },
 	{ "-win", parseWin },
 	{ "-renderer", parseRenderer },
 	{ "-fullscreen", parseNoWin },
@@ -1549,8 +1610,8 @@ void createGlobalData()
 
 void CommandLine::parseCommandLineForStartup()
 {
-	// We need the GlobalData initialized before parsing the command line.
-	// Note that this function is potentially called multiple times and only initializes the first time.
+	if (TheGlobalData == nullptr)
+		preScanStartupLogicRate();
 	createGlobalData();
 
 	if (TheGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup)

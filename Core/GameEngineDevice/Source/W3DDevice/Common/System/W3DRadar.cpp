@@ -982,7 +982,7 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 			const UnsignedInt frame = TheGameLogic->getFrame();
 			if (!disguise && obj->testStatus(OBJECT_STATUS_STEALTHED))
 			{
-				constexpr UnsignedInt period = 2 * LOGICFRAMES_PER_SECOND;
+				const UnsignedInt period = 2 * LOGICFRAMES_PER_SECOND;
 				const UnsignedInt phase = frame % period;
 				alpha = 64 + (255 - 64) * std::min(phase, period - phase) / LOGICFRAMES_PER_SECOND;
 				argbColor = GameMakeColor(red, green, blue, alpha);

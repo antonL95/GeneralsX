@@ -1336,7 +1336,7 @@ enum FilterRuleBit
 	RULE_SAME_PLAYER = 13,
 };
 
-constexpr UnsignedInt AUTO_ABILITY_SCAN_FRAMES = LOGICFRAMES_PER_SECOND / 2;
+#define AUTO_ABILITY_SCAN_FRAMES (std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 2)))
 
 Bool hasRule(const SpecialPowerObjectFilter& filter, Int bit)
 {

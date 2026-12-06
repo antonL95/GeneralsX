@@ -148,7 +148,7 @@ const UnsignedInt RenderFpsPreset::s_fpsValues[] = {
 
 // The lowest selectable cap (30) must not drop below the logic rate, or input/render would starve
 // the fixed-rate simulation.
-static_assert(LOGICFRAMES_PER_SECOND <= 30, "Min FPS values need to be revisited!");
+static_assert(LogicRate::DEFAULT_FRAMES_PER_SECOND <= 30, "Min FPS values need to be revisited!");
 
 UnsignedInt RenderFpsPreset::getNextFpsValue(UnsignedInt value)
 {

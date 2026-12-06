@@ -1232,7 +1232,7 @@ UpdateSleepTime AIUpdateInterface::updateRetailEngaged()
 	}
 
 	const UnsignedInt timeout = object->getTemplate()->getRotWKObjectData().engagedStateTimeout;
-	constexpr UnsignedInt framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	const UnsignedInt poll = RotwkDuration::engineFrames(timeout / framesPerTick / 2 + 1, LOGICFRAMES_PER_SECOND);
 	Object* anchor = HordeContain::getAnchor(object);
 	AIUpdateInterface* anchorAI = anchor ? anchor->getAI() : nullptr;
@@ -1306,7 +1306,7 @@ UpdateSleepTime AIUpdateInterface::update()
 		Object* object = getObject();
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		const Bool dying = m_burningDeathUntil || object->isEffectivelyDead();
-		constexpr UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+		const UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 		if (!dying && frame <= m_rampageUntil && (m_rampageUntil - frame) % tick == 0)
 		{
 			if (const Weapon* weapon = object->getCurrentWeapon())
