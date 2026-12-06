@@ -47,6 +47,13 @@ void LogicEventPlayer::play(const ParticleStop& stop)
 	TheParticleSystemManager->releaseHandle(stop.id);
 }
 
+void LogicEventPlayer::play(const ParticleDestroyAttached& destroy)
+{
+	const Object* object = TheGameLogic->findObjectByID(destroy.objectID);
+	if (object)
+		TheParticleSystemManager->destroyAttachedSystems(object);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

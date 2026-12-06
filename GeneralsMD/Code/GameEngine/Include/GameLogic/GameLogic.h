@@ -119,6 +119,7 @@ public:
 	void playParticles(const ParticleSpawn& spawn);
 	ParticleSystemID startParticles(ParticleSpawn spawn);
 	void stopParticles(ParticleSystemID id);
+	void destroyAttachedParticles(ObjectID id);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

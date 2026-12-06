@@ -248,13 +248,8 @@ UpdateSleepTime HeightDieUpdate::update()
 	//
 	if( m_particlesDestroyed == FALSE && pos->z < modData->m_destroyAttachedParticlesAtHeight && (m_hasDied || directionOK) )
 	{
-
-		// destroy them
-		TheParticleSystemManager->destroyAttachedSystems( getObject() );
-
-		// don't do this again
+		TheGameLogic->destroyAttachedParticles( getObject()->getID() );
 		m_particlesDestroyed = TRUE;
-
 	}
 
 	// save our current position as the last position we monitored

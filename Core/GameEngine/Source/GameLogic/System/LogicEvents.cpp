@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "GameClient/Drawable.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 
@@ -44,4 +45,13 @@ void LogicEventBuffer::drain()
 		LogicEventPlayer::play(event);
 	m_drained.clear();
 	m_draining = FALSE;
+}
+
+void GameLogic::destroyAttachedParticles(ObjectID id)
+{
+	const ParticleDestroyAttached destroy{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(destroy);
+	else
+		LogicEventPlayer::play(destroy);
 }

@@ -34,7 +34,12 @@ struct ParticleStop
 	ParticleSystemID id{};
 };
 
-using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn, ParticleStop>;
+struct ParticleDestroyAttached
+{
+	ObjectID objectID = INVALID_ID;
+};
+
+using LogicEvent = std::variant<AudioEventRTS, FXPlayback, ParticleSpawn, ParticleStop, ParticleDestroyAttached>;
 
 class LogicEventBuffer
 {
@@ -57,5 +62,6 @@ void play(const AudioEventRTS& sound);
 void play(const FXPlayback& fx);
 void play(const ParticleSpawn& spawn);
 void play(const ParticleStop& stop);
+void play(const ParticleDestroyAttached& destroy);
 void play(const LogicEvent& event);
 }
