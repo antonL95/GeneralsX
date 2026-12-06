@@ -31,6 +31,7 @@
 #pragma once
 
 #include <optional>
+#include <set>
 
 #include "Common/GameCommon.h"
 #include "Common/GameType.h"
@@ -459,8 +460,14 @@ public:  // ********************************************************************
 	virtual Real getPlacementAngle();														///< placement angle of drawable at cursor when placing down structures
 
 	// Drawable selection mechanisms
-	virtual void selectDrawable( Drawable *draw );					///< Mark given Drawable as "selected"
-	virtual void deselectDrawable( Drawable *draw );				///< Clear "selected" status from Drawable
+	virtual void selectDrawable( Drawable *draw );
+	virtual void deselectDrawable( Drawable *draw );
+	void preserveSelectionForObject(ObjectID id, const Drawable* draw);
+	void restorePreservedSelection(ObjectID id, Drawable* draw);
+	void transferFirstSelection(const Drawable* oldDraw, Drawable* newDraw);
+	void syncGroupSelection(Drawable* masterDraw, const std::vector<Drawable*>& memberDraws);
+	void transferSelectionToContainer(const Drawable* riderDraw, Drawable* containDraw);
+	void transferSelectionFromContainer(Drawable* containDraw, Drawable* riderDraw);
 	virtual void deselectAllDrawables();							///< Clear the "select" flag from all drawables
 	virtual Int getSelectCount() { return m_selectCount; }		///< Get count of currently selected drawables
 	virtual Int getMaxSelectCount() { return m_maxSelectCount; }	///< Get the max number of selected drawables
@@ -1048,6 +1055,7 @@ protected:
 	// Idle worker animation
 	void pruneIdleWorkers(Int playerIndex);
 	ObjectIDList									m_idleWorkers[MAX_PLAYER_COUNT];
+	std::set<ObjectID>								m_preservedSelectionIDs;
 	GameWindow *								m_idleWorkerWin;
 	Int													m_currentIdleWorkerDisplay;
 	UnsignedInt									m_displayedMoney = ~0u;

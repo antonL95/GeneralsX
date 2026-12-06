@@ -436,13 +436,6 @@ void OpenContain::addToContain(Object* rider, [[maybe_unused]] Bool validateAdmi
 		return;
 	}
 
-	Drawable *riderDraw = rider->getDrawable();
-	Bool wasSelected = FALSE;
-	if( riderDraw && riderDraw->isSelected() )
-	{
-		wasSelected = TRUE;
-	}
-
 	if (RetailFileLayers::enabled() && validateAdmission && !isHordeContain() &&
 		getOpenContainModuleData()->m_hasPassengerFilter && !isValidContainerFor(rider, TRUE))
 		return;
@@ -483,6 +476,8 @@ void OpenContain::addToContain(Object* rider, [[maybe_unused]] Bool validateAdmi
 	m_playerEnteredMask = rider->getControllingPlayer()->getPlayerMask();
 
 	onPassengerBoarding(rider);
+	if (isRiderChangeContain() && TheInGameUI)
+		TheInGameUI->transferSelectionToContainer(rider->getDrawable(), getObject()->getDrawable());
 	if (isEnclosingContainerFor( rider ))
 	{
 		addOrRemoveObjFromWorld(rider, false);
@@ -497,7 +492,7 @@ void OpenContain::addToContain(Object* rider, [[maybe_unused]] Bool validateAdmi
 	// trigger an onContaining event for the object that just "ate" something
 	if( getObject()->getContain() )
 	{
-		getObject()->getContain()->onContaining( rider, wasSelected );
+		getObject()->getContain()->onContaining( rider, FALSE );
 	}
 
 	// ensure our occupants are positioned correctly.

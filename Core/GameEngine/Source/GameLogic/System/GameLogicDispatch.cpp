@@ -200,10 +200,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		rallyPointSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
 		TheAudio->addAudioEvent(&rallyPointSet);
 
-		// mark the UI as dirty so that we re-evaluate the selection and show the rally point
-		Drawable *draw = obj->getDrawable();
-		if( draw && draw->isSelected() )
-			TheControlBar->markUIDirty();
+		TheControlBar->markUIDirtyIfSelected(obj->getDrawable());
 
 	}
 

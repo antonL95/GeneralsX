@@ -852,6 +852,7 @@ public:
 
 	/// mark the UI as dirty so the context of everything is re-evaluated
 	void markUIDirty();
+	void markUIDirtyIfSelected(const Drawable* draw);
 
 	/// a drawable has just become selected
 	void onDrawableSelected( Drawable *draw );

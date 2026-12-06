@@ -197,6 +197,12 @@ static void commandButtonTooltip(GameWindow *window,
 }
 
 /// mark the UI as dirty so the context of everything is re-evaluated
+void ControlBar::markUIDirtyIfSelected(const Drawable* draw)
+{
+	if (draw && draw->isSelected())
+		markUIDirty();
+}
+
 void ControlBar::markUIDirty()
 {
   m_UIDirty = TRUE;

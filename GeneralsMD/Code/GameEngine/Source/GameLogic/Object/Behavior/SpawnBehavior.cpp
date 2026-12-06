@@ -993,10 +993,7 @@ void SpawnBehavior::computeAggregateStates()
 	ExperienceTracker *expTracker = obj->getExperienceTracker();
 	VeterancyLevel vetLevel = expTracker->getVeterancyLevel();
 
-	Bool SomebodyIsSelected = FALSE;
-	Bool SomebodyIsNotSelected = FALSE;
-
-	Drawable *spawnDraw = nullptr;
+	std::vector<Drawable*> spawnDraws;
 	Object *currentSpawn = nullptr;
 
 	WeaponBonusConditionFlags spawnWeaponBonus;
@@ -1042,16 +1039,7 @@ void SpawnBehavior::computeAggregateStates()
 			acrHealth    += body->getHealth();
 			avgHealthMax += body->getMaxHealth();
 
-			spawnDraw = currentSpawn->getDrawable();
-
-			if ( spawnDraw->isSelected() )
-			{
-				SomebodyIsSelected = TRUE;
-			}
-			else
-			{
-				SomebodyIsNotSelected = TRUE;
-			}
+			spawnDraws.push_back(currentSpawn->getDrawable());
 
 			spawnCount++;
 		}
@@ -1059,49 +1047,8 @@ void SpawnBehavior::computeAggregateStates()
 
 
 
-	// SELECTION STATE *****************************************
-	// THIS LOGIC IS SIMPLE
-	// IF ANY ONE OF MY SPAWN ARE SELECTED RIGHT NOW,
-	// I JUST SET THEM ALL SELECTED
-	// THIS WAY WE ARE ALWAYS ONE BIG HAPPY MOB
-	// BUT I ONLY PROCEED IF THERE IS ONE AMONG ALL OF US WHO IS NOT SELECTED
-
-	if ( SomebodyIsSelected && ( ! obj->getDrawable()->isSelected() || SomebodyIsNotSelected ) )
-	{
-		GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
-		teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-
-		if ( SomebodyIsNotSelected ) // lets select everybody
-		{
-			for( objectIDListIterator iter = m_spawnIDs.begin(); iter != m_spawnIDs.end(); iter++)
-			{
-				currentSpawn = TheGameLogic->findObjectByID( (*iter) );
-
-				if( currentSpawn )
-				{
-					spawnDraw = currentSpawn->getDrawable();
-
-
-					if ( ! spawnDraw->isSelected())
-					{
-						TheInGameUI->selectDrawable( spawnDraw );
-						TheInGameUI->setDisplayedMaxWarning( FALSE );
-						teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-						teamMsg->appendObjectIDArgument( currentSpawn->getID() );
-					}
-				}
-			}
-		}
-		// if somebody is selected then I sure need to be!
-		if ( ! obj->getDrawable()->isSelected())
-		{
-			TheInGameUI->selectDrawable( obj->getDrawable() );
-			TheInGameUI->setDisplayedMaxWarning( FALSE );
-			teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-			teamMsg->appendObjectIDArgument( obj->getID() );
-		}
-
-	}
+	if (TheInGameUI)
+		TheInGameUI->syncGroupSelection(obj->getDrawable(), spawnDraws);
 
 
 

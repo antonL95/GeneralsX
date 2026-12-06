@@ -177,22 +177,8 @@ void CreateObjectDie::onDie( const DamageInfo * damageInfo )
 		}
 	}
 
-	// TheSuperHackers @bugfix Stubbjax 02/10/2025 If the old object was selected, select the new one.
-	// This is important for the Sneak Attack, which is spawned via a CreateObjectDie module.
-	if (data->m_transferSelection)
-	{
-		Object* oldObject = getObject();
-		Drawable* selectedDrawable = TheInGameUI->getFirstSelectedDrawable();
-		Bool oldObjectSelected = selectedDrawable && selectedDrawable->getID() == oldObject->getDrawable()->getID();
-
-		if (oldObjectSelected)
-		{
-			GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
-			msg->appendBooleanArgument(TRUE);
-			msg->appendObjectIDArgument(newObject->getID());
-			TheInGameUI->selectDrawable(newObject->getDrawable());
-		}
-	}
+	if (data->m_transferSelection && TheInGameUI)
+		TheInGameUI->transferFirstSelection(getObject()->getDrawable(), newObject->getDrawable());
 }
 
 // ------------------------------------------------------------------------------------------------

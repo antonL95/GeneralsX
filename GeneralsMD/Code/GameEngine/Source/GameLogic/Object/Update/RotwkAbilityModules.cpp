@@ -236,11 +236,12 @@ void SpecialDisguiseUpdate::syncDrawable()
 			visual = disguise;
 	if (draw->getTemplate() != visual)
 	{
-		const Bool selected = draw->isSelected();
 		const ModelConditionFlags flags = self->getVisualModelConditions();
 		Drawable* replacement = TheThingFactory->newDrawable(visual);
 		if (!replacement)
 			return;
+		if (TheInGameUI)
+			TheInGameUI->preserveSelectionForObject(self->getID(), draw);
 		TheGameClient->destroyDrawable(draw);
 		TheGameLogic->bindObjectAndDrawable(self, replacement);
 		replacement->setPosition(self->getPosition());
@@ -249,8 +250,8 @@ void SpecialDisguiseUpdate::syncDrawable()
 		replacement->setIndicatorColor(TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
 			self->getNightIndicatorColor() : self->getIndicatorColor());
 		self->forceRefreshSubObjectUpgradeStatus();
-		if (selected && TheInGameUI)
-			TheInGameUI->selectDrawable(replacement);
+		if (TheInGameUI)
+			TheInGameUI->restorePreservedSelection(self->getID(), replacement);
 		draw = replacement;
 	}
 	draw->setDrawableOpacity(opacity());
@@ -1581,7 +1582,6 @@ void GameLogic::processMountedTemplateSwaps()
 		Real experience;
 		Int rank;
 		Int startingRank;
-		Bool selected;
 		Color indicatorColor;
 		std::vector<std::pair<const SpecialPowerTemplate*, SpecialPowerModule::MountRecharge>> timers;
 		std::vector<AsciiString> executedCommands;
@@ -1613,7 +1613,8 @@ void GameLogic::processMountedTemplateSwaps()
 		const BodyModuleInterface* body = source->getBodyModule();
 		const Real healthRatio = body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f;
 		const ExperienceTracker* tracker = source->getExperienceTracker();
-		const Drawable* draw = source->getDrawable();
+		if (TheInGameUI)
+			TheInGameUI->preserveSelectionForObject(id, source->getDrawable());
 		Matrix3D transform = *source->getTransformMatrix();
 		if (!target->isKindOf(KINDOF_GIANT_BIRD) && source->isKindOf(KINDOF_GIANT_BIRD))
 		{
@@ -1636,7 +1637,7 @@ void GameLogic::processMountedTemplateSwaps()
 			profile ? overrideSet : AsciiString::TheEmptyString, source->m_createAHeroDisplayName,
 			{source->m_createAHeroColors[0], source->m_createAHeroColors[1], source->m_createAHeroColors[2]},
 			source->getObjectCompletedUpgradeMask(), healthRatio, tracker->getRetailExperience(), tracker->getRank(),
-			tracker->getRetailStartingRank(), draw && draw->isSelected(), source->m_indicatorColor,
+			tracker->getRetailStartingRank(), source->m_indicatorColor,
 			{}, std::move(source->m_mountedExecutedCommands),
 			stances ? stances->getStance() : source->m_mountedStance,
 			stances ? stances->getAppliedModifier() : AsciiString::TheEmptyString,
@@ -1724,8 +1725,8 @@ void GameLogic::processMountedTemplateSwaps()
 		if (Drawable* drawable = replacement->getDrawable())
 		{
 			drawable->startRetailOclFade(10, TRUE, FALSE, FALSE);
-			if (swap.selected && TheInGameUI)
-				TheInGameUI->selectDrawable(drawable);
+			if (TheInGameUI)
+				TheInGameUI->restorePreservedSelection(swap.id, drawable);
 		}
 	}
 }
@@ -2322,9 +2323,8 @@ UpdateSleepTime MonitorConditionUpdate::update()
 	if (current != m_lastCommandSet)
 	{
 		m_lastCommandSet = current;
-		const Drawable* draw = getObject()->getDrawable();
-		if (TheControlBar && draw && draw->isSelected())
-			TheControlBar->markUIDirty();
+		if (TheControlBar)
+			TheControlBar->markUIDirtyIfSelected(getObject()->getDrawable());
 	}
 	return UPDATE_SLEEP(LOGICFRAMES_PER_SECOND / 5);
 }

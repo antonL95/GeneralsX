@@ -1208,11 +1208,7 @@ void StealthUpdate::disguiseAsObject( const Object *target )
 		m_disguiseHalfpointReached  = false;
 	}
 
-	Drawable *draw = self->getDrawable();
-	if( draw && draw->isSelected() )
-	{
-		TheControlBar->markUIDirty();
-	}
+	TheControlBar->markUIDirtyIfSelected(self->getDrawable());
 
 }
 
@@ -1223,8 +1219,8 @@ void StealthUpdate::changeVisualDisguise()
 	const StealthUpdateModuleData *data = getStealthUpdateModuleData();
 
 	Drawable *draw = self->getDrawable();
-	// We need to maintain our selection across the un/disguise, so pull selected out here.
-	Bool selected = draw->isSelected();
+	if (TheInGameUI)
+		TheInGameUI->preserveSelectionForObject(self->getID(), draw);
 
 	if( m_disguiseAsTemplate )
 	{
@@ -1244,10 +1240,8 @@ void StealthUpdate::changeVisualDisguise()
 			draw->setModelConditionFlags( flags );
 			draw->updateDrawable(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 			self->getPhysics()->resetDynamicPhysics();
-			if( selected )
-			{
-				TheInGameUI->selectDrawable( draw );
-			}
+			if (TheInGameUI)
+				TheInGameUI->restorePreservedSelection(self->getID(), draw);
 			Player *clientPlayer = ThePlayerList->getLocalPlayer();
 			if( self->getControllingPlayer()->getRelationship( clientPlayer->getDefaultTeam() ) != ALLIES && clientPlayer->isPlayerActive() )
 			{
@@ -1306,10 +1300,8 @@ void StealthUpdate::changeVisualDisguise()
 				draw->setIndicatorColor( self->getNightIndicatorColor() );
 			else
 				draw->setIndicatorColor( self->getIndicatorColor() );
-			if( selected )
-			{
-				TheInGameUI->selectDrawable( draw );
-			}
+			if (TheInGameUI)
+				TheInGameUI->restorePreservedSelection(self->getID(), draw);
 
 			//UGH!
 			//A concrete example is the bomb truck. Different payloads are displayed based on which upgrades have been

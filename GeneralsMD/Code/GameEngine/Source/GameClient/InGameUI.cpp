@@ -2554,6 +2554,7 @@ void InGameUI::unregisterWindowLayout( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::reset()
 {
+	m_preservedSelectionIDs.clear();
 	m_scriptUiHidden = FALSE;
 	m_retailAttackActive = FALSE;
 	m_retailPlacementValid = FALSE;
@@ -3973,6 +3974,116 @@ void InGameUI::deselectDrawable( Drawable *draw )
 
 	}
 
+}
+
+void InGameUI::preserveSelectionForObject(ObjectID id, const Drawable* draw)
+{
+	if (id != INVALID_ID && draw && draw->isSelected())
+		m_preservedSelectionIDs.insert(id);
+}
+
+void InGameUI::restorePreservedSelection(ObjectID id, Drawable* draw)
+{
+	if (id != INVALID_ID && m_preservedSelectionIDs.erase(id) > 0 && draw)
+		selectDrawable(draw);
+}
+
+void InGameUI::transferFirstSelection(const Drawable* oldDraw, Drawable* newDraw)
+{
+	if (!oldDraw || !newDraw)
+		return;
+	Drawable* selectedDrawable = getFirstSelectedDrawable();
+	if (selectedDrawable && selectedDrawable->getID() == oldDraw->getID())
+	{
+		if (const Object* newObj = newDraw->getObject())
+		{
+			GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+			msg->appendBooleanArgument(TRUE);
+			msg->appendObjectIDArgument(newObj->getID());
+		}
+		selectDrawable(newDraw);
+	}
+}
+
+void InGameUI::syncGroupSelection(Drawable* masterDraw, const std::vector<Drawable*>& memberDraws)
+{
+	if (!masterDraw)
+		return;
+	Bool somebodyIsSelected = FALSE;
+	Bool somebodyIsNotSelected = FALSE;
+	for (Drawable* memberDraw : memberDraws)
+	{
+		if (!memberDraw)
+			continue;
+		if (memberDraw->isSelected())
+			somebodyIsSelected = TRUE;
+		else
+			somebodyIsNotSelected = TRUE;
+	}
+	if (!somebodyIsSelected || (masterDraw->isSelected() && !somebodyIsNotSelected))
+		return;
+	GameMessage* teamMsg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+	teamMsg->appendBooleanArgument(FALSE);
+	if (somebodyIsNotSelected)
+	{
+		for (Drawable* memberDraw : memberDraws)
+		{
+			if (memberDraw && !memberDraw->isSelected())
+			{
+				selectDrawable(memberDraw);
+				setDisplayedMaxWarning(FALSE);
+				if (const Object* memberObj = memberDraw->getObject())
+				{
+					teamMsg->appendBooleanArgument(FALSE);
+					teamMsg->appendObjectIDArgument(memberObj->getID());
+				}
+			}
+		}
+	}
+	if (!masterDraw->isSelected())
+	{
+		selectDrawable(masterDraw);
+		setDisplayedMaxWarning(FALSE);
+		if (const Object* masterObj = masterDraw->getObject())
+		{
+			teamMsg->appendBooleanArgument(FALSE);
+			teamMsg->appendObjectIDArgument(masterObj->getID());
+		}
+	}
+}
+
+void InGameUI::transferSelectionToContainer(const Drawable* riderDraw, Drawable* containDraw)
+{
+	if (!riderDraw || !containDraw || !riderDraw->isSelected() || containDraw->isSelected())
+		return;
+	if (const Object* containObj = containDraw->getObject())
+	{
+		GameMessage* teamMsg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+		teamMsg->appendBooleanArgument(FALSE);
+		teamMsg->appendObjectIDArgument(containObj->getID());
+	}
+	selectDrawable(containDraw);
+	setDisplayedMaxWarning(FALSE);
+}
+
+void InGameUI::transferSelectionFromContainer(Drawable* containDraw, Drawable* riderDraw)
+{
+	if (!containDraw || !riderDraw || !containDraw->isSelected())
+		return;
+	if (const Object* riderObj = riderDraw->getObject())
+	{
+		GameMessage* teamMsg = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+		teamMsg->appendBooleanArgument(FALSE);
+		teamMsg->appendObjectIDArgument(riderObj->getID());
+	}
+	selectDrawable(riderDraw);
+	setDisplayedMaxWarning(FALSE);
+	if (const Object* containObj = containDraw->getObject())
+	{
+		GameMessage* teamMsg = TheMessageStream->appendMessage(GameMessage::MSG_REMOVE_FROM_SELECTED_GROUP);
+		teamMsg->appendObjectIDArgument(containObj->getID());
+	}
+	deselectDrawable(containDraw);
 }
 
 //-------------------------------------------------------------------------------------------------

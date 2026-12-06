@@ -192,21 +192,6 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 		obj->getAI()->aiEvacuateInstantly( TRUE, CMD_FROM_AI );
 	}
 
-	//If the rider is currently selected, transfer selection to the container and preserve other units
-	//that may be already selected. Note that containing the rider will automatically cause it to be
-	//deselected, so all we have to do is select the container (if not already selected)!
-	Drawable *containDraw = getObject()->getDrawable();
-	if( containDraw && wasSelected && !containDraw->isSelected() )
-	{
-		//Create the selection message
-		GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
-		teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-		teamMsg->appendObjectIDArgument( getObject()->getID() );
-		TheInGameUI->selectDrawable( containDraw );
-		TheInGameUI->setDisplayedMaxWarning( FALSE );
-	}
-
-	//Find the rider in the list and set the appropriate model condition
 	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
 	for( int i = 0; i < MAX_RIDERS; i++ )
 	{
@@ -323,20 +308,8 @@ void RiderChangeContain::onRemoving( Object *rider )
 		Drawable *riderDraw = rider->getDrawable();
 		if( containDraw && riderDraw )
 		{
-			//Create the selection message for the rider if it's ours and SELECTED!
-			if( bike->isLocallyControlled() && containDraw->isSelected() )
-			{
-				GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
-				teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-				teamMsg->appendObjectIDArgument( rider->getID() );
-				TheInGameUI->selectDrawable( riderDraw );
-				TheInGameUI->setDisplayedMaxWarning( FALSE );
-
-				//Create the de-selection message for the container
-				teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_REMOVE_FROM_SELECTED_GROUP );
-				teamMsg->appendObjectIDArgument( bike->getID() );
-				TheInGameUI->deselectDrawable( containDraw );
-			}
+			if (bike->isLocallyControlled() && TheInGameUI)
+				TheInGameUI->transferSelectionFromContainer(containDraw, riderDraw);
 
 			//Finally, scuttle the bike so nobody else can use it! <Design Spec>
 			m_scuttledOnFrame = TheGameLogic->getFrame();
