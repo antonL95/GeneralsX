@@ -795,7 +795,7 @@ void TurretAI::startRotOrPitchSound()
 	if (!m_turretRotOrPitchSound.isCurrentlyPlaying())
 	{
 		m_turretRotOrPitchSound.setObjectID(m_owner->getID());
-		m_turretRotOrPitchSound.setPlayingHandle(TheAudio->addAudioEvent(&m_turretRotOrPitchSound));
+		m_turretRotOrPitchSound.setPlayingHandle(TheGameLogic->playLoopingSound( m_turretRotOrPitchSound ));
 	}
 }
 
@@ -807,7 +807,7 @@ void TurretAI::stopRotOrPitchSound()
 {
 	if (m_turretRotOrPitchSound.isCurrentlyPlaying())
 	{
-		TheAudio->removeAudioEvent(m_turretRotOrPitchSound.getPlayingHandle());
+		TheGameLogic->stopLoopingSound( m_turretRotOrPitchSound.getPlayingHandle() );
 	}
 }
 

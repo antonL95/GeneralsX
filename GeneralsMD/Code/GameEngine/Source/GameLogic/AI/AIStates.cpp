@@ -1899,7 +1899,7 @@ void AIInternalMoveToState::startMoveSound()
 			if (!soundEventMoveDamaged.getEventName().isEmpty())
 			{
 				soundEventMoveDamaged.setObjectID(obj->getID());
-				m_ambientPlayingHandle = TheAudio->addAudioEvent( &soundEventMoveDamaged );
+				m_ambientPlayingHandle = TheGameLogic->playLoopingSound( soundEventMoveDamaged );
 			}
 		}
 	}
@@ -1918,7 +1918,7 @@ void AIInternalMoveToState::startMoveSound()
 			soundEventMove.setObjectID(obj->getID());
 			if (!soundEventMove.getEventName().isEmpty())
 			{
-				m_ambientPlayingHandle = TheAudio->addAudioEvent( &soundEventMove );
+				m_ambientPlayingHandle = TheGameLogic->playLoopingSound( soundEventMove );
 			}
 		}
 	}
@@ -1934,7 +1934,7 @@ void AIInternalMoveToState::onExit( StateExitType status )
 	AIUpdateInterface *ai = obj->getAI();
 
 	// stop ambient sound associated with movement
-	TheAudio->removeAudioEvent( m_ambientPlayingHandle );
+	TheGameLogic->stopLoopingSound( m_ambientPlayingHandle );
 
  	// If this onExit is the result of the state machine being deleted, then there is no AI.
 	// (This is why destructors should not do game logic)

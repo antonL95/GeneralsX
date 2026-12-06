@@ -279,6 +279,18 @@ void LogicEventPlayer::play(const AudioStopHandle& stop)
 		TheAudio->removeAudioEvent(stop.handle);
 }
 
+void LogicEventPlayer::play(const AudioLoopStart& loop)
+{
+	if (TheAudio)
+		TheAudio->startLogicLoop(loop.token, loop.sound);
+}
+
+void LogicEventPlayer::play(const AudioLoopStop& loop)
+{
+	if (TheAudio)
+		TheAudio->stopLogicLoop(loop.token);
+}
+
 void LogicEventPlayer::play(const AudioStopNamed& stop)
 {
 	if (TheAudio)

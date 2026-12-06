@@ -327,6 +327,25 @@ void GameLogic::stopAudioHandle(UnsignedInt handle)
 		LogicEventPlayer::play(stop);
 }
 
+UnsignedInt GameLogic::playLoopingSound(const AudioEventRTS& sound)
+{
+	const AudioLoopStart loop{m_nextLoopingSoundToken++, sound};
+	if (buffersClientEvents())
+		m_clientEvents->append(loop);
+	else
+		LogicEventPlayer::play(loop);
+	return loop.token;
+}
+
+void GameLogic::stopLoopingSound(UnsignedInt token)
+{
+	const AudioLoopStop loop{token};
+	if (buffersClientEvents())
+		m_clientEvents->append(loop);
+	else
+		LogicEventPlayer::play(loop);
+}
+
 void GameLogic::stopAudioNamed(const AsciiString& eventName)
 {
 	const AudioStopNamed stop{eventName};

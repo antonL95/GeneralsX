@@ -335,7 +335,7 @@ void FlammableUpdate::startBurningSound()
 	const FlammableUpdateModuleData *data = getFlammableUpdateModuleData();
 
 	AudioEventRTS audio(data->m_burningSoundName, getObject()->getID());
-	m_audioHandle = TheAudio->addAudioEvent( &audio );
+	m_audioHandle = TheGameLogic->playLoopingSound( audio );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -344,7 +344,7 @@ void FlammableUpdate::stopBurningSound()
 {
 	if (m_audioHandle)
 	{
-		TheAudio->removeAudioEvent( m_audioHandle );
+		TheGameLogic->stopLoopingSound( m_audioHandle );
 		m_audioHandle = 0;
 	}
 }

@@ -706,7 +706,7 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
     MAKE_MODELCONDITION_MASK4( MODELCONDITION_UNPACKING, MODELCONDITION_PACKING, MODELCONDITION_FIRING_A, MODELCONDITION_RAISING_FLAG ) );
   getObject()->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_USING_ABILITY ) );
 
-  TheAudio->removeAudioEvent( m_prepSoundLoop.getPlayingHandle() );
+  TheGameLogic->stopLoopingSound( m_prepSoundLoop.getPlayingHandle() );
   endPreparation();
 
   if( !data->m_specialObjectsPersistent || (cleanup && !data->m_specialObjectsPersistWhenOwnerDies) )
@@ -1261,7 +1261,7 @@ void SpecialAbilityUpdate::startPreparationSound()
 {
   m_prepSoundLoop = getSpecialAbilityUpdateModuleData()->m_prepSoundLoop;
   m_prepSoundLoop.setObjectID( getObject()->getID() );
-  m_prepSoundLoop.setPlayingHandle( TheAudio->addAudioEvent( &m_prepSoundLoop ) );
+  m_prepSoundLoop.setPlayingHandle( TheGameLogic->playLoopingSound( m_prepSoundLoop ) );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2173,7 +2173,7 @@ void SpecialAbilityUpdate::endPreparation()
 	getObject()->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_USING_ABILITY ) );
 	if( usesRotwkRules() )
 		getObject()->clearModelConditionState( MODELCONDITION_PREPARING );
-	TheAudio->removeAudioEvent( m_prepSoundLoop.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_prepSoundLoop.getPlayingHandle() );
 
 	// Based on the special that we just finished preparing (either by failure or success),
 	// do we want to keep the "special objects" created? Some specials will -- others won't.

@@ -32,6 +32,7 @@
 #include "WWLib/rtaccessrecorder.h"
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "Common/GameType.h"
+#include "Common/AudioHandleSpecialValues.h"
 #include "Common/Snapshot.h"
 #include "Common/STLTypedefs.h"
 #include "Common/ObjectStatusTypes.h"
@@ -160,6 +161,8 @@ public:
 	void enableDrawableAmbientSoundFromScript(ObjectID id, Bool enable);
 	void pauseAmbientAudio(Bool pausing);
 	void stopAudioHandle(UnsignedInt handle);
+	UnsignedInt playLoopingSound(const AudioEventRTS& sound);
+	void stopLoopingSound(UnsignedInt token);
 	void stopAudioNamed(const AsciiString& eventName);
 	void setAudioVolumeOverride(const AsciiString& eventName, Real volume);
 	void markControlBarDirty();
@@ -479,6 +482,7 @@ private:
 	Bool buffersClientEvents() const;
 
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
+	UnsignedInt m_nextLoopingSoundToken = AHSV_FirstHandle;
 	UnsignedInt m_lastParticleHandle = 0;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;
 	struct WeatherModifier

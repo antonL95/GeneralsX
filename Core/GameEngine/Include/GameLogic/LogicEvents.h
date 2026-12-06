@@ -217,6 +217,17 @@ struct AudioStopHandle
 	UnsignedInt handle = 0;
 };
 
+struct AudioLoopStart
+{
+	AudioHandle token = 0;
+	AudioEventRTS sound;
+};
+
+struct AudioLoopStop
+{
+	AudioHandle token = 0;
+};
+
 struct AudioStopNamed
 {
 	AsciiString eventName;
@@ -356,6 +367,8 @@ using LogicEvent = std::variant<
 	DrawableAmbientSoundEnabled,
 	AudioPauseAmbient,
 	AudioStopHandle,
+	AudioLoopStart,
+	AudioLoopStop,
 	AudioStopNamed,
 	AudioVolumeOverride,
 	ControlBarMarkUIDirty,
@@ -421,6 +434,8 @@ void play(const FloatingTextEvent& text);
 void play(const DrawableAmbientSoundEnabled& ambient);
 void play(const AudioPauseAmbient& pause);
 void play(const AudioStopHandle& stop);
+void play(const AudioLoopStart& loop);
+void play(const AudioLoopStop& loop);
 void play(const AudioStopNamed& stop);
 void play(const AudioVolumeOverride& volume);
 void play(const ControlBarMarkUIDirty& dirty);

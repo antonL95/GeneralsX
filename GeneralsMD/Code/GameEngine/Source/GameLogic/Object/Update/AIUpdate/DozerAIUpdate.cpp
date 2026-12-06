@@ -2881,13 +2881,13 @@ void DozerAIUpdate::startBuildingSound( const AudioEventRTS *sound, ObjectID con
 {
 	m_buildingSound = *sound;
 	m_buildingSound.setObjectID( constructionSiteID );
-	m_buildingSound.setPlayingHandle( TheAudio->addAudioEvent( &m_buildingSound ) );
+	m_buildingSound.setPlayingHandle( TheGameLogic->playLoopingSound( m_buildingSound ) );
 }
 
 //------------------------------------------------------------------------------------------------
 void DozerAIUpdate::finishBuildingSound()
 {
-	TheAudio->removeAudioEvent( m_buildingSound.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_buildingSound.getPlayingHandle() );
 }
 
 

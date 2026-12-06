@@ -172,7 +172,7 @@ Bool SupplyTruckAIUpdate::gainOneBox( Int remainingStock )
 		if (playDepleted && m_suppliesDepletedVoice.getEventName().isEmpty() == false)
 		{
 			m_suppliesDepletedVoice.setObjectID(getObject()->getID());
-			m_suppliesDepletedVoice.setPlayingHandle(TheAudio->addAudioEvent(&m_suppliesDepletedVoice));
+			m_suppliesDepletedVoice.setPlayingHandle(TheGameLogic->playLoopingSound( m_suppliesDepletedVoice ));
 		}
 	}
 

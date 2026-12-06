@@ -380,6 +380,7 @@ void AudioManager::reset()
 	RetailClientAudio::resetCrowdVoiceCooldowns();
 	RetailClientAudio::resetAnimationCulling();
 	m_multiAudioHandles.clear();
+	m_logicLoops.clear();
 	// clear out any adjusted volumes we might have set.
 	m_adjustedVolumes.clear();
 
@@ -825,6 +826,24 @@ AsciiString AudioManager::prevTrackName(const AsciiString& currentTrack )
 }
 
 //-------------------------------------------------------------------------------------------------
+void AudioManager::startLogicLoop(AudioHandle token, const AudioEventRTS& sound)
+{
+	AudioEventRTS copy(sound);
+	const AudioHandle handle = addAudioEvent(&copy);
+	if (handle >= AHSV_FirstHandle)
+		m_logicLoops[token] = handle;
+}
+
+void AudioManager::stopLogicLoop(AudioHandle token)
+{
+	const auto found = m_logicLoops.find(token);
+	if (found == m_logicLoops.end())
+		return;
+	const AudioHandle handle = found->second;
+	m_logicLoops.erase(found);
+	removeAudioEvent(handle);
+}
+
 void AudioManager::removeAudioEvent(AudioHandle audioEvent)
 {
 	playPendingLogicSounds();

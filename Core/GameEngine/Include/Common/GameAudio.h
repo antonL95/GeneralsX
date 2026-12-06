@@ -174,6 +174,8 @@ class AudioManager : public SubsystemInterface
 		static void playPendingLogicSounds();
 		virtual AudioHandle addAudioEvent( const AudioEventRTS *eventToAdd );	///< Add an audio event (event must be declared in an INI file)
 		virtual void removeAudioEvent( AudioHandle audioEvent );	///< Remove an audio event, stop for instance.
+		void startLogicLoop( AudioHandle token, const AudioEventRTS& sound );
+		void stopLogicLoop( AudioHandle token );
 		virtual void killAudioEventImmediately( AudioHandle audioEvent ) = 0;
 
 		virtual Bool isValidAudioEvent( const AudioEventRTS *eventToCheck ) const;	///< validate that this piece of audio exists
@@ -422,6 +424,7 @@ class AudioManager : public SubsystemInterface
 		};
 		std::vector<AudioHandle> startMultiAudioChildren(const AudioEventRTS *source, const std::vector<AsciiString>& names, Bool loop, AudioHandle group);
 		std::map<AudioHandle, MultiAudioGroup> m_multiAudioHandles;
+		std::map<AudioHandle, AudioHandle> m_logicLoops;
 		std::unique_ptr<RetailScriptAudio> m_scriptAudio;
 };
 

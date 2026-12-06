@@ -156,13 +156,13 @@ BattlePlanUpdate::BattlePlanUpdate( Thing *thing, const ModuleData* moduleData )
 //-------------------------------------------------------------------------------------------------
 BattlePlanUpdate::~BattlePlanUpdate()
 {
-	TheAudio->removeAudioEvent( m_bombardmentUnpack.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_bombardmentPack.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_searchAndDestroyUnpack.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_searchAndDestroyIdle.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_searchAndDestroyPack.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_holdTheLineUnpack.getPlayingHandle() );
-	TheAudio->removeAudioEvent( m_holdTheLinePack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_bombardmentUnpack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_bombardmentPack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_searchAndDestroyUnpack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_searchAndDestroyIdle.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_searchAndDestroyPack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_holdTheLineUnpack.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_holdTheLinePack.getPlayingHandle() );
 
 	deleteInstance(m_bonuses);
 }
@@ -469,15 +469,15 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 			{
 				case PLANSTATUS_BOMBARDMENT:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_1_OPENING );
-					TheAudio->removeAudioEvent( m_bombardmentUnpack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_bombardmentUnpack.getPlayingHandle() );
 					break;
 				case PLANSTATUS_HOLDTHELINE:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_2_OPENING );
-					TheAudio->removeAudioEvent( m_holdTheLineUnpack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_holdTheLineUnpack.getPlayingHandle() );
 					break;
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_OPENING );
-					TheAudio->removeAudioEvent( m_searchAndDestroyUnpack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_searchAndDestroyUnpack.getPlayingHandle() );
 					break;
 			}
 			break;
@@ -493,7 +493,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					break;
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_WAITING_TO_CLOSE );
-					TheAudio->removeAudioEvent( m_searchAndDestroyIdle.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_searchAndDestroyIdle.getPlayingHandle() );
 					break;
 			}
 			break;
@@ -503,15 +503,15 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 			{
 				case PLANSTATUS_BOMBARDMENT:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_1_CLOSING );
-					TheAudio->removeAudioEvent( m_bombardmentPack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_bombardmentPack.getPlayingHandle() );
 					break;
 				case PLANSTATUS_HOLDTHELINE:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_2_CLOSING );
-					TheAudio->removeAudioEvent( m_holdTheLinePack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_holdTheLinePack.getPlayingHandle() );
 					break;
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_CLOSING );
-					TheAudio->removeAudioEvent( m_searchAndDestroyPack.getPlayingHandle() );
+					TheGameLogic->stopLoopingSound( m_searchAndDestroyPack.getPlayingHandle() );
 					break;
 			}
 			break;
@@ -549,7 +549,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_bombardmentUnpack.getEventName().isNotEmpty() )
 					{
 						m_bombardmentUnpack.setObjectID( obj->getID() );
-						m_bombardmentUnpack.setPlayingHandle( TheAudio->addAudioEvent( &m_bombardmentUnpack ) );
+						m_bombardmentUnpack.setPlayingHandle( TheGameLogic->playLoopingSound( m_bombardmentUnpack ) );
 					}
 
 					// display a message to *all* users
@@ -557,7 +557,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_bombardmentAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_bombardmentAnnouncement.setPosition( obj->getPosition() );
-						TheAudio->addAudioEvent( &m_bombardmentAnnouncement );
+						TheGameLogic->playSound( m_bombardmentAnnouncement );
 					}
 					break;
 
@@ -568,7 +568,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_holdTheLineUnpack.getEventName().isNotEmpty() )
 					{
 						m_holdTheLineUnpack.setObjectID( obj->getID() );
-						m_holdTheLineUnpack.setPlayingHandle( TheAudio->addAudioEvent( &m_holdTheLineUnpack ) );
+						m_holdTheLineUnpack.setPlayingHandle( TheGameLogic->playLoopingSound( m_holdTheLineUnpack ) );
 					}
 
 					// display a message to *all* users
@@ -576,7 +576,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_holdTheLineAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_holdTheLineAnnouncement.setPosition( obj->getPosition() );
-						TheAudio->addAudioEvent( &m_holdTheLineAnnouncement );
+						TheGameLogic->playSound( m_holdTheLineAnnouncement );
 					}
 					break;
 
@@ -587,7 +587,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_searchAndDestroyUnpack.getEventName().isNotEmpty() )
 					{
 						m_searchAndDestroyUnpack.setObjectID( obj->getID() );
-						m_searchAndDestroyUnpack.setPlayingHandle( TheAudio->addAudioEvent( &m_searchAndDestroyUnpack ) );
+						m_searchAndDestroyUnpack.setPlayingHandle( TheGameLogic->playLoopingSound( m_searchAndDestroyUnpack ) );
 					}
 
 					// display a message to *all* users
@@ -595,7 +595,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_searchAndDestroyAnnouncement.getEventName().isEmpty() == FALSE )
 					{
 						m_searchAndDestroyAnnouncement.setPosition( obj->getPosition() );
-						TheAudio->addAudioEvent( &m_searchAndDestroyAnnouncement );
+						TheGameLogic->playSound( m_searchAndDestroyAnnouncement );
 					}
 					break;
 
@@ -622,7 +622,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_searchAndDestroyIdle.getEventName().isNotEmpty() )
 					{
 						m_searchAndDestroyIdle.setObjectID( obj->getID() );
-						m_searchAndDestroyIdle.setPlayingHandle( TheAudio->addAudioEvent( &m_searchAndDestroyIdle ) );
+						m_searchAndDestroyIdle.setPlayingHandle( TheGameLogic->playLoopingSound( m_searchAndDestroyIdle ) );
 					}
 					break;
 			}
@@ -641,7 +641,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_bombardmentUnpack.getEventName().isNotEmpty() )
 					{
 						m_bombardmentPack.setObjectID( obj->getID() );
-						m_bombardmentPack.setPlayingHandle( TheAudio->addAudioEvent( &m_bombardmentPack ) );
+						m_bombardmentPack.setPlayingHandle( TheGameLogic->playLoopingSound( m_bombardmentPack ) );
 					}
 					break;
 				case PLANSTATUS_HOLDTHELINE:
@@ -651,7 +651,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_holdTheLineUnpack.getEventName().isNotEmpty() )
 					{
 						m_holdTheLinePack.setObjectID( obj->getID() );
-						m_holdTheLinePack.setPlayingHandle( TheAudio->addAudioEvent( &m_holdTheLinePack ) );
+						m_holdTheLinePack.setPlayingHandle( TheGameLogic->playLoopingSound( m_holdTheLinePack ) );
 					}
 					break;
 				case PLANSTATUS_SEARCHANDDESTROY:
@@ -661,7 +661,7 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					if( m_searchAndDestroyUnpack.getEventName().isNotEmpty() )
 					{
 						m_searchAndDestroyPack.setObjectID( obj->getID() );
-						m_searchAndDestroyPack.setPlayingHandle( TheAudio->addAudioEvent( &m_searchAndDestroyPack ) );
+						m_searchAndDestroyPack.setPlayingHandle( TheGameLogic->playLoopingSound( m_searchAndDestroyPack ) );
 					}
 					break;
 			}

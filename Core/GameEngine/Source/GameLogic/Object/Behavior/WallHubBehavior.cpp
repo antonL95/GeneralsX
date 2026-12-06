@@ -715,7 +715,7 @@ void GettingBuiltBehavior::playLoop(const AsciiString& name)
 		return;
 	AudioEventRTS loop(name);
 	loop.setObjectID(getObject()->getID());
-	m_loopHandle = TheAudio->addAudioEvent(&loop);
+	m_loopHandle = TheGameLogic->playLoopingSound(loop);
 }
 
 void GettingBuiltBehavior::stopLoop()
@@ -723,8 +723,7 @@ void GettingBuiltBehavior::stopLoop()
 	m_currentLoop = nullptr;
 	if (m_loopHandle == 0)
 		return;
-	if (TheAudio)
-		TheAudio->removeAudioEvent(m_loopHandle);
+	TheGameLogic->stopLoopingSound(m_loopHandle);
 	m_loopHandle = 0;
 }
 

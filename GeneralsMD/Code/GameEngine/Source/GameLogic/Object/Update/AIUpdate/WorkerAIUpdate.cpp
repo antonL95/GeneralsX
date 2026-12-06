@@ -1176,7 +1176,7 @@ Bool WorkerAIUpdate::gainOneBox( Int remainingStock )
 		if (playDepleted && m_suppliesDepletedVoice.getEventName().isEmpty() == false)
 		{
 			m_suppliesDepletedVoice.setObjectID(getObject()->getID());
-			m_suppliesDepletedVoice.setPlayingHandle(TheAudio->addAudioEvent(&m_suppliesDepletedVoice));
+			m_suppliesDepletedVoice.setPlayingHandle(TheGameLogic->playLoopingSound( m_suppliesDepletedVoice ));
 		}
 	}
 
@@ -1463,13 +1463,13 @@ void WorkerAIUpdate::startBuildingSound( const AudioEventRTS *sound, ObjectID co
 {
 	m_buildingSound = *sound;
 	m_buildingSound.setObjectID( constructionSiteID );
-	m_buildingSound.setPlayingHandle( TheAudio->addAudioEvent( &m_buildingSound ) );
+	m_buildingSound.setPlayingHandle( TheGameLogic->playLoopingSound( m_buildingSound ) );
 }
 
 //------------------------------------------------------------------------------------------------
 void WorkerAIUpdate::finishBuildingSound()
 {
-	TheAudio->removeAudioEvent( m_buildingSound.getPlayingHandle() );
+	TheGameLogic->stopLoopingSound( m_buildingSound.getPlayingHandle() );
 }
 
 //------------------------------------------------------------------------------------------------
