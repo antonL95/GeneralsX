@@ -675,9 +675,6 @@ protected:
 
 	// These friendships are naughty but necessary for particle editing.
 	friend class DebugWindowDialog;							///< @todo remove this friendship when no longer editing particles
-	friend void _updateAsciiStringParmsToSystem(ParticleSystemTemplate *particleTemplate);
-	friend void _updateAsciiStringParmsFromSystem(ParticleSystemTemplate *particleTemplate);
-	friend void _writeSingleParticleSystem( File *out, ParticleSystemTemplate *templ );
 
 	static const FieldParse m_fieldParseTable[];			///< the parse table for INI definition
 	static const FieldParse m_fxFieldParseTable[];
