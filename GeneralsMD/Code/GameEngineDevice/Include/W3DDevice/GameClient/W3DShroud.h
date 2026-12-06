@@ -78,7 +78,8 @@ public:
 	W3DShroud();
 	~W3DShroud();
 
-	void render(CameraClass *cam);	///< render the current shroud state as seen from camera
+	void prepareDraw();
+	void render(CameraClass *cam);
 	void init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSizeY);
 	void reset();
 	TextureClass *getShroudTexture() { return m_pDstTexture;}	//<return shroud projection texture.
@@ -105,18 +106,24 @@ protected:
 	Int m_numMaxVisibleCellsY;				///<maximum number of shroud cells that can be visible
 	Real m_cellWidth;						///<spacing between adjacent cells
 	Real m_cellHeight;						///<spacing between adjacent cells
-	UnsignedShort *m_shroudData;			///<sysmem copy of visible shroud.
-	TextureClass *m_pDstTexture;			///<stores vidmem copy of visible shroud.
-	Int m_dstTextureWidth;					///<dimensions of m_pDstTexture
-	Int m_dstTextureHeight;					///<dimensions of m_pDstTexture
+	UnsignedShort *m_shroudData;
+	UnsignedShort *m_renderShroudData;
+	TextureClass *m_pDstTexture;
+	Int m_dstTextureWidth;
+	Int m_dstTextureHeight;
 	TextureFilterClass::FilterType m_shroudFilter;
+	TextureFilterClass::FilterType m_renderShroudFilter;
 	Real m_drawOriginX;
 	Real m_drawOriginY;
-	Bool m_drawFogOfWar;					///<switch to draw alternate fog style instead of solid black
-	Bool m_clearDstTexture;				///<flag indicating we must clear video memory destination texture
-	W3DShroudLevel m_boderShroudLevel;			///<color used to clear the shroud border
-	W3DShroudLevel *m_finalFogData;			///<copy of logical shroud in an easier to access array.
-	W3DShroudLevel *m_currentFogData;		///<copy of intermediate logical shroud while it's interpolated.
-	void interpolateFogLevels(RECT *rect);		///<fade current fog levels to actual logic side levels.
+	Bool m_drawFogOfWar;
+	Bool m_clearDstTexture;
+	Bool m_renderClearDstTexture;
+	W3DShroudLevel m_boderShroudLevel;
+	W3DShroudLevel m_renderBorderShroudLevel;
+	W3DShroudLevel *m_finalFogData;
+	W3DShroudLevel *m_renderFogData;
+	W3DShroudLevel *m_currentFogData;
+	void writeShroudTexel(UnsignedShort *target, Int x, Int y, W3DShroudLevel level);
+	void interpolateFogLevels(RECT *rect);
 	void fillBorderShroudData(W3DShroudLevel level, SurfaceClass* pDestSurface);	///<fill the destination texture with a known value
 };

@@ -2768,6 +2768,8 @@ void BaseHeightMapRenderObjClass::prepareDraw()
 		m_treeBuffer->prepareDraw();
 	if (m_map && Scene && m_bridgeBuffer)
 		m_bridgeBuffer->prepareDraw();
+	if (m_shroud)
+		m_shroud->prepareDraw();
 }
 
 void BaseHeightMapRenderObjClass::forEachLayerTerrainTexture(const std::function<void(TextureClass *)> &fn) const

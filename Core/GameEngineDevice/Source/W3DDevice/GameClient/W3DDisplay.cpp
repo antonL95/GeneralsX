@@ -2743,6 +2743,7 @@ static Bool drawAssetSmokeTerrain(AsciiString filename, Real aspect)
 		{
 			shroud->fillShroudData(TheGlobalData->m_clearAlpha);
 			shroud->setBorderShroudLevel(TheGlobalData->m_clearAlpha);
+			shroud->prepareDraw();
 			shroud->render(&camera);
 		}
 	}

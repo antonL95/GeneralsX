@@ -43,6 +43,8 @@
 #include "Common/GlobalData.h"
 #include "GameLogic/PartitionManager.h"
 
+#include <cstddef>
+
 
 //-----------------------------------------------------------------------------
 
@@ -72,29 +74,35 @@
 W3DShroud::W3DShroud()
 {
 	m_finalFogData=nullptr;
+	m_renderFogData=nullptr;
 	m_currentFogData=nullptr;
 	m_pDstTexture=nullptr;
 	m_shroudData=nullptr;
+	m_renderShroudData=nullptr;
 	m_dstTextureWidth=m_numMaxVisibleCellsX=0;
 	m_dstTextureHeight=m_numMaxVisibleCellsY=0;
-	m_boderShroudLevel = (W3DShroudLevel)TheGlobalData->m_shroudAlpha;	//assume border is black
-	m_clearDstTexture = TRUE;	//force clearing of destination texture;
+	m_boderShroudLevel = (W3DShroudLevel)TheGlobalData->m_shroudAlpha;
+	m_renderBorderShroudLevel = m_boderShroudLevel;
+	m_clearDstTexture = TRUE;
+	m_renderClearDstTexture = TRUE;
 
 	m_cellWidth=DEFAULT_SHROUD_CELL_SIZE;
 	m_cellHeight=DEFAULT_SHROUD_CELL_SIZE;
 	m_numCellsX=0;
 	m_numCellsY=0;
 	m_shroudFilter=TextureFilterClass::FILTER_TYPE_DEFAULT;
+	m_renderShroudFilter=m_shroudFilter;
 }
 
-//-----------------------------------------------------------------------------
 W3DShroud::~W3DShroud()
 {
 	ReleaseResources();
 
 	delete [] m_shroudData;
+	delete [] m_renderShroudData;
 
 	delete [] m_finalFogData;
+	delete [] m_renderFogData;
 	delete [] m_currentFogData;
 
 	m_drawFogOfWar=FALSE;
@@ -143,19 +151,20 @@ void W3DShroud::init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSi
 
 #ifdef DO_FOG_INTERPOLATION
 	m_finalFogData = new W3DShroudLevel[srcWidth*srcHeight];
+	m_renderFogData = new W3DShroudLevel[srcWidth*srcHeight];
 	m_currentFogData = new W3DShroudLevel[srcWidth*srcHeight];
-	//Clear the fog to black
 	memset(m_currentFogData,0,srcWidth*srcHeight);
- 	memset(m_finalFogData,0,srcWidth*srcHeight);
+	memset(m_finalFogData,0,srcWidth*srcHeight);
+	memset(m_renderFogData,0,srcWidth*srcHeight);
 #endif
 
-	// both shroud formats use 16 bit pixels
 	if (srcWidth != 0 && srcHeight != 0)
 	{
 		m_shroudData = new UnsignedShort[srcWidth*srcHeight];
+		m_renderShroudData = new UnsignedShort[srcWidth*srcHeight];
 
-		//clear entire texture to black
 		memset(m_shroudData,0,srcWidth*srcHeight*sizeof(UnsignedShort));
+		memset(m_renderShroudData,0,srcWidth*srcHeight*sizeof(UnsignedShort));
 	}
 
 #if defined(RTS_DEBUG)
@@ -181,17 +190,23 @@ void W3DShroud::init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSi
 ///Called on map reset.
 void W3DShroud::reset()
 {
-	//Free old shroud data since it may no longer fit new map.
 	delete [] m_shroudData;
 	m_shroudData=nullptr;
+
+	delete [] m_renderShroudData;
+	m_renderShroudData=nullptr;
 
 	delete [] m_finalFogData;
 	m_finalFogData=nullptr;
 
+	delete [] m_renderFogData;
+	m_renderFogData=nullptr;
+
 	delete [] m_currentFogData;
 	m_currentFogData=nullptr;
 
-	m_clearDstTexture = TRUE;	//always refill the destination texture after a reset
+	m_clearDstTexture = TRUE;
+	m_renderClearDstTexture = TRUE;
 }
 
 //-----------------------------------------------------------------------------
@@ -459,32 +474,83 @@ TextureClass *DummyTexture=nullptr;
 //-----------------------------------------------------------------------------
 //DECLARE_PERF_TIMER(shroudCopy)
 
-//-----------------------------------------------------------------------------
-/** Updates video memory surface with currently visible shroud data */
-void W3DShroud::render(CameraClass *cam)
+void W3DShroud::writeShroudTexel(UnsignedShort *target, Int x, Int y, W3DShroudLevel level)
+{
+	if (!target)
+		return;
+	if (level < TheGlobalData->m_shroudAlpha)
+		level = TheGlobalData->m_shroudAlpha;
+#if defined(RTS_DEBUG)
+	if (TheGlobalData && TheGlobalData->m_fogOfWarOn)
+	{
+		Int redVal = TheGlobalData->m_shroudColor.red;
+		Int greenVal = TheGlobalData->m_shroudColor.green;
+		Int blueVal = TheGlobalData->m_shroudColor.blue;
+		Int alphaVal = 255 - level;
+		UnsignedShort pixel = ((blueVal >> 4) & 0xf) | (((greenVal >> 4) & 0xf) << 4) | (((redVal >> 4) & 0xf) << 8) | (((alphaVal >> 4) & 0xf) << 12);
+		target[x + y * m_numCellsX] = pixel;
+		return;
+	}
+#endif
+	UnsignedInt bluepixel = (UnsignedInt)((Real)level * ((Real)(TheGlobalData->m_shroudColor.getAsInt() & 0xff) / 255.0f));
+	UnsignedInt greenpixel = (UnsignedInt)((Real)level * ((Real)((TheGlobalData->m_shroudColor.getAsInt() & 0xff00) >> 8) / 255.0f));
+	UnsignedInt redpixel = (UnsignedInt)((Real)level * ((Real)((TheGlobalData->m_shroudColor.getAsInt() & 0xff0000) >> 16) / 255.0f));
+	if (level == 255)
+	{
+		redpixel = 255;
+		greenpixel = 255;
+		bluepixel = 255;
+	}
+	target[x + y * m_numCellsX] = (((bluepixel & 0xf8) >> 3) | ((greenpixel & 0xfc) << 3) | ((redpixel & 0xf8) << 8));
+}
+
+void W3DShroud::prepareDraw()
 {
 	RT_ACCESS_READ("W3DShroud.shroudData");
-	RT_ACCESS_WRITE("W3DShroud.dstTexture");
-	if (!m_shroudData)
-		return;
-
-	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+	RT_ACCESS_WRITE("W3DShroud.renderSnapshot");
+	if (!m_shroudData || !m_renderShroudData)
 		return;
 
 #if defined(RTS_DEBUG)
 	if (TheGlobalData && TheGlobalData->m_fogOfWarOn != m_drawFogOfWar)
 	{
-		//fog state has changed since last time shroud system was initialized
 		reset();
 		ReleaseResources();
-		init(TheTerrainRenderObject->getMap(),m_cellWidth,m_cellHeight);
-		ThePartitionManager->refreshShroudForLocalPlayer();
-		m_drawFogOfWar=TheGlobalData->m_fogOfWarOn;
-		m_clearDstTexture=TRUE;
+		init(TheTerrainRenderObject->getMap(), m_cellWidth, m_cellHeight);
+		if (ThePartitionManager)
+			ThePartitionManager->refreshShroudForLocalPlayer();
+		m_drawFogOfWar = TheGlobalData->m_fogOfWarOn;
+		m_clearDstTexture = TRUE;
 	}
 #endif
 
-	DEBUG_ASSERTCRASH( m_shroudData != nullptr, ("Updating unallocated shroud texture"));
+	const std::size_t cellCount = static_cast<std::size_t>(m_numCellsX) * static_cast<std::size_t>(m_numCellsY);
+	if (cellCount > 0 && m_shroudData && m_renderShroudData)
+		memcpy(m_renderShroudData, m_shroudData, cellCount * sizeof(UnsignedShort));
+#ifdef DO_FOG_INTERPOLATION
+	if (cellCount > 0 && m_finalFogData && m_renderFogData)
+		memcpy(m_renderFogData, m_finalFogData, cellCount * sizeof(W3DShroudLevel));
+#endif
+	m_renderBorderShroudLevel = m_boderShroudLevel;
+	m_renderShroudFilter = m_shroudFilter;
+	if (m_clearDstTexture)
+	{
+		m_renderClearDstTexture = TRUE;
+		m_clearDstTexture = FALSE;
+	}
+}
+
+void W3DShroud::render(CameraClass *cam)
+{
+	RT_ACCESS_READ("W3DShroud.renderSnapshot");
+	RT_ACCESS_WRITE("W3DShroud.dstTexture");
+	if (!m_renderShroudData)
+		return;
+
+	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+		return;
+
+	DEBUG_ASSERTCRASH( m_renderShroudData != nullptr, ("Updating unallocated shroud texture"));
 
 #ifdef LOAD_DUMMY_SHROUD
 
@@ -559,58 +625,24 @@ void W3DShroud::render(CameraClass *cam)
 #endif //LOAD_DUMMY_SHROUD
 
 
-	WorldHeightMap *hm=TheTerrainRenderObject->getMap();
-	Int visStartX=REAL_TO_INT_FLOOR((Real)(hm->getDrawOrgX()-hm->getBorderSizeInline())*MAP_XY_FACTOR/m_cellWidth);	//start of rendered heightmap rectangle
-	if (visStartX < 0)
-		visStartX = 0;	//no shroud is applied in border area so it always starts at > 0
-	Int visStartY=REAL_TO_INT_FLOOR((Real)(hm->getDrawOrgY()-hm->getBorderSizeInline())*MAP_XY_FACTOR/m_cellHeight);
-	if (visStartY < 0)
-		visStartY = 0;	//no shroud is applied in border area so it always starts at > 0
-
-	// Do it all [3/11/2003]
-	visStartX = 0;
-	visStartY = 0;
-
-	Int visEndX=visStartX+REAL_TO_INT_FLOOR((Real)(hm->getDrawWidth()-1)*MAP_XY_FACTOR/m_cellWidth)+1;	//size of rendered heightmap rectangle
-	Int visEndY=visStartY+REAL_TO_INT_FLOOR((Real)(hm->getDrawHeight()-1)*MAP_XY_FACTOR/m_cellHeight)+1;
-
-	// Do it all [3/11/2003]
-	visEndX = m_numCellsX;
-	visEndY = m_numCellsY;
-
-	if (visEndX > m_numCellsX)
-	{
-		visStartX -= visEndX - m_numCellsX;	//shift visible rectangle to fall within terrain bounds
-		if (visStartX < 0)
-			visStartX = 0;
-		visEndX = m_numCellsX;
-	}
-
-	if (visEndY > m_numCellsY)
-	{
-		visStartY -= visEndY - m_numCellsY;	//shift visible rectangle to fall within terrain bounds
-		if (visStartY < 0)
-			visStartY = 0;
-		visEndY = m_numCellsY;
-	}
+	Int visStartX = 0;
+	Int visStartY = 0;
+	Int visEndX = m_numCellsX;
+	Int visEndY = m_numCellsY;
 
 	m_drawOriginX = (Real)visStartX * m_cellWidth;
-	m_drawOriginY	= (Real)visStartY * m_cellHeight;
+	m_drawOriginY = (Real)visStartY * m_cellHeight;
 
-	if (m_pDstTexture->Get_Filter().Get_Mag_Filter() != m_shroudFilter)
+	if (m_pDstTexture->Get_Filter().Get_Mag_Filter() != m_renderShroudFilter)
 	{
-		m_pDstTexture->Get_Filter().Set_Mag_Filter(m_shroudFilter);
-		m_pDstTexture->Get_Filter().Set_Min_Filter(m_shroudFilter);
+		m_pDstTexture->Get_Filter().Set_Mag_Filter(m_renderShroudFilter);
+		m_pDstTexture->Get_Filter().Set_Min_Filter(m_renderShroudFilter);
 	}
 
-	//Update video memory texture with sysmem copy
-	SurfaceClass* pDestSurface;
-	{
-		pDestSurface=m_pDstTexture->Get_Surface_Level(0);
-	}
+	SurfaceClass* pDestSurface = m_pDstTexture->Get_Surface_Level(0);
 
 	RECT	srcRect;
-	POINT	dstPoint={1,1};	//first row/column is reserved for border.
+	POINT	dstPoint={1,1};
 
 	srcRect.left=visStartX;
 	srcRect.top=visStartY;
@@ -618,28 +650,23 @@ void W3DShroud::render(CameraClass *cam)
 	srcRect.bottom=visEndY;
 
 #ifdef DO_FOG_INTERPOLATION
-	//interpolate current shroud state to the final one
 	interpolateFogLevels(&srcRect);
 #endif
 
-	if (m_clearDstTexture)
+	if (m_renderClearDstTexture)
 	{
-		//we need to clear unused parts of the destination texture to a known
-		//color in order to keep map border in the state we want.
-		m_clearDstTexture=FALSE;
-
-		fillBorderShroudData(m_boderShroudLevel, pDestSurface);
+		m_renderClearDstTexture = FALSE;
+		fillBorderShroudData(m_renderBorderShroudLevel, pDestSurface);
 	}
 
 	{
-		//USE_PERF_TIMER(shroudCopy)
 		const Int copyWidth = min((Int)(srcRect.right - srcRect.left), (Int)(m_dstTextureWidth - dstPoint.x));
 		const Int copyHeight = min((Int)(srcRect.bottom - srcRect.top), (Int)(m_dstTextureHeight - dstPoint.y));
 		Int dstPitch = 0;
 		char *dst = (char *)pDestSurface->Lock(&dstPitch, Vector2i(dstPoint.x, dstPoint.y), Vector2i(dstPoint.x + copyWidth, dstPoint.y + copyHeight));
 		if (dst != nullptr)
 		{
-			const UnsignedShort *src = &m_shroudData[srcRect.left + srcRect.top*m_numCellsX];
+			const UnsignedShort *src = &m_renderShroudData[srcRect.left + srcRect.top*m_numCellsX];
 			for (Int row = 0; row < copyHeight; ++row)
 			{
 				memcpy(dst, src, copyWidth * sizeof(UnsignedShort));
@@ -672,21 +699,17 @@ void W3DShroud::interpolateFogLevels(RECT *rect)
 	W3DShroudLevel levelDelta = maxFogChange;
 
 	W3DShroudLevel *startLevel=m_currentFogData;
-	W3DShroudLevel *finalLevel=m_finalFogData;
+	W3DShroudLevel *finalLevel=m_renderFogData;
 
 	for (Int j=0; j<m_numCellsY; j++)
 	{
 		for (Int i=0; i<m_numCellsX; i++,startLevel++,finalLevel++)
 			if (*startLevel != *finalLevel)
 			{
-				//fog needs fading.
-				if (*startLevel == *finalLevel)
-					continue;
-				else
 				if (*finalLevel < *startLevel)
 				{
 					if ((*startLevel - *finalLevel) < levelDelta)
-						*startLevel = *finalLevel;	//change too large so clamp to final value.
+						*startLevel = *finalLevel;
 					else
 						*startLevel -= levelDelta;
 				}
@@ -694,11 +717,11 @@ void W3DShroud::interpolateFogLevels(RECT *rect)
 				if (*finalLevel > *startLevel)
 				{
 					if ((*finalLevel - *startLevel) < levelDelta)
-						*startLevel = *finalLevel;	//change too large so clamp to final value.
+						*startLevel = *finalLevel;
 					else
 						*startLevel += levelDelta;
 				}
-				setShroudLevel(i,j,*startLevel,TRUE);
+				writeShroudTexel(m_renderShroudData, i, j, *startLevel);
 			}
 	}
 }
