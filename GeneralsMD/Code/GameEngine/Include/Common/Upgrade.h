@@ -183,6 +183,8 @@ public:
 
 	Int calcTimeToBuild( Player *player ) const;			///< time in logic frames it will take this player to "build" this UpgradeTemplate
 	Int calcCostToBuild( Player *player ) const;			///< calc the cost to build this upgrade
+	Real getBuildTime() const { return m_buildTime; }
+	Int getCost() const { return m_cost; }
 
 	// field access
 	void setUpgradeName( const AsciiString& name ) { m_name = name; }

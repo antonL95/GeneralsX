@@ -5,6 +5,7 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
+#include "Common/Upgrade.h"
 #include "GameClient/CommandButtonRules.h"
 #include "GameClient/ControlBar.h"
 #include "GameLogic/Armor.h"
@@ -288,6 +289,33 @@ void reportCase(const RetailTestCommands::Context& ctx)
 		FeatureFence::finishCase(ctx.argument);
 	feature.reported = true;
 }
+
+void reportUpgrade(const RetailTestCommands::Context& ctx)
+{
+	if (!rowsPath() || !*ctx.targetName || !*ctx.argument || !TheUpgradeCenter)
+		return;
+
+	FILE* out = std::fopen(rowsPath(), "a");
+	if (!out)
+	{
+		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot open %s\n", ctx.frame, rowsPath());
+		return;
+	}
+
+	const Rows rows{out, ctx.argument};
+	if (const UpgradeTemplate* tmpl = TheUpgradeCenter->findUpgrade(ctx.targetName))
+	{
+		rows.number("upgrade", tmpl->getUpgradeName().str(), "cost", tmpl->getCost());
+		rows.number("upgrade", tmpl->getUpgradeName().str(), "build_time", tmpl->getBuildTime());
+	}
+	else
+	{
+		rows.name("upgrade", ctx.targetName, "cost", "missing");
+		rows.name("upgrade", ctx.targetName, "build_time", "missing");
+	}
+	if (std::fclose(out) != 0)
+		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot write %s\n", ctx.frame, rowsPath());
+}
 }
 
 void RetailFeatureTestCommands::recordUnitPurchase(const Object& producer, const ThingTemplate& unit, UnsignedInt withdrawn)
@@ -314,6 +342,7 @@ void registerRetailFeatureTestCommands()
 	registerAction("feature-queuebutton", queueButton);
 	registerAction("feature-case", registerCase);
 	registerAction("feature-row", reportCase);
+	registerAction("feature-upgrade", reportUpgrade);
 #endif
 }
 }
