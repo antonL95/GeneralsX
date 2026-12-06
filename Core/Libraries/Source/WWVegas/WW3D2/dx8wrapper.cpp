@@ -315,14 +315,6 @@ bool DX8Wrapper::Pillarbox_Setup(int gameW, int gameH)
 	const Render::FitRect fit = Render::Fit_Rect(gameW, gameH, bbW, bbH);
 	s_dstX = fit.x; s_dstY = fit.y; s_dstW = fit.width; s_dstH = fit.height;
 	s_pillarboxEnabled = true;
-	fprintf(stderr, "INFO: Pillarbox: game=%dx%d, backbuffer=%dx%d, present=%ux%u, windowed=%d\n",
-		gameW,
-		gameH,
-		bbW,
-		bbH,
-		_PresentParameters.BackBufferWidth,
-		_PresentParameters.BackBufferHeight,
-		IsWindowed ? 1 : 0);
 	return true;
 }
 

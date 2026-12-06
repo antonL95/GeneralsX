@@ -3262,6 +3262,27 @@ AGAIN:
 					SDL_GetWindowSizeInPixels(TheSDL3Window, &targetWidth, &targetHeight);
 					if (!getWindowed())
 						SDL3_ClampFullscreenBackbuffer(static_cast<int>(getWidth()), static_cast<int>(getHeight()), targetWidth, targetHeight);
+					{
+						static int loggedGameW = 0;
+						static int loggedGameH = 0;
+						static int loggedTargetW = 0;
+						static int loggedTargetH = 0;
+						static int loggedWindowed = -1;
+						const int gameW = static_cast<int>(getWidth());
+						const int gameH = static_cast<int>(getHeight());
+						const int winFlag = getWindowed() ? 1 : 0;
+						if (gameW != loggedGameW || gameH != loggedGameH || targetWidth != loggedTargetW ||
+							targetHeight != loggedTargetH || winFlag != loggedWindowed)
+						{
+							loggedGameW = gameW;
+							loggedGameH = gameH;
+							loggedTargetW = targetWidth;
+							loggedTargetH = targetHeight;
+							loggedWindowed = winFlag;
+							std::fprintf(stderr, "INFO: Pillarbox: game=%dx%d, backbuffer=%dx%d, present=%dx%d, windowed=%d\n",
+								gameW, gameH, targetWidth, targetHeight, targetWidth, targetHeight, winFlag);
+						}
+					}
 					const std::string picturePath = PictureDump::Wanted(TheGameLogic->getFrame())
 						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
 					Require_Hidden_Windows("frame");
