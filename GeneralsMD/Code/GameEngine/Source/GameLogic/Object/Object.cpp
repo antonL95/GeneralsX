@@ -1652,13 +1652,18 @@ void Object::clearAndSetVisualModelConditions(const ModelConditionFlags& clr, co
 
 void Object::setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer)
 {
+	const ModelConditionFlags previousConditions = m_logicModelConditions;
+	if (RetailFileLayers::enabled())
+		m_logicModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
 	m_visualModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
-	if (!m_drawable)
-		return;
-	if (shownToViewer)
-		m_drawable->setModelConditionState(MODELCONDITION_GARRISONED);
-	else
-		m_drawable->clearModelConditionState(MODELCONDITION_GARRISONED);
+	if (m_drawable)
+	{
+		if (shownToViewer)
+			m_drawable->setModelConditionState(MODELCONDITION_GARRISONED);
+		else
+			m_drawable->clearModelConditionState(MODELCONDITION_GARRISONED);
+	}
+	notifyLuaModelConditionChange(previousConditions);
 }
 
 void Object::updateSupplyStatus(Int maxSupply, Int currentSupply)

@@ -60,7 +60,10 @@ check() {
         expect 'TEST lua creation sample template=ArnorGarrisonTowerExpansion trial=2 event=OnBuildVariation state=01' || return 1
     fi
     if covers 260; then
-        expect 'TEST lua creation sample template=GuldurFountOfCorruption trial=0 event=Garrisoned state=01' || return 1
+        if grep -Fq 'TEST lua creation sample template=GuldurFountOfCorruption trial=0 event=Garrisoned' "$log"; then
+            printf 'Unexpected creation-time Garrisoned call on empty GuldurFountOfCorruption (source: game/analysis/survey/guldur-fount/)\n' >&2
+            return 1
+        fi
     fi
     if covers 261; then
         expect 'TEST lua creation sample template=RhunVariagHorseArcher trial=0 event=OnCreated state=1' || return 1
@@ -69,7 +72,10 @@ check() {
         expect 'TEST lua creation sample template=LastAllianceTower trial=3 event=OnBuildingComplete state=1' || return 1
     fi
     if covers 360; then
-        expect 'TEST lua creation saved template=GuldurFountOfCorruption frame=360 state=01' || return 1
+        if ! grep -Fqx 'TEST lua creation saved template=GuldurFountOfCorruption frame=360 state=01' "$log"; then
+            printf 'Missing garrisoned GuldurFountOfCorruption Upgrade_MiniHordeLvl7 state=01 at frame 360 (source: game/analysis/survey/guldur-fount/)\n' >&2
+            return 1
+        fi
     fi
 }
 
