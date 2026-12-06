@@ -451,9 +451,17 @@ void checkWallScriptAliases(const Command& command, Object* first, UnsignedInt f
 }
 #endif
 
+GameMessage* appendPlayerMessage(GameMessage::Type type, const Object* obj)
+{
+	GameMessage* message = TheMessageStream->appendMessage(type);
+	if (obj && obj->getControllingPlayer())
+		message->friend_setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
+	return message;
+}
+
 void selectGroup(Object* obj)
 {
-	GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+	GameMessage* select = appendPlayerMessage(GameMessage::MSG_CREATE_SELECTED_GROUP, obj);
 	select->appendBooleanArgument(TRUE);
 	select->appendObjectIDArgument(obj->getID());
 }
@@ -2051,7 +2059,7 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 		{
 			test.plot = TRUE;
 			selectGroup(source);
-			TheMessageStream->appendMessage(GameMessage::MSG_FOUNDATION_CONSTRUCT)->appendIntegerArgument(test.thing->getTemplateID());
+			appendPlayerMessage(GameMessage::MSG_FOUNDATION_CONSTRUCT, source)->appendIntegerArgument(test.thing->getTemplateID());
 			issued = TRUE;
 		}
 		else if (command.action == "sweep-build")
@@ -2061,7 +2069,7 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 			if (sweepPlace(source, test.thing, point))
 			{
 				selectGroup(source);
-				GameMessage* order = TheMessageStream->appendMessage(GameMessage::MSG_DOZER_CONSTRUCT);
+				GameMessage* order = appendPlayerMessage(GameMessage::MSG_DOZER_CONSTRUCT, source);
 				order->appendIntegerArgument(test.thing->getTemplateID());
 				order->appendLocationArgument(point);
 				order->appendRealArgument(0.0f);
@@ -2993,15 +3001,13 @@ void dispatch(const Command& command, unsigned int frame)
 		ProductionUpdateInterface* production = obj->getProductionUpdateInterface();
 		if (queue && !production)
 			return;
-		GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
-		select->appendBooleanArgument(TRUE);
-		select->appendObjectIDArgument(obj->getID());
+		selectGroup(obj);
 		GameMessage::Type type = GameMessage::MSG_FOUNDATION_CONSTRUCT;
 		if (placeAtPoint)
 			type = GameMessage::MSG_DOZER_CONSTRUCT;
 		else if (queue)
 			type = GameMessage::MSG_QUEUE_UNIT_CREATE;
-		GameMessage* build = TheMessageStream->appendMessage(type);
+		GameMessage* build = appendPlayerMessage(type, obj);
 		build->appendIntegerArgument(what->getTemplateID());
 		if (placeAtPoint)
 		{
@@ -3538,7 +3544,7 @@ void dispatch(const Command& command, unsigned int frame)
 	else if (command.action == "cancelbuild")
 	{
 		selectGroup(obj);
-		TheMessageStream->appendMessage(GameMessage::MSG_DOZER_CANCEL_CONSTRUCT);
+		appendPlayerMessage(GameMessage::MSG_DOZER_CANCEL_CONSTRUCT, obj);
 		std::fprintf(stderr, "TEST frame %u: cancelbuild %s id=%u money=%u ghosts=%u\n", frame,
 			obj->getTemplate()->getName().str(), static_cast<unsigned>(obj->getID()),
 			obj->getControllingPlayer() ? obj->getControllingPlayer()->getMoney()->countMoney() : 0,
@@ -3595,7 +3601,7 @@ void dispatch(const Command& command, unsigned int frame)
 		logBuildChecks(obj, what, command, frame);
 		const Coord3D location = groundLocation(command);
 		selectGroup(obj);
-		GameMessage* build = TheMessageStream->appendMessage(GameMessage::MSG_DOZER_CONSTRUCT);
+		GameMessage* build = appendPlayerMessage(GameMessage::MSG_DOZER_CONSTRUCT, obj);
 		build->appendIntegerArgument(what->getTemplateID());
 		build->appendLocationArgument(location);
 		build->appendRealArgument(command.angle);
