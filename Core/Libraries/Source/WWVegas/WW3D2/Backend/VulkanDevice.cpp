@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdint>
@@ -42,6 +43,33 @@ constexpr std::uint32_t PresentSetsPerFrame = 64;
 constexpr std::uint32_t TimestampQueries = 2;
 constexpr std::uint32_t DrawSetsPerPool = 1024;
 constexpr std::uint32_t EmptyUniformBytes = 16384;
+
+std::atomic<std::uint64_t> ValidationErrorCount{0};
+
+VKAPI_ATTR VkBool32 VKAPI_CALL Validation_Callback(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+	VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT *data, void *)
+{
+	if ((severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0)
+		ValidationErrorCount.fetch_add(1, std::memory_order_relaxed);
+	if (data != nullptr && data->pMessage != nullptr)
+	{
+		const char *label = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0 ? "Validation Error" : "Validation Warning";
+		const char *id = data->pMessageIdName != nullptr ? data->pMessageIdName : "unknown";
+		std::fprintf(stderr, "%s: [ %s ] %s\n", label, id, data->pMessage);
+	}
+	return VK_FALSE;
+}
+
+void Destroy_Debug_Messenger(VkInstance instance, VkDebugUtilsMessengerEXT &messenger)
+{
+	if (instance == VK_NULL_HANDLE || messenger == VK_NULL_HANDLE)
+		return;
+	auto destroy = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
+		vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT"));
+	if (destroy != nullptr)
+		destroy(instance, messenger, nullptr);
+	messenger = VK_NULL_HANDLE;
+}
 
 std::uint32_t Align(std::uint32_t value, std::uint32_t alignment)
 {
@@ -366,6 +394,7 @@ SamplerKey Sampler_Key(const SamplerDesc &desc)
 struct Context
 {
 	VkInstance instance = VK_NULL_HANDLE;
+	VkDebugUtilsMessengerEXT debugMessenger = VK_NULL_HANDLE;
 	VkSurfaceKHR surface = VK_NULL_HANDLE;
 	VkPhysicalDevice physical = VK_NULL_HANDLE;
 	VkDevice device = VK_NULL_HANDLE;
@@ -483,6 +512,7 @@ public:
 		vkDestroyDevice(Vk.device, nullptr);
 		if (Vk.surface != VK_NULL_HANDLE)
 			vkDestroySurfaceKHR(Vk.instance, Vk.surface, nullptr);
+		Destroy_Debug_Messenger(Vk.instance, Vk.debugMessenger);
 		vkDestroyInstance(Vk.instance, nullptr);
 	}
 
@@ -920,7 +950,8 @@ public:
 		{
 			BufferEntry chunk;
 			if (!Make_Buffer(Transient_Chunk_Bytes(slot.chunks.size(), size),
-					VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+					VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
+						VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 					VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
 					VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, chunk))
 				return {};
@@ -2903,6 +2934,21 @@ bool Create_Instance(SDL_Window *window, Context &context, std::string *error)
 			*error = Vulkan_Error("vkCreateInstance", result);
 		return false;
 	}
+	if (context.debugUtils)
+	{
+		auto createMessenger = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+			vkGetInstanceProcAddr(context.instance, "vkCreateDebugUtilsMessengerEXT"));
+		if (createMessenger != nullptr)
+		{
+			VkDebugUtilsMessengerCreateInfoEXT messengerInfo{VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
+			messengerInfo.messageSeverity =
+				VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+			messengerInfo.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+				VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+			messengerInfo.pfnUserCallback = &Validation_Callback;
+			createMessenger(context.instance, &messengerInfo, nullptr, &context.debugMessenger);
+		}
+	}
 	if (window != nullptr && !SDL_Vulkan_CreateSurface(window, context.instance, nullptr, &context.surface))
 	{
 		if (error)
@@ -3042,10 +3088,21 @@ void Destroy_Context(Context &context)
 		vkDestroyDevice(context.device, nullptr);
 	if (context.surface != VK_NULL_HANDLE)
 		vkDestroySurfaceKHR(context.instance, context.surface, nullptr);
+	Destroy_Debug_Messenger(context.instance, context.debugMessenger);
 	if (context.instance != VK_NULL_HANDLE)
 		vkDestroyInstance(context.instance, nullptr);
 	context = {};
 }
+}
+
+std::uint64_t Vulkan_Validation_Error_Count()
+{
+	return ValidationErrorCount.load(std::memory_order_relaxed);
+}
+
+void Reset_Vulkan_Validation_Error_Count()
+{
+	ValidationErrorCount.store(0, std::memory_order_relaxed);
 }
 
 std::unique_ptr<Device> Create_Vulkan_Device(void *nativeWindow, bool offscreen, std::string *error)

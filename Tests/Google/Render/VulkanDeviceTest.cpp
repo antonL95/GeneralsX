@@ -5,10 +5,18 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <thread>
 #include <vector>
+
+namespace Render
+{
+std::uint64_t Vulkan_Validation_Error_Count();
+void Reset_Vulkan_Validation_Error_Count();
+}
 
 namespace
 {
@@ -254,5 +262,58 @@ TEST(VulkanDevice, ResolvesFourSampleMsaaColorTarget)
 	EXPECT_NEAR(out[2], 64, 2);
 	device->Release_Texture(resolved);
 	device->Release_Texture(msaa);
+}
+
+TEST(VulkanDevice, TransientBufferReadbackPassesValidation)
+{
+	struct EnvGuard
+	{
+		std::string prior;
+		bool hadPrior = false;
+
+		EnvGuard()
+		{
+			if (const char *current = std::getenv("VK_INSTANCE_LAYERS"))
+			{
+				hadPrior = true;
+				prior = current;
+			}
+			setenv("VK_INSTANCE_LAYERS", "VK_LAYER_KHRONOS_validation", 1);
+		}
+
+		~EnvGuard()
+		{
+			if (hadPrior)
+				setenv("VK_INSTANCE_LAYERS", prior.c_str(), 1);
+			else
+				unsetenv("VK_INSTANCE_LAYERS");
+		}
+	};
+
+	const EnvGuard guard;
+	Reset_Vulkan_Validation_Error_Count();
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+
+	device->Begin_Frame();
+	const TransientAllocation alloc = device->Allocate_Transient(BufferUsage::Vertex, 64);
+	ASSERT_TRUE(alloc.buffer);
+	ASSERT_NE(alloc.cpu, nullptr);
+	std::vector<std::uint8_t> expected(64);
+	for (std::uint32_t i = 0; i < 64; ++i)
+		expected[i] = static_cast<std::uint8_t>(i * 3u + 7u);
+	std::memcpy(alloc.cpu, expected.data(), expected.size());
+	const ReadbackId read = device->Read_Buffer(alloc.buffer, alloc.offset, 64);
+	ASSERT_TRUE(read);
+	device->End_Frame();
+
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device->Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> actual(64, 0);
+	ASSERT_TRUE(device->Take_Readback(read, actual.data(), 64));
+	EXPECT_EQ(actual, expected);
+	EXPECT_EQ(Vulkan_Validation_Error_Count(), 0u);
 }
 }
