@@ -122,13 +122,14 @@ PhysicsBehaviorModuleData::PhysicsBehaviorModuleData()
 {
 	m_mass = DEFAULT_MASS;
 	m_shockResistance = 0.0f;
-	m_shockMaxYaw = DEFAULT_SHOCK_YAW;
-	m_shockMaxPitch = DEFAULT_SHOCK_PITCH;
-	m_shockMaxRoll = DEFAULT_SHOCK_ROLL;
+	const Real shockScale = LogicRate::isRetailRate() ? (static_cast<Real>(BaseFps) * SECONDS_PER_LOGICFRAME_REAL) : 1.0f;
+	m_shockMaxYaw = DEFAULT_SHOCK_YAW * shockScale;
+	m_shockMaxPitch = DEFAULT_SHOCK_PITCH * shockScale;
+	m_shockMaxRoll = DEFAULT_SHOCK_ROLL * shockScale;
 
-	m_forwardFriction = DEFAULT_FORWARD_FRICTION;
-	m_lateralFriction = DEFAULT_LATERAL_FRICTION;
-	m_ZFriction = DEFAULT_Z_FRICTION;
+	m_forwardFriction = LogicRate::isRetailRate() ? (1.0f - LogicRate::pow6(1.0f - DEFAULT_FORWARD_FRICTION)) : DEFAULT_FORWARD_FRICTION;
+	m_lateralFriction = LogicRate::isRetailRate() ? (1.0f - LogicRate::pow6(1.0f - DEFAULT_LATERAL_FRICTION)) : DEFAULT_LATERAL_FRICTION;
+	m_ZFriction = LogicRate::isRetailRate() ? (1.0f - LogicRate::pow6(1.0f - DEFAULT_Z_FRICTION)) : DEFAULT_Z_FRICTION;
 	m_aerodynamicFriction = DEFAULT_AERO_FRICTION;
 	m_centerOfMassOffset = 0.0f;
 	m_allowBouncing = false;
@@ -164,7 +165,9 @@ static void parseHeightToSpeed( INI* ini, void * /*instance*/, void *store, cons
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
-	Real fricPerFrame = fricPerSec * SECONDS_PER_LOGICFRAME_REAL;
+	Real fricPerFrame = (LogicRate::isRetailRate() && fricPerSec > 0.0f)
+		? LogicRate::expDecayFactor(fricPerSec)
+		: (fricPerSec * SECONDS_PER_LOGICFRAME_REAL);
 	*(Real *)store = fricPerFrame;
 }
 
@@ -479,7 +482,10 @@ void PhysicsBehavior::applyFrictionalForces()
 
 	if (getFlag(APPLY_FRICTION2D_WHEN_AIRBORNE) || !getObject()->isSignificantlyAboveTerrain() || deckTaxiing )
 	{
-		applyYPRDamping(1.0f - DEFAULT_LATERAL_FRICTION);
+		const Real yprDamping = LogicRate::isRetailRate()
+			? LogicRate::pow6(1.0f - DEFAULT_LATERAL_FRICTION)
+			: (1.0f - DEFAULT_LATERAL_FRICTION);
+		applyYPRDamping(yprDamping);
 
 		if (m_vel.x || m_vel.y)
 		{
@@ -579,7 +585,7 @@ Bool PhysicsBehavior::handleBounce(Real oldZ, const Coord3D& landing, Real groun
 //-------------------------------------------------------------------------------------------------
 inline Bool isVerySmall3D(const Coord3D& v)
 {
-	const Real THRESH = 0.01f;
+	const Real THRESH = LogicRate::isRetailRate() ? (0.01f * static_cast<Real>(BaseFps) * SECONDS_PER_LOGICFRAME_REAL) : 0.01f;
 	return (fabs(v.x) < THRESH && fabs(v.y) < THRESH && fabs(v.z) < THRESH);
 }
 
@@ -707,7 +713,7 @@ UpdateSleepTime PhysicsBehavior::update()
 			m_vel.z += m_accel.z;
 		}
 
-		const Real minVelocityComponent = 0.001f;
+		const Real minVelocityComponent = LogicRate::isRetailRate() ? (0.001f * static_cast<Real>(BaseFps) * SECONDS_PER_LOGICFRAME_REAL) : 0.001f;
 		if (impactFlight || !obj->getLogicModelConditions().test(MODELCONDITION_BACKING_UP))
 		{
 			if (fabsf(m_vel.x) < minVelocityComponent) m_vel.x = 0.0f;
@@ -762,9 +768,10 @@ UpdateSleepTime PhysicsBehavior::update()
 		// Check when to clear the stunned status
 		if (getIsStunned() && !impactFlight && m_impactEndFrame == 0)
 		{
-			if ( (fabs(m_vel.x) < STUN_RELIEF_EPSILON &&
-				    fabs(m_vel.y) < STUN_RELIEF_EPSILON &&
-				    fabs(m_vel.z) < STUN_RELIEF_EPSILON) ||
+			const Real stunReliefEpsilon = LogicRate::isRetailRate() ? (STUN_RELIEF_EPSILON * static_cast<Real>(BaseFps) * SECONDS_PER_LOGICFRAME_REAL) : STUN_RELIEF_EPSILON;
+			if ( (fabs(m_vel.x) < stunReliefEpsilon &&
+				    fabs(m_vel.y) < stunReliefEpsilon &&
+				    fabs(m_vel.z) < stunReliefEpsilon) ||
            obj->isSignificantlyAboveTerrain() == FALSE )
 			{
 				setStunned(false);
@@ -1206,7 +1213,10 @@ Bool PhysicsBehavior::launchFromImpact(const Coord3D& direction, Real amount, Re
 	const Real lift = std::max(0.0f, speed * zFactor);
 	const Real flightGravity = gravity > 0.0f ? gravity : baseGravity;
 	const Real flight = flightGravity > 0.0f ? 2.0f * lift / flightGravity : 0.0f;
-	const UnsignedInt frames = static_cast<UnsignedInt>(WWMath::Ceil(std::clamp(flight, 2.0f, 360.0f)));
+	const Real clampedFlight = LogicRate::isRetailRate()
+		? std::clamp(flight, 1.0f, 12.0f * LOGICFRAMES_PER_SECONDS_REAL)
+		: std::clamp(flight, 2.0f, 360.0f);
+	const UnsignedInt frames = static_cast<UnsignedInt>(WWMath::Ceil(clampedFlight));
 	startImpactFlight({direction.x * speed, direction.y * speed, lift}, frames, lift * Real(frames) * 0.25f);
 	return TRUE;
 }
@@ -1422,7 +1432,7 @@ void PhysicsBehavior::doBounceSound(const Coord3D& prevPos)
 	if (!m_bounceSound)
 		return;
 
-	const Real NORMAL_VEL_Z	= 0.25f;
+	const Real NORMAL_VEL_Z = LogicRate::isRetailRate() ? (0.25f * static_cast<Real>(BaseFps) * SECONDS_PER_LOGICFRAME_REAL) : 0.25f;
 	const Real NORMAL_MASS	= 50.0f;
 
 	// get the per-unit sound for the collision which was stuffed in on Object creation.

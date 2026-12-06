@@ -420,7 +420,9 @@ std::vector<AsciiString>	debrisModelNamesGlobalHack;
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
-	Real fricPerFrame = fricPerSec * SECONDS_PER_LOGICFRAME_REAL;
+	Real fricPerFrame = (LogicRate::isRetailRate() && fricPerSec > 0.0f)
+		? LogicRate::expDecayFactor(fricPerSec)
+		: (fricPerSec * SECONDS_PER_LOGICFRAME_REAL);
 	*(Real *)store = fricPerFrame;
 }
 

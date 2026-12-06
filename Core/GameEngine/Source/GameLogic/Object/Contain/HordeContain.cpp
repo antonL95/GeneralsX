@@ -2179,8 +2179,8 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 
 namespace
 {
-constexpr Real FORMATION_LEAD_FRAMES = 8.0f;
-constexpr Real FORMATION_CATCH_UP_PER_FRAME = 0.1f;
+#define FORMATION_LEAD_FRAMES (LogicRate::isRetailRate() ? ((8.0f / 30.0f) * LOGICFRAMES_PER_SECONDS_REAL) : 8.0f)
+#define FORMATION_CATCH_UP_PER_FRAME (LogicRate::isRetailRate() ? (1.0f - LogicRate::pow6(0.9f)) : 0.1f)
 
 void avoidBlockingRanks(const HordeContain& horde, const Object& anchor, const Object& banner, HordeContain::FormationGoal& goal)
 {

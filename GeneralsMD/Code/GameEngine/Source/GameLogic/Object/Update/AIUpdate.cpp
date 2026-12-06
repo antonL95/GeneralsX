@@ -563,7 +563,8 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 		return;
 	}
 	m_waitingForPath = TRUE;
-	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 10));
+	if (m_pathTimestamp > TheGameLogic->getFrame() - repathGuard) {
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 1 second",
 			//TheGameLogic->getFrame()));
@@ -599,7 +600,8 @@ void AIUpdateInterface::requestAttackPath( ObjectID victimID, const Coord3D* vic
 	const Bool usesRetailFlightPath = RetailFileLayers::enabled() && getObject()->isAboveTerrain() && canComputeQuickPath();
 	if (usesRetailFlightPath && m_queueForPathFrame != 0)
 		setQueueForPathTime(0);
-	if (!usesRetailFlightPath && m_pathTimestamp > TheGameLogic->getFrame()-3) {
+	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 10));
+	if (!usesRetailFlightPath && m_pathTimestamp > TheGameLogic->getFrame() - repathGuard) {
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -623,7 +625,8 @@ void AIUpdateInterface::requestApproachPath( Coord3D *destination )
 	m_isApproachPath = TRUE;
 	m_isSafePath = FALSE;
 	m_waitingForPath = TRUE;
-	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 10));
+	if (m_pathTimestamp > TheGameLogic->getFrame() - repathGuard) {
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -647,7 +650,8 @@ void AIUpdateInterface::requestSafePath( ObjectID repulsor )
 	m_isApproachPath = FALSE;
 	m_isSafePath = TRUE;
 	m_waitingForPath = TRUE;
-	if (m_pathTimestamp > TheGameLogic->getFrame()-3) {
+	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 10));
+	if (m_pathTimestamp > TheGameLogic->getFrame() - repathGuard) {
 		/* Requesting path very quickly.  Can cause a spin. */
 		//DEBUG_LOG(("%d Pathfind - repathing in less than 3 frames.  Waiting 2 second",TheGameLogic->getFrame()));
 		setQueueForPathTime(2*LOGICFRAMES_PER_SECOND);
@@ -2170,7 +2174,8 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 {
 	//CRCDEBUG_LOG(("AIUpdateInterface::computeAttackPath() for object %d", getObject()->getID()));
 	// See if it has been too soon.
-	if (m_pathTimestamp >= TheGameLogic->getFrame()-2)
+	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 15));
+	if (m_pathTimestamp >= TheGameLogic->getFrame() - repathGuard)
 	{
 		// jba intense debug
 		//CRCDEBUG_LOG(("Info - RePathing very quickly %d, %d.", m_pathTimestamp, TheGameLogic->getFrame()));
@@ -2740,7 +2745,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 							if (m_bumpSpeedLimit>speed) {
 								m_bumpSpeedLimit = speed;
 							}
-							m_bumpSpeedLimit *= 0.95f;
+							m_bumpSpeedLimit *= LogicRate::isRetailRate() ? LogicRate::pow6(0.95f) : 0.95f;
 							speed = m_bumpSpeedLimit;
 						}
 						else
@@ -2750,7 +2755,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 								if (m_bumpSpeedLimit<speed*0.2f) {
 									m_bumpSpeedLimit = speed*0.2f;
 								}
-								m_bumpSpeedLimit *= 1.05f;
+								m_bumpSpeedLimit *= LogicRate::isRetailRate() ? LogicRate::pow6(1.05f) : 1.05f;
 							}
 							if (speed>m_bumpSpeedLimit) {
 								speed = m_bumpSpeedLimit;

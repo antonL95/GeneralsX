@@ -560,7 +560,9 @@ Real LocomotorTemplate::scaleSpeed(Real speed) const
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
-	Real fricPerFrame = fricPerSec * SECONDS_PER_LOGICFRAME_REAL;
+	Real fricPerFrame = (LogicRate::isRetailRate() && fricPerSec > 0.0f)
+		? LogicRate::expDecayFactor(fricPerSec)
+		: (fricPerSec * SECONDS_PER_LOGICFRAME_REAL);
 	*(Real *)store = fricPerFrame;
 }
 
@@ -1858,7 +1860,7 @@ void Locomotor::moveTowardsPositionTreads(Object* obj, PhysicsBehavior *physics,
 	Real slowDownDist = (actualSpeed/1.50f) * slowDownTime;
 
 	if (sqr(dx)+sqr(dy)<sqr(2*PATHFIND_CELL_SIZE_F) && angleCoeff > 0.05) {
-		goalSpeed = actualSpeed*0.6f;
+		goalSpeed = actualSpeed * (LogicRate::isRetailRate() ? LogicRate::pow6(0.6f) : 0.6f);
 	}
 
  	if (onPathDistToGoal < slowDownDist && !getFlag(IS_BRAKING) && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
@@ -2836,10 +2838,13 @@ void Locomotor::moveTowardsPositionThrust(Object* obj, PhysicsBehavior *physics,
 		{
 			maxForwardSpeed = 0.01f; // In some cases, this is 0, hack for now.  jba.
 		}
-		Real damping = clamp(0.0f, maxAccel / maxForwardSpeed, 1.0f);
+		Real damping = LogicRate::isRetailRate()
+			? (1.0f - LogicRate::expNeg(maxAccel / maxForwardSpeed))
+			: clamp(0.0f, maxAccel / maxForwardSpeed, 1.0f);
 		Vector3 curVel(physics->getVelocity()->x, physics->getVelocity()->y, physics->getVelocity()->z);
 
-		Vector3 accelVec = thrustDir * maxAccel - curVel * damping;
+		Real effectiveThrust = LogicRate::isRetailRate() ? (maxForwardSpeed * damping) : maxAccel;
+		Vector3 accelVec = thrustDir * effectiveThrust - curVel * damping;
 		//DEBUG_LOG(("accel %f (max %f) vel %f (max %f) damping %f",accelVec.Length(),maxAccel,curVel.Length(),maxForwardSpeed,damping));
 
 		Real mass = physics->getMass();

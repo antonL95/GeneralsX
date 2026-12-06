@@ -343,7 +343,10 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 				physics->setAllowToFall(true);
 				physics->applyForce(&force);
 				physics->setExtraBounciness(-1.0);					// we don't want this guy to bounce at all
-				physics->setExtraFriction(-3 * SECONDS_PER_LOGICFRAME_REAL);							// reduce his ground friction a bit
+				const Real extraFriction = LogicRate::isRetailRate()
+					? (LogicRate::pow6(0.85f) - LogicRate::pow6(0.95f))
+					: (-3 * SECONDS_PER_LOGICFRAME_REAL);
+				physics->setExtraFriction(extraFriction);
 				physics->setAllowBouncing(true);
 				Real orientation = WWMath::Atan2Origin(force.y, force.x);
 				physics->setAngles(orientation, 0, 0);

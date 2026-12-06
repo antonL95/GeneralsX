@@ -143,6 +143,7 @@ set(GAMEENGINE_SRC
     Include/Common/RetailAIKindOf.h
     Include/Common/INILegacyLines.h
     Include/Common/INIMath.h
+    Include/Common/LogicRate.h
     Include/Common/RotwkDuration.h
     Include/Common/INIPreprocessor.h
     Include/Common/RetailINIStartup.h

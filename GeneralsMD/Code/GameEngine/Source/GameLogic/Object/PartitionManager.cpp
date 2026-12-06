@@ -2626,7 +2626,50 @@ void PartitionContactList::processContactList()
 		// we know that their partitions overlap; determine if they REALLY collide
 		// before proceeding...
 		CollideLocAndNormal cinfo;
-		if (!cd->m_obj->friend_collidesWith(cd->m_other, &cinfo, deflected != nullptr))
+		Bool collided = cd->m_obj->friend_collidesWith(cd->m_other, &cinfo, deflected != nullptr);
+		if (!collided && LogicRate::isRetailRate())
+		{
+			const auto sweptHit = [&](const Object* mover, const Object* target) -> Bool
+			{
+				if (!mover->isKindOf(KINDOF_PROJECTILE) && mover->getCrusherLevel() <= 0)
+					return FALSE;
+				const PhysicsBehavior* phys = mover->getPhysics();
+				if (!phys)
+					return FALSE;
+				const Coord3D* vel = phys->getVelocity();
+				const Real stepSqr = vel->x * vel->x + vel->y * vel->y;
+				const Real moverRadius = mover->getGeometryInfo().getBoundingCircleRadius();
+				if (stepSqr <= moverRadius * moverRadius)
+					return FALSE;
+				const Coord3D* endPos = mover->getPosition();
+				const Coord3D* targetPos = target->getPosition();
+				const Real startX = endPos->x - vel->x;
+				const Real startY = endPos->y - vel->y;
+				const Real t = std::clamp(((targetPos->x - startX) * vel->x + (targetPos->y - startY) * vel->y) / stepSqr, 0.0f, 1.0f);
+				const Real closestX = startX + vel->x * t;
+				const Real closestY = startY + vel->y * t;
+				const Real dx = targetPos->x - closestX;
+				const Real dy = targetPos->y - closestY;
+				const Real radiusSum = moverRadius + target->getGeometryInfo().getBoundingCircleRadius();
+				if (dx * dx + dy * dy > radiusSum * radiusSum)
+					return FALSE;
+				const Real closestZ = (endPos->z - vel->z) + vel->z * t;
+				const Real dzRaw = targetPos->z - closestZ;
+				const Real dz = dzRaw < 0.0f ? -dzRaw : dzRaw;
+				if (dz > mover->getGeometryInfo().getMaxHeightAbovePosition() + target->getGeometryInfo().getMaxHeightAbovePosition() + 10.0f)
+					return FALSE;
+				cinfo.loc.x = closestX;
+				cinfo.loc.y = closestY;
+				cinfo.loc.z = closestZ;
+				cinfo.normal.x = dx;
+				cinfo.normal.y = dy;
+				cinfo.normal.z = 0.0f;
+				cinfo.normal.normalize();
+				return TRUE;
+			};
+			collided = sweptHit(obj, other) || sweptHit(other, obj);
+		}
+		if (!collided)
 			continue;
 
 		if( obj->getStatusBits().test( OBJECT_STATUS_NO_COLLISIONS ) ||
