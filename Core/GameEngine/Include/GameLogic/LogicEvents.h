@@ -252,6 +252,18 @@ struct RadarObjectEvent
 	Bool infiltration = FALSE;
 };
 
+struct StealthDetectionFeedback
+{
+	Int observingPlayerIndex = -1;
+	Coord3D position{};
+	RadarEventType radarType;
+	Bool throttleRadar = FALSE;
+	AudioEventRTS sound;
+	UnicodeString text;
+	Bool hasEva = FALSE;
+	EvaMessage eva;
+};
+
 struct DrawableStealthLook
 {
 	ObjectID objectID = INVALID_ID;
@@ -350,6 +362,7 @@ using LogicEvent = std::variant<
 	InGameUIMessage,
 	RadarCreateEvent,
 	RadarObjectEvent,
+	StealthDetectionFeedback,
 	DrawableStealthLook,
 	DrawableEffectiveOpacity,
 	DrawableSecondMaterialPassOpacity,
@@ -414,6 +427,7 @@ void play(const ControlBarMarkUIDirty& dirty);
 void play(const InGameUIMessage& message);
 void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
+void play(const StealthDetectionFeedback& feedback);
 void play(const DrawableStealthLook& stealth);
 void play(const DrawableEffectiveOpacity& opacity);
 void play(const DrawableSecondMaterialPassOpacity& opacity);

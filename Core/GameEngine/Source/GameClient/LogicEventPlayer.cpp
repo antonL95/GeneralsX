@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "Common/GameAudio.h"
+#include "Common/GameUtility.h"
 #include "Common/Radar.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Eva.h"
@@ -321,6 +322,23 @@ void LogicEventPlayer::play(const RadarCreateEvent& radar)
 		TheRadar->tryEvent(radar.type, &radar.position);
 	else
 		TheRadar->createEvent(&radar.position, radar.type);
+}
+
+void LogicEventPlayer::play(const StealthDetectionFeedback& feedback)
+{
+	if (rts::getObservedOrLocalPlayer()->getPlayerIndex() != feedback.observingPlayerIndex)
+		return;
+	if (feedback.throttleRadar)
+	{
+		if (!TheRadar->tryEvent(feedback.radarType, &feedback.position))
+			return;
+	}
+	else
+		TheRadar->createEvent(&feedback.position, feedback.radarType);
+	TheAudio->addAudioEvent(&feedback.sound);
+	TheInGameUI->messageNoFormat(feedback.text);
+	if (feedback.hasEva && TheEva)
+		TheEva->setShouldPlay(feedback.eva);
 }
 
 void LogicEventPlayer::play(const RadarObjectEvent& radar)

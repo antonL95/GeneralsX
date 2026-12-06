@@ -36,6 +36,7 @@
 #include "Common/MiscAudio.h"
 #include "Common/Radar.h"
 #include "Common/RetailFileLayers.h"
+#include "GameLogic/LogicEvents.h"
 
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -247,80 +248,31 @@ UpdateSleepTime StealthDetectorUpdate::update()
 			if( them->testStatus( OBJECT_STATUS_DETECTED ) == FALSE )
 			{
 
-				// for the player revealing the stealth unit do some UI feedback
-				if( rts::getObservedOrLocalPlayer() == self->getControllingPlayer() &&
-						self->getRelationship( them ) != ALLIES )
+				if( self->getRelationship( them ) != ALLIES )
 				{
-					Bool doFeedback = TRUE;
+					StealthDetectionFeedback discovered;
+					discovered.observingPlayerIndex = self->getControllingPlayer()->getPlayerIndex();
+					discovered.position = *them->getPosition();
+					discovered.radarType = RADAR_EVENT_STEALTH_DISCOVERED;
+					discovered.throttleRadar = TRUE;
+					discovered.sound = TheAudio->getMiscAudio()->m_stealthDiscoveredSound;
+					discovered.sound.setPlayerIndex( discovered.observingPlayerIndex );
+					discovered.text = TheGameText->fetch( "MESSAGE:StealthDiscovered" );
+					discovered.eva = stealth->getEnemyDetectionEvaEvent();
+					discovered.hasEva = discovered.eva != EVA_Invalid;
+					TheGameLogic->postStealthDetectionFeedback( discovered );
 
-					//Kris: Aug 18, 2003 -- This whole system is no longer viable with the inclusion of so many
-					//stealth units. It's possible to get spammed hundreds of times in a row in MD_GLA02 because
-					//we're blindly creating radar events for each detection (unless they are mines). The best thing
-					//to do is tryEvent for everything...
-					doFeedback = TheRadar->tryEvent( RADAR_EVENT_STEALTH_DISCOVERED, them->getPosition() );
-					//OLD CODE:
-					/*
-					// do a radar event, for mines we only make events if there weren't other
-					// mine events within close proximity and time to other mines
-					//
-					if( them->isKindOf( KINDOF_MINE ) || them->isKindOf( KINDOF_BOOBY_TRAP ) || them->isKindOf( KINDOF_DEMOTRAP ) )
-						doFeedback = TheRadar->tryEvent( RADAR_EVENT_STEALTH_DISCOVERED, them->getPosition() );
-					else
- 						TheRadar->createEvent( them->getPosition(), RADAR_EVENT_STEALTH_DISCOVERED );
-					*/
-
-					// do audio and UI message if we need to do feedback
-					if( doFeedback )
-					{
- 						// audio msg
- 						static AudioEventRTS discoveredSound = TheAudio->getMiscAudio()->m_stealthDiscoveredSound;
- 						discoveredSound.setPlayerIndex( self->getControllingPlayer()->getPlayerIndex() );
- 						TheAudio->addAudioEvent( &discoveredSound );
- 						// ui msg
- 						TheGameLogic->postUIMessage( TheGameText->fetch( "MESSAGE:StealthDiscovered" ) );
-
-            EvaMessage message = stealth->getEnemyDetectionEvaEvent();
-            if ( message != EVA_Invalid )
-            {
-              TheGameLogic->setEvaShouldPlay( message );
-            }
-					}
-
-				}
-
-				// for the unit being revealed, do some UI feedback
-				if( rts::getObservedOrLocalPlayer() == them->getControllingPlayer() &&
-						self->getRelationship( them ) != ALLIES )
-				{
- 					Bool doFeedback = TRUE;
-
-					//
-					// do a radar event, for mines we only make events if there weren't other
-					// mine events within close proximity and time to other mines
-					//
-					if( them->isKindOf( KINDOF_MINE ) || them->isKindOf( KINDOF_BOOBY_TRAP ) || them->isKindOf( KINDOF_DEMOTRAP ) )
-						doFeedback = TheRadar->tryEvent( RADAR_EVENT_STEALTH_NEUTRALIZED, them->getPosition() );
-					else
- 						TheGameLogic->createRadarEvent( *them->getPosition(), RADAR_EVENT_STEALTH_NEUTRALIZED );
-
-					// do audio and UI message if we need to do feedback
-					if( doFeedback )
-					{
-
- 						// audio msg
- 						static AudioEventRTS neutralizedSound = TheAudio->getMiscAudio()->m_stealthNeutralizedSound;
- 						neutralizedSound.setPlayerIndex( them->getControllingPlayer()->getPlayerIndex() );
- 						TheAudio->addAudioEvent( &neutralizedSound );
- 						// ui msg
- 						TheGameLogic->postUIMessage( TheGameText->fetch( "MESSAGE:StealthNeutralized" ) );
-
-            EvaMessage message = stealth->getOwnDetectionEvaEvent();
-            if ( message != EVA_Invalid )
-            {
-              TheGameLogic->setEvaShouldPlay( message );
-            }
-					}
-
+					StealthDetectionFeedback neutralized;
+					neutralized.observingPlayerIndex = them->getControllingPlayer()->getPlayerIndex();
+					neutralized.position = *them->getPosition();
+					neutralized.radarType = RADAR_EVENT_STEALTH_NEUTRALIZED;
+					neutralized.throttleRadar = them->isKindOf( KINDOF_MINE ) || them->isKindOf( KINDOF_BOOBY_TRAP ) || them->isKindOf( KINDOF_DEMOTRAP );
+					neutralized.sound = TheAudio->getMiscAudio()->m_stealthNeutralizedSound;
+					neutralized.sound.setPlayerIndex( neutralized.observingPlayerIndex );
+					neutralized.text = TheGameText->fetch( "MESSAGE:StealthNeutralized" );
+					neutralized.eva = stealth->getOwnDetectionEvaEvent();
+					neutralized.hasEva = neutralized.eva != EVA_Invalid;
+					TheGameLogic->postStealthDetectionFeedback( neutralized );
 				}
 
 			}

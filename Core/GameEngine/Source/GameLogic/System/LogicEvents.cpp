@@ -381,6 +381,14 @@ void GameLogic::postUIMessageLabel(const AsciiString& label)
 		LogicEventPlayer::play(message);
 }
 
+void GameLogic::postStealthDetectionFeedback(const StealthDetectionFeedback& feedback)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(feedback);
+	else
+		LogicEventPlayer::play(feedback);
+}
+
 void GameLogic::createRadarEvent(const Coord3D& position, RadarEventType type)
 {
 	const RadarCreateEvent radar{position, type, FALSE};
