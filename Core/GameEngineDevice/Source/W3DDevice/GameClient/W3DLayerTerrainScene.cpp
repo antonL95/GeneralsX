@@ -33,9 +33,21 @@
 #include <bit>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_set>
 #include <vector>
+
+namespace
+{
+bool Layer_Test_Logging_Enabled()
+{
+	static const bool enabled = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr ||
+		std::getenv("GENERALSX_TEST_COMMANDS") != nullptr ||
+		std::getenv("GENERALSX_LAYER_TEST_LOG") != nullptr;
+	return enabled;
+}
+}
 
 static_assert(sizeof(W3DLayerTerrainVertex) == sizeof(RetailFX::TerrainVertex));
 static_assert(offsetof(W3DLayerTerrainVertex, position) == offsetof(RetailFX::TerrainVertex, position));
@@ -289,29 +301,32 @@ void W3DLayerTerrainScene::End(unsigned frame, bool reflection)
 	SceneActive = false;
 	ActiveCamera = {};
 	Draw->End();
-	const auto &counts = Draw->Counts();
-	const char *scope = reflection ? "reflection" : "layer";
-	std::fprintf(stderr,
-		"TEST %s-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
-		"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu decal_alpha=%llu decal_additive=%llu decal_multiplicative=%llu\n",
-		scope, frame,
-		static_cast<unsigned long long>(counts.terrainDepthDraws),
-		static_cast<unsigned long long>(counts.terrainBaseDraws),
-		static_cast<unsigned long long>(counts.terrainBlendDraws),
-		static_cast<unsigned long long>(counts.terrainThirdDraws),
-		static_cast<unsigned long long>(counts.vegetationDraws),
-		static_cast<unsigned long long>(counts.shroudDraws),
-		static_cast<unsigned long long>(counts.shoreDraws),
-		static_cast<unsigned long long>(counts.roadDraws),
-		static_cast<unsigned long long>(counts.blend3Draws),
-		static_cast<unsigned long long>(counts.scorchDraws),
-		static_cast<unsigned long long>(counts.trackDraws),
-		static_cast<unsigned long long>(counts.terrainShadowDraws),
-		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Alpha)]),
-		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Additive)]),
-		static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Multiplicative)]));
-	for (const auto &[reason, count] : Refusals)
-		std::fprintf(stderr, "TEST %s-terrain-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
+	if (Layer_Test_Logging_Enabled())
+	{
+		const auto &counts = Draw->Counts();
+		const char *scope = reflection ? "reflection" : "layer";
+		std::fprintf(stderr,
+			"TEST %s-terrain-draws frame=%u depth=%llu base=%llu blend=%llu third=%llu trees=%llu shroud=%llu shore=%llu "
+			"roads=%llu blend3=%llu scorch=%llu tracks=%llu shadow=%llu decal_alpha=%llu decal_additive=%llu decal_multiplicative=%llu\n",
+			scope, frame,
+			static_cast<unsigned long long>(counts.terrainDepthDraws),
+			static_cast<unsigned long long>(counts.terrainBaseDraws),
+			static_cast<unsigned long long>(counts.terrainBlendDraws),
+			static_cast<unsigned long long>(counts.terrainThirdDraws),
+			static_cast<unsigned long long>(counts.vegetationDraws),
+			static_cast<unsigned long long>(counts.shroudDraws),
+			static_cast<unsigned long long>(counts.shoreDraws),
+			static_cast<unsigned long long>(counts.roadDraws),
+			static_cast<unsigned long long>(counts.blend3Draws),
+			static_cast<unsigned long long>(counts.scorchDraws),
+			static_cast<unsigned long long>(counts.trackDraws),
+			static_cast<unsigned long long>(counts.terrainShadowDraws),
+			static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Alpha)]),
+			static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Additive)]),
+			static_cast<unsigned long long>(counts.projectedDecalDraws[static_cast<std::size_t>(RetailShadowLayer::DecalBlend::Multiplicative)]));
+		for (const auto &[reason, count] : Refusals)
+			std::fprintf(stderr, "TEST %s-terrain-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
+	}
 	Refusals.clear();
 }
 
@@ -383,9 +398,10 @@ void W3DLayerTerrainScene::Prewarm_Map(BaseHeightMapRenderObjClass &terrain, uns
 		static_cast<unsigned>(Draw->Terrain_Effect_Ready(true)) +
 		static_cast<unsigned>(Draw->Vegetation_Effect_Ready());
 	const std::uint64_t uploadsSubmitted = Layer.Flush_Uploads();
-	std::fprintf(stderr,
-		"TEST layer-terrain-prewarm frame=%u textures=%u buffers=%u effects=%u uploads=%llu\n",
-		frame, texturesBound, buffersBound, effectsReady, static_cast<unsigned long long>(uploadsSubmitted));
+	if (Layer_Test_Logging_Enabled())
+		std::fprintf(stderr,
+			"TEST layer-terrain-prewarm frame=%u textures=%u buffers=%u effects=%u uploads=%llu\n",
+			frame, texturesBound, buffersBound, effectsReady, static_cast<unsigned long long>(uploadsSubmitted));
 }
 
 void W3DLayerTerrainScene::Reset_Map()

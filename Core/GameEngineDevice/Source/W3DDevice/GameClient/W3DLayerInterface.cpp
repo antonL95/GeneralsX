@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <optional>
@@ -26,6 +27,14 @@ namespace
 {
 
 using namespace RetailFX;
+
+bool Layer_Test_Logging_Enabled()
+{
+	static const bool enabled = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr ||
+		std::getenv("GENERALSX_TEST_COMMANDS") != nullptr ||
+		std::getenv("GENERALSX_LAYER_TEST_LOG") != nullptr;
+	return enabled;
+}
 
 Render::CullMode Cull_From_Shader(const ShaderClass &shader)
 {
@@ -544,6 +553,9 @@ void W3DLayerInterface::Draw(Render::Device &, const Render::TargetFormats &, in
 		Data->cursor->Draw_Prepared(width, height);
 		Data->cursorDrawn = true;
 	}
-	std::fprintf(stderr, "TEST layer-interface frame=%u batches=%zu\n", Data->frame, Data->prepared.size());
-	std::fflush(stderr);
+	if (Layer_Test_Logging_Enabled())
+	{
+		std::fprintf(stderr, "TEST layer-interface frame=%u batches=%zu\n", Data->frame, Data->prepared.size());
+		std::fflush(stderr);
+	}
 }

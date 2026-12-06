@@ -36,6 +36,14 @@
 
 namespace
 {
+bool Layer_Test_Logging_Enabled()
+{
+	static const bool enabled = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr ||
+		std::getenv("GENERALSX_TEST_COMMANDS") != nullptr ||
+		std::getenv("GENERALSX_LAYER_TEST_LOG") != nullptr;
+	return enabled;
+}
+
 const RetailFX::Value *Effect_Parameter(const RetailFX::Effect &effect, std::string_view name)
 {
 	const auto parameter = std::find_if(effect.parameters.begin(), effect.parameters.end(),
@@ -485,23 +493,26 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			row.indexReadback = Device.Read_Buffer(row.indices, row.indexOffset, static_cast<unsigned>(row.indexBytes.size()));
 		}
 	}
-	const char *scope = Reflection ? "reflection" : "layer";
-	std::fprintf(stderr, "TEST %s-mesh-draws frame=%u submitted=%u\n", scope, frame, Submitted);
-	if (EffectSubmitted || EffectShadowFallbacks)
-		std::fprintf(stderr, "TEST %s-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
-			scope, frame, EffectSubmitted, EffectShadowFallbacks);
-	if (reportRetail)
-		std::fprintf(stderr,
-			"TEST layer-retail-mesh frame=%u immediate=%u sorted=%u immediate_fallback=%u sorted_fallback=%u\n",
-			frame, DefaultMeshSubmitted, DefaultMeshSortedSubmitted, DefaultMeshFallbacks, DefaultMeshSortedFallbacks);
-	if (reportFixed)
-		std::fprintf(stderr, "TEST layer-live-fixed frame=%u mesh=%u sorted=%u fallback=%u\n",
-			frame, FixedMeshSubmitted, FixedSortedSubmitted, FixedMeshFallbacks);
-	if (SortedRanges)
-		std::fprintf(stderr, "TEST %s-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
-			scope, frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
-	for (const auto &[reason, count] : Refusals)
-		std::fprintf(stderr, "TEST %s-mesh-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
+	if (Layer_Test_Logging_Enabled())
+	{
+		const char *scope = Reflection ? "reflection" : "layer";
+		std::fprintf(stderr, "TEST %s-mesh-draws frame=%u submitted=%u\n", scope, frame, Submitted);
+		if (EffectSubmitted || EffectShadowFallbacks)
+			std::fprintf(stderr, "TEST %s-normalmapped-draws frame=%u submitted=%u shadow_fallbacks=%u\n",
+				scope, frame, EffectSubmitted, EffectShadowFallbacks);
+		if (reportRetail)
+			std::fprintf(stderr,
+				"TEST layer-retail-mesh frame=%u immediate=%u sorted=%u immediate_fallback=%u sorted_fallback=%u\n",
+				frame, DefaultMeshSubmitted, DefaultMeshSortedSubmitted, DefaultMeshFallbacks, DefaultMeshSortedFallbacks);
+		if (reportFixed)
+			std::fprintf(stderr, "TEST layer-live-fixed frame=%u mesh=%u sorted=%u fallback=%u\n",
+				frame, FixedMeshSubmitted, FixedSortedSubmitted, FixedMeshFallbacks);
+		if (SortedRanges)
+			std::fprintf(stderr, "TEST %s-sorted-draws frame=%u ranges=%u triangles=%u fixed=%u effect=%u submitted_triangles=%u\n",
+				scope, frame, SortedRanges, SortedTriangles, SortedFixedSubmitted, SortedEffectSubmitted, SortedTrianglesSubmitted);
+		for (const auto &[reason, count] : Refusals)
+			std::fprintf(stderr, "TEST %s-mesh-refusals frame=%u reason=%s count=%u\n", scope, frame, reason.c_str(), count);
+	}
 	Submitted = 0;
 	EffectSubmitted = 0;
 	EffectShadowFallbacks = 0;
@@ -1455,7 +1466,7 @@ bool W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry,
 	}
 	else
 		Device.Draw_Indexed(arguments);
-	if (Reflection && !draw.transientVertices.empty())
+	if (Reflection && !draw.transientVertices.empty() && Layer_Test_Logging_Enabled())
 		std::fprintf(stderr, "TEST reflection-tree-draw frame=%u vertices=%u indices=%u\n",
 			Frame, draw.vertexCount, indexCount);
 	if (Wants_Picture() && draw.transientVertices.empty())
