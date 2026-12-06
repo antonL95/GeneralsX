@@ -3895,7 +3895,7 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 	if (unit && unit->getAI()) {
 		unitPath = unit->getAI()->getPath();
 	}
-	if (unitPath == nullptr) return;
+	if (unitPath == nullptr && (!unit || !unit->isKindOf(KINDOF_HORDE))) return;
 	Path *newPath = TheAI->pathfinder()->getMoveAwayFromPath(getObject(), unit, unitPath, obj2, path2);
 	if (newPath==nullptr && !canPathThroughUnits())	{
 		setCanPathThroughUnits(TRUE);

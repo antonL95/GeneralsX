@@ -7777,13 +7777,20 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 		PathNode *node;
 		Bool overlap = false;
 
-		for( node = pathToAvoid->getFirstNode(); node && node->getNextOptimized(); node = node->getNextOptimized() )	{
-			Coord2D start, end;
-			start = node->getPosition()->asCoord2D();
-			end = node->getNextOptimized()->getPosition()->asCoord2D();
-			if (LineInRegion(&start, &end, &bounds)) {
+		if (pathToAvoid) {
+			for( node = pathToAvoid->getFirstNode(); node && node->getNextOptimized(); node = node->getNextOptimized() )	{
+				Coord2D start, end;
+				start = node->getPosition()->asCoord2D();
+				end = node->getNextOptimized()->getPosition()->asCoord2D();
+				if (LineInRegion(&start, &end, &bounds)) {
+					overlap = true;
+					break;
+				}
+			}
+		} else if (otherObj) {
+			Coord2D pos = otherObj->getPosition()->asCoord2D();
+			if (LineInRegion(&pos, &pos, &bounds)) {
 				overlap = true;
-				break;
 			}
 		}
 

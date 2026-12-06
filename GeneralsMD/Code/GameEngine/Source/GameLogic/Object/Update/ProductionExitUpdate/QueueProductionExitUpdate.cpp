@@ -169,15 +169,9 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 			getNaturalRallyPoint(anchor);
 			TheAI->pathfinder()->snapPosition(newObj, &anchor);
 			newObj->setPosition(&anchor);
-			TheAI->pathfinder()->addObjectToPathfindMap(newObj);
 			if (!m_rallyPointExists && !md->m_noExitPath)
-			{
-				if (AIUpdateInterface* ai = newObj->getAIUpdateInterface())
-				{
-					std::vector<Coord3D> exitPath{anchor, anchor};
-					ai->aiFollowExitProductionPath(&exitPath, creationObject, CMD_FROM_AI);
-				}
-			}
+				TheAI->pathfinder()->moveAlliesAwayFromDestination(newObj, anchor);
+			TheAI->pathfinder()->addObjectToPathfindMap(newObj);
 			m_currentDelay = md->m_exitDelayData;
 			if (m_currentBurstCount)
 				--m_currentBurstCount;
