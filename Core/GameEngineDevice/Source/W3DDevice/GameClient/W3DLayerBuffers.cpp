@@ -99,7 +99,7 @@ W3DLayerBuffers::W3DLayerBuffers(Render::Device &device, W3DLayerTextures &textu
 	: Layer(device), Textures(textures), Rigid(device), Held(device)
 {
 	TagCreators = std::getenv("GENERALSX_TEXTURE_AUDIT") != nullptr;
-	MirrorAll = std::getenv("GENERALSX_TEST_TWINS_MIRROR_ALL") != nullptr;
+	MirrorAll = false;
 	SkipMeshPrewarm = std::getenv("GENERALSX_TEST_MESH_PREWARM_SKIP") != nullptr;
 	AuditMeshPrewarm = SkipMeshPrewarm || std::getenv("GENERALSX_TEST_MESH_PREWARM") != nullptr;
 	CountWriters = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;

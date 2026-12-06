@@ -917,6 +917,9 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	const bool useFull = runtime.fullPass && water.material.technique == 1;
 	const bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
 	const bool reflectionPlaneMatches = RetailFileLayers::enabled() || m_reflectionLevel == static_cast<Real>(polygon.getPoint(0)->z);
+	const bool useLayerPca = RetailFX::Standing_Water_Uses_Pca(usePca,
+		m_layerWater && m_layerWater->Has_Reflection_Source(), m_retailReflectionSourceValid,
+		reflectionPlaneMatches, retailReflectionEnabled, TheGlobalData && TheGlobalData->isWaterReflections());
 	void *reflection = nullptr;
 	if ((useFull || usePca) && m_retailReflectionSourceValid && reflectionPlaneMatches &&
 		retailReflectionEnabled && TheGlobalData && TheGlobalData->isWaterReflections())
@@ -956,7 +959,7 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	const float maxDepth = authoredDepth >= 0.0f ? authoredDepth :
 		TheWaterTransparency ? TheWaterTransparency->m_transparentWaterDepth : 0.0f;
 	const float time = static_cast<float>(TheGameLogic->getFrame()) / static_cast<float>(LOGICFRAMES_PER_SECOND);
-	const auto pcaFrame = usePca && reflection
+	const auto pcaFrame = (useLayerPca || (usePca && reflection))
 		? std::optional(water.pca->sample(TheGameLogic->getFrame())) : std::nullopt;
 	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int> booleans) {
 		const auto name = std::string_view(binding.name);

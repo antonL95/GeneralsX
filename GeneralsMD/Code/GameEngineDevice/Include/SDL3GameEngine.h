@@ -39,7 +39,6 @@
 // GeneralsX @feature felipebraz 16/02/2026
 // SDL3 window created in SDL3Main.cpp before GameEngine instantiation (fighter19 pattern)
 extern SDL_Window* TheSDL3Window;
-extern SDL_Window* TheSDL3DeviceWindow;
 extern SDL_MetalView TheSDL3MetalView;
 
 // Forward declarations - full definitions in SDL3GameEngine.cpp

@@ -52,10 +52,6 @@
 #include "Common/version.h"  // GeneralsX @bugfix BenderAI 14/02/2026 Version class + TheVersion extern
 #include "SDL3GameEngine.h"
 
-// DXVK WSI
-#define DXVK_WSI_SDL3 1
-#include <wsi/native_wsi.h>
-
 // CRITICAL SECTIONS (Linux needs these too)
 static CriticalSection critSec1;
 static CriticalSection critSec2;
@@ -79,7 +75,6 @@ HWND ApplicationHWnd = nullptr;  ///< our application window handle
 // GeneralsX @feature felipebraz 16/02/2026
 // SDL3 window created in main() before GameMain(), stored globally for engine access
 SDL_Window* TheSDL3Window = nullptr;
-SDL_Window* TheSDL3DeviceWindow = nullptr;
 SDL_MetalView TheSDL3MetalView = nullptr;
 
 // GAME TEXT FILE PATHS
@@ -251,7 +246,7 @@ int main(int argc, char* argv[])
 
 	fprintf(stderr, "=================================================\n");
 	fprintf(stderr, " Command & Conquer Generals: Zero Hour (Linux)\n");
-	fprintf(stderr, " SDL3 + DXVK Build\n");
+	fprintf(stderr, " SDL3 Native Build\n");
 	fprintf(stderr, "=================================================\n\n");
 
 	try {
@@ -300,39 +295,24 @@ int main(int argc, char* argv[])
 			return 1;
 		}
 
-		// Set DXVK WSI driver before loading Vulkan
-		setenv("DXVK_WSI_DRIVER", "SDL3", 1);
-
-		// GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD before loading Vulkan.
-		// libvulkan_lvp.so crashes during static initialization with LLVM 20.x when the Vulkan
-		// loader enumerates all ICDs. Restrict to hardware ICDs first.
-		FilterSoftwareVulkanICDs();
 		FilterPipeWireOpenAL();
-
-		// Load Vulkan library for DXVK DirectX8→Vulkan translation
+#ifndef __APPLE__
+		FilterSoftwareVulkanICDs();
 		fprintf(stderr, "INFO: Loading Vulkan library...\n");
 		if (!SDL_Vulkan_LoadLibrary(nullptr)) {
 			fprintf(stderr, "WARNING: Failed to load Vulkan: %s\n", SDL_GetError());
 			fprintf(stderr, "WARNING: Continuing without Vulkan (may use software rendering)\n");
 		}
+#endif
 
-		// Create SDL3 window with Vulkan support
-		fprintf(stderr, "INFO: Creating SDL3 Vulkan window...\n");
-		Uint32 windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
+		Uint32 windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
 #ifdef __APPLE__
-		const bool layerWindow = TheGlobalData != nullptr && TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL;
+		const bool layerWindow = TheGlobalData == nullptr || TheGlobalData->m_renderBackend != RENDER_BACKEND_VULKAN;
 		if (layerWindow)
 			windowFlags = SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+		windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #else
 		const bool layerWindow = false;
-#endif
-		const bool vulkanLayer = TheGlobalData != nullptr && TheGlobalData->m_renderBackend == RENDER_BACKEND_VULKAN;
-#ifdef __APPLE__
-		// GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
-		// DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
-		// Requires NSHighResolutionCapable=true in the app bundle, the DXVK SDL3 WSI querying pixels
-		// (SDL_GetWindowSizeInPixels), and the density-aware pillarbox/mouse mapping in DX8Wrapper.
-		windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
 		const char *title = RetailFileLayers::enabled()
 			? "The Lord of the Rings(tm), The Battle for Middle-earth(tm) II, The Rise of the Witch-king(tm)"
@@ -368,27 +348,17 @@ int main(int argc, char* argv[])
 			}
 		}
 
-		TheSDL3DeviceWindow = TheSDL3Window;
 		if (layerWindow) {
 			TheSDL3MetalView = SDL_Metal_CreateView(TheSDL3Window);
-			TheSDL3DeviceWindow = SDL_CreateWindow(title, 1024, 768,
-				SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-			if (!TheSDL3MetalView || !TheSDL3DeviceWindow) {
-				fprintf(stderr, "FATAL: Failed to create the Metal view or the hidden device window: %s\n", SDL_GetError());
+			if (!TheSDL3MetalView) {
+				fprintf(stderr, "FATAL: Failed to create the Metal view: %s\n", SDL_GetError());
 				SDL_Quit();
 				return 1;
 			}
-			fprintf(stderr, "INFO: Metal view on the visible window, old device on a hidden window\n");
+			fprintf(stderr, "INFO: Metal layer on the window\n");
 		}
-		else if (vulkanLayer) {
-			TheSDL3DeviceWindow = SDL_CreateWindow(title, 1024, 768,
-				SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | SDL_WINDOW_NOT_FOCUSABLE);
-			if (!TheSDL3DeviceWindow) {
-				fprintf(stderr, "FATAL: Failed to create the hidden device window: %s\n", SDL_GetError());
-				SDL_Quit();
-				return 1;
-			}
-			fprintf(stderr, "INFO: Vulkan layer on the visible window, old device on a hidden window\n");
+		else {
+			fprintf(stderr, "INFO: Vulkan layer on the window\n");
 		}
 
 		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
@@ -414,9 +384,6 @@ int main(int argc, char* argv[])
 		SDL_Metal_DestroyView(TheSDL3MetalView);
 		TheSDL3MetalView = nullptr;
 	}
-	if (TheSDL3DeviceWindow && TheSDL3DeviceWindow != TheSDL3Window)
-		SDL_DestroyWindow(TheSDL3DeviceWindow);
-	TheSDL3DeviceWindow = nullptr;
 	if (TheSDL3Window) {
 		SDL_DestroyWindow(TheSDL3Window);
 		TheSDL3Window = nullptr;

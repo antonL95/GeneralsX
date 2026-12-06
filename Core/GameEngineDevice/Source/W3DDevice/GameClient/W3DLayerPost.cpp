@@ -146,8 +146,7 @@ const char *W3DLayerPost::Test_Flag_List()
 
 bool W3DLayerPost::From_Old_Scene_Enabled()
 {
-	static const bool enabled = std::getenv("GENERALSX_TEST_POST_FROM_OLD_SCENE") != nullptr;
-	return enabled;
+	return false;
 }
 
 bool W3DLayerPost::Test_Flags(W3DLayerPostSettings &settings)

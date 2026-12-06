@@ -225,7 +225,7 @@ W3DLayerTextures::W3DLayerTextures(Render::Device &device)
 	: Shared(std::make_shared<W3DLayerTextureState>())
 {
 	Shared->device = &device;
-	Shared->mirrorAll = std::getenv("GENERALSX_TEST_TWINS_MIRROR_ALL") != nullptr;
+	Shared->mirrorAll = false;
 	DX8Wrapper::Set_Texture_Observer(this);
 }
 

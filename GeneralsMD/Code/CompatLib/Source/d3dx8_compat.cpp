@@ -203,7 +203,7 @@ D3DXLoadSurfaceFromSurface(
 	gli::texture2d texSrc(imageFormat, gli::extent2d(descSrc.Width, descSrc.Height), 2);
 
 	// Copy the data to level 0
-	memcpy(texSrc.data(), srcRect.pBits, texSrc.size());
+	memcpy(texSrc.data(0, 0, 0), srcRect.pBits, texSrc.size(0));
 	// Generate mip 1 from level 0
 	gli::texture2d mipMap = gli::generate_mipmaps(texSrc, gli::filter::FILTER_LINEAR);
 

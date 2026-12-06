@@ -728,7 +728,11 @@ GlobalData::GlobalData()
 	m_headless = FALSE;
 	m_checkForUpdates = TRUE;
 	m_windowed = 0;
-	m_renderBackend = RENDER_BACKEND_DEFAULT;
+#ifdef __APPLE__
+	m_renderBackend = RENDER_BACKEND_METAL;
+#else
+	m_renderBackend = RENDER_BACKEND_VULKAN;
+#endif
 	m_xResolution = DEFAULT_DISPLAY_WIDTH;
 	m_yResolution = DEFAULT_DISPLAY_HEIGHT;
 	m_maxShellScreens = 0;

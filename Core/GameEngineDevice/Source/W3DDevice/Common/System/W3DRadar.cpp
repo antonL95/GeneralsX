@@ -754,14 +754,7 @@ RetailFX::RadarLayerPixels &W3DRadar::Layer_Pixels(RetailFX::RadarLayer layer)
 void W3DRadar::captureLayerPixels(RetailFX::RadarLayer layer, WW3DFormat format, const void *pixels, int pitch,
 	int left, int top, int right, int bottom)
 {
-	static const bool enabled = [] {
-		const char *ui = std::getenv("GENERALSX_TEST_LAYER_UI");
-		const char *mesh = std::getenv("GENERALSX_TEST_LAYER_LIVE_MESH");
-		const bool uiOff = ui && std::strcmp(ui, "0") == 0;
-		const bool meshOn = !mesh || std::strcmp(mesh, "0") != 0;
-		return !uiOff && ((ui && std::strcmp(ui, "1") == 0) || meshOn || DX8Wrapper::Live_Fixed_Enabled());
-	}();
-	if (!enabled || !TheGlobalData || TheGlobalData->m_renderBackend == RENDER_BACKEND_DEFAULT)
+	if (!TheGlobalData)
 		return;
 
 	using Render::LegacyFormat;

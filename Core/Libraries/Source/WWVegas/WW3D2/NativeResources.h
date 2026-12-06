@@ -7,6 +7,7 @@
 namespace NativeD3D8
 {
 
+IDirect3D8 *Create_Interface();
 IDirect3DTexture8 *Create_Texture2D(std::uint32_t width, std::uint32_t height, std::uint32_t levels,
 	DWORD usage, D3DFORMAT format, D3DPOOL pool);
 IDirect3DCubeTexture8 *Create_Cube_Texture(std::uint32_t edgeLength, std::uint32_t levels,

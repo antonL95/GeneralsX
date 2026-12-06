@@ -398,4 +398,15 @@ TEST(RenderWaterReflectionOverlay, ReflectionOverlayDarkensWaterToMatchDxvk)
 	EXPECT_NEAR(pixels[4 * size + 4][1], 48, 2);
 	EXPECT_NEAR(pixels[4 * size + 4][2], 18, 2);
 }
+
+TEST(RenderWaterReflectionGate, StandingWaterUsesPcaRequiresLayerReflectionSource)
+{
+	EXPECT_TRUE(RetailFX::Standing_Water_Uses_Pca(true, true, true, true, true, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(false, true, true, true, true, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(true, false, true, true, true, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(true, true, false, true, true, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(true, true, true, false, true, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(true, true, true, true, false, true));
+	EXPECT_FALSE(RetailFX::Standing_Water_Uses_Pca(true, true, true, true, true, false));
+}
 }

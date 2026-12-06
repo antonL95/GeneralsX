@@ -624,18 +624,14 @@ static bool SDL3_GetWindowSizeInPixels(int& outW, int& outH, float& outDensity)
 	return true;
 }
 
-// GeneralsX @bugfix GitHub Copilot 28/04/2026 Ensure SDL3 fullscreen transition actually lands in native fullscreen and foreground.
 static void Require_Hidden_Windows(const char *stage)
 {
 	if (!TextureAudit::Hidden())
 		return;
 	extern SDL_Window* TheSDL3Window;
-	extern SDL_Window* TheSDL3DeviceWindow;
 	const bool mainHidden = TheSDL3Window != nullptr && (SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_HIDDEN) != 0;
-	const bool deviceHidden = TheSDL3DeviceWindow != nullptr && TheSDL3DeviceWindow != TheSDL3Window &&
-		(SDL_GetWindowFlags(TheSDL3DeviceWindow) & SDL_WINDOW_HIDDEN) != 0;
 	TextureAudit::Require_Hidden(stage, TheGlobalData->m_renderBackend == RENDER_BACKEND_METAL, TheGlobalData->m_windowed,
-		TheGlobalData->m_audioOn, mainHidden, deviceHidden);
+		TheGlobalData->m_audioOn, mainHidden, true);
 }
 
 static void SDL3_EnsureNativeFullscreen(SDL_Window* window)
@@ -1139,30 +1135,8 @@ void W3DDisplay::init()
 		DX8Wrapper::Set_Display_Size_Provider(SDL3_GetNativeDisplaySize, SDL3_GetWindowSizeInPixels);
 #endif
 
-#ifndef _WIN32
-		if (getenv("DXVK_STATE_CACHE_PATH") == nullptr && TheGlobalData != nullptr && TheGlobalData->getPath_UserData().isNotEmpty())
-		{
-			AsciiString cacheDir = TheGlobalData->getPath_UserData();
-			const char last = cacheDir.getCharAt(cacheDir.getLength() - 1);
-			if (last != '/' && last != '\\')
-				cacheDir.concat('/');
-			cacheDir.concat("DXVKCache");
-			std::error_code cacheDirError;
-			std::filesystem::create_directories(cacheDir.str(), cacheDirError);
-			setenv("DXVK_STATE_CACHE_PATH", cacheDir.str(), 0);
-		}
-#endif
-
-		// GeneralsX @bugfix felipebraz 16/02/2026 Add detailed WW3D init logging
-		fprintf(stderr, "DEBUG: About to call WW3D::Init() with ApplicationHWnd=%p\n", ApplicationHWnd);
 		void *deviceWindow = ApplicationHWnd;
 #ifdef SAGE_USE_SDL3
-		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
-		{
-			extern SDL_Window* TheSDL3DeviceWindow;
-			deviceWindow = TheSDL3DeviceWindow;
-		}
-		if (TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT)
 		{
 			extern SDL_MetalView TheSDL3MetalView;
 			extern SDL_Window* TheSDL3Window;
@@ -1176,21 +1150,13 @@ void W3DDisplay::init()
 				fprintf(stderr, "ERROR: the %s drawing layer did not start: %s\n", metal ? "Metal" : "Vulkan", layerError.c_str());
 				throw ERROR_INVALID_D3D;
 			}
-			const char *uiEnabled = std::getenv("GENERALSX_TEST_LAYER_UI");
-			const bool uiDisabled = uiEnabled && std::strcmp(uiEnabled, "0") == 0;
-			if (!uiDisabled && (m_layerFrame->Uses_Native_World() || (uiEnabled && std::strcmp(uiEnabled, "1") == 0)))
-			{
-				auto interfacePass = std::make_unique<W3DLayerInterface>();
-				m_layerInterface = interfacePass.get();
-				m_layerFrame->Set_Interface_Pass(std::move(interfacePass));
-			}
+			auto interfacePass = std::make_unique<W3DLayerInterface>();
+			m_layerInterface = interfacePass.get();
+			m_layerFrame->Set_Interface_Pass(std::move(interfacePass));
 			if (m_layerFrame->Device().Caps().shaderPipelines)
 			{
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
-				const char *waterEnabled = std::getenv("GENERALSX_TEST_LAYER_WATER");
-				const bool waterDisabled = waterEnabled && std::string_view(waterEnabled) == "0";
-				if (!waterDisabled && (m_layerFrame->Uses_Native_World() || (waterEnabled && std::string_view(waterEnabled) == "1")))
-					m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
+				m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
 			}
 		}
 #endif
@@ -3164,14 +3130,6 @@ AGAIN:
 					TheW3DPostProcess->endSceneAndApply();
 				}
 
-#ifdef SAGE_USE_SDL3
-				if (m_layerFrame && std::getenv("GENERALSX_TEST_LAYER_UI_BACKGROUND") && PictureDump::Wanted(TheGameLogic->getFrame()))
-				{
-					std::string background = PictureDump::Path(TheGameLogic->getFrame());
-					background.insert(background.rfind('.'), "-ui-background");
-					PictureDump::Write_Back_Buffer(background);
-				}
-#endif
 				DX8Wrapper::Draw_List_Label("interface");
 				const DrawFileCheck::Scope interfaceFiles(FALSE);
 					std::optional<ScopedRender2DObserver> layerUiCapture;
@@ -3262,44 +3220,9 @@ AGAIN:
 					m_profilerFrameCapture->Capture(getWidth(), getHeight());
 				}
 #endif
-				// render is all done!
 				const char* uiTestCapture = UiTest::capturePath();
-					layerUiCapture.reset();
-				const Bool oldPathPicture = !m_layerFrame && PictureDump::Wanted(TheGameLogic->getFrame());
-				WW3D::End_Render(uiTestCapture == nullptr && !oldPathPicture && !m_layerFrame);
-				if (oldPathPicture)
-				{
-					PictureDump::Write_Back_Buffer(PictureDump::Path(TheGameLogic->getFrame()));
-					if (uiTestCapture == nullptr)
-						DX8Wrapper::Present();
-				}
-#ifdef SAGE_USE_SDL3
-				W3DLayerPicture oldFrame;
-				static std::vector<std::uint8_t> oldFramePixels;
-				static const bool writeOldPicture = [] {
-					const char* value = std::getenv("GENERALSX_PICTURE_OLD");
-					return value && value[0] == '1' && value[1] == '\0';
-				}();
-				double oldFrameReadMs = 0.0;
-				if (m_layerFrame && !m_layerFrame->Uses_Native_World())
-				{
-					const auto readStart = RenderClock::now();
-					const bool oldFrameRead = PictureDump::Read_Back_Buffer(oldFramePixels, oldFrame.width, oldFrame.height);
-					oldFrameReadMs = std::chrono::duration<double, std::milli>(RenderClock::now() - readStart).count();
-					if (oldFrameRead)
-					{
-						oldFrame.pixels = oldFramePixels.data();
-						if (writeOldPicture && PictureDump::Wanted(TheGameLogic->getFrame()))
-						{
-							std::string oldPath = PictureDump::Path(TheGameLogic->getFrame());
-							oldPath.insert(oldPath.size() - 4, "-old");
-							PictureDump::Write_BGRA(oldPath, oldFrame.width, oldFrame.height, oldFrame.pixels, oldFrame.width * 4);
-						}
-					}
-				}
-				if (m_layerFrame && uiTestCapture == nullptr)
-					DX8Wrapper::Present();
-#endif
+				layerUiCapture.reset();
+				WW3D::End_Render(false);
 #ifdef SAGE_USE_SDL3
 				if (m_layerFrame)
 				{
@@ -3315,7 +3238,6 @@ AGAIN:
 					postSettings.bloom = TheGlobalData->isPostProcessBloom();
 					postSettings.hdr = TheGlobalData->isPostProcessHDR();
 					postSettings.fxaa = TheGlobalData->isPostProcessFXAA();
-					W3DLayerPicture oldScene;
 					if (TheW3DPostProcess)
 					{
 						postSettings.lookupBlend = TheW3DPostProcess->lookupBlend();
@@ -3325,14 +3247,12 @@ AGAIN:
 								TheW3DPostProcess->lookupVolumePixels().data(),
 								static_cast<std::uint32_t>(TheW3DPostProcess->lookupVolumeSize()));
 						postSettings.glow = TheW3DPostProcess->glowEnabled();
-						oldScene.pixels = TheW3DPostProcess->takeOldScene(oldScene.width, oldScene.height);
 					}
-					postSettings.enabled = m_layerFrame->Uses_Native_World() &&
-						(TheGlobalData->isEnablePostProcessing() || postSettings.lookupBlend > 0.0f);
+					postSettings.enabled = TheGlobalData->isEnablePostProcessing() || postSettings.lookupBlend > 0.0f;
 					m_layerFrame->Set_Post(postSettings, postSettings.glow ? TheW3DPostProcess->glowTextureWidth() : 0);
-					m_layerFrame->Set_Old_Scene(oldScene.pixels != nullptr ? &oldScene : nullptr);
+					m_layerFrame->Set_Old_Scene(nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
-						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), &oldFrame);
+						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), nullptr);
 						if (m_layerInterface)
 						{
 							const bool hide = !TextureAudit::Hidden() && m_layerInterface->Cursor_Drawn();
@@ -3341,18 +3261,8 @@ AGAIN:
 							else if (!hide && m_layerCursorHidden)
 								m_layerCursorHidden = !SDL_ShowCursor();
 						}
-					m_layerFrame->Set_Old_Scene(nullptr);
 					if (layerWaterScope.water)
 						m_layerWater->Finish_Frame();
-					static const long bindTwinsAt = [] {
-						const char *at = std::getenv("GENERALSX_TEST_TWINS_BIND_AT");
-						return at != nullptr ? std::strtol(at, nullptr, 10) : -1L;
-					}();
-					if (bindTwinsAt >= 0 && TheGameLogic->getFrame() == static_cast<unsigned>(bindTwinsAt))
-					{
-						m_layerFrame->Textures().Bind_All();
-						m_layerFrame->Buffers().Bind_All();
-					}
 					if (TextureAudit::Wanted(TheGameLogic->getFrame()))
 					{
 						m_layerFrame->Textures().Audit(TheGameLogic->getFrame());
@@ -3360,10 +3270,6 @@ AGAIN:
 					}
 					if (timeRender)
 					{
-						std::fprintf(stderr, "TEST layer-old-frame frame=%u read_ms=%.3f size=%dx%d bytes=%llu scene_samples=%u old_samples=%d\n",
-							TheGameLogic->getFrame(), oldFrameReadMs, oldFrame.width, oldFrame.height,
-							static_cast<unsigned long long>(oldFramePixels.size()), m_layerFrame->Samples(),
-							static_cast<int>(WW3D::Get_MSAA_Mode()));
 						const Render::FrameStats &stats = m_layerFrame->Device().Last_Frame_Stats();
 						std::fprintf(stderr,
 							"TEST layer-frame frame=%u cpu_ms=%.3f gpu_ms=%.3f passes=%u draws=%u transient=%llu uploaded=%llu gpu_bytes=%llu "

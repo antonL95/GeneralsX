@@ -22,12 +22,9 @@ std::unique_ptr<W3DLayerFrame> W3DLayerFrame::Create(Render::Backend backend, vo
 	auto device = Render::Create_Device(backend, nativeWindow, error);
 	if (!device)
 		return nullptr;
-	const char *liveMesh = std::getenv("GENERALSX_TEST_LAYER_LIVE_MESH");
 	const bool shaderLayer = (backend == Render::Backend::Metal || backend == Render::Backend::Vulkan) &&
 		device->Caps().shaderPipelines;
-	const bool liveDefaultMesh = shaderLayer && (!liveMesh || std::string_view(liveMesh) != "0");
-	const bool nativeWorld = liveDefaultMesh || (shaderLayer && DX8Wrapper::Live_Fixed_Enabled());
-	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device), liveDefaultMesh, nativeWorld));
+	return std::unique_ptr<W3DLayerFrame>(new W3DLayerFrame(std::move(device), shaderLayer, shaderLayer));
 }
 
 W3DLayerFrame::W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh, bool nativeWorld)

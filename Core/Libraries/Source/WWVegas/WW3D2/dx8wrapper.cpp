@@ -59,6 +59,8 @@
 #include <mutex>
 #include <map>
 #include "dx8wrapper.h"
+#include "NativeEffectStub.h"
+#include "NativeResources.h"
 #include "layertexturehook.h"
 #include "FrameMath.h"
 #include "appstate.h"
@@ -560,149 +562,41 @@ typedef IDirect3D8* (WINAPI *Direct3DCreate8Type) (UINT SDKVersion);
 Direct3DCreate8Type	Direct3DCreate8Ptr = nullptr;
 HINSTANCE D3D8Lib = nullptr;
 
-namespace
-{
-	using EffectGetDevice = void *(WINAPI *)(IDirect3DDevice8 *);
-	using EffectGetTexture = void *(WINAPI *)(IDirect3DBaseTexture8 *);
-	using EffectCreateShader = HRESULT (WINAPI *)(IDirect3DDevice8 *, BOOL, const DWORD *, void **);
-
-	struct EffectEntryPoints
-	{
-		HINSTANCE lib = nullptr;
-		EffectGetDevice getDevice = nullptr;
-		EffectGetTexture getTexture = nullptr;
-		EffectCreateShader createShader = nullptr;
-	};
-
-	EffectEntryPoints s_effectEntryPoints;
-
-	const EffectEntryPoints &Effect_Entry_Points(HINSTANCE lib)
-	{
-		if (s_effectEntryPoints.lib != lib)
-		{
-			s_effectEntryPoints.lib = lib;
-			s_effectEntryPoints.getDevice = reinterpret_cast<EffectGetDevice>(GetProcAddress(lib, "DXVKGetD3D9EffectDevice"));
-			s_effectEntryPoints.getTexture = reinterpret_cast<EffectGetTexture>(GetProcAddress(lib, "DXVKGetD3D9EffectTexture"));
-			s_effectEntryPoints.createShader = reinterpret_cast<EffectCreateShader>(GetProcAddress(lib, "DXVKCreateD3D9EffectShader"));
-			if (!s_effectEntryPoints.getDevice || !s_effectEntryPoints.getTexture || !s_effectEntryPoints.createShader)
-				fprintf(stderr, "ERROR: DX8Wrapper - the d3d8 library lacks DXVK effect entry points (device %d, texture %d, shader %d); retail effect meshes will not draw\n",
-					s_effectEntryPoints.getDevice != nullptr, s_effectEntryPoints.getTexture != nullptr, s_effectEntryPoints.createShader != nullptr);
-		}
-		return s_effectEntryPoints;
-	}
-}
-
 void *DX8Wrapper::Get_Effect_Device9()
 {
-	if (!D3D8Lib || !D3DDevice)
-		return nullptr;
-	const auto getDevice = Effect_Entry_Points(D3D8Lib).getDevice;
-	if (!getDevice)
+	if (!D3DDevice)
 		return nullptr;
 	Apply_Render_State_Changes();
-	return getDevice(D3DDevice);
+	return NativeD3D9::Get_Effect_Device();
 }
 
 void *DX8Wrapper::Get_Effect_Texture9(IDirect3DBaseTexture8 *texture)
 {
-	if (!D3D8Lib || !texture)
-		return nullptr;
-	const auto getTexture = Effect_Entry_Points(D3D8Lib).getTexture;
-	return getTexture ? getTexture(texture) : nullptr;
+	return static_cast<void *>(texture);
 }
 
-void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *tokens)
+void *DX8Wrapper::Create_Effect_Shader9(bool vertex, const uint32_t *)
 {
-	if (!D3D8Lib || !D3DDevice)
+	if (!D3DDevice)
 		return nullptr;
-	const auto createShader = Effect_Entry_Points(D3D8Lib).createShader;
-	void *shader = nullptr;
-	if (!createShader || FAILED(createShader(D3DDevice, vertex ? TRUE : FALSE,
-		reinterpret_cast<const DWORD *>(tokens), &shader)))
-		return nullptr;
-	return shader;
+	return NativeD3D9::Create_Effect_Shader(vertex);
 }
 
-namespace
+DrawListSourceScope::DrawListSourceScope(std::source_location)
+	: enabled(false)
 {
-	using DrawListFrame = void (WINAPI *)(uint32_t);
-	using DrawListNameTexture = void (WINAPI *)(void *, const char *);
-	using DrawListLabel = void (WINAPI *)(const char *);
-	using DrawListSource = void (WINAPI *)(const char *, uint32_t);
-	using DrawListEngineImage = void (WINAPI *)(const void *);
-
-	struct DrawListEntryPoints
-	{
-		HINSTANCE lib = nullptr;
-		DrawListFrame frame = nullptr;
-		DrawListNameTexture nameTexture = nullptr;
-		DrawListLabel label = nullptr;
-		DrawListSource source = nullptr;
-		DrawListEngineImage engineImage = nullptr;
-	};
-
-	const DrawListEntryPoints &Draw_List_Entry_Points()
-	{
-		static DrawListEntryPoints points;
-		if (points.lib != D3D8Lib && D3D8Lib)
-		{
-			points.lib = D3D8Lib;
-			points.frame = reinterpret_cast<DrawListFrame>(GetProcAddress(D3D8Lib, "DXVKDrawListFrame"));
-			points.nameTexture = reinterpret_cast<DrawListNameTexture>(GetProcAddress(D3D8Lib, "DXVKDrawListNameTexture"));
-			points.label = reinterpret_cast<DrawListLabel>(GetProcAddress(D3D8Lib, "DXVKDrawListLabel"));
-			points.source = reinterpret_cast<DrawListSource>(GetProcAddress(D3D8Lib, "DXVKDrawListSource"));
-			points.engineImage = reinterpret_cast<DrawListEngineImage>(GetProcAddress(D3D8Lib, "DXVKDrawListEngineImage"));
-			if (!points.frame || !points.nameTexture || !points.label)
-				fprintf(stderr, "ERROR: DX8Wrapper - GENERALSX_DRAW_LIST or GENERALSX_SAMPLER_CENSUS is set but the d3d8 library lacks the draw list entry points\n");
-		}
-		return points;
-	}
-
-	thread_local std::source_location currentDrawListSource;
-
-	void Set_Draw_List_Source(std::source_location source)
-	{
-		currentDrawListSource = source;
-		if (D3D8Lib)
-		{
-			if (const auto call = Draw_List_Entry_Points().source)
-				call(source.file_name(), source.line());
-		}
-	}
-}
-
-DrawListSourceScope::DrawListSourceScope(std::source_location source)
-	: enabled(DX8Wrapper::DrawListSourcesEnabled)
-{
-	if (enabled)
-	{
-		previous = currentDrawListSource;
-		Set_Draw_List_Source(source);
-	}
 }
 
 DrawListSourceScope::~DrawListSourceScope()
 {
-	if (enabled)
-		Set_Draw_List_Source(previous);
 }
 
-void DX8Wrapper::Draw_List_Frame(unsigned frame)
+void DX8Wrapper::Draw_List_Frame(unsigned)
 {
-	if (!DrawListEnabled)
-		return;
-	if (const auto call = Draw_List_Entry_Points().frame)
-		call(frame);
 }
 
-void DX8Wrapper::Draw_List_Name_Texture(IDirect3DBaseTexture8 *texture, const char *name)
+void DX8Wrapper::Draw_List_Name_Texture(IDirect3DBaseTexture8 *, const char *)
 {
-	if (!DrawListEnabled || !texture)
-		return;
-	const auto call = Draw_List_Entry_Points().nameTexture;
-	void *texture9 = call ? Get_Effect_Texture9(texture) : nullptr;
-	if (texture9)
-		call(texture9, name);
 }
 
 static const char *CurrentDrawListLabel = "world";
@@ -809,11 +703,7 @@ bool DX8Wrapper::Observe_Sorted_Effect(const RenderStateStruct &state, const Sor
 
 bool DX8Wrapper::Live_Fixed_Enabled()
 {
-	static const bool enabled = [] {
-		const char *value = std::getenv("GENERALSX_TEST_LAYER_LIVE_FIXED");
-		return !value || value[0] != '0' || value[1] != '\0';
-	}();
-	return enabled;
+	return true;
 }
 
 bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
@@ -897,31 +787,12 @@ void DX8Wrapper::Track_State_Snapshot(std::size_t slot, unsigned value, bool ski
 void DX8Wrapper::Draw_List_Label(const char *label)
 {
 	StateSnapshotLabel = label;
-	if (!DrawListEnabled)
-		return;
 	CurrentDrawListLabel = label ? label : "world";
-	if (const auto call = Draw_List_Entry_Points().label)
-		call(CurrentDrawListLabel);
 }
 
-bool DX8Wrapper::Hidden_Device_Memory(unsigned long long &allocated, unsigned long long &used)
+bool DX8Wrapper::Hidden_Device_Memory(unsigned long long &, unsigned long long &)
 {
-	using DeviceMemory = void (WINAPI *)(IDirect3DDevice8 *, uint64_t *, uint64_t *);
-	static HINSTANCE lib = nullptr;
-	static DeviceMemory call = nullptr;
-	if (lib != D3D8Lib)
-	{
-		lib = D3D8Lib;
-		call = lib ? reinterpret_cast<DeviceMemory>(GetProcAddress(lib, "DXVKGetDeviceMemory")) : nullptr;
-	}
-	if (!call || !D3DDevice)
-		return false;
-	uint64_t deviceAllocated = 0;
-	uint64_t deviceUsed = 0;
-	call(D3DDevice, &deviceAllocated, &deviceUsed);
-	allocated = deviceAllocated;
-	used = deviceUsed;
-	return true;
+	return false;
 }
 
 DX8_CleanupHook	 *DX8Wrapper::m_pCleanupHook=nullptr;
@@ -1052,12 +923,8 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 {
 	WWASSERT(!IsInitted);
 
-	const char *drawList = getenv("GENERALSX_DRAW_LIST");
-	const char *samplerCensus = getenv("GENERALSX_SAMPLER_CENSUS");
-	const char *drawSources = getenv("GENERALSX_DRAW_LIST_SOURCES");
-	const char *creationCensus = getenv("GENERALSX_RESOURCE_CENSUS");
-	DrawListSourcesEnabled = (drawSources && *drawSources) || (creationCensus && *creationCensus);
-	DrawListEnabled = (drawList && *drawList) || (samplerCensus && *samplerCensus) || DrawListSourcesEnabled;
+	DrawListSourcesEnabled = false;
+	DrawListEnabled = false;
 
 	// zero memory
 	memset(Textures,0,sizeof(IDirect3DBaseTexture8*)*MAX_TEXTURE_STAGES);
@@ -1101,80 +968,13 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	Invalidate_Cached_Render_States(SnapshotInvalidation::DeviceReset);
 
 	if (!lite) {
-#ifndef _WIN32
-		// GeneralsX @bugfix fbraz3 12/10/2026 Set default DXVK configuration fallback for D3D8 device resets
-		// In D3D8, swapchain resets (such as fullscreen transitions and window resizing)
-		// do not require exhaustive destruction of all D3DPOOL_DEFAULT subresources.
-		// Set countLosableResources=False and forceSamplerTypeSpecConstants=False if not explicitly configured.
-		if (!getenv("DXVK_CONFIG")) {
-			setenv("DXVK_CONFIG", "d3d9.countLosableResources = False; d3d9.forceSamplerTypeSpecConstants = False", 0);
-		}
-#endif
-		// GeneralsX @build BenderAI 10/02/2026 - Platform-specific DLL/SO/DYLIB loading (Phase 5: macOS)
-#ifdef _WIN32
-		D3D8Lib = LoadLibrary("D3D8.DLL");
-#elif defined(__APPLE__)
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Loading libdxvk_d3d8.dylib (macOS)...\n");
-		D3D8Lib = LoadLibrary("libdxvk_d3d8.dylib");
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - LoadLibrary result: %p\n", (void*)D3D8Lib);
-		if (D3D8Lib == nullptr) {
-			const char* error = dlerror();
-			fprintf(stderr, "ERROR: DX8Wrapper::Init() - dlerror(): %s\n", error ? error : "unknown");
-		}
-#else
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Loading libdxvk_d3d8.so (Linux)...\n");
-		D3D8Lib = LoadLibrary("libdxvk_d3d8.so");
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - LoadLibrary result: %p\n", (void*)D3D8Lib);
-		if (D3D8Lib == nullptr) {
-			const char* error = dlerror();
-			fprintf(stderr, "ERROR: DX8Wrapper::Init() - dlerror(): %s\n", error ? error : "unknown");
-		}
-#endif
-
-		if (D3D8Lib == nullptr) {
-			fprintf(stderr, "ERROR: DX8Wrapper::Init() - Failed to load D3D8 library\n");
-			return false;	// Return false at this point if init failed
-		}
-
-		if (DrawListSourcesEnabled)
-		{
-			static const char imageAnchor = 0;
-			if (const auto call = Draw_List_Entry_Points().engineImage)
-				call(&imageAnchor);
-		}
-
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Getting Direct3DCreate8 function pointer...\n");
-		Direct3DCreate8Ptr = (Direct3DCreate8Type) GetProcAddress(D3D8Lib, "Direct3DCreate8");
-		if (Direct3DCreate8Ptr == nullptr) {
-			fprintf(stderr, "ERROR: DX8Wrapper::Init() - Failed to get Direct3DCreate8 function\n");
+		D3DInterface = NativeD3D8::Create_Interface();
+		if (D3DInterface == nullptr) {
 			Shutdown();
 			return false;
 		}
-
-		/*
-		** Create the D3D interface object
-		*/
-		WWDEBUG_SAY(("Create Direct3D8"));
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - About to call Direct3DCreate8(D3D_SDK_VERSION=%d)\n", D3D_SDK_VERSION);
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Window handle: %p\n", hwnd);
-		{
-			// TheSuperHackers @bugfix xezon 13/06/2025 Front load the system dbghelp.dll to prevent
-			// the graphics driver from potentially loading the old game dbghelp.dll and then crashing the game process.
-			DbgHelpGuard dbgHelpGuard;
-
-			D3DInterface = Direct3DCreate8Ptr(D3D_SDK_VERSION);		// TODO: handle failure cases...
-		}
-		fprintf(stderr, "DEBUG: DX8Wrapper::Init() - Direct3DCreate8 returned: %p\n", (void*)D3DInterface);
-		if (D3DInterface == nullptr) {
-			fprintf(stderr, "ERROR: DX8Wrapper::Init() - Direct3DCreate8 returned NULL (DXVK failed to create D3D8 interface)\n");
-			Shutdown();
-			return(false);
-		}
 		IsInitted = true;
 
-		/*
-		** Enumerate the available devices
-		*/
 		WWDEBUG_SAY(("Enumerate devices"));
 		Enumerate_Devices();
 		if (Get_Render_Device_Count() == 0)
@@ -1224,7 +1024,6 @@ void DX8Wrapper::Shutdown()
 		FreeLibrary(D3D8Lib);
 		D3D8Lib = nullptr;
 	}
-	s_effectEntryPoints = EffectEntryPoints();
 
 	_RenderDeviceNameTable.Clear();		 // note - Delete_All() resizes the vector, causing a reallocation.  Clear is better. jba.
 	_RenderDeviceShortNameTable.Clear();

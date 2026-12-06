@@ -437,12 +437,6 @@ W3DLayerMeshDraw::W3DLayerMeshDraw(Render::Device &device, W3DLayerBuffers &buff
 	const W3DLayerRenderCache &cache, bool liveDefaultMesh, bool nativeWorld)
 	: Device(device), Buffers(buffers), Textures(textures), Cache(cache), LiveDefaultMesh(liveDefaultMesh), NativeWorld(nativeWorld)
 {
-	if (const char *frame = std::getenv("GENERALSX_TEST_LAYER_MESH_ROWS"))
-	{
-		char *end = nullptr;
-		AuditFrame = static_cast<unsigned>(std::strtoul(frame, &end, 10));
-		Audit = end != frame && *end == '\0';
-	}
 	Render::TextureDesc white;
 	white.label = "sorted effect white";
 	SortedWhite = Device.Create_Texture(white);

@@ -43,6 +43,13 @@ private:
 std::optional<ReflectedSceneView> Make_Reflected_Scene_View(const ReflectionCamera &camera,
 	float waterLevel, const std::array<float, 4> &clipBounds, Render::FrontFace sceneFrontFace);
 
+constexpr bool Standing_Water_Uses_Pca(bool usePca, bool hasLayerReflection, bool reflectionSourceValid,
+	bool reflectionPlaneMatches, bool retailReflectionEnabled, bool waterReflectionsEnabled)
+{
+	return usePca && hasLayerReflection && reflectionSourceValid && reflectionPlaneMatches &&
+		retailReflectionEnabled && waterReflectionsEnabled;
+}
+
 class RetailWaterReflectionScene
 {
 public:

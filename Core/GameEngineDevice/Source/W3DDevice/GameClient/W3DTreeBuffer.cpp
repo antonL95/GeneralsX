@@ -904,12 +904,7 @@ namespace
 {
 bool Retain_Reflection_Vertices()
 {
-	static const bool explicitWater = [] {
-		const char *value = std::getenv("GENERALSX_TEST_LAYER_WATER");
-		return value && std::string_view(value) == "1";
-	}();
-	const bool nativeBackend = TheGlobalData && TheGlobalData->m_renderBackend != RENDER_BACKEND_DEFAULT;
-	return (explicitWater || nativeBackend) && RetailFileLayers::enabled();
+	return RetailFileLayers::enabled();
 }
 }
 

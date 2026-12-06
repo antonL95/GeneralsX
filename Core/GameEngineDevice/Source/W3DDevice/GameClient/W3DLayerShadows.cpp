@@ -225,14 +225,7 @@ void W3DLayerShadows::Draw_Casters(unsigned frame)
 		triangles[cutout] += batch.indexCount / 3;
 	}
 	Device.End_Pass();
-	const char *referencePath = std::getenv("GENERALSX_TEST_LAYER_SHADOW_RECEIVER_MAP");
-	if (referencePath && *referencePath && Audit_Frame_Selected(frame))
-	{
-		Registered = Read_Receiver_Reference(referencePath);
-		std::fprintf(stderr, "TEST layer-shadow-receiver-map frame=%u source=reference bound=%d\n",
-			frame, bool(Registered));
-	}
-	else if (!Refusals)
+	if (!Refusals)
 		Registered = Color;
 	if (Registered)
 		for (const void *texture : LegacyTextures)

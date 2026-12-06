@@ -604,9 +604,6 @@ bool W3DPostProcess::endSceneAndApply()
 	bool doHDR = TheGlobalData ? TheGlobalData->isPostProcessHDR() : false;
 	bool doFXAA = TheGlobalData ? TheGlobalData->isPostProcessFXAA() : false;
 	bool lookupApplied = false;
-	static const bool readOldScene = std::getenv("GENERALSX_TEST_POST_FROM_OLD_SCENE") != nullptr;
-	if (readOldScene)
-		m_oldSceneRead = PictureDump::Read_Surface(m_sceneSurface, m_oldScenePixels, m_oldSceneWidth, m_oldSceneHeight);
 	Leave_Texture_Transform_For_Test();
 	if (m_retailLookupBlend > 0.0f)
 	{

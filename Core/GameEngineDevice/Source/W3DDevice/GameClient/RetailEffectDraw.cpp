@@ -621,23 +621,6 @@ std::unique_ptr<NativePass> NativePass::make(void *handle, const Effect &effect,
 				data->waterLayerState = std::move(record);
 		}
 	}
-	if (terrain || defaultMesh || vegetation || shadowModel)
-	{
-		IDirect3DTexture9 *texture = nullptr;
-		if (FAILED(device->CreateTexture(1, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr)))
-			return nullptr;
-		data->white.reset(texture);
-		Layer_Effect_Texture_Created(texture);
-		Layer_Effect_Texture_Named(texture, "retail-effect-white");
-		D3DLOCKED_RECT texels{};
-		if (FAILED(texture->LockRect(0, &texels, nullptr, 0)))
-			return nullptr;
-		*static_cast<uint32_t *>(texels.pBits) = 0xffffffffu;
-		if (FAILED(texture->UnlockRect(0)))
-			return nullptr;
-		Layer_Effect_Texture_Written(texture, 0);
-	}
-
 	const auto format = terrain ? (shadowTerrain ? Render::EffectVertexFormat::ShadowTerrain : Render::EffectVertexFormat::Terrain) :
 		model ? Render::EffectVertexFormat::Model : defaultMesh ? Render::EffectVertexFormat::DefaultMesh :
 		vegetation ? Render::EffectVertexFormat::Vegetation : river ? Render::EffectVertexFormat::RiverWater :
@@ -784,7 +767,7 @@ bool NativePass::Data::resolve(const SetBinding &setBinding, const std::function
 		auto *texture = sampler.white ? white.get() : static_cast<IDirect3DBaseTexture9 *>(getTexture(sampler.texture));
 		if (!texture && sampler.texture == "CloudTexture")
 			texture = white.get();
-		if (!texture)
+		if (!texture && !sampler.white && sampler.texture != "CloudTexture")
 			return false;
 		bindings.textures[sampler.slot] = texture;
 	}

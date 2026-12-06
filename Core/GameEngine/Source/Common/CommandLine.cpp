@@ -133,7 +133,13 @@ Int parseWin(char *args[], int)
 static Int parseRenderer(char *args[], Int num)
 {
 	if (num > 1 && strcmp(args[1], "default") == 0)
-		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_DEFAULT;
+	{
+#ifdef __APPLE__
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_METAL;
+#else
+		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_VULKAN;
+#endif
+	}
 	else if (num > 1 && strcmp(args[1], "metal") == 0)
 		TheWritableGlobalData->m_renderBackend = RENDER_BACKEND_METAL;
 	else if (num > 1 && strcmp(args[1], "vulkan") == 0)
