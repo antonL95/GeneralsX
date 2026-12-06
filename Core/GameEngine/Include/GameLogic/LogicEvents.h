@@ -356,6 +356,7 @@ struct ScriptUiCommand
 		SelectOnly,
 		SetWorldLight,
 		RestoreWorldLight,
+		CameoFlash,
 	};
 
 	Kind kind = Kind::DeselectAll;

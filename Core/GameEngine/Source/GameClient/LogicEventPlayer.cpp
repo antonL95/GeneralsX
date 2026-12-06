@@ -451,6 +451,21 @@ void LogicEventPlayer::play(const ScriptUiCommand& command)
 		if (TheGameClient)
 			TheGameClient->setScriptWorldLight(GameClient::defaultWorldLight, command.amount);
 		break;
+	case Kind::CameoFlash:
+		if (TheControlBar)
+		{
+			const CommandButton* button = TheControlBar->findCommandButton(command.name);
+			if (button)
+			{
+				button->setFlashCount(command.x);
+				TheControlBar->setFlash(TRUE);
+			}
+			else
+			{
+				DEBUG_CRASH(("ScriptActions::doCameoFlash can't find AsciiString cameoflash"));
+			}
+		}
+		break;
 	}
 }
 

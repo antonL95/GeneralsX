@@ -2747,26 +2747,16 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doCameoFlash(const AsciiString& name, Int timeInSeconds)
 {
-	const CommandButton *button;
-
-	//sanity
-	button = TheControlBar->findCommandButton( name );
-	if( button == nullptr )
-	{
-		DEBUG_CRASH(( "ScriptActions::doCameoFlash can't find AsciiString cameoflash" ));
-		return;
-	}
-
 	Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
-	// every time the framecount % 20 == 0,  controlbar:: update will do Cameo Flash
 	Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
-	// make sure count is even, so the cameo will return to its original state
-	if( count % 2 == 1 )
+	if (count % 2 == 1)
 		count++;
 
-	button->setFlashCount(count);
-	TheControlBar->setFlash( TRUE );
-
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::CameoFlash;
+	command.name = name;
+	command.x = count;
+	TheGameLogic->postScriptUiCommand(command);
 }
 
 //-------------------------------------------------------------------------------------------------
