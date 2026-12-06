@@ -52,6 +52,101 @@
 #include <string>
 #include <vector>
 
+struct ModelParticleEntry
+{
+	RenderObjClass *model = nullptr;
+	Vector3 position{0.0f, 0.0f, 0.0f};
+	Real margin = 0.0f;
+	Matrix3D transform{true};
+	std::string templateName;
+	Int systemID = 0;
+	Real angle = 0.0f;
+	bool hasTarget = false;
+};
+
+struct GpuSpawnTuple
+{
+	Coord3D position{};
+	Coord3D velocity{};
+	UnsignedInt lifetime = 0;
+	UnsignedInt createTimestamp = 0;
+	Real seed = 0.0f;
+};
+
+struct GpuFallbackTuple
+{
+	Vector3 pos{0.0f, 0.0f, 0.0f};
+	Real size = 0.0f;
+	Vector4 rgba{1.0f, 1.0f, 1.0f, 1.0f};
+	uint8 angleByte = 0;
+	uint8 frameByte = 0;
+};
+
+struct GpuParticleSystemSnapshot
+{
+	RefCountPtr<TextureClass> texture;
+	AsciiString templateName;
+	ParticleSystemInfo::ParticleShaderType shaderType = ParticleSystemInfo::INVALID_SHADER;
+	bool canDrawGpu = false;
+	ParticleSystemTemplate::GpuDrawSettings settings{};
+	UnsignedInt gpuFramesPerRow = 0;
+	std::vector<GpuSpawnTuple> spawns;
+	std::vector<GpuFallbackTuple> fallback;
+};
+
+struct CpuParticleTuple
+{
+	Vector3 pos{0.0f, 0.0f, 0.0f};
+	Real size = 0.0f;
+	Vector4 rgba{1.0f, 1.0f, 1.0f, 1.0f};
+	uint8 angleByte = 0;
+	unsigned int personality = 0;
+	Smudge *smudge = nullptr;
+};
+
+struct CpuParticleSystemSnapshot
+{
+	RefCountPtr<TextureClass> texture;
+	ParticleSystemInfo::ParticleShaderType shaderType = ParticleSystemInfo::INVALID_SHADER;
+	ParticleSystemInfo::ParticleAlignmentType alignment = ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
+	ParticlePriorityType priority = AREA_EFFECT;
+	UnsignedInt volumeParticleDepth = 0;
+	Int systemID = 0;
+	Bool usingParticles = FALSE;
+	Bool usingStreak = FALSE;
+	Bool usingVolumeParticles = FALSE;
+	Bool usingSmudge = FALSE;
+	Bool directedStreak = FALSE;
+	Bool fieldParticle = FALSE;
+	std::vector<CpuParticleTuple> particles;
+};
+
+struct ParticleRenderSnapshot
+{
+	UnsignedInt clientFrame = 0;
+	std::vector<ModelParticleEntry> models;
+	std::vector<GpuParticleSystemSnapshot> gpuSystems;
+	std::vector<CpuParticleSystemSnapshot> cpuSystems;
+
+	~ParticleRenderSnapshot()
+	{
+		clear();
+	}
+
+	void clear()
+	{
+		for (auto &entry : models)
+		{
+			if (entry.model)
+				entry.model->Release_Ref();
+		}
+		models.clear();
+		gpuSystems.clear();
+		cpuSystems.clear();
+		clientFrame = 0;
+	}
+};
+
 namespace
 {
 void setModelParticleAppearance(RenderObjClass& model, Real opacity, unsigned tint, bool additive)
@@ -82,88 +177,33 @@ std::string particleModelName(const ParticleSystem& system)
 	return name;
 }
 
-void renderModelParticles(RenderInfoClass& info, ParticleSystemManager::ParticleSystemList& systems, const AABoxClass& bounds)
+void renderModelParticles(RenderInfoClass& info, const ParticleRenderSnapshot& snapshot, const AABoxClass& bounds)
 {
-	if (!W3DDisplay::m_assetManager)
+	if (snapshot.models.empty())
 		return;
 	const bool traceTargetMatrices = std::getenv("GENERALSX_TEST_PARTICLE_MODEL") != nullptr;
 	const bool traceOrientation = std::getenv("GENERALSX_TEST_PARTICLE_ORIENTATION") != nullptr;
-	using MaterialMode = ParticleSystemTemplate::ModelMaterialMode;
-	std::vector<RenderObjClass*> drawn;
-	for (ParticleSystem* system : systems)
+	bool anyDrawn = false;
+	for (const auto& entry : snapshot.models)
 	{
-		if (!system || !system->isUsingDrawables() || system->getParticleTypeName().isEmpty())
+		if (!entry.model)
 			continue;
-		const auto* definition = system->getTemplate();
-		const auto materialMode = definition ? definition->getModelMaterialMode() : MaterialMode::Authored;
-		const bool overridesMaterial = materialMode != MaterialMode::Authored;
-		const std::string modelName = particleModelName(*system);
-		for (Particle* particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
-		{
-			const auto& size = particle->getModelSize();
-			const Real opacity = particle->getAlpha();
-			if (!(size.x > 0.0f && size.y > 0.0f && size.z > 0.0f) || (overridesMaterial && !(opacity > 0.0f)))
-				continue;
-			const auto* position = particle->getPosition();
-			const Real margin = std::max({size.x, size.y, size.z}) * 50.0f;
-			if (WWMath::Fabs(position->x - bounds.Center.X) > bounds.Extent.X + margin ||
-				WWMath::Fabs(position->y - bounds.Center.Y) > bounds.Extent.Y + margin ||
-				WWMath::Fabs(position->z - bounds.Center.Z) > bounds.Extent.Z + margin)
-				continue;
-			auto* model = W3DDisplay::m_assetManager->Create_Render_Obj(modelName.c_str(), 1.0f, 0);
-			if (!model)
-				break;
-			Matrix3D transform(true);
-			const Matrix3D* target = system->getRetailTargetMatrix();
-			if (const Matrix3D* local = system->getNonIdentityLocalTransform())
-				transform = *local;
-			const Real angle = -particle->getAngle();
-			const Int rotation = definition ? definition->getFXRotation() : ParticleSystemTemplate::ROTATION_Z;
-			if (rotation == ParticleSystemTemplate::ROTATION_X)
-				transform.Rotate_X(angle);
-			else if (rotation == ParticleSystemTemplate::ROTATION_Y)
-				transform.Rotate_Y(angle);
-			else if (rotation == ParticleSystemTemplate::ROTATION_Z)
-				transform.Rotate_Z(angle);
-			else if (rotation == ParticleSystemTemplate::ROTATION_VIEW)
-			{
-				const Vector3 axis(particle->m_vel.x, -particle->m_vel.y, particle->m_vel.z);
-				const Real length2 = axis.Length2();
-				if (length2 > 0.0f)
-				{
-					const Matrix3D base(transform);
-					Matrix3D::Multiply(base, Matrix3D(axis / WWMath::Sqrt(length2), angle), &transform);
-				}
-			}
-			transform.Scale(size.x, size.y, size.z);
-			transform.Set_Translation(Vector3(position->x, position->y, position->z));
-			if (traceOrientation && definition)
-				std::fprintf(stderr, "TEST particle-orientation frame=%u name=%s angle=%.5f x-axis=%.5f,%.5f,%.5f\n",
-					TheGameClient->getFrame(), definition->getName().str(), particle->getAngle(), transform[0][0], transform[1][0], transform[2][0]);
-			if (target && traceTargetMatrices)
-				std::fprintf(stderr, "TEST particle-model %u %s id=%d y-axis=%.5f,%.5f,%.5f\n",
-					TheGameClient->getFrame(), system->getTemplate()->getName().str(),
-					system->getSystemID(), transform[0][1], transform[1][1], transform[2][1]);
-			model->Set_Transform(transform);
-			if (overridesMaterial)
-			{
-				unsigned tint = 0xFFFFFFFF;
-				if (materialMode != MaterialMode::Opacity)
-				{
-					const auto* color = particle->getColor();
-					const auto channel = [](Real value) { return static_cast<unsigned>(std::clamp(value, 0.0f, 1.0f) * 255.0f); };
-					tint = 0xFF000000 | channel(color->red) << 16 | channel(color->green) << 8 | channel(color->blue);
-				}
-				setModelParticleAppearance(*model, opacity, tint, materialMode == MaterialMode::Emissive);
-			}
-			model->Render(info);
-			drawn.push_back(model);
-		}
+		if (WWMath::Fabs(entry.position.X - bounds.Center.X) > bounds.Extent.X + entry.margin ||
+			WWMath::Fabs(entry.position.Y - bounds.Center.Y) > bounds.Extent.Y + entry.margin ||
+			WWMath::Fabs(entry.position.Z - bounds.Center.Z) > bounds.Extent.Z + entry.margin)
+			continue;
+		if (traceOrientation && !entry.templateName.empty())
+			std::fprintf(stderr, "TEST particle-orientation frame=%u name=%s angle=%.5f x-axis=%.5f,%.5f,%.5f\n",
+				snapshot.clientFrame, entry.templateName.c_str(), entry.angle, entry.transform[0][0], entry.transform[1][0], entry.transform[2][0]);
+		if (entry.hasTarget && traceTargetMatrices && !entry.templateName.empty())
+			std::fprintf(stderr, "TEST particle-model %u %s id=%d y-axis=%.5f,%.5f,%.5f\n",
+				snapshot.clientFrame, entry.templateName.c_str(), entry.systemID, entry.transform[0][1], entry.transform[1][1], entry.transform[2][1]);
+		entry.model->Set_Transform(entry.transform);
+		entry.model->Render(info);
+		anyDrawn = true;
 	}
-	if (!drawn.empty())
+	if (anyDrawn)
 		TheDX8MeshRenderer.Flush();
-	for (auto* model : drawn)
-		model->Release_Ref();
 }
 }
 
@@ -206,6 +246,7 @@ W3DParticleSystemManager::W3DParticleSystemManager()
 
 W3DParticleSystemManager::~W3DParticleSystemManager()
 {
+	m_renderSnapshot.reset();
 	delete m_pointGroup;
 
 //	W3DDisplay::m_3DScene->Remove_Render_Object( m_streakLine );
@@ -250,6 +291,7 @@ void W3DParticleSystemManager::loadGpuParticlePass(void *device)
 void W3DParticleSystemManager::reset()
 {
 	ParticleSystemManager::reset();
+	m_renderSnapshot.reset();
 	m_preparedModels.clear();
 	m_preparedTextures.clear();
 }
@@ -258,49 +300,219 @@ void W3DParticleSystemManager::prepareDraw()
 {
 	RT_ACCESS_READ("Particles.list");
 	RT_ACCESS_WRITE("Particles.snapshot");
-	if (!RetailFileLayers::enabled())
-		return;
-	if (auto *device = DX8Wrapper::Get_Effect_Device9())
-		loadGpuParticlePass(device);
+	if (!m_renderSnapshot)
+		m_renderSnapshot = std::make_unique<ParticleRenderSnapshot>();
+	m_renderSnapshot->clear();
+	m_renderSnapshot->clientFrame = TheGameClient ? TheGameClient->getFrame() : 0u;
+
+	const bool retail = RetailFileLayers::enabled();
+	if (retail)
+	{
+		if (auto *device = DX8Wrapper::Get_Effect_Device9())
+			loadGpuParticlePass(device);
+	}
 	if (!W3DDisplay::m_assetManager)
 		return;
+
+	using MaterialMode = ParticleSystemTemplate::ModelMaterialMode;
+	const bool drawSmudge = TheSmudgeManager && TheSmudgeManager->getHardwareSupport() && TheGlobalData->m_useHeatEffects;
+
 	for (ParticleSystem *system : getAllParticleSystems())
 	{
-		if (!system || system->getParticleTypeName().isEmpty() || system->isUsingSmudge() || !system->getFirstParticle())
+		if (!system || !system->getFirstParticle())
 			continue;
-		const bool usesGpu = system->getTemplate() && system->getTemplate()->usesGpuDraw();
+
+		const auto *definition = system->getTemplate();
+		const bool usesGpu = retail && !system->isUsingSmudge() && definition && definition->usesGpuDraw();
 		const bool usesModel = system->isUsingDrawables() && !usesGpu;
+
+		if (retail && !system->getParticleTypeName().isEmpty() && !system->isUsingSmudge())
+		{
+			bool shouldPrewarm = !usesModel;
+			if (usesModel)
+			{
+				for (Particle *particle = system->getFirstParticle(); particle && !shouldPrewarm; particle = particle->m_systemNext)
+				{
+					const auto &size = particle->getModelSize();
+					shouldPrewarm = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+				}
+			}
+			if (shouldPrewarm)
+			{
+				const std::string name = usesModel ? particleModelName(*system) : system->getParticleTypeName().str();
+				if ((usesModel ? m_preparedModels : m_preparedTextures).insert(name).second)
+				{
+					if (usesModel)
+					{
+						RenderObjClass *model = W3DDisplay::m_assetManager->Create_Render_Obj(name.c_str(), 1.0f, 0);
+						REF_PTR_RELEASE(model);
+					}
+					else
+					{
+						RefCountPtr<TextureClass> texture;
+						texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(name.c_str()));
+						RetailFX::nativeTexture(texture.Peek());
+					}
+				}
+			}
+		}
+
 		if (usesModel)
 		{
-			bool visible = false;
-			for (Particle *particle = system->getFirstParticle(); particle && !visible; particle = particle->m_systemNext)
+			if (!retail || system->getParticleTypeName().isEmpty())
+				continue;
+			const auto materialMode = definition ? definition->getModelMaterialMode() : MaterialMode::Authored;
+			const bool overridesMaterial = materialMode != MaterialMode::Authored;
+			const std::string modelName = particleModelName(*system);
+			const Matrix3D *target = system->getRetailTargetMatrix();
+			const Matrix3D *local = system->getNonIdentityLocalTransform();
+			const Int rotation = definition ? definition->getFXRotation() : ParticleSystemTemplate::ROTATION_Z;
+			for (Particle *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
 			{
 				const auto &size = particle->getModelSize();
-				visible = size.x > 0.0f && size.y > 0.0f && size.z > 0.0f;
+				const Real opacity = particle->getAlpha();
+				if (!(size.x > 0.0f && size.y > 0.0f && size.z > 0.0f) || (overridesMaterial && !(opacity > 0.0f)))
+					continue;
+				auto *model = W3DDisplay::m_assetManager->Create_Render_Obj(modelName.c_str(), 1.0f, 0);
+				if (!model)
+					break;
+				Matrix3D transform(true);
+				if (local)
+					transform = *local;
+				const Real angle = -particle->getAngle();
+				if (rotation == ParticleSystemTemplate::ROTATION_X)
+					transform.Rotate_X(angle);
+				else if (rotation == ParticleSystemTemplate::ROTATION_Y)
+					transform.Rotate_Y(angle);
+				else if (rotation == ParticleSystemTemplate::ROTATION_Z)
+					transform.Rotate_Z(angle);
+				else if (rotation == ParticleSystemTemplate::ROTATION_VIEW)
+				{
+					const Vector3 axis(particle->m_vel.x, -particle->m_vel.y, particle->m_vel.z);
+					const Real length2 = axis.Length2();
+					if (length2 > 0.0f)
+					{
+						const Matrix3D base(transform);
+						Matrix3D::Multiply(base, Matrix3D(axis / WWMath::Sqrt(length2), angle), &transform);
+					}
+				}
+				const auto *position = particle->getPosition();
+				transform.Scale(size.x, size.y, size.z);
+				transform.Set_Translation(Vector3(position->x, position->y, position->z));
+				if (overridesMaterial)
+				{
+					unsigned tint = 0xFFFFFFFF;
+					if (materialMode != MaterialMode::Opacity)
+					{
+						const auto *color = particle->getColor();
+						const auto channel = [](Real value) { return static_cast<unsigned>(std::clamp(value, 0.0f, 1.0f) * 255.0f); };
+						tint = 0xFF000000 | channel(color->red) << 16 | channel(color->green) << 8 | channel(color->blue);
+					}
+					setModelParticleAppearance(*model, opacity, tint, materialMode == MaterialMode::Emissive);
+				}
+				ModelParticleEntry entry;
+				entry.model = model;
+				entry.position.Set(position->x, position->y, position->z);
+				entry.margin = std::max({size.x, size.y, size.z}) * 50.0f;
+				entry.transform = transform;
+				if (definition)
+					entry.templateName = definition->getName().str();
+				entry.systemID = system->getSystemID();
+				entry.angle = particle->getAngle();
+				entry.hasTarget = target != nullptr;
+				m_renderSnapshot->models.push_back(std::move(entry));
 			}
-			if (!visible)
-				continue;
-		}
-		const std::string name = usesModel ? particleModelName(*system) : system->getParticleTypeName().str();
-		if (!(usesModel ? m_preparedModels : m_preparedTextures).insert(name).second)
 			continue;
-		if (usesModel)
+		}
+
+		if (usesGpu)
 		{
-			RenderObjClass *model = W3DDisplay::m_assetManager->Create_Render_Obj(name.c_str(), 1.0f, 0);
-			REF_PTR_RELEASE(model);
+			if (!definition->canDrawGpuParticles())
+				continue;
+			GpuParticleSystemSnapshot gpu;
+			gpu.texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(system->getParticleTypeName().str()));
+			gpu.templateName = definition->getName();
+			gpu.shaderType = system->getShaderType();
+			gpu.canDrawGpu = true;
+			gpu.settings = definition->getGpuDrawSettings(*system->getFirstParticle(),
+				system->getSizeMultiplier() * TheGlobalData->m_particleScale);
+			gpu.gpuFramesPerRow = definition->getGpuFramesPerRow();
+			const double speed = static_cast<double>(definition->getGpuSpeedMultiplier());
+			const double frames = static_cast<double>(definition->getGpuTotalFrames());
+			const bool hasAlphaKeys = definition->hasGpuAlphaKeys();
+			for (Particle *particle = system->getFirstParticle(); particle; particle = particle->m_systemNext)
+			{
+				if (!particle->m_lifetime)
+					continue;
+				gpu.spawns.push_back({
+					particle->getGpuSpawnPosition(),
+					particle->getGpuSpawnVelocity(),
+					particle->m_lifetime,
+					particle->getCreateTimestamp(),
+					particle->getGpuSeed()
+				});
+				const auto &pos = *particle->getPosition();
+				const Real size = particle->getSize();
+				if (size > 0.0f)
+				{
+					const auto &color = *particle->getColor();
+					const Real alpha = hasAlphaKeys ? particle->getAlpha() : 1.0f;
+					const Real angle = std::isfinite(particle->getAngle()) ? std::fmod(particle->getAngle(), TWO_PI) : 0.0f;
+					const uint8 angleByte = static_cast<uint8>(static_cast<Int>(angle * 256.0f / TWO_PI));
+					const double age = static_cast<double>(particle->getElapsedFrames());
+					const uint8 frameByte = frames > 0.0 ? static_cast<uint8>(std::fmod(age * speed, frames)) : 0;
+					gpu.fallback.push_back({
+						Vector3(pos.x, pos.y, pos.z),
+						size,
+						Vector4(color.red, color.green, color.blue, alpha),
+						angleByte,
+						frameByte
+					});
+				}
+			}
+			if (!gpu.spawns.empty())
+				m_renderSnapshot->gpuSystems.push_back(std::move(gpu));
 			continue;
 		}
-		RefCountPtr<TextureClass> texture;
-		texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(name.c_str()));
-		RetailFX::nativeTexture(texture.Peek());
+
+		CpuParticleSystemSnapshot cpu;
+		cpu.usingSmudge = system->isUsingSmudge();
+		if (cpu.usingSmudge && !drawSmudge)
+			continue;
+		if (!cpu.usingSmudge)
+			cpu.texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(system->getParticleTypeName().str()));
+		cpu.shaderType = system->getShaderType();
+		cpu.alignment = system->getParticleAlignment();
+		cpu.priority = system->getPriority();
+		cpu.volumeParticleDepth = system->getVolumeParticleDepth();
+		cpu.systemID = system->getSystemID();
+		cpu.usingParticles = system->isUsingParticles();
+		cpu.usingStreak = system->isUsingStreak();
+		cpu.usingVolumeParticles = system->isUsingVolumeParticles();
+		cpu.directedStreak = system->isUsingStreak() && system->getRetailTargetEndpoint();
+		cpu.fieldParticle = system->isFieldParticle();
+		for (Particle *p = system->getFirstParticle(); p; p = p->m_systemNext)
+		{
+			const Coord3D *pos = p->getPosition();
+			const RGBColor *color = p->getColor();
+			CpuParticleTuple tuple;
+			tuple.pos.Set(pos->x, pos->y, pos->z);
+			tuple.size = p->getSize();
+			tuple.rgba.Set(color->red, color->green, color->blue, p->getAlpha());
+			tuple.angleByte = static_cast<uint8>(p->getAngle() * 255.0f / (2.0f * PI));
+			tuple.personality = p->getPersonality();
+			if (cpu.usingSmudge && TheSmudgeManager)
+				tuple.smudge = TheSmudgeManager->findSmudge(p);
+			cpu.particles.push_back(tuple);
+		}
+		if (!cpu.particles.empty())
+			m_renderSnapshot->cpuSystems.push_back(std::move(cpu));
 	}
 }
 
-UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
+UnsignedInt W3DParticleSystemManager::drawGpuParticles(const GpuParticleSystemSnapshot &system, UnsignedInt clientFrame)
 {
-	const auto *definition = system.getTemplate();
-	const auto *first = system.getFirstParticle();
-	if (!definition->canDrawGpuParticles() || !first || !W3DDisplay::m_assetManager)
+	if (!system.canDrawGpu || system.spawns.empty() || !system.texture)
 		return 0;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
@@ -308,9 +520,7 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 	loadGpuParticlePass(device);
 	if (!m_gpuParticlePass)
 		return 0;
-	RefCountPtr<TextureClass> texture;
-	texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(system.getParticleTypeName().str()));
-	auto *atlas = RetailFX::nativeTexture(texture.Peek());
+	auto *atlas = RetailFX::nativeTexture(system.texture.Peek());
 	auto *device8 = DX8Wrapper::_Get_D3D_Device8();
 	D3DXMATRIX world, view, projection, inverseView, viewProjection;
 	if (!atlas || FAILED(device8->GetTransform(D3DTS_VIEW, &view)) ||
@@ -319,8 +529,7 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 	D3DXMatrixIdentity(&world);
 	D3DXMatrixMultiply(&viewProjection, &view, &projection);
 	const auto fog = RetailFX::fogBindings(device8);
-	const auto settings = definition->getGpuDrawSettings(*first, system.getSizeMultiplier() * TheGlobalData->m_particleScale);
-	const auto frame = TheGameClient->getFrame();
+	const auto &settings = system.settings;
 	const RetailFX::SetBinding setBinding = [&](const auto &binding, auto values, auto) {
 		const auto copy = [&](const auto &registers) {
 			std::copy_n(registers.begin(), std::min(registers.size(), values.size()), values.begin());
@@ -333,34 +542,30 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 		else if (binding.name == "View") RetailFX::writeMatrix(values, view);
 		else if (binding.name == "ViewI") RetailFX::writeMatrix(values, inverseView);
 		else if (binding.name == "WorldViewProjection") RetailFX::writeMatrix(values, viewProjection);
-		else if (binding.name == "Time" && !values.empty()) values[0][0] = static_cast<Real>(frame) / 30.0f;
+		else if (binding.name == "Time" && !values.empty()) values[0][0] = static_cast<Real>(clientFrame) / 30.0f;
 	};
 	std::vector<RetailFX::GpuParticleVertex> vertices;
 	std::vector<uint16_t> indices;
-	const size_t capacity = std::min<UnsignedInt>(system.getParticleCount(), MAX_POINTS_PER_GROUP);
+	const size_t capacity = std::min<size_t>(system.spawns.size(), MAX_POINTS_PER_GROUP);
 	vertices.reserve(capacity * 4);
 	indices.reserve(capacity * 6);
 	UnsignedInt drawn = 0;
 	const auto draw = [&] {
 		if (!indices.empty() && m_gpuParticlePass->draw(device, atlas, vertices, indices, setBinding,
-				texture ? texture->Peek_D3D_Base_Texture() : nullptr))
+				system.texture ? system.texture->Peek_D3D_Base_Texture() : nullptr))
 			drawn += static_cast<UnsignedInt>(vertices.size() / 4);
 		vertices.clear();
 		indices.clear();
 	};
-	for (const Particle *particle = first; particle; particle = particle->m_systemNext)
+	for (const auto &spawn : system.spawns)
 	{
-		if (!particle->m_lifetime)
-			continue;
-		const auto &position = particle->getGpuSpawnPosition();
-		const auto &velocity = particle->getGpuSpawnVelocity();
 		const auto base = static_cast<uint16_t>(vertices.size());
 		for (unsigned corner = 0; corner < 4; ++corner)
 		{
 			vertices.push_back({
-				{position.x, position.y, position.z, static_cast<Real>(particle->m_lifetime)},
-				{velocity.x, velocity.y, velocity.z, static_cast<Real>(particle->getCreateTimestamp())},
-				{particle->getGpuSeed(), static_cast<Real>(corner)}
+				{spawn.position.x, spawn.position.y, spawn.position.z, static_cast<Real>(spawn.lifetime)},
+				{spawn.velocity.x, spawn.velocity.y, spawn.velocity.z, static_cast<Real>(spawn.createTimestamp)},
+				{spawn.seed, static_cast<Real>(corner)}
 			});
 		}
 		for (const unsigned index : {0, 1, 2, 0, 2, 3})
@@ -370,40 +575,33 @@ UnsignedInt W3DParticleSystemManager::drawGpuParticles(ParticleSystem &system)
 	}
 	draw();
 	if (drawn && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") &&
-		std::find(m_tracedGpuTemplates.begin(), m_tracedGpuTemplates.end(), definition->getName()) == m_tracedGpuTemplates.end())
+		std::find(m_tracedGpuTemplates.begin(), m_tracedGpuTemplates.end(), system.templateName) == m_tracedGpuTemplates.end())
 	{
-		m_tracedGpuTemplates.push_back(definition->getName());
-		std::fprintf(stderr, "[RetailFX] Drew GPUParticle Default (%s, %u)\n", definition->getName().str(), drawn);
+		m_tracedGpuTemplates.push_back(system.templateName);
+		std::fprintf(stderr, "[RetailFX] Drew GPUParticle Default (%s, %u)\n", system.templateName.str(), drawn);
 	}
 	return drawn;
 }
 
-UnsignedInt W3DParticleSystemManager::drawGpuFallback(RenderInfoClass &rinfo, ParticleSystem &system)
+UnsignedInt W3DParticleSystemManager::drawGpuFallback(RenderInfoClass &rinfo, const GpuParticleSystemSnapshot &system)
 {
-	const auto &definition = *system.getTemplate();
-	const auto rows = definition.getGpuFramesPerRow();
-	if (!system.getFirstParticle() || !W3DDisplay::m_assetManager || rows > 16 || !std::has_single_bit(rows))
+	const auto rows = system.gpuFramesPerRow;
+	if (system.fallback.empty() || !system.texture || rows > 16 || !std::has_single_bit(rows))
 		return 0;
-	RefCountPtr<TextureClass> texture;
-	texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(system.getParticleTypeName().str()));
-	if (!texture)
-		return 0;
-	if (!texture->Is_Initialized())
-		texture->Init();
-	if (texture->Is_Missing_Texture())
+	if (!system.texture->Is_Initialized())
+		system.texture->Init();
+	if (system.texture->Is_Missing_Texture())
 		return 0;
 	if (!m_gpuFrameBuffer)
 		m_gpuFrameBuffer.Assign_No_Add_Ref(NEW_REF(ShareBufferClass<uint8>, (MAX_POINTS_PER_GROUP, "GpuParticleFrames")));
-	m_pointGroup->Set_Texture(texture.Peek());
-	m_pointGroup->Set_Shader(system.getShaderType() == ParticleSystemInfo::ADDITIVE ?
+	m_pointGroup->Set_Texture(system.texture.Peek());
+	m_pointGroup->Set_Shader(system.shaderType == ParticleSystemInfo::ADDITIVE ?
 		ShaderClass::_PresetAdditiveSpriteShader : ShaderClass::_PresetAlphaSpriteShader);
 	m_pointGroup->Set_Flag(PointGroupClass::TRANSFORM, true);
 	m_pointGroup->Set_Point_Mode(PointGroupClass::QUADS);
 	m_pointGroup->Set_Billboard(true);
 	m_pointGroup->Set_Frame_Row_Column_Count_Log2(static_cast<uint8>(std::countr_zero(rows)));
 	const auto &bounds = m_currentBoundingBox;
-	const auto speed = static_cast<double>(definition.getGpuSpeedMultiplier());
-	const auto frames = static_cast<double>(definition.getGpuTotalFrames());
 	UnsignedInt count = 0, drawn = 0;
 	const auto flush = [&] {
 		if (!count)
@@ -413,23 +611,17 @@ UnsignedInt W3DParticleSystemManager::drawGpuFallback(RenderInfoClass &rinfo, Pa
 		drawn += count;
 		count = 0;
 	};
-	for (Particle *particle = system.getFirstParticle(); particle; particle = particle->m_systemNext)
+	for (const auto &particle : system.fallback)
 	{
-		const auto &pos = *particle->getPosition();
-		const Real size = particle->getSize();
-		if (!particle->m_lifetime || !(size > 0.0f) || WWMath::Fabs(pos.x - bounds.Center.X) > bounds.Extent.X + size ||
-			WWMath::Fabs(pos.y - bounds.Center.Y) > bounds.Extent.Y + size ||
-			WWMath::Fabs(pos.z - bounds.Center.Z) > bounds.Extent.Z + size)
+		if (WWMath::Fabs(particle.pos.X - bounds.Center.X) > bounds.Extent.X + particle.size ||
+			WWMath::Fabs(particle.pos.Y - bounds.Center.Y) > bounds.Extent.Y + particle.size ||
+			WWMath::Fabs(particle.pos.Z - bounds.Center.Z) > bounds.Extent.Z + particle.size)
 			continue;
-		const auto &color = *particle->getColor();
-		const auto alpha = definition.hasGpuAlphaKeys() ? particle->getAlpha() : 1.0f;
-		m_posBuffer->Get_Array()[count] = Vector3(pos.x, pos.y, pos.z);
-		m_sizeBuffer->Get_Array()[count] = size;
-		m_RGBABuffer->Get_Array()[count] = Vector4(color.red, color.green, color.blue, alpha);
-		const Real angle = std::isfinite(particle->getAngle()) ? std::fmod(particle->getAngle(), TWO_PI) : 0.0f;
-		m_angleBuffer->Get_Array()[count] = static_cast<uint8>(static_cast<Int>(angle * 256.0f / TWO_PI));
-		const auto age = static_cast<double>(particle->getElapsedFrames());
-		m_gpuFrameBuffer->Get_Array()[count] = static_cast<uint8>(std::fmod(age * speed, frames));
+		m_posBuffer->Get_Array()[count] = particle.pos;
+		m_sizeBuffer->Get_Array()[count] = particle.size;
+		m_RGBABuffer->Get_Array()[count] = particle.rgba;
+		m_angleBuffer->Get_Array()[count] = particle.angleByte;
+		m_gpuFrameBuffer->Get_Array()[count] = particle.frameByte;
 		if (++count == MAX_POINTS_PER_GROUP)
 			flush();
 	}
@@ -492,279 +684,174 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		TheSmudgeManager->resetDraw();
 	}
 
-	// Number of particles/points being rendered.
 	UnsignedInt pointCount = 0;
-
-	ParticleSystemManager::ParticleSystemList &particleSysList = getAllParticleSystems();
-	if (RetailFileLayers::enabled())
-		renderModelParticles(rinfo, particleSysList, bbox);
-	std::vector<Particle *> visibleParticles;
-	for( ParticleSystemManager::ParticleSystemListIt it = particleSysList.begin(); it != particleSysList.end(); ++it)
+	if (m_renderSnapshot)
 	{
-		ParticleSystem *sys = (*it);
-		if (!sys) {
-			continue;
-		}
-		if (RetailFileLayers::enabled() && !sys->isUsingSmudge() && sys->getTemplate() && sys->getTemplate()->usesGpuDraw())
+		const auto &snapshot = *m_renderSnapshot;
+		if (RetailFileLayers::enabled())
+			renderModelParticles(rinfo, snapshot, bbox);
+		for (const auto &gpuSys : snapshot.gpuSystems)
 		{
 			flushParticleBatch(rinfo, pointCount);
-			if (sys->getTemplate()->canDrawGpuParticles())
-			{
-				const auto drawn = drawGpuParticles(*sys);
-				m_onScreenParticleCount += drawn ? drawn : drawGpuFallback(rinfo, *sys);
-			}
-			continue;
+			const auto drawn = drawGpuParticles(gpuSys, snapshot.clientFrame);
+			m_onScreenParticleCount += drawn ? drawn : drawGpuFallback(rinfo, gpuSys);
 		}
-
-		// only look at particle/point style systems
-		if (sys->isUsingDrawables())
-			continue;
-
-		const Bool directedStreak = sys->isUsingStreak() && sys->getRetailTargetEndpoint();
-		AABoxClass streakBounds;
-		visibleParticles.clear();
-		for (Particle* vp = sys->getFirstParticle(); vp; vp = vp->m_systemNext)
+		std::vector<const CpuParticleTuple *> visibleParticles;
+		for (const auto &sys : snapshot.cpuSystems)
 		{
-			const Coord3D* pos = vp->getPosition();
-			const Real psize = vp->getSize();
-
-			if (directedStreak)
+			AABoxClass streakBounds;
+			visibleParticles.clear();
+			for (const auto &vp : sys.particles)
 			{
-				const AABoxClass pointBounds(Vector3(pos->x, pos->y, pos->z), Vector3(psize, psize, psize));
-				if (visibleParticles.empty())
-					streakBounds = pointBounds;
-				else
-					streakBounds.Add_Box(pointBounds);
-				visibleParticles.push_back(vp);
-				continue;
-			}
-
-			if (WWMath::Fabs(pos->x - bcX) > (beX + psize) ||
-				WWMath::Fabs(pos->y - bcY) > (beY + psize) ||
-				WWMath::Fabs(pos->z - bcZ) > (beZ + psize))
-			{
-				continue;
-			}
-
-			visibleParticles.push_back(vp);
-		}
-
-		if (visibleParticles.empty() || (directedStreak && CollisionMath::Overlap_Test(frustum, streakBounds) == CollisionMath::OUTSIDE))
-			continue;
-
-		if (sys->isUsingSmudge())
-		{
-			if (!drawSmudge)
-				continue;
-
-			for (Particle *p : visibleParticles)
-			{
-				if (Smudge *smudge = TheSmudgeManager->findSmudge(p))
+				if (sys.directedStreak)
 				{
-					smudge->m_draw = true;
+					const AABoxClass pointBounds(vp.pos, Vector3(vp.size, vp.size, vp.size));
+					if (visibleParticles.empty())
+						streakBounds = pointBounds;
+					else
+						streakBounds.Add_Box(pointBounds);
+					visibleParticles.push_back(&vp);
+					continue;
 				}
-			}
-			continue;
-		}
-
-		// TheSuperHackers @performance Ronin/Mauller 09/08/2026 Implement batched rendering for similar particles.
-		// Particles with the same properties will now be batched onto a single texture surface before being drawn.
-		// If a different particle type appears before the batch is filled, the previous batch will be drawn first.
-		RefCountPtr<TextureClass> texture;
-		texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(sys->getParticleTypeName().str()));
-
-		const Bool canBatch = sys->isUsingParticles();
-		const Bool batchDone = finishedBatch(*sys, texture);
-		if (!canBatch || batchDone)
-		{
-			flushParticleBatch(rinfo, pointCount);
-		}
-
-		// setup a new particle batch texture if prior batch was flushed.
-		if (canBatch && m_batchTexture == nullptr)
-		{
-			initializeBatch(*sys, texture);
-		}
-
-		UnsignedInt startCount = pointCount;
-
-		// build W3D particle buffer
-		Vector3 *posArray = m_posBuffer->Get_Array();
-		Real *sizeArray = m_sizeBuffer->Get_Array();
-		Vector4 *RGBAArray = m_RGBABuffer->Get_Array();
-		uint8 *angleArray = m_angleBuffer->Get_Array();
-		const Coord3D *pos;
-		const RGBColor *color;
-		Real psize;
-
-
-
-		for (Particle *p : visibleParticles)
-		{
-			pos = p->getPosition();
-			psize = p->getSize();
-
-			m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->isFieldParticle() );
-
-			//@todo lorenzen sez: use pointer arithmetic for these arrays
-			personalities[pointCount] = p->getPersonality();
-
-			posArray[pointCount].X = pos->x;
-			posArray[pointCount].Y = pos->y;
-			posArray[pointCount].Z = pos->z;
-
-			sizeArray[pointCount] = psize;
-
-			color = p->getColor();
-			RGBAArray[pointCount].X = color->red;
-			RGBAArray[pointCount].Y = color->green;
-			RGBAArray[pointCount].Z = color->blue;
-			RGBAArray[pointCount].W = p->getAlpha();
-
-			angleArray[pointCount] = (uint8)(p->getAngle() * 255.0f / (2.0f * PI));
-
-			if (++pointCount == MAX_POINTS_PER_GROUP)
-			{
-				if (!canBatch)
+				if (WWMath::Fabs(vp.pos.X - bcX) > (beX + vp.size) ||
+					WWMath::Fabs(vp.pos.Y - bcY) > (beY + vp.size) ||
+					WWMath::Fabs(vp.pos.Z - bcZ) > (beZ + vp.size))
 				{
-					break;
+					continue;
 				}
+				visibleParticles.push_back(&vp);
+			}
 
-				// TheSuperHackers @info The Buffer is full mid-system so draw what we have and carry on with the SAME system.
-				// This prevents particles being dropped. Bank the stats first as the flush resets count to 0.
-				m_onScreenParticleCount += (pointCount - startCount);
+			if (visibleParticles.empty() || (sys.directedStreak && CollisionMath::Overlap_Test(frustum, streakBounds) == CollisionMath::OUTSIDE))
+				continue;
+
+			if (sys.usingSmudge)
+			{
+				if (!drawSmudge)
+					continue;
+				for (const auto *p : visibleParticles)
+				{
+					if (p->smudge)
+						p->smudge->m_draw = true;
+				}
+				continue;
+			}
+
+			const Bool canBatch = sys.usingParticles;
+			const Bool batchDone = finishedBatch(sys.shaderType, sys.alignment, sys.texture);
+			if (!canBatch || batchDone)
 				flushParticleBatch(rinfo, pointCount);
-				initializeBatch(*sys, texture);
+			if (canBatch && m_batchTexture == nullptr)
+				initializeBatch(sys.shaderType, sys.alignment, sys.texture);
+
+			UnsignedInt startCount = pointCount;
+			Vector3 *posArray = m_posBuffer->Get_Array();
+			Real *sizeArray = m_sizeBuffer->Get_Array();
+			Vector4 *RGBAArray = m_RGBABuffer->Get_Array();
+			uint8 *angleArray = m_angleBuffer->Get_Array();
+
+			for (const auto *p : visibleParticles)
+			{
+				m_fieldParticleCount += (sys.priority == AREA_EFFECT && sys.fieldParticle);
+				personalities[pointCount] = p->personality;
+				posArray[pointCount] = p->pos;
+				sizeArray[pointCount] = p->size;
+				RGBAArray[pointCount] = p->rgba;
+				angleArray[pointCount] = p->angleByte;
+
+				if (++pointCount == MAX_POINTS_PER_GROUP)
+				{
+					if (!canBatch)
+						break;
+					m_onScreenParticleCount += (pointCount - startCount);
+					flushParticleBatch(rinfo, pointCount);
+					initializeBatch(sys.shaderType, sys.alignment, sys.texture);
+					startCount = 0;
+				}
+			}
+
+			if (pointCount == startCount)
+				continue;
+
+			const UnsignedInt volumeParticleDepth = sys.volumeParticleDepth;
+
+			if (sys.usingStreak && (pointCount >= 2))
+			{
+				if (sys.directedStreak && std::getenv("GENERALSX_TEST_LIGHTNING"))
+				{
+					const auto &first = posArray[0];
+					const auto &last = posArray[pointCount - 1];
+					std::fprintf(stderr, "TEST lightning frame=%u id=%d points=%u first=%.3f,%.3f,%.3f last=%.3f,%.3f,%.3f\n",
+						snapshot.clientFrame, sys.systemID, pointCount, first.X, first.Y, first.Z, last.X, last.Y, last.Z);
+				}
+				m_streakLine->Reset_Line();
+				m_streakLine->Set_Texture(sys.texture.Peek());
+				switch (sys.shaderType)
+				{
+					case ParticleSystemInfo::ADDITIVE:
+						m_streakLine->Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
+						break;
+					case ParticleSystemInfo::ALPHA:
+						m_streakLine->Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
+						break;
+					case ParticleSystemInfo::ALPHA_TEST:
+						m_streakLine->Set_Shader(ShaderClass::_PresetATestSpriteShader);
+						break;
+					case ParticleSystemInfo::MULTIPLY:
+						m_streakLine->Set_Shader(ShaderClass::_PresetMultiplicativeSpriteShader);
+						break;
+				}
+				m_streakLine->Set_LocsWidthsColors(
+					pointCount,
+					m_posBuffer->Get_Array(),
+					m_sizeBuffer->Get_Array(),
+					m_RGBABuffer->Get_Array(),
+					&personalities[0]);
+				RGBAArray[0].X = 0;
+				RGBAArray[0].Y = 0;
+				RGBAArray[0].Z = 0;
+				RGBAArray[0].W = 0;
+				m_streakLine->Render(rinfo);
+				m_onScreenParticleCount += (pointCount - startCount);
+				pointCount = startCount;
+			}
+			else if (sys.usingStreak && (pointCount == 1))
+			{
+				m_onScreenParticleCount += (pointCount - startCount);
+				initializeBatch(sys.shaderType, sys.alignment, sys.texture);
+				flushParticleBatch(rinfo, pointCount);
 				startCount = 0;
 			}
-		}
-
-		if (pointCount == startCount)
-		{
-			continue;	//this system has no particles to render
-		}
-
-		const UnsignedInt volumeParticleDepth = sys->getVolumeParticleDepth();
-
-		// Handle drawing streak type particles.
-		if ( sys->isUsingStreak() && (pointCount >= 2) )
-		{
-			if (directedStreak && std::getenv("GENERALSX_TEST_LIGHTNING"))
+			else if (sys.usingVolumeParticles && volumeParticleDepth > DEFAULT_VOLUME_PARTICLE_DEPTH)
 			{
-				const auto& first = posArray[0];
-				const auto& last = posArray[pointCount - 1];
-				std::fprintf(stderr, "TEST lightning frame=%u id=%d points=%u first=%.3f,%.3f,%.3f last=%.3f,%.3f,%.3f\n",
-					TheGameClient->getFrame(), sys->getSystemID(), pointCount, first.X, first.Y, first.Z, last.X, last.Y, last.Z);
-			}
-			m_streakLine->Reset_Line();
-
-			m_streakLine->Set_Texture( texture.Peek() );
-			switch( sys->getShaderType() )
-			{
-				case ParticleSystemInfo::ADDITIVE:
-					m_streakLine->Set_Shader( ShaderClass::_PresetAdditiveSpriteShader );
-					break;
-				case ParticleSystemInfo::ALPHA:
-					m_streakLine->Set_Shader( ShaderClass::_PresetAlphaSpriteShader );
-					break;
-				case ParticleSystemInfo::ALPHA_TEST:
-					m_streakLine->Set_Shader( ShaderClass::_PresetATestSpriteShader );
-					break;
-				case ParticleSystemInfo::MULTIPLY:
-					m_streakLine->Set_Shader( ShaderClass::_PresetMultiplicativeSpriteShader );
-					break;
+				m_pointGroup->Set_Texture(sys.texture.Peek());
+				m_pointGroup->Set_Flag(PointGroupClass::TRANSFORM, true);
+				switch (sys.shaderType)
+				{
+					case ParticleSystemInfo::ADDITIVE:
+						m_pointGroup->Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
+						break;
+					case ParticleSystemInfo::ALPHA:
+						m_pointGroup->Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
+						break;
+					case ParticleSystemInfo::ALPHA_TEST:
+						m_pointGroup->Set_Shader(ShaderClass::_PresetATestSpriteShader);
+						break;
+					case ParticleSystemInfo::MULTIPLY:
+						m_pointGroup->Set_Shader(ShaderClass::_PresetMultiplicativeSpriteShader);
+						break;
+				}
+				m_pointGroup->Set_Point_Mode(PointGroupClass::QUADS);
+				m_pointGroup->Set_Arrays(m_posBuffer, m_RGBABuffer, nullptr, m_sizeBuffer, m_angleBuffer, nullptr, pointCount);
+				m_pointGroup->Set_Billboard(sys.alignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD);
+				m_pointGroup->Set_Point_Frame(0);
+				m_pointGroup->RenderVolumeParticle(rinfo, volumeParticleDepth);
+				m_onScreenParticleCount += (pointCount - startCount);
+				pointCount = startCount;
 			}
 
-			//UPDATE THE STREAK'S ARRAYS
-			m_streakLine->Set_LocsWidthsColors(
-				pointCount,
-				m_posBuffer->Get_Array(),
-				m_sizeBuffer->Get_Array(),
-				m_RGBABuffer->Get_Array(),
-				&personalities[0]
-				);
-
-			//WWASSERT( m_streakLine->Get_Num_Points() == pointCount );
-
-			// This is the happy place for this!
-			RGBAArray[0].X = 0;//eliminates the scissor edge on the trailing edge of the streak
-			RGBAArray[0].Y = 0;
-			RGBAArray[0].Z = 0;
-			RGBAArray[0].W = 0;
-
-
-			//RENDER STREAK!
-			m_streakLine->Render( rinfo );
 			m_onScreenParticleCount += (pointCount - startCount);
-			pointCount = startCount;
 		}
-		// Handle lone streak type particles by drawing them as regular particles.
-		else if (sys->isUsingStreak() && (pointCount == 1))
-		{
-			m_onScreenParticleCount += (pointCount - startCount);
-			initializeBatch(*sys, texture);
-			flushParticleBatch(rinfo, pointCount);
-			startCount = 0;
-		}
-		// Handle volumetric type particle systems.
-		else if( sys->isUsingVolumeParticles() && volumeParticleDepth > DEFAULT_VOLUME_PARTICLE_DEPTH )
-		{
-			m_pointGroup->Set_Texture( texture.Peek() );
-			m_pointGroup->Set_Flag( PointGroupClass::TRANSFORM, true );	// transform to screen space
-
-			switch( sys->getShaderType() )
-			{
-				case ParticleSystemInfo::ADDITIVE:
-					m_pointGroup->Set_Shader( ShaderClass::_PresetAdditiveSpriteShader );
-					break;
-				case ParticleSystemInfo::ALPHA:
-					m_pointGroup->Set_Shader( ShaderClass::_PresetAlphaSpriteShader );
-					break;
-				case ParticleSystemInfo::ALPHA_TEST:
-					m_pointGroup->Set_Shader( ShaderClass::_PresetATestSpriteShader );
-					break;
-				case ParticleSystemInfo::MULTIPLY:
-					m_pointGroup->Set_Shader( ShaderClass::_PresetMultiplicativeSpriteShader );
-					break;
-			}
-
-			/// @todo Use both QUADS and TRIS for particles
-			m_pointGroup->Set_Point_Mode( PointGroupClass::QUADS );
-			m_pointGroup->Set_Arrays( m_posBuffer, m_RGBABuffer, nullptr, m_sizeBuffer, m_angleBuffer, nullptr, pointCount );
-			m_pointGroup->Set_Billboard(sys->getParticleAlignment() == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD);
-
-			/// @todo Support animated texture particles
-			/// @todo lorenzen sez: unimplemented code wastes cpu cycles
-			m_pointGroup->Set_Point_Frame( 0 );
-
-			m_pointGroup->RenderVolumeParticle( rinfo, volumeParticleDepth);
-			m_onScreenParticleCount += (pointCount - startCount);
-			pointCount = startCount;
-		}
-
-
-		/// @todo lorenzen sez: this should be debug only:
-		//add particle count to total
-		m_onScreenParticleCount += (pointCount - startCount);
-
-	/*
-		// draw the wind vector for this particle system on the screen
-		UnsignedInt width = TheDisplay->getWidth();
-		UnsignedInt height = TheDisplay->getHeight();
-		Coord3D worldStart, worldEnd;
-		ICoord2D pixelStart, pixelEnd;
-		sys->getPosition( &worldStart );
-		worldEnd.x = Cos( sys->getWindAngle() ) * 50.0f + worldStart.x;
-		worldEnd.y = Sin( sys->getWindAngle() ) * 50.0f + worldStart.y;
-		worldEnd.z = worldStart.z;
-		TheTacticalView->worldToScreen( &worldStart, &pixelStart );
-		TheTacticalView->worldToScreen( &worldEnd, &pixelEnd );
-		Color colorStart = GameMakeColor( 255, 255, 255, 255 );
-		Color colorEnd = GameMakeColor( 255, 128, 128, 255 );
-		TheDisplay->drawLine( pixelStart.x, pixelStart.y, pixelEnd.x, pixelEnd.y, 1.0f, colorStart, colorEnd );
-	*/
-
-
 	}
 
 	flushParticleBatch(rinfo, pointCount);
@@ -772,25 +859,26 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	if (TheSnowManager)
 		((W3DSnowManager *)TheSnowManager)->render(rinfo);
 
-	//Now process screen smudges which are particles that distort the background behind them.
-	if(TheSmudgeManager)
+	if (TheSmudgeManager)
 	{
 		((W3DSmudgeManager *)TheSmudgeManager)->render(rinfo);
 	}
 }
 
-Bool W3DParticleSystemManager::finishedBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture)
+Bool W3DParticleSystemManager::finishedBatch(ParticleSystemInfo::ParticleShaderType shaderType,
+	ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture)
 {
 	return texture.Peek() != m_batchTexture.Peek() ||
-		system.getShaderType() != m_batchShaderType ||
-		system.getParticleAlignment() != m_batchParticleAlignment;
+		shaderType != m_batchShaderType ||
+		alignment != m_batchParticleAlignment;
 }
 
-void W3DParticleSystemManager::initializeBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture)
+void W3DParticleSystemManager::initializeBatch(ParticleSystemInfo::ParticleShaderType shaderType,
+	ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture)
 {
 	m_batchTexture = texture;
-	m_batchShaderType = system.getShaderType();
-	m_batchParticleAlignment = system.getParticleAlignment();
+	m_batchShaderType = shaderType;
+	m_batchParticleAlignment = alignment;
 }
 
 void W3DParticleSystemManager::flushParticleBatch(RenderInfoClass& rinfo, UnsignedInt& pointCount)

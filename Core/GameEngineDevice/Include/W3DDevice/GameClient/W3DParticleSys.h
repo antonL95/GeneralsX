@@ -41,11 +41,9 @@
 class W3DBillboardParticles;
 class W3DTerrainParticles;
 namespace RetailFX { class GpuParticlePass; }
+struct ParticleRenderSnapshot;
+struct GpuParticleSystemSnapshot;
 
-//=============================================================================
-/** W3D implementation of the game display which is responsible for creating
-  * all interaction with the screen and updating the display
-	*/
 class W3DParticleSystemManager : public ParticleSystemManager
 {
 
@@ -61,17 +59,18 @@ public:
 	virtual Int getOnScreenParticleCount() override { return m_onScreenParticleCount; }
 
 private:
-	Bool finishedBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture);
-	void initializeBatch(const ParticleSystem& system, const RefCountPtr<TextureClass>& texture);
+	Bool finishedBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
+	void initializeBatch(ParticleSystemInfo::ParticleShaderType shaderType, ParticleSystemInfo::ParticleAlignmentType alignment, const RefCountPtr<TextureClass>& texture);
 	void flushParticleBatch(RenderInfoClass& rinfo, UnsignedInt& pointCount);
 	void loadGpuParticlePass(void *device);
-	UnsignedInt drawGpuParticles(ParticleSystem &system);
-	UnsignedInt drawGpuFallback(RenderInfoClass &rinfo, ParticleSystem &system);
+	UnsignedInt drawGpuParticles(const GpuParticleSystemSnapshot &system, UnsignedInt clientFrame);
+	UnsignedInt drawGpuFallback(RenderInfoClass &rinfo, const GpuParticleSystemSnapshot &system);
 
 	enum { MAX_POINTS_PER_GROUP = 512 };
 
-	RefCountPtr<TextureClass> m_batchTexture;		///< the texture used as the drawing surface for batched particle draws
+	RefCountPtr<TextureClass> m_batchTexture;
 	std::unique_ptr<RetailFX::GpuParticlePass> m_gpuParticlePass;
+	std::unique_ptr<ParticleRenderSnapshot> m_renderSnapshot;
 	void *m_gpuEffectDevice = nullptr;
 	std::set<std::string> m_preparedModels;
 	std::set<std::string> m_preparedTextures;
