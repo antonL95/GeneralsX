@@ -282,7 +282,8 @@ bool makeGeometry(const PolygonTrigger &polygon, std::vector<RetailFX::WaterVert
 
 RetailFX::LiveWater::LiveWater(W3DLayerFrame &layer)
 	: m_layer(layer), m_world(layer.Device(), layer.Device().Caps().depth24Stencil8
-		? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8), m_copy(layer.Device())
+		? Render::PixelFormat::Depth24Stencil8 : Render::PixelFormat::Depth32FloatStencil8),
+	  m_copy(layer.Device()), m_overlay(layer.Device())
 {
 }
 
@@ -495,6 +496,31 @@ void RetailFX::LiveWater::Draw_River(int polygonId, std::span<const RiverWaterVe
 	if (!entry.pass->Draw_Raw(std::as_bytes(vertices), static_cast<std::uint32_t>(vertices.size()),
 		indices, entry.surface.textures, setBinding))
 		std::fprintf(stderr, "TEST layer-water-river-refusal frame=%u polygon=%d reason=draw\n", m_frame, polygonId);
+}
+
+void RetailFX::LiveWater::Draw_Reflection_Overlay(std::span<const std::array<float, 3>> positions,
+	std::span<const std::uint16_t> indices, const std::array<float, 16> &view,
+	const std::array<float, 16> &projection, const std::array<float, 16> &viewToTexture,
+	const std::array<float, 4> &strength)
+{
+	const auto *scene = m_layer.Active_Scene();
+	if (!scene || !m_pendingWorld || positions.empty() || indices.empty())
+		return;
+	ReflectionOverlayDraw draw;
+	draw.reflection = m_pendingWorld;
+	draw.positions = positions;
+	draw.indices = indices;
+	draw.view = view;
+	draw.projection = projection;
+	draw.viewToTexture = viewToTexture;
+	draw.strength = strength;
+	draw.formats = scene->formats;
+	draw.viewport = {0.0f, 0.0f, static_cast<float>(scene->width), static_cast<float>(scene->height), 0.0f, 1.0f};
+	draw.scissor = {0, 0, static_cast<std::uint32_t>(scene->width), static_cast<std::uint32_t>(scene->height)};
+	std::string error;
+	if (!m_overlay.Draw(draw, error))
+		std::fprintf(stderr, "TEST layer-water-draw-refusal frame=%u kind=reflection-overlay reason=%s\n",
+			m_frame, error.empty() ? "draw" : error.c_str());
 }
 
 bool RetailFX::LiveWater::Wants_Reflection() const

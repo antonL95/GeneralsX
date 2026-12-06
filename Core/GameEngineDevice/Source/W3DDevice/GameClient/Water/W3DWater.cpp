@@ -3195,7 +3195,6 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 	if (TheWaterTransparency->m_additiveBlend)
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE );
 
-	// GeneralsX @feature BenderAI 08/10/2026 Lay reflection texture over river water
 	drawReflection(rectangleCount*2, (rectangleCount+1)*2);
 
 	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, cull);
@@ -3211,7 +3210,9 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 	* rendered from a camera mirrored in the water plane, and a point on that plane lands on the
 	* same screen position in both views, so the ordinary camera's projection is the whole lookup. */
 //-------------------------------------------------------------------------------------------------
-void WaterRenderObjClass::drawReflection(Int triangleCount, Int vertexCount)
+void WaterRenderObjClass::drawReflection(Int triangleCount, Int vertexCount,
+	const std::array<float, 3> *layerPositions, std::size_t layerPositionCount,
+	const std::uint16_t *layerIndices, std::size_t layerIndexCount)
 {
 	if ((TheGlobalData && !TheGlobalData->isWaterReflections()) ||
 		(RetailFileLayers::enabled() && TheWaterTransparency && !TheWaterTransparency->m_reflectionOn))
@@ -3270,6 +3271,22 @@ void WaterRenderObjClass::drawReflection(Int triangleCount, Int vertexCount)
 
 	const Real darkening = RetailFileLayers::enabled() ? WATER_REFLECTION_STRENGTH * 0.25f : WATER_REFLECTION_STRENGTH;
 	Vector4 strength(darkening, darkening, darkening, WATER_REFLECTION_STRENGTH);
+	if (m_layerWater && m_layerWater->Has_Reflection_Source() &&
+		layerPositions && layerPositionCount > 0 && layerIndices && layerIndexCount > 0)
+	{
+		D3DXMATRIX viewMatrix;
+		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, *(Matrix4x4 *)&viewMatrix);
+		std::array<float, 16> viewArr{};
+		std::array<float, 16> projArr{};
+		std::array<float, 16> texArr{};
+		std::memcpy(viewArr.data(), &viewMatrix, sizeof(viewArr));
+		std::memcpy(projArr.data(), &projection, sizeof(projArr));
+		std::memcpy(texArr.data(), &viewToTexture, sizeof(texArr));
+		m_layerWater->Draw_Reflection_Overlay(
+			std::span<const std::array<float, 3>>(layerPositions, layerPositionCount),
+			std::span<const std::uint16_t>(layerIndices, layerIndexCount),
+			viewArr, projArr, texArr, {strength.X, strength.Y, strength.Z, strength.W});
+	}
 	DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(0, &strength.X, 1);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, REAL_TO_INT(WATER_REFLECTION_STRENGTH * 255.0f) << 24);
 	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_reflectionPixelShader);
@@ -3733,7 +3750,16 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 		}
 	}
 
-	drawReflection(rectangleCount*2, (rectangleCount+1)*2);
+	std::vector<std::array<float, 3>> layerPositions;
+	if (m_layerWater && !layerVerts.empty() && !layerIndices.empty())
+	{
+		layerPositions.resize(layerVerts.size());
+		for (std::size_t idx = 0; idx < layerVerts.size(); ++idx)
+			layerPositions[idx] = {layerVerts[idx].x, layerVerts[idx].y, layerVerts[idx].z};
+	}
+	drawReflection(rectangleCount*2, (rectangleCount+1)*2,
+		layerPositions.empty() ? nullptr : layerPositions.data(), layerPositions.size(),
+		layerIndices.empty() ? nullptr : layerIndices.data(), layerIndices.size());
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, cull);
 	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);

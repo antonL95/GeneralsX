@@ -281,6 +281,7 @@ void main()
 	pipeDesc.pixelShader = ps;
 	pipeDesc.targets.colorCount = 1;
 	pipeDesc.targets.color[0] = PixelFormat::BGRA8;
+	pipeDesc.raster.cull = CullMode::None;
 	pipeDesc.blend[0].enabled = true;
 	pipeDesc.blend[0].sourceColor = BlendFactor::DestinationAlpha;
 	pipeDesc.blend[0].destinationColor = BlendFactor::InverseDestinationAlpha;

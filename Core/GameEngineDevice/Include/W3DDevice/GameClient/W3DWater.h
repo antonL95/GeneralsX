@@ -36,6 +36,9 @@
 #include "WW3D2/light.h"
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #define INVALID_WATER_HEIGHT 0.0f	///water height guaranteed to be below all terrain.
@@ -277,7 +280,9 @@ protected:
 	void renderWaterMesh();			///<draw the water surface mesh (deformed 3d mesh).
 	HRESULT initBumpMap(LPDIRECT3DTEXTURE8 *pTex, TextureClass *pBumpSource);	///<copies data into bump-map format.
 	void renderMirror(CameraClass *cam, Real level);	///< Draw reflected scene into texture
-	void drawReflection(Int triangleCount, Int vertexCount);	///< Lay the reflection over the water just drawn
+	void drawReflection(Int triangleCount, Int vertexCount,
+		const std::array<float, 3> *layerPositions = nullptr, std::size_t layerPositionCount = 0,
+		const std::uint16_t *layerIndices = nullptr, std::size_t layerIndexCount = 0);
 	void drawSea(RenderInfoClass & rinfo);	///< Draw the surface of the water
 	///bounding box of frustum clipped polygon plane
 	Bool getClippedWaterPlane(CameraClass *cam, AABoxClass *box);

@@ -42,6 +42,9 @@ public:
 		const NativePass::WaterLayerProgram &program, const std::function<TextureClass *(std::string_view)> &findTexture);
 	void Draw_River(int polygonId, std::span<const RiverWaterVertex> vertices, std::span<const std::uint16_t> indices,
 		const Render::Viewport &viewport, const SetBinding &setBinding);
+	void Draw_Reflection_Overlay(std::span<const std::array<float, 3>> positions, std::span<const std::uint16_t> indices,
+		const std::array<float, 16> &view, const std::array<float, 16> &projection,
+		const std::array<float, 16> &viewToTexture, const std::array<float, 4> &strength);
 
 private:
 	struct PreparedSurface
@@ -57,6 +60,7 @@ private:
 	W3DLayerFrame &m_layer;
 	RetailWaterReflectionScene m_world;
 	RetailWaterReflectionPass m_copy;
+	RetailWaterReflectionOverlay m_overlay;
 	WaterReflectionFrame m_reflection;
 	Render::TextureId m_pendingWorld;
 	std::array<float, 4> m_pendingBounds{};

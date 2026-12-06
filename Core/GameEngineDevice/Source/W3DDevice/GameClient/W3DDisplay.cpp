@@ -3129,6 +3129,7 @@ AGAIN:
 				if (m_layerFrame)
 				{
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
+					m_layerFrame->Set_Scene_Clear_Alpha(TheWaterTransparency ? TheWaterTransparency->m_minWaterOpacity : 0.0f);
 					W3DLayerFrame::Pre_Scene_Pass prepareWater;
 					if (layerWaterScope.water)
 						prepareWater = [&](const W3DLayerScene &scene) {

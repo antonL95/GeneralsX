@@ -59,6 +59,7 @@ public:
 
 	void Set_Gamma(float gamma, float bright, float contrast);
 	void Set_Samples(std::uint32_t samples);
+	void Set_Scene_Clear_Alpha(float alpha) { SceneClearAlpha = alpha; }
 	std::uint32_t Samples() const { return Scene.formats.samples; }
 	void Set_Post(const W3DLayerPostSettings &settings, int glowSize);
 	void Set_Interface_Pass(std::unique_ptr<W3DLayerInterfacePass> pass);
@@ -118,6 +119,7 @@ private:
 	int OldSceneWidth = 0;
 	int OldSceneHeight = 0;
 	W3DLayerScene Scene;
+	float SceneClearAlpha = 0.0f;
 	std::uint32_t WantedSamples = 1;
 	Render::TextureId OldFrame;
 	int OldFrameWidth = 0;

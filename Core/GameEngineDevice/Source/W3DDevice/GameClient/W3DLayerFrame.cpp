@@ -1,4 +1,5 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
+#include "Water/RetailWaterReflectionPass.h"
 
 #include "SmudgeBackdropPass.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
@@ -297,13 +298,7 @@ void W3DLayerFrame::Begin_Scene_Pass()
 {
 	Render::PassDesc scene;
 	scene.colorCount = 1;
-	scene.color[0].texture = Scene.color;
-	scene.color[0].load = Render::LoadAction::Clear;
-	if (Scene.resolved)
-	{
-		scene.color[0].store = Render::StoreAction::DontCare;
-		scene.color[0].resolveTarget = Scene.resolved;
-	}
+	scene.color[0] = RetailFX::Make_Scene_Color_Attachment(Scene.color, Scene.resolved, SceneClearAlpha);
 	scene.depth.texture = Scene.depth;
 	scene.depth.depthLoad = Render::LoadAction::Clear;
 	scene.depth.stencilLoad = Render::LoadAction::Clear;
