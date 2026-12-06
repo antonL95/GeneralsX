@@ -1483,6 +1483,7 @@ void W3DDisplay::reset()
 	// release any unused assets from W3D
 	/// @todo really need that "scene abstraction", having this stuff in the display is icky
 	m_assetManager->Release_Unused_Assets();
+	DX8Wrapper::Flush_Deferred_Resource_Releases();
 
 	if (TheWritableGlobalData)
 		TheWritableGlobalData->m_drawSkyBox =0;

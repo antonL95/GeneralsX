@@ -132,7 +132,7 @@ TextureBaseClass::~TextureBaseClass()
 
 	if (D3DTexture)
 	{
-		D3DTexture->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DTexture);
 		D3DTexture = nullptr;
 	}
 
@@ -215,7 +215,7 @@ void TextureBaseClass::Invalidate()
 
 	if (D3DTexture)
 	{
-		D3DTexture->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DTexture);
 		D3DTexture = nullptr;
 	}
 
@@ -250,7 +250,7 @@ void TextureBaseClass::Invalidate()
 
 	if (D3DTexture)
 	{
-		D3DTexture->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DTexture);
 		D3DTexture = nullptr;
 	}
 
@@ -287,7 +287,7 @@ void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 	LastAccessed=WW3D::Get_Sync_Time();
 
 	if (D3DTexture != nullptr) {
-		D3DTexture->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DTexture);
 	}
 	D3DTexture = tex;
 	if (D3DTexture != nullptr) {
@@ -304,7 +304,7 @@ void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 void TextureBaseClass::Load_Locked_Surface()
 {
 	WWPROFILE(("TextureClass::Load_Locked_Surface()"));
-	if (D3DTexture) D3DTexture->Release();
+	if (D3DTexture) DX8Wrapper::Release_D3D_Resource(D3DTexture);
 	D3DTexture=nullptr;
 	TextureLoader::Request_Thumbnail(this);
 	Initialized=false;

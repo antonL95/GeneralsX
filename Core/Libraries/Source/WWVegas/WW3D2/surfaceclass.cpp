@@ -193,7 +193,7 @@ SurfaceClass::SurfaceClass(IDirect3DSurface8 *d3d_surface)	:
 SurfaceClass::~SurfaceClass()
 {
 	if (D3DSurface) {
-		D3DSurface->Release();
+		DX8Wrapper::Release_D3D_Resource(D3DSurface);
 		D3DSurface = nullptr;
 	}
 }

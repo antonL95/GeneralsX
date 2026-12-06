@@ -356,8 +356,7 @@ DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType u
 
 DX8IndexBufferClass::~DX8IndexBufferClass()
 {
-	DX8Wrapper::Buffer_Released(index_buffer);
-	index_buffer->Release();
+	DX8Wrapper::Release_D3D_Resource(index_buffer, true);
 }
 
 // ----------------------------------------------------------------------------

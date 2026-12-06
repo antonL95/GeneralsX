@@ -426,8 +426,7 @@ DX8VertexBufferClass::~DX8VertexBufferClass()
 	_DX8VertexBufferCount--;
 	WWDEBUG_SAY(("Current vertex buffer count: %d",_DX8VertexBufferCount));
 #endif
-	DX8Wrapper::Buffer_Released(VertexBuffer);
-	VertexBuffer->Release();
+	DX8Wrapper::Release_D3D_Resource(VertexBuffer, true);
 }
 
 // ----------------------------------------------------------------------------

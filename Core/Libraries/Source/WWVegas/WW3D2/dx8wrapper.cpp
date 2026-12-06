@@ -51,6 +51,7 @@
 #endif
 
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -509,6 +510,76 @@ IDirect3DSurface8 *			DX8Wrapper::DefaultDepthBuffer						= nullptr;
 bool								DX8Wrapper::IsRenderToTexture							= false;
 
 unsigned							DX8Wrapper::_MainThreadID								= 0;
+
+namespace
+{
+struct DeferredResourceRelease
+{
+	IUnknown *resource = nullptr;
+	bool notifyBufferRelease = false;
+};
+
+std::mutex s_deferredResourceReleaseMutex;
+std::vector<DeferredResourceRelease> s_deferredResourceReleases;
+std::atomic<unsigned> s_renderThreadId{0};
+std::atomic<bool> s_deferResourceReleases{false};
+}
+
+void DX8Wrapper::Set_Render_Thread_ID(unsigned thread_id)
+{
+	s_renderThreadId.store(thread_id, std::memory_order_release);
+}
+
+unsigned DX8Wrapper::Get_Render_Thread_ID()
+{
+	const unsigned id = s_renderThreadId.load(std::memory_order_acquire);
+	return id != 0 ? id : _MainThreadID;
+}
+
+void DX8Wrapper::Set_Defer_Resource_Releases(bool defer)
+{
+	s_deferResourceReleases.store(defer, std::memory_order_release);
+}
+
+size_t DX8Wrapper::Get_Pending_Deferred_Resource_Release_Count()
+{
+	std::lock_guard<std::mutex> lock(s_deferredResourceReleaseMutex);
+	return s_deferredResourceReleases.size();
+}
+
+void DX8Wrapper::Release_D3D_Resource(IUnknown *resource, bool notify_buffer_release)
+{
+	if (!resource)
+		return;
+	const unsigned renderThread = Get_Render_Thread_ID();
+	const bool onRenderThread = (renderThread == 0 || ThreadClass::_Get_Current_Thread_ID() == renderThread);
+	if (onRenderThread && !s_deferResourceReleases.load(std::memory_order_acquire))
+	{
+		if (notify_buffer_release)
+			Buffer_Released(resource);
+		resource->Release();
+		return;
+	}
+	std::lock_guard<std::mutex> lock(s_deferredResourceReleaseMutex);
+	s_deferredResourceReleases.push_back({resource, notify_buffer_release});
+}
+
+void DX8Wrapper::Flush_Deferred_Resource_Releases()
+{
+	std::vector<DeferredResourceRelease> pending;
+	{
+		std::lock_guard<std::mutex> lock(s_deferredResourceReleaseMutex);
+		if (s_deferredResourceReleases.empty())
+			return;
+		pending.swap(s_deferredResourceReleases);
+	}
+	for (const auto &entry : pending)
+	{
+		if (entry.notifyBufferRelease)
+			Buffer_Released(entry.resource);
+		entry.resource->Release();
+	}
+}
 bool								DX8Wrapper::CurrentDX8LightEnables[4];
 bool								DX8Wrapper::IsDeviceLost;
 int								DX8Wrapper::ZBias;
@@ -943,6 +1014,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	*/
 	_Hwnd = (HWND)hwnd;
 	_MainThreadID=ThreadClass::_Get_Current_Thread_ID();
+	s_renderThreadId.store(_MainThreadID, std::memory_order_release);
 	WWDEBUG_SAY(("DX8Wrapper main thread: 0x%x",_MainThreadID));
 	CurRenderDevice = -1;
 	ResolutionWidth = DEFAULT_RESOLUTION_WIDTH;
@@ -1000,6 +1072,7 @@ void DX8Wrapper::Shutdown()
 		Set_Render_Target ((IDirect3DSurface8 *)nullptr);
 		Release_Device();
 	}
+	Flush_Deferred_Resource_Releases();
 
 	m_pCleanupHook = nullptr;
 	s_cleanupHooks.clear();
@@ -1294,7 +1367,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 	WWDEBUG_SAY(("Resetting device."));
 	DX8_THREAD_ASSERT();
 	if ((IsInitted) && (D3DDevice != nullptr)) {
-		// Release all non-MANAGED stuff
+		Flush_Deferred_Resource_Releases();
 		WW3D::_Invalidate_Textures();
 
 		for (unsigned i=0;i<MAX_VERTEX_STREAMS;++i)
@@ -1388,14 +1461,8 @@ void DX8Wrapper::Release_Device()
 		if (render_state.index_buffer) render_state.index_buffer->Release_Engine_Ref();
 		REF_PTR_RELEASE(render_state.index_buffer);
 
-		/*
-		** Shutdown all subsystems
-		*/
 		Do_Onetime_Device_Dependent_Shutdowns();
-
-		/*
-		** Release the device
-		*/
+		Flush_Deferred_Resource_Releases();
 
 		D3DDevice->Release();
 		D3DDevice=nullptr;
@@ -2471,6 +2538,7 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 	Set_Index_Buffer(nullptr,0);
 	for (int i=0;i<CurrentCaps->Get_Max_Textures_Per_Pass();++i) Set_Texture(i,nullptr);
 	Set_Material(nullptr);
+	Flush_Deferred_Resource_Releases();
 }
 
 

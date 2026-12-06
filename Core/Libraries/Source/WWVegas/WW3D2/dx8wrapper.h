@@ -595,6 +595,12 @@ public:
 	static unsigned int Get_Free_Texture_RAM();
 
 	static unsigned _Get_Main_Thread_ID() { return _MainThreadID; }
+	static void Set_Render_Thread_ID(unsigned thread_id);
+	static unsigned Get_Render_Thread_ID();
+	static void Release_D3D_Resource(IUnknown *resource, bool notify_buffer_release = false);
+	static void Flush_Deferred_Resource_Releases();
+	static void Set_Defer_Resource_Releases(bool defer);
+	static size_t Get_Pending_Deferred_Resource_Release_Count();
 	static const D3DADAPTER_IDENTIFIER8& Get_Current_Adapter_Identifier() { return CurrentAdapterIdentifier; }
 
 	/*
