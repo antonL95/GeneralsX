@@ -1101,26 +1101,22 @@ void W3DBridgeBuffer::updateBridgeDamage()
 	}
 }
 
-//=============================================================================
-// W3DBridgeBuffer::drawBridges
-//=============================================================================
-/** Draws the bridges. */
-//=============================================================================
+void W3DBridgeBuffer::prepareDraw()
+{
+	if (TheTerrainLogic)
+	{
+		updateBridgeDamage();
+		return;
+	}
+	for (Int curBridge = 0; curBridge < m_numBridges; curBridge++)
+	{
+		m_bridges[curBridge].setEnabled(true);
+	}
+}
+
 void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureClass *cloudTexture)
 {
-
 	Int curBridge;
-	if (TheTerrainLogic) {
-		updateBridgeDamage();
-	}	else {
-		// In wb, all are enabled.
-		for (curBridge=0; curBridge<m_numBridges; curBridge++) {
-			m_bridges[curBridge].setEnabled(true);
-		}
-	}
-
-
-
 	if (m_curNumBridgeIndices == 0) {
 		return;
 	}

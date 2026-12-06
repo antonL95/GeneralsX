@@ -2766,8 +2766,8 @@ void BaseHeightMapRenderObjClass::prepareDraw()
 		m_retailDarkCloudTexture = NEW CloudMapTerrainTextureClass(TheWeatherSetting->m_darkCloudTexture);
 	if (m_map && Scene && m_treeBuffer)
 		m_treeBuffer->prepareDraw();
-	if (m_map && Scene && m_bridgeBuffer && TheTerrainLogic)
-		m_bridgeBuffer->updateBridgeDamage();
+	if (m_map && Scene && m_bridgeBuffer)
+		m_bridgeBuffer->prepareDraw();
 }
 
 void BaseHeightMapRenderObjClass::forEachLayerTerrainTexture(const std::function<void(TextureClass *)> &fn) const
