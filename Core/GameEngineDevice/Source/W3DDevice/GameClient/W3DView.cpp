@@ -201,6 +201,7 @@ W3DView::W3DView()
 W3DView::~W3DView()
 {
 	m_overlay2DCommands.Clear();
+	REF_PTR_RELEASE( m_render3DCamera );
 	REF_PTR_RELEASE( m_2DCamera );
 	REF_PTR_RELEASE( m_3DCamera );
 
@@ -1887,6 +1888,13 @@ void W3DView::clearOverlay2D()
 	m_overlay2DCommands.Clear();
 }
 
+void W3DView::snapshotRenderCamera()
+{
+	REF_PTR_RELEASE(m_render3DCamera);
+	if (m_3DCamera)
+		m_render3DCamera = NEW_REF(CameraClass, (*m_3DCamera));
+}
+
 void W3DView::prepareOverlay2D()
 {
 	m_overlay2DCommands.Clear();
@@ -2061,17 +2069,18 @@ void W3DView::draw()
 			W3DDisplay::m_3DScene->setSkipCameraLockObjects(TRUE);
 	}
 
+	CameraClass *renderCamera = getRender3DCamera();
 	if (!skipRender)
 	{
 		W3DDisplay::m_3DScene->setCustomPassMode(customScenePassMode);
 		if (m_isWireFrameEnabled)
 			W3DDisplay::m_3DScene->Set_Extra_Pass_Polygon_Mode(SceneClass::EXTRA_PASS_CLEAR_LINE);
-		W3DDisplay::m_3DScene->doRender( m_3DCamera );
+		W3DDisplay::m_3DScene->doRender( renderCamera );
 		if (customScenePassMode == SCENE_PASS_DEFAULT && !m_isWireFrameEnabled &&
 			RetailFileLayers::enabled() && TheW3DPostProcess &&
 			W3DDisplay::m_3DScene->hasVisibleGlowObjects())
 		{
-			TheW3DPostProcess->applyRetailGlow(*W3DDisplay::m_3DScene, *m_3DCamera);
+			TheW3DPostProcess->applyRetailGlow(*W3DDisplay::m_3DScene, *renderCamera);
 		}
 		W3DDisplay::m_3DScene->Set_Extra_Pass_Polygon_Mode(SceneClass::EXTRA_PASS_DISABLE);
 		m_isWireFrameEnabled = m_nextWireFrameEnabled;
@@ -2089,8 +2098,8 @@ void W3DView::draw()
 		if (!skipRender && getCameraLock() && W3DDisplay::m_3DScene)
 		{
 			W3DDisplay::m_3DScene->setSkipCameraLockObjects(FALSE);
-			RenderInfoClass rinfo(*m_3DCamera);
-			m_3DCamera->Apply();
+			RenderInfoClass rinfo(*renderCamera);
+			renderCamera->Apply();
 			TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
 			W3DDisplay::m_3DScene->renderCameraLockObjects(rinfo);
 			WW3D::Flush(rinfo);
@@ -2106,7 +2115,7 @@ void W3DView::draw()
 	{
 		Renderer::Clear(false, true, Vector3(0.0f,0.0f,0.0f), TheWaterTransparency->m_minWaterOpacity);
 		W3DDisplay::m_3DScene->setCustomPassMode(SCENE_PASS_DEFAULT);
-		W3DDisplay::m_3DScene->doRender( m_3DCamera );
+		W3DDisplay::m_3DScene->doRender( renderCamera );
 		Coord2D deltaScroll;
 		W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll, doExtraRender);
 	}

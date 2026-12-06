@@ -154,6 +154,8 @@ public:
 	virtual void draw() override;  ///< draw this view
 	virtual void prepareOverlay2D() override;
 	virtual void clearOverlay2D() override;
+	virtual void snapshotRenderCamera() override;
+	CameraClass *getRender3DCamera() const { return m_render3DCamera ? m_render3DCamera : m_3DCamera; }
 	virtual void update() override;	///<called once per frame to determine the final camera and object transforms
 
 	virtual Drawable *pickDrawable( const ICoord2D *screen, Bool forceAttack, PickType pickType ) override;  ///< pick drawable given the screen pixel coords.  If force attack, picks bridges.
@@ -260,6 +262,7 @@ public:
 private:
 
 	CameraClass *m_3DCamera;												///< camera representation for 3D scene
+	CameraClass *m_render3DCamera = nullptr;
 	CameraClass *m_2DCamera;												///< camera for UI overlayed on top of 3D scene
 	FilterModes m_viewFilterMode;
 	FilterTypes m_viewFilter;

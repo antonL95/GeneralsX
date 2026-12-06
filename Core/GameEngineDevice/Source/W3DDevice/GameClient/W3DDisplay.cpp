@@ -2439,6 +2439,9 @@ void W3DDisplay::prepareDraw()
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
 		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 
+	for (View *view = m_viewList; view; view = getNextView(view))
+		view->snapshotRenderCamera();
+
 	if (TheGlobalData->m_loadScreenRender == TRUE || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 		return;
 
@@ -2625,6 +2628,8 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 #endif
 	if (TheRetailTerrainShadow)
 		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
+	for (View *view = m_viewList; view; view = getNextView(view))
+		view->snapshotRenderCamera();
 	m_frozenCameraPass = TRUE;
 	return TRUE;
 }
@@ -3221,7 +3226,7 @@ AGAIN:
 			{
 				if (TheTerrainRenderObject->getShroud())
 				{
-					TheTerrainRenderObject->getShroud()->render(primaryW3DView->get3DCamera());
+					TheTerrainRenderObject->getShroud()->render(primaryW3DView->getRender3DCamera());
 				}
 			}
 		}
@@ -3294,7 +3299,7 @@ AGAIN:
 		if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) == D3D_OK)
 		{
 			if (TheWaterRenderObj)
-				TheWaterRenderObj->updateRenderTargetTextures(primaryW3DView->get3DCamera());
+				TheWaterRenderObj->updateRenderTargetTextures(primaryW3DView->getRender3DCamera());
 
 			if (TheW3DProjectedShadowManager)
 				TheW3DProjectedShadowManager->updateRenderTargetTextures();
@@ -3353,7 +3358,7 @@ AGAIN:
 					if (m_layerFrame)
 						layerCasters = m_layerFrame->Shadows();
 #endif
-					TheRetailTerrainShadow->render(*m_3DScene, primaryW3DView ? primaryW3DView->get3DCamera() : nullptr, Vector3(position.x, position.y, position.z),
+					TheRetailTerrainShadow->render(*m_3DScene, primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr, Vector3(position.x, position.y, position.z),
 						TheGlobalData->m_retailShadowMapSize > 0 ? TheGlobalData->m_retailShadowMapSize : 2048, layerCasters);
 				}
 				else if (TheRetailTerrainShadow)

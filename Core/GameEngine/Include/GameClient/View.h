@@ -141,6 +141,7 @@ public:
 	virtual void forceRedraw() = 0;
 	virtual void prepareOverlay2D() {}
 	virtual void clearOverlay2D() {}
+	virtual void snapshotRenderCamera() {}
 	virtual void onHeightMapChanged() {}
 	virtual void onBridgeChanged() {}
 
