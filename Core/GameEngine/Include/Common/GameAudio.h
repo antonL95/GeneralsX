@@ -424,7 +424,12 @@ class AudioManager : public SubsystemInterface
 		};
 		std::vector<AudioHandle> startMultiAudioChildren(const AudioEventRTS *source, const std::vector<AsciiString>& names, Bool loop, AudioHandle group);
 		std::map<AudioHandle, MultiAudioGroup> m_multiAudioHandles;
-		std::map<AudioHandle, AudioHandle> m_logicLoops;
+		struct LogicLoopEntry
+		{
+			AudioHandle handle = 0;
+			std::shared_ptr<AudioEventRTS> event;
+		};
+		std::map<AudioHandle, LogicLoopEntry> m_logicLoops;
 		std::unique_ptr<RetailScriptAudio> m_scriptAudio;
 };
 

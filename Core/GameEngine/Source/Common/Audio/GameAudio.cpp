@@ -485,6 +485,15 @@ void AudioManager::update()
 		else
 			++it;
 	}
+	for (auto& [token, loop] : m_logicLoops)
+	{
+		if (loop.handle >= AHSV_FirstHandle && isCurrentlyPlaying(loop.handle))
+			continue;
+		if (!loop.event)
+			continue;
+		AudioEventRTS copy(*loop.event);
+		loop.handle = addAudioEvent(&copy);
+	}
 	if (!TheTacticalView)
 		return;
 	Coord3D cameraPivot = TheTacticalView->getPosition();
@@ -828,10 +837,11 @@ AsciiString AudioManager::prevTrackName(const AsciiString& currentTrack )
 //-------------------------------------------------------------------------------------------------
 void AudioManager::startLogicLoop(AudioHandle token, const AudioEventRTS& sound)
 {
-	AudioEventRTS copy(sound);
-	const AudioHandle handle = addAudioEvent(&copy);
+	stopLogicLoop(token);
+	auto copy = std::make_shared<AudioEventRTS>(sound);
+	const AudioHandle handle = addAudioEvent(copy.get());
 	if (handle >= AHSV_FirstHandle)
-		m_logicLoops[token] = handle;
+		m_logicLoops[token] = {handle, std::move(copy)};
 }
 
 void AudioManager::stopLogicLoop(AudioHandle token)
@@ -839,9 +849,10 @@ void AudioManager::stopLogicLoop(AudioHandle token)
 	const auto found = m_logicLoops.find(token);
 	if (found == m_logicLoops.end())
 		return;
-	const AudioHandle handle = found->second;
+	const AudioHandle handle = found->second.handle;
 	m_logicLoops.erase(found);
-	removeAudioEvent(handle);
+	if (handle >= AHSV_FirstHandle)
+		removeAudioEvent(handle);
 }
 
 void AudioManager::removeAudioEvent(AudioHandle audioEvent)

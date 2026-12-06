@@ -792,22 +792,19 @@ void TurretAI::setTurretEnabled( Bool enabled )
  */
 void TurretAI::startRotOrPitchSound()
 {
-	if (!m_turretRotOrPitchSound.isCurrentlyPlaying())
+	if (m_turretRotOrPitchSound.getPlayingHandle() == 0)
 	{
 		m_turretRotOrPitchSound.setObjectID(m_owner->getID());
 		m_turretRotOrPitchSound.setPlayingHandle(TheGameLogic->playLoopingSound( m_turretRotOrPitchSound ));
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/**
- * Stop turret rotation sound
- */
 void TurretAI::stopRotOrPitchSound()
 {
-	if (m_turretRotOrPitchSound.isCurrentlyPlaying())
+	if (m_turretRotOrPitchSound.getPlayingHandle() != 0)
 	{
 		TheGameLogic->stopLoopingSound( m_turretRotOrPitchSound.getPlayingHandle() );
+		m_turretRotOrPitchSound.setPlayingHandle(0);
 	}
 }
 

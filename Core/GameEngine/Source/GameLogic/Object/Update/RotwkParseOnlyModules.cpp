@@ -196,8 +196,8 @@ void CastleMemberBehavior::stopBeingBuiltSound()
 {
 	if (m_beingBuiltHandle == 0)
 		return;
-	if (TheAudio)
-		TheAudio->removeAudioEvent(m_beingBuiltHandle);
+	if (TheGameLogic)
+		TheGameLogic->stopLoopingSound(m_beingBuiltHandle);
 	m_beingBuiltHandle = 0;
 }
 
@@ -212,13 +212,13 @@ void CastleMemberBehavior::onModelConditionChanged(const ModelConditionFlags& pr
 		return;
 	}
 	const AsciiString& soundName = getCastleMemberBehaviorModuleData()->m_beingBuiltSound;
-	if (soundName.isEmpty() || soundName.compareNoCase("None") == 0 || !TheAudio)
+	if (soundName.isEmpty() || soundName.compareNoCase("None") == 0 || !TheGameLogic)
 		return;
-	if (m_beingBuiltHandle != 0 && TheAudio->isCurrentlyPlaying(m_beingBuiltHandle))
+	if (m_beingBuiltHandle != 0)
 		return;
 	AudioEventRTS sound(soundName);
 	sound.setObjectID(getObject()->getID());
-	m_beingBuiltHandle = TheAudio->addAudioEvent(&sound);
+	m_beingBuiltHandle = TheGameLogic->playLoopingSound(sound);
 }
 
 CastleMemberBehavior* CastleMemberBehavior::find(const Object* object)

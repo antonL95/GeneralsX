@@ -59,8 +59,12 @@ FiringTracker::FiringTracker(Thing* thing, const ModuleData *modData) : UpdateMo
 FiringTracker::~FiringTracker()
 {
 	// no need to protect this.
-	TheAudio->removeAudioEvent( m_audioHandle );
-	m_audioHandle = AHSV_NoSound;
+	if (m_audioHandle != AHSV_NoSound)
+	{
+		if (TheGameLogic)
+			TheGameLogic->stopLoopingSound(m_audioHandle);
+		m_audioHandle = AHSV_NoSound;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -157,12 +161,11 @@ void FiringTracker::shotFired(const Weapon* weaponFired, ObjectID victimID)
 	UnsignedInt fireSoundLoopTime = weaponFired->getFireSoundLoopTime();
 	if (fireSoundLoopTime != 0)
 	{
-		// If the sound has stopped playing, then we need to re-add it.
-		if (m_frameToStopLoopingSound == 0 || !TheAudio->isCurrentlyPlaying(m_audioHandle))
+		if (m_frameToStopLoopingSound == 0)
 		{
 			AudioEventRTS audio = weaponFired->getFireSound();
 			audio.setObjectID(getObject()->getID());
-			m_audioHandle = TheAudio->addAudioEvent( &audio );
+			m_audioHandle = TheGameLogic->playLoopingSound(audio);
 		}
 		m_frameToStopLoopingSound = now + fireSoundLoopTime;
 	}
@@ -199,7 +202,7 @@ UpdateSleepTime FiringTracker::update()
 	{
 		if (now >= m_frameToStopLoopingSound)
 		{
-			TheAudio->removeAudioEvent( m_audioHandle );
+			TheGameLogic->stopLoopingSound(m_audioHandle);
 			m_audioHandle = AHSV_NoSound;
 			m_frameToStopLoopingSound = 0;
 		}

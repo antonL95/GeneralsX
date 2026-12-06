@@ -64,6 +64,9 @@ std::map<AsciiString, Counter> s_counters;
 std::map<AsciiString, ObjectID> s_references;
 std::vector<const Script*> s_calls;
 AudioHandle s_handle = AHSV_NoSound;
+UnsignedInt s_trackStartFrame = 0;
+UnsignedInt s_trackEndFrame = 0;
+bool s_trackPlaying = false;
 UnsignedInt s_frame = -1u;
 bool s_evaluating = false;
 bool s_restartTrack = false;
@@ -111,7 +114,20 @@ void play(Bool fadeIn)
 		event.setPlayerIndex(local->getPlayerIndex());
 	s_handle = TheAudio->addAudioEvent(&event);
 	if (s_handle < AHSV_FirstHandle)
+	{
+		s_trackPlaying = false;
+		s_trackStartFrame = 0;
+		s_trackEndFrame = 0;
 		notify(*track);
+		return;
+	}
+	const Real lengthMs = TheAudio->getAudioLengthMS(&event);
+	const UnsignedInt lengthFrames = lengthMs > 0.0f
+		? std::max<UnsignedInt>(1u, static_cast<UnsignedInt>((lengthMs * LOGICFRAMES_PER_SECOND) / 1000.0f + 0.5f))
+		: 1u;
+	s_trackStartFrame = TheGameLogic->getFrame();
+	s_trackEndFrame = s_trackStartFrame + lengthFrames;
+	s_trackPlaying = true;
 }
 
 void apply(MusicCommand command)
@@ -147,6 +163,9 @@ void apply(MusicCommand command)
 		return;
 	TheAudio->removeAudioEvent(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
 	s_handle = AHSV_NoSound;
+	s_trackPlaying = false;
+	s_trackStartFrame = 0;
+	s_trackEndFrame = 0;
 	play(command.fadeIn);
 }
 
@@ -449,6 +468,9 @@ void reset()
 	s_counters.clear();
 	s_references.clear();
 	s_handle = AHSV_NoSound;
+	s_trackStartFrame = 0;
+	s_trackEndFrame = 0;
+	s_trackPlaying = false;
 	s_frame = -1u;
 	s_restartTrack = false;
 }
@@ -516,12 +538,18 @@ void update()
 		{
 			TheAudio->removeAudioEvent(AHSV_StopTheMusic);
 			s_handle = AHSV_NoSound;
+			s_trackPlaying = false;
+			s_trackStartFrame = 0;
+			s_trackEndFrame = 0;
 			play(FALSE);
 		}
 	}
-	if (s_handle >= AHSV_FirstHandle && !TheAudio->isCurrentlyPlaying(s_handle))
+	if (s_trackPlaying && TheGameLogic->getFrame() >= s_trackEndFrame)
 	{
 		s_handle = AHSV_NoSound;
+		s_trackPlaying = false;
+		s_trackStartFrame = 0;
+		s_trackEndFrame = 0;
 		if (Track* track = currentTrack())
 		{
 			if (--track->remaining > 0)
