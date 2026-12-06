@@ -1223,4 +1223,89 @@ TEST(RenderDevice, RefusesWhatWaitsForLaterChunks)
 	EXPECT_FALSE(error.empty());
 	EXPECT_EQ(device->Pipeline_Cache_Size(), 0u);
 }
+
+TEST(RenderDevice, SamplesR32FloatWithOnesInMissingChannels)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	if (!device->Caps().shaderPipelines)
+		GTEST_SKIP() << "shader pipelines unavailable";
+	const auto target = Color_Target(*device, PixelFormat::BGRA8, 4, 4);
+	ASSERT_TRUE(target);
+	TextureDesc r32Desc;
+	r32Desc.width = 2;
+	r32Desc.height = 2;
+	r32Desc.format = PixelFormat::R32Float;
+	r32Desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopyDestination;
+	r32Desc.label = "r32f swizzle";
+	const auto r32Tex = device->Create_Texture(r32Desc);
+	ASSERT_TRUE(r32Tex);
+	const std::array<float, 4> texels{0.25f, 0.25f, 0.25f, 0.25f};
+	device->Upload_Texture(r32Tex, {.width = 2, .height = 2}, texels.data(), 2 * sizeof(float), 0);
+
+	SamplerDesc sampDesc;
+	sampDesc.minFilter = Filter::Nearest;
+	sampDesc.magFilter = Filter::Nearest;
+	sampDesc.mipFilter = MipFilter::None;
+	const auto sampler = device->Create_Sampler(sampDesc);
+	ASSERT_TRUE(sampler);
+
+	std::string error;
+	auto desc = Test_Draw_Desc(*device, PixelFormat::BGRA8, R"(#version 450
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = payload; }
+)", error);
+	ASSERT_TRUE(desc.vertexLayout) << error;
+	const auto psWords = RetailShader::spirvFromGlsl(R"(#version 450
+layout(set = 0, binding = 2) uniform sampler2D tex0;
+layout(location=0) in vec4 payload;
+layout(location=0) out vec4 color;
+void main() { color = texture(tex0, vec2(0.5, 0.5)); }
+)", true, error);
+	ASSERT_TRUE(psWords) << error;
+	ShaderDesc psDesc;
+	psDesc.stage = ShaderStage::Pixel;
+	psDesc.spirv = psWords->data();
+	psDesc.spirvWords = psWords->size();
+	psDesc.textureSlotMask = 1u;
+	desc.pixelShader = device->Create_Shader(psDesc, &error);
+	ASSERT_TRUE(desc.pixelShader) << error;
+	const auto pipeline = device->Create_Pipeline(desc, &error);
+	ASSERT_TRUE(pipeline) << error;
+
+	const std::array<TestVertex, 3> quad{{
+		{-1.0f, -1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+		{ 3.0f, -1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+		{-1.0f,  3.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f},
+	}};
+	device->Begin_Frame();
+	const auto vb = device->Allocate_Transient(BufferUsage::Vertex, static_cast<std::uint32_t>(sizeof(quad)));
+	ASSERT_TRUE(vb);
+	std::memcpy(vb.cpu, quad.data(), sizeof(quad));
+	device->Flush_Uploads();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device->Begin_Pass(pass);
+	device->Set_Pipeline(pipeline);
+	device->Set_Viewport({0, 0, 4, 4, 0, 1});
+	device->Set_Scissor({0, 0, 4, 4});
+	const TextureBinding binding{r32Tex, sampler};
+	ASSERT_TRUE(device->Set_Textures(ShaderStage::Pixel, 0, &binding, 1));
+	const VertexBufferBinding vbBind{vb.buffer, vb.offset};
+	device->Set_Vertex_Buffers(0, &vbBind, 1);
+	device->Draw({3});
+	device->End_Pass();
+	const auto read = device->Read_Texture(target, {.width = 4, .height = 4});
+	device->End_Frame();
+	ASSERT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device->Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> pixels(4 * 4 * 4);
+	ASSERT_TRUE(device->Take_Readback(read, pixels.data(), 4 * 4));
+	Expect_Pixel(pixels, 0, 255, 255, 64, 255);
+}
 }
