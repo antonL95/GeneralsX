@@ -4,6 +4,7 @@
 #if !RTS_GENERALS
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/LANAPI.h"
+#include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LANGameInfo.h"
 #include <cstdio>
 #include <cstring>
