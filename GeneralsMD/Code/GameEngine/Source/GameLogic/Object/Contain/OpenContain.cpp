@@ -468,8 +468,8 @@ void OpenContain::addToContain(Object* rider, [[maybe_unused]] Bool validateAdmi
 	m_playerEnteredMask = rider->getControllingPlayer()->getPlayerMask();
 
 	onPassengerBoarding(rider);
-	if (isRiderChangeContain() && TheInGameUI)
-		TheInGameUI->transferSelectionToContainer(rider->getDrawable(), getObject()->getDrawable());
+	if (isRiderChangeContain())
+		TheGameLogic->transferSelectionToContainer(rider->getID(), getObject()->getID());
 	if (isEnclosingContainerFor( rider ))
 	{
 		addOrRemoveObjFromWorld(rider, false);

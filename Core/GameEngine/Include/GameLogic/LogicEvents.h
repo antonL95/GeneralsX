@@ -275,6 +275,31 @@ struct DrawableSecondMaterialPassOpacity
 	Real opacity = 0.0f;
 };
 
+struct UIDeselectObject
+{
+	ObjectID objectID = INVALID_ID;
+};
+
+enum class UISelectionTransferKind
+{
+	First,
+	ToContainer,
+	FromContainer
+};
+
+struct UITransferSelection
+{
+	ObjectID fromID = INVALID_ID;
+	ObjectID toID = INVALID_ID;
+	UISelectionTransferKind kind = UISelectionTransferKind::First;
+};
+
+struct UISyncGroupSelection
+{
+	ObjectID ownerID = INVALID_ID;
+	std::vector<ObjectID> memberIDs;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -316,7 +341,10 @@ using LogicEvent = std::variant<
 	RadarObjectEvent,
 	DrawableStealthLook,
 	DrawableEffectiveOpacity,
-	DrawableSecondMaterialPassOpacity>;
+	DrawableSecondMaterialPassOpacity,
+	UIDeselectObject,
+	UITransferSelection,
+	UISyncGroupSelection>;
 
 class LogicEventBuffer
 {
@@ -376,5 +404,8 @@ void play(const RadarObjectEvent& radar);
 void play(const DrawableStealthLook& stealth);
 void play(const DrawableEffectiveOpacity& opacity);
 void play(const DrawableSecondMaterialPassOpacity& opacity);
+void play(const UIDeselectObject& deselect);
+void play(const UITransferSelection& transfer);
+void play(const UISyncGroupSelection& sync);
 void play(const LogicEvent& event);
 }

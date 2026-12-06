@@ -452,3 +452,48 @@ void GameLogic::setDrawableSecondMaterialPassOpacity(ObjectID id, Real opacity)
 	else
 		LogicEventPlayer::play(pass);
 }
+
+void GameLogic::deselectObjectUI(ObjectID id)
+{
+	const UIDeselectObject deselect{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(deselect);
+	else
+		LogicEventPlayer::play(deselect);
+}
+
+void GameLogic::transferFirstSelection(ObjectID fromID, ObjectID toID)
+{
+	const UITransferSelection transfer{fromID, toID, UISelectionTransferKind::First};
+	if (buffersClientEvents())
+		m_clientEvents->append(transfer);
+	else
+		LogicEventPlayer::play(transfer);
+}
+
+void GameLogic::transferSelectionToContainer(ObjectID riderID, ObjectID containerID)
+{
+	const UITransferSelection transfer{riderID, containerID, UISelectionTransferKind::ToContainer};
+	if (buffersClientEvents())
+		m_clientEvents->append(transfer);
+	else
+		LogicEventPlayer::play(transfer);
+}
+
+void GameLogic::transferSelectionFromContainer(ObjectID containerID, ObjectID riderID)
+{
+	const UITransferSelection transfer{containerID, riderID, UISelectionTransferKind::FromContainer};
+	if (buffersClientEvents())
+		m_clientEvents->append(transfer);
+	else
+		LogicEventPlayer::play(transfer);
+}
+
+void GameLogic::syncGroupSelection(ObjectID ownerID, const std::vector<ObjectID>& memberIDs)
+{
+	const UISyncGroupSelection sync{ownerID, memberIDs};
+	if (buffersClientEvents())
+		m_clientEvents->append(sync);
+	else
+		LogicEventPlayer::play(sync);
+}

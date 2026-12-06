@@ -309,8 +309,8 @@ void RiderChangeContain::onRemoving( Object *rider )
 		Drawable *riderDraw = rider->getDrawable();
 		if( containDraw && riderDraw )
 		{
-			if (bike->isLocallyControlled() && TheInGameUI)
-				TheInGameUI->transferSelectionFromContainer(containDraw, riderDraw);
+			if (bike->isLocallyControlled())
+				TheGameLogic->transferSelectionFromContainer(bike->getID(), rider->getID());
 
 			//Finally, scuttle the bike so nobody else can use it! <Design Spec>
 			m_scuttledOnFrame = TheGameLogic->getFrame();

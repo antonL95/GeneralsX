@@ -177,8 +177,8 @@ void CreateObjectDie::onDie( const DamageInfo * damageInfo )
 		}
 	}
 
-	if (data->m_transferSelection && TheInGameUI)
-		TheInGameUI->transferFirstSelection(getObject()->getDrawable(), newObject->getDrawable());
+	if (data->m_transferSelection)
+		TheGameLogic->transferFirstSelection(getObject()->getID(), newObject->getID());
 }
 
 // ------------------------------------------------------------------------------------------------

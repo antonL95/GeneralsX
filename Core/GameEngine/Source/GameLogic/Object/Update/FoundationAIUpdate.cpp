@@ -232,7 +232,7 @@ void FoundationAIUpdate::showFoundation(Bool show)
 					GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_REMOVE_FROM_SELECTED_GROUP);
 					message->appendObjectIDArgument(foundation->getID());
 				}
-				TheInGameUI->deselectDrawable(drawable);
+				TheGameLogic->deselectObjectUI(foundation->getID());
 			}
 		}
 		return;

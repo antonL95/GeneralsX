@@ -362,6 +362,59 @@ void LogicEventPlayer::play(const DrawableSecondMaterialPassOpacity& opacity)
 		drawable->setSecondMaterialPassOpacity(opacity.opacity);
 }
 
+void LogicEventPlayer::play(const UIDeselectObject& deselect)
+{
+	if (!TheInGameUI)
+		return;
+	Object* object = TheGameLogic->findObjectByID(deselect.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		TheInGameUI->deselectDrawable(drawable);
+}
+
+void LogicEventPlayer::play(const UITransferSelection& transfer)
+{
+	if (!TheInGameUI)
+		return;
+	Object* from = TheGameLogic->findObjectByID(transfer.fromID);
+	Object* to = TheGameLogic->findObjectByID(transfer.toID);
+	Drawable* fromDraw = from ? from->getDrawable() : nullptr;
+	Drawable* toDraw = to ? to->getDrawable() : nullptr;
+	if (!fromDraw || !toDraw)
+		return;
+	switch (transfer.kind)
+	{
+		case UISelectionTransferKind::First:
+			TheInGameUI->transferFirstSelection(fromDraw, toDraw);
+			break;
+		case UISelectionTransferKind::ToContainer:
+			TheInGameUI->transferSelectionToContainer(fromDraw, toDraw);
+			break;
+		case UISelectionTransferKind::FromContainer:
+			TheInGameUI->transferSelectionFromContainer(fromDraw, toDraw);
+			break;
+	}
+}
+
+void LogicEventPlayer::play(const UISyncGroupSelection& sync)
+{
+	if (!TheInGameUI)
+		return;
+	Object* owner = TheGameLogic->findObjectByID(sync.ownerID);
+	Drawable* ownerDraw = owner ? owner->getDrawable() : nullptr;
+	if (!ownerDraw)
+		return;
+	std::vector<Drawable*> memberDraws;
+	memberDraws.reserve(sync.memberIDs.size());
+	for (ObjectID id : sync.memberIDs)
+	{
+		Object* member = TheGameLogic->findObjectByID(id);
+		if (member && member->getDrawable())
+			memberDraws.push_back(member->getDrawable());
+	}
+	TheInGameUI->syncGroupSelection(ownerDraw, memberDraws);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

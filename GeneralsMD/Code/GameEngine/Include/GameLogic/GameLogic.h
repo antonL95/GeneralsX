@@ -173,6 +173,11 @@ public:
 	void setDrawableStealthLook(ObjectID id, StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames);
 	void setDrawableEffectiveOpacity(ObjectID id, Real pulseFactor, Real explicitOpacity = -1.0f);
 	void setDrawableSecondMaterialPassOpacity(ObjectID id, Real opacity);
+	void deselectObjectUI(ObjectID id);
+	void transferFirstSelection(ObjectID fromID, ObjectID toID);
+	void transferSelectionToContainer(ObjectID riderID, ObjectID containerID);
+	void transferSelectionFromContainer(ObjectID containerID, ObjectID riderID);
+	void syncGroupSelection(ObjectID ownerID, const std::vector<ObjectID>& memberIDs);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

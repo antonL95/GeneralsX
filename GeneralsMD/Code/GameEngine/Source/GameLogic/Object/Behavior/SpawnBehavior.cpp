@@ -992,7 +992,7 @@ void SpawnBehavior::computeAggregateStates()
 	ExperienceTracker *expTracker = obj->getExperienceTracker();
 	VeterancyLevel vetLevel = expTracker->getVeterancyLevel();
 
-	std::vector<Drawable*> spawnDraws;
+	std::vector<ObjectID> spawnIDs;
 	Object *currentSpawn = nullptr;
 
 	WeaponBonusConditionFlags spawnWeaponBonus;
@@ -1038,7 +1038,7 @@ void SpawnBehavior::computeAggregateStates()
 			acrHealth    += body->getHealth();
 			avgHealthMax += body->getMaxHealth();
 
-			spawnDraws.push_back(currentSpawn->getDrawable());
+			spawnIDs.push_back(currentSpawn->getID());
 
 			spawnCount++;
 		}
@@ -1046,8 +1046,7 @@ void SpawnBehavior::computeAggregateStates()
 
 
 
-	if (TheInGameUI)
-		TheInGameUI->syncGroupSelection(obj->getDrawable(), spawnDraws);
+	TheGameLogic->syncGroupSelection(obj->getID(), spawnIDs);
 
 
 

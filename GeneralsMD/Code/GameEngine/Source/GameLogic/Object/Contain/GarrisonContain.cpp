@@ -1632,8 +1632,7 @@ void GarrisonContain::onContaining( Object *obj, Bool wasSelected )
 	//
 	recalcApparentControllingPlayer();
 
-	if (Drawable* draw = obj->getDrawable())
-		TheInGameUI->deselectDrawable(draw);
+	TheGameLogic->deselectObjectUI(obj->getID());
 
 
 }
