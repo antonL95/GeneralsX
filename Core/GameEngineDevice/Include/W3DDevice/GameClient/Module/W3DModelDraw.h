@@ -213,6 +213,7 @@ struct ModelConditionInfo
 		Int							m_fxBone;											///< the FX bone for this barrel (zero == no bone)
 		Int							m_muzzleFlashBone;						///< the muzzle-flash subobj bone for this barrel (zero == none)
 		Matrix3D				m_projectileOffsetMtx;				///< where the projectile fires from
+		Matrix3D				m_fxOffsetMtx;
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 		AsciiString			m_muzzleFlashBoneName;
 #endif
@@ -228,6 +229,7 @@ struct ModelConditionInfo
 			m_fxBone = 0;
 			m_muzzleFlashBone = 0;
 			m_projectileOffsetMtx.Make_Identity();
+			m_fxOffsetMtx.Make_Identity();
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 			m_muzzleFlashBoneName.clear();
 #endif
@@ -635,6 +637,13 @@ private:
 	// GeneralsX @feature Mr. Meeseeks 16/10/2026 Tactical ground indicator for airborne units (C&C3 style ground ring)
 	Shadow*												m_airGroundIndicator;
 	TerrainTracksRenderObjClass*	m_trackRenderObject;							///< This is rendered under object
+	Bool							m_pendingRenderTransform = FALSE;
+	void applyPendingRenderTransform();
+
+public:
+	static void flushPendingTransforms();
+
+protected:
 	ParticleSystemIDVec						m_particleSystemIDs;							///< The ID numbers of the particle systems currently running.
 	std::vector<ModelConditionInfo::HideShowSubObjInfo>		m_subObjectVec;
 #if !RTS_GENERALS

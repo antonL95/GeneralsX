@@ -127,6 +127,10 @@ void LaserUpdate::updateStartPos()
 		{
 			m_startPos = logicalPos;
 		}
+		else if (TheGameLogic && TheGameLogic->buffersClientEvents())
+		{
+			m_startPos.set(*parentDrawable->getPosition());
+		}
 		else
 		{
 			Matrix3D startPosMatrix;

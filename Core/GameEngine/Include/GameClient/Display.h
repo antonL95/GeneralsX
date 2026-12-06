@@ -90,6 +90,7 @@ public:
 	virtual Bool prepareFrozenCameraPass() { return FALSE; }
 	virtual void prepare2D() {}
 	virtual void finishDraw() {}
+	virtual void quiesceRenderThread() {}
 
 	//---------------------------------------------------------------------------------------
 	// Display attribute methods

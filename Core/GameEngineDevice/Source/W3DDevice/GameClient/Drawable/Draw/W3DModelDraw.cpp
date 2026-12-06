@@ -713,6 +713,8 @@ void ModelConditionInfo::validateCachedBones(Real scale) const
 	if (m_modelName.isEmpty())
 		return;
 
+	if (TheDisplay)
+		TheDisplay->quiesceRenderThread();
 	RenderObjClass* robj = W3DDisplay::m_assetManager->Create_Render_Obj(m_modelName.str(), scale, 0);
 	DEBUG_ASSERTCRASH(robj, ("*** ASSET ERROR: Model %s not found!",m_modelName.str()));
 	if (!robj)
@@ -807,6 +809,7 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 		if (fxBoneName.isNotEmpty() || recoilBoneName.isNotEmpty() || mfName.isNotEmpty() || plbName.isNotEmpty())
 		{
 			Int prevFxBone = 0;
+			Matrix3D prevFxOffsetMtx(true);
 			char buffer[256];
 			for (Int i = 1; i <= 99; ++i)
 			{
@@ -830,10 +833,14 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 				if (!fxBoneName.isEmpty())
 				{
 					snprintf(buffer, ARRAY_SIZE(buffer), "%s%02d", fxBoneName.str(), i);
-					findPristineBone(NAMEKEY(buffer), &info.m_fxBone);
-					// special case: if we have multiple muzzleflashes, but only one fxbone, use that fxbone for everything.
+					const Matrix3D* fxMtx = findPristineBone(NAMEKEY(buffer), &info.m_fxBone);
+					if (fxMtx != nullptr)
+						info.m_fxOffsetMtx = *fxMtx;
 					if (info.m_fxBone == 0 && info.m_muzzleFlashBone != 0)
+					{
 						info.m_fxBone = prevFxBone;
+						info.m_fxOffsetMtx = prevFxOffsetMtx;
+					}
 				}
 
 				Int plbBoneIndex = 0;
@@ -858,6 +865,7 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 					m_hasRecoilBonesOrMuzzleFlashes[wslot] = true;
 
 				prevFxBone = info.m_fxBone;
+				prevFxOffsetMtx = info.m_fxOffsetMtx;
 			}
 
 			if (m_weaponBarrelInfoVec[wslot].empty())
@@ -882,7 +890,11 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const
 					info.m_projectileOffsetMtx.Make_Identity();
 
 				if (!fxBoneName.isEmpty())
-					findPristineBone(NAMEKEY(fxBoneName), &info.m_fxBone);
+				{
+					const Matrix3D* fxMtx = findPristineBone(NAMEKEY(fxBoneName), &info.m_fxBone);
+					if (fxMtx != nullptr)
+						info.m_fxOffsetMtx = *fxMtx;
+				}
 
 				if (info.m_fxBone != 0 || info.m_recoilBone != 0 || info.m_muzzleFlashBone != 0 || plbMtx != nullptr)
 				{
@@ -1924,8 +1936,20 @@ void W3DModelDraw::onDrawableBoundToObject()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+namespace
+{
+std::vector<W3DModelDraw *> g_pendingTransformDraws;
+}
+
 W3DModelDraw::~W3DModelDraw()
 {
+	if (m_pendingRenderTransform)
+	{
+		g_pendingTransformDraws.erase(
+			std::remove(g_pendingTransformDraws.begin(), g_pendingTransformDraws.end(), this),
+			g_pendingTransformDraws.end());
+		m_pendingRenderTransform = FALSE;
+	}
 	stopTimedAnimationParticles();
 	if (m_trackRenderObject && TheTerrainTracksRenderObjClassSystem)
 	{
@@ -4828,13 +4852,23 @@ Int W3DModelDraw::getCurrentBonePositions(
 }
 
 //-------------------------------------------------------------------------------------------------
-void W3DModelDraw::reactToTransformChange( const Matrix3D* oldMtx,
-																					 const Coord3D* oldPos,
-																					 Real oldAngle )
+void W3DModelDraw::flushPendingTransforms()
 {
+	if (g_pendingTransformDraws.empty())
+		return;
+	std::vector<W3DModelDraw *> pending;
+	pending.swap(g_pendingTransformDraws);
+	for (W3DModelDraw *draw : pending)
+	{
+		if (draw && draw->m_pendingRenderTransform)
+			draw->applyPendingRenderTransform();
+	}
+}
 
-	// set the position of our render object
-	if( m_renderObject )
+void W3DModelDraw::applyPendingRenderTransform()
+{
+	m_pendingRenderTransform = FALSE;
+	if (m_renderObject)
 	{
 		Matrix3D mtx = *getDrawable()->getTransformMatrix();
 		adjustTransformMtx(mtx);
@@ -4844,21 +4878,36 @@ void W3DModelDraw::reactToTransformChange( const Matrix3D* oldMtx,
 	if (m_trackRenderObject)
 	{
 		Object *obj = getDrawable()->getObject();
-		const Coord3D* pos = getDrawable()->getPosition();
+		const Coord3D *pos = getDrawable()->getPosition();
 
-		if ( m_fullyObscuredByShroud || obj->testStatus( OBJECT_STATUS_STEALTHED ) == TRUE )
+		if (m_fullyObscuredByShroud || obj->testStatus(OBJECT_STATUS_STEALTHED) == TRUE)
 		{
-				m_trackRenderObject->addCapEdgeToTrack(pos->x, pos->y);
+			m_trackRenderObject->addCapEdgeToTrack(pos->x, pos->y);
 		}
 		else
 		{
 			if (obj && obj->isSignificantlyAboveTerrain())
-			{
 				m_trackRenderObject->setAirborne();
-			}
 			m_trackRenderObject->addEdgeToTrack(pos->x, pos->y);
 		}
 	}
+}
+
+void W3DModelDraw::reactToTransformChange( const Matrix3D* oldMtx,
+																					 const Coord3D* oldPos,
+																					 Real oldAngle )
+{
+	if (TheGameLogic && TheGameLogic->buffersClientEvents())
+	{
+		if (!m_pendingRenderTransform)
+		{
+			m_pendingRenderTransform = TRUE;
+			g_pendingTransformDraws.push_back(this);
+		}
+		return;
+	}
+
+	applyPendingRenderTransform();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4917,8 +4966,17 @@ Bool W3DModelDraw::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelTo
 			const Object* source = RetailFileLayers::enabled() ? logicObject : nullptr;
 			if( ! m_renderObject->Is_Hidden() || (logicObject == nullptr) )
 			{
-				// I can ask the drawable's bone position if I am not hidden (if I have no object I have no choice)
-				const Matrix3D& mtx = m_renderObject->Get_Bone_Transform(info.m_fxBone);
+				Matrix3D mtx;
+				if (TheGameLogic && TheGameLogic->buffersClientEvents())
+				{
+					Matrix3D baseMtx = *getDrawable()->getTransformMatrix();
+					adjustTransformMtx(baseMtx);
+					Matrix3D::Multiply(baseMtx, info.m_fxOffsetMtx, &mtx);
+				}
+				else
+				{
+					mtx = m_renderObject->Get_Bone_Transform(info.m_fxBone);
+				}
 				Coord3D pos;
 				pos.x = mtx.Get_X_Translation();
 				pos.y = mtx.Get_Y_Translation();

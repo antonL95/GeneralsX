@@ -138,8 +138,13 @@ using BoneFinder = std::function<Bool(const AsciiString&, Matrix3D&)>;
 
 static BoneFinder liveBones(const Object* object)
 {
-	return [drawable = object ? object->getDrawable() : nullptr](const AsciiString& bone, Matrix3D& transform)
+	return [object, drawable = object ? object->getDrawable() : nullptr](const AsciiString& bone, Matrix3D& transform)
 	{
+		if (TheGameLogic && TheGameLogic->buffersClientEvents())
+		{
+			Coord3D pos;
+			return object && object->getSingleLogicalBonePosition(bone.str(), &pos, &transform);
+		}
 		return drawable && drawable->getCurrentWorldspaceClientBonePositions(bone.str(), transform);
 	};
 }
