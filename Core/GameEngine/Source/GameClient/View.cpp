@@ -141,6 +141,7 @@ void View::reset()
 	m_clipDepthMultiplier = 1.0f;
 	m_isUserControlled = true;
 	m_scriptCameraArea.clear();
+	m_scriptCameraAreaPoints.clear();
 }
 
 /**
@@ -474,6 +475,16 @@ Bool intersectCameraAreaAndSlide(const PolygonTrigger *area, const Coord3D &anch
 void View::setScriptCameraArea(const AsciiString &name)
 {
 	m_scriptCameraArea = name;
+	m_scriptCameraAreaPoints.clear();
+	m_scriptCameraAnchor = m_pos;
+	if (enforceScriptCameraArea())
+		forceRedraw();
+}
+
+void View::setScriptCameraArea(const AsciiString &name, const std::vector<ICoord3D> &points)
+{
+	m_scriptCameraArea = name;
+	m_scriptCameraAreaPoints = name.isEmpty() ? std::vector<ICoord3D>{} : points;
 	m_scriptCameraAnchor = m_pos;
 	if (enforceScriptCameraArea())
 		forceRedraw();
@@ -481,9 +492,27 @@ void View::setScriptCameraArea(const AsciiString &name)
 
 Bool View::enforceScriptCameraArea()
 {
-	if (m_scriptCameraArea.isEmpty() || !TheTerrainLogic)
+	if (m_scriptCameraArea.isEmpty() && m_scriptCameraAreaPoints.size() < 3)
 		return FALSE;
-	const PolygonTrigger *area = TheTerrainLogic->getTriggerAreaByName(m_scriptCameraArea);
+	const PolygonTrigger *area = (!m_scriptCameraArea.isEmpty() && TheTerrainLogic)
+		? TheTerrainLogic->getTriggerAreaByName(m_scriptCameraArea)
+		: nullptr;
+	struct OwnedAreaGuard
+	{
+		PolygonTrigger *trigger = nullptr;
+		~OwnedAreaGuard()
+		{
+			if (trigger)
+				deleteInstance(trigger);
+		}
+	} ownedArea;
+	if ((!area || area->getNumPoints() < 3) && m_scriptCameraAreaPoints.size() >= 3)
+	{
+		ownedArea.trigger = newInstance(PolygonTrigger)(static_cast<Int>(m_scriptCameraAreaPoints.size()), 0);
+		for (const ICoord3D &pt : m_scriptCameraAreaPoints)
+			ownedArea.trigger->addPoint(pt);
+		area = ownedArea.trigger;
+	}
 	if (!area || area->getNumPoints() < 3)
 		return FALSE;
 	if (!area->pointInTrigger(m_scriptCameraAnchor))
@@ -565,6 +594,9 @@ void View::xfer( Xfer *xfer )
 				[this] { m_scriptCameraArea.clear(); }},
 		});
 		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			m_scriptCameraAreaPoints.clear();
 			m_scriptCameraAnchor = getPosition();
+		}
 	}
 }

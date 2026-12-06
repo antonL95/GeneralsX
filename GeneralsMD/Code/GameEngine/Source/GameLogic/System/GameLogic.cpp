@@ -502,6 +502,7 @@ void GameLogic::init()
 void GameLogic::reset()
 {
 	m_clientEvents->clear();
+	RetailTestCommands::clearPostDrain();
 	m_retailWeather = WEATHER_NONE;
 	m_retailWeatherEndFrame = 0;
 	m_weatherModifier = {};
@@ -4329,6 +4330,8 @@ void GameLogic::update()
 	{
 		RetailTestCommands::runFrozenUpdate(now);
 		drainClientEvents();
+		RetailTestCommands::runPostDrain();
+		drainClientEvents();
 		return;
 	}
 
@@ -4582,6 +4585,8 @@ void GameLogic::update()
 
 
 	drainClientEvents();
+	RetailTestCommands::runPostDrain();
+	drainClientEvents();
 
 	// increment world time
 	if (!m_startNewGame)
@@ -4663,6 +4668,11 @@ void GameLogic::drainClientEvents()
 {
 	if (!m_clientEvents->empty())
 		m_clientEvents->drain();
+}
+
+Bool GameLogic::drainSelectionEventsIfBuffered()
+{
+	return m_clientEvents && m_clientEvents->drainSelectionEvents();
 }
 
 void GameLogic::preUpdate()

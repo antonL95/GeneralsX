@@ -3740,6 +3740,33 @@ void runFrame(unsigned int frame)
 	runStallWatch(frame);
 }
 
+namespace
+{
+std::vector<std::function<void()>> s_postDrainCallbacks;
+}
+
+void deferAfterDrain(std::function<void()> callback)
+{
+	if (callback)
+		s_postDrainCallbacks.push_back(std::move(callback));
+}
+
+void runPostDrain()
+{
+	while (!s_postDrainCallbacks.empty())
+	{
+		std::vector<std::function<void()>> pending;
+		pending.swap(s_postDrainCallbacks);
+		for (auto& callback : pending)
+			callback();
+	}
+}
+
+void clearPostDrain()
+{
+	s_postDrainCallbacks.clear();
+}
+
 void saveCheckpoint(unsigned int frame)
 {
 	if (!s_loaded || s_commands.empty())

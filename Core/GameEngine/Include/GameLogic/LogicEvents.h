@@ -371,6 +371,7 @@ struct ScriptCameraCommand
 	Real easeOut = 0.0f;
 	Int count = 0;
 	Bool flag = FALSE;
+	std::vector<ICoord3D> areaPoints;
 };
 
 struct ScriptUiCommand
@@ -543,6 +544,7 @@ public:
 	}
 	Bool empty() const { return m_events.empty() && m_shroudDeltas.empty(); }
 	Bool isDraining() const { return m_draining; }
+	Bool drainSelectionEvents();
 	void drain();
 
 private:

@@ -33,6 +33,7 @@
 #include "Common/AsciiString.h"
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
+#include <vector>
 #include "Lib/BaseType.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/coltype.h"			///< we don't generally do this, but we need the W3D collision types
@@ -207,6 +208,7 @@ public:
 	const Coord3D &getPosition() const { return m_pos; } ///< Returns position camera is looking at
 	Coord2D getPosition2D() const { return m_pos.asCoord2D(); } ///< Returns position camera is looking at
 	void setScriptCameraArea(const AsciiString &name);
+	void setScriptCameraArea(const AsciiString &name, const std::vector<ICoord3D> &points);
 
 	virtual Coord3D get3DCameraPosition() const { Coord3D c={0,0,0}; return c; } ///< Returns the actual camera position
 	virtual Coord3D get3DCameraDirection() const { Coord3D c={0,0,0}; return c; } ///< Returns the actual camera view direction
@@ -330,6 +332,7 @@ protected:
 
 	Bool enforceScriptCameraArea();
 	AsciiString m_scriptCameraArea;
+	std::vector<ICoord3D> m_scriptCameraAreaPoints;
 	Coord3D m_scriptCameraAnchor = {};
 
 	View *m_next;																								///< List links used by the Display class

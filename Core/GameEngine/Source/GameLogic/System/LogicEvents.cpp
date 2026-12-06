@@ -35,6 +35,47 @@ ParticleSpawn& ParticleSpawn::stoppedIfHidden()
 	return *this;
 }
 
+namespace
+{
+Bool isSelectionEvent(const LogicEvent& event)
+{
+	if (std::holds_alternative<UIDeselectObject>(event) ||
+		std::holds_alternative<UITransferSelection>(event) ||
+		std::holds_alternative<UISyncGroupSelection>(event))
+		return TRUE;
+	if (const auto* ui = std::get_if<ScriptUiCommand>(&event))
+	{
+		return ui->kind == ScriptUiCommand::Kind::DeselectAll ||
+			ui->kind == ScriptUiCommand::Kind::SelectOnly;
+	}
+	return FALSE;
+}
+}
+
+Bool LogicEventBuffer::drainSelectionEvents()
+{
+	if (m_draining || m_events.empty())
+		return FALSE;
+	std::vector<LogicEvent> selected;
+	std::vector<LogicEvent> remaining;
+	remaining.reserve(m_events.size());
+	for (LogicEvent& event : m_events)
+	{
+		if (isSelectionEvent(event))
+			selected.push_back(std::move(event));
+		else
+			remaining.push_back(std::move(event));
+	}
+	if (selected.empty())
+		return FALSE;
+	m_events.swap(remaining);
+	m_draining = TRUE;
+	for (const LogicEvent& event : selected)
+		LogicEventPlayer::play(event);
+	m_draining = FALSE;
+	return TRUE;
+}
+
 void LogicEventBuffer::drain()
 {
 	if (m_draining)

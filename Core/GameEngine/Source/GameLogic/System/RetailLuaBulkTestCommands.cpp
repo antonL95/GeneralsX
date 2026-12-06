@@ -210,24 +210,38 @@ const char* checkEffect(Object& object, std::string_view handler, bool powerWasR
 	return verified ? "effect verified" : "effect missing";
 }
 
-ProbeResult probe(const RetailTestCommands::Context& ctx, const ThingTemplate* type,
-	std::string_view list, const Event& event, std::string_view handler)
+void printRow(const std::string& list, const std::string& eventName, const char* kind,
+	const std::string& handler, const ThingTemplate* type, ProbeResult row, bool sweep)
+{
+	std::replace_if(row.reason.begin(), row.reason.end(), [](char value)
+	{
+		return value == '\t' || value == '\r' || value == '\n';
+	}, ' ');
+	std::fprintf(stderr, "LUA_BULK\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", list.c_str(), eventName.c_str(),
+		handler.c_str(), kind, type ? type->getName().str() : "", row.status, row.reason.c_str(), row.effect, sweep ? "sweep" : "sample");
+}
+
+void record(const RetailTestCommands::Context& ctx, const ThingTemplate* type,
+	const std::string& list, const Event& event, const std::string& handler, bool sweep)
 {
 	ProbeResult result;
 	if (event.name == "OnGenericEvent")
 	{
 		result.reason = "generic event outside the logic sweep";
-		return result;
+		printRow(list, event.name, eventKind(event.kind), handler, type, std::move(result), sweep);
+		return;
 	}
 	if (!type)
 	{
 		result.reason = "no loaded template uses this list";
-		return result;
+		printRow(list, event.name, eventKind(event.kind), handler, type, std::move(result), sweep);
+		return;
 	}
 	if (type->isKindOf(KINDOF_DRAWABLE_ONLY))
 	{
 		result.reason = "template can only instantiate a drawable";
-		return result;
+		printRow(list, event.name, eventKind(event.kind), handler, type, std::move(result), sweep);
+		return;
 	}
 	Object* object = nullptr;
 	const bool checkEffects = std::string_view(ctx.argument) != "sweep";
@@ -257,26 +271,30 @@ ProbeResult probe(const RetailTestCommands::Context& ctx, const ThingTemplate* t
 		fireEvent(*object, event, result);
 	});
 	if (!object)
-		return result;
+	{
+		printRow(list, event.name, eventKind(event.kind), handler, type, std::move(result), sweep);
+		return;
+	}
 	if (const auto hit = observed.find(object->getID()); hit != observed.end())
 		result = std::move(hit->second);
 	if (checkEffects && std::string_view(result.status) == "ran" && !object->isDestroyed())
-		result.effect = checkEffect(*object, handler, powerWasReady);
+	{
+		RetailTestCommands::deferAfterDrain([id = object->getID(), list, eventName = event.name,
+			kind = eventKind(event.kind), handler, type, result = std::move(result), powerWasReady, sweep]() mutable
+		{
+			Object* live = TheGameLogic ? TheGameLogic->findObjectByID(id) : nullptr;
+			if (live && !live->isDestroyed())
+			{
+				result.effect = checkEffect(*live, handler, powerWasReady);
+				TheGameLogic->destroyObject(live);
+			}
+			printRow(list, eventName, kind, handler, type, std::move(result), sweep);
+		});
+		return;
+	}
 	if (!object->isDestroyed())
 		TheGameLogic->destroyObject(object);
-	return result;
-}
-
-void record(const RetailTestCommands::Context& ctx, const ThingTemplate* type,
-	const std::string& list, const Event& event, const std::string& handler, bool sweep)
-{
-	auto row = probe(ctx, type, list, event, handler);
-	std::replace_if(row.reason.begin(), row.reason.end(), [](char value)
-	{
-		return value == '\t' || value == '\r' || value == '\n';
-	}, ' ');
-	std::fprintf(stderr, "LUA_BULK\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", list.c_str(), event.name.c_str(),
-		handler.c_str(), eventKind(event.kind), type ? type->getName().str() : "", row.status, row.reason.c_str(), row.effect, sweep ? "sweep" : "sample");
+	printRow(list, event.name, eventKind(event.kind), handler, type, std::move(result), sweep);
 }
 
 void runBulk(const RetailTestCommands::Context& ctx)

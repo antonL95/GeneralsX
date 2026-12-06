@@ -200,6 +200,7 @@ public:
 	void shakeCamera(UnsignedInt intensity);
 	void copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID);
 	void drainClientEvents();
+	Bool drainSelectionEventsIfBuffered();
 
 #if defined(RTS_DEBUG)
 	Int getNumberSleepyUpdates() const {return m_sleepyUpdates.size();} //For profiling, so not in Release.

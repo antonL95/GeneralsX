@@ -38,14 +38,17 @@ void restrictCamera(const RetailTestCommands::Context &ctx)
 	action->getParameter(0)->friend_setString(areaName);
 	TheScriptEngine->friend_executeAction(action);
 	deleteInstance(action);
-	const Bool inside = area->pointInTrigger(TheTacticalView->getPosition());
-	TheTacticalView->setPosition(previous);
-	PolygonTrigger::removePolygonTrigger(area);
-	deleteInstance(area);
-	std::fprintf(stderr, "TEST camera-restriction-arm frame=%u inside=%d\n", ctx.frame, inside);
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame, area, previous]()
+	{
+		const Bool inside = area->pointInTrigger(TheTacticalView->getPosition());
+		TheTacticalView->setPosition(previous);
+		PolygonTrigger::removePolygonTrigger(area);
+		deleteInstance(area);
+		std::fprintf(stderr, "TEST camera-restriction-arm frame=%u inside=%d\n", frame, inside);
+	});
 }
 
-void checkCamera(const RetailTestCommands::Context &ctx)
+void logCheckCamera(UnsignedInt frame)
 {
 	auto *area = makeArea();
 	const Coord3D previous = TheTacticalView->getPosition();
@@ -55,7 +58,15 @@ void checkCamera(const RetailTestCommands::Context &ctx)
 	TheTacticalView->setPosition(previous);
 	PolygonTrigger::removePolygonTrigger(area);
 	deleteInstance(area);
-	std::fprintf(stderr, "TEST camera-restriction-check frame=%u inside=%d\n", ctx.frame, inside);
+	std::fprintf(stderr, "TEST camera-restriction-check frame=%u inside=%d\n", frame, inside);
+}
+
+void checkCamera(const RetailTestCommands::Context &ctx)
+{
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame]()
+	{
+		logCheckCamera(frame);
+	});
 }
 
 void releaseCamera(const RetailTestCommands::Context &ctx)

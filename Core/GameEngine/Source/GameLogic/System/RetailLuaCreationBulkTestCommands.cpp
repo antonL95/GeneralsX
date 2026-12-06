@@ -279,6 +279,82 @@ void runTrial(const RetailTestCommands::Context& ctx, const ThingTemplate& type,
 	else if (reason.empty())
 		reason = object ? "construction selected another variation" : "construction rejected template";
 	const char* name = type.getName().str();
+	bool needsPostDrain = false;
+	if (object && object->getTemplate() == &type && !object->isDestroyed())
+	{
+		if (const auto found = calls.find(object->getID()); found != calls.end())
+		{
+			for (const auto& call : found->second)
+			{
+				if (std::string_view(call.status) != "ran" || !call.handler)
+					continue;
+				for (const auto& [kind, keyName] : call.handler->keys)
+				{
+					if (kind == "hide" || kind == "temporary")
+					{
+						needsPostDrain = true;
+						break;
+					}
+				}
+				if (needsPostDrain)
+					break;
+			}
+		}
+	}
+	if (needsPostDrain)
+	{
+		struct DeferredCall
+		{
+			std::string event;
+			Handler handler;
+			std::string before;
+			std::string after;
+			std::string error;
+			const char* status = "incomplete";
+		};
+		std::vector<DeferredCall> deferredCalls;
+		if (const auto found = calls.find(object->getID()); found != calls.end())
+		{
+			deferredCalls.reserve(found->second.size());
+			for (const auto& call : found->second)
+				deferredCalls.push_back({call.event, *call.handler, call.before, call.after, call.error, call.status});
+		}
+		std::vector<ObjectID> spawnedIds;
+		for (Object* spawned = TheGameLogic->getFirstObject(); spawned && spawned != previousHead; spawned = spawned->getNextObject())
+		{
+			if (!spawned->isDestroyed())
+				spawnedIds.push_back(spawned->getID());
+		}
+		RetailTestCommands::deferAfterDrain([name = std::string(name), templateId = static_cast<unsigned>(type.getTemplateID()),
+			list, path, objectId = object->getID(), status, reason, sample,
+			deferredCalls = std::move(deferredCalls), spawnedIds = std::move(spawnedIds)]() mutable
+		{
+			std::fprintf(stderr, "LUA_CREATION_TEMPLATE\t%s\t%u\t%s\t%d\t%d\t%s\t%s\n", name.c_str(),
+				templateId, list.c_str(), static_cast<int>(path),
+				static_cast<int>(objectId), status, reason.c_str());
+			const Object* live = TheGameLogic ? TheGameLogic->findObjectByID(objectId) : nullptr;
+			for (auto& call : deferredCalls)
+			{
+				if (live && !live->isDestroyed() && std::string_view(call.status) == "ran")
+					call.after = readStates(*live, call.handler);
+				std::replace_if(call.error.begin(), call.error.end(),
+					[](char ch) { return ch == '\t' || ch == '\r' || ch == '\n'; }, ' ');
+				std::fprintf(stderr, "LUA_CREATION_CALL\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+					name.c_str(), static_cast<int>(path), list.c_str(), call.event.c_str(), call.handler.name.c_str(),
+					call.status, call.error.c_str(), call.before.c_str(), call.after.c_str());
+				if (sample && std::string_view(call.status) == "ran")
+					std::fprintf(stderr, "TEST lua creation sample template=%s trial=%d event=%s state=%s\n",
+						name.c_str(), static_cast<int>(path), call.event.c_str(), call.after.c_str());
+			}
+			for (ObjectID id : spawnedIds)
+			{
+				if (Object* spawned = TheGameLogic ? TheGameLogic->findObjectByID(id) : nullptr)
+					if (!spawned->isDestroyed())
+						TheGameLogic->destroyObject(spawned);
+			}
+		});
+		return;
+	}
 	std::fprintf(stderr, "LUA_CREATION_TEMPLATE\t%s\t%u\t%s\t%d\t%d\t%s\t%s\n", name,
 		static_cast<unsigned>(type.getTemplateID()), list.c_str(), static_cast<int>(path),
 		object ? static_cast<int>(object->getID()) : 0, status, reason.c_str());

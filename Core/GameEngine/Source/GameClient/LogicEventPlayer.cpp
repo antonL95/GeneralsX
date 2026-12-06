@@ -599,7 +599,7 @@ void LogicEventPlayer::play(const ScriptCameraCommand& camera)
 		view->setClipDepthMultiplier(camera.amount);
 		break;
 	case Kind::RestrictToArea:
-		view->setScriptCameraArea(camera.waypointName);
+		view->setScriptCameraArea(camera.waypointName, camera.areaPoints);
 		break;
 	case Kind::ForceRedraw:
 		view->forceRedraw();

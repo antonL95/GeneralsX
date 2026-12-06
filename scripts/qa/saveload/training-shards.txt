@@ -140,6 +140,7 @@
 5 map-camera-restriction
 5 map-script-hide-ui
 5 map-script-deselect
+5 map-script-select-same-frame
 5 map-script-world-lights
 5 pkg-ini-ui-misc
 4 ability-custom-animation

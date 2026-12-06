@@ -1582,6 +1582,9 @@ Bool ScriptConditions::evaluateNamedSelected(Condition *pCondition, Parameter *p
 	if (pCondition->getCustomData() == 0) anyChanges = true;
 
 
+	if (TheGameLogic && TheGameLogic->drainSelectionEventsIfBuffered())
+		anyChanges = true;
+
 	if (TheInGameUI->getFrameSelectionChanged() != pCondition->getCustomFrame()) {
 		anyChanges = true; // Selection changed since we cached the value.  jba.
 	}

@@ -8672,6 +8672,19 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 				ScriptCameraCommand command;
 				command.kind = ScriptCameraCommand::Kind::RestrictToArea;
 				command.waypointName = pAction->getParameter(0)->getString();
+				if (TheTerrainLogic && !command.waypointName.isEmpty())
+				{
+					if (const PolygonTrigger *area = TheTerrainLogic->getTriggerAreaByName(command.waypointName))
+					{
+						const Int count = area->getNumPoints();
+						command.areaPoints.reserve(static_cast<size_t>(count));
+						for (Int i = 0; i < count; ++i)
+						{
+							if (const ICoord3D *pt = area->getPoint(i))
+								command.areaPoints.push_back(*pt);
+						}
+					}
+				}
 				TheGameLogic->postScriptCameraCommand( command );
 			}
 			return;

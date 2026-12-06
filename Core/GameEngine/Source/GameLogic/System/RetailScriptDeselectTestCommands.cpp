@@ -5,6 +5,9 @@
 #include <cstdio>
 
 #include "GameClient/InGameUI.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Object.h"
+#include "GameLogic/ScriptConditions.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 
@@ -24,8 +27,45 @@ void deselect(const RetailTestCommands::Context &ctx)
 		TheScriptEngine->friend_executeAction(action);
 		deleteInstance(action);
 	}
-	std::fprintf(stderr, "TEST script-deselect frame=%u before=%d after=%d\n",
-		ctx.frame, before, TheInGameUI->getSelectCount());
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame, before]()
+	{
+		std::fprintf(stderr, "TEST script-deselect frame=%u before=%d after=%d\n",
+			frame, before, TheInGameUI->getSelectCount());
+	});
+}
+
+void deselectCondition(const RetailTestCommands::Context &ctx)
+{
+	Object *unit = ctx.requireObject();
+	if (!unit || !TheScriptConditions || !TheScriptEngine || !TheInGameUI)
+		return;
+	const AsciiString unitName("SelectSameFrameFixtureUnit");
+	unit->setName(unitName);
+	ctx.selectObject(unit);
+	const GameMode prevMode = TheGameLogic->getGameMode();
+	TheGameLogic->setGameMode(GAME_SINGLE_PLAYER);
+	auto *cond = newInstance(Condition)(Condition::NAMED_SELECTED);
+	cond->getParameter(0)->friend_setString(unitName);
+	const Bool before = TheScriptConditions->evaluateCondition(cond);
+	auto *hideAction = newInstance(ScriptAction)(ScriptAction::HIDE_UI);
+	TheScriptEngine->friend_executeAction(hideAction);
+	deleteInstance(hideAction);
+	const Int type = ScriptEngine::findRotwkActionByRetailIndex(506);
+	if (type >= 0)
+	{
+		auto *action = newInstance(ScriptAction)(static_cast<ScriptAction::ScriptActionType>(type));
+		TheScriptEngine->friend_executeAction(action);
+		deleteInstance(action);
+	}
+	const Bool after = TheScriptConditions->evaluateCondition(cond);
+	const Bool uiHiddenMid = TheInGameUI->isScriptUiHidden();
+	deleteInstance(cond);
+	TheGameLogic->setGameMode(prevMode);
+	auto *showAction = newInstance(ScriptAction)(ScriptAction::SHOW_UI);
+	TheScriptEngine->friend_executeAction(showAction);
+	deleteInstance(showAction);
+	std::fprintf(stderr, "TEST script-deselect-condition frame=%u before=%d after=%d uiHiddenMid=%d\n",
+		ctx.frame, before, after, uiHiddenMid);
 }
 }
 #endif
@@ -36,6 +76,7 @@ void registerRetailScriptDeselectTestCommands()
 {
 #if RTS_ZEROHOUR
 	registerAction("script-deselect", deselect);
+	registerAction("script-deselect-condition", deselectCondition);
 #endif
 }
 }

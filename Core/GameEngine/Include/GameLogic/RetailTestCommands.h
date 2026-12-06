@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string_view>
 
 #include "Lib/BaseType.h"
@@ -46,6 +47,9 @@ bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);
 void runStallWatch(unsigned int frame);
 void runFrozenUpdate(unsigned int frame);
+void deferAfterDrain(std::function<void()> callback);
+void runPostDrain();
+void clearPostDrain();
 void saveCheckpoint(unsigned int frame);
 bool tracesCombat();
 void logHordeDeath(const Object* object, const DamageInfo* damage);

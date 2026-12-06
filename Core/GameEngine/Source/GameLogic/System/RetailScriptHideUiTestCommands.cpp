@@ -15,13 +15,21 @@
 
 namespace
 {
-void check(const RetailTestCommands::Context &ctx)
+void logCheck(UnsignedInt frame)
 {
 	GameWindow *bar = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("ControlBar.wnd:ControlBarParent"));
 	const Bool hidden = TheInGameUI->isScriptUiHidden();
 	const Bool matches = TheGlobalData->m_headless || (bar && bar->winIsHidden() == hidden);
 	std::fprintf(stderr, "TEST script-hide-ui frame=%u script=%d matches=%d letterbox=%d\n",
-		ctx.frame, hidden, matches, TheDisplay->isLetterBoxed());
+		frame, hidden, matches, TheDisplay->isLetterBoxed());
+}
+
+void check(const RetailTestCommands::Context &ctx)
+{
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame]()
+	{
+		logCheck(frame);
+	});
 }
 
 void toggle(const RetailTestCommands::Context &ctx)

@@ -164,6 +164,7 @@ map-script-camera-ui report-only
 map-script-cleanup blocking
 map-script-counters report-only
 map-script-deselect blocking
+map-script-select-same-frame blocking
 map-script-hide-ui report-only
 map-script-shroud report-only
 map-script-special-powers report-only
