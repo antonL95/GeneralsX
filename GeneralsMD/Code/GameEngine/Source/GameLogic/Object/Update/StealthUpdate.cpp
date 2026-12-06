@@ -771,25 +771,8 @@ void StealthUpdate::suppressRing(UnsignedInt until)
 UpdateSleepTime StealthUpdate::update()
 {
 
-	// restore disguise if we need to from a game load
-	if( m_xferRestoreDisguise == TRUE )
-	{
-		Drawable *draw = getObject()->getDrawable();
-		Bool wasHidden = FALSE;
-
-		// hack! if drawable was hidden (such as if we're inside a container) we must keep that state
-		if( draw && draw->isDrawableEffectivelyHidden() )
-			wasHidden = TRUE;
-
-		// do the change (we get a new drawable from this)
-		changeVisualDisguise();
-
-		// restore hidden state in the new drawable
-		draw = getObject()->getDrawable();
-		if( wasHidden && draw )
-			draw->setDrawableHidden( TRUE );
-
-	}
+	if (m_xferRestoreDisguise == TRUE)
+		changeVisualDisguise(TRUE);
 
 	Object *self = getObject();
 	Object *stealthOwner = calcStealthOwner();
@@ -1213,7 +1196,7 @@ void StealthUpdate::disguiseAsObject( const Object *target )
 }
 
 //-------------------------------------------------------------------------------------------------
-void StealthUpdate::changeVisualDisguise()
+void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 {
 	Object *self = getObject();
 	const StealthUpdateModuleData *data = getStealthUpdateModuleData();
@@ -1228,10 +1211,11 @@ void StealthUpdate::changeVisualDisguise()
 
 		ModelConditionFlags flags = self->getVisualModelConditions();
 
-		//Get rid of the old instance!
-		TheGameClient->destroyDrawable( draw );
-
-		draw = TheThingFactory->newDrawable( m_disguiseAsTemplate );
+		Drawable* replacement = TheThingFactory->newDrawable(m_disguiseAsTemplate);
+		if (preserveHidden && replacement)
+			replacement->hideIfHidden(draw);
+		TheGameClient->destroyDrawable(draw);
+		draw = replacement;
 		if( draw )
 		{
 			TheGameLogic->bindObjectAndDrawable(self, draw);
@@ -1280,14 +1264,12 @@ void StealthUpdate::changeVisualDisguise()
 		m_disguiseAsPlayerIndex = -1;
 		ModelConditionFlags flags = self->getVisualModelConditions();
 
-		//Get rid of the old instance!
-		TheGameClient->destroyDrawable( draw );
-
 		const ThingTemplate *tTemplate = self->getTemplate();
-
-		// TheSuperHackers @fix helmutbuhler 13/04/2025 Fixes missing pointer assignment for the new drawable.
-		// This originally caused no runtime crash because the new drawable is allocated at the same address as the previously deleted drawable via the MemoryPoolBlob.
-		draw = TheThingFactory->newDrawable( tTemplate );
+		Drawable* replacement = TheThingFactory->newDrawable(tTemplate);
+		if (preserveHidden && replacement)
+			replacement->hideIfHidden(draw);
+		TheGameClient->destroyDrawable(draw);
+		draw = replacement;
 		if( draw )
 		{
 			TheGameLogic->bindObjectAndDrawable(self, draw);

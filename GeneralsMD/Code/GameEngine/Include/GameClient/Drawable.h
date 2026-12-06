@@ -333,7 +333,8 @@ public:
 
 	DrawableInfo *getDrawableInfo() {return &m_drawableInfo;}
 
-	void setDrawableHidden( Bool hidden );																		///< hide or unhide drawable
+	void setDrawableHidden( Bool hidden );
+	void hideIfHidden(const Drawable* source);
 	//
 	// note that this is not necessarily the 'get' reflection of setDrawableHidden, since drawables
 	// can spontaneously hide via stealth. (srj)
@@ -399,6 +400,7 @@ public:
 	void allocateShadows(); ///< create shadow resources if not already present. Used by Options screen.
 
 	void setFullyObscuredByShroud(Bool fullyObscured);
+	void copyShroudStatusFrom(const Drawable* source);
 	Bool getFullyObscuredByShroud() {return m_drawableFullyObscuredByShroud;}
 
 	Bool getDrawsInMirror() const { return BitIsSet(m_status, DRAWABLE_STATUS_DRAWS_IN_MIRROR) || isKindOf(KINDOF_CAN_CAST_REFLECTIONS); }

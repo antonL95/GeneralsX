@@ -1061,6 +1061,12 @@ void Drawable::setFullyObscuredByShroud(Bool fullyObscured)
 	}
 }
 
+void Drawable::copyShroudStatusFrom(const Drawable* source)
+{
+	if (source)
+		setFullyObscuredByShroud(source->m_drawableFullyObscuredByShroud);
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Set drawable's "selected" status, if not already set.  Also update running
  * total count of selected drawables. */
@@ -5190,6 +5196,12 @@ void Drawable::setDrawableHidden( Bool hidden )
 		m_hidden = hidden;
 		updateHiddenStatus();
 	}
+}
+
+void Drawable::hideIfHidden(const Drawable* source)
+{
+	if (source && source->isDrawableEffectivelyHidden())
+		setDrawableHidden(TRUE);
 }
 
 //-------------------------------------------------------------------------------------------------

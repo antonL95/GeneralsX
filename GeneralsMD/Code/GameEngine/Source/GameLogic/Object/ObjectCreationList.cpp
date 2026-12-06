@@ -1107,9 +1107,8 @@ protected:
 			{
 				sourceObj->getContain()->addToContain( obj );
 
-				// Need to hide if they are hidden.
-				if( sourceObj->getDrawable() && obj->getDrawable() && sourceObj->getDrawable()->isDrawableEffectivelyHidden() )
-					obj->getDrawable()->setDrawableHidden( TRUE );
+				if (Drawable* draw = obj->getDrawable())
+					draw->hideIfHidden(sourceObj->getDrawable());
 			}
 			else
 			{

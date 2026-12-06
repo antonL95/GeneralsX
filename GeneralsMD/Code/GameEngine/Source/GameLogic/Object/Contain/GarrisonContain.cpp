@@ -213,10 +213,7 @@ void GarrisonContain::putObjectAtGarrisonPoint( Object *obj,
 			m_garrisonPointData[ pointIndex ].effect = draw;
 			m_garrisonPointData[ pointIndex ].lastEffectFrame = 0;
 
-			//Copy shroud status from our container.
-			Drawable *containerDrawable=getObject()->getDrawable();
-			if (containerDrawable)
-				draw->setFullyObscuredByShroud(containerDrawable->getFullyObscuredByShroud());
+			draw->copyShroudStatusFrom(getObject()->getDrawable());
 
 		}
 

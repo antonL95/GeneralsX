@@ -187,7 +187,7 @@ protected:
 	Real getRevealDistanceFromTarget() const { return getStealthUpdateModuleData()->m_revealDistanceFromTarget; }
 	void hintDetectableWhileUnstealthed() ;
 
-	void changeVisualDisguise();
+	void changeVisualDisguise(Bool preserveHidden = FALSE);
 
 	UpdateSleepTime calcSleepTime() const;
 
