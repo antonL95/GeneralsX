@@ -1230,7 +1230,7 @@ void StealthUpdate::changeVisualDisguise()
 	{
 		Player *player = ThePlayerList->getNthPlayer( m_disguiseAsPlayerIndex );
 
-		ModelConditionFlags flags = draw->getModelConditionFlags();
+		ModelConditionFlags flags = self->getVisualModelConditions();
 
 		//Get rid of the old instance!
 		TheGameClient->destroyDrawable( draw );
@@ -1284,7 +1284,7 @@ void StealthUpdate::changeVisualDisguise()
 	else if( m_disguiseAsPlayerIndex != -1 )
 	{
 		m_disguiseAsPlayerIndex = -1;
-		ModelConditionFlags flags = draw->getModelConditionFlags();
+		ModelConditionFlags flags = self->getVisualModelConditions();
 
 		//Get rid of the old instance!
 		TheGameClient->destroyDrawable( draw );

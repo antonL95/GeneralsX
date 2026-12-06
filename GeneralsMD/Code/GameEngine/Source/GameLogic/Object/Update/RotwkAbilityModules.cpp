@@ -237,7 +237,7 @@ void SpecialDisguiseUpdate::syncDrawable()
 	if (draw->getTemplate() != visual)
 	{
 		const Bool selected = draw->isSelected();
-		const ModelConditionFlags flags = draw->getModelConditionFlags();
+		const ModelConditionFlags flags = self->getVisualModelConditions();
 		Drawable* replacement = TheThingFactory->newDrawable(visual);
 		if (!replacement)
 			return;
