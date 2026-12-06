@@ -107,4 +107,152 @@ TEST(VulkanDevice, CreatesBothFloat32FormatsAndPrintsTheirCaps)
 	}
 	std::printf("float32Filterable=%d float32Blendable=%d\n", caps.float32Filterable, caps.float32Blendable);
 }
+
+TEST(VulkanDevice, ResizeBackbufferRecreatesAndPresentsAtNewSize)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+
+	TextureDesc srcDesc;
+	srcDesc.format = PixelFormat::BGRA8;
+	srcDesc.width = 8;
+	srcDesc.height = 8;
+	srcDesc.usage = TextureUsage::Sampled;
+	const TextureId src = device->Create_Texture(srcDesc);
+	ASSERT_TRUE(src);
+	std::vector<std::uint8_t> srcPixels(8 * 8 * 4);
+	for (std::size_t i = 0; i < 8 * 8; ++i)
+	{
+		srcPixels[i * 4 + 0] = 200;
+		srcPixels[i * 4 + 1] = 120;
+		srcPixels[i * 4 + 2] = 40;
+		srcPixels[i * 4 + 3] = 255;
+	}
+	device->Upload_Texture(src, {.width = 8, .height = 8}, srcPixels.data(), 8 * 4, 0);
+
+	device->Resize_Backbuffer(32, 24);
+	device->Begin_Frame();
+	PresentDesc present;
+	present.source = src;
+	present.destination = {0, 0, 32, 24};
+	device->Present_Texture(present);
+	device->End_Frame();
+
+	const ReadbackId read = device->Read_Texture(device->Backbuffer(), {.width = 32, .height = 24});
+	ASSERT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device->Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> out(32 * 24 * 4, 0);
+	ASSERT_TRUE(device->Take_Readback(read, out.data(), 32 * 4));
+	const std::size_t mid = (12 * 32 + 16) * 4;
+	EXPECT_EQ(out[mid + 0], 200);
+	EXPECT_EQ(out[mid + 1], 120);
+	EXPECT_EQ(out[mid + 2], 40);
+	device->Release_Texture(src);
+}
+
+TEST(VulkanDevice, PresentAppliesGammaRampLut)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+
+	TextureDesc srcDesc;
+	srcDesc.format = PixelFormat::BGRA8;
+	srcDesc.width = 4;
+	srcDesc.height = 4;
+	srcDesc.usage = TextureUsage::Sampled;
+	const TextureId src = device->Create_Texture(srcDesc);
+	ASSERT_TRUE(src);
+	std::vector<std::uint8_t> srcPixels(4 * 4 * 4, 128);
+	for (std::size_t i = 0; i < 16; ++i)
+		srcPixels[i * 4 + 3] = 255;
+	device->Upload_Texture(src, {.width = 4, .height = 4}, srcPixels.data(), 4 * 4, 0);
+
+	std::vector<std::uint16_t> ramp(256 * 3, 0);
+	for (std::uint32_t i = 0; i < 256; ++i)
+	{
+		const auto v = static_cast<std::uint16_t>((i / 2) << 8);
+		ramp[i] = v;
+		ramp[256 + i] = v;
+		ramp[512 + i] = v;
+	}
+
+	device->Resize_Backbuffer(4, 4);
+	device->Begin_Frame();
+	PresentDesc present;
+	present.source = src;
+	present.destination = {0, 0, 4, 4};
+	present.gammaRamp = ramp.data();
+	device->Present_Texture(present);
+	device->End_Frame();
+
+	const ReadbackId read = device->Read_Texture(device->Backbuffer(), {.width = 4, .height = 4});
+	ASSERT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device->Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> out(4 * 4 * 4, 0);
+	ASSERT_TRUE(device->Take_Readback(read, out.data(), 4 * 4));
+	EXPECT_NEAR(out[0], 64, 2);
+	EXPECT_NEAR(out[1], 64, 2);
+	EXPECT_NEAR(out[2], 64, 2);
+	device->Release_Texture(src);
+}
+
+TEST(VulkanDevice, ResolvesFourSampleMsaaColorTarget)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+	if ((device->Caps().sampleCountMask & 4u) == 0u)
+		GTEST_SKIP() << "4x MSAA not supported on this Vulkan device";
+
+	TextureDesc msaaDesc;
+	msaaDesc.format = PixelFormat::BGRA8;
+	msaaDesc.width = 4;
+	msaaDesc.height = 4;
+	msaaDesc.samples = 4;
+	msaaDesc.usage = TextureUsage::ColorTarget;
+	const TextureId msaa = device->Create_Texture(msaaDesc);
+	ASSERT_TRUE(msaa);
+
+	TextureDesc resolveDesc;
+	resolveDesc.format = PixelFormat::BGRA8;
+	resolveDesc.width = 4;
+	resolveDesc.height = 4;
+	resolveDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId resolved = device->Create_Texture(resolveDesc);
+	ASSERT_TRUE(resolved);
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = msaa;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].store = StoreAction::DontCare;
+	pass.color[0].resolveTarget = resolved;
+	pass.color[0].clearColor[0] = 0.25f;
+	pass.color[0].clearColor[1] = 0.50f;
+	pass.color[0].clearColor[2] = 0.75f;
+	pass.color[0].clearColor[3] = 1.0f;
+	device->Begin_Pass(pass);
+	device->End_Pass();
+	device->End_Frame();
+
+	const ReadbackId read = device->Read_Texture(resolved, {.width = 4, .height = 4});
+	ASSERT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device->Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint8_t> out(4 * 4 * 4, 0);
+	ASSERT_TRUE(device->Take_Readback(read, out.data(), 4 * 4));
+	EXPECT_NEAR(out[0], 191, 2);
+	EXPECT_NEAR(out[1], 128, 2);
+	EXPECT_NEAR(out[2], 64, 2);
+	device->Release_Texture(resolved);
+	device->Release_Texture(msaa);
+}
 }
