@@ -106,6 +106,7 @@ public:
 	virtual void update() override {}
 	virtual void draw() override;
 	virtual void reset() override {}
+	void prepareDraw();
 	void doRender(CameraClass * cam);
 
 protected:

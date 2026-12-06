@@ -69,6 +69,7 @@ public:
 	/////////////////////////////////////////////////////////////////////////////
 	virtual void					Render(RenderInfoClass & rinfo) override;
 	virtual void					Special_Render(SpecialRenderInfoClass & rinfo) override;
+	virtual void					Prepare_Render() override;
 
 	/////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface - "Scene Graph"
@@ -178,6 +179,7 @@ protected:
 
 	// Is the hierarchy tree currently valid
 	mutable bool  					IsTreeValid;
+	unsigned int					LastPreparedLogicTime = 0xFFFFFFFFu;
 
 	// Hierarchy Tree
 	HTreeClass *					HTree;

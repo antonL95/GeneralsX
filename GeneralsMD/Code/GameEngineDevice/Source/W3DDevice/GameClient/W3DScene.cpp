@@ -1234,6 +1234,23 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 /** Custom render method for the RTS3DScene, custom render properties for our
   * particular game go here */
 //=============================================================================
+void RTS3DScene::prepareDraw()
+{
+	RefRenderObjListIterator updateIt(&UpdateList);
+	for (updateIt.First(); !updateIt.Is_Done(); updateIt.Next())
+	{
+		if (RenderObjClass *robj = updateIt.Peek_Obj())
+			robj->On_Frame_Update();
+	}
+
+	RefRenderObjListIterator renderIt(&RenderList);
+	for (renderIt.First(); !renderIt.Is_Done(); renderIt.Next())
+	{
+		if (RenderObjClass *robj = renderIt.Peek_Obj())
+			robj->Prepare_Render();
+	}
+}
+
 void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 {
 	RT_ACCESS_READ("RTS3DScene.RenderList");
@@ -1264,17 +1281,10 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 
 
 	RefRenderObjListIterator it(&UpdateList);
-	// allow all objects in the update list to do their "every frame" processing
 	for (it.First(); !it.Is_Done(); it.Next()) {
 		RenderObjClass * robj = it.Peek_Obj();
 		if (robj->Class_ID() == RenderObjClass::CLASSID_TILEMAP)
-			terrainObject=robj;	//found terrain object, store for later.
-		if (!ShaderClass::Is_Backface_Culling_Inverted()) {
-			// If we are doing water mirror, we draw with backface culling inverted.  In this case,
-			// we only want to call On_Frame_Update if we aren't drawing water, as otherwise
-			// we get 2 frame updates per frame, and it screws up the particle emitters.
-			it.Peek_Obj()->On_Frame_Update();
-		}
+			terrainObject=robj;
 	}
 
 	//terrain needs to be rendered first

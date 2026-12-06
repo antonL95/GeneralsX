@@ -110,6 +110,7 @@ public:
 	/////////////////////////////////////////////////////////////////////////////
 	virtual void					Render(RenderInfoClass & rinfo) override;
 	virtual void					Special_Render(SpecialRenderInfoClass & rinfo) override;
+	virtual void					Prepare_Render() override;
 
 	/////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface - "Scene Graph"

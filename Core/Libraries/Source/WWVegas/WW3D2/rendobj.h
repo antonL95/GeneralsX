@@ -303,6 +303,7 @@ public:
 
 	// This is public only so objects can recursively call this on their sub-objects
 	virtual void					Update_Sub_Object_Transforms();
+	virtual void					Prepare_Render() {}
 
 
 	///////////////////////////////////////////////////////////////////////////////////////////////////////////////

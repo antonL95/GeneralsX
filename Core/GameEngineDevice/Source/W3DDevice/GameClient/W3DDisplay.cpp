@@ -2428,6 +2428,8 @@ void W3DDisplay::prepareDraw()
 #endif
 
 	const ScopedMapperClockDeferral deferMapperClocks;
+	if (m_3DScene)
+		m_3DScene->prepareDraw();
 	if (m_layerFrame && m_3DScene && TheGameLogic)
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
 	TheTerrainRenderObject->prepareDraw();

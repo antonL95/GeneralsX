@@ -200,6 +200,8 @@ void W3DBuffDraw::prepareDraw(Int viewer)
 		if (active.model)
 		{
 			active.model->Add_Ref();
+			active.model->Set_Transform(*draw->getTransformMatrix());
+			active.model->Prepare_Render();
 			preparedBuffs.push_back({active.model, *draw->getTransformMatrix(), active.art->m_preDraw});
 		}
 	}
@@ -216,7 +218,6 @@ void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
 	{
 		if (entry.preDraw != preDraw || !entry.model)
 			continue;
-		entry.model->Set_Transform(entry.transform);
 		if (!info.Camera.Cull_Sphere(entry.model->Get_Bounding_Sphere()))
 			entry.model->Render(info);
 	}

@@ -285,6 +285,19 @@ void Animatable3DObjClass::Release()
  * HISTORY:                                                                                    *
  *   12/8/98    GTH : Created.                                                                 *
  *=============================================================================================*/
+void Animatable3DObjClass::Prepare_Render()
+{
+	if (HTree == nullptr || !Is_Not_Hidden_At_All())
+		return;
+
+	const bool isSingleAnim = CurMotionMode == SINGLE_ANIM && ModeAnim.AnimMode != ANIM_MODE_MANUAL;
+	if (isSingleAnim || !Is_Hierarchy_Valid() || Are_Sub_Object_Transforms_Dirty())
+	{
+		Update_Sub_Object_Transforms();
+	}
+	LastPreparedLogicTime = WW3D::Get_Logic_Time_Milliseconds();
+}
+
 void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 {
 	RT_ACCESS_READ("RenderObj.animation");
@@ -294,9 +307,12 @@ void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
-	//
-	// Force the hierarchy to be recalculated for single animations.
-	//
+	if (LastPreparedLogicTime == WW3D::Get_Logic_Time_Milliseconds() &&
+		Is_Hierarchy_Valid() && !Are_Sub_Object_Transforms_Dirty())
+	{
+		return;
+	}
+
 	const bool isSingleAnim = CurMotionMode == SINGLE_ANIM && ModeAnim.AnimMode != ANIM_MODE_MANUAL;
 
 	if (isSingleAnim || !Is_Hierarchy_Valid() || Are_Sub_Object_Transforms_Dirty()) {
@@ -304,25 +320,16 @@ void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 	}
 }
 
-/***********************************************************************************************
- * Animatable3DObjClass::Special_Render -- "special render" function for animatables           *
- *                                                                                             *
- * INPUT:                                                                                      *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   12/10/98   GTH : Created.                                                                 *
- *=============================================================================================*/
 void Animatable3DObjClass::Special_Render(SpecialRenderInfoClass & rinfo)
 {
 	if (HTree == nullptr) return;
 
-	//
-	// Force the hierarchy to be recalculated for single animations.
-	//
+	if (LastPreparedLogicTime == WW3D::Get_Logic_Time_Milliseconds() &&
+		Is_Hierarchy_Valid() && !Are_Sub_Object_Transforms_Dirty())
+	{
+		return;
+	}
+
 	const bool isSingleAnim = CurMotionMode == SINGLE_ANIM && ModeAnim.AnimMode != ANIM_MODE_MANUAL;
 
 	if (isSingleAnim || !Is_Hierarchy_Valid()) {

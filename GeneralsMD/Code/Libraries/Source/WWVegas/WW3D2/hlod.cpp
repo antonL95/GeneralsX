@@ -2122,6 +2122,36 @@ int HLodClass::Get_Num_Polys() const
  * HISTORY:                                                                                    *
  *   1/26/00    gth : Created.                                                                 *
  *=============================================================================================*/
+void HLodClass::Prepare_Render()
+{
+	if (Is_Not_Hidden_At_All() == false)
+		return;
+
+	Animatable3DObjClass::Prepare_Render();
+
+	for (int i = 0; i < Lod[CurLod].Count(); i++)
+	{
+		if (Lod[CurLod][i].Model->Class_ID() != CLASSID_OBBOX)
+			Lod[CurLod][i].Model->Prepare_Render();
+	}
+
+	if (Is_Sub_Objects_Match_LOD_Enabled())
+	{
+		for (int i = 0; i < AdditionalModels.Count(); i++)
+		{
+			AdditionalModels[i].Model->Set_LOD_Level(Get_LOD_Level());
+			AdditionalModels[i].Model->Prepare_Render();
+		}
+	}
+	else
+	{
+		for (int i = 0; i < AdditionalModels.Count(); i++)
+		{
+			AdditionalModels[i].Model->Prepare_Render();
+		}
+	}
+}
+
 void HLodClass::Render(RenderInfoClass & rinfo)
 {
 	int i;
