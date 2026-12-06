@@ -33,6 +33,7 @@
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
 #include "Lib/BaseType.h"
+#include "Lib/RGBColor.h"
 #include "Common/GameType.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
@@ -131,6 +132,8 @@ protected:
 	void loadRetailTerrainPass(void *device);
 	bool drawRetailTerrain(CameraClass &camera, bool &authoredShadow);
 	std::shared_ptr<class RetailTerrainRuntime> m_retailTerrainRuntime;
+	RGBColor m_preparedLightScale = {1.0f, 1.0f, 1.0f};
+	Real m_preparedLightningIntensity = 0.0f;
 	virtual Int	getNumExtraBlendTiles(Bool visible) override { return visible?m_numVisibleExtraBlendTiles:m_numExtraBlendTiles;}
 	void freeIndexVertexBuffers();
 	void renderExtraBlendTiles();	///< render 3-way blend tiles that have blend of 3 textures.

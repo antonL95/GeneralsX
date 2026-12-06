@@ -159,6 +159,12 @@ void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
 void HeightMapRenderObjClass::prepareDraw()
 {
 	BaseHeightMapRenderObjClass::prepareDraw();
+	m_preparedLightScale = TheSnowManager ? TheSnowManager->getRetailCloudyLightScale() : RGBColor{1.0f, 1.0f, 1.0f};
+#if RTS_ZEROHOUR
+	if (TheGameClient)
+		m_preparedLightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
+#endif
+	m_preparedLightningIntensity = TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f;
 	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup)
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())
@@ -196,12 +202,8 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 
 	const auto fog = RetailFX::fogBindings(device8);
 	const auto cloud = W3DShaderManager::getRetailCloudUV();
-	RGBColor lightScale = TheSnowManager ? TheSnowManager->getRetailCloudyLightScale() : RGBColor{1.0f, 1.0f, 1.0f};
-#if RTS_ZEROHOUR
-	if (TheGameClient)
-		lightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
-#endif
-	const float lightning = TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f;
+	const RGBColor lightScale = m_preparedLightScale;
+	const float lightning = m_preparedLightningIntensity;
 	const bool scaleLight = lightScale.red < 1.0f || lightScale.green < 1.0f || lightScale.blue < 1.0f;
 	const bool applyTaint = TheGlobalData->m_taintOn && TheTerrainLogic->hasRetailTaint();
 	const RGBColor &taintColor = TheGlobalData->m_taintColor;

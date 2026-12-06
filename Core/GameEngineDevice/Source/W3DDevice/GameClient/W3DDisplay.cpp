@@ -1446,6 +1446,8 @@ void W3DDisplay::reset()
 	W3DBuffDraw::reset();
 
 	Display::reset();
+	m_preparedShadowCameraPos = {0.0f, 0.0f, 0.0f};
+	m_hasPreparedShadowCameraPos = FALSE;
 	if (m_cinematicDisplayString)
 		m_cinematicDisplayString->setText(UnicodeString::TheEmptyString);
 
@@ -2363,6 +2365,28 @@ void W3DDisplay::prepareDraw()
 	if (!freezeTime && TheScriptEngine->isTimeFast())
 		return;
 
+#if RTS_ZEROHOUR
+	if (TheGameClient)
+	{
+		const RGBColor scale = TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
+		if (scale.red != m_worldLightScale.red || scale.green != m_worldLightScale.green || scale.blue != m_worldLightScale.blue)
+		{
+			m_worldLightScale = scale;
+			refreshWorldLightColors(TheGlobalData->m_timeOfDay);
+		}
+	}
+#endif
+
+	if (TheTacticalView)
+	{
+		m_preparedShadowCameraPos = TheTacticalView->getPosition();
+		m_hasPreparedShadowCameraPos = TRUE;
+	}
+	else
+	{
+		m_hasPreparedShadowCameraPos = FALSE;
+	}
+
 	if (m_drawCinematicText && TheDisplayStringManager)
 	{
 		if (!m_cinematicDisplayString)
@@ -2425,6 +2449,15 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 
 	if (DX8Wrapper::_Get_D3D_Device8() && DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel() == D3D_OK)
 		updateViews();
+	if (TheTacticalView)
+	{
+		m_preparedShadowCameraPos = TheTacticalView->getPosition();
+		m_hasPreparedShadowCameraPos = TRUE;
+	}
+	else
+	{
+		m_hasPreparedShadowCameraPos = FALSE;
+	}
 	m_frozenCameraPass = TRUE;
 	return TRUE;
 }
@@ -2862,18 +2895,6 @@ void W3DDisplay::draw()
 			FixedFunctionCapture::Set_Frame(TheGameLogic->getFrame());
 	}
 
-#if RTS_ZEROHOUR
-	if (TheGameClient)
-	{
-		const RGBColor scale = TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
-		if (scale.red != m_worldLightScale.red || scale.green != m_worldLightScale.green || scale.blue != m_worldLightScale.blue)
-		{
-			m_worldLightScale = scale;
-			refreshWorldLightColors(TheGlobalData->m_timeOfDay);
-		}
-	}
-#endif
-
 	if (std::getenv("GENERALSX_ASSET_SMOKE") && std::getenv("GENERALSX_ASSET_SMOKE_TERRAIN") &&
 		TheGlobalData->m_initialFile.isNotEmpty())
 	{
@@ -3151,11 +3172,11 @@ AGAIN:
 
 				// GeneralsX @feature fbraz3 08/10/2026 Redirect 3D world rendering to post-processing pipeline
 				if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
-					TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_3DScene && TheTacticalView)
+					TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_3DScene && m_hasPreparedShadowCameraPos)
 				{
 					if (!TheRetailTerrainShadow)
 						TheRetailTerrainShadow = NEW RetailTerrainShadow;
-					const auto position = TheTacticalView->getPosition();
+					const Coord3D position = m_preparedShadowCameraPos;
 					W3DLayerShadows *layerCasters = nullptr;
 #ifdef SAGE_USE_SDL3
 					if (m_layerFrame)

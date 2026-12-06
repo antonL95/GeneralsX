@@ -34,6 +34,7 @@
 #pragma once
 
 #include "Lib/RGBColor.h"
+#include "Lib/Coord3D.h"
 
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
@@ -205,6 +206,8 @@ protected:
 	std::unique_ptr<RetailFX::LiveWater> m_layerWater;
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
+	Coord3D m_preparedShadowCameraPos = {0.0f, 0.0f, 0.0f};
+	Bool m_hasPreparedShadowCameraPos = FALSE;
 	Bool m_passDrawn = FALSE;
 	Bool m_frozenCameraPass = FALSE;
 	void refreshWorldLightColors(TimeOfDay tod);

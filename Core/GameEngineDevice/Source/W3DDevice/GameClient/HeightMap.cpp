@@ -1190,6 +1190,8 @@ void HeightMapRenderObjClass::reset()
 	markAllBackupBlocks();
 	m_oversizeDrawWidth = 0;
 	m_oversizeDrawHeight = 0;
+	m_preparedLightScale = {1.0f, 1.0f, 1.0f};
+	m_preparedLightningIntensity = 0.0f;
 }
 
 //=============================================================================
