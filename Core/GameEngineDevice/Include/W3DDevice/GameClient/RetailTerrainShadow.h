@@ -40,6 +40,7 @@ public:
 	bool isReady() const { return m_ready; }
 	bool getAuthoredShadow(void *&texture, D3DMATRIX &worldToShadow, float &texelSize) const;
 	bool getLayerReceiver(W3DTerrainShadowReceiver &receiver) const;
+	void setPreparedFrame(UnsignedInt frame) { m_preparedFrame = frame; }
 	void traceReceiver(bool compiled, bool authored, bool legacy) const;
 
 private:
@@ -88,6 +89,7 @@ private:
 	unsigned m_ibOffset = 0;
 	Real m_viewDistance = 1500.0f;
 	Real m_width = 1500.0f;
+	UnsignedInt m_preparedFrame = 0;
 	Real m_height = 1500.0f;
 	bool m_ready = false;
 	bool m_floatDepth = false;

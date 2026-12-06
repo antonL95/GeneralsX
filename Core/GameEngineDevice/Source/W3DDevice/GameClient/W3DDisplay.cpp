@@ -2390,6 +2390,12 @@ void W3DDisplay::prepareDraw()
 	{
 		m_hasPreparedShadowCameraPos = FALSE;
 	}
+	m_hasPreparedLogicFrame = (TheGameLogic != nullptr);
+	m_preparedLogicFrame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
+	m_preparedGamePaused = TheGameLogic ? TheGameLogic->isGamePaused() : FALSE;
+	m_preparedInReplayGame = TheGameLogic ? TheGameLogic->isInReplayGame() : FALSE;
+	if (TheRetailTerrainShadow)
+		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 
 	if (m_drawCinematicText && TheDisplayStringManager)
 	{
@@ -2467,6 +2473,12 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 	{
 		m_hasPreparedShadowCameraPos = FALSE;
 	}
+	m_hasPreparedLogicFrame = (TheGameLogic != nullptr);
+	m_preparedLogicFrame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
+	m_preparedGamePaused = TheGameLogic ? TheGameLogic->isGamePaused() : FALSE;
+	m_preparedInReplayGame = TheGameLogic ? TheGameLogic->isInReplayGame() : FALSE;
+	if (TheRetailTerrainShadow)
+		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 	m_frozenCameraPass = TRUE;
 	return TRUE;
 }
@@ -2887,22 +2899,23 @@ void W3DDisplay::draw()
 
 	if (TheGlobalData->m_headless)
 		return;
+	const UnsignedInt logicFrame = m_preparedLogicFrame;
 #ifdef SAGE_USE_SDL3
-	if (m_layerFrame && TheGameLogic)
+	if (m_layerFrame && m_hasPreparedLogicFrame)
 	{
-		m_layerFrame->Textures().Set_Frame(TheGameLogic->getFrame());
-		m_layerFrame->Buffers().Set_Frame(TheGameLogic->getFrame());
+		m_layerFrame->Textures().Set_Frame(logicFrame);
+		m_layerFrame->Buffers().Set_Frame(logicFrame);
 	}
 #endif
 	applyTestRenderSize();
 	const DrawFileCheck::Scope drawFiles(TheGlobalData->m_loadScreenRender != TRUE);
-	if (TheGlobalData->m_loadScreenRender != TRUE && TheGameLogic)
+	if (TheGlobalData->m_loadScreenRender != TRUE && m_hasPreparedLogicFrame)
 	{
-		DX8Wrapper::State_Snapshot_Frame(TheGameLogic->getFrame());
-		DX8Wrapper::Draw_List_Frame(TheGameLogic->getFrame());
+		DX8Wrapper::State_Snapshot_Frame(logicFrame);
+		DX8Wrapper::Draw_List_Frame(logicFrame);
 		DX8Wrapper::Draw_List_Label("world");
 		if (FixedFunctionCapture::Enabled())
-			FixedFunctionCapture::Set_Frame(TheGameLogic->getFrame());
+			FixedFunctionCapture::Set_Frame(logicFrame);
 	}
 
 	if (std::getenv("GENERALSX_ASSET_SMOKE") && std::getenv("GENERALSX_ASSET_SMOKE_TERRAIN") &&
@@ -2990,7 +3003,7 @@ AGAIN:
   else if ( TheGlobalData->m_dumpStatsAtInterval && TheGameLogic->getGameMode() <= GAME_REPLAY )
   {
     Int interval = TheGlobalData->m_statsInterval;
-    if ( TheGameLogic->getFrame() > 0 && (TheGameLogic->getFrame() % interval) == 0 )
+    if ( logicFrame > 0 && (logicFrame % interval) == 0 )
     {
   	  TheStatDump.dumpStats( TRUE, TRUE );
     	TheInGameUI->message( L"-stats is running, at interval: %d.", TheGlobalData->m_statsInterval );
@@ -3084,7 +3097,8 @@ AGAIN:
 	struct LayerFrameScope
 	{
 		W3DLayerFrame *frame;
-		explicit LayerFrameScope(W3DLayerFrame *layerFrame) : frame(layerFrame)
+		UnsignedInt logicFrame;
+		LayerFrameScope(W3DLayerFrame *layerFrame, UnsignedInt currentFrame) : frame(layerFrame), logicFrame(currentFrame)
 		{
 			if (frame)
 				frame->Begin();
@@ -3096,12 +3110,12 @@ AGAIN:
 			frame->Abandon();
 			if (frame->Frames_Opened() != frame->Frames_Ended())
 				std::fprintf(stderr, "TEST layer-frame-span-error frame=%u opened=%llu ended=%llu\n",
-					TheGameLogic ? TheGameLogic->getFrame() : 0u, static_cast<unsigned long long>(frame->Frames_Opened()),
+					logicFrame, static_cast<unsigned long long>(frame->Frames_Opened()),
 					static_cast<unsigned long long>(frame->Frames_Ended()));
 		}
 		LayerFrameScope(const LayerFrameScope &) = delete;
 		LayerFrameScope &operator=(const LayerFrameScope &) = delete;
-	} const layerFrameScope(m_layerFrame.get());
+	} const layerFrameScope(m_layerFrame.get(), logicFrame);
 	struct LayerWaterScope
 	{
 		WaterRenderObjClass *water;
@@ -3113,7 +3127,7 @@ AGAIN:
 	} const layerWaterScope{m_layerWater ? TheWaterRenderObj : nullptr};
 	if (layerWaterScope.water)
 	{
-		m_layerWater->Begin_Frame(TheGameLogic->getFrame());
+		m_layerWater->Begin_Frame(logicFrame);
 		layerWaterScope.water->setLayerWater(m_layerWater.get());
 	}
 #endif
@@ -3152,9 +3166,9 @@ AGAIN:
 
 		// start render block
 		#if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-    if ( (TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 1) || ( ! ( !TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode) ) )
+    if ( (logicFrame % LOGICFRAMES_PER_SECOND == 1) || ( ! ( !m_preparedGamePaused && TheGlobalData->m_TiVOFastMode) ) )
 		#else
-	    if ( (TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame())) )
+	    if ( (logicFrame % LOGICFRAMES_PER_SECOND == 1) || ( ! (!m_preparedGamePaused && TheGlobalData->m_TiVOFastMode && m_preparedInReplayGame)) )
     #endif
 		{
 			//USE_PERF_TIMER(BigAssRenderLoop)
@@ -3220,13 +3234,13 @@ AGAIN:
 							layerWaterScope.water->prepareLayerStandingWater(scene);
 							m_layerFrame->Device().Flush_Uploads();
 						};
-					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), TheGameLogic->getFrame(), prepareWater);
+					layerMeshScene = m_layerFrame->Begin_Mesh_Scene(getWidth(), getHeight(), logicFrame, prepareWater);
 				}
 				std::optional<ScopedRender2DObserver> layerOverlayCapture;
 				if (layerMeshScene && m_layerInterface && m_layerFrame->Active_Scene())
 				{
 					m_layerInterface->Begin_Scene_Overlay(m_layerFrame->Device(), m_layerFrame->Textures(),
-						m_layerFrame->Active_Scene()->formats, TheGameLogic->getFrame());
+						m_layerFrame->Active_Scene()->formats, logicFrame);
 					layerOverlayCapture.emplace(m_layerInterface);
 				}
 #endif
@@ -3238,10 +3252,9 @@ AGAIN:
 					m_layerInterface->End_Scene_Overlay();
 				}
 				if (layerMeshScene)
-					m_layerFrame->End_Mesh_Scene(TheGameLogic->getFrame());
+					m_layerFrame->End_Mesh_Scene(logicFrame);
 #endif
 
-				// GeneralsX @feature fbraz3 08/10/2026 Apply bloom, HDR tone curve, and FXAA before UI drawing
 				DX8Wrapper::Draw_List_Label("post");
 				if (TheW3DPostProcess)
 				{
@@ -3253,7 +3266,7 @@ AGAIN:
 					std::optional<ScopedRender2DObserver> layerUiCapture;
 					if (m_layerInterface)
 					{
-						m_layerInterface->Begin_Capture(TheGameLogic->getFrame());
+						m_layerInterface->Begin_Capture(logicFrame);
 						layerUiCapture.emplace(m_layerInterface);
 					}
 				TheInGameUI->DRAW();
@@ -3359,8 +3372,8 @@ AGAIN:
 								gameW, gameH, targetWidth, targetHeight, targetWidth, targetHeight, winFlag);
 						}
 					}
-					const std::string picturePath = PictureDump::Wanted(TheGameLogic->getFrame())
-						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
+					const std::string picturePath = PictureDump::Wanted(logicFrame)
+						? PictureDump::Path(logicFrame) : std::string();
 					Require_Hidden_Windows("frame");
 					m_layerFrame->Set_Samples(static_cast<std::uint32_t>(WW3D::Get_MSAA_Mode()));
 					W3DLayerPostSettings postSettings;
@@ -3392,10 +3405,10 @@ AGAIN:
 						}
 					if (layerWaterScope.water)
 						m_layerWater->Finish_Frame();
-					if (TextureAudit::Wanted(TheGameLogic->getFrame()))
+					if (TextureAudit::Wanted(logicFrame))
 					{
-						m_layerFrame->Textures().Audit(TheGameLogic->getFrame());
-						m_layerFrame->Buffers().Audit(TheGameLogic->getFrame());
+						m_layerFrame->Textures().Audit(logicFrame);
+						m_layerFrame->Buffers().Audit(logicFrame);
 					}
 					if (timeRender)
 					{
@@ -3403,7 +3416,7 @@ AGAIN:
 						std::fprintf(stderr,
 							"TEST layer-frame frame=%u cpu_ms=%.3f gpu_ms=%.3f passes=%u draws=%u transient=%llu uploaded=%llu gpu_bytes=%llu "
 							"frame_span_ms=%.3f\n",
-							TheGameLogic->getFrame(), stats.cpuMilliseconds, stats.gpuMilliseconds, stats.passes, stats.draws,
+							logicFrame, stats.cpuMilliseconds, stats.gpuMilliseconds, stats.passes, stats.draws,
 							static_cast<unsigned long long>(stats.transientBytes),
 							static_cast<unsigned long long>(stats.uploadedBytes),
 							static_cast<unsigned long long>(stats.gpuAllocatedBytes), stats.frameSpanMilliseconds);
@@ -3413,7 +3426,7 @@ AGAIN:
 						std::fprintf(stderr,
 							"TEST layer-memory frame=%u dxvk_allocated=%lld dxvk_used=%lld metal_total=%llu layer_own=%llu "
 							"transient_held=%llu transient_peak=%llu\n",
-							TheGameLogic->getFrame(), hiddenKnown ? static_cast<long long>(hiddenAllocated) : -1LL,
+							logicFrame, hiddenKnown ? static_cast<long long>(hiddenAllocated) : -1LL,
 							hiddenKnown ? static_cast<long long>(hiddenUsed) : -1LL,
 							static_cast<unsigned long long>(stats.gpuAllocatedBytes),
 							static_cast<unsigned long long>(stats.ownedBytes),
@@ -3423,7 +3436,7 @@ AGAIN:
 						std::fprintf(stderr,
 							"TEST layer-textures frame=%u created=%llu released=%llu refused=%llu live=%llu writes=%llu uploads=%llu "
 							"upload_bytes=%llu failed=%llu\n",
-							TheGameLogic->getFrame(), static_cast<unsigned long long>(textures.created),
+							logicFrame, static_cast<unsigned long long>(textures.created),
 							static_cast<unsigned long long>(textures.released), static_cast<unsigned long long>(textures.refused),
 							static_cast<unsigned long long>(textures.live), static_cast<unsigned long long>(textures.writes),
 							static_cast<unsigned long long>(textures.uploads),
@@ -3433,32 +3446,32 @@ AGAIN:
 						std::fprintf(stderr,
 							"TEST layer-twins frame=%u textures=%llu texture_bytes=%llu pending_textures=%llu eager_updated=%llu "
 							"buffers=%llu buffer_bytes=%llu pending_buffers=%llu\n",
-							TheGameLogic->getFrame(), static_cast<unsigned long long>(textures.live),
+							logicFrame, static_cast<unsigned long long>(textures.live),
 							static_cast<unsigned long long>(textures.liveBytes), static_cast<unsigned long long>(textures.pending),
 							static_cast<unsigned long long>(textures.eagerUpdated), static_cast<unsigned long long>(buffers.live),
 							static_cast<unsigned long long>(buffers.liveBytes), static_cast<unsigned long long>(buffers.waiting));
-						m_layerFrame->Textures().Print_Bytes(TheGameLogic->getFrame());
+						m_layerFrame->Textures().Print_Bytes(logicFrame);
 						const W3DLayerPostCounts post = m_layerFrame->Post_Counts();
 						std::fprintf(stderr,
 							"TEST layer-post frame=%u bloom=%d hdr=%d fxaa=%d glow=%d lookup=%.3f targets=%u target_bytes=%llu size=%dx%d glow_size=%d\n",
-							TheGameLogic->getFrame(), postSettings.bloom ? 1 : 0, postSettings.hdr ? 1 : 0, postSettings.fxaa ? 1 : 0,
+							logicFrame, postSettings.bloom ? 1 : 0, postSettings.hdr ? 1 : 0, postSettings.fxaa ? 1 : 0,
 							postSettings.glow ? 1 : 0, postSettings.lookupBlend, post.targets, static_cast<unsigned long long>(post.bytes),
 							post.width, post.height, post.glowSize);
 						char offThread[256];
 						DX8Wrapper::Off_Thread_Observer_Calls_By_Thread(offThread, sizeof(offThread));
 						std::fprintf(stderr, "TEST layer-frame-span frame=%u opened=%llu ended=%llu off_thread_observer_calls=%llu by_thread=%s\n",
-							TheGameLogic->getFrame(), static_cast<unsigned long long>(m_layerFrame->Frames_Opened()),
+							logicFrame, static_cast<unsigned long long>(m_layerFrame->Frames_Opened()),
 							static_cast<unsigned long long>(m_layerFrame->Frames_Ended()), DX8Wrapper::Off_Thread_Observer_Calls(), offThread);
-						m_layerFrame->Buffers().Print_Counts(TheGameLogic->getFrame());
-						if (TheGameLogic->getFrame() == 80)
-							m_layerFrame->Textures().Print_Largest(TheGameLogic->getFrame(), 50);
+						m_layerFrame->Buffers().Print_Counts(logicFrame);
+						if (logicFrame == 80)
+							m_layerFrame->Textures().Print_Largest(logicFrame, 50);
 					}
 				}
 #endif
 				if (logSpikes)
 				{
 					const auto drawEnd = RenderClock::now();
-					RenderSpikeLog::endFrame(TheGameLogic->getFrame(),
+					RenderSpikeLog::endFrame(logicFrame,
 						std::chrono::duration<double, std::milli>(drawEnd - renderStart).count(),
 						std::chrono::duration<double, std::milli>(drawEnd - lastDrawEnd).count());
 					lastDrawEnd = drawEnd;
@@ -3470,12 +3483,12 @@ AGAIN:
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
 					std::fprintf(stderr, "TEST render-time frame=%u us=%lld cpu_us=%lld\n",
-						TheGameLogic->getFrame(), static_cast<long long>(microseconds), cpuMicroseconds);
+						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds);
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();
 						std::fprintf(stderr, "TEST layer-skin frame=%u calls=%llu vertices=%llu deforms=%llu us=%llu\n",
-							TheGameLogic->getFrame(), skin.calls, skin.vertices, skin.deforms, skin.microseconds);
+							logicFrame, skin.calls, skin.vertices, skin.deforms, skin.microseconds);
 					}
 				}
 				if (uiTestCapture)

@@ -385,7 +385,7 @@ void RetailTerrainShadow::flushBatch(IDirect3DDevice8 *device, IDirect3DTexture8
 				++shadowTrace.casterStage1Mismatches;
 				if (shadowTrace.casterStage1Mismatches == 1)
 					std::fprintf(stderr, "[Retail Shadow] bad caster stage 1 pass=%u game=%u coord=%u texTransform=%u\n",
-						shadowTrace.sequence, TheGameLogic->getFrame(), static_cast<unsigned>(coordIndex),
+						shadowTrace.sequence, m_preparedFrame, static_cast<unsigned>(coordIndex),
 						static_cast<unsigned>(transformFlags));
 			}
 		}
@@ -663,7 +663,7 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		{
 			void *effectTexture = m_floatDepth ? DX8Wrapper::Get_Effect_Texture9(m_texture) : nullptr;
 			layerCasters->Finish_Casters(static_cast<unsigned>(m_size), m_floatDepth ? m_texture : nullptr, effectTexture);
-			const auto path = W3DLayerShadows::Audit_Path(TheGameLogic->getFrame(), "dxvk");
+			const auto path = W3DLayerShadows::Audit_Path(m_preparedFrame, "dxvk");
 			if (effectTexture && !path.empty())
 				RetailFX::dumpShadowSurfaceR32F(DX8Wrapper::Get_Effect_Device9(), effectTexture, path.c_str());
 		}
@@ -671,14 +671,14 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 	if (tracingShadows())
 		std::fprintf(stderr,
 			"[Retail Shadow] pass=%u game=%u center=(%.3f,%.3f,%.3f) size=%d view=%.3f minTerrain=%.3f fit=%.1fx%.1f clipped=%d float=%d target=%08x clear=%08x props=%u trees=%u cutouts=%u hash=%08x failures=%u coord=%u texTransform=%u zBias=%u casterStage1Mismatches=%u\n",
-			shadowTrace.sequence, TheGameLogic->getFrame(), m_centre.X, m_centre.Y, m_centre.Z, m_size,
+			shadowTrace.sequence, m_preparedFrame, m_centre.X, m_centre.Y, m_centre.Z, m_size,
 			m_viewDistance, settings.minTerrainHeight, m_width, m_height, clipped, m_floatDepth,
 			static_cast<unsigned>(targetResult), static_cast<unsigned>(clearResult), shadowTrace.props, shadowTrace.trees,
 			shadowTrace.treeCutouts, shadowTrace.treeHash, shadowTrace.failures, static_cast<unsigned>(coordIndex),
 			static_cast<unsigned>(texTransform), static_cast<unsigned>(zBias), shadowTrace.casterStage1Mismatches);
 	if (tracingShadows() && TheW3DShadowManager)
 		std::fprintf(stderr, "[Retail Shadow] light game=%u lightning=%d ray=(%.3f,%.3f,%.3f) color=%08x\n",
-			TheGameLogic->getFrame(), lightning, m_ray.X, m_ray.Y, m_ray.Z, TheW3DShadowManager->getShadowColor());
+			m_preparedFrame, lightning, m_ray.X, m_ray.Y, m_ray.Z, TheW3DShadowManager->getShadowColor());
 	if (previousVb) previousVb->Release();
 	if (previousIb) previousIb->Release();
 	if (target) target->Release();
@@ -689,7 +689,7 @@ void RetailTerrainShadow::traceReceiver(bool compiled, bool authored, bool legac
 {
 	if (tracingShadows())
 		std::fprintf(stderr, "[Retail Shadow] receiver=%u game=%u compiled=%d authored=%d legacy=%d ready=%d\n",
-			shadowTrace.sequence, TheGameLogic->getFrame(), compiled, authored, legacy, m_ready);
+			shadowTrace.sequence, m_preparedFrame, compiled, authored, legacy, m_ready);
 }
 
 void RetailTerrainShadow::worldToShadowMatrix(D3DMATRIX &matrix) const

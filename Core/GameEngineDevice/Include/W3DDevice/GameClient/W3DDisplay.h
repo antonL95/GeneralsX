@@ -208,6 +208,10 @@ protected:
 	RGBColor m_worldLightScale = {1.0f, 1.0f, 1.0f};
 	Coord3D m_preparedShadowCameraPos = {0.0f, 0.0f, 0.0f};
 	Bool m_hasPreparedShadowCameraPos = FALSE;
+	UnsignedInt m_preparedLogicFrame = 0;
+	Bool m_hasPreparedLogicFrame = FALSE;
+	Bool m_preparedGamePaused = FALSE;
+	Bool m_preparedInReplayGame = FALSE;
 	Bool m_passDrawn = FALSE;
 	Bool m_frozenCameraPass = FALSE;
 	void refreshWorldLightColors(TimeOfDay tod);
