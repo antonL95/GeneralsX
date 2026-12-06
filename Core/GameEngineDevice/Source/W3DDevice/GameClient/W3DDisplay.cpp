@@ -1177,7 +1177,8 @@ void W3DDisplay::init()
 				throw ERROR_INVALID_D3D;
 			}
 			const char *uiEnabled = std::getenv("GENERALSX_TEST_LAYER_UI");
-			if (m_layerFrame->Uses_Native_World() || (uiEnabled && std::strcmp(uiEnabled, "1") == 0))
+			const bool uiDisabled = uiEnabled && std::strcmp(uiEnabled, "0") == 0;
+			if (!uiDisabled && (m_layerFrame->Uses_Native_World() || (uiEnabled && std::strcmp(uiEnabled, "1") == 0)))
 			{
 				auto interfacePass = std::make_unique<W3DLayerInterface>();
 				m_layerInterface = interfacePass.get();
@@ -1187,7 +1188,8 @@ void W3DDisplay::init()
 			{
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
 				const char *waterEnabled = std::getenv("GENERALSX_TEST_LAYER_WATER");
-				if (m_layerFrame->Uses_Native_World() || (waterEnabled && std::string_view(waterEnabled) == "1"))
+				const bool waterDisabled = waterEnabled && std::string_view(waterEnabled) == "0";
+				if (!waterDisabled && (m_layerFrame->Uses_Native_World() || (waterEnabled && std::string_view(waterEnabled) == "1")))
 					m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
 			}
 		}

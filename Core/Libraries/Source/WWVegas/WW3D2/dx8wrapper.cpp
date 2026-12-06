@@ -811,7 +811,7 @@ bool DX8Wrapper::Live_Fixed_Enabled()
 {
 	static const bool enabled = [] {
 		const char *value = std::getenv("GENERALSX_TEST_LAYER_LIVE_FIXED");
-		return value && value[0] == '1' && value[1] == '\0';
+		return !value || value[0] != '0' || value[1] != '\0';
 	}();
 	return enabled;
 }
