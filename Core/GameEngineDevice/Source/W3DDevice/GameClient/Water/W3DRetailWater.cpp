@@ -591,10 +591,20 @@ struct HeldWaterGeometry
 	}
 };
 
+struct PreparedWaterGeometry
+{
+	std::vector<RetailFX::WaterVertex> vertices;
+	std::vector<uint16_t> indices;
+	bool pca = false;
+};
+
 class RetailStandingWater
 {
 public:
 	std::map<Int, HeldWaterGeometry> held;
+	std::map<Int, PreparedWaterGeometry> preparedGeometry;
+	UnsignedInt preparedFrame = 0;
+	bool hasPreparedFrame = false;
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::unique_ptr<RetailFX::NativePass> fullPass;
 	std::unique_ptr<RetailFX::NativePass> pcaPass;
@@ -623,6 +633,8 @@ public:
 class RetailRiverWater
 {
 public:
+	UnsignedInt preparedFrame = 0;
+	bool hasPreparedFrame = false;
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::map<std::string, Reference<TextureClass>> textures;
 	TextureClass *load(const AsciiString &name)
@@ -670,11 +682,25 @@ void WaterRenderObjClass::prepareRetailWater()
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return;
+	const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0;
+	const bool hasFrame = TheGameLogic != nullptr;
+	if (m_retailRiverWater)
+	{
+		m_retailRiverWater->preparedFrame = frame;
+		m_retailRiverWater->hasPreparedFrame = hasFrame;
+	}
+	if (m_retailStandingWater)
+	{
+		m_retailStandingWater->preparedFrame = frame;
+		m_retailStandingWater->hasPreparedFrame = hasFrame;
+	}
 	for (const PolygonTrigger *polygon = PolygonTrigger::getFirstPolygonTrigger(); polygon; polygon = polygon->getNext())
 	{
 		if (const auto *river = polygon->getRiverWater())
 		{
 			loadRetailRiverWater(device);
+			m_retailRiverWater->preparedFrame = frame;
+			m_retailRiverWater->hasPreparedFrame = hasFrame;
 			for (const AsciiString *name : {&river->riverTexture, &river->noiseTexture, &river->opacityTexture, &river->sparklesTexture})
 				if (!name->isEmpty())
 					RetailFX::nativeTexture(m_retailRiverWater->load(*name));
@@ -682,6 +708,8 @@ void WaterRenderObjClass::prepareRetailWater()
 		if (const auto *standing = polygon->getStandingWater())
 		{
 			loadRetailStandingWater(device);
+			m_retailStandingWater->preparedFrame = frame;
+			m_retailStandingWater->hasPreparedFrame = hasFrame;
 			if (auto &material = m_retailStandingWater->load(*standing))
 			{
 				for (auto *texture : {material->bump.get(), material->environment.get(), material->wave.get()})
@@ -689,6 +717,18 @@ void WaterRenderObjClass::prepareRetailWater()
 				if (material->pca)
 					for (const auto &texture : material->pca->textures)
 						RetailFX::nativeTexture(texture.get());
+				if (TheTerrainLogic)
+				{
+					const bool pca = m_retailStandingWater->pcaPass && material->pca && useUltraWater();
+					auto &geom = m_retailStandingWater->preparedGeometry[polygon->getID()];
+					if (geom.indices.empty() || geom.pca != pca)
+					{
+						geom.vertices.clear();
+						geom.indices.clear();
+						geom.pca = pca;
+						makeGeometry(*polygon, geom.vertices, geom.indices, pca);
+					}
+				}
 			}
 		}
 	}
@@ -780,7 +820,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 	const auto *settings = polygon.getRiverWater();
 	const auto &banks = polygon.getImportedRiverBanks();
 	const auto sections = banks.size() / 2;
-	if (!settings || !m_pDev || !TheTerrainRenderObject || !TheGameLogic ||
+	if (!settings || !m_pDev || !TheTerrainRenderObject ||
 		banks.size() != static_cast<size_t>(polygon.getNumPoints()) || sections < 2 || banks.size() % 2)
 		return false;
 	auto *shroud = TheTerrainRenderObject->getShroud();
@@ -794,7 +834,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 	loadRetailRiverWater(device);
 
 	auto &runtime = *m_retailRiverWater;
-	if (!runtime.pass)
+	if (!runtime.pass || !runtime.hasPreparedFrame)
 		return false;
 	const auto texture = [&](const AsciiString &name, TextureClass *fallback) {
 		if (name.isEmpty())
@@ -828,7 +868,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 		(shroud->getCellWidth() - shroud->getDrawOriginX()) * scaleU,
 		(shroud->getCellHeight() - shroud->getDrawOriginY()) * scaleV};
 	const auto fog = RetailFX::fogBindings(m_pDev);
-	const float time = static_cast<float>(TheGameLogic->getFrame()) / static_cast<float>(LOGICFRAMES_PER_SECOND);
+	const float time = static_cast<float>(runtime.preparedFrame) / static_cast<float>(LOGICFRAMES_PER_SECOND);
 	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int>) {
 		if (values.empty())
 			return;
@@ -897,7 +937,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 
 bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 {
-	if (!RetailFileLayers::enabled() || !TheTerrainLogic || !TheTerrainRenderObject || !TheGameLogic)
+	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject)
 		return false;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
@@ -906,7 +946,7 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	loadRetailStandingWater(device);
 
 	auto &runtime = *m_retailStandingWater;
-	if (!runtime.pass && !runtime.fullPass && !runtime.pcaPass)
+	if ((!runtime.pass && !runtime.fullPass && !runtime.pcaPass) || !runtime.hasPreparedFrame)
 		return false;
 	const auto &settings = *polygon.getStandingWater();
 	auto &material = runtime.load(settings);
@@ -958,9 +998,9 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	const float authoredAlpha = map ? map->getRetailDeepWaterAlpha() : -1.0f;
 	const float maxDepth = authoredDepth >= 0.0f ? authoredDepth :
 		TheWaterTransparency ? TheWaterTransparency->m_transparentWaterDepth : 0.0f;
-	const float time = static_cast<float>(TheGameLogic->getFrame()) / static_cast<float>(LOGICFRAMES_PER_SECOND);
+	const float time = static_cast<float>(runtime.preparedFrame) / static_cast<float>(LOGICFRAMES_PER_SECOND);
 	const auto pcaFrame = (useLayerPca || (usePca && reflection))
-		? std::optional(water.pca->sample(TheGameLogic->getFrame())) : std::nullopt;
+		? std::optional(water.pca->sample(runtime.preparedFrame)) : std::nullopt;
 	const auto setBinding = [&](const RetailFX::Binding &binding, std::span<RetailFX::Register> values, std::span<int> booleans) {
 		const auto name = std::string_view(binding.name);
 		if (!booleans.empty())
@@ -1026,10 +1066,35 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 		return RetailFX::nativeTexture(standingTexture(water, *shroud, name, pcaFrame.has_value()));
 	};
 
-	std::vector<RetailFX::WaterVertex> vertices;
-	std::vector<uint16_t> indices;
-	if (!makeGeometry(polygon, vertices, indices, pcaFrame.has_value()))
+	const auto preparedIt = runtime.preparedGeometry.find(polygon.getID());
+	if (preparedIt == runtime.preparedGeometry.end() || preparedIt->second.indices.empty())
 		return false;
+	std::vector<RetailFX::WaterVertex> vertices = preparedIt->second.vertices;
+	std::vector<uint16_t> indices = preparedIt->second.indices;
+	if (preparedIt->second.pca && !pcaFrame.has_value())
+	{
+		for (auto &vertex : vertices)
+		{
+			vertex.terrain[0] = 0.0f;
+			vertex.terrain[1] = 0.0f;
+			vertex.uv[0] = 0.0f;
+			vertex.uv[1] = 0.0f;
+			vertex.wave[0] = 0.0f;
+			vertex.wave[1] = 0.0f;
+		}
+	}
+	else if (!preparedIt->second.pca && pcaFrame.has_value())
+	{
+		for (auto &vertex : vertices)
+		{
+			vertex.terrain[0] = noShoreWaveCenter;
+			vertex.terrain[1] = noShoreWaveCenter;
+			vertex.uv[0] = 1.0f;
+			vertex.uv[1] = 0.0f;
+			vertex.wave[0] = shoreWaveDepth;
+			vertex.wave[1] = 0.0f;
+		}
+	}
 	if (m_layerWater)
 	{
 		D3DVIEWPORT8 viewport{};
