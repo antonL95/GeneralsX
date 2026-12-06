@@ -75,6 +75,21 @@
                 "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=undefined",
                 "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=undefined"
             }
+        },
+        {
+            "name": "linux64-tsan",
+            "displayName": "Linux 64-bit ThreadSanitizer",
+            "inherits": "linux64-deploy",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "RTS_GAMEMEMORY_ENABLE": "OFF",
+                "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+                "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+                "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+                "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread",
+                "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=thread"
+            }
         }
     ],
     "buildPresets": [
