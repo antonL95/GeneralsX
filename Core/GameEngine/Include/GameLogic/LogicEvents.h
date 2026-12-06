@@ -299,12 +299,22 @@ struct ScriptCameraCommand
 		FinalTimeMultiplier,
 		RollingAverage,
 		TimeMultiplier,
+		Tether,
+		SetDefaultView,
+		EnableSlaveMode,
+		DisableSlaveMode,
+		Shake,
+		GuardBandBias,
+		ClipDepthMultiplier,
+		RestrictToArea,
+		ForceRedraw,
 	};
 
 	Kind kind = Kind::Follow;
 	ObjectID objectID = INVALID_ID;
 	Coord3D position{};
 	AsciiString waypointName;
+	AsciiString secondName;
 	Real amount = 0.0f;
 	Real duration = 0.0f;
 	Real hold = 0.0f;

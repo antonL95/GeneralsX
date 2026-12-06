@@ -527,6 +527,41 @@ void LogicEventPlayer::play(const ScriptCameraCommand& camera)
 	case Kind::TimeMultiplier:
 		view->setTimeMultiplier(camera.count);
 		break;
+	case Kind::Tether:
+		view->setCameraLock(camera.objectID);
+		if (camera.flag)
+			view->snapToCameraLock();
+		view->setSnapMode(View::LOCK_TETHER, camera.amount);
+		break;
+	case Kind::SetDefaultView:
+		view->setCameraHeightAboveGroundLimitsToDefault(camera.easeIn);
+		view->setPitch(camera.amount);
+		view->setAngle(camera.hold);
+		break;
+	case Kind::EnableSlaveMode:
+		view->cameraEnableSlaveMode(camera.waypointName, camera.secondName);
+		break;
+	case Kind::DisableSlaveMode:
+		view->cameraDisableSlaveMode();
+		break;
+	case Kind::Shake:
+		view->Add_Camera_Shake(position, camera.amount, camera.duration, camera.hold);
+		break;
+	case Kind::GuardBandBias:
+	{
+		Coord2D bias = { camera.amount, camera.hold };
+		view->setGuardBandBias(&bias);
+		break;
+	}
+	case Kind::ClipDepthMultiplier:
+		view->setClipDepthMultiplier(camera.amount);
+		break;
+	case Kind::RestrictToArea:
+		view->setScriptCameraArea(camera.waypointName);
+		break;
+	case Kind::ForceRedraw:
+		view->forceRedraw();
+		break;
 	}
 }
 

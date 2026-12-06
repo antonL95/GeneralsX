@@ -840,7 +840,9 @@ void ScriptActions::doPitchCamera(Real pitch, Real sec, Real easeIn, Real easeOu
 void ScriptActions::doOversizeTheTerrain(Int amount)
 {
 	oversizeTheTerrain(amount);
-	TheTacticalView->forceRedraw();
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::ForceRedraw;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4660,11 +4662,12 @@ void ScriptActions::doCameraTetherNamed(const AsciiString& unit, Bool snapToUnit
 	Object *theObj = TheScriptEngine->getUnitNamed( unit );
 	if (theObj)
 	{
-		TheTacticalView->setCameraLock(theObj->getID());
-		if (snapToUnit)
-			TheTacticalView->snapToCameraLock();
-
-		TheTacticalView->setSnapMode( View::LOCK_TETHER, play );
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::Tether;
+		command.objectID = theObj->getID();
+		command.flag = snapToUnit;
+		command.amount = play;
+		TheGameLogic->postScriptCameraCommand( command );
 	}
 }
 
@@ -4673,7 +4676,9 @@ void ScriptActions::doCameraTetherNamed(const AsciiString& unit, Bool snapToUnit
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doCameraStopTetherNamed()
 {
-	TheTacticalView->setCameraLock(INVALID_ID);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Unfollow;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4681,9 +4686,12 @@ void ScriptActions::doCameraStopTetherNamed()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doCameraSetDefault(Real pitch, Real angle, Real heighScale)
 {
-	TheTacticalView->setCameraHeightAboveGroundLimitsToDefault(heighScale);
-	TheTacticalView->setPitch(pitch);
-	TheTacticalView->setAngle(angle);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::SetDefaultView;
+	command.amount = pitch;
+	command.hold = angle;
+	command.easeIn = heighScale;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6373,13 +6381,19 @@ void ScriptActions::doC3CameraEnableSlaveMode
 	const AsciiString& boneName
 )
 {
-	TheTacticalView->cameraEnableSlaveMode( thingTemplateName, boneName );
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::EnableSlaveMode;
+	command.waypointName = thingTemplateName;
+	command.secondName = boneName;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doC3CameraDisableSlaveMode()
 {
-	TheTacticalView->cameraDisableSlaveMode();
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::DisableSlaveMode;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6397,7 +6411,13 @@ void ScriptActions::doC3CameraShake
 	DEBUG_ASSERTLOG( (way != nullptr), ("Camera shake with No Valid Waypoint") );
 	Coord3D pos = *way->getLocation();
 
-	TheTacticalView->Add_Camera_Shake(pos, radius, duration_seconds, amplitude);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Shake;
+	command.position = pos;
+	command.amount = radius;
+	command.duration = duration_seconds;
+	command.hold = amplitude;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6643,7 +6663,11 @@ void ScriptActions::doResizeViewGuardband(const Real gbx, const Real gby)
 
 	Coord2D newGuardBand = { gbx, gby };
 
-	TheTacticalView->setGuardBandBias( &newGuardBand );
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::GuardBandBias;
+	command.amount = newGuardBand.x;
+	command.hold = newGuardBand.y;
+	TheGameLogic->postScriptCameraCommand( command );
 
 }
 
@@ -8668,18 +8692,30 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 
 		case ScriptAction::SET_CAMERA_CLIP_DEPTH_MULTIPLIER:
-			if (TheTacticalView)
-				TheTacticalView->setClipDepthMultiplier(BfmeScriptRules::clipDepthMultiplier(pAction->getParameter(0)->getReal()));
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::ClipDepthMultiplier;
+				command.amount = BfmeScriptRules::clipDepthMultiplier(pAction->getParameter(0)->getReal());
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 
 		case ScriptAction::CAMERA_RESTRICT_TO_AREA:
-			if (TheTacticalView)
-				TheTacticalView->setScriptCameraArea(pAction->getParameter(0)->getString());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::RestrictToArea;
+				command.waypointName = pAction->getParameter(0)->getString();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 
 		case ScriptAction::CAMERA_REMOVE_AREA_RESTRICTION:
-			if (TheTacticalView)
-				TheTacticalView->setScriptCameraArea(AsciiString::TheEmptyString);
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::RestrictToArea;
+				command.waypointName = AsciiString::TheEmptyString;
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 
 		case ScriptAction::WATER_CHANGE_HEIGHT:
