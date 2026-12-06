@@ -1284,9 +1284,9 @@ UpdateSleepTime AIUpdateInterface::update()
 			{
 				const UnsignedInt fadeFrames = LOGICFRAMES_PER_SECOND / 4;
 				if (inPortal)
-					draw->fadeOut(fadeFrames);
+					TheGameLogic->fadeDrawableOut(unit->getID(), fadeFrames);
 				else
-					draw->fadeIn(fadeFrames);
+					TheGameLogic->fadeDrawableIn(unit->getID(), fadeFrames);
 				m_fadedInPortal = inPortal;
 			}
 		}

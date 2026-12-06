@@ -174,9 +174,7 @@ void PoisonedBehavior::startPoisonedEffects( const DamageInfo *damageInfo )
 
 	m_deathType = damageInfo->in.m_deathType;
 
-	Drawable *myDrawable = getObject()->getDrawable();
-	if( myDrawable )
-		myDrawable->setTintStatus( TINT_STATUS_POISONED );// Graham, It has changed, see UpdateDrawable()
+	TheGameLogic->setDrawableTintStatus( getObject()->getID(), TINT_STATUS_POISONED );
 
 	setWakeFrame(getObject(), calcSleepTime());
 }
@@ -190,9 +188,7 @@ void PoisonedBehavior::stopPoisonedEffects()
 	m_poisonDamageAmount = 0.0f;
 	m_poisonSource = INVALID_ID;
 
-	Drawable *myDrawable = getObject()->getDrawable();
-	if( myDrawable )
-		myDrawable->clearTintStatus( TINT_STATUS_POISONED );// Graham, It has changed, see UpdateDrawable()
+	TheGameLogic->clearDrawableTintStatus( getObject()->getID(), TINT_STATUS_POISONED );
 }
 
 // ------------------------------------------------------------------------------------------------

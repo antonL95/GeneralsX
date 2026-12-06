@@ -2772,7 +2772,7 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 				// Doh^3. Unmanned is no tint too
 				if( type != DISABLED_HELD && type != DISABLED_SCRIPT_DISABLED && type != DISABLED_UNMANNED )
 				{
-					m_drawable->setTintStatus( TINT_STATUS_DISABLED );
+					TheGameLogic->setDrawableTintStatus( getID(), TINT_STATUS_DISABLED );
 				}
 			}
 		}
@@ -2957,9 +2957,7 @@ Bool Object::clearDisabled( DisabledType type )
 //	if( !isDisabled() || getDisabledFlags().countInverseIntersection( exceptions ) == 0 )
 	if( myFlagsMinusExceptions.count() == 0 )
 	{
-		// I have no disabled flag that is not one of the exceptions above.
-		if (m_drawable)
-			m_drawable->clearTintStatus( TINT_STATUS_DISABLED );
+		TheGameLogic->clearDrawableTintStatus( getID(), TINT_STATUS_DISABLED );
 	}
 
 	checkDisabledStatus();// in case we just edged
@@ -6942,14 +6940,10 @@ void Object::notifySubdualDamage( Real amount )
 	if(m_subdualDamageHelper)
 		m_subdualDamageHelper->notifySubdualDamage( amount );
 
-	// If we are gaining subdual damage, we are slowly tinting
-	if( getDrawable() )
-	{
-		if( amount > 0 )
-			getDrawable()->setTintStatus(TINT_STATUS_GAINING_SUBDUAL_DAMAGE);
-		else
-			getDrawable()->clearTintStatus(TINT_STATUS_GAINING_SUBDUAL_DAMAGE);
-	}
+	if( amount > 0 )
+		TheGameLogic->setDrawableTintStatus(getID(), TINT_STATUS_GAINING_SUBDUAL_DAMAGE);
+	else
+		TheGameLogic->clearDrawableTintStatus(getID(), TINT_STATUS_GAINING_SUBDUAL_DAMAGE);
 }
 
 //-------------------------------------------------------------------------------------------------

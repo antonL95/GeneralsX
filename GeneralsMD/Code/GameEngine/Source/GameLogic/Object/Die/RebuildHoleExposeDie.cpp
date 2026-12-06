@@ -151,8 +151,8 @@ void RebuildHoleExposeDie::onDie( const DamageInfo *damageInfo )
 		if (RetailFileLayers::enabled())
 		{
 			const Real frames = modData->m_fadeInTimeSeconds * LOGICFRAMES_PER_SECOND;
-			if (auto* drawable = hole->getDrawable(); drawable && frames >= 1.0f && frames < 0x1p31f)
-				drawable->fadeIn(static_cast<UnsignedInt>(frames));
+			if (frames >= 1.0f && frames < 0x1p31f)
+				TheGameLogic->fadeDrawableIn(hole->getID(), static_cast<UnsignedInt>(frames));
 		}
 
 		//

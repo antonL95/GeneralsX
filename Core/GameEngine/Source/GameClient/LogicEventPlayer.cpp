@@ -73,6 +73,30 @@ void LogicEventPlayer::play(const RetailEvaEvent& eva)
 	RetailEva::playRecorded(eva);
 }
 
+void LogicEventPlayer::play(const DrawableTintChange& tint)
+{
+	Object* object = TheGameLogic->findObjectByID(tint.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	if (tint.set)
+		drawable->setTintStatus(tint.statusBits);
+	else
+		drawable->clearTintStatus(tint.statusBits);
+}
+
+void LogicEventPlayer::play(const DrawableFade& fade)
+{
+	Object* object = TheGameLogic->findObjectByID(fade.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	if (fade.fadeOut)
+		drawable->fadeOut(fade.frames);
+	else
+		drawable->fadeIn(fade.frames);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

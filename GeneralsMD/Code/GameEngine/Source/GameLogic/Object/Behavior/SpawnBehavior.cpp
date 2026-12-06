@@ -820,8 +820,7 @@ Bool SpawnBehavior::createSpawn()
 
 	if (retail && !reclaimedOrphan && md->m_fadeInTime)
 	{
-		if (Drawable* draw = newSpawn->getDrawable())
-			draw->fadeIn(md->m_fadeInTime);
+		TheGameLogic->fadeDrawableIn(newSpawn->getID(), md->m_fadeInTime);
 	}
 
 	if( md->m_isOneShotData )

@@ -334,8 +334,7 @@ void GiveUpgradeUpdate::triggerAbilityEffect()
 	TheGameLogic->playFXObj(data->m_spawnOutFX, porter);
 	porter->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
 	const UnsignedInt fadeFrames = static_cast<UnsignedInt>(WWMath::Ceil(1.0f / std::max(0.001f, data->m_fadeOutSpeed)));
-	if (Drawable* drawable = porter->getDrawable())
-		drawable->fadeOut(fadeFrames);
+	TheGameLogic->fadeDrawableOut(porter->getID(), fadeFrames);
 	m_removeAt = TheGameLogic->getFrame() + fadeFrames;
 }
 

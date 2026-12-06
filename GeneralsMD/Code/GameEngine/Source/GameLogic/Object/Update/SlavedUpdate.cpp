@@ -147,15 +147,15 @@ void SlavedUpdate::updateGuardFade(const Coord3D& pinnedPosition)
 	if (fade == m_fadedAtGuardPoint)
 		return;
 	m_fadedAtGuardPoint = fade;
-	if (Drawable* draw = getObject()->getDrawable())
+	if (!data->m_fadeFrames)
 	{
-		if (!data->m_fadeFrames)
+		if (Drawable* draw = getObject()->getDrawable())
 			draw->setDrawableOpacity(fade ? 0.0f : 1.0f);
-		else if (fade)
-			draw->fadeOut(data->m_fadeFrames);
-		else
-			draw->fadeIn(data->m_fadeFrames);
 	}
+	else if (fade)
+		TheGameLogic->fadeDrawableOut(getObject()->getID(), data->m_fadeFrames);
+	else
+		TheGameLogic->fadeDrawableIn(getObject()->getID(), data->m_fadeFrames);
 }
 
 Bool SlavedUpdate::returnToSlaver(const Object& master, AIUpdateInterface& ai, const Coord3D& pinnedPosition)
@@ -921,14 +921,11 @@ void SlavedUpdate::stopSlavedEffects()
 	m_appliedUnselectable = FALSE;
 	if (m_fadedAtGuardPoint)
 	{
-		if (Drawable* draw = getObject()->getDrawable())
-		{
-			const auto frames = getSlavedUpdateModuleData()->m_fadeFrames;
-			if (frames)
-				draw->fadeIn(frames);
-			else
-				draw->setDrawableOpacity(1.0f);
-		}
+		const auto frames = getSlavedUpdateModuleData()->m_fadeFrames;
+		if (frames)
+			TheGameLogic->fadeDrawableIn(getObject()->getID(), frames);
+		else if (Drawable* draw = getObject()->getDrawable())
+			draw->setDrawableOpacity(1.0f);
 		m_fadedAtGuardPoint = FALSE;
 	}
 	getObject()->clearDisabled( DISABLED_HELD );

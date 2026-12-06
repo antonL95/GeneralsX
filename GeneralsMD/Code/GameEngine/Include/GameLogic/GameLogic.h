@@ -64,6 +64,7 @@ class CommandList;
 class GameMessage;
 class LoadScreen;
 enum EvaMessage CPP_11(: Int);
+enum TintStatus CPP_11(: Int);
 class LogicEventBuffer;
 struct RetailEvaEvent;
 class FXList;
@@ -125,6 +126,10 @@ public:
 	void setEvaShouldPlay(EvaMessage message);
 	void setEvaEnabled(Bool enabled);
 	void playRetailEva(const RetailEvaEvent& event);
+	void setDrawableTintStatus(ObjectID id, TintStatus statusBits);
+	void clearDrawableTintStatus(ObjectID id, TintStatus statusBits);
+	void fadeDrawableIn(ObjectID id, UnsignedInt frames);
+	void fadeDrawableOut(ObjectID id, UnsignedInt frames);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

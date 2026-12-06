@@ -81,3 +81,39 @@ void GameLogic::playRetailEva(const RetailEvaEvent& event)
 	else
 		LogicEventPlayer::play(event);
 }
+
+void GameLogic::setDrawableTintStatus(ObjectID id, TintStatus statusBits)
+{
+	const DrawableTintChange change{id, statusBits, TRUE};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::clearDrawableTintStatus(ObjectID id, TintStatus statusBits)
+{
+	const DrawableTintChange change{id, statusBits, FALSE};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::fadeDrawableIn(ObjectID id, UnsignedInt frames)
+{
+	const DrawableFade fade{id, frames, FALSE};
+	if (buffersClientEvents())
+		m_clientEvents->append(fade);
+	else
+		LogicEventPlayer::play(fade);
+}
+
+void GameLogic::fadeDrawableOut(ObjectID id, UnsignedInt frames)
+{
+	const DrawableFade fade{id, frames, TRUE};
+	if (buffersClientEvents())
+		m_clientEvents->append(fade);
+	else
+		LogicEventPlayer::play(fade);
+}

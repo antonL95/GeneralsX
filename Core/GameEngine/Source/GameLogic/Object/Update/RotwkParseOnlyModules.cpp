@@ -412,8 +412,8 @@ Bool OathbreakersFadeAwayBehavior::begin(Object* object)
 		for (Object* member : *HordeContain::get(object)->getContainedItemsList())
 			begin(member);
 	}
-	else if (auto* drawable = object->getDrawable())
-		drawable->fadeOut(frames);
+	else
+		TheGameLogic->fadeDrawableOut(object->getID(), frames);
 	fade->setWakeFrame(object, UPDATE_SLEEP(frames));
 	return TRUE;
 }

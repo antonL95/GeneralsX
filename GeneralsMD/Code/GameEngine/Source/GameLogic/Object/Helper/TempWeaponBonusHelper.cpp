@@ -75,12 +75,7 @@ void TempWeaponBonusHelper::clearTempWeaponBonus()
 		m_currentBonus = WEAPONBONUSCONDITION_INVALID;
 		m_frameToRemove = 0;
 
-		if( getObject()->getDrawable() )
-    {
-			getObject()->getDrawable()->clearTintStatus(TINT_STATUS_FRENZY);
-//      if (getObject()->isKindOf(KINDOF_INFANTRY))
-//        getObject()->getDrawable()->setSecondMaterialPassOpacity( 0.0f );
-    }
+		TheGameLogic->clearDrawableTintStatus(getObject()->getID(), TINT_STATUS_FRENZY);
 	}
 }
 
@@ -96,12 +91,7 @@ void TempWeaponBonusHelper::doTempWeaponBonus( WeaponBonusConditionType status, 
 	m_currentBonus = status;
 	m_frameToRemove = TheGameLogic->getFrame() + duration;
 
-	if( getObject()->getDrawable() )
-  {
-		getObject()->getDrawable()->setTintStatus(TINT_STATUS_FRENZY);
-//    if (getObject()->isKindOf(KINDOF_INFANTRY))
-//      getObject()->getDrawable()->setSecondMaterialPassOpacity( 1.0f );
-  }
+	TheGameLogic->setDrawableTintStatus(getObject()->getID(), TINT_STATUS_FRENZY);
 
 	setWakeFrame( getObject(), UPDATE_SLEEP(duration) );
 }

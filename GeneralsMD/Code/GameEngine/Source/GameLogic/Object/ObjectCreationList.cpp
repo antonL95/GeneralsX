@@ -1369,14 +1369,14 @@ protected:
 					AudioEventRTS fadeAudioEvent(m_fadeSoundName);
 					fadeAudioEvent.setObjectID(sourceObj->getID());
 					TheGameLogic->playSound(fadeAudioEvent);
-					debris->getDrawable()->fadeIn(m_fadeFrames);
+					TheGameLogic->fadeDrawableIn(debris->getID(), m_fadeFrames);
 				}
 				if (m_fadeOut)
 				{
 					AudioEventRTS fadeAudioEvent(m_fadeSoundName);
 					fadeAudioEvent.setObjectID(sourceObj->getID());
 					TheGameLogic->playSound(fadeAudioEvent);
-					debris->getDrawable()->fadeOut(m_fadeFrames);
+					TheGameLogic->fadeDrawableOut(debris->getID(), m_fadeFrames);
 				}
 			}
 		}

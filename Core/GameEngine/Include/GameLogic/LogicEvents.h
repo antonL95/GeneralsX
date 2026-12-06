@@ -9,6 +9,7 @@
 #include "GameClient/RetailEva.h"
 
 enum EvaMessage CPP_11(: Int);
+enum TintStatus CPP_11(: Int);
 
 class Drawable;
 class ParticleSystemTemplate;
@@ -62,6 +63,20 @@ struct RetailEvaEvent
 	std::optional<Coord3D> radarPosition;
 };
 
+struct DrawableTintChange
+{
+	ObjectID objectID = INVALID_ID;
+	TintStatus statusBits;
+	Bool set = TRUE;
+};
+
+struct DrawableFade
+{
+	ObjectID objectID = INVALID_ID;
+	UnsignedInt frames = 0;
+	Bool fadeOut = FALSE;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -70,7 +85,9 @@ using LogicEvent = std::variant<
 	ParticleDestroyAttached,
 	EvaSetShouldPlay,
 	EvaSetEnabled,
-	RetailEvaEvent>;
+	RetailEvaEvent,
+	DrawableTintChange,
+	DrawableFade>;
 
 class LogicEventBuffer
 {
@@ -97,5 +114,7 @@ void play(const ParticleDestroyAttached& destroy);
 void play(const EvaSetShouldPlay& eva);
 void play(const EvaSetEnabled& eva);
 void play(const RetailEvaEvent& eva);
+void play(const DrawableTintChange& tint);
+void play(const DrawableFade& fade);
 void play(const LogicEvent& event);
 }

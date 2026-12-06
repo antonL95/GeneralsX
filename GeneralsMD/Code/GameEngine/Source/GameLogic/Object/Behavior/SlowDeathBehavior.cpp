@@ -574,8 +574,7 @@ UpdateSleepTime SlowDeathBehavior::update()
 	if (d->m_fadeTime > 0 && now >= m_fadeFrame && (m_flags & (1<<FADE_STARTED)) == 0)
 	{
 		m_flags |= (1<<FADE_STARTED);
-		if (Drawable *draw = obj->getDrawable())
-			draw->fadeOut(m_acceleratedTimeScale * d->m_fadeTime);
+		TheGameLogic->fadeDrawableOut(obj->getID(), static_cast<UnsignedInt>(m_acceleratedTimeScale * d->m_fadeTime));
 	}
 
 	if (now >= m_destructionFrame)

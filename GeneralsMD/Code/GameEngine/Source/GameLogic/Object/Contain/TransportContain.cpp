@@ -419,13 +419,12 @@ void TransportContain::applyPassengerFade(Object* rider, Real timeMsec, Bool fad
 	const UnsignedInt frames = static_cast<UnsignedInt>(REAL_TO_INT_FLOOR(ConvertDurationFromMsecsToFrames(timeMsec)));
 	const auto apply = [frames, fadeOut](Object* target)
 	{
-		Drawable* draw = target ? target->getDrawable() : nullptr;
-		if (!draw)
+		if (!target)
 			return;
 		if (fadeOut)
-			draw->fadeOut(frames);
+			TheGameLogic->fadeDrawableOut(target->getID(), frames);
 		else
-			draw->fadeIn(frames);
+			TheGameLogic->fadeDrawableIn(target->getID(), frames);
 	};
 
 	if (rider->isKindOf(KINDOF_HORDE))
