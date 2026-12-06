@@ -1,4 +1,5 @@
 #include "RetailShader/Msl.h"
+#include "RetailShader/Spirv.h"
 
 #include <spirv_msl.hpp>
 
@@ -39,6 +40,48 @@ std::optional<MslShader> mslFromSpirv(std::span<const uint32_t> spirv, const Msl
 		error = std::string("SPIRV-Cross: ") + failure.what();
 		return std::nullopt;
 	}
+}
+
+std::optional<Translation> translateToSpirv(std::span<const uint32_t> tokens, const Options &options, std::string &error)
+{
+	Options own = options;
+	own.spirvWriter = SpirvWriter::Own;
+	auto translation = translate(tokens, own, error);
+	if (!translation)
+		return std::nullopt;
+	if (translation->spirv.empty())
+	{
+		error = "shader translation produced no SPIR-V";
+		return std::nullopt;
+	}
+	return translation;
+}
+
+bool finishWithSpirv(Translation &translation, bool, std::string &error)
+{
+	if (!translation.spirv.empty())
+		return true;
+	error = "shader translation produced no SPIR-V";
+	return false;
+}
+
+MslOptions mslContract(const Interface &shaderInterface)
+{
+	return mslContract(shaderInterface.pixel, textureSlotMask(shaderInterface));
+}
+
+std::optional<Translation> translateToMslThroughSpirv(std::span<const uint32_t> tokens, const Options &options,
+	std::string &error)
+{
+	auto translation = translateToSpirv(tokens, options, error);
+	if (!translation)
+		return std::nullopt;
+	const auto msl = mslFromSpirv(translation->spirv, mslContract(translation->shaderInterface), error);
+	if (!msl)
+		return std::nullopt;
+	translation->text = msl->text;
+	translation->entry = msl->entry;
+	return translation;
 }
 
 }

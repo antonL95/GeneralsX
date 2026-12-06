@@ -1,6 +1,6 @@
 #include "LayerCursorPass.h"
 
-#include "RetailShader/Spirv.h"
+#include "W3DDevice/GameClient/LayerBuiltinSpirv.h"
 
 #include <array>
 #include <cstring>
@@ -34,36 +34,13 @@ namespace
 {
 using namespace Render;
 
-constexpr const char *vertexSource = R"(#version 450
-layout(std140, set = 0, binding = 0) uniform Cursor { vec4 bounds; } cursor;
-layout(location = 0) out vec2 uv;
-void main()
-{
-	uv = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
-	gl_Position = vec4(mix(cursor.bounds.xy, cursor.bounds.zw, uv), 0.0, 1.0);
-}
-)";
-
-constexpr const char *pixelSource = R"(#version 450
-layout(set = 0, binding = 2) uniform sampler2D cursorImage;
-layout(location = 0) in vec2 uv;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	colour = texture(cursorImage, uv);
-}
-)";
-
-ShaderId Make_Shader(Device &device, const char *source, ShaderStage stage, std::string &error)
+ShaderId Make_Shader(Device &device, std::span<const std::uint32_t> words, ShaderStage stage, std::string &error)
 {
 	const bool pixel = stage == ShaderStage::Pixel;
-	const auto words = RetailShader::spirvFromGlsl(source, pixel, error);
-	if (!words)
-		return {};
 	ShaderDesc desc;
 	desc.stage = stage;
-	desc.spirv = words->data();
-	desc.spirvWords = words->size();
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
 	desc.floatRegisters = pixel ? 0u : 1u;
 	desc.textureSlotMask = pixel ? 1u : 0u;
 	desc.label = pixel ? "cursor pixel" : "cursor vertex";
@@ -91,11 +68,11 @@ bool LayerCursorPass::Create_Pipeline(std::string &error)
 {
 	using namespace Render;
 	if (!m_vertex)
-		m_vertex = Make_Shader(m_device, vertexSource, ShaderStage::Vertex, error);
+		m_vertex = Make_Shader(m_device, BuiltinSpirv::LayerCursorVert, ShaderStage::Vertex, error);
 	if (!m_vertex)
 		return false;
 	if (!m_pixel)
-		m_pixel = Make_Shader(m_device, pixelSource, ShaderStage::Pixel, error);
+		m_pixel = Make_Shader(m_device, BuiltinSpirv::LayerCursorFrag, ShaderStage::Pixel, error);
 	if (!m_pixel)
 		return false;
 	if (!m_sampler)

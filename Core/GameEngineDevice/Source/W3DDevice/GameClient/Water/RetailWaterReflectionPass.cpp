@@ -1,6 +1,6 @@
 #include "RetailWaterReflectionPass.h"
 
-#include "RetailShader/Spirv.h"
+#include "W3DDevice/GameClient/LayerBuiltinSpirv.h"
 
 #include <cmath>
 #include <cstring>
@@ -18,42 +18,13 @@ struct ReflectionUniforms
 	std::array<float, 4> inverseTargetSize;
 };
 
-constexpr const char *vertexSource = R"(#version 450
-layout(std140, set = 0, binding = 0) uniform Reflection
-{
-	vec4 clipBounds;
-	vec4 inverseTargetSize;
-} reflection;
-layout(location = 0) out vec2 uv;
-void main()
-{
-	vec2 corner = vec2(float(gl_VertexIndex & 1), float(gl_VertexIndex >> 1));
-	vec2 clip = mix(reflection.clipBounds.xy, reflection.clipBounds.zw, corner);
-	gl_Position = vec4(clip.x - reflection.inverseTargetSize.x, -clip.y + reflection.inverseTargetSize.y, 0.0, 1.0);
-	uv = vec2(corner.x, 1.0 - corner.y);
-}
-)";
-
-constexpr const char *pixelSource = R"(#version 450
-layout(set = 0, binding = 2) uniform sampler2D reflectionImage;
-layout(location = 0) in vec2 uv;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	colour = texture(reflectionImage, uv);
-}
-)";
-
-ShaderId Create_Shader(Device &device, const char *source, ShaderStage stage, std::string &error)
+ShaderId Create_Shader(Device &device, std::span<const std::uint32_t> words, ShaderStage stage, std::string &error)
 {
 	const bool pixel = stage == ShaderStage::Pixel;
-	const auto words = RetailShader::spirvFromGlsl(source, pixel, error);
-	if (!words)
-		return {};
 	ShaderDesc desc;
 	desc.stage = stage;
-	desc.spirv = words->data();
-	desc.spirvWords = words->size();
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
 	desc.floatRegisters = pixel ? 0u : sizeof(ReflectionUniforms) / 16;
 	desc.textureSlotMask = pixel ? 1u : 0u;
 	desc.label = pixel ? "water reflection copy pixel" : "water reflection copy vertex";
@@ -81,11 +52,11 @@ RetailWaterReflectionPass::~RetailWaterReflectionPass()
 bool RetailWaterReflectionPass::Create_Pipeline(std::string &error)
 {
 	if (!m_vertex)
-		m_vertex = Create_Shader(m_device, vertexSource, Render::ShaderStage::Vertex, error);
+		m_vertex = Create_Shader(m_device, BuiltinSpirv::WaterReflectionCopyVert, Render::ShaderStage::Vertex, error);
 	if (!m_vertex)
 		return false;
 	if (!m_pixel)
-		m_pixel = Create_Shader(m_device, pixelSource, Render::ShaderStage::Pixel, error);
+		m_pixel = Create_Shader(m_device, BuiltinSpirv::WaterReflectionCopyFrag, Render::ShaderStage::Pixel, error);
 	if (!m_pixel)
 		return false;
 	Render::PipelineDesc desc;
@@ -208,54 +179,13 @@ struct OverlayPixelUniforms
 	std::array<float, 4> strength;
 };
 
-constexpr const char *overlayVertexSource = R"(#version 450
-layout(std140, set = 0, binding = 0) uniform OverlayVertex
-{
-	mat4 view;
-	mat4 projection;
-	mat4 viewToTexture;
-} u;
-layout(location = 0) in vec3 inPos;
-layout(location = 0) out vec4 outTex;
-void main()
-{
-	vec4 viewPos = u.view * vec4(inPos, 1.0);
-	gl_Position = u.projection * viewPos;
-	vec4 tc = u.viewToTexture * viewPos;
-	outTex = vec4(tc.x, tc.y, 0.0, tc.z);
-}
-)";
-
-constexpr const char *overlayPixelSource = R"(#version 450
-layout(std140, set = 0, binding = 1) uniform OverlayPixel
-{
-	vec4 strength;
-} u;
-layout(set = 0, binding = 2) uniform sampler2D reflectionImage;
-layout(location = 0) in vec4 inTex;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	vec2 uv = inTex.w != 0.0 ? inTex.xy / inTex.w : inTex.xy;
-	vec4 t0 = texture(reflectionImage, uv);
-	float third = uintBitsToFloat(0x3eaaaaabu);
-	float invLum = 1.0 - dot(t0.xyz, vec3(third));
-	float doubled = invLum + invLum;
-	float boosted = doubled + doubled;
-	colour = vec4(1.0 - vec3(boosted) * u.strength.xyz, u.strength.w);
-}
-)";
-
-Render::ShaderId Create_Overlay_Shader(Render::Device &device, const char *source, Render::ShaderStage stage, std::string &error)
+Render::ShaderId Create_Overlay_Shader(Render::Device &device, std::span<const std::uint32_t> words, Render::ShaderStage stage, std::string &error)
 {
 	const bool pixel = stage == Render::ShaderStage::Pixel;
-	const auto words = RetailShader::spirvFromGlsl(source, pixel, error);
-	if (!words)
-		return {};
 	Render::ShaderDesc desc;
 	desc.stage = stage;
-	desc.spirv = words->data();
-	desc.spirvWords = words->size();
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
 	desc.floatRegisters = pixel ? sizeof(OverlayPixelUniforms) / 16 : sizeof(OverlayVertexUniforms) / 16;
 	desc.textureSlotMask = pixel ? 1u : 0u;
 	desc.label = pixel ? "water reflection overlay pixel" : "water reflection overlay vertex";
@@ -283,11 +213,11 @@ bool RetailWaterReflectionOverlay::Ensure_Pipeline(const Render::TargetFormats &
 	if (sameFormats)
 		return true;
 	if (!m_vertex)
-		m_vertex = Create_Overlay_Shader(m_device, overlayVertexSource, Render::ShaderStage::Vertex, error);
+		m_vertex = Create_Overlay_Shader(m_device, BuiltinSpirv::WaterReflectionOverlayVert, Render::ShaderStage::Vertex, error);
 	if (!m_vertex)
 		return false;
 	if (!m_pixel)
-		m_pixel = Create_Overlay_Shader(m_device, overlayPixelSource, Render::ShaderStage::Pixel, error);
+		m_pixel = Create_Overlay_Shader(m_device, BuiltinSpirv::WaterReflectionOverlayFrag, Render::ShaderStage::Pixel, error);
 	if (!m_pixel)
 		return false;
 	if (!m_sampler)

@@ -25,15 +25,6 @@ std::unique_ptr<RetailShader::ShaderLibrary> &Library()
 void Configure(RetailShader::ShaderLibrary &library)
 {
 	library.setReport([](const std::string &message) { std::fprintf(stderr, "[ShaderCache] %s\n", message.c_str()); });
-	const char *name = std::getenv("GENERALSX_SPIRV_WRITER");
-	if (!name)
-		return;
-	if (const auto writer = RetailShader::spirvWriterNamed(name))
-		library.setWriter(*writer);
-	else
-		std::fprintf(stderr, "[ShaderCache] GENERALSX_SPIRV_WRITER=%s is neither own nor glslang, the own writer is used\n", name);
-	std::fprintf(stderr, "[ShaderCache] SPIR-V writer: %s\n",
-		library.writer() == RetailShader::SpirvWriter::Own ? "own" : "glslang");
 }
 
 }

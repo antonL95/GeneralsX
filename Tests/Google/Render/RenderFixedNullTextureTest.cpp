@@ -240,5 +240,5 @@ TEST_P(FixedNullTexture, SurvivingAlphaReadUsesOpaqueBlack)
 	Compare(state, opaque, sampled);
 }
 
-INSTANTIATE_TEST_SUITE_P(SpirvWriters, FixedNullTexture, testing::Values(SpirvWriter::Own, SpirvWriter::Glslang));
+INSTANTIATE_TEST_SUITE_P(SpirvWriters, FixedNullTexture, testing::Values(SpirvWriter::Own));
 }

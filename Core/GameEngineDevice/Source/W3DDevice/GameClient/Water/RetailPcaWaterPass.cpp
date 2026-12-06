@@ -19,8 +19,11 @@ static_assert(sizeof(RiverWaterVertex) == Render::Effect_Format(Render::EffectVe
 Render::ShaderId Build_Shader(Render::Device &device, RetailShader::Translation &source, std::string &error)
 {
 	const auto &shaderInterface = source.shaderInterface;
-	if (!RetailShader::finishWithSpirv(source, shaderInterface.pixel, error))
+	if (source.spirv.empty())
+	{
+		error = "shader translation has no SPIR-V";
 		return {};
+	}
 	Render::ShaderDesc desc;
 	desc.stage = shaderInterface.pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
 	desc.spirv = source.spirv.data();

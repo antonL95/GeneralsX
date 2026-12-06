@@ -1,6 +1,6 @@
 #include "LayerUiBatch.h"
 
-#include "RetailShader/Spirv.h"
+#include "W3DDevice/GameClient/LayerBuiltinSpirv.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -14,65 +14,19 @@ namespace
 {
 using namespace Render;
 
-constexpr const char *vertexSource = R"(#version 450
-layout(location = 0) in vec3 biasedClipPosition;
-layout(location = 1) in vec2 vertexUV;
-layout(location = 2) in vec4 vertexDiffuse;
-layout(location = 0) out vec2 uv;
-layout(location = 1) out vec4 diffuse;
-void main()
-{
-	gl_Position = vec4(biasedClipPosition, 1.0);
-	uv = vertexUV;
-	diffuse = vertexDiffuse;
-}
-)";
+constexpr std::array pixelSpirv{
+	BuiltinSpirv::LayerUiBatchTexturedFrag,
+	BuiltinSpirv::LayerUiBatchDiffuseFrag,
+	BuiltinSpirv::LayerUiBatchGrayscaleFrag,
+};
+static_assert(pixelSpirv.size() == static_cast<std::size_t>(LayerUiShade::Count));
 
-constexpr const char *texturedSource = R"(#version 450
-layout(set = 0, binding = 2) uniform sampler2D image;
-layout(location = 0) in vec2 uv;
-layout(location = 1) in vec4 diffuse;
-layout(location = 0) out vec4 colour;
-void main()
+ShaderId Make_Shader(Device &device, std::span<const std::uint32_t> words, ShaderStage stage, bool sampled, std::string &error)
 {
-	colour = texture(image, uv) * diffuse;
-}
-)";
-
-constexpr const char *diffuseSource = R"(#version 450
-layout(location = 1) in vec4 diffuse;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	colour = diffuse;
-}
-)";
-
-constexpr const char *grayscaleSource = R"(#version 450
-layout(set = 0, binding = 2) uniform sampler2D image;
-layout(location = 0) in vec2 uv;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	vec3 staged = clamp((vec3(1.0) + texture(image, uv).rgb) * (128.0 / 255.0), 0.0, 1.0);
-	const vec3 factor = vec3(165.0, 202.0, 142.0) / 255.0;
-	float grey = clamp(dot(2.0 * staged - 1.0, 2.0 * factor - 1.0), 0.0, 1.0);
-	colour = vec4(grey);
-}
-)";
-
-constexpr std::array pixelSources{texturedSource, diffuseSource, grayscaleSource};
-static_assert(pixelSources.size() == static_cast<std::size_t>(LayerUiShade::Count));
-
-ShaderId Make_Shader(Device &device, const char *source, ShaderStage stage, bool sampled, std::string &error)
-{
-	const auto words = RetailShader::spirvFromGlsl(source, stage == ShaderStage::Pixel, error);
-	if (!words)
-		return {};
 	ShaderDesc desc;
 	desc.stage = stage;
-	desc.spirv = words->data();
-	desc.spirvWords = words->size();
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
 	desc.textureSlotMask = sampled ? 1u : 0u;
 	desc.label = stage == ShaderStage::Vertex ? "2D batch vertex" : "2D batch pixel";
 	return device.Create_Shader(desc, &error);
@@ -122,11 +76,11 @@ Render::PipelineId LayerUiBatchPass::Pipeline(LayerUiShade shade, LayerUiBlend m
 	if (pipeline)
 		return pipeline;
 	if (!m_vertex)
-		m_vertex = Make_Shader(m_device, vertexSource, ShaderStage::Vertex, false, error);
+		m_vertex = Make_Shader(m_device, BuiltinSpirv::LayerUiBatchVert, ShaderStage::Vertex, false, error);
 	if (!m_vertex)
 		return {};
 	if (!m_pixels[index])
-		m_pixels[index] = Make_Shader(m_device, pixelSources[index], ShaderStage::Pixel, shade != LayerUiShade::Diffuse, error);
+		m_pixels[index] = Make_Shader(m_device, pixelSpirv[index], ShaderStage::Pixel, shade != LayerUiShade::Diffuse, error);
 	if (!m_pixels[index])
 		return {};
 	if (!m_layout)

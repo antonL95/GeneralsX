@@ -268,8 +268,31 @@ add_library(corei_gameenginedevice_public INTERFACE)
 
 target_sources(corei_gameenginedevice_private INTERFACE ${GAMEENGINEDEVICE_SRC})
 
+find_program(GENERALSX_BUILTIN_GLSLANG_VALIDATOR glslangValidator REQUIRED)
+set(LAYER_BUILTIN_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Source/W3DDevice/GameClient/Shaders")
+set(LAYER_BUILTIN_SPIRV_ROOT "${CMAKE_BINARY_DIR}/generated_shaders")
+set(LAYER_BUILTIN_SPIRV_HEADER "${LAYER_BUILTIN_SPIRV_ROOT}/W3DDevice/GameClient/LayerBuiltinSpirv.h")
+file(GLOB LAYER_BUILTIN_SHADER_SOURCES CONFIGURE_DEPENDS "${LAYER_BUILTIN_SHADER_DIR}/*.vert" "${LAYER_BUILTIN_SHADER_DIR}/*.frag")
+add_custom_command(
+    OUTPUT "${LAYER_BUILTIN_SPIRV_HEADER}"
+    COMMAND ${CMAKE_COMMAND}
+        "-DGLSLANG_VALIDATOR=${GENERALSX_BUILTIN_GLSLANG_VALIDATOR}"
+        "-DSHADER_DIR=${LAYER_BUILTIN_SHADER_DIR}"
+        "-DOUTPUT_DIR=${LAYER_BUILTIN_SPIRV_ROOT}/W3DDevice/GameClient"
+        -P "${CMAKE_SOURCE_DIR}/cmake/compile-builtin-shaders.cmake"
+    DEPENDS ${LAYER_BUILTIN_SHADER_SOURCES} "${CMAKE_SOURCE_DIR}/cmake/compile-builtin-shaders.cmake"
+    VERBATIM
+)
+add_custom_target(layer_builtin_spirv DEPENDS "${LAYER_BUILTIN_SPIRV_HEADER}")
+add_dependencies(corei_gameenginedevice_public layer_builtin_spirv)
+
+target_sources(corei_gameenginedevice_public INTERFACE
+    "${LAYER_BUILTIN_SPIRV_HEADER}"
+)
+
 target_include_directories(corei_gameenginedevice_public INTERFACE
     Include
+    "${LAYER_BUILTIN_SPIRV_ROOT}"
 )
 
 target_link_libraries(corei_gameenginedevice_private INTERFACE

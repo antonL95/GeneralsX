@@ -1,6 +1,6 @@
 #include "SmudgeBackdropPass.h"
 
-#include "RetailShader/Spirv.h"
+#include "W3DDevice/GameClient/LayerBuiltinSpirv.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,41 +16,13 @@ using namespace Render;
 
 constexpr std::array<std::uint32_t, 12> fanIndices{0, 4, 3, 3, 4, 2, 2, 4, 1, 1, 4, 0};
 
-constexpr const char *vertexSource = R"(#version 450
-layout(location = 0) in vec4 clipPosition;
-layout(location = 1) in vec2 backdropUV;
-layout(location = 2) in float opacity;
-layout(location = 0) out vec2 uv;
-layout(location = 1) out float alpha;
-void main()
-{
-	gl_Position = clipPosition;
-	uv = backdropUV;
-	alpha = opacity;
-}
-)";
-
-constexpr const char *pixelSource = R"(#version 450
-layout(set = 0, binding = 2) uniform sampler2D backdrop;
-layout(location = 0) in vec2 uv;
-layout(location = 1) in float alpha;
-layout(location = 0) out vec4 colour;
-void main()
-{
-	colour = vec4(texture(backdrop, uv).rgb, alpha);
-}
-)";
-
-ShaderId Make_Shader(Device &device, const char *source, ShaderStage stage, std::string &error)
+ShaderId Make_Shader(Device &device, std::span<const std::uint32_t> words, ShaderStage stage, std::string &error)
 {
 	const bool pixel = stage == ShaderStage::Pixel;
-	const auto words = RetailShader::spirvFromGlsl(source, pixel, error);
-	if (!words)
-		return {};
 	ShaderDesc desc;
 	desc.stage = stage;
-	desc.spirv = words->data();
-	desc.spirvWords = words->size();
+	desc.spirv = words.data();
+	desc.spirvWords = words.size();
 	desc.textureSlotMask = pixel ? 1u : 0u;
 	desc.label = pixel ? "smudge backdrop pixel" : "smudge backdrop vertex";
 	return device.Create_Shader(desc, &error);
@@ -73,11 +45,11 @@ bool SmudgeBackdropPass::Create_Pipeline(Render::PixelFormat color, Render::Pixe
 {
 	using namespace Render;
 	if (!m_vertex)
-		m_vertex = Make_Shader(m_device, vertexSource, ShaderStage::Vertex, error);
+		m_vertex = Make_Shader(m_device, BuiltinSpirv::SmudgeBackdropVert, ShaderStage::Vertex, error);
 	if (!m_vertex)
 		return false;
 	if (!m_pixel)
-		m_pixel = Make_Shader(m_device, pixelSource, ShaderStage::Pixel, error);
+		m_pixel = Make_Shader(m_device, BuiltinSpirv::SmudgeBackdropFrag, ShaderStage::Pixel, error);
 	if (!m_pixel)
 		return false;
 	if (!m_sampler)

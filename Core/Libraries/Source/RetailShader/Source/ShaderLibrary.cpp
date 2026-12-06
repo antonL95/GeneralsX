@@ -79,36 +79,17 @@ const CacheEntry *ShaderLibrary::store(const CacheKey &key, std::optional<Transl
 	return &m_cache.insert(key, CacheEntry{std::move(*translation), {}});
 }
 
-const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
+const CacheEntry *ShaderLibrary::entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &,
 	const BuildFunction &build, std::string &error)
 {
 	error.clear();
 	const CacheKey key = keyFor(m_writer);
-	if (const auto fallback = m_fallbacks.find(key); fallback != m_fallbacks.end())
-		return lookup(fallback->second, error);
 	if (const auto *entry = lookup(key, error))
 		return entry;
 	if (!error.empty())
 		return nullptr;
 	auto translation = build(m_writer, error);
-	if (translation || m_writer != SpirvWriter::Own)
-		return store(key, std::move(translation), error);
-	const std::string refusal = error;
-	error.clear();
-	const CacheKey fallbackKey = keyFor(SpirvWriter::Glslang);
-	const CacheEntry *entry = lookup(fallbackKey, error);
-	if (!entry && error.empty())
-		entry = store(fallbackKey, build(SpirvWriter::Glslang, error), error);
-	if (!entry)
-	{
-		m_failed.emplace(key, error);
-		return nullptr;
-	}
-	m_fallbacks.emplace(key, fallbackKey);
-	m_stats.fallbacks = m_fallbacks.size();
-	if (m_report)
-		m_report("own SPIR-V writer refused " + label + ": " + refusal + ", glslang used");
-	return entry;
+	return store(key, std::move(translation), error);
 }
 
 const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error)
@@ -201,8 +182,6 @@ std::optional<SpirvWriter> spirvWriterNamed(std::string_view name)
 {
 	if (name == "own")
 		return SpirvWriter::Own;
-	if (name == "glslang")
-		return SpirvWriter::Glslang;
 	return std::nullopt;
 }
 

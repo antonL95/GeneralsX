@@ -101,10 +101,15 @@ protected:
 	ShaderId Compile(RetailShader::Translation translation)
 	{
 		std::string error;
-		if (!RetailShader::finishWithSpirv(translation, translation.shaderInterface.pixel, error))
+		if (translation.spirv.empty())
 		{
-			ADD_FAILURE() << error;
-			return {};
+			auto words = RetailShader::spirvFromGlsl(translation.text, translation.shaderInterface.pixel, error);
+			if (!words)
+			{
+				ADD_FAILURE() << error;
+				return {};
+			}
+			translation.spirv = std::move(*words);
 		}
 		ShaderDesc desc;
 		desc.stage = translation.shaderInterface.pixel ? ShaderStage::Pixel : ShaderStage::Vertex;

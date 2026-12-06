@@ -66,6 +66,14 @@ elseif(TARGET core_render_vulkan)
     target_compile_definitions(retail_shader_device_vulkan PRIVATE GENERALSX_RENDER_VULKAN DEVICE_CHECK_BACKEND=Vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
+    find_program(GENERALSX_TEST_GLSLANG_VALIDATOR glslangValidator REQUIRED)
+    target_sources(z_render_test PRIVATE TestGlslCompiler.cpp RenderBuiltinSpirvTest.cpp)
+    add_dependencies(z_render_test layer_builtin_spirv)
+    target_include_directories(z_render_test PRIVATE "${CMAKE_BINARY_DIR}/generated_shaders")
+    set_property(SOURCE TestGlslCompiler.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+        "GENERALSX_TEST_GLSLANG_VALIDATOR=\"${GENERALSX_TEST_GLSLANG_VALIDATOR}\"")
+    set_property(SOURCE RenderBuiltinSpirvTest.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+        "GENERALSX_BUILTIN_SHADER_DIR=\"${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/Shaders\"")
     set(game_client_dir ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient)
     target_sources(z_render_test PRIVATE RenderLayerUiBatchTest.cpp ${game_client_dir}/LayerUiBatch.cpp
         RenderLayerGlyphPageTest.cpp ${game_client_dir}/LayerGlyphPage.cpp)

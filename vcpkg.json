@@ -23,8 +23,7 @@
       "platform": "!osx"
     },
     "stb",
-    "spirv-cross",
-    "glslang"
+    "spirv-cross"
   ],
   "features": {
     "ffmpeg": {
