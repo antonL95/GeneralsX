@@ -1102,7 +1102,7 @@ NetCommandMsg * NetPacket::readRunAheadMessage(UnsignedByte *data, Int &i) {
 	i += sizeof(UnsignedShort);
 	msg->setRunAhead(newRunAhead);
 
-	UnsignedByte newFrameRate = 30;
+	UnsignedByte newFrameRate = static_cast<UnsignedByte>(LOGICFRAMES_PER_SECOND);
 	memcpy(&newFrameRate, data + i, sizeof(UnsignedByte));
 	i += sizeof(UnsignedByte);
 	msg->setFrameRate(newFrameRate);

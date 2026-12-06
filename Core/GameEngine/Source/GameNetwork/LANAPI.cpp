@@ -761,12 +761,22 @@ void LANAPI::RequestGameJoin( LANGameInfo *game, UnsignedInt ip /* = 0 */ )
 		return;
 	}
 
+	if (RetailFileLayers::enabled() && game->getLogicFramesPerSecond() != LOGICFRAMES_PER_SECOND)
+	{
+		std::fprintf(stderr, "Refusing to join game: host logic rate %d Hz does not match engine %d Hz\n",
+			game->getLogicFramesPerSecond(), LOGICFRAMES_PER_SECOND);
+		std::fflush(stderr);
+		OnGameJoin( RET_CRC_MISMATCH, nullptr );
+		return;
+	}
+
 	LANMessage msg;
 	msg.messageType = LANMessage::MSG_REQUEST_JOIN;
 	fillInLANMessage( &msg );
 	msg.GameToJoin.gameIP = game->getSlot(0)->getIP();
 	msg.GameToJoin.exeCRC = TheGlobalData->m_exeCRC;
 	msg.GameToJoin.iniCRC = TheGlobalData->m_iniCRC;
+	msg.GameToJoin.logicRate = LOGICFRAMES_PER_SECOND;
 
 	AsciiString s;
 	GetStringFromRegistry("\\ergc", "", s);

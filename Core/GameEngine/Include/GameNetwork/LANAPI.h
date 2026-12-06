@@ -226,6 +226,7 @@ struct LANMessage
 			UnsignedInt exeCRC;
 			UnsignedInt iniCRC;
 			char serial[g_maxSerialLength];
+			Int logicRate;
 		} GameToJoin;
 
 		// GameJoined is sent with JOIN_ACCEPT

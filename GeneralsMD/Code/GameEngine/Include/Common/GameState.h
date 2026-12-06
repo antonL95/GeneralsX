@@ -111,8 +111,9 @@ public:
 	AsciiString campaignSide;					// which campaign side we're playing
 	Int missionNumber;								// mission number in campaign
 	UnicodeString description;				// user description for save game file
-	SaveFileType saveFileType;				// type of save file we're dealing with
-	AsciiString missionMapName;				// used for mission saves
+	SaveFileType saveFileType;
+	AsciiString missionMapName;
+	Int logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
 
 };
 
@@ -224,6 +225,7 @@ private:
 	void iterateSaveFiles( IterateSaveFileCallback callback, void *userData );	///< iterate save files on disk
 
 	void xferSimulationState(Xfer *xfer);
+	void xferRetailBlocks(Xfer *xfer, Bool present);
 	void xferSaveData( Xfer *xfer, SnapshotType which, Bool* hasHordeConditions = nullptr );
 
 	void gameStatePostProcessLoad();											///< post process entry point after a game load

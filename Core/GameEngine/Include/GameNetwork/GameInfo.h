@@ -233,6 +233,8 @@ public:
 	// CRC checking hack
 	void setCRCInterval( Int val ) { m_crcInterval = (val<100)?val:100; }
 	Int getCRCInterval() const { return m_crcInterval; }
+	void setLogicFramesPerSecond( Int val ) { m_logicFramesPerSecond = val; }
+	Int getLogicFramesPerSecond() const { return m_logicFramesPerSecond; }
 
 	Bool haveWeSurrendered() { return m_surrendered; }
 	void markAsSurrendered() { m_surrendered = TRUE; }
@@ -250,6 +252,7 @@ public:
 protected:
 	Int m_preorderMask;
 	Int m_crcInterval;
+	Int m_logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
 	Bool m_inGame;
 	Bool m_inProgress;
 	Bool m_surrendered;

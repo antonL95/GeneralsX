@@ -47,6 +47,7 @@
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
 #include "Common/RetailFileLayers.h"
+#include "Common/RetailSaveBlocks.h"
 #include "Common/Radar.h"
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
@@ -704,6 +705,19 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 	const AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
 	if (RetailFileLayers::enabled() && TheGameLogic->isInGame() && !hasCompleteRetailSaveBlocks(filepath))
 		return SC_INVALID_DATA;
+
+	if (RetailFileLayers::enabled())
+	{
+		SaveGameInfo probedInfo;
+		getSaveGameInfoFromFile(gameInfo.filename, &probedInfo);
+		if (probedInfo.logicFramesPerSecond != LOGICFRAMES_PER_SECOND)
+		{
+			std::fprintf(stderr, "Refusing to load save '%s': logic rate %d Hz does not match engine %d Hz\n",
+				gameInfo.filename.str(), probedInfo.logicFramesPerSecond, LOGICFRAMES_PER_SECOND);
+			std::fflush(stderr);
+			return SC_INVALID_DATA;
+		}
+	}
 
 	// clear game data just like loading from the debug map load screen for mission saves
 	if( gameInfo.saveGameInfo.saveFileType == SAVE_FILE_TYPE_MISSION )
@@ -1844,7 +1858,7 @@ void GameState::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion maxVersion = RetailFileLayers::enabled() ? 4 : 2;
+	const XferVersion maxVersion = RetailFileLayers::enabled() ? 5 : 2;
 	const XferVersion currentVersion = m_gameInfo.saveFileType == SAVE_FILE_TYPE_MISSION ? 2 : maxVersion;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, maxVersion);
@@ -1945,4 +1959,25 @@ void GameState::xfer( Xfer *xfer )
 		if (xfer->getXferMode() == XFER_LOAD)
 			m_loadedRandomState = state;
 	}
+
+	if (RetailFileLayers::enabled())
+		xferRetailBlocks(xfer, version >= 5);
+}
+
+void GameState::xferRetailBlocks(Xfer *xfer, Bool present)
+{
+	SaveGameInfo *saveGameInfo = getSaveGameInfo();
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, present,
+	{
+		{ "logic-rate", [saveGameInfo](Xfer *x)
+		{
+			Int rate = x->getXferMode() == XFER_SAVE ? LOGICFRAMES_PER_SECOND : saveGameInfo->logicFramesPerSecond;
+			x->xferInt(&rate);
+			if (x->getXferMode() == XFER_LOAD)
+				saveGameInfo->logicFramesPerSecond = rate;
+		}, [saveGameInfo]
+		{
+			saveGameInfo->logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
+		} }
+	});
 }

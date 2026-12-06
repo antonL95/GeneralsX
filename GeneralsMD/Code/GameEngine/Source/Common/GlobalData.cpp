@@ -1094,7 +1094,7 @@ GlobalData::GlobalData()
 	//-----------------------------------------------------------------------------------------------
 
 	// network timing values.  Having these default to 0 would be bad. - BGC
-	m_networkFPSHistoryLength = 30;
+	m_networkFPSHistoryLength = LOGICFRAMES_PER_SECOND;
 	m_networkLatencyHistoryLength = 200;
 	m_networkRunAheadMetricsTime = 500;
 	m_networkCushionHistoryLength = 10;

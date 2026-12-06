@@ -361,6 +361,22 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			int player;
 			Bool canJoin = true;
 
+			if (RetailFileLayers::enabled())
+			{
+				const Int peerRate = msg->GameToJoin.logicRate > 0 ? msg->GameToJoin.logicRate : LogicRate::DEFAULT_FRAMES_PER_SECOND;
+				if (peerRate != LOGICFRAMES_PER_SECOND)
+				{
+					std::fprintf(stderr, "Refusing LAN join: peer logic rate %d Hz does not match host %d Hz\n",
+						peerRate, LOGICFRAMES_PER_SECOND);
+					std::fflush(stderr);
+					reply.messageType = LANMessage::MSG_JOIN_DENY;
+					reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;
+					reply.GameNotJoined.gameIP = replyGameIP;
+					reply.GameNotJoined.playerIP = senderIP;
+					canJoin = false;
+				}
+			}
+
 			// see if the CRCs match
 #if defined(RTS_DEBUG)
 			if (TheGlobalData->m_netMinPlayers > 0) {

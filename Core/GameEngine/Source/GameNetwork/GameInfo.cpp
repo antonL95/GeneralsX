@@ -330,6 +330,7 @@ void GameInfo::init()
 void GameInfo::reset()
 {
 	m_crcInterval = NET_CRC_INTERVAL;
+	m_logicFramesPerSecond = LOGICFRAMES_PER_SECOND;
 	m_inGame = false;
 	m_inProgress = false;
 	m_gameID = 0;
@@ -1035,6 +1036,12 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 			options.format("RF=%d;RR=%d;RH=%d;", rules.commandPointFactor, Int(rules.ringHeroes), Int(rules.customHeroes));
 			optionsString.concat(options);
 		}
+		if (game.getLogicFramesPerSecond() != LogicRate::DEFAULT_FRAMES_PER_SECOND)
+		{
+			AsciiString rateOpt;
+			rateOpt.format("LR=%d;", game.getLogicFramesPerSecond());
+			optionsString.concat(rateOpt);
+		}
 		for (Int i = 0; includeHeroes && i < MAX_SLOTS; ++i)
 		{
 			const GameSlot *slot = game.getConstSlot(i);
@@ -1227,6 +1234,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
 	RetailSkirmishRules retailRules;
+	Int logicRate = LogicRate::DEFAULT_FRAMES_PER_SECOND;
 	std::string_view createAHeroConfigs[MAX_SLOTS];
 	Bool sawHeroSlot[MAX_SLOTS] = {};
 	Bool invalidHeroSlot[MAX_SLOTS] = {};
@@ -1387,6 +1395,13 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 			retailRules.ringHeroes = val == "1";
 		else if (RetailFileLayers::enabled() && key == "RH")
 			retailRules.customHeroes = val == "1";
+		else if (RetailFileLayers::enabled() && key == "LR")
+		{
+			const long parsed = std::strtol(val.str(), nullptr, 10);
+			if (parsed != LogicRate::DEFAULT_FRAMES_PER_SECOND && parsed != LogicRate::RETAIL_FRAMES_PER_SECOND)
+				return false;
+			logicRate = Int(parsed);
+		}
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
 			sawSlotlist = true;
@@ -1798,6 +1813,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 		game->setSuperweaponRestriction(restriction);
 		game->setStartingCash(startingCash);
 		game->setRetailSkirmishRules(retailRules);
+		game->setLogicFramesPerSecond(logicRate);
 		game->setOldFactionsOnly(oldFactionsOnly);
 
 		return true;

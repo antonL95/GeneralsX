@@ -531,12 +531,17 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 
 	AsciiString theSlotList;
 	Int localIndex = -1;
+	REPLAY_CRC_INTERVAL = LogicRate::isRetailRate()
+		? std::max(1, (100 * LOGICFRAMES_PER_SECOND) / BaseFps)
+		: 100;
 	if (TheNetwork)
 	{
 		if (TheLAN)
 		{
 			GameInfo *game = TheLAN->GetMyGame();
 			DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
+			if (game)
+				game->setLogicFramesPerSecond(LOGICFRAMES_PER_SECOND);
 			theSlotList = GameInfoToAsciiString(game, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
 
 			for (Int i=0; i<MAX_SLOTS; ++i)
@@ -559,14 +564,15 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
     if(TheSkirmishGameInfo)
     {
 			TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
+			TheSkirmishGameInfo->setLogicFramesPerSecond(LOGICFRAMES_PER_SECOND);
       theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
       DEBUG_LOG(("GameInfo String: %s",theSlotList.str()));
 			localIndex = 0;
     }
     else
     {
-		  // single player.  format the generic (empty) slotlist
 			m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
+			m_gameInfo.setLogicFramesPerSecond(LOGICFRAMES_PER_SECOND);
 		  theSlotList = GameInfoToAsciiString(&m_gameInfo, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
     }
 	}
@@ -1187,6 +1193,21 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 	Bool success = readReplayHeader( header, filename, TRUE );
 	if (!success)
 	{
+		return FALSE;
+	}
+
+	if (RetailFileLayers::enabled() && m_gameInfo.getLogicFramesPerSecond() != LOGICFRAMES_PER_SECOND)
+	{
+		std::fprintf(stderr, "Refusing to play replay '%s': logic rate %d Hz does not match engine %d Hz\n",
+			filename.str(), m_gameInfo.getLogicFramesPerSecond(), LOGICFRAMES_PER_SECOND);
+		std::fflush(stderr);
+		m_gameInfo.endGame();
+		m_gameInfo.reset();
+		if (m_file)
+		{
+			m_file->close();
+			m_file = nullptr;
+		}
 		return FALSE;
 	}
 

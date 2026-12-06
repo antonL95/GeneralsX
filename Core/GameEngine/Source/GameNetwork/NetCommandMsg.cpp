@@ -473,7 +473,7 @@ NetCommandMsg::Select NetRunAheadMetricsCommandMsg::getSmallNetPacketSelect() co
 //-------------------------
 NetRunAheadCommandMsg::NetRunAheadCommandMsg() {
 	m_runAhead = min(max(20, MIN_RUNAHEAD), MAX_FRAMES_AHEAD/2);
-	m_frameRate = 30;
+	m_frameRate = LOGICFRAMES_PER_SECOND;
 	m_commandType = NETCOMMANDTYPE_RUNAHEAD;
 }
 
