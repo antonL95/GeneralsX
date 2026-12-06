@@ -275,6 +275,46 @@ struct StealthDetectionFeedback
 	EvaMessage eva;
 };
 
+struct ScriptCameraCommand
+{
+	enum class Kind
+	{
+		Follow,
+		Unfollow,
+		MoveTo,
+		Zoom,
+		Pitch,
+		LookToward,
+		FinalLookToward,
+		MoveToSelection,
+		Reset,
+		Rotate,
+		RotateTowardObject,
+		RotateTowardPosition,
+		MoveAlongWaypointPath,
+		FreezeTime,
+		FreezeAngle,
+		FinalZoom,
+		FinalPitch,
+		FinalTimeMultiplier,
+		RollingAverage,
+		TimeMultiplier,
+	};
+
+	Kind kind = Kind::Follow;
+	ObjectID objectID = INVALID_ID;
+	Coord3D position{};
+	AsciiString waypointName;
+	Real amount = 0.0f;
+	Real duration = 0.0f;
+	Real hold = 0.0f;
+	Real stutter = 0.0f;
+	Real easeIn = 0.0f;
+	Real easeOut = 0.0f;
+	Int count = 0;
+	Bool flag = FALSE;
+};
+
 struct DrawableStealthLook
 {
 	ObjectID objectID = INVALID_ID;
@@ -376,6 +416,7 @@ using LogicEvent = std::variant<
 	RadarCreateEvent,
 	RadarObjectEvent,
 	StealthDetectionFeedback,
+	ScriptCameraCommand,
 	DrawableStealthLook,
 	DrawableEffectiveOpacity,
 	DrawableSecondMaterialPassOpacity,
@@ -443,6 +484,7 @@ void play(const InGameUIMessage& message);
 void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
 void play(const StealthDetectionFeedback& feedback);
+void play(const ScriptCameraCommand& camera);
 void play(const DrawableStealthLook& stealth);
 void play(const DrawableEffectiveOpacity& opacity);
 void play(const DrawableSecondMaterialPassOpacity& opacity);

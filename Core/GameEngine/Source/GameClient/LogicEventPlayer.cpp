@@ -15,6 +15,7 @@
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameLogic/LogicEvents.h"
 
 void LogicEventPlayer::play(const AudioEventRTS& sound)
@@ -352,6 +353,109 @@ void LogicEventPlayer::play(const StealthDetectionFeedback& feedback)
 	TheInGameUI->messageNoFormat(feedback.text);
 	if (feedback.hasEva && TheEva)
 		TheEva->setShouldPlay(feedback.eva);
+}
+
+void LogicEventPlayer::play(const ScriptCameraCommand& camera)
+{
+	using Kind = ScriptCameraCommand::Kind;
+	View* view = TheTacticalView;
+	if (!view)
+		return;
+	Coord3D position = camera.position;
+	switch (camera.kind)
+	{
+	case Kind::Follow:
+		view->setCameraLock(camera.objectID);
+		if (camera.flag)
+			view->snapToCameraLock();
+		view->setSnapMode(View::LOCK_FOLLOW, 0.0f);
+		break;
+	case Kind::Unfollow:
+		view->setCameraLock(INVALID_ID);
+		break;
+	case Kind::MoveTo:
+		view->moveCameraTo(&position, camera.duration, camera.stutter, camera.flag, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::Zoom:
+		view->zoomCamera(camera.amount, camera.duration, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::Pitch:
+		view->pitchCamera(camera.amount, camera.duration, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::LookToward:
+		view->cameraModLookToward(&position);
+		break;
+	case Kind::FinalLookToward:
+		view->cameraModFinalLookToward(&position);
+		break;
+	case Kind::MoveToSelection:
+	{
+		Int count = 0;
+		Coord3D destination{};
+		for (Drawable* d = TheGameClient->firstDrawable(); d; d = d->getNextDrawable())
+		{
+			if (d->isSelected())
+			{
+				const Coord3D pos = *d->getPosition();
+				destination.x += pos.x;
+				destination.y += pos.y;
+				destination.z += pos.z;
+				count++;
+			}
+		}
+		if (count)
+		{
+			destination.z /= count;
+			destination.x /= count;
+			destination.y /= count;
+			view->cameraModFinalMoveTo(&destination);
+		}
+		break;
+	}
+	case Kind::Reset:
+		view->resetCamera(&position, camera.duration, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::Rotate:
+		view->rotateCamera(camera.amount, camera.duration, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::RotateTowardObject:
+		view->rotateCameraTowardObject(camera.objectID, camera.duration, camera.hold, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::RotateTowardPosition:
+		view->rotateCameraTowardPosition(&position, camera.duration, camera.easeIn, camera.easeOut, camera.flag);
+		break;
+	case Kind::MoveAlongWaypointPath:
+		for (Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+		{
+			if (way->getName() == camera.waypointName)
+			{
+				view->moveCameraAlongWaypointPath(way, camera.duration, camera.stutter, camera.flag, camera.easeIn, camera.easeOut);
+				break;
+			}
+		}
+		break;
+	case Kind::FreezeTime:
+		view->cameraModFreezeTime();
+		break;
+	case Kind::FreezeAngle:
+		view->cameraModFreezeAngle();
+		break;
+	case Kind::FinalZoom:
+		view->cameraModFinalZoom(camera.amount, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::FinalPitch:
+		view->cameraModFinalPitch(camera.amount, camera.easeIn, camera.easeOut);
+		break;
+	case Kind::FinalTimeMultiplier:
+		view->cameraModFinalTimeMultiplier(camera.count);
+		break;
+	case Kind::RollingAverage:
+		view->cameraModRollingAverage(camera.count);
+		break;
+	case Kind::TimeMultiplier:
+		view->setTimeMultiplier(camera.count);
+		break;
+	}
 }
 
 void LogicEventPlayer::play(const RadarObjectEvent& radar)

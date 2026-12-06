@@ -71,6 +71,7 @@
 #include "GameClient/Snow.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/BfmeScriptRules.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -479,11 +480,11 @@ void ScriptActions::doCameraFollowNamed(const AsciiString& unit, Bool snapToUnit
 	Object *theObj = TheScriptEngine->getUnitNamed( unit );
 	if (theObj)
 	{
-		TheTacticalView->setCameraLock(theObj->getID());
-		if (snapToUnit)
-			TheTacticalView->snapToCameraLock();
-
-		TheTacticalView->setSnapMode( View::LOCK_FOLLOW, 0.0f );
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::Follow;
+		command.objectID = theObj->getID();
+		command.flag = snapToUnit;
+		TheGameLogic->postScriptCameraCommand( command );
 	}
 }
 
@@ -492,7 +493,9 @@ void ScriptActions::doCameraFollowNamed(const AsciiString& unit, Bool snapToUnit
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doStopCameraFollowUnit()
 {
-	TheTacticalView->setCameraLock(INVALID_ID);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Unfollow;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -789,7 +792,15 @@ void ScriptActions::doMoveCameraTo(const AsciiString& waypoint, Real sec, Real c
 	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
 		if (way->getName() == waypoint) {
 			Coord3D destination = *way->getLocation();
-			TheTacticalView->moveCameraTo(&destination, sec*1000, cameraStutterSec*1000, true, easeIn*1000.0f, easeOut*1000.0f);
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::MoveTo;
+			command.position = destination;
+			command.duration = sec*1000;
+			command.stutter = cameraStutterSec*1000;
+			command.flag = TRUE;
+			command.easeIn = easeIn*1000.0f;
+			command.easeOut = easeOut*1000.0f;
+			TheGameLogic->postScriptCameraCommand( command );
 			break;
 		}
 	}
@@ -800,7 +811,13 @@ void ScriptActions::doMoveCameraTo(const AsciiString& waypoint, Real sec, Real c
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doZoomCamera(Real zoom, Real sec, Real easeIn, Real easeOut)
 {
-	TheTacticalView->zoomCamera(zoom, sec*1000.0f, easeIn*1000.0f, easeOut*1000.0f);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Zoom;
+	command.amount = zoom;
+	command.duration = sec*1000.0f;
+	command.easeIn = easeIn*1000.0f;
+	command.easeOut = easeOut*1000.0f;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -808,7 +825,13 @@ void ScriptActions::doZoomCamera(Real zoom, Real sec, Real easeIn, Real easeOut)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPitchCamera(Real pitch, Real sec, Real easeIn, Real easeOut)
 {
-	TheTacticalView->pitchCamera(pitch, sec*1000.0f, easeIn*1000.0f, easeOut*1000.0f);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Pitch;
+	command.amount = pitch;
+	command.duration = sec*1000.0f;
+	command.easeIn = easeIn*1000.0f;
+	command.easeOut = easeOut*1000.0f;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -831,10 +854,31 @@ void ScriptActions::doSetupCamera(const AsciiString& waypoint, Real zoom, Real p
 	Waypoint *lookat = TheTerrainLogic->getWaypointByName(lookAtWaypoint);
 	if (lookat==nullptr) return;
 	Coord3D destination = *lookat->getLocation();
-	TheTacticalView->moveCameraTo(&pos, 0, 0, true, 0.0f, 0.0f);
-	TheTacticalView->cameraModLookToward(&destination);
-	TheTacticalView->cameraModFinalPitch(pitch, 0.0f, 0.0f);
-	TheTacticalView->cameraModFinalZoom(zoom, 0.0f, 0.0f);
+	{
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::MoveTo;
+		command.position = pos;
+		command.flag = TRUE;
+		TheGameLogic->postScriptCameraCommand( command );
+	}
+	{
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::LookToward;
+		command.position = destination;
+		TheGameLogic->postScriptCameraCommand( command );
+	}
+	{
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::FinalPitch;
+		command.amount = pitch;
+		TheGameLogic->postScriptCameraCommand( command );
+	}
+	{
+		ScriptCameraCommand command;
+		command.kind = ScriptCameraCommand::Kind::FinalZoom;
+		command.amount = zoom;
+		TheGameLogic->postScriptCameraCommand( command );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -845,7 +889,10 @@ void ScriptActions::doModCameraLookToward(const AsciiString& waypoint)
 	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
 		if (way->getName() == waypoint) {
 			Coord3D destination = *way->getLocation();
-			TheTacticalView->cameraModLookToward(&destination);
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::LookToward;
+			command.position = destination;
+			TheGameLogic->postScriptCameraCommand( command );
 			break;
 		}
 	}
@@ -859,7 +906,10 @@ void ScriptActions::doModCameraFinalLookToward(const AsciiString& waypoint)
 	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
 		if (way->getName() == waypoint) {
 			Coord3D destination = *way->getLocation();
-			TheTacticalView->cameraModFinalLookToward(&destination);
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::FinalLookToward;
+			command.position = destination;
+			TheGameLogic->postScriptCameraCommand( command );
 			break;
 		}
 	}
@@ -870,28 +920,9 @@ void ScriptActions::doModCameraFinalLookToward(const AsciiString& waypoint)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doModCameraMoveToSelection()
 {
-	Int count=0;
-	Coord3D destination;
-	destination.x=destination.y=destination.z = 0;
-
-	for (Drawable *d = TheGameClient->firstDrawable(); d; d = d->getNextDrawable())
-	{
-		if (d->isSelected())
-		{
-			Coord3D pos = *d->getPosition();
-			destination.x += pos.x;
-			destination.y += pos.y;
-			destination.z += pos.z;
-			count++;
-		}
-	}
-	if (count) {
-		destination.z /= count;
-		destination.x /= count;
-		destination.y /= count;
-		TheTacticalView->cameraModFinalMoveTo(&destination);
-	}
-
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::MoveToSelection;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -902,7 +933,13 @@ void ScriptActions::doResetCamera(const AsciiString& waypoint, Real sec, Real ea
 	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
 		if (way->getName() == waypoint) {
 			Coord3D destination = *way->getLocation();
-			TheTacticalView->resetCamera(&destination, sec*1000, easeIn*1000.0f, easeOut*1000.0f);
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::Reset;
+			command.position = destination;
+			command.duration = sec*1000;
+			command.easeIn = easeIn*1000.0f;
+			command.easeOut = easeOut*1000.0f;
+			TheGameLogic->postScriptCameraCommand( command );
 			break;
 		}
 	}
@@ -913,7 +950,13 @@ void ScriptActions::doResetCamera(const AsciiString& waypoint, Real sec, Real ea
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRotateCamera(Real rotations, Real sec, Real easeIn, Real easeOut)
 {
-	TheTacticalView->rotateCamera(rotations, sec*1000.0f, easeIn*1000.0f, easeOut*1000.0f);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::Rotate;
+	command.amount = rotations;
+	command.duration = sec*1000.0f;
+	command.easeIn = easeIn*1000.0f;
+	command.easeOut = easeOut*1000.0f;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -924,7 +967,14 @@ void ScriptActions::doRotateCameraTowardObject(const AsciiString& unitName, Real
 	const Object *unit = TheScriptEngine->getUnitNamed(unitName);
 	if (!unit)
 		return;
-	TheTacticalView->rotateCameraTowardObject(unit->getID(), sec*1000.0f, holdSec*1000.0f, easeIn*1000.0f, easeOut*1000.0f);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::RotateTowardObject;
+	command.objectID = unit->getID();
+	command.duration = sec*1000.0f;
+	command.hold = holdSec*1000.0f;
+	command.easeIn = easeIn*1000.0f;
+	command.easeOut = easeOut*1000.0f;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -934,7 +984,14 @@ void ScriptActions::doRotateCameraTowardWaypoint(const AsciiString& waypointName
 {
 	Waypoint *way = TheTerrainLogic->getWaypointByName(waypointName);
 	if (way==nullptr) return;
-	TheTacticalView->rotateCameraTowardPosition(way->getLocation(), sec*1000.0f, easeIn*1000.0f, easeOut*1000.0f, reverseRotation);
+	ScriptCameraCommand command;
+	command.kind = ScriptCameraCommand::Kind::RotateTowardPosition;
+	command.position = *way->getLocation();
+	command.duration = sec*1000.0f;
+	command.easeIn = easeIn*1000.0f;
+	command.easeOut = easeOut*1000.0f;
+	command.flag = reverseRotation;
+	TheGameLogic->postScriptCameraCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -944,7 +1001,15 @@ void ScriptActions::doMoveCameraAlongWaypointPath(const AsciiString& waypoint, R
 {
 	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
 		if (way->getName() == waypoint) {
-			TheTacticalView->moveCameraAlongWaypointPath(way, sec*1000, cameraStutterSec*1000, true, easeIn*1000.0f, easeOut*1000.0f);
+			ScriptCameraCommand command;
+			command.kind = ScriptCameraCommand::Kind::MoveAlongWaypointPath;
+			command.waypointName = waypoint;
+			command.duration = sec*1000;
+			command.stutter = cameraStutterSec*1000;
+			command.flag = TRUE;
+			command.easeIn = easeIn*1000.0f;
+			command.easeOut = easeOut*1000.0f;
+			TheGameLogic->postScriptCameraCommand( command );
 			break;
 		}
 	}
@@ -7605,25 +7670,62 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doModCameraMoveToSelection();
 			return;
 		case ScriptAction::CAMERA_MOD_FREEZE_TIME:
-			TheTacticalView->cameraModFreezeTime();
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::FreezeTime;
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::CAMERA_MOD_FREEZE_ANGLE:
-			TheTacticalView->cameraModFreezeAngle();
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::FreezeAngle;
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::CAMERA_MOD_SET_FINAL_ZOOM:
-			TheTacticalView->cameraModFinalZoom(pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getReal());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::FinalZoom;
+				command.amount = pAction->getParameter(0)->getReal();
+				command.easeIn = pAction->getParameter(1)->getReal();
+				command.easeOut = pAction->getParameter(2)->getReal();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::CAMERA_MOD_SET_FINAL_PITCH:
-			TheTacticalView->cameraModFinalPitch(pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getReal());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::FinalPitch;
+				command.amount = pAction->getParameter(0)->getReal();
+				command.easeIn = pAction->getParameter(1)->getReal();
+				command.easeOut = pAction->getParameter(2)->getReal();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::CAMERA_MOD_SET_FINAL_SPEED_MULTIPLIER:
-			TheTacticalView->cameraModFinalTimeMultiplier(pAction->getParameter(0)->getInt());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::FinalTimeMultiplier;
+				command.count = pAction->getParameter(0)->getInt();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::CAMERA_MOD_SET_ROLLING_AVERAGE:
-			TheTacticalView->cameraModRollingAverage(pAction->getParameter(0)->getInt());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::RollingAverage;
+				command.count = pAction->getParameter(0)->getInt();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::SET_VISUAL_SPEED_MULTIPLIER:
-			TheTacticalView->setTimeMultiplier(pAction->getParameter(0)->getInt());
+			{
+				ScriptCameraCommand command;
+				command.kind = ScriptCameraCommand::Kind::TimeMultiplier;
+				command.count = pAction->getParameter(0)->getInt();
+				TheGameLogic->postScriptCameraCommand( command );
+			}
 			return;
 		case ScriptAction::SUSPEND_BACKGROUND_SOUNDS:
 			TheAudio->pauseAudio(AudioAffect_Sound);
