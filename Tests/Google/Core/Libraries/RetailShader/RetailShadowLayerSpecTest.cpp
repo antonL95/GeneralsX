@@ -482,4 +482,15 @@ TEST(RetailShadowLayerSpec, SamplersConstantsStageMatricesAndScreenQuad)
 	EXPECT_FLOAT_EQ(recvPix.c[2][0], 1024.0f);
 }
 
+TEST(RetailShadowLayerSpec, TerrainShadowReceiveLeavesMapSizeConstantUnclamped)
+{
+	std::string error;
+	RetailShader::Options options;
+	options.spirvWriter = RetailShader::SpirvWriter::Own;
+	const auto receive = RetailShader::handWrittenShader(RetailShader::terrainShadowReceiveHash, error, options);
+	ASSERT_TRUE(receive.has_value()) << error;
+	EXPECT_EQ(receive->text.find("clamp(U.c[2]"), std::string::npos);
+	EXPECT_NE(receive->text.find("vec4 c2 = U.c[2];"), std::string::npos);
+}
+
 }
