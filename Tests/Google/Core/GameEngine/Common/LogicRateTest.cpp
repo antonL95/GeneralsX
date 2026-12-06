@@ -70,3 +70,29 @@ TEST(LogicRateTest, DeterministicStepInvariantMathMatchesExpectedValues)
 	ScopedLogicRate guard(5);
 	EXPECT_NEAR(LogicRate::expDecayFactor(5.0f), 1.0f - 0.36787944f, 1e-6f);
 }
+
+TEST(LogicRateTest, ClassDRetailQuantizationActiveAt30AndNoOpAt5)
+{
+	{
+		ScopedLogicRate guard(30);
+		const unsigned int fps = static_cast<unsigned int>(LogicRate::framesPerSecond());
+		const unsigned int step = fps / RotwkDuration::FRAMES_PER_SECOND;
+		EXPECT_EQ(step, 6u);
+		EXPECT_EQ(RotwkDuration::engineFrames(1, fps), 6u);
+		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(200), fps), 6u);
+		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(201), fps), 12u);
+		EXPECT_EQ(RotwkDuration::engineFrames(40, fps), 240u);
+	}
+	{
+		ScopedLogicRate guard(5);
+		const unsigned int fps = static_cast<unsigned int>(LogicRate::framesPerSecond());
+		const unsigned int step = fps / RotwkDuration::FRAMES_PER_SECOND;
+		EXPECT_EQ(step, 1u);
+		EXPECT_EQ(RotwkDuration::engineFrames(1, fps), 1u);
+		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(200), fps), 1u);
+		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(201), fps), 2u);
+		EXPECT_EQ(RotwkDuration::engineFrames(40, fps), 40u);
+		for (unsigned int frame = 0; frame < 10; ++frame)
+			EXPECT_EQ(frame % step, 0u);
+	}
+}
