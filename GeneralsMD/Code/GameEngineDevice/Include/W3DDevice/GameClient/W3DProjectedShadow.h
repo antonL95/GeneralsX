@@ -69,6 +69,7 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		Bool init();					///<allocate one-time shadow assets for length of entire game.
 		void reset();					///<free all existing shadows - ready for next map.
 		void shutdown();			///<free all assets prior to shutdown of entire game.
+		void prepareDraw();
 		void prepareShadows();
 		Int	 renderShadows(RenderInfoClass & rinfo);	///<iterate over each object and render its shadow onto affected objects.
 		void ReleaseResources();	///<release device dependent D3D resources.
@@ -98,6 +99,7 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 			DecalFade fade;
 		};
 
+		void prepareShadowEntry(W3DProjectedShadow *shadow, Bool collectReceivers);
 		void updateDynamicDecalFades();
 		void clearDynamicDecalFades();
 
@@ -122,6 +124,7 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		Int m_drawEdgeY;
 		Int m_drawStartX;
 		Int m_drawStartY;
+		Vector3 m_preparedSunLightPos;
 };
 
 extern W3DProjectedShadowManager *TheW3DProjectedShadowManager;
@@ -160,6 +163,11 @@ class W3DProjectedShadow	: public Shadow
 		Real	m_decalOffsetU;		/// texture coordinate offset so not centered at object origin.
 		Real	m_decalOffsetV;		/// texture coordinate offset so not centered at object origin.
 		Real	m_decalCenterU;		/// object-space X of the model's box centre, for a decal laid down the sun ray.
-		Int		m_flags;			/// custom rendering flags
-		virtual void release() override	{TheW3DProjectedShadowManager->removeShadow(this);}	///<release shadow from manager
+		Int		m_flags;
+		Real	m_preparedLayerHeight;
+		Real	m_preparedGroundHeight;
+		Bool	m_preparedIsAirborne;
+		Bool	m_preparedIsAircraft;
+		std::vector<RenderObjClass *> m_preparedReceivers;
+		virtual void release() override	{TheW3DProjectedShadowManager->removeShadow(this);}
 };

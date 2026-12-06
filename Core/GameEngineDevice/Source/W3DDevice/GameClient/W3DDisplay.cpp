@@ -2429,6 +2429,8 @@ void W3DDisplay::prepareDraw()
 			terrain->Prewarm_Map(*TheTerrainRenderObject, TheGameLogic->getFrame());
 	if (TheWaterRenderObj)
 		TheWaterRenderObj->prepareRetailWater();
+	if (TheW3DProjectedShadowManager)
+		TheW3DProjectedShadowManager->prepareDraw();
 	if (TheParticleSystemManager)
 		static_cast<W3DParticleSystemManager *>(TheParticleSystemManager)->prepareDraw();
 	RetailFX::prepareRetailMeshPasses();

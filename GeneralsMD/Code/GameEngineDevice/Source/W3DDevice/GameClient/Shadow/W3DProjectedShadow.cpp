@@ -234,6 +234,7 @@ W3DProjectedShadowManager::W3DProjectedShadowManager()
 	m_drawEdgeY = 0;
 	m_drawStartX = 0;
 	m_drawStartY = 0;
+	m_preparedSunLightPos.Set(0.0f, 0.0f, 1.0f);
 }
 
 W3DProjectedShadowManager::~W3DProjectedShadowManager()
@@ -920,48 +921,31 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool sunC
 		{
 			objPos=robj->Get_Position();
 			objXform=robj->Get_Transform();
-			if (robj->Get_User_Data())
-			{
-				Drawable *draw=((DrawableInfo *)robj->Get_User_Data())->m_drawable;
-				const Object *object=draw->getObject();
-				PathfindLayerEnum objectLayer;
-				if (object && (objectLayer=object->getLayer()) != LAYER_GROUND)
-				{
-					//check if object that this decal belongs to is not on the ground (bridge?)
-					layerHeight=BRIDGE_OFFSET_FACTOR+TheTerrainLogic->getLayerHeight(objPos.X,objPos.Y,objectLayer);
-				}
-			}
+			layerHeight=shadow->m_preparedLayerHeight;
 		}
 		else
 		{
-			//no render object so use shadow's local position and default orientation
 			objPos.Set(shadow->m_x,shadow->m_y,shadow->m_z);
 			objXform.Rotate_Z(shadow->m_localAngle);
 		}
 
-		//Find size of heightmap sub-rectangle affected by shadow
-		//If user supplied size values, ignore bounding box
-
-		// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Project airborne decals along the sun ray
-		// GeneralsX @bugfix Mr. Meeseeks 10/10/2026 Use parallel directional sun ray and restrict ray projection and stretching to airborne objects.
 		Bool sunCasts = FALSE;
 		Vector3 toSun(0.0f, 0.0f, 1.0f);
 		Real effectiveSunZ = 1.0f;
 		Real heightAboveGround = 0.0f;
-		Drawable *owner = (robj && robj->Get_User_Data()) ? ((DrawableInfo *)robj->Get_User_Data())->m_drawable : nullptr;
-		const Bool isAirborne = owner && (owner->isKindOf(KINDOF_AIRCRAFT) || owner->isKindOf(KINDOF_PROJECTILE) || owner->isKindOf(KINDOF_PARACHUTE));
+		const Bool isAirborne = shadow->m_preparedIsAirborne;
 
-		if (layerHeight == 0.0f && TheW3DShadowManager != nullptr && TheTerrainLogic != nullptr)
+		if (layerHeight == 0.0f && TheW3DShadowManager != nullptr)
 		{
-			heightAboveGround = objPos.Z - TheTerrainLogic->getGroundHeight(objPos.X, objPos.Y);
-			toSun = TheW3DShadowManager->getLightPosWorld(0);
+			heightAboveGround = objPos.Z - shadow->m_preparedGroundHeight;
+			toSun = m_preparedSunLightPos;
 			toSun.Normalize();
 			effectiveSunZ = toSun.Z;
-			const Real MIN_SUN_HEIGHT = 0.01f;		// a sun on the horizon casts a shadow of infinite length
-			sunCasts = sunCast && toSun.Z > MIN_SUN_HEIGHT;	//a marker ring stays under its object
+			const Real MIN_SUN_HEIGHT = 0.01f;
+			sunCasts = sunCast && toSun.Z > MIN_SUN_HEIGHT;
 			if (isAirborne && heightAboveGround > 0.0f && sunCasts)
 			{
-				if (owner->isKindOf(KINDOF_AIRCRAFT))
+				if (shadow->m_preparedIsAircraft)
 				{
 					const Real sunHoriz = WWMath::SqrtOrigin(toSun.X * toSun.X + toSun.Y * toSun.Y);
 					const Real minSunZ = sunHoriz * WWMath::TanTrig(30.0f / 180.0f * PI);
@@ -1461,6 +1445,78 @@ void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
 
 }
 
+void W3DProjectedShadowManager::prepareShadowEntry(W3DProjectedShadow *shadow, Bool collectReceivers)
+{
+	shadow->m_preparedLayerHeight = 0.0f;
+	shadow->m_preparedGroundHeight = 0.0f;
+	shadow->m_preparedIsAirborne = FALSE;
+	shadow->m_preparedIsAircraft = FALSE;
+	shadow->m_preparedReceivers.clear();
+
+	if (!shadow->m_isEnabled || shadow->m_isInvisibleEnabled)
+		return;
+
+	RenderObjClass *robj = shadow->m_robj;
+	Vector3 objPos = robj ? robj->Get_Position() : Vector3(shadow->m_x, shadow->m_y, shadow->m_z);
+	if (robj && robj->Get_User_Data())
+	{
+		Drawable *draw = ((DrawableInfo *)robj->Get_User_Data())->m_drawable;
+		if (draw)
+		{
+			const Object *object = draw->getObject();
+			if (object && TheTerrainLogic)
+			{
+				PathfindLayerEnum objectLayer = object->getLayer();
+				if (objectLayer != LAYER_GROUND)
+					shadow->m_preparedLayerHeight = BRIDGE_OFFSET_FACTOR + TheTerrainLogic->getLayerHeight(objPos.X, objPos.Y, objectLayer);
+			}
+			shadow->m_preparedIsAircraft = draw->isKindOf(KINDOF_AIRCRAFT);
+			shadow->m_preparedIsAirborne = shadow->m_preparedIsAircraft || draw->isKindOf(KINDOF_PROJECTILE) || draw->isKindOf(KINDOF_PARACHUTE);
+		}
+	}
+
+	if (shadow->m_preparedLayerHeight == 0.0f && shadow->m_preparedIsAirborne && TheTerrainLogic)
+		shadow->m_preparedGroundHeight = TheTerrainLogic->getGroundHeight(objPos.X, objPos.Y);
+
+	if (collectReceivers && (shadow->m_type & SHADOW_PROJECTION) && robj && shadow->m_shadowTexture[0] && ThePartitionManager)
+	{
+		SphereClass sphere = shadow->m_shadowTexture[0]->getBoundingSphere();
+		sphere.Center += robj->Get_Position();
+		SimpleObjectIterator *iter = ThePartitionManager->iterateObjectsInRange((const Coord3D *)&sphere.Center, sphere.Radius, FROM_CENTER_3D);
+		MemoryPoolObjectHolder hold(iter);
+		for (Object *obj = iter->first(); obj; obj = iter->next())
+		{
+			Drawable *draw = obj->getDrawable();
+			if (!draw)
+				continue;
+			for (DrawModule **dm = draw->getDrawModules(); *dm; ++dm)
+			{
+				const ObjectDrawInterface *di = (*dm)->getObjectDrawInterface();
+				if (!di)
+					continue;
+				W3DModelDraw *w3dDraw = (W3DModelDraw *)di;
+				RenderObjClass *receiver = w3dDraw->getRenderObject();
+				if (receiver && (!receiver->Is_Alpha() || !obj->isKindOf(KINDOF_IMMOBILE)) && receiver != robj)
+					shadow->m_preparedReceivers.push_back(receiver);
+			}
+		}
+	}
+}
+
+void W3DProjectedShadowManager::prepareDraw()
+{
+	updateDynamicDecalFades();
+	if (TheW3DShadowManager)
+		m_preparedSunLightPos = TheW3DShadowManager->getLightPosWorld(0);
+	else
+		m_preparedSunLightPos.Set(0.0f, 0.0f, 1.0f);
+
+	for (W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next)
+		prepareShadowEntry(shadow, TRUE);
+	for (W3DProjectedShadow *shadow = m_decalList; shadow; shadow = shadow->m_next)
+		prepareShadowEntry(shadow, FALSE);
+}
+
 void W3DProjectedShadowManager::prepareShadows()
 {
 	if (!TheTerrainRenderObject)
@@ -1554,7 +1610,6 @@ void W3DProjectedShadowManager::clearDynamicDecalFades()
 Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 {
 	RT_ACCESS_READ("Shadows.projectedList");
-	updateDynamicDecalFades();
 	Int projectionCount=0;
 	Bool queuedReceivers=FALSE;
 
@@ -1654,44 +1709,20 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 					DX8Wrapper::Invalidate_Cached_Render_States();
 					ShaderClass::Invalidate();
 
-					SimpleObjectIterator *iter;
-					Object *obj;
-
-					iter = ThePartitionManager->iterateObjectsInRange((const Coord3D*)&sphere.Center,sphere.Radius, FROM_CENTER_3D);
-					MemoryPoolObjectHolder hold( iter );
-
 					AABoxIntersectionTestClass boxtest(aaBox,COLL_TYPE_ALL);
 
-					for( obj = iter->first(); obj; obj = iter->next() )
+					for (RenderObjClass *robj : shadow->m_preparedReceivers)
 					{
-							Drawable *draw = obj->getDrawable();
-
-							for (DrawModule ** dm = draw->getDrawModules(); *dm; ++dm)
-							{
-								const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
-								if (di)
-								{
-									W3DModelDraw *w3dDraw= (W3DModelDraw *)di;
-									RenderObjClass *robj=nullptr;
-
-									///@todo: don't apply shadows to translcuent objects unless they are MOBILE - hack to get tanks to work.
-									if ((robj=w3dDraw->getRenderObject()) != nullptr && (!robj->Is_Alpha() || !obj->isKindOf(KINDOF_IMMOBILE)) && robj != shadow->m_robj && robj->Is_Really_Visible())
-									{
-											//do a more accurate test against W3D render bounding boxes.
-											if (robj->Intersect_AABox(boxtest))
-											{
-												//Shadow reached a visible object so it needs to be rendered with shadow applied.
-												rinfo.Push_Material_Pass(projector->Peek_Material_Pass());
-												rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
-												robj->Render(rinfo);
-												queuedReceivers=TRUE;
-												rinfo.Pop_Override_Flags();
-												rinfo.Pop_Material_Pass();
-												projectionCount++;	//keep track of number of shadow projections
-											}
-									}
-								}
-							}
+						if (robj != nullptr && robj->Is_Really_Visible() && robj->Intersect_AABox(boxtest))
+						{
+							rinfo.Push_Material_Pass(projector->Peek_Material_Pass());
+							rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
+							robj->Render(rinfo);
+							queuedReceivers = TRUE;
+							rinfo.Pop_Override_Flags();
+							rinfo.Pop_Material_Pass();
+							projectionCount++;
+						}
 					}
 				}
 			}
@@ -2396,6 +2427,10 @@ W3DProjectedShadow::W3DProjectedShadow()
 	m_decalCenterU = 0.0f;
 	m_isEnabled = TRUE;
 	m_isInvisibleEnabled = FALSE;
+	m_preparedLayerHeight = 0.0f;
+	m_preparedGroundHeight = 0.0f;
+	m_preparedIsAirborne = FALSE;
+	m_preparedIsAircraft = FALSE;
 	for (Int i=0; i<MAX_SHADOW_LIGHTS; i++)
 		m_shadowTexture[i]=nullptr;
 }
