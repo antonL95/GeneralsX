@@ -1165,7 +1165,7 @@ void Locomotor::startMove(const Object* obj)
 //-------------------------------------------------------------------------------------------------
 Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const
 {
-	if (!object || !RetailFileLayers::enabled() ||
+	if (!object || !RetailFileLayers::enabled() || m_template->m_rotwk.chargeSpeedFraction <= 0.0f ||
 		(!m_template->m_rotwk.chargeIgnoresCondition &&
 			!IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState)))
 		return FALSE;
@@ -2365,10 +2365,11 @@ void Locomotor::moveRetailBackwardsCapableWheels(Object* obj, PhysicsBehavior* p
 	const Real startDx = std::abs(m_retailStartMovePos.x - pos.x);
 	const Real startDy = std::abs(m_retailStartMovePos.y - pos.y);
 	const Real distFromStart = std::max(startDx, startDy) + 0.25f * std::min(startDx, startDy);
-	const Bool insideDistanceWindow = distFromStart <= rules.backingUpDistanceMin ||
-		onPathDistToGoal <= rules.backingUpDistanceMax;
-	const Bool moveBackwards = insideDistanceWindow && rules.backingUpAngle < 1.0f &&
-		std::abs(relAngle) > rules.backingUpAngle * PI;
+	const Bool insideDistanceWindow =
+		(rules.backingUpDistanceMin > 0.0f && distFromStart <= rules.backingUpDistanceMin) ||
+		(rules.backingUpDistanceMax > 0.0f && onPathDistToGoal <= rules.backingUpDistanceMax);
+	const Bool moveBackwards = insideDistanceWindow && rules.backingUpSpeedFraction > 0.0f &&
+		rules.backingUpAngle < 1.0f && std::abs(relAngle) > rules.backingUpAngle * PI;
 	setFlag(MOVING_BACKWARDS, moveBackwards);
 	if (moveBackwards)
 		obj->setModelConditionState(MODELCONDITION_BACKING_UP);

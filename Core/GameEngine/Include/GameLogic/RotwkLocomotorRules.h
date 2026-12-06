@@ -17,11 +17,11 @@ struct Authored
 	float liftFraction = -1.0f;
 	float liftDamagedFraction = -1.0f;
 	float burningDeathRadius = 0.0f;
-	float chargeSpeedFraction = 1.0f;
+	float chargeSpeedFraction = 0.0f;
 	float backingUpSpeedFraction = 0.75f;
 	float backingUpDistanceMin = 0.0f;
 	float backingUpDistanceMax = 0.0f;
-	float backingUpAngle = std::numeric_limits<float>::max();
+	float backingUpAngle = 0.5f;
 	float walkDistance = 0.0f;
 	float accelDecelTrigger = 0.5f;
 	float turnThreshold = FULL_TURN / 24.0f;
