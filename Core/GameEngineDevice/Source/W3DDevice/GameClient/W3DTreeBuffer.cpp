@@ -388,6 +388,7 @@ Int W3DTreeBuffer::getPartitionBucket(const Coord3D &pos) const
 //=============================================================================
 void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 {
+	const ScopedVisualRandom random(VisualRandomStream::TreeSway, TRUE);
 	Int i;
 	for	(i=0; i<NUM_SWAY_ENTRIES; i++) {
 		Real factor = Cos(i*2.0f*PI/(static_cast<float>(NUM_SWAY_ENTRIES)+1.0f));
@@ -1750,6 +1751,7 @@ Bool W3DTreeBuffer::addTree(DrawableID id, Coord3D location, Real scale, Real an
 		m_trees[m_numTrees].nextInPartition = END_OF_PARTITION;
 	}
 
+	const ScopedVisualRandom random(VisualRandomStream::TreeSway, TRUE);
 	Real randomScale = GameClientRandomValueReal( 1.0f - randomScaleAmount, 1.0f+ randomScaleAmount );
 	m_trees[m_numTrees].sin = WWMath::Sin(angle);
 	m_trees[m_numTrees].cos = WWMath::Cos(angle);

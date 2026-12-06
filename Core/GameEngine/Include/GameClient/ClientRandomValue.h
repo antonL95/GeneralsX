@@ -37,16 +37,28 @@ extern Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, in
 #define GameClientRandomValue( lo, hi ) GetGameClientRandomValue( lo, hi, __FILE__, __LINE__ )
 #define GameClientRandomValueReal( lo, hi ) GetGameClientRandomValueReal( lo, hi, __FILE__, __LINE__ )
 
+enum class VisualRandomStream : UnsignedByte
+{
+	None = 0,
+	General,
+	TreeSway,
+	Particles,
+	BuffDraw,
+	ModelAnim,
+	Count
+};
+
 class ScopedVisualRandom
 {
 public:
 	explicit ScopedVisualRandom(Bool enabled);
+	explicit ScopedVisualRandom(VisualRandomStream stream, Bool enabled = TRUE);
 	~ScopedVisualRandom();
 	ScopedVisualRandom(const ScopedVisualRandom&) = delete;
 	ScopedVisualRandom& operator=(const ScopedVisualRandom&) = delete;
 
 private:
-	Bool m_previous;
+	VisualRandomStream m_previous;
 };
 
 //--------------------------------------------------------------------------------------------------------------

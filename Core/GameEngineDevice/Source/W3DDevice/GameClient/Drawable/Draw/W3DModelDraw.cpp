@@ -2479,7 +2479,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 				animationState->m_conditionsYesVec.front().test(MODELCONDITION_HIT_REACTION) &&
 				getDrawable()->getModelConditionFlags().test(MODELCONDITION_HIT_REACTION))
 			{
-				const ScopedVisualRandom random(TRUE);
+				const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
 				adjustAnimation(nullptr, -1.0f, TRUE);
 			}
 		}
@@ -2613,7 +2613,7 @@ static Int pickRetailAnimation(const W3DAnimationVector& animations, Int previou
 	if (total == 0)
 		return 0;
 
-	const ScopedVisualRandom random(TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
 	long long roll = total <= INT_MAX ? GameClientRandomValue(0, static_cast<Int>(total - 1)) :
 		std::min(total - 1, static_cast<long long>(GameClientRandomValueReal(0.0f, 1.0f) * static_cast<double>(total)));
 	for (Int i = 0; i < count; ++i)
@@ -2627,6 +2627,7 @@ static Int pickRetailAnimation(const W3DAnimationVector& animations, Int previou
 
 void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real prevAnimFraction, Bool restartCurrent, Int forcedAnimIndex)
 {
+	const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
 	static const bool disableBlend = std::getenv("GENERALSX_TEST_DISABLE_ANIMATION_BLEND") != nullptr;
 
 	if (!m_curState)

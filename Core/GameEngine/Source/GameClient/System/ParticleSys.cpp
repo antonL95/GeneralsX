@@ -3649,7 +3649,7 @@ void ParticleSystemManager::update()
 {
 	RT_ACCESS_WRITE("Particles.list");
 	const Bool retail = RetailFileLayers::enabled();
-	const ScopedVisualRandom random(retail);
+	const ScopedVisualRandom random(VisualRandomStream::Particles, retail);
 	//USE_PERF_TIMER(ParticleSystemManager)
 
 	// TheSuperHackers @tweak Complete the render update of the previous logic frame before the logic update
@@ -3761,7 +3761,7 @@ void ParticleSystemManager::completeLogicFrameDrawUpdate()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::drawSystems(Real timeScale)
 {
-	const ScopedVisualRandom random(RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
 	DEBUG_ASSERTCRASH(timeScale > 0.0f, ("ParticleSystemManager::drawSystems: timeScale %f is not greater than zero", timeScale));
 
 	ParticleSystemListIt it = m_allParticleSystemList.begin();
@@ -3807,7 +3807,7 @@ ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSyste
 {
 	RT_ACCESS_WRITE("Particles.list");
 	playPendingLogicEvents();
-	const ScopedVisualRandom random(RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
 	// sanity
 	if (sysTemplate == nullptr)
 		return nullptr;
@@ -4169,7 +4169,7 @@ void ParticleSystemManager::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::xfer( Xfer *xfer )
 {
-	const ScopedVisualRandom random(RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
 
 	// version
 	XferVersion currentVersion = 1;

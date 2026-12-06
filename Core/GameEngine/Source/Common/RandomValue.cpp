@@ -80,22 +80,44 @@ static UnsignedInt theGameLogicSeed[6] =
 	0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L
 };
 
-static UnsignedInt theVisualSeed[6] =
+static UnsignedInt theVisualSeeds[static_cast<size_t>(VisualRandomStream::Count)][6] =
 {
-	0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L }
 };
-static thread_local Bool useVisualSeed = FALSE;
+static thread_local VisualRandomStream activeVisualStream = VisualRandomStream::None;
 
-ScopedVisualRandom::ScopedVisualRandom(Bool enabled) : m_previous(useVisualSeed)
+static UnsignedInt (&activeClientRandomSeed())[6]
+{
+	if (activeVisualStream == VisualRandomStream::None)
+		return theGameClientSeed;
+	return theVisualSeeds[static_cast<size_t>(activeVisualStream)];
+}
+
+ScopedVisualRandom::ScopedVisualRandom(Bool enabled) : m_previous(activeVisualStream)
 {
 	if (enabled)
 		RT_ACCESS_WRITE("RandomValue.visualStream");
-	useVisualSeed = m_previous || enabled;
+	if (enabled && activeVisualStream == VisualRandomStream::None)
+		activeVisualStream = VisualRandomStream::General;
+}
+
+ScopedVisualRandom::ScopedVisualRandom(VisualRandomStream stream, Bool enabled) : m_previous(activeVisualStream)
+{
+	if (enabled)
+	{
+		RT_ACCESS_WRITE("RandomValue.visualStream");
+		activeVisualStream = stream;
+	}
 }
 
 ScopedVisualRandom::~ScopedVisualRandom()
 {
-	useVisualSeed = m_previous;
+	activeVisualStream = m_previous;
 }
 
 static UnsignedInt theGameLogicBaseSeed = 0;
@@ -152,14 +174,22 @@ static void seedRandom(UnsignedInt SEED, UnsignedInt (&seed)[6])
 	seed[5] = ax;                   /* mov     seed+20,eax                  */
 }
 
+static void seedVisualStreams(UnsignedInt seed)
+{
+	seedRandom(seed, theVisualSeeds[static_cast<size_t>(VisualRandomStream::General)]);
+	seedRandom(seed ^ 0x54524545u, theVisualSeeds[static_cast<size_t>(VisualRandomStream::TreeSway)]);
+	seedRandom(seed ^ 0x50415254u, theVisualSeeds[static_cast<size_t>(VisualRandomStream::Particles)]);
+	seedRandom(seed ^ 0x42554646u, theVisualSeeds[static_cast<size_t>(VisualRandomStream::BuffDraw)]);
+	seedRandom(seed ^ 0x414E494Du, theVisualSeeds[static_cast<size_t>(VisualRandomStream::ModelAnim)]);
+}
+
 void InitRandom()
 {
 #ifdef DETERMINISTIC
-	// needs to be the same every time
 	retailAudioSeed = 0;
 	seedRandom(0, theGameAudioSeed);
 	seedRandom(0, theGameClientSeed);
-	seedRandom(0, theVisualSeed);
+	seedVisualStreams(0);
 	seedRandom(0, theGameLogicSeed);
 	theGameLogicBaseSeed = 0;
 #else
@@ -168,7 +198,7 @@ void InitRandom()
 	retailAudioSeed = static_cast<UnsignedInt>(seconds) * 0x7fffffedu;
 	seedRandom(seconds, theGameAudioSeed);
 	seedRandom(seconds, theGameClientSeed);
-	seedRandom(seconds, theVisualSeed);
+	seedVisualStreams(static_cast<UnsignedInt>(seconds));
 	seedRandom(seconds, theGameLogicSeed);
 	theGameLogicBaseSeed = seconds;
 #endif
@@ -183,7 +213,7 @@ void InitRandom( UnsignedInt seed )
 	retailAudioSeed = seed * 0x7fffffedu;
 	seedRandom(seed, theGameAudioSeed);
 	seedRandom(seed, theGameClientSeed);
-	seedRandom(seed, theVisualSeed);
+	seedVisualStreams(seed);
 	seedRandom(seed, theGameLogicSeed);
 	theGameLogicBaseSeed = seed;
 
@@ -303,7 +333,7 @@ Int GetGameClientRandomValue( int lo, int hi, const char *file, int line )
 		return hi;
 
 	const UnsignedInt delta = hi - lo + 1;
-	const Int rval = ((Int)(randomValue(useVisualSeed ? theVisualSeed : theGameClientSeed) % delta)) + lo;
+	const Int rval = ((Int)(randomValue(activeClientRandomSeed()) % delta)) + lo;
 
 #ifdef DEBUG_RANDOM_CLIENT
 	DEBUG_LOG(( "%d: GetGameClientRandomValue = %d (%d - %d), %s line %d",
@@ -323,7 +353,7 @@ Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, int line 
 		return hi;
 
 	const Real delta = hi - lo;
-	const Real rval = ((Real)(randomValue(useVisualSeed ? theVisualSeed : theGameClientSeed)) * theMultFactor) * delta + lo;
+	const Real rval = ((Real)(randomValue(activeClientRandomSeed())) * theMultFactor) * delta + lo;
 
 #ifdef DEBUG_RANDOM_CLIENT
 	DEBUG_LOG(( "%d: GetGameClientRandomValueReal = %f, %s line %d",
