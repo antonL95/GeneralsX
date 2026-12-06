@@ -507,6 +507,8 @@ private:
 	UnsignedInt m_retailWeatherEndFrame = 0;
 
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
+	UnsignedInt m_eventBufferFrame = 0;
+	Bool m_hasEventBufferFrame = FALSE;
 	UnsignedInt m_nextLoopingSoundToken = AHSV_FirstHandle;
 	UnsignedInt m_lastParticleHandle = 0;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;

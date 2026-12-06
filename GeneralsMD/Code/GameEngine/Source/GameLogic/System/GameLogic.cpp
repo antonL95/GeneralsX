@@ -503,6 +503,8 @@ void GameLogic::reset()
 {
 	m_clientEvents->clear();
 	RetailTestCommands::clearPostDrain();
+	m_eventBufferFrame = 0;
+	m_hasEventBufferFrame = FALSE;
 	m_retailWeather = WEATHER_NONE;
 	m_retailWeatherEndFrame = 0;
 	m_weatherModifier = {};
@@ -4277,16 +4279,16 @@ void GameLogic::update()
 	// GeneralsX @bugfix fbraz3 16/07/2026 Lock FPU state before every simulation frame
 	ScopedFPUGuard fpuGuard;
 
-	LatchRestore<Bool> inUpdateLatch(m_isInUpdate, TRUE);
 #ifdef DO_UNIT_TIMINGS
 	unitTimings();
 #endif
 
 	setFPMode();
 
-	/// @todo remove this hack
 	if ( m_startNewGame && !TheDisplay->isMoviePlaying())
 	{
+		if (TheDisplay)
+			TheDisplay->quiesceRenderThread();
 	#ifdef DUMP_PERF_STATS
 		Total_Get_Texture_Time=0;
 		Total_Get_HAnim_Time=0;
@@ -4311,6 +4313,10 @@ void GameLogic::update()
 	DEBUG_LOG(("%s", Buf));
 	#endif
 	}
+
+	LatchRestore<Bool> inUpdateLatch(m_isInUpdate, TRUE);
+	m_eventBufferFrame = m_frame;
+	m_hasEventBufferFrame = TRUE;
 
 	// send the current time to the GameClient
 	UnsignedInt now = getFrame();
@@ -4662,11 +4668,25 @@ void GameLogic::stopParticles(ParticleSystemID id)
 
 void GameLogic::drainClientEvents()
 {
-	if (!m_clientEvents->empty())
-		m_clientEvents->drain();
-	RetailTestCommands::runPostDrain();
-	if (!m_clientEvents->empty())
-		m_clientEvents->drain();
+	const Bool restoreFrame = m_hasEventBufferFrame;
+	m_hasEventBufferFrame = FALSE;
+	auto run = [this]()
+	{
+		if (!m_clientEvents->empty())
+			m_clientEvents->drain();
+		RetailTestCommands::runPostDrain();
+		if (!m_clientEvents->empty())
+			m_clientEvents->drain();
+	};
+	if (restoreFrame)
+	{
+		LatchRestore<UnsignedInt> frameLatch(m_frame, m_eventBufferFrame);
+		run();
+	}
+	else
+	{
+		run();
+	}
 }
 
 Bool GameLogic::drainSelectionEventsIfBuffered()
