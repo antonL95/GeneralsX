@@ -7727,6 +7727,14 @@ Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex,
 	return source.getPristineBonePositions(boneNamePrefix, startIndex, positions, transforms, maxBones);
 }
 
+Int Object::getBarrelCount(WeaponSlotType wslot) const
+{
+	if (!m_modelTemplate)
+		return 0;
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_visualModelConditions, getTransformMatrix() };
+	return source.getBarrelCount(wslot);
+}
+
 Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const
 {
 	if (!m_modelTemplate)

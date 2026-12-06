@@ -190,6 +190,7 @@ public:
 	Drawable* getDrawable() const { return m_drawable; }					///< drawable (if any) bound to obj
 	void setModelScale(Real scale);
 	Int getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const;
+	Int getBarrelCount(WeaponSlotType wslot) const;
 	Bool getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const;
 
 	ObjectID getProducerID() const { return m_producerID; }

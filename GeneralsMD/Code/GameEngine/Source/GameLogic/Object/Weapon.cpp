@@ -3266,9 +3266,7 @@ Bool Weapon::privateFireWeapon(
 	if (m_ammoInClip > 0)
 	{
 		Int linearDelay = -1;
-		// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-		// barrelCount shouln't depend on Drawable, which belongs to client.
-		Int barrelCount = sourceObj->getDrawable()->getBarrelCount(m_wslot);
+		Int barrelCount = sourceObj->getBarrelCount(m_wslot);
 		if (m_curBarrel >= barrelCount)
 		{
 			m_curBarrel = 0;

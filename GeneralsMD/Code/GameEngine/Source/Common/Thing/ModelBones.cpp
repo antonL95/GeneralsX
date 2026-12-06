@@ -40,3 +40,18 @@ Bool ModelBoneSource::getProjectileLaunchOffset(WeaponSlotType wslot, Int specif
 	}
 	return FALSE;
 }
+
+Int ModelBoneSource::getBarrelCount(WeaponSlotType wslot) const
+{
+	const ModuleInfo& modules = thingTemplate->getDrawModuleInfo();
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		const ModelBoneData* bones = findBoneData(modules, i);
+		if (!bones)
+			continue;
+		const Int count = bones->getBarrelCount(*this, wslot);
+		if (count != 0)
+			return count;
+	}
+	return 0;
+}

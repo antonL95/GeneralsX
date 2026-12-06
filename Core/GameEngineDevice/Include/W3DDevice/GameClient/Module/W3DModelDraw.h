@@ -405,6 +405,7 @@ public:
 	virtual const ModelBoneData* getModelBoneData() const override { return this; }
 	virtual Int getPristineBonePositions(const ModelBoneSource& source, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;
 	virtual Bool getProjectileLaunchOffset(const ModelBoneSource& source, WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const override;
+	virtual Int getBarrelCount(const ModelBoneSource& source, WeaponSlotType wslot) const override;
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
 	virtual Bool isGlowEnabled() const { return FALSE; }
 	virtual Bool isGlowEmissive() const { return FALSE; }

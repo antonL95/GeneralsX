@@ -4864,6 +4864,17 @@ const ModelConditionInfo* W3DModelDraw::findBestInfo(const ModelConditionFlags& 
 }
 
 //-------------------------------------------------------------------------------------------------
+Int W3DModelDrawModuleData::getBarrelCount(const ModelBoneSource& source, WeaponSlotType wslot) const
+{
+	const ModelConditionInfo* stateToUse = findBestInfo(source.conditions);
+	if (!stateToUse)
+		return 0;
+	stateToUse->validateStuff(source.scale, m_extraPublicBones);
+	if (!(stateToUse->m_validStuff & ModelConditionInfo::BARRELS_VALID))
+		return 0;
+	return static_cast<Int>(stateToUse->m_weaponBarrelInfoVec[wslot].size());
+}
+
 Int W3DModelDraw::getBarrelCount(WeaponSlotType wslot) const
 {
 	return (m_curState && (m_curState->m_validStuff & ModelConditionInfo::BARRELS_VALID)) ?
