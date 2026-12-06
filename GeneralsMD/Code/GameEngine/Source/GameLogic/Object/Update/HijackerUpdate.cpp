@@ -106,16 +106,10 @@ UpdateSleepTime HijackerUpdate::update()
 			{
 
 
-				//THIS BLOCK RESTORES HIJACKER TO PARTITION MANAGER AND UNHIDES HIM
 				ThePartitionManager->registerObject( obj );
 
-				if( obj->getDrawable() )
-				{
-					// so it is time to unhide ourselves and be a pedestrian hijacker again
-					obj->getDrawable()->setDrawableHidden( false );
-				}
+				TheGameLogic->setDrawableHidden( obj->getID(), FALSE );
 
-				// We won't come back here until and unless we have hijacked another vehicle
 				obj->clearStatus( MAKE_OBJECT_STATUS_MASK3( OBJECT_STATUS_NO_COLLISIONS, OBJECT_STATUS_MASKED, OBJECT_STATUS_UNSELECTABLE ) );
 
 				AIUpdateInterface* ai = obj->getAIUpdateInterface();

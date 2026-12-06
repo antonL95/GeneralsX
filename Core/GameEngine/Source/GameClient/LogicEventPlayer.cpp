@@ -137,6 +137,23 @@ void LogicEventPlayer::play(const DrawableOpacity& opacity)
 		drawable->setDrawableOpacity(opacity.opacity);
 }
 
+void LogicEventPlayer::play(const DrawableHidden& hidden)
+{
+	Object* object = TheGameLogic->findObjectByID(hidden.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setDrawableHidden(hidden.hidden);
+}
+
+void LogicEventPlayer::play(const DrawableHideIfHidden& hide)
+{
+	Object* object = TheGameLogic->findObjectByID(hide.objectID);
+	const Object* source = TheGameLogic->findObjectByID(hide.sourceID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable && source)
+		drawable->hideIfHidden(source->getDrawable());
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

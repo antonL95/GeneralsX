@@ -164,3 +164,21 @@ void GameLogic::setDrawableOpacity(ObjectID id, Real opacity)
 	else
 		LogicEventPlayer::play(change);
 }
+
+void GameLogic::setDrawableHidden(ObjectID id, Bool hidden)
+{
+	const DrawableHidden change{id, hidden};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::hideDrawableIfHidden(ObjectID id, ObjectID sourceID)
+{
+	const DrawableHideIfHidden hide{id, sourceID};
+	if (buffersClientEvents())
+		m_clientEvents->append(hide);
+	else
+		LogicEventPlayer::play(hide);
+}

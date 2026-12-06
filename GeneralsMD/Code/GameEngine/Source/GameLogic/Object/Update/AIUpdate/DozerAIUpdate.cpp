@@ -515,8 +515,7 @@ void DozerActionDoActionState::loadPostProcess()
 	if( m_builderInside )
 	{
 		Object *dozer = getMachineOwner();
-		if( Drawable *draw = dozer->getDrawable() )
-			draw->setDrawableHidden( TRUE );
+		TheGameLogic->setDrawableHidden( dozer->getID(), TRUE );
 		ThePartitionManager->unRegisterObject( dozer );
 	}
 }
@@ -527,8 +526,7 @@ void DozerActionDoActionState::enterStructure( const Object *structure )
 	m_builderInside = TRUE;
 	m_structureID = structure->getID();
 	dozer->setStatus( MAKE_OBJECT_STATUS_MASK3( OBJECT_STATUS_UNSELECTABLE, OBJECT_STATUS_MASKED, OBJECT_STATUS_NO_COLLISIONS ) );
-	if( Drawable *draw = dozer->getDrawable() )
-		draw->setDrawableHidden( TRUE );
+	TheGameLogic->setDrawableHidden( dozer->getID(), TRUE );
 	TheGameLogic->deselectObject( dozer, PLAYERMASK_ALL, TRUE );
 	ThePartitionManager->unRegisterObject( dozer );
 }
@@ -609,8 +607,7 @@ void DozerActionDoActionState::leaveStructure()
 
 	dozer->getAIUpdateInterface()->getDozerAIInterface()->finishBuildingSound();
 	dozer->clearStatus( MAKE_OBJECT_STATUS_MASK3( OBJECT_STATUS_UNSELECTABLE, OBJECT_STATUS_MASKED, OBJECT_STATUS_NO_COLLISIONS ) );
-	if( Drawable *draw = dozer->getDrawable() )
-		draw->setDrawableHidden( FALSE );
+	TheGameLogic->setDrawableHidden( dozer->getID(), FALSE );
 	ThePartitionManager->registerObject( dozer );
 	if( !dozer->isEffectivelyDead() )
 		placeOutside( dozer );

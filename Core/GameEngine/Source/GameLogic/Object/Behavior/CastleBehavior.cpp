@@ -459,8 +459,7 @@ void CastleBehavior::repack()
 	if (!neutral)
 		neutral = ThePlayerList->getNeutralPlayer();
 	packed->setTeam(neutral->getDefaultTeam());
-	if (Drawable* drawable = packed->getDrawable())
-		drawable->setDrawableHidden(FALSE);
+	TheGameLogic->setDrawableHidden(packed->getID(), FALSE);
 	TheAI->pathfinder()->addObjectToPathfindMap(packed);
 }
 
@@ -755,8 +754,7 @@ void CastleBehavior::unpack(Bool charge)
 	m_members.reserve(members.size());
 	TheAI->pathfinder()->removeObjectFromPathfindMap(packed);
 	packed->setStatus(MAKE_OBJECT_STATUS_MASK3(OBJECT_STATUS_UNSELECTABLE, OBJECT_STATUS_NO_COLLISIONS, OBJECT_STATUS_MASKED));
-	if (Drawable* drawable = packed->getDrawable())
-		drawable->setDrawableHidden(TRUE);
+	TheGameLogic->setDrawableHidden(packed->getID(), TRUE);
 	m_unpacked = TRUE;
 	RetailEva::castleUnpacked(*packed);
 
@@ -932,8 +930,7 @@ void CastleBehavior::loadPostProcess()
 	{
 		if (m_keep == INVALID_ID && friend_getNextCallFrame() == UPDATE_SLEEP_FOREVER)
 			friend_setNextCallFrame(TheGameLogic->getFrame());
-		if (Drawable* drawable = getObject()->getDrawable())
-			drawable->setDrawableHidden(TRUE);
+		TheGameLogic->setDrawableHidden(getObject()->getID(), TRUE);
 		restoreMissingPerimeters();
 		attachPerimeterCallbacks();
 	}

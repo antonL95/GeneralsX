@@ -241,8 +241,7 @@ void FoundationAIUpdate::showFoundation(Bool show)
 		foundation->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
 	else
 		foundation->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
-	if (Drawable* drawable = foundation->getDrawable())
-		drawable->setDrawableHidden(!show);
+	TheGameLogic->setDrawableHidden(foundation->getID(), !show);
 }
 
 void FoundationAIUpdate::advanceConstruction(Object& structure, Object* builder, Int overrideFrames, Bool isRebuild)
@@ -326,7 +325,6 @@ void FoundationAIUpdate::loadPostProcess()
 	UpdateModule::loadPostProcess();
 	if (m_structure != INVALID_ID)
 	{
-		if (Drawable* drawable = getObject()->getDrawable())
-			drawable->setDrawableHidden(TRUE);
+		TheGameLogic->setDrawableHidden(getObject()->getID(), TRUE);
 	}
 }

@@ -110,6 +110,18 @@ struct DrawableOpacity
 	Real opacity = 1.0f;
 };
 
+struct DrawableHidden
+{
+	ObjectID objectID = INVALID_ID;
+	Bool hidden = FALSE;
+};
+
+struct DrawableHideIfHidden
+{
+	ObjectID objectID = INVALID_ID;
+	ObjectID sourceID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -125,7 +137,9 @@ using LogicEvent = std::variant<
 	DrawableTerrainDecalSize,
 	DrawableTerrainDecalFade,
 	DrawableFlashAsSelected,
-	DrawableOpacity>;
+	DrawableOpacity,
+	DrawableHidden,
+	DrawableHideIfHidden>;
 
 class LogicEventBuffer
 {
@@ -159,5 +173,7 @@ void play(const DrawableTerrainDecalSize& size);
 void play(const DrawableTerrainDecalFade& fade);
 void play(const DrawableFlashAsSelected& flash);
 void play(const DrawableOpacity& opacity);
+void play(const DrawableHidden& hidden);
+void play(const DrawableHideIfHidden& hide);
 void play(const LogicEvent& event);
 }

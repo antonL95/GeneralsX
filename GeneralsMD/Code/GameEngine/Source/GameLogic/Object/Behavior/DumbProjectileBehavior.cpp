@@ -644,8 +644,7 @@ void DumbProjectileBehavior::detonate(const Object* hit)
 		obj->attemptDamage( &damageInfo );
 	}
 
-	if (obj->getDrawable())
-		obj->getDrawable()->setDrawableHidden(true);
+	TheGameLogic->setDrawableHidden(obj->getID(), TRUE);
 
   m_hasDetonated = TRUE;
 

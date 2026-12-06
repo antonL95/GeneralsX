@@ -138,6 +138,8 @@ public:
 	void setDrawableTerrainDecalFadeTarget(ObjectID id, Real target, Real rate = 0.1f);
 	void flashDrawableAsSelected(ObjectID id, const RGBColor* color = nullptr);
 	void setDrawableOpacity(ObjectID id, Real opacity);
+	void setDrawableHidden(ObjectID id, Bool hidden);
+	void hideDrawableIfHidden(ObjectID id, ObjectID sourceID);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

@@ -461,7 +461,7 @@ void TunnelContain::onRemoving( Object *obj )
 	if( obj->getDrawable() )
 	{
 		obj->setSafeOcclusionFrame(TheGameLogic->getFrame()+obj->getTemplate()->getOcclusionDelay());
-		obj->getDrawable()->setDrawableHidden( false );
+		TheGameLogic->setDrawableHidden( obj->getID(), FALSE );
 	}
 #else
 	// TheSuperHackers @bugfix Now correctly adds the objects to the world without issues with shrouded portable structures.

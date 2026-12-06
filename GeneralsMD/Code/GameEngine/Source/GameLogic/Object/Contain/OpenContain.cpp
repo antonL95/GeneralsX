@@ -345,12 +345,8 @@ void OpenContain::addOrRemoveObjFromWorld(Object* obj, Bool add)
 	{
 		ThePartitionManager->registerObject( obj );
 
-		if( obj->getDrawable() )
-		{
-			obj->getDrawable()->setDrawableHidden( false );
-		}
+		TheGameLogic->setDrawableHidden( obj->getID(), FALSE );
 
-		// add object to pathfind map
 		TheAI->pathfinder()->addObjectToPathfindMap( obj );
 
 	}
@@ -362,14 +358,10 @@ void OpenContain::addOrRemoveObjFromWorld(Object* obj, Bool add)
 		// remove object from its group (if any)
 		obj->leaveGroup();
 
-		// remove rider from partition manager
 		ThePartitionManager->unRegisterObject( obj );
 
-		// hide the drawable associated with rider
-		if( obj->getDrawable() )
-			obj->getDrawable()->setDrawableHidden( true );
+		TheGameLogic->setDrawableHidden( obj->getID(), TRUE );
 
-		// remove object from pathfind map
 		TheAI->pathfinder()->removeObjectFromPathfindMap( obj );
 
 	}

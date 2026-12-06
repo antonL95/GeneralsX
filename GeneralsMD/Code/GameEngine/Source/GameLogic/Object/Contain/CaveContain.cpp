@@ -42,6 +42,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/CaveSystem.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 
@@ -173,10 +174,7 @@ void CaveContain::onRemoving( Object *obj )
 	/// place the object in the world at position of the container m_object
 	ThePartitionManager->registerObject( obj );
 	obj->setPosition( getObject()->getPosition() );
-	if( obj->getDrawable() )
-	{
-		obj->getDrawable()->setDrawableHidden( false );
-	}
+	TheGameLogic->setDrawableHidden( obj->getID(), FALSE );
 
 	doUnloadSound();
 

@@ -1109,8 +1109,7 @@ protected:
 			{
 				sourceObj->getContain()->addToContain( obj );
 
-				if (Drawable* draw = obj->getDrawable())
-					draw->hideIfHidden(sourceObj->getDrawable());
+				TheGameLogic->hideDrawableIfHidden(obj->getID(), sourceObj->getID());
 			}
 			else
 			{

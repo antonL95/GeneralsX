@@ -1206,8 +1206,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 					rider->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
 				if (outerContain->isEnclosingContainerFor(getObject()))
 				{
-					if (rider->getDrawable())
-						rider->getDrawable()->setDrawableHidden(true);
+					TheGameLogic->setDrawableHidden(rider->getID(), TRUE);
 					ThePartitionManager->unRegisterObject(rider);
 					TheAI->pathfinder()->removeObjectFromPathfindMap(rider);
 				}

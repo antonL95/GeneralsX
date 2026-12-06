@@ -3836,7 +3836,7 @@ void Weapon::processRequestAssistance( const Object *requestingObject, Object *v
 
 	Weapon::calcProjectileLaunchPosition(launcher, wslot, specificBarrelToUse, worldTransform, worldPos);
 
-	projectile->getDrawable()->setDrawableHidden(false);
+	TheGameLogic->setDrawableHidden(projectile->getID(), FALSE);
 	projectile->setTransformMatrix(&worldTransform);
 	projectile->setPosition(&worldPos);
 	if (redirectExperience)
