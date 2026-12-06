@@ -3319,9 +3319,11 @@ AGAIN:
 					if (TheW3DPostProcess)
 					{
 						postSettings.lookupBlend = TheW3DPostProcess->lookupBlend();
-						if (postSettings.lookupBlend > 0.0f)
-							if (const void *volume = TheW3DPostProcess->lookupVolume())
-								postSettings.lookupVolume = m_layerFrame->Textures().Bind(volume);
+						if (postSettings.lookupBlend > 0.0f && !TheW3DPostProcess->lookupVolumePixels().empty())
+							postSettings.lookupVolume = m_layerFrame->Ensure_Lookup_Volume(
+								TheW3DPostProcess->lookupVolumeRevision(),
+								TheW3DPostProcess->lookupVolumePixels().data(),
+								static_cast<std::uint32_t>(TheW3DPostProcess->lookupVolumeSize()));
 						postSettings.glow = TheW3DPostProcess->glowEnabled();
 						oldScene.pixels = TheW3DPostProcess->takeOldScene(oldScene.width, oldScene.height);
 					}

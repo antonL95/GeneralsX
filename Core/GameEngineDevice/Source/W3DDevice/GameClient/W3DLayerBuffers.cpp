@@ -93,25 +93,6 @@ std::string Creator()
 	return "-";
 }
 
-bool Lock_For_Reading(const void *buffer, bool index, std::uint32_t bytes, std::vector<std::uint8_t> &copy)
-{
-	BYTE *data = nullptr;
-	if (index)
-	{
-		auto *d3d = static_cast<IDirect3DIndexBuffer8 *>(const_cast<void *>(buffer));
-		if (FAILED(d3d->Lock(0, 0, &data, D3DLOCK_READONLY)) || data == nullptr)
-			return false;
-		copy.assign(data, data + bytes);
-		d3d->Unlock();
-		return true;
-	}
-	auto *d3d = static_cast<IDirect3DVertexBuffer8 *>(const_cast<void *>(buffer));
-	if (FAILED(d3d->Lock(0, 0, &data, D3DLOCK_READONLY)) || data == nullptr)
-		return false;
-	copy.assign(data, data + bytes);
-	d3d->Unlock();
-	return true;
-}
 }
 
 W3DLayerBuffers::W3DLayerBuffers(Render::Device &device, W3DLayerTextures &textures)
@@ -201,6 +182,13 @@ void W3DLayerBuffers::Buffer_Written(const void *buffer, unsigned offset, unsign
 	}
 	if (twin.id)
 		Layer.Update_Buffer(twin.id, offset, data, bytes);
+	if (!twin.id || TagCreators)
+	{
+		if (twin.staging.size() != twin.bytes)
+			twin.staging.assign(twin.bytes, 0);
+		if (bytes > 0 && data != nullptr)
+			std::memcpy(twin.staging.data() + offset, data, bytes);
+	}
 	Mark_Written(twin.written, offset, bytes);
 	++Totals.writes;
 	Totals.writtenBytes += bytes;
@@ -233,17 +221,20 @@ Render::BufferId W3DLayerBuffers::Bind(const void *buffer)
 	W3DLayerBufferTwin &twin = found->second;
 	if (twin.id)
 		return twin.id;
-	std::vector<std::uint8_t> content;
-	if (!Lock_For_Reading(buffer, twin.index, twin.bytes, content))
-	{
-		++Totals.failed;
-		return {};
-	}
 	if (!Create_Twin(twin))
 		return {};
-	Layer.Update_Buffer(twin.id, 0, content.data(), twin.bytes);
-	twin.written.clear();
-	Mark_Written(twin.written, 0, twin.bytes);
+	if (twin.staging.size() == twin.bytes)
+	{
+		if (twin.bytes > 0)
+			Layer.Update_Buffer(twin.id, 0, twin.staging.data(), twin.bytes);
+		if (!TagCreators)
+			std::vector<std::uint8_t>().swap(twin.staging);
+	}
+	else if (twin.bytes > 0)
+	{
+		std::vector<std::uint8_t> zeros(twin.bytes, 0);
+		Layer.Update_Buffer(twin.id, 0, zeros.data(), twin.bytes);
+	}
 	return twin.id;
 }
 
@@ -833,7 +824,6 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 	for (const auto &entry : Twins)
 		order.emplace_back(entry.second.id.value, entry.first);
 	std::sort(order.begin(), order.end());
-	std::vector<std::uint8_t> expected;
 	std::map<std::tuple<std::string, bool, std::uint32_t>, std::uint32_t> waitingGroups;
 	for (const auto &entry : order)
 	{
@@ -845,11 +835,12 @@ W3DLayerBufferAudit W3DLayerBuffers::Audit(unsigned frame)
 			++waitingGroups[std::make_tuple(twin.creator.empty() ? std::string("-") : twin.creator, twin.index, twin.bytes)];
 			continue;
 		}
-		if (!Lock_For_Reading(entry.second, twin.index, twin.bytes, expected))
+		if (twin.staging.size() != twin.bytes)
 		{
 			++audit.lockFailed;
 			continue;
 		}
+		const std::vector<std::uint8_t> &expected = twin.staging;
 		bool matched = true;
 		for (const auto &range : twin.written)
 		{

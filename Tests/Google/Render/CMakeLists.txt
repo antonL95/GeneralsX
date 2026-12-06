@@ -3,6 +3,7 @@ set(render_test_dir ${PROJECT_SOURCE_DIR}/Tests/Google/Core/Libraries/WW3D2)
 add_executable(z_render_test
     FrameMathTest.cpp
     RenderMemoryPoolsTest.cpp
+    RenderNativeResourcesTest.cpp
     RenderPipelineCacheTest.cpp
     RenderPipelineListTest.cpp
     RenderUniformLayoutTest.cpp
@@ -13,6 +14,7 @@ add_executable(z_render_test
     ${render_test_dir}/RenderStateSnapshotTest.cpp
     ${render_test_dir}/RenderVertexElementsTest.cpp
     ${render_dir}/FrameMath.cpp
+    ${render_dir}/NativeResources.cpp
     ${render_dir}/Backend/RenderMemoryPools.cpp
     ${render_dir}/RenderEffectLayouts.cpp
     ${render_dir}/RenderPipelineCache.cpp
@@ -25,6 +27,7 @@ add_executable(z_render_test
     ${render_dir}/RenderVertexElements.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir}
+    ${render_dir}/../WWLib
     ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas
     ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
 target_link_libraries(z_render_test PRIVATE GTest::gtest_main)

@@ -92,9 +92,50 @@ std::vector<W3DLayerGlowTap> Build_Retail_Glow_Kernel(const W3DLayerGlowConfig &
 
 W3DLayerPost::~W3DLayerPost()
 {
+	if (LookupVolumeTexture)
+	{
+		Layer.Release_Texture(LookupVolumeTexture);
+		LookupVolumeTexture = {};
+	}
 	Release_Targets();
 	Release_Shaders();
 	Release_Lookup();
+}
+
+Render::TextureId W3DLayerPost::Ensure_Lookup_Volume(std::uint64_t revision, const std::uint8_t *pixels, std::uint32_t size)
+{
+	if (pixels == nullptr || size == 0)
+		return {};
+	if (LookupVolumeTexture && LookupVolumeRevision == revision && LookupVolumeSize == size)
+		return LookupVolumeTexture;
+	if (LookupVolumeTexture && LookupVolumeSize != size)
+	{
+		Layer.Release_Texture(LookupVolumeTexture);
+		LookupVolumeTexture = {};
+	}
+	if (!LookupVolumeTexture)
+	{
+		Render::TextureDesc desc;
+		desc.kind = Render::TextureKind::Volume;
+		desc.width = size;
+		desc.height = size;
+		desc.depth = size;
+		desc.levels = 1;
+		desc.format = Render::PixelFormat::BGRA8;
+		desc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::CopyDestination;
+		desc.label = "post-lookup-volume";
+		LookupVolumeTexture = Layer.Create_Texture(desc);
+		if (!LookupVolumeTexture)
+			return {};
+		LookupVolumeSize = size;
+	}
+	Render::TextureRegion region;
+	region.width = size;
+	region.height = size;
+	region.depth = size;
+	Layer.Upload_Texture(LookupVolumeTexture, region, pixels, size * 4u, size * size * 4u);
+	LookupVolumeRevision = revision;
+	return LookupVolumeTexture;
 }
 
 const char *W3DLayerPost::Test_Flag_List()

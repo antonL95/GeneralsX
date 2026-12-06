@@ -181,6 +181,8 @@ void W3DPostProcess::ReleaseResources()
 void W3DPostProcess::releaseRetailLookup()
 {
 	m_nativeRetailLookup.reset();
+	m_lookupVolumePixels.clear();
+	++m_lookupVolumeRevision;
 	if (m_retailLookup)
 	{
 		m_retailLookup->Release();
@@ -194,6 +196,11 @@ void W3DPostProcess::releaseRetailLookup()
 const void *W3DPostProcess::lookupVolume() const
 {
 	return m_nativeRetailLookup ? m_nativeRetailLookup->volumeTexture() : nullptr;
+}
+
+int W3DPostProcess::lookupVolumeSize() const
+{
+	return RetailLookupSize;
 }
 
 void W3DPostProcess::update()
@@ -381,6 +388,26 @@ bool W3DPostProcess::prepareRetailLookup()
 
 		const auto *pixels = reinterpret_cast<const uint8_t *>(image.GetImage());
 		const bool topOrigin = (image.Header.ImageDescriptor & TGAIDF_YORIGIN) != 0;
+		m_lookupVolumePixels.assign(static_cast<std::size_t>(size * size * size) * 4u, 255u);
+		for (Int blue = 0; blue < size; ++blue)
+		{
+			for (Int green = 0; green < size; ++green)
+			{
+				const Int row = topOrigin ? green : size - 1 - green;
+				const auto *source = pixels + (row * size * size + blue * size) * pixelSize;
+				auto *destination = m_lookupVolumePixels.data() + static_cast<std::size_t>((blue * size + green) * size) * 4u;
+				for (Int red = 0; red < size; ++red)
+				{
+					destination[0] = source[0];
+					destination[1] = source[1];
+					destination[2] = source[2];
+					destination[3] = 255u;
+					source += pixelSize;
+					destination += 4;
+				}
+			}
+		}
+		++m_lookupVolumeRevision;
 		if (auto *native = DX8Wrapper::Get_Effect_Device9())
 		{
 			if (const auto effect = RetailFX::loadEffectFile("shaders/compiled/postfx_lookuptable.fxo"))
@@ -390,7 +417,7 @@ bool W3DPostProcess::prepareRetailLookup()
 		}
 
 		const auto createAtlas = [&] {
-			if ((!m_psRetailLookup &&
+			if (!device || (!m_psRetailLookup &&
 				FAILED(device->CreatePixelShader(W3DPostProcessShaders::ColorLookupAtlas, &m_psRetailLookup))) ||
 				FAILED(device->CreateTexture(RetailLookupAtlasWidth, size, 1, 0, D3DFMT_X8R8G8B8,
 					D3DPOOL_MANAGED, &m_retailLookup)))
@@ -430,7 +457,7 @@ bool W3DPostProcess::prepareRetailLookup()
 		}
 	}
 
-	if (!m_retailLookup && !m_nativeRetailLookup)
+	if (!m_retailLookup && !m_nativeRetailLookup && m_lookupVolumePixels.empty())
 		return false;
 	m_retailLookupBlend = map->getRetailLookupBlend();
 	return true;

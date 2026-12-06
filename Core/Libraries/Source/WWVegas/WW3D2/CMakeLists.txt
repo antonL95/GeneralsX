@@ -65,6 +65,8 @@ set(WW3D2_SRC
     dx8webbrowser.h
     dx8wrapper.cpp
     dx8wrapper.h
+    NativeResources.cpp
+    NativeResources.h
     FrameMath.cpp
     FrameMath.h
     retailfx.cpp

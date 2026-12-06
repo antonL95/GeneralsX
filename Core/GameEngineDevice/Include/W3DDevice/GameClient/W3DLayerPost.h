@@ -64,6 +64,7 @@ public:
 	void Set_Lookup_Effect_Loader(LookupEffectLoader loader);
 	bool Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
 	bool Has_Lookup_Effect() const { return static_cast<bool>(LookupPipeline); }
+	Render::TextureId Ensure_Lookup_Volume(std::uint64_t revision, const std::uint8_t *pixels, std::uint32_t size);
 	bool Ensure_Glow_Targets();
 	bool Apply_Glow(Render::TextureId glowSource, Render::TextureId destination, const Render::Viewport &viewport,
 		const std::vector<W3DLayerGlowTap> &taps);
@@ -140,6 +141,9 @@ private:
 	Render::VertexLayoutId LookupLayout;
 	Render::SamplerId LookupSceneSampler;
 	Render::SamplerId LookupVolumeSampler;
+	Render::TextureId LookupVolumeTexture;
+	std::uint64_t LookupVolumeRevision = 0;
+	std::uint32_t LookupVolumeSize = 0;
 	std::uint32_t VertexUniformBytes = 0;
 	std::uint32_t PixelUniformBytes[ShaderCount] = {};
 	std::uint32_t LookupVertexUniformBytes = 0;

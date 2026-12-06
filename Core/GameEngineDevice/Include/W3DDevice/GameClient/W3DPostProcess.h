@@ -69,6 +69,9 @@ public:
 	bool isPostProcessActive() const { return m_isSceneActive; }
 	Real lookupBlend() const { return m_retailLookupBlend; }
 	const void *lookupVolume() const;
+	const std::vector<std::uint8_t> &lookupVolumePixels() const { return m_lookupVolumePixels; }
+	std::uint64_t lookupVolumeRevision() const { return m_lookupVolumeRevision; }
+	int lookupVolumeSize() const;
 	bool glowEnabled() const { return m_retailGlowLoaded && m_retailGlow.enabled; }
 	Int glowTextureWidth() const { return m_retailGlow.textureWidth; }
 	const std::uint8_t *takeOldScene(int &width, int &height);
@@ -136,6 +139,8 @@ private:
 	DWORD m_psRetailLookup = 0;
 	IDirect3DTexture8 *m_retailLookup = nullptr;
 	std::unique_ptr<RetailFX::LookupPass> m_nativeRetailLookup;
+	std::vector<std::uint8_t> m_lookupVolumePixels;
+	std::uint64_t m_lookupVolumeRevision = 0;
 	AsciiString m_retailLookupName;
 	Real m_retailLookupBlend = 0.0f;
 	bool m_tracedRetailLookup = false;

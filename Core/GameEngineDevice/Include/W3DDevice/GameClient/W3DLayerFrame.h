@@ -62,6 +62,10 @@ public:
 	void Set_Scene_Clear_Alpha(float alpha) { SceneClearAlpha = alpha; }
 	std::uint32_t Samples() const { return Scene.formats.samples; }
 	void Set_Post(const W3DLayerPostSettings &settings, int glowSize);
+	Render::TextureId Ensure_Lookup_Volume(std::uint64_t revision, const std::uint8_t *pixels, std::uint32_t size)
+	{
+		return Post ? Post->Ensure_Lookup_Volume(revision, pixels, size) : Render::TextureId{};
+	}
 	void Set_Interface_Pass(std::unique_ptr<W3DLayerInterfacePass> pass);
 	void Set_Old_Scene(const W3DLayerPicture *picture) { OldScene = picture; }
 	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }

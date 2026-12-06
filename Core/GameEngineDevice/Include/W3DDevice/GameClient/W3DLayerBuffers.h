@@ -25,6 +25,7 @@ struct W3DLayerBufferTwin
 	unsigned createdFrame = 0;
 	std::string creator;
 	std::map<std::uint32_t, std::uint32_t> written;
+	std::vector<std::uint8_t> staging;
 	std::uint64_t drawnFrame = 0;
 };
 
