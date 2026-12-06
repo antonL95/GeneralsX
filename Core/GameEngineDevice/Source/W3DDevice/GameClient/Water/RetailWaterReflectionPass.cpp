@@ -180,4 +180,41 @@ Render::TextureId RetailWaterReflectionPass::Draw(Render::TextureId source, std:
 	return m_target;
 }
 
+Render::ColorAttachment Make_Scene_Color_Attachment(Render::TextureId color, Render::TextureId resolved, float)
+{
+	Render::ColorAttachment attachment;
+	attachment.texture = color;
+	attachment.load = Render::LoadAction::Clear;
+	if (resolved)
+	{
+		attachment.store = Render::StoreAction::DontCare;
+		attachment.resolveTarget = resolved;
+	}
+	return attachment;
+}
+
+RetailWaterReflectionOverlay::RetailWaterReflectionOverlay(Render::Device &device) : m_device(device)
+{
+}
+
+RetailWaterReflectionOverlay::~RetailWaterReflectionOverlay()
+{
+	if (m_vertex)
+		m_device.Release_Shader(m_vertex);
+	if (m_pixel)
+		m_device.Release_Shader(m_pixel);
+}
+
+bool RetailWaterReflectionOverlay::Ensure_Pipeline(const Render::TargetFormats &, std::string &error)
+{
+	error = "not implemented";
+	return false;
+}
+
+bool RetailWaterReflectionOverlay::Draw(const ReflectionOverlayDraw &, std::string &error)
+{
+	error = "not implemented";
+	return false;
+}
+
 }

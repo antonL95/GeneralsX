@@ -235,4 +235,166 @@ void main() { colour = vec4(1, 0, 0, 1); }
 		for (std::uint32_t x = size / 2; x < size; ++x)
 			EXPECT_EQ(pixels[y * size + x], white) << x << "," << y;
 }
+
+TEST(RenderWaterReflectionOverlay, SceneClearAlphaFeedsDestAlphaWaterBlend)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	TextureDesc targetDesc;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.width = targetDesc.height = size;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+
+	const auto vsWords = RetailShader::spirvFromGlsl(R"(#version 450
+void main()
+{
+	vec2 p = vec2((gl_VertexIndex & 1) * 4.0 - 1.0, (gl_VertexIndex >> 1) * 4.0 - 1.0);
+	gl_Position = vec4(p, 0.5, 1.0);
+}
+)", false, error);
+	const auto psWords = RetailShader::spirvFromGlsl(R"(#version 450
+layout(location = 0) out vec4 colour;
+void main()
+{
+	colour = vec4(0.2, 0.5, 0.8, 1.0);
+}
+)", true, error);
+	ASSERT_TRUE(vsWords && psWords) << error;
+	ShaderDesc vsDesc;
+	vsDesc.stage = ShaderStage::Vertex;
+	vsDesc.spirv = vsWords->data();
+	vsDesc.spirvWords = vsWords->size();
+	ShaderDesc psDesc;
+	psDesc.stage = ShaderStage::Pixel;
+	psDesc.spirv = psWords->data();
+	psDesc.spirvWords = psWords->size();
+	const ShaderId vs = device->Create_Shader(vsDesc, &error);
+	const ShaderId ps = device->Create_Shader(psDesc, &error);
+	ASSERT_TRUE(vs && ps) << error;
+
+	PipelineDesc pipeDesc;
+	pipeDesc.vertexShader = vs;
+	pipeDesc.pixelShader = ps;
+	pipeDesc.targets.colorCount = 1;
+	pipeDesc.targets.color[0] = PixelFormat::BGRA8;
+	pipeDesc.blend[0].enabled = true;
+	pipeDesc.blend[0].sourceColor = BlendFactor::DestinationAlpha;
+	pipeDesc.blend[0].destinationColor = BlendFactor::InverseDestinationAlpha;
+	pipeDesc.blend[0].sourceAlpha = BlendFactor::DestinationAlpha;
+	pipeDesc.blend[0].destinationAlpha = BlendFactor::InverseDestinationAlpha;
+	pipeDesc.blend[0].writeMask = ColorWriteRed | ColorWriteGreen | ColorWriteBlue;
+	const PipelineId pipeline = device->Create_Pipeline(pipeDesc, &error);
+	ASSERT_TRUE(pipeline) << error;
+
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0] = RetailFX::Make_Scene_Color_Attachment(target, {}, 0.75f);
+	device->Begin_Pass(pass);
+	device->Set_Viewport({0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f});
+	device->Set_Pipeline(pipeline);
+	device->Draw({3});
+	device->End_Pass();
+	device->End_Frame();
+
+	Chart pixels{};
+	Read_Chart(*device, target, pixels);
+	EXPECT_NEAR(pixels[0][0], 153, 3);
+	EXPECT_NEAR(pixels[0][1], 96, 3);
+	EXPECT_NEAR(pixels[0][2], 38, 3);
+}
+
+TEST(RenderWaterReflectionOverlay, ReflectionOverlayDarkensWaterToMatchDxvk)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	ASSERT_TRUE(device) << error;
+
+	TextureDesc targetDesc;
+	targetDesc.format = PixelFormat::BGRA8;
+	targetDesc.width = targetDesc.height = size;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId target = device->Create_Texture(targetDesc);
+	ASSERT_TRUE(target);
+
+	TextureDesc depthDesc;
+	depthDesc.format = device->Caps().depth24Stencil8 ? PixelFormat::Depth24Stencil8 : PixelFormat::Depth32FloatStencil8;
+	depthDesc.width = depthDesc.height = size;
+	depthDesc.usage = TextureUsage::DepthTarget;
+	const TextureId depth = device->Create_Texture(depthDesc);
+	ASSERT_TRUE(depth);
+
+	TextureDesc reflDesc;
+	reflDesc.format = PixelFormat::BGRA8;
+	reflDesc.width = reflDesc.height = size;
+	const TextureId reflection = device->Create_Texture(reflDesc);
+	ASSERT_TRUE(reflection);
+	Chart reflPixels{};
+	reflPixels.fill({16, 16, 16, 255});
+	device->Upload_Texture(reflection, {.width = size, .height = size}, reflPixels.data(), size * sizeof(Pixel), 0);
+
+	const std::array<std::array<float, 3>, 4> positions{{
+		{-1.0f, -1.0f, 0.5f},
+		{1.0f, -1.0f, 0.5f},
+		{1.0f, 1.0f, 0.5f},
+		{-1.0f, 1.0f, 0.5f}
+	}};
+	const std::array<std::uint16_t, 6> indices{0, 1, 2, 0, 2, 3};
+	const std::array<float, 16> identity{
+		1, 0, 0, 0,
+		0, 1, 0, 0,
+		0, 0, 1, 0,
+		0, 0, 0, 1
+	};
+	const std::array<float, 16> viewToTexture{
+		0.5f, 0.0f, 0.0f, 0.0f,
+		0.0f, -0.5f, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f, 0.0f,
+		0.5f, 0.5f, 1.0f, 1.0f
+	};
+
+	RetailFX::RetailWaterReflectionOverlay overlay(*device);
+	device->Begin_Frame();
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	pass.color[0].clearColor[0] = 27.0f / 255.0f;
+	pass.color[0].clearColor[1] = 71.0f / 255.0f;
+	pass.color[0].clearColor[2] = 97.0f / 255.0f;
+	pass.color[0].clearColor[3] = 1.0f;
+	pass.depth.texture = depth;
+	pass.depth.depthLoad = LoadAction::Clear;
+	pass.depth.stencilLoad = LoadAction::Clear;
+	device->Begin_Pass(pass);
+
+	RetailFX::ReflectionOverlayDraw draw;
+	draw.reflection = reflection;
+	draw.positions = positions;
+	draw.indices = indices;
+	draw.view = identity;
+	draw.projection = identity;
+	draw.viewToTexture = viewToTexture;
+	draw.strength = {0.0875f, 0.0875f, 0.0875f, 0.35f};
+	draw.formats.colorCount = 1;
+	draw.formats.color[0] = PixelFormat::BGRA8;
+	draw.formats.depth = depthDesc.format;
+	draw.viewport = {0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size), 0.0f, 1.0f};
+	draw.scissor = {0, 0, size, size};
+
+	const bool ok = overlay.Draw(draw, error);
+	device->End_Pass();
+	device->End_Frame();
+
+	ASSERT_TRUE(ok) << error;
+	Chart pixels{};
+	Read_Chart(*device, target, pixels);
+	EXPECT_NEAR(pixels[4 * size + 4][0], 65, 2);
+	EXPECT_NEAR(pixels[4 * size + 4][1], 48, 2);
+	EXPECT_NEAR(pixels[4 * size + 4][2], 18, 2);
+}
 }
