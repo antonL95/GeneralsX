@@ -93,7 +93,9 @@ protected:
 			offsets.push_back(offset);
 			offset += uniformRegisterBytes;
 		}
+		m_memberBumpMatrix = static_cast<uint32_t>(members.size());
 		addArray(m_vec4, bumpStageCount);
+		m_memberBumpLuminance = static_cast<uint32_t>(members.size());
 		addArray(m_vec4, bumpStageCount);
 		if (clip)
 		{
@@ -257,7 +259,8 @@ protected:
 	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
 	Id m_uniform = 0;
-	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0, m_memberClip = 0;
+	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0;
+	uint32_t m_memberBumpMatrix = 0, m_memberBumpLuminance = 0, m_memberClip = 0;
 	std::set<Id> m_strided;
 	Id m_fogFunction = 0, m_alphaFunction = 0;
 };

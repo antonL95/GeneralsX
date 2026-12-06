@@ -288,4 +288,27 @@ TEST(FixedSpirvWriter, SupportsPointAndSpotLights)
 	ASSERT_TRUE(translation) << error;
 	EXPECT_FALSE(translation->spirv.empty());
 }
+
+TEST(FixedSpirvWriter, SupportsBumpEnvMapAndLuminance)
+{
+	for (const auto op : {RetailShader::StageOperation::BumpEnvMap, RetailShader::StageOperation::BumpEnvMapLuminance})
+	{
+		RetailShader::FixedPixelKey key{};
+		key.stages[0].colorOperation = op;
+		key.stages[0].colorArguments = {0, RetailShader::StageArgument::Texture, RetailShader::StageArgument::Diffuse};
+		key.stages[0].alphaOperation = RetailShader::StageOperation::Disable;
+		key.stages[0].textureBound = true;
+		key.stages[1].colorOperation = RetailShader::StageOperation::Modulate;
+		key.stages[1].colorArguments = {0, RetailShader::StageArgument::Texture, RetailShader::StageArgument::Current};
+		key.stages[1].alphaOperation = RetailShader::StageOperation::SelectArg1;
+		key.stages[1].alphaArguments = {0, RetailShader::StageArgument::Texture, RetailShader::StageArgument::Current};
+		key.stages[1].textureBound = true;
+		key.stages[2].colorOperation = RetailShader::StageOperation::Disable;
+		std::string error;
+		const auto translation = RetailShader::fixedPixelShader(key, error, {.spirvWriter = RetailShader::SpirvWriter::Own});
+		ASSERT_TRUE(translation) << error;
+		EXPECT_FALSE(translation->spirv.empty());
+		EXPECT_TRUE(translation->interface.usesBumpMatrices);
+	}
+}
 }

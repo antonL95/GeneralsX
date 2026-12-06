@@ -43,6 +43,8 @@ public:
 		m_diffuse = input(varyingColor);
 		m_specular = input(varyingColor + 1);
 		m_current = m_diffuse;
+		const Id zero = floatConstant(0.0f);
+		m_bumpOffset = m_module.constantComposite(m_vec3, {zero, zero, zero});
 		for (uint32_t stage = 0; stage < stageCount; ++stage)
 			stageCode(stage);
 		if (m_key.specularAdd)
@@ -79,6 +81,11 @@ private:
 		return false;
 	}
 
+	static bool bump(StageOperation operation)
+	{
+		return operation == StageOperation::BumpEnvMap || operation == StageOperation::BumpEnvMapLuminance;
+	}
+
 	static bool covered(StageOperation operation, bool alpha)
 	{
 		switch (operation)
@@ -91,6 +98,8 @@ private:
 			case StageOperation::Modulate2x:
 			case StageOperation::ModulateAlphaAddColor:
 			case StageOperation::BlendCurrentAlpha:
+			case StageOperation::BumpEnvMap:
+			case StageOperation::BumpEnvMapLuminance:
 				return !alpha;
 			default:
 				return false;
@@ -115,11 +124,19 @@ private:
 		const FixedPixelStage &key = m_key.stages[stage];
 		if (!covered(key.colorOperation, false))
 			throw Unsupported("fixed function colour operation " + std::to_string(static_cast<uint32_t>(key.colorOperation)));
-		if (key.alphaOperation != StageOperation::Disable && !covered(key.alphaOperation, true))
-			throw Unsupported("fixed function alpha operation " + std::to_string(static_cast<uint32_t>(key.alphaOperation)));
-		checkArguments(key.colorArguments);
-		if (key.alphaOperation != StageOperation::Disable)
-			checkArguments(key.alphaArguments);
+		if (bump(key.colorOperation))
+		{
+			if (stage + 1 >= fixedStageCount || m_key.stages[stage + 1].colorOperation == StageOperation::Disable)
+				throw Unsupported("bump stage without a following stage");
+		}
+		else
+		{
+			if (key.alphaOperation != StageOperation::Disable && !covered(key.alphaOperation, true))
+				throw Unsupported("fixed function alpha operation " + std::to_string(static_cast<uint32_t>(key.alphaOperation)));
+			checkArguments(key.colorArguments);
+			if (key.alphaOperation != StageOperation::Disable)
+				checkArguments(key.alphaArguments);
+		}
 		if (key.resultTemp)
 			throw Unsupported("fixed function results in the temporary register");
 		if (key.projected)
@@ -228,13 +245,48 @@ private:
 	void stageCode(uint32_t stage)
 	{
 		const FixedPixelStage &key = m_key.stages[stage];
+		const bool bumped = stage > 0 && bump(m_key.stages[stage - 1].colorOperation);
 		const Id zero = floatConstant(0.0f);
 		Id texture = key.textureBound ? splatConstant(1.0f) : vec4(zero, zero, zero, floatConstant(1.0f));
 		if (sampled(stage))
 		{
 			const Id coordinate = input(varyingTexcoord + stage);
-			const Id coordinates = m_module.op(Op::VectorShuffle, m_module.typeVector(m_float, 2), {coordinate, coordinate, 0, 1});
+			const Id vec2 = m_module.typeVector(m_float, 2);
+			Id coordinates = m_module.op(Op::VectorShuffle, vec2, {coordinate, coordinate, 0, 1});
+			if (bumped)
+			{
+				const Id matrix = uniformRegister(m_memberBumpMatrix, intConstant(static_cast<int32_t>(stage - 1)));
+				const Id bx = component(m_bumpOffset, 0);
+				const Id by = component(m_bumpOffset, 1);
+				const Id du = m_module.op(Op::FAdd, m_float, {
+					m_module.op(Op::FMul, m_float, {component(matrix, 0), bx}),
+					m_module.op(Op::FMul, m_float, {component(matrix, 2), by})
+				});
+				const Id dv = m_module.op(Op::FAdd, m_float, {
+					m_module.op(Op::FMul, m_float, {component(matrix, 1), bx}),
+					m_module.op(Op::FMul, m_float, {component(matrix, 3), by})
+				});
+				coordinates = m_module.op(Op::FAdd, vec2, {coordinates, m_module.op(Op::CompositeConstruct, vec2, {du, dv})});
+			}
 			texture = m_module.op(Op::ImageSampleImplicitLod, m_vec4, {load(m_samplers.at(stage), m_samplerType), coordinates});
+			if (bumped && m_key.stages[stage - 1].colorOperation == StageOperation::BumpEnvMapLuminance)
+			{
+				const Id luminance = uniformRegister(m_memberBumpLuminance, intConstant(static_cast<int32_t>(stage - 1)));
+				const Id scale = ext(Glsl450::FClamp, m_float, {
+					m_module.op(Op::FAdd, m_float, {
+						m_module.op(Op::FMul, m_float, {component(m_bumpOffset, 2), component(luminance, 0)}),
+						component(luminance, 1)
+					}),
+					zero,
+					floatConstant(1.0f)
+				});
+				texture = withRgb(texture, m_module.op(Op::VectorTimesScalar, m_vec3, {rgb(texture), scale}));
+			}
+		}
+		if (bump(key.colorOperation))
+		{
+			m_bumpOffset = rgb(texture);
+			return;
 		}
 		const auto &c = key.colorArguments;
 		const Id a1 = argument(c[1], false, texture);
@@ -252,7 +304,7 @@ private:
 
 	const FixedPixelKey &m_key;
 	Id m_vec3 = 0, m_fragCoord = 0, m_colourOutput = 0, m_samplerType = 0;
-	Id m_diffuse = 0, m_specular = 0, m_current = 0;
+	Id m_diffuse = 0, m_specular = 0, m_current = 0, m_bumpOffset = 0;
 	std::map<uint32_t, Id> m_inputs, m_samplers;
 	std::vector<Id> m_interfaceIds;
 };
