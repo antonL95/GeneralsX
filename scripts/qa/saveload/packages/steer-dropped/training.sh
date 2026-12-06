@@ -1,10 +1,10 @@
 check() {
-    covers 240 && covers 270 || return 0
+    covers 240 && covers 285 || return 0
     awk '
         $1 == "TEST" && $2 == "steer-dropped" && $3 == 240 {
             x[$4] = $5; y[$4] = $6; seen++
         }
-        $1 == "TEST" && $2 == "steer-dropped" && $3 == 270 && $4 in x {
+        $1 == "TEST" && $2 == "steer-dropped" && $3 == 285 && $4 in x {
             dx = $5 - x[$4]; dy = $6 - y[$4]
             checked++
             if (dx * dx + dy * dy < 0.01) {
