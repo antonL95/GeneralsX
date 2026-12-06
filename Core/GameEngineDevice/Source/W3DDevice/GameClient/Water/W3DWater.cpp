@@ -74,6 +74,9 @@
 #include "W3DDevice/GameClient/W3DCustomScene.h"
 #include <cmath>
 #include <algorithm>
+#include <cstring>
+#include <span>
+#include <vector>
 
 
 
@@ -3429,26 +3432,32 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 	vCount++;
 
 	Int i, j;
-	//allocate 2 triangles per side with 3 indices per triangle
+	const bool trackLayer = DX8Wrapper::Mesh_Draw_Tracked();
+	std::vector<std::uint16_t> layerIndices;
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
 	DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,(rectangleCount+1)*2*3);
 	{
 		DynamicIBAccessClass::WriteLockClass lockib(&ib_access);
  		UnsignedShort *curIb = lockib.Get_Index_Array();
+		UnsignedShort *ibStart = curIb;
 		for (j=0; j<vCount-1; j++)
 		{	for (i=0; i<uCount-1; i++)
 			{
-				//triangle 1
 				curIb[0] = (j)*uCount + i;
 				curIb[1] = (j+1)*uCount + i+1;
 				curIb[2] = (j+1)*uCount + i;
 
-				//triangle 2
 				curIb[3] = (j)*uCount + i;
 				curIb[4] = (j)*uCount + i+1;
 				curIb[5] = (j+1)*uCount + i+1;
 
-				curIb += 6;	//skip the 6 indices we just added.
+				curIb += 6;
 			}
+		}
+		if (trackLayer)
+		{
+			layerIndices.resize(static_cast<std::size_t>(rectangleCount * 6));
+			std::memcpy(layerIndices.data(), ibStart, layerIndices.size() * sizeof(std::uint16_t));
 		}
 	}
 
@@ -3521,6 +3530,7 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 
 		DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 		VertexFormatXYZNDUV2* vb=lock.Get_Formatted_Vertex_Array();
+		VertexFormatXYZNDUV2* vbStart = vb;
 
 		Real phase = 0;
 		Real mapCoeff = PI/(4*MAP_XY_FACTOR);
@@ -3576,6 +3586,11 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 				vb++;
 			}
 		}
+		if (trackLayer)
+		{
+			layerVerts.resize(static_cast<std::size_t>(uCount * vCount));
+			std::memcpy(layerVerts.data(), vbStart, layerVerts.size() * sizeof(VertexFormatXYZNDUV2));
+		}
 	}
 //#else // STILL THE OLD FLAT WATER
 	else
@@ -3583,6 +3598,7 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 	{
 		DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 		VertexFormatXYZNDUV2* vb=lock.Get_Formatted_Vertex_Array();
+		VertexFormatXYZNDUV2* vbStart = vb;
 
 		//Pulling some constants out of the inner loops to improve performance -MW
 		Real constA=0.02*cos(11*m_riverVOrigin);
@@ -3627,6 +3643,11 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 				vb++;
 			}
 		}
+		if (trackLayer)
+		{
+			layerVerts.resize(static_cast<std::size_t>(uCount * vCount));
+			std::memcpy(layerVerts.data(), vbStart, layerVerts.size() * sizeof(VertexFormatXYZNDUV2));
+		}
 	}
 
 //#endif // OLD VS NEW WATER
@@ -3649,32 +3670,17 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 	}
 
 
- 	DWORD cull;
+	DWORD cull;
 	DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_CULLMODE, &cull);
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
 
-
-
-//#ifdef FEATHER_WATER // the NEW WATER a'la LORENZEN
-
-//	int layer = 0;//LORENZEN
-//	for (layer = 0; layer < FEATHER_LAYER_COUNT; ++layer)//LORENZEN
-//#endif // FEATHER_WATER
+	if (trackLayer && !layerVerts.empty() && !layerIndices.empty())
 	{
-//#ifdef WAVY_WATER // the NEW WATER a'la LORENZEN
-
-		//increment the depth of the water's surface for every vert in the buffer
-//#ifdef  FEATHER_WATER
-//		VertexFormatXYZNDUV2 *vertBuf = vertexBufferStart;
-//		while (vertBuf < vertexBufferStart + vCount * uCount)
-//		{
-//			vertBuf->z *= FEATHER_LAYER_THICKNESS;
-//			++vertBuf;
-//		}
-//#endif // FEATHER_WATER
-//#endif //WAVY_WATER
-		DX8Wrapper::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);//lorenzen thinks this is where to itereate the soft shoreline effect
+		DX8Wrapper::Apply_Render_State_Changes();
+		DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(layerVerts.size()),
+			std::as_bytes(std::span(layerVerts)), layerIndices, 0, nullptr);
 	}
+	DX8Wrapper::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);
 
 
 
@@ -3711,23 +3717,25 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4], Bool standingWat
 		}
 		else
 		{
-			//do second pass to apply the shroud on water plane for cards that can't do it in main pass.
 			W3DShaderManager::setTexture(0,TheTerrainRenderObject->getShroud()->getShroudTexture());
 			W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 0);
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-			//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
-			//write to the zbuffer.  Change to LESSEQUAL.
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+			if (trackLayer && !layerVerts.empty() && !layerIndices.empty())
+			{
+				DX8Wrapper::Apply_Render_State_Changes();
+				DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(layerVerts.size()),
+					std::as_bytes(std::span(layerVerts)), layerIndices, 0, nullptr);
+			}
 			DX8Wrapper::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);
 			W3DShaderManager::resetShader(W3DShaderManager::ST_SHROUD_TEXTURE);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 		}
 	}
 
-	// GeneralsX @feature BenderAI 08/10/2026 Lay reflection texture over trapezoid water
 	drawReflection(rectangleCount*2, (rectangleCount+1)*2);
 
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, cull);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, cull);
 	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 	ShaderClass::Invalidate();
