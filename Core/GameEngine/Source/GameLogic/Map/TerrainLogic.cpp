@@ -3582,6 +3582,45 @@ Real TerrainLogic::retailTaintWeight(Real x, Real y) const
 	return bottom * (1.0f - fy) + top * fy;
 }
 
+Real TerrainLogic::RetailTaintSnapshot::weight(Real x, Real y) const
+{
+	if (cells.empty() || !(cellSize > 0.0f) || !std::isfinite(cellSize))
+		return 0.0f;
+	const Real gx = (x - extentLoX) / cellSize - 0.5f;
+	const Real gy = (y - extentLoY) / cellSize - 0.5f;
+	const Int x0 = static_cast<Int>(WWMath::Floor(gx));
+	const Int y0 = static_cast<Int>(WWMath::Floor(gy));
+	const Real fx = std::clamp(gx - static_cast<Real>(x0), 0.0f, 1.0f);
+	const Real fy = std::clamp(gy - static_cast<Real>(y0), 0.0f, 1.0f);
+	const auto sample = [&](Int cx, Int cy) -> Real {
+		return std::binary_search(cells.begin(), cells.end(), std::pair<Int, Int>{cx, cy}) ? 1.0f : 0.0f;
+	};
+	const Real bottom = sample(x0, y0) * (1.0f - fx) + sample(x0 + 1, y0) * fx;
+	const Real top = sample(x0, y0 + 1) * (1.0f - fx) + sample(x0 + 1, y0 + 1) * fx;
+	return bottom * (1.0f - fy) + top * fy;
+}
+
+void TerrainLogic::copyRetailTaintSnapshot(RetailTaintSnapshot& snapshot) const
+{
+	const Real cellSize = TheGlobalData->m_partitionCellSize;
+	Region3D extent;
+	getExtent(&extent);
+	if (snapshot.revision == m_retailTaintRevision &&
+		snapshot.cellSize == cellSize &&
+		snapshot.extentLoX == extent.lo.x &&
+		snapshot.extentLoY == extent.lo.y &&
+		snapshot.cells.size() == m_retailTaint.size())
+		return;
+	snapshot.revision = m_retailTaintRevision;
+	snapshot.cellSize = cellSize;
+	snapshot.extentLoX = extent.lo.x;
+	snapshot.extentLoY = extent.lo.y;
+	snapshot.cells.clear();
+	snapshot.cells.reserve(m_retailTaint.size());
+	for (const auto& entry : m_retailTaint)
+		snapshot.cells.push_back(entry.first);
+}
+
 void TerrainLogic::removeRetailTaint(ObjectID owner)
 {
 	if (std::erase_if(m_retailTaint, [owner](const auto& cell) { return cell.second == owner; }) != 0)

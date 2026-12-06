@@ -140,6 +140,7 @@ public:
 	bool drew = false;
 	bool drewShadow = false;
 	bool failed = false;
+	TerrainLogic::RetailTaintSnapshot taint;
 };
 
 void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
@@ -170,6 +171,8 @@ void HeightMapRenderObjClass::prepareDraw()
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())
 		loadRetailTerrainPass(device);
+	if (m_retailTerrainRuntime && TheTerrainLogic)
+		TheTerrainLogic->copyRetailTaintSnapshot(m_retailTerrainRuntime->taint);
 }
 
 bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &authoredShadow)
@@ -206,7 +209,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	const RGBColor lightScale = m_preparedLightScale;
 	const float lightning = m_preparedLightningIntensity;
 	const bool scaleLight = lightScale.red < 1.0f || lightScale.green < 1.0f || lightScale.blue < 1.0f;
-	const bool applyTaint = TheGlobalData->m_taintOn && TheTerrainLogic->hasRetailTaint();
+	const bool applyTaint = TheGlobalData->m_taintOn && !runtime.taint.empty();
 	const RGBColor &taintColor = TheGlobalData->m_taintColor;
 	const auto tintTerrainVertex = [&](uint32_t rgba, float wx, float wy) -> uint32_t {
 		float redScale = lightScale.red;
@@ -215,7 +218,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 		bool tinted = scaleLight;
 		if (applyTaint)
 		{
-			const float weight = TheTerrainLogic->retailTaintWeight(wx, wy);
+			const float weight = runtime.taint.weight(wx, wy);
 			if (weight > 0.0f)
 			{
 				redScale *= 1.0f + (taintColor.red - 1.0f) * weight;
@@ -380,7 +383,7 @@ bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &autho
 	key.taintColor[2] = taintColor.blue;
 	key.encodingScale = encodingScale;
 	key.applyTaint = applyTaint;
-	key.taintRevision = applyTaint && !heldBumpSkipped("taint") ? TheTerrainLogic->retailTaintRevision() : 0;
+	key.taintRevision = applyTaint && !heldBumpSkipped("taint") ? runtime.taint.revision : 0;
 	key.shadowReady = shadowReady;
 	if (runtime.keyGeneration == 0 || !(key == runtime.key))
 	{

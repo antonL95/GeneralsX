@@ -359,11 +359,24 @@ public:
 	Bool getMapTreeFallDirection(const Coord3D& position, Coord2D& direction) const;
 	void toppleMapTree(const Coord3D& position, const Coord3D& harvesterPos);
 	std::uint64_t harvestMapTrees(const Coord3D& origin, Real radius, const FXList* fx);
+	struct RetailTaintSnapshot
+	{
+		std::uint64_t revision = 0;
+		Real cellSize = 0.0f;
+		Real extentLoX = 0.0f;
+		Real extentLoY = 0.0f;
+		std::vector<std::pair<Int, Int>> cells;
+
+		Bool empty() const { return cells.empty(); }
+		Real weight(Real x, Real y) const;
+	};
+
 	void paintRetailTaint(const Coord3D& position, Real radius, ObjectID owner);
 	ObjectID retailTaintOwner(Real x, Real y) const;
 	Bool hasRetailTaint() const { return !m_retailTaint.empty(); }
 	std::uint64_t retailTaintRevision() const { return m_retailTaintRevision; }
 	Real retailTaintWeight(Real x, Real y) const;
+	void copyRetailTaintSnapshot(RetailTaintSnapshot& snapshot) const;
 	void removeRetailTaint(ObjectID owner);
 
 protected:
