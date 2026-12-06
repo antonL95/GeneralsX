@@ -69,6 +69,7 @@ enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 class LogicEventBuffer;
 struct RetailEvaEvent;
+struct RGBColor;
 class FXList;
 struct ParticleSpawn;
 class AudioEventRTS;
@@ -135,6 +136,8 @@ public:
 	void setDrawableTerrainDecal(ObjectID id, TerrainDecalType type);
 	void setDrawableTerrainDecalSize(ObjectID id, Real x, Real y);
 	void setDrawableTerrainDecalFadeTarget(ObjectID id, Real target, Real rate = 0.1f);
+	void flashDrawableAsSelected(ObjectID id, const RGBColor* color = nullptr);
+	void setDrawableOpacity(ObjectID id, Real opacity);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

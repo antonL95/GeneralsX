@@ -3128,8 +3128,7 @@ void HordeContain::clientVisibleContainedFlashAsSelected()
 {
 	for (Object* member : getContainList())
 	{
-		if (Drawable* draw = member->getDrawable())
-			draw->flashAsSelected();
+		TheGameLogic->flashDrawableAsSelected(member->getID());
 	}
 }
 

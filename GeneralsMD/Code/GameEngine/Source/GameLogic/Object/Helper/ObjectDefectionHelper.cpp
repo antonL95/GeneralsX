@@ -64,8 +64,7 @@ UpdateSleepTime ObjectDefectionHelper::update()
 		if (draw && m_doDefectorFX)
 		{
 			RGBColor white = {1,1,1};
-			if (draw)
-				draw->flashAsSelected( &white ); //Whew! that's easier, now, isn't it!
+			TheGameLogic->flashDrawableAsSelected( obj->getID(), &white );
 
 
 			AudioEventRTS defectorVulnerableSound = TheAudio->getMiscAudio()->m_defectorTimerDingSound;
@@ -94,7 +93,7 @@ UpdateSleepTime ObjectDefectionHelper::update()
 
 		if ( lastPhase && ( ! thisPhase ) )
 		{
-			draw->flashAsSelected(); //Whew! that's easier, now, isn't it!
+			TheGameLogic->flashDrawableAsSelected( obj->getID() );
 
 			AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
 			defectorTimerSound.setObjectID( obj->getID() );

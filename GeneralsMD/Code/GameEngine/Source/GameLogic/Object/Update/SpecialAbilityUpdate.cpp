@@ -1408,7 +1408,7 @@ Bool SpecialAbilityUpdate::continuePreparation()
             Real saturation = TheGlobalData->m_selectionFlashSaturationFactor;
             targetDraw->saturateRGB( myHouseColor, saturation );
 
-            targetDraw->flashAsSelected( &myHouseColor ); //In MY house color, not his!
+            TheGameLogic->flashDrawableAsSelected( m_targetID, &myHouseColor );
 
             AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
             defectorTimerSound.setObjectID( m_targetID );

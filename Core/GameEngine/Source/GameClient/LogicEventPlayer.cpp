@@ -121,6 +121,22 @@ void LogicEventPlayer::play(const DrawableTerrainDecalFade& fade)
 		drawable->setTerrainDecalFadeTarget(fade.target, fade.rate);
 }
 
+void LogicEventPlayer::play(const DrawableFlashAsSelected& flash)
+{
+	Object* object = TheGameLogic->findObjectByID(flash.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->flashAsSelected(flash.color ? &*flash.color : nullptr);
+}
+
+void LogicEventPlayer::play(const DrawableOpacity& opacity)
+{
+	Object* object = TheGameLogic->findObjectByID(opacity.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setDrawableOpacity(opacity.opacity);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

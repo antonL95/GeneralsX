@@ -8024,10 +8024,9 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 	TheGameLogic->playSound(voiceDefect);
 
 	//make the new recruit the only selected thing, awaiting new command to move, attack, etc...
-	Drawable *dr = getDrawable();
-	if (dr)
+	if (getDrawable())
 	{
-		dr->flashAsSelected(); //This is the first of several flashes which get cue'd by doDefectorUpdateStuff()
+		TheGameLogic->flashDrawableAsSelected( getID() );
 		AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
 		defectorTimerSound.setObjectID( getID() );
 		TheGameLogic->playSound(defectorTimerSound);

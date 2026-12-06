@@ -98,6 +98,18 @@ struct DrawableTerrainDecalFade
 	Real rate = 0.1f;
 };
 
+struct DrawableFlashAsSelected
+{
+	ObjectID objectID = INVALID_ID;
+	std::optional<RGBColor> color;
+};
+
+struct DrawableOpacity
+{
+	ObjectID objectID = INVALID_ID;
+	Real opacity = 1.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -111,7 +123,9 @@ using LogicEvent = std::variant<
 	DrawableFade,
 	DrawableTerrainDecal,
 	DrawableTerrainDecalSize,
-	DrawableTerrainDecalFade>;
+	DrawableTerrainDecalFade,
+	DrawableFlashAsSelected,
+	DrawableOpacity>;
 
 class LogicEventBuffer
 {
@@ -143,5 +157,7 @@ void play(const DrawableFade& fade);
 void play(const DrawableTerrainDecal& decal);
 void play(const DrawableTerrainDecalSize& size);
 void play(const DrawableTerrainDecalFade& fade);
+void play(const DrawableFlashAsSelected& flash);
+void play(const DrawableOpacity& opacity);
 void play(const LogicEvent& event);
 }

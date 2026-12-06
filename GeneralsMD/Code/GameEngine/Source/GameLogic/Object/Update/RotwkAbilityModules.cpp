@@ -203,15 +203,13 @@ UpdateSleepTime SpecialDisguiseUpdate::update()
 {
 	const auto sleep = SpecialAbilityUpdate::update();
 	if (usesRotwkRules())
-		if (Drawable* draw = getObject()->getDrawable())
-			draw->setDrawableOpacity(opacity());
+		TheGameLogic->setDrawableOpacity(getObject()->getID(), opacity());
 	return sleep;
 }
 
 void SpecialDisguiseUpdate::onAbilityExit()
 {
-	if (Drawable* draw = getObject()->getDrawable())
-		draw->setDrawableOpacity(1.0f);
+	TheGameLogic->setDrawableOpacity(getObject()->getID(), 1.0f);
 }
 
 void SpecialDisguiseUpdate::setDisguised(Bool disguised)
@@ -252,9 +250,8 @@ void SpecialDisguiseUpdate::syncDrawable()
 		self->forceRefreshSubObjectUpgradeStatus();
 		if (TheInGameUI)
 			TheInGameUI->restorePreservedSelection(self->getID(), replacement);
-		draw = replacement;
 	}
-	draw->setDrawableOpacity(opacity());
+	TheGameLogic->setDrawableOpacity(self->getID(), opacity());
 }
 
 void SpecialDisguiseUpdate::reveal(Object* self, Bool playFX)
@@ -1537,20 +1534,18 @@ void ToggleMountedSpecialAbilityUpdate::onPackingProgress(Bool packing, Unsigned
 
 	const auto* data = getToggleMountedSpecialAbilityUpdateModuleData();
 	const UnsignedInt duration = packing ? data->m_packTime : data->m_unpackTime;
-	Drawable* drawable = getObject()->getDrawable();
-	if (!drawable || !duration)
+	if (!duration)
 		return;
 
 	const Real progress = 1.0f - static_cast<Real>(remaining) / duration;
 	const Real from = packing ? data->m_opacityTarget : 1.0f;
 	const Real to = packing ? 1.0f : data->m_opacityTarget;
-	drawable->setDrawableOpacity(from + (to - from) * progress);
+	TheGameLogic->setDrawableOpacity(getObject()->getID(), from + (to - from) * progress);
 }
 
 void ToggleMountedSpecialAbilityUpdate::onAbilityExit()
 {
-	if (Drawable* drawable = getObject()->getDrawable())
-		drawable->setDrawableOpacity(1.0f);
+	TheGameLogic->setDrawableOpacity(getObject()->getID(), 1.0f);
 }
 
 void GameLogic::queueMountedTemplateSwap(ObjectID id, const ToggleMountedSpecialAbilityUpdateModuleData* data,

@@ -144,3 +144,23 @@ void GameLogic::setDrawableTerrainDecalFadeTarget(ObjectID id, Real target, Real
 	else
 		LogicEventPlayer::play(fade);
 }
+
+void GameLogic::flashDrawableAsSelected(ObjectID id, const RGBColor* color)
+{
+	DrawableFlashAsSelected flash{id, std::nullopt};
+	if (color)
+		flash.color = *color;
+	if (buffersClientEvents())
+		m_clientEvents->append(flash);
+	else
+		LogicEventPlayer::play(flash);
+}
+
+void GameLogic::setDrawableOpacity(ObjectID id, Real opacity)
+{
+	const DrawableOpacity change{id, opacity};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}

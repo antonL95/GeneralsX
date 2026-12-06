@@ -240,9 +240,7 @@ void CrateCollide::doSabotageFeedbackFX( const Object *other, SabotageVictimType
 	soundToPlay.setPosition( other->getPosition() );
 	TheGameLogic->playSound(soundToPlay);
 
-  Drawable *draw = other->getDrawable();
-  if ( draw )
-    draw->flashAsSelected();
+  TheGameLogic->flashDrawableAsSelected(other->getID());
 
 }
 
