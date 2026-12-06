@@ -48,15 +48,11 @@ void INI::parseTerrainRoadDefinition( INI* ini )
 	// find existing item if present or allocate new one
 	road = TheTerrainRoads->findRoad( name );
 
-	// if item is found it better not already be a bridge
-	if( road )
+	if( road && road->isBridge() )
 	{
-
-		// sanity
-		DEBUG_ASSERTCRASH( road->isBridge() == FALSE, ("Redefining bridge '%s' as a road!",
+		DEBUG_ASSERTCRASH( FALSE, ("Redefining bridge '%s' as a road!",
 											 road->getName().str()) );
 		throw INI_INVALID_DATA;
-
 	}
 
 	if( road == nullptr )
