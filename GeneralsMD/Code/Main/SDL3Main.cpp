@@ -44,6 +44,7 @@
 #include "Common/CommandLine.h"
 #include "Common/CriticalSection.h"
 #include "Common/GlobalData.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/GameEngine.h"
 #include "Common/GameMemory.h"
 #include "Common/Debug.h"
@@ -441,6 +442,9 @@ int main(int argc, char* argv[])
 	TheDmaCriticalSection = nullptr;
 	TheMemoryPoolCriticalSection = nullptr;
 
+#ifdef RTS_RT_ACCESS_RECORDER
+	RTAccessRecorder::dump();
+#endif
 	fprintf(stderr, "\nExiting with code %d\n", exitcode);
 
 	// GeneralsX @bugfix BenderAI 25/02/2026 — use _exit() to skip C++ global destructors.
