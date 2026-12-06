@@ -72,6 +72,7 @@
 
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -1269,23 +1270,14 @@ void PartitionCell::addLooker(Int playerIndex)
 
 	if( oldShroud != newShroud )
 	{
-		// On an edge trigger, tell all objects to think about their shroudedness
 		invalidateShroudedStatusForAllCois( playerIndex );
-
-		if( playerIndex == rts::getObservedOrLocalPlayer()->getPlayerIndex() )
-		{
-			// and if this is the local player, do the Client update.
-			TheDisplay->setShroudLevel(m_cellX, m_cellY, newShroud);
-			TheRadar->setShroudLevel(m_cellX, m_cellY, newShroud);
-		}
+		TheGameLogic->recordShroudDelta(m_cellX, m_cellY, playerIndex, newShroud);
 	}
 }
 
-//-----------------------------------------------------------------------------
 void PartitionCell::removeLooker(Int playerIndex)
 {
 	CellShroudStatus oldShroud = getShroudStatusForPlayer( playerIndex );
-	// the increasing Algorithm: a -1 goes up to min(1,activeLevel), otherwise it just gets incremented
 	if( m_shroudLevel[playerIndex].m_currentShroud == -1 )
 		m_shroudLevel[playerIndex].m_currentShroud = min( m_shroudLevel[playerIndex].m_activeShroudLevel, (Short)1 );
 	else
@@ -1295,34 +1287,16 @@ void PartitionCell::removeLooker(Int playerIndex)
 	}
 	CellShroudStatus newShroud = getShroudStatusForPlayer( playerIndex );
 
-//	DEBUG_LOG(( "REMOVE %d, %d.  CS = %d, AS = %d for player %d.",
-//							m_cellX,
-//							m_cellY,
-//							m_shroudLevel[playerIndex].m_currentShroud,
-//							m_shroudLevel[playerIndex].m_activeShroudLevel,
-//							playerIndex
-//							));
-
 	if( oldShroud != newShroud )
 	{
-		// On an edge trigger, tell all objects to think about their shroudedness
 		invalidateShroudedStatusForAllCois( playerIndex );
-
-		if( playerIndex == rts::getObservedOrLocalPlayer()->getPlayerIndex() )
-		{
-			// and if this is the local player, do the Client update.
-			TheDisplay->setShroudLevel(m_cellX, m_cellY, newShroud);
-			TheRadar->setShroudLevel(m_cellX, m_cellY, newShroud);
-		}
+		TheGameLogic->recordShroudDelta(m_cellX, m_cellY, playerIndex, newShroud);
 	}
 }
 
-//-----------------------------------------------------------------------------
 void PartitionCell::addShrouder( Int playerIndex )
 {
 	CellShroudStatus oldShroud = getShroudStatusForPlayer( playerIndex );
-	// Increasing active shroud: activeLevel gets incremented, and CS is set to 1 if at zero
-	// do the algorithm
 	m_shroudLevel[playerIndex].m_activeShroudLevel++;
 	if( m_shroudLevel[playerIndex].m_currentShroud == 0 )
 	{
@@ -1332,15 +1306,8 @@ void PartitionCell::addShrouder( Int playerIndex )
 
 	if( oldShroud != newShroud )
 	{
-		// On an edge trigger, tell all objects to think about their shroudedness
 		invalidateShroudedStatusForAllCois( playerIndex );
-
-		// and update the client if we are on the local player
-		if( playerIndex == rts::getObservedOrLocalPlayer()->getPlayerIndex() )
-		{
-			TheDisplay->setShroudLevel(m_cellX, m_cellY, newShroud);
-			TheRadar->setShroudLevel(m_cellX, m_cellY, newShroud);
-		}
+		TheGameLogic->recordShroudDelta(m_cellX, m_cellY, playerIndex, newShroud);
 	}
 }
 
@@ -3322,26 +3289,25 @@ void PartitionManager::shroudMapForPlayer( Int playerIndex )
 //-----------------------------------------------------------------------------
 void PartitionManager::refreshShroudForLocalPlayer()
 {
-	// This is a drawing refresh only, and so is allowed to use the Local Player.
-	TheDisplay->clearShroud();
-	TheRadar->clearShroud();
+	ShroudDeltaBatch batch;
+	batch.clearFirst = TRUE;
 
 	if (m_totalCellCount != 0)
 	{
 		const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
-		TheRadar->beginSetShroudLevel();
+		batch.deltas.reserve(m_totalCellCount);
 
 		for (int i = 0; i < m_totalCellCount; ++i)
 		{
 			const Int x = m_cells[i].getCellX();
 			const Int y = m_cells[i].getCellY();
 			const CellShroudStatus status = m_cells[i].getShroudStatusForPlayer(playerIndex);
-			TheDisplay->setShroudLevel(x, y, status);
-			TheRadar->setShroudLevel(x, y, status);
+			batch.deltas.push_back({x, y, playerIndex, status});
 			m_cells[i].invalidateShroudedStatusForAllCois(playerIndex);
 		}
-		TheRadar->endSetShroudLevel();
 	}
+
+	TheGameLogic->postShroudDeltaBatch(batch);
 }
 
 //-----------------------------------------------------------------------------

@@ -711,6 +711,36 @@ void LogicEventPlayer::play(const UIObjectChangedTeam& teamChange)
 		TheInGameUI->objectChangedTeam(object, teamChange.oldPlayerIndex, teamChange.newPlayerIndex);
 }
 
+void LogicEventPlayer::play(const ShroudDeltaBatch& batch)
+{
+	if (batch.clearFirst)
+	{
+		if (TheDisplay)
+			TheDisplay->clearShroud();
+		if (TheRadar)
+			TheRadar->clearShroud();
+	}
+	if (batch.deltas.empty())
+		return;
+	const Player* observed = rts::getObservedOrLocalPlayer();
+	if (!observed)
+		return;
+	const Int localIndex = observed->getPlayerIndex();
+	if (TheRadar)
+		TheRadar->beginSetShroudLevel();
+	for (const ShroudCellDelta& delta : batch.deltas)
+	{
+		if (delta.playerIndex != localIndex)
+			continue;
+		if (TheDisplay)
+			TheDisplay->setShroudLevel(delta.cellX, delta.cellY, delta.level);
+		if (TheRadar)
+			TheRadar->setShroudLevel(delta.cellX, delta.cellY, delta.level);
+	}
+	if (TheRadar)
+		TheRadar->endSetShroudLevel();
+}
+
 void LogicEventPlayer::play(const DrawableStealthLook& stealth)
 {
 	Object* object = TheGameLogic->findObjectByID(stealth.objectID);

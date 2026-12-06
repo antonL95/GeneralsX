@@ -9,6 +9,7 @@
 #include "GameClient/FXPlayback.h"
 #include "GameClient/RetailEva.h"
 
+enum CellShroudStatus CPP_11(: Int);
 enum EvaMessage CPP_11(: Int);
 enum RadarEventType CPP_11(: Int);
 enum StealthLookType CPP_11(: Int);
@@ -283,6 +284,20 @@ struct UIObjectChangedTeam
 	Int newPlayerIndex = -1;
 };
 
+struct ShroudCellDelta
+{
+	Int cellX = 0;
+	Int cellY = 0;
+	Int playerIndex = -1;
+	CellShroudStatus level;
+};
+
+struct ShroudDeltaBatch
+{
+	Bool clearFirst = FALSE;
+	std::vector<ShroudCellDelta> deltas;
+};
+
 struct StealthDetectionFeedback
 {
 	Int observingPlayerIndex = -1;
@@ -503,20 +518,28 @@ using LogicEvent = std::variant<
 	UITransferSelection,
 	UISyncGroupSelection,
 	CameraShakeEvent,
-	DrawableCopyShroudStatus>;
+	DrawableCopyShroudStatus,
+	ShroudDeltaBatch>;
 
 class LogicEventBuffer
 {
 public:
 	void append(const LogicEvent& event) { m_events.push_back(event); }
-	void clear() { m_events.clear(); }
-	Bool empty() const { return m_events.empty(); }
+	void appendShroudDelta(const ShroudCellDelta& delta) { m_shroudDeltas.push_back(delta); }
+	void clear()
+	{
+		m_events.clear();
+		m_shroudDeltas.clear();
+	}
+	Bool empty() const { return m_events.empty() && m_shroudDeltas.empty(); }
 	Bool isDraining() const { return m_draining; }
 	void drain();
 
 private:
 	std::vector<LogicEvent> m_events;
 	std::vector<LogicEvent> m_drained;
+	std::vector<ShroudCellDelta> m_shroudDeltas;
+	std::vector<ShroudCellDelta> m_drainedShroudDeltas;
 	Bool m_draining = FALSE;
 };
 
@@ -564,6 +587,7 @@ void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
 void play(const RadarObjectLifecycle& radar);
 void play(const UIObjectChangedTeam& teamChange);
+void play(const ShroudDeltaBatch& batch);
 void play(const StealthDetectionFeedback& feedback);
 void play(const ScriptCameraCommand& camera);
 void play(const ScriptUiCommand& command);

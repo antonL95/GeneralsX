@@ -41,9 +41,17 @@ void LogicEventBuffer::drain()
 		return;
 	m_draining = TRUE;
 	m_drained.swap(m_events);
+	m_drainedShroudDeltas.swap(m_shroudDeltas);
 	for (const LogicEvent& event : m_drained)
 		LogicEventPlayer::play(event);
 	m_drained.clear();
+	if (!m_drainedShroudDeltas.empty())
+	{
+		ShroudDeltaBatch batch;
+		batch.clearFirst = FALSE;
+		batch.deltas.swap(m_drainedShroudDeltas);
+		LogicEventPlayer::play(batch);
+	}
 	m_draining = FALSE;
 }
 
@@ -494,6 +502,30 @@ void GameLogic::notifyUIObjectChangedTeam(ObjectID id, Int oldPlayerIndex, Int n
 		m_clientEvents->append(event);
 	else
 		LogicEventPlayer::play(event);
+}
+
+void GameLogic::recordShroudDelta(Int cellX, Int cellY, Int playerIndex, CellShroudStatus level)
+{
+	const ShroudCellDelta delta{cellX, cellY, playerIndex, level};
+	if (buffersClientEvents())
+	{
+		m_clientEvents->appendShroudDelta(delta);
+	}
+	else
+	{
+		ShroudDeltaBatch batch;
+		batch.clearFirst = FALSE;
+		batch.deltas.push_back(delta);
+		LogicEventPlayer::play(batch);
+	}
+}
+
+void GameLogic::postShroudDeltaBatch(const ShroudDeltaBatch& batch)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(batch);
+	else
+		LogicEventPlayer::play(batch);
 }
 
 void GameLogic::setDrawableStealthLook(ObjectID id, StealthLookType look)
