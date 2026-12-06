@@ -30,6 +30,8 @@
 #include "Lib/BaseType.h"
 #include "WWLib/always.h"
 #include "W3DDevice/GameClient/W3DSmudge.h"
+#include "SmudgeBackdropPass.h"
+#include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "Common/GameMemory.h"
 #include "Common/RetailFileLayers.h"
@@ -461,7 +463,45 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	m_smudgeCountLastFrame = count;
 
-	if (!count || !m_backgroundTexture)
+	if (!count)
+		return;
+
+	if (auto *layerFrame = W3DLayerFrame::Active_World(); layerFrame && layerFrame->Uses_Native_World())
+	{
+		D3DMATRIX d3dProj{};
+		if (SUCCEEDED(device->GetTransform(D3DTS_PROJECTION, &d3dProj)))
+		{
+			std::vector<RetailFX::SmudgeLayerFan> fans;
+			fans.reserve(static_cast<std::size_t>(count));
+			for (SmudgeSet *set : m_usedSmudgeSetList)
+			{
+				for (Smudge *smudge : set->getUsedSmudgeList())
+				{
+					if (!smudge->m_draw)
+						continue;
+					RetailFX::SmudgeLayerFan fan{};
+					for (Int i = 0; i < 5; ++i)
+					{
+						const auto &p = smudge->m_verts[i].pos;
+						fan[static_cast<std::size_t>(i)] = {
+							{
+								p.X * d3dProj._11 + p.Y * d3dProj._21 + p.Z * d3dProj._31 + d3dProj._41,
+								p.X * d3dProj._12 + p.Y * d3dProj._22 + p.Z * d3dProj._32 + d3dProj._42,
+								p.X * d3dProj._13 + p.Y * d3dProj._23 + p.Z * d3dProj._33 + d3dProj._43,
+								p.X * d3dProj._14 + p.Y * d3dProj._24 + p.Z * d3dProj._34 + d3dProj._44
+							},
+							{smudge->m_verts[i].uv.X, smudge->m_verts[i].uv.Y},
+							i == 4 ? smudge->m_opacity : 0.0f
+						};
+					}
+					fans.push_back(fan);
+				}
+			}
+			layerFrame->Draw_Smudge_Fans(fans);
+		}
+	}
+
+	if (!m_backgroundTexture)
 		return;
 
 	RefCountPtr<SurfaceClass> background;

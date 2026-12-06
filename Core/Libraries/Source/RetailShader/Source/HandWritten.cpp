@@ -112,7 +112,7 @@ Translation terrainShadowReceive()
 	return buildPixel(4, 3, {0, 1, 2, 3}, false, {0, 1, 2, 3}, false,
 		"\tvec4 c0 = clamp(U.c[0], -1.0, 1.0);\n"
 		"\tvec4 c1 = clamp(U.c[1], -1.0, 1.0);\n"
-		"\tvec4 c2 = clamp(U.c[2], -1.0, 1.0);\n"
+		"\tvec4 c2 = U.c[2];\n"
 		"\tvec3 coord = in_l0.xyz;\n"
 		"\tvec4 s0 = texture(smp0, in_l0.xy);\n"
 		"\tvec4 s1 = texture(smp1, in_l1.xy);\n"

@@ -33,7 +33,10 @@
 #endif
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
+#include <span>
+#include <vector>
 
 
 
@@ -651,6 +654,9 @@ void W3DSnowManager::renderAsQuads(RenderInfoClass &rinfo, Int cubeOriginX, Int 
 
 	m_totalRendered += totalPart;
 
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
+	std::vector<std::uint16_t> layerIndices;
+
 	while (totalPart)
 	{
 		Int batchSize=totalPart;
@@ -660,10 +666,11 @@ void W3DSnowManager::renderAsQuads(RenderInfoClass &rinfo, Int cubeOriginX, Int 
 
 		Int numberInBatch=0;
 
-		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,batchSize*4);	//allocate 4 verts per flake
+		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,batchSize*4);
 		{
 			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 			VertexFormatXYZNDUV2* verts=lock.Get_Formatted_Vertex_Array();
+			VertexFormatXYZNDUV2* batchStart = verts;
 
 			for (;y<cubeDimY; y++)
 			{
@@ -686,30 +693,49 @@ void W3DSnowManager::renderAsQuads(RenderInfoClass &rinfo, Int cubeOriginX, Int 
 					for (Int i=0; i<4; i++)
 					{
 						*(Vector3 *)verts=snowCenterVS + vertex_offsets[i];
-						verts->nx=0;	//keep AGP write-combining active
+						verts->nx=0;
 						verts->ny=0;
 						verts->nz=0;
-						verts->diffuse=0xffffffff;	//set to opaque
+						verts->diffuse=0xffffffff;
 						verts->u1=quad_uvs[i].X;
 						verts->v1=quad_uvs[i].Y;
-						verts->u2=0;	//keep AGP write-combining active
+						verts->u2=0;
 						verts->v2=0;
 						verts++;
 					}
 
 					numberInBatch++;
 				}
-				//getting here means we did not overflow the render buffer, so reset x origin to normal.
-				cubeOriginXRemainder = cubeOriginX;	//reset to normal amount
+				cubeOriginXRemainder = cubeOriginX;
 			}
 flush_particles:
-			numberInBatch;	//need something at goto destination - stupid c compiler.
+			if (numberInBatch && DX8Wrapper::Mesh_Draw_Tracked())
+			{
+				layerVerts.resize(static_cast<std::size_t>(numberInBatch * 4));
+				std::memcpy(layerVerts.data(), batchStart, layerVerts.size() * sizeof(VertexFormatXYZNDUV2));
+			}
 		}
 
-		//Render any particles that may be queued up.
 		if (numberInBatch)
 		{
 			DX8Wrapper::Set_Vertex_Buffer(vb_access);
+			if (DX8Wrapper::Mesh_Draw_Tracked())
+			{
+				layerIndices.resize(static_cast<std::size_t>(numberInBatch * 6));
+				for (Int i = 0; i < numberInBatch; ++i)
+				{
+					const auto base = static_cast<std::uint16_t>(i * 4);
+					const auto dst = static_cast<std::size_t>(i * 6);
+					layerIndices[dst + 0] = static_cast<std::uint16_t>(base + 3);
+					layerIndices[dst + 1] = base;
+					layerIndices[dst + 2] = static_cast<std::uint16_t>(base + 2);
+					layerIndices[dst + 3] = static_cast<std::uint16_t>(base + 2);
+					layerIndices[dst + 4] = base;
+					layerIndices[dst + 5] = static_cast<std::uint16_t>(base + 1);
+				}
+				DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(numberInBatch * 4),
+					std::as_bytes(std::span(layerVerts)), layerIndices, 0, nullptr);
+			}
 			DX8Wrapper::Draw_Triangles(	0,numberInBatch*2, 0, numberInBatch*4);
 			totalPart -= numberInBatch;
 		}
@@ -743,6 +769,9 @@ void W3DSnowManager::renderRetailQuads(RenderInfoClass &rinfo)
 	Int x = m_retailBlocks[0].firstX;
 	Int y = m_retailBlocks[0].firstY;
 
+	std::vector<VertexFormatXYZNDUV2> layerVerts;
+	std::vector<std::uint16_t> layerIndices;
+
 	while (remaining > 0)
 	{
 		const Int batchSize = std::min(remaining, SNOW_BATCH_SIZE);
@@ -750,6 +779,7 @@ void W3DSnowManager::renderRetailQuads(RenderInfoClass &rinfo)
 		{
 			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 			VertexFormatXYZNDUV2 *verts = lock.Get_Formatted_Vertex_Array();
+			VertexFormatXYZNDUV2 *batchStart = verts;
 
 			for (Int written = 0; written < batchSize; ++written)
 			{
@@ -769,9 +799,31 @@ void W3DSnowManager::renderRetailQuads(RenderInfoClass &rinfo)
 					y = m_retailBlocks[blockIndex].firstY;
 				}
 			}
+			if (DX8Wrapper::Mesh_Draw_Tracked())
+			{
+				layerVerts.resize(static_cast<std::size_t>(batchSize * 4));
+				std::memcpy(layerVerts.data(), batchStart, layerVerts.size() * sizeof(VertexFormatXYZNDUV2));
+			}
 		}
 
 		DX8Wrapper::Set_Vertex_Buffer(vb_access);
+		if (DX8Wrapper::Mesh_Draw_Tracked())
+		{
+			layerIndices.resize(static_cast<std::size_t>(batchSize * 6));
+			for (Int i = 0; i < batchSize; ++i)
+			{
+				const auto base = static_cast<std::uint16_t>(i * 4);
+				const auto dst = static_cast<std::size_t>(i * 6);
+				layerIndices[dst + 0] = static_cast<std::uint16_t>(base + 3);
+				layerIndices[dst + 1] = base;
+				layerIndices[dst + 2] = static_cast<std::uint16_t>(base + 2);
+				layerIndices[dst + 3] = static_cast<std::uint16_t>(base + 2);
+				layerIndices[dst + 4] = base;
+				layerIndices[dst + 5] = static_cast<std::uint16_t>(base + 1);
+			}
+			DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(batchSize * 4),
+				std::as_bytes(std::span(layerVerts)), layerIndices, 0, nullptr);
+		}
 		DX8Wrapper::Draw_Triangles(0, batchSize * 2, 0, batchSize * 4);
 		remaining -= batchSize;
 	}

@@ -4,10 +4,19 @@
 #include "WW3D2/FrameMath.h"
 #include "WW3D2/RenderDevice.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
+
+namespace RetailFX
+{
+class SmudgeBackdropPass;
+struct SmudgeLayerVertex;
+using SmudgeLayerFan = std::array<SmudgeLayerVertex, 5>;
+}
 
 class W3DLayerBuffers;
 class W3DLayerMeshDraw;
@@ -62,6 +71,8 @@ public:
 	bool Draw_Reflection_World(const Render::TargetFormats &formats, int width, int height, unsigned frame,
 		const std::function<void()> &drawWorld);
 	static bool Is_Drawing_Reflection_World() { return ReflectionWorldOpen; }
+	static W3DLayerFrame *Active_World() { return ActiveWorldFrame; }
+	bool Draw_Smudge_Fans(std::span<const RetailFX::SmudgeLayerFan> fans);
 	using Pre_Scene_Pass = std::function<void(const W3DLayerScene &)>;
 	bool Begin_Mesh_Scene(int width, int height, unsigned frame, const Pre_Scene_Pass &preScene = {});
 	void End_Mesh_Scene(unsigned frame);
@@ -82,6 +93,7 @@ private:
 	W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh, bool nativeWorld);
 	bool Ensure_Scene(int width, int height);
 	void Begin_Scene_Pass();
+	void Resume_Scene_Pass();
 	Render::TextureId Draw_Interface(Render::TextureId postOutput, int width, int height);
 	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
 	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
@@ -97,6 +109,7 @@ private:
 	std::unique_ptr<W3DLayerMeshDraw> MeshDraw;
 	std::unique_ptr<W3DLayerTerrainScene> TerrainScene;
 	std::unique_ptr<W3DLayerPost> Post;
+	std::unique_ptr<RetailFX::SmudgeBackdropPass> SmudgePass;
 	std::unique_ptr<W3DLayerInterfacePass> InterfacePass;
 	W3DLayerPostSettings PostSettings;
 	int GlowSize = 0;
@@ -118,6 +131,7 @@ private:
 	bool FrameOpen = false;
 	bool ScenePassOpen = false;
 	inline static thread_local bool ReflectionWorldOpen = false;
+	inline static thread_local W3DLayerFrame *ActiveWorldFrame = nullptr;
 	bool MeshSceneDrawn = false;
 	std::uint64_t Opened = 0;
 	std::uint64_t Ended = 0;

@@ -1,5 +1,6 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 
+#include "SmudgeBackdropPass.h"
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerMeshDraw.h"
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
@@ -255,6 +256,7 @@ bool W3DLayerFrame::Begin_Mesh_Scene(int width, int height, unsigned frame, cons
 		preScene(Scene);
 	Begin_Scene_Pass();
 	ScenePassOpen = true;
+	ActiveWorldFrame = this;
 	MeshDraw->Begin(Scene.formats, frame);
 	TerrainScene->Begin(Scene.formats, width, height, frame);
 	return true;
@@ -264,11 +266,30 @@ void W3DLayerFrame::End_Mesh_Scene(unsigned frame)
 {
 	if (!ScenePassOpen)
 		return;
+	ActiveWorldFrame = nullptr;
 	Layer->End_Pass();
 	ScenePassOpen = false;
 	MeshDraw->End(frame);
 	TerrainScene->End(frame);
 	MeshSceneDrawn = true;
+}
+
+bool W3DLayerFrame::Draw_Smudge_Fans(std::span<const RetailFX::SmudgeLayerFan> fans)
+{
+	if (!ScenePassOpen || ReflectionWorldOpen || fans.empty() || Scene.formats.samples != 1)
+		return false;
+	if (!SmudgePass)
+		SmudgePass = std::make_unique<RetailFX::SmudgeBackdropPass>(*Layer);
+	Layer->End_Pass();
+	Render::TextureDesc sceneDesc;
+	sceneDesc.format = Scene.formats.color[0];
+	sceneDesc.width = static_cast<std::uint32_t>(Scene.width);
+	sceneDesc.height = static_cast<std::uint32_t>(Scene.height);
+	sceneDesc.usage = Render::TextureUsage::Sampled | Render::TextureUsage::ColorTarget | Render::TextureUsage::CopySource;
+	std::string error;
+	const bool drawn = SmudgePass->Draw_After_Scene(Scene.color, sceneDesc, Scene.depth, Scene.formats.depth, fans, error);
+	Resume_Scene_Pass();
+	return drawn;
 }
 
 void W3DLayerFrame::Begin_Scene_Pass()
@@ -285,8 +306,28 @@ void W3DLayerFrame::Begin_Scene_Pass()
 	scene.depth.texture = Scene.depth;
 	scene.depth.depthLoad = Render::LoadAction::Clear;
 	scene.depth.stencilLoad = Render::LoadAction::Clear;
-	scene.depth.depthStore = Render::StoreAction::DontCare;
-	scene.depth.stencilStore = Render::StoreAction::DontCare;
+	scene.depth.depthStore = Render::StoreAction::Store;
+	scene.depth.stencilStore = Render::StoreAction::Store;
+	scene.label = "scene";
+	Layer->Begin_Pass(scene);
+}
+
+void W3DLayerFrame::Resume_Scene_Pass()
+{
+	Render::PassDesc scene;
+	scene.colorCount = 1;
+	scene.color[0].texture = Scene.color;
+	scene.color[0].load = Render::LoadAction::Load;
+	if (Scene.resolved)
+	{
+		scene.color[0].store = Render::StoreAction::DontCare;
+		scene.color[0].resolveTarget = Scene.resolved;
+	}
+	scene.depth.texture = Scene.depth;
+	scene.depth.depthLoad = Render::LoadAction::Load;
+	scene.depth.stencilLoad = Render::LoadAction::Load;
+	scene.depth.depthStore = Render::StoreAction::Store;
+	scene.depth.stencilStore = Render::StoreAction::Store;
 	scene.label = "scene";
 	Layer->Begin_Pass(scene);
 }

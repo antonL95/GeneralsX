@@ -208,6 +208,7 @@ bool SmudgeBackdropPass::Draw_After_Scene(Render::TextureId sceneColor, const Re
 	m_device.Begin_Pass(pass);
 	m_device.Set_Pipeline(m_pipeline);
 	m_device.Set_Viewport({0.0f, 0.0f, float(region.width), float(region.height), 0.0f, 1.0f});
+	m_device.Set_Scissor({0, 0, region.width, region.height});
 	const TextureBinding backdrop{m_backdrop, m_sampler};
 	const VertexBufferBinding vertexBuffer{vertices.buffer, vertices.offset};
 	m_device.Set_Textures(ShaderStage::Pixel, 0, &backdrop, 1);
