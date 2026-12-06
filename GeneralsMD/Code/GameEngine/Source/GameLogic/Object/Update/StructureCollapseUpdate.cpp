@@ -215,12 +215,8 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		Vector3 shudder;
 		shudder.Set(GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), 0);
 
-		const Matrix3D *instMatrix = building->getDrawable()->getInstanceMatrix();
-		Matrix3D newInstMatrix;
-		newInstMatrix = *instMatrix;
-		newInstMatrix.Set_Translation(shudder);
-
-		building->getDrawable()->setInstanceMatrix(&newInstMatrix);
+		if (Drawable* draw = building->getDrawable())
+			draw->setInstanceTranslation(shudder);
 
 		if (now >= m_collapseFrame)
 		{
@@ -245,12 +241,8 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		Vector3 shudder;
 		shudder.Set(GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
 			retail ? 0.0f : m_currentHeight);
-		const Matrix3D *instMatrix = building->getDrawable()->getInstanceMatrix();
-		Matrix3D newInstMatrix;
-		newInstMatrix = *instMatrix;
-		newInstMatrix.Set_Translation(shudder);
-
-		building->getDrawable()->setInstanceMatrix(&newInstMatrix);
+		if (Drawable* draw = building->getDrawable())
+			draw->setInstanceTranslation(shudder);
 
 		if (now >= m_burstFrame)
 		{
@@ -301,11 +293,8 @@ UpdateSleepTime StructureCollapseUpdate::update()
 
 			Vector3 shudder;
 			shudder.Set(0, 0, 0);
-			const Matrix3D *instMatrix = building->getDrawable()->getInstanceMatrix();
-			Matrix3D newInstMatrix;
-			newInstMatrix = *instMatrix;
-			newInstMatrix.Set_Translation(shudder);
-			building->getDrawable()->setInstanceMatrix(&newInstMatrix);
+			if (Drawable* draw = building->getDrawable())
+				draw->setInstanceTranslation(shudder);
 
 			return UPDATE_SLEEP_FOREVER;
 		}

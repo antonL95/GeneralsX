@@ -420,7 +420,9 @@ public:
 	//---------------------------------------------------------------------------
 
 	// an "instance" matrix defines the local transform of the Drawable, and is concatenated with the global transform
-	void setInstanceMatrix( const Matrix3D *instance );									///< set the Drawable's instance transform
+	void setInstanceMatrix( const Matrix3D *instance );
+	void setInstanceTranslation(const Vector3& translation);
+	void setInstanceYawPitch(Real yaw, Real pitch);
 	const Matrix3D *getInstanceMatrix() const { return &m_instance; }		///< get drawable instance transform
 	void getWheelGroundTilt( const Locomotor &locomotor, Real &pitch, Real &roll ) const;
 	Bool isInstanceIdentity() const { return m_instanceIsIdentity; }

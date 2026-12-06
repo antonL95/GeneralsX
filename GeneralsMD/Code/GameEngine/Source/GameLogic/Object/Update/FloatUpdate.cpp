@@ -122,15 +122,7 @@ UpdateSleepTime FloatUpdate::update()
 		Real yaw = WWMath::SinTrig(angle * 0.0291f) * 0.05f;
 		Real pitch = WWMath::SinTrig(angle * 0.0515f) * 0.05f;
 
-		Matrix3D mx = *draw->getInstanceMatrix();
-
-		Real zRot = mx.Get_Z_Rotation();
-		mx.Make_Identity();
-		mx.Rotate_Z(zRot);
-		mx.Rotate_Y(yaw);
-		mx.Rotate_X(pitch);
-
-		draw->setInstanceMatrix(&mx);
+		draw->setInstanceYawPitch(yaw, pitch);
 	}
 
 	return UPDATE_SLEEP_NONE;

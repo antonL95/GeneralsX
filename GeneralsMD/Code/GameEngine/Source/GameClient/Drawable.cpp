@@ -4598,6 +4598,22 @@ void Drawable::setInstanceMatrix( const Matrix3D *instance )
 	}
 }
 
+void Drawable::setInstanceTranslation(const Vector3& translation)
+{
+	m_instance.Set_Translation(translation);
+	m_instanceIsIdentity = false;
+}
+
+void Drawable::setInstanceYawPitch(Real yaw, Real pitch)
+{
+	const Real zRot = m_instance.Get_Z_Rotation();
+	m_instance.Make_Identity();
+	m_instance.Rotate_Z(zRot);
+	m_instance.Rotate_Y(yaw);
+	m_instance.Rotate_X(pitch);
+	m_instanceIsIdentity = false;
+}
+
 
 //-------------------------------------------------------------------------------------------------
 /**

@@ -94,11 +94,7 @@ void RubbleRiseUpdate::playPhase(StructureCollapsePhaseType phase) const
 void RubbleRiseUpdate::setVisualOffset(Real x, Real y) const
 {
 	if (Drawable* drawable = getObject()->getDrawable())
-	{
-		Matrix3D transform = *drawable->getInstanceMatrix();
-		transform.Set_Translation(Vector3(x, y, m_height));
-		drawable->setInstanceMatrix(&transform);
-	}
+		drawable->setInstanceTranslation(Vector3(x, y, m_height));
 }
 
 UpdateSleepTime RubbleRiseUpdate::update()
