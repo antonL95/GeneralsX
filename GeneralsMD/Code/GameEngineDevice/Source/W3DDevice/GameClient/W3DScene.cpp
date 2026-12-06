@@ -348,9 +348,8 @@ void RTS3DScene::flagOccludedObjects(CameraClass * camera)
 		}
 		if (hit)
 		{
-			//occludee was blocked by something so flag it for custom rendering
-			DrawableInfo *drawInfo=(DrawableInfo *)(*occludee)->Get_User_Data();
-			drawInfo->m_flags |= DrawableInfo::ERF_IS_OCCLUDED;
+			if (SceneObjectSnapshot *snap = findMutableSnapshot(*occludee))
+				snap->flags |= DrawableInfo::ERF_IS_OCCLUDED;
 			m_potentialOccludees[m_occludedObjectsCount++] = *occludee;
 		}
 	}
@@ -466,8 +465,6 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 #endif
 
 	RefRenderObjListIterator it(&RenderList);
-	DrawableInfo *drawInfo = nullptr;
-	Drawable	*draw = nullptr;
 	RenderObjClass * robj;
 
 	m_numPotentialOccluders=0;
@@ -475,37 +472,26 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 	m_translucentObjectsCount=0;
 	m_numNonOccluderOrOccludee=0;
 
-	Int currentFrame = TheGameLogic ? TheGameLogic->getFrame() : 0;
+	Int currentFrame = static_cast<Int>(m_preparedLogicFrame);
 	if (currentFrame <= TheGlobalData->m_defaultOcclusionDelay)
-		currentFrame = TheGlobalData->m_defaultOcclusionDelay+1;	//make sure occlusion is enabled when game starts (frame 0).
+		currentFrame = TheGlobalData->m_defaultOcclusionDelay+1;
 
 	if (ShaderClass::Is_Backface_Culling_Inverted())
 	{
-		//we are rendering reflections
-		///@todo: Have better flag to detect reflection pass
-
-		// Loop over all top-level RenderObjects in this scene. If the bounding sphere is not in front
-		// of all the frustum planes, it is invisible.
 		for (it.First(); !it.Is_Done(); it.Next()) {
 
 			robj = it.Peek_Obj();
-
-			draw=nullptr;
-			drawInfo = (DrawableInfo *)robj->Get_User_Data();
-			if (drawInfo)
-				draw=drawInfo->m_drawable;
-
-			if( draw )
+			const SceneObjectSnapshot *snap = findSnapshot(robj);
+			if (snap && snap->hasDrawable)
 			{
 				if (robj->Is_Force_Visible()) {
 					robj->Set_Visible(true);
 				} else {
-					robj->Set_Visible(draw->getDrawsInMirror() && !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
+					robj->Set_Visible(snap->drawsInMirror && !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
 				}
 			}
 			else
 			{
-				//perform normal culling on non-drawables
 				if (robj->Is_Force_Visible()) {
 					robj->Set_Visible(true);
 				} else {
@@ -516,9 +502,6 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 	}
 	else
 	{
-
-		// Loop over all top-level RenderObjects in this scene. If the bounding sphere is not in front
-		// of all the frustum planes, it is invisible.
 		for (it.First(); !it.Is_Done(); it.Next()) {
 
 			robj = it.Peek_Obj();
@@ -533,54 +516,46 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 
 				if (isVisible)
 				{
-					//need to keep track of occluders and occludees for subsequent code.
-					drawInfo = (DrawableInfo *)robj->Get_User_Data();
-					if (drawInfo && (draw=drawInfo->m_drawable) != nullptr)
+					SceneObjectSnapshot *snap = findMutableSnapshot(robj);
+					if (snap && snap->hasDrawable)
 					{
-						if (draw->isRenderHidden() || (!isSkyboxDrawable(draw) && draw->getFullyObscuredByShroud()))
+						if (snap->renderHidden || (m_skipCameraLockObjects && snap->isCameraLockTarget) ||
+							(!snap->isSkybox && snap->fullyObscuredByShroud))
 						{
 							isVisible = FALSE;
 							robj->Set_Visible(isVisible);
 						}
-						//assume normal rendering.
-						drawInfo->m_flags = DrawableInfo::ERF_IS_NORMAL;	//clear any rendering flags that may be in effect.
+						snap->flags = DrawableInfo::ERF_IS_NORMAL;
 
-            if ( ! isVisible )
-              continue;
+						if ( ! isVisible )
+							continue;
 
-						if (draw->getEffectiveOpacity() != 1.0f && m_translucentObjectsCount < TheGlobalData->m_maxVisibleTranslucentObjects)
+						if (snap->effectiveOpacity != 1.0f && m_translucentObjectsCount < TheGlobalData->m_maxVisibleTranslucentObjects)
 						{
-							drawInfo->m_flags |= DrawableInfo::ERF_IS_TRANSLUCENT;
+							snap->flags |= DrawableInfo::ERF_IS_TRANSLUCENT;
 							m_translucentObjectsBuffer[m_translucentObjectsCount++] = robj;
 						}
-						if (TheGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil() && TheGameLogic && TheGameLogic->getShowBehindBuildingMarkers())
+						if (TheGlobalData->m_enableBehindBuildingMarkers && DX8Wrapper::Has_Stencil() && m_preparedShowBehindBuildingMarkers)
 						{
-							const Bool isTranslucent = (drawInfo->m_flags & DrawableInfo::ERF_IS_TRANSLUCENT) != 0;
-							//visible drawable. Check if it's either an occluder or occludee
-							if (draw->isKindOf(KINDOF_STRUCTURE) && m_numPotentialOccluders < TheGlobalData->m_maxVisibleOccluderObjects)
+							const Bool isTranslucent = (snap->flags & DrawableInfo::ERF_IS_TRANSLUCENT) != 0;
+							if (snap->isStructure && m_numPotentialOccluders < TheGlobalData->m_maxVisibleOccluderObjects)
 							{
-								//object which could occlude other objects that need to be visible.
-								//Make sure this object is not translucent so it's not rendered twice (from m_potentialOccluders and m_translucentObjectsBuffer)
 								if (!isTranslucent)
 									m_potentialOccluders[m_numPotentialOccluders++]=robj;
-								drawInfo->m_flags |= DrawableInfo::ERF_POTENTIAL_OCCLUDER;
+								snap->flags |= DrawableInfo::ERF_POTENTIAL_OCCLUDER;
 							}
-							else if (draw->getObject() &&
-									(draw->isKindOf(KINDOF_SCORE) || draw->isKindOf(KINDOF_SCORE_CREATE) || draw->isKindOf(KINDOF_SCORE_DESTROY) || draw->isKindOf(KINDOF_MP_COUNT_FOR_VICTORY)) &&
-									(draw->getObject()->getSafeOcclusionFrame()) <= currentFrame && m_numPotentialOccludees < TheGlobalData->m_maxVisibleOccludeeObjects)
+							else if (snap->hasObject && snap->isScoreOrVictory &&
+									static_cast<Int>(snap->safeOcclusionFrame) <= currentFrame &&
+									m_numPotentialOccludees < TheGlobalData->m_maxVisibleOccludeeObjects)
 							{
-								//object which could be occluded but still needs to be visible.
-								//We process translucent units twice (also in m_translucentObjectsBuffer) because we need to see them when occluded.
 								m_potentialOccludees[m_numPotentialOccludees++]=robj;
-								drawInfo->m_flags |= DrawableInfo::ERF_POTENTIAL_OCCLUDEE;
+								snap->flags |= DrawableInfo::ERF_POTENTIAL_OCCLUDEE;
 							}
-							else if (drawInfo->m_flags == DrawableInfo::ERF_IS_NORMAL && m_numNonOccluderOrOccludee < TheGlobalData->m_maxVisibleNonOccluderOrOccludeeObjects)
+							else if (snap->flags == DrawableInfo::ERF_IS_NORMAL && m_numNonOccluderOrOccludee < TheGlobalData->m_maxVisibleNonOccluderOrOccludeeObjects)
 							{
-								//regular object with no custom effects but still needs to be delayed to get the occlusion feature to work correctly.
-								//Make sure this object is not translucent so it's not rendered twice (from m_nonOccludersOrOccludees and m_translucentObjectsBuffer)
 								if (!isTranslucent)
 									m_nonOccludersOrOccludees[m_numNonOccluderOrOccludee++]=robj;
-								drawInfo->m_flags |= DrawableInfo::ERF_IS_NON_OCCLUDER_OR_OCCLUDEE;
+								snap->flags |= DrawableInfo::ERF_IS_NON_OCCLUDER_OR_OCCLUDEE;
 							}
 						}
 					}
@@ -588,14 +563,6 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 
 				robj->Set_Visible(isVisible);
 			}
-
-			///@todo: We're not using LOD yet so I disabled this code. MW
-			// Also, should check how multiple passes (reflections) get along
-			// with the LOD manager - we're rendering double the load it thinks we are.
-			// Prepare visible objects for LOD:
-			//	if (robj->Is_Really_Visible()) {
-			//			robj->Prepare_LOD(*camera);
-			//		}
 		}
 	}
 
@@ -612,7 +579,7 @@ void RTS3DScene::renderSpecificDrawables(RenderInfoClass &rinfo, Int numDrawable
 #ifdef DIRTY_CONDITION_FLAGS
 	StDrawableDirtyStuffLocker lockDirtyStuff;
 #endif
-	const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 	RefRenderObjListIterator it(&UpdateList);
 	// loop through all render objects in the list:
 	for (it.First(&RenderList); !it.Is_Done();)
@@ -646,13 +613,20 @@ void RTS3DScene::renderSpecificDrawables(RenderInfoClass &rinfo, Int numDrawable
 //=============================================================================
 /** Renders a single drawable entity. */
 //=============================================================================
+void RTS3DScene::renderCameraLockObjects(RenderInfoClass &rinfo)
+{
+	for (RenderObjClass *robj : m_preparedCameraLockObjects)
+	{
+		if (robj)
+			renderOneObject(rinfo, robj, m_preparedLocalPlayerIndex);
+	}
+}
+
 void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex, Bool glowOnly)
 {
 	RT_ACCESS_READ("DrawableInfo.flags");
-	Drawable *draw = nullptr;
-	DrawableInfo *drawInfo = nullptr;
+	(void)localPlayerIndex;
 	Bool drawableHidden=FALSE;
-	Object* obj = nullptr;
 	ObjectShroudStatus ss=OBJECTSHROUD_INVALID;
 	Bool doExtraMaterialPop=FALSE;
 	Bool doExtraFlagsPop=FALSE;
@@ -660,89 +634,41 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 
 	if (robj->Class_ID() == RenderObjClass::CLASSID_IMAGE3D	)
 	{
-		robj->Render(rinfo);	//notify decals system that this track is visible
-		return;	//decals are not lit by this system yet so skip rest of lighting
+		robj->Render(rinfo);
+		return;
 	}
 
 	LightEnvironmentClass lightEnv;
 	SphereClass sph = robj->Get_Bounding_Sphere();
-	drawInfo = (DrawableInfo *)robj->Get_User_Data();
-	if (drawInfo)
-	{
-		draw = drawInfo->m_drawable;
-		//If we have a drawInfo but not drawable, we must be dealing with
-		//a ghost object which is always fogged.
-		if (!draw)
-			ss = OBJECTSHROUD_FOGGED;
-	}
+	const SceneObjectSnapshot *snap = findSnapshot(robj);
+	const Bool hasDrawInfo = snap ? snap->hasDrawInfo : FALSE;
+	const Bool hasDrawable = snap ? snap->hasDrawable : FALSE;
+	if (hasDrawInfo && !hasDrawable)
+		ss = OBJECTSHROUD_FOGGED;
 
-	// all this ambient business no longer handles the tinting and flashing stuff,
-	// but it does still light the drawable explicitly, and can be fudged like this
-	// infantry test does, here...
-	// the tint has been delegated to the getTint() stuff, below... MLorenzen
 	Vector3 ambient = Get_Ambient_Light();
-	if (draw && (drawableHidden=draw->isRenderHidden()) != TRUE)
+	if (hasDrawable && (drawableHidden = (snap->renderHidden || (m_skipCameraLockObjects && snap->isCameraLockTarget))) != TRUE)
 	{
-#ifdef NOT_IN_USE
-		const Vector3* drawAmbient = draw->getAmbientLight();
-		if (drawAmbient)
-			ambient.Add(ambient, *drawAmbient, &ambient);
-#endif
-		obj = draw->getObject();
-		if (isSkyboxDrawable(draw))
-		{
-			ss = OBJECTSHROUD_CLEAR;
-		}
-		else if (obj) {
-			ss = draw->getRenderShroudStatus();
-		}
-		else
-		{
-			//drawable with no object so no way to know if it's shrouded.
-			ss = OBJECTSHROUD_CLEAR;	//assume not shrouded/fogged.
-			//Check to see if there is another unrelated object which controls the shroud status
-			//(Hack for prison camps which contain enemy prisoner drawables)
-			if (drawInfo->m_shroudStatusObjectID != INVALID_ID)
-			{
-				Object *shroudObject=TheGameLogic->findObjectByID(drawInfo->m_shroudStatusObjectID);
-				const Drawable *shroudDrawable = shroudObject ? shroudObject->getDrawable() : nullptr;
-				if (shroudDrawable && shroudDrawable->getObjectShroudStatus() >= OBJECTSHROUD_FOGGED)
-					ss = OBJECTSHROUD_SHROUDED;	//we will assume that drawables without objects are 'particle' like and therefore don't need drawing if fogged/shrouded.
-			}
-		}
+		ss = static_cast<ObjectShroudStatus>(snap->shroudStatus);
 
 		if (glowOnly && ss >= OBJECTSHROUD_FOGGED)
 			return;
 
-		if (draw->isKindOf(KINDOF_INFANTRY))
-		{
-			//ambient = m_infantryAmbient;  //has no effect - see comment on m_infantryAmbient
+		if (snap->isInfantry)
 			sceneLights = m_infantryLight;
-		}
 
 		lightEnv.Reset(sph.Center, ambient);
 
-
-		// HANDLE THE SPECIAL DRAWABLE-LEVEL COLORING SETTINGS FIRST
-
-		const Vector3 *tintColor = nullptr;
-		const Vector3 *selectionColor = nullptr;
-
-		Vector3 combinedTint;
-		tintColor = draw->getTintColor(combinedTint);
-		if (!RetailFileLayers::enabled() || !obj || !obj->isKindOf(KINDOF_STRUCTURE))
-			selectionColor = draw->getSelectionColor();
-
-		if ( tintColor || selectionColor )
+		if (snap->hasTintColor || snap->hasSelectionColor)
 		{
 			Vector3 sumTint, temp, restore;
 
 			sumTint.Set(0,0,0);
 
-			if (tintColor)
-				Vector3::Add(sumTint, *tintColor, &sumTint);
-			if (selectionColor)
-				Vector3::Add(sumTint, *selectionColor, &sumTint);
+			if (snap->hasTintColor)
+				Vector3::Add(sumTint, snap->tintColor, &sumTint);
+			if (snap->hasSelectionColor)
+				Vector3::Add(sumTint, snap->selectionColor, &sumTint);
 
 			for (Int globalLightIndex = 0; globalLightIndex < m_numGlobalLights; globalLightIndex++)
 			{
@@ -763,7 +689,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			lightEnv.Set_Output_Ambient( temp );
 
 		}
-		else // no funny coloring going on, so just add the lights normally
+		else
 		{
 			for (Int globalLightIndex = 0; globalLightIndex < m_numGlobalLights; globalLightIndex++)
 			{
@@ -771,28 +697,18 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			}
 		}
 
-		//Apply custom render pass for any drawables with heatvision enabled
-		if (!glowOnly && draw->getSecondMaterialPassOpacity() != 0)
+		if (!glowOnly && snap->secondMaterialPassOpacity != 0)
 		{
-			rinfo.materialPassEmissiveOverride = draw->getSecondMaterialPassOpacity();
+			rinfo.materialPassEmissiveOverride = snap->secondMaterialPassOpacity;
 
-      //if ( draw->testTintStatus( TINT_STATUS_FRENZY ) )
-      //{
-			//	rinfo.Push_Material_Pass(m_heatVisionMaterialPass);
-      //}
-			//else
-      if (draw->getStealthLook() == STEALTHLOOK_VISIBLE_DETECTED )
+			if (snap->isStealthVisibleDetected)
 			{
-			  rinfo.materialPassEmissiveOverride = draw->getSecondMaterialPassOpacity();
-				// THIS WILL EXPLICITLY SKIP THE FIRST PASS SO THAT HEATVISION ONLY WILL RENDER
 				rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
 				rinfo.Push_Material_Pass(m_heatVisionOnlyPass);
-        doExtraFlagsPop = TRUE;
+				doExtraFlagsPop = TRUE;
 			}
 			else
 			{
-				//THIS CALLS FOR THE HEATVISION TO RENDER
-			  rinfo.materialPassEmissiveOverride = draw->getSecondMaterialPassOpacity();
 				rinfo.Push_Material_Pass(m_heatVisionMaterialPass);
 			}
 
@@ -801,17 +717,13 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 	}
 	else
 	{
-		//either no drawable or it is hidden
 		if (drawableHidden)
-			return;	//don't bother with anything else
+			return;
 
-		//Render object without a drawable.  Must be either some fluff/debug object or a ghostObject.
 		if (ss == OBJECTSHROUD_FOGGED)
 		{
 			if (glowOnly)
 				return;
-			//Must be ghost object because we don't fog normal things.  Fogged objects always have a predefined
-			//lighting environment applied which emulates the look of fog.
 			rinfo.light_environment = &m_foggedLightEnv;
 			robj->Render(rinfo);
 			rinfo.light_environment = nullptr;
@@ -827,7 +739,6 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 
 	if (!drawableHidden)
 	{
-		//standard scene lights
 		RefRenderObjListIterator it2(&LightList);
 		for (it2.First(); !it2.Is_Done(); it2.Next())
 		{
@@ -839,28 +750,27 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			}
 		}
 
-    if( draw && draw->getReceivesDynamicLights() )
-    {
-		  // dynamic lights
-		  RefRenderObjListIterator dynaLightIt(&m_dynamicLightList);
-		  for (dynaLightIt.First(); !dynaLightIt.Is_Done(); dynaLightIt.Next())
-		  {
-			  W3DDynamicLight* pDyna = (W3DDynamicLight*)dynaLightIt.Peek_Obj();
-			  if (!pDyna->isEnabled()) {
-				  continue;
-			  }
-			  SphereClass lSph = pDyna->Get_Bounding_Sphere();
-			  if (pDyna->Get_Type() == LightClass::POINT && !Spheres_Intersect(sph, lSph)) {
-				  continue;
-			  }
-			  lightEnv.Add_Light(*(LightClass*)dynaLightIt.Peek_Obj());
-		  }
-    }
+		if (hasDrawable && snap->receivesDynamicLights)
+		{
+			RefRenderObjListIterator dynaLightIt(&m_dynamicLightList);
+			for (dynaLightIt.First(); !dynaLightIt.Is_Done(); dynaLightIt.Next())
+			{
+				W3DDynamicLight* pDyna = (W3DDynamicLight*)dynaLightIt.Peek_Obj();
+				if (!pDyna->isEnabled()) {
+					continue;
+				}
+				SphereClass lSph = pDyna->Get_Bounding_Sphere();
+				if (pDyna->Get_Type() == LightClass::POINT && !Spheres_Intersect(sph, lSph)) {
+					continue;
+				}
+				lightEnv.Add_Light(*(LightClass*)dynaLightIt.Peek_Obj());
+			}
+		}
 
 		lightEnv.Pre_Render_Update(rinfo.Camera.Get_Transform());
 		rinfo.light_environment = &lightEnv;
 
-		if (drawInfo)
+		if (hasDrawInfo)
 		{
 #if ENABLE_CONFIGURABLE_SHROUD
 			if (!TheGlobalData->m_shroudOn)
@@ -896,10 +806,10 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 	}
 
 	rinfo.light_environment = nullptr;
-	if (doExtraMaterialPop)	//check if there is an extra material on the stack from the added material effect.
+	if (doExtraMaterialPop)
 		rinfo.Pop_Material_Pass();
 	if (doExtraFlagsPop)
-		rinfo.Pop_Override_Flags();	//flags used to disable base pass and only render custom heat vision pass.
+		rinfo.Pop_Override_Flags();
 }
 
 void RTS3DScene::renderGlow(CameraClass &camera)
@@ -909,7 +819,7 @@ void RTS3DScene::renderGlow(CameraClass &camera)
 
 	RenderInfoClass rinfo(camera);
 	TheDX8MeshRenderer.Set_Camera(&camera);
-	const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 
 	RefRenderObjListIterator it(&RenderList);
 	for (it.First(); !it.Is_Done();)
@@ -1115,8 +1025,6 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 	{
 		if (m_customPassMode == SCENE_PASS_DEFAULT)
 		{
-			//Regular rendering pass with no effects
-			updatePlayerColorPasses();///@todo: this probably doesn't need to be done each frame.
 			updateFixedLightEnvironments(rinfo);
 			Customized_Render(rinfo);
 			Flush(rinfo);
@@ -1234,8 +1142,32 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 /** Custom render method for the RTS3DScene, custom render properties for our
   * particular game go here */
 //=============================================================================
-void RTS3DScene::prepareDraw()
+const RTS3DScene::SceneObjectSnapshot *RTS3DScene::findSnapshot(const RenderObjClass *robj) const
 {
+	const auto it = m_sceneSnapshots.find(robj);
+	return it != m_sceneSnapshots.end() ? &it->second : nullptr;
+}
+
+RTS3DScene::SceneObjectSnapshot *RTS3DScene::findMutableSnapshot(const RenderObjClass *robj)
+{
+	const auto it = m_sceneSnapshots.find(robj);
+	return it != m_sceneSnapshots.end() ? &it->second : nullptr;
+}
+
+Bool RTS3DScene::castsRetailShadow(const RenderObjClass *robj) const
+{
+	const SceneObjectSnapshot *snap = findSnapshot(robj);
+	return snap ? snap->castsRetailShadow : FALSE;
+}
+
+void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera)
+{
+	m_preparedLocalPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+	m_preparedLogicFrame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
+	m_preparedShowBehindBuildingMarkers = TheGameLogic ? TheGameLogic->getShowBehindBuildingMarkers() : FALSE;
+	m_skipCameraLockObjects = FALSE;
+	updatePlayerColorPasses();
+
 	RefRenderObjListIterator updateIt(&UpdateList);
 	for (updateIt.First(); !updateIt.Is_Done(); updateIt.Next())
 	{
@@ -1243,11 +1175,103 @@ void RTS3DScene::prepareDraw()
 			robj->On_Frame_Update();
 	}
 
+	m_sceneSnapshots.clear();
+	m_preparedCameraLockObjects.clear();
+
 	RefRenderObjListIterator renderIt(&RenderList);
 	for (renderIt.First(); !renderIt.Is_Done(); renderIt.Next())
 	{
-		if (RenderObjClass *robj = renderIt.Peek_Obj())
+		RenderObjClass *robj = renderIt.Peek_Obj();
+		if (!robj)
+			continue;
+
+		SceneObjectSnapshot snap;
+		DrawableInfo *drawInfo = static_cast<DrawableInfo *>(robj->Get_User_Data());
+		if (drawInfo)
+		{
+			snap.hasDrawInfo = TRUE;
+			snap.flags = drawInfo->m_flags;
+			Drawable *draw = drawInfo->m_drawable;
+			if (draw)
+			{
+				snap.hasDrawable = TRUE;
+				snap.drawsInMirror = draw->getDrawsInMirror();
+				snap.renderHidden = draw->isRenderHidden();
+				snap.isSkybox = isSkyboxDrawable(draw);
+				snap.fullyObscuredByShroud = draw->getFullyObscuredByShroud();
+				snap.effectiveOpacity = draw->getEffectiveOpacity();
+				snap.isStructure = draw->isKindOf(KINDOF_STRUCTURE);
+				snap.isScoreOrVictory = draw->isKindOf(KINDOF_SCORE) || draw->isKindOf(KINDOF_SCORE_CREATE) ||
+					draw->isKindOf(KINDOF_SCORE_DESTROY) || draw->isKindOf(KINDOF_MP_COUNT_FOR_VICTORY);
+				snap.isInfantry = draw->isKindOf(KINDOF_INFANTRY);
+				snap.receivesDynamicLights = draw->getReceivesDynamicLights();
+				snap.castsRetailShadow = (draw->getTemplate() && draw->getTemplate()->getShadowType()) ? TRUE : FALSE;
+				snap.secondMaterialPassOpacity = draw->getSecondMaterialPassOpacity();
+				snap.isStealthVisibleDetected = (draw->getStealthLook() == STEALTHLOOK_VISIBLE_DETECTED) ? TRUE : FALSE;
+
+				Object *obj = draw->getObject();
+				if (obj)
+				{
+					snap.hasObject = TRUE;
+					snap.safeOcclusionFrame = obj->getSafeOcclusionFrame();
+					if (Player *player = obj->getControllingPlayer())
+					{
+						snap.controllingPlayerIndex = player->getPlayerIndex();
+						snap.controllingPlayerColor = player->getPlayerColor();
+					}
+					if (cameraLockObjectID != 0 && static_cast<UnsignedInt>(obj->getID()) == cameraLockObjectID)
+					{
+						snap.isCameraLockTarget = TRUE;
+						m_preparedCameraLockObjects.push_back(robj);
+					}
+				}
+
+				if (snap.isSkybox)
+				{
+					snap.shroudStatus = OBJECTSHROUD_CLEAR;
+				}
+				else if (obj)
+				{
+					snap.shroudStatus = draw->getRenderShroudStatus();
+				}
+				else
+				{
+					snap.shroudStatus = OBJECTSHROUD_CLEAR;
+					if (drawInfo->m_shroudStatusObjectID != INVALID_ID && TheGameLogic)
+					{
+						Object *shroudObject = TheGameLogic->findObjectByID(drawInfo->m_shroudStatusObjectID);
+						const Drawable *shroudDrawable = shroudObject ? shroudObject->getDrawable() : nullptr;
+						if (shroudDrawable && shroudDrawable->getObjectShroudStatus() >= OBJECTSHROUD_FOGGED)
+							snap.shroudStatus = OBJECTSHROUD_SHROUDED;
+					}
+				}
+
+				Vector3 combinedTint;
+				if (const Vector3 *tint = draw->getTintColor(combinedTint))
+				{
+					snap.hasTintColor = TRUE;
+					snap.tintColor = *tint;
+				}
+				if (!RetailFileLayers::enabled() || !obj || !obj->isKindOf(KINDOF_STRUCTURE))
+				{
+					if (const Vector3 *sel = draw->getSelectionColor())
+					{
+						snap.hasSelectionColor = TRUE;
+						snap.selectionColor = *sel;
+					}
+				}
+			}
+			else
+			{
+				snap.shroudStatus = OBJECTSHROUD_FOGGED;
+			}
+		}
+		const Bool hidden = robj->Is_Hidden() || !robj->Is_Not_Hidden_At_All() ||
+			(snap.hasDrawable && (snap.renderHidden || (!snap.isSkybox && snap.fullyObscuredByShroud)));
+		const Bool visible = !hidden && (!camera || robj->Is_Force_Visible() || !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
+		if (visible)
 			robj->Prepare_Render();
+		m_sceneSnapshots.emplace(robj, snap);
 	}
 }
 
@@ -1266,7 +1290,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		m_hasVisibleGlowObjects = FALSE;
 
 
-	const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 
 #define USE_LIGHT_ENV 1
 
@@ -1336,14 +1360,13 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		if (robj->Is_Really_Visible()) {
 			if (recordGlow && robj->Is_Glow_Enabled())
 				m_hasVisibleGlowObjects = TRUE;
-			DrawableInfo *drawInfo = (DrawableInfo *)robj->Get_User_Data();
-			Drawable *draw=nullptr;
-			if (drawInfo)
-				draw = drawInfo->m_drawable;
+			const SceneObjectSnapshot *snap = findSnapshot(robj);
+			const Bool hasDrawable = snap ? snap->hasDrawable : FALSE;
+			const UnsignedInt snapFlags = snap ? snap->flags : 0u;
 #ifdef USE_NON_STENCIL_OCCLUSION
-			if (!(draw && drawInfo->m_flags & DrawableInfo::ERF_DELAYED_RENDER))	//model rendering is delayed for some reason until end of normal scene
+			if (!(hasDrawable && (snapFlags & DrawableInfo::ERF_DELAYED_RENDER)))
 #else
-			if (!(draw && drawInfo->m_flags & (DrawableInfo::ERF_DELAYED_RENDER|DrawableInfo::ERF_POTENTIAL_OCCLUDER|DrawableInfo::ERF_IS_NON_OCCLUDER_OR_OCCLUDEE)))	//in this mode we delay almost all objects in order to do correct sorting with stencil.
+			if (!(hasDrawable && (snapFlags & (DrawableInfo::ERF_DELAYED_RENDER|DrawableInfo::ERF_POTENTIAL_OCCLUDER|DrawableInfo::ERF_IS_NON_OCCLUDER_OR_OCCLUDEE))))
 #endif
 				renderOneObject(rinfo, robj, localPlayerIndex);
 		}
@@ -1529,7 +1552,7 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 	//Assume no player colors are visible and all stencil bits are free for use by shadows.
 	TheW3DShadowManager->setStencilShadowMask(0);
 
-	const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 
 	if (m_numPotentialOccludees && m_numPotentialOccluders)
 	{
@@ -1538,11 +1561,10 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 		for (; k<m_numPotentialOccludees; k++)
 		{
 			robj=m_potentialOccludees[k];
-
-			draw = ((DrawableInfo *)robj->Get_User_Data())->m_drawable;
-			Object *object=draw->getObject();
-
-			Int index=object->getControllingPlayer()->getPlayerIndex();
+			const SceneObjectSnapshot *snap = findSnapshot(robj);
+			if (!snap || snap->controllingPlayerIndex < 0 || snap->controllingPlayerIndex >= MAX_PLAYER_COUNT)
+				continue;
+			Int index = snap->controllingPlayerIndex;
 
 			if ((lastPlayerObject[index]-&playerObjects[index][0]) >= MAX_VISIBLE_OCCLUDED_PLAYER_OBJECTS)
 			{
@@ -1551,7 +1573,7 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 			}
 
 			*lastPlayerObject[index] = robj;
-			lastPlayerObject[index]++;	//increment to next object
+			lastPlayerObject[index]++;
 		}
 
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, TRUE );
@@ -1574,16 +1596,11 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 			if ((numObjects=lastPlayerObject[k]-&playerObjects[k][0]) != 0)
 			{
 				//this player has some objects so draw them using his color index.
-				if (playerColorIndex[k]==-1)	//color index not assigned yet?
+				if (playerColorIndex[k]==-1)
 				{
-					//assign a new color index to this player
 					playerColorIndex[k]=playerIndexToColorIndex(usedPlayerColorIndex++);
-					//assign a color to this index by copying it from the controlling player
-					//of all objects in this list.
-					draw = ((DrawableInfo *)playerObjects[k][0]->Get_User_Data())->m_drawable;
-					Object *object=draw->getObject();
-
-					Int color=object->getControllingPlayer()->getPlayerColor();
+					const SceneObjectSnapshot *firstSnap = findSnapshot(playerObjects[k][0]);
+					Int color = firstSnap ? firstSnap->controllingPlayerColor : 0;
 					RGB_To_HSV(hsv,Vector3(((color>>16)&0xff)/255.0f,((color>>8)&0xff)/255.0f,(color &0xff)/255.0f));
 					hsv.Z*=TheGlobalData->m_occludedLuminanceScale;
 					HSV_To_RGB(rgb,hsv);
@@ -1592,15 +1609,13 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 
 				Int thisPlayerColorIndex=playerColorIndex[k];
 
-				//Store this object's color index into bits 3-6 of stencil buffer
 				DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILREF, thisPlayerColorIndex<<3);
 
-				//Render all of this player's objects for which we care when they are occluded.
 				RenderObjClass **renderList=&playerObjects[k][0];
 				for (Int j=0; j<numObjects; j++)
 				{
-					DrawableInfo *drawInfo=((DrawableInfo *)(*renderList)->Get_User_Data());
-					if (drawInfo->m_flags & DrawableInfo::ERF_IS_TRANSLUCENT)
+					const SceneObjectSnapshot *itemSnap = findSnapshot(*renderList);
+					if (itemSnap && (itemSnap->flags & DrawableInfo::ERF_IS_TRANSLUCENT))
 					{
 						// TheSuperHackers @info This only draws the occlusion of translucent objects.
 						TheDX8MeshRenderer.Flush();	//render all the submitted meshes using current stencil function
@@ -1693,14 +1708,12 @@ void RTS3DScene::flushOccludedObjectsIntoStencil(RenderInfoClass & rinfo)
 		Int k=0;
 		for (; k<m_numPotentialOccludees; k++)
 		{
-			// TheSuperHackers @bugfix xezon 18/10/2025 No longer draws translucent objects
-			// as non-translucent ones here. They are drawn in another pass.
-			DrawableInfo *drawInfo = static_cast<DrawableInfo *>((*occludeeList)->Get_User_Data());
-			if ((drawInfo->m_flags & DrawableInfo::ERF_IS_TRANSLUCENT) == 0)
+			const SceneObjectSnapshot *itemSnap = findSnapshot(*occludeeList);
+			if (!itemSnap || (itemSnap->flags & DrawableInfo::ERF_IS_TRANSLUCENT) == 0)
 			{
 				renderOneObject(rinfo, (*occludeeList), localPlayerIndex);
 			}
-			occludeeList++;	//advance to next one
+			occludeeList++;
 		}
 
 		RenderObjClass **occluderList=m_potentialOccluders;
@@ -1735,7 +1748,7 @@ void RTS3DScene::flushOccludedObjects(RenderInfoClass & rinfo)
 
 	if (m_occludedObjectsCount)
 	{
-		const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+		const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 
 		if (DX8Wrapper::Has_Stencil())	//just in case we have shadows, disable them over occluded pixels.
 		{
@@ -1758,11 +1771,10 @@ void RTS3DScene::flushOccludedObjects(RenderInfoClass & rinfo)
 		for (; i<m_occludedObjectsCount; i++)
 		{
 			robj=m_potentialOccludees[i];
-
-			draw = ((DrawableInfo *)robj->Get_User_Data())->m_drawable;
-			Object *object=draw->getObject();
-
-			Int index=object->getControllingPlayer()->getPlayerIndex();
+			const SceneObjectSnapshot *snap = findSnapshot(robj);
+			if (!snap || snap->controllingPlayerIndex < 0 || snap->controllingPlayerIndex >= MAX_PLAYER_COUNT)
+				continue;
+			Int index = snap->controllingPlayerIndex;
 
 			rinfo.Push_Material_Pass(m_occludedMaterialPass[index]);
 			robj->Render(rinfo);
@@ -1805,16 +1817,15 @@ void RTS3DScene::flushTranslucentObjects(RenderInfoClass & rinfo)
 
 	if (m_translucentObjectsCount)
 	{
-		const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
+		const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 
 		for (Int i=0; i<m_translucentObjectsCount; i++)
 		{
 			robj=m_translucentObjectsBuffer[i];
-			draw = ((DrawableInfo *)robj->Get_User_Data())->m_drawable;
+			const SceneObjectSnapshot *snap = findSnapshot(robj);
+			rinfo.alphaOverride = snap ? snap->effectiveOpacity : 1.0f;
 
-			rinfo.alphaOverride = draw->getEffectiveOpacity();
-
-			renderOneObject(rinfo, robj, localPlayerIndex);//WW3D::Render(*robj,rinfo);
+			renderOneObject(rinfo, robj, localPlayerIndex);
 		}
 
 		//Flush all the submitted translucent objects.

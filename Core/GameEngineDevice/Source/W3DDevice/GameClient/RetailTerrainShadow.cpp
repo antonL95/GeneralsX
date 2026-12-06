@@ -9,6 +9,7 @@
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectCapture.h"
 #include "W3DDevice/GameClient/W3DLayerShadows.h"
+#include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
@@ -630,15 +631,14 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		releaseCutoutTextures();
 		m_layerCasters = layerCasters;
 
+		const auto *rtsScene = dynamic_cast<const RTS3DScene *>(&scene);
 		SceneIterator *it = scene.Create_Iterator();
 		for (it->First(); !it->Is_Done(); it->Next())
 		{
 			auto *object = it->Current_Item();
 			if (object->Class_ID() != RenderObjClass::CLASSID_HLOD && object->Class_ID() != RenderObjClass::CLASSID_MESH)
 				continue;
-			const auto *info = static_cast<const DrawableInfo *>(object->Get_User_Data());
-			if (!info || !info->m_drawable || !info->m_drawable->getTemplate() ||
-				!info->m_drawable->getTemplate()->getShadowType())
+			if (!rtsScene || !rtsScene->castsRetailShadow(object))
 				continue;
 			const auto &sphere = object->Get_Bounding_Sphere();
 			if (contains(sphere.Center, sphere.Radius))

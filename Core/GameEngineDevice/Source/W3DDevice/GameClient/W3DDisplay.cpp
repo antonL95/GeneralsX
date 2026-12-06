@@ -2429,7 +2429,11 @@ void W3DDisplay::prepareDraw()
 
 	const ScopedMapperClockDeferral deferMapperClocks;
 	if (m_3DScene)
-		m_3DScene->prepareDraw();
+	{
+		W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
+		m_3DScene->prepareDraw(TheTacticalView ? static_cast<UnsignedInt>(TheTacticalView->getCameraLock()) : 0u,
+			primaryW3DView ? primaryW3DView->get3DCamera() : nullptr);
+	}
 	if (m_layerFrame && m_3DScene && TheGameLogic)
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
 	TheTerrainRenderObject->prepareDraw();

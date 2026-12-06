@@ -1896,15 +1896,8 @@ void W3DView::draw()
 	{
 		// Most likely will redirect rendering to a texture.
 		preRenderResult=W3DShaderManager::filterPreRender(m_viewFilter, skipRender, customScenePassMode);
-		if (!skipRender && getCameraLock())
-		{
-			Object* cameraLockObj = TheGameLogic->findObjectByID(getCameraLock());
-			if (cameraLockObj)
-			{
-				Drawable *drawable = cameraLockObj->getDrawable();
-				drawable->setDrawableHidden(true);
-			}
-		}
+		if (!skipRender && getCameraLock() && W3DDisplay::m_3DScene)
+			W3DDisplay::m_3DScene->setSkipCameraLockObjects(TRUE);
 	}
 
 	if (!skipRender)
@@ -1933,20 +1926,14 @@ void W3DView::draw()
 		Bool continueTheEffect = false;
 		if (preRenderResult)	//if prerender passed, do the post render.
 			continueTheEffect = W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll,doExtraRender);
-		if (!skipRender && getCameraLock())
+		if (!skipRender && getCameraLock() && W3DDisplay::m_3DScene)
 		{
-			Object* cameraLockObj = TheGameLogic->findObjectByID(getCameraLock());
-			if (cameraLockObj)
-			{
-				Drawable *drawable = cameraLockObj->getDrawable();
-				drawable->setDrawableHidden(false);
-				RenderInfoClass rinfo(*m_3DCamera);
-				// Apply the camera and viewport (including depth range)
-				m_3DCamera->Apply();
-				TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
-				W3DDisplay::m_3DScene->renderSpecificDrawables(rinfo, 1, &drawable);
-				WW3D::Flush(rinfo);
-			}
+			W3DDisplay::m_3DScene->setSkipCameraLockObjects(FALSE);
+			RenderInfoClass rinfo(*m_3DCamera);
+			m_3DCamera->Apply();
+			TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
+			W3DDisplay::m_3DScene->renderCameraLockObjects(rinfo);
+			WW3D::Flush(rinfo);
 		}
 		if (!continueTheEffect)
 		{

@@ -40,6 +40,7 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/coltest.h"
 #include "WW3D2/lightenvironment.h"
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -106,10 +107,50 @@ public:
 	virtual void update() override {}
 	virtual void draw() override;
 	virtual void reset() override {}
-	void prepareDraw();
+	void prepareDraw(UnsignedInt cameraLockObjectID = 0, CameraClass *camera = nullptr);
+	Bool castsRetailShadow(const RenderObjClass *robj) const;
+	void setSkipCameraLockObjects(Bool skip) { m_skipCameraLockObjects = skip; }
+	void renderCameraLockObjects(RenderInfoClass &rinfo);
 	void doRender(CameraClass * cam);
 
 protected:
+	struct SceneObjectSnapshot
+	{
+		Bool hasDrawInfo = FALSE;
+		Bool hasDrawable = FALSE;
+		Bool hasObject = FALSE;
+		Bool drawsInMirror = FALSE;
+		Bool renderHidden = FALSE;
+		Bool isSkybox = FALSE;
+		Bool fullyObscuredByShroud = FALSE;
+		Bool isStructure = FALSE;
+		Bool isScoreOrVictory = FALSE;
+		Bool isInfantry = FALSE;
+		Bool receivesDynamicLights = FALSE;
+		Bool castsRetailShadow = FALSE;
+		Bool isCameraLockTarget = FALSE;
+		Bool hasTintColor = FALSE;
+		Bool hasSelectionColor = FALSE;
+		Bool isStealthVisibleDetected = FALSE;
+		Int shroudStatus = 0;
+		Real effectiveOpacity = 1.0f;
+		Real secondMaterialPassOpacity = 0.0f;
+		Vector3 tintColor = Vector3(0.0f, 0.0f, 0.0f);
+		Vector3 selectionColor = Vector3(0.0f, 0.0f, 0.0f);
+		UnsignedInt safeOcclusionFrame = 0;
+		Int controllingPlayerIndex = -1;
+		Int controllingPlayerColor = 0;
+		UnsignedInt flags = 0;
+	};
+
+	const SceneObjectSnapshot *findSnapshot(const RenderObjClass *robj) const;
+	SceneObjectSnapshot *findMutableSnapshot(const RenderObjClass *robj);
+	std::unordered_map<const RenderObjClass *, SceneObjectSnapshot> m_sceneSnapshots;
+	std::vector<RenderObjClass *> m_preparedCameraLockObjects;
+	Int m_preparedLocalPlayerIndex = -1;
+	UnsignedInt m_preparedLogicFrame = 0;
+	Bool m_preparedShowBehindBuildingMarkers = FALSE;
+	Bool m_skipCameraLockObjects = FALSE;
 	std::vector<RenderObjClass*> m_floorsDrawnFirst;
 	std::unordered_set<RenderObjClass*> m_floorObjects;
 	void renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex, Bool glowOnly = FALSE);
