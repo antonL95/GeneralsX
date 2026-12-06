@@ -647,6 +647,34 @@ static void SDL3_ClampFullscreenBackbuffer(int gameW, int gameH, int& targetW, i
 	targetH = clampedH > gameH ? clampedH : gameH;
 }
 
+static void SDL3_ClampFullscreenGameResolution(UnsignedInt& xres, UnsignedInt& yres)
+{
+	if (xres == 0 || yres == 0 || TextureAudit::Hidden())
+		return;
+	int maxW = 0;
+	int maxH = 0;
+	float density = 1.0f;
+	if (!SDL3_GetNativeDisplaySize(maxW, maxH, density) || maxW <= 0 || maxH <= 0)
+		return;
+	if (static_cast<int>(xres) <= maxW && static_cast<int>(yres) <= maxH)
+		return;
+	const double scaleX = static_cast<double>(maxW) / static_cast<double>(xres);
+	const double scaleY = static_cast<double>(maxH) / static_cast<double>(yres);
+	const double scale = scaleX < scaleY ? scaleX : scaleY;
+	int clampedW = static_cast<int>(static_cast<double>(xres) * scale + 0.5);
+	int clampedH = static_cast<int>(static_cast<double>(yres) * scale + 0.5);
+	if (clampedW > maxW)
+		clampedW = maxW;
+	if (clampedH > maxH)
+		clampedH = maxH;
+	if (clampedW < 1)
+		clampedW = 1;
+	if (clampedH < 1)
+		clampedH = 1;
+	xres = static_cast<UnsignedInt>(clampedW);
+	yres = static_cast<UnsignedInt>(clampedH);
+}
+
 static void SDL3_EnsureNativeFullscreen(SDL_Window* window)
 {
 	if (!window || TextureAudit::Hidden()) return;
@@ -851,6 +879,11 @@ Bool W3DDisplay::applyDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedI
 	const UnsignedInt oldHeight = getHeight();
 	const UnsignedInt oldBitDepth = getBitDepth();
 	const Bool oldWindowed = getWindowed();
+
+	#ifdef SAGE_USE_SDL3
+	if (!windowed)
+		SDL3_ClampFullscreenGameResolution(xres, yres);
+	#endif
 
 	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true))
 	{
@@ -1225,9 +1258,18 @@ void W3DDisplay::init()
 			{
 			case 0:
 			{
-				// set our default width and height and bit depth
-				setWidth( TheGlobalData->m_xResolution );
-				setHeight( TheGlobalData->m_yResolution );
+				UnsignedInt initXRes = TheGlobalData->m_xResolution;
+				UnsignedInt initYRes = TheGlobalData->m_yResolution;
+				#ifdef SAGE_USE_SDL3
+				if (!getWindowed())
+				{
+					SDL3_ClampFullscreenGameResolution(initXRes, initYRes);
+					TheWritableGlobalData->m_xResolution = initXRes;
+					TheWritableGlobalData->m_yResolution = initYRes;
+				}
+				#endif
+				setWidth( initXRes );
+				setHeight( initYRes );
 				setBitDepth( DEFAULT_DISPLAY_BIT_DEPTH );
 				break;
 			}
