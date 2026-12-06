@@ -1644,7 +1644,7 @@ void InGameUI::triggerDoubleClickAttackMoveGuardHint()
 	const MouseIO* mouseIO = TheMouse->getMouseStatus();
 	if( TheTacticalView->screenToTerrain( &mouseIO->pos, &m_duringDoubleClickAttackMoveGuardHintStashedPosition ) )
 	{
-		m_duringDoubleClickAttackMoveGuardHintTimer = std::max(1, (LOGICFRAMES_PER_SECOND * 11) / BaseFps);
+		m_duringDoubleClickAttackMoveGuardHintTimer = 11;
 	}
 }
 

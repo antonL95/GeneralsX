@@ -871,7 +871,7 @@ namespace
 {
 void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWorldUI::FormationRelease& release)
 {
-	const Real fadeFrames = LOGICFRAMES_PER_SECOND * 0.5f;
+	const Real fadeFrames = BaseFps * 0.5f;
 	const UnsignedInt now = TheGameClient ? TheGameClient->getFrame() : release.frame;
 	const Real opacity = 1.0f - static_cast<Real>(now - release.frame) / fadeFrames;
 	if (release.stamps.empty() || now < release.frame || opacity <= 0.0f)

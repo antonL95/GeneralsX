@@ -289,7 +289,7 @@ enum TerrainDecalType CPP_11(: Int)
 
 constexpr const UnsignedInt InvalidShroudClearFrame = ~0u;
 
-#define DRAWABLE_FRAMES_PER_FLASH (std::max(1, LOGICFRAMES_PER_SECOND / 2))
+#define DRAWABLE_FRAMES_PER_FLASH (BaseFps / 2)
 
 //-----------------------------------------------------------------------------
 /**

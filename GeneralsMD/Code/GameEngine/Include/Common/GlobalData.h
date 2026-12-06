@@ -291,7 +291,7 @@ public:
 	SpecialPowerObjectFilter m_camouflageDetectorObjectFilter;
 	Real m_invisibilityOpacityMin = 1.0f;
 	Real m_invisibilityOpacityMax = 1.0f;
-	UnsignedInt m_invisibilityOpacityCycleFrames = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 3));
+	UnsignedInt m_invisibilityOpacityCycleFrames = BaseFps / 3;
 	UnsignedInt m_defaultOcclusionDelay;	///<time to delay building occlusion after object is created.
 
 	Bool m_preloadAssets;
