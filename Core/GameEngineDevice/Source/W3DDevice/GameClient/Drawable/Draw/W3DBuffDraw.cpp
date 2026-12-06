@@ -17,6 +17,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -35,8 +36,26 @@ struct ActiveBuff
 	Bool attempted = FALSE;
 };
 
+struct PreparedBuff
+{
+	RenderObjClass* model = nullptr;
+	Matrix3D transform;
+	Bool preDraw = FALSE;
+};
+
 std::map<std::pair<ObjectID, std::string>, ActiveBuff> activeBuffs;
+std::vector<PreparedBuff> preparedBuffs;
 constexpr size_t MAX_ACTIVE_BUFFS = 4096;
+
+void clearPreparedBuffs()
+{
+	for (auto& entry : preparedBuffs)
+	{
+		if (entry.model)
+			entry.model->Release_Ref();
+	}
+	preparedBuffs.clear();
+}
 
 void revealBuffArt(RenderObjClass &model)
 {
@@ -150,34 +169,17 @@ void setRetailBuffVisual(ObjectID owner, const AsciiString& type, const AsciiStr
 
 void W3DBuffDraw::reset()
 {
+	clearPreparedBuffs();
 	activeBuffs.clear();
 }
 
 void W3DBuffDraw::prepareDraw(Int viewer)
 {
+	clearPreparedBuffs();
 	if (activeBuffs.empty() || !W3DDisplay::m_assetManager)
 		return;
 	const ScopedVisualRandom random(TRUE);
 	const UnsignedInt now = TheGameLogic->getFrame();
-	for (auto& [key, active] : activeBuffs)
-	{
-		const Object* owner = TheGameLogic->findObjectByID(key.first);
-		if (!owner || owner->isEffectivelyDead() || now - active.start >= active.duration)
-			continue;
-		Drawable* draw = owner->getDrawable();
-		if (isBuffVisible(*owner, draw, viewer))
-			loadBuffModel(active, *owner, *draw, now);
-	}
-}
-
-void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
-{
-	if (activeBuffs.empty() || !W3DDisplay::m_assetManager)
-		return;
-	const ScopedVisualRandom random(TRUE);
-	const UnsignedInt now = TheGameLogic->getFrame();
-	auto* lights = info.light_environment;
-	info.light_environment = nullptr;
 	for (auto it = activeBuffs.begin(); it != activeBuffs.end();)
 	{
 		ActiveBuff& active = it->second;
@@ -192,16 +194,31 @@ void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
 		}
 		++it;
 		Drawable* draw = owner->getDrawable();
-		if (active.art->m_preDraw != preDraw || !isBuffVisible(*owner, draw, viewer))
+		if (!isBuffVisible(*owner, draw, viewer))
 			continue;
-
 		loadBuffModel(active, *owner, *draw, now);
 		if (active.model)
 		{
-			active.model->Set_Transform(*draw->getTransformMatrix());
-			if (!info.Camera.Cull_Sphere(active.model->Get_Bounding_Sphere()))
-				active.model->Render(info);
+			active.model->Add_Ref();
+			preparedBuffs.push_back({active.model, *draw->getTransformMatrix(), active.art->m_preDraw});
 		}
+	}
+}
+
+void W3DBuffDraw::render(RenderInfoClass& info, Int viewer, Bool preDraw)
+{
+	(void)viewer;
+	if (preparedBuffs.empty())
+		return;
+	auto* lights = info.light_environment;
+	info.light_environment = nullptr;
+	for (const auto& entry : preparedBuffs)
+	{
+		if (entry.preDraw != preDraw || !entry.model)
+			continue;
+		entry.model->Set_Transform(entry.transform);
+		if (!info.Camera.Cull_Sphere(entry.model->Get_Bounding_Sphere()))
+			entry.model->Render(info);
 	}
 	info.light_environment = lights;
 }
