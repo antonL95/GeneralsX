@@ -834,7 +834,7 @@ StateReturnType DozerActionDoActionState::update()
 
 						UnicodeString msg;
 						msg.format( format.str(), objectName.str() );
-						TheInGameUI->message( msg );
+						TheGameLogic->postUIMessage( msg );
 
 						AudioEventRTS audio = *dozer->getTemplate()->getVoiceTaskComplete();
 						audio.setObjectID(dozer->getID());
@@ -891,7 +891,7 @@ StateReturnType DozerActionDoActionState::update()
 			{
 
 				// issue repair complete message, we might want to remove this later cause it could be annoying
-				TheInGameUI->message( "DOZER:RepairComplete" );
+				TheGameLogic->postUIMessageLabel( "DOZER:RepairComplete" );
 
 				// we're now complete
 				complete = TRUE;

@@ -277,7 +277,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
  						discoveredSound.setPlayerIndex( self->getControllingPlayer()->getPlayerIndex() );
  						TheAudio->addAudioEvent( &discoveredSound );
  						// ui msg
- 						TheInGameUI->message( TheGameText->fetch( "MESSAGE:StealthDiscovered" ) );
+ 						TheGameLogic->postUIMessage( TheGameText->fetch( "MESSAGE:StealthDiscovered" ) );
 
             EvaMessage message = stealth->getEnemyDetectionEvaEvent();
             if ( message != EVA_Invalid )
@@ -312,7 +312,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
  						neutralizedSound.setPlayerIndex( them->getControllingPlayer()->getPlayerIndex() );
  						TheAudio->addAudioEvent( &neutralizedSound );
  						// ui msg
- 						TheInGameUI->message( TheGameText->fetch( "MESSAGE:StealthNeutralized" ) );
+ 						TheGameLogic->postUIMessage( TheGameText->fetch( "MESSAGE:StealthNeutralized" ) );
 
             EvaMessage message = stealth->getOwnDetectionEvaEvent();
             if ( message != EVA_Invalid )

@@ -300,6 +300,16 @@ void LogicEventPlayer::play(const ControlBarMarkUIDirty& dirty)
 		TheControlBar->markUIDirtyIfSelected(object->getDrawable());
 }
 
+void LogicEventPlayer::play(const InGameUIMessage& message)
+{
+	if (!TheInGameUI)
+		return;
+	if (message.label.isNotEmpty())
+		TheInGameUI->message(message.label);
+	else
+		TheInGameUI->messageNoFormat(message.text);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

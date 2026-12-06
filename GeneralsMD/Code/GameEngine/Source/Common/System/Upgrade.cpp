@@ -41,6 +41,7 @@
 #include "Common/Xfer.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Image.h"
+#include "GameLogic/GameLogic.h"
 
 
 const char *const TheUpgradeTypeNames[] =
@@ -512,7 +513,7 @@ Bool UpgradeCenter::canAffordUpgrade( Player *player, const UpgradeTemplate *upg
 		//Post reason why we can't make upgrade!
 		if( displayReason )
 		{
-			TheInGameUI->message( "GUI:NotEnoughMoneyToUpgrade" );
+			TheGameLogic->postUIMessageLabel( "GUI:NotEnoughMoneyToUpgrade" );
 		}
 		return FALSE;
 	}

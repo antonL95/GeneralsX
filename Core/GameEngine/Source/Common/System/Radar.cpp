@@ -1114,7 +1114,7 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 			if( obj->isKindOf(KINDOF_HARVESTER) )
 			{
 				// display special message
-				TheInGameUI->message( "RADAR:HarvesterUnderAttack" );
+				TheGameLogic->postUIMessageLabel( "RADAR:HarvesterUnderAttack" );
 
 				// play special audio event
 				unitAttackSound = TheAudio->getMiscAudio()->m_radarHarvesterUnderAttackSound;
@@ -1122,7 +1122,7 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 			else
 			{
 				// display message
-				TheInGameUI->message( "RADAR:UnitUnderAttack" );
+				TheGameLogic->postUIMessageLabel( "RADAR:UnitUnderAttack" );
 
 				// play audio event
 				unitAttackSound = TheAudio->getMiscAudio()->m_radarStructureUnderAttackSound;
@@ -1139,7 +1139,7 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 				TheGameLogic->setEvaShouldPlay(EVA_AllyUnderAttack);
 
 			// display message
-			TheInGameUI->message( "RADAR:StructureUnderAttack" );
+			TheGameLogic->postUIMessageLabel( "RADAR:StructureUnderAttack" );
 
 			// play audio event
 			static AudioEventRTS structureAttackSound = TheAudio->getMiscAudio()->m_radarStructureUnderAttackSound;
@@ -1151,7 +1151,7 @@ void Radar::tryUnderAttackEvent( const Object *obj )
 		{
 
 			// display message
-			TheInGameUI->message( "RADAR:UnderAttack" );
+			TheGameLogic->postUIMessageLabel( "RADAR:UnderAttack" );
 
 			// play audio event
 			static AudioEventRTS underAttackSound = TheAudio->getMiscAudio()->m_radarStructureUnderAttackSound;
@@ -1195,7 +1195,7 @@ void Radar::tryInfiltrationEvent( const Object *obj )
 	//
 
 	// display message
-	TheInGameUI->message( "RADAR:Infiltration" );
+	TheGameLogic->postUIMessageLabel( "RADAR:Infiltration" );
 
 	// play audio event
 	static AudioEventRTS infiltrationWarningSound = TheAudio->getMiscAudio()->m_radarInfiltrationSound;

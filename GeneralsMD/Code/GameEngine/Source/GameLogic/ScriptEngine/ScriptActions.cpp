@@ -2584,7 +2584,7 @@ void ScriptActions::doPlayerKill(const AsciiString& playerName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisplayText(const AsciiString& displayText)
 {
-	TheInGameUI->message(displayText);
+	TheGameLogic->postUIMessage(displayText);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -269,7 +269,9 @@ void VictoryConditions::update()
 				ThePartitionManager->revealMapForPlayerPermanently( p->getPlayerIndex() );
 				TheGameClient->updateFakeDrawables();
 
-				TheInGameUI->message("GUI:PlayerHasBeenDefeated", p->getPlayerDisplayName().str() );
+				UnicodeString defeatedMessage;
+				defeatedMessage.format(TheGameText->fetch("GUI:PlayerHasBeenDefeated"), p->getPlayerDisplayName().str());
+				TheGameLogic->postUIMessage(defeatedMessage);
 				if (RetailFileLayers::enabled())
 				{
 					Player *viewer = rts::getObservedOrLocalPlayer_Safe();

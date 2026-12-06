@@ -231,6 +231,12 @@ struct ControlBarMarkUIDirty
 	ObjectID onlyIfSelected = INVALID_ID;
 };
 
+struct InGameUIMessage
+{
+	UnicodeString text;
+	AsciiString label;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -266,7 +272,8 @@ using LogicEvent = std::variant<
 	AudioStopHandle,
 	AudioStopNamed,
 	AudioVolumeOverride,
-	ControlBarMarkUIDirty>;
+	ControlBarMarkUIDirty,
+	InGameUIMessage>;
 
 class LogicEventBuffer
 {
@@ -320,5 +327,6 @@ void play(const AudioStopHandle& stop);
 void play(const AudioStopNamed& stop);
 void play(const AudioVolumeOverride& volume);
 void play(const ControlBarMarkUIDirty& dirty);
+void play(const InGameUIMessage& message);
 void play(const LogicEvent& event);
 }

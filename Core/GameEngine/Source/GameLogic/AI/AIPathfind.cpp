@@ -139,7 +139,7 @@ static Int frameToShowObstacles;
 void Pathfinder::forceCleanCells()
 {
 	UnicodeString pathfinderFailoverMessage = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:PathfindingCrashPrevented", L"A pathfinding crash was prevented at frame %u, now switching to the crash fixed pathfinding.", TheGameLogic->getFrame());
-	TheInGameUI->message(pathfinderFailoverMessage);
+	TheGameLogic->postUIMessage(pathfinderFailoverMessage);
 
 	printf("%ls\n", pathfinderFailoverMessage.str());
 

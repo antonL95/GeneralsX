@@ -362,3 +362,21 @@ void GameLogic::markControlBarDirtyIfSelected(ObjectID id)
 	else
 		LogicEventPlayer::play(dirty);
 }
+
+void GameLogic::postUIMessage(const UnicodeString& text)
+{
+	const InGameUIMessage message{text, AsciiString::TheEmptyString};
+	if (buffersClientEvents())
+		m_clientEvents->append(message);
+	else
+		LogicEventPlayer::play(message);
+}
+
+void GameLogic::postUIMessageLabel(const AsciiString& label)
+{
+	const InGameUIMessage message{UnicodeString::TheEmptyString, label};
+	if (buffersClientEvents())
+		m_clientEvents->append(message);
+	else
+		LogicEventPlayer::play(message);
+}

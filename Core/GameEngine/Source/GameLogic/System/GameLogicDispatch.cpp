@@ -170,7 +170,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		{
 
 			// display error message to user
-			TheInGameUI->message( TheGameText->fetch( "GUI:RallyPointNoPath" ) );
+			TheGameLogic->postUIMessage( TheGameText->fetch( "GUI:RallyPointNoPath" ) );
 
 			// play the no can do sound
 			static AudioEventRTS rallyNotSet = TheAudio->getMiscAudio()->m_unableToSetRallyPoint;
@@ -192,7 +192,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		UnicodeString info;
 		info.format( TheGameText->fetch( "GUI:RallyPointSet" ),
 								 obj->getTemplate()->getDisplayName().str() );
-		TheInGameUI->message( info );
+		TheGameLogic->postUIMessage( info );
 
 		// play a sound for setting the rally point
 		static AudioEventRTS rallyPointSet = TheAudio->getMiscAudio()->m_rallyPointSet;
@@ -586,7 +586,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 				msgPlayer->getMoney()->withdraw(amount, FALSE) != amount)
 			{
 				if (showMessage && msgPlayer == ThePlayerList->getLocalPlayer())
-					TheInGameUI->messageNoFormat(UnicodeString(L"Tribute could not be sent."));
+					TheGameLogic->postUIMessage(UnicodeString(L"Tribute could not be sent."));
 				break;
 			}
 			recipient->getMoney()->deposit(amount, FALSE, FALSE);
@@ -594,7 +594,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			{
 				UnicodeString message;
 				message.format(L"%ls sent you %u resources.", msgPlayer->getPlayerDisplayName().str(), amount);
-				TheInGameUI->messageNoFormat(message);
+				TheGameLogic->postUIMessage(message);
 			}
 			break;
 		}
@@ -2739,7 +2739,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 			if (msgPlayer == ThePlayerList->getLocalPlayer())
 			{
 				// tell the user
-				TheInGameUI->message( TheGameText->fetch("GUI:TooManyBeacons") );
+				TheGameLogic->postUIMessage( TheGameText->fetch("GUI:TooManyBeacons") );
 
 				// play a sound
 				static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;
@@ -2759,7 +2759,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 			// tell the user
 			UnicodeString s;
 			s.format(TheGameText->fetch("GUI:BeaconPlaced"), msgPlayer->getPlayerDisplayName().str());
-			TheInGameUI->message( s );
+			TheGameLogic->postUIMessage( s );
 
 			AudioEventRTS sound = TheAudio->getMiscAudio()->m_beaconPlacedSound;
 			if (sound.getEventName().isEmpty())
@@ -2808,7 +2808,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 	else
 	{
 		// tell the user
-		TheInGameUI->message( TheGameText->fetch("GUI:BeaconPlacementFailed") );
+		TheGameLogic->postUIMessage( TheGameText->fetch("GUI:BeaconPlacementFailed") );
 
 		// play a sound
 		static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;

@@ -161,6 +161,8 @@ public:
 	void setAudioVolumeOverride(const AsciiString& eventName, Real volume);
 	void markControlBarDirty();
 	void markControlBarDirtyIfSelected(ObjectID id);
+	void postUIMessage(const UnicodeString& text);
+	void postUIMessageLabel(const AsciiString& label);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

@@ -225,7 +225,7 @@ msg.format( L"Added object '%S'(%d) to point '%d'",
 						obj->getTemplate()->getName().str(),
 						obj->getID(),
 						pointIndex );
-TheInGameUI->message( msg );
+TheGameLogic->postUIMessage( msg );
 */
 
 }
@@ -497,7 +497,7 @@ msg.format( L"Removed object '%S'(%d) from point '%d'",
 						obj->getTemplate()->getName().str(),
 						obj->getID(),
 						removeIndex );
-TheInGameUI->message( msg );
+TheGameLogic->postUIMessage( msg );
 */
 
 }
