@@ -5,6 +5,10 @@
 #include "Common/Player.h"
 #include "Common/Radar.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/Display.h"
+#include "GameClient/LookAtXlat.h"
+#include "GameClient/Mouse.h"
+#include "Common/GlobalData.h"
 #include "GameClient/Eva.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
@@ -353,6 +357,74 @@ void LogicEventPlayer::play(const StealthDetectionFeedback& feedback)
 	TheInGameUI->messageNoFormat(feedback.text);
 	if (feedback.hasEva && TheEva)
 		TheEva->setShouldPlay(feedback.eva);
+}
+
+void LogicEventPlayer::play(const ScriptUiCommand& command)
+{
+	using Kind = ScriptUiCommand::Kind;
+	switch (command.kind)
+	{
+	case Kind::PopupMessage:
+		TheInGameUI->popupMessage(command.name, command.x, command.y, command.width, command.flag, FALSE);
+		break;
+	case Kind::PlayMovieFullScreen:
+		TheDisplay->playMovie(command.name);
+		break;
+	case Kind::PlayMovieFullScreenCancelable:
+		if (TheDisplay)
+			TheDisplay->playMovie(command.name, command.flag);
+		break;
+	case Kind::PlayMovieRadar:
+		TheInGameUI->playMovie(command.name);
+		break;
+	case Kind::MilitarySubtitle:
+		TheInGameUI->militarySubtitle(command.name, command.x);
+		break;
+	case Kind::SetScriptUiHidden:
+		if (TheInGameUI)
+			TheInGameUI->setScriptUiHidden(command.flag);
+		break;
+	case Kind::DeselectAll:
+		if (TheInGameUI)
+			TheInGameUI->deselectAllDrawables();
+		break;
+	case Kind::SetBorderShroud:
+		TheDisplay->setBorderShroudLevel(command.flag ? TheGlobalData->m_shroudAlpha : TheGlobalData->m_clearAlpha);
+		break;
+	case Kind::SetSuperweaponDisplayEnabled:
+		TheInGameUI->setSuperweaponDisplayEnabledByScript(command.flag);
+		break;
+	case Kind::HideObjectSuperweaponDisplay:
+		if (Object* object = TheGameLogic->findObjectByID(command.objectID))
+			TheInGameUI->hideObjectSuperweaponDisplayByScript(object);
+		break;
+	case Kind::ShowObjectSuperweaponDisplay:
+		if (Object* object = TheGameLogic->findObjectByID(command.objectID))
+			TheInGameUI->showObjectSuperweaponDisplayByScript(object);
+		break;
+	case Kind::AddNamedTimer:
+		TheInGameUI->addNamedTimer(command.name, command.label, command.flag);
+		break;
+	case Kind::RemoveNamedTimer:
+		TheInGameUI->removeNamedTimer(command.name);
+		break;
+	case Kind::ShowNamedTimerDisplay:
+		TheInGameUI->showNamedTimerDisplay(command.flag);
+		break;
+	case Kind::DisableInput:
+		TheInGameUI->setInputEnabled(false);
+		TheMouse->setVisibility(false);
+		TheInGameUI->deselectAllDrawables();
+		TheInGameUI->clearAttackMoveToMode();
+		TheInGameUI->setWaypointMode(FALSE);
+		TheControlBar->deleteBuildTooltipLayout();
+		TheLookAtTranslator->resetModes();
+		break;
+	case Kind::EnableInput:
+		TheInGameUI->setInputEnabled(true);
+		TheMouse->setVisibility(true);
+		break;
+	}
 }
 
 void LogicEventPlayer::play(const ScriptCameraCommand& camera)

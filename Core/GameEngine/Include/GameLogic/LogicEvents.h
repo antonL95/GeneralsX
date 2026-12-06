@@ -315,6 +315,38 @@ struct ScriptCameraCommand
 	Bool flag = FALSE;
 };
 
+struct ScriptUiCommand
+{
+	enum class Kind
+	{
+		PopupMessage,
+		PlayMovieFullScreen,
+		PlayMovieFullScreenCancelable,
+		PlayMovieRadar,
+		MilitarySubtitle,
+		SetScriptUiHidden,
+		DeselectAll,
+		SetBorderShroud,
+		SetSuperweaponDisplayEnabled,
+		HideObjectSuperweaponDisplay,
+		ShowObjectSuperweaponDisplay,
+		AddNamedTimer,
+		RemoveNamedTimer,
+		ShowNamedTimerDisplay,
+		DisableInput,
+		EnableInput,
+	};
+
+	Kind kind = Kind::DeselectAll;
+	AsciiString name;
+	UnicodeString label;
+	ObjectID objectID = INVALID_ID;
+	Int x = 0;
+	Int y = 0;
+	Int width = 0;
+	Bool flag = FALSE;
+};
+
 struct DrawableStealthLook
 {
 	ObjectID objectID = INVALID_ID;
@@ -417,6 +449,7 @@ using LogicEvent = std::variant<
 	RadarObjectEvent,
 	StealthDetectionFeedback,
 	ScriptCameraCommand,
+	ScriptUiCommand,
 	DrawableStealthLook,
 	DrawableEffectiveOpacity,
 	DrawableSecondMaterialPassOpacity,
@@ -485,6 +518,7 @@ void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
 void play(const StealthDetectionFeedback& feedback);
 void play(const ScriptCameraCommand& camera);
+void play(const ScriptUiCommand& command);
 void play(const DrawableStealthLook& stealth);
 void play(const DrawableEffectiveOpacity& opacity);
 void play(const DrawableSecondMaterialPassOpacity& opacity);

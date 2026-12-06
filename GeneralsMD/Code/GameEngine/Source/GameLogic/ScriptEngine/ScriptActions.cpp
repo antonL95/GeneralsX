@@ -2657,7 +2657,14 @@ void ScriptActions::doDisplayText(const AsciiString& displayText)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doInGamePopupMessage( const AsciiString& message, Int x, Int y, Int width, Bool pause )
 {
-	TheInGameUI->popupMessage(message, x,y,width, pause, FALSE);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::PopupMessage;
+	command.name = message;
+	command.x = x;
+	command.y = y;
+	command.width = width;
+	command.flag = pause;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2834,7 +2841,10 @@ void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMoviePlayFullScreen(const AsciiString& movieName)
 {
-	TheDisplay->playMovie(movieName);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::PlayMovieFullScreen;
+	command.name = movieName;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2842,7 +2852,10 @@ void ScriptActions::doMoviePlayFullScreen(const AsciiString& movieName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMoviePlayRadar(const AsciiString& movieName)
 {
-	TheInGameUI->playMovie(movieName);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::PlayMovieRadar;
+	command.name = movieName;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2888,7 +2901,11 @@ void ScriptActions::doSpeechPlay(const AsciiString& speechName, Bool allowOverla
 	{
 		// Foreign versions can specify region specific subtitle strings if they want.
 		// English will have strings with / for easy translation, but they don't want to display.
-		TheInGameUI->militarySubtitle( subtitleLabel, SUBTITLE_DURATION );
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::MilitarySubtitle;
+		command.name = subtitleLabel;
+		command.x = SUBTITLE_DURATION;
+		TheGameLogic->postScriptUiCommand( command );
 	}
 }
 
@@ -3345,13 +3362,9 @@ void ScriptActions::doDisableInput()
 	if (!TheGlobalData->m_disableScriptedInputDisabling)
 #endif
 	{
-		TheInGameUI->setInputEnabled(false);
-		TheMouse->setVisibility(false);
-		TheInGameUI->deselectAllDrawables();
-		TheInGameUI->clearAttackMoveToMode();
-		TheInGameUI->setWaypointMode( FALSE );
-		TheControlBar->deleteBuildTooltipLayout();
-		TheLookAtTranslator->resetModes();
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::DisableInput;
+		TheGameLogic->postScriptUiCommand( command );
 	}
 }
 
@@ -3360,8 +3373,9 @@ void ScriptActions::doDisableInput()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doEnableInput()
 {
-	TheInGameUI->setInputEnabled(true);
-	TheMouse->setVisibility(true);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::EnableInput;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3369,10 +3383,10 @@ void ScriptActions::doEnableInput()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSetBorderShroud( Bool setting )
 {
-	if( setting )
-		TheDisplay->setBorderShroudLevel(TheGlobalData->m_shroudAlpha);
-	else
-		TheDisplay->setBorderShroudLevel(TheGlobalData->m_clearAlpha);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::SetBorderShroud;
+	command.flag = setting;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3924,7 +3938,11 @@ void ScriptActions::doMilitaryCaption(const AsciiString& briefing, Int duration)
 		duration = 1;
 #endif
 
-	TheInGameUI->militarySubtitle(briefing, duration);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::MilitarySubtitle;
+	command.name = briefing;
+	command.x = duration;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3998,7 +4016,10 @@ void ScriptActions::doNamedSetStoppingDistance(const AsciiString& unit, Real sto
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisableSpecialPowerDisplay()
 {
-	TheInGameUI->setSuperweaponDisplayEnabledByScript(false);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::SetSuperweaponDisplayEnabled;
+	command.flag = FALSE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4006,7 +4027,10 @@ void ScriptActions::doDisableSpecialPowerDisplay()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doEnableSpecialPowerDisplay()
 {
-	TheInGameUI->setSuperweaponDisplayEnabledByScript(true);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::SetSuperweaponDisplayEnabled;
+	command.flag = TRUE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4017,7 +4041,10 @@ void ScriptActions::doNamedHideSpecialPowerDisplay(const AsciiString& unit)
 	Object *theObj = TheScriptEngine->getUnitNamed( unit );
 	if (theObj)
 	{
-		TheInGameUI->hideObjectSuperweaponDisplayByScript(theObj);
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::HideObjectSuperweaponDisplay;
+		command.objectID = theObj->getID();
+		TheGameLogic->postScriptUiCommand( command );
 	}
 }
 
@@ -4029,7 +4056,10 @@ void ScriptActions::doNamedShowSpecialPowerDisplay(const AsciiString& unit)
 	Object *theObj = TheScriptEngine->getUnitNamed( unit );
 	if (theObj)
 	{
-		TheInGameUI->showObjectSuperweaponDisplayByScript(theObj);
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::ShowObjectSuperweaponDisplay;
+		command.objectID = theObj->getID();
+		TheGameLogic->postScriptUiCommand( command );
 	}
 }
 
@@ -4129,7 +4159,12 @@ void ScriptActions::doGiveMoney(const AsciiString& playerName, Int money)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisplayCounter(const AsciiString& counterName, const AsciiString& counterText)
 {
-	TheInGameUI->addNamedTimer(counterName, TheGameText->fetch(counterText), false);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::AddNamedTimer;
+	command.name = counterName;
+	command.label = TheGameText->fetch(counterText);
+	command.flag = FALSE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4137,7 +4172,10 @@ void ScriptActions::doDisplayCounter(const AsciiString& counterName, const Ascii
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doHideCounter(const AsciiString& counterName)
 {
-	TheInGameUI->removeNamedTimer(counterName);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::RemoveNamedTimer;
+	command.name = counterName;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4145,7 +4183,12 @@ void ScriptActions::doHideCounter(const AsciiString& counterName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisplayCountdownTimer(const AsciiString& timerName, const AsciiString& timerText)
 {
-	TheInGameUI->addNamedTimer(timerName, TheGameText->fetch(timerText), true);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::AddNamedTimer;
+	command.name = timerName;
+	command.label = TheGameText->fetch(timerText);
+	command.flag = TRUE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4153,7 +4196,10 @@ void ScriptActions::doDisplayCountdownTimer(const AsciiString& timerName, const 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doHideCountdownTimer(const AsciiString& timerName)
 {
-	TheInGameUI->removeNamedTimer(timerName);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::RemoveNamedTimer;
+	command.name = timerName;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4161,7 +4207,10 @@ void ScriptActions::doHideCountdownTimer(const AsciiString& timerName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doDisableCountdownTimerDisplay()
 {
-	TheInGameUI->showNamedTimerDisplay(FALSE);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::ShowNamedTimerDisplay;
+	command.flag = FALSE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4169,7 +4218,10 @@ void ScriptActions::doDisableCountdownTimerDisplay()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doEnableCountdownTimerDisplay()
 {
-	TheInGameUI->showNamedTimerDisplay(TRUE);
+	ScriptUiCommand command;
+	command.kind = ScriptUiCommand::Kind::ShowNamedTimerDisplay;
+	command.flag = TRUE;
+	TheGameLogic->postScriptUiCommand( command );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -8102,8 +8154,13 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			closeWindows(FALSE);
 			if (TheGameLogic)
 				TheGameLogic->closeWindows();
-			if (TheDisplay)
-				TheDisplay->playMovie(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt() != 0);
+			{
+				ScriptUiCommand command;
+				command.kind = ScriptUiCommand::Kind::PlayMovieFullScreenCancelable;
+				command.name = pAction->getParameter(0)->getString();
+				command.flag = pAction->getParameter(1)->getInt() != 0;
+				TheGameLogic->postScriptUiCommand( command );
+			}
 			return;
 		case ScriptAction::SOUND_PLAY_NAMED:
 			doSoundPlayFromNamed(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
@@ -8286,13 +8343,20 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::HIDE_UI:
 		case ScriptAction::SHOW_UI:
-			if (TheInGameUI)
-				TheInGameUI->setScriptUiHidden(pAction->getActionType() == ScriptAction::HIDE_UI);
+			{
+				ScriptUiCommand command;
+				command.kind = ScriptUiCommand::Kind::SetScriptUiHidden;
+				command.flag = pAction->getActionType() == ScriptAction::HIDE_UI;
+				TheGameLogic->postScriptUiCommand( command );
+			}
 			return;
 
 		case ScriptAction::DESELECT:
-			if (TheInGameUI)
-				TheInGameUI->deselectAllDrawables();
+			{
+				ScriptUiCommand command;
+				command.kind = ScriptUiCommand::Kind::DeselectAll;
+				TheGameLogic->postScriptUiCommand( command );
+			}
 			return;
 
 		case ScriptAction::CAMERA_LETTERBOX_BEGIN:

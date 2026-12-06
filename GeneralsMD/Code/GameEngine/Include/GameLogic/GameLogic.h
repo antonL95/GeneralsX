@@ -75,6 +75,7 @@ class LogicEventBuffer;
 struct RetailEvaEvent;
 struct StealthDetectionFeedback;
 struct ScriptCameraCommand;
+struct ScriptUiCommand;
 struct RGBColor;
 class FXList;
 struct ParticleSpawn;
@@ -172,6 +173,7 @@ public:
 	void postUIMessageLabel(const AsciiString& label);
 	void createRadarEvent(const Coord3D& position, RadarEventType type);
 	void tryRadarEvent(RadarEventType type, const Coord3D& position);
+	void postScriptUiCommand(const ScriptUiCommand& command);
 	void postScriptCameraCommand(const ScriptCameraCommand& command);
 	void postStealthDetectionFeedback(const StealthDetectionFeedback& feedback);
 	void tryRadarUnderAttackEvent(ObjectID id);

@@ -400,6 +400,14 @@ void GameLogic::postUIMessageLabel(const AsciiString& label)
 		LogicEventPlayer::play(message);
 }
 
+void GameLogic::postScriptUiCommand(const ScriptUiCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}
+
 void GameLogic::postScriptCameraCommand(const ScriptCameraCommand& command)
 {
 	if (buffersClientEvents())
