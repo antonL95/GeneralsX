@@ -7,6 +7,7 @@
 #include <chrono>
 #include <memory>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <thread>
 #include <vector>
@@ -439,5 +440,95 @@ TEST(VulkanShaders, RefusesTexturesOutsideTheInterfaceSlotMask)
 			EXPECT_NE(error.find("outside its interface"), std::string::npos) << error;
 		}
 	}
+}
+
+const char *VertexWithClipDistance = R"(#version 450
+layout(std140, set = 0, binding = 0) uniform ClipDistances
+{
+	vec4 distances;
+} u;
+void main()
+{
+	const vec2 corners[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+	gl_Position = vec4(corners[gl_VertexIndex], 0.5, 1.0);
+	gl_ClipDistance[0] = u.distances[gl_VertexIndex];
+}
+)";
+
+std::uint32_t Covered_Clip_Pixels(Device &device, const float (&distances)[3])
+{
+	std::string error;
+	const ShaderId vertex = Make_Shader(device, Compile(VertexWithClipDistance, false), ShaderStage::Vertex, &error);
+	const ShaderId pixel = Make_Shader(device, Compile(PixelConstant, true), ShaderStage::Pixel, &error);
+	EXPECT_TRUE(vertex && pixel) << error;
+	if (!vertex || !pixel)
+		return 0;
+	TextureDesc targetDesc;
+	targetDesc.format = PixelFormat::RGBA8;
+	targetDesc.width = 4;
+	targetDesc.height = 4;
+	targetDesc.usage = TextureUsage::ColorTarget | TextureUsage::CopySource;
+	const TextureId target = device.Create_Texture(targetDesc);
+	EXPECT_TRUE(target);
+	PipelineDesc desc;
+	desc.vertexShader = vertex;
+	desc.pixelShader = pixel;
+	desc.raster.cull = CullMode::None;
+	desc.targets.colorCount = 1;
+	desc.targets.color[0] = PixelFormat::RGBA8;
+	const PipelineId pipeline = device.Create_Pipeline(desc, &error);
+	EXPECT_TRUE(pipeline) << error;
+	if (!pipeline)
+		return 0;
+
+	device.Begin_Frame();
+	const auto ubo = device.Allocate_Transient(BufferUsage::Uniform, 16);
+	const float payload[4] = {distances[0], distances[1], distances[2], 0.0f};
+	std::memcpy(ubo.cpu, payload, sizeof(payload));
+	PassDesc pass;
+	pass.colorCount = 1;
+	pass.color[0].texture = target;
+	pass.color[0].load = LoadAction::Clear;
+	device.Begin_Pass(pass);
+	device.Set_Viewport({0.0f, 0.0f, 4.0f, 4.0f, 0.0f, 1.0f});
+	device.Set_Pipeline(pipeline);
+	device.Set_Uniforms(ShaderStage::Vertex, {ubo.buffer, ubo.offset, sizeof(payload)});
+	device.Draw({3});
+	device.End_Pass();
+	device.End_Frame();
+
+	const ReadbackId read = device.Read_Texture(target, {.width = 4, .height = 4});
+	EXPECT_TRUE(read);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	while (!device.Readback_Ready(read) && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(1));
+	std::vector<std::uint32_t> pixels(16, 0);
+	EXPECT_TRUE(device.Take_Readback(read, pixels.data(), 16));
+	device.Release_Texture(target);
+	std::uint32_t covered = 0;
+	for (std::uint32_t px : pixels)
+		covered += px != 0 ? 1u : 0u;
+	return covered;
+}
+
+TEST(VulkanClip, ZeroDistanceDoesNotClip)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_EQ(Covered_Clip_Pixels(*device, {0.0f, 0.0f, 0.0f}), 16u);
+}
+
+TEST(VulkanClip, NegativeDistanceClips)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_EQ(Covered_Clip_Pixels(*device, {-1.0f, -1.0f, -1.0f}), 0u);
+}
+
+TEST(VulkanClip, VertexOnThePlaneKeepsTheTriangle)
+{
+	auto device = Make_Device();
+	ASSERT_TRUE(device);
+	EXPECT_EQ(Covered_Clip_Pixels(*device, {0.0f, 1.0f, 1.0f}), 16u);
 }
 }
