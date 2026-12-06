@@ -15,6 +15,8 @@ FaramirFunctions OnCreated OnFaramirCreated hide BODY
 FaramirFunctions OnCreated OnFaramirCreated hide BODYDUSTER
 FaramirFunctions OnCreated OnFaramirCreated upgrade Upgrade_AmrothKnights
 FortressFunctions OnCreated OnFortressCreated geometry HighTowerGeom
+GuldurFountFunctions OnCreated OnGuldurFountGarrisoned upgrade Upgrade_MiniHordeLvl6
+GuldurFountFunctions OnCreated OnGuldurFountGarrisoned upgrade Upgrade_MiniHordeLvl7
 GuldurFountFunctions Garrisoned OnGuldurFountGarrisoned upgrade Upgrade_MiniHordeLvl6
 GuldurFountFunctions Garrisoned OnGuldurFountGarrisoned upgrade Upgrade_MiniHordeLvl7
 DormitoryFunctions OnBuildVariation OnDormitoryBuildVariation geometry VersionOne
@@ -31,7 +33,11 @@ ROWS
         "259 lua-creation-bulk Player_1 ArnorGarrisonTowerExpansion 0 $manifest 3310 2900" \
         "260 lua-creation-bulk Player_1 GuldurFountOfCorruption 0 $manifest 3310 2900" \
         "261 lua-creation-bulk Player_1 RhunVariagHorseArcher 0 $manifest 3310 2900" \
-        "270 lua-creation-bulk Player_1 LastAllianceTower 0 $manifest 3310 2900"
+        "270 lua-creation-bulk Player_1 LastAllianceTower 0 $manifest 3310 2900" \
+        "272 create Player_1 GuldurFountOfCorruption 0 3310,2900,0" \
+        "273 create Player_1 GuldurEntwife 0 3330,2900,0" \
+        "274 pkg31-ai-enter Player_1 GuldurEntwife 0 Player_1:GuldurFountOfCorruption:0" \
+        "360 lua-creation-bulk Player_1 GuldurFountOfCorruption 0 snapshot:$manifest 3310 2900"
 }
 
 check() {
@@ -61,6 +67,9 @@ check() {
     fi
     if covers 270; then
         expect 'TEST lua creation sample template=LastAllianceTower trial=3 event=OnBuildingComplete state=1' || return 1
+    fi
+    if covers 360; then
+        expect 'TEST lua creation saved template=GuldurFountOfCorruption frame=360 state=01' || return 1
     fi
 }
 
