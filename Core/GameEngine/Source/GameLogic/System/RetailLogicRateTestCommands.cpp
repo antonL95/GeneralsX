@@ -12,6 +12,18 @@ namespace
 {
 void handleLogicRateNetRefusal(const RetailTestCommands::Context& ctx)
 {
+	if (TheLAN)
+		return;
+
+	class JoinProbe : public LANAPI
+	{
+	public:
+		ReturnType lastReturn = RET_OK;
+		UnsignedInt GetLocalIP() override { return 0x7F000001u; }
+		void OnGameJoin(ReturnType ret, LANGameInfo*) override { lastReturn = ret; }
+	} probe;
+	TheLAN = &probe;
+
 	LANGameInfo host5;
 	host5.enterGame();
 	host5.setMap("maps/test/test.map");
@@ -38,14 +50,9 @@ void handleLogicRateNetRefusal(const RetailTestCommands::Context& ctx)
 	parsed30.enterGame();
 	const Bool ok30 = ParseAsciiStringToGameInfo(&parsed30, wire30);
 
-	class JoinProbe : public LANAPI
-	{
-	public:
-		ReturnType lastReturn = RET_OK;
-		void OnGameJoin(ReturnType ret, LANGameInfo*) override { lastReturn = ret; }
-	} probe;
 	probe.RequestGameJoin(&parsed5);
 	const Bool joinRefused = probe.lastReturn == LANAPIInterface::RET_CRC_MISMATCH;
+	TheLAN = nullptr;
 
 	std::fprintf(stderr, "TEST logic-rate-net frame=%u ok5=%d rate5=%d hasLR5=%d ok30=%d rate30=%d hasLR30=%d joinRefused=%d\n",
 		ctx.frame, ok5 ? 1 : 0, parsed5.getLogicFramesPerSecond(),
