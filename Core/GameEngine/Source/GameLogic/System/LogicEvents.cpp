@@ -299,3 +299,48 @@ void GameLogic::addFloatingText(const UnicodeString& text, const Coord3D& positi
 	else
 		LogicEventPlayer::play(floating);
 }
+
+void GameLogic::enableDrawableAmbientSoundFromScript(ObjectID id, Bool enable)
+{
+	const DrawableAmbientSoundEnabled ambient{id, enable};
+	if (buffersClientEvents())
+		m_clientEvents->append(ambient);
+	else
+		LogicEventPlayer::play(ambient);
+}
+
+void GameLogic::pauseAmbientAudio(Bool pausing)
+{
+	const AudioPauseAmbient pause{pausing};
+	if (buffersClientEvents())
+		m_clientEvents->append(pause);
+	else
+		LogicEventPlayer::play(pause);
+}
+
+void GameLogic::stopAudioHandle(UnsignedInt handle)
+{
+	const AudioStopHandle stop{handle};
+	if (buffersClientEvents())
+		m_clientEvents->append(stop);
+	else
+		LogicEventPlayer::play(stop);
+}
+
+void GameLogic::stopAudioNamed(const AsciiString& eventName)
+{
+	const AudioStopNamed stop{eventName};
+	if (buffersClientEvents())
+		m_clientEvents->append(stop);
+	else
+		LogicEventPlayer::play(stop);
+}
+
+void GameLogic::setAudioVolumeOverride(const AsciiString& eventName, Real volume)
+{
+	const AudioVolumeOverride overrideVolume{eventName, volume};
+	if (buffersClientEvents())
+		m_clientEvents->append(overrideVolume);
+	else
+		LogicEventPlayer::play(overrideVolume);
+}

@@ -398,13 +398,7 @@ void ScriptActions::doEnableObjectSound(const AsciiString& objectName, Bool enab
 		return;
 	}
 
-	Drawable *drawable = object->getDrawable();
-	if ( !drawable )
-	{
-		return;
-	}
-
-  drawable->enableAmbientSoundFromScript( enable );
+	TheGameLogic->enableDrawableAmbientSoundFromScript(object->getID(), enable);
 }
 
 
@@ -3367,27 +3361,19 @@ void ScriptActions::doResumeSupplyTruckingForIdleUnits(const AsciiString& player
 //-------------------------------------------------------------------------------------------------
 /** doAmbientSoundsPause */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doAmbientSoundsPause(Bool pausing)	// if true, then pause, if false then resume.
+void ScriptActions::doAmbientSoundsPause(Bool pausing)
 {
-	TheAudio->pauseAmbient(pausing);
+	TheGameLogic->pauseAmbientAudio(pausing);
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doMusicTrackChange */
-//-------------------------------------------------------------------------------------------------
 void ScriptActions::doMusicTrackChange(const AsciiString& newTrackName, Bool fadeout, Bool fadein)
 {
-	// Stop playing the music
-	if (fadeout) {
-		TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
-	} else {
-		TheAudio->removeAudioEvent(AHSV_StopTheMusic);
-	}
+	TheGameLogic->stopAudioHandle(fadeout ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
 
 	AudioEventRTS event(newTrackName);
 	event.setShouldFade(fadein);
 	event.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
-	TheAudio->addAudioEvent(&event);
+	TheGameLogic->playSound(event);
 
 	TheScriptEngine->setCurrentTrackName(newTrackName);
 }
@@ -5190,15 +5176,12 @@ void ScriptActions::doSoundRemoveAllDisabled()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSoundRemoveType( const AsciiString& soundEventName )
 {
-	TheAudio->removeAudioEvent( soundEventName );
+	TheGameLogic->stopAudioNamed( soundEventName );
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doSoundOverrideVolume */
-//-------------------------------------------------------------------------------------------------
 void ScriptActions::doSoundOverrideVolume( const AsciiString& soundEventName, Real newVolume )
 {
-	TheAudio->setAudioEventVolumeOverride(soundEventName, newVolume / 100.0f);
+	TheGameLogic->setAudioVolumeOverride(soundEventName, newVolume / 100.0f);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -199,6 +199,33 @@ struct FloatingTextEvent
 	Int color = 0;
 };
 
+struct DrawableAmbientSoundEnabled
+{
+	ObjectID objectID = INVALID_ID;
+	Bool enable = TRUE;
+};
+
+struct AudioPauseAmbient
+{
+	Bool pausing = FALSE;
+};
+
+struct AudioStopHandle
+{
+	UnsignedInt handle = 0;
+};
+
+struct AudioStopNamed
+{
+	AsciiString eventName;
+};
+
+struct AudioVolumeOverride
+{
+	AsciiString eventName;
+	Real volume = 1.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -228,7 +255,12 @@ using LogicEvent = std::variant<
 	DrawableAnimationLoopDuration,
 	DrawableAnimationCompletionTime,
 	DrawableAnimationFrame,
-	FloatingTextEvent>;
+	FloatingTextEvent,
+	DrawableAmbientSoundEnabled,
+	AudioPauseAmbient,
+	AudioStopHandle,
+	AudioStopNamed,
+	AudioVolumeOverride>;
 
 class LogicEventBuffer
 {
@@ -276,5 +308,10 @@ void play(const DrawableAnimationLoopDuration& anim);
 void play(const DrawableAnimationCompletionTime& anim);
 void play(const DrawableAnimationFrame& anim);
 void play(const FloatingTextEvent& text);
+void play(const DrawableAmbientSoundEnabled& ambient);
+void play(const AudioPauseAmbient& pause);
+void play(const AudioStopHandle& stop);
+void play(const AudioStopNamed& stop);
+void play(const AudioVolumeOverride& volume);
 void play(const LogicEvent& event);
 }

@@ -253,6 +253,38 @@ void LogicEventPlayer::play(const FloatingTextEvent& text)
 		TheInGameUI->addFloatingText(text.text, &text.position, text.color);
 }
 
+void LogicEventPlayer::play(const DrawableAmbientSoundEnabled& ambient)
+{
+	Object* object = TheGameLogic->findObjectByID(ambient.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->enableAmbientSoundFromScript(ambient.enable);
+}
+
+void LogicEventPlayer::play(const AudioPauseAmbient& pause)
+{
+	if (TheAudio)
+		TheAudio->pauseAmbient(pause.pausing);
+}
+
+void LogicEventPlayer::play(const AudioStopHandle& stop)
+{
+	if (TheAudio)
+		TheAudio->removeAudioEvent(stop.handle);
+}
+
+void LogicEventPlayer::play(const AudioStopNamed& stop)
+{
+	if (TheAudio)
+		TheAudio->removeAudioEvent(stop.eventName);
+}
+
+void LogicEventPlayer::play(const AudioVolumeOverride& volume)
+{
+	if (TheAudio)
+		TheAudio->setAudioEventVolumeOverride(volume.eventName, volume.volume);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

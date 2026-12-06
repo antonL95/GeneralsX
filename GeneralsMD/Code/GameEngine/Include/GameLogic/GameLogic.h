@@ -154,6 +154,11 @@ public:
 	void setDrawableAnimationCompletionTime(ObjectID id, UnsignedInt numFrames);
 	void setDrawableAnimationFrame(ObjectID id, Int frame);
 	void addFloatingText(const UnicodeString& text, const Coord3D& position, Int color);
+	void enableDrawableAmbientSoundFromScript(ObjectID id, Bool enable);
+	void pauseAmbientAudio(Bool pausing);
+	void stopAudioHandle(UnsignedInt handle);
+	void stopAudioNamed(const AsciiString& eventName);
+	void setAudioVolumeOverride(const AsciiString& eventName, Real volume);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)
