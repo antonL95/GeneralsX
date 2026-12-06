@@ -2678,7 +2678,12 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const
 	UnicodeString uStr = TheGameText->fetch( displayText );
 	AsciiString aStr;
 	aStr.translate( uStr );
-	TheDisplay->setCinematicText( aStr );
+	{
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::SetCinematicText;
+		command.name = aStr;
+		TheGameLogic->postScriptUiCommand( command );
+	}
 
 	// Gets the font info from parsing through fontType
 
@@ -2719,13 +2724,23 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const
 		bold = TRUE;
 
 	// phew, now set as new font
-	GameFont *font = TheFontLibrary->getFont( fontName,
-		TheGlobalLanguageData->adjustFontSize(size), bold );
-	TheDisplay->setCinematicFont( font );
+	{
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::SetCinematicFont;
+		command.name = fontName;
+		command.x = size;
+		command.flag = bold;
+		TheGameLogic->postScriptUiCommand( command );
+	}
 
 	// set time
 	Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
-	TheDisplay->setCinematicTextFrames( frames );
+	{
+		ScriptUiCommand command;
+		command.kind = ScriptUiCommand::Kind::SetCinematicFrames;
+		command.x = frames;
+		TheGameLogic->postScriptUiCommand( command );
+	}
 }
 //-------------------------------------------------------------------------------------------------
 /** doCameoFlash */
@@ -7813,17 +7828,24 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doPlaySoundEffectAt(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
 		case ScriptAction::DIM_WORLD_LIGHTS:
-			if (TheGameClient)
 			{
 				const RGBColor color = {pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(),
 					pAction->getParameter(2)->getReal()};
-				TheGameClient->setScriptWorldLight(color, pAction->getParameter(3)->getReal());
+				ScriptUiCommand command;
+				command.kind = ScriptUiCommand::Kind::SetWorldLight;
+				command.color = color;
+				command.amount = pAction->getParameter(3)->getReal();
+				TheGameLogic->postScriptUiCommand( command );
 			}
 			return;
 
 		case ScriptAction::RESTORE_WORLD_LIGHTS:
-			if (TheGameClient)
-				TheGameClient->setScriptWorldLight(GameClient::defaultWorldLight, pAction->getParameter(0)->getReal());
+			{
+				ScriptUiCommand command;
+				command.kind = ScriptUiCommand::Kind::RestoreWorldLight;
+				command.amount = pAction->getParameter(0)->getReal();
+				TheGameLogic->postScriptUiCommand( command );
+			}
 			return;
 
 		case ScriptAction::SET_INFANTRY_LIGHTING_OVERRIDE:

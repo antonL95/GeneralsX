@@ -15,6 +15,8 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/GameFont.h"
+#include "GameClient/GlobalLanguage.h"
 #include "GameClient/RetailEva.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
@@ -423,6 +425,23 @@ void LogicEventPlayer::play(const ScriptUiCommand& command)
 	case Kind::EnableInput:
 		TheInGameUI->setInputEnabled(true);
 		TheMouse->setVisibility(true);
+		break;
+	case Kind::SetCinematicText:
+		TheDisplay->setCinematicText(command.name);
+		break;
+	case Kind::SetCinematicFont:
+		TheDisplay->setCinematicFont(TheFontLibrary->getFont(command.name, TheGlobalLanguageData->adjustFontSize(command.x), command.flag));
+		break;
+	case Kind::SetCinematicFrames:
+		TheDisplay->setCinematicTextFrames(command.x);
+		break;
+	case Kind::SetWorldLight:
+		if (TheGameClient)
+			TheGameClient->setScriptWorldLight(command.color, command.amount);
+		break;
+	case Kind::RestoreWorldLight:
+		if (TheGameClient)
+			TheGameClient->setScriptWorldLight(GameClient::defaultWorldLight, command.amount);
 		break;
 	}
 }

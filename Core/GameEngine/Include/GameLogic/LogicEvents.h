@@ -345,6 +345,11 @@ struct ScriptUiCommand
 		ShowNamedTimerDisplay,
 		DisableInput,
 		EnableInput,
+		SetCinematicText,
+		SetCinematicFont,
+		SetCinematicFrames,
+		SetWorldLight,
+		RestoreWorldLight,
 	};
 
 	Kind kind = Kind::DeselectAll;
@@ -355,6 +360,8 @@ struct ScriptUiCommand
 	Int y = 0;
 	Int width = 0;
 	Bool flag = FALSE;
+	RGBColor color{};
+	Real amount = 0.0f;
 };
 
 struct DrawableStealthLook
