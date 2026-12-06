@@ -172,11 +172,11 @@ int playSound(lua_State* state)
 {
 	Object* object = getObject(state, 1);
 	const char* name = getName(state, 2);
-	if (object && name && TheAudio)
+	if (object && name && TheGameLogic)
 	{
 		AudioEventRTS sound(name);
 		sound.setObjectID(object->getID());
-		TheAudio->addAudioEvent(&sound);
+		TheGameLogic->playSound(sound);
 	}
 	return 0;
 }

@@ -3555,10 +3555,9 @@ void Player::addRadar( Bool disableProof )
 
 	if( !hadRadar && hasRadar()	&& okToPlayRadarEdgeSound() )
 	{
-		// This player just got radar, so play the "You have Radar!" sound
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOnlineSound;
 		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheAudio->addAudioEvent(&soundToPlay);
+		TheGameLogic->playSound(soundToPlay);
 	}
 }
 
@@ -3578,10 +3577,9 @@ void Player::removeRadar( Bool disableProof )
 
 	if( hadRadar && !hasRadar()	&& okToPlayRadarEdgeSound() )
 	{
-		// This player just lost radar, so play the "You lost Radar!" sound
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOfflineSound;
 		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheAudio->addAudioEvent(&soundToPlay);
+		TheGameLogic->playSound(soundToPlay);
 	}
 }
 
@@ -3594,10 +3592,9 @@ void Player::disableRadar()
 	if( hadRadar &&
 		!hasRadar() && okToPlayRadarEdgeSound() )
 	{
-		// This player just lost radar, so play the "You lost Radar!" sound
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOfflineSound;
 		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheAudio->addAudioEvent(&soundToPlay);
+		TheGameLogic->playSound(soundToPlay);
 	}
 }
 
@@ -3609,10 +3606,9 @@ void Player::enableRadar()
 
 	if( !hadRadar && hasRadar() && okToPlayRadarEdgeSound() )
 	{
-		// This player just got radar, so play the "You have Radar!" sound
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOnlineSound;
 		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheAudio->addAudioEvent(&soundToPlay);
+		TheGameLogic->playSound(soundToPlay);
 	}
 }
 
