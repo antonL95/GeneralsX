@@ -831,7 +831,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	std::array<Register, 6> directional{};
 	std::array<Register, 3> point{{{}, {}, {1.0f, 0.0f, 0.0f, 0.0f}}};
 	unsigned numDirectional = 0;
-	const RGBColor weatherScale = TheSnowManager ? TheSnowManager->getRetailCloudyLightScale() : RGBColor{1.0f, 1.0f, 1.0f};
+	const RGBColor weatherScale = SnowManager::drawSnapshot().cloudyLightScale;
 	bool havePoint = false;
 	for (Int i = 0; i < lights->Get_Light_Count(); ++i)
 	{

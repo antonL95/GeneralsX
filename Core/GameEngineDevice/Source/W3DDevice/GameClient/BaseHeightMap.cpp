@@ -1909,13 +1909,8 @@ Int BaseHeightMapRenderObjClass::initHeightData(Int x, Int y, WorldHeightMap *pM
 
 CloudMapTerrainTextureClass *BaseHeightMapRenderObjClass::peekCloudTexture()
 {
-	if (TheSnowManager && TheSnowManager->isRetailCloudyActive() && TheWeatherSetting &&
-		TheWeatherSetting->m_darkCloudTexture.isNotEmpty())
-	{
-		if (!m_retailDarkCloudTexture)
-			m_retailDarkCloudTexture = NEW CloudMapTerrainTextureClass(TheWeatherSetting->m_darkCloudTexture);
+	if (SnowManager::drawSnapshot().cloudyActive && m_retailDarkCloudTexture)
 		return m_retailDarkCloudTexture;
-	}
 	return m_stageTwoTexture;
 }
 
@@ -2766,6 +2761,9 @@ flushVertexBuffer1:
 
 void BaseHeightMapRenderObjClass::prepareDraw()
 {
+	if (SnowManager::drawSnapshot().cloudyActive && TheWeatherSetting &&
+		TheWeatherSetting->m_darkCloudTexture.isNotEmpty() && !m_retailDarkCloudTexture)
+		m_retailDarkCloudTexture = NEW CloudMapTerrainTextureClass(TheWeatherSetting->m_darkCloudTexture);
 	if (m_map && Scene && m_treeBuffer)
 		m_treeBuffer->prepareDraw();
 	if (m_map && Scene && m_bridgeBuffer && TheTerrainLogic)

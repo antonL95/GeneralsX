@@ -1661,7 +1661,7 @@ void TerrainShader2Stage::updateCloud()
 		? weather->m_cloudOffsetPerSecond : Coord2D{m_xSlidePerSecond, m_ySlidePerSecond};
 	const bool scrollDarkCloud = weather && weather->m_cloudScrollSpeed &&
 		std::isfinite(weather->m_cloudEffectAngle) && weather->m_darkCloudTexture.isNotEmpty() &&
-		TheSnowManager && TheSnowManager->isRetailCloudyActive();
+		SnowManager::drawSnapshot().cloudyActive;
 	if (scrollDarkCloud)
 	{
 		const Real angle = DEG_TO_RADF(std::remainder(weather->m_cloudEffectAngle, 360.0f));

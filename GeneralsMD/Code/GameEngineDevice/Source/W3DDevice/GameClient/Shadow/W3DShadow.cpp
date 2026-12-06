@@ -267,8 +267,8 @@ void W3DShadowManager::setLightPosition(Int lightIndex, Real x, Real y, Real z)
 
 UnsignedInt W3DShadowManager::getShadowColor() const
 {
-	UnsignedInt lightning = 0;
-	return TheSnowManager && TheSnowManager->getRetailLightningShadowColor(lightning) ? lightning : m_shadowColor;
+	const auto &weather = SnowManager::drawSnapshot();
+	return weather.hasLightningShadowColor ? weather.lightningShadowColor : m_shadowColor;
 }
 
 void W3DShadowManager::setTimeOfDay(TimeOfDay tod)

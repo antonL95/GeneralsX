@@ -454,6 +454,35 @@ Bool SnowManager::getRetailLightningShadowColor(UnsignedInt &color) const
 	return TRUE;
 }
 
+namespace
+{
+SnowManager::RenderSnapshot s_drawSnapshot;
+}
+
+void SnowManager::prepareDrawSnapshot()
+{
+	RenderSnapshot snapshot;
+	if (TheSnowManager)
+	{
+		snapshot.cloudyActive = TheSnowManager->isRetailCloudyActive();
+		snapshot.cloudyLightScale = TheSnowManager->getRetailCloudyLightScale();
+		snapshot.lightningIntensity = TheSnowManager->getRetailLightningIntensity();
+		snapshot.hasLightningShadowRay = TheSnowManager->getRetailLightningShadowRay(snapshot.lightningShadowRay);
+		snapshot.hasLightningShadowColor = TheSnowManager->getRetailLightningShadowColor(snapshot.lightningShadowColor);
+	}
+	s_drawSnapshot = snapshot;
+}
+
+void SnowManager::resetDrawSnapshot()
+{
+	s_drawSnapshot = RenderSnapshot{};
+}
+
+const SnowManager::RenderSnapshot& SnowManager::drawSnapshot()
+{
+	return s_drawSnapshot;
+}
+
 void SnowManager::pickRetailLightningShadowRay()
 {
 	const auto &positions = TheWeatherSetting->m_cloudLightningLightPositions;
@@ -557,6 +586,7 @@ void SnowManager::reset()
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
 	if (m_retailWeather)
 		resetRetailSpellRain();
+	resetDrawSnapshot();
 }
 
 SnowManager::~SnowManager()

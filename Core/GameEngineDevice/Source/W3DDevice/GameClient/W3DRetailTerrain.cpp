@@ -159,12 +159,13 @@ void HeightMapRenderObjClass::loadRetailTerrainPass(void *device)
 void HeightMapRenderObjClass::prepareDraw()
 {
 	BaseHeightMapRenderObjClass::prepareDraw();
-	m_preparedLightScale = TheSnowManager ? TheSnowManager->getRetailCloudyLightScale() : RGBColor{1.0f, 1.0f, 1.0f};
+	const auto &weather = SnowManager::drawSnapshot();
+	m_preparedLightScale = weather.cloudyLightScale;
 #if RTS_ZEROHOUR
 	if (TheGameClient)
 		m_preparedLightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
 #endif
-	m_preparedLightningIntensity = TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f;
+	m_preparedLightningIntensity = weather.lightningIntensity;
 	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup)
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())

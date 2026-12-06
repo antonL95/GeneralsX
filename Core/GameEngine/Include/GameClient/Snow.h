@@ -155,6 +155,21 @@ class SnowManager : public SubsystemInterface
 	Bool getRetailLightningShadowRay(Vector3 &ray) const;
 	Bool getRetailLightningShadowColor(UnsignedInt &color) const;
 
+	struct RenderSnapshot
+	{
+		Bool cloudyActive = FALSE;
+		RGBColor cloudyLightScale = {1.0f, 1.0f, 1.0f};
+		Real lightningIntensity = 0.0f;
+		Bool hasLightningShadowRay = FALSE;
+		Vector3 lightningShadowRay = {0.0f, 0.0f, 0.0f};
+		Bool hasLightningShadowColor = FALSE;
+		UnsignedInt lightningShadowColor = 0;
+	};
+
+	static void prepareDrawSnapshot();
+	static void resetDrawSnapshot();
+	static const RenderSnapshot& drawSnapshot();
+
   protected :
 
 	Bool isPrecipitationEnabled() const;

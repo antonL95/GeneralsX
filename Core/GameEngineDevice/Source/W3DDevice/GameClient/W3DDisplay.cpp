@@ -89,6 +89,7 @@ static void drawFramerateBar();
 #include "Common/LocalFileSystem.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameClient/Snow.h"
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -1446,6 +1447,7 @@ void W3DDisplay::reset()
 	W3DBuffDraw::reset();
 
 	Display::reset();
+	SnowManager::resetDrawSnapshot();
 	m_preparedShadowCameraPos = {0.0f, 0.0f, 0.0f};
 	m_hasPreparedShadowCameraPos = FALSE;
 	if (m_cinematicDisplayString)
@@ -2364,6 +2366,8 @@ void W3DDisplay::prepareDraw()
 	const Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
 	if (!freezeTime && TheScriptEngine->isTimeFast())
 		return;
+
+	SnowManager::prepareDrawSnapshot();
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)

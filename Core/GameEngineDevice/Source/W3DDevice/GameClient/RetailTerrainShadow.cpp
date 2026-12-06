@@ -557,7 +557,10 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 	m_width = m_height = m_viewDistance;
 	const auto &sun = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay][0].lightPos;
 	Vector3 ray(sun.x, sun.y, sun.z);
-	const Bool lightning = TheSnowManager && TheSnowManager->getRetailLightningShadowRay(ray);
+	const auto &weather = SnowManager::drawSnapshot();
+	const Bool lightning = weather.hasLightningShadowRay;
+	if (lightning)
+		ray = weather.lightningShadowRay;
 	if (ray.Z >= -0.01f || !prepare(std::clamp(size, 256, 4096)))
 		return;
 

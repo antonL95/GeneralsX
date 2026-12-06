@@ -1107,7 +1107,7 @@ private:
 void RTS3DScene::Render(RenderInfoClass & rinfo)
 {
 	const ScopedLightningPulse lightningPulse(m_numGlobalLights > 0 ? m_globalLight[0] : nullptr,
-		TheSnowManager ? TheSnowManager->getRetailLightningIntensity() : 0.0f);
+		SnowManager::drawSnapshot().lightningIntensity);
 	//USE_PERF_TIMER(NonTerrainRender)
 	DX8Wrapper::Set_Fog(FogEnabled, FogColor, FogStart, FogEnd);
 
