@@ -3159,8 +3159,11 @@ AGAIN:
 				if( TheMouse && !UiTest::isActive() )
 					{
 					TheMouse->DRAW();
-						if (m_layerInterface)
-							m_layerInterface->Capture_Cursor(*TheMouse);
+					static const bool forceInFrameCursor = std::getenv("GENERALSX_LAYER_INFRAME_CURSOR") != nullptr;
+					const bool captureLayerCursor = forceInFrameCursor ||
+						(TheGameLogic && PictureDump::Wanted(TheGameLogic->getFrame()));
+					if (m_layerInterface && captureLayerCursor)
+						m_layerInterface->Capture_Cursor(*TheMouse);
 					}
 
 				if ( m_videoStream && m_videoBuffer )
