@@ -168,7 +168,7 @@ inline DWORD F2DW(FLOAT f) { return *((DWORD*)&f); }
 #define DX8CALL_HRES(x,res) DX8_Assert(); res = DX8Wrapper::_Get_D3D_Device8()->x; DX8_ErrorCode(res); DX8Wrapper::Increment_DX8_CallCount();
 #define DX8CALL(x) DX8_Assert(); DX8_ErrorCode(DX8Wrapper::_Get_D3D_Device8()->x); DX8Wrapper::Increment_DX8_CallCount();
 #define DX8CALL_D3D(x) DX8_Assert(); DX8_ErrorCode(DX8Wrapper::_Get_D3D8()->x); DX8Wrapper::Increment_DX8_CallCount();
-#define DX8_THREAD_ASSERT() if (_DX8SingleThreaded) { WWASSERT_PRINT(DX8Wrapper::_Get_Main_Thread_ID()==ThreadClass::_Get_Current_Thread_ID(),"DX8Wrapper::DX8 calls must be called from the main thread!"); }
+#define DX8_THREAD_ASSERT() if (_DX8SingleThreaded) { WWASSERT_PRINT(DX8Wrapper::Get_Render_Thread_ID()==ThreadClass::_Get_Current_Thread_ID(),"DX8Wrapper::DX8 calls must be called from the render thread!"); }
 #else
 #define DX8CALL_HRES(x,res) res = DX8Wrapper::_Get_D3D_Device8()->x; DX8Wrapper::Increment_DX8_CallCount();
 #define DX8CALL(x) DX8Wrapper::_Get_D3D_Device8()->x; DX8Wrapper::Increment_DX8_CallCount();
@@ -757,6 +757,14 @@ public:
 	static void Set_Buffer_Observer(DX8BufferObserver *observer)
 	{
 		BufferObserver = observer;
+		ObserverThread = std::this_thread::get_id();
+	}
+	static void Set_Observer_Thread(std::thread::id thread_id)
+	{
+		ObserverThread = thread_id;
+	}
+	static void Set_Observer_Thread_Current()
+	{
 		ObserverThread = std::this_thread::get_id();
 	}
 	static bool Observer_Thread()

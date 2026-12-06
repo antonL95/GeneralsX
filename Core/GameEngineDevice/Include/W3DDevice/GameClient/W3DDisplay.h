@@ -214,6 +214,8 @@ protected:
 	Bool m_preparedInReplayGame = FALSE;
 	Bool m_passDrawn = FALSE;
 	Bool m_frozenCameraPass = FALSE;
+	Int m_preparedTargetWidth = 0;
+	Int m_preparedTargetHeight = 0;
 	void refreshWorldLightColors(TimeOfDay tod);
 	Render2DClass *m_2DRender;								///< interface for common 2D functions
 	IRegion2D m_clipRegion;									///< the clipping region for images

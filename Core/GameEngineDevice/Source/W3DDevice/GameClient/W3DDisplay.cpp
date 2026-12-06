@@ -2395,6 +2395,13 @@ void W3DDisplay::prepareDraw()
 	m_preparedLogicFrame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
 	m_preparedGamePaused = TheGameLogic ? TheGameLogic->isGamePaused() : FALSE;
 	m_preparedInReplayGame = TheGameLogic ? TheGameLogic->isInReplayGame() : FALSE;
+#ifdef SAGE_USE_SDL3
+	{
+		extern SDL_Window* TheSDL3Window;
+		if (TheSDL3Window)
+			SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+	}
+#endif
 	if (TheRetailTerrainShadow)
 		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 
@@ -2459,6 +2466,11 @@ void W3DDisplay::prepareDraw()
 void W3DDisplay::processWindowResize()
 {
 	DX8Wrapper::Pillarbox_Process_Resize();
+#ifdef SAGE_USE_SDL3
+	extern SDL_Window* TheSDL3Window;
+	if (TheSDL3Window)
+		SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+#endif
 }
 
 Bool W3DDisplay::prepareFrozenCameraPass()
@@ -2484,6 +2496,13 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 	m_preparedLogicFrame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
 	m_preparedGamePaused = TheGameLogic ? TheGameLogic->isGamePaused() : FALSE;
 	m_preparedInReplayGame = TheGameLogic ? TheGameLogic->isInReplayGame() : FALSE;
+#ifdef SAGE_USE_SDL3
+	{
+		extern SDL_Window* TheSDL3Window;
+		if (TheSDL3Window)
+			SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+	}
+#endif
 	if (TheRetailTerrainShadow)
 		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 	m_frozenCameraPass = TRUE;
@@ -3352,10 +3371,8 @@ AGAIN:
 #ifdef SAGE_USE_SDL3
 				if (m_layerFrame)
 				{
-					extern SDL_Window* TheSDL3Window;
-					int targetWidth = 0;
-					int targetHeight = 0;
-					SDL_GetWindowSizeInPixels(TheSDL3Window, &targetWidth, &targetHeight);
+					int targetWidth = m_preparedTargetWidth;
+					int targetHeight = m_preparedTargetHeight;
 					if (!getWindowed())
 						SDL3_ClampFullscreenBackbuffer(static_cast<int>(getWidth()), static_cast<int>(getHeight()), targetWidth, targetHeight);
 					{
