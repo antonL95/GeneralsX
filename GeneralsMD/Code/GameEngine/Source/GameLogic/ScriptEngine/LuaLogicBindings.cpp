@@ -65,12 +65,11 @@ int hideSubObjectPermanently(lua_State* state)
 {
 	Object* object = getObject(state, 1);
 	const char* name = getName(state, 2);
-	if (object && name && lua_isboolean(state, 3))
-		if (auto* draw = object->getDrawable())
-		{
-			draw->showSubObject(name, !lua_toboolean(state, 3));
-			draw->updateSubObjects();
-		}
+	if (object && name && lua_isboolean(state, 3) && TheGameLogic)
+	{
+		TheGameLogic->showDrawableSubObject(object->getID(), name, !lua_toboolean(state, 3));
+		TheGameLogic->updateDrawableSubObjects(object->getID());
+	}
 	return 0;
 }
 
@@ -78,9 +77,8 @@ int hideSubObject(lua_State* state)
 {
 	Object* object = getObject(state, 1);
 	const char* name = getName(state, 2);
-	if (object && name && lua_isboolean(state, 3))
-		if (auto* draw = object->getDrawable())
-			draw->showSubObjectForCurrentModel(name, !lua_toboolean(state, 3));
+	if (object && name && lua_isboolean(state, 3) && TheGameLogic)
+		TheGameLogic->showDrawableSubObjectForCurrentModel(object->getID(), name, !lua_toboolean(state, 3));
 	return 0;
 }
 

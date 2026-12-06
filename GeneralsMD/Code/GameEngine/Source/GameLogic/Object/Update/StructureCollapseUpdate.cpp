@@ -212,11 +212,13 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		Object *building = getObject();
 
 		const Coord3D *currentPosition = building->getPosition();
-		Vector3 shudder;
-		shudder.Set(GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), 0);
+		const Coord3D shudder{
+			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
+			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
+			0.0f
+		};
 
-		if (Drawable* draw = building->getDrawable())
-			draw->setInstanceTranslation(shudder);
+		TheGameLogic->setDrawableInstanceTranslation(building->getID(), shudder);
 
 		if (now >= m_collapseFrame)
 		{
@@ -238,11 +240,12 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		if (retail)
 			building->setPositionZ(m_retailCollapseBaseZ + m_currentHeight);
 		const Coord3D *currentPosition = building->getPosition();
-		Vector3 shudder;
-		shudder.Set(GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder), GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
-			retail ? 0.0f : m_currentHeight);
-		if (Drawable* draw = building->getDrawable())
-			draw->setInstanceTranslation(shudder);
+		const Coord3D shudder{
+			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
+			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
+			retail ? 0.0f : m_currentHeight
+		};
+		TheGameLogic->setDrawableInstanceTranslation(building->getID(), shudder);
 
 		if (now >= m_burstFrame)
 		{
@@ -291,10 +294,7 @@ UpdateSleepTime StructureCollapseUpdate::update()
 			body->updateBodyParticleSystems();
 
 
-			Vector3 shudder;
-			shudder.Set(0, 0, 0);
-			if (Drawable* draw = building->getDrawable())
-				draw->setInstanceTranslation(shudder);
+			TheGameLogic->setDrawableInstanceTranslation(building->getID(), Coord3D{0.0f, 0.0f, 0.0f});
 
 			return UPDATE_SLEEP_FOREVER;
 		}

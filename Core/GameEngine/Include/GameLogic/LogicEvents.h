@@ -122,6 +122,34 @@ struct DrawableHideIfHidden
 	ObjectID sourceID = INVALID_ID;
 };
 
+struct DrawableShowSubObject
+{
+	ObjectID objectID = INVALID_ID;
+	AsciiString name;
+	Bool show = FALSE;
+	Real fadeFrames = 0.0f;
+	Real waitFrames = 0.0f;
+	Bool currentModelOnly = FALSE;
+};
+
+struct DrawableUpdateSubObjects
+{
+	ObjectID objectID = INVALID_ID;
+};
+
+struct DrawableInstanceTranslation
+{
+	ObjectID objectID = INVALID_ID;
+	Coord3D translation{};
+};
+
+struct DrawableInstanceYawPitch
+{
+	ObjectID objectID = INVALID_ID;
+	Real yaw = 0.0f;
+	Real pitch = 0.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -139,7 +167,11 @@ using LogicEvent = std::variant<
 	DrawableFlashAsSelected,
 	DrawableOpacity,
 	DrawableHidden,
-	DrawableHideIfHidden>;
+	DrawableHideIfHidden,
+	DrawableShowSubObject,
+	DrawableUpdateSubObjects,
+	DrawableInstanceTranslation,
+	DrawableInstanceYawPitch>;
 
 class LogicEventBuffer
 {
@@ -175,5 +207,9 @@ void play(const DrawableFlashAsSelected& flash);
 void play(const DrawableOpacity& opacity);
 void play(const DrawableHidden& hidden);
 void play(const DrawableHideIfHidden& hide);
+void play(const DrawableShowSubObject& subObject);
+void play(const DrawableUpdateSubObjects& update);
+void play(const DrawableInstanceTranslation& translation);
+void play(const DrawableInstanceYawPitch& yawPitch);
 void play(const LogicEvent& event);
 }

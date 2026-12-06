@@ -182,3 +182,48 @@ void GameLogic::hideDrawableIfHidden(ObjectID id, ObjectID sourceID)
 	else
 		LogicEventPlayer::play(hide);
 }
+
+void GameLogic::showDrawableSubObject(ObjectID id, const AsciiString& name, Bool show, Real fadeFrames, Real waitFrames)
+{
+	const DrawableShowSubObject subObject{id, name, show, fadeFrames, waitFrames, FALSE};
+	if (buffersClientEvents())
+		m_clientEvents->append(subObject);
+	else
+		LogicEventPlayer::play(subObject);
+}
+
+void GameLogic::showDrawableSubObjectForCurrentModel(ObjectID id, const AsciiString& name, Bool show)
+{
+	const DrawableShowSubObject subObject{id, name, show, 0.0f, 0.0f, TRUE};
+	if (buffersClientEvents())
+		m_clientEvents->append(subObject);
+	else
+		LogicEventPlayer::play(subObject);
+}
+
+void GameLogic::updateDrawableSubObjects(ObjectID id)
+{
+	const DrawableUpdateSubObjects update{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(update);
+	else
+		LogicEventPlayer::play(update);
+}
+
+void GameLogic::setDrawableInstanceTranslation(ObjectID id, const Coord3D& translation)
+{
+	const DrawableInstanceTranslation change{id, translation};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::setDrawableInstanceYawPitch(ObjectID id, Real yaw, Real pitch)
+{
+	const DrawableInstanceYawPitch change{id, yaw, pitch};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}

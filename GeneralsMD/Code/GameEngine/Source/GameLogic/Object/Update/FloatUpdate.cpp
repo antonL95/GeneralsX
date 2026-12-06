@@ -117,12 +117,11 @@ UpdateSleepTime FloatUpdate::update()
 	Drawable *draw = getObject()->getDrawable();
 	if (draw)
 	{
-
 		Real angle = INT_TO_REAL(TheGameLogic->getFrame());
 		Real yaw = WWMath::SinTrig(angle * 0.0291f) * 0.05f;
 		Real pitch = WWMath::SinTrig(angle * 0.0515f) * 0.05f;
 
-		draw->setInstanceYawPitch(yaw, pitch);
+		TheGameLogic->setDrawableInstanceYawPitch(getObject()->getID(), yaw, pitch);
 	}
 
 	return UPDATE_SLEEP_NONE;

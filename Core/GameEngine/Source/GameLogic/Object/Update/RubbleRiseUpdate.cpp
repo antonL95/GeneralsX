@@ -93,8 +93,7 @@ void RubbleRiseUpdate::playPhase(StructureCollapsePhaseType phase) const
 
 void RubbleRiseUpdate::setVisualOffset(Real x, Real y) const
 {
-	if (Drawable* drawable = getObject()->getDrawable())
-		drawable->setInstanceTranslation(Vector3(x, y, m_height));
+	TheGameLogic->setDrawableInstanceTranslation(getObject()->getID(), Coord3D{x, y, m_height});
 }
 
 UpdateSleepTime RubbleRiseUpdate::update()

@@ -9,6 +9,7 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/RetailConstruction.h"
 #include "GameLogic/Object.h"
 
@@ -44,13 +45,14 @@ UpdateSleepTime BuildingBehavior::update()
 	if (state != m_windowState)
 	{
 		const auto* data = getBuildingBehaviorModuleData();
+		const ObjectID id = object->getID();
 		for (const AsciiString& window : data->m_nightWindows)
-			drawable->showSubObject(window, night && !fire);
-		drawable->showSubObject(data->m_fireWindow, fire);
-		drawable->showSubObject(data->m_glowWindow, fire);
+			TheGameLogic->showDrawableSubObject(id, window, night && !fire);
+		TheGameLogic->showDrawableSubObject(id, data->m_fireWindow, fire);
+		TheGameLogic->showDrawableSubObject(id, data->m_glowWindow, fire);
 		for (const AsciiString& mesh : data->m_fireMeshes)
-			drawable->showSubObject(mesh, night && fire);
-		drawable->updateSubObjects();
+			TheGameLogic->showDrawableSubObject(id, mesh, night && fire);
+		TheGameLogic->updateDrawableSubObjects(id);
 		m_windowState = state;
 	}
 	return UPDATE_SLEEP_NONE;

@@ -140,6 +140,11 @@ public:
 	void setDrawableOpacity(ObjectID id, Real opacity);
 	void setDrawableHidden(ObjectID id, Bool hidden);
 	void hideDrawableIfHidden(ObjectID id, ObjectID sourceID);
+	void showDrawableSubObject(ObjectID id, const AsciiString& name, Bool show, Real fadeFrames = 0.0f, Real waitFrames = 0.0f);
+	void showDrawableSubObjectForCurrentModel(ObjectID id, const AsciiString& name, Bool show);
+	void updateDrawableSubObjects(ObjectID id);
+	void setDrawableInstanceTranslation(ObjectID id, const Coord3D& translation);
+	void setDrawableInstanceYawPitch(ObjectID id, Real yaw, Real pitch);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

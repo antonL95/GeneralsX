@@ -129,9 +129,10 @@ void SubObjectsUpgrade::onDrawableBoundToObject()
 	const SubObjectsUpgradeModuleData* data = getSubObjectsUpgradeModuleData();
 	if (data->m_showSubObjectNames.empty())
 		return;
+	const ObjectID id = getObject()->getID();
 	for (const AsciiString& name : data->m_showSubObjectNames)
-		draw->showSubObject(name, FALSE);
-	draw->updateSubObjects();
+		TheGameLogic->showDrawableSubObject(id, name, FALSE);
+	TheGameLogic->updateDrawableSubObjects(id);
 }
 
 Bool SubObjectsUpgrade::canFade() const
@@ -171,25 +172,23 @@ Bool SubObjectsUpgrade::applyUpgrade(Bool animate)
 	}
 
 	Object *obj = getObject();
-	Drawable *draw = obj->getDrawable();
-	if( draw )
+	if( obj->getDrawable() )
 	{
+		const ObjectID id = obj->getID();
 		const Real fade = animate ? data->m_fadeTimeInSeconds * LOGICFRAMES_PER_SECONDS_REAL : 0.0f;
 		const Real wait = animate ? data->m_waitBeforeFadeInSeconds * LOGICFRAMES_PER_SECONDS_REAL : 0.0f;
 		std::vector<AsciiString>::const_iterator subObjectName;
 		Bool updateSubObjects = false;
 
-		//Show these subobjects
 		for( subObjectName = data->m_showSubObjectNames.begin(); subObjectName != data->m_showSubObjectNames.end(); ++subObjectName )
 		{
-			draw->showSubObject(*subObjectName, true, fade, wait);
+			TheGameLogic->showDrawableSubObject(id, *subObjectName, true, fade, wait);
 			updateSubObjects = true;
 		}
 
-		//Hide these subobjects
 		for( subObjectName = data->m_hideSubObjectNames.begin(); subObjectName != data->m_hideSubObjectNames.end(); ++subObjectName )
 		{
-			draw->showSubObject(*subObjectName, false, fade, wait);
+			TheGameLogic->showDrawableSubObject(id, *subObjectName, false, fade, wait);
 			updateSubObjects = true;
 		}
 
@@ -201,7 +200,7 @@ Bool SubObjectsUpgrade::applyUpgrade(Bool animate)
 
 		if( updateSubObjects )
 		{
-			draw->updateSubObjects();
+			TheGameLogic->updateDrawableSubObjects(id);
 		}
 	}
 	return TRUE;
@@ -214,23 +213,24 @@ Bool SubObjectsUpgrade::resetUpgrade(const UpgradeMaskType& keyMask)
 		return FALSE;
 
 	const auto* data = getSubObjectsUpgradeModuleData();
-	if (Drawable* draw = getObject()->getDrawable())
+	if (getObject()->getDrawable())
 	{
+		const ObjectID id = getObject()->getID();
 		const Bool animate = canFade();
 		const Real fade = animate ? data->m_fadeTimeInSeconds * LOGICFRAMES_PER_SECONDS_REAL : 0.0f;
 		const Real wait = animate ? data->m_waitBeforeFadeInSeconds * LOGICFRAMES_PER_SECONDS_REAL : 0.0f;
 		if (data->m_hideSubObjectsOnRemove)
 		{
 			for (const AsciiString& name : data->m_showSubObjectNames)
-				draw->showSubObject(name, FALSE, fade, wait);
+				TheGameLogic->showDrawableSubObject(id, name, FALSE, fade, wait);
 		}
 		if (data->m_unHideSubObjectsOnRemove)
 		{
 			for (const AsciiString& name : data->m_hideSubObjectNames)
-				draw->showSubObject(name, TRUE, fade, wait);
+				TheGameLogic->showDrawableSubObject(id, name, TRUE, fade, wait);
 		}
 		if (data->m_hideSubObjectsOnRemove || data->m_unHideSubObjectsOnRemove || !data->m_upgradeTextures.empty())
-			draw->updateSubObjects();
+			TheGameLogic->updateDrawableSubObjects(id);
 	}
 	setUpgradeAnimation(FALSE);
 	return TRUE;

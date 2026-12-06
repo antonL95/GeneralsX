@@ -154,6 +154,42 @@ void LogicEventPlayer::play(const DrawableHideIfHidden& hide)
 		drawable->hideIfHidden(source->getDrawable());
 }
 
+void LogicEventPlayer::play(const DrawableShowSubObject& subObject)
+{
+	Object* object = TheGameLogic->findObjectByID(subObject.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	if (subObject.currentModelOnly)
+		drawable->showSubObjectForCurrentModel(subObject.name, subObject.show);
+	else
+		drawable->showSubObject(subObject.name, subObject.show, subObject.fadeFrames, subObject.waitFrames);
+}
+
+void LogicEventPlayer::play(const DrawableUpdateSubObjects& update)
+{
+	Object* object = TheGameLogic->findObjectByID(update.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->updateSubObjects();
+}
+
+void LogicEventPlayer::play(const DrawableInstanceTranslation& translation)
+{
+	Object* object = TheGameLogic->findObjectByID(translation.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setInstanceTranslation(Vector3(translation.translation.x, translation.translation.y, translation.translation.z));
+}
+
+void LogicEventPlayer::play(const DrawableInstanceYawPitch& yawPitch)
+{
+	Object* object = TheGameLogic->findObjectByID(yawPitch.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setInstanceYawPitch(yawPitch.yaw, yawPitch.pitch);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);
