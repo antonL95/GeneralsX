@@ -257,6 +257,7 @@ protected:
 
 	DisplayString *m_displayStrings[DisplayStringCount];
 	DisplayString *m_benchmarkDisplayString;
+	DisplayString *m_cinematicDisplayString = nullptr;
 
 	W3DDebugDisplay *m_nativeDebugDisplay;		///< W3D specific debug display interface
 

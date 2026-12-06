@@ -537,6 +537,11 @@ W3DDisplay::~W3DDisplay()
 	if( m_benchmarkDisplayString ) {
 		TheDisplayStringManager->freeDisplayString(m_benchmarkDisplayString);
 	}
+	if (m_cinematicDisplayString)
+	{
+		TheDisplayStringManager->freeDisplayString(m_cinematicDisplayString);
+		m_cinematicDisplayString = nullptr;
+	}
 
 	// delete 2D renderer
 	if( m_2DRender )
@@ -1441,6 +1446,8 @@ void W3DDisplay::reset()
 	W3DBuffDraw::reset();
 
 	Display::reset();
+	if (m_cinematicDisplayString)
+		m_cinematicDisplayString->setText(UnicodeString::TheEmptyString);
 
 	if (TheW3DPostProcess)
 	{
@@ -2356,6 +2363,22 @@ void W3DDisplay::prepareDraw()
 	if (!freezeTime && TheScriptEngine->isTimeFast())
 		return;
 
+	if (m_drawCinematicText && TheDisplayStringManager)
+	{
+		if (!m_cinematicDisplayString)
+			m_cinematicDisplayString = TheDisplayStringManager->newDisplayString();
+		if (m_cinematicDisplayString)
+		{
+			const Int wordWrapWidth = static_cast<Int>(getWidth()) - 20;
+			m_cinematicDisplayString->setWordWrap(wordWrapWidth);
+			m_cinematicDisplayString->setWordWrapCentered(TRUE);
+			UnicodeString text;
+			text.translate(m_cinematicText);
+			m_cinematicDisplayString->setText(text);
+			m_cinematicDisplayString->setFont(m_cinematicFont);
+		}
+	}
+
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
 		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 
@@ -3231,33 +3254,18 @@ AGAIN:
 				// render letter box before debug display so debug info isn't hidden
 				renderLetterBox(now);
 
-				// display cinematicText over the black
-				if( m_cinematicText != AsciiString::TheEmptyString && m_cinematicTextFrames != 0)
+				if (m_drawCinematicText && m_cinematicDisplayString)
 				{
-					DisplayString *displayString = TheDisplayStringManager->newDisplayString();
-
-					// set word wrap if necessary
-
-					Int wordWrapWidth = TheDisplay->getWidth() - 20;
-					displayString->setWordWrap( wordWrapWidth );
-					displayString->setWordWrapCentered( TRUE );
-
-					UnicodeString text;
-					text.translate( m_cinematicText );
-					displayString->setText( text );
-					Color color = GameMakeColor( 255, 255, 255, 255 );  // white
-					Color backColor = GameMakeColor( 0, 0, 0, 0 );      // black
-					displayString->setFont( m_cinematicFont );
+					Color color = GameMakeColor( 255, 255, 255, 255 );
+					Color backColor = GameMakeColor( 0, 0, 0, 0 );
 					Int height = TheDisplay->getHeight() * .9;
 
 					Int width;
-					if( displayString->getWidth() > TheDisplay->getWidth() )
+					if( m_cinematicDisplayString->getWidth() > TheDisplay->getWidth() )
 						width = 20;
 					else
-						width = ( TheDisplay->getWidth() - displayString->getWidth() ) / 2;
-					displayString->draw( width, height, color, backColor );
-
-					m_cinematicTextFrames--;
+						width = ( TheDisplay->getWidth() - m_cinematicDisplayString->getWidth() ) / 2;
+					m_cinematicDisplayString->draw( width, height, color, backColor );
 				}
 
 				if ( m_debugDisplayCallback )

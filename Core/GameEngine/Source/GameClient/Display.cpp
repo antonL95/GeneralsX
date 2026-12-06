@@ -59,6 +59,7 @@ Display::Display()
 	m_cinematicText = AsciiString::TheEmptyString;
 	m_cinematicFont = nullptr;
 	m_cinematicTextFrames = 0;
+	m_drawCinematicText = FALSE;
 
 	m_currentlyPlayingMovie.clear();
 	m_movieCancellable = TRUE;
@@ -266,6 +267,10 @@ void Display::stopMovie()
 
 void Display::update()
 {
+	m_drawCinematicText = (m_cinematicText != AsciiString::TheEmptyString && m_cinematicTextFrames > 0);
+	if (m_drawCinematicText)
+		--m_cinematicTextFrames;
+
 	if ( m_videoStream && m_videoBuffer )
 	{
 		if ( m_videoStream->isFrameReady())
@@ -293,6 +298,10 @@ void Display::reset()
 	//Remove letterbox border that may have been enabled by a script
 	m_letterBoxFadeLevel = 0;
 	m_letterBoxEnabled = FALSE;
+	m_cinematicText.clear();
+	m_cinematicFont = nullptr;
+	m_cinematicTextFrames = 0;
+	m_drawCinematicText = FALSE;
 	stopMovie();
 
 	// Reset all views that need resetting

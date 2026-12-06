@@ -238,6 +238,7 @@ protected:
 	AsciiString m_cinematicText;        ///< string of the cinematic text that should be displayed
 	GameFont *m_cinematicFont;           ///< font for cinematic text
 	Int m_cinematicTextFrames;          ///< count of how long the cinematic text should be displayed
+	Bool m_drawCinematicText = FALSE;
 
 	// Video playback data
 	VideoBuffer						*m_videoBuffer;						///< Video playback buffer
