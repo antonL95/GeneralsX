@@ -10,6 +10,7 @@
 #include "GameClient/RetailEva.h"
 
 enum EvaMessage CPP_11(: Int);
+enum RadarEventType CPP_11(: Int);
 enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
@@ -237,6 +238,19 @@ struct InGameUIMessage
 	AsciiString label;
 };
 
+struct RadarCreateEvent
+{
+	Coord3D position{};
+	RadarEventType type;
+	Bool tryOnly = FALSE;
+};
+
+struct RadarObjectEvent
+{
+	ObjectID objectID = INVALID_ID;
+	Bool infiltration = FALSE;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -273,7 +287,9 @@ using LogicEvent = std::variant<
 	AudioStopNamed,
 	AudioVolumeOverride,
 	ControlBarMarkUIDirty,
-	InGameUIMessage>;
+	InGameUIMessage,
+	RadarCreateEvent,
+	RadarObjectEvent>;
 
 class LogicEventBuffer
 {
@@ -328,5 +344,7 @@ void play(const AudioStopNamed& stop);
 void play(const AudioVolumeOverride& volume);
 void play(const ControlBarMarkUIDirty& dirty);
 void play(const InGameUIMessage& message);
+void play(const RadarCreateEvent& radar);
+void play(const RadarObjectEvent& radar);
 void play(const LogicEvent& event);
 }

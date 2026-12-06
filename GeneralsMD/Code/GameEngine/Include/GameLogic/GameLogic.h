@@ -66,6 +66,7 @@ class GameMessage;
 class LoadScreen;
 enum BodyDamageType CPP_11(: Int);
 enum EvaMessage CPP_11(: Int);
+enum RadarEventType CPP_11(: Int);
 enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 class LogicEventBuffer;
@@ -163,6 +164,10 @@ public:
 	void markControlBarDirtyIfSelected(ObjectID id);
 	void postUIMessage(const UnicodeString& text);
 	void postUIMessageLabel(const AsciiString& label);
+	void createRadarEvent(const Coord3D& position, RadarEventType type);
+	void tryRadarEvent(RadarEventType type, const Coord3D& position);
+	void tryRadarUnderAttackEvent(ObjectID id);
+	void tryRadarInfiltrationEvent(ObjectID id);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

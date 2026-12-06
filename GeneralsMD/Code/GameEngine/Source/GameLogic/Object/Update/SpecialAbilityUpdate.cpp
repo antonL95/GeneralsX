@@ -1191,7 +1191,8 @@ void SpecialAbilityUpdate::startPreparation()
         TheGameLogic->setEvaShouldPlay( EVA_BuildingBeingStolen );
       }
       if (!RetailFileLayers::enabled())
-        TheRadar->tryInfiltrationEvent(target);
+        if (target)
+          TheGameLogic->tryRadarInfiltrationEvent(target->getID());
 
       break;
     }
@@ -1225,7 +1226,7 @@ void SpecialAbilityUpdate::startPreparation()
         {
           TheGameLogic->setEvaShouldPlay( EVA_BuildingBeingStolen );
         }
-        TheRadar->tryInfiltrationEvent( target );
+        TheGameLogic->tryRadarInfiltrationEvent( target->getID() );
 
       }
       break;

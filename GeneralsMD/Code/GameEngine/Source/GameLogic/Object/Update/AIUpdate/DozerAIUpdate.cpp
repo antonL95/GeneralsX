@@ -841,7 +841,7 @@ StateReturnType DozerActionDoActionState::update()
 						TheGameLogic->playSound(audio);
 
 						if (!RetailFileLayers::enabled())
-							TheRadar->createEvent(goalObject->getPosition(), RADAR_EVENT_CONSTRUCTION);
+							TheGameLogic->createRadarEvent(*goalObject->getPosition(), RADAR_EVENT_CONSTRUCTION);
 
 					}
 

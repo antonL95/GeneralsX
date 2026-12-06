@@ -2509,7 +2509,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			RetailEva::underAttack(*this, *damageInfo);
 		}
 		else if (m_radarData && isLocallyControlled())
-			TheRadar->tryUnderAttackEvent(this);
+			TheGameLogic->tryRadarUnderAttackEvent(getID());
 	}
 
 	if (retail && body && damageInfo->out.m_actualDamageClipped > 0.0f)
@@ -6100,7 +6100,7 @@ void Object::onDie( DamageInfo *damageInfo )
 		else if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE))
 		{
 			TheGameLogic->setEvaShouldPlay(EVA_UnitLost);
-			TheRadar->tryEvent( RADAR_EVENT_FAKE, getPosition() );
+			TheGameLogic->tryRadarEvent( RADAR_EVENT_FAKE, *getPosition() );
 		}
 	}
 
@@ -7994,7 +7994,7 @@ void Object::defect( Team* newTeam, UnsignedInt detectionTime )
 	// sense, and we are probably just reverting a cave or something.
 	if( friend_getRadarData() && newTeam->getControllingPlayer()->isPlayableSide() && myTeam->getControllingPlayer()->isPlayableSide())
 	{
-		TheRadar->tryInfiltrationEvent( this );
+		TheGameLogic->tryRadarInfiltrationEvent( getID() );
 	}
 
 	friend_setUndetectedDefector( detectionTime > 0 );

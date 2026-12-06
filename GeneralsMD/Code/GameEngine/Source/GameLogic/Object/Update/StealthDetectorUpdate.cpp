@@ -266,7 +266,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 					if( them->isKindOf( KINDOF_MINE ) || them->isKindOf( KINDOF_BOOBY_TRAP ) || them->isKindOf( KINDOF_DEMOTRAP ) )
 						doFeedback = TheRadar->tryEvent( RADAR_EVENT_STEALTH_DISCOVERED, them->getPosition() );
 					else
- 						TheRadar->createEvent( them->getPosition(), RADAR_EVENT_STEALTH_DISCOVERED );
+ 						TheGameLogic->createRadarEvent( *them->getPosition(), RADAR_EVENT_STEALTH_DISCOVERED );
 					*/
 
 					// do audio and UI message if we need to do feedback
@@ -301,7 +301,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 					if( them->isKindOf( KINDOF_MINE ) || them->isKindOf( KINDOF_BOOBY_TRAP ) || them->isKindOf( KINDOF_DEMOTRAP ) )
 						doFeedback = TheRadar->tryEvent( RADAR_EVENT_STEALTH_NEUTRALIZED, them->getPosition() );
 					else
- 						TheRadar->createEvent( them->getPosition(), RADAR_EVENT_STEALTH_NEUTRALIZED );
+ 						TheGameLogic->createRadarEvent( *them->getPosition(), RADAR_EVENT_STEALTH_NEUTRALIZED );
 
 					// do audio and UI message if we need to do feedback
 					if( doFeedback )

@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "Common/GameAudio.h"
+#include "Common/Radar.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Eva.h"
 #include "GameClient/FXList.h"
@@ -308,6 +309,29 @@ void LogicEventPlayer::play(const InGameUIMessage& message)
 		TheInGameUI->message(message.label);
 	else
 		TheInGameUI->messageNoFormat(message.text);
+}
+
+void LogicEventPlayer::play(const RadarCreateEvent& radar)
+{
+	if (!TheRadar)
+		return;
+	if (radar.tryOnly)
+		TheRadar->tryEvent(radar.type, &radar.position);
+	else
+		TheRadar->createEvent(&radar.position, radar.type);
+}
+
+void LogicEventPlayer::play(const RadarObjectEvent& radar)
+{
+	if (!TheRadar)
+		return;
+	const Object* object = TheGameLogic->findObjectByID(radar.objectID);
+	if (!object)
+		return;
+	if (radar.infiltration)
+		TheRadar->tryInfiltrationEvent(object);
+	else
+		TheRadar->tryUnderAttackEvent(object);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)
