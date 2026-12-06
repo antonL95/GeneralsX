@@ -97,6 +97,30 @@ void LogicEventPlayer::play(const DrawableFade& fade)
 		drawable->fadeIn(fade.frames);
 }
 
+void LogicEventPlayer::play(const DrawableTerrainDecal& decal)
+{
+	Object* object = TheGameLogic->findObjectByID(decal.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setTerrainDecal(decal.type);
+}
+
+void LogicEventPlayer::play(const DrawableTerrainDecalSize& size)
+{
+	Object* object = TheGameLogic->findObjectByID(size.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setTerrainDecalSize(size.x, size.y);
+}
+
+void LogicEventPlayer::play(const DrawableTerrainDecalFade& fade)
+{
+	Object* object = TheGameLogic->findObjectByID(fade.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setTerrainDecalFadeTarget(fade.target, fade.rate);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

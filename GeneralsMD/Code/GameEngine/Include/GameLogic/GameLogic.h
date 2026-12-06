@@ -65,6 +65,7 @@ class CommandList;
 class GameMessage;
 class LoadScreen;
 enum EvaMessage CPP_11(: Int);
+enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 class LogicEventBuffer;
 struct RetailEvaEvent;
@@ -131,6 +132,9 @@ public:
 	void clearDrawableTintStatus(ObjectID id, TintStatus statusBits);
 	void fadeDrawableIn(ObjectID id, UnsignedInt frames);
 	void fadeDrawableOut(ObjectID id, UnsignedInt frames);
+	void setDrawableTerrainDecal(ObjectID id, TerrainDecalType type);
+	void setDrawableTerrainDecalSize(ObjectID id, Real x, Real y);
+	void setDrawableTerrainDecalFadeTarget(ObjectID id, Real target, Real rate = 0.1f);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

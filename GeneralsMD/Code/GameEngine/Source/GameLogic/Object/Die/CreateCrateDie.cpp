@@ -237,15 +237,10 @@ Object *CreateCrateDie::createCrate( CrateTemplate const *currentCrateData )
 		newCrate->setOrientation( GameLogicRandomValueReal( 0, 2*PI ) );
 		newCrate->setLayer(layer);
 
-		Drawable *crateDrawable = newCrate->getDrawable();
-
-		if( crateDrawable )
-		{
-			crateDrawable->setTerrainDecal(TERRAIN_DECAL_CRATE);
-			crateDrawable->setTerrainDecalSize(2.5f * newCrate->getGeometryInfo().getMajorRadius(),
-																2.5f * newCrate->getGeometryInfo().getMajorRadius() )	;
-			crateDrawable->setTerrainDecalFadeTarget(1.0f, 0.03f);
-		}
+		const Real decalSize = 2.5f * newCrate->getGeometryInfo().getMajorRadius();
+		TheGameLogic->setDrawableTerrainDecal(newCrate->getID(), TERRAIN_DECAL_CRATE);
+		TheGameLogic->setDrawableTerrainDecalSize(newCrate->getID(), decalSize, decalSize);
+		TheGameLogic->setDrawableTerrainDecalFadeTarget(newCrate->getID(), 1.0f, 0.03f);
 
 		return newCrate;
 	}

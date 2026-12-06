@@ -6049,11 +6049,7 @@ void Object::onDie( DamageInfo *damageInfo )
 	else if (!m_radarData && keepRadar && !isDestroyed())
 		TheRadar->addObject(this);
 
-	// Just in case I have been sporting one of those fancy Terrain Decals,
-	//I naturally lose it now, because I'm dead.
-	Drawable *draw = getDrawable();
-	if (draw) draw->setTerrainDecalFadeTarget(0.0f, -0.03f);//fade...
-	//if (draw) draw->setTerrainDecal(TERRAIN_DECAL_NONE);//pop!
+	TheGameLogic->setDrawableTerrainDecalFadeTarget(getID(), 0.0f, -0.03f);
 
 
 	// objects that were spawned from something, need to tell their spawner that they have died

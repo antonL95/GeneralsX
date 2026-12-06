@@ -9,6 +9,7 @@
 #include "GameClient/RetailEva.h"
 
 enum EvaMessage CPP_11(: Int);
+enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
 class Drawable;
@@ -77,6 +78,26 @@ struct DrawableFade
 	Bool fadeOut = FALSE;
 };
 
+struct DrawableTerrainDecal
+{
+	ObjectID objectID = INVALID_ID;
+	TerrainDecalType type;
+};
+
+struct DrawableTerrainDecalSize
+{
+	ObjectID objectID = INVALID_ID;
+	Real x = 0.0f;
+	Real y = 0.0f;
+};
+
+struct DrawableTerrainDecalFade
+{
+	ObjectID objectID = INVALID_ID;
+	Real target = 0.0f;
+	Real rate = 0.1f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -87,7 +108,10 @@ using LogicEvent = std::variant<
 	EvaSetEnabled,
 	RetailEvaEvent,
 	DrawableTintChange,
-	DrawableFade>;
+	DrawableFade,
+	DrawableTerrainDecal,
+	DrawableTerrainDecalSize,
+	DrawableTerrainDecalFade>;
 
 class LogicEventBuffer
 {
@@ -116,5 +140,8 @@ void play(const EvaSetEnabled& eva);
 void play(const RetailEvaEvent& eva);
 void play(const DrawableTintChange& tint);
 void play(const DrawableFade& fade);
+void play(const DrawableTerrainDecal& decal);
+void play(const DrawableTerrainDecalSize& size);
+void play(const DrawableTerrainDecalFade& fade);
 void play(const LogicEvent& event);
 }

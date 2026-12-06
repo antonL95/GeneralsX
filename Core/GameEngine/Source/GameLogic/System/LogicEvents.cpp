@@ -117,3 +117,30 @@ void GameLogic::fadeDrawableOut(ObjectID id, UnsignedInt frames)
 	else
 		LogicEventPlayer::play(fade);
 }
+
+void GameLogic::setDrawableTerrainDecal(ObjectID id, TerrainDecalType type)
+{
+	const DrawableTerrainDecal decal{id, type};
+	if (buffersClientEvents())
+		m_clientEvents->append(decal);
+	else
+		LogicEventPlayer::play(decal);
+}
+
+void GameLogic::setDrawableTerrainDecalSize(ObjectID id, Real x, Real y)
+{
+	const DrawableTerrainDecalSize size{id, x, y};
+	if (buffersClientEvents())
+		m_clientEvents->append(size);
+	else
+		LogicEventPlayer::play(size);
+}
+
+void GameLogic::setDrawableTerrainDecalFadeTarget(ObjectID id, Real target, Real rate)
+{
+	const DrawableTerrainDecalFade fade{id, target, rate};
+	if (buffersClientEvents())
+		m_clientEvents->append(fade);
+	else
+		LogicEventPlayer::play(fade);
+}

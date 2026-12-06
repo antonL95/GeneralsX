@@ -56,6 +56,7 @@
 #include "Common/Player.h"
 #include "Common/RetailFileLayers.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ArmorUpgrade.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -147,10 +148,9 @@ void ArmorUpgrade::upgradeImplementation()
 	else if (body && !RetailFileLayers::enabled())
 		body->setArmorSetFlag(ARMORSET_PLAYER_UPGRADE);
 
-	// Unique case for AMERICA to test for upgrade to set flag
 	if(isTriggeredBy("Upgrade_AmericaChemicalSuits"))
 	{
-		obj->getDrawable()->setTerrainDecal(TERRAIN_DECAL_CHEMSUIT);
+		TheGameLogic->setDrawableTerrainDecal(obj->getID(), TERRAIN_DECAL_CHEMSUIT);
 	}
 }
 
