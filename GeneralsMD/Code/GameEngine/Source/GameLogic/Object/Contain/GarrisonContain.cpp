@@ -1336,63 +1336,23 @@ void GarrisonContain::loadGarrisonPoints()
 	// any of the points for any condition state at any time
 	//
 	{
-		Int conditionIndex;
-		Int count = 0;
+		ModelConditionFlags probe = structure->getVisualModelConditions();
+		probe.clear(MODELCONDITION_REALLY_DAMAGED);
+		probe.clear(MODELCONDITION_RUBBLE);
+		probe.clear(MODELCONDITION_SPECIAL_DAMAGED);
+		probe.clear(MODELCONDITION_DAMAGED);
+		probe.set(MODELCONDITION_GARRISONED);
+		if (structure->getMultiLogicalBonePositionForConditions("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[GARRISON_POINT_PRISTINE], nullptr, probe) > 0)
+			gBonesFound = TRUE;
 
-		// save the original parameters for the model condition
-		Drawable* draw = structure->getDrawable();
-		const ModelConditionFlags originalFlags = draw->getModelConditionFlags();
-		const ModelConditionFlags originalVisual = structure->getVisualModelConditions();
-		ModelConditionFlags clearFlags;
-		ModelConditionFlags setFlags;
+		probe.set(MODELCONDITION_DAMAGED);
+		if (structure->getMultiLogicalBonePositionForConditions("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[GARRISON_POINT_DAMAGED], nullptr, probe) > 0)
+			gBonesFound = TRUE;
 
-		// pristine garrisoned
-		clearFlags.clear();
-		setFlags.clear();
-		clearFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		clearFlags.set( MODELCONDITION_RUBBLE );
-		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
-		clearFlags.set( MODELCONDITION_DAMAGED );
-		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
-		conditionIndex = GARRISON_POINT_PRISTINE;
-
-		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
-
-		if ( count > 0) gBonesFound = TRUE;
-
-		// damaged garrisoned
-		clearFlags.clear();
-		setFlags.clear();
-		clearFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		clearFlags.set( MODELCONDITION_RUBBLE );
-		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
-		setFlags.set( MODELCONDITION_DAMAGED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
-		conditionIndex = GARRISON_POINT_DAMAGED;
-
-		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
-
-		if ( count > 0) gBonesFound = TRUE;
-
-		// really damaged garrisoned
-		clearFlags.clear();
-		setFlags.clear();
-		clearFlags.set( MODELCONDITION_RUBBLE );
-		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
-		clearFlags.set( MODELCONDITION_DAMAGED );
-		setFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
-		conditionIndex = GARRISON_POINT_REALLY_DAMAGED;
-
-		count = structure->getMultiLogicalBonePosition("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[ conditionIndex ], nullptr);
-
-		if ( count > 0) gBonesFound = TRUE;
-
-		// restore the original condition flags
-		structure->replaceVisualModelConditions(originalVisual);
-		draw->replaceModelConditionFlags( originalFlags );
-
+		probe.clear(MODELCONDITION_DAMAGED);
+		probe.set(MODELCONDITION_REALLY_DAMAGED);
+		if (structure->getMultiLogicalBonePositionForConditions("FIREPOINT", MAX_GARRISON_POINTS, m_garrisonPoint[GARRISON_POINT_REALLY_DAMAGED], nullptr, probe) > 0)
+			gBonesFound = TRUE;
 	}
 
 	// garrison points are now initialized
@@ -2023,52 +1983,29 @@ void GarrisonContain::loadStationGarrisonPoints()
 	// in order to get all the station point positions we will actually switch the model
 	// condition to garrisoned pristine, and use these for any modelcondition
 	{
-		Int conditionIndex;
-		Int count = 0;
+		ModelConditionFlags probe = structure->getVisualModelConditions();
+		probe.clear(MODELCONDITION_REALLY_DAMAGED);
+		probe.clear(MODELCONDITION_RUBBLE);
+		probe.clear(MODELCONDITION_SPECIAL_DAMAGED);
+		probe.clear(MODELCONDITION_DAMAGED);
+		probe.set(MODELCONDITION_GARRISONED);
 
-		// save the original parameters for the model condition
-		Drawable* draw = structure->getDrawable();
-		const ModelConditionFlags originalFlags = draw->getModelConditionFlags();
-		const ModelConditionFlags originalVisual = structure->getVisualModelConditions();
-		ModelConditionFlags clearFlags;
-		ModelConditionFlags setFlags;
+		Coord3D tempBuffer[MAX_GARRISON_POINTS];
+		for (Int t = 0; t < MAX_GARRISON_POINTS; ++t)
+			tempBuffer[t] = *(structure->getPosition());
 
-		// pristine garrisoned
-		clearFlags.clear();
-		setFlags.clear();
-		clearFlags.set( MODELCONDITION_REALLY_DAMAGED );
-		clearFlags.set( MODELCONDITION_RUBBLE );
-		clearFlags.set( MODELCONDITION_SPECIAL_DAMAGED );
-		clearFlags.set( MODELCONDITION_DAMAGED );
-		setFlags.set( MODELCONDITION_GARRISONED );
-		structure->clearAndSetModelConditionFlags( clearFlags, setFlags );
-		conditionIndex = GARRISON_POINT_PRISTINE;
+		const Int count = structure->getMultiLogicalBonePositionForConditions("STATION", modData->m_containMax, tempBuffer, nullptr, probe);
+		if (count > 0)
+			stationBonesFound = TRUE;
 
-
-    Coord3D tempBuffer[MAX_GARRISON_POINTS];
-		int t = 0;
-		for( ; t < MAX_GARRISON_POINTS; ++t )
-		  tempBuffer[ t ] = *(structure->getPosition());
-
-		count = structure->getMultiLogicalBonePosition("STATION", modData->m_containMax, tempBuffer, nullptr);
-		if ( count > 0) stationBonesFound = TRUE;
-
-
-    m_stationPointList.clear();// we are starting over... forget everything
-
-    for( t = 0; t < count; ++t )
-    {
-      StationPointData tempStationPointData;
-      tempStationPointData.position = tempBuffer[ t ];
-      tempStationPointData.occupantID = INVALID_ID;
-      m_stationPointList.push_back( tempStationPointData ); // store for later use
-    }
-		// restore the original condition flags
-		structure->replaceVisualModelConditions(originalVisual);
-		draw->replaceModelConditionFlags( originalFlags );
-
-    //tempBuffer pops
-
+		m_stationPointList.clear();
+		for (Int t = 0; t < count; ++t)
+		{
+			StationPointData tempStationPointData;
+			tempStationPointData.position = tempBuffer[t];
+			tempStationPointData.occupantID = INVALID_ID;
+			m_stationPointList.push_back(tempStationPointData);
+		}
 	}
 
 	// garrison points are now initialized

@@ -7838,6 +7838,24 @@ Int Object::getMultiLogicalBonePosition(const char* boneNamePrefix, Int maxBones
 	}
 }
 
+Int Object::getMultiLogicalBonePositionForConditions(const char* boneNamePrefix, Int maxBones,
+	Coord3D* positions, Matrix3D* transforms, const ModelConditionFlags& conditions, Bool convertToWorld) const
+{
+	if (!m_modelTemplate)
+		return 0;
+	const ModelBoneSource source{ m_modelTemplate, m_modelScale, conditions, getTransformMatrix() };
+	const Int count = source.getPristineBonePositions(boneNamePrefix, 1, positions, transforms, maxBones);
+	if (count <= 0)
+		return 0;
+	if (convertToWorld)
+	{
+		for (Int i = 0; i < count; ++i)
+			convertBonePosToWorldPos(positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr,
+				positions ? &positions[i] : nullptr, transforms ? &transforms[i] : nullptr);
+	}
+	return count;
+}
+
 //=============================================================================
 UnicodeString Object::getDisplayName() const
 {

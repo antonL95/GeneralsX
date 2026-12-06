@@ -618,6 +618,7 @@ public:
 	Bool getSingleLogicalBonePosition(const char* boneName, Coord3D* position, Matrix3D* transform) const;
 	Bool getSingleLogicalBonePositionOnTurret(WhichTurretType whichTurret, const char* boneName, Coord3D* position, Matrix3D* transform) const;
 	Int getMultiLogicalBonePosition(const char* boneNamePrefix, Int maxBones, Coord3D* positions, Matrix3D* transforms, Bool convertToWorld = TRUE ) const;
+	Int getMultiLogicalBonePositionForConditions(const char* boneNamePrefix, Int maxBones, Coord3D* positions, Matrix3D* transforms, const ModelConditionFlags& conditions, Bool convertToWorld = TRUE) const;
 
 	// Entered & exited.
 	Bool didEnter(const PolygonTrigger *pTrigger) const;
