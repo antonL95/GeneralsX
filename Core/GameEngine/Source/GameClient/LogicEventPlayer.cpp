@@ -2,6 +2,7 @@
 
 #include "Common/GameAudio.h"
 #include "Common/GameUtility.h"
+#include "Common/Player.h"
 #include "Common/Radar.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Eva.h"
