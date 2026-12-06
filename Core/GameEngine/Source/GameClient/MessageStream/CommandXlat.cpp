@@ -200,6 +200,7 @@ bool changeMaxRenderFps(FpsValueChange change)
 
 	TheFramePacer->setFramesPerSecondLimit(maxRenderFps);
 	TheWritableGlobalData->m_useFpsLimit = (maxRenderFps != RenderFpsPreset::UncappedFpsValue);
+	TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < maxRenderFps || !TheWritableGlobalData->m_useFpsLimit);
 
 	UnicodeString message;
 

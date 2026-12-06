@@ -219,6 +219,7 @@ public:
 
 	virtual Real getAverageFPS() = 0;	///< returns the average FPS.
 	virtual Real getCurrentFPS() = 0;	///< returns the current FPS.
+	virtual Int getDisplayRefreshRate() const { return 0; }
 	virtual Int getLastFrameDrawCalls() = 0;  ///< returns the number of draw calls issued in the previous frame
 
 protected:

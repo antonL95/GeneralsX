@@ -2220,6 +2220,20 @@ Real W3DDisplay::getCurrentFPS()
 	return m_currentFPS;
 }
 
+Int W3DDisplay::getDisplayRefreshRate() const
+{
+#ifdef SAGE_USE_SDL3
+	extern SDL_Window* TheSDL3Window;
+	if (!TheSDL3Window)
+		return 0;
+	const SDL_DisplayID displayId = SDL_GetDisplayForWindow(TheSDL3Window);
+	const SDL_DisplayMode* mode = displayId ? SDL_GetCurrentDisplayMode(displayId) : nullptr;
+	if (mode && mode->refresh_rate > 0.0f)
+		return static_cast<Int>(mode->refresh_rate + 0.5f);
+#endif
+	return 0;
+}
+
 Int W3DDisplay::getLastFrameDrawCalls()
 {
 	return Debug_Statistics::Get_Draw_Calls();

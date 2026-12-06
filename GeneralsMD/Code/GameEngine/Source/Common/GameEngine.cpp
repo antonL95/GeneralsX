@@ -1162,13 +1162,21 @@ void GameEngine::init()
 			return;
 		}
 
-		// GeneralsX @bugfix Copilot 11/05/2026 Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
 		if (TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= 0)
 		{
 			TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
 		}
+		if (RetailFileLayers::enabled() && !TheGlobalData->m_headless &&
+			TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= BaseFps)
+		{
+			const Int displayHz = TheDisplay ? TheDisplay->getDisplayRefreshRate() : 0;
+			const Int targetFps = displayHz > 60 ? (displayHz > 240 ? 240 : displayHz) : 60;
+			TheWritableGlobalData->m_framesPerSecondLimit = targetFps;
+		}
 
+		TheFramePacer->setLogicTimeScaleFps(BaseFps);
 		TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
+		TheFramePacer->enableLogicTimeScale(BaseFps < TheGlobalData->m_framesPerSecondLimit);
 		if (TheGlobalData->m_loadSaveGame.isNotEmpty())
 			RetailSkirmishProbe::configureResume();
 
