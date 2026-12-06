@@ -9700,7 +9700,7 @@ void ScriptEngine::loadPostProcess()
 	{
 		AudioEventRTS event(m_currentTrackName);
 		event.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
-		TheAudio->addAudioEvent(&event);
+		TheGameLogic->playSound(event);
 	}
 
 	rts::enableLetterBox(isLetterBoxActive());

@@ -1358,9 +1358,9 @@ protected:
 					if (sourceObj)
 						fadeAudioEvent.setObjectID(sourceObj->getID());
 					if (m_fadeIn)
-						TheAudio->addAudioEvent(&fadeAudioEvent);
+						TheGameLogic->playSound(fadeAudioEvent);
 					if (m_fadeOut)
-						TheAudio->addAudioEvent(&fadeAudioEvent);
+						TheGameLogic->playSound(fadeAudioEvent);
 				}
 			}
 			else

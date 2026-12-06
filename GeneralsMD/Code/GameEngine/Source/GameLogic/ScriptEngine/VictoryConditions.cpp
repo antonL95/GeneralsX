@@ -280,8 +280,7 @@ void VictoryConditions::update()
 				}
 				else
 				{
-					static AudioEventRTS leftGameSound("GUIMessageReceived");
-					TheAudio->addAudioEvent(&leftGameSound);
+					TheGameLogic->playSound(AudioEventRTS("GUIMessageReceived"));
 				}
 			}
 
