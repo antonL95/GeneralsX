@@ -88,6 +88,8 @@ public:
 	virtual void processWindowResize() {}
 	void drawNow();
 	virtual Bool prepareFrozenCameraPass() { return FALSE; }
+	virtual void prepare2D() {}
+	virtual void finishDraw() {}
 
 	//---------------------------------------------------------------------------------------
 	// Display attribute methods

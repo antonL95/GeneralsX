@@ -15,6 +15,7 @@
 #include "WWLib/ref_ptr.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -191,7 +192,7 @@ struct W3DLayerInterface::State
 	LayerCursorMailbox cursorMailbox;
 	std::unique_ptr<LayerCursorPass> cursor;
 	bool cursorCaptured = false;
-	bool cursorDrawn = false;
+	std::atomic<bool> cursorDrawn{false};
 	unsigned frame = 0;
 	int width = 0;
 	int height = 0;
@@ -255,9 +256,13 @@ void W3DLayerInterface::Begin_Capture(unsigned frame)
 	Data->frame = frame;
 	Data->width = Data->height = 0;
 	Data->failure.clear();
-	Data->cursorCaptured = false;
-	Data->cursorDrawn = false;
+	Data->cursorDrawn.store(false, std::memory_order_release);
 	Data->pending = true;
+}
+
+void W3DLayerInterface::Reset_Cursor_Capture()
+{
+	Data->cursorCaptured = false;
 }
 
 void W3DLayerInterface::Capture_Cursor(Mouse &mouse)
@@ -270,7 +275,7 @@ void W3DLayerInterface::Capture_Cursor(Mouse &mouse)
 
 bool W3DLayerInterface::Cursor_Drawn() const
 {
-	return Data->cursorDrawn;
+	return Data->cursorDrawn.load(std::memory_order_acquire);
 }
 
 void W3DLayerInterface::Record_Batch(const Render2DBatchView &view)
@@ -551,7 +556,7 @@ void W3DLayerInterface::Draw(Render::Device &, const Render::TargetFormats &, in
 	if (Data->cursorCaptured)
 	{
 		Data->cursor->Draw_Prepared(width, height);
-		Data->cursorDrawn = true;
+		Data->cursorDrawn.store(true, std::memory_order_release);
 	}
 	if (Layer_Test_Logging_Enabled())
 	{

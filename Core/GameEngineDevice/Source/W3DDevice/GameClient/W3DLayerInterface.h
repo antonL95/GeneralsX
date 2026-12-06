@@ -20,6 +20,7 @@ public:
 	void Record_Batch(const Render2DBatchView &batch) override;
 	void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source) override;
 	void Record_Video_Source(TextureClass *texture, const std::shared_ptr<const W3DVideoFrameData> &frame);
+	void Reset_Cursor_Capture();
 	void Capture_Cursor(Mouse &mouse);
 	bool Cursor_Drawn() const;
 	bool Prepare(Render::Device &device, W3DLayerTextures &mirrors) override;

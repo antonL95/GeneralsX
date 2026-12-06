@@ -43,6 +43,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "WW3D2/render2d.h"
 #include "GameLogic/Module/StealthUpdate.h"
 
 #include "GameClient/Color.h"
@@ -1868,7 +1869,7 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	// draw the terrain texture
 	TheDisplay->drawImage(m_mapRadarImage ? m_mapRadarImage : m_terrainImage, ul.x, ul.y, lr.x, lr.y);
 
-	if (m_overlayStagingDirty)
+	if (!Render2DClass::Is_Recording() && m_overlayStagingDirty)
 	{
 		uploadOverlayStaging(m_overlayTexture);
 	}
@@ -1917,6 +1918,12 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void W3DRadar::uploadPreparedOverlay()
+{
+	if (m_overlayStagingDirty)
+		uploadOverlayStaging(m_overlayTexture);
+}
+
 void W3DRadar::refreshTerrain( TerrainLogic *terrain )
 {
 

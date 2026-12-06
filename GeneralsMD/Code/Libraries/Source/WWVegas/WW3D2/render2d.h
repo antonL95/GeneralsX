@@ -45,6 +45,7 @@
 #include "WWLib/widestring.h"
 #include "WWMath/rect.h"
 #include "WWLib/bittype.h"
+#include <vector>
 
 class	Font3DInstanceClass;
 class TextureClass;
@@ -86,6 +87,55 @@ public:
 
 private:
 	Render2DObserver *Previous;
+};
+
+class Render2DCommandList
+{
+public:
+	Render2DCommandList();
+	~Render2DCommandList();
+	Render2DCommandList(const Render2DCommandList &) = delete;
+	Render2DCommandList &operator=(const Render2DCommandList &) = delete;
+
+	void Clear();
+	bool Empty() const;
+	void Record_Batch(const Render2DBatchView &batch);
+	void Record_Glyph_Page(TextureClass &texture, SurfaceClass &source);
+	void Replay() const;
+
+private:
+	struct GlyphPageEntry
+	{
+		TextureClass *texture;
+		SurfaceClass *surface;
+	};
+	struct BatchEntry
+	{
+		std::vector<Vector2> positions;
+		std::vector<Vector2> uv;
+		std::vector<unsigned long> colors;
+		std::vector<unsigned short> indices;
+		float depth;
+		int width;
+		int height;
+		TextureClass *texture;
+		ShaderClass shader;
+		bool grayscale;
+	};
+	std::vector<GlyphPageEntry> GlyphPages;
+	std::vector<BatchEntry> Batches;
+};
+
+class ScopedRender2DRecorder
+{
+public:
+	explicit ScopedRender2DRecorder(Render2DCommandList *commands);
+	~ScopedRender2DRecorder();
+	ScopedRender2DRecorder(const ScopedRender2DRecorder &) = delete;
+	ScopedRender2DRecorder &operator=(const ScopedRender2DRecorder &) = delete;
+
+private:
+	Render2DCommandList *Previous;
 };
 
 /*
@@ -139,6 +189,7 @@ public:
 	void	Render();
 	void	Flush_If_Needed(int required_indices);
 	static void Observe_Glyph_Page(TextureClass &texture, SurfaceClass &source);
+	static bool Is_Recording();
 
 	void	Set_Coordinate_Range( const RectClass & range );
 

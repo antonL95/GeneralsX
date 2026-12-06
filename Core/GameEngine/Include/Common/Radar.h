@@ -172,6 +172,7 @@ public:
 	virtual void reset() override;															///< subsystem reset
 	virtual void update() override;														///< subsystem per frame update
 	virtual void prepareDraw() {}
+	virtual void uploadPreparedOverlay() {}
 
 	// is the game window parameter the radar window
 	Bool isRadarWindow( GameWindow *window ) { return window != nullptr && window == getRadarWindow(); }

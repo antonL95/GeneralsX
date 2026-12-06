@@ -58,11 +58,107 @@
 #include "WWDebug/wwprofile.h"
 #include "WWDebug/wwmemlog.h"
 #include "assetmgr.h"
+#include "surfaceclass.h"
 #include <limits>
 
 namespace
 {
 thread_local Render2DObserver *BatchObserver = nullptr;
+thread_local Render2DCommandList *ActiveRecorder = nullptr;
+
+void Render_2D_Batch_Immediate(const Render2DBatchView &batch)
+{
+	if (!batch.indexCount || !batch.vertexCount)
+		return;
+
+	Matrix4x4 view, proj;
+	Matrix4x4 identity(true);
+
+	DX8Wrapper::Get_Transform(D3DTS_VIEW, view);
+	DX8Wrapper::Get_Transform(D3DTS_PROJECTION, proj);
+
+	RenderViewport vp;
+	vp.x = 0;
+	vp.y = 0;
+	vp.width = batch.width;
+	vp.height = batch.height;
+	vp.min_z = 0;
+	vp.max_z = 1;
+	Renderer::Set_Viewport(vp);
+	DX8Wrapper::Set_Texture(0, batch.texture);
+
+	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	DX8Wrapper::Set_Material(vm);
+	REF_PTR_RELEASE(vm);
+
+	DX8Wrapper::Set_World_Identity();
+	DX8Wrapper::Set_View_Identity();
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, identity);
+
+	DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, batch.vertexCount);
+	{
+		DynamicVBAccessClass::WriteLockClass Lock(&vb);
+		const FVFInfoClass &fi = vb.FVF_Info();
+		unsigned char *va = (unsigned char *)Lock.Get_Formatted_Vertex_Array();
+		for (int i = 0; i < batch.vertexCount; i++)
+		{
+			Vector3 temp(batch.positions[i].X, batch.positions[i].Y, batch.depth);
+			*(Vector3 *)(va + fi.Get_Location_Offset()) = temp;
+			*(unsigned int *)(va + fi.Get_Diffuse_Offset()) = batch.colors[i];
+			*(Vector2 *)(va + fi.Get_Tex_Offset(0)) = batch.uv[i];
+			va += fi.Get_FVF_Size();
+		}
+	}
+
+	DynamicIBAccessClass ib(BUFFER_TYPE_DYNAMIC_DX8, batch.indexCount);
+	{
+		DynamicIBAccessClass::WriteLockClass Lock(&ib);
+		unsigned short *mem = Lock.Get_Index_Array();
+		for (int i = 0; i < batch.indexCount; i++)
+			mem[i] = batch.indices[i];
+	}
+
+	DX8Wrapper::Set_Vertex_Buffer(vb);
+	DX8Wrapper::Set_Index_Buffer(ib, 0);
+
+	if (batch.grayscale)
+	{
+		DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);
+		DX8Wrapper::Apply_Render_State_Changes();
+		if (DX8Wrapper::Get_Current_Caps()->Support_Dot3())
+		{
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x80A5CA8E);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG0, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MULTIPLYADD);
+
+			DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG1, D3DTA_CURRENT);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DOTPRODUCT3);
+		}
+		else
+		{
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x60606060);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+			DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+		}
+	}
+	else
+	{
+		DX8Wrapper::Set_Shader(batch.shader);
+	}
+	DX8Wrapper::Draw_Triangles(0, batch.indexCount / 3, 0, batch.vertexCount);
+	if (BatchObserver)
+		BatchObserver->Record_Batch(batch);
+
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, view);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, proj);
+	if (batch.grayscale)
+		ShaderClass::Invalidate();
+}
 }
 
 ScopedRender2DObserver::ScopedRender2DObserver(Render2DObserver *observer) : Previous(BatchObserver)
@@ -75,10 +171,108 @@ ScopedRender2DObserver::~ScopedRender2DObserver()
 	BatchObserver = Previous;
 }
 
-void Render2DClass::Observe_Glyph_Page(TextureClass &texture, SurfaceClass &source)
+Render2DCommandList::Render2DCommandList() = default;
+
+Render2DCommandList::~Render2DCommandList()
+{
+	Clear();
+}
+
+void Render2DCommandList::Clear()
+{
+	for (auto &entry : GlyphPages)
+	{
+		REF_PTR_RELEASE(entry.texture);
+		REF_PTR_RELEASE(entry.surface);
+	}
+	GlyphPages.clear();
+	for (auto &entry : Batches)
+		REF_PTR_RELEASE(entry.texture);
+	Batches.clear();
+}
+
+bool Render2DCommandList::Empty() const
+{
+	return GlyphPages.empty() && Batches.empty();
+}
+
+void Render2DCommandList::Record_Batch(const Render2DBatchView &batch)
+{
+	if (batch.vertexCount <= 0 || batch.indexCount <= 0)
+		return;
+	BatchEntry entry;
+	entry.positions.assign(batch.positions, batch.positions + batch.vertexCount);
+	entry.uv.assign(batch.uv, batch.uv + batch.vertexCount);
+	entry.colors.assign(batch.colors, batch.colors + batch.vertexCount);
+	entry.indices.assign(batch.indices, batch.indices + batch.indexCount);
+	entry.depth = batch.depth;
+	entry.width = batch.width;
+	entry.height = batch.height;
+	entry.texture = batch.texture;
+	if (entry.texture)
+		entry.texture->Add_Ref();
+	entry.shader = batch.shader;
+	entry.grayscale = batch.grayscale;
+	Batches.push_back(std::move(entry));
+}
+
+void Render2DCommandList::Record_Glyph_Page(TextureClass &texture, SurfaceClass &source)
+{
+	texture.Add_Ref();
+	source.Add_Ref();
+	GlyphPages.push_back({&texture, &source});
+}
+
+void Render2DCommandList::Replay() const
 {
 	if (BatchObserver)
+	{
+		for (const auto &entry : GlyphPages)
+		{
+			if (entry.texture && entry.surface)
+				BatchObserver->Record_Glyph_Page(*entry.texture, *entry.surface);
+		}
+	}
+	for (const auto &entry : Batches)
+	{
+		Render_2D_Batch_Immediate({
+			entry.positions.data(),
+			entry.uv.data(),
+			entry.colors.data(),
+			entry.indices.data(),
+			static_cast<int>(entry.positions.size()),
+			static_cast<int>(entry.indices.size()),
+			entry.depth,
+			entry.width,
+			entry.height,
+			entry.texture,
+			entry.shader,
+			entry.grayscale
+		});
+	}
+}
+
+ScopedRender2DRecorder::ScopedRender2DRecorder(Render2DCommandList *commands) : Previous(ActiveRecorder)
+{
+	ActiveRecorder = commands;
+}
+
+ScopedRender2DRecorder::~ScopedRender2DRecorder()
+{
+	ActiveRecorder = Previous;
+}
+
+void Render2DClass::Observe_Glyph_Page(TextureClass &texture, SurfaceClass &source)
+{
+	if (ActiveRecorder)
+		ActiveRecorder->Record_Glyph_Page(texture, source);
+	else if (BatchObserver)
 		BatchObserver->Record_Glyph_Page(texture, source);
+}
+
+bool Render2DClass::Is_Recording()
+{
+	return ActiveRecorder != nullptr;
 }
 
 RectClass							Render2DClass::ScreenResolution( 0,0,0,0 );
@@ -636,107 +830,29 @@ void Render2DClass::Render()
 		return;
 	}
 
-	// save the view and projection matrices since we're nuking them
-	Matrix4x4 view,proj;
-	Matrix4x4 identity(true);
-
-	DX8Wrapper::Get_Transform(D3DTS_VIEW,view);
-	DX8Wrapper::Get_Transform(D3DTS_PROJECTION,proj);
-
-	//
-	//	Configure the viewport for entire screen
-	//
 	int width, height, bits;
 	bool windowed;
 	WW3D::Get_Device_Resolution( width, height, bits, windowed );
-	RenderViewport vp;
-	vp.x			= 0;
-	vp.y			= 0;
-	vp.width		= width;
-	vp.height	= height;
-	vp.min_z		= 0;
-	vp.max_z		= 1;
-	Renderer::Set_Viewport(vp);
-	DX8Wrapper::Set_Texture(0,Texture);
-
-	VertexMaterialClass *vm=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(vm);
-	REF_PTR_RELEASE(vm);
-
-	DX8Wrapper::Set_World_Identity();
-	DX8Wrapper::Set_View_Identity();
-	DX8Wrapper::Set_Transform(D3DTS_PROJECTION,identity);
-
-	DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,Vertices.Count());
+	const Render2DBatchView batch{
+		&Vertices[0],
+		&UVCoordinates[0],
+		&Colors[0],
+		&Indices[0],
+		Vertices.Count(),
+		Indices.Count(),
+		ZValue,
+		width,
+		height,
+		Texture,
+		Shader,
+		IsGrayScale
+	};
+	if (ActiveRecorder)
 	{
-		DynamicVBAccessClass::WriteLockClass Lock(&vb);
-		const FVFInfoClass &fi=vb.FVF_Info();
-		unsigned char *va=(unsigned char*)Lock.Get_Formatted_Vertex_Array();
-		int i;
-
-		for (i=0; i<Vertices.Count(); i++)
-		{
-			Vector3 temp(Vertices[i].X,Vertices[i].Y,ZValue);
-			*(Vector3*)(va+fi.Get_Location_Offset())=temp;
-			*(unsigned int*)(va+fi.Get_Diffuse_Offset())=Colors[i];
-			*(Vector2*)(va+fi.Get_Tex_Offset(0))=UVCoordinates[i];
-			va+=fi.Get_FVF_Size();
-		}
+		ActiveRecorder->Record_Batch(batch);
+		return;
 	}
-
-	DynamicIBAccessClass ib(BUFFER_TYPE_DYNAMIC_DX8,Indices.Count());
-	{
-		DynamicIBAccessClass::WriteLockClass Lock(&ib);
-		unsigned short *mem=Lock.Get_Index_Array();
-		for (int i=0; i<Indices.Count(); i++)
-			mem[i]=Indices[i];
-	}
-
-	DX8Wrapper::Set_Vertex_Buffer(vb);
-	DX8Wrapper::Set_Index_Buffer(ib,0);
-
-	if (IsGrayScale)
-	{
-		//special case added to draw grayscale non-alpha blended images.
-		DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		DX8Wrapper::Apply_Render_State_Changes();	//force update of all regular W3D states.
-		if (DX8Wrapper::Get_Current_Caps()->Support_Dot3())
-		{
-			//Override W3D states with customizations for grayscale
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x80A5CA8E);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG0, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR | D3DTA_ALPHAREPLICATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP, D3DTOP_MULTIPLYADD);
-
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_CURRENT);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP, D3DTOP_DOTPRODUCT3);
-		}
-		else
-		{
-			//doesn't have DOT3 blend mode so fake it another way.
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0x60606060);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-
-			// TheSuperHackers @bugfix Stubbjax 08/01/2026 Fix possible greyscale rendering issues on hardware without DOT3 support.
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-		}
-	}
-	else
-		DX8Wrapper::Set_Shader(Shader);
-	DX8Wrapper::Draw_Triangles(0,Indices.Count()/3,0,Vertices.Count());
-	if (BatchObserver)
-		BatchObserver->Record_Batch({&Vertices[0], &UVCoordinates[0], &Colors[0], &Indices[0],
-			Vertices.Count(), Indices.Count(), ZValue, width, height, Texture, Shader, IsGrayScale});
-
-	DX8Wrapper::Set_Transform(D3DTS_VIEW,view);
-	DX8Wrapper::Set_Transform(D3DTS_PROJECTION,proj);
-	if (IsGrayScale)
-		ShaderClass::Invalidate();	//force both stages to be reset.
-
+	Render_2D_Batch_Immediate(batch);
 }
 
 

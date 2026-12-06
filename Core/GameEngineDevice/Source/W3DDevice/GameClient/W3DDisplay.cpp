@@ -74,6 +74,7 @@ static void drawFramerateBar();
 #include "Common/GameEngine.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
+#include "Common/Radar.h"
 #include "Common/HordeFormation.h"
 #include "Common/INIAudit.h"
 #include "Common/RetailFileLayers.h"
@@ -512,6 +513,7 @@ W3DDisplay::W3DDisplay()
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
+	clearPrepared2D();
 #ifdef SAGE_USE_SDL3
 	if (m_layerCursorHidden)
 		SDL_ShowCursor();
@@ -1435,8 +1437,20 @@ void W3DDisplay::init()
 /** Reset the W3D display system.  Here we need to
   * remove the objects from the previous map. */
 //=============================================================================
+void W3DDisplay::clearPrepared2D()
+{
+	m_interface2DCommands.Clear();
+	for (auto &source : m_preparedVideoSources)
+		REF_PTR_RELEASE(source.texture);
+	m_preparedVideoSources.clear();
+	for (View *view = m_viewList; view; view = getNextView(view))
+		view->clearOverlay2D();
+	m_hasPrepared2D = FALSE;
+}
+
 void W3DDisplay::reset()
 {
+	clearPrepared2D();
 	if (m_layerFrame)
 	{
 		m_layerFrame->Buffers().Reset_Map_Meshes();
@@ -2464,6 +2478,110 @@ void W3DDisplay::prepareDraw()
 }
 
 //=============================================================================
+void W3DDisplay::prepare2D()
+{
+	if (TheGlobalData->m_headless)
+		return;
+	applyTestRenderSize();
+	clearPrepared2D();
+	if (m_layerInterface)
+		m_layerInterface->Reset_Cursor_Capture();
+
+	if (!m_frozenCameraPass)
+		m_preparedLetterBoxNow = timeGetTime();
+
+	if (m_debugDisplayCallback == StatDebugDisplay
+#if defined(RTS_DEBUG)
+		|| TheGlobalData->m_benchmarkTimer > 0
+#endif
+	)
+	{
+		gatherDebugStats();
+	}
+#ifdef EXTENDED_STATS
+	else
+	{
+		DX8Wrapper::stats.m_showingStats = false;
+	}
+#endif
+
+	if (TheGlobalData->m_loadScreenRender != TRUE)
+	{
+		for (View *view = m_viewList; view; view = getNextView(view))
+			view->prepareOverlay2D();
+	}
+
+	{
+		const ScopedRender2DRecorder recorder(&m_interface2DCommands);
+		m_recordingVideoSources = TRUE;
+
+		if (TheInGameUI)
+			TheInGameUI->DRAW();
+
+		if (TheMouse && (TheGlobalData->m_loadScreenRender == TRUE || !UiTest::isActive()))
+		{
+			TheMouse->DRAW();
+			static const bool forceInFrameCursor = std::getenv("GENERALSX_LAYER_INFRAME_CURSOR") != nullptr;
+			const bool captureLayerCursor = forceInFrameCursor ||
+				(TheGameLogic && PictureDump::Wanted(TheGameLogic->getFrame()));
+			if (TheGlobalData->m_loadScreenRender != TRUE && m_layerInterface && captureLayerCursor)
+				m_layerInterface->Capture_Cursor(*TheMouse);
+		}
+
+		if (TheGlobalData->m_loadScreenRender != TRUE)
+		{
+			if (m_videoStream && m_videoBuffer)
+				drawScaledVideoBuffer(m_videoBuffer, m_videoStream);
+
+			renderLetterBox(m_preparedLetterBoxNow);
+
+			if (m_drawCinematicText && m_cinematicDisplayString)
+			{
+				Color color = GameMakeColor(255, 255, 255, 255);
+				Color backColor = GameMakeColor(0, 0, 0, 0);
+				Int height = TheDisplay->getHeight() * .9;
+
+				Int width;
+				if (m_cinematicDisplayString->getWidth() > TheDisplay->getWidth())
+					width = 20;
+				else
+					width = (TheDisplay->getWidth() - m_cinematicDisplayString->getWidth()) / 2;
+				m_cinematicDisplayString->draw(width, height, color, backColor);
+			}
+
+			if (m_debugDisplayCallback)
+				drawCurrentDebugDisplay();
+
+#if defined(RTS_DEBUG)
+			if (TheGlobalData->m_benchmarkTimer > 0)
+				drawFPSStats();
+			if (TheGlobalData->m_debugShowGraphicalFramerate)
+				drawFramerateBar();
+#endif
+		}
+
+		m_recordingVideoSources = FALSE;
+	}
+
+	m_hasPrepared2D = TRUE;
+}
+
+void W3DDisplay::finishDraw()
+{
+	if (TheGlobalData->m_headless)
+		return;
+#ifdef SAGE_USE_SDL3
+	if (m_layerInterface)
+	{
+		const bool hide = !TextureAudit::Hidden() && m_layerInterface->Cursor_Drawn();
+		if (hide && SDL_CursorVisible())
+			m_layerCursorHidden = SDL_HideCursor();
+		else if (!hide && m_layerCursorHidden)
+			m_layerCursorHidden = !SDL_ShowCursor();
+	}
+#endif
+}
+
 void W3DDisplay::processWindowResize()
 {
 	DX8Wrapper::Pillarbox_Process_Resize();
@@ -3040,20 +3158,23 @@ AGAIN:
 #endif
 
 	// compute debug statistics for display later
-	if ( m_debugDisplayCallback == StatDebugDisplay
+	if (!m_hasPrepared2D)
+	{
+		if ( m_debugDisplayCallback == StatDebugDisplay
 #if defined(RTS_DEBUG)
-				|| TheGlobalData->m_benchmarkTimer > 0
+					|| TheGlobalData->m_benchmarkTimer > 0
 #endif
-			)
-	{
-		gatherDebugStats();
-	}
+				)
+		{
+			gatherDebugStats();
+		}
 #ifdef EXTENDED_STATS
-	else
-	{
-		DX8Wrapper::stats.m_showingStats = false;
-	}
+		else
+		{
+			DX8Wrapper::stats.m_showingStats = false;
+		}
 #endif
+	}
 
 #ifdef SAMPLE_DYNAMIC_LIGHT
 	Vector3 loc;
@@ -3105,10 +3226,6 @@ AGAIN:
 			}
 		}
 	}
-
-	static Int now;
-	if (!frozenCameraPass)
-		now = timeGetTime();
 
 	if (!frozenCameraPass && TheTacticalView->getTimeMultiplier() > 1)
 	{
@@ -3206,9 +3323,16 @@ AGAIN:
 
 				if(TheGlobalData->m_loadScreenRender == TRUE)
 				{
-					TheInGameUI->draw();
-					if( TheMouse )
-						TheMouse->draw();	//keep applying the current cursor style so it remains hidden if needed.
+					if (m_hasPrepared2D)
+					{
+						m_interface2DCommands.Replay();
+					}
+					else
+					{
+						TheInGameUI->draw();
+						if( TheMouse )
+							TheMouse->draw();
+					}
 					WW3D::End_Render();
 					return;
 				}
@@ -3290,71 +3414,17 @@ AGAIN:
 				}
 
 				DX8Wrapper::Draw_List_Label("interface");
-				const DrawFileCheck::Scope interfaceFiles(FALSE);
-					std::optional<ScopedRender2DObserver> layerUiCapture;
-					if (m_layerInterface)
-					{
-						m_layerInterface->Begin_Capture(logicFrame);
-						layerUiCapture.emplace(m_layerInterface);
-					}
-				TheInGameUI->DRAW();
-
-				// end of video example code
-
-				// draw the mouse
-				if( TheMouse && !UiTest::isActive() )
-					{
-					TheMouse->DRAW();
-					static const bool forceInFrameCursor = std::getenv("GENERALSX_LAYER_INFRAME_CURSOR") != nullptr;
-					const bool captureLayerCursor = forceInFrameCursor ||
-						(TheGameLogic && PictureDump::Wanted(TheGameLogic->getFrame()));
-					if (m_layerInterface && captureLayerCursor)
-						m_layerInterface->Capture_Cursor(*TheMouse);
-					}
-
-				if ( m_videoStream && m_videoBuffer )
+				if (TheRadar)
+					TheRadar->uploadPreparedOverlay();
+				std::optional<ScopedRender2DObserver> layerUiCapture;
+				if (m_layerInterface)
 				{
-					// TheSuperHackers @bugfix Mauller 20/07/2025 scale videos based on screen size so they are shown in their original aspect
-					drawScaledVideoBuffer( m_videoBuffer, m_videoStream );
+					m_layerInterface->Begin_Capture(logicFrame);
+					for (const auto &source : m_preparedVideoSources)
+						m_layerInterface->Record_Video_Source(source.texture, source.frame);
+					layerUiCapture.emplace(m_layerInterface);
 				}
-
-				// render letter box before debug display so debug info isn't hidden
-				renderLetterBox(now);
-
-				if (m_drawCinematicText && m_cinematicDisplayString)
-				{
-					Color color = GameMakeColor( 255, 255, 255, 255 );
-					Color backColor = GameMakeColor( 0, 0, 0, 0 );
-					Int height = TheDisplay->getHeight() * .9;
-
-					Int width;
-					if( m_cinematicDisplayString->getWidth() > TheDisplay->getWidth() )
-						width = 20;
-					else
-						width = ( TheDisplay->getWidth() - m_cinematicDisplayString->getWidth() ) / 2;
-					m_cinematicDisplayString->draw( width, height, color, backColor );
-				}
-
-				if ( m_debugDisplayCallback )
-				{
-					// draw the current debug display
-					drawCurrentDebugDisplay();
-				}
-
-#if defined(RTS_DEBUG)
-				if (TheGlobalData->m_benchmarkTimer > 0)
-				{
-					drawFPSStats();
-				}
-#endif
-
-
-#if defined(RTS_DEBUG)
-				if (TheGlobalData->m_debugShowGraphicalFramerate)
-				{
-					drawFramerateBar();
-				}
-#endif
+				m_interface2DCommands.Replay();
 
 #ifdef PERF_TIMERS
 				TheGraphDraw->render();
@@ -3420,14 +3490,6 @@ AGAIN:
 					m_layerFrame->Set_Old_Scene(nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
 						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), nullptr);
-						if (m_layerInterface)
-						{
-							const bool hide = !TextureAudit::Hidden() && m_layerInterface->Cursor_Drawn();
-							if (hide && SDL_CursorVisible())
-								m_layerCursorHidden = SDL_HideCursor();
-							else if (!hide && m_layerCursorHidden)
-								m_layerCursorHidden = !SDL_ShowCursor();
-						}
 					if (layerWaterScope.water)
 						m_layerWater->Finish_Frame();
 					if (TextureAudit::Wanted(logicFrame))
@@ -4682,8 +4744,17 @@ void W3DDisplay::drawScaledVideoBuffer( VideoBuffer *buffer, VideoStreamInterfac
 void W3DDisplay::drawVideoBuffer( VideoBuffer *buffer, Int startX, Int startY, Int endX, Int endY )
 {
 	W3DVideoBuffer *vbuffer = (W3DVideoBuffer*) buffer;
-	if (m_layerInterface)
+	if (m_recordingVideoSources)
+	{
+		TextureClass *tex = vbuffer->texture();
+		if (tex)
+			tex->Add_Ref();
+		m_preparedVideoSources.push_back({tex, vbuffer->Layer_Frame()});
+	}
+	else if (m_layerInterface)
+	{
 		m_layerInterface->Record_Video_Source(vbuffer->texture(), vbuffer->Layer_Frame());
+	}
 
 	setup2DRenderState(vbuffer->texture(), DRAW_IMAGE_ALPHA, FALSE);
 

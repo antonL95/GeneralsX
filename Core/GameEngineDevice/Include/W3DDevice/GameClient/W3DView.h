@@ -42,6 +42,7 @@
 #include "GameClient/ParabolicEase.h"
 #include "GameClient/View.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/render2d.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
@@ -151,6 +152,8 @@ public:
 	virtual void stepView() override; ///< Update view for every fixed time step
 
 	virtual void draw() override;  ///< draw this view
+	virtual void prepareOverlay2D() override;
+	virtual void clearOverlay2D() override;
 	virtual void update() override;	///<called once per frame to determine the final camera and object transforms
 
 	virtual Drawable *pickDrawable( const ICoord2D *screen, Bool forceAttack, PickType pickType ) override;  ///< pick drawable given the screen pixel coords.  If force attack, picks bridges.
@@ -344,6 +347,7 @@ private:
 	Bool				m_useRealZoomCam;
 	AsciiString		m_cameraSlaveObjectName;
 	AsciiString		m_cameraSlaveObjectBoneName;
+	Render2DCommandList m_overlay2DCommands;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////

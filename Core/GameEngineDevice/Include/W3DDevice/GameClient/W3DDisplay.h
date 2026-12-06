@@ -38,11 +38,14 @@
 
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
+#include "WW3D2/render2d.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 
 #include <memory>
+#include <vector>
 
 class VideoBuffer;
+struct W3DVideoFrameData;
 class W3DDebugDisplay;
 class DisplayString;
 class W3DAssetManager;
@@ -96,6 +99,8 @@ public:
 	virtual void update() override; ///< Update the client state of the display
 	virtual void step() override; ///< Do one fixed time step
 	void prepareDraw() override;
+	void prepare2D() override;
+	void finishDraw() override;
 	void processWindowResize() override;
 	Bool prepareFrozenCameraPass() override;
 	virtual void draw() override;  ///< redraw the entire display
@@ -216,6 +221,17 @@ protected:
 	Bool m_frozenCameraPass = FALSE;
 	Int m_preparedTargetWidth = 0;
 	Int m_preparedTargetHeight = 0;
+	struct PreparedVideoSource
+	{
+		TextureClass *texture;
+		std::shared_ptr<const W3DVideoFrameData> frame;
+	};
+	Render2DCommandList m_interface2DCommands;
+	std::vector<PreparedVideoSource> m_preparedVideoSources;
+	Bool m_hasPrepared2D = FALSE;
+	Bool m_recordingVideoSources = FALSE;
+	UnsignedInt m_preparedLetterBoxNow = 0;
+	void clearPrepared2D();
 	void refreshWorldLightColors(TimeOfDay tod);
 	Render2DClass *m_2DRender;								///< interface for common 2D functions
 	IRegion2D m_clipRegion;									///< the clipping region for images

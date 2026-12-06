@@ -139,6 +139,8 @@ public:
 	virtual void getOrigin( Int *x, Int *y) { *x=m_originX; *y=m_originY;}			///< Return location of top-left view corner on display
 
 	virtual void forceRedraw() = 0;
+	virtual void prepareOverlay2D() {}
+	virtual void clearOverlay2D() {}
 	virtual void onHeightMapChanged() {}
 	virtual void onBridgeChanged() {}
 

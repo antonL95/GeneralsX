@@ -653,7 +653,9 @@ void GameClient::update()
 		// redraw all views, update the GUI
 		TheDisplay->UPDATE();
 		TheDisplay->processWindowResize();
+		TheDisplay->prepare2D();
 		TheDisplay->DRAW();
+		TheDisplay->finishDraw();
 		return;
 	}
 
@@ -808,6 +810,7 @@ void GameClient::update()
 			TheInGameUI->prepareDraw();
 			if (TheMouse && !UiTest::isActive())
 				TheMouse->prepareDraw();
+			TheDisplay->prepare2D();
 		}
 
 		USE_PERF_TIMER(GameClient_draw)
@@ -819,6 +822,7 @@ void GameClient::update()
 
 		{
 			RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
+			TheDisplay->finishDraw();
 			TheInGameUI->finishDraw();
 		}
 	} while (TheDisplay->prepareFrozenCameraPass());

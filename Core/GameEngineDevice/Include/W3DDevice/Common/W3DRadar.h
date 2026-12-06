@@ -65,6 +65,7 @@ public:
 	virtual void init() override;																		///< subsystem init
 	virtual void update() override;																	///< subsystem update
 	void prepareDraw() override;
+	void uploadPreparedOverlay() override;
 	virtual void reset() override;																		///< subsystem reset
 
 	virtual void newMap( TerrainLogic *terrain ) override;				///< reset radar for new map
