@@ -260,12 +260,11 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
 		}
 		m_stealthAllowedFrame = FOREVER;
 		m_framesGranted = 0;
-		Drawable *draw = obj->getDrawable();
-		if (draw && !powerInvisible)
+		if (!powerInvisible)
 		{
 			if (retail)
-				draw->setStealthLook(STEALTHLOOK_NONE);
-			draw->setEffectiveOpacity( 1.0f );
+				TheGameLogic->setDrawableStealthLook(obj->getID(), STEALTHLOOK_NONE);
+			TheGameLogic->setDrawableEffectiveOpacity(obj->getID(), 1.0f);
 		}
 	}
 
@@ -827,8 +826,7 @@ UpdateSleepTime StealthUpdate::update()
 			don't want it on mines but no good way to do that. hack for now. */
 		if (self->isKindOf(KINDOF_MINE))
 		{
-			// special case for mines
-			draw->setEffectiveOpacity( 0.0f, 0.0f );
+			TheGameLogic->setDrawableEffectiveOpacity( self->getID(), 0.0f, 0.0f );
 		}
 		else if( m_disguiseTransitionFrames )
 		{
@@ -852,10 +850,9 @@ UpdateSleepTime StealthUpdate::update()
 
 				m_disguiseHalfpointReached = true;
 			}
-			//Opacity ranges from full to none at midpoint and full again at the end
 			Real opacity = fabs( 1.0f - (factor * 2.0f) );
 			Real overrideOpacity = opacity < 1.0f ? 0.0f : 1.0f;
-			draw->setEffectiveOpacity( opacity, overrideOpacity );
+			TheGameLogic->setDrawableEffectiveOpacity( self->getID(), opacity, overrideOpacity );
 			if( !m_disguiseTransitionFrames && !m_transitioningToDisguise )
 			{
 				//We're finished removing disguise so turn off stealth update.
@@ -874,8 +871,7 @@ UpdateSleepTime StealthUpdate::update()
 		}
 		else
 		{
-			draw->setEffectiveOpacity( 0.5f + ( Sin( m_pulsePhase ) * 0.5f ) );
-			// between one half and full opacity
+			TheGameLogic->setDrawableEffectiveOpacity( self->getID(), 0.5f + ( Sin( m_pulsePhase ) * 0.5f ) );
 			m_pulsePhase += m_pulsePhaseRate;
 		}
 	}
@@ -1041,13 +1037,13 @@ UpdateSleepTime StealthUpdate::update()
 		{
 			const StealthUpdateModuleData* data = getStealthUpdateModuleData();
 			if (self->hasPowerInvisibility())
-				draw->setStealthLook(stealthLook, TheGlobalData->m_invisibilityOpacityMin,
+				TheGameLogic->setDrawableStealthLook(self->getID(), stealthLook, TheGlobalData->m_invisibilityOpacityMin,
 					TheGlobalData->m_invisibilityOpacityMax, TheGlobalData->m_invisibilityOpacityCycleFrames);
 			else
-				draw->setStealthLook(stealthLook, data->m_friendlyOpacityMin, data->m_friendlyOpacityMax, data->m_pulseFrames);
+				TheGameLogic->setDrawableStealthLook(self->getID(), stealthLook, data->m_friendlyOpacityMin, data->m_friendlyOpacityMax, data->m_pulseFrames);
 		}
 		else
-			draw->setStealthLook( stealthLook );
+			TheGameLogic->setDrawableStealthLook( self->getID(), stealthLook );
 	}
 
 	return calcSleepTime();

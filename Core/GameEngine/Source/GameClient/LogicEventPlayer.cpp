@@ -334,6 +334,34 @@ void LogicEventPlayer::play(const RadarObjectEvent& radar)
 		TheRadar->tryUnderAttackEvent(object);
 }
 
+void LogicEventPlayer::play(const DrawableStealthLook& stealth)
+{
+	Object* object = TheGameLogic->findObjectByID(stealth.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	if (stealth.hasWave)
+		drawable->setStealthLook(stealth.look, stealth.waveMinimum, stealth.waveMaximum, stealth.waveFrames);
+	else
+		drawable->setStealthLook(stealth.look);
+}
+
+void LogicEventPlayer::play(const DrawableEffectiveOpacity& opacity)
+{
+	Object* object = TheGameLogic->findObjectByID(opacity.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setEffectiveOpacity(opacity.pulseFactor, opacity.explicitOpacity);
+}
+
+void LogicEventPlayer::play(const DrawableSecondMaterialPassOpacity& opacity)
+{
+	Object* object = TheGameLogic->findObjectByID(opacity.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setSecondMaterialPassOpacity(opacity.opacity);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

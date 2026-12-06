@@ -11,6 +11,7 @@
 
 enum EvaMessage CPP_11(: Int);
 enum RadarEventType CPP_11(: Int);
+enum StealthLookType CPP_11(: Int);
 enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
@@ -251,6 +252,29 @@ struct RadarObjectEvent
 	Bool infiltration = FALSE;
 };
 
+struct DrawableStealthLook
+{
+	ObjectID objectID = INVALID_ID;
+	StealthLookType look;
+	Bool hasWave = FALSE;
+	Real waveMinimum = 0.0f;
+	Real waveMaximum = 0.0f;
+	UnsignedInt waveFrames = 0;
+};
+
+struct DrawableEffectiveOpacity
+{
+	ObjectID objectID = INVALID_ID;
+	Real pulseFactor = 1.0f;
+	Real explicitOpacity = -1.0f;
+};
+
+struct DrawableSecondMaterialPassOpacity
+{
+	ObjectID objectID = INVALID_ID;
+	Real opacity = 0.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -289,7 +313,10 @@ using LogicEvent = std::variant<
 	ControlBarMarkUIDirty,
 	InGameUIMessage,
 	RadarCreateEvent,
-	RadarObjectEvent>;
+	RadarObjectEvent,
+	DrawableStealthLook,
+	DrawableEffectiveOpacity,
+	DrawableSecondMaterialPassOpacity>;
 
 class LogicEventBuffer
 {
@@ -346,5 +373,8 @@ void play(const ControlBarMarkUIDirty& dirty);
 void play(const InGameUIMessage& message);
 void play(const RadarCreateEvent& radar);
 void play(const RadarObjectEvent& radar);
+void play(const DrawableStealthLook& stealth);
+void play(const DrawableEffectiveOpacity& opacity);
+void play(const DrawableSecondMaterialPassOpacity& opacity);
 void play(const LogicEvent& event);
 }

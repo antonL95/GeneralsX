@@ -209,17 +209,17 @@ void Object::updateRotwkPowerState()
 				(exposed ? STEALTHLOOK_VISIBLE_FRIENDLY_DETECTED : STEALTHLOOK_VISIBLE_FRIENDLY) :
 				(exposed ? STEALTHLOOK_VISIBLE_DETECTED : STEALTHLOOK_INVISIBLE);
 			if (!stealth || !stealth->isDisguised())
-				getDrawable()->setStealthLook(look, TheGlobalData->m_invisibilityOpacityMin,
+				TheGameLogic->setDrawableStealthLook(getID(), look, TheGlobalData->m_invisibilityOpacityMin,
 					TheGlobalData->m_invisibilityOpacityMax, TheGlobalData->m_invisibilityOpacityCycleFrames);
 			else
-				getDrawable()->setStealthLook(look);
+				TheGameLogic->setDrawableStealthLook(getID(), look);
 			if (look == STEALTHLOOK_NONE && (!stealth || !stealth->isDisguised()))
-				getDrawable()->setEffectiveOpacity(1.0f);
+				TheGameLogic->setDrawableEffectiveOpacity(getID(), 1.0f);
 		}
 	}
 	if ((hasHint || state.hinting) && !hidden && !stealth && getDrawable() && isLocallyControlled())
 	{
-		getDrawable()->setSecondMaterialPassOpacity(hint ? 1.0f : 0.0f);
+		TheGameLogic->setDrawableSecondMaterialPassOpacity(getID(), hint ? 1.0f : 0.0f);
 		state.hinting = hint;
 	}
 #else

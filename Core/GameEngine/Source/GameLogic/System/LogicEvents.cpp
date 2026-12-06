@@ -416,3 +416,39 @@ void GameLogic::tryRadarInfiltrationEvent(ObjectID id)
 	else
 		LogicEventPlayer::play(radar);
 }
+
+void GameLogic::setDrawableStealthLook(ObjectID id, StealthLookType look)
+{
+	const DrawableStealthLook stealth{id, look, FALSE, 0.0f, 0.0f, 0};
+	if (buffersClientEvents())
+		m_clientEvents->append(stealth);
+	else
+		LogicEventPlayer::play(stealth);
+}
+
+void GameLogic::setDrawableStealthLook(ObjectID id, StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames)
+{
+	const DrawableStealthLook stealth{id, look, TRUE, waveMinimum, waveMaximum, waveFrames};
+	if (buffersClientEvents())
+		m_clientEvents->append(stealth);
+	else
+		LogicEventPlayer::play(stealth);
+}
+
+void GameLogic::setDrawableEffectiveOpacity(ObjectID id, Real pulseFactor, Real explicitOpacity)
+{
+	const DrawableEffectiveOpacity opacity{id, pulseFactor, explicitOpacity};
+	if (buffersClientEvents())
+		m_clientEvents->append(opacity);
+	else
+		LogicEventPlayer::play(opacity);
+}
+
+void GameLogic::setDrawableSecondMaterialPassOpacity(ObjectID id, Real opacity)
+{
+	const DrawableSecondMaterialPassOpacity pass{id, opacity};
+	if (buffersClientEvents())
+		m_clientEvents->append(pass);
+	else
+		LogicEventPlayer::play(pass);
+}

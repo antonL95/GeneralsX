@@ -67,6 +67,7 @@ class LoadScreen;
 enum BodyDamageType CPP_11(: Int);
 enum EvaMessage CPP_11(: Int);
 enum RadarEventType CPP_11(: Int);
+enum StealthLookType CPP_11(: Int);
 enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 class LogicEventBuffer;
@@ -168,6 +169,10 @@ public:
 	void tryRadarEvent(RadarEventType type, const Coord3D& position);
 	void tryRadarUnderAttackEvent(ObjectID id);
 	void tryRadarInfiltrationEvent(ObjectID id);
+	void setDrawableStealthLook(ObjectID id, StealthLookType look);
+	void setDrawableStealthLook(ObjectID id, StealthLookType look, Real waveMinimum, Real waveMaximum, UnsignedInt waveFrames);
+	void setDrawableEffectiveOpacity(ObjectID id, Real pulseFactor, Real explicitOpacity = -1.0f);
+	void setDrawableSecondMaterialPassOpacity(ObjectID id, Real opacity);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)
