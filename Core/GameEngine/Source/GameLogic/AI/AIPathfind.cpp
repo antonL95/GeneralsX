@@ -7738,25 +7738,21 @@ Path *Pathfinder::getMoveAwayFromPath(Object* obj, Object *otherObj,
 	Bool avoidCenter = centerInCell;
 	Int otherAvoidRadius = otherRadius;
 	Bool otherAvoidCenter = otherCenter;
-	if (RetailFileLayers::enabled())
+	const Bool objIsHorde = obj && (obj->isKindOf(KINDOF_HORDE) || obj->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND));
+	const Bool otherIsHorde = otherObj && (otherObj->isKindOf(KINDOF_HORDE) || otherObj->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND));
+	if (objIsHorde && otherIsHorde)
 	{
-		if (obj && (obj->isKindOf(KINDOF_HORDE) || obj->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND)))
+		const Int hordeRadius = REAL_TO_INT_FLOOR(obj->getGeometryInfo().getMajorRadius() / PATHFIND_CELL_SIZE_F);
+		if (hordeRadius > avoidRadius)
 		{
-			const Int hordeRadius = REAL_TO_INT_FLOOR(obj->getGeometryInfo().getMajorRadius() / PATHFIND_CELL_SIZE_F);
-			if (hordeRadius > avoidRadius)
-			{
-				avoidRadius = hordeRadius;
-				avoidCenter = true;
-			}
+			avoidRadius = hordeRadius;
+			avoidCenter = true;
 		}
-		if (otherObj && (otherObj->isKindOf(KINDOF_HORDE) || otherObj->isKindOf(KINDOF_LARGE_RECTANGLE_PATHFIND)))
+		const Int otherHordeRadius = REAL_TO_INT_FLOOR(otherObj->getGeometryInfo().getMajorRadius() / PATHFIND_CELL_SIZE_F);
+		if (otherHordeRadius > otherAvoidRadius)
 		{
-			const Int hordeRadius = REAL_TO_INT_FLOOR(otherObj->getGeometryInfo().getMajorRadius() / PATHFIND_CELL_SIZE_F);
-			if (hordeRadius > otherAvoidRadius)
-			{
-				otherAvoidRadius = hordeRadius;
-				otherAvoidCenter = true;
-			}
+			otherAvoidRadius = otherHordeRadius;
+			otherAvoidCenter = true;
 		}
 	}
 
