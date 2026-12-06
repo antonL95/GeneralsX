@@ -497,3 +497,21 @@ void GameLogic::syncGroupSelection(ObjectID ownerID, const std::vector<ObjectID>
 	else
 		LogicEventPlayer::play(sync);
 }
+
+void GameLogic::shakeCamera(UnsignedInt intensity)
+{
+	const CameraShakeEvent shake{intensity};
+	if (buffersClientEvents())
+		m_clientEvents->append(shake);
+	else
+		LogicEventPlayer::play(shake);
+}
+
+void GameLogic::copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID)
+{
+	const DrawableCopyShroudStatus shroud{targetDrawableID, sourceObjectID};
+	if (buffersClientEvents())
+		m_clientEvents->append(shroud);
+	else
+		LogicEventPlayer::play(shroud);
+}

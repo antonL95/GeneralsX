@@ -300,6 +300,17 @@ struct UISyncGroupSelection
 	std::vector<ObjectID> memberIDs;
 };
 
+struct CameraShakeEvent
+{
+	UnsignedInt intensity = 0;
+};
+
+struct DrawableCopyShroudStatus
+{
+	DrawableID targetDrawableID = INVALID_DRAWABLE_ID;
+	ObjectID sourceObjectID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -344,7 +355,9 @@ using LogicEvent = std::variant<
 	DrawableSecondMaterialPassOpacity,
 	UIDeselectObject,
 	UITransferSelection,
-	UISyncGroupSelection>;
+	UISyncGroupSelection,
+	CameraShakeEvent,
+	DrawableCopyShroudStatus>;
 
 class LogicEventBuffer
 {
@@ -407,5 +420,7 @@ void play(const DrawableSecondMaterialPassOpacity& opacity);
 void play(const UIDeselectObject& deselect);
 void play(const UITransferSelection& transfer);
 void play(const UISyncGroupSelection& sync);
+void play(const CameraShakeEvent& shake);
+void play(const DrawableCopyShroudStatus& shroud);
 void play(const LogicEvent& event);
 }

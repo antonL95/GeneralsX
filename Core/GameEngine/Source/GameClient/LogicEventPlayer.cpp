@@ -8,7 +8,9 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/GameClient.h"
 #include "GameClient/RetailEva.h"
+#include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/LogicEvents.h"
@@ -413,6 +415,24 @@ void LogicEventPlayer::play(const UISyncGroupSelection& sync)
 			memberDraws.push_back(member->getDrawable());
 	}
 	TheInGameUI->syncGroupSelection(ownerDraw, memberDraws);
+}
+
+void LogicEventPlayer::play(const CameraShakeEvent& shake)
+{
+	if (!TheTacticalView)
+		return;
+	Coord3D pos = TheTacticalView->getPosition();
+	TheTacticalView->shake(&pos, static_cast<View::CameraShakeType>(shake.intensity));
+}
+
+void LogicEventPlayer::play(const DrawableCopyShroudStatus& shroud)
+{
+	if (!TheGameClient)
+		return;
+	Drawable* target = TheGameClient->findDrawableByID(shroud.targetDrawableID);
+	const Object* source = TheGameLogic->findObjectByID(shroud.sourceObjectID);
+	if (target && source)
+		target->copyShroudStatusFrom(source->getDrawable());
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

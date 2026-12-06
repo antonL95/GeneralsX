@@ -178,6 +178,8 @@ public:
 	void transferSelectionToContainer(ObjectID riderID, ObjectID containerID);
 	void transferSelectionFromContainer(ObjectID containerID, ObjectID riderID);
 	void syncGroupSelection(ObjectID ownerID, const std::vector<ObjectID>& memberIDs);
+	void shakeCamera(UnsignedInt intensity);
+	void copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

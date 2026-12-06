@@ -213,7 +213,7 @@ void GarrisonContain::putObjectAtGarrisonPoint( Object *obj,
 			m_garrisonPointData[ pointIndex ].effect = draw;
 			m_garrisonPointData[ pointIndex ].lastEffectFrame = 0;
 
-			draw->copyShroudStatusFrom(getObject()->getDrawable());
+			TheGameLogic->copyDrawableShroudStatus(draw->getID(), getObject()->getID());
 
 		}
 
