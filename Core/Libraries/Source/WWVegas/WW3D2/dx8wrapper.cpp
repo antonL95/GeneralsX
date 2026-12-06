@@ -842,7 +842,18 @@ void DX8Wrapper::Pillarbox_Process_Resize()
 		}
 	}
 
-	// Nothing to do if backbuffer already matches window
+	if (!IsWindowed && ResolutionWidth > 0 && ResolutionHeight > 0 &&
+		physW > ResolutionWidth && physH > ResolutionHeight)
+	{
+		const double scaleX = static_cast<double>(ResolutionWidth) / static_cast<double>(physW);
+		const double scaleY = static_cast<double>(ResolutionHeight) / static_cast<double>(physH);
+		const double scale = scaleX > scaleY ? scaleX : scaleY;
+		const int clampedW = static_cast<int>(physW * scale + 0.5);
+		const int clampedH = static_cast<int>(physH * scale + 0.5);
+		physW = clampedW > ResolutionWidth ? clampedW : ResolutionWidth;
+		physH = clampedH > ResolutionHeight ? clampedH : ResolutionHeight;
+	}
+
 	if ((int)_PresentParameters.BackBufferWidth == physW &&
 		(int)_PresentParameters.BackBufferHeight == physH) return;
 

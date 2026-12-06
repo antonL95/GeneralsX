@@ -634,6 +634,19 @@ static void Require_Hidden_Windows(const char *stage)
 		TheGlobalData->m_audioOn, mainHidden, true);
 }
 
+static void SDL3_ClampFullscreenBackbuffer(int gameW, int gameH, int& targetW, int& targetH)
+{
+	if (gameW <= 0 || gameH <= 0 || targetW <= gameW || targetH <= gameH)
+		return;
+	const double scaleX = static_cast<double>(gameW) / static_cast<double>(targetW);
+	const double scaleY = static_cast<double>(gameH) / static_cast<double>(targetH);
+	const double scale = scaleX > scaleY ? scaleX : scaleY;
+	const int clampedW = static_cast<int>(targetW * scale + 0.5);
+	const int clampedH = static_cast<int>(targetH * scale + 0.5);
+	targetW = clampedW > gameW ? clampedW : gameW;
+	targetH = clampedH > gameH ? clampedH : gameH;
+}
+
 static void SDL3_EnsureNativeFullscreen(SDL_Window* window)
 {
 	if (!window || TextureAudit::Hidden()) return;
@@ -3230,6 +3243,8 @@ AGAIN:
 					int targetWidth = 0;
 					int targetHeight = 0;
 					SDL_GetWindowSizeInPixels(TheSDL3Window, &targetWidth, &targetHeight);
+					if (!getWindowed())
+						SDL3_ClampFullscreenBackbuffer(static_cast<int>(getWidth()), static_cast<int>(getHeight()), targetWidth, targetHeight);
 					const std::string picturePath = PictureDump::Wanted(TheGameLogic->getFrame())
 						? PictureDump::Path(TheGameLogic->getFrame()) : std::string();
 					Require_Hidden_Windows("frame");

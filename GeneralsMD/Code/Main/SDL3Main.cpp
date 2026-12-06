@@ -329,21 +329,53 @@ int main(int argc, char* argv[])
 			return 1;
 		}
 
-		// GeneralsX @bugfix Claude 11/08/2026 Multi-monitor: SDL_CreateWindow() takes no position and
-		// resolves to SDL_WINDOWPOS_UNDEFINED, which SDL maps to display index 0 of its own enumeration
-		// order — not necessarily the OS primary display. On multi-monitor setups the game could open on
-		// a secondary monitor, and fullscreen then inherited that same wrong display. Pin the initial
-		// placement to the primary display while the window is still hidden, so there is no visible jump.
 		{
-			const SDL_DisplayID primaryDisplay = SDL_GetPrimaryDisplay();
-			if (primaryDisplay != 0) {
-				const int centered = SDL_WINDOWPOS_CENTERED_DISPLAY(primaryDisplay);
-				if (!SDL_SetWindowPosition(TheSDL3Window, centered, centered)) {
-					// Wayland refuses programmatic positioning and lets the compositor place the window.
-					// Not fatal — the game is still usable, it just lands wherever the compositor decides.
-					fprintf(stderr, "WARNING: SDL_SetWindowPosition(primary display) failed: %s\n", SDL_GetError());
+			SDL_DisplayID chosenDisplay = 0;
+			if (const char* requested = std::getenv("GENERALSX_DISPLAY"); requested && *requested)
+			{
+				int count = 0;
+				SDL_DisplayID* displays = SDL_GetDisplays(&count);
+				if (displays && count > 0)
+				{
+					char* end = nullptr;
+					const long index = std::strtol(requested, &end, 10);
+					if (end && *end == '\0' && index >= 0 && index < count)
+					{
+						chosenDisplay = displays[index];
+					}
+					else
+					{
+						for (int i = 0; i < count; ++i)
+						{
+							const char* name = SDL_GetDisplayName(displays[i]);
+							if (name && std::strstr(name, requested))
+							{
+								chosenDisplay = displays[i];
+								break;
+							}
+						}
+					}
+					SDL_free(displays);
 				}
-			} else {
+			}
+			if (chosenDisplay == 0)
+			{
+				float mx = 0.0f;
+				float my = 0.0f;
+				SDL_GetGlobalMouseState(&mx, &my);
+				const SDL_Point point{static_cast<int>(mx), static_cast<int>(my)};
+				chosenDisplay = SDL_GetDisplayForPoint(&point);
+			}
+			if (chosenDisplay == 0)
+				chosenDisplay = SDL_GetPrimaryDisplay();
+			if (chosenDisplay != 0)
+			{
+				const int centered = SDL_WINDOWPOS_CENTERED_DISPLAY(chosenDisplay);
+				if (!SDL_SetWindowPosition(TheSDL3Window, centered, centered))
+					fprintf(stderr, "WARNING: SDL_SetWindowPosition(initial display) failed: %s\n", SDL_GetError());
+			}
+			else
+			{
 				fprintf(stderr, "WARNING: SDL_GetPrimaryDisplay failed: %s\n", SDL_GetError());
 			}
 		}
