@@ -251,11 +251,7 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 		if (d->m_sinkRate && obj->isKindOf(KINDOF_INFANTRY))
 		{
 
-			Drawable *draw = getObject()->getDrawable();
-			if ( draw )
-			{
-				obj->getDrawable()->setShadowsEnabled(false);
-			}
+			TheGameLogic->setDrawableShadowsEnabled( obj->getID(), FALSE );
 			TheGameLogic->setDrawableTerrainDecalFadeTarget( getObject()->getID(), 0.0f, -0.2f );
 
 
@@ -395,8 +391,8 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 			}
 		}
 
-		if (!d->m_shadowWhenDead && obj->getDrawable())
-			obj->getDrawable()->setShadowsEnabled(false);
+		if (!d->m_shadowWhenDead)
+			TheGameLogic->setDrawableShadowsEnabled(obj->getID(), FALSE);
 
 		doPhaseStuff(SDPHASE_INITIAL);
 

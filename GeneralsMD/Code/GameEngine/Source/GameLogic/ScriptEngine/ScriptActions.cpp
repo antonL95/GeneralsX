@@ -115,16 +115,9 @@ static void updateTeamAndPlayerStuff( Object *obj, void *userData )
 {
 	obj->updateUpgradeModules();
 
-	// srj sez: apparently we have to do this too, since Team::setControllingPlayer
-	// does not. Might make more sense to do it there, but am scared to at this point.
-	Drawable* draw = obj->getDrawable();
-	if (draw)
-	{
-		if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-			draw->setIndicatorColor(obj->getNightIndicatorColor());
-		else
-			draw->setIndicatorColor(obj->getIndicatorColor());
-	}
+	TheGameLogic->setDrawableIndicatorColor(obj->getID(),
+		TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+			obj->getNightIndicatorColor() : obj->getIndicatorColor());
 }
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------

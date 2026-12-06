@@ -1271,14 +1271,12 @@ void GarrisonContain::recalcApparentControllingPlayer()
 		getObject()->setGarrisonedModelCondition(getContainCount() > 0, setModelGarrisoned);
 
 
-		// Handle the team color that is rendered
 		const Player* controller = getApparentControllingPlayer(ThePlayerList->getLocalPlayer());
 		if (controller)
 		{
-			if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-				draw->setIndicatorColor( controller->getPlayerNightColor() );
-			else
-				draw->setIndicatorColor( controller->getPlayerColor() );
+			TheGameLogic->setDrawableIndicatorColor(getObject()->getID(),
+				TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+					controller->getPlayerNightColor() : controller->getPlayerColor());
 		}
 
 		// now that we have an object inside us, we need to get all the garrison point positions

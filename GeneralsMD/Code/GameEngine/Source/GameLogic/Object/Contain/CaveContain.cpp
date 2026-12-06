@@ -318,10 +318,9 @@ void CaveContain::recalcApparentControllingPlayer()
 	const Player* controller = getApparentControllingPlayer(ThePlayerList->getLocalPlayer());
 	if (controller)
 	{
-		if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-			getObject()->getDrawable()->setIndicatorColor( controller->getPlayerNightColor() );
-		else
-			getObject()->getDrawable()->setIndicatorColor( controller->getPlayerColor() );
+		TheGameLogic->setDrawableIndicatorColor(getObject()->getID(),
+			TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+				controller->getPlayerNightColor() : controller->getPlayerColor());
 	}
 }
 

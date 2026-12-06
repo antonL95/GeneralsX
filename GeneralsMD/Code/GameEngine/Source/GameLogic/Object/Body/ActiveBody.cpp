@@ -1331,11 +1331,7 @@ void ActiveBody::evaluateVisualCondition()
 	getObject()->clearAndSetVisualModelConditions(
 		MAKE_MODELCONDITION_MASK3(MODELCONDITION_DAMAGED, MODELCONDITION_REALLY_DAMAGED, MODELCONDITION_RUBBLE), damage);
 
-	Drawable* draw = getObject()->getDrawable();
-	if (draw)
-	{
-		draw->reactToBodyDamageStateChange(m_curDamageState);
-	}
+	TheGameLogic->reactDrawableToBodyDamageStateChange(getObject()->getID(), m_curDamageState);
 
 	//
 	// destroy any particle systems that were attached to our body for the old state

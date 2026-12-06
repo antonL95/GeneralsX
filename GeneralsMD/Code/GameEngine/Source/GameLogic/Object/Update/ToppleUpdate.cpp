@@ -340,9 +340,7 @@ UpdateSleepTime ToppleUpdate::update()
 		m_angularVelocity += m_angularAcceleration;
 	}
 
-	Drawable *draw=obj->getDrawable();
-	if (draw)
-		draw->setShadowsEnabled(false);
+	TheGameLogic->setDrawableShadowsEnabled(obj->getID(), FALSE);
 
 	return UPDATE_SLEEP_NONE;
 }

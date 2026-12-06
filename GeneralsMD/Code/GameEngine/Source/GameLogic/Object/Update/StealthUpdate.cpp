@@ -1230,19 +1230,15 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			Player *clientPlayer = ThePlayerList->getLocalPlayer();
 			if( self->getControllingPlayer()->getRelationship( clientPlayer->getDefaultTeam() ) != ALLIES && clientPlayer->isPlayerActive() )
 			{
-				//Neutrals and enemies will see this disguised unit as the team it's disguised as.
-				if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-					draw->setIndicatorColor( player->getPlayerNightColor() );
-				else
-					draw->setIndicatorColor( player->getPlayerColor() );
+				TheGameLogic->setDrawableIndicatorColor(self->getID(),
+					TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+						player->getPlayerNightColor() : player->getPlayerColor());
 			}
 			else
 			{
-				//If it's on our team or our ally's team, then show it's true colors.
-				if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-					draw->setIndicatorColor( self->getNightIndicatorColor() );
-				else
-					draw->setIndicatorColor( self->getIndicatorColor() );
+				TheGameLogic->setDrawableIndicatorColor(self->getID(),
+					TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+						self->getNightIndicatorColor() : self->getIndicatorColor());
 			}
 		}
 
@@ -1279,10 +1275,9 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			draw->setModelConditionFlags( flags );
 			draw->updateDrawable(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 			self->getPhysics()->resetDynamicPhysics();
-			if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
-				draw->setIndicatorColor( self->getNightIndicatorColor() );
-			else
-				draw->setIndicatorColor( self->getIndicatorColor() );
+			TheGameLogic->setDrawableIndicatorColor(self->getID(),
+				TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
+					self->getNightIndicatorColor() : self->getIndicatorColor());
 			if (TheInGameUI)
 				TheInGameUI->restorePreservedSelection(self->getID(), draw);
 

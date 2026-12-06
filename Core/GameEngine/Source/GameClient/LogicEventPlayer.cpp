@@ -190,6 +190,38 @@ void LogicEventPlayer::play(const DrawableInstanceYawPitch& yawPitch)
 		drawable->setInstanceYawPitch(yawPitch.yaw, yawPitch.pitch);
 }
 
+void LogicEventPlayer::play(const DrawableShadowsEnabled& shadows)
+{
+	Object* object = TheGameLogic->findObjectByID(shadows.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setShadowsEnabled(shadows.enable);
+}
+
+void LogicEventPlayer::play(const DrawableIndicatorColor& indicator)
+{
+	Object* object = TheGameLogic->findObjectByID(indicator.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setIndicatorColor(indicator.color);
+}
+
+void LogicEventPlayer::play(const DrawableBodyDamageStateChange& damageState)
+{
+	Object* object = TheGameLogic->findObjectByID(damageState.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->reactToBodyDamageStateChange(damageState.newState);
+}
+
+void LogicEventPlayer::play(const DrawableGeometryChange& geometry)
+{
+	Object* object = TheGameLogic->findObjectByID(geometry.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->reactToGeometryChange();
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

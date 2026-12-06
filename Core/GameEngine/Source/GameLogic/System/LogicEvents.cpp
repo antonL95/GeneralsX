@@ -227,3 +227,39 @@ void GameLogic::setDrawableInstanceYawPitch(ObjectID id, Real yaw, Real pitch)
 	else
 		LogicEventPlayer::play(change);
 }
+
+void GameLogic::setDrawableShadowsEnabled(ObjectID id, Bool enable)
+{
+	const DrawableShadowsEnabled shadows{id, enable};
+	if (buffersClientEvents())
+		m_clientEvents->append(shadows);
+	else
+		LogicEventPlayer::play(shadows);
+}
+
+void GameLogic::setDrawableIndicatorColor(ObjectID id, Int color)
+{
+	const DrawableIndicatorColor indicator{id, color};
+	if (buffersClientEvents())
+		m_clientEvents->append(indicator);
+	else
+		LogicEventPlayer::play(indicator);
+}
+
+void GameLogic::reactDrawableToBodyDamageStateChange(ObjectID id, BodyDamageType newState)
+{
+	const DrawableBodyDamageStateChange damageState{id, newState};
+	if (buffersClientEvents())
+		m_clientEvents->append(damageState);
+	else
+		LogicEventPlayer::play(damageState);
+}
+
+void GameLogic::reactDrawableToGeometryChange(ObjectID id)
+{
+	const DrawableGeometryChange geometry{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(geometry);
+	else
+		LogicEventPlayer::play(geometry);
+}

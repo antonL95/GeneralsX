@@ -64,6 +64,7 @@ class Team;
 class CommandList;
 class GameMessage;
 class LoadScreen;
+enum BodyDamageType CPP_11(: Int);
 enum EvaMessage CPP_11(: Int);
 enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
@@ -145,6 +146,10 @@ public:
 	void updateDrawableSubObjects(ObjectID id);
 	void setDrawableInstanceTranslation(ObjectID id, const Coord3D& translation);
 	void setDrawableInstanceYawPitch(ObjectID id, Real yaw, Real pitch);
+	void setDrawableShadowsEnabled(ObjectID id, Bool enable);
+	void setDrawableIndicatorColor(ObjectID id, Int color);
+	void reactDrawableToBodyDamageStateChange(ObjectID id, BodyDamageType newState);
+	void reactDrawableToGeometryChange(ObjectID id);
 	void drainClientEvents();
 
 #if defined(RTS_DEBUG)

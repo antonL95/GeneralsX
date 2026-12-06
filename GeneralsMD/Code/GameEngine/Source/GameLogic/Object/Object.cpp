@@ -1017,8 +1017,7 @@ void Object::setGeometryInfo(const GeometryInfo& geom)
 		ThePartitionManager->registerObject( this );
 	}
 
-	if (m_drawable)
-		m_drawable->reactToGeometryChange();
+	TheGameLogic->reactDrawableToGeometryChange(getID());
 }
 
 Bool Object::getLuaGeometryActive(const AsciiString& name, Bool authored) const
@@ -1067,8 +1066,7 @@ void Object::setGeometryInfoZ( Real newZ )
 	// A Z change only does not need to un/register with the PartitionManager
 	m_geometryInfo.setMaxHeightAbovePosition( newZ );
 
-	if (m_drawable)
-		m_drawable->reactToGeometryChange();
+	TheGameLogic->reactDrawableToGeometryChange(getID());
 }
 
 //=============================================================================

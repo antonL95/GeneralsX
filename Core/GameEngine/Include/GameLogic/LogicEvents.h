@@ -150,6 +150,29 @@ struct DrawableInstanceYawPitch
 	Real pitch = 0.0f;
 };
 
+struct DrawableShadowsEnabled
+{
+	ObjectID objectID = INVALID_ID;
+	Bool enable = TRUE;
+};
+
+struct DrawableIndicatorColor
+{
+	ObjectID objectID = INVALID_ID;
+	Int color = 0;
+};
+
+struct DrawableBodyDamageStateChange
+{
+	ObjectID objectID = INVALID_ID;
+	BodyDamageType newState;
+};
+
+struct DrawableGeometryChange
+{
+	ObjectID objectID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -171,7 +194,11 @@ using LogicEvent = std::variant<
 	DrawableShowSubObject,
 	DrawableUpdateSubObjects,
 	DrawableInstanceTranslation,
-	DrawableInstanceYawPitch>;
+	DrawableInstanceYawPitch,
+	DrawableShadowsEnabled,
+	DrawableIndicatorColor,
+	DrawableBodyDamageStateChange,
+	DrawableGeometryChange>;
 
 class LogicEventBuffer
 {
@@ -211,5 +238,9 @@ void play(const DrawableShowSubObject& subObject);
 void play(const DrawableUpdateSubObjects& update);
 void play(const DrawableInstanceTranslation& translation);
 void play(const DrawableInstanceYawPitch& yawPitch);
+void play(const DrawableShadowsEnabled& shadows);
+void play(const DrawableIndicatorColor& indicator);
+void play(const DrawableBodyDamageStateChange& damageState);
+void play(const DrawableGeometryChange& geometry);
 void play(const LogicEvent& event);
 }
