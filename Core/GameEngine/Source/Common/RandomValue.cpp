@@ -28,6 +28,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/RandomValue.h"
 #include "Common/crc.h"
 #include "Common/Debug.h"
@@ -87,6 +88,8 @@ static thread_local Bool useVisualSeed = FALSE;
 
 ScopedVisualRandom::ScopedVisualRandom(Bool enabled) : m_previous(useVisualSeed)
 {
+	if (enabled)
+		RT_ACCESS_WRITE("RandomValue.visualStream");
 	useVisualSeed = m_previous || enabled;
 }
 

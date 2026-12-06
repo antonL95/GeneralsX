@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the Game
+#include "WWLib/rtaccessrecorder.h"
 #include "GameClient/Smudge.h"
 
 
@@ -76,6 +77,7 @@ void SmudgeManager::reset()
 
 void SmudgeManager::resetDraw()
 {
+	RT_ACCESS_WRITE("SmudgeManager.list");
 	for (SmudgeSetDeque::iterator it = m_usedSmudgeSetList.begin(); it != m_usedSmudgeSetList.end(); ++it) {
 		SmudgeSet* smudgeSet = *it;
 		smudgeSet->resetDraw();
@@ -84,6 +86,7 @@ void SmudgeManager::resetDraw()
 
 SmudgeSet *SmudgeManager::addSmudgeSet()
 {
+	RT_ACCESS_WRITE("SmudgeManager.list");
 	if (!m_freeSmudgeSetList.empty()) {
 		SmudgeSet* smudgeSet = m_freeSmudgeSetList.front();
 		m_freeSmudgeSetList.pop_front();	//remove from free list

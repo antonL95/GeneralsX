@@ -1187,6 +1187,7 @@ void WaterRenderObjClass::reset()
 
 void WaterRenderObjClass::enableWaterGrid(Bool state)
 {
+	RT_ACCESS_WRITE("Water.state");
 	m_doWaterGrid = state;
 
 	m_drawingRiver = false;
@@ -1425,6 +1426,8 @@ void WaterRenderObjClass::loadSetting( Setting *setting, TimeOfDay timeOfDay )
 //-------------------------------------------------------------------------------------------------
 void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 {
+	RT_ACCESS_READ("Water.state");
+	RT_ACCESS_WRITE("Water.reflection");
 	if (!TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
 	{
 		m_retailReflectionSourceValid = false;
@@ -1667,6 +1670,8 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 //DECLARE_PERF_TIMER(Water)
 void WaterRenderObjClass::Render(RenderInfoClass & rinfo)
 {
+	RT_ACCESS_READ("Water.state");
+	RT_ACCESS_READ("Water.reflection");
 	//USE_PERF_TIMER(Water)
 	if (TheTerrainRenderObject && !TheTerrainRenderObject->getMap())
 		return;	//no map has been loaded yet.

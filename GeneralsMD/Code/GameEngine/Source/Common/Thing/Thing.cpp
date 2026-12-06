@@ -140,6 +140,7 @@ void Thing::getUnitDirectionVector3D(Coord3D& dir) const
 // the nice thing about this is that we don't have to recalc out cached terrain stuff.
 void Thing::setPositionZ( Real z )
 {
+	RT_ACCESS_WRITE(asDrawableMeth() ? "Drawable.transform" : "Object.transform");
 	//USE_PERF_TIMER(ThingMatrixStuff)
 	if( !m_template->isKindOf( KINDOF_STICK_TO_TERRAIN_SLOPE) )
 	{
@@ -176,6 +177,7 @@ void Thing::setPositionZ( Real z )
 //=============================================================================
 void Thing::setPosition( const Coord3D *pos )
 {
+	RT_ACCESS_WRITE(asDrawableMeth() ? "Drawable.transform" : "Object.transform");
 	//USE_PERF_TIMER(ThingMatrixStuff)
 	if( !m_template->isKindOf( KINDOF_STICK_TO_TERRAIN_SLOPE) )
 	{
@@ -211,6 +213,7 @@ void Thing::setPosition( const Coord3D *pos )
 //=============================================================================
 void Thing::setOrientation( Real angle )
 {
+	RT_ACCESS_WRITE(asDrawableMeth() ? "Drawable.transform" : "Object.transform");
 	//USE_PERF_TIMER(ThingMatrixStuff)
 	Coord3D u, x, y, z, pos;
 
@@ -267,6 +270,7 @@ void Thing::setOrientation( Real angle )
 //=============================================================================
 void Thing::setTransformMatrix( const Matrix3D *mx )
 {
+	RT_ACCESS_WRITE(asDrawableMeth() ? "Drawable.transform" : "Object.transform");
 	//USE_PERF_TIMER(ThingMatrixStuff)
 	Real oldAngle = m_cachedAngle;
 	Coord3D oldPos = m_cachedPos;
@@ -291,6 +295,7 @@ void Thing::setTransformMatrix( const Matrix3D *mx )
 
 void Thing::setTransformMatrixNoDirty(const Matrix3D* mx)
 {
+	RT_ACCESS_WRITE(asDrawableMeth() ? "Drawable.transform" : "Object.transform");
 	const Real oldAngle = m_cachedAngle;
 	const Coord3D oldPos = m_cachedPos;
 	m_transform = *mx;

@@ -1183,6 +1183,9 @@ GlobalData::GlobalData()
 	m_clientRetaliationModeEnabled = TRUE; //On by default.
 	m_doubleClickAttackMove = FALSE;
 
+	if (m_theOriginal == this)
+		RT_ACCESS_GUARD_REGISTER("GlobalData", this, sizeof(GlobalData));
+
 }
 
 
@@ -1190,6 +1193,7 @@ GlobalData::GlobalData()
 //-------------------------------------------------------------------------------------------------
 GlobalData::~GlobalData()
 {
+	RT_ACCESS_GUARD_UNREGISTER(this);
 	DEBUG_ASSERTCRASH( TheWritableGlobalData->m_next == nullptr, ("~GlobalData: theOriginal is not original") );
 
 	deleteInstance(m_weaponBonusSet);
@@ -1247,6 +1251,7 @@ GlobalData *GlobalData::newOverride()
 
 	// set this new instance as the 'most current override' where we will access all data from
 	TheWritableGlobalData = overrideData;
+	RT_ACCESS_GUARD_REGISTER("GlobalData", overrideData, sizeof(GlobalData));
 
 	return overrideData;
 

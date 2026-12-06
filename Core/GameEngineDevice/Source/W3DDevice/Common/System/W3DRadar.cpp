@@ -728,6 +728,7 @@ void W3DRadar::updateShroudStatus()
 
 void W3DRadar::prepareDraw()
 {
+	RT_ACCESS_WRITE("W3DRadar.preparedOverlay");
 	if (!rts::localPlayerHasRadar())
 		return;
 	if (!RetailFileLayers::enabled() || TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0)
@@ -1374,6 +1375,7 @@ void W3DRadar::loadMapRadarImage()
 // ------------------------------------------------------------------------------------------------
 void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 {
+	RT_ACCESS_WRITE("W3DRadar.terrainTexture");
 	SurfaceClass *surface;
 	RGBColor waterColor;
 
@@ -1662,6 +1664,7 @@ void W3DRadar::clearShroud()
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting)
 {
+	RT_ACCESS_WRITE("W3DRadar.shroudPixels");
 #if ENABLE_CONFIGURABLE_SHROUD
 	if (!TheGlobalData->m_shroudOn)
 		return;
@@ -1805,6 +1808,8 @@ void W3DRadar::endSetShroudLevel()
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 {
+	RT_ACCESS_READ("W3DRadar.terrainTexture");
+	RT_ACCESS_READ("W3DRadar.shroudPixels");
 	// if the local player does not have a radar then we can't draw anything
 	if( !rts::localPlayerHasRadar() )
 		return;

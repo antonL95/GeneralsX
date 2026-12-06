@@ -160,6 +160,7 @@ void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor )
 }
 void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor, Int xDrop, Int yDrop )
 {
+	RT_ACCESS_WRITE("DisplayString.state");
 	Bool needNewPolys = FALSE;
 
 	// sanity

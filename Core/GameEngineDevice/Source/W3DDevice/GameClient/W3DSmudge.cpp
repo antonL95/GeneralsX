@@ -320,6 +320,7 @@ Bool W3DSmudgeManager::testHardwareSupport()
 
 void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 {
+	RT_ACCESS_READ("SmudgeManager.list");
 	const Bool retail = RetailFileLayers::enabled();
 	if (!retail && !testHardwareSupport())
 		return;

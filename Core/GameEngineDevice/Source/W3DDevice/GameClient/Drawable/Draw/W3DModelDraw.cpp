@@ -687,6 +687,7 @@ void ModelConditionInfo::validateStuff(Real scale, const std::vector<AsciiString
 //-------------------------------------------------------------------------------------------------
 void ModelConditionInfo::validateCachedBones(Real scale) const
 {
+	RT_ACCESS_WRITE("W3DModelDraw.cachedBones");
 	//DEBUG_ASSERTCRASH(isValidTimeToCalcLogicStuff(), ("calling validateCachedBones() from in GameClient!"));
 	if (m_validStuff & PRISTINE_BONES_VALID)
 		return;
@@ -2455,6 +2456,7 @@ void W3DModelDraw::driveBuildUpAnimation()
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 {
+	RT_ACCESS_WRITE("W3DModelDraw.renderObject");
 	if (m_curState && RetailFileLayers::enabled())
 	{
 		const Object* object = getDrawable()->getObject();
@@ -4729,6 +4731,7 @@ Bool W3DModelDraw::clientOnly_getRenderObjBoneTransform(const AsciiString & bone
 //-------------------------------------------------------------------------------------------------
 Bool W3DModelDraw::getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const
 {
+	RT_ACCESS_READ("W3DModelDraw.renderObject");
 	if (!m_renderObject)
 		return false;
 

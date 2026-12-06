@@ -346,6 +346,7 @@ void W3DProjectedShadowManager::invalidateCachedLightPositions()
 
 void W3DProjectedShadowManager::updateRenderTargetTextures()
 {
+	RT_ACCESS_READ("Shadows.projectedList");
 	DrawListLabelScope drawListLabel("shadow-projected-rt");
 	///@todo: Don't update texture for shadows that can't be seen!!
 
@@ -1552,6 +1553,7 @@ void W3DProjectedShadowManager::clearDynamicDecalFades()
 
 Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 {
+	RT_ACCESS_READ("Shadows.projectedList");
 	updateDynamicDecalFades();
 	Int projectionCount=0;
 	Bool queuedReceivers=FALSE;
@@ -1743,6 +1745,7 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 Some examples: Scorch marks, blood, stains, selection/status indicators, etc.*/
 Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, Int textureSize)
 {
+	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
 	Bool	allowWorldAlign=FALSE;	/// wrap shadow around world geometry - else align perpendicular to local z-axis.
@@ -1859,6 +1862,7 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 Some examples: Scorch marks, blood, stains, selection/status indicators, etc.*/
 Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo)
 {
+	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
 	Bool	allowWorldAlign=FALSE;	/// wrap shadow around world geometry - else align perpendicular to local z-axis.
@@ -1982,6 +1986,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 
 W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw)
 {
+	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	static char	defaultDecalName[]={"shadow.tga"};
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
@@ -2287,6 +2292,7 @@ W3DProjectedShadow* W3DProjectedShadowManager::createDecalShadow(Shadow::ShadowT
 
 void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
 {
+	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DProjectedShadow *prev_shadow=nullptr;
 	W3DProjectedShadow *next_shadow=nullptr;
 

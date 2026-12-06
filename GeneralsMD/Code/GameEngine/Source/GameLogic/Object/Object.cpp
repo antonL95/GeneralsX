@@ -1219,6 +1219,7 @@ Bool Object::checkAndDetonateBoobyTrap(const Object *victim)
 //=============================================================================
 void Object::setStatus( ObjectStatusMaskType objectStatus, Bool set )
 {
+	RT_ACCESS_WRITE("Object.statusBits");
 	ObjectStatusMaskType oldStatus = m_status;
 
 	if (set)
@@ -1687,6 +1688,7 @@ void Object::notifyLuaModelConditionChange(const ModelConditionFlags& previous)
 //=============================================================================
 void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 {
+	RT_ACCESS_WRITE("Object.modelCondition");
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled())
 		m_logicModelConditions.clear(clr);
@@ -1701,6 +1703,7 @@ void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 //=============================================================================
 void Object::setModelConditionFlags( const ModelConditionFlags& set )
 {
+	RT_ACCESS_WRITE("Object.modelCondition");
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
 	if (RetailFileLayers::enabled())
 		m_logicModelConditions.set(set);
@@ -2102,6 +2105,7 @@ Relationship Object::getRelationship(const Object *that) const
 //=============================================================================
 Player * Object::getControllingPlayer() const
 {
+	RT_ACCESS_READ("Object.controllingPlayer");
 	const Team* myTeam = this->getTeam();
 	if (myTeam)
 		return myTeam->getControllingPlayer();
@@ -2391,6 +2395,7 @@ void Object::reactToTransformChangeNoDirty()
 //-------------------------------------------------------------------------------------------------
 ObjectShroudStatus Object::getShroudedStatus(Int playerIndex) const
 {
+	RT_ACCESS_READ("Object.shroudStatus");
 	if (getTemplate()->isKindOf( KINDOF_ALWAYS_VISIBLE ))
 		return OBJECTSHROUD_CLEAR;
 
@@ -7724,6 +7729,7 @@ void Object::setModelScale(Real scale)
 
 Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const
 {
+	RT_ACCESS_READ("Object.bones");
 	if (!m_modelTemplate)
 		return 0;
 	if (m_drawable)
@@ -7742,6 +7748,7 @@ Int Object::getBarrelCount(WeaponSlotType wslot) const
 
 Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelToUse, Matrix3D* launchPos, WhichTurretType tur, Coord3D* turretRotPos, Coord3D* turretPitchPos) const
 {
+	RT_ACCESS_READ("Object.bones");
 	if (!m_modelTemplate)
 		return FALSE;
 	if (m_drawable)
@@ -7752,6 +7759,7 @@ Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelT
 
 Bool Object::getSingleLogicalBonePosition(const char* boneName, Coord3D* position, Matrix3D* transform) const
 {
+	RT_ACCESS_READ("Object.bones");
 	if (getPristineBonePositions( boneName, 0, position, transform, 1 ) == 1 )
 	{
 		convertBonePosToWorldPos( position, transform, position, transform );

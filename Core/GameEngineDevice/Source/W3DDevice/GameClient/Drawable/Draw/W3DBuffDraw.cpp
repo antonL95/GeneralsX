@@ -103,6 +103,7 @@ void W3DBuffDraw::loadPostProcess() { W3DFloorDraw::loadPostProcess(); }
 
 void setRetailBuffVisual(ObjectID owner, const AsciiString& type, const AsciiString& visual, UnsignedInt duration)
 {
+	RT_ACCESS_WRITE("W3DBuffDraw.activeBuffs");
 	if (TheGlobalData->m_headless || type.isEmpty())
 		return;
 	const auto key = std::make_pair(owner, std::string(type.str()));

@@ -243,6 +243,7 @@ RTS3DScene::~RTS3DScene()
 
 void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 {
+	RT_ACCESS_WRITE("RTS3DScene.RenderList");
 	if (m_floorsDrawnFirst.empty())
 		SimpleSceneClass::Add_Render_Object(object);
 	else
@@ -254,6 +255,7 @@ void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 
 void RTS3DScene::Remove_Render_Object(RenderObjClass* object)
 {
+	RT_ACCESS_WRITE("RTS3DScene.RenderList");
 	std::erase(m_floorsDrawnFirst, object);
 	m_floorObjects.erase(object);
 	SimpleSceneClass::Remove_Render_Object(object);
@@ -365,6 +367,7 @@ void RTS3DScene::flagOccludedObjects(CameraClass * camera)
 //=============================================================================
 Bool RTS3DScene::castRay(RayCollisionTestClass & raytest, Bool testAll, Int collisionType)
 {
+	RT_ACCESS_READ("RTS3DScene.RenderList");
 // this shouldn't be necessary here, and would be an undesirable performance hit.
 // if you ever add or modify code here, it MIGHT become necessary... so do so with caution. (srj)
 //#ifdef DIRTY_CONDITION_FLAGS
@@ -456,6 +459,8 @@ static Bool isSkyboxDrawable(const Drawable *draw)
 
 void RTS3DScene::Visibility_Check(CameraClass * camera)
 {
+	RT_ACCESS_READ("RTS3DScene.RenderList");
+	RT_ACCESS_WRITE("DrawableInfo.flags");
 #ifdef DIRTY_CONDITION_FLAGS
 	StDrawableDirtyStuffLocker lockDirtyStuff;
 #endif
@@ -643,6 +648,7 @@ void RTS3DScene::renderSpecificDrawables(RenderInfoClass &rinfo, Int numDrawable
 //=============================================================================
 void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex, Bool glowOnly)
 {
+	RT_ACCESS_READ("DrawableInfo.flags");
 	Drawable *draw = nullptr;
 	DrawableInfo *drawInfo = nullptr;
 	Bool drawableHidden=FALSE;
@@ -1230,6 +1236,7 @@ void RTS3DScene::Render(RenderInfoClass & rinfo)
 //=============================================================================
 void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 {
+	RT_ACCESS_READ("RTS3DScene.RenderList");
 #ifdef DIRTY_CONDITION_FLAGS
 	StDrawableDirtyStuffLocker lockDirtyStuff;
 #endif

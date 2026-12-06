@@ -1609,6 +1609,7 @@ Bool PartitionData::hasClearCell(Int playerIndex) const
 
 ObjectShroudStatus PartitionData::getShroudedStatus(Int playerIndex)
 {
+	RT_ACCESS_WRITE("PartitionData.shroudedness");
 	// sanity
 	DEBUG_ASSERTCRASH( playerIndex >= 0 && playerIndex < MAX_PLAYER_COUNT,
 										 ("PartitionData::getShroudedStatus - Invalid player index '%d'", playerIndex) );
@@ -2907,6 +2908,7 @@ void PartitionManager::shutdown()
 //DECLARE_PERF_TIMER(PartitionManager_update)
 void PartitionManager::update()
 {
+	RT_ACCESS_WRITE("PartitionManager.cells");
 	PROFILER_SECTION_NAME("PartitionManager::update");
 	const Bool restoring = RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame();
 	if (!restoring && !m_loadedCollisionChecks.empty())
@@ -3345,6 +3347,7 @@ void PartitionManager::refreshShroudForLocalPlayer()
 //-----------------------------------------------------------------------------
 CellShroudStatus PartitionManager::getShroudStatusForPlayer(Int playerIndex, Int x, Int y) const
 {
+	RT_ACCESS_READ("PartitionManager.cells");
 	if( playerIndex < 0 )
 		return CELLSHROUD_SHROUDED;// Safety.  There are no Negative players, but PlayerIndex is typedef'd to Int, not UnsignedInt
 
@@ -3906,6 +3909,7 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	IterOrderType order
 )
 {
+	RT_ACCESS_WRITE("PartitionManager.iterFlag");
 	MemoryPoolObjectHolder iterHolder;
 	SimpleObjectIterator *iter = newInstance(SimpleObjectIterator);
 	iterHolder.hold(iter);
@@ -3926,6 +3930,7 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	IterOrderType order
 )
 {
+	RT_ACCESS_WRITE("PartitionManager.iterFlag");
 	MemoryPoolObjectHolder iterHolder;
 	SimpleObjectIterator *iter = newInstance(SimpleObjectIterator);
 	iterHolder.hold(iter);

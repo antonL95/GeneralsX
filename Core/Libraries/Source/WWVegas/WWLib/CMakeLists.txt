@@ -82,6 +82,8 @@ set(WWLIB_SRC
     SLNODE.h
     stimer.cpp
     stimer.h
+    rtaccessrecorder.cpp
+    rtaccessrecorder.h
     straw.cpp
     STRAW.h
     strtok_r.cpp

@@ -256,6 +256,8 @@ void W3DParticleSystemManager::reset()
 
 void W3DParticleSystemManager::prepareDraw()
 {
+	RT_ACCESS_READ("Particles.list");
+	RT_ACCESS_WRITE("Particles.snapshot");
 	if (!RetailFileLayers::enabled())
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())
@@ -447,6 +449,8 @@ void DoParticles( RenderInfoClass &rinfo )
 
 void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 {
+	RT_ACCESS_READ("Particles.snapshot");
+	RT_ACCESS_WRITE("Particles.counters");
 
 	if (m_readyToRender == false)
 		return;

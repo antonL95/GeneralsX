@@ -36,6 +36,7 @@
 #include <vector>
 #include <cstdio>
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "WWLib/rtaccessrecorder.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/ClientLuaEvents.h"
 #include "GameClient/RetailLargeGroupAudio.h"
@@ -578,6 +579,7 @@ void GameClient::update()
 	USE_PERF_TIMER(GameClient_update)
 	PROFILER_FRAME_MARK;
 	PROFILER_SECTION_COLOR(0x2196F3);
+	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
 	// create the FRAME_TICK message
 	GameMessage *frameMsg = TheMessageStream->appendMessage( GameMessage::MSG_FRAME_TICK );
 	frameMsg->appendTimestampArgument( getFrame() );
@@ -792,40 +794,43 @@ void GameClient::update()
 		draw->updateShroudStatus(localPlayerIndex);
 	}
 
-	TheRadar->prepareDraw();
-	TheDisplay->processWindowResize();
-	TheDisplay->prepareDraw();
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Prepare);
+		TheRadar->prepareDraw();
+		TheDisplay->processWindowResize();
+		TheDisplay->prepareDraw();
+	}
 
 	do
 	{
-		TheInGameUI->prepareDraw();
-		if (TheMouse && !UiTest::isActive())
-			TheMouse->prepareDraw();
+		{
+			RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Prepare);
+			TheInGameUI->prepareDraw();
+			if (TheMouse && !UiTest::isActive())
+				TheMouse->prepareDraw();
+		}
 
 		USE_PERF_TIMER(GameClient_draw)
 
-	// redraw all views, update the GUI
-	//if(TheGameLogic->getFrame() >= 2)
+		{
+			RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+			TheDisplay->DRAW();
+		}
 
-		TheDisplay->DRAW();
-
-		TheInGameUI->finishDraw();
+		{
+			RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
+			TheInGameUI->finishDraw();
+		}
 	} while (TheDisplay->prepareFrozenCameraPass());
 
-	UiTest::finishFrame();
-
 	{
-		// let display string factory handle its update
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
+		UiTest::finishFrame();
+
 		TheDisplayStringManager->update();
-	}
 
-	{
-		// update the shell
 		TheShell->UPDATE();
-	}
 
-	{
-		// update the in game UI
 		TheInGameUI->UPDATE();
 	}
 }

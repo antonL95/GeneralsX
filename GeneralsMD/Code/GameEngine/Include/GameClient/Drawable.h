@@ -340,7 +340,15 @@ public:
 	// can spontaneously hide via stealth. (srj)
 	//
 	Bool isDrawableEffectivelyHidden() const { return m_hidden || m_hiddenByStealth; }
+#ifdef RTS_RT_ACCESS_RECORDER
+	Bool isRenderHidden(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Drawable.hidden", loc);
+		return m_hidden || (m_hiddenByStealth && !m_hasDrawModuleUnaffectedByStealth);
+	}
+#else
 	Bool isRenderHidden() const { return m_hidden || (m_hiddenByStealth && !m_hasDrawModuleUnaffectedByStealth); }
+#endif
 	Bool isDrawModuleHidden(const DrawModule& module) const;
 
 	void setSelectable( Bool selectable );												///< Changes the drawables selectability
@@ -386,8 +394,21 @@ public:
 	void clearDrawableStatus( DrawableStatus bit ) { BitClear( m_status, bit ); }
 	Bool testDrawableStatus( DrawableStatus bit ) const { return (m_status & bit) != 0; }
 
+#ifdef RTS_RT_ACCESS_RECORDER
+	void setShroudClearFrame(UnsignedInt frame, std::source_location loc = std::source_location::current())
+	{
+		RT_ACCESS_WRITE_LOC("Drawable.shroudClearFrame", loc);
+		m_shroudClearFrame = frame;
+	}
+	UnsignedInt getShroudClearFrame(std::source_location loc = std::source_location::current())
+	{
+		RT_ACCESS_READ_LOC("Drawable.shroudClearFrame", loc);
+		return m_shroudClearFrame;
+	}
+#else
 	void setShroudClearFrame( UnsignedInt frame )  { m_shroudClearFrame = frame; }
 	UnsignedInt getShroudClearFrame() { return m_shroudClearFrame; }
+#endif
 
 	void updateShroudStatus(Int playerIndex);
 	ObjectShroudStatus getObjectShroudStatus() const { return m_objectShroudStatus; }
@@ -401,7 +422,15 @@ public:
 
 	void setFullyObscuredByShroud(Bool fullyObscured);
 	void copyShroudStatusFrom(const Drawable* source);
+#ifdef RTS_RT_ACCESS_RECORDER
+	Bool getFullyObscuredByShroud(std::source_location loc = std::source_location::current())
+	{
+		RT_ACCESS_READ_LOC("Drawable.fullyObscuredByShroud", loc);
+		return m_drawableFullyObscuredByShroud;
+	}
+#else
 	Bool getFullyObscuredByShroud() {return m_drawableFullyObscuredByShroud;}
+#endif
 
 	Bool getDrawsInMirror() const { return BitIsSet(m_status, DRAWABLE_STATUS_DRAWS_IN_MIRROR) || isKindOf(KINDOF_CAN_CAST_REFLECTIONS); }
 
@@ -415,7 +444,15 @@ public:
 	void flashAsSelected( const RGBColor *color = nullptr ); ///< drawable takes care of the details if you spec no color
 
 	/// Return true if drawable has been marked as "selected"
+#ifdef RTS_RT_ACCESS_RECORDER
+	Bool isSelected(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Drawable.selected", loc);
+		return m_selected;
+	}
+#else
 	Bool isSelected() const {	return m_selected; }
+#endif
 	void onSelected();														///< Work unrelated to selection that must happen at time of selection
 	void onUnselected();													///< Work unrelated to selection that must happen at time of unselection
 
@@ -455,7 +492,15 @@ public:
 	void removeFromList(Drawable **pListHead);
 	void setID( DrawableID id );											///< set this drawable's unique ID
 
+#ifdef RTS_RT_ACCESS_RECORDER
+	const ModelConditionFlags& getModelConditionFlags(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Drawable.modelCondition", loc);
+		return m_conditionState;
+	}
+#else
 	const ModelConditionFlags& getModelConditionFlags() const { return m_conditionState; }
+#endif
 	void requestRetailHitReactionRestart(UnsignedInt frame) { m_retailHitReactionRestart = frame; }
 	UnsignedInt getRetailHitReactionRestart() const { return m_retailHitReactionRestart; }
 
@@ -565,7 +610,15 @@ public:
 
 	TerrainDecalType getTerrainDecalType() const { return m_terrainDecalType; }
 
-	void setDrawableOpacity( Real value ) { m_explicitOpacity = value; }	///< set alpha/opacity value used to override defaults when drawing.
+#ifdef RTS_RT_ACCESS_RECORDER
+	void setDrawableOpacity(Real value, std::source_location loc = std::source_location::current())
+	{
+		RT_ACCESS_WRITE_LOC("Drawable.opacity", loc);
+		m_explicitOpacity = value;
+	}
+#else
+	void setDrawableOpacity( Real value ) { m_explicitOpacity = value; }
+#endif
 
 	// note that this is not the 'get' inverse of setDrawableOpacity, since stealthing can also affect the effective opacity!
 	Real getEffectiveOpacity() const;

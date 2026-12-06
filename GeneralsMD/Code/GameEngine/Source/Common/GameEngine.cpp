@@ -42,6 +42,7 @@
 #include "Common/Player.h"
 #include "Common/GameAudio.h"
 #include "GameClient/RetailClientAudio.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/GameEngine.h"
 #include "Common/INI.h"
 #include "GameLogic/RetailTerrainFire.h"
@@ -1466,22 +1467,28 @@ void GameEngine::update()
 
 			/// @todo Move audio init, update, etc, into GameClient update
 
-			TheAudio->UPDATE();
-			TheGameClient->UPDATE();
-			TheMessageStream->propagateMessages();
-			updateRetailPauseMenu();
-
-			if (TheNetwork != nullptr)
 			{
-				TheNetwork->UPDATE();
+				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
+				TheAudio->UPDATE();
 			}
+			TheGameClient->UPDATE();
+			{
+				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
+				TheMessageStream->propagateMessages();
+				updateRetailPauseMenu();
+
+				if (TheNetwork != nullptr)
+				{
+					TheNetwork->UPDATE();
+				}
 
 #ifdef SAGE_USE_NGMP
-			if (!TheGlobalData->m_headless)
-			{
-				NGMP_OnlineServicesManager::getInstance().update();
-			}
+				if (!TheGlobalData->m_headless)
+				{
+					NGMP_OnlineServicesManager::getInstance().update();
+				}
 #endif
+			}
 		}
 
 		// TheSuperHackers @info Ignores frozen time because the script engine needs updating in the logic update regardless.
@@ -1497,11 +1504,14 @@ void GameEngine::update()
 			if (RetailSkirmishProbe::enabled())
 				RetailSkirmishProbe::checkpoint(TheGameLogic->getFrame());
 			RetailTestCommands::saveCheckpoint(TheGameLogic->getFrame());
-			TheGameLogic->UPDATE();
-
-			if (!TheFramePacer->isTimeFrozen())
 			{
-				TheGameClient->step();
+				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+				TheGameLogic->UPDATE();
+
+				if (!TheFramePacer->isTimeFrozen())
+				{
+					TheGameClient->step();
+				}
 			}
 		}
 	}

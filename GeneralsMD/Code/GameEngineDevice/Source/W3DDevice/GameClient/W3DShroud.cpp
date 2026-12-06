@@ -264,6 +264,7 @@ W3DShroudLevel W3DShroud::getShroudLevel(Int x, Int y)
 //-----------------------------------------------------------------------------
 void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureOnly)
 {
+	RT_ACCESS_WRITE("W3DShroud.shroudData");
 	DEBUG_ASSERTCRASH( m_shroudData != nullptr, ("Writing empty shroud.  Usually means that map failed to load."));
 
 	if (!m_shroudData)
@@ -462,11 +463,13 @@ TextureClass *DummyTexture=nullptr;
 /** Updates video memory surface with currently visible shroud data */
 void W3DShroud::render(CameraClass *cam)
 {
+	RT_ACCESS_READ("W3DShroud.shroudData");
+	RT_ACCESS_WRITE("W3DShroud.dstTexture");
 	if (!m_shroudData)
-		return; //nothing to update from.  Must be in reset state.
+		return;
 
 	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
-		return;	//device not ready to render anything
+		return;
 
 #if defined(RTS_DEBUG)
 	if (TheGlobalData && TheGlobalData->m_fogOfWarOn != m_drawFogOfWar)

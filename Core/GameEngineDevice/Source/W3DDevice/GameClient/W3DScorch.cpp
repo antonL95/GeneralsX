@@ -63,6 +63,7 @@ void W3DScorch::clearAllScorches()
 
 void W3DScorch::invalidateBuffers()
 {
+	RT_ACCESS_WRITE("Scorch.deque");
 	m_needBufferRecompute = true;
 	m_curNumScorchVertices = 0;
 	m_curNumScorchIndices = 0;
@@ -78,6 +79,7 @@ void W3DScorch::invalidateTexture()
 
 void W3DScorch::addScorch(Vector3 location, Real radius, Scorches type)
 {
+	RT_ACCESS_WRITE("Scorch.deque");
 	TScorch scorch;
 	scorch.location = location;
 	scorch.radius = radius;
@@ -118,6 +120,7 @@ Bool W3DScorch::isDuplicate(const TScorch& scorch) const
 
 void W3DScorch::drawScorches(WorldHeightMap& map)
 {
+	RT_ACCESS_READ("Scorch.deque");
 	updateScorches(map);
 	if (m_curNumScorchIndices == 0)
 	{

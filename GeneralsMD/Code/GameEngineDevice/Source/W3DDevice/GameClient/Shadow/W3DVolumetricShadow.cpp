@@ -3767,6 +3767,7 @@ void W3DVolumetricShadowManager::renderStencilShadows()
 
 void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 {
+	RT_ACCESS_READ("Shadows.volumetricList");
 	DrawListLabelScope drawListLabel("shadow-volume");
 	W3DVolumetricShadow *shadow;
 	Int numRenderedShadows = 0;
@@ -4195,6 +4196,7 @@ void W3DVolumetricShadowManager::reset()
 // ============================================================================
 W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw)
 {
+	RT_ACCESS_WRITE("Shadows.volumetricList");
 	if (!DX8Wrapper::Has_Stencil() || !robj || !W3DDisplay::useVolumeShadows())
 		return nullptr;
 
@@ -4265,6 +4267,7 @@ W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj,
 */
 void W3DVolumetricShadowManager::removeShadow(W3DVolumetricShadow *shadow)
 {
+	RT_ACCESS_WRITE("Shadows.volumetricList");
 	W3DVolumetricShadow *prev_shadow=nullptr;
 	W3DVolumetricShadow *next_shadow=nullptr;
 

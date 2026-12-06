@@ -28,6 +28,7 @@
 
 #include "PreRTS.h"
 
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/ArchiveFile.h"
 #include "Common/ArchiveFileSystem.h"
 #include "Common/LocalFileSystem.h"
@@ -241,6 +242,7 @@ const ArchivedFileInfo * ArchiveFile::getArchivedFileInfo(const AsciiString& fil
 
 File* ArchiveFile::openFile( const Char *filename, Int access )
 {
+	RT_ACCESS_WRITE("FileSystem.archive");
 	const ArchivedFileInfo *fileInfo = getArchivedFileInfo(AsciiString(filename));
 
 	if (fileInfo == nullptr) {

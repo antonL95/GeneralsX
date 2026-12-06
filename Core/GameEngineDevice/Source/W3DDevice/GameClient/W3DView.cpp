@@ -866,6 +866,7 @@ void W3DView::setClipDepthMultiplier(Real multiplier)
 //-------------------------------------------------------------------------------------------------
 void W3DView::setCameraTransform(const Matrix3D &transform)
 {
+	RT_ACCESS_WRITE("Camera.transform");
 	m_lastScreenToTerrainValid = false;
 
 #if defined(RTS_DEBUG)
@@ -2603,6 +2604,7 @@ Int W3DView::iterateDrawablesInRegion( IRegion2D *screenRegion,
 //-------------------------------------------------------------------------------------------------
 Drawable *W3DView::pickDrawable( const ICoord2D *screen, Bool forceAttack, PickType pickType )
 {
+	RT_ACCESS_READ("RTS3DScene.pick");
 	ScopedFPUGuard fpuGuard;
 	RenderObjClass *renderObj = nullptr;
 	Drawable *draw = nullptr;

@@ -336,6 +336,7 @@ Should only be called when object enters the fogged state.*/
 // ------------------------------------------------------------------------------------------------
 void W3DGhostObject::snapShot(int playerIndex)
 {
+	RT_ACCESS_WRITE("W3DGhostObject.snapshot");
 	DEBUG_ASSERTCRASH(TheGhostObjectManager->trackAllPlayers() || playerIndex == TheGhostObjectManager->getLocalPlayerIndex(),
 		("We are supposed to only snapshot things for the initial local player because local player can't change in non-debug game."));
 
@@ -511,6 +512,7 @@ void W3DGhostObject::freeAllSnapShots()
 // ------------------------------------------------------------------------------------------------
 void W3DGhostObject::freeSnapShot(int playerIndex)
 {
+	RT_ACCESS_WRITE("W3DGhostObject.snapshot");
 	if (m_parentSnapshots[playerIndex])
 	{
 		//if we have a snapshot for this object, remove it from
@@ -870,6 +872,7 @@ void W3DGhostObjectManager::reset()
 // ------------------------------------------------------------------------------------------------
 void W3DGhostObjectManager::removeGhostObject(GhostObject *object)
 {
+	RT_ACCESS_WRITE("W3DGhostObject.list");
 	if (!object)
 		return;
 
@@ -898,6 +901,7 @@ void W3DGhostObjectManager::removeGhostObject(GhostObject *object)
 // ------------------------------------------------------------------------------------------------
 GhostObject *W3DGhostObjectManager::addGhostObject(Object *object, PartitionData *pd)
 {
+	RT_ACCESS_WRITE("W3DGhostObject.list");
 	// we disabled adding new ghost objects - used during map border resizing and loading
 	if (m_lockGhostObjects || m_saveLockGhostObjects )
 		return nullptr;

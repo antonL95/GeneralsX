@@ -833,6 +833,7 @@ bool WW3DAssetManager::Load_Prototype(ChunkLoadClass & cload)
  *=============================================================================================*/
 RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 {
+	RT_ACCESS_WRITE("WW3DAssetManager.caches");
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Create_Render_Obj" );
 	WWMEMLOG(MEM_GEOMETRY);
@@ -1050,6 +1051,7 @@ HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 
 HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 {
+	RT_ACCESS_WRITE("WW3DAssetManager.caches");
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HAnim" );
 
@@ -1113,6 +1115,7 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
  *=============================================================================================*/
 HTreeClass *	WW3DAssetManager::Get_HTree(const char * name)
 {
+	RT_ACCESS_WRITE("WW3DAssetManager.caches");
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HTree" );
 

@@ -1051,6 +1051,7 @@ void Drawable::updateShroudStatus(Int playerIndex)
 
 void Drawable::setFullyObscuredByShroud(Bool fullyObscured)
 {
+	RT_ACCESS_WRITE("Drawable.fullyObscuredByShroud");
 	if (m_drawableFullyObscuredByShroud != fullyObscured)
 	{
 		for (DrawModule** dm = getDrawModules(); *dm; ++dm)
@@ -1132,6 +1133,7 @@ void Drawable::setVeteranHoverDetails(const UnicodeString& name, Int battlesFoug
 // ------------------------------------------------------------------------------------------------
 void Drawable::colorTint( const RGBColor* color )
 {
+	RT_ACCESS_WRITE("Drawable.tintColor");
 	if( color )
 	{
 		// set the color via color flash
@@ -1153,6 +1155,7 @@ void Drawable::colorTint( const RGBColor* color )
 //-------------------------------------------------------------------------------------------------
 void Drawable::onSelected()
 {
+	RT_ACCESS_WRITE("Drawable.selected");
 
 	flashAsSelected();//much simpler
 
@@ -1173,6 +1176,7 @@ void Drawable::onSelected()
 //-------------------------------------------------------------------------------------------------
 void Drawable::onUnselected()
 {
+	RT_ACCESS_WRITE("Drawable.selected");
 	// nothing
 }
 
@@ -1181,6 +1185,7 @@ void Drawable::onUnselected()
 //-------------------------------------------------------------------------------------------------
 const Vector3* Drawable::getTintColor(Vector3& combined) const
 {
+	RT_ACCESS_READ("Drawable.tintColor");
 	const Vector3* status = m_colorTintEnvelope && m_colorTintEnvelope->isEffective() ? m_colorTintEnvelope->getColor() : nullptr;
 	const Vector3* effect = m_fxTintEnvelope && m_fxTintEnvelope->isEffective() ? m_fxTintEnvelope->getColor() : nullptr;
 	if (!status || !effect)
@@ -1289,6 +1294,7 @@ Real Drawable::getStealthWaveOpacity() const
 
 Real Drawable::getEffectiveOpacity() const
 {
+	RT_ACCESS_READ("Drawable.opacity");
 	const Real opacity = m_explicitOpacity * getStealthWaveOpacity();
 	return m_oclFadeIn || m_oclFadeOut ? opacity * getRetailOclFadeOpacity() : opacity;
 }
@@ -3129,6 +3135,7 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 
 Bool Drawable::drawsAnyUIText()
 {
+	RT_ACCESS_WRITE("Drawable.iconInfo_group");
 	if (!isSelected())
 		return FALSE;
 
@@ -3158,6 +3165,7 @@ Bool Drawable::drawsAnyUIText()
 // ------------------------------------------------------------------------------------------------
 void Drawable::drawIconUI()
 {
+	RT_ACCESS_WRITE("Drawable.iconInfo_group");
 	if( TheGameLogic->getDrawIconUI() && (TheScriptEngine->getFade()==ScriptEngine::FADE_NONE) )
 	{
 		IRegion2D healthBarRegionStorage;
@@ -4259,6 +4267,7 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 //-------------------------------------------------------------------------------------------------
 void Drawable::clearAndSetModelConditionState( ModelConditionFlagType clr, ModelConditionFlagType set )
 {
+	RT_ACCESS_WRITE("Drawable.modelCondition");
 	ModelConditionFlags c, s;
 	if (clr != MODELCONDITION_INVALID)
 		c.set(clr);
@@ -4577,6 +4586,7 @@ Bool Drawable::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelToUse,
 //-------------------------------------------------------------------------------------------------
 Int Drawable::getBarrelCount(WeaponSlotType wslot) const
 {
+	RT_ACCESS_READ("Drawable.barrelCount");
 	for (const DrawModule** dm = getDrawModules(); *dm; ++dm)
 	{
 		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
@@ -5191,6 +5201,7 @@ Bool Drawable::isDrawModuleHidden(const DrawModule& module) const
 //-------------------------------------------------------------------------------------------------
 void Drawable::setDrawableHidden( Bool hidden )
 {
+	RT_ACCESS_WRITE("Drawable.hidden");
 	if (hidden != m_hidden)
 	{
 		m_hidden = hidden;

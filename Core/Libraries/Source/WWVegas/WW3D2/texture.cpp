@@ -39,6 +39,7 @@
  *   FileListTextureClass::Load_Frame_Surface -- Load source texture                           *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "WWLib/rtaccessrecorder.h"
 #include "texture.h"
 
 #include <d3d8.h>
@@ -264,6 +265,7 @@ void TextureBaseClass::Invalidate()
 */
 IDirect3DBaseTexture8 * TextureBaseClass::Peek_D3D_Base_Texture() const
 {
+	RT_ACCESS_WRITE("TextureClass.LastAccessed");
 	LastAccessed=WW3D::Get_Sync_Time();
 	return D3DTexture;
 }
@@ -861,6 +863,7 @@ TextureClass::TextureClass(IDirect3DBaseTexture8* d3d_texture)
 */
 void TextureClass::Init()
 {
+	RT_ACCESS_WRITE("TextureClass.D3DTexture");
 	// If the texture has already been initialised we should exit now
 	if (Initialized) return;
 
@@ -945,6 +948,7 @@ void TextureClass::Apply_New_Surface
 */
 void TextureClass::Apply(unsigned int stage)
 {
+	RT_ACCESS_WRITE("TextureClass.LastAccessed");
 	// Initialization needs to be done when texture is used if it hasn't been done before.
 	// XBOX always initializes textures at creation time.
 	if (!Initialized)

@@ -187,7 +187,15 @@ public:
 	// ids and binding
 	ObjectID getID() const { return m_id; }												///< this object's unique ID
 	void friend_bindToDrawable( Drawable *draw );									///< set drawable association. for use ONLY by GameLogic!
-	Drawable* getDrawable() const { return m_drawable; }					///< drawable (if any) bound to obj
+#ifdef RTS_RT_ACCESS_RECORDER
+	Drawable* getDrawable(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Object.drawable", loc);
+		return m_drawable;
+	}
+#else
+	Drawable* getDrawable() const { return m_drawable; }
+#endif
 	void setModelScale(Real scale);
 	Int getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const;
 	Int getBarrelCount(WeaponSlotType wslot) const;
@@ -349,7 +357,15 @@ public:
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestinationActive( SpecialPowerType type = SPECIAL_INVALID ) const;
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestination( SpecialPowerType type = SPECIAL_INVALID ) const;
 
+#ifdef RTS_RT_ACCESS_RECORDER
+	inline ObjectStatusMaskType getStatusBits(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Object.statusBits", loc);
+		return m_status;
+	}
+#else
 	inline ObjectStatusMaskType getStatusBits() const { return m_status; }
+#endif
 	inline Bool testStatus( ObjectStatusTypes bit ) const { return m_status.test( bit ); }
 	void setStatus( ObjectStatusMaskType objectStatus, Bool set = true );
 	inline void clearStatus( ObjectStatusMaskType objectStatus ) { setStatus( objectStatus, false ); }
@@ -413,7 +429,15 @@ public:
 
 	void calcNaturalRallyPoint(Coord2D *pt); ///< calc the "natural" starting rally point
   void setConstructionPercent( Real percent ) { m_constructionPercent = percent; }
+#ifdef RTS_RT_ACCESS_RECORDER
+	Real getConstructionPercent(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC("Object.constructionPercent", loc);
+		return m_constructionPercent;
+	}
+#else
 	Real getConstructionPercent() const { return m_constructionPercent; }
+#endif
 	void setConstructionCostPaid(UnsignedInt cost) { m_constructionCostPaid = static_cast<Int>(cost); }
 	Int getConstructionCostPaid() const { return m_constructionCostPaid; }
 	Real getRetailNearbyThreat(Real radius);

@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
@@ -590,6 +591,7 @@ inline UnsignedShort GameLogic::getSuperweaponRestriction() const { return m_sup
 
 inline Object* GameLogic::findObjectByID( ObjectID id )
 {
+	RT_ACCESS_READ("GameLogic.objectList");
 	if( id == INVALID_ID )
 		return nullptr;
 

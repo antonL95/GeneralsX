@@ -1472,6 +1472,7 @@ void W3DTreeBuffer::clearAllTrees()
 //=============================================================================
 void W3DTreeBuffer::removeTree(DrawableID id)
 {
+	RT_ACCESS_WRITE("Terrain.trees");
 	Int i;
 	for (i=0; i<m_numTrees; i++) {
 		if (m_trees[i].drawableID == id) {
@@ -1487,6 +1488,7 @@ void W3DTreeBuffer::removeTree(DrawableID id)
 
 void W3DTreeBuffer::removeTreeAt(const Coord3D& pos)
 {
+	RT_ACCESS_WRITE("Terrain.trees");
 	if (TTree* tree = findTreeAt(pos))
 	{
 		tree->treeType = DELETED_TREE_TYPE;
@@ -2013,6 +2015,7 @@ void W3DTreeBuffer::update(Real timeScale)
 //=============================================================================
 void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pDynamicLightsIterator)
 {
+	RT_ACCESS_READ("Terrain.trees");
 	USE_PERF_TIMER(Tree_Render)
 	if (!m_isTerrainPass) {
 		return;
@@ -2336,6 +2339,7 @@ static const Real ANGULAR_LIMIT = PI/2 - PI/64;
 //-------------------------------------------------------------------------------------------------
 void W3DTreeBuffer::updateTopplingTree(TTree *tree, Real timeScale)
 {
+	RT_ACCESS_WRITE("Terrain.trees");
 	//DLOG(Debug::Format("updating W3DTreeBuffer %08lx\n",this));
 	// GeneralsX @bugfix fbraz3 01/10/2026 Issue #347: Null/bounds check tree and treeData
 	if (!tree) return;

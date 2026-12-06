@@ -447,6 +447,7 @@ RenderObjClass * RenderObjClass::Get_Container() const
  *=============================================================================================*/
 void RenderObjClass::Set_Transform(const Matrix3D &m)
 {
+	RT_ACCESS_WRITE("RenderObj.transform");
 	Transform = m;
 	IsTransformIdentity=Check_Is_Transform_Identity(m);
 	Invalidate_Cached_Bounding_Volumes();
@@ -468,6 +469,7 @@ void RenderObjClass::Set_Transform(const Matrix3D &m)
  *=============================================================================================*/
 void RenderObjClass::Set_Position(const Vector3 &v)
 {
+	RT_ACCESS_WRITE("RenderObj.transform");
 	Transform.Set_Translation(v);
 	IsTransformIdentity=Check_Is_Transform_Identity(Transform);
 	Invalidate_Cached_Bounding_Volumes();

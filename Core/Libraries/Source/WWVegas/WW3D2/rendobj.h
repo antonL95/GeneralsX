@@ -41,6 +41,7 @@
 #pragma once
 
 #include "WWLib/always.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "WWMath/sphere.h"
 #include "coltype.h"
 #include "WWMath/aabox.h"
@@ -440,10 +441,10 @@ public:
    virtual int						Get_Sort_Level() const													{ return 0; /* SORT_LEVEL_NONE */ }
    virtual void					Set_Sort_Level(int level)													{ }
 
-	virtual int						Is_Really_Visible()														{ return ((Bits & IS_REALLY_VISIBLE) == IS_REALLY_VISIBLE); }
-	virtual int						Is_Not_Hidden_At_All()													{ return ((Bits & IS_NOT_HIDDEN_AT_ALL) == IS_NOT_HIDDEN_AT_ALL); }
-	virtual int						Is_Visible() const														{ return (Bits & IS_VISIBLE); }
-	virtual void					Set_Visible(int onoff)														{ if (onoff) { Bits |= IS_VISIBLE; } else { Bits &= ~IS_VISIBLE; } }
+	virtual int Is_Really_Visible() { RT_ACCESS_READ("RenderObj.visible"); return ((Bits & IS_REALLY_VISIBLE) == IS_REALLY_VISIBLE); }
+	virtual int Is_Not_Hidden_At_All() { RT_ACCESS_READ("RenderObj.visible"); return ((Bits & IS_NOT_HIDDEN_AT_ALL) == IS_NOT_HIDDEN_AT_ALL); }
+	virtual int Is_Visible() const { RT_ACCESS_READ("RenderObj.visible"); return (Bits & IS_VISIBLE); }
+	virtual void Set_Visible(int onoff) { RT_ACCESS_WRITE("RenderObj.visible"); if (onoff) { Bits |= IS_VISIBLE; } else { Bits &= ~IS_VISIBLE; } }
 
 // The cheatSpy has been put on ice until later... perhaps the next patch? - M Lorenzen
   //	virtual int						Is_VisibleWithCheatSpy() const								{ return ((Bits&=~0x80) & (IS_VISIBLE); }
@@ -625,12 +626,14 @@ WWINLINE float Bound_Degrees(float angle)
  *=============================================================================================*/
 WWINLINE const Matrix3D & RenderObjClass::Get_Transform() const
 {
+	RT_ACCESS_READ("RenderObj.transform");
 	Validate_Transform();
 	return Transform;
 }
 
 WWINLINE const Matrix3D & RenderObjClass::Get_Transform(bool &is_transform_identity) const
 {
+	RT_ACCESS_READ("RenderObj.transform");
 	Validate_Transform();
 	is_transform_identity=IsTransformIdentity;
 	return Transform;

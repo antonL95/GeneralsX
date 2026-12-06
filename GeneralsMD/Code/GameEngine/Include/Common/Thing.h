@@ -54,6 +54,7 @@
 //           Includes
 //-----------------------------------------------------------------------------
 #include "Common/GameMemory.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/KindOf.h"
 #include "Common/Override.h"
 #include "WWMath/matrix3d.h"							///< @todo Decide if we're keeping the WWMath libs (MSB)
@@ -115,7 +116,15 @@ public:
 	// don't want this behavior? then call setTransformMatrix instead.
 	void setOrientation( Real angle );
 
+#ifdef RTS_RT_ACCESS_RECORDER
+	const Coord3D *getPosition(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC(asDrawableMeth() ? "Drawable.transform" : "Object.transform", loc);
+		return &m_cachedPos;
+	}
+#else
 	const Coord3D *getPosition() const { return &m_cachedPos; }
+#endif
 	Real getOrientation() const { return m_cachedAngle; }
 
 	Bool isPositioned() const;
@@ -139,7 +148,15 @@ public:
 
 	void setTransformMatrix( const Matrix3D *mx );
 	void setTransformMatrixNoDirty(const Matrix3D* mx);
-	const Matrix3D* getTransformMatrix() const { return &m_transform; }		///< return the world transformation matrix
+#ifdef RTS_RT_ACCESS_RECORDER
+	const Matrix3D* getTransformMatrix(std::source_location loc = std::source_location::current()) const
+	{
+		RT_ACCESS_READ_LOC(asDrawableMeth() ? "Drawable.transform" : "Object.transform", loc);
+		return &m_transform;
+	}
+#else
+	const Matrix3D* getTransformMatrix() const { return &m_transform; }
+#endif
 
 	void xferTransformCache(Xfer *xfer);
 

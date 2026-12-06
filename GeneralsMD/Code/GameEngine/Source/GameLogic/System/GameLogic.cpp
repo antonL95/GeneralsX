@@ -4799,6 +4799,7 @@ void GameLogic::registerObject( Object *obj )
 // ------------------------------------------------------------------------------------------------
 Object *GameLogic::friend_createObject( const ThingTemplate *thing, const ObjectStatusMaskType &statusBits, Team *team, ObjectID id )
 {
+	RT_ACCESS_WRITE("GameLogic.objectList");
 	Object *obj;
 
 	obj = newInstance(Object)( thing, statusBits, team, id );
@@ -4812,6 +4813,7 @@ Object *GameLogic::friend_createObject( const ThingTemplate *thing, const Object
 // ------------------------------------------------------------------------------------------------
 void GameLogic::destroyObject( Object *obj )
 {
+	RT_ACCESS_WRITE("GameLogic.objectList");
 	DEBUG_ASSERTCRASH(obj != nullptr, ("destroying null object"));
 
 	// if already flagged for destruction, ignore

@@ -33,6 +33,7 @@
 #include "Common/AsciiString.h"
 #include "Common/GameType.h"
 #include "Common/GameMemory.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/Color.h"
 #include "Common/STLTypedefs.h"
@@ -94,6 +95,10 @@ public:
 
 	GlobalData();
 	virtual ~GlobalData() override;
+#ifdef RTS_RT_ACCESS_RECORDER
+	static void* operator new(size_t size) { return RTAccessRecorder::allocGuarded(size); }
+	static void operator delete(void* ptr) noexcept { RTAccessRecorder::freeGuarded(ptr); }
+#endif
 
 	virtual void init() override;
 	virtual void reset() override;

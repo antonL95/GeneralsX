@@ -1922,6 +1922,7 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 
 void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 {
+	RT_ACCESS_READ("Terrain.heightMap");
 	//USE_PERF_TIMER(Terrain_Render)
 	DrawListLabelScope drawListLabel("terrain-base");
 

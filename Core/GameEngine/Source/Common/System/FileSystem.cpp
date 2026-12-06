@@ -47,6 +47,7 @@
 
 #include "PreRTS.h"
 #include "Common/file.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "Common/FileSystem.h"
 
 #include "Common/ArchiveFileSystem.h"
@@ -247,6 +248,7 @@ void DrawFileCheck::noteOpen(const Char* filename)
 
 File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
 {
+	RT_ACCESS_READ("FileSystem.openFile");
 	USE_PERF_TIMER(FileSystem)
 	DrawFileCheck::noteOpen(filename);
 	if (RetailFileLayers::enabled() && instance != 0)

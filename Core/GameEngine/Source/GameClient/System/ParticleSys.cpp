@@ -49,6 +49,7 @@
 #include "GameClient/Display.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
+#include "WWLib/rtaccessrecorder.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Smudge.h"
 #include "GameClient/View.h"
@@ -3646,6 +3647,7 @@ void ParticleSystemManager::ensureRetailTerrainFireSystems()
 
 void ParticleSystemManager::update()
 {
+	RT_ACCESS_WRITE("Particles.list");
 	const Bool retail = RetailFileLayers::enabled();
 	const ScopedVisualRandom random(retail);
 	//USE_PERF_TIMER(ParticleSystemManager)
@@ -3733,6 +3735,7 @@ void ParticleSystemManager::update()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::draw()
 {
+	RT_ACCESS_WRITE("Particles.list");
 	// TheSuperHackers @tweak Integrate the part of the logic frame that the render time
 	// has advanced into since the last render update.
 	const Real logicFramePhase = TheFramePacer->getLogicFramePhase();
@@ -3802,6 +3805,7 @@ ParticleSystemManager::ParticleSystemList &ParticleSystemManager::getAllParticle
 
 ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSystemTemplate *sysTemplate, Bool createSlaves )
 {
+	RT_ACCESS_WRITE("Particles.list");
 	playPendingLogicEvents();
 	const ScopedVisualRandom random(RetailFileLayers::enabled());
 	// sanity
@@ -3861,6 +3865,7 @@ ParticleSystem *ParticleSystemManager::findParticleSystem( ParticleSystemID id )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::destroyParticleSystemByID(ParticleSystemID id)
 {
+	RT_ACCESS_WRITE("Particles.list");
 	ParticleSystem* pSystem = findParticleSystem(id);
 	if( pSystem )
 		pSystem->destroy();

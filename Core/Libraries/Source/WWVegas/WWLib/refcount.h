@@ -38,6 +38,7 @@
 
 #include "LISTNODE.h"
 #include "WWDebug/wwdebug.h"
+#include "rtaccessrecorder.h"
 
 
 class RefCountClass;
@@ -125,15 +126,16 @@ public:
 #ifdef RTS_DEBUG
 	void Add_Ref() const;
 #else
-	void Add_Ref() const							{ NumRefs++; }
+	void Add_Ref() const
+	{
+		RT_ACCESS_WRITE("RefCount.NumRefs");
+		NumRefs++;
+	}
 #endif
 
-	/*
-	** Release_Ref, call this function when you no longer need the pointer
-	** to this object.
-	*/
 	void Release_Ref() const
 	{
+		RT_ACCESS_WRITE("RefCount.NumRefs");
 #ifdef RTS_DEBUG
 		Dec_Total_Refs(this);
 #endif
