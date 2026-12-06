@@ -721,6 +721,7 @@ flush_particles:
 			DX8Wrapper::Set_Vertex_Buffer(vb_access);
 			if (DX8Wrapper::Mesh_Draw_Tracked())
 			{
+				DX8Wrapper::Apply_Render_State_Changes();
 				layerIndices.resize(static_cast<std::size_t>(numberInBatch * 6));
 				for (Int i = 0; i < numberInBatch; ++i)
 				{
@@ -809,6 +810,7 @@ void W3DSnowManager::renderRetailQuads(RenderInfoClass &rinfo)
 		DX8Wrapper::Set_Vertex_Buffer(vb_access);
 		if (DX8Wrapper::Mesh_Draw_Tracked())
 		{
+			DX8Wrapper::Apply_Render_State_Changes();
 			layerIndices.resize(static_cast<std::size_t>(batchSize * 6));
 			for (Int i = 0; i < batchSize; ++i)
 			{

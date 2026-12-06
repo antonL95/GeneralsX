@@ -63,6 +63,7 @@ W3DLayerFrame::~W3DLayerFrame()
 	if (OldSceneTexture)
 		Layer->Release_Texture(OldSceneTexture);
 	Post.reset();
+	SmudgePass.reset();
 	BufferTwins.reset();
 	Mirrors.reset();
 	Layer.reset();
