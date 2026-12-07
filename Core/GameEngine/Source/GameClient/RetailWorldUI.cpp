@@ -574,8 +574,10 @@ void RetailWorldUI::updateSelection(std::map<DrawableID, WorldGroundDecal>& deca
 			ownedByLocalPlayer(*object) && decal->minRadius != 0.0f && decal->maxRadius != 0.0f)
 		{
 			const Real width = singleSelectionWidth(*decal);
+			const UnsignedInt frame = TheGameClient->getFrame();
+			const UnsignedInt throbFrame = frame > 0 ? frame - 1 : 0;
 			decals[id].set(decal->texture, *draw->getPosition(), width, width,
-				throbbingSelectionAlpha(*decal, TheGameClient->getFrame()), selectionTint(*object));
+				throbbingSelectionAlpha(*decal, throbFrame), selectionTint(*object));
 			active.insert(id);
 		}
 	};

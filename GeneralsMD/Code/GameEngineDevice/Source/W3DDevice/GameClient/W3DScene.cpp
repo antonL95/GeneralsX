@@ -1365,7 +1365,7 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 		const Bool hidden = robj->Is_Hidden() || !notHiddenAtAll ||
 			(snap.hasDrawable && (snap.renderHidden || (!snap.isSkybox && snap.fullyObscuredByShroud)));
 		const Bool visible = !hidden && (!camera || robj->Is_Force_Visible() || !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
-		if (notHiddenAtAll)
+		if (visible)
 			robj->Prepare_Render();
 		robj->Set_Visible(visible ? 1 : 0);
 		snap.drawNotHidden = notHiddenAtAll;
