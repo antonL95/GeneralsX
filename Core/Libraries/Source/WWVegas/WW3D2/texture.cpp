@@ -168,7 +168,7 @@ void TextureBaseClass::Invalidate_Old_Unused_Textures(unsigned invalidation_time
 		// Consider invalidating if texture has been initialized and defines inactivation time
 		if (tex->Initialized && tex->InactivationTime)
 		{
-			unsigned age=synctime-tex->LastAccessed;
+			unsigned age=synctime-tex->LastAccessed.load(std::memory_order_relaxed);
 
 			if (invalidation_time_override)
 			{
@@ -221,7 +221,7 @@ void TextureBaseClass::Invalidate()
 
 	Initialized=false;
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 //**********************************************************************************************
@@ -230,8 +230,7 @@ void TextureBaseClass::Invalidate()
 */
 IDirect3DBaseTexture8 * TextureBaseClass::Peek_D3D_Base_Texture() const
 {
-	RT_ACCESS_WRITE_OBJ("TextureClass.LastAccessed", this);
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 	return D3DTexture;
 }
 
@@ -249,7 +248,7 @@ void TextureBaseClass::Set_D3D_Base_Texture(IDirect3DBaseTexture8* tex)
 {
 	// (gth) Generals does stuff directly with the D3DTexture pointer so lets
 	// reset the access timer whenever someon messes with this pointer.
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	if (D3DTexture != nullptr) {
 		DX8Wrapper::Release_D3D_Resource(D3DTexture);
@@ -640,7 +639,7 @@ TextureClass::TextureClass
 		);
 		DX8TextureManagerClass::Add(track);
 	}
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 
@@ -730,7 +729,7 @@ TextureClass::TextureClass
 			thumb->Get_Original_Texture_Mip_Level_Count());
 	}
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	// If the thumbnails are not enabled, init the texture at this point to avoid stalling when the
 	// mesh is rendered.
@@ -781,7 +780,7 @@ TextureClass::TextureClass
 			mip_level_count
 		)
 	);
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 // ----------------------------------------------------------------------------
@@ -819,7 +818,7 @@ TextureClass::TextureClass(IDirect3DBaseTexture8* d3d_texture)
 	default: break;
 	}
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 //**********************************************************************************************
@@ -866,7 +865,7 @@ void TextureClass::Init()
 		TextureLoader::Request_Background_Loading(this);
 	}
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 //**********************************************************************************************
@@ -913,9 +912,6 @@ void TextureClass::Apply_New_Surface
 */
 void TextureClass::Apply(unsigned int stage)
 {
-	RT_ACCESS_WRITE_OBJ("TextureClass.LastAccessed", this);
-	// Initialization needs to be done when texture is used if it hasn't been done before.
-	// XBOX always initializes textures at creation time.
 	if (!Initialized)
 	{
 		Init();
@@ -945,7 +941,7 @@ void TextureClass::Apply(unsigned int stage)
 			}
 		}*/
 	}
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	DX8_RECORD_TEXTURE(this);
 
@@ -1243,7 +1239,7 @@ ZTextureClass::ZTextureClass
 	IsProcedural=true;
 	IsReducible=false;
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 
@@ -1395,7 +1391,7 @@ CubeTextureClass::CubeTextureClass
 		);
 		DX8TextureManagerClass::Add(track);
 	}
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 
@@ -1482,7 +1478,7 @@ CubeTextureClass::CubeTextureClass
 			thumb->Get_Original_Texture_Mip_Level_Count());
 	}
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	// If the thumbnails are not enabled, init the texture at this point to avoid stalling when the
 	// mesh is rendered.
@@ -1601,7 +1597,7 @@ VolumeTextureClass::VolumeTextureClass
 		);
 		DX8TextureManagerClass::Add(track);
 	}
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 }
 
 
@@ -1689,7 +1685,7 @@ VolumeTextureClass::VolumeTextureClass
 			thumb->Get_Original_Texture_Mip_Level_Count());
 	}
 
-	LastAccessed=WW3D::Get_Sync_Time();
+	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	// If the thumbnails are not enabled, init the texture at this point to avoid stalling when the
 	// mesh is rendered.

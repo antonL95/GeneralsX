@@ -41,6 +41,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "WWLib/always.h"
 #include "WWLib/chunkio.h"
 #include "surfaceclass.h"
@@ -217,7 +218,7 @@ protected:
 	unsigned InactivationTime;	// In milliseconds
 	unsigned ExtendedInactivationTime;	// This is set by the engine, if needed
 	unsigned LastInactivationSyncTime;
-	mutable unsigned LastAccessed;
+	mutable std::atomic<unsigned> LastAccessed;
 
 	// If this is non-zero, the texture will have a hue shift done at the next init (this
 	// value should only be changed by Set_HSV_Shift() function, which also invalidates the
