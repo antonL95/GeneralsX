@@ -6,6 +6,7 @@
 #include "WWLib/thread.h"
 
 #include <condition_variable>
+#include <cstdio>
 #include <mutex>
 
 W3DRenderThread::W3DRenderThread(std::function<void()> drawFrame)
@@ -31,6 +32,8 @@ void W3DRenderThread::start()
 		const unsigned tid = ThreadClass::_Get_Current_Thread_ID();
 		m_renderThreadId.store(tid, std::memory_order_release);
 		m_renderThreadStdId = std::this_thread::get_id();
+		DX8Wrapper::Set_Separate_Render_Thread(true);
+		std::fprintf(stderr, "RENDER_THREAD separate_guard=%d\n", DX8Wrapper::Is_Separate_Render_Thread() ? 1 : 0);
 		RefCountClass::Set_Deferred_Delete_Thread(m_renderThreadStdId);
 		{
 			std::lock_guard<std::mutex> lock(startMutex);
@@ -39,6 +42,7 @@ void W3DRenderThread::start()
 		}
 		run();
 		RefCountClass::Clear_Deferred_Delete_Thread();
+		DX8Wrapper::Set_Separate_Render_Thread(false);
 	});
 	{
 		std::unique_lock<std::mutex> lock(startMutex);

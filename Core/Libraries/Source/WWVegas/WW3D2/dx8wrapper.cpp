@@ -523,6 +523,7 @@ std::mutex s_deferredResourceReleaseMutex;
 std::vector<DeferredResourceRelease> s_deferredResourceReleases;
 std::atomic<unsigned> s_renderThreadId{0};
 std::atomic<bool> s_deferResourceReleases{false};
+thread_local bool t_isSeparateRenderThread = false;
 }
 
 void DX8Wrapper::Set_Render_Thread_ID(unsigned thread_id)
@@ -536,10 +537,14 @@ unsigned DX8Wrapper::Get_Render_Thread_ID()
 	return id != 0 ? id : _MainThreadID;
 }
 
+void DX8Wrapper::Set_Separate_Render_Thread(bool active)
+{
+	t_isSeparateRenderThread = active;
+}
+
 bool DX8Wrapper::Is_Separate_Render_Thread()
 {
-	const unsigned rt = s_renderThreadId.load(std::memory_order_acquire);
-	return rt != 0 && rt != _MainThreadID && ThreadClass::_Get_Current_Thread_ID() == rt;
+	return t_isSeparateRenderThread;
 }
 
 void DX8Wrapper::Set_Defer_Resource_Releases(bool defer)
