@@ -246,5 +246,5 @@ target_link_libraries(z_ww3d2 PRIVATE
     corei_ww3d2
     z_wwcommon
     zi_always
-    d3d8lib  # Provides d3d8.h headers (Windows SDK or DXVK)
+    d3d8lib
 )

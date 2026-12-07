@@ -59,7 +59,3 @@ target_link_libraries(core_libraries PRIVATE
 target_compile_options(core_libraries PUBLIC
     "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include Precompiled/BasePrecomp.h>"
 )
-
-if(APPLE AND TARGET dxvk_macos_build)
-    add_dependencies(core_libraries dxvk_macos_build)
-endif()

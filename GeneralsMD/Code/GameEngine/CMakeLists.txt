@@ -1046,12 +1046,6 @@ if(UNIX)
     target_include_directories(z_gameengine PUBLIC ../CompatLib/Include)
 endif()
 
-if(dxvk_SOURCE_DIR)
-    target_include_directories(z_gameengine PUBLIC
-        ${dxvk_SOURCE_DIR}/usr/include
-        ${dxvk_SOURCE_DIR}/usr/include/dxvk
-    )
-endif()
 
 target_include_directories(z_gameengine PRIVATE
     Include/Precompiled
@@ -1067,7 +1061,7 @@ target_link_libraries(z_gameengine PRIVATE
 target_link_libraries(z_gameengine PUBLIC
     corei_gameengine_public
     z_wwvegas
-    d3d8lib  # Ensure DirectX8 headers available (Windows SDK or DXVK)
+    d3d8lib
 )
 
 target_precompile_headers(z_gameengine PRIVATE
