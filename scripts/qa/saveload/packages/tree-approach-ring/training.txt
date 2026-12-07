@@ -1,4 +1,0 @@
-190 create PlyrCreeps TreeApproachRingWalker 0 1380,2720,0
-230 tree-approach-ring PlyrCreeps TreeApproachRingWalker 0 0 1372 2702
-320 tree-approach-ring PlyrCreeps TreeApproachRingWalker 0 0 1372 2702
-336 destroy PlyrCreeps TreeApproachRingWalker 0

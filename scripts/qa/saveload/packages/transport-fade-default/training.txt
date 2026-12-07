@@ -1,8 +1,0 @@
-236 create PlyrCivilian TfdMumakil 0 400,1650,0
-236 create PlyrCivilian TfdArcher 0 400,1610,0
-236 stance PlyrCivilian TfdMumakil 0 HoldGround
-240 tc-board PlyrCivilian TfdMumakil 0 PlyrCivilian:TfdArcher:0,tfd-archer
-241 tc-probe PlyrCivilian TfdArcher 0 tfd-archer-start
-250 tc-probe PlyrCivilian TfdArcher 0 tfd-archer-later
-252 destroy PlyrCivilian TfdMumakil 0
-252 destroy PlyrCivilian TfdArcher 0

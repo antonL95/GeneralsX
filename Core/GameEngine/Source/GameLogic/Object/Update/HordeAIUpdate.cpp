@@ -181,13 +181,6 @@ HordeAIUpdate::HordeAIUpdate(Thing* thing, const ModuleData* data) : AIUpdateInt
 
 HordeAIUpdate::~HordeAIUpdate() = default;
 
-Bool HordeAIUpdate::isReforming(const AIUpdateInterface* ai)
-{
-	static const NameKeyType hordeKey = NAMEKEY("HordeAIUpdate");
-	return RetailFileLayers::enabled() && ai && ai->getModuleNameKey() == hordeKey &&
-		static_cast<const HordeAIUpdate*>(ai)->m_reformUntil > TheGameLogic->getFrame();
-}
-
 void HordeAIUpdate::crcReformState(Xfer* xfer)
 {
 	xfer->xferUnsignedInt(&m_reformUntil);

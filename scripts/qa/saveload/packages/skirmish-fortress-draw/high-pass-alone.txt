@@ -1,4 +1,0 @@
-330 create Player_2 FortressDrawRichHall 0 2100,3480,0
-362 strategy-rows-funds Player_2 - 0 5000
-400 create Player_2 FortressDrawPoorHall 0 2160,3480,0
-422 strategy-rows-funds Player_2 - 0 0

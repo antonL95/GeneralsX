@@ -1,9 +1,0 @@
-180 create-leaving-factory Player_1 FactoryExitMovementProbe 0 1700,1750,0
-181 create Player_1 FactoryExitMovementProbe 1 1735,1750,0
-211 map-unit-ops-teleport Player_1 FactoryExitMovementProbe 0
-215 mods Player_1 FactoryExitMovementProbe 0
-216 mods Player_1 FactoryExitMovementProbe 1
-245 objupgrade Player_1 FactoryExitMovementProbe 0 Upgrade_FactoryExitMovementFinished
-245 mods Player_1 FactoryExitMovementProbe 0
-246 mods Player_1 FactoryExitMovementProbe 0
-251 map-unit-ops-teleport Player_1 FactoryExitMovementProbe 0

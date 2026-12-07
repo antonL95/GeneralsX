@@ -1,8 +1,0 @@
-44 power-reveal - - 0
-45 create Player_1 SkirmishRaidFarm 0 2740,3070,0
-45 create Player_2 SkirmishRaidHorde 0 2370,2860,0
-45 create Player_2 SkirmishRaidHorde 1 2390,2910,0
-80 skirmish-tactic-attack Player_2 SkirmishRaidHorde 0 Player_1:SkirmishRaidFarm:0
-80 skirmish-tactic-attack Player_2 SkirmishRaidHorde 1 Player_1:SkirmishRaidFarm:0
-81 skirmish-tactic-attack Player_2 SkirmishRaidHorde 0 Player_1:SkirmishRaidFarm:0
-81 skirmish-tactic-attack Player_2 SkirmishRaidHorde 1 Player_1:SkirmishRaidFarm:0

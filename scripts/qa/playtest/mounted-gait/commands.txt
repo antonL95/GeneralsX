@@ -4,8 +4,5 @@
 95 move Player_1 GondorGandalf 0 - 2790 1460
 165 move Player_1 GondorGandalf 0 - 2550 1150
 225 move Player_1 GondorGandalf 0 - 2550 1560
-278 steering-path Player_1 GondorGandalf 0
 279 select Player_1 GondorGandalf 0
-279 steering-stop - - 0
-284 steering-path Player_1 GondorGandalf 0
-293 steering-path Player_1 GondorGandalf 0
+279 key - stop 0

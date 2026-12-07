@@ -15,9 +15,6 @@
 32 selectadd Player_1 BlackrootValeArcherHorde 0
 32 selectadd Player_1 GondorKnightHorde 0
 32 movesel - - 0 - 2680 1060
-42 steering-path Player_1 GondorFountainGuardHorde 0
-42 steering-path Player_1 BlackrootValeArcherHorde 0
-42 steering-path Player_1 GondorKnightHorde 0
 113 snapshot-wall-reinforce Player_1 - 0 at 2450 1160
 114 create Player_1 GondorCastleWallSegment 0 2660,1110,0
 114 snapshot-wall-occupy Player_1 GondorCastleWallSegment 1 WallTrebuchetOccupant
@@ -30,15 +27,6 @@
 125 snapshot-wall-delete Player_1 GondorCastleWallSegment 1 WallDeleteSupport
 229 create Player_1 DolAmrothFortressCitadel 0 2380,900,0
 238 objupgrade Player_1 DolAmrothFortressCitadel 0 Upgrade_MenFortressHouseOfHealing
-240 steering-path Player_1 GondorFountainGuardHorde 0
-240 steering-path Player_1 BlackrootValeArcherHorde 0
-240 steering-path Player_1 GondorKnightHorde 0
 390 create Player_1 DolAmrothFortressCitadel 1 2440,975,0
 398 objupgrade Player_1 DolAmrothFortressCitadel 1 Upgrade_MenFortressHouseOfHealing
 408 kill Player_1 DolAmrothFortressCitadel 1
-430 steering-path Player_1 GondorFountainGuardHorde 0
-430 steering-path Player_1 BlackrootValeArcherHorde 0
-430 steering-path Player_1 GondorKnightHorde 0
-780 steering-path Player_1 GondorFountainGuardHorde 0
-780 steering-path Player_1 BlackrootValeArcherHorde 0
-780 steering-path Player_1 GondorKnightHorde 0

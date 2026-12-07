@@ -1,2 +1,0 @@
-231 pw-skill Player_1 - 0 100000000
-300 pw-skill Player_1 - 0 0

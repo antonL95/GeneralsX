@@ -5,10 +5,8 @@
 11 track Player_1 GondorKnightHorde 0
 30 move Player_1 GondorFountainGuardHorde 0 - 3240 1010
 31 move Player_1 GondorKnightHorde 0 - 3240 1190
-40 steering-path Player_1 GondorFountainGuardHorde 0
-40 steering-path Player_1 GondorKnightHorde 0
 45 select Player_1 GondorFountainGuardHorde 0
-54 steering-stop - - 0
+54 key - stop 0
 55 horde-turn Player_1 GondorFountainGuardHorde 0
 65 button Player_1 GondorFountainGuardHorde 0 2
 72 horde-turn Player_1 GondorFountainGuardHorde 0

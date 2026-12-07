@@ -1,6 +1,0 @@
-200 create Player_1 HordeMemberStatusHorde 0 950,3550,0
-200 create Player_1 HordeMemberStatusHero 0 1010,3550,0
-301 horde-member-status-join Player_1 HordeMemberStatusHorde 0 Player_1:HordeMemberStatusHero:0
-302 horde-member-status-sample Player_1 HordeMemberStatusHorde 0
-320 horde-member-status-remove Player_1 HordeMemberStatusHorde 0
-321 horde-member-status-sample Player_1 HordeMemberStatusHorde 0

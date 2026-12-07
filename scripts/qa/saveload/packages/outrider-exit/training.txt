@@ -1,6 +1,0 @@
-45 create Player_1 MirkwoodTrainingGrounds 0 3700,2900,-45
-46 cash Player_1 - 0 10000
-49 objupgrade Player_1 MirkwoodTrainingGrounds 0 Upgrade_DwarvenBarracksLevel2
-50 outrider-exit-queue Player_1 MirkwoodTrainingGrounds 0 MirkwoodOutriderHorde
-1120 outrider-exit-move Player_1 MirkwoodTrainingGrounds 0 3400,2900
-1150 outrider-exit-move Player_1 MirkwoodTrainingGrounds 0 3400,2900

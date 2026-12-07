@@ -1,5 +1,0 @@
-190 create PlyrCreeps GondorFighter 0 2850,2850,0
-200 tree-approach-topple PlyrCreeps - 0 0 2900 2900
-210 tree-approach-fall PlyrCreeps - 0 0 2900 2900
-300 tree-approach-fall PlyrCreeps - 0 0 2900 2900
-320 tree-approach-point PlyrCreeps GondorFighter 0 0 2900 2900

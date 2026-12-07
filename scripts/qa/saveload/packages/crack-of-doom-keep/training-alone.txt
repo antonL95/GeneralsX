@@ -1,9 +1,0 @@
-20 create Player_1 MordorFortressCitadel 0 1700,2700,0
-25 science Player_1 - 0 SCIENCE_CrackOfDoom
-29 doomkeep-power Player_1 - 0 SpellBookCrackOfDoom
-29 doomkeep-object Player_1 MordorFortressCitadel 0
-30 doomkeep-cast Player_1 - 0 Command_SpellBookCrackOfDoom 1900 1300
-33 doomkeep-power Player_1 - 0 SpellBookCrackOfDoom
-33 doomkeep-object Player_1 CrackOfDoom_Ping 0
-300 doomkeep-object Player_1 CrackOfDoom_Ping 0
-500 doomkeep-object Player_1 CrackOfDoom_Ping 0

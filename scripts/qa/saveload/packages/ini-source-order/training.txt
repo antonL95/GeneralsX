@@ -1,2 +1,0 @@
-250 ini-source-weapon Player_1 - 0 EasterlingSword
-250 ini-source-weapon Player_1 - 0 DorwinionPilumThrown

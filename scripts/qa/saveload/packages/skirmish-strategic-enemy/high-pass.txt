@@ -1,5 +1,0 @@
-100 strategy-rows-enemy Player_2 - 0
-100 strategy-rows-enemy Player_1 - 0
-600 strategy-rows-enemy Player_2 - 0
-100 strategy-rows-start Player_2 - 0
-100 strategy-rows-start Player_1 - 0

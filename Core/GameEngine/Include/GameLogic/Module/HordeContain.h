@@ -172,7 +172,6 @@ public:
 	HordePoint getFormationCenter() const;
 #if RTS_ZEROHOUR
 	Real getFormationWheelRate(Real radius) const;
-	UnsignedInt getFormationReformTravelFrames() const;
 #endif
 	void reassignSlotsByPosition();
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);

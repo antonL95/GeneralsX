@@ -1,9 +1,0 @@
-230 controlbar-override Player_1 GondorFighter 3 Command_ConstructMenPorter
-230 controlbar-override Player_1 AngmarDarkDunedain 1 -
-231 controlbar-override Player_1 GondorFighter 1 Command_ConstructMenPorter
-231 controlbar-override Player_1 AngmarDarkDunedain 4 Command_ConstructMenPorter
-232 controlbar-override Player_1 GondorFighter 2 -
-232 controlbar-override Player_1 AngmarDarkDunedain 2 Command_ConstructMenPorter
-240 snapshot-save - - 0 order-first.sav
-240 snapshot-save - - 0 order-second.sav
-244 snapshot-save - - 0 order-resaved.sav

@@ -1,5 +1,0 @@
-witchking FactionAngmar AngmarWitchking AngmarWitchKingCommandSet_RingHero 1 ONE_RING
-saruman FactionIsengard IsengardSaruman SarumanCommandSet_RingHero 1 ONE_RING
-balrog FactionWild MoriaDurinsBane DurinsBaneCommandSetRing 1 ONE_RING
-bilbo FactionDwarves HeroBilboBotfa RingHeroBilboCommandSetBotFA 1 -
-isildur FactionArnor SecondAgeIsildurAdventure IsildurLastAllianceCommandSet_RingHero 0 ONE_RING

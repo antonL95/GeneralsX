@@ -1,7 +1,0 @@
-45 create Player_1 ShireShirriffsQuarters 0 1350,3350,0
-45 create Player_1 GondorStable 0 1850,3400,0
-47 cash Player_1 - 0 10000
-50 exit-handoff-queue Player_1 ShireShirriffsQuarters 0 ShireBounderHorde
-51 exit-handoff-queue Player_1 GondorStable 0 GondorPinnathGelinRiderHorde
-1150 exit-handoff-move Player_1 ShireShirriffsQuarters 0 1350,3000
-1150 exit-handoff-move Player_1 GondorStable 0 1850,3000

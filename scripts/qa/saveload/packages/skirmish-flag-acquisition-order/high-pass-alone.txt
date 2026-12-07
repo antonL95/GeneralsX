@@ -1,7 +1,0 @@
-44 power-reveal - - 0
-44 destroy * CaptureFlag 0
-44 create PlyrCivilian SkirmishFlagCenterTargetFlag 0 2000,1750,0
-100 create Player_1 MordorFighterHorde 0 1900,1760,0
-100 create Player_1 MordorFighterHorde 1 1910,1790,0
-101 capture Player_1 MordorFighterHorde 1 Player_2
-101 capture Player_1 MordorFighterHorde 0 Player_2

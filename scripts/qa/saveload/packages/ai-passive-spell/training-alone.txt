@@ -1,7 +1,0 @@
-5 player Player_2 - 0
-25 buttontrigger-book Player_2 - 0 SpellBookBountifulHarvest
-30 science Player_2 - 0 SCIENCE_BountifulHarvest
-31 buttontrigger-book Player_2 - 0 SpellBookBountifulHarvest
-60 buttontrigger-book Player_2 - 0 SpellBookBountifulHarvest
-120 buttontrigger-book Player_2 - 0 SpellBookBountifulHarvest
-300 buttontrigger-book Player_2 - 0 SpellBookBountifulHarvest

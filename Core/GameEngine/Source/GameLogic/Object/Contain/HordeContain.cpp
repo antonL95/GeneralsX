@@ -2478,26 +2478,6 @@ Real HordeContain::getFormationWheelRate(Real radius) const
 	}
 	return limit;
 }
-
-UnsignedInt HordeContain::getFormationReformTravelFrames() const
-{
-	Real frames = 0.0f;
-	for (const Object* member : getContainList())
-	{
-		const AIUpdateInterface* ai = member->getAI();
-		const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-		if (!locomotor || member->isEffectivelyDead() || ai->isAttacking() || getMemberSlot(member->getID()) < 0)
-			continue;
-		const Coord3D slot = getMemberPosition(member->getID(), FALSE);
-		const Coord3D& position = *member->getPosition();
-		const Real errorSquared = sqr(position.x - slot.x) + sqr(position.y - slot.y);
-		const Real radius = member->getGeometryInfo().getBoundingCircleRadius();
-		const Real speed = locomotor->getMaxSpeedForCondition(member->getBodyModule()->getDamageState(), member);
-		if (speed > 0.0f && errorSquared > sqr(radius))
-			frames = std::max(frames, (WWMath::SqrtfOrigin(errorSquared) - radius) / speed);
-	}
-	return static_cast<UnsignedInt>(WWMath::Ceil(frames));
-}
 #endif
 
 void HordeContain::reassignSlotsByPosition()

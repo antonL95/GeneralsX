@@ -9,9 +9,3 @@
 21 selectadd Player_1 BlackrootValeArcherHorde 0
 21 selectadd Player_1 GondorKnightHorde 0
 32 movesel - - 0 - 2600 1100
-44 steering-path Player_1 GondorFountainGuardHorde 0
-44 steering-path Player_1 BlackrootValeArcherHorde 0
-44 steering-path Player_1 GondorKnightHorde 0
-160 steering-path Player_1 GondorFountainGuardHorde 0
-160 steering-path Player_1 BlackrootValeArcherHorde 0
-160 steering-path Player_1 GondorKnightHorde 0

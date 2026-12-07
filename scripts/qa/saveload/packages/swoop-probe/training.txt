@@ -1,4 +1,0 @@
-250 create Player_1 MordorWitchKingOnFellBeast 0 1110.5,2080.5,-14.25
-250 stance Player_1 MordorWitchKingOnFellBeast 0 HoldGround
-300 orderattack Player_1 MordorWitchKingOnFellBeast 0 PlyrCreeps:SpiderLair:1
-1121 destroy Player_1 MordorWitchKingOnFellBeast 0

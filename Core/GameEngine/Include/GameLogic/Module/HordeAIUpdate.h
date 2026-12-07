@@ -47,7 +47,6 @@ public:
 	Bool isCavalryReforming() const { return m_cavalryReforming; }
 	std::optional<Real> getCavalryStartupHeading() const { return m_cavalryStartupHeading; }
 	void setCavalryStartupHeading(Real heading);
-	static Bool isReforming(const AIUpdateInterface* ai);
 	void crcReformState(Xfer* xfer);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 
