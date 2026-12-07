@@ -6,6 +6,7 @@
 #ifdef RTS_RT_ACCESS_RECORDER
 
 #include <source_location>
+#include <string>
 
 enum class RTAccessPhase : uint8_t
 {
@@ -15,7 +16,8 @@ enum class RTAccessPhase : uint8_t
 	Prepare = 3,
 	Draw = 4,
 	PostDraw = 5,
-	Count = 6
+	Load = 6,
+	Count = 7
 };
 
 class RTAccessRecorder
@@ -36,6 +38,7 @@ public:
 	static RTAccessPhase currentPhase();
 	static RTAccessPhase setPhase(RTAccessPhase phase);
 	static bool phasesConflict(uint32_t writerPhaseMask, uint32_t readerPhaseMask);
+	static std::string formatCallerSite(uintptr_t pc);
 	static void reset();
 	static void recordRead(const char* field, const char* file, uint32_t line, uintptr_t callerPc = 0);
 	static void recordWrite(const char* field, const char* file, uint32_t line, uintptr_t callerPc = 0);

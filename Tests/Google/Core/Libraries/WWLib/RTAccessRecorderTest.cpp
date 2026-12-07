@@ -131,4 +131,31 @@ TEST(RTAccessRecorderTest, FieldWideAccessStillConflicts)
 	EXPECT_EQ(conflictColumn(outPath(), "Test.field"), "yes");
 }
 
+TEST(RTAccessRecorderTest, LoadPhaseIsNotOverriddenByNestedDraw)
+{
+	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Load);
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+		EXPECT_EQ(RTAccessRecorder::currentPhase(), RTAccessPhase::Load);
+	}
+	EXPECT_EQ(RTAccessRecorder::currentPhase(), RTAccessPhase::Load);
+}
+
+TEST(RTAccessRecorderTest, LoadPhaseNeverConflicts)
+{
+	auto bit = [](RTAccessPhase p) { return 1u << static_cast<uint32_t>(p); };
+	EXPECT_FALSE(RTAccessRecorder::phasesConflict(bit(RTAccessPhase::Load), bit(RTAccessPhase::Draw)));
+	EXPECT_FALSE(RTAccessRecorder::phasesConflict(bit(RTAccessPhase::LogicUpdate), bit(RTAccessPhase::Load)));
+	EXPECT_FALSE(RTAccessRecorder::phasesConflict(bit(RTAccessPhase::Draw), bit(RTAccessPhase::Load)));
+	EXPECT_FALSE(RTAccessRecorder::phasesConflict(bit(RTAccessPhase::Load), bit(RTAccessPhase::LogicUpdate)));
+}
+
+extern "C" void rtAccessTestAnchor() {}
+
+TEST(RTAccessRecorderTest, CallerSiteNamesExportedSymbol)
+{
+	EXPECT_NE(RTAccessRecorder::formatCallerSite(reinterpret_cast<uintptr_t>(&rtAccessTestAnchor)).find("rtAccessTestAnchor"), std::string::npos);
+	EXPECT_EQ(RTAccessRecorder::formatCallerSite(1u).rfind("?+0x", 0), 0u);
+}
+
 #endif

@@ -99,6 +99,7 @@ const char* phaseName(RTAccessPhase phase)
 	case RTAccessPhase::Prepare: return "prepare";
 	case RTAccessPhase::Draw: return "draw";
 	case RTAccessPhase::PostDraw: return "post_draw";
+	case RTAccessPhase::Load: return "load";
 	default: return "none";
 	}
 }
@@ -370,20 +371,7 @@ std::unordered_map<uintptr_t, std::string> resolvePcs(const std::set<uintptr_t>&
 	{
 		if (out.find(pc) != out.end())
 			continue;
-#if defined(__linux__) || defined(__APPLE__)
-		Dl_info info{};
-		if (dladdr(reinterpret_cast<void*>(pc), &info) && info.dli_sname)
-		{
-			char buf[256];
-			const uintptr_t diff = pc - reinterpret_cast<uintptr_t>(info.dli_saddr);
-			std::snprintf(buf, sizeof(buf), "%s+0x%lx", info.dli_sname, static_cast<unsigned long>(diff));
-			out[pc] = buf;
-			continue;
-		}
-#endif
-		char buf[32];
-		std::snprintf(buf, sizeof(buf), "0x%lx", static_cast<unsigned long>(pc));
-		out[pc] = buf;
+		out[pc] = RTAccessRecorder::formatCallerSite(pc);
 	}
 	return out;
 }
@@ -424,13 +412,16 @@ std::string joinPhaseSites(const std::map<RTAccessPhase, std::set<std::string>>&
 }
 
 RTAccessRecorder::PhaseScope::PhaseScope(RTAccessPhase phase)
-	: m_previous(RTAccessRecorder::setPhase(phase))
+	: m_previous(RTAccessRecorder::currentPhase())
 {
+	if (m_previous != RTAccessPhase::Load)
+		m_previous = RTAccessRecorder::setPhase(phase);
 }
 
 RTAccessRecorder::PhaseScope::~PhaseScope()
 {
-	RTAccessRecorder::setPhase(m_previous);
+	if (m_previous != RTAccessPhase::Load)
+		RTAccessRecorder::setPhase(m_previous);
 }
 
 bool RTAccessRecorder::enabled()
@@ -472,6 +463,35 @@ bool RTAccessRecorder::phasesConflict(uint32_t writerPhaseMask, uint32_t readerP
 	const bool overlapReads = (readerPhaseMask & overlapMask) != 0;
 	const bool overlapWrites = (writerPhaseMask & overlapMask) != 0;
 	return (drawReads && overlapWrites) || (drawWrites && (overlapReads || overlapWrites));
+}
+
+std::string RTAccessRecorder::formatCallerSite(uintptr_t pc)
+{
+#if defined(__linux__) || defined(__APPLE__)
+	Dl_info info{};
+	if (dladdr(reinterpret_cast<void*>(pc), &info))
+	{
+		if (info.dli_sname && *info.dli_sname)
+		{
+			char buf[512];
+			const uintptr_t diff = info.dli_saddr ? (pc - reinterpret_cast<uintptr_t>(info.dli_saddr)) : 0;
+			std::snprintf(buf, sizeof(buf), "%s+0x%lx", info.dli_sname, static_cast<unsigned long>(diff));
+			return buf;
+		}
+		if (info.dli_fname && *info.dli_fname)
+		{
+			const char* base = std::strrchr(info.dli_fname, '/');
+			base = base ? (base + 1) : info.dli_fname;
+			const uintptr_t off = pc - reinterpret_cast<uintptr_t>(info.dli_fbase);
+			char buf[512];
+			std::snprintf(buf, sizeof(buf), "%s+0x%lx", base, static_cast<unsigned long>(off));
+			return buf;
+		}
+	}
+#endif
+	char buf[64];
+	std::snprintf(buf, sizeof(buf), "?+0x%lx", static_cast<unsigned long>(pc));
+	return buf;
 }
 
 void RTAccessRecorder::reset()
