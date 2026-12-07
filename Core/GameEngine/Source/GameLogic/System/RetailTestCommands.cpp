@@ -3753,6 +3753,7 @@ void runFrame(unsigned int frame)
 		logTracked(frame);
 	runStallWatch(frame);
 	runMeasuredTimesWatch(frame);
+	runMeasuredDamageWatch(frame);
 }
 
 namespace

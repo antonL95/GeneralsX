@@ -53,6 +53,8 @@ void runFrame(unsigned int frame);
 void runStallWatch(unsigned int frame);
 void runMeasuredTimesWatch(unsigned int frame);
 void resetMeasuredTimesWatch();
+void runMeasuredDamageWatch(unsigned int frame);
+void resetMeasuredDamageWatch();
 void runFrozenUpdate(unsigned int frame);
 void deferAfterDrain(std::function<void()> callback);
 void runPostDrain();
