@@ -63,6 +63,7 @@
 #include "Common/GameLOD.h"
 
 #include "GameClient/Color.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/Water.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -1520,6 +1521,144 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		return;	//every corner is off one side of the screen
 
 	renderMirror(cam, m_reflectionLevel);
+}
+
+static void prepareMirrorFrustumObjects(SceneClass *parentScene, const CameraClass *cam, Real level,
+	const Vector2 &reflectionAreaMin, const Vector2 &reflectionAreaMax)
+{
+	Matrix4x4 fullMatrix4(cam->Get_Transform());
+	const Vector3 waterNormal(0.0f, 0.0f, 1.0f);
+	Matrix4x4 fullMatrix(fullMatrix4.Transpose());
+
+	Real axisDistance = Vector3::Dot_Product((Vector3&)fullMatrix[0], waterNormal);
+	const Vector3 rRight = (Vector3&)fullMatrix[0] - (2.0f * axisDistance * waterNormal);
+	axisDistance = Vector3::Dot_Product((Vector3&)fullMatrix[1], waterNormal);
+	const Vector3 rUp = (Vector3&)fullMatrix[1] - (2.0f * axisDistance * waterNormal);
+	axisDistance = Vector3::Dot_Product((Vector3&)fullMatrix[2], waterNormal);
+	const Vector3 rN = (Vector3&)fullMatrix[2] - (2.0f * axisDistance * waterNormal);
+	axisDistance = Vector3::Dot_Product((Vector3&)fullMatrix[3], waterNormal) - level;
+	const Vector3 rPos = (Vector3&)fullMatrix[3] - (2.0f * axisDistance * waterNormal);
+	const Matrix3D reflectedTransform(rRight, rUp, rN, rPos);
+
+	Vector2 planeOldMin, planeOldMax;
+	cam->Get_View_Plane(planeOldMin, planeOldMax);
+	const Vector2 planeSize = planeOldMax - planeOldMin;
+	const Vector2 mirrorPlaneMin(
+		planeOldMin.X + planeSize.X * (reflectionAreaMin.X + 1.0f) * 0.5f,
+		planeOldMin.Y + planeSize.Y * (reflectionAreaMin.Y + 1.0f) * 0.5f);
+	const Vector2 mirrorPlaneMax(
+		planeOldMin.X + planeSize.X * (reflectionAreaMax.X + 1.0f) * 0.5f,
+		planeOldMin.Y + planeSize.Y * (reflectionAreaMax.Y + 1.0f) * 0.5f);
+
+	float znearDist = 0.0f;
+	float zfarDist = 0.0f;
+	cam->Get_Clip_Planes(znearDist, zfarDist);
+
+	FrustumClass mirrorFrustum;
+	mirrorFrustum.Init(reflectedTransform, mirrorPlaneMin, mirrorPlaneMax, -znearDist, -zfarDist);
+
+	SceneIterator *it = parentScene->Create_Iterator(false);
+	for (it->First(); !it->Is_Done(); it->Next())
+	{
+		RenderObjClass *robj = it->Current_Item();
+		if (!robj || robj->Class_ID() == RenderObjClass::CLASSID_TILEMAP || !robj->Is_Not_Hidden_At_All() || robj->Is_Visible())
+			continue;
+
+		const DrawableInfo *drawInfo = static_cast<const DrawableInfo *>(robj->Get_User_Data());
+		const Drawable *draw = drawInfo ? drawInfo->m_drawable : nullptr;
+		const Bool mirrorVisible = robj->Is_Force_Visible() ||
+			((!draw || draw->getDrawsInMirror()) &&
+			 CollisionMath::Overlap_Test(mirrorFrustum, robj->Get_Bounding_Sphere()) != CollisionMath::OUTSIDE);
+		if (mirrorVisible)
+			robj->Prepare_Render();
+	}
+	parentScene->Destroy_Iterator(it);
+}
+
+void WaterRenderObjClass::prepareReflectionObjects(CameraClass *cam)
+{
+#ifdef EXTENDED_STATS
+	if (DX8Wrapper::stats.m_disableWater)
+		return;
+#endif
+	if (!cam || !m_parentScene || !TheTerrainRenderObject || !TheTerrainRenderObject->getMap())
+		return;
+
+	if (m_waterType == WATER_TYPE_2_PVSHADER)
+	{
+		if (m_pReflectionTexture && m_pReflectionZTexture && getClippedWaterPlane(cam, nullptr))
+			prepareMirrorFrustumObjects(m_parentScene, cam, m_level, Vector2(-1.0f, -1.0f), Vector2(1.0f, 1.0f));
+		return;
+	}
+
+	const Bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
+	if (m_waterType != WATER_TYPE_0_TRANSLUCENT || !m_pReflectionTexture || !m_pReflectionZTexture ||
+		(TheGlobalData && !TheGlobalData->isWaterReflections()) || !retailReflectionEnabled)
+		return;
+
+	const Real expectedLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+		? TheWaterTransparency->m_reflectionPlaneZ
+		: m_reflectionLevel;
+	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
+	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
+		return;
+
+	Bool waterInView = FALSE;
+	Bool waterBehindCamera = FALSE;
+	Real reflectionLevel = m_reflectionLevel;
+	Vector2 areaMin(1.0f, 1.0f);
+	Vector2 areaMax(-1.0f, -1.0f);
+	for (PolygonTrigger *pTrig = PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
+	{
+		if (!pTrig->isWaterArea() || pTrig->getNumPoints() < 3)
+			continue;
+
+		Coord3D center;
+		pTrig->getCenterPoint(&center);
+		if (cam->Cull_Sphere(SphereClass(Vector3(center.x, center.y, center.z), pTrig->getRadius())))
+			continue;
+
+		if (!waterInView)
+			reflectionLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+				? TheWaterTransparency->m_reflectionPlaneZ
+				: pTrig->getPoint(0)->z;
+		waterInView = TRUE;
+
+		for (Int pointIndex = 0; pointIndex < pTrig->getNumPoints(); ++pointIndex)
+		{
+			const ICoord3D *point = pTrig->getPoint(pointIndex);
+			Vector3 projected;
+			if (cam->Project(projected, Vector3(point->x, point->y, point->z)) == CameraClass::OUTSIDE_NEAR_CLIP)
+			{
+				waterBehindCamera = TRUE;
+				continue;
+			}
+			areaMin.X = WWMath::Min(areaMin.X, projected.X);
+			areaMin.Y = WWMath::Min(areaMin.Y, projected.Y);
+			areaMax.X = WWMath::Max(areaMax.X, projected.X);
+			areaMax.Y = WWMath::Max(areaMax.Y, projected.Y);
+		}
+	}
+
+	if (!waterInView)
+		return;
+
+	if (waterBehindCamera)
+	{
+		areaMin.Set(-1.0f, -1.0f);
+		areaMax.Set(1.0f, 1.0f);
+	}
+
+	const Vector2 reflectionAreaMin(
+		WWMath::Max(areaMin.X - WATER_REFLECTION_AREA_MARGIN, -1.0f),
+		WWMath::Max(areaMin.Y - WATER_REFLECTION_AREA_MARGIN, -1.0f));
+	const Vector2 reflectionAreaMax(
+		WWMath::Min(areaMax.X + WATER_REFLECTION_AREA_MARGIN, 1.0f),
+		WWMath::Min(areaMax.Y + WATER_REFLECTION_AREA_MARGIN, 1.0f));
+	if (reflectionAreaMin.X >= reflectionAreaMax.X || reflectionAreaMin.Y >= reflectionAreaMax.Y)
+		return;
+
+	prepareMirrorFrustumObjects(m_parentScene, cam, reflectionLevel, reflectionAreaMin, reflectionAreaMax);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -2514,7 +2514,14 @@ void W3DDisplay::prepareDraw()
 		if (auto *terrain = m_layerFrame->Terrain())
 			terrain->Prewarm_Map(*TheTerrainRenderObject, TheGameLogic->getFrame());
 	if (TheWaterRenderObj)
+	{
 		TheWaterRenderObj->prepareRetailWater();
+		if (m_renderThread && m_renderThread->isRunning())
+		{
+			W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
+			TheWaterRenderObj->prepareReflectionObjects(primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr);
+		}
+	}
 	if (TheW3DProjectedShadowManager)
 		TheW3DProjectedShadowManager->prepareDraw();
 	if (TheParticleSystemManager)
@@ -2738,6 +2745,11 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 		TheRetailTerrainShadow->prepareCasters(*m_3DScene,
 			primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr,
 			Vector3(m_preparedShadowCameraPos.x, m_preparedShadowCameraPos.y, m_preparedShadowCameraPos.z));
+	}
+	if (TheWaterRenderObj && m_renderThread && m_renderThread->isRunning())
+	{
+		W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
+		TheWaterRenderObj->prepareReflectionObjects(primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr);
 	}
 	m_frozenCameraPass = TRUE;
 	return TRUE;

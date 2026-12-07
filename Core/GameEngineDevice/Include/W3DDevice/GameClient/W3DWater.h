@@ -113,7 +113,8 @@ public:
 	void updateMapOverrides();	///< used to update any map specific map overrides for water appearance.
 	void setTimeOfDay(TimeOfDay tod); ///<change sky/water for time of day
 	void toggleCloudLayer(Bool state)	{	m_useCloudLayer=state;}	///<enables/disables the cloud layer
-	void updateRenderTargetTextures(CameraClass *cam);	///< renders into any required textures.
+	void updateRenderTargetTextures(CameraClass *cam);
+	void prepareReflectionObjects(CameraClass *cam);
 	void setLayerWater(RetailFX::LiveWater *water) { m_layerWater = water; }
 	void prepareLayerStandingWater(const W3DLayerScene &scene);
 	void ReleaseResources();	///< Release all dx8 resources so the device can be reset.
