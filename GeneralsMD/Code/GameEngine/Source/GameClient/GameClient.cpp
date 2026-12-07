@@ -994,6 +994,7 @@ void GameClient::destroyDrawable( Drawable *draw )
 
 		DEBUG_ASSERTCRASH( obj->getDrawable() == draw, ("Object/Drawable pointer mismatch!") );
 		obj->friend_bindToDrawable( nullptr );
+		draw->friend_bindToObject( nullptr );
 
 	}
 

@@ -96,6 +96,7 @@ void W3DGameClient::update()
 {
 	if (TheDisplay)
 		TheDisplay->waitForDraw();
+	flushDeferredDestroyDrawables();
 	W3DGhostObject::flushDeferredDeletes();
 	W3DModelDraw::flushPendingTransforms();
 	flushPendingScorches();

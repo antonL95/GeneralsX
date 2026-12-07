@@ -4476,6 +4476,8 @@ void Drawable::friend_bindToObject( Object *obj )
 		m_retailMotionHistory.valid = FALSE;
 	}
 	m_object = obj;
+	if (!obj)
+		return;
 	if (getObject())
 	{
 		if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
