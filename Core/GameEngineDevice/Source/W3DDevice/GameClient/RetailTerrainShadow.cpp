@@ -546,6 +546,27 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	}
 }
 
+static void prepareCasterTransforms(RenderObjClass &object)
+{
+	if (object.Is_Hidden() || object.Is_Animation_Hidden())
+		return;
+	if (object.Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		auto &mesh = static_cast<MeshClass &>(object);
+		if (!mesh.Is_Translucent() || mesh.Is_Alpha())
+			(void)mesh.Get_Transform();
+		return;
+	}
+	for (Int i = 0; i < object.Get_Num_Sub_Objects(); ++i)
+	{
+		RenderObjClass *child = object.Get_Sub_Object(i);
+		if (!child)
+			continue;
+		prepareCasterTransforms(*child);
+		child->Release_Ref();
+	}
+}
+
 void RetailTerrainShadow::prepareCasters(SceneClass &scene, const CameraClass *camera, const Vector3 &centre)
 {
 	const auto &settings = RetailINIStartup::shadowSettings();
@@ -583,7 +604,7 @@ void RetailTerrainShadow::prepareCasters(SceneClass &scene, const CameraClass *c
 			continue;
 		const auto &sphere = object->Get_Bounding_Sphere();
 		if (contains(sphere.Center, sphere.Radius))
-			object->Prepare_Render();
+			prepareCasterTransforms(*object);
 	}
 	scene.Destroy_Iterator(it);
 }
