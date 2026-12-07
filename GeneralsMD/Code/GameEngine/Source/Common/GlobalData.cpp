@@ -726,6 +726,7 @@ GlobalData::GlobalData()
 	m_skirmishTickRate = LOGICFRAMES_PER_SECOND;
 	m_chipSetType = 0;
 	m_headless = FALSE;
+	m_renderThread = FALSE;
 	m_checkForUpdates = TRUE;
 	m_windowed = 0;
 #ifdef __APPLE__

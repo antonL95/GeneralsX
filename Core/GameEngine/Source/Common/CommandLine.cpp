@@ -1232,6 +1232,18 @@ static Int parseLogicRate(char* args[], Int num)
 	return 2;
 }
 
+static Int parseRenderThread(char*[], Int)
+{
+	TheWritableGlobalData->m_renderThread = TRUE;
+	return 1;
+}
+
+static Int parseNoRenderThread(char*[], Int)
+{
+	TheWritableGlobalData->m_renderThread = FALSE;
+	return 1;
+}
+
 static void preScanStartupLogicRate()
 {
 #ifndef _WIN32
@@ -1322,6 +1334,8 @@ static CommandLineParam paramsForStartup[] =
 	{ "-retailFileLayers", parseRetailFileLayers },
 	{ "-bfme2", parseBfme2 },
 	{ "-logicRate", parseLogicRate },
+	{ "-renderthread", parseRenderThread },
+	{ "-norenderthread", parseNoRenderThread },
 	{ "-win", parseWin },
 	{ "-renderer", parseRenderer },
 	{ "-fullscreen", parseNoWin },

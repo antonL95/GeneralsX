@@ -449,8 +449,8 @@ GameEngine::GameEngine()
 //-------------------------------------------------------------------------------------------------
 GameEngine::~GameEngine()
 {
-	//extern std::vector<std::string>	preloadTextureNamesGlobalHack;
-	//preloadTextureNamesGlobalHack.clear();
+	if (TheDisplay)
+		TheDisplay->quiesceRenderThread();
 
 	delete TheMapCache;
 	TheMapCache = nullptr;
@@ -1614,6 +1614,8 @@ void GameEngine::execute()
 #endif
 
 	}
+	if (TheDisplay)
+		TheDisplay->waitForDraw();
 }
 
 /** -----------------------------------------------------------------------------------------------

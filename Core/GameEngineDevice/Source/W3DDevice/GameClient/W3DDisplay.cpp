@@ -1439,7 +1439,18 @@ void W3DDisplay::init()
 		DX8WebBrowser::Initialize();
 	}
 
-	// we're now online
+	if (TheGlobalData->m_renderThread && !TheGlobalData->m_headless)
+	{
+		m_renderThread = std::make_unique<W3DRenderThread>([this] { drawFrame(); });
+		m_renderThread->start();
+		std::fprintf(stderr, "RENDER_THREAD on\n");
+	}
+	else
+	{
+		std::fprintf(stderr, "RENDER_THREAD off\n");
+	}
+	std::fflush(stderr);
+
 	m_initialized = true;
 	if( TheGlobalData->m_displayDebug )
 	{
