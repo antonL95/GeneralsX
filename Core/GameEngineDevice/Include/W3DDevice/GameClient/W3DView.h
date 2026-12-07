@@ -262,9 +262,16 @@ public:
 
 private:
 
-	CameraClass *m_3DCamera;												///< camera representation for 3D scene
+	CameraClass *m_3DCamera;
 	CameraClass *m_render3DCamera = nullptr;
-	CameraClass *m_2DCamera;												///< camera for UI overlayed on top of 3D scene
+	ObjectID m_renderCameraLock = INVALID_ID;
+	FilterModes m_renderViewFilterMode = FM_VIEW_DEFAULT;
+	FilterTypes m_renderViewFilter = FT_VIEW_DEFAULT;
+	Bool m_renderWireFrameEnabled = FALSE;
+	Bool m_renderSkipWireFrameAdvance = TRUE;
+	Bool m_renderFilterFinished = FALSE;
+	Coord2D m_renderDeltaScroll = {0.0f, 0.0f};
+	CameraClass *m_2DCamera;
 	FilterModes m_viewFilterMode;
 	FilterTypes m_viewFilter;
 	Bool m_isWireFrameEnabled;

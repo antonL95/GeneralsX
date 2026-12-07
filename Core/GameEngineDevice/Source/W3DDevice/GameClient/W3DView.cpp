@@ -1893,10 +1893,34 @@ void W3DView::snapshotRenderCamera()
 	REF_PTR_RELEASE(m_render3DCamera);
 	if (m_3DCamera)
 		m_render3DCamera = NEW_REF(CameraClass, (*m_3DCamera));
+	m_renderCameraLock = getCameraLock();
+	m_renderViewFilterMode = m_viewFilterMode;
+	m_renderViewFilter = m_viewFilter;
+	m_renderWireFrameEnabled = m_isWireFrameEnabled;
+	m_renderSkipWireFrameAdvance = TRUE;
+	m_renderFilterFinished = FALSE;
+	if (m_3DCamera && m_viewFilterMode && m_viewFilter > FT_NULL_FILTER && m_viewFilter < FT_MAX)
+		calcDeltaScroll(m_renderDeltaScroll);
+	else
+	{
+		m_renderDeltaScroll.x = 0.0f;
+		m_renderDeltaScroll.y = 0.0f;
+	}
 }
 
 void W3DView::clearRenderCamera()
 {
+	if (!m_renderSkipWireFrameAdvance)
+	{
+		m_isWireFrameEnabled = m_nextWireFrameEnabled;
+		m_renderSkipWireFrameAdvance = TRUE;
+	}
+	if (m_renderFilterFinished)
+	{
+		m_viewFilter = FT_VIEW_DEFAULT;
+		m_viewFilterMode = FM_VIEW_DEFAULT;
+		m_renderFilterFinished = FALSE;
+	}
 	REF_PTR_RELEASE(m_render3DCamera);
 }
 
@@ -2064,13 +2088,18 @@ void W3DView::draw()
 	Bool doExtraRender = false;
 	CustomScenePassModes customScenePassMode  = SCENE_PASS_DEFAULT;
 	Bool preRenderResult = false;
+	const Bool useSnapshot = (m_render3DCamera != nullptr);
+	const FilterModes viewFilterMode = useSnapshot ? m_renderViewFilterMode : m_viewFilterMode;
+	const FilterTypes viewFilter = useSnapshot ? m_renderViewFilter : m_viewFilter;
+	const ObjectID cameraLock = useSnapshot ? m_renderCameraLock : getCameraLock();
+	const Bool wireFrameEnabled = useSnapshot ? m_renderWireFrameEnabled : m_isWireFrameEnabled;
 
-	if (m_viewFilterMode &&
-			m_viewFilter > FT_NULL_FILTER &&
-			m_viewFilter < FT_MAX)
+	if (viewFilterMode &&
+			viewFilter > FT_NULL_FILTER &&
+			viewFilter < FT_MAX)
 	{
-		preRenderResult=W3DShaderManager::filterPreRender(m_viewFilter, skipRender, customScenePassMode);
-		if (!skipRender && getCameraLock() && W3DDisplay::m_3DScene)
+		preRenderResult=W3DShaderManager::filterPreRender(viewFilter, skipRender, customScenePassMode);
+		if (!skipRender && cameraLock && W3DDisplay::m_3DScene)
 			W3DDisplay::m_3DScene->setSkipCameraLockObjects(TRUE);
 	}
 
@@ -2078,29 +2107,35 @@ void W3DView::draw()
 	if (!skipRender)
 	{
 		W3DDisplay::m_3DScene->setCustomPassMode(customScenePassMode);
-		if (m_isWireFrameEnabled)
+		if (wireFrameEnabled)
 			W3DDisplay::m_3DScene->Set_Extra_Pass_Polygon_Mode(SceneClass::EXTRA_PASS_CLEAR_LINE);
 		W3DDisplay::m_3DScene->doRender( renderCamera );
-		if (customScenePassMode == SCENE_PASS_DEFAULT && !m_isWireFrameEnabled &&
+		if (customScenePassMode == SCENE_PASS_DEFAULT && !wireFrameEnabled &&
 			RetailFileLayers::enabled() && TheW3DPostProcess &&
 			W3DDisplay::m_3DScene->hasVisibleGlowObjects())
 		{
 			TheW3DPostProcess->applyRetailGlow(*W3DDisplay::m_3DScene, *renderCamera);
 		}
 		W3DDisplay::m_3DScene->Set_Extra_Pass_Polygon_Mode(SceneClass::EXTRA_PASS_DISABLE);
-		m_isWireFrameEnabled = m_nextWireFrameEnabled;
+		if (useSnapshot)
+			m_renderSkipWireFrameAdvance = FALSE;
+		else
+			m_isWireFrameEnabled = m_nextWireFrameEnabled;
 	}
 
-	if (m_viewFilterMode &&
-			m_viewFilter > FT_NULL_FILTER &&
-			m_viewFilter < FT_MAX)
+	if (viewFilterMode &&
+			viewFilter > FT_NULL_FILTER &&
+			viewFilter < FT_MAX)
 	{
 		Coord2D deltaScroll;
-		calcDeltaScroll(deltaScroll);
+		if (useSnapshot)
+			deltaScroll = m_renderDeltaScroll;
+		else
+			calcDeltaScroll(deltaScroll);
 		Bool continueTheEffect = false;
 		if (preRenderResult)
-			continueTheEffect = W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll,doExtraRender);
-		if (!skipRender && getCameraLock() && W3DDisplay::m_3DScene)
+			continueTheEffect = W3DShaderManager::filterPostRender(viewFilter, viewFilterMode, deltaScroll,doExtraRender);
+		if (!skipRender && cameraLock && W3DDisplay::m_3DScene)
 		{
 			W3DDisplay::m_3DScene->setSkipCameraLockObjects(FALSE);
 			RenderInfoClass rinfo(*renderCamera);
@@ -2111,8 +2146,13 @@ void W3DView::draw()
 		}
 		if (!continueTheEffect)
 		{
-			m_viewFilter = FT_VIEW_DEFAULT;
-			m_viewFilterMode = FM_VIEW_DEFAULT;
+			if (useSnapshot)
+				m_renderFilterFinished = TRUE;
+			else
+			{
+				m_viewFilter = FT_VIEW_DEFAULT;
+				m_viewFilterMode = FM_VIEW_DEFAULT;
+			}
 		}
 	}
 
@@ -2122,7 +2162,7 @@ void W3DView::draw()
 		W3DDisplay::m_3DScene->setCustomPassMode(SCENE_PASS_DEFAULT);
 		W3DDisplay::m_3DScene->doRender( renderCamera );
 		Coord2D deltaScroll;
-		W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll, doExtraRender);
+		W3DShaderManager::filterPostRender(viewFilter, viewFilterMode, deltaScroll, doExtraRender);
 	}
 
 	DX8Wrapper::Draw_List_Label("overlay");
