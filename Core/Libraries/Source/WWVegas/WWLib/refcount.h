@@ -172,6 +172,7 @@ protected:
 	*/
 	virtual ~RefCountClass()
 	{
+		RT_ACCESS_RETIRE_OBJ(this);
 #ifdef RTS_DEBUG
 		Remove_Active_Ref(this);
 #endif

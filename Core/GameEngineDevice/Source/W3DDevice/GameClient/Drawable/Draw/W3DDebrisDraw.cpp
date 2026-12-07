@@ -44,6 +44,7 @@
 #include "WW3D2/rendobj.h"
 #include "W3DDevice/GameClient/Module/W3DDebrisDraw.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
+#include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -203,6 +204,8 @@ void W3DDebrisDraw::reactToTransformChange( const Matrix3D *oldMtx,
 																						const Coord3D *oldPos,
 																						Real oldAngle )
 {
+	if ((TheDisplay && TheDisplay->isFrameInFlight()) || (TheGameLogic && TheGameLogic->isInGameLogicUpdate()))
+		return;
 
 	if( m_renderObject )
 		m_renderObject->Set_Transform( *getDrawable()->getTransformMatrix() );

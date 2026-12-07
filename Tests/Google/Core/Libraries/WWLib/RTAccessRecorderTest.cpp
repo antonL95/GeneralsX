@@ -158,4 +158,65 @@ TEST(RTAccessRecorderTest, CallerSiteNamesExportedSymbol)
 	EXPECT_EQ(RTAccessRecorder::formatCallerSite(1u).rfind("?+0x", 0), 0u);
 }
 
+TEST(RTAccessRecorderTest, PublishObjectClearsPreDrawWritesOnly)
+{
+	int a = 0;
+	int b = 0;
+	int c = 0;
+	RTAccessRecorder::reset();
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+		RT_ACCESS_WRITE_OBJ("Test.prepub", &a);
+		RT_ACCESS_WRITE_OBJ("Test.raced", &b);
+		RT_ACCESS_WRITE_OBJ("Test.postpub", &c);
+	}
+	RT_ACCESS_PUBLISH_OBJ(&a);
+	RT_ACCESS_PUBLISH_OBJ(&c);
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+		RT_ACCESS_READ_OBJ("Test.prepub", &a);
+		RT_ACCESS_READ_OBJ("Test.raced", &b);
+		RT_ACCESS_READ_OBJ("Test.postpub", &c);
+	}
+	RT_ACCESS_PUBLISH_OBJ(&b);
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+		RT_ACCESS_WRITE_OBJ("Test.postpub", &c);
+	}
+	RTAccessRecorder::dump();
+	EXPECT_EQ(conflictColumn(outPath(), "Test.prepub"), "no");
+	EXPECT_EQ(conflictColumn(outPath(), "Test.raced"), "yes");
+	EXPECT_EQ(conflictColumn(outPath(), "Test.postpub"), "yes");
+}
+
+TEST(RTAccessRecorderTest, RetireObjectSeparatesReusedAddressAndKeepsPriorConflict)
+{
+	int cleanAddr = 0;
+	int racedAddr = 0;
+	RTAccessRecorder::reset();
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+		RT_ACCESS_READ_OBJ("Test.reusedClean", &cleanAddr);
+		RT_ACCESS_READ_OBJ("Test.reusedRaced", &racedAddr);
+	}
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+		RT_ACCESS_WRITE_OBJ("Test.reusedRaced", &racedAddr);
+	}
+	RT_ACCESS_RETIRE_OBJ(&cleanAddr);
+	RT_ACCESS_RETIRE_OBJ(&racedAddr);
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+		RT_ACCESS_WRITE_OBJ("Test.reusedClean", &cleanAddr);
+	}
+	RT_ACCESS_PUBLISH_OBJ(&cleanAddr);
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+		RT_ACCESS_READ_OBJ("Test.reusedClean", &cleanAddr);
+	}
+	RTAccessRecorder::dump();
+	EXPECT_EQ(conflictColumn(outPath(), "Test.reusedClean"), "no");
+	EXPECT_EQ(conflictColumn(outPath(), "Test.reusedRaced"), "yes");
+}
+
 #endif

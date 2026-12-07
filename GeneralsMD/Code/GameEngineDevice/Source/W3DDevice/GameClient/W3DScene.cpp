@@ -244,6 +244,27 @@ RTS3DScene::~RTS3DScene()
 		[](RenderObjClass* object) { REF_PTR_RELEASE(object); });
 }
 
+static void publishRenderObjTree(RenderObjClass *robj)
+{
+#ifdef RTS_RT_ACCESS_RECORDER
+	if (!robj)
+		return;
+	RT_ACCESS_PUBLISH_OBJ(robj);
+	const int subCount = robj->Get_Num_Sub_Objects();
+	for (int i = 0; i < subCount; ++i)
+	{
+		RenderObjClass *sub = robj->Get_Sub_Object(i);
+		if (sub)
+		{
+			publishRenderObjTree(sub);
+			sub->Release_Ref();
+		}
+	}
+#else
+	(void)robj;
+#endif
+}
+
 void RTS3DScene::flushPendingSceneOps()
 {
 	if (m_pendingSceneOps.empty())
@@ -294,6 +315,7 @@ void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 		m_pendingSceneOps.push(DeferredListOps<RenderObjClass*>::Kind::Add, object);
 		return;
 	}
+	publishRenderObjTree(object);
 	RT_ACCESS_WRITE("RTS3DScene.RenderList");
 	if (m_floorsDrawnFirst.empty())
 		SimpleSceneClass::Add_Render_Object(object);
@@ -330,6 +352,7 @@ void RTS3DScene::addFloorRenderObject(RenderObjClass* object, Bool forceToBack)
 	m_floorObjects.insert(object);
 	if (forceToBack)
 	{
+		publishRenderObjTree(object);
 		SimpleSceneClass::Add_Render_Object(object);
 		m_floorsDrawnFirst.push_back(object);
 	}
@@ -1342,7 +1365,7 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 		const Bool hidden = robj->Is_Hidden() || !notHiddenAtAll ||
 			(snap.hasDrawable && (snap.renderHidden || (!snap.isSkybox && snap.fullyObscuredByShroud)));
 		const Bool visible = !hidden && (!camera || robj->Is_Force_Visible() || !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
-		if (visible)
+		if (notHiddenAtAll)
 			robj->Prepare_Render();
 		robj->Set_Visible(visible ? 1 : 0);
 		snap.drawNotHidden = notHiddenAtAll;

@@ -49,6 +49,8 @@ struct ObjectEntry
 	const void* object;
 	std::atomic<uint32_t> writerPhaseMask;
 	std::atomic<uint32_t> readerPhaseMask;
+	std::atomic<uint32_t> retiredObjects;
+	std::atomic<uint32_t> retiredConflicts;
 	std::atomic<uint8_t> occupied;
 };
 
@@ -71,6 +73,8 @@ struct FaultEvent
 
 Entry g_table[kTableCapacity];
 ObjectEntry g_objTable[kObjTableCapacity];
+std::mutex g_objIndexMutex;
+std::unordered_map<const void*, std::vector<size_t>> g_objSlotIndex;
 thread_local uint8_t t_phase = static_cast<uint8_t>(RTAccessPhase::None);
 std::atomic<bool> g_initialized{false};
 std::atomic<bool> g_enabled{false};
@@ -162,7 +166,14 @@ void insertObjectPhase(const char* field, const void* object, uint8_t phase, uin
 				slot.object = object;
 				slot.writerPhaseMask.store(isWrite ? bit : 0u, std::memory_order_relaxed);
 				slot.readerPhaseMask.store(isWrite ? 0u : bit, std::memory_order_relaxed);
+				slot.retiredObjects.store(0u, std::memory_order_relaxed);
+				slot.retiredConflicts.store(0u, std::memory_order_relaxed);
 				slot.occupied.store(2, std::memory_order_release);
+				if (object != nullptr)
+				{
+					std::lock_guard<std::mutex> lock(g_objIndexMutex);
+					g_objSlotIndex[object].push_back(idx);
+				}
 				return;
 			}
 			continue;
@@ -494,6 +505,58 @@ std::string RTAccessRecorder::formatCallerSite(uintptr_t pc)
 	return buf;
 }
 
+void RTAccessRecorder::publishObject(const void* object)
+{
+	if (!object || !g_enabled.load(std::memory_order_relaxed))
+		return;
+	std::lock_guard<std::mutex> lock(g_objIndexMutex);
+	auto it = g_objSlotIndex.find(object);
+	if (it == g_objSlotIndex.end())
+		return;
+	const uint32_t drawBit = 1u << static_cast<uint32_t>(RTAccessPhase::Draw);
+	for (size_t idx : it->second)
+	{
+		const ObjectEntry& slot = g_objTable[idx];
+		if (slot.occupied.load(std::memory_order_acquire) != 2)
+			continue;
+		if ((slot.writerPhaseMask.load(std::memory_order_relaxed) & drawBit) != 0 ||
+			(slot.readerPhaseMask.load(std::memory_order_relaxed) & drawBit) != 0)
+			return;
+	}
+	for (size_t idx : it->second)
+	{
+		ObjectEntry& slot = g_objTable[idx];
+		if (slot.occupied.load(std::memory_order_acquire) != 2)
+			continue;
+		slot.writerPhaseMask.store(0, std::memory_order_relaxed);
+		slot.readerPhaseMask.store(0, std::memory_order_relaxed);
+	}
+}
+
+void RTAccessRecorder::retireObject(const void* object)
+{
+	if (!object || !g_enabled.load(std::memory_order_relaxed))
+		return;
+	std::lock_guard<std::mutex> lock(g_objIndexMutex);
+	auto it = g_objSlotIndex.find(object);
+	if (it == g_objSlotIndex.end())
+		return;
+	for (size_t idx : it->second)
+	{
+		ObjectEntry& slot = g_objTable[idx];
+		if (slot.occupied.load(std::memory_order_acquire) != 2)
+			continue;
+		const uint32_t w = slot.writerPhaseMask.exchange(0, std::memory_order_acq_rel);
+		const uint32_t r = slot.readerPhaseMask.exchange(0, std::memory_order_acq_rel);
+		if (w != 0 || r != 0)
+		{
+			slot.retiredObjects.fetch_add(1, std::memory_order_relaxed);
+			if (phasesConflict(w, r))
+				slot.retiredConflicts.fetch_add(1, std::memory_order_relaxed);
+		}
+	}
+}
+
 void RTAccessRecorder::reset()
 {
 	ensureInitialized();
@@ -503,7 +566,13 @@ void RTAccessRecorder::reset()
 	{
 		g_objTable[i].writerPhaseMask.store(0, std::memory_order_relaxed);
 		g_objTable[i].readerPhaseMask.store(0, std::memory_order_relaxed);
+		g_objTable[i].retiredObjects.store(0, std::memory_order_relaxed);
+		g_objTable[i].retiredConflicts.store(0, std::memory_order_relaxed);
 		g_objTable[i].occupied.store(0, std::memory_order_relaxed);
+	}
+	{
+		std::lock_guard<std::mutex> lock(g_objIndexMutex);
+		g_objSlotIndex.clear();
 	}
 	g_faultTail.store(g_faultHead.load(std::memory_order_acquire), std::memory_order_release);
 	g_dumped.store(false, std::memory_order_release);
@@ -667,6 +736,8 @@ void RTAccessRecorder::dump()
 		std::map<RTAccessPhase, std::set<std::string>> writers;
 		std::map<RTAccessPhase, std::set<std::string>> readers;
 		std::unordered_map<const void*, std::pair<uint32_t, uint32_t>> objectMasks;
+		size_t retiredObjects = 0;
+		size_t retiredConflicts = 0;
 	};
 	std::map<std::string, FieldSummary> fields;
 
@@ -695,9 +766,17 @@ void RTAccessRecorder::dump()
 		const ObjectEntry& e = g_objTable[i];
 		if (e.occupied.load(std::memory_order_acquire) != 2)
 			continue;
-		auto& masks = fields[e.field ? e.field : "?"].objectMasks[e.object];
-		masks.first |= e.writerPhaseMask.load(std::memory_order_relaxed);
-		masks.second |= e.readerPhaseMask.load(std::memory_order_relaxed);
+		auto& summary = fields[e.field ? e.field : "?"];
+		summary.retiredObjects += e.retiredObjects.load(std::memory_order_relaxed);
+		summary.retiredConflicts += e.retiredConflicts.load(std::memory_order_relaxed);
+		const uint32_t w = e.writerPhaseMask.load(std::memory_order_relaxed);
+		const uint32_t r = e.readerPhaseMask.load(std::memory_order_relaxed);
+		if (w != 0 || r != 0)
+		{
+			auto& masks = summary.objectMasks[e.object];
+			masks.first |= w;
+			masks.second |= r;
+		}
 	}
 
 	for (uint32_t i = 0; i < faultCount; ++i)
@@ -737,8 +816,8 @@ void RTAccessRecorder::dump()
 			nullWriters = nullIt->second.first;
 			nullReaders = nullIt->second.second;
 		}
-		size_t objectCount = summary.objectMasks.size();
-		size_t conflictObjects = 0;
+		size_t objectCount = summary.objectMasks.size() + summary.retiredObjects;
+		size_t conflictObjects = summary.retiredConflicts;
 		for (const auto& [obj, masks] : summary.objectMasks)
 		{
 			const uint32_t wMask = obj ? (masks.first | nullWriters) : masks.first;

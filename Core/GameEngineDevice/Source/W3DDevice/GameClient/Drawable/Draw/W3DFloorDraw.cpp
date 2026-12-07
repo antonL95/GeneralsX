@@ -7,6 +7,7 @@
 #include "GameClient/View.h"
 #include "W3DDevice/GameClient/Module/W3DFloorDraw.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
+#include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "WW3D2/matinfo.h"
@@ -218,6 +219,8 @@ void W3DFloorDraw::doDrawModule(const Matrix3D* transform)
 
 void W3DFloorDraw::reactToTransformChange(const Matrix3D*, const Coord3D*, Real)
 {
+	if ((TheDisplay && TheDisplay->isFrameInFlight()) || (TheGameLogic && TheGameLogic->isInGameLogicUpdate()))
+		return;
 	doDrawModule(getDrawable()->getTransformMatrix());
 }
 

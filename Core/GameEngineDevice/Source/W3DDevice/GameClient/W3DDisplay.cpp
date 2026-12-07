@@ -138,6 +138,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DPostProcess.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DDebugDisplay.h"
+#include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "W3DDevice/GameClient/W3DVolumetricShadow.h"
 #include "W3DDevice/GameClient/W3DScreenshot.h"
@@ -2600,6 +2601,7 @@ void W3DDisplay::waitForDraw()
 		TheW3DProjectedShadowManager->flushPendingShadowOps();
 	if (TheW3DVolumetricShadowManager)
 		TheW3DVolumetricShadowManager->flushPendingShadowOps();
+	W3DModelDraw::flushPendingTransforms();
 }
 
 void W3DDisplay::quiesceRenderThread()

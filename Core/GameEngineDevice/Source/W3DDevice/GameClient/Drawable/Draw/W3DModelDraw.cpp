@@ -1938,17 +1938,94 @@ void W3DModelDraw::onDrawableBoundToObject()
 namespace
 {
 std::vector<W3DModelDraw *> g_pendingTransformDraws;
+
+Bool shouldDeferRenderMutation()
+{
+	if (TheDisplay && TheDisplay->isFrameInFlight())
+		return TRUE;
+	if (TheGameLogic && TheGameLogic->isInGameLogicUpdate())
+		return TRUE;
+	return FALSE;
+}
 }
 
-W3DModelDraw::~W3DModelDraw()
+void W3DModelDraw::registerPendingRenderFlush()
 {
-	if (m_pendingRenderTransform)
+	if (!m_inPendingTransformList)
+	{
+		m_inPendingTransformList = TRUE;
+		g_pendingTransformDraws.push_back(this);
+	}
+}
+
+void W3DModelDraw::unregisterPendingRenderFlush()
+{
+	if (m_inPendingTransformList)
 	{
 		g_pendingTransformDraws.erase(
 			std::remove(g_pendingTransformDraws.begin(), g_pendingTransformDraws.end(), this),
 			g_pendingTransformDraws.end());
-		m_pendingRenderTransform = FALSE;
+		m_inPendingTransformList = FALSE;
 	}
+	m_pendingRenderTransform = FALSE;
+}
+
+void W3DModelDraw::clearPendingRenderAnimation()
+{
+	REF_PTR_RELEASE(m_pendingRenderAnimation.anim);
+	m_pendingRenderAnimation = {};
+}
+
+void W3DModelDraw::queuePendingRenderAnimation(HAnimClass *anim, Real startFrame, Int mode, Bool isBlend, Real blendFrames, Bool mustCompleteBlend)
+{
+	if (anim)
+		anim->Add_Ref();
+	REF_PTR_RELEASE(m_pendingRenderAnimation.anim);
+	m_pendingRenderAnimation.active = TRUE;
+	m_pendingRenderAnimation.anim = anim;
+	m_pendingRenderAnimation.startFrame = startFrame;
+	m_pendingRenderAnimation.mode = mode;
+	m_pendingRenderAnimation.isBlend = isBlend;
+	m_pendingRenderAnimation.blendFrames = blendFrames;
+	m_pendingRenderAnimation.mustCompleteBlend = mustCompleteBlend;
+	m_pendingRenderAnimation.hasSpeed = FALSE;
+	m_pendingRenderAnimation.speed = 1.0f;
+	registerPendingRenderFlush();
+}
+
+void W3DModelDraw::applyPendingRenderAnimation()
+{
+	PendingRenderAnimation pending = m_pendingRenderAnimation;
+	m_pendingRenderAnimation = {};
+	if (!pending.active)
+	{
+		REF_PTR_RELEASE(pending.anim);
+		return;
+	}
+	if (m_renderObject && pending.anim)
+	{
+		HLodClass *hlod = m_renderObject->Class_ID() == RenderObjClass::CLASSID_HLOD
+			? static_cast<HLodClass *>(m_renderObject)
+			: nullptr;
+		if (pending.isBlend && hlod)
+			hlod->Set_Animation_With_Blend(pending.anim, pending.startFrame, pending.mode, pending.blendFrames, pending.mustCompleteBlend);
+		else
+			m_renderObject->Set_Animation(pending.anim, pending.startFrame, pending.mode);
+		if (hlod)
+		{
+			m_queuedAnimation = hlod->Peek_Queued_Animation();
+			if (pending.hasSpeed)
+				hlod->Set_Animation_Frame_Rate_Multiplier(pending.speed);
+		}
+		applyWeaponTiming();
+	}
+	REF_PTR_RELEASE(pending.anim);
+}
+
+W3DModelDraw::~W3DModelDraw()
+{
+	unregisterPendingRenderFlush();
+	clearPendingRenderAnimation();
 	stopTimedAnimationParticles();
 	if (m_trackRenderObject && TheTerrainTracksRenderObjClassSystem)
 	{
@@ -2323,12 +2400,12 @@ static Real scriptedAnimationFraction(RenderObjClass* renderObject)
 	return clamp(0.0f, frame / static_cast<Real>(frames - 1), 1.0f);
 }
 
-static Bool finishCurrentScriptedAnimation(RenderObjClass* renderObject)
+Bool W3DModelDraw::finishCurrentScriptedAnimation()
 {
-	if (!renderObject || renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
+	if (!m_renderObject || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
 		return FALSE;
 
-	auto* model = static_cast<HLodClass*>(renderObject);
+	auto* model = static_cast<HLodClass*>(m_renderObject);
 	Real frame = 0.0f;
 	Int frames = 0;
 	Int mode = 0;
@@ -2340,8 +2417,17 @@ static Bool finishCurrentScriptedAnimation(RenderObjClass* renderObject)
 	if (mode == RenderObjClass::ANIM_MODE_LOOP || mode == RenderObjClass::ANIM_MODE_LOOP_BACKWARDS)
 	{
 		mode = mode == RenderObjClass::ANIM_MODE_LOOP ? RenderObjClass::ANIM_MODE_ONCE : RenderObjClass::ANIM_MODE_ONCE_BACKWARDS;
-		model->Set_Animation(animation, frame, mode);
-		model->Set_Animation_Frame_Rate_Multiplier(speed);
+		if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+		{
+			queuePendingRenderAnimation(animation, frame, mode, FALSE, 0.0f, FALSE);
+			m_pendingRenderAnimation.hasSpeed = TRUE;
+			m_pendingRenderAnimation.speed = speed;
+		}
+		else
+		{
+			model->Set_Animation(animation, frame, mode);
+			model->Set_Animation_Frame_Rate_Multiplier(speed);
+		}
 	}
 	return (mode == RenderObjClass::ANIM_MODE_ONCE || mode == RenderObjClass::ANIM_MODE_ONCE_BACKWARDS) &&
 		!model->Is_Animation_Complete();
@@ -2728,22 +2814,34 @@ void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real pre
 					startFrame = REAL_TO_INT(prevAnimFraction * animHandle->Get_Num_Frames()-1);
 				}
 
+				const Bool deferAnim = m_renderObject->Is_In_Scene() && shouldDeferRenderMutation();
 				if (restartCurrent && m_pauseAnimation)
 				{
 					m_animationMode = mode;
-					m_renderObject->Set_Animation(animHandle, startFrame, RenderObjClass::ANIM_MODE_MANUAL);
+					if (deferAnim)
+						queuePendingRenderAnimation(animHandle, static_cast<Real>(startFrame), RenderObjClass::ANIM_MODE_MANUAL, FALSE, 0.0f, FALSE);
+					else
+						m_renderObject->Set_Animation(animHandle, startFrame, RenderObjClass::ANIM_MODE_MANUAL);
 				}
 				else if (RetailFileLayers::enabled() && !disableBlend && !restartCurrent && !m_pauseAnimation &&
 					animInfo.getBlendFrames() > 0.0f && hlod &&
 					!(TheGameState && TheGameState->isInLoadGame()))
 				{
-					hlod->Set_Animation_With_Blend(animHandle, startFrame, mode,
-						animInfo.getBlendFrames(), animInfo.mustCompleteBlend());
+					if (deferAnim)
+						queuePendingRenderAnimation(animHandle, static_cast<Real>(startFrame), mode, TRUE, animInfo.getBlendFrames(), animInfo.mustCompleteBlend());
+					else
+						hlod->Set_Animation_With_Blend(animHandle, startFrame, mode,
+							animInfo.getBlendFrames(), animInfo.mustCompleteBlend());
 				}
 				else
-					m_renderObject->Set_Animation(animHandle, startFrame, mode);
+				{
+					if (deferAnim)
+						queuePendingRenderAnimation(animHandle, static_cast<Real>(startFrame), mode, FALSE, 0.0f, FALSE);
+					else
+						m_renderObject->Set_Animation(animHandle, startFrame, mode);
+				}
 
-				m_queuedAnimation = hlod ? hlod->Peek_Queued_Animation() : nullptr;
+				m_queuedAnimation = (!deferAnim && hlod) ? hlod->Peek_Queued_Animation() : nullptr;
 				if (m_queuedAnimation)
 					m_queuedAnimationStartFrame = static_cast<Real>(startFrame);
 				else
@@ -2756,9 +2854,18 @@ void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real pre
 					Real factor = GameClientRandomValueReal(animInfo.getMinSpeed(m_curState->m_animMinSpeedFactor),
 						animInfo.getMaxSpeed(m_curState->m_animMaxSpeedFactor));
 					m_authoredAnimationSpeed = factor;
-					hlod->Set_Animation_Frame_Rate_Multiplier( factor );
+					if (deferAnim)
+					{
+						m_pendingRenderAnimation.hasSpeed = TRUE;
+						m_pendingRenderAnimation.speed = factor;
+					}
+					else
+					{
+						hlod->Set_Animation_Frame_Rate_Multiplier( factor );
+					}
 				}
-				applyWeaponTiming();
+				if (!deferAnim)
+					applyWeaponTiming();
 			}
 		}
 	}
@@ -3322,17 +3429,22 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 						Int boneIndex = m_renderObject ? m_renderObject->Get_Bone_Index(it->boneName.str()) : 0;
 						if (boneIndex != 0)
 						{
-							// ugh... kill the mtx so we get it in modelspace, not world space
-							Matrix3D originalTransform = m_renderObject->Get_Transform();	// save the transform
+							if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+							{
+								m_needRecalcBoneParticleSystems = TRUE;
+								sys->destroy();
+								return;
+							}
+							Matrix3D originalTransform = m_renderObject->Get_Transform();
 							Matrix3D tmp(true);
 							tmp.Scale(getDrawable()->getScale());
-							m_renderObject->Set_Transform(tmp);					// set to identity transform
+							m_renderObject->Set_Transform(tmp);
 
 							const Matrix3D& boneTransform = m_renderObject->Get_Bone_Transform(boneIndex);
 							Vector3 vpos = boneTransform.Get_Translation();
 							rotation = boneTransform.Get_Z_Rotation();
 
-							m_renderObject->Set_Transform(originalTransform);					// restore it
+							m_renderObject->Set_Transform(originalTransform);
 
 							pos.x = vpos.X;
 							pos.y = vpos.Y;
@@ -3503,7 +3615,7 @@ void W3DModelDraw::nukeCurrentRender(Matrix3D* xform)
 		m_headlightDynamicLight = nullptr;
 	}
 
-	// remove existing render object from the scene
+	clearPendingRenderAnimation();
 	if (m_renderObject)
 	{
 		// save the transform for the new model
@@ -4147,7 +4259,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 		{
 			resolveTransitionChain(scriptResult, newState, nextState);
 		}
-		else if (scriptResult.continuePrevious && m_curState != nullptr && finishCurrentScriptedAnimation(m_renderObject))
+		else if (scriptResult.continuePrevious && m_curState != nullptr && finishCurrentScriptedAnimation())
 		{
 			applyScriptSubObjects(scriptResult.subObjects);
 			m_nextState = newState;
@@ -4363,15 +4475,8 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 				}
    		}
 
-			// add render object to our scene
-			if (W3DDisplay::m_3DScene != nullptr)
-				W3DDisplay::m_3DScene->Add_Render_Object(m_renderObject);
-
-			// tie in our drawable as the user data pointer in the render object
 			m_renderObject->Set_User_Data(draw->getDrawableInfo());
 
-			//We created a new render object so we need to preserve the visibility state
-			//of the previous render object.
 			if (isHiddenByScript() || draw->isDrawModuleHidden(*this))
 			{
 				m_renderObject->Set_Hidden(TRUE);
@@ -4380,12 +4485,9 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 				m_shadowEnabled = FALSE;
 			}
 
-			//
-			// set the transform for the new model to that we saved before, we do this so that the
-			// model transition is smooth and will immediately appear at the same orientation and location
-			// as the previous one
-			//
 			m_renderObject->Set_Transform(transform);
+			if (W3DDisplay::m_3DScene != nullptr)
+				W3DDisplay::m_3DScene->Add_Render_Object(m_renderObject);
 			onRenderObjRecreated();
 		}
 	}
@@ -4859,8 +4961,13 @@ void W3DModelDraw::flushPendingTransforms()
 	pending.swap(g_pendingTransformDraws);
 	for (W3DModelDraw *draw : pending)
 	{
-		if (draw && draw->m_pendingRenderTransform)
+		if (!draw)
+			continue;
+		draw->m_inPendingTransformList = FALSE;
+		if (draw->m_pendingRenderTransform)
 			draw->applyPendingRenderTransform();
+		if (draw->m_pendingRenderAnimation.active)
+			draw->applyPendingRenderAnimation();
 	}
 }
 
@@ -4896,13 +5003,10 @@ void W3DModelDraw::reactToTransformChange( const Matrix3D* oldMtx,
 																					 const Coord3D* oldPos,
 																					 Real oldAngle )
 {
-	if (TheGameLogic && TheGameLogic->buffersClientEvents())
+	if (m_renderObject && m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
 	{
-		if (!m_pendingRenderTransform)
-		{
-			m_pendingRenderTransform = TRUE;
-			g_pendingTransformDraws.push_back(this);
-		}
+		m_pendingRenderTransform = TRUE;
+		registerPendingRenderFlush();
 		return;
 	}
 
@@ -4966,7 +5070,7 @@ Bool W3DModelDraw::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelTo
 			if( ! m_renderObject->Is_Hidden() || (logicObject == nullptr) )
 			{
 				Matrix3D mtx;
-				if (TheGameLogic && TheGameLogic->buffersClientEvents())
+				if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
 				{
 					Matrix3D baseMtx = *getDrawable()->getTransformMatrix();
 					adjustTransformMtx(baseMtx);
@@ -5265,13 +5369,15 @@ void W3DModelDraw::setAnimationFrame( int frame )
 	if( m_renderObject && m_whichAnimInCurState >= 0 )
 	{
 		const W3DAnimationInfo& animInfo = m_curState->m_animations[ m_whichAnimInCurState ];
-		HAnimClass* animHandle = animInfo.getAnimHandle();	// note that this now returns an ADDREFED handle, which must be released by the caller!
-		m_renderObject->Set_Animation( animHandle, frame );
+		HAnimClass* animHandle = animInfo.getAnimHandle();
+		if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+			queuePendingRenderAnimation(animHandle, static_cast<Real>(frame), RenderObjClass::ANIM_MODE_MANUAL, FALSE, 0.0f, FALSE);
+		else
+			m_renderObject->Set_Animation( animHandle, frame );
 		REF_PTR_RELEASE(animHandle);
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
 void W3DModelDraw::setPauseAnimation(Bool pauseAnim)
 {
 	if (m_pauseAnimation == pauseAnim)
@@ -5290,15 +5396,13 @@ void W3DModelDraw::setPauseAnimation(Bool pauseAnim)
 		HAnimClass* anim = hlod->Peek_Animation_And_Info(framenum, numFrames, mode, dummy);
 		if (anim)
 		{
+			const Int targetMode = m_pauseAnimation ? RenderObjClass::ANIM_MODE_MANUAL : m_animationMode;
 			if (m_pauseAnimation)
-			{
 				m_animationMode = mode;
-				hlod->Set_Animation(anim, framenum, RenderObjClass::ANIM_MODE_MANUAL);
-			}
+			if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+				queuePendingRenderAnimation(anim, framenum, targetMode, FALSE, 0.0f, FALSE);
 			else
-			{
-				hlod->Set_Animation(anim, framenum, m_animationMode);
-			}
+				hlod->Set_Animation(anim, framenum, targetMode);
 		}
 	}
 }

@@ -636,9 +636,29 @@ private:
 	Shadow*												m_terrainDecal;
 	// GeneralsX @feature Mr. Meeseeks 16/10/2026 Tactical ground indicator for airborne units (C&C3 style ground ring)
 	Shadow*												m_airGroundIndicator;
-	TerrainTracksRenderObjClass*	m_trackRenderObject;							///< This is rendered under object
+	TerrainTracksRenderObjClass*	m_trackRenderObject;
+	struct PendingRenderAnimation
+	{
+		Bool active = FALSE;
+		HAnimClass *anim = nullptr;
+		Real startFrame = 0.0f;
+		Int mode = 0;
+		Real blendFrames = 0.0f;
+		Bool mustCompleteBlend = FALSE;
+		Bool isBlend = FALSE;
+		Bool hasSpeed = FALSE;
+		Real speed = 1.0f;
+	};
+	Bool							m_inPendingTransformList = FALSE;
 	Bool							m_pendingRenderTransform = FALSE;
+	PendingRenderAnimation			m_pendingRenderAnimation;
+	void registerPendingRenderFlush();
+	void unregisterPendingRenderFlush();
+	void clearPendingRenderAnimation();
+	void queuePendingRenderAnimation(HAnimClass *anim, Real startFrame, Int mode, Bool isBlend, Real blendFrames, Bool mustCompleteBlend);
 	void applyPendingRenderTransform();
+	void applyPendingRenderAnimation();
+	Bool finishCurrentScriptedAnimation();
 
 public:
 	static void flushPendingTransforms();
