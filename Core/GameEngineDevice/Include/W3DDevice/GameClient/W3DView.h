@@ -155,7 +155,7 @@ public:
 	virtual void prepareOverlay2D() override;
 	virtual void clearOverlay2D() override;
 	virtual void snapshotRenderCamera() override;
-	void clearRenderCamera();
+	virtual void clearRenderCamera() override;
 	CameraClass *getRender3DCamera() const { return m_render3DCamera ? m_render3DCamera : m_3DCamera; }
 	virtual void update() override;	///<called once per frame to determine the final camera and object transforms
 

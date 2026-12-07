@@ -1478,7 +1478,7 @@ void W3DDisplay::reset()
 {
 	clearPrepared2D();
 	for (View *view = m_viewList; view; view = getNextView(view))
-		static_cast<W3DView *>(view)->clearRenderCamera();
+		view->clearRenderCamera();
 	if (m_layerFrame)
 	{
 		m_layerFrame->Buffers().Reset_Map_Meshes();
@@ -2646,7 +2646,7 @@ void W3DDisplay::waitForDraw()
 		m_renderThread->waitForDraw();
 	m_frameInFlight = FALSE;
 	for (View *view = m_viewList; view; view = getNextView(view))
-		static_cast<W3DView *>(view)->clearRenderCamera();
+		view->clearRenderCamera();
 	RefCountClass::Drain_Deferred_Deletes();
 	DX8Wrapper::Flush_Deferred_Resource_Releases();
 	static const Bool logLateTextureInit = std::getenv("GENERALSX_TEST_LATE_TEXTURE_INIT") != nullptr;

@@ -142,6 +142,7 @@ public:
 	virtual void prepareOverlay2D() {}
 	virtual void clearOverlay2D() {}
 	virtual void snapshotRenderCamera() {}
+	virtual void clearRenderCamera() {}
 	virtual void onHeightMapChanged() {}
 	virtual void onBridgeChanged() {}
 
