@@ -18,6 +18,7 @@
 
 
 #include "thread.h"
+#include <atomic>
 #include "Except.h"
 #include "WWDebug/wwdebug.h"
 #pragma warning ( push )
@@ -156,11 +157,12 @@ void ThreadClass::Switch_Thread()
 	#endif
 }
 
-// Return calling thread's unique thread id
 unsigned ThreadClass::_Get_Current_Thread_ID()
 {
 	#ifdef _UNIX
-		return 0;
+		static std::atomic<unsigned> nextId{1};
+		thread_local const unsigned id = nextId.fetch_add(1, std::memory_order_relaxed);
+		return id;
 	#else
 		return GetCurrentThreadId();
 	#endif
