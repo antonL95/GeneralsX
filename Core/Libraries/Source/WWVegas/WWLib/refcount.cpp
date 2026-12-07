@@ -41,18 +41,68 @@
 
 #include "refcount.h"
 
-// TheSuperHackers @build feliwir 17/04/2025 include __debugbreak macros
 #include <Utility/intrin_compat.h>
+#include <mutex>
+#include <vector>
+
+namespace
+{
+
+std::atomic<bool> s_hasDeferredDeleteThread{false};
+std::mutex s_deferredDeleteMutex;
+std::thread::id s_deferredDeleteThread{};
+std::vector<RefCountClass*> s_deferredDeletes;
+
+}
+
+void RefCountClass::Set_Deferred_Delete_Thread(std::thread::id id)
+{
+	std::lock_guard<std::mutex> lock(s_deferredDeleteMutex);
+	s_deferredDeleteThread = id;
+	s_hasDeferredDeleteThread.store(true, std::memory_order_release);
+}
+
+void RefCountClass::Clear_Deferred_Delete_Thread()
+{
+	std::lock_guard<std::mutex> lock(s_deferredDeleteMutex);
+	s_hasDeferredDeleteThread.store(false, std::memory_order_release);
+	s_deferredDeleteThread = std::thread::id{};
+}
+
+size_t RefCountClass::Drain_Deferred_Deletes()
+{
+	std::vector<RefCountClass*> toDelete;
+	{
+		std::lock_guard<std::mutex> lock(s_deferredDeleteMutex);
+		if (s_deferredDeletes.empty())
+			return 0;
+		toDelete.swap(s_deferredDeletes);
+	}
+	for (RefCountClass* obj : toDelete)
+		obj->Delete_This();
+	return toDelete.size();
+}
+
+void RefCountClass::Delete_Or_Defer(RefCountClass* obj)
+{
+	if (s_hasDeferredDeleteThread.load(std::memory_order_acquire))
+	{
+		std::lock_guard<std::mutex> lock(s_deferredDeleteMutex);
+		if (s_hasDeferredDeleteThread.load(std::memory_order_relaxed) &&
+			std::this_thread::get_id() == s_deferredDeleteThread)
+		{
+			s_deferredDeletes.push_back(obj);
+			return;
+		}
+	}
+	obj->Delete_This();
+}
 
 #ifdef RTS_DEBUG
 
-// #define PARANOID_REFCOUNTS
-
-/*
-** Static variables for the reference counting system
-*/
-int							RefCountClass::TotalRefs = 0;
-RefCountListClass			RefCountClass::ActiveRefList;
+static std::mutex s_activeRefMutex;
+std::atomic<int> RefCountClass::TotalRefs{0};
+RefCountListClass RefCountClass::ActiveRefList;
 
 
 
@@ -70,8 +120,9 @@ RefCountListClass			RefCountClass::ActiveRefList;
  *=============================================================================================*/
 RefCountClass *	RefCountClass::Add_Active_Ref(RefCountClass *obj)
 {
+	std::lock_guard<std::mutex> lock(s_activeRefMutex);
 	ActiveRefList.Add_Head(&(obj->ActiveRefNode));
-	obj->ActiveRefInfo.File = nullptr;	// default to no debug information added.
+	obj->ActiveRefInfo.File = nullptr;
 	obj->ActiveRefInfo.Line = 0;
 	return obj;
 }
@@ -115,6 +166,7 @@ RefCountClass *	RefCountClass::Set_Ref_Owner(RefCountClass *obj,const char * fil
  *=============================================================================================*/
 void RefCountClass::Remove_Active_Ref(RefCountClass * obj)
 {
+	std::lock_guard<std::mutex> lock(s_activeRefMutex);
 #ifdef PARANOID_REFCOUNTS
 	assert(Validate_Active_Ref(obj));
 #endif
@@ -155,51 +207,37 @@ bool RefCountClass::Validate_Active_Ref(RefCountClass * obj)
  * HISTORY:                                                                                    *
  *   2/06/99    EHC: Created.                                                                 *
  *=============================================================================================*/
-void	RefCountClass::Inc_Total_Refs(const RefCountClass * obj)
+void RefCountClass::Inc_Total_Refs(const RefCountClass * obj)
 {
 #ifdef PARANOID_REFCOUNTS
 	assert(Validate_Active_Ref(obj));
+#else
+	(void)obj;
 #endif
-	TotalRefs++;
+	TotalRefs.fetch_add(1, std::memory_order_relaxed);
 }
 
-// SKB 7/21/99 Set BreakOnRefernce to a pointer and it will break when called.
-//					This is used for debugging, please do not deleted.
 RefCountClass* BreakOnReference = 0;
 
 void RefCountClass::Add_Ref() const
 {
-	NumRefs++;
+	NumRefs.fetch_add(1, std::memory_order_relaxed);
 
-	// See if programmer set break on for a specific address.
 	if (this == BreakOnReference) {
-		__debugbreak();  // trigger the debugger
+		__debugbreak();
 	}
 	Inc_Total_Refs(this);
 }
 
-/***********************************************************************************************
- * RefCountClass::Validate_Active_Ref -- decrements the total reference count                   *
- *                                                                                             *
- * INPUT:                                                                                      *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   2/06/99    EHC: Created.                                                                 *
- *=============================================================================================*/
-void	RefCountClass::Dec_Total_Refs(const RefCountClass * obj)
+void RefCountClass::Dec_Total_Refs(const RefCountClass * obj)
 {
 #ifdef PARANOID_REFCOUNTS
 	assert(Validate_Active_Ref(obj));
 #endif
-	TotalRefs--;
+	TotalRefs.fetch_sub(1, std::memory_order_relaxed);
 
-	// See if programmer set break on for a specific address.
 	if (obj == BreakOnReference) {
-		__debugbreak();  // trigger the debugger
+		__debugbreak();
 	}
 }
 

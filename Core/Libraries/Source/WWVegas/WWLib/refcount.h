@@ -39,6 +39,9 @@
 #include "LISTNODE.h"
 #include "WWDebug/wwdebug.h"
 #include "rtaccessrecorder.h"
+#include <atomic>
+#include <cstddef>
+#include <thread>
 
 
 class RefCountClass;
@@ -128,28 +131,26 @@ public:
 #else
 	void Add_Ref() const
 	{
-		RT_ACCESS_WRITE_OBJ("RefCount.NumRefs", this);
-		NumRefs++;
+		NumRefs.fetch_add(1, std::memory_order_relaxed);
 	}
 #endif
 
 	void Release_Ref() const
 	{
-		RT_ACCESS_WRITE_OBJ("RefCount.NumRefs", this);
 #ifdef RTS_DEBUG
 		Dec_Total_Refs(this);
 #endif
-		NumRefs--;
-		WWASSERT(NumRefs >= 0);
-		if (NumRefs == 0)
-			const_cast<RefCountClass*>(this)->Delete_This();
+		const int prev = NumRefs.fetch_sub(1, std::memory_order_acq_rel);
+		WWASSERT(prev >= 1);
+		if (prev == 1)
+			Delete_Or_Defer(const_cast<RefCountClass*>(this));
 	}
 
+	int Num_Refs() const { return NumRefs.load(std::memory_order_relaxed); }
 
-	/*
-	** Check the number of references to this object.
-	*/
-	int					Num_Refs() const						{ return NumRefs; }
+	static void Set_Deferred_Delete_Thread(std::thread::id id);
+	static void Clear_Deferred_Delete_Thread();
+	static size_t Drain_Deferred_Deletes();
 
 	/*
 	** Delete_This - this function will be called when the object is being
@@ -163,34 +164,26 @@ public:
 	** of references that have been made.  Once you've released all of your
 	** objects, it should go to zero.
 	*/
-	static int			Total_Refs()							{ return TotalRefs; }
+	static int Total_Refs() { return TotalRefs.load(std::memory_order_relaxed); }
 
 protected:
 
-	/*
-	** Destructor, user should not have access to this...
-	*/
 	virtual ~RefCountClass()
 	{
 		RT_ACCESS_RETIRE_OBJ(this);
 #ifdef RTS_DEBUG
 		Remove_Active_Ref(this);
 #endif
-		WWASSERT(NumRefs == 0);
+		WWASSERT(NumRefs.load(std::memory_order_relaxed) == 0);
 	}
 
 private:
 
-	/*
-	** Current reference count of this object
-	*/
-	mutable int			NumRefs;
+	static void Delete_Or_Defer(RefCountClass* obj);
 
-	/*
-	** Sum of all references to RefCountClass's.  Should equal zero after
-	** everything has been released.
-	*/
-	static int			TotalRefs;
+	mutable std::atomic<int> NumRefs;
+
+	static std::atomic<int> TotalRefs;
 
 	/*
 	** increments the total reference count
