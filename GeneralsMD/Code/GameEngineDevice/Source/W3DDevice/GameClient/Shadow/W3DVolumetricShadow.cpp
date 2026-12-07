@@ -49,6 +49,7 @@
 #include "WW3D2/meshmdl.h"
 #include "Lib/BaseType.h"
 #include "W3DDevice/GameClient/HeightMap.h"
+#include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "d3dx8math.h"
 #include "Common/GlobalData.h"
@@ -4196,7 +4197,6 @@ void W3DVolumetricShadowManager::reset()
 // ============================================================================
 W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw)
 {
-	RT_ACCESS_WRITE("Shadows.volumetricList");
 	if (!DX8Wrapper::Has_Stencil() || !robj || !W3DDisplay::useVolumeShadows())
 		return nullptr;
 
@@ -4254,46 +4254,98 @@ W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj,
 	if (!draw || !draw->isKindOf(KINDOF_IMMOBILE))
 		shadow->setOptimalExtrusionPadding(SHADOW_EXTRUSION_BUFFER);
 
-	// add to our shadow list through the shadow next links
-	shadow->m_next = m_shadowList;
-	m_shadowList = shadow;
+	if (shouldDeferShadowOps())
+	{
+		m_pendingShadowOps.push(DeferredListOps<W3DVolumetricShadow*>::Kind::Add, shadow);
+		return shadow;
+	}
+	insertShadowIntoList(shadow);
 	return shadow;
 }
 
-/** removeShadow ===========================================================
- Removes the shadows for this hierarchy from the shadow manger.  No further
- shadows from this caster will be rendered.
- ===========================================================================
-*/
-void W3DVolumetricShadowManager::removeShadow(W3DVolumetricShadow *shadow)
+Bool W3DVolumetricShadowManager::shouldDeferShadowOps() const
+{
+	if (m_flushingShadowOps)
+		return FALSE;
+	if (TheDisplay && TheDisplay->isFrameInFlight())
+		return TRUE;
+	if (TheGameLogic && TheGameLogic->isInGameLogicUpdate())
+		return TRUE;
+	return FALSE;
+}
+
+void W3DVolumetricShadowManager::insertShadowIntoList(W3DVolumetricShadow *shadow)
 {
 	RT_ACCESS_WRITE("Shadows.volumetricList");
-	W3DVolumetricShadow *prev_shadow=nullptr;
-	W3DVolumetricShadow *next_shadow=nullptr;
+	shadow->m_next = m_shadowList;
+	m_shadowList = shadow;
+}
 
-	//search for this shadow
-	for( next_shadow = m_shadowList; next_shadow; prev_shadow=next_shadow, next_shadow = next_shadow->m_next )
+void W3DVolumetricShadowManager::unlinkAndDeleteShadow(W3DVolumetricShadow *shadow)
+{
+	RT_ACCESS_WRITE("Shadows.volumetricList");
+	W3DVolumetricShadow *prev_shadow = nullptr;
+	W3DVolumetricShadow *next_shadow = nullptr;
+	for (next_shadow = m_shadowList; next_shadow; prev_shadow = next_shadow, next_shadow = next_shadow->m_next)
 	{
 		if (next_shadow == shadow)
 		{
 			if (prev_shadow)
-				prev_shadow->m_next=shadow->m_next;
+				prev_shadow->m_next = shadow->m_next;
 			else
-				m_shadowList=shadow->m_next;
-
+				m_shadowList = shadow->m_next;
 			delete shadow;
 			break;
 		}
 	}
 }
 
-/** removeAllShadows ===========================================================
- Removes all shadows from the shadow manger.  No further
- shadows will be rendered.
- ===========================================================================
-*/
+void W3DVolumetricShadowManager::flushPendingShadowOps()
+{
+	if (m_pendingShadowOps.empty())
+		return;
+	m_flushingShadowOps = TRUE;
+	m_pendingShadowOps.flush(
+		[this](DeferredListOps<W3DVolumetricShadow*>::Kind kind, W3DVolumetricShadow *shadow, bool)
+		{
+			if (!shadow)
+				return;
+			if (kind == DeferredListOps<W3DVolumetricShadow*>::Kind::Add)
+				insertShadowIntoList(shadow);
+			else if (kind == DeferredListOps<W3DVolumetricShadow*>::Kind::Remove)
+				unlinkAndDeleteShadow(shadow);
+		},
+		[](W3DVolumetricShadow *shadow)
+		{
+			delete shadow;
+		});
+	m_flushingShadowOps = FALSE;
+}
+
+void W3DVolumetricShadowManager::removeShadow(W3DVolumetricShadow *shadow)
+{
+	if (!shadow)
+		return;
+	if (shouldDeferShadowOps())
+	{
+		m_pendingShadowOps.push(DeferredListOps<W3DVolumetricShadow*>::Kind::Remove, shadow);
+		return;
+	}
+	unlinkAndDeleteShadow(shadow);
+}
+
 void W3DVolumetricShadowManager::removeAllShadows()
 {
+	m_pendingShadowOps.flush(
+		[](DeferredListOps<W3DVolumetricShadow*>::Kind kind, W3DVolumetricShadow *shadow, bool)
+		{
+			if (kind == DeferredListOps<W3DVolumetricShadow*>::Kind::Add)
+				delete shadow;
+		},
+		[](W3DVolumetricShadow *shadow)
+		{
+			delete shadow;
+		});
 	W3DVolumetricShadow *cur_shadow=nullptr;
 	W3DVolumetricShadow *next_shadow=m_shadowList;
 	m_shadowList = nullptr;

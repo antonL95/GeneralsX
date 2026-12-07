@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "Common/DeferredListOps.h"
 #include "WWMath/matrix4.h"
 #include "W3DDevice/GameClient/W3DBufferManager.h"
 #include "GameClient/Shadow.h"
@@ -59,8 +60,9 @@ public:
 	// shadow list management
 	void reset();
 	W3DVolumetricShadow* addShadow( RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw);	///< adds shadow caster to rendering system.
-	void removeShadow(W3DVolumetricShadow *shadow);	///< removed shadow from rendering system and frees its resources.
-	void removeAllShadows(); ///< Remove all shadows.
+	void removeShadow(W3DVolumetricShadow *shadow);
+	void removeAllShadows();
+	void flushPendingShadowOps();
 	/// queues up a dynamic shadow caster for rendering - only used internally by shadow system.
 	void addDynamicShadowTask(W3DVolumetricShadowRenderTask *task)
 	{	W3DBufferManager::W3DRenderTask *oldTask=m_dynamicShadowVolumesToRender;
@@ -77,10 +79,14 @@ public:
 
 protected:
 
-		// to render the stencil buffer polygon to the screen
 		void renderStencilShadows();
+		Bool shouldDeferShadowOps() const;
+		void insertShadowIntoList(W3DVolumetricShadow *shadow);
+		void unlinkAndDeleteShadow(W3DVolumetricShadow *shadow);
 
 		W3DVolumetricShadow *m_shadowList;
+		DeferredListOps<W3DVolumetricShadow*> m_pendingShadowOps;
+		Bool m_flushingShadowOps = FALSE;
 		W3DVolumetricShadowRenderTask *m_dynamicShadowVolumesToRender;
 		W3DShadowGeometryManager *m_W3DShadowGeometryManager;
 };

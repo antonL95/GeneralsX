@@ -33,6 +33,7 @@
 
 #pragma once
 
+#include "Common/DeferredListOps.h"
 #include "GameClient/Shadow.h"
 #include "WW3D2/lightenvironment.h"
 
@@ -83,7 +84,8 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		W3DProjectedShadow	*addShadow( RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw);	///<add a new shadow with texture of given name or that of robj.
 		W3DProjectedShadow	*createDecalShadow( Shadow::ShadowTypeInfo *shadowInfo);	///<add a new shadow with texture of given name or that of robj.
 		void removeShadow (W3DProjectedShadow *shadow);
-		void removeAllShadows(); ///< Remove all shadows.
+		void removeAllShadows();
+		void flushPendingShadowOps();
 		TextureClass *getRenderTarget()	{ return m_dynamicRenderTarget;}
 		SpecialRenderInfoClass *getRenderContext()	{ return m_shadowContext;}
 		void updateRenderTargetTextures();	///<render into any textures that need updating.
@@ -103,12 +105,17 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		void updateDynamicDecalFades();
 		void clearDynamicDecalFades();
 
-		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);	///<render shadow on map terrain.
+		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);
 		void updateShadowNumbers(ShadowType shadowType, Int addNum);
+		Bool shouldDeferShadowOps() const;
+		void insertShadowIntoList(W3DProjectedShadow *shadow, Bool isDecal);
+		void unlinkAndDeleteShadow(W3DProjectedShadow *shadow);
 
 	private:
 		W3DProjectedShadow *m_shadowList;
 		W3DProjectedShadow *m_decalList;
+		DeferredListOps<W3DProjectedShadow*> m_pendingShadowOps;
+		Bool m_flushingShadowOps = FALSE;
 		std::vector<FadingDecal> m_fadingDecals;
 		TextureClass	*m_dynamicRenderTarget;	///<offscreen video memory texture used to render all shadow textures.
 		Bool m_renderTargetHasAlpha;					///<does render target have destination alpha support?

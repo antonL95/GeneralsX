@@ -139,6 +139,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DDebugDisplay.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
+#include "W3DDevice/GameClient/W3DVolumetricShadow.h"
 #include "W3DDevice/GameClient/W3DScreenshot.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "WWMath/wwmath.h"
@@ -2595,6 +2596,10 @@ void W3DDisplay::waitForDraw()
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
 	if (m_3DScene)
 		m_3DScene->flushPendingSceneOps();
+	if (TheW3DProjectedShadowManager)
+		TheW3DProjectedShadowManager->flushPendingShadowOps();
+	if (TheW3DVolumetricShadowManager)
+		TheW3DVolumetricShadowManager->flushPendingShadowOps();
 }
 
 void W3DDisplay::quiesceRenderThread()

@@ -55,6 +55,7 @@
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "WW3D2/statistics.h"
 #include "Common/Debug.h"
+#include "GameClient/Display.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -1776,7 +1777,6 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 Some examples: Scorch marks, blood, stains, selection/status indicators, etc.*/
 Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, Int textureSize)
 {
-	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
 	Bool	allowWorldAlign=FALSE;	/// wrap shadow around world geometry - else align perpendicular to local z-axis.
@@ -1862,30 +1862,13 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 
 	// add to our shadow list through the shadow next links, insert next to other shadows using same texture
 
-	W3DProjectedShadow *nextShadow=nullptr,*prevShadow=nullptr;
-	for( nextShadow = m_decalList; nextShadow; prevShadow=nextShadow,nextShadow = nextShadow->m_next )
+	if (shouldDeferShadowOps())
 	{
-		if (nextShadow->m_shadowTexture[0]==st)
-		{
-			//found start of other shadows using same texture, insert new shadow here.
-			shadow->m_next=nextShadow;
-			if (prevShadow)
-			{	prevShadow->m_next=shadow;
-			}
-			else
-				m_decalList=shadow;
-			break;
-		}
+		m_pendingShadowOps.push(DeferredListOps<W3DProjectedShadow*>::Kind::Add, shadow, true);
+		return shadow;
 	}
 
-	if (nextShadow==nullptr)
-	{
-		//shadow with new texture. Add to top of list.
-		shadow->m_next = m_decalList;
-		m_decalList = shadow;
-	}
-
-	updateShadowNumbers(shadow->m_type, +1);
+	insertShadowIntoList(shadow, TRUE);
 	return shadow;
 }
 
@@ -1893,7 +1876,6 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 Some examples: Scorch marks, blood, stains, selection/status indicators, etc.*/
 Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo)
 {
-	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
 	Bool	allowWorldAlign=FALSE;	/// wrap shadow around world geometry - else align perpendicular to local z-axis.
@@ -1988,36 +1970,18 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 
 	// add to our shadow list through the shadow next links, insert next to other shadows using same texture
 
-	W3DProjectedShadow *nextShadow=nullptr,*prevShadow=nullptr;
-	for( nextShadow = m_decalList; nextShadow; prevShadow=nextShadow,nextShadow = nextShadow->m_next )
+	if (shouldDeferShadowOps())
 	{
-		if (nextShadow->m_shadowTexture[0]==st)
-		{
-			//found start of other shadows using same texture, insert new shadow here.
-			shadow->m_next=nextShadow;
-			if (prevShadow)
-			{	prevShadow->m_next=shadow;
-			}
-			else
-				m_decalList=shadow;
-			break;
-		}
+		m_pendingShadowOps.push(DeferredListOps<W3DProjectedShadow*>::Kind::Add, shadow, true);
+		return shadow;
 	}
 
-	if (nextShadow==nullptr)
-	{
-		//shadow with new texture. Add to top of list.
-		shadow->m_next = m_decalList;
-		m_decalList = shadow;
-	}
-
-	updateShadowNumbers(shadow->m_type, +1);
+	insertShadowIntoList(shadow, TRUE);
 	return shadow;
 }
 
 W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, Shadow::ShadowTypeInfo *shadowInfo, Drawable *draw)
 {
-	RT_ACCESS_WRITE("Shadows.projectedList");
 	W3DShadowTexture *st=nullptr;
 	static char	defaultDecalName[]={"shadow.tga"};
 	ShadowType shadowType=SHADOW_NONE;		/// type of projection
@@ -2191,30 +2155,13 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 
 	// add to our shadow list through the shadow next links, insert next to other shadows using same texture
 
-	W3DProjectedShadow *nextShadow=nullptr,*prevShadow=nullptr;
-	for( nextShadow = m_shadowList; nextShadow; prevShadow=nextShadow,nextShadow = nextShadow->m_next )
+	if (shouldDeferShadowOps())
 	{
-		if (nextShadow->m_shadowTexture[0]==st)
-		{
-			//found start of other shadows using same texture, insert new shadow here.
-			shadow->m_next=nextShadow;
-			if (prevShadow)
-			{	prevShadow->m_next=shadow;
-			}
-			else
-				m_shadowList=shadow;
-			break;
-		}
+		m_pendingShadowOps.push(DeferredListOps<W3DProjectedShadow*>::Kind::Add, shadow, false);
+		return shadow;
 	}
 
-	if (nextShadow==nullptr)
-	{
-		//shadow with new texture. Add to top of list.
-		shadow->m_next = m_shadowList;
-		m_shadowList = shadow;
-	}
-
-	updateShadowNumbers(shadow->m_type, +1);
+	insertShadowIntoList(shadow, FALSE);
 	return shadow;
 }
 
@@ -2321,22 +2268,60 @@ W3DProjectedShadow* W3DProjectedShadowManager::createDecalShadow(Shadow::ShadowT
 	return shadow;
 }
 
-void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
+Bool W3DProjectedShadowManager::shouldDeferShadowOps() const
+{
+	if (m_flushingShadowOps)
+		return FALSE;
+	if (TheDisplay && TheDisplay->isFrameInFlight())
+		return TRUE;
+	if (TheGameLogic && TheGameLogic->isInGameLogicUpdate())
+		return TRUE;
+	return FALSE;
+}
+
+void W3DProjectedShadowManager::insertShadowIntoList(W3DProjectedShadow *shadow, Bool isDecal)
 {
 	RT_ACCESS_WRITE("Shadows.projectedList");
-	W3DProjectedShadow *prev_shadow=nullptr;
-	W3DProjectedShadow *next_shadow=nullptr;
-
-	if (shadow->m_type & (SHADOW_ALPHA_DECAL|SHADOW_ADDITIVE_DECAL))
+	W3DProjectedShadow *&head = isDecal ? m_decalList : m_shadowList;
+	W3DShadowTexture *st = shadow->m_shadowTexture[0];
+	W3DProjectedShadow *nextShadow = nullptr;
+	W3DProjectedShadow *prevShadow = nullptr;
+	for (nextShadow = head; nextShadow; prevShadow = nextShadow, nextShadow = nextShadow->m_next)
 	{
-		for( next_shadow = m_decalList; next_shadow; prev_shadow=next_shadow, next_shadow = next_shadow->m_next )
+		if (nextShadow->m_shadowTexture[0] == st)
+		{
+			shadow->m_next = nextShadow;
+			if (prevShadow)
+				prevShadow->m_next = shadow;
+			else
+				head = shadow;
+			break;
+		}
+	}
+	if (nextShadow == nullptr)
+	{
+		shadow->m_next = head;
+		head = shadow;
+	}
+	updateShadowNumbers(shadow->m_type, +1);
+}
+
+void W3DProjectedShadowManager::unlinkAndDeleteShadow(W3DProjectedShadow *shadow)
+{
+	RT_ACCESS_WRITE("Shadows.projectedList");
+	W3DProjectedShadow *prev_shadow = nullptr;
+	W3DProjectedShadow *next_shadow = nullptr;
+
+	if (shadow->m_type & (SHADOW_ALPHA_DECAL | SHADOW_ADDITIVE_DECAL))
+	{
+		for (next_shadow = m_decalList; next_shadow; prev_shadow = next_shadow, next_shadow = next_shadow->m_next)
 		{
 			if (next_shadow == shadow)
 			{
 				if (prev_shadow)
-					prev_shadow->m_next=shadow->m_next;
+					prev_shadow->m_next = shadow->m_next;
 				else
-					m_decalList=shadow->m_next;
+					m_decalList = shadow->m_next;
 
 				updateShadowNumbers(shadow->m_type, -1);
 				delete shadow;
@@ -2345,15 +2330,15 @@ void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
 		}
 	}
 
-	//search for this shadow
-	for( next_shadow = m_shadowList; next_shadow; prev_shadow=next_shadow, next_shadow = next_shadow->m_next )
+	prev_shadow = nullptr;
+	for (next_shadow = m_shadowList; next_shadow; prev_shadow = next_shadow, next_shadow = next_shadow->m_next)
 	{
 		if (next_shadow == shadow)
 		{
 			if (prev_shadow)
-				prev_shadow->m_next=shadow->m_next;
+				prev_shadow->m_next = shadow->m_next;
 			else
-				m_shadowList=shadow->m_next;
+				m_shadowList = shadow->m_next;
 
 			updateShadowNumbers(shadow->m_type, -1);
 			delete shadow;
@@ -2362,9 +2347,53 @@ void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
 	}
 }
 
+void W3DProjectedShadowManager::flushPendingShadowOps()
+{
+	if (m_pendingShadowOps.empty())
+		return;
+	m_flushingShadowOps = TRUE;
+	m_pendingShadowOps.flush(
+		[this](DeferredListOps<W3DProjectedShadow*>::Kind kind, W3DProjectedShadow *shadow, bool isDecal)
+		{
+			if (!shadow)
+				return;
+			if (kind == DeferredListOps<W3DProjectedShadow*>::Kind::Add)
+				insertShadowIntoList(shadow, isDecal ? TRUE : FALSE);
+			else if (kind == DeferredListOps<W3DProjectedShadow*>::Kind::Remove)
+				unlinkAndDeleteShadow(shadow);
+		},
+		[](W3DProjectedShadow *shadow)
+		{
+			delete shadow;
+		});
+	m_flushingShadowOps = FALSE;
+}
+
+void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
+{
+	if (!shadow)
+		return;
+	if (shouldDeferShadowOps())
+	{
+		m_pendingShadowOps.push(DeferredListOps<W3DProjectedShadow*>::Kind::Remove, shadow);
+		return;
+	}
+	unlinkAndDeleteShadow(shadow);
+}
+
 void W3DProjectedShadowManager::removeAllShadows()
 {
 	m_fadingDecals.clear();
+	m_pendingShadowOps.flush(
+		[](DeferredListOps<W3DProjectedShadow*>::Kind kind, W3DProjectedShadow *shadow, bool)
+		{
+			if (kind == DeferredListOps<W3DProjectedShadow*>::Kind::Add)
+				delete shadow;
+		},
+		[](W3DProjectedShadow *shadow)
+		{
+			delete shadow;
+		});
 	W3DProjectedShadow *cur_shadow=nullptr;
 	W3DProjectedShadow *next_shadow=m_shadowList;
 	m_shadowList = nullptr;
