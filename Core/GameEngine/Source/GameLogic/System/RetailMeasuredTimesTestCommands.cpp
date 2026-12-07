@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -38,11 +39,13 @@ struct CompletedRecord
 	Int cost = 0;
 };
 
+using ProductionKey = std::tuple<ObjectID, int, UnsignedInt, std::string>;
+
 bool s_watching = false;
 std::string s_sceneId;
 Int s_playerIndex = -1;
 std::map<ObjectID, ActiveBuild> s_constructing;
-std::map<std::pair<ObjectID, ProductionID>, ActiveBuild> s_producing;
+std::map<ProductionKey, ActiveBuild> s_producing;
 std::map<std::string, CompletedRecord> s_completedStructures;
 std::map<std::string, CompletedRecord> s_completedUnits;
 std::map<std::string, CompletedRecord> s_completedUpgrades;
@@ -155,7 +158,7 @@ void runMeasuredTimesWatch(unsigned int frame)
 	if (!player)
 		return;
 
-	std::set<std::pair<ObjectID, ProductionID>> seenProducing;
+	std::set<ProductionKey> seenProducing;
 
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
@@ -199,31 +202,40 @@ void runMeasuredTimesWatch(unsigned int frame)
 		const ProductionEntry* first = prod->firstProduction();
 		for (const ProductionEntry* entry = first; entry; entry = prod->nextProduction(entry))
 		{
-			const std::pair<ObjectID, ProductionID> key{oid, entry->getProductionID()};
+			std::string itemName;
+			Int itemCost = 0;
+			bool isUpgrade = false;
+			const UpgradeTemplate* upg = nullptr;
+			if (entry->getProductionType() == PRODUCTION_UNIT && entry->getProductionObject())
+			{
+				const ThingTemplate* tmpl = entry->getProductionObject();
+				itemName = tmpl->getName().str();
+				itemCost = tmpl->calcCostToBuild(player);
+			}
+			else if (entry->getProductionType() == PRODUCTION_UPGRADE && entry->getProductionUpgrade())
+			{
+				upg = entry->getProductionUpgrade();
+				itemName = upg->getUpgradeName().str();
+				itemCost = upg->calcCostToBuild(player);
+				isUpgrade = true;
+			}
+			if (itemName.empty())
+				continue;
+
+			const UnsignedInt pid = isUpgrade ? 0u : static_cast<UnsignedInt>(entry->getProductionID());
+			const ProductionKey key{oid, static_cast<int>(entry->getProductionType()), pid, itemName};
 			seenProducing.insert(key);
 			auto it = s_producing.find(key);
 			if (it == s_producing.end())
 			{
 				ActiveBuild rec;
+				rec.name = itemName;
 				rec.orderFrame = frame;
 				rec.startFrame = (entry == first) ? frame : 0;
-				if (entry->getProductionType() == PRODUCTION_UNIT && entry->getProductionObject())
-				{
-					const ThingTemplate* tmpl = entry->getProductionObject();
-					rec.name = tmpl->getName().str();
-					rec.cost = tmpl->calcCostToBuild(player);
-					rec.isUpgrade = false;
-				}
-				else if (entry->getProductionType() == PRODUCTION_UPGRADE && entry->getProductionUpgrade())
-				{
-					const UpgradeTemplate* upg = entry->getProductionUpgrade();
-					rec.name = upg->getUpgradeName().str();
-					rec.cost = upg->calcCostToBuild(player);
-					rec.isUpgrade = true;
-					rec.upgradeTemplate = upg;
-				}
-				if (!rec.name.empty())
-					s_producing.emplace(key, std::move(rec));
+				rec.cost = itemCost;
+				rec.isUpgrade = isUpgrade;
+				rec.upgradeTemplate = upg;
+				s_producing.emplace(key, std::move(rec));
 			}
 			else if (it->second.startFrame == 0 && entry == first)
 			{
@@ -244,7 +256,7 @@ void runMeasuredTimesWatch(unsigned int frame)
 		const CompletedRecord done{rec.orderFrame, effectiveStart, frame, rec.cost};
 		if (rec.isUpgrade)
 		{
-			Object* producer = TheGameLogic->findObjectByID(it->first.first);
+			Object* producer = TheGameLogic->findObjectByID(std::get<0>(it->first));
 			const bool hasIt = (producer && rec.upgradeTemplate && producer->hasUpgrade(rec.upgradeTemplate)) ||
 				(rec.upgradeTemplate && player->hasUpgradeComplete(rec.upgradeTemplate));
 			if (hasIt)
