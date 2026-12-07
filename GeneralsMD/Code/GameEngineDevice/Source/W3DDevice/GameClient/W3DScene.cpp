@@ -543,6 +543,11 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 	if (currentFrame <= TheGlobalData->m_defaultOcclusionDelay)
 		currentFrame = TheGlobalData->m_defaultOcclusionDelay+1;
 
+	auto setDrawVisible = [this](RenderObjClass *obj, Bool vis)
+	{
+		m_sceneSnapshots[obj].drawVisible = vis;
+	};
+
 	if (ShaderClass::Is_Backface_Culling_Inverted())
 	{
 		for (it.First(); !it.Is_Done(); it.Next()) {
@@ -552,17 +557,17 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 			if (snap && snap->hasDrawable)
 			{
 				if (robj->Is_Force_Visible()) {
-					robj->Set_Visible(true);
+					setDrawVisible(robj, TRUE);
 				} else {
-					robj->Set_Visible(snap->drawsInMirror && !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
+					setDrawVisible(robj, (snap->drawsInMirror && !camera->Cull_Sphere(robj->Get_Bounding_Sphere())) ? TRUE : FALSE);
 				}
 			}
 			else
 			{
 				if (robj->Is_Force_Visible()) {
-					robj->Set_Visible(true);
+					setDrawVisible(robj, TRUE);
 				} else {
-					robj->Set_Visible(!camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
+					setDrawVisible(robj, !camera->Cull_Sphere(robj->Get_Bounding_Sphere()) ? TRUE : FALSE);
 				}
 			}
 		}
@@ -574,9 +579,9 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 			robj = it.Peek_Obj();
 
 			if (robj->Is_Force_Visible()) {
-				robj->Set_Visible(true);
+				setDrawVisible(robj, TRUE);
 			} else if (robj->Is_Hidden()) {
-				robj->Set_Visible(false);
+				setDrawVisible(robj, FALSE);
 			} else {
 
 				bool isVisible=!camera->Cull_Sphere(robj->Get_Bounding_Sphere());
@@ -590,7 +595,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 							(!snap->isSkybox && snap->fullyObscuredByShroud))
 						{
 							isVisible = FALSE;
-							robj->Set_Visible(isVisible);
+							snap->drawVisible = FALSE;
 						}
 						snap->flags = DrawableInfo::ERF_IS_NORMAL;
 
@@ -628,7 +633,7 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 					}
 				}
 
-				robj->Set_Visible(isVisible);
+				setDrawVisible(robj, isVisible ? TRUE : FALSE);
 			}
 		}
 	}
@@ -893,7 +898,7 @@ void RTS3DScene::renderGlow(CameraClass &camera)
 	{
 		RenderObjClass *object = it.Peek_Obj();
 		it.Next();
-		if (!object->Is_Glow_Enabled() || !object->Is_Really_Visible())
+		if (!object->Is_Glow_Enabled() || !isObjectDrawVisible(object))
 			continue;
 
 		if (object->Is_Glow_Emissive())
@@ -1333,13 +1338,27 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 				snap.shroudStatus = OBJECTSHROUD_FOGGED;
 			}
 		}
-		const Bool hidden = robj->Is_Hidden() || !robj->Is_Not_Hidden_At_All() ||
+		const Bool notHiddenAtAll = robj->Is_Not_Hidden_At_All() ? TRUE : FALSE;
+		const Bool hidden = robj->Is_Hidden() || !notHiddenAtAll ||
 			(snap.hasDrawable && (snap.renderHidden || (!snap.isSkybox && snap.fullyObscuredByShroud)));
 		const Bool visible = !hidden && (!camera || robj->Is_Force_Visible() || !camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
 		if (visible)
 			robj->Prepare_Render();
+		robj->Set_Visible(visible ? 1 : 0);
+		snap.drawNotHidden = notHiddenAtAll;
+		snap.drawVisible = visible;
 		m_sceneSnapshots.emplace(robj, snap);
 	}
+}
+
+Bool RTS3DScene::isObjectDrawVisible(const RenderObjClass *robj) const
+{
+	if (!robj)
+		return FALSE;
+	const SceneObjectSnapshot *snap = findSnapshot(robj);
+	if (snap)
+		return snap->drawVisible && snap->drawNotHidden;
+	return const_cast<RenderObjClass *>(robj)->Is_Really_Visible() ? TRUE : FALSE;
 }
 
 void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
@@ -1424,7 +1443,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		if (robj->Class_ID() == RenderObjClass::CLASSID_TILEMAP)
 			continue;	//we already rendered terrain
 
-		if (robj->Is_Really_Visible()) {
+		if (isObjectDrawVisible(robj)) {
 			if (recordGlow && robj->Is_Glow_Enabled())
 				m_hasVisibleGlowObjects = TRUE;
 			const SceneObjectSnapshot *snap = findSnapshot(robj);

@@ -110,6 +110,7 @@ public:
 	virtual void draw() override;
 	virtual void reset() override {}
 	void prepareDraw(UnsignedInt cameraLockObjectID = 0, CameraClass *camera = nullptr);
+	Bool isObjectDrawVisible(const RenderObjClass *robj) const;
 	Bool castsRetailShadow(const RenderObjClass *robj) const;
 	void setSkipCameraLockObjects(Bool skip) { m_skipCameraLockObjects = skip; }
 	void renderCameraLockObjects(RenderInfoClass &rinfo);
@@ -134,6 +135,8 @@ protected:
 		Bool hasTintColor = FALSE;
 		Bool hasSelectionColor = FALSE;
 		Bool isStealthVisibleDetected = FALSE;
+		Bool drawVisible = FALSE;
+		Bool drawNotHidden = TRUE;
 		Int shroudStatus = 0;
 		Real effectiveOpacity = 1.0f;
 		Real secondMaterialPassOpacity = 0.0f;

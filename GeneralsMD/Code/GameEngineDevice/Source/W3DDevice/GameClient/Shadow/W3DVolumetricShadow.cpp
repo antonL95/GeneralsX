@@ -51,6 +51,7 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
+#include "W3DDevice/GameClient/W3DScene.h"
 #include "d3dx8math.h"
 #include "Common/GlobalData.h"
 #include "Common/DrawModule.h"
@@ -2014,7 +2015,9 @@ void W3DVolumetricShadow::updateVolumes(Real zoffset)
 
 	DEBUG_ASSERTCRASH(hlod != nullptr,("updateVolumes : hlod is null!"));
 
-	Bool parentVis=m_robj->Is_Really_Visible();
+	Bool parentVis = W3DDisplay::m_3DScene
+		? W3DDisplay::m_3DScene->isObjectDrawVisible(m_robj)
+		: (m_robj->Is_Really_Visible() ? TRUE : FALSE);
 
 	// GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Skinned meshes have world-space vertices, use identity transform
 	static const Matrix3D identityXform(1);

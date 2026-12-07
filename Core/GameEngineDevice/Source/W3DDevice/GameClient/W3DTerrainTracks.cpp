@@ -44,6 +44,8 @@
 //-----------------------------------------------------------------------------
 
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
+#include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "Common/PerfTimer.h"
@@ -853,7 +855,10 @@ Try improving the fit to vertical surfaces like cliffs.
 			Vector3 *endPoint;
 			Vector2 *endPointUV;
 
-			if (mod->m_activeEdgeCount >= 2 && mod->Is_Really_Visible())
+			const Bool trackVisible = W3DDisplay::m_3DScene
+				? W3DDisplay::m_3DScene->isObjectDrawVisible(mod)
+				: (mod->Is_Really_Visible() ? TRUE : FALSE);
+			if (mod->m_activeEdgeCount >= 2 && trackVisible)
 			{
 				for (i=0,index=mod->m_bottomIndex; i<mod->m_activeEdgeCount; i++,index++)
 				{
@@ -919,7 +924,10 @@ Try improving the fit to vertical surfaces like cliffs.
 		DX8Wrapper::Set_Transform(D3DTS_WORLD,trackWorld);
 		while (mod)
 		{
-			if (mod->m_activeEdgeCount >= 2 && mod->Is_Really_Visible())
+			const Bool trackVisible = W3DDisplay::m_3DScene
+				? W3DDisplay::m_3DScene->isObjectDrawVisible(mod)
+				: (mod->Is_Really_Visible() ? TRUE : FALSE);
+			if (mod->m_activeEdgeCount >= 2 && trackVisible)
 			{
 				DX8Wrapper::Set_Texture(0,mod->m_stageZeroTexture);
 				DX8Wrapper::Set_Index_Buffer_Index_Offset(trackStartIndex);

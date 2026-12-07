@@ -52,7 +52,9 @@
 #include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
+#include "W3DDevice/GameClient/W3DScene.h"
 #include "WW3D2/statistics.h"
 #include "Common/Debug.h"
 #include "GameClient/Display.h"
@@ -1659,7 +1661,10 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 						lastShadowType=shadow->m_type;
 					}
 					///@todo: may need to fix this if shadows are large enough to be seen while object is not visible
-					if (shadow->m_robj->Is_Really_Visible() || isShownOffScreen(shadow->m_robj))
+					const Bool shadowVisible = W3DDisplay::m_3DScene
+						? W3DDisplay::m_3DScene->isObjectDrawVisible(shadow->m_robj)
+						: (shadow->m_robj->Is_Really_Visible() ? TRUE : FALSE);
+					if (shadowVisible || isShownOffScreen(shadow->m_robj))
 					{
 						//queueSimpleDecal(shadow);
 						queueDecal(shadow);	//only draw shadow if casting object is visible or casting onto screen
@@ -1714,7 +1719,10 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 
 					for (RenderObjClass *robj : shadow->m_preparedReceivers)
 					{
-						if (robj != nullptr && robj->Is_Really_Visible() && robj->Intersect_AABox(boxtest))
+						const Bool recvVisible = robj != nullptr && (W3DDisplay::m_3DScene
+							? W3DDisplay::m_3DScene->isObjectDrawVisible(robj)
+							: (robj->Is_Really_Visible() ? TRUE : FALSE));
+						if (recvVisible && robj->Intersect_AABox(boxtest))
 						{
 							rinfo.Push_Material_Pass(projector->Peek_Material_Pass());
 							rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
@@ -1756,7 +1764,10 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 					lastShadowType=shadow->m_type;
 				}
 				///@todo: may need to fix this if shadows are large enough to be seen while object is not visible
-				if (shadow->m_robj == nullptr || shadow->m_robj->Is_Really_Visible() || isShownOffScreen(shadow->m_robj))
+				const Bool decalVisible = shadow->m_robj == nullptr || (W3DDisplay::m_3DScene
+					? W3DDisplay::m_3DScene->isObjectDrawVisible(shadow->m_robj)
+					: (shadow->m_robj->Is_Really_Visible() ? TRUE : FALSE));
+				if (decalVisible || isShownOffScreen(shadow->m_robj))
 				{
 					//queueSimpleDecal(shadow);
 					queueDecal(shadow, FALSE);	//marker ring / crate glow: not moved by sun
