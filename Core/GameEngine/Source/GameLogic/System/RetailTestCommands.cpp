@@ -223,6 +223,7 @@ std::vector<Command> s_commands;
 std::vector<ObjectID> s_tracked;
 ObjectID s_fortressWalker = INVALID_ID;
 bool s_loaded = false;
+unsigned int s_commandGeneration = 0;
 
 Registry<Handler>& commandRegistry()
 {
@@ -239,56 +240,7 @@ const RegistryInitializer s_registryInitializer;
 
 void load()
 {
-	s_loaded = true;
-	const char* path = std::getenv("GENERALSX_TEST_COMMANDS");
-	if (!path || !*path)
-		return;
-
-	FILE* file = std::fopen(path, "r");
-	if (!file)
-		return;
-
-	char line[512];
-	while (std::fgets(line, sizeof(line), file))
-	{
-		Command command;
-		char action[32] = {};
-		char player[64] = {};
-		char target[128] = {};
-		char structure[384] = {};
-		float x = 0.0f;
-		float y = 0.0f;
-		float angle = 0.0f;
-		const int fields = std::sscanf(line, "%u %31s %63s %127s %d %383s %f %f %f", &command.frame, action, player, target,
-			&command.ordinal, structure, &x, &y, &angle);
-		if (fields < 5)
-		{
-			const int shortFields = std::sscanf(line, "%u %31s %383s %63s", &command.frame, action, structure, player);
-			if (shortFields >= 3 && std::string_view(action) == "dump-templates")
-			{
-				command.action = action;
-				command.structure = structure;
-				if (shortFields >= 4)
-					command.player = player;
-				s_commands.push_back(std::move(command));
-			}
-			continue;
-		}
-		if (std::string_view(action) == "place" && fields != 6 && fields < 8)
-			continue;
-		command.action = action;
-		command.player = player;
-		command.target = target;
-		command.structure = structure;
-		command.hasLocation = fields >= 8;
-		command.location.set(x, y, 0.0f);
-		command.angle = angle;
-		command.hasPlacementPoint = fields >= 8;
-		command.x = x;
-		command.y = y;
-		s_commands.push_back(std::move(command));
-	}
-	std::fclose(file);
+	RetailTestCommands::loadCommandFile(std::getenv("GENERALSX_TEST_COMMANDS"));
 }
 
 Object* findObject(const Command& command, bool livingOnly = false)
@@ -3716,13 +3668,73 @@ void logHordeDeath(const Object* object, const DamageInfo* damage)
 	std::fflush(stderr);
 }
 
+void loadCommandFile(const char* path)
+{
+	s_commands.clear();
+	s_tracked.clear();
+	s_fortressWalker = INVALID_ID;
+	s_loaded = true;
+	++s_commandGeneration;
+	if (!path || !*path)
+		return;
+
+	FILE* file = std::fopen(path, "r");
+	if (!file)
+		return;
+
+	char line[512];
+	while (std::fgets(line, sizeof(line), file))
+	{
+		Command command;
+		char action[32] = {};
+		char player[64] = {};
+		char target[128] = {};
+		char structure[384] = {};
+		float x = 0.0f;
+		float y = 0.0f;
+		float angle = 0.0f;
+		const int fields = std::sscanf(line, "%u %31s %63s %127s %d %383s %f %f %f", &command.frame, action, player, target,
+			&command.ordinal, structure, &x, &y, &angle);
+		if (fields < 5)
+		{
+			const int shortFields = std::sscanf(line, "%u %31s %383s %63s", &command.frame, action, structure, player);
+			if (shortFields >= 3 && std::string_view(action) == "dump-templates")
+			{
+				command.action = action;
+				command.structure = structure;
+				if (shortFields >= 4)
+					command.player = player;
+				s_commands.push_back(std::move(command));
+			}
+			continue;
+		}
+		if (std::string_view(action) == "place" && fields != 6 && fields < 8)
+			continue;
+		command.action = action;
+		command.player = player;
+		command.target = target;
+		command.structure = structure;
+		command.hasLocation = fields >= 8;
+		command.location.set(x, y, 0.0f);
+		command.angle = angle;
+		command.hasPlacementPoint = fields >= 8;
+		command.x = x;
+		command.y = y;
+		s_commands.push_back(std::move(command));
+	}
+	std::fclose(file);
+}
+
 void runFrame(unsigned int frame)
 {
 	if (!s_loaded)
 		load();
+	beginScene(frame);
 	const bool retail = RetailFileLayers::enabled();
-	for (const Command& command : s_commands)
+	const unsigned int generation = s_commandGeneration;
+	for (std::size_t index = 0; index < s_commands.size(); ++index)
 	{
+		const Command& command = s_commands[index];
 		if (command.frame != frame)
 			continue;
 		if (retail)
@@ -3734,8 +3746,10 @@ void runFrame(unsigned int frame)
 		else if (command.action == "xpcrc" || command.action == "snapshot-crc" ||
 			command.action == "logall" || command.action == "quit")
 			execute(command, frame);
+		if (s_commandGeneration != generation)
+			break;
 	}
-	if (!s_tracked.empty())
+	if (s_commandGeneration == generation && !s_tracked.empty())
 		logTracked(frame);
 	runStallWatch(frame);
 }

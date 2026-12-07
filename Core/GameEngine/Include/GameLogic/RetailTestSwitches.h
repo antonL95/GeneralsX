@@ -30,4 +30,6 @@ public:
 	static void wallCellsRebuilt();
 	static void wallsSampled();
 	static void removeSpellBook();
+	static void resetForScene(const char* setup);
+	static void restoreSceneBaseGame(GameInfo& game);
 };

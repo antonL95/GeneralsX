@@ -1,0 +1,200 @@
+#include "PreRTS.h"
+#include "GameLogic/RetailTestCommands.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "Common/GameEngine.h"
+#include "Common/GlobalData.h"
+#include "Common/MessageStream.h"
+#include "Common/RandomValue.h"
+#include "GameClient/MapUtil.h"
+#include "GameLogic/FeatureFence.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/RetailTestSwitches.h"
+#include "GameNetwork/GameInfo.h"
+
+namespace
+{
+struct SceneEntry
+{
+	std::string id;
+	std::string mapPath;
+	std::string commandsPath;
+	std::string setup;
+	Int seed = 0;
+	UnsignedInt endFrame = 0;
+};
+
+bool s_manifestLoaded = false;
+std::vector<SceneEntry> s_scenes;
+std::size_t s_sceneIndex = 0;
+bool s_sceneAnnounced = false;
+
+std::vector<std::string> splitTabs(const std::string& line)
+{
+	std::vector<std::string> fields;
+	std::size_t start = 0;
+	while (start <= line.size())
+	{
+		std::size_t tab = line.find('\t', start);
+		if (tab == std::string::npos)
+			tab = line.size();
+		fields.push_back(line.substr(start, tab - start));
+		start = tab + 1;
+	}
+	return fields;
+}
+
+const std::vector<SceneEntry>& manifest()
+{
+	if (s_manifestLoaded)
+		return s_scenes;
+	s_manifestLoaded = true;
+	const char* path = std::getenv("GENERALSX_TEST_SCENES");
+	if (!path || !*path)
+		return s_scenes;
+	std::ifstream file(path);
+	if (!file)
+		return s_scenes;
+	std::string line;
+	while (std::getline(file, line))
+	{
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
+		if (line.empty())
+			continue;
+		const std::vector<std::string> fields = splitTabs(line);
+		if (fields.size() < 6)
+			continue;
+		SceneEntry entry;
+		entry.id = fields[0];
+		entry.mapPath = fields[1];
+		entry.commandsPath = fields[2];
+		entry.setup = fields[3] == "-" ? std::string() : fields[3];
+		entry.seed = std::atoi(fields[4].c_str());
+		entry.endFrame = static_cast<UnsignedInt>(std::strtoul(fields[5].c_str(), nullptr, 10));
+		s_scenes.push_back(std::move(entry));
+	}
+	return s_scenes;
+}
+
+void sceneEnd(const RetailTestCommands::Context& ctx)
+{
+	const auto& scenes = manifest();
+	if (scenes.empty() || s_sceneIndex >= scenes.size())
+		return;
+	const UnsignedInt crc = TheGameLogic ? TheGameLogic->getCRC(CRC_RECALC) : 0;
+	std::fprintf(stderr, "TEST scene-end %s frame=%u crc=%08X\n", scenes[s_sceneIndex].id.c_str(), ctx.frame, crc);
+	std::fflush(nullptr);
+
+	if (s_sceneIndex + 1 >= scenes.size())
+	{
+		std::fprintf(stderr, "TEST frame %u: quit\n", ctx.frame);
+		std::fflush(nullptr);
+		TheGameEngine->setQuitting(TRUE);
+		return;
+	}
+
+	++s_sceneIndex;
+	s_sceneAnnounced = false;
+	const SceneEntry& next = scenes[s_sceneIndex];
+	const MapMetaData* nextMap = TheMapCache ? TheMapCache->ensureRetailLaunchMap(next.mapPath.c_str()) : nullptr;
+	if (!nextMap || !TheSkirmishGameInfo)
+	{
+		std::fprintf(stderr, "TEST scene-error %s: cannot launch map %s\n", next.id.c_str(), next.mapPath.c_str());
+		std::fflush(nullptr);
+		TheGameEngine->setQuitting(TRUE);
+		return;
+	}
+
+	RetailTestSwitches::resetForScene(next.setup.c_str());
+	FeatureFence::resetForScene();
+	RetailTestCommands::clearPostDrain();
+	RetailTestCommands::loadCommandFile(next.commandsPath.c_str());
+
+	TheWritableGlobalData->m_initialFile.clear();
+	TheGameLogic->exitGame();
+
+	if (TheSkirmishGameInfo->isInGame())
+	{
+		if (TheSkirmishGameInfo->isGameInProgress())
+			TheSkirmishGameInfo->endGame();
+		else
+			TheSkirmishGameInfo->leaveGame();
+	}
+	TheSkirmishGameInfo->enterGame();
+	RetailTestSwitches::restoreSceneBaseGame(*TheSkirmishGameInfo);
+	TheSkirmishGameInfo->setSeed(next.seed);
+	TheSkirmishGameInfo->setMap(nextMap->m_fileName);
+	TheSkirmishGameInfo->setMapCRC(nextMap->m_CRC);
+	TheSkirmishGameInfo->setMapSize(nextMap->m_filesize);
+	TheSkirmishGameInfo->startGame(0);
+
+	TheWritableGlobalData->m_pendingFile = nextMap->m_fileName;
+	GameMessage* start = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+	start->appendIntegerArgument(GAME_SKIRMISH);
+	start->appendIntegerArgument(DIFFICULTY_NORMAL);
+	start->appendIntegerArgument(0);
+	InitRandom(TheSkirmishGameInfo->getSeed());
+}
+
+void measuredPlant(const RetailTestCommands::Context&)
+{
+	if (!RetailTestCommands::scenesActive())
+		return;
+	const char* plant = std::getenv("GENERALSX_MEASURED_PLANT");
+	if (!plant || !*plant)
+		return;
+	if (std::strcmp(plant, "crash") == 0)
+		std::abort();
+	if (std::strcmp(plant, "hang") == 0)
+	{
+		for (;;)
+			std::this_thread::sleep_for(std::chrono::seconds(1));
+	}
+}
+}
+
+namespace RetailTestCommands
+{
+bool scenesActive()
+{
+	return !manifest().empty();
+}
+
+const char* initialSceneSetup()
+{
+	const auto& scenes = manifest();
+	return scenes.empty() ? "" : scenes[0].setup.c_str();
+}
+
+Int initialSceneSeed()
+{
+	const auto& scenes = manifest();
+	return scenes.empty() ? 0 : scenes[0].seed;
+}
+
+void beginScene(unsigned int frame)
+{
+	const auto& scenes = manifest();
+	if (scenes.empty() || frame != 1 || s_sceneAnnounced || s_sceneIndex >= scenes.size())
+		return;
+	s_sceneAnnounced = true;
+	const UnsignedInt crc = TheGameLogic ? TheGameLogic->getCRC(CRC_RECALC) : 0;
+	std::fprintf(stderr, "TEST scene-begin %s crc=%08X\n", scenes[s_sceneIndex].id.c_str(), crc);
+	std::fflush(stderr);
+}
+
+void registerRetailSceneTestCommands()
+{
+	registerAction("scene-end", sceneEnd);
+	registerAction("measured-plant", measuredPlant);
+}
+}

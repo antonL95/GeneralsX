@@ -29,6 +29,7 @@ void finishCase(std::string_view id);
 void observeObject(const Object& object);
 void note(FenceEvent kind, ObjectID from, ObjectID to, const Coord3D* where);
 void notePlayer(FenceEvent kind, Int playerIndex, ObjectID by = INVALID_ID);
+void resetForScene();
 
 class ScopedActor
 {

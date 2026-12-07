@@ -31,6 +31,9 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameLogic/RetailTestSwitches.h"
+#include "GameLogic/RetailTestCommands.h"
+#include "Common/RandomValue.h"
+#include "GameNetwork/GameInfo.h"
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
@@ -1251,7 +1254,8 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 		TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheFramePacer->getFramesPerSecondLimit());
 	}
 
-	// prepare for new game
+	if (RetailTestCommands::scenesActive() && TheSkirmishGameInfo)
+		InitRandom(TheSkirmishGameInfo->getSeed());
 	prepareNewGame( gameMode, diff, rankPoints );
 
 	// start new game

@@ -42,6 +42,11 @@ void registerAction(std::string_view action, Handler handler);
 void registerPrefix(std::string_view prefix, Handler handler);
 void registerAllCommands();
 void keepSelection();
+void loadCommandFile(const char* path);
+void beginScene(unsigned int frame);
+bool scenesActive();
+const char* initialSceneSetup();
+Int initialSceneSeed();
 
 bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);

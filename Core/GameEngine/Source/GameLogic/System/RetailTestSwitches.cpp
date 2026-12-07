@@ -18,6 +18,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicRngTrace.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
@@ -139,6 +140,17 @@ Bool traceLabel(const char* value, std::string& label)
 Bool s_replayCleared = FALSE;
 Bool s_measuringWalls = FALSE;
 Int s_wallRebuilds = 0;
+Bool s_setupApplied = FALSE;
+Bool s_hasSceneSetup = FALSE;
+std::string s_sceneSetup;
+Bool s_hasBaseGame = FALSE;
+std::array<GameSlot, MAX_SLOTS> s_baseSlots;
+UnsignedInt s_baseLocalIP = 0;
+Bool s_mapIniParticlesLoaded = FALSE;
+Bool s_skirmishExited = FALSE;
+Bool s_returnMenuEscaped = FALSE;
+thread_local UnsignedInt s_rngPreviousFrame = 0;
+thread_local unsigned s_rngOrdinal = 0;
 
 [[noreturn]] void rejectTestStart(Int slot, const char* reason)
 {
@@ -175,12 +187,10 @@ void LogicRngTrace::record(const char* type, const char* file, int line, double 
 	if (!rngTraceActive())
 		return;
 	const auto frame = TheGameLogic->getFrame();
-	static thread_local UnsignedInt previousFrame = 0;
-	static thread_local unsigned ordinal = 0;
-	if (frame != previousFrame)
+	if (frame != s_rngPreviousFrame)
 	{
-		previousFrame = frame;
-		ordinal = 0;
+		s_rngPreviousFrame = frame;
+		s_rngOrdinal = 0;
 	}
 
 	const char* caller = "-";
@@ -193,7 +203,7 @@ void LogicRngTrace::record(const char* type, const char* file, int line, double 
 #endif
 	const auto& context = rngTraceContext;
 	std::fprintf(stderr, "LOGIC_RNG\t%u\t%u\t%s\t%s\t%d\t%s\t%u\t%s\t%u\t%s\t%a\t%a\t%a\t%08X\t%d\n",
-		frame, ++ordinal, type, file ? file : "-", line, caller, context.objectId, context.templateName,
+		frame, ++s_rngOrdinal, type, file ? file : "-", line, caller, context.objectId, context.templateName,
 		context.parentId, context.phase, minimum, maximum, result, raw, advancesLogicRng ? 1 : 0);
 }
 
@@ -201,12 +211,37 @@ void RetailTestSwitches::setupGame(GameInfo& game)
 {
 	if (!testing())
 		return;
-	static Bool applied = FALSE;
-	static const TestSwitch setting("GENERALSX_TEST_SETUP");
-	const char* value = setting.get();
-	if (!value || applied)
+	if (s_setupApplied)
 		return;
-	applied = TRUE;
+	if (RetailTestCommands::scenesActive() && !s_hasBaseGame)
+	{
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			if (const GameSlot* slot = game.getSlot(i))
+				s_baseSlots[i] = *slot;
+		}
+		s_baseLocalIP = game.getLocalIP();
+		s_hasBaseGame = TRUE;
+	}
+	const char* value = nullptr;
+	if (s_hasSceneSetup)
+	{
+		value = s_sceneSetup.empty() ? nullptr : s_sceneSetup.c_str();
+	}
+	else if (RetailTestCommands::scenesActive())
+	{
+		game.setSeed(RetailTestCommands::initialSceneSeed());
+		const char* sceneSetup = RetailTestCommands::initialSceneSetup();
+		value = (sceneSetup && *sceneSetup) ? sceneSetup : nullptr;
+	}
+	else
+	{
+		static const TestSwitch setting("GENERALSX_TEST_SETUP");
+		value = setting.get();
+	}
+	if (!value)
+		return;
+	s_setupApplied = TRUE;
 	std::array<std::optional<Int>, MAX_SLOTS> starts{};
 	bool hasExplicitStart = false;
 	for (const std::string& entry : split(value, ';'))
@@ -396,10 +431,9 @@ void RetailTestSwitches::loadMapINIParticles()
 	if (!testing())
 		return;
 	static const TestSwitch setting("GENERALSX_TEST_MAP_INI_PARTICLES");
-	static Bool loaded = FALSE;
-	if (loaded || !setting.get())
+	if (s_mapIniParticlesLoaded || !setting.get())
 		return;
-	loaded = TRUE;
+	s_mapIniParticlesLoaded = TRUE;
 	const Int initialized = RetailINIStartup::loadSubsystem("TheFXParticleSystemManager");
 	std::fprintf(stderr, "TEST map-ini retail particle definitions initialized=%d\n", initialized);
 }
@@ -425,12 +459,11 @@ void RetailTestSwitches::exitSkirmish(UnsignedInt frame)
 {
 	if (!testing())
 		return;
-	static Bool exited = FALSE;
 	static const TestSwitch setting("GENERALSX_TEST_EXIT_SKIRMISH_AT");
 	const char* value = setting.get();
-	if (exited || !value || std::strtoul(value, nullptr, 10) != frame || TheGameLogic->getGameMode() != GAME_SKIRMISH)
+	if (s_skirmishExited || !value || std::strtoul(value, nullptr, 10) != frame || TheGameLogic->getGameMode() != GAME_SKIRMISH)
 		return;
-	exited = TRUE;
+	s_skirmishExited = TRUE;
 	TheGameLogic->exitGame();
 }
 
@@ -447,10 +480,9 @@ void RetailTestSwitches::replayCleared(UnsignedInt frame)
 
 void RetailTestSwitches::returnMenuDrawn(GameWindow* window)
 {
-	static Bool escaped = FALSE;
-	if (!s_replayCleared || escaped)
+	if (!s_replayCleared || s_returnMenuEscaped)
 		return;
-	escaped = TRUE;
+	s_returnMenuEscaped = TRUE;
 	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ESC, KEY_STATE_DOWN);
 	std::fprintf(stderr, "TEST followup replay return menu drew and received Escape\n");
 }
@@ -502,4 +534,29 @@ void RetailTestSwitches::removeSpellBook()
 	}
 	std::fprintf(stderr, "TEST save-load removed spellbook id=%u next=%u\n", removed,
 		static_cast<UnsignedInt>(TheGameLogic->getObjectIDCounter()));
+}
+
+void RetailTestSwitches::resetForScene(const char* setup)
+{
+	s_setupApplied = FALSE;
+	s_mapIniParticlesLoaded = FALSE;
+	s_skirmishExited = FALSE;
+	s_returnMenuEscaped = FALSE;
+	s_replayCleared = FALSE;
+	s_rngPreviousFrame = 0;
+	s_rngOrdinal = 0;
+	s_hasSceneSetup = TRUE;
+	s_sceneSetup = setup ? setup : "";
+}
+
+void RetailTestSwitches::restoreSceneBaseGame(GameInfo& game)
+{
+	if (!s_hasBaseGame)
+		return;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (GameSlot* slot = game.getSlot(i))
+			*slot = s_baseSlots[i];
+	}
+	game.setLocalIP(s_baseLocalIP);
 }

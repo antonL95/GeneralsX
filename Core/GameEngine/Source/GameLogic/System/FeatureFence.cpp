@@ -48,16 +48,17 @@ const std::string rowsPath = [] {
 	return value ? std::string(value) : std::string();
 }();
 
+FenceState s_fence;
+
 FenceState& state()
 {
-	static FenceState fence;
 	const UnsignedInt frame = TheGameLogic->getFrame();
-	if (frame < fence.frame)
-		fence = FenceState{};
-	if (frame != fence.frame)
-		fence.reported.clear();
-	fence.frame = frame;
-	return fence;
+	if (frame < s_fence.frame)
+		s_fence = FenceState{};
+	if (frame != s_fence.frame)
+		s_fence.reported.clear();
+	s_fence.frame = frame;
+	return s_fence;
 }
 
 const char* eventName(FenceEvent kind)
@@ -253,5 +254,10 @@ ScopedActor::~ScopedActor()
 {
 	if (m_active)
 		state().actor = m_previous;
+}
+
+void resetForScene()
+{
+	s_fence = FenceState{};
 }
 }
