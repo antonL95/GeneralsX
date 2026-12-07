@@ -306,9 +306,25 @@ void W3DPropBuffer::removePropsForConstruction(const Coord3D* pos, const Geometr
 //=============================================================================
 void W3DPropBuffer::notifyShroudChanged()
 {
-	Int i;
-	for (i=0; i<m_numProps; i++) {
-		m_props[i].ss = ThePartitionManager?OBJECTSHROUD_INVALID:OBJECTSHROUD_CLEAR;
+	m_shroudDirty.store(true, std::memory_order_release);
+}
+
+void W3DPropBuffer::prepareDraw()
+{
+	const Bool terrainSmoke = std::getenv("GENERALSX_ASSET_SMOKE_TERRAIN") &&
+		std::getenv("GENERALSX_ASSET_SMOKE_VEGETATION");
+	const Bool shroudDirty = m_shroudDirty.exchange(false, std::memory_order_acq_rel);
+	const Int localPlayerIndex = (!terrainSmoke && ThePlayerList && ThePartitionManager)
+		? rts::getObservedOrLocalPlayerIndex_Safe()
+		: -1;
+	for (Int i = 0; i < m_numProps; ++i)
+	{
+		if (m_props[i].m_robj == nullptr)
+			continue;
+		if (terrainSmoke || !ThePlayerList || !ThePartitionManager)
+			m_props[i].ss = OBJECTSHROUD_CLEAR;
+		else if (shroudDirty || m_props[i].ss == OBJECTSHROUD_INVALID)
+			m_props[i].ss = ThePartitionManager->getPropShroudStatusForPlayer(localPlayerIndex, &m_props[i].location);
 	}
 }
 
@@ -324,8 +340,6 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 {
 	USE_PERF_TIMER(Prop_Render)
 
-	const Bool terrainSmoke = std::getenv("GENERALSX_ASSET_SMOKE_TERRAIN") &&
-		std::getenv("GENERALSX_ASSET_SMOKE_VEGETATION");
 	Int i;
 	if (m_doCull) {
 		cull(&rinfo.Camera);
@@ -361,13 +375,6 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 		}
 		if (m_props[i].m_robj==nullptr) {
 			continue;
-		}
-		if (terrainSmoke || !ThePlayerList || !ThePartitionManager) {
-			m_props[i].ss = OBJECTSHROUD_CLEAR;
-		}
-		if (m_props[i].ss == OBJECTSHROUD_INVALID) {
-			const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
-			m_props[i].ss = ThePartitionManager->getPropShroudStatusForPlayer(localPlayerIndex, &m_props[i].location);
 		}
 		if (m_props[i].ss >= OBJECTSHROUD_SHROUDED) {
 			continue;

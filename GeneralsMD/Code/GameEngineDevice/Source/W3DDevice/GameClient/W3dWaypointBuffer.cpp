@@ -151,381 +151,311 @@ void W3DWaypointBuffer::renderNode(const Vector3 &position, RenderInfoClass &rin
 	WW3D::Render(*m_waypointNodeRobj, rinfo);
 }
 
-void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
+void W3DWaypointBuffer::prepareDraw()
 {
+	m_preparedNodes.clear();
+	m_preparedLines.clear();
+	if (!TheInGameUI)
+		return;
 
-  if ( ! TheInGameUI )
-    return;
+	const Vector3 defaultColor(0.25f, 0.5f, 1.0f);
+	const Real defaultWidth = 1.5f;
+	Vector3 points[MAX_DISPLAY_NODES + 1];
 
-
-  setDefaultLineStyle();
-
-
-
-	if( TheInGameUI->isInWaypointMode() )
+	if (TheInGameUI->isInWaypointMode())
 	{
-		//Create a default light environment with no lights and only full ambient.
-		//@todo: Fix later by copying default scene light environment from W3DScene.cpp.
-		LightEnvironmentClass lightEnv;
-		lightEnv.Reset(Vector3(0,0,0), Vector3(1.0f,1.0f,1.0f));
-		lightEnv.Pre_Render_Update(rinfo.Camera.Get_Transform());
-		RenderInfoClass localRinfo(rinfo.Camera);
-		localRinfo.light_environment=&lightEnv;
-		Vector3 points[ MAX_DISPLAY_NODES + 1 ]; //Lines have nodes + 1 points.
-
 		const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
-		Drawable *draw;
-		for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
+		for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
 		{
-			draw = *it;
+			Drawable *draw = *it;
 			Object *obj = draw->getObject();
 			Int numPoints = 1;
-			if( obj && ! obj->isKindOf( KINDOF_IGNORED_IN_GUI ))//so mobs and stuff sont make a gazillion lines
+			if (obj && !obj->isKindOf(KINDOF_IGNORED_IN_GUI))
 			{
 				AIUpdateInterface *ai = obj->getAI();
 				Int goalSize = ai ? ai->friend_getWaypointGoalPathSize() : 0;
 				Int gpIdx = ai ? ai->friend_getCurrentGoalPathIndex() : 0;
-				if( ai && gpIdx >= 0 && gpIdx < goalSize )
+				if (ai && gpIdx >= 0 && gpIdx < goalSize)
 				{
 					const Coord3D *pos = obj->getPosition();
-					points[ 0 ].Set( Vector3( pos->x, pos->y, pos->z ) );
+					points[0].Set(Vector3(pos->x, pos->y, pos->z));
 
-					for( int i = gpIdx; i < goalSize; i++ )
+					for (int i = gpIdx; i < goalSize; i++)
 					{
-						const Coord3D *waypoint = ai->friend_getGoalPathPosition( i );
-						if( waypoint )
+						const Coord3D *waypoint = ai->friend_getGoalPathPosition(i);
+						if (waypoint)
 						{
-							//Render line from previous point to current node.
-
-							if( numPoints < MAX_DISPLAY_NODES + 1 )
+							if (numPoints < MAX_DISPLAY_NODES + 1)
 							{
-								points[ numPoints ].Set( Vector3( waypoint->x, waypoint->y, waypoint->z ) );
+								points[numPoints].Set(Vector3(waypoint->x, waypoint->y, waypoint->z));
 								numPoints++;
 							}
-
-							renderNode(Vector3(waypoint->x,waypoint->y,waypoint->z), localRinfo);
+							m_preparedNodes.push_back(Vector3(waypoint->x, waypoint->y, waypoint->z));
 						}
 					}
-					//Now render the lines in one pass!
-					m_line->Set_Points( numPoints, points );
-					m_line->Render( localRinfo );
+					PreparedLine line{defaultColor, defaultWidth, {points, points + numPoints}};
+					m_preparedLines.push_back(std::move(line));
 				}
 			}
 		}
+		return;
 	}
-	else // maybe we want to draw rally points, then?
+
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
 	{
-		//Create a default light environment with no lights and only full ambient.
-		//@todo: Fix later by copying default scene light environment from W3DScene.cpp.
-		LightEnvironmentClass lightEnv;
-		lightEnv.Reset(Vector3(0,0,0), Vector3(1.0f,1.0f,1.0f));
-		lightEnv.Pre_Render_Update(rinfo.Camera.Get_Transform());
-		RenderInfoClass localRinfo(rinfo.Camera);
-		localRinfo.light_environment=&lightEnv;
-		Vector3 points[ MAX_DISPLAY_NODES + 1 ]; //Lines have nodes + 1 points.
+		Drawable *draw = *it;
+		Object *obj = draw->getObject();
+		Int numPoints = 0;
+		if (!obj)
+			continue;
+		if (obj->getControllingPlayer() != rts::getObservedOrLocalPlayer())
+			continue;
 
-		const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
-		Drawable *draw;
-		for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
+		if (obj->isKindOf(KINDOF_REVEALS_ENEMY_PATHS))
 		{
-			draw = *it;
-			Object *obj = draw->getObject();
-
-			Int numPoints = 0;
-			if( obj )
+			DrawableID enemyID = TheInGameUI->getMousedOverDrawableID();
+			Drawable *enemyDraw = TheGameClient->findDrawableByID(enemyID);
+			if (enemyDraw)
 			{
-				if ( obj->getControllingPlayer() != rts::getObservedOrLocalPlayer())
-					continue;
-
-
-
-        // WAIT! before we go browsing the drawable list for buildings that want to draw their rally points
-        // lets test for that very special case of having a listeningoutpost selected, and some enemy drawable moused-over
-        if ( obj->isKindOf( KINDOF_REVEALS_ENEMY_PATHS ) )
-        {
-
-          DrawableID enemyID = TheInGameUI->getMousedOverDrawableID();
-          Drawable *enemyDraw = TheGameClient->findDrawableByID( enemyID );
-          if ( enemyDraw )
-          {
-            Object *enemy = enemyDraw->getObject();
-            if ( enemy )
-            {
-              if ( enemy->getRelationship( obj ) == ENEMIES )
-              {
-
-                Coord3D delta = *obj->getPosition();
-                delta.sub( *enemy->getPosition() );
-                if ( delta.length() <= obj->getVisionRange() ) // is listening outpost close enough to do this?
-                {
-
-
-                  //////////////////////////////////////////////////////////////////////
-                  AIUpdateInterface *ai = enemy->getAI();
-				          Int goalSize = ai ? ai->friend_getWaypointGoalPathSize() : 0;
-				          Int gpIdx = ai ? ai->friend_getCurrentGoalPathIndex() : 0;
-                  if( ai )
-                  {
-                    Bool lineExists = FALSE;
-
-					          const Coord3D *pos = enemy->getPosition();
-					          points[ numPoints++ ].Set( Vector3( pos->x, pos->y, pos->z ) );
-
-                    if ( gpIdx >= 0 && gpIdx < goalSize )// Ooh, the enemy is in waypoint mode
-				            {
-
-					            for( int i = gpIdx; i < goalSize; i++ )
-					            {
-						            const Coord3D *waypoint = ai->friend_getGoalPathPosition( i );
-						            if( waypoint )
-						            {
-							            //Render line from previous point to current node.
-
-							            if( numPoints < MAX_DISPLAY_NODES + 1 )
-							            {
-								            points[ numPoints++ ].Set( Vector3( waypoint->x, waypoint->y, waypoint->z ) );
-							            }
-
-							            renderNode(Vector3(waypoint->x,waypoint->y,waypoint->z), localRinfo);
-                          lineExists = TRUE;
-						            }
-					            }
-                    }
-                    else // then enemy may be moving to a goal position
-                    {
-                      const Coord3D *destinationPoint = ai->getGoalPosition();
-                      if ( destinationPoint->length() > 1.0f )
-                      {
-								        points[ numPoints++ ].Set( Vector3( destinationPoint->x, destinationPoint->y, destinationPoint->z ) );
-							          renderNode(Vector3(destinationPoint->x,destinationPoint->y,destinationPoint->z), localRinfo);
-                        lineExists = TRUE;
-                      }
-                    }
-
-                    if ( lineExists )
-                    {
-					            //Now render the lines in one pass!
-
-                      m_line->Set_Color( Vector3( 0.95f, 0.5f, 0.0f ) );
-                      m_line->Set_Width( 3.0f );
-
-					            m_line->Set_Points( numPoints, points );
-					            m_line->Render( localRinfo );
-                    }
-                  }
-                  //////////////////////////////////////////////////////////////////////
-
-
-
-
-                }
-              }
-            }
-          }
-
-          break;// dont even bother with the rest, since this one listening outpost satisfies the single path-line limit
-        }
-
-
-
-
-				ExitInterface *exitInterface = obj->getObjectExitInterface();
-				if( exitInterface )
+				Object *enemy = enemyDraw->getObject();
+				if (enemy && enemy->getRelationship(obj) == ENEMIES)
 				{
-
-					Coord3D exitPoint;
-					if ( ! exitInterface->getExitPosition(exitPoint))
-						exitPoint = *obj->getPosition();
-
-					points[ numPoints ].Set( Vector3( exitPoint.x, exitPoint.y, exitPoint.z ) );
-					numPoints++;
-
-					Bool boxWrap = TRUE;
-					Coord3D naturalRallyPoint;
-					if (exitInterface->getNaturalRallyPoint(naturalRallyPoint, FALSE))//FALSE means "without the extra offset"
+					Coord3D delta = *obj->getPosition();
+					delta.sub(*enemy->getPosition());
+					if (delta.length() <= obj->getVisionRange())
 					{
-						if( !naturalRallyPoint.equals( exitPoint ) )
+						AIUpdateInterface *ai = enemy->getAI();
+						Int goalSize = ai ? ai->friend_getWaypointGoalPathSize() : 0;
+						Int gpIdx = ai ? ai->friend_getCurrentGoalPathIndex() : 0;
+						if (ai)
 						{
-							points[ numPoints ].Set( Vector3( naturalRallyPoint.x, naturalRallyPoint.y, naturalRallyPoint.z ) );
-							numPoints++;
+							Bool lineExists = FALSE;
+							const Coord3D *pos = enemy->getPosition();
+							points[numPoints++].Set(Vector3(pos->x, pos->y, pos->z));
+
+							if (gpIdx >= 0 && gpIdx < goalSize)
+							{
+								for (int i = gpIdx; i < goalSize; i++)
+								{
+									const Coord3D *waypoint = ai->friend_getGoalPathPosition(i);
+									if (waypoint)
+									{
+										if (numPoints < MAX_DISPLAY_NODES + 1)
+											points[numPoints++].Set(Vector3(waypoint->x, waypoint->y, waypoint->z));
+										m_preparedNodes.push_back(Vector3(waypoint->x, waypoint->y, waypoint->z));
+										lineExists = TRUE;
+									}
+								}
+							}
+							else
+							{
+								const Coord3D *destinationPoint = ai->getGoalPosition();
+								if (destinationPoint->length() > 1.0f)
+								{
+									points[numPoints++].Set(Vector3(destinationPoint->x, destinationPoint->y, destinationPoint->z));
+									m_preparedNodes.push_back(Vector3(destinationPoint->x, destinationPoint->y, destinationPoint->z));
+									lineExists = TRUE;
+								}
+							}
+
+							if (lineExists)
+							{
+								PreparedLine line{Vector3(0.95f, 0.5f, 0.0f), 3.0f, {points, points + numPoints}};
+								m_preparedLines.push_back(std::move(line));
+							}
+						}
+					}
+				}
+			}
+			break;
+		}
+
+		ExitInterface *exitInterface = obj->getObjectExitInterface();
+		if (!exitInterface)
+			continue;
+
+		Coord3D exitPoint;
+		if (!exitInterface->getExitPosition(exitPoint))
+			exitPoint = *obj->getPosition();
+
+		points[numPoints].Set(Vector3(exitPoint.x, exitPoint.y, exitPoint.z));
+		numPoints++;
+
+		Bool boxWrap = TRUE;
+		Coord3D naturalRallyPoint;
+		if (exitInterface->getNaturalRallyPoint(naturalRallyPoint, FALSE))
+		{
+			if (!naturalRallyPoint.equals(exitPoint))
+			{
+				points[numPoints].Set(Vector3(naturalRallyPoint.x, naturalRallyPoint.y, naturalRallyPoint.z));
+				numPoints++;
+			}
+			else
+			{
+				boxWrap = FALSE;
+			}
+		}
+		else
+			continue;
+
+		const Coord3D *rallyPoint = exitInterface->getRallyPoint();
+		if (!rallyPoint)
+			continue;
+
+		if (boxWrap)
+		{
+			const GeometryInfo& geom = obj->getGeometryInfo();
+			const Coord3D *ctr = obj->getPosition();
+			Coord3D NRPDelta;
+			NRPDelta.x = naturalRallyPoint.x - exitPoint.x;
+			NRPDelta.y = naturalRallyPoint.y - exitPoint.y;
+			NRPDelta.z = 0.0f;
+
+			Coord3D wayOutPoint = NRPDelta;
+			wayOutPoint.normalize();
+			wayOutPoint.scale(99999.9f);
+			Real wayOutLength = wayOutPoint.length();
+			wayOutPoint.add(naturalRallyPoint);
+
+			Coord3D rallyToWayOutDelta = wayOutPoint;
+			rallyToWayOutDelta.sub(*rallyPoint);
+			if ((100.0f + rallyToWayOutDelta.length()) > wayOutLength)
+			{
+				wayOutPoint.normalize();
+				Coord3D NRPToRPDelta = naturalRallyPoint;
+				NRPToRPDelta.sub(*rallyPoint);
+				NRPToRPDelta.normalize();
+				Real dot = NRPToRPDelta.x * wayOutPoint.x + NRPToRPDelta.y * wayOutPoint.y;
+				if (dot > 0)
+				{
+					Real angle = obj->getOrientation();
+					Real c = (Real)cos(angle);
+					Real s = (Real)sin(angle);
+
+					Coord3D NRPToCtrDelta;
+					NRPToCtrDelta.x = naturalRallyPoint.x - ctr->x;
+					NRPToCtrDelta.y = naturalRallyPoint.y - ctr->y;
+					NRPToCtrDelta.x = 0.0f;
+
+					Real exc = geom.getMajorRadius() * c;
+					Real eyc = geom.getMinorRadius() * c;
+					Real exs = geom.getMajorRadius() * s;
+					Real eys = geom.getMinorRadius() * s;
+
+					Coord2D corners[4];
+					corners[0].x = ctr->x - exc - eys;
+					corners[0].y = ctr->y + eyc - exs;
+					corners[1].x = ctr->x + exc - eys;
+					corners[1].y = ctr->y + eyc + exs;
+					corners[2].x = ctr->x + exc + eys;
+					corners[2].y = ctr->y - eyc + exs;
+					corners[3].x = ctr->x - exc + eys;
+					corners[3].y = ctr->y - eyc - exs;
+
+					Coord2D *pNearElbow = nullptr;
+					Coord2D *pFarElbow = nullptr;
+					Coord2D *nearCandidate = nullptr;
+					Coord3D cornerToRPDelta, cornerToExitDelta;
+					cornerToRPDelta.z = 0.0f;
+					cornerToExitDelta.z = 0.0f;
+					Real elbowDistanceNear = 99999.9f;
+					Real elbowDistanceFar = 99999.9f;
+
+					for (UnsignedInt cornerIndex = 0; cornerIndex < 4; ++cornerIndex)
+					{
+						nearCandidate = &corners[cornerIndex];
+						cornerToExitDelta.x = exitPoint.x - nearCandidate->x;
+						cornerToExitDelta.y = exitPoint.y - nearCandidate->y;
+						cornerToExitDelta.normalize();
+
+						dot = cornerToExitDelta.x * wayOutPoint.x + cornerToExitDelta.y * wayOutPoint.y;
+						if (dot < 0.0f)
+						{
+							cornerToRPDelta.x = rallyPoint->x - nearCandidate->x;
+							cornerToRPDelta.y = rallyPoint->y - nearCandidate->y;
+							if (cornerToRPDelta.length() < elbowDistanceNear)
+							{
+								elbowDistanceNear = cornerToRPDelta.length();
+								pNearElbow = nearCandidate;
+							}
 						}
 						else
 						{
-							//Helipad rally point -- so don't use box wrapping.
-							boxWrap = FALSE;
-						}
-					}
-					else
-						continue; //next drawable
-
-					const Coord3D *rallyPoint = exitInterface->getRallyPoint();
-					if( rallyPoint )
-					{
-						if( boxWrap )
-						{
-
-							//test to se whether the rally point flanks the side of the natural rally point
-							//to do this we find the two corners of the geometry extents that are nearest the natural rally point
-							// these define the natural rally point edge
-							// an intermediate point should be inserted at the corner nearest the rally point
-							const GeometryInfo& geom = obj->getGeometryInfo();
-							const Coord3D *ctr = obj->getPosition();
-							Coord3D NRPDelta;
-							NRPDelta.x = naturalRallyPoint.x - exitPoint.x;
-							NRPDelta.y = naturalRallyPoint.y - exitPoint.y;
-							NRPDelta.z = 0.0f;
-
-
-							//This is a quick idiot test to se whether the rally line needs to wrap the box at all
-							Coord3D wayOutPoint = NRPDelta;
-							wayOutPoint.normalize();
-							wayOutPoint.scale( 99999.9f );
-							Real wayOutLength = wayOutPoint.length();
-							wayOutPoint.add(naturalRallyPoint);
-
-
-							//if the rallypoint is closer to the wayoutpoint than it is to the natural rally point then we definitely do not wrap
-							Coord3D rallyToWayOutDelta = wayOutPoint;
-							rallyToWayOutDelta.sub(*rallyPoint);
-							if ( (100.0f + rallyToWayOutDelta.length()) > wayOutLength)
+							cornerToRPDelta.x = rallyPoint->x - nearCandidate->x;
+							cornerToRPDelta.y = rallyPoint->y - nearCandidate->y;
+							if (cornerToRPDelta.length() < elbowDistanceFar)
 							{
-
-								//if we passed the above idiot test, now lets be sure by testing the dotproduct of the rp against the wayoutpoint
-								wayOutPoint.normalize();// a normal shooting straight out the door
-								//next comes the delta between the NRP and the RP
-								Coord3D NRPToRPDelta = naturalRallyPoint;
-								NRPToRPDelta.sub(*rallyPoint);
-								NRPToRPDelta.normalize();
-								Real dot = NRPToRPDelta.x * wayOutPoint.x + NRPToRPDelta.y * wayOutPoint.y;
-								if (dot > 0)
-								{
-
-									Real angle = obj->getOrientation();
-									Real c = (Real)cos(angle);
-									Real s = (Real)sin(angle);
-
-									Coord3D NRPToCtrDelta;
-									NRPToCtrDelta.x = naturalRallyPoint.x - ctr->x;
-									NRPToCtrDelta.y = naturalRallyPoint.y - ctr->y;
-									NRPToCtrDelta.x = 0.0f;
-
-									Real exc = geom.getMajorRadius() * c;
-									Real eyc = geom.getMinorRadius() * c;
-									Real exs = geom.getMajorRadius() * s;
-									Real eys = geom.getMinorRadius() * s;
-
-									Coord2D corners[ 4 ];
-
-									corners[0].x = ctr->x - exc - eys;
-									corners[0].y = ctr->y + eyc - exs;
-									corners[1].x = ctr->x + exc - eys;
-									corners[1].y = ctr->y + eyc + exs;
-									corners[2].x = ctr->x + exc + eys;
-									corners[2].y = ctr->y - eyc + exs;
-									corners[3].x = ctr->x - exc + eys;
-									corners[3].y = ctr->y - eyc - exs;
-
-									Coord2D *pNearElbow = nullptr;//find the closest corner to the rallyPoint same end as door
-									Coord2D *pFarElbow = nullptr; //find the closest corner to the rallypoint away from door
-									Coord2D *nearCandidate = nullptr;
-									Coord3D cornerToRPDelta, cornerToExitDelta;
-									cornerToRPDelta.z = 0.0f;
-									cornerToExitDelta.z = 0.0f;
-									Real elbowDistanceNear = 99999.9f;
-									Real elbowDistanceFar = 99999.9f;
-
-									for (UnsignedInt cornerIndex = 0; cornerIndex < 4; ++ cornerIndex)
-									{
-										nearCandidate = &corners[cornerIndex];//for quicker array access
-										cornerToExitDelta.x = exitPoint.x - nearCandidate->x;
-										cornerToExitDelta.y = exitPoint.y - nearCandidate->y;
-										cornerToExitDelta.normalize();
-
-										dot = cornerToExitDelta.x * wayOutPoint.x + cornerToExitDelta.y * wayOutPoint.y;
-										if ( dot < 0.0f )
-										{
-											cornerToRPDelta.x = rallyPoint->x - nearCandidate->x;
-											cornerToRPDelta.y = rallyPoint->y - nearCandidate->y;
-											if (cornerToRPDelta.length() < elbowDistanceNear)
-											{
-												elbowDistanceNear = cornerToRPDelta.length();
-												pNearElbow = nearCandidate;
-											}
-										}
-										else
-										{
-											cornerToRPDelta.x = rallyPoint->x - nearCandidate->x;
-											cornerToRPDelta.y = rallyPoint->y - nearCandidate->y;
-											if (cornerToRPDelta.length() < elbowDistanceFar)
-											{
-												elbowDistanceFar = cornerToRPDelta.length();
-												pFarElbow = nearCandidate;
-											}
-										}
-
-
-
-									}
-
-									if (pNearElbow)//did we find a nearest corner?
-									{
-										renderNode(Vector3(pNearElbow->x,pNearElbow->y,ctr->z), localRinfo);
-										points[ numPoints ].Set( Vector3( pNearElbow->x, pNearElbow->y, ctr->z ) );
-										numPoints++;
-
-
-										//and for that matter did we find a far side corner?
-										if (pFarElbow)//did we find a nearest corner?
-										{
-											// but let's test the dot of the first elbow against the rally point to find out
-											//whethet the rally point wraps around this one, too
-											Coord3D firstElbowDelta;
-											firstElbowDelta.x = naturalRallyPoint.x - pNearElbow->x;
-											firstElbowDelta.y = naturalRallyPoint.y - pNearElbow->y;
-											firstElbowDelta.z = 0.0f;
-											firstElbowDelta.normalize();
-
-											Coord3D firstToRPDelta;
-											firstToRPDelta.x = pNearElbow->x - rallyPoint->x;
-											firstToRPDelta.y = pNearElbow->y - rallyPoint->y;
-											firstToRPDelta.z = 0.0f;
-											firstToRPDelta.normalize();
-
-											dot = firstToRPDelta.x * firstElbowDelta.x + firstToRPDelta.y * firstElbowDelta.y;
-											if (dot < 0)// we have a second elbow
-											{
-												renderNode(Vector3(pFarElbow->x,pFarElbow->y,ctr->z), localRinfo);
-												points[ numPoints ].Set( Vector3( pFarElbow->x, pFarElbow->y, ctr->z ) );
-												numPoints++;
-											}
-										}
-
-									}
-
-								}
-
+								elbowDistanceFar = cornerToRPDelta.length();
+								pFarElbow = nearCandidate;
 							}
 						}
+					}
 
-						// Finally draw the line out to the RallyPoint
-						points[ numPoints ].Set( Vector3( rallyPoint->x, rallyPoint->y, rallyPoint->z ) );
+					if (pNearElbow)
+					{
+						m_preparedNodes.push_back(Vector3(pNearElbow->x, pNearElbow->y, ctr->z));
+						points[numPoints].Set(Vector3(pNearElbow->x, pNearElbow->y, ctr->z));
 						numPoints++;
 
+						if (pFarElbow)
+						{
+							Coord3D firstElbowDelta;
+							firstElbowDelta.x = naturalRallyPoint.x - pNearElbow->x;
+							firstElbowDelta.y = naturalRallyPoint.y - pNearElbow->y;
+							firstElbowDelta.z = 0.0f;
+							firstElbowDelta.normalize();
+
+							Coord3D firstToRPDelta;
+							firstToRPDelta.x = pNearElbow->x - rallyPoint->x;
+							firstToRPDelta.y = pNearElbow->y - rallyPoint->y;
+							firstToRPDelta.z = 0.0f;
+							firstToRPDelta.normalize();
+
+							dot = firstToRPDelta.x * firstElbowDelta.x + firstToRPDelta.y * firstElbowDelta.y;
+							if (dot < 0)
+							{
+								m_preparedNodes.push_back(Vector3(pFarElbow->x, pFarElbow->y, ctr->z));
+								points[numPoints].Set(Vector3(pFarElbow->x, pFarElbow->y, ctr->z));
+								numPoints++;
+							}
+						}
 					}
-					else
-						continue;
-
-					renderNode(Vector3(naturalRallyPoint.x,naturalRallyPoint.y,naturalRallyPoint.z), localRinfo);
-
-
-					m_line->Set_Points( numPoints, points );
-					m_line->Render( localRinfo );
-
 				}
-
 			}
 		}
 
+		points[numPoints].Set(Vector3(rallyPoint->x, rallyPoint->y, rallyPoint->z));
+		numPoints++;
+		m_preparedNodes.push_back(Vector3(naturalRallyPoint.x, naturalRallyPoint.y, naturalRallyPoint.z));
+		PreparedLine line{defaultColor, defaultWidth, {points, points + numPoints}};
+		m_preparedLines.push_back(std::move(line));
+	}
+}
+
+void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
+{
+	if (m_preparedNodes.empty() && m_preparedLines.empty())
+		return;
+
+	setDefaultLineStyle();
+	LightEnvironmentClass lightEnv;
+	lightEnv.Reset(Vector3(0, 0, 0), Vector3(1.0f, 1.0f, 1.0f));
+	lightEnv.Pre_Render_Update(rinfo.Camera.Get_Transform());
+	RenderInfoClass localRinfo(rinfo.Camera);
+	localRinfo.light_environment = &lightEnv;
+
+	for (const Vector3 &nodePos : m_preparedNodes)
+		renderNode(nodePos, localRinfo);
+
+	for (const PreparedLine &line : m_preparedLines)
+	{
+		if (!m_line || line.points.empty())
+			continue;
+		m_line->Set_Color(line.color);
+		m_line->Set_Width(line.width);
+		m_line->Set_Points(static_cast<Int>(line.points.size()), const_cast<Vector3 *>(line.points.data()));
+		m_line->Render(localRinfo);
 	}
 }
 

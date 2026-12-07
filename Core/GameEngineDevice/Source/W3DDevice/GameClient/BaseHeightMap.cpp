@@ -2768,6 +2768,10 @@ void BaseHeightMapRenderObjClass::prepareDraw()
 		m_treeBuffer->prepareDraw();
 	if (m_map && Scene && m_bridgeBuffer)
 		m_bridgeBuffer->prepareDraw();
+	if (m_map && m_propBuffer)
+		m_propBuffer->prepareDraw();
+	if (m_waypointBuffer)
+		m_waypointBuffer->prepareDraw();
 	if (m_shroud)
 		m_shroud->prepareDraw();
 }

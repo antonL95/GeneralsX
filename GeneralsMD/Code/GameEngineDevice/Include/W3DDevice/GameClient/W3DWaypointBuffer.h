@@ -61,6 +61,7 @@
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
 #include "Common/GameType.h"
+#include <vector>
 
 class SegmentedLineClass;
 
@@ -72,15 +73,24 @@ public:
 	W3DWaypointBuffer();
 	~W3DWaypointBuffer();
 
+	void prepareDraw();
 	void drawWaypoints(RenderInfoClass &rinfo);
 	void freeWaypointBuffers();
 
 
 private:
+	struct PreparedLine
+	{
+		Vector3 color;
+		Real width;
+		std::vector<Vector3> points;
+	};
 	void renderNode(const Vector3 &position, RenderInfoClass &rinfo);
-  void setDefaultLineStyle();
+	void setDefaultLineStyle();
 
 	RenderObjClass *m_waypointNodeRobj;
 	SegmentedLineClass *m_line;
 	TextureClass *m_texture;
+	std::vector<Vector3> m_preparedNodes;
+	std::vector<PreparedLine> m_preparedLines;
 };
