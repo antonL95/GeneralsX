@@ -1,0 +1,88 @@
+#include "W3DDevice/GameClient/W3DRenderThread.h"
+
+#include "WW3D2/dx8wrapper.h"
+#include "WWLib/refcount.h"
+#include "WWLib/rtaccessrecorder.h"
+#include "WWLib/thread.h"
+
+#include <condition_variable>
+#include <mutex>
+
+W3DRenderThread::W3DRenderThread(std::function<void()> drawFrame)
+	: m_drawFrame(std::move(drawFrame))
+{
+}
+
+W3DRenderThread::~W3DRenderThread()
+{
+	stop();
+}
+
+void W3DRenderThread::start()
+{
+	if (m_running.load(std::memory_order_acquire))
+		return;
+	std::mutex startMutex;
+	std::condition_variable startCv;
+	bool started = false;
+	m_thread = std::thread([this, &startMutex, &startCv, &started]
+	{
+		const unsigned tid = ThreadClass::_Get_Current_Thread_ID();
+		m_renderThreadId.store(tid, std::memory_order_release);
+		RefCountClass::Set_Deferred_Delete_Thread(std::this_thread::get_id());
+		{
+			std::lock_guard<std::mutex> lock(startMutex);
+			started = true;
+		}
+		startCv.notify_one();
+		run();
+		RefCountClass::Clear_Deferred_Delete_Thread();
+	});
+	{
+		std::unique_lock<std::mutex> lock(startMutex);
+		startCv.wait(lock, [&started] { return started; });
+	}
+	m_running.store(true, std::memory_order_release);
+}
+
+void W3DRenderThread::submitFrame()
+{
+	if (!m_running.load(std::memory_order_acquire))
+		return;
+	m_slot.waitIdle();
+	DX8Wrapper::Set_Render_Thread_ID(m_renderThreadId.load(std::memory_order_acquire));
+	m_slot.submit(m_nextFrame++);
+}
+
+void W3DRenderThread::waitForDraw()
+{
+	if (!m_running.load(std::memory_order_acquire))
+		return;
+	m_slot.waitIdle();
+	DX8Wrapper::Set_Render_Thread_ID(DX8Wrapper::_Get_Main_Thread_ID());
+}
+
+void W3DRenderThread::stop()
+{
+	if (!m_running.exchange(false, std::memory_order_acq_rel))
+		return;
+	m_slot.waitIdle();
+	m_slot.stop();
+	if (m_thread.joinable())
+		m_thread.join();
+	DX8Wrapper::Set_Render_Thread_ID(DX8Wrapper::_Get_Main_Thread_ID());
+}
+
+void W3DRenderThread::run()
+{
+	const unsigned tid = m_renderThreadId.load(std::memory_order_acquire);
+	uint64_t frame = 0;
+	while (m_slot.waitForWork(frame))
+	{
+		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
+		DX8Wrapper::Set_Render_Thread_ID(tid);
+		if (m_drawFrame)
+			m_drawFrame();
+		m_slot.finish(frame);
+	}
+}

@@ -47,6 +47,7 @@
 class VideoBuffer;
 struct W3DVideoFrameData;
 class W3DDebugDisplay;
+class W3DRenderThread;
 class DisplayString;
 class W3DAssetManager;
 class LightClass;
@@ -108,7 +109,8 @@ public:
 	Bool isRenderThreadQuiesced() const { return m_renderQuiesceDepth > 0; }
 	void processWindowResize() override;
 	Bool prepareFrozenCameraPass() override;
-	virtual void draw() override;  ///< redraw the entire display
+	virtual void draw() override;
+	void drawFrame();
 
 	/// @todo Replace these light management routines with a LightManager singleton
 	virtual void createLightPulse( const Coord3D *pos, const RGBColor *color, Real innerRadius,Real outerRadius,
@@ -291,6 +293,7 @@ protected:
 	DisplayString *m_benchmarkDisplayString;
 	DisplayString *m_cinematicDisplayString = nullptr;
 
-	W3DDebugDisplay *m_nativeDebugDisplay;		///< W3D specific debug display interface
+	W3DDebugDisplay *m_nativeDebugDisplay;
+	std::unique_ptr<W3DRenderThread> m_renderThread;
 
 };

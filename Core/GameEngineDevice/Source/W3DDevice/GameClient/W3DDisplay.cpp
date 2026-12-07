@@ -138,6 +138,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DPostProcess.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DDebugDisplay.h"
+#include "W3DDevice/GameClient/W3DRenderThread.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
 #include "W3DDevice/GameClient/W3DVolumetricShadow.h"
@@ -515,6 +516,13 @@ W3DDisplay::W3DDisplay()
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
+	if (m_renderThread)
+	{
+		m_renderThread->stop();
+		m_renderThread.reset();
+	}
+	RefCountClass::Drain_Deferred_Deletes();
+	DX8Wrapper::Flush_Deferred_Resource_Releases();
 	clearPrepared2D();
 #ifdef SAGE_USE_SDL3
 	if (m_layerCursorHidden)
@@ -2584,8 +2592,6 @@ void W3DDisplay::prepare2D()
 
 void W3DDisplay::finishDraw()
 {
-	for (View *view = m_viewList; view; view = getNextView(view))
-		static_cast<W3DView *>(view)->clearRenderCamera();
 	if (TheGlobalData->m_headless)
 		return;
 #ifdef SAGE_USE_SDL3
@@ -2602,7 +2608,13 @@ void W3DDisplay::finishDraw()
 
 void W3DDisplay::waitForDraw()
 {
+	if (m_renderThread && m_renderThread->isRunning())
+		m_renderThread->waitForDraw();
 	m_frameInFlight = FALSE;
+	for (View *view = m_viewList; view; view = getNextView(view))
+		static_cast<W3DView *>(view)->clearRenderCamera();
+	RefCountClass::Drain_Deferred_Deletes();
+	DX8Wrapper::Flush_Deferred_Resource_Releases();
 	static const Bool logLateTextureInit = std::getenv("GENERALSX_TEST_LATE_TEXTURE_INIT") != nullptr;
 	const unsigned lateTextureInits = TextureClass::Take_Late_Init_Count();
 	if (logLateTextureInit && lateTextureInits > 0)
@@ -2648,12 +2660,14 @@ void W3DDisplay::processWindowResize()
 Bool W3DDisplay::prepareFrozenCameraPass()
 {
 	m_frozenCameraPass = FALSE;
-	if (!m_passDrawn || !(TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted()) ||
+	if (!(TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted()) ||
 		TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() ||
 		TheGameLogic->isGamePaused() || TheTacticalView->isCameraMovementFinished())
 		return FALSE;
 
 	waitForDraw();
+	if (!m_passDrawn)
+		return FALSE;
 
 	if (DX8Wrapper::_Get_D3D_Device8() && DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel() == D3D_OK)
 		updateViews();
@@ -3091,7 +3105,19 @@ void W3DDisplay::applyTestRenderSize()
 
 void W3DDisplay::draw()
 {
-	//USE_PERF_TIMER(W3DDisplay_draw)
+	if (m_renderThread && m_renderThread->isRunning() && !isRenderThreadQuiesced())
+	{
+		m_frameInFlight = TRUE;
+		m_renderThread->submitFrame();
+		return;
+	}
+	drawFrame();
+	if (!isRenderThreadQuiesced())
+		m_frameInFlight = TRUE;
+}
+
+void W3DDisplay::drawFrame()
+{
 	const Bool frozenCameraPass = m_frozenCameraPass;
 	m_passDrawn = FALSE;
 
@@ -3670,8 +3696,6 @@ AGAIN:
 		goto AGAIN;
 	}
 #endif
-	if (!isRenderThreadQuiesced())
-		m_frameInFlight = TRUE;
 }
 
 #define LETTER_BOX_FADE_TIME	1000.0f		///1000 ms.
