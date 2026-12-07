@@ -46,6 +46,7 @@
 //----------------------------------------------------------------------------
 
 #include "PreRTS.h"
+#include "WWLib/rtaccessrecorder.h"
 
 #include <fcntl.h>
 // GeneralsX @build BenderAI 12/02/2026 io.h is Windows-specific (file descriptors)
@@ -184,6 +185,7 @@ Bool StreamingArchiveFile::openFromArchive(File *archiveFile, std::mutex& archiv
 	m_curPos = 0;
 
 	const std::lock_guard<std::mutex> lock(archiveMutex);
+	RT_ACCESS_WRITE("FileSystem.archive");
 	if (m_file->seek(offset, File::START) != offset) {
 		return FALSE;
 	}
@@ -225,8 +227,7 @@ Int StreamingArchiveFile::read( void *buffer, Int bytes )
 	}
 
 	const std::lock_guard<std::mutex> lock(*m_archiveMutex);
-	// There shouldn't be a way that this can fail, because we've already verified that the file
-	// contains at least this many bits.
+	RT_ACCESS_WRITE("FileSystem.archive");
 	m_file->seek(m_startingPos + m_curPos, File::START);
 
 	if (bytes + m_curPos > m_size)

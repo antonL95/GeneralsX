@@ -67,6 +67,14 @@ W3DLayerFrame::~W3DLayerFrame()
 	Layer.reset();
 }
 
+void W3DLayerFrame::Prewarm_Effects()
+{
+	if (MeshDraw)
+		MeshDraw->Ensure_Sorted_Program_Loaded();
+	if (Post)
+		Post->Ensure_Lookup_Effect_Loaded();
+}
+
 void W3DLayerFrame::Set_Gamma(float gamma, float bright, float contrast)
 {
 	Render::Gamma_Ramp(gamma, bright, contrast, false, Ramp);

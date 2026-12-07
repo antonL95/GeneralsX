@@ -46,6 +46,7 @@
 //----------------------------------------------------------------------------
 
 #include "PreRTS.h"
+#include "WWLib/rtaccessrecorder.h"
 
 #include <fcntl.h>
 // GeneralsX @build BenderAI 12/02/2026 io.h is Windows-specific (file descriptors)
@@ -234,6 +235,7 @@ Bool RAMFile::openFromArchive(File *archiveFile, std::mutex& archiveMutex, const
 	m_size = size;
 
 	const std::lock_guard<std::mutex> lock(archiveMutex);
+	RT_ACCESS_WRITE("FileSystem.archive");
 	if (archiveFile->seek(offset, File::START) != offset) {
 		return FALSE;
 	}

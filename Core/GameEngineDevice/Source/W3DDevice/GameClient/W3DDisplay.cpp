@@ -2470,7 +2470,10 @@ void W3DDisplay::prepareDraw()
 			primaryW3DView ? primaryW3DView->get3DCamera() : nullptr);
 	}
 	if (m_layerFrame && m_3DScene && TheGameLogic)
+	{
+		m_layerFrame->Prewarm_Effects();
 		m_layerFrame->Buffers().Prewarm_Map_Meshes(*m_3DScene, TheGameLogic->getFrame());
+	}
 	TheTerrainRenderObject->prepareDraw();
 	if (m_layerFrame && TheGameLogic)
 		if (auto *terrain = m_layerFrame->Terrain())

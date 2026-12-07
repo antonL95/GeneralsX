@@ -44,6 +44,7 @@ public:
 	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
 	bool Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
+	void Ensure_Sorted_Program_Loaded();
 
 private:
 	struct SortedProgram;

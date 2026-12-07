@@ -202,6 +202,7 @@ void ArchiveFile::attachFile(File *file)
 
 const ArchivedFileInfo * ArchiveFile::getArchivedFileInfo(const AsciiString& filename) const
 {
+	RT_ACCESS_READ("FileSystem.archive");
 	const DetailedArchivedDirectoryInfo *dirInfo = &m_rootDirectory;
 
 	AsciiString token;
@@ -242,7 +243,6 @@ const ArchivedFileInfo * ArchiveFile::getArchivedFileInfo(const AsciiString& fil
 
 File* ArchiveFile::openFile( const Char *filename, Int access )
 {
-	RT_ACCESS_WRITE("FileSystem.archive");
 	const ArchivedFileInfo *fileInfo = getArchivedFileInfo(AsciiString(filename));
 
 	if (fileInfo == nullptr) {

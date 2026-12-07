@@ -62,6 +62,7 @@ public:
 	void Resize(int width, int height, int glowSize);
 	bool Build_Pipelines(std::string *error = nullptr);
 	void Set_Lookup_Effect_Loader(LookupEffectLoader loader);
+	void Ensure_Lookup_Effect_Loaded();
 	bool Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error = nullptr);
 	bool Has_Lookup_Effect() const { return static_cast<bool>(LookupPipeline); }
 	Render::TextureId Ensure_Lookup_Volume(std::uint64_t revision, const std::uint8_t *pixels, std::uint32_t size);

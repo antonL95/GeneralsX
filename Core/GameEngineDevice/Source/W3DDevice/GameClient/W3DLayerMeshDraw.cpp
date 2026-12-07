@@ -720,8 +720,7 @@ Render::ShaderId W3DLayerMeshDraw::Shader(Render::ShaderStage stage, std::uint64
 	return found->second;
 }
 
-bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
-	unsigned indexCount, unsigned stride)
+void W3DLayerMeshDraw::Ensure_Sorted_Program_Loaded()
 {
 	if (!SortProgramLoaded)
 	{
@@ -730,6 +729,12 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		if (program->Load())
 			SortProgram = std::move(program);
 	}
+}
+
+bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometry &geometry,
+	unsigned indexCount, unsigned stride)
+{
+	Ensure_Sorted_Program_Loaded();
 	if (!SortProgram || !draw.effectState || !draw.effectState->material || !TheTerrainRenderObject)
 		return Refuse("sorted-effect-pass");
 	auto *shroud = TheTerrainRenderObject->getShroud();

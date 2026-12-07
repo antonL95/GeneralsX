@@ -299,6 +299,16 @@ void W3DLayerPost::Set_Lookup_Effect_Loader(LookupEffectLoader loader)
 	LookupLoadAttempted = false;
 }
 
+void W3DLayerPost::Ensure_Lookup_Effect_Loaded()
+{
+	if (!Has_Lookup_Effect() && !LookupLoadAttempted && LookupLoader)
+	{
+		LookupLoadAttempted = true;
+		if (const auto effect = LookupLoader())
+			Configure_Lookup_Effect(*effect);
+	}
+}
+
 bool W3DLayerPost::Configure_Lookup_Effect(const RetailFX::Effect &effect, std::string *error)
 {
 	std::string localError;
@@ -957,13 +967,8 @@ Render::TextureId W3DLayerPost::Apply(Render::TextureId scene, const W3DLayerPos
 	if (!scene || Width <= 0 || Height <= 0)
 		return scene;
 
-	if (settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume) &&
-		!Has_Lookup_Effect() && !LookupLoadAttempted && LookupLoader)
-	{
-		LookupLoadAttempted = true;
-		if (const auto effect = LookupLoader())
-			Configure_Lookup_Effect(*effect);
-	}
+	if (settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume))
+		Ensure_Lookup_Effect_Loaded();
 
 	const bool doLookup = settings.lookupBlend > 0.0f && static_cast<bool>(settings.lookupVolume) && Has_Lookup_Effect();
 	const bool doBloom = settings.bloom;

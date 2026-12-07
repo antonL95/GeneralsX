@@ -93,6 +93,7 @@ public:
 	W3DLayerTerrainScene *Terrain() { return TerrainScene.get(); }
 	const W3DLayerRenderCache *Render_Cache() const { return Cache.get(); }
 	W3DLayerShadows *Shadows() { return ShadowCasters.get(); }
+	void Prewarm_Effects();
 
 private:
 	W3DLayerFrame(std::unique_ptr<Render::Device> device, bool liveDefaultMesh, bool nativeWorld);
