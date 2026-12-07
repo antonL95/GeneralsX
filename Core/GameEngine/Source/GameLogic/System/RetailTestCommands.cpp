@@ -3752,6 +3752,7 @@ void runFrame(unsigned int frame)
 	if (s_commandGeneration == generation && !s_tracked.empty())
 		logTracked(frame);
 	runStallWatch(frame);
+	runMeasuredTimesWatch(frame);
 }
 
 namespace

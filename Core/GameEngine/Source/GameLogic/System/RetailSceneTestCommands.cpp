@@ -116,6 +116,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 
 	RetailTestSwitches::resetForScene(next.setup.c_str());
 	FeatureFence::resetForScene();
+	RetailTestCommands::resetMeasuredTimesWatch();
 	RetailTestCommands::clearPostDrain();
 	RetailTestCommands::loadCommandFile(next.commandsPath.c_str());
 

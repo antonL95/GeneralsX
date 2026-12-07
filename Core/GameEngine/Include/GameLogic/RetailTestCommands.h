@@ -51,6 +51,8 @@ Int initialSceneSeed();
 bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);
 void runStallWatch(unsigned int frame);
+void runMeasuredTimesWatch(unsigned int frame);
+void resetMeasuredTimesWatch();
 void runFrozenUpdate(unsigned int frame);
 void deferAfterDrain(std::function<void()> callback);
 void runPostDrain();
