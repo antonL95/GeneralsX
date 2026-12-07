@@ -449,20 +449,16 @@ void W3DInGameUI::reset()
 void W3DInGameUI::prepareDraw()
 {
 	InGameUI::prepareDraw();
-	if (TheGlobalData->m_headless || !RetailFileLayers::enabled())
-		return;
-
-	createMoveHintModels();
-	createAttackHintModel();
-	m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
-		getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
-}
-
-void W3DInGameUI::finishDraw()
-{
-	InGameUI::finishDraw();
 	if (TheGlobalData->m_headless)
 		return;
+
+	if (RetailFileLayers::enabled())
+	{
+		createMoveHintModels();
+		createAttackHintModel();
+		m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
+			getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
+	}
 
 	updateMoveHints();
 	updateAttackHint();
@@ -476,8 +472,12 @@ void W3DInGameUI::finishDraw()
 		RetailWorldUI::updateFormationPreview(m_formationPreviewDecals, m_formationRelease);
 		W3DScriptedModelDraw::updatePlacementDecal(m_pendingPlaceType ? m_placeIcon[0] : nullptr, m_placementDecal);
 		updateTerrainResourceDecal(m_terrainResourceIndicator, m_terrainResourceDecal);
-		m_terrainResourceIndicator = {};
 	}
+}
+
+void W3DInGameUI::finishDraw()
+{
+	InGameUI::finishDraw();
 }
 
 void W3DInGameUI::draw()

@@ -2124,16 +2124,16 @@ void InGameUI::updatePlannedBuildGhosts()
 void InGameUI::prepareDraw()
 {
 	updateWorldAnimations();
-}
-
-void InGameUI::finishDraw()
-{
 	if (TheGlobalData->m_headless)
 		return;
 
 	handleBuildPlacements();
 	updatePlannedBuildGhosts();
 	handleRadiusCursor();
+}
+
+void InGameUI::finishDraw()
+{
 }
 
 void InGameUI::preDraw()

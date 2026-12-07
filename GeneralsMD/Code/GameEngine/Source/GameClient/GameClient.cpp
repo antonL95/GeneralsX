@@ -810,6 +810,7 @@ void GameClient::update()
 		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Prepare);
 		TheRadar->prepareDraw();
 		TheDisplay->processWindowResize();
+		TheInGameUI->prepareDraw();
 		TheDisplay->prepareDraw();
 	}
 
@@ -817,7 +818,6 @@ void GameClient::update()
 	{
 		{
 			RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Prepare);
-			TheInGameUI->prepareDraw();
 			if (TheMouse && !UiTest::isActive())
 				TheMouse->prepareDraw();
 			TheDisplay->prepare2D();
