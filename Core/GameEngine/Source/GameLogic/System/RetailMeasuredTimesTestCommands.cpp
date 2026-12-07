@@ -26,6 +26,7 @@ struct ActiveBuild
 	std::string name;
 	UnsignedInt orderFrame = 0;
 	UnsignedInt startFrame = 0;
+	UnsignedInt reach100Frame = 0;
 	Int cost = 0;
 	bool isUpgrade = false;
 	const UpgradeTemplate* upgradeTemplate = nullptr;
@@ -232,14 +233,18 @@ void runMeasuredTimesWatch(unsigned int frame)
 				rec.name = itemName;
 				rec.orderFrame = frame;
 				rec.startFrame = (entry == first) ? frame : 0;
+				rec.reach100Frame = (!isUpgrade && entry->getPercentComplete() >= 100.0f) ? frame : 0;
 				rec.cost = itemCost;
 				rec.isUpgrade = isUpgrade;
 				rec.upgradeTemplate = upg;
 				s_producing.emplace(key, std::move(rec));
 			}
-			else if (it->second.startFrame == 0 && entry == first)
+			else
 			{
-				it->second.startFrame = frame;
+				if (it->second.startFrame == 0 && entry == first)
+					it->second.startFrame = frame;
+				if (!isUpgrade && it->second.reach100Frame == 0 && entry->getPercentComplete() >= 100.0f)
+					it->second.reach100Frame = frame;
 			}
 		}
 	}
@@ -253,7 +258,8 @@ void runMeasuredTimesWatch(unsigned int frame)
 		}
 		const ActiveBuild& rec = it->second;
 		const UnsignedInt effectiveStart = rec.startFrame ? rec.startFrame : rec.orderFrame;
-		const CompletedRecord done{rec.orderFrame, effectiveStart, frame, rec.cost};
+		const UnsignedInt effectiveEnd = (!rec.isUpgrade && rec.reach100Frame) ? rec.reach100Frame : frame;
+		const CompletedRecord done{rec.orderFrame, effectiveStart, effectiveEnd, rec.cost};
 		if (rec.isUpgrade)
 		{
 			Object* producer = TheGameLogic->findObjectByID(std::get<0>(it->first));
