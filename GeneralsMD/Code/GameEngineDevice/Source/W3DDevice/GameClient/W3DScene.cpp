@@ -45,6 +45,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
+#include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Snow.h"
@@ -238,46 +239,59 @@ RTS3DScene::~RTS3DScene()
 	{
 		REF_PTR_RELEASE(m_occludedMaterialPass[i]);
 	}
-	for (PendingSceneOp &op : m_pendingSceneOps)
-		REF_PTR_RELEASE(op.object);
-	m_pendingSceneOps.clear();
+	m_pendingSceneOps.flush(
+		[](DeferredListOps<RenderObjClass*>::Kind, RenderObjClass* object, bool) { REF_PTR_RELEASE(object); },
+		[](RenderObjClass* object) { REF_PTR_RELEASE(object); });
 }
 
 void RTS3DScene::flushPendingSceneOps()
 {
 	if (m_pendingSceneOps.empty())
 		return;
-	std::vector<PendingSceneOp> ops;
-	ops.swap(m_pendingSceneOps);
 	m_flushingSceneOps = TRUE;
-	for (PendingSceneOp &op : ops)
-	{
-		if (op.object)
+	m_pendingSceneOps.flush(
+		[this](DeferredListOps<RenderObjClass*>::Kind kind, RenderObjClass* object, bool forceToBack)
 		{
-			switch (op.type)
+			if (!object)
+				return;
+			switch (kind)
 			{
-			case PendingSceneOp::Type::Add:
-				Add_Render_Object(op.object);
+			case DeferredListOps<RenderObjClass*>::Kind::Add:
+				Add_Render_Object(object);
 				break;
-			case PendingSceneOp::Type::AddFloor:
-				addFloorRenderObject(op.object, op.forceToBack);
+			case DeferredListOps<RenderObjClass*>::Kind::AddFloor:
+				addFloorRenderObject(object, forceToBack ? TRUE : FALSE);
 				break;
-			case PendingSceneOp::Type::Remove:
-				Remove_Render_Object(op.object);
+			case DeferredListOps<RenderObjClass*>::Kind::Remove:
+				Remove_Render_Object(object);
 				break;
 			}
-			REF_PTR_RELEASE(op.object);
-		}
-	}
+			REF_PTR_RELEASE(object);
+		},
+		[](RenderObjClass* object)
+		{
+			REF_PTR_RELEASE(object);
+		});
 	m_flushingSceneOps = FALSE;
+}
+
+Bool RTS3DScene::shouldDeferSceneOps() const
+{
+	if (m_flushingSceneOps)
+		return FALSE;
+	if (TheDisplay && TheDisplay->isFrameInFlight())
+		return TRUE;
+	if (TheGameLogic && TheGameLogic->isInGameLogicUpdate())
+		return TRUE;
+	return FALSE;
 }
 
 void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 {
-	if (!m_flushingSceneOps && object && TheGameLogic && TheGameLogic->buffersClientEvents())
+	if (object && shouldDeferSceneOps())
 	{
 		object->Add_Ref();
-		m_pendingSceneOps.push_back({PendingSceneOp::Type::Add, object, FALSE});
+		m_pendingSceneOps.push(DeferredListOps<RenderObjClass*>::Kind::Add, object);
 		return;
 	}
 	RT_ACCESS_WRITE("RTS3DScene.RenderList");
@@ -292,10 +306,11 @@ void RTS3DScene::Add_Render_Object(RenderObjClass* object)
 
 void RTS3DScene::Remove_Render_Object(RenderObjClass* object)
 {
-	if (!m_flushingSceneOps && object && TheGameLogic && TheGameLogic->buffersClientEvents())
+	if (object && shouldDeferSceneOps())
 	{
-		object->Add_Ref();
-		m_pendingSceneOps.push_back({PendingSceneOp::Type::Remove, object, FALSE});
+		if (!m_pendingSceneOps.hasPendingAdd(object))
+			object->Add_Ref();
+		m_pendingSceneOps.push(DeferredListOps<RenderObjClass*>::Kind::Remove, object);
 		return;
 	}
 	RT_ACCESS_WRITE("RTS3DScene.RenderList");
@@ -306,10 +321,10 @@ void RTS3DScene::Remove_Render_Object(RenderObjClass* object)
 
 void RTS3DScene::addFloorRenderObject(RenderObjClass* object, Bool forceToBack)
 {
-	if (!m_flushingSceneOps && object && TheGameLogic && TheGameLogic->buffersClientEvents())
+	if (object && shouldDeferSceneOps())
 	{
 		object->Add_Ref();
-		m_pendingSceneOps.push_back({PendingSceneOp::Type::AddFloor, object, forceToBack});
+		m_pendingSceneOps.push(DeferredListOps<RenderObjClass*>::Kind::AddFloor, object, forceToBack != FALSE);
 		return;
 	}
 	m_floorObjects.insert(object);
@@ -324,9 +339,9 @@ void RTS3DScene::addFloorRenderObject(RenderObjClass* object, Bool forceToBack)
 
 void RTS3DScene::Remove_All_Render_Objects()
 {
-	for (PendingSceneOp &op : m_pendingSceneOps)
-		REF_PTR_RELEASE(op.object);
-	m_pendingSceneOps.clear();
+	m_pendingSceneOps.flush(
+		[](DeferredListOps<RenderObjClass*>::Kind, RenderObjClass* object, bool) { REF_PTR_RELEASE(object); },
+		[](RenderObjClass* object) { REF_PTR_RELEASE(object); });
 	m_floorsDrawnFirst.clear();
 	m_floorObjects.clear();
 	SimpleSceneClass::Remove_All_Render_Objects();

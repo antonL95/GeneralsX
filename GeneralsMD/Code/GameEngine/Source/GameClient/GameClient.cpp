@@ -581,6 +581,8 @@ void GameClient::update()
 	PROFILER_FRAME_MARK;
 	PROFILER_SECTION_COLOR(0x2196F3);
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
+	if (TheDisplay)
+		TheDisplay->waitForDraw();
 	flushDeferredDestroyDrawables();
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();

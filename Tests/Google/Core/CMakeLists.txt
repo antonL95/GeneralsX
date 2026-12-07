@@ -35,6 +35,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INIPreprocessorTest.cpp
     GameEngine/Common/INILegacyLinesTest.cpp
     GameEngine/Common/BitFlagsCrcTest.cpp
+    GameEngine/Common/DeferredListOpsTest.cpp
     GameEngine/Common/RetailConditionMatchTest.cpp
     GameEngine/Common/DrawScriptTest.cpp
     GameEngine/Common/UpgradeMaskTest.cpp

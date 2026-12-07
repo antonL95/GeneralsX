@@ -36,6 +36,7 @@
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
+#include "Common/DeferredListOps.h"
 #include "WW3D2/scene.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/coltest.h"
@@ -154,15 +155,9 @@ protected:
 	Bool m_skipCameraLockObjects = FALSE;
 	std::vector<RenderObjClass*> m_floorsDrawnFirst;
 	std::unordered_set<RenderObjClass*> m_floorObjects;
-	struct PendingSceneOp
-	{
-		enum class Type { Add, AddFloor, Remove };
-		Type type;
-		RenderObjClass *object;
-		Bool forceToBack;
-	};
-	std::vector<PendingSceneOp> m_pendingSceneOps;
+	DeferredListOps<RenderObjClass*> m_pendingSceneOps;
 	Bool m_flushingSceneOps = FALSE;
+	Bool shouldDeferSceneOps() const;
 	void renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex, Bool glowOnly = FALSE);
 	void updateFixedLightEnvironments(RenderInfoClass & rinfo);
 	void flushTranslucentObjects(RenderInfoClass & rinfo);

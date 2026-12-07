@@ -94,8 +94,8 @@ void W3DGameClient::init()
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::update()
 {
-	if (W3DDisplay::m_3DScene)
-		W3DDisplay::m_3DScene->flushPendingSceneOps();
+	if (TheDisplay)
+		TheDisplay->waitForDraw();
 	W3DGhostObject::flushDeferredDeletes();
 	W3DModelDraw::flushPendingTransforms();
 	flushPendingScorches();

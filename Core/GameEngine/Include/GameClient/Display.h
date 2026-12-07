@@ -92,6 +92,8 @@ public:
 	virtual Bool prepareFrozenCameraPass() { return FALSE; }
 	virtual void prepare2D() {}
 	virtual void finishDraw() {}
+	virtual void waitForDraw() {}
+	virtual Bool isFrameInFlight() const { return FALSE; }
 	virtual void quiesceRenderThread() {}
 	virtual void resumeRenderThread() {}
 

@@ -2589,8 +2589,18 @@ void W3DDisplay::finishDraw()
 #endif
 }
 
+void W3DDisplay::waitForDraw()
+{
+	m_frameInFlight = FALSE;
+	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
+	if (m_3DScene)
+		m_3DScene->flushPendingSceneOps();
+}
+
 void W3DDisplay::quiesceRenderThread()
 {
+	if (m_renderQuiesceDepth == 0)
+		waitForDraw();
 	++m_renderQuiesceDepth;
 }
 
@@ -2618,6 +2628,8 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 		TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() ||
 		TheGameLogic->isGamePaused() || TheTacticalView->isCameraMovementFinished())
 		return FALSE;
+
+	waitForDraw();
 
 	if (DX8Wrapper::_Get_D3D_Device8() && DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel() == D3D_OK)
 		updateViews();
@@ -3634,6 +3646,8 @@ AGAIN:
 		goto AGAIN;
 	}
 #endif
+	if (!isRenderThreadQuiesced())
+		m_frameInFlight = TRUE;
 }
 
 #define LETTER_BOX_FADE_TIME	1000.0f		///1000 ms.
