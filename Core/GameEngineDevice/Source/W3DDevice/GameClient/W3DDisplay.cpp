@@ -2665,6 +2665,8 @@ void W3DDisplay::processWindowResize()
 	extern SDL_Window* TheSDL3Window;
 	if (TheSDL3Window)
 		SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+	if (m_layerFrame && m_preparedTargetWidth > 0 && m_preparedTargetHeight > 0)
+		m_layerFrame->Resize_Backbuffer(m_preparedTargetWidth, m_preparedTargetHeight);
 #endif
 }
 
@@ -3120,6 +3122,8 @@ void W3DDisplay::draw()
 	{
 		m_frameInFlight = TRUE;
 		m_renderThread->submitFrame();
+		if (UiTest::capturePath() != nullptr)
+			waitForDraw();
 		return;
 	}
 	drawFrame();
@@ -3687,7 +3691,7 @@ AGAIN:
 						captured = true;
 						std::fprintf(stderr, "Asset smoke: completed a render pass\n");
 						std::fflush(stderr);
-						takeScreenShot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY);
+						W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY);
 					}
 				}
 			}

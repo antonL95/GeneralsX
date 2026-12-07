@@ -383,6 +383,18 @@ Render::TextureId W3DLayerFrame::Draw_Interface(Render::TextureId postOutput, in
 	return output;
 }
 
+void W3DLayerFrame::Resize_Backbuffer(int targetWidth, int targetHeight)
+{
+	if (targetWidth <= 0 || targetHeight <= 0)
+		return;
+	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
+	{
+		Layer->Resize_Backbuffer(static_cast<std::uint32_t>(targetWidth), static_cast<std::uint32_t>(targetHeight));
+		TargetWidth = targetWidth;
+		TargetHeight = targetHeight;
+	}
+}
+
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
 	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
@@ -398,12 +410,7 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		return;
 	}
 	Post->Resize(gameWidth, gameHeight, GlowSize);
-	if (targetWidth != TargetWidth || targetHeight != TargetHeight)
-	{
-		Layer->Resize_Backbuffer(static_cast<std::uint32_t>(targetWidth), static_cast<std::uint32_t>(targetHeight));
-		TargetWidth = targetWidth;
-		TargetHeight = targetHeight;
-	}
+	Resize_Backbuffer(targetWidth, targetHeight);
 
 	Begin();
 	Mirrors->Flush();

@@ -30,5 +30,7 @@ private:
 	std::thread m_thread;
 	std::atomic<bool> m_running{false};
 	std::atomic<unsigned> m_renderThreadId{0};
+	std::thread::id m_mainThreadStdId;
+	std::thread::id m_renderThreadStdId;
 	uint64_t m_nextFrame = 1;
 };

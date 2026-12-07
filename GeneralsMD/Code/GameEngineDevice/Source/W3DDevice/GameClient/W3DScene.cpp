@@ -550,9 +550,6 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 {
 	RT_ACCESS_READ("RTS3DScene.RenderList");
 	RT_ACCESS_WRITE("DrawableInfo.flags");
-#ifdef DIRTY_CONDITION_FLAGS
-	StDrawableDirtyStuffLocker lockDirtyStuff;
-#endif
 
 	RefRenderObjListIterator it(&RenderList);
 	RenderObjClass * robj;
@@ -671,9 +668,6 @@ void RTS3DScene::Visibility_Check(CameraClass * camera)
 //=============================================================================
 void RTS3DScene::renderSpecificDrawables(RenderInfoClass &rinfo, Int numDrawable, Drawable **theDrawables)
 {
-#ifdef DIRTY_CONDITION_FLAGS
-	StDrawableDirtyStuffLocker lockDirtyStuff;
-#endif
 	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
 	RefRenderObjListIterator it(&UpdateList);
 	// loop through all render objects in the list:
@@ -1387,9 +1381,6 @@ Bool RTS3DScene::isObjectDrawVisible(const RenderObjClass *robj) const
 void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 {
 	RT_ACCESS_READ("RTS3DScene.RenderList");
-#ifdef DIRTY_CONDITION_FLAGS
-	StDrawableDirtyStuffLocker lockDirtyStuff;
-#endif
 
 	RenderObjClass *terrainObject=nullptr,*robj;
 	m_translucentObjectsCount = 0;	//start of new frame so no translucent objects

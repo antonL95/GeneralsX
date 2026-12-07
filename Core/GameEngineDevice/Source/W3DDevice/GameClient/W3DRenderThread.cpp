@@ -22,6 +22,7 @@ void W3DRenderThread::start()
 {
 	if (m_running.load(std::memory_order_acquire))
 		return;
+	m_mainThreadStdId = std::this_thread::get_id();
 	std::mutex startMutex;
 	std::condition_variable startCv;
 	bool started = false;
@@ -29,7 +30,8 @@ void W3DRenderThread::start()
 	{
 		const unsigned tid = ThreadClass::_Get_Current_Thread_ID();
 		m_renderThreadId.store(tid, std::memory_order_release);
-		RefCountClass::Set_Deferred_Delete_Thread(std::this_thread::get_id());
+		m_renderThreadStdId = std::this_thread::get_id();
+		RefCountClass::Set_Deferred_Delete_Thread(m_renderThreadStdId);
 		{
 			std::lock_guard<std::mutex> lock(startMutex);
 			started = true;
@@ -51,6 +53,7 @@ void W3DRenderThread::submitFrame()
 		return;
 	m_slot.waitIdle();
 	DX8Wrapper::Set_Render_Thread_ID(m_renderThreadId.load(std::memory_order_acquire));
+	DX8Wrapper::Set_Observer_Thread(m_renderThreadStdId);
 	m_slot.submit(m_nextFrame++);
 }
 
@@ -60,6 +63,7 @@ void W3DRenderThread::waitForDraw()
 		return;
 	m_slot.waitIdle();
 	DX8Wrapper::Set_Render_Thread_ID(DX8Wrapper::_Get_Main_Thread_ID());
+	DX8Wrapper::Set_Observer_Thread(m_mainThreadStdId);
 }
 
 void W3DRenderThread::stop()
@@ -71,6 +75,7 @@ void W3DRenderThread::stop()
 	if (m_thread.joinable())
 		m_thread.join();
 	DX8Wrapper::Set_Render_Thread_ID(DX8Wrapper::_Get_Main_Thread_ID());
+	DX8Wrapper::Set_Observer_Thread(m_mainThreadStdId);
 }
 
 void W3DRenderThread::run()
@@ -81,6 +86,7 @@ void W3DRenderThread::run()
 	{
 		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Draw);
 		DX8Wrapper::Set_Render_Thread_ID(tid);
+		DX8Wrapper::Set_Observer_Thread_Current();
 		if (m_drawFrame)
 			m_drawFrame();
 		m_slot.finish(frame);

@@ -277,6 +277,7 @@ void Display::update()
 	{
 		if ( m_videoStream->isFrameReady())
 		{
+			waitForDraw();
 			m_videoStream->frameDecompress();
 			m_videoStream->frameRender( m_videoBuffer );
 			if( m_videoStream->frameIndex() != m_videoStream->frameCount() - 1)

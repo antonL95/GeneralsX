@@ -232,6 +232,8 @@ void WindowVideoManager::update()
 		{
 			if ( videoStream->isFrameReady())
 			{
+				if (TheDisplay)
+					TheDisplay->waitForDraw();
 				videoStream->frameDecompress();
 				videoStream->frameRender( videoBuffer );
 				videoStream->frameNext();

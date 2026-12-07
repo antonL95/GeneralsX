@@ -71,6 +71,7 @@ public:
 	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
 		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
+	void Resize_Backbuffer(int targetWidth, int targetHeight);
 	void Begin();
 	bool Prepare_Reflection_World(unsigned frame);
 	bool Draw_Reflection_World(const Render::TargetFormats &formats, int width, int height, unsigned frame,
