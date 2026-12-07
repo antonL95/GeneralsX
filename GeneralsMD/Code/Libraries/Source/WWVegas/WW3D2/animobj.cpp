@@ -300,7 +300,7 @@ void Animatable3DObjClass::Prepare_Render()
 
 void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 {
-	RT_ACCESS_READ("RenderObj.animation");
+	RT_ACCESS_READ_OBJ("RenderObj.animation", this);
 	if (HTree == nullptr) return;
 
 	if (Is_Not_Hidden_At_All() == false) {
@@ -477,7 +477,7 @@ void Animatable3DObjClass::Set_Animation()
  *=============================================================================================*/
 void Animatable3DObjClass::Set_Animation(HAnimClass * motion, float frame, int mode)
 {
-	RT_ACCESS_WRITE("RenderObj.animation");
+	RT_ACCESS_WRITE_OBJ("RenderObj.animation", this);
 
 	if ( motion ) {
 		// Add_Ref before we remove, in case it is the same one.
@@ -727,7 +727,7 @@ const Matrix3D &	Animatable3DObjClass::Get_Bone_Transform(const char * bonename)
  *=============================================================================================*/
 const Matrix3D &	Animatable3DObjClass::Get_Bone_Transform(int boneindex)
 {
-	RT_ACCESS_READ("RenderObj.boneTransform");
+	RT_ACCESS_READ_OBJ("RenderObj.boneTransform", this);
 	Validate_Transform();
 
 	if (HTree) {
@@ -850,7 +850,7 @@ void Animatable3DObjClass::Control_Bone(int bindex,const Matrix3D & objtm,bool w
  *=============================================================================================*/
 void Animatable3DObjClass::Update_Sub_Object_Transforms()
 {
-	RT_ACCESS_WRITE("RenderObj.boneTransform");
+	RT_ACCESS_WRITE_OBJ("RenderObj.boneTransform", this);
 	/*
 	** The RenderObj implementation will cause our 'container'
 	** to update if we are not valid yet
@@ -1133,7 +1133,7 @@ float Animatable3DObjClass::Compute_Current_Frame(float *newDirection, const Ani
  *=============================================================================================*/
 void Animatable3DObjClass::Single_Anim_Progress ()
 {
-	RT_ACCESS_WRITE("RenderObj.animation");
+	RT_ACCESS_WRITE_OBJ("RenderObj.animation", this);
 	//
 	//	Update the current frame (only works in "SINGLE_ANIM" mode!)
 	//

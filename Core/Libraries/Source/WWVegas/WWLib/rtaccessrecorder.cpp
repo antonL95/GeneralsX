@@ -26,6 +26,8 @@ namespace
 
 constexpr size_t kTableCapacity = 1u << 18;
 constexpr size_t kTableMask = kTableCapacity - 1;
+constexpr size_t kObjTableCapacity = 1u << 20;
+constexpr size_t kObjTableMask = kObjTableCapacity - 1;
 constexpr size_t kMaxGuardRegions = 32;
 constexpr size_t kFaultRingCapacity = 1u << 14;
 constexpr size_t kFaultRingMask = kFaultRingCapacity - 1;
@@ -38,6 +40,15 @@ struct Entry
 	uint8_t phase;
 	uint8_t isWrite;
 	uintptr_t callerPc;
+	std::atomic<uint8_t> occupied;
+};
+
+struct ObjectEntry
+{
+	const char* field;
+	const void* object;
+	std::atomic<uint32_t> writerPhaseMask;
+	std::atomic<uint32_t> readerPhaseMask;
 	std::atomic<uint8_t> occupied;
 };
 
@@ -59,7 +70,8 @@ struct FaultEvent
 };
 
 Entry g_table[kTableCapacity];
-std::atomic<uint8_t> g_phase{static_cast<uint8_t>(RTAccessPhase::None)};
+ObjectEntry g_objTable[kObjTableCapacity];
+thread_local uint8_t t_phase = static_cast<uint8_t>(RTAccessPhase::None);
 std::atomic<bool> g_initialized{false};
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_guardEnabled{false};
@@ -108,10 +120,61 @@ uint64_t hashKey(const char* field, const char* file, uint32_t line, uint8_t pha
 	return h;
 }
 
-void insertEntry(const char* field, const char* file, uint32_t line, uint8_t phase, uint8_t isWrite, uintptr_t callerPc)
+uint64_t hashObjKey(const char* field, const void* object)
+{
+	uint64_t h = 14695981039346656037ull;
+	auto mix = [&](uint64_t v)
+	{
+		h ^= v;
+		h *= 1099511628211ull;
+	};
+	mix(reinterpret_cast<uintptr_t>(field));
+	mix(reinterpret_cast<uintptr_t>(object));
+	return h;
+}
+
+void insertObjectPhase(const char* field, const void* object, uint8_t phase, uint8_t isWrite)
+{
+	const uint32_t bit = 1u << phase;
+	const uint64_t h = hashObjKey(field, object);
+	size_t idx = static_cast<size_t>(h) & kObjTableMask;
+	for (size_t probe = 0; probe < 128; ++probe)
+	{
+		ObjectEntry& slot = g_objTable[idx];
+		uint8_t state = slot.occupied.load(std::memory_order_acquire);
+		if (state == 2)
+		{
+			if (slot.field == field && slot.object == object)
+			{
+				auto& mask = isWrite ? slot.writerPhaseMask : slot.readerPhaseMask;
+				if ((mask.load(std::memory_order_relaxed) & bit) == 0)
+					mask.fetch_or(bit, std::memory_order_relaxed);
+				return;
+			}
+		}
+		else if (state == 0)
+		{
+			uint8_t expected = 0;
+			if (slot.occupied.compare_exchange_strong(expected, 1, std::memory_order_acq_rel))
+			{
+				slot.field = field;
+				slot.object = object;
+				slot.writerPhaseMask.store(isWrite ? bit : 0u, std::memory_order_relaxed);
+				slot.readerPhaseMask.store(isWrite ? 0u : bit, std::memory_order_relaxed);
+				slot.occupied.store(2, std::memory_order_release);
+				return;
+			}
+			continue;
+		}
+		idx = (idx + 1) & kObjTableMask;
+	}
+}
+
+void insertEntry(const char* field, const void* object, const char* file, uint32_t line, uint8_t phase, uint8_t isWrite, uintptr_t callerPc)
 {
 	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
 		return;
+	insertObjectPhase(field, object, phase, isWrite);
 	const uint64_t h = hashKey(field, file, line, phase, isWrite, callerPc);
 	size_t idx = static_cast<size_t>(h) & kTableMask;
 	for (size_t probe = 0; probe < 128; ++probe)
@@ -171,7 +234,7 @@ void segvHandler(int sig, siginfo_t* info, void* uctx)
 			FaultEvent& ev = g_faultRing[head & kFaultRingMask];
 			ev.regionIndex = static_cast<uint32_t>(i);
 			ev.offset = static_cast<uint32_t>(addr - r.base);
-			ev.phase = g_phase.load(std::memory_order_relaxed);
+			ev.phase = t_phase;
 			ev.pc = pc;
 			return;
 		}
@@ -378,13 +441,14 @@ bool RTAccessRecorder::enabled()
 
 RTAccessPhase RTAccessRecorder::currentPhase()
 {
-	return static_cast<RTAccessPhase>(g_phase.load(std::memory_order_relaxed));
+	return static_cast<RTAccessPhase>(t_phase);
 }
 
 RTAccessPhase RTAccessRecorder::setPhase(RTAccessPhase phase)
 {
 	ensureInitialized();
-	const RTAccessPhase prev = static_cast<RTAccessPhase>(g_phase.exchange(static_cast<uint8_t>(phase), std::memory_order_acq_rel));
+	const RTAccessPhase prev = static_cast<RTAccessPhase>(t_phase);
+	t_phase = static_cast<uint8_t>(phase);
 #if defined(__linux__) || defined(__APPLE__)
 	if (g_guardEnabled.load(std::memory_order_relaxed))
 	{
@@ -397,44 +461,82 @@ RTAccessPhase RTAccessRecorder::setPhase(RTAccessPhase phase)
 	return prev;
 }
 
+bool RTAccessRecorder::phasesConflict(uint32_t writerPhaseMask, uint32_t readerPhaseMask)
+{
+	const uint32_t drawBit = 1u << static_cast<uint32_t>(RTAccessPhase::Draw);
+	const uint32_t overlapMask =
+		(1u << static_cast<uint32_t>(RTAccessPhase::LogicUpdate)) |
+		(1u << static_cast<uint32_t>(RTAccessPhase::PostDraw));
+	const bool drawReads = (readerPhaseMask & drawBit) != 0;
+	const bool drawWrites = (writerPhaseMask & drawBit) != 0;
+	const bool overlapReads = (readerPhaseMask & overlapMask) != 0;
+	const bool overlapWrites = (writerPhaseMask & overlapMask) != 0;
+	return (drawReads && overlapWrites) || (drawWrites && (overlapReads || overlapWrites));
+}
+
+void RTAccessRecorder::reset()
+{
+	ensureInitialized();
+	for (size_t i = 0; i < kTableCapacity; ++i)
+		g_table[i].occupied.store(0, std::memory_order_relaxed);
+	for (size_t i = 0; i < kObjTableCapacity; ++i)
+	{
+		g_objTable[i].writerPhaseMask.store(0, std::memory_order_relaxed);
+		g_objTable[i].readerPhaseMask.store(0, std::memory_order_relaxed);
+		g_objTable[i].occupied.store(0, std::memory_order_relaxed);
+	}
+	g_faultTail.store(g_faultHead.load(std::memory_order_acquire), std::memory_order_release);
+	g_dumped.store(false, std::memory_order_release);
+}
+
 void RTAccessRecorder::recordRead(const char* field, const char* file, uint32_t line, uintptr_t callerPc)
 {
-	if (!g_enabled.load(std::memory_order_relaxed))
-		return;
-	const uint8_t phase = g_phase.load(std::memory_order_relaxed);
-	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
-		return;
-	insertEntry(field, file, line, phase, 0, callerPc);
+	recordReadObj(field, nullptr, file, line, callerPc);
 }
 
 void RTAccessRecorder::recordWrite(const char* field, const char* file, uint32_t line, uintptr_t callerPc)
 {
+	recordWriteObj(field, nullptr, file, line, callerPc);
+}
+
+void RTAccessRecorder::recordReadObj(const char* field, const void* object, const char* file, uint32_t line, uintptr_t callerPc)
+{
 	if (!g_enabled.load(std::memory_order_relaxed))
 		return;
-	const uint8_t phase = g_phase.load(std::memory_order_relaxed);
+	const uint8_t phase = t_phase;
 	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
 		return;
-	insertEntry(field, file, line, phase, 1, callerPc);
+	insertEntry(field, object, file, line, phase, 0, callerPc);
+}
+
+void RTAccessRecorder::recordWriteObj(const char* field, const void* object, const char* file, uint32_t line, uintptr_t callerPc)
+{
+	if (!g_enabled.load(std::memory_order_relaxed))
+		return;
+	const uint8_t phase = t_phase;
+	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
+		return;
+	insertEntry(field, object, file, line, phase, 1, callerPc);
 }
 
 void RTAccessRecorder::recordReadLoc(const char* field, const std::source_location& loc)
 {
 	if (!g_enabled.load(std::memory_order_relaxed))
 		return;
-	const uint8_t phase = g_phase.load(std::memory_order_relaxed);
+	const uint8_t phase = t_phase;
 	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
 		return;
-	insertEntry(field, loc.file_name(), loc.line(), phase, 0, 0);
+	insertEntry(field, nullptr, loc.file_name(), loc.line(), phase, 0, 0);
 }
 
 void RTAccessRecorder::recordWriteLoc(const char* field, const std::source_location& loc)
 {
 	if (!g_enabled.load(std::memory_order_relaxed))
 		return;
-	const uint8_t phase = g_phase.load(std::memory_order_relaxed);
+	const uint8_t phase = t_phase;
 	if (phase == static_cast<uint8_t>(RTAccessPhase::None))
 		return;
-	insertEntry(field, loc.file_name(), loc.line(), phase, 1, 0);
+	insertEntry(field, nullptr, loc.file_name(), loc.line(), phase, 1, 0);
 }
 
 void* RTAccessRecorder::allocGuarded(size_t size)
@@ -544,6 +646,7 @@ void RTAccessRecorder::dump()
 	{
 		std::map<RTAccessPhase, std::set<std::string>> writers;
 		std::map<RTAccessPhase, std::set<std::string>> readers;
+		std::unordered_map<const void*, std::pair<uint32_t, uint32_t>> objectMasks;
 	};
 	std::map<std::string, FieldSummary> fields;
 
@@ -567,6 +670,16 @@ void RTAccessRecorder::dump()
 			summary.readers[phase].insert(site);
 	}
 
+	for (size_t i = 0; i < kObjTableCapacity; ++i)
+	{
+		const ObjectEntry& e = g_objTable[i];
+		if (e.occupied.load(std::memory_order_acquire) != 2)
+			continue;
+		auto& masks = fields[e.field ? e.field : "?"].objectMasks[e.object];
+		masks.first |= e.writerPhaseMask.load(std::memory_order_relaxed);
+		masks.second |= e.readerPhaseMask.load(std::memory_order_relaxed);
+	}
+
 	for (uint32_t i = 0; i < faultCount; ++i)
 	{
 		const FaultEvent& ev = g_faultRing[(faultTail + i) & kFaultRingMask];
@@ -581,7 +694,9 @@ void RTAccessRecorder::dump()
 		auto it = resolvedPcs.find(ev.pc);
 		if (it != resolvedPcs.end())
 			site = it->second;
-		fields[fieldBuf].writers[phase].insert(site);
+		auto& summary = fields[fieldBuf];
+		summary.writers[phase].insert(site);
+		summary.objectMasks[nullptr].first |= (1u << static_cast<uint32_t>(phase));
 	}
 
 	FILE* fp = std::fopen(g_outPath.c_str(), "w");
@@ -590,25 +705,36 @@ void RTAccessRecorder::dump()
 		std::fprintf(stderr, "RTAccessRecorder: failed to open %s\n", g_outPath.c_str());
 		return;
 	}
-	std::fprintf(fp, "field\twriter_phases_and_sites\treader_phases_and_sites\tconflict\n");
+	std::fprintf(fp, "field\tobjects\tconflict_objects\twriter_phases_and_sites\treader_phases_and_sites\tconflict\n");
 	size_t conflictCount = 0;
 	for (const auto& [field, summary] : fields)
 	{
-		const bool drawReads = summary.readers.count(RTAccessPhase::Draw) > 0;
-		const bool drawWrites = summary.writers.count(RTAccessPhase::Draw) > 0;
-		const bool overlapReads =
-			summary.readers.count(RTAccessPhase::LogicUpdate) > 0 ||
-			summary.readers.count(RTAccessPhase::PostDraw) > 0;
-		const bool overlapWrites =
-			summary.writers.count(RTAccessPhase::LogicUpdate) > 0 ||
-			summary.writers.count(RTAccessPhase::PostDraw) > 0;
-		const bool conflict = (drawReads && overlapWrites) || (drawWrites && (overlapReads || overlapWrites));
+		uint32_t nullWriters = 0;
+		uint32_t nullReaders = 0;
+		auto nullIt = summary.objectMasks.find(nullptr);
+		if (nullIt != summary.objectMasks.end())
+		{
+			nullWriters = nullIt->second.first;
+			nullReaders = nullIt->second.second;
+		}
+		size_t objectCount = summary.objectMasks.size();
+		size_t conflictObjects = 0;
+		for (const auto& [obj, masks] : summary.objectMasks)
+		{
+			const uint32_t wMask = obj ? (masks.first | nullWriters) : masks.first;
+			const uint32_t rMask = obj ? (masks.second | nullReaders) : masks.second;
+			if (phasesConflict(wMask, rMask))
+				++conflictObjects;
+		}
+		const bool conflict = conflictObjects > 0;
 		if (conflict)
 			++conflictCount;
 		const std::string writersStr = joinPhaseSites(summary.writers);
 		const std::string readersStr = joinPhaseSites(summary.readers);
-		std::fprintf(fp, "%s\t%s\t%s\t%s\n",
+		std::fprintf(fp, "%s\t%zu\t%zu\t%s\t%s\t%s\n",
 			field.c_str(),
+			objectCount,
+			conflictObjects,
 			writersStr.c_str(),
 			readersStr.c_str(),
 			conflict ? "yes" : "no");

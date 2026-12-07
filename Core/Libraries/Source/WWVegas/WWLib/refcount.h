@@ -128,14 +128,14 @@ public:
 #else
 	void Add_Ref() const
 	{
-		RT_ACCESS_WRITE("RefCount.NumRefs");
+		RT_ACCESS_WRITE_OBJ("RefCount.NumRefs", this);
 		NumRefs++;
 	}
 #endif
 
 	void Release_Ref() const
 	{
-		RT_ACCESS_WRITE("RefCount.NumRefs");
+		RT_ACCESS_WRITE_OBJ("RefCount.NumRefs", this);
 #ifdef RTS_DEBUG
 		Dec_Total_Refs(this);
 #endif
