@@ -456,6 +456,8 @@ void RTS3DScene::flagOccludedObjects(CameraClass * camera)
 //=============================================================================
 Bool RTS3DScene::castRay(RayCollisionTestClass & raytest, Bool testAll, Int collisionType)
 {
+	if (TheDisplay)
+		TheDisplay->waitForDraw();
 	RT_ACCESS_READ("RTS3DScene.RenderList");
 // this shouldn't be necessary here, and would be an undesirable performance hit.
 // if you ever add or modify code here, it MIGHT become necessary... so do so with caution. (srj)

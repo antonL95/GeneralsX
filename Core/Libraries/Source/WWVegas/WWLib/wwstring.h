@@ -258,7 +258,8 @@ StringClass::StringClass (bool hint_temporary)
 	:	m_Buffer (m_EmptyString)
 {
 	Get_String (MAX_TEMP_LEN, hint_temporary);
-	m_Buffer[0]	= m_NullChar;
+	if (m_Buffer != m_EmptyString)
+		m_Buffer[0] = m_NullChar;
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -269,7 +270,8 @@ StringClass::StringClass (int initial_len, bool hint_temporary)
 	:	m_Buffer (m_EmptyString)
 {
 	Get_String (initial_len, hint_temporary);
-	m_Buffer[0]	= m_NullChar;
+	if (m_Buffer != m_EmptyString)
+		m_Buffer[0] = m_NullChar;
 }
 
 ///////////////////////////////////////////////////////////////////

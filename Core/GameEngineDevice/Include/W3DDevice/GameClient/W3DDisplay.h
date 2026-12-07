@@ -226,6 +226,8 @@ protected:
 	Bool m_preparedInReplayGame = FALSE;
 	Bool m_passDrawn = FALSE;
 	Bool m_frozenCameraPass = FALSE;
+	Bool m_preparedFreezeTime = FALSE;
+	Bool m_preparedTimeFast = FALSE;
 	Int m_preparedTargetWidth = 0;
 	Int m_preparedTargetHeight = 0;
 	struct PreparedVideoSource

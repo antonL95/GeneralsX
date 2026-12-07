@@ -546,6 +546,48 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	}
 }
 
+void RetailTerrainShadow::prepareCasters(SceneClass &scene, const CameraClass *camera, const Vector3 &centre)
+{
+	const auto &settings = RetailINIStartup::shadowSettings();
+	m_viewDistance = settings.maxViewDistance;
+	m_width = m_height = m_viewDistance;
+	const auto &sun = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay][0].lightPos;
+	Vector3 ray(sun.x, sun.y, sun.z);
+	const auto &weather = SnowManager::drawSnapshot();
+	if (weather.hasLightningShadowRay)
+		ray = weather.lightningShadowRay;
+	if (ray.Z >= -0.01f)
+		return;
+
+	m_centre.Set(centre.X, centre.Y, std::max(centre.Z, settings.minTerrainHeight));
+	m_ray = ray;
+	m_ray.Normalize();
+	Vector3::Cross_Product(Vector3(0, 0, 1), m_ray, &m_right);
+	if (m_right.Length2() < 1e-6f)
+		m_right.Set(1, 0, 0);
+	m_right.Normalize();
+	Vector3::Cross_Product(m_ray, m_right, &m_up);
+	if (camera)
+		fitToView(*camera, settings.minTerrainHeight);
+
+	const auto *rtsScene = dynamic_cast<const RTS3DScene *>(&scene);
+	if (!rtsScene)
+		return;
+	SceneIterator *it = scene.Create_Iterator();
+	for (it->First(); !it->Is_Done(); it->Next())
+	{
+		auto *object = it->Current_Item();
+		if (object->Class_ID() != RenderObjClass::CLASSID_HLOD && object->Class_ID() != RenderObjClass::CLASSID_MESH)
+			continue;
+		if (!rtsScene->castsRetailShadow(object))
+			continue;
+		const auto &sphere = object->Get_Bounding_Sphere();
+		if (contains(sphere.Center, sphere.Radius))
+			object->Prepare_Render();
+	}
+	scene.Destroy_Iterator(it);
+}
+
 void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size,
 	W3DLayerShadows *layerCasters)
 {

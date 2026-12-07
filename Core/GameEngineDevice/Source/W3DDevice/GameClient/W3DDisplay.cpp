@@ -129,6 +129,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/W3DScene.h"
+#include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
@@ -2402,16 +2403,21 @@ void W3DDisplay::update()
 
 void W3DDisplay::prepareDraw()
 {
+	m_frozenCameraPass = FALSE;
 	if (TheGlobalData->m_headless)
 		return;
 
 	const Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
-	if (!freezeTime && TheScriptEngine->isTimeFast())
+	const Bool timeFast = TheScriptEngine ? TheScriptEngine->isTimeFast() : FALSE;
+	m_preparedFreezeTime = freezeTime;
+	m_preparedTimeFast = timeFast;
+	if (!freezeTime && timeFast)
 		return;
 
 	TextureClass::Init_Pending_On_Main_Thread();
 
 	SnowManager::prepareDrawSnapshot();
+	W3DStatusCircle::prepareDraw();
 
 #if RTS_ZEROHOUR
 	if (TheGameClient)
@@ -2487,6 +2493,16 @@ void W3DDisplay::prepareDraw()
 		W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
 		m_3DScene->prepareDraw(TheTacticalView ? static_cast<UnsignedInt>(TheTacticalView->getCameraLock()) : 0u,
 			primaryW3DView ? primaryW3DView->get3DCamera() : nullptr);
+		if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
+			TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_hasPreparedShadowCameraPos)
+		{
+			if (!TheRetailTerrainShadow)
+				TheRetailTerrainShadow = NEW RetailTerrainShadow;
+			TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
+			TheRetailTerrainShadow->prepareCasters(*m_3DScene,
+				primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr,
+				Vector3(m_preparedShadowCameraPos.x, m_preparedShadowCameraPos.y, m_preparedShadowCameraPos.z));
+		}
 	}
 	if (m_layerFrame && m_3DScene && TheGameLogic)
 	{
@@ -2672,13 +2688,16 @@ void W3DDisplay::processWindowResize()
 
 Bool W3DDisplay::prepareFrozenCameraPass()
 {
-	m_frozenCameraPass = FALSE;
 	if (!(TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted()) ||
 		TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() ||
 		TheGameLogic->isGamePaused() || TheTacticalView->isCameraMovementFinished())
 		return FALSE;
 
 	waitForDraw();
+	m_frozenCameraPass = FALSE;
+	m_preparedFreezeTime = TRUE;
+	m_preparedTimeFast = TheScriptEngine ? TheScriptEngine->isTimeFast() : FALSE;
+	W3DStatusCircle::prepareDraw();
 	if (!m_passDrawn)
 		return FALSE;
 
@@ -2709,6 +2728,17 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->snapshotRenderCamera();
+	if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
+		TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_3DScene && m_hasPreparedShadowCameraPos)
+	{
+		if (!TheRetailTerrainShadow)
+			TheRetailTerrainShadow = NEW RetailTerrainShadow;
+		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
+		W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
+		TheRetailTerrainShadow->prepareCasters(*m_3DScene,
+			primaryW3DView ? primaryW3DView->getRender3DCamera() : nullptr,
+			Vector3(m_preparedShadowCameraPos.x, m_preparedShadowCameraPos.y, m_preparedShadowCameraPos.z));
+	}
 	m_frozenCameraPass = TRUE;
 	return TRUE;
 }
@@ -3296,12 +3326,11 @@ AGAIN:
   	//
 	//PredictiveLODOptimizerClass::Optimize_LODs( 5000 );
 
-	Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
+	const Bool freezeTime = m_preparedFreezeTime;
 
-	/// @todo: I'm assuming the first view is our main 3D view.
 	W3DView *primaryW3DView=(W3DView *)getFirstView();
 
-	if (!freezeTime && TheScriptEngine->isTimeFast())
+	if (!freezeTime && m_preparedTimeFast)
 	{
 		return;
 	}

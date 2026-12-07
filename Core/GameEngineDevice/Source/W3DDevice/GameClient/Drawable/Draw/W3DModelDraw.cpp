@@ -2057,21 +2057,45 @@ void W3DModelDraw::doStartOrStopParticleSys()
 }
 
 //-------------------------------------------------------------------------------------------------
-void W3DModelDraw::setHidden(Bool hidden)
+void W3DModelDraw::applyPendingHidden()
 {
+	const Bool hidden = m_pendingHiddenValue;
+	m_hasPendingHidden = FALSE;
 	if (m_renderObject)
 		m_renderObject->Set_Hidden(hidden);
-
 	if (m_shadow)
 		m_shadow->enableShadowRender(!hidden);
-
-	m_shadowEnabled = !hidden;
-
 	if (m_terrainDecal)
 		m_terrainDecal->enableShadowRender(!hidden);
-
 	if (m_airGroundIndicator)
 		m_airGroundIndicator->enableShadowRender(!hidden);
+}
+
+void W3DModelDraw::setHidden(Bool hidden)
+{
+	m_shadowEnabled = !hidden;
+
+	if (shouldDeferRenderMutation())
+	{
+		m_hasPendingHidden = TRUE;
+		m_pendingHiddenValue = hidden;
+		registerPendingRenderFlush();
+	}
+	else
+	{
+		m_hasPendingHidden = FALSE;
+		if (m_renderObject)
+			m_renderObject->Set_Hidden(hidden);
+
+		if (m_shadow)
+			m_shadow->enableShadowRender(!hidden);
+
+		if (m_terrainDecal)
+			m_terrainDecal->enableShadowRender(!hidden);
+
+		if (m_airGroundIndicator)
+			m_airGroundIndicator->enableShadowRender(!hidden);
+	}
 
 	if (m_trackRenderObject && hidden)
 	{	const Coord3D* pos = getDrawable()->getPosition();
@@ -3592,7 +3616,7 @@ void W3DModelDraw::setTerrainDecalOpacity(Real o)
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::nukeCurrentRender(Matrix3D* xform)
 {
-	// this needs to be "dirtied" so that the new pausing of the animation will be triggered.
+	m_pendingSubObjectHides.clear();
 	m_pauseAnimation = false;
 
 	// changing geometry, so we need to remove shadow if present
@@ -4968,6 +4992,10 @@ void W3DModelDraw::flushPendingTransforms()
 			draw->applyPendingRenderTransform();
 		if (draw->m_pendingRenderAnimation.active)
 			draw->applyPendingRenderAnimation();
+		if (draw->m_hasPendingHidden)
+			draw->applyPendingHidden();
+		if (!draw->m_pendingSubObjectHides.empty())
+			draw->applyPendingSubObjectHides();
 	}
 }
 
@@ -5521,8 +5549,38 @@ void W3DModelDraw::doHideShowProjectileObjects( UnsignedInt showCount, UnsignedI
 }
 
 //-------------------------------------------------------------------------------------------------
+void W3DModelDraw::applyPendingSubObjectHides()
+{
+	if (m_pendingSubObjectHides.empty())
+		return;
+	std::vector<PendingSubObjectHide> pending;
+	pending.swap(m_pendingSubObjectHides);
+	if (!m_renderObject)
+		return;
+	for (const auto& entry : pending)
+	{
+		Int index;
+		RenderObjClass* subObject = m_renderObject->Get_Sub_Object_By_Name(entry.name.str(), &index);
+		if (!subObject)
+			continue;
+		subObject->Set_Hidden(entry.hidden);
+		if (entry.opacity >= 0.0f)
+			subObject->Set_Sub_Object_Opacity(entry.opacity);
+		if (const HTreeClass* tree = m_renderObject->Get_HTree())
+			doHideShowBoneSubObjs(entry.hidden, m_renderObject->Get_Num_Sub_Objects(),
+				m_renderObject->Get_Sub_Object_Bone_Index(0, index), m_renderObject, tree, entry.opacity);
+		subObject->Release_Ref();
+	}
+}
+
 Bool W3DModelDraw::setSubObjectHidden(const AsciiString& name, Bool hidden, Real opacity)
 {
+	if (m_renderObject && m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+	{
+		m_pendingSubObjectHides.push_back({name, hidden, opacity});
+		registerPendingRenderFlush();
+		return TRUE;
+	}
 	Int index;
 	RenderObjClass* subObject = m_renderObject->Get_Sub_Object_By_Name(name.str(), &index);
 	if (!subObject)

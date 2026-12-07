@@ -78,10 +78,14 @@ public:
 	int updateBlock();
 	Int freeMapResources();
 	void static setColor(Int r, Int g, Int b) {m_needUpdate = true; m_diffuse = (b) + (g<<8) + (r<<16);};
+	static void prepareDraw();
 protected:
-	Int	m_numTriangles;	//dimensions of list
+	Int	m_numTriangles;
 	static Int m_diffuse;
 	static Bool			 m_needUpdate;
+	static Bool s_preparedInGame;
+	static Int s_preparedFade;
+	static Real s_preparedFadeValue;
 
 	DX8IndexBufferClass			*m_indexBuffer;	//indices defining a triangle strip the covers full terrain
 	ShaderClass m_shaderClass; //shader or rendering state for heightmap

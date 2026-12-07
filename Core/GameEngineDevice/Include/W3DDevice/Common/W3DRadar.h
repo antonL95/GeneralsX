@@ -110,6 +110,8 @@ protected:
 	void buildOverlayStaging();
 	void uploadOverlayStaging(TextureClass *texture);
 	void ensureShroudStaging();
+	void markShroudDirtyRect(Int minX, Int minY, Int maxX, Int maxY);
+	void flushShroudStagingToPrepared();
 	void uploadShroudStaging(TextureClass *texture);
 	void updateShroudStatus();
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
@@ -147,6 +149,13 @@ protected:
 	std::vector<UnsignedByte> m_shroudStagingPixels;
 	Int m_shroudStagingPitch = 0;
 	Bool m_shroudStagingDirty = FALSE;
+	Int m_shroudDirtyMinX = 0;
+	Int m_shroudDirtyMinY = 0;
+	Int m_shroudDirtyMaxX = -1;
+	Int m_shroudDirtyMaxY = -1;
+	std::vector<UnsignedByte> m_preparedShroudPixels;
+	Int m_preparedShroudPitch = 0;
+	Bool m_preparedShroudDirty = FALSE;
 
 	Int m_textureWidth;														///< width for all radar textures
 	Int m_textureHeight;													///< height for all radar textures

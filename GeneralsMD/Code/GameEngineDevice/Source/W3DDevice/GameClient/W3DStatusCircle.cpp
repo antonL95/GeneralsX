@@ -67,7 +67,17 @@
 
 static ShaderClass detailOpaqueShader(SC_ALPHA);
 Bool W3DStatusCircle::m_needUpdate;
-Int W3DStatusCircle::m_diffuse=255; // blue.
+Int W3DStatusCircle::m_diffuse=255;
+Bool W3DStatusCircle::s_preparedInGame = FALSE;
+Int W3DStatusCircle::s_preparedFade = ScriptEngine::FADE_NONE;
+Real W3DStatusCircle::s_preparedFadeValue = 0.0f;
+
+void W3DStatusCircle::prepareDraw()
+{
+	s_preparedInGame = TheGameLogic && TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL;
+	s_preparedFade = TheScriptEngine ? static_cast<Int>(TheScriptEngine->getFade()) : static_cast<Int>(ScriptEngine::FADE_NONE);
+	s_preparedFadeValue = TheScriptEngine ? TheScriptEngine->getFadeValue() : 0.0f;
+}
 
 W3DStatusCircle::~W3DStatusCircle()
 {
@@ -300,7 +310,7 @@ Int W3DStatusCircle::updateScreenVB(Int diffuse)
 
 void W3DStatusCircle::Render(RenderInfoClass & rinfo)
 {
-	if (!TheGameLogic->isInGame() || TheGameLogic->getGameMode() == GAME_SHELL)
+	if (!s_preparedInGame)
 		return;
 
 	if (m_indexBuffer == nullptr) {
@@ -334,7 +344,7 @@ void W3DStatusCircle::Render(RenderInfoClass & rinfo)
 	}
 
 
-	ScriptEngine::TFade fade = TheScriptEngine->getFade();
+	ScriptEngine::TFade fade = static_cast<ScriptEngine::TFade>(s_preparedFade);
 	if (fade == ScriptEngine::FADE_NONE) {
 		return;
 	}
@@ -346,7 +356,7 @@ void W3DStatusCircle::Render(RenderInfoClass & rinfo)
 	}
 
 	tm.Make_Identity();
-	Real intensity = TheScriptEngine->getFadeValue();
+	Real intensity = s_preparedFadeValue;
 	Int clr = 255*intensity;
 	Int diffuse = (0xff<<24)|(clr<<16)|(clr<<8)|clr;	 // b g<<8 r<<16 a<<24.
 	updateScreenVB(diffuse);

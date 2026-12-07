@@ -40,6 +40,7 @@
 #include "Common/MiscAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
+#include "GameClient/Display.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingFactory.h"
 #include "Common/ActionManager.h"
@@ -360,10 +361,7 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::prepareNewGame( GameMode gameMode, GameDifficulty diff, Int rankPoints )
 {
-	//Kris: Commented this out, but leaving it around incase it bites us later. I cleaned up the
-	//      nomenclature. Look for setLoadingMap() and setLoadingSave()
-	//setGameLoading(TRUE);
-
+	RenderThreadQuiesceScope renderQuiesce(TheDisplay);
 	TheScriptEngine->setGlobalDifficulty(diff);
 
 	if(!m_background)

@@ -31,6 +31,7 @@ public:
 	void ReleaseResources() override;
 	void ReAcquireResources() override;
 
+	void prepareCasters(SceneClass &scene, const CameraClass *camera, const Vector3 &centre);
 	void render(SceneClass &scene, const CameraClass *camera, const Vector3 &centre, Int size,
 		W3DLayerShadows *layerCasters = nullptr);
 	void castMesh(MeshClass &mesh, const Matrix3D &transform, Bool tree = FALSE);

@@ -35,8 +35,8 @@ void W3DRenderThread::start()
 		{
 			std::lock_guard<std::mutex> lock(startMutex);
 			started = true;
+			startCv.notify_one();
 		}
-		startCv.notify_one();
 		run();
 		RefCountClass::Clear_Deferred_Delete_Thread();
 	});

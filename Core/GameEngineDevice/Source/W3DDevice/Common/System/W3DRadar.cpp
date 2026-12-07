@@ -191,6 +191,13 @@ void W3DRadar::deleteResources()
 	m_shroudStagingPixels.clear();
 	m_shroudStagingPitch = 0;
 	m_shroudStagingDirty = FALSE;
+	m_shroudDirtyMinX = 0;
+	m_shroudDirtyMinY = 0;
+	m_shroudDirtyMaxX = -1;
+	m_shroudDirtyMaxY = -1;
+	m_preparedShroudPixels.clear();
+	m_preparedShroudPitch = 0;
+	m_preparedShroudDirty = FALSE;
 
 	deleteInstance(m_overlayImage);
 	m_overlayImage = nullptr;
@@ -736,6 +743,7 @@ void W3DRadar::updateShroudStatus()
 void W3DRadar::prepareDraw()
 {
 	RT_ACCESS_WRITE("W3DRadar.preparedOverlay");
+	flushShroudStagingToPrepared();
 	if (!rts::localPlayerHasRadar())
 		return;
 	const Bool refreshOverlay = TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0;
@@ -876,10 +884,50 @@ void W3DRadar::ensureShroudStaging()
 	}
 }
 
+void W3DRadar::markShroudDirtyRect(Int minX, Int minY, Int maxX, Int maxY)
+{
+	if (maxX < minX || maxY < minY)
+		return;
+	if (m_shroudDirtyMaxX < m_shroudDirtyMinX)
+	{
+		m_shroudDirtyMinX = minX;
+		m_shroudDirtyMinY = minY;
+		m_shroudDirtyMaxX = maxX;
+		m_shroudDirtyMaxY = maxY;
+	}
+	else
+	{
+		m_shroudDirtyMinX = std::min(m_shroudDirtyMinX, minX);
+		m_shroudDirtyMinY = std::min(m_shroudDirtyMinY, minY);
+		m_shroudDirtyMaxX = std::max(m_shroudDirtyMaxX, maxX);
+		m_shroudDirtyMaxY = std::max(m_shroudDirtyMaxY, maxY);
+	}
+	m_shroudStagingDirty = TRUE;
+}
+
+void W3DRadar::flushShroudStagingToPrepared()
+{
+	if (!m_shroudStagingDirty)
+		return;
+	m_preparedShroudPixels = m_shroudStagingPixels;
+	m_preparedShroudPitch = m_shroudStagingPitch;
+	m_preparedShroudDirty = TRUE;
+	if (!m_shroudStagingPixels.empty() && m_shroudDirtyMaxX >= m_shroudDirtyMinX && m_shroudDirtyMaxY >= m_shroudDirtyMinY)
+	{
+		captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, m_shroudStagingPixels.data(), m_shroudStagingPitch,
+			m_shroudDirtyMinX, m_shroudDirtyMinY, m_shroudDirtyMaxX, m_shroudDirtyMaxY);
+	}
+	m_shroudStagingDirty = FALSE;
+	m_shroudDirtyMinX = 0;
+	m_shroudDirtyMinY = 0;
+	m_shroudDirtyMaxX = -1;
+	m_shroudDirtyMaxY = -1;
+}
+
 void W3DRadar::uploadShroudStaging(TextureClass *texture)
 {
-	m_shroudStagingDirty = FALSE;
-	if (!texture || m_shroudStagingPixels.empty() || m_shroudStagingPitch <= 0 || m_textureHeight <= 0)
+	m_preparedShroudDirty = FALSE;
+	if (!texture || m_preparedShroudPixels.empty() || m_preparedShroudPitch <= 0 || m_textureHeight <= 0)
 		return;
 	SurfaceClass *surface = texture->Get_Surface_Level();
 	if (!surface)
@@ -888,11 +936,11 @@ void W3DRadar::uploadShroudStaging(TextureClass *texture)
 	void *bits = surface->Lock(&pitch);
 	if (bits && pitch > 0)
 	{
-		const std::size_t copyBytes = static_cast<std::size_t>(std::min(pitch, m_shroudStagingPitch));
+		const std::size_t copyBytes = static_cast<std::size_t>(std::min(pitch, m_preparedShroudPitch));
 		for (Int row = 0; row < m_textureHeight; ++row)
 		{
 			std::memcpy(static_cast<UnsignedByte *>(bits) + row * pitch,
-				m_shroudStagingPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(m_shroudStagingPitch),
+				m_preparedShroudPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(m_preparedShroudPitch),
 				copyBytes);
 		}
 	}
@@ -1707,9 +1755,7 @@ void W3DRadar::clearShroud()
 			std::memcpy(row + static_cast<std::size_t>(x) * bytesPerPixel, &pixelColor, bytesPerPixel);
 	}
 
-	captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, m_shroudStagingPixels.data(), m_shroudStagingPitch,
-		0, 0, m_textureWidth - 1, m_textureHeight - 1);
-	m_shroudStagingDirty = TRUE;
+	markShroudDirtyRect(0, 0, m_textureWidth - 1, m_textureHeight - 1);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1790,9 +1836,7 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 		for (Int x = minX; x <= maxX; ++x)
 			std::memcpy(row + static_cast<std::size_t>(x) * bytesPerPixel, &pixelColor, bytesPerPixel);
 	}
-	captureLayerPixels(RetailFX::RadarLayer::Shroud, m_shroudTextureFormat, m_shroudStagingPixels.data(), m_shroudStagingPitch,
-		radarMinX, radarMinY, radarMaxX, radarMaxY);
-	m_shroudStagingDirty = TRUE;
+	markShroudDirtyRect(minX, minY, maxX, maxY);
 }
 
 void W3DRadar::beginSetShroudLevel()
@@ -1864,7 +1908,8 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	{
 		if (m_overlayStagingDirty)
 			uploadOverlayStaging(m_overlayTexture);
-		if (m_shroudStagingDirty)
+		flushShroudStagingToPrepared();
+		if (m_preparedShroudDirty)
 			uploadShroudStaging(m_shroudTexture);
 	}
 
@@ -1916,7 +1961,7 @@ void W3DRadar::uploadPreparedOverlay()
 {
 	if (m_overlayStagingDirty)
 		uploadOverlayStaging(m_overlayTexture);
-	if (m_shroudStagingDirty)
+	if (m_preparedShroudDirty)
 		uploadShroudStaging(m_shroudTexture);
 }
 

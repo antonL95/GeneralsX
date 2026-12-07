@@ -290,9 +290,18 @@ public:
 				[UploadBlit endEncoding];
 			[Uploads commit];
 		}
+		if (InFrame)
+		{
+			dispatch_semaphore_signal(InFlight);
+			InFrame = false;
+		}
 		id<MTLCommandBuffer> drain = [Queue commandBuffer];
 		[drain commit];
 		[drain waitUntilCompleted];
+		for (std::uint32_t i = 0; i < FramesInFlight; ++i)
+			dispatch_semaphore_wait(InFlight, DISPATCH_TIME_FOREVER);
+		for (std::uint32_t i = 0; i < FramesInFlight; ++i)
+			dispatch_semaphore_signal(InFlight);
 	}
 
 	bool Ready(std::string *error)
@@ -609,9 +618,9 @@ public:
 			[Commands presentDrawable:Drawable];
 		Drawable = nil;
 		dispatch_semaphore_t semaphore = InFlight;
-		std::shared_ptr<std::atomic<double>> gpu = GpuMilliseconds;
+		std::atomic<double> *gpu = &GpuMilliseconds;
 		[Commands addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
-			gpu->store((buffer.GPUEndTime - buffer.GPUStartTime) * 1000.0);
+			gpu->store((buffer.GPUEndTime - buffer.GPUStartTime) * 1000.0, std::memory_order_relaxed);
 			dispatch_semaphore_signal(semaphore);
 		}];
 		[Commands commit];
@@ -620,7 +629,7 @@ public:
 		Stats.frameSpanMilliseconds = std::chrono::duration<double, std::milli>(frameEnd - FrameStart).count();
 		Stats.cpuMilliseconds =
 			FirstPassSeen ? std::chrono::duration<double, std::milli>(frameEnd - FirstPassStart).count() : 0.0;
-		Stats.gpuMilliseconds = GpuMilliseconds->load();
+		Stats.gpuMilliseconds = GpuMilliseconds.load(std::memory_order_relaxed);
 		Stats.gpuAllocatedBytes = Gpu.currentAllocatedSize;
 		Stats.ownedBytes = OwnedBytes;
 		TransientPeakBytes = std::max(TransientPeakBytes, Stats.transientBytes);
@@ -1404,7 +1413,7 @@ private:
 	std::chrono::steady_clock::time_point FrameStart;
 	std::chrono::steady_clock::time_point FirstPassStart;
 	bool FirstPassSeen = false;
-	std::shared_ptr<std::atomic<double>> GpuMilliseconds = std::make_shared<std::atomic<double>>(0.0);
+	std::atomic<double> GpuMilliseconds{0.0};
 };
 }
 

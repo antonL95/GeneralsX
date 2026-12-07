@@ -649,15 +649,26 @@ private:
 		Bool hasSpeed = FALSE;
 		Real speed = 1.0f;
 	};
+	struct PendingSubObjectHide
+	{
+		AsciiString name;
+		Bool hidden = FALSE;
+		Real opacity = -1.0f;
+	};
 	Bool							m_inPendingTransformList = FALSE;
 	Bool							m_pendingRenderTransform = FALSE;
+	Bool							m_hasPendingHidden = FALSE;
+	Bool							m_pendingHiddenValue = FALSE;
 	PendingRenderAnimation			m_pendingRenderAnimation;
+	std::vector<PendingSubObjectHide> m_pendingSubObjectHides;
 	void registerPendingRenderFlush();
 	void unregisterPendingRenderFlush();
 	void clearPendingRenderAnimation();
 	void queuePendingRenderAnimation(HAnimClass *anim, Real startFrame, Int mode, Bool isBlend, Real blendFrames, Bool mustCompleteBlend);
 	void applyPendingRenderTransform();
 	void applyPendingRenderAnimation();
+	void applyPendingHidden();
+	void applyPendingSubObjectHides();
 	Bool finishCurrentScriptedAnimation();
 
 public:
