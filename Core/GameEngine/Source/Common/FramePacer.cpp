@@ -116,6 +116,11 @@ Bool FramePacer::isFramesPerSecondLimitEnabled() const
 
 Bool FramePacer::isActualFramesPerSecondLimitEnabled() const
 {
+	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+	{
+		return FALSE;
+	}
+
 	Bool allowFpsLimit = true;
 
 	if (TheTacticalView != nullptr)
@@ -197,6 +202,11 @@ void FramePacer::enableLogicTimeScale( Bool enable )
 
 Bool FramePacer::isLogicTimeScaleEnabled() const
 {
+	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+	{
+		return FALSE;
+	}
+
 	return m_enableLogicTimeScale;
 }
 
