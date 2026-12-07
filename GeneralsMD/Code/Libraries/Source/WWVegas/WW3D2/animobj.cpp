@@ -59,6 +59,7 @@
 
 
 #include "animobj.h"
+#include "dx8wrapper.h"
 #include "htree.h"
 #include "assetmgr.h"
 #include "hanim.h"
@@ -313,6 +314,9 @@ void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
+	if (DX8Wrapper::Is_Separate_Render_Thread())
+		return;
+
 	const bool isSingleAnim = CurMotionMode == SINGLE_ANIM && ModeAnim.AnimMode != ANIM_MODE_MANUAL;
 
 	if (isSingleAnim || !Is_Hierarchy_Valid() || Are_Sub_Object_Transforms_Dirty()) {
@@ -329,6 +333,9 @@ void Animatable3DObjClass::Special_Render(SpecialRenderInfoClass & rinfo)
 	{
 		return;
 	}
+
+	if (DX8Wrapper::Is_Separate_Render_Thread())
+		return;
 
 	const bool isSingleAnim = CurMotionMode == SINGLE_ANIM && ModeAnim.AnimMode != ANIM_MODE_MANUAL;
 

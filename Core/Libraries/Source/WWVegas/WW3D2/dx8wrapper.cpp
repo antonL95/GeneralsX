@@ -536,6 +536,12 @@ unsigned DX8Wrapper::Get_Render_Thread_ID()
 	return id != 0 ? id : _MainThreadID;
 }
 
+bool DX8Wrapper::Is_Separate_Render_Thread()
+{
+	const unsigned rt = s_renderThreadId.load(std::memory_order_acquire);
+	return rt != 0 && rt != _MainThreadID && ThreadClass::_Get_Current_Thread_ID() == rt;
+}
+
 void DX8Wrapper::Set_Defer_Resource_Releases(bool defer)
 {
 	s_deferResourceReleases.store(defer, std::memory_order_release);

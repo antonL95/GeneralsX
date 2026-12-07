@@ -597,6 +597,7 @@ public:
 	static unsigned _Get_Main_Thread_ID() { return _MainThreadID; }
 	static void Set_Render_Thread_ID(unsigned thread_id);
 	static unsigned Get_Render_Thread_ID();
+	static bool Is_Separate_Render_Thread();
 	static void Release_D3D_Resource(IUnknown *resource, bool notify_buffer_release = false);
 	static void Flush_Deferred_Resource_Releases();
 	static void Set_Defer_Resource_Releases(bool defer);

@@ -73,6 +73,7 @@
 
 
 #include "rendobj.h"
+#include "dx8wrapper.h"
 #include "assetmgr.h"
 #include "WWLib/win.h"
 #include "WWMath/pot.h"
@@ -490,6 +491,8 @@ void RenderObjClass::Set_Position(const Vector3 &v)
  *=============================================================================================*/
 void RenderObjClass::Validate_Transform() const
 {
+	if (DX8Wrapper::Is_Separate_Render_Thread())
+		return;
 	/*
 	** Recurse up the tree to see if any of my parents are saying that their sub-object
 	** transforms are dirty
