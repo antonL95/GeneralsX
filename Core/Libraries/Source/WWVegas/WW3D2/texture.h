@@ -334,6 +334,10 @@ public:
 
 	virtual void Apply(unsigned int stage) override;
 
+	static void Init_Pending_On_Main_Thread();
+	static unsigned Take_Late_Init_Count();
+	void Ensure_Initialized_For_Draw();
+
 	virtual unsigned Get_Texture_Memory_Usage() const override;
 
 	virtual TextureClass* As_TextureClass() override { return this; }

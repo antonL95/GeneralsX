@@ -1106,7 +1106,11 @@ void W3DDisplay::init()
 		return;
 
 	}
-	// Override the W3D File system
+	if (std::getenv("GENERALSX_TEST_LATE_TEXTURE_INIT") != nullptr)
+	{
+		std::fprintf(stderr, "TEST late-texture-init enabled\n");
+		std::fflush(stderr);
+	}
 	TheW3DFileSystem = NEW W3DFileSystem;
 
 	// init the Westwood math library
@@ -2386,6 +2390,8 @@ void W3DDisplay::prepareDraw()
 	if (!freezeTime && TheScriptEngine->isTimeFast())
 		return;
 
+	TextureClass::Init_Pending_On_Main_Thread();
+
 	SnowManager::prepareDrawSnapshot();
 
 #if RTS_ZEROHOUR
@@ -2594,6 +2600,14 @@ void W3DDisplay::finishDraw()
 void W3DDisplay::waitForDraw()
 {
 	m_frameInFlight = FALSE;
+	static const Bool logLateTextureInit = std::getenv("GENERALSX_TEST_LATE_TEXTURE_INIT") != nullptr;
+	const unsigned lateTextureInits = TextureClass::Take_Late_Init_Count();
+	if (logLateTextureInit && lateTextureInits > 0)
+	{
+		const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0u;
+		std::fprintf(stderr, "TEST late-texture-init frame=%u count=%u\n", frame, lateTextureInits);
+		std::fflush(stderr);
+	}
 	RT_ACCESS_PHASE_SCOPE(RTAccessPhase::ClientUpdate);
 	if (m_3DScene)
 		m_3DScene->flushPendingSceneOps();

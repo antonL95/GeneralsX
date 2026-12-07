@@ -59,6 +59,10 @@
 #include "meshmatdesc.h"
 #include "texturethumbnail.h"
 #include "WWDebug/wwprofile.h"
+#include "WWLib/thread.h"
+#include <mutex>
+#include <unordered_set>
+#include <vector>
 
 const unsigned DEFAULT_INACTIVATION_TIME=20000;
 
@@ -67,6 +71,25 @@ const unsigned DEFAULT_INACTIVATION_TIME=20000;
 */
 
 static unsigned unused_texture_id;
+static std::mutex s_pendingInitMutex;
+static std::unordered_set<TextureBaseClass*> s_pendingInitTextures;
+static std::atomic<unsigned> s_lateInitCount{0};
+
+static void queuePendingInit(TextureBaseClass* texture)
+{
+	if (!texture)
+		return;
+	std::lock_guard<std::mutex> lock(s_pendingInitMutex);
+	s_pendingInitTextures.insert(texture);
+}
+
+static void unqueuePendingInit(TextureBaseClass* texture)
+{
+	if (!texture)
+		return;
+	std::lock_guard<std::mutex> lock(s_pendingInitMutex);
+	s_pendingInitTextures.erase(texture);
+}
 
 // This throttles submissions to the background texture loading queue.
 static unsigned TexturesAppliedPerFrame;
@@ -125,6 +148,7 @@ TextureBaseClass::TextureBaseClass
 */
 TextureBaseClass::~TextureBaseClass()
 {
+	unqueuePendingInit(this);
 	delete TextureLoadTask;
 	TextureLoadTask=nullptr;
 	delete ThumbnailLoadTask;
@@ -740,6 +764,8 @@ TextureClass::TextureClass
 			Init();
 		}
 	}
+	if (!Initialized)
+		queuePendingInit(this);
 }
 
 // ----------------------------------------------------------------------------
@@ -910,37 +936,49 @@ void TextureClass::Apply_New_Surface
 //! Apply texture states
 /*!
 */
+void TextureClass::Init_Pending_On_Main_Thread()
+{
+	std::vector<TextureBaseClass*> pending;
+	{
+		std::lock_guard<std::mutex> lock(s_pendingInitMutex);
+		if (s_pendingInitTextures.empty())
+			return;
+		pending.reserve(s_pendingInitTextures.size());
+		for (TextureBaseClass* tex : s_pendingInitTextures)
+		{
+			tex->Add_Ref();
+			pending.push_back(tex);
+		}
+		s_pendingInitTextures.clear();
+	}
+	for (TextureBaseClass* tex : pending)
+	{
+		if (!tex->Is_Initialized())
+			tex->Init();
+		tex->Release_Ref();
+	}
+}
+
+unsigned TextureClass::Take_Late_Init_Count()
+{
+	return s_lateInitCount.exchange(0, std::memory_order_relaxed);
+}
+
+void TextureClass::Ensure_Initialized_For_Draw()
+{
+	if (Initialized)
+		return;
+	s_lateInitCount.fetch_add(1, std::memory_order_relaxed);
+	const unsigned mainThread = DX8Wrapper::_Get_Main_Thread_ID();
+	if (mainThread == 0 || ThreadClass::_Get_Current_Thread_ID() == mainThread)
+		Init();
+	else
+		queuePendingInit(this);
+}
+
 void TextureClass::Apply(unsigned int stage)
 {
-	if (!Initialized)
-	{
-		Init();
-
-		/* was in battlefield// Non-thumbnailed textures are always initialized when used
-		if (MipLevelCount==MIP_LEVELS_1)
-		{
-		}
-		// Thumbnailed textures have delayed initialization and a background loading system
-		else
-		{
-			// Limit the number of texture initializations per frame to reduce stuttering
-			if (TexturesAppliedPerFrame<MAX_TEXTURES_APPLIED_PER_FRAME)
-			{
-				TexturesAppliedPerFrame++;
-				Init();
-			}
-			else
-			{
-				// If texture can't be initialized in this frame, at least make sure we have the thumbnail.
-				if (!Peek_Texture())
-				{
-					WW3DFormat format=TextureFormat;
-					Load_Locked_Surface();
-					TextureFormat=format;
-				}
-			}
-		}*/
-	}
+	Ensure_Initialized_For_Draw();
 	LastAccessed.store(WW3D::Get_Sync_Time(), std::memory_order_relaxed);
 
 	DX8_RECORD_TEXTURE(this);
@@ -1489,6 +1527,8 @@ CubeTextureClass::CubeTextureClass
 			Init();
 		}
 	}
+	if (!Initialized)
+		queuePendingInit(this);
 }
 
 // don't know if these are needed
@@ -1696,6 +1736,8 @@ VolumeTextureClass::VolumeTextureClass
 			Init();
 		}
 	}
+	if (!Initialized)
+		queuePendingInit(this);
 }
 
 // don't know if these are needed

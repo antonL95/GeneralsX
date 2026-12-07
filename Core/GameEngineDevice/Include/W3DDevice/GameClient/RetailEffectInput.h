@@ -40,7 +40,7 @@ inline void *nativeTexture(TextureClass *texture)
 	if (!texture)
 		return nullptr;
 	if (!texture->Is_Initialized())
-		texture->Init();
+		texture->Ensure_Initialized_For_Draw();
 	if (texture->Is_Missing_Texture())
 		return nullptr;
 	return DX8Wrapper::Get_Effect_Texture9(texture->Peek_D3D_Base_Texture());
