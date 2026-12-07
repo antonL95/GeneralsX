@@ -2589,8 +2589,20 @@ void W3DDisplay::finishDraw()
 #endif
 }
 
+void W3DDisplay::quiesceRenderThread()
+{
+	++m_renderQuiesceDepth;
+}
+
+void W3DDisplay::resumeRenderThread()
+{
+	if (m_renderQuiesceDepth > 0)
+		--m_renderQuiesceDepth;
+}
+
 void W3DDisplay::processWindowResize()
 {
+	RenderThreadQuiesceScope quiesce(this);
 	DX8Wrapper::Pillarbox_Process_Resize();
 #ifdef SAGE_USE_SDL3
 	extern SDL_Window* TheSDL3Window;
@@ -4838,6 +4850,7 @@ void W3DDisplay::toggleMovieCapture()
 
 void W3DDisplay::takeScreenShot(ScreenshotFormat format, Int jpegQuality)
 {
+	RenderThreadQuiesceScope quiesce(this);
 	W3D_TakeCompressedScreenshot(format, jpegQuality);
 }
 

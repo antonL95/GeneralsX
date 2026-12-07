@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "Common/SubsystemInterface.h"
@@ -35,6 +36,7 @@
 #include "GameClient/GameFont.h"
 #include "GameClient/UiNineSlice.h"
 #include "GameClient/View.h"
+#include "WWLib/rtaccessrecorder.h"
 
 enum ScreenshotFormat
 {
@@ -91,6 +93,7 @@ public:
 	virtual void prepare2D() {}
 	virtual void finishDraw() {}
 	virtual void quiesceRenderThread() {}
+	virtual void resumeRenderThread() {}
 
 	//---------------------------------------------------------------------------------------
 	// Display attribute methods
@@ -260,6 +263,42 @@ protected:
 
 // the singleton
 extern Display *TheDisplay;
+
+class RenderThreadQuiesceScope
+{
+public:
+	explicit RenderThreadQuiesceScope(Display *display)
+		: m_display(display)
+	{
+		if (m_display)
+		{
+			m_display->quiesceRenderThread();
+#ifdef RTS_RT_ACCESS_RECORDER
+			m_phaseScope.emplace(RTAccessPhase::Load);
+#endif
+		}
+	}
+
+	~RenderThreadQuiesceScope()
+	{
+		if (m_display)
+		{
+#ifdef RTS_RT_ACCESS_RECORDER
+			m_phaseScope.reset();
+#endif
+			m_display->resumeRenderThread();
+		}
+	}
+
+	RenderThreadQuiesceScope(const RenderThreadQuiesceScope &) = delete;
+	RenderThreadQuiesceScope &operator=(const RenderThreadQuiesceScope &) = delete;
+
+private:
+	Display *m_display;
+#ifdef RTS_RT_ACCESS_RECORDER
+	std::optional<RTAccessRecorder::PhaseScope> m_phaseScope;
+#endif
+};
 
 extern void StatDebugDisplay( DebugDisplayInterface *dd, void *, FILE *fp = nullptr );
 

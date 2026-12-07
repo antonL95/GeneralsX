@@ -501,6 +501,7 @@ void GameLogic::init()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset()
 {
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	m_clientEvents->clear();
 	RetailTestCommands::clearPostDrain();
 	m_eventBufferFrame = 0;
@@ -1281,6 +1282,7 @@ void GameLogic::setGameMode( GameMode mode )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::startNewGame( Bool loadingSaveGame )
 {
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	try
 	{
 		tryStartNewGame(loadingSaveGame);
@@ -4287,8 +4289,6 @@ void GameLogic::update()
 
 	if ( m_startNewGame && !TheDisplay->isMoviePlaying())
 	{
-		if (TheDisplay)
-			TheDisplay->quiesceRenderThread();
 	#ifdef DUMP_PERF_STATS
 		Total_Get_Texture_Time=0;
 		Total_Get_HAnim_Time=0;

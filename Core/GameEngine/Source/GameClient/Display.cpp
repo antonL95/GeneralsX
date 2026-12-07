@@ -213,6 +213,7 @@ void Display::playMovie( AsciiString movieName, Bool allowCancel )
 	if (TheGlobalData->m_headless)
 		return;
 
+	RenderThreadQuiesceScope quiesce(this);
 	stopMovie();
 
 
@@ -245,6 +246,7 @@ void Display::playMovie( AsciiString movieName, Bool allowCancel )
 
 void Display::stopMovie()
 {
+	RenderThreadQuiesceScope quiesce(this);
 	delete m_videoBuffer;
 	m_videoBuffer = nullptr;
 

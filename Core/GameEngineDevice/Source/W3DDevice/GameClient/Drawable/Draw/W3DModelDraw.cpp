@@ -713,8 +713,7 @@ void ModelConditionInfo::validateCachedBones(Real scale) const
 	if (m_modelName.isEmpty())
 		return;
 
-	if (TheDisplay)
-		TheDisplay->quiesceRenderThread();
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	RenderObjClass* robj = W3DDisplay::m_assetManager->Create_Render_Obj(m_modelName.str(), scale, 0);
 	DEBUG_ASSERTCRASH(robj, ("*** ASSET ERROR: Model %s not found!",m_modelName.str()));
 	if (!robj)

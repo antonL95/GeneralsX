@@ -1319,6 +1319,7 @@ void GameEngine::init()
 	*/
 void GameEngine::reset()
 {
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 
 	WindowLayout *background = TheWindowManager ? TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd") : nullptr;
 	if (background && background->getFirstWindow())

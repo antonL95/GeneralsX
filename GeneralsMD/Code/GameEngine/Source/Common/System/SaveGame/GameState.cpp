@@ -56,6 +56,7 @@
 #include "Common/RetailScriptAudio.h"
 #include "Common/XferSave.h"
 #include "GameClient/CampaignManager.h"
+#include "GameClient/Display.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameText.h"
@@ -583,6 +584,7 @@ AsciiString GameState::findNextSaveFilename( UnicodeString desc )
 SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 													SaveFileType saveType, SnapshotType which )
 {
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
 	RetailTestSwitches::removeSpellBook();
@@ -698,7 +700,7 @@ static Bool hasCompleteRetailSaveBlocks(const AsciiString &path)
 // ------------------------------------------------------------------------------------------------
 SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 {
-	// sanity check for file
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	if( doesSaveGameExist( gameInfo.filename ) == FALSE )
 		return SC_FILE_NOT_FOUND;
 

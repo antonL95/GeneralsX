@@ -101,6 +101,9 @@ public:
 	void prepareDraw() override;
 	void prepare2D() override;
 	void finishDraw() override;
+	void quiesceRenderThread() override;
+	void resumeRenderThread() override;
+	Bool isRenderThreadQuiesced() const { return m_renderQuiesceDepth > 0; }
 	void processWindowResize() override;
 	Bool prepareFrozenCameraPass() override;
 	virtual void draw() override;  ///< redraw the entire display
@@ -231,6 +234,7 @@ protected:
 	Bool m_hasPrepared2D = FALSE;
 	Bool m_recordingVideoSources = FALSE;
 	UnsignedInt m_preparedLetterBoxNow = 0;
+	Int m_renderQuiesceDepth = 0;
 	void clearPrepared2D();
 	void refreshWorldLightColors(TimeOfDay tod);
 	Render2DClass *m_2DRender;								///< interface for common 2D functions

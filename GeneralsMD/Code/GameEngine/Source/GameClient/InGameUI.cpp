@@ -4767,6 +4767,7 @@ void InGameUI::playMovie( const AsciiString& movieName )
 	if (TheGlobalData->m_headless)
 		return;
 
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	stopMovie();
 
 	m_videoStream = TheVideoPlayer->open( movieName );
@@ -4793,6 +4794,7 @@ void InGameUI::playMovie( const AsciiString& movieName )
 // ------------------------------------------------------------------------------------------------
 void InGameUI::stopMovie()
 {
+	RenderThreadQuiesceScope quiesce(TheDisplay);
 	delete m_videoBuffer;
 	m_videoBuffer = nullptr;
 
