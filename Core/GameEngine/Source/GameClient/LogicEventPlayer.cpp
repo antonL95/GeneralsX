@@ -937,6 +937,17 @@ void LogicEventPlayer::play(const DrawableEmoticon& emoticon)
 		drawable->setEmoticon(emoticon.name, emoticon.frames);
 }
 
+void LogicEventPlayer::play(const DrawableFlash& flash)
+{
+	Object* object = TheGameLogic->findObjectByID(flash.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+	{
+		drawable->setFlashColor(flash.color);
+		drawable->setFlashCount(flash.count);
+	}
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

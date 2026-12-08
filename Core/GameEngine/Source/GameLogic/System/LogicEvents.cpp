@@ -756,3 +756,12 @@ void GameLogic::setDrawableEmoticon(ObjectID id, const AsciiString& name, Int fr
 	else
 		LogicEventPlayer::play(emoticon);
 }
+
+void GameLogic::flashDrawable(ObjectID id, Color color, Int count)
+{
+	const DrawableFlash flash{id, color, count};
+	if (buffersClientEvents())
+		m_clientEvents->append(flash);
+	else
+		LogicEventPlayer::play(flash);
+}

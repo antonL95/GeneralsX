@@ -209,6 +209,7 @@ public:
 	void setDrawableInstanceScale(ObjectID id, Real scale);
 	void notifyDrawableChangedTeam(ObjectID id);
 	void setDrawableEmoticon(ObjectID id, const AsciiString& name, Int frames);
+	void flashDrawable(ObjectID id, Color color, Int count);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

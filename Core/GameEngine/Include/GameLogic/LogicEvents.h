@@ -528,6 +528,13 @@ struct DrawableEmoticon
 	Int frames = 0;
 };
 
+struct DrawableFlash
+{
+	ObjectID objectID = INVALID_ID;
+	Color color = 0;
+	Int count = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -592,7 +599,8 @@ using LogicEvent = std::variant<
 	DrawableSelectable,
 	DrawableInstanceScale,
 	DrawableChangedTeam,
-	DrawableEmoticon>;
+	DrawableEmoticon,
+	DrawableFlash>;
 
 class LogicEventBuffer
 {
@@ -683,5 +691,6 @@ void play(const DrawableSelectable& selectable);
 void play(const DrawableInstanceScale& scale);
 void play(const DrawableChangedTeam& team);
 void play(const DrawableEmoticon& emoticon);
+void play(const DrawableFlash& flash);
 void play(const LogicEvent& event);
 }

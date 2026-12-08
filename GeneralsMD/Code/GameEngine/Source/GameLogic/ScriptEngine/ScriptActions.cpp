@@ -2793,8 +2793,7 @@ void ScriptActions::doNamedFlash(const AsciiString& unitName, Int timeInSeconds,
 	{
 		return;
 	}
-	Drawable *drawable = obj->getDrawable();
-	if( !drawable )
+	if( !obj->getDrawable() )
 	{
 		return;
 	}
@@ -2809,8 +2808,7 @@ void ScriptActions::doNamedFlash(const AsciiString& unitName, Int timeInSeconds,
 		// every time the framecount % 20 == 0, drawable::update will call doNamedFlash
 		Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
 		Color flashy = (color == nullptr) ? obj->getIndicatorColor() : color->getAsInt();
-		drawable->setFlashColor( flashy );
-		drawable->setFlashCount( count );
+		TheGameLogic->flashDrawable( obj->getID(), flashy, count );
 		return;
 	}
 }
@@ -2834,15 +2832,13 @@ void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, 
 		}
 
 		iter.advance();
-		Drawable *draw = obj->getDrawable();
-		if( !draw )
+		if( !obj->getDrawable() )
 			break;
 		Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
 
 		Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
 		Color flashy = (color == nullptr) ? obj->getIndicatorColor() : color->getAsInt();
-		draw->setFlashColor( flashy );
-		draw->setFlashCount( count );
+		TheGameLogic->flashDrawable( obj->getID(), flashy, count );
 	}
 
 }
