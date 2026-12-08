@@ -77,7 +77,9 @@ void probeInterpolation(const RetailTestCommands::Context& ctx)
 			return false;
 		--*remaining;
 		const Object* object = TheGameLogic->findObjectByID(id);
-		const Drawable* drawable = object ? object->getDrawable() : nullptr;
+		if (!object)
+			return false;
+		const Drawable* drawable = object->getDrawable();
 		const auto pair = TheGameLogic->getLogicSnapshot().find(static_cast<uint32_t>(id));
 		if (!drawable || !pair.has_value())
 		{
@@ -113,6 +115,23 @@ void probeInterpolation(const RetailTestCommands::Context& ctx)
 	});
 }
 
+void pauseLogicForClientFrames(const RetailTestCommands::Context& ctx)
+{
+	auto remaining = std::make_shared<long>(std::strtol(ctx.argument, nullptr, 10));
+	if (*remaining <= 0)
+		return;
+	TheGameLogic->setGamePaused(TRUE, FALSE, FALSE);
+	std::fprintf(stderr, "TEST logic-pause frame=%u client_frames=%ld\n", ctx.frame, *remaining);
+	RetailTestCommands::watchClientFrames([remaining]()
+	{
+		if (--*remaining > 0)
+			return true;
+		TheGameLogic->setGamePaused(FALSE, FALSE, FALSE);
+		std::fprintf(stderr, "TEST logic-resume frame=%u\n", TheGameLogic->getFrame());
+		return false;
+	});
+}
+
 void teleportLogicSnapshotObject(const RetailTestCommands::Context& ctx)
 {
 	const LogicSnapshot& snapshot = TheGameLogic->getLogicSnapshot();
@@ -136,6 +155,7 @@ void registerRetailLogicSnapshotTestCommands()
 	registerAction("logic-snapshot-teleport", teleportLogicSnapshotObject);
 	registerAction("client-frames", printClientFrames);
 	registerAction("interp-probe", probeInterpolation);
+	registerAction("logic-pause", pauseLogicForClientFrames);
 #endif
 }
 }
