@@ -3801,10 +3801,11 @@ AGAIN:
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
 					std::fprintf(stderr,
-						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u\n",
+						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f\n",
 						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds,
 						m_mainWaitMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0, frameWaits.inFlightMs,
-						frameWaits.acquireMs, frameWaits.skippedFrames, m_quiesceCount.exchange(0, std::memory_order_relaxed));
+						frameWaits.acquireMs, frameWaits.skippedFrames, m_quiesceCount.exchange(0, std::memory_order_relaxed),
+						RTS3DScene::Take_Cull_Milliseconds());
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();

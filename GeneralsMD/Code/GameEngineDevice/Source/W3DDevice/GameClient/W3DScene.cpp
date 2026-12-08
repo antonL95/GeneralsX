@@ -72,6 +72,19 @@
 
 #include "WW3D2/shdlib.h"
 
+#include <atomic>
+#include <chrono>
+
+namespace
+{
+std::atomic<long long> s_cullMicroseconds{0};
+}
+
+double RTS3DScene::Take_Cull_Milliseconds()
+{
+	return s_cullMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 // DEFINITIONS ////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
@@ -1397,8 +1410,10 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 #define USE_LIGHT_ENV 1
 
    if (!Visibility_Checked) {
-      // set the visibility bit in all render objects in all layers.
+	   const auto cullStart = std::chrono::steady_clock::now();
 	   Visibility_Check(&rinfo.Camera);
+	   s_cullMicroseconds.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(
+		   std::chrono::steady_clock::now() - cullStart).count(), std::memory_order_relaxed);
 #ifdef USE_NON_STENCIL_OCCLUSION
 	   flagOccludedObjects(&rinfo.Camera);
 #endif

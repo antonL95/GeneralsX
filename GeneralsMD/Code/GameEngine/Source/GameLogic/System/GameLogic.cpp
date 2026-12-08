@@ -28,6 +28,11 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include "GameLogic/LogicRngTrace.h"
 
 #include <algorithm>
@@ -1280,6 +1285,20 @@ void GameLogic::setGameMode( GameMode mode )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::startNewGame( Bool loadingSaveGame )
 {
+	struct LoadTimeTrace
+	{
+		std::chrono::steady_clock::time_point wallStart = std::chrono::steady_clock::now();
+		std::clock_t cpuStart = std::clock();
+		~LoadTimeTrace()
+		{
+			static const bool trace = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
+			if (!trace)
+				return;
+			std::fprintf(stderr, "TEST map-load wall_ms=%.1f cpu_ms=%.1f\n",
+				std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - wallStart).count(),
+				(std::clock() - cpuStart) * 1000.0 / CLOCKS_PER_SEC);
+		}
+	} loadTimeTrace;
 	RenderThreadQuiesceScope quiesce(TheDisplay);
 	try
 	{

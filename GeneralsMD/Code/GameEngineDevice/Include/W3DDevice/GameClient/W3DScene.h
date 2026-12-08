@@ -64,6 +64,7 @@ class RTS3DScene : public SimpleSceneClass, public SubsystemInterface
 {
 
 public:
+	static double Take_Cull_Milliseconds();
 
 	RTS3DScene();
 	virtual ~RTS3DScene() override;  ///< RTSScene destructor
