@@ -239,6 +239,7 @@ protected:
 	std::atomic<std::int64_t> m_mainWaitMicroseconds{0};
 	std::atomic<std::uint32_t> m_skippedFrames{0};
 	std::atomic<UnsignedInt> m_videoFramesRecorded{0};
+	std::atomic<std::uint32_t> m_quiesceCount{0};
 	UnsignedInt m_minimizeRestoreFrame = 0;
 	std::uint32_t m_minimizeSkippedBase = 0;
 	double m_minimizeMainWaitMaxMs = 0.0;

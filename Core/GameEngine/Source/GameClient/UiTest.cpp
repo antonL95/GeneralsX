@@ -545,7 +545,7 @@ void UiTest::finishFrame()
 	{
 		if (current.resizeWaitFrames < MaxResizeWaitFrames)
 			return;
-		RenderThreadQuiesceScope quiesce(TheDisplay);
+		TheDisplay->waitForDraw();
 		std::fprintf(stderr, "UI test: display stayed at %u x %u instead of %d x %d\n", TheDisplay->getWidth(),
 			TheDisplay->getHeight(), current.resizeWidth, current.resizeHeight);
 		finish("GENERALSX_UITEST_RESIZE_JSON", "GENERALSX_UITEST_RESIZE_PNG");
@@ -556,7 +556,7 @@ void UiTest::finishFrame()
 		current.framesSinceCreation < CaptureFramesAfterCreation)
 		return;
 
-	RenderThreadQuiesceScope quiesce(TheDisplay);
+	TheDisplay->waitForDraw();
 	if (current.stage == Stage::Created && current.resizeWidth > 0)
 	{
 		writeDump("GENERALSX_UITEST_JSON");
