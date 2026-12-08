@@ -747,3 +747,12 @@ void GameLogic::notifyDrawableChangedTeam(ObjectID id)
 	else
 		LogicEventPlayer::play(change);
 }
+
+void GameLogic::setDrawableEmoticon(ObjectID id, const AsciiString& name, Int frames)
+{
+	const DrawableEmoticon emoticon{id, name, frames};
+	if (buffersClientEvents())
+		m_clientEvents->append(emoticon);
+	else
+		LogicEventPlayer::play(emoticon);
+}

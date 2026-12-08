@@ -6258,11 +6258,10 @@ void ScriptActions::doNamedEmoticon(const AsciiString& unitName, const AsciiStri
 	Object *obj = TheScriptEngine->getUnitNamed( unitName );
 	if( obj )
 	{
-		Drawable *draw = obj->getDrawable();
-		if( draw )
+		if( obj->getDrawable() )
 		{
 			Int frames = (Int)( duration * static_cast<float>(LOGICFRAMES_PER_SECOND) );
-			draw->setEmoticon( emoticonName, frames );
+			TheGameLogic->setDrawableEmoticon( obj->getID(), emoticonName, frames );
 		}
 	}
 }

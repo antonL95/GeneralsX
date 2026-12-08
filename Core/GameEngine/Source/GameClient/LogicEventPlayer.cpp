@@ -929,6 +929,14 @@ void LogicEventPlayer::play(const DrawableChangedTeam& team)
 		drawable->changedTeam();
 }
 
+void LogicEventPlayer::play(const DrawableEmoticon& emoticon)
+{
+	Object* object = TheGameLogic->findObjectByID(emoticon.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setEmoticon(emoticon.name, emoticon.frames);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

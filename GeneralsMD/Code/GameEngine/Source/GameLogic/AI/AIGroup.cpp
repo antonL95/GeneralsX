@@ -3777,10 +3777,9 @@ void AIGroup::groupSetEmoticon( const AsciiString &name, Int duration )
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
 		Object *object = (*i);
-		Drawable *draw = object->getDrawable();
-		if( draw )
+		if( object->getDrawable() )
 		{
-			draw->setEmoticon( name, duration );
+			TheGameLogic->setDrawableEmoticon( object->getID(), name, duration );
 		}
 	}
 }

@@ -208,6 +208,7 @@ public:
 	void setDrawableSelectable(ObjectID id, Bool selectable);
 	void setDrawableInstanceScale(ObjectID id, Real scale);
 	void notifyDrawableChangedTeam(ObjectID id);
+	void setDrawableEmoticon(ObjectID id, const AsciiString& name, Int frames);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
