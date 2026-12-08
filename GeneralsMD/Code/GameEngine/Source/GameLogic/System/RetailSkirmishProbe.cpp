@@ -473,12 +473,20 @@ void snapshot(const Player& player, UnsignedInt frame)
 	for (const auto& [name, count] : upgrades)
 		std::fprintf(stderr, "SKIRMISH_UPGRADE\t%u\t%d\t%s\t%d\n", frame, playerIndex, name.c_str(), count);
 }
+
+Bool probeModeAllowed()
+{
+	if (TheGlobalData->m_headless)
+		return TRUE;
+	const char* windowed = std::getenv("GENERALSX_SKIRMISH_PROBE_WINDOWED");
+	return windowed && std::strcmp(windowed, "1") == 0;
+}
 }
 
 Bool configure(SkirmishGameInfo& game)
 {
 	const char* frames = std::getenv("GENERALSX_SKIRMISH_PROBE_FRAMES");
-	if (!frames || !TheGlobalData->m_headless || !RetailFileLayers::enabled())
+	if (!frames || !probeModeAllowed() || !RetailFileLayers::enabled())
 		return FALSE;
 
 	const char* factionA = std::getenv("GENERALSX_SKIRMISH_PROBE_A");
@@ -544,7 +552,7 @@ Bool configure(SkirmishGameInfo& game)
 void configureResume()
 {
 	const char* frames = std::getenv("GENERALSX_SKIRMISH_PROBE_FRAMES");
-	if (frames && TheGlobalData->m_headless && RetailFileLayers::enabled())
+	if (frames && probeModeAllowed() && RetailFileLayers::enabled())
 		activate(parseFrame(frames));
 }
 
