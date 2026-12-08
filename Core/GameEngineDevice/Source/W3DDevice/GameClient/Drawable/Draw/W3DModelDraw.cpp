@@ -3253,7 +3253,7 @@ void W3DModelDraw::handleClientTurretPositioning()
 		if (tur.m_turretAngleBone || tur.m_turretPitchBone)
 		{
 			const Object *obj = getDrawable()->getObject();
-			if (obj)
+			if (obj && !getDrawable()->getInterpolatedTurret((WhichTurretType)tslot, turretAngle, turretPitch))
 			{
 				const AIUpdateInterface* ai = obj->getAIUpdateInterface();
 				if (ai)

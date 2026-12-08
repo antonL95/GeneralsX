@@ -473,6 +473,7 @@ public:
 	const Matrix3D *getTransformMatrix() const;	///< return the world transform
 	Matrix3D getInterpolatedTransform() const;
 	Matrix3D getInterpolatedTransform(Real phase) const;
+	Bool getInterpolatedTurret(WhichTurretType slot, Real& angle, Real& pitch) const;
 	void interpolateRetailPosition(const Coord3D& previous, const Coord3D& destination, UnsignedInt duration);
 	void releaseRetailPassenger(const Matrix3D& start, const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness);
 	void applyRetailPassengerTransform(Matrix3D& transform) const;

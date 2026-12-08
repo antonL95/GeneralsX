@@ -4715,6 +4715,30 @@ Matrix3D Drawable::getInterpolatedTransform(Real phase) const
 	return result;
 }
 
+Bool Drawable::getInterpolatedTurret(WhichTurretType slot, Real& angle, Real& pitch) const
+{
+	const Object* object = getObject();
+	if (!object || slot < 0)
+		return FALSE;
+	const auto pair = TheGameLogic->getLogicSnapshot().find(static_cast<uint32_t>(object->getID()));
+	if (!pair.has_value() || slot >= pair->current->turretCount)
+		return FALSE;
+	const LogicSnapshotEntry& current = *pair->current;
+	const LogicSnapshotEntry& previous = *pair->previous;
+	if (current.noPrevious || slot >= previous.turretCount)
+	{
+		angle = current.turretAngle[slot];
+		pitch = current.turretPitch[slot];
+		return TRUE;
+	}
+	const Real phase = TheFramePacer->getLogicFramePhase();
+	angle = TransformBlend::angle(previous.turretAngle[slot], current.turretAngle[slot], phase);
+	pitch = phase <= 0.0f ? previous.turretPitch[slot]
+		: phase >= 1.0f ? current.turretPitch[slot]
+		: previous.turretPitch[slot] + (current.turretPitch[slot] - previous.turretPitch[slot]) * phase;
+	return TRUE;
+}
+
 void Drawable::interpolateRetailPosition(const Coord3D& previous, const Coord3D& destination, UnsignedInt duration)
 {
 	const Vector3 from(previous.x, previous.y, previous.z);

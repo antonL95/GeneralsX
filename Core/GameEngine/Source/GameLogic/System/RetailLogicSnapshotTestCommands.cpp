@@ -87,8 +87,16 @@ void probeInterpolation(const RetailTestCommands::Context& ctx)
 		}
 		const Real phase = TheFramePacer->getLogicFramePhase();
 		const Matrix3D blended = drawable->getInterpolatedTransform(phase);
+		char turret[96] = "";
+		Real angle = 0.0f;
+		Real pitch = 0.0f;
+		if (drawable->getInterpolatedTurret(TURRET_MAIN, angle, pitch))
+			std::snprintf(turret, sizeof(turret), " turret=%.4f prev_turret=%.4f cur_turret=%.4f",
+				static_cast<double>(angle),
+				static_cast<double>(pair->previous->turretAngle[0]),
+				static_cast<double>(pair->current->turretAngle[0]));
 		std::fprintf(stderr,
-			"TEST interp frame=%u phase=%.3f id=%u x=%.3f y=%.3f z=%.3f prev_x=%.3f prev_y=%.3f cur_x=%.3f cur_y=%.3f no_previous=%d\n",
+			"TEST interp frame=%u phase=%.3f id=%u x=%.3f y=%.3f z=%.3f prev_x=%.3f prev_y=%.3f cur_x=%.3f cur_y=%.3f no_previous=%d%s\n",
 			TheGameLogic->getFrame(),
 			static_cast<double>(phase),
 			static_cast<unsigned>(id),
@@ -99,7 +107,8 @@ void probeInterpolation(const RetailTestCommands::Context& ctx)
 			static_cast<double>(pair->previous->transform[7]),
 			static_cast<double>(pair->current->transform[3]),
 			static_cast<double>(pair->current->transform[7]),
-			pair->current->noPrevious ? 1 : 0);
+			pair->current->noPrevious ? 1 : 0,
+			turret);
 		return *remaining > 0;
 	});
 }
