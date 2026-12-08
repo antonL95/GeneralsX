@@ -258,6 +258,18 @@ W3DProjectedShadowManager::~W3DProjectedShadowManager()
 
 void W3DProjectedShadowManager::reset()
 {
+	static const bool reportReset = std::getenv("GENERALSX_TEST_SHADOW_RESET") != nullptr;
+	if (reportReset)
+	{
+		Int listed = 0;
+		for (W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next)
+			++listed;
+		Int decals = 0;
+		for (W3DProjectedShadow *shadow = m_decalList; shadow; shadow = shadow->m_next)
+			++decals;
+		std::fprintf(stderr, "TEST shadow-reset projected listed=%d decals=%d\n", listed, decals);
+		std::fflush(stderr);
+	}
 	clearDynamicDecalFades();
 	DEBUG_ASSERTCRASH(m_shadowList == nullptr, ("Reset of non-empty projected shadow list"));
 	DEBUG_ASSERTCRASH(m_decalList == nullptr, ("Reset of non-empty projected decal list"));
