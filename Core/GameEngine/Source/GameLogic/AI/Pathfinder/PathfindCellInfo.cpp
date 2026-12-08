@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 PathfindCellInfo *PathfindCellInfo::s_infoArray = nullptr;
 PathfindCellInfo *PathfindCellInfo::s_firstFree = nullptr;
@@ -45,7 +46,7 @@ void PathfindCellInfo::noteCost(UnsignedInt cost)
 		return;
 	if (cost > s_costPeak)
 		s_costPeak = cost;
-	if (cost > 0xFFFFu)
+	if (cost > std::numeric_limits<decltype(m_costSoFar)>::max())
 	{
 		if (s_costOverflows < 20)
 		{
