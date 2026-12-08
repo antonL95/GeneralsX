@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -1010,6 +1011,27 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 	const CommandButton *command = static_cast<const CommandButton *>(GadgetButtonGetData(window));
 	if (!command || window->winIsHidden())
 		return;
+	RetailCommandReport report;
+	if (!describeRetailCommand(window, report))
+		return;
+	Mouse::RetailTooltip tooltip;
+	tooltip.title = report.title;
+	tooltip.shortcut = report.shortcut;
+	tooltip.body = report.body;
+	tooltip.cost = report.cost;
+	if (!report.reason.isEmpty())
+	{
+		tooltip.body.concat(L"\n");
+		tooltip.body.concat(report.reason);
+	}
+	TheMouse->setRetailTooltip(tooltip);
+}
+
+Bool ControlBar::describeRetailCommand(GameWindow *window, RetailCommandReport &out) const
+{
+	const CommandButton *command = static_cast<const CommandButton *>(GadgetButtonGetData(window));
+	if (!command)
+		return FALSE;
 
 	UnicodeString text;
 	const ThingTemplate *hero = getRetailHero(window);
@@ -1032,7 +1054,7 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 	if (text.isEmpty() && unit)
 		text = unit->getDisplayName();
 	if (text.isEmpty())
-		return;
+		return FALSE;
 
 	if (!hero && text.find(L'&'))
 	{
@@ -1061,6 +1083,8 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 		applyRetailHeroTooltip(tooltip, *selected->getControllingPlayer(), *hero, getRetailHeroIndex(window));
 	tooltip.cost = getRetailCommandCost(command, window);
 	const CommandAvailability availability = getRetailButtonAvailability(window);
+	out.command = command;
+	out.availability = availability;
 	UnicodeString reason;
 	Int requiredRank = std::max(command->getRequiredRank(), CreateAHeroSystem::selectedPowerRank(selected, command));
 	if (selected && (availability == COMMAND_RESTRICTED || availability == COMMAND_NOT_READY))
@@ -1113,12 +1137,64 @@ void ControlBar::showRetailCommandTooltip(GameWindow *window) const
 			}
 		}
 	}
-	if (!reason.isEmpty())
+	out.title = tooltip.title;
+	out.shortcut = tooltip.shortcut;
+	out.body = tooltip.body;
+	out.cost = tooltip.cost;
+	out.reason = reason;
+	return TRUE;
+}
+
+void ControlBar::reportRetailCommands(std::vector<RetailCommandReport> &out)
+{
+	out.clear();
+	const Object *obj = isRetailHud() ? getRetailSelection() : nullptr;
+	if (!obj)
+		return;
+	const CommandSet *set = findCommandSet(obj->getCommandSetString());
+	Player *player = obj->getControllingPlayer();
+	if (!set)
+		return;
+	for (Int index = 0; index < MAX_COMMANDS_PER_SET; ++index)
 	{
-		tooltip.body.concat(L"\n");
-		tooltip.body.concat(reason);
+		if (m_retailSlotOf[index] < 0)
+			continue;
+		GameWindow *window = m_commandWindows[index];
+		const CommandButton *command = window ? static_cast<const CommandButton *>(GadgetButtonGetData(window)) : nullptr;
+		if (!command)
+			continue;
+		Int entry = set->getCommandButton(index) == command ? index : -1;
+		for (Int slot = MAX_COMMANDS_PER_SET; slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET && entry < 0; ++slot)
+			if (set->getCommandButton(slot) == command)
+				entry = slot;
+		if (entry < 0)
+			continue;
+		RetailCommandReport report;
+		if (!describeRetailCommand(window, report))
+		{
+			report.command = command;
+			report.availability = getRetailButtonAvailability(window);
+			report.cost = getRetailCommandCost(command, window);
+		}
+		report.entry = entry;
+		switch (command->getCommandType())
+		{
+			case GUI_COMMAND_UNIT_BUILD:
+			case GUI_COMMAND_DOZER_CONSTRUCT:
+				if (command->getThingTemplate() && player)
+					report.buildFrames = command->getThingTemplate()->calcTimeToBuild(player);
+				break;
+			case GUI_COMMAND_PLAYER_UPGRADE:
+			case GUI_COMMAND_OBJECT_UPGRADE:
+				if (command->getUpgradeTemplate() && player)
+					report.buildFrames = command->getUpgradeTemplate()->calcTimeToBuild(player);
+				break;
+			default:
+				break;
+		}
+		out.push_back(report);
 	}
-	TheMouse->setRetailTooltip(tooltip);
+	std::sort(out.begin(), out.end(), [](const RetailCommandReport &a, const RetailCommandReport &b) { return a.entry < b.entry; });
 }
 
 void ControlBar::initRetailHud()

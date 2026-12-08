@@ -43,6 +43,7 @@
 #include <array>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
@@ -838,6 +839,19 @@ private:
 	DrawableID m_id = INVALID_DRAWABLE_ID;
 };
 
+struct RetailCommandReport
+{
+	Int entry = -1;
+	const CommandButton* command = nullptr;
+	CommandAvailability availability = COMMAND_HIDDEN;
+	Int cost = -1;
+	Int buildFrames = -1;
+	UnicodeString title;
+	UnicodeString shortcut;
+	UnicodeString body;
+	UnicodeString reason;
+};
+
 class ControlBar : public SubsystemInterface
 {
 
@@ -1190,6 +1204,8 @@ public:
 	void startChainedTargeting();
 	Bool toggleRetailAutoAbility(const GameWindow* window);
 	void showRetailCommandTooltip(GameWindow *window) const;
+	Bool describeRetailCommand(GameWindow* window, RetailCommandReport& out) const;
+	void reportRetailCommands(std::vector<RetailCommandReport>& out);
 	Bool closeRetailTray();
 	Bool isOverRetailTray(Int x, Int y) const;
 	Bool executeRetailTrayHotKey(const AsciiString& key, GameWindow *mappedControl = nullptr);
