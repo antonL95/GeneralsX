@@ -28,4 +28,5 @@ for run in $(seq 1 "$runs"); do
     done
 done
 cd "$root"
-COMPOSE_PROGRESS=quiet devbox run --build=false tools sh "/app/engine/$(basename "$engine")/scripts/qa/summarize-render-share.sh" /app/$out/*.log </dev/null
+COMPOSE_PROGRESS=quiet devbox run --build=false tools sh -c \
+    "sh /app/engine/$(basename "$engine")/scripts/qa/summarize-render-share.sh /app/$out/*.log" </dev/null
