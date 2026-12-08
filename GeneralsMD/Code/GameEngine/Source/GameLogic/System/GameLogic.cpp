@@ -2531,7 +2531,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			if(!finished || retailFade)
 			{
 				if (retailFade && TheAudio)
-					TheAudio->update();
+					updateAudio();
 				TheDisplay->drawNow();
 				setFPMode();
 				if (!finished)
@@ -5365,7 +5365,7 @@ void GameLogic::pauseGameSound(Bool paused)
 
 	if(paused)
 	{
-		TheAudio->pauseAudio((AudioAffect)(AudioAffect_All & ~AudioAffect_Music));
+		pauseAudio((AudioAffect)(AudioAffect_All & ~AudioAffect_Music), TRUE);
 
 #if 0 // Kris added this code some time ago. I'm not sure why -- the pauseAudio should stop the
       // ambients by itself. Everything seems to work fine without it and it's messing up my
@@ -5383,7 +5383,7 @@ void GameLogic::pauseGameSound(Bool paused)
 	}
 	else
 	{
-		TheAudio->resumeAudio((AudioAffect)(AudioAffect_All & ~AudioAffect_Music));
+		pauseAudio((AudioAffect)(AudioAffect_All & ~AudioAffect_Music), FALSE);
 
 #if 0
 		//Start all ambient sounds!
@@ -5408,11 +5408,11 @@ void GameLogic::pauseGameMusic(Bool paused)
 
 	if(paused)
 	{
-		TheAudio->pauseAudio(AudioAffect_Music);
+		pauseAudio(AudioAffect_Music, TRUE);
 	}
 	else
 	{
-		TheAudio->resumeAudio(AudioAffect_Music);
+		pauseAudio(AudioAffect_Music, FALSE);
 	}
 }
 

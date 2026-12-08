@@ -181,7 +181,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 			static AudioEventRTS rallyNotSet = TheAudio->getMiscAudio()->m_unableToSetRallyPoint;
 			rallyNotSet.setPosition(&pos);
 			rallyNotSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
-			TheAudio->addAudioEvent(&rallyNotSet);
+			TheGameLogic->playSound(rallyNotSet);
 
 		}
 
@@ -203,7 +203,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 		static AudioEventRTS rallyPointSet = TheAudio->getMiscAudio()->m_rallyPointSet;
 		rallyPointSet.setPosition(&pos);
 		rallyPointSet.setPlayerIndex(obj->getControllingPlayer()->getPlayerIndex());
-		TheAudio->addAudioEvent(&rallyPointSet);
+		TheGameLogic->playSound(rallyPointSet);
 
 		TheGameLogic->markControlBarDirtyIfSelected(obj->getID());
 
@@ -2756,7 +2756,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 				static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;
 				aSound.setPosition(&pos);
 				aSound.setPlayerIndex(msgPlayer->getPlayerIndex());
-				TheAudio->addAudioEvent(&aSound);
+				playSound(aSound);
 			}
 
 			return false;
@@ -2825,7 +2825,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 		static AudioEventRTS aSound = TheAudio->getMiscAudio()->m_beaconPlacementFailed;
 		aSound.setPosition(&pos);
 		aSound.setPlayerIndex(msgPlayer->getPlayerIndex());
-		TheAudio->addAudioEvent(&aSound);
+		playSound(aSound);
 	}
 
 	return true;

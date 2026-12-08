@@ -880,3 +880,12 @@ void GameLogic::controlScriptAudio(const AudioScriptMusic& command)
 	else
 		LogicEventPlayer::play(command);
 }
+
+void GameLogic::updateAudio()
+{
+	const AudioUpdate update;
+	if (buffersClientEvents())
+		m_clientEvents->append(update);
+	else
+		LogicEventPlayer::play(update);
+}

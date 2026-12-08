@@ -228,6 +228,7 @@ public:
 	void removeDisabledAudioEvents();
 	void pauseAudio(AudioAffect affect, Bool pause);
 	void controlScriptAudio(const AudioScriptMusic& command);
+	void updateAudio();
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

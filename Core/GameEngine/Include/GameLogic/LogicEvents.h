@@ -634,6 +634,10 @@ struct AudioScriptMusic
 	UnsignedInt frame = 0;
 };
 
+struct AudioUpdate
+{
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -712,7 +716,8 @@ using LogicEvent = std::variant<
 	AudioEventEnabled,
 	AudioRemoveDisabled,
 	AudioPause,
-	AudioScriptMusic>;
+	AudioScriptMusic,
+	AudioUpdate>;
 
 class LogicEventBuffer
 {
@@ -817,5 +822,6 @@ void play(const AudioEventEnabled& enabled);
 void play(const AudioRemoveDisabled& removal);
 void play(const AudioPause& change);
 void play(const AudioScriptMusic& command);
+void play(const AudioUpdate& update);
 void play(const LogicEvent& event);
 }

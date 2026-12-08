@@ -1092,6 +1092,12 @@ void LogicEventPlayer::play(const AudioScriptMusic& command)
 	}
 }
 
+void LogicEventPlayer::play(const AudioUpdate&)
+{
+	if (TheAudio)
+		TheAudio->update();
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);
