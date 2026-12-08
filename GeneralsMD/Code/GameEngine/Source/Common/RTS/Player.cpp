@@ -62,6 +62,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "GameLogic/LogicEvents.h"
 #include "Common/PlayerTemplateRules.h"
 #include "Common/CommandPointRules.h"
 #include "GameLogic/LuaScriptEngine.h"
@@ -2175,17 +2176,10 @@ void Player::killPlayer()
 		becomingLocalPlayer(TRUE); // recalc disguises, etc
 #endif
 
-		if (TheControlBar )
-		{
-			if (isPlayerActive())
-			{
-				TheControlBar->setControlBarSchemeByPlayer(this);
-			}
-			else
-			{
-				TheControlBar->setControlBarSchemeByPlayerTemplate(ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY("FactionObserver")));
-			}
-		}
+		if (isPlayerActive())
+			TheGameLogic->postControlBarCommand({ControlBarCommand::Kind::SchemeByPlayer, getPlayerIndex()});
+		else
+			TheGameLogic->postControlBarCommand({ControlBarCommand::Kind::SchemeByPlayerTemplate, getPlayerIndex(), "FactionObserver"});
 
 	}
 
@@ -2928,8 +2922,7 @@ void Player::addSciencePurchasePoints(Int delta)
 	if (oldSPP != m_sciencePurchasePoints)
 	{
 		FeatureFence::notePlayer(FeatureFence::FenceEvent::Science, getPlayerIndex());
-		if (TheControlBar != nullptr)
-			TheControlBar->onPlayerSciencePurchasePointsChanged(this);
+		TheGameLogic->postControlBarCommand({ControlBarCommand::Kind::SciencePurchasePointsChanged, getPlayerIndex()});
 	}
 
 }
@@ -3095,11 +3088,11 @@ Bool Player::setRankLevel(Int newLevel)
 		}
 
 		// notify of rank-change first
-		TheControlBar->onPlayerRankChanged(this);
+		TheGameLogic->postControlBarCommand({ControlBarCommand::Kind::RankChanged, getPlayerIndex()});
 
 		// then of SPP change, if any
 		if (oldSPP != m_sciencePurchasePoints)
-			TheControlBar->onPlayerSciencePurchasePointsChanged(this);
+			TheGameLogic->postControlBarCommand({ControlBarCommand::Kind::SciencePurchasePointsChanged, getPlayerIndex()});
 	}
 
 	return true;

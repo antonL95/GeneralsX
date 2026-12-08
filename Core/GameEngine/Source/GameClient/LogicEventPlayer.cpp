@@ -5,6 +5,7 @@
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
 #include "Common/Radar.h"
 #include "Common/RetailScriptAudio.h"
 #include "GameClient/CommandXlat.h"
@@ -1212,6 +1213,38 @@ void LogicEventPlayer::play(const SharedSoundPlay& play)
 	sound.setPlayingAudioIndex(play.shared->getPlayingAudioIndex());
 	TheAudio->addAudioEvent(&sound);
 	play.shared->setPlayingAudioIndex(sound.getPlayingAudioIndex());
+}
+
+void LogicEventPlayer::play(const ControlBarCommand& command)
+{
+	if (!TheControlBar)
+		return;
+	Player* player = ThePlayerList ? ThePlayerList->getNthPlayer(command.playerIndex) : nullptr;
+	switch (command.kind)
+	{
+	case ControlBarCommand::Kind::SchemeByPlayer:
+		if (player)
+			TheControlBar->setControlBarSchemeByPlayer(player);
+		break;
+	case ControlBarCommand::Kind::SchemeByPlayerTemplate:
+		TheControlBar->setControlBarSchemeByPlayerTemplate(ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY(command.name)));
+		break;
+	case ControlBarCommand::Kind::SciencePurchasePointsChanged:
+		if (player)
+			TheControlBar->onPlayerSciencePurchasePointsChanged(player);
+		break;
+	case ControlBarCommand::Kind::RankChanged:
+		if (player)
+			TheControlBar->onPlayerRankChanged(player);
+		break;
+	case ControlBarCommand::Kind::HideCommunicator:
+		TheControlBar->hideCommunicator(command.flag);
+		break;
+	case ControlBarCommand::Kind::InitSpecialPowerShortcutBar:
+		if (player)
+			TheControlBar->initSpecialPowershortcutBar(player);
+		break;
+	}
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

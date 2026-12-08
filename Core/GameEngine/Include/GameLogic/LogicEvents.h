@@ -666,6 +666,15 @@ struct SharedSoundPlay
 	const AudioEventRTS* shared = nullptr;
 };
 
+struct ControlBarCommand
+{
+	enum class Kind { SchemeByPlayer, SchemeByPlayerTemplate, SciencePurchasePointsChanged, RankChanged, HideCommunicator, InitSpecialPowerShortcutBar };
+	Kind kind = Kind::SchemeByPlayer;
+	Int playerIndex = 0;
+	AsciiString name;
+	Bool flag = FALSE;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -749,7 +758,8 @@ using LogicEvent = std::variant<
 	AudioEventInfoAdd,
 	RadarCommand,
 	GameWindowCommand,
-	SharedSoundPlay>;
+	SharedSoundPlay,
+	ControlBarCommand>;
 
 class LogicEventBuffer
 {
@@ -859,5 +869,6 @@ void play(const AudioEventInfoAdd& add);
 void play(const RadarCommand& command);
 void play(const GameWindowCommand& command);
 void play(const SharedSoundPlay& play);
+void play(const ControlBarCommand& command);
 void play(const LogicEvent& event);
 }

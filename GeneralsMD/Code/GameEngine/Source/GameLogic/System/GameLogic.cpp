@@ -2332,7 +2332,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	TheGameClient->preloadFactionAssets();
 
 	//put this here somewhat randomly.
-	TheControlBar->hideCommunicator( FALSE );
+	postControlBarCommand({ControlBarCommand::Kind::HideCommunicator});
 
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_PRELOAD_ASSETS);
@@ -2606,8 +2606,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		}
 		else
 		{
-			TheControlBar->setControlBarSchemeByPlayer(localPlayer);
-			TheControlBar->initSpecialPowershortcutBar(localPlayer);
+			postControlBarCommand({ControlBarCommand::Kind::SchemeByPlayer, localPlayer->getPlayerIndex()});
+			postControlBarCommand({ControlBarCommand::Kind::InitSpecialPowerShortcutBar, localPlayer->getPlayerIndex()});
 		}
 //		ShowControlBar();
 
@@ -4940,7 +4940,7 @@ void GameLogic::destroyObject( Object *obj )
 	{
 		if( obj->isLocallyControlled() )
 		{
-			TheControlBar->markUIDirty();
+			markControlBarDirty();
 		}
 	}
 

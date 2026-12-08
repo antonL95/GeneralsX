@@ -1172,7 +1172,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 				if( testUpgrade == upgrade )
 				{
 					//Our selected object has the upgrade
-					TheControlBar->markUIDirty();
+					TheGameLogic->markControlBarDirty();
 					break;
 				}
 			}

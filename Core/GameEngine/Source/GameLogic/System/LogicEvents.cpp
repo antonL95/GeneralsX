@@ -922,3 +922,11 @@ void GameLogic::playSharedSound(const AudioEventRTS& shared)
 	else
 		LogicEventPlayer::play(shared);
 }
+
+void GameLogic::postControlBarCommand(const ControlBarCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}
