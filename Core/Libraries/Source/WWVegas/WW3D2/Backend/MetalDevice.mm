@@ -583,13 +583,23 @@ public:
 
 	std::uint32_t Pipeline_Cache_Size() const override { return static_cast<std::uint32_t>(Pipelines.size()); }
 
+	FrameWaitStats Take_Frame_Wait_Stats() override
+	{
+		const FrameWaitStats taken = WaitStats;
+		WaitStats = {};
+		return taken;
+	}
+
 	void Begin_Frame() override
 	{
 		if (InFrame)
 			return;
+		const auto waitStart = std::chrono::steady_clock::now();
 		dispatch_semaphore_wait(InFlight, DISPATCH_TIME_FOREVER);
 		InFrame = true;
 		FrameStart = std::chrono::steady_clock::now();
+		WaitStats.inFlightMs += std::chrono::duration<double, std::milli>(FrameStart - waitStart).count();
+		DrawableSkipped = false;
 		FirstPassSeen = false;
 		Stats = {};
 		Recording.sequence = 0;
@@ -1233,8 +1243,25 @@ private:
 	{
 		if (texture.value == BackbufferTextureValue && Layer != nil)
 		{
-			if (Drawable == nil)
+			if (Drawable == nil && !DrawableSkipped)
+			{
+				const CGSize size = Layer.drawableSize;
+				if (Window_Minimized() || size.width < 1.0 || size.height < 1.0)
+				{
+					DrawableSkipped = true;
+					++WaitStats.skippedFrames;
+					return nil;
+				}
+				const auto acquireStart = std::chrono::steady_clock::now();
 				Drawable = [Layer nextDrawable];
+				WaitStats.acquireMs +=
+					std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - acquireStart).count();
+				if (Drawable == nil)
+				{
+					DrawableSkipped = true;
+					++WaitStats.skippedFrames;
+				}
+			}
 			return Drawable.texture;
 		}
 		const TextureEntry *entry = Find_Texture(texture);
@@ -1350,6 +1377,8 @@ private:
 	CAMetalLayer *Layer;
 	id<MTLCommandQueue> Queue;
 	dispatch_semaphore_t InFlight;
+	FrameWaitStats WaitStats;
+	bool DrawableSkipped = false;
 	Capabilities Capability;
 
 	id<MTLCommandBuffer> Commands;

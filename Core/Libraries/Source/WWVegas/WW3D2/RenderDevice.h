@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -635,6 +636,13 @@ struct FrameStats
 	std::uint64_t transientPeakBytes = 0;
 };
 
+struct FrameWaitStats
+{
+	double inFlightMs = 0.0;
+	double acquireMs = 0.0;
+	std::uint32_t skippedFrames = 0;
+};
+
 struct PresentDesc
 {
 	TextureId source;
@@ -747,9 +755,14 @@ public:
 	virtual void Set_Recorder(DrawRecorder *recorder) = 0;
 	void Set_Draw_Audit_Frame(std::uint32_t frame) { DrawAuditFrame = frame; }
 	virtual const FrameStats &Last_Frame_Stats() const = 0;
+	virtual FrameWaitStats Take_Frame_Wait_Stats() { return {}; }
+	void Set_Window_Minimized(bool minimized) { WindowMinimized.store(minimized, std::memory_order_relaxed); }
 
 protected:
+	bool Window_Minimized() const { return WindowMinimized.load(std::memory_order_relaxed); }
+
 	std::uint32_t DrawAuditFrame = 0;
+	std::atomic<bool> WindowMinimized{false};
 };
 
 enum class Backend : std::uint8_t

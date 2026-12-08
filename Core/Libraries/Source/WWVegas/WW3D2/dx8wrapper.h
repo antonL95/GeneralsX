@@ -674,6 +674,8 @@ public:
 	static void					Pillarbox_Begin();
 	static void					Pillarbox_End();
 	static void					Pillarbox_Process_Resize();
+	static bool					Pillarbox_Resize_Needed();
+	static bool					Pillarbox_Target_Size(int &width, int &height);
 
 	// for depth map support KJM V
 	static void Create_Render_Target

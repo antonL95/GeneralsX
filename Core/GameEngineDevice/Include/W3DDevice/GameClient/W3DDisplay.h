@@ -40,6 +40,8 @@
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/render2d.h"
 
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -230,6 +232,14 @@ protected:
 	Bool m_preparedTimeFast = FALSE;
 	Int m_preparedTargetWidth = 0;
 	Int m_preparedTargetHeight = 0;
+	void runMinimizeTest();
+	Int m_resizedWindowWidth = 0;
+	Int m_resizedWindowHeight = 0;
+	std::atomic<std::int64_t> m_mainWaitMicroseconds{0};
+	std::atomic<std::uint32_t> m_skippedFrames{0};
+	UnsignedInt m_minimizeRestoreFrame = 0;
+	std::uint32_t m_minimizeSkippedBase = 0;
+	double m_minimizeMainWaitMaxMs = 0.0;
 	struct PreparedVideoSource
 	{
 		TextureClass *texture;

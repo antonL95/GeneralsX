@@ -786,7 +786,11 @@ public:
 			return;
 		Flush_Loose();
 		FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
+		const auto waitStart = std::chrono::steady_clock::now();
 		Wait_Value(slot.value);
+		WaitStats.inFlightMs +=
+			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - waitStart).count();
+		AcquireSkipped = false;
 		if (slot.timed)
 			Read_Timestamps(slot);
 		Collect(Completed_Value());
@@ -2754,26 +2758,47 @@ private:
 		Swapchain = VK_NULL_HANDLE;
 	}
 
+	TextureEntry *Skip_Acquire()
+	{
+		AcquireSkipped = true;
+		++WaitStats.skippedFrames;
+		return nullptr;
+	}
+
+	FrameWaitStats Take_Frame_Wait_Stats() override
+	{
+		const FrameWaitStats taken = WaitStats;
+		WaitStats = {};
+		return taken;
+	}
+
 	TextureEntry *Acquire_Backbuffer()
 	{
 		if (Acquired)
 			return &SwapchainImages[AcquiredImage].texture;
-		if (!InFrame)
+		if (!InFrame || AcquireSkipped)
 			return nullptr;
+		if (Window_Minimized())
+			return Skip_Acquire();
 		for (int attempt = 0; attempt < 2; ++attempt)
 		{
 			if ((SwapchainStale || Swapchain == VK_NULL_HANDLE) && !Create_Swapchain(nullptr))
 				return nullptr;
 			if (Swapchain == VK_NULL_HANDLE)
-				return nullptr;
+				return Skip_Acquire();
 			FrameSlot &slot = Slots[FrameIndex % FramesInFlight];
-			const VkResult result =
-				vkAcquireNextImageKHR(Vk.device, Swapchain, UINT64_MAX, slot.acquired, VK_NULL_HANDLE, &AcquiredImage);
+			const auto acquireStart = std::chrono::steady_clock::now();
+			const VkResult result = vkAcquireNextImageKHR(
+				Vk.device, Swapchain, AcquireTimeoutNanoseconds, slot.acquired, VK_NULL_HANDLE, &AcquiredImage);
+			WaitStats.acquireMs +=
+				std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - acquireStart).count();
 			if (result == VK_ERROR_OUT_OF_DATE_KHR)
 			{
 				SwapchainStale = true;
 				continue;
 			}
+			if (result == VK_TIMEOUT || result == VK_NOT_READY)
+				return Skip_Acquire();
 			if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
 				return nullptr;
 			if (result == VK_SUBOPTIMAL_KHR)
@@ -2786,8 +2811,12 @@ private:
 		return nullptr;
 	}
 
+	static constexpr std::uint64_t AcquireTimeoutNanoseconds = 100000000;
+
 	Context Vk;
 	SDL_Window *Window = nullptr;
+	FrameWaitStats WaitStats;
+	bool AcquireSkipped = false;
 	VkPhysicalDeviceMemoryProperties Memory{};
 	VkPhysicalDeviceLimits Limits{};
 	Capabilities Capability;

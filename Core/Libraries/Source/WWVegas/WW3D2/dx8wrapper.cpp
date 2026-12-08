@@ -898,22 +898,14 @@ void DX8Wrapper::RemoveCleanupHook(DX8_CleanupHook *pCleanupHook)
 #ifdef EXTENDED_STATS
 DX8_Stats	 DX8Wrapper::stats;
 #endif
-void DX8Wrapper::Pillarbox_Process_Resize()
+bool DX8Wrapper::Pillarbox_Target_Size(int &physW, int &physH)
 {
-	if (!D3DDevice) return;
+	if (!D3DDevice) return false;
 
-	int physW = 0, physH = 0;
 	float density = 1.0f;
 	if (!GetWindowSize(physW, physH, density)) {
-		if (!IsWindowed) {
-			// GeneralsX @bugfix GitHub Copilot 27/04/2026 SDL fullscreen transitions can change window pixel size
-			// after device creation. Fall back to native display size so we can re-sync the backbuffer.
-			if (!GetNativeDisplaySize(physW, physH, density)) {
-				return;
-			}
-		}
-		else {
-			return;
+		if (IsWindowed || !GetNativeDisplaySize(physW, physH, density)) {
+			return false;
 		}
 	}
 
@@ -928,6 +920,21 @@ void DX8Wrapper::Pillarbox_Process_Resize()
 		physW = clampedW > ResolutionWidth ? clampedW : ResolutionWidth;
 		physH = clampedH > ResolutionHeight ? clampedH : ResolutionHeight;
 	}
+	return true;
+}
+
+bool DX8Wrapper::Pillarbox_Resize_Needed()
+{
+	int physW = 0, physH = 0;
+	if (!Pillarbox_Target_Size(physW, physH)) return false;
+	return (int)_PresentParameters.BackBufferWidth != physW ||
+		(int)_PresentParameters.BackBufferHeight != physH;
+}
+
+void DX8Wrapper::Pillarbox_Process_Resize()
+{
+	int physW = 0, physH = 0;
+	if (!Pillarbox_Target_Size(physW, physH)) return;
 
 	if ((int)_PresentParameters.BackBufferWidth == physW &&
 		(int)_PresentParameters.BackBufferHeight == physH) return;

@@ -2634,7 +2634,15 @@ void W3DDisplay::finishDraw()
 void W3DDisplay::waitForDraw()
 {
 	if (m_renderThread && m_renderThread->isRunning())
+	{
+		const auto waitStart = std::chrono::steady_clock::now();
 		m_renderThread->waitForDraw();
+		const std::int64_t waited = std::chrono::duration_cast<std::chrono::microseconds>(
+			std::chrono::steady_clock::now() - waitStart).count();
+		m_mainWaitMicroseconds.fetch_add(waited, std::memory_order_relaxed);
+		if (m_minimizeRestoreFrame != 0)
+			m_minimizeMainWaitMaxMs = std::max(m_minimizeMainWaitMaxMs, waited / 1000.0);
+	}
 	m_frameInFlight = FALSE;
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->clearRenderCamera();
@@ -2671,16 +2679,62 @@ void W3DDisplay::resumeRenderThread()
 		--m_renderQuiesceDepth;
 }
 
+void W3DDisplay::runMinimizeTest()
+{
+#ifdef SAGE_USE_SDL3
+	static const UnsignedInt minimizeAt = []
+	{
+		const char *value = std::getenv("GENERALSX_TEST_MINIMIZE_AT");
+		return value ? static_cast<UnsignedInt>(std::strtoul(value, nullptr, 10)) : 0u;
+	}();
+	extern SDL_Window* TheSDL3Window;
+	if (minimizeAt == 0 || !TheSDL3Window || !TheGameLogic)
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (m_minimizeRestoreFrame == 0 && frame == minimizeAt)
+	{
+		m_minimizeRestoreFrame = frame + 60;
+		m_minimizeSkippedBase = m_skippedFrames.load(std::memory_order_relaxed);
+		m_minimizeMainWaitMaxMs = 0.0;
+		SDL_MinimizeWindow(TheSDL3Window);
+	}
+	else if (m_minimizeRestoreFrame != 0 && frame >= m_minimizeRestoreFrame)
+	{
+		SDL_RestoreWindow(TheSDL3Window);
+		std::fprintf(stderr, "TEST minimized skipped=%u main_wait_max_ms=%.1f\n",
+			m_skippedFrames.load(std::memory_order_relaxed) - m_minimizeSkippedBase, m_minimizeMainWaitMaxMs);
+		std::fflush(stderr);
+		m_minimizeRestoreFrame = 0;
+	}
+#endif
+}
+
 void W3DDisplay::processWindowResize()
 {
-	RenderThreadQuiesceScope quiesce(this);
-	DX8Wrapper::Pillarbox_Process_Resize();
 #ifdef SAGE_USE_SDL3
 	extern SDL_Window* TheSDL3Window;
+	runMinimizeTest();
+	Int width = 0;
+	Int height = 0;
 	if (TheSDL3Window)
-		SDL_GetWindowSizeInPixels(TheSDL3Window, &m_preparedTargetWidth, &m_preparedTargetHeight);
+	{
+		if (m_layerFrame)
+			m_layerFrame->Device().Set_Window_Minimized((SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_MINIMIZED) != 0);
+		SDL_GetWindowSizeInPixels(TheSDL3Window, &width, &height);
+	}
+	if (width == m_resizedWindowWidth && height == m_resizedWindowHeight && !DX8Wrapper::Pillarbox_Resize_Needed())
+		return;
+	RenderThreadQuiesceScope quiesce(this);
+	m_resizedWindowWidth = width;
+	m_resizedWindowHeight = height;
+	DX8Wrapper::Pillarbox_Process_Resize();
+	m_preparedTargetWidth = width;
+	m_preparedTargetHeight = height;
 	if (m_layerFrame && m_preparedTargetWidth > 0 && m_preparedTargetHeight > 0)
 		m_layerFrame->Resize_Backbuffer(m_preparedTargetWidth, m_preparedTargetHeight);
+#else
+	RenderThreadQuiesceScope quiesce(this);
+	DX8Wrapper::Pillarbox_Process_Resize();
 #endif
 }
 
@@ -3597,6 +3651,12 @@ AGAIN:
 				const char* uiTestCapture = m_preparedUiTestCapture;
 				layerUiCapture.reset();
 				WW3D::End_Render(false);
+				Render::FrameWaitStats frameWaits;
+				if (m_layerFrame)
+				{
+					frameWaits = m_layerFrame->Device().Take_Frame_Wait_Stats();
+					m_skippedFrames.fetch_add(frameWaits.skippedFrames, std::memory_order_relaxed);
+				}
 				if (uiTestCapture)
 					W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
 				static const bool captureAssetSmoke = std::getenv("GENERALSX_ASSET_SMOKE") != nullptr;
@@ -3737,8 +3797,11 @@ AGAIN:
 						RenderClock::now() - renderStart).count();
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
-					std::fprintf(stderr, "TEST render-time frame=%u us=%lld cpu_us=%lld\n",
-						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds);
+					std::fprintf(stderr,
+						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u\n",
+						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds,
+						m_mainWaitMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0, frameWaits.inFlightMs,
+						frameWaits.acquireMs, frameWaits.skippedFrames);
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();
