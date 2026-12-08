@@ -1206,6 +1206,14 @@ void LogicEventPlayer::play(const GameWindowCommand& command)
 	}
 }
 
+void LogicEventPlayer::play(const SharedSoundPlay& play)
+{
+	AudioEventRTS sound = play.sound;
+	sound.setPlayingAudioIndex(play.shared->getPlayingAudioIndex());
+	TheAudio->addAudioEvent(&sound);
+	play.shared->setPlayingAudioIndex(sound.getPlayingAudioIndex());
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

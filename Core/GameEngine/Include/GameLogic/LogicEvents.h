@@ -660,6 +660,12 @@ struct GameWindowCommand
 	AsciiString name;
 };
 
+struct SharedSoundPlay
+{
+	AudioEventRTS sound;
+	const AudioEventRTS* shared = nullptr;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -742,7 +748,8 @@ using LogicEvent = std::variant<
 	AudioUpdate,
 	AudioEventInfoAdd,
 	RadarCommand,
-	GameWindowCommand>;
+	GameWindowCommand,
+	SharedSoundPlay>;
 
 class LogicEventBuffer
 {
@@ -851,5 +858,6 @@ void play(const AudioUpdate& update);
 void play(const AudioEventInfoAdd& add);
 void play(const RadarCommand& command);
 void play(const GameWindowCommand& command);
+void play(const SharedSoundPlay& play);
 void play(const LogicEvent& event);
 }

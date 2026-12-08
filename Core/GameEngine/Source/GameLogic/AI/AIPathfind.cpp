@@ -144,7 +144,7 @@ void Pathfinder::forceCleanCells()
 
 	printf("%ls\n", pathfinderFailoverMessage.str());
 
-	TheGameLogic->playSound(TheAudio->getMiscAudio()->m_allCheerSound);
+	TheGameLogic->playSharedSound(TheAudio->getMiscAudio()->m_allCheerSound);
 
 	PathfindCellInfo::forceCleanPathFindCellInfos();
 	m_openList.reset();

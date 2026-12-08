@@ -52,7 +52,7 @@ for rate in 5 30; do
     # shellcheck disable=SC2086
     run_engine "$out/cont$rate.log" "$out/cont$rate.txt" "$out/cont$rate.crc" $rate_args -file "$map"
     grep -Fx 'TEST snapshot-save frame=10 code=0' "$out/cont$rate.log"
-    grep -Fx 'TEST logic-audio shared unchanged=1' "$out/cont$rate.log"
+    grep -Fx 'TEST logic-audio shared written=1' "$out/cont$rate.log"
     grep -Fx 'TEST frame 30: quit' "$out/cont$rate.log"
     # shellcheck disable=SC2086
     run_engine "$out/load$rate.log" "$out/load$rate.txt" "$out/load$rate.crc" $rate_args -loadSave "audio$rate.sav"

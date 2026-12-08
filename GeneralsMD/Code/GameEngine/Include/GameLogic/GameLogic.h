@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct SharedSoundPlay;
 struct GameWindowCommand;
 struct RadarCommand;
 class DynamicAudioEventInfo;
@@ -236,6 +237,7 @@ public:
 	void postRadarCommand(const RadarCommand& command);
 	void postGameWindowCommand(const GameWindowCommand& command);
 	void destroyLoadBackground();
+	void playSharedSound(const AudioEventRTS& shared);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

@@ -17,11 +17,12 @@ void probeSharedEvent()
 	if (!TheAudio || !TheGameLogic)
 		return;
 	static AudioEventRTS shared = TheAudio->getMiscAudio()->m_allCheerSound;
-	const Int before = shared.getPlayingAudioIndex();
-	TheGameLogic->playSound(shared);
-	RetailTestCommands::deferAfterDrain([before]()
+	AudioEventRTS direct = shared;
+	TheAudio->addAudioEvent(&direct);
+	TheGameLogic->playSharedSound(shared);
+	RetailTestCommands::deferAfterDrain([direct]()
 	{
-		std::fprintf(stderr, "TEST logic-audio shared unchanged=%d\n", shared.getPlayingAudioIndex() == before ? 1 : 0);
+		std::fprintf(stderr, "TEST logic-audio shared written=%d\n", shared.getPlayingAudioIndex() == direct.getPlayingAudioIndex() ? 1 : 0);
 	});
 }
 
