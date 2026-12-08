@@ -67,6 +67,8 @@
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/RetailFileLayers.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicSnapshot.h"
+#include "GameClient/TransformBlend.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/TerrainLogic.h"
@@ -3069,7 +3071,7 @@ void Drawable::draw()
 		}
 	}
 	if (!movement.duration)
-		applyRetailMotionSmoothing(transformMtx);
+		transformMtx = getInterpolatedTransform();
 	if (RetailFileLayers::enabled())
 		applyRetailPassengerTransform(transformMtx);
 	if (!isInstanceIdentity())
@@ -4677,6 +4679,42 @@ const Matrix3D *Drawable::getTransformMatrix() const
 		return obj->getTransformMatrix();
 	else
 		return Thing::getTransformMatrix();
+}
+
+namespace
+{
+void blendSnapshotTransform(const LogicSnapshotPair& pair, Real phase, float out[12])
+{
+	TransformBlend::linear(pair.previous->transform, pair.current->transform, phase, out);
+}
+}
+
+Matrix3D Drawable::getInterpolatedTransform() const
+{
+	return getInterpolatedTransform(TheFramePacer->getLogicFramePhase());
+}
+
+Matrix3D Drawable::getInterpolatedTransform(Real phase) const
+{
+	const Matrix3D live = *getTransformMatrix();
+	const Object* object = getObject();
+	if (!object)
+		return live;
+	const auto pair = TheGameLogic->getLogicSnapshot().find(static_cast<uint32_t>(object->getID()));
+	if (!pair.has_value() || pair->current->noPrevious)
+		return live;
+	float values[12];
+	for (Int row = 0; row < 3; ++row)
+		for (Int column = 0; column < 4; ++column)
+			values[row * 4 + column] = live[row][column];
+	if (memcmp(values, pair->current->transform, sizeof(values)) != 0)
+		return live;
+	blendSnapshotTransform(*pair, phase, values);
+	Matrix3D result;
+	for (Int row = 0; row < 3; ++row)
+		for (Int column = 0; column < 4; ++column)
+			result[row][column] = values[row * 4 + column];
+	return result;
 }
 
 void Drawable::interpolateRetailPosition(const Coord3D& previous, const Coord3D& destination, UnsignedInt duration)

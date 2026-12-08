@@ -3,10 +3,12 @@
 
 #if !RTS_GENERALS
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 
 #include "Common/FramePacer.h"
+#include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicSnapshot.h"
 #include "GameLogic/Module/RetailTransportTeleportModules.h"
@@ -62,6 +64,46 @@ void printClientFrames(const RetailTestCommands::Context& ctx)
 	});
 }
 
+void probeInterpolation(const RetailTestCommands::Context& ctx)
+{
+	const Object* obj = ctx.findObject();
+	if (!obj)
+		return;
+	const ObjectID id = obj->getID();
+	auto remaining = std::make_shared<long>(std::strtol(ctx.argument, nullptr, 10));
+	RetailTestCommands::watchClientFrames([id, remaining]()
+	{
+		if (*remaining <= 0)
+			return false;
+		--*remaining;
+		const Object* object = TheGameLogic->findObjectByID(id);
+		const Drawable* drawable = object ? object->getDrawable() : nullptr;
+		const auto pair = TheGameLogic->getLogicSnapshot().find(static_cast<uint32_t>(id));
+		if (!drawable || !pair.has_value())
+		{
+			std::fprintf(stderr, "TEST interp frame=%u id=%u missing drawable=%d snapshot=%d\n",
+				TheGameLogic->getFrame(), static_cast<unsigned>(id), drawable ? 1 : 0, pair.has_value() ? 1 : 0);
+			return *remaining > 0;
+		}
+		const Real phase = TheFramePacer->getLogicFramePhase();
+		const Matrix3D blended = drawable->getInterpolatedTransform(phase);
+		std::fprintf(stderr,
+			"TEST interp frame=%u phase=%.3f id=%u x=%.3f y=%.3f z=%.3f prev_x=%.3f prev_y=%.3f cur_x=%.3f cur_y=%.3f no_previous=%d\n",
+			TheGameLogic->getFrame(),
+			static_cast<double>(phase),
+			static_cast<unsigned>(id),
+			static_cast<double>(blended[0][3]),
+			static_cast<double>(blended[1][3]),
+			static_cast<double>(blended[2][3]),
+			static_cast<double>(pair->previous->transform[3]),
+			static_cast<double>(pair->previous->transform[7]),
+			static_cast<double>(pair->current->transform[3]),
+			static_cast<double>(pair->current->transform[7]),
+			pair->current->noPrevious ? 1 : 0);
+		return *remaining > 0;
+	});
+}
+
 void teleportLogicSnapshotObject(const RetailTestCommands::Context& ctx)
 {
 	const LogicSnapshot& snapshot = TheGameLogic->getLogicSnapshot();
@@ -84,6 +126,7 @@ void registerRetailLogicSnapshotTestCommands()
 	registerAction("logic-snapshot", inspectLogicSnapshot);
 	registerAction("logic-snapshot-teleport", teleportLogicSnapshotObject);
 	registerAction("client-frames", printClientFrames);
+	registerAction("interp-probe", probeInterpolation);
 #endif
 }
 }
