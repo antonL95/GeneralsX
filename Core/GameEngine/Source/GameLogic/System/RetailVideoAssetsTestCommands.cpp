@@ -3,7 +3,10 @@
 #include "GameLogic/RetailTestCommands.h"
 
 #if !RTS_GENERALS
+#include "GameClient/Display.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/VideoPlayer.h"
+#include "GameLogic/GameLogic.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -78,6 +81,38 @@ void traceVideoAsset(const RetailTestCommands::Context& ctx)
 		name, stream->width(), stream->height(), frames, minimum, maximum, stream->frameCount());
 	stream->close();
 }
+
+void skipVideo(const RetailTestCommands::Context& ctx)
+{
+	if (!TheInGameUI)
+		return;
+	TheInGameUI->playMovie(AsciiString(ctx.argument));
+	const Int skipAfter = std::max(1, ctx.ordinal);
+	Int framesLeft = skipAfter;
+	UnsignedInt drawnBase = 0;
+	UnsignedInt played = 0;
+	bool skipped = false;
+	RetailTestCommands::watchClientFrames([=]() mutable
+	{
+		if (!skipped)
+		{
+			if (TheInGameUI->videoBuffer() != nullptr)
+				++played;
+			if (--framesLeft > 0)
+				return true;
+			TheInGameUI->stopMovie();
+			drawnBase = TheDisplay ? TheDisplay->videoFramesRecorded() : 0;
+			skipped = true;
+			return true;
+		}
+		const UnsignedInt drawn = TheDisplay ? TheDisplay->videoFramesRecorded() - drawnBase : 0;
+		const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0;
+		std::fprintf(stderr, "TEST video-skip frame=%u drawn=%d played=%u playing=%d\n", frame, static_cast<int>(drawn),
+			played, TheInGameUI->videoBuffer() != nullptr ? 1 : 0);
+		std::fflush(stderr);
+		return false;
+	});
+}
 }
 #endif
 
@@ -87,6 +122,7 @@ void registerRetailVideoAssetsTestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("video-asset-probe", traceVideoAsset);
+	registerAction("video-skip", skipVideo);
 #endif
 }
 }

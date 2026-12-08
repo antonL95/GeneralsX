@@ -98,6 +98,7 @@ class W3DVideoBuffer : public VideoBuffer
 		virtual	void*		lock() override;					///< Returns memory pointer to start of buffer
 		virtual void		unlock() override;				///< Release buffer
 		virtual Bool		valid() override;				///< Is the buffer valid to use
+		Bool needsDrawWait() const override { return !m_captureAllocated; }
 
 		TextureClass		*texture();			///< Returns texture object
 			const std::shared_ptr<const W3DVideoFrameData> &Layer_Frame() const { return m_layerFrame; }
@@ -111,6 +112,8 @@ class W3DVideoBuffer : public VideoBuffer
 		const bool m_captureForLayer;
 		bool m_captureAllocated = false;
 		const std::uint8_t *m_layerWrite = nullptr;
+		std::vector<std::uint8_t> m_staging;
+		bool m_stagingLocked = false;
 		std::shared_ptr<const W3DVideoFrameData> m_layerFrame;
 };
 

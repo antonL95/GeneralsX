@@ -2248,7 +2248,7 @@ void InGameUI::update()
 	{
 		if ( m_videoStream->isFrameReady())
 		{
-			if (TheDisplay)
+			if (TheDisplay && m_videoBuffer->needsDrawWait())
 				TheDisplay->waitForDraw();
 			m_videoStream->frameDecompress();
 			m_videoStream->frameRender( m_videoBuffer );
@@ -2264,7 +2264,7 @@ void InGameUI::update()
 	{
 		if ( m_cameoVideoStream->isFrameReady())
 		{
-			if (TheDisplay)
+			if (TheDisplay && m_cameoVideoBuffer->needsDrawWait())
 				TheDisplay->waitForDraw();
 			m_cameoVideoStream->frameDecompress();
 			m_cameoVideoStream->frameRender( m_cameoVideoBuffer );

@@ -232,7 +232,7 @@ void WindowVideoManager::update()
 		{
 			if ( videoStream->isFrameReady())
 			{
-				if (TheDisplay)
+				if (TheDisplay && videoBuffer->needsDrawWait())
 					TheDisplay->waitForDraw();
 				videoStream->frameDecompress();
 				videoStream->frameRender( videoBuffer );

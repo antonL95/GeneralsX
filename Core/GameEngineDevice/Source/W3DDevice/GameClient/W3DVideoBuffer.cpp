@@ -170,9 +170,18 @@ void*		W3DVideoBuffer::lock()
 {
 	void *mem = nullptr;
 
-	if ( m_surface != nullptr )
+	if ( m_surface != nullptr || m_stagingLocked )
 	{
 		unlock();
+	}
+
+	if (m_captureAllocated)
+	{
+		m_pitch = m_textureWidth * Get_Bytes_Per_Pixel(TypeToW3DFormat(m_format));
+		m_staging.resize(std::size_t(m_pitch) * m_textureHeight);
+		m_stagingLocked = true;
+		m_layerWrite = m_staging.data();
+		return m_staging.data();
 	}
 
 	m_surface = m_texture->Get_Surface_Level();
@@ -193,6 +202,14 @@ void*		W3DVideoBuffer::lock()
 
 void		W3DVideoBuffer::unlock()
 {
+	if (m_stagingLocked)
+	{
+		if (m_captureAllocated)
+			Capture_Layer_Frame();
+		m_layerWrite = nullptr;
+		m_stagingLocked = false;
+		return;
+	}
 	if ( m_surface != nullptr )
 	{
 		if (m_layerWrite && m_captureAllocated)
@@ -237,6 +254,8 @@ void	W3DVideoBuffer::free()
 	m_captureAllocated = false;
 	m_layerFrame.reset();
 	unlock();
+	m_staging.clear();
+	m_staging.shrink_to_fit();
 
 	if ( m_texture )
 	{

@@ -124,6 +124,7 @@ class VideoBuffer
 		virtual	void*		lock() = 0;			///< Returns memory pointer to start of buffer
 		virtual void		unlock() = 0;		///< Release buffer
 		virtual Bool		valid() = 0;		///< Is the buffer valid to use
+		virtual Bool		needsDrawWait() const { return TRUE; }
 
 		UnsignedInt			xPos() { return m_xPos;};///< X pixel offset to draw into
 		UnsignedInt			yPos() { return m_yPos;};///< Y pixel offset to draw into

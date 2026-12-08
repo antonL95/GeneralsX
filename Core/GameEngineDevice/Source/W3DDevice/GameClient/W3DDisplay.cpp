@@ -4959,6 +4959,8 @@ void W3DDisplay::drawScaledVideoBuffer( VideoBuffer *buffer, VideoStreamInterfac
 void W3DDisplay::drawVideoBuffer( VideoBuffer *buffer, Int startX, Int startY, Int endX, Int endY )
 {
 	W3DVideoBuffer *vbuffer = (W3DVideoBuffer*) buffer;
+	if (vbuffer->Layer_Frame())
+		m_videoFramesRecorded.fetch_add(1, std::memory_order_relaxed);
 	if (m_recordingVideoSources)
 	{
 		TextureClass *tex = vbuffer->texture();
