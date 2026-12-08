@@ -77,6 +77,7 @@
  *   WW3DAssetManager::Get_Streaming_Texture -- Gets a streaming texture.                      *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "LoadTimeStats.h"
 #include "assetmgr.h"
 #include "renderspikelog.h"
 #include "Common/RetailFileLayers.h"
@@ -671,6 +672,8 @@ bool WW3DAssetManager::Load_3D_Assets(FileClass & w3dfile)
 
 bool WW3DAssetManager::Load_3D_Assets(FileClass& w3dfile, StringClass* resolvedAnimation)
 {
+	const LoadTimeScope loadTime(
+		LoadTimeScope::Inside(LoadTimeKind::Animation) ? LoadTimeKind::Animation : LoadTimeKind::Model);
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Load_3D_Assets" );
 	if (!w3dfile.Open()) {
@@ -1051,6 +1054,7 @@ HAnimClass* WW3DAssetManager::Get_Bare_HAnim(const char* name)
 
 HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 {
+	const LoadTimeScope loadTime(LoadTimeKind::Animation);
 	RT_ACCESS_WRITE("WW3DAssetManager.caches");
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HAnim" );

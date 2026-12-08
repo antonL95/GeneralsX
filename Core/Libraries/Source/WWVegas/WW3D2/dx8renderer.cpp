@@ -41,6 +41,8 @@
 //#define ENABLE_STRIPING
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <array>
 #include <cstring>
 #include <iterator>
@@ -1276,9 +1278,33 @@ void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 
 // ----------------------------------------------------------------------------
 
+namespace
+{
+std::atomic<long long> SkinRenderMicroseconds{0};
+
+class SkinRenderTimer
+{
+public:
+	~SkinRenderTimer()
+	{
+		SkinRenderMicroseconds.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(
+			std::chrono::steady_clock::now() - Start).count(), std::memory_order_relaxed);
+	}
+
+private:
+	std::chrono::steady_clock::time_point Start = std::chrono::steady_clock::now();
+};
+}
+
+double DX8SkinFVFCategoryContainer::Take_Render_Milliseconds()
+{
+	return SkinRenderMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0;
+}
+
 void DX8SkinFVFCategoryContainer::Render()
 {
 	SNAPSHOT_SAY(("DX8SkinFVFCategoryContainer::Render()"));
+	SkinRenderTimer timer;
 	if (!Anything_To_Render()) {
 		SNAPSHOT_SAY(("Nothing to render"));
 		return;

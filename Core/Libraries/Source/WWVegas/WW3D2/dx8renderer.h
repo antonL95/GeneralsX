@@ -304,6 +304,7 @@ protected:
 class DX8SkinFVFCategoryContainer: public DX8FVFCategoryContainer
 {
 public:
+	static double Take_Render_Milliseconds();
 	DX8SkinFVFCategoryContainer(bool sorting);
 	virtual ~DX8SkinFVFCategoryContainer() override;
 

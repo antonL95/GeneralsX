@@ -234,6 +234,7 @@ protected:
 	Int m_preparedTargetWidth = 0;
 	Int m_preparedTargetHeight = 0;
 	void runMinimizeTest();
+	void traceAssetLoads();
 	Int m_resizedWindowWidth = 0;
 	Int m_resizedWindowHeight = 0;
 	std::atomic<std::int64_t> m_mainWaitMicroseconds{0};

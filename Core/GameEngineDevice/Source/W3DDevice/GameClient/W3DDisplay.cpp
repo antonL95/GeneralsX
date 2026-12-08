@@ -128,6 +128,8 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "GameClient/TerrainVisual.h"
 #include "W3DDevice/GameClient/W3DScene.h"
+#include "WW3D2/dx8renderer.h"
+#include "WW3D2/LoadTimeStats.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -3235,8 +3237,25 @@ void W3DDisplay::applyTestRenderSize()
 	}
 }
 
+void W3DDisplay::traceAssetLoads()
+{
+	static const bool trace = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
+	if (!trace)
+		return;
+	static auto lastDraw = std::chrono::steady_clock::now();
+	const auto now = std::chrono::steady_clock::now();
+	const double frameMs = std::chrono::duration<double, std::milli>(now - lastDraw).count();
+	lastDraw = now;
+	const LoadTimes loads = LoadTimeScope::Take();
+	if (loads.total() < 1.0 && frameMs < 100.0)
+		return;
+	std::fprintf(stderr, "TEST asset-load frame=%u main_frame_ms=%.1f texture_ms=%.1f model_ms=%.1f anim_ms=%.1f\n",
+		TheGameLogic ? TheGameLogic->getFrame() : 0u, frameMs, loads.textureMs, loads.modelMs, loads.animationMs);
+}
+
 void W3DDisplay::draw()
 {
+	traceAssetLoads();
 	const Bool drawsScene = m_hasPreparedLogicFrame
 		&& TheGlobalData->m_loadScreenRender != TRUE
 		&& !(m_preparedTimeFast && !m_preparedFreezeTime);
@@ -3801,11 +3820,11 @@ AGAIN:
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
 					std::fprintf(stderr,
-						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f\n",
+						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f skin_render_ms=%.3f\n",
 						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds,
 						m_mainWaitMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0, frameWaits.inFlightMs,
 						frameWaits.acquireMs, frameWaits.skippedFrames, m_quiesceCount.exchange(0, std::memory_order_relaxed),
-						RTS3DScene::Take_Cull_Milliseconds());
+						RTS3DScene::Take_Cull_Milliseconds(), DX8SkinFVFCategoryContainer::Take_Render_Milliseconds());
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();

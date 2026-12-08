@@ -38,6 +38,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "LoadTimeStats.h"
 #include "textureloader.h"
 #include "WWLib/mutex.h"
 #include "WWLib/thread.h"
@@ -1238,6 +1239,7 @@ void TextureLoadTaskClass::Deinit()
 
 bool TextureLoadTaskClass::Begin_Load()
 {
+	const LoadTimeScope loadTime(LoadTimeKind::TextureDecode);
 	WWASSERT(TextureLoader::Is_DX8_Thread());
 
 	LoadDDS = (Texture->Is_Compression_Allowed() || Texture->As_TextureClass()) && Begin_Compressed_Load();
@@ -1263,6 +1265,7 @@ bool TextureLoadTaskClass::Begin_Load()
 // ----------------------------------------------------------------------------
 bool TextureLoadTaskClass::Load()
 {
+	const LoadTimeScope loadTime(LoadTimeKind::TextureDecode);
 	WWMEMLOG(MEM_TEXTURE);
 	WWASSERT(Peek_D3D_Texture());
 
