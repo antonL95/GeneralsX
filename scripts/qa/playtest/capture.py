@@ -5,6 +5,7 @@ import gdb
 
 
 class Draw(gdb.Breakpoint):
+    thread = None
     last_frame = None
     saved_weather_visibility = None
     hidden_weather_frames = {int(frame) for frame in os.environ.get("PLAYTEST_HIDE_WEATHER_FRAMES", "").split()}
@@ -22,6 +23,7 @@ class Draw(gdb.Breakpoint):
             capture_windows.update(range(frame - warmup, frame + 1))
 
     def stop(self):
+        Draw.thread = gdb.selected_thread().global_num
         frame = logic_frame()
         if frame < 20:
             return False
@@ -56,6 +58,15 @@ def logic_frame():
     return int(logic["m_frame"]) if int(logic) else 0
 
 
+def drawn_frame():
+    return int(gdb.parse_and_eval("drawnFrame"))
+
+
+def prepared_frame():
+    display = gdb.parse_and_eval("TheDisplay")
+    return int(gdb.parse_and_eval("((W3DDisplay *) TheDisplay)->m_preparedLogicFrame")) if int(display) else 0
+
+
 def capture_resources():
     textures = gdb.parse_and_eval("WW3DAssetManager::TheInstance->TextureHash")
     table = textures["Table"]
@@ -81,7 +92,10 @@ class Capture(gdb.Breakpoint):
             CaptureComplete(self)
 
     def stop(self):
-        frame = logic_frame()
+        thread = gdb.selected_thread().global_num
+        if Draw.thread is not None and thread != Draw.thread:
+            raise gdb.GdbError(f"Capture on thread {thread}, draw on thread {Draw.thread}")
+        frame = drawn_frame()
         if frozen_passes():
             if frame != self.frozen_frame:
                 self.frozen_frame, self.frozen_pass = frame, 0
@@ -113,7 +127,7 @@ class CaptureComplete(gdb.Breakpoint):
         if self.capture.before is not None:
             present, textures, vertices = capture_resources()
             delta = present - self.capture.before
-            gdb.write(f"CAPTURE frame={logic_frame()} present_delta={delta} textures={textures} vertex_buffers={vertices}\n")
+            gdb.write(f"CAPTURE frame={drawn_frame()} present_delta={delta} textures={textures} vertex_buffers={vertices}\n")
             self.capture.before = None
         return False
 
@@ -202,9 +216,9 @@ class TraceDrawLoads(gdb.Breakpoint):
         caller = gdb.newest_frame().older()
         while caller and len(names) < 60:
             names.append((caller.name() or "?").split("(")[0])
-            if names[-1] == "W3DDisplay::draw":
+            if names[-1] == "W3DDisplay::drawFrame":
                 path = gdb.parse_and_eval("filename").string(errors="replace")
-                gdb.write(f"TEST draw-load frame={logic_frame()} file={path} stack={' < '.join(names[:-1])}\n")
+                gdb.write(f"TEST draw-load frame={prepared_frame()} file={path} stack={' < '.join(names[:-1])}\n")
                 break
             caller = caller.older()
         return False

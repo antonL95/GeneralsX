@@ -22,7 +22,7 @@ mkdir -p "$mapdir"
 map="$mapdir/aotr training grounds.map"
 cp "$package/AotR Training Grounds.map" "$map"
 cp "$package/map.ini" "$package/map.str" "$mapdir/"
-sed '/^break PartitionManager/,$d' /app/tools/testmap_verify.gdb > "$out/start.gdb"
+cp "$fixture/../playtest/start.gdb" "$out/start.gdb"
 frames="96 108 116 124 132 140 148 156 202 220 $(seq 224 2 280) 296 312 322"
 export GUARDGAIT_SHOTS=$(printf '%s\n' $frames | paste -sd ,)
 for frame in $frames; do

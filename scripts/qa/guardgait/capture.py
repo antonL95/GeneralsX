@@ -57,7 +57,7 @@ class Draw(gdb.Breakpoint):
 class Capture(gdb.Breakpoint):
     def stop(self):
         global objects
-        frame = frame_number()
+        frame = int(gdb.parse_and_eval("drawnFrame"))
         if 44 <= frame <= 322:
             if objects is None:
                 objects = list(find_guards())
