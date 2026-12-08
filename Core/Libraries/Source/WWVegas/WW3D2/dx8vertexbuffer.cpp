@@ -846,9 +846,9 @@ void DynamicVBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	WWASSERT(!_DynamicSortingVertexArrayInUse);
 	_DynamicSortingVertexArrayInUse=true;
 
-	unsigned new_vertex_count=_DynamicSortingVertexArrayOffset+VertexCount;
+	const unsigned new_vertex_count=_DynamicSortingVertexArrayOffset+VertexCount;
 	SortingBufferStats::noteRequest(SortingBufferStats::VertexPeak, new_vertex_count);
-	if (!DynamicBufferLimits::fits(new_vertex_count)) {
+	if (!DynamicBufferLimits::sortingStart(_DynamicSortingVertexArrayOffset, SORTING_VERTEX_ARRAY_SIZE, VertexCount)) {
 		SortingBufferStats::abortOverflow(_DynamicSortingVertexArrayOffset, VertexCount, std::source_location::current());
 	}
 	if (_DynamicSortingVertexArray && new_vertex_count>_DynamicSortingVertexArraySize) {

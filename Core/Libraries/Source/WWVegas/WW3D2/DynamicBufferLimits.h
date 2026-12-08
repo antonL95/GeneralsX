@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace DynamicBufferLimits
 {
@@ -10,6 +11,15 @@ namespace DynamicBufferLimits
 	constexpr bool fits(uint32_t count)
 	{
 		return count <= MAX_COUNT;
+	}
+
+	constexpr std::optional<uint32_t> sortingStart(uint32_t offset, uint32_t capacity, uint32_t count)
+	{
+		if (!fits(count) || count > capacity)
+			return std::nullopt;
+		if (offset + count > capacity)
+			return 0u;
+		return offset;
 	}
 
 	struct TriangleChunk

@@ -546,9 +546,9 @@ void DynamicIBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	WWASSERT(!_DynamicSortingIndexArrayInUse);
 	_DynamicSortingIndexArrayInUse=true;
 
-	unsigned new_index_count=_DynamicSortingIndexArrayOffset+IndexCount;
+	const unsigned new_index_count=_DynamicSortingIndexArrayOffset+IndexCount;
 	SortingBufferStats::noteRequest(SortingBufferStats::IndexPeak, new_index_count);
-	if (!DynamicBufferLimits::fits(new_index_count)) {
+	if (!DynamicBufferLimits::sortingStart(_DynamicSortingIndexArrayOffset, SORTING_INDEX_ARRAY_SIZE, IndexCount)) {
 		SortingBufferStats::abortOverflow(_DynamicSortingIndexArrayOffset, IndexCount, std::source_location::current());
 	}
 	if (_DynamicSortingIndexArray && new_index_count>_DynamicSortingIndexArraySize) {

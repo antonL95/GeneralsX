@@ -42,3 +42,44 @@ TEST(DynamicBufferLimitsTest, ChunksCoverEveryTriangleOnce)
 	}
 	EXPECT_EQ(sum, total);
 }
+
+TEST(DynamicBufferLimitsTest, SortingRequestAppendsWhenRoomRemains)
+{
+	const auto start = DynamicBufferLimits::sortingStart(1000, 65535, 2000);
+	ASSERT_TRUE(start.has_value());
+	EXPECT_EQ(*start, 1000u);
+}
+
+TEST(DynamicBufferLimitsTest, SortingRequestRestartsFullArrayInsteadOfRefusing)
+{
+	const auto start = DynamicBufferLimits::sortingStart(60000, 65535, 65535);
+	ASSERT_TRUE(start.has_value());
+	EXPECT_EQ(*start, 0u);
+}
+
+TEST(DynamicBufferLimitsTest, SortingRequestFillsArrayExactly)
+{
+	const auto start = DynamicBufferLimits::sortingStart(65000, 65535, 535);
+	ASSERT_TRUE(start.has_value());
+	EXPECT_EQ(*start, 65000u);
+}
+
+TEST(DynamicBufferLimitsTest, SortingRequestRefusesBatchAboveLimit)
+{
+	EXPECT_FALSE(DynamicBufferLimits::sortingStart(0, 65535, 65536).has_value());
+}
+
+TEST(DynamicBufferLimitsTest, ParticleBatchesSplitIntoSortingRequestsThatFit)
+{
+	uint32_t offset = 0;
+	uint32_t restarts = 0;
+	for (int batch = 0; batch < 40; ++batch)
+	{
+		const auto start = DynamicBufferLimits::sortingStart(offset, 65535, 65535);
+		ASSERT_TRUE(start.has_value());
+		if (*start == 0 && offset != 0)
+			++restarts;
+		offset = *start + 65535;
+	}
+	EXPECT_EQ(restarts, 39u);
+}
