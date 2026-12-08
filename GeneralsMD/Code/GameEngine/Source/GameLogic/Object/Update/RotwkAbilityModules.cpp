@@ -1720,7 +1720,7 @@ void GameLogic::processMountedTemplateSwaps()
 #endif
 		if (Drawable* drawable = replacement->getDrawable())
 		{
-			drawable->startRetailOclFade(10, TRUE, FALSE, FALSE);
+			TheGameLogic->startDrawableOclFade(replacement->getID(), 10, TRUE, FALSE, FALSE);
 			if (TheInGameUI)
 				TheInGameUI->restorePreservedSelection(swap.id, drawable);
 		}

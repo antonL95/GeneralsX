@@ -765,3 +765,21 @@ void GameLogic::flashDrawable(ObjectID id, Color color, Int count)
 	else
 		LogicEventPlayer::play(flash);
 }
+
+void GameLogic::startDrawableOclFade(ObjectID id, UnsignedInt frames, Bool fadeIn, Bool fadeOut, Bool horde)
+{
+	const DrawableOclFade fade{id, frames, fadeIn, fadeOut, horde};
+	if (buffersClientEvents())
+		m_clientEvents->append(fade);
+	else
+		LogicEventPlayer::play(fade);
+}
+
+void GameLogic::inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID)
+{
+	const DrawableOclFadeInherit inherit{id, parentID};
+	if (buffersClientEvents())
+		m_clientEvents->append(inherit);
+	else
+		LogicEventPlayer::play(inherit);
+}

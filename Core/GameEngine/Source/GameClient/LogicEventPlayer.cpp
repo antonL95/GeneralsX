@@ -948,6 +948,24 @@ void LogicEventPlayer::play(const DrawableFlash& flash)
 	}
 }
 
+void LogicEventPlayer::play(const DrawableOclFade& fade)
+{
+	Object* object = TheGameLogic->findObjectByID(fade.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->startRetailOclFade(fade.frames, fade.fadeIn, fade.fadeOut, fade.horde);
+}
+
+void LogicEventPlayer::play(const DrawableOclFadeInherit& inherit)
+{
+	Object* object = TheGameLogic->findObjectByID(inherit.objectID);
+	Object* parent = TheGameLogic->findObjectByID(inherit.parentID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	const Drawable* parentDrawable = parent ? parent->getDrawable() : nullptr;
+	if (drawable && parentDrawable)
+		drawable->inheritRetailOclFadeIn(*parentDrawable);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

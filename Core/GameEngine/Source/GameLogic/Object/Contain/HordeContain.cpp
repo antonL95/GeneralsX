@@ -1075,10 +1075,10 @@ void HordeContain::createPayload()
 	{
 		onRankAdvanced(horde->getExperienceTracker()->getRank());
 #if !RTS_GENERALS
-		if (const Drawable* drawable = horde->getDrawable())
+		if (horde->getDrawable())
 			for (Object* member : getContainList())
-				if (Drawable* memberDrawable = member->getDrawable())
-					memberDrawable->inheritRetailOclFadeIn(*drawable);
+				if (member->getDrawable())
+					TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
 #endif
 	}
 }

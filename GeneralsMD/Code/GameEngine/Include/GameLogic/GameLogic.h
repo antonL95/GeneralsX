@@ -210,6 +210,8 @@ public:
 	void notifyDrawableChangedTeam(ObjectID id);
 	void setDrawableEmoticon(ObjectID id, const AsciiString& name, Int frames);
 	void flashDrawable(ObjectID id, Color color, Int count);
+	void startDrawableOclFade(ObjectID id, UnsignedInt frames, Bool fadeIn, Bool fadeOut, Bool horde);
+	void inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

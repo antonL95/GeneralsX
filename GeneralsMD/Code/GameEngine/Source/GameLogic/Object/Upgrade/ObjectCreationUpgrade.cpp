@@ -301,9 +301,8 @@ UpdateSleepTime RetailObjectCreationUpgrade::update()
 		GrantUpgradeCreate::completeInstantBuild(*spawned);
 		const auto fadeFrames = static_cast<UnsignedInt>(
 			static_cast<UnsignedInt64>(data->m_fadeInMsecs) * LOGICFRAMES_PER_SECOND / 1000);
-		if (fadeFrames)
-			if (Drawable* drawable = spawned->getDrawable())
-				drawable->startRetailOclFade(fadeFrames, TRUE, FALSE, FALSE);
+		if (fadeFrames && spawned->getDrawable())
+			TheGameLogic->startDrawableOclFade(spawned->getID(), fadeFrames, TRUE, FALSE, FALSE);
 		if (auto* watcher = directSpawnWatcher(object))
 			watcher->onSpawnCreated(*spawned);
 		if (auto* slaved = directSpawnSlavedUpdate(spawned))

@@ -535,6 +535,21 @@ struct DrawableFlash
 	Int count = 0;
 };
 
+struct DrawableOclFade
+{
+	ObjectID objectID = INVALID_ID;
+	UnsignedInt frames = 0;
+	Bool fadeIn = FALSE;
+	Bool fadeOut = FALSE;
+	Bool horde = FALSE;
+};
+
+struct DrawableOclFadeInherit
+{
+	ObjectID objectID = INVALID_ID;
+	ObjectID parentID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -600,7 +615,9 @@ using LogicEvent = std::variant<
 	DrawableInstanceScale,
 	DrawableChangedTeam,
 	DrawableEmoticon,
-	DrawableFlash>;
+	DrawableFlash,
+	DrawableOclFade,
+	DrawableOclFadeInherit>;
 
 class LogicEventBuffer
 {
@@ -692,5 +709,7 @@ void play(const DrawableInstanceScale& scale);
 void play(const DrawableChangedTeam& team);
 void play(const DrawableEmoticon& emoticon);
 void play(const DrawableFlash& flash);
+void play(const DrawableOclFade& fade);
+void play(const DrawableOclFadeInherit& inherit);
 void play(const LogicEvent& event);
 }
