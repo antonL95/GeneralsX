@@ -285,12 +285,9 @@ UpdateSleepTime StealthDetectorUpdate::update()
 				stealth->cancelOneRingEffect();
 			}
 
-			/** @todo srj -- evil hack here... this whole heat-vision thing is fucked.
-				don't want it on mines but no good way to do that. hack for now. */
-			Drawable *theirDraw = them->getDrawable();
-			if ( theirDraw && !them->isKindOf(KINDOF_MINE))
+			if ( them->getDrawable() && !them->isKindOf(KINDOF_MINE))
 			{
-				theirDraw->setSecondMaterialPassOpacity( 1.0f );
+				TheGameLogic->setDrawableSecondMaterialPassOpacity( them->getID(), 1.0f );
 			}
 
 			if (data->m_IRGridParticleSysTmpl)

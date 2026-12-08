@@ -493,9 +493,8 @@ void StealthUpdate::hintDetectableWhileUnstealthed()
 	{
 		if ( self->getControllingPlayer() == rts::getObservedOrLocalPlayer() )
 		{
-			Drawable *selfDraw = self->getDrawable();
-			if ( selfDraw )
-				selfDraw->setSecondMaterialPassOpacity( 1.0f );
+			if ( self->getDrawable() )
+				TheGameLogic->setDrawableSecondMaterialPassOpacity( self->getID(), 1.0f );
 		}
 	}
 }
