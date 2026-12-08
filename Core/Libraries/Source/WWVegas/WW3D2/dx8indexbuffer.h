@@ -56,12 +56,12 @@ class IndexBufferClass : public RefCountClass
 protected:
 	virtual ~IndexBufferClass() override;
 public:
-	IndexBufferClass(unsigned type, unsigned short index_count);
+	IndexBufferClass(unsigned type, unsigned index_count);
 
 	void Copy(unsigned int* indices,unsigned start_index,unsigned index_count);
 	void Copy(unsigned short* indices,unsigned start_index,unsigned index_count);
 
-	unsigned short Get_Index_Count() const { return index_count; }
+	unsigned Get_Index_Count() const { return index_count; }
 
 	unsigned Type() const { return type; }
 
@@ -72,7 +72,7 @@ public:
 	class WriteLockClass
 	{
 		IndexBufferClass* index_buffer;
-		unsigned short* indices;
+		unsigned short* indices = nullptr;
 		unsigned written_offset = 0;
 		unsigned written_bytes = 0;
 	public:
@@ -85,7 +85,7 @@ public:
 	class AppendLockClass
 	{
 		IndexBufferClass* index_buffer;
-		unsigned short* indices;
+		unsigned short* indices = nullptr;
 		unsigned written_offset = 0;
 		unsigned written_bytes = 0;
 	public:
@@ -101,7 +101,7 @@ public:
 
 protected:
 	mutable int					engine_refs;
-	unsigned short				index_count;		// number of indices
+	unsigned					index_count;
 	unsigned						type;
 };
 
@@ -173,7 +173,7 @@ public:
 		USAGE_NPATCHES=4
 	};
 
-	DX8IndexBufferClass(unsigned short index_count,UsageType usage=USAGE_DEFAULT,
+	DX8IndexBufferClass(unsigned index_count,UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
 	virtual ~DX8IndexBufferClass() override;
 
@@ -198,7 +198,7 @@ class SortingIndexBufferClass : public IndexBufferClass
 	friend IndexBufferClass::AppendLockClass;
 	friend DynamicIBAccessClass::WriteLockClass;
 public:
-	SortingIndexBufferClass(unsigned short index_count);
+	SortingIndexBufferClass(unsigned index_count);
 	virtual ~SortingIndexBufferClass() override;
 
 protected:

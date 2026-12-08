@@ -2762,8 +2762,8 @@ void DX8Wrapper::Set_Index_Buffer(const DynamicIBAccessClass& iba_,unsigned shor
 
 void DX8Wrapper::Draw_Sorting_IB_VB(
 	unsigned primitive_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	bool meshDraw,
@@ -2866,8 +2866,8 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 
 void DX8Wrapper::Draw(
 	unsigned primitive_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	const MeshModelClass *mesh,
@@ -3034,8 +3034,8 @@ void DX8Wrapper::Draw(
 
 void DX8Wrapper::Draw_Triangles(
 	unsigned buffer_type,
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	std::source_location source)
@@ -3055,8 +3055,8 @@ void DX8Wrapper::Draw_Triangles(
 // ----------------------------------------------------------------------------
 
 void DX8Wrapper::Draw_Triangles(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	std::source_location source)
@@ -3081,8 +3081,8 @@ void DX8Wrapper::Draw_Point_Group_Triangles(
 // ----------------------------------------------------------------------------
 
 void DX8Wrapper::Draw_Strip(
-	unsigned short start_index,
-	unsigned short polygon_count,
+	unsigned start_index,
+	unsigned polygon_count,
 	unsigned short min_vertex_index,
 	unsigned short vertex_count,
 	std::source_location source)

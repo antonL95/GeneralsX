@@ -378,8 +378,8 @@ class DX8Wrapper
 
 	static void Draw_Sorting_IB_VB(
 		unsigned primitive_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		bool meshDraw,
@@ -388,8 +388,8 @@ class DX8Wrapper
 
 	static void Draw(
 		unsigned primitive_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index=0,
 		unsigned short vertex_count=0,
 		const MeshModelClass *mesh=nullptr,
@@ -498,14 +498,14 @@ public:
 
 	static void Draw_Triangles(
 		unsigned buffer_type,
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		std::source_location source = std::source_location::current());
 	static void Draw_Triangles(
-		unsigned short start_index,
-		unsigned short polygon_count,
+		unsigned start_index,
+		unsigned polygon_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		std::source_location source = std::source_location::current());
@@ -516,8 +516,8 @@ public:
 		unsigned short vertex_count,
 		std::source_location source = std::source_location::current());
 	static void Draw_Strip(
-		unsigned short start_index,
-		unsigned short index_count,
+		unsigned start_index,
+		unsigned index_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count,
 		std::source_location source = std::source_location::current());
@@ -742,8 +742,8 @@ public:
 	static bool Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
 		const DX8SortSnapshot &insertSnapshot, bool replace = false);
-	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned short firstIndex,
-		unsigned short primitiveCount, unsigned short minVertex, unsigned short vertexCount,
+	static void Draw_Mesh(const MeshModelClass &model, bool strip, unsigned firstIndex,
+		unsigned primitiveCount, unsigned short minVertex, unsigned short vertexCount,
 		std::source_location source = std::source_location::current())
 	{
 		Draw(strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex, primitiveCount, minVertex, vertexCount, &model, nullptr, source);
