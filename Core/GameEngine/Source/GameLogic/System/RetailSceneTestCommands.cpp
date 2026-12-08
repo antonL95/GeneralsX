@@ -187,6 +187,12 @@ Int initialSceneSeed()
 	return scenes.empty() ? 0 : scenes[0].seed;
 }
 
+const char* currentSceneId()
+{
+	const auto& scenes = manifest();
+	return s_sceneIndex < scenes.size() ? scenes[s_sceneIndex].id.c_str() : "-";
+}
+
 void beginScene(unsigned int frame)
 {
 	const auto& scenes = manifest();

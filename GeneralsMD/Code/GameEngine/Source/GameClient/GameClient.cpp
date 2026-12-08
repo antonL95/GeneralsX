@@ -68,6 +68,7 @@
 #include "GameClient/Anim2D.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/ChallengeGenerals.h"
+#include "GameClient/ClientStateChecksum.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Diplomacy.h"
@@ -807,6 +808,9 @@ void GameClient::update()
 	{
 		draw->updateShroudStatus(localPlayerIndex);
 	}
+
+	if (!freezeTime)
+		ClientStateChecksum::write(firstDrawable(), m_deferredDestroyDrawables.size());
 
 	{
 		RT_ACCESS_PHASE_SCOPE(RTAccessPhase::Prepare);

@@ -260,6 +260,7 @@ public:
 	void postDisplayCommand(const DisplayCommand& command);
 	void postTerrainVisualCommand(const TerrainVisualCommand& command);
 	void drainClientEvents();
+	Bool hasPendingClientEvents() const;
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
 

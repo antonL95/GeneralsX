@@ -171,6 +171,7 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/GadgetStaticText.h
 #    Include/GameClient/GadgetTabControl.h
 #    Include/GameClient/GadgetTextEntry.h
+    Include/GameClient/ClientStateChecksum.h
     Include/GameClient/GameClient.h
 #    Include/GameClient/GameFont.h
     Include/GameClient/GameInfoWindow.h
@@ -619,6 +620,7 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/DrawGroupInfo.cpp
     Source/GameClient/Eva.cpp
 #    Source/GameClient/FXList.cpp
+    Source/GameClient/ClientStateChecksum.cpp
     Source/GameClient/GameClient.cpp
 #    Source/GameClient/GameClientDispatch.cpp
 #    Source/GameClient/GameText.cpp

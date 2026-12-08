@@ -71,6 +71,7 @@
 #endif
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
+#include "GameClient/ClientStateHash.h"
 #include <climits>
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
@@ -6066,3 +6067,47 @@ void W3DModelDrawModuleData::loadPostProcess()
 {
 }
 
+void W3DModelDraw::hashClientState(ClientStateHash& hash) const
+{
+	hash.putString(ClientStateHash::Animation, m_curState ? m_curState->m_modelName.str() : "-");
+	hash.put(ClientStateHash::Animation, m_whichAnimInCurState);
+	hash.put(ClientStateHash::Animation, m_weaponTimingEnd);
+	if (m_renderObject)
+	{
+		const Bool hidden = m_renderObject->Is_Hidden() ? TRUE : FALSE;
+		hash.put(ClientStateHash::Visibility, hidden);
+		if (m_renderObject->Class_ID() == RenderObjClass::CLASSID_HLOD)
+		{
+			Real frame = 0.0f;
+			Int numFrames = 0;
+			Int mode = 0;
+			Real multiplier = 1.0f;
+			auto* hlod = static_cast<HLodClass*>(m_renderObject);
+			const HAnimClass* animation = hlod->Peek_Animation_And_Info(frame, numFrames, mode, multiplier);
+			hash.putString(ClientStateHash::Animation, animation ? animation->Get_Name() : "-");
+			hash.put(ClientStateHash::Animation, frame);
+			hash.put(ClientStateHash::Animation, mode);
+			hash.put(ClientStateHash::Animation, multiplier);
+		}
+	}
+	hash.put(ClientStateHash::Visibility, m_hexColor);
+	hash.put(ClientStateHash::Visibility, m_fullyObscuredByShroud);
+	const Bool shadow = m_shadow != nullptr;
+	const Bool decal = m_terrainDecal != nullptr;
+	hash.put(ClientStateHash::Shadow, shadow);
+	hash.put(ClientStateHash::Shadow, decal);
+	const UnsignedInt particles = static_cast<UnsignedInt>(m_particleSystemIDs.size());
+	hash.put(ClientStateHash::Effects, particles);
+	for (const ParticleSysTrackerType& tracker : m_particleSystemIDs)
+	{
+		hash.put(ClientStateHash::Effects, tracker.id);
+		hash.put(ClientStateHash::Effects, tracker.boneIndex);
+		hash.put(ClientStateHash::Effects, tracker.killed);
+	}
+	hash.put(ClientStateHash::Pending, m_pendingRenderTransform);
+	hash.put(ClientStateHash::Pending, m_hasPendingHidden);
+	hash.put(ClientStateHash::Pending, m_hasPendingHeadlightHide);
+	hash.put(ClientStateHash::Pending, m_pendingRenderAnimation.active);
+	const UnsignedInt hides = static_cast<UnsignedInt>(m_pendingSubObjectHides.size() + m_pendingBoneHides.size());
+	hash.put(ClientStateHash::Pending, hides);
+}

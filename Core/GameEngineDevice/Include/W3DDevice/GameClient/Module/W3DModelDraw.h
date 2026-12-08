@@ -508,6 +508,7 @@ public:
 	virtual void setAnimationCompletionTime(UnsignedInt numFrames) override;
 	virtual void setWeaponTimingDuration(UnsignedInt numFrames) override;
 	virtual UnsignedInt getWeaponTimingDuration() const override { return m_weaponTimingEnd; }
+	virtual void hashClientState(ClientStateHash& hash) const override;
 
 	/**
 	  This call is used to pause or resume an animation.

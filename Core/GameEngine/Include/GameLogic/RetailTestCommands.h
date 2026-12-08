@@ -44,6 +44,7 @@ void registerAllCommands();
 void keepSelection();
 void loadCommandFile(const char* path);
 void beginScene(unsigned int frame);
+const char* currentSceneId();
 bool scenesActive();
 const char* initialSceneSetup();
 Int initialSceneSeed();

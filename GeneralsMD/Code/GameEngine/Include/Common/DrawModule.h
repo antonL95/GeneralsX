@@ -57,6 +57,8 @@ enum ShadowType CPP_11(: Int);
 
 //class ModelConditionFlags;
 
+struct ClientStateHash;
+
 class DrawModule : public DrawableModule
 {
 
@@ -96,6 +98,7 @@ public:
 	virtual void reactToGeometryChange() = 0;
 
 	virtual Bool isLaser() const { return false; }
+	virtual void hashClientState(ClientStateHash&) const {}
 
 	// interface acquisition
 	virtual ObjectDrawInterface* getObjectDrawInterface() { return nullptr; }

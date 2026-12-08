@@ -4735,6 +4735,11 @@ void GameLogic::stopParticles(ParticleSystemID id)
 		LogicEventPlayer::play(stop);
 }
 
+Bool GameLogic::hasPendingClientEvents() const
+{
+	return m_clientEvents && !m_clientEvents->empty();
+}
+
 void GameLogic::drainClientEvents()
 {
 	const Bool restoreFrame = m_hasEventBufferFrame;
