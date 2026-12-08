@@ -238,6 +238,55 @@ UpdateSleepTime AutoDepositUpdate::update()
 	return UPDATE_SLEEP_NONE;
 }
 
+Bool AutoDepositUpdate::getMeasuredState(const Object& object, MeasuredDepositState& out)
+{
+	if (object.isEffectivelyDead() || object.isDestroyed() || object.isNeutralControlled())
+		return FALSE;
+	if (object.getConstructionPercent() != CONSTRUCTION_COMPLETE)
+		return FALSE;
+	const Player* owner = object.getControllingPlayer();
+	if (!owner)
+		return FALSE;
+	static const NameKeyType moduleKey = NAMEKEY("AutoDepositUpdate");
+	const AutoDepositUpdate* found = nullptr;
+	for (BehaviorModule** module = object.getBehaviorModules(); module && *module; ++module)
+	{
+		if ((*module)->getModuleNameKey() == moduleKey)
+		{
+			found = static_cast<const AutoDepositUpdate*>(*module);
+			break;
+		}
+	}
+	if (!found)
+		return FALSE;
+	const AutoDepositUpdateModuleData* modData = found->getAutoDepositUpdateModuleData();
+	if (!modData || modData->m_depositAmount <= 0)
+		return FALSE;
+	const Int baseAmount = modData->m_depositAmount + found->getUpgradedSupplyBoost();
+	Int moneyAmount = baseAmount;
+	if (RetailFileLayers::enabled())
+		moneyAmount = RetailEconomy::applyDepositUpgrade(*owner, modData->m_retailUpgrade,
+			modData->m_retailUpgradeMultiplier, moneyAmount);
+	const Real upgradeMult = baseAmount > 0 ? static_cast<Real>(moneyAmount) / static_cast<Real>(baseAmount) : 1.0f;
+	const Real prodMult = AttributeModifiers::productionFactor(&object);
+	Int payoutAmount = moneyAmount;
+	if (prodMult != 1.0f)
+	{
+		const Real scaled = static_cast<Real>(moneyAmount) * prodMult;
+		if (scaled >= static_cast<Real>(std::numeric_limits<Int>::max()))
+			payoutAmount = std::numeric_limits<Int>::max();
+		else
+			payoutAmount = scaled > 0.0f ? static_cast<Int>(scaled) : 0;
+	}
+	out.baseAmount = baseAmount;
+	out.payoutAmount = payoutAmount;
+	out.intervalFrames = modData->m_depositFrame;
+	out.productionMultiplier = prodMult;
+	out.upgradeMultiplier = upgradeMult;
+	out.matchMultiplier = 1.0f;
+	return TRUE;
+}
+
 //------------------------------------------------------------------------------------------------
 Int AutoDepositUpdate::getUpgradedSupplyBoost() const
 {

@@ -279,7 +279,47 @@ TerrainResourceBehavior::ClaimYield TerrainResourceBehavior::calculateClaim(
 		}
 	}
 	return {available, total, hasUpgradeBuilding ? data.m_upgradeScale : 1.0f,
-		useModifier ? TerrainResourceRules::incomeScale(modifiers, buildingCount) : 1.0f};
+		useModifier ? TerrainResourceRules::incomeScale(modifiers, buildingCount) : 1.0f,
+		buildingCount, useModifier};
+}
+
+Bool TerrainResourceBehavior::getMeasuredState(const Object& object, MeasuredIncomeState& out)
+{
+	if (!isComplete(object) || object.isNeutralControlled())
+		return FALSE;
+	const Player* player = object.getControllingPlayer();
+	if (!player || !player->getPlayerTemplate() || !object.getTemplate() || !object.getPosition())
+		return FALSE;
+	static const NameKeyType moduleKey = NAMEKEY("TerrainResourceBehavior");
+	const TerrainResourceBehavior* found = nullptr;
+	for (BehaviorModule** module = object.getBehaviorModules(); module && *module; ++module)
+	{
+		if ((*module)->getModuleNameKey() == moduleKey)
+		{
+			found = static_cast<const TerrainResourceBehavior*>(*module);
+			break;
+		}
+	}
+	if (!found)
+		return FALSE;
+	const auto* data = found->getTerrainResourceBehaviorModuleData();
+	if (!data || data->m_maxIncome <= 0)
+		return FALSE;
+	const UnsignedInt claimFrame = found->m_claiming ? found->m_claimFrame : std::numeric_limits<UnsignedInt>::max();
+	const auto claim = calculateClaim(*data, *object.getTemplate(), *object.getPosition(), *player,
+		&object, claimFrame, static_cast<UnsignedInt>(object.getID()));
+	out.baseAmount = data->m_maxIncome;
+	out.intervalFrames = data->m_interval;
+	out.productionMultiplier = 1.0f;
+#if !RTS_GENERALS
+	out.productionMultiplier = AttributeModifiers::productionFactor(&object);
+#endif
+	out.claimFraction = claim.total > 0 ? static_cast<Real>(claim.available) / static_cast<Real>(claim.total) : 0.0f;
+	out.upgradeMultiplier = claim.upgradeScale;
+	out.buildingCountMultiplier = claim.playerScale;
+	out.buildingCount = static_cast<Int>(claim.buildingCount);
+	out.hasBuildingCount = claim.useModifier;
+	return TRUE;
 }
 
 void TerrainResourceBehavior::crc(Xfer* xfer)

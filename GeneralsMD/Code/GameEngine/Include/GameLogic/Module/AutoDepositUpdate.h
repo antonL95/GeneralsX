@@ -136,8 +136,19 @@ public:
 	AutoDepositUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
-	void awardInitialCaptureBonus( Player *player );	// Test and award the initial capture bonus
+	struct MeasuredDepositState
+	{
+		Int baseAmount = 0;
+		Int payoutAmount = 0;
+		UnsignedInt intervalFrames = 0;
+		Real productionMultiplier = 1.0f;
+		Real upgradeMultiplier = 1.0f;
+		Real matchMultiplier = 1.0f;
+	};
+
+	void awardInitialCaptureBonus( Player *player );
 	virtual UpdateSleepTime update() override;
+	static Bool getMeasuredState(const Object& object, MeasuredDepositState& out);
 
 protected:
 

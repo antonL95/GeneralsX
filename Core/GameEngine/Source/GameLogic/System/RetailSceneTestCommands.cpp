@@ -118,6 +118,8 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 	FeatureFence::resetForScene();
 	RetailTestCommands::resetMeasuredTimesWatch();
 	RetailTestCommands::resetMeasuredDamageWatch();
+	RetailTestCommands::resetMeasuredHeroWatch();
+	RetailTestCommands::resetMeasuredIncomeWatch();
 	RetailTestCommands::clearPostDrain();
 	RetailTestCommands::loadCommandFile(next.commandsPath.c_str());
 
