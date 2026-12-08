@@ -3962,11 +3962,7 @@ void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newL
 			Coord3D pos = *getPosition();
 			pos.add(m_healthBoxOffset);
 
-			TheInGameUI->addWorldAnimation( animTemplate,
-																			&pos,
-																			WORLD_ANIM_FADE_ON_EXPIRE,
-																			TheGlobalData->m_levelGainAnimationDisplayTimeInSeconds,
-																			TheGlobalData->m_levelGainAnimationZRisePerSecond);
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddWorldAnimation, INVALID_ID, WORLD_ANIM_FADE_ON_EXPIRE, INVALID_DRAWABLE_ID, AsciiString(), nullptr, pos, animTemplate, TheGlobalData->m_levelGainAnimationDisplayTimeInSeconds, TheGlobalData->m_levelGainAnimationZRisePerSecond});
 		}
 
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_unitPromoted;
@@ -6163,7 +6159,7 @@ void Object::onDie( DamageInfo *damageInfo )
 	//Kris: Added nullptr check to prevent crash with combat bikes & their riders getting deleted on exit.
 	if( getControllingPlayer() )
 	{
-		TheInGameUI->removeIdleWorker( this, getControllingPlayer()->getPlayerIndex() );
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RemoveIdleWorker, getID(), getControllingPlayer()->getPlayerIndex()});
 	}
 
 	//When a GLA hole is in the process of rebuilding, and that rebuild is lost, we need to

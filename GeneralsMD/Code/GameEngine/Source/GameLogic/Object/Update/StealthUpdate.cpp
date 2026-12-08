@@ -68,6 +68,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 
 
 
@@ -1198,8 +1199,8 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 	const StealthUpdateModuleData *data = getStealthUpdateModuleData();
 
 	Drawable *draw = self->getDrawable();
-	if (TheInGameUI)
-		TheInGameUI->preserveSelectionForObject(self->getID(), draw);
+	if (const Drawable* selected = draw; selected && selected->isSelected())
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::PreserveSelection, self->getID()});
 
 	if( m_disguiseAsTemplate )
 	{
@@ -1220,8 +1221,7 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			draw->setModelConditionFlags( flags );
 			draw->updateDrawable(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 			self->getPhysics()->resetDynamicPhysics();
-			if (TheInGameUI)
-				TheInGameUI->restorePreservedSelection(self->getID(), draw);
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, self->getID(), 0, draw ? draw->getID() : INVALID_DRAWABLE_ID});
 			Player *clientPlayer = ThePlayerList->getLocalPlayer();
 			if( self->getControllingPlayer()->getRelationship( clientPlayer->getDefaultTeam() ) != ALLIES && clientPlayer->isPlayerActive() )
 			{
@@ -1273,8 +1273,7 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			TheGameLogic->setDrawableIndicatorColor(self->getID(),
 				TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
 					self->getNightIndicatorColor() : self->getIndicatorColor());
-			if (TheInGameUI)
-				TheInGameUI->restorePreservedSelection(self->getID(), draw);
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, self->getID(), 0, draw ? draw->getID() : INVALID_DRAWABLE_ID});
 
 			//UGH!
 			//A concrete example is the bomb truck. Different payloads are displayed based on which upgrades have been

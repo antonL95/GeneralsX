@@ -40,6 +40,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/CrateCollide.h"
 
@@ -128,11 +129,7 @@ void CrateCollide::onCollide( Object *other, const Coord3D *, const Coord3D * )
 		{
 			Anim2DTemplate *animTemplate = TheAnim2DCollection->findTemplate( modData->m_executionAnimationTemplate );
 
-			TheInGameUI->addWorldAnimation( animTemplate,
-																			getObject()->getPosition(),
-																			WORLD_ANIM_FADE_ON_EXPIRE,
-																			modData->m_executeAnimationDisplayTimeInSeconds,
-																			modData->m_executeAnimationZRisePerSecond );
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddWorldAnimation, INVALID_ID, WORLD_ANIM_FADE_ON_EXPIRE, INVALID_DRAWABLE_ID, AsciiString(), nullptr, *getObject()->getPosition(), animTemplate, modData->m_executeAnimationDisplayTimeInSeconds, modData->m_executeAnimationZRisePerSecond});
 
 		}
 

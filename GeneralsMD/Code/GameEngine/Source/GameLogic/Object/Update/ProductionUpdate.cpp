@@ -1121,7 +1121,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			UnicodeString upgradeName = TheGameText->fetch( upgrade->getDisplayNameLabel().str() );
 
 			msg.format( format.str(), upgradeName.str() );
-			TheInGameUI->message( msg );
+			TheGameLogic->postUIMessage( msg );
 
 			// upgrades are a more rare event, play a nifty radar event thingy
 			TheGameLogic->createRadarEvent( *us->getPosition(), RADAR_EVENT_UPGRADE );
@@ -1273,21 +1273,6 @@ void ProductionUpdate::removeFromProductionQueue( ProductionEntry *production )
 
 	}
 
-/*
-	// Debugging
-	UnicodeString msg;
-	if( production->getProductionType() == ProductionEntry::PRODUCTION_UNIT )
-	{
-		msg.format( L"Removed unit '%S'(%d)", production->getProductionObject()->getName().str(),
-																					production->getProductionID() );
-		TheInGameUI->message( msg );
-	}
-	else
-	{
-		msg.format( L"Remove upgrade '%S'", production->getProductionUpgrade()->getName().str() );
-		TheInGameUI->message( msg );
-	}
-*/
 
 }
 

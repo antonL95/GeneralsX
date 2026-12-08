@@ -797,15 +797,6 @@ struct DropData
 void OpenContain::removeFromContainViaIterator( ContainedItemsList::iterator it, Bool exposeStealthUnits )
 {
 
-/*
-	#ifdef RTS_DEBUG
-		TheInGameUI->message( L"'%S(%d)' no longer contains '%S(%d)'",
-													getObject()->getTemplate()->getName().str(),
-													getObject()->getID(),
-													itemToRemove->m_object->getTemplate()->getName().str(),
-													itemToRemove->m_object->getID() );
-	#endif
-*/
 	Object *rider = *it;
 
 	// remove item from list

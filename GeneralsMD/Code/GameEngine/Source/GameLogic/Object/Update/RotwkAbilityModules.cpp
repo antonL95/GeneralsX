@@ -35,6 +35,7 @@
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/Object.h"
@@ -238,8 +239,8 @@ void SpecialDisguiseUpdate::syncDrawable()
 		Drawable* replacement = TheThingFactory->newDrawable(visual);
 		if (!replacement)
 			return;
-		if (TheInGameUI)
-			TheInGameUI->preserveSelectionForObject(self->getID(), draw);
+		if (const Drawable* selected = draw; selected && selected->isSelected())
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::PreserveSelection, self->getID()});
 		TheGameClient->destroyDrawable(draw);
 		TheGameLogic->bindObjectAndDrawable(self, replacement);
 		replacement->setPosition(self->getPosition());
@@ -248,8 +249,7 @@ void SpecialDisguiseUpdate::syncDrawable()
 		replacement->setIndicatorColor(TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?
 			self->getNightIndicatorColor() : self->getIndicatorColor());
 		self->forceRefreshSubObjectUpgradeStatus();
-		if (TheInGameUI)
-			TheInGameUI->restorePreservedSelection(self->getID(), replacement);
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, self->getID(), 0, replacement ? replacement->getID() : INVALID_DRAWABLE_ID});
 	}
 	TheGameLogic->setDrawableOpacity(self->getID(), opacity());
 }
@@ -1608,8 +1608,8 @@ void GameLogic::processMountedTemplateSwaps()
 		const BodyModuleInterface* body = source->getBodyModule();
 		const Real healthRatio = body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f;
 		const ExperienceTracker* tracker = source->getExperienceTracker();
-		if (TheInGameUI)
-			TheInGameUI->preserveSelectionForObject(id, source->getDrawable());
+		if (const Drawable* selected = source->getDrawable(); selected && selected->isSelected())
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::PreserveSelection, id});
 		Matrix3D transform = *source->getTransformMatrix();
 		if (!target->isKindOf(KINDOF_GIANT_BIRD) && source->isKindOf(KINDOF_GIANT_BIRD))
 		{
@@ -1721,8 +1721,7 @@ void GameLogic::processMountedTemplateSwaps()
 		if (Drawable* drawable = replacement->getDrawable())
 		{
 			TheGameLogic->startDrawableOclFade(replacement->getID(), 10, TRUE, FALSE, FALSE);
-			if (TheInGameUI)
-				TheInGameUI->restorePreservedSelection(swap.id, drawable);
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, swap.id, 0, drawable ? drawable->getID() : INVALID_DRAWABLE_ID});
 		}
 	}
 }

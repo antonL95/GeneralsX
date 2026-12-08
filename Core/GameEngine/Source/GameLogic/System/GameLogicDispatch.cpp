@@ -1146,16 +1146,11 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 	if (currentlySelectedGroup && TheRecorder->isPlaybackMode() && TheGlobalData->m_useCameraInReplay && TheControlBar->getObserverLookAtPlayer() == msgPlayer /*&& !TheRecorder->isMultiplayer()*/)
 	{
 		const VecObjectID& selectedObjects = currentlySelectedGroup->getAllIDs();
-		TheInGameUI->deselectAllDrawables();
+		postInGameUIFeedback({InGameUIFeedback::Kind::DeselectAll});
 		for (VecObjectID::const_iterator it = selectedObjects.begin(); it != selectedObjects.end(); ++it)
 		{
-			const Object *obj = findObjectByID(*it);
-			if (obj)
-			{
-				Drawable *draw = obj->getDrawable();
-				if (draw)
-					TheInGameUI->selectDrawable(draw);
-			}
+			if (findObjectByID(*it))
+				postInGameUIFeedback({InGameUIFeedback::Kind::SelectObject, *it});
 		}
 	}
 	/**/
@@ -1938,9 +1933,9 @@ bool GameLogic::onCreateFormation(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &cur
 
 bool GameLogic::onClearIngamePopupMessage(MAYBE_UNUSED GameMessage *msg)
 {
-	if( TheInGameUI )
 	{
-		TheInGameUI->clearPopupMessageData();
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postInGameUIFeedback({InGameUIFeedback::Kind::ClearPopupMessage});
 	}
 
 	return true;

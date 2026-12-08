@@ -1247,6 +1247,55 @@ void LogicEventPlayer::play(const ControlBarCommand& command)
 	}
 }
 
+void LogicEventPlayer::play(const InGameUIFeedback& feedback)
+{
+	if (!TheInGameUI)
+		return;
+	Object* object = feedback.objectID != INVALID_ID ? TheGameLogic->findObjectByID(feedback.objectID) : nullptr;
+	switch (feedback.kind)
+	{
+	case InGameUIFeedback::Kind::DeselectAll:
+		TheInGameUI->deselectAllDrawables();
+		break;
+	case InGameUIFeedback::Kind::SelectObject:
+		if (Drawable* drawable = object ? object->getDrawable() : nullptr)
+			TheInGameUI->selectDrawable(drawable);
+		break;
+	case InGameUIFeedback::Kind::ClearPopupMessage:
+		TheInGameUI->clearPopupMessageData();
+		break;
+	case InGameUIFeedback::Kind::AddIdleWorker:
+		if (object)
+			TheInGameUI->addIdleWorker(object);
+		break;
+	case InGameUIFeedback::Kind::RemoveIdleWorker:
+		if (object)
+			TheInGameUI->removeIdleWorker(object, feedback.value);
+		break;
+	case InGameUIFeedback::Kind::AddSuperweapon:
+		TheInGameUI->addSuperweapon(feedback.value, feedback.name, feedback.objectID, feedback.power);
+		break;
+	case InGameUIFeedback::Kind::RemoveSuperweapon:
+		TheInGameUI->removeSuperweapon(feedback.value, feedback.name, feedback.objectID, feedback.power);
+		break;
+	case InGameUIFeedback::Kind::AddWorldAnimation:
+		TheInGameUI->addWorldAnimation(feedback.animation, &feedback.position, static_cast<WorldAnimationOptions>(feedback.value), feedback.duration, feedback.rise);
+		break;
+	case InGameUIFeedback::Kind::PreserveSelection:
+		TheInGameUI->preserveSelection(feedback.objectID);
+		break;
+	case InGameUIFeedback::Kind::RestoreSelection:
+		TheInGameUI->restorePreservedSelection(feedback.objectID, TheGameClient->findDrawableByID(feedback.drawableID));
+		break;
+	case InGameUIFeedback::Kind::SetClientQuiet:
+		TheInGameUI->setClientQuiet(feedback.value != 0);
+		break;
+	case InGameUIFeedback::Kind::SetInputEnabled:
+		TheInGameUI->setInputEnabled(feedback.value != 0);
+		break;
+	}
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

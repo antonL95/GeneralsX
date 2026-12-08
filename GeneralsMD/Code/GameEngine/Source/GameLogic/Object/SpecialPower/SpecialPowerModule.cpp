@@ -54,6 +54,7 @@
 #include "Common/Xfer.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
@@ -214,14 +215,10 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 	if( m_pausedCount == 0 &&
 			getSpecialPowerTemplate()->isSharedNSync() == TRUE &&
 			getSpecialPowerTemplate()->hasPublicTimer() == TRUE &&
-			TheInGameUI &&
 			getObject()->getControllingPlayer() &&
 			getObject()->isKindOf( KINDOF_STRUCTURE ) )
 	{
-		TheInGameUI->addSuperweapon( getObject()->getControllingPlayer()->getPlayerIndex(),
-																 getPowerName(),
-																 getObject()->getID(),
-																 getSpecialPowerModuleData()->m_specialPowerTemplate );
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddSuperweapon, getObject()->getID(), getObject()->getControllingPlayer()->getPlayerIndex(), INVALID_DRAWABLE_ID, getPowerName(), getSpecialPowerModuleData()->m_specialPowerTemplate});
 	}
 
 
@@ -238,12 +235,9 @@ const AudioEventRTS& SpecialPowerModule::getInitiateSound() const
 SpecialPowerModule::~SpecialPowerModule()
 {
 
-	if( TheInGameUI && getSpecialPowerModuleData()->m_specialPowerTemplate->hasPublicTimer() == TRUE &&
+	if( TheGameLogic && getSpecialPowerModuleData()->m_specialPowerTemplate->hasPublicTimer() == TRUE &&
 			getObject()->getControllingPlayer() )
- 		TheInGameUI->removeSuperweapon( getObject()->getControllingPlayer()->getPlayerIndex(),
-																		getPowerName(),
-																		getObject()->getID(),
-																		getSpecialPowerModuleData()->m_specialPowerTemplate );
+ 		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RemoveSuperweapon, getObject()->getID(), getObject()->getControllingPlayer()->getPlayerIndex(), INVALID_DRAWABLE_ID, getPowerName(), getSpecialPowerModuleData()->m_specialPowerTemplate});
 
 }
 
@@ -261,22 +255,6 @@ void SpecialPowerModule::setReadyFrame( UnsignedInt frame )
 //-------------------------------------------------------------------------------------------------
 void SpecialPowerModule::resolveSpecialPower()
 {
-	/*
-
-	// if we're pre-built, and not from a command center, and a building register us with the UI
-	if( getSpecialPowerModuleData()->m_specialPowerTemplate->hasPublicTimer() == TRUE &&
-			TheGameLogic->getFrame() == 0 && getObject()->getControllingPlayer() &&
-		  getObject()->isKindOf( KINDOF_COMMANDCENTER ) == FALSE &&
-			getObject()->isKindOf( KINDOF_STRUCTURE ) )
-	{
-		//KM: The KINDOF_STRUCTURE check was made to prevent scripted bombers from registering their
-		//    special powers as public timers.
-		TheInGameUI->addSuperweapon( getObject()->getControllingPlayer()->getPlayerIndex(),
-																 getPowerName(),
-																 getObject()->getID(),
-																 getSpecialPowerModuleData()->m_specialPowerTemplate );
-	}
-	*/
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -307,14 +285,11 @@ void SpecialPowerModule::onSpecialPowerCreation()
 		pauseCountdown( TRUE );
 
 	// add this weapon to the UI if it has a public timer for all to see
-	if( TheInGameUI && getSpecialPowerModuleData()->m_specialPowerTemplate->hasPublicTimer() == TRUE &&
+	if( getSpecialPowerModuleData()->m_specialPowerTemplate->hasPublicTimer() == TRUE &&
 			getObject()->getControllingPlayer() &&
 			getObject()->isKindOf( KINDOF_STRUCTURE ) )
 	{
-		TheInGameUI->addSuperweapon( getObject()->getControllingPlayer()->getPlayerIndex(),
-																 getPowerName(),
-																 getObject()->getID(),
-																 getSpecialPowerModuleData()->m_specialPowerTemplate );
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddSuperweapon, getObject()->getID(), getObject()->getControllingPlayer()->getPlayerIndex(), INVALID_DRAWABLE_ID, getPowerName(), getSpecialPowerModuleData()->m_specialPowerTemplate});
 	}
 }
 
@@ -1150,14 +1125,10 @@ void SpecialPowerModule::loadPostProcess()
 	if( m_pausedCount == 0 &&
 			getSpecialPowerTemplate()->isSharedNSync() == TRUE &&
 			getSpecialPowerTemplate()->hasPublicTimer() == TRUE &&
-			TheInGameUI &&
 			getObject()->getControllingPlayer() &&
 			getObject()->isKindOf( KINDOF_STRUCTURE ) )
 	{
-		TheInGameUI->addSuperweapon( getObject()->getControllingPlayer()->getPlayerIndex(),
-																 getPowerName(),
-																 getObject()->getID(),
-																 getSpecialPowerModuleData()->m_specialPowerTemplate );
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddSuperweapon, getObject()->getID(), getObject()->getControllingPlayer()->getPlayerIndex(), INVALID_DRAWABLE_ID, getPowerName(), getSpecialPowerModuleData()->m_specialPowerTemplate});
 	}
 
 

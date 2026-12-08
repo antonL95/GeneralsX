@@ -3982,7 +3982,13 @@ void InGameUI::deselectDrawable( Drawable *draw )
 
 void InGameUI::preserveSelectionForObject(ObjectID id, const Drawable* draw)
 {
-	if (id != INVALID_ID && draw && draw->isSelected())
+	if (draw && draw->isSelected())
+		preserveSelection(id);
+}
+
+void InGameUI::preserveSelection(ObjectID id)
+{
+	if (id != INVALID_ID)
 		m_preservedSelectionIDs.insert(id);
 }
 

@@ -48,6 +48,13 @@ Bool isSelectionEvent(const LogicEvent& event)
 		return ui->kind == ScriptUiCommand::Kind::DeselectAll ||
 			ui->kind == ScriptUiCommand::Kind::SelectOnly;
 	}
+	if (const auto* feedback = std::get_if<InGameUIFeedback>(&event))
+	{
+		return feedback->kind == InGameUIFeedback::Kind::DeselectAll ||
+			feedback->kind == InGameUIFeedback::Kind::SelectObject ||
+			feedback->kind == InGameUIFeedback::Kind::PreserveSelection ||
+			feedback->kind == InGameUIFeedback::Kind::RestoreSelection;
+	}
 	return FALSE;
 }
 }
@@ -929,4 +936,12 @@ void GameLogic::postControlBarCommand(const ControlBarCommand& command)
 		m_clientEvents->append(command);
 	else
 		LogicEventPlayer::play(command);
+}
+
+void GameLogic::postInGameUIFeedback(const InGameUIFeedback& feedback)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(feedback);
+	else
+		LogicEventPlayer::play(feedback);
 }

@@ -20,6 +20,8 @@ enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
 class Drawable;
+class SpecialPowerTemplate;
+class Anim2DTemplate;
 enum AudioAffect CPP_11(: Int);
 class DynamicAudioEventInfo;
 class ParticleSystemTemplate;
@@ -675,6 +677,21 @@ struct ControlBarCommand
 	Bool flag = FALSE;
 };
 
+struct InGameUIFeedback
+{
+	enum class Kind { DeselectAll, SelectObject, ClearPopupMessage, AddIdleWorker, RemoveIdleWorker, AddSuperweapon, RemoveSuperweapon, AddWorldAnimation, PreserveSelection, RestoreSelection, SetClientQuiet, SetInputEnabled };
+	Kind kind = Kind::DeselectAll;
+	ObjectID objectID = INVALID_ID;
+	Int value = 0;
+	DrawableID drawableID = INVALID_DRAWABLE_ID;
+	AsciiString name;
+	const SpecialPowerTemplate* power = nullptr;
+	Coord3D position{};
+	Anim2DTemplate* animation = nullptr;
+	Real duration = 0.0f;
+	Real rise = 0.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -759,7 +776,8 @@ using LogicEvent = std::variant<
 	RadarCommand,
 	GameWindowCommand,
 	SharedSoundPlay,
-	ControlBarCommand>;
+	ControlBarCommand,
+	InGameUIFeedback>;
 
 class LogicEventBuffer
 {
@@ -870,5 +888,6 @@ void play(const RadarCommand& command);
 void play(const GameWindowCommand& command);
 void play(const SharedSoundPlay& play);
 void play(const ControlBarCommand& command);
+void play(const InGameUIFeedback& feedback);
 void play(const LogicEvent& event);
 }

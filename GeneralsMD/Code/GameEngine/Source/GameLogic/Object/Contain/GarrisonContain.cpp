@@ -219,14 +219,6 @@ void GarrisonContain::putObjectAtGarrisonPoint( Object *obj,
 
 	}
 
-/*
-UnicodeString msg;
-msg.format( L"Added object '%S'(%d) to point '%d'",
-						obj->getTemplate()->getName().str(),
-						obj->getID(),
-						pointIndex );
-TheInGameUI->message( msg );
-*/
 
 }
 
@@ -491,14 +483,6 @@ void GarrisonContain::removeObjectFromGarrisonPoint( Object *obj, Int index )
 	// set the position of the object to back to the center of the garrisoned building
 	obj->setPosition( getObject()->getPosition() );
 
-/*
-UnicodeString msg;
-msg.format( L"Removed object '%S'(%d) from point '%d'",
-						obj->getTemplate()->getName().str(),
-						obj->getID(),
-						removeIndex );
-TheInGameUI->message( msg );
-*/
 
 }
 

@@ -1924,7 +1924,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		}
 	}
 
-	TheInGameUI->setClientQuiet( FALSE ); // okay to start beeping and stuff
+	postInGameUIFeedback({InGameUIFeedback::Kind::SetClientQuiet, INVALID_ID, FALSE});
 
 	// Tell the multiplayer victory condition singleton that the players are created
 	TheVictoryConditions->cachePlayerPtrs();
@@ -2717,7 +2717,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
   if ( isInReplayGame() && TheInGameUI && TheGameText )
   {
-		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", L"Press F to toggle Fast Forward" ) );
+		postUIMessage( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", L"Press F to toggle Fast Forward" ) );
   }
 
 	if (loadingSaveGame == FALSE)
@@ -3158,11 +3158,8 @@ void GameLogic::selectObject(Object *obj, Bool createNewSelection, PlayerMaskTyp
 
 		if( affectClient )
 		{
-			Drawable *draw = obj->getDrawable();
-			if( draw )
-			{
-				TheInGameUI->selectDrawable(draw);
-			}
+			if( obj->getDrawable() )
+				postInGameUIFeedback({InGameUIFeedback::Kind::SelectObject, obj->getID()});
 		}
 	}
 }
@@ -3209,10 +3206,8 @@ void GameLogic::deselectObject(Object *obj, PlayerMaskType playerMask, Bool affe
 			}
 
 			if (affectClient) {
-				Drawable *draw = obj->getDrawable();
-				if (draw) {
-					TheInGameUI->deselectDrawable(draw);
-				}
+				if (obj->getDrawable())
+					deselectObjectUI(obj->getID());
 			}
 		}
 	}
@@ -5231,9 +5226,9 @@ void GameLogic::quit(Bool toDesktop)
 		}
 	}
 
-	if (TheInGameUI)
 	{
-		TheInGameUI->setClientQuiet(TRUE);
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postInGameUIFeedback({InGameUIFeedback::Kind::SetClientQuiet, INVALID_ID, TRUE});
 	}
 }
 
@@ -5430,7 +5425,7 @@ void GameLogic::pauseGameInput(Bool paused)
 		// if Input is enabled, disable it
 		if(m_inputEnabledMemory)
 		{
-			TheInGameUI->setInputEnabled(FALSE);
+			postInGameUIFeedback({InGameUIFeedback::Kind::SetInputEnabled, INVALID_ID, FALSE});
 		}
 	}
 	else
@@ -5439,7 +5434,7 @@ void GameLogic::pauseGameInput(Bool paused)
 		TheMouse->setVisibility(m_mouseVisibleMemory);
 		if(m_inputEnabledMemory)
 		{
-			TheInGameUI->setInputEnabled(TRUE);
+			postInGameUIFeedback({InGameUIFeedback::Kind::SetInputEnabled, INVALID_ID, TRUE});
 		}
 	}
 }

@@ -1147,9 +1147,9 @@ void Player::becomingTeamMember(Object *obj, Bool yes)
 	{
 		// Need to remove it from the pick a peasant button
 		if (yes)
-			TheInGameUI->addIdleWorker(obj);
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddIdleWorker, obj->getID()});
 		else
-			TheInGameUI->removeIdleWorker(obj, getPlayerIndex());
+			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RemoveIdleWorker, obj->getID(), getPlayerIndex()});
 	}
 }
 

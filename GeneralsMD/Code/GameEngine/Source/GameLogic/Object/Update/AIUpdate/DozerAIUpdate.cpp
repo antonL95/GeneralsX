@@ -59,6 +59,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
@@ -1291,7 +1292,7 @@ void DozerPrimaryIdleState::onExit( StateExitType status )
 {
 	if(m_isMarkedAsIdle)
 	{
-		TheInGameUI->removeIdleWorker(getMachineOwner(), m_idlePlayerNumber);
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RemoveIdleWorker, getMachineOwner()->getID(), m_idlePlayerNumber});
 		m_idlePlayerNumber = -1;
 		m_isMarkedAsIdle = FALSE;
 	}
@@ -1322,14 +1323,14 @@ StateReturnType DozerPrimaryIdleState::update()
 	if( ai->isIdle() && !m_isMarkedAsIdle && !dozer->isEffectivelyDead())
 	{
 		m_idlePlayerNumber = dozer->getControllingPlayer()->getPlayerIndex();
-		TheInGameUI->addIdleWorker(getMachineOwner());
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddIdleWorker, getMachineOwner()->getID()});
 		m_isMarkedAsIdle = TRUE;
 		getMachineOwner()->setWeaponSetFlag(WEAPONSET_MINE_CLEARING_DETAIL);//maybe go clear some mines, if I feel like it
 
 	}
 	if( m_isMarkedAsIdle && (!ai->isIdle() || dozer->isEffectivelyDead()))
 	{
-		TheInGameUI->removeIdleWorker(getMachineOwner(), m_idlePlayerNumber);
+		TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RemoveIdleWorker, getMachineOwner()->getID(), m_idlePlayerNumber});
 		m_idlePlayerNumber = -1;
 		m_isMarkedAsIdle = FALSE;
 	}

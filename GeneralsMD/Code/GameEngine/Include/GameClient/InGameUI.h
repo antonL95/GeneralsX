@@ -460,6 +460,7 @@ public:  // ********************************************************************
 	virtual void selectDrawable( Drawable *draw );
 	virtual void deselectDrawable( Drawable *draw );
 	void preserveSelectionForObject(ObjectID id, const Drawable* draw);
+	void preserveSelection(ObjectID id);
 	void restorePreservedSelection(ObjectID id, Drawable* draw);
 	void transferFirstSelection(const Drawable* oldDraw, Drawable* newDraw);
 	void syncGroupSelection(Drawable* masterDraw, const std::vector<Drawable*>& memberDraws);

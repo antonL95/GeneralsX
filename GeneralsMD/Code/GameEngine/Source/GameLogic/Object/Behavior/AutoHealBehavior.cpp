@@ -326,9 +326,7 @@ UpdateSleepTime AutoHealBehavior::update()
 									iconPosition.set(obj->getPosition()->x,
 																	 obj->getPosition()->y,
 																	 obj->getPosition()->z + obj->getGeometryInfo().getMaxHeightAbovePosition() );
-									TheInGameUI->addWorldAnimation( animTemplate,	&iconPosition, WORLD_ANIM_FADE_ON_EXPIRE,
-																									TheGlobalData->m_getHealedAnimationDisplayTimeInSeconds,
-																									TheGlobalData->m_getHealedAnimationZRisePerSecond);
+									TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::AddWorldAnimation, INVALID_ID, WORLD_ANIM_FADE_ON_EXPIRE, INVALID_DRAWABLE_ID, AsciiString(), nullptr, iconPosition, animTemplate, TheGlobalData->m_getHealedAnimationDisplayTimeInSeconds, TheGlobalData->m_getHealedAnimationZRisePerSecond});
 								}
 							}
 						}
