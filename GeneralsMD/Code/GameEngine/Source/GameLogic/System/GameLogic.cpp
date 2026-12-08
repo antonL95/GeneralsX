@@ -3394,6 +3394,7 @@ Int GameLogic::rebalanceParentSleepyUpdate(Int i)
 
 		a->friend_setIndexInLogic(i);
 		b->friend_setIndexInLogic(parent);
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::HeapRebalances);
 
 		i = parent;
 		parent = ((parent+1)>>1)-1;
@@ -3445,6 +3446,7 @@ Int GameLogic::rebalanceChildSleepyUpdate(Int i)
 
 		a->friend_setIndexInLogic(i);
 		b->friend_setIndexInLogic(child);
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::HeapRebalances);
 
 		i = child;
 		pI = pChild;
@@ -4510,6 +4512,7 @@ void GameLogic::update()
 
 				if (RetailLogicBenchmark::active())
 				{
+					RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::SleepyUpdates);
 					const Object* owner = u->friend_getObject();
 					if (u->getProjectileUpdateInterface() != nullptr)
 					{

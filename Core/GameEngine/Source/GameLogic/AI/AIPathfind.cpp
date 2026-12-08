@@ -2893,6 +2893,8 @@ void Pathfinder::processPathfindQueue()
 		PROFILER_PLOT("PathfindCells", (double)m_cumulativeCellsAllocated);
 		PROFILER_PLOT("PathfindPaths", (double)pathsFound);
 	}
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PathRequests, static_cast<std::uint32_t>(pathsFound));
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PathCells, static_cast<std::uint32_t>(m_cumulativeCellsAllocated));
 #ifdef DEBUG_QPF
 	if (pathsFound>0) {
 #ifdef DEBUG_LOGGING

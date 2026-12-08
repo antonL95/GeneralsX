@@ -5,9 +5,11 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 #include <cstring>
+#include <ctime>
 
 #ifndef _WIN32
 #include <sys/resource.h>
@@ -30,6 +32,15 @@ struct FrameSample
 	std::uint64_t particlesNs = 0;
 	UnsignedInt frame = 0;
 	std::uint64_t rssKb = 0;
+	std::uint64_t cpuNs = 0;
+	CounterArray counts = {};
+};
+
+struct MainFrameSample
+{
+	std::uint64_t cpuNs = 0;
+	std::uint64_t clientCpuNs = 0;
+	std::uint64_t waitNs = 0;
 };
 
 struct ScopeEntry
@@ -46,7 +57,12 @@ struct State
 	bool inFrame = false;
 	std::chrono::steady_clock::time_point runStart;
 	std::chrono::steady_clock::time_point frameStart;
+	std::uint64_t frameCpuStartNs = 0;
 	double cpuStartMs = 0.0;
+	bool inMainFrame = false;
+	std::uint64_t mainCpuStartNs = 0;
+	MainFrameSample currentMain;
+	std::vector<MainFrameSample> mainSamples;
 	FrameSample current;
 	std::uint64_t pendingParticlesNs = 0;
 	std::array<ScopeEntry, kMaxScopeDepth> stack = {};
@@ -125,6 +141,17 @@ bool readEnvFlag()
 
 bool g_enabled = readEnvFlag();
 bool g_active = false;
+CounterArray g_counts = {};
+
+std::uint64_t threadCpuNs()
+{
+#ifndef _WIN32
+	struct timespec ts = {};
+	if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0)
+		return static_cast<std::uint64_t>(ts.tv_sec) * 1000000000ull + static_cast<std::uint64_t>(ts.tv_nsec);
+#endif
+	return 0;
+}
 
 void start(UnsignedInt frame)
 {
@@ -137,6 +164,11 @@ void start(UnsignedInt frame)
 	s.current = FrameSample{};
 	s.samples.clear();
 	s.samples.reserve(4096);
+	s.inMainFrame = false;
+	s.currentMain = MainFrameSample{};
+	s.mainSamples.clear();
+	s.mainSamples.reserve(8192);
+	g_counts.fill(0);
 	s.peakObjects = 0;
 	s.peakParticles = 0;
 	s.startFrame = frame;
@@ -159,7 +191,9 @@ void beginLogicFrame()
 	s.current = FrameSample{};
 	s.current.particlesNs = s.pendingParticlesNs;
 	s.pendingParticlesNs = 0;
+	g_counts.fill(0);
 	s.frameStart = std::chrono::steady_clock::now();
+	s.frameCpuStartNs = threadCpuNs();
 }
 
 void endLogicFrame()
@@ -167,6 +201,9 @@ void endLogicFrame()
 	State& s = state();
 	if (!s.inFrame)
 		return;
+	const std::uint64_t cpuEnd = threadCpuNs();
+	s.current.cpuNs = cpuEnd > s.frameCpuStartNs ? cpuEnd - s.frameCpuStartNs : 0;
+	s.current.counts = g_counts;
 	const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
 		std::chrono::steady_clock::now() - s.frameStart).count();
 	s.current.totalNs = elapsed > 0 ? static_cast<std::uint64_t>(elapsed) : 0;
@@ -220,6 +257,41 @@ void recordParticleNs(std::uint64_t ns)
 		s.current.particlesNs += ns;
 	else
 		s.pendingParticlesNs += ns;
+}
+
+void beginMainFrame()
+{
+	State& s = state();
+	s.inMainFrame = true;
+	s.currentMain = MainFrameSample{};
+	s.mainCpuStartNs = threadCpuNs();
+}
+
+void endMainFrame()
+{
+	State& s = state();
+	if (!s.inMainFrame)
+		return;
+	s.inMainFrame = false;
+	if (!g_active)
+		return;
+	const std::uint64_t cpuEnd = threadCpuNs();
+	s.currentMain.cpuNs = cpuEnd > s.mainCpuStartNs ? cpuEnd - s.mainCpuStartNs : 0;
+	s.mainSamples.push_back(s.currentMain);
+}
+
+void recordClientCpuNs(std::uint64_t ns)
+{
+	State& s = state();
+	if (s.inMainFrame)
+		s.currentMain.clientCpuNs += ns;
+}
+
+void recordMainWaitNs(std::uint64_t ns)
+{
+	State& s = state();
+	if (s.inMainFrame)
+		s.currentMain.waitNs += ns;
 }
 
 void setAssetReportWriter(ReportWriter writer)
@@ -289,12 +361,35 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 		otherMeanUs = sumOther / denom;
 	}
 
+	std::vector<std::uint64_t> logicCpu;
+	logicCpu.reserve(count);
+	for (const FrameSample& sample : s.samples)
+		logicCpu.push_back(sample.cpuNs);
+	const StatsSummary logicCpuStats = summarize(std::move(logicCpu));
+	std::vector<std::uint64_t> mainCpu;
+	std::vector<std::uint64_t> clientCpu;
+	std::vector<std::uint64_t> mainWait;
+	mainCpu.reserve(s.mainSamples.size());
+	clientCpu.reserve(s.mainSamples.size());
+	mainWait.reserve(s.mainSamples.size());
+	for (const MainFrameSample& sample : s.mainSamples)
+	{
+		mainCpu.push_back(sample.cpuNs);
+		clientCpu.push_back(sample.clientCpuNs);
+		mainWait.push_back(sample.waitNs);
+	}
+	const StatsSummary mainCpuStats = summarize(std::move(mainCpu));
+	const StatsSummary clientCpuStats = summarize(std::move(clientCpu));
+	const StatsSummary mainWaitStats = summarize(std::move(mainWait));
+
 	std::fprintf(
 		stderr,
 		"BENCH_RESULT frame=%u frames=%zu logic_mean_us=%.1f logic_p99_us=%.1f logic_max_us=%.1f "
 		"pathfinding_mean_us=%.1f ai_mean_us=%.1f partition_mean_us=%.1f weapons_mean_us=%.1f "
 		"particles_mean_us=%.1f other_mean_us=%.1f peak_objects=%u peak_particles=%u "
-		"cpu_ms=%.1f wall_ms=%.1f final_crc=%08X\n",
+		"cpu_ms=%.1f wall_ms=%.1f logic_cpu_median_us=%.1f logic_cpu_p99_us=%.1f logic_cpu_mean_us=%.1f "
+		"client_cpu_median_us=%.1f main_frame_cpu_median_us=%.1f main_wait_median_ms=%.3f main_frames=%zu "
+		"final_crc=%08X\n",
 		frame,
 		count,
 		logicMeanUs,
@@ -310,7 +405,31 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 		s.peakParticles,
 		cpuMs,
 		wallMs,
+		logicCpuStats.median / 1000.0,
+		logicCpuStats.p99 / 1000.0,
+		logicCpuStats.mean / 1000.0,
+		clientCpuStats.median / 1000.0,
+		mainCpuStats.median / 1000.0,
+		mainWaitStats.median / 1000000.0,
+		s.mainSamples.size(),
 		finalCrc);
+
+	std::fprintf(stderr, "BENCH_COUNTS frame=%u", frame);
+	for (std::size_t c = 0; c < kCounterCount; ++c)
+	{
+		std::uint64_t sum = 0;
+		std::uint64_t peak = 0;
+		for (const FrameSample& sample : s.samples)
+		{
+			sum += sample.counts[c];
+			peak = std::max(peak, sample.counts[c]);
+		}
+		const char* name = counterName(static_cast<Counter>(c));
+		std::fprintf(stderr, " %s_mean=%.1f %s_max=%llu", name,
+			count > 0 ? static_cast<double>(sum) / static_cast<double>(count) : 0.0,
+			name, static_cast<unsigned long long>(peak));
+	}
+	std::fprintf(stderr, "\n");
 
 	std::uint64_t rssMaxKb = 0;
 	std::uint64_t steadySum = 0;
@@ -340,14 +459,19 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 	{
 		std::fprintf(
 			stderr,
-			"BENCH_STEP frame=%u logic_us=%.1f pathfinding_us=%.1f ai_us=%.1f partition_us=%.1f weapons_us=%.1f rss_kb=%llu\n",
+			"BENCH_STEP frame=%u logic_us=%.1f pathfinding_us=%.1f ai_us=%.1f partition_us=%.1f weapons_us=%.1f rss_kb=%llu cpu_us=%.1f",
 			sample.frame,
 			static_cast<double>(sample.totalNs) / 1000.0,
 			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Pathfinding)]) / 1000.0,
 			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::AI)]) / 1000.0,
 			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Partition)]) / 1000.0,
 			static_cast<double>(sample.subsystemNs[static_cast<std::size_t>(Subsystem::Weapons)]) / 1000.0,
-			static_cast<unsigned long long>(sample.rssKb));
+			static_cast<unsigned long long>(sample.rssKb),
+			static_cast<double>(sample.cpuNs) / 1000.0);
+		for (std::size_t c = 0; c < kCounterCount; ++c)
+			std::fprintf(stderr, " %s=%llu", counterName(static_cast<Counter>(c)),
+				static_cast<unsigned long long>(sample.counts[c]));
+		std::fprintf(stderr, "\n");
 	}
 
 	std::fprintf(stderr, "MEMPOOL_PHASE end\n");

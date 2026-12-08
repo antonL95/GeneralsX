@@ -86,6 +86,7 @@
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Squad.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/RetailLogicBenchmark.h"
 
 #include "GameClient/Line2D.h"
 #include "GameClient/ControlBar.h"
@@ -2078,6 +2079,7 @@ Bool PartitionManager::geomCollidesWithGeom(const Coord3D* pos1,
 //-----------------------------------------------------------------------------
 void PartitionData::updateCellsTouched()
 {
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::CellUpdates);
 	GeometryType geom;
 	Bool isSmall;
 	Coord3D pos;
@@ -2449,6 +2451,7 @@ void PartitionContactList::addToContactList( PartitionData *obj, PartitionData *
 	Object* other_obj = other->getObject();
 	if (obj_obj == nullptr || other_obj == nullptr)
 		return;
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::CandidatePairs);
 	if (RetailFileLayers::enabled() && obj_obj->getID() > other_obj->getID())
 	{
 		std::swap(obj, other);
@@ -2640,6 +2643,7 @@ void PartitionContactList::processContactList()
 		}
 		if (!collided)
 			continue;
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::TouchingPairs);
 
 		if( obj->getStatusBits().test( OBJECT_STATUS_NO_COLLISIONS ) ||
 				other->getStatusBits().test( OBJECT_STATUS_NO_COLLISIONS ) )
@@ -2660,6 +2664,7 @@ void PartitionContactList::processContactList()
 			continue;
 		}
 
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::CollideCalls);
 		obj->onCollide(other, &cinfo.loc, &cinfo.normal);
 		flipCoord3D(&cinfo.normal);
 
@@ -2669,6 +2674,7 @@ void PartitionContactList::processContactList()
  		//were missing.
  		if( !obj->isDestroyed() && !other->isDestroyed() )
  		{
+ 			RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::CollideCalls);
  			other->onCollide(obj, &cinfo.loc, &cinfo.normal);
  		}
 
@@ -3729,6 +3735,7 @@ Object *PartitionManager::getClosestObject(
 	Coord3D *closestDistVec
 )
 {
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
 	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec);
 }
 
@@ -3742,6 +3749,7 @@ Object *PartitionManager::getClosestObject(
 	Coord3D *closestDistVec
 )
 {
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
 	return getClosestObjects(nullptr, pos, maxDist, dc, filters, nullptr, closestDist, closestDistVec);
 }
 
@@ -3881,6 +3889,8 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	iterHolder.hold(iter);
 
 	getClosestObjects(obj, nullptr, maxDist, dc, filters, iter, nullptr, nullptr);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeQueries);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeResults, static_cast<std::uint32_t>(iter->getCount()));
 
 	iter->sort(order);
 	iterHolder.release();
@@ -3902,6 +3912,8 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	iterHolder.hold(iter);
 
 	getClosestObjects(nullptr, pos, maxDist, dc, filters, iter, nullptr, nullptr);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeQueries);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeResults, static_cast<std::uint32_t>(iter->getCount()));
 
 	iter->sort(order);
 	iterHolder.release();

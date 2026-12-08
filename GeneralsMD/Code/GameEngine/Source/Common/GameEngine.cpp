@@ -45,6 +45,7 @@
 #include "WWLib/rtaccessrecorder.h"
 #include "Common/GameEngine.h"
 #include "Common/INI.h"
+#include "GameLogic/RetailLogicBenchmark.h"
 #include "GameLogic/RetailTerrainFire.h"
 #include "GameLogic/RetailVictorySystem.h"
 #include "Common/INIAudit.h"
@@ -1456,6 +1457,7 @@ void updateRetailPauseMenu();
  */
 void GameEngine::update()
 {
+	RetailLogicBenchmark::MainFrameScope benchmarkMainFrame;
 	updateRetailShellLoad();
 
 	USE_PERF_TIMER(GameEngine_update)
@@ -1470,7 +1472,10 @@ void GameEngine::update()
 				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
 				TheAudio->UPDATE();
 			}
-			TheGameClient->UPDATE();
+			{
+				RetailLogicBenchmark::ClientCpuScope benchmarkClientCpu;
+				TheGameClient->UPDATE();
+			}
 			{
 				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
 				TheMessageStream->propagateMessages();

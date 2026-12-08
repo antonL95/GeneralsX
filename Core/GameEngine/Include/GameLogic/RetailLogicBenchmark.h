@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 
+#include "GameLogic/RetailLogicBenchmarkStats.h"
 #include "Lib/BaseType.h"
 #include "Lib/Profile.h"
 
@@ -21,6 +22,7 @@ enum class Subsystem : std::uint8_t
 
 extern bool g_enabled;
 extern bool g_active;
+extern CounterArray g_counts;
 
 inline bool enabled()
 {
@@ -30,6 +32,12 @@ inline bool enabled()
 inline bool active()
 {
 	return g_active;
+}
+
+inline void count(Counter counter, std::uint32_t n = 1)
+{
+	if (g_active)
+		g_counts[static_cast<std::size_t>(counter)] += n;
 }
 
 using ReportWriter = void (*)(std::FILE*);
@@ -45,6 +53,56 @@ void recordCounts(UnsignedInt objectCount, UnsignedInt particleCount);
 std::size_t pushScope(Subsystem subsystem, std::chrono::steady_clock::time_point start);
 void popScope(std::size_t slot, std::chrono::steady_clock::time_point end);
 void recordParticleNs(std::uint64_t ns);
+
+void beginMainFrame();
+void endMainFrame();
+std::uint64_t threadCpuNs();
+void recordClientCpuNs(std::uint64_t ns);
+void recordMainWaitNs(std::uint64_t ns);
+
+class MainFrameScope
+{
+public:
+	MainFrameScope()
+		: m_active(active())
+	{
+		if (m_active)
+			beginMainFrame();
+	}
+
+	~MainFrameScope()
+	{
+		if (m_active)
+			endMainFrame();
+	}
+
+private:
+	bool m_active;
+};
+
+class ClientCpuScope
+{
+public:
+	ClientCpuScope()
+		: m_active(active())
+	{
+		if (m_active)
+			m_start = threadCpuNs();
+	}
+
+	~ClientCpuScope()
+	{
+		if (m_active)
+		{
+			const std::uint64_t end = threadCpuNs();
+			recordClientCpuNs(end > m_start ? end - m_start : 0);
+		}
+	}
+
+private:
+	bool m_active;
+	std::uint64_t m_start = 0;
+};
 
 class FrameScope
 {

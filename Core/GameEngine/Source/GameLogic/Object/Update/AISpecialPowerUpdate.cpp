@@ -19,6 +19,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/RetailLogicBenchmark.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #if RTS_ZEROHOUR
@@ -193,10 +194,14 @@ void orderSummonTowardVictim(const Object& source, const SpecialPowerModuleInter
 		return;
 
 	Object* summon = nullptr;
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanWalks);
 	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanObjects);
 		if (object != &source && object->getTemplate() == spawnedType && object->getControllingPlayer() == source.getControllingPlayer() &&
 			!object->isEffectivelyDead() && !object->getContainedBy() && (!summon || object->getID() < summon->getID()))
 			summon = object;
+	}
 	AIUpdateInterface* ai = summon ? summon->getAI() : nullptr;
 	if (!ai)
 		return;
@@ -858,10 +863,14 @@ std::optional<Coord3D> selectCitadelLocation(const Object& source, Player& playe
 		return std::nullopt;
 
 	const Object* factory = nullptr;
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanWalks);
 	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanObjects);
 		if (object->getControllingPlayer() == enemy && object->isKindOf(KINDOF_DOZER_FACTORY) &&
 			!object->isEffectivelyDead() && (!factory || object->getID() < factory->getID()))
 			factory = object;
+	}
 	if (!factory)
 		return std::nullopt;
 
@@ -1396,8 +1405,10 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 	Object* best = nullptr;
 	ObjectShroudStatus bestShroud = OBJECTSHROUD_INVALID;
 	Real bestScore = 0.0f;
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanWalks);
 	for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
 	{
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanObjects);
 		if (target->isEffectivelyDead() || target->isKindOf(KINDOF_INERT) ||
 			(target->getContainedBy() && !(heal && HordeContain::get(target->getContainedBy()))))
 			continue;

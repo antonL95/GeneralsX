@@ -2643,6 +2643,8 @@ void W3DDisplay::waitForDraw()
 		const std::int64_t waited = std::chrono::duration_cast<std::chrono::microseconds>(
 			std::chrono::steady_clock::now() - waitStart).count();
 		m_mainWaitMicroseconds.fetch_add(waited, std::memory_order_relaxed);
+		if (RetailLogicBenchmark::active())
+			RetailLogicBenchmark::recordMainWaitNs(static_cast<std::uint64_t>(waited) * 1000u);
 		if (m_minimizeRestoreFrame != 0)
 			m_minimizeMainWaitMaxMs = std::max(m_minimizeMainWaitMaxMs, waited / 1000.0);
 	}
