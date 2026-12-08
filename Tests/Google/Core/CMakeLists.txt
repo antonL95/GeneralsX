@@ -19,6 +19,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/LogicSnapshotTest.cpp
     GameEngine/Common/RotwkGroupFormationLayoutTest.cpp
     GameEngine/Common/TerrainResourceRulesTest.cpp
+    GameEngine/Common/TerrainTrackLimitsTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
     GameEngine/Common/CommandButtonRulesTest.cpp
     GameEngine/Common/HeroRulesTest.cpp

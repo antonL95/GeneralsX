@@ -44,6 +44,7 @@
 //-----------------------------------------------------------------------------
 
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
+#include "W3DDevice/GameClient/TerrainTrackLimits.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -596,7 +597,14 @@ TerrainTracksRenderObjClassSystem::~TerrainTracksRenderObjClassSystem()
 void TerrainTracksRenderObjClassSystem::ReAcquireResources()
 {
 	Int i;
-	const Int numModules=TheGlobalData->m_maxTerrainTracks;
+	const Int requestedModules = TheGlobalData->m_maxTerrainTracks;
+	const Int numModules = TerrainTrackLimits::clampedModules(requestedModules, m_maxTankTrackEdges);
+	static bool logged = false;
+	if (!logged)
+	{
+		logged = true;
+		WWRELEASE_SAY(("TERRAIN_TRACKS modules=%d edges=%d clamped=%d\n", requestedModules, m_maxTankTrackEdges, numModules));
+	}
 
 	// just for paranoia's sake.
 	REF_PTR_RELEASE(m_indexBuffer);
@@ -619,8 +627,6 @@ void TerrainTracksRenderObjClassSystem::ReAcquireResources()
 			ib+=6;	//skip the 6 indices we just filled
 		}
 	}
-
-	DEBUG_ASSERTCRASH(numModules*m_maxTankTrackEdges*2 < 65535, ("Too many terrain track edges"));
 
 	m_vertexBuffer=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZDUV1,numModules*m_maxTankTrackEdges*2,DX8VertexBufferClass::USAGE_DYNAMIC));
 }
@@ -645,7 +651,7 @@ void TerrainTracksRenderObjClassSystem::ReleaseResources()
 //=============================================================================
 void TerrainTracksRenderObjClassSystem::init( SceneClass *TerrainTracksScene )
 {
-	const Int numModules=TheGlobalData->m_maxTerrainTracks;
+	const Int numModules = TerrainTrackLimits::clampedModules(TheGlobalData->m_maxTerrainTracks, m_maxTankTrackEdges);
 
 	Int i;
 	TerrainTracksRenderObjClass *mod;
