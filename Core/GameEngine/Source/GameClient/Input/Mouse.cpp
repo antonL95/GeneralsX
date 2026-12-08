@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <string>
 
@@ -592,6 +593,18 @@ void Mouse::parseIni()
 		ini.load(retailMouseIni, INI_LOAD_OVERWRITE, nullptr);
 	else
 		ini.loadFileDirectory("Data\\INI\\Mouse", INI_LOAD_OVERWRITE, nullptr);
+	if (const char *forced = std::getenv("GENERALSX_TEST_CURSOR_MODE"))
+		m_currentRedrawMode = static_cast<RedrawMode>(std::atoi(forced));
+	m_currentRedrawMode = supportedRedrawMode(m_currentRedrawMode);
+}
+
+Mouse::RedrawMode Mouse::supportedRedrawMode(RedrawMode mode)
+{
+#ifdef _WIN32
+	return mode;
+#else
+	return mode == RM_DX8 ? RM_W3D : mode;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------

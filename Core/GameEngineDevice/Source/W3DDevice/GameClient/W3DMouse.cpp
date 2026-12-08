@@ -573,6 +573,11 @@ void W3DMouse::draw()
 	m_drawing = FALSE;
 }
 
+Bool W3DMouse::isCursorThreadRunning() const
+{
+	return thread.Is_Running();
+}
+
 void W3DMouse::setRedrawMode(RedrawMode mode)
 {
 	MouseCursor cursor = getMouseCursor();

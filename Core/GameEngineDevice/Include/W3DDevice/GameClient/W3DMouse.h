@@ -73,6 +73,7 @@ public:
 	virtual void setCursor( MouseCursor cursor ) override;		///< set mouse cursor
 	virtual void draw() override;		///< draw the cursor or refresh the image
 	virtual void setRedrawMode(RedrawMode mode) override;	///<set cursor drawing method.
+	Bool isCursorThreadRunning() const override;
 
 private:
 	MouseCursor m_currentD3DCursor;	///< keep track of last cursor image sent to D3D.

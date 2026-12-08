@@ -329,8 +329,10 @@ public:
 	void setMouseText( UnicodeString text, const RGBAColorInt *color, const RGBAColorInt *dropColor );					///< set the cursor text, *NOT* the tooltip text
 	virtual void setMouseLimits();					///< update the limit extents the mouse can move in
 	MouseCursor getMouseCursor() { return m_currentCursor; }	///< get the current mouse cursor image type
-	virtual void setRedrawMode(RedrawMode mode)	{m_currentRedrawMode=mode;} ///<set cursor drawing method.
+	virtual void setRedrawMode(RedrawMode mode)	{m_currentRedrawMode=supportedRedrawMode(mode);}
 	virtual RedrawMode getRedrawMode() { return m_currentRedrawMode; } //get cursor drawing method
+	virtual Bool isCursorThreadRunning() const { return FALSE; }
+	static RedrawMode supportedRedrawMode(RedrawMode mode);
 	virtual void setVisibility(Bool visible) { m_visible = visible; } // set visibility for load screens, etc
 	Bool getVisibility() { return m_visible; } // get visibility state
 

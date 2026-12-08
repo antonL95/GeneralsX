@@ -113,6 +113,17 @@ void handleCursorFeedback(const RetailTestCommands::Context& ctx)
 			ctx.frame, button != nullptr, TheMouse->getMouseCursor(), TheInGameUI->areSelectedObjectsControllable(), valid);
 	}
 }
+
+void traceMouseThread(const RetailTestCommands::Context& ctx)
+{
+	if (!TheMouse)
+		return;
+	if (std::string_view(ctx.argument) == "dx8")
+		TheMouse->setRedrawMode(Mouse::RM_DX8);
+	std::fprintf(stderr, "TEST mouse-thread running=%d mode=%d\n", TheMouse->isCursorThreadRunning() ? 1 : 0,
+		static_cast<int>(TheMouse->getRedrawMode()));
+	std::fflush(stderr);
+}
 }
 #endif
 
@@ -122,6 +133,7 @@ void registerRetailCursorFeedbackTestCommands()
 {
 #if RTS_ZEROHOUR
 	registerPrefix("cursor-", handleCursorFeedback);
+	registerAction("mouse-thread", traceMouseThread);
 #endif
 }
 }
