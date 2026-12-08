@@ -504,6 +504,23 @@ struct DrawableSupplyStatus
 	Int currentSupply = 0;
 };
 
+struct DrawableSelectable
+{
+	ObjectID objectID = INVALID_ID;
+	Bool selectable = TRUE;
+};
+
+struct DrawableInstanceScale
+{
+	ObjectID objectID = INVALID_ID;
+	Real scale = 1.0f;
+};
+
+struct DrawableChangedTeam
+{
+	ObjectID objectID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -564,7 +581,10 @@ using LogicEvent = std::variant<
 	DrawableModelConditions,
 	DrawableApplyPendingModelConditions,
 	DrawableWeaponTiming,
-	DrawableSupplyStatus>;
+	DrawableSupplyStatus,
+	DrawableSelectable,
+	DrawableInstanceScale,
+	DrawableChangedTeam>;
 
 class LogicEventBuffer
 {
@@ -651,5 +671,8 @@ void play(const DrawableModelConditions& change);
 void play(const DrawableApplyPendingModelConditions& apply);
 void play(const DrawableWeaponTiming& timing);
 void play(const DrawableSupplyStatus& supply);
+void play(const DrawableSelectable& selectable);
+void play(const DrawableInstanceScale& scale);
+void play(const DrawableChangedTeam& team);
 void play(const LogicEvent& event);
 }

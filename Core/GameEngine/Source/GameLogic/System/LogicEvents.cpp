@@ -720,3 +720,30 @@ void GameLogic::setDrawableSupplyStatus(ObjectID id, Int maxSupply, Int currentS
 	else
 		LogicEventPlayer::play(supply);
 }
+
+void GameLogic::setDrawableSelectable(ObjectID id, Bool selectable)
+{
+	const DrawableSelectable change{id, selectable};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::setDrawableInstanceScale(ObjectID id, Real scale)
+{
+	const DrawableInstanceScale change{id, scale};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::notifyDrawableChangedTeam(ObjectID id)
+{
+	const DrawableChangedTeam change{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}

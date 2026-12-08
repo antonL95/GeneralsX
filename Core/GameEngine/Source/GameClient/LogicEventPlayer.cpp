@@ -905,6 +905,30 @@ void LogicEventPlayer::play(const DrawableSupplyStatus& supply)
 		drawable->updateDrawableSupplyStatus(supply.maxSupply, supply.currentSupply);
 }
 
+void LogicEventPlayer::play(const DrawableSelectable& selectable)
+{
+	Object* object = TheGameLogic->findObjectByID(selectable.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setSelectable(selectable.selectable);
+}
+
+void LogicEventPlayer::play(const DrawableInstanceScale& scale)
+{
+	Object* object = TheGameLogic->findObjectByID(scale.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setInstanceScale(scale.scale);
+}
+
+void LogicEventPlayer::play(const DrawableChangedTeam& team)
+{
+	Object* object = TheGameLogic->findObjectByID(team.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->changedTeam();
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

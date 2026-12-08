@@ -1184,10 +1184,8 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 				}
 			}
 		}
-		// emit message announcing object's new alliance
-		Drawable *draw = getDrawable();
-		if (draw)
-			draw->changedTeam();
+		if (getDrawable())
+			TheGameLogic->notifyDrawableChangedTeam(getID());
 	}
 
 	// This can't just go in ::defect, because some things just do setTeam.  The act of
@@ -2179,7 +2177,7 @@ void Object::setCustomIndicatorColor(Color c)
 	{
 		m_indicatorColor = c;
 		if (m_drawable)
-			m_drawable->changedTeam();
+			TheGameLogic->notifyDrawableChangedTeam(getID());
 	}
 }
 
@@ -3752,7 +3750,7 @@ void Object::setSelectable(Bool selectable)
 	m_isSelectable = selectable;
 	if (m_drawable)
 	{
-		m_drawable->setSelectable(selectable);
+		TheGameLogic->setDrawableSelectable(getID(), selectable);
 	}
 }
 
@@ -7791,7 +7789,7 @@ void Object::setModelScale(Real scale)
 	if (!m_drawable)
 		return;
 	m_modelScale = scale;
-	m_drawable->setInstanceScale(scale);
+	TheGameLogic->setDrawableInstanceScale(getID(), scale);
 }
 
 Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const

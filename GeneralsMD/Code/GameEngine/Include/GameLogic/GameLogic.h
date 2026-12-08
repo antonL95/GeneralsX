@@ -205,6 +205,9 @@ public:
 	void applyDrawablePendingModelConditions(ObjectID id);
 	void setDrawableWeaponTiming(ObjectID id, UnsignedInt frames);
 	void setDrawableSupplyStatus(ObjectID id, Int maxSupply, Int currentSupply);
+	void setDrawableSelectable(ObjectID id, Bool selectable);
+	void setDrawableInstanceScale(ObjectID id, Real scale);
+	void notifyDrawableChangedTeam(ObjectID id);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
