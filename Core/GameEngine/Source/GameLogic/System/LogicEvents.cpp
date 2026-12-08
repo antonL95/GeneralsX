@@ -817,3 +817,12 @@ void GameLogic::releaseDrawablePassenger(const DrawablePassengerRelease& release
 	else
 		LogicEventPlayer::play(release);
 }
+
+void GameLogic::interpolateDrawablePosition(ObjectID id, const Coord3D& previous, const Coord3D& destination, UnsignedInt duration)
+{
+	const DrawablePositionSpan span{id, previous, destination, duration};
+	if (buffersClientEvents())
+		m_clientEvents->append(span);
+	else
+		LogicEventPlayer::play(span);
+}

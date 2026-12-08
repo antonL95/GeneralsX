@@ -583,6 +583,14 @@ struct DrawablePassengerRelease
 	Real snappyness = 0.0f;
 };
 
+struct DrawablePositionSpan
+{
+	ObjectID objectID = INVALID_ID;
+	Coord3D previous{};
+	Coord3D destination{};
+	UnsignedInt duration = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -654,7 +662,8 @@ using LogicEvent = std::variant<
 	DrawableImpactFXTrigger,
 	DrawableAmbientSound,
 	DrawableCaption,
-	DrawablePassengerRelease>;
+	DrawablePassengerRelease,
+	DrawablePositionSpan>;
 
 class LogicEventBuffer
 {
@@ -752,5 +761,6 @@ void play(const DrawableImpactFXTrigger& impact);
 void play(const DrawableAmbientSound& sound);
 void play(const DrawableCaption& caption);
 void play(const DrawablePassengerRelease& release);
+void play(const DrawablePositionSpan& span);
 void play(const LogicEvent& event);
 }

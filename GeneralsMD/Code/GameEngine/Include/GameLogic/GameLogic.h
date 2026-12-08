@@ -219,6 +219,7 @@ public:
 	void controlDrawableAmbientSound(const DrawableAmbientSound& sound);
 	void setDrawableCaption(DrawableID id, const UnicodeString& text);
 	void releaseDrawablePassenger(const DrawablePassengerRelease& release);
+	void interpolateDrawablePosition(ObjectID id, const Coord3D& previous, const Coord3D& destination, UnsignedInt duration);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

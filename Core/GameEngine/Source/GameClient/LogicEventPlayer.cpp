@@ -1018,6 +1018,14 @@ void LogicEventPlayer::play(const DrawablePassengerRelease& release)
 		drawable->releaseRetailPassenger(release.start, *carrier, release.bone, release.forceOrientation, release.snappyness);
 }
 
+void LogicEventPlayer::play(const DrawablePositionSpan& span)
+{
+	Object* object = TheGameLogic->findObjectByID(span.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->interpolateRetailPosition(span.previous, span.destination, span.duration);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

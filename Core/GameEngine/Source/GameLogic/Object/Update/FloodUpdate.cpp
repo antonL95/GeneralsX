@@ -155,8 +155,8 @@ UpdateSleepTime FloodUpdate::update()
 			if (next.x != position.x || next.y != position.y)
 				member->setOrientation(WWMath::Atan2(next.y - position.y, next.x - position.x));
 		}
-		if (Drawable* draw = member->getDrawable())
-			draw->interpolateRetailPosition(previous, *member->getPosition(), tickFrames);
+		if (member->getDrawable())
+			TheGameLogic->interpolateDrawablePosition(member->getID(), previous, *member->getPosition(), tickFrames);
 		moving = TRUE;
 	}
 
