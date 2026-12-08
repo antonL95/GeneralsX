@@ -865,6 +865,7 @@ void Object::onContainedBy( Object *containedBy )
 		clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_MASKED ) );
 	m_containedBy = containedBy;
 	m_containedByFrame = TheGameLogic->getFrame();
+	markPlacementJump();
 	if (RetailFileLayers::enabled())
 	{
 		if (auto* ai = getAI())
@@ -886,6 +887,7 @@ void Object::onRemovedFrom( Object *removedFrom )
 	clearStatus( MAKE_OBJECT_STATUS_MASK2( OBJECT_STATUS_MASKED, OBJECT_STATUS_UNSELECTABLE ) );
 	m_containedBy = nullptr;
 	m_containedByFrame = 0;
+	markPlacementJump();
 	if (RetailFileLayers::enabled())
 	{
 		if (auto* ai = getAI())

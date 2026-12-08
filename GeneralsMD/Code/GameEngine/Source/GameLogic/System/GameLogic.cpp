@@ -4609,7 +4609,7 @@ void GameLogic::captureLogicSnapshot()
 void GameLogic::captureLogicSnapshot(UnsignedInt frame)
 {
 	m_logicSnapshot.beginCapture(static_cast<uint32_t>(frame));
-	for (const Object* obj = m_objList; obj; obj = obj->getNextObject())
+	for (Object* obj = m_objList; obj; obj = obj->getNextObject())
 	{
 		if (obj->isDestroyed())
 			continue;
@@ -4641,6 +4641,7 @@ void GameLogic::captureLogicSnapshot(UnsignedInt frame)
 		entry.modelScale = obj->getModelScale();
 		if (const Object* container = obj->getContainedBy())
 			entry.containerId = static_cast<uint32_t>(container->getID());
+		entry.noPrevious = obj->takePlacementJump() != FALSE;
 		m_logicSnapshot.record(static_cast<uint32_t>(obj->getID()), entry);
 	}
 	m_logicSnapshot.endCapture();

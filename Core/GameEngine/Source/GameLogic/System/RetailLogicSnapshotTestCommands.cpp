@@ -7,6 +7,7 @@
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicSnapshot.h"
+#include "GameLogic/Module/RetailTransportTeleportModules.h"
 #include "GameLogic/Object.h"
 
 namespace
@@ -16,7 +17,7 @@ Object* findLowestSnapshotObject(const LogicSnapshot& snapshot)
 	Object* lowest = nullptr;
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
-		if (obj->isDestroyed())
+		if (obj->isDestroyed() || obj->isEffectivelyDead())
 			continue;
 		if (!snapshot.find(static_cast<uint32_t>(obj->getID())).has_value())
 			continue;
@@ -43,6 +44,18 @@ void inspectLogicSnapshot(const RetailTestCommands::Context& ctx)
 		static_cast<unsigned>(pair->current->frame),
 		pair->current->noPrevious ? 1 : 0);
 }
+
+void teleportLogicSnapshotObject(const RetailTestCommands::Context& ctx)
+{
+	const LogicSnapshot& snapshot = TheGameLogic->getLogicSnapshot();
+	const bool named = ctx.targetName && ctx.targetName[0] != '\0' && std::strcmp(ctx.targetName, "-") != 0;
+	Object* obj = named ? ctx.findObject() : findLowestSnapshotObject(snapshot);
+	if (!obj)
+		return;
+	Coord3D dest = *obj->getPosition();
+	dest.x += 100.0f;
+	retailTeleportObjectWithMembers(obj, dest);
+}
 }
 #endif
 
@@ -52,6 +65,7 @@ void registerRetailLogicSnapshotTestCommands()
 {
 #if !RTS_GENERALS
 	registerAction("logic-snapshot", inspectLogicSnapshot);
+	registerAction("logic-snapshot-teleport", teleportLogicSnapshotObject);
 #endif
 }
 }

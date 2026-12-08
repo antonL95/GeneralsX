@@ -101,6 +101,7 @@ void SpawnPointProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoor
 
 		// put him there
 		newObj->setPosition( &createPoint );
+		newObj->markPlacementJump();
 		newObj->setOrientation( createAngle );
 		newObj->setLayer(creationObject->getLayer());
 

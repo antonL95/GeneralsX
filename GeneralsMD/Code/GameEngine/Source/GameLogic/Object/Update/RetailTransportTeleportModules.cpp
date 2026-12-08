@@ -47,6 +47,7 @@ void teleportObjectWithMembers(Object* unit, const Coord3D& dest)
 	const Real dx = dest.x - oldPos.x;
 	const Real dy = dest.y - oldPos.y;
 	unit->setPosition(&dest);
+	unit->markPlacementJump();
 	idleAfterTeleport(*unit);
 	if (unit->isKindOf(KINDOF_HORDE) && unit->getContain())
 	{
@@ -65,6 +66,7 @@ void teleportObjectWithMembers(Object* unit, const Coord3D& dest)
 				memberPos.y += dy;
 				memberPos.z = TheTerrainLogic->getGroundHeight(memberPos.x, memberPos.y);
 				member->setPosition(&memberPos);
+				member->markPlacementJump();
 				idleAfterTeleport(*member);
 			}
 		}
@@ -486,6 +488,7 @@ void FlingPassengerSpecialAbilityUpdate::triggerAbilityEffect()
 	dropPos.y = selfPos.y + dir.y * offset;
 	dropPos.z = TheTerrainLogic->getGroundHeight(dropPos.x, dropPos.y);
 	passenger->setPosition(&dropPos);
+	passenger->markPlacementJump();
 	passenger->setOrientation(self->getOrientation());
 
 	const auto* data = getFlingPassengerSpecialAbilityUpdateModuleData();

@@ -87,6 +87,7 @@ void SupplyCenterProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDo
 		createPoint.z = loc.Z;
 
 		newObj->setPosition( &createPoint );
+		newObj->markPlacementJump();
 		newObj->setOrientation( exitAngle );
 
 		/** @todo This really should be automatically wrapped up in an activation sequence

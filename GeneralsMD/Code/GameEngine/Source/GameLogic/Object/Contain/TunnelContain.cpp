@@ -710,7 +710,10 @@ void TunnelContain::unregisterTunnel(Bool died)
 			rider->kill();
 		};
 		if (!destroy)
+		{
 			passenger->setPosition(&previousPosition);
+			passenger->markPlacementJump();
+		}
 		if (const HordeContain* horde = HordeContain::get(passenger))
 		{
 			const ContainedItemsList members = *horde->getContainedItemsList();

@@ -568,6 +568,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 	{
 		transport = createMember(transportTemplate);
 		transport->setPosition( &origin );
+		transport->markPlacementJump();
 		transport->setOrientation( 0.0f );
 		if( transport )
 		{
@@ -596,6 +597,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 					pos.x = origin.x + 2.25*(j)*obj->getGeometryInfo().getMajorRadius();
 					pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
 					obj->setPosition( &pos );
+					obj->markPlacementJump();
 					obj->setOrientation(0.0f);
 
 
@@ -698,6 +700,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 					// full, try building another.
 					transport = createMember(transportTemplate);
 					transport->setPosition( &pos );
+					transport->markPlacementJump();
 					transportCount++;
 					transport->setOrientation(0.0f);
 					if (transport)
@@ -1069,6 +1072,7 @@ void ScriptActions::doCreateObject(const AsciiString& objectName, const AsciiStr
 
 			obj->setOrientation(angle);
 			obj->setPosition( pos );
+			obj->markPlacementJump();
       if ( obj->isKindOf( KINDOF_BLAST_CRATER ) ) // since these footprints are permanent
       {
         TheTerrainLogic->createCraterInTerrain( obj );
@@ -1265,6 +1269,7 @@ void ScriptActions::createUnitOnTeamAt(const AsciiString& unitName, const AsciiS
 			{
 				Coord3D destination = *way->getLocation();
 				obj->setPosition(&destination);
+				obj->markPlacementJump();
 				if (RetailFileLayers::enabled() &&
 					(obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 					TheAI->pathfinder()->addObjectToPathfindMap(obj);

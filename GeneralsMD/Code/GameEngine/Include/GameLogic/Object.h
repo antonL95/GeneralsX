@@ -499,6 +499,8 @@ public:
 	inline Bool isContained() const { return m_containedBy != nullptr; }
 	void onContainedBy( Object *containedBy );
 	void onRemovedFrom( Object *removedFrom );
+	void markPlacementJump() { m_placementJump = TRUE; }
+	Bool takePlacementJump() { const Bool jumped = m_placementJump; m_placementJump = FALSE; return jumped; }
 	Int getTransportSlotCount() const;
 	void friend_setContainedBy( Object *containedBy );
 	const Object* getEnclosingContainedBy() const; ///< Find the first enclosing container in the containment chain.
@@ -892,6 +894,7 @@ private:
 																	other object, this is that object (if present) */
 	ObjectID											m_xferContainedByID;	///< xfer uses IDs to store pointers and looks them up after
 	UnsignedInt										m_containedByFrame;	///< frame we were contained by m_containedBy
+	Bool m_placementJump = FALSE;
 
 	Real													m_constructionPercent;			///< for objects being built ... this is the amount completed (0.0 to 100.0)
 	Int m_constructionCostPaid = -1;

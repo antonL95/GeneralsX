@@ -154,6 +154,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 		createPoint.z = loc.Z;
 
 		newObj->setPosition( &createPoint );
+		newObj->markPlacementJump();
 		newObj->setOrientation( exitAngle );
 		HordeContain* horde = const_cast<HordeContain*>(HordeContain::get(newObj));
 		if (horde && !horde->isPayloadCreated())
@@ -169,6 +170,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 			getNaturalRallyPoint(anchor);
 			TheAI->pathfinder()->snapPosition(newObj, &anchor);
 			newObj->setPosition(&anchor);
+			newObj->markPlacementJump();
 			if (!m_rallyPointExists && !md->m_noExitPath)
 				TheAI->pathfinder()->moveAlliesAwayFromDestination(newObj, anchor);
 			TheAI->pathfinder()->addObjectToPathfindMap(newObj);
@@ -352,6 +354,7 @@ void QueueProductionExitUpdate::spawnNextHordeMember()
 	if (TheTerrainLogic && !getQueueProductionExitUpdateModuleData()->m_allowAirborneCreationData)
 		createPoint.z = TheTerrainLogic->getGroundHeight(createPoint.x, createPoint.y);
 	member->setPosition(&createPoint);
+	member->markPlacementJump();
 	member->setOrientation(anchor->getOrientation());
 	member->setLayer(getObject()->getLayer());
 	TheAI->pathfinder()->addObjectToPathfindMap(member);
@@ -412,6 +415,7 @@ void QueueProductionExitUpdate::exitObjectByBudding( Object *newObj, Object *bud
 		PathfindLayerEnum newLayer = budHost->getLayer();
 
 		newObj->setPosition( newPos );
+		newObj->markPlacementJump();
 		newObj->setOrientation( newAngle );
 		newObj->setLayer(newLayer);
 
@@ -419,6 +423,7 @@ void QueueProductionExitUpdate::exitObjectByBudding( Object *newObj, Object *bud
 	else // we need to just copy the host object
 	{
 		newObj->setPosition( getObject()->getPosition() );
+		newObj->markPlacementJump();
 		newObj->setOrientation( getObject()->getOrientation() );
 	}
 

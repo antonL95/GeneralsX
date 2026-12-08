@@ -86,6 +86,7 @@ void DefaultProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorTyp
 		createPoint.z = loc.Z;
 
 		newObj->setPosition( &createPoint );
+		newObj->markPlacementJump();
 		newObj->setOrientation( exitAngle );
 		newObj->setLayer( creationObject->getLayer() );
 
