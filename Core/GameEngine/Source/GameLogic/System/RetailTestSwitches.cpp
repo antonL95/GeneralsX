@@ -138,8 +138,6 @@ Bool traceLabel(const char* value, std::string& label)
 }
 
 Bool s_replayCleared = FALSE;
-Bool s_measuringWalls = FALSE;
-Int s_wallRebuilds = 0;
 Bool s_setupApplied = FALSE;
 Bool s_hasSceneSetup = FALSE;
 std::string s_sceneSetup;
@@ -485,27 +483,6 @@ void RetailTestSwitches::returnMenuDrawn(GameWindow* window)
 	s_returnMenuEscaped = TRUE;
 	TheWindowManager->winSendInputMsg(window, GWM_CHAR, KEY_ESC, KEY_STATE_DOWN);
 	std::fprintf(stderr, "TEST followup replay return menu drew and received Escape\n");
-}
-
-void RetailTestSwitches::wallsDeleting()
-{
-	static const TestSwitch setting("GENERALSX_TEST_COUNT_WALL_REBUILDS");
-	s_measuringWalls = setting.get() != nullptr;
-	s_wallRebuilds = 0;
-}
-
-void RetailTestSwitches::wallCellsRebuilt()
-{
-	if (s_measuringWalls)
-		++s_wallRebuilds;
-}
-
-void RetailTestSwitches::wallsSampled()
-{
-	if (!s_measuringWalls)
-		return;
-	std::fprintf(stderr, "TEST wall-batch-rebuilds %d\n", s_wallRebuilds);
-	s_measuringWalls = FALSE;
 }
 
 void RetailTestSwitches::removeSpellBook()

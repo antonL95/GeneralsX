@@ -26,9 +26,6 @@ public:
 	static void exitSkirmish(UnsignedInt frame);
 	static void replayCleared(UnsignedInt frame);
 	static void returnMenuDrawn(GameWindow* window);
-	static void wallsDeleting();
-	static void wallCellsRebuilt();
-	static void wallsSampled();
 	static void removeSpellBook();
 	static void resetForScene(const char* setup);
 	static void restoreSceneBaseGame(GameInfo& game);

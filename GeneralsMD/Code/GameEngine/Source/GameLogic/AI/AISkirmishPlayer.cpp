@@ -2780,12 +2780,6 @@ void AISkirmishPlayer::pointRetailThreatScan(const Coord3D& point, UnsignedInt f
 	refreshRetailThreatScan(frame);
 }
 
-Real AISkirmishPlayer::probeRetailThreatScan(const Coord3D& point, UnsignedInt frame)
-{
-	pointRetailThreatScan(point, frame);
-	return m_retailThreatScan.total;
-}
-
 void AISkirmishPlayer::refreshRetailThreatScan(UnsignedInt frame)
 {
 	if (m_retailThreatScan.scanned &&
@@ -2796,17 +2790,6 @@ void AISkirmishPlayer::refreshRetailThreatScan(UnsignedInt frame)
 	m_retailThreatScan.frame = frame;
 	m_retailThreatScan.total = record.total;
 	m_retailThreatScan.categories.assign(record.categories.begin(), record.categories.end());
-}
-
-AISkirmishPlayer::RetailThreatAdmission AISkirmishPlayer::evaluateRetailThreatAdmission(const Player& player,
-	const Object& target, const std::vector<const Object*>& team)
-{
-	const RetailBattleSite record = scanRetailTargetThreat(player, *target.getPosition(), retailTuning.defaultTargetThreatRadius);
-	if (const auto* ai = dynamic_cast<const AISkirmishPlayer*>(player.getAIPlayer()))
-		return admitRetailTeamAgainstThreat(ai->m_retailBattleSites, record, record.total, team);
-	std::vector<RetailBattleSite> sites;
-	registerRetailBattleSites(player, sites, TheGameLogic->getFrame());
-	return admitRetailTeamAgainstThreat(sites, record, record.total, team);
 }
 
 Real AISkirmishPlayer::getRetailStrategicEnemyBias(const Player* strategicEnemy, const Player* targetOwner)

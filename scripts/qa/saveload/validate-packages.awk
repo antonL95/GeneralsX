@@ -35,30 +35,13 @@ FILENAME ~ /\.cash$/ {
     cashOwner[windows] = package
 }
 
-FILENAME ~ /\.txt$/ && $2 == "pkg23-cash" {
-    if ($6 in sampleOwner)
-        reject(package " duplicates cash sample " $6 " from " sampleOwner[$6])
-    sampleOwner[$6] = package
-    sampleFrame[$6] = $1
-    samplePlayer[$6] = tolower($3)
-}
-
-FILENAME ~ /\.txt$/ && $2 ~ /^(fund|cash|pkg23-set-cash|pkg23-pay|pkg23-sell|pkg23-kill)$/ {
+FILENAME ~ /\.txt$/ && $2 ~ /^(fund|cash)$/ {
     changePlayer[++changes] = tolower($3)
     changeFrame[changes] = $1
     changeOwner[changes] = package
 }
 
 END {
-    for (label in sampleOwner) {
-        covered = 0
-        for (i = 1; i <= windows; i++)
-            if (cashOwner[i] == sampleOwner[label] && cashPlayer[i] == samplePlayer[label] &&
-                sampleFrame[label] >= cashBegin[i] && sampleFrame[label] <= cashEnd[i])
-                covered = 1
-        if (!covered)
-            reject(sampleOwner[label] " has no reserved cash window for sample " label)
-    }
     for (i = 1; i <= changes; i++)
         for (j = 1; j <= windows; j++)
             if (changeOwner[i] != cashOwner[j] && changePlayer[i] == cashPlayer[j] &&

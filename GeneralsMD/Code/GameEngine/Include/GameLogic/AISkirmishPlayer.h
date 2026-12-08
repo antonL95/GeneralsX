@@ -81,9 +81,6 @@ public:	 // AISkirmish specific methods.
 		Real required = 0.0f;
 		Real strength = 0.0f;
 	};
-	static RetailThreatAdmission evaluateRetailThreatAdmission(const Player& player, const Object& target,
-		const std::vector<const Object*>& team);
-	Real probeRetailThreatScan(const Coord3D& point, UnsignedInt frame);
 	virtual Bool computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *pos, Int playerNdx, Real weaponRadius) override; ///< Calculates best pos for weapon given radius.
 
 public:	// AIPlayer interface methods.

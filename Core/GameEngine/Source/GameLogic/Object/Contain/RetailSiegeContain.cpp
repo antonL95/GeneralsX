@@ -229,27 +229,6 @@ Bool SiegeEngineContain::isClimbing(ObjectID id) const
 	return FALSE;
 }
 
-Bool SiegeEngineContain::getClimbProgress(ObjectID id, Real& distance, Int& segmentIndex) const
-{
-	for (const auto& climber : m_climbers)
-	{
-		if (climber.riderId != id)
-			continue;
-		distance = climber.distance;
-		segmentIndex = 0;
-		const auto* portal = DynamicPortalBehaviour::find(getObject());
-		std::vector<Coord3D> waypoints;
-		if (portal && portal->getClimbWaypoints(waypoints))
-		{
-			Coord3D unusedPos;
-			Real unusedFacing = 0.0f;
-			samplePolyline(waypoints, climber.distance, getObject()->getOrientation(), unusedPos, unusedFacing, &segmentIndex);
-		}
-		return TRUE;
-	}
-	return FALSE;
-}
-
 Real SiegeEngineContain::crewSpeedScale() const
 {
 	return getSiegeEngineContainModuleData()->m_speedPercentPerCrew * static_cast<Real>(countCrew());

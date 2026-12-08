@@ -30,7 +30,6 @@ public:
 	Bool isValidContainerFor(const Object* rider, Bool checkCapacity) const override;
 	Bool isCrew(const Object* rider) const;
 	Bool isClimbing(ObjectID id) const;
-	Bool getClimbProgress(ObjectID id, Real& distance, Int& segmentIndex) const;
 	Real crewSpeedScale() const;
 	void releasePassengersOnWall();
 	void exitObjectViaDoor(Object* rider, ExitDoorType door) override;

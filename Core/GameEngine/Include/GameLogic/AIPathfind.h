@@ -184,21 +184,6 @@ public:
 
 	Bool moveAllies(Object *obj, Path *path);
 
-	struct NeighbourCheck
-	{
-		ICoord2D from = {0, 0};
-		ICoord2D to = {0, 0};
-		Int radius = 0;
-		Bool center = FALSE;
-		Bool passable = FALSE;
-		Int allies = 0;
-		Bool allyMoving = FALSE;
-		Bool goal = FALSE;
-		Bool enemy = FALSE;
-		UnsignedInt cost = 0;
-	};
-	NeighbourCheck checkNeighbourForTest(const Object* obj, const Coord3D& to, Bool withPreviousCell, Bool attackSearch);
-
 	// NOTE - The object MUST NOT MOVE between the call to createAWall... and removeWall...
 	// or BAD THINGS will happen.  jba.
 	void createAWallFromMyFootprint( Object *obj ) {internal_classifyObjectFootprint(obj, true);}  // Temporarily treat this object as an obstacle.

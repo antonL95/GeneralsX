@@ -2026,40 +2026,6 @@ static UnsignedInt occupantCost(const TCheckMovementInfo& info, Int dx, Int dy, 
 	return cost;
 }
 
-Pathfinder::NeighbourCheck Pathfinder::checkNeighbourForTest(const Object* obj, const Coord3D& to, Bool withPreviousCell, Bool attackSearch)
-{
-	NeighbourCheck result;
-	getRadiusAndCenter(obj, result.radius, result.center);
-	const auto cellOf = [this, &result](const Coord3D& position) {
-		Coord3D adjusted = position;
-		if (!result.center) {
-			adjusted.x += PATHFIND_CELL_SIZE_F/2;
-			adjusted.y += PATHFIND_CELL_SIZE_F/2;
-		}
-		ICoord2D cell;
-		worldToCell(&adjusted, &cell);
-		return cell;
-	};
-	result.from = cellOf(*obj->getPosition());
-	result.to = cellOf(to);
-
-	TCheckMovementInfo info;
-	info.cell = result.to;
-	info.layer = obj->getLayer();
-	info.centerInCell = result.center;
-	info.radius = result.radius;
-	info.considerTransient = false;
-	info.acceptableSurfaces = LOCOMOTORSURFACE_GROUND;
-	info.previousCell = withPreviousCell ? &result.from : nullptr;
-	result.passable = checkForMovement(obj, info);
-	result.allies = info.allyFixedCount;
-	result.allyMoving = info.allyMoving;
-	result.goal = info.allyGoal;
-	result.enemy = info.enemyFixed;
-	result.cost = occupantCost(info, std::abs(result.to.x - result.from.x), std::abs(result.to.y - result.from.y), attackSearch);
-	return result;
-}
-
 /**
  * Adjusts a coordinate to the center of it's cell.
  */

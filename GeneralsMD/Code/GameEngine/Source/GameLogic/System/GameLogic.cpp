@@ -4334,7 +4334,6 @@ void GameLogic::update()
 
 	if (TheFramePacer->isTimeFrozen())
 	{
-		RetailTestCommands::runFrozenUpdate(now);
 		drainClientEvents();
 		RetailTestCommands::runPostDrain();
 		drainClientEvents();
