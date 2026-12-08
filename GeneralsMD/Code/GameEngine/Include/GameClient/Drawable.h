@@ -315,6 +315,7 @@ public:
 
 	void friend_bindToObject( Object *obj ); ///< bind this drawable to an object ID. for use ONLY by GameLogic!
 	void setIndicatorColor(Color color);
+	Color getIndicatorColor() const;
 
 	void setTintStatus( TintStatus statusBits ) { BitSet( m_tintStatus, statusBits ); };
 	void clearTintStatus( TintStatus statusBits ) { BitClear( m_tintStatus, statusBits ); };
@@ -568,6 +569,7 @@ public:
 	*/
 	void setAnimationCompletionTime(UnsignedInt numFrames);
 	void setWeaponTimingDuration(UnsignedInt numFrames);
+	UnsignedInt getWeaponTimingDuration() const;
 
 	//Kris: Manually set a drawable's current animation to specific frame.
 	virtual void setAnimationFrame( int frame );

@@ -166,6 +166,7 @@ public:
 	virtual void setHidden(Bool h) = 0;
 	virtual void replaceModelConditionState(const ModelConditionFlags& a) = 0;
 	virtual void replaceIndicatorColor(Color color) = 0;
+	virtual Color getIndicatorColor() const { return 0; }
 	virtual Bool handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelToUse, const FXList* fxl, Real weaponSpeed, const Coord3D* victimPos, Real damageRadius, const Object* target) = 0;
 	virtual Int getBarrelCount(WeaponSlotType wslot) const = 0;
 
@@ -186,6 +187,7 @@ public:
 	*/
 	virtual void setAnimationCompletionTime(UnsignedInt numFrames) = 0;
 	virtual void setWeaponTimingDuration(UnsignedInt) { }
+	virtual UnsignedInt getWeaponTimingDuration() const { return 0; }
 	virtual Bool updateBonesForClientParticleSystems() = 0;///< this will reposition particle systems on the fly ML
 
 	//Kris: Manually set a drawable's current animation to specific frame.

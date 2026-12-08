@@ -743,6 +743,21 @@ void Drawable::setWeaponTimingDuration(UnsignedInt numFrames)
 	}
 }
 
+UnsignedInt Drawable::getWeaponTimingDuration() const
+{
+	for (DrawModule const** dm = getDrawModules(); *dm; ++dm)
+	{
+		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
+		if (di)
+		{
+			const UnsignedInt timing = di->getWeaponTimingDuration();
+			if (timing != 0)
+				return timing;
+		}
+	}
+	return 0;
+}
+
 //Kris: Manually set a drawable's current animation to specific frame.
 //-------------------------------------------------------------------------------------------------
 void Drawable::setAnimationFrame( int frame )
@@ -4419,6 +4434,21 @@ void Drawable::setIndicatorColor(Color color)
 		if (di)
 			di->replaceIndicatorColor(color);
 	}
+}
+
+Color Drawable::getIndicatorColor() const
+{
+	for (DrawModule const** dm = getDrawModules(); *dm; ++dm)
+	{
+		const ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
+		if (di)
+		{
+			const Color color = di->getIndicatorColor();
+			if (color != 0)
+				return color;
+		}
+	}
+	return 0;
 }
 
 // ------------------------------------------------------------------------------------------------

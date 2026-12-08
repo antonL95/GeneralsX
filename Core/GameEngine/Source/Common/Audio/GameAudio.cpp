@@ -73,6 +73,7 @@
 #include "GameClient/View.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/TerrainLogic.h"
 
 #include "WWMath/matrix3d.h"
@@ -608,6 +609,8 @@ void AudioManager::getInfoForAudioEvent( const AudioEventRTS *eventToFindAndFill
 AudioHandle AudioManager::addAudioEvent(const AudioEventRTS *eventToAdd)
 {
 	playPendingLogicSounds();
+	if (eventToAdd)
+		RetailTestSwitches::traceAudioEvent(*eventToAdd);
 	if (eventToAdd->getEventName().isEmpty() || eventToAdd->getEventName() == "NoSound") {
 		return AHSV_NoSound;
 	}

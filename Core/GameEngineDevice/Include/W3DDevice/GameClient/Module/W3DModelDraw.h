@@ -487,6 +487,7 @@ public:
 	virtual void setHidden(Bool h) override;
 	virtual void replaceModelConditionState(const ModelConditionFlags& c) override;
 	virtual void replaceIndicatorColor(Color color) override;
+	virtual Color getIndicatorColor() const override { return static_cast<Color>(m_hexColor); }
 	virtual Bool handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelToUse, const FXList* fxl, Real weaponSpeed, const Coord3D* victimPos, Real damageRadius, const Object* target) override;
 	virtual Int getBarrelCount(WeaponSlotType wslot) const override;
 	virtual void setSelectable(Bool selectable) override; // Change the selectability of the model.
@@ -506,6 +507,7 @@ public:
 	*/
 	virtual void setAnimationCompletionTime(UnsignedInt numFrames) override;
 	virtual void setWeaponTimingDuration(UnsignedInt numFrames) override;
+	virtual UnsignedInt getWeaponTimingDuration() const override { return m_weaponTimingEnd; }
 
 	/**
 	  This call is used to pause or resume an animation.

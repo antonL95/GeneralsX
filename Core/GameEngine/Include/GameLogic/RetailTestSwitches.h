@@ -2,6 +2,7 @@
 
 #include "Lib/BaseType.h"
 
+class AudioEventRTS;
 class Coord3D;
 class DamageInfo;
 class GameInfo;
@@ -20,6 +21,7 @@ public:
 	static void traceUnderAttack(const Object& victim, const DamageInfo& damage);
 	static void traceFXObject(const void* list, const Object* primary);
 	static void traceFXPosition(const void* list, const Coord3D* primary);
+	static void traceAudioEvent(const AudioEventRTS& event);
 	static UnsignedByte logicSaveVersion(UnsignedByte version);
 	static void loadMapINIParticles();
 	static void frameStart(UnsignedInt frame);

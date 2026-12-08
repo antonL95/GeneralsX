@@ -2,6 +2,7 @@
 
 #include "GameLogic/RetailTestSwitches.h"
 
+#include "Common/AudioEventRTS.h"
 #include "Common/GlobalData.h"
 #include "Common/Money.h"
 #include "Common/NameKeyGenerator.h"
@@ -409,6 +410,18 @@ void RetailTestSwitches::traceFXPosition(const void* list, const Coord3D* primar
 	if (primary && traceLabel(setting.get(), label))
 		std::fprintf(stderr, "TEST %s fx-position frame=%u address=%p x=%.1f y=%.1f\n", label.c_str(),
 			TheGameLogic->getFrame(), list, primary->x, primary->y);
+}
+
+void RetailTestSwitches::traceAudioEvent(const AudioEventRTS& event)
+{
+	if (!testing())
+		return;
+	static const TestSwitch setting("GENERALSX_TEST_TRACE_AUDIO_EVENTS");
+	if (setting.get())
+		std::fprintf(stderr, "TEST audio-event frame=%u name=%s object=%u\n",
+			TheGameLogic ? TheGameLogic->getFrame() : 0u,
+			event.getEventName().str(),
+			static_cast<UnsignedInt>(const_cast<AudioEventRTS&>(event).getObjectID()));
 }
 
 UnsignedByte RetailTestSwitches::logicSaveVersion(UnsignedByte version)
