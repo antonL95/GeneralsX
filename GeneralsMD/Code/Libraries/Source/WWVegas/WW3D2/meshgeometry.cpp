@@ -86,6 +86,8 @@
 
 
 #include "meshgeometry.h"
+#include "MeshLoadLimits.h"
+#include <cstring>
 #include "WW3D2/w3dbfmechunks.h"
 #include "aabtree.h"
 #include "WWLib/chunkio.h"
@@ -1603,6 +1605,12 @@ WW3DErrorType MeshGeometryClass::Load_W3D(ChunkLoadClass & cload)
 	}
 	cload.Close_Chunk();
 
+	if (!MeshLoadLimits::vertexCountFits(header.NumVertices)) {
+		int headerNameLen = static_cast<int>(strnlen(header.MeshName, W3D_NAME_LEN));
+		WWRELEASE_WARNING(("W3D_MESH_REFUSED name=%.*s vertices=%u\n", headerNameLen, header.MeshName, header.NumVertices));
+		goto Error;
+	}
+
 	/*
 	** Process the header
 	*/
@@ -1877,7 +1885,15 @@ WW3DErrorType MeshGeometryClass::read_triangles(ChunkLoadClass & cload)
 			return WW3D_ERROR_LOAD_FAILED;
 		}
 
-		// set the vertex indices
+		const uint32_t vertexCount = static_cast<uint32_t>(Get_Vertex_Count());
+		if (!MeshLoadLimits::triangleFits(tri.Vindex[0], tri.Vindex[1], tri.Vindex[2], vertexCount)) {
+			uint32_t badIndex = tri.Vindex[0];
+			if (tri.Vindex[1] > badIndex) badIndex = tri.Vindex[1];
+			if (tri.Vindex[2] > badIndex) badIndex = tri.Vindex[2];
+			WWRELEASE_WARNING(("W3D_MESH_REFUSED name=%s index=%u vertices=%u\n", Get_Name() ? Get_Name() : "", badIndex, vertexCount));
+			return WW3D_ERROR_LOAD_FAILED;
+		}
+
 		vi[i].I = tri.Vindex[0];
 		vi[i].J = tri.Vindex[1];
 		vi[i].K = tri.Vindex[2];

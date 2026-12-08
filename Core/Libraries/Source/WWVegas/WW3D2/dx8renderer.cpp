@@ -1318,7 +1318,10 @@ void DX8SkinFVFCategoryContainer::Render()
 	MeshClass * mesh = VisibleSkinHead;
 	MeshClass * remainingMesh = VisibleSkinHead;
 	while (renderedVertexCount < VisibleVertexCount)
-	{	mesh = remainingMesh;
+	{
+		MeshClass * roundStartMesh = remainingMesh;
+		int roundStartRendered = renderedVertexCount;
+		mesh = remainingMesh;
 		if (!vb || deferredRound)
 		{
 			DX8Wrapper::Set_Vertex_Buffer(nullptr);
@@ -1425,6 +1428,17 @@ void DX8SkinFVFCategoryContainer::Render()
 
 				mesh = mesh->Peek_Next_Visible_Skin();
 			}
+		}
+
+		if (renderedVertexCount == roundStartRendered && remainingMesh == roundStartMesh && remainingMesh != nullptr)
+		{
+			MeshModelClass * skippedModel = remainingMesh->Peek_Model();
+			int skippedVertices = skippedModel ? skippedModel->Get_Vertex_Count() : 0;
+			WWRELEASE_WARNING(("SKIN_VB_PROGRESS_SKIP name=%s vertices=%d max=%u\n",
+				skippedModel && skippedModel->Get_Name() ? skippedModel->Get_Name() : "", skippedVertices, maxVertexCount));
+			remainingMesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_OVERFLOW);
+			renderedVertexCount += skippedVertices;
+			remainingMesh = remainingMesh->Peek_Next_Visible_Skin();
 		}
 
 		SNAPSHOT_SAY(("Set vb: %x ib: %x",&vb->FVF_Info(),index_buffer));

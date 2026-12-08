@@ -96,6 +96,8 @@
 #endif
 
 #include "w3dfxmaterial.h"
+#include "MeshLoadLimits.h"
+#include <cstring>
 #include <tuple>
 
 #define MESH_SINGLE_MATERIAL_HACK		0		// (gth) forces all multi-material meshes to use their first material only. (NOT RECOMMENDED, TESTING ONLY!)
@@ -270,6 +272,12 @@ WW3DErrorType MeshModelClass::Load_W3D(ChunkLoadClass & cload)
 		goto Error;
 	}
 	cload.Close_Chunk();
+
+	if (!MeshLoadLimits::vertexCountFits(context->Header.NumVertices)) {
+		int headerNameLen = static_cast<int>(strnlen(context->Header.MeshName, W3D_NAME_LEN));
+		WWRELEASE_WARNING(("W3D_MESH_REFUSED name=%.*s vertices=%u\n", headerNameLen, context->Header.MeshName, context->Header.NumVertices));
+		goto Error;
+	}
 
 	/*
 	** Process the header
