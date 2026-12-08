@@ -536,6 +536,7 @@ void GameLogic::reset()
 	m_clientEvents->clear();
 	m_logicSnapshot.clear();
 	m_lastParticleHandle = 0;
+	m_lastAudioHandle = 0;
 
 	if (auto* lua = LuaScriptEngine::active())
 		lua->reset();

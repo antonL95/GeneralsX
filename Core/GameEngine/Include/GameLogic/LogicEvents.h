@@ -591,6 +591,12 @@ struct DrawablePositionSpan
 	UnsignedInt duration = 0;
 };
 
+struct AudioStart
+{
+	AudioHandle handle = 0;
+	AudioEventRTS sound;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -663,7 +669,8 @@ using LogicEvent = std::variant<
 	DrawableAmbientSound,
 	DrawableCaption,
 	DrawablePassengerRelease,
-	DrawablePositionSpan>;
+	DrawablePositionSpan,
+	AudioStart>;
 
 class LogicEventBuffer
 {
@@ -762,5 +769,6 @@ void play(const DrawableAmbientSound& sound);
 void play(const DrawableCaption& caption);
 void play(const DrawablePassengerRelease& release);
 void play(const DrawablePositionSpan& span);
+void play(const AudioStart& start);
 void play(const LogicEvent& event);
 }

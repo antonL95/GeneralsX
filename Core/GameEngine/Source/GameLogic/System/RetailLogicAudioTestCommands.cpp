@@ -1,0 +1,46 @@
+#include "PreRTS.h"
+#include "GameLogic/RetailTestCommands.h"
+
+#if !RTS_GENERALS
+#include <cstdio>
+#include <cstring>
+
+#include "Common/AudioEventRTS.h"
+#include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
+#include "GameLogic/GameLogic.h"
+
+namespace
+{
+void probeSharedEvent()
+{
+	if (!TheAudio || !TheGameLogic)
+		return;
+	static AudioEventRTS shared = TheAudio->getMiscAudio()->m_allCheerSound;
+	const Int before = shared.getPlayingAudioIndex();
+	TheGameLogic->playSound(shared);
+	RetailTestCommands::deferAfterDrain([before]()
+	{
+		std::fprintf(stderr, "TEST logic-audio shared unchanged=%d\n", shared.getPlayingAudioIndex() == before ? 1 : 0);
+	});
+}
+
+void logicAudio(const RetailTestCommands::Context& ctx)
+{
+	if (std::strcmp(ctx.argument, "shared") == 0)
+		probeSharedEvent();
+	else if (std::strcmp(ctx.argument, "handle") == 0)
+		std::fprintf(stderr, "TEST logic-audio handle=none\n");
+}
+}
+#endif
+
+namespace RetailTestCommands
+{
+void registerRetailLogicAudioTestCommands()
+{
+#if !RTS_GENERALS
+	registerAction("logic-audio", logicAudio);
+#endif
+}
+}

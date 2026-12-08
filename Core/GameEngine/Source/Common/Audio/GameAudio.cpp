@@ -382,6 +382,7 @@ void AudioManager::reset()
 	RetailClientAudio::resetAnimationCulling();
 	m_multiAudioHandles.clear();
 	m_logicLoops.clear();
+	m_logicHandles.clear();
 	// clear out any adjusted volumes we might have set.
 	m_adjustedVolumes.clear();
 
@@ -856,6 +857,20 @@ void AudioManager::stopLogicLoop(AudioHandle token)
 	m_logicLoops.erase(found);
 	if (handle >= AHSV_FirstHandle)
 		removeAudioEvent(handle);
+}
+
+void AudioManager::startLogicSound(AudioHandle logicHandle, const AudioEventRTS& sound)
+{
+	AudioEventRTS copy(sound);
+	m_logicHandles[logicHandle] = addAudioEvent(&copy);
+}
+
+AudioHandle AudioManager::resolveLogicHandle(AudioHandle handle) const
+{
+	if (!isLogicAudioHandle(handle))
+		return handle;
+	const auto found = m_logicHandles.find(handle);
+	return found == m_logicHandles.end() ? AHSV_NoSound : found->second;
 }
 
 void AudioManager::removeAudioEvent(AudioHandle audioEvent)

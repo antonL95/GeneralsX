@@ -170,6 +170,7 @@ public:
 	void enableDrawableAmbientSoundFromScript(ObjectID id, Bool enable);
 	void pauseAmbientAudio(Bool pausing);
 	void stopAudioHandle(UnsignedInt handle);
+	UnsignedInt startSound(const AudioEventRTS& sound);
 	UnsignedInt playLoopingSound(const AudioEventRTS& sound);
 	void stopLoopingSound(UnsignedInt token);
 	void stopAudioNamed(const AsciiString& eventName);
@@ -537,6 +538,7 @@ private:
 	Bool m_hasEventBufferFrame = FALSE;
 	UnsignedInt m_nextLoopingSoundToken = AHSV_FirstHandle;
 	UnsignedInt m_lastParticleHandle = 0;
+	UnsignedInt m_lastAudioHandle = 0;
 	std::unique_ptr<RetailVictorySystem> m_retailVictorySystem;
 	struct WeatherModifier
 	{

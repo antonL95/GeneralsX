@@ -72,6 +72,9 @@ typedef std::hash_map<AsciiString, AudioEventInfo*, rts::hash<AsciiString>, rts:
 typedef AudioEventInfoHash::iterator AudioEventInfoHashIt;
 typedef UnsignedInt AudioHandle;
 
+constexpr AudioHandle LOGIC_AUDIO_HANDLE_BIT = 0x80000000u;
+inline Bool isLogicAudioHandle(AudioHandle h) { return (h & LOGIC_AUDIO_HANDLE_BIT) != 0; }
+
 
 // Defines
 enum
@@ -176,6 +179,8 @@ class AudioManager : public SubsystemInterface
 		virtual void removeAudioEvent( AudioHandle audioEvent );	///< Remove an audio event, stop for instance.
 		void startLogicLoop( AudioHandle token, const AudioEventRTS& sound );
 		void stopLogicLoop( AudioHandle token );
+		void startLogicSound( AudioHandle logicHandle, const AudioEventRTS& sound );
+		AudioHandle resolveLogicHandle( AudioHandle handle ) const;
 		virtual void killAudioEventImmediately( AudioHandle audioEvent ) = 0;
 
 		virtual Bool isValidAudioEvent( const AudioEventRTS *eventToCheck ) const;	///< validate that this piece of audio exists
@@ -430,6 +435,7 @@ class AudioManager : public SubsystemInterface
 			std::shared_ptr<AudioEventRTS> event;
 		};
 		std::map<AudioHandle, LogicLoopEntry> m_logicLoops;
+		std::map<AudioHandle, AudioHandle> m_logicHandles;
 		std::unique_ptr<RetailScriptAudio> m_scriptAudio;
 };
 

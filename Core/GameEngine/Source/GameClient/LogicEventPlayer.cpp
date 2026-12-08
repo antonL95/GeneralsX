@@ -284,7 +284,7 @@ void LogicEventPlayer::play(const AudioPauseAmbient& pause)
 void LogicEventPlayer::play(const AudioStopHandle& stop)
 {
 	if (TheAudio)
-		TheAudio->removeAudioEvent(stop.handle);
+		TheAudio->removeAudioEvent(TheAudio->resolveLogicHandle(stop.handle));
 }
 
 void LogicEventPlayer::play(const AudioLoopStart& loop)
@@ -1024,6 +1024,12 @@ void LogicEventPlayer::play(const DrawablePositionSpan& span)
 	Drawable* drawable = object ? object->getDrawable() : nullptr;
 	if (drawable)
 		drawable->interpolateRetailPosition(span.previous, span.destination, span.duration);
+}
+
+void LogicEventPlayer::play(const AudioStart& start)
+{
+	if (TheAudio)
+		TheAudio->startLogicSound(start.handle, start.sound);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)
