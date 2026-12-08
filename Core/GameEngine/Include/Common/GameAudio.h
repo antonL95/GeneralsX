@@ -174,7 +174,6 @@ class AudioManager : public SubsystemInterface
 		void unmuteAudio( MuteAudioReason reason );
 
 		// control for AudioEventsRTS
-		static void playPendingLogicSounds();
 		virtual AudioHandle addAudioEvent( const AudioEventRTS *eventToAdd );	///< Add an audio event (event must be declared in an INI file)
 		virtual void removeAudioEvent( AudioHandle audioEvent );	///< Remove an audio event, stop for instance.
 		void startLogicLoop( AudioHandle token, const AudioEventRTS& sound );

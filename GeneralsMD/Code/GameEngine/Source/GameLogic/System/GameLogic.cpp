@@ -4685,6 +4685,7 @@ void GameLogic::playFXObj(const FXList* fx, const Object* primary, const Object*
 		return;
 	if (!primary || !fx->canRecord() || !buffersClientEvents())
 	{
+		drainClientEvents();
 		FXList::doFXObj(fx, primary, secondary);
 		return;
 	}
@@ -4700,6 +4701,7 @@ void GameLogic::playFXPos(const FXList* fx, const Coord3D* primary, const Matrix
 		return;
 	if (!primary || !fx->canRecord() || !buffersClientEvents())
 	{
+		drainClientEvents();
 		FXList::doFXPos(fx, primary, primaryMtx, primarySpeed, secondary, overrideRadius, source, target);
 		return;
 	}

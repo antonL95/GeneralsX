@@ -2093,7 +2093,6 @@ void FXList::playRecorded(const FXPlayback& record) const
 void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
 	const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const
 {
-	TheGameLogic->drainClientEvents();
 	RetailTestSwitches::traceFXPosition(this, primary);
 	if (isHiddenAt(primary))
 		return;
@@ -2119,7 +2118,6 @@ void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real pr
 //-------------------------------------------------------------------------------------------------
 void FXList::doFXObj(const Object* primary, const Object* secondary, Bool buffsOnly) const
 {
-	TheGameLogic->drainClientEvents();
 	RetailTestSwitches::traceFXObject(this, primary);
 	if (isObjectHidden(primary))
 		return;

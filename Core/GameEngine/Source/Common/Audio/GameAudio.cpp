@@ -313,13 +313,6 @@ AudioManager::~AudioManager()
 	delete [] m_savedValues;
 }
 
-//-------------------------------------------------------------------------------------------------
-void AudioManager::playPendingLogicSounds()
-{
-	if (TheGameLogic)
-		TheGameLogic->drainClientEvents();
-}
-
 void AudioManager::init()
 {
 	INI ini;
@@ -376,7 +369,6 @@ void AudioManager::postProcessLoad()
 //-------------------------------------------------------------------------------------------------
 void AudioManager::reset()
 {
-	playPendingLogicSounds();
 	m_scriptAudio->reset();
 	RetailClientAudio::resetCrowdVoiceCooldowns();
 	RetailClientAudio::resetAnimationCulling();
@@ -609,7 +601,6 @@ void AudioManager::getInfoForAudioEvent( const AudioEventRTS *eventToFindAndFill
 //-------------------------------------------------------------------------------------------------
 AudioHandle AudioManager::addAudioEvent(const AudioEventRTS *eventToAdd)
 {
-	playPendingLogicSounds();
 	if (eventToAdd)
 		RetailTestSwitches::traceAudioEvent(*eventToAdd);
 	if (eventToAdd->getEventName().isEmpty() || eventToAdd->getEventName() == "NoSound") {
@@ -875,7 +866,6 @@ AudioHandle AudioManager::resolveLogicHandle(AudioHandle handle) const
 
 void AudioManager::removeAudioEvent(AudioHandle audioEvent)
 {
-	playPendingLogicSounds();
 	if (const auto found = m_multiAudioHandles.find(audioEvent); found != m_multiAudioHandles.end()) {
 		const std::vector<AudioHandle> children = found->second.children;
 		m_multiAudioHandles.erase(found);
@@ -907,7 +897,6 @@ void AudioManager::setAudioEventEnabled( AsciiString eventToAffect, Bool enable 
 //-------------------------------------------------------------------------------------------------
 void AudioManager::setAudioEventVolumeOverride( AsciiString eventToAffect, Real newVolume )
 {
-	playPendingLogicSounds();
 	if (eventToAffect == AsciiString::TheEmptyString) {
 		m_adjustedVolumes.clear();
 		return;
@@ -942,14 +931,12 @@ void AudioManager::setAudioEventVolumeOverride( AsciiString eventToAffect, Real 
 //-------------------------------------------------------------------------------------------------
 void AudioManager::removeAudioEvent( AsciiString eventToRemove )
 {
-	playPendingLogicSounds();
 	removePlayingAudio( eventToRemove );
 }
 
 //-------------------------------------------------------------------------------------------------
 void AudioManager::removeDisabledEvents()
 {
-	playPendingLogicSounds();
 	removeAllDisabledAudio();
 }
 
@@ -999,7 +986,6 @@ Bool AudioManager::isOn( AudioAffect whichToGet ) const
 //-------------------------------------------------------------------------------------------------
 void AudioManager::setOn( Bool turnOn, AudioAffect whichToAffect )
 {
-	playPendingLogicSounds();
 	if (whichToAffect & AudioAffect_Music) {
 		m_musicOn = turnOn;
 	}
@@ -1020,7 +1006,6 @@ void AudioManager::setOn( Bool turnOn, AudioAffect whichToAffect )
 //-------------------------------------------------------------------------------------------------
 void AudioManager::setVolume( Real volume, AudioAffect whichToAffect )
 {
-	playPendingLogicSounds();
 	if (whichToAffect & AudioAffect_Music) {
 		if (whichToAffect & AudioAffect_SystemSetting) {
 			m_systemMusicVolume = volume;

@@ -475,7 +475,6 @@ void MiniAudioManager::reset()
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::update()
 {
-	playPendingLogicSounds();
 	ScopedFPUGuard fpuGuard;
 
 	AudioManager::update();
@@ -533,7 +532,6 @@ static Bool isAffectedBy(PlayingAudio *playing, AudioAffect which)
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::stopAudio(AudioAffect which)
 {
-	playPendingLogicSounds();
 	// GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
 	ScopedFPUGuard fpuGuard;
 	// GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend, stop the sounds that are playing now.
@@ -547,7 +545,6 @@ void MiniAudioManager::stopAudio(AudioAffect which)
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::pauseAudio(AudioAffect which)
 {
-	playPendingLogicSounds();
 	// GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
 	ScopedFPUGuard fpuGuard;
 	// GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend, pause only the sounds that are playing
@@ -581,13 +578,11 @@ void MiniAudioManager::pauseAudio(AudioAffect which)
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::resumeAudio(AudioAffect which)
 {
-	playPendingLogicSounds();
 	resumeAudioFaded(which, 0);
 }
 
 void MiniAudioManager::resumeAudioFaded(AudioAffect which, UnsignedInt milliseconds)
 {
-	playPendingLogicSounds();
 	// GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
 	ScopedFPUGuard fpuGuard;
 	if (m_traceEnabled && milliseconds > 0)
@@ -964,7 +959,6 @@ void MiniAudioManager::stopAudioEvent(AudioHandle handle)
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::killAudioEventImmediately(AudioHandle audioEvent)
 {
-	playPendingLogicSounds();
 	// GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
 	ScopedFPUGuard fpuGuard;
 	if (const auto found = m_multiAudioHandles.find(audioEvent); found != m_multiAudioHandles.end()) {
@@ -1581,7 +1575,6 @@ void MiniAudioManager::stopObjectVoice(UnsignedInt objID)
 
 void MiniAudioManager::stopObjectVoice(UnsignedInt objID, AudioHandle exemptGroup)
 {
-	playPendingLogicSounds();
 	for (auto it = m_playingSounds.begin(); it != m_playingSounds.end();) {
 		PlayingAudio *playing = *it;
 		AudioEventRTS *event = playing && playing->m_audioEventRTS ? playing->m_audioEventRTS.Peek() : nullptr;
