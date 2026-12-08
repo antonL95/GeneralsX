@@ -20,10 +20,11 @@
 #include "Common/GlobalData.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
-#include "WW3D2/dx8wrapper.h"
-#include "WW3D2/surfaceclass.h"
 #include "WWLib/mpsc_intrusive_queue.h"
 #include <stb_image_write.h>
+
+#include <mutex>
+#include <vector>
 
 #ifndef _WIN32
 #include <thread>
@@ -47,7 +48,6 @@ struct ScreenshotThreadData
 	unsigned int width;
 	unsigned int height;
 	unsigned int pitch;
-	bool is16Bit;
 	char userDataDirectory[_MAX_PATH];
 	char leafname[_MAX_FNAME];
 	char outputPath[_MAX_PATH];
@@ -86,10 +86,11 @@ static void screenshotThreadFunc(ScreenshotThreadData* data)
 	else
 	{
 		strlcpy(pathname, data->userDataDirectory, ARRAY_SIZE(pathname));
-		strlcat(pathname, "Screenshots\\", ARRAY_SIZE(pathname));
 #ifdef _WIN32
+		strlcat(pathname, "Screenshots\\", ARRAY_SIZE(pathname));
 		CreateDirectory(pathname, nullptr);
 #else
+		strlcat(pathname, "Screenshots/", ARRAY_SIZE(pathname));
 		std::error_code ec;
 		std::filesystem::create_directory(pathname, ec);
 #endif
@@ -99,39 +100,17 @@ static void screenshotThreadFunc(ScreenshotThreadData* data)
 	const unsigned int width = data->width;
 	const unsigned int height = data->height;
 
-	// Convert to R8G8B8 for stb_image_write.
 	unsigned char* image = new unsigned char[3 * width * height];
-
-	if (!data->is16Bit)
+	for (unsigned int y = 0; y < height; ++y)
 	{
-		// Convert A8R8G8B8/X8R8G8B8 to R8G8B8
-		for (unsigned int y = 0; y < height; ++y)
+		const unsigned int* srcLine = reinterpret_cast<const unsigned int*>(data->pixelData + y * data->pitch);
+		for (unsigned int x = 0; x < width; ++x)
 		{
-			const unsigned int* srcLine = reinterpret_cast<const unsigned int*>(data->pixelData + y * data->pitch);
-			for (unsigned int x = 0; x < width; ++x)
-			{
-				const unsigned int argb = srcLine[x];
-				const unsigned int index = 3 * (x + y * width);
-				image[index + 0] = (unsigned char)(argb >> 16); // r
-				image[index + 1] = (unsigned char)(argb >> 8);  // g
-				image[index + 2] = (unsigned char)(argb >> 0);  // b
-			}
-		}
-	}
-	else
-	{
-		// Convert R5G6B5 to R8G8B8
-		for (unsigned int y = 0; y < height; ++y)
-		{
-			const unsigned short* srcLine = reinterpret_cast<const unsigned short*>(data->pixelData + y * data->pitch);
-			for (unsigned int x = 0; x < width; ++x)
-			{
-				const unsigned short rgb = srcLine[x];
-				const unsigned int index = 3 * (x + y * width);
-				image[index + 0] = (unsigned char)((rgb & 0xF800) >> 8); // r
-				image[index + 1] = (unsigned char)((rgb & 0x07E0) >> 3); // g
-				image[index + 2] = (unsigned char)((rgb & 0x001F) << 3); // b
-			}
+			const unsigned int argb = srcLine[x];
+			const unsigned int index = 3 * (x + y * width);
+			image[index + 0] = (unsigned char)(argb >> 16);
+			image[index + 1] = (unsigned char)(argb >> 8);
+			image[index + 2] = (unsigned char)(argb >> 0);
 		}
 	}
 
@@ -179,97 +158,72 @@ void W3D_UpdateScreenshotMessages()
 	}
 }
 
+namespace
+{
+std::mutex s_requestMutex;
+std::vector<W3DScreenshotRequest> s_requests;
+}
+
 void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality, bool synchronous, const char* outputPath)
 {
 	static constexpr const char* const ScreenshotFormatExtensions[] = { "jpg", "png" };
 	static_assert(ARRAY_SIZE(ScreenshotFormatExtensions) == SCREENSHOT_FORMAT_COUNT, "Incorrect array size");
 
-	// The filename is created here so the timestamp matches the capture time.
-	char leafname[_MAX_FNAME];
-	const char* extension = ScreenshotFormatExtensions[format];
-
+	W3DScreenshotRequest request;
 	SYSTEMTIME st;
 	GetLocalTime(&st);
-	sprintf(leafname, "sshot_%04d%02d%02d_%02d%02d%02d_%03d.%s",
-		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, extension);
+	snprintf(request.leafname, ARRAY_SIZE(request.leafname), "sshot_%04d%02d%02d_%02d%02d%02d_%03d.%s",
+		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
+		ScreenshotFormatExtensions[format]);
+	request.format = format;
+	request.quality = jpegQuality;
+	request.synchronous = synchronous;
+	strlcpy(request.userDataDirectory, TheGlobalData->getPath_UserData().str(), ARRAY_SIZE(request.userDataDirectory));
+	strlcpy(request.outputPath, outputPath ? outputPath : "", ARRAY_SIZE(request.outputPath));
 
-	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
-	// Originally this code took the front buffer and tried to lock it. This does not work when the
-	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	surface->Get_Description(surfaceDesc);
+	const std::lock_guard<std::mutex> lock(s_requestMutex);
+	s_requests.push_back(request);
+}
 
-	// TheSuperHackers @bugfix bobtista 08/07/2026 Support the 16 bit back buffer format that the
-	// game uses when running in 16 bit color mode. Reading it with the 32 bit stride read garbage.
-	const bool is32Bit = surfaceDesc.Format == WW3D_FORMAT_A8R8G8B8 || surfaceDesc.Format == WW3D_FORMAT_X8R8G8B8;
-	const bool is16Bit = surfaceDesc.Format == WW3D_FORMAT_R5G6B5;
+std::vector<W3DScreenshotRequest> W3D_TakeScreenshotRequests()
+{
+	const std::lock_guard<std::mutex> lock(s_requestMutex);
+	std::vector<W3DScreenshotRequest> requests;
+	requests.swap(s_requests);
+	return requests;
+}
 
-	if (!is32Bit && !is16Bit)
+void W3D_WriteScreenshots(const std::vector<W3DScreenshotRequest>& requests, const unsigned char* bgra,
+	unsigned int width, unsigned int height, unsigned int pitch)
+{
+	for (const W3DScreenshotRequest& request : requests)
 	{
-		DEBUG_LOG(("Screenshot does not support back buffer format %d", (int)surfaceDesc.Format));
-		surface->Release_Ref();
-		return;
-	}
+		ScreenshotThreadData* threadData = new ScreenshotThreadData();
+		threadData->width = width;
+		threadData->height = height;
+		threadData->pitch = pitch;
+		threadData->quality = request.quality;
+		threadData->format = request.format;
+		strlcpy(threadData->userDataDirectory, request.userDataDirectory, ARRAY_SIZE(threadData->userDataDirectory));
+		strlcpy(threadData->leafname, request.leafname, ARRAY_SIZE(threadData->leafname));
+		strlcpy(threadData->outputPath, request.outputPath, ARRAY_SIZE(threadData->outputPath));
+		threadData->pixelData = new unsigned char[pitch * height];
+		memcpy(threadData->pixelData, bgra, pitch * height);
 
-	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
-
-	surface->Release_Ref();
-	surface = nullptr;
-
-	struct Rect
-	{
-		int Pitch;
-		void* pBits;
-	} lrect;
-
-	lrect.pBits = surfaceCopy->Lock(&lrect.Pitch);
-	if (lrect.pBits == nullptr)
-	{
-		surfaceCopy->Release_Ref();
-		return;
-	}
-
-	ScreenshotThreadData* threadData = new ScreenshotThreadData();
-	threadData->width = surfaceDesc.Width;
-	threadData->height = surfaceDesc.Height;
-	threadData->pitch = lrect.Pitch;
-	threadData->is16Bit = is16Bit;
-	threadData->quality = jpegQuality;
-	threadData->format = format;
-	strlcpy(threadData->userDataDirectory, TheGlobalData->getPath_UserData().str(), ARRAY_SIZE(threadData->userDataDirectory));
-	strlcpy(threadData->leafname, leafname, ARRAY_SIZE(threadData->leafname));
-	strlcpy(threadData->outputPath, outputPath ? outputPath : "", ARRAY_SIZE(threadData->outputPath));
-
-	// Copy the locked surface with a single memcpy, including any row padding. The pixel
-	// conversion and all file operations are done on the screenshot thread to keep the
-	// main thread cheap.
-	threadData->pixelData = new unsigned char[threadData->pitch * threadData->height];
-	memcpy(threadData->pixelData, lrect.pBits, threadData->pitch * threadData->height);
-
-	surfaceCopy->Unlock();
-	surfaceCopy->Release_Ref();
-	surfaceCopy = nullptr;
-
-	if (synchronous)
-	{
-		screenshotThreadFunc(threadData);
-		return;
-	}
-
+		if (request.synchronous)
+		{
+			screenshotThreadFunc(threadData);
+			continue;
+		}
 #ifdef _WIN32
-	const HANDLE hThread = CreateThread(nullptr, 0, screenshotThreadFunc, threadData, 0, nullptr);
-	if (hThread)
-	{
-		CloseHandle(hThread);
-	}
-	else
-	{
-		delete threadData;
-	}
+		const HANDLE hThread = CreateThread(nullptr, 0, screenshotThreadFunc, threadData, 0, nullptr);
+		if (hThread)
+			CloseHandle(hThread);
+		else
+			delete threadData;
 #else
-	std::thread t(screenshotThreadFunc, threadData);
-	t.detach();
+		std::thread t(screenshotThreadFunc, threadData);
+		t.detach();
 #endif
+	}
 }

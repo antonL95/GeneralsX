@@ -124,7 +124,6 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/W3DFileSystem.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
-#include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "GameClient/TerrainVisual.h"
@@ -506,10 +505,6 @@ W3DDisplay::W3DDisplay()
 	m_batchMode = DRAW_IMAGE_ALPHA;
 	m_batchGrayscale = FALSE;
 	m_batchNeedsInit = FALSE;
-
-#ifdef PROFILER_ENABLED
-	m_profilerFrameCapture = NEW W3DProfilerFrameCapture();
-#endif
 }
 
 // W3DDisplay::~W3DDisplay ====================================================
@@ -533,10 +528,6 @@ W3DDisplay::~W3DDisplay()
 	m_layerWater.reset();
 	m_layerFrame.reset();
 	W3DBuffDraw::reset();
-#ifdef PROFILER_ENABLED
-	delete m_profilerFrameCapture;
-	m_profilerFrameCapture = nullptr;
-#endif
 
 	// get rid of the debug display
 	delete m_debugDisplay;
@@ -2870,8 +2861,28 @@ static std::vector<AssetSmokePart> findAssetSmokeHordeParts(const char* name)
 	return parts;
 }
 
-static Bool drawAssetSmokeParts(W3DAssetManager& assets, const std::vector<AssetSmokePart>& parts, Real aspect)
+static Bool beginAssetSmokeLayer(W3DLayerFrame* layer, Int width, Int height)
 {
+	if (!layer)
+		return FALSE;
+	layer->Begin();
+	return layer->Begin_Mesh_Scene(width, height, 0);
+}
+
+static void drawAssetSmokeLayer(W3DLayerFrame* layer, Bool meshScene, Int width, Int height)
+{
+	if (!layer)
+		return;
+	if (meshScene)
+		layer->End_Mesh_Scene(0);
+	layer->Draw(width, height, width, height, true, nullptr);
+	layer->Abandon();
+}
+
+static Bool drawAssetSmokeParts(W3DAssetManager& assets, const std::vector<AssetSmokePart>& parts, W3DLayerFrame* layer,
+	Int width, Int height)
+{
+	const Real aspect = static_cast<Real>(width) / height;
 	std::vector<RenderObjClass*> models;
 	const auto release = [&models]()
 	{
@@ -2960,6 +2971,7 @@ static Bool drawAssetSmokeParts(W3DAssetManager& assets, const std::vector<Asset
 	lighting.Add_Light(light);
 	lighting.Pre_Render_Update(cameraTransform);
 
+	const Bool meshScene = beginAssetSmokeLayer(layer, width, height);
 	const Bool rendered = WW3D::Begin_Render(true, true, Vector3(0.10f, 0.13f, 0.17f)) == WW3D_ERROR_OK;
 	if (rendered)
 	{
@@ -2973,12 +2985,14 @@ static Bool drawAssetSmokeParts(W3DAssetManager& assets, const std::vector<Asset
 		fflush(stderr);
 		W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true);
 	}
+	drawAssetSmokeLayer(layer, meshScene, width, height);
 	release();
 	return rendered;
 }
 
-static Bool drawAssetSmokeTerrain(AsciiString filename, Real aspect)
+static Bool drawAssetSmokeTerrain(AsciiString filename, W3DLayerFrame* layer, Int width, Int height)
 {
+	const Real aspect = static_cast<Real>(width) / height;
 	const char* vegetation = RetailFileLayers::enabled() ? std::getenv("GENERALSX_ASSET_SMOKE_VEGETATION") : nullptr;
 	if (vegetation)
 	{
@@ -3037,8 +3051,13 @@ static Bool drawAssetSmokeTerrain(AsciiString filename, Real aspect)
 		}
 	}
 
+	const Bool meshScene = beginAssetSmokeLayer(layer, width, height);
 	if (WW3D::Begin_Render(true, true, Vector3(0.1f, 0.13f, 0.17f)) != WW3D_ERROR_OK)
+	{
+		if (layer)
+			layer->Abandon();
 		return false;
+	}
 	RenderInfoClass renderInfo(camera);
 	WW3D::Render(*TheTerrainRenderObject, renderInfo);
 	if (TheWaterRenderObj && !map->getStandingWater().empty())
@@ -3049,6 +3068,7 @@ static Bool drawAssetSmokeTerrain(AsciiString filename, Real aspect)
 	std::fprintf(stderr, "Asset smoke: rendered terrain from '%s'\n", filename.str());
 	std::fflush(stderr);
 	W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true);
+	drawAssetSmokeLayer(layer, meshScene, width, height);
 	return true;
 }
 
@@ -3211,8 +3231,8 @@ void W3DDisplay::drawFrame()
 	if (std::getenv("GENERALSX_ASSET_SMOKE") && std::getenv("GENERALSX_ASSET_SMOKE_TERRAIN") &&
 		TheGlobalData->m_initialFile.isNotEmpty())
 	{
-		TheGameEngine->setQuitting(drawAssetSmokeTerrain(TheGlobalData->m_initialFile,
-			static_cast<Real>(getWidth()) / getHeight()));
+		TheGameEngine->setQuitting(drawAssetSmokeTerrain(TheGlobalData->m_initialFile, m_layerFrame.get(),
+			getWidth(), getHeight()));
 		return;
 	}
 
@@ -3271,7 +3291,7 @@ void W3DDisplay::drawFrame()
 		if (model.isNotEmpty())
 			parts.insert(parts.begin(), { model, Vector3(0.0f, 0.0f, 0.0f), floor, tree });
 		const Bool rendered = !parts.empty() &&
-			drawAssetSmokeParts(*m_assetManager, parts, static_cast<Real>(getWidth()) / getHeight());
+			drawAssetSmokeParts(*m_assetManager, parts, m_layerFrame.get(), getWidth(), getHeight());
 		TheGameEngine->setQuitting(rendered || !INIAudit::isEnabled());
 		return;
 	}
@@ -3574,16 +3594,20 @@ AGAIN:
 				TheGraphDraw->clear();
 #endif
 
-#ifdef PROFILER_ENABLED
-				if (m_profilerFrameCapture && !TheGlobalData->m_headless)
-				{
-					m_profilerFrameCapture->Capture(getWidth(), getHeight());
-				}
-#endif
 				const char* uiTestCapture = m_preparedUiTestCapture;
-				Bool uiTestCaptureFromLayer = FALSE;
 				layerUiCapture.reset();
 				WW3D::End_Render(false);
+				if (uiTestCapture)
+					W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
+				static const bool captureAssetSmoke = std::getenv("GENERALSX_ASSET_SMOKE") != nullptr;
+				static bool capturedAssetSmoke = false;
+				if (captureAssetSmoke && !capturedAssetSmoke)
+				{
+					capturedAssetSmoke = true;
+					std::fprintf(stderr, "Asset smoke: completed a render pass\n");
+					std::fflush(stderr);
+					W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true);
+				}
 #ifdef SAGE_USE_SDL3
 				if (m_layerFrame)
 				{
@@ -3633,8 +3657,7 @@ AGAIN:
 					m_layerFrame->Set_Post(postSettings, postSettings.glow ? TheW3DPostProcess->glowTextureWidth() : 0);
 					m_layerFrame->Set_Old_Scene(nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
-						picturePath.empty() ? nullptr : &picturePath, uiTestCapture, !TextureAudit::Hidden(), nullptr);
-					uiTestCaptureFromLayer = uiTestCapture != nullptr;
+						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), nullptr);
 					if (layerWaterScope.water)
 						m_layerWater->Finish_Frame();
 					if (TextureAudit::Wanted(logicFrame))
@@ -3724,26 +3747,7 @@ AGAIN:
 					}
 				}
 				if (uiTestCapture)
-				{
-					if (!uiTestCaptureFromLayer)
-					{
-						W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
-						DX8Wrapper::Present();
-					}
 					UiTest::markCaptured(logicFrame);
-				}
-				static const bool captureAssetSmoke = std::getenv("GENERALSX_ASSET_SMOKE") != nullptr;
-				if (captureAssetSmoke)
-				{
-					static bool captured = false;
-					if (!captured)
-					{
-						captured = true;
-						std::fprintf(stderr, "Asset smoke: completed a render pass\n");
-						std::fflush(stderr);
-						W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY);
-					}
-				}
 			}
 			else
 			{
@@ -4977,7 +4981,6 @@ void W3DDisplay::toggleMovieCapture()
 
 void W3DDisplay::takeScreenShot(ScreenshotFormat format, Int jpegQuality)
 {
-	RenderThreadQuiesceScope quiesce(this);
 	W3D_TakeCompressedScreenshot(format, jpegQuality);
 }
 

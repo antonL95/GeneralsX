@@ -10,6 +10,7 @@
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
+#include "W3DDevice/GameClient/W3DScreenshot.h"
 
 #include <chrono>
 #include <cstdio>
@@ -405,7 +406,7 @@ void W3DLayerFrame::Resize_Backbuffer(int targetWidth, int targetHeight)
 }
 
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
-	const std::string *picturePath, const char *capturePng, bool present, const W3DLayerPicture *oldFrame)
+	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
 {
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 	{
@@ -452,7 +453,8 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Render::ReadbackId picture;
 	Render::ReadbackId postPicture;
 	Render::ReadbackId meshPicture;
-	if (picturePath || capturePng)
+	const std::vector<W3DScreenshotRequest> screenshots = W3D_TakeScreenshotRequests();
+	if (picturePath || !screenshots.empty())
 		picture = Read_Shown(shown, shownWidth, shownHeight);
 	if (picturePath)
 	{
@@ -480,8 +482,9 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 		{
 			if (picturePath)
 				PictureDump::Write_BGRA(*picturePath, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
-			if (capturePng)
-				PictureDump::Write_PNG_BGRA(capturePng, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
+			if (!screenshots.empty())
+				W3D_WriteScreenshots(screenshots, pixels.data(), static_cast<unsigned int>(shownWidth),
+					static_cast<unsigned int>(shownHeight), static_cast<unsigned int>(shownWidth) * 4);
 		}
 	}
 	if (postPicture)
