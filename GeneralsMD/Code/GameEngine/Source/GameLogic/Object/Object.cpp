@@ -4484,7 +4484,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
     {
       if ( valStr.isEmpty() )
       {
-        drawable->setCustomSoundAmbientOff();
+        TheGameLogic->controlDrawableAmbientSound({getID(), DrawableAmbientSound::Kind::CustomOff});
         soundEnabledExists = true;
         soundEnabled = false; // Don't bother trying to enable later
       }
@@ -4597,7 +4597,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
     {
       // Make sure sound doesn't start playing when we set it
       // ...FromScript because this is also controlled by the map designer not the game logic
-      drawable->enableAmbientSoundFromScript( false );
+      TheGameLogic->controlDrawableAmbientSound({getID(), DrawableAmbientSound::Kind::DisableFromScript});
     }
 
     if ( infoModified && audioToModify != nullptr )
@@ -4608,7 +4608,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
       // Pass to TheAudio
       TheAudio->addAudioEventInfo( audioToModify );
 
-      drawable->setCustomSoundAmbientInfo( audioToModify );
+      TheGameLogic->controlDrawableAmbientSound({getID(), DrawableAmbientSound::Kind::CustomInfo, audioToModify});
       audioToModify = nullptr; // Belongs to TheAudio now
     }
 
@@ -4617,13 +4617,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
 
     if ( soundEnabledExists && soundEnabled )
     {
-      // Play sound now that it is set up, if needed. Don't call if already enabled because that
-      // can cause sound to play twice
-      // ...FromScript because this is also controlled by the map designer not the game logic
-      if ( !drawable->getAmbientSoundEnabledFromScript() )
-      {
-        drawable->enableAmbientSoundFromScript( true );
-      }
+      TheGameLogic->controlDrawableAmbientSound({getID(), DrawableAmbientSound::Kind::EnableFromScriptIfDisabled});
     }
   }
 }

@@ -792,3 +792,11 @@ void GameLogic::setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger tr
 	else
 		LogicEventPlayer::play(impact);
 }
+
+void GameLogic::controlDrawableAmbientSound(const DrawableAmbientSound& sound)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(sound);
+	else
+		LogicEventPlayer::play(sound);
+}

@@ -19,6 +19,7 @@ enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
 class Drawable;
+class DynamicAudioEventInfo;
 class ParticleSystemTemplate;
 
 struct ParticleSpawn
@@ -557,6 +558,14 @@ struct DrawableImpactFXTrigger
 	RetailDamageFXTrigger trigger = RETAIL_DAMAGE_FX_NONE;
 };
 
+struct DrawableAmbientSound
+{
+	enum class Kind { CustomOff, EnableFromScriptIfDisabled, DisableFromScript, CustomInfo };
+	ObjectID objectID = INVALID_ID;
+	Kind kind = Kind::CustomOff;
+	DynamicAudioEventInfo* custom = nullptr;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -625,7 +634,8 @@ using LogicEvent = std::variant<
 	DrawableFlash,
 	DrawableOclFade,
 	DrawableOclFadeInherit,
-	DrawableImpactFXTrigger>;
+	DrawableImpactFXTrigger,
+	DrawableAmbientSound>;
 
 class LogicEventBuffer
 {
@@ -720,5 +730,6 @@ void play(const DrawableFlash& flash);
 void play(const DrawableOclFade& fade);
 void play(const DrawableOclFadeInherit& inherit);
 void play(const DrawableImpactFXTrigger& impact);
+void play(const DrawableAmbientSound& sound);
 void play(const LogicEvent& event);
 }

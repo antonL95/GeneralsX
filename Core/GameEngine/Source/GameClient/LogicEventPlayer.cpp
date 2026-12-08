@@ -974,6 +974,30 @@ void LogicEventPlayer::play(const DrawableImpactFXTrigger& impact)
 		drawable->setRetailImpactFXTrigger(impact.trigger);
 }
 
+void LogicEventPlayer::play(const DrawableAmbientSound& sound)
+{
+	Object* object = TheGameLogic->findObjectByID(sound.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	switch (sound.kind)
+	{
+	case DrawableAmbientSound::Kind::CustomOff:
+		drawable->setCustomSoundAmbientOff();
+		break;
+	case DrawableAmbientSound::Kind::EnableFromScriptIfDisabled:
+		if (!drawable->getAmbientSoundEnabledFromScript())
+			drawable->enableAmbientSoundFromScript(true);
+		break;
+	case DrawableAmbientSound::Kind::DisableFromScript:
+		drawable->enableAmbientSoundFromScript(false);
+		break;
+	case DrawableAmbientSound::Kind::CustomInfo:
+		drawable->setCustomSoundAmbientInfo(sound.custom);
+		break;
+	}
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

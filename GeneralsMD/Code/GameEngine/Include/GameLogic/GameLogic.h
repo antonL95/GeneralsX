@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct DrawableAmbientSound;
 enum RetailDamageFXTrigger : Int;
 struct RGBColor;
 class FXList;
@@ -214,6 +215,7 @@ public:
 	void startDrawableOclFade(ObjectID id, UnsignedInt frames, Bool fadeIn, Bool fadeOut, Bool horde);
 	void inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID);
 	void setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger trigger);
+	void controlDrawableAmbientSound(const DrawableAmbientSound& sound);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
