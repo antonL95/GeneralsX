@@ -188,33 +188,6 @@ TEST(LogicSnapshotTest, RecordOrderDoesNotMatter)
 	}
 }
 
-TEST(LogicSnapshotTest, EarlierTransformKeepsThreePoints)
-{
-	LogicSnapshot s;
-	LogicSnapshotEntry e;
-
-	e.transform[3] = 1.0f;
-	s.beginCapture(1);
-	s.record(5, e);
-	s.endCapture();
-
-	e.transform[3] = 2.0f;
-	s.beginCapture(2);
-	s.record(5, e);
-	s.endCapture();
-
-	e.transform[3] = 3.0f;
-	s.beginCapture(3);
-	s.record(5, e);
-	s.endCapture();
-
-	auto p = s.find(5);
-	ASSERT_TRUE(p.has_value());
-	EXPECT_EQ(p->current->earlierTransform[3], 1.0f);
-	EXPECT_EQ(p->previous->transform[3], 2.0f);
-	EXPECT_EQ(p->current->transform[3], 3.0f);
-}
-
 TEST(LogicSnapshotTest, TurretCountIsCapped)
 {
 	LogicSnapshot s;

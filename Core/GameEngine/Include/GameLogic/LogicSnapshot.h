@@ -9,7 +9,6 @@ struct LogicSnapshotEntry
 {
 	uint32_t frame = 0;
 	float transform[12] = {};
-	float earlierTransform[12] = {};
 	float turretAngle[2] = {};
 	float turretPitch[2] = {};
 	uint8_t turretCount = 0;

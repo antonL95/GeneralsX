@@ -28,25 +28,19 @@ constexpr float Pi = 3.14159265358979f;
 
 TEST(TransformBlendTest, PhaseZeroIsPreviousBits)
 {
-	float earlier[12], previous[12], current[12], out[12];
-	makeTransform(0.0f, 1.0f, -10.0f, earlier);
+	float previous[12], current[12], out[12];
 	makeTransform(0.0f, 1.0f, 0.0f, previous);
 	makeTransform(1.0f, 1.0f, 10.0f, current);
 	TransformBlend::linear(previous, current, 0.0f, out);
-	EXPECT_EQ(std::memcmp(out, previous, sizeof(out)), 0);
-	TransformBlend::catmullRom(earlier, previous, current, 0.0f, out);
 	EXPECT_EQ(std::memcmp(out, previous, sizeof(out)), 0);
 }
 
 TEST(TransformBlendTest, PhaseOneIsCurrentBits)
 {
-	float earlier[12], previous[12], current[12], out[12];
-	makeTransform(0.0f, 1.0f, -10.0f, earlier);
+	float previous[12], current[12], out[12];
 	makeTransform(0.0f, 1.0f, 0.0f, previous);
 	makeTransform(1.0f, 1.0f, 10.0f, current);
 	TransformBlend::linear(previous, current, 1.0f, out);
-	EXPECT_EQ(std::memcmp(out, current, sizeof(out)), 0);
-	TransformBlend::catmullRom(earlier, previous, current, 1.0f, out);
 	EXPECT_EQ(std::memcmp(out, current, sizeof(out)), 0);
 }
 
@@ -108,16 +102,6 @@ TEST(TransformBlendTest, ScaleChangeBlends)
 	makeTransform(0.4f, 2.0f, 0.0f, current);
 	TransformBlend::linear(previous, current, 0.5f, out);
 	EXPECT_NEAR(rowLength(out, 2), 1.5f, 1e-5f);
-}
-
-TEST(TransformBlendTest, CatmullRomStraightLineIsLinear)
-{
-	float earlier[12], previous[12], current[12], out[12];
-	makeTransform(0.0f, 1.0f, 0.0f, earlier);
-	makeTransform(0.0f, 1.0f, 10.0f, previous);
-	makeTransform(0.0f, 1.0f, 20.0f, current);
-	TransformBlend::catmullRom(earlier, previous, current, 0.5f, out);
-	EXPECT_EQ(out[3], 15.0f);
 }
 
 TEST(TransformBlendTest, AngleWrapsShortWay)

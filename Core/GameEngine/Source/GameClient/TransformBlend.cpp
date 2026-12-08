@@ -148,27 +148,6 @@ void linear(const float previous[12], const float current[12], float phase, floa
 	}
 }
 
-void catmullRom(const float earlier[12], const float previous[12], const float current[12], float phase, float out[12])
-{
-	if (copiedAtEnds(previous, current, phase, out))
-		return;
-	blendRotation(previous, current, phase, out);
-	const float t = phase;
-	const float t2 = t * t;
-	const float t3 = t2 * t;
-	for (int axis = 0; axis < 3; ++axis)
-	{
-		const int index = axis * 4 + 3;
-		const float p0 = earlier[index];
-		const float p1 = previous[index];
-		const float p2 = current[index];
-		const float p3 = 2.0f * p2 - p1;
-		out[index] = 0.5f * (2.0f * p1 + (p2 - p0) * t +
-			(2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
-			(3.0f * p1 - p0 - 3.0f * p2 + p3) * t3);
-	}
-}
-
 float angle(float previous, float current, float phase)
 {
 	if (phase <= 0.0f)

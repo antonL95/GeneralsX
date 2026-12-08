@@ -13,7 +13,6 @@ LogicSnapshotEntry normalizeEntry(const LogicSnapshotEntry& src, uint32_t frame)
 	std::memset(static_cast<void*>(&dst), 0, sizeof(dst));
 	dst.frame = frame;
 	std::memcpy(dst.transform, src.transform, sizeof(dst.transform));
-	std::memcpy(dst.earlierTransform, src.earlierTransform, sizeof(dst.earlierTransform));
 	std::memcpy(dst.turretAngle, src.turretAngle, sizeof(dst.turretAngle));
 	std::memcpy(dst.turretPitch, src.turretPitch, sizeof(dst.turretPitch));
 	dst.turretCount = src.turretCount > MAX_SNAPSHOT_TURRETS ? MAX_SNAPSHOT_TURRETS : src.turretCount;
@@ -63,19 +62,11 @@ void LogicSnapshot::endCapture()
 		if (prevIndex < m_active.size() && m_active[prevIndex].id == slot.id && !slot.current.noPrevious)
 		{
 			slot.previous = m_active[prevIndex].current;
-			std::memcpy(
-				slot.current.earlierTransform,
-				m_active[prevIndex].previous.transform,
-				sizeof(slot.current.earlierTransform));
 			slot.current.noPrevious = false;
 		}
 		else
 		{
 			slot.current.noPrevious = true;
-			std::memcpy(
-				slot.current.earlierTransform,
-				slot.current.transform,
-				sizeof(slot.current.earlierTransform));
 			slot.previous = slot.current;
 		}
 	}
@@ -89,10 +80,6 @@ void LogicSnapshot::resetFromCurrent()
 	for (Slot& slot : m_active)
 	{
 		slot.current.noPrevious = true;
-		std::memcpy(
-			slot.current.earlierTransform,
-			slot.current.transform,
-			sizeof(slot.current.earlierTransform));
 		slot.previous = slot.current;
 	}
 }
