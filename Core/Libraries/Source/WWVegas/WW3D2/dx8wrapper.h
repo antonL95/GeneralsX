@@ -1025,7 +1025,7 @@ protected:
 	static bool								FogEnable;
 	static D3DCOLOR						FogColor;
 
-	static DX8FrameStatistics			FrameStatistics;
+	static thread_local DX8FrameStatistics	FrameStatistics;
 	static bool								CurrentDX8LightEnables[4];
 
 	static unsigned long FrameCount;

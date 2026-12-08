@@ -440,7 +440,7 @@ static void Resolve_Present_BackBuffer_Size(int gameW, int gameH, bool isWindowe
 	}
 }
 
-DX8FrameStatistics DX8Wrapper::FrameStatistics;
+thread_local DX8FrameStatistics DX8Wrapper::FrameStatistics;
 static DX8FrameStatistics LastFrameStatistics;
 
 
