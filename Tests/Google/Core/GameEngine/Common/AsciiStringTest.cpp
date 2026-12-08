@@ -17,8 +17,11 @@
 */
 
 #include <gtest/gtest.h>
+#include <thread>
+#include <vector>
 
 #include "Common/AsciiString.h"
+#include "Common/UnicodeString.h"
 
 TEST(AsciiString, FormatAndConcat)
 {
@@ -27,4 +30,47 @@ TEST(AsciiString, FormatAndConcat)
 	text.concat("!");
 	EXPECT_STREQ(text.str(), "Generals 2003!");
 	EXPECT_EQ(text.getLength(), 14);
+}
+
+TEST(AsciiString, SharedBufferSurvivesMoreThan65535Copies)
+{
+	AsciiString a("shared");
+	{
+		std::vector<AsciiString> copies(70000, a);
+	}
+	EXPECT_STREQ(a.str(), "shared");
+	AsciiString b = a;
+	b.concat("x");
+	EXPECT_STREQ(a.str(), "shared");
+	EXPECT_STREQ(b.str(), "sharedx");
+}
+
+TEST(AsciiString, ConcurrentCopiesAndWritesKeepSharedBuffer)
+{
+	AsciiString a("shared");
+	auto work = [&a] {
+		for (int i = 0; i < 200000; ++i)
+		{
+			AsciiString c = a;
+			c.concat("x");
+		}
+	};
+	std::thread t1(work);
+	std::thread t2(work);
+	t1.join();
+	t2.join();
+	EXPECT_STREQ(a.str(), "shared");
+}
+
+TEST(UnicodeString, SharedBufferSurvivesMoreThan65535Copies)
+{
+	UnicodeString a(L"shared");
+	{
+		std::vector<UnicodeString> copies(70000, a);
+	}
+	EXPECT_STREQ(a.str(), L"shared");
+	UnicodeString b = a;
+	b.concat(L"x");
+	EXPECT_STREQ(a.str(), L"shared");
+	EXPECT_STREQ(b.str(), L"sharedx");
 }

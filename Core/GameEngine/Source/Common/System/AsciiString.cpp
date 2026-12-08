@@ -134,7 +134,6 @@ void AsciiString::validate() const
 	if (!m_data)
 		return;
 	DEBUG_ASSERTCRASH(m_data->m_refCount > 0, ("m_refCount is zero"));
-	DEBUG_ASSERTCRASH(m_data->m_refCount < 32000, ("m_refCount is suspiciously large"));
 	DEBUG_ASSERTCRASH(m_data->m_numCharsAllocated > 0, ("m_numCharsAllocated is zero"));
 //	DEBUG_ASSERTCRASH(m_data->m_numCharsAllocated < 1024, ("m_numCharsAllocated suspiciously large"));
 	DEBUG_ASSERTCRASH(strlen(m_data->peek())+1 <= m_data->m_numCharsAllocated,("str is too long (%d) for storage",strlen(m_data->peek())+1));
@@ -159,6 +158,8 @@ void AsciiString::debugIgnoreLeaks()
 // -----------------------------------------------------
 void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData, const char* strToCopy, const char* strToCat)
 {
+	ScopedCriticalSection scopedCriticalSection(TheAsciiStringCriticalSection);
+
 	validate();
 
 	const int usableNumChars = numCharsNeeded - 1;

@@ -84,7 +84,7 @@ private:
 	// add a ctor/dtor, 'cuz they won't ever be called.
 	struct AsciiStringData
 	{
-		unsigned short	m_refCount;						// reference count
+		UnsignedInt		m_refCount;
 		unsigned short	m_numCharsAllocated;  // length of data allocated
 		// char m_stringdata[];
 

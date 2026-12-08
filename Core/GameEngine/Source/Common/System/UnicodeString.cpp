@@ -223,6 +223,8 @@ UnicodeString::UnicodeString(const UnicodeString& stringSrc) : m_data(stringSrc.
 // -----------------------------------------------------
 void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData, const WideChar* strToCopy, const WideChar* strToCat)
 {
+	ScopedCriticalSection scopedCriticalSection(TheUnicodeStringCriticalSection);
+
 	validate();
 
 	const int usableNumChars = numCharsNeeded - 1;
