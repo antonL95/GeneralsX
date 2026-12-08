@@ -783,3 +783,12 @@ void GameLogic::inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID)
 	else
 		LogicEventPlayer::play(inherit);
 }
+
+void GameLogic::setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger trigger)
+{
+	const DrawableImpactFXTrigger impact{id, trigger};
+	if (buffersClientEvents())
+		m_clientEvents->append(impact);
+	else
+		LogicEventPlayer::play(impact);
+}

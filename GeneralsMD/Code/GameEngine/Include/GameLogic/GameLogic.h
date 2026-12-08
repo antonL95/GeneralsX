@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+enum RetailDamageFXTrigger : Int;
 struct RGBColor;
 class FXList;
 struct ParticleSpawn;
@@ -212,6 +213,7 @@ public:
 	void flashDrawable(ObjectID id, Color color, Int count);
 	void startDrawableOclFade(ObjectID id, UnsignedInt frames, Bool fadeIn, Bool fadeOut, Bool horde);
 	void inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID);
+	void setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger trigger);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

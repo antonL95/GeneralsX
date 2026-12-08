@@ -7,6 +7,7 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/ModelState.h"
 #include "Common/UnicodeString.h"
+#include "GameLogic/Damage.h"
 #include "GameClient/FXPlayback.h"
 #include "GameClient/RetailEva.h"
 
@@ -550,6 +551,12 @@ struct DrawableOclFadeInherit
 	ObjectID parentID = INVALID_ID;
 };
 
+struct DrawableImpactFXTrigger
+{
+	ObjectID objectID = INVALID_ID;
+	RetailDamageFXTrigger trigger = RETAIL_DAMAGE_FX_NONE;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -617,7 +624,8 @@ using LogicEvent = std::variant<
 	DrawableEmoticon,
 	DrawableFlash,
 	DrawableOclFade,
-	DrawableOclFadeInherit>;
+	DrawableOclFadeInherit,
+	DrawableImpactFXTrigger>;
 
 class LogicEventBuffer
 {
@@ -711,5 +719,6 @@ void play(const DrawableEmoticon& emoticon);
 void play(const DrawableFlash& flash);
 void play(const DrawableOclFade& fade);
 void play(const DrawableOclFadeInherit& inherit);
+void play(const DrawableImpactFXTrigger& impact);
 void play(const LogicEvent& event);
 }

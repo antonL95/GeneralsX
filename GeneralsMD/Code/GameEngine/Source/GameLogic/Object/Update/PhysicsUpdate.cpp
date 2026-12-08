@@ -1311,8 +1311,8 @@ void PhysicsBehavior::launchFromWeaponImpact(const Coord3D& direction, Real amou
 			m_impactHeight = std::max(m_impactHeight, 0.5f);
 		}
 	}
-	if (Drawable* drawable = victim->getDrawable())
-		drawable->setRetailImpactFXTrigger(launched ? trigger : RETAIL_DAMAGE_FX_NONE);
+	if (victim->getDrawable())
+		TheGameLogic->setDrawableImpactFXTrigger(victim->getID(), launched ? trigger : RETAIL_DAMAGE_FX_NONE);
 }
 
 void PhysicsBehavior::finishImpactFlight()

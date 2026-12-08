@@ -966,6 +966,14 @@ void LogicEventPlayer::play(const DrawableOclFadeInherit& inherit)
 		drawable->inheritRetailOclFadeIn(*parentDrawable);
 }
 
+void LogicEventPlayer::play(const DrawableImpactFXTrigger& impact)
+{
+	Object* object = TheGameLogic->findObjectByID(impact.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setRetailImpactFXTrigger(impact.trigger);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);
