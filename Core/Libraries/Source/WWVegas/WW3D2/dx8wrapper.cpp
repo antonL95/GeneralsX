@@ -2463,6 +2463,26 @@ void DX8Wrapper::End_Statistics()
 	LastFrameStatistics = FrameStatistics;
 }
 
+namespace
+{
+std::atomic<unsigned> DrawCalls{0};
+}
+
+void DX8Wrapper::Count_Draw_Call()
+{
+	DrawCalls.fetch_add(1, std::memory_order_relaxed);
+}
+
+unsigned DX8Wrapper::Peek_Draw_Calls()
+{
+	return DrawCalls.load(std::memory_order_relaxed);
+}
+
+unsigned DX8Wrapper::Take_Draw_Calls()
+{
+	return DrawCalls.exchange(0, std::memory_order_relaxed);
+}
+
 const DX8FrameStatistics& DX8Wrapper::Get_Last_Frame_Statistics()
 {
 	return LastFrameStatistics;

@@ -148,7 +148,7 @@ struct DX8FrameStatistics
 #define DX8_RECORD_RENDER_STATE_CHANGE()		FrameStatistics.render_state_changes++
 #define DX8_RECORD_TEXTURE_STAGE_STATE_CHANGE() FrameStatistics.texture_stage_state_changes++
 #define DX8_RECORD_DX8_CALLS()					FrameStatistics.dx8_calls++
-#define DX8_RECORD_DRAW_CALLS()					FrameStatistics.draw_calls++
+#define DX8_RECORD_DRAW_CALLS()					(FrameStatistics.draw_calls++, DX8Wrapper::Count_Draw_Call())
 
 extern bool _DX8SingleThreaded;
 
@@ -611,6 +611,9 @@ public:
 	static void Begin_Statistics();
 	static void End_Statistics();
 	static const DX8FrameStatistics& Get_Last_Frame_Statistics();
+	static void Count_Draw_Call();
+	static unsigned Peek_Draw_Calls();
+	static unsigned Take_Draw_Calls();
 	static unsigned long Get_FrameCount();
 	static void Increment_DX8_CallCount() { DX8_RECORD_DX8_CALLS(); }
 

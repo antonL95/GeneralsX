@@ -3821,12 +3821,14 @@ AGAIN:
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
 					const SortingBufferStats::Frame sorting = SortingBufferStats::take();
+					const DX8SkinFVFCategoryContainer::SkinSplit skinSplit = DX8SkinFVFCategoryContainer::Take_Split();
 					std::fprintf(stderr,
-						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f skin_render_ms=%.3f sort_ib_peak=%u sort_vb_peak=%u sort_foreign=%u\n",
+						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f skin_render_ms=%.3f sort_ib_peak=%u sort_vb_peak=%u sort_foreign=%u skin_fill_ms=%.3f skin_draw_ms=%.3f skin_draws=%u skin_us_per_draw=%.2f dx8_draws=%u\n",
 						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds,
 						m_mainWaitMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0, frameWaits.inFlightMs,
 						frameWaits.acquireMs, frameWaits.skippedFrames, m_quiesceCount.exchange(0, std::memory_order_relaxed),
-						RTS3DScene::Take_Cull_Milliseconds(), DX8SkinFVFCategoryContainer::Take_Render_Milliseconds(), sorting.indexPeak, sorting.vertexPeak, sorting.foreignThread);
+						RTS3DScene::Take_Cull_Milliseconds(), DX8SkinFVFCategoryContainer::Take_Render_Milliseconds(), sorting.indexPeak, sorting.vertexPeak, sorting.foreignThread, skinSplit.fillMs, skinSplit.drawMs, skinSplit.draws,
+						skinSplit.draws ? skinSplit.drawMs * 1000.0 / skinSplit.draws : 0.0, DX8Wrapper::Take_Draw_Calls());
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();

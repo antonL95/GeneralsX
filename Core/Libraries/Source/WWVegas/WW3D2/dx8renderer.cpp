@@ -1281,17 +1281,22 @@ void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 namespace
 {
 std::atomic<long long> SkinRenderMicroseconds{0};
+std::atomic<long long> SkinFillMicroseconds{0};
+std::atomic<long long> SkinDrawMicroseconds{0};
+std::atomic<unsigned> SkinDrawCalls{0};
 
 class SkinRenderTimer
 {
 public:
+	explicit SkinRenderTimer(std::atomic<long long> &total = SkinRenderMicroseconds) : Total(total) {}
 	~SkinRenderTimer()
 	{
-		SkinRenderMicroseconds.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(
+		Total.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(
 			std::chrono::steady_clock::now() - Start).count(), std::memory_order_relaxed);
 	}
 
 private:
+	std::atomic<long long> &Total;
 	std::chrono::steady_clock::time_point Start = std::chrono::steady_clock::now();
 };
 }
@@ -1299,6 +1304,13 @@ private:
 double DX8SkinFVFCategoryContainer::Take_Render_Milliseconds()
 {
 	return SkinRenderMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0;
+}
+
+DX8SkinFVFCategoryContainer::SkinSplit DX8SkinFVFCategoryContainer::Take_Split()
+{
+	return {SkinFillMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0,
+		SkinDrawMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0,
+		SkinDrawCalls.exchange(0, std::memory_order_relaxed)};
 }
 
 void DX8SkinFVFCategoryContainer::Render()
@@ -1359,6 +1371,7 @@ void DX8SkinFVFCategoryContainer::Render()
 			VertexFormatXYZNDUV2 * dest_verts = l.Get_Formatted_Vertex_Array();
 			unsigned vertex_offset=0;
 			remainingMesh = nullptr;
+			const SkinRenderTimer fillTimer(SkinFillMicroseconds);
 
 			while (mesh != nullptr) {
 
@@ -1469,6 +1482,9 @@ void DX8SkinFVFCategoryContainer::Render()
 
 		SNAPSHOT_SAY(("Set vb: %x ib: %x",&vb->FVF_Info(),index_buffer));
 
+		const unsigned drawsBefore = DX8Wrapper::Peek_Draw_Calls();
+		{
+		const SkinRenderTimer drawTimer(SkinDrawMicroseconds);
 		DX8Wrapper::Set_Vertex_Buffer(*vb);
 		DX8Wrapper::Set_Index_Buffer(index_buffer,0);
 
@@ -1484,6 +1500,8 @@ void DX8SkinFVFCategoryContainer::Render()
 		}
 
 		Render_Procedural_Material_Passes();
+		}
+		SkinDrawCalls.fetch_add(DX8Wrapper::Peek_Draw_Calls() - drawsBefore, std::memory_order_relaxed);
 
 		if (renderedVertexCount >= VisibleVertexCount && !deferredRound)
 		{

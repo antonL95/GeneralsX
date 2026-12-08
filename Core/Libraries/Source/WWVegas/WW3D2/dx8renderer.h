@@ -305,6 +305,13 @@ class DX8SkinFVFCategoryContainer: public DX8FVFCategoryContainer
 {
 public:
 	static double Take_Render_Milliseconds();
+	struct SkinSplit
+	{
+		double fillMs = 0.0;
+		double drawMs = 0.0;
+		unsigned draws = 0;
+	};
+	static SkinSplit Take_Split();
 	DX8SkinFVFCategoryContainer(bool sorting);
 	virtual ~DX8SkinFVFCategoryContainer() override;
 
