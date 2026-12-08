@@ -1513,6 +1513,11 @@ void W3DView::update()
 			}
 			else
 			{	Coord3D objpos = *cameraLockObj->getPosition();
+				if (const Drawable* lockDrawable = cameraLockObj->getDrawable())
+				{
+					const Vector3 drawn = lockDrawable->getInterpolatedTransform().Get_Translation();
+					objpos.set(drawn.X, drawn.Y, drawn.Z);
+				}
 				Coord3D curpos = getPosition();
 				// don't "snap" directly to the pos, but move there smoothly.
 				Real snapThreshSqr = sqr(TheGlobalData->m_partitionCellSize);

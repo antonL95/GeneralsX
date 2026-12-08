@@ -2572,10 +2572,11 @@ void ParticleSystem::updateTransform()
 	{
 		if (Drawable *attachedTo = TheGameClient->findDrawableByID( m_attachedToDrawableID ))
 		{
-			applyParentTransform( *attachedTo->getTransformMatrix() );
+			const Matrix3D drawn = attachedTo->getInterpolatedTransform();
+			applyParentTransform( drawn );
 
 			m_lastPos = m_pos;
-			m_pos = *attachedTo->getPosition();
+			m_pos = {drawn.Get_X_Translation(), drawn.Get_Y_Translation(), drawn.Get_Z_Translation()};
 		}
 		else
 		{
@@ -2590,6 +2591,8 @@ void ParticleSystem::updateTransform()
 			m_pos = *objectAttachedTo->getPosition();
 			if (const Drawable * draw = objectAttachedTo->getDrawable())
 			{
+				const Matrix3D drawn = draw->getInterpolatedTransform();
+				m_pos = {drawn.Get_X_Translation(), drawn.Get_Y_Translation(), drawn.Get_Z_Translation()};
 				Matrix3D bone;
 				if (m_retailAttachmentBone.isNotEmpty() &&
 					draw->getCurrentWorldspaceClientBonePositions(m_retailAttachmentBone.str(), bone))
@@ -2598,7 +2601,7 @@ void ParticleSystem::updateTransform()
 					m_pos = {m_transform.Get_X_Translation(), m_transform.Get_Y_Translation(), m_transform.Get_Z_Translation()};
 				}
 				else
-					applyParentTransform(*draw->getTransformMatrix());
+					applyParentTransform(drawn);
 			}
 			else
 			{

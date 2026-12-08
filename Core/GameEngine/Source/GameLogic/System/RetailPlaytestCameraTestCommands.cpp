@@ -6,8 +6,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 
+#include "Common/FramePacer.h"
 #include "GameClient/View.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 
 namespace
@@ -26,6 +29,30 @@ void focusSubject(const RetailTestCommands::Context& context)
 	std::fprintf(stderr, "TEST frame %u: camera at %.1f %.1f zoom %.2f\n",
 		context.frame, position->x, position->y, TheTacticalView->getZoom());
 	std::fflush(stderr);
+}
+
+void followLockTarget(const RetailTestCommands::Context& context)
+{
+	const Object* subject = context.requireObject(true);
+	if (!subject || !TheTacticalView)
+		return;
+	TheTacticalView->setCameraLock(subject->getID());
+	TheTacticalView->snapToCameraLock();
+	auto remaining = std::make_shared<long>(std::strtol(context.argument, nullptr, 10));
+	RetailTestCommands::watchClientFrames([remaining]()
+	{
+		if (*remaining <= 0 || !TheTacticalView)
+			return false;
+		--*remaining;
+		const Coord3D position = TheTacticalView->getPosition();
+		std::fprintf(stderr, "TEST camera-lock frame=%u phase=%.3f x=%.3f y=%.3f\n",
+			TheGameLogic->getFrame(),
+			static_cast<double>(TheFramePacer->getLogicFramePhase()),
+			static_cast<double>(position.x),
+			static_cast<double>(position.y));
+		TheTacticalView->snapToCameraLock();
+		return *remaining > 0;
+	});
 }
 
 void measureSubject(const RetailTestCommands::Context& context)
@@ -54,6 +81,7 @@ void registerRetailPlaytestCameraTestCommands()
 #if !RTS_GENERALS
 	registerAction("playtest-camera-follow", focusSubject);
 	registerAction("playtest-camera-measure", measureSubject);
+	registerAction("camera-lock-target", followLockTarget);
 #endif
 }
 }
