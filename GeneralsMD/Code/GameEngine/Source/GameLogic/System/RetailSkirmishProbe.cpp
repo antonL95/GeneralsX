@@ -85,8 +85,11 @@ void activate(UnsignedInt limit)
 {
 	frameLimit = limit;
 	active = TRUE;
-	TheFramePacer->enableLogicTimeScale(FALSE);
-	TheFramePacer->enableFramesPerSecondLimit(FALSE);
+	if (TheGlobalData->m_headless || fastPacing())
+	{
+		TheFramePacer->enableLogicTimeScale(FALSE);
+		TheFramePacer->enableFramesPerSecondLimit(FALSE);
+	}
 }
 
 Bool isCompetitor(const Player* player)
@@ -481,6 +484,12 @@ Bool probeModeAllowed()
 	const char* windowed = std::getenv("GENERALSX_SKIRMISH_PROBE_WINDOWED");
 	return windowed && std::strcmp(windowed, "1") == 0;
 }
+}
+
+Bool fastPacing()
+{
+	const char* fast = std::getenv("GENERALSX_SKIRMISH_PROBE_FAST");
+	return active && fast && std::strcmp(fast, "1") == 0;
 }
 
 Bool configure(SkirmishGameInfo& game)

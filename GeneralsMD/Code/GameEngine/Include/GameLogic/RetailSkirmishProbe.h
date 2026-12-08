@@ -9,6 +9,7 @@ namespace RetailSkirmishProbe
 {
 	extern Bool active;
 	inline Bool enabled() { return active; }
+	Bool fastPacing();
 	Bool configure(SkirmishGameInfo& game);
 	void configureResume();
 	void checkpoint(UnsignedInt frame);

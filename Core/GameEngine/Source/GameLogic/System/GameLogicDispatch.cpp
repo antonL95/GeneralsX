@@ -32,6 +32,7 @@
 
 #include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/RetailTestCommands.h"
+#include "GameLogic/RetailSkirmishProbe.h"
 #include "Common/RandomValue.h"
 #include "GameNetwork/GameInfo.h"
 #include "Common/CRCDebug.h"
@@ -1241,7 +1242,15 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 		}
 
 		TheFramePacer->setLogicTimeScaleFps(tickRate);
-		TheFramePacer->enableLogicTimeScale(tickRate < TheFramePacer->getFramesPerSecondLimit());
+		if (RetailSkirmishProbe::fastPacing())
+		{
+			TheFramePacer->enableLogicTimeScale(FALSE);
+			TheFramePacer->enableFramesPerSecondLimit(FALSE);
+		}
+		else
+		{
+			TheFramePacer->enableLogicTimeScale(tickRate < TheFramePacer->getFramesPerSecondLimit());
+		}
 
 		fprintf(stderr, "[SKIRMISH] Simulation tick rate configured: %d Hz (base: %d Hz)\n", tickRate, LOGICFRAMES_PER_SECOND);
 		fflush(stderr);
