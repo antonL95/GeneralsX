@@ -130,7 +130,6 @@ static void updateTeamAndPlayerStuff( Object *obj, void *userData )
 
 // GLOBALS ////////////////////////////////////////////////////////////////////////////////////////
 ScriptActionsInterface *TheScriptActions = nullptr;
-GameWindow *ScriptActions::m_messageWindow = nullptr;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -184,10 +183,7 @@ void ScriptActions::closeWindows( Bool suppressNewWindows )
 {
 	m_suppressNewWindows = suppressNewWindows;
 
-	if (m_messageWindow) {
-		TheWindowManager->winDestroy(m_messageWindow);
-		m_messageWindow = nullptr;
-	}
+	TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::CloseScriptMessage});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -230,10 +226,10 @@ void ScriptActions::doVictory()
 		const Player *localPlayer = ThePlayerList->getLocalPlayer();
 		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
 		if(showObserverWindow)
-			m_messageWindow = TheWindowManager->winCreateFromScript("Menus/ObserverQuit.wnd");
+			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/ObserverQuit.wnd"});
 		else
 		{
-			m_messageWindow = TheWindowManager->winCreateFromScript("Menus/Victorious.wnd");
+			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/Victorious.wnd"});
 		}
 	}
 	if(TheCampaignManager)
@@ -259,10 +255,10 @@ void ScriptActions::doDefeat()
 		const Player *localPlayer = ThePlayerList->getLocalPlayer();
 		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
 		if(showObserverWindow)
-			m_messageWindow = TheWindowManager->winCreateFromScript("Menus/ObserverQuit.wnd");
+			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/ObserverQuit.wnd"});
 		else
 		{
-			m_messageWindow = TheWindowManager->winCreateFromScript("Menus/Defeat.wnd");
+			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/Defeat.wnd"});
 		}
 	}
 	if(TheCampaignManager)
@@ -281,7 +277,7 @@ void ScriptActions::doLocalDefeat()
 	if (!m_suppressNewWindows)
 	{
 		if(!TheVictoryConditions->amIObserver())
-			m_messageWindow = TheWindowManager->winCreateFromScript("Menus/LocalDefeat.wnd");
+			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/LocalDefeat.wnd"});
 	}
 	if(TheCampaignManager)
 		TheCampaignManager->SetVictorious(FALSE);

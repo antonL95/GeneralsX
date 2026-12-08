@@ -294,7 +294,6 @@ void setFPMode()
 // ------------------------------------------------------------------------------------------------
 GameLogic::GameLogic() : m_clientEvents(std::make_unique<LogicEventBuffer>()), m_retailVictorySystem(std::make_unique<RetailVictorySystem>())
 {
-	m_background = nullptr;
 	m_CRC = 0;
 	m_isInUpdate = FALSE;
 
@@ -423,12 +422,7 @@ GameLogic::~GameLogic()
 	// clear any object TOC we might have
 	m_objectTOC.clear();
 
-	if (m_background)
-	{
-		m_background->destroyWindows();
-		deleteInstance(m_background);
-		m_background = nullptr;
-	}
+	destroyLoadBackground();
 
 	// destroy all remaining objects
 	destroyAllObjectsImmediate();
@@ -1340,18 +1334,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 		if( m_startNewGame == FALSE )
 		{
-			/// @todo: Here is where we would look at the game mode & play an intro movie or something.
 			// Failing that, we just set the flag so the actual game can start from a uniform
 			// entry point (startNewGame() called from update()).
 			if( m_gameMode == GAME_SINGLE_PLAYER )
 			{
 
-				if(m_background)
-				{
-					m_background->destroyWindows();
-					deleteInstance(m_background);
-					m_background = nullptr;
-				}
+				destroyLoadBackground();
 				m_loadScreen = getLoadScreen( loadingSaveGame );
 				if(m_loadScreen)
 				{
@@ -1505,12 +1493,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			updateLoadProgress( LOAD_PROGRESS_START );
 		}
 	}
-	if(m_background)
-	{
-		m_background->destroyWindows();
-		deleteInstance(m_background);
-		m_background = nullptr;
-	}
+	destroyLoadBackground();
 	setFPMode();
 	if(TheCampaignManager)
 		TheCampaignManager->SetVictorious(FALSE);
@@ -2524,9 +2507,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		if (retailFade)
 			TheTransitionHandler->reset();
 		TheTransitionHandler->setGroup("FadeWholeScreen");
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
 		while(!TheTransitionHandler->isFinished())
 		{
-			TheWindowManager->update();
+			postGameWindowCommand({GameWindowCommand::Kind::UpdateWindows});
 			const Bool finished = TheTransitionHandler->isFinished();
 			if(!finished || retailFade)
 			{
@@ -4664,9 +4648,15 @@ void GameLogic::playSound(const AudioEventRTS& sound)
 		LogicEventPlayer::play(sound);
 }
 
+void GameLogic::destroyLoadBackground()
+{
+	LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+	postGameWindowCommand({GameWindowCommand::Kind::DestroyLoadBackground});
+}
+
 Bool GameLogic::buffersClientEvents() const
 {
-	return m_isInUpdate && !m_clientEvents->isDraining();
+	return m_isInUpdate && !m_clientEventsImmediate && !m_clientEvents->isDraining();
 }
 
 void GameLogic::playFXObj(const FXList* fx, const Object* primary, const Object* secondary)

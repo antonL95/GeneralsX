@@ -653,6 +653,13 @@ struct RadarCommand
 	Int type = 0;
 };
 
+struct GameWindowCommand
+{
+	enum class Kind { CloseGameWindows, ShowScriptMessage, CloseScriptMessage, ShowLoadBackground, DestroyLoadBackground, UpdateWindows };
+	Kind kind = Kind::UpdateWindows;
+	AsciiString name;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -734,7 +741,8 @@ using LogicEvent = std::variant<
 	AudioScriptMusic,
 	AudioUpdate,
 	AudioEventInfoAdd,
-	RadarCommand>;
+	RadarCommand,
+	GameWindowCommand>;
 
 class LogicEventBuffer
 {
@@ -842,5 +850,6 @@ void play(const AudioScriptMusic& command);
 void play(const AudioUpdate& update);
 void play(const AudioEventInfoAdd& add);
 void play(const RadarCommand& command);
+void play(const GameWindowCommand& command);
 void play(const LogicEvent& event);
 }

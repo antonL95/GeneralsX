@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct GameWindowCommand;
 struct RadarCommand;
 class DynamicAudioEventInfo;
 struct AudioScriptMusic;
@@ -233,6 +234,8 @@ public:
 	void updateAudio();
 	void addAudioEventInfo(DynamicAudioEventInfo* info);
 	void postRadarCommand(const RadarCommand& command);
+	void postGameWindowCommand(const GameWindowCommand& command);
+	void destroyLoadBackground();
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
@@ -591,6 +594,7 @@ public:
 	Bool m_quitToDesktopAfterMatch;
 
 	Bool m_isInUpdate;
+	Bool m_clientEventsImmediate = FALSE;
 	Bool m_hasUpdated;
 
 	Int m_rankPointsToAddAtGameStart;
@@ -603,7 +607,6 @@ public:
 
 	/// @todo remove this hack
 	Bool m_startNewGame;
-	WindowLayout *m_background;
 
 	Object* m_objList;																			///< All of the objects in the world.
 	ObjectPtrHash m_objHash;																///< Used for ObjectID lookups

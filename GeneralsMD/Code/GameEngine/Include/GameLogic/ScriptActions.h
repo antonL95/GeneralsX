@@ -87,8 +87,6 @@ public:
 
 protected:
 
-	static GameWindow *m_messageWindow;
-	static void clearWindow() {m_messageWindow=nullptr;};
 
 	Bool m_suppressNewWindows;
 	AsciiString m_unnamedUnit;

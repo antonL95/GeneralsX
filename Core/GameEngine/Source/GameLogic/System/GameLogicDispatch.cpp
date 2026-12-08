@@ -42,6 +42,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
+#include "Common/LatchRestore.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingFactory.h"
 #include "Common/ActionManager.h"
@@ -63,6 +64,7 @@
 
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
@@ -245,21 +247,7 @@ static Object * getSingleObjectFromSelection(const AIGroup *currentlySelectedGro
 // ------------------------------------------------------------------------------------------------
 void GameLogic::closeWindows()
 {
-	HideDiplomacy();
-	ResetDiplomacy();
-	HideInGameChat();
-	ResetInGameChat();
-	TheControlBar->hidePurchaseScience();
-	TheControlBar->hideSpecialPowerShortcut();
-	HideQuitMenu();
-
-	// hide the options menu
-	NameKeyType buttonID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:ButtonBack" );
-	GameWindow *button = TheWindowManager->winGetWindowFromId( nullptr, buttonID );
-	GameWindow *window = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey("OptionsMenu.wnd:OptionsMenuParent") );
-	if(window)
-		TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																			(WindowMsgData)button, buttonID );
+	postGameWindowCommand({GameWindowCommand::Kind::CloseGameWindows});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -275,15 +263,14 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 
 	setClearingGameData( TRUE );
 
-//	m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-//	DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
-//	m_background->hide(FALSE);
-//	m_background->bringForward();
 	// reset the game engine to accept data for a new game
 	if(TheStatsCollector)
 		TheStatsCollector->writeFileEnd();
 
-	TheScriptActions->closeWindows(FALSE); // Close victory or defeat windows.
+	{
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		TheScriptActions->closeWindows(FALSE);
+	}
 
 	const Bool showEndScreen = !isInShellGame() && showScoreScreen && !TheGlobalData->m_headless;
 	const Bool retail = RetailFileLayers::enabled();
@@ -328,8 +315,6 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 	TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
 	TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
 	TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheGlobalData->m_framesPerSecondLimit);
-//	m_background->bringForward();
-//	if(shellGame)
 
 
 	if (TheGlobalData->m_initialFile.isEmpty() == FALSE || m_quitToDesktopAfterMatch)
@@ -339,15 +324,11 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 	}
 
 	HideControlBar();
-	closeWindows();
-
-	TheMouse->setVisibility(TRUE);
-
-	if(m_background)
 	{
-		m_background->destroyWindows();
-		deleteInstance(m_background);
-		m_background = nullptr;
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		closeWindows();
+		TheMouse->setVisibility(TRUE);
+		postGameWindowCommand({GameWindowCommand::Kind::DestroyLoadBackground});
 	}
 
 	setClearingGameData( FALSE );
@@ -365,13 +346,9 @@ void GameLogic::prepareNewGame( GameMode gameMode, GameDifficulty diff, Int rank
 	RenderThreadQuiesceScope renderQuiesce(TheDisplay);
 	TheScriptEngine->setGlobalDifficulty(diff);
 
-	if(!m_background)
-		m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-	if (m_background && m_background->getFirstWindow())
 	{
-		m_background->hide(FALSE);
-		m_background->bringForward();
-		m_background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postGameWindowCommand({GameWindowCommand::Kind::ShowLoadBackground, "Menus/BlankWindow.wnd"});
 	}
 	setGameMode( gameMode );
 	if (!TheGlobalData->m_pendingFile.isEmpty())

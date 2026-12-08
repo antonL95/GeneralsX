@@ -906,3 +906,11 @@ void GameLogic::postRadarCommand(const RadarCommand& command)
 	else
 		LogicEventPlayer::play(command);
 }
+
+void GameLogic::postGameWindowCommand(const GameWindowCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}

@@ -20,6 +20,10 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameFont.h"
+#include "GameClient/GameWindowManager.h"
+#include "GameClient/GUICallbacks.h"
+#include "GameClient/WindowLayout.h"
+#include "Common/NameKeyGenerator.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/RetailEva.h"
 #include "GameClient/View.h"
@@ -1133,6 +1137,71 @@ void LogicEventPlayer::play(const RadarCommand& command)
 	case RadarCommand::Kind::PlayerEvent:
 		if (Player* player = ThePlayerList ? ThePlayerList->getNthPlayer(command.playerIndex) : nullptr)
 			TheRadar->createPlayerEvent(player, &command.position, static_cast<RadarEventType>(command.type));
+		break;
+	}
+}
+
+static GameWindow* s_scriptMessageWindow = nullptr;
+static WindowLayout* s_loadBackground = nullptr;
+
+static void closeGameWindows()
+{
+	HideDiplomacy();
+	ResetDiplomacy();
+	HideInGameChat();
+	ResetInGameChat();
+	if (TheControlBar)
+	{
+		TheControlBar->hidePurchaseScience();
+		TheControlBar->hideSpecialPowerShortcut();
+	}
+	HideQuitMenu();
+	if (!TheWindowManager)
+		return;
+	const NameKeyType buttonID = TheNameKeyGenerator->nameToKey("OptionsMenu.wnd:ButtonBack");
+	GameWindow* button = TheWindowManager->winGetWindowFromId(nullptr, buttonID);
+	GameWindow* window = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("OptionsMenu.wnd:OptionsMenuParent"));
+	if (window)
+		TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)button, buttonID);
+}
+
+void LogicEventPlayer::play(const GameWindowCommand& command)
+{
+	switch (command.kind)
+	{
+	case GameWindowCommand::Kind::CloseGameWindows:
+		closeGameWindows();
+		break;
+	case GameWindowCommand::Kind::ShowScriptMessage:
+		if (TheWindowManager)
+			s_scriptMessageWindow = TheWindowManager->winCreateFromScript(command.name);
+		break;
+	case GameWindowCommand::Kind::CloseScriptMessage:
+		if (s_scriptMessageWindow && TheWindowManager)
+			TheWindowManager->winDestroy(s_scriptMessageWindow);
+		s_scriptMessageWindow = nullptr;
+		break;
+	case GameWindowCommand::Kind::ShowLoadBackground:
+		if (!s_loadBackground && TheWindowManager)
+			s_loadBackground = TheWindowManager->winCreateLayout(command.name);
+		if (s_loadBackground && s_loadBackground->getFirstWindow())
+		{
+			s_loadBackground->hide(FALSE);
+			s_loadBackground->bringForward();
+			s_loadBackground->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
+		}
+		break;
+	case GameWindowCommand::Kind::DestroyLoadBackground:
+		if (s_loadBackground)
+		{
+			s_loadBackground->destroyWindows();
+			deleteInstance(s_loadBackground);
+			s_loadBackground = nullptr;
+		}
+		break;
+	case GameWindowCommand::Kind::UpdateWindows:
+		if (TheWindowManager)
+			TheWindowManager->update();
 		break;
 	}
 }
