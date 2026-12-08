@@ -70,7 +70,7 @@ public:
 	void Set_Old_Scene(const W3DLayerPicture *picture) { OldScene = picture; }
 	W3DLayerPostCounts Post_Counts() const { return Post->Counts(); }
 	void Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed, const std::string *picturePath,
-		bool present = true, const W3DLayerPicture *oldFrame = nullptr);
+		const char *capturePng = nullptr, bool present = true, const W3DLayerPicture *oldFrame = nullptr);
 	void Resize_Backbuffer(int targetWidth, int targetHeight);
 	void Begin();
 	bool Prepare_Reflection_World(unsigned frame);
@@ -104,6 +104,7 @@ private:
 	Render::TextureId Draw_Interface(Render::TextureId postOutput, int width, int height);
 	void Upload_Picture(const W3DLayerPicture &picture, Render::TextureId &texture, int &width, int &height, const char *label);
 	Render::ReadbackId Read_Shown(Render::TextureId texture, int width, int height);
+	std::vector<std::uint8_t> Take_Picture(Render::ReadbackId picture, int width, int height);
 	void Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height);
 	void End();
 

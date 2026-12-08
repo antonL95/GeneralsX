@@ -3581,6 +3581,7 @@ AGAIN:
 				}
 #endif
 				const char* uiTestCapture = m_preparedUiTestCapture;
+				Bool uiTestCaptureFromLayer = FALSE;
 				layerUiCapture.reset();
 				WW3D::End_Render(false);
 #ifdef SAGE_USE_SDL3
@@ -3632,7 +3633,8 @@ AGAIN:
 					m_layerFrame->Set_Post(postSettings, postSettings.glow ? TheW3DPostProcess->glowTextureWidth() : 0);
 					m_layerFrame->Set_Old_Scene(nullptr);
 					m_layerFrame->Draw(getWidth(), getHeight(), targetWidth, targetHeight, getWindowed(),
-						picturePath.empty() ? nullptr : &picturePath, !TextureAudit::Hidden(), nullptr);
+						picturePath.empty() ? nullptr : &picturePath, uiTestCapture, !TextureAudit::Hidden(), nullptr);
+					uiTestCaptureFromLayer = uiTestCapture != nullptr;
 					if (layerWaterScope.water)
 						m_layerWater->Finish_Frame();
 					if (TextureAudit::Wanted(logicFrame))
@@ -3723,8 +3725,11 @@ AGAIN:
 				}
 				if (uiTestCapture)
 				{
-					W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
-					DX8Wrapper::Present();
+					if (!uiTestCaptureFromLayer)
+					{
+						W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
+						DX8Wrapper::Present();
+					}
 					UiTest::markCaptured(logicFrame);
 				}
 				static const bool captureAssetSmoke = std::getenv("GENERALSX_ASSET_SMOKE") != nullptr;

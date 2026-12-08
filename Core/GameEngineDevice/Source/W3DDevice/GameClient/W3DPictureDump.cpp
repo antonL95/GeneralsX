@@ -3,6 +3,8 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/surfaceclass.h"
 
+#include <stb_image_write.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -91,6 +93,25 @@ bool Write_BGRA(const std::string &path, int width, int height, const std::uint8
 	const bool written = std::ferror(file) == 0;
 	std::fclose(file);
 	std::fprintf(stderr, "PICTURE %s %dx%d %s\n", path.c_str(), width, height, written ? "written" : "failed");
+	return written;
+}
+
+bool Write_PNG_BGRA(const char *path, int width, int height, const std::uint8_t *pixels, int pitch)
+{
+	std::vector<std::uint8_t> rgb(static_cast<std::size_t>(width) * height * 3);
+	for (int y = 0; y < height; ++y)
+	{
+		const std::uint8_t *source = pixels + static_cast<std::size_t>(y) * pitch;
+		std::uint8_t *row = rgb.data() + static_cast<std::size_t>(y) * width * 3;
+		for (int x = 0; x < width; ++x)
+		{
+			row[x * 3 + 0] = source[x * 4 + 2];
+			row[x * 3 + 1] = source[x * 4 + 1];
+			row[x * 3 + 2] = source[x * 4 + 0];
+		}
+	}
+	const bool written = stbi_write_png(path, width, height, 3, rgb.data(), width * 3) != 0;
+	std::fprintf(stderr, "PICTURE %s %dx%d %s\n", path, width, height, written ? "written" : "failed");
 	return written;
 }
 

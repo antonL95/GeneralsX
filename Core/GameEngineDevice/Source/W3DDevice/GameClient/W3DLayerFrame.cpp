@@ -12,6 +12,7 @@
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <string_view>
 #include <thread>
@@ -180,13 +181,21 @@ Render::ReadbackId W3DLayerFrame::Read_Shown(Render::TextureId texture, int widt
 	return Layer->Read_Texture(texture, region);
 }
 
-void W3DLayerFrame::Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height)
+std::vector<std::uint8_t> W3DLayerFrame::Take_Picture(Render::ReadbackId picture, int width, int height)
 {
 	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 	while (!Layer->Readback_Ready(picture) && std::chrono::steady_clock::now() < end)
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width) * height * 4);
-	if (Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(width) * 4))
+	if (!Layer->Take_Readback(picture, pixels.data(), static_cast<std::uint32_t>(width) * 4))
+		pixels.clear();
+	return pixels;
+}
+
+void W3DLayerFrame::Write_Picture(Render::ReadbackId picture, const std::string &path, int width, int height)
+{
+	const std::vector<std::uint8_t> pixels = Take_Picture(picture, width, height);
+	if (!pixels.empty())
 		PictureDump::Write_BGRA(path, width, height, pixels.data(), width * 4);
 }
 
@@ -396,7 +405,7 @@ void W3DLayerFrame::Resize_Backbuffer(int targetWidth, int targetHeight)
 }
 
 void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int targetHeight, bool windowed,
-	const std::string *picturePath, bool present, const W3DLayerPicture *oldFrame)
+	const std::string *picturePath, const char *capturePng, bool present, const W3DLayerPicture *oldFrame)
 {
 	if (gameWidth <= 0 || gameHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
 	{
@@ -443,9 +452,10 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	Render::ReadbackId picture;
 	Render::ReadbackId postPicture;
 	Render::ReadbackId meshPicture;
+	if (picturePath || capturePng)
+		picture = Read_Shown(shown, shownWidth, shownHeight);
 	if (picturePath)
 	{
-		picture = Read_Shown(shown, shownWidth, shownHeight);
 		if (fromOldScene)
 			postPicture = Read_Shown(postOutput, postWidth, postHeight);
 		if (MeshSceneDrawn && MeshDraw->Wants_Picture())
@@ -462,7 +472,18 @@ void W3DLayerFrame::Draw(int gameWidth, int gameHeight, int targetWidth, int tar
 	End();
 
 	if (picture)
-		Write_Picture(picture, *picturePath, shownWidth, shownHeight);
+	{
+		const std::vector<std::uint8_t> pixels = Take_Picture(picture, shownWidth, shownHeight);
+		if (pixels.empty())
+			std::fprintf(stderr, "PICTURE frame readback failed\n");
+		else
+		{
+			if (picturePath)
+				PictureDump::Write_BGRA(*picturePath, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
+			if (capturePng)
+				PictureDump::Write_PNG_BGRA(capturePng, shownWidth, shownHeight, pixels.data(), shownWidth * 4);
+		}
+	}
 	if (postPicture)
 	{
 		std::string postPath = *picturePath;
