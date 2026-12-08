@@ -685,3 +685,20 @@ void GameLogic::copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID s
 	else
 		LogicEventPlayer::play(shroud);
 }
+
+void GameLogic::setDrawableModelConditions(const DrawableModelConditions& change)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::applyDrawablePendingModelConditions(ObjectID id)
+{
+	const DrawableApplyPendingModelConditions apply{id};
+	if (buffersClientEvents())
+		m_clientEvents->append(apply);
+	else
+		LogicEventPlayer::play(apply);
+}

@@ -79,6 +79,7 @@ struct StealthDetectionFeedback;
 struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
+struct DrawableModelConditions;
 struct RGBColor;
 class FXList;
 struct ParticleSpawn;
@@ -200,6 +201,8 @@ public:
 	void syncGroupSelection(ObjectID ownerID, const std::vector<ObjectID>& memberIDs);
 	void shakeCamera(UnsignedInt intensity);
 	void copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID);
+	void setDrawableModelConditions(const DrawableModelConditions& change);
+	void applyDrawablePendingModelConditions(ObjectID id);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

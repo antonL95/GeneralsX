@@ -95,6 +95,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/LuaScriptEngine.h"
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -1578,11 +1579,15 @@ void Object::setFiringConditionForCurrentWeapon()
 	if (m_drawable)
 	{
 		ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot(wslot, WSF_FIRING);
-		m_drawable->clearAndSetModelConditionFlags(weaponFireFlags(wslot), c);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
+		change.objectID = getID();
+		change.clear = weaponFireFlags(wslot);
+		change.set = c;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 }
 
-//=============================================================================
 void Object::setModelConditionState( ModelConditionFlagType a )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
@@ -1592,7 +1597,11 @@ void Object::setModelConditionState( ModelConditionFlagType a )
 		m_visualModelConditions.set(a);
 	if (m_drawable)
 	{
-		m_drawable->setModelConditionState(a);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::SetState;
+		change.objectID = getID();
+		change.setState = a;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
@@ -1606,7 +1615,11 @@ void Object::clearModelConditionState( ModelConditionFlagType a )
 		m_visualModelConditions.set(a, FALSE);
 	if (m_drawable)
 	{
-		m_drawable->clearModelConditionState(a);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearState;
+		change.objectID = getID();
+		change.clearState = a;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
@@ -1627,7 +1640,12 @@ void Object::clearAndSetModelConditionState( ModelConditionFlagType clr, ModelCo
 		m_visualModelConditions.set(set);
 	if (m_drawable)
 	{
-		m_drawable->clearAndSetModelConditionState(clr, set);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearAndSetState;
+		change.objectID = getID();
+		change.clearState = clr;
+		change.setState = set;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
@@ -1646,7 +1664,14 @@ void Object::clearAndSetVisualModelConditions(const ModelConditionFlags& clr, co
 {
 	m_visualModelConditions.clearAndSet(clr, set);
 	if (m_drawable)
-		m_drawable->clearAndSetModelConditionFlags(clr, set);
+	{
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
+		change.objectID = getID();
+		change.clear = clr;
+		change.set = set;
+		TheGameLogic->setDrawableModelConditions(change);
+	}
 }
 
 void Object::setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer)
@@ -1657,10 +1682,19 @@ void Object::setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer)
 	m_visualModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
 	if (m_drawable)
 	{
+		DrawableModelConditions change;
+		change.objectID = getID();
 		if (shownToViewer)
-			m_drawable->setModelConditionState(MODELCONDITION_GARRISONED);
+		{
+			change.kind = DrawableModelConditions::Kind::SetState;
+			change.setState = MODELCONDITION_GARRISONED;
+		}
 		else
-			m_drawable->clearModelConditionState(MODELCONDITION_GARRISONED);
+		{
+			change.kind = DrawableModelConditions::Kind::ClearState;
+			change.clearState = MODELCONDITION_GARRISONED;
+		}
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
@@ -1683,7 +1717,6 @@ void Object::notifyLuaModelConditionChange(const ModelConditionFlags& previous)
 			member->onModelConditionChanged(previous, m_logicModelConditions);
 }
 
-//=============================================================================
 void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 {
 	RT_ACCESS_WRITE("Object.modelCondition");
@@ -1693,12 +1726,15 @@ void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 	m_visualModelConditions.clear(clr);
 	if (m_drawable)
 	{
-		m_drawable->clearModelConditionFlags(clr);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearFlags;
+		change.objectID = getID();
+		change.clear = clr;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
 
-//=============================================================================
 void Object::setModelConditionFlags( const ModelConditionFlags& set )
 {
 	RT_ACCESS_WRITE("Object.modelCondition");
@@ -1708,12 +1744,15 @@ void Object::setModelConditionFlags( const ModelConditionFlags& set )
 	m_visualModelConditions.set(set);
 	if (m_drawable)
 	{
-		m_drawable->setModelConditionFlags(set);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::SetFlags;
+		change.objectID = getID();
+		change.set = set;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
 
-//=============================================================================
 void Object::clearAndSetModelConditionFlags( const ModelConditionFlags& clr, const ModelConditionFlags& set )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
@@ -1722,7 +1761,12 @@ void Object::clearAndSetModelConditionFlags( const ModelConditionFlags& clr, con
 	m_visualModelConditions.clearAndSet(clr, set);
 	if (m_drawable)
 	{
-		m_drawable->clearAndSetModelConditionFlags(clr, set);
+		DrawableModelConditions change;
+		change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
+		change.objectID = getID();
+		change.clear = clr;
+		change.set = set;
+		TheGameLogic->setDrawableModelConditions(change);
 	}
 	notifyLuaModelConditionChange(previousConditions);
 }
@@ -2309,6 +2353,7 @@ void Object::reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPo
 	}
 	if (m_drawable)
 	{
+		TheGameLogic->applyDrawablePendingModelConditions(getID());
   	m_drawable->setTransformMatrix( this->getTransformMatrix() );
 	}
 
@@ -6271,7 +6316,12 @@ void Object::adjustModelConditionForWeaponStatus()
 			if (m_drawable)
 			{
 				m_drawable->updateDrawableClipStatus( w->getRemainingAmmo(), w->getClipSize(), w->getWeaponSlot() );
-				m_drawable->clearAndSetModelConditionFlags(weaponFireFlags(i), c);
+				DrawableModelConditions change;
+				change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
+				change.objectID = getID();
+				change.clear = weaponFireFlags(i);
+				change.set = c;
+				TheGameLogic->setDrawableModelConditions(change);
 				if (i == m_weaponSet.getCurWeaponSlot())
 				{
 					const Bool timed = conditionToSet == WSF_PREATTACK || conditionToSet == WSF_FIRING;
@@ -6291,7 +6341,12 @@ void Object::adjustModelConditionForWeaponStatus()
 			{
 				m_lastWeaponCondition[i] = conditionToSet;
 				ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot((WeaponSlotType)i, conditionToSet);
-				m_drawable->clearAndSetModelConditionFlags(weaponFireFlags(i), c);
+				DrawableModelConditions change;
+				change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
+				change.objectID = getID();
+				change.clear = weaponFireFlags(i);
+				change.set = c;
+				TheGameLogic->setDrawableModelConditions(change);
 				if (conditionToSet == WSF_PREATTACK)
 				{
 					UnsignedInt preAttackDone = w->getPreAttackFinishedFrame();
@@ -7745,7 +7800,7 @@ Int Object::getPristineBonePositions(const char* boneNamePrefix, Int startIndex,
 	if (!m_modelTemplate)
 		return 0;
 	if (m_drawable)
-		m_drawable->applyPendingModelConditions();
+		TheGameLogic->applyDrawablePendingModelConditions(getID());
 	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_visualModelConditions, getTransformMatrix() };
 	return source.getPristineBonePositions(boneNamePrefix, startIndex, positions, transforms, maxBones);
 }
@@ -7764,7 +7819,7 @@ Bool Object::getProjectileLaunchOffset(WeaponSlotType wslot, Int specificBarrelT
 	if (!m_modelTemplate)
 		return FALSE;
 	if (m_drawable)
-		m_drawable->applyPendingModelConditions();
+		TheGameLogic->applyDrawablePendingModelConditions(getID());
 	const ModelBoneSource source{ m_modelTemplate, m_modelScale, m_visualModelConditions, getTransformMatrix() };
 	return source.getProjectileLaunchOffset(wslot, specificBarrelToUse, launchPos, tur, turretRotPos, turretPitchPos);
 }

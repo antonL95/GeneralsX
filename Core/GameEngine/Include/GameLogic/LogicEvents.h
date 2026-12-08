@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Common/AudioEventRTS.h"
+#include "Common/ModelState.h"
 #include "Common/UnicodeString.h"
 #include "GameClient/FXPlayback.h"
 #include "GameClient/RetailEva.h"
@@ -474,6 +475,22 @@ struct DrawableCopyShroudStatus
 	ObjectID sourceObjectID = INVALID_ID;
 };
 
+struct DrawableModelConditions
+{
+	enum class Kind { SetState, ClearState, ClearAndSetState, SetFlags, ClearFlags, ClearAndSetFlags };
+	Kind kind = Kind::SetFlags;
+	ObjectID objectID = INVALID_ID;
+	ModelConditionFlagType clearState = MODELCONDITION_INVALID;
+	ModelConditionFlagType setState = MODELCONDITION_INVALID;
+	ModelConditionFlags clear;
+	ModelConditionFlags set;
+};
+
+struct DrawableApplyPendingModelConditions
+{
+	ObjectID objectID = INVALID_ID;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -530,7 +547,9 @@ using LogicEvent = std::variant<
 	DrawableCopyShroudStatus,
 	ShroudDeltaBatch,
 	BridgeChangedEvent,
-	CameraAreaConstraintRecalcEvent>;
+	CameraAreaConstraintRecalcEvent,
+	DrawableModelConditions,
+	DrawableApplyPendingModelConditions>;
 
 class LogicEventBuffer
 {
@@ -613,5 +632,7 @@ void play(const UITransferSelection& transfer);
 void play(const UISyncGroupSelection& sync);
 void play(const CameraShakeEvent& shake);
 void play(const DrawableCopyShroudStatus& shroud);
+void play(const DrawableModelConditions& change);
+void play(const DrawableApplyPendingModelConditions& apply);
 void play(const LogicEvent& event);
 }

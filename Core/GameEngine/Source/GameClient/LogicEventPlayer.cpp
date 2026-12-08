@@ -852,6 +852,43 @@ void LogicEventPlayer::play(const DrawableCopyShroudStatus& shroud)
 		target->copyShroudStatusFrom(source->getDrawable());
 }
 
+void LogicEventPlayer::play(const DrawableModelConditions& change)
+{
+	Object* object = TheGameLogic->findObjectByID(change.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (!drawable)
+		return;
+	switch (change.kind)
+	{
+	case DrawableModelConditions::Kind::SetState:
+		drawable->setModelConditionState(change.setState);
+		break;
+	case DrawableModelConditions::Kind::ClearState:
+		drawable->clearModelConditionState(change.clearState);
+		break;
+	case DrawableModelConditions::Kind::ClearAndSetState:
+		drawable->clearAndSetModelConditionState(change.clearState, change.setState);
+		break;
+	case DrawableModelConditions::Kind::SetFlags:
+		drawable->setModelConditionFlags(change.set);
+		break;
+	case DrawableModelConditions::Kind::ClearFlags:
+		drawable->clearModelConditionFlags(change.clear);
+		break;
+	case DrawableModelConditions::Kind::ClearAndSetFlags:
+		drawable->clearAndSetModelConditionFlags(change.clear, change.set);
+		break;
+	}
+}
+
+void LogicEventPlayer::play(const DrawableApplyPendingModelConditions& apply)
+{
+	Object* object = TheGameLogic->findObjectByID(apply.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->applyPendingModelConditions();
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);
