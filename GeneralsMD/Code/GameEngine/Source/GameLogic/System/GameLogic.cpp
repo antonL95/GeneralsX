@@ -503,6 +503,7 @@ void GameLogic::reset()
 {
 	RenderThreadQuiesceScope quiesce(TheDisplay);
 	m_clientEvents->clear();
+	m_logicSnapshot.clear();
 	RetailTestCommands::clearPostDrain();
 	m_eventBufferFrame = 0;
 	m_hasEventBufferFrame = FALSE;
@@ -533,6 +534,7 @@ void GameLogic::reset()
 	// destroy all objects
 	destroyAllObjectsImmediate();
 	m_clientEvents->clear();
+	m_logicSnapshot.clear();
 	m_lastParticleHandle = 0;
 
 	if (auto* lua = LuaScriptEngine::active())
@@ -2733,6 +2735,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:FastForwardInstructions", L"Press F to toggle Fast Forward" ) );
   }
 
+	if (loadingSaveGame == FALSE)
+		rebuildLogicSnapshot();
 #ifdef PROFILER_ENABLED
 	AsciiString message;
 	message.format("GameStart: %s", TheGlobalData->m_mapName.str());
@@ -4589,12 +4593,63 @@ void GameLogic::update()
 
 
 
-	// increment world time
 	if (!m_startNewGame)
 	{
+		captureLogicSnapshot();
 		m_frame++;
 		m_hasUpdated = TRUE;
 	}
+}
+
+void GameLogic::captureLogicSnapshot()
+{
+	captureLogicSnapshot(m_frame + 1);
+}
+
+void GameLogic::captureLogicSnapshot(UnsignedInt frame)
+{
+	m_logicSnapshot.beginCapture(static_cast<uint32_t>(frame));
+	for (const Object* obj = m_objList; obj; obj = obj->getNextObject())
+	{
+		if (obj->isDestroyed())
+			continue;
+		LogicSnapshotEntry entry;
+		if (const Matrix3D* xform = obj->getTransformMatrix())
+		{
+			for (int row = 0; row < 3; ++row)
+			{
+				for (int col = 0; col < 4; ++col)
+					entry.transform[row * 4 + col] = (*xform)[row][col];
+			}
+		}
+		if (const AIUpdateInterface* ai = obj->getAI())
+		{
+			uint8_t count = 0;
+			for (int slot = 0; slot < MAX_TURRETS && slot < 2; ++slot)
+			{
+				Real angle = 0.0f;
+				Real pitch = 0.0f;
+				if (ai->getTurretRotAndPitch(static_cast<WhichTurretType>(slot), &angle, &pitch))
+				{
+					entry.turretAngle[slot] = angle;
+					entry.turretPitch[slot] = pitch;
+					count = static_cast<uint8_t>(slot + 1);
+				}
+			}
+			entry.turretCount = count;
+		}
+		entry.modelScale = obj->getModelScale();
+		if (const Object* container = obj->getContainedBy())
+			entry.containerId = static_cast<uint32_t>(container->getID());
+		m_logicSnapshot.record(static_cast<uint32_t>(obj->getID()), entry);
+	}
+	m_logicSnapshot.endCapture();
+}
+
+void GameLogic::rebuildLogicSnapshot()
+{
+	captureLogicSnapshot(m_frame);
+	m_logicSnapshot.resetFromCurrent();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -6622,6 +6677,8 @@ void GameLogic::loadPostProcess()
 	if (RetailFileLayers::enabled())
 		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 			ThePlayerList->getNthPlayer(i)->ensureRetailSpellBook(TRUE);
+
+	rebuildLogicSnapshot();
 }
 
 #if DEEP_CRC_TO_MEMORY

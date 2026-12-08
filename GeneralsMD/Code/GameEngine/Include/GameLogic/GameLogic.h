@@ -43,6 +43,7 @@
 
 #include <memory>
 #include <optional>
+#include "GameLogic/LogicSnapshot.h"
 
 /*
 	At one time, we distinguished between sleepy and nonsleepy
@@ -228,6 +229,7 @@ public:
 	Bool isInGameLogicUpdate() const { return m_isInUpdate; }
 	Bool hasUpdated() const { return m_hasUpdated; } ///< Returns true if the logic frame has advanced in the current client/render update
 	UnsignedInt getFrame();										///< Returns the current simulation frame number
+	const LogicSnapshot& getLogicSnapshot() const { return m_logicSnapshot; }
 	enum RetailWeather { WEATHER_NONE, WEATHER_CLOUDY, WEATHER_RAINY, WEATHER_CLOUDYRAINY, WEATHER_SUNNY };
 	void changeRetailWeather(Int weather, UnsignedInt duration);
 	Int getRetailWeather() const;
@@ -485,6 +487,9 @@ private:
 	bool onPurchaseScience(GameMessage *msg);
 
 	static void createOptimizedTree(const ThingTemplate *thingTemplate, Coord3D *pos, Real angle);
+	void captureLogicSnapshot();
+	void captureLogicSnapshot(UnsignedInt frame);
+	void rebuildLogicSnapshot();
 
 private:
 
@@ -507,6 +512,7 @@ private:
 	UnsignedInt m_retailWeatherEndFrame = 0;
 
 	std::unique_ptr<LogicEventBuffer> m_clientEvents;
+	LogicSnapshot m_logicSnapshot;
 	UnsignedInt m_eventBufferFrame = 0;
 	Bool m_hasEventBufferFrame = FALSE;
 	UnsignedInt m_nextLoopingSoundToken = AHSV_FirstHandle;
