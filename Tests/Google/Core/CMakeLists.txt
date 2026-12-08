@@ -16,6 +16,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/ExperienceLevelRulesTest.cpp
     GameEngine/Common/RotwkLocomotorRulesTest.cpp
     GameEngine/Common/LogicRateTest.cpp
+    GameEngine/Common/LogicSnapshotTest.cpp
     GameEngine/Common/RotwkGroupFormationLayoutTest.cpp
     GameEngine/Common/TerrainResourceRulesTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
