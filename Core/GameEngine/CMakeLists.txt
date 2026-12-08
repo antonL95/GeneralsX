@@ -83,6 +83,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/HeroRoster.h
     Include/GameLogic/LogicEvents.h
     Include/GameLogic/LogicSnapshot.h
+    Include/GameClient/TransformBlend.h
     Include/Common/HeroRules.h
     Include/Common/AbilityRules.h
     Include/Common/AttributeModifierRules.h
@@ -693,6 +694,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RetailStepCrcLog.cpp
     Source/GameLogic/System/LogicEvents.cpp
     Source/GameLogic/System/LogicSnapshot.cpp
+    Source/GameClient/TransformBlend.cpp
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
