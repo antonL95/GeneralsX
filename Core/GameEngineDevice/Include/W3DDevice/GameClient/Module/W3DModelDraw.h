@@ -169,6 +169,8 @@ typedef std::map< NameKeyType, PristineBoneInfo, std::less<NameKeyType>/**/> Pri
 
 class SubObjectsUpgradeModuleData;
 
+class W3DModelDraw;
+
 struct ModelConditionInfo
 {
 	struct AnimationFXEvent
@@ -235,7 +237,7 @@ struct ModelConditionInfo
 #endif
 		}
 
-		void setMuzzleFlashHidden(RenderObjClass *fullObject, Bool hide) const;
+		void setMuzzleFlashHidden(RenderObjClass *fullObject, Bool hide, W3DModelDraw *draw = nullptr) const;
 	};
 	typedef std::vector<WeaponBarrelInfo>	WeaponBarrelInfoVec;
 
@@ -655,12 +657,20 @@ private:
 		Bool hidden = FALSE;
 		Real opacity = -1.0f;
 	};
+	struct PendingBoneHide
+	{
+		Int boneIndex = 0;
+		Bool hidden = FALSE;
+	};
 	Bool							m_inPendingTransformList = FALSE;
 	Bool							m_pendingRenderTransform = FALSE;
 	Bool							m_hasPendingHidden = FALSE;
 	Bool							m_pendingHiddenValue = FALSE;
+	Bool							m_hasPendingHeadlightHide = FALSE;
+	Bool							m_pendingHeadlightHideValue = FALSE;
 	PendingRenderAnimation			m_pendingRenderAnimation;
 	std::vector<PendingSubObjectHide> m_pendingSubObjectHides;
+	std::vector<PendingBoneHide>	m_pendingBoneHides;
 	void registerPendingRenderFlush();
 	void unregisterPendingRenderFlush();
 	void clearPendingRenderAnimation();
@@ -669,9 +679,12 @@ private:
 	void applyPendingRenderAnimation();
 	void applyPendingHidden();
 	void applyPendingSubObjectHides();
+	void applyPendingBoneHides();
+	void applyPendingHeadlightHide();
 	Bool finishCurrentScriptedAnimation();
 
 public:
+	Bool deferBoneHideIfNeeded(RenderObjClass *fullObject, Int boneIndex, Bool hidden);
 	static void flushPendingTransforms();
 
 protected:
@@ -725,7 +738,7 @@ protected:
 	void adjustAnimSpeedToMovementSpeed();
 	void adjustRetailDistanceAnimation(Real distance);
 	void driveBuildUpAnimation();
-	static void hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderObjClass* renderObject);
+	static void hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderObjClass* renderObject, W3DModelDraw* draw = nullptr);
 	void hideAllHeadlights(Bool hide);
 	Bool headlightBeam(Vector3& origin, Vector3& direction, Real& reach) const;
 	void updateHeadlightDynamicLight();

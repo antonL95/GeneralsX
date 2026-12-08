@@ -2583,7 +2583,11 @@ void W3DModelDraw::driveBuildUpAnimation()
 	if (anim == nullptr || mode != RenderObjClass::ANIM_MODE_MANUAL || numFrames < 2)
 		return;
 	const Real progress = min(obj->getConstructionPercent(), 100.0f) / 100.0f;
-	hlod->Set_Animation(anim, progress * (Real)(numFrames - 1), RenderObjClass::ANIM_MODE_MANUAL);
+	const Real targetFrame = progress * (Real)(numFrames - 1);
+	if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+		queuePendingRenderAnimation(anim, targetFrame, RenderObjClass::ANIM_MODE_MANUAL, FALSE, 0.0f, FALSE);
+	else
+		hlod->Set_Animation(anim, targetFrame, RenderObjClass::ANIM_MODE_MANUAL);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3144,10 +3148,12 @@ static void doHideShowBoneSubObjs(Bool state, Int numSubObjects, Int boneIdx, Re
 }
 
 //-------------------------------------------------------------------------------------------------
-void ModelConditionInfo::WeaponBarrelInfo::setMuzzleFlashHidden(RenderObjClass *fullObject, Bool hide) const
+void ModelConditionInfo::WeaponBarrelInfo::setMuzzleFlashHidden(RenderObjClass *fullObject, Bool hide, W3DModelDraw *draw) const
 {
 	if (fullObject)
 	{
+		if (draw && draw->deferBoneHideIfNeeded(fullObject, m_muzzleFlashBone, hide))
+			return;
 		RenderObjClass* childObject = fullObject->Get_Sub_Object_On_Bone(0, m_muzzleFlashBone);
 		if (childObject)
 		{
@@ -3323,7 +3329,7 @@ void W3DModelDraw::handleClientRecoil()
 			{
 				Bool hidden = recoils[i].m_state != WeaponRecoilInfo::RECOIL_START;
 				//DEBUG_LOG(("adjust muzzleflash %08lx for Draw %08lx state %s to %d at frame %d",subObjToHide,this,m_curState->m_description.str(),hidden?1:0,TheGameLogic->getFrame()));
-				barrels[i].setMuzzleFlashHidden(m_renderObject, hidden);
+				barrels[i].setMuzzleFlashHidden(m_renderObject, hidden, this);
 			}
 
 			const Real TINY_RECOIL = 0.01f;
@@ -3617,6 +3623,8 @@ void W3DModelDraw::setTerrainDecalOpacity(Real o)
 void W3DModelDraw::nukeCurrentRender(Matrix3D* xform)
 {
 	m_pendingSubObjectHides.clear();
+	m_pendingBoneHides.clear();
+	m_hasPendingHeadlightHide = FALSE;
 	m_pauseAnimation = false;
 
 	// changing geometry, so we need to remove shadow if present
@@ -3666,31 +3674,25 @@ void W3DModelDraw::hideGarrisonFlags(Bool hide)
 	if (!m_renderObject)
 		return;
 
-	Int objIndex;
-	RenderObjClass* subObj;
-
-	if ((subObj = m_renderObject->Get_Sub_Object_By_Name("POLE", &objIndex)) != nullptr)
-	{
-		subObj->Set_Hidden(hide);
-
-		const HTreeClass *htree = m_renderObject->Get_HTree();
-		if (htree)
-		{
-			//get the bone of this subobject so we can hide all other child objects that use this bone
-			//as a parent.
-			Int boneIdx = m_renderObject->Get_Sub_Object_Bone_Index(0, objIndex);
-			doHideShowBoneSubObjs(hide, m_renderObject->Get_Num_Sub_Objects(), boneIdx, m_renderObject, htree);
-		}
-		subObj->Release_Ref();
-	}
+	setSubObjectHidden("POLE", hide);
 }
 #endif
 
-//-------------------------------------------------------------------------------------------------
-/** Hides all subobjects which are headlights.  Used to disable lights on models during the day.*/
-// GeneralsX @feature fbraz3 08/10/2026 Vehicle headlight dynamic light support
 void W3DModelDraw::hideAllHeadlights(Bool hide)
 {
+	if (m_renderObject && m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+	{
+		m_hasPendingHeadlightHide = TRUE;
+		m_pendingHeadlightHideValue = hide;
+		registerPendingRenderFlush();
+		if (hide && m_headlightDynamicLight)
+		{
+			m_headlightDynamicLight->setEnabled(false);
+			m_headlightDynamicLight = nullptr;
+		}
+		return;
+	}
+
 	m_hasHeadlights = false;
 	if (m_renderObject)
 	{
@@ -3979,7 +3981,7 @@ void W3DModelDraw::updateAirGroundIndicator()
 }
 
 //-------------------------------------------------------------------------------------------------
-void W3DModelDraw::hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderObjClass* renderObject)
+void W3DModelDraw::hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderObjClass* renderObject, W3DModelDraw* draw)
 {
 	if (!state || !renderObject)
 		return;
@@ -3999,7 +4001,7 @@ void W3DModelDraw::hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderO
 		{
 			if (it->m_muzzleFlashBone != 0)
 			{
-				it->setMuzzleFlashHidden(renderObject, true);
+				it->setMuzzleFlashHidden(renderObject, true, draw);
 			}
 		}
 	}
@@ -4319,7 +4321,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 	stopClientParticleSystems(TRUE);
 
 	// and always hide muzzle flashes, in case modelstate and model have crossed at the same time
-	hideAllMuzzleFlashes(newState, m_renderObject);
+	hideAllMuzzleFlashes(newState, m_renderObject, this);
 
 	Bool keepAnimation = FALSE;
 #if !RTS_GENERALS
@@ -4503,7 +4505,16 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 
 			if (isHiddenByScript() || draw->isDrawModuleHidden(*this))
 			{
-				m_renderObject->Set_Hidden(TRUE);
+				if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
+				{
+					m_hasPendingHidden = TRUE;
+					m_pendingHiddenValue = TRUE;
+					registerPendingRenderFlush();
+				}
+				else
+				{
+					m_renderObject->Set_Hidden(TRUE);
+				}
 				if (m_shadow)
 					m_shadow->enableShadowRender(FALSE);
 				m_shadowEnabled = FALSE;
@@ -4996,7 +5007,46 @@ void W3DModelDraw::flushPendingTransforms()
 			draw->applyPendingHidden();
 		if (!draw->m_pendingSubObjectHides.empty())
 			draw->applyPendingSubObjectHides();
+		if (!draw->m_pendingBoneHides.empty())
+			draw->applyPendingBoneHides();
+		if (draw->m_hasPendingHeadlightHide)
+			draw->applyPendingHeadlightHide();
 	}
+}
+
+Bool W3DModelDraw::deferBoneHideIfNeeded(RenderObjClass *fullObject, Int boneIndex, Bool hidden)
+{
+	if (!fullObject || fullObject != m_renderObject || !fullObject->Is_In_Scene() || !shouldDeferRenderMutation())
+		return FALSE;
+	m_pendingBoneHides.push_back({boneIndex, hidden});
+	registerPendingRenderFlush();
+	return TRUE;
+}
+
+void W3DModelDraw::applyPendingBoneHides()
+{
+	if (m_pendingBoneHides.empty())
+		return;
+	std::vector<PendingBoneHide> pending;
+	pending.swap(m_pendingBoneHides);
+	if (!m_renderObject)
+		return;
+	for (const auto& entry : pending)
+	{
+		RenderObjClass* childObject = m_renderObject->Get_Sub_Object_On_Bone(0, entry.boneIndex);
+		if (childObject)
+		{
+			childObject->Set_Hidden(entry.hidden);
+			childObject->Release_Ref();
+		}
+	}
+}
+
+void W3DModelDraw::applyPendingHeadlightHide()
+{
+	const Bool hide = m_pendingHeadlightHideValue;
+	m_hasPendingHeadlightHide = FALSE;
+	hideAllHeadlights(hide);
 }
 
 void W3DModelDraw::applyPendingRenderTransform()
@@ -5145,7 +5195,7 @@ Bool W3DModelDraw::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelTo
 		recoil.m_state = WeaponRecoilInfo::RECOIL_START;
 		recoil.m_recoilRate = getW3DModelDrawModuleData()->m_initialRecoil;
 		if (info.m_muzzleFlashBone != 0)
-			info.setMuzzleFlashHidden(m_renderObject, false);
+			info.setMuzzleFlashHidden(m_renderObject, false, this);
 	}
 
 	return handled;

@@ -451,8 +451,8 @@ public:
   //	virtual int						Is_VisibleWithCheatSpy() const								{ return ((Bits&=~0x80) & (IS_VISIBLE); }
 //	virtual void					Set_VisibleWithCheatSpy(int onoff)								{ if (onoff) { Bits |= IS_VISIBLE|0x80; } else { Bits &= ~IS_VISIBLE; } }
 
-	virtual int						Is_Hidden() const														{ return !(Bits & IS_NOT_HIDDEN); }
-	virtual void					Set_Hidden(int onoff)														{ if (onoff) { Bits &= ~IS_NOT_HIDDEN; } else { Bits |= IS_NOT_HIDDEN; } }
+	virtual int Is_Hidden() const { RT_ACCESS_READ_OBJ("RenderObj.visible", this); return !(Bits & IS_NOT_HIDDEN); }
+	virtual void Set_Hidden(int onoff) { RT_ACCESS_WRITE_OBJ("RenderObj.visible", this); if (onoff) { Bits &= ~IS_NOT_HIDDEN; } else { Bits |= IS_NOT_HIDDEN; } }
 	bool Is_Glow_Enabled() const { return (Bits & IS_GLOW_ENABLED) != 0; }
 	bool Is_Glow_Emissive() const { return (Bits & IS_GLOW_EMISSIVE) != 0; }
 	void Enable_Glow(bool emissive)
