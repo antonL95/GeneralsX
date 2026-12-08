@@ -4,6 +4,7 @@
 #include "Common/GameAudio.h"
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/Radar.h"
 #include "Common/RetailScriptAudio.h"
 #include "GameClient/CommandXlat.h"
@@ -1103,6 +1104,37 @@ void LogicEventPlayer::play(const AudioEventInfoAdd& add)
 {
 	if (TheAudio)
 		TheAudio->addAudioEventInfo(add.info);
+}
+
+void LogicEventPlayer::play(const RadarCommand& command)
+{
+	if (!TheRadar)
+		return;
+	switch (command.kind)
+	{
+	case RadarCommand::Kind::NewMap:
+		TheRadar->newMap(TheTerrainLogic);
+		break;
+	case RadarCommand::Kind::RefreshTerrain:
+		TheRadar->refreshTerrain(TheTerrainLogic);
+		break;
+	case RadarCommand::Kind::QueueTerrainRefresh:
+		TheRadar->queueTerrainRefresh();
+		break;
+	case RadarCommand::Kind::ForceOn:
+		TheRadar->forceOn(command.playerIndex, command.flag);
+		break;
+	case RadarCommand::Kind::Hide:
+		TheRadar->hide(command.playerIndex, command.flag);
+		break;
+	case RadarCommand::Kind::ScriptEvent:
+		TheRadar->createScriptEvent(&command.position, command.type);
+		break;
+	case RadarCommand::Kind::PlayerEvent:
+		if (Player* player = ThePlayerList ? ThePlayerList->getNthPlayer(command.playerIndex) : nullptr)
+			TheRadar->createPlayerEvent(player, &command.position, static_cast<RadarEventType>(command.type));
+		break;
+	}
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

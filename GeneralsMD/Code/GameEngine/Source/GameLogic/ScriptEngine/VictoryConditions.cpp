@@ -54,6 +54,7 @@
 #include "GameClient/GameClient.h"
 #include "GameLogic/CastleRules.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptActions.h"
@@ -324,7 +325,7 @@ void VictoryConditions::update()
 				//MessageBoxOk(TheGameText->fetch("GUI:Defeat"), TheGameText->fetch("GUI:LocalDefeat"), nullptr);
 			}
 			m_localPlayerDefeated = true;	// don't check again
-			TheRadar->forceOn(localPlayer->getPlayerIndex(), TRUE);
+			TheGameLogic->postRadarCommand({RadarCommand::Kind::ForceOn, localPlayer->getPlayerIndex(), TRUE});
 			SetInGameChatType( INGAME_CHAT_EVERYONE ); // can't chat to allies after death.  Only to other observers.
 		}
 	}

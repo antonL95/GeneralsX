@@ -2997,7 +2997,7 @@ void ScriptActions::updatePlayerRelationTowardPlayer(const AsciiString& playerSr
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarCreateEvent(Coord3D *pos, Int eventType)
 {
-	TheRadar->createScriptEvent(pos, eventType);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::ScriptEvent, 0, FALSE, *pos, eventType});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3016,7 +3016,7 @@ void ScriptActions::doObjectRadarCreateEvent(const AsciiString& unitName, Int ev
 		return;
 
 	// create event
-	TheRadar->createScriptEvent(pos, eventType);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::ScriptEvent, 0, FALSE, *pos, eventType});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3037,7 +3037,7 @@ void ScriptActions::doTeamRadarCreateEvent(const AsciiString& teamName, Int even
 		return;
 
 	// create event
-	TheRadar->createScriptEvent(pos, eventType);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::ScriptEvent, 0, FALSE, *pos, eventType});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3045,7 +3045,7 @@ void ScriptActions::doTeamRadarCreateEvent(const AsciiString& teamName, Int even
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarDisable()
 {
-	TheRadar->hide(ThePlayerList->getLocalPlayer()->getPlayerIndex(), true);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::Hide, ThePlayerList->getLocalPlayer()->getPlayerIndex(), TRUE});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3053,7 +3053,7 @@ void ScriptActions::doRadarDisable()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarEnable()
 {
-	TheRadar->hide(ThePlayerList->getLocalPlayer()->getPlayerIndex(), false);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::Hide, ThePlayerList->getLocalPlayer()->getPlayerIndex(), FALSE});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4602,7 +4602,7 @@ void ScriptActions::doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarRefresh()
 {
-	TheRadar->refreshTerrain( TheTerrainLogic );
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::RefreshTerrain});
 }
 
 
@@ -5158,7 +5158,7 @@ void ScriptActions::doDestroyAllContained(const AsciiString& unitName, Int damag
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarForceEnable()
 {
-	TheRadar->forceOn(ThePlayerList->getLocalPlayer()->getPlayerIndex(), true);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::ForceOn, ThePlayerList->getLocalPlayer()->getPlayerIndex(), TRUE});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5166,7 +5166,7 @@ void ScriptActions::doRadarForceEnable()
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doRadarRevertNormal()
 {
-	TheRadar->forceOn(ThePlayerList->getLocalPlayer()->getPlayerIndex(), false);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::ForceOn, ThePlayerList->getLocalPlayer()->getPlayerIndex(), FALSE});
 }
 
 //-------------------------------------------------------------------------------------------------

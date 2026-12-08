@@ -898,3 +898,11 @@ void GameLogic::addAudioEventInfo(DynamicAudioEventInfo* info)
 	else
 		LogicEventPlayer::play(add);
 }
+
+void GameLogic::postRadarCommand(const RadarCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}

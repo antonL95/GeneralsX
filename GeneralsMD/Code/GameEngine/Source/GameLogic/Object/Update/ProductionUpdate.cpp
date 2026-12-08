@@ -1124,7 +1124,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			TheInGameUI->message( msg );
 
 			// upgrades are a more rare event, play a nifty radar event thingy
-			TheRadar->createEvent( us->getPosition(), RADAR_EVENT_UPGRADE );
+			TheGameLogic->createRadarEvent( *us->getPosition(), RADAR_EVENT_UPGRADE );
 
 			//Play the sound for the upgrade, because we just built it!
 			AudioEventRTS sound = *upgrade->getResearchCompleteSound();

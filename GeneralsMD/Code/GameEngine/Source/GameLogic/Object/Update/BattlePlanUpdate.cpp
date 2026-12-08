@@ -48,6 +48,7 @@
 #include "GameClient/ControlBar.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectIter.h"
@@ -533,9 +534,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 		{
 
 			// play a radar blip showing the battle plan change in the color of the
-			TheRadar->createPlayerEvent( obj->getControllingPlayer(),
-																	 obj->getPosition(),
-																	 RADAR_EVENT_BATTLE_PLAN );
+			if (const Player* owner = obj->getControllingPlayer())
+				TheGameLogic->postRadarCommand({RadarCommand::Kind::PlayerEvent, owner->getPlayerIndex(), FALSE, *obj->getPosition(), RADAR_EVENT_BATTLE_PLAN});
 
 			//this is now handled with ShroudRevealToAllRange in thingTemplate
 			//createVisionObject();

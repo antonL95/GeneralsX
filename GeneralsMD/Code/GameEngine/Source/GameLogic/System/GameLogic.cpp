@@ -1929,7 +1929,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	}
 
 	// set the radar as on a new map
-	TheRadar->newMap( TheTerrainLogic );
+	postRadarCommand({RadarCommand::Kind::NewMap});
 
 	// TheSuperHackers @tweak Force on radar for all observers.
 	for (Int i = 0; i < MAX_PLAYER_COUNT; ++i)
@@ -1937,7 +1937,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		Player *player = ThePlayerList->getNthPlayer(i);
 		if (player->isPlayerObserver())
 		{
-			TheRadar->forceOn(i, TRUE);
+			postRadarCommand({RadarCommand::Kind::ForceOn, i, TRUE});
 		}
 	}
 
@@ -2025,7 +2025,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	updateLoadProgress(LOAD_PROGRESS_POST_BRIDGE_LOAD);
 
 	// refresh the radar to reflect loaded bridges
-	TheRadar->refreshTerrain( TheTerrainLogic );
+	postRadarCommand({RadarCommand::Kind::RefreshTerrain});
 
 	// tell the AI about it
 	// Note that it is important that the pathfinder be called before the map objects are loaded.

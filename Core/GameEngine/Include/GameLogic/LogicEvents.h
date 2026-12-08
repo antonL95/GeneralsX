@@ -643,6 +643,16 @@ struct AudioEventInfoAdd
 	DynamicAudioEventInfo* info = nullptr;
 };
 
+struct RadarCommand
+{
+	enum class Kind { NewMap, RefreshTerrain, QueueTerrainRefresh, ForceOn, Hide, ScriptEvent, PlayerEvent };
+	Kind kind = Kind::RefreshTerrain;
+	Int playerIndex = 0;
+	Bool flag = FALSE;
+	Coord3D position{};
+	Int type = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -723,7 +733,8 @@ using LogicEvent = std::variant<
 	AudioPause,
 	AudioScriptMusic,
 	AudioUpdate,
-	AudioEventInfoAdd>;
+	AudioEventInfoAdd,
+	RadarCommand>;
 
 class LogicEventBuffer
 {
@@ -830,5 +841,6 @@ void play(const AudioPause& change);
 void play(const AudioScriptMusic& command);
 void play(const AudioUpdate& update);
 void play(const AudioEventInfoAdd& add);
+void play(const RadarCommand& command);
 void play(const LogicEvent& event);
 }

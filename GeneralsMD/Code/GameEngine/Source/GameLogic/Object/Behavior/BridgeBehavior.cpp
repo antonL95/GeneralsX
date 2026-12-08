@@ -42,6 +42,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
@@ -697,7 +698,7 @@ void BridgeBehavior::onBodyDamageStateChange( const DamageInfo* damageInfo,
 	// often because it's expensive to refresh the terrain
 	//
 	if( oldState == BODY_RUBBLE || newState == BODY_RUBBLE )
-		TheRadar->queueTerrainRefresh();
+		TheGameLogic->postRadarCommand({RadarCommand::Kind::QueueTerrainRefresh});
 
 }
 

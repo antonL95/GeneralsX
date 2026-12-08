@@ -56,6 +56,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/RetailWallMesh.h"
@@ -2698,7 +2699,7 @@ void TerrainLogic::setActiveBoundary(Int newActiveBoundary)
 
 	ThePartitionManager->reset();
 	ThePartitionManager->init();
-	TheRadar->newMap(TheTerrainLogic);
+	TheGameLogic->postRadarCommand({RadarCommand::Kind::NewMap});
 
 	ThePartitionManager->restoreFoggedCells(partitionStore, FALSE);
 
