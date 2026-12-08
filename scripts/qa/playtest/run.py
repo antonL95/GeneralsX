@@ -123,6 +123,9 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
         PLAYTEST_RENDER_FROM=str(render_from),
     )
     env.update(checks.get("render_env", {}))
+    render_thread = env.get("PLAYTEST_RENDER_THREAD", "on")
+    if render_thread not in ("on", "off"):
+        raise ValueError("PLAYTEST_RENDER_THREAD must be on or off")
     for frame in frames:
         env[f"PLAYTEST_PNG_{frame}"] = str(output / f"frame-{frame:04d}.png")
     timeout = env.get("PLAYTEST_TIMEOUT_SECONDS", str(checks.get("engine_timeout", 225)))
@@ -135,6 +138,8 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
         "-yres", str(height), "-noFPSLimit", "-noaudio", "-nomusic", "-novideo", "-noshellmap",
         "-mod", str(INSTALL / "aotr"), "-bfme2", str(INSTALL / "bfme2"), "-file", str(map_path),
     ]
+    if render_thread == "off":
+        argv.append("-norenderthread")
     log = output / "session.log"
     with log.open("wb") as stream:
         status = subprocess.run(argv, cwd=INSTALL / "rotwk", env=env, stdout=stream,
@@ -147,6 +152,9 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
             print("\n".join(line for line in lines[:-40] if line.startswith("TEST render-time ")), file=sys.stderr)
         print("\n".join(lines[-40:]), file=sys.stderr)
         raise RuntimeError(f"Engine session failed (exit {status}, expected quit frame {end_frame})")
+    expected_render_thread = f"RENDER_THREAD {render_thread}"
+    if expected_render_thread not in log_text.splitlines():
+        raise RuntimeError(f"Expected {expected_render_thread} in the session log")
     if env.get("PLAYTEST_PIN_DYNAMIC_LOD") == "1" and "TEST dynamic-lod-pinned VeryHigh skip-mask=0" not in log_text:
         raise RuntimeError("Dynamic LOD was not pinned to VeryHigh with particle skipping disabled")
     for camera_frame in camera_frames:
@@ -223,9 +231,16 @@ def main():
                 archive.add(path, arcname=path.name)
 
 
+def missing_captures(output: Path, frames: list[int]) -> list[int]:
+    return [frame for frame in frames if not (output / f"frame-{frame:04d}.png").is_file()]
+
+
 def render_variant(build, output, state, scenario, checks, resolution=(WIDTH, HEIGHT)):
     render(build, output, state, *scenario, checks, resolution)
     frames = scenario[1]
+    missing = missing_captures(output, frames)
+    if missing:
+        raise RuntimeError(f"Missing captures for frames {' '.join(map(str, missing))}")
     if "check_captures" in checks:
         checks["check_captures"](output, frames)
     make_media(output, frames, resolution)
