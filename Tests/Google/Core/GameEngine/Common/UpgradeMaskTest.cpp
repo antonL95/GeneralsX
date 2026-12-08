@@ -73,3 +73,10 @@ TEST(UpgradeMaskTest, IncludesHighBitsOnlyAboveLegacyCapacity)
 	EXPECT_EQ(foldUpgradeMask(&empty, 64), foldUpgradeMask(&withHighBit, 64));
 	EXPECT_NE(foldUpgradeMask(&empty, fullCrcBytes), foldUpgradeMask(&withHighBit, fullCrcBytes));
 }
+
+TEST(UpgradeMaskTest, RoomEndsAtCapacity)
+{
+	EXPECT_TRUE(ZeroHourUpgradeMaskLayout::hasRoomFor(1151));
+	EXPECT_FALSE(ZeroHourUpgradeMaskLayout::hasRoomFor(1152));
+	EXPECT_TRUE(ZeroHourUpgradeMaskLayout::hasRoomFor(980));
+}

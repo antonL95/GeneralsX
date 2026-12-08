@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
+#include "GameLogic/Module/FlightPathLimits.h"
 
 #include <algorithm>
 #include <limits>
@@ -843,6 +844,12 @@ void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferReal(&m_flightTurn);
 			x->xferUnsignedInt(&m_nextSpeedFrame);
 			x->xferUnsignedInt(&m_followThroughUntil);
+			if (x->getXferMode() == XFER_LOAD)
+			{
+				m_flightPointCount = FlightPathLimits::loadedPointCount(m_flightPointCount, MAX_FLIGHT_POINTS);
+				if (m_flightPointCount == 0)
+					clearFlightPath();
+			}
 		}, [this]
 		{
 			clearFlightPath();

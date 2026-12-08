@@ -43,6 +43,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RetailConditionMatchTest.cpp
     GameEngine/Common/DrawScriptTest.cpp
     GameEngine/Common/UpgradeMaskTest.cpp
+    GameEngine/Common/FlightPathLimitsTest.cpp
     GameEngine/Common/MapPlayerRosterTest.cpp
     GameEngine/Common/PlayerTemplateRulesTest.cpp
     GameEngine/Common/BfmeAssetPathTest.cpp

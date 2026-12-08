@@ -32,6 +32,8 @@
 
 #define DEFINE_VETERANCY_NAMES
 #include "Common/Upgrade.h"
+#include "Common/ZeroHourUpgradeMaskLayout.h"
+#include <cstdio>
 #include "Common/INIAudit.h"
 #include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailSkirmishSpending.h"
@@ -440,6 +442,12 @@ UpgradeTemplate *UpgradeCenter::newUpgrade( const AsciiString& name )
 	newUpgrade->setUpgradeNameKey( TheNameKeyGenerator->nameToKey( name ) );
 
 	// Make a unique bitmask for this new template by keeping track of what bits have been assigned
+	if (!ZeroHourUpgradeMaskLayout::hasRoomFor(m_nextTemplateMaskBit))
+	{
+		char buffer[96];
+		std::snprintf(buffer, sizeof(buffer), "Too many upgrades: %d of %d", m_nextTemplateMaskBit + 1, UPGRADE_MAX_COUNT);
+		RELEASE_CRASH(buffer);
+	}
 	UpgradeMaskType newMask;
 	newMask.set( m_nextTemplateMaskBit );
 	m_nextTemplateMaskBit++;
