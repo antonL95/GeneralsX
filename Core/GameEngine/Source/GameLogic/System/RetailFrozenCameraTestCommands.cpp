@@ -24,8 +24,11 @@ void rotateFrozen(const RetailTestCommands::Context &ctx)
 	auto *freeze = newInstance(ScriptAction)(ScriptAction::CAMERA_MOD_FREEZE_TIME);
 	TheScriptEngine->friend_executeAction(freeze);
 	deleteInstance(freeze);
-	std::fprintf(stderr, "TEST frozen-camera start frame=%u frozen=%d moving=%d\n", ctx.frame,
-		TheTacticalView->isTimeFrozen(), !TheTacticalView->isCameraMovementFinished());
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame]()
+	{
+		std::fprintf(stderr, "TEST frozen-camera start frame=%u frozen=%d moving=%d\n", frame,
+			TheTacticalView->isTimeFrozen(), !TheTacticalView->isCameraMovementFinished());
+	});
 }
 
 void probeFrozen(const RetailTestCommands::Context &ctx)
