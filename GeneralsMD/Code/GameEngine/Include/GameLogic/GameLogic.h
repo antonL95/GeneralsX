@@ -203,6 +203,8 @@ public:
 	void copyDrawableShroudStatus(DrawableID targetDrawableID, ObjectID sourceObjectID);
 	void setDrawableModelConditions(const DrawableModelConditions& change);
 	void applyDrawablePendingModelConditions(ObjectID id);
+	void setDrawableWeaponTiming(ObjectID id, UnsignedInt frames);
+	void setDrawableSupplyStatus(ObjectID id, Int maxSupply, Int currentSupply);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

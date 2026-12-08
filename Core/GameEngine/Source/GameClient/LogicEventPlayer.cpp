@@ -889,6 +889,22 @@ void LogicEventPlayer::play(const DrawableApplyPendingModelConditions& apply)
 		drawable->applyPendingModelConditions();
 }
 
+void LogicEventPlayer::play(const DrawableWeaponTiming& timing)
+{
+	Object* object = TheGameLogic->findObjectByID(timing.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->setWeaponTimingDuration(timing.frames);
+}
+
+void LogicEventPlayer::play(const DrawableSupplyStatus& supply)
+{
+	Object* object = TheGameLogic->findObjectByID(supply.objectID);
+	Drawable* drawable = object ? object->getDrawable() : nullptr;
+	if (drawable)
+		drawable->updateDrawableSupplyStatus(supply.maxSupply, supply.currentSupply);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

@@ -491,6 +491,19 @@ struct DrawableApplyPendingModelConditions
 	ObjectID objectID = INVALID_ID;
 };
 
+struct DrawableWeaponTiming
+{
+	ObjectID objectID = INVALID_ID;
+	UnsignedInt frames = 0;
+};
+
+struct DrawableSupplyStatus
+{
+	ObjectID objectID = INVALID_ID;
+	Int maxSupply = 0;
+	Int currentSupply = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -549,7 +562,9 @@ using LogicEvent = std::variant<
 	BridgeChangedEvent,
 	CameraAreaConstraintRecalcEvent,
 	DrawableModelConditions,
-	DrawableApplyPendingModelConditions>;
+	DrawableApplyPendingModelConditions,
+	DrawableWeaponTiming,
+	DrawableSupplyStatus>;
 
 class LogicEventBuffer
 {
@@ -634,5 +649,7 @@ void play(const CameraShakeEvent& shake);
 void play(const DrawableCopyShroudStatus& shroud);
 void play(const DrawableModelConditions& change);
 void play(const DrawableApplyPendingModelConditions& apply);
+void play(const DrawableWeaponTiming& timing);
+void play(const DrawableSupplyStatus& supply);
 void play(const LogicEvent& event);
 }

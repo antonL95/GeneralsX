@@ -702,3 +702,21 @@ void GameLogic::applyDrawablePendingModelConditions(ObjectID id)
 	else
 		LogicEventPlayer::play(apply);
 }
+
+void GameLogic::setDrawableWeaponTiming(ObjectID id, UnsignedInt frames)
+{
+	const DrawableWeaponTiming timing{id, frames};
+	if (buffersClientEvents())
+		m_clientEvents->append(timing);
+	else
+		LogicEventPlayer::play(timing);
+}
+
+void GameLogic::setDrawableSupplyStatus(ObjectID id, Int maxSupply, Int currentSupply)
+{
+	const DrawableSupplyStatus supply{id, maxSupply, currentSupply};
+	if (buffersClientEvents())
+		m_clientEvents->append(supply);
+	else
+		LogicEventPlayer::play(supply);
+}

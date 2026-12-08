@@ -1703,7 +1703,7 @@ void Object::updateSupplyStatus(Int maxSupply, Int currentSupply)
 {
 	m_visualModelConditions.set(MODELCONDITION_CARRYING, currentSupply > 0);
 	if (m_drawable)
-		m_drawable->updateDrawableSupplyStatus(maxSupply, currentSupply);
+		TheGameLogic->setDrawableSupplyStatus(getID(), maxSupply, currentSupply);
 }
 
 void Object::notifyLuaModelConditionChange(const ModelConditionFlags& previous)
@@ -6325,7 +6325,7 @@ void Object::adjustModelConditionForWeaponStatus()
 				if (i == m_weaponSet.getCurWeaponSlot())
 				{
 					const Bool timed = conditionToSet == WSF_PREATTACK || conditionToSet == WSF_FIRING;
-					m_drawable->setWeaponTimingDuration(timed ? weaponTimingFrames(w, conditionToSet, now) : 0);
+					TheGameLogic->setDrawableWeaponTiming(getID(), timed ? weaponTimingFrames(w, conditionToSet, now) : 0);
 				}
 			}
 			notifyLuaModelConditionChange(previous);
@@ -6335,7 +6335,7 @@ void Object::adjustModelConditionForWeaponStatus()
 			m_drawable->updateDrawableClipStatus( w->getRemainingAmmo(), w->getClipSize(), w->getWeaponSlot() );
 			if (retail && conditionToSet == WSF_FIRING && i == m_weaponSet.getCurWeaponSlot() && w->getLastShotFrame() == now)
 			{
-				m_drawable->setWeaponTimingDuration(weaponTimingFrames(w, conditionToSet, now));
+				TheGameLogic->setDrawableWeaponTiming(getID(), weaponTimingFrames(w, conditionToSet, now));
 			}
 			else if (!retail && conditionToSet != WSF_INVALID && conditionToSet != m_lastWeaponCondition[i])
 			{
