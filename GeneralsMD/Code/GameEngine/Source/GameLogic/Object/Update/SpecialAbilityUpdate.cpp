@@ -1998,11 +1998,6 @@ void SpecialAbilityUpdate::finishAbility()
 	  	ai->aiIdle(CMD_FROM_AI);
 	}
 
-	//// Emit finished sound //Moved to StartPacking(), thank you, ML
-	//AudioEventRTS event = *getObject()->getTemplate()->getVoiceTaskComplete();
-	//event.setObjectID(getObject()->getID());
-	//TheAudio->addAudioEvent(&event);
-
 	onExit( false );
 }
 

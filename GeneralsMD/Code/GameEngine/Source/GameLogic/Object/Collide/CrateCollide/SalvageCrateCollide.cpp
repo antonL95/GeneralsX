@@ -103,19 +103,10 @@ Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 		soundToPlay.setObjectID( other->getID() );
 		TheGameLogic->playSound(soundToPlay);
 
-		//Play the unit voice acknowledgement for upgrading weapons.
-		//Already handled by the "move order"
-		//const AudioEventRTS *soundToPlayPtr = other->getTemplate()->getPerUnitSound( "VoiceSalvage" );
-		//soundToPlay = *soundToPlayPtr;
-		//soundToPlay.setObjectID( other->getID() );
-		//TheAudio->addAudioEvent( &soundToPlay );
 	}
 	else if( eligibleForLevel( other ) && testLevelChance() )
 	{
 		doLevelGain( other );
-
-		//Sound will play in
-		//soundToPlay = TheAudio->getMiscAudio()->m_unitPromoted;
 	}
 	else // just assume the testMoneyChance
 	{
