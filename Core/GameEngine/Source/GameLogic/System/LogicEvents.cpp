@@ -809,3 +809,11 @@ void GameLogic::setDrawableCaption(DrawableID id, const UnicodeString& text)
 	else
 		LogicEventPlayer::play(caption);
 }
+
+void GameLogic::releaseDrawablePassenger(const DrawablePassengerRelease& release)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(release);
+	else
+		LogicEventPlayer::play(release);
+}

@@ -8,6 +8,7 @@
 #include "Common/ModelState.h"
 #include "Common/UnicodeString.h"
 #include "GameLogic/Damage.h"
+#include "WWMath/matrix3d.h"
 #include "GameClient/FXPlayback.h"
 #include "GameClient/RetailEva.h"
 
@@ -572,6 +573,16 @@ struct DrawableCaption
 	UnicodeString text;
 };
 
+struct DrawablePassengerRelease
+{
+	ObjectID passenger = INVALID_ID;
+	ObjectID carrier = INVALID_ID;
+	Matrix3D start{true};
+	AsciiString bone;
+	Bool forceOrientation = FALSE;
+	Real snappyness = 0.0f;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -642,7 +653,8 @@ using LogicEvent = std::variant<
 	DrawableOclFadeInherit,
 	DrawableImpactFXTrigger,
 	DrawableAmbientSound,
-	DrawableCaption>;
+	DrawableCaption,
+	DrawablePassengerRelease>;
 
 class LogicEventBuffer
 {
@@ -739,5 +751,6 @@ void play(const DrawableOclFadeInherit& inherit);
 void play(const DrawableImpactFXTrigger& impact);
 void play(const DrawableAmbientSound& sound);
 void play(const DrawableCaption& caption);
+void play(const DrawablePassengerRelease& release);
 void play(const LogicEvent& event);
 }

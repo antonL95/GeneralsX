@@ -4844,12 +4844,12 @@ static void applyPassengerBone(const Object& carrier, const AsciiString& bone, B
 		transform.Set_Translation(boneTransform.Get_Translation());
 }
 
-void Drawable::releaseRetailPassenger(const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness)
+void Drawable::releaseRetailPassenger(const Matrix3D& start, const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness)
 {
 	m_passengerReleaseSnap = std::clamp(snappyness, 0.0f, 1.0f);
 	if (m_passengerReleaseSnap >= 1.0f)
 		return;
-	m_passengerReleaseTransform = *getTransformMatrix();
+	m_passengerReleaseTransform = start;
 	applyPassengerBone(carrier, bone, forceOrientation, m_passengerReleaseTransform);
 	m_passengerReleaseFrame = TheGameLogic->getFrame();
 }

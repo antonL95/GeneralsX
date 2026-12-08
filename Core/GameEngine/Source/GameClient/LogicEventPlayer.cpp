@@ -1009,6 +1009,15 @@ void LogicEventPlayer::play(const DrawableCaption& caption)
 		drawable->setCaptionText(caption.text);
 }
 
+void LogicEventPlayer::play(const DrawablePassengerRelease& release)
+{
+	Object* passenger = TheGameLogic->findObjectByID(release.passenger);
+	const Object* carrier = TheGameLogic->findObjectByID(release.carrier);
+	Drawable* drawable = passenger ? passenger->getDrawable() : nullptr;
+	if (drawable && carrier)
+		drawable->releaseRetailPassenger(release.start, *carrier, release.bone, release.forceOrientation, release.snappyness);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct DrawablePassengerRelease;
 struct DrawableAmbientSound;
 enum RetailDamageFXTrigger : Int;
 struct RGBColor;
@@ -217,6 +218,7 @@ public:
 	void setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger trigger);
 	void controlDrawableAmbientSound(const DrawableAmbientSound& sound);
 	void setDrawableCaption(DrawableID id, const UnicodeString& text);
+	void releaseDrawablePassenger(const DrawablePassengerRelease& release);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

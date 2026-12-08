@@ -472,7 +472,7 @@ public:
 
 	const Matrix3D *getTransformMatrix() const;	///< return the world transform
 	void interpolateRetailPosition(const Coord3D& previous, const Coord3D& destination, UnsignedInt duration);
-	void releaseRetailPassenger(const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness);
+	void releaseRetailPassenger(const Matrix3D& start, const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness);
 	void applyRetailPassengerTransform(Matrix3D& transform) const;
 	void applyRetailMotionSmoothing(Matrix3D& transform);
 	void traceRetailSmoothing(const Vector3& next, UnsignedInt frame) const;

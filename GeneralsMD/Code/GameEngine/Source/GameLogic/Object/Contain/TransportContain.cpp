@@ -50,6 +50,7 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "Common/ModuleFactory.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
@@ -509,8 +510,8 @@ void TransportContain::onRemoving( Object *rider )
 	const TransportContainModuleData* d = getTransportContainModuleData();
 	if (const AsciiString* bone = getPassengerBone(rider->getID()))
 	{
-		if (Drawable* draw = rider->getDrawable(); draw && !isEnclosingContainerFor(rider))
-			draw->releaseRetailPassenger(*getObject(), *bone, forcePassengerOrientation(), d->m_releaseSnappyness);
+		if (rider->getDrawable() && !isEnclosingContainerFor(rider))
+			TheGameLogic->releaseDrawablePassenger({rider->getID(), getObject()->getID(), *rider->getTransformMatrix(), *bone, forcePassengerOrientation(), d->m_releaseSnappyness});
 	}
 	OpenContain::onRemoving(rider);
 	updatePassengerWeaponSet();
