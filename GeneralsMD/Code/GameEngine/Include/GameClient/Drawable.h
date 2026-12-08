@@ -476,9 +476,6 @@ public:
 	void interpolateRetailPosition(const Coord3D& previous, const Coord3D& destination, UnsignedInt duration);
 	void releaseRetailPassenger(const Matrix3D& start, const Object& carrier, const AsciiString& bone, Bool forceOrientation, Real snappyness);
 	void applyRetailPassengerTransform(Matrix3D& transform) const;
-	void applyRetailMotionSmoothing(Matrix3D& transform);
-	void traceRetailSmoothing(const Vector3& next, UnsignedInt frame) const;
-	Vector3 retailSmoothingNextPoint(const Vector3& previous, const Vector3& current, UnsignedInt frame) const;
 
 	void draw();													///< render the drawable to the given view
 	void updateDrawable(Real timeScale);														///< update the drawable
@@ -873,17 +870,6 @@ private:
 		UnsignedInt duration = 0;
 	};
 	RetailPositionInterpolation m_retailPositionInterpolation;
-	struct RetailMotionHistory
-	{
-		Vector3 earlier;
-		Vector3 previous;
-		Vector3 current;
-		Matrix3D previousTransform{true};
-		Matrix3D currentTransform{true};
-		UnsignedInt frame = 0;
-		Bool valid = FALSE;
-	};
-	RetailMotionHistory m_retailMotionHistory;
 	Matrix3D m_passengerReleaseTransform{true};
 	UnsignedInt m_passengerReleaseFrame = 0;
 	Real m_passengerReleaseSnap = 1.0f;
