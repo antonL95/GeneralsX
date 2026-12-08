@@ -836,3 +836,47 @@ UnsignedInt GameLogic::startSound(const AudioEventRTS& sound)
 		LogicEventPlayer::play(start);
 	return start.handle;
 }
+
+void GameLogic::setAudioVolume(Real volume, AudioAffect affect)
+{
+	const AudioSetVolume change{volume, affect};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::setAudioEventEnabled(const AsciiString& name, Bool enable)
+{
+	const AudioEventEnabled enabled{name, enable};
+	if (buffersClientEvents())
+		m_clientEvents->append(enabled);
+	else
+		LogicEventPlayer::play(enabled);
+}
+
+void GameLogic::removeDisabledAudioEvents()
+{
+	const AudioRemoveDisabled removal{};
+	if (buffersClientEvents())
+		m_clientEvents->append(removal);
+	else
+		LogicEventPlayer::play(removal);
+}
+
+void GameLogic::pauseAudio(AudioAffect affect, Bool pause)
+{
+	const AudioPause change{affect, pause};
+	if (buffersClientEvents())
+		m_clientEvents->append(change);
+	else
+		LogicEventPlayer::play(change);
+}
+
+void GameLogic::controlScriptAudio(const AudioScriptMusic& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}

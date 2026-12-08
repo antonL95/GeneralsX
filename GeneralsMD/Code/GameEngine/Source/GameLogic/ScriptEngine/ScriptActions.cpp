@@ -368,7 +368,8 @@ void ScriptActions::doPlaySoundEffect(const AsciiString& sound)
 	AudioEventRTS audioEvent(sound);
 	audioEvent.setIsLogicalAudio(true);
 	audioEvent.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
-	TheAudio->addAudioEvent( &audioEvent );
+	audioEvent.captureLogicalSeed();
+	TheGameLogic->playSound( audioEvent );
 }
 
 
@@ -385,7 +386,8 @@ void ScriptActions::doPlaySoundEffectAt(const AsciiString& sound, const AsciiStr
 	AudioEventRTS audioEvent(sound, way->getLocation());
 	audioEvent.setIsLogicalAudio(true);
 	audioEvent.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
-	TheAudio->addAudioEvent( &audioEvent );
+	audioEvent.captureLogicalSeed();
+	TheGameLogic->playSound( audioEvent );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2879,7 +2881,7 @@ void ScriptActions::doSoundPlayFromNamed(const AsciiString& soundName, const Asc
 	AudioEventRTS sound(soundName, unit->getID());
 	if (const Player* owner = unit->getControllingPlayer())
 		sound.setPlayerIndex(owner->getPlayerIndex());
-	TheAudio->addAudioEvent(&sound);
+	TheGameLogic->playSound(sound);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2895,7 +2897,8 @@ void ScriptActions::doSpeechPlay(const AsciiString& speechName, Bool allowOverla
 	speech.setIsLogicalAudio(true);
 	speech.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
 	speech.setUninterruptible(!allowOverlap);
-	TheAudio->addAudioEvent(&speech);
+	speech.captureLogicalSeed();
+	TheGameLogic->playSound(speech);
 
 
 	AsciiString subtitleLabel("DIALOGEVENT:");
@@ -4026,7 +4029,7 @@ void ScriptActions::doAudioSetVolume(AudioAffect whichToAffect, Real newVolumeLe
 		newVolumeLevel = 1.0f;
 	}
 
-	TheAudio->setVolume(newVolumeLevel, whichToAffect);
+	TheGameLogic->setAudioVolume(newVolumeLevel, whichToAffect);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5242,13 +5245,13 @@ void ScriptActions::doSetWarehouseValue( const AsciiString& warehouseName, Int c
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSoundEnableType( const AsciiString& soundEventName, Bool enable )
 {
-	TheAudio->setAudioEventEnabled(soundEventName, enable);
+	TheGameLogic->setAudioEventEnabled(soundEventName, enable);
 }
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSoundRemoveAllDisabled()
 {
-	TheAudio->removeDisabledEvents();
+	TheGameLogic->removeDisabledAudioEvents();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6996,39 +6999,71 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			AudioEventRTS sound(pAction->getParameter(0)->getString(), unit->getID());
 			if (const Player* listener = ThePlayerList->getLocalPlayer())
 				sound.setPlayerIndex(listener->getPlayerIndex());
-			TheAudio->addAudioEvent(&sound);
+			TheGameLogic->playSound(sound);
 			return;
 		}
 		case ScriptAction::AUDIO_SET_REVERB_ROOM_TYPE:
 			if (TheAudio)
-				TheAudio->getScriptAudio().setRoom(pAction->getParameter(0)->getString());
+			{
+				AudioScriptMusic command;
+				command.kind = AudioScriptMusic::Kind::SetRoom;
+				command.name = pAction->getParameter(0)->getString();
+				TheGameLogic->controlScriptAudio(command);
+			}
 			return;
 		case ScriptAction::AUDIO_SET_REVERB_SUPPRESSION_POLYGON:
 			if (TheAudio)
 			{
 				const auto* polygon = TheScriptEngine->getQualifiedTriggerAreaByName(pAction->getParameter(0)->getString());
 				if (polygon)
-					TheAudio->getScriptAudio().setSuppression(polygon->getTriggerName(), pAction->getParameter(1)->getReal());
+				{
+					AudioScriptMusic command;
+					command.kind = AudioScriptMusic::Kind::SetSuppression;
+					command.name = polygon->getTriggerName();
+					command.value = pAction->getParameter(1)->getReal();
+					TheGameLogic->controlScriptAudio(command);
+				}
 			}
 			return;
 		case ScriptAction::AUDIO_MAKE_SOUND_IMMUNE_TO_FADE:
 			if (TheAudio)
-				TheAudio->getScriptAudio().makeFadeImmune(pAction->getParameter(0)->getString());
+			{
+				AudioScriptMusic command;
+				command.kind = AudioScriptMusic::Kind::MakeFadeImmune;
+				command.name = pAction->getParameter(0)->getString();
+				TheGameLogic->controlScriptAudio(command);
+			}
 			return;
 		case ScriptAction::AUDIO_MAKE_SOUND_SUBJECT_TO_FADE:
 			if (TheAudio)
-				TheAudio->getScriptAudio().makeFadeSubject(pAction->getParameter(0)->getString());
+			{
+				AudioScriptMusic command;
+				command.kind = AudioScriptMusic::Kind::MakeFadeSubject;
+				command.name = pAction->getParameter(0)->getString();
+				TheGameLogic->controlScriptAudio(command);
+			}
 			return;
 		case ScriptAction::AUDIO_MAKE_ALL_SOUNDS_SUBJECT_TO_FADE:
 			if (TheAudio)
-				TheAudio->getScriptAudio().clearFadeImmunity();
+			{
+				AudioScriptMusic command;
+				command.kind = AudioScriptMusic::Kind::ClearFadeImmunity;
+				TheGameLogic->controlScriptAudio(command);
+			}
 			return;
 		case ScriptAction::AUDIO_FADE_VOLUME:
 			if (TheAudio)
-				TheAudio->getScriptAudio().fade(pAction->getParameter(0)->getReal(),
-					pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getReal(),
-					pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getReal(),
-					TheGameLogic->getFrame());
+			{
+				AudioScriptMusic command;
+				command.kind = AudioScriptMusic::Kind::Fade;
+				command.start = pAction->getParameter(0)->getReal();
+				command.target = pAction->getParameter(1)->getReal();
+				command.attack = pAction->getParameter(2)->getReal();
+				command.hold = pAction->getParameter(3)->getReal();
+				command.release = pAction->getParameter(4)->getReal();
+				command.frame = TheGameLogic->getFrame();
+				TheGameLogic->controlScriptAudio(command);
+			}
 			return;
 		case ScriptAction::AUDIO_POP_MUSIC:
 		case ScriptAction::MUSIC_SCRIPT_POP_MUSIC:
@@ -7757,10 +7792,10 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			}
 			return;
 		case ScriptAction::SUSPEND_BACKGROUND_SOUNDS:
-			TheAudio->pauseAudio(AudioAffect_Sound);
+			TheGameLogic->pauseAudio(AudioAffect_Sound, TRUE);
 			return;
 		case ScriptAction::RESUME_BACKGROUND_SOUNDS:
-			TheAudio->resumeAudio(AudioAffect_Sound);
+			TheGameLogic->pauseAudio(AudioAffect_Sound, FALSE);
 			return;
 		case ScriptAction::PLAY_SOUND_EFFECT_AT:
 			doPlaySoundEffectAt(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
@@ -7807,10 +7842,10 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			if (TheAudio)
 			{
 				AudioEventRTS screenAudio("Gui_VictoryScreen");
-				TheAudio->addAudioEvent(&screenAudio);
+				TheGameLogic->playSound(screenAudio);
 				const Bool isEvil = localPlayer->getPlayerTemplate() && localPlayer->getPlayerTemplate()->isEvil();
 				AudioEventRTS cheerAudio(isEvil ? "Gui_VictoryCheerEvil" : "Gui_VictoryCheerGood");
-				TheAudio->addAudioEvent(&cheerAudio);
+				TheGameLogic->playSound(cheerAudio);
 			}
 			if (TheGameText)
 			{

@@ -20,6 +20,7 @@ enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
 class Drawable;
+enum AudioAffect CPP_11(: Int);
 class DynamicAudioEventInfo;
 class ParticleSystemTemplate;
 
@@ -597,6 +598,42 @@ struct AudioStart
 	AudioEventRTS sound;
 };
 
+struct AudioSetVolume
+{
+	Real volume = 0.0f;
+	AudioAffect affect = static_cast<AudioAffect>(0);
+};
+
+struct AudioEventEnabled
+{
+	AsciiString name;
+	Bool enable = TRUE;
+};
+
+struct AudioRemoveDisabled
+{
+};
+
+struct AudioPause
+{
+	AudioAffect affect = static_cast<AudioAffect>(0);
+	Bool pause = TRUE;
+};
+
+struct AudioScriptMusic
+{
+	enum class Kind { SetRoom, SetSuppression, MakeFadeImmune, MakeFadeSubject, ClearFadeImmunity, Fade };
+	Kind kind = Kind::SetRoom;
+	AsciiString name;
+	Real value = 0.0f;
+	Real start = 0.0f;
+	Real target = 0.0f;
+	Real attack = 0.0f;
+	Real hold = 0.0f;
+	Real release = 0.0f;
+	UnsignedInt frame = 0;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -670,7 +707,12 @@ using LogicEvent = std::variant<
 	DrawableCaption,
 	DrawablePassengerRelease,
 	DrawablePositionSpan,
-	AudioStart>;
+	AudioStart,
+	AudioSetVolume,
+	AudioEventEnabled,
+	AudioRemoveDisabled,
+	AudioPause,
+	AudioScriptMusic>;
 
 class LogicEventBuffer
 {
@@ -770,5 +812,10 @@ void play(const DrawableCaption& caption);
 void play(const DrawablePassengerRelease& release);
 void play(const DrawablePositionSpan& span);
 void play(const AudioStart& start);
+void play(const AudioSetVolume& change);
+void play(const AudioEventEnabled& enabled);
+void play(const AudioRemoveDisabled& removal);
+void play(const AudioPause& change);
+void play(const AudioScriptMusic& command);
 void play(const LogicEvent& event);
 }

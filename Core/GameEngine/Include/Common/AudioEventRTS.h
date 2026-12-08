@@ -29,11 +29,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 
 #include "Common/AsciiString.h"
 #include "Common/GameAudio.h"
 #include "Common/GameMemory.h"
 #include "Common/GameType.h"
+#include "GameLogic/LogicRandomValue.h"
 
 // forward declarations ///////////////////////////////////////////////////////////////////////////
 struct AudioEventInfo;
@@ -144,6 +146,7 @@ public:
 	Bool getPlayMusicOnce() const { return m_playMusicOnce; }
 
 	void setIsLogicalAudio( Bool isLogicalAudio );
+	void captureLogicalSeed();
 	Bool getIsLogicalAudio() const;
 
 	Bool isPositionalAudio() const;
@@ -211,6 +214,7 @@ protected:
 	Bool m_ambient = FALSE;
 	Bool m_loopCountOverride = FALSE;
 	AsciiString m_logicalTrackName;
+	std::optional<LogicRandomSeed> m_logicalSeed;
 
 	// Playing attributes
 	Real m_pitchShift;							///< Pitch shift that should occur on this piece of audio

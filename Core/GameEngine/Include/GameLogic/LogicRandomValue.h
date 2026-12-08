@@ -35,6 +35,25 @@ extern Int GetGameLogicRandomValueUnchanged(int lo, int hi, const char* file, in
 extern Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line );
 extern Real GetGameLogicRandomValueRealUnchanged(Real lo, Real hi, const char* file, int line);
 
+struct LogicRandomSeed
+{
+	UnsignedInt state[6];
+};
+
+LogicRandomSeed CaptureGameLogicRandomSeed();
+
+class ScopedLogicRandomUnchangedSeed
+{
+public:
+	explicit ScopedLogicRandomUnchangedSeed(const LogicRandomSeed* seed);
+	~ScopedLogicRandomUnchangedSeed();
+	ScopedLogicRandomUnchangedSeed(const ScopedLogicRandomUnchangedSeed&) = delete;
+	ScopedLogicRandomUnchangedSeed& operator=(const ScopedLogicRandomUnchangedSeed&) = delete;
+
+private:
+	const LogicRandomSeed* m_previous;
+};
+
 // use these macros to access the random value functions
 #define GameLogicRandomValue( lo, hi ) GetGameLogicRandomValue( lo, hi, __FILE__, __LINE__ )
 #define GameLogicRandomValueUnchanged( lo, hi ) GetGameLogicRandomValueUnchanged( lo, hi, __FILE__, __LINE__ )

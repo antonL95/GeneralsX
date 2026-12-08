@@ -112,15 +112,7 @@ void play(Bool fadeIn)
 	event.setShouldFade(fadeIn);
 	if (const Player* local = ThePlayerList->getLocalPlayer())
 		event.setPlayerIndex(local->getPlayerIndex());
-	s_handle = TheAudio->addAudioEvent(&event);
-	if (s_handle < AHSV_FirstHandle)
-	{
-		s_trackPlaying = false;
-		s_trackStartFrame = 0;
-		s_trackEndFrame = 0;
-		notify(*track);
-		return;
-	}
+	s_handle = TheGameLogic->startSound(event);
 	const Real lengthMs = TheAudio->getAudioLengthMS(&event);
 	const UnsignedInt lengthFrames = lengthMs > 0.0f
 		? std::max<UnsignedInt>(1u, static_cast<UnsignedInt>((lengthMs * LOGICFRAMES_PER_SECOND) / 1000.0f + 0.5f))
@@ -161,7 +153,7 @@ void apply(MusicCommand command)
 	}
 	if (scripted && !s_general.empty())
 		return;
-	TheAudio->removeAudioEvent(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
+	TheGameLogic->stopAudioHandle(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
 	s_handle = AHSV_NoSound;
 	s_trackPlaying = false;
 	s_trackStartFrame = 0;
@@ -458,8 +450,8 @@ namespace RetailMusicScripts
 {
 void reset()
 {
-	if (TheAudio && s_handle >= AHSV_FirstHandle)
-		TheAudio->removeAudioEvent(s_handle);
+	if (TheGameLogic && s_handle >= AHSV_FirstHandle)
+		TheGameLogic->stopAudioHandle(s_handle);
 	s_scripted.clear();
 	s_general.clear();
 	s_pending.clear();
@@ -536,7 +528,7 @@ void update()
 		const Track* track = currentTrack();
 		if (track && track->remaining > 0)
 		{
-			TheAudio->removeAudioEvent(AHSV_StopTheMusic);
+			TheGameLogic->stopAudioHandle(AHSV_StopTheMusic);
 			s_handle = AHSV_NoSound;
 			s_trackPlaying = false;
 			s_trackStartFrame = 0;

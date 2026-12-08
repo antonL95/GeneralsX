@@ -219,6 +219,7 @@ AudioEventRTS::AudioEventRTS( const AudioEventRTS& right )
 	m_ambient = right.m_ambient;
 	m_loopCountOverride = right.m_loopCountOverride;
 	m_logicalTrackName = right.m_logicalTrackName;
+	m_logicalSeed = right.m_logicalSeed;
 	m_filenameToLoad			= right.m_filenameToLoad;
 	m_eventInfo						= right.m_eventInfo;
 	m_playingHandle				= right.m_playingHandle;
@@ -268,6 +269,7 @@ AudioEventRTS& AudioEventRTS::operator=( const AudioEventRTS& right )
 	m_ambient = right.m_ambient;
 	m_loopCountOverride = right.m_loopCountOverride;
 	m_logicalTrackName = right.m_logicalTrackName;
+	m_logicalSeed = right.m_logicalSeed;
 	m_filenameToLoad			= right.m_filenameToLoad;
 	m_eventInfo						= right.m_eventInfo;
 	m_playingHandle				= right.m_playingHandle;
@@ -332,6 +334,7 @@ void AudioEventRTS::generateFilename(Bool randomByDefault, Bool forTiming)
 {
 	if (!m_eventInfo)
 		return;
+	const ScopedLogicRandomUnchangedSeed logicalSeed(m_logicalSeed ? &*m_logicalSeed : nullptr);
 
 	m_filePitch = m_eventInfo->m_perFilePitchMin == m_eventInfo->m_perFilePitchMax
 		? m_eventInfo->m_perFilePitchMin
@@ -409,6 +412,7 @@ AsciiString AudioEventRTS::getFilename()
 //-------------------------------------------------------------------------------------------------
 void AudioEventRTS::generatePlayInfo(Bool forTiming)
 {
+	const ScopedLogicRandomUnchangedSeed logicalSeed(m_logicalSeed ? &*m_logicalSeed : nullptr);
 	m_pitchShift = GameAudioRandomValueReal(m_eventInfo->m_pitchShiftMin, m_eventInfo->m_pitchShiftMax);
 	m_volumeShift = GameAudioRandomValueReal(1.0f + m_eventInfo->m_volumeShift, 1.0f);
 	if (!m_loopCountOverride)
@@ -682,6 +686,11 @@ void AudioEventRTS::setIsLogicalAudio( Bool isLogicalAudio )
 }
 
 //-------------------------------------------------------------------------------------------------
+void AudioEventRTS::captureLogicalSeed()
+{
+	m_logicalSeed = CaptureGameLogicRandomSeed();
+}
+
 Bool AudioEventRTS::getIsLogicalAudio() const
 {
 	return m_isLogicalAudio;

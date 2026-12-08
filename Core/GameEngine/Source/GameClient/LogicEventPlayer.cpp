@@ -4,6 +4,7 @@
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
 #include "Common/Radar.h"
+#include "Common/RetailScriptAudio.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Display.h"
@@ -1030,6 +1031,65 @@ void LogicEventPlayer::play(const AudioStart& start)
 {
 	if (TheAudio)
 		TheAudio->startLogicSound(start.handle, start.sound);
+}
+
+void LogicEventPlayer::play(const AudioSetVolume& change)
+{
+	if (!TheAudio)
+		return;
+	TheAudio->setVolume(change.volume, change.affect);
+}
+
+void LogicEventPlayer::play(const AudioEventEnabled& enabled)
+{
+	if (!TheAudio)
+		return;
+	TheAudio->setAudioEventEnabled(enabled.name, enabled.enable);
+}
+
+void LogicEventPlayer::play(const AudioRemoveDisabled& removal)
+{
+	if (!TheAudio)
+		return;
+	TheAudio->removeDisabledEvents();
+}
+
+void LogicEventPlayer::play(const AudioPause& change)
+{
+	if (!TheAudio)
+		return;
+	if (change.pause)
+		TheAudio->pauseAudio(change.affect);
+	else
+		TheAudio->resumeAudio(change.affect);
+}
+
+void LogicEventPlayer::play(const AudioScriptMusic& command)
+{
+	if (!TheAudio)
+		return;
+	RetailScriptAudio& script = TheAudio->getScriptAudio();
+	switch (command.kind)
+	{
+	case AudioScriptMusic::Kind::SetRoom:
+		script.setRoom(command.name);
+		break;
+	case AudioScriptMusic::Kind::SetSuppression:
+		script.setSuppression(command.name, command.value);
+		break;
+	case AudioScriptMusic::Kind::MakeFadeImmune:
+		script.makeFadeImmune(command.name);
+		break;
+	case AudioScriptMusic::Kind::MakeFadeSubject:
+		script.makeFadeSubject(command.name);
+		break;
+	case AudioScriptMusic::Kind::ClearFadeImmunity:
+		script.clearFadeImmunity();
+		break;
+	case AudioScriptMusic::Kind::Fade:
+		script.fade(command.start, command.target, command.attack, command.hold, command.release, command.frame);
+		break;
+	}
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

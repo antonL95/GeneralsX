@@ -469,11 +469,42 @@ Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 	return rval;
 }
 
+namespace
+{
+thread_local const LogicRandomSeed* activeUnchangedSeed = nullptr;
+
+const UnsignedInt* unchangedSeedSource()
+{
+	return activeUnchangedSeed ? activeUnchangedSeed->state : theGameLogicSeed;
+}
+}
+
+LogicRandomSeed CaptureGameLogicRandomSeed()
+{
+	static_assert(sizeof(LogicRandomSeed::state) == sizeof(theGameLogicSeed));
+	LogicRandomSeed seed;
+	memcpy(seed.state, theGameLogicSeed, sizeof(seed.state));
+	return seed;
+}
+
+ScopedLogicRandomUnchangedSeed::ScopedLogicRandomUnchangedSeed(const LogicRandomSeed* seed)
+	: m_previous(activeUnchangedSeed)
+{
+	if (seed)
+		activeUnchangedSeed = seed;
+}
+
+ScopedLogicRandomUnchangedSeed::~ScopedLogicRandomUnchangedSeed()
+{
+	activeUnchangedSeed = m_previous;
+}
+
 //
 // TheSuperHackers @info This function does not change the seed values with retail compatibility disabled.
 // Consecutive calls always return the same value for the same combination of min / max values, assuming the seed values haven't changed in between.
 // The intended use case for this function are randomized values that are desirable to be synchronized across clients,
 // but should not result in a mismatch if they aren't synchronized; e.g. for scripted audio events.
+
 //
 Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line )
 {
@@ -488,7 +519,7 @@ Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line
 	}
 
 	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
-	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
+	memcpy(&seed[0], unchangedSeedSource(), sizeof(seed));
 
 	const UnsignedInt delta = hi - lo + 1;
 	const UnsignedInt raw = randomValue(seed);
@@ -523,7 +554,7 @@ Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, i
 	}
 
 	UnsignedInt seed[ARRAY_SIZE(theGameLogicSeed)];
-	memcpy(&seed[0], &theGameLogicSeed[0], sizeof(seed));
+	memcpy(&seed[0], unchangedSeedSource(), sizeof(seed));
 
 	const Real delta = hi - lo;
 	const UnsignedInt raw = randomValue(seed);
