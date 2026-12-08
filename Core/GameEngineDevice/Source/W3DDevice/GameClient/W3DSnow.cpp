@@ -386,7 +386,7 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	{
 		std::fprintf(stderr, "TEST weather-draw frame=%u state=%d end=%u enabled=%d visible=%d map=%d spell=%d system=snow-manager count=%d texture=%s authored=%s spacing=%.1f speed=%.1f\n",
 			TheGameLogic->getFrame(), TheGameLogic->getRetailWeather(), TheGameLogic->getRetailWeatherEndFrame(),
-			isPrecipitationEnabled() && m_isVisible, m_isVisible, TheWeatherSetting->m_isSnowing, TheWeatherSetting->m_spellEnabled,
+			isPrecipitationEnabled() && drawSnapshot().visible, drawSnapshot().visible, TheWeatherSetting->m_isSnowing, TheWeatherSetting->m_spellEnabled,
 			m_totalRendered, m_snowTexture ? m_snowTexture->Get_Texture_Name().str() : "-",
 			TheWeatherSetting->m_snowTexture.str(), m_emitterSpacing, m_velocity);
 		std::fflush(stderr);
@@ -396,7 +396,7 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 
 void W3DSnowManager::renderPrecipitation(RenderInfoClass &rinfo)
 {
-	if (!isPrecipitationEnabled() || !m_isVisible)
+	if (!isPrecipitationEnabled() || !drawSnapshot().visible)
 		return;
 
 	Int usePointSprites = DX8Wrapper::Get_Current_Caps()->Support_PointSprites() && TheWeatherSetting->m_usePointSprites;

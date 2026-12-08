@@ -469,6 +469,7 @@ void SnowManager::prepareDrawSnapshot()
 		snapshot.lightningIntensity = TheSnowManager->getRetailLightningIntensity();
 		snapshot.hasLightningShadowRay = TheSnowManager->getRetailLightningShadowRay(snapshot.lightningShadowRay);
 		snapshot.hasLightningShadowColor = TheSnowManager->getRetailLightningShadowColor(snapshot.lightningShadowColor);
+		snapshot.visible = TheSnowManager->m_isVisible;
 	}
 	s_drawSnapshot = snapshot;
 }

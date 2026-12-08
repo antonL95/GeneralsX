@@ -164,6 +164,7 @@ class SnowManager : public SubsystemInterface
 		Vector3 lightningShadowRay = {0.0f, 0.0f, 0.0f};
 		Bool hasLightningShadowColor = FALSE;
 		UnsignedInt lightningShadowColor = 0;
+		Bool visible = TRUE;
 	};
 
 	static void prepareDrawSnapshot();
