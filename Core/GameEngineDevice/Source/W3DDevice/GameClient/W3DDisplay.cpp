@@ -3160,11 +3160,15 @@ void W3DDisplay::applyTestRenderSize()
 
 void W3DDisplay::draw()
 {
+	const Bool drawsScene = m_hasPreparedLogicFrame
+		&& TheGlobalData->m_loadScreenRender != TRUE
+		&& !(m_preparedTimeFast && !m_preparedFreezeTime);
+	m_preparedUiTestCapture = drawsScene ? UiTest::capturePath(m_preparedLogicFrame) : nullptr;
 	if (m_renderThread && m_renderThread->isRunning() && !isRenderThreadQuiesced())
 	{
 		m_frameInFlight = TRUE;
 		m_renderThread->submitFrame();
-		if (UiTest::capturePath() != nullptr)
+		if (m_preparedUiTestCapture != nullptr)
 			waitForDraw();
 		return;
 	}
@@ -3576,7 +3580,7 @@ AGAIN:
 					m_profilerFrameCapture->Capture(getWidth(), getHeight());
 				}
 #endif
-				const char* uiTestCapture = UiTest::capturePath();
+				const char* uiTestCapture = m_preparedUiTestCapture;
 				layerUiCapture.reset();
 				WW3D::End_Render(false);
 #ifdef SAGE_USE_SDL3
@@ -3721,7 +3725,7 @@ AGAIN:
 				{
 					W3D_TakeCompressedScreenshot(SCREENSHOT_PNG, DEFAULT_JPEG_QUALITY, true, uiTestCapture);
 					DX8Wrapper::Present();
-					UiTest::markCaptured();
+					UiTest::markCaptured(logicFrame);
 				}
 				static const bool captureAssetSmoke = std::getenv("GENERALSX_ASSET_SMOKE") != nullptr;
 				if (captureAssetSmoke)

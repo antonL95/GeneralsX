@@ -221,6 +221,7 @@ protected:
 	Coord3D m_preparedShadowCameraPos = {0.0f, 0.0f, 0.0f};
 	Bool m_hasPreparedShadowCameraPos = FALSE;
 	UnsignedInt m_preparedLogicFrame = 0;
+	const char *m_preparedUiTestCapture = nullptr;
 	Bool m_hasPreparedLogicFrame = FALSE;
 	Bool m_preparedGamePaused = FALSE;
 	Bool m_preparedInReplayGame = FALSE;

@@ -7,7 +7,7 @@ namespace UiTest
 	void enable(const char *layout);
 	Bool isActive();
 	void update();
-	const char *capturePath();
-	void markCaptured();
+	const char *capturePath(UnsignedInt drawnFrame);
+	void markCaptured(UnsignedInt drawnFrame);
 	void finishFrame();
 }

@@ -511,8 +511,9 @@ void UiTest::update()
 	}
 }
 
-const char* UiTest::capturePath()
+const char* UiTest::capturePath(UnsignedInt drawnFrame)
 {
+	(void)drawnFrame;
 	const State& current = state();
 	if (!current.active || current.captured || current.framesSinceCreation < CaptureFramesAfterCreation ||
 		TheGlobalData->m_headless)
@@ -524,11 +525,13 @@ const char* UiTest::capturePath()
 	return nullptr;
 }
 
-void UiTest::markCaptured()
+void UiTest::markCaptured(UnsignedInt drawnFrame)
 {
 	State& current = state();
+	if (!current.active)
+		return;
 	current.captured = TRUE;
-	std::fprintf(stderr, "UI test: captured %s\n",
+	std::fprintf(stderr, "UI test: captured frame=%u %s\n", drawnFrame,
 		environment(current.stage == Stage::Resized ? "GENERALSX_UITEST_RESIZE_PNG" : "GENERALSX_UITEST_PNG"));
 }
 
