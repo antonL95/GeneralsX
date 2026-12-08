@@ -2316,87 +2316,80 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// will build and various damage states for all the structures on the map so that we
 	// don't have big pauses when building those objects or switching to those states
 	//
-	if( TheGlobalData->m_preloadAssets )
 	{
-		if (TheGlobalData->m_preloadEverything)
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		if( TheGlobalData->m_preloadAssets )
 		{
-			for (Int td = TIME_OF_DAY_FIRST; td < TIME_OF_DAY_COUNT; ++td)
-				TheGameClient->preloadAssets((TimeOfDay)td);
+			if (TheGlobalData->m_preloadEverything)
+			{
+				for (Int td = TIME_OF_DAY_FIRST; td < TIME_OF_DAY_COUNT; ++td)
+					postGameClientCommand({GameClientCommand::Kind::PreloadAssets, td});
+			}
+			else
+			{
+				postGameClientCommand({GameClientCommand::Kind::PreloadAssets, TheGlobalData->m_timeOfDay});
+			}
+		}
+
+		postGameClientCommand({GameClientCommand::Kind::PreloadFactionAssets});
+
+		postControlBarCommand({ControlBarCommand::Kind::HideCommunicator});
+
+		updateLoadProgress(LOAD_PROGRESS_POST_PRELOAD_ASSETS);
+
+		postScriptCameraCommand({ScriptCameraCommand::Kind::HeightLimitsToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::AngleToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::PitchToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::ZoomToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::ZoomToMax});
+
+		if( TheRecorder )
+			TheRecorder->initControls();
+
+		AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
+		if (TheGameInfo)
+		{
+			GameSlot *slot = TheGameInfo->getSlot(localSlot);
+			DEBUG_ASSERTCRASH(slot, ("Starting a LAN game without ourselves!"));
+
+			if (slot->isHuman())
+			{
+				Int startPos = slot->getStartPos();
+				startingCamName.format("Player_%d_Start", startPos+1);
+				DEBUG_LOG(("Using %s as the multiplayer initial camera position", startingCamName.str()));
+			}
+		}
+
+		updateLoadProgress(LOAD_PROGRESS_POST_STARTING_CAMERA);
+
+		Waypoint *way = findNamedWaypoint(startingCamName);
+		if (way)
+		{
+			Coord3D pos = *way->getLocation();
+			postScriptCameraCommand({ScriptCameraCommand::Kind::LookAt, INVALID_ID, pos});
 		}
 		else
 		{
-			TheGameClient->preloadAssets( TheGlobalData->m_timeOfDay );
+			Coord3D pos;
+			pos.x = 50;
+			pos.y = 50;
+			pos.z = 0;
+			postScriptCameraCommand({ScriptCameraCommand::Kind::LookAt, INVALID_ID, pos});
+			DEBUG_LOG(("Failed to find initial camera position waypoint %s", startingCamName.str()));
 		}
-	}
 
-	TheGameClient->preloadFactionAssets();
+		postScriptCameraCommand({ScriptCameraCommand::Kind::InitHeightForMap});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::AngleToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::PitchToDefault});
+		postScriptCameraCommand({ScriptCameraCommand::Kind::ZoomToDefault});
 
-	//put this here somewhat randomly.
-	postControlBarCommand({ControlBarCommand::Kind::HideCommunicator});
-
-	// update the loadscreen
-	updateLoadProgress(LOAD_PROGRESS_POST_PRELOAD_ASSETS);
-
-	// TheSuperHackers @info Initialize the camera height limits to default if the resolution was changed
-	TheTacticalView->setCameraHeightAboveGroundLimitsToDefault();
-	TheTacticalView->setAngleToDefault();
-	TheTacticalView->setPitchToDefault();
-	TheTacticalView->setZoomToDefault();
-	TheTacticalView->setZoomToMax();
-
-	if( TheRecorder )
-		TheRecorder->initControls();
-
-	// Note - WorldBuilderDoc.cpp also uses initial camera position, so if changed, update both.  jba
-	// Note - We construct the multiplayer start spot name manually here, so change this if you
-	//        change TheKey_Player_1_Start etc.  mdc
-	AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
-	if (TheGameInfo)
-	{
-		GameSlot *slot = TheGameInfo->getSlot(localSlot);
-		DEBUG_ASSERTCRASH(slot, ("Starting a LAN game without ourselves!"));
-
-		if (slot->isHuman())
+		if (!loadingSaveGame && RetailFileLayers::enabled() && TheGlobalData->m_initialFile.isNotEmpty())
 		{
-			Int startPos = slot->getStartPos();
-			startingCamName.format("Player_%d_Start", startPos+1); // start pos waypoints are 1-based
-			DEBUG_LOG(("Using %s as the multiplayer initial camera position", startingCamName.str()));
+			const Coord3D& position = TheTacticalView->getPosition();
+			fprintf(stderr, "[Retail camera] Startup waypoint=%s found=%d position=(%.3f, %.3f, %.3f) pitch=%.3f\n",
+				startingCamName.str(), way != nullptr, position.x, position.y, position.z, TheTacticalView->getPitch());
+			fflush(stderr);
 		}
-	}
-
-	// update the loadscreen
-	updateLoadProgress(LOAD_PROGRESS_POST_STARTING_CAMERA);
-
-	Waypoint *way = findNamedWaypoint(startingCamName);
-	if (way)
-	{
-		Coord3D pos = *way->getLocation();
-		TheTacticalView->lookAt( &pos );
-	}
-	else
-	{
-		// Just look somewhere.  lookAt does some terrain specific setup, so it is good
-		// to call it.  jba
-		Coord3D pos;
-		pos.x = 50;
-		pos.y = 50;
-		pos.z = 0;
-		TheTacticalView->lookAt( &pos );
-		DEBUG_LOG(("Failed to find initial camera position waypoint %s", startingCamName.str()));
-	}
-
-	// Set up the camera height based on the map height & globalData.
-	TheTacticalView->initHeightForMap();
-	TheTacticalView->setAngleToDefault();
-	TheTacticalView->setPitchToDefault();
-	TheTacticalView->setZoomToDefault();
-
-	if (!loadingSaveGame && RetailFileLayers::enabled() && TheGlobalData->m_initialFile.isNotEmpty())
-	{
-		const Coord3D& position = TheTacticalView->getPosition();
-		fprintf(stderr, "[Retail camera] Startup waypoint=%s found=%d position=(%.3f, %.3f, %.3f) pitch=%.3f\n",
-			startingCamName.str(), way != nullptr, position.x, position.y, position.z, TheTacticalView->getPitch());
-		fflush(stderr);
 	}
 
 	// update the loadscreen
@@ -2516,7 +2509,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			{
 				if (retailFade && TheAudio)
 					updateAudio();
-				TheDisplay->drawNow();
+				postDisplayCommand({DisplayCommand::Kind::DrawNow});
 				setFPMode();
 				if (!finished)
 					TheFramePacer->update();
@@ -2612,7 +2605,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 //		ShowControlBar();
 
 	}
-	TheTacticalView->setOkToAdjustHeight(TRUE);
+	{
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postScriptCameraCommand({ScriptCameraCommand::Kind::SetOkToAdjustHeight, INVALID_ID, {}, AsciiString(), AsciiString(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, TRUE});
+	}
 
 // If defined, the game times various units.
 #ifdef DO_UNIT_TIMINGS
@@ -2635,7 +2631,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	thePos.x = 50;
 	thePos.y = 50;
 	thePos.z = 0;
-		TheTacticalView->lookAt( &thePos );
+		postScriptCameraCommand({ScriptCameraCommand::Kind::LookAt, INVALID_ID, thePos});
 #endif
 
 
@@ -2831,12 +2827,11 @@ void GameLogic::loadMapINI( AsciiString mapName )
 	}
 
 	// we want to do this before doing the actual map load!
-	if (TheDisplay)
 	{
 		const char* ASSET_USAGE_FILE_NAME = "AssetUsage.txt";
 		snprintf(fullFledgeFilename, ARRAY_SIZE(fullFledgeFilename), "%s\\%s", filename, ASSET_USAGE_FILE_NAME);
-		// note: call this EVEN IF THE FILE IN QUESTION DOES NOT EXIST.
-		TheDisplay->doSmartAssetPurgeAndPreload(fullFledgeFilename);
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postDisplayCommand({DisplayCommand::Kind::SmartAssetPurgeAndPreload, fullFledgeFilename});
 	}
 
 }
@@ -3722,7 +3717,7 @@ static void unitTimings()
 			thePos.x = 50;
 			thePos.y = 50;
 			thePos.z = 0;
-			TheTacticalView->lookAt( &thePos );
+			TheGameLogic->postScriptCameraCommand({ScriptCameraCommand::Kind::LookAt, INVALID_ID, thePos});
 			return;
 		}
 		if (mode == ALL) {
@@ -4095,7 +4090,7 @@ static void unitTimings()
 			thePos.x = 5000;
 			thePos.y = 50;
 			thePos.z = 0;
-			TheTacticalView->lookAt( &thePos );
+			TheGameLogic->postScriptCameraCommand({ScriptCameraCommand::Kind::LookAt, INVALID_ID, thePos});
 			mode = LOGIC;
 			return;
 		}
