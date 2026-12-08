@@ -235,12 +235,24 @@ def missing_captures(output: Path, frames: list[int]) -> list[int]:
     return [frame for frame in frames if not (output / f"frame-{frame:04d}.png").is_file()]
 
 
+def blank_captures(output: Path, frames: list[int]) -> list[int]:
+    blank = []
+    for frame in frames:
+        with Image.open(output / f"frame-{frame:04d}.png") as image:
+            if all(low == high for low, high in image.convert("RGB").getextrema()):
+                blank.append(frame)
+    return blank
+
+
 def render_variant(build, output, state, scenario, checks, resolution=(WIDTH, HEIGHT)):
     render(build, output, state, *scenario, checks, resolution)
     frames = scenario[1]
     missing = missing_captures(output, frames)
     if missing:
         raise RuntimeError(f"Missing captures for frames {' '.join(map(str, missing))}")
+    blank = blank_captures(output, frames)
+    if blank:
+        raise RuntimeError(f"Captures are a single flat colour, nothing was drawn into them: frames {' '.join(map(str, blank))}")
     if "check_captures" in checks:
         checks["check_captures"](output, frames)
     make_media(output, frames, resolution)
