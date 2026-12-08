@@ -3760,6 +3760,7 @@ void runFrame(unsigned int frame)
 namespace
 {
 std::vector<std::function<void()>> s_postDrainCallbacks;
+std::vector<std::function<bool()>> s_clientFrameWatchers;
 }
 
 void deferAfterDrain(std::function<void()> callback)
@@ -3782,6 +3783,30 @@ void runPostDrain()
 void clearPostDrain()
 {
 	s_postDrainCallbacks.clear();
+}
+
+void watchClientFrames(std::function<bool()> watcher)
+{
+	if (watcher)
+		s_clientFrameWatchers.push_back(std::move(watcher));
+}
+
+void runClientFrame()
+{
+	if (s_clientFrameWatchers.empty())
+		return;
+	std::vector<std::function<bool()>> active;
+	active.swap(s_clientFrameWatchers);
+	for (auto& watcher : active)
+	{
+		if (watcher())
+			s_clientFrameWatchers.push_back(std::move(watcher));
+	}
+}
+
+void clearClientFrameWatches()
+{
+	s_clientFrameWatchers.clear();
 }
 
 void saveCheckpoint(unsigned int frame)

@@ -499,6 +499,7 @@ void GameLogic::reset()
 	m_clientEvents->clear();
 	m_logicSnapshot.clear();
 	RetailTestCommands::clearPostDrain();
+	RetailTestCommands::clearClientFrameWatches();
 	m_eventBufferFrame = 0;
 	m_hasEventBufferFrame = FALSE;
 	m_retailWeather = WEATHER_NONE;

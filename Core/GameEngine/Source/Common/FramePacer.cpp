@@ -29,8 +29,31 @@
 
 #include "fixed_clock_compat.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 
 FramePacer* TheFramePacer = nullptr;
+
+namespace
+{
+UnsignedInt testRenderSubsteps()
+{
+	static const UnsignedInt substeps = []
+	{
+		const char* setting = std::getenv("GENERALSX_TEST_RENDER_SUBSTEPS");
+		const long value = setting ? std::strtol(setting, nullptr, 10) : 1;
+		return static_cast<UnsignedInt>(value >= 1 && value <= 8 ? value : 1);
+	}();
+	return substeps;
+}
+
+const char* testLogicPhase()
+{
+	static const char* const setting = std::getenv("GENERALSX_TEST_LOGIC_PHASE");
+	return setting;
+}
+}
 
 FramePacer::FramePacer()
 {
@@ -65,8 +88,9 @@ void FramePacer::update()
 	// Uses a high resolution counter to cap the frame rate more accurately to the desired limit than retail did.
 	const UnsignedInt maxFps = getActualFramesPerSecondLimit();
 	m_updateTime = m_frameRateLimit.wait(maxFps);
-	if (FixedClock::advance(TheGameLogic != nullptr ? TheGameLogic->getFrame() : 0, LOGICFRAMES_PER_SECOND))
-		m_updateTime = SECONDS_PER_LOGICFRAME_REAL;
+	const UnsignedInt substeps = testRenderSubsteps();
+	if (FixedClock::advance(TheGameLogic != nullptr ? TheGameLogic->getFrame() : 0, LOGICFRAMES_PER_SECOND * substeps))
+		m_updateTime = SECONDS_PER_LOGICFRAME_REAL / substeps;
 
 	if (TheGameLogic != nullptr)
 	{
@@ -202,7 +226,7 @@ void FramePacer::enableLogicTimeScale( Bool enable )
 
 Bool FramePacer::isLogicTimeScaleEnabled() const
 {
-	if (TheGlobalData != nullptr && TheGlobalData->m_headless)
+	if (TheGlobalData != nullptr && TheGlobalData->m_headless && testRenderSubsteps() == 1)
 	{
 		return FALSE;
 	}
@@ -265,5 +289,7 @@ Real FramePacer::getLogicTimeStepMilliseconds(LogicTimeQueryFlags flags) const
 
 Real FramePacer::getLogicFramePhase() const
 {
+	if (const char* phase = testLogicPhase())
+		return std::clamp(static_cast<Real>(std::strtod(phase, nullptr)), 0.0f, 1.0f);
 	return m_logicFramePhase;
 }

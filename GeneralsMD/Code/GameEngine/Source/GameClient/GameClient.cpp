@@ -94,6 +94,7 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/ObjectCreationList.h"
+#include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
 #include "GameLogic/RetailLogicBenchmark.h"
@@ -586,6 +587,7 @@ void GameClient::update()
 	flushDeferredDestroyDrawables();
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
+	RetailTestCommands::runClientFrame();
 	if (TheTerrainVisual)
 		TheTerrainVisual->flushDeferredVisualMutations();
 	if (TheRadar)
@@ -859,6 +861,7 @@ void GameClient::updateHeadless()
 	flushDeferredDestroyDrawables();
 	if (TheGameLogic)
 		TheGameLogic->drainClientEvents();
+	RetailTestCommands::runClientFrame();
 	if (TheTerrainVisual)
 		TheTerrainVisual->flushDeferredVisualMutations();
 	if (TheRadar)

@@ -4,7 +4,9 @@
 #if !RTS_GENERALS
 #include <cstdio>
 #include <cstring>
+#include <memory>
 
+#include "Common/FramePacer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicSnapshot.h"
 #include "GameLogic/Module/RetailTransportTeleportModules.h"
@@ -45,6 +47,21 @@ void inspectLogicSnapshot(const RetailTestCommands::Context& ctx)
 		pair->current->noPrevious ? 1 : 0);
 }
 
+void printClientFrames(const RetailTestCommands::Context& ctx)
+{
+	auto remaining = std::make_shared<int>(ctx.ordinal);
+	RetailTestCommands::watchClientFrames([remaining]()
+	{
+		if (*remaining <= 0)
+			return false;
+		--*remaining;
+		std::fprintf(stderr, "TEST client-frame logic=%u phase=%.3f\n",
+			TheGameLogic->getFrame(),
+			static_cast<double>(TheFramePacer->getLogicFramePhase()));
+		return *remaining > 0;
+	});
+}
+
 void teleportLogicSnapshotObject(const RetailTestCommands::Context& ctx)
 {
 	const LogicSnapshot& snapshot = TheGameLogic->getLogicSnapshot();
@@ -66,6 +83,7 @@ void registerRetailLogicSnapshotTestCommands()
 #if !RTS_GENERALS
 	registerAction("logic-snapshot", inspectLogicSnapshot);
 	registerAction("logic-snapshot-teleport", teleportLogicSnapshotObject);
+	registerAction("client-frames", printClientFrames);
 #endif
 }
 }

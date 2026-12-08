@@ -122,6 +122,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 	RetailTestCommands::resetMeasuredIncomeWatch();
 	RetailTestCommands::resetMeasuredMovementWatch();
 	RetailTestCommands::clearPostDrain();
+	RetailTestCommands::clearClientFrameWatches();
 	RetailTestCommands::loadCommandFile(next.commandsPath.c_str());
 
 	TheWritableGlobalData->m_initialFile.clear();

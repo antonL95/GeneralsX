@@ -140,6 +140,7 @@ def render(build, output, state, map_path, frames, camera_frames, end_frame, com
     ]
     if render_thread == "off":
         argv.append("-norenderthread")
+    argv += checks.get("engine_args", [])
     log = output / "session.log"
     with log.open("wb") as stream:
         status = subprocess.run(argv, cwd=INSTALL / "rotwk", env=env, stdout=stream,
