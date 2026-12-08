@@ -18,6 +18,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/LogicRateTest.cpp
     GameEngine/Common/LogicSnapshotTest.cpp
     GameEngine/Common/TransformBlendTest.cpp
+    GameEngine/Common/ClientStateHashTest.cpp
     GameEngine/Common/RotwkGroupFormationLayoutTest.cpp
     GameEngine/Common/TerrainResourceRulesTest.cpp
     GameEngine/Common/TerrainTrackLimitsTest.cpp
