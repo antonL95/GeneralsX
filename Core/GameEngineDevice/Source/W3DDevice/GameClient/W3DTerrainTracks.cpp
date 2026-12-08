@@ -186,6 +186,18 @@ void TerrainTracksRenderObjClass::init( Real width, Real length, const Char *tex
 		elsewhere if they become visible again.
 */
 //=============================================================================
+static Real sampleTerrainTrackHeight(const Drawable *ownerDrawable, Real x, Real y, Coord3D *normal)
+{
+	const Object *ownerObject = ownerDrawable ? ownerDrawable->getObject() : nullptr;
+	if (ownerObject)
+	{
+		const PathfindLayerEnum objectLayer = ownerObject->getLayer();
+		if (objectLayer != LAYER_GROUND)
+			return BRIDGE_OFFSET_FACTOR + TheTerrainLogic->getLayerHeight(x, y, objectLayer, normal);
+	}
+	return TheTerrainLogic->getGroundHeight(x, y, normal);
+}
+
 void TerrainTracksRenderObjClass::addCapEdgeToTrack(Real x, Real y)
 {
 	/// @todo: Have object pass its height and orientation so we can remove extra calls.
@@ -207,13 +219,7 @@ void TerrainTracksRenderObjClass::addCapEdgeToTrack(Real x, Real y)
 
 	Vector3	vPos,vZ;
 	Coord3D vZTmp;
-	PathfindLayerEnum objectLayer;
-	Real eHeight;
-
-	if (m_ownerDrawable && (objectLayer=m_ownerDrawable->getObject()->getLayer()) != LAYER_GROUND)
-		eHeight=BRIDGE_OFFSET_FACTOR+TheTerrainLogic->getLayerHeight(x,y,objectLayer,&vZTmp);
-	else
-		eHeight=TheTerrainLogic->getGroundHeight(x,y,&vZTmp);
+	Real eHeight = sampleTerrainTrackHeight(m_ownerDrawable, x, y, &vZTmp);
 
 	vZ.X = vZTmp.x;
 	vZ.Y = vZTmp.y;
@@ -318,30 +324,19 @@ void TerrainTracksRenderObjClass::addEdgeToTrack(Real x, Real y)
 
 	if (!m_haveAnchor)
 	{
-		//no anchor yet, make this point an anchor.
-		PathfindLayerEnum objectLayer;
-		if (m_ownerDrawable && (objectLayer=m_ownerDrawable->getObject()->getLayer()) != LAYER_GROUND)
-			m_lastAnchor=Vector3(x,y,TheTerrainLogic->getLayerHeight(x,y,objectLayer)+BRIDGE_OFFSET_FACTOR);
-		else
-			m_lastAnchor=Vector3(x,y,TheTerrainLogic->getGroundHeight(x,y));
+		m_lastAnchor = Vector3(x, y, sampleTerrainTrackHeight(m_ownerDrawable, x, y, nullptr));
 
 		m_haveAnchor=true;
 		m_airborne = true;
-		m_haveCap = true;	//single segment tracks are always capped because nothing is drawn.
+		m_haveCap = true;
 		return;
 	}
 
-	m_haveCap = false;	//have more than 1 segment now so will need to cap if it's interrupted.
+	m_haveCap = false;
 
 	Vector3	vPos,vZ;
 	Coord3D vZTmp;
-	Real eHeight;
-	PathfindLayerEnum objectLayer;
-
-	if (m_ownerDrawable && (objectLayer=m_ownerDrawable->getObject()->getLayer()) != LAYER_GROUND)
-		eHeight=BRIDGE_OFFSET_FACTOR+TheTerrainLogic->getLayerHeight(x,y,objectLayer,&vZTmp);
-	else
-		eHeight=TheTerrainLogic->getGroundHeight(x,y,&vZTmp);
+	Real eHeight = sampleTerrainTrackHeight(m_ownerDrawable, x, y, &vZTmp);
 
 	vZ.X = vZTmp.x;
 	vZ.Y = vZTmp.y;
@@ -1011,4 +1006,30 @@ void TerrainTracksRenderObjClassSystem::setDetail()
 	ReAcquireResources();
 };
 
-TerrainTracksRenderObjClassSystem *TheTerrainTracksRenderObjClassSystem=nullptr;	///< singleton for track drawing system.
+TerrainTracksRenderObjClassSystem *TheTerrainTracksRenderObjClassSystem=nullptr;
+
+void probeTerrainTracksWithDetachedDrawable(const Drawable *draw, Real x, Real y)
+{
+	struct DetachedDrawableTrackProbe : TerrainTracksRenderObjClass
+	{
+		void run(const Drawable *owner, Real px, Real py)
+		{
+			m_width = 1.0f;
+			m_length = 10.0f;
+			setOwnerDrawable(owner);
+			addEdgeToTrack(px, py);
+			addEdgeToTrack(px, py);
+			if (TheTerrainTracksRenderObjClassSystem)
+			{
+				m_activeEdgeCount = 2;
+				m_haveCap = false;
+				addCapEdgeToTrack(px, py);
+			}
+			setOwnerDrawable(nullptr);
+		}
+	};
+
+	DetachedDrawableTrackProbe *probe = NEW_REF(DetachedDrawableTrackProbe, ());
+	probe->run(draw, x, y);
+	REF_PTR_RELEASE(probe);
+}
