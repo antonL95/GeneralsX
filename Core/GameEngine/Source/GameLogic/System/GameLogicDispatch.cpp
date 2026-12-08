@@ -2907,8 +2907,7 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 			Object *beacon = findObjectByID(*it);
 			if (beacon)
 			{
-				Drawable *beaconDrawable = beacon->getDrawable();
-				if (beaconDrawable)
+				if (const Drawable* beaconDrawable = beacon->getDrawable())
 				{
 					UnicodeString s;
 					for( int i=0; i<msg->getArgumentCount(); i++ )
@@ -2916,10 +2915,7 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 						s.concat( msg->getArgument(i)->wChar );
 					}
 
-					if (s.isEmpty())
-						beaconDrawable->clearCaptionText();
-					else
-						beaconDrawable->setCaptionText(s);
+					setDrawableCaption(beaconDrawable->getID(), s);
 				}
 			}
 		}

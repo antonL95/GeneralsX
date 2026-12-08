@@ -566,6 +566,12 @@ struct DrawableAmbientSound
 	DynamicAudioEventInfo* custom = nullptr;
 };
 
+struct DrawableCaption
+{
+	DrawableID drawableID = INVALID_DRAWABLE_ID;
+	UnicodeString text;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -635,7 +641,8 @@ using LogicEvent = std::variant<
 	DrawableOclFade,
 	DrawableOclFadeInherit,
 	DrawableImpactFXTrigger,
-	DrawableAmbientSound>;
+	DrawableAmbientSound,
+	DrawableCaption>;
 
 class LogicEventBuffer
 {
@@ -731,5 +738,6 @@ void play(const DrawableOclFade& fade);
 void play(const DrawableOclFadeInherit& inherit);
 void play(const DrawableImpactFXTrigger& impact);
 void play(const DrawableAmbientSound& sound);
+void play(const DrawableCaption& caption);
 void play(const LogicEvent& event);
 }

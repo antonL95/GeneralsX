@@ -800,3 +800,12 @@ void GameLogic::controlDrawableAmbientSound(const DrawableAmbientSound& sound)
 	else
 		LogicEventPlayer::play(sound);
 }
+
+void GameLogic::setDrawableCaption(DrawableID id, const UnicodeString& text)
+{
+	const DrawableCaption caption{id, text};
+	if (buffersClientEvents())
+		m_clientEvents->append(caption);
+	else
+		LogicEventPlayer::play(caption);
+}

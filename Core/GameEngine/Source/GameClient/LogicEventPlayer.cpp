@@ -998,6 +998,17 @@ void LogicEventPlayer::play(const DrawableAmbientSound& sound)
 	}
 }
 
+void LogicEventPlayer::play(const DrawableCaption& caption)
+{
+	Drawable* drawable = TheGameClient->findDrawableByID(caption.drawableID);
+	if (!drawable)
+		return;
+	if (caption.text.isEmpty())
+		drawable->clearCaptionText();
+	else
+		drawable->setCaptionText(caption.text);
+}
+
 void LogicEventPlayer::play(const LogicEvent& event)
 {
 	std::visit([](const auto& record) { play(record); }, event);

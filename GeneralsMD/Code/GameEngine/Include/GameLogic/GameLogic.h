@@ -216,6 +216,7 @@ public:
 	void inheritDrawableOclFadeIn(ObjectID id, ObjectID parentID);
 	void setDrawableImpactFXTrigger(ObjectID id, RetailDamageFXTrigger trigger);
 	void controlDrawableAmbientSound(const DrawableAmbientSound& sound);
+	void setDrawableCaption(DrawableID id, const UnicodeString& text);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
