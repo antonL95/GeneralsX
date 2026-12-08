@@ -20,6 +20,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/BitFlagsIO.h
 #    Include/Common/BorderColors.h
 #    Include/Common/BuildAssistant.h
+    Include/Common/ClientJobs.h
 #    Include/Common/ClientUpdateModule.h
     Include/Common/CommandLine.h
     Include/Common/crc.h
@@ -760,6 +761,7 @@ set(GAMEENGINE_SRC
     Source/Common/System/AsciiString.cpp
     Source/Common/System/BIGFileSystem.cpp
 #    Source/Common/System/BuildAssistant.cpp
+    Source/Common/System/ClientJobs.cpp
 #    Source/Common/System/CriticalSection.cpp
 #    Source/Common/System/DataChunk.cpp
     Source/Common/System/Debug.cpp
