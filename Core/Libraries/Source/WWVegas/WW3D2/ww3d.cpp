@@ -58,7 +58,6 @@
  *   WW3D::Get_Collision_Box_Display_Mask -- returns the current display mask for collision bo *
  *   WW3D::Normalize_Coordinates -- Convert pixel coords to normalized screen coords 0..1      *
  *   WW3D::Update_Render_Device_Description -- updates the description of the current render d *
- *   WW3D::Make_Screen_Shot -- saves a screenshot with the given base filename                 *
  *   WW3D::Start_Movie_Capture -- begins dumping frames to a movie                             *
  *   WW3D::Stop_Movie_Capture -- ends dumping frames to a movie                                *
  *   WW3D::Toggle_Movie_Capture -- toggles movie capture...                                    *
@@ -68,7 +67,6 @@
  *   WW3D::Is_Movie_Paused -- returns whether the movie capture system is paused               *
  *   WW3D::Is_Recording_Next_Frame -- returns whether the next frame will be dumped to a movie *
  *   WW3D::Is_Movie_Ready -- returns whether the movie capture system is ready                 *
- *   WW3D::Update_Movie_Capture -- dumps the current frame into the movie                      *
  *   WW3D::Get_Movie_Capture_Frame_Rate -- returns the framerate at which the movie is being c *
  *   WW3D::Set_Texture_Reduction -- sets the (hacky) texture reduction factor                  *
  *   WW3D::Get_Texture_Reduction -- gets the (hacky) texture reduction factor                  *
@@ -838,11 +836,6 @@ WW3DErrorType WW3D::Begin_Render(bool clear,bool clearz,const Vector3 & color, f
 
 	Debug_Statistics::Begin_Statistics();
 
-	if (IsCapturing && (!PauseRecord || RecordNextFrame)) {
-		Update_Movie_Capture();
-		RecordNextFrame = false;
-	}
-
 	WWASSERT(!IsRendering);
 	IsRendering = true;
 
@@ -1276,197 +1269,6 @@ void WW3D::Normalize_Coordinates(int x, int y, float &fx, float &fy)
 
 
 /***********************************************************************************************
- * WW3D::Make_Screen_Shot -- saves a screenshot with the given base filename                   *
- *                                                                                             *
- * INPUT:                                                                                      *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   5/19/99    GTH : Created.                                                                 *
- *   2/26/2001  hy : Updated to DX8                                                            *
- *=============================================================================================*/
-void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, const ScreenShotFormatEnum format)
-{
-
-	WWASSERT(!IsRendering);
-
-	char filename[80];
-
-	char ext[4];
-	switch (format) {
-		case TGA:
-			sprintf(ext,"tga");
-			break;
-		case BMP:
-			sprintf(ext,"bmp");
-			break;
-		default:
-			WWASSERT(0);
-			return;
-			break;
-	}
-
-	static int frame_number = 1;
-
-	bool done = false;
-	while (!done) {
-		snprintf( filename, ARRAY_SIZE(filename), "%s%.2d.%s", filename_base, frame_number++, ext);
-		FileClass*file=_TheFileFactory->Get_File( filename );
-		if ( file ) {
-			file->Open();
-			done = !file->Is_Available();
-			_TheFileFactory->Return_File( file );
-		} else {
-			done = true;
-		}
-	}
-
-	WWDEBUG_SAY(( "Creating Screen Shot %s", filename ));
-
-	// make the gamma look up table
-	int i;
-	unsigned char gamma_lut[256];
-	float recip = 1.0f;
-	if (gamma > WWMATH_EPSILON) {
-		recip = 1.0f / gamma;
-	}
-	for (i = 0; i < 256; i++) {
-		gamma_lut[i] = (unsigned char) (256.0f * powf(i / 256.0f, recip));
-	}
-
-	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
-	// Originally this code took the front buffer and tried to lock it. This does not work when the
-	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
-
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	surface->Get_Description(surfaceDesc);
-
-	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
-
-	surface->Release_Ref();
-	surface = nullptr;
-
-	struct Rect
-	{
-		int Pitch;
-		void* pBits;
-	} lrect;
-
-	lrect.pBits = surfaceCopy->Lock(&lrect.Pitch);
-	if (lrect.pBits == nullptr)
-	{
-		surfaceCopy->Release_Ref();
-		return;
-	}
-
-	unsigned int x,y,index,index2,width,height;
-
-	width = surfaceDesc.Width;
-	height = surfaceDesc.Height;
-
-	unsigned char *image=W3DNEWARRAY unsigned char[3*width*height];
-
-	for (y=0; y<height; y++)
-	{
-		for (x=0; x<width; x++)
-		{
-			// index for image
-			index=3*(x+y*width);
-			// index for fb
-			index2=y*lrect.Pitch+4*x;
-
-			image[index]   = gamma_lut[*((unsigned char *) lrect.pBits + index2+2)];
-			image[index+1] = gamma_lut[*((unsigned char *) lrect.pBits + index2+1)];
-			image[index+2] = gamma_lut[*((unsigned char *) lrect.pBits + index2+0)];
-		}
-	}
-
-	surfaceCopy->Unlock();
-	surfaceCopy->Release_Ref();
-	surfaceCopy = nullptr;
-
-	switch (format) {
-		case TGA:
-			{
-				Targa targ;
-				memset(&targ.Header,0,sizeof(targ.Header));
-				targ.Header.Width=width;
-				targ.Header.Height=height;
-				targ.Header.PixelDepth=24;
-				targ.Header.ImageType=TGA_TRUECOLOR;
-				targ.SetImage((char *) image);
-				targ.YFlip();
-
-				FileClass*file=_TheWritingFileFactory->Get_File( filename );
-				if ( file ) {
-					file->Create();
-					file->Close();
-					_TheWritingFileFactory->Return_File( file );
-				}
-
-				targ.Save(filename,TGAF_IMAGE,false);
-			}
-		break;
-		case BMP:
-			{
-				BITMAPFILEHEADER fileheader;
-				BITMAPINFOHEADER header;
-				memset(&header, 0, sizeof(BITMAPINFOHEADER));
-				header.biSize = sizeof(BITMAPINFOHEADER);
-				header.biWidth = width;
-				header.biHeight = height;
-				header.biPlanes = 1;
-				header.biBitCount = 24;
-				header.biCompression = BI_RGB;
-				header.biXPelsPerMeter = 0xB12;
-				header.biYPelsPerMeter = 0xB12;
-				int len = ((width * 24 +31) & ~31) /8;
-
-				memset(&fileheader, 0, sizeof(BITMAPFILEHEADER));
-				fileheader.bfType = 19778; // BM
-				fileheader.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
-				fileheader.bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + 3 * len * height * sizeof(char);
-
-				FileClass *file = _TheWritingFileFactory->Get_File( filename );
-				if ( file ) {
-					file->Create();
-					file->Open(FileClass::WRITE);
-					int num;
-					num = file->Write(&fileheader, sizeof(BITMAPFILEHEADER));
-					WWASSERT(num == sizeof(BITMAPFILEHEADER));
-					num = file->Write(&header, sizeof(BITMAPINFOHEADER));
-					WWASSERT(num == sizeof(BITMAPINFOHEADER));
-					char *temp = new char [3 * len];
-					memset(temp, 0, 3 * len * sizeof(char));
-					// invert image, pad and swap R and B
-					for (y = 0; y < (int) height; y++) {
-						memcpy(&temp[0], &image[ 3 * width * (height - y - 1)], 3 * width * sizeof(char));
-						for (x = 0; x < width; x++) {
-							char t2 = temp[3 * x];
-							temp[3 * x] = temp[3 * x + 2];
-							temp[3 * x + 2] = t2;
-						}
-						num = file->Write(&temp[0], len * sizeof(char));
-						WWASSERT(num == len * (int)sizeof(char));
-					}
-					delete [] temp;
-					file->Close();
-					_TheWritingFileFactory->Return_File( file );
-				}
-			}
-			break;
-	}
-
-	delete [] image;
-}
-
-
-/***********************************************************************************************
  * WW3D::Start_Movie_Capture -- begins dumping frames to a movie                               *
  *                                                                                             *
  * INPUT:                                                                                      *
@@ -1481,32 +1283,8 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
  *=============================================================================================*/
 void WW3D::Start_Movie_Capture( const char * filename_base, float frame_rate )
 {
-#ifdef _WIN32
-	if (IsCapturing) {
-		Stop_Movie_Capture();
-	}
-	WWASSERT( !IsCapturing);
-	IsCapturing = true;
-
-	RECT bounds;
-	GetWindowRect(_Hwnd,&bounds);
-	int height=bounds.bottom-bounds.top;
-	int width=bounds.right-bounds.left;
-	int depth=24;
-
-	WWASSERT( Movie == nullptr);
-
-	if (frame_rate == 0.0f) {
-		frame_rate = 1.0f;
-		PauseRecord = true;
-	} else {
-		PauseRecord = false;
-	}
-
-	Movie = W3DNEW FrameGrabClass( filename_base, FrameGrabClass::AVI, width, height, depth, frame_rate);
-
-	WWDEBUG_SAY(( "Starting Movie %s", filename_base ));
-#endif
+	(void)frame_rate;
+	WWDEBUG_SAY(( "Movie %s not started: frames are drawn by the render layer, which movie capture cannot read", filename_base ));
 }
 
 
@@ -1664,84 +1442,6 @@ bool WW3D::Is_Recording_Next_Frame()
 bool WW3D::Is_Movie_Ready()
 {
 	return Movie != nullptr;
-}
-
-
-/***********************************************************************************************
- * WW3D::Update_Movie_Capture -- dumps the current frame into the movie                        *
- *                                                                                             *
- * INPUT:                                                                                      *
- *                                                                                             *
- * OUTPUT:                                                                                     *
- *                                                                                             *
- * WARNINGS:                                                                                   *
- *                                                                                             *
- * HISTORY:                                                                                    *
- *   5/19/99    GTH : Created.                                                                 *
- *   2/26/2001  hy : Updated to dx8                                                            *
- *=============================================================================================*/
-void WW3D::Update_Movie_Capture()
-{
-#ifdef _WIN32
-	WWASSERT( IsCapturing);
-	WWPROFILE("WW3D::Update_Movie_Capture");
-	WWDEBUG_SAY(( "Updating"));
-
-	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
-	// Originally this code took the front buffer and tried to lock it. This does not work when the
-	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
-
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	surface->Get_Description(surfaceDesc);
-
-	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
-
-	surface->Release_Ref();
-	surface = nullptr;
-
-	struct Rect
-	{
-		int Pitch;
-		void* pBits;
-	} lrect;
-
-	lrect.pBits = surfaceCopy->Lock(&lrect.Pitch);
-	if (lrect.pBits == nullptr)
-	{
-		surfaceCopy->Release_Ref();
-		return;
-	}
-
-	unsigned int x,y,index,index2,width,height;
-
-	width = surfaceDesc.Width;
-	height = surfaceDesc.Height;
-
-	char *image=(char *)Movie->GetBuffer();
-
-	for (y=0; y<height; y++)
-	{
-		for (x=0; x<width; x++)
-		{
-			// index for image
-			index=3*(x+(height-y-1)*width);
-			// index for fb
-			index2=y*lrect.Pitch+4*x;
-
-			image[index]=*((char *) lrect.pBits + index2+0);
-			image[index+1]=*((char *) lrect.pBits + index2+1);
-			image[index+2]=*((char *) lrect.pBits + index2+2);
-		}
-	}
-
-	surfaceCopy->Unlock();
-	surfaceCopy->Release_Ref();
-	surfaceCopy = nullptr;
-
-	Movie->Grab(image);
-#endif
 }
 
 

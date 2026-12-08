@@ -39,7 +39,6 @@
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/render2d.h"
-#include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 
 #include <memory>
 #include <vector>
@@ -263,10 +262,6 @@ protected:
 
 #if defined(RTS_DEBUG)
 	Int64 m_timerAtCumuFPSStart;
-#endif
-
-#ifdef PROFILER_ENABLED
-	W3DProfilerFrameCapture *m_profilerFrameCapture;
 #endif
 
 	enum
