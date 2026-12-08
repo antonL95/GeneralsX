@@ -57,6 +57,8 @@ void runMeasuredDamageWatch(unsigned int frame);
 void resetMeasuredDamageWatch();
 void resetMeasuredHeroWatch();
 void resetMeasuredIncomeWatch();
+void runMeasuredMovementWatch(unsigned int frame);
+void resetMeasuredMovementWatch();
 void runFrozenUpdate(unsigned int frame);
 void deferAfterDrain(std::function<void()> callback);
 void runPostDrain();

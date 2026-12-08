@@ -3754,6 +3754,7 @@ void runFrame(unsigned int frame)
 	runStallWatch(frame);
 	runMeasuredTimesWatch(frame);
 	runMeasuredDamageWatch(frame);
+	runMeasuredMovementWatch(frame);
 }
 
 namespace

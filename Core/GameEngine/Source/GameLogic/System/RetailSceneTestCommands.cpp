@@ -120,6 +120,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 	RetailTestCommands::resetMeasuredDamageWatch();
 	RetailTestCommands::resetMeasuredHeroWatch();
 	RetailTestCommands::resetMeasuredIncomeWatch();
+	RetailTestCommands::resetMeasuredMovementWatch();
 	RetailTestCommands::clearPostDrain();
 	RetailTestCommands::loadCommandFile(next.commandsPath.c_str());
 
