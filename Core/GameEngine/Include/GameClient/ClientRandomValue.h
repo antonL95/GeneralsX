@@ -29,6 +29,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 // do NOT use these functions directly, rather use the macros below
 extern Int GetGameClientRandomValue( int lo, int hi, const char *file, int line );
 extern Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, int line );
@@ -46,6 +48,25 @@ enum class VisualRandomStream : UnsignedByte
 	BuffDraw,
 	ModelAnim,
 	Count
+};
+
+struct VisualRandomSeed
+{
+	std::uint32_t state[6];
+};
+
+VisualRandomSeed MakeVisualRandomSeed(VisualRandomStream stream, std::uint32_t key);
+
+class ScopedVisualRandomSeed
+{
+public:
+	explicit ScopedVisualRandomSeed(VisualRandomSeed& seed);
+	~ScopedVisualRandomSeed();
+	ScopedVisualRandomSeed(const ScopedVisualRandomSeed&) = delete;
+	ScopedVisualRandomSeed& operator=(const ScopedVisualRandomSeed&) = delete;
+
+private:
+	VisualRandomSeed* m_previous;
 };
 
 class ScopedVisualRandom

@@ -35,6 +35,7 @@
 #include "Common/ModelState.h"
 #include "Common/DrawModule.h"
 #include "Common/ModelBones.h"
+#include "GameClient/ClientRandomValue.h"
 #ifdef BRUTAL_TIMING_HACK // hack for collecting model timing info.  jba.
 class RenderObjClass {
 public:
@@ -627,6 +628,9 @@ private:
 
 	Int														m_hexColor;
 	Int														m_whichAnimInCurState;						///< the index of the currently playing anim in cur state (if any)
+	VisualRandomSeed m_animationSeed = {};
+	DrawableID m_animationSeedDrawableID = INVALID_DRAWABLE_ID;
+	Bool m_animationSeedReady = FALSE;
 	WeaponRecoilInfoVec						m_weaponRecoilInfoVec[WEAPONSLOT_COUNT];
 	Bool													m_needRecalcBoneParticleSystems;
 	Bool													m_fullyObscuredByShroud;
@@ -720,6 +724,7 @@ protected:
 	Real m_authoredAnimationSpeed = 1.0f;
 
 	void adjustAnimation(const ModelConditionInfo* prevState, Real prevAnimFraction, Bool restartCurrent = FALSE, Int forcedAnimIndex = -1);
+	VisualRandomSeed& animationSeed();
 	void applyScriptSubObjects(const std::vector<ScriptSubObjectAction>& actions);
 	void resolveTransitionChain(ScriptedStateResult& result, const ModelConditionInfo*& newState, const ModelConditionInfo*& nextState);
 	void reenterCurrentState();

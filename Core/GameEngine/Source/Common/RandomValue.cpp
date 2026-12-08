@@ -89,10 +89,22 @@ static UnsignedInt theVisualSeeds[static_cast<size_t>(VisualRandomStream::Count)
 	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
 	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L }
 };
+static UnsignedInt theVisualBaseSeeds[static_cast<size_t>(VisualRandomStream::Count)][6] =
+{
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L },
+	{ 0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L }
+};
 static thread_local VisualRandomStream activeVisualStream = VisualRandomStream::None;
+static thread_local VisualRandomSeed* activeVisualSeed = nullptr;
 
 static UnsignedInt (&activeClientRandomSeed())[6]
 {
+	if (activeVisualSeed)
+		return activeVisualSeed->state;
 	if (activeVisualStream == VisualRandomStream::None)
 		return theGameClientSeed;
 	return theVisualSeeds[static_cast<size_t>(activeVisualStream)];
@@ -118,6 +130,34 @@ ScopedVisualRandom::ScopedVisualRandom(VisualRandomStream stream, Bool enabled) 
 ScopedVisualRandom::~ScopedVisualRandom()
 {
 	activeVisualStream = m_previous;
+}
+
+static std::uint32_t deriveVisualSeed(std::uint32_t word, std::uint32_t key)
+{
+	std::uint64_t z = static_cast<std::uint64_t>(word ^ key) + 0x9E3779B97F4A7C15ull;
+	z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+	z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+	return static_cast<std::uint32_t>(z ^ (z >> 31));
+}
+
+VisualRandomSeed MakeVisualRandomSeed(VisualRandomStream stream, std::uint32_t key)
+{
+	VisualRandomSeed seed;
+	const UnsignedInt (&base)[6] = theVisualBaseSeeds[static_cast<size_t>(stream)];
+	for (size_t i = 0; i < 6; ++i)
+		seed.state[i] = deriveVisualSeed(base[i], key);
+	return seed;
+}
+
+ScopedVisualRandomSeed::ScopedVisualRandomSeed(VisualRandomSeed& seed) : m_previous(activeVisualSeed)
+{
+	RT_ACCESS_WRITE("RandomValue.visualSeed");
+	activeVisualSeed = &seed;
+}
+
+ScopedVisualRandomSeed::~ScopedVisualRandomSeed()
+{
+	activeVisualSeed = m_previous;
 }
 
 static UnsignedInt theGameLogicBaseSeed = 0;
@@ -181,6 +221,7 @@ static void seedVisualStreams(UnsignedInt seed)
 	seedRandom(seed ^ 0x50415254u, theVisualSeeds[static_cast<size_t>(VisualRandomStream::Particles)]);
 	seedRandom(seed ^ 0x42554646u, theVisualSeeds[static_cast<size_t>(VisualRandomStream::BuffDraw)]);
 	seedRandom(seed ^ 0x414E494Du, theVisualSeeds[static_cast<size_t>(VisualRandomStream::ModelAnim)]);
+	memcpy(theVisualBaseSeeds, theVisualSeeds, sizeof(theVisualSeeds));
 }
 
 void InitRandom()

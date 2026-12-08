@@ -2762,8 +2762,22 @@ static Int pickRetailAnimation(const W3DAnimationVector& animations, Int previou
 	return 0;
 }
 
+VisualRandomSeed& W3DModelDraw::animationSeed()
+{
+	const DrawableID id = getDrawable()->getID();
+	if (!m_animationSeedReady || m_animationSeedDrawableID != id)
+	{
+		const std::uint32_t key = static_cast<std::uint32_t>(id) * 0x9E3779B1u ^ static_cast<std::uint32_t>(getModuleTagNameKey());
+		m_animationSeed = MakeVisualRandomSeed(VisualRandomStream::ModelAnim, key);
+		m_animationSeedDrawableID = id;
+		m_animationSeedReady = TRUE;
+	}
+	return m_animationSeed;
+}
+
 void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real prevAnimFraction, Bool restartCurrent, Int forcedAnimIndex)
 {
+	const ScopedVisualRandomSeed seed(animationSeed());
 	const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
 	static const bool disableBlend = std::getenv("GENERALSX_TEST_DISABLE_ANIMATION_BLEND") != nullptr;
 
