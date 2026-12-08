@@ -27,6 +27,7 @@
 #include "Common/NameKeyGenerator.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/RetailEva.h"
+#include "GameClient/TerrainVisual.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -57,6 +58,8 @@ void LogicEventPlayer::play(const ParticleSpawn& spawn)
 		system->attachToDrawable(spawn.drawableID);
 	if (spawn.lifetime)
 		system->setLifetimeRange(spawn.lifetime->lo, spawn.lifetime->hi);
+	if (spawn.systemLifetime)
+		system->setSystemLifetime(*spawn.systemLifetime);
 	if (spawn.stopIfHidden)
 	{
 		const Object* object = TheGameLogic->findObjectByID(spawn.objectID);
@@ -1388,6 +1391,59 @@ void LogicEventPlayer::play(const DisplayCommand& command)
 #if defined(RTS_DEBUG)
 		TheDisplay->dumpAssetUsage(command.name.str());
 #endif
+		break;
+	}
+}
+
+void LogicEventPlayer::play(const TerrainVisualCommand& command)
+{
+	if (!TheTerrainVisual)
+		return;
+	using Kind = TerrainVisualCommand::Kind;
+	switch (command.kind)
+	{
+	case Kind::SetRawMapHeight:
+		TheTerrainVisual->setRawMapHeight(&command.gridPos, command.value);
+		break;
+	case Kind::RemoveAllBibs:
+		TheTerrainVisual->removeAllBibs();
+		break;
+	case Kind::RemoveMapTree:
+		TheTerrainVisual->removeMapTree(command.position);
+		break;
+	case Kind::FellMapTree:
+		TheTerrainVisual->fellMapTree(command.position, command.target);
+		break;
+	case Kind::SinkMapTree:
+		TheTerrainVisual->sinkMapTree(command.position);
+		break;
+	case Kind::EnableWaterGrid:
+		TheTerrainVisual->enableWaterGrid(command.flag);
+		break;
+	case Kind::SetWaterGridHeightClamps:
+		TheTerrainVisual->setWaterGridHeightClamps(nullptr, command.a, command.b);
+		break;
+	case Kind::SetWaterAttenuationFactors:
+		TheTerrainVisual->setWaterAttenuationFactors(nullptr, command.a, command.b, command.c, command.d);
+		break;
+	case Kind::SetWaterTransformAngle:
+		TheTerrainVisual->setWaterTransform(nullptr, command.a, command.b, command.c, command.d);
+		break;
+	case Kind::SetWaterTransformMatrix:
+		TheTerrainVisual->setWaterTransform(&command.transform);
+		break;
+	case Kind::SetWaterGridResolution:
+		TheTerrainVisual->setWaterGridResolution(nullptr, command.a, command.b, command.c);
+		break;
+	case Kind::PlaceMapVegetation:
+		if (command.thing && command.properties)
+			TheTerrainVisual->placeMapVegetation(*command.thing, *command.properties, command.position, command.a);
+		break;
+	case Kind::AddProp:
+		TheTerrainVisual->addProp(command.thing, &command.position, command.a);
+		break;
+	case Kind::Load:
+		TheTerrainVisual->load(command.name);
 		break;
 	}
 }

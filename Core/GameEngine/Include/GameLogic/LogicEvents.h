@@ -20,6 +20,8 @@ enum TerrainDecalType CPP_11(: Int);
 enum TintStatus CPP_11(: Int);
 
 class Drawable;
+class ThingTemplate;
+class Dict;
 class SpecialPowerTemplate;
 class Anim2DTemplate;
 enum AudioAffect CPP_11(: Int);
@@ -34,11 +36,13 @@ struct ParticleSpawn
 	ParticleSpawn& attachTo(const Object& object);
 	ParticleSpawn& attachTo(const Drawable& drawable);
 	ParticleSpawn& withLifetime(Real low, Real high);
+	ParticleSpawn& withSystemLifetime(UnsignedInt frames);
 	ParticleSpawn& stoppedIfHidden();
 
 	const ParticleSystemTemplate* particleTemplate;
 	std::optional<Coord3D> position;
 	std::optional<RealRange> lifetime;
+	std::optional<UnsignedInt> systemLifetime;
 	ObjectID objectID = INVALID_ID;
 	DrawableID drawableID = INVALID_DRAWABLE_ID;
 	ParticleSystemID handle{};
@@ -727,6 +731,30 @@ struct DisplayCommand
 	AsciiString name;
 };
 
+struct TerrainVisualCommand
+{
+	enum class Kind { SetRawMapHeight, RemoveAllBibs, RemoveMapTree, FellMapTree, SinkMapTree, EnableWaterGrid, SetWaterGridHeightClamps, SetWaterAttenuationFactors, SetWaterTransformAngle, SetWaterTransformMatrix, SetWaterGridResolution, PlaceMapVegetation, AddProp, Load };
+
+	static TerrainVisualCommand make(Kind kind) { TerrainVisualCommand command; command.kind = kind; return command; }
+	static TerrainVisualCommand at(Kind kind, const Coord3D& position) { TerrainVisualCommand command = make(kind); command.position = position; return command; }
+	static TerrainVisualCommand reals(Kind kind, Real a, Real b, Real c = 0.0f, Real d = 0.0f) { TerrainVisualCommand command = make(kind); command.a = a; command.b = b; command.c = c; command.d = d; return command; }
+
+	Kind kind = Kind::RemoveAllBibs;
+	Coord3D position{};
+	Coord3D target{};
+	ICoord2D gridPos{};
+	Int value = 0;
+	Bool flag = FALSE;
+	Real a = 0.0f;
+	Real b = 0.0f;
+	Real c = 0.0f;
+	Real d = 0.0f;
+	Matrix3D transform{true};
+	const ThingTemplate* thing = nullptr;
+	const Dict* properties = nullptr;
+	AsciiString name;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -814,7 +842,8 @@ using LogicEvent = std::variant<
 	ControlBarCommand,
 	InGameUIFeedback,
 	GameClientCommand,
-	DisplayCommand>;
+	DisplayCommand,
+	TerrainVisualCommand>;
 
 class LogicEventBuffer
 {
@@ -928,5 +957,6 @@ void play(const ControlBarCommand& command);
 void play(const InGameUIFeedback& feedback);
 void play(const GameClientCommand& command);
 void play(const DisplayCommand& command);
+void play(const TerrainVisualCommand& command);
 void play(const LogicEvent& event);
 }

@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct TerrainVisualCommand;
 struct DisplayCommand;
 struct GameClientCommand;
 struct InGameUIFeedback;
@@ -241,11 +242,23 @@ public:
 	void postRadarCommand(const RadarCommand& command);
 	void postGameWindowCommand(const GameWindowCommand& command);
 	void destroyLoadBackground();
+
+	class ImmediateClientEvents
+	{
+	public:
+		ImmediateClientEvents();
+		~ImmediateClientEvents();
+		ImmediateClientEvents(const ImmediateClientEvents&) = delete;
+		ImmediateClientEvents& operator=(const ImmediateClientEvents&) = delete;
+	private:
+		Bool m_previous;
+	};
 	void playSharedSound(const AudioEventRTS& shared);
 	void postControlBarCommand(const ControlBarCommand& command);
 	void postInGameUIFeedback(const InGameUIFeedback& feedback);
 	void postGameClientCommand(const GameClientCommand& command);
 	void postDisplayCommand(const DisplayCommand& command);
+	void postTerrainVisualCommand(const TerrainVisualCommand& command);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

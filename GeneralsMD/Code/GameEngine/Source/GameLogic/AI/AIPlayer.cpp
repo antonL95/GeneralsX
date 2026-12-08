@@ -48,6 +48,7 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/AIPlayer.h"
 #include "GameLogic/SidesList.h"
@@ -539,7 +540,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 																								 BuildAssistant::NO_ENEMY_OBJECT_OVERLAP,
 																								 dozer, m_player ) != LBC_OK ) {
 		// If there's enemy units or structures, don't build/rebuild.
-		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 		return nullptr;
 	}
 
@@ -619,7 +620,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 
 	}
 
-	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 	if (!TheAI->pathfinder()->clientSafeQuickDoesPathExist(dozer->getAI()->getLocomotorSet(),
 		dozer->getPosition(), &pos)) {
 		AsciiString bldgName = bldgPlan->getName();
@@ -699,7 +700,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 			TheScriptEngine->AppendDebugMessage(bldgName, false);
 		}
 	}
-	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 	return bldg;
 }
 
@@ -2018,7 +2019,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName)
 				DEBUG_LOG(("buildAISupplyCenter -- SUCCESS at (%.2f,%.2f)", newPos.x, newPos.y));
 			location = newPos;
 		}
-		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 		location.z = 0; // All build list locations are ground relative.
 		m_player->addToPriorityBuildList(thingName, &location, angle);
 		m_curWarehouseID = bestSupplyWarehouse->getID();
@@ -2123,7 +2124,7 @@ Bool AIPlayer::calcClosestConstructionZoneLocation( const ThingTemplate *constru
     success = FALSE;
 	}
 
-	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 
   return success;
 
@@ -2228,7 +2229,7 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 		m_player->addToPriorityBuildList( thingName, &newPos, angle );
 	}
 
-	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 
 }
 

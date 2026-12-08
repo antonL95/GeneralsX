@@ -337,7 +337,7 @@ static Bool claimConstructionSite( Object *dozer, Object *site )
 			TheBuildAssistant->isLocationLegalToBuild( site->getPosition(), site->getTemplate(), site->getOrientation(),
 				BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP, dozer, nullptr, site ) != LBC_OK )
 	{
-		TheTerrainVisual->removeAllBibs();
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 		owner->getMoney()->deposit(GettingBuiltBehavior::constructionRefund(*site, *owner), TRUE, FALSE);
 		TheGameLogic->destroyObject( site );
 		return FALSE;

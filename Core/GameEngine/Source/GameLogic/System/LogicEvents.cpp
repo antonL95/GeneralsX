@@ -29,6 +29,12 @@ ParticleSpawn& ParticleSpawn::withLifetime(Real low, Real high)
 	return *this;
 }
 
+ParticleSpawn& ParticleSpawn::withSystemLifetime(UnsignedInt frames)
+{
+	systemLifetime = frames;
+	return *this;
+}
+
 ParticleSpawn& ParticleSpawn::stoppedIfHidden()
 {
 	stopIfHidden = TRUE;
@@ -955,6 +961,14 @@ void GameLogic::postGameClientCommand(const GameClientCommand& command)
 }
 
 void GameLogic::postDisplayCommand(const DisplayCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}
+
+void GameLogic::postTerrainVisualCommand(const TerrainVisualCommand& command)
 {
 	if (buffersClientEvents())
 		m_clientEvents->append(command);

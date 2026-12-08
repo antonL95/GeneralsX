@@ -2092,7 +2092,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
+				{
+					ImmediateClientEvents immediate;
+					TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::PlaceMapVegetation, pos);
+					command.thing = thingTemplate;
+					command.properties = pMapObj->getProperties();
+					command.a = angle;
+					postTerrainVisualCommand(command);
+				}
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);
@@ -2146,7 +2153,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 			if (TerrainLogic::isMapVegetation(*thingTemplate))
 			{
-				TheTerrainVisual->placeMapVegetation(*thingTemplate, *pMapObj->getProperties(), pos, angle);
+				{
+					ImmediateClientEvents immediate;
+					TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::PlaceMapVegetation, pos);
+					command.thing = thingTemplate;
+					command.properties = pMapObj->getProperties();
+					command.a = angle;
+					postTerrainVisualCommand(command);
+				}
 				Bool hasScale = FALSE;
 				const Real mapScale = pMapObj->getProperties()->getReal(NAMEKEY("objectPrototypeScale"), &hasScale);
 				const Real instanceScale = thingTemplate->getAssetScale() * (hasScale ? mapScale : 1.0f);
@@ -2169,7 +2183,13 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 				}
 			}
 			if (isProp || (isFluff && forceFluffToProp)) {
-				TheTerrainVisual->addProp(thingTemplate, &pos, angle);
+				{
+					ImmediateClientEvents immediate;
+					TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::AddProp, pos);
+					command.thing = thingTemplate;
+					command.a = angle;
+					postTerrainVisualCommand(command);
+				}
 				continue;
 			}
 #endif
@@ -4636,6 +4656,16 @@ void GameLogic::playSound(const AudioEventRTS& sound)
 		m_clientEvents->append(sound);
 	else
 		LogicEventPlayer::play(sound);
+}
+
+GameLogic::ImmediateClientEvents::ImmediateClientEvents() : m_previous(TheGameLogic->m_clientEventsImmediate)
+{
+	TheGameLogic->m_clientEventsImmediate = TRUE;
+}
+
+GameLogic::ImmediateClientEvents::~ImmediateClientEvents()
+{
+	TheGameLogic->m_clientEventsImmediate = m_previous;
 }
 
 void GameLogic::destroyLoadBackground()

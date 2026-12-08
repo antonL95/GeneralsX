@@ -56,6 +56,7 @@
 
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Weapon.h"
@@ -1581,17 +1582,9 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
         const ParticleSystemTemplate *tmp = data->m_disableFXParticleSystem;
         if (tmp)
         {
-          ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(tmp);
-          if (sys)
-          {
-            Coord3D offs = {0,0,0};
-            target->getGeometryInfo().makeRandomOffsetWithinFootprint( offs );
-
-            sys->attachToObject(target);
-            sys->setPosition( &offs );
-            sys->setSystemLifetime( data->m_effectDuration * durationInterleaveFactor ); //lifetime of the system, not the particles
-
-          }
+          Coord3D offs = {0,0,0};
+          target->getGeometryInfo().makeRandomOffsetWithinFootprint( offs );
+          TheGameLogic->playParticles(ParticleSpawn(tmp).attachTo(*target).at(offs).withSystemLifetime(data->m_effectDuration * durationInterleaveFactor));
         }
       }
       break;

@@ -691,7 +691,7 @@ Bool W3DTerrainVisual::load( AsciiString filename )
 // ------------------------------------------------------------------------------------------------
 Bool W3DTerrainVisual::shouldDeferVisualMutation() const
 {
-	return !m_flushingVisualEdits && TheGameLogic && TheGameLogic->buffersClientEvents();
+	return !m_flushingVisualEdits && TheGameLogic && TheGameLogic->isInGameLogicUpdate();
 }
 
 void W3DTerrainVisual::flushDeferredVisualMutations()

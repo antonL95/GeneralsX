@@ -1226,35 +1226,26 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 
 		}
 
-		TheTerrainVisual->setWaterGridHeightClamps( nullptr,
-																								TheGlobalData->m_vertexWaterHeightClampLow[ waterSettingIndex ],
-																								TheGlobalData->m_vertexWaterHeightClampHi[ waterSettingIndex ] );
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::reals(TerrainVisualCommand::Kind::SetWaterGridHeightClamps, TheGlobalData->m_vertexWaterHeightClampLow[ waterSettingIndex ], TheGlobalData->m_vertexWaterHeightClampHi[ waterSettingIndex ]));
 		m_waterGrid.setTransform( TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
 															TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
 															TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
 															TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
-		TheTerrainVisual->setWaterTransform( nullptr,
-																				 TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ],
-																				 TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ],
-																				 TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ],
-																				 TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ] );
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::reals(TerrainVisualCommand::Kind::SetWaterTransformAngle, TheGlobalData->m_vertexWaterAngle[ waterSettingIndex ], TheGlobalData->m_vertexWaterXPosition[ waterSettingIndex ], TheGlobalData->m_vertexWaterYPosition[ waterSettingIndex ], TheGlobalData->m_vertexWaterZPosition[ waterSettingIndex ]));
 		m_waterGrid.setResolution( TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
 															 TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
 															 TheGlobalData->m_vertexWaterGridSize[ waterSettingIndex ] );
-		TheTerrainVisual->setWaterGridResolution( nullptr,
-																							TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ],
-																							TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ],
-																							TheGlobalData->m_vertexWaterGridSize[ waterSettingIndex ] );
-		TheTerrainVisual->setWaterAttenuationFactors( nullptr,
-																									TheGlobalData->m_vertexWaterAttenuationA[ waterSettingIndex ],
-																									TheGlobalData->m_vertexWaterAttenuationB[ waterSettingIndex ],
-																									TheGlobalData->m_vertexWaterAttenuationC[ waterSettingIndex ],
-																									TheGlobalData->m_vertexWaterAttenuationRange[ waterSettingIndex ] );
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::reals(TerrainVisualCommand::Kind::SetWaterGridResolution, TheGlobalData->m_vertexWaterXGridCells[ waterSettingIndex ], TheGlobalData->m_vertexWaterYGridCells[ waterSettingIndex ], TheGlobalData->m_vertexWaterGridSize[ waterSettingIndex ]));
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::reals(TerrainVisualCommand::Kind::SetWaterAttenuationFactors, TheGlobalData->m_vertexWaterAttenuationA[ waterSettingIndex ], TheGlobalData->m_vertexWaterAttenuationB[ waterSettingIndex ], TheGlobalData->m_vertexWaterAttenuationC[ waterSettingIndex ], TheGlobalData->m_vertexWaterAttenuationRange[ waterSettingIndex ]));
 
 	}
 
 	m_waterGrid.setActive( enable );
-	TheTerrainVisual->enableWaterGrid( enable );
+	{
+		TerrainVisualCommand command = TerrainVisualCommand::make(TerrainVisualCommand::Kind::EnableWaterGrid);
+		command.flag = enable;
+		TheGameLogic->postTerrainVisualCommand(command);
+	}
 
 }
 
@@ -1329,7 +1320,10 @@ Bool TerrainLogic::loadMap( AsciiString filename, Bool query )
 
 	if (!query) {
 		// tell the game interface a new terrain file has been loaded up
-		TheTerrainVisual->load( getSourceFilename() );
+		GameLogic::ImmediateClientEvents immediate;
+		TerrainVisualCommand command = TerrainVisualCommand::make(TerrainVisualCommand::Kind::Load);
+		command.name = getSourceFilename();
+		TheGameLogic->postTerrainVisualCommand(command);
 	}
 
 	return TRUE;  // success
@@ -2407,7 +2401,9 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 		// set the new height
 		transform.Set_Z_Translation( height );
 		m_waterGrid.setTransform( transform );
-		TheTerrainVisual->setWaterTransform( &transform );
+		TerrainVisualCommand command = TerrainVisualCommand::make(TerrainVisualCommand::Kind::SetWaterTransformMatrix);
+		command.transform = transform;
+		TheGameLogic->postTerrainVisualCommand(command);
 
 	}
 	else
@@ -3207,8 +3203,7 @@ Object* TerrainLogic::materializeFlammableMapTree(const Coord3D& origin, Real ra
 	materialized->setPosition(&chosen.position);
 	materialized->setOrientation(chosen.angle);
 	materialized->setModelScale(chosen.scale);
-	if (TheTerrainVisual)
-		TheTerrainVisual->removeMapTree(chosen.position);
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::at(TerrainVisualCommand::Kind::RemoveMapTree, chosen.position));
 	m_mapTrees.erase(m_mapTrees.begin() + static_cast<std::ptrdiff_t>(bestIndex));
 	m_treePowerGroups.clear();
 	adjustTargetedTreePowerGroups(m_targetedTreePowerGroups, bestIndex);
@@ -3239,8 +3234,9 @@ void TerrainLogic::notifyObjectMoved(Object* unit)
 		if (!ThePartitionManager->geomCollidesWithGeom(&pos, geom, angle, &tree.position, treeGeom, 0.0f))
 			continue;
 		fellMapTreeAwayFrom(tree, pos);
-		if (TheTerrainVisual)
-			TheTerrainVisual->fellMapTree(tree.position, pos);
+		TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::FellMapTree, tree.position);
+		command.target = pos;
+		TheGameLogic->postTerrainVisualCommand(command);
 	}
 }
 
@@ -3337,8 +3333,7 @@ void TerrainLogic::removeMapTreeAt(const Coord3D& position)
 	const auto tree = std::find_if(m_mapTrees.begin(), m_mapTrees.end(), match);
 	if (tree == m_mapTrees.end())
 		return;
-	if (TheTerrainVisual)
-		TheTerrainVisual->removeMapTree(tree->position);
+	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::at(TerrainVisualCommand::Kind::RemoveMapTree, tree->position));
 	const size_t erasedIndex = static_cast<size_t>(tree - m_mapTrees.begin());
 	m_mapTrees.erase(tree);
 	m_treePowerGroups.clear();
@@ -3437,8 +3432,9 @@ void TerrainLogic::toppleMapTree(const Coord3D& position, const Coord3D& harvest
 		if (tree.toppled || !(tree.position == position))
 			continue;
 		fellMapTreeAwayFrom(tree, harvesterPos);
-		if (TheTerrainVisual)
-			TheTerrainVisual->fellMapTree(tree.position, harvesterPos);
+		TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::FellMapTree, tree.position);
+		command.target = harvesterPos;
+		TheGameLogic->postTerrainVisualCommand(command);
 		return;
 	}
 }
@@ -3455,8 +3451,7 @@ Int TerrainLogic::takeMapTreeBoxes(const Coord3D& position, Int capacity)
 		it->boxes -= taken;
 		if (it->boxes == 0)
 		{
-			if (TheTerrainVisual)
-				TheTerrainVisual->sinkMapTree(it->position);
+			TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::at(TerrainVisualCommand::Kind::SinkMapTree, it->position));
 			const size_t erasedIndex = static_cast<size_t>(it - m_mapTrees.begin());
 			m_mapTrees.erase(it);
 			m_treePowerGroups.clear();
@@ -3486,12 +3481,13 @@ std::uint64_t TerrainLogic::harvestMapTrees(const Coord3D& origin, Real radius, 
 		}
 
 		boxes += tree.boxes;
-		if (TheTerrainVisual)
+		if (!tree.toppled)
 		{
-			if (!tree.toppled)
-				TheTerrainVisual->fellMapTree(tree.position, origin);
-			TheTerrainVisual->sinkMapTree(tree.position);
+			TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::FellMapTree, tree.position);
+			command.target = origin;
+			TheGameLogic->postTerrainVisualCommand(command);
 		}
+		TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::at(TerrainVisualCommand::Kind::SinkMapTree, tree.position));
 		if (fx)
 			TheGameLogic->playFXPos(fx, &tree.position);
 		m_mapTrees.erase(m_mapTrees.begin() + static_cast<std::ptrdiff_t>(i));
@@ -3997,8 +3993,13 @@ void TerrainLogic::setRawMapHeight(const ICoord2D *gridPos, Int height)
 		if (m_heightField.getHeight(x, y) > height)
 			m_heightField.setRawHeight(x, y, height);
 	}
-	if (TheTerrainVisual)
-		TheTerrainVisual->setRawMapHeight(gridPos, height);
+	if (gridPos)
+	{
+		TerrainVisualCommand command = TerrainVisualCommand::make(TerrainVisualCommand::Kind::SetRawMapHeight);
+		command.gridPos = *gridPos;
+		command.value = height;
+		TheGameLogic->postTerrainVisualCommand(command);
+	}
 }
 
 Int TerrainLogic::getRawMapHeight(const ICoord2D *gridPos) const
