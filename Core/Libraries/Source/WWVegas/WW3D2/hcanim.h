@@ -105,7 +105,7 @@ public:
 private:
 
 	char							Name[2*W3D_NAME_LEN];
-	char							HierarchyName[W3D_NAME_LEN];
+	char							HierarchyName[W3D_NAME_LEN + 1];
 
 	int							NumFrames;
 	int							NumNodes;

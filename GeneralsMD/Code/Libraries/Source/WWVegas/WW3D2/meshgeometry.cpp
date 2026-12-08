@@ -87,6 +87,7 @@
 
 #include "meshgeometry.h"
 #include "MeshLoadLimits.h"
+#include "W3dNameCopy.h"
 #include <cstring>
 #include "WW3D2/w3dbfmechunks.h"
 #include "aabtree.h"
@@ -1619,24 +1620,29 @@ WW3DErrorType MeshGeometryClass::Load_W3D(ChunkLoadClass & cload)
 
 	Reset_Geometry(header.NumTris,header.NumVertices);
 
-	namelen = strlen(header.ContainerName);
-	namelen += strlen(header.MeshName);
-	namelen += 2;
 	W3dAttributes = header.Attributes;
 	SortLevel = header.SortLevel;
-	tmpname = W3DNEWARRAY char[namelen];
-	memset(tmpname,0,namelen);
+	{
+		const size_t containerLen = w3dNameLength(header.ContainerName);
+		const size_t meshLen = w3dNameLength(header.MeshName);
+		namelen = static_cast<int>(containerLen + meshLen + 2);
+		tmpname = W3DNEWARRAY char[namelen];
+		memset(tmpname,0,namelen);
 
-	if (strlen(header.ContainerName) > 0) {
-		strcpy(tmpname,header.ContainerName);
-		strcat(tmpname, ".");
+		size_t pos = 0;
+		if (containerLen > 0) {
+			memcpy(tmpname, header.ContainerName, containerLen);
+			tmpname[containerLen] = '.';
+			pos = containerLen + 1;
+		}
+		memcpy(tmpname + pos, header.MeshName, meshLen);
+		tmpname[pos + meshLen] = '\0';
+
+		Set_Name(tmpname);
+
+		delete[] tmpname;
+		tmpname = nullptr;
 	}
-	strcat(tmpname, header.MeshName);
-
-	Set_Name(tmpname);
-
-	delete[] tmpname;
-	tmpname = nullptr;
 
 	/*
 	** Set Bounding Info

@@ -37,6 +37,7 @@
 
 
 #include "hmdldef.h"
+#include "W3dNameCopy.h"
 #include <assert.h>
 #include "w3d_file.h"
 #include "WWLib/chunkio.h"
@@ -148,12 +149,9 @@ int HModelDefClass::Load_W3D(ChunkLoadClass & cload)
 	/*
 	** process the header info
 	*/
-	static_assert(ARRAY_SIZE(ModelName) >= ARRAY_SIZE(header.Name), "Incorrect array size");
-	static_assert(ARRAY_SIZE(BasePoseName) >= ARRAY_SIZE(header.HierarchyName), "Incorrect array size");
-	static_assert(ARRAY_SIZE(Name) >= ARRAY_SIZE(ModelName), "Incorrect array size");
-	strcpy(ModelName, header.Name);
-	strcpy(BasePoseName, header.HierarchyName);
-	strcpy(Name, ModelName);
+	w3dNameCopy(ModelName, header.Name);
+	w3dNameCopy(BasePoseName, header.HierarchyName);
+	w3dNameCopy(Name, ModelName);
 
 	/*
 	** Just allocate a node for the number of sub objects we're expecting
@@ -235,10 +233,11 @@ bool HModelDefClass::read_connection(ChunkLoadClass & cload,HmdlNodeDefStruct * 
 		return false;
 	}
 
-	static_assert(ARRAY_SIZE(node->RenderObjName) >= ARRAY_SIZE(ModelName), "Incorrect array size");
-	strcpy(node->RenderObjName, ModelName);
+	w3dNameCopy(node->RenderObjName, ModelName);
 	strlcat(node->RenderObjName, ".", ARRAY_SIZE(node->RenderObjName));
-	strlcat(node->RenderObjName, con.RenderObjName, ARRAY_SIZE(node->RenderObjName));
+	char conName[W3D_NAME_LEN + 1];
+	w3dNameCopy(conName, con.RenderObjName);
+	strlcat(node->RenderObjName, conName, ARRAY_SIZE(node->RenderObjName));
 
 	if (pre30) {
 		if (con.PivotIdx == 65535) {

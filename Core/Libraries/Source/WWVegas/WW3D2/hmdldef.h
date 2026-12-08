@@ -84,8 +84,8 @@ public:
 private:
 
 	char							Name[2*W3D_NAME_LEN];			// <basepose>.<modelname>
-	char							ModelName[W3D_NAME_LEN];		// name of the model
-	char							BasePoseName[W3D_NAME_LEN];	// name of the base pose (hierarchy tree)
+	char							ModelName[W3D_NAME_LEN + 1];
+	char							BasePoseName[W3D_NAME_LEN + 1];
 
 	int							SubObjectCount;
 	HmdlNodeDefStruct *		SubObjects;

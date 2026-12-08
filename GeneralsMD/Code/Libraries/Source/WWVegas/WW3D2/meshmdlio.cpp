@@ -97,6 +97,7 @@
 
 #include "w3dfxmaterial.h"
 #include "MeshLoadLimits.h"
+#include "W3dNameCopy.h"
 #include <cstring>
 #include <tuple>
 
@@ -287,24 +288,29 @@ WW3DErrorType MeshModelClass::Load_W3D(ChunkLoadClass & cload)
 
 	Reset(context->Header.NumTris,context->Header.NumVertices,1);
 
-	namelen = strlen(context->Header.ContainerName);
-	namelen += strlen(context->Header.MeshName);
-	namelen += 2;
 	W3dAttributes = context->Header.Attributes;
 	SortLevel = context->Header.SortLevel;
-	tmpname = W3DNEWARRAY char[namelen];
-	memset(tmpname,0,namelen);
+	{
+		const size_t containerLen = w3dNameLength(context->Header.ContainerName);
+		const size_t meshLen = w3dNameLength(context->Header.MeshName);
+		namelen = static_cast<int>(containerLen + meshLen + 2);
+		tmpname = W3DNEWARRAY char[namelen];
+		memset(tmpname,0,namelen);
 
-	if (strlen(context->Header.ContainerName) > 0) {
-		strcpy(tmpname,context->Header.ContainerName);
-		strcat(tmpname, ".");
+		size_t pos = 0;
+		if (containerLen > 0) {
+			memcpy(tmpname, context->Header.ContainerName, containerLen);
+			tmpname[containerLen] = '.';
+			pos = containerLen + 1;
+		}
+		memcpy(tmpname + pos, context->Header.MeshName, meshLen);
+		tmpname[pos + meshLen] = '\0';
+
+		Set_Name(tmpname);
+
+		delete[] tmpname;
+		tmpname = nullptr;
 	}
-	strcat(tmpname, context->Header.MeshName);
-
-	Set_Name(tmpname);
-
-	delete[] tmpname;
-	tmpname = nullptr;
 
 	context->AlternateMatDesc.Set_Vertex_Count(VertexCount);
 	context->AlternateMatDesc.Set_Polygon_Count(PolyCount);
