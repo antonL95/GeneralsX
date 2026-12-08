@@ -41,6 +41,7 @@
 
 #include "dx8vertexbuffer.h"
 #include "DynamicBufferLimits.h"
+#include "SortingBufferStats.h"
 #include <cstdlib>
 #include "dx8wrapper.h"
 #include "dx8fvf.h"
@@ -92,9 +93,7 @@ VertexBufferClass::VertexBufferClass(unsigned type_, unsigned FVF, unsigned vert
 	engine_refs(0)
 {
 	if (!DynamicBufferLimits::fits(vertex_count_)) {
-		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
-			vertex_count_, source.file_name(), static_cast<unsigned>(source.line())));
-		std::abort();
+		SortingBufferStats::abortOverflow(0, vertex_count_, source);
 	}
 	WWMEMLOG(MEM_RENDERER);
 	WWASSERT(VertexCount);
@@ -751,9 +750,7 @@ DynamicVBAccessClass::DynamicVBAccessClass(unsigned t, unsigned fvf, unsigned ve
 	VertexBuffer(nullptr)
 {
 	if (!DynamicBufferLimits::fits(vertex_count_)) {
-		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
-			vertex_count_, source.file_name(), static_cast<unsigned>(source.line())));
-		std::abort();
+		SortingBufferStats::abortOverflow(0, vertex_count_, source);
 	}
 	WWASSERT(fvf==dynamic_fvf_type);
 	WWASSERT(Type==BUFFER_TYPE_DYNAMIC_DX8 || Type==BUFFER_TYPE_DYNAMIC_SORTING);
@@ -850,11 +847,9 @@ void DynamicVBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	_DynamicSortingVertexArrayInUse=true;
 
 	unsigned new_vertex_count=_DynamicSortingVertexArrayOffset+VertexCount;
+	SortingBufferStats::noteRequest(SortingBufferStats::VertexPeak, new_vertex_count);
 	if (!DynamicBufferLimits::fits(new_vertex_count)) {
-		const auto here = std::source_location::current();
-		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
-			new_vertex_count, here.file_name(), static_cast<unsigned>(here.line())));
-		std::abort();
+		SortingBufferStats::abortOverflow(_DynamicSortingVertexArrayOffset, VertexCount, std::source_location::current());
 	}
 	if (_DynamicSortingVertexArray && new_vertex_count>_DynamicSortingVertexArraySize) {
 		int slot=0;

@@ -130,6 +130,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/LoadTimeStats.h"
+#include "WW3D2/SortingBufferStats.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/W3DTerrainTracks.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -3819,12 +3820,13 @@ AGAIN:
 						RenderClock::now() - renderStart).count();
 					const auto cpuMicroseconds = static_cast<long long>(
 						(std::clock() - renderCpuStart) * (1000000.0 / CLOCKS_PER_SEC));
+					const SortingBufferStats::Frame sorting = SortingBufferStats::take();
 					std::fprintf(stderr,
-						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f skin_render_ms=%.3f\n",
+						"TEST render-time frame=%u us=%lld cpu_us=%lld main_wait_ms=%.3f in_flight_ms=%.3f acquire_ms=%.3f skipped=%u quiesce_count=%u cull_ms=%.3f skin_render_ms=%.3f sort_ib_peak=%u sort_vb_peak=%u sort_foreign=%u\n",
 						logicFrame, static_cast<long long>(microseconds), cpuMicroseconds,
 						m_mainWaitMicroseconds.exchange(0, std::memory_order_relaxed) / 1000.0, frameWaits.inFlightMs,
 						frameWaits.acquireMs, frameWaits.skippedFrames, m_quiesceCount.exchange(0, std::memory_order_relaxed),
-						RTS3DScene::Take_Cull_Milliseconds(), DX8SkinFVFCategoryContainer::Take_Render_Milliseconds());
+						RTS3DScene::Take_Cull_Milliseconds(), DX8SkinFVFCategoryContainer::Take_Render_Milliseconds(), sorting.indexPeak, sorting.vertexPeak, sorting.foreignThread);
 					if (countSkinWork)
 					{
 						const MeshSkinWork skin = MeshClass::Take_Skin_Work();

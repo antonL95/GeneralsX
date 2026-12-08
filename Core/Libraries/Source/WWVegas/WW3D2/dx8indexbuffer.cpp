@@ -40,6 +40,7 @@
 
 #include "dx8indexbuffer.h"
 #include "DynamicBufferLimits.h"
+#include "SortingBufferStats.h"
 #include <cstdlib>
 #include "dx8wrapper.h"
 #include "dx8caps.h"
@@ -397,9 +398,7 @@ DynamicIBAccessClass::DynamicIBAccessClass(unsigned short type_, unsigned index_
 	IndexBuffer(nullptr)
 {
 	if (!DynamicBufferLimits::fits(index_count_)) {
-		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
-			index_count_, source.file_name(), static_cast<unsigned>(source.line())));
-		std::abort();
+		SortingBufferStats::abortOverflow(0, index_count_, source);
 	}
 	WWASSERT(Type==BUFFER_TYPE_DYNAMIC_DX8 || Type==BUFFER_TYPE_DYNAMIC_SORTING);
 	if (Type==BUFFER_TYPE_DYNAMIC_DX8) {
@@ -548,11 +547,9 @@ void DynamicIBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	_DynamicSortingIndexArrayInUse=true;
 
 	unsigned new_index_count=_DynamicSortingIndexArrayOffset+IndexCount;
+	SortingBufferStats::noteRequest(SortingBufferStats::IndexPeak, new_index_count);
 	if (!DynamicBufferLimits::fits(new_index_count)) {
-		const auto here = std::source_location::current();
-		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
-			new_index_count, here.file_name(), static_cast<unsigned>(here.line())));
-		std::abort();
+		SortingBufferStats::abortOverflow(_DynamicSortingIndexArrayOffset, IndexCount, std::source_location::current());
 	}
 	if (_DynamicSortingIndexArray && new_index_count>_DynamicSortingIndexArraySize) {
 		int slot=0;
@@ -589,6 +586,7 @@ void DynamicIBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 
 void DynamicIBAccessClass::_Reset(bool frame_changed)
 {
+	SortingBufferStats::noteReset();
 	_DynamicSortingIndexArrayOffset=0;
 	if (frame_changed) _DynamicDX8IndexBufferOffset=0;
 }
