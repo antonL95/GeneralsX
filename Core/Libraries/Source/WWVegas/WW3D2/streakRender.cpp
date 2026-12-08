@@ -26,6 +26,7 @@
 
 
 #include "streakRender.h"
+#include "DynamicBufferLimits.h"
 #include "ww3d.h"
 #include "rinfo.h"
 #include "dx8wrapper.h"
@@ -1323,6 +1324,15 @@ void StreakRendererClass::RenderStreak
 		** Render
 		*/
 
+		if (!DynamicBufferLimits::fits(vnum) || !DynamicBufferLimits::fits(triangleIndex * 3)) {
+			static bool warned = false;
+			if (!warned) {
+				warned = true;
+				WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=StreakLineRendererClass::Render count=%u\n",
+					vnum > triangleIndex * 3 ? vnum : triangleIndex * 3));
+			}
+			return;
+		}
 		DynamicVBAccessClass Verts((sorting?BUFFER_TYPE_DYNAMIC_SORTING:BUFFER_TYPE_DYNAMIC_DX8),dynamic_fvf_type,vnum);
 		// Copy in the data to the  VB
 		{

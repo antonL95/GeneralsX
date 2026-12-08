@@ -126,7 +126,8 @@ class DynamicIBAccessClass
 public:
 	enum { MAX_INDEX_COUNT = 0xffff }; ///< index_count is an unsigned short
 
-	DynamicIBAccessClass(unsigned short type, unsigned short index_count);
+	DynamicIBAccessClass(unsigned short type, unsigned index_count,
+		std::source_location source = std::source_location::current());
 	~DynamicIBAccessClass();
 
 	unsigned Get_Type() const { return Type; }

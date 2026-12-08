@@ -60,6 +60,7 @@
 #include <mutex>
 #include <map>
 #include "dx8wrapper.h"
+#include "DynamicBufferLimits.h"
 #include "NativeEffectStub.h"
 #include "NativeResources.h"
 #include "layertexturehook.h"
@@ -2799,63 +2800,82 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 	}
 	DX8_RECORD_VERTEX_BUFFER_CHANGE();
 
-	unsigned index_count=0;
-	switch (primitive_type) {
-	case D3DPT_TRIANGLELIST: index_count=polygon_count*3; break;
-	case D3DPT_TRIANGLESTRIP: index_count=polygon_count+2; break;
-	case D3DPT_TRIANGLEFAN: index_count=polygon_count+2; break;
-	default: WWASSERT(0); break; // Unsupported primitive type
-	}
-
-	// Fill dynamic index buffer with sorting index buffer vertices
-	DynamicIBAccessClass dyn_ib_access(BUFFER_TYPE_DYNAMIC_DX8,index_count);
-	{
-		DynamicIBAccessClass::WriteLockClass lock(&dyn_ib_access);
-		unsigned short* dest=lock.Get_Index_Array();
-		unsigned short* src=nullptr;
-		src=static_cast<SortingIndexBufferClass*>(render_state.index_buffer)->index_buffer;
-		src+=render_state.iba_offset+start_index;
-
-		for (unsigned short i=0;i<index_count;++i) {
-			unsigned short index=*src++;
-			index-=min_vertex_index;
-			WWASSERT(index<vertex_count);
-			*dest++=index;
-		}
-	}
-
-	DX8CALL(SetIndices(
-		static_cast<DX8IndexBufferClass*>(dyn_ib_access.IndexBuffer)->Get_DX8_Index_Buffer(),
-		dyn_vb_access.VertexBufferOffset));
-	DX8_RECORD_INDEX_BUFFER_CHANGE();
-
-	DX8_RECORD_DRAW_CALLS();
-	bool replaced = false;
 	const bool programmableVertex = fvf == 0 && (Vertex_Shader & D3DFVF_RESERVED0) != 0;
-	if (MeshDrawObserver && (insertSnapshot || (meshDraw && !programmableVertex && Pixel_Shader == 0 &&
-		Live_Fixed_Enabled() && Native_World_Active())))
-	{
-		RenderStateStruct bindings;
-		REF_PTR_SET(bindings.vertex_buffers[0], dyn_vb_access.VertexBuffer);
-		REF_PTR_SET(bindings.index_buffer, dyn_ib_access.IndexBuffer);
-		bindings.vertex_buffer_types[0] = BUFFER_TYPE_DYNAMIC_DX8;
-		bindings.index_buffer_type = BUFFER_TYPE_DYNAMIC_DX8;
-		bindings.vba_offset = dyn_vb_access.VertexBufferOffset;
-		bindings.iba_offset = dyn_ib_access.IndexBufferOffset;
-		bindings.index_base_offset = 0;
-		replaced = Observe_Fixed_Mesh({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
-			D3DPT_TRIANGLELIST, bindings.iba_offset, polygon_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot},
-			programmableVertex);
-	}
-	if (!replaced)
-	{
-		if (FixedFunctionCapture::Enabled())
-			FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
-				dyn_ib_access.IndexBufferOffset, polygon_count);
-		DX8CALL(DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, vertex_count, dyn_ib_access.IndexBufferOffset, polygon_count));
+	const unsigned short* src_base = static_cast<SortingIndexBufferClass*>(render_state.index_buffer)->index_buffer
+		+ render_state.iba_offset + start_index;
+
+	auto draw_chunk = [&](unsigned chunk_index_offset, unsigned chunk_poly_count, unsigned chunk_index_count) {
+		DynamicIBAccessClass dyn_ib_access(BUFFER_TYPE_DYNAMIC_DX8, chunk_index_count);
+		{
+			DynamicIBAccessClass::WriteLockClass lock(&dyn_ib_access);
+			unsigned short* dest = lock.Get_Index_Array();
+			const unsigned short* src = src_base + chunk_index_offset;
+
+			for (unsigned i = 0; i < chunk_index_count; ++i) {
+				unsigned short index = *src++;
+				index -= min_vertex_index;
+				WWASSERT(index < vertex_count);
+				*dest++ = index;
+			}
+		}
+
+		DX8CALL(SetIndices(
+			static_cast<DX8IndexBufferClass*>(dyn_ib_access.IndexBuffer)->Get_DX8_Index_Buffer(),
+			dyn_vb_access.VertexBufferOffset));
+		DX8_RECORD_INDEX_BUFFER_CHANGE();
+
+		DX8_RECORD_DRAW_CALLS();
+		bool replaced = false;
+		if (MeshDrawObserver && (insertSnapshot || (meshDraw && !programmableVertex && Pixel_Shader == 0 &&
+			Live_Fixed_Enabled() && Native_World_Active())))
+		{
+			RenderStateStruct bindings;
+			REF_PTR_SET(bindings.vertex_buffers[0], dyn_vb_access.VertexBuffer);
+			REF_PTR_SET(bindings.index_buffer, dyn_ib_access.IndexBuffer);
+			bindings.vertex_buffer_types[0] = BUFFER_TYPE_DYNAMIC_DX8;
+			bindings.index_buffer_type = BUFFER_TYPE_DYNAMIC_DX8;
+			bindings.vba_offset = dyn_vb_access.VertexBufferOffset;
+			bindings.iba_offset = dyn_ib_access.IndexBufferOffset;
+			bindings.index_base_offset = 0;
+			replaced = Observe_Fixed_Mesh({nullptr, StateSnapshotTable.Block(CurrentStateSnapshot), bindings, Textures,
+				D3DPT_TRIANGLELIST, bindings.iba_offset, chunk_poly_count, 0, vertex_count, Pixel_Shader != 0, insertSnapshot},
+				programmableVertex);
+		}
+		if (!replaced)
+		{
+			if (FixedFunctionCapture::Enabled())
+				FixedFunctionCapture::Capture_Indexed_Draw(D3DDevice, D3DPT_TRIANGLELIST, 0, vertex_count,
+					dyn_ib_access.IndexBufferOffset, chunk_poly_count);
+			DX8CALL(DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, vertex_count, dyn_ib_access.IndexBufferOffset, chunk_poly_count));
+		}
+
+		DX8_RECORD_RENDER(chunk_poly_count, vertex_count, render_state.shader);
+	};
+
+	if (primitive_type == D3DPT_TRIANGLELIST) {
+		const uint32_t chunks = DynamicBufferLimits::triangleChunkCount(polygon_count);
+		for (uint32_t c = 0; c < chunks; ++c) {
+			const auto chunk = DynamicBufferLimits::triangleChunk(c, polygon_count);
+			draw_chunk(chunk.first * 3, chunk.count, chunk.count * 3);
+		}
+		return;
 	}
 
-	DX8_RECORD_RENDER(polygon_count,vertex_count,render_state.shader);
+	unsigned index_count = 0;
+	switch (primitive_type) {
+	case D3DPT_TRIANGLESTRIP: index_count = polygon_count + 2; break;
+	case D3DPT_TRIANGLEFAN: index_count = polygon_count + 2; break;
+	default: WWASSERT(0); return;
+	}
+	if (!DynamicBufferLimits::fits(index_count)) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=Draw_Sorting_IB_VB count=%u\n", index_count));
+		}
+		return;
+	}
+	draw_chunk(0, polygon_count, index_count);
 }
 
 // ----------------------------------------------------------------------------

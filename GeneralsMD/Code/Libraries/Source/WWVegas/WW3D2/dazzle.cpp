@@ -39,6 +39,7 @@
 
 
 #include "dazzle.h"
+#include "DynamicBufferLimits.h"
 #include "WWLib/simplevec.h"
 #include "WWMath/vector2.h"
 #include "camera.h"
@@ -1070,7 +1071,16 @@ void DazzleRenderObjClass::Render_Dazzle(CameraClass* camera)
 		lens_max_verts=4*lensflare->lic.flare_count;
 	}
 
-	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,vertex_count*2+lens_max_verts);
+	const unsigned vb_count = static_cast<unsigned>(vertex_count * 2 + lens_max_verts);
+	if (!DynamicBufferLimits::fits(vb_count)) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=DazzleLayerClass::Render_vb count=%u\n", vb_count));
+		}
+		return;
+	}
+	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,vb_count);
 	{
 		DynamicVBAccessClass::WriteLockClass lock(&vb_access);
 		VertexFormatXYZNDUV2* verts=lock.Get_Formatted_Vertex_Array();
@@ -1203,7 +1213,16 @@ void DazzleRenderObjClass::Render_Dazzle(CameraClass* camera)
 
 	DX8Wrapper::Set_Vertex_Buffer(vb_access);
 
-	DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,poly_count*3);
+	const unsigned ib_count = static_cast<unsigned>(poly_count * 3);
+	if (!DynamicBufferLimits::fits(ib_count)) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=DazzleLayerClass::Render_ib count=%u\n", ib_count));
+		}
+		return;
+	}
+	DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8,ib_count);
 	{
 		DynamicIBAccessClass::WriteLockClass lock(&ib_access);
 		unsigned short* inds=lock.Get_Index_Array();

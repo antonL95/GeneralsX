@@ -58,6 +58,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WW3D2/W3dBfmeChunksTest.cpp
     Libraries/WW3D2/MeshLoadLimitsTest.cpp
+    Libraries/WW3D2/DynamicBufferLimitsTest.cpp
     Libraries/WW3D2/W3dFxMaterialTest.cpp
     Libraries/WW3D2/RetailFxTest.cpp
     Libraries/WW3D2/RenderTextureConvertTest.cpp

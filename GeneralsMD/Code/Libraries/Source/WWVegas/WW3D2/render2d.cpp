@@ -40,6 +40,7 @@
 
 #include "WWLib/always.h"
 #include "render2d.h"
+#include "DynamicBufferLimits.h"
 #include "WWLib/mutex.h"
 #include "ww3d.h"
 #include "Renderer.h"
@@ -95,6 +96,15 @@ void Render_2D_Batch_Immediate(const Render2DBatchView &batch)
 	DX8Wrapper::Set_View_Identity();
 	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, identity);
 
+	if (!DynamicBufferLimits::fits(static_cast<uint32_t>(batch.vertexCount)) || !DynamicBufferLimits::fits(static_cast<uint32_t>(batch.indexCount))) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			const unsigned max_count = batch.vertexCount > batch.indexCount ? static_cast<unsigned>(batch.vertexCount) : static_cast<unsigned>(batch.indexCount);
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=Render2DClass::Render count=%u\n", max_count));
+		}
+		return;
+	}
 	DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, batch.vertexCount);
 	{
 		DynamicVBAccessClass::WriteLockClass Lock(&vb);

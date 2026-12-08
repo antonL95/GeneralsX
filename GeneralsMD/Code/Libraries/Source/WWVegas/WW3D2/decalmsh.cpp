@@ -52,6 +52,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "decalmsh.h"
+#include "DynamicBufferLimits.h"
 #include "decalsys.h"
 #include "rinfo.h"
 #include "mesh.h"
@@ -303,6 +304,14 @@ void RigidDecalMeshClass::Render()
 	/*
 	** Copy the vertices into the dynamic vb
 	*/
+	if (!DynamicBufferLimits::fits(static_cast<uint32_t>(Verts.Count()))) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=RigidDecalMeshClass::Render count=%u\n", static_cast<unsigned>(Verts.Count())));
+		}
+		return;
+	}
 	DynamicVBAccessClass dynamic_vb(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,Verts.Count());
 	{
 		DynamicVBAccessClass::WriteLockClass lock(&dynamic_vb);
@@ -330,36 +339,33 @@ void RigidDecalMeshClass::Render()
 		}
 	}
 
-	/*
-	** Copy the indices into the dynamic ib
-	*/
-	DynamicIBAccessClass dynamic_ib(BUFFER_TYPE_DYNAMIC_DX8,Polys.Count() * 3);
-	{
-		DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
-		unsigned short * indices = lock.Get_Index_Array();
-		for (int i=0; i < Polys.Count(); i++)
-		{
-			indices[i*3 + 0] = (unsigned short)Polys[i].I;
-			indices[i*3 + 1] = (unsigned short)Polys[i].J;
-			indices[i*3 + 2] = (unsigned short)Polys[i].K;
-		}
-	}
-
-	/*
-	** Render in runs of constant material settings
-	*/
 	int cur_poly_index = 0;
 	int next_poly_index = 0;
 
 	while (next_poly_index < Polys.Count()) {
 		next_poly_index = Process_Material_Run(cur_poly_index);
-
-		DX8Wrapper::Set_Index_Buffer(dynamic_ib,0);
-		DX8Wrapper::Set_Vertex_Buffer(dynamic_vb);
-		DX8Wrapper::Draw_Triangles(	3*cur_poly_index,
-												(next_poly_index - cur_poly_index), // poly count
-												Polys[cur_poly_index].I,
-												1 + Polys[next_poly_index-1].K - Polys[cur_poly_index].I);
+		const uint32_t run_polys = static_cast<uint32_t>(next_poly_index - cur_poly_index);
+		const uint32_t chunks = DynamicBufferLimits::triangleChunkCount(run_polys);
+		for (uint32_t c = 0; c < chunks; ++c) {
+			const auto chunk = DynamicBufferLimits::triangleChunk(c, run_polys);
+			DynamicIBAccessClass dynamic_ib(BUFFER_TYPE_DYNAMIC_DX8, chunk.count * 3);
+			{
+				DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
+				unsigned short * indices = lock.Get_Index_Array();
+				for (uint32_t i = 0; i < chunk.count; ++i) {
+					const TriIndex & poly = Polys[cur_poly_index + chunk.first + i];
+					indices[i * 3 + 0] = static_cast<unsigned short>(poly.I);
+					indices[i * 3 + 1] = static_cast<unsigned short>(poly.J);
+					indices[i * 3 + 2] = static_cast<unsigned short>(poly.K);
+				}
+			}
+			DX8Wrapper::Set_Index_Buffer(dynamic_ib, 0);
+			DX8Wrapper::Set_Vertex_Buffer(dynamic_vb);
+			DX8Wrapper::Draw_Triangles(0,
+				chunk.count,
+				Polys[cur_poly_index].I,
+				1 + Polys[next_poly_index - 1].K - Polys[cur_poly_index].I);
+		}
 		cur_poly_index = next_poly_index;
 	}
 
@@ -801,6 +807,14 @@ void SkinDecalMeshClass::Render()
 	/*
 	** Copy the vertices into the dynamic vb
 	*/
+	if (!DynamicBufferLimits::fits(static_cast<uint32_t>(ParentVertexIndices.Count()))) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=SkinDecalMeshClass::Render count=%u\n", static_cast<unsigned>(ParentVertexIndices.Count())));
+		}
+		return;
+	}
 	DynamicVBAccessClass dynamic_vb(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,ParentVertexIndices.Count());
 	{
 		DynamicVBAccessClass::WriteLockClass lock(&dynamic_vb);
@@ -828,36 +842,33 @@ void SkinDecalMeshClass::Render()
 		}
 	}
 
-	/*
-	** Copy the indices into the dynamic ib
-	*/
-	DynamicIBAccessClass dynamic_ib(BUFFER_TYPE_DYNAMIC_DX8,Polys.Count() * 3);
-	{
-		DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
-		unsigned short * indices = lock.Get_Index_Array();
-		for (int i=0; i < Polys.Count(); i++)
-		{
-			indices[i*3 + 0] = (unsigned short)Polys[i].I;
-			indices[i*3 + 1] = (unsigned short)Polys[i].J;
-			indices[i*3 + 2] = (unsigned short)Polys[i].K;
-		}
-	}
-
-	/*
-	** Render in runs of constant material settings
-	*/
 	int cur_poly_index = 0;
 	int next_poly_index = 0;
 
 	while (next_poly_index < Polys.Count()) {
 		next_poly_index = Process_Material_Run(cur_poly_index);
-
-		DX8Wrapper::Set_Index_Buffer(dynamic_ib,0);
-		DX8Wrapper::Set_Vertex_Buffer(dynamic_vb);
-		DX8Wrapper::Draw_Triangles(3*cur_poly_index,
-											(next_poly_index - cur_poly_index), // poly count
-											Polys[cur_poly_index].I,
-											1 + Polys[next_poly_index-1].K - Polys[cur_poly_index].I);
+		const uint32_t run_polys = static_cast<uint32_t>(next_poly_index - cur_poly_index);
+		const uint32_t chunks = DynamicBufferLimits::triangleChunkCount(run_polys);
+		for (uint32_t c = 0; c < chunks; ++c) {
+			const auto chunk = DynamicBufferLimits::triangleChunk(c, run_polys);
+			DynamicIBAccessClass dynamic_ib(BUFFER_TYPE_DYNAMIC_DX8, chunk.count * 3);
+			{
+				DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
+				unsigned short * indices = lock.Get_Index_Array();
+				for (uint32_t i = 0; i < chunk.count; ++i) {
+					const TriIndex & poly = Polys[cur_poly_index + chunk.first + i];
+					indices[i * 3 + 0] = static_cast<unsigned short>(poly.I);
+					indices[i * 3 + 1] = static_cast<unsigned short>(poly.J);
+					indices[i * 3 + 2] = static_cast<unsigned short>(poly.K);
+				}
+			}
+			DX8Wrapper::Set_Index_Buffer(dynamic_ib, 0);
+			DX8Wrapper::Set_Vertex_Buffer(dynamic_vb);
+			DX8Wrapper::Draw_Triangles(0,
+				chunk.count,
+				Polys[cur_poly_index].I,
+				1 + Polys[next_poly_index - 1].K - Polys[cur_poly_index].I);
+		}
 
 		cur_poly_index = next_poly_index;
 	}

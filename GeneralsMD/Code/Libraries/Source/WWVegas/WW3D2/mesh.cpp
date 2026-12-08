@@ -87,6 +87,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "mesh.h"
+#include "DynamicBufferLimits.h"
 #include <assert.h>
 #include "w3d_file.h"
 #include "assetmgr.h"
@@ -1067,52 +1068,56 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 				buftype = BUFFER_TYPE_DYNAMIC_SORTING;
 			}
 
-			/*
-			** Spew triangles in the APT into the dynamic index buffer
-			*/
 			int min_v = Model->Get_Vertex_Count();
 			int max_v = 0;
+			const TriIndex * polys = Model->Get_Polygon_Array();
 
-			DynamicIBAccessClass dynamic_ib(buftype,temp_apt.Count() * 3);
+			for (int i = 0; i < temp_apt.Count(); i++)
 			{
-				DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
-				unsigned short * indices = lock.Get_Index_Array();
-				const TriIndex * polys = Model->Get_Polygon_Array();
+				unsigned v0 = polys[temp_apt[i]].I;
+				unsigned v1 = polys[temp_apt[i]].J;
+				unsigned v2 = polys[temp_apt[i]].K;
 
-				for (int i=0; i < temp_apt.Count(); i++)
-				{
-					unsigned v0 = polys[temp_apt[i]].I;
-					unsigned v1 = polys[temp_apt[i]].J;
-					unsigned v2 = polys[temp_apt[i]].K;
+				min_v = WWMath::Min(v0, min_v);
+				min_v = WWMath::Min(v1, min_v);
+				min_v = WWMath::Min(v2, min_v);
 
-					indices[i*3 + 0] = (unsigned short)v0;
-					indices[i*3 + 1] = (unsigned short)v1;
-					indices[i*3 + 2] = (unsigned short)v2;
-
-					min_v = WWMath::Min(v0,min_v);
-					min_v = WWMath::Min(v1,min_v);
-					min_v = WWMath::Min(v2,min_v);
-
-					max_v = WWMath::Max(v0,max_v);
-					max_v = WWMath::Max(v1,max_v);
-					max_v = WWMath::Max(v2,max_v);
-				}
+				max_v = WWMath::Max(v0, max_v);
+				max_v = WWMath::Max(v1, max_v);
+				max_v = WWMath::Max(v2, max_v);
 			}
 
-			/*
-			** Render
-			*/
 			int vertex_offset = Model->PolygonRendererList.Peek_Head()->Get_Vertex_Offset();
 			pass->Install_Materials();
 
-			DX8Wrapper::Set_Transform(D3DTS_WORLD,Get_Transform());
-			DX8Wrapper::Set_Index_Buffer(dynamic_ib,vertex_offset);
+			DX8Wrapper::Set_Transform(D3DTS_WORLD, Get_Transform());
 
-			DX8Wrapper::Draw_Triangles(
-				0,
-				temp_apt.Count(),
-				min_v,
-				max_v-min_v+1);
+			const uint32_t total_tris = static_cast<uint32_t>(temp_apt.Count());
+			const uint32_t chunks = DynamicBufferLimits::triangleChunkCount(total_tris);
+			for (uint32_t c = 0; c < chunks; ++c)
+			{
+				const auto chunk = DynamicBufferLimits::triangleChunk(c, total_tris);
+				DynamicIBAccessClass dynamic_ib(buftype, chunk.count * 3);
+				{
+					DynamicIBAccessClass::WriteLockClass lock(&dynamic_ib);
+					unsigned short * indices = lock.Get_Index_Array();
+
+					for (uint32_t i = 0; i < chunk.count; ++i)
+					{
+						const TriIndex & tri = polys[temp_apt[chunk.first + i]];
+						indices[i * 3 + 0] = static_cast<unsigned short>(tri.I);
+						indices[i * 3 + 1] = static_cast<unsigned short>(tri.J);
+						indices[i * 3 + 2] = static_cast<unsigned short>(tri.K);
+					}
+				}
+
+				DX8Wrapper::Set_Index_Buffer(dynamic_ib, vertex_offset);
+				DX8Wrapper::Draw_Triangles(
+					0,
+					chunk.count,
+					min_v,
+					max_v - min_v + 1);
+			}
 			//MW: Need uninstall custom materials in case they leave D3D in unknown state
 			pass->UnInstall_Materials();
 		}

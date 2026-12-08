@@ -39,6 +39,8 @@
 //#define INDEX_BUFFER_LOG
 
 #include "dx8indexbuffer.h"
+#include "DynamicBufferLimits.h"
+#include <cstdlib>
 #include "dx8wrapper.h"
 #include "dx8caps.h"
 #include "WWMath/sphere.h"
@@ -388,12 +390,17 @@ SortingIndexBufferClass::~SortingIndexBufferClass()
 //
 // ----------------------------------------------------------------------------
 
-DynamicIBAccessClass::DynamicIBAccessClass(unsigned short type_, unsigned short index_count_)
+DynamicIBAccessClass::DynamicIBAccessClass(unsigned short type_, unsigned index_count_, std::source_location source)
 	:
-	IndexCount(index_count_),
-	IndexBuffer(nullptr),
-	Type(type_)
+	Type(type_),
+	IndexCount(static_cast<unsigned short>(index_count_)),
+	IndexBuffer(nullptr)
 {
+	if (!DynamicBufferLimits::fits(index_count_)) {
+		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
+			index_count_, source.file_name(), static_cast<unsigned>(source.line())));
+		std::abort();
+	}
 	WWASSERT(Type==BUFFER_TYPE_DYNAMIC_DX8 || Type==BUFFER_TYPE_DYNAMIC_SORTING);
 	if (Type==BUFFER_TYPE_DYNAMIC_DX8) {
 		Allocate_DX8_Dynamic_Buffer();
@@ -541,7 +548,12 @@ void DynamicIBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	_DynamicSortingIndexArrayInUse=true;
 
 	unsigned new_index_count=_DynamicSortingIndexArrayOffset+IndexCount;
-	WWASSERT(new_index_count<65536);
+	if (!DynamicBufferLimits::fits(new_index_count)) {
+		const auto here = std::source_location::current();
+		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
+			new_index_count, here.file_name(), static_cast<unsigned>(here.line())));
+		std::abort();
+	}
 	if (_DynamicSortingIndexArray && new_index_count>_DynamicSortingIndexArraySize) {
 		int slot=0;
 		while (slot<MAX_RETIRED_SORTING_INDEX_ARRAYS && _RetiredSortingIndexArrays[slot]) {

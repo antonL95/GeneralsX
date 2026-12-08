@@ -38,6 +38,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "seglinerenderer.h"
+#include "DynamicBufferLimits.h"
 #include "ww3d.h"
 #include "rinfo.h"
 #include "dx8wrapper.h"
@@ -1133,6 +1134,15 @@ void SegLineRendererClass::Render
 		** Render
 		*/
 
+		if (!DynamicBufferLimits::fits(vnum) || !DynamicBufferLimits::fits(tidx * 3)) {
+			static bool warned = false;
+			if (!warned) {
+				warned = true;
+				WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=SegLineRendererClass::Render count=%u\n",
+					vnum > tidx * 3 ? vnum : tidx * 3));
+			}
+			return;
+		}
 		DynamicVBAccessClass Verts((sorting?BUFFER_TYPE_DYNAMIC_SORTING:BUFFER_TYPE_DYNAMIC_DX8),dynamic_fvf_type,vnum);
 		// Copy in the data to the  VB
 		{

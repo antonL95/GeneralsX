@@ -39,6 +39,7 @@
 
 #include "WWLib/sharebuf.h"
 #include "linegrp.h"
+#include "DynamicBufferLimits.h"
 #include "texture.h"
 #include "vertmaterial.h"
 #include "dx8wrapper.h"
@@ -319,6 +320,15 @@ void	LineGroupClass::Render(RenderInfoClass &rinfo)
 	// construct the tetrahedra in the index buffers
 	// assume first vertex is the apex, followed by offset[0-3]
 
+	if (!DynamicBufferLimits::fits(static_cast<uint32_t>(num_indices)) || !DynamicBufferLimits::fits(static_cast<uint32_t>(num_vertices))) {
+		static bool warned = false;
+		if (!warned) {
+			warned = true;
+			const unsigned max_count = num_indices > num_vertices ? static_cast<unsigned>(num_indices) : static_cast<unsigned>(num_vertices);
+			WWRELEASE_WARNING(("DYNAMIC_DRAW_SKIPPED site=LineGroupClass::Render count=%u\n", max_count));
+		}
+		return;
+	}
 	DynamicIBAccessClass iba(sort?BUFFER_TYPE_DYNAMIC_SORTING:BUFFER_TYPE_DYNAMIC_DX8,num_indices);
 
 	{

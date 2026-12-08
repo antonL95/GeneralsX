@@ -79,7 +79,8 @@ public:
 class VertexBufferClass : public RefCountClass
 {
 protected:
-	VertexBufferClass(unsigned type, unsigned FVF, unsigned short VertexCount);
+	VertexBufferClass(unsigned type, unsigned FVF, unsigned VertexCount,
+		std::source_location source = std::source_location::current());
 	virtual ~VertexBufferClass() override;
 public:
 
@@ -150,7 +151,8 @@ public:
 	// Note: Even though the constructor takes fvf as a parameter, currently the
 	// only acceptable parameter is "dynamic_fvf_type". Any other type will
 	// result to an assert.
-	DynamicVBAccessClass(unsigned type,unsigned fvf,unsigned short vertex_count);
+	DynamicVBAccessClass(unsigned type, unsigned fvf, unsigned vertex_count,
+		std::source_location source = std::source_location::current());
 	~DynamicVBAccessClass();
 
 	// Access fvf
@@ -212,15 +214,15 @@ public:
 		USAGE_NPATCHES=4
 	};
 
-	DX8VertexBufferClass(unsigned FVF, unsigned short VertexCount, UsageType usage=USAGE_DEFAULT,
+	DX8VertexBufferClass(unsigned FVF, unsigned VertexCount, UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
-	DX8VertexBufferClass(const Vector3* vertices, const Vector3* normals, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT,
+	DX8VertexBufferClass(const Vector3* vertices, const Vector3* normals, const Vector2* tex_coords, unsigned VertexCount,UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
-	DX8VertexBufferClass(const Vector3* vertices, const Vector3* normals, const Vector4* diffuse, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT,
+	DX8VertexBufferClass(const Vector3* vertices, const Vector3* normals, const Vector4* diffuse, const Vector2* tex_coords, unsigned VertexCount,UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
-	DX8VertexBufferClass(const Vector3* vertices, const Vector4* diffuse, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT,
+	DX8VertexBufferClass(const Vector3* vertices, const Vector4* diffuse, const Vector2* tex_coords, unsigned VertexCount,UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
-	DX8VertexBufferClass(const Vector3* vertices, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT,
+	DX8VertexBufferClass(const Vector3* vertices, const Vector2* tex_coords, unsigned VertexCount,UsageType usage=USAGE_DEFAULT,
 		std::source_location source = std::source_location::current());
 
 	IDirect3DVertexBuffer8* Get_DX8_Vertex_Buffer() { return VertexBuffer; }
@@ -258,5 +260,6 @@ class SortingVertexBufferClass : public VertexBufferClass
 protected:
 	virtual ~SortingVertexBufferClass() override;
 public:
-	SortingVertexBufferClass(unsigned short VertexCount);
+	SortingVertexBufferClass(unsigned VertexCount,
+		std::source_location source = std::source_location::current());
 };

@@ -40,6 +40,8 @@
 //#define VERTEX_BUFFER_LOG
 
 #include "dx8vertexbuffer.h"
+#include "DynamicBufferLimits.h"
+#include <cstdlib>
 #include "dx8wrapper.h"
 #include "dx8fvf.h"
 #include "dx8caps.h"
@@ -83,12 +85,17 @@ static int _VertexBufferTotalSize;
 //
 // ----------------------------------------------------------------------------
 
-VertexBufferClass::VertexBufferClass(unsigned type_, unsigned FVF, unsigned short vertex_count_)
+VertexBufferClass::VertexBufferClass(unsigned type_, unsigned FVF, unsigned vertex_count_, std::source_location source)
 	:
-	VertexCount(vertex_count_),
 	type(type_),
+	VertexCount(static_cast<unsigned short>(vertex_count_)),
 	engine_refs(0)
 {
+	if (!DynamicBufferLimits::fits(vertex_count_)) {
+		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
+			vertex_count_, source.file_name(), static_cast<unsigned>(source.line())));
+		std::abort();
+	}
 	WWMEMLOG(MEM_RENDERER);
 	WWASSERT(VertexCount);
 	WWASSERT(type==BUFFER_TYPE_DX8 || type==BUFFER_TYPE_SORTING);
@@ -300,9 +307,9 @@ VertexBufferClass::AppendLockClass::~AppendLockClass()
 //
 // ----------------------------------------------------------------------------
 
-SortingVertexBufferClass::SortingVertexBufferClass(unsigned short VertexCount)
+SortingVertexBufferClass::SortingVertexBufferClass(unsigned VertexCount, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_SORTING, dynamic_fvf_type, VertexCount)
+	VertexBufferClass(BUFFER_TYPE_SORTING, dynamic_fvf_type, VertexCount, source)
 {
 	WWMEMLOG(MEM_RENDERER);
 	VertexBuffer=W3DNEWARRAY VertexFormatXYZNDUV2[VertexCount];
@@ -324,9 +331,9 @@ SortingVertexBufferClass::~SortingVertexBufferClass()
 
 //	bool dynamic=false,bool softwarevp=false);
 
-DX8VertexBufferClass::DX8VertexBufferClass(unsigned FVF, unsigned short vertex_count_, UsageType usage, std::source_location source)
+DX8VertexBufferClass::DX8VertexBufferClass(unsigned FVF, unsigned vertex_count_, UsageType usage, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_DX8, FVF, vertex_count_),
+	VertexBufferClass(BUFFER_TYPE_DX8, FVF, vertex_count_, source),
 	VertexBuffer(nullptr)
 {
 	const DrawListSourceScope drawSource(source);
@@ -339,10 +346,10 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* vertices,
 	const Vector3* normals,
 	const Vector2* tex_coords,
-	unsigned short VertexCount,
+	unsigned VertexCount,
 	UsageType usage, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL, VertexCount),
+	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL, VertexCount, source),
 	VertexBuffer(nullptr)
 {
 	const DrawListSourceScope drawSource(source);
@@ -361,10 +368,10 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* normals,
 	const Vector4* diffuse,
 	const Vector2* tex_coords,
-	unsigned short VertexCount,
+	unsigned VertexCount,
 	UsageType usage, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL|D3DFVF_DIFFUSE, VertexCount),
+	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_NORMAL|D3DFVF_DIFFUSE, VertexCount, source),
 	VertexBuffer(nullptr)
 {
 	const DrawListSourceScope drawSource(source);
@@ -383,10 +390,10 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* vertices,
 	const Vector4* diffuse,
 	const Vector2* tex_coords,
-	unsigned short VertexCount,
+	unsigned VertexCount,
 	UsageType usage, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_DIFFUSE, VertexCount),
+	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1|D3DFVF_DIFFUSE, VertexCount, source),
 	VertexBuffer(nullptr)
 {
 	const DrawListSourceScope drawSource(source);
@@ -403,10 +410,10 @@ DX8VertexBufferClass::DX8VertexBufferClass(
 DX8VertexBufferClass::DX8VertexBufferClass(
 	const Vector3* vertices,
 	const Vector2* tex_coords,
-	unsigned short VertexCount,
+	unsigned VertexCount,
 	UsageType usage, std::source_location source)
 	:
-	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1, VertexCount),
+	VertexBufferClass(BUFFER_TYPE_DX8, D3DFVF_XYZ|D3DFVF_TEX1, VertexCount, source),
 	VertexBuffer(nullptr)
 {
 	const DrawListSourceScope drawSource(source);
@@ -736,13 +743,18 @@ void DX8VertexBufferClass::Copy(const Vector3* loc, const Vector2* uv, const Vec
 //
 // ----------------------------------------------------------------------------
 
-DynamicVBAccessClass::DynamicVBAccessClass(unsigned t,unsigned fvf,unsigned short vertex_count_)
+DynamicVBAccessClass::DynamicVBAccessClass(unsigned t, unsigned fvf, unsigned vertex_count_, std::source_location source)
 	:
-	Type(t),
 	FVFInfo(_DynamicFVFInfo),
-	VertexCount(vertex_count_),
+	Type(t),
+	VertexCount(static_cast<unsigned short>(vertex_count_)),
 	VertexBuffer(nullptr)
 {
+	if (!DynamicBufferLimits::fits(vertex_count_)) {
+		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
+			vertex_count_, source.file_name(), static_cast<unsigned>(source.line())));
+		std::abort();
+	}
 	WWASSERT(fvf==dynamic_fvf_type);
 	WWASSERT(Type==BUFFER_TYPE_DYNAMIC_DX8 || Type==BUFFER_TYPE_DYNAMIC_SORTING);
 
@@ -838,7 +850,12 @@ void DynamicVBAccessClass::Allocate_Sorting_Dynamic_Buffer()
 	_DynamicSortingVertexArrayInUse=true;
 
 	unsigned new_vertex_count=_DynamicSortingVertexArrayOffset+VertexCount;
-	WWASSERT(new_vertex_count<65536);
+	if (!DynamicBufferLimits::fits(new_vertex_count)) {
+		const auto here = std::source_location::current();
+		WWRELEASE_ERROR(("BUFFER_COUNT_OVERFLOW count=%u at %s:%u\n",
+			new_vertex_count, here.file_name(), static_cast<unsigned>(here.line())));
+		std::abort();
+	}
 	if (_DynamicSortingVertexArray && new_vertex_count>_DynamicSortingVertexArraySize) {
 		int slot=0;
 		while (slot<MAX_RETIRED_SORTING_VERTEX_ARRAYS && _RetiredSortingVertexArrays[slot]) {
