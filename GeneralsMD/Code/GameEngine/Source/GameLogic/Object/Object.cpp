@@ -4606,7 +4606,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
       drawable->mangleCustomAudioName( audioToModify );
 
       // Pass to TheAudio
-      TheAudio->addAudioEventInfo( audioToModify );
+      TheGameLogic->addAudioEventInfo( audioToModify );
 
       TheGameLogic->controlDrawableAmbientSound({getID(), DrawableAmbientSound::Kind::CustomInfo, audioToModify});
       audioToModify = nullptr; // Belongs to TheAudio now

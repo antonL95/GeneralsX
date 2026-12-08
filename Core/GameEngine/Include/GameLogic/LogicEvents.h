@@ -638,6 +638,11 @@ struct AudioUpdate
 {
 };
 
+struct AudioEventInfoAdd
+{
+	DynamicAudioEventInfo* info = nullptr;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -717,7 +722,8 @@ using LogicEvent = std::variant<
 	AudioRemoveDisabled,
 	AudioPause,
 	AudioScriptMusic,
-	AudioUpdate>;
+	AudioUpdate,
+	AudioEventInfoAdd>;
 
 class LogicEventBuffer
 {
@@ -823,5 +829,6 @@ void play(const AudioRemoveDisabled& removal);
 void play(const AudioPause& change);
 void play(const AudioScriptMusic& command);
 void play(const AudioUpdate& update);
+void play(const AudioEventInfoAdd& add);
 void play(const LogicEvent& event);
 }

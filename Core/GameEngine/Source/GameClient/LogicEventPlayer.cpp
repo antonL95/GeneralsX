@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "Common/DynamicAudioEventInfo.h"
 #include "Common/GameAudio.h"
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
@@ -1096,6 +1097,12 @@ void LogicEventPlayer::play(const AudioUpdate&)
 {
 	if (TheAudio)
 		TheAudio->update();
+}
+
+void LogicEventPlayer::play(const AudioEventInfoAdd& add)
+{
+	if (TheAudio)
+		TheAudio->addAudioEventInfo(add.info);
 }
 
 void LogicEventPlayer::play(const LogicEvent& event)

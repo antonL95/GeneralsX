@@ -889,3 +889,12 @@ void GameLogic::updateAudio()
 	else
 		LogicEventPlayer::play(update);
 }
+
+void GameLogic::addAudioEventInfo(DynamicAudioEventInfo* info)
+{
+	const AudioEventInfoAdd add{info};
+	if (buffersClientEvents())
+		m_clientEvents->append(add);
+	else
+		LogicEventPlayer::play(add);
+}

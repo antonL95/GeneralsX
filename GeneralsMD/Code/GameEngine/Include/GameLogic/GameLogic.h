@@ -80,6 +80,7 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+class DynamicAudioEventInfo;
 struct AudioScriptMusic;
 enum AudioAffect CPP_11(: Int);
 struct DrawablePassengerRelease;
@@ -229,6 +230,7 @@ public:
 	void pauseAudio(AudioAffect affect, Bool pause);
 	void controlScriptAudio(const AudioScriptMusic& command);
 	void updateAudio();
+	void addAudioEventInfo(DynamicAudioEventInfo* info);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;
