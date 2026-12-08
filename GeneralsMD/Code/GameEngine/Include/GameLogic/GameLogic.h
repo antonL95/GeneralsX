@@ -80,6 +80,8 @@ struct ScriptCameraCommand;
 struct ScriptUiCommand;
 struct ShroudDeltaBatch;
 struct DrawableModelConditions;
+struct DisplayCommand;
+struct GameClientCommand;
 struct InGameUIFeedback;
 struct ControlBarCommand;
 struct SharedSoundPlay;
@@ -242,6 +244,8 @@ public:
 	void playSharedSound(const AudioEventRTS& shared);
 	void postControlBarCommand(const ControlBarCommand& command);
 	void postInGameUIFeedback(const InGameUIFeedback& feedback);
+	void postGameClientCommand(const GameClientCommand& command);
+	void postDisplayCommand(const DisplayCommand& command);
 	void drainClientEvents();
 	Bool drainSelectionEventsIfBuffered();
 	Bool buffersClientEvents() const;

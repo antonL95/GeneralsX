@@ -1246,8 +1246,11 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 bool GameLogic::onClearGameData(GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
 #if defined(RTS_DEBUG)
-	if (TheDisplay && TheGlobalData->m_dumpAssetUsage)
-		TheDisplay->dumpAssetUsage(TheGlobalData->m_mapName.str());
+	if (TheGlobalData->m_dumpAssetUsage)
+	{
+		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
+		postDisplayCommand({DisplayCommand::Kind::DumpAssetUsage, TheGlobalData->m_mapName});
+	}
 #endif
 
 	if (currentlySelectedGroup)
@@ -2965,14 +2968,13 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 			// TheSuperHackers @info Definitely call in user mode to ensure the camera operates with auto-zoom
 			// over terrain elevations, because the Replay Camera does not store the absolute camera location,
 			// but key parameters relative to the terrain height at the camera pivot.
-			TheTacticalView->userSetPosition(pos);
-			TheTacticalView->userSetAngle(angle);
-			TheTacticalView->userSetPitch(pitch);
-			TheTacticalView->userSetZoom(zoom);
+			postScriptCameraCommand({ScriptCameraCommand::Kind::UserSetPosition, INVALID_ID, pos});
+			postScriptCameraCommand({ScriptCameraCommand::Kind::UserSetAngle, INVALID_ID, {}, AsciiString(), AsciiString(), angle});
+			postScriptCameraCommand({ScriptCameraCommand::Kind::UserSetPitch, INVALID_ID, {}, AsciiString(), AsciiString(), pitch});
+			postScriptCameraCommand({ScriptCameraCommand::Kind::UserSetZoom, INVALID_ID, {}, AsciiString(), AsciiString(), zoom});
 
 			// TheSuperHackers @fix Make sure there is no scrolling ever.
-			const Coord2D scroll = {0, 0};
-			TheTacticalView->userScrollBy(&scroll);
+			postScriptCameraCommand({ScriptCameraCommand::Kind::UserStopScroll});
 
 			if (msg->getArgumentCount() >= 8)
 			{
@@ -2984,12 +2986,22 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 				const Coord3D camPos = msg->getArgument( 6 )->location;
 				const Coord3D camDir = msg->getArgument( 7 )->location;
 
-				TheTacticalView->setUserControlled(false);
-				TheTacticalView->set3DCameraLookAt(camPos, camDir, 0.0f);
+				ScriptCameraCommand userControlled;
+				userControlled.kind = ScriptCameraCommand::Kind::SetUserControlled;
+				userControlled.flag = FALSE;
+				postScriptCameraCommand(userControlled);
+				ScriptCameraCommand lookAt;
+				lookAt.kind = ScriptCameraCommand::Kind::Set3DCameraLookAt;
+				lookAt.position = camPos;
+				lookAt.direction = camDir;
+				postScriptCameraCommand(lookAt);
 			}
 
 			// TheSuperHackers @fix Lock the new location to avoid user input from changing the camera in this frame.
-			TheTacticalView->lockUserControlUntilFrame( getFrame() + 1 );
+			ScriptCameraCommand lock;
+			lock.kind = ScriptCameraCommand::Kind::LockUserControlUntilFrame;
+			lock.count = static_cast<Int>(getFrame() + 1);
+			postScriptCameraCommand(lock);
 
 			if (!TheLookAtTranslator->hasMouseMovedRecently())
 			{

@@ -668,6 +668,57 @@ void LogicEventPlayer::play(const ScriptCameraCommand& camera)
 			view->setFadeParameters(camera.count, -1);
 		}
 		break;
+	case Kind::UserSetPosition:
+		view->userSetPosition(position);
+		break;
+	case Kind::UserSetAngle:
+		view->userSetAngle(camera.amount);
+		break;
+	case Kind::UserSetPitch:
+		view->userSetPitch(camera.amount);
+		break;
+	case Kind::UserSetZoom:
+		view->userSetZoom(camera.amount);
+		break;
+	case Kind::UserStopScroll:
+	{
+		const Coord2D scroll = {0, 0};
+		view->userScrollBy(&scroll);
+		break;
+	}
+	case Kind::SetUserControlled:
+		view->setUserControlled(camera.flag);
+		break;
+	case Kind::Set3DCameraLookAt:
+		view->set3DCameraLookAt(position, camera.direction, camera.amount);
+		break;
+	case Kind::LockUserControlUntilFrame:
+		view->lockUserControlUntilFrame(static_cast<UnsignedInt>(camera.count));
+		break;
+	case Kind::HeightLimitsToDefault:
+		view->setCameraHeightAboveGroundLimitsToDefault();
+		break;
+	case Kind::AngleToDefault:
+		view->setAngleToDefault();
+		break;
+	case Kind::PitchToDefault:
+		view->setPitchToDefault();
+		break;
+	case Kind::ZoomToDefault:
+		view->setZoomToDefault();
+		break;
+	case Kind::ZoomToMax:
+		view->setZoomToMax();
+		break;
+	case Kind::LookAt:
+		view->lookAt(&position);
+		break;
+	case Kind::InitHeightForMap:
+		view->initHeightForMap();
+		break;
+	case Kind::SetOkToAdjustHeight:
+		view->setOkToAdjustHeight(camera.flag);
+		break;
 	}
 }
 
@@ -1292,6 +1343,51 @@ void LogicEventPlayer::play(const InGameUIFeedback& feedback)
 		break;
 	case InGameUIFeedback::Kind::SetInputEnabled:
 		TheInGameUI->setInputEnabled(feedback.value != 0);
+		break;
+	}
+}
+
+void LogicEventPlayer::play(const GameClientCommand& command)
+{
+	if (!TheGameClient)
+		return;
+	switch (command.kind)
+	{
+	case GameClientCommand::Kind::PreloadAssets:
+		TheGameClient->preloadAssets(static_cast<TimeOfDay>(command.value));
+		break;
+	case GameClientCommand::Kind::PreloadFactionAssets:
+		TheGameClient->preloadFactionAssets();
+		break;
+	case GameClientCommand::Kind::SetTeamColor:
+		TheGameClient->setTeamColor(command.red, command.green, command.blue);
+		break;
+	case GameClientCommand::Kind::TerrainObjectMoved:
+		if (Object* object = TheGameLogic->findObjectByID(command.objectID))
+			TheGameClient->notifyTerrainObjectMoved(object);
+		break;
+	case GameClientCommand::Kind::UpdateFakeDrawables:
+		TheGameClient->updateFakeDrawables();
+		break;
+	}
+}
+
+void LogicEventPlayer::play(const DisplayCommand& command)
+{
+	if (!TheDisplay)
+		return;
+	switch (command.kind)
+	{
+	case DisplayCommand::Kind::DrawNow:
+		TheDisplay->drawNow();
+		break;
+	case DisplayCommand::Kind::SmartAssetPurgeAndPreload:
+		TheDisplay->doSmartAssetPurgeAndPreload(command.name.str());
+		break;
+	case DisplayCommand::Kind::DumpAssetUsage:
+#if defined(RTS_DEBUG)
+		TheDisplay->dumpAssetUsage(command.name.str());
+#endif
 		break;
 	}
 }

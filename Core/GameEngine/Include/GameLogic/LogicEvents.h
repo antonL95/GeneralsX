@@ -363,6 +363,22 @@ struct ScriptCameraCommand
 		MotionBlurFollow,
 		MotionBlurEndFollow,
 		BlackWhiteMode,
+		UserSetPosition,
+		UserSetAngle,
+		UserSetPitch,
+		UserSetZoom,
+		UserStopScroll,
+		SetUserControlled,
+		Set3DCameraLookAt,
+		LockUserControlUntilFrame,
+		HeightLimitsToDefault,
+		AngleToDefault,
+		PitchToDefault,
+		ZoomToDefault,
+		ZoomToMax,
+		LookAt,
+		InitHeightForMap,
+		SetOkToAdjustHeight,
 	};
 
 	Kind kind = Kind::Follow;
@@ -379,6 +395,7 @@ struct ScriptCameraCommand
 	Int count = 0;
 	Bool flag = FALSE;
 	std::vector<ICoord3D> areaPoints;
+	Coord3D direction{};
 };
 
 struct ScriptUiCommand
@@ -692,6 +709,24 @@ struct InGameUIFeedback
 	Real rise = 0.0f;
 };
 
+struct GameClientCommand
+{
+	enum class Kind { PreloadAssets, PreloadFactionAssets, SetTeamColor, TerrainObjectMoved, UpdateFakeDrawables };
+	Kind kind = Kind::PreloadFactionAssets;
+	Int value = 0;
+	ObjectID objectID = INVALID_ID;
+	Int red = 0;
+	Int green = 0;
+	Int blue = 0;
+};
+
+struct DisplayCommand
+{
+	enum class Kind { DrawNow, SmartAssetPurgeAndPreload, DumpAssetUsage };
+	Kind kind = Kind::DrawNow;
+	AsciiString name;
+};
+
 using LogicEvent = std::variant<
 	AudioEventRTS,
 	FXPlayback,
@@ -777,7 +812,9 @@ using LogicEvent = std::variant<
 	GameWindowCommand,
 	SharedSoundPlay,
 	ControlBarCommand,
-	InGameUIFeedback>;
+	InGameUIFeedback,
+	GameClientCommand,
+	DisplayCommand>;
 
 class LogicEventBuffer
 {
@@ -889,5 +926,7 @@ void play(const GameWindowCommand& command);
 void play(const SharedSoundPlay& play);
 void play(const ControlBarCommand& command);
 void play(const InGameUIFeedback& feedback);
+void play(const GameClientCommand& command);
+void play(const DisplayCommand& command);
 void play(const LogicEvent& event);
 }

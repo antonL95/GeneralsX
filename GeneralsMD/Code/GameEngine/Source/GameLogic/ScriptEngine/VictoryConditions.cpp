@@ -268,7 +268,7 @@ void VictoryConditions::update()
 			if (TheGameLogic->getFrame() > 1)
 			{
 				ThePartitionManager->revealMapForPlayerPermanently( p->getPlayerIndex() );
-				TheGameClient->updateFakeDrawables();
+				TheGameLogic->postGameClientCommand({GameClientCommand::Kind::UpdateFakeDrawables});
 
 				UnicodeString defeatedMessage;
 				defeatedMessage.format(TheGameText->fetch("GUI:PlayerHasBeenDefeated"), p->getPlayerDisplayName().str());

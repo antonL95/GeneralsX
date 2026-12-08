@@ -945,3 +945,19 @@ void GameLogic::postInGameUIFeedback(const InGameUIFeedback& feedback)
 	else
 		LogicEventPlayer::play(feedback);
 }
+
+void GameLogic::postGameClientCommand(const GameClientCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}
+
+void GameLogic::postDisplayCommand(const DisplayCommand& command)
+{
+	if (buffersClientEvents())
+		m_clientEvents->append(command);
+	else
+		LogicEventPlayer::play(command);
+}

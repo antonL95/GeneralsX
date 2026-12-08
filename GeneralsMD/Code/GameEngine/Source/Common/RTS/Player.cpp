@@ -1160,11 +1160,10 @@ void Player::becomingLocalPlayer(Bool yes)
 	{
 		// This changes the color of the little dot on the upper right side of the screen indicating
 		// which team is under control.
-		if( TheGameClient )
 		{
 			RGBColor rgb;
 			rgb.setFromInt(m_color);
-			TheGameClient->setTeamColor(REAL_TO_INT(rgb.red*255), REAL_TO_INT(rgb.green*255), REAL_TO_INT(rgb.blue*255));
+			TheGameLogic->postGameClientCommand({GameClientCommand::Kind::SetTeamColor, 0, INVALID_ID, REAL_TO_INT(rgb.red*255), REAL_TO_INT(rgb.green*255), REAL_TO_INT(rgb.blue*255)});
 		}
 
 		if( ThePartitionManager )

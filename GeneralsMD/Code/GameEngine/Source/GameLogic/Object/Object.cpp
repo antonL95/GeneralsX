@@ -3298,7 +3298,7 @@ void Object::setTriggerAreaFlagsForChangeInPosition(Bool refresh)
 		}
 		if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE) ||
 			(RetailFileLayers::enabled() && (isKindOf(KINDOF_CAVALRY) || isKindOf(KINDOF_MONSTER) || isKindOf(KINDOF_MACHINE)))) {
-			TheGameClient->notifyTerrainObjectMoved(this);
+			TheGameLogic->postGameClientCommand({GameClientCommand::Kind::TerrainObjectMoved, 0, getID()});
 		}
 	}
 
