@@ -17,11 +17,55 @@
 */
 
 #include "GameLogic/Pathfinder/PathfindCellInfo.h"
-
-constexpr const UnsignedInt CELL_INFOS_TO_ALLOCATE = 30000;
+#include "GameLogic/GameLogic.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 PathfindCellInfo *PathfindCellInfo::s_infoArray = nullptr;
 PathfindCellInfo *PathfindCellInfo::s_firstFree = nullptr;
+UnsignedInt PathfindCellInfo::s_costPeak = 0;
+UnsignedInt PathfindCellInfo::s_costOverflows = 0;
+
+namespace
+{
+bool pathfindCostReportEnabled()
+{
+	static const bool enabled = []() {
+		const char *val = std::getenv("GENERALSX_PATHFIND_COST_REPORT");
+		return val != nullptr && std::strcmp(val, "1") == 0;
+	}();
+	return enabled;
+}
+}
+
+void PathfindCellInfo::noteCost(UnsignedInt cost)
+{
+	if (!pathfindCostReportEnabled())
+		return;
+	if (cost > s_costPeak)
+		s_costPeak = cost;
+	if (cost > 0xFFFFu)
+	{
+		if (s_costOverflows < 20)
+		{
+			const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0;
+			std::fprintf(stderr, "PATHFIND_COST_OVERFLOW frame=%u cost=%u\n", frame, cost);
+			std::fflush(stderr);
+		}
+		++s_costOverflows;
+	}
+}
+
+void PathfindCellInfo::reportAndResetCostStats()
+{
+	if (!pathfindCostReportEnabled())
+		return;
+	std::fprintf(stderr, "PATHFIND_COST_SUMMARY peak=%u overflows=%u\n", s_costPeak, s_costOverflows);
+	std::fflush(stderr);
+	s_costPeak = 0;
+	s_costOverflows = 0;
+}
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 void PathfindCellInfo::forceCleanPathFindCellInfos()

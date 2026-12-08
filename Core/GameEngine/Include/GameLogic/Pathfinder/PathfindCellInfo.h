@@ -29,6 +29,12 @@ public:
 #if RETAIL_COMPATIBLE_PATHFINDING
 	static void forceCleanPathFindCellInfos();
 #endif
+	static constexpr UnsignedInt CELL_INFOS_TO_ALLOCATE = 30000;
+
+	static constexpr UnsignedInt capacity() { return CELL_INFOS_TO_ALLOCATE; }
+	static void noteCost(UnsignedInt cost);
+	static void reportAndResetCostStats();
+
 	static void allocateCellInfos();
 	static void releaseCellInfos();
 
@@ -38,6 +44,8 @@ public:
 protected:
 	static PathfindCellInfo *s_infoArray;
 	static PathfindCellInfo *s_firstFree;							///<
+	static UnsignedInt s_costPeak;
+	static UnsignedInt s_costOverflows;
 
 
 	PathfindCellInfo *m_nextOpen, *m_prevOpen;						///< for A* "open" list, shared by closed list

@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/PathfindCycleGuard.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 
 #include "Common/PerfTimer.h"
@@ -179,11 +180,13 @@ Pathfinder::Pathfinder() :m_map(nullptr)
 
 Pathfinder::~Pathfinder()
 {
+	PathfindCellInfo::reportAndResetCostStats();
 	PathfindCellInfo::releaseCellInfos();
 }
 
 void Pathfinder::reset()
 {
+	PathfindCellInfo::reportAndResetCostStats();
 	RetailWallMesh::clearCache();
 	m_retailTrackedFootprints.clear();
 	m_humanImpassableCells.clear();
@@ -6324,8 +6327,18 @@ void Pathfinder::prependCells( Path *path, const Coord3D *fromPos,
 	Coord3D pos;
 	PathfindCell *cell, *prevCell = nullptr;
 	Bool goalCellNull = (goalCell->getParentCell()==nullptr);
+	PathfindCycleGuard cycleGuard(PathfindCellInfo::capacity());
 	for( cell = goalCell; cell->getParentCell(); cell = cell->getParentCell() )
 	{
+		if (!cycleGuard.step()) {
+			static bool warned = false;
+			if (!warned) {
+				warned = true;
+				std::fprintf(stderr, "PATHFIND_PARENT_CYCLE site=prependCells limit=%u\n", PathfindCellInfo::capacity());
+				std::fflush(stderr);
+			}
+			break;
+		}
 		m_zoneManager.setPassable(cell->getXIndex(), cell->getYIndex(), true);
 		adjustCoordToCell(cell->getXIndex(), cell->getYIndex(), center, pos, cell->getLayer());
 		if (prevCell && cell->getXIndex()==prevCell->getXIndex() && cell->getYIndex()==prevCell->getYIndex()) {
@@ -8289,7 +8302,17 @@ Path *Pathfinder::findAttackPath( const Object *obj, const LocomotorSet& locomot
 					PathfindCell *cur = parentCell;
 					Bool useLargeRadius = false;
 					Int cellLimit = 12; // Magic number, yes I know - jba.   It is about 4 * size of an average vehicle width (3 cells) [8/15/2003]
+					PathfindCycleGuard vehicleCycleGuard(PathfindCellInfo::capacity());
 					while (cur) {
+						if (!vehicleCycleGuard.step()) {
+							static bool warned = false;
+							if (!warned) {
+								warned = true;
+								std::fprintf(stderr, "PATHFIND_PARENT_CYCLE site=vehicleStrip limit=%u\n", PathfindCellInfo::capacity());
+								std::fflush(stderr);
+							}
+							break;
+						}
 						cellLimit--;
 						if (cellLimit<0) {
 							break;

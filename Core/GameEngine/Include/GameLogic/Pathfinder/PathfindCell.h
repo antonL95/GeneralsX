@@ -138,8 +138,8 @@ public:
 
 	UnsignedInt getTotalCostDifference(PathfindCell& other) const;
 
-	void setCostSoFar(UnsignedInt cost) { if( m_info ) m_info->m_costSoFar = cost;}
-	void setTotalCost(UnsignedInt cost) { if( m_info ) m_info->m_totalCost = cost;}
+	void setCostSoFar(UnsignedInt cost) { if (m_info) { PathfindCellInfo::noteCost(cost); m_info->m_costSoFar = cost; } }
+	void setTotalCost(UnsignedInt cost) { if (m_info) { PathfindCellInfo::noteCost(cost); m_info->m_totalCost = cost; } }
 
 	void setParentCell(PathfindCell* parent);
 	void clearParentCell();
