@@ -4189,7 +4189,8 @@ Bool W3DVolumetricShadowManager::init()
 // ============================================================================
 void W3DVolumetricShadowManager::reset()
 {
-
+	DEBUG_ASSERTCRASH(!(TheDisplay && TheDisplay->isFrameInFlight()), ("Volumetric shadow reset while a frame is in flight"));
+	flushPendingShadowOps();
 	static const bool reportReset = std::getenv("GENERALSX_TEST_SHADOW_RESET") != nullptr;
 	if (reportReset)
 	{
@@ -4199,7 +4200,7 @@ void W3DVolumetricShadowManager::reset()
 		std::fprintf(stderr, "TEST shadow-reset volumetric listed=%d\n", listed);
 		std::fflush(stderr);
 	}
-	assert (m_shadowList == nullptr);
+	DEBUG_ASSERTCRASH(m_shadowList == nullptr, ("Reset of non-empty volumetric shadow list"));
 	m_W3DShadowGeometryManager->Free_All_Geoms();
 	TheW3DBufferManager->freeAllBuffers();
 

@@ -258,6 +258,8 @@ W3DProjectedShadowManager::~W3DProjectedShadowManager()
 
 void W3DProjectedShadowManager::reset()
 {
+	DEBUG_ASSERTCRASH(!(TheDisplay && TheDisplay->isFrameInFlight()), ("Projected shadow reset while a frame is in flight"));
+	flushPendingShadowOps();
 	static const bool reportReset = std::getenv("GENERALSX_TEST_SHADOW_RESET") != nullptr;
 	if (reportReset)
 	{
