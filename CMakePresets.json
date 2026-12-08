@@ -62,6 +62,21 @@
             "description": "macOS arm64 native (Apple Silicon) with Metal for graphics, SDL3 for windowing, MiniAudio for audio."
         },
         {
+            "name": "macos-tsan",
+            "displayName": "macOS arm64 ThreadSanitizer",
+            "inherits": "macos-vulkan",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "RTS_GAMEMEMORY_ENABLE": "OFF",
+                "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+                "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+                "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+                "CMAKE_C_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread",
+                "CMAKE_SHARED_LINKER_FLAGS": "-fsanitize=thread"
+            }
+        },
+        {
             "name": "linux64-asan",
             "displayName": "Linux 64-bit Address and Undefined Behaviour Sanitizers",
             "inherits": "linux64-deploy",
