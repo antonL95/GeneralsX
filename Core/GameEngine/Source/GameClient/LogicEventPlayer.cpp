@@ -1160,6 +1160,8 @@ void LogicEventPlayer::play(const AudioEventInfoAdd& add)
 {
 	if (TheAudio)
 		TheAudio->addAudioEventInfo(add.info);
+	else
+		deleteInstance(add.info);
 }
 
 void LogicEventPlayer::play(const RadarCommand& command)

@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "Common/DynamicAudioEventInfo.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
@@ -87,6 +88,15 @@ Bool LogicEventBuffer::drainSelectionEvents()
 		LogicEventPlayer::play(event);
 	m_draining = FALSE;
 	return TRUE;
+}
+
+void LogicEventBuffer::clear()
+{
+	for (const LogicEvent& event : m_events)
+		if (const AudioEventInfoAdd* add = std::get_if<AudioEventInfoAdd>(&event))
+			deleteInstance(add->info);
+	m_events.clear();
+	m_shroudDeltas.clear();
 }
 
 void LogicEventBuffer::drain()

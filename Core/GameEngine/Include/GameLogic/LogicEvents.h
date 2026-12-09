@@ -850,11 +850,8 @@ class LogicEventBuffer
 public:
 	void append(const LogicEvent& event) { m_events.push_back(event); }
 	void appendShroudDelta(const ShroudCellDelta& delta) { m_shroudDeltas.push_back(delta); }
-	void clear()
-	{
-		m_events.clear();
-		m_shroudDeltas.clear();
-	}
+	~LogicEventBuffer() { clear(); }
+	void clear();
 	Bool empty() const { return m_events.empty() && m_shroudDeltas.empty(); }
 	Bool isDraining() const { return m_draining; }
 	Bool drainSelectionEvents();
