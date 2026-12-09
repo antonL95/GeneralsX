@@ -58,6 +58,7 @@ void beginMainFrame();
 void endMainFrame();
 std::uint64_t threadCpuNs();
 void recordClientCpuNs(std::uint64_t ns);
+void recordGroupAudioCpuNs(std::uint64_t ns);
 void recordMainWaitNs(std::uint64_t ns);
 
 class MainFrameScope
@@ -80,22 +81,23 @@ private:
 	bool m_active;
 };
 
-class ClientCpuScope
+template <void (*Record)(std::uint64_t)>
+class ThreadCpuScope
 {
 public:
-	ClientCpuScope()
+	ThreadCpuScope()
 		: m_active(active())
 	{
 		if (m_active)
 			m_start = threadCpuNs();
 	}
 
-	~ClientCpuScope()
+	~ThreadCpuScope()
 	{
 		if (m_active)
 		{
 			const std::uint64_t end = threadCpuNs();
-			recordClientCpuNs(end > m_start ? end - m_start : 0);
+			Record(end > m_start ? end - m_start : 0);
 		}
 	}
 
@@ -103,6 +105,9 @@ private:
 	bool m_active;
 	std::uint64_t m_start = 0;
 };
+
+using ClientCpuScope = ThreadCpuScope<recordClientCpuNs>;
+using GroupAudioCpuScope = ThreadCpuScope<recordGroupAudioCpuNs>;
 
 class FrameScope
 {

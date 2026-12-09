@@ -40,6 +40,7 @@ struct MainFrameSample
 {
 	std::uint64_t cpuNs = 0;
 	std::uint64_t clientCpuNs = 0;
+	std::uint64_t groupAudioCpuNs = 0;
 	std::uint64_t waitNs = 0;
 	std::uint64_t logicCpuNs = 0;
 	std::size_t logicStepsBefore = 0;
@@ -296,6 +297,13 @@ void recordClientCpuNs(std::uint64_t ns)
 		s.currentMain.clientCpuNs += ns;
 }
 
+void recordGroupAudioCpuNs(std::uint64_t ns)
+{
+	State& s = state();
+	if (s.inMainFrame)
+		s.currentMain.groupAudioCpuNs += ns;
+}
+
 void recordMainWaitNs(std::uint64_t ns)
 {
 	State& s = state();
@@ -377,18 +385,22 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 	const StatsSummary logicCpuStats = summarize(std::move(logicCpu));
 	std::vector<std::uint64_t> mainCpu;
 	std::vector<std::uint64_t> clientCpu;
+	std::vector<std::uint64_t> groupAudioCpu;
 	std::vector<std::uint64_t> mainWait;
 	mainCpu.reserve(s.mainSamples.size());
 	clientCpu.reserve(s.mainSamples.size());
+	groupAudioCpu.reserve(s.mainSamples.size());
 	mainWait.reserve(s.mainSamples.size());
 	for (const MainFrameSample& sample : s.mainSamples)
 	{
 		mainCpu.push_back(sample.cpuNs);
 		clientCpu.push_back(sample.clientCpuNs);
+		groupAudioCpu.push_back(sample.groupAudioCpuNs);
 		mainWait.push_back(sample.waitNs);
 	}
 	const StatsSummary mainCpuStats = summarize(std::move(mainCpu));
 	const StatsSummary clientCpuStats = summarize(std::move(clientCpu));
+	const StatsSummary groupAudioCpuStats = summarize(std::move(groupAudioCpu));
 	const StatsSummary mainWaitStats = summarize(std::move(mainWait));
 
 	std::fprintf(
@@ -398,6 +410,7 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 		"particles_mean_us=%.1f other_mean_us=%.1f peak_objects=%u peak_particles=%u "
 		"cpu_ms=%.1f wall_ms=%.1f logic_cpu_median_us=%.1f logic_cpu_p99_us=%.1f logic_cpu_mean_us=%.1f "
 		"client_cpu_median_us=%.1f main_frame_cpu_median_us=%.1f main_wait_median_ms=%.3f main_frames=%zu "
+		"client_cpu_mean_us=%.1f group_audio_cpu_median_us=%.1f group_audio_cpu_mean_us=%.1f group_audio_cpu_max_us=%.1f "
 		"final_crc=%08X\n",
 		frame,
 		count,
@@ -421,6 +434,10 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 		mainCpuStats.median / 1000.0,
 		mainWaitStats.median / 1000000.0,
 		s.mainSamples.size(),
+		clientCpuStats.mean / 1000.0,
+		groupAudioCpuStats.median / 1000.0,
+		groupAudioCpuStats.mean / 1000.0,
+		groupAudioCpuStats.max / 1000.0,
 		finalCrc);
 
 	std::fprintf(stderr, "BENCH_COUNTS frame=%u", frame);
@@ -487,13 +504,14 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 	{
 		std::fprintf(
 			stderr,
-			"BENCH_MAIN step=%zu cpu_us=%.1f logic_cpu_us=%.1f client_cpu_us=%.1f wait_us=%.1f logic_steps=%zu\n",
+			"BENCH_MAIN step=%zu cpu_us=%.1f logic_cpu_us=%.1f client_cpu_us=%.1f wait_us=%.1f logic_steps=%zu group_audio_cpu_us=%.1f\n",
 			sample.logicStepsBefore,
 			static_cast<double>(sample.cpuNs) / 1000.0,
 			static_cast<double>(sample.logicCpuNs) / 1000.0,
 			static_cast<double>(sample.clientCpuNs) / 1000.0,
 			static_cast<double>(sample.waitNs) / 1000.0,
-			sample.logicSteps);
+			sample.logicSteps,
+			static_cast<double>(sample.groupAudioCpuNs) / 1000.0);
 	}
 
 	std::fprintf(stderr, "MEMPOOL_PHASE end\n");

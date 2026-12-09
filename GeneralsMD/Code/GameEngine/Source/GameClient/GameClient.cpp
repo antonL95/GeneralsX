@@ -773,7 +773,10 @@ void GameClient::update()
 			draw = next;
 		}
 		if (RetailFileLayers::enabled())
+		{
+			RetailLogicBenchmark::GroupAudioCpuScope benchmarkGroupAudioCpu;
 			RetailLargeGroupAudio::update();
+		}
 	}
 
 #if defined(RTS_DEBUG)
