@@ -282,19 +282,17 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 			}
 			else
 			{
-				const UnsignedInt framesPerTick = RetailFileLayers::enabled() ?
-					RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND) : 1;
-				const auto delayTicks = [timeScale, framesPerTick](UnsignedInt delay, UnsignedInt variance)
+				const auto delayTicks = [timeScale](UnsignedInt delay, UnsignedInt variance)
 				{
 					return static_cast<UnsignedInt>(timeScale *
-						(delay / framesPerTick + GameLogicRandomValue(0, variance / framesPerTick)));
+						(delay + GameLogicRandomValue(0, variance)));
 				};
-				m_sinkFrame = delayTicks(d->m_sinkDelay, d->m_sinkDelayVariance) * framesPerTick;
+				m_sinkFrame = delayTicks(d->m_sinkDelay, d->m_sinkDelayVariance);
 				const UnsignedInt destructionTicks = delayTicks(d->m_destructionDelay, d->m_destructionDelayVariance);
 				const UnsignedInt midpointTicks = d->m_doNotRandomizeMidpoint ? destructionTicks / 2 :
 					GameLogicRandomValue(BEGIN_MIDPOINT_RATIO * destructionTicks, END_MIDPOINT_RATIO * destructionTicks);
-				m_destructionFrame = destructionTicks * framesPerTick;
-				m_midpointFrame = midpointTicks * framesPerTick;
+				m_destructionFrame = destructionTicks;
+				m_midpointFrame = midpointTicks;
 				m_acceleratedTimeScale = timeScale;
 			}
 		}
@@ -337,13 +335,9 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 				physics->setAllowToFall(true);
 				physics->applyForce(&force);
 				physics->setExtraBounciness(-1.0);					// we don't want this guy to bounce at all
-				Real extraFriction = -3 * SECONDS_PER_LOGICFRAME_REAL;
-				if (LogicRate::isRetailRate())
-				{
-					const Real baseFriction = physics->getBaseForwardFriction();
-					const Real retention = (1.0f - baseFriction) / LogicRate::expNeg(3.0f * SECONDS_PER_LOGICFRAME_REAL);
-					extraFriction = (1.0f - retention) - baseFriction;
-				}
+				const Real baseFriction = physics->getBaseForwardFriction();
+				const Real retention = (1.0f - baseFriction) / LogicRate::expNeg(3.0f * SECONDS_PER_LOGICFRAME_REAL);
+				const Real extraFriction = (1.0f - retention) - baseFriction;
 				physics->setExtraFriction(extraFriction);
 				physics->setAllowBouncing(true);
 				Real orientation = WWMath::Atan2Origin(force.y, force.x);

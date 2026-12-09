@@ -68,7 +68,7 @@ void DeflectSpecialPower::applyPowerEffect(const Coord3D*)
 	if (!RetailFileLayers::enabled() || m_active || m_arming)
 		return;
 	m_arming = TRUE;
-	setWakeFrame(getObject(), UPDATE_SLEEP(RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND)));
+	setWakeFrame(getObject(), UPDATE_SLEEP(1));
 }
 
 UpdateSleepTime DeflectSpecialPower::update()
@@ -78,8 +78,7 @@ UpdateSleepTime DeflectSpecialPower::update()
 
 	Object* self = getObject();
 	const PhysicsBehavior* physics = self->getPhysics();
-	const UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-	const Bool moving = physics && physics->getVelocityMagnitude() * tick > 0.1f;
+	const Bool moving = physics && physics->getVelocityMagnitude() > 0.1f;
 	if (moving && m_active)
 	{
 		m_active = FALSE;
@@ -92,7 +91,7 @@ UpdateSleepTime DeflectSpecialPower::update()
 		m_active = TRUE;
 		self->setModelConditionState(MODELCONDITION_DEFLECT_SPECIAL_POWER);
 	}
-	return UPDATE_SLEEP(tick);
+	return UPDATE_SLEEP(1);
 }
 
 Bool DeflectSpecialPower::canDeflect(const Object* defender, const Object* projectile)
@@ -378,7 +377,7 @@ void StrafeAreaUpdate::start(const Coord3D& center)
 	m_issuingFlightOrder = TRUE;
 	ai->aiMoveToPosition(&m_center, CMD_FROM_AI);
 	m_issuingFlightOrder = FALSE;
-	setWakeFrame(self, UPDATE_SLEEP(RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND)));
+	setWakeFrame(self, UPDATE_SLEEP(1));
 }
 
 void StrafeAreaUpdate::fireAtSweepPoint()
@@ -429,7 +428,6 @@ UpdateSleepTime StrafeAreaUpdate::update()
 	const Real dy = m_center.y - self->getPosition()->y;
 	const Real distance = WWMath::SqrtfOrigin(dx * dx + dy * dy);
 	const UnsignedInt now = TheGameLogic->getFrame();
-	const UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	switch (m_phase)
 	{
 		case APPROACH:
@@ -439,7 +437,7 @@ UpdateSleepTime StrafeAreaUpdate::update()
 			{
 				ai->chooseLocomotorSet(LOCOMOTORSET_NORMAL);
 				m_phase = STRAFE;
-				m_firstShotFrame = now + RotwkDuration::engineFrames(12, LOGICFRAMES_PER_SECOND);
+				m_firstShotFrame = now + 12;
 			}
 			break;
 		case STRAFE:
@@ -466,7 +464,7 @@ UpdateSleepTime StrafeAreaUpdate::update()
 		default:
 			return UPDATE_SLEEP_FOREVER;
 	}
-	return UPDATE_SLEEP(tick);
+	return UPDATE_SLEEP(1);
 }
 
 void StrafeAreaUpdate::xferRetailBlocks(Xfer* xfer)

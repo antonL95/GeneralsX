@@ -56,13 +56,12 @@
 
 namespace
 {
-#define retailTick (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 
 UpdateSleepTime sleepUntilRetailFrame(UnsignedInt now, UnsignedInt deadline)
 {
 	if (deadline >= UPDATE_SLEEP_FOREVER)
 		return UPDATE_SLEEP_FOREVER;
-	return UPDATE_SLEEP(deadline > now ? std::max(retailTick, deadline - now) : retailTick);
+	return UPDATE_SLEEP(deadline > now ? std::max(1u, deadline - now) : 1);
 }
 }
 
@@ -147,7 +146,7 @@ FireWeaponUpdate::FireWeaponUpdate( Thing *thing, const ModuleData* moduleData )
 		}
 	}
 	if (RetailFileLayers::enabled())
-		setWakeFrame(getObject(), UPDATE_SLEEP(retailTick));
+		setWakeFrame(getObject(), UPDATE_SLEEP(1));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -164,8 +163,8 @@ void FireWeaponUpdate::setRetailDamageFieldWeapon(const WeaponTemplate* weapon)
 	deleteInstance(m_weapon);
 	m_weapon = TheWeaponStore->allocateNewWeapon(weapon, PRIMARY_WEAPON);
 	m_weapon->loadAmmoNow(getObject());
-	m_initialDelayFrame = TheGameLogic->getFrame() + retailTick;
-	setWakeFrame(getObject(), UPDATE_SLEEP(retailTick));
+	m_initialDelayFrame = TheGameLogic->getFrame() + 1;
+	setWakeFrame(getObject(), UPDATE_SLEEP(1));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -370,7 +369,7 @@ UpdateSleepTime DamageFieldUpdate::update()
 		if (!upgrade || (!self->hasUpgrade(upgrade) && !self->getControllingPlayer()->hasUpgradeComplete(upgrade)))
 		{
 			m_previousTargets.clear();
-			return UPDATE_SLEEP(retailTick);
+			return UPDATE_SLEEP(1);
 		}
 	}
 
@@ -464,13 +463,13 @@ UpdateSleepTime OilSpillUpdate::update()
 	if (self->isDestroyed() || (data->m_aliveOnly && self->isEffectivelyDead()))
 		return UPDATE_SLEEP_FOREVER;
 	if (data->m_breadcrumbName.isEmpty())
-		return UPDATE_SLEEP(retailTick);
+		return UPDATE_SLEEP(1);
 
 	const Coord3D pos = *self->getPosition();
 	const Real dx = pos.x - m_lastBreadcrumb.x;
 	const Real dy = pos.y - m_lastBreadcrumb.y;
 	if (m_hasBreadcrumb && dx * dx + dy * dy < data->m_spacing * data->m_spacing)
-		return UPDATE_SLEEP(retailTick);
+		return UPDATE_SLEEP(1);
 
 	const ThingTemplate* breadcrumb = TheThingFactory->findTemplate(data->m_breadcrumbName, FALSE);
 	if (breadcrumb)
@@ -482,7 +481,7 @@ UpdateSleepTime OilSpillUpdate::update()
 	}
 	m_lastBreadcrumb = pos;
 	m_hasBreadcrumb = TRUE;
-	return UPDATE_SLEEP(retailTick);
+	return UPDATE_SLEEP(1);
 }
 
 void OilSpillUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

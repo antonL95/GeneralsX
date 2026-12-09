@@ -420,7 +420,7 @@ std::vector<AsciiString>	debrisModelNamesGlobalHack;
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
-	Real fricPerFrame = (LogicRate::isRetailRate() && fricPerSec > 0.0f)
+	Real fricPerFrame = (fricPerSec > 0.0f)
 		? LogicRate::expDecayFactor(fricPerSec)
 		: (fricPerSec * SECONDS_PER_LOGICFRAME_REAL);
 	*(Real *)store = fricPerFrame;
@@ -1125,8 +1125,7 @@ protected:
 		{
 			if (m_useJustBuiltFlag)
 			{
-				const UnsignedInt duration = std::max(m_justBuiltDuration,
-					RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND));
+				const UnsignedInt duration = std::max(m_justBuiltDuration, 1u);
 				obj->setTimedModelCondition(MODELCONDITION_JUST_BUILT, duration);
 			}
 			GrantUpgradeCreate::completeInstantBuild(*obj);
@@ -1344,7 +1343,7 @@ protected:
 				const HordeContain* horde = HordeContain::get(debris);
 				if (debris->getDrawable())
 				{
-					const UnsignedInt fadeClientFrames = m_fadeFrames / RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
+					const UnsignedInt fadeClientFrames = m_fadeFrames;
 					TheGameLogic->startDrawableOclFade(debris->getID(), fadeClientFrames, m_fadeIn, m_fadeOut, horde != nullptr);
 					if (horde && m_fadeIn)
 						for (Object* member : *horde->getContainedItemsList())

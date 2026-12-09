@@ -653,9 +653,7 @@ void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list)
 	PathfindCell* currentCell = list.m_head;
 	PathfindCell* previousCell = nullptr;
 	UnsignedInt cellCount = 0;
-	const UnsignedInt maxCellsPerFrame = LogicRate::isRetailRate()
-		? (PATHFIND_CELLS_PER_FRAME * static_cast<UnsignedInt>(BaseFps / LOGICFRAMES_PER_SECOND))
-		: PATHFIND_CELLS_PER_FRAME;
+	const UnsignedInt maxCellsPerFrame = PATHFIND_CELLS_PER_FRAME * static_cast<UnsignedInt>(BaseFps / LOGICFRAMES_PER_SECOND);
 	while (currentCell && cellCount < maxCellsPerFrame && currentCell->m_info->m_totalCost <= m_info->m_totalCost)
 	{
 		// Prevent a retail crash where a pathfindCell has an m_info with a dangling nextOpen pointer

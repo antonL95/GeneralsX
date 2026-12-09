@@ -162,15 +162,13 @@ static Real calcSlowDownDist(Real curSpeed, Real desiredSpeed, Real maxBraking)
 
 static Real slowDownTestDistance(Real onPathDistToGoal, Real speed)
 {
-	if (!LogicRate::isRetailRate())
-		return onPathDistToGoal;
 	const Real after = LogicRate::distanceAfterStep(onPathDistToGoal, speed);
 	return after > 0.0f ? after : std::numeric_limits<Real>::max();
 }
 
 static Real clampStepToGoal(Real goalSpeed, Real onPathDistToGoal)
 {
-	return (LogicRate::isRetailRate() && goalSpeed > onPathDistToGoal && onPathDistToGoal >= 0.0f) ? onPathDistToGoal : goalSpeed;
+	return (goalSpeed > onPathDistToGoal && onPathDistToGoal >= 0.0f) ? onPathDistToGoal : goalSpeed;
 }
 
 //-----------------------------------------------------------------------------
@@ -574,7 +572,7 @@ Real LocomotorTemplate::scaleSpeed(Real speed) const
 static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	Real fricPerSec = INI::scanReal(ini->getNextToken());
-	Real fricPerFrame = (LogicRate::isRetailRate() && fricPerSec > 0.0f)
+	Real fricPerFrame = (fricPerSec > 0.0f)
 		? LogicRate::expDecayFactor(fricPerSec)
 		: (fricPerSec * SECONDS_PER_LOGICFRAME_REAL);
 	*(Real *)store = fricPerFrame;
@@ -1774,7 +1772,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_BRAKING ), getFlag(IS_BRAKING) );
 
 	if (wasBraking && !usedRetailGroundSteering && !usesCavalrySteering(obj) && maxSpeed > 0.0f &&
-		(!LogicRate::isRetailRate() || obj->isKindOf(KINDOF_PROJECTILE) || fabs(physics->getForwardSpeed2D()) < PATHFIND_CELL_SIZE_F / static_cast<float>(LOGICFRAMES_PER_SECOND)))
+		(obj->isKindOf(KINDOF_PROJECTILE) || fabs(physics->getForwardSpeed2D()) < PATHFIND_CELL_SIZE_F / static_cast<float>(LOGICFRAMES_PER_SECOND)))
 	{
 	#define MIN_VEL (PATHFIND_CELL_SIZE_F/(static_cast<float>(LOGICFRAMES_PER_SECOND)))
 
@@ -1875,7 +1873,7 @@ void Locomotor::moveTowardsPositionTreads(Object* obj, PhysicsBehavior *physics,
 	Real slowDownDist = (actualSpeed/1.50f) * slowDownTime;
 
 	if (sqr(dx)+sqr(dy)<sqr(2*PATHFIND_CELL_SIZE_F) && angleCoeff > 0.05) {
-		goalSpeed = actualSpeed * (LogicRate::isRetailRate() ? LogicRate::pow6(0.6f) : 0.6f);
+		goalSpeed = actualSpeed * LogicRate::pow6(0.6f);
 	}
 
  	if (slowDownTestDistance(onPathDistToGoal, actualSpeed) < slowDownDist && !getFlag(IS_BRAKING) && !getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST))
@@ -2310,13 +2308,12 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const Real distance = WWMath::SqrtfOrigin(sqr(dx) + sqr(dy));
 	const Coord3D& velocity = *physics->getVelocity();
 	const Real speed = WWMath::SqrtfOrigin(sqr(velocity.x) + sqr(velocity.y));
-	const UnsignedInt framesPerRetailStep = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	const BodyDamageType damage = obj->getBodyModule()->getDamageState();
 	const Real acceleration = getMaxAcceleration(damage);
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
-	const Real retailTravelFloor = LogicRate::isRetailRate() ? LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP : PATHFIND_CELL_SIZE_F / static_cast<Real>(LOGICFRAMES_PER_SECOND);
+	const Real retailTravelFloor = LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP;
 	const Real minimumTravelSpeed = mounted ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
-	const Bool startingMountedTurn = mounted && speed <= acceleration * framesPerRetailStep;
+	const Bool startingMountedTurn = mounted && speed <= acceleration;
 	const Real facing = obj->getOrientation();
 	const Real goalHeading = distance > 0.0f ? WWMath::Atan2Origin(dy, dx) : facing;
 	const Real headingError = stdAngleDiff(goalHeading, facing);
@@ -2856,12 +2853,10 @@ void Locomotor::moveTowardsPositionThrust(Object* obj, PhysicsBehavior *physics,
 		{
 			maxForwardSpeed = 0.01f; // In some cases, this is 0, hack for now.  jba.
 		}
-		Real damping = LogicRate::isRetailRate()
-			? (1.0f - LogicRate::expNeg(maxAccel / maxForwardSpeed))
-			: clamp(0.0f, maxAccel / maxForwardSpeed, 1.0f);
+		Real damping = 1.0f - LogicRate::expNeg(maxAccel / maxForwardSpeed);
 		Vector3 curVel(physics->getVelocity()->x, physics->getVelocity()->y, physics->getVelocity()->z);
 
-		Real effectiveThrust = LogicRate::isRetailRate() ? (maxForwardSpeed * damping) : maxAccel;
+		Real effectiveThrust = maxForwardSpeed * damping;
 		Vector3 accelVec = thrustDir * effectiveThrust - curVel * damping;
 		//DEBUG_LOG(("accel %f (max %f) vel %f (max %f) damping %f",accelVec.Length(),maxAccel,curVel.Length(),maxForwardSpeed,damping));
 
@@ -3539,7 +3534,7 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	const Real actualSpeed = backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared);
 
 	Bool hordeAnchorStopsShort = FALSE;
-	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && !backing && LogicRate::isRetailRate() && m_template->m_appearance == LOCO_HORDE)
+	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && !backing && m_template->m_appearance == LOCO_HORDE)
 	{
 		const AIUpdateInterface* anchorAI = obj->getAI();
 		const auto* hordeAI = anchorAI && anchorAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")

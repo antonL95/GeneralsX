@@ -31,7 +31,7 @@ namespace
 {
 constexpr UnsignedInt MAX_SERIALIZED_ENTRIES = 256;
 constexpr UnsignedInt DEFECTION_RECHECK_RETAIL_FRAMES = 10;
-#define DEFECTION_RECHECK_FRAMES (RotwkDuration::engineFrames(DEFECTION_RECHECK_RETAIL_FRAMES, LOGICFRAMES_PER_SECOND))
+#define DEFECTION_RECHECK_FRAMES (DEFECTION_RECHECK_RETAIL_FRAMES)
 
 void idleAfterTeleport(Object& object)
 {

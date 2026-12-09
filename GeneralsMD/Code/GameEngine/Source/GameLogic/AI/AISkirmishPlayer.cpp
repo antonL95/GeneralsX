@@ -2428,11 +2428,8 @@ void AISkirmishPlayer::update()
 			PROFILER_SECTION_NAME("SkirmishAI::syncRegistry");
 			syncRetailUnitRegistry();
 		}
-		if (frame % (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND) == 0)
-		{
-			updateRetailBattleSites(frame);
-			collectRetailAreaHeal();
-		}
+		updateRetailBattleSites(frame);
+		collectRetailAreaHeal();
 		updateRetail();
 		return;
 	}
@@ -2784,7 +2781,7 @@ void AISkirmishPlayer::pointRetailThreatScan(const Coord3D& point, UnsignedInt f
 void AISkirmishPlayer::refreshRetailThreatScan(UnsignedInt frame)
 {
 	if (m_retailThreatScan.scanned &&
-		frame - m_retailThreatScan.frame < LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND)
+		frame == m_retailThreatScan.frame)
 		return;
 	const RetailBattleSite record = scanRetailTargetThreat(*m_player, m_retailThreatScan.point, m_retailThreatScan.radius);
 	m_retailThreatScan.scanned = TRUE;

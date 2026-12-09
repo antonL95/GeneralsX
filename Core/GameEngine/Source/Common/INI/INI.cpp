@@ -2556,7 +2556,7 @@ void INI::parseDurationUnsignedInt( INI *ini, void * /*instance*/, void *store, 
 	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		const UnsignedInt val = scanUnsignedInt(ini->getNextToken());
-		*(UnsignedInt *)store = RotwkDuration::engineFrames(RotwkDuration::retailFrames(val), LOGICFRAMES_PER_SECOND);
+		*(UnsignedInt *)store = RotwkDuration::retailFrames(val);
 		return;
 	}
 	parseEngineDurationUnsignedInt(ini, nullptr, store, nullptr);

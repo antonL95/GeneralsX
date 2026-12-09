@@ -30,7 +30,7 @@ std::string lowercaseKey(const AsciiString& name)
 
 UnsignedInt delayFrames(UnsignedInt msecs)
 {
-	return RotwkDuration::engineFrames(RotwkDuration::retailFrames(msecs), LOGICFRAMES_PER_SECOND);
+	return RotwkDuration::retailFrames(msecs);
 }
 
 void parseCategory(INI* ini, void*, void* store, const void*)

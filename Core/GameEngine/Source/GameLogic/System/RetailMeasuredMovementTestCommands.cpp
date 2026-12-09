@@ -443,29 +443,25 @@ void runMeasuredMovementWatch(unsigned int frame)
 
 	if (s_moveWatching && !s_moveSlots.empty())
 	{
-		const UnsignedInt tickFrames = static_cast<UnsignedInt>(std::max(1, LogicRate::framesPerSecond() / 5));
-		if ((frame % tickFrames) == 0)
+		for (MoveSlot& slot : s_moveSlots)
 		{
-			for (MoveSlot& slot : s_moveSlots)
+			if (slot.objectId == INVALID_ID || frame <= slot.orderFrame)
+				continue;
+			Object* obj = TheGameLogic->findObjectByID(slot.objectId);
+			if (!obj || obj->isEffectivelyDead() || !obj->getPosition())
+				continue;
+			const Coord3D pos = *obj->getPosition();
+			if (slot.hasLastSample)
 			{
-				if (slot.objectId == INVALID_ID || frame <= slot.orderFrame)
-					continue;
-				Object* obj = TheGameLogic->findObjectByID(slot.objectId);
-				if (!obj || obj->isEffectivelyDead() || !obj->getPosition())
-					continue;
-				const Coord3D pos = *obj->getPosition();
-				if (slot.hasLastSample)
-				{
-					const Real step = dist2D(pos, slot.lastSamplePos);
-					if (step > 0.01f)
-						slot.movingSteps.push_back({frame, step});
-				}
-				slot.lastSamplePos = pos;
-				slot.finalPos = pos;
-				slot.finalHeading = obj->getOrientation();
-				slot.hasLastSample = true;
-				slot.hasFinal = true;
+				const Real step = dist2D(pos, slot.lastSamplePos);
+				if (step > 0.01f)
+					slot.movingSteps.push_back({frame, step});
 			}
+			slot.lastSamplePos = pos;
+			slot.finalPos = pos;
+			slot.finalHeading = obj->getOrientation();
+			slot.hasLastSample = true;
+			slot.hasFinal = true;
 		}
 	}
 

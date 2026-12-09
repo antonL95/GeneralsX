@@ -2870,9 +2870,7 @@ void Pathfinder::processPathfindQueue()
 
 	m_cumulativeCellsAllocated = 0;	// Number of pathfind cells examined.
 	Int pathsFound = 0;
-	const Int maxCellsPerFrame = LogicRate::isRetailRate()
-		? (TheGlobalData->m_maxPathfindCellsPerFrame * (BaseFps / LOGICFRAMES_PER_SECOND))
-		: TheGlobalData->m_maxPathfindCellsPerFrame;
+	const Int maxCellsPerFrame = TheGlobalData->m_maxPathfindCellsPerFrame * (BaseFps / LOGICFRAMES_PER_SECOND);
 	while (m_cumulativeCellsAllocated < maxCellsPerFrame &&
 		m_queuePRTail!=m_queuePRHead) {
 		Object *obj = TheGameLogic->findObjectByID(m_queuedPathfindRequests[m_queuePRHead]);

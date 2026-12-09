@@ -1236,8 +1236,7 @@ UpdateSleepTime AIUpdateInterface::updateRetailEngaged()
 	}
 
 	const UnsignedInt timeout = object->getTemplate()->getRotWKObjectData().engagedStateTimeout;
-	const UnsignedInt framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-	const UnsignedInt poll = RotwkDuration::engineFrames(timeout / framesPerTick / 2 + 1, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt poll = timeout / 2 + 1;
 	Object* anchor = HordeContain::getAnchor(object);
 	AIUpdateInterface* anchorAI = anchor ? anchor->getAI() : nullptr;
 	if (usingWeapon || isRetailAttackingBeyondEngagedDistance() ||
@@ -1310,8 +1309,7 @@ UpdateSleepTime AIUpdateInterface::update()
 		Object* object = getObject();
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		const Bool dying = m_burningDeathUntil || object->isEffectivelyDead();
-		const UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-		if (!dying && frame <= m_rampageUntil && (m_rampageUntil - frame) % tick == 0)
+		if (!dying && frame <= m_rampageUntil)
 		{
 			if (const Weapon* weapon = object->getCurrentWeapon())
 			{
@@ -2745,7 +2743,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 							if (m_bumpSpeedLimit>speed) {
 								m_bumpSpeedLimit = speed;
 							}
-							m_bumpSpeedLimit *= LogicRate::isRetailRate() ? LogicRate::pow6(0.95f) : 0.95f;
+							m_bumpSpeedLimit *= LogicRate::pow6(0.95f);
 							speed = m_bumpSpeedLimit;
 						}
 						else
@@ -2755,7 +2753,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 								if (m_bumpSpeedLimit<speed*0.2f) {
 									m_bumpSpeedLimit = speed*0.2f;
 								}
-								m_bumpSpeedLimit *= LogicRate::isRetailRate() ? LogicRate::pow6(1.05f) : 1.05f;
+								m_bumpSpeedLimit *= LogicRate::pow6(1.05f);
 							}
 							if (speed>m_bumpSpeedLimit) {
 								speed = m_bumpSpeedLimit;

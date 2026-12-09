@@ -25,7 +25,6 @@
 namespace
 {
 constexpr Int SLICE_COUNT = 10;
-#define UPDATE_INTERVAL (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 constexpr Int MAX_FUEL = 65535;
 constexpr Int MAX_DECAY = 1023;
 constexpr Int MAX_BURN_RATE = 4095;
@@ -198,8 +197,7 @@ void RetailTerrainFire::restoreLegacySlice(UnsignedInt frame)
 {
 	if (m_legacyLoadPending && !m_types.empty())
 	{
-		const UnsignedInt elapsedTicks = frame / UPDATE_INTERVAL + (frame % UPDATE_INTERVAL != 0);
-		m_slice = elapsedTicks % SLICE_COUNT;
+		m_slice = frame % SLICE_COUNT;
 	}
 	m_legacyLoadPending = FALSE;
 }
@@ -330,7 +328,7 @@ void RetailTerrainFire::apply(TerrainLogic& terrain, const Coord3D& impact, cons
 
 void RetailTerrainFire::update(UnsignedInt frame)
 {
-	if (m_types.empty() || frame % UPDATE_INTERVAL != 0)
+	if (m_types.empty())
 		return;
 	const Int begin = m_slice * m_width / SLICE_COUNT;
 	const Int end = (m_slice + 1) * m_width / SLICE_COUNT;

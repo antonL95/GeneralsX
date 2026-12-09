@@ -205,9 +205,6 @@ void runMeasuredDamageWatch(unsigned int frame)
 #if !RTS_GENERALS
 	if (!s_watching || !TheGameLogic)
 		return;
-	const unsigned int stride = LOGICFRAMES_PER_SECOND >= 5 ? static_cast<unsigned int>(LOGICFRAMES_PER_SECOND / 5) : 1u;
-	if (frame % stride != 0)
-		return;
 	for (DamageSlot& slot : s_slots)
 	{
 		if (slot.targetId == INVALID_ID)

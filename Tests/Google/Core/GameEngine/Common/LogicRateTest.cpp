@@ -6,52 +6,37 @@
 #include "Common/LogicRate.h"
 #include "Common/RotwkDuration.h"
 
-namespace
+#include "GameClient/ClientTime.h"
+
+static_assert(LogicRate::FRAMES_PER_SECOND == 5);
+
+TEST(LogicRateTest, RateIsFiveHz)
 {
-struct ScopedLogicRate
-{
-	int previous;
-	explicit ScopedLogicRate(int fps) : previous(LogicRate::framesPerSecond())
-	{
-		LogicRate::setFramesPerSecond(fps);
-	}
-	~ScopedLogicRate()
-	{
-		LogicRate::setFramesPerSecond(previous);
-	}
-};
+	EXPECT_EQ(LogicRate::FRAMES_PER_SECOND, 5);
+	EXPECT_EQ(LogicRate::SECONDS_PER_FRAME_REAL, 1.0f / 5.0f);
+	EXPECT_EQ(LogicRate::MSEC_PER_FRAME_REAL, 200.0f);
+	EXPECT_EQ(LogicRate::FRAMES_PER_MSEC_REAL, 5.0f / 1000.0f);
+	EXPECT_EQ(LogicRate::FRAMES_PER_SECOND_REAL, 5.0f);
 }
 
-TEST(LogicRateTest, DefaultRateIsThirtyHz)
+TEST(LogicRateTest, RotwkDurationMatchesLogicRate)
 {
-	EXPECT_EQ(LogicRate::framesPerSecond(), 30);
-	EXPECT_FALSE(LogicRate::isRetailRate());
-	EXPECT_FLOAT_EQ(LogicRate::framesPerSecondReal(), 30.0f);
-	EXPECT_FLOAT_EQ(LogicRate::secondsPerFrameReal(), 1.0f / 30.0f);
-	EXPECT_FLOAT_EQ(LogicRate::framesPerMsecReal(), 30.0f / 1000.0f);
-	EXPECT_FLOAT_EQ(LogicRate::msecPerFrameReal(), 1000.0f / 30.0f);
+	EXPECT_EQ(RotwkDuration::FRAMES_PER_SECOND, 5u);
+	EXPECT_EQ(RotwkDuration::retailFrames(1000), 5u);
+	EXPECT_EQ(RotwkDuration::retailFrames(200), 1u);
+	EXPECT_EQ(RotwkDuration::retailFrames(201), 2u);
 }
 
-TEST(LogicRateTest, RetailFiveHzUpdatesDerivedValuesAndNoOpQuantization)
+TEST(LogicRateTest, MatchesBuildOnlyAtFive)
 {
-	ScopedLogicRate guard(5);
-	EXPECT_EQ(LogicRate::framesPerSecond(), 5);
-	EXPECT_TRUE(LogicRate::isRetailRate());
-	EXPECT_FLOAT_EQ(LogicRate::framesPerSecondReal(), 5.0f);
-	EXPECT_FLOAT_EQ(LogicRate::secondsPerFrameReal(), 0.2f);
-	EXPECT_FLOAT_EQ(LogicRate::framesPerMsecReal(), 0.005f);
-	EXPECT_FLOAT_EQ(LogicRate::msecPerFrameReal(), 200.0f);
-	EXPECT_EQ(RotwkDuration::engineFrames(1, static_cast<unsigned int>(LogicRate::framesPerSecond())), 1u);
-	EXPECT_EQ(RotwkDuration::engineFrames(12, static_cast<unsigned int>(LogicRate::framesPerSecond())), 12u);
+	EXPECT_TRUE(LogicRate::matchesBuild(5));
+	EXPECT_FALSE(LogicRate::matchesBuild(0));
+	EXPECT_FALSE(LogicRate::matchesBuild(30));
 }
 
-TEST(LogicRateTest, RejectsUnsupportedRates)
+TEST(LogicRateTest, ClientFramesPerLogicStepIsSix)
 {
-	ScopedLogicRate guard(5);
-	LogicRate::setFramesPerSecond(15);
-	EXPECT_EQ(LogicRate::framesPerSecond(), 5);
-	LogicRate::setFramesPerSecond(0);
-	EXPECT_EQ(LogicRate::framesPerSecond(), 5);
+	EXPECT_EQ(ClientTime::FRAMES_PER_LOGIC_STEP, 6);
 }
 
 TEST(LogicRateTest, DeterministicStepInvariantMathMatchesExpectedValues)
@@ -70,40 +55,12 @@ TEST(LogicRateTest, DeterministicStepInvariantMathMatchesExpectedValues)
 	EXPECT_LT(nearLimit, 1e-34f);
 	EXPECT_FLOAT_EQ(LogicRate::expNeg(80.0f), 0.0f);
 	EXPECT_FLOAT_EQ(LogicRate::expNeg(120.0f), 0.0f);
-	ScopedLogicRate guard(5);
 	EXPECT_NEAR(LogicRate::expDecayFactor(5.0f), 1.0f - 0.36787944f, 1e-6f);
-}
-
-TEST(LogicRateTest, ClassDRetailQuantizationActiveAt30AndNoOpAt5)
-{
-	{
-		ScopedLogicRate guard(30);
-		const unsigned int fps = static_cast<unsigned int>(LogicRate::framesPerSecond());
-		const unsigned int step = fps / RotwkDuration::FRAMES_PER_SECOND;
-		EXPECT_EQ(step, 6u);
-		EXPECT_EQ(RotwkDuration::engineFrames(1, fps), 6u);
-		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(200), fps), 6u);
-		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(201), fps), 12u);
-		EXPECT_EQ(RotwkDuration::engineFrames(40, fps), 240u);
-	}
-	{
-		ScopedLogicRate guard(5);
-		const unsigned int fps = static_cast<unsigned int>(LogicRate::framesPerSecond());
-		const unsigned int step = fps / RotwkDuration::FRAMES_PER_SECOND;
-		EXPECT_EQ(step, 1u);
-		EXPECT_EQ(RotwkDuration::engineFrames(1, fps), 1u);
-		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(200), fps), 1u);
-		EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(201), fps), 2u);
-		EXPECT_EQ(RotwkDuration::engineFrames(40, fps), 40u);
-		for (unsigned int frame = 0; frame < 10; ++frame)
-			EXPECT_EQ(frame % step, 0u);
-	}
 }
 
 TEST(LogicRateTest, FiveHzFrictionRateReductionUsesActualBaseFriction)
 {
-	ScopedLogicRate guard(5);
-	const float dt = LogicRate::secondsPerFrameReal();
+	const float dt = LogicRate::SECONDS_PER_FRAME_REAL;
 	const float base10 = LogicRate::expDecayFactor(10.0f);
 	const float retention10 = (1.0f - base10) / LogicRate::expNeg(3.0f * dt);
 	const float extra10 = (1.0f - retention10) - base10;
@@ -127,11 +84,10 @@ TEST(LogicRateTest, RetailTravelFloorMatchesMeasuredMountedHeroCreep)
 	EXPECT_FLOAT_EQ(LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP, 0.1f);
 }
 
-TEST(LogicRateTest, HordeRefreshIntervalIsEightFramesAtThirtyHzAndTwoStepsAtFiveHz)
+TEST(LogicRateTest, HordeRefreshIsTwoSteps)
 {
-	EXPECT_EQ(LogicRate::hordeRefreshInterval(30), 8u);
-	EXPECT_EQ(LogicRate::hordeRefreshInterval(5), 2u);
-	EXPECT_EQ(LogicRate::hordeRefreshInterval(5) * 200, 400u);
+	EXPECT_EQ(LogicRate::HORDE_REFRESH_STEPS, 2u);
+	EXPECT_EQ(LogicRate::HORDE_REFRESH_STEPS * 200, 400u);
 }
 
 namespace
@@ -181,14 +137,7 @@ TEST(LogicRateTest, HordeAnchorStopsShortOnlyAtAPlainMoveDestination)
 	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(false), 0.0f);
 }
 
-TEST(LogicRateTest, SwoopStrikeWindowIsOneStepAtThirtyHzAndTwoStepsAtFiveHz)
+TEST(LogicRateTest, SwoopStrikeWindowIsTwoSteps)
 {
-	EXPECT_FLOAT_EQ(LogicRate::swoopStrikeRemainingSteps(30), 1.0f);
-	EXPECT_FLOAT_EQ(LogicRate::swoopStrikeRemainingSteps(5), 2.0f);
-}
-
-TEST(LogicRateTest, SwoopApproachEndsInRangeOnlyAtFiveHz)
-{
-	EXPECT_FALSE(LogicRate::swoopApproachEndsInRange(30));
-	EXPECT_TRUE(LogicRate::swoopApproachEndsInRange(5));
+	EXPECT_FLOAT_EQ(LogicRate::SWOOP_STRIKE_REMAINING_STEPS, 2.0f);
 }

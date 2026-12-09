@@ -2,53 +2,24 @@
 
 namespace LogicRate
 {
-inline constexpr int DEFAULT_FRAMES_PER_SECOND = 30;
-inline constexpr int RETAIL_FRAMES_PER_SECOND = 5;
+inline constexpr int FRAMES_PER_SECOND = 5;
 inline constexpr int MSECS_PER_SECOND = 1000;
 inline constexpr float RETAIL_TRAVEL_FLOOR_PER_STEP = 0.1f;
+inline constexpr float FRAMES_PER_SECOND_REAL = static_cast<float>(FRAMES_PER_SECOND);
+inline constexpr float SECONDS_PER_FRAME_REAL = 1.0f / FRAMES_PER_SECOND_REAL;
+inline constexpr float FRAMES_PER_MSEC_REAL = FRAMES_PER_SECOND_REAL / static_cast<float>(MSECS_PER_SECOND);
+inline constexpr float MSEC_PER_FRAME_REAL = static_cast<float>(MSECS_PER_SECOND) / FRAMES_PER_SECOND_REAL;
+inline constexpr unsigned HORDE_REFRESH_STEPS = 2u;
+inline constexpr float SWOOP_STRIKE_REMAINING_STEPS = 2.0f;
 
-inline int s_framesPerSecond = DEFAULT_FRAMES_PER_SECOND;
-inline float s_framesPerSecondReal = static_cast<float>(DEFAULT_FRAMES_PER_SECOND);
-inline float s_secondsPerFrameReal = 1.0f / static_cast<float>(DEFAULT_FRAMES_PER_SECOND);
-inline float s_framesPerMsecReal = static_cast<float>(DEFAULT_FRAMES_PER_SECOND) / static_cast<float>(MSECS_PER_SECOND);
-inline float s_msecPerFrameReal = static_cast<float>(MSECS_PER_SECOND) / static_cast<float>(DEFAULT_FRAMES_PER_SECOND);
-
-inline int framesPerSecond() { return s_framesPerSecond; }
-inline float framesPerSecondReal() { return s_framesPerSecondReal; }
-inline float secondsPerFrameReal() { return s_secondsPerFrameReal; }
-inline float framesPerMsecReal() { return s_framesPerMsecReal; }
-inline float msecPerFrameReal() { return s_msecPerFrameReal; }
-inline bool isRetailRate() { return s_framesPerSecond == RETAIL_FRAMES_PER_SECOND; }
-
-inline void setFramesPerSecond(int fps)
+inline constexpr bool matchesBuild(int rate)
 {
-	if (fps != DEFAULT_FRAMES_PER_SECOND && fps != RETAIL_FRAMES_PER_SECOND)
-		return;
-	s_framesPerSecond = fps;
-	s_framesPerSecondReal = static_cast<float>(fps);
-	s_secondsPerFrameReal = 1.0f / s_framesPerSecondReal;
-	s_framesPerMsecReal = s_framesPerSecondReal / static_cast<float>(MSECS_PER_SECOND);
-	s_msecPerFrameReal = static_cast<float>(MSECS_PER_SECOND) / s_framesPerSecondReal;
+	return rate == FRAMES_PER_SECOND;
 }
 
 inline float distanceAfterStep(float distanceToGoal, float speedPerStep)
 {
 	return distanceToGoal - speedPerStep;
-}
-
-inline constexpr unsigned hordeRefreshInterval(int fps)
-{
-	return fps == RETAIL_FRAMES_PER_SECOND ? 2u : static_cast<unsigned>((fps * 4) / 15);
-}
-
-inline constexpr float swoopStrikeRemainingSteps(int fps)
-{
-	return fps == RETAIL_FRAMES_PER_SECOND ? 2.0f : 1.0f;
-}
-
-inline constexpr bool swoopApproachEndsInRange(int fps)
-{
-	return fps == RETAIL_FRAMES_PER_SECOND;
 }
 
 inline constexpr float HORDE_ANCHOR_STOP_SHORT = 15.0f;
@@ -91,6 +62,6 @@ inline float expNeg(float x)
 
 inline float expDecayFactor(float ratePerSec)
 {
-	return 1.0f - expNeg(ratePerSec * s_secondsPerFrameReal);
+	return 1.0f - expNeg(ratePerSec * SECONDS_PER_FRAME_REAL);
 }
 }

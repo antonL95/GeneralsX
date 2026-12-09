@@ -3660,7 +3660,7 @@ void ParticleSystemManager::update()
 	// changes the rates, so that every logic frame integrates exactly one logic time step.
 	completeLogicFrameDrawUpdate();
 	m_frameSplitter.startLogicFrame();
-	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND));
+	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::FRAMES_PER_LOGIC_STEP);
 	m_clientFrame = m_stepClientFrame;
 	ensureRetailTerrainFireSystems();
 	tickSystems();
@@ -3675,19 +3675,14 @@ void ParticleSystemManager::tickClientFrame(Int subFrame)
 
 UnsignedInt ParticleSystemManager::getClientFrame() const
 {
-	if (ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND) == 1)
-		return TheGameClient->getFrame();
 	return m_clientFrame;
 }
 
 void ParticleSystemManager::finishLogicFrame(UnsignedInt nextLogicFrame)
 {
-	const Int frames = ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND);
-	if (frames == 1)
-		return;
 	RT_ACCESS_WRITE("Particles.list");
 	completeLogicFrameDrawUpdate();
-	m_clientFrame = nextLogicFrame * static_cast<UnsignedInt>(frames);
+	m_clientFrame = nextLogicFrame * static_cast<UnsignedInt>(ClientTime::FRAMES_PER_LOGIC_STEP);
 }
 
 void ParticleSystemManager::tickSystems()
@@ -3775,7 +3770,7 @@ void ParticleSystemManager::draw()
 	RT_ACCESS_WRITE("Particles.list");
 	// TheSuperHackers @tweak Integrate the part of the logic frame that the render time
 	// has advanced into since the last render update.
-	m_frameSplitter.advance(TheFramePacer->getLogicFramePhase(), ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND),
+	m_frameSplitter.advance(TheFramePacer->getLogicFramePhase(),
 		[this](Real timeScale) { drawSystems(timeScale); },
 		[this](Int subFrame) { tickClientFrame(subFrame); });
 }
@@ -3783,7 +3778,7 @@ void ParticleSystemManager::draw()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::completeLogicFrameDrawUpdate()
 {
-	m_frameSplitter.advance(1.0f, ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND),
+	m_frameSplitter.advance(1.0f,
 		[this](Real timeScale) { drawSystems(timeScale); },
 		[this](Int subFrame) { tickClientFrame(subFrame); });
 }
@@ -4303,7 +4298,7 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 void ParticleSystemManager::loadPostProcess()
 {
 	m_frameSplitter.reset();
-	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND));
+	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::FRAMES_PER_LOGIC_STEP);
 	m_clientFrame = m_stepClientFrame;
 }
 

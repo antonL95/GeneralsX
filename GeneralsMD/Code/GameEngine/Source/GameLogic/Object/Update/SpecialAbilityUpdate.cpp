@@ -728,9 +728,9 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
   }
   if( usesRotwkRules() && data->m_specialPowerTemplate && getObject()->getTeam() )
   {
-    const UnsignedInt effectFrames = data->m_effectDuration / (LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND);
+    const UnsignedInt effectFrames = data->m_effectDuration;
     getObject()->getTeam()->startPowerReservation( getObject()->getID(), data->m_specialPowerTemplate->getSpecialPowerType(),
-      RotwkDuration::engineFrames( RotwkDuration::retailFrames( effectFrames ), LOGICFRAMES_PER_SECOND ) );
+      RotwkDuration::retailFrames( effectFrames ) );
   }
 
 //  This is the althernate way to one-at-a-time BlackLotus' specials; we'll keep it commented her until Dustin decides, or until 12/10/02
@@ -936,7 +936,7 @@ void SpecialAbilityUpdate::startUnpacking()
         applyCustomAnimation();
       else
         m_customAnimationStartFrame = TheGameLogic->getFrame() +
-          RotwkDuration::engineFrames(RotwkDuration::retailFrames(animation.m_triggerTime) + 1, LOGICFRAMES_PER_SECOND);
+          RotwkDuration::retailFrames(animation.m_triggerTime) + 1;
     }
   }
 }
@@ -949,7 +949,7 @@ void SpecialAbilityUpdate::applyCustomAnimation()
     getObject()->setModelConditionState(condition);
   else
     getObject()->setTimedModelCondition(condition,
-      RotwkDuration::engineFrames(RotwkDuration::retailFrames(animation.m_duration), LOGICFRAMES_PER_SECOND));
+      RotwkDuration::retailFrames(animation.m_duration));
 }
 
 static Real approachDistanceSquaredToPosition(const Object* self, const Coord3D* position, const SpecialPowerTemplate* power)

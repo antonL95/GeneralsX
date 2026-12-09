@@ -464,7 +464,6 @@ void CrushWarningModuleData::buildFieldParse(MultiIniFieldParse& p)
 namespace
 {
 #define crushBraceFrames (std::max(1u, static_cast<UnsignedInt>((LOGICFRAMES_PER_SECOND * 2) / 3)))
-#define framesPerCrushTick (static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND))
 
 struct CrushWarningTarget
 {
@@ -474,8 +473,8 @@ struct CrushWarningTarget
 
 Bool warnCrushTargets(const Object* crusher, const CrushWarningModuleData& data, CrushWarningTarget& nearest, UpdateSleepTime& sleep)
 {
-	const Int ticks = data.m_updateFrames / framesPerCrushTick;
-	const Int delay = GameLogicRandomValue(ticks, ticks * 3 / 2) * framesPerCrushTick;
+	const Int ticks = data.m_updateFrames;
+	const Int delay = GameLogicRandomValue(ticks, ticks * 3 / 2);
 	sleep = UPDATE_SLEEP(std::max(1, delay));
 	const auto* physics = crusher->getPhysics();
 	if (!physics || physics->getIsStunned() || crusher->isEffectivelyDead() || crusher->isAirborneTarget())

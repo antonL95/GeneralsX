@@ -23,7 +23,6 @@ namespace
 {
 constexpr Real MINIMUM_CELL_SIZE = 100.0f;
 constexpr Real HALF_CELL = 0.5f;
-#define UPDATE_INTERVAL (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 
 Bool participates(const Player& player)
 {
@@ -313,7 +312,7 @@ void RetailVictorySystem::Grid::erode(const Settings& settings)
 
 void RetailVictorySystem::update(UnsignedInt frame)
 {
-	if (m_cellSize <= 0.0f || frame % UPDATE_INTERVAL != 0)
+	if (m_cellSize <= 0.0f)
 		return;
 
 	PlayerFactions factions{};

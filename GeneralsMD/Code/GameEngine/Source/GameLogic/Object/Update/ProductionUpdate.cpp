@@ -871,11 +871,9 @@ Bool ProductionUpdate::advanceProduction(ProductionEntry *production, Player *pl
 			const Real speed = player->getPowerProductionSpeed(production->m_objectToProduce->getName());
 			if (speed != 1.0f)
 			{
-				const Int framesPerTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-				const Int baseTicks = totalProductionFrames / framesPerTick;
-				const Int ticks = std::clamp(scaleProductionValue(baseTicks, 1.0f / speed),
-					1, std::numeric_limits<Int>::max() / framesPerTick);
-				totalProductionFrames = ticks * framesPerTick;
+				const Int ticks = std::clamp(scaleProductionValue(totalProductionFrames, 1.0f / speed),
+					1, std::numeric_limits<Int>::max());
+				totalProductionFrames = ticks;
 			}
 		}
 	}

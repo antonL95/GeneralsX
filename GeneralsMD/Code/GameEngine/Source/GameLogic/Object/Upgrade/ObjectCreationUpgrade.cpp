@@ -235,7 +235,7 @@ void RetailObjectCreationUpgrade::upgradeImplementation()
 	setUpgradeExecuted(TRUE);
 	m_pending = TRUE;
 	if (data->m_delay || data->m_spawnTemplate.isNotEmpty() || data->m_grantUpgrade.isNotEmpty() || data->m_removeUpgrade.isNotEmpty())
-		setWakeFrame(getObject(), UPDATE_SLEEP(data->m_delay + RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND)));
+		setWakeFrame(getObject(), UPDATE_SLEEP(data->m_delay + 1));
 	else
 		update();
 }
@@ -341,7 +341,7 @@ void RetailObjectCreationUpgrade::destroySpawn(Bool selling)
 	const auto& animation = data->m_deathAnimation;
 	if (watcher && !child->isDestroyed() && animation.m_condition >= 0)
 	{
-		const auto duration = RotwkDuration::engineFrames(RotwkDuration::retailFrames(animation.m_duration), LOGICFRAMES_PER_SECOND);
+		const auto duration = RotwkDuration::retailFrames(animation.m_duration);
 		child->setTimedModelCondition(static_cast<ModelConditionFlagType>(animation.m_condition), duration);
 	}
 }

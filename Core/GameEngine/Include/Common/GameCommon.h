@@ -69,11 +69,11 @@ enum
 	MSEC_PER_SECOND = 1000
 };
 
-#define LOGICFRAMES_PER_SECOND (LogicRate::framesPerSecond())
-#define LOGICFRAMES_PER_MSEC_REAL (LogicRate::framesPerMsecReal())
-#define MSEC_PER_LOGICFRAME_REAL (LogicRate::msecPerFrameReal())
-#define LOGICFRAMES_PER_SECONDS_REAL (LogicRate::framesPerSecondReal())
-#define SECONDS_PER_LOGICFRAME_REAL (LogicRate::secondsPerFrameReal())
+#define LOGICFRAMES_PER_SECOND LogicRate::FRAMES_PER_SECOND
+#define LOGICFRAMES_PER_MSEC_REAL LogicRate::FRAMES_PER_MSEC_REAL
+#define MSEC_PER_LOGICFRAME_REAL LogicRate::MSEC_PER_FRAME_REAL
+#define LOGICFRAMES_PER_SECONDS_REAL LogicRate::FRAMES_PER_SECOND_REAL
+#define SECONDS_PER_LOGICFRAME_REAL LogicRate::SECONDS_PER_FRAME_REAL
 
 // ----------------------------------------------------------------------------------------------
 // note that this returns a REAL value, not an int... most callers will want to

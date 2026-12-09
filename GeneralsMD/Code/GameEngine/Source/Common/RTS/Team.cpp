@@ -2686,7 +2686,7 @@ void Team::crc( Xfer *xfer )
 void Team::expirePowerReservations()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
-	const UnsignedInt stale = RotwkDuration::engineFrames(900, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt stale = 900;
 	std::erase_if(m_powerReservations, [now, stale](const PowerReservation& reservation)
 	{
 		return (reservation.started && now > reservation.startFrame + reservation.duration) ||
@@ -2745,7 +2745,7 @@ Real healthDeficit(const Object& object)
 void Team::updateHealRequests()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
-	const UnsignedInt lifetime = RotwkDuration::engineFrames(3000, LOGICFRAMES_PER_SECOND);
+	const UnsignedInt lifetime = 3000;
 	std::erase_if(m_healRequests, [now, lifetime](const HealRequest& request)
 	{
 		return request.frame + lifetime < now;

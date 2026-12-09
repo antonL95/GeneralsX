@@ -62,7 +62,6 @@
 
 namespace
 {
-#define retailTick (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
 #define waterQuenchDelay (static_cast<UnsignedInt>(3 * LOGICFRAMES_PER_SECOND))
 
 void parseFireFX(INI* ini, void*, void* store, const void*)
@@ -304,7 +303,7 @@ void FlammableUpdate::tryToIgnite()
 		if (retail)
 		{
 			startRetailBurn();
-			setWakeFrame(me, UPDATE_SLEEP(retailTick));
+			setWakeFrame(me, UPDATE_SLEEP(1));
 			if (auto* lua = LuaScriptEngine::active())
 				lua->dispatch(*me, "OnAflame");
 		}
@@ -441,8 +440,7 @@ void FlammableUpdate::startRetailBurn()
 
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const auto& animation = data->m_burnAnimation;
-	const UnsignedInt duration = RotwkDuration::engineFrames(
-		RotwkDuration::retailFrames(animation.m_duration), LOGICFRAMES_PER_SECOND);
+	const UnsignedInt duration = RotwkDuration::retailFrames(animation.m_duration);
 	m_burnAnimationEndFrame = now + duration;
 	if (animation.m_condition >= 0 && duration > 0)
 	{
@@ -592,7 +590,7 @@ UpdateSleepTime FlammableUpdate::updateRetailBurn()
 	if (m_burnAnimationEndFrame)
 	{
 		if (now < m_burnAnimationEndFrame)
-			return UPDATE_SLEEP(retailTick);
+			return UPDATE_SLEEP(1);
 		m_burnAnimationEndFrame = 0;
 		if (data->m_runToWater)
 			runToWater();
@@ -628,7 +626,7 @@ UpdateSleepTime FlammableUpdate::updateRetailBurn()
 		return UPDATE_SLEEP_FOREVER;
 	}
 	if (checksWater)
-		return UPDATE_SLEEP(retailTick);
+		return UPDATE_SLEEP(1);
 	return frameToSleepTime(m_aflameEndFrame, m_damageEndFrame ? m_damageEndFrame : FOREVER,
 		m_burnedEndFrame ? m_burnedEndFrame : FOREVER);
 }

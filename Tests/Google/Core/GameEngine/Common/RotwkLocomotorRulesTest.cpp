@@ -22,23 +22,14 @@ TEST(RotwkDurationTest, DurationsRoundUpToRetailLogicFrames)
 	EXPECT_EQ(RotwkDuration::retailFrames(1600), 8u);
 }
 
-TEST(RotwkDurationTest, EngineFramesUseTheRoundedRetailTime)
-{
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(1500), 30), 48u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(5), 30), 6u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(0), 30), 0u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(1000), 30), 30u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::retailFrames(1500), 5), 8u);
-}
-
 TEST(RotwkDurationTest, EachEliteBowReloadRollSnapsInRetailFrames)
 {
 	const auto minimum = RotwkDuration::retailFrames(1500);
 	const auto maximum = RotwkDuration::retailFrames(2000);
 	ASSERT_EQ(maximum - minimum, 2u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::clipReloadFrames(minimum), 30), 36u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::clipReloadFrames(minimum + 1), 30), 54u);
-	EXPECT_EQ(RotwkDuration::engineFrames(RotwkDuration::clipReloadFrames(maximum), 30), 54u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum), 6u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(minimum + 1), 9u);
+	EXPECT_EQ(RotwkDuration::clipReloadFrames(maximum), 9u);
 }
 
 TEST(RotwkLocomotorRulesTest, AccelerationUsesTheDamagedSpeedWhenDamaged)
@@ -93,15 +84,15 @@ TEST(RotwkLocomotorRulesTest, UnauthoredDamagedLiftUsesAuthoredLift)
 TEST(RotwkLocomotorRulesTest, TurnTimeIsOneFullTurn)
 {
 	RotwkLocomotorRules::Authored authored;
-	authored.turnFrames = RotwkDuration::engineFrames(RotwkDuration::retailFrames(1500), 30);
+	authored.turnFrames = RotwkDuration::retailFrames(1500);
 	const auto resolved = RotwkLocomotorRules::resolve(authored, 2.0f, zeroFallback());
-	EXPECT_FLOAT_EQ(resolved.turnRate, RotwkLocomotorRules::FULL_TURN / 48.0f);
+	EXPECT_FLOAT_EQ(resolved.turnRate, RotwkLocomotorRules::FULL_TURN / 8.0f);
 	EXPECT_FLOAT_EQ(resolved.turnRateDamaged, resolved.turnRate);
 }
 
 TEST(RotwkLocomotorRulesTest, UnauthoredDurationsDefaultToFiveRetailFrames)
 {
-	const auto frames = RotwkDuration::engineFrames(5, 30);
+	const auto frames = 5u;
 	const auto resolved = RotwkLocomotorRules::resolve({}, 3.0f, zeroFallback());
 	EXPECT_FLOAT_EQ(resolved.turnRate, RotwkLocomotorRules::FULL_TURN / frames);
 	EXPECT_FLOAT_EQ(resolved.turnRateDamaged, RotwkLocomotorRules::FULL_TURN / frames);

@@ -34,8 +34,7 @@
 namespace
 {
 #if !RTS_GENERALS
-#define FRAMES_PER_RETAIL_TICK (RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND))
-#define FOLLOW_THROUGH_DURATION (RotwkDuration::engineFrames(40, LOGICFRAMES_PER_SECOND))
+#define FOLLOW_THROUGH_DURATION 40
 constexpr Real GRAB_TOSS_SPEED_SCALE = 0.5f;
 constexpr Real GRAB_TOSS_VERTICAL_VELOCITY = -6.0f;
 
@@ -118,7 +117,7 @@ void GiantBirdAIUpdate::setSwooping(Bool swooping)
 Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 {
 #if !RTS_GENERALS
-	if (!RetailFileLayers::enabled() || !LogicRate::swoopApproachEndsInRange(LOGICFRAMES_PER_SECOND))
+	if (!RetailFileLayers::enabled())
 		return FALSE;
 	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
 		return FALSE;
@@ -150,14 +149,14 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 		return TRUE;
 	if (!ai->m_swooping || ai->m_followingThrough || ai->m_flightSampleCount == 0)
 		return FALSE;
-	const Real step = ai->m_flightSpeed * FRAMES_PER_RETAIL_TICK;
+	const Real step = ai->m_flightSpeed;
 	const Real remaining = ai->m_flightSamples[ai->m_flightSampleCount - 1].distance - ai->m_flightDistance;
 	const Object* victim = ai->getCurrentVictim();
 	if (victim && victim->getID() != ai->m_swoopVictim)
 		return FALSE;
 	const Coord3D contact = victim ? ai->findContact(*victim) :
 		Coord3D{target.x, target.y, target.z + locomotor->getPreferredAttackHeight()};
-	return remaining <= step * LogicRate::swoopStrikeRemainingSteps(LOGICFRAMES_PER_SECOND) && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
+	return remaining <= step * LogicRate::SWOOP_STRIKE_REMAINING_STEPS && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
 #else
 	(void)target;
 	return TRUE;
@@ -221,10 +220,8 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 				const Coord3D& heading = *bird->getUnitDirectionVector2D();
 				forward.Set(heading.x, heading.y, 0.0f);
 			}
-			const Real framesPerRetailTick =
-				static_cast<Real>(LOGICFRAMES_PER_SECOND) / RotwkDuration::FRAMES_PER_SECOND;
 			const Real birdSpeed = bird->getPhysics() ? bird->getPhysics()->getVelocityMagnitude() : getCurLocomotorSpeed();
-			const Real halfRetailSpeed = birdSpeed * framesPerRetailTick * GRAB_TOSS_SPEED_SCALE;
+			const Real halfRetailSpeed = birdSpeed * GRAB_TOSS_SPEED_SCALE;
 			const Coord3D launchVelocity = {
 				forward.X * halfRetailSpeed,
 				forward.Y * halfRetailSpeed,
@@ -525,18 +522,18 @@ void GiantBirdAIUpdate::advanceFlightPath(Locomotor& locomotor, Real desiredSpee
 	if (now >= m_nextSpeedFrame)
 	{
 		Real slope = (back.z + front.z) * sampleWeight;
-		const Real turnLimit = turnRate * FRAMES_PER_RETAIL_TICK;
+		const Real turnLimit = turnRate;
 		m_flightTurn = std::clamp(turn, -turnLimit, turnLimit) * 0.2f + m_flightTurn * 0.8f;
-		if (end - m_flightDistance < m_flightSpeed * FRAMES_PER_RETAIL_TICK * 4.0f && slope < 0.0f)
+		if (end - m_flightDistance < m_flightSpeed * 4.0f && slope < 0.0f)
 			slope = -slope;
 		else if (WWMath::Fabs(turn) > turnLimit * 3.0f)
 			slope += 1.5f;
 		m_flightSlope = slope;
 		m_flightSpeed += std::clamp(desiredSpeed - m_flightSpeed,
-			-locomotor.getBraking() * FRAMES_PER_RETAIL_TICK,
-			locomotor.getMaxAcceleration(damage) * FRAMES_PER_RETAIL_TICK);
+			-locomotor.getBraking(),
+			locomotor.getMaxAcceleration(damage));
 		m_flightSpeed = std::clamp(m_flightSpeed * (1.0f - 0.4f * slope), std::min(locomotor.getMinSpeed(), maxSpeed), maxSpeed);
-		m_nextSpeedFrame = now + FRAMES_PER_RETAIL_TICK;
+		m_nextSpeedFrame = now + 1;
 	}
 	const Coord3D previousPosition = *bird.getPosition();
 	m_flightDistance = std::min(end, m_flightDistance + m_flightSpeed);
@@ -728,7 +725,7 @@ Bool GiantBirdAIUpdate::updateSwoop()
 		contact.z += locomotor->getPreferredAttackHeight();
 	const ObjectID victimID = victim ? victim->getID() : INVALID_ID;
 	const Real contactShift = flightLength(contact - m_flightGoal);
-	const Real refreshDistance = m_flightSpeed * FRAMES_PER_RETAIL_TICK * 8.0f;
+	const Real refreshDistance = m_flightSpeed * 8.0f;
 	const Real nearContact = bird.getGeometryInfo().getBoundingCircleRadius();
 	const Real contactDistance = (contact - *bird.getPosition()).lengthSqr();
 	const Bool moved = contactShift > 0.0f && (contactDistance < nearContact * nearContact * 0.5f ||

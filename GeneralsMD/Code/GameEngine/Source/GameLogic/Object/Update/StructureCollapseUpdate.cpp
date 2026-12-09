@@ -299,8 +299,7 @@ UpdateSleepTime StructureCollapseUpdate::update()
 			return UPDATE_SLEEP_FOREVER;
 		}
 
-		if (retail && m_currentHeight + collapseHeight * 0.7f <= 0.0f &&
-			(now - m_collapseFrame) % RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND) == 0)
+		if (retail && m_currentHeight + collapseHeight * 0.7f <= 0.0f)
 		{
 			doPhaseStuff(SCPHASE_ALMOST_FINAL, currentPosition);
 			building->getBodyModule()->updateBodyParticleSystems();

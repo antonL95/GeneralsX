@@ -1719,28 +1719,7 @@ void Drawable::applyPhysicsXform(Matrix3D* mtx)
 
 	if (m_physicsXform != nullptr)
 	{
-		const Int clientFrames = ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND);
-		Real t;
-		if (clientFrames > 1)
-		{
-			t = stepPhysicsXformOnClientFrames(*m_physicsXform, clientFrames);
-		}
-		else
-		{
-			if (SyncClock::Get_Sync_Frame_Time() != 0)
-			{
-				m_physicsXform->setPrevTotals();
-				calcPhysicsXform(*m_physicsXform);
-
-				if (m_physicsXform->m_syncTime != SyncClock::Get_Previous_Sync_Time())
-				{
-					m_physicsXform->setPrevTotals();
-				}
-				m_physicsXform->m_syncTime = SyncClock::Get_Sync_Time();
-			}
-
-			t = TheFramePacer->getLogicFramePhase();
-		}
+		const Real t = stepPhysicsXformOnClientFrames(*m_physicsXform, ClientTime::FRAMES_PER_LOGIC_STEP);
 
 		const Real interpPitch = WWMath::Lerp(m_physicsXform->m_prevTotalPitch, m_physicsXform->m_totalPitch, t);
 		const Real interpRoll = WWMath::Lerp(m_physicsXform->m_prevTotalRoll, m_physicsXform->m_totalRoll, t);

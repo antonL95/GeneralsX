@@ -1103,14 +1103,13 @@ void WeaponTemplate::applyMetaImpactNugget(Int nuggetIndex, const Object* source
 		UnsignedInt arrivalFrame = impactFrame;
 		if (TheWeaponStore && nugget.m_shockWaveSpeed > 0.0f && distance > 0.0f)
 		{
-			const UnsignedInt tick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-			const Real travelTicks = WWMath::Ceil(distance / (nugget.m_shockWaveSpeed * tick));
+			const Real travelTicks = WWMath::Ceil(distance / nugget.m_shockWaveSpeed);
 			if (travelTicks > 0.0f)
 			{
 				const UnsignedInt baseFrame = impactFrame ? impactFrame : TheGameLogic->getFrame();
-				if (baseFrame >= FOREVER || travelTicks >= static_cast<Real>((FOREVER - baseFrame) / tick))
+				if (baseFrame >= FOREVER || travelTicks >= static_cast<Real>(FOREVER - baseFrame))
 					return;
-				arrivalFrame = baseFrame + static_cast<UnsignedInt>(travelTicks) * tick;
+				arrivalFrame = baseFrame + static_cast<UnsignedInt>(travelTicks);
 			}
 		}
 		if (arrivalFrame)

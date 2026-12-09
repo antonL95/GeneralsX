@@ -46,7 +46,7 @@ void ProductionSpeedBonus::applyPowerEffect(const Coord3D*)
 	Player* player = getObject()->getControllingPlayer();
 	if (player && data->m_numberOfFrames > 0 && data->m_speedMultiplier > 0.0f && std::isfinite(data->m_speedMultiplier))
 		player->setPowerProductionBonus(data->m_types, data->m_speedMultiplier,
-			RotwkDuration::engineFrames(data->m_numberOfFrames, LOGICFRAMES_PER_SECOND));
+			data->m_numberOfFrames);
 }
 
 void Player::setPowerProductionBonus(const std::vector<AsciiString>& types, Real speed, UnsignedInt duration)

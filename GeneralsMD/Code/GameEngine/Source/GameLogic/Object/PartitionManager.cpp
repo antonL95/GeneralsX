@@ -2605,7 +2605,7 @@ void PartitionContactList::processContactList()
 		// before proceeding...
 		CollideLocAndNormal cinfo;
 		Bool collided = cd->m_obj->friend_collidesWith(cd->m_other, &cinfo, deflected != nullptr);
-		if (!collided && LogicRate::isRetailRate())
+		if (!collided)
 		{
 			const auto sweptHit = [&](const Object* mover, const Object* target) -> Bool
 			{

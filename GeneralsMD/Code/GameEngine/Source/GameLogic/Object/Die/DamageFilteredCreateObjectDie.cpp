@@ -93,8 +93,7 @@ void DamageFilteredCreateObjectDie::onDie(const DamageInfo* damageInfo)
 		if (killer && damageInfo->retailDamageSubType.compareNoCase(OnceConversionSubType) == 0)
 		{
 			const UnsignedInt now = TheGameLogic->getFrame();
-			if (now <= killer->getRetailLastOnceConversionFrame() +
-				RotwkDuration::engineFrames(OnceConversionGapRetailFrames, LOGICFRAMES_PER_SECOND))
+			if (now <= killer->getRetailLastOnceConversionFrame() + OnceConversionGapRetailFrames)
 				killer = nullptr;
 			else
 				killer->setRetailLastOnceConversionFrame(now);

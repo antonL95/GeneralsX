@@ -81,8 +81,6 @@ Bool liesBehind(const Object& object, const Coord3D& point)
 	return (point.x - position.x) * direction.x + (point.y - position.y) * direction.y < 0.0f;
 }
 
-#define RETAIL_LOGIC_STEP_FRAMES (static_cast<Real>(LOGICFRAMES_PER_SECOND) / 5.0f)
-
 Bool isRiderTurningFirst(const Object& member, Real heading)
 {
 	const AIUpdateInterface* ai = member.getAI();
@@ -91,7 +89,7 @@ Bool isRiderTurningFirst(const Object& member, Real heading)
 		return FALSE;
 	const BodyDamageType damage = member.getBodyModule()->getDamageState();
 	return locomotor->getRetailScalarSpeed() <= 0.25f * locomotor->getMaxSpeedForCondition(damage, &member) &&
-		fabs(stdAngleDiff(heading, member.getOrientation())) > 0.5f * locomotor->getMaxTurnRate(damage) * RETAIL_LOGIC_STEP_FRAMES;
+		fabs(stdAngleDiff(heading, member.getOrientation())) > 0.5f * locomotor->getMaxTurnRate(damage);
 }
 
 RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real slotError,
@@ -110,8 +108,8 @@ RiderReformPhase getRiderReformPhase(const Object& member, Real heading, Real sl
 		return RiderReformPhase::Turn;
 	if (!reforming)
 		return RiderReformPhase::Advance;
-	const Real accelerationStep = locomotor->getMaxAcceleration(damage) * RETAIL_LOGIC_STEP_FRAMES * RETAIL_LOGIC_STEP_FRAMES;
-	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed * RETAIL_LOGIC_STEP_FRAMES);
+	const Real accelerationStep = locomotor->getMaxAcceleration(damage);
+	const Real arrival = std::min(accelerationStep, RETAIL_ARRIVAL_SPEED_FRACTION * maxSpeed);
 	if (slotError >= arrival)
 		return RiderReformPhase::Advance;
 	return facingError > RETAIL_ARRIVAL_FACING ? RiderReformPhase::Turn : RiderReformPhase::Settled;
@@ -2178,8 +2176,8 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 
 namespace
 {
-#define FORMATION_LEAD_FRAMES (LogicRate::isRetailRate() ? ((8.0f / 30.0f) * LOGICFRAMES_PER_SECONDS_REAL) : 8.0f)
-#define FORMATION_CATCH_UP_PER_FRAME (LogicRate::isRetailRate() ? (1.0f - LogicRate::pow6(0.9f)) : 0.1f)
+#define FORMATION_LEAD_FRAMES ((8.0f / 30.0f) * LOGICFRAMES_PER_SECONDS_REAL)
+#define FORMATION_CATCH_UP_PER_FRAME (1.0f - LogicRate::pow6(0.9f))
 
 void avoidBlockingRanks(const HordeContain& horde, const Object& anchor, const Object& banner, HordeContain::FormationGoal& goal)
 {
@@ -2379,7 +2377,7 @@ void HordeContain::holdRiderAdvance(const Object* member, const FormationGoal& g
 	if (!goal.riderAdvancing)
 		m_riderAdvanceUntil.erase(member->getID());
 	else if (const auto held = m_riderAdvanceUntil.find(member->getID()); held == m_riderAdvanceUntil.end() || frame >= held->second)
-		m_riderAdvanceUntil[member->getID()] = frame + static_cast<UnsignedInt>(RETAIL_LOGIC_STEP_FRAMES);
+		m_riderAdvanceUntil[member->getID()] = frame + 1;
 }
 
 Bool HordeContain::canSteerToFormationGoal(const Object* member, const FormationGoal& goal)

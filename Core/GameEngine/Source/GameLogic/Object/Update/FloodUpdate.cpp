@@ -125,7 +125,6 @@ UpdateSleepTime FloodUpdate::update()
 {
 	if (!RetailFileLayers::enabled())
 		return UPDATE_SLEEP_FOREVER;
-	const UnsignedInt tickFrames = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
 	if (m_sample == 0)
 		spawnMembers();
 
@@ -156,11 +155,11 @@ UpdateSleepTime FloodUpdate::update()
 				member->setOrientation(WWMath::Atan2(next.y - position.y, next.x - position.x));
 		}
 		if (member->getDrawable())
-			TheGameLogic->interpolateDrawablePosition(member->getID(), previous, *member->getPosition(), tickFrames);
+			TheGameLogic->interpolateDrawablePosition(member->getID(), previous, *member->getPosition(), 1);
 		moving = TRUE;
 	}
 
-	return moving ? UPDATE_SLEEP(tickFrames) : UPDATE_SLEEP_FOREVER;
+	return moving ? UPDATE_SLEEP(1) : UPDATE_SLEEP_FOREVER;
 }
 
 void FloodUpdate::xferRetailBlocks(Xfer* xfer)

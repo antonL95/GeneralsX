@@ -280,7 +280,7 @@ Real FramePacer::getActualLogicTimeScaleOverFpsRatio(LogicTimeQueryFlags flags) 
 
 Real FramePacer::getClientTimeScale(LogicTimeQueryFlags flags) const
 {
-	return ClientTime::timeScale(getActualLogicTimeScaleOverFpsRatio(flags), LOGICFRAMES_PER_SECOND);
+	return ClientTime::timeScale(getActualLogicTimeScaleOverFpsRatio(flags));
 }
 
 Real FramePacer::getLogicTimeStepSeconds(LogicTimeQueryFlags flags) const

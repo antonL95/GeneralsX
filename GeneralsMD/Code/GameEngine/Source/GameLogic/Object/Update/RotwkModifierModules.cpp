@@ -955,13 +955,11 @@ void EmotionTrackerUpdate::force(Object* victim, Int type, Real seconds)
 		return;
 
 	const UnsignedInt now = TheGameLogic->getFrame();
-	const UnsignedInt maxTicks = (std::numeric_limits<UnsignedInt>::max() - now) /
-		(LOGICFRAMES_PER_SECOND / RotwkDuration::FRAMES_PER_SECOND);
+	const UnsignedInt maxTicks = std::numeric_limits<UnsignedInt>::max() - now;
 	const Real ticks = seconds * RotwkDuration::FRAMES_PER_SECOND;
 	if (ticks >= static_cast<Real>(maxTicks))
 		return;
-	const UnsignedInt duration = RotwkDuration::engineFrames(
-		static_cast<UnsignedInt>(WWMath::Ceil(ticks)), LOGICFRAMES_PER_SECOND);
+	const UnsignedInt duration = static_cast<UnsignedInt>(WWMath::Ceil(ticks));
 	for (Object* object = victim; object; object = object->getContainedBy())
 	{
 		auto* tracker = static_cast<EmotionTrackerUpdate*>(object->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
@@ -1091,8 +1089,7 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 	Object* subject = anchor ? anchor : self;
 	auto* ai = subject->getAI();
 	const Bool idle = !ai || ai->isIdle();
-	const UnsignedInt retailTick = RotwkDuration::engineFrames(1, LOGICFRAMES_PER_SECOND);
-	const UnsignedInt interval = std::max(data->m_tauntInterval, retailTick);
+	const UnsignedInt interval = std::max(data->m_tauntInterval, 1u);
 	if (scriptedFear)
 	{
 		const Int resistance = type == EMOTION_TERROR ? AttributeModifierRules::RESIST_TERROR : AttributeModifierRules::RESIST_FEAR;
@@ -1131,7 +1128,7 @@ Bool EmotionTrackerUpdate::startEmotion(EmotionType type, const Object* source, 
 		if (weaponDuration)
 			duration = weaponDuration;
 		else if (!duration)
-			duration = scriptedFear ? retailTick : std::max(aiLock, interval);
+			duration = scriptedFear ? 1u : std::max(aiLock, interval);
 		if (forcedDuration)
 			duration = forcedDuration;
 		else if (!scriptedFear && (type == EMOTION_FEAR || type == EMOTION_TERROR || type == EMOTION_UNCONTROLLABLE_FEAR))

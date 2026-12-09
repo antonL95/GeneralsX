@@ -7,7 +7,7 @@ namespace RotwkLocomotorRules
 inline constexpr float FULL_TURN = 6.28318530718f;
 inline constexpr int NO_FORMATION_PRIORITY = 0;
 inline constexpr int DEFAULT_FORMATION_PRIORITY = 7;
-inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 30;
+inline constexpr unsigned int DEFAULT_DURATION_FRAMES = 5;
 
 struct Authored
 {
