@@ -1,3 +1,0 @@
-18 reveal Player_1 MenFortressCitadel 0
-20 create Player_1 GondorFighterHorde 0 2900,640,0
-20 create Player_1 GondorKnightHorde 0 2900,780,0

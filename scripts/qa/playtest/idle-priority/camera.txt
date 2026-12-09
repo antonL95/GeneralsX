@@ -1,1 +1,0 @@
-20 Player_1 GondorFighterHorde 3000 650 0.7

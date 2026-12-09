@@ -1,4 +1,0 @@
-104 Player_1 GondorPippin 2520 1010 1.00
-134 Player_1 LamedonClansmenHorde 3335 670 1.00
-196 Player_1 MordorAttackTroll 3050 620 1.00
-224 Player_1 GondorPippin 2520 1010 1.00

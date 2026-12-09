@@ -1,2 +1,0 @@
-22 Player_1 MenFortressCitadel 2820 700 1.0
-36 Player_1 MenFortressCitadel 2840 700 0.5

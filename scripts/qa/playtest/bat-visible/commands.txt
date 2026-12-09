@@ -1,2 +1,0 @@
-20 create Player_1 WildGiantBatInterface 0 3210,850,0
-21 reveal Player_1 WildGiantBatInterface 0

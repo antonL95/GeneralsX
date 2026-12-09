@@ -1,4 +1,0 @@
-20 create Player_1 GarrisonRangeTower 0 2640,2560,0
-21 create Player_1 GarrisonRangeUncappedArcher 0 2560,2560,0
-22 reveal Player_1 GarrisonRangeTower 0
-50 pkg08-enter Player_1 GarrisonRangeUncappedArcher 0 Player_1:GarrisonRangeTower:0

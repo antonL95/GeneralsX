@@ -1,3 +1,0 @@
-20 Player_1 PlaytestStreakShooter 2150 620 0.7
-56 Player_1 PlaytestStreakShooter 3100 1100 0.7
-74 Player_1 PlaytestStreakShooter 2150 620 0.7

@@ -1,3 +1,0 @@
-20 Player_1 GondorGandalf 2370 1460 0.62
-144 Player_1 GondorGandalf 2520 1420 0.7
-218 Player_1 GondorGandalf 2560 1320 0.75

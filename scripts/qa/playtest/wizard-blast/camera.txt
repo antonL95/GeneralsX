@@ -1,2 +1,0 @@
-24 Player_1 WizardBlastCaster 3225 1220 0.85
-225 Player_1 WizardBlastCaster 3155 1220 0.65

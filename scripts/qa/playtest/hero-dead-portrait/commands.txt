@@ -1,7 +1,0 @@
-5 create Player_1 GondorBoromir 0 2670,930,0
-28 hud Player_1 - 0
-40 kill Player_1 GondorBoromir 0
-70 hud Player_1 - 0
-70 heroes Player_1 - 0
-360 hud Player_1 - 0
-360 heroes Player_1 - 0

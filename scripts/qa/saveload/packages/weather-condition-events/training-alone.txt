@@ -1,9 +1,0 @@
-10 create Player_1 SnowPalmBefore 0 2200,3240,0
-12 particle-weather - - 0 snow
-14 create Player_1 SnowPalmAfter 0 3050,640,0
-14 checkobjupgrade Player_1 SnowPalmAfter 0 Upgrade_HasIsenSiegeWorks
-16 checkobjupgrade Player_1 SnowPalmBefore 0 Upgrade_HasIsenSiegeWorks
-16 checkobjupgrade Player_1 SnowPalmAfter 0 Upgrade_HasIsenSiegeWorks
-18 particle-weather - - 0 normal
-250 checkobjupgrade Player_1 SnowPalmBefore 0 Upgrade_HasIsenSiegeWorks
-250 checkobjupgrade Player_1 SnowPalmAfter 0 Upgrade_HasIsenSiegeWorks

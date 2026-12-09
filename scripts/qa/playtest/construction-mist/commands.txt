@@ -1,6 +1,0 @@
-18 player Player_1
-19 reveal Player_1 - 0
-20 spawn Player_1 MenPorter 3230 750 0
-22 construct Player_1 MenPorter 2 GondorStable 3250 750 0
-110 particle-systems Player_1 - 0 BuildingContructDust
-260 particle-systems Player_1 - 0 BuildingContructDust

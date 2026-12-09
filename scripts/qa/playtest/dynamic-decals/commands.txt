@@ -1,8 +1,0 @@
-5 create Player_1 GuldurCastellan 0 3085,900,0
-6 reveal Player_1 GuldurCastellan 0
-39 lua-bulk-model-condition Player_1 GuldurCastellan 0 WEAPONSET_TOGGLE_1
-40 pkg16-condition Player_1 GuldurCastellan 0 WEAPONSET_TOGGLE_1
-42 lua-bulk-model-condition Player_1 GuldurCastellan 0 WEAPONSET_TOGGLE_1
-264 lua-bulk-model-condition Player_1 GuldurCastellan 0 WEAPONSET_TOGGLE_1
-265 pkg16-condition Player_1 GuldurCastellan 0 !WEAPONSET_TOGGLE_1
-267 lua-bulk-model-condition Player_1 GuldurCastellan 0 WEAPONSET_TOGGLE_1

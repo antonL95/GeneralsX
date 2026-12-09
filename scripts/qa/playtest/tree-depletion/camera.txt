@@ -1,3 +1,0 @@
-20 PlyrCreeps MordorLumberMill 1005 85 0.35
-205 PlyrCreeps MordorLumberMill 1072 81 0.22
-530 PlyrCreeps MordorLumberMill 1005 85 0.35

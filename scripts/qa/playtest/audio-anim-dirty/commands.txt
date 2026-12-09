@@ -1,4 +1,0 @@
-12 create Player_1 AudioAnimProbe 0 2520,1010,0
-25 audio-loop-anim-dirty Player_1 AudioAnimProbe 0
-26 audio-loop-anim-hide Player_1 AudioAnimProbe 0
-28 audio-loop-anim-parked Player_1 AudioAnimProbe 0

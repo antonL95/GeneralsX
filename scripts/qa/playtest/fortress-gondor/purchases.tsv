@@ -1,7 +1,0 @@
-button	upgrade	build_frames	before	order	during	buildup	after	art	temporary
-Command_PurchaseUpgradeMenFortressBanners	Upgrade_MenFortressBanners	450	30	33	63	492	702	flag=RIDER4,model=gbfbnnrs	RIDER5
-Command_PurchaseUpgradeMenFortressHouseOfHealing	Upgrade_MenFortressHouseOfHealing	900	707	710	740	1619	1829	flag=UPGRADE_HOUSE_OF_HEALING,model=gbfheal	USER_3
-Command_PurchaseUpgradeMenFortressBoilingOil	Upgrade_MenFortressBoilingOil	900	1834	1837	1867	2746	2956	flag=UPGRADE_BOILING_OIL,model=gbfracks	USER_1,USER_11
-Command_PurchaseUpgradeMenFortressFlamingMunitions	Upgrade_GoodFortressFlamingMunitionsTrigger	900	2961	2964	2994	3873	4083	mesh=GBFFLAMING:shown,model=gbfarrow	USER_13
-Command_PurchaseUpgradeMenFortressNumenorStonework	Upgrade_MenFortressNumenorStoneworkTrigger	900	4088	4091	4121	-	5000	flag=UPGRADE_NUMENOR_STONEWORK	-
-Command_PurchaseUpgradeMenFortressIvoryTower	Upgrade_MenFortressIvoryTower	1350	5005	5008	5038	6367	6667	flag=UPGRADE_IVORY_TOWER,model=gbfitower	USER_2

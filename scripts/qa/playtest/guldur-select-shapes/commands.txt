@@ -1,6 +1,0 @@
-20 create Player_1 GuldurSpiderLair 0 3150,850,0
-20 create Player_1 GuldurSlaveMill 0 3380,850,0
-21 reveal Player_1 GuldurSpiderLair 0
-21 reveal Player_1 GuldurSlaveMill 0
-40 select Player_1 GuldurSpiderLair 0
-80 select Player_1 GuldurSlaveMill 0
