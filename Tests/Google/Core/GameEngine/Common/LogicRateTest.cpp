@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "Common/LogicRate.h"
 #include "Common/RotwkDuration.h"
 
@@ -129,4 +132,45 @@ TEST(LogicRateTest, HordeRefreshIntervalIsEightFramesAtThirtyHzAndTwoStepsAtFive
 	EXPECT_EQ(LogicRate::hordeRefreshInterval(30), 8u);
 	EXPECT_EQ(LogicRate::hordeRefreshInterval(5), 2u);
 	EXPECT_EQ(LogicRate::hordeRefreshInterval(5) * 200, 400u);
+}
+
+namespace
+{
+std::vector<float> hordeBrakeSteps(float speed, float braking, float distance, int count)
+{
+	std::vector<float> steps;
+	for (int i = 0; i < count && distance > 0.0f; ++i)
+	{
+		float next = LogicRate::hordeAnchorBrakeSpeed(distance, braking);
+		next = std::clamp(next, speed - braking, speed + braking);
+		next = std::min(next, distance);
+		steps.push_back(next);
+		speed = next;
+		distance -= next;
+	}
+	return steps;
+}
+}
+
+TEST(LogicRateTest, HordeAnchorBrakesMonotonicallyLikeTheOriginalRangerHorde)
+{
+	const auto steps = hordeBrakeSteps(13.0f, 13.0f / 3.0f, 34.03f, 12);
+	const float expected[] = { 8.667f, 8.667f, 4.333f, 4.333f, 4.333f, 3.7f };
+	ASSERT_EQ(steps.size(), 6u);
+	for (size_t i = 0; i < steps.size(); ++i)
+		EXPECT_NEAR(steps[i], expected[i], 0.05f) << i;
+}
+
+TEST(LogicRateTest, HordeAnchorBrakesMonotonicallyLikeTheOriginalKnightHorde)
+{
+	const auto steps = hordeBrakeSteps(5.0f, 2.5f, 9.53f, 12);
+	const float expected[] = { 2.5f, 2.5f, 2.5f, 2.03f };
+	ASSERT_EQ(steps.size(), 4u);
+	for (size_t i = 0; i < steps.size(); ++i)
+		EXPECT_NEAR(steps[i], expected[i], 0.05f) << i;
+}
+
+TEST(LogicRateTest, HordeAnchorStopsFifteenShortOfItsGoal)
+{
+	EXPECT_FLOAT_EQ(LogicRate::HORDE_ANCHOR_STOP_SHORT, 15.0f);
 }

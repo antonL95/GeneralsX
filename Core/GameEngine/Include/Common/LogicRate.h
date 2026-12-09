@@ -41,6 +41,18 @@ inline constexpr unsigned hordeRefreshInterval(int fps)
 	return fps == RETAIL_FRAMES_PER_SECOND ? 2u : static_cast<unsigned>((fps * 4) / 15);
 }
 
+inline constexpr float HORDE_ANCHOR_STOP_SHORT = 15.0f;
+
+inline float hordeAnchorBrakeSpeed(float distanceToStop, float braking)
+{
+	if (distanceToStop <= 0.0f || braking <= 0.0f)
+		return 0.0f;
+	float level = 0.0f;
+	while (braking * ((level + 1.0f) * (level + 2.0f) * 0.5f + (level + 1.0f)) <= distanceToStop)
+		level += 1.0f;
+	return level > 0.0f ? level * braking : (distanceToStop < braking ? distanceToStop : braking);
+}
+
 inline float pow6(float base)
 {
 	const float sq = base * base;
