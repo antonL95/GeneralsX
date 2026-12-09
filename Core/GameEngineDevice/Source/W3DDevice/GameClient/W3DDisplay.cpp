@@ -1531,8 +1531,8 @@ void W3DDisplay::updateAverageFPS()
 {
 	if (FixedClock::isRunning())
 	{
-		m_currentFPS = LOGICFRAMES_PER_SECONDS_REAL;
-		m_averageFPS = LOGICFRAMES_PER_SECONDS_REAL;
+		m_currentFPS = std::round(TheFramePacer->getUpdateFps());
+		m_averageFPS = m_currentFPS;
 		return;
 	}
 
@@ -2466,7 +2466,7 @@ void W3DDisplay::prepareDraw()
 	}
 
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
-		TheTerrainRenderObject->updateTrees(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
+		TheTerrainRenderObject->updateTrees(TheFramePacer->getClientTimeScale());
 
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->snapshotRenderCamera();
