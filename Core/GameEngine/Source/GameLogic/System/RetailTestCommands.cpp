@@ -1238,7 +1238,7 @@ void roundTripHeroRoster(const Player* player, unsigned int frame)
 	ExperienceLevelStore::xferPendingLevels(&save);
 	save.close();
 
-	HeroRoster::reset(player->getPlayerIndex());
+	player->heroRoster() = HeroRoster::Roster();
 	ExperienceLevelStore::reset();
 	XferLoad load;
 	load.open(file);

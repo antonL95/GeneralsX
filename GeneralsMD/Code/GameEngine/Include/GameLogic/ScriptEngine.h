@@ -30,6 +30,7 @@
 #pragma once
 
 #include "Common/GameType.h"
+#include "GameClient/RetailMusicScripts.h"
 #include "Common/GameMemory.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Science.h"
@@ -284,6 +285,7 @@ public:
 	void setRetailUnitReference(const AsciiString& name, Object* object);
 	virtual Bool didUnitExist(const AsciiString& unitName);
 	virtual void addObjectToCache( Object* pNewObject );
+	RetailMusicScripts::State& retailMusic() { return m_retailMusic; }
 	virtual void removeObjectFromCache( Object* pDeadObject );
 	void removeObjectIDFromCache( ObjectID deadID );
 	virtual void transferObjectName( const AsciiString& unitName, Object *pNewObject );
@@ -468,6 +470,7 @@ protected:
 	ObjectID					m_callingObjectID;
 	TeamID						m_conditionTeamID;
 	ObjectID					m_conditionObjectID;
+	RetailMusicScripts::State m_retailMusic;
 	VecNamedRequests	m_namedObjects;
 	VecNamedRequests	m_retailUnitReferences[MAX_PLAYER_COUNT + 1];
 	Int getRetailUnitReferenceScope() const;

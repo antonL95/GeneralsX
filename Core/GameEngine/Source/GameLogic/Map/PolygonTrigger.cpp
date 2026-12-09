@@ -43,7 +43,25 @@
 
 /* ********* PolygonTrigger class ****************************/
 PolygonTrigger *PolygonTrigger::ThePolygonTriggerListPtr = nullptr;
-Int PolygonTrigger::s_currentID = 1;
+namespace
+{
+Int allocateTriggerID()
+{
+	return TheTerrainLogic ? TheTerrainLogic->allocatePolygonTriggerID() : 1;
+}
+
+void raiseTriggerID(Int id)
+{
+	if (TheTerrainLogic)
+		TheTerrainLogic->raisePolygonTriggerID(id);
+}
+
+void setNextTriggerID(Int id)
+{
+	if (TheTerrainLogic)
+		TheTerrainLogic->setNextPolygonTriggerID(id);
+}
+}
 /**
  PolygonTrigger - Constructor.
 */
@@ -62,7 +80,7 @@ m_riverStart(0)
 	if (initialAllocation < 2) initialAllocation = 2;
 	m_points = NEW ICoord3D[initialAllocation];		// pool[]ify
 	m_sizePoints = initialAllocation;
-	m_triggerID = mapID < 0 ? s_currentID++ : mapID;
+	m_triggerID = mapID < 0 ? allocateTriggerID() : mapID;
 
 	m_waterHandle.m_polygon = this;
 
@@ -233,7 +251,7 @@ Bool PolygonTrigger::ParsePolygonTriggersDataChunk(DataChunkInput &file, DataChu
 		}
 		pPrevTrig = pTrig;
 	}
-	s_currentID = maxTriggerId+1;
+	setNextTriggerID(maxTriggerId+1);
 	DEBUG_ASSERTCRASH(file.atEndOfChunk(), ("Incorrect data file length."));
 	return true;
 }
@@ -320,8 +338,8 @@ void PolygonTrigger::addPolygonTrigger(PolygonTrigger *pTrigger)
 	}
 	pTrigger->m_nextPolygonTrigger = ThePolygonTriggerListPtr;
 	ThePolygonTriggerListPtr = pTrigger;
-	if ((pTrigger->m_standingWater || pTrigger->isCastleArea()) && pTrigger->m_triggerID >= s_currentID)
-		s_currentID = pTrigger->m_triggerID + 1;
+	if (pTrigger->m_standingWater || pTrigger->isCastleArea())
+		raiseTriggerID(pTrigger->m_triggerID);
 }
 
 PolygonTrigger* PolygonTrigger::findByName(const AsciiString& name, Bool includeRetired)
@@ -524,8 +542,7 @@ void PolygonTrigger::installImportedPolygons(const std::vector<PolygonTrigger *>
 		PolygonTrigger *polygon = *it;
 		polygon->m_nextPolygonTrigger = ThePolygonTriggerListPtr;
 		ThePolygonTriggerListPtr = polygon;
-		if (polygon->getID() >= s_currentID)
-			s_currentID = polygon->getID() + 1;
+		raiseTriggerID(polygon->getID());
 	}
 }
 
@@ -561,7 +578,7 @@ void PolygonTrigger::deleteTriggers()
 {
 	PolygonTrigger *pList = ThePolygonTriggerListPtr;
 	ThePolygonTriggerListPtr = nullptr;
-	s_currentID = 1;
+	setNextTriggerID(1);
 	deleteInstance(pList);
 }
 

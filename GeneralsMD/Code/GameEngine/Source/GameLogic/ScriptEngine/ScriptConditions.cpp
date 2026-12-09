@@ -129,8 +129,6 @@ TransportStatus::~TransportStatus()
 }
 
 //-------------------------------------------------------------------------------------------------
-static TransportStatus *s_transportStatuses;
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 ScriptConditions::ScriptConditions()
@@ -166,32 +164,32 @@ void ScriptConditions::reset()
 
 Bool ScriptConditions::hasTransportStatuses() const
 {
-	return s_transportStatuses != nullptr;
+	return m_transportStatuses != nullptr;
 }
 
 void ScriptConditions::resetTransportStatuses()
 {
-	deleteInstance(s_transportStatuses);
-	s_transportStatuses = nullptr;
+	deleteInstance(m_transportStatuses);
+	m_transportStatuses = nullptr;
 }
 
 void ScriptConditions::xferTransportStatuses(Xfer *xfer)
 {
 	UnsignedInt count = 0;
-	for (const TransportStatus *status = s_transportStatuses; status; status = status->m_nextStatus)
+	for (const TransportStatus *status = m_transportStatuses; status; status = status->m_nextStatus)
 		++count;
 	xfer->xferUnsignedInt(&count);
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
 		resetTransportStatuses();
-		TransportStatus **link = &s_transportStatuses;
+		TransportStatus **link = &m_transportStatuses;
 		for (UnsignedInt i = 0; i < count; ++i)
 		{
 			*link = newInstance(TransportStatus);
 			link = &(*link)->m_nextStatus;
 		}
 	}
-	for (TransportStatus *status = s_transportStatuses; status; status = status->m_nextStatus)
+	for (TransportStatus *status = m_transportStatuses; status; status = status->m_nextStatus)
 	{
 		xfer->xferObjectID(&status->m_objID);
 		xfer->xferUnsignedInt(&status->m_frameNumber);
@@ -2194,7 +2192,7 @@ Bool ScriptConditions::evaluateUnitHasEmptied(Parameter *pUnitParm)
 	}
 
 	// have we checked this one before?
-	TransportStatus *stats = s_transportStatuses;
+	TransportStatus *stats = m_transportStatuses;
 	while (stats) {
 		if (stats->m_objID == object->getID()) {
 			break;
@@ -2215,8 +2213,8 @@ Bool ScriptConditions::evaluateUnitHasEmptied(Parameter *pUnitParm)
 		transportStatus->m_objID = object->getID();
 		transportStatus->m_frameNumber = frameNum;
 		transportStatus->m_unitCount = numPeeps;
-		transportStatus->m_nextStatus = s_transportStatuses;
-		s_transportStatuses = transportStatus;
+		transportStatus->m_nextStatus = m_transportStatuses;
+		m_transportStatuses = transportStatus;
 		return false;
 	}
 

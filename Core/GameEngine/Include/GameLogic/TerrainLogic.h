@@ -237,6 +237,11 @@ public:
 	virtual void reset() override;		///< Reset
 	virtual void update() override;	///< Update
 
+	Int nextPolygonTriggerID() const { return m_nextPolygonTriggerID; }
+	Int allocatePolygonTriggerID() { return m_nextPolygonTriggerID++; }
+	void raisePolygonTriggerID( Int id ) { if( id >= m_nextPolygonTriggerID ) m_nextPolygonTriggerID = id + 1; }
+	void setNextPolygonTriggerID( Int id ) { m_nextPolygonTriggerID = id; }
+
 	virtual Bool loadMap( AsciiString filename, Bool query );
 	virtual void newMap( Bool saveGame );	///< Initialize the logic for new map.
 
@@ -395,6 +400,7 @@ protected:
 	Bool hasImportedRiverUpdates() const;
 	void xferImportedRiverState(Xfer* xfer);
 	void xferWaterUpdates(Xfer* xfer, Bool includeRivers);
+	Int m_nextPolygonTriggerID = 1;
 	RetailTerrainFire m_retailFire;
 	TerrainHeightField m_heightField;
 	TerrainWaterGrid m_waterGrid;

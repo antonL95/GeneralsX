@@ -32,44 +32,17 @@
 #include <utility>
 #include <vector>
 
+using RetailMusicScripts::Counter;
+using RetailMusicScripts::MusicCommand;
+using RetailMusicScripts::State;
+using RetailMusicScripts::Track;
+
 namespace
 {
-struct Track
+State& state()
 {
-	AsciiString name;
-	AsciiString flag;
-	Int remaining;
-};
-
-struct MusicCommand
-{
-	ScriptAction::ScriptActionType type;
-	Track track;
-	Bool fadeOut;
-	Bool fadeIn;
-};
-
-struct Counter
-{
-	Int value = 0;
-	Bool timer = FALSE;
-};
-
-std::vector<Track> s_scripted;
-std::vector<Track> s_general;
-std::vector<MusicCommand> s_pending;
-std::vector<std::pair<Int, AsciiString>> s_specialPowers;
-std::map<AsciiString, Bool> s_flags;
-std::map<AsciiString, Counter> s_counters;
-std::map<AsciiString, ObjectID> s_references;
-std::vector<const Script*> s_calls;
-AudioHandle s_handle = AHSV_NoSound;
-UnsignedInt s_trackStartFrame = 0;
-UnsignedInt s_trackEndFrame = 0;
-bool s_trackPlaying = false;
-UnsignedInt s_frame = -1u;
-bool s_evaluating = false;
-bool s_restartTrack = false;
+	return TheScriptEngine->retailMusic();
+}
 
 Bool activeForClient()
 {
@@ -78,10 +51,10 @@ Bool activeForClient()
 
 Track* currentTrack()
 {
-	if (!s_general.empty())
-		return &s_general.back();
-	if (!s_scripted.empty())
-		return &s_scripted.back();
+	if (!state().general.empty())
+		return &state().general.back();
+	if (!state().scripted.empty())
+		return &state().scripted.back();
 	return nullptr;
 }
 
@@ -89,7 +62,7 @@ void notify(Track& track)
 {
 	track.remaining = 0;
 	if (track.flag.isNotEmpty())
-		s_flags[track.flag] = TRUE;
+		state().flags[track.flag] = TRUE;
 }
 
 void play(Bool fadeIn)
@@ -112,14 +85,14 @@ void play(Bool fadeIn)
 	event.setShouldFade(fadeIn);
 	if (const Player* local = ThePlayerList->getLocalPlayer())
 		event.setPlayerIndex(local->getPlayerIndex());
-	s_handle = TheGameLogic->startSound(event);
+	state().handle = TheGameLogic->startSound(event);
 	const Real lengthMs = TheAudio->getAudioLengthMS(&event);
 	const UnsignedInt lengthFrames = lengthMs > 0.0f
 		? std::max<UnsignedInt>(1u, static_cast<UnsignedInt>((lengthMs * LOGICFRAMES_PER_SECOND) / 1000.0f + 0.5f))
 		: 1u;
-	s_trackStartFrame = TheGameLogic->getFrame();
-	s_trackEndFrame = s_trackStartFrame + lengthFrames;
-	s_trackPlaying = true;
+	state().trackStartFrame = TheGameLogic->getFrame();
+	state().trackEndFrame = state().trackStartFrame + lengthFrames;
+	state().trackPlaying = true;
 }
 
 void apply(MusicCommand command)
@@ -128,12 +101,12 @@ void apply(MusicCommand command)
 	ScriptEngine::traceRotwk(FALSE, type, command.track.remaining);
 	const Bool scripted = type == ScriptAction::MUSIC_SCRIPT_PLAY_TRACK_FINITE_TIMES_AND_NOTIFY ||
 		type == ScriptAction::MUSIC_SCRIPT_PUSH_TRACK_FINITE_TIMES_AND_NOTIFY || type == ScriptAction::MUSIC_SCRIPT_POP_MUSIC;
-	auto& stack = scripted ? s_scripted : s_general;
+	auto& stack = scripted ? state().scripted : state().general;
 	if (type == ScriptAction::MUSIC_RETURN_TO_MUSIC_SCRIPTING)
 	{
-		if (s_general.empty())
+		if (state().general.empty())
 			return;
-		s_general.clear();
+		state().general.clear();
 	}
 	else if (type == ScriptAction::AUDIO_POP_MUSIC || type == ScriptAction::MUSIC_SCRIPT_POP_MUSIC)
 	{
@@ -144,20 +117,20 @@ void apply(MusicCommand command)
 	else
 	{
 		if (command.track.flag.isNotEmpty())
-			s_flags[command.track.flag] = FALSE;
+			state().flags[command.track.flag] = FALSE;
 		const Bool push = type == ScriptAction::MUSIC_PUSH_TRACK_FINITE_TIMES_AND_NOTIFY ||
 			type == ScriptAction::MUSIC_SCRIPT_PUSH_TRACK_FINITE_TIMES_AND_NOTIFY;
 		if (!push && !stack.empty())
 			stack.pop_back();
 		stack.push_back(std::move(command.track));
 	}
-	if (scripted && !s_general.empty())
+	if (scripted && !state().general.empty())
 		return;
 	TheGameLogic->stopAudioHandle(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
-	s_handle = AHSV_NoSound;
-	s_trackPlaying = false;
-	s_trackStartFrame = 0;
-	s_trackEndFrame = 0;
+	state().handle = AHSV_NoSound;
+	state().trackPlaying = false;
+	state().trackStartFrame = 0;
+	state().trackEndFrame = 0;
 	play(command.fadeIn);
 }
 
@@ -221,18 +194,18 @@ Bool evaluate(Condition& condition)
 		case Condition::CONDITION_FALSE:
 			return FALSE;
 		case Condition::FLAG:
-			return s_flags[parameter(0)->getString()] == (parameter(1)->getInt() != 0);
+			return state().flags[parameter(0)->getString()] == (parameter(1)->getInt() != 0);
 		case Condition::COUNTER:
-			return BfmeScriptRules::compare(parameter(1)->getInt(), s_counters[parameter(0)->getString()].value, parameter(2)->getInt());
+			return BfmeScriptRules::compare(parameter(1)->getInt(), state().counters[parameter(0)->getString()].value, parameter(2)->getInt());
 		case Condition::TIMER_EXPIRED:
 		{
-			const Counter& timer = s_counters[parameter(0)->getString()];
+			const Counter& timer = state().counters[parameter(0)->getString()];
 			return timer.timer && timer.value <= 0;
 		}
 		case Condition::PLAYER_HAS_NUMBER_UNITS_DISTANCE_FROM_OBJECT:
 		{
-			const auto reference = s_references.find(parameter(4)->getString());
-			const Object* anchor = reference == s_references.end() ? TheScriptEngine->getUnitNamed(parameter(4)->getString()) :
+			const auto reference = state().references.find(parameter(4)->getString());
+			const Object* anchor = reference == state().references.end() ? TheScriptEngine->getUnitNamed(parameter(4)->getString()) :
 				TheGameLogic->findObjectByID(reference->second);
 			return evaluateRetailUnitsFarFromObject(condition, anchor);
 		}
@@ -260,7 +233,7 @@ Bool evaluate(Condition& condition)
 		{
 			const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(parameter(0)->getString());
 			const AsciiString& power = parameter(1)->getString();
-			return std::any_of(s_specialPowers.begin(), s_specialPowers.end(), [&](const auto& event) {
+			return std::any_of(state().specialPowers.begin(), state().specialPowers.end(), [&](const auto& event) {
 				return (players & (1u << event.first)) && event.second == power;
 			});
 		}
@@ -346,14 +319,14 @@ void runActions(ScriptAction* action)
 				changeScript(parameter(0)->getString(), type);
 				break;
 			case ScriptAction::SET_FLAG:
-				s_flags[parameter(0)->getString()] = parameter(1)->getInt() != 0;
+				state().flags[parameter(0)->getString()] = parameter(1)->getInt() != 0;
 				break;
 			case ScriptAction::SET_COUNTER:
-				s_counters[parameter(0)->getString()] = {parameter(1)->getInt(), FALSE};
+				state().counters[parameter(0)->getString()] = {parameter(1)->getInt(), FALSE};
 				break;
 			case ScriptAction::INCREMENT_COUNTER:
 			{
-				Int& value = s_counters[parameter(0)->getString()].value;
+				Int& value = state().counters[parameter(0)->getString()].value;
 				const auto sum = static_cast<std::int64_t>(value) + parameter(1)->getInt();
 				value = static_cast<Int>(std::clamp<std::int64_t>(sum, std::numeric_limits<Int>::min(), std::numeric_limits<Int>::max()));
 				break;
@@ -362,7 +335,7 @@ void runActions(ScriptAction* action)
 			{
 				const Int lo = parameter(1)->getInt();
 				const Int hi = parameter(2)->getInt();
-				s_counters[parameter(0)->getString()] = {FixedClock::isEnabled() ? GameAudioRandomValue(std::min(lo, hi), std::max(lo, hi)) : GameClientRandomValue(std::min(lo, hi), std::max(lo, hi)), FALSE};
+				state().counters[parameter(0)->getString()] = {FixedClock::isEnabled() ? GameAudioRandomValue(std::min(lo, hi), std::max(lo, hi)) : GameClientRandomValue(std::min(lo, hi), std::max(lo, hi)), FALSE};
 				break;
 			}
 			case ScriptAction::SET_MILLISECOND_TIMER:
@@ -376,14 +349,14 @@ void runActions(ScriptAction* action)
 				}
 				const Real frames = seconds * LOGICFRAMES_PER_SECOND;
 				if (frames >= 0 && frames < static_cast<Real>(std::numeric_limits<Int>::max()))
-					s_counters[parameter(0)->getString()] = {static_cast<Int>(REAL_TO_INT_CEIL(frames)), TRUE};
+					state().counters[parameter(0)->getString()] = {static_cast<Int>(REAL_TO_INT_CEIL(frames)), TRUE};
 				break;
 			}
 			case ScriptAction::FIND_HOME_BASE_OF_PLAYER:
 			{
 				const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(parameter(0)->getString());
 				const Object* home = findRetailScriptHome(players, parameter(2)->getInt() != 0);
-				s_references[parameter(1)->getString()] = home ? home->getID() : INVALID_ID;
+				state().references[parameter(1)->getString()] = home ? home->getID() : INVALID_ID;
 				break;
 			}
 			case ScriptAction::SHOW_MILITARY_CAPTION:
@@ -407,8 +380,8 @@ void runActions(ScriptAction* action)
 
 void run(Script& script)
 {
-	if (!script.isActive() || s_frame < script.getFrameToEvaluate() ||
-		std::find(s_calls.begin(), s_calls.end(), &script) != s_calls.end())
+	if (!script.isActive() || state().frame < script.getFrameToEvaluate() ||
+		std::find(state().calls.begin(), state().calls.end(), &script) != state().calls.end())
 		return;
 	const Player* player = ThePlayerList->getLocalPlayer();
 	const GameDifficulty difficulty = player ? player->getPlayerDifficulty() : TheScriptEngine->getGlobalDifficulty();
@@ -417,13 +390,13 @@ void run(Script& script)
 		(difficulty >= DIFFICULTY_HARD && !script.isHard()))
 		return;
 	if (script.getDelayEvalSeconds() > 0)
-		script.setFrameToEvaluate(s_frame + script.getDelayEvalSeconds() * LOGICFRAMES_PER_SECOND);
-	s_calls.push_back(&script);
+		script.setFrameToEvaluate(state().frame + script.getDelayEvalSeconds() * LOGICFRAMES_PER_SECOND);
+	state().calls.push_back(&script);
 	const Bool result = matches(script);
 	runActions(result ? script.getAction() : script.getFalseAction());
 	if (result && script.isOneShot())
 		script.setActive(FALSE);
-	s_calls.pop_back();
+	state().calls.pop_back();
 }
 
 void walk(Script* script, ScriptGroup*& group, Int depth, Bool active)
@@ -450,29 +423,29 @@ namespace RetailMusicScripts
 {
 void reset()
 {
-	if (TheGameLogic && s_handle >= AHSV_FirstHandle)
-		TheGameLogic->stopAudioHandle(s_handle);
-	s_scripted.clear();
-	s_general.clear();
-	s_pending.clear();
-	s_specialPowers.clear();
-	s_flags.clear();
-	s_counters.clear();
-	s_references.clear();
-	s_handle = AHSV_NoSound;
-	s_trackStartFrame = 0;
-	s_trackEndFrame = 0;
-	s_trackPlaying = false;
-	s_frame = -1u;
-	s_restartTrack = false;
+	if (TheGameLogic && state().handle >= AHSV_FirstHandle)
+		TheGameLogic->stopAudioHandle(state().handle);
+	state().scripted.clear();
+	state().general.clear();
+	state().pending.clear();
+	state().specialPowers.clear();
+	state().flags.clear();
+	state().counters.clear();
+	state().references.clear();
+	state().handle = AHSV_NoSound;
+	state().trackStartFrame = 0;
+	state().trackEndFrame = 0;
+	state().trackPlaying = false;
+	state().frame = -1u;
+	state().restartTrack = false;
 }
 
 void xferState(Xfer* xfer)
 {
 	const auto track = [xfer](Track& value) { xferTrack(xfer, value); };
-	xferList(xfer, s_scripted, track);
-	xferList(xfer, s_general, track);
-	xferList(xfer, s_pending, [xfer](MusicCommand& command) {
+	xferList(xfer, state().scripted, track);
+	xferList(xfer, state().general, track);
+	xferList(xfer, state().pending, [xfer](MusicCommand& command) {
 		Int type = command.type;
 		xfer->xferInt(&type);
 		command.type = static_cast<ScriptAction::ScriptActionType>(type);
@@ -480,36 +453,36 @@ void xferState(Xfer* xfer)
 		xfer->xferBool(&command.fadeOut);
 		xfer->xferBool(&command.fadeIn);
 	});
-	xferList(xfer, s_specialPowers, [xfer](auto& event) {
+	xferList(xfer, state().specialPowers, [xfer](auto& event) {
 		xfer->xferInt(&event.first);
 		xfer->xferAsciiString(&event.second);
 	});
-	xferNamed(xfer, s_flags, [xfer](Bool& value) { xfer->xferBool(&value); });
-	xferNamed(xfer, s_counters, [xfer](Counter& counter) {
+	xferNamed(xfer, state().flags, [xfer](Bool& value) { xfer->xferBool(&value); });
+	xferNamed(xfer, state().counters, [xfer](Counter& counter) {
 		xfer->xferInt(&counter.value);
 		xfer->xferBool(&counter.timer);
 	});
-	xferNamed(xfer, s_references, [xfer](ObjectID& id) { xfer->xferObjectID(&id); });
-	xfer->xferUnsignedInt(&s_frame);
+	xferNamed(xfer, state().references, [xfer](ObjectID& id) { xfer->xferObjectID(&id); });
+	xfer->xferUnsignedInt(&state().frame);
 	if (xfer->getXferMode() == XFER_LOAD)
-		s_restartTrack = currentTrack() != nullptr;
+		state().restartTrack = currentTrack() != nullptr;
 }
 
 void enqueue(ScriptAction& action)
 {
 	if (activeForClient())
-		s_pending.push_back(commandFor(action));
+		state().pending.push_back(commandFor(action));
 }
 
 void recordSpecialPower(int playerIndex, const AsciiString& power)
 {
 	if (playerIndex >= 0 && playerIndex < MAX_PLAYER_COUNT && activeForClient())
-		s_specialPowers.emplace_back(playerIndex, power);
+		state().specialPowers.emplace_back(playerIndex, power);
 }
 
 bool isEvaluating()
 {
-	return s_evaluating;
+	return state().evaluating;
 }
 
 void update()
@@ -518,30 +491,30 @@ void update()
 		return;
 	if (!activeForClient() || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame())
 	{
-		s_pending.clear();
-		s_specialPowers.clear();
+		state().pending.clear();
+		state().specialPowers.clear();
 		return;
 	}
-	if (s_restartTrack)
+	if (state().restartTrack)
 	{
-		s_restartTrack = false;
+		state().restartTrack = false;
 		const Track* track = currentTrack();
 		if (track && track->remaining > 0)
 		{
 			TheGameLogic->stopAudioHandle(AHSV_StopTheMusic);
-			s_handle = AHSV_NoSound;
-			s_trackPlaying = false;
-			s_trackStartFrame = 0;
-			s_trackEndFrame = 0;
+			state().handle = AHSV_NoSound;
+			state().trackPlaying = false;
+			state().trackStartFrame = 0;
+			state().trackEndFrame = 0;
 			play(FALSE);
 		}
 	}
-	if (s_trackPlaying && TheGameLogic->getFrame() >= s_trackEndFrame)
+	if (state().trackPlaying && TheGameLogic->getFrame() >= state().trackEndFrame)
 	{
-		s_handle = AHSV_NoSound;
-		s_trackPlaying = false;
-		s_trackStartFrame = 0;
-		s_trackEndFrame = 0;
+		state().handle = AHSV_NoSound;
+		state().trackPlaying = false;
+		state().trackStartFrame = 0;
+		state().trackEndFrame = 0;
 		if (Track* track = currentTrack())
 		{
 			if (--track->remaining > 0)
@@ -550,26 +523,26 @@ void update()
 				notify(*track);
 		}
 	}
-	for (auto& event : s_pending)
+	for (auto& event : state().pending)
 		apply(std::move(event));
-	s_pending.clear();
+	state().pending.clear();
 	ScriptList* list = TheSidesList->getRetailMusicScripts();
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	if (!list)
 	{
-		s_specialPowers.clear();
+		state().specialPowers.clear();
 		return;
 	}
-	if (frame == s_frame && s_specialPowers.empty())
+	if (frame == state().frame && state().specialPowers.empty())
 		return;
-	const UnsignedInt elapsed = s_frame == -1u ? 0 : frame - s_frame;
-	s_frame = frame;
-	for (auto& [name, counter] : s_counters)
+	const UnsignedInt elapsed = state().frame == -1u ? 0 : frame - state().frame;
+	state().frame = frame;
+	for (auto& [name, counter] : state().counters)
 		if (counter.timer && counter.value >= 0)
 			counter.value = elapsed > static_cast<UnsignedInt>(counter.value) ? -1 : counter.value - static_cast<Int>(elapsed);
 	ScriptGroup* group = list->getScriptGroup();
-	const LatchRestore<bool> evaluating(s_evaluating, true);
+	const LatchRestore<bool> evaluating(state().evaluating, true);
 	walk(list->getScript(), group, 1, TRUE);
-	s_specialPowers.clear();
+	state().specialPowers.clear();
 }
 }

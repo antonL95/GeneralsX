@@ -129,7 +129,6 @@ protected:
 	Int m_authoredRiverHeight = 0;
 
 	static PolygonTrigger* ThePolygonTriggerListPtr;
-	static Int s_currentID; ///< Current id for new triggers.
 
 protected:
 	void reallocate();

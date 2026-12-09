@@ -1,18 +1,37 @@
 #pragma once
 
+#include <vector>
+
 #include "Common/HeroRules.h"
+#include "Common/Upgrade.h"
 
 class CommandButton;
 class CommandSet;
 class Object;
 class Player;
+class PlayerTemplate;
 class ThingTemplate;
 class Xfer;
 
 namespace HeroRoster
 {
-void reset(Int playerIndex);
-void resetAll();
+struct Entry
+{
+	const ThingTemplate *hero = nullptr;
+	HeroRules::State state = HeroRules::State::Recruitable;
+	Int level = 1;
+	Int startingLevel = 1;
+	Real experience = 0.0f;
+	UpgradeMaskType upgrades;
+};
+
+struct Roster
+{
+	const PlayerTemplate *source = nullptr;
+	Bool built = FALSE;
+	std::vector<Entry> entries;
+};
+
 
 Int count(const Player *player);
 const ThingTemplate *heroAt(const Player *player, Int index);

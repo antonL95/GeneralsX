@@ -64,8 +64,6 @@ struct SystemData
 SystemData s_data;
 std::map<std::string, AsciiString> s_colorMasks;
 constexpr Int emptyPowerIndex = 255;
-CreateAHeroRules::SelectionData s_playerSelections[MAX_PLAYER_COUNT];
-Bool s_playerHasSelection[MAX_PLAYER_COUNT] = {};
 
 const LookupListRec BlingTypeNames[] =
 {
@@ -468,8 +466,11 @@ void resetPlayer(Int playerIndex)
 {
 	if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT)
 		return;
-	s_playerSelections[playerIndex] = CreateAHeroRules::SelectionData{};
-	s_playerHasSelection[playerIndex] = FALSE;
+	Player* player = ThePlayerList ? ThePlayerList->getNthPlayer(playerIndex) : nullptr;
+	if (!player)
+		return;
+	player->createAHeroSelection() = CreateAHeroRules::SelectionData{};
+	player->setHasCreateAHeroSelection(FALSE);
 }
 
 Bool isLoaded() { return s_data.loaded; }
@@ -883,8 +884,11 @@ void setPlayerSelection(Int playerIndex, const CreateAHeroRules::SelectionData& 
 		resetPlayer(playerIndex);
 		return;
 	}
-	s_playerSelections[playerIndex] = sel;
-	s_playerHasSelection[playerIndex] = TRUE;
+	Player* player = ThePlayerList ? ThePlayerList->getNthPlayer(playerIndex) : nullptr;
+	if (!player)
+		return;
+	player->createAHeroSelection() = sel;
+	player->setHasCreateAHeroSelection(TRUE);
 }
 
 static Bool decodeValidatedSelection(std::string_view encoded, const AsciiString& faction, CreateAHeroRules::SelectionData& normalized)
@@ -928,9 +932,12 @@ Bool setPlayerSelectionEncoded(Int playerIndex, const AsciiString& encoded, cons
 
 const CreateAHeroRules::SelectionData* getPlayerSelection(Int playerIndex)
 {
-	if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT || !s_playerHasSelection[playerIndex])
+	if (playerIndex < 0 || playerIndex >= MAX_PLAYER_COUNT || !ThePlayerList)
 		return nullptr;
-	return &s_playerSelections[playerIndex];
+	const Player* player = ThePlayerList->getNthPlayer(playerIndex);
+	if (!player || !player->hasCreateAHeroSelection())
+		return nullptr;
+	return &player->createAHeroSelection();
 }
 
 AsciiString getPlayerSelectionEncoded(Int playerIndex)
@@ -1064,7 +1071,7 @@ void xferPlayer(const Player* player, Xfer* xfer)
 	const Int index = player->getPlayerIndex();
 	if (index < 0 || index >= MAX_PLAYER_COUNT)
 		return;
-	Bool hasSel = s_playerHasSelection[index];
+	Bool hasSel = player->hasCreateAHeroSelection();
 	xfer->xferBool(&hasSel);
 	if (!hasSel)
 	{
@@ -1072,11 +1079,11 @@ void xferPlayer(const Player* player, Xfer* xfer)
 			resetPlayer(index);
 		return;
 	}
-	CreateAHeroRules::SelectionData& sel = s_playerSelections[index];
+	CreateAHeroRules::SelectionData& sel = player->createAHeroSelection();
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
 		sel = CreateAHeroRules::SelectionData{};
-		s_playerHasSelection[index] = TRUE;
+		player->setHasCreateAHeroSelection(TRUE);
 	}
 	auto xferStr = [&](std::string& value)
 	{

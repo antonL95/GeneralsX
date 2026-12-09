@@ -43,6 +43,7 @@
 
 #include <memory>
 #include <optional>
+#include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/LogicSnapshot.h"
 #include "GameLogic/SleepyUpdateHeap.h"
 
@@ -328,6 +329,7 @@ public:
 	void queueMountedTemplateSwap(ObjectID id, const ToggleMountedSpecialAbilityUpdateModuleData* data,
 		std::optional<Coord3D> landingPosition);
 	void destroyObject( Object *obj );							///< Mark object as destroyed for later deletion
+	ExperienceLevelStore::PendingLevels& pendingExperienceLevels() { return m_pendingExperienceLevels; }
 	Object *findObjectByID( ObjectID id );								///< Given an ObjectID, return a pointer to the object.
  	Object *getFirstObject();									///< Returns the "first" object in the world. When used with the object method "getNextObject()", all objects in the world can be iterated.
 	ObjectID allocateObjectID();							///< Returns a new unique object id
@@ -641,6 +643,7 @@ public:
 	Bool m_startNewGame;
 
 	Object* m_objList;																			///< All of the objects in the world.
+	ExperienceLevelStore::PendingLevels m_pendingExperienceLevels;
 	ObjectPtrHash m_objHash;																///< Used for ObjectID lookups
 
 	SleepyUpdateHeap<UpdateModulePtr, SleepyUpdateHooks> m_sleepyUpdates;

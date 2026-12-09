@@ -24,24 +24,6 @@ namespace HeroRoster
 {
 namespace
 {
-struct Entry
-{
-	const ThingTemplate *hero = nullptr;
-	HeroRules::State state = HeroRules::State::Recruitable;
-	Int level = 1;
-	Int startingLevel = 1;
-	Real experience = 0.0f;
-	UpgradeMaskType upgrades;
-};
-
-struct Roster
-{
-	const PlayerTemplate *source = nullptr;
-	Bool built = FALSE;
-	std::vector<Entry> entries;
-};
-
-Roster s_rosters[MAX_PLAYER_COUNT];
 
 Roster *rosterOf(const Player *player)
 {
@@ -50,7 +32,7 @@ Roster *rosterOf(const Player *player)
 	const Int index = player->getPlayerIndex();
 	if (index < 0 || index >= MAX_PLAYER_COUNT)
 		return nullptr;
-	Roster &roster = s_rosters[index];
+	Roster &roster = player->heroRoster();
 	const PlayerTemplate *source = player->getPlayerTemplate();
 	if (roster.built && roster.source == source)
 		return &roster;
@@ -143,23 +125,11 @@ void xferEntry(Xfer *xfer, Entry &entry)
 }
 }
 
-void reset(Int playerIndex)
-{
-	if (playerIndex >= 0 && playerIndex < MAX_PLAYER_COUNT)
-		s_rosters[playerIndex] = Roster();
-}
-
-void resetAll()
-{
-	for (Int i = 0; i < MAX_PLAYER_COUNT; ++i)
-		reset(i);
-}
-
 void xferPlayer(const Player *player, Xfer *xfer)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
 	if (loading)
-		reset(player->getPlayerIndex());
+		player->heroRoster() = Roster();
 	Roster *roster = rosterOf(player);
 	UnsignedInt count = 0;
 	if (!loading && roster)

@@ -44,6 +44,7 @@
 
 namespace
 {
+using ExperienceLevelStore::PendingLevel;
 using ExperienceLevelStore::SelectionDecal;
 
 struct Level
@@ -76,14 +77,7 @@ struct Level
 std::vector<Level> s_levels;
 std::unordered_map<std::string, std::vector<std::size_t>> s_levelsByTarget;
 std::unordered_map<std::string, std::vector<Real>> s_scalars;
-struct PendingLevel
-{
-	ObjectID object;
-	Int rank;
-	Bool setStartingRank;
-};
-
-std::vector<PendingLevel> s_pending;
+std::unordered_map<std::string, std::vector<Real>> s_baseScalars;
 Bool s_indexed = FALSE;
 const Object* s_grantingLevelUpgrades = nullptr;
 
@@ -297,7 +291,18 @@ void load()
 	{
 		std::fprintf(stderr, "Experience levels: Data\\INI\\ExperienceLevels.ini could not be read\n");
 	}
+	s_baseScalars = s_scalars;
 	buildIndex();
+}
+
+Bool scalarsOverridden()
+{
+	return s_scalars != s_baseScalars;
+}
+
+void resetMapScalars()
+{
+	s_scalars = s_baseScalars;
 }
 
 void parseDefinition(INI* ini)
@@ -563,57 +568,57 @@ void awardProductionExperience(Object* producer, Int cost)
 void onObjectCreated(const Object* obj)
 {
 	if (nextThreshold(obj, 0))
-		s_pending.push_back({obj->getID(), 1, FALSE});
+		TheGameLogic->pendingExperienceLevels().push_back({obj->getID(), 1, FALSE});
 }
 
 void applyPendingLevels(Object* obj)
 {
 	std::vector<PendingLevel> pending;
-	for (const PendingLevel& entry : s_pending)
+	for (const PendingLevel& entry : TheGameLogic->pendingExperienceLevels())
 		if (entry.object == obj->getID())
 			pending.push_back(entry);
-	std::erase_if(s_pending, [obj](const PendingLevel& entry) { return entry.object == obj->getID(); });
+	std::erase_if(TheGameLogic->pendingExperienceLevels(), [obj](const PendingLevel& entry) { return entry.object == obj->getID(); });
 	for (const PendingLevel& entry : pending)
 		applyPendingLevel(obj, entry);
 }
 
 void update()
 {
-	for (std::size_t i = 0; i < s_pending.size(); ++i)
+	for (std::size_t i = 0; i < TheGameLogic->pendingExperienceLevels().size(); ++i)
 	{
-		const PendingLevel pending = s_pending[i];
+		const PendingLevel pending = TheGameLogic->pendingExperienceLevels()[i];
 		Object* obj = TheGameLogic->findObjectByID(pending.object);
 		if (obj == nullptr || obj->isDestroyed())
 			continue;
 		applyPendingLevel(obj, pending);
 	}
-	s_pending.clear();
+	TheGameLogic->pendingExperienceLevels().clear();
 }
 
 void reset()
 {
-	s_pending.clear();
+	TheGameLogic->pendingExperienceLevels().clear();
 }
 
 void xferPendingLevels(Xfer* xfer)
 {
-	UnsignedInt count = static_cast<UnsignedInt>(s_pending.size());
+	UnsignedInt count = static_cast<UnsignedInt>(TheGameLogic->pendingExperienceLevels().size());
 	xfer->xferUnsignedInt(&count);
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
-		s_pending.clear();
+		TheGameLogic->pendingExperienceLevels().clear();
 		for (UnsignedInt i = 0; i < count; ++i)
 		{
 			PendingLevel entry{};
 			xfer->xferObjectID(&entry.object);
 			xfer->xferInt(&entry.rank);
 			xfer->xferBool(&entry.setStartingRank);
-			s_pending.push_back(entry);
+			TheGameLogic->pendingExperienceLevels().push_back(entry);
 		}
 	}
 	else
 	{
-		for (PendingLevel& entry : s_pending)
+		for (PendingLevel& entry : TheGameLogic->pendingExperienceLevels())
 		{
 			xfer->xferObjectID(&entry.object);
 			xfer->xferInt(&entry.rank);
@@ -858,7 +863,7 @@ void ExperienceLevelCreate::onCreate()
 		return;
 	const auto* data = getExperienceLevelCreateModuleData();
 	if (!data->m_multiplayerOnly || isMultiplayer())
-		s_pending.push_back({getObject()->getID(), data->m_levelToGrant, TRUE});
+		TheGameLogic->pendingExperienceLevels().push_back({getObject()->getID(), data->m_levelToGrant, TRUE});
 }
 
 void LevelUpUpgradeModuleData::buildFieldParse(MultiIniFieldParse& p)

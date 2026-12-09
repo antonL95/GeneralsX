@@ -63,6 +63,8 @@
 #include "Common/SpecialPowerINI.h"
 #include "Common/Team.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/CreateAHeroRules.h"
+#include "GameLogic/HeroRoster.h"
 
 // ----------------------------------------------------------------------------------------------
 
@@ -261,6 +263,10 @@ public:
 	void setPlayerType(PlayerType t, Bool skirmish);
 
 	PlayerIndex getPlayerIndex() const { return m_playerIndex; }
+	HeroRoster::Roster& heroRoster() const { return m_heroRoster; }
+	CreateAHeroRules::SelectionData& createAHeroSelection() const { return m_createAHeroSelection; }
+	Bool hasCreateAHeroSelection() const { return m_hasCreateAHeroSelection; }
+	void setHasCreateAHeroSelection( Bool has ) const { m_hasCreateAHeroSelection = has; }
 
 	/// return a bitmask that is unique to this player.
 	PlayerMaskType getPlayerMask() const { return 1 << m_playerIndex; }
@@ -773,6 +779,9 @@ private:
 	Handicap										m_handicap;										///< adjustment to varied capabilities (@todo: is this persistent or recalced each time?)
 	AsciiString									m_playerName;									///< player's internal name (for matching map objects)
 	NameKeyType									m_playerNameKey;							///< This player's internal name (for matching map objects)
+	mutable HeroRoster::Roster		m_heroRoster;
+	mutable CreateAHeroRules::SelectionData	m_createAHeroSelection;
+	mutable Bool												m_hasCreateAHeroSelection = FALSE;
 	PlayerIndex									m_playerIndex;								///< player unique index.
 	AsciiString									m_side;												///< the "side" this player is on
 	AsciiString									m_baseSide;											///< the base side, GLA, USA, or China

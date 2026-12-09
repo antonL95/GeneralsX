@@ -2833,7 +2833,10 @@ void GameLogic::loadMapINI( AsciiString mapName )
 	RetailTerrainFire::restoreSettings();
 	m_retailVictorySystem->restoreSettings();
 	if (RetailFileLayers::enabled())
+	{
 		RetailSkirmishSpending::resetMapPolicies();
+		ExperienceLevelStore::resetMapScalars();
+	}
 
 	if (!TheMapCache) {
 		// Need the map cache to get the map and user map directories.

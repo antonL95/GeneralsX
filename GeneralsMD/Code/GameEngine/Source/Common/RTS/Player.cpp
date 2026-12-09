@@ -510,7 +510,7 @@ void Player::init(const PlayerTemplate* pt)
 
 	// reset rank info
 	resetRank();
-	HeroRoster::reset(m_playerIndex);
+	m_heroRoster = HeroRoster::Roster();
 	if (PlayerTemplateRules::grantsInitialUpgrades(RetailFileLayers::enabled()) && pt && TheUpgradeCenter)
 	{
 		for (const AsciiString& upgradeName : pt->getInitialUpgrades())
@@ -4938,7 +4938,7 @@ void Player::xfer( Xfer *xfer )
 	if (version >= 9)
 		HeroRoster::xferPlayer(this, xfer);
 	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
-		HeroRoster::reset(m_playerIndex);
+		m_heroRoster = HeroRoster::Roster();
 	if (version >= 10)
 		xferPowerProductionBonuses(xfer);
 	if (xfer->getXferMode() == XFER_LOAD)

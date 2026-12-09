@@ -70,6 +70,8 @@ Bool evaluateRetailUnitsNearPosition(Condition& condition, const Coord3D& positi
 //-----------------------------------------------------------------------------
 /** Implementation for the Script Conditions singleton */
 //-----------------------------------------------------------------------------
+class TransportStatus;
+
 class ScriptConditions : public ScriptConditionsInterface
 {
 
@@ -91,6 +93,7 @@ public:
 	static Real getRetailUnitThreat(const Object& unit, Real radius);
 
 protected:
+	TransportStatus *m_transportStatuses = nullptr;
 	Player *playerFromParam(Parameter *pSideParm);			// Gets a player from a parameter.
 	void objectTypesFromParam(Parameter *pTypeParm, ObjectTypes *outObjectTypes);		// Must pass in a valid objectTypes for outObjectTypes
 

@@ -1,6 +1,9 @@
 #pragma once
 
+#include <vector>
+
 #include "Common/AsciiString.h"
+#include "Common/GameType.h"
 
 class INI;
 class Object;
@@ -10,6 +13,15 @@ class Xfer;
 
 namespace ExperienceLevelStore
 {
+struct PendingLevel
+{
+	ObjectID object;
+	Int rank;
+	Bool setStartingRank;
+};
+
+using PendingLevels = std::vector<PendingLevel>;
+
 struct SelectionDecal
 {
 	AsciiString texture;
@@ -42,6 +54,8 @@ void onObjectCreated(const Object* obj);
 void applyPendingLevels(Object* obj);
 void update();
 void reset();
+void resetMapScalars();
+Bool scalarsOverridden();
 void xferPendingLevels(Xfer* xfer);
 const SelectionDecal* findSelectionDecal(const Object& object);
 }
