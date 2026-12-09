@@ -378,7 +378,7 @@ void PhysicsBehavior::applyForce( const Coord3D *force )
 	else
 	{
 		// when a force is applied by an external module, we must wake up, even if the force is zero.
-		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+		setWakeFrame(getObject(), LogicRate::isRetailRate() ? UPDATE_SLEEP(0) : UPDATE_SLEEP_NONE);
 	}
 #endif
 }
@@ -731,7 +731,7 @@ UpdateSleepTime PhysicsBehavior::update()
 			mtx.Adjust_Y_Translation(m_vel.y);
 			mtx.Adjust_Z_Translation(m_vel.z);
 		}
-		else if (obj->testStatus(OBJECT_STATUS_BRAKING))
+		else if (obj->testStatus(OBJECT_STATUS_BRAKING) && (!LogicRate::isRetailRate() || obj->isKindOf(KINDOF_PROJECTILE)))
 		{
 			// Don't update position if the locomotor is braking.
 			if (!obj->isKindOf(KINDOF_PROJECTILE))

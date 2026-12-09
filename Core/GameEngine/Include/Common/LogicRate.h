@@ -30,6 +30,11 @@ inline void setFramesPerSecond(int fps)
 	s_msecPerFrameReal = static_cast<float>(MSECS_PER_SECOND) / s_framesPerSecondReal;
 }
 
+inline float distanceAfterStep(float distanceToGoal, float speedPerStep)
+{
+	return distanceToGoal - speedPerStep;
+}
+
 inline float pow6(float base)
 {
 	const float sq = base * base;

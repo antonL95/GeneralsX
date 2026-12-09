@@ -111,3 +111,10 @@ TEST(LogicRateTest, FiveHzFrictionRateReductionUsesActualBaseFriction)
 	const float extra1 = (1.0f - retention1) - base1;
 	EXPECT_LT(base1 + extra1, 0.0f);
 }
+
+TEST(LogicRateTest, DistanceAfterStepSubtractsTheStepTravelled)
+{
+	EXPECT_FLOAT_EQ(LogicRate::distanceAfterStep(84.021f, 20.0f), 64.021f);
+	EXPECT_LT(LogicRate::distanceAfterStep(84.021f, 20.0f), 84.0f);
+	EXPECT_FLOAT_EQ(LogicRate::distanceAfterStep(10.0f, 0.0f), 10.0f);
+}
