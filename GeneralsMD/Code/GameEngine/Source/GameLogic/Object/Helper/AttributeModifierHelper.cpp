@@ -89,7 +89,7 @@ AttributeModifierHelper::AttributeModifierHelper( Thing *thing, const ModuleData
 	m_appliedShroudFactor( 1.0f ),
 	m_version( 0 ),
 	m_cachedVersion( 0 ),
-	m_cachedHorde( nullptr ),
+	m_cachedHordeID( INVALID_ID ),
 	m_cachedHordeVersion( 0 ),
 	m_cacheValid( FALSE )
 {
@@ -122,12 +122,13 @@ const AttributeModifierHelper* AttributeModifierHelper::hordeHelper() const
 const Totals& AttributeModifierHelper::getTotals() const
 {
 	const AttributeModifierHelper* horde = hordeHelper();
+	const ObjectID hordeID = horde ? horde->getObject()->getID() : INVALID_ID;
 	const UnsignedInt hordeVersion = horde ? horde->m_version : 0;
-	if (!m_cacheValid || m_cachedVersion != m_version || m_cachedHorde != horde || m_cachedHordeVersion != hordeVersion)
+	if (!m_cacheValid || m_cachedVersion != m_version || m_cachedHordeID != hordeID || m_cachedHordeVersion != hordeVersion)
 	{
 		m_cachedTotals = TheAttributeModifierStore ? totalsOf({&m_stack, horde ? &horde->m_stack : nullptr}, DefLookup()) : Totals();
 		m_cachedVersion = m_version;
-		m_cachedHorde = horde;
+		m_cachedHordeID = hordeID;
 		m_cachedHordeVersion = hordeVersion;
 		m_cacheValid = TRUE;
 	}

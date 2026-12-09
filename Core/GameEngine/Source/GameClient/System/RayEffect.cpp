@@ -50,7 +50,7 @@ RayEffectData *RayEffectSystem::findEntry( const Drawable *draw )
 	for( i = 0; i < MAX_RAY_EFFECTS; i++ )
 	{
 
-		if( m_effectData[ i ].draw == draw )
+		if( m_effectData[ i ].drawID == draw->getID() )
 		{
 
 			effectData = &m_effectData[ i ];
@@ -92,7 +92,7 @@ void RayEffectSystem::init()
 	for( i = 0; i < MAX_RAY_EFFECTS; i++ )
 	{
 
-		m_effectData[ i ].draw = nullptr;
+		m_effectData[ i ].drawID = INVALID_DRAWABLE_ID;
 		m_effectData[ i ].startLoc.zero();
 		m_effectData[ i ].endLoc.zero();
 
@@ -133,7 +133,7 @@ void RayEffectSystem::addRayEffect( const Drawable *draw,
 	for( i = 0; i < MAX_RAY_EFFECTS; i++ )
 	{
 
-		if( m_effectData[ i ].draw == nullptr )
+		if( m_effectData[ i ].drawID == INVALID_DRAWABLE_ID )
 		{
 
 			effectData = &m_effectData[ i ];
@@ -148,7 +148,7 @@ void RayEffectSystem::addRayEffect( const Drawable *draw,
 		return;
 
 	// add the data to the entry
-	effectData->draw = draw;
+	effectData->drawID = draw->getID();
 	effectData->startLoc = *startLoc;
 	effectData->endLoc = *endLoc;
 
@@ -171,7 +171,7 @@ void RayEffectSystem::deleteRayEffect( const Drawable *draw )
 	{
 
 		// remove the data for this entry
-		effectData->draw = nullptr;
+		effectData->drawID = INVALID_DRAWABLE_ID;
 
 	}
 

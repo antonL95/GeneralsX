@@ -32,6 +32,7 @@
 // INCLUDE ////////////////////////////////////////////////////////////////////////////////////////
 #include "Lib/BaseType.h"
 #include "Common/SubsystemInterface.h"
+#include "Common/GameType.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
@@ -42,7 +43,7 @@ class Drawable;
 struct RayEffectData
 {
 
-	const Drawable *draw;  ///< the drawable
+	DrawableID drawID;  ///< the drawable
 	Coord3D startLoc;  ///< start location for ray
 	Coord3D endLoc;  ///< end location for ray
 

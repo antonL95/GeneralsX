@@ -73,7 +73,7 @@ private:
 
 	mutable AttributeModifierRules::Totals m_cachedTotals;
 	mutable UnsignedInt m_cachedVersion;
-	mutable const AttributeModifierHelper* m_cachedHorde;
+	mutable ObjectID m_cachedHordeID;
 	mutable UnsignedInt m_cachedHordeVersion;
 	mutable Bool m_cacheValid;
 };
