@@ -39,6 +39,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/INIMathTest.cpp
     GameEngine/Common/DecodedSampleCacheTest.cpp
     GameEngine/Common/UserDataPathTest.cpp
+    GameEngine/Common/UiResolutionFitTest.cpp
     GameEngine/Common/RetailStrategicChoiceTest.cpp
     GameEngine/Common/INIPreprocessorTest.cpp
     GameEngine/Common/INILegacyLinesTest.cpp

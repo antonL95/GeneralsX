@@ -1,5 +1,6 @@
 #include "PreRTS.h"
 
+#include "GameClient/UiResolutionFit.h"
 #include "GameClient/UiResolution.h"
 
 #include "Common/GlobalData.h"
@@ -48,9 +49,17 @@ Bool UiResolution::changeDisplayMode( Int width, Int height )
 
 Bool UiResolution::followWindowPixels( Int pixelWidth, Int pixelHeight )
 {
-	if( TheDisplay == nullptr || TheGlobalData == nullptr || TheGlobalData->m_headless || !followsWindow() ||
-			TheDisplay->getWindowed() == FALSE )
+	if( TheDisplay == nullptr || TheGlobalData == nullptr || TheGlobalData->m_headless || !followsWindow() )
 		return FALSE;
+	if( TheDisplay->getWindowed() == FALSE )
+	{
+		const UiSize game = { static_cast<int>( TheDisplay->getWidth() ), static_cast<int>( TheDisplay->getHeight() ) };
+		const UiSize fitted = fitInside( game, UiSize{ pixelWidth, pixelHeight } );
+		if( fitted == game || TheDisplay->setRenderSize( fitted.w, fitted.h ) == FALSE )
+			return FALSE;
+		displayModeChanged( fitted.w, fitted.h );
+		return TRUE;
+	}
 	if( !UiPixelSpace::followsWindow( pixelWidth, pixelHeight, TheDisplay->getWidth(), TheDisplay->getHeight() ) )
 		return FALSE;
 	if( TheDisplay->setRenderSize( pixelWidth, pixelHeight ) == FALSE )

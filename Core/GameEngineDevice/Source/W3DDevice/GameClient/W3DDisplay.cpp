@@ -710,7 +710,10 @@ static void SDL3_ClampFullscreenGameResolution(UnsignedInt& xres, UnsignedInt& y
 	int maxW = 0;
 	int maxH = 0;
 	float density = 1.0f;
-	if (!SDL3_GetNativeDisplaySize(maxW, maxH, density) || maxW <= 0 || maxH <= 0)
+	extern SDL_Window* TheSDL3Window;
+	const bool fullscreenWindow = TheSDL3Window && (SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0;
+	const bool known = fullscreenWindow ? SDL3_GetWindowSizeInPixels(maxW, maxH, density) : SDL3_GetNativeDisplaySize(maxW, maxH, density);
+	if (!known || maxW <= 0 || maxH <= 0)
 		return;
 	if (static_cast<int>(xres) <= maxW && static_cast<int>(yres) <= maxH)
 		return;
