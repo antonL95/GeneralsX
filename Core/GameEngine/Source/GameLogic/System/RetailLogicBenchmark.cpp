@@ -41,6 +41,9 @@ struct MainFrameSample
 	std::uint64_t cpuNs = 0;
 	std::uint64_t clientCpuNs = 0;
 	std::uint64_t waitNs = 0;
+	std::uint64_t logicCpuNs = 0;
+	std::size_t logicStepsBefore = 0;
+	std::size_t logicSteps = 0;
 };
 
 struct ScopeEntry
@@ -264,6 +267,7 @@ void beginMainFrame()
 	State& s = state();
 	s.inMainFrame = true;
 	s.currentMain = MainFrameSample{};
+	s.currentMain.logicStepsBefore = s.samples.size();
 	s.mainCpuStartNs = threadCpuNs();
 }
 
@@ -277,6 +281,11 @@ void endMainFrame()
 		return;
 	const std::uint64_t cpuEnd = threadCpuNs();
 	s.currentMain.cpuNs = cpuEnd > s.mainCpuStartNs ? cpuEnd - s.mainCpuStartNs : 0;
+	for (std::size_t i = s.currentMain.logicStepsBefore; i < s.samples.size(); ++i)
+	{
+		s.currentMain.logicCpuNs += s.samples[i].cpuNs;
+		++s.currentMain.logicSteps;
+	}
 	s.mainSamples.push_back(s.currentMain);
 }
 
@@ -472,6 +481,19 @@ void report(UnsignedInt frame, UnsignedInt finalCrc)
 			std::fprintf(stderr, " %s=%llu", counterName(static_cast<Counter>(c)),
 				static_cast<unsigned long long>(sample.counts[c]));
 		std::fprintf(stderr, "\n");
+	}
+
+	for (const MainFrameSample& sample : s.mainSamples)
+	{
+		std::fprintf(
+			stderr,
+			"BENCH_MAIN step=%zu cpu_us=%.1f logic_cpu_us=%.1f client_cpu_us=%.1f wait_us=%.1f logic_steps=%zu\n",
+			sample.logicStepsBefore,
+			static_cast<double>(sample.cpuNs) / 1000.0,
+			static_cast<double>(sample.logicCpuNs) / 1000.0,
+			static_cast<double>(sample.clientCpuNs) / 1000.0,
+			static_cast<double>(sample.waitNs) / 1000.0,
+			sample.logicSteps);
 	}
 
 	std::fprintf(stderr, "MEMPOOL_PHASE end\n");
