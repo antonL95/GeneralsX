@@ -174,3 +174,9 @@ TEST(LogicRateTest, HordeAnchorStopsFifteenShortOfItsGoal)
 {
 	EXPECT_FLOAT_EQ(LogicRate::HORDE_ANCHOR_STOP_SHORT, 15.0f);
 }
+
+TEST(LogicRateTest, HordeAnchorStopsShortOnlyAtAPlainMoveDestination)
+{
+	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(true), 15.0f);
+	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(false), 0.0f);
+}

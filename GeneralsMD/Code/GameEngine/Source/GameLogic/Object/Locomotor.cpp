@@ -3538,7 +3538,15 @@ void Locomotor::steerVelocity(Object* obj, PhysicsBehavior *physics, const Coord
 	const Real speedSquared = velocity->x * velocity->x + velocity->y * velocity->y;
 	const Real actualSpeed = backing ? WWMath::SqrtfOrigin(speedSquared) : sqrtf(speedSquared);
 
+	Bool hordeAnchorStopsShort = FALSE;
 	if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && !backing && LogicRate::isRetailRate() && m_template->m_appearance == LOCO_HORDE)
+	{
+		const AIUpdateInterface* anchorAI = obj->getAI();
+		const auto* hordeAI = anchorAI && anchorAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
+			? static_cast<const HordeAIUpdate*>(anchorAI) : nullptr;
+		hordeAnchorStopsShort = hordeAI && LogicRate::hordeAnchorStopShort(hordeAI->isMovingToPlainDestination()) > 0.0f;
+	}
+	if (hordeAnchorStopsShort)
 	{
 		const Real distanceToStop = onPathDistToGoal - LogicRate::HORDE_ANCHOR_STOP_SHORT;
 		goalSpeed = std::min(goalSpeed, LogicRate::hordeAnchorBrakeSpeed(distanceToStop, getBraking()));

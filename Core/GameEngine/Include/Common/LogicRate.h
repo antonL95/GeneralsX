@@ -43,6 +43,11 @@ inline constexpr unsigned hordeRefreshInterval(int fps)
 
 inline constexpr float HORDE_ANCHOR_STOP_SHORT = 15.0f;
 
+inline constexpr float hordeAnchorStopShort(bool plainMoveDestination)
+{
+	return plainMoveDestination ? HORDE_ANCHOR_STOP_SHORT : 0.0f;
+}
+
 inline float hordeAnchorBrakeSpeed(float distanceToStop, float braking)
 {
 	if (distanceToStop <= 0.0f || braking <= 0.0f)
