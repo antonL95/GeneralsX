@@ -845,13 +845,14 @@ Object::~Object()
 	m_defectionHelper = nullptr;
 	m_attributeModifierHelper = nullptr;
 
+	const ObjectID deadID = m_id;
 	// reset id to zero so we never mistaken grab "dead" objects
 	m_id = INVALID_ID;
 
 	// Instead of removing it from the named cache, notify the script engine that it has died.
 	// The script engine will remove it from the cache if necessary. The script engine needs to take
 	// a crack at this in case it is the current "This Object" pointer.
-	TheScriptEngine->notifyOfObjectDestruction(this);
+	TheScriptEngine->notifyOfObjectDestruction(this, deadID);
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -95,7 +95,7 @@ typedef std::vector<Coord3D> VecCoord3D;
 typedef VecCoord3D::iterator VecCoord3DIt;
 
 // Used to cache off names of objects for faster lookup
-typedef std::pair<AsciiString, Object*>										NamedRequest;
+typedef std::pair<AsciiString, ObjectID>										NamedRequest;
 typedef std::vector<NamedRequest>													VecNamedRequests;
 typedef std::vector<NamedRequest>::iterator								VecNamedRequestsIt;
 

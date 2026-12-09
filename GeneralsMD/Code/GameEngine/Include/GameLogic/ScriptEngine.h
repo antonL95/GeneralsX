@@ -285,8 +285,9 @@ public:
 	virtual Bool didUnitExist(const AsciiString& unitName);
 	virtual void addObjectToCache( Object* pNewObject );
 	virtual void removeObjectFromCache( Object* pDeadObject );
+	void removeObjectIDFromCache( ObjectID deadID );
 	virtual void transferObjectName( const AsciiString& unitName, Object *pNewObject );
-	virtual void notifyOfObjectDestruction( Object *pDeadObject );
+	virtual void notifyOfObjectDestruction( Object *pDeadObject, ObjectID deadID );
 	virtual void notifyOfCompletedVideo( const AsciiString& completedVideo );	///< Notify the script engine that a video has completed
 	virtual void notifyOfTriggeredSpecialPower( Int playerIndex, const AsciiString& completedPower, ObjectID sourceObj );
 	virtual void notifyOfMidwaySpecialPower		( Int playerIndex, const AsciiString& completedPower, ObjectID sourceObj );
@@ -475,7 +476,6 @@ protected:
 	void xferRetailBlocks(Xfer* xfer, Bool present);
 	Bool							m_firstUpdate;
 	Player						*m_currentPlayer;
-	Player						*m_skirmishHumanPlayer;
 	AsciiString				m_currentTrackName;
 
 	TFade							m_fade;

@@ -423,7 +423,6 @@ m_callingObjectID(INVALID_ID),
 m_conditionTeamID(TEAM_ID_INVALID),
 m_conditionObjectID(INVALID_ID),
 m_currentPlayer(nullptr),
-m_skirmishHumanPlayer(nullptr),
 m_fade(FADE_NONE),
 m_freezeByScript(FALSE),
 m_frameObjectCountChanged(0),
@@ -5253,7 +5252,6 @@ void ScriptEngine::reset()
 	m_conditionTeamID = TEAM_ID_INVALID;
 	m_conditionObjectID = INVALID_ID;
 	m_currentPlayer = nullptr;
-	m_skirmishHumanPlayer = nullptr;
 	m_frameObjectCountChanged = 0;
 
 	m_shownMPLocalDefeatWindow = FALSE;
@@ -6059,11 +6057,11 @@ Object * ScriptEngine::getUnitNamed(const AsciiString& unitName)
 	}
 
 	if (const auto* reference = findRetailUnitReference(unitName))
-		return reference->second;
+		return TheGameLogic->findObjectByID(reference->second);
 
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
 		if (unitName == (it->first)) {
-			return it->second;
+			return TheGameLogic->findObjectByID(it->second);
 		}
 	}
 	return nullptr;
@@ -6092,6 +6090,7 @@ const NamedRequest* ScriptEngine::findRetailUnitReference(const AsciiString& nam
 
 void ScriptEngine::setRetailUnitReference(const AsciiString& name, Object* object)
 {
+	const ObjectID objectID = object ? object->getID() : INVALID_ID;
 	if (!RetailFileLayers::enabled() || name.isEmpty())
 		return;
 
@@ -6100,21 +6099,21 @@ void ScriptEngine::setRetailUnitReference(const AsciiString& name, Object* objec
 	{
 		if (entry.first == name)
 		{
-			entry.second = object;
+			entry.second = objectID;
 			return;
 		}
 	}
-	references.emplace_back(name, object);
+	references.emplace_back(name, objectID);
 }
 
 Bool ScriptEngine::didUnitExist(const AsciiString& unitName)
 {
 	if (const auto* reference = findRetailUnitReference(unitName))
-		return reference->second == nullptr;
+		return TheGameLogic->findObjectByID(reference->second) == nullptr;
 
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
 		if (unitName == (it->first)) {
-			return (it->second == nullptr);
+			return (TheGameLogic->findObjectByID(it->second) == nullptr);
 		}
 	}
 	return false;
@@ -7243,23 +7242,24 @@ void ScriptEngine::addObjectToCache(Object* pNewObject)
 
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
 		if (it->first == objName) {
-			if (it->second == nullptr) {
+			Object* namedObject = TheGameLogic->findObjectByID(it->second);
+			if (namedObject == nullptr) {
 				AsciiString newNameForDead;
 				newNameForDead.format("Reassigning dead object's name '%s' to object (%d) of type '%s'", objName.str(), pNewObject->getID(), pNewObject->getTemplate()->getName().str());
 				AppendDebugMessage(newNameForDead, FALSE);
 				DEBUG_LOG((newNameForDead.str()));
-				it->second = pNewObject;
+				it->second = pNewObject->getID();
 				return;
 			} else {
 				DEBUG_CRASH(("Attempting to assign the name '%s' to object (%d) of type '%s',"
 										 " but object (%d) of type '%s' already has that name",
 										 objName.str(), pNewObject->getID(), pNewObject->getTemplate()->getName().str(),
-										 it->second->getID(), it->second->getTemplate()->getName().str()));
+										 namedObject->getID(), namedObject->getTemplate()->getName().str()));
 				return;
 			}
 		}
 
-		if (pNewObject == (it->second)) {
+		if (pNewObject->getID() == it->second) {
 			it->first = objName;
 			return;
 		}
@@ -7267,7 +7267,7 @@ void ScriptEngine::addObjectToCache(Object* pNewObject)
 
 	NamedRequest req;
 	req.first = objName;
-	req.second = pNewObject;
+	req.second = pNewObject->getID();
 
 	m_namedObjects.push_back(req);
 }
@@ -7277,9 +7277,14 @@ void ScriptEngine::addObjectToCache(Object* pNewObject)
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::removeObjectFromCache( Object* pDeadObject )
 {
+	removeObjectIDFromCache( pDeadObject->getID() );
+}
+
+void ScriptEngine::removeObjectIDFromCache( ObjectID deadID )
+{
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
-		if (pDeadObject == (it->second)) {
-			it->second = nullptr;
+		if (deadID == it->second) {
+			it->second = INVALID_ID;
 			if (!RetailFileLayers::enabled())
 				break;
 		}
@@ -7317,7 +7322,7 @@ void ScriptEngine::transferObjectName( const AsciiString& unitName, Object *pNew
 	{
 		if( !unitName.compare( it->first ) )
 		{
-			Object* pOldObj = it->second;
+			Object* pOldObj = TheGameLogic->findObjectByID(it->second);
 			if( pOldObj )
 			{
 				// if you are transferring your name, you should also transfer any custom indicator color you have.
@@ -7327,7 +7332,7 @@ void ScriptEngine::transferObjectName( const AsciiString& unitName, Object *pNew
 					pNewObject->removeCustomIndicatorColor();
 			}
 
-			it->second = pNewObject;
+			it->second = pNewObject->getID();
 
 			return;
 		}
@@ -7337,7 +7342,7 @@ void ScriptEngine::transferObjectName( const AsciiString& unitName, Object *pNew
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void ScriptEngine::notifyOfObjectDestruction( Object *pDeadObject )
+void ScriptEngine::notifyOfObjectDestruction( Object *pDeadObject, ObjectID deadID )
 {
 	if (RetailFileLayers::enabled())
 	{
@@ -7345,14 +7350,14 @@ void ScriptEngine::notifyOfObjectDestruction( Object *pDeadObject )
 		{
 			for (auto& entry : references)
 			{
-				if (entry.second == pDeadObject)
-					entry.second = nullptr;
+				if (entry.second == deadID)
+					entry.second = INVALID_ID;
 			}
 		}
 	}
 	if (RetailFileLayers::enabled() || !pDeadObject->getName().isEmpty())
 	{
-		removeObjectFromCache(pDeadObject);
+		removeObjectIDFromCache(deadID);
 	}
 }
 
@@ -7894,7 +7899,7 @@ void ScriptEngine::createNamedCache()
 		if (!pObj->getName().isEmpty()) {
 			NamedRequest req;
 			req.first = pObj->getName();
-			req.second = pObj;
+			req.second = pObj->getID();
 			m_namedObjects.push_back(req);
 		}
 		pObj = pObj->getNextObject();
@@ -8665,12 +8670,11 @@ void ScriptEngine::xferRetailUnitReferences(Xfer* xfer)
 		for (UnsignedInt i = 0; i < count; ++i)
 		{
 			AsciiString name = loading ? AsciiString() : references[i].first;
-			Object* object = loading ? nullptr : references[i].second;
-			ObjectID id = object ? object->getID() : INVALID_ID;
+			ObjectID id = loading || !TheGameLogic->findObjectByID(references[i].second) ? INVALID_ID : references[i].second;
 			xfer->xferAsciiString(&name);
 			xfer->xferObjectID(&id);
 			if (loading)
-				references.emplace_back(name, TheGameLogic->findObjectByID(id));
+				references.emplace_back(name, id);
 		}
 	}
 }
@@ -9141,8 +9145,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 			xfer->xferAsciiString( &namedObjectName );
 
 			// write object id (note that object may be null)
-			obj = it->second;
-			objectID = obj ? obj->getID() : INVALID_ID;
+			objectID = TheGameLogic->findObjectByID( it->second ) ? it->second : INVALID_ID;
 			xfer->xferObjectID( &objectID );
 
 		}
@@ -9178,7 +9181,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 
 			// assign
 			req.first = namedObjectName;
-			req.second = obj;
+			req.second = obj ? objectID : INVALID_ID;
 			m_namedObjects.push_back( req );
 
 		}
