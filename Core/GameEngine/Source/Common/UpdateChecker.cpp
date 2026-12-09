@@ -267,8 +267,7 @@ static int SDLCALL threadFunc(void* /*userData*/)
 
     if (hasUpdate)
     {
-        strncpy(s_latestTag, latestTag, sizeof(s_latestTag) - 1);
-        s_latestTag[sizeof(s_latestTag) - 1] = '\0';
+        strlcpy_t(s_latestTag, latestTag);
         SDL_SetAtomicInt(&s_hasUpdate, 1);
     }
 

@@ -859,7 +859,7 @@ void GameSpyStagingRoom::launchGame()
 	BuddyRequest req;
 	req.buddyRequestType = BuddyRequest::BUDDYREQUEST_SETSTATUS;
 	req.arg.status.status = GP_PLAYING;
-	strcpy(req.arg.status.statusString, "Loading");
+	strlcpy_t(req.arg.status.statusString, "Loading");
 	strlcpy(req.arg.status.locationString, WideCharStringToMultiByte(getGameName().str()).c_str(),
 		ARRAY_SIZE(req.arg.status.locationString));
 	TheGameSpyBuddyMessageQueue->addRequest(req);

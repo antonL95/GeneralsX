@@ -469,8 +469,7 @@ UnicodeString Version::getUnicodeProjectWatermark() const
 		}
 
 		char formattedTag[128];
-		strncpy(formattedTag, tagBase, sizeof(formattedTag) - 1);
-		formattedTag[sizeof(formattedTag) - 1] = '\0';
+		strlcpy_t(formattedTag, tagBase);
 
 		// Preserve lowercase 'v' prefix if SemVer format like v1.0.0, or capitalize words like Beta-XX
 		if ((formattedTag[0] == 'v' || formattedTag[0] == 'V') && isdigit((unsigned char)formattedTag[1]))

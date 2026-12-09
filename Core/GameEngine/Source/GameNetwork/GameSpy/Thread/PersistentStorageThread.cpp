@@ -896,7 +896,7 @@ void PSThreadClass::Thread_Function()
 					if (tryConnect() && tryLogin(req.player.id, req.nick, req.password, req.email))
 					{
 						char kvbuf[256];
-						sprintf(kvbuf, "\\locale\\%d", req.player.locale);
+						snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\locale\\%d", req.player.locale);
 						incrOpCount();
 						SetPersistDataValues(0, req.player.id, pd_public_rw, 0, kvbuf, setPersistentDataLocaleCallback, this);
 					}
@@ -1311,7 +1311,7 @@ PSPlayerStats GameSpyPSMessageQueueInterface::parsePlayerKVPairs( std::string kv
 { \
 	if (it->second > 0) \
 	{ \
-		sprintf(kvbuf, "\\" #x "%d\\%d", it->first, it->second); \
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\" #x "%d\\%d", it->first, it->second); \
 		s.append(kvbuf); \
 	} \
 }
@@ -1348,7 +1348,7 @@ std::string GameSpyPSMessageQueueInterface::formatPlayerKVPairs( PSPlayerStats s
 //		if( !isReported )
 //			continue;  //don't report unplayable templates (observer, boss, etc.)
 
-		sprintf(kvbuf, "\\discons%d\\%d", ptIdx, stats.discons[ptIdx]);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\discons%d\\%d", ptIdx, stats.discons[ptIdx]);
 		s.append(kvbuf);
 	}
 
@@ -1366,13 +1366,13 @@ std::string GameSpyPSMessageQueueInterface::formatPlayerKVPairs( PSPlayerStats s
 
 	if (stats.locale > 0)
 	{
-		sprintf(kvbuf, "\\locale\\%d", stats.locale);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\locale\\%d", stats.locale);
 		s.append(kvbuf);
 	}
 
 	if (stats.gamesAsRandom > 0)
 	{
-		sprintf(kvbuf, "\\random\\%d", stats.gamesAsRandom);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\random\\%d", stats.gamesAsRandom);
 		s.append(kvbuf);
 	}
 
@@ -1390,92 +1390,92 @@ std::string GameSpyPSMessageQueueInterface::formatPlayerKVPairs( PSPlayerStats s
 
 	if (stats.lastFPS > 0.0f)
 	{
-		sprintf(kvbuf, "\\fps\\%g", stats.lastFPS);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\fps\\%g", stats.lastFPS);
 		s.append(kvbuf);
 	}
 	if (stats.lastGeneral >= 0)
 	{
-		sprintf(kvbuf, "\\lastGeneral\\%d", stats.lastGeneral);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\lastGeneral\\%d", stats.lastGeneral);
 		s.append(kvbuf);
 	}
 	if (stats.gamesInRowWithLastGeneral >= 0)
 	{
-		sprintf(kvbuf, "\\genInRow\\%d", stats.gamesInRowWithLastGeneral);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\genInRow\\%d", stats.gamesInRowWithLastGeneral);
 		s.append(kvbuf);
 	}
 	if (stats.builtParticleCannon >= 0)
 	{
-		sprintf(kvbuf, "\\builtCannon\\%d", stats.builtParticleCannon);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\builtCannon\\%d", stats.builtParticleCannon);
 		s.append(kvbuf);
 	}
 	if (stats.builtNuke >= 0)
 	{
-		sprintf(kvbuf, "\\builtNuke\\%d", stats.builtNuke);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\builtNuke\\%d", stats.builtNuke);
 		s.append(kvbuf);
 	}
 	if (stats.builtSCUD >= 0)
 	{
-		sprintf(kvbuf, "\\builtSCUD\\%d", stats.builtSCUD);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\builtSCUD\\%d", stats.builtSCUD);
 		s.append(kvbuf);
 	}
 	if (stats.challengeMedals > 0)
 	{
-		sprintf(kvbuf, "\\challenge\\%d", stats.challengeMedals);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\challenge\\%d", stats.challengeMedals);
 		s.append(kvbuf);
 	}
 	if (stats.battleHonors > 0)
 	{
-		sprintf(kvbuf, "\\battle\\%d", stats.battleHonors);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\battle\\%d", stats.battleHonors);
 		s.append(kvbuf);
 	}
 
 	//if (stats.winsInARow > 0)
 	{
-		sprintf(kvbuf, "\\WinRow\\%d", stats.winsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\WinRow\\%d", stats.winsInARow);
 		s.append(kvbuf);
 	}
 	if (stats.maxWinsInARow > 0)
 	{
-		sprintf(kvbuf, "\\WinRowMax\\%d", stats.maxWinsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\WinRowMax\\%d", stats.maxWinsInARow);
 		s.append(kvbuf);
 	}
 
 	//if (stats.lossesInARow > 0)
 	{
-		sprintf(kvbuf, "\\LossRow\\%d", stats.lossesInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\LossRow\\%d", stats.lossesInARow);
 		s.append(kvbuf);
 	}
 	if (stats.maxLossesInARow > 0)
 	{
-		sprintf(kvbuf, "\\LossRowMax\\%d", stats.maxLossesInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\LossRowMax\\%d", stats.maxLossesInARow);
 		s.append(kvbuf);
 	}
 
 	//if (stats.disconsInARow > 0)
 	{
-		sprintf(kvbuf, "\\DCRow\\%d", stats.disconsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\DCRow\\%d", stats.disconsInARow);
 		s.append(kvbuf);
 	}
 	if (stats.maxDisconsInARow > 0)
 	{
-		sprintf(kvbuf, "\\DCRowMax\\%d", stats.maxDisconsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\DCRowMax\\%d", stats.maxDisconsInARow);
 		s.append(kvbuf);
 	}
 
 	//if (stats.desyncsInARow > 0)
 	{
-		sprintf(kvbuf, "\\DSRow\\%d", stats.desyncsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\DSRow\\%d", stats.desyncsInARow);
 		s.append(kvbuf);
 	}
 	if (stats.maxDesyncsInARow > 0)
 	{
-		sprintf(kvbuf, "\\DSRowMax\\%d", stats.maxDesyncsInARow);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\DSRowMax\\%d", stats.maxDesyncsInARow);
 		s.append(kvbuf);
 	}
 
 	if (stats.lastLadderPort > 0)
 	{
-		sprintf(kvbuf, "\\ladderPort\\%d", stats.lastLadderPort);
+		snprintf(kvbuf, ARRAY_SIZE(kvbuf), "\\ladderPort\\%d", stats.lastLadderPort);
 		s.append(kvbuf);
 	}
 	if (!stats.lastLadderHost.empty())

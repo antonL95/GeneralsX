@@ -206,8 +206,7 @@ static Bool extractIniValue(const char* iniPath, const char* sectionName, const 
 				char sectionBuffer[256] = { 0 };
 				const size_t sectionLen = static_cast<size_t>(sectionEnd - (leftTrimmed + 1));
 				if (sectionLen < sizeof(sectionBuffer)) {
-					strncpy(sectionBuffer, leftTrimmed + 1, sectionLen);
-					sectionBuffer[sectionLen] = '\0';
+					strlcpy(sectionBuffer, leftTrimmed + 1, sectionLen + 1);
 					trimRight(sectionBuffer);
 					const char* sectionNameTrimmed = trimLeft(sectionBuffer);
 					inSection = equalsIgnoreCase(sectionNameTrimmed, sectionName);
@@ -238,8 +237,7 @@ static Bool extractIniValue(const char* iniPath, const char* sectionName, const 
 			continue;
 		}
 
-		strncpy(keyBuffer, leftTrimmed, keyLen);
-		keyBuffer[keyLen] = '\0';
+		strlcpy(keyBuffer, leftTrimmed, keyLen + 1);
 		trimRight(keyBuffer);
 		const char* keyTrimmed = trimLeft(keyBuffer);
 		if (!equalsIgnoreCase(keyTrimmed, keyName)) {
@@ -247,7 +245,7 @@ static Bool extractIniValue(const char* iniPath, const char* sectionName, const 
 		}
 
 		char valueBuffer[2048] = { 0 };
-		strncpy(valueBuffer, equalsPos + 1, sizeof(valueBuffer) - 1);
+		strlcpy_t(valueBuffer, equalsPos + 1);
 		trimRight(valueBuffer);
 		const char* valueTrimmed = trimLeft(valueBuffer);
 		if (*valueTrimmed == '\0') {
@@ -262,8 +260,7 @@ static Bool extractIniValue(const char* iniPath, const char* sectionName, const 
 				continue;
 			}
 
-			strncpy(unquotedValue, valueTrimmed + 1, copyLen);
-			unquotedValue[copyLen] = '\0';
+			strlcpy(unquotedValue, valueTrimmed + 1, copyLen + 1);
 			value = unquotedValue;
 		}
 		else {
@@ -322,7 +319,7 @@ static Bool sanitizeConfiguredPath(const char* rawValue, AsciiString& sanitizedP
 	}
 
 	char pathBuffer[4096] = { 0 };
-	strncpy(pathBuffer, rawValue, sizeof(pathBuffer) - 1);
+	strlcpy_t(pathBuffer, rawValue);
 	trimRight(pathBuffer);
 
 	const char* trimmedPath = trimLeft(pathBuffer);
@@ -338,8 +335,7 @@ static Bool sanitizeConfiguredPath(const char* rawValue, AsciiString& sanitizedP
 			return FALSE;
 		}
 
-		strncpy(unquotedPath, trimmedPath + 1, copyLen);
-		unquotedPath[copyLen] = '\0';
+		strlcpy(unquotedPath, trimmedPath + 1, copyLen + 1);
 		sanitizedPath = unquotedPath;
 	}
 	else {

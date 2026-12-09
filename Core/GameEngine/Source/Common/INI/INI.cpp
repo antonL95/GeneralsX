@@ -735,7 +735,7 @@ UnsignedInt INI::parsePreparedFile( AsciiString filename )
 				{
 					#ifdef DEBUG_CRASHING
 					static_assert(ARRAY_SIZE(m_curBlockStart) >= ARRAY_SIZE(m_buffer), "Incorrect array size");
-					strcpy(m_curBlockStart, m_buffer);
+					strlcpy_t(m_curBlockStart, m_buffer);
 					#endif
 					const std::string blockName = retail ? token : "";
 					try {
@@ -779,7 +779,7 @@ UnsignedInt INI::parsePreparedFile( AsciiString filename )
 						resync = FALSE;
 					}
 					#ifdef DEBUG_CRASHING
-						strcpy(m_curBlockStart, "NO_BLOCK");
+						strlcpy_t(m_curBlockStart, "NO_BLOCK");
 					#endif
 				}
 				else if (audit || retail)

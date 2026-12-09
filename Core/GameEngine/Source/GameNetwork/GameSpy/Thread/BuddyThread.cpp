@@ -407,7 +407,7 @@ void BuddyThreadClass::errorCallback( GPConnection *con, GPErrorArg *arg )
 	char errorCodeString[256];
 	char resultString[256];
 
-	#define RESULT(x) case x: strcpy(resultString, #x); break;
+	#define RESULT(x) case x: strlcpy_t(resultString, #x); break;
 	switch(arg->result)
 	{
 		RESULT(GP_NO_ERROR)
@@ -416,11 +416,11 @@ void BuddyThreadClass::errorCallback( GPConnection *con, GPErrorArg *arg )
 		RESULT(GP_NETWORK_ERROR)
 		RESULT(GP_SERVER_ERROR)
 	default:
-		strcpy(resultString, "Unknown result!");
+		strlcpy_t(resultString, "Unknown result!");
 	}
 	#undef RESULT
 
-	#define ERRORCODE(x) case x: strcpy(errorCodeString, #x); break;
+	#define ERRORCODE(x) case x: strlcpy_t(errorCodeString, #x); break;
 	switch(arg->errorCode)
 	{
 		ERRORCODE(GP_GENERAL)
@@ -469,7 +469,7 @@ void BuddyThreadClass::errorCallback( GPConnection *con, GPErrorArg *arg )
 		ERRORCODE(GP_SEARCH)
 		ERRORCODE(GP_SEARCH_CONNECTION_FAILED)
 	default:
-		strcpy(errorCodeString, "Unknown error code!");
+		strlcpy_t(errorCodeString, "Unknown error code!");
 	}
 	#undef ERRORCODE
 
@@ -513,7 +513,7 @@ static void getNickForMessage( GPConnection *con, GPGetInfoResponseArg *arg, voi
 {
 	BuddyResponse *resp = (BuddyResponse *)param;
 	static_assert(ARRAY_SIZE(resp->arg.message.nick) >= ARRAY_SIZE(arg->nick), "Incorrect array size");
-	strcpy(resp->arg.message.nick, arg->nick);
+	strlcpy_t(resp->arg.message.nick, arg->nick);
 }
 
 void BuddyThreadClass::messageCallback( GPConnection *con, GPRecvBuddyMessageArg *arg )
@@ -630,9 +630,9 @@ static void getInfoResponseForRequest( GPConnection *con, GPGetInfoResponseArg *
 	static_assert(ARRAY_SIZE(resp->arg.request.nick) >= ARRAY_SIZE(arg->nick), "Incorrect array size");
 	static_assert(ARRAY_SIZE(resp->arg.request.email) >= ARRAY_SIZE(arg->email), "Incorrect array size");
 	static_assert(ARRAY_SIZE(resp->arg.request.countrycode) >= ARRAY_SIZE(arg->countrycode), "Incorrect array size");
-	strcpy(resp->arg.request.nick, arg->nick);
-	strcpy(resp->arg.request.email, arg->email);
-	strcpy(resp->arg.request.countrycode, arg->countrycode);
+	strlcpy_t(resp->arg.request.nick, arg->nick);
+	strlcpy_t(resp->arg.request.email, arg->email);
+	strlcpy_t(resp->arg.request.countrycode, arg->countrycode);
 }
 
 void BuddyThreadClass::requestCallback( GPConnection *con, GPRecvBuddyRequestArg *arg )
@@ -659,9 +659,9 @@ static void getInfoResponseForStatus(GPConnection * connection, GPGetInfoRespons
 	static_assert(ARRAY_SIZE(resp->arg.status.nick) >= ARRAY_SIZE(arg->nick), "Incorrect array size");
 	static_assert(ARRAY_SIZE(resp->arg.status.email) >= ARRAY_SIZE(arg->email), "Incorrect array size");
 	static_assert(ARRAY_SIZE(resp->arg.status.countrycode) >= ARRAY_SIZE(arg->countrycode), "Incorrect array size");
-	strcpy(resp->arg.status.nick, arg->nick);
-	strcpy(resp->arg.status.email, arg->email);
-	strcpy(resp->arg.status.countrycode, arg->countrycode);
+	strlcpy_t(resp->arg.status.nick, arg->nick);
+	strlcpy_t(resp->arg.status.email, arg->email);
+	strlcpy_t(resp->arg.status.countrycode, arg->countrycode);
 }
 
 void BuddyThreadClass::statusCallback( GPConnection *con, GPRecvBuddyStatusArg *arg )
@@ -677,8 +677,8 @@ void BuddyThreadClass::statusCallback( GPConnection *con, GPRecvBuddyStatusArg *
 	gpGetBuddyStatus( con, arg->index, &status );
 	static_assert(ARRAY_SIZE(response.arg.status.location) >= ARRAY_SIZE(status.locationString), "Incorrect array size");
 	static_assert(ARRAY_SIZE(response.arg.status.statusString) >= ARRAY_SIZE(status.statusString), "Incorrect array size");
-	strcpy(response.arg.status.location, status.locationString);
-	strcpy(response.arg.status.statusString, status.statusString);
+	strlcpy_t(response.arg.status.location, status.locationString);
+	strlcpy_t(response.arg.status.statusString, status.statusString);
 	response.arg.status.status = status.status;
 	DEBUG_LOG(("Got buddy status for %d(%s) - status %d", status.profile, response.arg.status.nick, status.status));
 

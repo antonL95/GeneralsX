@@ -177,7 +177,7 @@ void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData
 			m_data->peek()[usableNumChars] = 0;
 		}
 		if (strToCat)
-			strcat(m_data->peek(), strToCat);
+			strlcat(m_data->peek(), strToCat, m_data->m_numCharsAllocated);
 		return;
 	}
 
@@ -190,7 +190,7 @@ void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData
 	newData->m_numCharsAllocated = (actualBytes - sizeof(AsciiStringData))/sizeof(char);
 
 	if (m_data && preserveData)
-		strcpy(newData->peek(), m_data->peek());
+		strlcpy(newData->peek(), m_data->peek(), newData->m_numCharsAllocated);
 	else
 		newData->peek()[0] = 0;
 
@@ -199,11 +199,11 @@ void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData
 	if (strToCopy)
 	{
 		DEBUG_ASSERTCRASH(usableNumChars <= strlen(strToCopy), ("strToCopy is too small"));
-		strncpy(newData->peek(), strToCopy, usableNumChars);
+		strlcpy(newData->peek(), strToCopy, usableNumChars + 1);
 		newData->peek()[usableNumChars] = 0;
 	}
 	if (strToCat)
-		strcat(newData->peek(), strToCat);
+		strlcat(newData->peek(), strToCat, newData->m_numCharsAllocated);
 
 	releaseBuffer();
 	m_data = newData;

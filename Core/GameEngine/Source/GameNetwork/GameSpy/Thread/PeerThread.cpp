@@ -676,38 +676,38 @@ static void updateBuddyStatus( GameSpyBuddyStatus status, Int groupRoom = 0, std
 	{
 		case BUDDY_OFFLINE:
 			req.arg.status.status = GP_OFFLINE;
-			strcpy(req.arg.status.statusString, "Offline");
-			strcpy(req.arg.status.locationString, "");
+			strlcpy_t(req.arg.status.statusString, "Offline");
+			strlcpy_t(req.arg.status.locationString, "");
 			break;
 		case BUDDY_ONLINE:
 			req.arg.status.status = GP_ONLINE;
-			strcpy(req.arg.status.statusString, "Online");
-			strcpy(req.arg.status.locationString, "");
+			strlcpy_t(req.arg.status.statusString, "Online");
+			strlcpy_t(req.arg.status.locationString, "");
 			break;
 		case BUDDY_LOBBY:
 			req.arg.status.status = GP_CHATTING;
-			strcpy(req.arg.status.statusString, "Chatting");
+			strlcpy_t(req.arg.status.statusString, "Chatting");
 			snprintf(req.arg.status.locationString, ARRAY_SIZE(req.arg.status.locationString), "%d", groupRoom);
 			break;
 		case BUDDY_STAGING:
 			req.arg.status.status = GP_STAGING;
-			strcpy(req.arg.status.statusString, "Staging");
+			strlcpy_t(req.arg.status.statusString, "Staging");
 			strlcpy(req.arg.status.locationString, gameName.c_str(), ARRAY_SIZE(req.arg.status.locationString));
 			break;
 		case BUDDY_LOADING:
 			req.arg.status.status = GP_PLAYING;
-			strcpy(req.arg.status.statusString, "Loading");
+			strlcpy_t(req.arg.status.statusString, "Loading");
 			strlcpy(req.arg.status.locationString, gameName.c_str(), ARRAY_SIZE(req.arg.status.locationString));
 			break;
 		case BUDDY_PLAYING:
 			req.arg.status.status = GP_PLAYING;
-			strcpy(req.arg.status.statusString, "Playing");
+			strlcpy_t(req.arg.status.statusString, "Playing");
 			strlcpy(req.arg.status.locationString, gameName.c_str(), ARRAY_SIZE(req.arg.status.locationString));
 			break;
 		case BUDDY_MATCHING:
 			req.arg.status.status = GP_ONLINE;
-			strcpy(req.arg.status.statusString, "Matching");
-			strcpy(req.arg.status.locationString, "");
+			strlcpy_t(req.arg.status.statusString, "Matching");
+			strlcpy_t(req.arg.status.locationString, "");
 			break;
 	}
 	DEBUG_LOG(("updateBuddyStatus %d:%s", req.arg.status.status, req.arg.status.statusString));

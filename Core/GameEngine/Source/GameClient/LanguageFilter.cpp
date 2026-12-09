@@ -81,7 +81,7 @@ wchar_t ignoredChars[] = L"-_*'\"";
 void LanguageFilter::filterLine(UnicodeString &line)
 {
 	WideChar *buf = NEW WideChar[line.getLength()+1];
-	wcscpy(buf, line.str());
+	wcslcpy(buf, line.str(), line.getLength()+1);
 
 	UnicodeString newLine(line);
 	UnicodeString token;

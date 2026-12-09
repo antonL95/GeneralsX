@@ -356,7 +356,7 @@ void PerfGather::reset()
 
 	char tmp[256];
 	static_assert(ARRAY_SIZE(tmp) >= ARRAY_SIZE(s_buf), "Incorrect array size");
-	strcpy(tmp, s_buf);
+	strlcpy_t(tmp, s_buf);
 	strlcat(tmp, ".csv", ARRAY_SIZE(tmp));
 
 	s_perfStatsFile = fopen(tmp, "w");

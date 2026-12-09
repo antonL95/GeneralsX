@@ -202,7 +202,7 @@ class GameTextManager : public GameTextInterface
 		void						removeLeadingAndTrailing ( Char *m_buffer );
 		void						readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen );
 		void						reverseWord ( Char *file, Char *lp );
-		void						translateCopy( WideChar *outbuf, Char *inbuf );
+		void						translateCopy( WideChar *outbuf, size_t outSize, Char *inbuf );
 		Bool						getStringCount( const Char *filename, Int& textCount );
 		Bool						getCSFInfo ( const Char *filename, Int& textCount, LanguageID& language, FileInstance instance = 0 );
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
@@ -878,7 +878,7 @@ void GameTextManager::reverseWord ( Char *file, Char *lp )
 // GameTextManager::translateCopy
 //============================================================================
 
-void GameTextManager::translateCopy( WideChar *outbuf, Char *inbuf )
+void GameTextManager::translateCopy( WideChar *outbuf, size_t outSize, Char *inbuf )
 {
 	Int slash = FALSE;
 
@@ -942,7 +942,7 @@ void GameTextManager::translateCopy( WideChar *outbuf, Char *inbuf )
 	}
 	else if( m_munkee )
 	{
-		wcscpy(outbuf, L"Munkee");
+		wcslcpy(outbuf, L"Munkee", outSize);
 		return;
 	}
 #endif
@@ -1339,7 +1339,7 @@ Bool GameTextManager::parseStringFile( const char *filename, StringInfo *outStri
 				else
 				{
 					// Copy string into new home
-					translateCopy( m_tbuffer, m_buffer2 );
+					translateCopy( m_tbuffer, ARRAY_SIZE(m_tbuffer), m_buffer2 );
 					stripSpaces ( m_tbuffer );
 
 					dest[listCount].text = m_tbuffer ;
@@ -1501,7 +1501,7 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 				else
 				{
 					// Copy string into new home
-					translateCopy( m_tbuffer, m_buffer2 );
+					translateCopy( m_tbuffer, ARRAY_SIZE(m_tbuffer), m_buffer2 );
 					stripSpaces ( m_tbuffer );
 
 					UnicodeString text = UnicodeString(m_tbuffer);

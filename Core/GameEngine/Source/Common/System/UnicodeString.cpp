@@ -242,7 +242,7 @@ void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveDa
 			m_data->peek()[usableNumChars] = 0;
 		}
 		if (strToCat)
-			wcscat(m_data->peek(), strToCat);
+			wcslcat(m_data->peek(), strToCat, m_data->m_numCharsAllocated);
 		return;
 	}
 
@@ -255,7 +255,7 @@ void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveDa
 	newData->m_numCharsAllocated = (actualBytes - sizeof(UnicodeStringData))/sizeof(WideChar);
 
 	if (m_data && preserveData)
-		wcscpy(newData->peek(), m_data->peek());
+		wcslcpy(newData->peek(), m_data->peek(), newData->m_numCharsAllocated);
 	else
 		newData->peek()[0] = 0;
 
@@ -264,11 +264,11 @@ void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveDa
 	if (strToCopy)
 	{
 		DEBUG_ASSERTCRASH(usableNumChars <= wcslen(strToCopy), ("strToCopy is too small"));
-		wcsncpy(newData->peek(), strToCopy, usableNumChars);
+		wcslcpy(newData->peek(), strToCopy, usableNumChars + 1);
 		newData->peek()[usableNumChars] = 0;
 	}
 	if (strToCat)
-		wcscat(newData->peek(), strToCat);
+		wcslcat(newData->peek(), strToCat, newData->m_numCharsAllocated);
 
 	releaseBuffer();
 	m_data = newData;

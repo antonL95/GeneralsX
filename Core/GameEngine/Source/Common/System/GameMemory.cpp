@@ -3256,11 +3256,11 @@ void MemoryPoolFactory::debugMemoryReport(Int flags, Int startCheckpoint, Int en
 		DEBUG_LOG(("Begin Block Report for %s", nm));
 		DEBUG_LOG(("------------------------------------------"));
 		char buf[256] = "";
-		if (flags & _REPORT_CP_ALLOCATED_BEFORE) strcat(buf, "AllocBefore ");
-		if (flags & _REPORT_CP_ALLOCATED_BETWEEN) strcat(buf, "AllocBetween ");
-		if (flags & _REPORT_CP_FREED_BEFORE) strcat(buf, "FreedBefore ");
-		if (flags & _REPORT_CP_FREED_BETWEEN) strcat(buf, "FreedBetween ");
-		if (flags & _REPORT_CP_FREED_NEVER) strcat(buf, "StillExisting ");
+		if (flags & _REPORT_CP_ALLOCATED_BEFORE) strlcat_t(buf, "AllocBefore ");
+		if (flags & _REPORT_CP_ALLOCATED_BETWEEN) strlcat_t(buf, "AllocBetween ");
+		if (flags & _REPORT_CP_FREED_BEFORE) strlcat_t(buf, "FreedBefore ");
+		if (flags & _REPORT_CP_FREED_BETWEEN) strlcat_t(buf, "FreedBetween ");
+		if (flags & _REPORT_CP_FREED_NEVER) strlcat_t(buf, "StillExisting ");
 		DEBUG_LOG(("Options: Between checkpoints %d and %d, report on (%s)",startCheckpoint,endCheckpoint,buf));
 		DEBUG_LOG(("------------------------------------------"));
 

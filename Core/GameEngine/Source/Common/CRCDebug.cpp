@@ -199,7 +199,7 @@ static void addCRCDebugLineInternal(bool count, const char *fmt, va_list args)
 	}
 
 	if (count)
-		sprintf(DebugStrings[nextDebugString], "%d:%05d ", TheGameLogic->getFrame(), lastCRCDebugIndex++);
+		snprintf(DebugStrings[nextDebugString], ARRAY_SIZE(DebugStrings[nextDebugString]), "%d:%05d ", TheGameLogic->getFrame(), lastCRCDebugIndex++);
 	else
 		DebugStrings[nextDebugString][0] = 0;
 	Int len = strlen(DebugStrings[nextDebugString]);
