@@ -2927,10 +2927,11 @@ void GameLogic::processDestroyList()
 		static std::vector<UpdateModulePtr> sleepyUpdatesForThisObject;
 		sleepyUpdatesForThisObject.clear();
 
-		for (std::vector<UpdateModulePtr>::iterator it2 = m_sleepyUpdates.begin(); it2 != m_sleepyUpdates.end(); ++it2)
+		const std::uint32_t currentObjectKey = static_cast<std::uint32_t>(currentObject->getID());
+		for (const auto& entry : m_sleepyUpdates.entries())
 		{
-			UpdateModulePtr u = *it2;
-			if (u->friend_getObject() == currentObject)
+			UpdateModulePtr u = entry.item;
+			if (entry.key.object == currentObjectKey && u->friend_getObject() == currentObject)
 			{
 				sleepyUpdatesForThisObject.push_back(u);
 			}
@@ -2940,7 +2941,7 @@ void GameLogic::processDestroyList()
 		{
 			// have to re-get idx each time since each call to erase might change others.
 			Int idx = sleepyUpdatesForThisObject[numSUO]->friend_getIndexInLogic();
-			DEBUG_ASSERTCRASH(m_sleepyUpdates[idx] == sleepyUpdatesForThisObject[numSUO], ("Hmm, expected update mismatch here"));
+			DEBUG_ASSERTCRASH(m_sleepyUpdates.item(idx) == sleepyUpdatesForThisObject[numSUO], ("Hmm, expected update mismatch here"));
 			eraseSleepyUpdate(idx);
 			DEBUG_ASSERTCRASH(sleepyUpdatesForThisObject[numSUO]->friend_getIndexInLogic() == -1, ("Hmm, expected index to be -1 here"));
 		}
@@ -3248,56 +3249,59 @@ void GameLogic::deselectObject(Object *obj, PlayerMaskType playerMask, Bool affe
 	}
 }
 
-// ------------------------------------------------------------------------------------------------
+void SleepyUpdateHooks::setIndex(UpdateModulePtr u, Int i)
+{
+	u->friend_setIndexInLogic(i);
+}
+
+void SleepyUpdateHooks::moved()
+{
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::HeapRebalances);
+}
+
+static SleepyUpdateKey sleepyKeyOf(UpdateModulePtr u)
+{
+	return SleepyUpdateKey{u->friend_getPriority(), static_cast<std::uint32_t>(u->friend_getObject()->getID()),
+		static_cast<std::uint32_t>(static_cast<const UpdateModule*>(u)->getModuleTagNameKey())};
+}
+
+void friend_sleepyPriorityChanged(UpdateModule* u)
+{
+	if (TheGameLogic)
+		TheGameLogic->friend_sleepyPriorityChanged(u);
+}
+
+void GameLogic::friend_sleepyPriorityChanged(UpdateModulePtr u)
+{
+	const Int idx = u->friend_getIndexInLogic();
+	if (idx >= 0 && idx < (Int)m_sleepyUpdates.size() && m_sleepyUpdates.item(idx) == u)
+		m_sleepyUpdates.setPriority(idx, u->friend_getPriority());
+}
+
 inline void GameLogic::validateSleepyUpdate() const
 {
-// pretty slow, so do only for DEBUG_CRASHING for now. turn on if you suspect wonkiness.
 #ifdef DEBUG_CRASHING
-	#define SLEEPY_DEBUG
-#endif
-#ifdef SLEEPY_DEBUG
-	int sz = m_sleepyUpdates.size();
-	if (sz == 0)
-		return;
-
-	int i;
-	//DEBUG_LOG(("\n"));
-	//for (i = 0; i < sz; ++i)
-	//{
-	//	DEBUG_LOG(("u %04d: %08lx %08lx",i,m_sleepyUpdates[i],m_sleepyUpdates[i]->friend_getNextCallFrame()));
-	//}
-	for (i = 0; i < sz; ++i)
+	const Int sz = (Int)m_sleepyUpdates.size();
+	for (Int i = 0; i < sz; ++i)
 	{
-		DEBUG_ASSERTCRASH(m_sleepyUpdates[i]->friend_getIndexInLogic() == i, ("index mismatch: expected %d, got %d",i,m_sleepyUpdates[i]->friend_getIndexInLogic()));
-		UnsignedInt pri = m_sleepyUpdates[i]->friend_getPriority();
+		UpdateModulePtr u = m_sleepyUpdates.item(i);
+		DEBUG_ASSERTCRASH(u->friend_getIndexInLogic() == i, ("index mismatch: expected %d, got %d",i,u->friend_getIndexInLogic()));
+		DEBUG_ASSERTCRASH(m_sleepyUpdates.key(i).priority == u->friend_getPriority(), ("sleepy key priority is stale"));
+		UnsignedInt pri = u->friend_getPriority();
 		if (i > 0)
-		{
-			Int i0 = (i+1)/2-1;
-			UnsignedInt pri0 = m_sleepyUpdates[i0]->friend_getPriority();
-			DEBUG_ASSERTCRASH(pri >= pri0, ("sleepyUpdates are munged (0)"));
-		}
-		Int i1 = 2*(i+1)-1;
-		Int i2 = 2*(i+1);
-		if (i1 < sz)
-		{
-			UnsignedInt pri1 = m_sleepyUpdates[i1]->friend_getPriority();
-			DEBUG_ASSERTCRASH(pri <= pri1, ("sleepyUpdates are munged (1)"));
-		}
-		if (i2 < sz)
-		{
-			UnsignedInt pri2 = m_sleepyUpdates[i2]->friend_getPriority();
-			DEBUG_ASSERTCRASH(pri <= pri2, ("sleepyUpdates are munged (2)"));
-		}
+			DEBUG_ASSERTCRASH(pri >= m_sleepyUpdates.item((i+1)/2-1)->friend_getPriority(), ("sleepyUpdates are munged (0)"));
+		if (2*(i+1)-1 < sz)
+			DEBUG_ASSERTCRASH(pri <= m_sleepyUpdates.item(2*(i+1)-1)->friend_getPriority(), ("sleepyUpdates are munged (1)"));
+		if (2*(i+1) < sz)
+			DEBUG_ASSERTCRASH(pri <= m_sleepyUpdates.item(2*(i+1))->friend_getPriority(), ("sleepyUpdates are munged (2)"));
 	}
 #endif
 }
 
 void GameLogic::discardSleepyUpdates()
 {
-	for (std::vector<UpdateModulePtr>::iterator it = m_sleepyUpdates.begin(); it != m_sleepyUpdates.end(); ++it)
-	{
-		(*it)->friend_setIndexInLogic(-1);
-	}
+	for (const auto& entry : m_sleepyUpdates.entries())
+		entry.item->friend_setIndexInLogic(-1);
 	m_sleepyUpdates.clear();
 }
 
@@ -3306,8 +3310,10 @@ void GameLogic::verifySleepyUpdates(const char* phase) const
 	const Int sz = (Int)m_sleepyUpdates.size();
 	for (Int i = 0; i < sz; ++i)
 	{
-		UpdateModulePtr u = m_sleepyUpdates[i];
-		if (u->friend_getIndexInLogic() != i)
+		UpdateModulePtr u = m_sleepyUpdates.item(i);
+		const SleepyUpdateKey cached = m_sleepyUpdates.key(i);
+		const SleepyUpdateKey live = sleepyKeyOf(u);
+		if (u->friend_getIndexInLogic() != i || cached.priority != live.priority || cached.object != live.object || cached.tag != live.tag)
 		{
 			const Object* o = u->friend_getObject();
 			fprintf(stderr, "[SleepyHeap] frame=%u phase=%s slot=%d stored=%d obj=%u tmpl=%s module=%s\n", m_frame, phase, i, u->friend_getIndexInLogic(), (UnsignedInt)o->getID(), o->getTemplate()->getName().str(), TheNameKeyGenerator->keyToName(static_cast<const UpdateModule*>(u)->getModuleTagNameKey()).str());
@@ -3322,7 +3328,7 @@ void GameLogic::verifySleepyUpdates(const char* phase) const
 			if (!u)
 				continue;
 			const Int idx = u->friend_getIndexInLogic();
-			if (idx < 0 || idx >= sz || m_sleepyUpdates[idx] != u)
+			if (idx < 0 || idx >= sz || m_sleepyUpdates.item(idx) != u)
 			{
 				fprintf(stderr, "[SleepyHeap] frame=%u phase=%s missing idx=%d obj=%u tmpl=%s module=%s\n", m_frame, phase, idx, (UnsignedInt)obj->getID(), obj->getTemplate()->getName().str(), TheNameKeyGenerator->keyToName(static_cast<const UpdateModule*>(u)->getModuleTagNameKey()).str());
 				RELEASE_CRASH("sleepy heap broken");
@@ -3331,234 +3337,56 @@ void GameLogic::verifySleepyUpdates(const char* phase) const
 	}
 }
 
-// ------------------------------------------------------------------------------------------------
 void GameLogic::eraseSleepyUpdate(Int i)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
 	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
-
-	// swap with the final item, toss the final item, then rebalance
-	m_sleepyUpdates[i]->friend_setIndexInLogic(-1);
-
-	Int last = m_sleepyUpdates.size() - 1;
-	if (i < last)
-	{
-		m_sleepyUpdates[i] = m_sleepyUpdates[last];
-		m_sleepyUpdates[i]->friend_setIndexInLogic(i);
-		m_sleepyUpdates.pop_back();
-		rebalanceSleepyUpdate(i);
-	}
-	else
-	{
-		m_sleepyUpdates.pop_back();
-	}
+	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.erase(i);
 }
 
-// ------------------------------------------------------------------------------------------------
-inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b)
-{
-	// return true iff a is lower pri than b.
-	// remember: lower ordinal value means higher priority.
-	// therefore, higher ordinal value means lower priority.
-	DEBUG_ASSERTCRASH(a && b, ("these may no longer be null"));
-	UnsignedInt f1 = a->friend_getPriority();
-	UnsignedInt f2 = b->friend_getPriority();
-	if (f1 == f2 && RetailFileLayers::enabled())
-	{
-		const ObjectID id1 = a->friend_getObject()->getID();
-		const ObjectID id2 = b->friend_getObject()->getID();
-		if (id1 != id2)
-			return id1 > id2;
-		return static_cast<const UpdateModule*>(a)->getModuleTagNameKey() >
-			static_cast<const UpdateModule*>(b)->getModuleTagNameKey();
-	}
-	return f1 > f2;
-}
-
-// ------------------------------------------------------------------------------------------------
-Int GameLogic::rebalanceParentSleepyUpdate(Int i)
-{
-	USE_PERF_TIMER(SleepyMaintenance)
-
-	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
-
-	Int parent = ((i+1)>>1)-1;
-	while (parent >= 0 && isLowerPriority(m_sleepyUpdates[parent], m_sleepyUpdates[i]))
-	{
-		UpdateModulePtr a = m_sleepyUpdates[parent];
-		UpdateModulePtr b = m_sleepyUpdates[i];
-
-		m_sleepyUpdates[i] = a;
-		m_sleepyUpdates[parent] = b;
-
-		a->friend_setIndexInLogic(i);
-		b->friend_setIndexInLogic(parent);
-		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::HeapRebalances);
-
-		i = parent;
-		parent = ((parent+1)>>1)-1;
-	}
-
-	return i;
-}
-
-// ------------------------------------------------------------------------------------------------
-Int GameLogic::rebalanceChildSleepyUpdate(Int i)
-{
-	USE_PERF_TIMER(SleepyMaintenance)
-
-	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
-
-// this function gets the brunt of the work (we frequently
-// balance down, not up), so this one is hand-unrolled for
-// max efficiency. I have left the pristine non-unrolled
-// version present for clarity. (Yes, this is worth doing.) (srj)
-#if 1
-	UpdateModulePtr* pI = &m_sleepyUpdates[i];
-
-	// our children are i*2 and i*2+1
-  Int child = ((i)<<1)+1;
-	UpdateModulePtr* pChild = &m_sleepyUpdates[0] + child;
-	UpdateModulePtr* pSZ = &m_sleepyUpdates[0] + m_sleepyUpdates.size();	// yes, this is off the end.
-
-  while (pChild < pSZ)
-	{
-		// choose the higher-priority of the two children; we must be higher-pri than that.
-		if (pChild < pSZ-1 && isLowerPriority(*pChild, *(pChild+1)))
-		{
-      ++pChild;
-			++child;
-		}
-
-		// if we're higher-pri than our children, we're done.
-		if (!isLowerPriority(*pI, *pChild))
-		{
-			break;
-		}
-
-		// doh. swap with the highest-pri child we have.
-		UpdateModulePtr a = *pChild;
-		UpdateModulePtr b = *pI;
-
-		*pI = a;
-		*pChild = b;
-
-		a->friend_setIndexInLogic(i);
-		b->friend_setIndexInLogic(child);
-		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::HeapRebalances);
-
-		i = child;
-		pI = pChild;
-
-		child = ((i)<<1)+1;
-		pChild = &m_sleepyUpdates[0] + child;
-  }
-#else
-	// our children are i*2 and i*2+1
-	Int sz = m_sleepyUpdates.size();
-  Int child = ((i)<<1)+1;
-  while (child < sz)
-	{
-		// choose the higher-priority of the two children; we must be higher-pri than that.
-		if (child < sz-1 && isLowerPriority(m_sleepyUpdates[child], m_sleepyUpdates[child+1]))
-      ++child;
-
-		// if we're higher-pri than our children, we're done.
-		if (!isLowerPriority(m_sleepyUpdates[i], m_sleepyUpdates[child]))
-		{
-			break;
-		}
-
-		// doh. swap with the highest-pri child we have.
-		UpdateModulePtr a = m_sleepyUpdates[child];
-		UpdateModulePtr b = m_sleepyUpdates[i];
-
-		m_sleepyUpdates[i] = a;
-		m_sleepyUpdates[child] = b;
-
-		a->friend_setIndexInLogic(i);
-		b->friend_setIndexInLogic(child);
-		i = child;
-		child = ((i)<<1)+1;
-  }
-#endif
-	return i;
-}
-
-// ------------------------------------------------------------------------------------------------
 void GameLogic::rebalanceSleepyUpdate(Int i)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
-	i = rebalanceParentSleepyUpdate(i);
-	i = rebalanceChildSleepyUpdate(i);
+	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
+	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.rebalance(i);
 }
 
-// ------------------------------------------------------------------------------------------------
 void GameLogic::remakeSleepyUpdate()
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
-	Int parent = m_sleepyUpdates.size() / 2;
-  while (true)
-	{
-    rebalanceChildSleepyUpdate(parent);
-    if (parent == 0)
-			break;
-    --parent;
-  }
-
+	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.remake();
 	validateSleepyUpdate();
 }
 
-// ------------------------------------------------------------------------------------------------
 void GameLogic::pushSleepyUpdate(UpdateModulePtr u)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
 	DEBUG_ASSERTCRASH(u != nullptr, ("You may not pass null for sleepy update info"));
-
-	m_sleepyUpdates.push_back(u);
-	u->friend_setIndexInLogic(m_sleepyUpdates.size() - 1);
-
-	rebalanceParentSleepyUpdate(m_sleepyUpdates.size()-1);
+	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.push(u, sleepyKeyOf(u));
 }
 
-// ------------------------------------------------------------------------------------------------
 UpdateModulePtr GameLogic::peekSleepyUpdate() const
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
-	UpdateModulePtr u = m_sleepyUpdates.front();
+	UpdateModulePtr u = m_sleepyUpdates.top();
 	DEBUG_ASSERTCRASH(u->friend_getIndexInLogic() == 0, ("index mismatch: expected %d, got %d",0,u->friend_getIndexInLogic()));
 	return u;
 }
 
-// ------------------------------------------------------------------------------------------------
 void GameLogic::popSleepyUpdate()
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-
-	Int sz = m_sleepyUpdates.size();
-	if (sz == 0)
+	if (m_sleepyUpdates.empty())
 	{
 		DEBUG_CRASH(("should not happen"));
 		return;
 	}
-
-	m_sleepyUpdates[0]->friend_setIndexInLogic(-1);
-	if (sz > 1)
-	{
-		m_sleepyUpdates[0] = m_sleepyUpdates[sz-1];
-		m_sleepyUpdates[0]->friend_setIndexInLogic(0);
-		m_sleepyUpdates.pop_back();
-		rebalanceChildSleepyUpdate(0);
-	}
-	else
-	{
-		m_sleepyUpdates.pop_back();
-	}
+	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.popTop();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3599,7 +3427,7 @@ void GameLogic::friend_awakenUpdateModule(Object* obj, UpdateModulePtr u, Unsign
 			return;
 		}
 
-		if (m_sleepyUpdates[idx] != u)
+		if (m_sleepyUpdates.item(idx) != u)
 		{
 			RELEASE_CRASH("fatal error! sleepy update module index mismatch.");
 			return;
@@ -6705,8 +6533,7 @@ void GameLogic::loadPostProcess()
 				u->friend_setNextCallFrame(now);
 #endif
 			{
-				m_sleepyUpdates.push_back(u);
-				u->friend_setIndexInLogic(m_sleepyUpdates.size() - 1);
+				m_sleepyUpdates.append(u, sleepyKeyOf(u));
 			}
 
 		}

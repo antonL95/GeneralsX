@@ -113,6 +113,9 @@ public:
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+class UpdateModule;
+void friend_sleepyPriorityChanged(UpdateModule* u);
+
 class UpdateModuleData : public BehaviorModuleData
 {
 public:
@@ -200,6 +203,8 @@ public:
 		if (frame > UPDATE_SLEEP_FOREVER)
 			frame = UPDATE_SLEEP_FOREVER;
 		m_nextCallFrameAndPhase = (frame << 2) | getUpdatePhase();
+		if (m_indexInLogic >= 0)
+			friend_sleepyPriorityChanged(this);
 	}
 
 	UPDATEMODULE_FRIEND_DECLARATOR Int friend_getIndexInLogic() const

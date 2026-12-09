@@ -44,6 +44,7 @@
 #include <memory>
 #include <optional>
 #include "GameLogic/LogicSnapshot.h"
+#include "GameLogic/SleepyUpdateHeap.h"
 
 /*
 	At one time, we distinguished between sleepy and nonsleepy
@@ -55,6 +56,12 @@
 	code. (srj)
 */
 #define NO_ALLOW_NONSLEEPY_UPDATES
+
+struct SleepyUpdateHooks
+{
+	static void setIndex(UpdateModulePtr u, Int i);
+	static void moved();
+};
 
 // forward declarations
 class AudioEventRTS;
@@ -466,11 +473,12 @@ private:
 	void popSleepyUpdate();
 	void eraseSleepyUpdate(Int i);
 	void rebalanceSleepyUpdate(Int i);
-	Int rebalanceParentSleepyUpdate(Int i);
-	Int rebalanceChildSleepyUpdate(Int i);
 	void remakeSleepyUpdate();
 	void validateSleepyUpdate() const;
 	void verifySleepyUpdates(const char* phase) const;
+public:
+	void friend_sleepyPriorityChanged(UpdateModulePtr u);
+private:
 
 	bool onNewGame(GameMessage *msg);
 	bool onClearGameData(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
@@ -635,11 +643,7 @@ public:
 	Object* m_objList;																			///< All of the objects in the world.
 	ObjectPtrHash m_objHash;																///< Used for ObjectID lookups
 
-	// this is a vector, but is maintained as a priority queue.
-	// never modify it directly; please use the proper access methods.
-	// (for an excellent discussion of priority queues, please see:
-	// http://dogma.net/markn/articles/pq_stl/priority.htm)
-	std::vector<UpdateModulePtr> m_sleepyUpdates;
+	SleepyUpdateHeap<UpdateModulePtr, SleepyUpdateHooks> m_sleepyUpdates;
 
 #ifdef ALLOW_NONSLEEPY_UPDATES
 	// this is a plain old list, not a pq.
