@@ -5451,6 +5451,7 @@ void AISkirmishPlayer::xfer( Xfer *xfer )
 void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 {
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	const Bool crcPass = xfer->getXferMode() == XFER_CRC;
 	std::function<void(Xfer*)> tacticRequests;
 	if (loading || std::any_of(m_retailTargets.begin(), m_retailTargets.end(), [](const RetailTacticalTarget& target) {
 			return target.requests[0].maximum > 0 || target.requests[1].minimum > 0;
@@ -5696,6 +5697,13 @@ void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)
 			x->xferObjectID(&m_retailFlagTarget);
 		}, [this] {
 			m_retailFlagTarget = INVALID_ID;
+		}},
+		{"current-enemy", crcPass ? std::function<void(Xfer*)>() : std::function<void(Xfer*)>([this](Xfer* x) {
+			Int index = m_currentEnemy ? m_currentEnemy->getPlayerIndex() : -1;
+			x->xferInt(&index);
+			m_currentEnemy = index >= 0 ? ThePlayerList->getNthPlayer(index) : nullptr;
+		}), [this] {
+			m_currentEnemy = nullptr;
 		}},
 		{"skirmish-flag-idle", [this](Xfer* x) {
 			x->xferCoord3D(&m_retailFlagIdlePosition);
