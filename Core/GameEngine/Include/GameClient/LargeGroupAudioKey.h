@@ -18,6 +18,16 @@ std::int32_t matchedKeyIndex(const std::vector<Text>& keys, const std::vector<Te
 	return -1;
 }
 
+inline bool anyKeyMatched(const std::int32_t* row, std::size_t first, std::size_t end)
+{
+	for (std::size_t column = first; column < end; ++column)
+	{
+		if (row[column] >= 0)
+			return true;
+	}
+	return false;
+}
+
 template <class Text, class Equal>
 class LargeGroupAudioKeyMemo
 {

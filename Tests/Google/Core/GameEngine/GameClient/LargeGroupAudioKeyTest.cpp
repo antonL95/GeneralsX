@@ -113,3 +113,13 @@ TEST(LargeGroupAudioKey, ResetDropsRows)
 	memo.clear();
 	EXPECT_FALSE(memo.ready());
 }
+
+TEST(LargeGroupAudioKey, AnyKeyMatchedLooksOnlyInsideTheMapColumns)
+{
+	const std::int32_t row[] = {-1, -1, 2, -1, 0};
+	EXPECT_FALSE(anyKeyMatched(row, 0, 2));
+	EXPECT_TRUE(anyKeyMatched(row, 0, 3));
+	EXPECT_FALSE(anyKeyMatched(row, 3, 4));
+	EXPECT_TRUE(anyKeyMatched(row, 3, 5));
+	EXPECT_FALSE(anyKeyMatched(row, 2, 2));
+}

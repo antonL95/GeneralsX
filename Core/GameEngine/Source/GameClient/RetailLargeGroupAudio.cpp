@@ -70,6 +70,8 @@ struct AudioMap
 	UnsignedShort stop = 65535;
 	UnsignedInt handoff = LOGICFRAMES_PER_SECOND * 2;
 	Bool ignoreStealthed = TRUE;
+	std::size_t firstKeyColumn = 0;
+	std::size_t endKeyColumn = 0;
 };
 
 struct Unit
@@ -130,11 +132,13 @@ void prepareKeyMemo()
 	std::vector<const std::vector<AsciiString>*> columns;
 	for (auto& [name, map] : maps)
 	{
+		map.firstKeyColumn = columns.size();
 		for (Sound& sound : map.sounds)
 		{
 			sound.keyColumn = columns.size();
 			columns.push_back(&sound.keys);
 		}
+		map.endKeyColumn = columns.size();
 	}
 	keyMemo.reset(std::move(columns));
 }
@@ -734,7 +738,10 @@ void update()
 			continue;
 		std::vector<Unit> units;
 		std::copy_if(candidates.begin(), candidates.end(), std::back_inserter(units),
-			[&](const Unit& unit) { return matches(unit, map); });
+			[&](const Unit& unit)
+			{
+				return anyKeyMatched(unit.matchedKeys, map.firstKeyColumn, map.endKeyColumn) && matches(unit, map);
+			});
 		for (const Sound& sound : map.sounds)
 		{
 			Cells cells = tally(map, sound, units, extent);
