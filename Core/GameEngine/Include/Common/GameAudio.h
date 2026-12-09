@@ -165,6 +165,7 @@ class AudioManager : public SubsystemInterface
 
 		// device dependent stop, pause and resume
 		virtual void stopAudio( AudioAffect which ) = 0;
+		virtual void preloadAudioEvent( const AudioEventRTS& ) {}
 		virtual void pauseAudio( AudioAffect which ) = 0;
 		virtual void resumeAudio( AudioAffect which ) = 0;
 		virtual void resumeAudioFaded(AudioAffect which, UnsignedInt) { resumeAudio(which); }

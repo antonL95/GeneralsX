@@ -67,6 +67,8 @@
 #include "GameLogic/FPUControl.h"
 
 #include "Common/file.h"
+#include "Common/DecodedSampleCache.h"
+#include "WW3D2/RenderDevice.h"
 #include "VideoDevice/FFmpeg/FFmpegFile.h"
 
 #include <atomic>
@@ -117,6 +119,34 @@ struct AudioPcm
 	ma_uint32 frameBytes() const { return ma_get_bytes_per_frame(format, channels); }
 	ma_uint64 frames() const { return bytes.size() / frameBytes(); }
 };
+
+Bool decodeAudioPcm(const AsciiString& filename, AudioPcm& pcm);
+
+DecodedSampleCache<AudioPcm> g_sampleCache;
+
+Bool preloadSamplesOff()
+{
+	static const Bool off = []
+	{
+		const char* value = std::getenv("GENERALSX_PRELOAD_SET_OFF");
+		return value && *value && *value != '0';
+	}();
+	return off;
+}
+
+std::shared_ptr<const AudioPcm> decodeCached(const AsciiString& filename, Bool cacheable)
+{
+	if (cacheable && !preloadSamplesOff())
+		if (auto hit = g_sampleCache.find(filename.str()))
+			return hit;
+	Render::Note_Creation("snd", filename.str());
+	auto pcm = std::make_shared<AudioPcm>();
+	if (!decodeAudioPcm(filename, *pcm))
+		return nullptr;
+	if (cacheable && !preloadSamplesOff())
+		g_sampleCache.insert(filename.str(), pcm);
+	return pcm;
+}
 
 Bool decodeAudioPcm(const AsciiString& filename, AudioPcm& pcm)
 {
@@ -445,8 +475,19 @@ void MiniAudioManager::postProcessLoad()
 }
 
 //-------------------------------------------------------------------------------------------------
+void MiniAudioManager::preloadAudioEvent(const AudioEventRTS& event)
+{
+	const AudioEventInfo* info = event.getAudioEventInfo();
+	if (!info || info->m_soundType != AT_SoundEffect || (info->m_control & AC_LOOP) || info->m_sounds.empty())
+		return;
+	AudioEventRTS copy(event);
+	for (Int i = 0; i < static_cast<Int>(info->m_sounds.size()); ++i)
+		decodeCached(copy.getSoundVariantFilename(i), TRUE);
+}
+
 void MiniAudioManager::reset()
 {
+	g_sampleCache.clear();
 #if defined(_DEBUG) || defined(_INTERNAL)
 	dumpAllAssetsUsed();
 	m_allEventsLoaded.clear();
@@ -715,8 +756,9 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 		return;
 	}
 
-	AudioPcm pcm;
-	if (!decodeAudioPcm(fileToPlay, pcm)) {
+	const Bool cacheable = info->m_soundType == AT_SoundEffect && !(info->m_control & AC_LOOP);
+	const std::shared_ptr<const AudioPcm> pcmHolder = decodeCached(fileToPlay, cacheable);
+	if (!pcmHolder) {
 		if (m_headlessVirtualPlayback) {
 			std::fprintf(stderr, "AUDIO TRACE cannot decode event=%s\n", event->getEventName().str());
 			std::abort();
@@ -725,6 +767,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 		releasePlayingAudio(audio);
 		return;
 	}
+	const AudioPcm& pcm = *pcmHolder;
 
 	const auto portionToPlay = event->getNextPlayPortion();
 	if (!req->m_isContinuation && info->m_soundType == AT_SoundEffect && (info->m_control & AC_LOOP) &&

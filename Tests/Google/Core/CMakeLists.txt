@@ -37,6 +37,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RetailGameTextTest.cpp
     GameEngine/Common/RetailTestCommandRegistryTest.cpp
     GameEngine/Common/INIMathTest.cpp
+    GameEngine/Common/DecodedSampleCacheTest.cpp
     GameEngine/Common/RetailStrategicChoiceTest.cpp
     GameEngine/Common/INIPreprocessorTest.cpp
     GameEngine/Common/INILegacyLinesTest.cpp
@@ -68,6 +69,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WW3D2/W3dBfmeChunksTest.cpp
     Libraries/WW3D2/MeshLoadLimitsTest.cpp
+    Libraries/WW3D2/MissingRenderObjectCacheTest.cpp
     Libraries/WW3D2/DynamicBufferLimitsTest.cpp
     Libraries/WW3D2/W3dNameCopyTest.cpp
     Libraries/WW3D2/W3dFxMaterialTest.cpp

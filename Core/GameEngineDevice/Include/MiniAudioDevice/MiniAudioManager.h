@@ -117,6 +117,7 @@ public:
 	virtual void *getDevice(void) { return &m_engine; }
 
 	virtual void stopAudio(AudioAffect which);
+	virtual void preloadAudioEvent(const AudioEventRTS& event) override;
 	virtual void pauseAudio(AudioAffect which);
 	virtual void resumeAudio(AudioAffect which);
 	void resumeAudioFaded(AudioAffect which, UnsignedInt milliseconds) override;

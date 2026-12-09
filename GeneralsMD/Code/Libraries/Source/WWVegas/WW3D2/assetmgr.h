@@ -37,6 +37,8 @@
 
 #pragma once
 
+#include "WW3D2/MissingNameSet.h"
+
 #include "WWLib/always.h"
 #include "WWLib/Vector.h"
 #include "htreemgr.h"
@@ -217,6 +219,7 @@ public:
 	** Get rid of all of the currently loaded assets
 	*/
 	virtual void						Free_Assets();
+	void								Clear_Missing_Render_Objects();
 
 	/*
 	**	Release any assets that only the asset manager has a reference to.
@@ -261,6 +264,7 @@ public:
 //	virtual AssetIterator *			Create_Texture_Iterator();
 
 	std::unique_lock<std::recursive_mutex> Lock_Assets() { return std::unique_lock<std::recursive_mutex>(AssetMutex); }
+	MissingNameSet MissingRenderObjects;
 	HashTemplateClass<StringClass,TextureClass*>& Texture_Hash() { return TextureHash; }
 
 	static void Log_Texture_Statistics();

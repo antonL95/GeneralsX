@@ -834,6 +834,22 @@ bool WW3DAssetManager::Load_Prototype(ChunkLoadClass & cload)
  * HISTORY:                                                                                    *
  *   12/21/97   GTH : Created.                                                                 *
  *=============================================================================================*/
+static bool Preload_Set_Off()
+{
+	static const bool off = []
+	{
+		const char *value = std::getenv("GENERALSX_PRELOAD_SET_OFF");
+		return value && *value && *value != '0';
+	}();
+	return off;
+}
+
+void WW3DAssetManager::Clear_Missing_Render_Objects()
+{
+	const auto lock = Lock_Assets();
+	MissingRenderObjects.Clear();
+}
+
 RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 {
 	RT_ACCESS_WRITE("WW3DAssetManager.caches");
@@ -844,6 +860,9 @@ RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 	// Try to find a prototype
 	PrototypeClass * proto = Find_Prototype(name);
 	++Counters.RenderObjCreates;
+
+	if (proto == nullptr && MissingRenderObjects.Contains(name))
+		return nullptr;
 
 	if (WW3D_Load_On_Demand && proto == nullptr) {
 		++Counters.RenderObjDemandLoads;
@@ -878,6 +897,8 @@ RenderObjClass * WW3DAssetManager::Create_Render_Obj(const char * name)
 			}
 			AssetStatusClass::Peek_Instance()->Report_Missing_RObj(name);
 		}
+		if (WW3D_Load_On_Demand && name[0] != '#' && !Preload_Set_Off())
+			MissingRenderObjects.Add(name);
 		return nullptr;		// Failed to find a prototype
 	}
 

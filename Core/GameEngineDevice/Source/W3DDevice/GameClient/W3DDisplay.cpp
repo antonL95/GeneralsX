@@ -1516,6 +1516,8 @@ void W3DDisplay::clearPrepared2D()
 
 void W3DDisplay::reset()
 {
+	if( m_assetManager )
+		m_assetManager->Clear_Missing_Render_Objects();
 	clearPrepared2D();
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->clearRenderCamera();
@@ -5244,6 +5246,7 @@ void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>&
 	if( m_assetManager == nullptr )
 		return;
 
+	m_assetManager->Clear_Missing_Render_Objects();
 	RenderThreadQuiesceScope quiesce( this );
 	const W3DLayerBuffers::PreloadTotals gpuBefore = m_layerFrame ? m_layerFrame->Buffers().Preload_Totals() : W3DLayerBuffers::PreloadTotals();
 	const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();

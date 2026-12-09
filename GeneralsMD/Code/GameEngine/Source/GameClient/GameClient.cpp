@@ -502,6 +502,9 @@ void GameClient::init()
 /** Reset the game client for a new game */
 void GameClient::reset()
 {
+	m_preloadReached.clear();
+	m_preloadMissed.clear();
+	m_preloadTracing = FALSE;
 	flushDeferredDestroyDrawables();
 	m_scriptWorldLight = {};
 	m_clientLuaEvents.reset();
@@ -1264,6 +1267,7 @@ class FactionReach : public PreloadSink
 public:
 	std::vector<const ThingTemplate*> templates;
 	std::vector<AsciiString> textures;
+	std::vector<const WeaponTemplate*> weapons;
 
 	void addTemplate( const ThingTemplate* thingTemplate ) override
 	{
@@ -1281,6 +1285,7 @@ public:
 	{
 		if( weapon == nullptr || !m_weapons.insert( weapon ).second )
 			return;
+		weapons.push_back( weapon );
 		addTemplate( weapon->getProjectileTemplate() );
 		addTemplateNamed( weapon->getProjectileStreamName() );
 		addTemplateNamed( weapon->getLaserName() );
@@ -1377,6 +1382,14 @@ private:
 };
 }
 
+void GameClient::notePreloadMiss( const ThingTemplate* thingTemplate )
+{
+	if( !m_preloadTracing || thingTemplate == nullptr || m_preloadReached.count( thingTemplate ) != 0 )
+		return;
+	if( m_preloadMissed.insert( thingTemplate ).second )
+		std::fprintf( stderr, "PRELOAD miss template=%s frame=%u\n", thingTemplate->getName().str(), TheGameLogic ? TheGameLogic->getFrame() : 0u );
+}
+
 void GameClient::preloadFactionAssets()
 {
 	if( TheDisplay == nullptr || ThePlayerList == nullptr || TheThingFactory == nullptr || TheRetailCommandCatalog == nullptr )
@@ -1405,6 +1418,17 @@ void GameClient::preloadFactionAssets()
 			reach.addTemplate( tTemplate );
 	}
 
+	static const bool setOff = []
+	{
+		const char* value = std::getenv( "GENERALSX_PRELOAD_SET_OFF" );
+		return value && *value && *value != '0';
+	}();
+	if( !setOff )
+	{
+		for( Drawable* draw = firstDrawable(); draw; draw = draw->getNextDrawable() )
+			reach.addTemplate( draw->getTemplate() );
+	}
+
 	for( size_t next = 0; next < reach.templates.size(); ++next )
 	{
 		const ThingTemplate* tTemplate = reach.templates[next];
@@ -1425,6 +1449,51 @@ void GameClient::preloadFactionAssets()
 		std::fprintf( stderr, "PRELOAD textures=%zu ms=%.1f cpu_ms=%.1f\n", reach.textures.size(), ms, 1000.0 * static_cast<double>( std::clock() - texturesCpuStarted ) / CLOCKS_PER_SEC );
 	}
 	TheDisplay->preloadTemplateAssets( reach.templates );
+	m_preloadReached.clear();
+	m_preloadReached.insert( reach.templates.begin(), reach.templates.end() );
+	m_preloadMissed.clear();
+	m_preloadTracing = std::getenv( "GENERALSX_SPIKE_LOG_MS" ) != nullptr;
+	if( setOff )
+		return;
+
+	std::unordered_set<std::string> images;
+	const auto preloadImage = [&images]( const Image* image )
+	{
+		if( image == nullptr )
+			return;
+		const AsciiString file = image->getFilename();
+		if( file.isNotEmpty() && images.insert( file.str() ).second )
+			TheDisplay->preloadTextureAssets( file );
+	};
+	std::unordered_set<const AudioEventInfo*> sounds;
+	const auto preloadSound = [&sounds]( const AudioEventRTS* event )
+	{
+		if( TheAudio == nullptr || event == nullptr )
+			return;
+		const AudioEventInfo* info = event->getAudioEventInfo();
+		if( info != nullptr && sounds.insert( info ).second )
+			TheAudio->preloadAudioEvent( *event );
+	};
+	for( std::vector<const ThingTemplate*>::const_iterator it = reach.templates.begin(); it != reach.templates.end(); ++it )
+	{
+		const ThingTemplate* tTemplate = *it;
+		preloadImage( tTemplate->getButtonImage() );
+		preloadImage( tTemplate->getSelectedPortraitImage() );
+		const AsciiString& commandSetName = tTemplate->friend_getCommandSetString();
+		const CommandSet* commandSet = commandSetName.isEmpty() ? nullptr : TheRetailCommandCatalog->findCommandSet( commandSetName );
+		for( Int slot = 0; commandSet != nullptr && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot )
+		{
+			const CommandButton* button = commandSet->getCommandButton( slot );
+			if( button != nullptr )
+				preloadImage( button->getButtonImage() );
+		}
+		for( Int type = 0; type < TTAUDIO_COUNT; ++type )
+			preloadSound( tTemplate->getRetailAudio( static_cast<ThingTemplateAudioType>( type ) ) );
+	}
+	for( std::vector<const WeaponTemplate*>::const_iterator it = reach.weapons.begin(); it != reach.weapons.end(); ++it )
+		preloadSound( &( *it )->getFireSound() );
+	if( std::getenv( "GENERALSX_SPIKE_LOG_MS" ) != nullptr )
+		std::fprintf( stderr, "PRELOAD images=%zu\nPRELOAD sounds=%zu\n", images.size(), sounds.size() );
 }
 
 //-------------------------------------------------------------------------------------------------

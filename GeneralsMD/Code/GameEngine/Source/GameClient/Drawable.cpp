@@ -380,6 +380,8 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 
 	// assign status bits before anything else can be done
 	m_status = statusBits;
+	if( TheGameClient )
+		TheGameClient->notePreloadMiss( thingTemplate );
 
 	m_nextDrawable = nullptr;
 	m_prevDrawable = nullptr;

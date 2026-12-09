@@ -28,6 +28,8 @@
 
 #pragma once
 
+#include <unordered_set>
+
 #include "Common/GameType.h"
 #include "Common/MessageStream.h"		// for GameMessageTranslator
 #include "Common/Snapshot.h"
@@ -157,6 +159,7 @@ public:
 
   virtual void preloadAssets( TimeOfDay timeOfDay );									///< preload assets
 	void preloadFactionAssets();
+	void notePreloadMiss( const ThingTemplate* thingTemplate );
 
 	virtual Drawable *getDrawableList() { return m_drawableList; }
 
@@ -181,6 +184,9 @@ protected:
 
 	Drawable *m_drawableList;																		///< All of the drawables in the world
 	std::vector<Drawable *> m_deferredDestroyDrawables;
+	std::unordered_set<const ThingTemplate*> m_preloadReached;
+	std::unordered_set<const ThingTemplate*> m_preloadMissed;
+	Bool m_preloadTracing = FALSE;
 	DrawablePtrHash m_drawableHash;															///< Used for DrawableID lookups
 
 	DrawableID m_nextDrawableID;																///< For allocating drawable id's
