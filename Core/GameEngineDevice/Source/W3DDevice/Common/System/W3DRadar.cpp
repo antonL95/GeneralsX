@@ -718,9 +718,9 @@ void W3DRadar::drawIcons( Int pixelX, Int pixelY, Int width, Int height )
 	Player *player = rts::getObservedOrLocalPlayer();
 	for (RadarObject *heroObj = m_localObjectList; heroObj; heroObj = heroObj->friend_getNext())
 	{
-		const Object *obj = heroObj->friend_getObject();
+		const Object *obj = heroObj->getObject();
 
-		if (!obj->isHero())
+		if (!obj || !obj->isHero())
 			continue;
 
 		if (!canRenderObject(heroObj, player))
@@ -957,7 +957,7 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 		return false;
 	}
 
-	const Object *obj = rObj->friend_getObject();
+	const Object *obj = rObj->getObject();
 
 	//
 	// check for shrouded status
@@ -1065,7 +1065,9 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, void *pBits, Int p
 
 	for( const RadarObject *rObj = listHead; rObj; rObj = rObj->friend_getNext() )
 	{
-		const Object *obj = rObj->friend_getObject();
+		const Object *obj = rObj->getObject();
+		if (!obj)
+			continue;
 		StealthUpdate* stealth = retail ? obj->getStealth() : nullptr;
 		const ThingTemplate* disguise = stealth ? stealth->getDisguisedTemplate() : nullptr;
 		if (retail)

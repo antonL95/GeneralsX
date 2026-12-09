@@ -99,9 +99,7 @@ public:
 	void setColor( Color c ) { m_color = c; }
 	Color getColor() const { return m_color; }
 
-	void friend_setObject( Object *obj ) { m_object = obj; }
-	Object *friend_getObject() { return m_object; }
-	const Object *friend_getObject() const { return m_object; }
+	Object *getObject() const;
 	void friend_setObjectID( ObjectID id ) { m_objectID = id; }
 	ObjectID getObjectID() const { return m_objectID; }
 
@@ -121,7 +119,6 @@ protected:
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
 
-	Object *m_object;				///< the object
 	ObjectID m_objectID = INVALID_ID;
 	RadarObject *m_next;		///< next radar object
 	Color m_color;					///< color to draw for this object on the radar
@@ -203,6 +200,7 @@ public:
 	virtual Bool addObject( Object *obj ); ///< add object to radar
 	virtual Bool removeObject( Object *obj ); ///< remove object from radar
 	Bool removeObjectByID( ObjectID id );
+	Bool isListed( ObjectID id ) const;
 
 	// radar options
 	void hide( Int playerIndex, Bool hide ) { m_radarHidden[playerIndex] = hide; } ///< hide/show the radar

@@ -750,15 +750,12 @@ void LogicEventPlayer::play(const RadarObjectLifecycle& radar)
 			TheRadar->addObject(object);
 		break;
 	case Kind::Remove:
-		if (Object* object = TheGameLogic->findObjectByID(radar.objectID))
-			TheRadar->removeObject(object);
-		else
-			TheRadar->removeObjectByID(radar.objectID);
+		TheRadar->removeObjectByID(radar.objectID);
 		break;
 	case Kind::Refresh:
 		if (Object* object = TheGameLogic->findObjectByID(radar.objectID))
 		{
-			TheRadar->removeObject(object);
+			TheRadar->removeObjectByID(radar.objectID);
 			TheRadar->addObject(object);
 		}
 		break;

@@ -86,7 +86,6 @@ void Radar::deleteListResources()
 RadarObject::RadarObject()
 {
 
-	m_object = nullptr;
 	m_next = nullptr;
 	m_color = GameMakeColor( 255, 255, 255, 255 );
 
@@ -101,14 +100,21 @@ RadarObject::~RadarObject()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+Object *RadarObject::getObject() const
+{
+	return TheGameLogic ? TheGameLogic->findObjectByID( m_objectID ) : nullptr;
+}
+
 void RadarObject::updateShroudStatus( Int playerIndex )
 {
-	m_shroudStatus = m_object->getShroudedStatus( playerIndex );
+	if( const Object *object = getObject() )
+		m_shroudStatus = object->getShroudedStatus( playerIndex );
 }
 
 Bool RadarObject::isTemporarilyHidden() const
 {
-	Drawable* draw = m_object->getDrawable();
+	const Object *object = getObject();
+	Drawable* draw = object ? object->getDrawable() : nullptr;
 
 	if (draw == nullptr || draw->getStealthLook() == STEALTHLOOK_INVISIBLE || draw->isDrawableEffectivelyHidden())
 		return true;
@@ -138,13 +144,13 @@ void RadarObject::xfer( Xfer *xfer )
 	xfer->xferVersion( &version, currentVersion );
 
 	// object id
-	ObjectID objectID = m_object ? m_object->getID() : INVALID_ID;
+	ObjectID objectID = m_objectID;
 	xfer->xferObjectID( &objectID );
 	if( xfer->getXferMode() == XFER_LOAD )
 	{
 
-		m_object = TheGameLogic->findObjectByID( objectID );
-		if( m_object == nullptr )
+		Object *object = TheGameLogic->findObjectByID( objectID );
+		if( object == nullptr )
 		{
 
 			DEBUG_CRASH(( "RadarObject::xfer - Unable to find object for radar data" ));
@@ -153,7 +159,7 @@ void RadarObject::xfer( Xfer *xfer )
 		}
 
 		m_objectID = objectID;
-		m_object->setOnRadar( TRUE );
+		object->setOnRadar( TRUE );
 
 	}
 
@@ -384,7 +390,6 @@ Bool Radar::addObject( Object *obj )
 
 	newObj = newInstance(RadarObject);
 
-	newObj->friend_setObject( obj );
 	newObj->friend_setObjectID( obj->getID() );
 
 	assignObjectColorToRadarObject( newObj, obj );
@@ -410,7 +415,7 @@ Bool Radar::deleteFromList( Object *obj, RadarObject **list )
 	for( radarObject = *list; radarObject; radarObject = radarObject->friend_getNext() )
 	{
 
-		if( radarObject->friend_getObject() == obj )
+		if( radarObject->getObjectID() == obj->getID() )
 		{
 
 			if( prevObject == nullptr )
@@ -458,6 +463,15 @@ Bool Radar::removeObject( Object *obj )
 	if( deleteFromList( obj, &m_localObjectList ) == TRUE )
 		return TRUE;
 	return deleteFromList( obj, &m_objectList );
+}
+
+Bool Radar::isListed( ObjectID id ) const
+{
+	for( const RadarObject *list : { m_objectList, m_localObjectList } )
+		for( const RadarObject *entry = list; entry; entry = entry->friend_getNext() )
+			if( entry->getObjectID() == id )
+				return TRUE;
+	return FALSE;
 }
 
 Bool Radar::removeObjectByID( ObjectID id )
@@ -721,7 +735,7 @@ Object *Radar::searchListForRadarLocationMatch( RadarObject *listHead, ICoord2D 
 	{
 
 		// get object
-		Object *obj = radarObject->friend_getObject();
+		Object *obj = radarObject->getObject();
 
 		// sanity
 		if( obj == nullptr )
@@ -1321,7 +1335,8 @@ static void xferRadarObjectList( Xfer *xfer, RadarObject **head )
 			// so just ignore 'em if possible.
 			for( radarObject = *head; radarObject; radarObject = radarObject->friend_getNext() )
 			{
-				if (!radarObject->friend_getObject()->isDestroyed())
+				const Object *listed = radarObject->getObject();
+				if (listed && !listed->isDestroyed())
 				{
 					DEBUG_CRASH(( "xferRadarObjectList - List head should be null, or contain only destroyed objects" ));
 					throw SC_INVALID_DATA;
@@ -1488,6 +1503,12 @@ Bool Radar::isPriorityVisible( RadarPriorityType priority )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+static RadarPriorityType radarPriorityOf( const RadarObject *radarObject )
+{
+	const Object *object = radarObject->getObject();
+	return object ? object->getRadarPriority() : RADAR_PRIORITY_INVALID;
+}
+
 void Radar::linkRadarObject( RadarObject *newObj, RadarObject **list )
 {
 	if( *list == nullptr )
@@ -1497,7 +1518,7 @@ void Radar::linkRadarObject( RadarObject *newObj, RadarObject **list )
 		return;
 	}
 
-	RadarPriorityType newPriority = newObj->friend_getObject()->getRadarPriority();
+	RadarPriorityType newPriority = radarPriorityOf( newObj );
 	RadarPriorityType prevPriority;
 	RadarPriorityType currPriority;
 	RadarObject *currObject;
@@ -1514,7 +1535,7 @@ void Radar::linkRadarObject( RadarObject *newObj, RadarObject **list )
 		nextObject = currObject->friend_getNext();
 
 		// get the priority of this entry in the list (currPriority)
-		currPriority = currObject->friend_getObject()->getRadarPriority();
+		currPriority = radarPriorityOf( currObject );
 
 		//
 		// if there is no previous object, or the previous priority is less than the
