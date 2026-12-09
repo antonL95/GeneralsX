@@ -48,6 +48,7 @@ public:
 	const CacheEntry *shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error);
 	std::optional<FixedProgram> fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error);
 	static void fixedConstants(const FixedDrawState &state, bool pixelShaderBound, Constants &vertex, Constants &pixel);
+	const CacheEntry *entryForKey(const CacheKey &key) const { return m_cache.find(key); }
 	bool save(std::string &error);
 	const LibraryStats &stats() const { return m_stats; }
 	void setWriter(SpirvWriter writer) { m_writer = writer; }

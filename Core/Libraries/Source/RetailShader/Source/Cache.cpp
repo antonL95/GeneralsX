@@ -250,6 +250,7 @@ const CacheEntry *TranslationCache::find(const CacheKey &key) const
 
 CacheEntry &TranslationCache::insert(const CacheKey &key, CacheEntry entry)
 {
+	entry.key = key;
 	return m_entries.insert_or_assign(key, std::move(entry)).first->second;
 }
 
@@ -322,6 +323,7 @@ bool TranslationCache::deserialize(std::span<const uint8_t> bytes, std::string &
 			entry.translation.spirv = reader.words();
 			entry.translation.shaderInterface = readInterface(reader);
 			entry.binary = reader.bytes();
+			entry.key = key;
 			entries.insert_or_assign(key, std::move(entry));
 		}
 		if (!reader.done())

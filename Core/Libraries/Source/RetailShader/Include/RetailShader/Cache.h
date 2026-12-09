@@ -39,6 +39,7 @@ struct CacheEntry
 {
 	Translation translation;
 	std::vector<uint8_t> binary;
+	CacheKey key;
 };
 
 CacheKey cacheKey(std::span<const uint32_t> tokens, const Options &options);

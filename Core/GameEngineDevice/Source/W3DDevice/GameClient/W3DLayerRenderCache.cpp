@@ -1,9 +1,13 @@
 #include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 
+#include "RetailShader/Cache.h"
 #include "RetailShader/FixedFunction.h"
+#include "RetailShader/ShaderLibrary.h"
 #include "WW3D2/RenderEffectLayouts.h"
+#include "WW3D2/RenderPipelineList.h"
 
 #include <algorithm>
+#include <chrono>
 #include <string_view>
 #include <utility>
 
@@ -47,7 +51,10 @@ Render::VertexLayoutId W3DLayerRenderCache::Layout(const Render::VertexLayoutDes
 
 	const auto id = Device.Create_Vertex_Layout(desc);
 	if (id)
+	{
 		Layouts.emplace_back(desc, id);
+		Pipelines.Name_Layout(id, desc);
+	}
 	return id;
 }
 
@@ -108,6 +115,78 @@ Render::ShaderId W3DLayerRenderCache::Shader(Render::ShaderStage stage, std::uin
 	desc.sourceHash = sourceHash;
 	desc.label = label;
 	return Shader(desc, error);
+}
+
+namespace
+{
+Render::ShaderStamp Stamp_Of(const RetailShader::CacheKey &key)
+{
+	return {key.bytecode, key.check, key.tokens, key.options};
+}
+
+RetailShader::CacheKey Key_Of(const Render::ShaderStamp &stamp)
+{
+	RetailShader::CacheKey key;
+	key.bytecode = stamp[0];
+	key.check = stamp[1];
+	key.tokens = static_cast<std::uint32_t>(stamp[2]);
+	key.options = stamp[3];
+	return key;
+}
+}
+
+Render::ShaderId W3DLayerRenderCache::Shader(Render::ShaderStage stage, std::uint64_t sourceHash,
+	const RetailShader::CacheEntry &entry, const char *label, std::string *error) const
+{
+	const auto id = Shader(stage, sourceHash, entry.translation, label, error);
+	if (id)
+		Pipelines.Name_Shader(id, Stamp_Of(entry.key));
+	return id;
+}
+
+Render::RecipeWarmResult W3DLayerRenderCache::Warm_Recipes(const RetailShader::ShaderLibrary &library,
+	const std::vector<Render::PipelineRecipe> &recipes, std::vector<std::string> *errors) const
+{
+	const auto resolveShader = [&](const Render::ShaderStamp &stamp) -> Render::ShaderId {
+		const RetailShader::CacheKey key = Key_Of(stamp);
+		const RetailShader::CacheEntry *entry = library.entryForKey(key);
+		if (!entry)
+			return {};
+		const auto stage = entry->translation.shaderInterface.pixel ? Render::ShaderStage::Pixel : Render::ShaderStage::Vertex;
+		std::string error;
+		return Shader(stage, key.bytecode, *entry, "warm", &error);
+	};
+	const auto resolveLayout = [this](const Render::VertexLayoutDesc &desc) { return Layout(desc); };
+	return Pipelines.Warm_Recipes(recipes, resolveShader, resolveLayout, errors);
+}
+
+W3DPipelineListLoad W3DLayerRenderCache::Load_List(const std::filesystem::path &path,
+	const RetailShader::ShaderLibrary &library) const
+{
+	W3DPipelineListLoad result;
+	const auto started = std::chrono::steady_clock::now();
+	std::error_code code;
+	result.found = std::filesystem::exists(path, code);
+	if (result.found)
+	{
+		const auto recipes = Render::Load_Pipeline_List(path, RetailShader::translatorVersion, result.error);
+		if (recipes)
+		{
+			result.loaded = recipes->size();
+			std::vector<std::string> errors;
+			result.warm = Warm_Recipes(library, *recipes, &errors);
+			if (!errors.empty())
+				result.error = errors.front();
+		}
+	}
+	result.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+	return result;
+}
+
+bool W3DLayerRenderCache::Save_List(const std::filesystem::path &path, std::size_t &saved, std::string &error) const
+{
+	saved = Pipelines.Recipes().size();
+	return Render::Save_Pipeline_List(path, Pipelines.Recipes(), RetailShader::translatorVersion, error);
 }
 
 W3DLayerRenderCache::FixedShader W3DLayerRenderCache::Fixed_Vertex(

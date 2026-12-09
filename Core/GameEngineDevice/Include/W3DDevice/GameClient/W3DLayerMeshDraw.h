@@ -18,6 +18,7 @@ class W3DLayerTextures;
 namespace RetailShader
 {
 struct Translation;
+struct CacheEntry;
 }
 
 class W3DLayerMeshDraw final : public DX8MeshDrawObserver, public RetailFX::LayerMeshObserver
@@ -99,7 +100,7 @@ private:
 	bool Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 		Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 		std::uint8_t stencilReference);
-	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::Translation &source,
+	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::CacheEntry &source,
 		std::string &error);
 
 	Render::Device &Device;

@@ -711,7 +711,7 @@ std::optional<W3DLayerMeshDraw::Geometry> W3DLayerMeshDraw::Resolve_Geometry(con
 }
 
 Render::ShaderId W3DLayerMeshDraw::Shader(Render::ShaderStage stage, std::uint64_t key,
-	const RetailShader::Translation &source, std::string &error)
+	const RetailShader::CacheEntry &source, std::string &error)
 {
 	auto [found, inserted] = Shaders.try_emplace({stage, key});
 	if (inserted)
@@ -830,8 +830,8 @@ bool W3DLayerMeshDraw::Draw_Sorted_Effect(const DX8MeshDraw &draw, const Geometr
 		return Refuse("sorted-effect-layout-or-viewport");
 
 	Render::PipelineDesc base;
-	base.vertexShader = Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(program.vertex.tokens), vertex->translation, error);
-	base.pixelShader = Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(program.pixel.tokens), pixel->translation, error);
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, RetailShader::bytecodeHash(program.vertex.tokens), *vertex, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, RetailShader::bytecodeHash(program.pixel.tokens), *pixel, error);
 	if (!base.vertexShader || !base.pixelShader)
 		return Refuse("sorted-effect-shader", error);
 	base.vertexLayout = program.layout;
@@ -1040,8 +1040,8 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
 	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
 	Render::PipelineDesc base;
-	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, vertex->translation, error);
-	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, pixel->translation, error);
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, *vertex, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, *pixel, error);
 	if (!base.vertexShader || !base.pixelShader)
 		return Refuse("normalmapped-shader", error);
 	auto [layout, inserted] = EffectLayouts.try_emplace(std::pair{base.vertexShader.value, draw.defaultMesh});
@@ -1268,8 +1268,8 @@ bool W3DLayerMeshDraw::Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticle
 	const auto vertexHash = RetailShader::bytecodeHash(draw.vertex.tokens);
 	const auto pixelHash = RetailShader::bytecodeHash(draw.pixel.tokens);
 	Render::PipelineDesc base;
-	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, vertex->translation, error);
-	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, pixel->translation, error);
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, vertexHash, *vertex, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, pixelHash, *pixel, error);
 	if (!base.vertexShader || !base.pixelShader)
 		return Refuse("gpu-particle-shader", error);
 	auto [layout, inserted] = GpuParticleLayouts.try_emplace(base.vertexShader.value);
@@ -1419,10 +1419,10 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	}
 
 	Render::PipelineDesc base;
-	base.vertexShader = Shader(Render::ShaderStage::Vertex, program->vertexKey, vertexShader, error);
+	base.vertexShader = Shader(Render::ShaderStage::Vertex, program->vertexKey, *program->vertex, error);
 	if (!base.vertexShader)
 		return Refuse("vertex-shader", error);
-	base.pixelShader = Shader(Render::ShaderStage::Pixel, program->pixelKey, pixelShader, error);
+	base.pixelShader = Shader(Render::ShaderStage::Pixel, program->pixelKey, *program->pixel, error);
 	if (!base.pixelShader)
 		return Refuse("pixel-shader", error);
 	base.vertexLayout = layout;
