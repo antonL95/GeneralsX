@@ -146,7 +146,7 @@ void writeObject(const Rows& rows, const Object& object)
 	if (const BodyModuleInterface* body = object.getBodyModule())
 		rows.number("object", name, "max_health", body->getMaxHealth());
 	rows.number("object", name, "vision", object.getVisionRange());
-	rows.number("object", name, "shroud", object.getShroudClearingRange());
+	rows.number("object", name, "shroud", type.friend_calcShroudClearingRange());
 	rows.number("object", name, "command_points", type.getRotWKObjectData().commandPoints);
 	rows.number("object", name, "bounty", type.getRotWKObjectData().bountyValue);
 	rows.number("object", name, "buildable", static_cast<Int>(type.getBuildable()));
