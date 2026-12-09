@@ -24,5 +24,5 @@ cd /game-install/rotwk
 status=0
 timeout --signal=INT --kill-after=10 "${WINDOWED_TIMEOUT:-300}" xvfb-run -a -s "-screen 0 1280x720x24" \
     "$build/GeneralsMD/GeneralsXZH" -win -xres 1280 -yres 720 -noFPSLimit -noaudio -nomusic -noshellmap \
-    -mod "$aotr" -bfme2 "$bfme2" -file "$map" "$@" > "$log" 2>&1 || status=$?
+    -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" -file "$map" "$@" > "$log" 2>&1 || status=$?
 exit "$status"
