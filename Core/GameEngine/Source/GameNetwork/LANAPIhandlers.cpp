@@ -363,11 +363,9 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 
 			if (RetailFileLayers::enabled())
 			{
-				const Int peerRate = msg->GameToJoin.logicRate > 0 ? msg->GameToJoin.logicRate : LogicRate::DEFAULT_FRAMES_PER_SECOND;
-				if (peerRate != LOGICFRAMES_PER_SECOND)
+				if (!LogicRate::matchesBuild(msg->GameToJoin.logicRate))
 				{
-					std::fprintf(stderr, "Refusing LAN join: peer logic rate %d Hz does not match host %d Hz\n",
-						peerRate, LOGICFRAMES_PER_SECOND);
+					std::fprintf(stderr, "Refusing LAN join: the peer runs an older build; both players need a 5 Hz build\n");
 					std::fflush(stderr);
 					reply.messageType = LANMessage::MSG_JOIN_DENY;
 					reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;

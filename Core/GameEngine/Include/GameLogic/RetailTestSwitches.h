@@ -23,6 +23,8 @@ public:
 	static void traceFXPosition(const void* list, const Coord3D* primary);
 	static void traceAudioEvent(const AudioEventRTS& event);
 	static UnsignedByte logicSaveVersion(UnsignedByte version);
+	static UnsignedByte gameStateSaveVersion(UnsignedByte version);
+	static Int replayLogicRate(Int rate);
 	static void loadMapINIParticles();
 	static void frameStart(UnsignedInt frame);
 	static void exitSkirmish(UnsignedInt frame);

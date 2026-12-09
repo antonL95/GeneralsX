@@ -96,6 +96,8 @@ enum SaveFileType CPP_11(: Int)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+inline constexpr Int RETAIL_SAVE_VERSION = 6;
+
 class SaveGameInfo
 {
 
@@ -113,7 +115,7 @@ public:
 	UnicodeString description;				// user description for save game file
 	SaveFileType saveFileType;
 	AsciiString missionMapName;
-	Int logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
+	Int saveVersion = 0;
 
 };
 

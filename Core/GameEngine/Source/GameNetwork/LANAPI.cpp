@@ -761,10 +761,10 @@ void LANAPI::RequestGameJoin( LANGameInfo *game, UnsignedInt ip /* = 0 */ )
 		return;
 	}
 
-	if (RetailFileLayers::enabled() && game->getLogicFramesPerSecond() != LOGICFRAMES_PER_SECOND)
+	if (RetailFileLayers::enabled() && !LogicRate::matchesBuild(game->getLogicFramesPerSecond()))
 	{
-		std::fprintf(stderr, "Refusing to join game: host logic rate %d Hz does not match engine %d Hz\n",
-			game->getLogicFramesPerSecond(), LOGICFRAMES_PER_SECOND);
+		std::fprintf(stderr, "Refusing to join '%ls': the host runs an older build; both players need a 5 Hz build\n",
+			game->getName().str());
 		std::fflush(stderr);
 		OnGameJoin( RET_CRC_MISMATCH, nullptr );
 		return;

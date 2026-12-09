@@ -437,6 +437,20 @@ UnsignedByte RetailTestSwitches::logicSaveVersion(UnsignedByte version)
 	return legacy;
 }
 
+UnsignedByte RetailTestSwitches::gameStateSaveVersion(UnsignedByte version)
+{
+	static const TestSwitch setting("GENERALSX_TEST_GAME_STATE_SAVE_VERSION");
+	const char* value = setting.get();
+	return value ? static_cast<UnsignedByte>(std::atoi(value)) : version;
+}
+
+Int RetailTestSwitches::replayLogicRate(Int rate)
+{
+	static const TestSwitch setting("GENERALSX_TEST_REPLAY_LOGIC_RATE");
+	const char* value = setting.get();
+	return value ? std::atoi(value) : rate;
+}
+
 void RetailTestSwitches::loadMapINIParticles()
 {
 	if (!testing())

@@ -712,10 +712,10 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 	{
 		SaveGameInfo probedInfo;
 		getSaveGameInfoFromFile(gameInfo.filename, &probedInfo);
-		if (probedInfo.logicFramesPerSecond != LOGICFRAMES_PER_SECOND)
+		if (probedInfo.saveFileType != SAVE_FILE_TYPE_MISSION && probedInfo.saveVersion < RETAIL_SAVE_VERSION)
 		{
-			std::fprintf(stderr, "Refusing to load save '%s': logic rate %d Hz does not match engine %d Hz\n",
-				gameInfo.filename.str(), probedInfo.logicFramesPerSecond, LOGICFRAMES_PER_SECOND);
+			std::fprintf(stderr, "Refusing to load save '%s': written by an older build; this build loads only saves it wrote itself\n",
+				gameInfo.filename.str());
 			std::fflush(stderr);
 			return SC_INVALID_DATA;
 		}
@@ -1860,13 +1860,16 @@ void GameState::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion maxVersion = RetailFileLayers::enabled() ? 5 : 2;
+	const XferVersion maxVersion = RetailFileLayers::enabled() ? RETAIL_SAVE_VERSION : 2;
 	const XferVersion currentVersion = m_gameInfo.saveFileType == SAVE_FILE_TYPE_MISSION ? 2 : maxVersion;
 	XferVersion version = currentVersion;
+	if (xfer->getXferMode() == XFER_SAVE)
+		version = RetailTestSwitches::gameStateSaveVersion(version);
 	xfer->xferVersion(&version, maxVersion);
 
 	// get structure for our current game info
 	SaveGameInfo *saveGameInfo = getSaveGameInfo();
+	saveGameInfo->saveVersion = version;
 
 	// version 2
 	if( version >= 2 )
@@ -1968,18 +1971,12 @@ void GameState::xfer( Xfer *xfer )
 
 void GameState::xferRetailBlocks(Xfer *xfer, Bool present)
 {
-	SaveGameInfo *saveGameInfo = getSaveGameInfo();
 	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, present,
 	{
-		{ "logic-rate", [saveGameInfo](Xfer *x)
+		{ "logic-rate", [](Xfer *x)
 		{
-			Int rate = x->getXferMode() == XFER_SAVE ? LOGICFRAMES_PER_SECOND : saveGameInfo->logicFramesPerSecond;
+			Int rate = LOGICFRAMES_PER_SECOND;
 			x->xferInt(&rate);
-			if (x->getXferMode() == XFER_LOAD)
-				saveGameInfo->logicFramesPerSecond = rate;
-		}, [saveGameInfo]
-		{
-			saveGameInfo->logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
-		} }
+		}, []{} }
 	});
 }

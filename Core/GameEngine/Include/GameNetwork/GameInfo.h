@@ -252,7 +252,7 @@ public:
 protected:
 	Int m_preorderMask;
 	Int m_crcInterval;
-	Int m_logicFramesPerSecond = LogicRate::DEFAULT_FRAMES_PER_SECOND;
+	Int m_logicFramesPerSecond = 0;
 	Bool m_inGame;
 	Bool m_inProgress;
 	Bool m_surrendered;

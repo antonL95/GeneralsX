@@ -1036,12 +1036,9 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 			options.format("RF=%d;RR=%d;RH=%d;", rules.commandPointFactor, Int(rules.ringHeroes), Int(rules.customHeroes));
 			optionsString.concat(options);
 		}
-		if (game.getLogicFramesPerSecond() != LogicRate::DEFAULT_FRAMES_PER_SECOND)
-		{
-			AsciiString rateOpt;
-			rateOpt.format("LR=%d;", game.getLogicFramesPerSecond());
-			optionsString.concat(rateOpt);
-		}
+		AsciiString rateOpt;
+		rateOpt.format("LR=%d;", RetailTestSwitches::replayLogicRate(LOGICFRAMES_PER_SECOND));
+		optionsString.concat(rateOpt);
 		for (Int i = 0; includeHeroes && i < MAX_SLOTS; ++i)
 		{
 			const GameSlot *slot = game.getConstSlot(i);
@@ -1234,7 +1231,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
 	RetailSkirmishRules retailRules;
-	Int logicRate = LogicRate::DEFAULT_FRAMES_PER_SECOND;
+	Int logicRate = 0;
 	std::string_view createAHeroConfigs[MAX_SLOTS];
 	Bool sawHeroSlot[MAX_SLOTS] = {};
 	Bool invalidHeroSlot[MAX_SLOTS] = {};
@@ -1397,10 +1394,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 			retailRules.customHeroes = val == "1";
 		else if (RetailFileLayers::enabled() && key == "LR")
 		{
-			const long parsed = std::strtol(val.str(), nullptr, 10);
-			if (parsed != LogicRate::DEFAULT_FRAMES_PER_SECOND && parsed != LogicRate::RETAIL_FRAMES_PER_SECOND)
-				return false;
-			logicRate = Int(parsed);
+			logicRate = Int(std::strtol(val.str(), nullptr, 10));
 		}
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
