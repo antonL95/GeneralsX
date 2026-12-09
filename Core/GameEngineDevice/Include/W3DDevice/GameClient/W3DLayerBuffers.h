@@ -168,6 +168,7 @@ public:
 		std::uint64_t buffers = 0;
 	};
 	void Prewarm_Mesh(MeshModelClass &model);
+	void Prewarm_Texture(TextureClass &texture);
 	void Prewarm_Render_Object(RenderObjClass &object);
 	const PreloadTotals &Preload_Totals() const { return PreloadSums; }
 	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
@@ -207,6 +208,7 @@ private:
 	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
 	bool MapMeshBindings = false;
 	bool LoadPrewarm = false;
+	void Bind_Texture_Twin(TextureClass &texture);
 	PreloadTotals PreloadSums;
 	bool FirstMapFrame = false;
 	bool SkipMeshPrewarm = false;

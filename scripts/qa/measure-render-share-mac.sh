@@ -27,9 +27,9 @@ for run in $(seq 1 "$runs"); do
         if [ -n "${MEASURE_SPIKE_MS:-}" ]; then spike_env=("GENERALSX_SPIKE_LOG_MS=$MEASURE_SPIKE_MS"); fi
         env ${extra_env:+$extra_env} ${spike_env[@]+"${spike_env[@]}"} GENERALSX_TEST_COMMANDS="$cmds" GENERALSX_TEST_RENDER_TIME=1 MAC_LAUNCH_ENGINE="$engine" MAC_LAUNCH_MAP="${map#aotr/}" \
             MAC_LAUNCH_XRES="${MAC_LAUNCH_XRES:-1600}" MAC_LAUNCH_YRES="${MAC_LAUNCH_YRES:-900}" \
-            timeout --signal=INT --kill-after=10 900 "$root/tools/mac_launch.sh" || echo "run $run $scene exit $?" >&2
+            timeout --signal=INT --kill-after=10 900 "$root/tools/mac_launch.sh" -stepCRCLog "$root/$out/$scene$tag-$run.steps" || echo "run $run $scene exit $?" >&2
         (cd "$root" && COMPOSE_PROGRESS=quiet devbox run --build=false tools sh -c \
-            "grep -E '^(TEST (render-time|layer-skin|layer-memory|map-load|asset-load|frame 616)|SPIKE|PRELOAD|ASSETCACHE|BENCH_MEMORY|PIPELINE_LIST)' /app/game/analysis/mac-launch.log > /app/$out/$scene$tag-$run.log" </dev/null)
+            "grep -E '^(TEST (footprint|render-time|layer-skin|layer-memory|map-load|asset-load|frame 616)|SPIKE|PRELOAD|ASSETCACHE|BENCH_MEMORY|PIPELINE_LIST)' /app/game/analysis/mac-launch.log > /app/$out/$scene$tag-$run.log; echo \"TEST final-crc \$(awk 'NF >= 2 { line = \$1 \" \" \$2 } END { print line }' /app/$out/$scene$tag-$run.steps)\" >> /app/$out/$scene$tag-$run.log" </dev/null)
     done
 done
 cd "$root"

@@ -170,6 +170,9 @@
 #endif
 
 #include "Lib/Profile.h"
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 
 struct QuitGameException {};
 
@@ -1277,6 +1280,31 @@ void GameLogic::setGameMode( GameMode mode )
 	TheMouse->onGameModeChanged(prev, mode);
 
 	updateDisplayBusyState();
+}
+
+namespace
+{
+const std::chrono::steady_clock::time_point g_processStart = std::chrono::steady_clock::now();
+
+void traceFootprint(UnsignedInt frame)
+{
+	static const bool trace = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
+	if (!trace)
+		return;
+	unsigned long long footprintKb = 0;
+	unsigned long long peakKb = 0;
+#ifdef __APPLE__
+	task_vm_info_data_t info = {};
+	mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+	if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS)
+	{
+		footprintKb = info.phys_footprint / 1024;
+		peakKb = info.ledger_phys_footprint_peak / 1024;
+	}
+#endif
+	std::fprintf(stderr, "TEST footprint frame=%u since_start_ms=%.1f footprint_kb=%llu peak_kb=%llu\n", frame,
+		std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - g_processStart).count(), footprintKb, peakKb);
+}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4443,6 +4471,8 @@ void GameLogic::update()
 	{
 		captureLogicSnapshot();
 		m_frame++;
+		if (m_frame == 1 || m_frame == 600)
+			traceFootprint(m_frame);
 		m_hasUpdated = TRUE;
 	}
 }

@@ -5229,6 +5229,16 @@ void W3DDisplay::preloadModelAssets( AsciiString model )
 
 }
 
+static bool Preload_Gpu_Off()
+{
+	static const bool off = []
+	{
+		const char* value = std::getenv( "GENERALSX_PRELOAD_GPU_OFF" );
+		return value && *value && *value != '0';
+	}();
+	return off;
+}
+
 void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates )
 {
 	if( m_assetManager == nullptr )
@@ -5275,12 +5285,7 @@ void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>&
 
 void W3DDisplay::preloadRenderObjectGpu( RenderObjClass& robj )
 {
-	static const bool off = []
-	{
-		const char* value = std::getenv( "GENERALSX_PRELOAD_GPU_OFF" );
-		return value && *value && *value != '0';
-	}();
-	if( off || !m_layerFrame )
+	if( Preload_Gpu_Off() || !m_layerFrame )
 		return;
 	m_layerFrame->Buffers().Prewarm_Render_Object( robj );
 }
@@ -5298,6 +5303,8 @@ void W3DDisplay::preloadTextureAssets( AsciiString texture )
 		{
 			if( !theTexture->Is_Initialized() )
 				theTexture->Init();
+			if( m_layerFrame && !Preload_Gpu_Off() )
+				m_layerFrame->Buffers().Prewarm_Texture( *theTexture );
 			theTexture->Release_Ref();
 		}
 	}

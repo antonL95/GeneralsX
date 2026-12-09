@@ -55,6 +55,31 @@ void W3DLayerBuffers::Prewarm_Mesh(MeshModelClass &model)
 	LoadPrewarm = wasLoad;
 }
 
+void W3DLayerBuffers::Bind_Texture_Twin(TextureClass &texture)
+{
+	if (!texture.Is_Initialized())
+		TextureLoader::Request_Foreground_Loading(&texture);
+	if (auto *source = texture.Peek_D3D_Base_Texture(); source && !texture.Is_Missing_Texture())
+	{
+		if (!Textures.Find(source))
+		{
+			Textures.Texture_Created(source);
+			Textures.Texture_Named(source, texture.Get_Texture_Name().str());
+		}
+		Textures.Bind(source);
+	}
+}
+
+void W3DLayerBuffers::Prewarm_Texture(TextureClass &texture)
+{
+	const bool wasLoad = LoadPrewarm;
+	LoadPrewarm = true;
+	const auto before = Textures.Counts();
+	Bind_Texture_Twin(texture);
+	PreloadSums.textures += Textures.Counts().uploads - before.uploads;
+	LoadPrewarm = wasLoad;
+}
+
 void W3DLayerBuffers::Prewarm_Render_Object(RenderObjClass &object)
 {
 	std::unordered_set<MeshModelClass *> seen;
@@ -211,17 +236,7 @@ void W3DLayerBuffers::Prepare_Mesh(MeshModelClass &model)
 	const auto bindTexture = [&](TextureClass *texture) {
 		if (!texture || !seen.insert(texture).second)
 			return;
-		if (!texture->Is_Initialized())
-			TextureLoader::Request_Foreground_Loading(texture);
-		if (auto *source = texture->Peek_D3D_Base_Texture(); source && !texture->Is_Missing_Texture())
-		{
-			if (!Textures.Find(source))
-			{
-				Textures.Texture_Created(source);
-				Textures.Texture_Named(source, texture->Get_Texture_Name().str());
-			}
-			Textures.Bind(source);
-		}
+		Bind_Texture_Twin(*texture);
 	};
 	for (int pass = 0; pass < model.Get_Pass_Count(); ++pass)
 	{
