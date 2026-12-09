@@ -2314,7 +2314,7 @@ void Locomotor::moveRetailGroundTowardsPosition(Object* obj, PhysicsBehavior* ph
 	const BodyDamageType damage = obj->getBodyModule()->getDamageState();
 	const Real acceleration = getMaxAcceleration(damage);
 	const Bool mounted = m_template->m_appearance == LOCO_WHEELS_FOUR;
-	const Real retailTravelFloor = PATHFIND_CELL_SIZE_F / static_cast<Real>(LOGICFRAMES_PER_SECOND);
+	const Real retailTravelFloor = LogicRate::isRetailRate() ? LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP : PATHFIND_CELL_SIZE_F / static_cast<Real>(LOGICFRAMES_PER_SECOND);
 	const Real minimumTravelSpeed = mounted ? std::min(desiredSpeed, retailTravelFloor) : 0.0f;
 	const Bool startingMountedTurn = mounted && speed <= acceleration * framesPerRetailStep;
 	const Real facing = obj->getOrientation();

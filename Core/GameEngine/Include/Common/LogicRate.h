@@ -5,6 +5,7 @@ namespace LogicRate
 inline constexpr int DEFAULT_FRAMES_PER_SECOND = 30;
 inline constexpr int RETAIL_FRAMES_PER_SECOND = 5;
 inline constexpr int MSECS_PER_SECOND = 1000;
+inline constexpr float RETAIL_TRAVEL_FLOOR_PER_STEP = 0.1f;
 
 inline int s_framesPerSecond = DEFAULT_FRAMES_PER_SECOND;
 inline float s_framesPerSecondReal = static_cast<float>(DEFAULT_FRAMES_PER_SECOND);

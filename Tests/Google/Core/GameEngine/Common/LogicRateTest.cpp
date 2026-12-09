@@ -118,3 +118,8 @@ TEST(LogicRateTest, DistanceAfterStepSubtractsTheStepTravelled)
 	EXPECT_LT(LogicRate::distanceAfterStep(84.021f, 20.0f), 84.0f);
 	EXPECT_FLOAT_EQ(LogicRate::distanceAfterStep(10.0f, 0.0f), 10.0f);
 }
+
+TEST(LogicRateTest, RetailTravelFloorMatchesMeasuredMountedHeroCreep)
+{
+	EXPECT_FLOAT_EQ(LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP, 0.1f);
+}
