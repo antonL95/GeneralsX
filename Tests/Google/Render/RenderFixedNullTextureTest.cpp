@@ -308,7 +308,7 @@ TEST(FixedSpirvWriter, SupportsBumpEnvMapAndLuminance)
 		const auto translation = RetailShader::fixedPixelShader(key, error, {.spirvWriter = RetailShader::SpirvWriter::Own});
 		ASSERT_TRUE(translation) << error;
 		EXPECT_FALSE(translation->spirv.empty());
-		EXPECT_TRUE(translation->interface.usesBumpMatrices);
+		EXPECT_TRUE(translation->shaderInterface.usesBumpMatrices);
 	}
 }
 }

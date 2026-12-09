@@ -257,6 +257,7 @@ bool makeShader(id<MTLDevice> device, const ShaderDesc &desc, Shader &shader, st
 		options.preserveInvariance = YES;
 		options.mathMode = MTLMathModeSafe;
 		NSError *failure = nil;
+		Note_Creation("shader", desc.label ? desc.label : "");
 		id<MTLLibrary> library = [device newLibraryWithSource:@(msl->text.c_str()) options:options error:&failure];
 		if (library == nil)
 		{
@@ -319,6 +320,7 @@ id<MTLRenderPipelineState> makePipeline(id<MTLDevice> device, const PipelineDesc
 	if (desc.label)
 		descriptor.label = @(desc.label);
 	NSError *failure = nil;
+	Note_Creation("pipe", desc.label ? desc.label : "");
 	id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:descriptor error:&failure];
 	if (state == nil)
 		fail(error, std::string("pipeline: ") + (failure ? failure.localizedDescription.UTF8String : "unknown error"));

@@ -378,8 +378,14 @@ Render::TextureId W3DLayerTextures::Bind(const void *texture)
 	if (found == Shared->mirrors.end())
 		return {};
 	W3DLayerTextureMirror &mirror = found->second;
-	if (!mirror.id && (mirror.refused || !Shared->Create(texture, mirror)))
-		return {};
+	if (!mirror.id)
+	{
+		if (mirror.refused)
+			return {};
+		Render::Note_Creation("upload", mirror.name.c_str());
+		if (!Shared->Create(texture, mirror))
+			return {};
+	}
 	if (mirror.queued)
 		Flush_One(texture, mirror);
 	return mirror.id;

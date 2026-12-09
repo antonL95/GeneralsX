@@ -585,6 +585,7 @@ VkPipeline Make_Pipeline(VkDevice device, VkPipelineLayout layout, const Pipelin
 	info.pDynamicState = &dynamic;
 	info.layout = layout;
 	VkPipeline pipeline = VK_NULL_HANDLE;
+	Note_Creation("pipe", desc.label ? desc.label : "");
 	const VkResult result = vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
 	if (result != VK_SUCCESS)
 	{
@@ -639,6 +640,7 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 		VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
 		info.codeSize = desc.spirvWords * sizeof(std::uint32_t);
 		info.pCode = desc.spirv;
+		Note_Creation("shader", desc.label ? desc.label : "");
 		const VkResult result = vkCreateShaderModule(device, &info, nullptr, &shader.module);
 		if (result != VK_SUCCESS)
 		{

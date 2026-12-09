@@ -8,6 +8,14 @@
 
 namespace Render
 {
+using CreationNote = void (*)(const char *kind, const char *name);
+inline std::atomic<CreationNote> CreationNoteHook{nullptr};
+inline void Note_Creation(const char *kind, const char *name)
+{
+	if (const CreationNote note = CreationNoteHook.load(std::memory_order_relaxed))
+		note(kind, name);
+}
+
 constexpr std::uint32_t MaxVertexStreams = 4;
 constexpr std::uint32_t MaxVertexAttributes = 16;
 constexpr std::uint32_t MaxColorTargets = 4;
