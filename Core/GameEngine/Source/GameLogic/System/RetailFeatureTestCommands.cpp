@@ -10,13 +10,16 @@
 #include "GameClient/ControlBar.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/ArmorSet.h"
+#include "GameLogic/AttributeModifierStore.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Weapon.h"
@@ -27,9 +30,11 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <algorithm>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #if !RTS_GENERALS
 namespace
@@ -138,6 +143,39 @@ void writeLocomotorSet(const Rows& rows, const Object& object, const char* name)
 	rows.number("locoset", name, (prefix + ".speed").c_str(), type->getMaxSpeed() * static_cast<Real>(LOGICFRAMES_PER_SECOND));
 }
 
+std::string describeModifiers(const Object& owner, const char* prefix)
+{
+	std::vector<std::string> entries;
+	const AttributeModifierHelper* helper = owner.getAttributeModifierHelper();
+	if (helper && TheAttributeModifierStore)
+	{
+		for (const AttributeModifierRules::Active& active : helper->getStack().active())
+		{
+			const ModifierListTemplate* list = TheAttributeModifierStore->get(active.list);
+			if (list)
+				entries.push_back(std::string(prefix) + list->m_name.str() + ":" + AttributeModifierRules::categoryNames()[list->m_def.category]);
+		}
+	}
+	std::sort(entries.begin(), entries.end());
+	std::string joined;
+	for (const std::string& entry : entries)
+		joined += (joined.empty() ? "" : ",") + entry;
+	return joined;
+}
+
+void writeModifiers(const Rows& rows, const Object& object, const char* name)
+{
+	std::string own = describeModifiers(object, "");
+	const Object* container = object.getContainedBy();
+	if (container && HordeContain::get(container))
+	{
+		const std::string inherited = describeModifiers(*container, "container.");
+		if (!inherited.empty())
+			own += (own.empty() ? "" : ",") + inherited;
+	}
+	rows.name("object", name, "modifiers", own.empty() ? "-" : own.c_str());
+}
+
 void writeObject(const Rows& rows, const Object& object)
 {
 	const ThingTemplate& type = *object.getTemplate();
@@ -145,7 +183,11 @@ void writeObject(const Rows& rows, const Object& object)
 	rows.number("object", name, "build_time", type.friend_getBuildTime());
 	if (const BodyModuleInterface* body = object.getBodyModule())
 		rows.number("object", name, "max_health", body->getMaxHealth());
-	rows.number("object", name, "vision", object.getVisionRange());
+	rows.number("object", name, "vision", object.getBaseVisionRange());
+	rows.number("object", name, "vision_effective", object.getVisionRange());
+	if (const ExperienceTracker* experience = object.getExperienceTracker())
+		rows.number("object", name, "level", experience->getRank());
+	writeModifiers(rows, object, name);
 	rows.number("object", name, "shroud", type.friend_calcShroudClearingRange());
 	rows.number("object", name, "command_points", type.getRotWKObjectData().commandPoints);
 	rows.number("object", name, "bounty", type.getRotWKObjectData().bountyValue);

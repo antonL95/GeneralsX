@@ -476,6 +476,7 @@ public:
 	void handlePartitionCellMaintenance();					///< Undo and redo all shroud actions.  Call when something has changed, like position or ownership or Death
 
 	Real getVisionRange() const;				///< How far can you see?  This is dynamic so it is in Object.
+	Real getBaseVisionRange() const { return m_visionRange; }
 	void setVisionRange( Real newVisionRange );	///< Access to setting someone's Vision distance
 	Real getShroudRange() const;				///< How far can you shroud?  Even more dynamic since it'll start at zero for everyone.
 	void setShroudRange( Real newShroudRange );	///< Access to setting someone's shrouding distance
