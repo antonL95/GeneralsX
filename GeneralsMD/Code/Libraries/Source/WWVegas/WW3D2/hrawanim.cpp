@@ -214,12 +214,12 @@ int HRawAnimClass::Load_W3D(ChunkLoadClass & cload)
 	}
 
 	static_assert(ARRAY_SIZE(Name) >= ARRAY_SIZE(aheader.HierarchyName), "Incorrect array size");
-	strcpy(Name, aheader.HierarchyName);
+	strlcpy_t(Name, aheader.HierarchyName);
 	strlcat(Name, ".", ARRAY_SIZE(Name));
 	strlcat(Name, aheader.Name, ARRAY_SIZE(Name));
 
 	static_assert(ARRAY_SIZE(HierarchyName) >= ARRAY_SIZE(aheader.HierarchyName), "Incorrect array size");
-	strcpy(HierarchyName, aheader.HierarchyName);
+	strlcpy_t(HierarchyName, aheader.HierarchyName);
 
 	HTreeClass * base_pose = WW3DAssetManager::Get_Instance()->Get_HTree(HierarchyName);
 	if (base_pose == nullptr) {

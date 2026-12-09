@@ -354,7 +354,7 @@ void MeshGeometryClass::Set_Name(const char * newname)
 	}
 	if (newname) {
 		MeshName = NEW_REF(ShareBufferClass<char>,(strlen(newname)+1, "MeshGeometryClass::MeshName"));
-		strcpy(MeshName->Get_Array(),newname);
+		memcpy(MeshName->Get_Array(),newname,strlen(newname)+1);
 	}
 }
 
@@ -399,7 +399,7 @@ void MeshGeometryClass::Set_User_Text(char * usertext)
 	}
 	if (usertext) {
 		UserText = NEW_REF(ShareBufferClass<char>,(strlen(usertext)+1, "MeshGeometryClass::UserText"));
-		strcpy(UserText->Get_Array(),usertext);
+		memcpy(UserText->Get_Array(),usertext,strlen(usertext)+1);
 	}
 }
 

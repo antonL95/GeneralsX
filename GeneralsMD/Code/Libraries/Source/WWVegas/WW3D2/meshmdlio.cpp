@@ -2399,7 +2399,7 @@ WW3DErrorType MeshModelClass::write_header(ChunkSaveClass & csave,MeshSaveContex
 		strlcpy( header.MeshName, mesh_name, W3D_NAME_LEN);
 		strlcpy( header.ContainerName, name, hierarchy_name_len + 1);
 	} else {
-		sprintf(header.MeshName,"UnNamed");
+		snprintf(header.MeshName, ARRAY_SIZE(header.MeshName), "UnNamed");
 	}
 
 	header.Version = W3D_CURRENT_MESH_VERSION;

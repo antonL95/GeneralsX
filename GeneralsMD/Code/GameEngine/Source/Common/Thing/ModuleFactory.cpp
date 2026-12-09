@@ -662,7 +662,7 @@ ModuleData* ModuleFactory::newModuleDataFromINI(INI* ini, const AsciiString& nam
 {
 	char tmp[256];
 	tmp[0] = '0' + (int)type;
-	strcpy(&tmp[1], name.str());
+	strlcpy(&tmp[1], name.str(), sizeof(tmp) - 1);
 	return TheNameKeyGenerator->nameToKey(tmp);
 }
 

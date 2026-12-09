@@ -38,7 +38,7 @@
 //*****************************************************************************
 BOOL InitSymbolInfo();
 void MakeStackTrace(DWORD myeip,DWORD myesp,DWORD myebp, int skipFrames, void (*callback)(const char*));
-void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* linenumber, unsigned int* address);
+void GetFunctionDetails(void *pointer, char*name, size_t nameSize, char*filename, size_t filenameSize, unsigned int* linenumber, unsigned int* address);
 void WriteStackLine(void*address, void (*callback)(const char*));
 
 //*****************************************************************************
@@ -146,7 +146,7 @@ BOOL InitSymbolInfo()
 
 	// turn it into a search path
 	_splitpath(pathname, drive, directory, nullptr, nullptr);
-	sprintf(pathname, "%s:\\%s", drive, directory);
+	snprintf(pathname, ARRAY_SIZE(pathname), "%s:\\%s", drive, directory);
 
 	// append the current directory to build a search path for SymInit
 	::lstrcat(pathname, ";.;");
@@ -245,18 +245,18 @@ stack_frame.AddrFrame.Offset = myebp;
 
 //*****************************************************************************
 //*****************************************************************************
-void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* linenumber, unsigned int* address)
+void GetFunctionDetails(void *pointer, char*name, size_t nameSize, char*filename, size_t filenameSize, unsigned int* linenumber, unsigned int* address)
 {
 	if (!InitSymbolInfo())
 		return;
 
 	if (name)
 	{
-		strcpy(name, "<Unknown>");
+		strlcpy(name, "<Unknown>", nameSize);
 	}
 	if (filename)
 	{
-		strcpy(filename, "<Unknown>");
+		strlcpy(filename, "<Unknown>", filenameSize);
 	}
 	if (linenumber)
 	{
@@ -282,8 +282,8 @@ void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* l
 	{
 		if (name)
 		{
-			strcpy(name, psymbol->Name);
-			strcat(name, "();");
+			strlcpy(name, psymbol->Name, nameSize);
+			strlcat(name, "();", nameSize);
 		}
 
 		// Get line now
@@ -296,7 +296,7 @@ void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* l
 		{
 			if (filename)
 			{
-				strcpy(filename, line.FileName);
+				strlcpy(filename, line.FileName, filenameSize);
 			}
 			if (linenumber)
 			{
@@ -465,8 +465,8 @@ void WriteStackLine(void*address, void (*callback)(const char*))
 	unsigned int linenumber;
 	unsigned int addr;
 
-	GetFunctionDetails(address, function_name, filename, &linenumber, &addr);
-    sprintf(line, "  %s(%d) : %s 0x%08p", filename, linenumber, function_name, address);
+	GetFunctionDetails(address, function_name, sizeof(function_name), filename, sizeof(filename), &linenumber, &addr);
+    snprintf(line, ARRAY_SIZE(line), "  %s(%d) : %s 0x%08p", filename, linenumber, function_name, address);
 		if (g_LastErrorDump.isNotEmpty()) {
 			g_LastErrorDump.concat(line);
 			g_LastErrorDump.concat("\n");
@@ -622,7 +622,7 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 		}
 		else
 		{
-			sprintf (bytestr, "%02X ", *eip_ptr);
+			snprintf (bytestr, ARRAY_SIZE(bytestr), "%02X ", *eip_ptr);
 			strlcat(scrap, bytestr, ARRAY_SIZE(scrap));
 		}
 		eip_ptr++;
@@ -643,7 +643,7 @@ AsciiString g_LastErrorDump;
 void StackDumpFromAddresses(void** addresses, unsigned int count, void (*callback)(const char*)) {}
 void FillStackAddresses(void** addresses, unsigned int count, unsigned int skip) {}
 void DumpExceptionInfo(unsigned int u, EXCEPTION_POINTERS* e_info) {}
-void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* linenumber, unsigned int* address) {}
+void GetFunctionDetails(void *pointer, char*name, size_t nameSize, char*filename, size_t filenameSize, unsigned int* linenumber, unsigned int* address) {}
 
 #endif
 

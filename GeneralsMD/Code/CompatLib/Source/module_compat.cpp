@@ -40,7 +40,7 @@ HMODULE LoadLibrary(const char* lpFileName)
     size_t len = ext - lpFileName;
     char pathCurrent[512];
     if (len < sizeof(pathCurrent)) {
-      strncpy(pathCurrent, lpFileName, len);
+      memcpy(pathCurrent, lpFileName, len);
       pathCurrent[len] = '\0';
       return dlopen(pathCurrent, RTLD_LAZY);
     }

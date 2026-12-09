@@ -2220,7 +2220,7 @@ Parameter *Parameter::ReadParameter(DataChunkInput &file)
 			const char* replacePrefix = "Fundamentalist";
 			const size_t offset = pParm->m_string.startsWith(replacePrefix) ? strlen(replacePrefix) : 0u;
 			char newName[256];
-			strcpy(newName, "GLA");
+			strlcpy_t(newName, "GLA");
 			strlcat(newName, pParm->m_string.str() + offset, ARRAY_SIZE(newName));
 			DEBUG_LOG(("Changing Script Ref from %s to %s", pParm->m_string.str(), newName));
 			pParm->m_string.set(newName);

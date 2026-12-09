@@ -162,10 +162,8 @@ inline void* FindFirstFile(const char* pattern, WIN32_FIND_DATA* findData) {
     if (dir.empty()) dir = ".";
 
     // Store dirpath and pattern
-    strncpy(handle->dirpath, dir.c_str(), MAX_PATH - 1);
-    handle->dirpath[MAX_PATH - 1] = '\0';
-    strncpy(handle->pattern, mask.c_str(), MAX_PATH - 1);
-    handle->pattern[MAX_PATH - 1] = '\0';
+    strlcpy(handle->dirpath, dir.c_str(), MAX_PATH);
+    strlcpy(handle->pattern, mask.c_str(), MAX_PATH);
 
     handle->dir = opendir(handle->dirpath);
     if (!handle->dir) {
@@ -189,8 +187,7 @@ inline void* FindFirstFile(const char* pattern, WIN32_FIND_DATA* findData) {
     // Apply wildcard matching using fnmatch
     if (fnmatch(handle->pattern, handle->entry->d_name, 0) == 0) {
       // Match found
-      strncpy(findData->cFileName, handle->entry->d_name, MAX_PATH - 1);
-      findData->cFileName[MAX_PATH - 1] = '\0';
+      strlcpy(findData->cFileName, handle->entry->d_name, MAX_PATH);
       findData->dwFileAttributes = (handle->entry->d_type == DT_DIR) ? FILE_ATTRIBUTE_DIRECTORY : 0;
       return handle;
     }
@@ -214,8 +211,7 @@ inline int FindNextFile(void* hFindFile, WIN32_FIND_DATA* findData) {
     }
 
     if (fnmatch(handle->pattern, handle->entry->d_name, 0) == 0) {
-      strncpy(findData->cFileName, handle->entry->d_name, MAX_PATH - 1);
-      findData->cFileName[MAX_PATH - 1] = '\0';
+      strlcpy(findData->cFileName, handle->entry->d_name, MAX_PATH);
       findData->dwFileAttributes = (handle->entry->d_type == DT_DIR) ? FILE_ATTRIBUTE_DIRECTORY : 0;
       return 1; // TRUE
     }

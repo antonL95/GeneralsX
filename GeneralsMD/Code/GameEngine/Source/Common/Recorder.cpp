@@ -118,7 +118,7 @@ static FILE* openStatsLogFile()
 	char computerName[MAX_COMPUTERNAME_LENGTH + 1];
 	if (!GetComputerName(computerName, &bufSize))
 	{
-		strcpy(computerName, "unknown");
+		strlcpy_t(computerName, "unknown");
 	}
 	AsciiString statsFile = TheGlobalData->m_baseStatsDir;
 	statsFile.concat(computerName);

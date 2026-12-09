@@ -229,7 +229,7 @@ static Bool getEnvVar(const char *prefix, AsciiString key, AsciiString& val)
 	if (prefixLen + strlen(keyStr) + 1 > sizeof(envName))
 		return FALSE;
 
-	strcpy(envName, prefix);
+	strlcpy_t(envName, prefix);
 	for (int i = 0; keyStr[i] != '\0'; ++i)
 		envName[prefixLen + i] = toupper((unsigned char)keyStr[i]);
 	envName[prefixLen + strlen(keyStr)] = '\0';

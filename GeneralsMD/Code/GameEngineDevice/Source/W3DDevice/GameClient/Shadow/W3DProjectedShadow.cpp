@@ -1818,7 +1818,7 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo, 
 	//can be always perpendicular to model's z-axis or projected
 	//onto world geometry.
 	static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(shadowInfo->m_ShadowName), "Incorrect array size");
-	strcpy(texture_name, shadowInfo->m_ShadowName);
+	strlcpy_t(texture_name, shadowInfo->m_ShadowName);
 	strlcat(texture_name, ".tga", ARRAY_SIZE(texture_name));
 
 	//Check if we previously added a decal using this texture
@@ -1919,7 +1919,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 	//can be always perpendicular to model's z-axis or projected
 	//onto world geometry.
 	static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(shadowInfo->m_ShadowName), "Incorrect array size");
-	strcpy(texture_name, shadowInfo->m_ShadowName);
+	strlcpy_t(texture_name, shadowInfo->m_ShadowName);
 	strlcat(texture_name, ".tga", ARRAY_SIZE(texture_name));
 
 	//Check if we previously added a decal using this texture
@@ -2035,12 +2035,12 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 				if (strlen(shadowInfo->m_ShadowName) <= 1)	//no texture name given, use same as object
 				{
 					static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(defaultDecalName), "Incorrect array size");
-					strcpy(texture_name, defaultDecalName);
+					strlcpy_t(texture_name, defaultDecalName);
 				}
 				else
 				{
 					static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(shadowInfo->m_ShadowName), "Incorrect array size");
-					strcpy(texture_name, shadowInfo->m_ShadowName);
+					strlcpy_t(texture_name, shadowInfo->m_ShadowName);
 					strlcat(texture_name, ".tga", ARRAY_SIZE(texture_name));
 				}
 
@@ -2083,7 +2083,7 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 					//example, all trees could use same shadow even if slightly
 					//different color, etc.
 					static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(shadowInfo->m_ShadowName), "Incorrect array size");
-					strcpy(texture_name, shadowInfo->m_ShadowName);
+					strlcpy_t(texture_name, shadowInfo->m_ShadowName);
 				}
 				else
 					strlcpy(texture_name, robj->Get_Name(), ARRAY_SIZE(texture_name));	//not texture name give, assume model name.
@@ -2209,12 +2209,12 @@ W3DProjectedShadow* W3DProjectedShadowManager::createDecalShadow(Shadow::ShadowT
 	if (strlen(shadowInfo->m_ShadowName) <= 1)	//no texture name given, use same as object
 	{
 		static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(defaultDecalName), "Incorrect array size");
-		strcpy(texture_name, defaultDecalName);
+		strlcpy_t(texture_name, defaultDecalName);
 	}
 	else
 	{
 		static_assert(ARRAY_SIZE(texture_name) >= ARRAY_SIZE(shadowInfo->m_ShadowName), "Incorrect array size");
-		strcpy(texture_name, shadowInfo->m_ShadowName);
+		strlcpy_t(texture_name, shadowInfo->m_ShadowName);
 		strlcat(texture_name, ".tga", ARRAY_SIZE(texture_name));
 	}
 

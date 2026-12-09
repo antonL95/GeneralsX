@@ -321,7 +321,7 @@ TurretAI::TurretAI(Object* owner, const TurretAIData* data, WhichTurretType tur)
 
 #ifdef RTS_DEBUG
 	char smbuf[256];
-	sprintf(smbuf, "TurretStateMachine for tur %08lx slot %d",this,tur);
+	snprintf(smbuf, ARRAY_SIZE(smbuf), "TurretStateMachine for tur %08lx slot %d", this, tur);
 	const char* smname = smbuf;
 #else
 	const char* smname = "TurretStateMachine";

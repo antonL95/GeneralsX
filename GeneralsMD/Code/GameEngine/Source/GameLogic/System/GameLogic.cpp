@@ -1567,7 +1567,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
 	char Buf[256];
-	sprintf(Buf,"After terrainlogic->loadmap=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "After terrainlogic->loadmap=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 		//DEBUG_LOG(("Placed a starting building for %s at waypoint %s", playerName.str(), waypointName.str()));
 	DEBUG_LOG(("%s", Buf));
 	#endif
@@ -2007,7 +2007,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"After terrainlogic->newmap=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "After terrainlogic->newmap=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
@@ -2100,7 +2100,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"Before loading objects=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "Before loading objects=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
@@ -2297,7 +2297,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"After loading objects=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "After loading objects=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
@@ -2469,7 +2469,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"After partition manager update=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "After partition manager update=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
@@ -2624,7 +2624,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	#ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"After delete load screen=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "After delete load screen=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
@@ -2745,7 +2745,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		BuddyRequest req;
 		req.buddyRequestType = BuddyRequest::BUDDYREQUEST_SETSTATUS;
 		req.arg.status.status = GP_PLAYING;
-		strcpy(req.arg.status.statusString, "Playing");
+		strlcpy_t(req.arg.status.statusString, "Playing");
 		strlcpy(req.arg.status.locationString, WideCharStringToMultiByte(TheGameSpyGame->getGameName().str()).c_str(),
 			ARRAY_SIZE(req.arg.status.locationString));
 		TheGameSpyBuddyMessageQueue->addRequest(req);
@@ -2769,7 +2769,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 #ifdef DUMP_PERF_STATS
 	GetPrecisionTimer(&endTime64);
-	sprintf(Buf,"Total startnewgame=%f",((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
+	snprintf(Buf, ARRAY_SIZE(Buf), "Total startnewgame=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 #endif
 
@@ -3667,39 +3667,39 @@ static void unitTimings()
 			thingName = "No Object";
 		}
 
-    sprintf(remark, "All %f: (%d ms) for %d %s's\n", timeAll, (Int)(timeAll*1000/TIME_FRAMES), TOTAL_UNITS, thingName.str() );
+    snprintf(remark, ARRAY_SIZE(remark), "All %f: (%d ms) for %d %s's\n", timeAll, (Int)(timeAll*1000/TIME_FRAMES), TOTAL_UNITS, thingName.str());
     DEBUG_LOG((remark));
     drawGraph( "@", graphScale, timeAll );
 
-		sprintf(remark, "Without Particles %f\n", timeNoPart);
+		snprintf(remark, ARRAY_SIZE(remark), "Without Particles %f\n", timeNoPart);
     DEBUG_LOG((remark));
     drawGraph( "@", graphScale, timeNoPart );
 
- 		sprintf(remark, "Without Spawn %f  \n", timeNoSpawn );
+ 		snprintf(remark, ARRAY_SIZE(remark), "Without Spawn %f  \n", timeNoSpawn);
     DEBUG_LOG((remark));
     drawGraph( "@", graphScale, timeNoSpawn );
 
- 		sprintf(remark, "Logic %f \n", timeLogic);
+ 		snprintf(remark, ARRAY_SIZE(remark), "Logic %f \n", timeLogic);
     DEBUG_LOG((remark));
     drawGraph( "@", graphScale, timeLogic );
 
 
-		sprintf(remark, "DrawCalls for %s \n", thingName.str() ) ;
+		snprintf(remark, ARRAY_SIZE(remark), "DrawCalls for %s \n", thingName.str()) ;
 		DEBUG_LOG((remark));
 
-		sprintf(remark, "All %f\n", drawCallAll );
+		snprintf(remark, ARRAY_SIZE(remark), "All %f\n", drawCallAll);
 		DEBUG_LOG((remark));
     drawGraph( "#", graphScale, drawCallAll );
 
-		sprintf(remark, "Without Particles %f\n", drawCallNoPart );
+		snprintf(remark, ARRAY_SIZE(remark), "Without Particles %f\n", drawCallNoPart);
 		DEBUG_LOG((remark));
     drawGraph( "#", graphScale, drawCallNoPart );
 
-		sprintf(remark, "Without Spawn %f \n", drawCallNoSpawn );
+		snprintf(remark, ARRAY_SIZE(remark), "Without Spawn %f \n", drawCallNoSpawn);
 		DEBUG_LOG((remark));
     drawGraph( "#", graphScale, drawCallNoSpawn );
 
-		sprintf(remark, "Draw Call Logic %f \n", drawCallLogic );
+		snprintf(remark, ARRAY_SIZE(remark), "Draw Call Logic %f \n", drawCallLogic);
 		DEBUG_LOG((remark));
     drawGraph( "#", graphScale, drawCallLogic );
 
@@ -3735,13 +3735,7 @@ static void unitTimings()
 				modelName = "**NO MODEL**";
 				veryFirstTime = false;
 			}
-			sprintf(remark, "%f,%d,%f,%d,%f,%d,%f,%d,%s,%s,%s,%s,%f,%f,%f\n", timeAll,
-			(Int)(timeAll*1000/TIME_FRAMES),timeNoPart,
-			(Int)(timeNoPart*1000/TIME_FRAMES),timeNoSpawn,
-			(Int)(timeNoSpawn*1000/TIME_FRAMES),timeLogic,
-			(Int)(timeLogic*1000/TIME_FRAMES), thingName.str(), modelName.str(), type.str(),
-			sides[side].str(),
-			drawCallAll,drawCallNoPart,drawCallNoSpawn);
+			snprintf(remark, ARRAY_SIZE(remark), "%f,%d,%f,%d,%f,%d,%f,%d,%s,%s,%s,%s,%f,%f,%f\n", timeAll, (Int)(timeAll*1000/TIME_FRAMES), timeNoPart, (Int)(timeNoPart*1000/TIME_FRAMES), timeNoSpawn, (Int)(timeNoSpawn*1000/TIME_FRAMES), timeLogic, (Int)(timeLogic*1000/TIME_FRAMES), thingName.str(), modelName.str(), type.str(), sides[side].str(), drawCallAll, drawCallNoPart, drawCallNoSpawn);
 			fputs(remark, g_UT_commaLog);
 		}
 		TheParticleSystemManager->reset();
@@ -4184,11 +4178,7 @@ void GameLogic::update()
 		__int64 freq64;
 		GetPrecisionTimerTicksPerSec(&freq64);
 
-		sprintf(Buf,"Texture=%f, Anim=%f, CreateRobj=%f, Load3DAssets=%f",
-			((double)Total_Get_Texture_Time/(double)(freq64)*1000.0),
-			((double)Total_Get_HAnim_Time/(double)(freq64)*1000.0),
-			((double)Total_Create_Render_Obj_Time/(double)(freq64)*1000.0),
-			((double)Total_Load_3D_Assets/(double)(freq64)*1000.0));
+		snprintf(Buf, ARRAY_SIZE(Buf), "Texture=%f, Anim=%f, CreateRobj=%f, Load3DAssets=%f", ((double)Total_Get_Texture_Time/(double)(freq64)*1000.0), ((double)Total_Get_HAnim_Time/(double)(freq64)*1000.0), ((double)Total_Create_Render_Obj_Time/(double)(freq64)*1000.0), ((double)Total_Load_3D_Assets/(double)(freq64)*1000.0));
 
 	DEBUG_LOG(("%s", Buf));
 	#endif
@@ -5515,7 +5505,7 @@ void GameLogic::setControlBarOverride(const AsciiString& commandSetName, Int slo
 {
 	char buf[256];
 	buf[0] = '0' + slot;
-	strcpy(&buf[1], commandSetName.str());
+	strlcpy(&buf[1], commandSetName.str(), sizeof(buf) - 1);
 	m_controlBarOverrides[buf] = commandButton;
 }
 
@@ -5524,7 +5514,7 @@ Bool GameLogic::findControlBarOverride(const AsciiString& commandSetName, Int sl
 {
 	char buf[256];
 	buf[0] = '0' + slot;
-	strcpy(&buf[1], commandSetName.str());
+	strlcpy(&buf[1], commandSetName.str(), sizeof(buf) - 1);
 
 	ControlBarOverrideMap::const_iterator it = m_controlBarOverrides.find(buf);
 	if (it != m_controlBarOverrides.end())

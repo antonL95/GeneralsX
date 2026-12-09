@@ -9598,7 +9598,7 @@ void _adjustVariable(const AsciiString& str, Int value, Bool shouldPause)
 	}
 
 	char buff[12];	// for sprintf
-	sprintf(buff, "%d", value);
+	snprintf(buff, ARRAY_SIZE(buff), "%d", value);
 
 	((funcptr)proc)(str.str(), buff);
 }

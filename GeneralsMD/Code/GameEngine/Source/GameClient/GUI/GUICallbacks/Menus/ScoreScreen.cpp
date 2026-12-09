@@ -921,7 +921,7 @@ void finishSinglePlayerInit()
 				for (int i = 0; i < MAX_GLOBAL_GENERAL_TYPES; ++i)
 				{
 					char campaignName[128];
-					sprintf(campaignName, "CHALLENGE_%d", i);
+					snprintf(campaignName, ARRAY_SIZE(campaignName), "CHALLENGE_%d", i);
 					if (campaign->m_name.compareNoCase(campaignName) == 0)
 					{
 						stats.setChallengeCampaignComplete(i, difficulty);
@@ -1195,8 +1195,8 @@ void initInternetMultiPlayer()
 	BuddyRequest req;
 	req.buddyRequestType = BuddyRequest::BUDDYREQUEST_SETSTATUS;
 	req.arg.status.status = GP_ONLINE;
-	strcpy(req.arg.status.statusString, "Online");
-	strcpy(req.arg.status.locationString, "");
+	strlcpy_t(req.arg.status.statusString, "Online");
+	strlcpy_t(req.arg.status.locationString, "");
 	TheGameSpyBuddyMessageQueue->addRequest(req);
 }
 

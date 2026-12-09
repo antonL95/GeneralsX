@@ -236,11 +236,11 @@ Bool W3DBridge::load(BodyDamageType curDamageState)
 	static_assert(ARRAY_SIZE(left) >= ARRAY_SIZE(modelName), "Incorrect array size");
 	static_assert(ARRAY_SIZE(section) >= ARRAY_SIZE(modelName), "Incorrect array size");
 	static_assert(ARRAY_SIZE(right) >= ARRAY_SIZE(modelName), "Incorrect array size");
-	strcpy(left, modelName);
+	strlcpy_t(left, modelName);
 	strlcat(left, ".BRIDGE_LEFT", ARRAY_SIZE(left));
-	strcpy(section, modelName);
+	strlcpy_t(section, modelName);
 	strlcat(section, ".BRIDGE_SPAN", ARRAY_SIZE(section));
-	strcpy(right, modelName);
+	strlcpy_t(right, modelName);
 	strlcat(right, ".BRIDGE_RIGHT", ARRAY_SIZE(right));
 
 	m_bridgeTexture = pMgr->Get_Texture(textureFile,  MIP_LEVELS_3);

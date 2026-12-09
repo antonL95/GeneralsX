@@ -38,8 +38,9 @@ public:
 	INIException(const char* errorMessage) : mFailureMessage(nullptr)
 	{
 		if (errorMessage) {
-			mFailureMessage = new char[strlen(errorMessage) + 1];
-			strcpy(mFailureMessage, errorMessage);
+			const size_t length = strlen(errorMessage) + 1;
+			mFailureMessage = new char[length];
+			memcpy(mFailureMessage, errorMessage, length);
 		}
 	}
 

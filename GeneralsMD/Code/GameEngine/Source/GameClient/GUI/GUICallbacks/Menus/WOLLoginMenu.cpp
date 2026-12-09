@@ -122,7 +122,7 @@ private:
 static AsciiString obfuscate( AsciiString in )
 {
 	char *buf = NEW char[in.getLength() + 1];
-	strcpy(buf, in.str());
+	strlcpy(buf, in.str(), in.getLength() + 1);
 	static const char *xorWord = "1337Munkee";
 	char *c = buf;
 	const char *c2 = xorWord;

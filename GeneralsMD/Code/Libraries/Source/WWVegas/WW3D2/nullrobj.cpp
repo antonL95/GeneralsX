@@ -50,12 +50,12 @@ Null3DObjClass::Null3DObjClass(const char * name)
 
 Null3DObjClass::Null3DObjClass(const Null3DObjClass & src)
 {
-	strcpy(Name, src.Name);
+	strlcpy_t(Name, src.Name);
 }
 
 Null3DObjClass & Null3DObjClass::operator = (const Null3DObjClass & that)
 {
-	strcpy(Name, that.Name);
+	strlcpy_t(Name, that.Name);
 
 	RenderObjClass::operator = (that); return *this;
 }
@@ -94,7 +94,7 @@ NullPrototypeClass::NullPrototypeClass ()
 {
 	// Note that the other members of the definition are uninitialized..
 	// So don't rely on them if the name is "NULL".
-	strcpy(Definition.Name, "NULL");
+	strlcpy_t(Definition.Name, "NULL");
 }
 
 NullPrototypeClass::NullPrototypeClass (const W3dNullObjectStruct &null)
