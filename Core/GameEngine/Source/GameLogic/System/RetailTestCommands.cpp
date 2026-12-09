@@ -3730,6 +3730,8 @@ void runFrame(unsigned int frame)
 	if (!s_loaded)
 		load();
 	beginScene(frame);
+	if (sceneSwitchPending())
+		return;
 	const bool retail = RetailFileLayers::enabled();
 	const unsigned int generation = s_commandGeneration;
 	for (std::size_t index = 0; index < s_commands.size(); ++index)

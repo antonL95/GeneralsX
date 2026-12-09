@@ -36,6 +36,7 @@ bool s_manifestLoaded = false;
 std::vector<SceneEntry> s_scenes;
 std::size_t s_sceneIndex = 0;
 bool s_sceneAnnounced = false;
+bool s_sceneSwitchPending = false;
 
 std::vector<std::string> splitTabs(const std::string& line)
 {
@@ -104,6 +105,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 
 	++s_sceneIndex;
 	s_sceneAnnounced = false;
+	s_sceneSwitchPending = true;
 	const SceneEntry& next = scenes[s_sceneIndex];
 	const MapMetaData* nextMap = TheMapCache ? TheMapCache->ensureRetailLaunchMap(next.mapPath.c_str()) : nullptr;
 	if (!nextMap || !TheSkirmishGameInfo)
@@ -187,6 +189,11 @@ Int initialSceneSeed()
 	return scenes.empty() ? 0 : scenes[0].seed;
 }
 
+bool sceneSwitchPending()
+{
+	return s_sceneSwitchPending;
+}
+
 const char* currentSceneId()
 {
 	const auto& scenes = manifest();
@@ -199,6 +206,7 @@ void beginScene(unsigned int frame)
 	if (scenes.empty() || frame != 1 || s_sceneAnnounced || s_sceneIndex >= scenes.size())
 		return;
 	s_sceneAnnounced = true;
+	s_sceneSwitchPending = false;
 	const UnsignedInt crc = TheGameLogic ? TheGameLogic->getCRC(CRC_RECALC) : 0;
 	std::fprintf(stderr, "TEST scene-begin %s crc=%08X\n", scenes[s_sceneIndex].id.c_str(), crc);
 	std::fflush(stderr);
