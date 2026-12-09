@@ -52,6 +52,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DLayerBuffers.h"
 #include "W3DDevice/GameClient/W3DLayerTextures.h"
 #include "W3DDevice/GameClient/W3DShaderLibrary.h"
+#include "W3DDevice/GameClient/W3DLayerRenderCache.h"
 #include "W3DDevice/GameClient/W3DPictureDump.h"
 #include "WW3D2/renderspikelog.h"
 #include "WW3D2/htree.h"
@@ -512,6 +513,47 @@ W3DDisplay::W3DDisplay()
 
 // W3DDisplay::~W3DDisplay ====================================================
 /** */
+#ifdef SAGE_USE_SDL3
+namespace
+{
+std::filesystem::path Pipeline_List_Path()
+{
+	const char *off = std::getenv("GENERALSX_PIPELINE_LIST_OFF");
+	if (off && *off && *off != '0')
+		return {};
+	if (!TheGlobalData || TheGlobalData->getPath_UserData().isEmpty())
+		return {};
+	return std::filesystem::path(TheGlobalData->getPath_UserData().str()) / W3DShaderLibrary::Folder_Name / "pipelines.list";
+}
+}
+
+void W3DDisplay::Load_Pipeline_List()
+{
+	const auto path = Pipeline_List_Path();
+	const W3DLayerRenderCache *cache = m_layerFrame ? m_layerFrame->Render_Cache() : nullptr;
+	auto *library = W3DShaderLibrary::Get();
+	if (path.empty() || !cache || !library)
+		return;
+	const W3DPipelineListLoad load = cache->Load_List(path, *library);
+	std::fprintf(stderr, "PIPELINE_LIST loaded=%zu warmed=%zu unresolved=%zu refused=%zu ms=%.1f%s%s\n", load.loaded,
+		load.warm.created + load.warm.present, load.warm.unresolved, load.warm.failed, load.ms, load.error.empty() ? "" : " error=",
+		load.error.c_str());
+}
+
+void W3DDisplay::Save_Pipeline_List()
+{
+	const auto path = Pipeline_List_Path();
+	const W3DLayerRenderCache *cache = m_layerFrame ? m_layerFrame->Render_Cache() : nullptr;
+	if (path.empty() || !cache)
+		return;
+	std::size_t saved = 0;
+	std::string error;
+	const bool ok = cache->Save_List(path, saved, error);
+	std::fprintf(stderr, "PIPELINE_LIST saved=%zu unrecorded=%zu%s%s\n", ok ? saved : 0, cache->Pipeline_Stats().unrecorded,
+		ok ? "" : " error=", error.c_str());
+}
+#endif
+
 //=============================================================================
 W3DDisplay::~W3DDisplay()
 {
@@ -527,6 +569,7 @@ W3DDisplay::~W3DDisplay()
 	if (m_layerCursorHidden)
 		SDL_ShowCursor();
 #endif
+	Save_Pipeline_List();
 	W3DShaderLibrary::Close();
 	m_layerWater.reset();
 	m_layerFrame.reset();
@@ -1219,6 +1262,9 @@ void W3DDisplay::init()
 			if (m_layerFrame->Device().Caps().shaderPipelines)
 			{
 				W3DShaderLibrary::Open(TheGlobalData->getPath_UserData().str());
+				Load_Pipeline_List();
+				if (RenderSpikeLog::enabled())
+					Render::CreationNoteHook = &RenderSpikeLog::note;
 				m_layerWater = std::make_unique<RetailFX::LiveWater>(*m_layerFrame);
 			}
 		}
@@ -5188,6 +5234,8 @@ void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>&
 	if( m_assetManager == nullptr )
 		return;
 
+	RenderThreadQuiesceScope quiesce( this );
+	const W3DLayerBuffers::PreloadTotals gpuBefore = m_layerFrame ? m_layerFrame->Buffers().Preload_Totals() : W3DLayerBuffers::PreloadTotals();
 	const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 	const std::clock_t cpuStarted = std::clock();
 	std::unordered_set<std::string> seen;
@@ -5214,6 +5262,27 @@ void W3DDisplay::preloadTemplateAssets( const std::vector<const ThingTemplate*>&
 		const double ms = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
 		std::fprintf( stderr, "PRELOAD templates=%zu assets=%zu ms=%.1f cpu_ms=%.1f\n", templates.size(), seen.size(), ms, 1000.0 * static_cast<double>( std::clock() - cpuStarted ) / CLOCKS_PER_SEC );
 	}
+	if( m_layerFrame )
+	{
+		m_layerFrame->Device().Flush_Uploads();
+		const W3DLayerBuffers::PreloadTotals gpuAfter = m_layerFrame->Buffers().Preload_Totals();
+		const double ms = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
+		std::fprintf( stderr, "PRELOAD gpu meshes=%llu textures=%llu buffers=%llu shaders=0 ms=%.1f cpu_ms=%.1f\n",
+			static_cast<unsigned long long>( gpuAfter.meshes - gpuBefore.meshes ), static_cast<unsigned long long>( gpuAfter.textures - gpuBefore.textures ),
+			static_cast<unsigned long long>( gpuAfter.buffers - gpuBefore.buffers ), ms, 1000.0 * static_cast<double>( std::clock() - cpuStarted ) / CLOCKS_PER_SEC );
+	}
+}
+
+void W3DDisplay::preloadRenderObjectGpu( RenderObjClass& robj )
+{
+	static const bool off = []
+	{
+		const char* value = std::getenv( "GENERALSX_PRELOAD_GPU_OFF" );
+		return value && *value && *value != '0';
+	}();
+	if( off || !m_layerFrame )
+		return;
+	m_layerFrame->Buffers().Prewarm_Render_Object( robj );
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ add_executable(z_render_test
     RenderNativeResourcesTest.cpp
     RenderPipelineCacheTest.cpp
     RenderPipelineListTest.cpp
+    SpikeLogTest.cpp
     RenderUniformLayoutTest.cpp
     ${render_test_dir}/RenderEffectLayoutsTest.cpp
     ${render_test_dir}/RenderTextureConvertTest.cpp
@@ -19,6 +20,7 @@ add_executable(z_render_test
     ${render_dir}/RenderEffectLayouts.cpp
     ${render_dir}/RenderPipelineCache.cpp
     ${render_dir}/RenderPipelineList.cpp
+    ${PROJECT_SOURCE_DIR}/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2/renderspikelog.cpp
     ${render_dir}/RenderStateSnapshot.cpp
     ${render_dir}/RenderTextureConvert.cpp
     ${render_dir}/RenderTextureDesc.cpp
@@ -27,6 +29,7 @@ add_executable(z_render_test
     ${render_dir}/RenderVertexElements.cpp
 )
 target_include_directories(z_render_test PRIVATE ${render_dir}
+    ${PROJECT_SOURCE_DIR}/GeneralsMD/Code/Libraries/Source/WWVegas/WW3D2
     ${render_dir}/../WWLib
     ${PROJECT_SOURCE_DIR}/Core/Libraries/Source/WWVegas
     ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
@@ -85,7 +88,7 @@ if(APPLE OR TARGET core_render_vulkan)
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Include)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
-    target_sources(z_render_test PRIVATE RenderTerrainTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
+    target_sources(z_render_test PRIVATE RenderTerrainTest.cpp PipelineListEngineTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
         RenderPostShaderTest.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerPost.cpp

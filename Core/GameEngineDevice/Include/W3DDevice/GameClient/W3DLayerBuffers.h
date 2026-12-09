@@ -161,6 +161,15 @@ public:
 	void Mesh_Registered(MeshModelClass &model) override;
 	void Mesh_Unregistered(const MeshModelClass &model) override;
 	void Mesh_Registrations_Invalidated() override;
+	struct PreloadTotals
+	{
+		std::uint64_t meshes = 0;
+		std::uint64_t textures = 0;
+		std::uint64_t buffers = 0;
+	};
+	void Prewarm_Mesh(MeshModelClass &model);
+	void Prewarm_Render_Object(RenderObjClass &object);
+	const PreloadTotals &Preload_Totals() const { return PreloadSums; }
 	void Prewarm_Map_Meshes(SceneClass &scene, unsigned frame);
 	void Reset_Map_Meshes();
 	const W3DLayerMeshTwin *Find_Mesh(const MeshModelClass &model) const;
@@ -197,6 +206,8 @@ private:
 	std::map<std::pair<const void *, unsigned>, W3DLayerDynamicWrite> DynamicIndexWrites;
 	W3DLayerMeshPrewarmCounts MeshPrewarmCounts;
 	bool MapMeshBindings = false;
+	bool LoadPrewarm = false;
+	PreloadTotals PreloadSums;
 	bool FirstMapFrame = false;
 	bool SkipMeshPrewarm = false;
 	bool AuditMeshPrewarm = false;

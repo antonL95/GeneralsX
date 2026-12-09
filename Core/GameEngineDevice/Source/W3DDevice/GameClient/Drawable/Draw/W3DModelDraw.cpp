@@ -463,6 +463,8 @@ void ModelConditionInfo::preloadClientAssets( Real scale, std::unordered_set<std
 	if( m_modelName.isEmpty() == FALSE && seen.insert( std::string( "m:" ) + m_modelName.str() ).second )
 	{
 		RenderObjClass* robj = W3DDisplay::m_assetManager->Create_Render_Obj( m_modelName.str(), scale, 0 );
+		if( robj && TheDisplay )
+			static_cast<W3DDisplay*>( TheDisplay )->preloadRenderObjectGpu( *robj );
 		REF_PTR_RELEASE( robj );
 	}
 

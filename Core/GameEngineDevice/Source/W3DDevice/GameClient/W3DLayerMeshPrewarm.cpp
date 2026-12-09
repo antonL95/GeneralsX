@@ -14,6 +14,8 @@
 #include "WW3D2/textureloader.h"
 #include "WW3D2/w3dfxmaterial.h"
 
+#include "WW3D2/RenderDevice.h"
+
 #include <cstdio>
 #include <algorithm>
 #include <limits>
@@ -41,8 +43,39 @@ static void Collect_Mesh_Models(RenderObjClass &object, std::unordered_set<MeshM
 	}
 }
 
+void W3DLayerBuffers::Prewarm_Mesh(MeshModelClass &model)
+{
+	const bool wasLoad = LoadPrewarm;
+	LoadPrewarm = true;
+	const auto before = MeshPrewarmCounts;
+	Prepare_Mesh(model);
+	PreloadSums.meshes += MeshPrewarmCounts.models - before.models;
+	PreloadSums.textures += MeshPrewarmCounts.textureUploads - before.textureUploads;
+	PreloadSums.buffers += MeshPrewarmCounts.bufferUploads - before.bufferUploads;
+	LoadPrewarm = wasLoad;
+}
+
+void W3DLayerBuffers::Prewarm_Render_Object(RenderObjClass &object)
+{
+	std::unordered_set<MeshModelClass *> seen;
+	std::vector<MeshModelClass *> models;
+	Collect_Mesh_Models(object, seen, models);
+	for (auto *model : models)
+	{
+		Prewarm_Mesh(*model);
+		model->Release_Ref();
+	}
+}
+
 void W3DLayerBuffers::Prewarm_Map_Meshes(SceneClass &scene, unsigned frame)
 {
+	struct LoadScope
+	{
+		bool &flag;
+		bool saved;
+		explicit LoadScope(bool &target) : flag(target), saved(target) { flag = true; }
+		~LoadScope() { flag = saved; }
+	} loadScope(LoadPrewarm);
 	if (MapMeshBindings)
 	{
 		Prewarm_Unpacked_Map_Castles(scene, frame);
@@ -171,6 +204,8 @@ void W3DLayerBuffers::Prepare_Mesh(MeshModelClass &model)
 		if (AuditMeshPrewarm && !SkipMeshPrewarm)
 			std::fprintf(stderr, "TEST layer-mesh-prewarm-late frame=%u source=registration model=%s\n", Frame, model.Get_Name());
 	}
+	if (!LoadPrewarm)
+		Render::Note_Creation("buffer", model.Get_Name());
 	const auto textureBefore = Textures.Counts();
 	std::unordered_set<TextureClass *> seen;
 	const auto bindTexture = [&](TextureClass *texture) {

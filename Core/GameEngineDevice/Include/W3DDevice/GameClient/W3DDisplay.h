@@ -179,6 +179,7 @@ public:
 	virtual void preloadModelAssets( AsciiString model ) override;			///< preload model asset
 	virtual void preloadTextureAssets( AsciiString texture ) override;	///< preload texture asset
 	virtual void preloadTemplateAssets( const std::vector<const ThingTemplate*>& templates ) override;
+	void preloadRenderObjectGpu( RenderObjClass& robj );
 
 	/// @todo Need a scene abstraction
 	static RTS3DScene *m_3DScene;							///< our 3d scene representation
@@ -194,6 +195,8 @@ public:
 	virtual Int getLastFrameDrawCalls() override;				///< returns the number of draw calls issued in the previous frame
 
 protected:
+	void Load_Pipeline_List();
+	void Save_Pipeline_List();
 
 	Bool applyDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed, Bool sizeWindow );
 	void initAssets();									///< init assets for WW3D
