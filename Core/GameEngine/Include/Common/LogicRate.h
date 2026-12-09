@@ -36,6 +36,11 @@ inline float distanceAfterStep(float distanceToGoal, float speedPerStep)
 	return distanceToGoal - speedPerStep;
 }
 
+inline constexpr unsigned hordeRefreshInterval(int fps)
+{
+	return fps == RETAIL_FRAMES_PER_SECOND ? 2u : static_cast<unsigned>((fps * 4) / 15);
+}
+
 inline float pow6(float base)
 {
 	const float sq = base * base;

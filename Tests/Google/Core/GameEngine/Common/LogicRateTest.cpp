@@ -123,3 +123,10 @@ TEST(LogicRateTest, RetailTravelFloorMatchesMeasuredMountedHeroCreep)
 {
 	EXPECT_FLOAT_EQ(LogicRate::RETAIL_TRAVEL_FLOOR_PER_STEP, 0.1f);
 }
+
+TEST(LogicRateTest, HordeRefreshIntervalIsEightFramesAtThirtyHzAndTwoStepsAtFiveHz)
+{
+	EXPECT_EQ(LogicRate::hordeRefreshInterval(30), 8u);
+	EXPECT_EQ(LogicRate::hordeRefreshInterval(5), 2u);
+	EXPECT_EQ(LogicRate::hordeRefreshInterval(5) * 200, 400u);
+}
