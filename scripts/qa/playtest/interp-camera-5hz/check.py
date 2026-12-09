@@ -1,6 +1,6 @@
 import re
 
-engine_args = ["-logicRate", "5"]
+engine_args = []
 
 render_env = {"GENERALSX_TEST_RENDER_SUBSTEPS": "4"}
 

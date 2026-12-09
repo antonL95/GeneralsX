@@ -22,7 +22,7 @@ run_engine() {
     shift 2
     export GENERALSX_TEST_COMMANDS="$out/commands.txt"
     timeout --signal=INT --kill-after=10 120 "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-        -mod "$aotr" -bfme2 "$bfme2" -stepCRCLog "$crc" -logicRate 5 -file "$map" > "$log" 2>&1
+        -mod "$aotr" -bfme2 "$bfme2" -stepCRCLog "$crc" -file "$map" > "$log" 2>&1
 }
 
 cd "$rotwk"

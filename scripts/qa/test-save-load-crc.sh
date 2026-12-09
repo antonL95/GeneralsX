@@ -382,7 +382,7 @@ run() {
     shift 2
     export GENERALSX_TEST_COMMANDS="$out/$phase.txt"
     if [ "$mode" != zero-hour ]; then
-        set -- -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" "$@"
+        set -- -mod "$aotr" -bfme2 "$bfme2" "$@"
     fi
     case "$phase" in
         resume) phase_engine=${PKGS1_RESUME_ENGINE:-$engine} ;;

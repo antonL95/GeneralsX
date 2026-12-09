@@ -51,7 +51,7 @@ cat > "$out/commands.txt" <<'COMMANDS'
 COMMANDS
 GENERALSX_TEST_COMMANDS="$out/commands.txt" GENERALSX_TEST_FIXED_CLOCK=0 GENERALSX_TEST_RENDER_SUBSTEPS=4 \
     timeout --signal=INT --kill-after=10 180 "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-    -mod "$aotr" -bfme2 "$bfme2" -logicRate 5 -file "$map" > "$out/run.log" 2>&1
+    -mod "$aotr" -bfme2 "$bfme2" -file "$map" > "$out/run.log" 2>&1
 grep -Fx 'TEST frame 70: quit' "$out/run.log" > /dev/null
 
 python3 - "$out/run.log" <<'PY'

@@ -28,18 +28,13 @@ run_engine() {
 
 cd "$rotwk"
 
-for rate in 5 30; do
+for rate in 5; do
     sav="snap${rate}.sav"
     printf '10 snapshot-save - - 0 %s\n30 quit - - 0\n' "$sav" > "$out/cont${rate}.txt"
     printf '10 logic-snapshot - - 0\n11 logic-snapshot - - 0\n30 quit - - 0\n' > "$out/load${rate}.txt"
 
-    if [ "$rate" -eq 5 ]; then
-        run_engine "$out/cont${rate}.log" "$out/cont${rate}.txt" "$out/cont${rate}.crc" -logicRate 5 -file "$map"
-        run_engine "$out/load${rate}.log" "$out/load${rate}.txt" "$out/load${rate}.crc" -logicRate 5 -loadSave "$sav"
-    else
-        run_engine "$out/cont${rate}.log" "$out/cont${rate}.txt" "$out/cont${rate}.crc" -file "$map"
-        run_engine "$out/load${rate}.log" "$out/load${rate}.txt" "$out/load${rate}.crc" -loadSave "$sav"
-    fi
+    run_engine "$out/cont${rate}.log" "$out/cont${rate}.txt" "$out/cont${rate}.crc" -file "$map"
+    run_engine "$out/load${rate}.log" "$out/load${rate}.txt" "$out/load${rate}.crc" -loadSave "$sav"
 
     grep -Fx 'TEST snapshot-save frame=10 code=0' "$out/cont${rate}.log" > /dev/null
     grep -Fx 'TEST frame 30: quit' "$out/cont${rate}.log" > /dev/null
@@ -61,8 +56,8 @@ if not data.startswith(marker):
 size_pos = len(marker)
 block_size = struct.unpack_from("<I", data, size_pos)[0]
 body = data[size_pos + 4 : size_pos + 4 + block_size]
-if body[0] != 5:
-    sys.exit(f"FAIL logic_snapshot_saveload rate={rate} expected GameState version 5, got {body[0]}")
+if body[0] != 6:
+    sys.exit(f"FAIL logic_snapshot_saveload rate={rate} expected GameState version 6, got {body[0]}")
 
 cont = dict(line.split() for line in open(cont_path) if line.strip())
 load = dict(line.split() for line in open(load_path) if line.strip())

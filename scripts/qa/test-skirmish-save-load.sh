@@ -63,7 +63,7 @@ run() {
     export GENERALSX_TEST_COMMANDS="$out/$commands.txt"
     status=0
     timeout --kill-after=10 "$phase_timeout" "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-        -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" "$@" > "$out/$phase.log" 2>&1 || status=$?
+        -mod "$aotr" -bfme2 "$bfme2" "$@" > "$out/$phase.log" 2>&1 || status=$?
     if [ "$status" -ne 0 ]; then
         printf '%s exited with status %s. See %s.\n' "$phase" "$status" "$out/$phase.log" >&2
         tail -40 "$out/$phase.log" >&2

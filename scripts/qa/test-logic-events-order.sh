@@ -34,7 +34,7 @@ run_engine() {
     export GENERALSX_TEST_CLIENT_CRC="$outdir/$name.ccrc"
     export GENERALSX_TEST_FIXED_CLOCK=0
     timeout --signal=INT --kill-after=10 180 "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-        -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" "$@" > "$log" 2>&1
+        -mod "$aotr" -bfme2 "$bfme2" "$@" > "$log" 2>&1
 }
 
 cd "$rotwk"

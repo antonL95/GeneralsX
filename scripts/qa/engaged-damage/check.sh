@@ -25,7 +25,7 @@ cat "$pack/map.ini" "$here/map.ini" > "$mapdir/map.ini"
 cd "$rotwk"
 if ! sh "$here/../saveload/run-engine.sh" 180 "$here/../saveload/training.env" -- "$build/GeneralsMD/GeneralsXZH" \
     -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-    -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" -file "$mapdir/$name.map" > "$log" 2>&1; then
+    -mod "$aotr" -bfme2 "$bfme2" -file "$mapdir/$name.map" > "$log" 2>&1; then
     tail -40 "$log" >&2
     exit 1
 fi

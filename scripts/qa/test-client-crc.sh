@@ -32,7 +32,7 @@ run_engine() {
     tag=$1
     rc=0
     timeout --signal=INT --kill-after=10 300 "$engine" -headless -noFPSLimit -noaudio -nomusic -novideo -noshellmap \
-        -mod "$aotr" -bfme2 "$bfme2" -logicRate "${LOGIC_RATE:-30}" -stepCRCLog "$outdir/$tag.steps" -file "$map" > "$outdir/$tag.log" 2>&1 || rc=$?
+        -mod "$aotr" -bfme2 "$bfme2" -stepCRCLog "$outdir/$tag.steps" -file "$map" > "$outdir/$tag.log" 2>&1 || rc=$?
     [ "$rc" -eq 0 ] || echo "FAIL: run $tag exit $rc" >&2
     return "$rc"
 }
