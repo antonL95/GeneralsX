@@ -64,6 +64,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameLogic/MoodAttackRandomTest.cpp
     GameEngine/GameLogic/RetailLogicBenchmarkStatsTest.cpp
     GameEngine/GameLogic/SleepyHeapOrderTest.cpp
+    GameEngine/GameLogic/ThreatValueKernelTest.cpp
     Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WW3D2/W3dBfmeChunksTest.cpp
     Libraries/WW3D2/MeshLoadLimitsTest.cpp

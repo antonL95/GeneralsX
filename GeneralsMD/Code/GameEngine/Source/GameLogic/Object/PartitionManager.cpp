@@ -83,6 +83,7 @@
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/ThreatValueKernel.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Squad.h"
 #include "GameLogic/GhostObject.h"
@@ -136,6 +137,10 @@ struct ThreatValueParms
 	Real yCenter;
 	Real radius;
 	UnsignedInt threatOrValue;
+	Int cellX;
+	Int cellY;
+	Int cellRadius;
+	const UnsignedInt* kernel;
 };
 
 struct CollideInfo
@@ -321,6 +326,7 @@ void hLineAddThreat(Int x1, Int x2, Int y, void *threatValueParms);
 void hLineRemoveThreat(Int x1, Int x2, Int y, void *threatValueParms);
 void hLineAddValue(Int x1, Int x2, Int y, void *threatValueParms);
 void hLineRemoveValue(Int x1, Int x2, Int y, void *threatValueParms);
+static void attachThreatValueKernel(ThreatValueParms& parms, Int cellX, Int cellY, Int cellRadius);
 
 static void projectCoord3D(Coord3D *coord, const Coord3D *unitDir, Real dist);
 static void flipCoord3D(Coord3D *coord);
@@ -4537,6 +4543,7 @@ void PartitionManager::doThreatAffect( Real centerX, Real centerY, Real radius, 
 	parms.threatOrValue = threatVal;
 	parms.xCenter = fCellCenterX;
 	parms.yCenter = fCellCenterY;
+	attachThreatValueKernel(parms, cellCenterX, cellCenterY, cellRadius);
 
 	for( Int currentIndex = ThePlayerList->getPlayerCount() - 1; currentIndex >=0; currentIndex-- )
 	{
@@ -4570,6 +4577,7 @@ void PartitionManager::undoThreatAffect( Real centerX, Real centerY, Real radius
 	parms.threatOrValue = threatVal;
 	parms.xCenter = fCellCenterX;
 	parms.yCenter = fCellCenterY;
+	attachThreatValueKernel(parms, cellCenterX, cellCenterY, cellRadius);
 
 	for( Int currentIndex = ThePlayerList->getPlayerCount() - 1; currentIndex >=0; currentIndex-- )
 	{
@@ -4603,6 +4611,7 @@ void PartitionManager::doValueAffect( Real centerX, Real centerY, Real radius, U
 	parms.threatOrValue = valueVal;
 	parms.xCenter = fCellCenterX;
 	parms.yCenter = fCellCenterY;
+	attachThreatValueKernel(parms, cellCenterX, cellCenterY, cellRadius);
 
 	for( Int currentIndex = ThePlayerList->getPlayerCount() - 1; currentIndex >=0; currentIndex-- )
 	{
@@ -4636,6 +4645,7 @@ void PartitionManager::undoValueAffect( Real centerX, Real centerY, Real radius,
 	parms.threatOrValue = valueVal;
 	parms.xCenter = fCellCenterX;
 	parms.yCenter = fCellCenterY;
+	attachThreatValueKernel(parms, cellCenterX, cellCenterY, cellRadius);
 
 	for( Int currentIndex = ThePlayerList->getPlayerCount() - 1; currentIndex >=0; currentIndex-- )
 	{
@@ -6163,16 +6173,46 @@ void hLineRemoveShrouder(Int x1, Int x2, Int y, void *playerIndexVoid)
 	}
 }
 
+static UnsignedInt threatValueWeight(Int x, Int y, const ThreatValueParms *parms)
+{
+	Real distance = WWMath::SqrtOrigin( WWMath::PowOrigin(x - parms->xCenter, 2) + WWMath::PowOrigin(y - parms->yCenter, 2) );
+	Real mulVal = 1 - distance / parms->radius;
+	if (mulVal < 0.0f)
+		mulVal = 0.0f;
+	else if (mulVal > 1.0f)
+		mulVal = 1.0f;
+	return REAL_TO_UNSIGNEDINT(parms->threatOrValue * mulVal);
+}
+
+static UnsignedInt threatValueWeightAt(Int x, Int y, const ThreatValueParms *parms)
+{
+	const Int dx = x - parms->cellX;
+	const Int dy = y - parms->cellY;
+	if (parms->kernel && ThreatValueKernel::inRange(parms->cellRadius, dx, dy))
+		return parms->kernel[ThreatValueKernel::index(parms->cellRadius, dx, dy)];
+	return threatValueWeight(x, y, parms);
+}
+
+static void attachThreatValueKernel(ThreatValueParms& parms, Int cellX, Int cellY, Int cellRadius)
+{
+	static ThreatValueKernel::Cache cache;
+	parms.cellX = cellX;
+	parms.cellY = cellY;
+	parms.cellRadius = cellRadius;
+	ThreatValueParms origin = parms;
+	origin.xCenter = 0.0f;
+	origin.yCenter = 0.0f;
+	parms.kernel = cache.find(cellRadius, parms.threatOrValue,
+		[&origin](Int dx, Int dy) { return threatValueWeight(dx, dy, &origin); });
+}
+
 // -----------------------------------------------------------------------------
 void hLineAddThreat(Int x1, Int x2, Int y, void *threatValueParms)
 {
 	if (y < 0 || y >= ThePartitionManager->m_cellCountY || x1 >= ThePartitionManager->m_cellCountX || x2 < 0)
 		return;
 
-	ThreatValueParms *parms = (ThreatValueParms*)threatValueParms;
-
-	Real distance;
-	Real mulVal = 1.0f;
+	const ThreatValueParms *parms = (const ThreatValueParms*)threatValueParms;
 
 	PartitionCell* cell = &ThePartitionManager->m_cells[y * ThePartitionManager->m_cellCountX + x1];	// yes, this could be invalid. we'll skip the bad ones.
 	for (Int x = x1; x <= x2; ++x, ++cell)
@@ -6180,14 +6220,7 @@ void hLineAddThreat(Int x1, Int x2, Int y, void *threatValueParms)
 		if (x < 0 || x >= ThePartitionManager->m_cellCountX)
 			continue;
 
-		distance = WWMath::SqrtOrigin( WWMath::PowOrigin(x - parms->xCenter, 2) + WWMath::PowOrigin(y - parms->yCenter, 2) );
-		mulVal = 1 - distance / parms->radius;
-		if (mulVal < 0.0f)
-			mulVal = 0.0f;
-		else if (mulVal > 1.0f)
-			mulVal = 1.0f;
-
-		cell->addThreatValue( parms->playerIndex, REAL_TO_UNSIGNEDINT(parms->threatOrValue * mulVal) );
+		cell->addThreatValue( parms->playerIndex, threatValueWeightAt(x, y, parms) );
 	}
 }
 
@@ -6197,10 +6230,7 @@ void hLineRemoveThreat(Int x1, Int x2, Int y, void *threatValueParms)
 	if (y < 0 || y >= ThePartitionManager->m_cellCountY || x1 >= ThePartitionManager->m_cellCountX || x2 < 0)
 		return;
 
-	ThreatValueParms *parms = (ThreatValueParms*)threatValueParms;
-
-	Real distance;
-	Real mulVal = 1.0f;
+	const ThreatValueParms *parms = (const ThreatValueParms*)threatValueParms;
 
 	PartitionCell* cell = &ThePartitionManager->m_cells[y * ThePartitionManager->m_cellCountX + x1];	// yes, this could be invalid. we'll skip the bad ones.
 	for (Int x = x1; x <= x2; ++x, ++cell)
@@ -6208,14 +6238,7 @@ void hLineRemoveThreat(Int x1, Int x2, Int y, void *threatValueParms)
 		if (x < 0 || x >= ThePartitionManager->m_cellCountX)
 			continue;
 
-		distance = WWMath::SqrtOrigin( WWMath::PowOrigin(x - parms->xCenter, 2) + WWMath::PowOrigin(y - parms->yCenter, 2) );
-		mulVal = 1 - distance / parms->radius;
-		if (mulVal < 0.0f)
-			mulVal = 0.0f;
-		else if (mulVal > 1.0f)
-			mulVal = 1.0f;
-
-		cell->removeThreatValue( parms->playerIndex, REAL_TO_UNSIGNEDINT(parms->threatOrValue * mulVal) );
+		cell->removeThreatValue( parms->playerIndex, threatValueWeightAt(x, y, parms) );
 	}
 }
 
@@ -6225,10 +6248,7 @@ void hLineAddValue(Int x1, Int x2, Int y, void *threatValueParms)
 	if (y < 0 || y >= ThePartitionManager->m_cellCountY || x1 >= ThePartitionManager->m_cellCountX || x2 < 0)
 		return;
 
-	ThreatValueParms *parms = (ThreatValueParms*)threatValueParms;
-
-	Real distance;
-	Real mulVal = 1.0f;
+	const ThreatValueParms *parms = (const ThreatValueParms*)threatValueParms;
 
 	PartitionCell* cell = &ThePartitionManager->m_cells[y * ThePartitionManager->m_cellCountX + x1];	// yes, this could be invalid. we'll skip the bad ones.
 	for (Int x = x1; x <= x2; ++x, ++cell)
@@ -6236,14 +6256,7 @@ void hLineAddValue(Int x1, Int x2, Int y, void *threatValueParms)
 		if (x < 0 || x >= ThePartitionManager->m_cellCountX)
 			continue;
 
-		distance = WWMath::SqrtOrigin( WWMath::PowOrigin(x - parms->xCenter, 2) + WWMath::PowOrigin(y - parms->yCenter, 2) );
-		mulVal = 1 - distance / parms->radius;
-		if (mulVal < 0.0f)
-			mulVal = 0.0f;
-		else if (mulVal > 1.0f)
-			mulVal = 1.0f;
-
-		cell->addCashValue( parms->playerIndex, REAL_TO_UNSIGNEDINT(parms->threatOrValue * mulVal) );
+		cell->addCashValue( parms->playerIndex, threatValueWeightAt(x, y, parms) );
 	}
 }
 
@@ -6253,10 +6266,7 @@ void hLineRemoveValue(Int x1, Int x2, Int y, void *threatValueParms)
 	if (y < 0 || y >= ThePartitionManager->m_cellCountY || x1 >= ThePartitionManager->m_cellCountX || x2 < 0)
 		return;
 
-	ThreatValueParms *parms = (ThreatValueParms*)threatValueParms;
-
-	Real distance;
-	Real mulVal = 1.0f;
+	const ThreatValueParms *parms = (const ThreatValueParms*)threatValueParms;
 
 	PartitionCell* cell = &ThePartitionManager->m_cells[y * ThePartitionManager->m_cellCountX + x1];	// yes, this could be invalid. we'll skip the bad ones.
 	for (Int x = x1; x <= x2; ++x, ++cell)
@@ -6264,14 +6274,7 @@ void hLineRemoveValue(Int x1, Int x2, Int y, void *threatValueParms)
 		if (x < 0 || x >= ThePartitionManager->m_cellCountX)
 			continue;
 
-		distance = WWMath::SqrtOrigin( WWMath::PowOrigin(x - parms->xCenter, 2) + WWMath::PowOrigin(y - parms->yCenter, 2) );
-		mulVal = 1 - distance / parms->radius;
-		if (mulVal < 0.0f)
-			mulVal = 0.0f;
-		else if (mulVal > 1.0f)
-			mulVal = 1.0f;
-
-		cell->removeCashValue( parms->playerIndex, REAL_TO_UNSIGNEDINT(parms->threatOrValue * mulVal) );
+		cell->removeCashValue( parms->playerIndex, threatValueWeightAt(x, y, parms) );
 	}
 }
 
