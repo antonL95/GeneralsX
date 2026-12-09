@@ -60,6 +60,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/UiRadialRingTest.cpp
     GameEngine/Common/UiRelayoutTest.cpp
     GameEngine/Common/WeightedAudioRulesTest.cpp
+    GameEngine/GameClient/LargeGroupAudioKeyTest.cpp
     GameEngine/GameLogic/MoodAttackRandomTest.cpp
     GameEngine/GameLogic/RetailLogicBenchmarkStatsTest.cpp
     GameEngine/GameLogic/SleepyHeapOrderTest.cpp

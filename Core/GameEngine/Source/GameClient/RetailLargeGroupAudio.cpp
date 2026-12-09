@@ -18,6 +18,7 @@
 #include "Common/RetailFileLayers.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/LargeGroupAudioKey.h"
 #include "GameClient/RetailClientAudio.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -41,6 +42,7 @@ struct Sound
 	AsciiString event;
 	std::vector<AsciiString> keys;
 	std::vector<Duck> ducks;
+	std::size_t keyColumn = 0;
 };
 
 struct MultiSound
@@ -75,6 +77,7 @@ struct Unit
 	const Object* object;
 	const LargeGroupAudioUpdateModuleData* data;
 	const ModelConditionFlags* flags;
+	const std::int32_t* matchedKeys;
 };
 
 struct CellID
@@ -114,6 +117,27 @@ std::map<LoopKey, Loops> active;
 std::map<AsciiString, MultiSound> multiSounds;
 AsciiString traceMap;
 UnsignedInt lastFrame = -1u;
+
+struct AsciiNoCase
+{
+	bool operator()(const AsciiString& a, const AsciiString& b) const { return a.compareNoCase(b) == 0; }
+};
+
+LargeGroupAudioKeyMemo<AsciiString, AsciiNoCase> keyMemo;
+
+void prepareKeyMemo()
+{
+	std::vector<const std::vector<AsciiString>*> columns;
+	for (auto& [name, map] : maps)
+	{
+		for (Sound& sound : map.sounds)
+		{
+			sound.keyColumn = columns.size();
+			columns.push_back(&sound.keys);
+		}
+	}
+	keyMemo.reset(std::move(columns));
+}
 
 AsciiString lower(AsciiString text)
 {
@@ -204,14 +228,10 @@ Cells tally(const AudioMap& map, const Sound& sound, const std::vector<Unit>& un
 	Cells cells;
 	for (const Unit& unit : units)
 	{
-		const auto key = std::find_if(unit.data->m_keys.begin(), unit.data->m_keys.end(),
-			[&](const AsciiString& key)
-			{
-				return std::any_of(sound.keys.begin(), sound.keys.end(),
-					[&](const AsciiString& pattern) { return key.compareNoCase(pattern) == 0; });
-			});
-		if (key == unit.data->m_keys.end() || unit.data->m_unitWeight == 0)
+		const std::int32_t keyIndex = unit.matchedKeys[sound.keyColumn];
+		if (keyIndex < 0 || unit.data->m_unitWeight == 0)
 			continue;
+		const AsciiString& key = unit.data->m_keys[keyIndex];
 		const Coord3D& pos = *unit.object->getPosition();
 		for (Int y = 0; y < 2; ++y)
 		{
@@ -225,7 +245,7 @@ Cells tally(const AudioMap& map, const Sound& sound, const std::vector<Unit>& un
 				if (!cell.owner || unit.object->getID() < cell.owner->getID())
 				{
 					cell.owner = unit.object;
-					cell.key = *key;
+					cell.key = key;
 				}
 			}
 		}
@@ -547,6 +567,7 @@ void reset()
 		clearLoops(name, map);
 	traceMap.clear();
 	lastFrame = -1u;
+	keyMemo.clear();
 }
 
 void parseMap(INI* ini)
@@ -572,6 +593,7 @@ void parseMap(INI* ini)
 	if (const auto it = maps.find(name); it != maps.end())
 		clearLoops(name, it->second);
 	maps.insert_or_assign(name, std::move(map));
+	keyMemo.clear();
 }
 
 void parseMultiSound(INI* ini)
@@ -680,6 +702,9 @@ void update()
 	Region3D extent{};
 	TheTerrainLogic->getExtent(&extent);
 
+	if (!keyMemo.ready())
+		prepareKeyMemo();
+
 	std::vector<Unit> candidates;
 	const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
 	static const NameKeyType groupKey = NAMEKEY("LargeGroupAudioUpdate");
@@ -697,7 +722,7 @@ void update()
 			if ((*module)->getModuleNameKey() == groupKey)
 			{
 				const auto* data = static_cast<const LargeGroupAudioUpdate*>(*module)->audioData();
-				candidates.push_back({object, data, &drawable->getModelConditionFlags()});
+				candidates.push_back({object, data, &drawable->getModelConditionFlags(), keyMemo.row(data, data->m_keys)});
 			}
 		}
 	}
