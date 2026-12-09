@@ -147,6 +147,9 @@ public:
 
 	void setIsLogicalAudio( Bool isLogicalAudio );
 	void captureLogicalSeed();
+	void clearLogicalSeed();
+	Bool hasLogicalSeed() const;
+	void prepareNextLoop();
 	Bool getIsLogicalAudio() const;
 
 	Bool isPositionalAudio() const;

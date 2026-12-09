@@ -114,9 +114,39 @@ void traceAnimationCulling(Drawable& drawable)
 	TheAudio->setListenerPosition(&previous, &orientation);
 }
 
+void probeLogicalSeed()
+{
+	AudioEventInfo& info = *newInstance(AudioEventInfo);
+	info.m_control = AC_LOOP | AC_RANDOM;
+	info.m_soundType = AT_SoundEffect;
+	for (const char* name : {"a", "b", "c", "d", "e", "f", "g", "h"})
+		info.m_sounds.emplace_back(name);
+	AudioEventRTS first{AsciiString("LogicalSeedProbe")};
+	first.setAudioEventInfo(&info);
+	first.setIsLogicalAudio(TRUE);
+	first.captureLogicalSeed();
+	first.generateFilename();
+	for (Int i = 0; i < 5; ++i)
+		GameLogicRandomValue(0, 1000);
+	AudioEventRTS frozen(first);
+	AudioEventRTS expected(first);
+	expected.clearLogicalSeed();
+	expected.generateFilename();
+	frozen.generateFilename();
+	first.prepareNextLoop();
+	std::fprintf(stderr, "TEST audio-loop logical-seed second=%s expected=%s frozen=%s seed=%d\n",
+		first.getFilename().str(), expected.getFilename().str(), frozen.getFilename().str(), first.hasLogicalSeed() ? 1 : 0);
+	deleteInstance(&info);
+}
+
 void handleAudioLoop(const RetailTestCommands::Context& ctx)
 {
 	const std::string_view cmd = ctx.action.substr(sizeof("audio-loop-") - 1);
+	if (cmd == "logical-seed")
+	{
+		probeLogicalSeed();
+		return;
+	}
 	if (cmd == "request-file")
 	{
 		if (TheAudio && TheFileSystem)

@@ -691,6 +691,22 @@ void AudioEventRTS::captureLogicalSeed()
 	m_logicalSeed = CaptureGameLogicRandomSeed();
 }
 
+void AudioEventRTS::clearLogicalSeed()
+{
+	m_logicalSeed.reset();
+}
+
+Bool AudioEventRTS::hasLogicalSeed() const
+{
+	return m_logicalSeed.has_value();
+}
+
+void AudioEventRTS::prepareNextLoop()
+{
+	clearLogicalSeed();
+	generateFilename();
+}
+
 Bool AudioEventRTS::getIsLogicalAudio() const
 {
 	return m_isLogicalAudio;

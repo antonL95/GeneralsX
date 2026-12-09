@@ -1443,7 +1443,7 @@ void MiniAudioManager::notifyOfAudioCompletion(UnsignedInt audioCompleted, Unsig
 	} else if ((info->m_control & AC_LOOP) && event->getNextPlayPortion() == PP_Sound) {
 		event->decreaseLoopCount();
 		if (event->hasMoreLoops())
-			event->generateFilename();
+			event->prepareNextLoop();
 		else
 			event->advanceNextPlayPortion();
 	} else {
