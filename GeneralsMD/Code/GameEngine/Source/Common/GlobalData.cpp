@@ -31,6 +31,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Common/UserDataPath.h"
 
 #include "WW3D2/ww3d.h"
 #include "WW3D2/texturefilter.h"
@@ -1667,9 +1668,9 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 	// GeneralsX @feature Bender 01/04/2026 macOS user data directory
 	// Uses ~/Library/Application Support as standard macOS location for Zero Hour
 	{
-		const char* home = getenv("HOME");
-		if (home) {
-			std::filesystem::path path = std::filesystem::path(home) / "Library" / "Application Support" / "GeneralsX" / "GeneralsZH";
+		const std::string macPath = UserDataPath::forMac(getenv("HOME"), getenv("XDG_DATA_HOME"));
+		if (!macPath.empty()) {
+			std::filesystem::path path = macPath;
 			std::filesystem::create_directories(path);
 			userDataDir = path.string().c_str();
 			if (!userDataDir.endsWith("/"))
