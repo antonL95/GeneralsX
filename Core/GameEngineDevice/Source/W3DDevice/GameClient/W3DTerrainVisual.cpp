@@ -27,6 +27,8 @@
 // Author: Colin Day, April 2001
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+#include <cstdio>
+#include <cstdlib>
 #include <stdlib.h>
 #include <windows.h>
 
@@ -181,7 +183,7 @@ W3DTerrainVisual::~W3DTerrainVisual()
 {
 	clearRetailFXDecals();
 	// release our render object
-	if (TheTerrainRenderObject == m_terrainRenderObject) {
+	if (TheTerrainRenderObject == m_terrainRenderObject || m_terrainRenderObject == nullptr) {
 		TheTerrainRenderObject = nullptr;
 	}
 
@@ -556,12 +558,10 @@ Bool W3DTerrainVisual::load( AsciiString filename )
 
 	// open the terrain file
 	CachedFileInputStream fileStrm;
-	if( !fileStrm.open(filename) )
+	if( std::getenv( "GENERALSX_TEST_DROP_SCRATCH_MAP" ) != nullptr || !fileStrm.open(filename) )
 	{
-
-		REF_PTR_RELEASE( m_terrainRenderObject );
+		std::fprintf( stderr, "TERRAIN_LOAD_FAILED file=%s\n", filename.str() );
 		return FALSE;
-
 	}
 
 	if( m_terrainRenderObject == nullptr )
