@@ -115,6 +115,25 @@ void GiantBirdAIUpdate::setSwooping(Bool swooping)
 		getObject()->clearModelConditionState(MODELCONDITION_SWOOPING);
 }
 
+Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
+{
+#if !RTS_GENERALS
+	if (!RetailFileLayers::enabled() || !LogicRate::swoopApproachEndsInRange(LOGICFRAMES_PER_SECOND))
+		return FALSE;
+	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
+		return FALSE;
+	const Weapon* weapon = bird.getCurrentWeapon();
+	if (!weapon || !weapon->getTemplate()->canSwoop())
+		return FALSE;
+	const AIUpdateInterface* ai = bird.getAI();
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
+#else
+	(void)bird;
+	return FALSE;
+#endif
+}
+
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 {
 	if (!RetailFileLayers::enabled())
@@ -138,7 +157,7 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 		return FALSE;
 	const Coord3D contact = victim ? ai->findContact(*victim) :
 		Coord3D{target.x, target.y, target.z + locomotor->getPreferredAttackHeight()};
-	return remaining <= step && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
+	return remaining <= step * LogicRate::swoopStrikeRemainingSteps(LOGICFRAMES_PER_SECOND) && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
 #else
 	(void)target;
 	return TRUE;

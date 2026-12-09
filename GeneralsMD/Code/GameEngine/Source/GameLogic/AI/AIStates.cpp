@@ -3163,7 +3163,7 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		ai->setCurrentVictim(nullptr);
 		return STATE_FAILURE;
 	}
-	m_stopIfInRange = !ai->isAttackPath();
+	m_stopIfInRange = !ai->isAttackPath() || GiantBirdAIUpdate::endsApproachInRange(*getMachineOwner());
 
 	StateReturnType code = STATE_FAILURE;
  	Object* source = getMachineOwner();

@@ -41,6 +41,16 @@ inline constexpr unsigned hordeRefreshInterval(int fps)
 	return fps == RETAIL_FRAMES_PER_SECOND ? 2u : static_cast<unsigned>((fps * 4) / 15);
 }
 
+inline constexpr float swoopStrikeRemainingSteps(int fps)
+{
+	return fps == RETAIL_FRAMES_PER_SECOND ? 2.0f : 1.0f;
+}
+
+inline constexpr bool swoopApproachEndsInRange(int fps)
+{
+	return fps == RETAIL_FRAMES_PER_SECOND;
+}
+
 inline constexpr float HORDE_ANCHOR_STOP_SHORT = 15.0f;
 
 inline constexpr float hordeAnchorStopShort(bool plainMoveDestination)

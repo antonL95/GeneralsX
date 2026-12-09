@@ -180,3 +180,15 @@ TEST(LogicRateTest, HordeAnchorStopsShortOnlyAtAPlainMoveDestination)
 	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(true), 15.0f);
 	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(false), 0.0f);
 }
+
+TEST(LogicRateTest, SwoopStrikeWindowIsOneStepAtThirtyHzAndTwoStepsAtFiveHz)
+{
+	EXPECT_FLOAT_EQ(LogicRate::swoopStrikeRemainingSteps(30), 1.0f);
+	EXPECT_FLOAT_EQ(LogicRate::swoopStrikeRemainingSteps(5), 2.0f);
+}
+
+TEST(LogicRateTest, SwoopApproachEndsInRangeOnlyAtFiveHz)
+{
+	EXPECT_FALSE(LogicRate::swoopApproachEndsInRange(30));
+	EXPECT_TRUE(LogicRate::swoopApproachEndsInRange(5));
+}
