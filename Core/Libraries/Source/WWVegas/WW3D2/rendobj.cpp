@@ -109,7 +109,8 @@ Filename_From_Asset_Name (const char *asset_name)
 		//
 		// Copy the model name into a new filename buffer
 		//
-		::lstrcpy (filename.Get_Buffer (::lstrlen (asset_name) + 5), asset_name);
+		const int assetNameLength = ::lstrlen (asset_name);
+		memcpy (filename.Get_Buffer (assetNameLength + 5), asset_name, assetNameLength + 1);
 
 		//
 		// Do we need to strip off the model's suffix?
@@ -1284,7 +1285,7 @@ PersistClass *	RenderObjPersistFactoryClass::Load(ChunkLoadClass & cload) const
 			WWDEBUG_SAY(("RenderObjPersistFactory attempted to load an un-named render object!"));
 			WWDEBUG_SAY(("Replacing it with a null render object!"));
 		}
-		strcpy(name,"NULL");
+		strlcpy_t(name,"NULL");
 	}
 
 	RenderObjClass * new_obj = WW3DAssetManager::Get_Instance()->Create_Render_Obj(name);
@@ -1296,7 +1297,7 @@ PersistClass *	RenderObjPersistFactoryClass::Load(ChunkLoadClass & cload) const
 			WWDEBUG_SAY(("Either the asset for this object is gone or you tried to save a procedural object."));
 			WWDEBUG_SAY(("Replacing it with a null render object!"));
 		}
-		strcpy(name,"NULL");
+		strlcpy_t(name,"NULL");
 		new_obj = WW3DAssetManager::Get_Instance()->Create_Render_Obj(name);
 	}
 

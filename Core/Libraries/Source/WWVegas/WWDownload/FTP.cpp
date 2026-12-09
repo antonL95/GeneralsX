@@ -1194,13 +1194,7 @@ int Cftp::SendNewPort()
 			return( FTP_FAILED );
 		}
 
-		sprintf( command, "PORT %d,%d,%d,%d,%d,%d\r\n",
-				 i & 0xFF,
-				 ( i >> 8 ) & 0xFF,
-				 ( i >> 16 ) & 0xFF,
-				 ( i >> 24 ) & 0xFF,
-				 m_DataSockAddr.sin_port & 0xFF,
-				 m_DataSockAddr.sin_port >> 8 );
+		snprintf(command, ARRAY_SIZE(command), "PORT %d,%d,%d,%d,%d,%d\r\n", i & 0xFF, ( i >> 8 ) & 0xFF, ( i >> 16 ) & 0xFF, ( i >> 24 ) & 0xFF, m_DataSockAddr.sin_port & 0xFF, m_DataSockAddr.sin_port >> 8);
 
 		if( SendCommand( command, strlen(command) ) < 0 )
 		{
@@ -1468,7 +1462,7 @@ HRESULT  Cftp::GetNextFileBlock( LPCSTR szLocalFileName, int * piTotalRead )
 
 	if( m_iStatus == FTPSTAT_SENTFILEPORT )
 	{
-		sprintf( command, "TYPE I\r\n");
+		snprintf(command, ARRAY_SIZE(command), "TYPE I\r\n");
 
 		if( SendCommand( command, strlen( command ) ) < 0 )
 		{
@@ -1501,7 +1495,7 @@ HRESULT  Cftp::GetNextFileBlock( LPCSTR szLocalFileName, int * piTotalRead )
 		}
 		else
 		{
-			sprintf( command, "REST %d\r\n", m_iFilePos );
+			snprintf(command, ARRAY_SIZE(command), "REST %d\r\n", m_iFilePos);
 
 			if( SendCommand( command, strlen( command ) ) < 0 )
 			{

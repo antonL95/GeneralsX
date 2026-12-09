@@ -81,8 +81,8 @@ typedef unsigned int D3DBLEND;
 // TheSuperHackers @build 09/02/2026 Windows string functions stubs for Linux
 // lstrcpyn and lstrcat are Windows-only, map to standard C functions
 #ifdef __linux__
-#define lstrcpyn(dst, src, len) strncpy(dst, src, len-1); dst[len-1] = '\0'
-#define lstrcat(dst, src) strcat(dst, src)
+#define lstrcpyn(dst, src, len) strlcpy(dst, src, len)
+#define lstrcat(dst, src) strlcat_t(dst, src)
 #endif
 
 #endif

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <unordered_map>
@@ -1845,8 +1846,8 @@ public:
 		if (pIdentifier == nullptr)
 			return D3DERR_INVALIDCALL;
 		std::memset(pIdentifier, 0, sizeof(*pIdentifier));
-		std::strncpy(pIdentifier->Driver, "NativeLayer", sizeof(pIdentifier->Driver) - 1);
-		std::strncpy(pIdentifier->Description, "Native Metal/Vulkan Layer", sizeof(pIdentifier->Description) - 1);
+		snprintf(pIdentifier->Driver, sizeof(pIdentifier->Driver), "%s", "NativeLayer");
+		snprintf(pIdentifier->Description, sizeof(pIdentifier->Description), "%s", "Native Metal/Vulkan Layer");
 		pIdentifier->VendorId = 0u;
 		pIdentifier->DeviceId = 0u;
 		return D3D_OK;

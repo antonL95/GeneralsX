@@ -446,7 +446,7 @@ namespace RegistryIni {
 	bool WriteUnsignedInt(const char *root, const char *path, const char *key, unsigned int value)
 	{
 		char buffer[32];
-		sprintf(buffer, "%u", value);
+		snprintf(buffer, ARRAY_SIZE(buffer), "%u", value);
 		return WriteString(root, path, key, buffer);
 	}
 

@@ -224,7 +224,7 @@ char const * Last_Error_Text()
 static void Add_Txt (char const *txt)
 {
 	if (strlen(ExceptionText) + strlen(txt) < ARRAY_SIZE(ExceptionText) - 1) {
-		strcat(ExceptionText, txt);
+		strlcat_t(ExceptionText, txt);
 	}
 #if (0)
 	/*
@@ -447,7 +447,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	** For access violations, print out the violation address and if it was read or write.
 	*/
 	if (e_info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
-		sprintf(scrap, "Access address:%08X ", access_address);
+		snprintf(scrap, ARRAY_SIZE(scrap), "Access address:%08X ", access_address);
 		Add_Txt(scrap);
 		if (access_read_write) {
 			Add_Txt("was written to.\r\n");
@@ -476,7 +476,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 			if (_SymGetSymFromAddr != nullptr) {
 				DebugString ("Exception Handler: SymGetSymFromAddr failed with code %d - %s\n", GetLastError(), Last_Error_Text());
 			}
-			sprintf (scrap, "Exception occurred at %08X\r\n", context->Eip);
+			snprintf(scrap, ARRAY_SIZE(scrap), "Exception occurred at %08X\r\n", context->Eip);
 		}
 	} else {
 		DebugString ("Exception Handler: context->Eip is bad code pointer\n");
@@ -515,7 +515,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 				}
 			} else {
 				char symbuf[256];
-				sprintf(symbuf, "%08x\r\n", temp_addr);
+				snprintf(symbuf, ARRAY_SIZE(symbuf), "%08x\r\n", temp_addr);
 				Add_Txt(symbuf);
 			}
 		}
@@ -531,10 +531,10 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	/*
 	** Add in the version info.
 	*/
-	sprintf(scrap, "\r\nVersion %s\r\n", Version_Name());
+	snprintf(scrap, ARRAY_SIZE(scrap), "\r\nVersion %s\r\n", Version_Name());
 	Add_Txt(scrap);
 
-	sprintf(scrap, "Internal Version %s\r\n", VerNum.Version_Name());
+	snprintf(scrap, ARRAY_SIZE(scrap), "Internal Version %s\r\n", VerNum.Version_Name());
 	Add_Txt(scrap);
 
 	char buildinfo[128];
@@ -585,15 +585,15 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	/*
 	** Dump the registers.
 	*/
-	sprintf(scrap, "Eip:%08X\tEsp:%08X\tEbp:%08X\r\n", context->Eip, context->Esp, context->Ebp);
+	snprintf(scrap, ARRAY_SIZE(scrap), "Eip:%08X\tEsp:%08X\tEbp:%08X\r\n", context->Eip, context->Esp, context->Ebp);
 	Add_Txt(scrap);
-	sprintf(scrap, "Eax:%08X\tEbx:%08X\tEcx:%08X\r\n", context->Eax, context->Ebx, context->Ecx);
+	snprintf(scrap, ARRAY_SIZE(scrap), "Eax:%08X\tEbx:%08X\tEcx:%08X\r\n", context->Eax, context->Ebx, context->Ecx);
 	Add_Txt(scrap);
-	sprintf(scrap, "Edx:%08X\tEsi:%08X\tEdi:%08X\r\n", context->Edx, context->Esi, context->Edi);
+	snprintf(scrap, ARRAY_SIZE(scrap), "Edx:%08X\tEsi:%08X\tEdi:%08X\r\n", context->Edx, context->Esi, context->Edi);
 	Add_Txt(scrap);
-	sprintf(scrap, "EFlags:%08X \r\n", context->EFlags);
+	snprintf(scrap, ARRAY_SIZE(scrap), "EFlags:%08X \r\n", context->EFlags);
 	Add_Txt(scrap);
-	sprintf(scrap, "CS:%04x  SS:%04x  DS:%04x  ES:%04x  FS:%04x  GS:%04x\r\n", context->SegCs, context->SegSs, context->SegDs, context->SegEs, context->SegFs, context->SegGs);
+	snprintf(scrap, ARRAY_SIZE(scrap), "CS:%04x  SS:%04x  DS:%04x  ES:%04x  FS:%04x  GS:%04x\r\n", context->SegCs, context->SegSs, context->SegDs, context->SegEs, context->SegFs, context->SegGs);
 	Add_Txt(scrap);
 
 
@@ -601,30 +601,30 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	** Now the FP registers.
 	*/
 	Add_Txt("\r\nFloating point status\r\n");
-	sprintf(scrap, "     Control word: %08x\r\n", context->FloatSave.ControlWord);
+	snprintf(scrap, ARRAY_SIZE(scrap), "     Control word: %08x\r\n", context->FloatSave.ControlWord);
 	Add_Txt(scrap);
-	sprintf(scrap, "      Status word: %08x\r\n", context->FloatSave.StatusWord);
+	snprintf(scrap, ARRAY_SIZE(scrap), "      Status word: %08x\r\n", context->FloatSave.StatusWord);
 	Add_Txt(scrap);
-	sprintf(scrap, "         Tag word: %08x\r\n", context->FloatSave.TagWord);
+	snprintf(scrap, ARRAY_SIZE(scrap), "         Tag word: %08x\r\n", context->FloatSave.TagWord);
 	Add_Txt(scrap);
-	sprintf(scrap, "     Error Offset: %08x\r\n", context->FloatSave.ErrorOffset);
+	snprintf(scrap, ARRAY_SIZE(scrap), "     Error Offset: %08x\r\n", context->FloatSave.ErrorOffset);
 	Add_Txt(scrap);
-	sprintf(scrap, "   Error Selector: %08x\r\n", context->FloatSave.ErrorSelector);
+	snprintf(scrap, ARRAY_SIZE(scrap), "   Error Selector: %08x\r\n", context->FloatSave.ErrorSelector);
 	Add_Txt(scrap);
-	sprintf(scrap, "      Data Offset: %08x\r\n", context->FloatSave.DataOffset);
+	snprintf(scrap, ARRAY_SIZE(scrap), "      Data Offset: %08x\r\n", context->FloatSave.DataOffset);
 	Add_Txt(scrap);
-	sprintf(scrap, "    Data Selector: %08x\r\n", context->FloatSave.DataSelector);
+	snprintf(scrap, ARRAY_SIZE(scrap), "    Data Selector: %08x\r\n", context->FloatSave.DataSelector);
 	Add_Txt(scrap);
 #if !defined(WOW64_SIZE_OF_80387_REGISTERS)
-	sprintf(scrap, "      Cr0NpxState: %08x\r\n", context->FloatSave.Cr0NpxState);
+	snprintf(scrap, ARRAY_SIZE(scrap), "      Cr0NpxState: %08x\r\n", context->FloatSave.Cr0NpxState);
 	Add_Txt(scrap);
 #endif
 
 	for (int fp=0 ; fp<SIZE_OF_80387_REGISTERS / 10 ; fp++) {
-		sprintf(scrap, "ST%d : ", fp);
+		snprintf(scrap, ARRAY_SIZE(scrap), "ST%d : ", fp);
 		Add_Txt(scrap);
 		for (int b=0 ; b<10 ; b++) {
-			sprintf(scrap, "%02X", context->FloatSave.RegisterArea[(fp*10) + b]);
+			snprintf(scrap, ARRAY_SIZE(scrap), "%02X", context->FloatSave.RegisterArea[(fp*10) + b]);
 			Add_Txt(scrap);
 		}
 
@@ -636,7 +636,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 		** On x86, long double is the 10-byte x87 format, so we can just cast.
 		*/
 		double fp_value = (double)(*(long double*)fp_data_ptr);
-		sprintf(scrap, "   %+#.17e\r\n", fp_value);
+		snprintf(scrap, ARRAY_SIZE(scrap), "   %+#.17e\r\n", fp_value);
 		Add_Txt(scrap);
 	}
 
@@ -644,7 +644,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	** Dump the bytes at EIP. This will make it easier to match the crash address with later versions of the game.
 	*/
 	DebugString("EIP bytes dump...\n");
-	sprintf(scrap, "\r\nBytes at CS:EIP (%08X)  : ", context->Eip);
+	snprintf(scrap, ARRAY_SIZE(scrap), "\r\nBytes at CS:EIP (%08X)  : ", context->Eip);
 
 	unsigned char *eip_ptr = (unsigned char *) (context->Eip);
 	char bytestr[32];
@@ -653,7 +653,7 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 		if (IsBadReadPtr(eip_ptr, 1)) {
 			strlcat(scrap, "?? ", ARRAY_SIZE(scrap));
 		} else {
-			sprintf(bytestr, "%02X ", *eip_ptr);
+			snprintf(bytestr, ARRAY_SIZE(bytestr), "%02X ", *eip_ptr);
 			strlcat(scrap, bytestr, ARRAY_SIZE(scrap));
 		}
 		eip_ptr++;
@@ -674,17 +674,17 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 			/*
 			** The stack contents cannot be read so just print up question marks.
 			*/
-			sprintf(scrap, "%p: ", static_cast<void*>(stackptr));
+			snprintf(scrap, ARRAY_SIZE(scrap), "%p: ", static_cast<void*>(stackptr));
 			strlcat(scrap, "????????\r\n", ARRAY_SIZE(scrap));
 		} else {
 			/*
 			** If this stack address is in our memory space then try to match it with a code symbol.
 			*/
 			if (IsBadCodePtr((FARPROC)*stackptr)) {
-				sprintf(scrap, "%p: %08lX ", static_cast<void*>(stackptr), *stackptr);
+				snprintf(scrap, ARRAY_SIZE(scrap), "%p: %08lX ", static_cast<void*>(stackptr), *stackptr);
 				strlcat(scrap, "DATA_PTR\r\n", ARRAY_SIZE(scrap));
 			} else {
-				sprintf(scrap, "%p: %08lX", static_cast<void*>(stackptr), *stackptr);
+				snprintf(scrap, ARRAY_SIZE(scrap), "%p: %08lX", static_cast<void*>(stackptr), *stackptr);
 
 				if (symbols_available) {
 					symptr->SizeOfStruct = sizeof(symbol);
@@ -1158,7 +1158,7 @@ bool Lookup_Symbol(void *code_ptr, char *symbol, int &displacement)
 	** If it's a bad code pointer then there is no point in trying to match it with a symbol.
 	*/
 	if (IsBadCodePtr((FARPROC)code_ptr)) {
-		strcpy(symbol, "Bad code pointer");
+		strlcpy_t(symbol, "Bad code pointer");
 		return(false);
 	}
 
@@ -1179,7 +1179,7 @@ bool Lookup_Symbol(void *code_ptr, char *symbol, int &displacement)
 		/*
 		** Copy it back into the buffer provided.
 		*/
-		strcpy(symbol, symbol_struct_ptr->Name);
+		strlcpy_t(symbol, symbol_struct_ptr->Name);
 		return(true);
 	}
 	return(false);

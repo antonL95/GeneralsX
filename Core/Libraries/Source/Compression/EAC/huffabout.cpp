@@ -56,6 +56,7 @@
 /*------------------------------------------------------------------*/
 /* END ABSTRACT */
 
+#include <stdio.h>
 #include <string.h>
 #include "codex.h"
 #include "huffcodex.h"
@@ -79,9 +80,9 @@ CODEXABOUT *GCALL HUFF_about()
         info->decode          = 1;      /* supports decoding */
         info->encode          = 1;      /* supports encoding */
         info->size32          = 0;      /* supports 32 bit size field */
-        strcpy(info->versionstr,    "1.04");     /* version # */
-        strcpy(info->shorttypestr,  "huff");     /* type */
-        strcpy(info->longtypestr,   "Huffman");  /* longtype */
+        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.04");     /* version # */
+        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "huff");     /* type */
+        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "Huffman");  /* longtype */
     }
     return(info);
 }

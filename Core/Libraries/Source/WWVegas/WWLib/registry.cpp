@@ -231,7 +231,7 @@ char *RegistryClass::Get_String( const char * name, char *value, int value_size,
 		   *value = 0;
       } else {
          assert(strlen(default_string) < (unsigned int) value_size);
-         strcpy(value, default_string);
+         strlcpy(value, default_string, value_size);
       }
 	}
 	return value;
@@ -385,7 +385,7 @@ void RegistryClass::Save_Registry_Values(HKEY key, char *path, INIClass *ini)
 				** Handle dword values.
 				*/
 				case REG_DWORD:
-					strcpy(save_name, "DWORD_");
+					strlcpy_t(save_name, "DWORD_");
 					strlcat(save_name, value_name, ARRAY_SIZE(save_name));
 					ini->Put_Int(path, save_name, *((unsigned long*)data));
 					break;
@@ -394,7 +394,7 @@ void RegistryClass::Save_Registry_Values(HKEY key, char *path, INIClass *ini)
 				** Handle string values.
 				*/
 				case REG_SZ:
-					strcpy(save_name, "STRING_");
+					strlcpy_t(save_name, "STRING_");
 					strlcat(save_name, value_name, ARRAY_SIZE(save_name));
 					ini->Put_String(path, save_name, (char*)data);
 					break;
@@ -403,7 +403,7 @@ void RegistryClass::Save_Registry_Values(HKEY key, char *path, INIClass *ini)
 				** Handle binary values.
 				*/
 				case REG_BINARY:
-					strcpy(save_name, "BIN_");
+					strlcpy_t(save_name, "BIN_");
 					strlcat(save_name, value_name, ARRAY_SIZE(save_name));
 					ini->Put_UUBlock(path, save_name, (char*)data, data_size);
 					break;

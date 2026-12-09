@@ -227,8 +227,8 @@ static void prepBuffer(char *buffer)
 #ifdef ALLOW_DEBUG_UTILS
 	if (theDebugFlags & DEBUG_FLAG_PREPEND_TIME)
 	{
-		strcpy(buffer, getCurrentTickString());
-		strcat(buffer, " ");
+		strlcpy_t(buffer, getCurrentTickString());
+		strlcat_t(buffer, " ");
 	}
 #endif
 }
@@ -406,14 +406,14 @@ void DebugOpenLogFile(const char *prefix, const char *suffix)
 	}
 
 	static_assert(ARRAY_SIZE(theLogFileNamePrev) >= ARRAY_SIZE(dirbuf), "Incorrect array size");
-	strcpy(theLogFileNamePrev, dirbuf);
+	strlcpy_t(theLogFileNamePrev, dirbuf);
 	strlcat(theLogFileNamePrev, prefix, ARRAY_SIZE(theLogFileNamePrev));
 	strlcat(theLogFileNamePrev, DEBUG_FILE_NAME_PREV, ARRAY_SIZE(theLogFileNamePrev));
 	strlcat(theLogFileNamePrev, suffix, ARRAY_SIZE(theLogFileNamePrev));
 	strlcat(theLogFileNamePrev, ".txt", ARRAY_SIZE(theLogFileNamePrev));
 
 	static_assert(ARRAY_SIZE(theLogFileName) >= ARRAY_SIZE(dirbuf), "Incorrect array size");
-	strcpy(theLogFileName, dirbuf);
+	strlcpy_t(theLogFileName, dirbuf);
 	strlcat(theLogFileName, prefix, ARRAY_SIZE(theLogFileNamePrev));
 	strlcat(theLogFileName, DEBUG_FILE_NAME, ARRAY_SIZE(theLogFileNamePrev));
 	strlcat(theLogFileName, suffix, ARRAY_SIZE(theLogFileNamePrev));

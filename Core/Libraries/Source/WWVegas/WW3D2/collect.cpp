@@ -1016,7 +1016,7 @@ WW3DErrorType CollectionDefClass::Load(ChunkLoadClass & cload)
 	if (!cload.Close_Chunk()) goto Error;
 
 	static_assert(ARRAY_SIZE(Name) >= ARRAY_SIZE(header.Name), "Incorrect array size");
-	strcpy(Name,header.Name);
+	strlcpy_t(Name, header.Name);
 	ObjectNames.Resize(header.RenderObjectCount);
 
 	while (cload.Open_Chunk()) {

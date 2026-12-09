@@ -98,7 +98,7 @@ void HTreeClass::Init_Default()
 	Pivot[0].Transform.Make_Identity();
 	Pivot[0].IsVisible = true;
 	Pivot[0].Opacity = 1.0f;
-	strcpy(Pivot[0].Name,"RootTransform");
+	strlcpy_t(Pivot[0].Name, "RootTransform");
 	//::strcpy (Name, "Default");
 	Name[0] = 0;
 
@@ -283,7 +283,7 @@ bool HTreeClass::read_pivots(ChunkLoadClass & cload,bool pre30)
 		Pivot[0].Transform.Make_Identity();
 		Pivot[0].IsVisible = true;
 		Pivot[0].Opacity = 1.0f;
-		strcpy(Pivot[0].Name,"RootTransform");
+		strlcpy_t(Pivot[0].Name, "RootTransform");
 		first_piv++;
 	}
 

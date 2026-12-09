@@ -1948,8 +1948,7 @@ FontCharsClass::Locate_Font_FontConfig (const char *font_name, bool require_fami
 
 	// Map "generals" to "arial"
 	if ( strcmp( normalized, "generals" ) == 0 ) {
-		strncpy( normalized, "arial", sizeof(normalized) - 1 );
-		normalized[sizeof(normalized) - 1] = '\0';
+		strlcpy_t( normalized, "arial" );
 	}
 
 	//

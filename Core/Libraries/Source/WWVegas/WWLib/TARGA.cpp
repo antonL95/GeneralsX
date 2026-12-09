@@ -741,7 +741,7 @@ long Targa::Save(const char* name, long flags, bool addextension)
 			{
 			footer.Developer = 0;
 			static_assert(sizeof(TGA2_SIGNATURE) - 1 == sizeof(footer.Signature), "TGA2 signature length mismatch");
-			strncpy(footer.Signature, TGA2_SIGNATURE, sizeof(footer.Signature));
+			memcpy(footer.Signature, TGA2_SIGNATURE, sizeof(footer.Signature));
 			footer.RsvdChar = '.';
 			footer.BZST = 0;
 

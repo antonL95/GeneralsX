@@ -145,7 +145,7 @@ WideStringClass::Resize (int new_len)
 		// string.
 		//
 		WCHAR *new_buffer = Allocate_Buffer (new_len);
-		wcscpy (new_buffer, m_Buffer);
+		wcslcpy (new_buffer, m_Buffer, new_len);
 
 		//
 		//	Switch to the new buffer

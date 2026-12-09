@@ -73,6 +73,7 @@
 /*------------------------------------------------------------------*/
 /* END ABSTRACT */
 
+#include <stdio.h>
 #include <string.h>
 #include "codex.h"
 #include "refcodex.h"
@@ -96,9 +97,9 @@ CODEXABOUT *GCALL REF_about()
         info->decode          = 1;      /* supports decoding */
         info->encode          = 1;      /* supports encoding */
         info->size32          = 1;      /* supports 32 bit size field */
-        strcpy(info->versionstr,    "1.01");     /* version # */
-        strcpy(info->shorttypestr,  "ref");      /* type */
-        strcpy(info->longtypestr,   "Refpack");    /* longtype */
+        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.01");     /* version # */
+        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "ref");      /* type */
+        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "Refpack");    /* longtype */
     }
     return(info);
 }

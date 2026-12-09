@@ -259,11 +259,11 @@ inline bool FindLocalFontFileW(const wchar_t *const *candidates, int candidateCo
 	if ( envLength > 0 &&
 	     envLength < (sizeof(envZhFonts) / sizeof(wchar_t)) - 7 &&
 	     searchDirCount < 24 ) {
-		wcscpy( envZhFonts, envZhPath );
+		wcslcpy(envZhFonts, envZhPath, ARRAY_SIZE(envZhFonts));
 		if ( envZhFonts[envLength - 1] != L'\\' && envZhFonts[envLength - 1] != L'/' ) {
-			wcscat( envZhFonts, L"\\fonts" );
+			wcslcat(envZhFonts, L"\\fonts", ARRAY_SIZE(envZhFonts));
 		} else {
-			wcscat( envZhFonts, L"fonts" );
+			wcslcat(envZhFonts, L"fonts", ARRAY_SIZE(envZhFonts));
 		}
 		searchDirs[searchDirCount++] = envZhFonts;
 	}
@@ -273,11 +273,11 @@ inline bool FindLocalFontFileW(const wchar_t *const *candidates, int candidateCo
 	if ( envLength > 0 &&
 	     envLength < (sizeof(envGenFonts) / sizeof(wchar_t)) - 7 &&
 	     searchDirCount < 24 ) {
-		wcscpy( envGenFonts, envGenPath );
+		wcslcpy(envGenFonts, envGenPath, ARRAY_SIZE(envGenFonts));
 		if ( envGenFonts[envLength - 1] != L'\\' && envGenFonts[envLength - 1] != L'/' ) {
-			wcscat( envGenFonts, L"\\fonts" );
+			wcslcat(envGenFonts, L"\\fonts", ARRAY_SIZE(envGenFonts));
 		} else {
-			wcscat( envGenFonts, L"fonts" );
+			wcslcat(envGenFonts, L"fonts", ARRAY_SIZE(envGenFonts));
 		}
 		searchDirs[searchDirCount++] = envGenFonts;
 	}
@@ -293,15 +293,15 @@ inline bool FindLocalFontFileW(const wchar_t *const *candidates, int candidateCo
 			*sep = L'\0';
 			size_t dirLen = wcslen( winExeDir );
 			if ( dirLen < (sizeof(winExeFonts) / sizeof(wchar_t)) - 7 ) {
-				wcscpy( winExeFonts, winExeDir );
-				wcscat( winExeFonts, L"\\fonts" );
+				wcslcpy(winExeFonts, winExeDir, ARRAY_SIZE(winExeFonts));
+				wcslcat(winExeFonts, L"\\fonts", ARRAY_SIZE(winExeFonts));
 				if ( searchDirCount < 24 ) {
 					searchDirs[searchDirCount++] = winExeFonts;
 				}
 			}
 			if ( dirLen < (sizeof(winExeAssetsFonts) / sizeof(wchar_t)) - 14 ) {
-				wcscpy( winExeAssetsFonts, winExeDir );
-				wcscat( winExeAssetsFonts, L"\\assets\\fonts" );
+				wcslcpy(winExeAssetsFonts, winExeDir, ARRAY_SIZE(winExeAssetsFonts));
+				wcslcat(winExeAssetsFonts, L"\\assets\\fonts", ARRAY_SIZE(winExeAssetsFonts));
 				if ( searchDirCount < 24 ) {
 					searchDirs[searchDirCount++] = winExeAssetsFonts;
 				}
@@ -328,15 +328,14 @@ inline bool FindLocalFontFileW(const wchar_t *const *candidates, int candidateCo
 			size_t candLen = wcslen( cand );
 			if ( wcsrchr( cand, L'.' ) != nullptr ) {
 				if ( dirLen + 1 + candLen < (sizeof(candidatePath) / sizeof(wchar_t)) ) {
-					wcscpy( candidatePath, searchDirs[d] );
-					wcscat( candidatePath, L"\\" );
-					wcscat( candidatePath, cand );
+					wcslcpy(candidatePath, searchDirs[d], ARRAY_SIZE(candidatePath));
+					wcslcat(candidatePath, L"\\", ARRAY_SIZE(candidatePath));
+					wcslcat(candidatePath, cand, ARRAY_SIZE(candidatePath));
 					if ( IsFileReadableW( candidatePath ) ) {
 						if ( candLen + dirLen + 1 < outPathSize ) {
-							wcscpy( outPath, candidatePath );
+							wcslcpy(outPath, candidatePath, ARRAY_SIZE(outPath));
 						} else {
-							wcsncpy( outPath, candidatePath, outPathSize - 1 );
-							outPath[outPathSize - 1] = L'\0';
+							wcslcpy( outPath, candidatePath, outPathSize );
 						}
 						return true;
 					}
@@ -345,16 +344,15 @@ inline bool FindLocalFontFileW(const wchar_t *const *candidates, int candidateCo
 				for ( size_t e = 0; e < sizeof(extensions) / sizeof(extensions[0]); ++e ) {
 					size_t extLen = wcslen( extensions[e] );
 					if ( dirLen + 1 + candLen + extLen < (sizeof(candidatePath) / sizeof(wchar_t)) ) {
-						wcscpy( candidatePath, searchDirs[d] );
-						wcscat( candidatePath, L"\\" );
-						wcscat( candidatePath, cand );
-						wcscat( candidatePath, extensions[e] );
+						wcslcpy(candidatePath, searchDirs[d], ARRAY_SIZE(candidatePath));
+						wcslcat(candidatePath, L"\\", ARRAY_SIZE(candidatePath));
+						wcslcat(candidatePath, cand, ARRAY_SIZE(candidatePath));
+						wcslcat(candidatePath, extensions[e], ARRAY_SIZE(candidatePath));
 						if ( IsFileReadableW( candidatePath ) ) {
 							if ( dirLen + 1 + candLen + extLen < outPathSize ) {
-								wcscpy( outPath, candidatePath );
+								wcslcpy(outPath, candidatePath, ARRAY_SIZE(outPath));
 							} else {
-								wcsncpy( outPath, candidatePath, outPathSize - 1 );
-								outPath[outPathSize - 1] = L'\0';
+								wcslcpy( outPath, candidatePath, outPathSize );
 							}
 							return true;
 						}
