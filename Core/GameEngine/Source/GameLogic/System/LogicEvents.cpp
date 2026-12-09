@@ -840,16 +840,6 @@ void GameLogic::interpolateDrawablePosition(ObjectID id, const Coord3D& previous
 		LogicEventPlayer::play(span);
 }
 
-UnsignedInt GameLogic::startSound(const AudioEventRTS& sound)
-{
-	const AudioStart start{LOGIC_AUDIO_HANDLE_BIT | ++m_lastAudioHandle, sound};
-	if (buffersClientEvents())
-		m_clientEvents->append(start);
-	else
-		LogicEventPlayer::play(start);
-	return start.handle;
-}
-
 void GameLogic::setAudioVolume(Real volume, AudioAffect affect)
 {
 	const AudioSetVolume change{volume, affect};

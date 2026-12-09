@@ -60,4 +60,5 @@ void xferState(Xfer* xfer);
 void enqueue(ScriptAction& action);
 void recordSpecialPower(int playerIndex, const AsciiString& power);
 bool isEvaluating();
+bool isActive();
 }

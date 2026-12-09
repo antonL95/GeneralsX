@@ -85,7 +85,7 @@ void play(Bool fadeIn)
 	event.setShouldFade(fadeIn);
 	if (const Player* local = ThePlayerList->getLocalPlayer())
 		event.setPlayerIndex(local->getPlayerIndex());
-	state().handle = TheGameLogic->startSound(event);
+	state().handle = TheAudio->addAudioEvent(&event);
 	const Real lengthMs = TheAudio->getAudioLengthMS(&event);
 	const UnsignedInt lengthFrames = lengthMs > 0.0f
 		? std::max<UnsignedInt>(1u, static_cast<UnsignedInt>((lengthMs * LOGICFRAMES_PER_SECOND) / 1000.0f + 0.5f))
@@ -126,7 +126,7 @@ void apply(MusicCommand command)
 	}
 	if (scripted && !state().general.empty())
 		return;
-	TheGameLogic->stopAudioHandle(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
+	TheAudio->removeAudioEvent(command.fadeOut ? AHSV_StopTheMusicFade : AHSV_StopTheMusic);
 	state().handle = AHSV_NoSound;
 	state().trackPlaying = false;
 	state().trackStartFrame = 0;
@@ -423,8 +423,8 @@ namespace RetailMusicScripts
 {
 void reset()
 {
-	if (TheGameLogic && state().handle >= AHSV_FirstHandle)
-		TheGameLogic->stopAudioHandle(state().handle);
+	if (TheAudio && state().handle >= AHSV_FirstHandle)
+		TheAudio->removeAudioEvent(state().handle);
 	state().scripted.clear();
 	state().general.clear();
 	state().pending.clear();
@@ -470,14 +470,18 @@ void xferState(Xfer* xfer)
 
 void enqueue(ScriptAction& action)
 {
-	if (activeForClient())
-		state().pending.push_back(commandFor(action));
+	state().pending.push_back(commandFor(action));
 }
 
 void recordSpecialPower(int playerIndex, const AsciiString& power)
 {
-	if (playerIndex >= 0 && playerIndex < MAX_PLAYER_COUNT && activeForClient())
+	if (playerIndex >= 0 && playerIndex < MAX_PLAYER_COUNT)
 		state().specialPowers.emplace_back(playerIndex, power);
+}
+
+bool isActive()
+{
+	return activeForClient();
 }
 
 bool isEvaluating()
@@ -501,7 +505,7 @@ void update()
 		const Track* track = currentTrack();
 		if (track && track->remaining > 0)
 		{
-			TheGameLogic->stopAudioHandle(AHSV_StopTheMusic);
+			TheAudio->removeAudioEvent(AHSV_StopTheMusic);
 			state().handle = AHSV_NoSound;
 			state().trackPlaying = false;
 			state().trackStartFrame = 0;
