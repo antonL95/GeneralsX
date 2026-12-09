@@ -80,7 +80,7 @@ const Real STUN_RELIEF_EPSILON = 0.5f;
 
 #include "Common/CRCDebug.h"
 
-#define MOTIVE_FRAMES (static_cast<Int>(static_cast<float>(LOGICFRAMES_PER_SECOND) / 3))
+#define MOTIVE_FRAMES (LogicRate::isRetailRate() ? 2 : static_cast<Int>(static_cast<float>(LOGICFRAMES_PER_SECOND) / 3))
 
 #define SLEEPY_PHYSICS
 
