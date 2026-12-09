@@ -720,7 +720,7 @@ void GameClient::update()
 
 
 		// call the update for all client drawables
-		const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+		const Real timeScale = TheFramePacer->getClientTimeScale();
 		Drawable* draw = firstDrawable();
 		while (draw)
 		{
@@ -856,6 +856,13 @@ void GameClient::update()
 
 		TheInGameUI->UPDATE();
 	}
+}
+
+void GameClient::setFrame(UnsignedInt frame)
+{
+	if (TheParticleSystemManager)
+		TheParticleSystemManager->finishLogicFrame(frame);
+	m_frame = frame;
 }
 
 void GameClient::step()

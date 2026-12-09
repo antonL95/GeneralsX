@@ -6263,7 +6263,7 @@ void InGameUI::clearWorldAnimations()
 void InGameUI::updateWorldAnimations()
 {
 	// TheSuperHackers @tweak bobtista World animation Z-rise is now decoupled from the render update.
-	const Real zRiseTimeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+	const Real zRiseTimeScale = TheFramePacer->getClientTimeScale();
 
 	// go through all animations
 	for( WorldAnimationListIterator it = m_worldAnimationList.begin();

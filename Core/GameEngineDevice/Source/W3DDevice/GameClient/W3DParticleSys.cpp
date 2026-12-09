@@ -303,7 +303,7 @@ void W3DParticleSystemManager::prepareDraw()
 	if (!m_renderSnapshot)
 		m_renderSnapshot = std::make_unique<ParticleRenderSnapshot>();
 	m_renderSnapshot->clear();
-	m_renderSnapshot->clientFrame = TheGameClient ? TheGameClient->getFrame() : 0u;
+	m_renderSnapshot->clientFrame = TheGameClient ? getClientFrame() : 0u;
 
 	const bool retail = RetailFileLayers::enabled();
 	if (retail)

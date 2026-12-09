@@ -36,6 +36,7 @@
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/ClientRandomValue.h"
+#include "GameClient/ClientTime.h"
 
 #include "WWMath/matrix3d.h"		///< @todo Replace with our own matrix library
 #include "Common/STLTypedefs.h"
@@ -1075,6 +1076,8 @@ public:
 	UnsignedInt getGpuParticleCount() const { return m_gpuParticleCount; }
 
 	UnsignedInt getParticleSystemCount() const;
+	UnsignedInt getClientFrame() const;
+	void finishLogicFrame(UnsignedInt nextLogicFrame);
 
 	// @todo const this jkmcd
 	ParticleSystemList &getAllParticleSystems();
@@ -1098,6 +1101,8 @@ protected:
 	void completeLogicFrameDrawUpdate(); ///< render update for the rest of the current logic frame
 	void ensureRetailTerrainFireSystems();
 	void drawSystems( Real timeScale ); ///< render update for all particle systems
+	void tickSystems();
+	void tickClientFrame(Int subFrame);
 
 	Particle *m_allParticlesHead[ NUM_PARTICLE_PRIORITIES ];
 	Particle *m_allParticlesTail[ NUM_PARTICLE_PRIORITIES ];
@@ -1113,7 +1118,9 @@ protected:
 	UnsignedInt m_particleSystemCount;
 	Int m_onScreenParticleCount;                ///< number of particles displayed on screen per frame
 	Int m_localPlayerIndex;	///<used to tell particle systems which particles can be skipped due to player shroud status
-	Real m_drawnLogicFramePhase; ///< How far the render updates have integrated the current logic frame, ranging 0 to 1.
+	ClientTime::FrameSplitter m_frameSplitter;
+	UnsignedInt m_clientFrame = 0;
+	UnsignedInt m_stepClientFrame = 0;
 
 private:
 	std::vector<std::pair<AsciiString, ParticleSystemTemplate*>> m_mapBaseTemplates;

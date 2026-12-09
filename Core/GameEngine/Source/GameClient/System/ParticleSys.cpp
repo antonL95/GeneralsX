@@ -358,7 +358,7 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 
 	m_lifetime = info->m_lifetime;
 	m_lifetimeLeft = info->m_lifetime;
-	m_createTimestamp = TheGameClient->getFrame();
+	m_createTimestamp = TheParticleSystemManager->getClientFrame();
 	m_personality = 0;
 
 	m_size = info->m_size;
@@ -764,7 +764,7 @@ ParticlePriorityType Particle::getPriority()
 // ------------------------------------------------------------------------------------------------
 UnsignedInt Particle::getElapsedFrames() const
 {
-	return TheGameClient->getFrame() - m_createTimestamp;
+	return TheParticleSystemManager->getClientFrame() - m_createTimestamp;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1407,7 +1407,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 
 	m_delayLeft = (UnsignedInt)sysTemplate->m_initialDelay.getValue();
 
-	m_startTimestamp = TheGameClient->getFrame();
+	m_startTimestamp = TheParticleSystemManager->getClientFrame();
 	m_systemLifetimeLeft = sysTemplate->m_systemLifetime;
 	if (sysTemplate->m_systemLifetime)
 		m_isForever = false;
@@ -2462,7 +2462,7 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 		// system actually "starts" once initial delay is over
 		/// @todo reset start time when system is stopped/started
 		if (m_delayLeft == 0)
-			m_startTimestamp = TheGameClient->getFrame();
+			m_startTimestamp = TheParticleSystemManager->getClientFrame();
 
 		return true;
 	}
@@ -3526,7 +3526,7 @@ ParticleSystemManager::ParticleSystemManager()
 
 	m_onScreenParticleCount = 0;
 	m_localPlayerIndex = 0;
-	m_drawnLogicFramePhase = 1.0f;
+	m_frameSplitter.reset();
 
 	m_particleCount = 0;
 	m_fieldParticleCount = 0;
@@ -3623,7 +3623,9 @@ void ParticleSystemManager::reset()
 	m_uniqueSystemID = INVALID_PARTICLE_SYSTEM_ID;
 	m_handles.clear();
 
-	m_drawnLogicFramePhase = 1.0f;
+	m_frameSplitter.reset();
+	m_clientFrame = 0;
+	m_stepClientFrame = 0;
 
 	// leave templates as-is
 }
@@ -3651,14 +3653,46 @@ void ParticleSystemManager::ensureRetailTerrainFireSystems()
 void ParticleSystemManager::update()
 {
 	RT_ACCESS_WRITE("Particles.list");
-	const Bool retail = RetailFileLayers::enabled();
-	const ScopedVisualRandom random(VisualRandomStream::Particles, retail);
+	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
 	//USE_PERF_TIMER(ParticleSystemManager)
 
 	// TheSuperHackers @tweak Complete the render update of the previous logic frame before the logic update
 	// changes the rates, so that every logic frame integrates exactly one logic time step.
 	completeLogicFrameDrawUpdate();
+	m_frameSplitter.startLogicFrame();
+	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND));
+	m_clientFrame = m_stepClientFrame;
 	ensureRetailTerrainFireSystems();
+	tickSystems();
+}
+
+void ParticleSystemManager::tickClientFrame(Int subFrame)
+{
+	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	m_clientFrame = m_stepClientFrame + static_cast<UnsignedInt>(subFrame);
+	tickSystems();
+}
+
+UnsignedInt ParticleSystemManager::getClientFrame() const
+{
+	if (ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND) == 1)
+		return TheGameClient->getFrame();
+	return m_clientFrame;
+}
+
+void ParticleSystemManager::finishLogicFrame(UnsignedInt nextLogicFrame)
+{
+	const Int frames = ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND);
+	if (frames == 1)
+		return;
+	RT_ACCESS_WRITE("Particles.list");
+	completeLogicFrameDrawUpdate();
+	m_clientFrame = nextLogicFrame * static_cast<UnsignedInt>(frames);
+}
+
+void ParticleSystemManager::tickSystems()
+{
+	const Bool retail = RetailFileLayers::enabled();
 
 	std::vector<ParticleSystem*> expired;
 	ParticleSystemListIt it = m_allParticleSystemList.begin();
@@ -3741,24 +3775,17 @@ void ParticleSystemManager::draw()
 	RT_ACCESS_WRITE("Particles.list");
 	// TheSuperHackers @tweak Integrate the part of the logic frame that the render time
 	// has advanced into since the last render update.
-	const Real logicFramePhase = TheFramePacer->getLogicFramePhase();
-	if (logicFramePhase > m_drawnLogicFramePhase)
-	{
-		const Real timeScale = logicFramePhase - m_drawnLogicFramePhase;
-		drawSystems(timeScale);
-		m_drawnLogicFramePhase = logicFramePhase;
-	}
+	m_frameSplitter.advance(TheFramePacer->getLogicFramePhase(), ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND),
+		[this](Real timeScale) { drawSystems(timeScale); },
+		[this](Int subFrame) { tickClientFrame(subFrame); });
 }
 
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::completeLogicFrameDrawUpdate()
 {
-	const Real timeScale = 1.0f - m_drawnLogicFramePhase;
-	if (timeScale > 0.0f)
-	{
-		drawSystems(timeScale);
-	}
-	m_drawnLogicFramePhase = 0.0f;
+	m_frameSplitter.advance(1.0f, ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND),
+		[this](Real timeScale) { drawSystems(timeScale); },
+		[this](Int subFrame) { tickClientFrame(subFrame); });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4275,7 +4302,9 @@ void ParticleSystemManager::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::loadPostProcess()
 {
-
+	m_frameSplitter.reset();
+	m_stepClientFrame = TheGameClient->getFrame() * static_cast<UnsignedInt>(ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND));
+	m_clientFrame = m_stepClientFrame;
 }
 
 // ------------------------------------------------------------------------------------------------

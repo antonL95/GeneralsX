@@ -116,7 +116,7 @@ void SwayClientUpdate::clientUpdate()
 	}
 
 	// TheSuperHackers @tweak The tree sway time step is now decoupled from the render update.
-	const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+	const Real timeScale = TheFramePacer->getClientTimeScale();
 
 	m_curValue += m_curDelta * timeScale;
 	if (m_curValue > 2*PI)

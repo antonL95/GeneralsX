@@ -19,6 +19,7 @@
 
 #include "Common/FramePacer.h"
 
+#include "GameClient/ClientTime.h"
 #include "GameClient/View.h"
 
 #include "GameLogic/GameLogic.h"
@@ -275,6 +276,11 @@ Real FramePacer::getActualLogicTimeScaleOverFpsRatio(LogicTimeQueryFlags flags) 
 {
 	// Clamps ratio to min 1, because the logic frame rate is currently capped by the render frame rate.
 	return min(1.0f, (Real)getActualLogicTimeScaleFps(flags) / getUpdateFps());
+}
+
+Real FramePacer::getClientTimeScale(LogicTimeQueryFlags flags) const
+{
+	return ClientTime::timeScale(getActualLogicTimeScaleOverFpsRatio(flags), LOGICFRAMES_PER_SECOND);
 }
 
 Real FramePacer::getLogicTimeStepSeconds(LogicTimeQueryFlags flags) const

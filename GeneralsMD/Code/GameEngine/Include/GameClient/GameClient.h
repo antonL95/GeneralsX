@@ -97,7 +97,7 @@ public:
 	virtual void update() override;																				///< Updates the GUI, display, audio, etc
 	virtual void reset() override;																					///< reset system
 
-	virtual void setFrame( UnsignedInt frame ) { m_frame = frame; }			///< Set the GameClient's internal frame number
+	virtual void setFrame( UnsignedInt frame );
 	virtual void registerDrawable( Drawable *draw );										///< Given a drawable, register it with the GameClient and give it a unique ID
 
 	void step(); ///< Do one fixed time step

@@ -544,6 +544,7 @@ public:
 	const TWheelInfo *getWheelInfo() const { return m_locoInfo ? &m_locoInfo->m_wheelInfo : nullptr; }
 
 	const DrawableLocoInfo *getLocoInfo() const { return m_locoInfo; }
+	Bool getPhysicsXformTotals(Real& pitch, Real& roll, Real& yaw, Real& z) const;
 
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
 	Bool clientOnly_getFirstRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform);
@@ -722,6 +723,8 @@ protected:
 		Real m_prevTotalZ;
 
 		UnsignedInt m_syncTime;			///< WW3D sync time of the last calculation.
+		Int m_clientFrames = 0;
+		Bool m_freshStep = FALSE;
 
 		PhysicsXformInfo() : m_totalPitch(0), m_totalRoll(0), m_totalYaw(0), m_totalZ(0),
 			m_prevTotalPitch(0), m_prevTotalRoll(0), m_prevTotalYaw(0), m_prevTotalZ(0), m_syncTime(~0u) { }
@@ -735,12 +738,18 @@ protected:
 		}
 	};
 
-	Bool calcPhysicsXform(PhysicsXformInfo& info);
+	struct PhysicsXformStep
+	{
+		Int clientFrames;
+		Bool firstClientFrame;
+	};
+	Bool calcPhysicsXform(PhysicsXformInfo& info, const PhysicsXformStep& step = PhysicsXformStep{1, TRUE});
+	Real stepPhysicsXformOnClientFrames(PhysicsXformInfo& info, Int clientFrames);
 	void calcPhysicsXformThrust(const Locomotor *locomotor, PhysicsXformInfo& info);
-	void calcPhysicsXformHoverOrWings(const Locomotor *locomotor, PhysicsXformInfo& info);
-	void calcPhysicsXformTreads(const Locomotor *locomotor, PhysicsXformInfo& info);
-	void calcPhysicsXformWheels(const Locomotor *locomotor, PhysicsXformInfo& info);
-	void calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXformInfo& info );
+	void calcPhysicsXformHoverOrWings(const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step);
+	void calcPhysicsXformTreads(const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step);
+	void calcPhysicsXformWheels(const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step);
+	void calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step );
 
 	const AudioEventRTS& getAmbientSoundByDamage(BodyDamageType dt);
 

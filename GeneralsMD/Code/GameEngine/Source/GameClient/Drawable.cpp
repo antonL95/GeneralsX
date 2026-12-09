@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include "GameClient/ClientTime.h"
 #include <stdio.h>
 #include "Common/AudioEventInfo.h"
 #include "Common/DynamicAudioEventInfo.h"
@@ -1718,23 +1719,28 @@ void Drawable::applyPhysicsXform(Matrix3D* mtx)
 
 	if (m_physicsXform != nullptr)
 	{
-		// TheSuperHackers @tweak Advance physics only on WW Sync frames.
-		if (SyncClock::Get_Sync_Frame_Time() != 0)
+		const Int clientFrames = ClientTime::framesPerLogicFrame(LOGICFRAMES_PER_SECOND);
+		Real t;
+		if (clientFrames > 1)
 		{
-			m_physicsXform->setPrevTotals();
-			calcPhysicsXform(*m_physicsXform);
-
-			// New or previously undrawn objects have no result from the previous logic step.
-			if (m_physicsXform->m_syncTime != SyncClock::Get_Previous_Sync_Time())
+			t = stepPhysicsXformOnClientFrames(*m_physicsXform, clientFrames);
+		}
+		else
+		{
+			if (SyncClock::Get_Sync_Frame_Time() != 0)
 			{
 				m_physicsXform->setPrevTotals();
-			}
-			m_physicsXform->m_syncTime = SyncClock::Get_Sync_Time();
-		}
+				calcPhysicsXform(*m_physicsXform);
 
-		// TheSuperHackers @tweak bobtista 14/09/2026 Interpolate the rendered transform between
-		// logic frames, so the motion stays smooth when the render rate is above the logic rate.
-		const Real t = TheFramePacer->getLogicFramePhase();
+				if (m_physicsXform->m_syncTime != SyncClock::Get_Previous_Sync_Time())
+				{
+					m_physicsXform->setPrevTotals();
+				}
+				m_physicsXform->m_syncTime = SyncClock::Get_Sync_Time();
+			}
+
+			t = TheFramePacer->getLogicFramePhase();
+		}
 
 		const Real interpPitch = WWMath::Lerp(m_physicsXform->m_prevTotalPitch, m_physicsXform->m_totalPitch, t);
 		const Real interpRoll = WWMath::Lerp(m_physicsXform->m_prevTotalRoll, m_physicsXform->m_totalRoll, t);
@@ -1750,7 +1756,66 @@ void Drawable::applyPhysicsXform(Matrix3D* mtx)
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info)
+namespace
+{
+Coord3D perClientFrame(const Coord3D& value, Int clientFrames)
+{
+	return Coord3D{ClientTime::perClientFrame(value.x, clientFrames), ClientTime::perClientFrame(value.y, clientFrames),
+		ClientTime::perClientFrame(value.z, clientFrames)};
+}
+
+Coord3D perClientFrameSquared(const Coord3D& value, Int clientFrames)
+{
+	return Coord3D{ClientTime::perClientFrameSquared(value.x, clientFrames), ClientTime::perClientFrameSquared(value.y, clientFrames),
+		ClientTime::perClientFrameSquared(value.z, clientFrames)};
+}
+}
+
+Bool Drawable::getPhysicsXformTotals(Real& pitch, Real& roll, Real& yaw, Real& z) const
+{
+	if (m_physicsXform == nullptr)
+		return FALSE;
+	pitch = m_physicsXform->m_totalPitch;
+	roll = m_physicsXform->m_totalRoll;
+	yaw = m_physicsXform->m_totalYaw;
+	z = m_physicsXform->m_totalZ;
+	return TRUE;
+}
+
+Real Drawable::stepPhysicsXformOnClientFrames(PhysicsXformInfo& info, Int clientFrames)
+{
+	constexpr Real PHASE_EPSILON = 1.0e-4f;
+	if (SyncClock::Get_Sync_Frame_Time() != 0)
+	{
+		const Bool fresh = info.m_syncTime != SyncClock::Get_Previous_Sync_Time();
+		while (!fresh && info.m_clientFrames < clientFrames)
+		{
+			info.setPrevTotals();
+			calcPhysicsXform(info, PhysicsXformStep{clientFrames, info.m_clientFrames == 0});
+			++info.m_clientFrames;
+		}
+		info.m_clientFrames = 0;
+		info.m_freshStep = fresh;
+		info.m_syncTime = SyncClock::Get_Sync_Time();
+	}
+
+	const Real scaled = TheFramePacer->getLogicFramePhase() * static_cast<Real>(clientFrames);
+	const Int due = std::clamp(static_cast<Int>(std::ceil(scaled - PHASE_EPSILON)), 1, clientFrames);
+	while (info.m_clientFrames < due)
+	{
+		info.setPrevTotals();
+		calcPhysicsXform(info, PhysicsXformStep{clientFrames, info.m_clientFrames == 0});
+		if (info.m_freshStep)
+		{
+			info.setPrevTotals();
+			info.m_freshStep = FALSE;
+		}
+		++info.m_clientFrames;
+	}
+	return std::clamp(scaled - static_cast<Real>(info.m_clientFrames - 1), 0.0f, 1.0f);
+}
+
+Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info, const PhysicsXformStep& step)
 {
 	Bool hasPhysicsXform = false;
 
@@ -1759,20 +1824,20 @@ Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info)
 		switch (locomotor->getAppearance())
 		{
 			case LOCO_WHEELS_FOUR:
-				calcPhysicsXformWheels(locomotor, info);
+				calcPhysicsXformWheels(locomotor, info, step);
 				hasPhysicsXform = true;
 				break;
 			case LOCO_MOTORCYCLE:
-				calcPhysicsXformMotorcycle( locomotor, info );
+				calcPhysicsXformMotorcycle( locomotor, info, step );
 				hasPhysicsXform = true;
 				break;
 			case LOCO_TREADS:
-				calcPhysicsXformTreads(locomotor, info);
+				calcPhysicsXformTreads(locomotor, info, step);
 				hasPhysicsXform = true;
 				break;
 			case LOCO_HOVER:
 			case LOCO_WINGS:
-				calcPhysicsXformHoverOrWings(locomotor, info);
+				calcPhysicsXformHoverOrWings(locomotor, info, step);
 				hasPhysicsXform = true;
 				break;
 			case LOCO_THRUST:
@@ -1880,7 +1945,7 @@ void Drawable::calcPhysicsXformThrust( const Locomotor *locomotor, PhysicsXformI
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, PhysicsXformInfo& info )
+void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step )
 {
 	if (m_locoInfo == nullptr)
 		m_locoInfo = newInstance(DrawableLocoInfo);
@@ -1915,8 +1980,10 @@ void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, Physics
 	// get our position and direction vector
 //const Coord3D *pos = getPosition();
 	const Coord3D* dir = getUnitDirectionVector2D();
-	const Coord3D* accel = physics->getAcceleration();
-	const Coord3D* vel = physics->getVelocity();
+	const Coord3D accelPerClientFrame = perClientFrameSquared(*physics->getAcceleration(), step.clientFrames);
+	const Coord3D velPerClientFrame = perClientFrame(*physics->getVelocity(), step.clientFrames);
+	const Coord3D* accel = &accelPerClientFrame;
+	const Coord3D* vel = &velPerClientFrame;
 
 	m_locoInfo->m_pitchRate += ((-PITCH_STIFFNESS * m_locoInfo->m_pitch) + (-PITCH_DAMPING * m_locoInfo->m_pitchRate));		// spring/damper
 	m_locoInfo->m_rollRate += ((-ROLL_STIFFNESS * m_locoInfo->m_roll) + (-ROLL_DAMPING * m_locoInfo->m_rollRate));		// spring/damper
@@ -1991,7 +2058,7 @@ void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, Physics
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformInfo& info )
+void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step )
 {
 	if (m_locoInfo == nullptr)
 		m_locoInfo = newInstance(DrawableLocoInfo);
@@ -2028,8 +2095,10 @@ void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformI
 	// get our position and direction vector
 	const Coord3D *pos = getPosition();
 	const Coord3D *dir = getUnitDirectionVector2D();
-	const Coord3D *accel = physics->getAcceleration();
-	const Coord3D *vel = physics->getVelocity();
+	const Coord3D accelPerClientFrame = perClientFrameSquared(*physics->getAcceleration(), step.clientFrames);
+	const Coord3D velPerClientFrame = perClientFrame(*physics->getVelocity(), step.clientFrames);
+	const Coord3D *accel = &accelPerClientFrame;
+	const Coord3D *vel = &velPerClientFrame;
 
 	// compute perpendicular (2d)
 	Coord3D perp;
@@ -2130,7 +2199,7 @@ void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformI
 	{
 		// if we had an overlap last frame, and we're now in the air, give a
 		// kick to the pitch for effect
-		if (physics->getPreviousOverlap() != INVALID_ID && m_locoInfo->m_overlapZ > 0.0f)
+		if (step.firstClientFrame && physics->getPreviousOverlap() != INVALID_ID && m_locoInfo->m_overlapZ > 0.0f)
 			m_locoInfo->m_pitchRate += LEAVE_OVERLAP_PITCH_KICK;
 	}
 
@@ -2274,7 +2343,7 @@ void Drawable::getWheelGroundTilt( const Locomotor &locomotor, Real &pitch, Real
 }
 
 //-------------------------------------------------------------------------------------------------
-void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformInfo& info )
+void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step )
 {
 	if (m_locoInfo == nullptr)
 		m_locoInfo = newInstance(DrawableLocoInfo);
@@ -2313,7 +2382,8 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 	// get our position and direction vector
 	const Coord3D *pos = getPosition();
 	const Coord3D *dir = getUnitDirectionVector2D();
-	const Coord3D *accel = physics->getAcceleration();
+	const Coord3D accelPerClientFrame = perClientFrameSquared(*physics->getAcceleration(), step.clientFrames);
+	const Coord3D *accel = &accelPerClientFrame;
 
 	Real hheight = TheTerrainLogic->getLayerHeight( pos->x, pos->y, obj->getLayer() );
 	Real groundPitch;
@@ -2350,7 +2420,7 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 	}
 
 	// Bouncy.
-	Real curSpeed = physics->getVelocityMagnitude();
+	Real curSpeed = ClientTime::perClientFrame(physics->getVelocityMagnitude(), step.clientFrames);
 #if 1
 	Real maxSpeed = ai->getCurLocomotorSpeed();
 	if (!airborne && (!RetailFileLayers::enabled() || maxSpeed > 0.0f) && curSpeed > maxSpeed/10)
@@ -2562,7 +2632,7 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void Drawable::calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXformInfo& info )
+void Drawable::calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXformInfo& info, const PhysicsXformStep& step )
 {
 	if (m_locoInfo == nullptr)
 		m_locoInfo = newInstance(DrawableLocoInfo);
@@ -2601,7 +2671,8 @@ void Drawable::calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXf
 	// get our position and direction vector
 	const Coord3D *pos = getPosition();
 	const Coord3D *dir = getUnitDirectionVector2D();
-	const Coord3D *accel = physics->getAcceleration();
+	const Coord3D accelPerClientFrame = perClientFrameSquared(*physics->getAcceleration(), step.clientFrames);
+	const Coord3D *accel = &accelPerClientFrame;
 
 	// compute perpendicular (2d)
 	Coord3D perp;
@@ -2649,7 +2720,7 @@ void Drawable::calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXf
 	}
 
 	// Bouncy.
-	Real curSpeed = physics->getVelocityMagnitude();
+	Real curSpeed = ClientTime::perClientFrame(physics->getVelocityMagnitude(), step.clientFrames);
 #if 1
 	Real maxSpeed = ai->getCurLocomotorSpeed();
 	if (!airborne && curSpeed > maxSpeed/10)
@@ -3019,7 +3090,7 @@ void Drawable::draw()
 			// TheSuperHackers @tweak The stealth opacity fade time step is now decoupled from the render update.
 			static_assert(MATERIAL_PASS_OPACITY_FADE_SCALAR > 0.0f && MATERIAL_PASS_OPACITY_FADE_SCALAR < 1.0f, "MATERIAL_PASS_OPACITY_FADE_SCALAR must be between 0 and 1");
 
-			const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+			const Real timeScale = TheFramePacer->getClientTimeScale();
 			const Real fadeScalar = 1.0f - (1.0f - MATERIAL_PASS_OPACITY_FADE_SCALAR) * timeScale;
 			m_secondMaterialPassOpacity *= fadeScalar;
 		}
@@ -6155,7 +6226,7 @@ void TintEnvelope::setDecayFrames( UnsignedInt frames )
 void TintEnvelope::update()
 {
 	// TheSuperHackers @tweak The tint time step is now decoupled from the render update.
-	const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+	const Real timeScale = TheFramePacer->getClientTimeScale();
 
 	switch ( m_envState )
 	{
