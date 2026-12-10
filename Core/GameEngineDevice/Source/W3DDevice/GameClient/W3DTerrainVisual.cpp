@@ -1460,7 +1460,17 @@ void W3DTerrainVisual::xfer( Xfer *xfer )
 */
 
 	// Write out the terrain height data.
-	if (version >= 2) {
+	if (version >= 2 && m_logicHeightMap == nullptr) {
+		Int absentLen = 0;
+		xfer->xferInt(&absentLen);
+		if (xfer->getXferMode() == XFER_LOAD && absentLen != 0) {
+			if (absentLen < 0)
+				throw SC_INVALID_DATA;
+			std::vector<UnsignedByte> discarded(absentLen);
+			xfer->xferUser(discarded.data(), absentLen);
+		}
+	}
+	else if (version >= 2) {
 		const unsigned sampleBytes = m_logicHeightMap->getHeightSampleBytes();
 		const Int cellCount = m_logicHeightMap->getXExtent() * m_logicHeightMap->getYExtent();
 		Int len = cellCount * static_cast<Int>(sampleBytes);
