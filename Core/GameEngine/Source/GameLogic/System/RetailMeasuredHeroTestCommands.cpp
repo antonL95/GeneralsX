@@ -415,6 +415,10 @@ struct BarrelRecord
 {
 	UnsignedInt lastShot = 0;
 	std::vector<Int> counters;
+	std::size_t healedAt = 0;
+	Bool healed = FALSE;
+	Real startHealth = 0.0f;
+	Bool regenerated = FALSE;
 };
 
 RingRecord s_ring;
@@ -470,7 +474,7 @@ void ringProbeCommand(const RetailTestCommands::Context& ctx)
 	const Object* carrier = findLivingByTemplate(ctx.player, ctx.targetName);
 	const Object* citadel = findLivingByTemplate(ctx.player, ctx.argument);
 	const Object* ring = findDroppedRing();
-	if (ring && carrier && !s_ring.seen)
+	if (carrier && !s_ring.seen)
 		s_ring.seen = ctx.frame;
 	if (s_ring.seen && !s_ring.killed)
 	{
@@ -632,7 +636,10 @@ void exitProbeCommand(const RetailTestCommands::Context& ctx)
 		return;
 	std::vector<Object*> hordes;
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-		if (!obj->isEffectivelyDead() && obj->getControllingPlayer() == ctx.player && HordeContain::get(obj))
+		if (!obj->isEffectivelyDead() && obj->getControllingPlayer() == ctx.player && HordeContain::get(obj)
+			&& (obj->getID() == s_exit.horde || obj->getID() == s_exit.second
+				|| (std::fabs(obj->getPosition()->x - building->getPosition()->x) < 100.0f
+					&& std::fabs(obj->getPosition()->y - building->getPosition()->y) < 100.0f)))
 			hordes.push_back(obj);
 	std::sort(hordes.begin(), hordes.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
 	if (!hordes.empty() && s_exit.horde == INVALID_ID)
@@ -717,11 +724,31 @@ void barrelProbeCommand(const RetailTestCommands::Context& ctx)
 	if (!ctx.player)
 		return;
 	const Object* tower = findLivingByTemplate(ctx.player, ctx.targetName);
+	if (tower && tower->getBodyModule() && !s_barrel.healed)
+	{
+		const Real health = tower->getBodyModule()->getHealth();
+		if (s_barrel.startHealth == 0.0f)
+			s_barrel.startHealth = health;
+		else if (health > s_barrel.startHealth)
+			s_barrel.regenerated = TRUE;
+	}
 	const Weapon* weapon = tower ? tower->getCurrentWeapon() : nullptr;
 	if (!weapon || weapon->getLastShotFrame() == s_barrel.lastShot)
 		return;
 	s_barrel.lastShot = weapon->getLastShotFrame();
 	s_barrel.counters.push_back(weapon->getCurBarrel());
+}
+
+void barrelHealCommand(const RetailTestCommands::Context& ctx)
+{
+	if (!ctx.player || s_barrel.healed || s_barrel.counters.empty() || s_barrel.counters.back() != 3)
+		return;
+	Object* tower = findLivingByTemplate(ctx.player, ctx.targetName);
+	if (!tower)
+		return;
+	tower->attemptHealing(static_cast<Real>(std::atof(ctx.argument)), tower);
+	s_barrel.healed = TRUE;
+	s_barrel.healedAt = s_barrel.counters.size();
 }
 
 void barrelReportCommand(const RetailTestCommands::Context& ctx)
@@ -748,6 +775,14 @@ void barrelReportCommand(const RetailTestCommands::Context& ctx)
 	}
 	std::fprintf(out, "%s\tbarrel\t%s\tfirst_shots\t%s\n", ctx.argument, ctx.targetName, first.c_str());
 	std::fprintf(out, "%s\tbarrel\t%s\twraps\t%s\n", ctx.argument, ctx.targetName, wraps.empty() ? "-" : wraps.c_str());
+	if (s_barrel.healed)
+	{
+		std::string after;
+		for (std::size_t i = s_barrel.healedAt; i < s_barrel.counters.size() && i < s_barrel.healedAt + 4; ++i)
+			after += (after.empty() ? "" : ";") + std::to_string(s_barrel.counters[i]);
+		std::fprintf(out, "%s\tbarrel\t%s\tafter_swap\t%s\n", ctx.argument, ctx.targetName, after.c_str());
+	}
+	std::fprintf(out, "%s\tbarrel\t%s\tregenerates\t%s\n", ctx.argument, ctx.targetName, yesNo(s_barrel.regenerated));
 	std::fclose(out);
 }
 }
@@ -781,6 +816,7 @@ void registerRetailMeasuredHeroTestCommands()
 	registerAction("measured-barrel-watch", barrelWatchCommand);
 	registerAction("measured-barrel-order", barrelOrderCommand);
 	registerAction("measured-barrel-probe", barrelProbeCommand);
+	registerAction("measured-barrel-heal", barrelHealCommand);
 	registerAction("measured-barrel-report", barrelReportCommand);
 }
 }
