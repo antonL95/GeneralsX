@@ -96,7 +96,7 @@ enum SaveFileType CPP_11(: Int)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-inline constexpr Int RETAIL_SAVE_VERSION = 6;
+inline constexpr Int RETAIL_SAVE_VERSION = 7;
 
 class SaveGameInfo
 {
