@@ -1054,7 +1054,6 @@ public:
 
 };
 
-//-----------------------------------------------------------------------------
 class PartitionGather
 {
 public:
@@ -1757,7 +1756,6 @@ ObjectShroudStatus PartitionData::getShroudedStatus(Int playerIndex)
 	return m_shroudedness[playerIndex];
 }
 
-//-----------------------------------------------------------------------------
 void PartitionData::bumpTouchedCells()
 {
 	CellAndObjectIntersection *coi = m_coiArray;
@@ -1766,7 +1764,6 @@ void PartitionData::bumpTouchedCells()
 			ThePartitionManager->cellVersions().bumpCell(cell->getCellX(), cell->getCellY());
 }
 
-//-----------------------------------------------------------------------------
 void PartitionData::appendTouchedCells(std::vector<int> &out, Int cellCountX) const
 {
 	const CellAndObjectIntersection *coi = m_coiArray;
@@ -2648,7 +2645,6 @@ void PartitionContactList::resetContactList()
 	m_contactList = nullptr;
 }
 
-//-----------------------------------------------------------------------------
 static Bool sweptContact(const Object* mover, const Object* target, CollideLocAndNormal& cinfo)
 {
 	if (!mover->isKindOf(KINDOF_PROJECTILE) && mover->getCrusherLevel() <= 0)
@@ -2688,7 +2684,6 @@ static Bool sweptContact(const Object* mover, const Object* target, CollideLocAn
 	return TRUE;
 }
 
-//-----------------------------------------------------------------------------
 class NarrowPhase
 {
 public:
@@ -2721,7 +2716,6 @@ private:
 
 static NarrowPhase theNarrowPhase;
 
-//-----------------------------------------------------------------------------
 NarrowPhase::Inputs NarrowPhase::inputsOf(const Object& obj, const Object& other)
 {
 	Inputs inputs{};
@@ -2742,7 +2736,6 @@ NarrowPhase::Inputs NarrowPhase::inputsOf(const Object& obj, const Object& other
 	return inputs;
 }
 
-//-----------------------------------------------------------------------------
 Bool NarrowPhase::testNow(const PartitionContactListNode& contact, const Object* obj, const Object* other,
 	Bool includeNonColliding, CollideLocAndNormal& cinfo)
 {
@@ -2750,7 +2743,6 @@ Bool NarrowPhase::testNow(const PartitionContactListNode& contact, const Object*
 		|| sweptContact(obj, other, cinfo) || sweptContact(other, obj, cinfo);
 }
 
-//-----------------------------------------------------------------------------
 void NarrowPhase::prepare(const PartitionContactListNode* contacts)
 {
 	m_tests.clear();
@@ -2781,7 +2773,6 @@ void NarrowPhase::prepare(const PartitionContactListNode* contacts)
 	});
 }
 
-//-----------------------------------------------------------------------------
 Bool NarrowPhase::collides(std::size_t index, const PartitionContactListNode& contact, const Object* obj, const Object* other,
 	Bool includeNonColliding, CollideLocAndNormal& cinfo) const
 {
@@ -2810,7 +2801,6 @@ Bool NarrowPhase::collides(std::size_t index, const PartitionContactListNode& co
 	return testNow(contact, obj, other, includeNonColliding, cinfo);
 }
 
-//-----------------------------------------------------------------------------
 std::vector<UnsignedInt64> PartitionContactList::sortedPairKeys() const
 {
 	std::vector<UnsignedInt64> keys;
@@ -2821,7 +2811,6 @@ std::vector<UnsignedInt64> PartitionContactList::sortedPairKeys() const
 	return keys;
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::begin(Int cellCountX, Int cellCountY)
 {
 	m_cellCountX = cellCountX;
@@ -2830,27 +2819,23 @@ void PartitionGather::begin(Int cellCountX, Int cellCountY)
 	m_removed.clear();
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::recordCellsBeforeUpdate(const PartitionData &data)
 {
 	m_oldCells.clear();
 	data.appendTouchedCells(m_oldCells, m_cellCountX);
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::add(const PartitionData &data, Bool updatesCells, Bool collides)
 {
 	if (const Object *object = data.getObject())
 		m_plan.addEntry(static_cast<std::uint32_t>(object->getID()), updatesCells, collides, m_oldCells);
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::removed(const Object &object)
 {
 	m_removed.emplace_back(static_cast<std::uint32_t>(object.getID()), m_plan.size());
 }
 
-//-----------------------------------------------------------------------------
 Bool PartitionGather::removedAfter(std::uint32_t id, std::size_t entry) const
 {
 	for (const auto &[removedId, at] : m_removed)
@@ -2859,7 +2844,6 @@ Bool PartitionGather::removedAfter(std::uint32_t id, std::size_t entry) const
 	return FALSE;
 }
 
-//-----------------------------------------------------------------------------
 Bool PartitionGather::gather(Task &task, Scratch &scratch, Bool mayGrow) const
 {
 	const std::uint32_t stamp = ++scratch.stamp;
@@ -2891,7 +2875,6 @@ Bool PartitionGather::gather(Task &task, Scratch &scratch, Bool mayGrow) const
 	return complete;
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::run(PartitionContactList &contacts)
 {
 	m_tasks.clear();
@@ -2961,7 +2944,6 @@ void PartitionGather::run(PartitionContactList &contacts)
 		m_capacity = std::max(m_capacity, collected) * 2;
 }
 
-//-----------------------------------------------------------------------------
 void PartitionGather::release()
 {
 	m_plan = {};
@@ -3468,7 +3450,13 @@ void PartitionManager::unRegisterObject( Object* object )
 	if ((ghost=mod->getGhostObject()) != nullptr && mod->wasSeenByAnyPlayers() < MAX_PLAYER_COUNT)
 	{
 		if (TheContactList)
+		{
 			TheContactList->removeSpecificPartitionData(mod);
+			thePartitionGather.removed(*object);
+		}
+		if (TheVerifyContactList)
+			TheVerifyContactList->removeSpecificPartitionData(mod);
+		mod->bumpTouchedCells();
 		object->friend_setPartitionData(nullptr);
 		mod->friend_setObject(nullptr);
 		//Tell the ghost object that its parent is dead.
@@ -3875,18 +3863,11 @@ void PartitionManager::calcRadiusVec()
 }
 #endif
 
-//-----------------------------------------------------------------------------
 Int PartitionManager::gcoRadiusFor(Real maxDist)
 {
-	// don't go outwards any farther than necessary.
 	return maxDist < HUGE_DIST ? min(m_maxGcoRadius, worldToCellDist(maxDist)) : m_maxGcoRadius;
 }
 
-//-----------------------------------------------------------------------------
-/*
-	m_radiusVec[curRadius] contains a list of the cells (foo) that could
-	contain objects that are <= (curRadius * cellSize) distance away from cell (0,0).
-*/
 template <typename Visit>
 void PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit)
 {
@@ -3904,7 +3885,6 @@ void PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int 
 	}
 }
 
-//-----------------------------------------------------------------------------
 TargetScanKey PartitionManager::scanKey(const Object &obj, Real maxDist)
 {
 	Int x, y;
@@ -3912,14 +3892,12 @@ TargetScanKey PartitionManager::scanKey(const Object &obj, Real maxDist)
 	return TargetScanKey{static_cast<std::uint32_t>(obj.getID()), x, y, gcoRadiusFor(maxDist)};
 }
 
-//-----------------------------------------------------------------------------
 CellBox PartitionManager::scanCellBox(const TargetScanKey &key) const
 {
 	const Int span = key.reach + 2;
 	return CellBox{key.cellX - span, key.cellY - span, key.cellX + span, key.cellY + span};
 }
 
-//-----------------------------------------------------------------------------
 bool PartitionManager::collectScanCandidates(const Object *obj, Real maxDist,
 	std::vector<PartitionScanCandidate> &out, std::vector<std::uint32_t> &visited, std::uint32_t stamp)
 {
@@ -3956,7 +3934,6 @@ bool PartitionManager::collectScanCandidates(const Object *obj, Real maxDist,
 	return complete;
 }
 
-//-----------------------------------------------------------------------------
 void PartitionManager::verifyScanCandidates(const Object *obj, Real maxDist, const PartitionScanCandidates &prefetched)
 {
 	std::vector<std::uint32_t> visited(static_cast<std::size_t>(TheGameLogic->getObjectIDCounter()) + 1, 0u);
@@ -4061,24 +4038,18 @@ Object *PartitionManager::getClosestObjects(
 		if (!filtersAllow(filters, thisObj))
 			return;
 
-		// ok, this is within the range, and the filters allow it.
-		// add it to the iter, if we have one....
 		if (iterArg)
 		{
 			iterArg->insert(thisObj, thisDistSqr);
 		}
 		else
 		{
-			// hey, this is the new closest object! cool.
-			// (note that we can't break out now 'cuz we have to finish examining the
-			// rest of curRadius)
 			closestObj = thisObj;
 			closestDistSqr = thisDistSqr;
 			closestVec = distVec;
 
 			if (!foundAny)
 			{
-				// if not adding to iterArg, we want to stop once we have the closest object.
 				maxRadiusLimit = curRadius;
 			}
 			foundAny = true;
@@ -4095,19 +4066,16 @@ Object *PartitionManager::getClosestObjects(
 	}
 	else
 	{
-		static Int theIterFlag = 1;	// nonzero, thanks
+		static Int theIterFlag = 1;
 		++theIterFlag;
 
 		walkGcoCells(cellCenterX, cellCenterY, maxRadiusLimit, [&](PartitionData *thisMod, Int curRadius)
 		{
 			Object *thisObj = thisMod->getObject();
 
-			// never compare against ourself.
 			if (thisObj == obj || thisObj == nullptr)
 				return;
 
-			// since an object can exist in multiple COIs, we use this to avoid processing
-			// the same one more than once.
 			if (thisMod->friend_getDoneFlag() == theIterFlag)
 				return;
 			thisMod->friend_setDoneFlag(theIterFlag);

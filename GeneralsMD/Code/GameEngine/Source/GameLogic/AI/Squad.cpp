@@ -214,7 +214,7 @@ void Squad::xfer( Xfer *xfer )
 
 	// object id elements
 	ObjectID objectID;
-	if( xfer->getXferMode() == XFER_SAVE )
+	if( xfer->getXferMode() != XFER_LOAD )
 	{
 
 		// save each object id
