@@ -2562,6 +2562,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// if we're in a load game, don't fade yet
 	if(loadingSaveGame == FALSE && TheTransitionHandler != nullptr && m_loadScreen)
 	{
+		drainClientEvents();
+		if (std::getenv("GENERALSX_TEST_COMMANDS"))
+			fprintf(stderr, "TEST new-game-fade pending=%d\n", m_clientEvents->empty() ? 0 : 1);
 		TheFramePacer->reset();
 		const Bool retailFade = RetailFileLayers::enabled();
 		if (retailFade)
