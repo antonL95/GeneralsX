@@ -45,6 +45,7 @@
 #endif
 
 #include "GameLogic/RetailTestSwitches.h"
+#include <array>
 #include "Common/AudioAffect.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/BuildAssistant.h"
@@ -121,6 +122,8 @@
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/LogicPhase.h"
+#include "Common/JobPool.h"
+#include "Common/XferRecord.h"
 #include "GameLogic/TargetScanPrefetch.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
@@ -4643,6 +4646,120 @@ void GameLogic::destroyObject( Object *obj )
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 Bool inCRCGen = FALSE;
+namespace
+{
+class ObjectCrcCapture
+{
+public:
+	void xfer(Object* first, XferCRC& crc);
+
+private:
+	static constexpr std::size_t kInitialCapacity = 1u << 22;
+	static constexpr std::size_t kGrain = 32;
+
+	struct Record
+	{
+		Object* object;
+		std::size_t slot;
+		std::size_t begin;
+		std::size_t end;
+		Bool complete;
+	};
+
+	void verify();
+
+	std::vector<unsigned char> m_serialBytes;
+	std::vector<Record> m_records;
+	std::array<std::vector<unsigned char>, LogicPhase::kMaxSlots> m_bytes;
+	std::size_t m_capacity = kInitialCapacity;
+};
+
+void ObjectCrcCapture::xfer(Object* first, XferCRC& crc)
+{
+	m_records.clear();
+	for (Object* object = first; object; object = object->getNextObject())
+		m_records.push_back(Record{object, 0, 0, 0, FALSE});
+	for (std::vector<unsigned char>& bytes : m_bytes)
+	{
+		bytes.clear();
+		bytes.reserve(m_capacity);
+	}
+
+	Object::registerCrcNameKeys();
+	LogicPhase::parallelFor(m_records.size(), kGrain, [this](std::size_t begin, std::size_t end)
+	{
+		const std::size_t slot = JobPool::slot();
+		std::vector<unsigned char>& bytes = m_bytes[slot];
+		for (std::size_t i = begin; i < end; ++i)
+		{
+			Record& record = m_records[i];
+			XferRecord recorder(bytes);
+			record.slot = slot;
+			record.begin = bytes.size();
+			recorder.xferSnapshot(record.object);
+			record.end = bytes.size();
+			record.complete = recorder.complete();
+		}
+	}, LogicPhase::Heap::Temporaries);
+
+	if (LogicPhase::verify())
+		verify();
+
+	std::size_t recorded = 0;
+	Bool overflowed = FALSE;
+	for (const Record& record : m_records)
+	{
+		if (record.complete)
+		{
+			const unsigned char* bytes = m_bytes[record.slot].data();
+			crc.replay(bytes + record.begin, bytes + record.end);
+		}
+		else
+			crc.xferSnapshot(record.object);
+		recorded += record.end - record.begin;
+		overflowed = overflowed || !record.complete;
+	}
+	if (overflowed || recorded * 2 > m_capacity)
+		m_capacity = std::max(m_capacity, recorded) * 2;
+}
+
+void ObjectCrcCapture::verify()
+{
+	for (const Record& record : m_records)
+	{
+		if (!record.complete)
+			continue;
+		m_serialBytes.clear();
+		m_serialBytes.reserve(m_capacity);
+		XferRecord recorder(m_serialBytes);
+		recorder.xferSnapshot(record.object);
+		const unsigned char* captured = m_bytes[record.slot].data();
+		if (!std::equal(m_serialBytes.begin(), m_serialBytes.end(), captured + record.begin, captured + record.end))
+		{
+			fprintf(stderr, "LOGIC VERIFY MISMATCH crc frame=%u object=%u serial=%zu captured=%zu\n",
+				TheGameLogic->getFrame(), static_cast<unsigned>(record.object->getID()),
+				m_serialBytes.size(), record.end - record.begin);
+			fflush(stderr);
+			RELEASE_CRASH("LOGIC VERIFY MISMATCH crc");
+		}
+	}
+}
+
+void xferObjectCrcs(Object* first, XferCRC& crc)
+{
+#if DEEP_CRC_TO_MEMORY
+	if (!LogicPhase::serial(LogicPhase::Phase::Crc))
+	{
+		static ObjectCrcCapture capture;
+		capture.xfer(first, crc);
+		return;
+	}
+#endif
+	for (Object* object = first; object; object = object->getNextObject())
+		crc.xferSnapshot(object);
+}
+}
+
 UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 {
 	if (mode != CRC_RECALC)
@@ -4689,7 +4806,6 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 		xferCRC->open(crcName);
 	}
 
-	// calculate CRCs
 	Object *obj;
 	DEBUG_ASSERTCRASH(this == TheGameLogic, ("Not in GameLogic"));
 	if (isInGameLogicUpdate())
@@ -4699,10 +4815,7 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 
 	marker = "MARKER:Objects";
 	xferCRC->xferAsciiString(&marker);
-	for( obj = m_objList; obj; obj=obj->getNextObject() )
-	{
-		xferCRC->xferSnapshot( obj );
-	}
+	xferObjectCrcs(m_objList, *xferCRC);
 	TheWeaponStore->xferRetailDelayedDamage(xferCRC);
 	TheWeaponStore->xferRetailBlocks(xferCRC, TRUE);
 	PolygonTrigger::xferCastleAreas(xferCRC, TRUE);

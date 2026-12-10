@@ -157,6 +157,18 @@ void XferCRC::xferImplementation( void *data, Int dataSize )
 
 }
 
+void XferCRC::replay( const unsigned char *begin, const unsigned char *end )
+{
+	while( begin < end )
+	{
+		std::uint32_t size = 0;
+		memcpy( &size, begin, sizeof(size) );
+		begin += sizeof(size);
+		xferImplementation( const_cast<unsigned char *>(begin), static_cast<Int>(size) );
+		begin += (static_cast<std::size_t>(size) + 3u) & ~static_cast<std::size_t>(3u);
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void XferCRC::skip( Int dataSize )

@@ -27,15 +27,26 @@ const char *environment(const char *name)
 class InPhase
 {
 public:
-	InPhase() : m_previous(LogicPhase::t_inPhase) { LogicPhase::t_inPhase = true; }
-	~InPhase() { LogicPhase::t_inPhase = m_previous; }
+	explicit InPhase(LogicPhase::Heap heap)
+		: m_previous(LogicPhase::t_inPhase), m_previousHeap(LogicPhase::t_heapForbidden)
+	{
+		LogicPhase::t_inPhase = true;
+		LogicPhase::t_heapForbidden = heap == LogicPhase::Heap::Forbidden;
+	}
+	~InPhase()
+	{
+		LogicPhase::t_inPhase = m_previous;
+		LogicPhase::t_heapForbidden = m_previousHeap;
+	}
 
 private:
 	bool m_previous;
+	bool m_previousHeap;
 };
 }
 
 constinit thread_local bool LogicPhase::t_inPhase = false;
+constinit thread_local bool LogicPhase::t_heapForbidden = false;
 
 unsigned LogicPhase::resolveWorkers(const char *requested, unsigned hardwareThreads)
 {
@@ -85,11 +96,11 @@ void LogicPhase::setChunkRunner(ChunkRunner runner)
 	s_chunkRunner = runner;
 }
 
-void LogicPhase::parallelFor(std::size_t count, std::size_t grain, const Job &job)
+void LogicPhase::parallelFor(std::size_t count, std::size_t grain, const Job &job, Heap heap)
 {
-	TheLogicJobs().parallelFor(count, grain, [&job](std::size_t begin, std::size_t end)
+	TheLogicJobs().parallelFor(count, grain, [&job, heap](std::size_t begin, std::size_t end)
 	{
-		InPhase inPhase;
+		InPhase inPhase(heap);
 		if (s_chunkRunner != nullptr)
 			s_chunkRunner(job, begin, end);
 		else
@@ -100,6 +111,7 @@ void LogicPhase::parallelFor(std::size_t count, std::size_t grain, const Job &jo
 void LogicPhase::phaseViolation(const char *name)
 {
 	t_inPhase = false;
+	t_heapForbidden = false;
 	std::fprintf(stderr, "LOGIC PHASE VIOLATION %s\n", name);
 	std::fflush(stderr);
 	std::abort();

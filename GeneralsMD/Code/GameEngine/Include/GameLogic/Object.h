@@ -166,6 +166,8 @@ class Object : public Thing, public Snapshot
 
 public:
 
+	static void registerCrcNameKeys();
+
 	/// Object constructor automatically attaches all objects to "TheGameLogic"
 	Object(const ThingTemplate *thing, const ObjectStatusMaskType &objectStatusMask, Team *team, ObjectID id = INVALID_ID);
 

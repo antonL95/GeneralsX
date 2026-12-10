@@ -29,6 +29,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicPhase.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -235,6 +236,7 @@ NameKeyType NameKeyGenerator::nameToLowercaseKey(const char *name)
 //-------------------------------------------------------------------------------------------------
 NameKeyType NameKeyGenerator::createNameKey(UnsignedInt hash, const AsciiString& name)
 {
+	LogicPhase::requireSerial("name key create");
 	Bucket *b = newInstance(Bucket);
 	b->m_key = (NameKeyType)m_nextID++;
 	b->m_nameString = name;

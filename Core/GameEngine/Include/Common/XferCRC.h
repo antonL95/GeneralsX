@@ -56,6 +56,7 @@ public:
 
 	// Xfer CRC methods
 	virtual UnsignedInt getCRC();										///< get computed CRC in network byte order
+	void replay( const unsigned char *begin, const unsigned char *end );
 
 protected:
 

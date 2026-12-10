@@ -1654,7 +1654,7 @@ Int MemoryPool::freeBlob(MemoryPoolBlob* blob)
 */
 void* MemoryPool::allocateBlockDoNotZeroImplementation(DECLARE_LITERALSTRING_ARG1)
 {
-	LogicPhase::requireSerial("pool allocate");
+	LogicPhase::requireHeap("pool allocate");
 	ScopedCriticalSection scopedCriticalSection(TheMemoryPoolCriticalSection);
 
 	if (m_firstBlobWithFreeBlocks != nullptr && !m_firstBlobWithFreeBlocks->hasAnyFreeBlocks())
@@ -1738,7 +1738,7 @@ void* MemoryPool::allocateBlockImplementation(DECLARE_LITERALSTRING_ARG1)
 */
 void MemoryPool::freeBlock(void* pBlockPtr)
 {
-	LogicPhase::requireSerial("pool free");
+	LogicPhase::requireHeap("pool free");
 	if (!pBlockPtr)
 		return;	// my, that was easy
 
@@ -2193,7 +2193,7 @@ void DynamicMemoryAllocator::debugIgnoreLeaksForThisBlock(void* pBlockPtr)
 */
 void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes DECLARE_LITERALSTRING_ARG2)
 {
-	LogicPhase::requireSerial("dynamic allocate");
+	LogicPhase::requireHeap("dynamic allocate");
 	ScopedCriticalSection scopedCriticalSection(TheDmaCriticalSection);
 
 	void *result = nullptr;
@@ -2310,7 +2310,7 @@ void *DynamicMemoryAllocator::allocateBytesImplementation(Int numBytes DECLARE_L
 */
 void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 {
-	LogicPhase::requireSerial("dynamic free");
+	LogicPhase::requireHeap("dynamic free");
 	if (!pBlockPtr)
 		return;
 

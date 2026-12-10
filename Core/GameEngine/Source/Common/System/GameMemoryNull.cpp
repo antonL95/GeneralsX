@@ -53,7 +53,7 @@ DynamicMemoryAllocator *TheDynamicMemoryAllocator = nullptr;
 */
 void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes)
 {
-	LogicPhase::requireSerial("dynamic allocate");
+	LogicPhase::requireHeap("dynamic allocate");
 	void *p = malloc(numBytes);
 	if (p == nullptr)
 		throw ERROR_OUT_OF_MEMORY;
@@ -77,7 +77,7 @@ void *DynamicMemoryAllocator::allocateBytesImplementation(Int numBytes)
 */
 void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 {
-	LogicPhase::requireSerial("dynamic free");
+	LogicPhase::requireHeap("dynamic free");
 	free(pBlockPtr);
 }
 

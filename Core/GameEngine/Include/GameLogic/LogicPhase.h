@@ -8,6 +8,8 @@ namespace LogicPhase
 {
 enum class Phase { Prefetch, Gather, Narrow, Crc };
 
+enum class Heap { Forbidden, Temporaries };
+
 inline constexpr unsigned kMaxWorkers = 8;
 inline constexpr unsigned kMaxSlots = kMaxWorkers + 1;
 
@@ -23,9 +25,10 @@ bool serial(Phase phase);
 bool verify();
 
 void setChunkRunner(ChunkRunner runner);
-void parallelFor(std::size_t count, std::size_t grain, const Job &job);
+void parallelFor(std::size_t count, std::size_t grain, const Job &job, Heap heap = Heap::Forbidden);
 
 extern constinit thread_local bool t_inPhase;
+extern constinit thread_local bool t_heapForbidden;
 
 [[noreturn]] void phaseViolation(const char *name);
 
@@ -37,6 +40,12 @@ inline bool inPhase()
 inline void requireSerial(const char *name)
 {
 	if (t_inPhase)
+		phaseViolation(name);
+}
+
+inline void requireHeap(const char *name)
+{
+	if (t_heapForbidden)
 		phaseViolation(name);
 }
 }

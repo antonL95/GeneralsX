@@ -51,3 +51,28 @@ TEST(LogicPhaseTest, SerialListNamesPhases)
 	EXPECT_EQ(LogicPhase::serialMask("gather,crc"), (1u << unsigned(Phase::Gather)) | (1u << unsigned(Phase::Crc)));
 	EXPECT_EQ(LogicPhase::serialMask("narrow gather"), (1u << unsigned(Phase::Narrow)) | (1u << unsigned(Phase::Gather)));
 }
+
+TEST(LogicPhaseTest, TemporariesPhaseMayUseTheHeap)
+{
+	LogicPhase::requireHeap("outside");
+	LogicPhase::parallelFor(4, 1, [](std::size_t, std::size_t) { LogicPhase::requireHeap("allocate"); }, LogicPhase::Heap::Temporaries);
+}
+
+TEST(LogicPhaseDeathTest, HeapIsForbiddenByDefaultAndAfterATemporariesPhase)
+{
+	testing::GTEST_FLAG(death_test_style) = "threadsafe";
+	EXPECT_DEATH(
+		{
+			LogicPhase::parallelFor(1, 1, [](std::size_t, std::size_t) {}, LogicPhase::Heap::Temporaries);
+			LogicPhase::parallelFor(1, 1, [](std::size_t, std::size_t) { LogicPhase::requireHeap("allocate"); });
+		},
+		"LOGIC PHASE VIOLATION allocate");
+}
+
+TEST(LogicPhaseDeathTest, TemporariesPhaseStillRequiresSerialState)
+{
+	testing::GTEST_FLAG(death_test_style) = "threadsafe";
+	EXPECT_DEATH(
+		LogicPhase::parallelFor(1, 1, [](std::size_t, std::size_t) { LogicPhase::requireSerial("draw"); }, LogicPhase::Heap::Temporaries),
+		"LOGIC PHASE VIOLATION draw");
+}

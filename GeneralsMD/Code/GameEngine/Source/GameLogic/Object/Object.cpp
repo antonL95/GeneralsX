@@ -4513,11 +4513,55 @@ void Object::onDisabledEdge(Bool becomingDisabled)
 	}
 }
 
+namespace
+{
+struct CrcNameKeys
+{
+	const NameKeyType bored = NAMEKEY("BoredUpdate");
+	const NameKeyType ability = NAMEKEY("ModelConditionSpecialAbilityUpdate");
+	const NameKeyType hit = NAMEKEY("HitReactionBehavior");
+	const NameKeyType oath = NAMEKEY("OathbreakersFadeAwayBehavior");
+	const NameKeyType flood = NAMEKEY("FloodUpdate");
+	const NameKeyType dualWeapon = NAMEKEY("DualWeaponBehavior");
+	const NameKeyType deathWeapon = NAMEKEY("FireWeaponWhenDeadBehavior");
+	const NameKeyType clickReaction = NAMEKEY("ClickReactionBehavior");
+	const NameKeyType pillage = NAMEKEY("PillageModule");
+	const NameKeyType autoAbility = NAMEKEY("AutoAbilityBehavior");
+	const NameKeyType pickup = NAMEKEY("PickupStuffUpdate");
+	const NameKeyType runOff = NAMEKEY("RunOffMapBehavior");
+	const NameKeyType inheritUpgrade = NAMEKEY("InheritUpgradeCreate");
+	const NameKeyType giveUpgrade = NAMEKEY("GiveUpgradeUpdate");
+	const NameKeyType grantUpgrade = NAMEKEY("GrantUpgradeCreate");
+	const NameKeyType heroList = NAMEKEY("BuildableHeroListUpgrade");
+	const NameKeyType dominate = NAMEKEY("DominateEnemySpecialPower");
+	const NameKeyType fling = NAMEKEY("FlingPassengerSpecialAbilityUpdate");
+	const NameKeyType store = NAMEKEY("StoreObjectsSpecialPower");
+	const NameKeyType teleport = NAMEKEY("TeleportSpecialAbilityUpdate");
+	const NameKeyType teleportToCaster = NAMEKEY("TeleportToCasterSpecialPower");
+	const NameKeyType deploy = NAMEKEY("DeployStyleAIUpdate");
+	const NameKeyType dozer = NAMEKEY("DozerAIUpdate");
+	const NameKeyType emotion = NAMEKEY("EmotionTrackerUpdate");
+};
+
+const CrcNameKeys &crcNameKeys()
+{
+	static const CrcNameKeys keys;
+	return keys;
+}
+}
+
+void Object::registerCrcNameKeys()
+{
+	crcNameKeys();
+}
+
+
 //-------------------------------------------------------------------------------------------------
 /** Object CRC implementation */
 //-------------------------------------------------------------------------------------------------
 void Object::crc( Xfer *xfer )
 {
+	const CrcNameKeys &keys = crcNameKeys();
 	{
 		UnsignedByte deathStatus = 0;
 		for (Int bit = OBJECT_STATUS_DEATH_1; bit <= OBJECT_STATUS_DEATH_5; ++bit)
@@ -4559,43 +4603,22 @@ void Object::crc( Xfer *xfer )
 		Bool damageImmune = getLogicModelConditions().test(MODELCONDITION_INVULNERABLE);
 		xfer->xferBool(&damageImmune);
 		xfer->xferUnsignedInt(&m_disabledTillFrame[DISABLED_PARALYZED]);
-		static const NameKeyType boredKey = NAMEKEY("BoredUpdate");
-		static const NameKeyType abilityKey = NAMEKEY("ModelConditionSpecialAbilityUpdate");
-		static const NameKeyType hitKey = NAMEKEY("HitReactionBehavior");
-		static const NameKeyType oathKey = NAMEKEY("OathbreakersFadeAwayBehavior");
-		static const NameKeyType floodKey = NAMEKEY("FloodUpdate");
-		static const NameKeyType dualWeaponKey = NAMEKEY("DualWeaponBehavior");
-		static const NameKeyType deathWeaponKey = NAMEKEY("FireWeaponWhenDeadBehavior");
-		static const NameKeyType clickReactionKey = NAMEKEY("ClickReactionBehavior");
-		static const NameKeyType pillageKey = NAMEKEY("PillageModule");
-		static const NameKeyType autoAbilityKey = NAMEKEY("AutoAbilityBehavior");
-		static const NameKeyType pickupKey = NAMEKEY("PickupStuffUpdate");
-		static const NameKeyType runOffKey = NAMEKEY("RunOffMapBehavior");
-		static const NameKeyType inheritUpgradeKey = NAMEKEY("InheritUpgradeCreate");
-		static const NameKeyType giveUpgradeKey = NAMEKEY("GiveUpgradeUpdate");
-		static const NameKeyType grantUpgradeKey = NAMEKEY("GrantUpgradeCreate");
-		static const NameKeyType heroListKey = NAMEKEY("BuildableHeroListUpgrade");
-		static const NameKeyType dominateKey = NAMEKEY("DominateEnemySpecialPower");
-		static const NameKeyType flingKey = NAMEKEY("FlingPassengerSpecialAbilityUpdate");
-		static const NameKeyType storeKey = NAMEKEY("StoreObjectsSpecialPower");
-		static const NameKeyType teleportKey = NAMEKEY("TeleportSpecialAbilityUpdate");
-		static const NameKeyType teleportToCasterKey = NAMEKEY("TeleportToCasterSpecialPower");
 		for (BehaviorModule** module = getBehaviorModules(); *module; ++module)
 		{
 			const NameKeyType key = (*module)->getModuleNameKey();
-			if (key == boredKey || key == abilityKey || key == hitKey || key == oathKey || key == floodKey ||
-				key == dualWeaponKey || key == deathWeaponKey || key == clickReactionKey || key == pillageKey || key == autoAbilityKey ||
-				key == inheritUpgradeKey || key == heroListKey || key == dominateKey || key == flingKey ||
-				key == storeKey || key == teleportKey || key == teleportToCasterKey ||
+			if (key == keys.bored || key == keys.ability || key == keys.hit || key == keys.oath || key == keys.flood ||
+				key == keys.dualWeapon || key == keys.deathWeapon || key == keys.clickReaction || key == keys.pillage || key == keys.autoAbility ||
+				key == keys.inheritUpgrade || key == keys.heroList || key == keys.dominate || key == keys.fling ||
+				key == keys.store || key == keys.teleport || key == keys.teleportToCaster ||
 				(*module)->getSlowDeathBehaviorInterface())
 				xfer->xferSnapshot(*module);
-			if (key == pickupKey)
+			if (key == keys.pickup)
 				static_cast<PickupStuffUpdate*>(*module)->crcRetailState(xfer);
-			if (key == runOffKey)
+			if (key == keys.runOff)
 				static_cast<RunOffMapBehavior*>(*module)->crcRetailState(xfer);
-			if (key == giveUpgradeKey)
+			if (key == keys.giveUpgrade)
 				static_cast<GiveUpgradeUpdate*>(*module)->crcRetailState(xfer);
-			if (key == grantUpgradeKey)
+			if (key == keys.grantUpgrade)
 			{
 				Bool pending = (*module)->getCreate()->shouldDoOnBuildComplete();
 				xfer->xferBool(&pending);
@@ -4662,8 +4685,7 @@ void Object::crc( Xfer *xfer )
 		}
 		if (AIUpdateInterface* ai = getAIUpdateInterface())
 		{
-			static const NameKeyType deployKey = NAMEKEY("DeployStyleAIUpdate");
-			if (auto* deploy = static_cast<DeployStyleAIUpdate*>(findUpdateModule(deployKey)))
+			if (auto* deploy = static_cast<DeployStyleAIUpdate*>(findUpdateModule(keys.deploy)))
 				deploy->crcRetailState(xfer);
 			ai->crcRetailAttackState(xfer);
 			ai->crcRetailLocomotion(xfer);
@@ -4679,8 +4701,7 @@ void Object::crc( Xfer *xfer )
 			xfer->xferCoord3D(&pursuitOrigin);
 			if (ai->getDozerAIInterface() && !ai->getWorkerAIInterface())
 			{
-				static const NameKeyType dozerKey = NAMEKEY("DozerAIUpdate");
-				if (auto* dozer = static_cast<DozerAIUpdate*>(findUpdateModule(dozerKey)))
+				if (auto* dozer = static_cast<DozerAIUpdate*>(findUpdateModule(keys.dozer)))
 					dozer->crcRetailState(xfer);
 			}
 		}
@@ -5390,9 +5411,9 @@ Real Object::getRetailNearbyThreat(Real radius)
 
 void Object::xferRetailBlocks(Xfer* xfer, Bool present)
 {
+	const CrcNameKeys &keys = crcNameKeys();
 	const Bool loading = xfer->getXferMode() == XFER_LOAD;
-	static const NameKeyType emotionKey = NAMEKEY("EmotionTrackerUpdate");
-	auto* emotion = static_cast<EmotionTrackerUpdate*>(findUpdateModule(emotionKey));
+	auto* emotion = static_cast<EmotionTrackerUpdate*>(findUpdateModule(keys.emotion));
 	const RetailSaveBlocks::Block<Xfer> visualConditions{ "visual-model-conditions",
 		xfer->getXferMode() == XFER_CRC ? std::function<void(Xfer*)>{} : [this](Xfer* x) {
 			m_visualModelConditions.xfer(x);
