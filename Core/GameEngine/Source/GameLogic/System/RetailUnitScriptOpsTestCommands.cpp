@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "GameLogic/ExperienceTracker.h"
@@ -93,15 +92,12 @@ void probeUnitOps(const RetailTestCommands::Context& ctx)
 		ctx.frame, rank, taunting ? 1 : 0, hasGoal ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailUnitScriptOpsTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-unit-ops-run", runUnitOps);
 	registerAction("script-unit-ops-probe", probeUnitOps);
-#endif
 }
 }

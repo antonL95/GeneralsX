@@ -519,7 +519,7 @@ W3DFileSystem::W3DFileSystem()
 {
 	_TheFileFactory = this; // override the w3d file factory.
 
-#if RTS_ZEROHOUR && PRIORITIZE_TEXTURES_BY_SIZE
+#if PRIORITIZE_TEXTURES_BY_SIZE
 	reprioritizeTexturesBySize();
 #endif
 }

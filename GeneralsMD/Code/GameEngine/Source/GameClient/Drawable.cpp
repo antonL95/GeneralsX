@@ -109,11 +109,7 @@ static const char *const TheDrawableIconNames[] =
 	"DefaultHeal",
 	"StructureHeal",
 	"VehicleHeal",
-#ifdef ALLOW_DEMORALIZE
-	"Demoralized",
-#else
 	"Demoralized_OBSOLETE",
-#endif
 	"BombTimed",
 	"BombRemote",
 	"Disabled",
@@ -321,9 +317,6 @@ const Int MAX_ENABLED_MODULES								= 16;
 	s_animationTemplates[ICON_DEFAULT_HEAL]			= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_DEFAULT_HEAL]);
 	s_animationTemplates[ICON_STRUCTURE_HEAL]		= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_STRUCTURE_HEAL]);
 	s_animationTemplates[ICON_VEHICLE_HEAL]			= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_VEHICLE_HEAL]);
-#ifdef ALLOW_DEMORALIZE
-	s_animationTemplates[ICON_DEMORALIZED]			= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_DEMORALIZED]);
-#endif
 	s_animationTemplates[ICON_BOMB_TIMED]				= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_BOMB_TIMED]);
 	s_animationTemplates[ICON_BOMB_REMOTE]			= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_BOMB_REMOTE]);
 	s_animationTemplates[ICON_DISABLED]					= TheAnim2DCollection->findTemplate(TheDrawableIconNames[ICON_DISABLED]);
@@ -3275,9 +3268,6 @@ void Drawable::drawIconUI()
 			TheGameClient->addTextBearingDrawable( this );
 
 		drawEnthusiastic( healthBarRegion );
-#ifdef ALLOW_DEMORALIZE
-		drawDemoralized( healthBarRegion );
-#endif
 		drawDisabled( healthBarRegion );
 
 		drawAmmo( healthBarRegion );
@@ -3834,59 +3824,6 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 	}
 
 }
-
-#ifdef ALLOW_DEMORALIZE
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-void Drawable::drawDemoralized(const IRegion2D* healthBarRegion)
-{
-
-	const Object *obj = getObject();
-
-
-	//
-	// Demoralized
-	//
-	const AIUpdateInterface *ai = obj->getAIUpdateInterface();
-	if (!ai)
-		return;
-
-	if( ai->isDemoralized() )
-	{
-		// draw the icon
-		if( healthBarRegion )
-		{
-			// create icon if necessary
-			if( getIconInfo()->m_icon[ ICON_DEMORALIZED ] == nullptr )
-				getIconInfo()->m_icon[ ICON_DEMORALIZED ] = newInstance(Anim2D)( s_animationTemplates[ ICON_DEMORALIZED ], TheAnim2DCollection );
-
-			if (getIconInfo()->m_icon[ ICON_DEMORALIZED ])
-			{
-
-				Int frameWidth = getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameWidth();
-				Int frameHeight = getIconInfo()->m_icon[ ICON_DEMORALIZED ]->getCurrentFrameHeight();
-
-#ifdef SCALE_ICONS_WITH_ZOOM_ML
-				// adjust the width to be a % of the health bar region size
-				Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
-				Int size = REAL_TO_INT( barWidth * 0.3f );
-				frameHeight = REAL_TO_INT((INT_TO_REAL(size) / INT_TO_REAL(frameWidth)) * frameHeight);
-				frameWidth = size;
-#endif
-				// given our scaled width and height we need to find the top left point to draw the image at
-				ICoord2D screen;
-				screen.x = healthBarRegion->lo.x;
-				screen.y = healthBarRegion->hi.y;
-				getIconInfo()->m_icon[ ICON_DEMORALIZED ]->draw( screen.x, screen.y, frameWidth, frameHeight );
-			}
-		}
-	}
-	else
-	{
-		killIcon(ICON_DEMORALIZED);
-	}
-}
-#endif
 
 enum
 {
@@ -5479,13 +5416,7 @@ void Drawable::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE && RTS_GENERALS
-	const XferVersion stockVersion = 5;
-#elif RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion stockVersion = 7;
-#else
-	const XferVersion stockVersion = 9;
-#endif
 	const XferVersion currentVersion = RetailFileLayers::enabled() ? 11 : stockVersion;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -6300,11 +6231,7 @@ void TintEnvelope::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

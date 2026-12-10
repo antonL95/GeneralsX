@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/MessageStream.h"
@@ -125,15 +124,12 @@ void traceMouseThread(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCursorFeedbackTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerPrefix("cursor-", handleCursorFeedback);
 	registerAction("mouse-thread", traceMouseThread);
-#endif
 }
 }

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameClient/ControlBar.h"
@@ -67,17 +66,14 @@ void dragSelection(const RetailTestCommands::Context& ctx)
 	draw->setFullyObscuredByShroud(wasObscured);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSelectableKindsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("selectable-kinds-probe", probeSelection);
 	registerAction("selectable-kinds-wall", probeWallTarget);
 	registerAction("selectable-kinds-selected", probeSelected);
 	registerAction("selectable-kinds-drag", dragSelection);
-#endif
 }
 }

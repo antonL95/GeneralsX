@@ -364,11 +364,7 @@ void WeaponSet::crc( Xfer *xfer )
 void WeaponSet::xfer( Xfer *xfer )
 {
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion legacyVersion = 1;
-#else
-	const XferVersion legacyVersion = 3;
-#endif
 	const Bool extendedSlots = m_weapons[QUATERNARY_WEAPON] || m_weapons[QUINARY_WEAPON];
 	XferVersion version = extendedSlots ? 4 : legacyVersion;
 	xfer->xferVersion( &version, 4 );
@@ -450,21 +446,9 @@ void WeaponSet::xfer( Xfer *xfer )
 	xfer->xferUnsignedInt(&m_filledWeaponSlotMask);
 	xfer->xferInt(&m_totalAntiMask);
 
-#if RTS_GENERALS
-	if (version < 2)
-	{
-		UnsignedInt totalDamageTypeMask = m_totalDamageTypeMask.toUnsignedInt();
-		xfer->xferUnsignedInt(&totalDamageTypeMask);
-		m_totalDamageTypeMask = DamageTypeFlags(totalDamageTypeMask);
-	}
-#endif
-
 	xfer->xferBool(version >= 3 ? &m_hasPitchLimit : &m_hasDamageWeapon);
 	xfer->xferBool(&m_hasDamageWeapon);
 
-#if RTS_GENERALS
-	if (version >= 2)
-#endif
 	{
 		m_totalDamageTypeMask.xfer(xfer);// BitSet has built in xfer
 	}

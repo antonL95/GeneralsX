@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
 #include "Common/Upgrade.h"
@@ -50,17 +49,14 @@ void addPurchasePoints(const RetailTestCommands::Context& ctx)
 		player->addSciencePurchasePoints(std::atoi(ctx.argument));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage44TestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("pkg44-power", probePower);
 	registerAction("pkg44-capture", probeCapture);
 	registerAction("pkg44-upgrade", probeUpgrade);
 	registerAction("pkg44-points", addPurchasePoints);
-#endif
 }
 }

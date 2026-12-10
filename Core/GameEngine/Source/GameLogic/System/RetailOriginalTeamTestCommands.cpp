@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -38,15 +37,12 @@ void leave(const RetailTestCommands::Context& ctx)
 		container->getTeam() == rider->getControllingPlayer()->getDefaultTeam(), container->getContain()->getContainCount());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailOriginalTeamTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("original-team-enter", enter);
 	registerAction("original-team-leave", leave);
-#endif
 }
 }

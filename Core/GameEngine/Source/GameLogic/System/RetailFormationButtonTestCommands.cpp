@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 
@@ -124,18 +123,15 @@ void formationMessage(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailFormationButtonTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("formation-click", formationPointer);
 	registerAction("formation-hover", formationPointer);
 	registerAction("formation-hud", formationHud);
 	registerAction("formation-message", formationMessage);
 	registerAction("formation-state", formationState);
-#endif
 }
 }

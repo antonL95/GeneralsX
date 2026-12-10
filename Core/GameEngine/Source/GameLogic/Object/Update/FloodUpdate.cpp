@@ -1,6 +1,5 @@
 #include "PreRTS.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/Module/FloodUpdate.h"
 
 #include <algorithm>
@@ -202,4 +201,3 @@ void FloodUpdate::loadPostProcess()
 		m_memberIDs.resize(m_routes.size(), INVALID_ID);
 	}
 }
-#endif

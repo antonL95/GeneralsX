@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/SpecialPower.h"
@@ -57,14 +56,11 @@ void handleAutoAbility(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAutoAbilityTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerPrefix("auto-ability-", handleAutoAbility);
-#endif
 }
 }

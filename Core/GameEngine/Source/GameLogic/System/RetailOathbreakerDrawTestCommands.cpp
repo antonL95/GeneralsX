@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/GameType.h"
@@ -31,14 +30,11 @@ void castOathbreakerPower(const RetailTestCommands::Context& ctx)
 		button->getName().str(), point.x, point.y);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailOathbreakerDrawTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("oathbreaker-cast", castOathbreakerPower);
-#endif
 }
 }

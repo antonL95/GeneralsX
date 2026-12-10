@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -92,15 +91,12 @@ void probeAndRestoreFog(const RetailTestCommands::Context& ctx)
 		static_cast<Int>(afterFogOn), ThePartitionManager->isLogicFogEnabled() ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailFogRevealTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-fog-reveal-run", triggerRevealAndDisableFog);
 	registerAction("script-fog-reveal-probe", probeAndRestoreFog);
-#endif
 }
 }

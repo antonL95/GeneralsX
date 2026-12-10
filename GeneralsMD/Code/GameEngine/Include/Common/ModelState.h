@@ -174,9 +174,6 @@ enum ModelConditionFlagType CPP_11(: Int)
 	MODELCONDITION_POWER_PLANT_UPGRADED,	// to show special control rods on the cold fusion plant
 	MODELCONDITION_CLIMBING,	//For units climbing up or down cliffs.
 	MODELCONDITION_SOLD,					// object is being sold
-#ifdef ALLOW_SURRENDER
-	MODELCONDITION_SURRENDER,			//When units surrender...
-#endif
 	MODELCONDITION_RAPPELLING,
 	MODELCONDITION_ARMED,					// armed like a mine or bomb is armed (not like a human is armed)
 	MODELCONDITION_POWER_PLANT_UPGRADING,	// while special control rods on the cold fusion plant are extending

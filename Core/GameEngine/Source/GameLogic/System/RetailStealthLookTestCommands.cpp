@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -112,17 +111,14 @@ void scanStealthLook(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailStealthLookTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("stealth-look", probeStealthLook);
 	registerAction("stealth-look-scan", scanStealthLook);
 	registerAction("stealth-detectors", scanStealthDetectors);
 	registerAction("stealth-conceal", concealForPower);
-#endif
 }
 }

@@ -12,17 +12,13 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
-#if !RTS_GENERALS
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "GameLogic/Module/RetailDetectionModules.h"
 #include "GameLogic/Module/StealthUpdate.h"
-#endif
 
-
-#if !RTS_GENERALS
 void Object::offerRetailInvisibility(ObjectID source, const AsciiString& module, UnsignedInt expiry)
 {
 	if (!m_rotwkPowerState)
@@ -56,8 +52,6 @@ void Object::markRetailInvisibilityDetected(UnsignedInt duration)
 	setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_DETECTED));
 }
 
-#endif
-
 void Object::grantPowerInvisibility(UnsignedInt duration, Real range, const ModelConditionFlags& forbidden)
 {
 	if (duration == 0 || isEffectivelyDead())
@@ -88,7 +82,6 @@ void Object::setPowerModelCondition(Int condition, UnsignedInt duration)
 	setModelConditionState(static_cast<ModelConditionFlagType>(condition));
 }
 
-#if !RTS_GENERALS
 void Object::applyUpgradeAnimation(const SpecialPowerAnimation& animation)
 {
 	if (animation.m_condition < 0)
@@ -100,7 +93,6 @@ void Object::applyUpgradeAnimation(const SpecialPowerAnimation& animation)
 		setTimedModelCondition(static_cast<ModelConditionFlagType>(animation.m_condition),
 			static_cast<UnsignedInt>((static_cast<UnsignedInt64>(animation.m_duration) * LOGICFRAMES_PER_SECOND + 999) / 1000));
 }
-#endif
 
 void Object::updateRotwkPowerState()
 {
@@ -135,7 +127,6 @@ void Object::updateRotwkPowerState()
 	}
 
 	const auto stealthed = MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_STEALTHED);
-#if !RTS_GENERALS
 	const Bool wasHidden = state.powerStealthed;
 	StealthUpdate* stealth = getStealth();
 	const RetailInvisibilityNugget* nugget = nullptr;
@@ -222,18 +213,6 @@ void Object::updateRotwkPowerState()
 		TheGameLogic->setDrawableSecondMaterialPassOpacity(getID(), hint ? 1.0f : 0.0f);
 		state.hinting = hint;
 	}
-#else
-	if (hidden && !testStatus(OBJECT_STATUS_STEALTHED))
-	{
-		setStatus(stealthed);
-		state.powerStealthed = TRUE;
-	}
-	else if (!hidden && state.powerStealthed)
-	{
-		clearStatus(stealthed);
-		state.powerStealthed = FALSE;
-	}
-#endif
 	if (state.passenger != INVALID_ID && now >= state.consumeFrame)
 	{
 		Object* passenger = TheGameLogic->findObjectByID(state.passenger);
@@ -272,7 +251,6 @@ void Object::xferRotwkPowerState(Xfer* xfer)
 	xfer->xferReal(&state.healFraction);
 }
 
-#if !RTS_GENERALS
 void Object::xferRetailInvisibilitySources(Xfer* xfer)
 {
 	if (!m_rotwkPowerState)
@@ -290,7 +268,6 @@ void Object::xferRetailInvisibilitySources(Xfer* xfer)
 		xfer->xferUnsignedInt(&entry.expires);
 	}
 }
-#endif
 
 void Object::schedulePassengerConsumption(ObjectID passenger, const SpecialPowerAnimation& animation, Real healFraction)
 {

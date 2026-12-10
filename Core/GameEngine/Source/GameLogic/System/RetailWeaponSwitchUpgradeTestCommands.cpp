@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 
 #include "Common/MessageStream.h"
@@ -85,16 +84,13 @@ void handleUpgrade(const RetailTestCommands::Context& ctx)
 		requested && source->hasUpgrade(requested));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailWeaponSwitchUpgradeTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("weapon-upgrade-trace", handleUpgrade);
 	registerAction("weapon-upgrade-buy", handleUpgrade);
 	registerAction("weapon-upgrade-toggle", handleUpgrade);
-#endif
 }
 }

@@ -25,9 +25,7 @@
 #include "GameLogic/WeaponSet.h"
 #include "WWMath/wwmath.h"
 
-#if RTS_ZEROHOUR
 #include "GameLogic/Module/RotwkModifierModules.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -46,37 +44,25 @@ constexpr Real CONTACT_RELAY_REACH = 100.0f;
 
 Bool hasMeleeWeapon(const Object* horde)
 {
-#if !RTS_GENERALS
 	const Weapon* weapon = horde ? horde->getCurrentWeapon() : nullptr;
 	const WeaponTemplate* weaponTemplate = weapon ? weapon->getTemplate() : nullptr;
 	return weaponTemplate && weaponTemplate->isMeleeWeapon();
-#else
-	return FALSE;
-#endif
 }
 
 Real battleGuardRange(const Object* horde)
 {
-#if !RTS_GENERALS
 	Real range = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_maxRetaliateDistance : 0.0f;
 	if (hasMeleeWeapon(horde))
 		range *= BATTLE_MELEE_RANGE_FACTOR;
 	return range;
-#else
-	return 0.0f;
-#endif
 }
 
 UnsignedInt battleChaseFrames(const Object* horde)
 {
-#if !RTS_GENERALS
 	UnsignedInt chaseFrames = TheAI && TheAI->getAiData() ? TheAI->getAiData()->m_guardChaseUnitFrames : 0;
 	if (hasMeleeWeapon(horde))
 		chaseFrames += (chaseFrames >> 1);
 	return chaseFrames;
-#else
-	return 0;
-#endif
 }
 
 Real distanceSquared(const Coord3D& a, const Coord3D& b)
@@ -118,11 +104,7 @@ Object* enemyHordeOrUnit(Object* target)
 
 Bool isAreaGuardOrder(AICommandType order)
 {
-#if RTS_GENERALS
-	return order == AICMD_GUARD_AREA;
-#else
 	return order == AICMD_GUARD_AREA || order == AICMD_GUARD_AREA_FROM_POSITION;
-#endif
 }
 
 Bool isGuardOrder(AICommandType order)
@@ -309,7 +291,6 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		return;
 	if (!m_updatingAnchor)
 		m_reformUntil = 0;
-#if RTS_ZEROHOUR
 	if (!m_updatingAnchor)
 		EmotionTrackerUpdate::interruptScriptedFear(getObject());
 	if (command == AICMD_GUARD_RETALIATE)
@@ -317,7 +298,6 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 		respondToAttack(parms->m_obj, parms->m_intValue, parms->m_cmdSource);
 		return;
 	}
-#endif
 
 	if (command == AICMD_ATTACK_OBJECT || command == AICMD_FORCE_ATTACK_OBJECT)
 	{
@@ -457,10 +437,8 @@ Object* HordeAIUpdate::updateOrder(Object* anchor, Object* target, Bool refresh)
 			const Coord3D& origin = *anchor->getPosition();
 			const Real rangeFromAnchor = range + std::abs(origin.x - scanCenter.x) + std::abs(origin.y - scanCenter.y);
 			UnsignedInt qualifiers = AI::CAN_ATTACK | AI::ATTACK_BUILDINGS;
-#if !RTS_GENERALS
 			if (!area && !guardObject && distanceSquared(origin, position) <= 16.0f)
 				qualifiers |= AI::USE_HORDE_VISION;
-#endif
 			target = TheAI->findClosestEnemy(anchor, rangeFromAnchor, qualifiers, getAttackInfo(), &filter);
 			break;
 		}
@@ -613,7 +591,6 @@ UpdateSleepTime HordeAIUpdate::update()
 		privateIdle(m_attackSource);
 		target = nullptr;
 	}
-#if RTS_ZEROHOUR
 	const HordeAIUpdateModuleData* moveData = getHordeAIUpdateModuleData();
 	const Bool comboEnabled = RetailFileLayers::enabled() && moveData->m_comboLocomotorSet.compareNoCase("SET_COMBO") == 0;
 	const Real comboAttackDistance = moveData->m_comboLocoAttackDistance;
@@ -623,7 +600,6 @@ UpdateSleepTime HordeAIUpdate::update()
 	};
 	if (comboEnabled)
 		setRetailComboLocomotor(useComboForTarget(target));
-#endif
 	const Real facingBefore = horde->getOrientation();
 	Path* path = getPath();
 	const PathNode* end = path ? path->getLastNode() : nullptr;
@@ -631,7 +607,6 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool reachingOrderEnd = m_order == AICMD_ATTACKMOVE_TO_POSITION && m_attackTarget == INVALID_ID &&
 		end && locomotor && distanceSquared(*getGoalPosition(), m_orderPosition) <= 16.0f &&
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
-#if RTS_ZEROHOUR
 	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() &&
 		RetailFileLayers::enabled() && horde->isKindOf(KINDOF_CAVALRY))
 	{
@@ -644,7 +619,6 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_cavalryStartupHeading.reset();
 		}
 	}
-#endif
 	m_updatingAnchor = TRUE;
 	AIUpdateInterface::update();
 	m_updatingAnchor = FALSE;
@@ -665,7 +639,6 @@ UpdateSleepTime HordeAIUpdate::update()
 	if (cavalry)
 	{
 		m_cavalryTurn = turn;
-#if RTS_ZEROHOUR
 		if (locomotor && fabs(turn) > locomotor->getMaxTurnWithoutReform())
 		{
 			const_cast<HordeContain*>(contain)->reassignSlotsByPosition();
@@ -678,7 +651,6 @@ UpdateSleepTime HordeAIUpdate::update()
 			m_cavalryReforming = FALSE;
 			m_cavalryStartupHeading.reset();
 		}
-#endif
 	}
 	else if (!contain->isAodFormation() &&
 		fabs(turn) > (locomotor ? locomotor->getMaxTurnWithoutReform() : FORMATION_REFORM_ANGLE))
@@ -710,14 +682,12 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool autonomous = stances && m_order == NO_ORDER && m_attackSource == CMD_FROM_AI;
 	const auto* formation = contain->getActiveFormation();
 	const auto* melee = &formation->m_meleeBehavior;
-#if !RTS_GENERALS
 	if (stances && RetailFileLayers::enabled())
 	{
 		const Int stance = formation->m_isPorcupineFormation ? AttributeModifierRules::STANCE_PORCUPINE : stances->getStance();
 		if (const auto* rule = stances->getMeleeBehavior(stance))
 			melee = rule;
 	}
-#endif
 	const Bool hold = autonomous && (StancesBehavior::holdsGround(stances->getStance()) ||
 		melee->name.compareNoCase("HoldGround") == 0);
 	const Bool defend = autonomous && stances->getStance() == AttributeModifierRules::STANCE_BATTLE;
@@ -791,7 +761,6 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && m_engaging && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
@@ -810,11 +779,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		const_cast<HordeContain*>(contain)->updateAmoebaMelee(target, *melee);
 	else if (RetailFileLayers::enabled())
 		const_cast<HordeContain*>(contain)->stopAmoebaMelee();
-#endif
-#if RTS_ZEROHOUR
 	const Bool comboPursuit = comboEnabled && useComboForTarget(target);
 	const Real anchorRadius = horde->getGeometryInfo().getBoundingCircleRadius();
-#endif
 	for (Object* member : members)
 	{
 		AIUpdateInterface* ai = member->getAI();
@@ -822,14 +788,12 @@ UpdateSleepTime HordeAIUpdate::update()
 			continue;
 		if (contain->isPendingMember(member->getID()))
 			continue;
-#if RTS_ZEROHOUR
 		if (comboEnabled)
 		{
 			const Real memberLimit = 3.0f * anchorRadius + member->getGeometryInfo().getBoundingCircleRadius();
 			const Bool following = distanceSquared(*horde->getPosition(), *member->getPosition()) < sqr(memberLimit);
 			ai->setRetailComboLocomotor(target ? comboPursuit : following);
 		}
-#endif
 
 		const auto backing = RetailFileLayers::enabled() ? const_cast<HordeContain*>(contain)->updateBacking(member)
 			: HordeContain::BackingPhase::Available;
@@ -869,10 +833,8 @@ UpdateSleepTime HordeAIUpdate::update()
 					else
 						result = member->getAbleToAttackSpecificObject(attackType, target, m_attackSource);
 					Bool mayApproach = !hold;
-#if !RTS_GENERALS
 					if (!mayApproach && !formation->m_isPorcupineFormation && victim)
 						mayApproach = ai->isWithinHoldGroundCloseRange(victim);
-#endif
 					if (amoebaMelee && victim)
 					{
 						const Weapon* weapon = member->getCurrentWeapon();
@@ -899,10 +861,8 @@ UpdateSleepTime HordeAIUpdate::update()
 					{
 						if (m_forceAttack)
 							ai->aiForceAttackObject(victim, m_maxShots, m_attackSource);
-#if RTS_ZEROHOUR
 						else if (m_plannerOrder && m_order == AICMD_ATTACK_OBJECT)
 							ai->issueRetailPlannerAttack(victim);
-#endif
 						else
 							ai->aiAttackObject(victim, m_maxShots, m_attackSource);
 					}

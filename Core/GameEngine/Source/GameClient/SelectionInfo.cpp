@@ -346,7 +346,6 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 	if (!pds->drawableListToFill || draw->isKindOf(KINDOF_MOVE_ONLY))
 		return FALSE;
 
-#if !RTS_GENERALS || !PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION
 	// TheSuperHackers @info
 	// In retail, drag-selecting allows the player to select stealthed objects and objects through the
 	// fog. Some players exploit this bug to determine where an opponent's units are and consider this
@@ -356,7 +355,6 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 
 	if (draw->isDrawableEffectivelyHidden())
 		return FALSE;
-#endif
 
 	Drawable* selected = HordeContain::resolveSelection(draw);
 	if (selected != draw)
@@ -387,22 +385,6 @@ Bool addDrawableToList( Drawable *draw, void *userData )
     else
       return FALSE;
   }
-
-#if !RTS_GENERALS && PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION
-	// TheSuperHackers @info
-	// In retail, hidden objects such as passengers are included here when drag-selected, which causes
-	// enemy selection logic to exit early (only 1 enemy unit can be selected at a time). Some players
-	// exploit this bug to determine if a transport contains passengers and consider this an important
-	// feature and an advanced skill to pull off, so we must leave the exploit.
-	if (!pds->isPointSelection)
-	{
-		const Object *obj = draw->getObject();
-		if (obj)
-			if (!obj->isLocallyControlled())
-				if (obj->getContain() && draw->getObject()->getContain()->getContainCount() > 0)
-					return FALSE;
-	}
-#endif
 
 	if (!HordeContain::get(draw->getObject()) ||
 		std::find(pds->drawableListToFill->begin(), pds->drawableListToFill->end(), draw) == pds->drawableListToFill->end())

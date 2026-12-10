@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "GameClient/ParticleSys.h"
@@ -44,15 +43,12 @@ void particlesProbe(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST lifetime particles-probe frame=%u systems=%d slave-master=%d\n", ctx.frame, systems, slaveMaster);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLifetimeTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("lifetime-particles-save", particlesSave);
 	registerAction("lifetime-particles-probe", particlesProbe);
-#endif
 }
 }

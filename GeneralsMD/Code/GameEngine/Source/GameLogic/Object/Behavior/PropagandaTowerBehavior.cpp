@@ -206,12 +206,8 @@ UpdateSleepTime PropagandaTowerBehavior::update()
 		}
 	}
 
-#if RETAIL_COMPATIBLE_CRC
-	if (self->getContainedBy() && self->getContainedBy()->getContainedBy())
-#else
 	// TheSuperHackers @bugfix If our container or any parent containers are enclosing, we turn the heck off.
 	if (self->getEnclosingContainedBy())
-#endif
 	{
 		removeAllInfluence();
 		return UPDATE_SLEEP_NONE;

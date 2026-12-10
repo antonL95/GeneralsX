@@ -1646,19 +1646,8 @@ Int Mouse::getCursorIndex(const AsciiString& name)
 		"PlaceRemoteCharge",
 		"PlaceTimedCharge",
 		"Defector",
-#ifdef ALLOW_DEMORALIZE
-		"Demoralize",
-#endif
 		"Dock",
-#ifdef ALLOW_SURRENDER
-		"PickUpPrisoner",
-		"ReturnToPrison",
-#endif
 		"FireFlame",
-#ifdef ALLOW_SURRENDER
-		"FireTranqDarts",
-		"FireStunBullets",
-#endif
 		"FireBomb",
 		"PlaceBeacon",
 		"DisguiseAsVehicle",

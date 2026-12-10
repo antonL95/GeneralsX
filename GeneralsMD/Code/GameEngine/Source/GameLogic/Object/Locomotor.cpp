@@ -111,41 +111,6 @@ static const char *const TheFormationPriorityNames[] =
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
-
-// TheSuperHackers @bugfix xezon 30/07/2026 The compensation that equalizes straight and diagonal
-// movement speeds at their harmonic mean.
-//
-// Retail measured forward speed as sqrt(sum of (vi * di)^2) rather than the true projection of the
-// velocity onto the heading, sum of (vi * di). For a unit heading d that understates the speed by
-// sqrt(sum of di^4), which is 1 on an axis aligned heading and falls to 1/sqrt(2) on a 2d diagonal
-// and 1/sqrt(3) on a 3d body diagonal. The 2d movers compare that measurement directly against
-// their goal speed, so they kept accelerating until the real speed was between 1x and sqrt(2)x the
-// authored speed, decided by nothing but which way the object happened to face.
-//
-// getForwardSpeed2D and getForwardSpeed3D now report the true projection, so the real speed equals
-// the commanded speed on every heading. The speeds commanded by the 2d movers are scaled by a single
-// constant, which picks where inside the old range that now uniform speed sits.
-//
-// The constant is the harmonic mean of the two ends of the old range, 1 and sqrt(2). Axis aligned
-// headings become exactly as much faster as diagonal headings become slower, 17.16% each, so no
-// heading changes its speed by more than that, whatever mix of headings a map produces.
-//
-// Averaging the old factor over all headings instead would preserve the average pace of the game,
-// but only for an even mix of headings, and the result depends on whether that mix is even over
-// distance travelled (harmonic mean, 1.1630) or over time spent (arithmetic mean, 1.1803). The
-// constant sits between the two, within 0.75% of both. The midpoint of the old range, 1.2071, lies
-// above all of them and would quietly speed the whole game up.
-//
-// THRUST, the only mover that measures itself with getForwardSpeed3D, is deliberately not scaled.
-// Its thrust is damped by the velocity times acceleration over max speed, which cancels the thrust
-// at exactly the max speed on every heading, so the understated measurement never raised its speed.
-// Scaling it would make missiles faster than retail.
-
-constexpr const Real DiagonalCompensation2D = 1.17157288f; // 2*sqrt(2) / (1 + sqrt(2)) = 4 - 2*sqrt(2)
-
-#endif
-
 //-------------------------------------------------------------------------------------------------
 static Real calcSlowDownDist(Real curSpeed, Real desiredSpeed, Real maxBraking)
 {
@@ -375,9 +340,6 @@ LocomotorTemplate::LocomotorTemplate()
 	m_braking = BIGNUM;
 	m_minSpeed = 0.0f;
 	m_minTurnSpeed = BIGNUM;
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
-	m_speedScale = DiagonalCompensation2D;
-#endif
 	m_behaviorZ = Z_NO_Z_MOTIVE_FORCE;
 	m_appearance = isRetailLocomotorINI() ? LOCO_WHEELS_FOUR : LOCO_OTHER;
 	m_movePriority = LOCO_MOVES_MIDDLE;
@@ -520,52 +482,30 @@ void LocomotorTemplate::validate()
 			m_minSpeed = 0.01f;
 		}
 	}
-
-#if RTS_GENERALS
-	// TheSuperHackers @info DecelerationPitchLimit was just added in Zero Hour and is therefore defaulted to
-	// AccelerationPitchLimit when zero to preserve the original behavior of Generals.
-	if (m_decelPitchLimit == 0.0f)
-		m_decelPitchLimit = m_accelPitchLimit;
-#endif
-
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
-	// TheSuperHackers @info THRUST is not scaled, see DiagonalCompensation2D.
-	m_speedScale = (m_appearance == LOCO_THRUST) ? 1.0f : DiagonalCompensation2D;
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 Real LocomotorTemplate::getActualMaxSpeed() const
 {
-	return scaleSpeed(m_maxSpeed);
+	return m_maxSpeed;
 }
 
 //-------------------------------------------------------------------------------------------------
 Real LocomotorTemplate::getActualMaxSpeedDamaged() const
 {
-	return scaleSpeed(m_maxSpeedDamaged);
+	return m_maxSpeedDamaged;
 }
 
 //-------------------------------------------------------------------------------------------------
 Real LocomotorTemplate::getActualMinSpeed() const
 {
-	return scaleSpeed(m_minSpeed);
+	return m_minSpeed;
 }
 
 //-------------------------------------------------------------------------------------------------
 Real LocomotorTemplate::getActualMinTurnSpeed() const
 {
-	return scaleSpeed(m_minTurnSpeed);
-}
-
-//-------------------------------------------------------------------------------------------------
-Real LocomotorTemplate::scaleSpeed(Real speed) const
-{
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
-	if (!PhysicsBehavior::useLegacyForwardSpeed())
-		return speed * m_speedScale;
-#endif
-	return speed;
+	return m_minTurnSpeed;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1252,7 +1192,7 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition, const Object* 
 //-------------------------------------------------------------------------------------------------
 Real Locomotor::getMaxSpeedOverride() const
 {
-	return m_template->scaleSpeed(m_maxSpeed);
+	return m_maxSpeed;
 }
 
 Real Locomotor::getBackingUpSpeed() const

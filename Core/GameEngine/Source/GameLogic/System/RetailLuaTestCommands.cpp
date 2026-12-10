@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -80,17 +79,14 @@ void logBlastHealth(const RetailTestCommands::Context& ctx)
 		std::fprintf(stderr, "TEST lua blast frame=%u health=%.2f\n", ctx.frame, object->getBodyModule()->getHealth());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-appearance", logAppearance);
 	registerAction("lua-geometry", logGeometry);
 	registerAction("lua-fear", logFear);
 	registerAction("lua-blast-health", logBlastHealth);
-#endif
 }
 }

@@ -120,9 +120,6 @@ const char* const ModelConditionFlags::s_bitNameList[] =
 	"POWER_PLANT_UPGRADED",
 	"CLIMBING",
 	"SOLD",
-#ifdef ALLOW_SURRENDER
-	"SURRENDER",
-#endif
 	"RAPPELLING",
 	"ARMED",
 	"POWER_PLANT_UPGRADING",

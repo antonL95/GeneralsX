@@ -242,14 +242,10 @@ private:
 	/// TheSuperHackers @info Speeds authored in INI are understated by the forward speed the Locomotor measures
 	/// itself with, which is what made objects move faster on diagonal headings than on axis aligned ones.
 	/// These accessors hand out the authored speed compensated for that, in world distance per logic frame.
-	/// They all return the authored value unchanged in retail compatible builds.
 	Real getActualMaxSpeed() const;
 	Real getActualMaxSpeedDamaged() const;
 	Real getActualMinSpeed() const;
 	Real getActualMinTurnSpeed() const;
-
-	/// Compensate an authored speed. Returns it unchanged when the mover is commanded with retail speeds.
-	Real scaleSpeed(Real speed) const;
 
 	/**
 		Units check:
@@ -271,9 +267,6 @@ private:
 	Real											m_liftDamaged;					///< max lift when damaged
 	Real											m_braking;							///< max braking (deceleration)
 	Real											m_minTurnSpeed;					///< we must be going >= this speed in order to turn
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
-	Real											m_speedScale;						///< factor that turns an authored speed into its compensated speed
-#endif
 	Real											m_preferredHeight;			///< our preferred height (if flying)
 	Real m_preferredAttackHeight = 0.0f;
 	Real											m_preferredHeightDamping;		///< how aggressively to adjust to preferred height: 1.0 = very much so, 0.1 = gradually, etc

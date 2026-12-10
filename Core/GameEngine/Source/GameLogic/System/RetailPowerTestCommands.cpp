@@ -26,7 +26,6 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
 
-#if !RTS_GENERALS
 namespace
 {
 void runPowerCommand(std::string_view action, Player* player, Object* object, const char* argument, unsigned int frame)
@@ -171,17 +170,14 @@ void runPowerCommand(std::string_view action, Player* player, Object* object, co
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPowerTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pw-", [](const Context& ctx) {
 		runPowerCommand(ctx.action, ctx.player, ctx.action == "pw-rank" || ctx.action == "pw-sleep" ? ctx.source : nullptr,
 			ctx.argument, ctx.frame);
 	});
-#endif
 }
 }

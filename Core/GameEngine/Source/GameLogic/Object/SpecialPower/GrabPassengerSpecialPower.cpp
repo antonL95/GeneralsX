@@ -17,14 +17,12 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
-#if !RTS_GENERALS
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingFactory.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/Module/ActiveBody.h"
 #include "GameLogic/Module/TransportContain.h"
-#endif
 
 void GrabPassengerSpecialPowerModuleData::buildFieldParse(MultiIniFieldParse& fields)
 {
@@ -52,7 +50,6 @@ ModuleData* GrabPassengerSpecialPower::friend_newModuleData(INI* ini)
 
 GrabPassengerSpecialPower::~GrabPassengerSpecialPower() = default;
 
-#if !RTS_GENERALS
 static Bool isGrabVendor(const Object* target, SpecialPowerType power)
 {
 	return RetailFileLayers::enabled() &&
@@ -65,7 +62,6 @@ static const ActiveBodyModuleData* grabVendorData(const Object* target)
 	const auto* body = dynamic_cast<const ActiveBody*>(target->getBodyModule());
 	return body ? body->getRetailBodyData() : nullptr;
 }
-#endif
 
 GrabPassengerSpecialPower* GrabPassengerSpecialPower::findUsable(Object* object, const Object* target)
 {
@@ -89,7 +85,6 @@ Bool GrabPassengerSpecialPower::canGrab(const Object* target, Bool manualPickUp)
 	const ContainModuleInterface* contain = caster->getContain();
 	if (!target || target == caster || target->isEffectivelyDead() || !contain)
 		return FALSE;
-#if !RTS_GENERALS
 	if (manualPickUp)
 	{
 		if (const auto* open = dynamic_cast<const OpenContain*>(contain); open && !open->allowsManualPickUp(target))
@@ -104,7 +99,6 @@ Bool GrabPassengerSpecialPower::canGrab(const Object* target, Bool manualPickUp)
 		const ThingTemplate* product = TheThingFactory->findTemplate(vendor->m_grabObject, FALSE);
 		return product && transport->canCarryNewPassenger(*product, *ThePlayerList->getNeutralPlayer()->getDefaultTeam());
 	}
-#endif
 	if (target->isContained() && !target->getContainedBy()->isKindOf(KINDOF_HORDE))
 		return FALSE;
 	if (!data->m_allowTree && (target->isKindOf(KINDOF_TREE) || target->isKindOf(KINDOF_SHRUBBERY)))
@@ -275,7 +269,6 @@ void GrabPassengerSpecialPower::applyPowerEffect(const Coord3D*)
 	if (!canGrab(target))
 		return;
 
-#if !RTS_GENERALS
 	if (isGrabVendor(target, getSpecialPowerTemplate()->getSpecialPowerType()))
 	{
 		const auto* vendor = grabVendorData(target);
@@ -305,17 +298,14 @@ void GrabPassengerSpecialPower::applyPowerEffect(const Coord3D*)
 		TheGameLogic->playFXPos(vendor->m_grabFX, &position);
 		return;
 	}
-#endif
 
 	if (Object* horde = target->getContainedBy())
 		horde->getContain()->removeFromContain(target);
 	caster->getContain()->addToContain(target);
 	if (target->getContainedBy() != caster || target->isKindOf(KINDOF_CLUB))
 		return;
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && target->isKindOf(KINDOF_ROCK))
 		return;
-#endif
 
 	const SpecialAbilityUpdate* update = caster->findSpecialAbilityUpdate(getSpecialPowerTemplate()->getSpecialPowerType());
 	if (update)

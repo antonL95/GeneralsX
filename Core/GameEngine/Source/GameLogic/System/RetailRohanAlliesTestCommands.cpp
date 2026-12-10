@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameLogic/Module/HordeContain.h"
@@ -35,14 +34,11 @@ void probeSummonedHorde(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailRohanAlliesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("rohan-allies-trace", probeSummonedHorde);
-#endif
 }
 }

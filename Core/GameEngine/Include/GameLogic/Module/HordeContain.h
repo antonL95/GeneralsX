@@ -120,13 +120,8 @@ public:
 	virtual Bool isDisplayedOnControlBar() const override { return FALSE; }
 	Bool isHordeContain() const override { return TRUE; }
 	void clientVisibleContainedFlashAsSelected() override;
-#if RTS_GENERALS
-	void onContaining(Object* obj) override;
-	Bool isPassengerAllowedToFire() const override;
-#else
 	void onContaining(Object* obj, Bool wasSelected) override;
 	Bool isPassengerAllowedToFire(ObjectID = INVALID_ID) const override;
-#endif
 	UpdateSleepTime update() override;
 	DisabledMaskType getDisabledTypesToProcess() const override;
 	virtual void onRemoving( Object *obj ) override;
@@ -170,9 +165,7 @@ public:
 	virtual Bool isHeadingAligned(Real heading, Bool retailStep = TRUE) const { return TRUE; }
 	Bool areMembersAtFormationSlots() const;
 	HordePoint getFormationCenter() const;
-#if RTS_ZEROHOUR
 	Real getFormationWheelRate(Real radius) const;
-#endif
 	void reassignSlotsByPosition();
 	void updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior& melee);
 	void stopAmoebaMelee();
@@ -182,10 +175,8 @@ public:
 	Bool isAlternateFormation() const;
 	void setAlternateFormation(Bool alternate);
 	void toggleWeaponSet(const WeaponSetFlags& flags, Bool enabled);
-#if !RTS_GENERALS
 	Bool splitHorde(std::vector<Object*>* results = nullptr);
 	static Bool allowsBannerSpawn(const Object* anchor);
-#endif
 	static const HordeContain* get(const Object* object);
 	Bool isPayloadCreated() const { return m_payloadCreated; }
 	void suppressInitialPayload();

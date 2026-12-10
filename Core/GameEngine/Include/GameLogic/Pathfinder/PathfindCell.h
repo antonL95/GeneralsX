@@ -26,10 +26,6 @@ class Xfer;
 
 typedef UnsignedShort zoneStorageType;
 
-#if !RETAIL_COMPATIBLE_PATHFINDING
-#undef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
-#endif
-
 /**
  * This represents one cell in the pathfinding grid.
  * These cells categorize the world into idealized cellular states,
@@ -75,9 +71,6 @@ public:
 	Bool isAircraftGoal() const {return m_aircraftGoal != 0;}
 
 	Bool isSoleObstacle( ObjectID objID ) const;
-#if RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
-	Bool isObstructionInvalid() const { return m_obstacleID != INVALID_ID && m_info == nullptr && (m_type == CELL_OBSTACLE || m_type == CELL_IMPASSABLE); }
-#endif
 	void clearObstruction();
 
 	Bool isObstacleTransparent() const;
@@ -92,11 +85,6 @@ public:
 	UnsignedInt costToHierGoal( PathfindCell *goal );
 
 	UnsignedInt costSoFar( PathfindCell *parent );
-
-#if RETAIL_COMPATIBLE_PATHFINDING
-	// Forward insertion sort that is 100% retail compatible
-	void forwardInsertionSortRetailCompatible(PathfindCellList& list);
-#endif
 
 	// Forward insertion sort, in ascending cost order
 	void forwardInsertionSort(PathfindCellList& list);

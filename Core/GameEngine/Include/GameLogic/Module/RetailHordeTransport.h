@@ -28,13 +28,8 @@ public:
 	Bool isEnclosingContainerFor(const Object* obj) const override;
 	void containReactToTransformChange() override;
 	UpdateSleepTime update() override;
-#if RTS_GENERALS
-	void onContaining(Object* rider) override;
-	Bool isPassengerAllowedToFire() const override;
-#else
 	void onContaining(Object* rider, Bool wasSelected) override;
 	Bool isPassengerAllowedToFire(ObjectID id = INVALID_ID) const override;
-#endif
 	void onRemoving(Object* rider) override;
 	void exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor) override;
 
@@ -67,13 +62,8 @@ public:
 	Bool isEnclosingContainerFor(const Object* obj) const override;
 	Bool isExitBusy() const override;
 	void exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor) override;
-#if RTS_GENERALS
-	void onContaining(Object* obj) override;
-	Bool isPassengerAllowedToFire() const override;
-#else
 	void onContaining(Object* obj, Bool wasSelected) override;
 	Bool isPassengerAllowedToFire(ObjectID id = INVALID_ID) const override;
-#endif
 	void onRemoving(Object* obj) override;
 
 	void xferRetailBlocks(Xfer* xfer, Bool present);

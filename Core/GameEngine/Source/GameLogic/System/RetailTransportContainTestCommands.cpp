@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstring>
 
@@ -195,14 +194,11 @@ void handleTransportContain(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailTransportContainTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("tc-", handleTransportContain);
-#endif
 }
 }

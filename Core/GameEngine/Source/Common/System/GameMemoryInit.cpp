@@ -58,16 +58,12 @@ struct PoolSizeRec
 	Int overflow;
 };
 
-#if RTS_ZEROHOUR
 #include "GameMemoryInitDMA_GeneralsMD.inl"
 #include "GameMemoryInitPools_GeneralsMD.inl"
-#endif
 
 static const PoolSizeRec RetailPoolSizes[] =
 {
-#if RTS_ZEROHOUR
 	{ "ParticleSystemTemplatePool", 4500, 64 },
-#endif
 	{ "W3DScriptedModelDraw", 12288, 1024 },
 	{ "SpecialPowerModule", 768, 128 },
 	{ "AISpecialPowerUpdate", 1024, 128 },

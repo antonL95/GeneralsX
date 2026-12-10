@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "GameLogic/Object.h"
@@ -48,15 +47,12 @@ void probe(const RetailTestCommands::Context& ctx)
 	s_script = nullptr;
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptThisTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-this-start", start);
 	registerAction("script-this-probe", probe);
-#endif
 }
 }

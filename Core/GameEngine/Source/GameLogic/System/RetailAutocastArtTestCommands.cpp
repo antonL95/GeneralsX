@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -44,14 +43,11 @@ void handleAutocastArt(const RetailTestCommands::Context& ctx)
 		TheControlBar->isRetailAutoAbilityOn(window), point.x, point.y, width, height);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAutocastArtTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("autocast-art-", handleAutocastArt);
-#endif
 }
 }

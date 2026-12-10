@@ -69,8 +69,6 @@
 #include "GameLogic/Module/RiderChangeContain.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/TunnelContain.h"
-#ifdef ALLOW_SURRENDER
-#endif
 #include "GameLogic/Module/PropagandaTowerBehavior.h"
 #include "GameLogic/Module/FireWeaponWhenDamagedBehavior.h"
 #include "GameLogic/Module/FireWeaponWhenDeadBehavior.h"
@@ -116,16 +114,12 @@
 #include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#ifdef ALLOW_SURRENDER
-#endif
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/ProneUpdate.h"
 #include "GameLogic/Module/QueueProductionExitUpdate.h"
 #include "GameLogic/Module/RadarUpdate.h"
 #include "GameLogic/Module/RepairDockUpdate.h"
-#ifdef ALLOW_SURRENDER
-#endif
 #include "GameLogic/Module/SlavedUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -334,8 +328,6 @@ void ModuleFactory::init()
 	}
 	addModule( RiderChangeContain );
 	addModule( TunnelContain );
-#ifdef ALLOW_SURRENDER
-#endif
 	addModule( PropagandaTowerBehavior );
 	addModule( FireWeaponWhenDamagedBehavior );
 	addModule( FireWeaponWhenDeadBehavior );
@@ -388,8 +380,6 @@ void ModuleFactory::init()
 	addModule( ProjectileStreamUpdate );
 	addModule( QueueProductionExitUpdate );
 	addModule( RepairDockUpdate );
-#ifdef ALLOW_SURRENDER
-#endif
 	addModule( DefaultProductionExitUpdate );
 	addModule( SpawnPointProductionExitUpdate );
 	addModule( SlavedUpdate );
@@ -497,8 +487,6 @@ void ModuleFactory::init()
 	addModule( SupplyCenterDockUpdate );
 	addModule( SupplyWarehouseDockUpdate );
 	addModule( DozerAIUpdate );
-#ifdef ALLOW_SURRENDER
-#endif
 	addModule( ProductionUpdate );
 	addModule( ProneUpdate );
 	addModule( HijackerUpdate );

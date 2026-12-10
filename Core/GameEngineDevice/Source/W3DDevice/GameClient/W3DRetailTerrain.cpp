@@ -162,10 +162,8 @@ void HeightMapRenderObjClass::prepareDraw()
 	BaseHeightMapRenderObjClass::prepareDraw();
 	const auto &weather = SnowManager::drawSnapshot();
 	m_preparedLightScale = weather.cloudyLightScale;
-#if RTS_ZEROHOUR
 	if (TheGameClient)
 		m_preparedLightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
-#endif
 	m_preparedLightningIntensity = weather.lightningIntensity;
 	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup)
 		return;

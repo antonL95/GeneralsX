@@ -68,18 +68,6 @@ void PathfindCellInfo::reportAndResetCostStats()
 	s_costOverflows = 0;
 }
 
-#if RETAIL_COMPATIBLE_PATHFINDING
-void PathfindCellInfo::forceCleanPathFindCellInfos()
-{
-	for (Int i = 0; i < CELL_INFOS_TO_ALLOCATE - 1; i++) {
-		s_infoArray[i].m_nextOpen = nullptr;
-		s_infoArray[i].m_prevOpen = nullptr;
-		s_infoArray[i].m_open = FALSE;
-		s_infoArray[i].m_closed = FALSE;
-	}
-}
-#endif
-
 /**
  * Allocates a pool of pathfind cell infos.
  */

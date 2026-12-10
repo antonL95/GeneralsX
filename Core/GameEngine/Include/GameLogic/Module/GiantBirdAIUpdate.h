@@ -34,13 +34,11 @@ public:
 	static Bool canStrike(const Object& bird, const Coord3D& target);
 	static Bool endsApproachInRange(const Object& bird);
 	static void trackGrabbedPassenger(Object& bird, const Object& passenger);
-#if !RTS_GENERALS
 	Real getFlightPathSpeed() const { return m_flightSpeed; }
 	Real getFlightPathSlope() const { return m_flightSlope; }
 	Real getFlightPathDistance() const { return m_flightDistance; }
 	UnsignedInt getFlightPathSpeedUpdateFrame() const { return m_nextSpeedFrame; }
 	Bool getFlightPathLookAhead(UnsignedInt movedFrame, Coord3D& point) const;
-#endif
 
 protected:
 	UpdateSleepTime doLocomotor() override;
@@ -59,7 +57,6 @@ private:
 	Bool m_killPassengerOnLanding = FALSE;
 	ObjectID m_swoopVictim = INVALID_ID;
 
-#if !RTS_GENERALS
 	static constexpr UnsignedInt MAX_CLEARANCE_INSERTIONS = 5;
 	static constexpr UnsignedInt MAX_FLIGHT_POINTS = 6 + MAX_CLEARANCE_INSERTIONS;
 	static constexpr UnsignedInt SAMPLES_PER_SEGMENT = 10;
@@ -96,5 +93,4 @@ private:
 	UnsignedInt m_nextSpeedFrame = 0;
 	UnsignedInt m_followThroughUntil = 0;
 	UnsignedInt m_flightAdvanceFrame = ~0u;
-#endif
 };

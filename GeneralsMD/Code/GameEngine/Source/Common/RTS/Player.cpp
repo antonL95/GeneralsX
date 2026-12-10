@@ -753,22 +753,11 @@ void Player::update()
 				GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_ENABLE_RETALIATION_MODE );
 				if( msg )
 				{
-#if RETAIL_COMPATIBLE_CRC
-					msg->appendIntegerArgument( getPlayerIndex() );
-#endif
 					msg->appendBooleanArgument( TheGlobalData->m_clientRetaliationModeEnabled );
 				}
 			}
 		}
 	}
-
-#if !PRESERVE_TUNNEL_HEAL_STACKING && !RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @bugfix Stubbjax 26/09/2025 The Tunnel System now heals
-	// all units once per frame instead of once per frame per Tunnel Network.
-	TunnelTracker* tunnelSystem = getTunnelSystem();
-	if (tunnelSystem)
-		tunnelSystem->healObjects();
-#endif
 
 	if (RetailFileLayers::enabled())
 	{
@@ -2231,7 +2220,6 @@ void Player::transferAssetsFromThat(Player *that)
 		return;
 	}
 
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix Stubbjax 03/02/2026 Cancel any in-progress player upgrades 'that'
 	// player currently has in progress that 'this' player already has in progress or completed.
 	std::vector<const UpgradeTemplate*> upgradesToCancel;
@@ -2256,7 +2244,6 @@ void Player::transferAssetsFromThat(Player *that)
 	// TheSuperHackers @bugfix Stubbjax 03/02/2026 Ensure the in-progress upgrade mask is copied from 'that'
 	// player to 'this' player to prevent duplicate player upgrades being purchased.
 	m_upgradesInProgress.set(that->m_upgradesInProgress);
-#endif
 
 	std::list<Object *> objsToTransfer;
 
@@ -2583,11 +2570,7 @@ void Player::doBountyForKill(const Object* killer, const Object* victim)
 	const Real payout = costToBuild * bountyPercent;
 	if (!(payout > 0.0f))
 		return;
-#if RETAIL_COMPATIBLE_CRC
-	Int bounty = payout >= static_cast<Real>(INT_MAX) ? INT_MAX : REAL_TO_INT_CEIL(payout);
-#else
 	Int bounty = payout >= static_cast<Real>(INT_MAX) ? INT_MAX : WWMath::Ceil(payout - WWMATH_EPSILON);
-#endif
 
 	if( bounty )
 	{
@@ -4018,16 +4001,12 @@ void Player::applyBattlePlanBonusesForPlayerObjects( const BattlePlanBonusesData
 	}
 
 	DUMPBATTLEPLANBONUSES(m_battlePlanBonuses, this, nullptr);
-#if RETAIL_COMPATIBLE_CRC
-	iterateObjects( localApplyBattlePlanBonusesToObject, const_cast<BattlePlanBonusesData *>(bonus) );
-#else
 	// TheSuperHackers @bugfix Stubbjax 05/02/2026 Apply all bonuses the player has rather than just the most recent.
 	BattlePlanBonusesData newBonus = *m_battlePlanBonuses;
 	newBonus.m_armorScalar = bonus->m_armorScalar;
 	newBonus.m_sightRangeScalar = bonus->m_sightRangeScalar;
 
 	iterateObjects(localApplyBattlePlanBonusesToObject, &newBonus);
-#endif
 }
 
 

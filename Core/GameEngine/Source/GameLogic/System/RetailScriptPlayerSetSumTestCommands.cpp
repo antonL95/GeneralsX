@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -297,18 +296,15 @@ void check(const RetailTestCommands::Context& ctx)
 	player1->setTeamRelationship(creeps->getDefaultTeam(), prevCreeps);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptPlayerSetSumTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("script-sum-setup", setup);
 	registerAction("script-sum-area", addArea);
 	registerAction("script-sum-upg", upgradeCreep);
 	registerAction("script-sum-clear", removeArea);
 	registerAction("script-sum-check", check);
-#endif
 }
 }

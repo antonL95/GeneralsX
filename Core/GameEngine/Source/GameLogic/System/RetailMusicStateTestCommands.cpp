@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/GameAudio.h"
@@ -25,14 +24,11 @@ void musicState(const RetailTestCommands::Context& context)
 		static_cast<int>(state.flags.size()), state.handle >= AHSV_FirstHandle ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMusicStateTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("music-state", musicState);
-#endif
 }
 }

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/BuildAssistant.h"
@@ -73,15 +72,12 @@ void sample(const RetailTestCommands::Context& ctx)
 		drawable ? static_cast<UnsignedInt>(drawable->getID()) : 0, queued, complete);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailFortressTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("fortress-purchase", purchase);
 	registerAction("fortress-sample", sample);
-#endif
 }
 }

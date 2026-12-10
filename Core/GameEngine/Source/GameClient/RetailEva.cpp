@@ -39,10 +39,8 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/SlavedUpdate.h"
-#endif
 
 namespace
 {
@@ -562,7 +560,6 @@ Bool isCoolingDownOrPending(const AsciiString& name, UnsignedInt frame)
 		std::any_of(s_pending.begin(), s_pending.end(), [event](const Pending &pending) { return pending.event == event; });
 }
 
-#if !RTS_GENERALS
 void extendSecondDamageDeadline(const Object& object, UnsignedInt frame)
 {
 	const UnsignedInt timeout = object.getTemplate()->getRotWKObjectData().evaEventSecondDamageFarFromFirstTimeout;
@@ -590,7 +587,6 @@ void blockSecondDamageNearby(const Object& damaged, UnsignedInt frame)
 			extendSecondDamageDeadline(*object, frame);
 	}
 }
-#endif
 
 Bool damagedByOtherThan(ObjectID castleID, Int playerIndex)
 {
@@ -871,11 +867,7 @@ Bool getLastPlayed(const AsciiString &name, UnsignedInt &frame, Coord3D *positio
 
 void markFirstSighted(const Object& object)
 {
-#if !RTS_GENERALS
 	const Object* control = SlavedUpdate::getEvaSightedControl(&object);
-#else
-	const Object* control = &object;
-#endif
 	s_seenEnemies.insert(control->getID());
 }
 
@@ -910,7 +902,6 @@ static void updateWorldEvents(Player &player, UnsignedInt frame)
 			object->getShroudedStatus(player.getPlayerIndex()) <= OBJECTSHROUD_PARTIAL_CLEAR &&
 			s_seenRings.insert(object->getID()).second)
 			queue(&player, "DiscoveredRing", object->getPosition(), Ping::OneRing);
-#if !RTS_GENERALS
 		if (!RetailFileLayers::enabled() || object->isEffectivelyDead() || object->getEnclosingContainedBy() ||
 			(object->testStatus(OBJECT_STATUS_STEALTHED) && !object->testStatus(OBJECT_STATUS_DETECTED)))
 			continue;
@@ -921,7 +912,6 @@ static void updateWorldEvents(Player &player, UnsignedInt frame)
 			ThePartitionManager->getShroudStatusForPlayer(player.getPlayerIndex(), object->getPosition()) == CELLSHROUD_CLEAR &&
 			s_seenEnemies.insert(control->getID()).second)
 			queue(&player, event, control->getPosition(), Ping::JumpOnly);
-#endif
 	}
 }
 
@@ -1003,7 +993,6 @@ void update()
 	}
 }
 
-#if !RTS_GENERALS
 void underAttack(Object &object, const DamageInfo &damage)
 {
 	const Player *owner = object.getControllingPlayer();
@@ -1057,7 +1046,6 @@ void underAttack(Object &object, const DamageInfo &damage)
 	TheGameLogic->playRetailEva(record);
 	blockSecondDamageNearby(object, frame);
 }
-#endif
 
 void destroyed(const Object &object)
 {

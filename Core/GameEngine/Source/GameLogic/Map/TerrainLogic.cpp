@@ -2687,9 +2687,7 @@ void TerrainLogic::setActiveBoundary(Int newActiveBoundary)
 		obj = obj->getNextObject();
 	}
 
-#if RTS_ZEROHOUR
 	ThePartitionManager->suspendTriggerReveals(partitionStore);
-#endif
 	//Store permanently revealed cells.
 	ThePartitionManager->storeFoggedCells(partitionStore, FALSE);
 
@@ -2778,10 +2776,6 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			iMin.y = REAL_TO_INT_FLOOR(minY/MAP_XY_FACTOR);
 			iMax.x = REAL_TO_INT_FLOOR(maxX/MAP_XY_FACTOR);
 			iMax.y = REAL_TO_INT_FLOOR(maxY/MAP_XY_FACTOR);
-#if RETAIL_COMPATIBLE_CRC
-			// TheSuperHackers @info bobtista 29/09/2026 Retail scans from row 0, so rows below the map edge stay untouched.
-			iMin.y = std::max(0, iMin.y);
-#endif
 
 			Int i, j;
 			Real totalHeight = 0;
@@ -2873,10 +2867,6 @@ void TerrainLogic::flattenTerrain(Object *obj)
 			iMin.y = REAL_TO_INT_FLOOR((pos->y-radius)/MAP_XY_FACTOR);
 			iMax.x = REAL_TO_INT_FLOOR((pos->x+radius)/MAP_XY_FACTOR);
 			iMax.y = REAL_TO_INT_FLOOR((pos->y+radius)/MAP_XY_FACTOR);
-#if RETAIL_COMPATIBLE_CRC
-			// TheSuperHackers @info bobtista 29/09/2026 Retail scans from row 0, so rows below the map edge stay untouched.
-			iMin.y = std::max(0, iMin.y);
-#endif
 
 			Int i, j;
 			Real totalHeight = 0;
@@ -2989,10 +2979,6 @@ void TerrainLogic::createCraterInTerrain(Object *obj)
 	iMin.y = REAL_TO_INT_FLOOR(minY / MAP_XY_FACTOR);
 	iMax.x = REAL_TO_INT_FLOOR(maxX / MAP_XY_FACTOR);
 	iMax.y = REAL_TO_INT_FLOOR(maxY / MAP_XY_FACTOR);
-#if RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @info bobtista 29/09/2026 Retail scans from row 0, so rows below the map edge stay untouched.
-	iMin.y = std::max( 0, iMin.y );
-#endif
 
 	Real deltaX, deltaY;
 

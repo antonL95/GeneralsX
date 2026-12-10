@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -74,16 +73,13 @@ void waypointProbe(const RetailTestCommands::Context& ctx)
 		TheTerrainLogic->getWaypointByName(cliff) && !canPath(team, cliff), signature);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSkirmishWaypointTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("skirmish-waypoint-create", createProbe);
 	registerAction("skirmish-waypoint-promote", promoteMember);
 	registerAction("skirmish-waypoint-probe", waypointProbe);
-#endif
 }
 }

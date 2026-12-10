@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -24,14 +23,11 @@ void probe(const RetailTestCommands::Context& ctx)
 		position.x, position.y, ctx.findTarget(true) != nullptr, static_cast<int>(ai->getCurrentStateID()), goal.x, goal.y);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAttackMoveResumeTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("attack-move-resume-probe", probe);
-#endif
 }
 }

@@ -15,7 +15,6 @@
 #include "GameLogic/Object.h"
 #include "WWLib/utf8.h"
 
-#if !RTS_GENERALS
 namespace
 {
 const char* measuredRowsPath()
@@ -136,14 +135,11 @@ void interfaceReportCommand(const RetailTestCommands::Context& ctx)
 	std::fclose(out);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMeasuredInterfaceTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-ui", interfaceReportCommand);
-#endif
 }
 }

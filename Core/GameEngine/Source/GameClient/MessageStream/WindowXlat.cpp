@@ -176,13 +176,9 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	Bool forceKeepMessage = FALSE;
 	WinInputReturnCode returnCode = WIN_INPUT_NOT_USED;
-#if !RTS_GENERALS
 	const Bool retailEscape = (msg->getType() == GameMessage::MSG_RAW_KEY_DOWN ||
 		msg->getType() == GameMessage::MSG_RAW_KEY_UP) && msg->getArgument(0)->integer == KEY_ESC &&
 		RetailFileLayers::enabled();
-#else
-	const Bool retailEscape = FALSE;
-#endif
 
 	if (TheTacticalView && TheTacticalView->isMouseLocked() && !retailEscape)
 	{
@@ -357,7 +353,6 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 				}
 			}
 
-#if !RTS_GENERALS
 			if (returnCode != WIN_INPUT_USED && retailEscape &&
 				TheGameLogic && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() &&
 				TheShell && !TheShell->isShellActive())
@@ -366,7 +361,6 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 					TheMessageStream->appendMessage(GameMessage::MSG_META_OPTIONS);
 				returnCode = WIN_INPUT_USED;
 			}
-#endif
 
 			// TheSuperHackers @bugfix If the input is disabled, then only allow the ESC button to get through.
 			// Otherwise it would be possible to call user camera actions during scripted camera scenes.

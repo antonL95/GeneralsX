@@ -2,7 +2,6 @@
 
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "Common/GlobalData.h"
@@ -264,14 +263,11 @@ void handleMiscAudio(const RetailTestCommands::Context& ctx)
 		TheTransitionHandler->remove(ctx.argument, TRUE);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMiscAudioTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("audio-misc-", handleMiscAudio);
-#endif
 }
 }

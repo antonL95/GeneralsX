@@ -244,9 +244,6 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 	{ "ViewportHeightScale", INI::parseReal, nullptr, offsetof( GlobalData, m_viewportHeightScale ) },
 	{ "CameraPitch",								INI::parseReal,				nullptr,			offsetof( GlobalData, m_cameraPitch ) },
 	{ "CameraYaw",									INI::parseReal,				nullptr,			offsetof( GlobalData, m_cameraYaw ) },
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	{ "CameraHeight",								INI::parseReal,				nullptr,			offsetof( GlobalData, m_cameraHeight ) },
-#endif
 	{ "MaxCameraHeight",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_maxCameraHeight ) },
 	{ "MinCameraHeight",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_minCameraHeight ) },
 	{ "TerrainDrawDistanceScale",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_terrainDrawDistanceScale ) },
@@ -532,11 +529,6 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 	{ "SellPercentage",							INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_sellPercentage ) },
 	{ "BaseRegenHealthPercentPerSecond", INI::parsePercentToReal, nullptr,	offsetof( GlobalData, m_baseRegenHealthPercentPerSecond ) },
 	{ "BaseRegenDelay",							INI::parseDurationUnsignedInt, nullptr,offsetof( GlobalData, m_baseRegenDelay ) },
-
-#ifdef ALLOW_SURRENDER
-	{ "PrisonBountyMultiplier",			INI::parseReal,				nullptr,			offsetof( GlobalData, m_prisonBountyMultiplier ) },
-	{ "PrisonBountyTextColor",			INI::parseColorInt,		nullptr,			offsetof( GlobalData, m_prisonBountyTextColor ) },
-#endif
 
 	{ "SpecialPowerViewObject",			INI::parseAsciiString,	nullptr,			offsetof( GlobalData, m_specialPowerViewObjectName ) },
 
@@ -964,9 +956,6 @@ GlobalData::GlobalData()
 
 	m_cameraPitch = 0.0f;
 	m_cameraYaw = 0.0f;
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	m_cameraHeight = 0.0f;
-#endif
 	m_minCameraHeight = 100.0f;
 	m_maxCameraHeight = 300.0f;
 	m_terrainDrawDistanceScale = 1.0f;
@@ -1033,11 +1022,6 @@ GlobalData::GlobalData()
 	m_sellPercentage = 1.0f;
 	m_baseRegenHealthPercentPerSecond = 0.0f;
 	m_baseRegenDelay = 0;
-
-#ifdef ALLOW_SURRENDER
-	m_prisonBountyMultiplier = 1.0f;
-	m_prisonBountyTextColor = GameMakeColor( 255, 255, 255, 255 );
-#endif
 
 	m_hotKeyTextColor = GameMakeColor(255,255,0,255);
 
@@ -1507,16 +1491,7 @@ UnsignedInt GlobalData::generateExeCRC()
 	File *fp;
 	// TheSuperHackers @tweak SkyAero/xezon 27/05/2025
 	// Simulate the EXE's CRC value to force Network and Replay compatibility with another build.
-#if (defined(_MSC_VER) && _MSC_VER < 1300) && RETAIL_COMPATIBLE_CRC
-
-#define GENERALSMD_104_CD_EXE_CRC    0x3b6fb2cfu
-#define GENERALSMD_104_STEAM_EXE_CRC 0xf6a4221bu
-#define GENERALSMD_104_EAAPP_EXE_CRC 0xc4181eb9u
-
-	exeCRC.set(GENERALSMD_104_CD_EXE_CRC);
-	DEBUG_LOG(("Fake EXE CRC is 0x%8.8X", exeCRC.get()));
-
-#elif defined(__linux__)
+#if   defined(__linux__)
 	// GeneralsX @bugfix BenderAI 18/02/2026
 	// On Linux, reading the entire 180MB+ binary for CRC is prohibitively slow
 	// and unnecessary. Instead, use version-based CRC which is fast and sufficient.

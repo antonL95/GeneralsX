@@ -15,7 +15,6 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Object.h"
 
-#if !RTS_GENERALS
 namespace
 {
 struct DamageSlot
@@ -189,20 +188,16 @@ void reportCommand(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void resetMeasuredDamageWatch()
 {
-#if !RTS_GENERALS
 	clearState();
-#endif
 }
 
 void runMeasuredDamageWatch(unsigned int frame)
 {
-#if !RTS_GENERALS
 	if (!s_watching || !TheGameLogic)
 		return;
 	for (DamageSlot& slot : s_slots)
@@ -246,18 +241,13 @@ void runMeasuredDamageWatch(unsigned int frame)
 			slot.prevHealth = curHealth;
 		}
 	}
-#else
-	(void)frame;
-#endif
 }
 
 void registerRetailMeasuredDamageTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-damage-watch", watchCommand);
 	registerAction("measured-damage-slot", slotCommand);
 	registerAction("measured-damage-slot-attack", slotAttackCommand);
 	registerAction("measured-damage-report", reportCommand);
-#endif
 }
 }

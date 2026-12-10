@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 
@@ -106,14 +105,11 @@ void handleTunnelTest(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage48TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("tunnel-", handleTunnelTest);
-#endif
 }
 }

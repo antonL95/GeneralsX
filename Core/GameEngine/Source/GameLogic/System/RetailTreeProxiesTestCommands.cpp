@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include "Common/GameState.h"
 #include "Common/GameType.h"
@@ -117,17 +116,14 @@ void inspectTree(const RetailTestCommands::Context& ctx)
 		held && closest && held->getTemplate() == closest->getThingTemplate());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailTreeProxiesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("tree-proxies-state", inspectTree);
 	registerAction("tree-proxies-order", inspectTree);
 	registerAction("tree-proxies-direct", inspectTree);
 	registerAction("tree-proxies-held", inspectTree);
-#endif
 }
 }

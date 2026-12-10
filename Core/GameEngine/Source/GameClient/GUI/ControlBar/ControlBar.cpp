@@ -67,9 +67,7 @@
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/OpenContain.h"
-#endif
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
@@ -483,16 +481,7 @@ void ControlBar::populatePurchaseScience( Player* player )
 		GadgetStaticTextSetText(win, tempUS);
 	}
 
-#if RTS_GENERALS
-	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:StaticTextLevel" ) );
-	if(win)
-	{
-		tempUS.format(TheGameText->fetch("SCIENCE:Rank"), player->getRankLevel());
-		GadgetStaticTextSetText(win, tempUS);
-	}
-#else
 	// redundant to StaticTextTitle in the Zero Hour context
-#endif
 
 	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:ProgressBarExperience" ) );
 	if(win)
@@ -747,7 +736,6 @@ Bool CommandButton::isModelConditionAllowed(const Object* source) const
 {
 	if (!RetailFileLayers::enabled() || !source)
 		return TRUE;
-#if !RTS_GENERALS
 	if (!m_disableOnModelCondition.any() && !m_enableOnModelCondition.any())
 		return TRUE;
 	const ModelConditionFlags conditions = getRetailCommandModelConditions(source);
@@ -755,7 +743,6 @@ Bool CommandButton::isModelConditionAllowed(const Object* source) const
 		return FALSE;
 	if (m_enableOnModelCondition.any() && !conditions.testForAny(m_enableOnModelCondition))
 		return FALSE;
-#endif
 	return TRUE;
 }
 
@@ -771,13 +758,11 @@ Bool CommandButton::hasValidRetailContainer(const Object* source)
 	const ContainModuleInterface* contain = source ? source->getContain() : nullptr;
 	if (!contain || contain->getContainMax() == 0)
 		return FALSE;
-#if !RTS_GENERALS
 	if (const OpenContain* openContain = const_cast<ContainModuleInterface*>(contain)->asOpenContain())
 	{
 		if (!openContain->isRetailEnabled())
 			return FALSE;
 	}
-#endif
 	return TRUE;
 }
 
@@ -4177,13 +4162,6 @@ Bool ControlBar::hasAnyShortcutSelection() const
 //-------------------------------------------------------------------------------------------------
 Bool ControlBar::canShowSpecialPowerShortcut() const
 {
-#ifdef RTS_GENERALS
-	// Special Powers in Generals do not have the ShortcutPower flag set and therefore this function
-	// is satisfied with the presence of a Command Center, which is supposed to host Special Powers.
-	if (ThePlayerList->getLocalPlayer()->findNaturalCommandCenter() != nullptr)
-		return true;
-#endif
-
 	if (hasAnyShortcutSelection())
 		return true;
 

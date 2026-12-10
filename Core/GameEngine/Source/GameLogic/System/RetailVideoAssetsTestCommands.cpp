@@ -2,7 +2,6 @@
 
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameClient/Display.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/VideoPlayer.h"
@@ -114,15 +113,12 @@ void skipVideo(const RetailTestCommands::Context& ctx)
 	});
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailVideoAssetsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("video-asset-probe", traceVideoAsset);
 	registerAction("video-skip", skipVideo);
-#endif
 }
 }

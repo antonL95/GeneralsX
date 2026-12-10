@@ -94,28 +94,7 @@ AIGroup::~AIGroup()
 //	DEBUG_LOG(("***AIGROUP %x is being destructed.", this));
 	// disassociate each member from the group
 
-#if RETAIL_COMPATIBLE_AIGROUP
-
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); /* empty */ )
-	{
-		Object *member = *i;
-		if (member)
-		{
-			member->leaveGroup();
-			i = m_memberList.begin();	// jump back to the beginning, cause ai->leaveGroup will remove this element.
-		}
-		else
-		{
-			i = m_memberList.erase(i);
-		}
-	}
-
-#else
-
 	removeAll();
-
-#endif
 
 	deleteInstance(m_groundPath);
 	m_groundPath = nullptr;
@@ -215,10 +194,8 @@ void AIGroup::add( Object *obj )
  */
 Bool AIGroup::remove( Object *obj )
 {
-#if !RETAIL_COMPATIBLE_AIGROUP
 	// Defer deletion until the end of this function.
 	AIGroupPtr refThis(this);
-#endif
 
 //	DEBUG_LOG(("***AIGROUP %x is removing Object %x (%s).", this, obj, obj->getTemplate()->getName().str()));
 	std::list<Object *>::iterator i = std::find( m_memberList.begin(), m_memberList.end(), obj );
@@ -239,10 +216,6 @@ Bool AIGroup::remove( Object *obj )
 	m_dirty = true;
 
 	if (isEmpty()) {
-#if RETAIL_COMPATIBLE_AIGROUP
-		// if the group is empty, no-one is using it any longer, so destroy it
-		TheAI->destroyGroup( this );
-#endif
 		return TRUE;
 	}
 
@@ -254,10 +227,8 @@ Bool AIGroup::remove( Object *obj )
  */
 void AIGroup::removeAll()
 {
-#if !RETAIL_COMPATIBLE_AIGROUP
 	// Defer deletion until the end of this function.
 	AIGroupPtr refThis(this);
-#endif
 
 	std::list<Object *> memberList;
 	memberList.swap(m_memberList);
@@ -2659,14 +2630,6 @@ void AIGroup::groupAttackObjectPrivate( Bool forced, Object *victim, Int maxShot
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )	{
 		Real dx, dy;
 		Coord3D unitPos = *((*i)->getPosition());
-#if RETAIL_COMPATIBLE_CRC
-		// TheSuperHackers @bugfix Stubbjax 03/08/2025 This logic block erroneously prevents the
-		// occupants of DISABLED_HELD units (e.g. undead Battle Buses) from responding to attack commands.
-		if ((*i)->isDisabledByType( DISABLED_HELD ) )
-		{
-			continue; // don't bother telling the occupants to move.
-		}
-#endif
 		dx = unitPos.x - victimPos.x;
 		dy = unitPos.y - victimPos.y;
 		iter->insert((*i), dx*dx+dy*dy);
@@ -3301,22 +3264,6 @@ void AIGroup::groupDoSpecialPowerAtObject( UnsignedInt specialPowerID, Object *t
 	}
 }
 
-#ifdef ALLOW_SURRENDER
-void AIGroup::groupSurrender( const Object *objWeSurrenderedTo, Bool surrender, CommandSourceType cmdSource )
-{
-	//This is currently only activated via test key
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-		if (ai)
-		{
-			ai->setSurrendered(objWeSurrenderedTo, surrender);
-		}
-	}
-}
-#endif
-
 void AIGroup::groupCheer( CommandSourceType cmdSource )
 {
 	//This is currently only activated via test key
@@ -3335,10 +3282,8 @@ void AIGroup::groupCheer( CommandSourceType cmdSource )
 	*/
 void AIGroup::groupSell( CommandSourceType cmdSource )
 {
-#if !RETAIL_COMPATIBLE_AIGROUP
 	// Defer deletion until the end of this function.
 	AIGroupPtr refThis(this);
-#endif
 
 	std::list<Object *>::iterator i;
 	std::vector<Object *> groupObjectsCopy;
@@ -3368,53 +3313,6 @@ void AIGroup::groupSell( CommandSourceType cmdSource )
 void AIGroup::groupToggleOvercharge( CommandSourceType cmdSource )
 {
 }
-
-#ifdef ALLOW_SURRENDER
-/**
-	* Pick up prisoners of war
-	*/
-void AIGroup::groupPickUpPrisoner( Object *prisoner, enum CommandSourceType cmdSource )
-{
-	std::list<Object *>::iterator i;
-	Object *obj;
-
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-
-		// get object
-		obj = *i;
-
-		AIUpdateInterface *ai = obj->getAIUpdateInterface();
-		if( ai )
-			ai->aiPickUpPrisoner( prisoner, cmdSource );
-
-	}
-
-}
-#endif
-
-#ifdef ALLOW_SURRENDER
-/**
-	* Return to prison
-	*/
-void AIGroup::groupReturnToPrison( Object *prison, enum CommandSourceType cmdSource )
-{
-	std::list<Object *>::iterator i;
-	Object *obj;
-
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-
-		// get object
-		obj = *i;
-
-		AIUpdateInterface *ai = obj->getAIUpdateInterface();
-		if( ai )
-			ai->aiReturnPrisoners( prison, cmdSource );
-
-	}
-}
-#endif
 
 /**
 	* Combat drop

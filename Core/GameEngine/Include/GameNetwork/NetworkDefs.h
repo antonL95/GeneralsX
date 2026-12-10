@@ -70,13 +70,8 @@ static constexpr const Int MAX_LANAPI_PACKET_SIZE = RETAIL_GAME_PACKET_SIZE;
 static constexpr Int MAX_RETAIL_LAN_SETUP_PACKET_SIZE = 1305;
 
 // TheSuperHackers @bugfix Mauller 08/02/2026 Allow larger ethernet UDP payload to be used for game messages, this fixes connection issues and eliminates disconnection bugs
-#if RETAIL_COMPATIBLE_NETWORKING
-static constexpr const Int MAX_PACKET_SIZE = RETAIL_GAME_PACKET_SIZE;
-static constexpr const Int MAX_NETWORK_MESSAGE_LEN = 1024;
-#else
 static constexpr const Int MAX_PACKET_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(TransportMessageHeader);
 static constexpr const Int MAX_NETWORK_MESSAGE_LEN = MAX_UDP_PAYLOAD_SIZE;
-#endif
 
 // TheSuperHackers @bugfix Mauller 08/02/2026 Double send and receive buffer sizes to alleviate the occurance of disconnection issues in retail and non retail code.
 static constexpr const Int MAX_MESSAGES = 256;

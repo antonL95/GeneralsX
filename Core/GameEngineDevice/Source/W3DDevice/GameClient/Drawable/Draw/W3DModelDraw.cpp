@@ -66,9 +66,7 @@
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/SubObjectsUpgrade.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/TransitionDamageFX.h"
-#endif
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "GameClient/ClientStateHash.h"
@@ -301,25 +299,15 @@ inline Bool isCommonMaintainFrameFlagSet(Int a, Int b)
 //
 static const char *TerrainDecalTextureName[TERRAIN_DECAL_MAX]=
 {
-#ifdef ALLOW_DEMORALIZE
-	"DM_RING",//demoralized
-#else
 	"TERRAIN_DECAL_DEMORALIZED_OBSOLETE",
-#endif
 	"EXHorde",//enthusiastic
 	"EXHorde_UP", //enthusiastic with nationalism
 	"EXHordeB",//enthusiastic vehicle
 	"EXHordeB_UP", //enthusiastic vehicle with nationalism
 	"EXJunkCrate",//Marks a crate as special
-#if RTS_GENERALS && RETAIL_COMPATIBLE_XFER_SAVE
-	"", //dummy entry for TERRAIN_DECAL_NONE
-	"EXHordeC_UP", //enthusiastic with fanaticism
-	"EXChemSuit", //Marks a unit as having chemical suit on
-#else
 	"EXHordeC_UP", //enthusiastic with fanaticism
 	"EXChemSuit", //Marks a unit as having chemical suit on
 	"", //dummy entry for TERRAIN_DECAL_NONE
-#endif
 	"" //dummy entry for TERRAIN_DECAL_SHADOW_TEXTURE
 };
 
@@ -1094,11 +1082,7 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 #ifdef CACHE_ATTACH_BONE
 	m_attachToDrawableBoneOffsetValid(false),
 #endif
-#if RTS_GENERALS
-	m_minLODRequired(STATIC_GAME_LOD_LOW),
-#else
 	m_minLODRequired(STATIC_GAME_LOD_VERY_LOW),
-#endif
 	m_defaultState(-1)
 {
 	const Real MAX_SHIFT = 3.0f;
@@ -1391,9 +1375,7 @@ static void parseShowHideSubObject(INI* ini, void *instance, void *store, const 
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::showSubObject( const AsciiString& name, Bool show )
 {
-#if !RTS_GENERALS
 	std::erase_if(m_clientLuaSubObjects, [&name](const auto& entry) { return entry.subObjName.compareNoCase(name) == 0; });
-#endif
 	if( name.isNotEmpty() )
 	{
 		Bool found = false;
@@ -1416,7 +1398,6 @@ void W3DModelDraw::showSubObject( const AsciiString& name, Bool show )
 	}
 }
 
-#if !RTS_GENERALS
 void W3DModelDraw::showSubObjectForCurrentModel(const AsciiString& name, Bool show)
 {
 	if (name.isEmpty())
@@ -1454,8 +1435,6 @@ void W3DModelDraw::setClientLuaSubObjectHidden(const AsciiString& name, Bool hid
 	if (m_renderObject)
 		setSubObjectHidden(name, hidden);
 }
-#endif
-
 
 //-------------------------------------------------------------------------------------------------
 static void parseWeaponBoneName(INI* ini, void *instance, void * store, const void* /*userData*/)
@@ -2624,9 +2603,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 			}
 		}
 	}
-#if !RTS_GENERALS
 	applyRetailSubObjectFades();
-#endif
 	traceAnimationState(*transformMtx);
 
 	// update whether or not we should be animating.
@@ -3459,11 +3436,9 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 			{
 				for (std::vector<ParticleSysBoneInfo>::const_iterator it = m_curState->m_particleSysBones.begin(); it != m_curState->m_particleSysBones.end(); ++it)
 				{
-#if !RTS_GENERALS
 					if (it->fxTrigger.isNotEmpty() && !it->fxTrigger.isNone() &&
 						it->fxTrigger.compareNoCase(RetailDamageFXTriggerNames[drawable->getRetailImpactFXTrigger()]) != 0)
 						continue;
-#endif
 					if (it->persistId != 0 && !claimsPersistentSlot(*it))
 						continue;
 					ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(it->particleSystemTemplate);
@@ -4341,10 +4316,8 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 	hideAllMuzzleFlashes(newState, m_renderObject, this);
 
 	Bool keepAnimation = FALSE;
-#if !RTS_GENERALS
 	if (m_curState && newState->m_modelName != m_curState->m_modelName && !newState->m_retainSubObjects)
 		m_temporarySubObjects.clear();
-#endif
 	// note that different states might use the same model; for these, don't go thru the
 	// expense of creating a new render-object. (exception: if color is changing, or subobjs are changing,
 	// or a few other things...)
@@ -5400,10 +5373,8 @@ void W3DModelDraw::traceAnimationState(const Matrix3D& drawTransform) const
 			? TheNameKeyGenerator->keyToName(state->m_transitionKey) : AsciiString();
 		const Coord3D& position = *draw->getPosition();
 		std::string logicFlags = flags;
-#if !RTS_GENERALS
 		if (const Object* object = draw->getObject())
 			logicFlags = flagNames(object->getLogicModelConditions());
-#endif
 		float blendWeight;
 		float blendDuration;
 		const HAnimClass* blendSource = hlod->Peek_Animation_Blend_Source(blendWeight, blendDuration);
@@ -5430,7 +5401,6 @@ void W3DModelDraw::traceAnimationState(const Matrix3D& drawTransform) const
 				subObjects += ',';
 			subObjects += subObj->Get_Name();
 			subObjects += subObj->Is_Hidden() ? ":hidden" : ":shown";
-#if !RTS_GENERALS
 			if (subObj->Class_ID() == RenderObjClass::CLASSID_MESH)
 			{
 				auto* mesh = static_cast<MeshClass*>(subObj);
@@ -5443,7 +5413,6 @@ void W3DModelDraw::traceAnimationState(const Matrix3D& drawTransform) const
 					mesh->Get_Animation_Opacity(), model->Get_Flag(MeshGeometryClass::SORT),
 					static_cast<int>(shader.Get_Src_Blend_Func()), static_cast<int>(shader.Get_Dst_Blend_Func()));
 			}
-#endif
 			subObj->Release_Ref();
 		}
 	}
@@ -5662,7 +5631,6 @@ Bool W3DModelDraw::setSubObjectHidden(const AsciiString& name, Bool hidden, Real
 	return TRUE;
 }
 
-#if !RTS_GENERALS
 void W3DModelDraw::applyRetailSubObjectFades()
 {
 	if (!m_renderObject || !TheGameLogic)
@@ -5677,7 +5645,6 @@ void W3DModelDraw::applyRetailSubObjectFades()
 		setSubObjectHidden(fade.name, hidden, opacity);
 	}
 }
-#endif
 
 void W3DModelDraw::updateSubObjects()
 {
@@ -5695,10 +5662,8 @@ void W3DModelDraw::updateSubObjects()
 		return;
 	}
 
-#if !RTS_GENERALS
 	for (const auto& entry : m_temporarySubObjects)
 		setSubObjectHidden(entry.subObjName, entry.hide);
-#endif
 
 	for (const auto& entry : m_subObjectVec)
 	{
@@ -5706,7 +5671,6 @@ void W3DModelDraw::updateSubObjects()
 			DEBUG_CRASH(("*** ASSET ERROR: SubObject %s not found (%s)!", entry.subObjName.str(), getDrawable()->getTemplate()->getName().str()));
 	}
 
-#if !RTS_GENERALS
 	for (const auto& entry : m_clientLuaSubObjects)
 		setSubObjectHidden(entry.subObjName, entry.hide);
 	applyRetailSubObjectFades();
@@ -5725,7 +5689,6 @@ void W3DModelDraw::updateSubObjects()
 		for (const auto& name : rules.m_showSubObjects[state])
 			setSubObjectHidden(name, FALSE);
 	}
-#endif
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5977,7 +5940,6 @@ void W3DModelDraw::xfer( Xfer *xfer )
 		const RetailSaveBlocks::Block<Xfer> extended{"extended-subobjects", [&](Xfer* x) {
 			transferSubObjects(x, m_subObjectVec, subObjectCount);
 		}, {}};
-#if !RTS_GENERALS
 		if (loading || !m_temporarySubObjects.empty())
 		{
 			const RetailSaveBlocks::Block<Xfer> temporary{"temporary-subobjects", [&](Xfer* x) {
@@ -5988,16 +5950,13 @@ void W3DModelDraw::xfer( Xfer *xfer )
 			RetailSaveBlocks::transferSection<Xfer>(xfer, loading, version >= 5, {extended, temporary});
 		}
 		else
-#endif
 		if (loading || m_subObjectVec.size() > subObjectCount)
 			RetailSaveBlocks::transferSection<Xfer>(xfer, loading, version >= 5, {extended});
 		else
 			RetailSaveBlocks::transferSection<Xfer>(xfer, FALSE, version >= 5, {});
 	}
 	Bool hasSubObjects = !m_subObjectVec.empty();
-#if !RTS_GENERALS
 	hasSubObjects |= !m_temporarySubObjects.empty();
-#endif
 	if (loading && hasSubObjects)
 		updateSubObjects();
 

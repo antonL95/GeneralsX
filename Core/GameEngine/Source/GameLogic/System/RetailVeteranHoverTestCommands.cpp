@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include "Common/Dict.h"
 #include "Common/NameKeyGenerator.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -28,14 +27,11 @@ void importVeteranDetails(const RetailTestCommands::Context& ctx)
 		member->updateObjValuesFromMapProperties(&veteran);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailVeteranHoverTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("world-hover-veteran", importVeteranDetails);
-#endif
 }
 }

@@ -198,15 +198,9 @@ UpdateSleepTime HordeTransportContain::update()
 	return result;
 }
 
-#if RTS_GENERALS
-void HordeTransportContain::onContaining(Object* rider)
-{
-	TransportContain::onContaining(rider);
-#else
 void HordeTransportContain::onContaining(Object* rider, Bool wasSelected)
 {
 	TransportContain::onContaining(rider, wasSelected);
-#endif
 	if (!RetailFileLayers::enabled() || !rider)
 		return;
 	if (const HordeContain* horde = HordeContain::get(rider))
@@ -259,15 +253,6 @@ void HordeTransportContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exit
 	}
 }
 
-#if RTS_GENERALS
-Bool HordeTransportContain::isPassengerAllowedToFire() const
-{
-	if (RetailFileLayers::enabled() &&
-		getHordeTransportContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_CAN_ATTACK))
-		return TRUE;
-	return TransportContain::isPassengerAllowedToFire();
-}
-#else
 Bool HordeTransportContain::isPassengerAllowedToFire(ObjectID id) const
 {
 	if (RetailFileLayers::enabled() &&
@@ -275,7 +260,6 @@ Bool HordeTransportContain::isPassengerAllowedToFire(ObjectID id) const
 		return TRUE;
 	return TransportContain::isPassengerAllowedToFire(id);
 }
-#endif
 
 void HordeTransportContain::crc(Xfer* xfer)
 {
@@ -343,19 +327,11 @@ Bool HordeGarrisonContain::isExitBusy() const
 	return TheGameLogic->getFrame() < m_frameExitNotBusy;
 }
 
-#if RTS_GENERALS
-Bool HordeGarrisonContain::isPassengerAllowedToFire() const
-{
-	return getHordeGarrisonContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_CAN_ATTACK) &&
-		GarrisonContain::isPassengerAllowedToFire();
-}
-#else
 Bool HordeGarrisonContain::isPassengerAllowedToFire(ObjectID id) const
 {
 	return getHordeGarrisonContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_CAN_ATTACK) &&
 		GarrisonContain::isPassengerAllowedToFire(id);
 }
-#endif
 
 void HordeGarrisonContain::positionHordeAtContainer(Object* obj)
 {
@@ -371,10 +347,6 @@ void HordeGarrisonContain::releaseHordeMembers(Object* obj)
 	{
 		if (!member)
 			continue;
-#if RTS_GENERALS
-		member->clearWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
-		member->clearDisabled(DISABLED_HELD);
-#endif
 		if (AIUpdateInterface* ai = member->getAI())
 			ai->aiIdle(CMD_FROM_AI);
 		if (PhysicsBehavior* physics = member->getPhysics())
@@ -383,28 +355,12 @@ void HordeGarrisonContain::releaseHordeMembers(Object* obj)
 	}
 }
 
-#if RTS_GENERALS
-void HordeGarrisonContain::onContaining(Object* obj)
-{
-	GarrisonContain::onContaining(obj);
-#else
 void HordeGarrisonContain::onContaining(Object* obj, Bool wasSelected)
 {
 	GarrisonContain::onContaining(obj, wasSelected);
-#endif
 	if (!RetailFileLayers::enabled() || !obj)
 		return;
 	positionHordeAtContainer(obj);
-#if RTS_GENERALS
-	if (const HordeContain* horde = HordeContain::get(obj))
-	{
-		for (Object* member : *horde->getContainedItemsList())
-		{
-			member->setDisabled(DISABLED_HELD);
-			member->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
-		}
-	}
-#endif
 }
 
 void HordeGarrisonContain::onRemoving(Object* obj)
@@ -498,11 +454,7 @@ void EvacuateDamage::evacuateContainer()
 	ContainModuleInterface* contain = getObject()->getContain();
 	if (!contain || contain->getContainCount() == 0)
 		return;
-#if RTS_GENERALS
-	contain->orderAllPassengersToExit(CMD_FROM_AI);
-#else
 	contain->orderAllPassengersToExit(CMD_FROM_AI, FALSE);
-#endif
 }
 
 void EvacuateDamage::onDamage(DamageInfo* damageInfo)

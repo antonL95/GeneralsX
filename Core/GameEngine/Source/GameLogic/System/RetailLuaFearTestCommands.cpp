@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/ThingTemplate.h"
 #include "GameLogic/LuaScriptEngine.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -49,16 +48,13 @@ void logFear(const RetailTestCommands::Context& ctx)
 		position.x, position.y, object->getOrientation(), goal->x, goal->y);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaFearTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-fear-event", dispatchFear);
 	registerAction("lua-fear-member-event", dispatchFear);
 	registerAction("lua-fear-state", logFear);
-#endif
 }
 }

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingFactory.h"
@@ -131,13 +130,11 @@ void scripted(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaHandlerEffectsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-handler-condition", condition);
 	registerAction("lua-handler-power", power);
 	registerAction("lua-handler-present", present);
@@ -147,6 +144,5 @@ void registerRetailLuaHandlerEffectsTestCommands()
 	registerAction("lua-handler-geometry", geometry);
 	registerAction("lua-handler-appearance", appearance);
 	registerAction("lua-handler-scripted", scripted);
-#endif
 }
 }

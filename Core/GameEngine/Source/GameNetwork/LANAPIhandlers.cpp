@@ -375,29 +375,6 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 				}
 			}
 
-			// see if the CRCs match
-#if defined(RTS_DEBUG)
-			if (TheGlobalData->m_netMinPlayers > 0) {
-#endif
-// TheSuperHackers @todo Enable CRC checks!
-#if !RTS_ZEROHOUR
-			if (msg->GameToJoin.iniCRC != TheGlobalData->m_iniCRC ||
-					msg->GameToJoin.exeCRC != TheGlobalData->m_exeCRC)
-			{
-				DEBUG_LOG(("LANAPI::handleRequestJoin - join denied because of CRC mismatch. CRCs are them/us INI:%X/%X exe:%X/%X",
-					msg->GameToJoin.iniCRC, TheGlobalData->m_iniCRC,
-					msg->GameToJoin.exeCRC, TheGlobalData->m_exeCRC));
-				reply.messageType = LANMessage::MSG_JOIN_DENY;
-				reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;
-				reply.GameNotJoined.gameIP = replyGameIP;
-				reply.GameNotJoined.playerIP = senderIP;
-				canJoin = false;
-			}
-#endif
-#if defined(RTS_DEBUG)
-			}
-#endif
-
 // TheSuperHackers @tweak Disables the duplicate serial check
 #if 0
 			// check for a duplicate serial

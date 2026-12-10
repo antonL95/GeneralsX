@@ -119,10 +119,8 @@ static const char* kPrimaryAssetEnvZH = "CNC_GENERALS_ZH_PATH";
 static const char* kPrimaryAssetIniKey = "AssetPath";
 static const char* kAssetPathSection = "Paths";
 
-#if RTS_ZEROHOUR
 static const char* kBaseGeneralsAssetEnv = "CNC_GENERALS_PATH";
 static const char* kBaseGeneralsAssetIniKey = "GeneralsAssetPath";
-#endif
 
 // GeneralsX @bugfix UnicodeApocalypse 11/09/2026 True if the basename starts with "Patch" (e.g. PatchINI.big).
 static Bool isPatchArchiveFilename(const AsciiString& archivePath)
@@ -394,13 +392,8 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 	getExecutableDirectory(exeDirectory);
 
 	// GeneralsX @feature GitHubCopilot 16/03/2026 Resolve primary asset directory by ENV > INI > default > current.
-#if RTS_ZEROHOUR
 	const char* primaryEnvName = kPrimaryAssetEnvZH;
 	const char* primaryEnvValue = getenv(kPrimaryAssetEnvZH);
-#else
-	const char* primaryEnvName = kPrimaryAssetEnvGenerals;
-	const char* primaryEnvValue = getenv(kPrimaryAssetEnvGenerals);
-#endif
 	AsciiString sanitizedPrimaryEnvPath;
 	if (sanitizeConfiguredPath(primaryEnvValue, sanitizedPrimaryEnvPath)) {
 		fprintf(stderr, "[ASSET_ROOT] Trying env %s='%s'\n", primaryEnvName, sanitizedPrimaryEnvPath.str());
@@ -427,11 +420,7 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 		}
 	}
 
-#if RTS_ZEROHOUR
 	const char* legacyEnvValue = getenv("CNC_ZH_INSTALLPATH");
-#else
-	const char* legacyEnvValue = getenv("CNC_GENERALS_INSTALLPATH");
-#endif
 	if (legacyEnvValue != nullptr && legacyEnvValue[0] != '\0') {
 		if (tryLoadBigFiles(fileSystem, AsciiString(legacyEnvValue), "legacy-env")) {
 			if (loadedDirectory != nullptr) {
@@ -464,7 +453,6 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 		}
 	}
 
-#if RTS_ZEROHOUR
 	if (exeDirectory.isNotEmpty()) {
 		AsciiString resourcesPath = exeDirectory;
 		resourcesPath.concat("/../Resources");
@@ -475,7 +463,6 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 			return TRUE;
 		}
 	}
-#endif
 
 	if (exeDirectory.isNotEmpty()) {
 		if (tryLoadBigFiles(fileSystem, exeDirectory, "default-exedir")) {
@@ -498,7 +485,6 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 	return FALSE;
 }
 
-#if RTS_ZEROHOUR
 template <typename TBigFileSystem>
 static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiString& zhAssetDirectory)
 {
@@ -554,8 +540,6 @@ static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiS
 		}
 	}
 }
-#endif
-
 }
 
 BIGFileSystem::BIGFileSystem() : ArchiveFileSystem() {
@@ -588,9 +572,7 @@ void BIGFileSystem::init() {
 	// fallback root previously set during initialization so the working directory remains authoritative.
 	TheLocalFileSystem->setAssetRootPath(primaryAssetsDirectory);
 
-#if RTS_ZEROHOUR
     loadBaseGeneralsAssetsForZH(this, primaryAssetsDirectory);
-#endif
 }
 
 void BIGFileSystem::reset() {
@@ -767,7 +749,6 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 	Bool actuallyAdded = FALSE;
 	FilenameListIter it = filenameList.begin();
 	while (it != filenameList.end()) {
-#if RTS_ZEROHOUR
 		// TheSuperHackers @bugfix bobtista 18/11/2025 Skip duplicate INIZH.big in Data\INI to prevent CRC mismatches.
 		// English, Chinese, and Korean SKUs shipped with two INIZH.big files (one in Run directory, one in Run\Data\INI).
 		// The DeleteFile cleanup doesn't work on EA App/Origin installs because the folder is not writable, so we skip loading it instead.
@@ -775,7 +756,6 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 			it++;
 			continue;
 		}
-#endif
 
 		if (isPatchArchiveFilename(*it)) {
 			patchFilenameList.insert(*it);

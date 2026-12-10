@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ActionManager.h"
@@ -74,16 +73,13 @@ void orderDefaultMove(const RetailTestCommands::Context& ctx)
 	move->appendLocationArgument(ctx.groundLocation());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailDefaultStatesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("default-state", probeDefaultState);
 	registerAction("default-cast", castDefaultPower);
 	registerAction("default-order", orderDefaultMove);
-#endif
 }
 }

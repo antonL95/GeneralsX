@@ -39,9 +39,7 @@ void queue(const Player *recipient, const AsciiString &name, const Coord3D *posi
 	Ping ping = Ping::None, const Coord3D *radarPosition = nullptr);
 void playRecorded(const RetailEvaEvent& record);
 void markFirstSighted(const Object& object);
-#if !RTS_GENERALS
 void underAttack(Object &object, const DamageInfo &damage);
-#endif
 void destroyed(const Object &object);
 void damaged(const Object& object, const DamageInfo& damage);
 void bodyDamageStateChanged(const Object& object, BodyDamageType state);

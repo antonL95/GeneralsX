@@ -40,11 +40,7 @@ void logRetailPlacementTestObject(const Object* spawned, const char* name, Unsig
 void runRetailPlacementTestCommand(Object* source, const char* name, const Coord3D* target, UnsignedInt frame)
 {
 	const auto* list = TheObjectCreationListStore->findObjectCreationList(name);
-#if RTS_GENERALS
-	const Object* spawned = ObjectCreationList::create(list, source, source->getPosition(), target);
-#else
 	const Object* spawned = ObjectCreationList::create(list, source, source->getPosition(), target, INVALID_ANGLE);
-#endif
 	logRetailPlacementTestObject(spawned, name, frame);
 }
 

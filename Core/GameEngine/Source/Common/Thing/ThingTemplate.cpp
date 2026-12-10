@@ -46,9 +46,7 @@
 #include "GameClient/RetailClientAudio.h"
 #include "Common/INIAudit.h"
 #include "Common/RetailFileLayers.h"
-#if !RTS_GENERALS
 #include "GameLogic/RetailSkirmishSpending.h"
-#endif
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "Common/LatchRestore.h"
 #include "Common/MessageStream.h"
@@ -101,22 +99,6 @@ AudioEventRTS ThingTemplate::s_audioEventNoSound;
 static void parseKindOfFromINI(INI* ini, void* instance, void *store, const void* userData)
 {
 	KindOfMaskType::parseFromINI(ini, instance, store, userData);
-
-#if RTS_GENERALS
-	KindOfMaskType* kindOf = reinterpret_cast<KindOfMaskType*>(store);
-
-	if (kindOf->test(KINDOF_AIRFIELD))
-	{
-		// KINDOF_AIRFIELD became KINDOF_FS_AIRFIELD in Zero Hour.
-		kindOf->set(KINDOF_FS_AIRFIELD);
-	}
-
-	if (kindOf->test(KINDOF_DRONE))
-	{
-		// KINDOF_DRONE was implicitly KINDOF_NO_SELECT in Generals.
-		kindOf->set(KINDOF_NO_SELECT);
-	}
-#endif
 }
 
 namespace
@@ -269,9 +251,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "VoiceTaskComplete",		INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceTaskComplete ]) },
 	{ "VoiceMeetEnemy",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceMeetEnemy]) },
 	{ "VoiceGarrison",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceGarrison]) },
-#ifdef ALLOW_SURRENDER
-	{ "VoiceSurrender",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceSurrender]) },
-#endif
 	{ "VoiceDefect",					INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceDefect]) },
 	{ "VoiceAttackSpecial",		INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceAttackSpecial ]) },
 	{ "VoiceAttackAir",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_voiceAttackAir ]) },
@@ -280,12 +259,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "SoundMoveStartDamaged",INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveStartDamaged]) },
 	{ "SoundMoveLoop",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveLoop]) },
 	{ "SoundMoveLoopDamaged",	INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveLoopDamaged]) },
-#if RTS_GENERALS && RETAIL_COMPATIBLE_DATA
-	{ "SoundDie",							INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundDie]) },
-	{ "SoundDieFire",					INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundDieFire ]) },
-	{ "SoundDieToxin",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundDieToxin ]) },
-	{ "SoundCrush",						INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundCrush ]) },
-#endif
 	{ "SoundAmbient",					INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundAmbient ]) },
 	{ "SoundAmbientDamaged",	INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundAmbientDamaged ]) },
 	{ "SoundAmbientReallyDamaged",INI::parseDynamicAudioEventRTS,	nullptr,offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundAmbientReallyDamaged ]) },
@@ -601,7 +574,6 @@ void ThingTemplate::parseRotWKLocomotorSet(INI* ini, void*, void* store, const v
 	RotWKLocomotorSet entry;
 	MAYBE_UNUSED const UnsignedInt line = ini->getLineNum();
 	ini->initFromINI(&entry, locomotorSetFields);
-#if !RTS_GENERALS
 	entry.setType = AIUpdateModuleData::findLocomotorSetType(entry.condition);
 	entry.resolved = TheLocomotorStore ? TheLocomotorStore->findOrCreateRotwkVariant(entry.locomotor, entry.speed) : nullptr;
 	if (INIAudit::isEnabled())
@@ -615,7 +587,6 @@ void ThingTemplate::parseRotWKLocomotorSet(INI* ini, void*, void* store, const v
 	{
 		DEBUG_CRASH(("LocomotorSet names unknown locomotor %s", entry.locomotor.str()));
 	}
-#endif
 	const auto existing = std::find_if(entries.begin(), entries.end(), [&entry](const RotWKLocomotorSet& other) {
 		return other.condition.compareNoCase(entry.condition) == 0;
 	});
@@ -853,7 +824,6 @@ Bool ModuleInfo::clearCopiedFromDefaultEntries(Int interfaceMask, const AsciiStr
 		{
       if ( it->inheritable )
 			{
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 				if( it->m_moduleTag.compare("ModuleTag_DefaultAutoHealBehavior") == 0  && !fullTemplate->isTrainable() )
 				{
 					// Don't inherit this module if it is entirely useless to us.
@@ -861,7 +831,6 @@ Bool ModuleInfo::clearCopiedFromDefaultEntries(Int interfaceMask, const AsciiStr
 			    ret = true;
 				}
 				else
-#endif
 				{
 					++it;//skip to the next nugget, 'cause we inherit this one
 				}
@@ -1540,9 +1509,7 @@ ThingTemplate::ThingTemplate() :
 	{
 		m_rotwk.maxDistanceForEngaged = TheGlobalData->m_defaultMaxDistanceForEngaged;
 		m_rotwk.engagedStateTimeout = TheGlobalData->m_defaultEngagedStateTimeout;
-#if !RTS_GENERALS
 		m_rotwk.voiceAttackChargeTimeout = TheGlobalData->m_defaultVoiceAttackChargeTimeout;
-#endif
 	}
 
 	m_structureRubbleHeight = 0;
@@ -1595,9 +1562,6 @@ void ThingTemplate::validateAudio()
 	AUDIO_TEST(VoiceTaskComplete)
 	AUDIO_TEST(VoiceMeetEnemy)
 	AUDIO_TEST(VoiceGarrison)
-#ifdef ALLOW_SURRENDER
-	AUDIO_TEST(VoiceSurrender)
-#endif
 	AUDIO_TEST(VoiceDefect)
 	AUDIO_TEST(VoiceAttackSpecial)
 	AUDIO_TEST(VoiceAttackAir)
@@ -1607,12 +1571,6 @@ void ThingTemplate::validateAudio()
 	AUDIO_TEST(SoundMoveStartDamaged)
 	AUDIO_TEST(SoundMoveLoop)
 	AUDIO_TEST(SoundMoveLoopDamaged)
-#if RTS_GENERALS && RETAIL_COMPATIBLE_DATA
-	AUDIO_TEST(SoundDie)
-	AUDIO_TEST(SoundDieFire)
-	AUDIO_TEST(SoundDieToxin)
-	AUDIO_TEST(SoundCrush)
-#endif
 	AUDIO_TEST(SoundAmbient)
 	AUDIO_TEST(SoundAmbientDamaged)
 	AUDIO_TEST(SoundAmbientReallyDamaged)
@@ -2083,10 +2041,8 @@ Int ThingTemplate::calcCostToBuild( const Player* player) const
 	if (const auto *hero = CreateAHeroSystem::getTemplateSelection(player, this))
 		baseCost += CreateAHeroSystem::selectionPowerCost(*hero);
 	const Real cost = baseCost * factionModifier * player->getHandicap()->getHandicap(Handicap::BUILDCOST, this);
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled())
 		return static_cast<Int>(static_cast<Int>(cost) * RetailSkirmishSpending::brutalFactor(*player, FALSE));
-#endif
 	return cost;
 }
 
@@ -2147,7 +2103,6 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 		}
 	}
 
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && buildTime > 0)
 		buildTime = std::max<Int>(1, static_cast<Int>(buildTime * RetailSkirmishSpending::brutalFactor(*player, TRUE)));
 	if (const char* capText = std::getenv("GENERALSX_FEATURE_MAX_BUILD_FRAMES"))
@@ -2157,7 +2112,6 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 		if (end && end != capText && *end == '\0' && cap > 0 && buildTime > cap)
 			buildTime = static_cast<Int>(cap);
 	}
-#endif
 	return(buildTime);
 }
 

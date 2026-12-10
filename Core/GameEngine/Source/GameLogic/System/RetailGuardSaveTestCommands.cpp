@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
@@ -35,15 +34,12 @@ void probe(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailGuardSaveTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("guard-save-relocate", relocate);
 	registerAction("guard-save-probe", probe);
-#endif
 }
 }

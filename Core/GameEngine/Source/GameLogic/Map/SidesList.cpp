@@ -539,11 +539,7 @@ static Bool ParseTeamsDataChunk(DataChunkInput &file, DataChunkInfo *info, void 
 
 Bool SidesList::usesRotwkRoster() const
 {
-#if RTS_GENERALS
-	return FALSE;
-#else
 	return MapPlayerRoster::isRotwk(m_mapSidesVersion);
-#endif
 }
 
 AsciiString SidesList::getSlotPlayerName(Int slot, Int startPosition, Bool observer) const

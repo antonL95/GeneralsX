@@ -169,10 +169,6 @@ ModuleData* SpecialPowerModule::friend_newModuleData(INI* ini)
 SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleData )
 									: UpdateModule( thing, moduleData )
 {
-
-	// TheSuperHackers @bugfix fbraz 13/07/2026: Always initialize to 0.
-	// Disabling RETAIL_COMPATIBLE_CRC previously forced this to 0xFFFFFFFF, which caused unpaused
-	// targetless special powers (like Spy Satellite and Battle Plans) to never become ready.
 	m_availableOnFrame = 0;
 	m_pausedCount = 0;
 	m_pausedOnFrame = 0;
@@ -447,10 +443,6 @@ Real SpecialPowerModule::getPercentReady() const
 
 Bool SpecialPowerModule::startsReady() const
 {
-#if RETAIL_COMPATIBLE_CRC
-	return false;
-#endif
-
 	const SpecialPowerModuleData* modData = getSpecialPowerModuleData();
 	return modData->m_startsReady;
 }

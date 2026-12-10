@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include "Common/INI.h"
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
@@ -149,17 +148,14 @@ void probe(const RetailTestCommands::Context& ctx)
 		ctx.frame, read(copied), read(experience), read(threat), read(living), read(includingDead), equal, greater, less);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMapScriptCountersTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("map-script-counters-load-levels", loadLevels);
 	registerAction("map-script-counters-calculate", calculate);
 	registerAction("map-script-counters-ownership", ownership);
 	registerAction("map-script-counters-probe", probe);
-#endif
 }
 }

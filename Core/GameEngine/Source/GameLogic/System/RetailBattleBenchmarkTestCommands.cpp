@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 #include <vector>
@@ -115,17 +114,14 @@ void handleBenchAttackMove(const RetailTestCommands::Context& ctx)
 		ctx.frame, player->getPlayerName().str(), unitIds.size(), destination.x, destination.y);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailBattleBenchmarkTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("bench-start", handleBenchStart);
 	registerAction("bench-report", handleBenchReport);
 	registerAction("bench-spawn-grid", handleBenchSpawnGrid);
 	registerAction("bench-attackmove", handleBenchAttackMove);
-#endif
 }
 }

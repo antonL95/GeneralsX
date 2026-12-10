@@ -26,9 +26,6 @@ class PathfindCellInfo
 {
 	friend class PathfindCell;
 public:
-#if RETAIL_COMPATIBLE_PATHFINDING
-	static void forceCleanPathFindCellInfos();
-#endif
 	static constexpr UnsignedInt CELL_INFOS_TO_ALLOCATE = 30000;
 
 	static constexpr UnsignedInt capacity() { return CELL_INFOS_TO_ALLOCATE; }

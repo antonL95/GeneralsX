@@ -329,11 +329,7 @@ void enableAuthoredPower(Object* hero, const SpecialPowerTemplate* power)
 		if (unpause->isAlreadyUpgraded())
 			return;
 		const auto& triggers = data->m_upgradeMuxData;
-#if !RTS_GENERALS
 		const auto& names = triggers.m_activationUpgradeNames.empty() ? triggers.m_triggerUpgradeNames : triggers.m_activationUpgradeNames;
-#else
-		const auto& names = triggers.m_activationUpgradeNames;
-#endif
 		UpgradeMaskType owned = hero->getObjectCompletedUpgradeMask();
 		owned.set(hero->getControllingPlayer()->getCompletedUpgradeMask());
 		std::vector<const UpgradeTemplate*> grant;
@@ -590,10 +586,8 @@ Int selectionPowerCost(const CreateAHeroRules::SelectionData& selection)
 
 const CreateAHeroRules::SelectionData* getTemplateSelection(const Player* player, const ThingTemplate* unit)
 {
-#if !RTS_GENERALS
 	if (player && unit && unit->isKindOf(KINDOF_CREATE_A_HERO))
 		return getPlayerSelection(player->getPlayerIndex());
-#endif
 	return nullptr;
 }
 
@@ -1010,7 +1004,6 @@ Bool applyToHero(Object* hero)
 
 void grantPowerUpgrades(Object* hero, Int previousRank, Int rank)
 {
-#if !RTS_GENERALS
 	if (!hero || !hero->getCreateAHeroColors() || !TheUpgradeCenter)
 		return;
 	const auto* sel = getTemplateSelection(hero->getControllingPlayer(), hero->getHeroIdentityTemplate());
@@ -1034,7 +1027,6 @@ void grantPowerUpgrades(Object* hero, Int previousRank, Int rank)
 		}
 		enableAuthoredPower(hero, btn->getSpecialPowerTemplate());
 	}
-#endif
 }
 
 Bool populateCommandSet(CommandCatalog& catalog, CommandSet& commands)

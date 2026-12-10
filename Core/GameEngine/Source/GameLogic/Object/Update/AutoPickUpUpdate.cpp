@@ -1,6 +1,5 @@
 #include "PreRTS.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 
 #include <algorithm>
@@ -226,4 +225,3 @@ void AutoPickUpUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
 }
-#endif

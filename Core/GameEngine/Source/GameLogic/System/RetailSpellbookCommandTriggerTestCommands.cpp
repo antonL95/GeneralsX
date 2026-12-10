@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/MessageStream.h"
@@ -63,16 +62,13 @@ void reportPower(const RetailTestCommands::Context& ctx)
 		module && module->meetsRequirementsFilter(), module && module->isRetailCastAllowed(), module && module->wasLastCastAccepted());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSpellbookCommandTriggerTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("cmdtrigger-book-set", setBookCommandSet);
 	registerAction("cmdtrigger-cast", castFromBook);
 	registerAction("cmdtrigger-power", reportPower);
-#endif
 }
 }

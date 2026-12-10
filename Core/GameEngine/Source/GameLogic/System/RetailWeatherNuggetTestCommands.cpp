@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 
@@ -39,15 +38,12 @@ void overrideSpellBookCommands(const RetailTestCommands::Context& ctx)
 		book->getTemplate()->getName().str(), book->getCommandSetString().str());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailWeatherNuggetTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("weathernugget-actor", printWeatherActor);
 	registerAction("weathernugget-book", overrideSpellBookCommands);
-#endif
 }
 }

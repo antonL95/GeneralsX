@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -93,14 +92,11 @@ void probePortalPath(const RetailTestCommands::Context& ctx)
 		portal && portal->isActive() ? 1 : 0, direct ? 1 : 0, scriptResult ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPortalPathTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-portal-path-probe", probePortalPath);
-#endif
 }
 }

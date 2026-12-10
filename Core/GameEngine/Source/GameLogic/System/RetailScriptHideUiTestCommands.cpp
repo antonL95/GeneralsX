@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/GlobalData.h"
@@ -41,16 +40,13 @@ void toggle(const RetailTestCommands::Context &ctx)
 	check(ctx);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptHideUiTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-hide-ui", toggle);
 	registerAction("script-show-ui", toggle);
 	registerAction("script-hide-ui-check", check);
-#endif
 }
 }

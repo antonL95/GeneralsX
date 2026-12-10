@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -54,16 +53,13 @@ void sampleRetreat(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLocomotorFieldsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("locomotor-fields-tilt", sampleTilt);
 	registerAction("locomotor-fields-back", beginRetreat);
 	registerAction("locomotor-fields-sample", sampleRetreat);
-#endif
 }
 }

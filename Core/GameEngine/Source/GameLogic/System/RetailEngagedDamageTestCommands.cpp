@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -38,14 +37,11 @@ void hitFromStealth(const RetailTestCommands::Context& ctx)
 		hit.out.m_actualDamageClipped, ping);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailEngagedDamageTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("engaged-damage-hit", hitFromStealth);
-#endif
 }
 }

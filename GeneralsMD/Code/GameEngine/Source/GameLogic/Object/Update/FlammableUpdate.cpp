@@ -181,12 +181,8 @@ void FlammableUpdate::onDamage( DamageInfo *damageInfo )
 			m_flameDamageLimit = getFlammableUpdateModuleData()->m_flameDamageLimitData;
 		}
 		m_lastFlameDamageDealt = now;
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_FLAME_KILLS
-		m_flameSource = getObject()->getID();
-#else
 		// TheSuperHackers @bugfix Stubbjax 03/09/2025 Allow flame damage to award xp to the flame source.
 		m_flameSource = damageInfo->in.m_sourceID;
-#endif
 
 		Object *me = getObject();
 		if( !me->getStatusBits().test( OBJECT_STATUS_AFLAME ) && !me->getStatusBits().test( OBJECT_STATUS_BURNED ) )
@@ -679,11 +675,7 @@ void FlammableUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	constexpr XferVersion classicVersion = 1;
-#else
-	constexpr XferVersion classicVersion = 2;
-#endif
 	constexpr XferVersion retailVersion = 3;
 	const Bool retail = RetailFileLayers::enabled();
 	const XferVersion currentVersion = retail ? retailVersion : classicVersion;

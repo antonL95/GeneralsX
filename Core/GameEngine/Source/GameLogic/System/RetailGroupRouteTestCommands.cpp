@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#if !RTS_GENERALS
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/Team.h"
@@ -21,11 +20,9 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/TerrainLogic.h"
-#endif
 
 namespace
 {
-#if !RTS_GENERALS
 const Coord3D* pathEnd(AIUpdateInterface* ai)
 {
 	Path* path = ai ? ai->getPath() : nullptr;
@@ -173,14 +170,12 @@ void healthProbe(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST group-route health frame=%u object=%s:%d health=%.1f max=%.1f\n", ctx.frame,
 		unit->getTemplate()->getName().str(), ctx.ordinal, unit->getBodyModule()->getHealth(), unit->getBodyModule()->getMaxHealth());
 }
-#endif
 }
 
 namespace RetailTestCommands
 {
 void registerRetailGroupRouteTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("group-route-heading", headingProbe);
 	registerAction("group-route-team-follow", teamFollow);
 	registerAction("group-route-follow-offset", teamFollowOffsetProbe);
@@ -188,6 +183,5 @@ void registerRetailGroupRouteTestCommands()
 	registerAction("group-route-attackmove", selectionAttackMove);
 	registerAction("group-route-attack-state", attackStateProbe);
 	registerAction("group-route-health", healthProbe);
-#endif
 }
 }

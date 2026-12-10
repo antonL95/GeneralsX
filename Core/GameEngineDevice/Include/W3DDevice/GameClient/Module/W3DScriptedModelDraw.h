@@ -186,9 +186,7 @@ protected:
 	void onRenderObjRecreated() override;
 	ScriptedStateResult evaluateStateScript(const ModelConditionInfo* previous, const ModelConditionInfo* destination,
 		Int previousAnimation, Real previousFraction, Bool inTransition) override;
-#if !RTS_GENERALS
 	void dispatchDrawScriptEvent(const AsciiString& data) override;
-#endif
 
 private:
 	void updateDynamicDecal(const Matrix3D& transform);

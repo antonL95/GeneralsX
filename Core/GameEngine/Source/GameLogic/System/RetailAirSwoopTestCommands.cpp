@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -47,15 +46,12 @@ void frameFlight(const RetailTestCommands::Context& ctx)
 		TheTacticalView->lookAt(actor->getPosition());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAirSwoopTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("air-swoop-trace", traceFlight);
 	registerAction("air-swoop-camera", frameFlight);
-#endif
 }
 }

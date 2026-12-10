@@ -428,11 +428,7 @@ void ScriptActions::doMoveToWaypoint(const AsciiString& team, const AsciiString&
 		if (!theGroup) {
 			return;
 		}
-#if RETAIL_COMPATIBLE_AIGROUP
-		theTeam->getTeamAsAIGroup(theGroup);
-#else
 		theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 		Waypoint *way = TheTerrainLogic->getWaypointByName(waypoint);
 		if (way) {
 			Coord3D destination = *way->getLocation();
@@ -774,11 +770,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 				{
 					return;
 				}
-#if RETAIL_COMPATIBLE_AIGROUP
-				theTeam->getTeamAsAIGroup(theGroup);
-#else
 				theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 				theGroup->groupMoveToPosition( &destination, false, CMD_FROM_SCRIPT );
 			}
 		}
@@ -1106,11 +1098,7 @@ void ScriptActions::doAttack(const AsciiString& attackerName, const AsciiString&
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	attackingTeam->getTeamAsAIGroup(aiGroup);
-#else
 	attackingTeam->getTeamAsAIGroup(aiGroup.Peek());
-#endif
 	aiGroup->groupAttackTeam(victimTeam, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
 
 }
@@ -1372,11 +1360,7 @@ void ScriptActions::updateTeamSetAttitude(const AsciiString& teamName, Int attit
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theSrcTeam->getTeamAsAIGroup(pAIGroup);
-#else
 	theSrcTeam->getTeamAsAIGroup(pAIGroup.Peek());
-#endif
 	pAIGroup->setAttitude((AttitudeType) attitude);
 }
 
@@ -1485,11 +1469,7 @@ void ScriptActions::doTeamAttackArea(const AsciiString& teamName, const AsciiStr
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	PolygonTrigger *pTrig = TheScriptEngine->getQualifiedTriggerAreaByName(areaName);
 	if (!pTrig) {
@@ -1521,11 +1501,7 @@ void ScriptActions::doTeamAttackNamed(const AsciiString& teamName, const AsciiSt
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupAttackObject(theVictim, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
 }
 
@@ -1629,11 +1605,7 @@ void ScriptActions::doTeamEnterNamed(const AsciiString& teamName, const AsciiStr
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theSrcTeam->getTeamAsAIGroup(theGroup);
-#else
 	theSrcTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupEnter(theTransport, CMD_FROM_SCRIPT);
 }
 
@@ -1669,11 +1641,7 @@ void ScriptActions::doTeamExitAll(const AsciiString& teamName)
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeamOfTransports->getTeamAsAIGroup(theGroup);
-#else
 	theTeamOfTransports->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupEvacuate( CMD_FROM_SCRIPT );
 }
 
@@ -1767,11 +1735,7 @@ void ScriptActions::doTeamFollowSkirmishApproachPath(const AsciiString& teamName
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Int count = 0;
 	Coord3D pos;
 	pos.x=pos.y=pos.z=0;
@@ -1834,11 +1798,7 @@ void ScriptActions::doTeamMoveToSkirmishApproachPath(const AsciiString& teamName
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Int count = 0;
 	Coord3D pos;
 	pos.x=pos.y=pos.z=0;
@@ -1886,11 +1846,7 @@ void ScriptActions::doTeamFollowWaypoints(const AsciiString& teamName, const Asc
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Int count = 0;
 	Coord3D pos;
 	pos.x=pos.y=pos.z=0;
@@ -1937,11 +1893,7 @@ void ScriptActions::doTeamFollowWaypointsExact(const AsciiString& teamName, cons
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Int count = 0;
 	Coord3D pos;
 	pos.x=pos.y=pos.z=0;
@@ -2033,11 +1985,7 @@ void ScriptActions::doTeamGuardPosition(const AsciiString& teamName, const Ascii
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Coord3D position = *way->getLocation();
 
 	theGroup->groupGuardPosition( &position, GUARDMODE_NORMAL, CMD_FROM_SCRIPT );
@@ -2058,11 +2006,7 @@ void ScriptActions::doTeamGuardObject(const AsciiString& teamName, const AsciiSt
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupGuardObject( theUnit, GUARDMODE_NORMAL, CMD_FROM_SCRIPT );
 }
 
@@ -2081,11 +2025,7 @@ void ScriptActions::doTeamGuardArea(const AsciiString& teamName, const AsciiStri
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupGuardArea( pTrig, GUARDMODE_NORMAL, CMD_FROM_SCRIPT );
 }
 
@@ -2122,11 +2062,7 @@ void ScriptActions::doTeamHunt(const AsciiString& teamName)
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupHunt( CMD_FROM_SCRIPT );
 }
 //-------------------------------------------------------------------------------------------------
@@ -2196,12 +2132,6 @@ void ScriptActions::doTeamHuntWithCommandButton(const AsciiString& teamName, con
 			case GUI_COMMAND_SELL:
 			case GUI_COMMAND_HACK_INTERNET:
 			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-#ifdef ALLOW_SURRENDER
-			case GUI_COMMAND_POW_RETURN_TO_PRISON:
-#endif
-#ifdef ALLOW_SURRENDER
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-#endif
 			default:
 				{
 					AsciiString msg = "ERROR-Team hunt with command button - cannot hunt with ability ";
@@ -3080,20 +3010,12 @@ void ScriptActions::doCameraMotionBlur(Bool zoomIn, Bool saturate)
 
 static PlayerMaskType getHumanPlayerMask()
 {
-#if RETAIL_COMPATIBLE_CRC
-	PlayerMaskType mask;
-#else
 	PlayerMaskType mask = 0;
-#endif
 	for (Int i=0; i<ThePlayerList->getPlayerCount(); ++i)
 	{
 		const Player *player = ThePlayerList->getNthPlayer(i);
 		if (player->getPlayerType() == PLAYER_HUMAN)
-#if RETAIL_COMPATIBLE_CRC
-			mask &= player->getPlayerMask();
-#else
 			mask |= player->getPlayerMask();
-#endif
 	}
 
 	//DEBUG_LOG(("getHumanPlayerMask(): mask was %4.4X", mask));
@@ -3446,11 +3368,7 @@ void ScriptActions::doTeamGarrisonSpecificBuilding(const AsciiString& teamName, 
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupEnter(theBuilding, CMD_FROM_SCRIPT);
 }
 
@@ -4505,11 +4423,7 @@ void ScriptActions::doTeamUseCommandButtonAbility( const AsciiString& team, cons
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupDoCommandButton( commandButton, CMD_FROM_SCRIPT );
 }
 
@@ -4543,11 +4457,7 @@ void ScriptActions::doTeamUseCommandButtonAbilityOnNamed( const AsciiString& tea
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupDoCommandButtonAtObject( commandButton, theObj, CMD_FROM_SCRIPT );
 }
 
@@ -4581,11 +4491,7 @@ void ScriptActions::doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& 
 		return;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupDoCommandButtonAtPosition( commandButton, pWaypoint->getLocation(), CMD_FROM_SCRIPT );
 }
 
@@ -4674,11 +4580,7 @@ void ScriptActions::doTeamStop(const AsciiString& teamName, Bool shouldDisband)
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupIdle(CMD_FROM_SCRIPT);
 
 	if (shouldDisband) {
@@ -4890,11 +4792,7 @@ void ScriptActions::doTeamStartSequentialScript(const AsciiString& teamName, con
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	theGroup->groupIdle(CMD_FROM_SCRIPT);
 
 
@@ -5000,11 +4898,7 @@ void ScriptActions::doTeamIdleForFramecount(const AsciiString& teamName, Int fra
 	if (!theGroup) {
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 	Coord3D center;
 	theGroup->getCenter(&center);
 
@@ -5500,11 +5394,7 @@ void ScriptActions::doSkirmishAttackNearestGroupWithValue( const AsciiString& te
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	Player *player = team->getControllingPlayer();
 
@@ -5533,11 +5423,7 @@ void ScriptActions::doSkirmishCommandButtonOnMostValuable( const AsciiString& te
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	Player *player = team->getControllingPlayer();
 	if (!player)
@@ -5605,11 +5491,7 @@ void ScriptActions::doTeamUseCommandButtonOnNamed( const AsciiString& teamName, 
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if(!commandButton) {
@@ -5648,11 +5530,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestEnemy( const AsciiString& tea
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if(!commandButton) {
@@ -5703,11 +5581,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestGarrisonedBuilding( const Asc
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if(!commandButton) {
@@ -5762,11 +5636,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestKindof( const AsciiString& te
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if (!commandButton) {
@@ -5819,11 +5689,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuilding( const AsciiString& 
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if (!commandButton) {
@@ -5876,11 +5742,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuildingClass( const AsciiStr
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if (!commandButton) {
@@ -5935,11 +5797,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton(commandAbility);
 	if (!commandButton) {
@@ -5979,10 +5837,6 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		theGroup->getCenter(&pos);
 
 		bestObj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
-#if RETAIL_COMPATIBLE_CRC
-		if (!bestObj)
-			return;
-#endif
 	}
 	else
 	{
@@ -6027,10 +5881,8 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		}
 	}
 
-#if !RETAIL_COMPATIBLE_CRC
 	if (!bestObj)
 		return;
-#endif
 
 	// already been checked for validity
 	theGroup->groupDoCommandButtonAtObject(commandButton, bestObj, CMD_FROM_SCRIPT);
@@ -6086,11 +5938,7 @@ void ScriptActions::doTeamCaptureNearestUnownedFactionUnit( const AsciiString& t
 	}
 
 	AIGroupPtr theGroup = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team->getTeamAsAIGroup(theGroup);
-#else
 	team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
 	PartitionFilterUnmannedObject f2(true);
@@ -6237,11 +6085,7 @@ void ScriptActions::doTeamEmoticon(const AsciiString& teamName, const AsciiStrin
 	{
 		return;
 	}
-#if RETAIL_COMPATIBLE_AIGROUP
-	theTeam->getTeamAsAIGroup(theGroup);
-#else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
-#endif
 
 	Int frames = (Int)( duration * static_cast<float>(LOGICFRAMES_PER_SECOND) );
 	theGroup->groupSetEmoticon( emoticonName, frames );
@@ -6862,11 +6706,7 @@ Object* findRetailScriptTarget(Team& team, PlayerMaskType players,
 void orderRetailTeam(Team& team, const Coord3D& position, Bool attack)
 {
 	AIGroupPtr group = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	team.getTeamAsAIGroup(group);
-#else
 	team.getTeamAsAIGroup(group.Peek());
-#endif
 	if (attack)
 		group->groupAttackMoveToPosition(&position, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
 	else

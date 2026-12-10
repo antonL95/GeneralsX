@@ -30,8 +30,6 @@ Each game has one test executable, g_googletest for Generals and z_googletest fo
 | Tests/Google/Dependencies | Dependencies code. It must not use Core. |
 | Tests/Google/Core | Core game engine and libraries. |
 
-Use C++ define RTS_GENERALS when adding game specific tests to Core.
-
 A test file is named after the file it tests and follows its naming style, for example stringex_test.cpp for stringex.h and AsciiStringTest.cpp for AsciiString.h.
 
 A failed `DEBUG_ASSERTCRASH` fails the running test in builds with debug crashing, which are the debug presets and builds with `RTS_DEBUG_CRASHING=ON`. Release builds compile these asserts out, so a test must not rely on them alone. CI runs the tests in release, profile and debug builds.

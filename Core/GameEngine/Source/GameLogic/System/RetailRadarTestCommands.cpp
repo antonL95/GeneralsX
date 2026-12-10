@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include <cstdlib>
 
@@ -102,13 +101,11 @@ void namedRadarEvent(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailRadarTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("radar-neutralize", neutralizeObjective);
 	registerAction("radar-capture", captureObjective);
 	registerAction("radar-hit", damageUnit);
@@ -116,6 +113,5 @@ void registerRetailRadarTestCommands()
 	registerAction("radar-script", scriptRadarEvent);
 	registerAction("radar-script-object", namedRadarEvent);
 	registerAction("radar-script-team", namedRadarEvent);
-#endif
 }
 }

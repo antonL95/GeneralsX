@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 
@@ -70,14 +69,11 @@ void logHordeTurn(const RetailTestCommands::Context& ctx)
 		anchor->getOrientation(), counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], drawables, drawableMismatches);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHordeTurnTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("horde-turn", logHordeTurn);
-#endif
 }
 }

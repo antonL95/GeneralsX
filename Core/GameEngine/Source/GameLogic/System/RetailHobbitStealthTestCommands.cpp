@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -53,14 +52,11 @@ void probeHobbitStealth(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHobbitStealthTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("hobbit-stealth", probeHobbitStealth);
-#endif
 }
 }

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "GameClient/GameClient.h"
@@ -48,16 +47,13 @@ void restore(const RetailTestCommands::Context &)
 	deleteInstance(action);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptWorldLightsTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-dim-world", dim);
 	registerAction("script-restore-world", restore);
 	registerAction("script-world-lights-check", check);
-#endif
 }
 }

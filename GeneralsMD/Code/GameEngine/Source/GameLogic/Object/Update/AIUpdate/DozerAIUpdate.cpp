@@ -1067,11 +1067,7 @@ void DozerActionStateMachine::crc( Xfer *xfer )
 void DozerActionStateMachine::xfer( Xfer *xfer )
 {
   // version
-#if RETAIL_COMPATIBLE_XFER_SAVE
   XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
-#else
-  XferVersion currentVersion = 2;
-#endif
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -1866,10 +1862,8 @@ UpdateSleepTime DozerAIUpdate::update()
 				!TheActionManager->canRepairObject(getObject(), targetObject, getLastCommandSource()) &&
 				!RepairSpecialPower::canRepairTarget(getObject(), targetObject, getLastCommandSource()) )
 			invalidTask = TRUE;
-#if !RETAIL_COMPATIBLE_CRC
 		else if (currentTask == DOZER_TASK_BUILD && targetObject == nullptr)
 			invalidTask = TRUE;
-#endif
 		else if( currentTask == DOZER_TASK_BUILD && RetailFileLayers::enabled() &&
 				( !targetObject || targetObject->isEffectivelyDead() ||
 				  targetObject->getControllingPlayer() != getObject()->getControllingPlayer() ) )
@@ -2688,10 +2682,8 @@ void DozerAIUpdate::onDisabledEdge(Bool nowDisabled)
 	}
 	else
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		// TheSuperHackers @bugfix Stubbjax 17/11/2025 Resume previous task when re-enabled.
 		resumePreviousTask();
-#endif
 	}
 }
 
@@ -2919,11 +2911,7 @@ void DozerAIUpdate::crcRetailState(Xfer* xfer)
 void DozerAIUpdate::xfer( Xfer *xfer )
 {
   // version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	if (usesRetailBuilder(this))
 		currentVersion = 5;
   XferVersion version = currentVersion;

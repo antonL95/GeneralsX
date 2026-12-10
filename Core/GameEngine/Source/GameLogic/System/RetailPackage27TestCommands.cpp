@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 
@@ -114,13 +113,11 @@ void issueOrder(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage27TestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("pkg27-state", reportSiegeState);
 	registerAction("pkg27-dock-settle", settleAtDock);
 	registerAction("pkg27-enter", issueOrder);
@@ -128,6 +125,5 @@ void registerRetailPackage27TestCommands()
 	registerAction("pkg27-script-dock", issueOrder);
 	registerAction("pkg27-script-horde", issueOrder);
 	registerAction("pkg27-script-man", issueOrder);
-#endif
 }
 }

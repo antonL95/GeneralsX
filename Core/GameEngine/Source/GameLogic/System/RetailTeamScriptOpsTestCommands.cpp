@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Team.h"
@@ -186,19 +185,16 @@ void scoreProbe(const RetailTestCommands::Context& ctx)
 		loss && lossPosition.x == 1060.0f && lossPosition.y == 3560.0f);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailTeamScriptOpsTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("team-script-ops-emotion", emotion);
 	registerAction("team-script-ops-emotion-probe", emotionProbe);
 	registerAction("team-script-ops-path-probe", pathProbe);
 	registerAction("team-script-ops-guard", guardAndPath);
 	registerAction("team-script-ops-score", score);
 	registerAction("team-script-ops-score-probe", scoreProbe);
-#endif
 }
 }

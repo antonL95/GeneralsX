@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/Errors.h"
 #include "Common/Player.h"
 #include "Common/ThingFactory.h"
@@ -449,14 +448,11 @@ void runBulk(const RetailTestCommands::Context& ctx)
 		std::fprintf(stderr, "LUA_CREATION_COMPLETE\t%zu\n", templates.size());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaCreationBulkTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-creation-bulk", runBulk);
-#endif
 }
 }

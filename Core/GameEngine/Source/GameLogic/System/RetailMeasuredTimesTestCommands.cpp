@@ -18,7 +18,6 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Object.h"
 
-#if !RTS_GENERALS
 namespace
 {
 struct ActiveBuild
@@ -139,20 +138,16 @@ void reportCommand(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void resetMeasuredTimesWatch()
 {
-#if !RTS_GENERALS
 	clearState();
-#endif
 }
 
 void runMeasuredTimesWatch(unsigned int frame)
 {
-#if !RTS_GENERALS
 	if (!s_watching || !TheGameLogic || !ThePlayerList || s_playerIndex < 0)
 		return;
 	Player* player = ThePlayerList->getNthPlayer(s_playerIndex);
@@ -274,16 +269,11 @@ void runMeasuredTimesWatch(unsigned int frame)
 		}
 		it = s_producing.erase(it);
 	}
-#else
-	(void)frame;
-#endif
 }
 
 void registerRetailMeasuredTimesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-complete-watch", watchCommand);
 	registerAction("measured-complete", reportCommand);
-#endif
 }
 }

@@ -88,9 +88,6 @@ enum CommandOption CPP_11(: Int)
 	NEED_TARGET_ENEMY_OBJECT		= 0x00000001, // command now needs user to select enemy target
 	NEED_TARGET_NEUTRAL_OBJECT	= 0x00000002, // command now needs user to select neutral target
 	NEED_TARGET_ALLY_OBJECT			= 0x00000004, // command now needs user to select ally target
-#ifdef ALLOW_SURRENDER
-	NEED_TARGET_PRISONER				= 0x00000008, // needs user to now select prisoner object
-#endif
 	ALLOW_SHRUBBERY_TARGET			= 0x00000010, // allow neutral shrubbery as a target
 	NEED_TARGET_POS							= 0x00000020, // command now needs user to select target position
 	NEED_UPGRADE								= 0x00000040, // command requires upgrade to be enabled
@@ -120,11 +117,7 @@ static const char *const TheCommandOptionNames[] =
 	"NEED_TARGET_ENEMY_OBJECT",
 	"NEED_TARGET_NEUTRAL_OBJECT",
 	"NEED_TARGET_ALLY_OBJECT",
-#ifdef ALLOW_SURRENDER
-	"NEED_TARGET_PRISONER",
-#else
 	"unused-reserved",
-#endif
 	"ALLOW_SHRUBBERY_TARGET",
 	"NEED_TARGET_POS",
 	"NEED_UPGRADE",
@@ -201,9 +194,6 @@ enum GUICommandType CPP_11(: Int)
 	GUI_COMMAND_PURCHASE_SCIENCE,					///< purchase science
 	GUI_COMMAND_HACK_INTERNET,						///< gain income from the ether (by hacking the internet)
 	GUI_COMMAND_TOGGLE_OVERCHARGE,				///< Overcharge command for power plants
-#ifdef ALLOW_SURRENDER
-	GUI_COMMAND_POW_RETURN_TO_PRISON,			///< POW Truck, return to prison
-#endif
 	GUI_COMMAND_COMBATDROP,								///< rappel contents to ground or bldg
 	GUI_COMMAND_SWITCH_WEAPON,						///< switch weapon use
 
@@ -211,17 +201,11 @@ enum GUICommandType CPP_11(: Int)
 	GUICOMMANDMODE_HIJACK_VEHICLE,
 	GUICOMMANDMODE_CONVERT_TO_CARBOMB,
 	GUICOMMANDMODE_SABOTAGE_BUILDING,
-#ifdef ALLOW_SURRENDER
-	GUICOMMANDMODE_PICK_UP_PRISONER,			///< POW Truck assigned to pick up a specific prisoner
-#endif
 
 	// context-insensitive command mode(s)
 	GUICOMMANDMODE_PLACE_BEACON,
 
 	GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT,			///< do a special power from localPlayer's command center, regardless of selection
-#if RTS_GENERALS
-	GUI_COMMAND_SPECIAL_POWER_FROM_COMMAND_CENTER = GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT, ///< Legacy name
-#endif
 	GUI_COMMAND_SPECIAL_POWER_CONSTRUCT,					///< do a special power using the construct building interface
 	GUI_COMMAND_SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT, ///< do a shortcut special power using the construct building interface
 
@@ -291,23 +275,13 @@ static const char *const TheGuiCommandNames[] =
 	"PURCHASE_SCIENCE",
 	"HACK_INTERNET",
 	"TOGGLE_OVERCHARGE",
-#ifdef ALLOW_SURRENDER
-	"POW_RETURN_TO_PRISON",
-#endif
 	"COMBATDROP",
 	"SWITCH_WEAPON",
 	"HIJACK_VEHICLE",
 	"CONVERT_TO_CARBOMB",
 	"SABOTAGE_BUILDING",
-#ifdef ALLOW_SURRENDER
-	"PICK_UP_PRISONER",
-#endif
 	"PLACE_BEACON",
-#if RTS_GENERALS
-	"SPECIAL_POWER_FROM_COMMAND_CENTER", ///< Legacy name
-#else
 	"SPECIAL_POWER_FROM_SHORTCUT",
-#endif
 	"SPECIAL_POWER_CONSTRUCT",
 	"SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT",
 	"SELECT_ALL_UNITS_OF_TYPE",

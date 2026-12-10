@@ -223,20 +223,9 @@ public:
 		// ***** dont forget to update CursorININames[] *****
 		PLACE_TIMED_CHARGE,
 		DEFECTOR,
-#ifdef ALLOW_DEMORALIZE
-		DEMORALIZE,
-#endif
 		DOCK,
 		// ***** dont forget to update CursorININames[] *****
-#ifdef ALLOW_SURRENDER
-		PICK_UP_PRISONER,
-		RETURN_TO_PRISON,
-#endif
 		FIRE_FLAME,
-#ifdef ALLOW_SURRENDER
-		FIRE_TRANQ_DARTS,
-		FIRE_STUN_BULLETS,
-#endif
 		FIRE_BOMB,
 		PLACE_BEACON,
 		// ***** dont forget to update CursorININames[] *****

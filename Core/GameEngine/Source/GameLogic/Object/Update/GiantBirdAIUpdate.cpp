@@ -18,9 +18,7 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/CreateObjectDie.h"
-#endif
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailSlowDeath.h"
 #include "GameLogic/Object.h"
@@ -33,7 +31,6 @@
 
 namespace
 {
-#if !RTS_GENERALS
 #define FOLLOW_THROUGH_DURATION 40
 constexpr Real GRAB_TOSS_SPEED_SCALE = 0.5f;
 constexpr Real GRAB_TOSS_VERTICAL_VELOCITY = -6.0f;
@@ -60,7 +57,6 @@ Bool useLowSwoopExit(const Object& bird, const Weapon& weapon, const Object* tar
 	return target && weapon.getClipSize() > 1 && !target->isAirborneTarget() &&
 		!target->isKindOf(KINDOF_MACHINE) && !weapon.getTemplate()->canGrabTarget(&bird, target);
 }
-#endif
 }
 
 void GiantBirdAIUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -95,10 +91,8 @@ void GiantBirdAIUpdate::aiDoCommand(const AICommandParms* parms)
 		m_followingThrough = FALSE;
 		m_swoopVictim = INVALID_ID;
 		setSwooping(FALSE);
-#if !RTS_GENERALS
 		m_followThroughUntil = 0;
 		clearFlightPath();
-#endif
 	}
 	AIUpdateInterface::aiDoCommand(parms);
 }
@@ -116,7 +110,6 @@ void GiantBirdAIUpdate::setSwooping(Bool swooping)
 
 Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 {
-#if !RTS_GENERALS
 	if (!RetailFileLayers::enabled())
 		return FALSE;
 	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
@@ -127,10 +120,6 @@ Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 	const AIUpdateInterface* ai = bird.getAI();
 	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
 	return locomotor && locomotor->getAppearance() == LOCO_GIANT_BIRD;
-#else
-	(void)bird;
-	return FALSE;
-#endif
 }
 
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
@@ -140,7 +129,6 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
 	if (!ai)
 		return TRUE;
-#if !RTS_GENERALS
 	const Weapon* weapon = bird.getCurrentWeapon();
 	if (weapon && !weapon->getTemplate()->canSwoop())
 		return TRUE;
@@ -157,10 +145,6 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 	const Coord3D contact = victim ? ai->findContact(*victim) :
 		Coord3D{target.x, target.y, target.z + locomotor->getPreferredAttackHeight()};
 	return remaining <= step * LogicRate::SWOOP_STRIKE_REMAINING_STEPS && (contact - *bird.getPosition()).lengthSqr() <= sqr(std::max(8.5f, 3.0f * step));
-#else
-	(void)target;
-	return TRUE;
-#endif
 }
 
 void GiantBirdAIUpdate::trackGrabbedPassenger(Object& bird, const Object& passenger)
@@ -203,7 +187,6 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 	passenger->setOrientation(bird->getOrientation());
 	if (auto* physics = passenger->getPhysics())
 	{
-#if !RTS_GENERALS
 		if (getCurLocomotor())
 		{
 			Vector3 forward = bird->getTransformMatrix()->Get_X_Vector();
@@ -235,20 +218,12 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 				physics->setKillWhenLanding(TRUE);
 			}
 		}
-#else
-		(void)killOnLanding;
-		if (const auto* carrierPhysics = bird->getPhysics())
-			carrierPhysics->transferVelocityTo(physics);
-		physics->setAllowToFall(TRUE);
-		TheGameLogic->playFXObj(data->m_tossFX, passenger, bird);
-#endif
 	}
 	passenger->setModelConditionState(MODELCONDITION_FREEFALL);
 }
 
 void GiantBirdAIUpdate::tryGrabDebrisPortion(Object* victim)
 {
-#if !RTS_GENERALS
 	if (!RetailFileLayers::enabled() || m_grabbedPassenger != INVALID_ID || !victim ||
 		!victim->isEffectivelyDead() || !victim->isKindOf(KINDOF_MACHINE))
 		return;
@@ -291,12 +266,8 @@ void GiantBirdAIUpdate::tryGrabDebrisPortion(Object* victim)
 	}
 	else
 		TheGameLogic->destroyObject(debris);
-#else
-	(void)victim;
-#endif
 }
 
-#if !RTS_GENERALS
 void GiantBirdAIUpdate::clearFlightPath()
 {
 	m_flightPointCount = 0;
@@ -771,7 +742,6 @@ Bool GiantBirdAIUpdate::updateTravelFlight(Locomotor& locomotor)
 	advanceFlightPath(locomotor, std::min(getDesiredSpeed(), getCurLocomotorSpeed()));
 	return TRUE;
 }
-#endif
 
 UpdateSleepTime GiantBirdAIUpdate::update()
 {
@@ -786,7 +756,6 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 	if (bird->isEffectivelyDead() && GiantBirdSlowDeathBehavior::controlsMotion(*bird))
 		return UPDATE_SLEEP_FOREVER;
 
-#if !RTS_GENERALS
 	Locomotor* locomotor = getCurLocomotor();
 	PhysicsBehavior* physics = bird->getPhysics();
 	if (!locomotor || locomotor->getAppearance() != LOCO_GIANT_BIRD || bird->isEffectivelyDead() ||
@@ -827,7 +796,6 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 	if (m_flightSampleCount && m_flightDistance >= m_flightSamples[m_flightSampleCount - 1].distance)
 		physics->scrubVelocity2D(0.0f);
 	clearFlightPath();
-#endif
 	return AIUpdateInterface::doLocomotor();
 }
 
@@ -847,7 +815,6 @@ void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 			[this] { m_swoopVictim = INVALID_ID; } },
 		{ "grab-kill-on-landing", [this](Xfer* x) { x->xferBool(&m_killPassengerOnLanding); },
 			[this] { m_killPassengerOnLanding = FALSE; } },
-#if !RTS_GENERALS
 		{ "giant-bird-flight-path", [this](Xfer* x)
 		{
 			x->xferUnsignedByte(&m_flightPointCount);
@@ -871,7 +838,6 @@ void GiantBirdAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 			clearFlightPath();
 			m_followThroughUntil = 0;
 		} },
-#endif
 	});
 }
 
@@ -897,7 +863,6 @@ void GiantBirdAIUpdate::xfer(Xfer* xfer)
 void GiantBirdAIUpdate::loadPostProcess()
 {
 	AIUpdateInterface::loadPostProcess();
-#if !RTS_GENERALS
 	if (m_flightPointCount >= 4 && m_flightPointCount <= MAX_FLIGHT_POINTS)
 		sampleFlightPath();
 	else
@@ -905,5 +870,4 @@ void GiantBirdAIUpdate::loadPostProcess()
 		clearFlightPath();
 		m_followThroughUntil = 0;
 	}
-#endif
 }

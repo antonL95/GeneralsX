@@ -792,11 +792,6 @@ UpdateSleepTime DumbProjectileBehavior::update()
 			}
 			else
 			{
-#if RETAIL_COMPATIBLE_CRC
-				DEBUG_CRASH(("A mismatch is likely to happen if this code path is used in a match with unpatched clients."
-					" Vector is expected to contain two or more elements; check the weapon speed value."));
-#endif
-
 				prevPos = m_flightPathStart;
 				curPos = m_flightPathEnd;
 				flightStep = m_flightPathEnd;
@@ -900,11 +895,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 1;
-#else
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 2;
-#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

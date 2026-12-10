@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/Damage.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -64,17 +63,14 @@ void logState(const RetailTestCommands::Context& ctx)
 		ai && ai->getRetailFearDeadline() > ctx.frame, position->x, position->y, object->getBodyModule()->getHealth());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaEvents2TestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-events-area", addTrigger);
 	registerAction("lua-events-hit", hitObject);
 	registerAction("lua-events-reposition", reposition);
 	registerAction("lua-events-state", logState);
-#endif
 }
 }

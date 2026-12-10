@@ -71,39 +71,3 @@ void HordeWorkerAIUpdate::loadPostProcess()
 {
 	HordeAIUpdate::loadPostProcess();
 }
-
-#if RTS_GENERALS
-RepairSpecialPower::RepairSpecialPower(Thing* thing, const ModuleData* data) : SpecialPowerModule(thing, data)
-{
-}
-
-RepairSpecialPower::~RepairSpecialPower() = default;
-
-ModuleData* RepairSpecialPower::friend_newModuleData(INI* ini)
-{
-	return SpecialPowerModule::friend_newModuleData(ini);
-}
-
-void RepairSpecialPower::doSpecialPowerAtObject(Object* target, UnsignedInt)
-{
-	Object* source = getObject();
-	if (RetailFileLayers::enabled() && TheActionManager->canRepairObject(source, target, CMD_FROM_PLAYER))
-		if (auto* ai = source->getAIUpdateInterface())
-			ai->aiRepair(target, CMD_FROM_PLAYER);
-}
-
-void RepairSpecialPower::crc(Xfer* xfer)
-{
-	SpecialPowerModule::crc(xfer);
-}
-
-void RepairSpecialPower::xfer(Xfer* xfer)
-{
-	SpecialPowerModule::xfer(xfer);
-}
-
-void RepairSpecialPower::loadPostProcess()
-{
-	SpecialPowerModule::loadPostProcess();
-}
-#endif

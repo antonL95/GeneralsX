@@ -382,24 +382,9 @@ void AI::reset()
 		delete cur;
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	while (!m_groupList.empty())
-	{
-		AIGroup *groupToRemove = m_groupList.front();
-		if (groupToRemove)
-		{
-			destroyGroup(groupToRemove);
-		}
-		else
-		{
-			m_groupList.pop_front(); // nullptr group, just kill from list.  Shouldn't really happen, but just in case.
-		}
-	}
-#else
 	DEBUG_ASSERTCRASH(m_groupList.empty(), ("AI::m_groupList is expected empty already"));
 
 	m_groupList.clear(); // Clear just in case...
-#endif
 
 	m_nextGroupID = 0;
 	m_nextFormationID = NO_FORMATION_ID;
@@ -532,20 +517,12 @@ void AI::parseAiDataDefinition( INI* ini )
 AIGroupPtr AI::createGroup()
 {
 	// create a new instance
-#if RETAIL_COMPATIBLE_AIGROUP
-	AIGroup *group = newInstance(AIGroup);
-#else
 	AIGroupPtr group;
 	group.Assign_No_Add_Ref(newInstance(AIGroup));
-#endif
 
 	// add it to the list
 //	DEBUG_LOG(("***AIGROUP %x is being added to m_groupList.", group ));
-#if RETAIL_COMPATIBLE_AIGROUP
-	m_groupList.push_back( group );
-#else
 	m_groupList.push_back( group.Peek() );
-#endif
 
 	return group;
 }

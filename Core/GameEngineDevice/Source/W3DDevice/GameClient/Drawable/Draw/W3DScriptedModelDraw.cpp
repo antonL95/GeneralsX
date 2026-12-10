@@ -15,9 +15,7 @@
 #include "Common/RetailConditionMatch.h"
 #include "Common/RetailFileLayers.h"
 #include "GameClient/ClientRandomValue.h"
-#if !RTS_GENERALS
 #include "GameClient/ClientLuaEvents.h"
-#endif
 #include "GameClient/Drawable.h"
 #include "GameClient/RadiusDecal.h"
 #include "GameClient/ParticleSys.h"
@@ -988,12 +986,10 @@ ModuleData* W3DScriptedModelDraw::friend_newModuleData(INI* ini)
 	return data.release();
 }
 
-#if !RTS_GENERALS
 void W3DScriptedModelDraw::dispatchDrawScriptEvent(const AsciiString& data)
 {
 	ClientLuaEvents::dispatch(getDrawable(), data);
 }
-#endif
 
 void W3DScriptedModelDraw::crc(Xfer* xfer)
 {

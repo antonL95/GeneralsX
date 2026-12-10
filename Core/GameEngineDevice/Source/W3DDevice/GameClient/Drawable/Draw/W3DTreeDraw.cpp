@@ -39,11 +39,9 @@
 #include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
-#if !RTS_GENERALS
 #include "Common/GameLOD.h"
 #include "Common/ThingFactory.h"
 #include "GameLogic/AI.h"
-#endif
 #include "GameLogic/Object.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -177,7 +175,6 @@ Bool W3DTreeDraw::placeMapVegetation(const ThingTemplate& thing, const Dict& pro
 	const NameKeyType scaleKey = TheNameKeyGenerator->nameToKey("objectPrototypeScale");
 	const Real mapScale = properties.getReal(scaleKey, &hasScale);
 	Real scale = thing.getAssetScale() * (hasScale ? mapScale : 1.0f);
-#if !RTS_GENERALS
 	const TAiData* rules = TheAI ? TheAI->getAiData() : nullptr;
 	if (rules && rules->m_useLowLodTrees && thing.isKindOf(KINDOF_TREE) &&
 		TheGameLODManager && TheGameLODManager->getStaticLODLevel() == STATIC_GAME_LOD_VERY_LOW &&
@@ -194,7 +191,6 @@ Bool W3DTreeDraw::placeMapVegetation(const ThingTemplate& thing, const Dict& pro
 			scale = rules->m_lowLodTreeScale;
 		}
 	}
-#endif
 	const DrawableID id = TheGameClient->allocDrawableID();
 	const Bool added = std::isfinite(scale) && scale > 0.0f && (prop
 		? TheTerrainRenderObject->addProp(static_cast<Int>(id), pos, angle, scale, data->m_modelName)

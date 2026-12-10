@@ -295,9 +295,7 @@ void ExperienceTracker::crc( Xfer *xfer )
 	}
 	xfer->xferInt( &m_currentExperience );
 	xfer->xferUser( &m_currentLevel, sizeof( VeterancyLevel ) );
-#if !RETAIL_COMPATIBLE_CRC
 	xfer->xferBool(&m_isTrainable);
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -311,11 +309,7 @@ void ExperienceTracker::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	if (RetailFileLayers::enabled())
 		currentVersion = 4;
 	XferVersion version = currentVersion;

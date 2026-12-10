@@ -89,11 +89,7 @@ enum DrawableIconType CPP_11(: Int)
 	ICON_DEFAULT_HEAL,
 	ICON_STRUCTURE_HEAL,
 	ICON_VEHICLE_HEAL,
-#ifdef ALLOW_DEMORALIZE
-	ICON_DEMORALIZED,
-#else
 	ICON_DEMORALIZED_OBSOLETE,
-#endif
 	ICON_BOMB_TIMED,
 	ICON_BOMB_REMOTE,
 	ICON_DISABLED,
@@ -261,25 +257,15 @@ enum TintStatus CPP_11(: Int)
 //
 enum TerrainDecalType CPP_11(: Int)
 {
-#ifdef ALLOW_DEMORALIZE
-	TERRAIN_DECAL_DEMORALIZED = 0,
-#else
 	TERRAIN_DECAL_DEMORALIZED_OBSOLETE = 0,
-#endif
 	TERRAIN_DECAL_HORDE,
 	TERRAIN_DECAL_HORDE_WITH_NATIONALISM_UPGRADE,
 	TERRAIN_DECAL_HORDE_VEHICLE,
 	TERRAIN_DECAL_HORDE_WITH_NATIONALISM_UPGRADE_VEHICLE,
 	TERRAIN_DECAL_CRATE,
-#if RTS_GENERALS && RETAIL_COMPATIBLE_XFER_SAVE
-	TERRAIN_DECAL_NONE,
-	TERRAIN_DECAL_HORDE_WITH_FANATICISM_UPGRADE,
-	TERRAIN_DECAL_CHEMSUIT,
-#else
 	TERRAIN_DECAL_HORDE_WITH_FANATICISM_UPGRADE,
 	TERRAIN_DECAL_CHEMSUIT,
 	TERRAIN_DECAL_NONE,
-#endif
 	TERRAIN_DECAL_SHADOW_TEXTURE,	//use the shadow texture as the terrain decal.
 
 	TERRAIN_DECAL_MAX
@@ -924,9 +910,6 @@ private:
 	void drawHealthBar( const IRegion2D* healthBarRegion );					///< draw heath bar
 	void drawHealing( const IRegion2D* healthBarRegion );						///< draw icons
 	void drawEnthusiastic( const IRegion2D* healthBarRegin );				///< draw icons
-#ifdef ALLOW_DEMORALIZE
-	void drawDemoralized( const IRegion2D* healthBarRegion );				///< draw icons
-#endif
 	void drawBombed( const IRegion2D* healthBarRegion );						///< draw icons
 	void drawDisabled( const IRegion2D* healthBarRegion );					///< draw icons
 	void drawBattlePlans( const IRegion2D* healthBarRegion );				///< Icons rendering for active battle plan statii

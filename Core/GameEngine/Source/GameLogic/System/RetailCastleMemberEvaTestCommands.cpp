@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 
@@ -102,13 +101,11 @@ void probeEvaSince(const RetailTestCommands::Context& ctx)
 		ctx.frame, ctx.argument, ctx.ordinal, played ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCastleMemberEvaTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("castle-member-eva-unpack", unpackCastle);
 	registerAction("castle-member-eva-link", linkMember);
 	registerAction("castle-member-eva-link-keep", linkMember);
@@ -118,6 +115,5 @@ void registerRetailCastleMemberEvaTestCommands()
 	registerAction("castle-member-eva-give", giveCastle);
 	registerAction("castle-member-eva-probe", probeEva);
 	registerAction("castle-member-eva-since", probeEvaSince);
-#endif
 }
 }

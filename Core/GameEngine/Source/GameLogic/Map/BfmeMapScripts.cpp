@@ -294,13 +294,8 @@ Int BfmeMapScripts::readOpcode(DataChunkInput &file, BfmeScriptOpcode &opcode, P
 	opcode.supported = false;
 	if (TheScriptEngine)
 	{
-#if RTS_GENERALS
-		const Int actionCount = ScriptAction::NUM_ITEMS;
-#else
 		const Int actionCount = ScriptEngine::getActionTemplateCount();
-#endif
 		const Int limit = condition ? static_cast<Int>(Condition::NUM_ITEMS) : actionCount;
-#if !RTS_GENERALS
 		Int mappedType = authoredType;
 		if (RetailFileLayers::enabled() && !named && !condition && authoredType >= ScriptAction::FIRST_ROTWK)
 			mappedType = ScriptEngine::findRotwkActionByRetailIndex(authoredType);
@@ -310,21 +305,15 @@ Int BfmeMapScripts::readOpcode(DataChunkInput &file, BfmeScriptOpcode &opcode, P
 			if (retailType >= 0)
 				mappedType = retailType;
 		}
-#endif
 		for (Int i = 0; i < limit; ++i)
 		{
 			const Template *definition = condition
 				? static_cast<const Template *>(TheScriptEngine->getConditionTemplate(i))
 				: static_cast<const Template *>(TheScriptEngine->getActionTemplate(i));
-#if RTS_GENERALS
-			if (named || i != authoredType)
-#else
 			if (named ? definition->m_internalNameKey != key : i != mappedType)
-#endif
 				continue;
 
 			const Int expected = definition->getNumParameters();
-#if !RTS_GENERALS
 			if (!condition && named && i == ScriptAction::SHOW_MILITARY_CAPTION && count == 2 &&
 				parameters[0]->getParameterType() == Parameter::LOCALIZED_TEXT &&
 				parameters[1]->getParameterType() == Parameter::REAL)
@@ -333,17 +322,14 @@ Int BfmeMapScripts::readOpcode(DataChunkInput &file, BfmeScriptOpcode &opcode, P
 				parameters[1]->m_paramType = Parameter::INT;
 				parameters[1]->m_int = BfmeScriptRules::militaryCaptionMilliseconds(parameters[1]->m_real);
 			}
-#endif
 			const Bool ignoreTrailing = !condition && named && i == ScriptAction::TEAM_FOLLOW_WAYPOINTS &&
 				count == expected + 1;
 			opcode.supported = validPrefix >= expected && (count == expected || ignoreTrailing);
 			for (Int p = 0; opcode.supported && p < expected; ++p)
 			{
 				const auto actual = parameters[p]->getParameterType();
-#if !RTS_GENERALS
 				if (!condition && i == ScriptAction::SOUND_PLAY_NAMED && p == 0 && actual == Parameter::SOUND)
 					continue;
-#endif
 				opcode.supported = actual == definition->getParameterType(p);
 			}
 			if (opcode.supported)
@@ -353,11 +339,9 @@ Int BfmeMapScripts::readOpcode(DataChunkInput &file, BfmeScriptOpcode &opcode, P
 					deleteInstance(parameters[--count]);
 					parameters[count] = nullptr;
 				}
-#if !RTS_GENERALS
 				const Int firstRotwk = condition ? static_cast<Int>(Condition::FIRST_ROTWK) : static_cast<Int>(ScriptAction::FIRST_ROTWK);
 				if (i >= firstRotwk && !ScriptEngine::isRotwkImplemented(condition, i))
 					reportOnce("unimplemented", condition, definition->m_internalName);
-#endif
 				return i;
 			}
 			if (named)
@@ -375,13 +359,7 @@ Bool BfmeMapScripts::readParameter(DataChunkInput &file, Parameter *&parameter)
 	parameter = nullptr;
 	need(file, 4);
 	const Int wireType = file.readInt();
-#if RTS_GENERALS
-	const Int mapped = wireType > 29 ? wireType - 1 : wireType;
-	const auto type = wireType == 29 || mapped < 0 || mapped >= Parameter::NUM_ITEMS
-		? Parameter::NUM_ITEMS : static_cast<Parameter::ParameterType>(mapped);
-#else
 	const Parameter::ParameterType type = Parameter::fromBfmeWireType(wireType);
-#endif
 	parameter = newInstance(Parameter)(type);
 	parameter->m_initialized = true;
 	parameter->m_bfmeType = wireType;
@@ -864,25 +842,18 @@ void BfmeMapScripts::loadLibraries(SidesList &sides, Bool multiplayer)
 
 	if (neutral && TheAudio && (sides.m_mapSidesVersion < 6 || sides.m_mapSideFlag))
 	{
-#if !RTS_GENERALS
 		const ScriptList *neutralScripts = neutral->getScriptList();
 		sides.m_musicOrderBegin = neutralScripts ? neutralScripts->m_bfmeNextOrder + 1 : 1;
 		sides.m_retailMusicSide.getDict()->setAsciiString(TheKey_playerName, AsciiString::TheEmptyString);
-#endif
 		std::set<std::string> musicSeen;
 		libraries.walk({TheAudio->getAudioSettings()->m_musicScriptLibraryName}, musicSeen, [&](SidesList &library, SidesInfo &from) {
 			mergeSide(*neutral, from, AsciiString::TheEmptyString);
-#if !RTS_GENERALS
 			mergeSide(sides.m_retailMusicSide, from, AsciiString::TheEmptyString);
-#endif
 			mergeTeams(sides, library, from.getDict()->getAsciiString(TheKey_playerName), AsciiString::TheEmptyString, false);
 		});
-#if !RTS_GENERALS
 		sides.m_musicCompatibilityList = neutral->getScriptList();
 		sides.m_musicOrderEnd = sides.m_musicCompatibilityList ? sides.m_musicCompatibilityList->m_bfmeNextOrder + 1 : 1;
-#endif
 	}
-#if !RTS_GENERALS
 	if (!multiplayer || !RetailFileLayers::enabled() || INIAudit::isEnabled())
 		return;
 
@@ -930,7 +901,6 @@ void BfmeMapScripts::loadLibraries(SidesList &sides, Bool multiplayer)
 			mergeTeams(sides, library, from.getDict()->getAsciiString(TheKey_playerName), templateName, true);
 		});
 	}
-#endif
 }
 
 void BfmeMapScripts::reportRuntime(SidesList &sides)

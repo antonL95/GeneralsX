@@ -53,7 +53,7 @@
 #include "GameClient/MessageBox.h"
 
 
-#if defined(DEBUG_CRC) && !RETAIL_COMPATIBLE_NETWORKING
+#if defined(DEBUG_CRC)
 Int NET_CRC_INTERVAL = 1;
 #else
 Int NET_CRC_INTERVAL = 100;
@@ -695,11 +695,7 @@ void Network::processDestroyPlayerCommand(NetDestroyPlayerCommandMsg *msg)
 	if (pPlayer)
 	{
 		GameMessage *msg = newInstance(GameMessage)(GameMessage::MSG_SELF_DESTRUCT);
-#if RETAIL_COMPATIBLE_CRC
-		const Bool transferAssets = FALSE;
-#else
 		const Bool transferAssets = TRUE;
-#endif
 		msg->appendBooleanArgument(transferAssets);
 		msg->friend_setPlayerIndex(pPlayer->getPlayerIndex());
 		TheCommandList->appendMessage(msg);
@@ -989,11 +985,9 @@ void Network::quitGame() {
 		m_conMgr->quitGame();
 	}
 
-#if !RTS_GENERALS || !RETAIL_COMPATIBLE_CRC
 	// Blow up / Transfer your units when you quit.  Like a normal quit menu quit.
 	GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_SELF_DESTRUCT);
 	msg->appendBooleanArgument(TRUE);
-#endif
 
 	TheGameLogic->exitGame();
 	m_localStatus = NETLOCALSTATUS_POSTGAME;

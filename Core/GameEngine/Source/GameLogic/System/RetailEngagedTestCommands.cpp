@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameClient/Drawable.h"
@@ -42,15 +41,12 @@ void relocateEngagedTarget(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailEngagedTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("engaged-probe", probeEngaged);
 	registerAction("engaged-relocate", relocateEngagedTarget);
-#endif
 }
 }

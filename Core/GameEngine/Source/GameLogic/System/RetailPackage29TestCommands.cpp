@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include "Common/ActionManager.h"
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
@@ -433,13 +432,11 @@ void handlePackage29(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage29TestCommands()
 {
-#if RTS_ZEROHOUR
 	registerPrefix("pkg29-", handlePackage29);
 	registerPrefix("pkg29-arrow-", handleLocationAbility);
 	registerPrefix("pkg29-poultry-", handlePoultry);
@@ -448,6 +445,5 @@ void registerRetailPackage29TestCommands()
 	registerPrefix("pkg29-disguise-", handleDisguise);
 	registerPrefix("pkg29-strafe-", handleStrafe);
 	registerPrefix("pkg29-cah-", handleCreateAHeroSwap);
-#endif
 }
 }

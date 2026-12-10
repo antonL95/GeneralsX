@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 
@@ -78,16 +77,13 @@ void powerGapObjects(const RetailTestCommands::Context& ctx)
 		ctx.frame, ctx.argument, count, lifetime);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPowerGapTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("powergap-cast", powerGapCast);
 	registerAction("powergap-unit", powerGapUnit);
 	registerAction("powergap-objects", powerGapObjects);
-#endif
 }
 }

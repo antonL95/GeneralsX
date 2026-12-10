@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -101,14 +100,11 @@ void runRetailPackage36TestCommand(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage36TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg36-", runRetailPackage36TestCommand);
-#endif
 }
 }

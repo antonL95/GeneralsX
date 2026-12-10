@@ -2462,7 +2462,6 @@ void W3DDisplay::prepareDraw()
 	SnowManager::prepareDrawSnapshot();
 	W3DStatusCircle::prepareDraw();
 
-#if RTS_ZEROHOUR
 	if (TheGameClient)
 	{
 		const RGBColor scale = TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
@@ -2472,7 +2471,6 @@ void W3DDisplay::prepareDraw()
 			refreshWorldLightColors(TheGlobalData->m_timeOfDay);
 		}
 	}
-#endif
 
 	if (TheTacticalView)
 	{

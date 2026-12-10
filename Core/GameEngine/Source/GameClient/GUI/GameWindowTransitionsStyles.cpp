@@ -69,20 +69,12 @@ static void drawTypeText( GameWindow *window, DisplayString *str);
 
 static Color getFlashTransitionColor( UnsignedByte alpha )
 {
-#if RTS_GENERALS
-	return GameMakeColor( 255, 203, 45, alpha );
-#elif RTS_ZEROHOUR
 	return GameMakeColor( 255, 255, 255, alpha );
-#endif
 }
 
 static Color getFullFadeTransitionColor( UnsignedByte alpha )
 {
-#if RTS_GENERALS
-	return GameMakeColor( 255, 190, 0, alpha );
-#elif RTS_ZEROHOUR
 	return GameMakeColor( 60, 60, 180, alpha );
-#endif
 }
 //-----------------------------------------------------------------------------
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -25,14 +24,11 @@ void destroyIdleWorker(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST idle-worker-destroy frame=%u added=%d left=%d\n", ctx.frame, added, left);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailIdleWorkerDestroyTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("idle-worker-destroy", destroyIdleWorker);
-#endif
 }
 }

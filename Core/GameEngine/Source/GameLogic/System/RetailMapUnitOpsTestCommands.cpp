@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include "Common/Dict.h"
 #include "Common/Team.h"
@@ -892,13 +891,11 @@ void probe(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST map-unit-ops frame=%u attack=%d missing=%d\n", ctx.frame, ordered, missing);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMapUnitOpsTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("map-unit-ops-attack", probe);
 	registerAction("map-unit-ops-teleport", teleportProbe);
 	registerAction("map-unit-ops-team-teleport", teamTeleportProbe);
@@ -921,6 +918,5 @@ void registerRetailMapUnitOpsTestCommands()
 	registerAction("map-unit-ops-team-path", teamAttackPathProbe);
 	registerAction("map-unit-ops-kill", killTarget);
 	registerAction("map-unit-ops-kill-count", killCountProbe);
-#endif
 }
 }

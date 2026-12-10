@@ -45,8 +45,6 @@ class Path;
 class PathfindServicesInterface;
 class PathNode;
 class PhysicsBehavior;
-#ifdef ALLOW_SURRENDER
-#endif
 class SupplyTruckAIInterface;
 class TurretAI;
 class TurretAIData;
@@ -214,10 +212,6 @@ public:
 	Bool m_fadeOnPortals = FALSE;
 	Real m_holdGroundCloseRangeDistance = 0.0f;
 	Bool m_canAttackWhileContained = FALSE;
-#ifdef ALLOW_SURRENDER
- 	UnsignedInt						m_surrenderDuration;					///< when we surrender, how long we stay surrendered.
-#endif
-
 
   AIUpdateModuleData();
 	virtual ~AIUpdateModuleData() override;
@@ -284,10 +278,6 @@ protected:
 	virtual void privateAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, Bool asTeam, CommandSourceType cmdSource );			///< attack move along the following waypoint path, potentially as a team
 	virtual void privateHunt( CommandSourceType cmdSource );														///< begin "seek and destroy"
 	virtual void privateRepair( Object *obj, CommandSourceType cmdSource );						///< repair the given object
-#ifdef ALLOW_SURRENDER
-	virtual void privatePickUpPrisoner( Object *prisoner, CommandSourceType cmdSource );			///< pick up prisoner
-	virtual void privateReturnPrisoners( Object *prison, CommandSourceType cmdSource );			///< return picked up prisoners to the 'prison'
-#endif
 	virtual void privateResumeConstruction( Object *obj, CommandSourceType cmdSource );	///< resume construction of object
 	virtual void privateGetHealed( Object *healDepot, CommandSourceType cmdSource );		///< get healed at heal depot
 	virtual void privateGetRepaired( Object *repairDepot, CommandSourceType cmdSource );///< get repaired at repair depot
@@ -335,18 +325,10 @@ public:
 	virtual SupplyTruckAIInterface* getSupplyTruckAIInterface() {return nullptr;}
 	virtual const DozerAIInterface* getDozerAIInterface() const {return nullptr;}
 	virtual const SupplyTruckAIInterface* getSupplyTruckAIInterface() const {return nullptr;}
-#ifdef ALLOW_SURRENDER
-#endif
 	virtual WorkerAIInterface* getWorkerAIInterface() { return nullptr; }
 	virtual const WorkerAIInterface* getWorkerAIInterface() const { return nullptr; }
 	virtual AssaultTransportAIInterface* getAssaultTransportAIInterface() { return nullptr; }
 	virtual const AssaultTransportAIInterface* getAssaultTransportAIInterface() const { return nullptr; }
-
-#ifdef ALLOW_SURRENDER
-	void setSurrendered( const Object *objWeSurrenderedTo, Bool surrendered );
-	inline Bool isSurrendered() const { return m_surrenderedFramesLeft > 0; }
-	inline Int getSurrenderedPlayerIndex() const { return m_surrenderedPlayerIndex; }
-#endif
 
 	virtual void joinTeam();			///< This unit just got added to a team & needs to catch up.
 
@@ -488,9 +470,6 @@ public:
 private:
 	Bool computePath( PathfindServicesInterface *pathfinder, Coord3D *destination );	///< computes path to destination, returns false if no path
 	Bool computeAttackPath(PathfindServicesInterface *pathfinder,  const Object *victim, const Coord3D* victimPos );	///< computes path to attack the current target, returns false if no path
-#ifdef ALLOW_SURRENDER
-	void doSurrenderUpdateStuff();
-#endif
 
 public:
 	void doPathfind( PathfindServicesInterface *pathfinder );
@@ -653,12 +632,6 @@ public:
 	Bool hasFanaticism() const;
 	void evaluateNationalismBonusClassic( Bool inHorde, Bool allowNationalism );
 	void evaluateNationalismBonus( Bool inHorde, Bool allowNationalism );
-
-#ifdef ALLOW_DEMORALIZE
-	// demoralization ... what a nifty word to write.
-	Bool isDemoralized() const { return m_demoralizedFramesLeft > 0; }
-	void setDemoralized( UnsignedInt durationInFrames );
-#endif
 
 	Bool canPathThroughUnits() const { return m_canPathThroughUnits; }
 	void setCanPathThroughUnits( Bool canPath ) { m_canPathThroughUnits = canPath; if (canPath) m_isBlockedAndStuck=false;}
@@ -875,13 +848,6 @@ private:
 	UnsignedInt		m_nextMoodCheckTime;
 
 	// Common AI "status" effects -------------------------------------------------------------------
-#ifdef ALLOW_DEMORALIZE
-	UnsignedInt   m_demoralizedFramesLeft;
-#endif
-#ifdef ALLOW_SURRENDER
-	UnsignedInt		m_surrenderedFramesLeft;				///< Non-zero when in a surrendered state
-	Int						m_surrenderedPlayerIndex;				///< if surrendered, the playerindex to whom we are surrendered, or -1 if available for everyone
-#endif
 
 	// Note the id of a crate we caused to be created.
 	ObjectID			m_crateCreated;

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -81,16 +80,13 @@ void toggleHeroWeapon(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHeroSpeedTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("hero-speed", sampleHeroSpeed);
 	registerAction("hero-speed-rank", rankHero);
 	registerAction("hero-speed-toggle", toggleHeroWeapon);
-#endif
 }
 }

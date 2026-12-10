@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/Player.h"
 #include "Common/Upgrade.h"
 #include "GameClient/Drawable.h"
@@ -36,15 +35,12 @@ void logVisibility(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaInventoryTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-player-upgrade", logPlayerUpgrade);
 	registerAction("lua-visibility", logVisibility);
-#endif
 }
 }

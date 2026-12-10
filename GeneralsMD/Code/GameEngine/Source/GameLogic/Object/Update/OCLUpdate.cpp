@@ -136,13 +136,6 @@ UpdateSleepTime OCLUpdate::update()
 	if (amount > 0 && m_creationCount >= amount)
 		return UPDATE_SLEEP_FOREVER;
 
-#if RETAIL_COMPATIBLE_CRC
-	if( getObject()->isDisabled() )
-	{
-		m_nextCreationFrame++;
-		return UPDATE_SLEEP_NONE;
-	}
-#else
 	// TheSuperHackers @bugfix dizzyj/Caball009/Mauller 14/07/2025 prevent triggering supply drop when subdued while under construction
 	// When the construction is finished, we allow the timer to be initialized and then start shifting the timer while subdued
 	if ( m_timerStartedFrame > 0 && getObject()->isDisabled() )
@@ -151,7 +144,6 @@ UpdateSleepTime OCLUpdate::update()
 		m_timerStartedFrame++;
 		return UPDATE_SLEEP_NONE;
 	}
-#endif
 
 	// Test if the OCL update is faction dependent. If so, check for faction changes
 	if (data->m_isFactionTriggered)

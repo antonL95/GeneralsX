@@ -1407,11 +1407,7 @@ void W3DTerrainVisual::xfer( Xfer *xfer )
 {
 
 	// version
-#if RTS_GENERALS && RETAIL_COMPATIBLE_XFER_SAVE
-	XferVersion currentVersion = 2;
-#else
 	XferVersion currentVersion = 3;
-#endif
 	if (RetailFileLayers::enabled())
 		currentVersion = 4;
 	XferVersion version = currentVersion;

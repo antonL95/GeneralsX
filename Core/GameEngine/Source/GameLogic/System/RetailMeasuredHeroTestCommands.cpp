@@ -22,7 +22,6 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 
-#if !RTS_GENERALS
 namespace
 {
 struct SpellbookRecord
@@ -361,20 +360,16 @@ void cooldownReportCommand(const RetailTestCommands::Context& ctx)
 	std::fclose(out);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void resetMeasuredHeroWatch()
 {
-#if !RTS_GENERALS
 	clearHeroState();
-#endif
 }
 
 void registerRetailMeasuredHeroTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-levels", levelsReportCommand);
 	registerAction("measured-spellbook-watch", spellbookWatchCommand);
 	registerAction("measured-spellbook-cast", spellbookCastCommand);
@@ -382,6 +377,5 @@ void registerRetailMeasuredHeroTestCommands()
 	registerAction("measured-cooldown-watch", cooldownWatchCommand);
 	registerAction("measured-cooldown-press", cooldownPressCommand);
 	registerAction("measured-cooldown-report", cooldownReportCommand);
-#endif
 }
 }

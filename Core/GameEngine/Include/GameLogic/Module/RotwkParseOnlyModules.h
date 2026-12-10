@@ -26,9 +26,7 @@ public:
 	Int getStance() const;
 	const AsciiString& getAppliedModifier() const { return m_appliedModifier; }
 	static Bool holdsGround(Int stance);
-#if !RTS_GENERALS
 	const HordeContainModuleData::MeleeBehavior* getMeleeBehavior(Int stance) const;
-#endif
 	static const StancesBehavior* findForUnit(const Object* obj);
 	static void onExplicitOrder(const Object* obj);
 	void setStance(Int stance);
@@ -139,7 +137,6 @@ private:
 	Int m_level = 0;
 };
 
-#if !RTS_GENERALS
 struct OathbreakersFadeAwayBehaviorModuleData : public UpdateModuleData
 {
 	UnsignedInt m_frames = 0;
@@ -160,7 +157,6 @@ public:
 private:
 	UnsignedInt m_endFrame = 0;
 };
-#endif
 
 class HordeMemberCollide final : public CollideModule
 {

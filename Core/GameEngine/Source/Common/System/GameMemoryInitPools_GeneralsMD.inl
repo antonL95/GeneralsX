@@ -127,9 +127,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "HeightDieUpdate", 32, 32 },
 	{ "FireWeaponWhenDamagedBehavior", 32, 32 },
 	{ "FireWeaponWhenDeadBehavior", 128, 64 },
-#ifdef ALLOW_SURRENDER
-	{ "PrisonVisual", 32, 32 },
-#endif
 	{ "PropagandaTowerBehavior", 16, 16 },
 	{ "ObjectTracker", 128, 32 },
 	{ "OCLUpdate", 16, 16 },
@@ -165,8 +162,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "RebuildHoleBehavior", 64, 32 },
 	{ "RebuildHoleExposeDie", 64, 32 },
 	{ "RepairDockUpdate", 32, 32 },
-#ifdef ALLOW_SURRENDER
-#endif
 	{ "SalvageCrateCollide", 32, 32 },
 	{ "ShroudCrateCollide", 32, 32 },
 	{ "SlavedUpdate", 64, 32 },

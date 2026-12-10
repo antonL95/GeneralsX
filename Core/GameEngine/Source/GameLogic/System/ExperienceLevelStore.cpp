@@ -29,10 +29,8 @@
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
-#endif
 #include "GameLogic/Module/ExperienceModules.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -238,12 +236,10 @@ void apply(Object* obj, const Level& level, bool feedback)
 			granted += ',';
 		granted += name.str();
 	}
-#if !RTS_GENERALS
 	static const NameKeyType levelSource = NAMEKEY("ExperienceLevel");
 	const auto owner = AttributeModifiers::ownerOf(obj, levelSource);
 	for (const AsciiString& modifier : level.attributeModifiers)
 		AttributeModifiers::apply(obj, modifier, AttributeModifierHelper::USE_LIST_DURATION, 0, owner);
-#endif
 	if (level.conditions.any())
 		obj->setModelConditionFlags(level.conditions);
 	if (feedback && TheGameLogic->getFrame() >= std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 3)))
@@ -257,9 +253,7 @@ void apply(Object* obj, const Level& level, bool feedback)
 		}
 		if (TheObjectCreationListStore && level.levelUpOcl.isNotEmpty())
 			ObjectCreationList::create(TheObjectCreationListStore->findObjectCreationList(level.levelUpOcl.str()), obj, nullptr);
-#if !RTS_GENERALS
 		obj->setTimedModelCondition(MODELCONDITION_LEVELED, 3 * LOGICFRAMES_PER_SECOND);
-#endif
 	}
 	if (tracing())
 	{
@@ -398,12 +392,8 @@ int rankForPower(const Object* obj, const SpecialPowerTemplate* power)
 		if (upgrade->m_specialPower != power)
 			continue;
 		const auto& triggers = upgrade->m_upgradeMuxData;
-#if RTS_GENERALS
-		const auto& names = triggers.m_activationUpgradeNames;
-#else
 		const auto& names = triggers.m_triggerUpgradeNames.empty()
 			? triggers.m_activationUpgradeNames : triggers.m_triggerUpgradeNames;
-#endif
 		Int fromUpgrades = 0;
 		for (const AsciiString& name : names)
 		{
@@ -461,10 +451,8 @@ void applyLevel(Object* obj, int threshold, bool feedback)
 		if (level->informUpdateModule && level->rank > 1)
 			if (auto* horde = const_cast<HordeContain*>(HordeContain::get(obj)))
 				horde->onRankAdvanced(level->rank, feedback);
-#if !RTS_GENERALS
 		if (level->emotionType.isNotEmpty())
 			EmotionTrackerUpdate::queuePromotionEmotion(obj, level->emotionType);
-#endif
 	}
 }
 

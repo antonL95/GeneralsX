@@ -2,7 +2,6 @@
 
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/AudioEventInfo.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/FileSystem.h"
@@ -371,14 +370,11 @@ void handleAudioLoop(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAudioLoopTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("audio-loop-", handleAudioLoop);
-#endif
 }
 }

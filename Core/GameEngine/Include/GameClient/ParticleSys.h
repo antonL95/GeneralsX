@@ -969,9 +969,7 @@ protected:
 	ParticleSystemID	m_masterSystemID;								///< master system id (if present);
 
 	AsciiString m_retailAttachmentBone;
-#if !RTS_GENERALS
 	UnsignedInt m_retailParticleGenerations = 0;
-#endif
 	Bool m_retailHasTargetMatrix = FALSE;
 	Bool m_retailHasTargetEndpoint = FALSE;
 	Coord3D m_retailTargetEndpoint{};
@@ -1033,11 +1031,7 @@ public:
 	void restoreMapTemplates();
 
 	/// given a template, instantiate a particle system
-#if RETAIL_COMPATIBLE_CRC
-	virtual ParticleSystem *createParticleSystem( const ParticleSystemTemplate *sysTemplate, Bool createSlaves = TRUE );
-#else
 	ParticleSystem* createParticleSystem(const ParticleSystemTemplate* sysTemplate, Bool createSlaves = TRUE);
-#endif
 
 	/** given a template, instantiate a particle system.
 		if attachTo is not null, attach the particle system to the given object.
@@ -1136,16 +1130,7 @@ private:
 class ParticleSystemManagerDummy : public ParticleSystemManager
 {
 public:
-#if RETAIL_COMPATIBLE_CRC
-	// The creation of particle systems needs to be handled explicitly,
-	// because they're not destroyed in the update function anymore.
-	virtual ParticleSystem* createParticleSystem(const ParticleSystemTemplate* sysTemplate, Bool createSlaves = TRUE) override { return nullptr; }
-
-	// Must not overload init to keep loading the particle system templates,
-	// which are unfortunately needed to preserve the correct logic crc.
-#else
 	virtual void init() override;
-#endif
 	virtual void update() override {}
 	virtual void draw() override {}
 

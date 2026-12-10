@@ -1584,9 +1584,7 @@ void GameLogic::processMountedTemplateSwaps()
 		AttributeModifierHelper::TransferState modifiers;
 		Object* source;
 		Object::DominationState domination;
-#if !RETAIL_COMPATIBLE_AIGROUP
 		AIGroupPtr group;
-#endif
 	};
 
 	decltype(m_mountedTemplateSwaps) pending;
@@ -1636,9 +1634,7 @@ void GameLogic::processMountedTemplateSwaps()
 			stances ? stances->getAppliedModifier() : AsciiString::TheEmptyString,
 			stances ? stances->getModuleTagNameKey() : NAMEKEY_INVALID,
 			modifiers ? modifiers->getTransferState() : AttributeModifierHelper::TransferState{}, source, {}
-#if !RETAIL_COMPATIBLE_AIGROUP
 			, source->m_group
-#endif
 		});
 		for (BehaviorModule** module = source->getBehaviorModules(); *module; ++module)
 		{
@@ -1712,10 +1708,8 @@ void GameLogic::processMountedTemplateSwaps()
 			if (auto* module = static_cast<SpecialPowerModule*>(replacement->getSpecialPowerModule(power)))
 				module->inheritMountRecharge(recharge);
 		}
-#if !RETAIL_COMPATIBLE_AIGROUP
 		if (swap.group)
 			swap.group->add(replacement);
-#endif
 		if (Drawable* drawable = replacement->getDrawable())
 		{
 			TheGameLogic->startDrawableOclFade(replacement->getID(), 10, TRUE, FALSE, FALSE);

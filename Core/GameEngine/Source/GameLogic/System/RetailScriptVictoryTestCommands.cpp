@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/GlobalData.h"
@@ -59,14 +58,11 @@ void showVictory(const RetailTestCommands::Context &ctx)
 	});
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptVictoryTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-victory-screen", showVictory);
-#endif
 }
 }

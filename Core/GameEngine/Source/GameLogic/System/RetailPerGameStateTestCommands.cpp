@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include <cstring>
 
@@ -53,15 +52,12 @@ void scalarOverride(const RetailTestCommands::Context&)
 	ini.loadText("per-game-state", text, INI_LOAD_OVERWRITE, "ExperienceLevel", ExperienceLevelStore::parseScalarTable);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPerGameStateTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("per-game-state", perGameState);
 	registerAction("scalar-override", scalarOverride);
-#endif
 }
 }

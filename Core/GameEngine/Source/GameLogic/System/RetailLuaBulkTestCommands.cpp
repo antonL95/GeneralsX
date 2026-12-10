@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/Player.h"
@@ -349,15 +348,12 @@ void logModelCondition(const RetailTestCommands::Context& ctx)
 			static_cast<int>(ctx.playerName.size()), ctx.playerName.data(), object->getLogicModelConditions().test(flag));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaBulkTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-bulk", runBulk);
 	registerAction("lua-bulk-model-condition", logModelCondition);
-#endif
 }
 }

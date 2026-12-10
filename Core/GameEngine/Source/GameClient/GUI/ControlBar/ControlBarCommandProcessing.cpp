@@ -854,17 +854,6 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			break;
 		}
 
-#ifdef ALLOW_SURRENDER
-		// ------------------------------------------------------------------------------------------------
-		case GUI_COMMAND_POW_RETURN_TO_PRISON:
-		{
-
-			TheMessageStream->appendMessage( GameMessage::MSG_RETURN_TO_PRISON );
-			break;
-
-		}
-#endif
-
 		//---------------------------------------------------------------------------------------------
 		case GUI_COMMAND_BEACON_DELETE:
 		{

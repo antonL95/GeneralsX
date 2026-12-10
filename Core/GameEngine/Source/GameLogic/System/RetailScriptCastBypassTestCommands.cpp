@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -114,13 +113,11 @@ void countBypassMarkers(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST script-cast-count frame=%u markers=%d\n", ctx.frame, count);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptCastBypassTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("script-cast-disable", setBypassDisabled);
 	registerAction("script-cast-player", castPlayer);
 	registerAction("script-cast-ai-btn", castCommandButton);
@@ -128,6 +125,5 @@ void registerRetailScriptCastBypassTestCommands()
 	registerAction("script-cast-map", castViaMapScript);
 	registerAction("script-cast-obj", castViaObjectScriptFlag);
 	registerAction("script-cast-count", countBypassMarkers);
-#endif
 }
 }

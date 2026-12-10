@@ -7965,13 +7965,6 @@ void ScriptEngine::removeAllSequentialScripts(Object *obj)
 		}
 		if (seqScript->m_objectID == id) {
 			it = removeSequentialScriptChain(it);
-
-#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
-			// TheSuperHackers @info Preserve the original (bugged) traversal behavior by skipping the next element, if any.
-			if (it != m_sequentialScripts.end()) {
-				++it;
-			}
-#endif
 		}
     else
 		  ++it;
@@ -8115,11 +8108,7 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		AIUpdateInterface *ai = obj ? obj->getAIUpdateInterface() : nullptr;
 		AIGroupPtr aigroup = (team ? TheAI->createGroup() : nullptr);
 		if (aigroup) {
-#if RETAIL_COMPATIBLE_AIGROUP
-			team->getTeamAsAIGroup(aigroup);
-#else
 			team->getTeamAsAIGroup(aigroup.Peek());
-#endif
 		}
 
 		if (ai || aigroup) {
@@ -8218,11 +8207,7 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 					} else if (team) {
 						// attempt to rebuild the aigroup, as it probably expired during the action execution
 						aigroup = (team ? TheAI->createGroup() : nullptr);
-#if RETAIL_COMPATIBLE_AIGROUP
-						team->getTeamAsAIGroup(aigroup);
-#else
 						team->getTeamAsAIGroup(aigroup.Peek());
-#endif
 					}
 
 					if (aigroup && aigroup->isIdle()) {
@@ -8991,11 +8976,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 	Int i;
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion stockVersion = 5;
-#else
-	const XferVersion stockVersion = 6;
-#endif
 	const XferVersion currentVersion = RetailFileLayers::enabled() ? 9 : stockVersion;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );

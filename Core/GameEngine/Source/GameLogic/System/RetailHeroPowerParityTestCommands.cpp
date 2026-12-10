@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
@@ -136,18 +135,15 @@ void inspectButton(const RetailTestCommands::Context& ctx, Bool toggle)
 		ctx.frame, ctx.targetName, ctx.argument, hero->getExperienceTracker()->getRank(), setName.str());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHeroPowerParityTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("hero-parity-begin", beginCase);
 	registerAction("hero-parity-clear", clearCase);
 	registerAction("hero-parity-profile", setProfile);
 	registerAction("hero-parity-button", [](const Context& ctx) { inspectButton(ctx, FALSE); });
 	registerAction("hero-parity-toggle", [](const Context& ctx) { inspectButton(ctx, TRUE); });
-#endif
 }
 }

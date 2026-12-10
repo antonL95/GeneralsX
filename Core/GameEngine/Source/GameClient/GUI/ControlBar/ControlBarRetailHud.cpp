@@ -58,14 +58,12 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "Common/AttributeModifierRules.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/RetailDetectionModules.h"
 
 #include "GameLogic/Module/StealthUpdate.h"
-#endif
 
 namespace
 {
@@ -465,7 +463,6 @@ void retailPalantirTooltip(GameWindow *, WinInstanceData *, UnsignedInt mouse)
 {
 	const Int x = mouse & 0xFFFF;
 	const Int y = mouse >> 16;
-#if !RTS_GENERALS
 	const GameWindow *counter = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("ControlBar.wnd:CommandPoints"));
 	const Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
 	if (counter && player)
@@ -486,7 +483,6 @@ void retailPalantirTooltip(GameWindow *, WinInstanceData *, UnsignedInt mouse)
 			}
 		}
 	}
-#endif
 	if (!RetailHeroBar::showTooltip(x, y))
 		RetailEdges::showTooltip(x, y);
 }
@@ -880,7 +876,6 @@ CommandAvailability ControlBar::getRetailButtonAvailability(GameWindow *window) 
 
 namespace
 {
-#if !RTS_GENERALS
 AutoAbilityBehavior* retailAutoAbility(const GameWindow* window, Drawable* selected)
 {
 	Object* object = selected ? selected->getObject() : nullptr;
@@ -890,30 +885,22 @@ AutoAbilityBehavior* retailAutoAbility(const GameWindow* window, Drawable* selec
 		return nullptr;
 	return AutoAbilityBehavior::find(object, button->getSpecialPowerTemplate());
 }
-#endif
 }
 
 Bool ControlBar::hasRetailAutoAbility(const GameWindow* window) const
 {
-#if !RTS_GENERALS
 	return retailAutoAbility(window, m_currentSelectedDrawable) != nullptr;
-#else
-	return FALSE;
-#endif
 }
 
 Bool ControlBar::isRetailAutoAbilityOn(const GameWindow* window) const
 {
-#if !RTS_GENERALS
 	if (const AutoAbilityBehavior* behavior = retailAutoAbility(window, m_currentSelectedDrawable))
 		return behavior->isAutoActive();
-#endif
 	return FALSE;
 }
 
 Bool ControlBar::toggleRetailAutoAbility(const GameWindow* window)
 {
-#if !RTS_GENERALS
 	if (!retailAutoAbility(window, m_currentSelectedDrawable))
 		return FALSE;
 	const Object* source = m_currentSelectedDrawable->getObject();
@@ -928,7 +915,6 @@ Bool ControlBar::toggleRetailAutoAbility(const GameWindow* window)
 		msg->appendIntegerArgument(slot);
 		return TRUE;
 	}
-#endif
 	return FALSE;
 }
 
@@ -954,7 +940,6 @@ Int ControlBar::getRetailCommandCost(const CommandButton *command, const GameWin
 	switch (command->getCommandType())
 	{
 		case GUI_COMMAND_UNIT_BUILD:
-#if !RTS_GENERALS
 			if (const ThingTemplate* unit = command->getThingTemplate())
 			{
 				const auto* production = obj->getProductionUpdateInterface();
@@ -962,7 +947,6 @@ Int ControlBar::getRetailCommandCost(const CommandButton *command, const GameWin
 				if (production && production->getUnitPriceOverride(unit, price))
 					return price.cost;
 			}
-#endif
 			[[fallthrough]];
 		case GUI_COMMAND_DOZER_CONSTRUCT:
 			return command->getThingTemplate() ? command->getThingTemplate()->calcCostToBuild(player) : -1;
@@ -972,12 +956,10 @@ Int ControlBar::getRetailCommandCost(const CommandButton *command, const GameWin
 		case GUI_COMMAND_REVIVE:
 		{
 			const ThingTemplate *hero = getRetailHero(window);
-#if !RTS_GENERALS
 			const auto* production = obj->getProductionUpdateInterface();
 			HeroRules::Price price;
 			if (hero && production && production->getUnitPriceOverride(hero, price))
 				return price.cost;
-#endif
 			return hero ? HeroRoster::price(player, hero).cost : -1;
 		}
 		default:
@@ -1705,12 +1687,10 @@ CommandAvailability ControlBar::getRetailCommandAvailability(const CommandButton
 		case GUI_COMMAND_PUSH_VISIBLE_COMMAND_RANGE:
 		case GUI_COMMAND_POP_VISIBLE_COMMAND_RANGE:
 			return COMMAND_AVAILABLE;
-#if !RTS_GENERALS
 		case GUI_COMMAND_WAKE_AUTO_PICKUP:
 			return AutoPickUpUpdate::canUseButton(obj, command) ? COMMAND_AVAILABLE : COMMAND_RESTRICTED;
 		case GUI_COMMAND_BLOODTHIRSTY:
 			return BloodthirstyUpdate::find(obj) ? COMMAND_AVAILABLE : COMMAND_RESTRICTED;
-#endif
 		case GUI_COMMAND_ONE_RING:
 			return obj && obj->getStealth() && obj->getStealth()->canToggleRing() ?
 				COMMAND_AVAILABLE : COMMAND_RESTRICTED;
@@ -1764,7 +1744,6 @@ CBCommandStatus ControlBar::processRetailCommand(const CommandButton *command, G
 {
 	switch (command->getCommandType())
 	{
-#if !RTS_GENERALS
 		case GUI_COMMAND_WAKE_AUTO_PICKUP:
 		{
 			const Object* source = obj ? obj : getRetailSelection();
@@ -1777,7 +1756,6 @@ CBCommandStatus ControlBar::processRetailCommand(const CommandButton *command, G
 			msg->appendIntegerArgument(-1);
 			return CBC_COMMAND_USED;
 		}
-#endif
 		case GUI_COMMAND_ONE_RING:
 		{
 			const Int slot = getRetailSlot(control);
@@ -1809,13 +1787,11 @@ CBCommandStatus ControlBar::processRetailCommand(const CommandButton *command, G
 			msg->appendObjectIDArgument(source->getID());
 			return CBC_COMMAND_USED;
 		}
-#if !RTS_GENERALS
 		case GUI_COMMAND_BLOODTHIRSTY:
 			if (!BloodthirstyUpdate::find(obj) || !TheInGameUI)
 				return CBC_COMMAND_NOT_USED;
 			TheInGameUI->setGUICommand(command);
 			return CBC_COMMAND_USED;
-#endif
 		case GUI_COMMAND_CANCEL_NEIGHBORHOOD:
 			if (!WallHubBehavior::canCancelSpan(obj))
 				return CBC_COMMAND_NOT_USED;
@@ -1983,10 +1959,8 @@ const CommandButton* CommandButton::resolveRetailToggleButton(const Object* obj)
 			if (update && update->isPowerCurrentlyInUse(this))
 				return toggleBtn;
 		}
-#if !RTS_GENERALS
 		if (ToggleHiddenSpecialAbilityUpdate::timerProgress(obj, m_specialPower) >= 0.0f)
 			return toggleBtn;
-#endif
 		const SpecialPowerModuleInterface* primaryMod = obj->getSpecialPowerModule(m_specialPower);
 		const SpecialPowerTemplate* togglePower = toggleBtn->getSpecialPowerTemplate();
 		const SpecialPowerModuleInterface* toggleMod = togglePower ? obj->getSpecialPowerModule(togglePower) : nullptr;
@@ -2150,14 +2124,12 @@ Real ControlBar::getRetailRecharge(const GameWindow *window) const
 		(effective->getCommandType() != GUI_COMMAND_SPECIAL_POWER &&
 		 effective->getCommandType() != GUI_COMMAND_SPECIAL_POWER_TOGGLE))
 		return -1.0f;
-#if !RTS_GENERALS
 	if (obj)
 	{
 		const Real effect = ToggleHiddenSpecialAbilityUpdate::timerProgress(obj, effective->getSpecialPowerTemplate());
 		if (effect >= 0.0f)
 			return effect;
 	}
-#endif
 	SpecialPowerModuleInterface *power = obj ? obj->getSpecialPowerModule(effective->getSpecialPowerTemplate()) : nullptr;
 	if (!power || power->isReady())
 		return -1.0f;

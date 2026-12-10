@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -136,10 +135,3 @@ void runStallWatch(unsigned int frame)
 	}
 }
 }
-#else
-namespace RetailTestCommands
-{
-void registerRetailStallWatchTestCommands() {}
-void runStallWatch(unsigned int) {}
-}
-#endif

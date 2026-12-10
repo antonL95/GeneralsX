@@ -12,12 +12,6 @@ if(UNIX)
     target_include_directories(zi_always INTERFACE "CompatLib/Include")
 endif()
 
-target_compile_definitions(zi_always INTERFACE
-    RTS_ZEROHOUR=1
-)
-target_compile_definitions(zi_always_no_pch INTERFACE
-    RTS_ZEROHOUR=1
-)
 target_link_libraries(zi_gameengine_include INTERFACE
     corei_gameengine_include
 )

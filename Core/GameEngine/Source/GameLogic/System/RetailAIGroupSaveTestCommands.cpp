@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Team.h"
@@ -60,15 +59,12 @@ void probe(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "\n");
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAIGroupSaveTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("aigroup-save-order", order);
 	registerAction("aigroup-save-probe", probe);
-#endif
 }
 }

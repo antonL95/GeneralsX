@@ -181,7 +181,6 @@ void registerRetailParticleTestCommands()
 	registerAction("particle-water-fx", dispatchParticleCommand);
 	registerAction("particle-weather", dispatchParticleCommand);
 	registerAction("particle-bone-sample", dispatchParticleCommand);
-#if !RTS_GENERALS
 	registerAction("particle-condition", [](const Context& ctx) {
 		if (Object* object = ctx.source)
 		{
@@ -191,6 +190,5 @@ void registerRetailParticleTestCommands()
 				object->setModelConditionState(MODELCONDITION_CREATE_A_HERO_02);
 		}
 	});
-#endif
 }
 }

@@ -11,7 +11,6 @@
 #include <string>
 #include <string_view>
 
-#if !RTS_GENERALS
 namespace
 {
 bool matches(std::string_view filter, const char* value)
@@ -50,14 +49,11 @@ void dumpWorld(const RetailTestCommands::Context& ctx)
 		std::fclose(out);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailProbeWorldTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("probe-world", dumpWorld);
-#endif
 }
 }

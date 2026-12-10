@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #define DEFINE_DEATH_NAMES
 #include <cstdio>
 #include <string_view>
@@ -112,19 +111,16 @@ void runRetailPackage20TestCommand(std::string_view action, Object* source, Obje
 			source->isEffectivelyDead() && damage ? TheDeathNames[damage->in.m_deathType] : "-");
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage20TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg20-", [](const Context& ctx) {
 		Object* source = ctx.requireObject();
 		if (!source)
 			return;
 		runRetailPackage20TestCommand(ctx.action, source, ctx.target, ctx.argument, ctx.position, ctx.frame);
 	});
-#endif
 }
 }

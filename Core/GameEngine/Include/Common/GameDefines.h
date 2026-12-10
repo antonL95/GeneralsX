@@ -19,134 +19,6 @@
 #pragma once
 #include "WWLib/WWDefines.h"
 
-#ifndef PRESERVE_BUILDING_RESUMPTION_DELAY
-#define PRESERVE_BUILDING_RESUMPTION_DELAY (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_HARDCODED_BLACK_LOTUS_CASH_HACK
-#define PRESERVE_HARDCODED_BLACK_LOTUS_CASH_HACK (1)
-#endif
-
-#ifndef PRESERVE_MULTI_CRATE_PICKUP
-#define PRESERVE_MULTI_CRATE_PICKUP (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_NO_XP_FROM_FLAME_KILLS
-#define PRESERVE_NO_XP_FROM_FLAME_KILLS (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_NO_XP_FROM_OCL_KILLS
-#define PRESERVE_NO_XP_FROM_OCL_KILLS (1)
-#endif
-
-#ifndef PRESERVE_NO_XP_FROM_POISON_KILLS
-#define PRESERVE_NO_XP_FROM_POISON_KILLS (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION
-#define PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_RADAR_WARNING_SUPPRESSION
-#define PRESERVE_RADAR_WARNING_SUPPRESSION (1)
-#endif
-
-#ifndef PRESERVE_STRUCTURE_STEALTH_DURING_REPAIR
-#define PRESERVE_STRUCTURE_STEALTH_DURING_REPAIR (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_TUNNEL_HEAL_STACKING
-#define PRESERVE_TUNNEL_HEAL_STACKING (1)
-#endif
-
-#ifndef PRESERVE_UNRELIABLE_FIRESTORMS
-#define PRESERVE_UNRELIABLE_FIRESTORMS (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_SNIPING_EMPTY_STINGER_SITES
-#define PRESERVE_SNIPING_EMPTY_STINGER_SITES (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_RETAIL_SCRIPTED_CAMERA
-#define PRESERVE_RETAIL_SCRIPTED_CAMERA (0) // Retain scripted camera behavior present in retail Generals 1.08 and Zero Hour 1.04
-#endif
-
-// GeneralsX @refactor stm 28/08/2026 Import the retail-particle compatibility switch.
-// Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3172
-#ifndef PRESERVE_RETAIL_PARTICLES
-#define PRESERVE_RETAIL_PARTICLES (1) // Preserve original look of particles present in retail Generals 1.08 and Zero Hour 1.04
-#endif
-
-#ifndef PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_SEARCH
-#define PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_SEARCH (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-#ifndef PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_DAMAGE
-#define PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_DAMAGE (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
-#endif
-
-// Whether to preserve the 1.41x speed discrepancy between straight and diagonal movements of all objects that move via a Locomotor.
-// Set this to 0 when world objects need to move at consistent speed in all directions.
-#ifndef PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY
-#define PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY (1)
-#endif
-
-// Whether to preserve the harmonic mean of the straight and diagonal speeds of the original forward speed discrepancy bug.
-// The locomotor speeds from the INI files are effectively scaled up a bit so that on average the world objects travel at comparable speeds.
-// Set this to 0 when speeds are set correctly by INI settings (recommended).
-#ifndef PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE
-#define PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE (1)
-#endif
-
-// Whether to preserve the 1.41x speed discrepancy between straight and diagonal movements of all objects during cinematics.
-// Is mostly relevant for the original campaign missions.
-#ifndef PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS
-#define PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS (1)
-#endif
-
-
-// Note: Retail compatibility must not be broken before this project officially does.
-// Use RETAIL_COMPATIBLE_CRC, RETAIL_COMPATIBLE_DATA and RETAIL_COMPATIBLE_XFER_SAVE to guard breaking changes.
-
-#ifndef RETAIL_COMPATIBLE_CRC
-#define RETAIL_COMPATIBLE_CRC (0) // Game is expected to be CRC compatible with retail Generals 1.08, Zero Hour 1.04
-#endif
-
-#ifndef RETAIL_COMPATIBLE_DATA
-#define RETAIL_COMPATIBLE_DATA (1) // Game and tool data files are expected to be compatible with retail Generals 1.08 and Zero Hour 1.04
-#endif
-
-#ifndef RETAIL_COMPATIBLE_XFER_SAVE
-#define RETAIL_COMPATIBLE_XFER_SAVE (1) // Game is expected to be Xfer Save compatible with retail Generals 1.08, Zero Hour 1.04
-#endif
-
-// This is here to easily toggle between the retail compatible with fixed pathfinding fallback and pure fixed pathfinding mode
-#ifndef RETAIL_COMPATIBLE_PATHFINDING
-#define RETAIL_COMPATIBLE_PATHFINDING (0)
-#endif
-
-// This is here to easily toggle between the retail compatible pathfinding memory allocation and the new static allocated data mode
-#ifndef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
-#define RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION (0)
-#endif
-
-#ifndef RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM
-#define RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM (0) // Use the original circle fill algorithm, which is more efficient but less accurate
-#endif
-
-// Disable non retail fixes in the networking, such as putting more data per UDP packet
-#ifndef RETAIL_COMPATIBLE_NETWORKING
-#define RETAIL_COMPATIBLE_NETWORKING (0)
-#endif
-
-// This is essentially synonymous for RETAIL_COMPATIBLE_CRC. There is a lot wrong with AIGroup, such as use-after-free, double-free, leaks,
-// but we cannot touch it much without breaking retail compatibility. Do not shy away from using massive hacks when fixing issues with AIGroup,
-// but put them behind this macro.
-
-#ifndef RETAIL_COMPATIBLE_AIGROUP
-#define RETAIL_COMPATIBLE_AIGROUP (0) // AIGroup logic is expected to be CRC compatible with retail Generals 1.08, Zero Hour 1.04
-#endif
-
 #ifndef ENABLE_GAMETEXT_SUBSTITUTES
 #define ENABLE_GAMETEXT_SUBSTITUTES (1) // The code can provide substitute texts when labels and strings are missing in the STR or CSF translation file
 #endif
@@ -190,14 +62,6 @@
 #define ENABLE_TERRAIN_CONFORMING_PARTICLES (1)
 #endif
 
-// Enable obsolete code. This mainly refers to code that existed in Generals but was removed in GeneralsMD.
-// Disable and remove this when Generals and GeneralsMD are merged.
-#if RTS_GENERALS
-#ifndef USE_OBSOLETE_GENERALS_CODE
-#define USE_OBSOLETE_GENERALS_CODE (1)
-#endif
-#endif
-
 // Overwrite window settings until wnd data files are adapted or fixed.
 #ifndef ENABLE_GUI_HACKS
 #define ENABLE_GUI_HACKS (1)
@@ -215,19 +79,3 @@
 #define DEFAULT_DISPLAY_BIT_DEPTH   32
 #define DEFAULT_DISPLAY_WIDTH      1024 // The standard resolution this game was designed for
 #define DEFAULT_DISPLAY_HEIGHT     768 // The standard resolution this game was designed for
-
-
-// NON-TWEAKABLE DEFINES ARE DOWN HERE
-
-// Whether the retail forward speed is used unconditionally, for every object at all times.
-#define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY() \
-	(PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY || RETAIL_COMPATIBLE_CRC)
-
-// Whether the forward speed is scaled to a former averaged value.
-#define USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE() \
-	(PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE && !USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY())
-
-// Whether the retail forward speed is used for the duration of a cinematic event.
-// Is only meaningful when the retail forward speed discrepancy is not preserved and the forward speed is scaled.
-#define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS() \
-	(PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS && !USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY() && USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE())

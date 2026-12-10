@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
@@ -39,15 +38,12 @@ void logShellChecksum(const RetailTestCommands::Context &ctx)
 		std::fprintf(stderr, "TEST shell-crc %u %08X\n", ctx.frame, TheGameLogic->getCRC(CRC_RECALC));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailShellSetupTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("shell-setup", logShellSetup);
 	registerAction("shell-crc", logShellChecksum);
-#endif
 }
 }

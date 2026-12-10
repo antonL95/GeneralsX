@@ -36,11 +36,9 @@
 #include "GameLogic/WeaponSet.h"
 #include "GameLogic/WeaponSetFlags.h"
 #include "Lib/trig.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
-#endif
 
 #include <algorithm>
 #include <cmath>
@@ -50,7 +48,6 @@
 #include <string>
 #include <utility>
 
-#if !RTS_GENERALS
 Bool HordeContain::allowsBannerSpawn(const Object* horde)
 {
 	const Object* building = horde;
@@ -63,7 +60,6 @@ Bool HordeContain::allowsBannerSpawn(const Object* horde)
 			return (*module)->getUpgrade()->isAlreadyUpgraded();
 	return TRUE;
 }
-#endif
 
 namespace
 {
@@ -1041,9 +1037,7 @@ void HordeContain::createPayload()
 	const HordeContainModuleData* data = getHordeContainModuleData();
 	const HordeLayout& layout = data->m_layout;
 	Object* horde = getObject();
-#if !RTS_GENERALS
 	RotwkModifierModules::applyHordeFormationModifiers( horde );
-#endif
 	const Int availableSlots = std::max(0, getContainMax()) - static_cast<Int>(getContainCount());
 
 	enableLoadSounds( FALSE );
@@ -1057,11 +1051,7 @@ void HordeContain::createPayload()
 			continue;
 		}
 		Object* member = TheThingFactory->newObject( memberTemplate, horde->getTeam() );
-#if RTS_GENERALS
-		OpenContain::addToContain(member);
-#else
 		OpenContain::addToContain(member, FALSE);
-#endif
 		const Coord3D position = getMemberPosition(member->getID(), FALSE);
 		member->setPosition(&position);
 		member->setOrientation(horde->getOrientation());
@@ -1072,20 +1062,16 @@ void HordeContain::createPayload()
 	if (RetailFileLayers::enabled())
 	{
 		onRankAdvanced(horde->getExperienceTracker()->getRank());
-#if !RTS_GENERALS
 		if (horde->getDrawable())
 			for (Object* member : getContainList())
 				if (member->getDrawable())
 					TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
-#endif
 	}
 }
 
 void HordeContain::suppressInitialPayload()
 {
-#if !RTS_GENERALS
 	RotwkModifierModules::applyHordeFormationModifiers(getObject());
-#endif
 	m_payloadCreated = TRUE;
 	m_initialPayloadPending = TRUE;
 }
@@ -1118,11 +1104,7 @@ void HordeContain::addProducedMember(Object* member)
 	if (!member)
 		return;
 	enableLoadSounds(FALSE);
-#if RTS_GENERALS
-	OpenContain::addToContain(member);
-#else
 	OpenContain::addToContain(member, FALSE);
-#endif
 	enableLoadSounds(TRUE);
 	if (member->getContainedBy() == getObject() && !isPendingMember(member->getID()))
 		m_pendingMembers.push_back(member->getID());
@@ -1171,20 +1153,12 @@ void HordeContain::assignMemberSlot( Object *rider )
 	}
 }
 
-#if RTS_GENERALS
-void HordeContain::onContaining(Object* rider)
-{
-	OpenContain::onContaining(rider);
-#else
 void HordeContain::onContaining(Object* rider, Bool wasSelected)
 {
 	rider->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_HORDE_MEMBER));
 	OpenContain::onContaining(rider, wasSelected);
-#endif
-#if !RTS_GENERALS
 	if( AttributeModifierHelper* helper = rider->getAttributeModifierHelper() )
 		helper->refreshDerived();
-#endif
 	rider->setStatus( getHordeContainModuleData()->m_objectStatusOfContained );
 	if (RetailFileLayers::enabled())
 	{
@@ -1243,11 +1217,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 	}
 }
 
-#if RTS_GENERALS
-Bool HordeContain::isPassengerAllowedToFire() const
-#else
 Bool HordeContain::isPassengerAllowedToFire(ObjectID) const
-#endif
 {
 	const Object* outer = RetailFileLayers::enabled() ? getObject()->getContainedBy() : nullptr;
 	return !outer || outer->getContain()->isPassengerAllowedToFire();
@@ -1563,7 +1533,6 @@ void HordeContain::loadPostProcess()
 			if (auto* banner = BannerCarrierUpdate::find(member))
 				banner->applyMorph(getBannerUnitType());
 		}
-#if !RTS_GENERALS
 	if (m_restoreBaseFormation)
 	{
 		Object* horde = getObject();
@@ -1587,7 +1556,6 @@ void HordeContain::loadPostProcess()
 			RotwkModifierModules::applyHordeFormationModifiers(horde);
 		}
 	}
-#endif
 	if (m_restoreBaseFormation || getHordeContainModuleData()->m_alternateFormation.isNotEmpty())
 	{
 		updateFormationModelConditions(getObject());
@@ -1721,14 +1689,10 @@ Bool HordeContain::beginBacking(const Object* source, Bool uncontrollable)
 		Coord3D goal{position.x + dx * scale, position.y + dy * scale, position.z};
 		goal.z = TheTerrainLogic->getLayerHeight(goal.x, goal.y, member->getLayer());
 		const UnsignedInt start = frame + delay;
-#if RTS_GENERALS
-		const Real speed = std::max(0.1f, ai->getCurLocomotorSpeed());
-#else
 		const Locomotor* locomotor = ai->getCurLocomotor();
 		const Real speed = locomotor ? locomotor->getBackingUpSpeed() : 0.0f;
 		if (!(speed > 0.0f))
 			continue;
-#endif
 		const double maxDeadline = std::numeric_limits<UnsignedInt>::max();
 		const double deadline = std::min(maxDeadline, static_cast<double>(start) + LOGICFRAMES_PER_SECOND + distance / speed);
 		m_backingMoves.emplace(member->getID(), BackingMove{goal, start, static_cast<UnsignedInt>(deadline)});
@@ -1815,10 +1779,8 @@ Bool HordeContain::addBannerCarrier(Bool feedback)
 	Object* anchor = getObject();
 	if (!RetailFileLayers::enabled() || anchor->isEffectivelyDead() || getBannerCarrier())
 		return FALSE;
-#if !RTS_GENERALS
 	if (!allowsBannerSpawn(anchor))
 		return FALSE;
-#endif
 	const auto* data = getHordeContainModuleData();
 	for (const AsciiString& name : data->m_bannerCarriersAllowed)
 	{
@@ -1828,11 +1790,7 @@ Bool HordeContain::addBannerCarrier(Bool feedback)
 		if (!type || !type->isKindOf(KINDOF_BANNER))
 			continue;
 		Object* banner = TheThingFactory->newObject(type, anchor->getTeam());
-#if RTS_GENERALS
-		OpenContain::addToContain(banner);
-#else
 		OpenContain::addToContain(banner, FALSE);
-#endif
 		if (banner->getContainedBy() != anchor)
 		{
 			TheGameLogic->destroyObject(banner);
@@ -1876,10 +1834,8 @@ void HordeContain::updateReplenishment()
 	const auto* data = findBannerData(type);
 	if (!data)
 		return;
-#if !RTS_GENERALS
 	if (!allowsBannerSpawn(getObject()))
 		return;
-#endif
 
 	const auto frame = TheGameLogic->getFrame();
 	if (std::any_of(getContainList().begin(), getContainList().end(), isAttackingMelee))
@@ -1934,11 +1890,7 @@ Object* HordeContain::replenishMember(const BannerCarrierUpdateModuleData& banne
 		if (!type)
 			continue;
 		Object* member = TheThingFactory->newObject(type, horde->getTeam());
-#if RTS_GENERALS
-		OpenContain::addToContain(member);
-#else
 		OpenContain::addToContain(member, FALSE);
-#endif
 		if (member->getContainedBy() != horde)
 		{
 			TheGameLogic->destroyObject(member);
@@ -1985,11 +1937,7 @@ Object* HordeContain::findAttackTarget(const Object* attacker, AbleToAttackType 
 		if (nearest && (distance > nearestDistance ||
 			(distance == nearestDistance && candidate->getID() >= nearest->getID())))
 			continue;
-#if RTS_ZEROHOUR
 		const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source, slot);
-#else
-		const auto result = attacker->getAbleToAttackSpecificObject(attackType, candidate, source);
-#endif
 		if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 		{
 			nearest = candidate;
@@ -2455,7 +2403,6 @@ void HordeContain::constrainGroundMovement(const Object* member, Coord3D& moveme
 		movement.x = movement.y = 0.0f;
 }
 
-#if RTS_ZEROHOUR
 Real HordeContain::getFormationWheelRate(Real radius) const
 {
 	const Coord3D& anchor = *getObject()->getPosition();
@@ -2476,7 +2423,6 @@ Real HordeContain::getFormationWheelRate(Real radius) const
 	}
 	return limit;
 }
-#endif
 
 void HordeContain::reassignSlotsByPosition()
 {
@@ -2792,13 +2738,9 @@ void HordeContain::setAlternateFormation(Bool alternate)
 	if (alternate == isAlternateFormation() || !canSetAlternateFormation(alternate))
 		return;
 
-#if !RTS_GENERALS
 	RotwkModifierModules::removeHordeFormationModifiers( getObject() );
-#endif
 	m_formationOverride = m_formationOverride ? nullptr : findAlternateFormation();
-#if !RTS_GENERALS
 	RotwkModifierModules::applyHordeFormationModifiers( getObject() );
-#endif
 	const HordeLayout& layout = getActiveFormation()->m_layout;
 	std::vector<ObjectID> members(layout.slots().size(), INVALID_ID);
 	std::vector<Coord2D> offsets(members.size(), Coord2D{0.0f, 0.0f});
@@ -2889,7 +2831,6 @@ void HordeContain::toggleWeaponSet(const WeaponSetFlags& flags, Bool enabled)
 		}
 }
 
-#if !RTS_GENERALS
 Bool HordeContain::splitHorde(std::vector<Object*>* results)
 {
 	Object* anchor = getObject();
@@ -3063,7 +3004,6 @@ Bool HordeContain::splitHorde(std::vector<Object*>* results)
 	TheGameLogic->destroyObject(anchor);
 	return TRUE;
 }
-#endif
 
 DisabledMaskType HordeContain::getDisabledTypesToProcess() const
 {

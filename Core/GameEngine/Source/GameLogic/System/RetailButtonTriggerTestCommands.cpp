@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -112,19 +111,16 @@ void reportPlayerUpgrade(const RetailTestCommands::Context& ctx)
 		player && upgrade && player->hasUpgradeComplete(upgrade));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailButtonTriggerTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("buttontrigger-points", addPoints);
 	registerAction("buttontrigger-buy", buyFromStore);
 	registerAction("buttontrigger-book", reportBookPower);
 	registerAction("buttontrigger-upgrade", queueUpgradeButton);
 	registerAction("buttontrigger-power", reportObjectPower);
 	registerAction("buttontrigger-player-upgrade", reportPlayerUpgrade);
-#endif
 }
 }

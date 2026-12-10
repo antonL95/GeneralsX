@@ -57,11 +57,7 @@ enum WeaponSetType CPP_11(: Int);
 enum WeaponLockType CPP_11(: Int);
 enum SpecialPowerType CPP_11(: Int);
 
-#if RETAIL_COMPATIBLE_AIGROUP
-typedef AIGroup* AIGroupPtr;
-#else
 typedef RefCountPtr<AIGroup> AIGroupPtr;
-#endif
 
 typedef std::vector<ObjectID> VecObjectID;
 typedef VecObjectID::iterator VecObjectIDIt;
@@ -416,10 +412,6 @@ enum AICommandType CPP_11(: Int)	// Stored in save file, do not reorder/renumber
 	AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM,
 	AICMD_HUNT,
 	AICMD_REPAIR,
-#ifdef ALLOW_SURRENDER
-	AICMD_PICK_UP_PRISONER,
-	AICMD_RETURN_PRISONERS,
-#endif
 	AICMD_RESUME_CONSTRUCTION,
 	AICMD_GET_HEALED,
 	AICMD_GET_REPAIRED,
@@ -746,24 +738,6 @@ public:
 		aiDoCommand(&parms);
 	}
 
-#ifdef ALLOW_SURRENDER
-	inline void aiPickUpPrisoner( Object *obj, CommandSourceType cmdSource )
-	{
-		AICommandParms parms( AICMD_PICK_UP_PRISONER, cmdSource );
-		parms.m_obj = obj;
-		aiDoCommand( &parms );
-	}
-#endif
-
-#ifdef ALLOW_SURRENDER
-	inline void aiReturnPrisoners( Object *prison, CommandSourceType cmdSource )
-	{
-		AICommandParms parms( AICMD_RETURN_PRISONERS, cmdSource );
-		parms.m_obj = prison;
-		aiDoCommand( &parms );
-	}
-#endif
-
 	void aiResumeConstruction( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_RESUME_CONSTRUCTION, cmdSource);
@@ -994,11 +968,9 @@ public:
 	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override;
 
-#if !RETAIL_COMPATIBLE_AIGROUP
 	void Add_Ref() const { m_refCount.Add_Ref(); }
 	void Release_Ref() const { m_refCount.Release_Ref(destroy, this); }
 	UnsignedShort Num_Refs() const { return m_refCount.Num_Refs(); }
-#endif
 
 	void groupMoveToPosition( const Coord3D *pos, Bool addWaypoint, CommandSourceType cmdSource );
 
@@ -1044,16 +1016,9 @@ public:
 	void groupDoSpecialPower( UnsignedInt specialPowerID, UnsignedInt commandOptions );
 	void groupDoSpecialPowerAtObject( UnsignedInt specialPowerID, Object *object, UnsignedInt commandOptions );
 	void groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const Coord3D *location, Real angle, const Object *object, UnsignedInt commandOptions );
-#ifdef ALLOW_SURRENDER
-	void groupSurrender( const Object *objWeSurrenderedTo, Bool surrender, CommandSourceType cmdSource );
-#endif
 	void groupCheer( CommandSourceType cmdSource );
 	void groupSell( CommandSourceType cmdSource );
 	void groupToggleOvercharge( CommandSourceType cmdSource );
-#ifdef ALLOW_SURRENDER
-	void groupPickUpPrisoner( Object *prisoner, CommandSourceType cmdSource );	///< pick up prisoner
-	void groupReturnToPrison( Object *prison, CommandSourceType cmdSource );		///< return to prison
-#endif
 	void groupCombatDrop( Object *target, const Coord3D& pos, CommandSourceType cmdSource );
 	void groupDoCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource );
 	void groupDoCommandButtonAtPosition( const CommandButton *commandButton, const Coord3D *pos, CommandSourceType cmdSource );
@@ -1130,12 +1095,10 @@ private:
 	friend class AI;
 	AIGroup();
 
-#if !RETAIL_COMPATIBLE_AIGROUP
 	static void destroy(AIGroup* self)
 	{
 		TheAI->destroyGroup(self);
 	}
-#endif
 
 	void recompute();									///< recompute various group info, such as speed, leader, etc
 
@@ -1145,9 +1108,7 @@ private:
 	Real m_speed;														///< maximum speed of group (slowest member)
 	Bool m_dirty;														///< "dirty bit" - if true then group speed, leader, needs recompute
 
-#if !RETAIL_COMPATIBLE_AIGROUP
 	RefCountValue<UnsignedShort> m_refCount; ///< the reference counter
-#endif
 
 	UnsignedInt m_id;												///< the unique ID of this group
 	Path *m_groundPath;											///< Group ground path.

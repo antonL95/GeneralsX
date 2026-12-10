@@ -36,7 +36,6 @@
 #include <utility>
 #include <vector>
 
-#if !RTS_GENERALS
 namespace
 {
 struct FeatureCase
@@ -373,18 +372,15 @@ void RetailFeatureTestCommands::recordUnitPurchase(const Object& producer, const
 			feature.cost = withdrawn;
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailFeatureTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("feature-neutral", neutral);
 	registerAction("feature-queuebutton", queueButton);
 	registerAction("feature-case", registerCase);
 	registerAction("feature-row", reportCase);
 	registerAction("feature-upgrade", reportUpgrade);
-#endif
 }
 }

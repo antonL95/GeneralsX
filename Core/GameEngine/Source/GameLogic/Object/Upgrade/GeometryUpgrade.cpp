@@ -29,15 +29,11 @@ Bool affectsGeometry(const GeometryUpgradeModuleData& upgrade, const AsciiString
 Bool isActive(const ThingTemplate::GeometryDetails& details, const std::vector<const GeometryUpgradeModuleData*>& upgrades,
 	[[maybe_unused]] const Object* object = nullptr)
 {
-#if !RTS_GENERALS
 	if (object && object->testStatus(OBJECT_STATUS_BOOKENDING))
 		return details.name.compareNoCase("Bookend") == 0;
-#endif
 	Bool active = details.active;
-#if !RTS_GENERALS
 	if (object)
 		active = object->getLuaGeometryActive(details.name, active);
-#endif
 	for (const auto* upgrade : upgrades)
 	{
 		if (containsGeometry(upgrade->m_showGeometry, details.name))
@@ -212,11 +208,7 @@ Bool GeometryUpgrade::collectCollisionParts(const Object& object, std::vector<Co
 	const Bool upgraded = !upgrades.empty() && (hasUpgrade(primary) ||
 		std::any_of(data.additionalGeometries.begin(), data.additionalGeometries.end(),
 			[&](const auto& geometry) { return hasUpgrade(geometry.details); }));
-#if !RTS_GENERALS
 	const Bool adjusted = upgraded || object.hasLuaGeometryOverrides() || object.testStatus(OBJECT_STATUS_BOOKENDING);
-#else
-	const Bool adjusted = upgraded;
-#endif
 	const GeometryInfo& baseShape = definition->getTemplateGeometryInfo();
 	const GeometryInfo& currentShape = object.getGeometryInfo();
 	if (!adjusted && (!hasAuthoredParts || currentShape.getGeomType() != baseShape.getGeomType() ||
@@ -281,7 +273,6 @@ Bool GeometryUpgrade::collectLocalShapes(const Object& object, std::vector<Local
 	return TRUE;
 }
 
-#if !RTS_GENERALS
 void GeometryUpgrade::refreshLuaBounds(Object& object)
 {
 	const ThingTemplate* definition = object.getTemplate();
@@ -298,7 +289,6 @@ void GeometryUpgrade::refreshLuaBounds(Object& object)
 		include(geometry.shape, geometry.details);
 	setGeometryBounds(object, bounds);
 }
-#endif
 
 thread_local const GeometryUpgrade::ScopedPathfindDeferral* GeometryUpgrade::ScopedPathfindDeferral::s_current = nullptr;
 
@@ -327,9 +317,7 @@ void GeometryUpgrade::upgradeImplementation()
 	const ThingTemplate* definition = object->getTemplate();
 	const auto& retail = definition->getRotWKObjectData();
 	const auto* data = getGeometryUpgradeModuleData();
-#if !RTS_GENERALS
 	object->applyUpgradeAnimation(data->m_animation);
-#endif
 	const auto upgrades = activeUpgrades(*object, this);
 
 	Bool affectsBounds = FALSE;

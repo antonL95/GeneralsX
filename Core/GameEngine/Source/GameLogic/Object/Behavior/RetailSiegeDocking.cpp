@@ -781,7 +781,6 @@ void SiegeDeployHordeSpecialPower::doSpecialPowerAtObject(Object* target, Unsign
 		if (tracker->getExperienceSink() == getObject()->getID())
 			tracker->setExperienceSink(INVALID_ID);
 		markSpecialPowerTriggered(target->getPosition());
-#if !RTS_GENERALS
 		std::vector<Object*> results;
 		if (!horde->splitHorde(&results))
 			return;
@@ -792,7 +791,6 @@ void SiegeDeployHordeSpecialPower::doSpecialPowerAtObject(Object* target, Unsign
 			if (auto* ai = dynamic_cast<HordeAIUpdate*>(result->getAI()))
 				ai->startSiegeDeployment(member->getID(), target->getID());
 		}
-#endif
 		return;
 	}
 	Object* carrier = findCarrier(target);

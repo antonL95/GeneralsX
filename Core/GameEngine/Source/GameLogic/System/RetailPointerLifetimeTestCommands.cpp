@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -57,18 +56,15 @@ void skirmishEnemy(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST skirmish-enemy frame=%u player=%d\n", ctx.frame, enemy ? enemy->getPlayerIndex() : -1);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPointerLifetimeTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("radar-dead-object", radarDeadObject);
 	registerAction("named-object-renamed-dies", namedObjectRenamedDies);
 	registerAction("radar-dead-probe", radarDeadProbe);
 	registerAction("named-object-probe", namedObjectProbe);
 	registerAction("skirmish-enemy", skirmishEnemy);
-#endif
 }
 }

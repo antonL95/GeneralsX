@@ -520,11 +520,9 @@ public:
 
 	virtual void updateSubObjects() override;
 	virtual void showSubObject( const AsciiString& name, Bool show ) override;
-#if !RTS_GENERALS
 	void showSubObjectForCurrentModel(const AsciiString& name, Bool show) override;
 	Bool getTemporarySubObjectHidden(const AsciiString& name, Bool& hidden) const;
 	void setClientLuaSubObjectHidden(const AsciiString& name, Bool hidden) override;
-#endif
 	Bool getSubObjectHidden(const AsciiString& name, Bool& hidden) const
 	{
 		for (const auto& entry : m_subObjectVec)
@@ -570,9 +568,7 @@ protected:
 	Bool claimsPersistentSlot(const ParticleSysBoneInfo& attachment);
 	void doHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec);
 	Bool setSubObjectHidden(const AsciiString& name, Bool hidden, Real opacity = -1.0f);
-#if !RTS_GENERALS
 	void applyRetailSubObjectFades();
-#endif
 	virtual void adjustTransformMtx(Matrix3D& mtx) const;
 
 	Real getCurAnimDistanceCovered() const;
@@ -697,10 +693,8 @@ public:
 protected:
 	ParticleSystemIDVec						m_particleSystemIDs;							///< The ID numbers of the particle systems currently running.
 	std::vector<ModelConditionInfo::HideShowSubObjInfo>		m_subObjectVec;
-#if !RTS_GENERALS
 	std::vector<ModelConditionInfo::HideShowSubObjInfo> m_temporarySubObjects;
 	std::vector<ModelConditionInfo::HideShowSubObjInfo> m_clientLuaSubObjects;
-#endif
 	Bool													m_hideHeadlights;
 	Bool													m_hasHeadlights;								///< the model has a HEADLIGHT sub-object
 	W3DDynamicLight*										m_headlightDynamicLight;						///< native dynamic light for active headlights

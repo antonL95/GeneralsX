@@ -126,9 +126,6 @@ void AIPlayer::onStructureProduced( Object *factory, Object *bldg )
 		d.setAsciiString(TheKey_objectName, info->getBuildingName());
 		d.setAsciiString(TheKey_objectScriptAttachment, info->getScript());
 		// TheSuperHackers @bugfix bobtista 31/10/2025 Preserve scaffold health when AI building construction completes instead of resetting to initial health.
-#if RETAIL_COMPATIBLE_CRC
-		d.setInt(TheKey_objectInitialHealth, info->getHealth());
-#endif
 		d.setBool(TheKey_objectUnsellable, info->getUnsellable());
 
 		info->setUnderConstruction(false);
@@ -469,9 +466,6 @@ Object *AIPlayer::buildStructureNow(const ThingTemplate *bldgPlan, BuildListInfo
 		d.setAsciiString(TheKey_objectName, info->getBuildingName());
 		d.setAsciiString(TheKey_objectScriptAttachment, info->getScript());
 		// TheSuperHackers @bugfix bobtista 31/10/2025 Preserve scaffold health when AI building construction completes instead of resetting to initial health.
-#if RETAIL_COMPATIBLE_CRC
-		d.setInt(TheKey_objectInitialHealth, info->getHealth());
-#endif
 		d.setBool(TheKey_objectUnsellable, info->getUnsellable());
 
 		bldg->updateObjValuesFromMapProperties(&d);
@@ -909,11 +903,7 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 		if (!theGroup) {
 			return;
 		}
-#if RETAIL_COMPATIBLE_AIGROUP
-		team->getTeamAsAIGroup(theGroup);
-#else
 		team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
 		Region2D bounds;
@@ -941,11 +931,7 @@ Bool AIPlayer::isSupplySourceAttacked()
 	// TheSuperHackers @bugfix WebbontheWeb 27/09/2026 No longer scans for supply source attacks for just the last 10 frames.
 	// A prior EA comment indicated that the intent was to look for 10 seconds into the attack history.
 	const Int RefreshRate = 10;
-#if RETAIL_COMPATIBLE_CRC
-	const Int ScanWindow = 10;
-#else
 	const Int ScanWindow = 10 * LOGICFRAMES_PER_SECOND;
-#endif
 	UnsignedInt curFrame = TheGameLogic->getFrame();
 	if (curFrame==0) {
 		m_supplySourceAttackCheckFrame = curFrame + RefreshRate;
@@ -1069,15 +1055,6 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 	// To keep retail compatibility it needs to be set true in VS6 builds.
 #if defined(_MSC_VER) && _MSC_VER < 1300
 	Bool supplyTruck = true;
-
-#if RTS_GENERALS
-	// A special initialization case for the call site in SpawnBehavior::createSpawn
-	// to mimic the initialization behavior in the retail Generals binary.
-	if (TheGameLogic->m_onUnitProducedZeroInit)
-	{
-		supplyTruck = false;
-	}
-#endif
 
 #else
 	Bool supplyTruck = false;
@@ -3871,9 +3848,6 @@ void WorkOrder::loadPostProcess()
  */
 void AIPlayer::getPlayerStructureBounds(Region2D *bounds, Int playerNdx, Bool conservative)
 {
-#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @info In the Generals code, lo.y used to be uninitialized for both Region2D variables in this function.
-#endif
 	bounds->zero();
 
 	Player* pPlayer = ThePlayerList->getNthPlayer(playerNdx);

@@ -69,17 +69,13 @@ void W3DModuleFactory::init()
 		addModule( W3DHordeModelDraw );
 	}
 	addModule( W3DLaserDraw );
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
-#endif
 	addModule( W3DProjectileStreamDraw );
 	addModule( W3DRopeDraw );
 	addModule( W3DSupplyDraw );
 	addModule( W3DTankDraw );
 	addModule( W3DTruckDraw );
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 	addModule( W3DTreeDraw );
 	addModule( W3DPropDraw );
-#endif
 	if (registersRotwkModules())
 	{
 		addModule( W3DBuffDraw );

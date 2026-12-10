@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -172,13 +171,11 @@ void dragFormationPreviewDecals(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "\n");
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailDragFormationTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("drag-formation", dragFormation);
 	registerAction("drag-formation-state", dragFormationState);
 	registerAction("drag-formation-input", dragFormationInput);
@@ -187,6 +184,5 @@ void registerRetailDragFormationTestCommands()
 	registerAction("drag-formation-release", dragFormationRelease);
 	registerAction("drag-formation-preview", dragFormationPreview);
 	registerAction("drag-formation-preview-decals", dragFormationPreviewDecals);
-#endif
 }
 }

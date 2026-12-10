@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/ControlBar.h"
@@ -60,15 +59,12 @@ void dumpHudTooltip(const RetailTestCommands::Context &ctx)
 	TheMouse->dumpTooltip(ctx.frame);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailTooltipTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("ui-press", pressHudButton);
 	registerAction("ui-tooltip", dumpHudTooltip);
-#endif
 }
 }

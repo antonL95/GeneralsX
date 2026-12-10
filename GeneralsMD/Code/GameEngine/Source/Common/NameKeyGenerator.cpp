@@ -129,26 +129,6 @@ AsciiString NameKeyGenerator::keyToName(NameKeyType key)
 }
 
 //-------------------------------------------------------------------------------------------------
-#if RETAIL_COMPATIBLE_CRC
-#if RTS_ZEROHOUR
-// TheSuperHackers @bugfix Caball009 24/02/2026 Originally the game would hash three files
-// for the file exist cache of the file system in Zero Hour.
-// TheScienceStore and TheUpgradeCenter rely on having the exact same name key IDs across all clients.
-// That means that we still need to hash 3 dummy strings to keep the name key IDs synchronized with retail.
-void NameKeyGenerator::syncNameKeyID()
-{
-	nameToLowercaseKey("Data\\English\\Language9x.ini");
-	nameToLowercaseKey("Data\\Audio\\Tracks\\English\\GLA_02.mp3");
-	nameToLowercaseKey("Data\\Audio\\Tracks\\GLA_02.mp3");
-}
-#endif
-void NameKeyGenerator::verifyNameKeyID(UnsignedInt expectedNextID) const
-{
-	// this should only be called before the initialization of TheScienceStore and TheUpgradeCenter in GameEngine::init
-	DEBUG_ASSERTCRASH(expectedNextID == m_nextID,
-		("Retail client expects items to start with name key ID %d for unmodded files, but starts with %d", expectedNextID, m_nextID));
-}
-#endif
 
 void NameKeyGenerator::dumpIfRequested(const char* stage) const
 {

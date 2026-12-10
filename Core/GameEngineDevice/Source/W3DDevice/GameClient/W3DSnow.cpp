@@ -26,11 +26,9 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/assetmgr.h"
-#if !RTS_GENERALS
 #include "GameLogic/GameLogic.h"
 #include <cstdio>
 #include <cstdlib>
-#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -380,7 +378,6 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 {
 	m_totalRendered = 0;
 	renderPrecipitation(rinfo);
-#if !RTS_GENERALS
 	static const Bool traceWeather = std::getenv("GENERALSX_TEST_WEATHER_DRAW") != nullptr;
 	if (traceWeather && m_retailWeather && TheGameLogic)
 	{
@@ -391,7 +388,6 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 			TheWeatherSetting->m_snowTexture.str(), m_emitterSpacing, m_velocity);
 		std::fflush(stderr);
 	}
-#endif
 }
 
 void W3DSnowManager::renderPrecipitation(RenderInfoClass &rinfo)

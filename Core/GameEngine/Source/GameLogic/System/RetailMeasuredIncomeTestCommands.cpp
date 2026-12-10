@@ -15,7 +15,6 @@
 #include "GameLogic/Module/TerrainResourceBehavior.h"
 #include "GameLogic/Object.h"
 
-#if !RTS_GENERALS
 namespace
 {
 std::string s_incomeSceneId;
@@ -91,22 +90,17 @@ void incomeReportCommand(const RetailTestCommands::Context& ctx)
 	std::fclose(out);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void resetMeasuredIncomeWatch()
 {
-#if !RTS_GENERALS
 	clearIncomeState();
-#endif
 }
 
 void registerRetailMeasuredIncomeTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-income-watch", incomeWatchCommand);
 	registerAction("measured-income-report", incomeReportCommand);
-#endif
 }
 }

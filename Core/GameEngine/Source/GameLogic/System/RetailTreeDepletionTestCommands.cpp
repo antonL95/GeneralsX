@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <vector>
 
@@ -114,14 +113,11 @@ void handleTreeDepletion(const RetailTestCommands::Context& ctx)
 		listed ? TheTerrainLogic->getMapTreeBoxes(tree) : 0, listed && TheTerrainLogic->isMapTreeToppled(tree));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailTreeDepletionTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("tree-depletion-", handleTreeDepletion);
-#endif
 }
 }

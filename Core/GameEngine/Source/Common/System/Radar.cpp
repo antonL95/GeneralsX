@@ -1219,11 +1219,9 @@ Bool Radar::tryEvent( RadarEventType event, const Coord3D *pos, Bool jumpTo )
 			const Real distSquared = sqr(m_event[ i ].worldLoc.x - pos->x) + sqr(m_event[ i ].worldLoc.y - pos->y);
 
 			Bool isClose = distSquared <= closeEnoughDistanceSq;
-			#if PRESERVE_RADAR_WARNING_SUPPRESSION
 				// TheSuperHackers @tweak Preserve retail map-wide suppression for under attack events
 				// because otherwise they trigger way too frequent from cargo planes.
 				isClose |= (!retailAttack && event == RADAR_EVENT_UNDER_ATTACK);
-			#endif
 
 			if( isClose )
 			{
@@ -1391,11 +1389,7 @@ void Radar::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

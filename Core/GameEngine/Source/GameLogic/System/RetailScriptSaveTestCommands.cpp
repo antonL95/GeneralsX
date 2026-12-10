@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -150,17 +149,14 @@ void unload(const RetailTestCommands::Context& ctx)
 		transport->getContain()->getContainCount());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptSaveTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-save-music-set", setMusic);
 	registerAction("script-save-music-probe", probeMusic);
 	registerAction("script-save-load", load);
 	registerAction("script-save-unload", unload);
-#endif
 }
 }

@@ -73,9 +73,6 @@ const char* const DamageTypeFlags::s_bitNameList[] =
 	"STEALTHJET_MISSILES",
 	"MOLOTOV_COCKTAIL",
 	"COMANCHE_VULCAN",
-#if RTS_GENERALS
-	"FLESHY_SNIPER",
-#endif
 	"SUBDUAL_MISSILE",
 	"SUBDUAL_VEHICLE",
 	"SUBDUAL_BUILDING",
@@ -173,11 +170,7 @@ void DamageInfoInput::xfer( Xfer *xfer )
 {
 
 	// version
-#if RTS_GENERALS && RETAIL_COMPATIBLE_XFER_SAVE
-	XferVersion currentVersion = 1;
-#else
 	XferVersion currentVersion = 3;
-#endif
 
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );

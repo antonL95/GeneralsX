@@ -16,7 +16,6 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
 
-#if !RTS_GENERALS
 namespace
 {
 const char* measuredRowsPath()
@@ -113,14 +112,11 @@ void buttonsReportCommand(const RetailTestCommands::Context& ctx)
 		std::fclose(out);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMeasuredButtonsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-buttons", buttonsReportCommand);
-#endif
 }
 }

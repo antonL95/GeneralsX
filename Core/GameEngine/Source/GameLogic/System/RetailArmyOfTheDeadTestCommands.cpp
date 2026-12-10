@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 #include <vector>
@@ -46,14 +45,11 @@ void traceArmy(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailArmyOfTheDeadTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("army-of-the-dead-trace", traceArmy);
-#endif
 }
 }

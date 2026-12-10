@@ -100,9 +100,6 @@ AIUpdateModuleData::AIUpdateModuleData()
 		m_turretData[i] = nullptr;
 	m_autoAcquireEnemiesWhenIdle = 0;
 	m_moodAttackCheckRate = LOGICFRAMES_PER_SECOND * 2;
-#ifdef ALLOW_SURRENDER
-	m_surrenderDuration = LOGICFRAMES_PER_SECOND * 120;
-#endif
 
   m_forbidPlayerCommands = FALSE;
 	m_turretsLinked = FALSE;
@@ -149,9 +146,6 @@ const LocomotorTemplateVector* AIUpdateModuleData::findLocomotorTemplateVector(L
 		{ "AltTurret",									AIUpdateModuleData::parseTurret,	nullptr, offsetof(AIUpdateModuleData, m_turretData[1]) },
 		{ "AutoAcquireEnemiesWhenIdle", INI::parseBitString32, TheAutoAcquireEnemiesNames, offsetof(AIUpdateModuleData, m_autoAcquireEnemiesWhenIdle) },
 		{ "MoodAttackCheckRate",				INI::parseDurationUnsignedInt,		nullptr, offsetof(AIUpdateModuleData, m_moodAttackCheckRate) },
-#ifdef ALLOW_SURRENDER
-		{ "SurrenderDuration",					INI::parseDurationUnsignedInt,		nullptr, offsetof(AIUpdateModuleData, m_surrenderDuration) },
-#endif
     { "ForbidPlayerCommands",				INI::parseBool,										nullptr, offsetof(AIUpdateModuleData, m_forbidPlayerCommands) },
     { "TurretsLinked",							INI::parseBool,										nullptr, offsetof( AIUpdateModuleData, m_turretsLinked ) },
 		{ nullptr, nullptr, nullptr, 0 }
@@ -315,13 +309,6 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_turretSyncFlag = TURRET_INVALID;
 	m_attitude = ATTITUDE_NORMAL;
 	m_nextMoodCheckTime = 0;
-#ifdef ALLOW_DEMORALIZE
-	m_demoralizedFramesLeft = 0;
-#endif
-#ifdef ALLOW_SURRENDER
-	m_surrenderedFramesLeft = 0;
-	m_surrenderedPlayerIndex = -1;
-#endif
 	m_crateCreated = INVALID_ID;
 	m_tmpInt = 0;
 	m_doFinalPosition = FALSE;
@@ -360,53 +347,6 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 #endif
 }
-
-#ifdef ALLOW_SURRENDER
-//=============================================================================
-// Object::setSurrendered, and related methods ================================
-//=============================================================================
-void AIUpdateInterface::setSurrendered( const Object *objWeSurrenderedTo, Bool surrendered )
-{
-	if (surrendered)
-	{
-		Bool wasSurrendered = isSurrendered();
-
-		const AIUpdateModuleData* d = getAIUpdateModuleData();
-
-		if (m_surrenderedFramesLeft < d->m_surrenderDuration)
-			m_surrenderedFramesLeft = d->m_surrenderDuration;
-
-		const Player* playerWeSurrenderedTo = objWeSurrenderedTo ? objWeSurrenderedTo->getControllingPlayer() : nullptr;
-		m_surrenderedPlayerIndex = playerWeSurrenderedTo ? playerWeSurrenderedTo->getPlayerIndex() : -1;
-
-		if (!wasSurrendered)
-		{
-			//aiIdle(CMD_FROM_AI);
-			// srj sez: calling aiIdle() won't work, since we are probably "effectivelyDead"...
-			// meaning we won't respong to aiDoCommand! so go straight to the metal here:
-			getStateMachine()->clear();
-			getStateMachine()->setState( AI_IDLE );
-			setLastCommandSource(CMD_FROM_AI);
-
-			// Play our sound surrendered
-			AudioEventRTS surrenderSound = *getObject()->getTemplate()->getVoiceSurrender();
-			surrenderSound.setObjectID(getObject()->getID());
-			TheGameLogic->playSound(surrenderSound);
-		}
-	}
-	else
-	{
-		// GS During the act of surrendering, we dipped to 0 and then were manually set to have hit points.
-		// That made us alive but marked as Dead.  Gotta undo that.
-
-		getObject()->setEffectivelyDead( FALSE );
-
-		m_surrenderedFramesLeft = 0;
-		m_surrenderedPlayerIndex = -1;
-	}
-
-}
-#endif
 
 //=============================================================================
 void AIUpdateInterface::setGoalPositionClipped(const Coord3D* in, CommandSourceType cmdSource)
@@ -1061,9 +1001,6 @@ Object* AIUpdateInterface::checkForCrateToPickup()
 {
 	if (m_crateCreated != INVALID_ID)
 	{
-#if RETAIL_COMPATIBLE_CRC
-		m_crateCreated = INVALID_ID; // we have processed it, so clear it.
-#endif
 		Object* crate = TheGameLogic->findObjectByID(m_crateCreated);
 		m_crateCreated = INVALID_ID; // we have processed it, so clear it.
 		if (crate)
@@ -1083,41 +1020,6 @@ Object* AIUpdateInterface::checkForCrateToPickup()
 	}
 	return nullptr;
 }
-
-#ifdef ALLOW_SURRENDER
-//-------------------------------------------------------------------------------------------------
-void AIUpdateInterface::doSurrenderUpdateStuff()
-{
-	RELEASE_CRASH(("Read the comment in doSurrenderUpdateStuff"));
-
-	/*
-		If you ever re-enable this code, you must convert it to be
-		properly sleepy. It is crucial that we avoid requiring a call
-		to AIUpdate every frame just to support this. (srj)
-	*/
-
-	UnsignedInt prevSurrenderedFrames = m_surrenderedFramesLeft;
-
-	if (m_surrenderedFramesLeft > 0)
-		--m_surrenderedFramesLeft;
-
-	if (m_surrenderedFramesLeft > 0)
-		getObject()->setModelConditionState( MODELCONDITION_SURRENDER );
-	else
-		getObject()->clearModelConditionState( MODELCONDITION_SURRENDER );
-
-	//
-	// when we leave a surrendered state we give ourselves an idle command ... why you ask? Well
-	// during the surrender sequence we might have started moving towards a POW truck come
-	// to pick us up, but now we should stop and be all normal again
-	//
-	if( prevSurrenderedFrames > 0 && m_surrenderedFramesLeft == 0 )
-	{
-		m_surrenderedPlayerIndex = -1;
-		aiIdle( CMD_FROM_AI );
-	}
-}
-#endif
 
 //-------------------------------------------------------------------------------------------------
 void AIUpdateInterface::setQueueForPathTime(Int frames)
@@ -1478,20 +1380,6 @@ UpdateSleepTime AIUpdateInterface::update()
 		subMachineSleep = tmp;
 	if (RetailFileLayers::enabled())
 		subMachineSleep = std::min(subMachineSleep, updateRetailEngaged());
-
-#ifdef ALLOW_DEMORALIZE
-	RELEASE_CRASH(("If ALLOW_DEMORALIZE is ever defined, this code must be redone to do proper SLEEPY updates. (srj)"));
-	// update the demoralized frames if present
-	if( m_demoralizedFramesLeft > 0 )
-	{
-		setDemoralized( m_demoralizedFramesLeft - 1 );
-	}
-#endif
-
-#ifdef ALLOW_SURRENDER
-	RELEASE_CRASH(("If ALLOW_SURRENDER is ever defined, this code must be redone to do proper SLEEPY updates. (srj)"));
-	doSurrenderUpdateStuff();
-#endif
 
 	if (const auto pendingTeam = std::exchange(m_luaPendingTeam, TEAM_ID_INVALID); pendingTeam != TEAM_ID_INVALID)
 		if (Team* team = TheTeamFactory->findTeamByID(pendingTeam))
@@ -2512,12 +2400,7 @@ Bool AIUpdateInterface::isQuickPathAvailable( const Coord3D *destination ) const
 
 	const Coord3D *myPos = getObject()->getPosition();
 
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-	return TheAI->pathfinder()->clientSafeQuickDoesPathExist(m_locomotorSet, myPos, destination, getObject());
-#else
 	return TheAI->pathfinder()->clientSafeQuickDoesPathExistForUI(m_locomotorSet, myPos, destination, getObject());
-#endif
-
 }
 
 
@@ -3190,29 +3073,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		m_orientingAfterMove = FALSE;
 	}
 
-#ifdef ALLOW_SURRENDER
-	// surrendered items have very limited options, and only via AI cmds
-	if (isSurrendered())
-	{
-		if (parms->m_cmdSource != CMD_FROM_AI)
-			return;
-
-		switch (parms->m_cmd)
-		{
-			case AICMD_MOVE_TO_POSITION:
-			case AICMD_MOVE_TO_OBJECT:
-			case AICMD_IDLE:
-			case AICMD_ENTER:
-			case AICMD_EXIT:
-				break;
-
-			default:
-				DEBUG_LOG(("ignoring ai cmd due to surrender condition"));
-				return;
-		}
-	}
-#endif
-
 	if (parms->m_cmdSource != CMD_FROM_AI)
 		StancesBehavior::onExplicitOrder(getObject());
 
@@ -3335,14 +3195,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_REPAIR:
 			privateRepair(parms->m_obj, parms->m_cmdSource);
 			break;
-#ifdef ALLOW_SURRENDER
-		case AICMD_PICK_UP_PRISONER:
-			privatePickUpPrisoner( parms->m_obj, parms->m_cmdSource );
-			break;
-		case AICMD_RETURN_PRISONERS:
-			privateReturnPrisoners( parms->m_obj, parms->m_cmdSource );
-			break;
-#endif
 		case AICMD_RESUME_CONSTRUCTION:
 			privateResumeConstruction(parms->m_obj, parms->m_cmdSource);
 			break;
@@ -4416,13 +4268,9 @@ void AIUpdateInterface::privateAttackPosition( const Coord3D *pos, Int maxShotsT
 	// this fixes an obscure bug with mine-clearing: if you tell someone to clear mines and put the centerpoint
 	// inside a building, the dozer/worker will just go thru the building to that spot. ick. so if you find that
 	// this clause (below) is problematic, you'll probably have to find another way to fix this mine-clearing bug. (srj)
-#if RETAIL_COMPATIBLE_CRC
-	if (weapon && weapon->isContactWeapon() && !isPathAvailable(&localPos))
-#else
   // TheSuperHackers @bugfix Stubbjax 23/08/2026 Only find a new position if the target is not within the attack range of the weapon.
 	// This allows contact weapons such as suicide bombs to immediately detonate without first pathing to a nearby position.
 	if (weapon && weapon->isContactWeapon() && !weapon->isWithinAttackRange(getObject(), &localPos) && !isPathAvailable(&localPos))
-#endif
 	{
 		FindPositionOptions fpOptions;
 		fpOptions.minRadius = 0.0f;
@@ -4562,32 +4410,6 @@ void AIUpdateInterface::privateRepair( Object *obj, CommandSourceType cmdSource 
 
 }
 
-#ifdef ALLOW_SURRENDER
-//----------------------------------------------------------------------------------------
-/**
-	* Pick up prisoner
-	*/
-void AIUpdateInterface::privatePickUpPrisoner( Object *prisoner, CommandSourceType cmdSource )
-{
-
-	// there is no "default" way for generic units to pick up prisoners
-
-}
-#endif
-
-#ifdef ALLOW_SURRENDER
-//----------------------------------------------------------------------------------------
-/**
-	* Return prisoners
-	*/
-void AIUpdateInterface::privateReturnPrisoners( Object *prison, CommandSourceType cmdSource )
-{
-
-	// there is no "default" way for generic units to return prisoners
-
-}
-#endif
-
 //----------------------------------------------------------------------------------------
 /**
 	* Resume construction of object
@@ -4699,11 +4521,9 @@ void AIUpdateInterface::privateExit( Object *objectToExit, CommandSourceType cmd
 	{
 		// TheSuperHackers @bugfix Caball009 / Okladnoj 10/08/2026 Don't process invalid exit commands,
 		// because an object should not attempt to exit something it's not contained by.
-#if !RETAIL_COMPATIBLE_CRC
 		const ContainModuleInterface *contain = objectToExit->getContain();
 		if (contain == nullptr || !contain->isContained(us))
 			return;
-#endif
 	}
 
   if ( objectToExit->isDisabledByType( DISABLED_SUBDUED ) )
@@ -4737,11 +4557,9 @@ void AIUpdateInterface::privateExitInstantly( Object *objectToExit, CommandSourc
 	{
 		// TheSuperHackers @bugfix Caball009 / Okladnoj 10/08/2026 Don't process invalid exit commands,
 		// because an object should not attempt to exit something it's not contained by.
-#if !RETAIL_COMPATIBLE_CRC
 		const ContainModuleInterface *contain = objectToExit->getContain();
 		if (contain == nullptr || !contain->isContained(us))
 			return;
-#endif
 	}
 
   if ( objectToExit->isDisabledByType( DISABLED_SUBDUED ) )
@@ -5714,18 +5532,6 @@ void AIUpdateInterface::evaluateNationalismBonus( Bool inHorde, Bool allowNation
 	}
 }
 
-#ifdef ALLOW_DEMORALIZE
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-void AIUpdateInterface::setDemoralized( UnsignedInt durationInFrames )
-{
-	UnsignedInt prevDemoralizedFrames = m_demoralizedFramesLeft;
-
-	// overwrite the previous demoralized time left
-	m_demoralizedFramesLeft = durationInFrames;
-}
-#endif
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::privateCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource )
@@ -5938,24 +5744,10 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 	xfer->xferSnapshot(m_curLocomotor);
 }
 
-// ------------------------------------------------------------------------------------------------
-/** Xfer method
-	* Version Info:
-	* 1: Initial version, contains specific surrender and demoralize variables
-	* 2: Added m_demoralizedFramesLeft (behind ALLOW_DEMORALIZE)
-	* 3: Removed lastFrameMoved and repulsorCountdown; removed surrender and demoralize variables
-	* 4: Read m_curLocomotorSet from ini
-	* 5: TheSuperHackers @fix Fixed out-of-bounds xfer of m_guardTargetType
-	*/
-// ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer( Xfer *xfer )
 {
   // version
-#if RETAIL_COMPATIBLE_CRC || RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = RetailFileLayers::enabled() ? 16 : 4;
-#else
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 16 : 5;
-#endif
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -6140,44 +5932,22 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	if (version == 1)
 	{
 		// surrender + demoralize
-#ifdef ALLOW_DEMORALIZE
-		xfer->xferUnsignedInt(&m_demoralizedFramesLeft);
-#else
 		UnsignedInt demoralizedFramesLeft = 0;
 		xfer->xferUnsignedInt(&demoralizedFramesLeft);
-#endif
-#ifdef ALLOW_SURRENDER
-		xfer->xferUnsignedInt(&m_surrenderedFramesLeft);
-		xfer->xferInt(&m_surrenderedPlayerIndex);
-#else
 		UnsignedInt surrenderedFramesLeft = 0;
 		Int surrenderedPlayerIndex = 0;
 		xfer->xferUnsignedInt(&surrenderedFramesLeft);
 		xfer->xferInt(&surrenderedPlayerIndex);
-#endif
 	}
 	else if (version == 2)
 	{
-#ifdef ALLOW_SURRENDER
-		DEBUG_CRASH(("fix me ALLOW_SURRENDER"));	// should not happen
-#endif
 		// demoralize only
-#ifdef ALLOW_DEMORALIZE
-		xfer->xferUnsignedInt(&m_demoralizedFramesLeft);
-#else
 		UnsignedInt tmp0 = 0;
 		xfer->xferUnsignedInt(&tmp0);
-#endif
 	}
 	else
 	{
 		// else no surrender or demoralize
-#ifdef ALLOW_SURRENDER
-		DEBUG_CRASH(("fix me ALLOW_SURRENDER"));	// should not happen
-#endif
-#ifdef ALLOW_DEMORALIZE
-		DEBUG_CRASH(("fix me ALLOW_DEMORALIZE"));	// should not happen
-#endif
 	}
 
 	xfer->xferObjectID(&m_crateCreated);

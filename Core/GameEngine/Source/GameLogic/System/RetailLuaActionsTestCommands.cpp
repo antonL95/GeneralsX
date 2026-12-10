@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameClient/View.h"
 #include "GameLogic/LuaLogicBindings.h"
 #include "GameLogic/LuaState.h"
@@ -47,15 +46,12 @@ void logCamera(const RetailTestCommands::Context& ctx)
 			ctx.frame, TheTacticalView->getClipDepthMultiplier(), TheScriptEngine->isLetterBoxActive());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaActionsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-action-probe", runAction);
 	registerAction("lua-action-camera", logCamera);
-#endif
 }
 }

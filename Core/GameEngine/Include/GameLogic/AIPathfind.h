@@ -60,10 +60,6 @@ class PolygonTrigger;
 
 #define INFANTRY_MOVES_THROUGH_INFANTRY
 
-#if !RETAIL_COMPATIBLE_PATHFINDING
-#undef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
-#endif
-
   typedef UnsignedShort zoneStorageType;
 
 
@@ -238,9 +234,6 @@ public:
 	Path *getDebugPath();
 	void setDebugPath( Path *debugpath );
 
-#if RETAIL_COMPATIBLE_PATHFINDING
-	void forceCleanCells();
-#endif
 	void cleanOpenAndClosedLists();
 
 	enum class DestinationSearch
@@ -452,11 +445,6 @@ private:
 	Int						m_queuePRHead;
 	Int						m_queuePRTail;
 	Int						m_cumulativeCellsAllocated;
-
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
-public:
-	Bool					m_classifyFenceZeroInit;
-#endif
 };
 
 

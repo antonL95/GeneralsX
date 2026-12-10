@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include <cstdlib>
 
@@ -37,15 +36,12 @@ void probeFrozen(const RetailTestCommands::Context &ctx)
 		TheTacticalView->isTimeFrozen(), !TheTacticalView->isCameraMovementFinished(), TheTacticalView->getAngle());
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailFrozenCameraTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("frozen-camera-rotate", rotateFrozen);
 	registerAction("frozen-camera-probe", probeFrozen);
-#endif
 }
 }

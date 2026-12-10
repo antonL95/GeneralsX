@@ -343,9 +343,7 @@ Real PhysicsBehavior::getZFriction() const
 void PhysicsBehavior::applyForce( const Coord3D *force )
 {
 // TheSuperHackers @info helmutbuhler 06/05/2025 This debug mutates the code to become CRC incompatible
-#if defined(RTS_DEBUG) || !RETAIL_COMPATIBLE_CRC
 	DEBUG_ASSERTCRASH(!(_isnan(force->x) || _isnan(force->y) || _isnan(force->z)), ("PhysicsBehavior::applyForce force NAN!"));
-#endif
 	if (_isnan(force->x) || _isnan(force->y) || _isnan(force->z)) {
 		return;
 	}
@@ -1067,20 +1065,10 @@ Real PhysicsBehavior::getForwardSpeed2D() const
 	Real vy = m_vel.y * dir->y;
 	Real dot = vx + vy;
 
-	if (useLegacyForwardSpeed())
-	{
-		Real speed = (Real)WWMath::SqrtfOrigin( vx*vx + vy*vy );
-		if (dot >= 0.0f)
-			return speed;
-		return -speed;
-	}
-
-	// TheSuperHackers @bugfix xezon 30/07/2026 Now returns the dot product instead of +-sqrtf(vx*vx+vy*vy).
-	// The retail formula understates the forward speed by up to 1/sqrt(2) on diagonal headings, which made
-	// the Locomotor overshoot its goal speed there. The dot product is the true projection of the velocity
-	// onto the facing vector, so this now reports real distance per logic frame and can be used for distance
-	// and time calculations. The speeds the Locomotor commands are compensated to match, in LocomotorTemplate.
-	return dot;
+	Real speed = (Real)WWMath::SqrtfOrigin( vx*vx + vy*vy );
+	if (dot >= 0.0f)
+		return speed;
+	return -speed;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1096,28 +1084,11 @@ Real PhysicsBehavior::getForwardSpeed3D() const
 	Real vz = m_vel.z * dir.Z;
 	Real dot = vx + vy + vz;
 
-	if (useLegacyForwardSpeed())
-	{
-		Real speed = (Real)WWMath::SqrtfOrigin( vx*vx + vy*vy + vz*vz );
-		if (dot >= 0.0f)
-			return speed;
-		return -speed;
-	}
-
-	// TheSuperHackers @bugfix xezon 30/07/2026 Now returns the dot product instead of
-	// +-sqrtf(vx*vx+vy*vy+vz*vz). See getForwardSpeed2D for the rationale.
-	return dot;
+	Real speed = (Real)WWMath::SqrtfOrigin( vx*vx + vy*vy + vz*vz );
+	if (dot >= 0.0f)
+		return speed;
+	return -speed;
 }
-
-#if USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS()
-//-------------------------------------------------------------------------------------------------
-Bool PhysicsBehavior::useLegacyForwardSpeedInCinematics()
-{
-	// TheSuperHackers @info The retail speeds are kept for the duration of a cinematic, because
-	// legacy missions time their cinematics against them.
-	return TheScriptEngine->isLetterBoxActive();
-}
-#endif
 
 //-------------------------------------------------------------------------------------------------
 Bool PhysicsBehavior::isCurrentlyOverlapped(Object *obj) const

@@ -46,7 +46,6 @@
 #include "Common/RetailFileLayers.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/RetailTerrainFire.h"
-#if !RTS_GENERALS
 #include "Common/Team.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/AI.h"
@@ -54,7 +53,6 @@
 #include "GameLogic/AttributeModifierStore.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/RetailVictorySystem.h"
-#endif
 #include "Common/RotwkDuration.h"
 #include "Common/INIException.h"
 #include "Common/INILegacyLines.h"
@@ -595,7 +593,6 @@ static INIBlockParse findBlockParse(const char* token)
 		return BfmeMapScripts::parsePlayerAIType;
 	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "FXParticleSystem") == 0)
 		return INI::parseFXParticleSystemDefinition;
-#if !RTS_GENERALS
 	if (stricmp(token, "VictorySystemData") == 0)
 		return RetailVictorySystem::parseSettings;
 	if (stricmp(token, "FactionVictoryData") == 0)
@@ -614,7 +611,6 @@ static INIBlockParse findBlockParse(const char* token)
 		return AI::parseRetailDozerAssignment;
 	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "StanceTemplate") == 0)
 		return AttributeModifierStore::parseStanceTemplateDefinition;
-#endif
 	for (size_t i = 0; i < ARRAY_SIZE(theTypeTable); ++i)
 	{
 		if (strcmp(theTypeTable[i].token, token) == 0)
@@ -2471,10 +2467,8 @@ static bool scanDefine(const char* token, Type (*scan)(const char*), Type& value
 		if (strnicmp(token, "RIDER", 5) == 0 && token[5] >= '1' && token[5] <= '8' && token[6] == '\0')
 			return OBJECT_STATUS_RIDER1 + token[5] - '1';
 	}
-#if !RTS_GENERALS
 	if (nameList == KindOfMaskType::getBitNames() && stricmp(token, "AIRFIELD") == 0)
 		return KINDOF_FS_AIRFIELD;
-#endif
 
 	DEBUG_CRASH(("token %s is not a valid member of the index list",token));
 	throw INI_INVALID_DATA;

@@ -1470,14 +1470,7 @@ void Team::setControllingPlayer(Player *newController)
 		if (!obj)
 			continue;
 
-		if constexpr (RETAIL_COMPATIBLE_CRC) // Not sure if necessary. But likely is.
-		{
-			obj->handlePartitionCellMaintenance();
-		}
-		else
-		{
-			obj->onCapture(oldOwner, newController);
-		}
+		obj->onCapture(oldOwner, newController);
 	}
 
 }

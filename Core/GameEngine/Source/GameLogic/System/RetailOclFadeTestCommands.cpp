@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameClient/Drawable.h"
@@ -35,14 +34,11 @@ void traceOclFade(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailOclFadeTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("ocl-fade-trace", traceOclFade);
-#endif
 }
 }

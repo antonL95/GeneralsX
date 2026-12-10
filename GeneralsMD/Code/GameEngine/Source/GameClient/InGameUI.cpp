@@ -3384,11 +3384,6 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_DEFECTOR_HINT:
 						setMouseCursor( Mouse::DEFECTOR );
 						break;
-#ifdef ALLOW_SURRENDER
-					case GameMessage::MSG_PICK_UP_PRISONER_HINT:
-						setMouseCursor( Mouse::PICK_UP_PRISONER );
-						break;
-#endif
 					case GameMessage::MSG_CAPTUREBUILDING_HINT:
 						setMouseCursor( Mouse::CAPTUREBUILDING );
 						break;
@@ -5300,11 +5295,6 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 			case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
 				success = TheActionManager->canDisableVehicleViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
 				break;
-#ifdef ALLOW_SURRENDER
-			case ACTIONTYPE_PICK_UP_PRISONER:
-				success = TheActionManager->canPickUpPrisoner( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-#endif
 			case ACTIONTYPE_STEAL_CASH_VIA_HACKING:
 				success = TheActionManager->canStealCashViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
 				break;

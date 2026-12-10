@@ -56,11 +56,6 @@ enum KindOfType CPP_11(: Int)
 	KINDOF_DOZER,										///< a dozer
 	KINDOF_HARVESTER,               ///< a harvester
 	KINDOF_COMMANDCENTER,						///< a command center
-#ifdef ALLOW_SURRENDER
-	KINDOF_PRISON,									///< a prison detention center kind of thing
-	KINDOF_COLLECTS_PRISON_BOUNTY,	///< when prisoners are delivered to these, the player gets money
-	KINDOF_POW_TRUCK,								///< a pow truck can pick up and return prisoners
-#endif
 	KINDOF_LINEBUILD,								///< wall-type thing that is built in a line
 	KINDOF_SALVAGER,								///< something that can create and use Salvage Crates
 	KINDOF_WEAPON_SALVAGER,					///< subset of salvager that can get weapon upgrades from salvage
@@ -79,9 +74,6 @@ enum KindOfType CPP_11(: Int)
 	KINDOF_STEALTH_GARRISON,				/** enemy teams can't tell that unit is in building.. and if they
 																		garrison that building, they stealth unit will eject. */
 	KINDOF_CASH_GENERATOR,					///< used to check if the unit generates cash... checked by cash hackers and whatever else comes up
-#if RTS_GENERALS
-	KINDOF_AIRFIELD,								///< unit has a runway that planes can takeoff/land on
-#endif
 	KINDOF_DRAWABLE_ONLY,						///< template is used only to create drawables (not Objects)
 	KINDOF_MP_COUNT_FOR_VICTORY,		///< If a player loses all his buildings that have this kindof in a multiplayer game, he loses.
 	KINDOF_REBUILD_HOLE,						///< a GLA rebuild hole
@@ -91,9 +83,6 @@ enum KindOfType CPP_11(: Int)
 	KINDOF_NO_HEAL_ICON,						///< do not ever display healing icons on these objects
 	KINDOF_CAN_RAPPEL,							///< can rappel. duh.
 	KINDOF_PARACHUTABLE,						///< parachutable object
-#ifdef ALLOW_SURRENDER
-	KINDOF_CAN_SURRENDER,						///< object that can surrender
-#endif
 	KINDOF_CAN_BE_REPULSED,					///< object that runs away from a repulsor object.
 	KINDOF_MOB_NEXUS,					      ///< object that coordinates the members of a mob (i.e. GLAInfantryAngryMob)
 	KINDOF_IGNORED_IN_GUI,					///< object that is the members of a mob (i.e. GLAInfantryAngryMob)

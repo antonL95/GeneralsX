@@ -220,20 +220,14 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 				Object *builderObj = TheGameLogic->findObjectByID( TheInGameUI->getPendingPlaceSourceObjectID() );
 				const Bool retailBuilder = RetailFileLayers::enabled() && builderObj && builderObj->isKindOf(KINDOF_DOZER);
 				const Bool queueConstruction = retailBuilder && (msg->getArgument(1)->integer & KEY_STATE_SHIFT);
-#if !RTS_GENERALS
 				const Bool allowReplacement = !isLineBuild && !queueConstruction;
 				const Object *replacedSite = allowReplacement ? TheBuildAssistant->getReplaceableConstruction( builderObj, build ) : nullptr;
-#endif
 
 				//Kris: September 27, 2002
 				//Make sure we have enough CASH to build it! It's possible that between the
 				//time we initiated it and the time we confirm it, a hacker has stolen some of
 				//our cash!
-#if RTS_GENERALS
-				CanMakeType cmt = TheBuildAssistant->canMakeUnit( builderObj, build );
-#else
 				CanMakeType cmt = TheBuildAssistant->canMakeUnit( builderObj, build, allowReplacement );
-#endif
 				if( cmt != CANMAKE_OK )
 				{
 					if (cmt == CANMAKE_NO_MONEY)
@@ -282,11 +276,7 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 																												 BuildAssistant::IGNORE_STEALTHED |
 																												 BuildAssistant::FAIL_STEALTHED_WITHOUT_FEEDBACK |
 																												 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 ),
-#if RTS_GENERALS
-											 builderObj, nullptr );
-#else
 											 builderObj, nullptr, replacedSite );
-#endif
 				if( lbc == LBC_OK )
 				{
 					//Are we building this structure via the special power system? (special case for sneak attack)

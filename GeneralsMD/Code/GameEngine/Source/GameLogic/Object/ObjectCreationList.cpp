@@ -1325,10 +1325,6 @@ protected:
 				if (!ThePartitionManager->findPositionAround(pos, &fpOptions, &spawnPosition))
 				{
 					DEBUG_ASSERTCRASH(spawnPosition == *pos, ("Position should not have been changed"));
-
-#if RETAIL_COMPATIBLE_CRC
-					DEBUG_CRASH(("A mismatch is likely to happen if this code path is used in a match with unpatched clients."));
-#endif
 				}
 			}
 			doStuffToObj(debris, m_names[pick], &spawnPosition, mtx, orientation, sourceObj, lifetimeFrames, nn, impactVelocity);
@@ -1381,11 +1377,6 @@ protected:
 			}
 		}
 
-#if !RETAIL_COMPATIBLE_CRC && !PRESERVE_NO_XP_FROM_OCL_KILLS
-		ObjectID sinkID = sourceObj->getExperienceTracker()->getExperienceSink();
-		firstObject->getExperienceTracker()->setExperienceSink(sinkID != INVALID_ID ? sinkID : sourceObj->getID());
-#endif
-
 		if (container)
 		{
 			doStuffToObj(container, AsciiString::TheEmptyString, pos, mtx, orientation, sourceObj, lifetimeFrames, 0, impactVelocity);
@@ -1431,10 +1422,6 @@ protected:
 			if (TheGlobalData->m_preloadAssets)
 				debrisModelNamesGlobalHack.push_back(token);
 			debrisNugget->m_names.push_back(AsciiString(token));
-
-#if RETAIL_COMPATIBLE_CRC
-			token = ini->getNextTokenOrNull();
-#endif
 		}
 	}
 

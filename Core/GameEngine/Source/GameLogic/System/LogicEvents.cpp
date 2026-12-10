@@ -6,8 +6,6 @@
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 
-static_assert(!RETAIL_COMPATIBLE_CRC, "logic events assume the non retail CRC");
-
 ParticleSpawn& ParticleSpawn::at(const Coord3D& where)
 {
 	position = where;

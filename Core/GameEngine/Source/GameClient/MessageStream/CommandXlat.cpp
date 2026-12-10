@@ -30,9 +30,7 @@
 #include "Common/RetailFileLayers.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailClientAudio.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/RotwkModifierModules.h"
-#endif
 #include "GameLogic/Module/CollideModule.h"
 
 #include "stdlib.h"				// VC++ wants this here, or gives compile error...
@@ -576,13 +574,6 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				objectWithSound = obj;
 				skip = true;
 				break;
-#ifdef ALLOW_SURRENDER
-			case GameMessage::MSG_PICK_UP_PRISONER:
-				soundToPlayPtr = templ->getPerUnitSound( "VoicePickup" );
-				objectWithSound = obj;
-				skip = true;
-				break;
-#endif
 			case GameMessage::MSG_COMBATDROP_AT_LOCATION:
 			case GameMessage::MSG_COMBATDROP_AT_OBJECT:
 				soundToPlayPtr = templ->getPerUnitSound( "VoiceCombatDrop" );
@@ -756,7 +747,6 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				}
 				if( weapon )
 				{
-#if !RTS_GENERALS
 					const AudioEventRTS* overrideVoice = &weapon->getTemplate()->getOverrideVoiceAttackSound();
 					if (RetailFileLayers::enabled() && TheAudio->isValidAudioEvent(overrideVoice))
 					{
@@ -765,10 +755,8 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 						skip = true;
 						break;
 					}
-#endif
 					switch( weapon->getDamageType() )
 					{
-// this stays, even if ALLOW_SURRENDER is not defed, since flashbangs still use 'em
 						case DAMAGE_SURRENDER:
 							if( target && target->isKindOf( KINDOF_STRUCTURE ) )
 							{
@@ -830,7 +818,6 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				}
 				if( weapon )
 				{
-#if !RTS_GENERALS
 					const AudioEventRTS* overrideVoice = &weapon->getTemplate()->getOverrideVoiceAttackSound();
 					if (RetailFileLayers::enabled() && TheAudio->isValidAudioEvent(overrideVoice))
 					{
@@ -839,10 +826,8 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 						skip = true;
 						break;
 					}
-#endif
 					switch( weapon->getDamageType() )
 					{
-// this stays, even if ALLOW_SURRENDER is not defed, since flashbangs still use 'em
 						case DAMAGE_SURRENDER:
 							break;
 						case DAMAGE_DISARM:
@@ -1246,11 +1231,6 @@ GameMessage::Type CommandTranslator::issueAttackCommand( Drawable *target,
 		// insert team attack command message into stream
 		switch( command )
 		{
-#ifdef ALLOW_SURRENDER
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-				msgType = GameMessage::MSG_PICK_UP_PRISONER;
-				break;
-#endif
 			case GUI_COMMAND_NONE:
 				msgType = GameMessage::MSG_DO_ATTACK_OBJECT;
 				break;
@@ -1353,9 +1333,7 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg = TheMessageStream->appendMessage( msgType );
 			msg->appendIntegerArgument( command->getSpecialPowerTemplate()->getID() );
 			msg->appendLocationArgument( *pos );
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_NETWORKING)
 			msg->appendRealArgument( INVALID_ANGLE ); //We don't use the angle (unless we're using a construction special in PlaceEventTranslator).
-#endif
 			//Object in way.... some specials care, others don't
 			ObjectID targetID = (target && target->getObject()) ? target->getObject()->getID() : INVALID_ID;
 			msg->appendObjectIDArgument( targetID );
@@ -1834,11 +1812,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 		case GUICOMMANDMODE_SABOTAGE_BUILDING:
 			currentlyValid = TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SABOTAGE_BUILDING, obj, InGameUI::SELECTION_ANY );
 			break;
-#ifdef ALLOW_SURRENDER
-		case GUICOMMANDMODE_PICK_UP_PRISONER:
-			currentlyValid = TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_PICK_UP_PRISONER, obj, InGameUI::SELECTION_ANY );
-			break;
-#endif
 		case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
 		{
 			Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType( command->getSpecialPowerTemplate()->getSpecialPowerType() );
@@ -1870,11 +1843,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 				case GUICOMMANDMODE_SABOTAGE_BUILDING:
 					msgType = createEnterMessage( draw, type );
 					break;
-#ifdef ALLOW_SURRENDER
-				case GUICOMMANDMODE_PICK_UP_PRISONER:
-					msgType = issueAttackCommand( draw, type, command->getCommandType() );
-					break;
-#endif
 				case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
 				{
 					Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType( command->getSpecialPowerTemplate()->getSpecialPowerType() );
@@ -2384,31 +2352,6 @@ GameMessage::Type CommandTranslator::handleHackCommand( Drawable *draw, Object *
 	return msgType;
 }
 
-#ifdef ALLOW_SURRENDER
-GameMessage::Type CommandTranslator::handlePickUpPrisonerCommand( Drawable *draw, Object *obj, CommandEvaluateType type )
-{
-	GameMessage::Type msgType = GameMessage::MSG_INVALID;
-
-	if( type == DO_COMMAND || type == EVALUATE_ONLY )
-	{
-
-		// issue the command
-		msgType = issueAttackCommand( draw, type, GUICOMMANDMODE_PICK_UP_PRISONER );
-
-	}
-	else
-	{
-
-		msgType = GameMessage::MSG_PICK_UP_PRISONER_HINT;
-		GameMessage *hintMessage = TheMessageStream->appendMessage( msgType );
-		hintMessage->appendObjectIDArgument( obj->getID() );
-
-	}
-
-	return msgType;
-}
-#endif
-
 GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type )
 {
 	GameMessage::Type msgType = GameMessage::MSG_SET_RALLY_POINT;
@@ -2535,7 +2478,6 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand( Drawable *draw, D
 	return msgType;
 }
 
-#if !RTS_GENERALS
 static Bool isTreeGrabButton(const CommandButton* button)
 {
 	return button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER && button->getSpecialPowerTemplate() &&
@@ -2551,7 +2493,6 @@ static const CommandButton* findTreeGrabButton(const Object* source)
 			return button;
 	return nullptr;
 }
-#endif
 
 // ------------------------------------------------------------------------------------------------
 /** This method and the order of operations in the check here, determine what command would
@@ -2572,7 +2513,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	resolveContextTarget( draw, obj, drawableInWay );
 
 	const CommandButton* spell = TheInGameUI->getGUICommand();
-#if !RTS_GENERALS
 	const Bool contextTreeGrab = !spell && RetailFileLayers::enabled() && !TheInGameUI->isInForceAttackMode() &&
 		!TheInGameUI->isInForceMoveToMode() && !TheInGameUI->isInWaypointMode();
 	if (!draw && pos && (contextTreeGrab || isTreeGrabButton(spell)) && TheInGameUI->areSelectedObjectsControllable())
@@ -2651,7 +2591,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 		}
 		return GameMessage::MSG_RETAIL_BLOODTHIRSTY;
 	}
-#endif
 	if (spell && spell->getCommandType() == GUI_COMMAND_SPELL_BOOK)
 	{
 		const Bool valid = TheControlBar && TheControlBar->targetRetailSpell(spell, obj, pos, type == DO_COMMAND);
@@ -2822,12 +2761,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	{
 		return handleHackCommand( draw, obj, pos, type, SPECIAL_HACKER_DISABLE_BUILDING );
 	}
-#ifdef ALLOW_SURRENDER
-	else if( draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_PICK_UP_PRISONER, obj, InGameUI::SELECTION_ANY ) )
-	{
-		return handlePickUpPrisonerCommand( draw, obj, type );
-	}
-#endif
 	else if ( !draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SET_RALLY_POINT, nullptr, InGameUI::SELECTION_ALL, FALSE ))
 	{
 		return handleSetRallyPointCommand( pos, type );
@@ -3841,11 +3774,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		case GameMessage::MSG_META_CAMERA_RESET:
 			TheInGameUI->resetCamera();
 			break;
-#if RTS_ZEROHOUR
 		case GameMessage::MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE:
 			TheInGameUI->setCameraTrackingDrawable( true );
 			break;
-#endif
         //--------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_TOGGLE_FAST_FORWARD_REPLAY:
 		{
@@ -5717,19 +5648,6 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			break;
 
 		}
-
-#ifdef ALLOW_SURRENDER
-		//------------------------------------------------------------------------------- DEMO MESSAGES
-		//---------------------------------------------------------------------------------------------
-		case GameMessage::MSG_META_DEMO_TEST_SURRENDER:
-		{
-			GameMessage* msg = TheMessageStream->appendMessage( GameMessage::MSG_DO_SURRENDER );
-			msg->appendObjectIDArgument(INVALID_ID);			// zero means "surrender to anyone"
-			msg->appendBooleanArgument(true);
-			disp = DESTROY_MESSAGE;
-			break;
-		}
-#endif
 
 		//------------------------------------------------------------------------------- DEMO MESSAGES
 		// --------------------------------------------------------------------------------------------

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -101,15 +100,12 @@ void scanWaterLine(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailWadingTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("wading-sample", sampleWading);
 	registerAction("wading-scan", scanWaterLine);
-#endif
 }
 }

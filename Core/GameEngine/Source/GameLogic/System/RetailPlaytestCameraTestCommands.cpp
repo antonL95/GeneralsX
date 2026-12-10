@@ -2,7 +2,6 @@
 
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -72,16 +71,13 @@ void measureSubject(const RetailTestCommands::Context& context)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPlaytestCameraTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("playtest-camera-follow", focusSubject);
 	registerAction("playtest-camera-measure", measureSubject);
 	registerAction("camera-lock-target", followLockTarget);
-#endif
 }
 }

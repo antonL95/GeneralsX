@@ -391,26 +391,16 @@ void SiegeEngineContain::createPayload()
 		for (Int i = 0; i < crew.count && countCrew() < getSiegeEngineContainModuleData()->m_crewMax; ++i)
 		{
 			if (Object* member = TheThingFactory->newObject(tmpl, getObject()->getTeam()))
-#if RTS_GENERALS
-				addToContain(member);
-#else
 				addToContain(member, FALSE);
-#endif
 		}
 		enableLoadSounds(TRUE);
 	}
 	TransportContain::createPayload();
 }
 
-#if RTS_GENERALS
-void SiegeEngineContain::onContaining(Object* rider)
-{
-	HordeTransportContain::onContaining(rider);
-#else
 void SiegeEngineContain::onContaining(Object* rider, Bool wasSelected)
 {
 	HordeTransportContain::onContaining(rider, wasSelected);
-#endif
 	if (isCrew(rider))
 		rider->setStatus(getSiegeEngineContainModuleData()->m_crewStatus);
 	positionSingleOccupants();
@@ -435,13 +425,6 @@ Bool SiegeEngineContain::isSpecificRiderFreeToExit(Object* rider)
 		TransportContain::isSpecificRiderFreeToExit(rider);
 }
 
-#if RTS_GENERALS
-Bool SiegeEngineContain::isPassengerAllowedToFire() const
-{
-	return getSiegeEngineContainModuleData()->m_crewAllowedToFire ||
-		HordeTransportContain::isPassengerAllowedToFire();
-}
-#else
 Bool SiegeEngineContain::isPassengerAllowedToFire(ObjectID id) const
 {
 	const Object* rider = TheGameLogic->findObjectByID(id);
@@ -449,7 +432,6 @@ Bool SiegeEngineContain::isPassengerAllowedToFire(ObjectID id) const
 		return getSiegeEngineContainModuleData()->m_crewAllowedToFire;
 	return HordeTransportContain::isPassengerAllowedToFire(id);
 }
-#endif
 
 void SiegeEngineContain::positionSingleOccupants()
 {

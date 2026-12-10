@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "GameClient/Drawable.h"
@@ -88,16 +87,13 @@ void deselectCondition(const RetailTestCommands::Context &ctx)
 		ctx.frame, before, after, uiHiddenMid);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptDeselectTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-deselect", deselect);
 	registerAction("script-deselect-condition", deselectCondition);
 	registerAction("selection-restore-twice", restoreTwice);
-#endif
 }
 }

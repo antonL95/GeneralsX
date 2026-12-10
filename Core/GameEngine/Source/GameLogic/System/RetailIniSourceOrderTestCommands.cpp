@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "GameLogic/Weapon.h"
@@ -21,14 +20,11 @@ void probeWeaponValues(const RetailTestCommands::Context& ctx)
 		weapon->getPreAttackDelay(WeaponBonus()), weapon->getFiringDuration(), (Int)LOGICFRAMES_PER_SECOND);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailIniSourceOrderTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("ini-source-weapon", probeWeaponValues);
-#endif
 }
 }

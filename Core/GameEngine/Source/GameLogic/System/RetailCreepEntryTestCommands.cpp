@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 #include <utility>
@@ -102,14 +101,11 @@ void handleCreepEntry(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST creep-entry context frame=%u hover=%d attack=%d enter=%d\n", ctx.frame, hover, attack, enter);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCreepEntryTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("creep-entry-", handleCreepEntry);
-#endif
 }
 }

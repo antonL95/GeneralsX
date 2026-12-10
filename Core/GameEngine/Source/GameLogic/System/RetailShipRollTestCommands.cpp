@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/Module.h"
@@ -54,14 +53,11 @@ void sampleShipRoll(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailShipRollTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("ship-roll-sample", sampleShipRoll);
-#endif
 }
 }

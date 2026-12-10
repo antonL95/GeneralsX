@@ -20,7 +20,6 @@
 #include <string_view>
 #include <vector>
 
-#if !RTS_GENERALS
 namespace
 {
 bool isWildcard(std::string_view value)
@@ -481,14 +480,11 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 	std::fflush(stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailDumpTemplatesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("dump-templates", dumpTemplates);
-#endif
 }
 }

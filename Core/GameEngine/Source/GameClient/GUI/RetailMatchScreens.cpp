@@ -1560,9 +1560,7 @@ namespace
 	constexpr Box skirmishButton{412, 272, 612, 320};
 	constexpr Box rematchButton{412, 328, 612, 376};
 	constexpr Box exitButton{412, 384, 612, 432};
-#if !RTS_GENERALS
 	constexpr Box settingsButton{412, 442, 612, 490};
-#endif
 	constexpr Box mapTab{104, 144, 225, 179};
 	constexpr Box rulesTab{231, 144, 352, 179};
 	constexpr Box mapPanel{104, 185, 920, 395};
@@ -2145,9 +2143,7 @@ namespace
 		if (menu.canRematch())
 			painter.text(localize("GUI:PlayAgain", "Play Again"), rematchButton, 22, color(HomeRematch));
 		painter.text(localize("APT:ExitGame", "Exit Game"), exitButton, 22, color(HomeExit));
-#if !RTS_GENERALS
 		painter.text(localize("APT:Settings", "Settings"), settingsButton, 22, color(HomeSettings));
-#endif
 		painter.text(localize("APT:Load", "Load"), loadMenuButton, 22, color(HomeLoad));
 		if (RetailHeroEditor::available())
 			painter.text(localize("APT:CreateAHero", "Create a Hero"), heroMenuButton, 22);
@@ -2162,9 +2158,7 @@ namespace
 		}
 		if (message == GWM_DESTROY)
 		{
-#if !RTS_GENERALS
 			closeRetailOptionsFor(window);
-#endif
 			delete static_cast<ReturnMenu *>(window->winGetUserData());
 			window->winSetUserData(nullptr);
 		}
@@ -2204,7 +2198,6 @@ namespace
 				BitClear(window->winGetInstanceData()->m_style, GWS_ENTRY_FIELD);
 			return MSG_HANDLED;
 		}
-#if !RTS_GENERALS
 		const Bool navigate = message == GWM_CHAR && (state & KEY_STATE_UP);
 		if (navigate && (point == KEY_UP || point == KEY_DOWN || point == KEY_TAB))
 		{
@@ -2230,7 +2223,6 @@ namespace
 			openRetailOptions(window, FALSE);
 			return MSG_HANDLED;
 		}
-#endif
 		const Bool activate = message == GWM_CHAR && (state & KEY_STATE_UP) && point == KEY_ENTER;
 		if ((key && point == KEY_ESC) || (activate && menu.homeFocus == HomeExit) || (click && exitButton.contains(x, y)))
 			TheGameEngine->setQuitting(TRUE);

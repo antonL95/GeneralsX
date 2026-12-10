@@ -126,13 +126,7 @@ Real W3DView::getHeightAroundPos(Real x, Real y, Real terrainSampleSize) const
 {
 	Real terrainHeight = TheTerrainLogic->getGroundHeight(x, y);
 
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	// TheSuperHackers @info xezon 06/12/2025 To preserve the exact look of the original scripted camera
-	// it is not possible to change the terrain height sampling method during cinematic scenes.
-	const Bool useSmoothTerrainSample = m_isUserControlled;
-#else
 	const Bool useSmoothTerrainSample = true;
-#endif
 	if (useSmoothTerrainSample)
 	{
 		// TheSuperHackers @tweak Now finds approximation of average terrain height instead of maximum terrain height.
@@ -167,10 +161,6 @@ W3DView::W3DView()
 	m_3DCamera = nullptr;
 	m_2DCamera = nullptr;
 	m_timeMultiplier = 1;
-
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	m_initialGroundLevel = 10.0f;
-#endif
 
 	m_viewFilterMode = FM_VIEW_DEFAULT;
 	m_viewFilter = FT_VIEW_DEFAULT;
@@ -361,11 +351,6 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 		// TheSuperHackers @todo Investigate whether the non Generals code is correct for Zero Hour.
 		// It certainly is incorrect for Generals when m_FXPitch goes above 1:
 		// Seen in USA mission 1 second cut scene with SCUD Storm.
-#if RTS_GENERALS
-		Real height = sourcePos.Z - targetPos.Z;
-		height *= m_FXPitch;
-		targetPos.Z = sourcePos.Z - height;
-#else
 		if (m_FXPitch <= 1.0f)
 		{
 			targetPos.Z = sourcePos.Z - ((sourcePos.Z - targetPos.Z) * m_FXPitch);
@@ -375,7 +360,6 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 			sourcePos.X = targetPos.X + ((sourcePos.X - targetPos.X) / m_FXPitch);
 			sourcePos.Y = targetPos.Y + ((sourcePos.Y - targetPos.Y) / m_FXPitch);
 		}
-#endif
 	}
 }
 
@@ -682,16 +666,6 @@ void W3DView::getPickRay(const ICoord2D *screen, Vector3 *rayStart, Vector3 *ray
 //-------------------------------------------------------------------------------------------------
 Real W3DView::getCameraOffsetZ() const
 {
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	// TheSuperHackers @info xezon 04/12/2025 It is necessary to use the initial ground level for the
-	// scripted camera height to preserve the original look of it. Otherwise the forward distance
-	// of the camera will slightly change the view pitch.
-	if (!m_isUserControlled)
-	{
-		return m_initialGroundLevel + TheGlobalData->m_cameraHeight;
-	}
-#endif
-
 	return m_pos.z + TheGlobalData->m_maxCameraHeight;
 }
 
@@ -699,15 +673,6 @@ Real W3DView::getCameraOffsetZ() const
 //-------------------------------------------------------------------------------------------------
 Real W3DView::getDesiredHeight(Real x, Real y) const
 {
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	// TheSuperHackers @info xezon 06/12/2025 The height above ground must be relative to the current
-	// terrain height because the ground level is not updated for it.
-	if (!m_isUserControlled)
-	{
-		return getHeightAroundPos(x, y) + m_heightAboveGround;
-	}
-#endif
-
 	return m_pos.z + m_heightAboveGround;
 }
 
@@ -715,13 +680,6 @@ Real W3DView::getDesiredHeight(Real x, Real y) const
 //-------------------------------------------------------------------------------------------------
 Real W3DView::getMaxHeight(Real x, Real y) const
 {
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	if (!m_isUserControlled)
-	{
-		return getHeightAroundPos(x, y) + m_maxHeightAboveGround;
-	}
-#endif
-
 	return m_pos.z + m_maxHeightAboveGround;
 }
 
@@ -751,11 +709,7 @@ void W3DView::updateCameraTransform()
 	Vector3 targetPos;
 	buildCameraPosition(sourcePos, targetPos);
 
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	const Bool clipCameraAboveTerrain = m_isUserControlled;
-#else
 	const Bool clipCameraAboveTerrain = true;
-#endif
 	if (clipCameraAboveTerrain)
 	{
 		// TheSuperHackers @fix Moves the camera above the terrain.
@@ -2853,13 +2807,6 @@ void W3DView::lookAt( const Coord3D *o )
 
 	resetPivotToGround();
 
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	if (!m_isUserControlled)
-	{
-		m_zoom = getDesiredZoom(m_pos.x, m_pos.y);
-	}
-#endif
-
 	removeScriptedState(Scripted_Rotate | Scripted_CameraLock | Scripted_MoveOnWaypointPath);
 	m_CameraArrivedAtWaypointOnPathFlag = false;
 
@@ -2889,13 +2836,6 @@ void W3DView::initHeightForMap()
 		setDefaultPitch(pitch == 0.0f ? ViewDefaultPitchRadians : DEG_TO_RADF(pitch));
 	}
 
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	// jba - starting ground level can't exceed this height.
-	constexpr const Real MAX_GROUND_LEVEL = 120.0f;
-	const Real accurateGroundLevel = TheTerrainLogic->getGroundHeight(m_pos.x, m_pos.y);
-	m_initialGroundLevel = min(MAX_GROUND_LEVEL, accurateGroundLevel);
-#endif
-
 	resetPivotToGround();
 }
 
@@ -2903,15 +2843,6 @@ void W3DView::initHeightForMap()
 //-------------------------------------------------------------------------------------------------
 void W3DView::resetPivotToGround()
 {
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	if (!m_isUserControlled)
-	{
-		m_pos.z = m_initialGroundLevel;
-		m_cameraAreaConstraintsValid = false; // possible ground level change invalidates camera constraints
-		m_recalcCamera = true;
-		return;
-	}
-#endif
 	m_pos.z = getHeightAroundPos(m_pos.x, m_pos.y);
 	m_cameraAreaConstraintsValid = false; // possible ground level change invalidates camera constraints
 	m_recalcCamera = true;
@@ -3042,11 +2973,7 @@ void W3DView::rotateCameraTowardPosition(const Coord3D *pLoc, Int milliseconds, 
 	m_rcInfo.angle.startAngle = m_angle;
 	// TheSuperHackers @todo Investigate if the non Generals code is correct for Zero Hour.
 	// It certainly is incorrect for Generals: Seen in GLA mission 1 opening cut scene.
-#if RTS_GENERALS
-	m_rcInfo.angle.endAngle = m_angle + angle;
-#else
 	m_rcInfo.angle.endAngle = angle;
-#endif
 	m_rcInfo.startTimeMultiplier = m_timeMultiplier;
 	m_rcInfo.endTimeMultiplier = m_timeMultiplier;
 	m_rcInfo.ease.setEaseTimes(easeIn/milliseconds, easeOut/milliseconds);
@@ -3635,9 +3562,6 @@ void W3DView::setUserControlled(Bool value)
 	if (m_isUserControlled != value)
 	{
 		m_isUserControlled = value;
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-		m_zoom = getDesiredZoom(m_pos.x, m_pos.y);
-#endif
 	}
 }
 
@@ -3708,11 +3632,7 @@ void W3DView::moveAlongWaypointPath(Real milliseconds)
 	m_mcwpInfo.curSegDistance += deltaTime*m_mcwpInfo.totalDistance;
 	// TheSuperHacker @todo Investigate which one is really correct.
 	// The non Generals condition causes camera bug in Generals Shell Map.
-#if RTS_GENERALS
-	while (m_mcwpInfo.curSegDistance > m_mcwpInfo.waySegLength[m_mcwpInfo.curSegment])
-#else
 	while (m_mcwpInfo.curSegDistance >= m_mcwpInfo.waySegLength[m_mcwpInfo.curSegment])
-#endif
 	{
 		if (hasScriptedState(Scripted_MoveOnWaypointPath))
 		{

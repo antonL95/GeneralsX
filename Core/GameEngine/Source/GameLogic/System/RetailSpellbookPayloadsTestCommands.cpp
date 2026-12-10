@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 
@@ -101,18 +100,15 @@ void reportHeight(const RetailTestCommands::Context& ctx)
 		target->getHeightAboveTerrain(), body ? body->getHealth() : 0.0f);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSpellbookPayloadsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("spellbook-payloads-summon", reportSummon);
 	registerAction("spellbook-payloads-buff", reportBuff);
 	registerAction("spellbook-payloads-disabled", reportDisabled);
 	registerAction("spellbook-payloads-lift", liftTarget);
 	registerAction("spellbook-payloads-height", reportHeight);
-#endif
 }
 }

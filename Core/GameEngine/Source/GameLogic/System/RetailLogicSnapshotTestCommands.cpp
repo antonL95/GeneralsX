@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -144,18 +143,15 @@ void teleportLogicSnapshotObject(const RetailTestCommands::Context& ctx)
 	retailTeleportObjectWithMembers(obj, dest);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLogicSnapshotTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("logic-snapshot", inspectLogicSnapshot);
 	registerAction("logic-snapshot-teleport", teleportLogicSnapshotObject);
 	registerAction("client-frames", printClientFrames);
 	registerAction("interp-probe", probeInterpolation);
 	registerAction("logic-pause", pauseLogicForClientFrames);
-#endif
 }
 }

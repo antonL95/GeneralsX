@@ -19,7 +19,6 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 
-#if !RTS_GENERALS
 namespace
 {
 struct MoveSample
@@ -431,13 +430,11 @@ void swoopReportCommand(const RetailTestCommands::Context& ctx)
 	s_swoop.active = false;
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void runMeasuredMovementWatch(unsigned int frame)
 {
-#if !RTS_GENERALS
 	if (!TheGameLogic)
 		return;
 
@@ -548,21 +545,15 @@ void runMeasuredMovementWatch(unsigned int frame)
 			s_swoop.hasPrevHealth = true;
 		}
 	}
-#else
-	(void)frame;
-#endif
 }
 
 void resetMeasuredMovementWatch()
 {
-#if !RTS_GENERALS
 	clearAllState();
-#endif
 }
 
 void registerRetailMeasuredMovementTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("measured-move-watch", moveWatchCommand);
 	registerAction("measured-move-order", moveOrderCommand);
 	registerAction("measured-move-report", moveReportCommand);
@@ -571,6 +562,5 @@ void registerRetailMeasuredMovementTestCommands()
 	registerAction("measured-charge-report", chargeReportCommand);
 	registerAction("measured-swoop-watch", swoopWatchCommand);
 	registerAction("measured-swoop-report", swoopReportCommand);
-#endif
 }
 }

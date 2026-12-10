@@ -23,9 +23,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ContainModule.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/Module/ProductionUpdate.h"
-#endif
 
 namespace
 {
@@ -560,11 +558,9 @@ Loops::~Loops()
 
 Bool Loops::hasLoops(const Drawable& drawable)
 {
-#if !RTS_GENERALS
 	const Object* object = drawable.getObject();
 	if (object && ProductionUpdate::getRetailSpeedBonusLoop(*object, FALSE))
 		return TRUE;
-#endif
 	const auto& entries = drawable.getTemplate()->getRotWKObjectData().clientBehaviors;
 	return std::any_of(entries.begin(), entries.end(), [](const auto& entry)
 		{ return entry.audio && !entry.audio->loops.empty(); });
@@ -577,10 +573,8 @@ void Loops::update(const Drawable& drawable)
 	if (object && !object->isEffectivelyDead())
 	{
 		m_owner = object->getID();
-#if !RTS_GENERALS
 		if (const auto* sound = ProductionUpdate::getRetailSpeedBonusLoop(*object, TRUE))
 			desired.insert(*sound);
-#endif
 		const auto& flags = drawable.getModelConditionFlags();
 		for (const auto& entry : drawable.getTemplate()->getRotWKObjectData().clientBehaviors)
 		{

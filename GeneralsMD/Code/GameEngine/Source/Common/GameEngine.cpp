@@ -385,11 +385,7 @@ static void updateWindowTitle()
 		title.concat(productString);
 	}
 
-#if RTS_GENERALS
-	const WideChar* defaultGameTitle = L"Command and Conquer Generals";
-#elif RTS_ZEROHOUR
 	const WideChar* defaultGameTitle = L"Command and Conquer Generals Zero Hour";
-#endif
 	UnicodeString gameTitle = TheGameText->FETCH_OR_SUBSTITUTE("GUI:Command&ConquerGenerals", defaultGameTitle);
 
 	if (!gameTitle.isEmpty())
@@ -851,12 +847,6 @@ void GameEngine::init()
 	DEBUG_LOG(("%s", Buf));////////////////////////////////////////////////////////////////////////////
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
-
-#if RETAIL_COMPATIBLE_CRC
-		if (xferCRC.getCRC() == 0xA1E7F8E6)
-			TheNameKeyGenerator->verifyNameKeyID(1);
-#endif
-
 		initSubsystem(TheScienceStore,"TheScienceStore", MSGNEW("GameEngineSubsystem") ScienceStore(), &xferCRC, "Data\\INI\\Default\\Science", "Data\\INI\\Science");
 		if (retailINI)
 			initSubsystem(TheUpgradeCenter,"TheUpgradeCenter", MSGNEW("GameEngineSubsystem") UpgradeCenter, &xferCRC, "Data\\INI\\Default\\Upgrade", "Data\\INI\\Upgrade");
@@ -878,10 +868,6 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 		if (!retailINI)
 			initAudio();
-
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
-		TheNameKeyGenerator->syncNameKeyID();
-#endif
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -988,12 +974,6 @@ void GameEngine::init()
   startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
 	DEBUG_LOG(("%s", Buf));////////////////////////////////////////////////////////////////////////////
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-
-
-#if RETAIL_COMPATIBLE_CRC
-		if (xferCRC.getCRC() == 0x6209AF6E)
-			TheNameKeyGenerator->verifyNameKeyID(2265);
-#endif
 
 		TheNameKeyGenerator->dumpIfRequested("thingFactory");
 		if (!retailINI)

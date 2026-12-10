@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/ActionManager.h"
 #include "Common/SpecialPower.h"
 #include "GameClient/ControlBar.h"
@@ -46,18 +45,15 @@ void runRetailPackage50TestCommand(std::string_view action, Object* source, Obje
 			power && TheActionManager->canDoSpecialPowerAtObject(source, target, CMD_FROM_AI, power, NEED_TARGET_ALLY_OBJECT));
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage50TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg50-", [](const Context& ctx) {
 		runRetailPackage50TestCommand(ctx.action, ctx.source,
 			ctx.action == "pkg50-bored" ? ctx.findTarget(false) : nullptr,
 			ctx.targetName, ctx.argument, ctx.frame);
 	});
-#endif
 }
 }

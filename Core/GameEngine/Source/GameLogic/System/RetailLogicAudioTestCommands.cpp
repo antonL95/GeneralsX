@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstring>
 
@@ -63,14 +62,11 @@ void logicAudio(const RetailTestCommands::Context& ctx)
 		std::fprintf(stderr, "TEST logic-audio handle=none\n");
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLogicAudioTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("logic-audio", logicAudio);
-#endif
 }
 }

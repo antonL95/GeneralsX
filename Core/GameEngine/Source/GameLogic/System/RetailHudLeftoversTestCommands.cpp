@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -134,13 +133,11 @@ void groupStateCommand(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST hud-group %u size=%zu\n", ctx.frame, group ? group->getLiveObjects().size() : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHudLeftoversTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("hud-xp", rankHeroCommand);
 	registerAction("hud-rank", setRankCommand);
 	registerAction("hud-state", probeHudCommand);
@@ -151,6 +148,5 @@ void registerRetailHudLeftoversTestCommands()
 	registerAction("hud-click", clickHudCommand);
 	registerAction("hud-key", keyCommand);
 	registerAction("hud-group-state", groupStateCommand);
-#endif
 }
 }

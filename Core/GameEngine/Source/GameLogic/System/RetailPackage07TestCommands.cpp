@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <algorithm>
 #include <cstdio>
 #include <string_view>
@@ -155,19 +154,16 @@ void runRetailPackage07TestCommand(std::string_view action, Object* source, Obje
 			member->kill();
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage07TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg07-", [](const Context& ctx) {
 		Object* source = ctx.requireObject();
 		if (!source)
 			return;
 		runRetailPackage07TestCommand(ctx.action, source, ctx.target, ctx.frame);
 	});
-#endif
 }
 }

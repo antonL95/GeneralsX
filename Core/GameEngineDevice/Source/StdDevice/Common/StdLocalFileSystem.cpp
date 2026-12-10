@@ -317,12 +317,8 @@ void StdLocalFileSystem::init()
 	// GeneralsX @bugfix felipebraz 16/10/2026 Default asset root fallback from environment variables
 	if (s_assetFallbackPath.empty())
 	{
-#if RTS_ZEROHOUR
 		const char *env = getenv("CNC_GENERALS_ZH_PATH");
 		if (!env || !env[0]) env = getenv("CNC_GENERALS_PATH");
-#else
-		const char *env = getenv("CNC_GENERALS_PATH");
-#endif
 		if (env && env[0])
 		{
 			setAssetRootPath(AsciiString(env));

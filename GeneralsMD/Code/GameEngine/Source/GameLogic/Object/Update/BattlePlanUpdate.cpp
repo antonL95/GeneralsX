@@ -252,11 +252,9 @@ void BattlePlanUpdate::onObjectCreated()
 //-------------------------------------------------------------------------------------------------
 void BattlePlanUpdate::onCapture(Player* oldOwner, Player* newOwner)
 {
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix Stubbjax 04/11/2025 Transfer battle plan bonuses on capture.
 	oldOwner->changeBattlePlan(m_planAffectingArmy, -1, m_bonuses);
 	newOwner->changeBattlePlan(m_planAffectingArmy, 1, m_bonuses);
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -377,10 +375,8 @@ UpdateSleepTime BattlePlanUpdate::update()
 							{
 								//It's not centered, and not trying to center, so order it to center.
 								ai->aiIdle( CMD_FROM_AI );
-#if !RETAIL_COMPATIBLE_CRC
 								// TheSuperHackers @bugfix Stubbjax 19/02/2026 Prevent using the turret while it recenters.
 								enableTurret(false);
-#endif
 								recenterTurret();
 								m_centeringTurret = true;
 							}

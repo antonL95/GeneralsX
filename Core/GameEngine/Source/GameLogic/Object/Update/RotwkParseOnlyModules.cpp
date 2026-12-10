@@ -14,7 +14,6 @@
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Object.h"
-#if !RTS_GENERALS
 #include "Common/Player.h"
 #include "Common/RandomValue.h"
 #include "Common/RetailFileLayers.h"
@@ -28,7 +27,6 @@
 #include "GameLogic/Module/RotwkModifierModules.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/RetailTestCommands.h"
-#endif
 
 void StancesBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
@@ -118,11 +116,9 @@ void PickupStuffUpdate::xfer(Xfer* xfer) { UpdateModule::xfer(xfer); }
 void PickupStuffUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && getObject()->getAIUpdateInterface() &&
 		getPickupStuffUpdateModuleData()->m_scanRange > 0.0f && friend_getNextCallFrame() == UPDATE_SLEEP_FOREVER)
 		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
-#endif
 }
 
 void PickupStuffUpdate::crcRetailState(Xfer* xfer)
@@ -133,7 +129,6 @@ void PickupStuffUpdate::crcRetailState(Xfer* xfer)
 
 UpdateSleepTime PickupStuffUpdate::update()
 {
-#if !RTS_GENERALS
 	Object* self = getObject();
 	auto* ai = self->getAIUpdateInterface();
 	const auto* data = getPickupStuffUpdateModuleData();
@@ -172,9 +167,6 @@ UpdateSleepTime PickupStuffUpdate::update()
 	if (nearest)
 		ai->aiMoveToObject(nearest, CMD_FROM_AI);
 	return interval;
-#else
-	return UPDATE_SLEEP_FOREVER;
-#endif
 }
 
 void HordeMemberCollide::onCollide(Object* other, const Coord3D*, const Coord3D*)
@@ -298,10 +290,8 @@ void CastleMemberBehavior::loadPostProcess()
 {
 	BehaviorModule::loadPostProcess();
 }
-#if !RTS_GENERALS
 DEFINE_PARSE_ONLY_SNAPSHOT(HordeNotifyTargetsOfImminentProbableCrushingUpdate, UpdateModule)
 DEFINE_PARSE_ONLY_SNAPSHOT(NotifyTargetsOfImminentProbableCrushingUpdate, UpdateModule)
-#endif
 
 #undef DEFINE_PARSE_ONLY_SNAPSHOT
 
@@ -382,7 +372,6 @@ void HitReactionBehavior::loadPostProcess()
 	UpdateModule::loadPostProcess();
 }
 
-#if !RTS_GENERALS
 void OathbreakersFadeAwayBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	UpdateModuleData::buildFieldParse(p);
@@ -444,9 +433,7 @@ void OathbreakersFadeAwayBehavior::xfer(Xfer* xfer)
 }
 
 void OathbreakersFadeAwayBehavior::loadPostProcess() { UpdateModule::loadPostProcess(); }
-#endif
 
-#if !RTS_GENERALS
 void CrushWarningModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	static const FieldParse fields[] =
@@ -565,7 +552,6 @@ UpdateSleepTime NotifyTargetsOfImminentProbableCrushingUpdate::update()
 		EmotionTrackerUpdate::signal(getObject(), EMOTION_PRE_CRUSH, nearest.object);
 	return sleep;
 }
-#endif
 
 StancesBehavior::StancesBehavior(Thing* thing, const ModuleData* data) :
 	UpdateModule(thing, data),
@@ -620,7 +606,6 @@ Bool StancesBehavior::holdsGround(Int stance)
 		stance == AttributeModifierRules::STANCE_PORCUPINE;
 }
 
-#if !RTS_GENERALS
 const HordeContainModuleData::MeleeBehavior* StancesBehavior::getMeleeBehavior(Int stance) const
 {
 	const auto* data = TheAttributeModifierStore ?
@@ -629,7 +614,6 @@ const HordeContainModuleData::MeleeBehavior* StancesBehavior::getMeleeBehavior(I
 		return nullptr;
 	return &data->m_melee[stance];
 }
-#endif
 
 const StancesBehavior* StancesBehavior::findForUnit(const Object* obj)
 {
@@ -650,7 +634,6 @@ void StancesBehavior::setStance(Int stance)
 	if (stance <= AttributeModifierRules::STANCE_UNINITIALIZED || stance >= AttributeModifierRules::STANCE_COUNT)
 		return;
 	m_stance = stance;
-#if !RTS_GENERALS
 	if (!TheAttributeModifierStore)
 		return;
 	Object* self = getObject();
@@ -663,19 +646,16 @@ void StancesBehavior::setStance(Int stance)
 	m_appliedModifier = next;
 	if (m_appliedModifier.isNotEmpty())
 		AttributeModifiers::apply(self, m_appliedModifier, 0, 0, AttributeModifiers::ownerOf(getObject(), getModuleTagNameKey()));
-#endif
 }
 
 void StancesBehavior::inheritStance(Int stance, const AsciiString& modifier, NameKeyType moduleTag)
 {
 	m_appliedModifier = modifier;
-#if !RTS_GENERALS
 	if (moduleTag != getModuleTagNameKey() && m_appliedModifier.isNotEmpty())
 	{
 		AttributeModifiers::remove(getObject(), m_appliedModifier, AttributeModifiers::ownerOf(getObject(), moduleTag));
 		m_appliedModifier.clear();
 	}
-#endif
 	setStance(stance);
 }
 

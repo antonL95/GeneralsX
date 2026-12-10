@@ -357,10 +357,6 @@ GameLogic::GameLogic() : m_clientEvents(std::make_unique<LogicEventBuffer>()), m
 	m_loadingSave = FALSE;
 	m_clearingGameData = FALSE;
 	m_quitToDesktopAfterMatch = FALSE;
-
-#if RTS_GENERALS && defined(_MSC_VER) && _MSC_VER < 1300
-	m_onUnitProducedZeroInit = false;
-#endif
 }
 
 GameMode GameLogic::getSimulationGameMode() const
@@ -2922,12 +2918,6 @@ void GameLogic::processDestroyList()
 
 	//USE_PERF_TIMER(processDestroyList)
 
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @info Set m_classifyFenceZeroInit to true for the first object. It's set to false when this function exits.
-	// Pathfinder::classifyFence may be called indirectly from Object::~Object.
-	TheAI->pathfinder()->m_classifyFenceZeroInit = !m_objectsToDestroy.empty();
-#endif
-
 	for( ObjectPointerListIterator iterator = m_objectsToDestroy.begin(); iterator != m_objectsToDestroy.end(); iterator++ )
 	{
 		Object* currentObject = (*iterator);
@@ -2989,10 +2979,6 @@ void GameLogic::processDestroyList()
 		removeObjectFromLookupTable( currentObject );
 
 		Object::friend_deleteInstance(currentObject);//actual delete
-
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
-		TheAI->pathfinder()->m_classifyFenceZeroInit = false;
-#endif
 	}
 
 	m_objectsToDestroy.clear();//list full of bad pointers now, clear it.  If anyone's deletion resulted
@@ -3204,26 +3190,14 @@ void GameLogic::selectObject(Object *obj, Bool createNewSelection, PlayerMaskTyp
 		// add all selected agents to the AI group
 		if (createNewSelection)
 		{
-#if RETAIL_COMPATIBLE_AIGROUP
-			player->setCurrentlySelectedAIGroup(group);
-#else
 			player->setCurrentlySelectedAIGroup(group.Peek());
-#endif
 		}
 		else
 		{
-#if RETAIL_COMPATIBLE_AIGROUP
-			player->addAIGroupToCurrentSelection(group);
-#else
 			player->addAIGroupToCurrentSelection(group.Peek());
-#endif
 		}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-		TheAI->destroyGroup(group);
-#else
 		group->removeAll();
-#endif
 
 		if( affectClient )
 		{
@@ -3249,26 +3223,16 @@ void GameLogic::deselectObject(Object *obj, PlayerMaskType playerMask, Bool affe
 
 		CRCGEN_LOG(( "Removing a unit from a selected group in GameLogic::deselectObject()" ));
 		AIGroupPtr group = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-		player->getCurrentSelectionAsAIGroup(group);
-#else
 		player->getCurrentSelectionAsAIGroup(group.Peek());
-#endif
 
 		if (group) {
 			Bool emptied = group->remove(obj);
 
 			// Set this to be the currently selected group.
 			if (!emptied) {
-#if RETAIL_COMPATIBLE_AIGROUP
-				player->setCurrentlySelectedAIGroup(group);
-				// Then, cleanup the group.
-				TheAI->destroyGroup(group);
-#else
 				player->setCurrentlySelectedAIGroup(group.Peek());
 				// Then, cleanup the group.
 				group->removeAll();
-#endif
 			} else {
 				// nullptr will clear the group.
 				player->setCurrentlySelectedAIGroup(nullptr);
@@ -4294,15 +4258,11 @@ void GameLogic::update()
 		{
 			UpdateModulePtr u = *it;
 			DisabledMaskType dis = u->friend_getObject()->getDisabledFlags();
-#if RETAIL_COMPATIBLE_CRC
-			if (!dis.any() || dis.anyIntersectionWith(u->getDisabledTypesToProcess()))
-#else
 			// TheSuperHackers @bugfix Stubbjax 15/03/2026 The disabled-types-to-process mask is now exclusive.
 			// Previously, if the disabled mask had any bits in common with the disabled-types-to-process mask,
 			// the update would be processed. Now, if any *other* bits are set in the disabled mask, the update
 			// is no longer processed.
 			if (u->getDisabledTypesToProcess().testForAll(dis))
-#endif
 			{
 				USE_PERF_TIMER(GameLogic_update_normal)
 
@@ -4345,15 +4305,11 @@ void GameLogic::update()
 			UpdateSleepTime sleepLen = UPDATE_SLEEP_NONE;	// default, if it is disabled.
 
 			DisabledMaskType dis = u->friend_getObject()->getDisabledFlags();
-#if RETAIL_COMPATIBLE_CRC
-			if (!dis.any() || dis.anyIntersectionWith(u->getDisabledTypesToProcess()))
-#else
 			// TheSuperHackers @bugfix Stubbjax 15/03/2026 The disabled-types-to-process mask is now exclusive.
 			// Previously, if the disabled mask had any bits in common with the disabled-types-to-process mask,
 			// the update would be processed. Now, if any *other* bits are set in the disabled mask, the update
 			// is no longer processed.
 			if (u->getDisabledTypesToProcess().testForAll(dis))
-#endif
 			{
 				USE_PERF_TIMER(GameLogic_update_sleepy)
 
@@ -5785,16 +5741,12 @@ void GameLogic::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = RetailFileLayers::enabled() ? 18 : 10;
-#else
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 18 : 11;
-#endif
 	XferVersion version = currentVersion;
 	if (xfer->getXferMode() == XFER_SAVE)
 		version = RetailTestSwitches::logicSaveVersion(version);
 	xfer->xferVersion( &version, currentVersion );
-	const Bool reverseObjectOrder = version >= 11 && (version != 12 || !RETAIL_COMPATIBLE_XFER_SAVE);
+	const Bool reverseObjectOrder = version >= 11 && version != 12;
 
 	if (xfer->getXferMode() == XFER_SAVE)
 		verifySleepyUpdates("save");

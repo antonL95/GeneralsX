@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -108,14 +107,11 @@ void runTest(const RetailTestCommands::Context& ctx)
 		ctx.frame, radius, anchorOk, nearOk, farOk, emptyFarOk, farFromHome);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailScriptRecruitRadiusTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("script-recruit-radius-test", runTest);
-#endif
 }
 }

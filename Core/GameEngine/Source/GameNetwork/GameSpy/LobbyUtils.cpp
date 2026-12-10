@@ -73,9 +73,7 @@ enum {
 	COLUMN_NUMPLAYERS,
 	COLUMN_PASSWORD,
 	COLUMN_OBSERVER,
-#if !RTS_GENERALS
   COLUMN_USE_STATS,
-#endif
 	COLUMN_PING,
 };
 
@@ -285,7 +283,6 @@ static void gameTooltip(GameWindow *window,
 			TheMouse->setCursorTooltip( UnicodeString::TheEmptyString );
 		return;
 	}
-#if !RTS_GENERALS
   if (col == COLUMN_USE_STATS)
   {
     if ( room->getUseStats() )
@@ -298,7 +295,6 @@ static void gameTooltip(GameWindow *window,
     }
     return;
   }
-#endif
 
 	UnicodeString tooltip;
 
@@ -682,7 +678,6 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 		GadgetListBoxAddEntryText(win, L" ", gameColor, index, COLUMN_OBSERVER);
 	}
 
-#if !RTS_GENERALS
   {
     if (game->getUseStats())
     {
@@ -692,7 +687,6 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
       }
     }
   }
-#endif
 
 	s.format(L"%d", game->getPingAsInt());
 	GadgetListBoxAddEntryText(win, s, gameColor, index, COLUMN_PING);

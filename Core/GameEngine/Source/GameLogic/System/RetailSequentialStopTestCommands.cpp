@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -110,16 +109,13 @@ void probe(const RetailTestCommands::Context& ctx)
 	s_countScript = nullptr;
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSequentialStopTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("sequential-stop-unit", startUnit);
 	registerAction("sequential-stop-team", startTeam);
 	registerAction("sequential-stop-probe", probe);
-#endif
 }
 }

@@ -819,18 +819,7 @@ void Xfer::xferUpgradeMask( UpgradeMaskType *upgradeMaskData )
 	{
 
 		// just xfer implementation the data itself
-#if RETAIL_COMPATIBLE_CRC
-#if RTS_GENERALS
-		xferImplementation(upgradeMaskData, 8); // The original upgrade mask was 8 bytes in Generals.
-#else
-		xferImplementation(upgradeMaskData, 16); // The original upgrade mask was 16 bytes in Zero Hour.
-#endif
-#elif RTS_ZEROHOUR
 		xferImplementation(upgradeMaskData, TheUpgradeCenter->getUpgradeMaskCrcBytes());
-#else
-		xferImplementation(upgradeMaskData, sizeof(UpgradeMaskType));
-#endif
-
 	}
 	else
 	{

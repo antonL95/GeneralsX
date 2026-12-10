@@ -38,9 +38,7 @@
 #include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "GameLogic/TerrainLogic.h"
-#if !RTS_GENERALS
 #include "GameLogic/GameLogic.h"
-#endif
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -304,10 +302,8 @@ void SnowManager::updateIniSettings()
 
 Bool SnowManager::isPrecipitationEnabled() const
 {
-#if !RTS_GENERALS
 	if (m_retailWeather && TheGameLogic && TheGameLogic->getRetailWeather() == GameLogic::WEATHER_SUNNY)
 		return FALSE;
-#endif
 	return TheWeatherSetting->m_snowEnabled &&
 		(!m_retailWeather || TheWeatherSetting->m_isSnowing || isRetailSpellRainActive());
 }
@@ -508,14 +504,10 @@ void SnowManager::endRetailLightning()
 void SnowManager::updateRetailCloudy()
 {
 	const WeatherSetting &weather = **TheWeatherSetting;
-#if !RTS_GENERALS
 	const Int state = TheGameLogic ? TheGameLogic->getRetailWeather() : GameLogic::WEATHER_NONE;
 	if (TheGameLogic)
 		updateRetailWeatherPresentation(state, TheGameLogic->getFrame());
 	const Bool cloudy = state == GameLogic::WEATHER_CLOUDY || state == GameLogic::WEATHER_CLOUDYRAINY;
-#else
-	const Bool cloudy = FALSE;
-#endif
 	if (cloudy)
 	{
 		const Real rate = weather.m_cloudDarkeningRate >= 1.0f ? weather.m_cloudDarkeningRate : 255.0f;
@@ -532,11 +524,7 @@ void SnowManager::updateRetailSpellRain()
 {
 	updateRetailCloudy();
 	const WeatherSetting &weather = **TheWeatherSetting;
-#if !RTS_GENERALS
 	const Bool active = weather.m_spellEnabled && TheGameLogic && TheGameLogic->getRetailWeather() == GameLogic::WEATHER_RAINY;
-#else
-	const Bool active = FALSE;
-#endif
 	if (!active && !m_spellRainActive && m_spellRainTicks == 0)
 		return;
 

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -336,19 +335,16 @@ void runRetailPackage18TestCommand(std::string_view action, Player* player, Obje
 		return;
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage18TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg18-", [](const Context& ctx) {
 		Object* source = ctx.requireObject();
 		if (!source)
 			return;
 		runRetailPackage18TestCommand(ctx.action, ctx.player, source, ctx.argument, ctx.frame);
 	});
-#endif
 }
 }

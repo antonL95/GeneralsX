@@ -81,9 +81,6 @@ public:
 	Bool canSabotageBuilding( const Object *obj, const Object *objectToSabotage, CommandSourceType commandSource );
 	Bool canCaptureBuilding( const Object *obj, const Object *objectToCapture, CommandSourceType commandSource );
 	Bool canDisableVehicleViaHacking( const Object *obj, const Object *objectToHack, CommandSourceType commandSource, Bool checkSourceRequirements = true );
-#ifdef ALLOW_SURRENDER
-	Bool canPickUpPrisoner( const Object *obj, const Object *prisoner, CommandSourceType commandSource );
-#endif
 	Bool canStealCashViaHacking( const Object *obj, const Object *objectToHack, CommandSourceType commandSource );
 	Bool canSnipeVehicle( const Object *obj, const Object *objectToSnipe, CommandSourceType commandSource );
 	Bool canBribeUnit( const Object *obj, const Object *objectToBribe, CommandSourceType commandSource );

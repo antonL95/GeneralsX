@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameLogic/LuaLogicBindings.h"
 #include "GameLogic/LuaScriptEngine.h"
 #include "GameLogic/LuaState.h"
@@ -88,17 +87,14 @@ void logChant(const RetailTestCommands::Context& ctx)
 				member->testStatus(OBJECT_STATUS_CHANTING), horde->testStatus(OBJECT_STATUS_CHANTING));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailLuaAIStatesTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("lua-ai-probe", runProbe);
 	registerAction("lua-ai-fear-probe", runProbe);
 	registerAction("lua-ai-chant-event", dispatchChant);
 	registerAction("lua-ai-chant", logChant);
-#endif
 }
 }

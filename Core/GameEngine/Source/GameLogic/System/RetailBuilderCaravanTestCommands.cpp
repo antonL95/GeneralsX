@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/MessageStream.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
@@ -50,14 +49,11 @@ void handleBuilderCaravan(const RetailTestCommands::Context& ctx)
 		ctx.targetName, living);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailBuilderCaravanTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("bcaravan-", handleBuilderCaravan);
-#endif
 }
 }

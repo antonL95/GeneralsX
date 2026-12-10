@@ -286,10 +286,8 @@ UpdateSleepTime WorkerAIUpdate::update()
 					!TheActionManager->canRepairObject(getObject(), targetObject, getLastCommandSource()) &&
 					!RepairSpecialPower::canRepairTarget(getObject(), targetObject, getLastCommandSource()) )
 				invalidTask = TRUE;
-#if !RETAIL_COMPATIBLE_CRC
 			else if (currentTask == DOZER_TASK_BUILD && targetObject == nullptr)
 				invalidTask = TRUE;
-#endif
 
 			// cancel the task if it's now invalid
 			if( invalidTask == TRUE )
@@ -981,10 +979,8 @@ void WorkerAIUpdate::onDisabledEdge(Bool nowDisabled)
 	}
 	else
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		// TheSuperHackers @bugfix Stubbjax 17/11/2025 Resume previous task when re-enabled.
 		resumePreviousTask();
-#endif
 	}
 }
 
@@ -1508,11 +1504,7 @@ void WorkerAIUpdate::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void WorkerAIUpdate::xfer( Xfer *xfer )
 {
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	if (RetailFileLayers::enabled() && getWorkerAIUpdateModuleData()->m_harvestTrees)
 		currentVersion = 4;
   XferVersion version = currentVersion;

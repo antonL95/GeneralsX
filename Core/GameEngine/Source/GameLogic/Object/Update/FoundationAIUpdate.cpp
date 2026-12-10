@@ -26,9 +26,7 @@
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
-#if !RTS_GENERALS
 #include "GameLogic/LuaScriptEngine.h"
-#endif
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CastleBehavior.h"
@@ -54,11 +52,9 @@ Bool commandSetOffers(const Object& foundation, const ThingTemplate& what)
 		if (!button || button->getCommandType() != GUI_COMMAND_FOUNDATION_CONSTRUCT ||
 			!button->getThingTemplate() || !button->getThingTemplate()->isEquivalentTo(&what))
 			continue;
-#if RTS_ZEROHOUR
 		if (button->getRequiredRank() > foundation.getExperienceTracker()->getRank() ||
 			!HeroRoster::buttonUpgradesMet(button, foundation.getControllingPlayer(), &foundation))
 			continue;
-#endif
 		return TRUE;
 	}
 	return FALSE;
@@ -145,10 +141,8 @@ Object* FoundationAIUpdate::construct(const ThingTemplate* what, Player* player,
 	if (!what || !canBuildOn(player) || !what->isKindOf(KINDOF_STRUCTURE) ||
 		(!prebuilt && (!player->canBuild(what) || !commandSetOffers(*foundation, *what))))
 		return nullptr;
-#if RTS_ZEROHOUR
 	if (!prebuilt && !player->canBuildMoreOfType(what))
 		return nullptr;
-#endif
 
 	const UnsignedInt cost = prebuilt ? 0 : static_cast<UnsignedInt>(std::max(0, what->calcCostToBuild(player)));
 	Money* money = player->getMoney();
@@ -196,11 +190,9 @@ Object* FoundationAIUpdate::construct(const ThingTemplate* what, Player* player,
 		structure->setModelConditionState(MODELCONDITION_BUILD_VARIATION_ONE);
 	else if (variation == 2)
 		structure->setModelConditionState(MODELCONDITION_BUILD_VARIATION_TWO);
-#if !RTS_GENERALS
 	if (variation == 1 || variation == 2)
 		if (auto* lua = LuaScriptEngine::active())
 			lua->dispatch(*structure, "OnBuildVariation", static_cast<Real>(variation));
-#endif
 
 	m_structure = structure->getID();
 	linkStructureToCastle(*structure);

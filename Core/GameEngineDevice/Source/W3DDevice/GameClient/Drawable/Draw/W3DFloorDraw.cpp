@@ -20,7 +20,6 @@ StaticGameLODLevel floorLOD()
 	if (!TheGameLODManager)
 		return STATIC_GAME_LOD_UNKNOWN;
 	const auto level = TheGameLODManager->getStaticLODLevel();
-#if !RTS_GENERALS
 	if (level == STATIC_GAME_LOD_VERY_LOW)
 		return STATIC_GAME_LOD_LOW;
 	if (level == STATIC_GAME_LOD_CUSTOM)
@@ -29,7 +28,6 @@ StaticGameLODLevel floorLOD()
 		if (quality != 0)
 			return StaticGameLODLevel(quality);
 	}
-#endif
 	return level;
 }
 

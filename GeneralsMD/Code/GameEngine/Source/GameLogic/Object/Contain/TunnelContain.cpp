@@ -455,20 +455,10 @@ void TunnelContain::onRemoving( Object *obj )
 	obj->clearDisabled( DISABLED_HELD );
 
 	/// place the object in the world at position of the container m_object
-#if RETAIL_COMPATIBLE_CRC
-	ThePartitionManager->registerObject( obj );
-	obj->setPosition( getObject()->getPosition() );
-	if( obj->getDrawable() )
-	{
-		obj->setSafeOcclusionFrame(TheGameLogic->getFrame()+obj->getTemplate()->getOcclusionDelay());
-		TheGameLogic->setDrawableHidden( obj->getID(), FALSE );
-	}
-#else
 	// TheSuperHackers @bugfix Now correctly adds the objects to the world without issues with shrouded portable structures.
 	obj->setPosition(getObject()->getPosition());
 	obj->setSafeOcclusionFrame(TheGameLogic->getFrame() + obj->getTemplate()->getOcclusionDelay());
 	addOrRemoveObjFromWorld(obj, TRUE);
-#endif
 
 	doUnloadSound();
 }
@@ -776,7 +766,6 @@ void TunnelContain::onBuildComplete()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 void TunnelContain::onCapture( Player *oldOwner, Player *newOwner )
 {
 	if( m_isCurrentlyRegistered )
@@ -798,7 +787,6 @@ void TunnelContain::onCapture( Player *oldOwner, Player *newOwner )
 	// extend base class
 	OpenContain::onCapture( oldOwner, newOwner );
 }
-#endif
 
 //-------------------------------------------------------------------------------------------------
 void TunnelContain::orderAllPassengersToExit( CommandSourceType commandSource, Bool instantly )
@@ -839,13 +827,11 @@ UpdateSleepTime TunnelContain::update()
 	if (controllingPlayer)
 	{
 		TunnelTracker *tunnelSystem = controllingPlayer->getTunnelSystem();
-#if PRESERVE_TUNNEL_HEAL_STACKING || RETAIL_COMPATIBLE_CRC
 		if (tunnelSystem)
 		{
 			const TunnelContainModuleData* modData = getTunnelContainModuleData();
 			tunnelSystem->healObjects(modData->m_framesForFullHeal);
 		}
-#endif
 
 		// check for attacked.
 		BodyModuleInterface *body = obj->getBodyModule();

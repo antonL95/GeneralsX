@@ -107,13 +107,6 @@ public:
 
 	void dumpIfRequested(const char* stage) const;
 
-#if RETAIL_COMPATIBLE_CRC
-#if RTS_ZEROHOUR
-	void syncNameKeyID();
-#endif
-	void verifyNameKeyID(UnsignedInt expectedNextID) const;
-#endif
-
 private:
 
 	enum

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/MapObject.h"
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
@@ -932,18 +931,15 @@ void finish(const RetailTestCommands::Context& ctx)
 	s_case = Case();
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailAbilitySweepTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("ability-setup", setup);
 	registerAction("ability-prepare", prepare);
 	registerAction("ability-click", click);
 	registerAction("ability-watch", watch);
 	registerAction("ability-end", finish);
-#endif
 }
 }

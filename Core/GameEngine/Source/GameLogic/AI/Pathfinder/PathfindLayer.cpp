@@ -481,11 +481,7 @@ void PathfindLayer::classifyCells()
 						groundCell->setConnectLayer(LAYER_INVALID); // disconnect it.
 					}
 				}
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-				cell->setType(PathfindCell::CELL_IMPASSABLE);
-#else
 				cell->setType(PathfindCell::CELL_BRIDGE_IMPASSABLE);
-#endif
 			}
 		}
 	}
@@ -676,11 +672,7 @@ void PathfindLayer::classifyLayerMapCell( Int i, Int j , PathfindCell *cell, Bri
 		cell->setType(PathfindCell::CELL_CLEAR);
 	} else {
 		if (bridgeCount!=0) {
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-			cell->setType(PathfindCell::CELL_CLIFF); // it's off the bridge.
-#else
 			cell->setType(PathfindCell::CELL_BRIDGE_IMPASSABLE); // it's off the bridge.
-#endif
 		}
 
 		// check against the end lines.
@@ -689,21 +681,6 @@ void PathfindLayer::classifyLayerMapCell( Int i, Int j , PathfindCell *cell, Bri
 		cellBounds.lo = topLeftCorner.asCoord2D();
 		cellBounds.hi = bottomRightCorner.asCoord2D();
 
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-		if (m_bridge->isCellOnEnd(&cellBounds)) {
-			cell->setType(PathfindCell::CELL_CLEAR);
-		}
-		if (m_bridge->isCellOnSide(&cellBounds)) {
-			cell->setType(PathfindCell::CELL_CLIFF);
-		} else {
-			if (m_bridge->isCellEntryPoint(&cellBounds)) {
-				cell->setType(PathfindCell::CELL_CLEAR);
-				cell->setConnectLayer(LAYER_GROUND);
-				PathfindCell *groundCell = TheAI->pathfinder()->getCell(LAYER_GROUND, i, j );
-				groundCell->setConnectLayer(cell->getLayer());
-			}
-		}
-#else
 		if (m_bridge->isCellOnSide(&cellBounds)) {
 			cell->setType(PathfindCell::CELL_BRIDGE_IMPASSABLE);
 		} else {
@@ -744,7 +721,6 @@ void PathfindLayer::classifyLayerMapCell( Int i, Int j , PathfindCell *cell, Bri
 				}
 			}
 		}
-#endif
 	}
 	markGroundClearanceCell(i, j, cell, theBridge);
 }
@@ -775,11 +751,7 @@ void PathfindLayer::markGroundClearanceCell(Int i, Int j, const PathfindCell* ce
 			if (groundHeight+LAYER_Z_CLOSE_ENOUGH_F > bridgeHeight) {
 				PathfindCell *groundCell = TheAI->pathfinder()->getCell(LAYER_GROUND,i, j);
 				if (!(groundCell->getType()==PathfindCell::CELL_OBSTACLE)) {
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-					groundCell->setType(PathfindCell::CELL_IMPASSABLE);
-#else
 					groundCell->setType(PathfindCell::CELL_BRIDGE_IMPASSABLE);
-#endif
 				}
 			}
 		}
@@ -862,11 +834,7 @@ void PathfindLayer::classifyWallMapCell( Int i, Int j, PathfindCell *cell, const
 		cell->setType(PathfindCell::CELL_CLEAR);
 	} else {
 		if (bridgeCount!=0) {
-#if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING
-			cell->setType(PathfindCell::CELL_CLIFF); // it's off the bridge.
-#else
 			cell->setType(PathfindCell::CELL_BRIDGE_IMPASSABLE); // it's off the bridge.
-#endif
 		}
 
 	}

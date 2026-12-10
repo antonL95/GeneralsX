@@ -80,7 +80,6 @@
 #include "GameLogic/Module/CrateCollide.h"
 #include "GameLogic/Module/SlavedUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
-#if !RTS_GENERALS
 #include "Common/Dict.h"
 #include "Common/GameState.h"
 #include "Common/Team.h"
@@ -95,7 +94,6 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "Common/AttributeModifierRules.h"
-#endif
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -110,7 +108,6 @@ struct RetailHordeSnapshotFixture
 	static void loadPostProcess(HordeContain* contain) { contain->loadPostProcess(); }
 };
 
-#if !RTS_GENERALS
 struct RetailTeamBudgetFixture
 {
 	static void check(Object* producer, const ThingTemplate* unit, unsigned int frame, Bool train)
@@ -169,7 +166,6 @@ struct RetailTeamBudgetFixture
 		deleteInstance(team);
 	}
 };
-#endif
 
 namespace RetailTestCommands
 {
@@ -365,7 +361,6 @@ void checkGateFootprint(const Command& command, Object* gate, UnsignedInt frame)
 	wallCells.clear();
 }
 
-#if !RTS_GENERALS
 void checkWallScriptAliases(const Command& command, Object* first, UnsignedInt frame)
 {
 	Object* second = findTarget(command, true);
@@ -401,7 +396,6 @@ void checkWallScriptAliases(const Command& command, Object* first, UnsignedInt f
 	}
 	deleteInstance(damage);
 }
-#endif
 
 GameMessage* appendPlayerMessage(GameMessage::Type type, const Object* obj)
 {
@@ -784,7 +778,6 @@ void printHealth(const Command& command, const Object* obj, unsigned int frame)
 		obj->getPosition()->x, obj->getPosition()->y);
 }
 
-#if !RTS_GENERALS
 void logModifiedObject(const char* label, const Object* obj, unsigned int frame)
 {
 	const BodyModuleInterface* body = obj->getBodyModule();
@@ -813,7 +806,6 @@ void logModifiers(Object* obj, unsigned int frame)
 	if (members && !members->empty())
 		logModifiedObject("member", members->front(), frame);
 }
-#endif
 
 void listObjects(const Command& command, unsigned int frame)
 {
@@ -1157,7 +1149,6 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 	file.format("%s/horde-fixture", directory);
 	XferSave save;
 	save.open(file);
-#if !RTS_GENERALS
 	AttributeModifierHelper* modifier = contain ? destination->getAttributeModifierHelper() : nullptr;
 	if (modifier)
 	{
@@ -1165,7 +1156,6 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 		for (const AsciiString& name : contain->getFormationModifiers())
 			AttributeModifiers::apply(destination, name, 0, 0, owner);
 	}
-#endif
 	if (contain)
 		save.xferSnapshot(contain);
 	else
@@ -1176,10 +1166,8 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 			save.xferVersion(&version, 1);
 		}
 	}
-#if !RTS_GENERALS
 	if (modifier)
 		save.xferSnapshot(modifier);
-#endif
 	save.close();
 
 	if (contain)
@@ -1188,22 +1176,18 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 
 	const Int updateIndex = restored->friend_getIndexInLogic();
 	const UnsignedInt wakeFrame = restored->friend_getNextCallFrame();
-#if !RTS_GENERALS
 	const Int modifierIndex = modifier ? modifier->friend_getIndexInLogic() : -1;
 	const UnsignedInt modifierWake = modifier ? modifier->friend_getNextCallFrame() : FOREVER;
-#endif
 	XferLoad load;
 	load.setOptions(XO_NO_POST_PROCESSING);
 	load.open(file);
 	load.xferSnapshot(restored);
-#if !RTS_GENERALS
 	if (modifier)
 	{
 		modifier->clearAll();
 		load.xferSnapshot(modifier);
 	}
 	const Real savedArmor = AttributeModifiers::damageTakenFactor(destination, DAMAGE_SLASH);
-#endif
 	load.close();
 	restored->friend_setIndexInLogic(updateIndex);
 	restored->friend_setNextCallFrame(wakeFrame);
@@ -1211,7 +1195,6 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 	std::remove(file.str());
 	std::fprintf(stderr, "TEST nh-load frame=%u legacy=%d members=%u alternate=%d\n",
 		frame, contain == nullptr, restored->getContainCount(), restored->isAlternateFormation());
-#if !RTS_GENERALS
 	if (modifier)
 	{
 		const UnsignedInt restoredWake = modifier->friend_getNextCallFrame();
@@ -1221,7 +1204,6 @@ void loadHordeFixture(Object* destination, Object* source, unsigned int frame)
 		std::fprintf(stderr, "TEST nh-load-armor frame=%u saved=%.3f recovered=%.3f\n", frame, savedArmor,
 			AttributeModifiers::damageTakenFactor(destination, DAMAGE_SLASH));
 	}
-#endif
 }
 
 void roundTripHeroRoster(const Player* player, unsigned int frame)
@@ -1249,7 +1231,6 @@ void roundTripHeroRoster(const Player* player, unsigned int frame)
 	std::fprintf(stderr, "TEST xp-roster-snapshot frame=%u\n", frame);
 }
 
-#if !RTS_GENERALS
 void roundTripModifiers(Object* obj, Object* destination, const AsciiString& name, unsigned int frame)
 {
 	const char* directory = std::getenv("XDG_RUNTIME_DIR");
@@ -1350,7 +1331,6 @@ void checkMountPower(Object* obj, const SpecialPowerTemplate* power, unsigned in
 		frame, power->getName().str(), mount, ready, obj->findSpecialAbilityUpdate(power->getSpecialPowerType()) != nullptr,
 		allowed, readyFrame == module->getReadyFrame());
 }
-#endif
 
 void logAllObjects(unsigned int frame)
 {
@@ -1402,10 +1382,8 @@ void dumpAbilities(const Command& command, Object* obj, unsigned int frame)
 		if (!power)
 			continue;
 		int automatic = -1;
-#if !RTS_GENERALS
 		if (const AutoAbilityBehavior* behavior = AutoAbilityBehavior::find(obj, power->getSpecialPowerTemplate()))
 			automatic = behavior->isAutoActive() ? 1 : 0;
-#endif
 		std::fprintf(stderr, "TEST power %u %u %s ready=%d percent=%.3f readyFrame=%u auto=%d\n", frame,
 			static_cast<unsigned>(obj->getID()), power->getPowerName().str(), power->isReady() ? 1 : 0, power->getPercentReady(),
 			power->getReadyFrame(), automatic);
@@ -1447,9 +1425,7 @@ void aimPendingCommand(const Command& command, Object* source, unsigned int fram
 		msg = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION);
 		msg->appendIntegerArgument(button->getSpecialPowerTemplate()->getID());
 		msg->appendLocationArgument(point);
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_NETWORKING)
 		msg->appendRealArgument(INVALID_ANGLE);
-#endif
 		msg->appendObjectIDArgument(target ? target->getID() : INVALID_ID);
 	}
 	msg->appendIntegerArgument(button->getOptions());
@@ -1721,7 +1697,6 @@ Bool sweepPlace(Object* builder, const ThingTemplate* thing, Coord3D& point)
 	return FALSE;
 }
 
-#if !RTS_GENERALS
 const WeaponModeSpecialPowerUpdate* sweepWeaponMode(Object* source, const SpecialPowerTemplate* power)
 {
 	for (BehaviorModule** module = source->getBehaviorModules(); *module; ++module)
@@ -1759,7 +1734,6 @@ const char* sweepPassiveSpell(Object* source, const CommandButton* button, const
 	}
 	return granted ? "passive_upgrade_granted" : "passive_upgrade_missing";
 }
-#endif
 
 Bool sweepCast(Object* source, const CommandButton* button, const Command& command, Bool spell, SweepCase& test)
 {
@@ -1898,15 +1872,12 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 		{
 			const char* disposition = spell ? "passive_upgrade_unbound" : "passive_display";
 			std::string upgrades;
-#if !RTS_GENERALS
 			if (spell)
 				disposition = sweepPassiveSpell(source, button, player, upgrades);
-#endif
 			std::fprintf(stderr, "SWEEP %d start frame=%u reason=%s set=%s upgrades=%s\n",
 				id, frame, disposition, source->getCommandSetString().str(), upgrades.empty() ? "-" : upgrades.c_str());
 			return;
 		}
-#if !RTS_GENERALS
 		const auto* mode = sweepWeaponMode(source, button->getSpecialPowerTemplate());
 		const WeaponSlotType slot = mode ? mode->getModeWeaponSlot() : WEAPONSLOT_COUNT;
 		const Bool checksSlot = slot >= PRIMARY_WEAPON && slot < WEAPONSLOT_COUNT;
@@ -1925,7 +1896,6 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 					if (!member->isEffectivelyDead())
 						recordWeapon(member);
 		}
-#endif
 		issued = sweepCast(source, button, command, spell, test);
 		if (issued)
 		{
@@ -1937,7 +1907,6 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 				test.synchronousEffect = !target || target->getControllingPlayer()->getPlayerIndex() != test.castOwners[i] ||
 					(target->getBodyModule() && target->getBodyModule()->getHealth() != test.health[i]);
 			}
-#if !RTS_GENERALS
 			if (checksSlot)
 			{
 				Int eligible = 0, selected = 0, switched = 0;
@@ -1969,7 +1938,6 @@ void sweepStart(const Command& command, Player* player, unsigned int frame)
 			}
 			else if (mode && mode->isActive())
 				test.synchronousEffect = TRUE;
-#endif
 		}
 		if (!test.power)
 		{
@@ -2396,14 +2364,12 @@ void dispatch(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST powercrc %u %08X\n", frame, TheGameLogic->getCRC(CRC_RECALC));
 		return;
 	}
-#if !RTS_GENERALS
 	if (command.action == "weatherstate")
 	{
 		std::fprintf(stderr, "TEST weather frame=%u state=%d end=%u\n", frame,
 			TheGameLogic->getRetailWeather(), TheGameLogic->getRetailWeatherEndFrame());
 		return;
 	}
-#endif
 	if (command.action == "heroes")
 	{
 		dumpHeroes(command, frame);
@@ -2456,7 +2422,6 @@ void dispatch(const Command& command, unsigned int frame)
 		}
 		return;
 	}
-#if !RTS_GENERALS
 	if (command.action == "xpsavetrim")
 	{
 		const NameKeyType module = TheNameKeyGenerator->nameToKey("FireWeaponUpdate");
@@ -2473,7 +2438,6 @@ void dispatch(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST xp-save frame=%u code=%d\n", frame, result.saveCode);
 		return;
 	}
-#endif
 	if (command.action == "hud")
 	{
 		dumpHud(frame);
@@ -2631,7 +2595,6 @@ void dispatch(const Command& command, unsigned int frame)
 		return;
 	}
 
-#if !RTS_GENERALS
 	if (command.action == "combatini" || command.action == "xptestini")
 	{
 		std::ifstream file(command.structure);
@@ -2648,7 +2611,6 @@ void dispatch(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST frame %u: loaded combat INI\n", frame);
 		return;
 	}
-#endif
 
 	if (command.action == "hordeweapon")
 	{
@@ -2794,10 +2756,8 @@ void dispatch(const Command& command, unsigned int frame)
 		checkGateCells(command, obj, frame);
 	else if (command.action == "wallgridbefore" || command.action == "wallgridafter")
 		checkGateFootprint(command, obj, frame);
-#if !RTS_GENERALS
 	else if (command.action == "wallalias")
 		checkWallScriptAliases(command, obj, frame);
-#endif
 	else if ((command.action == "wallspan" || command.action == "wallpreview") && command.hasLocation)
 	{
 		const ThingTemplate* cap = TheThingFactory->findTemplate(command.structure.c_str(), FALSE);
@@ -3064,10 +3024,8 @@ void dispatch(const Command& command, unsigned int frame)
 		const auto* horde = HordeContain::get(obj);
 		const auto* ai = obj->getAI();
 		Bool alternateArmor = FALSE;
-#if !RTS_GENERALS
 		auto* body = obj->getBodyModule();
 		alternateArmor = body && body->testArmorSetFlag(ARMORSET_ALTERNATE_FORMATION);
-#endif
 		std::fprintf(stderr, "TEST nh-state frame=%u %s id=%u toggle=%d alternateModel=%d alternateArmor=%d members=%u slaver=%u unmanned=%d moving=%d\n",
 			frame, obj->getTemplate()->getName().str(), static_cast<unsigned>(obj->getID()), obj->testWeaponSetFlag(WEAPONSET_TOGGLE_1),
 			draw && draw->getModelConditionFlags().test(MODELCONDITION_ALTERNATE_FORMATION),
@@ -3081,12 +3039,10 @@ void dispatch(const Command& command, unsigned int frame)
 				frame, static_cast<unsigned>(obj->getID()), goal->x, goal->y, victim ? static_cast<unsigned>(victim->getID()) : 0u,
 				obj->testStatus(OBJECT_STATUS_LEASHED_RETURNING));
 		}
-#if !RTS_GENERALS
 		const auto* mode = static_cast<const WeaponModeSpecialPowerUpdate*>(
 			obj->findUpdateModule(NAMEKEY("WeaponModeSpecialPowerUpdate")));
 		if (mode)
 			std::fprintf(stderr, "TEST nh-mode frame=%u %s active=%d\n", frame, obj->getTemplate()->getName().str(), mode->isActive());
-#endif
 	}
 	else if (command.action == "nhenslave")
 	{
@@ -3094,7 +3050,6 @@ void dispatch(const Command& command, unsigned int frame)
 		if (const Object* master = findTarget(command); slave && master)
 			slave->onEnslave(master);
 	}
-#if !RTS_GENERALS
 	else if (command.action == "nhmode")
 	{
 		auto* mode = static_cast<WeaponModeSpecialPowerUpdate*>(obj->findUpdateModule(NAMEKEY("WeaponModeSpecialPowerUpdate")));
@@ -3103,7 +3058,6 @@ void dispatch(const Command& command, unsigned int frame)
 			std::fprintf(stderr, "TEST nh-mode-start frame=%u %s accepted=%d\n", frame, obj->getTemplate()->getName().str(),
 				mode->initiateIntentToDoSpecialPower(power, nullptr, nullptr, nullptr, 0));
 	}
-#endif
 	else if (command.action == "nhattack")
 	{
 		Object* target = findTarget(command);
@@ -3175,7 +3129,6 @@ void dispatch(const Command& command, unsigned int frame)
 		aimPendingCommand(command, obj, frame);
 	else if (command.action == "power")
 		pressPowerButton(command, obj, frame);
-#if !RTS_GENERALS
 	else if (command.action == "xpwaypoint")
 	{
 		const Waypoint* waypoint = TheTerrainLogic->getFirstWaypoint();
@@ -3274,7 +3227,6 @@ void dispatch(const Command& command, unsigned int frame)
 				member->getContainedBy() ? static_cast<unsigned>(member->getContainedBy()->getID()) : 0u);
 		}
 	}
-#endif
 	else if (command.action == "objupgrade")
 	{
 		const UpgradeTemplate* upgrade = TheUpgradeCenter ? TheUpgradeCenter->findUpgrade(command.structure.c_str()) : nullptr;
@@ -3283,7 +3235,6 @@ void dispatch(const Command& command, unsigned int frame)
 		std::fprintf(stderr, "TEST frame %u: objupgrade object %u %s %s\n", frame, static_cast<unsigned>(obj->getID()),
 			command.structure.c_str(), upgrade ? "given" : "missing");
 	}
-#if !RTS_GENERALS
 	else if (command.action == "abilitysnapshot")
 		roundTripAbility(obj, TheSpecialPowerStore->findSpecialPowerTemplate(command.structure.c_str()), frame);
 	else if (command.action == "mountpower")
@@ -3299,7 +3250,6 @@ void dispatch(const Command& command, unsigned int frame)
 		}
 		std::fprintf(stderr, "TEST frame %u: autoability object %u %s\n", frame, static_cast<unsigned>(obj->getID()), command.structure.c_str());
 	}
-#endif
 	else if (command.action == "select")
 	{
 		keepSelection();
@@ -3421,13 +3371,11 @@ void dispatch(const Command& command, unsigned int frame)
 	else if (command.hasLocation && (command.action == "fortress-ground" ||
 		command.action == "fortress-walker" || command.action == "fortress-walk"))
 		fortressGround(command, obj, frame);
-#if !RTS_GENERALS
 	else if (command.action == "fortress-budget")
 	{
 		if (const ThingTemplate* unit = TheThingFactory->findTemplate(command.structure.c_str(), FALSE))
 			RetailTeamBudgetFixture::check(obj, unit, frame, command.hasLocation);
 	}
-#endif
 	else if (command.action == "shroudmap")
 	{
 		if (ThePartitionManager && obj->getControllingPlayer())

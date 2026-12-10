@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
@@ -156,13 +155,11 @@ void interruptFactoryExit(const RetailTestCommands::Context& ctx)
 		ai->aiIdle(CMD_FROM_AI);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailProductionExitTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("production-exit-queue", queueProductionExit);
 	registerAction("production-exit-sample", sampleProductionExit);
 	registerAction("production-exit-cavalry", sampleProductionCavalry);
@@ -172,6 +169,5 @@ void registerRetailProductionExitTestCommands()
 	registerAction("production-exit-anchor", sampleProductionAnchor);
 	registerAction("factory-exit-status", sampleFactoryExitStatus);
 	registerAction("factory-exit-interrupt", interruptFactoryExit);
-#endif
 }
 }

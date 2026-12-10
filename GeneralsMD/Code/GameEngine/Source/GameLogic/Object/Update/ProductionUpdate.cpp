@@ -1316,11 +1316,9 @@ Bool ProductionUpdate::cancelUnitCreate( ProductionEntry *production )
 
 	Player *player = getObject()->getControllingPlayer();
 
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix arcticdolphin 07/09/2026 No cancel once the batch has started producing.
 	if( production->getProductionQuantityRemaining() < production->getProductionQuantity() )
 		return FALSE;
-#endif
 
 	// give the player the cost of the object back
 	Money *money = player->getMoney();
@@ -1397,9 +1395,6 @@ void ProductionUpdate::cancelAndRefundAllProduction()
 		{
 			if( !cancelUnitCreate( production ) )
 			{
-#if RETAIL_COMPATIBLE_CRC
-				DEBUG_CRASH(("This code path cannot be reached"));
-#endif
 				// Unable to cancel for a refund... delete anyway.
 				removeFromProductionQueue( production );
 				deleteInstance( production );
@@ -1409,14 +1404,9 @@ void ProductionUpdate::cancelAndRefundAllProduction()
 		{
 			if( !cancelUpgrade( production ) )
 			{
-#if RETAIL_COMPATIBLE_CRC
-				// Cannot cancel the head production... this loop is stuck now and can quit.
-				return;
-#else
 				// Unable to cancel for a refund... delete anyway.
 				removeFromProductionQueue( production );
 				deleteInstance( production );
-#endif
 			}
 		}
 		else

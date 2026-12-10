@@ -273,9 +273,6 @@ public:
 	Real m_multiPlayUnitXPMult[MAX_PLAYER_COUNT];
 	SpecialPowerObjectFilter m_victoryUnitFilter;
 	Real m_cameraYaw;
-#if PRESERVE_RETAIL_SCRIPTED_CAMERA
-	Real m_cameraHeight;
-#endif
 	Real m_maxCameraHeight;
 	Real m_minCameraHeight;
 
@@ -555,11 +552,6 @@ public:
 	Real m_sellPercentage;						///< when objects are sold, you get this much of the cost it would take to build it back
 	Real m_baseRegenHealthPercentPerSecond;	///< auto healing for bases
 	UnsignedInt m_baseRegenDelay;			///< delay in frames we must be damage free before we can auto heal
-
-#ifdef ALLOW_SURRENDER
-	Real m_prisonBountyMultiplier;		///< the cost of the unit is multiplied by this and given to the player when prisoners are returned to the a prison with KINDOF_COLLECTS_PRISON_BOUNTY
-	Color m_prisonBountyTextColor;		///< color of the text that displays the money acquired at the prison
-#endif
 
 	Color m_hotKeyTextColor;					///< standard color for all hotkeys.
 

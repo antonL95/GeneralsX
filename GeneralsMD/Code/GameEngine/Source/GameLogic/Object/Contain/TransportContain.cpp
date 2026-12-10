@@ -728,16 +728,12 @@ UpdateSleepTime TransportContain::update()
 	}
 	if (m_payloadCreated == FALSE)
 	{
-#if RETAIL_COMPATIBLE_CRC
-		createPayload();
-#else
 		// TheSuperHackers @bugfix Caball009 25/05/2026 Don't create payload
 		// for destroyed object to avoid leaving the payload in an invalid state.
 		if (!getObject()->isDestroyed())
 		{
 			createPayload();
 		}
-#endif
 	}
 
 	if( moduleData && moduleData->m_healthRegen )
@@ -808,12 +804,8 @@ void TransportContain::killRidersWhoAreNotFreeToExit()
 			if (d->m_destroyRidersWhoAreNotFreeToExit)
 				TheGameLogic->destroyObject(obj);
 			else
-#if RETAIL_COMPATIBLE_CRC
-				obj->kill();
-#else
 				// TheSuperHackers @info Burned death prevents infantry corpses dropping out of the container.
 				obj->kill(DAMAGE_UNRESISTABLE, d->m_isBurnedDeathToUnits ? DEATH_BURNED : DEATH_NORMAL);
-#endif
 		}
 	}
 }
@@ -835,7 +827,6 @@ Bool TransportContain::isSpecificRiderFreeToExit(Object* specificObject)
 	if (ai && ai->getAiFreeToExit(specificObject) != FREE_TO_EXIT)
 		return FALSE;
 
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix Stubbjax/bobtista 01/08/2026 If our container is itself contained,
 	// then we are not free to exit.
 	// GeneralsX @bugfix UnicodeApocalypse 12/09/2026 Except for special Overlord-style containers (e.g. Battle Bunker).
@@ -845,7 +836,6 @@ Bool TransportContain::isSpecificRiderFreeToExit(Object* specificObject)
 		if (outerContain == nullptr || !outerContain->isSpecialOverlordStyleContainer())
 			return FALSE;
 	}
-#endif
 
   // I can always kick people out if I am in the air, I know what I'm doing
   if (me->isUsingAirborneLocomotor())
@@ -936,13 +926,9 @@ void TransportContain::onCapture( Player *oldOwner, Player *newOwner )
 		else
 		{
 			//Use standard
-#if RETAIL_COMPATIBLE_CRC
-			orderAllPassengersToExit( CMD_FROM_AI, FALSE );
-#else
       // TheSuperHackers @bugfix Stubbjax 20/11/2025 Only eject passengers if the new owner is not allied with the old owner.
 			if (oldOwner->getRelationship(newOwner->getDefaultTeam()) != ALLIES)
 				orderAllPassengersToExit(CMD_FROM_AI, FALSE);
-#endif
 		}
 	}
 }

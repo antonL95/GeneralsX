@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 
@@ -197,13 +196,11 @@ void runRetailPackage08TestCommand(std::string_view action, Object* source, Obje
 			frame, site != nullptr, objectCRC(source) != before);
 	}
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage08TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg08-", [](const Context& ctx) {
 		Object* source = ctx.requireObject();
 		if (!source)
@@ -212,6 +209,5 @@ void registerRetailPackage08TestCommands()
 		runRetailPackage08TestCommand(ctx.action, source, ctx.target, ctx.argument,
 			ctx.hasPosition ? &position : nullptr, ctx.frame);
 	});
-#endif
 }
 }

@@ -67,9 +67,6 @@
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
-#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
-#include "Common/TunnelTracker.h"
-#endif
 #include "Common/Upgrade.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/Xfer.h"
@@ -902,23 +899,6 @@ void Object::onRemovedFrom( Object *removedFrom )
 
 }
 
-#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
-//-------------------------------------------------------------------------------------------------
-void Object::removeFromTunnelContain()
-{
-	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
-	{
-		TunnelTracker* tracker = ThePlayerList->getNthPlayer(i)->getTunnelSystem();
-		if (tracker && tracker->removeFromContain(this))
-		{
-			break;
-		}
-	}
-
-	onRemovedFrom(nullptr);
-}
-#endif
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 Int Object::getTransportSlotCount() const
@@ -944,12 +924,10 @@ void Object::friend_setContainedBy(Object* containedBy)
 {
 	m_containedBy = containedBy;
 
-#if !RETAIL_COMPATIBLE_CRC
 	const Bool restoring = containedBy && containedBy->getID() == m_xferContainedByID &&
 		RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame();
 	if (!restoring)
 		m_containedByFrame = containedBy ? TheGameLogic->getFrame() : 0;
-#endif
 }
 
 const Object* Object::getEnclosingContainedBy() const
@@ -981,18 +959,6 @@ void Object::onDestroy()
 	// This is the old cleanUpContain safeguard.  Say goodbye so they don't try to look us up.
 	if( m_containedBy && m_containedBy->getContain() )
 	{
-#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
-		// TheSuperHackers @bugfix bobtista / Caball009 17/09/2026 Remove stranded tunnel occupants during destruction.
-		// Surrendering can transfer a tunnel without updating its tunnel tracker. If that tunnel is destroyed,
-		// m_containedBy still points to the freed tunnel, and its ID is read here through that stale pointer.
-		// An unregistered ID means the tunnel is gone, so this object is removed from the tunnel trackers directly.
-		// This is a limited workaround that keeps retail compatibility. It cannot detect reuse of the freed memory.
-		if (!TheGameLogic->findObjectByID(m_containedBy->getID()))
-		{
-			removeFromTunnelContain();
-		}
-		else
-#endif
 		{
 			m_containedBy->getContain()->removeFromContain(this);
 		}
@@ -3767,10 +3733,8 @@ Bool Object::isSelectable() const
 	if (!m_isSelectable || testStatus(OBJECT_STATUS_UNSELECTABLE) || isKindOf(KINDOF_DRONE))
 		return FALSE;
 
-#if !RETAIL_COMPATIBLE_CRC
 	if (isKindOf(KINDOF_NO_SELECT))
 		return FALSE;
-#endif
 
 	return !isEffectivelyDead() ||
 		(RetailFileLayers::enabled() && getTemplate()->getRotWKObjectData().keepSelectableWhenDead);
@@ -3886,11 +3850,9 @@ Bool Object::hasAnySpecialPower() const
 //-------------------------------------------------------------------------------------------------
 void Object::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLevel newLevel, Bool provideFeedback )
 {
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @bugfix Stubbjax 10/12/2025 Do not apply veterancy bonuses and animations for dead units.
 	if (isEffectivelyDead())
 		return;
-#endif
 
 	updateUpgradeModules();
 
@@ -3949,11 +3911,6 @@ void Object::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLevel ne
 
 void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newLevel)
 {
-#if RETAIL_COMPATIBLE_CRC
-	if (isEffectivelyDead())
-		return;
-#endif
-
 	if (TheGameLogic->getDrawIconUI())
 	{
 		if( TheAnim2DCollection && TheGlobalData->m_levelGainAnimationName.isEmpty() == FALSE )
@@ -4642,11 +4599,9 @@ void Object::friend_adjustPowerForPlayer( Bool incoming )
 //-------------------------------------------------------------------------------------------------
 void Object::onDisabledEdge(Bool becomingDisabled)
 {
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 	// rip through the behavior modules and call the onDisabledEdge for any modules that care
 	for( BehaviorModule **module = m_behaviors; *module; ++module )
 		(*module)->onDisabledEdge( becomingDisabled );
-#endif
 
 	Player* controller = getControllingPlayer();
 	// can be called during game teardown, thus controller can be null
@@ -4673,11 +4628,7 @@ void Object::onDisabledEdge(Bool becomingDisabled)
 	Int powerToAdjust = getTemplate()->getEnergyProduction();
 
 	// TheSuperHackers @bugfix Caball009 18/07/2025 Don't adjust the power for power plants that are still under construction.
-#if !RETAIL_COMPATIBLE_CRC
 	if ( powerToAdjust > 0 && !testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) )
-#else
-	if ( powerToAdjust > 0 )
-#endif
 	{
 		// We can't affect something that consumes, or else we go low power which removes the consumption
 		// which makes us not low power so we add the consumption so we go low power...
@@ -4777,7 +4728,6 @@ void Object::crc( Xfer *xfer )
 				xfer->xferBool(&pending);
 			}
 		}
-#if !RTS_GENERALS
 		if (auto* body = dynamic_cast<ActiveBody*>(getBodyModule()))
 		{
 			for (Int armor = 0; armor < ARMORSET_COUNT; ++armor)
@@ -4837,7 +4787,6 @@ void Object::crc( Xfer *xfer )
 				}
 			}
 		}
-#endif
 		if (AIUpdateInterface* ai = getAIUpdateInterface())
 		{
 			static const NameKeyType deployKey = NAMEKEY("DeployStyleAIUpdate");
@@ -4911,19 +4860,11 @@ void Object::crc( Xfer *xfer )
 		logString.concat(tmp);
 	}
 #endif // DEBUG_CRC
-#if RETAIL_COMPATIBLE_CRC
-	xfer->xferUser(&m_objectUpgradesCompleted,				sizeof(Int64));
-#else
 	xfer->xferUser(&m_objectUpgradesCompleted, TheUpgradeCenter->getUpgradeMaskCrcBytes());
-#endif
 #ifdef DEBUG_CRC
 	if (doLogging)
 	{
-#if RETAIL_COMPATIBLE_CRC
-		tmp.format("m_objectUpgradesCompleted: %I64X, ", m_objectUpgradesCompleted);
-#else
 		tmp.format("m_objectUpgradesCompleted: %s, ", m_objectUpgradesCompleted.toHexString().str());
-#endif
 		logString.concat(tmp);
 	}
 #endif // DEBUG_CRC
@@ -5001,17 +4942,7 @@ void Object::xfer( Xfer *xfer )
 {
 
 	// version
-#if RTS_GENERALS
-
-#if RETAIL_COMPATIBLE_XFER_SAVE
-	const XferVersion legacyVersion = 7;
-#else
-	const XferVersion legacyVersion = 8;
-#endif
-
-#else
 	const XferVersion legacyVersion = 9;
-#endif
 	const Bool extendedSlots = m_weaponSet.getWeaponInWeaponSlot(QUATERNARY_WEAPON) ||
 		m_weaponSet.getWeaponInWeaponSlot(QUINARY_WEAPON);
 	const Bool retail = RetailFileLayers::enabled();
@@ -5085,19 +5016,8 @@ void Object::xfer( Xfer *xfer )
 	}
 	else
 	{
-#if RTS_GENERALS
-		// TheSuperHackers @info Originally OBJECT_STATUS_IS_CARBOMB (28) + 1 would equal OBJECT_STATUS_COUNT,
-		// but the enum has been expanded with Zero Hour specific entries.
-		constexpr const UnsignedInt count = OBJECT_STATUS_IS_CARBOMB + 1;
-		constexpr const UnsignedInt mask = (1 << count) - 1;
-		static_assert(count == 29, "This code needs to be updated when inserting new entries into ObjectStatusTypes");
-
-		// shift by one bit: OBJECT_STATUS_NONE (0) has a dedicated bit in the bitset but not in the integer
-		UnsignedInt status = (m_status.toUnsignedInt() & mask) >> 1;
-#else
 		// Zero Hour uses this branch only for XFER_LOAD
 		UnsignedInt status;
-#endif
 		xfer->xferUnsignedInt(&status);
 
 		m_status.clear();
@@ -5195,9 +5115,6 @@ void Object::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_disabledTillFrame[DISABLED_UNDERPOWERED]);
 		xfer->xferUnsignedInt(&m_disabledTillFrame[DISABLED_FREEFALL]);
 
-#if RTS_GENERALS
-		if (version >= 8)
-#endif
 		{
 			// TheSuperHackers @info These 3 types are Zero Hour specific, but inserted in the middle of the enum.
 			xfer->xferUnsignedInt(&m_disabledTillFrame[DISABLED_AWESTRUCK]);
@@ -5974,9 +5891,6 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	// TheSuperHackers @tweak Stubbjax 19/11/2025 Except when the new owner is an ally, so that Hackers keep on hacking, etc.
 	if( getAIUpdateInterface()  &&  (oldOwner != newOwner) )
 	{
-#if RETAIL_COMPATIBLE_CRC
-		getAIUpdateInterface()->aiIdle(CMD_FROM_AI);
-#else
 		if (oldOwner->getRelationship(newOwner->getDefaultTeam()) != ALLIES)
 		{
 			getAIUpdateInterface()->aiIdle(CMD_FROM_AI);
@@ -5987,7 +5901,6 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 				dozerAI->cancelAllTasks();
 			}
 		}
-#endif
 	}
 
 	// this gets the new owner some points
@@ -6045,11 +5958,9 @@ void Object::onDie( DamageInfo *damageInfo )
 		if (damageInfo->in.m_deathType == DEATH_SLAUGHTERED && killer)
 			if (auto* lua = LuaScriptEngine::active())
 				lua->dispatch(*this, "OnSlaughtered", killer);
-#if !RTS_GENERALS
 		if (damageInfo->in.m_sourceID != INVALID_ID)
 			if (const auto* body = dynamic_cast<const ActiveBody*>(getBodyModule()))
 				body->cheerEnemiesInRange();
-#endif
 		if (killer && getRelationship(killer) == ENEMIES)
 		{
 			EmotionTrackerUpdate::signal(killer, EMOTION_CHEER, this);
@@ -6117,29 +6028,6 @@ void Object::onDie( DamageInfo *damageInfo )
 	handlePartitionCellMaintenance();
 	if(m_team)
 		m_team->notifyTeamOfObjectDeath();
-#if RTS_GENERALS && RETAIL_COMPATIBLE_DATA
-	// Play death sound here.
-
-	AudioEventRTS deathSound = *getTemplate()->getSoundDie();
-	// If we were killed by fire, or by poison, we should play those die sounds instead of the usual
-	// sound
-	if (damageInfo->in.m_deathType == DEATH_BURNED)
-		deathSound = *getTemplate()->getSoundDieFire();
-	else if (damageInfo->in.m_deathType == DEATH_POISONED || damageInfo->in.m_deathType == DEATH_POISONED_BETA)
-		deathSound = *getTemplate()->getSoundDieToxin();
-
-	// If we didn't actually have a specialized die sound (for the case of fire or poison, we
-	// should use the generic death sound)
-	if (!TheAudio->isValidAudioEvent(&deathSound))
-		deathSound = *getTemplate()->getSoundDie();
-
-	// Use the position. Next frame, when this unit is gone, this sound will be clipped because we
-	// can no longer automatically find its position. - jkmcd
-	deathSound.setPosition(getPosition());
-	PlayerIndex index = getControllingPlayer() ? getControllingPlayer()->getPlayerIndex() : 0;
-	deathSound.setPlayerIndex( index );
-	TheGameLogic->playSound(deathSound);
-#endif
 
 	if (RetailFileLayers::enabled() && !selfInflicted && !isKindOf(KINDOF_INERT))
 		RetailEva::destroyed(*this);
@@ -7265,14 +7153,8 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
 			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-#ifdef ALLOW_SURRENDER
-			case GUI_COMMAND_POW_RETURN_TO_PRISON:
-#endif
 			case GUICOMMANDMODE_HIJACK_VEHICLE:
 			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-#ifdef ALLOW_SURRENDER
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-#endif
 			default:
 				break;
 		}
@@ -7302,10 +7184,6 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 		switch( commandButton->getCommandType() )
 		{
 			case GUI_COMMAND_COMBATDROP:
-#if RETAIL_COMPATIBLE_CRC
-				if (!obj)
-					return;
-#endif
 
 				if( ai )
 				{
@@ -7314,11 +7192,6 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 				return;
 			case GUI_COMMAND_SPECIAL_POWER:
 			{
-#if RETAIL_COMPATIBLE_CRC
-				if (!obj)
-					return;
-#endif
-
 				if( commandButton->getSpecialPowerTemplate() )
 				{
 					CommandOption commandOptions = (CommandOption)(commandButton->getOptions() | (cmdSource == CMD_FROM_SCRIPT ? COMMAND_FIRED_BY_SCRIPT : 0));
@@ -7402,10 +7275,6 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 			case GUI_COMMAND_TOGGLE_OVERCHARGE:
 			case GUI_COMMAND_SWITCH_WEAPON:
 
-#ifdef ALLOW_SURRENDER
-			case GUI_COMMAND_POW_RETURN_TO_PRISON:
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-#endif
 			default:
 				break;
 		}
@@ -7497,16 +7366,10 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 			case GUI_COMMAND_SELL:
 			case GUI_COMMAND_HACK_INTERNET:
 			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-#ifdef ALLOW_SURRENDER
-			case GUI_COMMAND_POW_RETURN_TO_PRISON:
-#endif
 			case GUI_COMMAND_COMBATDROP:
 			case GUI_COMMAND_SWITCH_WEAPON:
 			case GUICOMMANDMODE_HIJACK_VEHICLE:
 			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-#ifdef ALLOW_SURRENDER
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-#endif
 			default:
 				break;
 		}
@@ -7564,16 +7427,10 @@ void Object::doCommandButtonUsingWaypoints( const CommandButton *commandButton, 
 			case GUI_COMMAND_FIRE_WEAPON:
 			case GUI_COMMAND_HACK_INTERNET:
 			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-#ifdef ALLOW_SURRENDER
-			case GUI_COMMAND_POW_RETURN_TO_PRISON:
-#endif
 			case GUI_COMMAND_COMBATDROP:
 			case GUI_COMMAND_SWITCH_WEAPON:
 			case GUICOMMANDMODE_HIJACK_VEHICLE:
 			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-#ifdef ALLOW_SURRENDER
-			case GUICOMMANDMODE_PICK_UP_PRISONER:
-#endif
 			default:
 				break;
 		}
@@ -8174,11 +8031,7 @@ RadarPriorityType Object::getRadarPriority() const
 // ------------------------------------------------------------------------------------------------
 AIGroup *Object::getGroup()
 {
-#if RETAIL_COMPATIBLE_AIGROUP
-	return m_group;
-#else
 	return m_group.Peek();
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -1320,11 +1320,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			UnsignedInt now = TheGameLogic->getFrame();
 
 			/// @Kris -- We need to show the button as always available for anything with a 0 clip reload time.
-#if !RTS_GENERALS
 			const Bool forceDisplay = RetailFileLayers::enabled() && w && w->getTemplate()->forcesDisplayPercentReady();
-#else
-			const Bool forceDisplay = FALSE;
-#endif
 			if( w && !forceDisplay && w->getClipReloadTime( obj ) == 0 )
 			{
 				return COMMAND_AVAILABLE;

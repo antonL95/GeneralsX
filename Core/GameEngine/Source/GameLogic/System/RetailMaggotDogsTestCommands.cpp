@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -55,14 +54,11 @@ void traceDogs(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailMaggotDogsTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("maggot-dogs-trace", traceDogs);
-#endif
 }
 }

@@ -32,9 +32,7 @@
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/LifetimeUpdate.h"
-#endif
 #include "GameLogic/Module/TerrainResourceBehavior.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
@@ -406,7 +404,6 @@ Bool drawDragPreview(Drawable* draw, void* userData)
 
 Real RetailWorldUI::remainingLifetime(const Object& object)
 {
-#if !RTS_GENERALS
 	if (RetailFileLayers::enabled() && object.isSelectable() &&
 		!object.isKindOf(KINDOF_MINE) && !object.isKindOf(KINDOF_DEPLOYED_MINE))
 	{
@@ -425,9 +422,6 @@ Real RetailWorldUI::remainingLifetime(const Object& object)
 			return std::min(1.0f, static_cast<Real>(lifetime->getDieFrame() - now) / lifetime->getLifetimeFrames());
 		}
 	}
-#else
-	(void)object;
-#endif
 	return 0.0f;
 }
 
@@ -691,7 +685,6 @@ std::vector<RetailWorldUI::FormationPreviewStamp> RetailWorldUI::collectFormatio
 	const Coord3D& anchor, Real angle, Real dragLength, Int templateIndex)
 {
 	std::vector<FormationPreviewStamp> stamps;
-#if !RTS_GENERALS
 	if (!TheInGameUI || !TheThingFactory || !TheTerrainLogic || templateIndex < 0)
 		return stamps;
 
@@ -864,11 +857,9 @@ std::vector<RetailWorldUI::FormationPreviewStamp> RetailWorldUI::collectFormatio
 		};
 		pushStamp(headDecal->texture, headPos, headWidth, headHeight, decalAngle);
 	}
-#endif
 	return stamps;
 }
 
-#if !RTS_GENERALS
 namespace
 {
 void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWorldUI::FormationRelease& release)
@@ -894,11 +885,9 @@ void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWo
 	}
 }
 }
-#endif
 
 void RetailWorldUI::updateFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release)
 {
-#if !RTS_GENERALS
 	if (!TheInGameUI || !ThePlayerList)
 	{
 		decals.clear();
@@ -932,7 +921,4 @@ void RetailWorldUI::updateFormationPreview(std::deque<WorldGroundDecal>& decals,
 	release.frame = TheGameClient ? TheGameClient->getFrame() : 0;
 	while (decals.size() > stamps.size())
 		decals.pop_back();
-#else
-	decals.clear();
-#endif
 }

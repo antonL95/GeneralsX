@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -116,14 +115,11 @@ void combatPartials(const RetailTestCommands::Context& ctx)
 		reportReady(ctx);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCombatPartialsTestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("combat-partials-", combatPartials);
-#endif
 }
 }

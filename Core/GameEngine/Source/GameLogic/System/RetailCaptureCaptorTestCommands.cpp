@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
@@ -40,14 +39,11 @@ void logCaptor(const RetailTestCommands::Context& ctx)
 		lua.call("ProbeCaptureSide", pushFlag, const_cast<Object*>(flag));
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCaptureCaptorTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("capture-captor-state", logCaptor);
-#endif
 }
 }

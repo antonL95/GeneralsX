@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -47,14 +46,11 @@ void traceEagle(const RetailTestCommands::Context& ctx)
 	std::fputc('\n', stderr);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailEagleAttackTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("eagle-trace", traceEagle);
-#endif
 }
 }

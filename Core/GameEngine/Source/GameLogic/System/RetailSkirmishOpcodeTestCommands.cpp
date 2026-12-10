@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 
 #include "Common/Player.h"
@@ -105,15 +104,12 @@ void check(const RetailTestCommands::Context& ctx)
 		ctx.frame, counter ? counter->value : -1, found, distancePass, distant, missing, teamPass, modelPass);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailSkirmishOpcodeTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("skirmish-opcode-arm", arm);
 	registerAction("skirmish-opcode-check", check);
-#endif
 }
 }

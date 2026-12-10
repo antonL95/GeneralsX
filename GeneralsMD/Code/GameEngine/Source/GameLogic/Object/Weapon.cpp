@@ -862,21 +862,12 @@ Real WeaponTemplate::estimateWeaponTemplateDamage(
   // hmm.. must be shooting a firebase or such, if there is noone home to take the bullet, return 0!
   if ( victimObj->isKindOf( KINDOF_STRUCTURE) && damageType == DAMAGE_SNIPER )
   {
-
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_SNIPING_EMPTY_STINGER_SITES
-    if ( victimObj->getContain() )
-    {
-      if ( victimObj->getContain()->getContainCount() == 0 )
-        return 0.0f;
-    }
-#else
 		// TheSuperHackers @bugfix Stubbjax 22/06/2026 Only allow targeting Stinger Sites when they contain Soldiers.
 		const Bool hasOccupants = victimObj->getContain() && victimObj->getContain()->getContainCount() > 0;
 		const Bool hasSlaves = victimObj->getSpawnBehaviorInterface() && victimObj->getSpawnBehaviorInterface()->getSlaveCount() > 0;
 
 		if (!hasOccupants && !hasSlaves)
 			return 0.0f;
-#endif
   }
 
 
@@ -1453,27 +1444,6 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 }
 
 //-------------------------------------------------------------------------------------------------
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_UNRELIABLE_FIRESTORMS
-void WeaponTemplate::trimOldHistoricDamage() const
-{
-	UnsignedInt expirationDate = TheGameLogic->getFrame() - TheGlobalData->m_historicDamageLimit;
-	while (!m_historicDamage.empty())
-	{
-		HistoricWeaponDamageInfo& h = m_historicDamage.front();
-		if (h.frame <= expirationDate)
-		{
-			m_historicDamage.pop_front();
-			continue;
-		}
-		else
-		{
-			// since they are in strict chronological order,
-			// stop as soon as we get to a nonexpired one
-			break;
-		}
-	}
-}
-#else
 void WeaponTemplate::trimOldHistoricDamage() const
 {
 	if (m_historicDamage.empty())
@@ -1492,7 +1462,6 @@ void WeaponTemplate::trimOldHistoricDamage() const
 			break;
 	}
 }
-#endif
 
 //-------------------------------------------------------------------------------------------------
 void WeaponTemplate::trimTriggeredHistoricDamage() const
@@ -1516,56 +1485,6 @@ static Bool is2DDistSquaredLessThan(const Coord3D& a, const Coord3D& b, Real dis
 }
 
 //-------------------------------------------------------------------------------------------------
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_UNRELIABLE_FIRESTORMS
-void WeaponTemplate::processHistoricDamage(const Object* source, const Coord3D* pos) const
-{
-	//
-	/** @todo We need to rewrite the historic stuff ... if you fire 5 missiles, and the 5th,
-	// one creates a firestorm ... and then half a second later another volley of 5 missiles
-	// come in, the second wave of 5 missiles would all do a historic weapon, making 5 more
-	// firestorms (CBD) */
-	//
-
-	if( m_historicBonusCount > 0 && m_historicBonusWeapon != this )
-	{
-		trimOldHistoricDamage();
-
-		Real radSqr = m_historicBonusRadius * m_historicBonusRadius;
-		Int count = 0;
-		UnsignedInt frameNow = TheGameLogic->getFrame();
-		UnsignedInt oldestThatWillCount = frameNow - m_historicBonusTime; // Anything before this frame is "more than two seconds ago" eg
-		for( HistoricWeaponDamageList::const_iterator it = m_historicDamage.begin(); it != m_historicDamage.end(); ++it )
-		{
-			if( it->frame >= oldestThatWillCount &&
-					is2DDistSquaredLessThan( *pos, it->location, radSqr ) )
-			{
-				// This one is close enough in time and distance, so count it. This is tracked by template since it applies
-				// across units, so don't try to clear historicDamage on success in here.
-				++count;
-			}
-		}
-
-		if( count >= m_historicBonusCount - 1 )	// minus 1 since we include ourselves implicitly
-		{
-		  TheWeaponStore->createAndFireTempWeapon(m_historicBonusWeapon, source, pos);
-
-			/** @todo E3 hack! Clear the list for now to make sure we don't have multiple firestorms
-				* remove this when the branches merge back into one.  What is causing the
-				* multiple firestorms, who is to say ... this is a plug, not a fix! */
-			m_historicDamage.clear();
-
-		}
-		else
-		{
-
-			// add AFTER checking for historic stuff
-			m_historicDamage.push_back( HistoricWeaponDamageInfo(frameNow, *pos) );
-
-		}
-
-	}
-}
-#else
 void WeaponTemplate::processHistoricDamage(const Object* source, const Coord3D* pos) const
 {
 	if (m_historicBonusCount > 0 && m_historicBonusWeapon != this)
@@ -1602,7 +1521,6 @@ void WeaponTemplate::processHistoricDamage(const Object* source, const Coord3D* 
 		m_historicDamage.push_back(HistoricWeaponDamageInfo(TheGameLogic->getFrame(), *pos));
 	}
 }
-#endif
 
 WeaponTemplate::RadiusDamageVerdict WeaponTemplate::judgeRadiusDamageVictim(const Object* source, const Object* victim,
 	const Object* primaryVictim, Int affects)

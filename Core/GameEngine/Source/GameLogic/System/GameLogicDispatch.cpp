@@ -114,10 +114,8 @@
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/HeroRoster.h"
-#if !RTS_GENERALS
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
-#endif
 
 #include <algorithm>
 #include <limits>
@@ -415,20 +413,13 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			{
 				currentlySelectedGroup = TheAI->createGroup(); // can't do this outside a game - it'll cause sync errors galore.
 				CRCGEN_LOG(( "Creating AIGroup %d in GameLogic::logicMessageDispatcher()", currentlySelectedGroup?currentlySelectedGroup->getID():0 ));
-#if RETAIL_COMPATIBLE_AIGROUP
-				msgPlayer->getCurrentSelectionAsAIGroup(currentlySelectedGroup);
-#else
 				msgPlayer->getCurrentSelectionAsAIGroup(currentlySelectedGroup.Peek());
-#endif
 
 				// We can't issue commands to groups that contain units that don't belong to the issuing player, so pretend like
 				// there's nothing selected. Also, if currentlySelectedGroup is empty, go ahead and delete it, so that we can skip
 				// any processing on it.
 				if (currentlySelectedGroup->isEmpty())
 				{
-#if RETAIL_COMPATIBLE_AIGROUP
-					TheAI->destroyGroup(currentlySelectedGroup);
-#endif
 					currentlySelectedGroup = nullptr;
 				}
 
@@ -518,7 +509,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onDoSwitchWeapons(msg, currentlySelectedGroup);
 			break;
 		}
-#if !RTS_GENERALS
 		case GameMessage::MSG_RETAIL_BLOODTHIRSTY:
 		{
 			if (!RetailFileLayers::enabled() || !TheRetailCommandCatalog || msg->getArgumentCount() != 3 ||
@@ -598,7 +588,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			}
 			break;
 		}
-#endif
 		case GameMessage::MSG_DO_SPELLBOOK_SPECIAL_POWER:
 		{
 			if (!RetailFileLayers::enabled() || !TheControlBar || !msgPlayer ||
@@ -648,7 +637,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			if (!button || !button->isRetailButtonUsable())
 				break;
 
-#if !RTS_GENERALS
 			if (button->getCommandType() == GUI_COMMAND_WAKE_AUTO_PICKUP)
 			{
 				if (source->getControllingPlayer() != msgPlayer || state != -1)
@@ -664,7 +652,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 				}
 				break;
 			}
-#endif
 			if (button->getCommandType() == GUI_COMMAND_ONE_RING)
 			{
 				if (source->getControllingPlayer() == msgPlayer && HeroRoster::buttonUpgradesMet(button, msgPlayer, source))
@@ -1016,24 +1003,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			break;
 		}
 
-#ifdef ALLOW_SURRENDER
-		case GameMessage::MSG_DO_SURRENDER:
-		{
-			onDoSurrender(msg, currentlySelectedGroup);
-			break;
-		}
-		case GameMessage::MSG_PICK_UP_PRISONER:
-		{
-			onPickUpPrisoner(msg, currentlySelectedGroup);
-			break;
-		}
-		case GameMessage::MSG_RETURN_TO_PRISON:
-		{
-			onReturnToPrison(msg, currentlySelectedGroup);
-			break;
-		}
-#endif
-
 		// No sound does exactly the same logical processing as the usual message. Just double them up.
 		case GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND:
 		case GameMessage::MSG_CREATE_SELECTED_GROUP:
@@ -1134,14 +1103,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 	}
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	// TheSuperHackers @bugfix xezon 28/06/2025 This hack avoids crashing when players are selected during Replay playback.
-	// It can read data from an already deleted AIGroup and return this function when its member size is 0, signifying that
-	// it is indeed deleted.
-	if (currentlySelectedGroup && currentlySelectedGroup->getCount() == 0)
-		return;
-#endif
-
 	/**/ /// @todo: multiplayer semantics
 	if (currentlySelectedGroup && TheRecorder->isPlaybackMode() && TheGlobalData->m_useCameraInReplay && TheControlBar->getObserverLookAtPlayer() == msgPlayer /*&& !TheRecorder->isMultiplayer()*/)
 	{
@@ -1157,18 +1118,13 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 
 	if( currentlySelectedGroup != nullptr )
 	{
-#if RETAIL_COMPATIBLE_AIGROUP
-		TheAI->destroyGroup(currentlySelectedGroup);
-#else
 		currentlySelectedGroup->removeAll();
-#endif
 	}
 
 }
 
 bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 {
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @fix stephanmeesters 11/03/2026
 	// Make sure we're ready to start a new game. This prevents an issue where an infinite disconnect screen
 	// can be force-triggered in an online match by using cheats.
@@ -1179,7 +1135,6 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 
 		return false;
 	}
-#endif
 
 	//DEBUG_ASSERTCRASH(msg->getArgumentCount() == 1 || msg->getArgumentCount() == 2, ("%d arguments to MSG_NEW_GAME", msg->getArgumentCount()));
 	GameMode gameMode = (GameMode)msg->getArgument( 0 )->integer;
@@ -1255,11 +1210,7 @@ bool GameLogic::onClearGameData(GameMessage *msg, AIGroupPtr &currentlySelectedG
 
 	if (currentlySelectedGroup)
 	{
-#if RETAIL_COMPATIBLE_AIGROUP
-		TheAI->destroyGroup(currentlySelectedGroup);
-#else
 		currentlySelectedGroup->removeAll();
-#endif
 	}
 	currentlySelectedGroup = nullptr;
 	const Bool leaveRetailMatch = RetailFileLayers::enabled() && msg->getArgumentCount() == 1 &&
@@ -1304,7 +1255,6 @@ bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage *msg)
 	if (!obj)
 		return false;
 
-#if !RETAIL_COMPATIBLE_CRC
 	// TheSuperHackers @fix stephanmeesters 11/03/2026 Validate the owner of the source object
 	Player *msgPlayer = getMessagePlayer(msg);
 	if ( obj->getControllingPlayer() != msgPlayer )
@@ -1315,7 +1265,6 @@ bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage *msg)
 			obj->getControllingPlayer()->getPlayerDisplayName().str()) );
 		return false;
 	}
-#endif
 
 	doSetRallyPoint( obj, dest );
 
@@ -1429,27 +1378,9 @@ bool GameLogic::onEnableRetaliationMode(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 
-#if RETAIL_COMPATIBLE_CRC
-	(void)msgPlayer;
-	//Logically turns on or off retaliation mode for a specified player.
-	const Int playerIndex = msg->getArgument( 0 )->integer;
-	const Bool enableRetaliation = msg->getArgument( 1 )->boolean;
-
-	Player *player = ThePlayerList->getNthPlayer( playerIndex );
-	if( player )
-	{
-		DEBUG_ASSERTCRASH(player == msgPlayer,
-			("Retaliation mode of player '%ls' was illegally set by player '%ls'. Before: '%d', after: '%d'.",
-				player->getPlayerDisplayName().str(), msgPlayer->getPlayerDisplayName().str(),
-				player->isLogicalRetaliationModeEnabled(), enableRetaliation) );
-
-		player->setLogicalRetaliationModeEnabled( enableRetaliation );
-	}
-#else
 	// TheSuperHackers @fix stephanmeesters 08/03/2026 Ensure that players can only set their own retaliation mode.
 	const Bool enableRetaliation = msg->getArgument( 0 )->boolean;
 	msgPlayer->setLogicalRetaliationModeEnabled( enableRetaliation );
-#endif
 
 	return true;
 }
@@ -1554,7 +1485,6 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 	Object* source = findObjectByID(sourceID);
 	if (source != nullptr)
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		Player *msgPlayer = getMessagePlayer(msg);
 		if ( source->getControllingPlayer() != msgPlayer )
 		{
@@ -1564,7 +1494,6 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-#endif
 		if (RetailFileLayers::enabled())
 		{
 			const Player* owner = getMessagePlayer(msg);
@@ -1580,11 +1509,7 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 			AIGroupPtr theGroup = TheAI->createGroup();
 			theGroup->add(source);
 			theGroup->groupDoSpecialPower( specialPowerID, options );
-#if RETAIL_COMPATIBLE_AIGROUP
-			TheAI->destroyGroup(theGroup);
-#else
 			theGroup->removeAll();
-#endif
 		}
 	}
 	else
@@ -1672,7 +1597,6 @@ bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGrou
 	};
 	if (source != nullptr)
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		Player *msgPlayer = getMessagePlayer(msg);
 		if ( source->getControllingPlayer() != msgPlayer )
 		{
@@ -1682,7 +1606,6 @@ bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGrou
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-#endif
 		if (retail)
 		{
 			castRetail(source);
@@ -1693,11 +1616,7 @@ bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGrou
 			AIGroupPtr theGroup = TheAI->createGroup();
 			theGroup->add(source);
 			theGroup->groupDoSpecialPowerAtLocation( specialPowerID, &targetCoord, angle, objectInWay, options );
-#if RETAIL_COMPATIBLE_AIGROUP
-			TheAI->destroyGroup(theGroup);
-#else
 			theGroup->removeAll();
-#endif
 		}
 	}
 	else
@@ -1775,7 +1694,6 @@ bool GameLogic::onDoSpecialPowerAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupP
 	}
 	if (source != nullptr)
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		Player *msgPlayer = getMessagePlayer(msg);
 		if ( source->getControllingPlayer() != msgPlayer )
 		{
@@ -1785,7 +1703,6 @@ bool GameLogic::onDoSpecialPowerAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupP
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-#endif
 		if (RetailFileLayers::enabled())
 		{
 			executeRetailPower(source, specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
@@ -1795,11 +1712,7 @@ bool GameLogic::onDoSpecialPowerAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupP
 			AIGroupPtr theGroup = TheAI->createGroup();
 			theGroup->add(source);
 			theGroup->groupDoSpecialPowerAtObject( specialPowerID, target, options );
-#if RETAIL_COMPATIBLE_AIGROUP
-			TheAI->destroyGroup(theGroup);
-#else
 			theGroup->removeAll();
-#endif
 		}
 	}
 	else
@@ -2026,11 +1939,7 @@ bool GameLogic::onExit(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelec
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 	Object *objectWantingToExit = findObjectByID( msg->getArgument( 0 )->objectID );
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *objectContainingExiter = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *objectContainingExiter = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 
 	// sanity
 	if( objectWantingToExit == nullptr )
@@ -2209,7 +2118,6 @@ bool GameLogic::onDoSpecialPowerOverrideDestination(MAYBE_UNUSED GameMessage *ms
 
 	if (source != nullptr)
 	{
-#if !RETAIL_COMPATIBLE_CRC
 		// TheSuperHackers @fix stephanmeesters 01/03/2026 Validate the origin of the source object
 		Player *msgPlayer = getMessagePlayer(msg);
 		if ( source->getControllingPlayer() != msgPlayer )
@@ -2220,16 +2128,11 @@ bool GameLogic::onDoSpecialPowerOverrideDestination(MAYBE_UNUSED GameMessage *ms
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-#endif
 
 		AIGroupPtr theGroup = TheAI->createGroup();
 		theGroup->add(source);
 		theGroup->groupOverrideSpecialPowerDestination( spType, loc, CMD_FROM_PLAYER );
-#if RETAIL_COMPATIBLE_AIGROUP
-		TheAI->destroyGroup(theGroup);
-#else
 		theGroup->removeAll();
-#endif
 	}
 	else
 	{
@@ -2348,11 +2251,7 @@ bool GameLogic::onQueueUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curren
 			}
 			if (anyAllowed)
 				allowedGroup->queueUpgrade( upgradeT );
-#if RETAIL_COMPATIBLE_AIGROUP
-			TheAI->destroyGroup(allowedGroup);
-#else
 			allowedGroup->removeAll();
-#endif
 		}
 		else
 		{
@@ -2367,11 +2266,7 @@ bool GameLogic::onCancelUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	const UpgradeTemplate *upgradeT = TheUpgradeCenter->findUpgradeByKey( (NameKeyType)(msg->getArgument( 0 )->integer) );
 
 	// sanity
@@ -2395,11 +2290,7 @@ bool GameLogic::onCancelUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 
 bool GameLogic::onQueueUnitCreate(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	const ThingTemplate *whatToCreate;
 	ProductionID productionID;
 
@@ -2430,11 +2321,7 @@ bool GameLogic::onCancelUnitCreate(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &cu
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *producer = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	ProductionID productionID = (ProductionID)msg->getArgument( 0 )->integer;
 
 	// sanity
@@ -2463,11 +2350,7 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 	Real angle;
 
 	// get player, what to place, and location
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *constructorObject = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *constructorObject = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	place = TheThingFactory->findByTemplateID( msg->getArgument( 0 )->integer );
 	loc = msg->getArgument( 1 )->location;
 	angle = msg->getArgument( 2 )->real;
@@ -2477,23 +2360,14 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 
 	Player *builderPlayer = constructorObject->getControllingPlayer();
 	const UnsignedInt cost = static_cast<UnsignedInt>( std::max( 0, place->calcCostToBuild( builderPlayer ) ) );
-#if RTS_GENERALS
-	const Bool affordable = builderPlayer->getMoney()->countMoney() >= cost;
-#else
 	const Bool single = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT;
 	const Bool queued = single && RetailFileLayers::enabled() && msg->getArgumentCount() == 4 &&
 		msg->getArgumentDataType(3) == ARGUMENTDATATYPE_BOOLEAN && msg->getArgument(3)->boolean;
 	const Bool affordable = TheBuildAssistant->canAffordConstruction( constructorObject, place, cost, single && !queued );
-#endif
 
 	if( msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT )
 	{
-#if RTS_GENERALS
-		TheBuildAssistant->buildObjectNow(constructorObject, place, &loc, angle,
-			builderPlayer);
-#else
 		TheBuildAssistant->buildObjectNow( constructorObject, place, &loc, angle, builderPlayer, nullptr, queued );
-#endif
 	}
 	else
 	{
@@ -2524,11 +2398,7 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 
 bool GameLogic::onFoundationConstruct(GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *foundation = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *foundation = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	if( foundation == nullptr || msg->getArgumentCount() < 1 )
 		return false;
 
@@ -2551,11 +2421,7 @@ bool GameLogic::onDozerCancelConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr
 	Player *msgPlayer = getMessagePlayer(msg);
 
 	// get the building to cancel construction on
-#if RETAIL_COMPATIBLE_AIGROUP
-	Object *building = getSingleObjectFromSelection(currentlySelectedGroup);
-#else
 	Object *building = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-#endif
 	if( building == nullptr || (RetailFileLayers::enabled() && building->isDestroyed()) )
 		return false;
 
@@ -2601,46 +2467,6 @@ bool GameLogic::onToggleOvercharge(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &cu
 
 	return true;
 }
-
-#ifdef ALLOW_SURRENDER
-
-bool GameLogic::onDoSurrender(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	//All selected units surrender
-	if( currentlySelectedGroup )
-	{
-		Object* objWeSurrenderedTo = TheGameLogic->findObjectByID( msg->getArgument( 0 )->objectID );
-		Bool surrender = msg->getArgument( 1 )->boolean;
-		currentlySelectedGroup->groupSurrender( objWeSurrenderedTo, surrender, CMD_FROM_PLAYER );
-	}
-
-	return true;
-}
-
-bool GameLogic::onPickUpPrisoner(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	Object *prisoner = TheGameLogic->findObjectByID( msg->getArgument( 0 )->objectID );
-
-	if( prisoner )
-	{
-		// use selected group
-		if( currentlySelectedGroup )
-			currentlySelectedGroup->groupPickUpPrisoner( prisoner, CMD_FROM_PLAYER );
-	}
-
-	return true;
-}
-
-bool GameLogic::onReturnToPrison(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	// use selected group
-	if( currentlySelectedGroup )
-		currentlySelectedGroup->groupReturnToPrison( nullptr, CMD_FROM_PLAYER );
-
-	return true;
-}
-
-#endif
 
 bool GameLogic::onCreateSelectedGroup(MAYBE_UNUSED GameMessage *msg)
 {
@@ -2810,11 +2636,7 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 	AIGroupPtr allSelectedObjects = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-	msgPlayer->getCurrentSelectionAsAIGroup(allSelectedObjects); // need to act on all objects, so we can hide teammates' beacons.
-#else
 	msgPlayer->getCurrentSelectionAsAIGroup(allSelectedObjects.Peek()); // need to act on all objects, so we can hide teammates' beacons.
-#endif
 	if( allSelectedObjects )
 	{
 		const VecObjectID& selectedObjects = allSelectedObjects->getAllIDs();
@@ -2860,13 +2682,6 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 				}
 			}
 		}
-#if RETAIL_COMPATIBLE_AIGROUP
-		if (allSelectedObjects->isEmpty())
-		{
-			TheAI->destroyGroup(allSelectedObjects);
-			allSelectedObjects = nullptr;
-		}
-#endif
 	}
 
 	return true;

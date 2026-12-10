@@ -124,15 +124,11 @@ void NetCommandList::reset() {
 
 static bool isCommandIdNewer(UnsignedShort newVal, UnsignedShort oldVal)
 {
-#if RETAIL_COMPATIBLE_NETWORKING
-	return newVal > oldVal;
-#else
 	// GeneralsX @bugfix Caball009 28/08/2026 Import overflow-safe network command ordering from upstream PR #3052.
 	// https://github.com/TheSuperHackers/GeneralsGameCode/pull/3052
 	// chronologically by including a command id overflow check.
 	const UnsignedShort diff = newVal - oldVal;
 	return diff != 0 && diff < 0x8000;
-#endif
 }
 
 static bool isCommandNewer(const NetCommandMsg* newCommand, const NetCommandMsg* oldCommand)

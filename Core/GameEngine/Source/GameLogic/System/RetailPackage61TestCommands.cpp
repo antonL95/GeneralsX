@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ThingTemplate.h"
@@ -61,14 +60,11 @@ void probeReach(const RetailTestCommands::Context& ctx)
 	}
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailPackage61TestCommands()
 {
-#if !RTS_GENERALS
 	registerPrefix("pkg61-", probeReach);
-#endif
 }
 }

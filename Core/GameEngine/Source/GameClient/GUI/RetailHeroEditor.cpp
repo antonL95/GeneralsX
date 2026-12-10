@@ -46,7 +46,6 @@ public:
 		for (const auto &heroClass : CreateAHeroSystem::getClasses())
 			if (!heroClass.subClasses.empty())
 				classes.push_back(&heroClass);
-#if !RTS_GENERALS
 		for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 		{
 			const auto *faction = ThePlayerTemplateStore->getNthPlayerTemplate(i);
@@ -60,7 +59,6 @@ public:
 				}
 			}
 		}
-#endif
 	}
 
 	const CreateAHeroClassDef &heroClass() const { return *classes[classIndex]; }

@@ -769,28 +769,6 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 				updateDestroyedSide(oldState);
 		}
 
-#ifdef ALLOW_SURRENDER
-//*****************************************************************************************
-//*****************************************************************************************
-//THIS CODE HAS BEEN DISABLED FOR THE MULTIPLAYER PLAY TEST!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!**
-//*****************************************************************************************
-//		// if we were "killed" by surrender damage...
-//		if (damageInfo->in.m_damageType == DAMAGE_SURRENDER && m_currentHealth <= 0.0f && obj->isKindOf(KINDOF_CAN_SURRENDER))
-//		{
-//			AIUpdateInterface* ai = obj->getAIUpdateInterface();
-//			if (ai)
-//			{
-//				// do no damage, but make it surrender instead.
-//				m_currentHealth = m_prevHealth;
-//				const Object* killer = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
-//				ai->setSurrendered(killer, true);
-//				return;
-//			}
-//		}
-//*****************************************************************************************
-//*****************************************************************************************
-#endif
-
 		// record the actual damage done from this, and when it happened
 		damageInfo->out.m_actualDamageDealt = amount;
 		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
@@ -1199,9 +1177,6 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 		//(object pointer loses scope as soon as atteptdamage's caller ends)
 		m_lastDamageInfo = *damageInfo;
 		m_lastDamageCleared = false;
-#if PRESERVE_STRUCTURE_STEALTH_DURING_REPAIR
-		m_lastDamageTimestamp = TheGameLogic->getFrame();
-#endif
 		m_lastHealingTimestamp = TheGameLogic->getFrame();
 
 		// if our health has gone UP then do run the damage module callback
@@ -1634,13 +1609,9 @@ void ActiveBody::internalAddSubdualDamage( Real delta )
 	const ActiveBodyModuleData *data = getActiveBodyModuleData();
 
 	m_currentSubdualDamage += delta;
-#if RETAIL_COMPATIBLE_CRC
-	m_currentSubdualDamage = min(m_currentSubdualDamage, data->m_subdualDamageCap);
-#else
 	// TheSuperHackers @bugfix Stubbjax 25/01/2026 Subdual damage can no longer go negative, which
 	// stops weak subdual damage + rapid healing from negatively stacking subdual damage over time.
 	m_currentSubdualDamage = clamp(0.0f, m_currentSubdualDamage, data->m_subdualDamageCap);
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1697,40 +1668,28 @@ void ActiveBody::onSubdualChange( Bool isNowSubdued )
 //-------------------------------------------------------------------------------------------------
 Bool ActiveBody::isSubdued() const
 {
-#if RETAIL_COMPATIBLE_CRC
-	return m_maxHealth <= m_currentSubdualDamage;
-#else
   // TheSuperHackers @info Projectiles don't receive the DISABLED_SUBDUED flag (or any flag for
 	// that matter) when jammed, so we have to check their subdual damage directly.
 	if (getObject()->isKindOf(KINDOF_PROJECTILE))
 		return m_maxHealth <= m_currentSubdualDamage;
 
 	return getObject()->isDisabledByType(DISABLED_SUBDUED);
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 const UnsignedInt *ActiveBody::getLastDamageTimestamp() const
 {
-#if RETAIL_COMPATIBLE_CRC
-	return &m_lastDamageTimestamp;
-#else
 	// TheSuperHackers @fix WebbontheWeb 03/10/2026 Avoid treating never-damaged sentinels as an attack timestamp.
 	return m_lastDamageTimestamp != InvalidBodyTimestamp ? &m_lastDamageTimestamp : nullptr;
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 const UnsignedInt *ActiveBody::getLastHealingTimestamp() const
 {
-#if RETAIL_COMPATIBLE_CRC
-	return &m_lastHealingTimestamp;
-#else
 	// TheSuperHackers @fix WebbontheWeb 04/10/2026 Avoid treating never-healed sentinels as a healing timestamp.
 	return m_lastHealingTimestamp != InvalidBodyTimestamp ? &m_lastHealingTimestamp : nullptr;
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------

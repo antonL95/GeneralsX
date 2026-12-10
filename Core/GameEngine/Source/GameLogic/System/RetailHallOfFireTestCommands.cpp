@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 
 #include "Common/ActionManager.h"
@@ -93,17 +92,14 @@ void probeResidents(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST hall-residents %u %d %d\n", ctx.frame, count, launched);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailHallOfFireTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("hall-cast", castHall);
 	registerAction("hall-summon", castSummon);
 	registerAction("hall-probe", probeHallObject);
 	registerAction("hall-residents", probeResidents);
-#endif
 }
 }

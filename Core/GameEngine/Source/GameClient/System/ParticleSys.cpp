@@ -374,38 +374,22 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 		m_alphaKey[i] = info->m_alphaKey[i];
 
 	m_alpha = m_alphaKey[0].value;
-#if PRESERVE_RETAIL_PARTICLES
 	// The original implementation ramps towards the second key frame from the creation frame, which reaches its value one
 	// frame early, or runs past it until its frame is reached if the first key frame starts later.
 	m_alphaTargetKey = 1;
 	computeAlphaRate();
-#else
-	// TheSuperHackers @tweak The first key frame holds its value until its frame has passed, and is therefore the first
-	// key frame to advance to.
-	m_alphaTargetKey = 0;
-	m_alphaRate = 0.0f;
-#endif
 
 	// set up colors
 	for( i=0; i<MAX_KEYFRAMES; i++ )
 		m_colorKey[i] = info->m_colorKey[i];
 
 	m_color = m_colorKey[0].color;
-#if PRESERVE_RETAIL_PARTICLES
 	// The original implementation ramps towards the second key frame from the creation frame and therefore runs past its
 	// color. Unlike the alpha, the color is not overwritten with the key frame value, so this offset remains for the rest
 	// of the life of the particle. This can cause visual glitches, such as greenish flames from Dragon Tanks
 	// and Inferno Cannons.
 	m_colorTargetKey = 1;
 	computeColorRate();
-#else
-	// TheSuperHackers @tweak The first key frame holds its color until its frame has passed, like the alpha does, so that
-	// every key frame interval ends exactly on its key frame.
-	m_colorTargetKey = 0;
-	m_colorRate.red = 0.0f;
-	m_colorRate.green = 0.0f;
-	m_colorRate.blue = 0.0f;
-#endif
 
 	m_colorScale = info->m_colorScale;
 
@@ -526,7 +510,6 @@ Bool Particle::update()
 	//
 	if (usesModel || m_system->getShaderType() != ParticleSystemInfo::ADDITIVE)
 	{
-#if PRESERVE_RETAIL_PARTICLES
 		// The first key frame interval starts on the creation frame and therefore arrives at its key frame early.
 		// On the key frame, the alpha is set to the key frame value and held for that frame.
 		if (m_alphaTargetKey == 1 && frameCount == m_alphaKey[ 1 ].frame)
@@ -534,7 +517,6 @@ Bool Particle::update()
 			m_alpha = m_alphaKey[ 1 ].value;
 			m_alphaRate = 0.0f;
 		}
-#endif
 
 		if ((m_alphaTargetKey < MAX_KEYFRAMES && m_alphaKey[ m_alphaTargetKey ].frame != 0) || m_alphaTargetKey == 0)
 		{
@@ -832,11 +814,7 @@ void Particle::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	if (RetailFileLayers::enabled())
 		currentVersion = 4;
 	XferVersion version = currentVersion;
@@ -1040,11 +1018,7 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 	Int i;
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
-#else
-	XferVersion currentVersion = 2;
-#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1311,8 +1285,7 @@ void ParticleSystemInfo::validate()
 		m_volumeParticleDepth = DEFAULT_VOLUME_PARTICLE_DEPTH;
 	}
 
-	if ((PRESERVE_RETAIL_PARTICLES || RetailFileLayers::enabled()) &&
-		m_particleType != ParticleSystemInfo::SMUDGE && m_particleTypeName.startsWithNoCase("SMUDGE."))
+	if (m_particleType != ParticleSystemInfo::SMUDGE && m_particleTypeName.startsWithNoCase("SMUDGE."))
 	{
 		m_particleType = ParticleSystemInfo::SMUDGE;
 	}
@@ -2056,13 +2029,9 @@ Particle *ParticleSystem::createParticle( const ParticleInfo *info,
 
 		if (priority < TheGameLODManager->getMinDynamicParticleSkipPriority())
 		{
-#if !RTS_GENERALS
 			const Bool skipped = RetailFileLayers::enabled()
 				? TheGameLODManager->isParticleGenerationSkipped(++m_retailParticleGenerations)
 				: TheGameLODManager->isParticleSkipped();
-#else
-			const Bool skipped = TheGameLODManager->isParticleSkipped();
-#endif
 			if (skipped)
 				return nullptr;
 		}
@@ -4399,8 +4368,6 @@ static Real angleBetween(const Coord2D *vecA, const Coord2D *vecB)
 	return -theta;
 }
 
-
-#if !RETAIL_COMPATIBLE_CRC
 void ParticleSystemManagerDummy::init()
 {
 	if (INIAudit::isEnabled())
@@ -4408,4 +4375,3 @@ void ParticleSystemManagerDummy::init()
 	else if (RetailFileLayers::enabled())
 		RetailINIStartup::preprocessSubsystem("TheFXParticleSystemManager");
 }
-#endif

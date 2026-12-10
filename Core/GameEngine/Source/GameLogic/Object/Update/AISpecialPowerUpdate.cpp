@@ -22,7 +22,6 @@
 #include "GameLogic/RetailLogicBenchmark.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
-#if RTS_ZEROHOUR
 #include "Common/Team.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/AISkirmishPlayer.h"
@@ -33,7 +32,6 @@
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Weapon.h"
-#endif
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -114,7 +112,6 @@ void parseSpecialPowerAIType(INI* ini, void*, void* store, const void*)
 	*static_cast<Int*>(store) = INI::scanIndexList(token, specialPowerAITypes);
 }
 
-#if RTS_ZEROHOUR
 #define retailPolicyCooldown UPDATE_SLEEP(LOGICFRAMES_PER_SECOND * 5)
 #define retailPolicyPoll UPDATE_SLEEP(1)
 
@@ -967,7 +964,6 @@ void scoutWithPower(Object& source, const CommandButton& button, const SpecialPo
 					return;
 	}
 }
-#endif
 }
 
 void AISpecialPowerUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -990,7 +986,6 @@ void AISpecialPowerUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 AISpecialPowerUpdate::AISpecialPowerUpdate(Thing* thing, const ModuleData* data)
 	: UpdateModule(thing, data)
 {
-#if RTS_ZEROHOUR
 	const Int type = getAISpecialPowerUpdateModuleData()->m_specialPowerAIType;
 	const std::string_view policy(type >= 0 ? specialPowerAITypes[type] : "");
 	if (stancePolicy(policy) != AttributeModifierRules::STANCE_UNINITIALIZED ||
@@ -1000,7 +995,6 @@ AISpecialPowerUpdate::AISpecialPowerUpdate(Thing* thing, const ModuleData* data)
 		policy == "AI_SPELLBOOK_TREE_KILLER" || policy == "AI_SPECIAL_POWER_TAME_THE_BEAST" ||
 		policy == "AI_SPECIAL_POWER_LEGOLAS_ARROWWIND")
 		setWakeFrame(getObject(), retailPolicyCooldown);
-#endif
 }
 
 AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
@@ -1008,7 +1002,6 @@ AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
 UpdateSleepTime AISpecialPowerUpdate::update()
 {
 	PROFILER_SECTION_NAME("AISpecialPowerUpdate::update");
-#if RTS_ZEROHOUR
 	if (!RetailFileLayers::enabled())
 		return UPDATE_SLEEP_FOREVER;
 	Object* source = getObject();
@@ -1482,9 +1475,6 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 			source->doSpecialPower(power, options);
 	}
 	return checkAgain;
-#else
-	return UPDATE_SLEEP_FOREVER;
-#endif
 }
 
 void AISpecialPowerUpdate::crc(Xfer* xfer)

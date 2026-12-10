@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include <cstdio>
 #include <string_view>
 
@@ -50,14 +49,11 @@ void reportCap(const RetailTestCommands::Context& ctx)
 		listCountedObjects(player, ctx.playerName, ctx.frame);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailCommandPointCapTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("cp-cap", reportCap);
-#endif
 }
 }

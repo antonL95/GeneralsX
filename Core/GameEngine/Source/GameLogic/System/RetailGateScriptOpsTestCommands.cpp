@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if RTS_ZEROHOUR
 #include <cstdio>
 #include <cstdlib>
 
@@ -189,18 +188,15 @@ void cleanupSequential(const RetailTestCommands::Context& ctx)
 				list->deleteScript(existing);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailGateScriptOpsTestCommands()
 {
-#if RTS_ZEROHOUR
 	registerAction("script-gate-ops-need", setNeedGate);
 	registerAction("script-gate-ops-probe", probeGate);
 	registerAction("script-gate-ops-seq-start", startSequential);
 	registerAction("script-gate-ops-seq-probe", probeSequential);
 	registerAction("script-gate-ops-seq-cleanup", cleanupSequential);
-#endif
 }
 }

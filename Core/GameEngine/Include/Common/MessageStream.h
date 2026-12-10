@@ -378,9 +378,6 @@ public:
 		MSG_META_DEMO_TOGGLE_MOTION_BLUR_ZOOM,			///< enable/disable green view
 		MSG_META_DEMO_TOGGLE_MILITARY_SUBTITLES,		///< enable/disable military subtitles
 		MSG_META_DEMO_ADD_CASH,											///< adds 10000 cash to the player
-#ifdef ALLOW_SURRENDER
-		MSG_META_DEMO_TEST_SURRENDER,							  ///< Test key to show surrender animation in game.
-#endif
 		MSG_META_DEMO_TOGGLE_RENDER,								///< toggle rendering on/off
 		MSG_META_DEMO_KILL_AREA_SELECTION,					///< (teamID, objectID1, objectID2, ... objectIDN)
 		MSG_META_DEMO_CYCLE_LOD_LEVEL,						///< cycles through dynamic game detail levels.
@@ -479,9 +476,6 @@ public:
 		MSG_FIREBOMB_HINT,								///< throw a molotov cocktail
 		MSG_CONVERT_TO_CARBOMB_HINT,								///< if clicked, selected unit(s) will attempt to convert clicked object into a carbomb.
 		MSG_CAPTUREBUILDING_HINT,
-#ifdef ALLOW_SURRENDER
-		MSG_PICK_UP_PRISONER_HINT,
-#endif
 		MSG_SNIPE_VEHICLE_HINT,
 		MSG_DEFECTOR_HINT,
 		MSG_SET_RALLY_POINT_HINT,										///< (location) if clicked, we will place a rally point here.

@@ -486,16 +486,8 @@ Bool ActionManager::canResumeConstructionOf( const Object *obj,
 		return FALSE;
 
 	// TheSuperHackers @bugfix Stubbjax 06/01/2026 Ensure only the owner of the construction can resume it.
-#if RETAIL_COMPATIBLE_CRC
-	Relationship r = obj->getRelationship(objectBeingConstructed);
-
-	// only available to our allies
-	if( r != ALLIES )
-		return FALSE;
-#else
 	if (obj->getControllingPlayer() != objectBeingConstructed->getControllingPlayer())
 		return FALSE;
-#endif
 
 	// if the objectBeingConstructed is not actually under construction we can't resume that!
 	if( !objectBeingConstructed->getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
@@ -513,12 +505,8 @@ Bool ActionManager::canResumeConstructionOf( const Object *obj,
 	// in the future)
 	//
 	Object *builder = TheGameLogic->findObjectByID( objectBeingConstructed->getBuilderID() );
-#if RETAIL_COMPATIBLE_CRC || PRESERVE_BUILDING_RESUMPTION_DELAY
-	if( builder )
-#else
 	// TheSuperHackers @bugfix Stubbjax 18/11/2025 Allow scaffold to be immediately resumed after builder death.
 	if (builder && !builder->isEffectivelyDead())
-#endif
 	{
 		AIUpdateInterface *ai = builder->getAI();
 		DEBUG_ASSERTCRASH( ai, ("Builder object does not have an AI interface!") );
@@ -640,22 +628,6 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 			return TRUE;
 		}
 	}
-
-#ifdef ALLOW_SURRENDER
-	if( objectToEnter->isKindOf( KINDOF_PRISON ) )
-	{
-		//We can't manually enter a prison!
-		return FALSE;
-	}
-#endif
-
-#ifdef ALLOW_SURRENDER
-	if( objectToEnter->isKindOf( KINDOF_POW_TRUCK ) )
-	{
-		//We can't manually enter POWTruck, either!
-		return FALSE;
-	}
-#endif
 
 	// make sure our objectToEnter has a contain module.
 	ContainModuleInterface *contain = objectToEnter->getContain();
@@ -1193,50 +1165,6 @@ Bool ActionManager::canDisableVehicleViaHacking( const Object *obj, const Object
 	return FALSE;
 }
 
-#ifdef ALLOW_SURRENDER
-// ------------------------------------------------------------------------------------------------
-/** Can 'obj' pick up the prisoner 'prisoner' */
-// ------------------------------------------------------------------------------------------------
-Bool ActionManager::canPickUpPrisoner( const Object *obj, const Object *prisoner, CommandSourceType commandSource )
-{
-
-	// sanity
-	if( obj == nullptr || prisoner == nullptr )
-		return FALSE;
-
-	// only pow trucks can pick up anything
-	if( obj->isKindOf( KINDOF_POW_TRUCK ) == FALSE )
-		return FALSE;
-
-	// only infantry can be picked up
-	if( prisoner->isKindOf( KINDOF_INFANTRY ) == FALSE )
-		return FALSE;
-
-	// prisoner cannot be contained inside anything
-	if( prisoner->getContainedBy() )
-		return FALSE;
-
-	// prisoner must be in a surrendered state
-	const AIUpdateInterface *ai = prisoner->getAI();
-	if( ai == nullptr || ai->isSurrendered() == FALSE )
-		return FALSE;
-
-	// prisoner must have been put in a surrendered state by our own player
-	// (or be surrendered to "everyone")
-	Int idx = ai->getSurrenderedPlayerIndex();
-	Player* surrenderedToPlayer = (idx >= 0) ? ThePlayerList->getNthPlayer(idx) : nullptr;
-	if (surrenderedToPlayer != nullptr && surrenderedToPlayer != obj->getControllingPlayer())
-		return FALSE;
-
-	// we must be enemies
-	if( obj->getRelationship( prisoner ) != ENEMIES )
-		return FALSE;
-
-	return TRUE;
-
-}
-#endif
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 Bool ActionManager::canStealCashViaHacking( const Object *obj, const Object *objectToHack, CommandSourceType commandSource )
@@ -1632,9 +1560,6 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 			case NUKE_SPECIAL_NEUTRON_MISSILE:
 			case SUPW_SPECIAL_NEUTRON_MISSILE:
 			case SPECIAL_SCUD_STORM:
-#ifdef ALLOW_DEMORALIZE
-			case SPECIAL_DEMORALIZE:
-#endif
 			case SPECIAL_A10_THUNDERBOLT_STRIKE:
 			case AIRF_SPECIAL_A10_THUNDERBOLT_STRIKE:
 			case SPECIAL_SPECTRE_GUNSHIP:
@@ -1690,9 +1615,6 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 		{
 			case SPECIAL_SNEAK_ATTACK:
 			{
-#if RETAIL_COMPATIBLE_CRC
-				return ThePartitionManager->getShroudStatusForPlayer( obj->getControllingPlayer()->getPlayerIndex(), loc ) != CELLSHROUD_SHROUDED;
-#else
 				const ThingTemplate* referenceThing = mod->getReferenceThingTemplate();
 				if (!referenceThing)
 					return FALSE;
@@ -1708,7 +1630,6 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 					BuildAssistant::SHROUD_REVEALED |
 					BuildAssistant::IGNORE_STEALTHED,
 					obj, nullptr) == LBC_OK;
-#endif
 			}
 		}
 	}

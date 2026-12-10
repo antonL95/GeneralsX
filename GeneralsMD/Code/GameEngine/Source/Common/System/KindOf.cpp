@@ -49,11 +49,6 @@ const char* const KindOfMaskType::s_bitNameList[] =
 	"DOZER",
 	"HARVESTER",
 	"COMMANDCENTER",
-#ifdef ALLOW_SURRENDER
-	"PRISON",
-	"COLLECTS_PRISON_BOUNTY",
-	"POW_TRUCK",
-#endif
 	"LINEBUILD",
 	"SALVAGER",
 	"WEAPON_SALVAGER",
@@ -71,9 +66,6 @@ const char* const KindOfMaskType::s_bitNameList[] =
 	"HEAL_PAD",
 	"STEALTH_GARRISON",
 	"CASH_GENERATOR",
-#if RTS_GENERALS
-	"AIRFIELD",
-#endif
 	"DRAWABLE_ONLY",
 	"MP_COUNT_FOR_VICTORY",
 	"REBUILD_HOLE",
@@ -83,9 +75,6 @@ const char* const KindOfMaskType::s_bitNameList[] =
 	"NO_HEAL_ICON",
 	"CAN_RAPPEL",
 	"PARACHUTABLE",
-#ifdef ALLOW_SURRENDER
-	"CAN_SURRENDER",
-#endif
 	"CAN_BE_REPULSED",
 	"MOB_NEXUS",
 	"IGNORED_IN_GUI",

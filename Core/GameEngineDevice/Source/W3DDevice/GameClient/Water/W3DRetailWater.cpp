@@ -202,12 +202,8 @@ std::optional<PcaWater> loadPcaWater(const W3dFx::Material &material)
 
 bool useUltraWater()
 {
-#if RTS_GENERALS
-	return false;
-#else
 	const auto *settings = TheGameLODManager ? TheGameLODManager->getStaticRenderSettings() : nullptr;
 	return settings && settings->m_waterQuality == 4;
-#endif
 }
 
 std::optional<WaterMaterial> loadMaterial(const PolygonTrigger::StandingWaterSettings &settings)

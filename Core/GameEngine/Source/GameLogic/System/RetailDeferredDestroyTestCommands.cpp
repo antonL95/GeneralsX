@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
-#if !RTS_GENERALS
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -55,15 +54,12 @@ void probeTerrainTrackNullObject(const RetailTestCommands::Context& ctx)
 		ctx.frame, detached ? 1 : 0);
 }
 }
-#endif
 
 namespace RetailTestCommands
 {
 void registerRetailDeferredDestroyTestCommands()
 {
-#if !RTS_GENERALS
 	registerAction("deferred-destroy-probe", probe);
 	registerAction("terrain-track-null-obj-probe", probeTerrainTrackNullObject);
-#endif
 }
 }

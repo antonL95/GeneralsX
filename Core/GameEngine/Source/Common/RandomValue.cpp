@@ -410,19 +410,12 @@ Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, int line 
 //
 Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 {
-#if RETAIL_COMPATIBLE_CRC
-	const UnsignedInt delta = hi - lo + 1;
-	if (delta == 0)
-#else
 	if (lo >= hi)
-#endif
 	{
 		LogicRngTrace::record("int", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
 	}
-#if !RETAIL_COMPATIBLE_CRC
 	const UnsignedInt delta = hi - lo + 1;
-#endif
 
 	const UnsignedInt raw = randomValue(theGameLogicSeed);
 	const Int rval = ((Int)(raw % delta)) + lo;
@@ -442,19 +435,12 @@ Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 //
 Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 {
-#if RETAIL_COMPATIBLE_CRC
-	const Real delta = hi - lo;
-	if (delta <= 0.0f)
-#else
 	if (lo >= hi)
-#endif
 	{
 		LogicRngTrace::record("real", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
 		return hi;
 	}
-#if !RETAIL_COMPATIBLE_CRC
 	const Real delta = hi - lo;
-#endif
 
 	const UnsignedInt raw = randomValue(theGameLogicSeed);
 	const Real rval = ((Real)(raw) * theMultFactor) * delta + lo;
@@ -508,10 +494,6 @@ ScopedLogicRandomUnchangedSeed::~ScopedLogicRandomUnchangedSeed()
 //
 Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line )
 {
-#if RETAIL_COMPATIBLE_CRC
-	return GetGameLogicRandomValue(lo, hi, file, line);
-#endif
-
 	if (lo >= hi)
 	{
 		LogicRngTrace::record("int unchanged", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
@@ -543,10 +525,6 @@ Int GetGameLogicRandomValueUnchanged( int lo, int hi, const char *file, int line
 //
 Real GetGameLogicRandomValueRealUnchanged( Real lo, Real hi, const char *file, int line )
 {
-#if RETAIL_COMPATIBLE_CRC
-	return GetGameLogicRandomValueReal(lo, hi, file, line);
-#endif
-
 	if (lo >= hi)
 	{
 		LogicRngTrace::record("real unchanged", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);

@@ -1188,7 +1188,6 @@ void AIStateMachine::clear()
 	m_goalWaypoint = nullptr;
 	m_goalSquad = nullptr;
 
-#if !RETAIL_COMPATIBLE_CRC
 	if (m_temporaryState &&
 		(!m_temporaryStateLocked || m_temporaryStateFramEnd < TheGameLogic->getFrame()))
 	{
@@ -1198,7 +1197,6 @@ void AIStateMachine::clear()
 		m_temporaryStateHeldUntil = 0;
 		m_primaryGoalSaved = FALSE;
 	}
-#endif
 
 	AIUpdateInterface* ai = getOwner()->getAI();
 	if (ai)
@@ -1689,9 +1687,6 @@ StateReturnType AIDeadState::onEnter()
 		nonDyingStuff.set(MODELCONDITION_PREATTACK_A);
 		nonDyingStuff.set(MODELCONDITION_PREATTACK_B);
 		nonDyingStuff.set(MODELCONDITION_PREATTACK_C);
-#ifdef ALLOW_SURRENDER
-		nonDyingStuff.set(MODELCONDITION_SURRENDER);
-#endif
 		nonDyingStuff.set(MODELCONDITION_MOVING);
 
 		// dying objects are NEVER firing, surrendered, etc, so clear 'em all here.
@@ -3189,15 +3184,11 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 		{
 			// If obj is stealthed, can no longer approach.
 			// TheSuperHackers @bugfix Stubbjax 19/11/2025 Except when disarming stealthed mines or traps.
-#if RETAIL_COMPATIBLE_CRC
-			return STATE_FAILURE;
-#else
 			const Bool isTargetingMine = weapon && weapon->getDamageType() == DAMAGE_DISARM &&
 				(victim->isKindOf(KINDOF_MINE) || victim->isKindOf(KINDOF_BOOBY_TRAP) || victim->isKindOf(KINDOF_DEMOTRAP));
 
 			if (!isTargetingMine)
 				return STATE_FAILURE;
-#endif
 		}
 		ai->setCurrentVictim(victim);
 		// Attacking an object.
@@ -4804,10 +4795,8 @@ StateReturnType AIFollowWaypointPathState::update()
 			if (!TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition)) {
 				if (m_currentWaypoint) {
 // TheSuperHackers @info helmutbuhler 05/05/2025 This debug mutates the code to become CRC incompatible
-#if defined(RTS_DEBUG) || !RETAIL_COMPATIBLE_CRC
 					DEBUG_LOG(("Breaking out of follow waypoint path %s of %s",
 					m_currentWaypoint->getName().str(), m_currentWaypoint->getPathLabel1().str()));
-#endif
 				}
 				return STATE_FAILURE;
 			}
@@ -4829,11 +4818,7 @@ StateReturnType AIFollowWaypointPathState::update()
 		if (obj->getControllingPlayer()->isSkirmishAIPlayer()) {
 			Team *team = obj->getTeam();
 			AIGroupPtr group = TheAI->createGroup();
-#if RETAIL_COMPATIBLE_AIGROUP
-			team->getTeamAsAIGroup(group);
-#else
 			team->getTeamAsAIGroup(group.Peek());
-#endif
 
 			Coord3D pos;
 			group->getCenter(&pos);
@@ -4881,10 +4866,8 @@ StateReturnType AIFollowWaypointPathState::update()
 			if (!TheAI->pathfinder()->adjustDestination(obj, ai->getLocomotorSet(), &m_goalPosition)) {
 				if (m_currentWaypoint) {
 // TheSuperHackers @info helmutbuhler 05/05/2025 This debug mutates the code to become CRC incompatible
-#if defined(RTS_DEBUG) || !RETAIL_COMPATIBLE_CRC
 					DEBUG_LOG(("Breaking out of follow waypoint path %s of %s",
 					m_currentWaypoint->getName().str(), m_currentWaypoint->getPathLabel1().str()));
-#endif
 				}
 				return STATE_FAILURE;
 			}
@@ -6229,7 +6212,6 @@ StateReturnType AIAttackState::onEnter()
 	if (m_attackParameters && m_attackParameters->shouldExit(getMachine()))
 		return STATE_SUCCESS;
 
-#if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
 	//Kris: Jan 12, 2005
 	//Don't allow units under construction to attack! The selection/action manager system was responsible for preventing this
 	//from ever happening, but failed in two cases which I fixed. This is an extra check to mitigate cheats.
@@ -6237,7 +6219,6 @@ StateReturnType AIAttackState::onEnter()
 	{
 		return STATE_FAILURE;
 	}
-#endif
 
 	// if all of our weapons are out of ammo, can't attack.
 	// (this can happen for units which never auto-reload, like the Raptor)
@@ -7218,13 +7199,9 @@ StateReturnType AIEnterState::update()
 		return code;
 
 	// if it's airborne, wait for it to land
-#if RETAIL_COMPATIBLE_CRC
-	if (code == STATE_SUCCESS && goal->isAboveTerrain() && !obj->isAboveTerrain())
-#else
 	// TheSuperHackers @bugfix Stubbjax 05/11/2025 Check for vertical overlap when entering containers.
 	// This prevents levitating or airborne units from entering containers they are not actually touching.
 	if (code == STATE_SUCCESS && !hasVerticalOverlap(goal, obj))
-#endif
 	{
 		code = STATE_CONTINUE;
 	}
@@ -7340,11 +7317,9 @@ StateReturnType AIExitState::update()
 		if( goalExitInterface == nullptr )
 			return STATE_FAILURE;
 
-#if !RETAIL_COMPATIBLE_CRC
 		// TheSuperHackers @bugfix Stubbjax 03/05/2026 Stop trying to exit if the container is dead, as we are already ejected.
 		if (goal->isEffectivelyDead())
 			return STATE_FAILURE;
-#endif
 
 		if( goalExitInterface->isExitBusy() )
 			return STATE_CONTINUE;// Just wait a sec.
