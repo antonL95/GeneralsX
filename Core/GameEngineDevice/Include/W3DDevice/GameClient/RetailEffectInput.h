@@ -46,6 +46,14 @@ inline void *nativeTexture(TextureClass *texture)
 	return DX8Wrapper::Get_Effect_Texture9(texture->Peek_D3D_Base_Texture());
 }
 
+inline std::array<Register, 4> matrixRegisters(const D3DXMATRIX &matrix)
+{
+	std::array<Register, 4> result;
+	for (unsigned i = 0; i < 4; ++i)
+		result[i] = {matrix.m[0][i], matrix.m[1][i], matrix.m[2][i], matrix.m[3][i]};
+	return result;
+}
+
 inline void writeMatrix(std::span<Register> values, const D3DXMATRIX &matrix)
 {
 	for (unsigned i = 0; i < values.size() && i < 4; ++i)

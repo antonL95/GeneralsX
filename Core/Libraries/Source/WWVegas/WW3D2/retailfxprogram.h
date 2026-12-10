@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -8,6 +9,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace W3dFx
+{
+struct Material;
+}
 
 namespace RetailFX
 {
@@ -66,5 +72,69 @@ using SetBinding = std::function<void(const Binding &, std::span<Register>, std:
 std::optional<Program> readProgram(std::span<const uint8_t> bytes, bool vertex);
 std::optional<Program> readStateProgram(std::span<const uint8_t> bytes);
 bool fillRegisters(const Program &program, const SetBinding &setBinding, Registers &registers);
+
+enum class ParamId : uint8_t
+{
+	Unbound,
+	World,
+	View,
+	Projection,
+	ViewI,
+	Shroud,
+	ShadowInfo,
+	Fog,
+	DirectionalLight,
+	PointLight,
+	AmbientLightColor,
+	DiffuseColor,
+	ColorAmbient,
+	ColorDiffuse,
+	ColorSpecular,
+	ColorEmissive,
+	Shininess,
+	Opacity,
+	OpacityOverride,
+	HouseColorEnable,
+	Cloud,
+};
+
+struct ParamPlan
+{
+	std::vector<ParamId> bindings;
+	std::vector<ParamId> inputs;
+};
+
+struct MeshEffectParams
+{
+	std::array<Register, 4> world{};
+	std::array<Register, 4> view{};
+	std::array<Register, 4> projection{};
+	std::array<Register, 4> inverseView{};
+	std::array<Register, 4> worldToShadow{};
+	std::array<Register, 4> fog{};
+	std::array<Register, 6> directional{};
+	std::array<Register, 3> point{};
+	Register shroud{};
+	Register ambientLight{};
+	Register diffuseColor{};
+	Register colorAmbient{};
+	Register colorDiffuse{};
+	Register colorSpecular{};
+	Register colorEmissive{};
+	Register cloud{};
+	float shininess = 0.0f;
+	float opacity = 0.0f;
+	float opacityOverride = 0.0f;
+	float shadowTexel = 0.0f;
+	bool hasShininess = false;
+	bool useShadows = false;
+	const W3dFx::Material *material = nullptr;
+};
+
+ParamId paramIdFor(std::string_view name);
+ParamPlan planFor(const Program &program);
+void writeBinding(const Binding &binding, const MeshEffectParams &params, std::span<Register> values);
+std::bitset<256> instancedRegisters(const Program &program, const ParamPlan &plan);
+bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffectParams &params, Registers &registers);
 
 }

@@ -1,4 +1,5 @@
 #include "retailfxprogram.h"
+#include "w3dfxmaterial.h"
 
 #include <algorithm>
 #include <bit>
@@ -598,12 +599,11 @@ std::optional<Program> readStateProgram(std::span<const uint8_t> bytes)
 	return program;
 }
 
-bool fillRegisters(const Program &program, const SetBinding &setBinding, Registers &registers)
+namespace
 {
-	Registers inputs;
+bool runPreshader(const Program &program, const Registers &inputs, Registers &registers)
+{
 	std::array<float, 1024> temps{};
-	applyBindings(program.bindings, setBinding, registers);
-	applyBindings(program.inputs, setBinding, inputs);
 	for (const auto &ins : program.instructions)
 	{
 		const auto count = inputCount(ins.operation);
@@ -647,6 +647,186 @@ bool fillRegisters(const Program &program, const SetBinding &setBinding, Registe
 		}
 	}
 	return true;
+}
+}
+
+bool fillRegisters(const Program &program, const SetBinding &setBinding, Registers &registers)
+{
+	Registers inputs;
+	applyBindings(program.bindings, setBinding, registers);
+	applyBindings(program.inputs, setBinding, inputs);
+	return runPreshader(program, inputs, registers);
+}
+
+namespace
+{
+constexpr std::pair<std::string_view, ParamId> parameterNames[] = {
+	{"World", ParamId::World},
+	{"View", ParamId::View},
+	{"Projection", ParamId::Projection},
+	{"ViewI", ParamId::ViewI},
+	{"Shroud", ParamId::Shroud},
+	{"ShadowInfo", ParamId::ShadowInfo},
+	{"Fog", ParamId::Fog},
+	{"DirectionalLight", ParamId::DirectionalLight},
+	{"PointLight", ParamId::PointLight},
+	{"AmbientLightColor", ParamId::AmbientLightColor},
+	{"DiffuseColor", ParamId::DiffuseColor},
+	{"ColorAmbient", ParamId::ColorAmbient},
+	{"ColorDiffuse", ParamId::ColorDiffuse},
+	{"ColorSpecular", ParamId::ColorSpecular},
+	{"ColorEmissive", ParamId::ColorEmissive},
+	{"Shininess", ParamId::Shininess},
+	{"Opacity", ParamId::Opacity},
+	{"OpacityOverride", ParamId::OpacityOverride},
+	{"HouseColorEnable", ParamId::HouseColorEnable},
+	{"Cloud", ParamId::Cloud},
+};
+
+bool instancedParam(ParamId id)
+{
+	switch (id)
+	{
+	case ParamId::World:
+	case ParamId::DirectionalLight:
+	case ParamId::PointLight:
+	case ParamId::AmbientLightColor:
+	case ParamId::ColorAmbient:
+	case ParamId::ColorDiffuse:
+	case ParamId::ColorSpecular:
+	case ParamId::ColorEmissive:
+	case ParamId::Shininess:
+	case ParamId::Opacity:
+	case ParamId::OpacityOverride:
+		return true;
+	default:
+		return false;
+	}
+}
+
+template<std::size_t Count>
+void copyRegisters(std::span<Register> values, const std::array<Register, Count> &source)
+{
+	std::copy_n(source.begin(), std::min(values.size(), source.size()), values.begin());
+}
+
+void writeMaterialProperty(std::string_view name, const W3dFx::Material *material, std::span<Register> values)
+{
+	if (!material)
+		return;
+	const auto property = material->properties.find(name);
+	if (property == material->properties.end())
+		return;
+	if (const auto *scalar = std::get_if<float>(&property->second))
+		values[0][0] = *scalar;
+	else if (const auto *four = std::get_if<W3dFx::Float4>(&property->second))
+		values[0] = *four;
+	else if (const auto *three = std::get_if<W3dFx::Float3>(&property->second))
+		std::copy(three->begin(), three->end(), values[0].begin());
+}
+
+void writeParameter(ParamId id, const Binding &binding, const MeshEffectParams &params, std::span<Register> values)
+{
+	if (values.empty())
+		return;
+	switch (id)
+	{
+	case ParamId::World: copyRegisters(values, params.world); return;
+	case ParamId::View: copyRegisters(values, params.view); return;
+	case ParamId::Projection: copyRegisters(values, params.projection); return;
+	case ParamId::ViewI: copyRegisters(values, params.inverseView); return;
+	case ParamId::Shroud: values[0] = params.shroud; return;
+	case ParamId::ShadowInfo:
+		if (!params.useShadows)
+			break;
+		copyRegisters(values, params.worldToShadow);
+		if (values.size() > 4)
+			values[4] = {0.0f, 0.0f, params.shadowTexel, params.shadowTexel};
+		return;
+	case ParamId::Fog: copyRegisters(values, params.fog); return;
+	case ParamId::DirectionalLight: copyRegisters(values, params.directional); return;
+	case ParamId::PointLight: copyRegisters(values, params.point); return;
+	case ParamId::AmbientLightColor: values[0] = params.ambientLight; return;
+	case ParamId::DiffuseColor: values[0] = params.diffuseColor; return;
+	case ParamId::ColorAmbient: values[0] = params.colorAmbient; return;
+	case ParamId::ColorDiffuse: values[0] = params.colorDiffuse; return;
+	case ParamId::ColorSpecular: values[0] = params.colorSpecular; return;
+	case ParamId::ColorEmissive: values[0] = params.colorEmissive; return;
+	case ParamId::Shininess:
+		if (!params.hasShininess)
+			break;
+		values[0][0] = params.shininess;
+		return;
+	case ParamId::Opacity: values[0][0] = params.opacity; return;
+	case ParamId::OpacityOverride: values[0][0] = params.opacityOverride; return;
+	case ParamId::HouseColorEnable: values[0][0] = 0.0f; return;
+	case ParamId::Cloud: values[0] = params.cloud; return;
+	case ParamId::Unbound: break;
+	}
+	writeMaterialProperty(binding.name, params.material, values);
+}
+
+void applyPlan(const std::vector<Binding> &bindings, const std::vector<ParamId> &ids, const MeshEffectParams &params,
+	Registers &registers)
+{
+	applyBindings(bindings, [&](const Binding &binding, std::span<Register> values, std::span<int>) {
+		writeParameter(ids[static_cast<std::size_t>(&binding - bindings.data())], binding, params, values);
+	}, registers);
+}
+}
+
+ParamId paramIdFor(std::string_view name)
+{
+	const auto found = std::find_if(std::begin(parameterNames), std::end(parameterNames),
+		[name](const auto &entry) { return entry.first == name; });
+	return found == std::end(parameterNames) ? ParamId::Unbound : found->second;
+}
+
+void writeBinding(const Binding &binding, const MeshEffectParams &params, std::span<Register> values)
+{
+	writeParameter(paramIdFor(binding.name), binding, params, values);
+}
+
+ParamPlan planFor(const Program &program)
+{
+	ParamPlan plan;
+	for (const Binding &binding : program.bindings)
+		plan.bindings.push_back(paramIdFor(binding.name));
+	for (const Binding &binding : program.inputs)
+		plan.inputs.push_back(paramIdFor(binding.name));
+	return plan;
+}
+
+std::bitset<256> instancedRegisters(const Program &program, const ParamPlan &plan)
+{
+	std::bitset<256> result;
+	for (std::size_t i = 0; i < program.bindings.size() && i < plan.bindings.size(); ++i)
+	{
+		const Binding &binding = program.bindings[i];
+		if (binding.bank == 2 && instancedParam(plan.bindings[i]))
+			for (unsigned reg = binding.first; reg < binding.first + binding.count && reg < result.size(); ++reg)
+				result.set(reg);
+	}
+	for (const Instruction &instruction : program.instructions)
+	{
+		const auto [bank, offset] = instruction.output;
+		if (bank != 4)
+			continue;
+		const unsigned components = instruction.operation == 0x500 ? 1 : instruction.components;
+		for (unsigned component = 0; component < components && (offset + component) / 4 < result.size(); ++component)
+			result.set((offset + component) / 4);
+	}
+	return result;
+}
+
+bool fillRegisters(const Program &program, const ParamPlan &plan, const MeshEffectParams &params, Registers &registers)
+{
+	if (plan.bindings.size() != program.bindings.size() || plan.inputs.size() != program.inputs.size())
+		return false;
+	Registers inputs;
+	applyPlan(program.bindings, plan.bindings, params, registers);
+	applyPlan(program.inputs, plan.inputs, params, inputs);
+	return runPreshader(program, inputs, registers);
 }
 
 }
