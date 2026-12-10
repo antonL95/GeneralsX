@@ -89,7 +89,7 @@ if(APPLE OR TARGET core_render_vulkan)
 endif()
 if(APPLE OR TARGET core_render_vulkan)
     target_sources(z_render_test PRIVATE RenderTerrainTest.cpp PipelineListEngineTest.cpp RenderFixedNullTextureTest.cpp RenderPostChainTest.cpp
-        RenderPostShaderTest.cpp RenderInstanceUniformsTest.cpp
+        RenderPostShaderTest.cpp RenderInstanceUniformsTest.cpp RenderMeshRunsTest.cpp ${render_dir}/RenderMeshRuns.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/RetailShadowLayerSpec.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerPost.cpp
         ${PROJECT_SOURCE_DIR}/Core/GameEngineDevice/Source/W3DDevice/GameClient/W3DLayerRenderCache.cpp

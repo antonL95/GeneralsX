@@ -193,6 +193,8 @@ set(WW3D2_SRC
     RenderTextureSampler.h
     RenderHeldArrays.cpp
     RenderHeldArrays.h
+    RenderMeshRuns.cpp
+    RenderMeshRuns.h
     RenderSkinStreams.cpp
     RenderSkinStreams.h
     RenderEffectLayouts.cpp
