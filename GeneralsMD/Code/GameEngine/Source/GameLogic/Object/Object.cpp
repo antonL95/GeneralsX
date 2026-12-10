@@ -6953,21 +6953,11 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 				}
 				break;
 			}
-			case GUI_COMMAND_HACK_INTERNET:{
-				if( ai )
-				{
-					ai->aiHackInternet( cmdSource );
-					return;
-				}
-				break;
-			}
 
 			case GUI_COMMAND_SELL:
 				TheBuildAssistant->sellObject( this );
 				return;
 
-			//Feel free to implement object based command buttons.
-			case GUI_COMMAND_COMBATDROP:
 			case GUI_COMMAND_DOZER_CONSTRUCT_CANCEL:
 			case GUI_COMMAND_CANCEL_UNIT_BUILD:
 			case GUI_COMMAND_CANCEL_UPGRADE:
@@ -6978,12 +6968,8 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 			case GUI_COMMAND_WAYPOINTS:
 			case GUI_COMMAND_EXIT_CONTAINER:
 			case GUI_COMMAND_EVACUATE:
-			case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
-			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
 			default:
 				break;
 		}
@@ -7009,13 +6995,6 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 			return;
 		switch( commandButton->getCommandType() )
 		{
-			case GUI_COMMAND_COMBATDROP:
-
-				if( ai )
-				{
-					ai->aiCombatDrop( obj, *(obj->getPosition()), cmdSource );
-				}
-				return;
 			case GUI_COMMAND_SPECIAL_POWER:
 			{
 				if( commandButton->getSpecialPowerTemplate() )
@@ -7069,14 +7048,6 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 				}
 				break;
 
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			case GUICOMMANDMODE_SABOTAGE_BUILDING:
-				if( ai )
-				{
-					ai->aiEnter( obj, cmdSource );
-				}
-				return;
 
 			//Feel free to implement object based command buttons.
 			case GUI_COMMAND_DOZER_CONSTRUCT:
@@ -7093,12 +7064,9 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 			case GUI_COMMAND_WAYPOINTS:
 			case GUI_COMMAND_EXIT_CONTAINER:
 			case GUI_COMMAND_EVACUATE:
-			case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
 			case GUI_COMMAND_SELL:
-			case GUI_COMMAND_HACK_INTERNET:
-			case GUI_COMMAND_TOGGLE_OVERCHARGE:
 			case GUI_COMMAND_SWITCH_WEAPON:
 
 			default:
@@ -7185,16 +7153,10 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 			case GUI_COMMAND_WAYPOINTS:
 			case GUI_COMMAND_EXIT_CONTAINER:
 			case GUI_COMMAND_EVACUATE:
-			case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
 			case GUI_COMMAND_SELL:
-			case GUI_COMMAND_HACK_INTERNET:
-			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-			case GUI_COMMAND_COMBATDROP:
 			case GUI_COMMAND_SWITCH_WEAPON:
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
 			default:
 				break;
 		}
@@ -7245,17 +7207,11 @@ void Object::doCommandButtonUsingWaypoints( const CommandButton *commandButton, 
 			case GUI_COMMAND_WAYPOINTS:
 			case GUI_COMMAND_EXIT_CONTAINER:
 			case GUI_COMMAND_EVACUATE:
-			case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
 			case GUI_COMMAND_SELL:
 			case GUI_COMMAND_FIRE_WEAPON:
-			case GUI_COMMAND_HACK_INTERNET:
-			case GUI_COMMAND_TOGGLE_OVERCHARGE:
-			case GUI_COMMAND_COMBATDROP:
 			case GUI_COMMAND_SWITCH_WEAPON:
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
 			default:
 				break;
 		}

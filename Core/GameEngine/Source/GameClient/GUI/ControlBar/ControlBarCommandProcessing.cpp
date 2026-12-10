@@ -802,20 +802,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			break;
 		}
 
-		// --------------------------------------------------------------------------------------------
-		case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
-		{
-			TheMessageStream->appendMessage( GameMessage::MSG_EXECUTE_RAILED_TRANSPORT );
-			break;
-		}
 
-		// --------------------------------------------------------------------------------------------
-		case GUI_COMMAND_HACK_INTERNET:
-		{
-			pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_INTERNET_HACK );
-			TheMessageStream->appendMessage( GameMessage::MSG_INTERNET_HACK );
-			break;
-		}
 
 		//---------------------------------------------------------------------------------------------
 		case GUI_COMMAND_SET_RALLY_POINT:
@@ -834,14 +821,6 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 		}
 
-		// --------------------------------------------------------------------------------------------
-		case GUI_COMMAND_TOGGLE_OVERCHARGE:
-		{
-
-			TheMessageStream->appendMessage( GameMessage::MSG_TOGGLE_OVERCHARGE );
-			break;
-
-		}
 
 		case GUI_COMMAND_FOUNDATION_CONSTRUCT:
 		{
@@ -865,7 +844,6 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 		case GUI_COMMAND_GUARD:
 		case GUI_COMMAND_GUARD_WITHOUT_PURSUIT:
 		case GUI_COMMAND_GUARD_FLYING_UNITS_ONLY:
-		case GUI_COMMAND_COMBATDROP:
 		{
 			DEBUG_CRASH(("hmm, should never occur"));
 		}

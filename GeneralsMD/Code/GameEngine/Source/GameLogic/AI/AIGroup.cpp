@@ -2968,23 +2968,6 @@ void AIGroup::groupEvacuate( CommandSourceType cmdSource )
 	}
 }
 
-/**
-	* Execute railed transport behavior
-	*/
-void AIGroup::groupExecuteRailedTransport( CommandSourceType cmdSource )
-{
-	std::list<Object *>::iterator i;
-
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-
-		if( ai )
-			ai->aiExecuteRailedTransport( cmdSource );
-
-	}
-
-}
 
 ///< life altering state change, if this AI can do it
 void AIGroup::groupGoProne( const DamageInfo *damageInfo, CommandSourceType cmdSource )
@@ -3080,18 +3063,6 @@ void AIGroup::groupAttackArea( const PolygonTrigger *areaToGuard, CommandSourceT
 	}
 }
 
-void AIGroup::groupHackInternet( CommandSourceType cmdSource )				///< Begin hacking the internet for free cash from the heavens.
-{
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-		if (ai)
-		{
-			ai->aiHackInternet( cmdSource );
-		}
-	}
-}
 
 
 void AIGroup::groupCreateFormation( CommandSourceType cmdSource )				///< Create a formation.
@@ -3177,35 +3148,7 @@ void AIGroup::groupSell( CommandSourceType cmdSource )
 
 }
 
-/**
-	* Tell all things in the group to toggle overcharge ... if possible
-	*/
-void AIGroup::groupToggleOvercharge( CommandSourceType cmdSource )
-{
-}
 
-/**
-	* Combat drop
-	*/
-void AIGroup::groupCombatDrop( Object *target, const Coord3D &pos, CommandSourceType cmdSource )
-{
-	std::list<Object *>::iterator i;
-	Object *obj;
-
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-
-		// get object
-		obj = *i;
-
-		// do action
-		AIUpdateInterface *ai = obj->getAIUpdateInterface();
-		if( ai )
-			ai->aiCombatDrop( target, pos, cmdSource );
-
-	}
-
-}
 
 //-------------------------------------------------------------------------------------
 // Used by scripts to issue a command button order - Note that it's possible that some

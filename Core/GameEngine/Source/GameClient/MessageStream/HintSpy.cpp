@@ -62,8 +62,6 @@ GameMessageDisposition HintSpyTranslator::translateGameMessage(const GameMessage
 			}
 			break;
 
-		//-----------------------------------------------------------------------------
-		case GameMessage::MSG_DEFECTOR_HINT:
 		case GameMessage::MSG_DO_MOVETO_HINT:
 		case GameMessage::MSG_DO_ATTACKMOVETO_HINT:
 		case GameMessage::MSG_DO_ATTACK_OBJECT_HINT:
@@ -77,9 +75,6 @@ GameMessageDisposition HintSpyTranslator::translateGameMessage(const GameMessage
 		case GameMessage::MSG_DO_REPAIR_HINT:
 		case GameMessage::MSG_RESUME_CONSTRUCTION_HINT:
 		case GameMessage::MSG_ENTER_HINT:
-		case GameMessage::MSG_HIJACK_HINT:
-		case GameMessage::MSG_SABOTAGE_HINT:
-		case GameMessage::MSG_CONVERT_TO_CARBOMB_HINT:
 		case GameMessage::MSG_VALID_GUICOMMAND_HINT:
 		case GameMessage::MSG_INVALID_GUICOMMAND_HINT:
 		case GameMessage::MSG_CAPTUREBUILDING_HINT:

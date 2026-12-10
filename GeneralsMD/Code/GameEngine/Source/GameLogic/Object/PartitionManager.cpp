@@ -5882,27 +5882,6 @@ Bool PartitionFilterPossibleToEnter::allow(Object *objOther)
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
-PartitionFilterPossibleToHijack::PartitionFilterPossibleToHijack(const Object *obj, CommandSourceType commandSource) :
-	m_obj(obj),
-	m_commandSource(commandSource)
-{
-}
-
-//-----------------------------------------------------------------------------
-Bool PartitionFilterPossibleToHijack::allow(Object *objOther)
-{
-	if (!objOther || !m_obj)
-		return FALSE;
-
-	if( TheActionManager->canHijackVehicle(m_obj, objOther, m_commandSource) )
-		return TRUE;
-	else
-		return FALSE;
-}
-
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
 
 //-----------------------------------------------------------------------------
 PartitionFilterLastAttackedBy::PartitionFilterLastAttackedBy(Object *obj)

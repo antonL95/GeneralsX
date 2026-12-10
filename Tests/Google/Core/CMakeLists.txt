@@ -48,6 +48,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RenderHandOverSlotTest.cpp
     GameEngine/Common/RetailConditionMatchTest.cpp
     GameEngine/Common/DrawScriptTest.cpp
+    GameEngine/GameLogic/EnumNumberingTest.cpp
     GameEngine/Common/UpgradeMaskTest.cpp
     GameEngine/Common/FlightPathLimitsTest.cpp
     GameEngine/Common/MapPlayerRosterTest.cpp

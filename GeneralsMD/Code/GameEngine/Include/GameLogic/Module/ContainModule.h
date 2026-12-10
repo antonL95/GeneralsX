@@ -143,7 +143,6 @@ public:
 
 	virtual void orderAllPassengersToExit( CommandSourceType, Bool instantly ) = 0; ///< All of the smarts of exiting are in the passenger's AIExit. removeAllFrommContain is a last ditch system call, this is the game Evacuate
 	virtual void orderAllPassengersToIdle( CommandSourceType ) = 0; ///< Just like it sounds
-	virtual void orderAllPassengersToHackInternet( CommandSourceType ) = 0; ///< Just like it sounds
 	virtual void markAllPassengersDetected() = 0;										///< Cool game stuff got added to the system calls since this layer didn't exist, so this regains that functionality
 
 	//

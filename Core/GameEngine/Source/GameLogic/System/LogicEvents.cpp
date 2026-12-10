@@ -30,11 +30,6 @@ ParticleSpawn& ParticleSpawn::withLifetime(Real low, Real high)
 	return *this;
 }
 
-ParticleSpawn& ParticleSpawn::withSystemLifetime(UnsignedInt frames)
-{
-	systemLifetime = frames;
-	return *this;
-}
 
 ParticleSpawn& ParticleSpawn::stoppedIfHidden()
 {

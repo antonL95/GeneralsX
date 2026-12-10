@@ -63,7 +63,6 @@ private:
 	GameMessage::Type issueAttackCommand( Drawable *target, CommandEvaluateType commandType, GUICommandType command = (GUICommandType)0 );
 	GameMessage::Type issueSpecialPowerCommand( const CommandButton *command, CommandEvaluateType commandType, Drawable *target, const Coord3D *pos, Object* ignoreSelObj );
 	GameMessage::Type issueFireWeaponCommand( const CommandButton *command, CommandEvaluateType commandType, Drawable *target, const Coord3D *pos );
-	GameMessage::Type issueCombatDropCommand( const CommandButton *command, CommandEvaluateType commandType, Drawable *target, const Coord3D *pos );
 
 	void resolveContextTarget( Drawable *&draw, Object *&obj, Drawable *&drawableInWay );
 	void resolveGuiCommandTarget( const CommandButton *command, Drawable *&draw, Object *&obj );
@@ -77,14 +76,10 @@ private:
 	GameMessage::Type handleRepairObjectCommand( Object *obj, CommandEvaluateType type );
 	GameMessage::Type handleGetRepairedAtCommand( Object *obj, CommandEvaluateType type );
 	GameMessage::Type handleGetHealedAtCommand( Object *obj, CommandEvaluateType type );
-	GameMessage::Type handleHijackVehicleCommand( Drawable *draw, CommandEvaluateType type );
-	GameMessage::Type handleConvertObjectToCarBombCommand( Drawable *draw, Object *obj, CommandEvaluateType type );
-	GameMessage::Type handleSabotageBuildingCommand( Drawable *draw, CommandEvaluateType type );
 	GameMessage::Type handleSalvageCommand( Object *obj, CommandEvaluateType type );
 	GameMessage::Type handleEnterObjectCommand( Drawable *draw, Object *obj, CommandEvaluateType type );
 	GameMessage::Type handleAttackObjectCommand( Drawable *draw, Object *obj, CommandEvaluateType type, GameMessage::Type hintType );
 	GameMessage::Type handleCaptureBuildingCommand( Drawable *draw, Object *obj, const Coord3D *pos, CommandEvaluateType type );
-	GameMessage::Type handleHackCommand( Drawable *draw, Object *obj, const Coord3D *pos, CommandEvaluateType type, SpecialPowerType hackPower );
 	GameMessage::Type handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type );
 	GameMessage::Type handleInvalidShotCommand( const Coord3D *pos );
 	GameMessage::Type handleDefaultMoveCommand( Drawable *draw, Drawable *drawableInWay, const Coord3D *pos, CommandEvaluateType type );

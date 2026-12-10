@@ -486,8 +486,6 @@ private:
 	bool onEndPathBuild(GameMessage *msg);
 	bool onSetRallyPoint(GameMessage *msg);
 	bool onDoWeapon(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
-	bool onCombatdropAtObject(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
-	bool onCombatdropAtLocation(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onDoWeaponAtObject(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onDoSwitchWeapons(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onSetMineClearingDetail(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
@@ -515,8 +513,6 @@ private:
 	bool onEnter(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onExit(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onEvacuate(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
-	bool onExecuteRailedTransport(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
-	bool onInternetHack(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onGetRepaired(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onDock(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onGetHealed(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
@@ -534,7 +530,6 @@ private:
 	bool onFoundationConstruct(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onDozerCancelConstruct(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onSell(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
-	bool onToggleOvercharge(GameMessage *msg, AIGroupPtr &currentlySelectedGroup);
 	bool onCreateSelectedGroup(GameMessage *msg);
 	bool onRemoveFromSelectedGroup(GameMessage *msg);
 	bool onDestroySelectedGroup(GameMessage *msg);

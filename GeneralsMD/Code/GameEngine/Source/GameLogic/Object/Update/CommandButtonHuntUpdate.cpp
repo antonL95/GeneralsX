@@ -163,10 +163,6 @@ UpdateSleepTime CommandButtonHuntUpdate::update()
 		case GUI_COMMAND_SWITCH_WEAPON:
 		case GUI_COMMAND_FIRE_WEAPON:
 			return huntWeapon(ai);
-		case GUICOMMANDMODE_HIJACK_VEHICLE:
-		case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-		case GUICOMMANDMODE_SABOTAGE_BUILDING:
-			return huntEnter( ai );
 		default:
 			return UPDATE_SLEEP_FOREVER;
 	}
@@ -220,27 +216,6 @@ UpdateSleepTime CommandButtonHuntUpdate::huntSpecialPower(AIUpdateInterface *ai)
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Do an enter hunt (sabotage, convert to carbomb, hijack). */
-//-------------------------------------------------------------------------------------------------
-UpdateSleepTime CommandButtonHuntUpdate::huntEnter( AIUpdateInterface *ai )
-{
-	Object *obj = getObject();
-	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
-	if( !ai->isIdle() )
-	{
-		return UPDATE_SLEEP( data->m_scanFrames );
-	}
-
-	//Periodic scanning (expensive)
-	Object *victim = scanClosestTarget();
-	if( victim )
-	{
-		obj->doCommandButtonAtObject( m_commandButton, victim, CMD_FROM_AI );
-	}
-	return UPDATE_SLEEP( data->m_scanFrames );
-}
-
-//-------------------------------------------------------------------------------------------------
 Object* CommandButtonHuntUpdate::scanClosestTarget()
 {
 	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
@@ -248,24 +223,8 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 
 	PartitionFilterAlive aliveFilter;
 
-	// only consider enemies (unless it's convert to carbomb).
-	PartitionFilterRelationship::RelationshipAllowTypes relationship = PartitionFilterRelationship::ALLOW_ENEMIES;
-
-	Bool isEnter = FALSE;
-	switch( m_commandButton->getCommandType() )
-	{
-		case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			relationship = PartitionFilterRelationship::ALLOW_NEUTRAL; //Only neutrals.
-			isEnter = TRUE;
-			break;
-		case GUICOMMANDMODE_HIJACK_VEHICLE:
-		case GUICOMMANDMODE_SABOTAGE_BUILDING:
-			isEnter = TRUE;
-			break;
-	}
-
 	PartitionFilterSameMapStatus filterMapStatus(getObject());
-	PartitionFilterRelationship	filterTeam(me, relationship );
+	PartitionFilterRelationship	filterTeam(me, PartitionFilterRelationship::ALLOW_ENEMIES );
 	PartitionFilterStealthedAndUndetected filterStealthed( me, FALSE );
 
 	PartitionFilter *filters[5];
@@ -275,24 +234,13 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 	filters[3] = &filterTeam;
 	filters[4] = nullptr;
 
-	Bool isBlackLotusVehicleHack = FALSE;
-	Bool isCaptureBuilding = FALSE;
-	Bool isPlaceExplosive = FALSE;
- 	const SpecialPowerTemplate *spTemplate = m_commandButton->getSpecialPowerTemplate();
-	if( !isEnter )
+	const SpecialPowerTemplate *spTemplate = m_commandButton->getSpecialPowerTemplate();
+	if( !spTemplate )
+		return nullptr;
+	const Bool isCaptureBuilding = (spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING);
+	if (isCaptureBuilding)
 	{
-		if( !spTemplate )
-			return nullptr;  // isn't going to happen.
-		isBlackLotusVehicleHack = 	(spTemplate->getSpecialPowerType() == SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK);
-		isCaptureBuilding = 	(spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING);
-		if (isCaptureBuilding)
-		{
-			filters[3] = nullptr;  // It's ok (in fact necessary for oil derricks) to capture special buildings.
-			if (spTemplate->getSpecialPowerType() == SPECIAL_TIMED_CHARGES)
-				isPlaceExplosive = true;
-			if (spTemplate->getSpecialPowerType() == SPECIAL_TANKHUNTER_TNT_ATTACK)
-				isPlaceExplosive = true;
-		}
+		filters[3] = nullptr;
 	}
 
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( me->getPosition(), data->m_scanRange,
@@ -312,10 +260,6 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 	{
 		for( Object *other = iter->first(); other; other = iter->next() )
 		{
-			if (other->isDisabled() && isBlackLotusVehicleHack) {
-				// The hack disables the vehicle, so we don't want to do it again.
-				continue;
-			}
 			if (isCaptureBuilding) {
 				if (me->getControllingPlayer() == other->getControllingPlayer()) {
 					continue; // no need to capture our own buildings.
@@ -326,17 +270,6 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 			}
 			if( TheActionManager->canDoSpecialPowerAtObject( me, other, CMD_FROM_AI, spTemplate, 0 ) )
 			{
-				if (isPlaceExplosive) {
-					Real range = spTemplate->getViewObjectRange();
-					// Don't target things near explosives... It's just not a good idea.
-					PartitionFilterSamePlayer filterPlayer( me->getControllingPlayer() );	// Look for our own mines.
-					PartitionFilterAcceptByKindOf filterKind(MAKE_KINDOF_MASK(KINDOF_MINE), KINDOFMASK_NONE);
-					PartitionFilter *filters[] = { &filterKind, &filterPlayer, nullptr };
-					Object *mine = ThePartitionManager->getClosestObject( other, range, FROM_BOUNDINGSPHERE_2D, filters );// could be null. this is ok.
-					if (mine) {
-						continue;
-					}
-				}
 				Real distSqr = ThePartitionManager->getDistanceSquared(me, other, FROM_BOUNDINGSPHERE_2D);
 				Real dist = WWMath::SqrtOrigin(distSqr);
 				Int curPriority = data->m_scanRange - dist;
@@ -363,30 +296,6 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 			}
 		}
 	}
-	else if( isEnter )
-	{
-		Bool valid = FALSE;
-		for( Object *other = iter->first(); other; other = iter->next() )
-		{
-			switch( m_commandButton->getCommandType() )
-			{
-				case GUICOMMANDMODE_HIJACK_VEHICLE:
-					valid = TheActionManager->canHijackVehicle( me, other, CMD_FROM_AI );
-					break;
-				case GUICOMMANDMODE_SABOTAGE_BUILDING:
-					valid = TheActionManager->canSabotageBuilding( me, other, CMD_FROM_AI );
-					break;
-				case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-					valid = TheActionManager->canConvertObjectToCarBomb( me, other, CMD_FROM_AI );
-					break;
-			}
-			if( valid )
-			{
-				return other;
-			}
-		}
-	}
-
 
 	return bestTarget;
 }

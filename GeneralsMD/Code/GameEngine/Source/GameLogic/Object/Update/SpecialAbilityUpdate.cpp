@@ -303,50 +303,15 @@ UpdateSleepTime SpecialAbilityUpdate::update()
       {
         case SPECIAL_INFANTRY_CAPTURE_BUILDING:
         case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
-        case SPECIAL_HACKER_DISABLE_BUILDING:
         {
           if (target->getTeam() == getObject()->getTeam())
           {
-            // it's been captured by a colleague! we should stop.
             shouldAbort = TRUE;
           }
-          FALLTHROUGH; //deliberately falling through...
-        }
-        case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
-        case SPECIAL_BOOBY_TRAP:
-        {
           if ( target->testStatus( OBJECT_STATUS_STEALTHED ) && (target->testStatus( OBJECT_STATUS_DETECTED ) == FALSE ) )
           {
-				    if ( !isPreparationComplete() )
+            if ( !isPreparationComplete() )
               shouldAbort = TRUE;
-          }
-          break;
-        }
-        case SPECIAL_REMOTE_CHARGES:
-        case SPECIAL_TIMED_CHARGES:
-        {
-          if ( ! needToUnpack() )
-          {
-            if ( target->testStatus( OBJECT_STATUS_STEALTHED ) && (target->testStatus( OBJECT_STATUS_DETECTED ) == FALSE ) )
-            {
-				      if ( !isPreparationComplete() )
-                shouldAbort = TRUE;
-            }
-          }
-          break;
-        }
-        case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-        {
-          if ( target->isKindOf( KINDOF_STRUCTURE ) )
-            shouldAbort = TRUE;
-          FALLTHROUGH; //deliberately falling through
-        }
-        case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-        {
-          if ( target->testStatus( OBJECT_STATUS_STEALTHED ) && (target->testStatus( OBJECT_STATUS_DETECTED ) == FALSE ) )
-          {
-            // where'd my target go? 'Twas here just a second ago.
-				    shouldAbort = TRUE;
           }
           break;
         }
@@ -604,25 +569,10 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
 
   //Prevent other mutually exclusive specials from running (kill them now if we're starting something else)
   SpecialAbilityUpdate *disableSA;
-  disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK );
-  if( disableSA && disableSA != this )
-    disableSA->onExit( FALSE );
-  disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_BLACKLOTUS_STEAL_CASH_HACK );
-  if( disableSA && disableSA != this )
-    disableSA->onExit( FALSE );
   disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_BLACKLOTUS_CAPTURE_BUILDING );
   if( disableSA && disableSA != this )
     disableSA->onExit( FALSE );
-  disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_REMOTE_CHARGES );
-  if( disableSA && disableSA != this )
-    disableSA->onExit( FALSE );
-  disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_TIMED_CHARGES );
-  if( disableSA && disableSA != this )
-    disableSA->onExit( FALSE );
   disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_INFANTRY_CAPTURE_BUILDING );
-  if( disableSA && disableSA != this )
-    disableSA->onExit( FALSE );
-  disableSA = getObject()->findSpecialAbilityUpdate( SPECIAL_BOOBY_TRAP );
   if( disableSA && disableSA != this )
     disableSA->onExit( FALSE );
 
@@ -636,20 +586,6 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
 //-------------------------------------------------------------------------------------------------
 Bool SpecialAbilityUpdate::isPowerCurrentlyInUse( const CommandButton *command ) const
 {
-  if( command )
-  {
-    if( command->getSpecialPowerTemplate() && command->getSpecialPowerTemplate()->getSpecialPowerType() == SPECIAL_REMOTE_CHARGES )
-    {
-      if( !BitIsSet( command->getOptions(), CONTEXTMODE_COMMAND ) )
-      {
-        //This is the detonate charge button. Treat it backwards saying it's in use when we don't have any special objects (charges).
-        //That way, the button will be grayed out.
-        return getSpecialObjectCount() == 0;
-      }
-    }
-  }
-
-
   if( m_packingState != STATE_NONE )
   {
     //exception for powers with zero reload time... they are ready to use immediately!
@@ -872,17 +808,8 @@ void SpecialAbilityUpdate::startPacking(Bool success)
     AudioEventRTS event;
     switch( data->m_specialPowerTemplate->getSpecialPowerType() )
     {
-      //case SPECIAL_HACKER_DISABLE_BUILDING:// Awaiting Mical's new sound
-      //  event = *getObject()->getTemplate()->getPerUnitSound( "VoiceDisableBuildingComplete" );
-      //  break;
       case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
         event = *getObject()->getTemplate()->getPerUnitSound( "VoiceCaptureBuildingComplete" );
-        break;
-      case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-        event = *getObject()->getTemplate()->getPerUnitSound( "VoiceDisableVehicleComplete" );
-        break;
-      case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
-        event = *getObject()->getTemplate()->getPerUnitSound( "VoiceStealCashComplete" );
         break;
       default:
         event = *getObject()->getTemplate()->getVoiceTaskComplete();
@@ -1135,21 +1062,6 @@ void SpecialAbilityUpdate::startPreparation()
 
   switch( spTemplate->getSpecialPowerType() )
   {
-    case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-    {
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-      if( target )
-      {
-        //Specialized code that specifically creates and looks up a laser update.
-        Object *specialObject = createSpecialObject();
-        if( specialObject )
-        {
-          if (!initLaser(specialObject, target))
-            return;
-        }
-      }
-      break;
-    }
     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
     {
       Object *target = TheGameLogic->findObjectByID( m_targetID );
@@ -1188,10 +1100,7 @@ void SpecialAbilityUpdate::startPreparation()
       break;
     }
 
-    case SPECIAL_HACKER_DISABLE_BUILDING:
     case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
-    case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-    case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
     {
       Object *target = TheGameLogic->findObjectByID( m_targetID );
       if( target )
@@ -1314,39 +1223,6 @@ Bool SpecialAbilityUpdate::continuePreparation()
 
   switch( spTemplate->getSpecialPowerType() )
   {
-    case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-    case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-    {
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-
-      if( !target )
-      {
-        //Target is dead, stop.
-        return false;
-      }
-
-      Relationship r = getObject()->getRelationship(target);
-      if( r == ALLIES )
-      {
-        //It's been captured by a colleague, so cancel!
-        return false;
-      }
-
-      //Specialized code that specifically creates and looks up a laser update.
-      for( std::list<ObjectID>::iterator it = m_specialObjectIDList.begin(); it != m_specialObjectIDList.end(); ++it )
-      {
-        Object* specialObject = TheGameLogic->findObjectByID( *it );
-        if( specialObject )
-        {
-          if( !initLaser( specialObject, target ) )
-          {
-            return false;
-          }
-        }
-      }
-      break;
-    }
-
     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
     case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
 
@@ -1479,103 +1355,6 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 
   switch( spTemplate->getSpecialPowerType() )
   {
-    case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-    {
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-      if( target )
-      {
-        const Weapon *weapon = object->getWeaponInWeaponSlot( SECONDARY_WEAPON );
-        if( weapon )
-        {
-          // lock it just till the weapon is empty or the attack is "done"
-          object->setWeaponLock( SECONDARY_WEAPON, LOCKED_TEMPORARILY );
-          AIUpdateInterface *ai = object->getAIUpdateInterface();
-          if( ai )
-          {
-            ai->aiAttackObject( target, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI );
-          }
-        }
-      }
-      break;
-    }
-    case SPECIAL_HELIX_NAPALM_BOMB:
-    {
-      // Couldn't be simpler... the special object is the bomb
-      createSpecialObject();
-      break;
-    }
-    case SPECIAL_TANKHUNTER_TNT_ATTACK:
-    case SPECIAL_TIMED_CHARGES:
-    case SPECIAL_BOOBY_TRAP:
-    {
-      //Place new tnt.
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-      //sanity
-      if( !target )
-      {
-        return;
-      }
-
-      if( target->checkAndDetonateBoobyTrap(getObject()) )
-      {
-        // Whoops, it was mined.  Cancel if it or us is now dead.
-        if( target->isEffectivelyDead() || getObject()->isEffectivelyDead() )
-        {
-          return;
-        }
-      }
-
-			if( (spTemplate->getSpecialPowerType() == SPECIAL_BOOBY_TRAP)  &&  target->testStatus(OBJECT_STATUS_BOOBY_TRAPPED) )
-			{
-				// The only way it can be booby trapped after a detonate would be if it is an allied booby trap.
-				// Regardless of why, we can't double booby trap something.
-				return;
-			}
-
-      break;
-    }
-    case SPECIAL_HACKER_DISABLE_BUILDING:
-    case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-    {
-      //Disable the target temporarily.
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-
-      //sanity
-      if( !target )
-      {
-        return;
-      }
-
-      Relationship r = object->getRelationship(target);
-      if ( r == ALLIES)
-        return;
-
-      //Disable the target for a specified amount of time.
-      target->setDisabledUntil( DISABLED_HACKED, TheGameLogic->getFrame() + data->m_effectDuration );
-
-      UnsignedInt durationInterleaveFactor = 1;
-      Real targetFootprintArea = target->getGeometryInfo().getFootprintArea();
-
-      if ( ( targetFootprintArea < 300) && target->isKindOf( KINDOF_STRUCTURE ))
-      {
-        m_doDisableFXParticles = !m_doDisableFXParticles; // toggle if small building
-        durationInterleaveFactor = 2;
-      }
-
-
-      if ( m_doDisableFXParticles )
-      {
-        const ParticleSystemTemplate *tmp = data->m_disableFXParticleSystem;
-        if (tmp)
-        {
-          Coord3D offs = {0,0,0};
-          target->getGeometryInfo().makeRandomOffsetWithinFootprint( offs );
-          TheGameLogic->playParticles(ParticleSpawn(tmp).attachTo(*target).at(offs).withSystemLifetime(data->m_effectDuration * durationInterleaveFactor));
-        }
-      }
-      break;
-    }
-
     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
     case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
     {
@@ -1662,73 +1441,6 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
       object->getControllingPlayer()->getAcademyStats()->recordBuildingCapture();
       break;
     }
-    case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
-    {
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-
-      //sanity
-      if( !target )
-      {
-        return;
-      }
-
-      //Steal cash from the other team!
-      Money *targetMoney = target->getControllingPlayer()->getMoney();
-      Money *objectMoney = object->getControllingPlayer()->getMoney();
-      if( targetMoney && objectMoney )
-      {
-        UnsignedInt cash = targetMoney->countMoney();
-        UnsignedInt desiredAmount = 1000;
-        //Check to see if they have the cash, otherwise, take the remainder!
-        cash = min( desiredAmount, cash );
-        if( cash > 0 )
-        {
-          //Steal the cash
-          targetMoney->withdraw( cash );
-          objectMoney->deposit( cash );
-          Player* controller = object->getControllingPlayer();
-          if (controller)
-            controller->getScoreKeeper()->addMoneyEarned( cash );
-
-          if( target && target->isLocallyViewed() )
-          {
-            TheGameLogic->setEvaShouldPlay( EVA_CashStolen );
-          }
-
-          //Display cash income floating over the blacklotus
-          UnicodeString moneyString;
-          moneyString.format( TheGameText->fetch( "GUI:AddCash" ), cash );
-          Coord3D pos;
-          pos.set( *object->getPosition() );
-          pos.z += 20.0f; //add a little z to make it show up above the unit.
-          TheGameLogic->addFloatingText( moneyString, pos, GameMakeColor( 0, 255, 0, 255 ) );
-
-          //Display cash lost floating over the target
-          moneyString.format( TheGameText->fetch( "GUI:LoseCash" ), cash );
-          pos.set( *target->getPosition() );
-          pos.z += 30.0f; //add a little z to make it show up above the unit.
-          TheGameLogic->addFloatingText( moneyString, pos, GameMakeColor( 255, 0, 0, 255 ) );
-        }
-      }
-      break;
-    }
-
-    case SPECIAL_REMOTE_CHARGES:
-    {
-      Object *target = TheGameLogic->findObjectByID( m_targetID );
-
-      if( target && target->checkAndDetonateBoobyTrap(getObject()) )
-      {
-        // Whoops, it was mined.  Cancel if it or us is now dead.
-        if( target->isEffectivelyDead() || getObject()->isEffectivelyDead() )
-        {
-          return;
-        }
-      }
-
-      break;
-    }
-
     case SPECIAL_DISGUISE_AS_VEHICLE:
     {
       Object *target = TheGameLogic->findObjectByID( m_targetID );
@@ -1820,8 +1532,6 @@ Object* SpecialAbilityUpdate::createSpecialObject()
 //-------------------------------------------------------------------------------------------------
 void SpecialAbilityUpdate::killSpecialObjects()
 {
-  const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();
-  const SpecialPowerTemplate *spTemplate = data->m_specialPowerTemplate;
   Object *specialObject;
 
   std::list<ObjectID>::iterator i;
@@ -1838,20 +1548,6 @@ void SpecialAbilityUpdate::killSpecialObjects()
   //Reset the list
   m_specialObjectIDList.clear();
   m_specialObjectEntries = 0;
-
-  switch( spTemplate->getSpecialPowerType() )
-  {
-    case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-      //The instant we remove the laser, reset the weaponset!
-      Object *object = getObject();
-      const Weapon *weapon = object->getWeaponInWeaponSlot( PRIMARY_WEAPON );
-      if( weapon )
-      {
-        // lock it just till the weapon is empty or the attack is "done"
-        object->setWeaponLock( PRIMARY_WEAPON, LOCKED_TEMPORARILY );
-      }
-      break;
-  }
 
 }
 
@@ -2144,34 +1840,9 @@ void SpecialAbilityUpdate::endPreparation()
 	getObject()->clearModelConditionState( MODELCONDITION_PREPARING );
 	TheGameLogic->stopLoopingSound( m_prepSoundLoop.getPlayingHandle() );
 
-	// Based on the special that we just finished preparing (either by failure or success),
-	// do we want to keep the "special objects" created? Some specials will -- others won't.
-	// Note that persistent specials will not call this until preparation is complete (not
-	// recycling).
-	const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();
-	const SpecialPowerTemplate *spTemplate = data->m_specialPowerTemplate;
-	switch( spTemplate->getSpecialPowerType() )
-	{
-		case SPECIAL_TANKHUNTER_TNT_ATTACK:
-		case SPECIAL_TIMED_CHARGES:
-		case SPECIAL_BOOBY_TRAP:
-		case SPECIAL_REMOTE_CHARGES:
-		case SPECIAL_DISGUISE_AS_VEHICLE:
-		case SPECIAL_HELIX_NAPALM_BOMB:
-			// No, don't delete placed charges.
-			// -OR- Not applicable (doesn't use special objects).
-			break;
-
-		case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
-		case SPECIAL_HACKER_DISABLE_BUILDING:
-		case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-		case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
-		case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
-		case SPECIAL_INFANTRY_CAPTURE_BUILDING:
-			killSpecialObjects();
-			break;
-
-	}
+	const SpecialPowerType powerType = getSpecialAbilityUpdateModuleData()->m_specialPowerTemplate->getSpecialPowerType();
+	if( powerType == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING || powerType == SPECIAL_INFANTRY_CAPTURE_BUILDING )
+		killSpecialObjects();
 }
 
 

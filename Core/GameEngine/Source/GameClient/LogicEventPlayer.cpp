@@ -58,8 +58,6 @@ void LogicEventPlayer::play(const ParticleSpawn& spawn)
 		system->attachToDrawable(spawn.drawableID);
 	if (spawn.lifetime)
 		system->setLifetimeRange(spawn.lifetime->lo, spawn.lifetime->hi);
-	if (spawn.systemLifetime)
-		system->setSystemLifetime(*spawn.systemLifetime);
 	if (spawn.stopIfHidden)
 	{
 		const Object* object = TheGameLogic->findObjectByID(spawn.objectID);

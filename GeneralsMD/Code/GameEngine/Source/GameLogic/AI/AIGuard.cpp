@@ -277,7 +277,6 @@ Bool AIGuardMachine::lookForInnerTarget()
 	PartitionFilterIsFlying							f4;
 	PartitionFilterRelationship					f5(owner, PartitionFilterRelationship::ALLOW_NEUTRAL);
 	PartitionFilterPossibleToEnter			f6(owner, CMD_FROM_AI);
-	PartitionFilterPossibleToHijack			f7(owner, CMD_FROM_AI);
 
 	PartitionFilter *filters[16];
 	Int count = 0;
@@ -287,16 +286,7 @@ Bool AIGuardMachine::lookForInnerTarget()
 	{
 		filters[count++] = &f6;
 
-		// Hijack Guard state
-		if (owner->getTemplate()->isHijackGuard())
-		{
-			filters[count++] = &f1;
-			filters[count++] = &f7;
-		}
-		else
-		{
-			filters[count++] = &f5;
-		}
+		filters[count++] = &f5;
 	}
 	// Attack Guard state
 	else

@@ -3365,14 +3365,6 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_ENTER_HINT:
 						setMouseCursor( Mouse::ENTER_FRIENDLY );
 						break;
-					case GameMessage::MSG_CONVERT_TO_CARBOMB_HINT:
-					case GameMessage::MSG_HIJACK_HINT:
-					case GameMessage::MSG_SABOTAGE_HINT:
-						setMouseCursor( Mouse::ENTER_AGGRESSIVELY );
-						break;
-					case GameMessage::MSG_DEFECTOR_HINT:
-						setMouseCursor( Mouse::DEFECTOR );
-						break;
 					case GameMessage::MSG_CAPTUREBUILDING_HINT:
 						setMouseCursor( Mouse::CAPTUREBUILDING );
 						break;
@@ -5146,14 +5138,8 @@ CanAttackResult InGameUI::getCanSelectedObjectsAttack( ActionType action, const 
 			case ACTIONTYPE_GET_HEALED_AT:
 			case ACTIONTYPE_REPAIR_OBJECT:
 			case ACTIONTYPE_RESUME_CONSTRUCTION:
-			case ACTIONTYPE_COMBATDROP_INTO:
 			case ACTIONTYPE_ENTER_OBJECT:
-			case ACTIONTYPE_HIJACK_VEHICLE:
-			case ACTIONTYPE_SABOTAGE_BUILDING:
-			case ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB:
 			case ACTIONTYPE_CAPTURE_BUILDING:
-			case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
-			case ACTIONTYPE_MAKE_DEFECTOR:
 			case ACTIONTYPE_SET_RALLY_POINT:
 			default:
 				DEBUG_CRASH( ("Called InGameUI::getCanSelectedObjectsAttack() with actiontype %d. Only accepts attack types! Should you be calling InGameUI::canSelectedObjectsDoAction() instead?", action) );
@@ -5248,9 +5234,6 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 			case ACTIONTYPE_RESUME_CONSTRUCTION:
 				success = TheActionManager->canResumeConstructionOf( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
 				break;
-			case ACTIONTYPE_COMBATDROP_INTO:
-				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, COMBATDROP_INTO );
-				break;
 			case ACTIONTYPE_ENTER_OBJECT:
 				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, additionalChecking ? CHECK_CAPACITY : DONT_CHECK_CAPACITY );
 				if (success)
@@ -5262,29 +5245,8 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 			case ACTIONTYPE_ATTACK_OBJECT:
 				DEBUG_CRASH( ("Called InGameUI::canSelectedObjectsDoAction() with ACTIONTYPE_ATTACK_OBJECT. You must use InGameUI::getCanSelectedObjectsAttack() instead.") );
 				return FALSE;
-			case ACTIONTYPE_HIJACK_VEHICLE:
-				success = TheActionManager->canHijackVehicle( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_SABOTAGE_BUILDING:
-				success = TheActionManager->canSabotageBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB:
-				success = TheActionManager->canConvertObjectToCarBomb( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
 			case ACTIONTYPE_CAPTURE_BUILDING:
 				success = TheActionManager->canCaptureBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
-				success = TheActionManager->canDisableVehicleViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_STEAL_CASH_VIA_HACKING:
-				success = TheActionManager->canStealCashViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_DISABLE_BUILDING_VIA_HACKING:
-				success = TheActionManager->canDisableBuildingViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_MAKE_DEFECTOR:
-				success = TheActionManager->canMakeObjectDefector( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
 				break;
 			case ACTIONTYPE_SET_RALLY_POINT:
 			{

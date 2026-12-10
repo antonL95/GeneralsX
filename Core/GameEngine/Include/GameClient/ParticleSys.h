@@ -854,7 +854,6 @@ public:
 	void setMaster( ParticleSystem *master );  ///< make this a slave with a master
 	ParticleSystem *getMaster() { return m_masterSystem; }
 
-	void setSystemLifetime( UnsignedInt frames ) { m_systemLifetimeLeft = frames; }; ///< not the particle life, the system!... Lorenzen
 	void setRetailSystemLifetime(UnsignedInt frames)
 	{
 		m_systemLifetimeLeft = frames;

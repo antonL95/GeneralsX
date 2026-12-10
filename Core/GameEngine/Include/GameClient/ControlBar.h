@@ -169,7 +169,7 @@ const UnsignedInt COMMAND_OPTION_NEED_OBJECT_TARGET =
 //-------------------------------------------------------------------------------------------------
 enum GUICommandType CPP_11(: Int)
 {
-	GUI_COMMAND_NONE = 0,									///< invalid command
+	GUI_COMMAND_NONE = 0,
 	GUI_COMMAND_DOZER_CONSTRUCT,					///< dozer construct
 	GUI_COMMAND_DOZER_CONSTRUCT_CANCEL,		///< cancel a dozer construction process
 	GUI_COMMAND_UNIT_BUILD,								///< build a unit
@@ -185,25 +185,14 @@ enum GUICommandType CPP_11(: Int)
 	GUI_COMMAND_WAYPOINTS,								///< create a set of waypoints for this unit
 	GUI_COMMAND_EXIT_CONTAINER,						///< an inventory box for a container like a structure or transport
 	GUI_COMMAND_EVACUATE,									///< dump all our contents
-	GUI_COMMAND_EXECUTE_RAILED_TRANSPORT,	///< execute railed transport sequence
-	GUI_COMMAND_BEACON_DELETE,						///< delete a beacon
+	GUI_COMMAND_BEACON_DELETE = 17,
 	GUI_COMMAND_SET_RALLY_POINT,					///< set rally point for a structure
 	GUI_COMMAND_SELL,											///< sell a structure
 	GUI_COMMAND_FIRE_WEAPON,							///< fire a weapon
 	GUI_COMMAND_SPECIAL_POWER,						///< do a special power
 	GUI_COMMAND_PURCHASE_SCIENCE,					///< purchase science
-	GUI_COMMAND_HACK_INTERNET,						///< gain income from the ether (by hacking the internet)
-	GUI_COMMAND_TOGGLE_OVERCHARGE,				///< Overcharge command for power plants
-	GUI_COMMAND_COMBATDROP,								///< rappel contents to ground or bldg
-	GUI_COMMAND_SWITCH_WEAPON,						///< switch weapon use
-
-	//Context sensitive command modes
-	GUICOMMANDMODE_HIJACK_VEHICLE,
-	GUICOMMANDMODE_CONVERT_TO_CARBOMB,
-	GUICOMMANDMODE_SABOTAGE_BUILDING,
-
-	// context-insensitive command mode(s)
-	GUICOMMANDMODE_PLACE_BEACON,
+	GUI_COMMAND_SWITCH_WEAPON = 26,
+	GUICOMMANDMODE_PLACE_BEACON = 30,
 
 	GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT,			///< do a special power from localPlayer's command center, regardless of selection
 	GUI_COMMAND_SPECIAL_POWER_CONSTRUCT,					///< do a special power using the construct building interface
@@ -266,20 +255,20 @@ static const char *const TheGuiCommandNames[] =
 	"WAYPOINTS",
 	"EXIT_CONTAINER",
 	"EVACUATE",
-	"EXECUTE_RAILED_TRANSPORT",
+	"",
 	"BEACON_DELETE",
 	"SET_RALLY_POINT",
 	"SELL",
 	"FIRE_WEAPON",
 	"SPECIAL_POWER",
 	"PURCHASE_SCIENCE",
-	"HACK_INTERNET",
-	"TOGGLE_OVERCHARGE",
-	"COMBATDROP",
+	"",
+	"",
+	"",
 	"SWITCH_WEAPON",
-	"HIJACK_VEHICLE",
-	"CONVERT_TO_CARBOMB",
-	"SABOTAGE_BUILDING",
+	"",
+	"",
+	"",
 	"PLACE_BEACON",
 	"SPECIAL_POWER_FROM_SHORTCUT",
 	"SPECIAL_POWER_CONSTRUCT",

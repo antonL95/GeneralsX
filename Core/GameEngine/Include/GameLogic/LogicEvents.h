@@ -36,13 +36,11 @@ struct ParticleSpawn
 	ParticleSpawn& attachTo(const Object& object);
 	ParticleSpawn& attachTo(const Drawable& drawable);
 	ParticleSpawn& withLifetime(Real low, Real high);
-	ParticleSpawn& withSystemLifetime(UnsignedInt frames);
 	ParticleSpawn& stoppedIfHidden();
 
 	const ParticleSystemTemplate* particleTemplate;
 	std::optional<Coord3D> position;
 	std::optional<RealRange> lifetime;
-	std::optional<UnsignedInt> systemLifetime;
 	ObjectID objectID = INVALID_ID;
 	DrawableID drawableID = INVALID_DRAWABLE_ID;
 	ParticleSystemID handle{};

@@ -197,7 +197,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "ExperienceRequired",		ThingTemplate::parseIntList,					(void*)LEVEL_COUNT,		offsetof( ThingTemplate, m_experienceRequired ) },
 	{ "IsTrainable",					INI::parseBool,												nullptr,									offsetof( ThingTemplate, m_isTrainable ) },
 	{ "EnterGuard",						INI::parseBool,												nullptr,									offsetof( ThingTemplate, m_enterGuard ) }, // Added in Zero Hour
-	{ "HijackGuard",					INI::parseBool,												nullptr,									offsetof( ThingTemplate, m_hijackGuard ) }, // Added in Zero Hour
 
 	{ "Side",									INI::parseAsciiString,								nullptr,	offsetof( ThingTemplate, m_defaultOwningSide ) },
 
@@ -1460,7 +1459,6 @@ ThingTemplate::ThingTemplate() :
 	}
 	m_isTrainable = true;
 	m_enterGuard = FALSE;
-	m_hijackGuard = FALSE;
 
 	m_templateID = 0;
 	m_kindof = KINDOFMASK_NONE;

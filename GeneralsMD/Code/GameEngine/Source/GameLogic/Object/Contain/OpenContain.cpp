@@ -1978,25 +1978,6 @@ void OpenContain::orderAllPassengersToIdle( CommandSourceType commandSource )
 }
 
 //-------------------------------------------------------------------------------------------------
-void OpenContain::orderAllPassengersToHackInternet( CommandSourceType commandSource )
-{
-	for( ContainedItemsList::const_iterator it = getContainedItemsList()->begin(); it != getContainedItemsList()->end(); )
-	{
-		Object* rider = *it;
-		++it;
-
-		if( rider->isKindOf( KINDOF_MONEY_HACKER ) )
-		{
-			AIUpdateInterface *ai = rider->getAI();
-			if( ai )
-			{
-				rider->getAI()->aiHackInternet( commandSource );
-			}
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
 void OpenContain::processDamageToContained(Real percentDamage)
 {
 	// TheSuperHackers @bugfix xezon 05/06/2025 Temporarily empty the m_containList

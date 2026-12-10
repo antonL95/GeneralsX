@@ -86,8 +86,7 @@ enum AIStateType CPP_11(: Int)
 	AI_MOVE_AND_EVACUATE_AND_EXIT,						///< Move to, then empty transport.
 	AI_MOVE_AND_DELETE,												///< Move to, then delete self.
 	AI_ATTACK_AREA,														///< Attack units in an area.
-	AI_HACK_INTERNET,													///< Hack internet for free money (no target required).
-	AI_ATTACK_MOVE_TO,												///< Attack-move to a location
+	AI_ATTACK_MOVE_TO = 30,
 	AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,	///< Attack-Follow down a waypoint path as individuals
 	AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM,				///< Attack-Follow down a waypoint path as a team
 	AI_FACE_OBJECT,
@@ -95,8 +94,7 @@ enum AIStateType CPP_11(: Int)
 	AI_RAPPEL_INTO,														/**< rappel from current pos down to target object.
 																								if target is building, will enter and kill lots of folks.
 																								if target is null, will rappel to ground. */
-	AI_COMBATDROP,														/**< attempt to send AI_RAPPEL_INTO to contents. */
-	AI_EXIT,																	///< exit the obj, waiting if necessary
+	AI_EXIT = 37,
 	AI_PICK_UP_CRATE,													///< Pick up a crate created by a kill.  jba.
 	AI_MOVE_AWAY_FROM_REPULSORS,							///< Civilians are running away from repulsors. (enemies or dead civs, usually) jba
 	AI_WANDER_IN_PLACE,												///< Civilians just wander around a spot, rather than along a path.

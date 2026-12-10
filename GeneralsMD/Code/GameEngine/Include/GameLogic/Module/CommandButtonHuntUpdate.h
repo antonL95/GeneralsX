@@ -76,7 +76,6 @@ protected:
 	Object* scanClosestTarget();
 	UpdateSleepTime huntSpecialPower(AIUpdateInterface *ai);
 	UpdateSleepTime huntWeapon(AIUpdateInterface *ai);
-	UpdateSleepTime huntEnter( AIUpdateInterface *ai );
 
 
 protected:

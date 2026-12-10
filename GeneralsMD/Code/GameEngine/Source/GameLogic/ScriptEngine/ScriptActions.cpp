@@ -2074,11 +2074,6 @@ void ScriptActions::doTeamHuntWithCommandButton(const AsciiString& teamName, con
 					break;
 				}
 
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			case GUICOMMANDMODE_SABOTAGE_BUILDING:
-				//Various enter type hunts.
-				break;
 
 			case GUI_COMMAND_OBJECT_UPGRADE:
 			case GUI_COMMAND_PLAYER_UPGRADE:
@@ -2094,12 +2089,9 @@ void ScriptActions::doTeamHuntWithCommandButton(const AsciiString& teamName, con
 			case GUI_COMMAND_WAYPOINTS:
 			case GUI_COMMAND_EXIT_CONTAINER:
 			case GUI_COMMAND_EVACUATE:
-			case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
 			case GUI_COMMAND_BEACON_DELETE:
 			case GUI_COMMAND_SET_RALLY_POINT:
 			case GUI_COMMAND_SELL:
-			case GUI_COMMAND_HACK_INTERNET:
-			case GUI_COMMAND_TOGGLE_OVERCHARGE:
 			default:
 				{
 					AsciiString msg = "ERROR-Team hunt with command button - cannot hunt with ability ";
@@ -2150,9 +2142,6 @@ void ScriptActions::doTeamHuntWithCommandButton(const AsciiString& teamName, con
 			case GUI_COMMAND_FIRE_WEAPON:
 			case GUI_COMMAND_SWITCH_WEAPON:
 			case GUI_COMMAND_SPECIAL_POWER:
-			case GUICOMMANDMODE_HIJACK_VEHICLE:
-			case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			case GUICOMMANDMODE_SABOTAGE_BUILDING:
 			{
 					static NameKeyType key_CommandButtonHuntUpdate = NAMEKEY("CommandButtonHuntUpdate");
 

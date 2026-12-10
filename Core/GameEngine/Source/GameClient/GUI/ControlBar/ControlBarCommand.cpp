@@ -970,23 +970,6 @@ const Image* ControlBar::calculateVeterancyOverlayForObject( const Object *obj )
 	return nullptr;
 }
 
-//-------------------------------------------------------------------------------------------------
-static Int getRappellerCount(Object* obj)
-{
-	Int num = 0;
-	const ContainedItemsList* items = obj->getContain() ? obj->getContain()->getContainedItemsList() : nullptr;
-	if (items)
-	{
-		for (ContainedItemsList::const_iterator it = items->begin(); it != items->end(); ++it )
-		{
-			if ((*it)->isKindOf(KINDOF_CAN_RAPPEL))
-			{
-				++num;
-			}
-		}
-	}
-	return num;
-}
 
 //-------------------------------------------------------------------------------------------------
 /** What's the status between 'obj' and the 'command' at present.  Can we do it?  Are
@@ -1367,12 +1350,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			// always available
 			break;
 
-		case GUI_COMMAND_COMBATDROP:
-		{
-			if( getRappellerCount(obj) <= 0 )
-				return COMMAND_RESTRICTED;
-			break;
-		}
 
 		case GUI_COMMAND_EXIT_CONTAINER:
 		{
@@ -1404,15 +1381,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			break;
 		}
 
-		case GUI_COMMAND_EXECUTE_RAILED_TRANSPORT:
-		{
-			DockUpdateInterface *dui = obj->getDockUpdateInterface();
-
-			// if the dock is closed or not present this command is invalid
-			if( dui == nullptr || dui->isDockOpen() == FALSE )
-				return COMMAND_RESTRICTED;
-			break;
-		}
 
 		case GUI_COMMAND_SPECIAL_POWER:
 		case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
@@ -1467,8 +1435,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			break;
 		}
 
-		case GUI_COMMAND_TOGGLE_OVERCHARGE:
-			break;
 
 		// switch weapon command
 		case GUI_COMMAND_SWITCH_WEAPON:
@@ -1497,10 +1463,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			return COMMAND_ACTIVE;
 		}
 
-		case GUI_COMMAND_HACK_INTERNET:
-		{
-			return COMMAND_AVAILABLE;
-		}
 
 		case GUI_COMMAND_STOP:
 		{

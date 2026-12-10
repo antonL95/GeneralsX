@@ -565,12 +565,6 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				objectWithSound = obj;
 				skip = true;
 				break;
-			case GameMessage::MSG_COMBATDROP_AT_LOCATION:
-			case GameMessage::MSG_COMBATDROP_AT_OBJECT:
-				soundToPlayPtr = templ->getPerUnitSound( "VoiceCombatDrop" );
-				objectWithSound = obj;
-				skip = true;
-				break;
 			case GameMessage::MSG_ENTER:
 				if( target && target->isKindOf( KINDOF_HEAL_PAD ) )
 				{
@@ -878,11 +872,6 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				break;
 			}
 
-			case GameMessage::MSG_INTERNET_HACK:
-				objectWithSound = obj;
-				soundToPlayPtr = templ->getPerUnitSound( "VoiceHackInternet" );
-				skip = TRUE;
-				break;
 
 			default:
 				DEBUG_LOG(("Requested to add voice of message type %d, but don't know how - jkmcd", msgType));
@@ -1398,48 +1387,6 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 	return msgType;
 }
 
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-GameMessage::Type CommandTranslator::issueCombatDropCommand( const CommandButton *command, CommandEvaluateType commandType, Drawable *target, const Coord3D *pos )
-{
-	if( !command )
-	{
-		return GameMessage::MSG_INVALID;
-	}
-
-	if( target != nullptr && BitIsSet( command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET ) )
-	{
-
-		// OBJECT BASED SPECIAL
-		if (!command->isValidObjectTarget(TheInGameUI->getFirstSelectedDrawable(), target))
-			return GameMessage::MSG_INVALID;
-
-		GameMessage::Type msgType = GameMessage::MSG_COMBATDROP_AT_OBJECT;
-		if( commandType == DO_COMMAND )
-		{
-			GameMessage *msg = TheMessageStream->appendMessage( msgType );
-			ObjectID targetID = (target && target->getObject()) ? target->getObject()->getID() : INVALID_ID;
-			msg->appendObjectIDArgument( targetID );
-			pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_COMBATDROP_AT_OBJECT );
-		}
-		return msgType;
-	}
-	else if ( BitIsSet( command->getOptions(), NEED_TARGET_POS ) )
-	{
-		GameMessage::Type msgType = GameMessage::MSG_COMBATDROP_AT_LOCATION;
-		if( commandType == DO_COMMAND )
-		{
-			GameMessage *msg = TheMessageStream->appendMessage( msgType );
-			msg->appendLocationArgument( *pos );
-			pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_COMBATDROP_AT_LOCATION );
-		}
-		return msgType;
-	}
-	else
-	{
-		return GameMessage::MSG_INVALID;
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 GameMessage::Type CommandTranslator::issueFireWeaponCommand( const CommandButton *command, CommandEvaluateType commandType, Drawable *target, const Coord3D *pos )
@@ -1789,19 +1736,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 	ObjectID objectID = obj ? obj->getID() : INVALID_ID;
 	switch( command->getCommandType() )
 	{
-		//Kris: June 06, 2002
-		//This is a GUI command button that triggers a mode. In any of these modes, only one specific action
-		//can occur. If the mouse isn't over a valid target, then the conditions aren't met and the code will
-		//cause an invalid version of the cursor to be shown -- and should the user click, the action won't take place.
-		case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			currentlyValid = TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB, obj, InGameUI::SELECTION_ANY );
-			break;
-		case GUICOMMANDMODE_HIJACK_VEHICLE:
-			currentlyValid = TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_HIJACK_VEHICLE, obj, InGameUI::SELECTION_ANY );
-			break;
-		case GUICOMMANDMODE_SABOTAGE_BUILDING:
-			currentlyValid = TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SABOTAGE_BUILDING, obj, InGameUI::SELECTION_ANY );
-			break;
 		case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
 		{
 			Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType( command->getSpecialPowerTemplate()->getSpecialPowerType() );
@@ -1817,9 +1751,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 		case GUI_COMMAND_FIRE_WEAPON:
 			currentlyValid = TheInGameUI->canSelectedObjectsEffectivelyUseWeapon( command, obj, pos, InGameUI::SELECTION_ANY );
 			break;
-		case GUI_COMMAND_COMBATDROP:
-			currentlyValid = !obj ? TRUE : TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_COMBATDROP_INTO, obj, InGameUI::SELECTION_ANY );
-			break;
 	}
 
 	if( currentlyValid )
@@ -1828,11 +1759,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 		{
 			switch( command->getCommandType() )
 			{
-				case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-				case GUICOMMANDMODE_HIJACK_VEHICLE:
-				case GUICOMMANDMODE_SABOTAGE_BUILDING:
-					msgType = createEnterMessage( draw, type );
-					break;
 				case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
 				{
 					Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType( command->getSpecialPowerTemplate()->getSpecialPowerType() );
@@ -1845,9 +1771,6 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 					break;
 				case GUI_COMMAND_FIRE_WEAPON:
 					msgType = issueFireWeaponCommand( command, type, draw, pos );
-					break;
-				case GUI_COMMAND_COMBATDROP:
-					msgType = issueCombatDropCommand( command, type, draw, pos );
 					break;
 			}
 
@@ -2122,70 +2045,8 @@ GameMessage::Type CommandTranslator::handleGetHealedAtCommand( Object *obj, Comm
 	return msgType;
 }
 
-GameMessage::Type CommandTranslator::handleHijackVehicleCommand( Drawable *draw, CommandEvaluateType type )
-{
-	GameMessage::Type msgType = GameMessage::MSG_INVALID;
 
-	if( type == DO_COMMAND || type == EVALUATE_ONLY )
-	{
 
-		// Now, this just tricks the AI  into making the hijacker run towards the target vehicle
-		// I must add a test to keep him from actually entering an enemy vehicle (contained)... Lorenzen
-		msgType = createEnterMessage( draw, type );
-
-	}
-	else
-	{
-
-		msgType = GameMessage::MSG_HIJACK_HINT;
-		GameMessage *hintMessage = TheMessageStream->appendMessage( msgType );
-		hintMessage->appendObjectIDArgument( draw->getObject()->getID() );
-
-	}
-
-	return msgType;
-}
-
-GameMessage::Type CommandTranslator::handleConvertObjectToCarBombCommand( Drawable *draw, Object *obj, CommandEvaluateType type )
-{
-	GameMessage::Type msgType = GameMessage::MSG_INVALID;
-
-	if( type == DO_COMMAND || type == EVALUATE_ONLY )
-	{
-
-		// issue the command (convert to carbomb is nearly identical to enter)
-		msgType = createEnterMessage( draw, type );
-
-	}
-	else
-	{
-
-		msgType = GameMessage::MSG_CONVERT_TO_CARBOMB_HINT;
-		GameMessage *hintMessage = TheMessageStream->appendMessage( msgType );
-		hintMessage->appendObjectIDArgument( obj->getID() );
-
-	}
-
-	return msgType;
-}
-
-GameMessage::Type CommandTranslator::handleSabotageBuildingCommand( Drawable *draw, CommandEvaluateType type )
-{
-	GameMessage::Type msgType = GameMessage::MSG_INVALID;
-
-	if( type == DO_COMMAND || type == EVALUATE_ONLY )
-	{
-		msgType = createEnterMessage( draw, type );
-	}
-	else
-	{
-		msgType = GameMessage::MSG_SABOTAGE_HINT;
-		GameMessage *hintMessage = TheMessageStream->appendMessage( msgType );
-		hintMessage->appendObjectIDArgument( draw->getObject()->getID() );
-	}
-
-	return msgType;
-}
 
 GameMessage::Type CommandTranslator::handleSalvageCommand( Object *obj, CommandEvaluateType type )
 {
@@ -2304,43 +2165,6 @@ GameMessage::Type CommandTranslator::handleCaptureBuildingCommand( Drawable *dra
 	return msgType;
 }
 
-GameMessage::Type CommandTranslator::handleHackCommand( Drawable *draw, Object *obj, const Coord3D *pos, CommandEvaluateType type, SpecialPowerType hackPower )
-{
-	GameMessage::Type msgType = GameMessage::MSG_INVALID;
-
-	if( type == DO_COMMAND || type == EVALUATE_ONLY )
-	{
-		//@TODO: Kris
-		//PRELIMINARY CODE FOR HOOKING IN AUTO SPECIALS --- WILL BE REDONE!
-		Object *source = TheInGameUI->getFirstSelectedDrawable()->getObject();
-		const CommandSet *set = TheControlBar->findCommandSet( source->getCommandSetString() );
-		if( set )
-		{
-			for( Int i = 0; i < CommandButtonRules::RETAIL_COMMANDS_PER_SET; i++ )
-			{
-				// get command button
-				const CommandButton *command = set->getCommandButton(i);
-				if( command && command->getCommandType() == GUI_COMMAND_SPECIAL_POWER )
-				{
-					SpecialPowerType spType = command->getSpecialPowerTemplate()->getSpecialPowerType();
-					if( spType == hackPower )
-					{
-						msgType = issueSpecialPowerCommand( command, type, draw, pos, nullptr );
-						break;
-					}
-				}
-			}
-		}
-	}
-	else
-	{
-		msgType = GameMessage::MSG_HACK_HINT;
-		GameMessage *hintMessage = TheMessageStream->appendMessage( msgType );
-		hintMessage->appendObjectIDArgument( obj->getID() );
-	}
-
-	return msgType;
-}
 
 GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type )
 {
@@ -2699,25 +2523,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	{
 		return handleGetHealedAtCommand( obj, type );
 	}
-	else if( draw && draw->getObject() && !TheInGameUI->isInForceAttackMode() &&
-					 TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_HIJACK_VEHICLE,
-																										draw->getObject(),
-																										InGameUI::SELECTION_ANY ) )
-	{
-		return handleHijackVehicleCommand( draw, type );
-	}
-	else if( draw && !TheInGameUI->isInForceAttackMode() &&
-					 TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB, obj, InGameUI::SELECTION_ANY ) )
-	{
-		return handleConvertObjectToCarBombCommand( draw, obj, type );
-	}
-	else if( draw && draw->getObject() && !TheInGameUI->isInForceAttackMode() &&
-					 TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SABOTAGE_BUILDING,
-																										draw->getObject(),
-																										InGameUI::SELECTION_ANY ) )
-	{
-		return handleSabotageBuildingCommand( draw, type );
-	}
 	else if( draw && !TheInGameUI->isInForceAttackMode() && canSelectionSalvage(obj) )
 	{
 		return handleSalvageCommand( obj, type );
@@ -2738,18 +2543,6 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	else if( draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_CAPTURE_BUILDING, obj, InGameUI::SELECTION_ANY ) )
 	{
 		return handleCaptureBuildingCommand( draw, obj, pos, type );
-	}
-	else if( draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING, obj, InGameUI::SELECTION_ANY ) )
-	{
-		return handleHackCommand( draw, obj, pos, type, SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK );
-	}
-	else if( draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_STEAL_CASH_VIA_HACKING, obj, InGameUI::SELECTION_ANY ) )
-	{
-		return handleHackCommand( draw, obj, pos, type, SPECIAL_BLACKLOTUS_STEAL_CASH_HACK );
-	}
-	else if( draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_DISABLE_BUILDING_VIA_HACKING, obj, InGameUI::SELECTION_ANY ) )
-	{
-		return handleHackCommand( draw, obj, pos, type, SPECIAL_HACKER_DISABLE_BUILDING );
 	}
 	else if ( !draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SET_RALLY_POINT, nullptr, InGameUI::SELECTION_ALL, FALSE ))
 	{
@@ -4359,10 +4152,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
   			Bool isFiringGUICommand = (command	&& (command->getCommandType() == GUI_COMMAND_SPECIAL_POWER ||
 												command->getCommandType() == GUI_COMMAND_SPELL_BOOK ||
   												command->getCommandType() == GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT ||
- 												command->getCommandType() == GUI_COMMAND_FIRE_WEAPON ||
-												command->getCommandType() == GUI_COMMAND_COMBATDROP ||
-												command->getCommandType() == GUICOMMANDMODE_HIJACK_VEHICLE ||
-												command->getCommandType() == GUICOMMANDMODE_CONVERT_TO_CARBOMB));
+ 												command->getCommandType() == GUI_COMMAND_FIRE_WEAPON));
 
 			// in alternate mouse mode, this left click is only actioned here if we're firing a gui command
 			if ((TheGlobalData->m_useAlternateMouse) && (! isFiringGUICommand))

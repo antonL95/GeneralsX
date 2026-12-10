@@ -3215,9 +3215,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_EVACUATE_INSTANTLY:////////////////////////////////////////////////////
 			privateEvacuateInstantly( parms->m_intValue, parms->m_cmdSource );
 			break;
-		case AICMD_EXECUTE_RAILED_TRANSPORT:
-			privateExecuteRailedTransport( parms->m_cmdSource );
-			break;
 		case AICMD_GO_PRONE:
 			privateGoProne(&parms->m_damage, parms->m_cmdSource);
 			break;
@@ -3286,9 +3283,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 				parms->m_cmd == AICMD_GUARD_AREA_FROM_POSITION ? &parms->m_pos : nullptr);
 			break;
 		}
-		case AICMD_HACK_INTERNET:
-			privateHackInternet( parms->m_cmdSource );
-			break;
 		case AICMD_FACE_OBJECT:
 			privateFaceObject( parms->m_obj, parms->m_cmdSource );
 			break;
@@ -3297,9 +3291,6 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 			break;
 		case AICMD_RAPPEL_INTO:
 			privateRappelInto( parms->m_obj, parms->m_pos, parms->m_cmdSource );
-			break;
-		case AICMD_COMBATDROP:
-			privateCombatDrop( parms->m_obj, parms->m_pos, parms->m_cmdSource );
 			break;
 		case AICMD_COMMANDBUTTON:
 			privateCommandButton( parms->m_commandButton, parms->m_cmdSource );
@@ -4486,15 +4477,6 @@ void AIUpdateInterface::privateDock( Object *obj, CommandSourceType cmdSource )
 	getStateMachine()->setState( AI_DOCK );
 }
 
-//----------------------------------------------------------------------------------------
-void AIUpdateInterface::privateCombatDrop( Object *target, const Coord3D& pos, CommandSourceType cmdSource )
-{
-	DEBUG_CRASH(("default implementation, should never be called"));
-	if( getObject()->getContain() )
-	{
-		getObject()->getContain()->removeAllContained(FALSE);
-	}
-}
 
 //----------------------------------------------------------------------------------------
 /**
@@ -4632,13 +4614,6 @@ void AIUpdateInterface::privateEvacuateInstantly( Int exposeStealthUnits, Comman
 	}
 }
 
-// ------------------------------------------------------------------------------------------------
-void AIUpdateInterface::privateExecuteRailedTransport( CommandSourceType cmdSource )
-{
-
-	// there is no default implementation for this
-
-}
 
 //----------------------------------------------------------------------------------------
 ///< life altering state change, if this AI can do it
@@ -4887,12 +4862,6 @@ void AIUpdateInterface::privateGuardArea( const PolygonTrigger *areaToGuard, Gua
 	getStateMachine()->setState( AI_GUARD );
 }
 
-//-------------------------------------------------------------------------------------------------
-void AIUpdateInterface::privateHackInternet( CommandSourceType cmdSource )
-{
-	getStateMachine()->clear();
-	setLastCommandSource( cmdSource );
-}
 
 /// if we are attacking "fromID", stop that and attack "toID" instead
 void AIUpdateInterface::transferAttack(ObjectID fromID, ObjectID toID)
@@ -5661,13 +5630,6 @@ void AIUpdateInterface::privateCommandButtonObject( const CommandButton *command
 					//We found the matching command button so now order the unit to do what the button wants.
 					switch( commandButton->getCommandType() )
 					{
-						//OBJECT BASED COMMANDS ONLY VIA AI
-						case GUI_COMMAND_COMBATDROP:
-							if( ai )
-							{
-								ai->aiCombatDrop( obj, *(obj->getPosition()), cmdSource );
-							}
-							break;
 						default:
 						{
 							AsciiString myName = owner->getTemplate()->getName().str();

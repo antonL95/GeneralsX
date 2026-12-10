@@ -419,19 +419,16 @@ enum AICommandType CPP_11(: Int)	// Stored in save file, do not reorder/renumber
 	AICMD_DOCK,
 	AICMD_EXIT,
 	AICMD_EVACUATE,
-	AICMD_EXECUTE_RAILED_TRANSPORT,
-	AICMD_GO_PRONE,
+	AICMD_GO_PRONE = 28,
 	AICMD_GUARD_POSITION,
 	AICMD_GUARD_OBJECT,
 	AICMD_GUARD_AREA,
 	AICMD_DEPLOY_ASSAULT_RETURN,
 	AICMD_ATTACK_AREA,
-	AICMD_HACK_INTERNET,
-	AICMD_FACE_OBJECT,
+	AICMD_FACE_OBJECT = 35,
 	AICMD_FACE_POSITION,
 	AICMD_RAPPEL_INTO,		// note that this applies to the rappeller.
-	AICMD_COMBATDROP,			// note that this applies to the thing-being-rappelled-from.
-	AICMD_COMMANDBUTTON_POS,
+	AICMD_COMMANDBUTTON_POS = 39,
 	AICMD_COMMANDBUTTON_OBJ,
 	AICMD_COMMANDBUTTON,
 	AICMD_WANDER,
@@ -807,11 +804,6 @@ public:
 		aiDoCommand(&parms);
 	}
 
-	void aiExecuteRailedTransport( CommandSourceType cmdSource )
-	{
-		AICommandParms parms( AICMD_EXECUTE_RAILED_TRANSPORT, cmdSource );
-		aiDoCommand( &parms );
-	}
 
 	void aiGoProne( const DamageInfo *damageInfo, CommandSourceType cmdSource )
 	{
@@ -854,11 +846,6 @@ public:
 		aiDoCommand(&parms);
 	}
 
-	void aiHackInternet( CommandSourceType cmdSource )
-	{
-		AICommandParms parms(AICMD_HACK_INTERNET, cmdSource);
-		aiDoCommand(&parms);
-	}
 
 	void aiFaceObject( Object *target, CommandSourceType cmdSource )
 	{
@@ -882,13 +869,6 @@ public:
 		aiDoCommand(&parms);
 	}
 
-	void aiCombatDrop( Object *target, const Coord3D& pos, CommandSourceType cmdSource )
-	{
-		AICommandParms parms(AICMD_COMBATDROP, cmdSource);
-		parms.m_obj = target;
-		parms.m_pos = pos;
-		aiDoCommand(&parms);
-	}
 
 	void aiDoCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource )
 	{
@@ -1006,17 +986,13 @@ public:
 	void groupDock( Object *obj, CommandSourceType cmdSource );							///< get near given object and wait for enter clearance
 	void groupExit( Object *objectToExit, CommandSourceType cmdSource );			///< get out of this Object
 	void groupEvacuate( CommandSourceType cmdSource );												///< empty its contents
-	void groupExecuteRailedTransport( CommandSourceType cmdSource );					///< execute railed transport events
 	void groupGoProne( const DamageInfo *damageInfo, CommandSourceType cmdSource );												///< life altering state change, if this AI can do it
 	void groupGuardPosition( const Coord3D *pos, GuardMode guardMode, CommandSourceType cmdSource );						///< guard the given spot
 	void groupGuardObject( Object *objToGuard, GuardMode guardMode, CommandSourceType cmdSource );			///< guard an object
 	void groupGuardArea( const PolygonTrigger *areaToGuard, GuardMode guardMode, CommandSourceType cmdSource ); ///< guard an area
 	void groupAttackArea( const PolygonTrigger *areaToGuard, CommandSourceType cmdSource ); ///< guard an area
-	void groupHackInternet( CommandSourceType cmdSource );				///< Begin hacking the internet for free cash from the heavens.
 	void groupCheer( CommandSourceType cmdSource );
 	void groupSell( CommandSourceType cmdSource );
-	void groupToggleOvercharge( CommandSourceType cmdSource );
-	void groupCombatDrop( Object *target, const Coord3D& pos, CommandSourceType cmdSource );
 	void groupDoCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource );
 	void groupDoCommandButtonAtPosition( const CommandButton *commandButton, const Coord3D *pos, CommandSourceType cmdSource );
 	void groupDoCommandButtonUsingWaypoints( const CommandButton *commandButton, const Waypoint *way, CommandSourceType cmdSource );

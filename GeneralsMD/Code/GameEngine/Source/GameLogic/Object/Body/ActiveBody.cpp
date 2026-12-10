@@ -1616,16 +1616,6 @@ void ActiveBody::onSubdualChange( Bool isNowSubdued )
 		else
 		{
 			me->clearDisabled(DISABLED_SUBDUED);
-
-			if( me->isKindOf( KINDOF_FS_INTERNET_CENTER ) )
-			{
-				//Kris: October 20, 2003 - Patch 1.01
-				//Any unit inside an internet center is a hacker! Order
-				//them to start hacking again.
-				ContainModuleInterface *contain = me->getContain();
-				if ( contain )
-					contain->orderAllPassengersToHackInternet( CMD_FROM_AI );
-			}
 		}
 	}
 	else if( isNowSubdued )// There is no coming back from being jammed, and projectiles can't even heal, but this makes it clear.

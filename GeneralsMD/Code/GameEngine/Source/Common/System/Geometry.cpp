@@ -375,45 +375,6 @@ Bool GeometryInfo::isPointInFootprint(const Coord3D& geomCenter, const Coord3D& 
 	return false;
 }
 
-//=============================================================================
-void GeometryInfo::makeRandomOffsetWithinFootprint(Coord3D& pt) const
-{
-	switch(m_type)
-	{
-		case GEOMETRY_SPHERE:
-		case GEOMETRY_CYLINDER:
-		{
-#if 1
-			// this is a better technique than the more obvious radius-and-angle
-			// one, below, because the latter tends to clump more towards the center.
-			Real maxDistSqr = sqr(m_majorRadius);
-			Real distSqr;
-			do
-			{
-				pt.x = GameLogicRandomValueReal(-m_majorRadius, m_majorRadius);
-				pt.y = GameLogicRandomValueReal(-m_majorRadius, m_majorRadius);
-				pt.z = 0.0f;
-				distSqr = sqr(pt.x) + sqr(pt.y);
-			} while (distSqr > maxDistSqr);
-#else
-			Real radius = GameLogicRandomValueReal(0.0f, m_boundingCircleRadius);
-			Real angle = GameLogicRandomValueReal(-PI, PI);
-			pt.x = radius * Cos(angle);
-			pt.y = radius * Sin(angle);
-			pt.z = 0.0f;
-#endif
-			break;
-		}
-
-		case GEOMETRY_BOX:
-		{
-			pt.x = GameLogicRandomValueReal(-m_majorRadius, m_majorRadius);
-			pt.y = GameLogicRandomValueReal(-m_minorRadius, m_minorRadius);
-			pt.z = 0.0f;
-			break;
-		}
-	};
-}
 
 //=============================================================================
 void GeometryInfo::makeRandomOffsetOnPerimeter(Coord3D& pt) const
@@ -462,26 +423,6 @@ void GeometryInfo::makeRandomOffsetOnPerimeter(Coord3D& pt) const
 	};
 }
 
-//=============================================================================
-Real GeometryInfo::getFootprintArea() const
-{
-	switch(m_type)
-	{
-		case GEOMETRY_SPHERE:
-		case GEOMETRY_CYLINDER:
-		{
-			return PI * sqr(m_boundingCircleRadius);
-		}
-
-		case GEOMETRY_BOX:
-		{
-			return 4.0f * m_majorRadius * m_minorRadius;
-		}
-	};
-
-	DEBUG_CRASH(("should never get here"));
-	return 0.0f;
-}
 
 //=============================================================================
 void GeometryInfo::calcBoundingStuff()

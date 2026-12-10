@@ -787,20 +787,6 @@ public:
 /**
 	Only objects that Can Possibly be hijacked by the given object
 */
-class PartitionFilterPossibleToHijack : public PartitionFilter
-{
-private:
-	const Object *m_obj;
-	CommandSourceType m_commandSource;
-
-public:
-	PartitionFilterPossibleToHijack(const Object *obj, CommandSourceType commandSource);
-	virtual Bool allow(Object *objOther) override;
-#if defined(RTS_DEBUG)
-	virtual const char* debugGetName() override { return "PartitionFilterPossibleToHijack"; }
-#endif
-};
-
 //=====================================
 /**
  * Accept only the last object who attacked me. Very fast.

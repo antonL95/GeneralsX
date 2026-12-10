@@ -471,13 +471,7 @@ public:
 		MSG_DO_ATTACKMOVETO_HINT,										///< (location) If clicked, a move would be ordered, "Current Selection" is assumed
 		MSG_ADD_WAYPOINT_HINT,											///< (location) If clicked, a waypoint will be added for currently selected units.
 		//Context command hints
-		MSG_HIJACK_HINT,								///< if clicked, selected unit(s) will attempt to take over vehicle.
-		MSG_SABOTAGE_HINT,
-		MSG_FIREBOMB_HINT,								///< throw a molotov cocktail
-		MSG_CONVERT_TO_CARBOMB_HINT,								///< if clicked, selected unit(s) will attempt to convert clicked object into a carbomb.
 		MSG_CAPTUREBUILDING_HINT,
-		MSG_SNIPE_VEHICLE_HINT,
-		MSG_DEFECTOR_HINT,
 		MSG_SET_RALLY_POINT_HINT,										///< (location) if clicked, we will place a rally point here.
 		MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION_HINT,
 		MSG_DO_SALVAGE_HINT,
@@ -566,10 +560,7 @@ public:
 		MSG_SELL,																		///< sell a structure
 		MSG_EXIT,																		///< WE want to exit from whatever WE are inside of
 		MSG_EVACUATE,																///< Dump out all of OUR contained objects
-		MSG_EXECUTE_RAILED_TRANSPORT,								///< Execute railed transport sequence
-		MSG_COMBATDROP_AT_LOCATION,									///< dump out all rappellers
-		MSG_COMBATDROP_AT_OBJECT,										///< dump out all rappellers
-		MSG_AREA_SELECTION_DEPRECATED,              ///< TheSuperHackers @tweak former MSG_AREA_SELECTION is deprecated as network message.
+		MSG_AREA_SELECTION_DEPRECATED = 1058,
 		MSG_DO_ATTACK_OBJECT,												///< (objectID, victim objectID)
 		MSG_DO_FORCE_ATTACK_OBJECT,									///< force attack the given object if picked
 		MSG_DO_FORCE_ATTACK_GROUND,									///< (locationID) bombard the given location if picked
@@ -587,17 +578,10 @@ public:
 		MSG_DO_GUARD_OBJECT,												///< Guard with the currently selected group
 		MSG_DO_STOP,																///< Stop with the currently selected group
 		MSG_DO_SCATTER,															///< Scatter the currently selected group
-		MSG_INTERNET_HACK,													///< Begin a persistent internet hack (free slow income)
-		MSG_DO_CHEER,																///< Orders selected units to play cheer animation (if possible)
-		MSG_TOGGLE_OVERCHARGE,											///< Toggle overcharge status of a power plant
-		MSG_SWITCH_WEAPONS,													///< Switches which weapon slot to use for an object
-		MSG_CONVERT_TO_CARBOMB,
-		MSG_CAPTUREBUILDING,
-		MSG_DISABLEVEHICLE_HACK,
-		MSG_STEALCASH_HACK,
-		MSG_DISABLEBUILDING_HACK,
-		MSG_SNIPE_VEHICLE,
-		MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION,
+		MSG_DO_CHEER = 1077,
+		MSG_SWITCH_WEAPONS = 1079,
+		MSG_CAPTUREBUILDING = 1081,
+		MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION = 1086,
 		MSG_DO_SALVAGE,
 		MSG_CLEAR_INGAME_POPUP_MESSAGE,							///< If we want a replay to work with the popup messages then we need it to be passed
 		MSG_PLACE_BEACON,

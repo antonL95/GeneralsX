@@ -258,7 +258,6 @@ Bool AIGuardRetaliateMachine::lookForInnerTarget()
 	PartitionFilterSameMapStatus				filterMapStatus(owner);
 	PartitionFilterRelationship					f5(owner, PartitionFilterRelationship::ALLOW_NEUTRAL);
 	PartitionFilterPossibleToEnter			f6(owner, CMD_FROM_AI);
-	PartitionFilterPossibleToHijack			f7(owner, CMD_FROM_AI);
 	PartitionFilterRejectBuildings			f8( owner );
 
 	PartitionFilter *filters[16];
@@ -269,16 +268,7 @@ Bool AIGuardRetaliateMachine::lookForInnerTarget()
 	{
 		filters[count++] = &f6;
 
-		// Hijack Guard state
-		if (owner->getTemplate()->isHijackGuard())
-		{
-			filters[count++] = &f1;
-			filters[count++] = &f7;
-		}
-		else
-		{
-			filters[count++] = &f5;
-		}
+		filters[count++] = &f5;
 	}
 	// Attack Guard state
 	else

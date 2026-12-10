@@ -487,16 +487,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onDoWeapon(msg, currentlySelectedGroup);
 			break;
 		}
-		case GameMessage::MSG_COMBATDROP_AT_OBJECT:
-		{
-			onCombatdropAtObject(msg, currentlySelectedGroup);
-			break;
-		}
-		case GameMessage::MSG_COMBATDROP_AT_LOCATION:
-		{
-			onCombatdropAtLocation(msg, currentlySelectedGroup);
-			break;
-		}
 		case GameMessage::MSG_DO_WEAPON_AT_OBJECT:
 		{
 			onDoWeaponAtObject(msg, currentlySelectedGroup);
@@ -842,16 +832,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onEvacuate(msg, currentlySelectedGroup);
 			break;
 		}
-		case GameMessage::MSG_EXECUTE_RAILED_TRANSPORT:
-		{
-			onExecuteRailedTransport(msg, currentlySelectedGroup);
-			break;
-		}
-		case GameMessage::MSG_INTERNET_HACK:
-		{
-			onInternetHack(msg, currentlySelectedGroup);
-			break;
-		}
 		case GameMessage::MSG_GET_REPAIRED:
 		{
 			onGetRepaired(msg, currentlySelectedGroup);
@@ -993,11 +973,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_SELL:
 		{
 			onSell(msg, currentlySelectedGroup);
-			break;
-		}
-		case GameMessage::MSG_TOGGLE_OVERCHARGE:
-		{
-			onToggleOvercharge(msg, currentlySelectedGroup);
 			break;
 		}
 
@@ -1283,50 +1258,7 @@ bool GameLogic::onDoWeapon(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlyS
 	return true;
 }
 
-bool GameLogic::onCombatdropAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	Object *targetObject = findObjectByID( msg->getArgument( 0 )->objectID );
 
-	// issue command for either single object or for selected group
-	if( currentlySelectedGroup && targetObject )
-		currentlySelectedGroup->groupCombatDrop( targetObject,
-																							*targetObject->getPosition(),
-																							CMD_FROM_PLAYER );
-
-	/*
-	if( sourceObject && targetObject )
-	{
-		AIUpdateInterface* sourceAI = sourceObject->getAIUpdateInterface();
-		if (sourceAI)
-		{
-			sourceAI->aiCombatDrop( targetObject, *targetObject->getPosition(), CMD_FROM_PLAYER );
-		}
-	}
-	*/
-
-	return true;
-}
-
-bool GameLogic::onCombatdropAtLocation(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	Coord3D targetLoc = msg->getArgument( 0 )->location;
-
-	if( currentlySelectedGroup )
-		currentlySelectedGroup->groupCombatDrop( nullptr, targetLoc, CMD_FROM_PLAYER );
-
-	/*
-	if( sourceObject )
-	{
-		AIUpdateInterface* sourceAI = sourceObject->getAIUpdateInterface();
-		if (sourceAI)
-		{
-			sourceAI->aiCombatDrop( nullptr, targetLoc, CMD_FROM_PLAYER );
-		}
-	}
-	*/
-
-	return true;
-}
 
 bool GameLogic::onDoWeaponAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
@@ -1946,26 +1878,7 @@ bool GameLogic::onEvacuate(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlyS
 	return true;
 }
 
-bool GameLogic::onExecuteRailedTransport(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	// issue command to currently selected objects
-	if( currentlySelectedGroup )
-		currentlySelectedGroup->groupExecuteRailedTransport( CMD_FROM_PLAYER );
 
-	return true;
-}
-
-bool GameLogic::onInternetHack(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-//			ObjectID sourceID = msg->getArgument( 0 )->objectID;
-	if( currentlySelectedGroup )
-	{
-		currentlySelectedGroup->releaseWeaponLockForGroup(LOCKED_TEMPORARILY);	// release any temporary locks.
-		currentlySelectedGroup->groupHackInternet( CMD_FROM_PLAYER );
-	}
-
-	return true;
-}
 
 bool GameLogic::onGetRepaired(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
@@ -2409,14 +2322,6 @@ bool GameLogic::onSell(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelec
 	return true;
 }
 
-bool GameLogic::onToggleOvercharge(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
-{
-	// use the selected group
-	if( currentlySelectedGroup )
-		currentlySelectedGroup->groupToggleOvercharge( CMD_FROM_PLAYER );
-
-	return true;
-}
 
 bool GameLogic::onCreateSelectedGroup(MAYBE_UNUSED GameMessage *msg)
 {
