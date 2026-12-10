@@ -24,6 +24,12 @@ const char *environment(const char *name)
 	return value != nullptr && *value != '\0' ? value : nullptr;
 }
 
+constexpr std::size_t kMaxTemporaries = 1024;
+
+constinit thread_local const void *t_temporaries[kMaxTemporaries] = {};
+constinit thread_local std::size_t t_temporaryCount = 0;
+bool s_checkTemporaries = false;
+
 class InPhase
 {
 public:
@@ -32,9 +38,14 @@ public:
 	{
 		LogicPhase::t_inPhase = true;
 		LogicPhase::t_heapForbidden = heap == LogicPhase::Heap::Forbidden;
+		t_temporaryCount = 0;
+		LogicPhase::t_trackingHeap = heap == LogicPhase::Heap::Temporaries && (s_checkTemporaries || LogicPhase::verify());
 	}
 	~InPhase()
 	{
+		if (LogicPhase::t_trackingHeap && t_temporaryCount != 0)
+			LogicPhase::phaseViolation("heap block outlives the phase");
+		LogicPhase::t_trackingHeap = false;
 		LogicPhase::t_inPhase = m_previous;
 		LogicPhase::t_heapForbidden = m_previousHeap;
 	}
@@ -47,6 +58,30 @@ private:
 
 constinit thread_local bool LogicPhase::t_inPhase = false;
 constinit thread_local bool LogicPhase::t_heapForbidden = false;
+constinit thread_local bool LogicPhase::t_trackingHeap = false;
+
+void LogicPhase::checkTemporaries(bool enabled)
+{
+	s_checkTemporaries = enabled;
+}
+
+void LogicPhase::trackAllocation(const void *block)
+{
+	if (t_temporaryCount == kMaxTemporaries)
+		phaseViolation("too many heap temporaries");
+	t_temporaries[t_temporaryCount++] = block;
+}
+
+void LogicPhase::trackRelease(const void *block)
+{
+	for (std::size_t i = t_temporaryCount; i-- > 0;)
+		if (t_temporaries[i] == block)
+		{
+			t_temporaries[i] = t_temporaries[--t_temporaryCount];
+			return;
+		}
+	phaseViolation("heap block from before the phase freed");
+}
 
 unsigned LogicPhase::resolveWorkers(const char *requested, unsigned hardwareThreads)
 {
@@ -112,6 +147,7 @@ void LogicPhase::phaseViolation(const char *name)
 {
 	t_inPhase = false;
 	t_heapForbidden = false;
+	t_trackingHeap = false;
 	std::fprintf(stderr, "LOGIC PHASE VIOLATION %s\n", name);
 	std::fflush(stderr);
 	std::abort();

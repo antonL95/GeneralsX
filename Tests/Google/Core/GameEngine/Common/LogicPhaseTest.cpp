@@ -76,3 +76,51 @@ TEST(LogicPhaseDeathTest, TemporariesPhaseStillRequiresSerialState)
 		LogicPhase::parallelFor(1, 1, [](std::size_t, std::size_t) { LogicPhase::requireSerial("draw"); }, LogicPhase::Heap::Temporaries),
 		"LOGIC PHASE VIOLATION draw");
 }
+
+namespace
+{
+void runTemporaries(const LogicPhase::Job &job)
+{
+	LogicPhase::checkTemporaries(true);
+	LogicPhase::parallelFor(1, 1, job, LogicPhase::Heap::Temporaries);
+	LogicPhase::checkTemporaries(false);
+}
+}
+
+TEST(LogicPhaseTest, BlocksFreedInTheSamePhasePass)
+{
+	int blocks[3];
+	runTemporaries([&](std::size_t, std::size_t)
+	{
+		LogicPhase::heapAllocated(&blocks[0]);
+		LogicPhase::heapAllocated(&blocks[1]);
+		LogicPhase::heapReleased(&blocks[0]);
+		LogicPhase::heapAllocated(&blocks[2]);
+		LogicPhase::heapReleased(&blocks[2]);
+		LogicPhase::heapReleased(&blocks[1]);
+	});
+	LogicPhase::heapReleased(&blocks[0]);
+}
+
+TEST(LogicPhaseDeathTest, BlockOutlivingThePhaseCrashes)
+{
+	testing::GTEST_FLAG(death_test_style) = "threadsafe";
+	int block = 0;
+	EXPECT_DEATH(
+		runTemporaries([&](std::size_t, std::size_t) { LogicPhase::heapAllocated(&block); }),
+		"LOGIC PHASE VIOLATION heap block outlives the phase");
+}
+
+TEST(LogicPhaseDeathTest, ReleasingAnOlderBlockCrashesEvenWhenCountsBalance)
+{
+	testing::GTEST_FLAG(death_test_style) = "threadsafe";
+	int older = 0;
+	int newer = 0;
+	EXPECT_DEATH(
+		runTemporaries([&](std::size_t, std::size_t)
+		{
+			LogicPhase::heapAllocated(&newer);
+			LogicPhase::heapReleased(&older);
+		}),
+		"LOGIC PHASE VIOLATION heap block from before the phase freed");
+}

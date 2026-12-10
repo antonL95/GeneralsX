@@ -29,6 +29,11 @@ void parallelFor(std::size_t count, std::size_t grain, const Job &job, Heap heap
 
 extern constinit thread_local bool t_inPhase;
 extern constinit thread_local bool t_heapForbidden;
+extern constinit thread_local bool t_trackingHeap;
+
+void checkTemporaries(bool enabled);
+void trackAllocation(const void *block);
+void trackRelease(const void *block);
 
 [[noreturn]] void phaseViolation(const char *name);
 
@@ -47,5 +52,17 @@ inline void requireHeap(const char *name)
 {
 	if (t_heapForbidden)
 		phaseViolation(name);
+}
+
+inline void heapAllocated(const void *block)
+{
+	if (t_trackingHeap)
+		trackAllocation(block);
+}
+
+inline void heapReleased(const void *block)
+{
+	if (t_trackingHeap)
+		trackRelease(block);
 }
 }

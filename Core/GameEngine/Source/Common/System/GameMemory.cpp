@@ -1716,6 +1716,7 @@ void* MemoryPool::allocateBlockDoNotZeroImplementation(DECLARE_LITERALSTRING_ARG
 	#endif
 #endif
 
+	LogicPhase::heapAllocated(block->getUserData());
 	return block->getUserData();
 }
 
@@ -1741,6 +1742,8 @@ void MemoryPool::freeBlock(void* pBlockPtr)
 	LogicPhase::requireHeap("pool free");
 	if (!pBlockPtr)
 		return;	// my, that was easy
+
+	LogicPhase::heapReleased(pBlockPtr);
 
 	ScopedCriticalSection scopedCriticalSection(TheMemoryPoolCriticalSection);
 
@@ -2288,6 +2291,7 @@ void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes 
     throw ERROR_OUT_OF_MEMORY;
 #endif
 
+	LogicPhase::heapAllocated(result);
 	return result;
 }
 
@@ -2313,6 +2317,8 @@ void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 	LogicPhase::requireHeap("dynamic free");
 	if (!pBlockPtr)
 		return;
+
+	LogicPhase::heapReleased(pBlockPtr);
 
 	ScopedCriticalSection scopedCriticalSection(TheDmaCriticalSection);
 

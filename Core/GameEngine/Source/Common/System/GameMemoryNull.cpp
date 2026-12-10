@@ -57,6 +57,7 @@ void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes)
 	void *p = malloc(numBytes);
 	if (p == nullptr)
 		throw ERROR_OUT_OF_MEMORY;
+	LogicPhase::heapAllocated(p);
 	return p;
 }
 
@@ -78,6 +79,8 @@ void *DynamicMemoryAllocator::allocateBytesImplementation(Int numBytes)
 void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 {
 	LogicPhase::requireHeap("dynamic free");
+	if (pBlockPtr != nullptr)
+		LogicPhase::heapReleased(pBlockPtr);
 	free(pBlockPtr);
 }
 
