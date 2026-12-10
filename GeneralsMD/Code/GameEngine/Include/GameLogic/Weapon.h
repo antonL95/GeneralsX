@@ -853,6 +853,7 @@ public:
 	WeaponSlotType getWeaponSlot() const { return m_wslot; }
 	AsciiString getName() const { return m_template->getName(); }
 	UnsignedInt getLastShotFrame() const { return m_lastFireFrame; }						///< frame a shot was last fired on
+	Int getCurBarrel() const { return m_curBarrel; }
 	// If we are "reloading", then m_ammoInClip is a lie.  It will say full.
 	UnsignedInt getRemainingAmmo() const { return (getStatus() == RELOADING_CLIP) ? 0 : m_ammoInClip; }
 	WeaponReloadType getReloadType() const { return m_template->getReloadType(); }
