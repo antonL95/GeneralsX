@@ -357,7 +357,6 @@ public:
 	Bool findNearestHarvestTree(const Coord3D& origin, Real radius, const std::vector<Coord3D>& excluded,
 		Coord3D& position) const;
 	Int takeMapTreeBoxes(const Coord3D& position, Int capacity);
-	Int getMapTreeBoxes(const Coord3D& position) const;
 	Bool isMapTreeToppled(const Coord3D& position) const;
 	Bool getMapTreeFallDirection(const Coord3D& position, Coord2D& direction) const;
 	void toppleMapTree(const Coord3D& position, const Coord3D& harvesterPos);

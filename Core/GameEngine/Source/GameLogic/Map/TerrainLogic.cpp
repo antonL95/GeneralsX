@@ -2987,12 +2987,6 @@ const TerrainLogic::MapTree* TerrainLogic::findMapTree(const Coord3D& position) 
 	return tree == m_mapTrees.end() ? nullptr : &*tree;
 }
 
-Int TerrainLogic::getMapTreeBoxes(const Coord3D& position) const
-{
-	const MapTree* tree = findMapTree(position);
-	return tree ? tree->boxes : 0;
-}
-
 Bool TerrainLogic::isMapTreeToppled(const Coord3D& position) const
 {
 	const MapTree* tree = findMapTree(position);

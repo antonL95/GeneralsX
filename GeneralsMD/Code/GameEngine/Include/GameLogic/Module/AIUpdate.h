@@ -644,7 +644,6 @@ public:
 	void friend_setLastCommandSource( CommandSourceType source ) {m_lastCommandSource = source;}
 
 	Bool canAutoAcquire() const { return getAIUpdateModuleData()->m_autoAcquireEnemiesWhenIdle; }
-	const AsciiString& getRetailLuaEventsList() const { return getRetailLuaEventList(); }
 	void enterRetailRampage();
 	Bool isWithinHoldGroundCloseRange(const Object* target) const;
 	Bool canAttackFromGarrison() const { return getAIUpdateModuleData()->m_canAttackWhileContained; }

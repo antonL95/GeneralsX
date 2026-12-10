@@ -99,7 +99,6 @@ public:
 	static Bool isAuthoredWorker(const Object& structure, const Object& worker);
 	static Int getConstructionFrames(const Object& structure, Int fallback);
 	Bool managesConstruction() const { return m_running; }
-	const AsciiString* getActiveLoop() const { return m_currentLoop; }
 	void onObjectCreated() override;
 	void onDelete() override;
 	static UnsignedInt constructionRefund(const Object& structure, const Player& player);

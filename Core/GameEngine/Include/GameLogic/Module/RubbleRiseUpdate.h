@@ -36,7 +36,6 @@ public:
 	DieModuleInterface* getDie() override { return this; }
 	void onDie(const DamageInfo* damageInfo) override;
 	UpdateSleepTime update() override;
-	Real getRiseOffset() const { return m_height; }
 
 private:
 	void xferRetailBlocks(Xfer* xfer, Bool present);

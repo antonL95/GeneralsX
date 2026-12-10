@@ -210,7 +210,6 @@ public:
 	Real getSize() { return m_size; }
 	const Coord3D& getModelSize() const { return m_modelSize; }
 	Real getAngle() { return m_angleZ; }
-	Real getAngleXY() const { return m_angleXY; }
 	Real getModelAngleX() const { return m_modelAngleX; }
 	Real getModelAngleY() const { return m_modelAngleY; }
 	void initializeFXRotation(const ParticleSystemTemplate &definition);
