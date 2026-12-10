@@ -99,7 +99,6 @@ GameWindow::GameWindow()
 
 	m_userData = nullptr;
 
-	m_inputData = nullptr;
 
 	winSetDrawFunc( TheWindowManager->getDefaultDraw() );
 	winSetInputFunc( TheWindowManager->getDefaultInput() );
@@ -130,9 +129,6 @@ GameWindow::GameWindow()
 //=============================================================================
 GameWindow::~GameWindow()
 {
-
-	delete m_inputData;
-	m_inputData = nullptr;
 
 	delete m_editData;
 	m_editData = nullptr;
