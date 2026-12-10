@@ -243,6 +243,8 @@ void runSceneLoad()
 	}
 	TheWritableGlobalData->m_loadSaveGame = scene.loadSave.c_str();
 	TheGameState->loadQueuedSaveGame();
+	if (!TheGameLogic->isInGame())
+		failScene(scene, "cannot load save");
 }
 
 void beginScene(unsigned int frame)
