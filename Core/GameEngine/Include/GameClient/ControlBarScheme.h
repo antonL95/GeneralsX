@@ -223,8 +223,6 @@ public:
 	ICoord2D m_beaconUL;
 	ICoord2D m_beaconLR;
 
-	ICoord2D m_powerBarUL;
-	ICoord2D m_powerBarLR;
 
 
 

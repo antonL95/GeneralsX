@@ -80,9 +80,6 @@ public:
 
 	virtual void setTower( BridgeTowerType towerType, Object *tower ) = 0;
 	virtual ObjectID getTowerID( BridgeTowerType towerType ) = 0;
-	virtual void createScaffolding() = 0;
-	virtual void removeScaffolding() = 0;
-	virtual Bool isScaffoldInMotion() = 0;
 	virtual Bool isScaffoldPresent() = 0;
 
 };
@@ -152,9 +149,6 @@ public:
 	static BridgeBehaviorInterface *getBridgeBehaviorInterfaceFromObject( Object *obj );
 	virtual void setTower( BridgeTowerType towerType, Object *tower ) override;	///< connect tower to us
 	virtual ObjectID getTowerID( BridgeTowerType towerType ) override;						///< retrieve one of our towers
-	virtual void createScaffolding() override;		///< create scaffolding around bridge
-	virtual void removeScaffolding() override;		///< remove scaffolding around bridge
-	virtual Bool isScaffoldInMotion() override;	///< is scaffold in motion
 	virtual Bool isScaffoldPresent() override { return m_scaffoldPresent; }
 
 protected:
@@ -163,12 +157,6 @@ protected:
 	void handleObjectsOnBridgeOnDie();
 	void doAreaEffects( TerrainRoadType *bridgeTemplate, Bridge *bridge,
 											const ObjectCreationList *ocl, const FXList *fx );
-	void setScaffoldData( Object *obj,
-												Real *angle,
-												Real *sunkenHeight,
-												const Coord3D *riseToPos,
-												const Coord3D *buildPos,
-												const Coord3D *bridgeCenter );
 
 	void getRandomSurfacePosition( TerrainRoadType *bridgeTemplate,
 																 const BridgeInfo *bridgeInfo,

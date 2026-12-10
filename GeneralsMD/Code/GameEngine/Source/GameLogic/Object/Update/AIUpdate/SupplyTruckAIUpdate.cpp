@@ -35,7 +35,6 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
 
 #include "GameClient/Drawable.h"
@@ -155,21 +154,7 @@ Bool SupplyTruckAIUpdate::gainOneBox( Int remainingStock )
 	//i will announce that this supply source is now empty
 	if (remainingStock == 0)
 	{
-		Object* bestWarehouse = getObject()->getControllingPlayer()->getResourceGatheringManager()->findBestSupplyWarehouse( getObject() );
-
-		Bool playDepleted = FALSE;
-		if ( bestWarehouse )
-		{
-			//figure out whether the best one is considerably far from the previous one (current position)
-			Coord3D delta = *getObject()->getPosition();
-			delta.sub( *bestWarehouse->getPosition() );
-			if ( delta.length() > getWarehouseScanDistance()/4)
-			playDepleted = TRUE;
-		}
-		else
-			playDepleted = TRUE;
-
-		if (playDepleted && m_suppliesDepletedVoice.getEventName().isEmpty() == false)
+		if (m_suppliesDepletedVoice.getEventName().isEmpty() == false)
 		{
 			m_suppliesDepletedVoice.setObjectID(getObject()->getID());
 			m_suppliesDepletedVoice.setPlayingHandle(TheGameLogic->playLoopingSound( m_suppliesDepletedVoice ));
@@ -210,12 +195,6 @@ void SupplyTruckAIUpdate::privateDock( Object *dock, CommandSourceType cmdSource
 //----------------------------------------------------------------------------------------
 UnsignedInt SupplyTruckAIUpdate::getActionDelayForDock( Object *dock )
 {
-	// Decide whether to use my Center or Warehouse delay time
-	static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-	SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*) dock->findUpdateModule( key_warehouseUpdate );
-	if (warehouseModule) {
-		return getSupplyTruckAIUpdateModuleData()->m_warehouseDelay;
-	}
 	static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
 	SupplyCenterDockUpdate *centerModule = (SupplyCenterDockUpdate*) dock->findUpdateModule( key_centerUpdate );
 	if (centerModule) {
@@ -526,18 +505,7 @@ StateReturnType SupplyTruckWantsToPickUpOrDeliverBoxesState::update()
 			return STATE_SUCCESS;
 		}
 	}
-	else
-	{
-		// want a warehouse.
-		Object* bestWarehouse = manager->findBestSupplyWarehouse( owner );
-		if( bestWarehouse )
-		{
-			ownerAI->aiDock( bestWarehouse, CMD_FROM_AI );
-			return STATE_SUCCESS;
-		}
-	}
-	return STATE_FAILURE;// we aren't going to wait right here, we will go back to base and wait for
-	// wanting to succeed some place safe.
+	return STATE_FAILURE;
 }
 
 //-------------------------------------------------------------------------------------------------

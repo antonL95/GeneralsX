@@ -524,7 +524,6 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
   m_withinStartAbilityRange = false;
   m_commandOptions = commandOptions;
 
-//  getObject()->getControllingPlayer()->getAcademyStats()->recordSpecialPowerUsed( specialPowerTemplate );
 
   getObject()->clearModelConditionFlags(
     MAKE_MODELCONDITION_MASK4( MODELCONDITION_UNPACKING, MODELCONDITION_PACKING, MODELCONDITION_FIRING_A, MODELCONDITION_RAISING_FLAG ) );
@@ -1438,7 +1437,6 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
         spmInterface->startPowerRecharge();
       }
 
-      object->getControllingPlayer()->getAcademyStats()->recordBuildingCapture();
       break;
     }
     case SPECIAL_DISGUISE_AS_VEHICLE:

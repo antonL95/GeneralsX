@@ -48,7 +48,6 @@ class Player;
 struct Coord3D;
 enum CommandSourceType CPP_11(: Int);
 struct FieldParse;
-enum AcademyClassificationType CPP_11(: Int);
 
 // For SpecialPowerType and SpecialPowerMaskType::s_bitNameList. Part of detangling.
 #include "Common/SpecialPowerType.h"
@@ -146,7 +145,6 @@ public:
 	Int getUnitCost() const { return getFO()->m_unitCost; }
 	Int getUnitCostDeathType() const { return getFO()->m_unitCostDeathType; }
 	Bool isShortcutPower() const { return getFO()->m_shortcutPower; }
-	AcademyClassificationType getAcademyClassificationType() const { return m_academyClassificationType; }
 
 private:
 
@@ -160,7 +158,6 @@ private:
 	ScienceType				m_requiredScience;		///< science required (if any) to actually execute this power
 	AudioEventRTS			m_initiateSound;			///< sound to play when initiated
 	AudioEventRTS			m_initiateAtLocationSound;		///< sound to play at target location (if any)
-	AcademyClassificationType m_academyClassificationType; ///< A value used by the academy to evaluate advice based on what players do.
 	UnsignedInt				m_detectionTime;			///< (frames) after using infiltration power (defection, etc.),
 																					///< how long it takes for ex comrades to realize it on their own
 	UnsignedInt				m_viewObjectDuration;	///< Lifetime of a looking object we slap down so you can watch the effect

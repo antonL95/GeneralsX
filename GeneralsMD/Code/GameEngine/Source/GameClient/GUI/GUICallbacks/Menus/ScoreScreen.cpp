@@ -1618,26 +1618,7 @@ void populatePlayerInfo( Player *player, Int pos)
 	win->winHide(FALSE);
 
 	if( player == ThePlayerList->getLocalPlayer() )
-	{
-		//Handle academy stats
-		if( listboxAcademyWindowScoreScreen )
-		{
-			listboxAcademyWindowScoreScreen->winHide( FALSE );
-			if( staticTextAcademyTitle )
-				staticTextAcademyTitle->winHide( FALSE );
-			if( TheGameLogic->isInSkirmishGame() || TheGameLogic->isInInternetGame() )
-			{
-				AcademyAdviceInfo info;
-				if( player->getAcademyStats()->calculateAcademyAdvice( &info ) )
-				{
-					for( UnsignedInt i = 0; i < info.numTips; i++ )
-					{
-						GadgetListBoxAddEntryText( listboxAcademyWindowScoreScreen, info.advice[ i ],	GameSpyColor[GSCOLOR_DEFAULT], -1 );
-					}
-				}
-			}
-		}
-	}
+	{	}
 
 	// set the Score
 	/*

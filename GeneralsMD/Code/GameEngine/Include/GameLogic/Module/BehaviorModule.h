@@ -51,10 +51,7 @@ class UpgradeModuleInterface;
 //-------------------------------------------------------------------------------------------------
 class RebuildHoleBehaviorInterface;
 class BridgeBehaviorInterface;
-class BridgeTowerBehaviorInterface;
-class BridgeScaffoldBehaviorInterface;
 class TransportPassengerInterface;
-class CaveInterface;
 class LandMineInterface;
 
 class ProjectileUpdateInterface;
@@ -106,10 +103,7 @@ public:
 	// interface acquisition
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() = 0;
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() = 0;
-	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() = 0;
-	virtual BridgeScaffoldBehaviorInterface* getBridgeScaffoldBehaviorInterface() = 0;
 	virtual TransportPassengerInterface* getTransportPassengerInterface() = 0;
-	virtual CaveInterface* getCaveInterface() = 0;
 	virtual LandMineInterface* getLandMineInterface() = 0;
 	// move from UpdateModuleInterface (srj)
 	virtual ProjectileUpdateInterface* getProjectileUpdateInterface() = 0;
@@ -152,10 +146,7 @@ public:
 
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() override { return nullptr; }
 	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() override { return nullptr; }
-	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return nullptr; }
-	virtual BridgeScaffoldBehaviorInterface* getBridgeScaffoldBehaviorInterface() override { return nullptr; }
 	virtual TransportPassengerInterface* getTransportPassengerInterface() override { return nullptr; }
-	virtual CaveInterface* getCaveInterface() override { return nullptr; }
 	virtual LandMineInterface* getLandMineInterface() override { return nullptr; }
 	// interface acquisition (moved from UpdateModule)
 	virtual ProjectileUpdateInterface* getProjectileUpdateInterface() override { return nullptr; }
@@ -184,14 +175,6 @@ class TransportPassengerInterface
 {
 public:
 	virtual Bool tryToEvacuate( Bool exposeStealthedUnits ) = 0; ///< Will try to kick everybody out with game checks, and will return whether anyone made it
-};
-
-//-------------------------------------------------------------------------------------------------
-class CaveInterface
-{
-public:
-	virtual void tryToSetCaveIndex( Int newIndex ) = 0;	///< Called by script as an alternative to instancing separate objects.  'Try', because can fail.
-	virtual void setOriginalTeam( Team *oldTeam ) = 0;	///< This is a distributed Garrison in terms of capturing, so when one node triggers the change, he needs to tell everyone, so anyone can do the un-change.
 };
 
 //-------------------------------------------------------------------------------------------------

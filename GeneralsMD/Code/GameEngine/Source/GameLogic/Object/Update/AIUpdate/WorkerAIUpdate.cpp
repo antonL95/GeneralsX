@@ -54,11 +54,9 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
-#include "GameLogic/Module/BridgeTowerBehavior.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 
@@ -206,12 +204,6 @@ void WorkerAIUpdate::createMachines()
 //----------------------------------------------------------------------------------------
 UnsignedInt WorkerAIUpdate::getActionDelayForDock( Object *dock )
 {
-	// Decide whether to use my Center or Warehouse delay time
-	static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-	SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*) dock->findUpdateModule( key_warehouseUpdate );
-	if (warehouseModule) {
-		return getWorkerAIUpdateModuleData()->m_warehouseDelay;
-	}
 	static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
 	SupplyCenterDockUpdate *centerModule = (SupplyCenterDockUpdate*) dock->findUpdateModule( key_centerUpdate );
 	if (centerModule) {
@@ -500,31 +492,6 @@ Bool WorkerAIUpdate::canAcceptNewRepair( Object *obj )
 		// check for same object
 		if( currentRepair == obj )
 			return FALSE;
-
-		// check for repairing any tower on the same bridge
-		if( currentRepair->isKindOf( KINDOF_BRIDGE_TOWER ) &&
-				obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
-		{
-			BridgeTowerBehaviorInterface *currentTowerInterface = nullptr;
-			BridgeTowerBehaviorInterface *newTowerInterface = nullptr;
-
-			currentTowerInterface = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( currentRepair );
-			newTowerInterface = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( obj );
-
-			// sanity
-			if( currentTowerInterface == nullptr || newTowerInterface == nullptr )
-			{
-
-				DEBUG_CRASH(( "Unable to find bridge tower interface on object" ));
-				return FALSE;
-
-			}
-
-			// if they are part of the same bridge, ignore this repair command
-			if( currentTowerInterface->getBridgeID() == newTowerInterface->getBridgeID() )
-				return FALSE;
-
-		}
 
 	}
 
@@ -891,21 +858,8 @@ void WorkerAIUpdate::internalTaskCompleteOrCancelled( DozerTask task )
 		// --------------------------------------------------------------------------------------------
 		case DOZER_TASK_REPAIR:
 		{
-			Object *obj = nullptr;
-
 			// the builder is no longer actively repairing something
 			getObject()->clearModelConditionState( MODELCONDITION_ACTIVELY_CONSTRUCTING );
-
-			// get object to reapir (if present)
-			obj = TheGameLogic->findObjectByID( m_task[ task ].m_targetObjectID );
-
-			if( obj )
-			{
- 				// when we're done repairing bridges, tell the scaffolding to go away
- 				if( obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
- 					removeBridgeScaffolding( obj );
-
-			}
 
 			break;
 
@@ -1153,21 +1107,7 @@ Bool WorkerAIUpdate::gainOneBox( Int remainingStock )
 	//i will announce that this supply source is now empty
 	if (remainingStock == 0)
 	{
-		Object* bestWarehouse = getObject()->getControllingPlayer()->getResourceGatheringManager()->findBestSupplyWarehouse( getObject() );
-
-		Bool playDepleted = FALSE;
-		if ( bestWarehouse )
-		{
-			//figure out whether the best one is considerably far from the previous one (current position)
-			Coord3D delta = *getObject()->getPosition();
-			delta.sub( *bestWarehouse->getPosition() );
-			if ( delta.length() > getWarehouseScanDistance()/4)
-			playDepleted = TRUE;
-		}
-		else
-			playDepleted = TRUE;
-
-		if (playDepleted && m_suppliesDepletedVoice.getEventName().isEmpty() == false)
+		if (m_suppliesDepletedVoice.getEventName().isEmpty() == false)
 		{
 			m_suppliesDepletedVoice.setObjectID(getObject()->getID());
 			m_suppliesDepletedVoice.setPlayingHandle(TheGameLogic->playLoopingSound( m_suppliesDepletedVoice ));
@@ -1398,58 +1338,6 @@ StateReturnType ActAsSupplyTruckState::onExit()
 	update->resetSupplyTruckBrain();
 
 	return STATE_CONTINUE;
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Create the bridge scaffolding if necessary for the bridge that is attached to this tower */
-// ------------------------------------------------------------------------------------------------
-void WorkerAIUpdate::createBridgeScaffolding( Object *bridgeTower )
-{
-
-	// sanity
-	if( bridgeTower == nullptr )
-		return;
-
-	// get the bridge behavior interface from the bridge object that this tower is a part of
-	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( bridgeTower );
-	if( btbi == nullptr )
-		return;
-	Object *bridgeObject = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	if( bridgeObject == nullptr )
-		return;
-	BridgeBehaviorInterface *bbi = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridgeObject );
-	if( bbi == nullptr )
-		return;
-
-	// tell the bridge to create scaffolding if necessary
-	bbi->createScaffolding();
-
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Remove the bridge scaffolding from the bridge object that is attached to this tower */
-// ------------------------------------------------------------------------------------------------
-void WorkerAIUpdate::removeBridgeScaffolding( Object *bridgeTower )
-{
-
-	// sanity
-	if( bridgeTower == nullptr )
-		return;
-
-	// get the bridge behavior interface from the bridge object that this tower is a part of
-	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( bridgeTower );
-	if( btbi == nullptr )
-		return;
-	Object *bridgeObject = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	if( bridgeObject == nullptr )
-		return;
-	BridgeBehaviorInterface *bbi = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridgeObject );
-	if( bbi == nullptr )
-		return;
-
-	// tell the bridge to end any scaffolding from repairing
-	bbi->removeScaffolding();
-
 }
 
 //------------------------------------------------------------------------------------------------

@@ -262,7 +262,6 @@ protected:
  	void queueSupplyTruck();
 	void updateBridgeRepair();
 	Bool dozerInQueue();
-	Object *findSupplyCenter(Int minSupplies);
 	static void getPlayerStructureBounds(Region2D *bounds, Int playerNdx, Bool conservative = FALSE );
 
 protected:

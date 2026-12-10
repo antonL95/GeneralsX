@@ -43,7 +43,6 @@ class UpgradeTemplate;
 enum NameKeyType CPP_11(: Int);
 class Image;
 struct SpecialPowerObjectFilter;
-enum AcademyClassificationType CPP_11(: Int);
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -204,7 +203,6 @@ public:
 	const AsciiString& getAlliedPlayerLosesUpgradeEvaEvent() const { return m_alliedPlayerLosesUpgradeEvaEvent; }
 	const AsciiString& getEnemyPlayerLosesUpgradeEvaEvent() const { return m_enemyPlayerLosesUpgradeEvaEvent; }
 	const AudioEventRTS* getUnitSpecificSound() const { return &m_unitSpecificSound; }
-	AcademyClassificationType getAcademyClassificationType() const { return m_academyClassificationType; }
 
 	/// inventory pictures
 	void cacheButtonImage();
@@ -237,7 +235,6 @@ protected:
 	UpgradeMaskType m_upgradeMask;			///< Unique bitmask for this upgrade template
 	AudioEventRTS	m_researchSound;			///< Sound played when upgrade researched.
 	AudioEventRTS	m_unitSpecificSound;	///< Secondary sound played when upgrade researched.
-	AcademyClassificationType m_academyClassificationType; ///< A value used by the academy to evaluate advice based on what players do.
 
 	UpgradeTemplate *m_next;						///< next
 	UpgradeTemplate *m_prev;						///< prev

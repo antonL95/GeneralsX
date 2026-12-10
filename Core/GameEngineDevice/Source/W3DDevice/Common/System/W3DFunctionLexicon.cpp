@@ -72,7 +72,7 @@ static FunctionLexicon::TableEntry gameWinDrawTable [] =
 	{ NAMEKEY_INVALID, "W3DLeftHUDDraw",                      (void*)W3DLeftHUDDraw },
 	{ NAMEKEY_INVALID, "W3DCameoMovieDraw",                   (void*)W3DCameoMovieDraw },
 	{ NAMEKEY_INVALID, "W3DRightHUDDraw",                     (void*)W3DRightHUDDraw },
-	{ NAMEKEY_INVALID, "W3DPowerDraw",                        (void*)W3DPowerDraw },
+	{ NAMEKEY_INVALID, "W3DPowerDraw",                        (void*)W3DNoDraw },
 	{ NAMEKEY_INVALID, "W3DMainMenuDraw",                     (void*)W3DMainMenuDraw },
 	{ NAMEKEY_INVALID, "W3DMainMenuFourDraw",                 (void*)W3DMainMenuFourDraw },
 	{ NAMEKEY_INVALID, "W3DMetalBarMenuDraw",                 (void*)W3DMetalBarMenuDraw },

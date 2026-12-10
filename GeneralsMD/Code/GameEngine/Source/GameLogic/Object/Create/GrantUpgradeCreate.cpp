@@ -95,7 +95,7 @@ void GrantUpgradeCreate::onCreate()
 		if ((!TheGameState || !TheGameState->isInLoadGame()) && !data->m_giveOnBuildComplete &&
 			data->m_exemptStatus.test(OBJECT_STATUS_UNDER_CONSTRUCTION) &&
 			!getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
-			grantRetailUpgrade(TRUE);
+			grantRetailUpgrade();
 		return;
 	}
 
@@ -122,8 +122,6 @@ void GrantUpgradeCreate::onCreate()
 			{
 				getObject()->giveUpgrade( upgradeTemplate );
 			}
-
-			player->getAcademyStats()->recordUpgrade( upgradeTemplate, TRUE );
 		}
 	}
 
@@ -138,7 +136,7 @@ void GrantUpgradeCreate::onBuildComplete()
 
 	CreateModule::onBuildComplete(); // extend
 
-	grantRetailUpgrade(FALSE);
+	grantRetailUpgrade();
 	return;
 }
 
@@ -153,7 +151,7 @@ void GrantUpgradeCreate::completeInstantBuild(Object& object)
 			(*module)->getCreate()->onBuildComplete();
 }
 
-void GrantUpgradeCreate::grantRetailUpgrade(Bool record)
+void GrantUpgradeCreate::grantRetailUpgrade()
 {
 	Object* object = getObject();
 	const auto* upgrade = TheUpgradeCenter->findUpgrade(getGrantUpgradeCreateModuleData()->m_upgradeName);
@@ -173,8 +171,6 @@ void GrantUpgradeCreate::grantRetailUpgrade(Bool record)
 			return;
 		object->giveUpgrade(upgrade);
 	}
-	if (record)
-		player->getAcademyStats()->recordUpgrade(upgrade, TRUE);
 }
 
 // ------------------------------------------------------------------------------------------------

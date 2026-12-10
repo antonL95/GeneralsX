@@ -41,7 +41,6 @@
 #include "GameClient/FXList.h"
 #include "Common/ModuleFactory.h"
 #include "GameLogic/GameLogic.h"
-#include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/StructureCollapseUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
@@ -264,7 +263,6 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		{
 			m_collapseState = COLLAPSESTATE_DONE;
 			doPhaseStuff(SCPHASE_FINAL, building->getPosition());
-			doCollapseDoneStuff();
 
 			if (d->m_destroyObjectWhenDone)
 			{
@@ -376,18 +374,6 @@ void StructureCollapseUpdate::doPhaseStuff(StructureCollapsePhaseType scphase, c
 			const ObjectCreationList* ocl = v[idx];
 			ObjectCreationList::create(ocl, getObject(), target, nullptr, getObject()->getOrientation() );
 		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-void StructureCollapseUpdate::doCollapseDoneStuff()
-{
-	static NameKeyType key_BoneFXUpdate = NAMEKEY("BoneFXUpdate");
-	BoneFXUpdate *bfxu = (BoneFXUpdate *)getObject()->findUpdateModule(key_BoneFXUpdate);
-	if (bfxu != nullptr)
-	{
-		bfxu->stopAllBoneFX();
 	}
 }
 

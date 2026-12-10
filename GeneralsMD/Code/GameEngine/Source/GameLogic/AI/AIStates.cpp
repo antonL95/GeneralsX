@@ -7559,7 +7559,6 @@ StateReturnType AIGuardState::onEnter()
 		return STATE_FAILURE;
 	return m_guardMachine->setState(AI_GUARD_RETURN);
 
-	obj->getControllingPlayer()->getAcademyStats()->recordGuardAbilityUsed();
 }
 
 //----------------------------------------------------------------------------------------------------------

@@ -119,7 +119,6 @@
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/RetailRingDrop.h"
 #include "GameLogic/RetailSkirmishProbe.h"
-#include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/CreateAHeroSystem.h"
@@ -4931,8 +4930,8 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	{
 		if (Player* player = ThePlayerList->getNthPlayer(j))
 		{
-			tmp.format("[ Player (%d) money: %d, energy: %d | %d ]",
-				j, player->getMoney()->countMoney(), player->getEnergy()->getProduction(), player->getEnergy()->getConsumption());
+			tmp.format("[ Player (%d) money: %d ]",
+				j, player->getMoney()->countMoney());
 
 			xferCRC->xferLogString(tmp);
 		}
@@ -5863,7 +5862,6 @@ void GameLogic::xfer( Xfer *xfer )
 	xfer->xferSnapshot( TheCampaignManager );
 
 	// cave system info
-	xfer->xferSnapshot( TheCaveSystem );
 
 	// is scoring enabled
 	if( version >= 2 )

@@ -322,8 +322,6 @@ protected:
 	void doRadarRevertNormal();
 	void doScreenShake( UnsignedInt intensity );
 	void doModifyBuildableStatus( const AsciiString& objectType, Int buildableStatus );
-	void doSetWarehouseValue( const AsciiString& warehouseName, Int cashValue );
-	void doSetCaveIndex( const AsciiString& caveName, Int caveIndex );
 	void doObjectRadarCreateEvent( const AsciiString& unitName, Int eventType );
 	void doTeamRadarCreateEvent( const AsciiString& teamName, Int eventType );
 	void doSoundEnableType( const AsciiString& soundEventName, Bool enable );

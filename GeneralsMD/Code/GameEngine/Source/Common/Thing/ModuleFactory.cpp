@@ -41,21 +41,18 @@
 #include "Common/ModuleFactory.h"
 #include "Common/INIAudit.h"
 #include "Common/NameKeyGenerator.h"
+#include "Common/StableTextHash.h"
 
 // behavior includes
 #include "GameLogic/Module/AutoHealBehavior.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
-#include "GameLogic/Module/BridgeScaffoldBehavior.h"
-#include "GameLogic/Module/BridgeTowerBehavior.h"
 #include "GameLogic/Module/BezierProjectileBehavior.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/InstantDeathBehavior.h"
 #include "GameLogic/Module/SlowDeathBehavior.h"
 #include "GameLogic/Module/RetailSlowDeath.h"
-#include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/OpenContain.h"
-#include "GameLogic/Module/HealContain.h"
 #include "GameLogic/Module/GarrisonContain.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailHordeTransport.h"
@@ -65,33 +62,25 @@
 #include "GameLogic/Module/SlaughterHordeContain.h"
 #include "GameLogic/Module/AutoPickUpUpdate.h"
 #include "GameLogic/Module/ExperienceModules.h"
-#include "GameLogic/Module/RiderChangeContain.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/TunnelContain.h"
-#include "GameLogic/Module/PropagandaTowerBehavior.h"
 #include "GameLogic/Module/FireWeaponWhenDamagedBehavior.h"
 #include "GameLogic/Module/FireWeaponWhenDeadBehavior.h"
 #include "GameLogic/Module/PoisonedBehavior.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
-#include "GameLogic/Module/SupplyWarehouseCripplingBehavior.h"
 
 // die includes
 #include "GameLogic/Module/CreateCrateDie.h"
 #include "GameLogic/Module/CreateObjectDie.h"
 #include "GameLogic/Module/DamageFilteredCreateObjectDie.h"
-#include "GameLogic/Module/CrushDie.h"
 #include "GameLogic/Module/DestroyDie.h"
 #include "GameLogic/Module/FXListDie.h"
 #include "GameLogic/Module/RebuildHoleExposeDie.h"
-#include "GameLogic/Module/SpecialPowerCompletionDie.h"
 #include "GameLogic/Module/UpgradeDie.h"
 #include "GameLogic/Module/KeepObjectDie.h"
 
 // logic update includes
 #include "GameLogic/Module/AIUpdate.h"
-#include "GameLogic/Module/AssistedTargetingUpdate.h"
-#include "GameLogic/Module/BoneFXUpdate.h"
-#include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/DynamicShroudClearingRangeUpdate.h"
@@ -99,26 +88,16 @@
 #include "GameLogic/Module/FireWeaponUpdate.h"
 #include "GameLogic/Module/ClickReactionBehavior.h"
 #include "GameLogic/Module/FlammableUpdate.h"
-#include "GameLogic/Module/FloatUpdate.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
-#include "GameLogic/Module/AssaultTransportAIUpdate.h"
-#include "GameLogic/Module/HeightDieUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
-#include "GameLogic/Module/AutoFindHealingUpdate.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
-#include "GameLogic/Module/DemoTrapUpdate.h"
-#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
-#include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Module/AutoDepositUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
-#include "GameLogic/Module/ProneUpdate.h"
 #include "GameLogic/Module/QueueProductionExitUpdate.h"
-#include "GameLogic/Module/RadarUpdate.h"
-#include "GameLogic/Module/RepairDockUpdate.h"
 #include "GameLogic/Module/SlavedUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/RotwkParseOnlyModules.h"
@@ -146,17 +125,13 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpawnPointProductionExitUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
-#include "GameLogic/Module/HijackerUpdate.h"
 #include "GameLogic/Module/StructureCollapseUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
 #include "GameLogic/Module/RubbleRiseUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
 #include "GameLogic/Module/SupplyCenterProductionExitUpdate.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/ToppleUpdate.h"
-#include "GameLogic/Module/TransportAIUpdate.h"
-#include "GameLogic/Module/WanderAIUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
 
 // upgrade includes
@@ -164,40 +139,28 @@
 #include "GameLogic/Module/CommandSetUpgrade.h"
 #include "GameLogic/Module/LocomotorSetUpgrade.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
-#include "GameLogic/Module/RadarUpgrade.h"
 #include "GameLogic/Module/ModelConditionUpgrade.h"
 #include "GameLogic/Module/RemoveUpgradeUpgrade.h"
 #include "GameLogic/Module/StatusBitsUpgrade.h"
 #include "GameLogic/Module/SubObjectsUpgrade.h"
-#include "GameLogic/Module/StealthUpgrade.h"
 #include "GameLogic/Module/UnpauseSpecialPowerUpgrade.h"
-#include "GameLogic/Module/WeaponBonusUpgrade.h"
 #include "GameLogic/Module/WeaponSetUpgrade.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
-#include "GameLogic/Module/ExperienceScalarUpgrade.h"
 #include "GameLogic/Module/MaxHealthUpgrade.h"
 
 // create includes
 #include "GameLogic/Module/LockWeaponCreate.h"
 #include "GameLogic/Module/SupplyCenterCreate.h"
-#include "GameLogic/Module/SupplyWarehouseCreate.h"
 #include "GameLogic/Module/GrantUpgradeCreate.h"
-#include "GameLogic/Module/PreorderCreate.h"
-#include "GameLogic/Module/SpecialPowerCreate.h"
 
 // damage includes
-#include "GameLogic/Module/BoneFXDamage.h"
 #include "GameLogic/Module/TransitionDamageFX.h"
 
 // collide includes
 #include "GameLogic/Module/AODCrushCollide.h"
-#include "GameLogic/Module/FireWeaponCollide.h"
 #include "GameLogic/Module/SquishCollide.h"
 
-#include "GameLogic/Module/HealCrateCollide.h"
-#include "GameLogic/Module/MoneyCrateCollide.h"
 #include "GameLogic/Module/SalvageCrateCollide.h"
-#include "GameLogic/Module/ShroudCrateCollide.h"
 #include "GameLogic/Module/UnitCrateCollide.h"
 #include "GameLogic/Module/VeterancyCrateCollide.h"
 
@@ -221,7 +184,6 @@
 
 // special power modules
 #include "GameLogic/Module/CashHackSpecialPower.h"
-#include "GameLogic/Module/DefectorSpecialPower.h"
 #include "GameLogic/Module/OCLSpecialPower.h"
 #include "GameLogic/Module/AISpecialPowerUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -238,7 +200,6 @@
 // (none)
 
 // client update includes
-#include "GameClient/Module/AnimatedParticleSysBoneClientUpdate.h"
 #include "GameClient/Module/SwayClientUpdate.h"
 #include "GameClient/Module/BeaconClientUpdate.h"
 #include "GameClient/Module/EvaAnnounceClientCreate.h"
@@ -285,8 +246,6 @@ void ModuleFactory::init()
 	// behavior modules
 	addModule( AutoHealBehavior );
 	addModule( BridgeBehavior );
-	addModule( BridgeScaffoldBehavior );
-	addModule( BridgeTowerBehavior );
 	addModule( DumbProjectileBehavior );
 	addModule( PhysicsBehavior );
 	addModule( InstantDeathBehavior );
@@ -294,9 +253,7 @@ void ModuleFactory::init()
 	addModule( ClearanceTestingSlowDeathBehavior );
 	addModule( GiantBirdSlowDeathBehavior );
 	addModule( ShipSlowDeathBehavior );
-	addModule( CaveContain );
 	addModule( OpenContain );
-	addModule( HealContain );
 	addModule( GarrisonContain );
 	addModule( TransportContain );
 	addModule( HordeContain );
@@ -319,39 +276,30 @@ void ModuleFactory::init()
 	addModule( BannerCarrierUpdate );
 	addModule( HorseHordeContain );
 	addModule( AODHordeContain );
-	addModule( RiderChangeContain );
 	addModule( TunnelContain );
-	addModule( PropagandaTowerBehavior );
 	addModule( FireWeaponWhenDamagedBehavior );
 	addModule( FireWeaponWhenDeadBehavior );
 	addModule( PoisonedBehavior );
 	addModule( RebuildHoleBehavior );
-	addModule( SupplyWarehouseCripplingBehavior );
 	addModule( SpawnBehavior );
 
 	// die modules
 	addModule( DestroyDie );
 	addModule( FXListDie );
-	addModule( CrushDie );
 	addModule( CreateCrateDie );
 	addModule( CreateObjectDie );
-	addModule( SpecialPowerCompletionDie );
 	addModule( RebuildHoleExposeDie );
 	addModule( UpgradeDie );
 	addModule( KeepObjectDie );
 
 	// update modules
-	addModule( AssistedTargetingUpdate );
-	addModule( AutoFindHealingUpdate );
 	addModule( StealthDetectorUpdate );
 	addModule( StealthUpdate );
 	addModule( DeletionUpdate );
 	addModule( DynamicShroudClearingRangeUpdate );
 	addModule( DeployStyleAIUpdate );
-	addModule( AssaultTransportAIUpdate );
 	addModule( ToppleUpdate );
 	addModule( LifetimeUpdate );
-	addModule( RadiusDecalUpdate );
 	addModule( AutoDepositUpdate );
 	addModule( FireSpreadUpdate );
 	addModule( FireWeaponUpdate );
@@ -359,18 +307,12 @@ void ModuleFactory::init()
 	addModule( OilSpillUpdate );
 	addModule( DamageFilteredCreateObjectDie );
 	addModule( FlammableUpdate );
-	addModule( FloatUpdate );
-	addModule( HeightDieUpdate );
 	addModule( AIUpdateInterface );
 	addModule( SupplyTruckAIUpdate );
 	addModule( LaserUpdate );
 	addModule( CommandButtonHuntUpdate );
-	addModule( DemoTrapUpdate );
-	addModule( BattlePlanUpdate );
 	addModule( ProjectileStreamUpdate );
 	addModule( QueueProductionExitUpdate );
-	addModule( RepairDockUpdate );
-	addModule( DefaultProductionExitUpdate );
 	addModule( SpawnPointProductionExitUpdate );
 	addModule( SlavedUpdate );
 	addModule( OCLUpdate );
@@ -472,17 +414,10 @@ void ModuleFactory::init()
 	addModule( AutoAbilityBehavior );
 	addModule( SupplyCenterProductionExitUpdate );
 	addModule( SupplyCenterDockUpdate );
-	addModule( SupplyWarehouseDockUpdate );
 	addModule( DozerAIUpdate );
 	addModule( ProductionUpdate );
-	addModule( ProneUpdate );
-	addModule( HijackerUpdate );
 	addModule( StructureToppleUpdate );
 	addModule( StructureCollapseUpdate );
-	addModule( BoneFXUpdate );
-	addModule( RadarUpdate );
-	addModule( TransportAIUpdate );
-	addModule( WanderAIUpdate );
 	addModule( WorkerAIUpdate );
 
 	// upgrade modules
@@ -491,39 +426,26 @@ void ModuleFactory::init()
 	addModule( CommandSetUpgrade );
 	addModule( StatusBitsUpgrade );
 	addModule( SubObjectsUpgrade );
-	addModule( StealthUpgrade );
-	addModule( RadarUpgrade );
 	addModule( LocomotorSetUpgrade );
 	addModuleInternal(RetailObjectCreationUpgrade::friend_newModuleInstance, RetailObjectCreationUpgrade::friend_newModuleData,
 		RetailObjectCreationUpgrade::getModuleType(), "ObjectCreationUpgrade", RetailObjectCreationUpgrade::getInterfaceMask());
 	addModule( ModelConditionUpgrade );
 	addModule(RemoveUpgradeUpgrade);
 	addModule( UnpauseSpecialPowerUpgrade );
-	addModule( WeaponBonusUpgrade );
 	addModule( WeaponSetUpgrade );
-	addModule( WeaponBonusUpgrade );
-	addModule( ExperienceScalarUpgrade );
 	addModule( MaxHealthUpgrade );
 
 	// create modules
 	addModule( LockWeaponCreate );
-	addModule( PreorderCreate );
 	addModule( SupplyCenterCreate );
-	addModule( SupplyWarehouseCreate );
-	addModule( SpecialPowerCreate );
 	addModule( GrantUpgradeCreate );
 
 	// damage modules
-	addModule( BoneFXDamage );
 	addModule( TransitionDamageFX );
 
 	// collide modules
-	addModule( FireWeaponCollide );
 	addModule( SquishCollide );
 
-	addModule( HealCrateCollide );
-	addModule( MoneyCrateCollide );
-	addModule( ShroudCrateCollide );
 	addModule( UnitCrateCollide );
 	addModule( VeterancyCrateCollide );
 	addModule( SalvageCrateCollide );
@@ -545,7 +467,6 @@ void ModuleFactory::init()
 
 	// special power modules
 	addModule( CashHackSpecialPower );
-	addModule( DefectorSpecialPower );
 	addModule( OCLSpecialPower );
 	addModule( SpecialPowerModule );
 	addModule( HordeDispatchSpecialPower );
@@ -570,7 +491,6 @@ void ModuleFactory::init()
 	// (none)
 
 	// client update modules
-	addModule( AnimatedParticleSysBoneClientUpdate );
 	addModule( SwayClientUpdate );
 	addModule( BeaconClientUpdate );
 	addModule( EvaAnnounceClientCreate );
@@ -604,6 +524,7 @@ ModuleData* ModuleFactory::newModuleDataFromINI(INI* ini, const AsciiString& nam
 	{
 		ModuleData* md = (*moduleTemplate->m_createDataProc)(ini);
 		md->setModuleTagNameKey( NAMEKEY( moduleTag ) );
+		md->setModuleTagTextHash( StableTextHash( moduleTag.str() ) );
 		m_moduleDataList.push_back(md);
 		return md;
 	}

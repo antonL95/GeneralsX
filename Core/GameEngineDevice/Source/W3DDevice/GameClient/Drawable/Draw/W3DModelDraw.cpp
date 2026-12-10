@@ -2722,7 +2722,7 @@ VisualRandomSeed& W3DModelDraw::animationSeed()
 	const DrawableID id = getDrawable()->getID();
 	if (!m_animationSeedReady || m_animationSeedDrawableID != id)
 	{
-		const std::uint32_t key = static_cast<std::uint32_t>(id) * 0x9E3779B1u ^ static_cast<std::uint32_t>(getModuleTagNameKey());
+		const std::uint32_t key = static_cast<std::uint32_t>(id) * 0x9E3779B1u ^ getW3DModelDrawModuleData()->getModuleTagTextHash();
 		m_animationSeed = MakeVisualRandomSeed(VisualRandomStream::ModelAnim, key);
 		m_animationSeedDrawableID = id;
 		m_animationSeedReady = TRUE;

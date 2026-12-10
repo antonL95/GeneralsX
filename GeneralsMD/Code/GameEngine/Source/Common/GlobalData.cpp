@@ -440,9 +440,9 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 	{ "MinDistFromEdgeOfMapForBuild",	 INI::parseReal,				nullptr,			offsetof( GlobalData, m_MinDistFromEdgeOfMapForBuild ) },
 	{ "SupplyBuildBorder",	 INI::parseReal,				nullptr,			offsetof( GlobalData, m_SupplyBuildBorder ) },
 	{ "AllowedHeightVariationForBuilding", INI::parseReal,nullptr,			offsetof( GlobalData, m_allowedHeightVariationForBuilding ) },
-	{ "MinLowEnergyProductionSpeed",INI::parseReal,				nullptr,			offsetof( GlobalData, m_MinLowEnergyProductionSpeed ) },
-	{ "MaxLowEnergyProductionSpeed",INI::parseReal,				nullptr,			offsetof( GlobalData, m_MaxLowEnergyProductionSpeed ) },
-	{ "LowEnergyPenaltyModifier",		INI::parseReal,				nullptr,			offsetof( GlobalData, m_LowEnergyPenaltyModifier ) },
+	{ "MinLowEnergyProductionSpeed",	[](INI* ini, void*, void*, const void*) { Real ignored; INI::parseReal(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "MaxLowEnergyProductionSpeed",	[](INI* ini, void*, void*, const void*) { Real ignored; INI::parseReal(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "LowEnergyPenaltyModifier",	[](INI* ini, void*, void*, const void*) { Real ignored; INI::parseReal(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
 	{ "MultipleFactory",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_MultipleFactory ) },
 	{ "RefundPercent",							INI::parsePercentToReal,			nullptr,			offsetof( GlobalData, m_RefundPercent ) },
 
@@ -554,9 +554,9 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 
 	{ "HotKeyTextColor",										INI::parseColorInt,					nullptr,	offsetof( GlobalData, m_hotKeyTextColor ) },
 
-	{ "PowerBarBase",												INI::parseInt,							nullptr,	offsetof( GlobalData, m_powerBarBase) },
-	{ "PowerBarIntervals",									INI::parseReal,							nullptr,	offsetof( GlobalData, m_powerBarIntervals) },
-	{ "PowerBarYellowRange",								INI::parseInt,							nullptr,	offsetof( GlobalData, m_powerBarYellowRange) },
+	{ "PowerBarBase",	[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "PowerBarIntervals",	[](INI* ini, void*, void*, const void*) { Real ignored; INI::parseReal(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "PowerBarYellowRange",	[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
 	{ "UnlookPersistDuration",							INI::parseDurationUnsignedInt, nullptr, offsetof( GlobalData, m_unlookPersistDuration) },
 
 	{ "NetworkFPSHistoryLength", INI::parseInt, nullptr, offsetof(GlobalData, m_networkFPSHistoryLength) },
@@ -981,9 +981,6 @@ GlobalData::GlobalData()
 	m_MinDistFromEdgeOfMapForBuild = 0.0f;
 	m_SupplyBuildBorder = 0.0f;
 	m_allowedHeightVariationForBuilding = 0.0f;
-	m_MinLowEnergyProductionSpeed = 0.0f;
-	m_MaxLowEnergyProductionSpeed = 0.0f;
-	m_LowEnergyPenaltyModifier = 0.0f;
 	m_MultipleFactory = 0.0f;
 	m_RefundPercent = 0.0f;
 
@@ -1036,9 +1033,6 @@ GlobalData::GlobalData()
 	m_taintAlpha = 0;
 	m_elvenWoodColor.setFromInt( 0x00FFFFFF );
 
-	m_powerBarBase = 7;
-	m_powerBarIntervals = 3;
-	m_powerBarYellowRange = 5;
 	m_displayGamma = 1.0f;	//ramp that does nothing
 
 	m_standardPublicBones.clear();

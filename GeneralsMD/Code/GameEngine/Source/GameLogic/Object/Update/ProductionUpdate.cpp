@@ -1021,7 +1021,6 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 						if (!d->m_giveNoXP)
 							ExperienceLevelStore::awardProductionExperience(creationBuilding, newObj->getTemplate()->friend_getBuildCost());
 
-						creationBuilding->getControllingPlayer()->getAcademyStats()->recordProduction( newObj, creationBuilding );
 
 						//We created one guy, but we may want to do more so we should stay in this node of production.
 						// This is last so the voice check can easily check for "first" guy
@@ -1098,7 +1097,6 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			us->giveUpgrade( upgrade );
 		}
 
-		player->getAcademyStats()->recordUpgrade( upgrade, FALSE );
 
 		//Also mark the UI dirty -- incase object with upgrade cameo is selected.
 		Drawable *draw = TheInGameUI->getFirstSelectedDrawable();

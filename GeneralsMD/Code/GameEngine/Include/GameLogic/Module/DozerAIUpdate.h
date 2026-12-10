@@ -159,8 +159,6 @@ public:
 
 	// repairing
 	virtual Bool canAcceptNewRepair( Object *obj ) = 0;
-	virtual void createBridgeScaffolding( Object *bridgeTower ) = 0;
-	virtual void removeBridgeScaffolding( Object *bridgeTower ) = 0;
 
 	virtual void startBuildingSound( const AudioEventRTS *sound, ObjectID constructionSiteID ) = 0;
 	virtual void finishBuildingSound() = 0;
@@ -267,8 +265,6 @@ public:
 
 	// repairing
 	virtual Bool canAcceptNewRepair( Object *obj ) override;
-	virtual void createBridgeScaffolding( Object *bridgeTower ) override;
-	virtual void removeBridgeScaffolding( Object *bridgeTower ) override;
 
 	virtual void startBuildingSound( const AudioEventRTS *sound, ObjectID constructionSiteID ) override;
 	virtual void finishBuildingSound() override;

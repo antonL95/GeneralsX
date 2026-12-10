@@ -621,9 +621,6 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 					obj->setTeam( ThePlayerList->getNeutralPlayer()->getDefaultTeam() );
 				}
 
-				//We don't care which team sniped the vehicle... we use this information to flag whether or not
-				//we captured a vehicle.
-	      ThePlayerList->getNeutralPlayer()->getAcademyStats()->recordVehicleSniped();
 			}
 			alreadyHandled = TRUE;
 			allowModifier = FALSE;
@@ -658,7 +655,6 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 								damager->scoreTheKill( thingToKill );
 							thingToKill->kill();
 							++numKilled;
-							thingToKill->getControllingPlayer()->getAcademyStats()->recordClearedGarrisonedBuilding();
 						}
 					}
 

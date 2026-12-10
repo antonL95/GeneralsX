@@ -114,7 +114,6 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
-#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/VictoryConditions.h"
 
@@ -173,51 +172,6 @@ static void findClosestKindOf( Object *obj, void *userData )
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-#ifdef DEBUG_CRC
-#define CRCDUMPBATTLEPLANBONUSES(x,y,z) dumpBattlePlanBonuses(x, #x, y, z, __FILE__, __LINE__, FALSE)
-#define DUMPBATTLEPLANBONUSES(x,y,z) dumpBattlePlanBonuses(x, #x, y, z, __FILE__, __LINE__, TRUE)
-AsciiString kindofMaskAsAsciiString(KindOfMaskType m)
-{
-	AsciiString s;
-	const char* const* kindofNames = KindOfMaskType::getBitNames();
-	for (Int i=KINDOF_FIRST; i<KINDOF_COUNT; ++i)
-	{
-		if (m.test(i))
-		{
-			if (s.isNotEmpty())
-				s.concat("|");
-			s.concat(kindofNames[i]);
-		}
-	}
-	if (s.isEmpty())
-		s = "KINDOF_INVALID";
-	return s;
-}
-void dumpBattlePlanBonuses(const BattlePlanBonusesData *b, AsciiString name, const Player *p, const Object *o, AsciiString fname, Int line, Bool doDebugLog)
-{
-	CRCDEBUG_LOG(("dumpBattlePlanBonuses() %s:%d %s\n  Player %d(%ls) object %d(%s) armor:%g/%8.8X bombardment:%d, holdTheLine:%d, searchAndDestroy:%d sight:%g/%8.8X, valid:%s invalid:%s",
-		fname.str(), line, name.str(),
-		(p)?p->getPlayerIndex():-1, (p)?((Player *)p)->getPlayerDisplayName().str():L"<No Name>", (o)?o->getID():-1, (o)?o->getTemplate()->getName().str():"<No Name>",
-		b->m_armorScalar, AS_INT(b->m_armorScalar),
-		b->m_bombardment, b->m_holdTheLine, b->m_searchAndDestroy,
-		b->m_sightRangeScalar, AS_INT(b->m_sightRangeScalar),
-		kindofMaskAsAsciiString(b->m_validKindOf).str(),
-		kindofMaskAsAsciiString(b->m_invalidKindOf).str()));
-	if (!doDebugLog)
-		return;
-	DEBUG_LOG(("dumpBattlePlanBonuses() %s:%d %s\n  Player %d(%ls) object %d(%s) armor:%g/%8.8X bombardment:%d, holdTheLine:%d, searchAndDestroy:%d sight:%g/%8.8X, valid:%s invalid:%s",
-		fname.str(), line, name.str(),
-		(p)?p->getPlayerIndex():-1, (p)?((Player *)p)->getPlayerDisplayName().str():L"<No Name>", (o)?o->getID():-1, (o)?o->getTemplate()->getName().str():"<No Name>",
-		b->m_armorScalar, AS_INT(b->m_armorScalar),
-		b->m_bombardment, b->m_holdTheLine, b->m_searchAndDestroy,
-		b->m_sightRangeScalar, AS_INT(b->m_sightRangeScalar),
-		kindofMaskAsAsciiString(b->m_validKindOf).str(),
-		kindofMaskAsAsciiString(b->m_invalidKindOf).str()));
-}
-#else
-#define DUMPBATTLEPLANBONUSES(x,y,z)
-#define CRCDUMPBATTLEPLANBONUSES(x,y,z)
-#endif // DEBUG_CRC
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -333,12 +287,8 @@ Player::Player( Int playerIndex )
 	m_radarCount = 0;
 	m_disableProofRadarCount = 0;
 	m_radarDisabled = FALSE;
-	m_bombardBattlePlans = 0;
-	m_holdTheLineBattlePlans = 0;
-	m_searchAndDestroyBattlePlans = 0;
 	m_tunnelSystem = nullptr;
 	m_playerTemplate = nullptr;
-	m_battlePlanBonuses = nullptr;
 	m_skillPointsModifier = 1.0f;
 	m_canBuildUnits = TRUE;
 	m_canBuildBase  = TRUE;
@@ -389,16 +339,10 @@ void Player::init(const PlayerTemplate* pt)
 	m_disableProofRadarCount = 0;
 	m_radarDisabled = FALSE;
 
-	m_bombardBattlePlans = 0;
-	m_holdTheLineBattlePlans = 0;
-	m_searchAndDestroyBattlePlans = 0;
 
-	deleteInstance(m_battlePlanBonuses);
-	m_battlePlanBonuses = nullptr;
 
 	deleteUpgradeList();
 
-	m_energy.init(this);
 	m_stats.init();
 
 	deleteInstance(m_pBuildList);
@@ -533,7 +477,6 @@ void Player::init(const PlayerTemplate* pt)
 		deleteInstance(tof);
 	}
 
-	getAcademyStats()->init( this );
 
 	//Always off at the beginning of a game! Only GameLogic::update has
 	//the power to turn it on. Don't want to cause desyncs!
@@ -568,8 +511,6 @@ Player::~Player()
 	deleteInstance(m_currentSelection);
 	m_currentSelection = nullptr;
 
-	deleteInstance(m_battlePlanBonuses);
-	m_battlePlanBonuses = nullptr;
 }
 
 //=============================================================================
@@ -729,15 +670,6 @@ void Player::update()
 			team->updateGenericScripts();
 		}
 	}
-
-	if( m_energy.getPowerSabotagedTillFrame() != 0 && TheGameLogic->getFrame() > m_energy.getPowerSabotagedTillFrame() )
-	{
-		m_energy.setPowerSabotagedTillFrame( 0 ); //Tells us we're no longer sabotaged for above check.
-		onPowerBrownOutChange( !m_energy.hasSufficientPower() );
-	}
-
-	//Update the academy stats (this only checks applicable things that require a polling method)
-	getAcademyStats()->update();
 
 	//Kris: August 25, 2003 (DAY OF CODE LOCK -- NO NEW FEATURES, REALLY!)
 	if( ThePlayerList->getLocalPlayer() == this )
@@ -1096,12 +1028,6 @@ void Player::becomingTeamMember(Object *obj, Bool yes)
 	if (!obj)
 		return;
 
-	// energy production/consumption hooks, note we ignore things that are UNDER_CONSTRUCTION
-	if( !obj->getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
-	{
-		obj->friend_adjustPowerForPlayer(yes);
-	}
-
 	// when we capture a building, we need to see if there's an AutoDepositUpdate hooked to it,
 	// if so, award the cash bonus
 	if(this != ThePlayerList->getNeutralPlayer() && yes)
@@ -1112,21 +1038,6 @@ void Player::becomingTeamMember(Object *obj, Bool yes)
 			adu->awardInitialCaptureBonus( this );
 		}
 	}
-
-	if( getNumBattlePlansActive() > 0 && obj->areModulesReady() )
-	{
-		if( yes )
-		{
-			//We are entering a team with active battle plans so add it's bonuses now
-			applyBattlePlanBonusesForObject( obj );
-		}
-		else
-		{
-			//We are leaving a team with active battle plans so remove them now.
-			removeBattlePlanBonusesForObject( obj );
-		}
-	}
-
 
 	if (obj->isKindOf(KINDOF_DOZER) &&
 			obj->getAIUpdateInterface() &&
@@ -1728,7 +1639,6 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
 		m_scoreKeeper.addMoneySpent(structure->getTemplate()->calcCostToBuild(this));
 	}
 
-	structure->friend_adjustPowerForPlayer(TRUE);
 
 	// ai notification callback
 	if( m_ai )
@@ -2877,7 +2787,6 @@ Bool Player::attemptToPurchaseScience(ScienceType science)
 	if (RetailSkirmishProbe::enabled())
 		RetailSkirmishProbe::purchase(*this, TheScienceStore->getInternalNameForScience(science));
 
-	getAcademyStats()->recordGeneralsPointsSpent( cost );
 
 	if( ThePlayerList && TheControlBar && ThePlayerList->getLocalPlayer() == this )
 	{
@@ -3457,78 +3366,6 @@ Bool Player::okToPlayRadarEdgeSound()
 }
 
 //-------------------------------------------------------------------------------------------------
-/** The parameter object has just acquired a radar */
-//-------------------------------------------------------------------------------------------------
-void Player::addRadar( Bool disableProof )
-{
-	Bool hadRadar = hasRadar();
-
-	// increment count
-	++m_radarCount;
-
-	if( disableProof )
-		++m_disableProofRadarCount;// Disable proof is also in the normal refcount
-
-	if( !hadRadar && hasRadar()	&& okToPlayRadarEdgeSound() )
-	{
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOnlineSound;
-		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheGameLogic->playSound(soundToPlay);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-/** The parameter object has is taking its radar away from the player */
-//-------------------------------------------------------------------------------------------------
-void Player::removeRadar( Bool disableProof )
-{
-	Bool hadRadar = hasRadar();
-
-	// decrement count
-	DEBUG_ASSERTCRASH( m_radarCount > 0, ("removeRadar: An Object is taking its radar away, but the player radar count says they don't have radar!") );
-	--m_radarCount;
-
-	if( disableProof )
-		--m_disableProofRadarCount;// Disable proof is also in the normal refcount
-
-	if( hadRadar && !hasRadar()	&& okToPlayRadarEdgeSound() )
-	{
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOfflineSound;
-		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheGameLogic->playSound(soundToPlay);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-void Player::disableRadar()
-{
-	Bool hadRadar = hasRadar();
-	m_radarDisabled = TRUE;
-
-	if( hadRadar &&
-		!hasRadar() && okToPlayRadarEdgeSound() )
-	{
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOfflineSound;
-		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheGameLogic->playSound(soundToPlay);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-void Player::enableRadar()
-{
-	Bool hadRadar = hasRadar();
-	m_radarDisabled = FALSE;
-
-	if( !hadRadar && hasRadar() && okToPlayRadarEdgeSound() )
-	{
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_radarOnlineSound;
-		soundToPlay.setPlayerIndex(getPlayerIndex());
-		TheGameLogic->playSound(soundToPlay);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 Bool Player::hasRadar() const
 {
@@ -3537,33 +3374,6 @@ Bool Player::hasRadar() const
 
 	// Otherwise, check if I actually do have it.
 	return m_radarCount > 0;
-}
-
-//-------------------------------------------------------------------------------------------------
-//------------------------------------------------------------------------------------------------
-static void doPowerDisable( Object *obj, void *userData )
-{
-	Bool disabling = *((Bool*)userData);
-	if( obj && obj->isKindOf(KINDOF_POWERED) )
-	{
-		if( disabling )
-			obj->setDisabled( DISABLED_UNDERPOWERED ); //set disabled has a pauseAllSpecialPowers that prevents double pausing
-		else
-			obj->clearDisabled( DISABLED_UNDERPOWERED );
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-void Player::onPowerBrownOutChange( Bool brownOut )
-{
-	// Everything that changes due to Player's power supply goes in here.
-	if( brownOut )
-		disableRadar();
-	else
-		enableRadar(); //This doesn't give radar necessarily, it just removes the restriction
-
-	iterateObjects( doPowerDisable, &brownOut );// This function is so cool.
 }
 
 
@@ -3697,264 +3507,6 @@ void Player::friend_applyDifficultyBonusesForObject(Object* obj, Bool apply) con
 
 }
 
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-Bool Player::doesObjectQualifyForBattlePlan( Object *obj ) const
-{
-	if( m_battlePlanBonuses && obj )
-	{
-		if( obj->isAnyKindOf( m_battlePlanBonuses->m_validKindOf ) )
-		{
-			if( !obj->isAnyKindOf( m_battlePlanBonuses->m_invalidKindOf ) )
-			{
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-//-------------------------------------------------------------------------------------------------
-void Player::changeBattlePlan( BattlePlanStatus plan, Int delta, const BattlePlanBonusesData *bonus )
-{
-	DUMPBATTLEPLANBONUSES(bonus, this, nullptr);
-	Bool addBonus = false;
-	Bool removeBonus = false;
-	switch( plan )
-	{
-		case PLANSTATUS_BOMBARDMENT:
-		{
-			m_bombardBattlePlans += delta;
-			if( m_bombardBattlePlans == 1 && delta == 1 )
-			{
-				addBonus = true;
-			}
-			else if( m_bombardBattlePlans == 0 && delta == -1 )
-			{
-				removeBonus = true;
-			}
-			break;
-		}
-		case PLANSTATUS_HOLDTHELINE:
-		{
-			m_holdTheLineBattlePlans += delta;
-			if( m_holdTheLineBattlePlans == 1 && delta == 1 )
-			{
-				addBonus = true;
-			}
-			else if( m_holdTheLineBattlePlans == 0 && delta == -1 )
-			{
-				removeBonus = true;
-			}
-			break;
-		}
-		case PLANSTATUS_SEARCHANDDESTROY:
-		{
-			m_searchAndDestroyBattlePlans += delta;
-			if( m_searchAndDestroyBattlePlans == 1 && delta == 1 )
-			{
-				addBonus = true;
-			}
-			else if( m_searchAndDestroyBattlePlans == 0 && delta == -1 )
-			{
-				removeBonus = true;
-			}
-			break;
-		}
-	}
-	if( addBonus )
-	{
-		applyBattlePlanBonusesForPlayerObjects( bonus );
-	}
-	else if( removeBonus )
-	{
-		//First, inverse the bonuses
-		BattlePlanBonusesData invertedBonus = *bonus;
-
-		invertedBonus.m_armorScalar = 1.0f / std::max(bonus->m_armorScalar, 0.01f);
-		invertedBonus.m_sightRangeScalar = 1.0f / std::max(bonus->m_sightRangeScalar, 0.01f);
-		if (invertedBonus.m_bombardment > 0)
-		{
-			invertedBonus.m_bombardment = -1;
-		}
-		if (invertedBonus.m_holdTheLine > 0)
-		{
-			invertedBonus.m_holdTheLine = -1;
-		}
-		if (invertedBonus.m_searchAndDestroy > 0)
-		{
-			invertedBonus.m_searchAndDestroy = -1;
-		}
-
-		applyBattlePlanBonusesForPlayerObjects(&invertedBonus);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-Int Player::getBattlePlansActiveSpecific( BattlePlanStatus plan ) const
-{
-	switch( plan )
-	{
-		case PLANSTATUS_BOMBARDMENT:
-		{
-			return m_bombardBattlePlans;
-		}
-		case PLANSTATUS_HOLDTHELINE:
-		{
-			return m_holdTheLineBattlePlans;
-		}
-		case PLANSTATUS_SEARCHANDDESTROY:
-		{
-			return m_searchAndDestroyBattlePlans;
-		}
-	}
-	return 0;
-}
-
-//------------------------------------------------------------------------------------------------
-static void localApplyBattlePlanBonusesToObject( Object *obj, void *userData )
-{
-	const BattlePlanBonusesData* bonus = static_cast<const BattlePlanBonusesData*>(userData);
-	Object *objectToValidate = obj;
-	Object *objectToModify = obj;
-
-	DEBUG_LOG(("localApplyBattlePlanBonusesToObject() - looking at object %d (%s)",
-		(objectToValidate)?objectToValidate->getID():INVALID_ID,
-		(objectToValidate)?objectToValidate->getTemplate()->getName().str():"<No Object>"));
-
-	//First check if the obj is a projectile -- if so split the
-	//object so that the producer is validated, not the projectile.
-	Bool isProjectile = obj->isKindOf( KINDOF_PROJECTILE );
-	if( isProjectile )
-	{
-		objectToValidate = TheGameLogic->findObjectByID( obj->getProducerID() );
-		DEBUG_LOG(("Object is a projectile - looking at object %d (%s) instead",
-			(objectToValidate)?objectToValidate->getID():INVALID_ID,
-			(objectToValidate)?objectToValidate->getTemplate()->getName().str():"<No Object>"));
-	}
-	if( objectToValidate && objectToValidate->isAnyKindOf( bonus->m_validKindOf ) )
-	{
-		DEBUG_LOG(("Is valid kindof"));
-		if( !objectToValidate->isAnyKindOf( bonus->m_invalidKindOf ) )
-		{
-			DEBUG_LOG(("Is not invalid kindof"));
-			//Quite the trek eh? Now we can apply the bonuses!
-			if( !isProjectile )
-			{
-				DEBUG_LOG(("Is not projectile.  Armor scalar is %g", bonus->m_armorScalar));
-				//Really important to not apply certain bonuses like health augmentation to projectiles!
-				if( bonus->m_armorScalar != 1.0f )
-				{
-					BodyModuleInterface *body = objectToModify->getBodyModule();
-					body->applyDamageScalar( bonus->m_armorScalar );
-					CRCDEBUG_LOG(("Applying armor scalar of %g (%8.8X) to object %d (%ls) owned by player %d",
-						bonus->m_armorScalar, AS_INT(bonus->m_armorScalar), objectToModify->getID(),
-						objectToModify->getTemplate()->getDisplayName().str(),
-						objectToModify->getControllingPlayer()->getPlayerIndex()));
-					DEBUG_LOG(("After apply, armor scalar is %g", body->getDamageScalar()));
-				}
-				if( bonus->m_sightRangeScalar != 1.0f )
-				{
-					objectToModify->setVisionRange( obj->getVisionRange() * bonus->m_sightRangeScalar );
-					objectToModify->setShroudClearingRange( obj->getShroudClearingRange() * bonus->m_sightRangeScalar );
-				}
-			}
-
-			if( bonus->m_bombardment > 0 )
-			{
-				objectToModify->setWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_BOMBARDMENT );
-			}
-			else
-			{
-				objectToModify->clearWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_BOMBARDMENT );
-			}
-			if( bonus->m_holdTheLine > 0 )
-			{
-				objectToModify->setWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_HOLDTHELINE );
-			}
-			else
-			{
-				objectToModify->clearWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_HOLDTHELINE );
-			}
-			if( bonus->m_searchAndDestroy > 0 )
-			{
-				objectToModify->setWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_SEARCHANDDESTROY );
-			}
-			else
-			{
-				objectToModify->clearWeaponBonusCondition( WEAPONBONUSCONDITION_BATTLEPLAN_SEARCHANDDESTROY );
-			}
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-//New object or converted object gaining our current battle plan bonuses.
-//-------------------------------------------------------------------------------------------------
-void Player::applyBattlePlanBonusesForObject( Object *obj ) const
-{
-	localApplyBattlePlanBonusesToObject( obj, static_cast<BattlePlanBonusesData*>(m_battlePlanBonuses) );
-}
-
-//-------------------------------------------------------------------------------------------------
-//Object has just left our team, so remove it's bonuses!
-//-------------------------------------------------------------------------------------------------
-void Player::removeBattlePlanBonusesForObject( Object *obj ) const
-{
-	//Create inverted bonuses.
-	BattlePlanBonusesData bonus;
-	bonus.m_armorScalar = 1.0f / std::max( m_battlePlanBonuses->m_armorScalar, 0.01f );
-	bonus.m_sightRangeScalar = 1.0f / std::max( m_battlePlanBonuses->m_sightRangeScalar, 0.01f );
-	bonus.m_bombardment = -ALL_PLANS; //Safe to remove as it clears the weapon bonus flag
-	bonus.m_searchAndDestroy = -ALL_PLANS; //Safe to remove as it clears the weapon bonus flag
-	bonus.m_holdTheLine = -ALL_PLANS; //Safe to remove as it clears the weapon bonus flag
-	bonus.m_validKindOf = m_battlePlanBonuses->m_validKindOf;
-	bonus.m_invalidKindOf = m_battlePlanBonuses->m_invalidKindOf;
-
-	DUMPBATTLEPLANBONUSES(&bonus, this, obj);
-	localApplyBattlePlanBonusesToObject( obj, &bonus );
-}
-
-//-------------------------------------------------------------------------------------------------
-//Battle plan bonuses changing, so apply to all of our objects!
-//-------------------------------------------------------------------------------------------------
-void Player::applyBattlePlanBonusesForPlayerObjects( const BattlePlanBonusesData *bonus )
-{
-	DUMPBATTLEPLANBONUSES(bonus, this, nullptr);
-
-	//Only allocate the battle plan bonuses if we actually use it!
-	if( !m_battlePlanBonuses )
-	{
-		DEBUG_LOG(("Allocating new m_battlePlanBonuses"));
-		m_battlePlanBonuses = newInstance( BattlePlanBonuses );
-		*static_cast<BattlePlanBonusesData*>(m_battlePlanBonuses) = *bonus;
-	}
-	else
-	{
-		DEBUG_LOG(("Adding bonus into existing m_battlePlanBonuses"));
-		DUMPBATTLEPLANBONUSES(m_battlePlanBonuses, this, nullptr);
-		//Just apply the differences by multiplying the scalars together (kindofs won't change)
-		//These bonuses are used for new objects that are created or objects that are transferred
-		//to our team.
-		m_battlePlanBonuses->m_armorScalar					*= bonus->m_armorScalar;
-		m_battlePlanBonuses->m_sightRangeScalar			*= bonus->m_sightRangeScalar;
-		m_battlePlanBonuses->m_bombardment					+= bonus->m_bombardment;
-		m_battlePlanBonuses->m_bombardment					=	 MAX( 0, m_battlePlanBonuses->m_bombardment );
-		m_battlePlanBonuses->m_holdTheLine					+= bonus->m_holdTheLine;
-		m_battlePlanBonuses->m_holdTheLine					=	 MAX( 0, m_battlePlanBonuses->m_holdTheLine );
-		m_battlePlanBonuses->m_searchAndDestroy			+= bonus->m_searchAndDestroy;
-		m_battlePlanBonuses->m_searchAndDestroy			=	 MAX( 0, m_battlePlanBonuses->m_searchAndDestroy );
-	}
-
-	DUMPBATTLEPLANBONUSES(m_battlePlanBonuses, this, nullptr);
-	// TheSuperHackers @bugfix Stubbjax 05/02/2026 Apply all bonuses the player has rather than just the most recent.
-	BattlePlanBonusesData newBonus = *m_battlePlanBonuses;
-	newBonus.m_armorScalar = bonus->m_armorScalar;
-	newBonus.m_sightRangeScalar = bonus->m_sightRangeScalar;
-
-	iterateObjects(localApplyBattlePlanBonusesToObject, &newBonus);
-}
-
 
 //-------------------------------------------------------------------------------------------------
 /** Create a hotkey team based on this GameMessage */
@@ -4002,11 +3554,6 @@ void Player::processSelectTeamGameMessage(Int hotkeyNum) {
 	for (Int i = 0; i < numObjs; ++i)
 	{
 		m_currentSelection->addObject(objectList[i]);
-	}
-
-	if( numObjs > 0 )
-	{
-		getAcademyStats()->recordControlGroupsUsed();
 	}
 
 }
@@ -4270,21 +3817,8 @@ Bool Player::isPlayableSide() const
 // ------------------------------------------------------------------------------------------------
 void Player::crc( Xfer *xfer )
 {
-	// Player battle plan bonuses
-	Bool battlePlanBonus = m_battlePlanBonuses != nullptr;
+	Bool battlePlanBonus = FALSE;
 	xfer->xferBool( &battlePlanBonus );
-	CRCDEBUG_LOG(("Player %d[%ls] %s battle plans", m_playerIndex, m_playerDisplayName.str(), (battlePlanBonus)?"has":"doesn't have"));
-	if( m_battlePlanBonuses )
-	{
-		CRCDUMPBATTLEPLANBONUSES(m_battlePlanBonuses, this, nullptr);
-		xfer->xferReal( &m_battlePlanBonuses->m_armorScalar );
-		xfer->xferReal( &m_battlePlanBonuses->m_sightRangeScalar );
-		xfer->xferInt( &m_battlePlanBonuses->m_bombardment );
-		xfer->xferInt( &m_battlePlanBonuses->m_holdTheLine );
-		xfer->xferInt( &m_battlePlanBonuses->m_searchAndDestroy );
-		m_battlePlanBonuses->m_validKindOf.xfer(xfer);
-		m_battlePlanBonuses->m_invalidKindOf.xfer(xfer);
-	}
 
 	xfer->xferInt( &m_skillPoints );
 	xfer->xferInt( &m_sciencePurchasePoints );
@@ -4325,7 +3859,7 @@ void Player::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 15;
+	const XferVersion currentVersion = 16;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4412,9 +3946,6 @@ void Player::xfer( Xfer *xfer )
 
 	// upgrades complete
 	xfer->xferUpgradeMask( &m_upgradesCompleted );
-
-	// energy info
-	xfer->xferSnapshot( &m_energy );
 
 	//
 	// team prototypes ... this is only the fact that team prototypes are on this player
@@ -4825,32 +4356,6 @@ void Player::xfer( Xfer *xfer )
 
 	}
 
-	// Player battle plan bonuses
-	Bool battlePlanBonus = m_battlePlanBonuses != nullptr;
-	xfer->xferBool( &battlePlanBonus ); //If we're loading, it just replaces the bool
-	if( xfer->getXferMode() == XFER_LOAD )
-	{
-		deleteInstance(m_battlePlanBonuses);
-		m_battlePlanBonuses = nullptr;
-
-		if ( battlePlanBonus )
-		{
-			m_battlePlanBonuses = newInstance( BattlePlanBonuses );
-		}
-	}
-	if( m_battlePlanBonuses )
-	{
-		xfer->xferReal( &m_battlePlanBonuses->m_armorScalar );
-		xfer->xferReal( &m_battlePlanBonuses->m_sightRangeScalar );
-		xfer->xferInt( &m_battlePlanBonuses->m_bombardment );
-		xfer->xferInt( &m_battlePlanBonuses->m_holdTheLine );
-		xfer->xferInt( &m_battlePlanBonuses->m_searchAndDestroy );
-		m_battlePlanBonuses->m_validKindOf.xfer(xfer);
-		m_battlePlanBonuses->m_invalidKindOf.xfer(xfer);
-	}
-	xfer->xferInt( &m_bombardBattlePlans );
-	xfer->xferInt( &m_holdTheLineBattlePlans );
-	xfer->xferInt( &m_searchAndDestroyBattlePlans );
 
 	if (version >= 6)
 	{

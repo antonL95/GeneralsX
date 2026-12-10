@@ -59,7 +59,6 @@
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/FoundationAIUpdate.h"
 #include "GameLogic/ObjectTypes.h"
@@ -1470,23 +1469,6 @@ Bool ScriptConditions::evaluatePlayerHasNOrFewerFactionBuildings(Parameter *pBui
 }
 
 //-------------------------------------------------------------------------------------------------
-/** evaluatePlayerHasPower */
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluatePlayerHasPower(Parameter *pPlayerParm)
-{
-	Player* pPlayer = playerFromParam(pPlayerParm);
-	if (!pPlayer) {
-		return false;
-	}
-
-	Energy* pPlayersEnergy = pPlayer->getEnergy();
-	if (!pPlayersEnergy) {
-		return false;
-	}
-	return pPlayersEnergy->hasSufficientPower();
-}
-
-//-------------------------------------------------------------------------------------------------
 /** evaluateNamedReachedWaypointsEnd */
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateNamedReachedWaypointsEnd(Parameter *pUnitParm, Parameter* pWaypointPathParm)
@@ -2054,51 +2036,6 @@ Bool ScriptConditions::evaluatePlayerUnitCondition(Condition *pCondition, Parame
 }
 
 //-------------------------------------------------------------------------------------------------
-/** evaluatePlayerHasComparisonPercentPower */
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluatePlayerHasComparisonPercentPower(Parameter *pPlayerParm, Parameter *pComparisonParm, Parameter *pPercentParm)
-{
-	Player* pPlayer = playerFromParam(pPlayerParm);
-	if (!pPlayer) {
-		return false;
-	}
-	Real powerRatio = pPlayer->getEnergy()->getEnergySupplyRatio();
-	Real testRatio = pPercentParm->getInt()/100.0f;
-	switch (pComparisonParm->getInt())
-	{
-		case Parameter::LESS_THAN :			return (powerRatio < testRatio);
-		case Parameter::LESS_EQUAL :		return (powerRatio <= testRatio);
-		case Parameter::EQUAL :					return (powerRatio == testRatio);
-		case Parameter::GREATER_EQUAL :	return (powerRatio >= testRatio);
-		case Parameter::GREATER :				return (powerRatio > testRatio);
-		case Parameter::NOT_EQUAL:			return (powerRatio != testRatio);
-	}
-	return false;
-}
-//-------------------------------------------------------------------------------------------------
-/** evaluatePlayerHasComparisonValueExcessPower */
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluatePlayerHasComparisonValueExcessPower(Parameter *pPlayerParm, Parameter *pComparisonParm, Parameter *pKWHParm)
-{
-	Player* pPlayer = playerFromParam(pPlayerParm);
-	if (!pPlayer) {
-		return false;
-	}
-	Int desiredKilowattExcess = pKWHParm->getInt();
-	Int actualKilowats = pPlayer->getEnergy()->getProduction() - pPlayer->getEnergy()->getConsumption();
-	switch (pComparisonParm->getInt())
-	{
-		case Parameter::LESS_THAN :			return (actualKilowats < desiredKilowattExcess);
-		case Parameter::LESS_EQUAL :		return (actualKilowats <= desiredKilowattExcess);
-		case Parameter::EQUAL :					return (actualKilowats == desiredKilowattExcess);
-		case Parameter::GREATER_EQUAL :	return (actualKilowats >= desiredKilowattExcess);
-		case Parameter::GREATER :				return (actualKilowats > desiredKilowattExcess);
-		case Parameter::NOT_EQUAL:			return (actualKilowats != desiredKilowattExcess);
-	}
-	return false;
-}
-
-//-------------------------------------------------------------------------------------------------
 /** evaluateSkirmishSpecialPowerIsReady - does any unit have this special power ready to use? */
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishSpecialPowerIsReady(Parameter *pSkirmishPlayerParm, Parameter *pPower)
@@ -2407,56 +2344,6 @@ Bool ScriptConditions::evaluateSkirmishPlayerIsFaction(Parameter *pSkirmishPlaye
 	return anyRetailScriptPlayer(pSkirmishPlayerParm->getString(), [&](const Player& player) {
 		return player.getSide() == pFactionParm->getString();
 	});
-}
-
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluateSkirmishSuppliesWithinDistancePerimeter(Parameter *pSkirmishPlayerParm, Parameter *pDistanceParm, Parameter *pLocationParm, Parameter *pValueParm)
-{
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return false;
-	}
-
-	PolygonTrigger *trigger = TheScriptEngine->getQualifiedTriggerAreaByName(pLocationParm->getString());
-	if (!trigger) {
-		return false;
-	}
-
-	Coord3D center;
-	trigger->getCenterPoint(&center);
-	Real distance = trigger->getRadius() + pDistanceParm->getReal();
-
-	Real compareToValue = pValueParm->getReal();
-
-	PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_STRUCTURE), KINDOFMASK_NONE);
-	PartitionFilterPlayerAffiliation f2(player, ALLOW_NEUTRAL, true);
-	PartitionFilterOnMap filterMapStatus;
-
-	PartitionFilter *filters[] = {
-		&f1,
-		&f2,
-		&filterMapStatus,
-		nullptr
-	};
-
-	SimpleObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(&center, distance, FROM_CENTER_2D, filters, ITER_FASTEST);
-	MemoryPoolObjectHolder hold(iter);
-
-	Real maxValue = 0;
-	for (Object *them = iter->first(); them; them = iter->next()) {
-		static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-		SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*) them->findUpdateModule( key_warehouseUpdate );
-		if (!warehouseModule) {
-			continue;
-		}
-
-		Real value = player->getSupplyBoxValue() * warehouseModule->getBoxesStored();
-		if (value > maxValue) {
-			maxValue = value;
-		}
-	}
-
-	return maxValue > compareToValue;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3450,10 +3337,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			return evaluatePlayerHasNOrFewerBuildings(pCondition->getParameter(1), pCondition->getParameter(0));
 		case Condition::PLAYER_HAS_N_OR_FEWER_FACTION_BUILDINGS:
 			return evaluatePlayerHasNOrFewerFactionBuildings(pCondition->getParameter(1), pCondition->getParameter(0));
-		case Condition::PLAYER_HAS_POWER:
-			return evaluatePlayerHasPower(pCondition->getParameter(0));
-		case Condition::PLAYER_HAS_NO_POWER:
-			return !evaluatePlayerHasPower(pCondition->getParameter(0));
 		case Condition::NAMED_REACHED_WAYPOINTS_END:
 			return evaluateNamedReachedWaypointsEnd(pCondition->getParameter(0), pCondition->getParameter(1));
 		case Condition::TEAM_REACHED_WAYPOINTS_END:
@@ -3547,11 +3430,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::UNIT_EMPTIED:
 			return evaluateUnitHasEmptied(pCondition->getParameter(0));
 
-		case Condition::PLAYER_POWER_COMPARE_PERCENT:
-			return evaluatePlayerHasComparisonPercentPower(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
-		case Condition::PLAYER_EXCESS_POWER_COMPARE_VALUE:
-			return evaluatePlayerHasComparisonValueExcessPower(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
 		case Condition::SKIRMISH_SPECIAL_POWER_READY:
 			return evaluateSkirmishSpecialPowerIsReady(pCondition->getParameter(0), pCondition->getParameter(1));
@@ -3571,8 +3450,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::SKIRMISH_PLAYER_FACTION:
 			return evaluateSkirmishPlayerIsFaction(pCondition->getParameter(0), pCondition->getParameter(1));
 
-		case Condition::SKIRMISH_SUPPLIES_VALUE_WITHIN_DISTANCE:
-			return evaluateSkirmishSuppliesWithinDistancePerimeter(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), pCondition->getParameter(3));
 
 		case Condition::SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE:
 			return evaluateSkirmishPlayerTechBuildingWithinDistancePerimeter(pCondition, pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));

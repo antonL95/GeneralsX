@@ -361,7 +361,7 @@ static void parseRequiredSciences( INI *ini, void *instance, void *store, const 
 	{ "ViewObjectRange",					INI::parseReal,										nullptr,	offsetof( SpecialPowerTemplate, m_viewObjectRange ) },
 	{ "RadiusCursorRadius",				INI::parseReal,										nullptr,	offsetof( SpecialPowerTemplate, m_radiusCursorRadius ) },
 	{ "ShortcutPower",						INI::parseBool,										nullptr, offsetof( SpecialPowerTemplate, m_shortcutPower ) },
-	{ "AcademyClassify",					INI::parseIndexList,			TheAcademyClassificationTypeNames, offsetof( SpecialPowerTemplate, m_academyClassificationType ) },
+	{ "AcademyClassify",	[](INI* ini, void*, void*, const void*) { ini->getNextToken(); },	nullptr, 0 },
 	{ nullptr,	nullptr, nullptr,	0 }
 
 };

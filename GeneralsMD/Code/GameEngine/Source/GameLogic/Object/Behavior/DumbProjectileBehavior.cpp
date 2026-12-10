@@ -553,7 +553,6 @@ Bool DumbProjectileBehavior::projectileHandleCollision( Object *other )
 					// note, fx is played at center of building, not at grenade's location
 					TheGameLogic->playFXObj(d->m_garrisonHitKillFX, other, nullptr);
 
-					getObject()->getControllingPlayer()->getAcademyStats()->recordClearedGarrisonedBuilding();
 
 					// don't do the normal explosion; just destroy ourselves & return
 					TheGameLogic->destroyObject(getObject());

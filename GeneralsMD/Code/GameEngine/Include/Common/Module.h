@@ -109,6 +109,8 @@ public:
 
 	void setModuleTagNameKey( NameKeyType key ) { m_moduleTagNameKey = key; }
 	NameKeyType getModuleTagNameKey() const { return m_moduleTagNameKey; }
+	void setModuleTagTextHash( UnsignedInt hash ) { m_moduleTagTextHash = hash; }
+	UnsignedInt getModuleTagTextHash() const { return m_moduleTagTextHash; }
 
 	virtual Bool isAiModuleData() const { return false; }
 
@@ -136,6 +138,7 @@ public:
 
 private:
 	NameKeyType m_moduleTagNameKey;		///< module tag key, unique among all modules for an object instance
+	UnsignedInt m_moduleTagTextHash = 0;
 };
 
 //-------------------------------------------------------------------------------------------------

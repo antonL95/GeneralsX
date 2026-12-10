@@ -36,7 +36,6 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/SquishCollide.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#include "GameLogic/Module/HijackerUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/PartitionManager.h"

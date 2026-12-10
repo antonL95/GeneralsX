@@ -130,7 +130,6 @@ protected:
 	void doDamageLine(Object *building, const WeaponTemplate* wt, Real jcos, Real jsin, Real facingWidth, Real collapseAngle);
 	void doCollapseStartFX(Object *building, const DamageInfo *damageInfo);
 	void doCollapseDelayBurstFX();
-	void doCollapseDoneStuff();
 
 	void doPhaseStuff(StructureCollapsePhaseType scphase, const Coord3D *target);
 

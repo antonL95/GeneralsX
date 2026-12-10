@@ -61,7 +61,6 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/PartitionManager.h"
 
 
@@ -292,15 +291,6 @@ void AIPlayer::queueSupplyTruck()
 				if (!supplySource) {
 					// No supplies.
 					continue;
-				}
-				static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-				SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)supplySource->findUpdateModule( key_warehouseUpdate );
-				if( warehouseModule )	{
-					Int availableCash = warehouseModule->getBoxesStored()*TheGlobalData->m_baseValuePerSupplyBox;
-					if (availableCash<=0) continue;
-					if( m_player->getRelationship(supplySource->getTeam()) == ENEMIES ) {
-						continue;
-					}
 				}
 				// Ok, it has supplies available near it.
 				checkForSupplyCenter(info, supplyCenter);
@@ -893,9 +883,6 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 	if (isSupplySourceAttacked()) {
 		warehouse = TheGameLogic->findObjectByID(m_attackedSupplyCenter);
 	}
-	if (warehouse==nullptr) {
-		warehouse = findSupplyCenter(minSupplies);
-	}
 	if (warehouse) {
 
 		AIGroupPtr theGroup = TheAI->createGroup();
@@ -987,11 +974,9 @@ Bool AIPlayer::isSupplySourceAttacked()
 //-------------------------------------------------------------------------------------------------
 /** Is the nearest supply source safe? */
 //-------------------------------------------------------------------------------------------------
-Bool AIPlayer::isSupplySourceSafe( Int minSupplies )
+Bool AIPlayer::isSupplySourceSafe( Int )
 {
-	Object *warehouse = findSupplyCenter(minSupplies);
-	if (warehouse==nullptr) return true; // it's safe cause it doesn't exist.
-	return (isLocationSafe(warehouse->getPosition(), warehouse->getTemplate()));
+	return true;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1884,7 +1869,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName)
 		return;
 	}
 
-	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash);
+	Object *bestSupplyWarehouse = nullptr;
 
 	if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
 		// Build by the current warehouse.
@@ -2207,84 +2192,6 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 
 	TheGameLogic->postTerrainVisualCommand(TerrainVisualCommand::make(TerrainVisualCommand::Kind::RemoveAllBibs));
 
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Find a supply center we haven't built a supply depot near yet. */
-// ------------------------------------------------------------------------------------------------
-Object *AIPlayer::findSupplyCenter(Int minimumCash)
-{
-	Object *bestSupplyWarehouse = nullptr;
-	Real bestDistSqr = 0;
-	Object *obj;
-	Coord3D enemyCenter;
-	enemyCenter.zero();
-	Region2D bounds;
-	Player *enemy = getAiEnemy();
-	if (enemy) {
-		getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
-		enemyCenter.set( (bounds.lo.x+bounds.hi.x)*0.5f, (bounds.lo.y+bounds.hi.y)*0.5f, 0);
-	}
-
-	do {
-		for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
-		{
-			if (!obj->isKindOf(KINDOF_STRUCTURE)) continue;
-			if (!obj->isKindOf(KINDOF_SUPPLY_SOURCE)) continue;
-			static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-			SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)obj->findUpdateModule( key_warehouseUpdate );
-			if( warehouseModule )	{
-				Int availableCash = warehouseModule->getBoxesStored()*TheGlobalData->m_baseValuePerSupplyBox;
-				if (availableCash<minimumCash) continue;
-				if( m_player->getRelationship(obj->getTeam()) == ENEMIES ) {
-					continue;
-				}
-
-				// Make sure we don't have a supply center near it.
-				Coord3D center = *obj->getPosition();
-				Real radius = SUPPLY_CENTER_CLOSE_DIST + obj->getGeometryInfo().getBoundingCircleRadius();
-
-				PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_CASH_GENERATOR), KINDOFMASK_NONE);
-				PartitionFilterPlayer f2(m_player, true);	// Only find your own units.
-				PartitionFilterOnMap filterMapStatus;
-
-
-				PartitionFilter *filters[] = { &f1, &f2, &filterMapStatus, nullptr };
-
-				Object *supplyCenter = ThePartitionManager->getClosestObject(&center, radius, FROM_BOUNDINGSPHERE_2D, filters);
-				if (supplyCenter) {
-					// We already have a supply center.
-					continue;
-				}
-
-				Real dx, dy;
-				dx = obj->getPosition()->x - m_baseCenter.x;
-				dy = obj->getPosition()->y - m_baseCenter.y;
-				Real distSqr = dx*dx + dy*dy;
-				if (enemy) {
-					// make sure this isn't closer to our enemy than us.
-					dx = obj->getPosition()->x - enemyCenter.x;
-					dy = obj->getPosition()->y - enemyCenter.y;
-					if (distSqr*0.4>(dx*dx+dy*dy)*0.6f) {
-						// closer than 60/40 to enemy than to us, probably not a good candidate for expansion.
-						continue;
-					}
-				}
-
-				if (bestSupplyWarehouse==nullptr) {
-					bestSupplyWarehouse = obj;
-					bestDistSqr = distSqr;
-				} else if (bestDistSqr>distSqr) {
-					bestSupplyWarehouse = obj;
-					bestDistSqr = distSqr;
-				}
-			}
-		}
-		if (bestSupplyWarehouse) break;
-		minimumCash /= 2;
- 	} while (minimumCash > 100);
-
-	return bestSupplyWarehouse;
 }
 
 // ------------------------------------------------------------------------------------------------

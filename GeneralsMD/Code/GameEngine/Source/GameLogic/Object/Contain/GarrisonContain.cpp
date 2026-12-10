@@ -1599,7 +1599,6 @@ void GarrisonContain::onContaining( Object *obj, Bool wasSelected )
   if (isEnclosingContainerFor( obj ))
 	  obj->setPosition( structure->getPosition() );
 
-	obj->getControllingPlayer()->getAcademyStats()->recordBuildingGarrisoned();
 
 	//
 	// the team of the building is now the same as those that have garrisoned it, be sure

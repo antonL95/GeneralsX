@@ -764,8 +764,6 @@ public:
 	void friend_setNextTemplate(ThingTemplate *tmplate) { m_nextThingTemplate = tmplate; }
 	void friend_setTemplateID(UnsignedShort id) { m_templateID = id; }
 
-	Int getEnergyProduction() const { return m_energyProduction; }
-	Int getEnergyBonus() const { return m_energyBonus; }
 
 	// these are NOT publicly available; you should call calcCostToBuild() or calcTimeToBuild()
 	// instead, because they will take player handicaps into account.
@@ -967,8 +965,6 @@ private:
 	Real					m_shadowOffsetY;			///< world-space offset of decal shadow texture
 
 	// ---- Int-sized things
-	Int						m_energyProduction;						///< how much Energy this takes (negative values produce Energy, rather than consuming it)
-	Int						m_energyBonus;								///< how much extra Energy this produces due to the upgrade
 	Color					m_displayColor;								///< for the editor display color
 	UnsignedInt		m_occlusionDelay;							///< delay after object creation before building occlusion is allowed.
   NameKeyType   m_maxSimultaneousLinkKey;     ///< If this is not NAMEKEY_INVALID, it indicates that all the templates which have the same name key should be counted as the same "type" when looking at getMaxSimultaneousOfType().

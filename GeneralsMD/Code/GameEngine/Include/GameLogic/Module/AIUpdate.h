@@ -50,7 +50,6 @@ class TurretAI;
 class TurretAIData;
 class Waypoint;
 class WorkerAIInterface;
-class AssaultTransportAIInterface;
 
 enum AIStateType CPP_11(: Int);
 enum ObjectID CPP_11(: Int);
@@ -324,8 +323,6 @@ public:
 	virtual const SupplyTruckAIInterface* getSupplyTruckAIInterface() const {return nullptr;}
 	virtual WorkerAIInterface* getWorkerAIInterface() { return nullptr; }
 	virtual const WorkerAIInterface* getWorkerAIInterface() const { return nullptr; }
-	virtual AssaultTransportAIInterface* getAssaultTransportAIInterface() { return nullptr; }
-	virtual const AssaultTransportAIInterface* getAssaultTransportAIInterface() const { return nullptr; }
 
 	virtual void joinTeam();			///< This unit just got added to a team & needs to catch up.
 

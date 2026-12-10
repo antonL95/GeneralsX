@@ -571,23 +571,6 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 			name = TheGameText->fetch("CONTROLBAR:Money");
 			descrip = TheGameText->fetch("CONTROLBAR:MoneyDescription");
 		}
-		else if(tooltipWin == TheWindowManager->winGetWindowFromId(m_buildToolTipLayout->getFirstWindow(), TheNameKeyGenerator->nameToKey("ControlBar.wnd:PowerWindow")) )
-		{
-			name = TheGameText->fetch("CONTROLBAR:Power");
-			descrip = TheGameText->fetch("CONTROLBAR:PowerDescription");
-
-			Player* playerToDisplay = getCurrentlyViewedPlayer();
-
-			if( playerToDisplay && playerToDisplay->getEnergy() )
-			{
-				Energy *energy = playerToDisplay->getEnergy();
-				descrip.format(descrip, energy->getProduction(), energy->getConsumption());
-			}
-			else
-			{
-				descrip.format(descrip, 0, 0);
-			}
-		}
 		else if(tooltipWin == TheWindowManager->winGetWindowFromId(m_buildToolTipLayout->getFirstWindow(), TheNameKeyGenerator->nameToKey("ControlBar.wnd:GeneralsExp")) )
 		{
 			name = TheGameText->fetch("CONTROLBAR:GeneralsExp");

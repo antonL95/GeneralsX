@@ -44,14 +44,11 @@ class ResourceGatheringManager : public MemoryPoolObject,
 public:
 	ResourceGatheringManager();
 
-	Object *findBestSupplyWarehouse( Object *queryObject );		///< What Warehouse should this truck go to?
 	Object *findBestSupplyCenter( Object *queryObject );			///< What Center should this truck return to?
 
 	void addSupplyCenter( Object *newCenter );					///< I captured or built a Supply Center, so record it
 	void removeSupplyCenter( Object *oldCenter );				///< Lost a supply center
 
-	void addSupplyWarehouse( Object *newWarehouse );		///< Warehouse created, or this is start of game recording
-	void removeSupplyWarehouse( Object *oldWarehouse );	///< Warehouse that doesn't replenish has run out of Supply
 
 protected:
 

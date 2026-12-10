@@ -46,9 +46,7 @@
 
 #include <map>
 
-#include "Common/AcademyStats.h"
 #include "Common/Debug.h"
-#include "Common/Energy.h"
 #include "Common/GameType.h"
 #include "Common/Handicap.h"
 #include "Common/KindOf.h"
@@ -86,10 +84,7 @@ class UpgradeTemplate;
 class SpecialPowerModule;
 class CommandSet;
 
-struct BattlePlanBonusesData;
-class BattlePlanBonuses;
 
-enum BattlePlanStatus CPP_11(: Int);
 enum UpgradeStatusType CPP_11(: Int);
 enum CommandSourceType CPP_11(: Int);
 
@@ -246,12 +241,7 @@ public:
 
 	UnsignedInt getSupplyBoxValue();///< Many things can affect the value of a crate, but at heart it is a GlobalData ratio.
 
-	Energy *getEnergy() { return &m_energy; }
-	const Energy *getEnergy() const { return &m_energy; }
 
-	// adds a power bonus to this player because of energy upgrade at his power plants
-	void addPowerBonus(Object *obj) { m_energy.addPowerBonus(obj); }
-	void removePowerBonus(Object *obj) { m_energy.removePowerBonus(obj); }
 
 	ResourceGatheringManager *getResourceGatheringManager(){ return m_resourceGatheringManager; }
 	TunnelTracker* getTunnelSystem(){ return m_tunnelSystem; }
@@ -367,7 +357,6 @@ public:
 
 	///< Power just changed at all.  Didn't make two functions so you can't forget to undo something you didin one of them.
 	///< @todo Can't do edge trigger until after demo; make things check for power on creation
-	void onPowerBrownOutChange( Bool brownOut );
 
 
 	///< one of my command centers just fired a special power, let us reset timers for all command centers.
@@ -378,23 +367,8 @@ public:
 	void addNewSharedSpecialPowerTimer( const SpecialPowerTemplate *temp, UnsignedInt frame );
 
 
-	void addRadar( Bool disableProof );///< One more producer of Radar exists
-	void removeRadar( Bool disableProof );///< One less thing produces radar
-	void disableRadar();	///< No matter how many radar producers I have, I do not have radar
-	void enableRadar();	///< remove the restriction imposed by disableRadar
 	Bool hasRadar() const;///< A positive number of radar producers, plus my radar is not disabled
 	Bool okToPlayRadarEdgeSound();///< just like it "sounds"
-	//Battle plans effect the players abilities... so may as well add it here. Also
-	//it's possible for multiple strategy centers to have the same plan, so we need
-	//to keep track of that like radar. Keep in mind multiple strategy centers with
-	//same plan do not stack, but different strategy centers with different plans do.
-	void changeBattlePlan( BattlePlanStatus plan, Int delta, const BattlePlanBonusesData *bonus );
-	Int getNumBattlePlansActive() const { return m_bombardBattlePlans + m_holdTheLineBattlePlans + m_searchAndDestroyBattlePlans; }
-	Int getBattlePlansActiveSpecific( BattlePlanStatus plan ) const;
-	void applyBattlePlanBonusesForObject( Object *obj ) const;	//New object or converted object gaining our current battle plan bonuses.
-	void removeBattlePlanBonusesForObject( Object *obj ) const; //Object left team
-	void applyBattlePlanBonusesForPlayerObjects( const BattlePlanBonusesData *bonus ); //Battle plan bonuses changing, so apply to all of our objects!
-	Bool doesObjectQualifyForBattlePlan( Object *obj ) const;
 
 	// If apply is false, then we are repealing already granted bonuses.
 	// Note: Should only be called by Object.
@@ -688,8 +662,6 @@ public:
 	void setCashBounty(Real percentage) { m_cashBountyPercent = percentage; }
 	void doBountyForKill(const Object* killer, const Object* victim);
 
-	AcademyStats* getAcademyStats() { return &m_academyStats; }
-	const AcademyStats* getAcademyStats() const { return &m_academyStats; }
 
 	//Set via logical message. Options menu sets the client value in global data. Player::update()
 	//detects a change, and posts a message. When the message gets processed, this value gets set.
@@ -788,13 +760,8 @@ private:
 	Int													m_radarCount;									///< # of facilities that have a radar under the players control
 	Int													m_disableProofRadarCount;			///< # of disable proof radars.  A disable proof one will be in both refcounts
 	Bool												m_radarDisabled;							///< The radar is disabled regardless of the number of radar objects
-	Int													m_bombardBattlePlans;					///< Number of strategy centers with active bombardment plan
-	Int													m_holdTheLineBattlePlans;			///< Number of strategy centers with active hold the line plan
-	Int													m_searchAndDestroyBattlePlans;///< Number of strategy centers with active search and destroy plan
-	BattlePlanBonuses*					m_battlePlanBonuses;
 	UpgradeMaskType							m_upgradesInProgress;					///< Bit field of in Production status upgrades
 	UpgradeMaskType							m_upgradesCompleted;					///< Bit field of upgrades completed.  Bits are assigned by UpgradeCenter
-	Energy											m_energy;											///< current energy production & consumption
 	MissionStats								m_stats;											///< stats about the current mission (units destroyed, etc)
 	BuildListInfo*							m_pBuildList;									///< linked list of buildings for PLAYER_COMPUTER.
 	Color												m_color;											///< color for our units
@@ -833,7 +800,6 @@ private:
 	PlayerRelationMap			*m_playerRelations;						///< allies & enemies
 	TeamRelationMap				*m_teamRelations;							///< allies & enemies
 
-	AcademyStats					m_academyStats;				///< Keeps track of various statistics in order to provide advice to the player about how to improve playing.
 
 	Bool									m_canBuildUnits;		///< whether the current player is allowed to build units
 	Bool									m_canBuildBase;			///< whether the current player is allowed to build Base buildings

@@ -190,8 +190,6 @@ protected:
 public:
 	// should be protected, but friendly access needed (srj)
 	void setNext(Bridge *pNext) {m_next = pNext; }
-	Object *createTower( Coord3D *worldPos, BridgeTowerType towerPos,
-											 const ThingTemplate *towerTemplate, Object *bridge );
 
 public:
 	/// return the bridge template name

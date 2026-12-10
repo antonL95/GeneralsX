@@ -79,7 +79,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/RetailTransportTeleportModules.h"
 #include "GameLogic/ExperienceTracker.h"
-#include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Module/FoundationAIUpdate.h"
@@ -87,7 +86,6 @@
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -5038,55 +5036,6 @@ void ScriptActions::doModifyBuildableStatus( const AsciiString& objectType, Int 
 }
 
 //-------------------------------------------------------------------------------------------------
-static CaveInterface* findCave(Object* obj)
-{
-	for (BehaviorModule** i = obj->getBehaviorModules(); *i; ++i)
-	{
-		CaveInterface* c = (*i)->getCaveInterface();
-		if (c != nullptr)
-			return c;
-	}
-	return nullptr;
-}
-
-//-------------------------------------------------------------------------------------------------
-/** doSetCaveIndex */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doSetCaveIndex( const AsciiString& caveName, Int caveIndex )
-{
-	Object *obj = TheScriptEngine->getUnitNamed(caveName);
-	if (!obj)
-	{
-		return;
-	}
-
-	CaveInterface *caveModule = findCave(obj);
-	if( caveModule == nullptr )
-		return;
-
-	caveModule->tryToSetCaveIndex( caveIndex );
-}
-
-//-------------------------------------------------------------------------------------------------
-/** doSetWarehouseValue */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doSetWarehouseValue( const AsciiString& warehouseName, Int cashValue )
-{
-	Object *obj = TheScriptEngine->getUnitNamed(warehouseName);
-	if (!obj)
-	{
-		return;
-	}
-
-	static const NameKeyType warehouseModuleKey = TheNameKeyGenerator->nameToKey( "SupplyWarehouseDockUpdate" );
-	SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate *)obj->findUpdateModule( warehouseModuleKey );
-	if( warehouseModule == nullptr )
-		return;
-
-	warehouseModule->setCashValue( cashValue );
-}
-
-//-------------------------------------------------------------------------------------------------
 /** doSoundEnableType */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doSoundEnableType( const AsciiString& soundEventName, Bool enable )
@@ -8562,13 +8511,7 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 
 
-		case ScriptAction::SET_CAVE_INDEX:
-			doSetCaveIndex(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
-			return;
 
-		case ScriptAction::WAREHOUSE_SET_VALUE:
-			doSetWarehouseValue(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
-			return;
 
 		case ScriptAction::SOUND_DISABLE_TYPE:
 			doSoundEnableType(pAction->getParameter(0)->getString(), false);

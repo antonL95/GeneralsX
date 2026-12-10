@@ -1,5 +1,4 @@
 set(GAMEENGINE_SRC
-    Include/Common/AcademyStats.h
 #    Include/Common/ActionManager.h
     Include/Common/AddonCompat.h
     Include/Common/ArchiveFile.h
@@ -38,7 +37,6 @@ set(GAMEENGINE_SRC
 #    Include/Common/DrawModule.h
     Include/Common/DynamicAudioEventInfo.h
 #    Include/Common/encrypt.h
-#    Include/Common/Energy.h
     Include/Common/Errors.h
     Include/Common/file.h
     Include/Common/FileSystem.h
@@ -309,7 +307,6 @@ set(GAMEENGINE_SRC
     Include/GameClient/MapUtil.h
     Include/GameClient/MessageBox.h
     Include/GameClient/MetaEvent.h
-    Include/GameClient/Module/AnimatedParticleSysBoneClientUpdate.h
     Include/GameClient/Module/BeaconClientUpdate.h
     Include/GameClient/Module/EvaAnnounceClientCreate.h
     Include/GameClient/Module/RadarMarkerClientUpdate.h
@@ -368,7 +365,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/AITNGuard.h
 #    Include/GameLogic/Armor.h
 #    Include/GameLogic/ArmorSet.h
-    Include/GameLogic/CaveSystem.h
     Include/GameLogic/CrateSystem.h
     Include/GameLogic/Damage.h
 #    Include/GameLogic/ExperienceTracker.h
@@ -383,21 +379,12 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/ActiveBody.h
 #    Include/GameLogic/Module/AIUpdate.h
 #    Include/GameLogic/Module/ArmorUpgrade.h
-#    Include/GameLogic/Module/AssaultTransportAIUpdate.h
-#    Include/GameLogic/Module/AssistedTargetingUpdate.h
 #    Include/GameLogic/Module/AutoDepositUpdate.h
-#    Include/GameLogic/Module/AutoFindHealingUpdate.h
 #    Include/GameLogic/Module/AutoHealBehavior.h
-#    Include/GameLogic/Module/BattlePlanUpdate.h
 #    Include/GameLogic/Module/BehaviorModule.h
 #    Include/GameLogic/Module/BodyModule.h
-#    Include/GameLogic/Module/BoneFXDamage.h
-#    Include/GameLogic/Module/BoneFXUpdate.h
 #    Include/GameLogic/Module/BridgeBehavior.h
-#    Include/GameLogic/Module/BridgeScaffoldBehavior.h
-#    Include/GameLogic/Module/BridgeTowerBehavior.h
 #    Include/GameLogic/Module/CashHackSpecialPower.h
-#    Include/GameLogic/Module/CaveContain.h
 #    Include/GameLogic/Module/CollideModule.h
 #    Include/GameLogic/Module/CommandButtonHuntUpdate.h
 #    Include/GameLogic/Module/CommandSetUpgrade.h
@@ -407,12 +394,8 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/CreateCrateDie.h
 #    Include/GameLogic/Module/CreateModule.h
 #    Include/GameLogic/Module/CreateObjectDie.h
-#    Include/GameLogic/Module/CrushDie.h
 #    Include/GameLogic/Module/DamageModule.h
-#    Include/GameLogic/Module/DefaultProductionExitUpdate.h
-#    Include/GameLogic/Module/DefectorSpecialPower.h
 #    Include/GameLogic/Module/DeletionUpdate.h
-#    Include/GameLogic/Module/DemoTrapUpdate.h
 #    Include/GameLogic/Module/DeployStyleAIUpdate.h
 #    Include/GameLogic/Module/DestroyDie.h
 #    Include/GameLogic/Module/DestroyModule.h
@@ -421,22 +404,15 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/DozerAIUpdate.h
 #    Include/GameLogic/Module/DumbProjectileBehavior.h
 #    Include/GameLogic/Module/DynamicShroudClearingRangeUpdate.h
-#    Include/GameLogic/Module/ExperienceScalarUpgrade.h
 #    Include/GameLogic/Module/FireSpreadUpdate.h
-#    Include/GameLogic/Module/FireWeaponCollide.h
 #    Include/GameLogic/Module/FireWeaponUpdate.h
 #    Include/GameLogic/Module/FireWeaponWhenDamagedBehavior.h
 #    Include/GameLogic/Module/FireWeaponWhenDeadBehavior.h
 #    Include/GameLogic/Module/FlammableUpdate.h
-#    Include/GameLogic/Module/FloatUpdate.h
 #    Include/GameLogic/Module/FXListDie.h
 #    Include/GameLogic/Module/GarrisonContain.h
 #    Include/GameLogic/Module/GrantUpgradeCreate.h
-#    Include/GameLogic/Module/HealContain.h
-#    Include/GameLogic/Module/HealCrateCollide.h
-#    Include/GameLogic/Module/HeightDieUpdate.h
 #    Include/GameLogic/Module/HighlanderBody.h
-#    Include/GameLogic/Module/HijackerUpdate.h
 #    Include/GameLogic/Module/ImmortalBody.h
 #    Include/GameLogic/Module/InactiveBody.h
 #    Include/GameLogic/Module/InstantDeathBehavior.h
@@ -447,7 +423,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/LocomotorSetUpgrade.h
 #    Include/GameLogic/Module/MaxHealthUpgrade.h
 #    Include/GameLogic/Module/ModelConditionUpgrade.h
-#    Include/GameLogic/Module/MoneyCrateCollide.h
 #    Include/GameLogic/Module/ObjectCreationUpgrade.h
 #    Include/GameLogic/Module/ObjectDefectionHelper.h
 #    Include/GameLogic/Module/ObjectHelper.h
@@ -459,29 +434,18 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/OpenContain.h
 #    Include/GameLogic/Module/PhysicsUpdate.h
 #    Include/GameLogic/Module/PoisonedBehavior.h
-#    Include/GameLogic/Module/PreorderCreate.h
 #    Include/GameLogic/Module/ProductionUpdate.h
 #    Include/GameLogic/Module/ProjectileStreamUpdate.h
-#    Include/GameLogic/Module/ProneUpdate.h
-#    Include/GameLogic/Module/PropagandaTowerBehavior.h
 #    Include/GameLogic/Module/QueueProductionExitUpdate.h
-#    Include/GameLogic/Module/RadarUpdate.h
-#    Include/GameLogic/Module/RadarUpgrade.h
-#    Include/GameLogic/Module/RadiusDecalUpdate.h
 #    Include/GameLogic/Module/RebuildHoleBehavior.h
 #    Include/GameLogic/Module/RebuildHoleExposeDie.h
-#    Include/GameLogic/Module/RepairDockUpdate.h
-#    Include/GameLogic/Module/RiderChangeContain.h
 #    Include/GameLogic/Module/SalvageCrateCollide.h
-#    Include/GameLogic/Module/ShroudCrateCollide.h
 #    Include/GameLogic/Module/SlavedUpdate.h
 #    Include/GameLogic/Module/SlowDeathBehavior.h
 #    Include/GameLogic/Module/SpawnBehavior.h
 #    Include/GameLogic/Module/SpawnPointProductionExitUpdate.h
 #    Include/GameLogic/Module/SpecialAbility.h
 #    Include/GameLogic/Module/SpecialAbilityUpdate.h
-#    Include/GameLogic/Module/SpecialPowerCompletionDie.h
-#    Include/GameLogic/Module/SpecialPowerCreate.h
 #    Include/GameLogic/Module/SpecialPowerModule.h
 #    Include/GameLogic/Module/SpecialPowerUpdateModule.h
 #    Include/GameLogic/Module/SquishCollide.h
@@ -489,7 +453,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/StatusDamageHelper.h
 #    Include/GameLogic/Module/StealthDetectorUpdate.h
 #    Include/GameLogic/Module/StealthUpdate.h
-#    Include/GameLogic/Module/StealthUpgrade.h
 #    Include/GameLogic/Module/StructureBody.h
 #    Include/GameLogic/Module/StructureCollapseUpdate.h
 #    Include/GameLogic/Module/StructureToppleUpdate.h
@@ -499,13 +462,9 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/SupplyCenterDockUpdate.h
 #    Include/GameLogic/Module/SupplyCenterProductionExitUpdate.h
 #    Include/GameLogic/Module/SupplyTruckAIUpdate.h
-#    Include/GameLogic/Module/SupplyWarehouseCreate.h
-#    Include/GameLogic/Module/SupplyWarehouseCripplingBehavior.h
-#    Include/GameLogic/Module/SupplyWarehouseDockUpdate.h
 #    Include/GameLogic/Module/TempWeaponBonusHelper.h
 #    Include/GameLogic/Module/ToppleUpdate.h
 #    Include/GameLogic/Module/TransitionDamageFX.h
-#    Include/GameLogic/Module/TransportAIUpdate.h
 #    Include/GameLogic/Module/TransportContain.h
 #    Include/GameLogic/Module/TunnelContain.h
 #    Include/GameLogic/Module/UnitCrateCollide.h
@@ -514,8 +473,6 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/Module/UpgradeDie.h
 #    Include/GameLogic/Module/UpgradeModule.h
 #    Include/GameLogic/Module/VeterancyCrateCollide.h
-#    Include/GameLogic/Module/WanderAIUpdate.h
-#    Include/GameLogic/Module/WeaponBonusUpgrade.h
 #    Include/GameLogic/Module/WeaponSetUpgrade.h
 #    Include/GameLogic/Module/WorkerAIUpdate.h
 #    Include/GameLogic/Object.h
@@ -738,9 +695,7 @@ set(GAMEENGINE_SRC
     Source/Common/RandomValue.cpp
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
-    Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
-#    Source/Common/RTS/Energy.cpp
 #    Source/Common/RTS/Handicap.cpp
 #    Source/Common/RTS/MissionStats.cpp
 #    Source/Common/RTS/Money.cpp
@@ -819,7 +774,6 @@ set(GAMEENGINE_SRC
     Source/GameClient/DisplayString.cpp
     Source/GameClient/DisplayStringManager.cpp
 #    Source/GameClient/Drawable.cpp
-    Source/GameClient/Drawable/Update/AnimatedParticleSysBoneClientUpdate.cpp
     Source/GameClient/Drawable/Update/BeaconClientUpdate.cpp
     Source/GameClient/Drawable/Update/EvaAnnounceClientCreate.cpp
     Source/GameClient/Drawable/Update/RadarMarkerClientUpdate.cpp
@@ -1023,18 +977,14 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp
 #    Source/GameLogic/Object/Behavior/BehaviorModule.cpp
 #    Source/GameLogic/Object/Behavior/BridgeBehavior.cpp
-#    Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp
-#    Source/GameLogic/Object/Behavior/BridgeTowerBehavior.cpp
 #    Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
 #    Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
 #    Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
 #    Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
-#    Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
 #    Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp
 #    Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp
 #    Source/GameLogic/Object/Behavior/SpawnBehavior.cpp
-#    Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp
 #    Source/GameLogic/Object/Body/ActiveBody.cpp
 #    Source/GameLogic/Object/Body/BodyModule.cpp
 #    Source/GameLogic/Object/Body/HighlanderBody.cpp
@@ -1043,41 +993,28 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Body/StructureBody.cpp
 #    Source/GameLogic/Object/Collide/CollideModule.cpp
 #    Source/GameLogic/Object/Collide/CrateCollide/CrateCollide.cpp
-#    Source/GameLogic/Object/Collide/CrateCollide/HealCrateCollide.cpp
-#    Source/GameLogic/Object/Collide/CrateCollide/MoneyCrateCollide.cpp
 #    Source/GameLogic/Object/Collide/CrateCollide/SalvageCrateCollide.cpp
-#    Source/GameLogic/Object/Collide/CrateCollide/ShroudCrateCollide.cpp
 #    Source/GameLogic/Object/Collide/CrateCollide/UnitCrateCollide.cpp
 #    Source/GameLogic/Object/Collide/CrateCollide/VeterancyCrateCollide.cpp
-#    Source/GameLogic/Object/Collide/FireWeaponCollide.cpp
 #    Source/GameLogic/Object/Collide/SquishCollide.cpp
-#    Source/GameLogic/Object/Contain/CaveContain.cpp
 #    Source/GameLogic/Object/Contain/GarrisonContain.cpp
-#    Source/GameLogic/Object/Contain/HealContain.cpp
 #    Source/GameLogic/Object/Contain/OpenContain.cpp
-#    Source/GameLogic/Object/Contain/RiderChangeContain.cpp
 #    Source/GameLogic/Object/Contain/TransportContain.cpp
 #    Source/GameLogic/Object/Contain/TunnelContain.cpp
 #    Source/GameLogic/Object/Create/CreateModule.cpp
 #    Source/GameLogic/Object/Create/GrantUpgradeCreate.cpp
 #    Source/GameLogic/Object/Create/LockWeaponCreate.cpp
-#    Source/GameLogic/Object/Create/PreorderCreate.cpp
-#    Source/GameLogic/Object/Create/SpecialPowerCreate.cpp
 #    Source/GameLogic/Object/Create/SupplyCenterCreate.cpp
-#    Source/GameLogic/Object/Create/SupplyWarehouseCreate.cpp
-#    Source/GameLogic/Object/Damage/BoneFXDamage.cpp
 #    Source/GameLogic/Object/Damage/DamageModule.cpp
 #    Source/GameLogic/Object/Damage/TransitionDamageFX.cpp
 #    Source/GameLogic/Object/Destroy/DestroyModule.cpp
 #    Source/GameLogic/Object/Die/CreateCrateDie.cpp
 #    Source/GameLogic/Object/Die/CreateObjectDie.cpp
-#    Source/GameLogic/Object/Die/CrushDie.cpp
 #    Source/GameLogic/Object/Die/DestroyDie.cpp
 #    Source/GameLogic/Object/Die/DieModule.cpp
 #    Source/GameLogic/Object/Die/FXListDie.cpp
 #    Source/GameLogic/Object/Die/KeepObjectDie.cpp
 #    Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp
-#    Source/GameLogic/Object/Die/SpecialPowerCompletionDie.cpp
 #    Source/GameLogic/Object/Die/UpgradeDie.cpp
 #    Source/GameLogic/Object/ExperienceTracker.cpp
 #    Source/GameLogic/Object/FiringTracker.cpp
@@ -1097,50 +1034,32 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/PartitionManager.cpp
 #    Source/GameLogic/Object/SimpleObjectIterator.cpp
 #    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
-#    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/OCLSpecialPower.cpp
 #    Source/GameLogic/Object/SpecialPower/SpecialAbility.cpp
 #    Source/GameLogic/Object/SpecialPower/SpecialPowerModule.cpp
 #    Source/GameLogic/Object/Update/AIUpdate.cpp
-#    Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/DeployStyleAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/DozerAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp
-#    Source/GameLogic/Object/Update/AIUpdate/TransportAIUpdate.cpp
-#    Source/GameLogic/Object/Update/AIUpdate/WanderAIUpdate.cpp
 #    Source/GameLogic/Object/Update/AIUpdate/WorkerAIUpdate.cpp
-#    Source/GameLogic/Object/Update/AssistedTargetingUpdate.cpp
 #    Source/GameLogic/Object/Update/AutoDepositUpdate.cpp
-#    Source/GameLogic/Object/Update/AutoFindHealingUpdate.cpp
-#    Source/GameLogic/Object/Update/BattlePlanUpdate.cpp
-#    Source/GameLogic/Object/Update/BoneFXUpdate.cpp
 #    Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp
 #    Source/GameLogic/Object/Update/DeletionUpdate.cpp
-#    Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp
-#    Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
 #    Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp
-#    Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp
 #    Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp
 #    Source/GameLogic/Object/Update/FireSpreadUpdate.cpp
 #    Source/GameLogic/Object/Update/FireWeaponUpdate.cpp
 #    Source/GameLogic/Object/Update/FlammableUpdate.cpp
-#    Source/GameLogic/Object/Update/FloatUpdate.cpp
-#    Source/GameLogic/Object/Update/HeightDieUpdate.cpp
-#    Source/GameLogic/Object/Update/HijackerUpdate.cpp
 #    Source/GameLogic/Object/Update/LaserUpdate.cpp
 #    Source/GameLogic/Object/Update/LifetimeUpdate.cpp
 #    Source/GameLogic/Object/Update/OCLUpdate.cpp
 #    Source/GameLogic/Object/Update/PhysicsUpdate.cpp
-#    Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionExitUpdate/QueueProductionExitUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionExitUpdate/SpawnPointProductionExitUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionExitUpdate/SupplyCenterProductionExitUpdate.cpp
 #    Source/GameLogic/Object/Update/ProductionUpdate.cpp
 #    Source/GameLogic/Object/Update/ProjectileStreamUpdate.cpp
-#    Source/GameLogic/Object/Update/ProneUpdate.cpp
-#    Source/GameLogic/Object/Update/RadarUpdate.cpp
-#    Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp
 #    Source/GameLogic/Object/Update/SlavedUpdate.cpp
 #    Source/GameLogic/Object/Update/SpecialAbilityUpdate.cpp
 #    Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp
@@ -1154,18 +1073,14 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CostModifierUpgradeRetail.cpp
-#    Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/LocomotorSetUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/MaxHealthUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/ModelConditionUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp
-#    Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp
-#    Source/GameLogic/Object/Upgrade/StealthUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/SubObjectsUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/UnpauseSpecialPowerUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/UpgradeModule.cpp
-#    Source/GameLogic/Object/Upgrade/WeaponBonusUpgrade.cpp
 #    Source/GameLogic/Object/Upgrade/WeaponSetUpgrade.cpp
 #    Source/GameLogic/Object/Weapon.cpp
 #    Source/GameLogic/Object/WeaponSet.cpp
@@ -1174,7 +1089,6 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/ScriptEngine/ScriptEngine.cpp
 #    Source/GameLogic/ScriptEngine/Scripts.cpp
 #    Source/GameLogic/ScriptEngine/VictoryConditions.cpp
-    Source/GameLogic/System/CaveSystem.cpp
     Source/GameLogic/System/CrateSystem.cpp
     Source/GameLogic/System/Damage.cpp
 #    Source/GameLogic/System/GameLogic.cpp

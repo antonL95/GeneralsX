@@ -230,7 +230,6 @@ public:
 
 	virtual Bool isGarrisonable() const override { return false; }		///< can this unit be Garrisoned? (ick)
 	virtual Bool isBustable() const override { return false; }		///< can this container get busted by a bunkerbuster
-	virtual Bool isHealContain() const override { return false; } ///< true when container only contains units while healing (not a transport!)
 	virtual Bool isTunnelContain() const override { return FALSE; }
 	virtual Bool isRiderChangeContain() const override { return FALSE; }
 	virtual Bool isSpecialZeroSlotContainer() const override { return false; }

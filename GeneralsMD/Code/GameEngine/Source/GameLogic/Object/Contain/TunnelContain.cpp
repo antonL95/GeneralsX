@@ -407,7 +407,6 @@ void TunnelContain::onContaining( Object *obj, Bool wasSelected )
 	// objects inside a building are held
 	obj->setDisabled( DISABLED_HELD );
 
-	obj->getControllingPlayer()->getAcademyStats()->recordUnitEnteredTunnelNetwork();
 
 
 

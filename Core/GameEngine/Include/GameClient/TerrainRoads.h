@@ -78,8 +78,6 @@ public:
 	Real getRoadWidthInTexture() { return m_roadWidthInTexture; }
 
 	Real getBridgeScale() { return m_bridgeScale; }
-	AsciiString getScaffoldObjectName() { return m_scaffoldObjectName; }
-	AsciiString getScaffoldSupportObjectName() { return m_scaffoldSupportObjectName; }
 	RGBColor getRadarColor() { return m_radarColor; }
 	AsciiString getBridgeModel() { return m_bridgeModelName; }
 	AsciiString getBridgeModelNameDamaged() { return m_bridgeModelNameDamaged; }

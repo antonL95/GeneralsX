@@ -100,7 +100,6 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkInterface.h"
@@ -2418,12 +2417,9 @@ void InGameUI::update()
 	}
 
 	// update the player money window if the money amount has changed
-	// this seems like as good a place as any to do the power hide/show
 	static NameKeyType moneyWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:MoneyDisplay" );
-	static NameKeyType powerWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:PowerWindow" );
 
 	GameWindow *moneyWin = TheWindowManager->winGetWindowFromId( nullptr, moneyWindowKey );
-	GameWindow *powerWin = TheWindowManager->winGetWindowFromId( nullptr, powerWindowKey );
 //	if( moneyWin == nullptr )
 //	{
 //		NameKeyType moneyWindowKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:MoneyDisplay" );
@@ -2432,7 +2428,7 @@ void InGameUI::update()
 //
 //	}  // end if
 	Player* moneyPlayer = TheControlBar->getCurrentlyViewedPlayer();
-	if( moneyPlayer && moneyWin && powerWin )
+	if( moneyPlayer && moneyWin )
 	{
 		Money *money = moneyPlayer->getMoney();
 		Bool wantShowIncome = TheGlobalData->m_showMoneyPerMinute;
@@ -2469,14 +2465,11 @@ void InGameUI::update()
 			}
 		}
 		moneyWin->winHide(FALSE);
-		powerWin->winHide(FALSE);
 	}
 	else
 	{
 		if (moneyWin)
 			moneyWin->winHide(TRUE);
-		if (powerWin)
-			powerWin->winHide(TRUE);
 	}
 
 	// Update the floating Text;
@@ -3089,18 +3082,6 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 
 			}
 #endif
-			UnicodeString warehouseFeedback;
-			// Add on dollar amount of warehouse contents so people don't freak out until the art is hooked up
-			static const NameKeyType warehouseModuleKey = TheNameKeyGenerator->nameToKey( "SupplyWarehouseDockUpdate" );
-			SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate *)obj->findUpdateModule( warehouseModuleKey );
-			if( warehouseModule != nullptr )
-			{
-				Int boxes = warehouseModule->getBoxesStored();
-				Int value = boxes * TheGlobalData->m_baseValuePerSupplyBox;
-				warehouseFeedback.format(TheGameText->fetch("TOOLTIP:SupplyWarehouse"), value);
-				str.concat(warehouseFeedback);
-			}
-
 			if (tooltipLabels && tooltipLabels->description.isNotEmpty())
 			{
 				const UnicodeString description = TheGameText->fetch(tooltipLabels->description);
@@ -5212,16 +5193,6 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 				break;
 			case ACTIONTYPE_GET_HEALED_AT:
 				success = TheActionManager->canGetHealedAt( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				if( success )
-				{
-					ContainModuleInterface *contain = objectToInteractWith->getContain();
-					if( contain && contain->isHealContain() )
-					{
-						//This container is only used for the purposes of healing and we cannot
-						//enter it normally -- this is NOT a transport!
-						success = false;
-					}
-				}
 				break;
 			case ACTIONTYPE_REPAIR_OBJECT:
 			{

@@ -56,6 +56,7 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Shadow.h"
 
+#include "GameClient/RadiusDecal.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -64,14 +65,11 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
-#include "GameLogic/Module/FloatUpdate.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/GrantUpgradeCreate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#include "GameLogic/Module/SpecialPowerCompletionDie.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
-#include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
@@ -228,14 +226,6 @@ public:
 			// lock merely fires till the weapon is empty or the attack is "done"
 			primaryObject->setWeaponLock( m_weaponSlot, LOCKED_TEMPORARILY );
 			ai->aiAttackPosition( secondary, m_numberOfShots, CMD_FROM_AI );
-		}
-
-		static NameKeyType key_RadiusDecalUpdate = NAMEKEY("RadiusDecalUpdate");
-		RadiusDecalUpdate *rd = (RadiusDecalUpdate*)primaryObject->findUpdateModule(key_RadiusDecalUpdate);
-		if (rd)
-		{
-			rd->createRadiusDecal(m_deliveryDecalTemplate, m_deliveryDecalRadius, *secondary);
-			rd->killWhenNoLongerAttacking(true);
 		}
 		return nullptr;
   }
@@ -1085,16 +1075,6 @@ protected:
 				objUp->setRollRate(roll);
 				objUp->setPitchRate(pitch);
 			}
-		}
-
-		if( BitIsSet( m_disposition, FLOATING ) )
-		{
-			static NameKeyType key = NAMEKEY( "FloatUpdate" );
-			FloatUpdate *floatUpdate = (FloatUpdate *)obj->findUpdateModule( key );
-
-			if( floatUpdate )
-				floatUpdate->setEnabled( TRUE );
-
 		}
 
 		if( m_containInsideSourceObject )

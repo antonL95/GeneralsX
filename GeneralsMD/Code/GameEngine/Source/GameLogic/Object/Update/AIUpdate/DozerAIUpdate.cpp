@@ -50,7 +50,6 @@
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
-#include "GameLogic/Module/BridgeTowerBehavior.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
@@ -789,7 +788,6 @@ StateReturnType DozerActionDoActionState::update()
 						// notification for build completion
 						player->onStructureConstructionComplete( dozer, goalObject, dozerAI->getIsRebuild() );
 
-						player->getAcademyStats()->recordProduction( goalObject, dozer );
 
 						//
 						// Now onCreates were called at construction start.  Now at finish is when we
@@ -894,30 +892,8 @@ StateReturnType DozerActionDoActionState::update()
 			{
 				Bool canHeal = TRUE;
 
-				// if we are repairing a bridge, create scaffolding over the bridge if we need to
-				if( goalObject->isKindOf( KINDOF_BRIDGE_TOWER ) )
-					dozerAI->createBridgeScaffolding( goalObject );
-
 				// the builder is now actively repairing something, we'll borrow the constructing animation
 				dozer->setModelConditionState( MODELCONDITION_ACTIVELY_CONSTRUCTING );
-
-				//
-				// when repairing bridges, we cannot actually do any repairing until the
-				// scaffolding is extended and all the way complete
-				//
-				if( goalObject->isKindOf( KINDOF_BRIDGE_TOWER ) )
-				{
-					BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( goalObject );
-					DEBUG_ASSERTCRASH( btbi, ("Unable to find bridge tower interface") );
-					Object *bridgeObject = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-					DEBUG_ASSERTCRASH( bridgeObject, ("Unable to find bridge center object") );
-					BridgeBehaviorInterface *bbi = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridgeObject );
-					DEBUG_ASSERTCRASH( bbi, ("Unable to find bridge interface from tower goal object during repair") );
-
-					if( bbi->isScaffoldInMotion() == TRUE )
-						canHeal = FALSE;
-
-				}
 
 				// do healing
 				if( canHeal )
@@ -1747,58 +1723,6 @@ void DozerAIUpdate::createMachines()
 
 }
 
-// ------------------------------------------------------------------------------------------------
-/** Create the bridge scaffolding if necessary for the bridge that is attached to this tower */
-// ------------------------------------------------------------------------------------------------
-void DozerAIUpdate::createBridgeScaffolding( Object *bridgeTower )
-{
-
-	// sanity
-	if( bridgeTower == nullptr )
-		return;
-
-	// get the bridge behavior interface from the bridge object that this tower is a part of
-	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( bridgeTower );
-	if( btbi == nullptr )
-		return;
-	Object *bridgeObject = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	if( bridgeObject == nullptr )
-		return;
-	BridgeBehaviorInterface *bbi = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridgeObject );
-	if( bbi == nullptr )
-		return;
-
-	// tell the bridge to create scaffolding if necessary
-	bbi->createScaffolding();
-
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Remove the bridge scaffolding from the bridge object that is attached to this tower */
-// ------------------------------------------------------------------------------------------------
-void DozerAIUpdate::removeBridgeScaffolding( Object *bridgeTower )
-{
-
-	// sanity
-	if( bridgeTower == nullptr )
-		return;
-
-	// get the bridge behavior interface from the bridge object that this tower is a part of
-	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( bridgeTower );
-	if( btbi == nullptr )
-		return;
-	Object *bridgeObject = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	if( bridgeObject == nullptr )
-		return;
-	BridgeBehaviorInterface *bbi = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridgeObject );
-	if( bbi == nullptr )
-		return;
-
-	// tell the bridge to end any scaffolding from repairing
-	bbi->removeScaffolding();
-
-}
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime DozerAIUpdate::update()
@@ -2078,31 +2002,6 @@ Bool DozerAIUpdate::canAcceptNewRepair( Object *obj )
 		if( currentRepair == obj )
 			return FALSE;
 
-		// check for repairing any tower on the same bridge
-		if( currentRepair->isKindOf( KINDOF_BRIDGE_TOWER ) &&
-				obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
-		{
-			BridgeTowerBehaviorInterface *currentTowerInterface = nullptr;
-			BridgeTowerBehaviorInterface *newTowerInterface = nullptr;
-
-			currentTowerInterface = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( currentRepair );
-			newTowerInterface = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( obj );
-
-			// sanity
-			if( currentTowerInterface == nullptr || newTowerInterface == nullptr )
-			{
-
-				DEBUG_CRASH(( "Unable to find bridge tower interface on object" ));
-				return FALSE;
-
-			}
-
-			// if they are part of the same bridge, ignore this repair command
-			if( currentTowerInterface->getBridgeID() == newTowerInterface->getBridgeID() )
-				return FALSE;
-
-		}
-
 	}
 
 	// all is well
@@ -2127,36 +2026,6 @@ void DozerAIUpdate::privateRepair( Object *obj, CommandSourceType )
 		if (currentRepairer != INVALID_ID && currentRepairer != dozer->getID())
 			return;
 	}
-
-	// Bridges have been made indestructible, so these checks were in vain. -- ML
-
-	// if this object is a bridge tower, we need to check the status of the bridge in order
-	// to check for a 'duplicate repair'
-	//
-	//if( obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
-	//{
-	//	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( obj );
-	//	DEBUG_ASSERTCRASH( btbi, ("Unable to find bridge tower behavior interface") );
-  //
-	//	Object *bridge = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	//	DEBUG_ASSERTCRASH( bridge, ("Unable to find bridge object") );
-	//	if( BitIsSet( bridge->getStatusBits(), OBJECT_STATUS_UNDERGOING_REPAIR ) == TRUE )
-	//		return;
-  //
-	//}  // end if
-
-
-	// for bridges, set the status for the bridge object
-	//if( obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
-	//{
-	//	BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( obj );
-	//	DEBUG_ASSERTCRASH( btbi, ("Unable to find bridge tower behavior interface") );
-	//
-	//  Object *bridge = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-	//	DEBUG_ASSERTCRASH( bridge, ("Unable to find bridge object") );
-	//	bridge->setStatus( OBJECT_STATUS_UNDERGOING_REPAIR );
-  //
-	//}  // end if
 
 	// start the new task
 	newTask( DOZER_TASK_REPAIR, obj );
@@ -2580,27 +2449,6 @@ void DozerAIUpdate::internalTaskCompleteOrCancelled( DozerTask task )
 			//
 			//if( obj )
 			//{
-      //
-			//
-			//	 when we're done repairing bridges, tell the scaffolding to go away and also remove
-			//	 the undergoing repair status from the bridge object itself
-			//
-			//	if( obj->isKindOf( KINDOF_BRIDGE_TOWER ) )
-			//	{
-			//		// remove the bridge scaffold
-			//		removeBridgeScaffolding( obj );
-      //
-			//		// clear the repair bit from the bridge
-			//		BridgeTowerBehaviorInterface *btbi = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( obj );
-			//		DEBUG_ASSERTCRASH( btbi, ("Unable to find bridge tower behavior interface") );
-			//		Object *bridge = TheGameLogic->findObjectByID( btbi->getBridgeID() );
-			//		DEBUG_ASSERTCRASH( bridge, ("Unable to find bridge object") );
-			//		bridge->clearStatus( OBJECT_STATUS_UNDERGOING_REPAIR );
-			//
-			//	}  // end if
-      //
-			//}  // end if
-
 			break;
 
 		}

@@ -75,6 +75,6 @@ public:
 
 protected:
 
-	void grantRetailUpgrade(Bool record);
+	void grantRetailUpgrade();
 
 };

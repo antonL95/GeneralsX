@@ -32,7 +32,6 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "GameLogic/Module/OpenContain.h"
-#include "GameLogic/Module/HealContain.h"
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "Common/GameMemory.h"
@@ -93,7 +92,6 @@ public:
 	virtual OpenContain *asOpenContain() override { return this; }  ///< treat as open container
 	virtual Bool isGarrisonable() const override { return false; }	///< can this unit be Garrisoned? (ick)
 	virtual Bool isBustable() const override { return TRUE; }	///< can this container get busted by a bunkerbuster
-	virtual Bool isHealContain() const override { return false; } ///< true when container only contains units while healing (not a transport!)
 	virtual Bool isTunnelContain() const override { return TRUE; }
 	static const TunnelContain* find(const Object* object);
 	Coord3D getEntryPosition() const;

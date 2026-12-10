@@ -973,11 +973,6 @@ GameMessageDisposition SelectionTranslator::onMouseLeftClick(MAYBE_UNUSED const 
 			newMsg->appendBooleanArgument(TRUE);
 		}
 
-		if( newDrawablesSelected > 1 )
-		{
-			localPlayer->getAcademyStats()->recordDragSelection();
-		}
-
 		if (newDrawablesSelected == 1 && draw)
 		{
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

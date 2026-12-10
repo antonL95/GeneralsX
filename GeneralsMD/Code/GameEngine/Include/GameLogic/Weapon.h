@@ -452,7 +452,6 @@ public:
 	Real getShockWaveRadius() const { return m_shockWaveRadius; }
 	Real getShockWaveTaperOff() const { return m_shockWaveTaperOff; }
 
-	Real getRequestAssistRange() const {return m_requestAssistRange;}
 	AsciiString getName() const { return m_name; }
 	AsciiString getProjectileStreamName() const { return m_projectileStreamName; }
 	AsciiString getLaserName() const { return m_laserName; }
@@ -951,7 +950,6 @@ protected:
 	Real estimateWeaponDamage(const Object *sourceObj, const Object *victimObj, const Coord3D* victimPos);
 	void reloadWithBonus(const Object *source, const WeaponBonus& bonus, Bool loadInstantly, Bool shareReload = TRUE);
 
-	void processRequestAssistance( const Object *requestingObject, Object *victimObject ); ///< Weapons can call for extra attacks from nearby objects
 
 	void getFiringLineOfSightOrigin(const Object* source, Coord3D& origin) const;
 

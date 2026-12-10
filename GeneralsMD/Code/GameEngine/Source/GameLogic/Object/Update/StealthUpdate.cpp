@@ -1226,8 +1226,6 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 		self->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DISGUISED ) );
 		self->setModelConditionState( MODELCONDITION_DISGUISED );
 
-		//33) Did the player ever build a "disguisable" unit and never used the disguise ability?
-		self->getControllingPlayer()->getAcademyStats()->recordVehicleDisguised();
 	}
 	else if( m_disguiseAsPlayerIndex != -1 )
 	{

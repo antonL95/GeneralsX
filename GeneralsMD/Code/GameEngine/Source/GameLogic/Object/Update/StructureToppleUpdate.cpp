@@ -38,7 +38,6 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicEvents.h"
-#include "GameLogic/Module/BoneFXUpdate.h"
 #include "GameLogic/Module/StructureToppleUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
@@ -308,12 +307,6 @@ UpdateSleepTime StructureToppleUpdate::update()
 //-------------------------------------------------------------------------------------------------
 void StructureToppleUpdate::doToppleDoneStuff()
 {
-	static NameKeyType key_BoneFXUpdate = NAMEKEY("BoneFXUpdate");
-	BoneFXUpdate *bfxu = (BoneFXUpdate *)getObject()->findUpdateModule(key_BoneFXUpdate);
-	if (bfxu != nullptr) {
-		bfxu->stopAllBoneFX();
-	}
-
 	Object *building = getObject();
 
 	Real origAngle = building->getOrientation();

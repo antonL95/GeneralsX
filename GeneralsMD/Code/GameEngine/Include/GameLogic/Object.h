@@ -89,7 +89,6 @@ class RadarObject;
 class SightingInfo;
 class SpawnBehaviorInterface;
 class SpecialAbilityUpdate;
-class SpecialPowerCompletionDie;
 class SpecialPowerModuleInterface;
 class SpecialPowerTemplate;
 class SpecialPowerUpdateInterface;
@@ -352,7 +351,6 @@ public:
 	SpecialPowerModuleInterface* findSpecialPowerModuleInterface( SpecialPowerType type ) const;
 	SpecialPowerModuleInterface* findAnyShortcutSpecialPowerModuleInterface() const;
 	SpecialAbilityUpdate* findSpecialAbilityUpdate( SpecialPowerType type ) const;
-	SpecialPowerCompletionDie* findSpecialPowerCompletionDie() const;
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestinationActive( SpecialPowerType type = SPECIAL_INVALID ) const;
 	SpecialPowerUpdateInterface* findSpecialPowerWithOverridableDestination( SpecialPowerType type = SPECIAL_INVALID ) const;
 
@@ -475,7 +473,6 @@ public:
 
 	Real getVisionRange() const;				///< How far can you see?  This is dynamic so it is in Object.
 	Real getBaseVisionRange() const { return m_visionRange; }
-	void setVisionRange( Real newVisionRange );	///< Access to setting someone's Vision distance
 	Real getShroudRange() const;				///< How far can you shroud?  Even more dynamic since it'll start at zero for everyone.
 	void setShroudRange( Real newShroudRange );	///< Access to setting someone's shrouding distance
 	Real getShroudClearingRange() const;				///< How far do you clear shroud?
@@ -716,7 +713,6 @@ public:
 	// This is the function that we now call in becomingTeamMember to adjust our power.
 	// If incoming is true, we're working on the incoming player, if its false, we're on the outgoing
 	// player. These are friend_s for player.
-	void friend_adjustPowerForPlayer( Bool incoming );
 
 protected:
 

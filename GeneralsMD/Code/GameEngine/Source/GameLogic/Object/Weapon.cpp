@@ -72,8 +72,6 @@
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/UpdateModule.h"
-#include "GameLogic/Module/SpecialPowerCompletionDie.h"
-#include "GameLogic/Module/AssaultTransportAIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/PartitionManager.h"
@@ -83,7 +81,6 @@
 #include "GameLogic/Module/ActiveBody.h"
 
 #include "GameLogic/Module/AIUpdate.h"
-#include "GameLogic/Module/AssistedTargetingUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
@@ -1325,38 +1322,10 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		Object *projectile = TheThingFactory->newObject( getProjectileTemplate(), owningPlayer->getDefaultTeam() );
 		projectile->setProducer(sourceObj);
 
-		//If the player has battle plans (America Strategy Center), then apply those bonuses
-		//to this object if applicable. Internally it validates certain kinds of objects.
-		//When projectiles are created, weapon bonuses such as damage may get applied.
-		if( owningPlayer->getNumBattlePlansActive() > 0 )
-		{
-			owningPlayer->applyBattlePlanBonusesForObject( projectile );
-		}
-
 
 		//Store the project ID in the object as the last projectile fired!
 		if (projectileID)
 			*projectileID = projectile->getID();
-
-		// Notify special power tracking
-		SpecialPowerCompletionDie *die = sourceObj->findSpecialPowerCompletionDie();
-		if (die)
-		{
-			die->notifyScriptEngine();
-			die = projectile->findSpecialPowerCompletionDie();
-			if (die)
-			{
-				die->setCreator(INVALID_ID);
-			}
-		}
-		else
-		{
-			die = projectile->findSpecialPowerCompletionDie();
-			if (die)
-			{
-				die->setCreator(sourceObj->getID());
-			}
-		}
 
 		firingWeapon->newProjectileFired( sourceObj, projectile, victimObj, victimPos );//The actual logic weapon needs to know this was created.
 
@@ -3025,10 +2994,6 @@ Bool Weapon::privateFireWeapon(
 	if (!m_template)
 		return false;
 
-	// If we are a networked weapon, tell everyone nearby they might want to get in on this shot
-	if( m_template->getRequestAssistRange()  &&  victimObj )
-		processRequestAssistance( sourceObj, victimObj );
-
 	//For weapon templates that have the leech range weapon flag set, it essentially grants
 	//the weapon unlimited range for the remainder of the attack. While it's triggered here
 	//it's the AIAttackState machine that actually uses and resets this value.
@@ -3044,20 +3009,6 @@ Bool Weapon::privateFireWeapon(
 	//Special case damage type overrides requiring special handling.
 	switch( m_template->getDamageType() )
 	{
-		case DAMAGE_DEPLOY:
-		{
-			const AIUpdateInterface *ai = sourceObj->getAI();
-			if( ai )
-			{
-				const AssaultTransportAIInterface *atInterface = ai->getAssaultTransportAIInterface();
-				if( atInterface )
-				{
-					atInterface->beginAssault( victimObj );
-				}
-			}
-			break;
-		}
-
 		case DAMAGE_DISARM:
 		{
 			if (sourceObj && victimObj)
@@ -3083,11 +3034,6 @@ Bool Weapon::privateFireWeapon(
 					TheGameLogic->playFXPos(m_template->getFireFX(v), victimObj->getPosition(), victimObj->getTransformMatrix(), 0, victimObj->getPosition(), 0);
 					TheGameLogic->destroyObject( victimObj );// douse this thing before somebody gets hurt!
 					found = true;
-				}
-
-				if( found )
-				{
-					sourceObj->getControllingPlayer()->getAcademyStats()->recordMineCleared();
 				}
 			}
 
@@ -3517,77 +3463,6 @@ Int Weapon::getPreAttackDelay(const Object* source, const Object* victim, Int ra
 	WeaponBonus bonus;
 	computeBonus(source, 0, bonus);
 	return m_template->getPreAttackDelay(bonus) + randomDelay;
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-
-//-------------------------------------------------------------------------------------------------
-class AssistanceRequestData
-{
-public:
-	AssistanceRequestData();
-
-	const Object *m_requestingObject;
-	Object *m_victimObject;
-	Real m_requestDistanceSquared;
-};
-
-//-------------------------------------------------------------------------------------------------
-AssistanceRequestData::AssistanceRequestData()
-{
-	m_requestingObject = nullptr;
-	m_victimObject = nullptr;
-	m_requestDistanceSquared = 0.0f;
-}
-
-//-------------------------------------------------------------------------------------------------
-static void makeAssistanceRequest( Object *requestOf, void *userData )
-{
-	AssistanceRequestData *requestData = (AssistanceRequestData *)userData;
-
-	// Don't ask ourselves (can't believe I forgot this one)
-	if( requestOf == requestData->m_requestingObject )
-		return;
-
-	// Only request of our kind of people
-	if( !requestOf->getTemplate()->isEquivalentTo( requestData->m_requestingObject->getTemplate() ) )
-		return;
-
-	// Who are close enough
-	Real distSq = ThePartitionManager->getDistanceSquared( requestOf, requestData->m_requestingObject, FROM_CENTER_2D );
-	if( distSq > requestData->m_requestDistanceSquared )
-		return;
-
-	// and respond to requests
-	static const NameKeyType key_assistUpdate = NAMEKEY("AssistedTargetingUpdate");
-	AssistedTargetingUpdate *assistModule = (AssistedTargetingUpdate*)requestOf->findUpdateModule(key_assistUpdate);
-	if( assistModule == nullptr )
-		return;
-
-	// and say yes
-	if( !assistModule->isFreeToAssist() )
-		return;
-
-	assistModule->assistAttack( requestData->m_requestingObject, requestData->m_victimObject );
-}
-
-//-------------------------------------------------------------------------------------------------
-void Weapon::processRequestAssistance( const Object *requestingObject, Object *victimObject )
-{
-	// Iterate through our player's objects, and tell everyone like us within our assistance range
-	// who is free to do so to assist us on this shot.
-	Player *ourPlayer = requestingObject->getControllingPlayer();
-	if( !ourPlayer )
-		return;
-
-	AssistanceRequestData requestData;
-	requestData.m_requestingObject = requestingObject;
-	requestData.m_victimObject = victimObject;
-	requestData.m_requestDistanceSquared = m_template->getRequestAssistRange() * m_template->getRequestAssistRange();
-
-	ourPlayer->iterateObjects( makeAssistanceRequest, &requestData );
 }
 
 //-------------------------------------------------------------------------------------------------

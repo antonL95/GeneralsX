@@ -559,7 +559,6 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 	if (!valid && startsAttackInUpdate(*this, getObject()) && getModuleNameKey() == NAMEKEY("SpecialPowerModule"))
 		return FALSE;
 
-	getObject()->getControllingPlayer()->getAcademyStats()->recordSpecialPowerUsed( getSpecialPowerModuleData()->m_specialPowerTemplate );
 
 	//If we depend on our update module to trigger the special power, make sure we have the
 	//appropriate update module!

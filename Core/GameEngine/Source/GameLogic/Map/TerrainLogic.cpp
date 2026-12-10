@@ -68,7 +68,6 @@
 #include "GameLogic/RetailTerrainRaster.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
-#include "GameLogic/Module/BridgeTowerBehavior.h"
 #include "GameLogic/GhostObject.h"
 
 #include "WWMath/plane.h"
@@ -134,98 +133,6 @@ BridgeInfo::BridgeInfo()
 
 }
 
-// ------------------------------------------------------------------------------------------------
-/** Create a tower object for the bridge of the specified type (and therefore position) */
-// ------------------------------------------------------------------------------------------------
-Object *Bridge::createTower( Coord3D *worldPos,
-														 BridgeTowerType towerType,
-														 const ThingTemplate *towerTemplate,
-														 Object *bridge )
-{
-
-	// sanity
-	if( towerTemplate == nullptr || bridge == nullptr )
-	{
-
-		DEBUG_CRASH(( "Bridge::createTower(): Invalid params" ));
-		return nullptr;
-
-	}
-
-	// create the tower object
-	Object *tower = TheThingFactory->newObject( towerTemplate, bridge->getTeam() );
-
-	// location information
-	Real angle = 0;
-	switch( towerType )
-	{
-
-		// --------------------------------------------------------------------------------------------
-		case BRIDGE_TOWER_FROM_LEFT:
-			angle = bridge->getOrientation() + PI;
-			break;
-
-		// --------------------------------------------------------------------------------------------
-		case BRIDGE_TOWER_FROM_RIGHT:
-			angle = bridge->getOrientation() + PI;
-			break;
-
-		// --------------------------------------------------------------------------------------------
-		case BRIDGE_TOWER_TO_LEFT:
-			angle = bridge->getOrientation();
-			break;
-
-		// --------------------------------------------------------------------------------------------
-		case BRIDGE_TOWER_TO_RIGHT:
-			angle = bridge->getOrientation();
-			break;
-
-		// --------------------------------------------------------------------------------------------
-		default:
-			DEBUG_CRASH(( "Bridge::createTower - Unknown bridge tower type '%d'", towerType ));
-			return nullptr;
-
-	}
-
-	// set the position and angle
-	tower->setPosition( worldPos );
-	tower->setOrientation( angle );
-
-	// tie it to the bridge
-	BridgeBehaviorInterface *bridgeInterface = BridgeBehavior::getBridgeBehaviorInterfaceFromObject( bridge );
-	DEBUG_ASSERTCRASH( bridgeInterface != nullptr, ("Bridge::createTower - no 'BridgeBehaviorInterface' found") );
-	if( bridgeInterface )
-		bridgeInterface->setTower( towerType, tower );
-
-	// tie the bridge to us
-	BridgeTowerBehaviorInterface *bridgeTowerInterface = BridgeTowerBehavior::getBridgeTowerBehaviorInterfaceFromObject( tower );
-	DEBUG_ASSERTCRASH( bridgeTowerInterface != nullptr, ("Bridge::createTower - no 'BridgeTowerBehaviorInterface' found") );
-	if( bridgeTowerInterface )
-	{
-
-		// set bridge object
-		bridgeTowerInterface->setBridge( bridge );
-
-		// save our position type
-		bridgeTowerInterface->setTowerType( towerType );
-
-	}
-
-	// if the bridge is indestructible, so is this tower
-	BodyModuleInterface *bridgeBody = bridge->getBodyModule();
-	if( bridgeBody->isIndestructible() )
-	{
-		BodyModuleInterface *towerBody = tower->getBodyModule();
-
-		towerBody->setIndestructible( TRUE );
-
-	}
-
-	// return the newly created tower
-	return tower;
-
-}
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 Bridge::Bridge(BridgeInfo &theInfo, Dict *props, AsciiString bridgeTemplateName) :
@@ -279,51 +186,6 @@ m_bridgeInfo(theInfo)
 		return;
 	}
 
-#define no_BRIDGE_TOWERS // since they aren't destructable, don't need towers.
-#if BRIDGE_TOWERS
-	// initialize each of the tower positions to that of the bridge info bounding rect
-	Coord3D towerPos[ BRIDGE_MAX_TOWERS ];
-	towerPos[ BRIDGE_TOWER_FROM_LEFT ] = m_bridgeInfo.fromLeft;
-	towerPos[ BRIDGE_TOWER_FROM_RIGHT ] = m_bridgeInfo.fromRight;
-	towerPos[ BRIDGE_TOWER_TO_LEFT ] = m_bridgeInfo.toLeft;
-	towerPos[ BRIDGE_TOWER_TO_RIGHT ] = m_bridgeInfo.toRight;
-
-	// create objects targetable objects for the 4 tower pieces
-	const ThingTemplate *towerTemplate;
-	BridgeTowerType type;
-	Object *tower;
-	Real offset = PATHFIND_CELL_SIZE_F/2.0f;
-	for( Int i = 0; i < BRIDGE_MAX_TOWERS; ++i )
-	{
-
-		// create the tower
-		type = (BridgeTowerType)i;
-		towerTemplate = TheThingFactory->findTemplate( bridgeTemplate->getTowerObjectName( type ) );
-		if (towerTemplate) {
-			offset = towerTemplate->getTemplateGeometryInfo().getMajorRadius();
-		}
-		Coord3D pos = towerPos[type];
-		switch( type )
-		{
-			case BRIDGE_TOWER_FROM_LEFT:
-			case BRIDGE_TOWER_TO_LEFT:
-				pos.x += v.x*offset;
-				pos.y += v.y*offset;
-				break;
-			case BRIDGE_TOWER_FROM_RIGHT:
-			case BRIDGE_TOWER_TO_RIGHT:
-				pos.x -= v.x*offset;
-				pos.y -= v.y*offset;
-				break;
-
-		}
-		tower = createTower( &pos, type, towerTemplate, bridge );
-
-		// store the tower object ID
-		m_bridgeInfo.towerObjectID[ i ] = tower->getID();
-
-	}
-#endif
 
 	m_next = nullptr;
 }
@@ -395,51 +257,6 @@ Bridge::Bridge(Object *bridgeObj)
 	v.y = m_bridgeInfo.toLeft.y - m_bridgeInfo.toRight.y;
 	v.normalize();
 
-	// initialize each of the tower positions to that of the bridge info bounding rect
-	Coord3D towerPos[ BRIDGE_MAX_TOWERS ];
-	towerPos[ BRIDGE_TOWER_FROM_LEFT ] = m_bridgeInfo.fromLeft;
-	towerPos[ BRIDGE_TOWER_FROM_RIGHT ] = m_bridgeInfo.fromRight;
-	towerPos[ BRIDGE_TOWER_TO_LEFT ] = m_bridgeInfo.toLeft;
-	towerPos[ BRIDGE_TOWER_TO_RIGHT ] = m_bridgeInfo.toRight;
-
-	Real offset = PATHFIND_CELL_SIZE_F/2.0f;
-	// create objects targetable objects for the 4 tower pieces
-	const ThingTemplate *towerTemplate;
-	BridgeTowerType type;
-	Object *tower;
-	for( Int i = 0; i < BRIDGE_MAX_TOWERS; ++i )
-	{
-
-		type = (BridgeTowerType)i;
-		towerTemplate = TheThingFactory->findTemplate( bridgeTemplate->getTowerObjectName( type ) );
-		if (towerTemplate) {
-			offset = towerTemplate->getTemplateGeometryInfo().getMajorRadius();
-		}
-		Coord3D pos = towerPos[type];
-		switch( type )
-		{
-			case BRIDGE_TOWER_FROM_LEFT:
-			case BRIDGE_TOWER_TO_LEFT:
-				pos.x += v.x*offset;
-				pos.y += v.y*offset;
-				break;
-			case BRIDGE_TOWER_FROM_RIGHT:
-			case BRIDGE_TOWER_TO_RIGHT:
-				pos.x -= v.x*offset;
-				pos.y -= v.y*offset;
-				break;
-
-		}
-		tower = createTower( &pos, type, towerTemplate, bridgeObj );
-		if( tower )
-		{
-			// store the tower object ID
-			m_bridgeInfo.towerObjectID[ i ] = tower->getID();
-		}
-
-	}
-
-	m_next = nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------

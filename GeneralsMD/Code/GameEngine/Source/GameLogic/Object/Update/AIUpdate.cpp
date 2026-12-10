@@ -68,7 +68,6 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
-#include "GameLogic/Module/ProneUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -4617,13 +4616,8 @@ void AIUpdateInterface::privateEvacuateInstantly( Int exposeStealthUnits, Comman
 
 //----------------------------------------------------------------------------------------
 ///< life altering state change, if this AI can do it
-void AIUpdateInterface::privateGoProne( const DamageInfo *damageInfo, CommandSourceType )
+void AIUpdateInterface::privateGoProne( const DamageInfo *, CommandSourceType )
 {
-	static NameKeyType proneModuleKey = TheNameKeyGenerator->nameToKey( "ProneUpdate" );
-	ProneUpdate *proneModule = (ProneUpdate *)getObject()->findUpdateModule( proneModuleKey );
-
-	if( proneModule )
-		proneModule->goProne( damageInfo );
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -93,7 +93,6 @@
 
 #include "GameLogic/Armor.h"
 #include "GameLogic/AI.h"
-#include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/VictoryConditions.h"
@@ -105,7 +104,6 @@
 #include <algorithm>
 #include <stdexcept>
 #include "GameLogic/Locomotor.h"
-#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/RankInfo.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
@@ -239,20 +237,6 @@ static void runCrcHarnessIfRequested()
 	Player* player = ThePlayerList->getNeutralPlayer();
 	std::fprintf(file, "crc\tplayer_plain\t%08X\n", crcHarnessSnapshot(player));
 
-	BattlePlanBonusesData bombardment;
-	bombardment.m_armorScalar = 0.9f;
-	bombardment.m_sightRangeScalar = 1.25f;
-	bombardment.m_bombardment = 1;
-	bombardment.m_validKindOf = valid;
-	bombardment.m_invalidKindOf = invalid;
-	player->changeBattlePlan(PLANSTATUS_BOMBARDMENT, 1, &bombardment);
-	std::fprintf(file, "crc\tplayer_bombardment\t%08X\n", crcHarnessSnapshot(player));
-
-	BattlePlanBonusesData holdTheLine;
-	holdTheLine.m_armorScalar = 0.5f;
-	holdTheLine.m_holdTheLine = 1;
-	player->changeBattlePlan(PLANSTATUS_HOLDTHELINE, 1, &holdTheLine);
-	std::fprintf(file, "crc\tplayer_hold_the_line\t%08X\n", crcHarnessSnapshot(player));
 	std::fprintf(file, "crc\tplayer_list\t%08X\n", crcHarnessSnapshot(ThePlayerList));
 
 	std::fclose(file);
@@ -863,7 +847,6 @@ void GameEngine::init()
 		TheNameKeyGenerator->dumpIfRequested("moduleFactory");
 		initSubsystem(TheMessageStream,"TheMessageStream", createMessageStream(), nullptr);
 		initSubsystem(TheSidesList,"TheSidesList", MSGNEW("GameEngineSubsystem") SidesList(), nullptr);
-		initSubsystem(TheCaveSystem,"TheCaveSystem", MSGNEW("GameEngineSubsystem") CaveSystem(), nullptr);
 		initSubsystem(TheRankInfoStore,"TheRankInfoStore", MSGNEW("GameEngineSubsystem") RankInfoStore(), &xferCRC, nullptr, "Data\\INI\\Rank");
 		RetailINIStartup::loadSubsystem("ThePlayerAITypeSet", &xferCRC, "PlayerAIType", BfmeMapScripts::parsePlayerAIType);
 		initSubsystem(ThePlayerTemplateStore,"ThePlayerTemplateStore", MSGNEW("GameEngineSubsystem") PlayerTemplateStore(), &xferCRC, "Data\\INI\\Default\\PlayerTemplate", "Data\\INI\\PlayerTemplate");

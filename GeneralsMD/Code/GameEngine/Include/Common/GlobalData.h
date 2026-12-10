@@ -431,9 +431,6 @@ public:
 	Real m_MinDistFromEdgeOfMapForBuild;
 	Real m_SupplyBuildBorder;
 	Real m_allowedHeightVariationForBuilding;  ///< how "flat" is still flat enough to build on
-	Real m_MinLowEnergyProductionSpeed;
-	Real m_MaxLowEnergyProductionSpeed;
-	Real m_LowEnergyPenaltyModifier;
 	Real m_MultipleFactory;
 	Real m_RefundPercent;
 
@@ -574,9 +571,6 @@ public:
 
 	Bool m_debugShowGraphicalFramerate;		///< Whether or not to show the graphical framerate bar.
 
-	Int m_powerBarBase;										///< Logarithmic base for the power bar scale
-	Real m_powerBarIntervals;							///< how many logarithmic intervals the width will be divided into
-	Int m_powerBarYellowRange;						///< Red if consumption exceeds production, yellow if consumption this close but under, green if further under
 	Real m_displayGamma;									///<display gamma that's adjusted with "brightness" control on options screen.
 
 	UnsignedInt m_unlookPersistDuration;	///< How long after unlook until the sighting info executes the undo

@@ -1532,11 +1532,6 @@ void ControlBar::init()
 			win->winSetTooltipFunc(commandButtonTooltip);
 		}
 
-		win = TheWindowManager->winGetWindowFromId(nullptr,TheNameKeyGenerator->nameToKey("ControlBar.wnd:PowerWindow"));
-		if(win)
-		{
-			win->winSetTooltipFunc(commandButtonTooltip);
-		}
 		win = TheWindowManager->winGetWindowFromId(nullptr,TheNameKeyGenerator->nameToKey("ControlBar.wnd:MoneyDisplay"));
 		if(win)
 		{

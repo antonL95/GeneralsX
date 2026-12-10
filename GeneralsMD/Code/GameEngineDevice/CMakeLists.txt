@@ -16,8 +16,6 @@ set(GAMEENGINEDEVICE_SRC
 #    Include/W3DDevice/GameClient/Module/W3DModelDraw.h
 #    Include/W3DDevice/GameClient/Module/W3DProjectileStreamDraw.h
 #    Include/W3DDevice/GameClient/Module/W3DPropDraw.h
-#    Include/W3DDevice/GameClient/Module/W3DRopeDraw.h
-#    Include/W3DDevice/GameClient/Module/W3DSupplyDraw.h
 #    Include/W3DDevice/GameClient/Module/W3DTankDraw.h
 #    Include/W3DDevice/GameClient/Module/W3DTreeDraw.h
 #    Include/W3DDevice/GameClient/Module/W3DTruckDraw.h
@@ -87,8 +85,6 @@ set(GAMEENGINEDEVICE_SRC
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DModelDraw.cpp
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DProjectileStreamDraw.cpp
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DPropDraw.cpp
-#    Source/W3DDevice/GameClient/Drawable/Draw/W3DRopeDraw.cpp
-#    Source/W3DDevice/GameClient/Drawable/Draw/W3DSupplyDraw.cpp
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DTankDraw.cpp
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DTreeDraw.cpp
 #    Source/W3DDevice/GameClient/Drawable/Draw/W3DTruckDraw.cpp

@@ -93,9 +93,6 @@ enum DrawableIconType CPP_11(: Int)
 	ICON_BOMB_TIMED,
 	ICON_BOMB_REMOTE,
 	ICON_DISABLED,
-	ICON_BATTLEPLAN_BOMBARD,
-	ICON_BATTLEPLAN_HOLDTHELINE,
-	ICON_BATTLEPLAN_SEARCHANDDESTROY,
 	ICON_EMOTICON,
 	ICON_ENTHUSIASTIC,
 	ICON_ENTHUSIASTIC_SUBLIMINAL,
@@ -910,7 +907,6 @@ private:
 	void drawEnthusiastic( const IRegion2D* healthBarRegin );				///< draw icons
 	void drawBombed( const IRegion2D* healthBarRegion );						///< draw icons
 	void drawDisabled( const IRegion2D* healthBarRegion );					///< draw icons
-	void drawBattlePlans( const IRegion2D* healthBarRegion );				///< Icons rendering for active battle plan statii
 
 	Bool drawsAnyUIText();
 

@@ -124,7 +124,6 @@
 #include "GameLogic/Module/ObjectWeaponStatusHelper.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
-#include "GameLogic/Module/RadarUpgrade.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -144,7 +143,6 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
-#include "GameLogic/Module/RadarUpdate.h"
 
 #include "Common/CRCDebug.h"
 #include "Common/MiscAudio.h"
@@ -695,11 +693,6 @@ void Object::initObject()
 		{
 			setReceivingDifficultyBonus(TRUE);
 		}
-
-		if (controller->getNumBattlePlansActive() > 0)
-		{
-			controller->applyBattlePlanBonusesForObject( this );
-		}
 	}
 
 
@@ -741,10 +734,6 @@ void Object::initObject()
 	// Everything (like weaponSet flags) is inited, so check if the WeaponSet needs to change.
 	m_weaponSet.updateWeaponSet(this);
 
-	if( isKindOf( KINDOF_MINE ) || isKindOf( KINDOF_BOOBY_TRAP ) || isKindOf( KINDOF_DEMOTRAP ) )
-	{
-		ThePlayerList->getNeutralPlayer()->getAcademyStats()->recordMine();
-	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4504,22 +4493,6 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
   }
 }
 
-//-------------------------------------------------------------------------------------------------
-void Object::friend_adjustPowerForPlayer( Bool incoming )
-{
-	if (isDisabled() && getTemplate()->getEnergyProduction() > 0)
-	{
-		// Disabledness only affects Producers, not Consumers.
-		return;
-	}
-
-	if (incoming) {
-		getControllingPlayer()->getEnergy()->objectEnteringInfluence(this);
-	} else {
-		getControllingPlayer()->getEnergy()->objectLeavingInfluence(this);
-	}
-}
-
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4535,35 +4508,6 @@ void Object::onDisabledEdge(Bool becomingDisabled)
 	// can be called during game teardown, thus controller can be null
 	if (controller)
 	{
-		//@todo jkmcd - Colin suggested we rewrite this to use the interface stuff. I agree, but need
-		// to get some more bugs fixed today.
-		static NameKeyType radar = NAMEKEY("RadarUpgrade");
-		Module *mod = mod = findModule(radar);
-		if (mod) {
-			RadarUpgrade *radarMod = (RadarUpgrade*) mod;
-			if (radarMod->isAlreadyUpgraded()) {
-				// Need to decrement the count here, because we own a radar upgrade
-				if (becomingDisabled) {
-					controller->removeRadar(radarMod->getIsDisableProof());
-				} else {
-					controller->addRadar(radarMod->getIsDisableProof());
-				}
-			}
-		}
-	}
-
-	// We will need to adjust power ... somehow ...
-	Int powerToAdjust = getTemplate()->getEnergyProduction();
-
-	// TheSuperHackers @bugfix Caball009 18/07/2025 Don't adjust the power for power plants that are still under construction.
-	if ( powerToAdjust > 0 && !testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) )
-	{
-		// We can't affect something that consumes, or else we go low power which removes the consumption
-		// which makes us not low power so we add the consumption so we go low power...
-		// This check also guaards the IsDisabled in friend_adjustPower above
-		// Now, adjust the power for the player.
-		if (controller)
-			controller->getEnergy()->adjustPower(powerToAdjust, !becomingDisabled);
 	}
 }
 
@@ -6543,12 +6487,6 @@ Real Object::getVisionRange() const
 }
 
 //-------------------------------------------------------------------------------------------------
-void Object::setVisionRange( Real newVisionRange )
-{
-	m_visionRange = newVisionRange;
-}
-
-//-------------------------------------------------------------------------------------------------
 Real Object::getShroudClearingRange() const
 {
 	Real shroudClearingRange=m_shroudClearingRange;
@@ -7396,13 +7334,6 @@ SpecialAbilityUpdate* Object::findSpecialAbilityUpdate( SpecialPowerType type ) 
 	}
 
 	return nullptr;
-}
-
-// ------------------------------------------------------------------------------------------------
-SpecialPowerCompletionDie* Object::findSpecialPowerCompletionDie() const
-{
-	static NameKeyType key_SpecialPowerCompletionDie = NAMEKEY("SpecialPowerCompletionDie");
-	return (SpecialPowerCompletionDie*)findModule(key_SpecialPowerCompletionDie);
 }
 
 // ------------------------------------------------------------------------------------------------

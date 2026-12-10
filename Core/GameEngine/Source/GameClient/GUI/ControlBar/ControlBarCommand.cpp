@@ -43,7 +43,6 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
-#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -1422,15 +1421,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 					return COMMAND_RESTRICTED;
 				}
 			}
-			else if( mod->getSpecialPowerTemplate()->getSpecialPowerType() == SPECIAL_CHANGE_BATTLE_PLANS )
-			{
-				static NameKeyType key_BattlePlanUpdate = NAMEKEY( "BattlePlanUpdate" );
-				BattlePlanUpdate *update = (BattlePlanUpdate*)obj->findUpdateModule( key_BattlePlanUpdate );
-				if( update && update->getCommandOption() & command->getOptions() )
-				{
-					return COMMAND_ACTIVE;
-				}
-			}
 
 			break;
 		}
@@ -1471,14 +1461,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				return COMMAND_AVAILABLE;
 			}
 
-			//We're dealing with a strategy center stop button. Only show the button
-			//if we're in bombardment mode (to stop the artillery cannon).
-			static NameKeyType key_BattlePlanUpdate = NAMEKEY( "BattlePlanUpdate" );
-			BattlePlanUpdate *bpUpdate = (BattlePlanUpdate*)obj->findUpdateModule( key_BattlePlanUpdate );
-			if( bpUpdate && bpUpdate->getActiveBattlePlan() != PLANSTATUS_BOMBARDMENT )
-			{
-				return COMMAND_RESTRICTED;
-			}
 			return COMMAND_AVAILABLE;
 		}
 

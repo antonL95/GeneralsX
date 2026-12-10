@@ -129,7 +129,7 @@ const FieldParse UpgradeTemplate::m_upgradeFieldParseTable[] =
 	{ "ButtonImage",				INI::parseAsciiString,		nullptr, offsetof( UpgradeTemplate, m_buttonImageName ) },
 	{ "ResearchSound",			INI::parseAudioEventRTS,	nullptr, offsetof( UpgradeTemplate, m_researchSound ) },
 	{ "UnitSpecificSound",	INI::parseAudioEventRTS,	nullptr, offsetof( UpgradeTemplate, m_unitSpecificSound ) },
-	{ "AcademyClassify",		INI::parseIndexList,			TheAcademyClassificationTypeNames, offsetof( UpgradeTemplate, m_academyClassificationType ) },
+	{ "AcademyClassify",	[](INI* ini, void*, void*, const void*) { ini->getNextToken(); },	nullptr, 0 },
 	{ nullptr,						nullptr,												 nullptr, 0 }
 
 };
@@ -192,7 +192,6 @@ UpgradeTemplate::UpgradeTemplate()
 	m_next = nullptr;
 	m_prev = nullptr;
 	m_buttonImage = nullptr;
-	m_academyClassificationType = ACT_NONE;
 
 }
 

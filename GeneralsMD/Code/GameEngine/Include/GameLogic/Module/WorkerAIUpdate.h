@@ -220,8 +220,6 @@ public:
 
 	// repairing
 	virtual Bool canAcceptNewRepair( Object *obj ) override;
-	virtual void createBridgeScaffolding( Object *bridgeTower ) override;
-	virtual void removeBridgeScaffolding( Object *bridgeTower ) override;
 
 	virtual void startBuildingSound( const AudioEventRTS *sound, ObjectID constructionSiteID ) override;
 	virtual void finishBuildingSound() override;

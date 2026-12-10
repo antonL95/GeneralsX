@@ -1563,7 +1563,6 @@ void AISkirmishPlayer::processBaseBuilding()
 		Object *bldg = nullptr;
 		const ThingTemplate *powerPlan=nullptr;
 		BuildListInfo	*powerInfo = nullptr;
-		Bool isUnderPowered = !m_player->getEnergy()->hasSufficientPower();
 		Bool powerUnderConstruction = false;
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
@@ -1665,7 +1664,7 @@ void AISkirmishPlayer::processBaseBuilding()
 			}
 			if (curPlan->isKindOf(KINDOF_FS_POWER)) {
 				if (powerPlan==nullptr && !curPlan->isKindOf(KINDOF_CASH_GENERATOR)) {
-					if (isUnderPowered || info->isAutomaticBuild()) {
+					if (info->isAutomaticBuild()) {
 						powerPlan = curPlan;
 						powerInfo = info;
 					}
@@ -1676,9 +1675,6 @@ void AISkirmishPlayer::processBaseBuilding()
 			}
 			Object *dozer = findDozer(info->getLocation());
 			if (dozer==nullptr) {
-				if (isUnderPowered) {
-					queueDozer();
-				}
 				continue;
 			}
 			if (TheBuildAssistant->canMakeUnit(dozer, bldgPlan)!=CANMAKE_OK) {

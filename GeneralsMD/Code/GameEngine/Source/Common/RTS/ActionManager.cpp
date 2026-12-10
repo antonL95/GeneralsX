@@ -61,7 +61,6 @@
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
-#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -239,13 +238,6 @@ Bool ActionManager::canTransferSuppliesAt( const Object *obj, const Object *tran
 	if( supplyTruck == nullptr )
 		return FALSE;
 
-	// If it is a warehouse, it must have boxes left and not be an enemy
-	static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-	SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)transferDest->findUpdateModule( key_warehouseUpdate );
-	if( warehouseModule )
-		if( warehouseModule->getBoxesStored() == 0 || transferDest->getRelationship( obj ) == ENEMIES )
-			return FALSE;
-
 	// if it is a supply center, I must have boxes, and must be controlled by the same player
 	// (not merely an ally... otherwise you may find yourself funding your allies. ick.)
 	static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
@@ -254,8 +246,7 @@ Bool ActionManager::canTransferSuppliesAt( const Object *obj, const Object *tran
 		if( supplyTruck->getNumberBoxes() == 0  || transferDest->getControllingPlayer() != obj->getControllingPlayer() )
 			return FALSE;
 
-	// if he is not a warehouse or a center, then shut the hell up
-	if( (warehouseModule == nullptr)  &&  (centerModule == nullptr) )
+	if( centerModule == nullptr )
 		return FALSE;
 
 	// We do not check ClearToApproach, as it is a temporary failure that is handled
@@ -638,17 +629,6 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 	if ((objectToEnter->findUpdateModule(NAMEKEY("SlaughterHordeContain")) ||
 		objectToEnter->findUpdateModule(NAMEKEY("CitadelSlaughterHordeContain"))))
 		return mode != COMBATDROP_INTO && contain->isValidContainerFor(obj, mode == CHECK_CAPACITY);
-
-	if( contain->isHealContain() )
-	{
-		BodyModuleInterface *body = obj->getBodyModule();
-		if( body->getHealth() == body->getMaxHealth() )
-		{
-			//This container is only used for the purposes of healing and we cannot
-			//enter it with full health. This is not a normal container.
-			return FALSE;
-		}
-	}
 
 	if (mode != COMBATDROP_INTO)
 	{

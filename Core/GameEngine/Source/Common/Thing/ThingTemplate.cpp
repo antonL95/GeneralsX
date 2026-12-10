@@ -206,8 +206,8 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "BuildTime",						INI::parseReal,											nullptr,		offsetof( ThingTemplate, m_buildTime ) },
 	{ "RefundValue",					INI::parseUnsignedShort,						nullptr,   offsetof( ThingTemplate, m_refundValue ) },
 	{ "BuildCompletion",			INI::parseByteSizedIndexList,				BuildCompletionNames,		offsetof( ThingTemplate, m_buildCompletion ) },
-	{ "EnergyProduction",			INI::parseInt,											nullptr,   offsetof( ThingTemplate, m_energyProduction ) },
-	{ "EnergyBonus",					INI::parseInt,											nullptr,   offsetof( ThingTemplate, m_energyBonus ) },
+	{ "EnergyProduction",			[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
+	{ "EnergyBonus",			[](INI* ini, void*, void*, const void*) { Int ignored; INI::parseInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
 	{ "IsForbidden",					INI::parseBool,											nullptr,		offsetof( ThingTemplate, m_isForbidden ) },
 	{ "IsPrerequisite",				INI::parseBool,											nullptr,		offsetof( ThingTemplate, m_isPrerequisite ) },
 	{ "DisplayColor",					INI::parseColorInt,									nullptr,		offsetof( ThingTemplate, m_displayColor ) },
@@ -1446,8 +1446,6 @@ ThingTemplate::ThingTemplate() :
 	m_buildCost = 0;
 	m_buildTime = 1;
 	m_refundValue = 0;
-	m_energyProduction = 0;
-	m_energyBonus = 0;
 	m_buildCompletion = BC_APPEARS_AT_RALLY_POINT;
 
 	for( Int levelIndex = 0; levelIndex < LEVEL_COUNT; levelIndex++ )
@@ -2018,22 +2016,6 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 		buildTime = 1;
 	}
 #endif
-
-	// Adjust build time based on energy supply.
-
-	Real EnergyPercent = player->getEnergy()->getEnergySupplyRatio();	//I'm at 80% Energy
-	if (EnergyPercent > 1.0f)
-		EnergyPercent = 1.0f;	// getEnergySupplyRatio() returns a true ratio, but we don't care about excess.
-	Real EnergyShort = 1.0f - EnergyPercent;					//so I am 20% short
-	EnergyShort *= TheGlobalData->m_LowEnergyPenaltyModifier;	//which is a 40% penalty, or a 10% penalty
-	Real penaltyRate = 1.0f - EnergyShort;
-	penaltyRate = max(penaltyRate, TheGlobalData->m_MinLowEnergyProductionSpeed);	//bind so 0% does not dead stop you
-
-	if( EnergyPercent < 1.0f )	//and make 99% look like 80% (eg) since most of the time you are down only a little
-		penaltyRate = min(penaltyRate, TheGlobalData->m_MaxLowEnergyProductionSpeed);
-
-	if (penaltyRate <= 0.0f)
-		penaltyRate = 0.01f;	// Design won't make the minimum 0, they promise
 
 	//	Multiple build facilities can have an added production bonus.
 

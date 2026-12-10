@@ -4049,7 +4049,6 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				newMsg->appendLocationArgument(pos);
 				newMsg->appendIntegerArgument(GUARDMODE_NORMAL);
 
-				ThePlayerList->getLocalPlayer()->getAcademyStats()->recordDoubleClickAttackMoveOrderGiven();
 
         TheInGameUI->triggerDoubleClickAttackMoveGuardHint();
 
@@ -4124,7 +4123,6 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				newMsg->appendLocationArgument(pos);
 				newMsg->appendIntegerArgument(GUARDMODE_NORMAL);
 
-				ThePlayerList->getLocalPlayer()->getAcademyStats()->recordDoubleClickAttackMoveOrderGiven();
 
         TheInGameUI->triggerDoubleClickAttackMoveGuardHint();
 
