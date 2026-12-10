@@ -318,7 +318,12 @@ constexpr uint32_t texcoordLocation = 4;
 class FixedVertexWriter : private WriterBase
 {
 public:
-	explicit FixedVertexWriter(const FixedVertexKey &key) : m_key(key) {}
+	FixedVertexWriter(const FixedVertexKey &key, const InstanceRegisters &instance) : m_key(key), m_instanceRegisters(instance)
+	{
+		for (uint32_t index = 0; index < FixedRegister::vertexCount; ++index)
+			m_selected.instanceRegisters.set(index, instance.floats.test(index));
+		m_selected.instanceSlots = static_cast<uint32_t>(m_selected.instanceRegisters.count());
+	}
 
 	std::vector<uint32_t> run()
 	{
@@ -334,6 +339,8 @@ public:
 		const Id voidType = m_module.typeVoid();
 		const Id main = m_module.beginFunction(voidType, m_module.typeFunction(voidType, {}));
 		m_module.label();
+		if (m_selected.instanceSlots)
+			m_instanceIndex = m_module.op(Op::ConvertFToU, m_uint, {component(input(instanceIndexLocation), 0)});
 		const Id position = input(positionLocation);
 		m_diffuse = m_key.diffuse ? input(diffuseLocation) : splatConstant(1.0f);
 		m_specular = m_key.specular ? input(specularLocation) : splatConstant(0.0f);
@@ -396,6 +403,11 @@ private:
 			addInput(diffuseLocation);
 		if (m_key.specular)
 			addInput(specularLocation);
+		if (m_selected.instanceSlots)
+		{
+			addInput(instanceIndexLocation);
+			instanceBlock(false, m_instanceRegisters.blockRegisters);
+		}
 		for (uint32_t set = 0; set < fixedTexcoordSetCount; ++set)
 			if (m_key.texcoordSizes[set])
 				addInput(texcoordLocation + set);
@@ -428,7 +440,12 @@ private:
 		return load(variable, type);
 	}
 
-	Id reg(uint32_t index) { return uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index))); }
+	Id reg(uint32_t index)
+	{
+		if (m_selected.instanceRegisters.test(index))
+			return instanceRegister(m_instanceIndex, m_selected.instanceSlots, m_selected.instanceSlot(index));
+		return uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
+	}
 	Id xyz(Id value) { return m_module.op(Op::VectorShuffle, m_vec3, {value, value, 0, 1, 2}); }
 	Id dot(Id a, Id b) { return m_module.op(Op::Dot, m_float, {a, b}); }
 	Id transform(Id vector, uint32_t first)
@@ -667,6 +684,9 @@ private:
 	}
 
 	const FixedVertexKey &m_key;
+	const InstanceRegisters &m_instanceRegisters;
+	Interface m_selected;
+	Id m_instanceIndex = 0;
 	Id m_vec3 = 0, m_perVertex = 0, m_eye = 0, m_normal = 0, m_diffuse = 0, m_specular = 0;
 	std::map<uint32_t, Id> m_inputs, m_outputs;
 	std::vector<Id> m_interfaceIds;
@@ -689,9 +709,10 @@ std::optional<std::vector<uint32_t>> guarded(const std::function<std::vector<uin
 
 }
 
-std::optional<std::vector<uint32_t>> writeFixedVertexSpirv(const FixedVertexKey &key, std::string &error)
+std::optional<std::vector<uint32_t>> writeFixedVertexSpirv(const FixedVertexKey &key, const InstanceRegisters &instance,
+	std::string &error)
 {
-	return guarded([&] { return FixedVertexWriter(key).run(); }, error);
+	return guarded([&] { return FixedVertexWriter(key, instance).run(); }, error);
 }
 
 std::optional<std::vector<uint32_t>> writeFixedPixelSpirv(const FixedPixelKey &key, std::string &error)

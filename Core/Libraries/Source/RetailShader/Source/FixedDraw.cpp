@@ -347,6 +347,21 @@ std::optional<FixedPixelKey> fixedPixelKey(const FixedDrawState &state, std::str
 	return key;
 }
 
+std::bitset<floatConstantCount> fixedInstanceRegisters(const FixedDrawState &state)
+{
+	std::bitset<floatConstantCount> registers;
+	const auto add = [&](uint32_t first, uint32_t count) {
+		for (uint32_t reg = first; reg < first + count; ++reg)
+			registers.set(reg);
+	};
+	add(FixedRegister::worldView, 4);
+	add(FixedRegister::normalMatrix, 3);
+	add(FixedRegister::materialDiffuse, FixedRegister::globalAmbient - FixedRegister::materialDiffuse + 1);
+	const size_t lights = std::min<size_t>(state.lights.size(), fixedLightCount);
+	add(FixedRegister::light, static_cast<uint32_t>(lights) * FixedRegister::lightRegisters);
+	return registers;
+}
+
 void fixedVertexConstants(const FixedDrawState &state, Constants &constants)
 {
 	float worldView[4][4];

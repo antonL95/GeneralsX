@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace Render
@@ -45,6 +46,16 @@ struct MeshRunGeometry
 	std::uint32_t indexOffset = 0;
 };
 
+struct MeshRunShared
+{
+	VertexBufferBinding vertices;
+	std::uint32_t stride = 0;
+	std::uint32_t base = 0;
+	std::uint32_t first = 0;
+	std::uint32_t count = 0;
+	std::span<const std::uint16_t> indices;
+};
+
 struct MeshRunLimits
 {
 	std::uint32_t vertexArenaBytes = 4u << 20;
@@ -71,6 +82,7 @@ public:
 	void Begin_Frame(Device &device, const MeshRunLimits &limits = {});
 	std::span<std::uint8_t> Vertex_Target(std::uint32_t count, std::uint32_t stride);
 	bool Append(const MeshRunDraw &draw);
+	bool Append_Shared(const MeshRunDraw &draw, const MeshRunShared &shared);
 	bool Submit(const MeshRunDraw &draw, const MeshRunGeometry &geometry);
 	void Flush();
 	MeshRunCounters Take_Counters();
@@ -101,10 +113,20 @@ private:
 		std::uint32_t vertices = 0;
 		std::uint32_t indices = 0;
 		std::uint32_t draws = 0;
+		bool shared = false;
+		VertexBufferBinding binding;
+		std::vector<std::uint32_t> pendingIndices;
+		std::vector<std::pair<std::uint32_t, std::uint32_t>> vertexRanges;
+		std::uint32_t lowest = 0;
+		std::uint32_t highest = 0;
 	};
 
 	bool Renew(Arena &arena, BufferUsage usage, std::uint32_t bytes, std::uint32_t needed);
-	bool Joins(const MeshRunDraw &draw) const;
+	bool Joins(const MeshRunDraw &draw, std::uint32_t stride) const;
+	bool Joins_Shared(const MeshRunDraw &draw, const MeshRunShared &shared) const;
+	void Start(const MeshRunDraw &draw, std::uint32_t stride);
+	void Add_Instance(const MeshRunDraw &draw);
+	void Place_Shared();
 	bool Draw(const Run &run, const MeshRunGeometry &geometry, std::uint32_t indexCount, bool instanced);
 	bool Bind_Uniforms(ShaderStage stage, const std::vector<std::uint8_t> &bytes);
 	bool Bind_Instance_Uniforms(ShaderStage stage, const std::vector<float> &values);

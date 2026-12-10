@@ -29,12 +29,6 @@ std::string reg(uint32_t index)
 	return "U.c[" + text(index) + "]";
 }
 
-std::string transform(const std::string &vector, uint32_t first)
-{
-	return "vec4(dot(" + vector + ", " + reg(first) + "), dot(" + vector + ", " + reg(first + 1) + "), dot(" + vector + ", " +
-		reg(first + 2) + "), dot(" + vector + ", " + reg(first + 3) + "))";
-}
-
 const char *const component[4] = {"x", "y", "z", "w"};
 
 class Hasher
@@ -57,7 +51,13 @@ private:
 class VertexGenerator
 {
 public:
-	explicit VertexGenerator(const FixedVertexKey &key) : m_key(key) {}
+	VertexGenerator(const FixedVertexKey &key, const InstanceRegisters &instance) : m_key(key), m_instance(instance)
+	{
+		for (uint32_t index = 0; index < FixedRegister::vertexCount; ++index)
+			m_interface.instanceRegisters.set(index, instance.floats.test(index));
+		m_interface.instanceSlots = static_cast<uint32_t>(m_interface.instanceRegisters.count());
+		m_interface.instanceIndex = m_interface.instanceSlots != 0;
+	}
 
 	Translation run()
 	{
@@ -79,6 +79,11 @@ public:
 			if (m_key.texcoordSizes[set])
 				addInput(out, texcoordLocation + set, UsageTexcoord, set, "texcoord" + text(set));
 		}
+		if (m_interface.instanceIndex)
+		{
+			out += "layout(location = " + text(instanceIndexLocation) + ") in vec4 in_instance;\n";
+			out += Glsl::instanceBlock(false, m_instance.blockRegisters) + "uint gx_instance;\n";
+		}
 		out += "invariant gl_Position;\n";
 		if (m_key.clipPlanes)
 			out += Glsl::clipDistanceOutput();
@@ -90,6 +95,8 @@ public:
 			m_interface.varyings.push_back({location, usage, index});
 		}
 		out += "void main()\n{\n\tvec4 position = in_position;\n";
+		if (m_interface.instanceIndex)
+			out += "\tgx_instance = uint(in_instance.x);\n";
 		out += "\tvec4 diffuse = " + std::string(m_key.diffuse ? "in_diffuse" : "vec4(1.0)") + ";\n";
 		out += "\tvec4 specular = " + std::string(m_key.specular ? "in_specular" : "vec4(0.0)") + ";\n";
 		if (screen)
@@ -129,6 +136,19 @@ public:
 	}
 
 private:
+	std::string reg(uint32_t index) const
+	{
+		if (!m_interface.instanceRegisters.test(index))
+			return "U.c[" + text(index) + "]";
+		return "I.regs[gx_instance * " + text(m_interface.instanceSlots) + "u + " + text(m_interface.instanceSlot(index)) + "u]";
+	}
+
+	std::string transform(const std::string &vector, uint32_t first) const
+	{
+		return "vec4(dot(" + vector + ", " + reg(first) + "), dot(" + vector + ", " + reg(first + 1) + "), dot(" + vector + ", " +
+			reg(first + 2) + "), dot(" + vector + ", " + reg(first + 3) + "))";
+	}
+
 	void addInput(std::string &out, uint32_t location, uint32_t usage, uint32_t index, const std::string &name)
 	{
 		out += "layout(location = " + text(location) + ") in vec4 in_" + name + ";\n";
@@ -285,6 +305,7 @@ private:
 	}
 
 	const FixedVertexKey &m_key;
+	const InstanceRegisters &m_instance;
 	Interface m_interface;
 };
 
@@ -534,10 +555,10 @@ std::optional<Translation> fixedVertexShader(const FixedVertexKey &key, std::str
 {
 	try
 	{
-		auto translation = VertexGenerator(key).run();
+		auto translation = VertexGenerator(key, options.instance).run();
 		if (options.spirvWriter == SpirvWriter::Own)
 		{
-			auto words = writeFixedVertexSpirv(key, error);
+			auto words = writeFixedVertexSpirv(key, options.instance, error);
 			if (!words)
 				return std::nullopt;
 			translation.spirv = std::move(*words);

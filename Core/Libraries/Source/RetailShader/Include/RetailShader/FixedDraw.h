@@ -3,6 +3,7 @@
 #include "RetailShader/FixedFunction.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -69,6 +70,7 @@ uint32_t declTypeSize(uint32_t type);
 uint32_t activeFixedStages(const FixedDrawState &state);
 std::optional<FixedVertexKey> fixedVertexKey(const FixedDrawState &state, bool pixelFixed, std::string &error);
 std::optional<FixedPixelKey> fixedPixelKey(const FixedDrawState &state, std::string &error);
+std::bitset<floatConstantCount> fixedInstanceRegisters(const FixedDrawState &state);
 void fixedVertexConstants(const FixedDrawState &state, Constants &constants);
 void fixedPixelConstants(const FixedDrawState &state, Constants &constants);
 

@@ -297,6 +297,7 @@ void W3DLayerBuffers::Prepare_Mesh(MeshModelClass &model)
 	}
 	twin.fvf = geometry.fvf;
 	twin.indexCount = static_cast<unsigned>(geometry.indices.size());
+	twin.indexData = std::move(geometry.indices);
 }
 
 const W3DLayerMeshTwin *W3DLayerBuffers::Find_Mesh(const MeshModelClass &model) const

@@ -538,7 +538,7 @@ void W3DLayerMeshDraw::End(unsigned frame)
 	Runs.Flush();
 	const Render::MeshRunCounters runs = Runs.Take_Counters();
 	if (runs.failed)
-		Refusals["retail-mesh-submit"] += runs.failed;
+		Refusals["mesh-run-submit"] += runs.failed;
 	if (Skin_Batch_Logging_Enabled())
 		std::fprintf(stderr,
 			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
@@ -1609,7 +1609,6 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 {
 	if (!Active)
 		return false;
-	Runs.Flush();
 	if (draw.insertSnapshot)
 	{
 		++SortedRanges;
@@ -1633,7 +1632,10 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	if (!geometry)
 		return Refuse(draw.insertSnapshot ? "sorted-geometry" : "mesh-geometry");
 	if (draw.effect)
+	{
+		Runs.Flush();
 		return Draw_Sorted_Effect(draw, *geometry, indexCount, stride);
+	}
 	std::string error;
 	std::uint32_t fixedStride = 0;
 	auto elements = RetailShader::fvfElements(fvf, fixedStride, error);
@@ -1708,6 +1710,29 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	RetailShader::Constants vs;
 	RetailShader::Constants ps;
 	RetailShader::ShaderLibrary::fixedConstants(fixed, false, vs, ps);
+	if (draw.skinRound && !strip && !draw.insertSnapshot && !PreparingEffectBatch && !Wants_Picture())
+	{
+		const auto vertexBytes = vs.pack(RetailShader::uniformLayout(vertexShader.shaderInterface));
+		const auto pixelBytes = ps.pack(RetailShader::uniformLayout(pixelShader.shaderInterface));
+		const FixedInstanced &instanced = Fixed_Instanced(pipeline, desc, fixed, fvf);
+		Render::MeshRunDraw run;
+		run.state.pipeline = pipeline;
+		run.state.instancedPipeline = instanced.pipeline;
+		for (std::size_t slot = 0; slot < textures.size(); ++slot)
+			run.state.textures[slot] = textures[slot];
+		run.state.viewport = {float(viewport.X), float(viewport.Y), float(viewport.Width), float(viewport.Height),
+			viewport.MinZ, viewport.MaxZ};
+		run.state.stencilReference = state->stencilReference.value_or(0);
+		run.state.label = desc.label;
+		run.vertexUniforms = vertexBytes;
+		run.pixelUniforms = pixelBytes;
+		if (Append_Skin_Run(draw, *geometry, indexCount, stride, instanced, run, vs))
+		{
+			++Submitted;
+			return true;
+		}
+	}
+	Runs.Flush();
 	const auto vertexUniforms = Pack_Uniforms(Device, vertexShader.shaderInterface, vs);
 	const auto pixelUniforms = Pack_Uniforms(Device, pixelShader.shaderInterface, ps);
 	if (!vertexUniforms.buffer || !pixelUniforms.buffer)
@@ -1716,6 +1741,72 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 		return Refuse("texture-binding");
 
 	return Submit(draw, *geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state->stencilReference.value_or(0));
+}
+
+const W3DLayerMeshDraw::FixedInstanced &W3DLayerMeshDraw::Fixed_Instanced(Render::PipelineId plain,
+	const Render::PipelineDesc &desc, const RetailShader::FixedDrawState &fixed, unsigned fvf)
+{
+	const std::uint64_t lights = std::min<std::size_t>(fixed.lights.size(), RetailShader::fixedLightCount);
+	auto [found, inserted] = FixedRuns.try_emplace(plain.value | lights << 32);
+	FixedInstanced &instanced = found->second;
+	if (!inserted)
+		return instanced;
+	RetailShader::InstanceRegisters registers;
+	registers.floats = RetailShader::fixedInstanceRegisters(fixed);
+	std::string error;
+	auto *library = W3DShaderLibrary::Get();
+	const auto program = library ? library->fixedFor(fixed, false, error, registers) : std::nullopt;
+	Render::VertexLayoutDesc layout;
+	if (!program || !Render::Layout_From_Fvf(fvf, layout) || layout.attributeCount >= Render::MaxVertexAttributes ||
+		layout.streamCount != 1)
+	{
+		Refuse("fixed-instanced-shader", error);
+		return instanced;
+	}
+	layout.attributes[layout.attributeCount++] =
+		{RetailShader::instanceIndexLocation, 1, 0, Render::AttributeFormat::UByte4};
+	layout.streams[1].stride = 4;
+	layout.streamCount = 2;
+	Render::PipelineDesc merged = desc;
+	merged.vertexShader = Cache.Shader(Render::ShaderStage::Vertex, program->vertexKey, *program->vertex,
+		"mesh vertex instanced", &error);
+	merged.vertexLayout = Cache.Layout(layout);
+	merged.label = "mesh fixed instanced";
+	if (merged.vertexShader && merged.vertexLayout)
+		instanced.pipeline = Cache.Pipeline(merged, &error);
+	if (!instanced.pipeline)
+	{
+		Refuse("fixed-instanced-pipeline", error);
+		return instanced;
+	}
+	const auto &shaderInterface = program->vertex->translation.shaderInterface;
+	for (unsigned reg = 0; reg < shaderInterface.instanceRegisters.size(); ++reg)
+		if (shaderInterface.instanceRegisters.test(reg))
+			instanced.registers.push_back(reg);
+	for (const auto &[first, last] : shaderInterface.instanceRanges())
+		instanced.ranges.push_back({first, last - first + 1});
+	return instanced;
+}
+
+bool W3DLayerMeshDraw::Append_Skin_Run(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount,
+	unsigned stride, const FixedInstanced &instanced, Render::MeshRunDraw &run,
+	const RetailShader::Constants &vertexConstants)
+{
+	const auto *twin = draw.model ? Buffers.Find_Mesh(*draw.model) : nullptr;
+	if (!twin || !twin->indices || twin->vertices || geometry.indices.value != twin->indices.value ||
+		geometry.firstIndex + indexCount > twin->indexData.size())
+		return false;
+	const std::uint32_t base = draw.bindings.index_base_offset;
+	if (geometry.vertices.offset < base * stride)
+		return false;
+	std::vector<float> values;
+	for (const unsigned reg : instanced.registers)
+		values.insert(values.end(), vertexConstants.c[reg], vertexConstants.c[reg] + 4);
+	run.vertexInstanced = instanced.ranges;
+	run.vertexInstance = values;
+	const Render::MeshRunShared shared{{geometry.vertices.buffer, geometry.vertices.offset - base * stride}, stride, base,
+		draw.minVertex, draw.vertexCount, std::span(twin->indexData).subspan(geometry.firstIndex, indexCount)};
+	return Runs.Append_Shared(run, shared);
 }
 
 bool W3DLayerMeshDraw::Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,

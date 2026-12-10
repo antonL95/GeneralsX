@@ -601,6 +601,7 @@ float								DX8Wrapper::ZFar;
 Matrix4x4						DX8Wrapper::ProjectionMatrix;
 Matrix4x4						DX8Wrapper::DX8Transforms[D3DTS_WORLD+1];
 DX8MeshDrawObserver *DX8Wrapper::MeshDrawObserver = nullptr;
+bool DX8Wrapper::SkinRound = false;
 
 DX8MeshDrawObserver::DX8MeshDrawObserver()
 {
@@ -785,6 +786,7 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 {
 	draw.requireSubmission = Live_Fixed_Enabled() && !programmableVertex && !draw.programmablePixel &&
 		Native_World_Active();
+	draw.skinRound = SkinRound && draw.bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8;
 	const bool submitted = MeshDrawObserver->Mesh_Draw(draw);
 	if (draw.requireSubmission)
 		MeshDrawObserver->Live_Fixed_Mesh_Result(draw.insertSnapshot != nullptr, submitted);

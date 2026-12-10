@@ -118,6 +118,7 @@ struct W3DLayerMeshTwin
 	unsigned fvf = 0;
 	unsigned indexCount = 0;
 	W3DMeshRegistration registration;
+	std::vector<std::uint16_t> indexData;
 };
 
 struct W3DLayerDynamicWrite

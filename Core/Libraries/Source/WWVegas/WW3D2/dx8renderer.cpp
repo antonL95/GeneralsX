@@ -1490,6 +1490,7 @@ void DX8SkinFVFCategoryContainer::Render()
 		DX8Wrapper::Set_Index_Buffer(index_buffer,0);
 
 		//Flush the meshes which fit in the vertex buffer, applying all texture variations
+		DX8Wrapper::Set_Skin_Round(true);
 		for (unsigned pass=0;pass<passes;++pass) {
 			SNAPSHOT_SAY(("Pass: %d",pass));
 
@@ -1501,6 +1502,8 @@ void DX8SkinFVFCategoryContainer::Render()
 		}
 
 		Render_Procedural_Material_Passes();
+		DX8Wrapper::Set_Skin_Round(false);
+		DX8Wrapper::Flush_Mesh_Runs();
 		}
 		SkinDrawCalls.fetch_add(DX8Wrapper::Peek_Draw_Calls() - drawsBefore, std::memory_order_relaxed);
 
@@ -1528,7 +1531,6 @@ void DX8SkinFVFCategoryContainer::Render()
 	WWASSERT(renderedVertexCount==VisibleVertexCount);
 
 	clearVisibleSkinList();
-	DX8Wrapper::Flush_Mesh_Runs();
 }
 
 bool DX8SkinFVFCategoryContainer::Check_If_Mesh_Fits(MeshModelClass* mmc)

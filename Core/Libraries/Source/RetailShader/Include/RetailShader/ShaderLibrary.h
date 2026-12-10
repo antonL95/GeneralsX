@@ -46,7 +46,8 @@ public:
 		std::uintmax_t sizeLimit = cacheFileLimit);
 
 	const CacheEntry *shaderFor(std::span<const uint32_t> tokens, const Options &options, std::string &error);
-	std::optional<FixedProgram> fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error);
+	std::optional<FixedProgram> fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error,
+		const InstanceRegisters &instance = {});
 	static void fixedConstants(const FixedDrawState &state, bool pixelShaderBound, Constants &vertex, Constants &pixel);
 	const CacheEntry *entryForKey(const CacheKey &key) const { return m_cache.find(key); }
 	bool save(std::string &error);
@@ -62,7 +63,7 @@ private:
 	const CacheEntry *store(const CacheKey &key, std::optional<Translation> translation, std::string &error);
 	const CacheEntry *entryFor(const std::function<CacheKey(SpirvWriter)> &keyFor, const std::string &label,
 		const BuildFunction &build, std::string &error);
-	const CacheEntry *fixedStage(uint64_t hash, bool pixel,
+	const CacheEntry *fixedStage(uint64_t hash, bool pixel, const InstanceRegisters &instance,
 		const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error);
 
 	std::filesystem::path m_cacheFile;

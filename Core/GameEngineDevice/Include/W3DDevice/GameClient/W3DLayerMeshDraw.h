@@ -20,6 +20,7 @@ class W3DLayerTextures;
 namespace RetailShader
 {
 struct FixedDrawState;
+struct Constants;
 struct Translation;
 struct CacheEntry;
 }
@@ -56,6 +57,12 @@ public:
 private:
 	struct SortedProgram;
 	struct EffectRecipe;
+	struct FixedInstanced
+	{
+		Render::PipelineId pipeline;
+		std::vector<unsigned> registers;
+		std::vector<Render::MeshRunRegisters> ranges;
+	};
 	struct RecipeHash
 	{
 		std::size_t operator()(const std::vector<std::uint32_t> &key) const;
@@ -114,6 +121,10 @@ private:
 	bool Submit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 		Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 		std::uint8_t stencilReference);
+	const FixedInstanced &Fixed_Instanced(Render::PipelineId plain, const Render::PipelineDesc &desc,
+		const RetailShader::FixedDrawState &fixed, unsigned fvf);
+	bool Append_Skin_Run(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
+		const FixedInstanced &instanced, Render::MeshRunDraw &run, const RetailShader::Constants &vertexConstants);
 	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::CacheEntry &source,
 		std::string &error);
 
@@ -135,6 +146,7 @@ private:
 	std::unordered_map<std::vector<std::uint32_t>, std::unique_ptr<EffectRecipe>, RecipeHash> Recipes;
 	std::vector<std::uint32_t> RecipeKey;
 	Render::MeshRuns Runs;
+	std::unordered_map<std::uint64_t, FixedInstanced> FixedRuns;
 	unsigned RecipeMisses = 0;
 	unsigned AuditFrame = 0;
 	unsigned Frame = 0;

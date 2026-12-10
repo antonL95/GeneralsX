@@ -16,9 +16,15 @@ constexpr uint64_t fixedVertexMarker = 1;
 constexpr uint64_t fixedPixelMarker = 2;
 constexpr uint64_t fixedOwnWriterMarker = 4;
 
-CacheKey fixedCacheKey(uint64_t hash, bool pixel, SpirvWriter writer)
+CacheKey fixedCacheKey(uint64_t hash, bool pixel, SpirvWriter writer, const InstanceRegisters &instance)
 {
 	CacheKey key;
+	if (instance.requested())
+	{
+		Options options;
+		options.instance = instance;
+		key.options = cacheKey({}, options).options;
+	}
 	key.bytecode = hash;
 	key.check = (pixel ? fixedPixelMarker : fixedVertexMarker) | (writer == SpirvWriter::Own ? fixedOwnWriterMarker : 0);
 	return key;
@@ -106,14 +112,15 @@ const CacheEntry *ShaderLibrary::shaderFor(std::span<const uint32_t> tokens, con
 		[&](SpirvWriter writer, std::string &failure) { return m_translate(tokens, withWriter(writer), failure); }, error);
 }
 
-const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel,
+const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel, const InstanceRegisters &instance,
 	const std::function<std::optional<Translation>(const Options &, std::string &)> &build, std::string &error)
 {
-	return entryFor([&](SpirvWriter writer) { return fixedCacheKey(hash, pixel, writer); },
+	return entryFor([&](SpirvWriter writer) { return fixedCacheKey(hash, pixel, writer, instance); },
 		std::string(pixel ? "fixed pixel key " : "fixed vertex key ") + hex(hash),
 		[&](SpirvWriter writer, std::string &failure) {
 			Options options;
 			options.spirvWriter = writer;
+			options.instance = instance;
 			auto translation = build(options, failure);
 			if (translation && !m_finish(*translation, pixel, failure))
 				translation.reset();
@@ -122,7 +129,8 @@ const CacheEntry *ShaderLibrary::fixedStage(uint64_t hash, bool pixel,
 		error);
 }
 
-std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error)
+std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state, bool pixelShaderBound, std::string &error,
+	const InstanceRegisters &instance)
 {
 	error.clear();
 	const auto vertexKey = fixedVertexKey(state, !pixelShaderBound, error);
@@ -130,7 +138,7 @@ std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state,
 		return std::nullopt;
 	FixedProgram program;
 	program.vertexKey = fixedKeyHash(*vertexKey);
-	program.vertex = fixedStage(program.vertexKey, false,
+	program.vertex = fixedStage(program.vertexKey, false, instance,
 		[&](const Options &options, std::string &failure) { return fixedVertexShader(*vertexKey, failure, options); }, error);
 	if (!program.vertex)
 		return std::nullopt;
@@ -140,7 +148,7 @@ std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state,
 	if (!pixelKey)
 		return std::nullopt;
 	program.pixelKey = fixedKeyHash(*pixelKey);
-	program.pixel = fixedStage(program.pixelKey, true,
+	program.pixel = fixedStage(program.pixelKey, true, {},
 		[&](const Options &options, std::string &failure) { return fixedPixelShader(*pixelKey, failure, options); }, error);
 	if (!program.pixel)
 		return std::nullopt;

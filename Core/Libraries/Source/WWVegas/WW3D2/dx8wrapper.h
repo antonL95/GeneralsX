@@ -271,6 +271,7 @@ struct DX8MeshDraw
 	std::span<const std::uint16_t> transientIndices = {};
 	std::span<const Matrix4x4> textureTransforms = {};
 	bool pointParticles = false;
+	bool skinRound = false;
 };
 
 class DX8MeshDrawObserver
@@ -729,6 +730,7 @@ public:
 	static void State_Snapshot_Frame(unsigned frame);
 	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
 	static bool Mesh_Draw_Tracked() { return MeshDrawObserver && MeshDrawObserver->Scene_Active(); }
+	static void Set_Skin_Round(bool active) { SkinRound = active; }
 	static void Flush_Mesh_Runs()
 	{
 		if (Mesh_Draw_Tracked())
@@ -1026,6 +1028,7 @@ protected:
 	static bool							StateSnapshotCheck;
 	static void Track_State_Snapshot(std::size_t slot, unsigned value, bool skipHash);
 	static DX8MeshDrawObserver *MeshDrawObserver;
+	static bool SkinRound;
 	static void Check_State_Snapshot(std::uint32_t id);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
 
