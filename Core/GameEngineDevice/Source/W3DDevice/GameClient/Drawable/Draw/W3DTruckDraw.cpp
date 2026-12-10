@@ -136,6 +136,11 @@ m_midMidRightTireBone(0), m_midMidLeftTireBone(0), m_prevRenderObj(nullptr)
 //-------------------------------------------------------------------------------------------------
 W3DTruckDraw::~W3DTruckDraw()
 {
+	if (TheAudio)
+	{
+		TheAudio->removeAudioEvent(m_powerslideSound.getPlayingHandle());
+		TheAudio->removeAudioEvent(m_landingSound.getPlayingHandle());
+	}
 	tossWheelEmitters();
 }
 

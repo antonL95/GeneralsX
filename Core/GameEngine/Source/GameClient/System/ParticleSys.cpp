@@ -3132,10 +3132,20 @@ void ParticleSystem::xfer( Xfer *xfer )
 	xfer->xferBool( &m_isFirstPos );
 
 	// slave system id
-	xfer->xferUser( &m_slaveSystemID, sizeof( ParticleSystemID ) );
+	ParticleSystemID slaveSystemID = m_slaveSystemID;
+	if( xfer->getXferMode() != XFER_LOAD && m_slaveSystem && ( m_slaveSystem->isDestroyed() || !m_slaveSystem->isSaveable() ) )
+		slaveSystemID = INVALID_PARTICLE_SYSTEM_ID;
+	xfer->xferUser( &slaveSystemID, sizeof( ParticleSystemID ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+		m_slaveSystemID = slaveSystemID;
 
 	// master system
-	xfer->xferUser( &m_masterSystemID, sizeof( ParticleSystemID ) );
+	ParticleSystemID masterSystemID = m_masterSystemID;
+	if( xfer->getXferMode() != XFER_LOAD && m_masterSystem && ( m_masterSystem->isDestroyed() || !m_masterSystem->isSaveable() ) )
+		masterSystemID = INVALID_PARTICLE_SYSTEM_ID;
+	xfer->xferUser( &masterSystemID, sizeof( ParticleSystemID ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+		m_masterSystemID = masterSystemID;
 
 	if (version >= 2)
 	{
