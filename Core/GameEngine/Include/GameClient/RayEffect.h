@@ -43,7 +43,7 @@ class Drawable;
 struct RayEffectData
 {
 
-	DrawableID drawID;  ///< the drawable
+	DrawableID drawID;
 	Coord3D startLoc;  ///< start location for ray
 	Coord3D endLoc;  ///< end location for ray
 

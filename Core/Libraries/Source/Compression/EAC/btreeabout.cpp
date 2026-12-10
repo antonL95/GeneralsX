@@ -97,9 +97,9 @@ CODEXABOUT *GCALL BTREE_about()
         info->decode          = 1;      /* supports decoding */
         info->encode          = 1;      /* supports encoding */
         info->size32          = 0;      /* supports 32 bit size field */
-        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.02");     /* version # */
-        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "btr");      /* type */
-        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "BTree");    /* longtype */
+        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.02");
+        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "btr");
+        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "BTree");
     }
     return(info);
 }

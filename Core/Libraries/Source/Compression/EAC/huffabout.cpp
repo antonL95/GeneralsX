@@ -80,9 +80,9 @@ CODEXABOUT *GCALL HUFF_about()
         info->decode          = 1;      /* supports decoding */
         info->encode          = 1;      /* supports encoding */
         info->size32          = 0;      /* supports 32 bit size field */
-        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.04");     /* version # */
-        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "huff");     /* type */
-        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "Huffman");  /* longtype */
+        snprintf(info->versionstr, sizeof(info->versionstr), "%s", "1.04");
+        snprintf(info->shorttypestr, sizeof(info->shorttypestr), "%s", "huff");
+        snprintf(info->longtypestr, sizeof(info->longtypestr), "%s", "Huffman");
     }
     return(info);
 }
