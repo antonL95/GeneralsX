@@ -1058,7 +1058,8 @@ bool W3DLayerMeshDraw::Submit_Pair()
 	bool submitted;
 	if (together)
 		submitted = append(shadowed) && Runs.Append_Pair(shadowed.run, composite.run,
-			Render::Pair_Order_Safe(shadowed.recipe->desc, composite.recipe->desc));
+			Render::Pair_Order_Safe(shadowed.recipe->desc, composite.recipe->desc,
+				shadowed.recipe->fixed.alphaTest[0] != 0.0f || composite.recipe->fixed.alphaTest[0] != 0.0f));
 	else
 		submitted = append(shadowed) && (shadowed.held || Runs.Append(shadowed.run)) && append(composite) &&
 			(composite.held || Runs.Append(composite.run));

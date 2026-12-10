@@ -77,7 +77,7 @@ struct MeshRunCounters
 	std::uint32_t pairs = 0;
 };
 
-bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite);
+bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite, bool alphaTested = false);
 
 class MeshRuns
 {

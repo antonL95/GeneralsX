@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 
 namespace Render
 {
@@ -46,7 +47,7 @@ std::uint32_t Instance_Bytes(std::span<const float> vertex, std::span<const floa
 }
 }
 
-bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite)
+bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite, bool alphaTested)
 {
 	const DepthStencilState &writes = shadowed.depthStencil;
 	const DepthStencilState &tests = composite.depthStencil;
@@ -56,7 +57,8 @@ bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite
 	return !shadowed.alphaToCoverage && writes.depthTest && writes.depthWrite &&
 		(writes.depthCompare == CompareFunction::Less || writes.depthCompare == CompareFunction::LessEqual) &&
 		tests.depthTest && !tests.depthWrite &&
-		(tests.depthCompare == CompareFunction::Equal || tests.depthCompare == CompareFunction::LessEqual) &&
+		(tests.depthCompare == CompareFunction::Equal ||
+			(!alphaTested && tests.depthCompare == CompareFunction::LessEqual)) &&
 		!writes.stencilTest && !tests.stencilTest;
 }
 
@@ -75,10 +77,8 @@ bool MeshRuns::Renew(Arena &arena, BufferUsage usage, std::uint32_t bytes, std::
 {
 	Flush();
 	arena = {};
-	if (needed > bytes)
-		return false;
-	arena.memory = m_device->Allocate_Transient(usage, bytes);
-	arena.bytes = bytes;
+	arena.bytes = std::max(bytes, needed);
+	arena.memory = m_device->Allocate_Transient(usage, arena.bytes);
 	return static_cast<bool>(arena.memory);
 }
 
@@ -86,7 +86,7 @@ std::span<std::uint8_t> MeshRuns::Vertex_Target(std::uint32_t count, std::uint32
 {
 	m_targetCount = 0;
 	const std::uint64_t needed = std::uint64_t(count) * stride;
-	if (!m_device || !needed || needed > m_limits.vertexArenaBytes)
+	if (!m_device || !needed || needed > std::numeric_limits<std::uint32_t>::max())
 		return {};
 	const std::uint32_t bytes = static_cast<std::uint32_t>(needed);
 	if (!m_vertices.Fits(bytes) && !Renew(m_vertices, BufferUsage::Vertex, m_limits.vertexArenaBytes, bytes))
@@ -153,8 +153,6 @@ bool MeshRuns::Append_Arena(const MeshRunDraw &draw, const MeshRunDraw *composit
 		Flush();
 	const std::uint64_t indexBytes = draw.indices.size_bytes();
 	const std::uint64_t instanceBytes = std::uint64_t(count) * 4;
-	if (indexBytes > m_limits.indexArenaBytes || instanceBytes > m_limits.instanceArenaBytes)
-		return false;
 	if (!m_indices.Fits(static_cast<std::uint32_t>(indexBytes)) && !Renew(m_indices, BufferUsage::Index,
 			m_limits.indexArenaBytes, static_cast<std::uint32_t>(indexBytes)))
 		return false;
@@ -230,8 +228,6 @@ bool MeshRuns::Append_Shared(const MeshRunDraw &draw, const MeshRunShared &share
 	{
 		const std::uint64_t indexBytes = shared.indices.size() * sizeof(std::uint32_t);
 		const std::uint64_t instanceBytes = std::uint64_t(shared.count) * 4;
-		if (indexBytes > m_limits.indexArenaBytes || instanceBytes > m_limits.instanceArenaBytes)
-			return false;
 		if (!m_indices.Fits(static_cast<std::uint32_t>(indexBytes)) && !Renew(m_indices, BufferUsage::Index,
 				m_limits.indexArenaBytes, static_cast<std::uint32_t>(indexBytes)))
 			return false;

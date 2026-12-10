@@ -269,6 +269,18 @@ TEST(RenderMeshRuns, LimitsCloseTheRun)
 	}
 }
 
+TEST(RenderMeshRuns, DrawLargerThanAnArenaStillDraws)
+{
+	const std::vector<Skin> skins{{0}, {1}};
+	Runs runs;
+	MeshRunLimits limits;
+	limits.vertexArenaBytes = sizeof(Position);
+	limits.indexArenaBytes = 4;
+	limits.instanceArenaBytes = 4;
+	EXPECT_EQ(Together(runs, skins, limits), Separately(skins));
+	Expect_Counters(runs.counters, 2, 0, 0, 2);
+}
+
 TEST(RenderMeshRuns, RefusalRollsBackArenas)
 {
 	Runs runs;
@@ -565,6 +577,11 @@ TEST(RenderMeshRuns, PairStateGateKeepsTodaysOrder)
 	composite.depthStencil.depthWrite = false;
 	composite.depthStencil.depthCompare = CompareFunction::Equal;
 	EXPECT_TRUE(Pair_Order_Safe(shadowed, composite));
+	EXPECT_TRUE(Pair_Order_Safe(shadowed, composite, true));
+	PipelineDesc nearer = composite;
+	nearer.depthStencil.depthCompare = CompareFunction::LessEqual;
+	EXPECT_TRUE(Pair_Order_Safe(shadowed, nearer, false));
+	EXPECT_FALSE(Pair_Order_Safe(shadowed, nearer, true));
 	PipelineDesc writing = composite;
 	writing.depthStencil.depthWrite = true;
 	EXPECT_FALSE(Pair_Order_Safe(shadowed, writing));
