@@ -3705,7 +3705,7 @@ void runFrame(unsigned int frame)
 		if (command.frame != frame)
 			continue;
 		if (command.action != "snapshot-share" && command.action != "snapshot-overlap" &&
-			command.action != "snapshot-path-queue")
+			command.action != "snapshot-path-queue" && command.action != "lifetime-particles-save")
 			execute(command, frame);
 		if (s_commandGeneration != generation)
 			break;
@@ -3787,7 +3787,7 @@ void saveCheckpoint(unsigned int frame)
 			std::fprintf(stderr, "TEST snapshot-save-crc frame=%u before=%08X after=%08X\n", frame, before, after);
 		}
 		else if ((command.action == "snapshot-share" || command.action == "snapshot-overlap" ||
-			command.action == "snapshot-path-queue"))
+			command.action == "snapshot-path-queue" || command.action == "lifetime-particles-save"))
 			execute(command, frame);
 	}
 }
