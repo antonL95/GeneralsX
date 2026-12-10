@@ -135,7 +135,6 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Anim2D.h
 #    Include/GameClient/AnimateWindowManager.h
     Include/GameClient/CampaignManager.h
-#    Include/GameClient/ChallengeGenerals.h
 #    Include/GameClient/ClientInstance.h
 #    Include/GameClient/ClientRandomValue.h
 #    Include/GameClient/Color.h
@@ -581,7 +580,6 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GlobalLanguage.cpp
 #    Source/GameClient/GraphDraw.cpp
 #    Source/GameClient/GUI/AnimateWindowManager.cpp
-#    Source/GameClient/GUI/ChallengeGenerals.cpp
 #    Source/GameClient/GUI/ControlBar/ControlBar.cpp
 #    Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp
 #    Source/GameClient/GUI/ControlBar/ControlBarCommand.cpp
@@ -621,8 +619,6 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/GUICallbacks/GeneralsExpPoints.cpp
 #    Source/GameClient/GUI/GUICallbacks/IMECandidate.cpp
 #    Source/GameClient/GUI/GUICallbacks/InGameChat.cpp
-#    Source/GameClient/GUI/GUICallbacks/InGamePopupMessage.cpp
-    Source/GameClient/GUI/GUICallbacks/Menus/ChallengeMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/CreditsMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/DifficultySelect.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/DisconnectWindow.cpp

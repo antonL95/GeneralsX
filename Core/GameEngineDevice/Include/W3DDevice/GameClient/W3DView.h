@@ -190,7 +190,6 @@ public:
 	virtual void initHeightForMap() override;												///< Init the camera height for the map at the current position.
 	virtual void resetPivotToGround() override;												///< Set the camera pivot to the terrain height at the current position.
 	virtual void moveCameraTo(const Coord3D *o, Int milliseconds,  Int shutter, Bool orient, Real easeIn, Real easeOut) override;
-	virtual void moveCameraAlongWaypointPath(Waypoint *pWay, Int frames, Int shutter, Bool orient, Real easeIn, Real easeOut) override;
 	virtual Bool isCameraMovementFinished() override;
 	virtual Bool isCameraMovementAtWaypointAlongPath();
  	virtual void resetCamera(const Coord3D *location, Int frames, Real easeIn, Real easeOut) override;	///< Move camera to location, and reset to default angle & zoom.

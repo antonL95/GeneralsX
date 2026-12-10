@@ -2194,25 +2194,7 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 
 }
 
-// ------------------------------------------------------------------------------------------------
-/**  Build a base defense. */
-// ------------------------------------------------------------------------------------------------
-void AIPlayer::buildAIBaseDefense(Bool flank)
-{
-	//
-	AsciiString teamStr = "Error : Solo ai doesn't support buildAIBaseDefense. '";
-	TheScriptEngine->AppendDebugMessage(teamStr, false);
-}
 
-// ------------------------------------------------------------------------------------------------
-/** Build a base defense. */
-// ------------------------------------------------------------------------------------------------
-void AIPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank)
-{
-	//
-	AsciiString teamStr = "Error : Solo ai doesn't support buildAIBaseDefenseStructure. '";
-	TheScriptEngine->AppendDebugMessage(teamStr, false);
-}
 
 // ------------------------------------------------------------------------------------------------
 /** Repair a bridge or other structure. */

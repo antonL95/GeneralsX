@@ -96,7 +96,6 @@ public:
 	void setGLACampaignComplete(GameDifficulty difficulty);
 	Bool getGLACampaignComplete(GameDifficulty difficulty) const;
 
-	void setChallengeCampaignComplete(Int challenge, GameDifficulty difficulty);
 	Bool getChallengeCampaignComplete(Int challenge, GameDifficulty difficulty) const;
 };
 

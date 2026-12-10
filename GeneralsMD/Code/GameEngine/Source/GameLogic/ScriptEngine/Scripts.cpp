@@ -2572,15 +2572,6 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 				pScriptAction->m_parms[2] = newInstance(Parameter)(Parameter::BOOLEAN, 1);
 			}
 			break;
-		case SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
-			if (pScriptAction->m_numParms == 1)
-			{
-				Bool flank = pScriptAction->m_parms[0]->getInt()!=0;
-				deleteInstance(pScriptAction->m_parms[0]);
-				pScriptAction->m_numParms = 0;
-				if (flank) pScriptAction->m_actionType = SKIRMISH_BUILD_BASE_DEFENSE_FLANK;
-			}
-			break;
 		case NAMED_SET_ATTITUDE:
 		case TEAM_SET_ATTITUDE:
 			if (pScriptAction->m_numParms >= 2 && pScriptAction->m_parms[1]->getParameterType() == Parameter::INT)
@@ -2624,7 +2615,6 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 			}
 			break;
 		case MOVE_CAMERA_TO:
-		case MOVE_CAMERA_ALONG_WAYPOINT_PATH:
 		case CAMERA_LOOK_TOWARD_OBJECT:
 			if (pScriptAction->getNumParameters() == 3)
 			{

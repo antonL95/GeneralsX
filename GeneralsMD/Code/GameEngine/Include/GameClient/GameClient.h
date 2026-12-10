@@ -59,7 +59,6 @@ class TerrainVisual;
 class ThingTemplate;
 class VideoPlayerInterface;
 struct RayEffectData;
-class ChallengeGenerals;
 class SnowManager;
 
 /// Function pointers for use by GameClient callback functions.

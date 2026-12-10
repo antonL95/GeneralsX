@@ -457,9 +457,6 @@ GameEngine::~GameEngine()
 	delete TheSkirmishGameInfo;
 	TheSkirmishGameInfo = nullptr;
 
-	delete TheChallengeGameInfo;
-	TheChallengeGameInfo = nullptr;
-
 	delete TheNetwork;
 	TheNetwork = nullptr;
 

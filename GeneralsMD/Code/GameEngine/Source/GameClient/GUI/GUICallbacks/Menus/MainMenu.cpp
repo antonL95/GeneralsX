@@ -63,7 +63,6 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameClient/GameWindowTransitions.h"
-#include "GameClient/ChallengeGenerals.h"
 
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/PeerThread.h"
@@ -127,7 +126,6 @@ static NameKeyType motdID = NAMEKEY_INVALID;
 static NameKeyType worldBuilderID = NAMEKEY_INVALID;
 static NameKeyType getUpdateID = NAMEKEY_INVALID;
 static NameKeyType buttonTRAININGID = NAMEKEY_INVALID;
-static NameKeyType buttonChallengeID = NAMEKEY_INVALID;
 static NameKeyType buttonUSAID = NAMEKEY_INVALID;
 static NameKeyType buttonGLAID = NAMEKEY_INVALID;
 static NameKeyType buttonChinaID = NAMEKEY_INVALID;
@@ -181,7 +179,6 @@ static void cancelUpdateCheckBeforeOnline()
 #endif
 #endif
 static GameWindow *buttonTRAINING = nullptr;
-static GameWindow *buttonChallenge = nullptr;
 static GameWindow *buttonUSA = nullptr;
 static GameWindow *buttonGLA = nullptr;
 static GameWindow *buttonChina = nullptr;
@@ -231,7 +228,6 @@ static Int  showFrames = 0;
 static Int  showSide = SHOW_NONE;
 static Bool logoIsShown = FALSE;
 static Bool justEntered = FALSE;
-static Bool launchChallengeMenu = FALSE;
 
 static Bool dontAllowTransitions = FALSE;
 
@@ -299,22 +295,10 @@ void setupGameStart(AsciiString mapName, GameDifficulty diff)
 {
 	TheCampaignManager->setGameDifficulty(diff);
 
-	if (launchChallengeMenu)
-	{
-		if (TheChallengeGenerals)
-			TheChallengeGenerals->setCurrentDifficulty(diff);
-
-		campaignSelected = TRUE;
-		TheShell->push( "Menus/ChallengeMenu.wnd" );
-		TheTransitionHandler->reverse("MainMenuDifficultyMenuTraining");
-	}
-	else
-	{
-		startGame = TRUE;
-		TheWritableGlobalData->m_pendingFile = mapName;
-		TheShell->reverseAnimatewindow();
-		TheTransitionHandler->setGroup("FadeWholeScreen");
-	}
+	startGame = TRUE;
+	TheWritableGlobalData->m_pendingFile = mapName;
+	TheShell->reverseAnimatewindow();
+	TheTransitionHandler->setGroup("FadeWholeScreen");
 }
 
 void prepareCampaignGame(GameDifficulty diff)
@@ -535,7 +519,6 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 	worldBuilderID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonWorldBuilder" );
 	getUpdateID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonGetUpdate" );
 //	buttonTRAININGID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonTRAINING" );
-	buttonChallengeID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonChallenge" );
 	buttonUSAID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonUSA" );
 	buttonGLAID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonGLA" );
 	buttonChinaID = TheNameKeyGenerator->nameToKey( "MainMenu.wnd:ButtonChina" );
@@ -586,7 +569,6 @@ void MainMenuInit( WindowLayout *layout, void *userData )
 
 	getUpdate = TheWindowManager->winGetWindowFromId( parentMainMenu, getUpdateID );
 //	buttonTRAINING = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonTRAININGID );
-	buttonChallenge = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonChallengeID );
 	buttonUSA = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonUSAID );
 	buttonGLA = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonGLAID );
 	buttonChina = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonChinaID );
@@ -1284,19 +1266,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_EXIT_HIGHLIGHTED]);
 			}
-			else if(controlID == buttonChallengeID)
-			{
-				if(dontAllowTransitions && !campaignSelected)
-				{
-					showLogo = TRUE;
-					showSide = SHOW_TRAINING;
-				}
-
-				if(campaignSelected || dontAllowTransitions)
-					break;
-
-				TheTransitionHandler->setGroup("MainMenuFactionTraining");
-			}
 /*			else if(controlID == buttonTRAININGID)
 			{
 				if(dontAllowTransitions && !campaignSelected)
@@ -1403,20 +1372,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				TheScriptEngine->signalUIInteract(TheShellHookNames[SHELL_SCRIPT_HOOK_MAIN_MENU_EXIT_UNHIGHLIGHTED]);
 			}
-			else if(controlID == buttonChallengeID)
-			{
-				if(dontAllowTransitions && !campaignSelected && showLogo)
-				{
-					showLogo = FALSE;
-					showSide = SHOW_NONE;
-				}
-
-				if(campaignSelected || dontAllowTransitions)
-					break;
-
-				// we'll just use the training logo anim for now
-				TheTransitionHandler->reverse("MainMenuFactionTraining");
-			}
 /*			else if(controlID == buttonTRAININGID)
 			{
 				if(dontAllowTransitions && !campaignSelected && showLogo)
@@ -1506,16 +1461,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 #endif // TEST_COMPRESSION
 			else
 #endif
-
-			// don't allow mouse click slop that occurs during transitions to unset this flag
-			if (TheTransitionHandler->isFinished() &&
-				controlID != buttonEasyID && controlID != buttonMediumID && controlID != buttonHardID)
-			{
-				// this toggle must only be reset if one of these buttons have not been pressed
-				// ...the difficulty selection behavior must have a chance to act upon this toggle
-				launchChallengeMenu = FALSE;
-			}
-
 
 			if( controlID == buttonSinglePlayerID )
 			{
@@ -1789,23 +1734,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 //#endif
 
 			}
-			else if(controlID == buttonChallengeID)
-			{
-				if(campaignSelected || dontAllowTransitions)
-					break;
-
-				// set up for the difficulty select into challenge menu
-				TheTransitionHandler->setGroup("MainMenuFactionTraining");
-				GameWindow *win = TheWindowManager->winGetWindowFromId(parentMainMenu, TheNameKeyGenerator->nameToKey("MainMenu.wnd:WinFactionTraining"));
-				if(win)
-					win->winHide(TRUE);
-				TheTransitionHandler->reverse("MainMenuSinglePlayerMenuBackTraining");
-				TheTransitionHandler->setGroup("MainMenuDifficultyMenuTraining");
-				campaignSelected = TRUE;
-				showLogo = FALSE;
-				showSide = SHOW_TRAINING;
-				launchChallengeMenu = TRUE;
-			}
 
 
 // This button has been removed for the mission disk -June 2003
@@ -1846,7 +1774,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				logoIsShown = FALSE;
 				showLogo = FALSE;
 				showSide = SHOW_USA;
-//				launchChallengeMenu = FALSE;
 //				WindowLayout *layout = nullptr;
 //				layout = TheWindowManager->winCreateLayout( "Menus/DifficultySelect.wnd" );
 //				layout->runInit();
@@ -1874,7 +1801,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				logoIsShown = FALSE;
 				showLogo = FALSE;
 				showSide = SHOW_GLA;
-//				launchChallengeMenu = FALSE;
 //				WindowLayout *layout = nullptr;
 //				layout = TheWindowManager->winCreateLayout( "Menus/DifficultySelect.wnd" );
 //				layout->runInit();
@@ -1902,7 +1828,6 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				logoIsShown = FALSE;
 				showLogo = FALSE;
 				showSide = SHOW_CHINA;
-//				launchChallengeMenu = FALSE;
 //				WindowLayout *layout = nullptr;
 //				layout = TheWindowManager->winCreateLayout( "Menus/DifficultySelect.wnd" );
 //				layout->runInit();

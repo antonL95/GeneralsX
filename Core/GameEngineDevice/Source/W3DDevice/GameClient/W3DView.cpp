@@ -3281,45 +3281,6 @@ Bool W3DView::isCameraMovementAtWaypointAlongPath()
 	return returnValue;
 }
 
-// ------------------------------------------------------------------------------------------------
-/** Move camera along a waypoint path in an interesting fashion.  Sets up parameters that get
- * evaluated in draw(). */
- // ------------------------------------------------------------------------------------------------
-void W3DView::moveCameraAlongWaypointPath(Waypoint *pWay, Int milliseconds, Int shutter, Bool orient, Real easeIn, Real easeOut)
-{
-	const Real MIN_DELTA = MAP_XY_FACTOR;
-
-	m_mcwpInfo.waypoints[0] = getPosition();
-	m_mcwpInfo.cameraAngle[0] = getAngle();
-	m_mcwpInfo.waySegLength[0] = 0;
-	m_mcwpInfo.waypoints[1] = getPosition();
-	m_mcwpInfo.numWaypoints = 1;
-	if (milliseconds<1) milliseconds = 1;
-	m_mcwpInfo.totalTimeMilliseconds = milliseconds;
-	m_mcwpInfo.shutter = shutter/TheW3DFrameLengthInMsec;
-	if (m_mcwpInfo.shutter<1) m_mcwpInfo.shutter = 1;
-	m_mcwpInfo.ease.setEaseTimes(easeIn/milliseconds, easeOut/milliseconds);
-
-	while (pWay && m_mcwpInfo.numWaypoints <MAX_WAYPOINTS) {
-		m_mcwpInfo.numWaypoints++;
-		m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints] = *pWay->getLocation();
-		if (pWay->getNumLinks()>0) {
-			pWay = pWay->getLink(0);
-		} else {
-			pWay = nullptr;
-		}
-		Vector2 dir(m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints].x-m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints-1].x, m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints].y-m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints-1].y);
-		if (dir.Length()<MIN_DELTA) {
-			if (pWay) {
-				m_mcwpInfo.numWaypoints--; // drop this one.
-			} else {
-				m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints-1] = m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints];
-				m_mcwpInfo.numWaypoints--; // Push this one back.
-			}
-		}
-	}
-	setupWaypointPath(orient);
-}
 
 // ------------------------------------------------------------------------------------------------
 /** Calculates angles and distances for moving along a waypoint path.  Sets up parameters that get

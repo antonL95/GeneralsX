@@ -343,7 +343,6 @@ struct ScriptCameraCommand
 		Rotate,
 		RotateTowardObject,
 		RotateTowardPosition,
-		MoveAlongWaypointPath,
 		FreezeTime,
 		FreezeAngle,
 		FinalZoom,
@@ -404,7 +403,6 @@ struct ScriptUiCommand
 {
 	enum class Kind
 	{
-		PopupMessage,
 		PlayMovieFullScreen,
 		PlayMovieFullScreenCancelable,
 		PlayMovieRadar,
@@ -698,7 +696,7 @@ struct ControlBarCommand
 
 struct InGameUIFeedback
 {
-	enum class Kind { DeselectAll, SelectObject, ClearPopupMessage, AddIdleWorker, RemoveIdleWorker, AddSuperweapon, RemoveSuperweapon, AddWorldAnimation, PreserveSelection, RestoreSelection, SetClientQuiet, SetInputEnabled };
+	enum class Kind { DeselectAll, SelectObject, AddIdleWorker, RemoveIdleWorker, AddSuperweapon, RemoveSuperweapon, AddWorldAnimation, PreserveSelection, RestoreSelection, SetClientQuiet, SetInputEnabled };
 	Kind kind = Kind::DeselectAll;
 	ObjectID objectID = INVALID_ID;
 	Int value = 0;

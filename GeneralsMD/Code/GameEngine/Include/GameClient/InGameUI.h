@@ -225,20 +225,6 @@ typedef std::map<AsciiString, SuperweaponList> SuperweaponMap;
 
 // ------------------------------------------------------------------------------------------------
 // Popup message box
-class PopupMessageData : public MemoryPoolObject
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(PopupMessageData, "PopupMessageData")
-public:
-	UnicodeString		message;
-	Int							x;
-	Int							y;
-	Int							width;
-	Color						textColor;
-	Bool						pause;
-	Bool						pauseMusic;
-	WindowLayout*	layout;
-};
-EMPTY_DTOR(PopupMessageData)
 
 // ------------------------------------------------------------------------------------------------
 class NamedTimerInfo : public MemoryPoolObject
@@ -361,11 +347,6 @@ public:  // ********************************************************************
 	//-----------------------------------------------------------------------------------------------
 	void validate();
 
-	// interface for the popup messages
-	virtual void popupMessage( const AsciiString& message, Int x, Int y, Int width, Bool pause, Bool pauseMusic);
-	virtual void popupMessage( const AsciiString& message, Int x, Int y, Int width, Color textColor, Bool pause, Bool pauseMusic);
-	PopupMessageData *getPopupMessageData() { return m_popupMessageData; }
-	void clearPopupMessageData();
 
 	// interface for messages to the user
 	// srj sez: passing as const-ref screws up varargs for some reason. dunno why. just pass by value.
@@ -1011,8 +992,6 @@ protected:
 	Real												m_floatingTextMoveUpSpeed;							///< INI value of our Move up speed
 	Real												m_floatingTextMoveVanishRate;					///< INI value of our move vanish rate
 
-	PopupMessageData *					m_popupMessageData;
-	Color												m_popupMessageColor;
 
  	Bool												m_waypointMode;			///< are we in waypoint plotting mode?
 	Bool												m_forceAttackMode;		///< are we in force attack mode?

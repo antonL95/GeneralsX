@@ -326,7 +326,6 @@ static PoolSizeRec PoolSizes[] =
 	{ "EvaCheckInfo", 52, 16 },
 	{ "SuperweaponInfo", 32, 32 },
 	{ "NamedTimerInfo", 32, 32 },
-	{ "PopupMessageData", 32, 32 },
 	{ "FloatingTextData", 32, 32 },
 	{ "MapObject", 5000, 1024 },
 	{ "Waypoint", 1024, 32 },

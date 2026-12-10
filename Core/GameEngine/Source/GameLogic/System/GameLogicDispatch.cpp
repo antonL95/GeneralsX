@@ -787,11 +787,6 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onCreateFormation(msg, currentlySelectedGroup);
 			break;
 		}
-		case GameMessage::MSG_CLEAR_INGAME_POPUP_MESSAGE:
-		{
-			onClearIngamePopupMessage(msg);
-			break;
-		}
 		case GameMessage::MSG_DO_CHEER:
 		{
 			onDoCheer(msg, currentlySelectedGroup);
@@ -1733,15 +1728,6 @@ bool GameLogic::onCreateFormation(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &cur
 	return true;
 }
 
-bool GameLogic::onClearIngamePopupMessage(MAYBE_UNUSED GameMessage *msg)
-{
-	{
-		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
-		postInGameUIFeedback({InGameUIFeedback::Kind::ClearPopupMessage});
-	}
-
-	return true;
-}
 
 bool GameLogic::onDoCheer(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {

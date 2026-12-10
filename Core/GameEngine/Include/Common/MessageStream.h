@@ -583,8 +583,7 @@ public:
 		MSG_CAPTUREBUILDING = 1081,
 		MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION = 1086,
 		MSG_DO_SALVAGE,
-		MSG_CLEAR_INGAME_POPUP_MESSAGE,							///< If we want a replay to work with the popup messages then we need it to be passed
-		MSG_PLACE_BEACON,
+		MSG_PLACE_BEACON = 1089,
 		MSG_REMOVE_BEACON,
 		MSG_SET_BEACON_TEXT,
 		MSG_SET_REPLAY_CAMERA,											///< Track camera pos for replays

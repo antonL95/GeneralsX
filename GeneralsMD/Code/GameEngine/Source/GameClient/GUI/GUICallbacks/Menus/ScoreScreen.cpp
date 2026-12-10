@@ -100,7 +100,6 @@
 #include "GameNetwork/GameSpy/BuddyThread.h"
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
 #include "GameClient/InGameUI.h"
-#include "GameClient/ChallengeGenerals.h"
 
 #if defined(SAGE_USE_NGMP)
 #include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
@@ -138,10 +137,6 @@ static GameWindow *chatBoxBorder = nullptr;
 static GameWindow *buttonBuddies = nullptr;
 static GameWindow *staticTextGameSaved = nullptr;
 static GameWindow *backdrop = nullptr;
-static GameWindow *challengePortrait = nullptr;
-static GameWindow *challengeRemarks = nullptr;
-static GameWindow *challengeWinLossText = nullptr;
-static GameWindow *gadgetParent = nullptr;
 
 static Bool overidePlayerDisplayName = FALSE;
 
@@ -175,7 +170,6 @@ void grabSinglePlayerInfo();
 void hideWindows( Int pos );
 void ScoreScreenEnableControls(Bool enable);
 void setObserverWindows( Player *player, Int i );
-void displayChallengewinLoss( Image *imageGeneral, AsciiString strGeneral );
 enum {
 	SCORESCREEN_SINGLEPLAYER = 0,
 	SCORESCREEN_SKIRMISH,
@@ -204,39 +198,7 @@ void populateSideInfo( UnicodeString side,ScoreGather *sg, Int pos, Color color)
 
 void startNextCampaignGame()
 {
-	// GeneralsX @bugfix coolswood 18/07/2026 Fix Generals Challenge defeat during the next mission's intro cinematic.
-	// The previous ordering performed popImmediate()/hideShell() before queuing MSG_NEW_GAME(GAME_SINGLE_PLAYER).
-	// Hiding the shell triggers the next menu's init (e.g. SaveLoad), which calls Shell::showShellMap(TRUE),
-	// and showShellMap appends its own MSG_NEW_GAME(GAME_SHELL) for the shell map and overwrites m_pendingFile
-	// with the shell map name. That GAME_SHELL message then races ahead of the GAME_SINGLE_PLAYER message and
-	// is processed first by onNewGame(): with m_gameMode == GAME_SHELL the isChallengeCampaign check is false,
-	// TheGameInfo stays null, placeNetworkBuildingsForPlayer() is skipped, the local player never receives a
-	// starting base, and the map's "PLAYER_HAS_N_OR_FEWER_BUILDINGS" script fires doDefeat() a few frames after
-	// the map loads (visible as the defeat screen during the intro cinematic). Fix: set m_pendingFile and queue
-	// MSG_NEW_GAME(GAME_SINGLE_PLAYER) BEFORE the shell teardown so our message is first in the queue, and
-	// re-assert m_pendingFile afterwards in case Shell::showShellMap clobbered it. The shell's duplicate
-	// MSG_NEW_GAME(GAME_SHELL) now lands behind ours and is rejected by the onNewGame() guard.
 	TheWritableGlobalData->m_pendingFile = TheCampaignManager->getCurrentMap();
-	if (TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->isChallengeCampaign())
-	{
-		DEBUG_ASSERTCRASH( TheChallengeGameInfo, ("TheChallengeGameInfo doesn't exist.") );
-		TheChallengeGameInfo->init();
-		TheChallengeGameInfo->clearSlotList();
-		TheChallengeGameInfo->reset();
-		TheChallengeGameInfo->enterGame();
-		TheChallengeGameInfo->setMap(TheCampaignManager->getCurrentMap());
-
-		Int templateNum = TheChallengeGenerals->getCurrentPlayerTemplateNum();
-		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
-		GameSlot slot;
-		slot.setState(SLOT_PLAYER, playerTemplate->getDisplayName());
-		slot.setPlayerTemplate(templateNum);
-		TheChallengeGameInfo->setSlot(0, slot);
-
-		if (TheGameLogic->isInGame())
-			TheGameLogic->clearGameData();
-	}
-
 	// Queue MSG_NEW_GAME(GAME_SINGLE_PLAYER) before popImmediate()/hideShell(): this guarantees it sits ahead
 	// of any MSG_NEW_GAME(GAME_SHELL) that the shell teardown may append via Shell::showShellMap(TRUE).
 	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
@@ -325,10 +287,6 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 	buttonBuddies = TheWindowManager->winGetWindowFromId( parent, buttonBuddiesID );
 	staticTextGameSaved= TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("ScoreScreen.wnd:StaticTextGameSaveComplete") );
 	backdrop = TheWindowManager->winGetWindowFromId( parent, backdropID );
-	challengePortrait = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("ScoreScreen.wnd:BigPortrait") );
-	challengeWinLossText = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("ScoreScreen.wnd:ChallengeWinLossText") );
-	challengeRemarks = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("ScoreScreen.wnd:GeneralRemarks") );
-	gadgetParent = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey("ScoreScreen.wnd:GadgetParent") );
 	// get the replay filename for later (not full path)
 	LastReplayFileName = TheRecorder->getLastReplayFileName().str();
 	staticTextGameSaved->winHide(TRUE);
@@ -385,14 +343,6 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 			initSinglePlayer();
 			buttonSaveReplay->winHide(TRUE);
 		}
-	}
-
-	// challenge maps have no replay (design and technical issues)
-	Bool isChallengeCampaign = TheCampaignManager->getCurrentCampaign() ? TheCampaignManager->getCurrentCampaign()->isChallengeCampaign() : FALSE;
-	if (isChallengeCampaign)
-	{
-		buttonSaveReplay->winEnable(FALSE);
-		buttonSaveReplay->winHide(TRUE);
 	}
 
 
@@ -845,43 +795,10 @@ void initSinglePlayer()
 	s_blankLayout->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
 }
 
-void displayChallengeWinLoss( const Image *imageGeneral, const UnicodeString strHeader, const UnicodeString strRemarks )
-{
-	// format the display for challenge mode win/loss
-	backdrop->winHide(TRUE);
-	gadgetParent->winHide(TRUE);
-	challengeWinLossText->winHide(FALSE);
-	challengeRemarks->winHide(FALSE);
-	challengePortrait->winHide(FALSE);
-	parent->winSetEnabledImage(0, TheMappedImageCollection->findImageByName("GeneralsChallengeWinLoss"));
-
-	// display the defeated enemy general
-	challengePortrait->winSetEnabledImage(0, imageGeneral);
-	GadgetStaticTextSetText(challengeWinLossText, strHeader);
-	GadgetStaticTextSetText(challengeRemarks, strRemarks);
-}
-
 void finishSinglePlayerInit()
 {
 	if(TheCampaignManager->isVictorious())
 	{
-		if (TheCampaignManager->getCurrentCampaign() &&
-		 TheCampaignManager->getCurrentCampaign()->isChallengeCampaign())
-		{
-			// display challenge style win/loss
-			AsciiString name = TheCampaignManager->getCurrentMission()->m_generalName;
-			const GeneralPersona *general = TheChallengeGenerals->getGeneralByGeneralName(name);
-			const Image *imageGeneralDefeated = general->getImageDefeated();
-			const UnicodeString strGeneralDefeated = TheGameText->fetch(general->getStringDefeated());
-			UnicodeString strHeader;
-			strHeader.format( TheGameText->fetch("GUI:ChallengeWinText"), TheGameText->fetch(name).str() ) ;
-			displayChallengeWinLoss(imageGeneralDefeated, strHeader, strGeneralDefeated);
-
-			AudioEventRTS event( general->getWinSound() );
-			TheAudio->addAudioEvent( &event );
-			TheAudio->update();
-		}
-
 		TheCampaignManager->gotoNextMission();
 
 		if(TheCampaignManager->getCurrentMap().isEmpty())
@@ -916,17 +833,6 @@ void finishSinglePlayerInit()
 				{
 					stats.setGLACampaignComplete(difficulty);
 					stats.setHonors(BATTLE_HONOR_CAMPAIGN_GLA);
-				}
-
-				for (int i = 0; i < MAX_GLOBAL_GENERAL_TYPES; ++i)
-				{
-					char campaignName[128];
-					snprintf(campaignName, ARRAY_SIZE(campaignName), "CHALLENGE_%d", i);
-					if (campaign->m_name.compareNoCase(campaignName) == 0)
-					{
-						stats.setChallengeCampaignComplete(i, difficulty);
-						stats.setHonors(BATTLE_HONOR_CHALLENGE_MODE);
-					}
 				}
 
 				stats.write();
@@ -982,23 +888,6 @@ void finishSinglePlayerInit()
 	}
 	else
 	{
-		if (TheCampaignManager->getCurrentCampaign() &&
-		 TheCampaignManager->getCurrentCampaign()->isChallengeCampaign())
-		{
-			// display challenge style win/loss
-			AsciiString name = TheCampaignManager->getCurrentMission()->m_generalName;
-			const GeneralPersona *general = TheChallengeGenerals->getGeneralByGeneralName(name);
-			const Image *imageGeneralVictorious = general->getImageVictorious();
-			const UnicodeString strGeneralVictorious = TheGameText->fetch(general->getStringVictorious());
-			UnicodeString strHeader;
-			strHeader.format( TheGameText->fetch("GUI:ChallengeLossText"), TheGameText->fetch(name).str() ) ;
-			displayChallengeWinLoss(imageGeneralVictorious, strHeader, strGeneralVictorious);
-
-			AudioEventRTS event( general->getLossSound() );
-			TheAudio->addAudioEvent( &event );
-			TheAudio->update();
-		}
-
 		GadgetButtonSetText(buttonContinue, TheGameText->fetch("GUI:Retry"));
 
 	}
@@ -1039,8 +928,7 @@ void finishSinglePlayerInit()
 //		buttonRehost->winHide(TRUE);
 
 	// need to do this here
-	if ( TheCampaignManager->getCurrentCampaign() &&
-	 !TheCampaignManager->getCurrentCampaign()->isChallengeCampaign())
+	if ( TheCampaignManager->getCurrentCampaign() )
 		TheTransitionHandler->setGroup("ScoreScreenShow");
 }
 

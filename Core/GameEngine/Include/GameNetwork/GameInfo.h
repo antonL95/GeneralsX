@@ -325,4 +325,3 @@ public:
 };
 
 extern SkirmishGameInfo *TheSkirmishGameInfo;
-extern SkirmishGameInfo *TheChallengeGameInfo;

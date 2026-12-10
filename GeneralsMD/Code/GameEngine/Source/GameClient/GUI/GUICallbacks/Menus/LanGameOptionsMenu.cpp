@@ -49,7 +49,6 @@
 #include "GameClient/MapUtil.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/GameWindowTransitions.h"
-#include "GameClient/ChallengeGenerals.h"
 #include "GameNetwork/GameSpy/LobbyUtils.h"
 
 #include "GameNetwork/FirewallHelper.h"

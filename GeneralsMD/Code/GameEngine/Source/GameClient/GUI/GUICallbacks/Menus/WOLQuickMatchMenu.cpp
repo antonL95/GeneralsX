@@ -59,7 +59,6 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/MapUtil.h"
 #include "GameClient/GameWindowTransitions.h"
-#include "GameClient/ChallengeGenerals.h"
 
 #include "GameLogic/GameLogic.h"
 
@@ -344,17 +343,6 @@ static void populateQMSideComboBox(Int favSide, const LadderInfo *li = nullptr)
 			if (std::find(li->validFactions.begin(), li->validFactions.end(), fac->getSide()) == li->validFactions.end())
 				continue; // ladder doesn't allow it.
 		}
-
-		// Remove disallowed generals from the choice list.
-		// This is also enforced at GUI setup (GUIUtil.cpp and UserPreferences.cpp).
-		// GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in QuickMatch menu dropdown
-		Bool disallowLockedGenerals = TRUE;
-		const GeneralPersona *general = TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
-		Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-		if (fac->getName().compareNoCase("FactionBossGeneral") == 0)
-			startsLocked = TRUE;
-		if (disallowLockedGenerals && startsLocked)
-			continue;
 
 		seenSides.insert(side);
 

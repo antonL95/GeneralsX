@@ -196,14 +196,6 @@ void ScriptActions::doQuickVictory()
 	TheScriptEngine->startQuickEndGameTimer();
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doSetInfantryLightingOverride */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doSetInfantryLightingOverride(Real setting)
-{
-	DEBUG_ASSERTCRASH( (setting == -1.0f) || (setting > 0.0f), ("Invalid setting (%d) in Infantry Lighting Override script.", setting) );
-	TheWritableGlobalData->m_scriptOverrideInfantryLightScale = setting;
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doVictory */
@@ -957,26 +949,6 @@ void ScriptActions::doRotateCameraTowardWaypoint(const AsciiString& waypointName
 	TheGameLogic->postScriptCameraCommand( command );
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doMoveAlongWaypointPath */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doMoveCameraAlongWaypointPath(const AsciiString& waypoint, Real sec, Real cameraStutterSec, Real easeIn, Real easeOut)
-{
-	for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext()) {
-		if (way->getName() == waypoint) {
-			ScriptCameraCommand command;
-			command.kind = ScriptCameraCommand::Kind::MoveAlongWaypointPath;
-			command.waypointName = waypoint;
-			command.duration = sec*1000;
-			command.stutter = cameraStutterSec*1000;
-			command.flag = TRUE;
-			command.easeIn = easeIn*1000.0f;
-			command.easeOut = easeOut*1000.0f;
-			TheGameLogic->postScriptCameraCommand( command );
-			break;
-		}
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doCreateObject */
@@ -1110,29 +1082,7 @@ void ScriptActions::doBuildBuilding(const AsciiString& buildingType)
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doBuildSupplyCenter */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildSupplyCenter(const AsciiString& player, const AsciiString& buildingType, Int cash)
-{
-	Player* thePlayer = TheScriptEngine->getPlayerFromAsciiString(player);
-	if (thePlayer) {
-		thePlayer->buildBySupplies(cash, buildingType);
-	}
-}
 
-//-------------------------------------------------------------------------------------------------
-/** doBuildObjectNearestTeam */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName )
-{
-	Player *thePlayer = TheScriptEngine->getPlayerFromAsciiString( playerName );
-	Team *theTeam = TheScriptEngine->getTeamNamed( teamName );
-	if( thePlayer && theTeam )
-	{
-		thePlayer->buildSpecificBuildingNearestTeam( buildingType, theTeam );
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doBuildUpgrade */
@@ -1146,29 +1096,7 @@ void ScriptActions::doBuildUpgrade(const AsciiString& player, const AsciiString&
 }
 
 
-//-------------------------------------------------------------------------------------------------
-/** doBuildBaseDefense */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildBaseDefense(Bool flank)
-{
-	// This action ALWAYS occur on the current player.
-	Player *thePlayer = TheScriptEngine->getCurrentPlayer();
-	if (thePlayer) {
-		thePlayer->buildBaseDefense(flank);
-	}
-}
 
-//-------------------------------------------------------------------------------------------------
-/** doBuildBuilding */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildBaseStructure(const AsciiString& buildingType, Bool flank)
-{
-	// This action ALWAYS occur on the current player.
-	Player *thePlayer = TheScriptEngine->getCurrentPlayer();
-	if (thePlayer) {
-		thePlayer->buildBaseDefenseStructure(buildingType, flank);
-	}
-}
 
 
 //-------------------------------------------------------------------------------------------------
@@ -1612,23 +1540,6 @@ void ScriptActions::doTeamExitAll(const AsciiString& teamName)
 }
 
 
-//-------------------------------------------------------------------------------------------------
-/** doNamedSetGarrisonEvacDisposition */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedSetGarrisonEvacDisposition(const AsciiString& unitName, UnsignedInt disp )
-{
-	Object *theUnit = TheScriptEngine->getUnitNamed( unitName );
-	if (!theUnit) {
-		return;
-	}
-
-	ContainModuleInterface *contain = theUnit->getContain();
-  if( contain )
-		contain->setEvacDisposition( (EvacDisposition)disp );
-    // should be safe to cast any-old int to this enum,
-    // since only 1(EVAC_TO_LEFT) and 2(EVAC_TO_RIGHT) differ from default case
-
-}
 
 
 
@@ -1687,116 +1598,7 @@ void ScriptActions::doNamedFollowWaypointsExact(const AsciiString& unitName, con
 	aiUpdate->aiFollowWaypointPathExact(way, CMD_FROM_SCRIPT);
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doTeamFollowSkirmishApproachPath */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamFollowSkirmishApproachPath(const AsciiString& teamName, const AsciiString& waypointPathLabel, Bool asTeam)
-{
-	Team *theTeam = TheScriptEngine->getTeamNamed( teamName );
-	if (!theTeam) {
-		return;
-	}
 
-	AIGroupPtr theGroup = TheAI->createGroup();
-	if (!theGroup) {
-		return;
-	}
-	theTeam->getTeamAsAIGroup(theGroup.Peek());
-	Int count = 0;
-	Coord3D pos;
-	pos.x=pos.y=pos.z=0;
-
-	Object *firstUnit=nullptr;
-	// Get the center point for the team
-	for (DLINK_ITERATOR<Object> iter = theTeam->iterate_TeamMemberList(); !iter.done(); iter.advance())
-	{
-		Object *obj = iter.cur();
-		Coord3D objPos = *obj->getPosition();
-		pos.x += objPos.x;
-		pos.y += objPos.y;
-		pos.z += objPos.z; // Not actually used by getClosestWaypointOnPath, but hey, might as well be correct.
-		count++;
-		if (firstUnit==nullptr) {
-			firstUnit = obj;
-		}
-	}
-	if (count==0) return; // empty team.
-	pos.x /= count;
-	pos.y /= count;
-	pos.z /= count;
-
-	Player *enemyPlayer = TheScriptEngine->getSkirmishEnemyPlayer();
-	if (enemyPlayer==nullptr) return;
-	Int mpNdx = enemyPlayer->getMpStartIndex()+1;
-
-	AsciiString pathLabel;
-	pathLabel.format("%s%d", waypointPathLabel.str(), mpNdx);
-	Waypoint *way = TheTerrainLogic->getClosestWaypointOnPath( &pos, pathLabel );
-	if (!way) {
-		return;
-	}
-
-	Player *aiPlayer = TheScriptEngine->getCurrentPlayer();
-	if (aiPlayer && firstUnit) {
-		aiPlayer->checkBridges(firstUnit, way);
-	}
-
-	DEBUG_ASSERTLOG(TheTerrainLogic->isPurposeOfPath(way, pathLabel), ("***Wrong waypoint purpose. Make jba fix this."));
-	if (asTeam)
-	{
-		theGroup->groupFollowWaypointPathAsTeam(way, CMD_FROM_SCRIPT);
-	}	else {
-		theGroup->groupFollowWaypointPath(way, CMD_FROM_SCRIPT);
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-/** doTeamFollowSkirmishApproachPath */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamMoveToSkirmishApproachPath(const AsciiString& teamName, const AsciiString& waypointPathLabel)
-{
-	Team *theTeam = TheScriptEngine->getTeamNamed( teamName );
-	if (!theTeam) {
-		return;
-	}
-
-	AIGroupPtr theGroup = TheAI->createGroup();
-	if (!theGroup) {
-		return;
-	}
-	theTeam->getTeamAsAIGroup(theGroup.Peek());
-	Int count = 0;
-	Coord3D pos;
-	pos.x=pos.y=pos.z=0;
-
-	// Get the center point for the team
-	for (DLINK_ITERATOR<Object> iter = theTeam->iterate_TeamMemberList(); !iter.done(); iter.advance())
-	{
-		Object *obj = iter.cur();
-		Coord3D objPos = *obj->getPosition();
-		pos.x += objPos.x;
-		pos.y += objPos.y;
-		pos.z += objPos.z; // Not actually used by getClosestWaypointOnPath, but hey, might as well be correct.
-		count++;
-	}
-	if (count==0) return; // empty team.
-	pos.x /= count;
-	pos.y /= count;
-	pos.z /= count;
-
-	Player *enemyPlayer = TheScriptEngine->getSkirmishEnemyPlayer();
-	if (enemyPlayer==nullptr) return;
-	Int mpNdx = enemyPlayer->getMpStartIndex()+1;
-
-	AsciiString pathLabel;
-	pathLabel.format("%s%d", waypointPathLabel.str(), mpNdx);
-	Waypoint *way = TheTerrainLogic->getClosestWaypointOnPath( &pos, pathLabel );
-	if (!way) {
-		return;
-	}
-	DEBUG_ASSERTLOG(TheTerrainLogic->isPurposeOfPath(way, pathLabel), ("***Wrong waypoint purpose. Make jba fix this."));
-	theGroup->groupMoveToPosition(way->getLocation(), false, CMD_FROM_SCRIPT);
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doTeamFollowWaypoints */
@@ -2542,20 +2344,6 @@ void ScriptActions::doDisplayText(const AsciiString& displayText)
 	TheGameLogic->postUIMessageLabel(displayText);
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doInGamePopupMessage */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doInGamePopupMessage( const AsciiString& message, Int x, Int y, Int width, Bool pause )
-{
-	ScriptUiCommand command;
-	command.kind = ScriptUiCommand::Kind::PopupMessage;
-	command.name = message;
-	command.x = x;
-	command.y = y;
-	command.width = width;
-	command.flag = pause;
-	TheGameLogic->postScriptUiCommand( command );
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doDisplayCinematicText */
@@ -3249,29 +3037,6 @@ void ScriptActions::doIdleAllPlayerUnits(const AsciiString& playerName)
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doResumeSupplyTruckingForIdleUnits */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doResumeSupplyTruckingForIdleUnits(const AsciiString& playerName)
-{
-	Player* player = TheScriptEngine->getPlayerFromAsciiString(playerName);
-	if (player && playerName.isNotEmpty())
-	{
-		player->setUnitsShouldIdleOrResume(false);
-	}
-	else
-	{
-		for (Int i=0; i<ThePlayerList->getPlayerCount(); ++i)
-		{
-			Player *player = ThePlayerList->getNthPlayer(i);
-			if (player->getPlayerType() == PLAYER_HUMAN)
-			{
-				DEBUG_LOG(("ScriptActions::doResumeSupplyTruckingForIdleUnits() for player %d", i));
-				player->setUnitsShouldIdleOrResume(false);
-			}
-		}
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doAmbientSoundsPause */
@@ -3586,60 +3351,9 @@ void ScriptActions::doTeamEnableStealth( const AsciiString& teamName, Bool enabl
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doNamedSetUnmanned */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedSetUnmanned( const AsciiString& unitName )
-{
-	Object *self = TheScriptEngine->getUnitNamed( unitName );
-	if( self )
-	{
-		self->setDisabled( DISABLED_UNMANNED );
-		TheGameLogic->deselectObject( self, PLAYERMASK_ALL, TRUE );
-		// Convert it to the neutral team so it renders gray giving visual representation that it is unmanned.
-		self->setTeam( ThePlayerList->getNeutralPlayer()->getDefaultTeam() );
-	}
-}
 
-//-------------------------------------------------------------------------------------------------
-/** doTeamSetUnmanned */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamSetUnmanned( const AsciiString& teamName )
-{
-	Team *team = TheScriptEngine->getTeamNamed( teamName );
-	if( !team )
-	{
-		return;
-	}
 
-	for( DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); )
-	{
-		Object *obj = iter.cur();
 
-		//Advance the iterator NOW because when we unman the object, the team gets nuked, and
-		//the iterator stops after the first iteration!
-		iter.advance();
-		//*************
-
-		if( obj )
-		{
-			obj->setDisabled( DISABLED_UNMANNED );
-			TheGameLogic->deselectObject( obj, PLAYERMASK_ALL, TRUE );
-			// Convert it to the neutral team so it renders gray giving visual representation that it is unmanned.
-			obj->setTeam( ThePlayerList->getNeutralPlayer()->getDefaultTeam() );
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& unitName )
-{
-}
-
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& teamName )
-{
-}
 
 //-------------------------------------------------------------------------------------------------
 /** doUnitExitBuilding */
@@ -3730,10 +3444,6 @@ void ScriptActions::doSkyBox(Bool startDraw)
 /** doWeather */
 //-------------------------------------------------------------------------------------------------
 
-void ScriptActions::doWeather(Bool showWeather)
-{
-	TheSnowManager->setVisible(showWeather);
-}
 
 //-------------------------------------------------------------------------------------------------
 /** Freeze time */
@@ -4314,44 +4024,6 @@ void ScriptActions::doNamedUseCommandButtonAbilityAtWaypoint( const AsciiString&
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedUseCommandButtonAbilityUsingWaypointPath( const AsciiString& unit, const AsciiString& ability, const AsciiString& waypointPath )
-{
-	Object *theObj = TheScriptEngine->getUnitNamed( unit );
-	if( !theObj )
-	{
-		return;
-	}
-
-	Waypoint *pWaypoint = TheTerrainLogic->getClosestWaypointOnPath( theObj->getPosition(), waypointPath );
-
-	//Sanity check
-	if( !pWaypoint )
-	{
-		return;
-	}
-
-	const CommandSet *commandSet = TheControlBar->findCommandSet( theObj->getCommandSetString() );
-	if( commandSet )
-	{
-		for( Int i = 0; i < MAX_COMMANDS_PER_SET; i++ )
-		{
-			//Get the command button.
-			const CommandButton *commandButton = commandSet->getCommandButton(i);
-
-			if( commandButton )
-			{
-				if( !commandButton->getName().isEmpty() )
-				{
-					if( commandButton->getName() == ability )
-					{
-						theObj->doCommandButtonUsingWaypoints( commandButton, pWaypoint, CMD_FROM_SCRIPT );
-					}
-				}
-			}
-		}
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamUseCommandButtonAbility( const AsciiString& team, const AsciiString& ability )
@@ -5832,51 +5504,7 @@ void ScriptActions::doTeamPartialUseCommandButton( Real percentage, const AsciiS
 	}
 }
 
-//-------------------------------------------------------------------------------------------------
-/** doTeamCaptureNearestUnownedFactionUnit */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamCaptureNearestUnownedFactionUnit( const AsciiString& teamName )
-{
-	Team *team = TheScriptEngine->getTeamNamed(teamName);
-	if (!team) {
-		return;
-	}
 
-	AIGroupPtr theGroup = TheAI->createGroup();
-	team->getTeamAsAIGroup(theGroup.Peek());
-
-	PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
-	PartitionFilterUnmannedObject f2(true);
-	PartitionFilterOnMap filterMapStatus;
-
-	Coord3D pos;
-	theGroup->getCenter(&pos);
-
-	PartitionFilter *filters[] = {
-		&f1,
-		&f2,
-		&filterMapStatus,
-		nullptr
-	};
-	Object *obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
-	if (!obj) {
-		return;
-	}
-
-	theGroup->groupEnter(obj, CMD_FROM_SCRIPT);
-}
-
-//-------------------------------------------------------------------------------------------------
-/** doCreateTeamFromCapturedUnits */
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doCreateTeamFromCapturedUnits( const AsciiString& playerName, const AsciiString& teamName )
-{
-	Team *team = TheScriptEngine->getTeamNamed(teamName);
-	if (!team) {
-		return;
-	}
-
-}
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerAddSkillPoints(const AsciiString& playerName, Int delta)
@@ -6259,20 +5887,6 @@ void ScriptActions::doAffectPlayerSkillset(const AsciiString& playerName, Int sk
 	player->friend_setSkillset(skillset);
 }
 
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doGuardSupplyCenter(const AsciiString& teamName, Int supplies)
-{
-	Team *team = TheScriptEngine->getTeamNamed(teamName);
-	if (!team) {
-		return;
-	}
-	Player *player = team->getControllingPlayer();
-	if (!player) {
-		return;
-	}
-
-	player->guardSupplyCenter(team, supplies);
-}
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamGuardInTunnelNetwork(const AsciiString& teamName)
@@ -6372,16 +5986,6 @@ void ScriptActions::doResizeViewGuardband(const Real gbx, const Real gby)
 
 }
 
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::deleteAllUnmanned()
-{
-	Object *obj = TheGameLogic->getFirstObject();
-	while (obj) {
-		if (obj->isDisabledByType(DISABLED_UNMANNED))
-			TheGameLogic->destroyObject(obj);
-		obj = obj->getNextObject();
-	}
-}
 
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doEnableOrDisableObjectDifficultyBonuses(Bool enableBonuses)
@@ -6405,10 +6009,6 @@ void ScriptActions::doChooseVictimAlwaysUsesNormal(Bool enable)
 
 
 
-//-------------------------------------------------------------------------------------------------
-void ScriptActions::doNamedSetTrainHeld( MAYBE_UNUSED const AsciiString &locoName, MAYBE_UNUSED const Bool set )
-{
-}
 
 
 //-------------------------------------------------------------------------------------------------
@@ -7384,41 +6984,14 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doNamedFollowWaypointsExact(pAction->getParameter(0)->getString(),
 				pAction->getParameter(1)->getString());
 			return;
-		case ScriptAction::SKIRMISH_FOLLOW_APPROACH_PATH:
-			doTeamFollowSkirmishApproachPath(pAction->getParameter(0)->getString(),
-				pAction->getParameter(1)->getString(),
-				pAction->getParameter(2)->getInt());
-			return;
-		case ScriptAction::SKIRMISH_MOVE_TO_APPROACH_PATH:
-			doTeamMoveToSkirmishApproachPath(pAction->getParameter(0)->getString(),
-				pAction->getParameter(1)->getString());
-			return;
 		case ScriptAction::CREATE_REINFORCEMENT_TEAM:
 			doCreateReinforcements(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_BUILDING:
 			doBuildBuilding(pAction->getParameter(0)->getString());
 			return;
-		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER:
-			doBuildSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt());
-			return;
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
-			doBuildObjectNearestTeam( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString() );
-			return;
 		case ScriptAction::AI_PLAYER_BUILD_UPGRADE:
 			doBuildUpgrade(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
-			return;
-		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
-			doBuildBaseDefense(false);
-			return;
-		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK:
-			doBuildBaseDefense(true);
-			return;
-		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT:
-			doBuildBaseStructure(pAction->getParameter(0)->getString(), false);
-			return;
-		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK:
-			doBuildBaseStructure(pAction->getParameter(0)->getString(), true);
 			return;
 		case ScriptAction::RECRUIT_TEAM:
 			doRecruitTeam(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getReal());
@@ -7452,9 +7025,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::CAMERA_MOD_FINAL_LOOK_TOWARD:
 			doModCameraFinalLookToward(pAction->getParameter(0)->getString());
-			return;
-		case ScriptAction::MOVE_CAMERA_ALONG_WAYPOINT_PATH:
-			doMoveCameraAlongWaypointPath(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getReal(), pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getReal());
 			return;
 		case ScriptAction::ROTATE_CAMERA:
 			doRotateCamera(pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getReal(), pAction->getParameter(3)->getReal());
@@ -7559,12 +7129,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			}
 			return;
 
-		case ScriptAction::SET_INFANTRY_LIGHTING_OVERRIDE:
-			doSetInfantryLightingOverride(pAction->getParameter(0)->getReal());
-			return;
-		case ScriptAction::RESET_INFANTRY_LIGHTING_OVERRIDE:
-			doSetInfantryLightingOverride(-1.0f);
-			return;
 		case ScriptAction::QUICKVICTORY:
 			doQuickVictory();
 			return;
@@ -7671,9 +7235,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 		case ScriptAction::TEAM_EXIT_ALL:
 			doTeamExitAll(pAction->getParameter(0)->getString());
 			return;
-    case ScriptAction::NAMED_SET_EVAC_LEFT_OR_RIGHT:
-      doNamedSetGarrisonEvacDisposition(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
-      return;
 		case ScriptAction::NAMED_FOLLOW_WAYPOINTS:
 			doNamedFollowWaypoints(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
@@ -7868,11 +7429,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			}
 #endif
 			return;
-		case ScriptAction::INGAME_POPUP_MESSAGE:
-			doInGamePopupMessage(pAction->getParameter(0)->getString(),pAction->getParameter(1)->getInt(),
-													pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getInt(),
-													pAction->getParameter(4)->getInt() );
-			return;
 		case ScriptAction::CAMEO_FLASH:
 			doCameoFlash(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
 			return;
@@ -7968,18 +7524,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 		case ScriptAction::TEAM_SET_STEALTH_ENABLED:
 			doTeamEnableStealth(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
 			return;
-		case ScriptAction::NAMED_SET_UNMANNED_STATUS:
-			doNamedSetUnmanned(pAction->getParameter(0)->getString() );
-			return;
-		case ScriptAction::TEAM_SET_UNMANNED_STATUS:
-			doTeamSetUnmanned(pAction->getParameter(0)->getString() );
-			return;
-		case ScriptAction::NAMED_SET_BOOBYTRAPPED:
-			doNamedSetBoobytrapped( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
-			return;
-		case ScriptAction::TEAM_SET_BOOBYTRAPPED:
-			doTeamSetBoobytrapped( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
-			return;
 		case ScriptAction::MAP_REVEAL_AT_WAYPOINT:
 			doRevealMapAtWaypoint(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getString());
 			return;
@@ -8009,9 +7553,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::IDLE_ALL_UNITS:
 			doIdleAllPlayerUnits(AsciiString::TheEmptyString);
-			return;
-		case ScriptAction::RESUME_SUPPLY_TRUCKING:
-			doResumeSupplyTruckingForIdleUnits(AsciiString::TheEmptyString);
 			return;
 		case ScriptAction::DISABLE_INPUT:
 			doDisableInput();
@@ -8133,9 +7674,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::DRAW_SKYBOX_END:
 			doSkyBox(false);
-			return;
-		case ScriptAction::SHOW_WEATHER:
-			doWeather(pAction->getParameter(0)->getInt());
 			return;
 		case ScriptAction::CAMERA_MOTION_BLUR:
 			doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
@@ -8365,9 +7903,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doNamedUseCommandButtonAbilityAtWaypoint( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString() );
 			return;
 
-		case ScriptAction::NAMED_USE_COMMANDBUTTON_ABILITY_USING_WAYPOINT_PATH:
-			doNamedUseCommandButtonAbilityUsingWaypointPath( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString() );
-			return;
 
 		case ScriptAction::TEAM_USE_COMMANDBUTTON_ABILITY:
 			doTeamUseCommandButtonAbility( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
@@ -8624,12 +8159,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 		case ScriptAction::TEAM_PARTIAL_USE_COMMANDBUTTON:
 			doTeamPartialUseCommandButton(pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString());
 			return;
-		case ScriptAction::TEAM_CAPTURE_NEAREST_UNOWNED_FACTION_UNIT:
-			doTeamCaptureNearestUnownedFactionUnit(pAction->getParameter(0)->getString());
-			return;
-		case ScriptAction::PLAYER_CREATE_TEAM_FROM_CAPTURED_UNITS:
-			doCreateTeamFromCapturedUnits(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
-			return;
 		case ScriptAction::PLAYER_ADD_SKILLPOINTS:
 			doPlayerAddSkillPoints(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
 			return;
@@ -8779,9 +8308,6 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doAffectSkillPointsModifier(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getReal());
 			return;
 
-		case ScriptAction::TEAM_GUARD_SUPPLY_CENTER:
-			doGuardSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
-			return;
 
 		case ScriptAction::OBJECT_ALLOW_BONUSES:
 			doEnableOrDisableObjectDifficultyBonuses(pAction->getParameter(0)->getInt());
@@ -8795,17 +8321,11 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doResizeViewGuardband( pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal() );
 			return;
 
-		case ScriptAction::DELETE_ALL_UNMANNED:
-			deleteAllUnmanned();
-			return;
 
 		case ScriptAction::CHOOSE_VICTIM_ALWAYS_USES_NORMAL:
 			doChooseVictimAlwaysUsesNormal(pAction->getParameter(0)->getInt());
 			return;
 
-		case ScriptAction::SET_TRAIN_HELD:
-			doNamedSetTrainHeld( pAction->getParameter( 0 )->getString(), (Bool)pAction->getParameter( 1 )->getInt() );
-			return;
 
   	case ScriptAction::ENABLE_OBJECT_SOUND:
  			doEnableObjectSound(pAction->getParameter(0)->getString(), true);

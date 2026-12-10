@@ -376,9 +376,6 @@ void LogicEventPlayer::play(const ScriptUiCommand& command)
 	using Kind = ScriptUiCommand::Kind;
 	switch (command.kind)
 	{
-	case Kind::PopupMessage:
-		TheInGameUI->popupMessage(command.name, command.x, command.y, command.width, command.flag, FALSE);
-		break;
 	case Kind::PlayMovieFullScreen:
 		TheDisplay->playMovie(command.name);
 		break;
@@ -546,16 +543,6 @@ void LogicEventPlayer::play(const ScriptCameraCommand& camera)
 		break;
 	case Kind::RotateTowardPosition:
 		view->rotateCameraTowardPosition(&position, camera.duration, camera.easeIn, camera.easeOut, camera.flag);
-		break;
-	case Kind::MoveAlongWaypointPath:
-		for (Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
-		{
-			if (way->getName() == camera.waypointName)
-			{
-				view->moveCameraAlongWaypointPath(way, camera.duration, camera.stutter, camera.flag, camera.easeIn, camera.easeOut);
-				break;
-			}
-		}
 		break;
 	case Kind::FreezeTime:
 		view->cameraModFreezeTime();
@@ -1311,9 +1298,6 @@ void LogicEventPlayer::play(const InGameUIFeedback& feedback)
 	case InGameUIFeedback::Kind::SelectObject:
 		if (Drawable* drawable = object ? object->getDrawable() : nullptr)
 			TheInGameUI->selectDrawable(drawable);
-		break;
-	case InGameUIFeedback::Kind::ClearPopupMessage:
-		TheInGameUI->clearPopupMessageData();
 		break;
 	case InGameUIFeedback::Kind::AddIdleWorker:
 		if (object)

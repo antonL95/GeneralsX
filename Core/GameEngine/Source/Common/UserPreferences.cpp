@@ -48,7 +48,6 @@
 #include "Common/QuotedPrintable.h"
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/MapUtil.h"
-#include "GameClient/ChallengeGenerals.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 
 #if defined(SAGE_USE_NGMP) && __has_include("GameNetwork/GeneralsOnline/OnlineServices_Manager.h")
@@ -598,18 +597,6 @@ Int CustomMatchPreferences::getPreferredFaction()
 			ret = PLAYERTEMPLATE_RANDOM;
 		else if (TheGameInfo && TheGameInfo->oldFactionsOnly() && !fac->isOldFaction())
 			ret = PLAYERTEMPLATE_RANDOM;
-		else {
-			// Prevent from loading the disabled Generals, in case you had previously selected one as your preferred faction.
-			// This is also enforced at GUI setup (GUIUtil.cpp and GameLogic.cpp).
-			// GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and reset FactionBossGeneral to random
-			Bool disallowLockedGenerals = TRUE;
-			const GeneralPersona *general = TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
-			Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-			if (fac->getName().compareNoCase("FactionBossGeneral") == 0)
-				startsLocked = TRUE;
-			if (disallowLockedGenerals && startsLocked)
-				ret = PLAYERTEMPLATE_RANDOM;
-		}
 	}
 
 	return ret;

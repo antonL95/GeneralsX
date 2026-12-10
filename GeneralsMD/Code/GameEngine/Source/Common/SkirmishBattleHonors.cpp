@@ -266,12 +266,6 @@ Bool SkirmishBattleHonors::getGLACampaignComplete(GameDifficulty difficulty) con
 	return (getInt(key, 0) != 0);
 }
 
-void SkirmishBattleHonors::setChallengeCampaignComplete(Int challenge, GameDifficulty difficulty)
-{
-	AsciiString key;
-	key.format("ChallengeCampaign%d_%d", challenge, (int)difficulty);
-	setInt(key, 1);
-}
 
 Bool SkirmishBattleHonors::getChallengeCampaignComplete(Int challenge, GameDifficulty difficulty) const
 {

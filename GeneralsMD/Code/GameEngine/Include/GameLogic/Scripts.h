@@ -42,8 +42,6 @@
 #define THIS_PLAYER "<This Player>"
 #define LOCAL_PLAYER "<Local Player>"
 
-#define THE_PLAYER "ThePlayer"
-#define TEAM_THE_PLAYER "teamThePlayer"
 
 #define THIS_PLAYER_ENEMY "<This Player's Enemy>"
 
@@ -228,7 +226,6 @@ public:
 		MOVE_CAMERA_TO,										///< Move camera to.
 		INCREMENT_COUNTER,								///< Add to a counter.
 		DECREMENT_COUNTER,								///< subtract from a counter.
-		MOVE_CAMERA_ALONG_WAYPOINT_PATH,	///< Move camera along path.
 		ROTATE_CAMERA,										///< Rotate camera.
 		RESET_CAMERA,											///< Reset camera.
 		SET_MILLISECOND_TIMER,						///< Start a time based timer.
@@ -423,7 +420,6 @@ public:
 		RADAR_REVERT_TO_NORMAL,										///< Undo forcing the radar to be on
 		SCREEN_SHAKE,															///< Shake the entire screen
 		TECHTREE_MODIFY_BUILDABILITY_OBJECT,			///< Modify how "buildable" something is.
-		WAREHOUSE_SET_VALUE,											///< Set a Warehouse to have this much money.
 		OBJECT_CREATE_RADAR_EVENT,								///< Create a radar event at this object
 		TEAM_CREATE_RADAR_EVENT,									///< Create a radar event at this team
 		DISPLAY_CINEMATIC_TEXT,									  ///< Displays a string in the bottom letterbox
@@ -434,8 +430,6 @@ public:
 		AUDIO_OVERRIDE_VOLUME_TYPE,
 		AUDIO_RESTORE_VOLUME_TYPE,
 		AUDIO_RESTORE_VOLUME_ALL_TYPE,
-		INGAME_POPUP_MESSAGE,											///< Popup an ingame popup message box
-		SET_CAVE_INDEX,														///< Set the index of which set of caves a cave is connected to.
 		NAMED_SET_HELD,														///< Sets a named object to be "held" in place or not
 		NAMED_SET_TOPPLE_DIRECTION,								///< Set the topple direction of the specified direction
 		UNIT_MOVE_TOWARDS_NEAREST_OBJECT_TYPE,		///< Move a named unit towards the nearest object of type type
@@ -456,18 +450,11 @@ public:
 		NAMED_FLASH_WHITE,												///< Flashes a specific unit
 		TEAM_FLASH_WHITE,													///< Flashes a specific team
 		SKIRMISH_BUILD_BUILDING,									///< Start building a building.
-		SKIRMISH_FOLLOW_APPROACH_PATH,						///< Follow a particular route to the enemy.
 		IDLE_ALL_UNITS,														///< cancel any current actions for one player (or all players)
-		RESUME_SUPPLY_TRUCKING,										///< Re-enable supply trucking for *idle* trucks for one player (or all players)
 		NAMED_CUSTOM_COLOR,												///< set a specific unit to use a special indicator color (not his controlling player's)
-		SKIRMISH_MOVE_TO_APPROACH_PATH,						///< Follow a particular route to the enemy.
-		SKIRMISH_BUILD_BASE_DEFENSE_FRONT,				///< Build some base defense on the front.
 		SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST,	///< Fire a power or superweapon at the enemy's most costly concentration of structures & units..
 		NAMED_RECEIVE_UPGRADE,										///< Unit receives an upgrade
 		PLAYER_REPAIR_NAMED_STRUCTURE,						///< Send a dozer to repair a structure.
-		SKIRMISH_BUILD_BASE_DEFENSE_FLANK,				///< Build some base defense on the flank.
-		SKIRMISH_BUILD_STRUCTURE_FRONT,						///< Build some structure on the front.
-		SKIRMISH_BUILD_STRUCTURE_FLANK,						///< Build some structure on the flank.
 		SKIRMISH_ATTACK_NEAREST_GROUP_WITH_VALUE,	///< Send a team to attack the nearest group with value comparison
 		SKIRMISH_PERFORM_COMMANDBUTTON_ON_MOST_VALUABLE_OBJECT,	///< Send a single unit/ all available to perform a command button action on the most valuable target
 		SKIRMISH_WAIT_FOR_COMMANDBUTTON_AVAILABLE_ALL,		///< In a sequential script, stay on this step until the specified command button is ready for all units.
@@ -481,8 +468,6 @@ public:
 		TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_ENEMY_BUILDING_CLASS,	///< Tell the team to use the commandbutton on the nearest enemy building class
 		TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_OBJECTTYPE,	///< Tell the team to use the commandbutton on the nearest enemy object of type
 		TEAM_PARTIAL_USE_COMMANDBUTTON,						///< Tell some percentage of the team to use the commandbutton on
-		TEAM_CAPTURE_NEAREST_UNOWNED_FACTION_UNIT,///< Tell the team to capture the nearest unowned faction unit (unit whose pilot has been killed by Jarmen Kell)
-		PLAYER_CREATE_TEAM_FROM_CAPTURED_UNITS,		///< Tell the player to create a new named team from all the units who have been captured.
 		PLAYER_ADD_SKILLPOINTS,										///< add/subtract skill points to the player.
 		PLAYER_ADD_RANKLEVEL,											///< add/subtract ranklevel for the player.
 		PLAYER_SET_RANKLEVEL,											///< set the player's ranklevel to an explicit level.
@@ -496,7 +481,6 @@ public:
 		NAMED_FOLLOW_WAYPOINTS_EXACT,							///< Follows waypoints exactly.
 		TEAM_SET_EMOTICON,												///< Adds specified emoticon to each unit in team (-1 permanent, 0 get rid of, 1+ duration in ms)
 		NAMED_SET_EMOTICON,												///< Adds specified emoticon to named unit (-1 permanent, 0 get rid of, 1+ duration in ms)
-		AI_PLAYER_BUILD_SUPPLY_CENTER,						///< Tell the ai player to build a supply center.
 		AI_PLAYER_BUILD_UPGRADE,									///< Tell the ai player to build an upgrade.
 		OBJECTLIST_ADDOBJECTTYPE,									///< Add the associated object to the named list
 		OBJECTLIST_REMOVEOBJECTTYPE,							///< Remove the associated object to the named list
@@ -523,7 +507,6 @@ public:
 		UNIT_SPAWN_NAMED_LOCATION_ORIENTATION,		///< Create a named unit at the specified location, altitude, and orientation
 		PLAYER_AFFECT_RECEIVING_EXPERIENCE,				///< Adjust whether or not a player is receiving experience for kills
 		PLAYER_EXCLUDE_FROM_SCORE_SCREEN,					///< This player should be listed in the score screen.  Should only be used in campaign games.
-		TEAM_GUARD_SUPPLY_CENTER,									///< Have an ai team guard the nearest available supply center..
 		ENABLE_SCORING,														///< Turn on scoring of kills, units destroyed, etc.
 		DISABLE_SCORING,													///< Turn off scoring of kills, units destroyed, etc.
 		SOUND_SET_VOLUME,													///< Adjust the volume of the sounds
@@ -535,26 +518,14 @@ public:
 		SOUND_REMOVE_TYPE,												///< Remove sound of type.
 		TEAM_GUARD_IN_TUNNEL_NETWORK,							///< Team enters nearest tunnel network & guards.
 		QUICKVICTORY,															///< End map in victory immediately.
-		SET_INFANTRY_LIGHTING_OVERRIDE,						///< Overrides the natural lighting on infantry for closeups
-		RESET_INFANTRY_LIGHTING_OVERRIDE,					///< And then goes back to the GlobalData defaults
 		TEAM_DELETE_LIVING,												///< Delete only the living members of this team
 		RESIZE_VIEW_GUARDBAND,										///< Allow bigger objects to be perceived as onscreen near the edge
-		DELETE_ALL_UNMANNED,											///< Delete all unmanned (sniped) vehicles
 		CHOOSE_VICTIM_ALWAYS_USES_NORMAL,					///< choose victim always uses normal AI behavior, ignoring game difficulty
 		CAMERA_ENABLE_SLAVE_MODE,
 		CAMERA_DISABLE_SLAVE_MODE,
 		CAMERA_ADD_SHAKER_AT,			              	///< WST added 10.12.2002 (MBL)
-		SET_TRAIN_HELD,				                    ///< LORENZEN -- Forbids trains from departing stations while true
-    NAMED_SET_EVAC_LEFT_OR_RIGHT,	            ///< LORENZEN -- Which side of the garrisoned unit (LIKELY A TRAIN) do you want units to evacuate from?
     ENABLE_OBJECT_SOUND,                      ///< Enables the ambient sound on an object or fire the one-shot "ambient" sound on an object
     DISABLE_OBJECT_SOUND,                     ///< Disable the ambient sound on an object or kill the one-shot "ambient" sound on an object
-		NAMED_USE_COMMANDBUTTON_ABILITY_USING_WAYPOINT_PATH, ///< Added for particle cannon to have beam follow waypoint path.
-		NAMED_SET_UNMANNED_STATUS,								///< Make unit unmanned or manned.
-		TEAM_SET_UNMANNED_STATUS,									///< Make all units on team unmanned or manned.
-		NAMED_SET_BOOBYTRAPPED,										///< Add boobytrap to unit.
-		TEAM_SET_BOOBYTRAPPED,										///< Add boobytrap to all units on team.
-		SHOW_WEATHER,															///< show map defined weather.
-		AI_PLAYER_BUILD_TYPE_NEAREST_TEAM,				///< Tell the ai player to build an object nearest team.
 		// add new items here, please
 		SET_CAMERA_CLIP_DEPTH_MULTIPLIER,
 		FIRST_ROTWK = SET_CAMERA_CLIP_DEPTH_MULTIPLIER,
@@ -1049,7 +1020,6 @@ public:
 		NAMED_OWNED_BY_PLAYER,								// If a unit is currently owned by a player
 		TEAM_OWNED_BY_PLAYER,									// If a team is currently owned by a player
 		PLAYER_HAS_N_OR_FEWER_BUILDINGS,			// If a player has count or fewer buildings
-		PLAYER_HAS_POWER,											// If a player currently has power to his facilities
 		NAMED_REACHED_WAYPOINTS_END,					// If a unit has reached the end of the path that contains Waypoint
 		TEAM_REACHED_WAYPOINTS_END,						// If a team has reached the end of the path that contains Waypoint
 		NAMED_SELECTED,												// If a unit is selected
@@ -1062,7 +1032,6 @@ public:
 		MULTIPLAYER_ALLIED_VICTORY,						// If a single group of allies has vanquished everyone else
 		MULTIPLAYER_ALLIED_DEFEAT,						// If a single group of allies has been vanquished
 		MULTIPLAYER_PLAYER_DEFEAT,						// If a player (but not necessarily his allies) has been defeated
-		PLAYER_HAS_NO_POWER,									// If a player doesn't have power
 		HAS_FINISHED_VIDEO,										// If a video has completed playing
 		HAS_FINISHED_SPEECH,									// If a speech has completed playing
 		HAS_FINISHED_AUDIO,										// If an audio piece has completed playing
@@ -1098,19 +1067,13 @@ public:
 		UNIT_HAS_OBJECT_STATUS,									// True if an object has that object status bit set to true
 		TEAM_ALL_HAS_OBJECT_STATUS,							// True if all objects on a team have that object status bit set to true
 		TEAM_SOME_HAVE_OBJECT_STATUS,						// True if an object on the team has that object status bit set to true
-		PLAYER_POWER_COMPARE_PERCENT,						// True if a player's power ratio compares to a percentage.
-		PLAYER_EXCESS_POWER_COMPARE_VALUE,			// True if a player has comparison  power in kilowatts.
 		SKIRMISH_SPECIAL_POWER_READY,						// True if the special power is ready to fire.
 		SKIRMISH_VALUE_IN_AREA,									// True if the units in an area are worth comparison to a value
 		SKIRMISH_PLAYER_FACTION,								// True if player is a specific faction
-		SKIRMISH_SUPPLIES_VALUE_WITHIN_DISTANCE,// True if there are supplies within distance of the perimeter
-		SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE,	// True if there is a tech building within distance of the perimeter
 		SKIRMISH_COMMAND_BUTTON_READY_ALL,			// True when ???
 		SKIRMISH_COMMAND_BUTTON_READY_PARTIAL,	// True when ???
-		SKIRMISH_UNOWNED_FACTION_UNIT_EXISTS,		// True if there are comparison to unowned faction unit on the map.
 		SKIRMISH_PLAYER_HAS_PREREQUISITE_TO_BUILD,	// True if we can build this thing (we have prerequisites)
 		SKIRMISH_PLAYER_HAS_COMPARISON_GARRISONED,	// True if there are comparison to garrisoned buildings (by player) on the map
-		SKIRMISH_PLAYER_HAS_COMPARISON_CAPTURED_UNITS,	// True if there are comparison to captured units
 		SKIRMISH_NAMED_AREA_EXIST,							// True if a named area exists
 		SKIRMISH_PLAYER_HAS_UNITS_IN_AREA,			// True if a player has units in an area
 		SKIRMISH_PLAYER_HAS_BEEN_ATTACKED_BY_PLAYER,	// True if the player has been attacked by a player
@@ -1123,10 +1086,7 @@ public:
 		MUSIC_TRACK_HAS_COMPLETED,							// True if the specified track has completed at least N times
 		PLAYER_LOST_OBJECT_TYPE,								// True if a player has lost a specific unit type
 
-		SUPPLY_SOURCE_SAFE,											// True if the nearest available supply source is not under enemy influence.
-		SUPPLY_SOURCE_ATTACKED,									// True if our supply depot or dozer near depot was attacked.
 		START_POSITION_IS,											// True if our start position matches.
-		NAMED_HAS_FREE_CONTAINER_SLOTS,					///< Kris -- Checks if any given container has any free slots.
 		DISTANCE_BETWEEN_OBJ,
 		FIRST_ROTWK = DISTANCE_BETWEEN_OBJ,
 		TEAM_THREAT_LEVEL,

@@ -593,22 +593,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[4] = ", randomness ";
 	curTemplate->m_uiStrings[5] = "(0=lock step, 1=large random variation).";
 
-	curTemplate = &m_actionTemplates[ScriptAction::SET_INFANTRY_LIGHTING_OVERRIDE];
-	curTemplate->m_internalName = "SET_INFANTRY_LIGHTING_OVERRIDE";
-	curTemplate->m_uiName = "Map_/Environment/Infantry Lighting - Set.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::REAL;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = "Set lighting percent on infantry to ";
-	curTemplate->m_uiStrings[1] = " (0.0==min, 1.0==normal day, 2.0==max (which is normal night).)";
-
-	curTemplate = &m_actionTemplates[ScriptAction::RESET_INFANTRY_LIGHTING_OVERRIDE];
-	curTemplate->m_internalName = "RESET_INFANTRY_LIGHTING_OVERRIDE";
-	curTemplate->m_uiName = "Map_/Environment/Infantry Lighting - Reset.";
-	curTemplate->m_numParameters = 0;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "Reset infantry lighting to the normal setting. 1.0 for the two day states, 2.0 for the two night states. (Look in GamesData.ini)";
-
 	curTemplate = &m_actionTemplates[ScriptAction::QUICKVICTORY];
 	curTemplate->m_internalName = "QUICKVICTORY";
 	curTemplate->m_uiName = "User_/ Announce quick win";
@@ -859,43 +843,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = "Build a building of type ";
 	curTemplate->m_uiStrings[1] = ".";
 
-  curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER];
-	curTemplate->m_internalName = "AI_PLAYER_BUILD_SUPPLY_CENTER";
-	curTemplate->m_uiName = "Player_/AI/AI player build near a supply source.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = "Have AI ";
-	curTemplate->m_uiStrings[1] = " build a ";
-	curTemplate->m_uiStrings[2] = " near a supply source with at least ";
-	curTemplate->m_uiStrings[3] = " available resources.";
-
-  curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM];
-	curTemplate->m_internalName = "AI_PLAYER_BUILD_TYPE_NEAREST_TEAM";
-	curTemplate->m_uiName = "Player_/AI/AI player build nearest specified team.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[2] = Parameter::TEAM;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = "Have AI ";
-	curTemplate->m_uiStrings[1] = " build a ";
-	curTemplate->m_uiStrings[2] = " nearest team ";
-	curTemplate->m_uiStrings[3] = ".";
-
-  curTemplate = &m_actionTemplates[ScriptAction::TEAM_GUARD_SUPPLY_CENTER];
-	curTemplate->m_internalName = "TEAM_GUARD_SUPPLY_CENTER";
-	curTemplate->m_uiName = "Team_/Guard/Set to guard a supply source.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::TEAM;
-	curTemplate->m_parameters[1] = Parameter::INT;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Have Team ";
-	curTemplate->m_uiStrings[1] = " guard attacked or closest supply source with at least ";
-	curTemplate->m_uiStrings[2] = " available resources";
-
   curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_UPGRADE];
 	curTemplate->m_internalName = "AI_PLAYER_BUILD_UPGRADE";
 	curTemplate->m_uiName = "Player_/AI/AI player build an upgrade.";
@@ -905,61 +852,6 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "Have AI ";
 	curTemplate->m_uiStrings[1] = " build this upgrade: ";
-
-	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_FOLLOW_APPROACH_PATH	];
-	curTemplate->m_internalName = "SKIRMISH_FOLLOW_APPROACH_PATH";
-	curTemplate->m_uiName = "Skirmish Only_/Move/Team follow approach path.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::TEAM;
-	curTemplate->m_parameters[1] = Parameter::SKIRMISH_WAYPOINT_PATH;
-	curTemplate->m_parameters[2] = Parameter::BOOLEAN;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Have ";
-	curTemplate->m_uiStrings[1] = " approach the enemy using path ";
-	curTemplate->m_uiStrings[2] = ", as a team is ";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_MOVE_TO_APPROACH_PATH	];
-	curTemplate->m_internalName = "SKIRMISH_MOVE_TO_APPROACH_PATH";
-	curTemplate->m_uiName = "Skirmish Only_/Move/Team move to approach path.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::TEAM;
-	curTemplate->m_parameters[1] = Parameter::SKIRMISH_WAYPOINT_PATH;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Have ";
-	curTemplate->m_uiStrings[1] = " move to the start of enemy path ";
-	curTemplate->m_uiStrings[2] = ".";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT];
-	curTemplate->m_internalName = "SKIRMISH_BUILD_BASE_DEFENSE_FRONT";
-	curTemplate->m_uiName = "Skirmish Only_/Build/Build base defense on front perimeter.";
-	curTemplate->m_numParameters = 0;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "Build one additional perimeter base defenses, on the front.";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK];
-	curTemplate->m_internalName = "SKIRMISH_BUILD_BASE_DEFENSE_FLANK";
-	curTemplate->m_uiName = "Skirmish Only_/Build/Build base defense on flank perimeter.";
-	curTemplate->m_numParameters = 0;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "Build one additional perimeter base defenses, on the flank.";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT];
-	curTemplate->m_internalName = "SKIRMISH_BUILD_STRUCTURE_FRONT";
-	curTemplate->m_uiName = "Skirmish Only_/Build/Build structure on front perimeter.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = "Build one additional ";
-	curTemplate->m_uiStrings[1] = ", on the front.";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK];
-	curTemplate->m_internalName = "SKIRMISH_BUILD_STRUCTURE_FLANK";
-	curTemplate->m_uiName = "Skirmish Only_/Build/Build structure on flank perimeter.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = "Build one additional ";
-	curTemplate->m_uiStrings[1] = ", on the flank.";
 
  	curTemplate = &m_actionTemplates[ScriptAction::RECRUIT_TEAM];
 	curTemplate->m_internalName = "RECRUIT_TEAM";
@@ -1140,23 +1032,6 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "Subtract ";
 	curTemplate->m_uiStrings[1] = " from counter ";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::MOVE_CAMERA_ALONG_WAYPOINT_PATH];
-	curTemplate->m_internalName = "MOVE_CAMERA_ALONG_WAYPOINT_PATH";
-	curTemplate->m_uiName = "Camera_/Move/Move along a waypoint path.";
-	curTemplate->m_numParameters = 5;
-	curTemplate->m_parameters[0] = Parameter::WAYPOINT;
-	curTemplate->m_parameters[1] = Parameter::REAL;
-	curTemplate->m_parameters[2] = Parameter::REAL;
-	curTemplate->m_parameters[3] = Parameter::REAL;
-	curTemplate->m_parameters[4] = Parameter::REAL;
-	curTemplate->m_numUiStrings = 6;
-	curTemplate->m_uiStrings[0] = "Move along path starting with ";
-	curTemplate->m_uiStrings[1] = " in ";
-	curTemplate->m_uiStrings[2] = " seconds, camera shutter ";
-	curTemplate->m_uiStrings[3] = " seconds, ease-in ";
-	curTemplate->m_uiStrings[4] = " seconds, ease-out ";
-	curTemplate->m_uiStrings[5] = " seconds.";
 
  	curTemplate = &m_actionTemplates[ScriptAction::ROTATE_CAMERA];
 	curTemplate->m_internalName = "ROTATE_CAMERA";
@@ -2020,23 +1895,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " flashes white for ";
 	curTemplate->m_uiStrings[2] = " seconds.";
 
-	curTemplate = &m_actionTemplates[ScriptAction::INGAME_POPUP_MESSAGE];
-	curTemplate->m_internalName = "INGAME_POPUP_MESSAGE";
-	curTemplate->m_uiName = "User_/String/Display Popup Message Box.";
-	curTemplate->m_numParameters = 5;
-	curTemplate->m_parameters[0] = Parameter::LOCALIZED_TEXT;
-	curTemplate->m_parameters[1] = Parameter::INT;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_parameters[3] = Parameter::INT;
-	curTemplate->m_parameters[4] = Parameter::BOOLEAN;
-	curTemplate->m_numUiStrings = 6;
-	curTemplate->m_uiStrings[0] = "Displays ";
-	curTemplate->m_uiStrings[1] = " at ";
-	curTemplate->m_uiStrings[2] = " percent of the screen Width ";
-	curTemplate->m_uiStrings[3] = " percent of the screen Height and a width of ";
-	curTemplate->m_uiStrings[4] = " pixels and pauses the game (";
-	curTemplate->m_uiStrings[5] = " )";
-
 	curTemplate = &m_actionTemplates[ScriptAction::MOVIE_PLAY_FULLSCREEN];
 	curTemplate->m_internalName = "MOVIE_PLAY_FULLSCREEN";
 	curTemplate->m_uiName = "Multimedia_/Movie/Play a movie in fullscreen mode.";
@@ -2195,46 +2053,6 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 3;
 	curTemplate->m_uiStrings[0] = "Set ";
 	curTemplate->m_uiStrings[1] = " stealth ability to ";
-	curTemplate->m_uiStrings[2] = ".";
-
-	curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_UNMANNED_STATUS];
-	curTemplate->m_internalName = "NAMED_SET_UNMANNED_STATUS";
-	curTemplate->m_uiName = "Unit_/Status/Make unmanned.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = "Make ";
-	curTemplate->m_uiStrings[1] = " unmanned.";
-
-	curTemplate = &m_actionTemplates[ScriptAction::TEAM_SET_UNMANNED_STATUS];
-	curTemplate->m_internalName = "TEAM_SET_UNMANNED_STATUS";
-	curTemplate->m_uiName = "Team_/Status/Make unmanned.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::TEAM;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = "Make ";
-	curTemplate->m_uiStrings[1] = " unmanned.";
-
-	curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_BOOBYTRAPPED];
-	curTemplate->m_internalName = "NAMED_SET_BOOBYTRAPPED";
-	curTemplate->m_uiName = "Unit_/Status/Add boobytrap.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[1] = Parameter::UNIT;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Add boobytrap of type ";
-	curTemplate->m_uiStrings[1] = " to ";
-	curTemplate->m_uiStrings[2] = ".";
-
-	curTemplate = &m_actionTemplates[ScriptAction::TEAM_SET_BOOBYTRAPPED];
-	curTemplate->m_internalName = "TEAM_SET_BOOBYTRAPPED";
-	curTemplate->m_uiName = "Team_/Status/Add boobytrap.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[1] = Parameter::TEAM;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Add boobytrap of type ";
-	curTemplate->m_uiStrings[1] = " to team ";
 	curTemplate->m_uiStrings[2] = ".";
 
 	curTemplate = &m_actionTemplates[ScriptAction::MAP_REVEAL_AT_WAYPOINT];
@@ -2431,13 +2249,6 @@ void ScriptEngine::init()
 	curTemplate->m_numParameters = 0;
 	curTemplate->m_numUiStrings = 1;
 	curTemplate->m_uiStrings[0] = "Idle all units for all players.";
-
-	curTemplate = &m_actionTemplates[ScriptAction::RESUME_SUPPLY_TRUCKING];
-	curTemplate->m_internalName = "RESUME_SUPPLY_TRUCKING";
-	curTemplate->m_uiName = "Scripting_/Idle or Restart/All idle Supply Trucks attempt to resume supply routes.";
-	curTemplate->m_numParameters = 0;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "All idle Supply Trucks attempt to resume supply routes.";
 
 	curTemplate = &m_actionTemplates[ScriptAction::DISABLE_INPUT];
 	curTemplate->m_internalName = "DISABLE_INPUT";
@@ -3223,19 +3034,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[2] = " at ";
 	curTemplate->m_uiStrings[3] = ".";
 
-	curTemplate = &m_actionTemplates[ ScriptAction::NAMED_USE_COMMANDBUTTON_ABILITY_USING_WAYPOINT_PATH ];
-	curTemplate->m_internalName = "NAMED_USE_COMMANDBUTTON_ABILITY_USING_WAYPOINT_PATH";
-	curTemplate->m_uiName = "Unit_/ Use commandbutton ability using a waypoint path.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ABILITY;
-	curTemplate->m_parameters[2] = Parameter::WAYPOINT_PATH;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " use ";
-	curTemplate->m_uiStrings[2] = " to follow ";
-	curTemplate->m_uiStrings[3] = " path.";
-
 	curTemplate = &m_actionTemplates[ ScriptAction::TEAM_USE_COMMANDBUTTON_ABILITY ];
 	curTemplate->m_internalName = "TEAM_USE_COMMANDBUTTON_ABILITY";
 	curTemplate->m_uiName = "Team_/ Use commandbutton ability.";
@@ -3328,28 +3126,6 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = " ";
 	curTemplate->m_uiStrings[1] = " becomes ";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::SET_CAVE_INDEX];
-	curTemplate->m_internalName = "SET_CAVE_INDEX";
-	curTemplate->m_uiName = "Unit_/ Set Cave connectivity index.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_parameters[1] = Parameter::INT;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Cave named ";
-	curTemplate->m_uiStrings[1] = " is set to being connected to all caves of index ";
-	curTemplate->m_uiStrings[2] = ", but only if both Cave listings have no occupants. ";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::WAREHOUSE_SET_VALUE];
-	curTemplate->m_internalName = "WAREHOUSE_SET_VALUE";
-	curTemplate->m_uiName = "Unit_/ Set cash value of Warehouse.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_parameters[1] = Parameter::INT;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = "Warehouse named ";
-	curTemplate->m_uiStrings[1] = " is set to having ";
-	curTemplate->m_uiStrings[2] = " dollars worth of boxes. ";
 
  	curTemplate = &m_actionTemplates[ScriptAction::SOUND_DISABLE_TYPE];
 	curTemplate->m_internalName = "SOUND_DISABLE_TYPE";
@@ -3645,26 +3421,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = "% of ";
 	curTemplate->m_uiStrings[2] = " perform ";
 	curTemplate->m_uiStrings[3] = ".";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::TEAM_CAPTURE_NEAREST_UNOWNED_FACTION_UNIT];
-	curTemplate->m_internalName = "TEAM_CAPTURE_NEAREST_UNOWNED_FACTION_UNIT";
-	curTemplate->m_uiName = "Team_/ Capture unowned faction unit -- nearest.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::TEAM;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " capture the nearest unowned faction unit.";
-
- 	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_CREATE_TEAM_FROM_CAPTURED_UNITS];
-	curTemplate->m_internalName = "PLAYER_CREATE_TEAM_FROM_CAPTURED_UNITS";
-	curTemplate->m_uiName = "Player_/ Create team from all captured units.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::TEAM;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " creates a new ";
-	curTemplate->m_uiStrings[2] = " from units it has captured. (There's nothing quite like being assaulted by your own captured units!)";
 
  	curTemplate = &m_actionTemplates[ScriptAction::TEAM_WAIT_FOR_NOT_CONTAINED_ALL];
 	curTemplate->m_internalName = "TEAM_WAIT_FOR_NOT_CONTAINED_ALL";
@@ -3996,13 +3752,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = ",";
 	curTemplate->m_uiStrings[2] = ") Width then height, in world units.";
 
-	curTemplate = &m_actionTemplates[ScriptAction::DELETE_ALL_UNMANNED];
-	curTemplate->m_internalName = "DELETE_ALL_UNMANNED";
-	curTemplate->m_uiName = "Scripting_/ Delete all unmanned (sniped) vehicles.";
-	curTemplate->m_numParameters = 0;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "Delete all unmanned (sniped) vehicles." ;
-
 	curTemplate = &m_actionTemplates[ScriptAction::CHOOSE_VICTIM_ALWAYS_USES_NORMAL];
 	curTemplate->m_internalName = "CHOOSE_VICTIM_ALWAYS_USES_NORMAL";
 	curTemplate->m_uiName = "Map_/ Force ChooseVictim to ignore game difficulty and always use Normal setting.";
@@ -4011,26 +3760,6 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "Force ChooseVictim to ignore game difficulty and always use Normal setting ";
 	curTemplate->m_uiStrings[1] = " (true to enable, false to disable).";
-
-	curTemplate = &m_actionTemplates[ScriptAction::SET_TRAIN_HELD];
-	curTemplate->m_internalName = "SET_TRAIN_HELD";
-	curTemplate->m_uiName = "Unit/ Set a train to stay at a station. TRUE = stay. FALSE = go-ahead.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " sets its held status to ";
-
-	curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_EVAC_LEFT_OR_RIGHT];
-	curTemplate->m_internalName = "NAMED_SET_EVAC_LEFT_OR_RIGHT";
-	curTemplate->m_uiName = "Unit/ Set which side of a container (likely a train) you want the riders to exit on.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-  curTemplate->m_parameters[1] = Parameter::LEFT_OR_RIGHT;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " will exit its riders on its ";
 
   curTemplate = &m_actionTemplates[ScriptAction::ENABLE_OBJECT_SOUND];
   curTemplate->m_internalName = "ENABLE_OBJECT_SOUND";
@@ -4510,24 +4239,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " currently owns ";
 	curTemplate->m_uiStrings[2] = " or fewer faction buildings.";
 
-	curTemplate = &m_conditionTemplates[Condition::PLAYER_HAS_POWER];
-	curTemplate->m_internalName = "PLAYER_HAS_POWER";
-	curTemplate->m_uiName = "Player_/ Player's base currently has power.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " buildings are powered.";
-
-	curTemplate = &m_conditionTemplates[Condition::PLAYER_HAS_NO_POWER];
-	curTemplate->m_internalName = "PLAYER_HAS_NO_POWER";
-	curTemplate->m_uiName = "Player_/ Player's base currently has no power.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " buildings are not powered.";
-
 	curTemplate = &m_conditionTemplates[Condition::NAMED_REACHED_WAYPOINTS_END];
 	curTemplate->m_internalName = "NAMED_REACHED_WAYPOINTS_END";
 	curTemplate->m_uiName = "Unit_/ Unit has reached the end of a specific waypoint path.";
@@ -4784,15 +4495,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " has at least ";
 	curTemplate->m_uiStrings[2] = " Science Purchase Points available.";
 
-	curTemplate = &m_conditionTemplates[Condition::NAMED_HAS_FREE_CONTAINER_SLOTS];
-	curTemplate->m_internalName = "NAMED_HAS_FREE_CONTAINER_SLOTS";
-	curTemplate->m_uiName = "Unit_/ Unit has free container slots.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::UNIT;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has free container slots.";
-
 	curTemplate = &m_conditionTemplates[Condition::PLAYER_BUILT_UPGRADE];
 	curTemplate->m_internalName = "PLAYER_BUILT_UPGRADE";
 	curTemplate->m_uiName = "Player_/ Player built an upgrade.";
@@ -4876,32 +4578,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[3] = " unit or structure with ";
 	curTemplate->m_uiStrings[4] = " in the ";
 
-	curTemplate = &m_conditionTemplates[Condition::PLAYER_POWER_COMPARE_PERCENT];
-	curTemplate->m_internalName = "PLAYER_POWER_COMPARE_PERCENT";
-	curTemplate->m_uiName = "Player_/ Player has (comparison) percent power supply to consumption.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::COMPARISON;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has ";
-	curTemplate->m_uiStrings[2] = " ";
-	curTemplate->m_uiStrings[3] = " percent power supply ratio.";
-
-	curTemplate = &m_conditionTemplates[Condition::PLAYER_EXCESS_POWER_COMPARE_VALUE];
-	curTemplate->m_internalName = "PLAYER_EXCESS_POWER_COMPARE_VALUE";
-	curTemplate->m_uiName = "Player_/ Player has (comparison) kilowatts excess power supply.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::COMPARISON;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has ";
-	curTemplate->m_uiStrings[2] = " ";
-	curTemplate->m_uiStrings[3] = " excess kilowatts power supply.";
-
 	curTemplate = &m_conditionTemplates[Condition::UNIT_EMPTIED];
 	curTemplate->m_internalName = "UNIT_EMPTIED";
 	curTemplate->m_uiName = "Unit_/ Unit has emptied its contents.";
@@ -4976,33 +4652,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = " ";
 	curTemplate->m_uiStrings[1] = " is ";
 
-	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_SUPPLIES_VALUE_WITHIN_DISTANCE];
-	curTemplate->m_internalName = "SKIRMISH_SUPPLIES_VALUE_WITHIN_DISTANCE";
-	curTemplate->m_uiName = "Skirmish Only_/ Supplies are within specified distance.";
-	curTemplate->m_numParameters = 4;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::REAL;
-	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
-	curTemplate->m_parameters[3] = Parameter::REAL;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has supplies within ";
-	curTemplate->m_uiStrings[2] = " of ";
-	curTemplate->m_uiStrings[3] = " worth at least ";
-
-
-	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE];
-	curTemplate->m_internalName = "SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE";
-	curTemplate->m_uiName = "Skirmish Only_/ Tech building is within specified distance.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::REAL;
-	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has a tech building within ";
-	curTemplate->m_uiStrings[2] = " of ";
-
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_COMMAND_BUTTON_READY_ALL];
 	curTemplate->m_internalName = "SKIRMISH_COMMAND_BUTTON_READY_ALL";
 	curTemplate->m_uiName = "Skirmish_/ Command Ability is ready - all.";
@@ -5029,20 +4678,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[2] = " are ready to use ";
 	curTemplate->m_uiStrings[3] = " (at least one member).";
 
-	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_UNOWNED_FACTION_UNIT_EXISTS];
-	curTemplate->m_internalName = "SKIRMISH_UNOWNED_FACTION_UNIT_EXISTS";
-	curTemplate->m_uiName = "Skirmish_/ Unowned faction unit -- comparison.";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::COMPARISON;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = ". There are ";
-	curTemplate->m_uiStrings[2] = " ";
-	curTemplate->m_uiStrings[3] = " unowned faction units.";
-
-
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_PLAYER_HAS_PREREQUISITE_TO_BUILD];
 	curTemplate->m_internalName = "SKIRMISH_PLAYER_HAS_PREREQUISITE_TO_BUILD";
 	curTemplate->m_uiName = "Skirmish_/ Player has prerequisites to build an object type.";
@@ -5066,19 +4701,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " has ";
 	curTemplate->m_uiStrings[2] = " ";
 	curTemplate->m_uiStrings[3] = " garrisoned buildings.";
-
-	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_PLAYER_HAS_COMPARISON_CAPTURED_UNITS];
-	curTemplate->m_internalName = "SKIRMISH_PLAYER_HAS_COMPARISON_CAPTURED_UNITS";
-	curTemplate->m_uiName = "Skirmish_/ Player has captured units -- comparison";
-	curTemplate->m_numParameters = 3;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::COMPARISON;
-	curTemplate->m_parameters[2] = Parameter::INT;
-	curTemplate->m_numUiStrings = 4;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " has captured ";
-	curTemplate->m_uiStrings[2] = " ";
-	curTemplate->m_uiStrings[3] = " units.";
 
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_NAMED_AREA_EXIST];
 	curTemplate->m_internalName = "SKIRMISH_NAMED_AREA_EXIST";
@@ -5147,26 +4769,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[2] = " times. (NOTE: This can only be used to "
 		"start other music. USING THIS SCRIPT IN ANY OTHER WAY WILL CAUSE REPLAYS TO NOT WORK.)";
 
-	curTemplate = &m_conditionTemplates[Condition::SUPPLY_SOURCE_SAFE];
-	curTemplate->m_internalName = "SUPPLY_SOURCE_SAFE";
-	curTemplate->m_uiName = "Skirmish_/ Supply source is safe.";
-	curTemplate->m_numParameters = 2;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::INT;
-	curTemplate->m_numUiStrings = 3;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " closest supply source with at least ";
-	curTemplate->m_uiStrings[2] = " available resources is SAFE from enemy influence.";
-
-	curTemplate = &m_conditionTemplates[Condition::SUPPLY_SOURCE_ATTACKED];
-	curTemplate->m_internalName = "SUPPLY_SOURCE_ATTACKED";
-	curTemplate->m_uiName = "Skirmish_/ Supply source is attacked.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_numUiStrings = 2;
-	curTemplate->m_uiStrings[0] = " ";
-	curTemplate->m_uiStrings[1] = " supply source is under attack.";
-
 	curTemplate = &m_conditionTemplates[Condition::START_POSITION_IS];
 	curTemplate->m_internalName = "START_POSITION_IS";
 	curTemplate->m_uiName = "Skirmish_/ Start position.";
@@ -5188,14 +4790,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = " ";
 	curTemplate->m_uiStrings[1] = " has lost an object of type ";
 	curTemplate->m_uiStrings[2] = " (can be an object type list).";
-
-	curTemplate = &m_actionTemplates[ScriptAction::SHOW_WEATHER];
-	curTemplate->m_internalName = "SHOW_WEATHER";
-	curTemplate->m_uiName = "Map/Environment/Show Weather.";
-	curTemplate->m_numParameters = 1;
-	curTemplate->m_parameters[0] = Parameter::BOOLEAN;
-	curTemplate->m_numUiStrings = 1;
-	curTemplate->m_uiStrings[0] = "Show Weather = ";
 
 	initRotwkTemplates();
 
@@ -5769,7 +5363,6 @@ void ScriptEngine::clearTeamFlags()
 //-------------------------------------------------------------------------------------------------
 Player *ScriptEngine::getSkirmishEnemyPlayer()
 {
-	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
 	if (m_currentPlayer) {
 		Player *enemy = m_currentPlayer->getCurrentEnemy();
 		if (enemy==nullptr) {
@@ -5778,10 +5371,6 @@ Player *ScriptEngine::getSkirmishEnemyPlayer()
 			for (i=0; i<ThePlayerList->getPlayerCount(); i++) {
 				enemy = ThePlayerList->getNthPlayer(i);
 				if (/*enemy->isLocalPlayer() &&*/ enemy->getPlayerType()==PLAYER_HUMAN) {
-					if (is_GeneralsChallengeContext && enemy->getPlayerNameKey() == NAMEKEY(THE_PLAYER)) {
-						continue; // In generals challenge, ThePlayer is a dummy player. jba. [8/15/2003]
-					}
-
 					return enemy;
 				}
 				enemy = nullptr;
@@ -5798,10 +5387,7 @@ Player *ScriptEngine::getSkirmishEnemyPlayer()
 //-------------------------------------------------------------------------------------------------
 Player *ScriptEngine::getPlayerFromAsciiString(const AsciiString& playerString)
 {
-	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
-	if (playerString == LOCAL_PLAYER || (playerString == THE_PLAYER && is_GeneralsChallengeContext))
-		// Designers have built their Generals' Challenge maps, referencing "ThePlayer" meaning the local player.
-		// However, they've also built many of their single player maps with this string, where "ThePlayer" is not intended as an alias.
+	if (playerString == LOCAL_PLAYER)
 		return getRecordedLocalPlayer();
 	if (playerString == THIS_PLAYER)
 		return getCurrentPlayer();
@@ -6006,11 +5592,6 @@ Team * ScriptEngine::getTeamNamed(const AsciiString& authoredName)
 		if (!qualified.empty() && TheTeamFactory->findTeamPrototype(qualified.data()))
 			teamName = AsciiString(qualified.data());
 	}
-	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
-	if (teamName == TEAM_THE_PLAYER && is_GeneralsChallengeContext)
-		// Designers have built their Generals' Challenge maps, referencing "teamThePlayer" meaning the local player's default (parent) team.
-		// However, they've also built many of their single player maps with this string, where "teamThePlayer" is not intended as an alias.
-		return getRecordedLocalPlayer()->getDefaultTeam();
 	if (teamName == THIS_TEAM) {
 		if (Team *callingTeam = getCallingTeam())
 			return callingTeam;

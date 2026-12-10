@@ -2381,25 +2381,7 @@ void Player::buildSpecificTeam( TeamPrototype *teamProto)
 	}
 }
 
-//=============================================================================
-void Player::buildBaseDefense(Bool flank)
-{
-	if (m_ai)
-	{
-		// Do a priority build.
-		m_ai->buildAIBaseDefense(flank);
-	}
-}
 
-//=============================================================================
-void Player::buildBaseDefenseStructure(const AsciiString &thingName, Bool flank)
-{
-	if (m_ai)
-	{
-		// Do a priority build.
-		m_ai->buildAIBaseDefenseStructure(thingName, flank);
-	}
-}
 
 //=============================================================================
 void Player::buildSpecificBuilding(const AsciiString &thingName)

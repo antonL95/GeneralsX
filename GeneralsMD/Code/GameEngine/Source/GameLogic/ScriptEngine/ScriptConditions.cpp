@@ -1767,29 +1767,6 @@ Bool ScriptConditions::evaluateSciencePurchasePoints(Parameter *pPlayerParm, Par
 	return FALSE;
 }
 
-//-------------------------------------------------------------------------------------------------
-/** evaluateNamedHasFreeContainerSlots */
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluateNamedHasFreeContainerSlots(Parameter *pUnitParm)
-{
-	Object* pUnit = TheScriptEngine->getUnitNamed(pUnitParm->getString());
-	if (!pUnit) {
-		return false;
-	}
-
-	ContainModuleInterface *contain = pUnit->getContain();
-	if( contain )
-	{
-		UnsignedInt max = contain->getContainMax();
-		UnsignedInt cur = contain->getContainCount();
-
-		if( cur < max )
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
 
 
 //-------------------------------------------------------------------------------------------------
@@ -2346,50 +2323,6 @@ Bool ScriptConditions::evaluateSkirmishPlayerIsFaction(Parameter *pSkirmishPlaye
 	});
 }
 
-//-------------------------------------------------------------------------------------------------
-// @todo: PERF_EVALUATE PERF_WARNING
-// If this is called multiple times per frame, the cost could add up. This will infrequently (read:
-// never) change, so it shouldn't be called very often. jkmcd
-Bool ScriptConditions::evaluateSkirmishPlayerTechBuildingWithinDistancePerimeter(Condition *pCondition, Parameter *pSkirmishPlayerParm, Parameter *pDistanceParm, Parameter *pLocationParm)
-{
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return false;
-	}
-	// If we have a cached value, return it. [8/8/2003]
-	if (pCondition->getCustomData()==1) return true;
-	if (pCondition->getCustomData()==-1) return false;
-
-	PolygonTrigger *pTrig = TheScriptEngine->getQualifiedTriggerAreaByName(pLocationParm->getString());
-	if (!pTrig) {
-		return false;
-	}
-
-	Coord3D center;
-	pTrig->getCenterPoint(&center);
-	Real radius = pTrig->getRadius() + pDistanceParm->getReal();
-
-	PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_TECH_BUILDING), KINDOFMASK_NONE);
-	PartitionFilterPlayerAffiliation f2(player, ALLOW_ALLIES, false);
-	PartitionFilterPlayer f3(player, false);	// Don't find your own units, as our affiliation to self is neutral.
-	PartitionFilterOnMap filterMapStatus;
-
-
-	PartitionFilter *filters[] = {
-		&f1,
-		&f2,
-		&f3,
-		&filterMapStatus,
-		nullptr
-	};
-
-	Bool comparison = ThePartitionManager->getClosestObject(&center, radius, FROM_CENTER_2D, filters) != nullptr;
-	pCondition->setCustomData(-1); // false.
-	if (comparison) {
-		pCondition->setCustomData(1); // true.
-	}
-	return comparison;
-}
 
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishCommandButtonIsReady( Parameter * /* pSkirmishPlayerParm */, Parameter *pTeamParm, Parameter *pCommandButtonParm, Bool allReady )
@@ -2672,37 +2605,7 @@ Bool ScriptConditions::evaluateSkirmishPlayerHasUnitsInArea(Condition *pConditio
 	return comparison;
 }
 
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluateSkirmishSupplySourceSafe(Condition *pCondition, Parameter *pSkirmishPlayerParm, Parameter *pMinSupplyAmount )
-{
-	// Trigger every 2*LOGICFRAMES_PER_SECOND. jba.
-	Bool anyChanges = (TheGameLogic->getFrame() > pCondition->getCustomFrame());
-	if (!anyChanges) {
-		if (pCondition->getCustomData()==-1) return false;
-		if (pCondition->getCustomData()==1) return true;
-	}
-	pCondition->setCustomFrame(TheGameLogic->getFrame()+2*LOGICFRAMES_PER_SECOND);
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return FALSE;
-	}
-	Bool isSafe = player->isSupplySourceSafe(pMinSupplyAmount->getInt());
-	pCondition->setCustomData(-1); // false.
-	if (isSafe) {
-		pCondition->setCustomData(1); // true.
-	}
-	return isSafe;
-}
 
-//-------------------------------------------------------------------------------------------------
-Bool ScriptConditions::evaluateSkirmishSupplySourceAttacked(Parameter *pSkirmishPlayerParm)
-{
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return FALSE;
-	}
-	return player->isSupplySourceAttacked();
-}
 
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishStartPosition(Parameter *pSkirmishPlayerParm, Parameter *pStartNdx)
@@ -3387,8 +3290,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			return evaluateCanPurchaseScience(pCondition->getParameter(0), pCondition->getParameter(1));
 		case Condition::PLAYER_HAS_SCIENCEPURCHASEPOINTS:
 			return evaluateSciencePurchasePoints(pCondition->getParameter(0), pCondition->getParameter(1));
-		case Condition::NAMED_HAS_FREE_CONTAINER_SLOTS:
-			return evaluateNamedHasFreeContainerSlots(pCondition->getParameter(0));
 		case Condition::DEFUNCT_PLAYER_SELECTED_GENERAL:
 		case Condition::DEFUNCT_PLAYER_SELECTED_GENERAL_FROM_NAMED:
 			DEBUG_CRASH(("PLAYER_SELECTED_GENERAL script conditions are no longer in use"));
@@ -3451,8 +3352,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			return evaluateSkirmishPlayerIsFaction(pCondition->getParameter(0), pCondition->getParameter(1));
 
 
-		case Condition::SKIRMISH_TECH_BUILDING_WITHIN_DISTANCE:
-			return evaluateSkirmishPlayerTechBuildingWithinDistancePerimeter(pCondition, pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
 		case Condition::SKIRMISH_COMMAND_BUTTON_READY_ALL:
 			return evaluateSkirmishCommandButtonIsReady(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), true);
@@ -3460,8 +3359,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::SKIRMISH_COMMAND_BUTTON_READY_PARTIAL:
 			return evaluateSkirmishCommandButtonIsReady(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), false);
 
-		case Condition::SKIRMISH_UNOWNED_FACTION_UNIT_EXISTS:
-			return evaluateSkirmishUnownedFactionUnitComparison(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
 		case Condition::SKIRMISH_PLAYER_HAS_PREREQUISITE_TO_BUILD:
 			return evaluateSkirmishPlayerHasPrereqsToBuild(pCondition->getParameter(0), pCondition->getParameter(1));
@@ -3469,8 +3366,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::SKIRMISH_PLAYER_HAS_COMPARISON_GARRISONED:
 			return evaluateSkirmishPlayerHasComparisonGarrisoned(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
-		case Condition::SKIRMISH_PLAYER_HAS_COMPARISON_CAPTURED_UNITS:
-			return evaluateSkirmishPlayerHasComparisonCapturedUnits(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
 		case Condition::SKIRMISH_NAMED_AREA_EXIST:
 			return evaluateSkirmishNamedAreaExists(pCondition->getParameter(0), pCondition->getParameter(1));
@@ -3490,11 +3385,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::MUSIC_TRACK_HAS_COMPLETED:
 			return evaluateMusicHasCompleted(pCondition->getParameter(0), pCondition->getParameter(1));
 
-		case Condition::SUPPLY_SOURCE_SAFE:
-			return evaluateSkirmishSupplySourceSafe(pCondition, pCondition->getParameter(0), pCondition->getParameter(1));
 
-		case Condition::SUPPLY_SOURCE_ATTACKED:
-			return evaluateSkirmishSupplySourceAttacked(pCondition->getParameter(0));
 
 		case Condition::START_POSITION_IS:
 			return evaluateSkirmishStartPosition(pCondition->getParameter(0), pCondition->getParameter(1));

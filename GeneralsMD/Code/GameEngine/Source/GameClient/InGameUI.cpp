@@ -872,7 +872,7 @@ const FieldParse InGameUI::s_fieldParseTable[] =
 	{ "FloatingTextMoveUpSpeed",							INI::parseVelocityReal,	nullptr,		offsetof( InGameUI, m_floatingTextMoveUpSpeed ) },
 	{ "FloatingTextVanishRate",								INI::parseVelocityReal,	nullptr,		offsetof( InGameUI, m_floatingTextMoveVanishRate ) },
 
-	{ "PopupMessageColor",								INI::parseColorInt,					nullptr,		offsetof( InGameUI, m_popupMessageColor ) },
+	{ "PopupMessageColor",	[](INI* ini, void*, void*, const void*) { Color ignored; INI::parseColorInt(ini, nullptr, &ignored, nullptr); },	nullptr, 0 },
 
 	{ "DrawableCaptionFont",									INI::parseAsciiString,	nullptr,		offsetof( InGameUI, m_drawableCaptionFont ) },
 	{ "DrawableCaptionPointSize",							INI::parseInt,					nullptr,		offsetof( InGameUI, m_drawableCaptionPointSize ) },
@@ -1109,7 +1109,6 @@ InGameUI::InGameUI()
 
 	m_currentlyPlayingMovie.clear();
 	m_militarySubtitle = nullptr;
-	m_popupMessageData = nullptr;
 	m_waypointMode = FALSE;
 	m_clientQuiet = FALSE;
 
@@ -1139,7 +1138,6 @@ InGameUI::InGameUI()
 
 	m_militaryCaptionRandomizeTyping = FALSE;
 	m_militaryCaptionSpeed = 1;
-	m_popupMessageColor = GameMakeColor(255,255,255,255);
 
 	m_tooltipsDisabledUntil = 0;
 
@@ -2597,7 +2595,6 @@ void InGameUI::reset()
 	showNamedTimerDisplay(true);
 
 	removeMilitarySubtitle();
-	clearPopupMessageData();
 	m_superweaponLastFlashFrame = 0;
 	m_superweaponUsedFlashColor = TRUE; // so next one is false
 	setSuperweaponDisplayEnabledByScript(true);
@@ -5983,75 +5980,8 @@ void InGameUI::clearFloatingText()
 
 }
 
-//-------------------------------------------------------------------------------------------------
-/** If we want to use the default text color, then we call this function */
-//-------------------------------------------------------------------------------------------------
-void InGameUI::popupMessage( const AsciiString& message, Int x, Int y, Int width, Bool pause, Bool pauseMusic)
-{
-	popupMessage( message, x, y, width, m_popupMessageColor, pause, pauseMusic);
-}
 
-//-------------------------------------------------------------------------------------------------
-/** initialize, and popup a message box to the user */
-//-------------------------------------------------------------------------------------------------
-void InGameUI::popupMessage( const AsciiString& identifier, Int x, Int y, Int width, Color textColor, Bool pause, Bool pauseMusic)
-{
-	if(m_popupMessageData)
-		clearPopupMessageData();
 
-	UpdateDiplomacyBriefingText(identifier, FALSE);
-
-	UnicodeString message = TheGameText->fetch(identifier);
-
-	m_popupMessageData = newInstance( PopupMessageData );
-	m_popupMessageData->message = message;
-	// x and why are passed in as a percentage of the screen, convert to screen coords
-	if( x > 100 )
-		x = 100;
-	if( x < 0 )
-		x = 0;
-
-	if( y > 100 )
-		y = 100;
-	if( y < 0 )
-		y = 0;
-
-	m_popupMessageData->x = TheDisplay->getWidth() * (INT_TO_REAL(x) / 100);
-	m_popupMessageData->y = TheDisplay->getHeight() * (INT_TO_REAL(y) / 100);
-	// cap the lower limit of the width
-	if(width < 50)
-		width = 50;
-	m_popupMessageData->width = width;
-	m_popupMessageData->textColor = textColor;
-	m_popupMessageData->pause = pause;
-	m_popupMessageData->pauseMusic = pauseMusic;
-
-	if( pause )
-		TheGameLogic->setGamePaused(TRUE, pauseMusic);
-
-	m_popupMessageData->layout = TheWindowManager->winCreateLayout("InGamePopupMessage.wnd");
-	m_popupMessageData->layout->runInit();
-}
-
-//-------------------------------------------------------------------------------------------------
-/** take care of the logic of clearing the popupMessageData */
-//-------------------------------------------------------------------------------------------------
-void InGameUI::clearPopupMessageData()
-{
-	if(!m_popupMessageData)
-		return;
-	if(m_popupMessageData->layout)
-	{
-		m_popupMessageData->layout->destroyWindows();
-		deleteInstance(m_popupMessageData->layout);
-		m_popupMessageData->layout = nullptr;
-	}
-	if( m_popupMessageData->pause )
-		TheGameLogic->setGamePaused(FALSE, m_popupMessageData->pauseMusic);
-	deleteInstance(m_popupMessageData);
-	m_popupMessageData = nullptr;
-
-}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------

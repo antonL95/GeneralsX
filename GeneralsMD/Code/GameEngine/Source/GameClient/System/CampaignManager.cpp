@@ -57,7 +57,6 @@
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/Xfer.h"
-#include "GameClient/ChallengeGenerals.h"//For TheChallengeGenerals, so I can save it too.
 #include "GameClient/GameClient.h"
 #include "GameNetwork/GameInfo.h" //For Challenge Info.  It and Skirmish info are in the wrong place it seems.
 
@@ -76,7 +75,6 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "FirstMission",				INI::parseAsciiString,							nullptr,	offsetof( Campaign, m_firstMission )  },
 	{ "CampaignNameLabel",	INI::parseAsciiString,							nullptr, offsetof( Campaign, m_campaignNameLabel ) },
 	{ "FinalVictoryMovie",	INI::parseAsciiString,							nullptr, offsetof( Campaign, m_finalMovieName ) },
-	{ "IsChallengeCampaign",			INI::parseBool,				nullptr, offsetof( Campaign, m_isChallengeCampaign ) },
 	{ "PlayerFaction",		INI::parseAsciiString,					nullptr, offsetof( Campaign, m_playerFactionName ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
@@ -114,8 +112,7 @@ void INI::parseCampaignDefinition( INI *ini )
 }
 
 //-----------------------------------------------------------------------------
-Campaign::Campaign():
-	m_isChallengeCampaign(FALSE)
+Campaign::Campaign()
 {
 	m_missions.clear();
 	m_firstMission.clear();
@@ -221,7 +218,6 @@ CampaignManager::CampaignManager()
 	m_victorious = FALSE;
 	m_currentRankPoints = 0;
 	m_difficulty = DIFFICULTY_NORMAL;
-	m_xferChallengeGeneralsPlayerTemplateNum = 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -423,7 +419,7 @@ void CampaignManager::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 5;
+	const XferVersion currentVersion = 6;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -450,55 +446,10 @@ void CampaignManager::xfer( Xfer *xfer )
 	if( xfer->getXferMode() == XFER_LOAD )
 		setCampaignAndMission( currentCampaign, currentMission );
 
-	if( version >= 4 )
-	{
-		// The saving of SkirmishInfo in GameStateMap is in the "wrong" place, but I can't move it.
-		// We need to ensure this is saved in a mission save as well as a normal save.
-		// Singletons are bad.  THis is here because a) it is one of two blocks in a Mission Save
-		// b) It is not the block that is loaded for every save to get desc's in populating the saveload window.
-		// So it is here.  <sob> I've got nowhere else to go!
-		Bool isChallengeCampaign = m_currentCampaign ? m_currentCampaign->m_isChallengeCampaign : FALSE;
-		xfer->xferBool(&isChallengeCampaign);
-
-		if( isChallengeCampaign )
-		{
-			if( TheChallengeGameInfo==nullptr )
-			{
-				TheChallengeGameInfo = NEW SkirmishGameInfo;
-				TheChallengeGameInfo->init();
-				TheChallengeGameInfo->clearSlotList();
-				TheChallengeGameInfo->reset();
-			}
-			xfer->xferSnapshot(TheChallengeGameInfo);
-		}
-		else
-		{
-			delete TheChallengeGameInfo;
-			TheChallengeGameInfo = nullptr;
-		}
-	}
-
-	if( version >= 5 )
-	{
-		// Even more singleton goodness. TheChallengeGenerals is not a subsystem, nor even a snapshot.
-		// I need to know what side I am for use by The Continue and Play Again buttons.  I can only just
-		// reach in and save it here.
-		Int playerTemplateNum = TheChallengeGenerals->getCurrentPlayerTemplateNum();
-		xfer->xferInt(&playerTemplateNum);
-		m_xferChallengeGeneralsPlayerTemplateNum = playerTemplateNum;
-	}
-
 }
 
 void CampaignManager::loadPostProcess()
 {
-	if(TheChallengeGenerals == nullptr)
-	{
-		DEBUG_CRASH(("TheChallengeGenerals singleton does not exist. This loaded game will not have a working Continue button for GC mode."));
-		return;
-	}
-
-	TheChallengeGenerals->setCurrentPlayerTemplateNum(m_xferChallengeGeneralsPlayerTemplateNum);
 }
 
 //-----------------------------------------------------------------------------

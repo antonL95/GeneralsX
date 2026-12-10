@@ -114,10 +114,8 @@ protected:
 	void doCameraSetDefault(Real pitch, Real angle, Real heighScale);
 
 	void doOversizeTheTerrain(Int amount);
-	void doMoveCameraAlongWaypointPath(const AsciiString& waypoint, Real sec, Real cameraStutterSec, Real easeIn, Real easeOut);
 	void doPlaySoundEffectAt(const AsciiString& sound, const AsciiString& waypoint);
 	void doQuickVictory();
-	void doSetInfantryLightingOverride(Real setting);
 	void doDamageTeamMembers(const AsciiString& team, Real amount);
 	void doModCameraMoveToSelection();
 	void doLocalDefeat();
@@ -131,11 +129,7 @@ protected:
 	void doAttack(const AsciiString& attackerName, const AsciiString& victimName);
 	void doNamedAttack(const AsciiString& attackerName, const AsciiString& victimName);
 	void doBuildBuilding(const AsciiString& buildingType);
-	void doBuildSupplyCenter(const AsciiString& playerName, const AsciiString& buildingType, Int cash);
-	void doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName );
 	void doBuildUpgrade(const AsciiString& playerName, const AsciiString& upgrade);
-	void doBuildBaseDefense(Bool flank);
-	void doBuildBaseStructure(const AsciiString& buildingType, Bool flank);
 	void createUnitOnTeamAt(const AsciiString& unitName, const AsciiString& objType, const AsciiString& teamName, const AsciiString& waypoint);
 	void doNamedAttackArea(const AsciiString& unitName, const AsciiString& areaName);
 	void doNamedAttackTeam(const AsciiString& unitName, const AsciiString& teamName);
@@ -145,13 +139,10 @@ protected:
 	void doTeamEnterNamed(const AsciiString& teamName, const AsciiString& unitDestName);
 	void doNamedExitAll(const AsciiString& unitName);
 	void doTeamExitAll(const AsciiString& teamName);
-  void doNamedSetGarrisonEvacDisposition(const AsciiString& unitName, UnsignedInt disp );
 	void doNamedFollowWaypoints(const AsciiString& unitName, const AsciiString& waypointName);
 	void doTeamFollowWaypoints(const AsciiString& teamName, const AsciiString& waypointName, Bool asTeam);
 	void doTeamFollowWaypointsExact(const AsciiString& teamName, const AsciiString& waypointName, Bool asTeam);
 	void doNamedFollowWaypointsExact(const AsciiString& unitName, const AsciiString& waypointName);
-	void doTeamFollowSkirmishApproachPath(const AsciiString& teamName, const AsciiString& waypointName, Bool asTeam);
-	void doTeamMoveToSkirmishApproachPath(const AsciiString& teamName, const AsciiString& waypointName);
 	void doNamedHunt(const AsciiString& unitName);
 	void doTeamHunt(const AsciiString& teamName);
 	void doTeamHuntWithCommandButton(const AsciiString& teamName, const AsciiString& commandButton);
@@ -172,7 +163,6 @@ protected:
 	void doLetterBoxMode(Bool startLetterbox);	// if true, start it. If false, end it.
 	void doBlackWhiteMode(Bool startBWMode, Int frames);	// if true, start it. If false, end it.
 	void doSkyBox(Bool showSkyBox);	// if true, start it. If false, end it.
-	void doWeather(Bool showWeather);	// if true, show weather effects defined in INI file.
 
 	void doFreezeTime();
 	void doUnfreezeTime();
@@ -200,7 +190,6 @@ protected:
 	void doNamedUseCommandButtonAbility( const AsciiString& unit, const AsciiString& ability );
 	void doNamedUseCommandButtonAbilityOnNamed( const AsciiString& unit, const AsciiString& ability, const AsciiString& target );
 	void doNamedUseCommandButtonAbilityAtWaypoint( const AsciiString& unit, const AsciiString& ability, const AsciiString& waypoint );
-	void doNamedUseCommandButtonAbilityUsingWaypointPath( const AsciiString& unit, const AsciiString& ability, const AsciiString& waypointPath );
 	void doTeamUseCommandButtonAbility( const AsciiString& team, const AsciiString& ability );
 	void doTeamUseCommandButtonAbilityOnNamed( const AsciiString& team, const AsciiString& ability, const AsciiString& target );
 	void doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& team, const AsciiString& ability, const AsciiString& waypoint );
@@ -274,17 +263,12 @@ protected:
 	void doRadarEnable();
 	void doNamedEnableStealth(const AsciiString& unitName, Bool enabled);
 	void doTeamEnableStealth(const AsciiString& teamName, Bool enabled);
-	void doNamedSetUnmanned( const AsciiString& unitName );
-	void doTeamSetUnmanned( const AsciiString& teamName );
-	void doNamedSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& unitName );
-	void doTeamSetBoobytrapped( const AsciiString& thingTemplateName, const AsciiString& teamName );
 	void doRevealMapAtWaypoint(const AsciiString& waypointName, Real radiusToReveal, const AsciiString& playerName);
 	void doShroudMapAtWaypoint(const AsciiString& waypointName, Real radiusToShroud, const AsciiString& playerName);
 	void doTeamAvailableForRecruitment(const AsciiString& teamName, Bool availability);
 	void doCollectNearbyForTeam(const AsciiString& teamName);
 	void doMergeTeamIntoTeam(const AsciiString& teamSrcName, const AsciiString& teamDestName);
 	void doIdleAllPlayerUnits(const AsciiString& playerName);
-	void doResumeSupplyTruckingForIdleUnits(const AsciiString& playerName);
 	void doDisableInput();
 	void doEnableInput();
 	void doSetBorderShroud( Bool setting );
@@ -328,7 +312,6 @@ protected:
 	void doSoundRemoveType( const AsciiString& soundEventName );
 	void doSoundRemoveAllDisabled();
 	void doSoundOverrideVolume( const AsciiString& soundEventName, Real newVolume );
-	void doInGamePopupMessage( const AsciiString& message, Int x, Int y, Int width, Bool pause );
 	void doSetToppleDirection( const AsciiString& unitName, const Coord3D* direction);
 	void doMoveUnitTowardsNearest( const AsciiString& unitName, const AsciiString& objectType, AsciiString triggerName);
 	void doMoveTeamTowardsNearest( const AsciiString& teamName, const AsciiString& objectType, AsciiString triggerName);
@@ -344,8 +327,6 @@ protected:
 	void doTeamUseCommandButtonOnNearestBuildingClass( const AsciiString& teamName, const AsciiString& commandAbility, Int kindofBit );
 	void doTeamUseCommandButtonOnNearestObjectType( const AsciiString& teamName, const AsciiString& commandAbility, const AsciiString& objectType );
 	void doTeamPartialUseCommandButton( Real percentage, const AsciiString& teamName, const AsciiString& commandAbility );
-	void doTeamCaptureNearestUnownedFactionUnit( const AsciiString& teamName );
-	void doCreateTeamFromCapturedUnits( const AsciiString& playerName, const AsciiString& teamName );
 	void doPlayerAddSkillPoints(const AsciiString& playerName, Int delta);
 	void doPlayerAddRankLevels(const AsciiString& playerName, Int delta);
 	void doPlayerSetRankLevel(const AsciiString& playerName, Int level);
@@ -366,7 +347,6 @@ protected:
 	void doSetDynamicLODMode(Bool setEnabled);
 	void doAffectObjectPanelFlagsUnit(const AsciiString& unitName, const AsciiString& flagName, Bool enable);
 	void doAffectObjectPanelFlagsTeam(const AsciiString& teamName, const AsciiString& flagName, Bool enable);
-	void doGuardSupplyCenter(const AsciiString& teamName, Int supplies);
 	void doTeamGuardInTunnelNetwork(const AsciiString& teamName);
 	void doAffectPlayerSkillset(const AsciiString& playerName, Int skillset);
 	void doC3CameraShake( const AsciiString &waypointName, Real amplitude, Real duration_seconds, Real radius );
@@ -379,8 +359,6 @@ protected:
 	void doAddCommandBarButton(const AsciiString& commandBarButton, const AsciiString& objectType, Int slotNum);
 	void doAffectSkillPointsModifier(const AsciiString& playerName, Real newModifier);
 	void doResizeViewGuardband(const Real gbx, const Real gby );
-	void deleteAllUnmanned();
-	void doNamedSetTrainHeld( const AsciiString &locoName, const Bool set );
   void doEnableObjectSound(const AsciiString& objectName, Bool enable);
 
 };

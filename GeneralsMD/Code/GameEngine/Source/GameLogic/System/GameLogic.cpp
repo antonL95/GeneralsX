@@ -762,10 +762,6 @@ LoadScreen *GameLogic::getLoadScreen( Bool loadingSaveGame )
 		Campaign* currentCampaign = TheCampaignManager->getCurrentCampaign();
 		if( currentCampaign && loadingSaveGame == FALSE )
 		{
-			if ( currentCampaign->m_isChallengeCampaign)
-			{
-				return NEW ChallengeLoadScreen;
-			}
 			return NEW SinglePlayerLoadScreen;
 		}
 		else
@@ -868,17 +864,6 @@ static void populateRandomSideAndColor( GameInfo *game )
 		// Prevent from selecting the disabled Generals.
 		// This is also enforced at GUI setup (GUIUtil.cpp).
 		// @todo: unlock these when something rad happens
-
-		// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-		// TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-		// GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and ensure FactionBossGeneral is never in the random faction pool to guarantee cross-platform determinism
-		Bool disallowLockedGenerals = TRUE;
-		const GeneralPersona *general = TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(ptTest->getName()) : nullptr;
-		Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-		if (ptTest->getName().compareNoCase("FactionBossGeneral") == 0)
-			startsLocked = TRUE;
-		if (disallowLockedGenerals && startsLocked)
-			continue;
 
 		startSlots.push_back(i);
 	}
@@ -1406,7 +1391,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	TheWritableGlobalData->m_TiVOFastMode = FALSE;	//always disable the TIVO fast-forward mode at the start of a new game.
 
 	Campaign* currentCampaign = TheCampaignManager->getCurrentCampaign();
-	Bool isChallengeCampaign = m_gameMode == GAME_SINGLE_PLAYER && currentCampaign && currentCampaign->m_isChallengeCampaign;
 
 	// Fill in the game color and Factions before we do the Load Screen
 	TheGameInfo = nullptr;
@@ -1439,10 +1423,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		else if(m_gameMode == GAME_SKIRMISH)
 		{
 		  TheGameInfo = TheSkirmishGameInfo;
-		}
-		else if(isChallengeCampaign)
-		{
-			TheGameInfo = TheChallengeGameInfo;
 		}
 	}
 
@@ -2320,17 +2300,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 				// This is also enforced at GUI setup (GUIUtil.cpp and UserPreferences.cpp).
 				// @todo: unlock these when something rad happens
 
-				// TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-				// TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-				// GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and lock FactionBossGeneral in multiplayer
-				Bool disallowLockedGenerals = TRUE;
-				const GeneralPersona *general = TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(pt->getName()) : nullptr;
-				Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-				if (isInMultiplayerGame() && pt->getName().compareNoCase("FactionBossGeneral") == 0)
-					startsLocked = TRUE;
-				if (disallowLockedGenerals && startsLocked)
-					continue;
-
 				// prevent from loading disallowed templates, in case your peer hacked their GUI.
 
 
@@ -2454,53 +2423,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	if( loadingSaveGame == FALSE )
 		ThePlayerList->newMap();
 
-	if ( isChallengeCampaign )
-	{
-		// Establish local player relationships with other teams as
-		// they're set up for "ThePlayer" in challenge mode map.
-		// Some designers have used "ThePlayer" as an empty player for Generals'
-		// Challenge maps which they reference in script and by which they set
-		// player relationships.  The skirmish local player will receive these
-		// relationships.  If there is no "ThePlayer", we have to assume that
-		// all players on the map are the local player's enemy, except neutral
-		// and civilian players.
-		DEBUG_ASSERTCRASH(localPlayer, ("Local player has not been established for Challenge map."));
-		Player *placeholderThePlayer = ThePlayerList->findPlayerWithNameKey(NAMEKEY("ThePlayer"));
-		DEBUG_ASSERTCRASH(placeholderThePlayer, ("Challenge maps without player \"ThePlayer\" assume that the local player is mutual enemies with all other players except the neutral and civilian players."));
-
-		if (placeholderThePlayer)
-		{
-			PlayerMaskType thePlayerEnemysMask = ThePlayerList->getPlayersWithRelationship(placeholderThePlayer->getPlayerIndex(), ALLOW_ENEMIES);
-			while( thePlayerEnemysMask )
-			{
-				// set local player enemy relationships based on "ThePlayer" enemy relationships
-				Player *thePlayerEnemy = ThePlayerList->getEachPlayerFromMask(thePlayerEnemysMask);
-				thePlayerEnemy->setPlayerRelationship(localPlayer, ENEMIES);
-				localPlayer->setPlayerRelationship(thePlayerEnemy, ENEMIES);
-			}
-		}
-		else
-		{
-			// This map has no "ThePlayer" by which to model the local player's
-			// relationships, so make assumptions.
-			for (Int i = 0; i < ThePlayerList->getPlayerCount(); i++)
-			{
-				Relationship rel = NEUTRAL;
-				Player *thatPlayer = ThePlayerList->getNthPlayer(i);
-				if (thatPlayer == localPlayer)
-				{
-					rel = ALLIES;
-				}
-				else if (thatPlayer != ThePlayerList->getNeutralPlayer() &&
-					thatPlayer != ThePlayerList->findPlayerWithNameKey(NAMEKEY("PlyrCivilian")))
-				{
-					rel = ENEMIES;
-				}
-				thatPlayer->setPlayerRelationship(localPlayer, rel);
-				localPlayer->setPlayerRelationship(thatPlayer, rel);
-			}
-		}
-	}
 
 
 	// reset all the skill points in a single player game

@@ -219,7 +219,6 @@ public:
 	static void parseLanguageDefinition( INI *ini );
 	static void parsePlayerTemplateDefinition( INI *ini );
 	static void parseGameDataDefinition( INI *ini );
-	static void parseMapDataDefinition( INI *ini );
 	static void parseAnim2DDefinition( INI *ini );
 	static void parseAudioEventDefinition( INI *ini );
 	static void parseStreamedSoundDefinition(INI* ini);
@@ -245,7 +244,6 @@ public:
 	static void parseObjectCreationListDefinition( INI* ini );
 	static void parseMultiplayerSettingsDefinition( INI* ini );
 	static void parseMultiplayerColorDefinition( INI* ini );
-  static void parseMultiplayerStartingMoneyChoiceDefinition( INI* ini );
 	static void parseOnlineChatColorDefinition( INI* ini );
 	static void parseMapCacheDefinition( INI* ini );
 	static void parseVideoDefinition( INI* ini );
@@ -272,7 +270,6 @@ public:
 	static void parseEvaEvent( INI* ini );
 	static void parseCredits( INI* ini );
 	static void parseWindowTransitions( INI* ini );
-	static void parseChallengeModeDefinition( INI* ini );
 
 	AsciiString getFilename() const { return m_filename; }
 	INILoadType getLoadType() const { return m_loadType; }

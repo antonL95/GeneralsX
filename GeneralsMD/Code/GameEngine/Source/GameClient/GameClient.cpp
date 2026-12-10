@@ -66,7 +66,6 @@
 #include "Common/Xfer.h"
 #include "GameClient/Anim2D.h"
 #include "GameClient/CampaignManager.h"
-#include "GameClient/ChallengeGenerals.h"
 #include "GameClient/ClientStateChecksum.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/ControlBar.h"
@@ -200,8 +199,6 @@ GameClient::~GameClient()
 	delete TheInGameUI;
 	TheInGameUI = nullptr;
 
-	delete TheChallengeGenerals;
-	TheChallengeGenerals = nullptr;
 
 	// delete the shell
 	delete TheShell;
@@ -417,10 +414,6 @@ void GameClient::init()
  		TheInGameUI->setName("TheInGameUI");
 	}
 
- 	TheChallengeGenerals = createChallengeGenerals();
- 	if( TheChallengeGenerals ) {
- 		TheChallengeGenerals->init();
- 	}
 
 	TheHotKeyManager = MSGNEW("GameClientSubsystem") HotKeyManager;
 	if( TheHotKeyManager ) {

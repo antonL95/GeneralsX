@@ -96,7 +96,6 @@ public:
 	Mission *getNextMission( Mission *current);
 	Mission *getMission( AsciiString missionName);
 	AsciiString getFinalVictoryMovie();
-	Bool isChallengeCampaign() { return m_isChallengeCampaign; }
 
 public:
 	typedef std::list< Mission* > MissionList;			///< list of Shell Menu schemes
@@ -107,7 +106,6 @@ public:
 	AsciiString m_campaignNameLabel;		///< campaign name label from string manager
 	MissionList m_missions;
 	AsciiString m_finalMovieName;
-	Bool m_isChallengeCampaign;
 	AsciiString m_playerFactionName;
 };
 
@@ -162,7 +160,6 @@ private:
 	Bool m_victorious;
 	Int m_currentRankPoints;
 	GameDifficulty m_difficulty;
-	Int m_xferChallengeGeneralsPlayerTemplateNum;			///< Need a place to stick this naughty singleton's important bit.
 
 };
 //-----------------------------------------------------------------------------

@@ -118,11 +118,6 @@ extern WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, Uns
 extern WindowMsgHandledType SkirmishMapSelectMenuInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 
 // Generals' Challenge Mode Menu
-extern void ChallengeMenuInit( WindowLayout *layout, void *userData );
-extern void ChallengeMenuUpdate( WindowLayout *layout, void *userData );
-extern void ChallengeMenuShutdown( WindowLayout *layout, void *userData );
-extern WindowMsgHandledType ChallengeMenuSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
-extern WindowMsgHandledType ChallengeMenuInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 
 // Keyboard Options Menu ---------------------------------------------------------------------------
 extern void KeyboardOptionsMenuInit( WindowLayout *layout, void *userData );
@@ -286,11 +281,6 @@ extern void PopupHostGameInit( WindowLayout *layout, void *userData );
 extern void PopupHostGameUpdate( WindowLayout * layout, void *userData);
 extern WindowMsgHandledType PopupHostGameSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 extern WindowMsgHandledType PopupHostGameInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
-
-// Popup InGame Message Box -----------------------------------------------------------------------------------
-extern void InGamePopupMessageInit( WindowLayout *layout, void *userData );
-extern WindowMsgHandledType InGamePopupMessageSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
-extern WindowMsgHandledType InGamePopupMessageInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 
 // Popup join Game Internet -----------------------------------------------------------------------------------
 extern void PopupJoinGameInit( WindowLayout *layout, void *userData );
