@@ -90,6 +90,7 @@ struct LayerMeshSource
 	unsigned meshPass = 0;
 	unsigned material = 0;
 	std::function<const void *(std::string_view)> texture;
+	const MeshEffectParams *params = nullptr;
 };
 
 struct LayerMeshSampler
@@ -107,7 +108,6 @@ struct LayerMeshDraw
 	std::span<const std::uint32_t> indices;
 	const Program &vertex;
 	const Program &pixel;
-	const SetBinding &setBinding;
 	const Registers &legacyVertexRegisters;
 	const Registers &legacyPixelRegisters;
 	std::span<const std::pair<std::uint32_t, std::uint32_t>> states;
@@ -139,6 +139,8 @@ public:
 	virtual bool End_Effect_Batch(bool prepared) = 0;
 	virtual bool Effect_Shadow_Ready(const void *texture) = 0;
 	virtual bool Effect_Mesh_Draw(const LayerMeshDraw &draw) = 0;
+	virtual std::span<NormalMappedVertex> Effect_Vertex_Target(std::size_t) { return {}; }
+	virtual bool Wants_Legacy_Registers() const { return false; }
 	virtual bool Effect_Gpu_Particle_Draw(const LayerGpuParticleDraw &) { return false; }
 
 protected:

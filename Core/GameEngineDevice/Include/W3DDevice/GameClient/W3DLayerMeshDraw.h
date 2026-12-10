@@ -2,6 +2,7 @@
 
 #include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "WW3D2/RenderDevice.h"
+#include "WW3D2/RenderMeshRuns.h"
 #include "WW3D2/dx8wrapper.h"
 
 #include <array>
@@ -9,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 class W3DLayerBuffers;
@@ -17,6 +19,7 @@ class W3DLayerTextures;
 
 namespace RetailShader
 {
+struct FixedDrawState;
 struct Translation;
 struct CacheEntry;
 }
@@ -43,12 +46,20 @@ public:
 	bool End_Effect_Batch(bool prepared) override;
 	bool Effect_Shadow_Ready(const void *texture) override;
 	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
+	std::span<RetailFX::NormalMappedVertex> Effect_Vertex_Target(std::size_t count) override;
+	bool Wants_Legacy_Registers() const override { return Wants_Picture(); }
+	void Flush_Mesh_Runs() override { Runs.Flush(); }
 	bool Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticleDraw &draw) override;
 	bool Wants_Sort_Snapshot() const override { return Active && Wants_Picture(); }
 	void Ensure_Sorted_Program_Loaded();
 
 private:
 	struct SortedProgram;
+	struct EffectRecipe;
+	struct RecipeHash
+	{
+		std::size_t operator()(const std::vector<std::uint32_t> &key) const;
+	};
 	struct Geometry
 	{
 		Render::VertexBufferBinding vertices;
@@ -92,6 +103,9 @@ private:
 		bool held = false;
 	};
 
+	EffectRecipe *Effect_Recipe(const RetailFX::LayerMeshDraw &draw, const RetailShader::FixedDrawState &fixed,
+		const std::array<Render::TextureId, Render::MaxPixelTextures> &textures, unsigned maxAnisotropy);
+	void Create_Instanced_Effect(EffectRecipe &recipe, const RetailFX::LayerMeshDraw &draw);
 	bool Submit_Effect(PreparedEffect &prepared);
 	bool Refuse(const char *reason, const std::string &detail = {});
 	std::optional<Geometry> Resolve_Geometry(const DX8MeshDraw &draw, unsigned indexCount, unsigned stride);
@@ -118,6 +132,10 @@ private:
 	Render::TextureId SortedWhite;
 	std::vector<AuditRow> AuditRows;
 	std::vector<PreparedEffect> EffectBatch;
+	std::unordered_map<std::vector<std::uint32_t>, std::unique_ptr<EffectRecipe>, RecipeHash> Recipes;
+	std::vector<std::uint32_t> RecipeKey;
+	Render::MeshRuns Runs;
+	unsigned RecipeMisses = 0;
 	unsigned AuditFrame = 0;
 	unsigned Frame = 0;
 	unsigned AuditLockFailures = 0;

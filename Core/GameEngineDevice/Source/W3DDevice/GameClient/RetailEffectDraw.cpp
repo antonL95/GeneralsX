@@ -883,10 +883,11 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 	}
 	const MeshDrawState mesh{alphaTest, alphaBlend, depthWrite, twoSided, srcBlend, dstBlend, alphaRef, alphaTestLessEqual};
 	EffectBindings bindings;
-	if ((!layerOnly && !device) || !m_data->resolve(setBinding, getTexture, bindings))
+	auto *observer = layerSource && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
+	const bool resolved = !layerOnly || (observer && observer->Wants_Legacy_Registers());
+	if ((!layerOnly && !device) || (resolved && !m_data->resolve(setBinding, getTexture, bindings)))
 		return false;
 	const auto submitLayer = [&] {
-		auto *observer = layerSource && !sorted ? Layer_Mesh_Observer_For_Draw() : nullptr;
 		if (!observer)
 			return false;
 		std::vector<std::pair<std::uint32_t, std::uint32_t>> states(m_data->states.begin(), m_data->states.end());
@@ -899,10 +900,13 @@ bool NativePass::drawNormalMapped(void *handle, std::span<const NormalMappedVert
 		std::size_t count = 0;
 		for (const auto &sampler : m_data->samplers)
 		{
-			const bool white = bindings.textures[sampler.slot] == m_data->white.get();
-			samplers[count++] = {sampler.slot, white ? nullptr : layerSource->texture(sampler.texture), sampler.states, white};
+			const void *texture = sampler.white ? nullptr : layerSource->texture(sampler.texture);
+			const bool white = !texture && (sampler.white || sampler.texture == "CloudTexture");
+			if (!texture && !white)
+				return false;
+			samplers[count++] = {sampler.slot, texture, sampler.states, white};
 		}
-		return observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps, setBinding,
+		return observer->Effect_Mesh_Draw({*layerSource, vertices, indices, m_data->vs, m_data->ps,
 			bindings.vertex, bindings.pixel, states, {samplers.data(), count}, m_data->label.c_str(), m_data->useCategoryDepthAndCull});
 	};
 	if (layerOnly)

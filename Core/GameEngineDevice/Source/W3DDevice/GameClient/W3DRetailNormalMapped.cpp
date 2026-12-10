@@ -213,7 +213,8 @@ std::optional<unsigned> selectMaterial(MeshModelClass &model, const W3dFx::Mesh 
 	return {};
 }
 
-std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &geometry)
+std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &geometry,
+	std::span<NormalMappedVertex> destination)
 {
 	auto &model = *mesh.Peek_Model();
 	if (!model.Get_Flag(MeshGeometryClass::SKIN))
@@ -226,7 +227,12 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 	if (!tree || !links || std::any_of(links, links + count, [tree](auto bone) { return bone >= tree->Num_Pivots(); }))
 		return {};
 
-	runtime->posed = geometry.vertices;
+	if (destination.size() != count)
+	{
+		runtime->posed.resize(count);
+		destination = runtime->posed;
+	}
+	std::copy(geometry.vertices.begin(), geometry.vertices.end(), destination.begin());
 	runtime->positions.resize(count);
 	runtime->normals.resize(count);
 	mesh.Get_Deformed_Vertices(runtime->positions.data(), runtime->normals.data());
@@ -236,7 +242,7 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 	{
 		const auto bone = links[i];
 		const auto &transform = tree->Get_Transform(bone);
-		auto &vertex = runtime->posed[i];
+		auto &vertex = destination[i];
 		const auto rotateBasis = [&](const float (&axis)[3], float (&result)[3]) {
 			const Vector3 local(axis[0], axis[1], axis[2]);
 			auto direction = transform.Rotate_Vector(local);
@@ -268,7 +274,7 @@ std::span<const NormalMappedVertex> poseMesh(MeshClass &mesh, const PackedMesh &
 			rotateBasis(geometry.vertices[i].bitangent, vertex.bitangent);
 		}
 	}
-	return runtime->posed;
+	return destination;
 }
 
 Register fromVector(const Vector3 &value)
@@ -465,69 +471,34 @@ bool drawEffectPass(
 	if (useShadows)
 		ensureRetailShadowPasses(device);
 
+	MeshEffectParams params;
+	for (unsigned i = 0; i < 4; ++i)
+		params.world[i] = {world[i][0], world[i][1], world[i][2], world[i][3]};
+	params.view = matrixRegisters(view);
+	params.projection = matrixRegisters(projection);
+	params.inverseView = matrixRegisters(inverseView);
+	params.useShadows = useShadows;
+	if (useShadows)
+		params.worldToShadow = matrixRegisters(worldToShadow);
+	params.shadowTexel = shadowTexel;
+	std::copy(fog.begin(), fog.end(), params.fog.begin());
+	std::copy(directional.begin(), directional.end(), params.directional.begin());
+	std::copy(point.begin(), point.end(), params.point.begin());
+	params.shroud = shroudUV;
+	params.ambientLight = ambientLight;
+	params.diffuseColor = diffuseColor;
+	params.colorAmbient = ambient;
+	params.colorDiffuse = colorDiffuse;
+	params.colorSpecular = specular;
+	params.colorEmissive = emissive;
+	params.cloud = W3DShaderManager::getRetailCloudUV();
+	params.hasShininess = !normalMapped && vertexMaterial;
+	params.shininess = params.hasShininess ? vertexMaterial->Get_Shininess() : 0.0f;
+	params.opacity = normalMapped ? overrideOpacity : vertexOpacity;
+	params.opacityOverride = overrideOpacity;
+	params.material = material;
 	const auto setBinding = [&](const Binding &binding, std::span<Register> floats, std::span<int>) {
-		if (floats.empty())
-			return;
-		const auto &name = binding.name;
-		if (name == "World")
-		{
-			for (size_t i = 0; i < std::min(floats.size(), size_t{4}); ++i)
-				floats[i] = {world[i][0], world[i][1], world[i][2], world[i][3]};
-		}
-		else if (name == "View")
-			writeMatrix(floats, view);
-		else if (name == "Projection")
-			writeMatrix(floats, projection);
-		else if (name == "ViewI")
-			writeMatrix(floats, inverseView);
-		else if (name == "Shroud")
-			floats[0] = shroudUV;
-		else if (name == "ShadowInfo" && useShadows)
-		{
-			writeMatrix(floats, worldToShadow);
-			if (floats.size() > 4)
-				floats[4] = {0.0f, 0.0f, shadowTexel, shadowTexel};
-		}
-		else if (name == "Fog")
-			std::copy_n(fog.begin(), std::min(fog.size(), floats.size()), floats.begin());
-		else if (name == "DirectionalLight")
-			std::copy_n(directional.begin(), std::min(directional.size(), floats.size()), floats.begin());
-		else if (name == "PointLight")
-			std::copy_n(point.begin(), std::min(point.size(), floats.size()), floats.begin());
-		else if (name == "AmbientLightColor")
-			floats[0] = ambientLight;
-		else if (name == "DiffuseColor")
-			floats[0] = diffuseColor;
-		else if (name == "ColorAmbient")
-			floats[0] = ambient;
-		else if (name == "ColorDiffuse")
-			floats[0] = colorDiffuse;
-		else if (name == "ColorSpecular")
-			floats[0] = specular;
-		else if (name == "ColorEmissive")
-			floats[0] = emissive;
-		else if (name == "Shininess" && !normalMapped && vertexMaterial)
-			floats[0][0] = vertexMaterial->Get_Shininess();
-		else if (name == "Opacity")
-			floats[0][0] = normalMapped ? overrideOpacity : vertexOpacity;
-		else if (name == "OpacityOverride")
-			floats[0][0] = overrideOpacity;
-		else if (name == "HouseColorEnable")
-			floats[0][0] = 0.0f;
-		else if (name == "Cloud")
-			floats[0] = W3DShaderManager::getRetailCloudUV();
-		else if (material)
-		{
-			if (const auto property = material->properties.find(name); property != material->properties.end())
-			{
-				if (const auto *scalar = std::get_if<float>(&property->second))
-					floats[0][0] = *scalar;
-				else if (const auto *v = std::get_if<W3dFx::Float4>(&property->second))
-					floats[0] = *v;
-				else if (const auto *v = std::get_if<W3dFx::Float3>(&property->second))
-					std::copy(v->begin(), v->end(), floats[0].begin());
-			}
-		}
+		writeBinding(binding, params, floats);
 	};
 	const auto getTexture = [&](std::string_view name) -> void * {
 		if (name == "NormalMap") return normal;
@@ -560,7 +531,7 @@ bool drawEffectPass(
 					name == "ShroudTexture" ? shroud->getShroudTexture() :
 					name == "CloudTexture" ? cloudTexture : nullptr;
 				return texture ? texture->Peek_D3D_Base_Texture() : nullptr;
-			}};
+			}, &params};
 	}
 	const bool layerShadowReady = !layer || !useShadows || layer->Effect_Shadow_Ready(shadow);
 	const auto draw = [&](NativePass &effectPass, bool shadowPass = false, bool layerOnly = false) {
@@ -820,7 +791,11 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		SortingRendererClass::Ensure_Dynamic_Sorting_Capacity(
 			static_cast<unsigned>(geometry.vertices.size()), static_cast<unsigned>(geometry.indices.size()));
 	}
-	const auto vertices = poseMesh(mesh, geometry);
+	auto *layer = Layer_Mesh_Observer_For_Draw();
+	const bool shadowPass = normalMapped && !alphaBlend && material.technique == 2 && TheRetailTerrainShadow;
+	const auto target = layer && !useSorting && !shadowPass && model.Get_Flag(MeshGeometryClass::SKIN)
+		? layer->Effect_Vertex_Target(geometry.vertices.size()) : std::span<NormalMappedVertex>{};
+	const auto vertices = poseMesh(mesh, geometry, target);
 	if (vertices.empty())
 	{
 		if (useSorting)

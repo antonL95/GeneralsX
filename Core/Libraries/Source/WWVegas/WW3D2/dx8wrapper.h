@@ -283,6 +283,7 @@ public:
 	virtual bool Native_World_Active() const = 0;
 	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
 	virtual bool Wants_Sort_Snapshot() const = 0;
+	virtual void Flush_Mesh_Runs() = 0;
 
 	Matrix4x4 projection;
 	Matrix4x4 textureTransforms[MAX_TEXTURE_STAGES];
@@ -728,6 +729,11 @@ public:
 	static void State_Snapshot_Frame(unsigned frame);
 	static void Set_Mesh_Draw_Observer(DX8MeshDrawObserver *observer) { MeshDrawObserver = observer; }
 	static bool Mesh_Draw_Tracked() { return MeshDrawObserver && MeshDrawObserver->Scene_Active(); }
+	static void Flush_Mesh_Runs()
+	{
+		if (Mesh_Draw_Tracked())
+			MeshDrawObserver->Flush_Mesh_Runs();
+	}
 	static bool Live_Fixed_Enabled();
 	static bool Native_World_Active()
 	{

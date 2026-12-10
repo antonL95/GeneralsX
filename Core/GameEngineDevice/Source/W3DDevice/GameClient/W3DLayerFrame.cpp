@@ -255,6 +255,7 @@ bool W3DLayerFrame::Draw_Reflection_World(const Render::TargetFormats &formats, 
 	MeshDraw->Begin(formats, frame, true);
 	TerrainScene->Begin(formats, width, height, frame);
 	drawWorld();
+	MeshDraw->Flush_Mesh_Runs();
 	TerrainScene->End(frame, true);
 	MeshDraw->End(frame);
 	ReflectionWorldOpen = false;
@@ -284,6 +285,7 @@ void W3DLayerFrame::End_Mesh_Scene(unsigned frame)
 	if (!ScenePassOpen)
 		return;
 	ActiveWorldFrame = nullptr;
+	MeshDraw->Flush_Mesh_Runs();
 	Layer->End_Pass();
 	ScenePassOpen = false;
 	MeshDraw->End(frame);
@@ -297,6 +299,7 @@ bool W3DLayerFrame::Draw_Smudge_Fans(std::span<const RetailFX::SmudgeLayerFan> f
 		return false;
 	if (!SmudgePass)
 		SmudgePass = std::make_unique<RetailFX::SmudgeBackdropPass>(*Layer);
+	MeshDraw->Flush_Mesh_Runs();
 	Layer->End_Pass();
 	Render::TextureDesc sceneDesc;
 	sceneDesc.format = Scene.formats.color[0];

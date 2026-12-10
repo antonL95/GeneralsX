@@ -839,6 +839,7 @@ void DX8RigidFVFCategoryContainer::Render()
 	}
 
 	Render_Procedural_Material_Passes();
+	DX8Wrapper::Flush_Mesh_Runs();
 }
 
 // ----------------------------------------------------------------------------
@@ -1527,6 +1528,7 @@ void DX8SkinFVFCategoryContainer::Render()
 	WWASSERT(renderedVertexCount==VisibleVertexCount);
 
 	clearVisibleSkinList();
+	DX8Wrapper::Flush_Mesh_Runs();
 }
 
 bool DX8SkinFVFCategoryContainer::Check_If_Mesh_Fits(MeshModelClass* mmc)
@@ -2525,6 +2527,7 @@ void DX8MeshRendererClass::Flush()
 		Render_FVF_Category_Container_List_Delayed_Passes(*texture_category_container_lists_rigid[i]);
 	}
 
+	DX8Wrapper::Flush_Mesh_Runs();
 	DX8Wrapper::Set_Vertex_Buffer(nullptr);
 	DX8Wrapper::Set_Index_Buffer(nullptr,0);
 }
