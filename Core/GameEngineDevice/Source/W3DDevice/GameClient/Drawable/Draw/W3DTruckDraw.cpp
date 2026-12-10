@@ -125,10 +125,6 @@ m_midMidRightTireBone(0), m_midMidLeftTireBone(0), m_prevRenderObj(nullptr)
 	if (event) {
 		m_landingSound = *event;
 	}
-	event = thing->getTemplate()->getPerUnitSound("TruckPowerslideSound");
-	if (event) {
-		m_powerslideSound = *event;
-	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -137,7 +133,6 @@ W3DTruckDraw::~W3DTruckDraw()
 {
 	if (TheAudio)
 	{
-		TheAudio->removeAudioEvent(m_powerslideSound.getPlayingHandle());
 		TheAudio->removeAudioEvent(m_landingSound.getPlayingHandle());
 	}
 	tossWheelEmitters();
@@ -553,7 +548,6 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 		}
 	}
 
-	Bool wasPowersliding = m_isPowersliding;
 	m_isPowersliding = false;
 	if (physics->isMotive() && !obj->isSignificantlyAboveTerrain()) {
 		enableWheelEmitters(true);
@@ -601,15 +595,6 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 		enableWheelEmitters(false);
 
 	m_wasAirborne = obj->isSignificantlyAboveTerrain();
-
-	if(!wasPowersliding && m_isPowersliding) {
-		// start sound
-		m_powerslideSound.setObjectID(obj->getID());
-		m_powerslideSound.setPlayingHandle(TheAudio->addAudioEvent(&m_powerslideSound));
-	}	else if (wasPowersliding && !m_isPowersliding) {
-		TheAudio->removeAudioEvent(m_powerslideSound.getPlayingHandle());
-	}
-
 }
 
 // ------------------------------------------------------------------------------------------------

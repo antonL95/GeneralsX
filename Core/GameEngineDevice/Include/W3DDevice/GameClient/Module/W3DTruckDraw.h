@@ -129,7 +129,6 @@ protected:
 	Real						m_curTrailerRotation;
 
 	Int							m_prevNumBones;
-	AudioEventRTS		m_powerslideSound;
 	AudioEventRTS		m_landingSound;
 
 	RenderObjClass *m_prevRenderObj;
