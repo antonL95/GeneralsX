@@ -836,14 +836,19 @@ ChokeOutcome reportChokeUnit(TraceRows& rows, const TraceUnit& unit)
 	if (unit.samples.empty() || unit.legs.empty())
 		return outcome;
 	const std::string key = unit.templateName + s_trace.keySuffix;
-	const TraceSample& first = unit.samples.front();
 	const Coord3D target = unit.legs.front().target;
+	const TraceSample* resting = &unit.samples.front();
+	for (const TraceSample& sample : unit.samples)
+	{
+		if (sample.frame <= unit.legs.front().orderFrame)
+			resting = &sample;
+	}
 	UnsignedInt move = 0;
 	UnsignedInt cross = 0;
 	for (const TraceSample& sample : unit.samples)
 	{
 		if (!move && sample.frame >= CHOKE_ORDER_FRAME &&
-			std::fabs(sample.x - first.x) + std::fabs(sample.y - first.y) > 1.0f)
+			std::fabs(sample.x - resting->x) + std::fabs(sample.y - resting->y) > 1.0f)
 			move = sample.frame;
 		if (!cross && sample.y > s_trace.wallY)
 			cross = sample.frame;
