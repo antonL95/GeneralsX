@@ -188,6 +188,12 @@ std::vector<const GeometryUpgradeModuleData*> GeometryUpgrade::activeUpgrades(co
 	return upgrades;
 }
 
+Bool GeometryUpgrade::mayHaveCollisionParts(const Object& object)
+{
+	const auto& data = object.getTemplate()->getRotWKObjectData();
+	return !data.additionalGeometries.empty() || !data.primaryGeometry.name.isEmpty();
+}
+
 Bool GeometryUpgrade::collectCollisionParts(const Object& object, std::vector<CollisionPart>& parts, Bool includeAuthored)
 {
 	const ThingTemplate* definition = object.getTemplate();

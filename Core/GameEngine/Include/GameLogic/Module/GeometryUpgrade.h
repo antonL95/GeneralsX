@@ -58,6 +58,7 @@ public:
 	};
 
 	static Bool constructionFootprintsOverlap(const ThingTemplate& build, const Coord3D& position, Real angle, const Object& obstacle);
+	static Bool mayHaveCollisionParts(const Object& object);
 	static Bool collectCollisionParts(const Object& object, std::vector<CollisionPart>& parts,
 		Bool includeAuthored = FALSE);
 	static Bool collectLocalShapes(const Object& object, std::vector<LocalShape>& shapes);

@@ -23,8 +23,10 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/LogicPhaseTest.cpp
     GameEngine/Common/VersionGridTest.cpp
     GameEngine/Common/TargetScanSlotTest.cpp
+    GameEngine/Common/PartitionGatherPlanTest.cpp
     GameEngine/Common/VersionGridTest.cpp
     GameEngine/Common/TargetScanSlotTest.cpp
+    GameEngine/Common/PartitionGatherPlanTest.cpp
     GameEngine/Common/ClientStateHashTest.cpp
     GameEngine/Common/RotwkGroupFormationLayoutTest.cpp
     GameEngine/Common/TerrainResourceRulesTest.cpp

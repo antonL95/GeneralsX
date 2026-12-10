@@ -51,6 +51,9 @@
 #include "Lib/Profile.h"
 
 #include <algorithm>
+#include <array>
+#include <cstring>
+#include <span>
 #include "Common/RetailSaveBlocks.h"
 
 #include "Common/ActionManager.h"
@@ -72,6 +75,8 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicPhase.h"
+#include "GameLogic/PartitionGatherPlan.h"
+#include "Common/JobPool.h"
 #include "GameLogic/TargetScanPrefetch.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
@@ -1045,7 +1050,58 @@ public:
 	*/
 	void removeSpecificPartitionData(PartitionData* data);
 
+	std::vector<UnsignedInt64> sortedPairKeys() const;
+
 };
+
+//-----------------------------------------------------------------------------
+class PartitionGather
+{
+public:
+	void begin(Int cellCountX, Int cellCountY);
+	void recordCellsBeforeUpdate(const PartitionData &data);
+	void add(const PartitionData &data, Bool updatesCells, Bool collides);
+	void removed(const Object &object);
+	void run(PartitionContactList &contacts);
+	void release();
+
+private:
+	static constexpr std::size_t kInitialCapacity = 1u << 16;
+	static constexpr std::size_t kGrain = 16;
+
+	struct Task
+	{
+		std::size_t entry;
+		std::size_t cellsBegin;
+		std::size_t cellsEnd;
+		std::size_t slot;
+		std::size_t partnersBegin;
+		std::size_t partnersEnd;
+		Bool complete;
+	};
+
+	struct Scratch
+	{
+		std::vector<std::uint32_t> partners;
+		std::vector<std::uint32_t> visited;
+		std::uint32_t stamp = 0;
+	};
+
+	Bool gather(Task &task, Scratch &scratch, Bool mayGrow) const;
+	Bool removedAfter(std::uint32_t id, std::size_t entry) const;
+
+	PartitionGatherPlan m_plan;
+	std::vector<int> m_oldCells;
+	std::vector<int> m_finalCells;
+	std::vector<Task> m_tasks;
+	std::vector<std::pair<std::uint32_t, std::size_t>> m_removed;
+	std::array<Scratch, LogicPhase::kMaxSlots> m_scratch;
+	std::size_t m_capacity = kInitialCapacity;
+	Int m_cellCountX = 0;
+};
+
+static PartitionGather thePartitionGather;
+static PartitionContactList* TheVerifyContactList = nullptr;
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
@@ -1711,6 +1767,15 @@ void PartitionData::bumpTouchedCells()
 }
 
 //-----------------------------------------------------------------------------
+void PartitionData::appendTouchedCells(std::vector<int> &out, Int cellCountX) const
+{
+	const CellAndObjectIntersection *coi = m_coiArray;
+	for (Int i = m_coiArrayCount; i > 0; --i, ++coi)
+		if (const PartitionCell *cell = coi->getCell())
+			out.push_back(cell->getCellY() * cellCountX + cell->getCellX());
+}
+
+//-----------------------------------------------------------------------------
 void PartitionData::removeAllTouchedCells()
 {
 	bumpTouchedCells();
@@ -2366,7 +2431,13 @@ void PartitionData::detachFromObject()
 	// our Object to still be present in order to figure out what to remove.
 	// so do it here, since detaching it should nuke it from the obj list anyway. (srj)
 	if (TheContactList)
+	{
 		TheContactList->removeSpecificPartitionData(this);
+		if (m_object)
+			thePartitionGather.removed(*m_object);
+	}
+	if (TheVerifyContactList)
+		TheVerifyContactList->removeSpecificPartitionData(this);
 
 	if (m_object)
 		m_object->friend_setPartitionData(nullptr);
@@ -2414,7 +2485,13 @@ void PartitionData::detachFromGhostObject()
 	// our Object to still be present in order to figure out what to remove.
 	// so do it here, since detaching it should nuke it from the obj list anyway. (srj)
 	if (TheContactList)
+	{
 		TheContactList->removeSpecificPartitionData(this);
+		if (m_object)
+			thePartitionGather.removed(*m_object);
+	}
+	if (TheVerifyContactList)
+		TheVerifyContactList->removeSpecificPartitionData(this);
 
 	removeAllTouchedCells();
 	freeCoiArray();
@@ -2572,6 +2649,331 @@ void PartitionContactList::resetContactList()
 }
 
 //-----------------------------------------------------------------------------
+static Bool sweptContact(const Object* mover, const Object* target, CollideLocAndNormal& cinfo)
+{
+	if (!mover->isKindOf(KINDOF_PROJECTILE) && mover->getCrusherLevel() <= 0)
+		return FALSE;
+	const PhysicsBehavior* phys = mover->getPhysics();
+	if (!phys)
+		return FALSE;
+	const Coord3D* vel = phys->getVelocity();
+	const Real stepSqr = vel->x * vel->x + vel->y * vel->y;
+	const Real moverRadius = mover->getGeometryInfo().getBoundingCircleRadius();
+	if (stepSqr <= moverRadius * moverRadius)
+		return FALSE;
+	const Coord3D* endPos = mover->getPosition();
+	const Coord3D* targetPos = target->getPosition();
+	const Real startX = endPos->x - vel->x;
+	const Real startY = endPos->y - vel->y;
+	const Real t = std::clamp(((targetPos->x - startX) * vel->x + (targetPos->y - startY) * vel->y) / stepSqr, 0.0f, 1.0f);
+	const Real closestX = startX + vel->x * t;
+	const Real closestY = startY + vel->y * t;
+	const Real dx = targetPos->x - closestX;
+	const Real dy = targetPos->y - closestY;
+	const Real radiusSum = moverRadius + target->getGeometryInfo().getBoundingCircleRadius();
+	if (dx * dx + dy * dy > radiusSum * radiusSum)
+		return FALSE;
+	const Real closestZ = (endPos->z - vel->z) + vel->z * t;
+	const Real dzRaw = targetPos->z - closestZ;
+	const Real dz = dzRaw < 0.0f ? -dzRaw : dzRaw;
+	if (dz > mover->getGeometryInfo().getMaxHeightAbovePosition() + target->getGeometryInfo().getMaxHeightAbovePosition() + 10.0f)
+		return FALSE;
+	cinfo.loc.x = closestX;
+	cinfo.loc.y = closestY;
+	cinfo.loc.z = closestZ;
+	cinfo.normal.x = dx;
+	cinfo.normal.y = dy;
+	cinfo.normal.z = 0.0f;
+	cinfo.normal.normalize();
+	return TRUE;
+}
+
+//-----------------------------------------------------------------------------
+class NarrowPhase
+{
+public:
+	void prepare(const PartitionContactListNode* contacts);
+	Bool collides(std::size_t index, const PartitionContactListNode& contact, const Object* obj, const Object* other,
+		Bool includeNonColliding, CollideLocAndNormal& cinfo) const;
+
+private:
+	static constexpr std::size_t kMinimumContacts = 32;
+	static constexpr std::size_t kGrain = 32;
+	static constexpr std::size_t kInputsPerObject = 14;
+
+	using Inputs = std::array<Real, 2 * kInputsPerObject>;
+
+	struct Test
+	{
+		const PartitionContactListNode* contact;
+		Inputs inputs;
+		CollideLocAndNormal cinfo;
+		Bool collided;
+		Bool computed;
+	};
+
+	static Inputs inputsOf(const Object& obj, const Object& other);
+	static Bool testNow(const PartitionContactListNode& contact, const Object* obj, const Object* other,
+		Bool includeNonColliding, CollideLocAndNormal& cinfo);
+
+	std::vector<Test> m_tests;
+};
+
+static NarrowPhase theNarrowPhase;
+
+//-----------------------------------------------------------------------------
+NarrowPhase::Inputs NarrowPhase::inputsOf(const Object& obj, const Object& other)
+{
+	Inputs inputs{};
+	std::size_t i = 0;
+	for (const Object* object : {&obj, &other})
+	{
+		const GeometryInfo& geometry = object->getGeometryInfo();
+		const Coord3D* position = object->getPosition();
+		const PhysicsBehavior* physics = object->isKindOf(KINDOF_PROJECTILE) || object->getCrusherLevel() > 0
+			? object->getPhysics() : nullptr;
+		const Coord3D velocity = physics ? *physics->getVelocity() : Coord3D{0.0f, 0.0f, 0.0f};
+		for (Real value : {position->x, position->y, position->z, object->getOrientation(),
+			static_cast<Real>(geometry.getGeomType()), geometry.getMajorRadius(), geometry.getMinorRadius(),
+			geometry.getMaxHeightAbovePosition(), geometry.getMaxHeightBelowPosition(), geometry.getBoundingCircleRadius(),
+			physics ? 1.0f : 0.0f, velocity.x, velocity.y, velocity.z})
+			inputs[i++] = value;
+	}
+	return inputs;
+}
+
+//-----------------------------------------------------------------------------
+Bool NarrowPhase::testNow(const PartitionContactListNode& contact, const Object* obj, const Object* other,
+	Bool includeNonColliding, CollideLocAndNormal& cinfo)
+{
+	return contact.m_obj->friend_collidesWith(contact.m_other, &cinfo, includeNonColliding)
+		|| sweptContact(obj, other, cinfo) || sweptContact(other, obj, cinfo);
+}
+
+//-----------------------------------------------------------------------------
+void NarrowPhase::prepare(const PartitionContactListNode* contacts)
+{
+	m_tests.clear();
+	if (LogicPhase::serial(LogicPhase::Phase::Narrow))
+		return;
+	for (const PartitionContactListNode* contact = contacts; contact; contact = contact->m_next)
+		m_tests.push_back(Test{contact, {}, {}, FALSE, FALSE});
+	if (m_tests.size() < kMinimumContacts)
+	{
+		m_tests.clear();
+		return;
+	}
+	LogicPhase::parallelFor(m_tests.size(), kGrain, [this](std::size_t begin, std::size_t end)
+	{
+		for (std::size_t i = begin; i < end; ++i)
+		{
+			Test& test = m_tests[i];
+			if (!test.contact->m_obj || !test.contact->m_other)
+				continue;
+			const Object* obj = test.contact->m_obj->getObject();
+			const Object* other = test.contact->m_other->getObject();
+			if (GeometryUpgrade::mayHaveCollisionParts(*obj) || GeometryUpgrade::mayHaveCollisionParts(*other))
+				continue;
+			test.inputs = inputsOf(*obj, *other);
+			test.collided = testNow(*test.contact, obj, other, FALSE, test.cinfo);
+			test.computed = TRUE;
+		}
+	});
+}
+
+//-----------------------------------------------------------------------------
+Bool NarrowPhase::collides(std::size_t index, const PartitionContactListNode& contact, const Object* obj, const Object* other,
+	Bool includeNonColliding, CollideLocAndNormal& cinfo) const
+{
+	if (!includeNonColliding && index < m_tests.size() && m_tests[index].computed)
+	{
+		const Test& test = m_tests[index];
+		const Inputs inputs = inputsOf(*obj, *other);
+		if (std::memcmp(inputs.data(), test.inputs.data(), sizeof(inputs)) == 0)
+		{
+			if (LogicPhase::verify())
+			{
+				CollideLocAndNormal serial{};
+				const Bool collided = testNow(contact, obj, other, FALSE, serial);
+				if (collided != test.collided || (collided && std::memcmp(&serial, &test.cinfo, sizeof(serial)) != 0))
+				{
+					fprintf(stderr, "LOGIC VERIFY MISMATCH narrow frame=%u object=%u other=%u\n",
+						TheGameLogic->getFrame(), static_cast<unsigned>(obj->getID()), static_cast<unsigned>(other->getID()));
+					fflush(stderr);
+					RELEASE_CRASH("LOGIC VERIFY MISMATCH narrow");
+				}
+			}
+			cinfo = test.cinfo;
+			return test.collided;
+		}
+	}
+	return testNow(contact, obj, other, includeNonColliding, cinfo);
+}
+
+//-----------------------------------------------------------------------------
+std::vector<UnsignedInt64> PartitionContactList::sortedPairKeys() const
+{
+	std::vector<UnsignedInt64> keys;
+	for (const PartitionContactListNode* contact = m_contactList; contact; contact = contact->m_next)
+		if (contact->m_obj && contact->m_other)
+			keys.push_back(contact->m_orderKey);
+	std::sort(keys.begin(), keys.end());
+	return keys;
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::begin(Int cellCountX, Int cellCountY)
+{
+	m_cellCountX = cellCountX;
+	m_plan.clear(cellCountX * cellCountY, static_cast<std::uint32_t>(TheGameLogic->getObjectIDCounter()) + 1);
+	m_oldCells.clear();
+	m_removed.clear();
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::recordCellsBeforeUpdate(const PartitionData &data)
+{
+	m_oldCells.clear();
+	data.appendTouchedCells(m_oldCells, m_cellCountX);
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::add(const PartitionData &data, Bool updatesCells, Bool collides)
+{
+	if (const Object *object = data.getObject())
+		m_plan.addEntry(static_cast<std::uint32_t>(object->getID()), updatesCells, collides, m_oldCells);
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::removed(const Object &object)
+{
+	m_removed.emplace_back(static_cast<std::uint32_t>(object.getID()), m_plan.size());
+}
+
+//-----------------------------------------------------------------------------
+Bool PartitionGather::removedAfter(std::uint32_t id, std::size_t entry) const
+{
+	for (const auto &[removedId, at] : m_removed)
+		if (removedId == id && entry < at)
+			return TRUE;
+	return FALSE;
+}
+
+//-----------------------------------------------------------------------------
+Bool PartitionGather::gather(Task &task, Scratch &scratch, Bool mayGrow) const
+{
+	const std::uint32_t stamp = ++scratch.stamp;
+	Bool complete = TRUE;
+	task.partnersBegin = scratch.partners.size();
+	m_plan.forEachPartner(task.entry,
+		std::span<const int>(m_finalCells.data() + task.cellsBegin, task.cellsEnd - task.cellsBegin),
+		[this](int index, auto &&visit)
+		{
+			PartitionCell *cell = ThePartitionManager->getCellAt(index % m_cellCountX, index / m_cellCountX);
+			for (CellAndObjectIntersection *coi = cell->getFirstCoiInCell(); coi; coi = coi->getNextCoi())
+				if (const Object *object = coi->getModule()->getObject())
+					visit(static_cast<std::uint32_t>(object->getID()));
+		},
+		[&](std::uint32_t id)
+		{
+			if (id >= scratch.visited.size())
+				complete = FALSE;
+			else if (scratch.visited[id] != stamp)
+			{
+				scratch.visited[id] = stamp;
+				if (!mayGrow && scratch.partners.size() == scratch.partners.capacity())
+					complete = FALSE;
+				else
+					scratch.partners.push_back(id);
+			}
+		});
+	task.partnersEnd = scratch.partners.size();
+	return complete;
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::run(PartitionContactList &contacts)
+{
+	m_tasks.clear();
+	m_finalCells.clear();
+	for (std::size_t entry = 0; entry < m_plan.size(); ++entry)
+	{
+		if (!m_plan.collides(entry))
+			continue;
+		const Object *object = TheGameLogic->findObjectByID(static_cast<ObjectID>(m_plan.module(entry)));
+		const PartitionData *data = object ? object->friend_getConstPartitionData() : nullptr;
+		if (!data)
+			continue;
+		Task task{entry, m_finalCells.size(), 0, 0, 0, 0, FALSE};
+		data->appendTouchedCells(m_finalCells, m_cellCountX);
+		task.cellsEnd = m_finalCells.size();
+		m_tasks.push_back(task);
+	}
+
+	const std::size_t ids = static_cast<std::size_t>(TheGameLogic->getObjectIDCounter()) + 1;
+	for (Scratch &scratch : m_scratch)
+	{
+		scratch.partners.clear();
+		scratch.partners.reserve(m_capacity);
+		if (scratch.visited.size() < ids)
+			scratch.visited.resize(ids + ids / 2, 0u);
+	}
+
+	LogicPhase::parallelFor(m_tasks.size(), kGrain, [this](std::size_t begin, std::size_t end)
+	{
+		const std::size_t slot = JobPool::slot();
+		for (std::size_t i = begin; i < end; ++i)
+		{
+			m_tasks[i].slot = slot;
+			m_tasks[i].complete = gather(m_tasks[i], m_scratch[slot], FALSE);
+		}
+	});
+
+	std::size_t collected = 0;
+	Bool overflowed = FALSE;
+	for (Task &task : m_tasks)
+	{
+		Scratch &scratch = m_scratch[task.slot];
+		collected += task.partnersEnd - task.partnersBegin;
+		Scratch grown;
+		const Scratch *source = &scratch;
+		if (!task.complete)
+		{
+			overflowed = TRUE;
+			grown.visited.resize(ids, 0u);
+			gather(task, grown, TRUE);
+			source = &grown;
+		}
+
+		const std::uint32_t self = m_plan.module(task.entry);
+		Object *object = TheGameLogic->findObjectByID(static_cast<ObjectID>(self));
+		if (!object || !object->friend_getPartitionData() || removedAfter(self, task.entry))
+			continue;
+		for (std::size_t i = task.partnersBegin; i < task.partnersEnd; ++i)
+		{
+			const std::uint32_t id = source->partners[i];
+			Object *other = TheGameLogic->findObjectByID(static_cast<ObjectID>(id));
+			if (other && other->friend_getPartitionData() && !removedAfter(id, task.entry))
+				contacts.addToContactList(object->friend_getPartitionData(), other->friend_getPartitionData());
+		}
+	}
+	if (overflowed || collected * 2 > m_capacity)
+		m_capacity = std::max(m_capacity, collected) * 2;
+}
+
+//-----------------------------------------------------------------------------
+void PartitionGather::release()
+{
+	m_plan = {};
+	m_oldCells = {};
+	m_finalCells = {};
+	m_tasks = {};
+	m_removed = {};
+	m_scratch = {};
+	m_capacity = kInitialCapacity;
+}
+
+//-----------------------------------------------------------------------------
 void PartitionContactList::processContactList()
 {
 	if (m_contactList && m_contactList->m_next)
@@ -2585,7 +2987,10 @@ void PartitionContactList::processContactList()
 			contacts[i - 1].second->m_next = contacts[i].second;
 		contacts.back().second->m_next = nullptr;
 	}
-	for (PartitionContactListNode* cd = m_contactList; cd; cd = cd->m_next)
+	NarrowPhase& narrow = theNarrowPhase;
+	narrow.prepare(m_contactList);
+	std::size_t index = 0;
+	for (PartitionContactListNode* cd = m_contactList; cd; cd = cd->m_next, ++index)
 	{
 		if (cd->m_obj == nullptr || cd->m_other == nullptr)
 			continue;
@@ -2601,50 +3006,7 @@ void PartitionContactList::processContactList()
 		// we know that their partitions overlap; determine if they REALLY collide
 		// before proceeding...
 		CollideLocAndNormal cinfo;
-		Bool collided = cd->m_obj->friend_collidesWith(cd->m_other, &cinfo, deflected != nullptr);
-		if (!collided)
-		{
-			const auto sweptHit = [&](const Object* mover, const Object* target) -> Bool
-			{
-				if (!mover->isKindOf(KINDOF_PROJECTILE) && mover->getCrusherLevel() <= 0)
-					return FALSE;
-				const PhysicsBehavior* phys = mover->getPhysics();
-				if (!phys)
-					return FALSE;
-				const Coord3D* vel = phys->getVelocity();
-				const Real stepSqr = vel->x * vel->x + vel->y * vel->y;
-				const Real moverRadius = mover->getGeometryInfo().getBoundingCircleRadius();
-				if (stepSqr <= moverRadius * moverRadius)
-					return FALSE;
-				const Coord3D* endPos = mover->getPosition();
-				const Coord3D* targetPos = target->getPosition();
-				const Real startX = endPos->x - vel->x;
-				const Real startY = endPos->y - vel->y;
-				const Real t = std::clamp(((targetPos->x - startX) * vel->x + (targetPos->y - startY) * vel->y) / stepSqr, 0.0f, 1.0f);
-				const Real closestX = startX + vel->x * t;
-				const Real closestY = startY + vel->y * t;
-				const Real dx = targetPos->x - closestX;
-				const Real dy = targetPos->y - closestY;
-				const Real radiusSum = moverRadius + target->getGeometryInfo().getBoundingCircleRadius();
-				if (dx * dx + dy * dy > radiusSum * radiusSum)
-					return FALSE;
-				const Real closestZ = (endPos->z - vel->z) + vel->z * t;
-				const Real dzRaw = targetPos->z - closestZ;
-				const Real dz = dzRaw < 0.0f ? -dzRaw : dzRaw;
-				if (dz > mover->getGeometryInfo().getMaxHeightAbovePosition() + target->getGeometryInfo().getMaxHeightAbovePosition() + 10.0f)
-					return FALSE;
-				cinfo.loc.x = closestX;
-				cinfo.loc.y = closestY;
-				cinfo.loc.z = closestZ;
-				cinfo.normal.x = dx;
-				cinfo.normal.y = dy;
-				cinfo.normal.z = 0.0f;
-				cinfo.normal.normalize();
-				return TRUE;
-			};
-			collided = sweptHit(obj, other) || sweptHit(other, obj);
-		}
-		if (!collided)
+		if (!narrow.collides(index, *cd, obj, other, deflected != nullptr, cinfo))
 			continue;
 		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::TouchingPairs);
 
@@ -2849,6 +3211,7 @@ void PartitionManager::reset()
 void PartitionManager::shutdown()
 {
 	m_cellVersions.reset(0, 0);
+	thePartitionGather.release();
 	TargetScanPrefetch::reset();
 	m_updatedSinceLastReset = false;
 	removeAllDirtyModules();
@@ -2914,6 +3277,14 @@ void PartitionManager::update()
 
 		PartitionContactList ctList;
 		TheContactList = &ctList;
+		const Bool plannedGather = !restoring && !LogicPhase::serial(LogicPhase::Phase::Gather);
+		PartitionContactList interleavedList;
+		if (plannedGather)
+		{
+			thePartitionGather.begin(m_cellCountX, m_cellCountY);
+			if (LogicPhase::verify())
+				TheVerifyContactList = &interleavedList;
+		}
 		while (m_dirtyModules)
 		{
 #ifdef INTENSE_DEBUG
@@ -2936,14 +3307,37 @@ void PartitionManager::update()
 			if (updateEm)
 			{
 				PROFILER_SECTION_NAME("Partition::updateCellsTouched");
+				if (plannedGather)
+					thePartitionGather.recordCellsBeforeUpdate(*dirty);
 				dirty->friend_updateCellsTouched();
 			}
 
-			if (!restoring && collideEm && !dirty->getObject()->isKindOf(KINDOF_IMMOBILE))
+			const Bool collides = !restoring && collideEm && !dirty->getObject()->isKindOf(KINDOF_IMMOBILE);
+			if (plannedGather)
+			{
+				thePartitionGather.add(*dirty, updateEm, collides);
+				if (collides && TheVerifyContactList)
+					dirty->addPossibleCollisions(TheVerifyContactList);
+			}
+			else if (collides)
 			{
 				PROFILER_SECTION_NAME("Partition::addPossibleCollisions");
 				dirty->addPossibleCollisions(&ctList);
 			}
+		}
+
+		if (plannedGather)
+		{
+			PROFILER_SECTION_NAME("Partition::addPossibleCollisions");
+			thePartitionGather.run(ctList);
+			if (TheVerifyContactList && ctList.sortedPairKeys() != TheVerifyContactList->sortedPairKeys())
+			{
+				fprintf(stderr, "LOGIC VERIFY MISMATCH gather frame=%u pairs=%d interleaved=%d\n", TheGameLogic->getFrame(),
+					static_cast<Int>(ctList.sortedPairKeys().size()), static_cast<Int>(TheVerifyContactList->sortedPairKeys().size()));
+				fflush(stderr);
+				RELEASE_CRASH("LOGIC VERIFY MISMATCH gather");
+			}
+			TheVerifyContactList = nullptr;
 		}
 
 		{
