@@ -31,7 +31,6 @@
 #include "Common/Snapshot.h"
 #include "Common/Money.h"
 #include "GameNetwork/NetworkDefs.h"
-#include "GameNetwork/FirewallHelper.h"
 
 enum SlotState CPP_11(: Int)
 {
@@ -98,8 +97,6 @@ public:
 	void setPort( UnsignedShort port ) { m_port = port; }
 	UnsignedShort getPort() const { return m_port; }
 
-	void setNATBehavior( FirewallHelperClass::FirewallBehaviorType NATBehavior) { m_NATBehavior = NATBehavior; }
-	FirewallHelperClass::FirewallBehaviorType getNATBehavior() const { return m_NATBehavior; }
 	friend class RetailTestSwitches;
 
 	void saveOriginalSetup();
@@ -146,7 +143,6 @@ protected:
 	UnicodeString m_name;															///< Only valid for human players
 	UnsignedInt m_IP;																	///< Only valid for human players in LAN/WOL
 	UnsignedShort m_port;															///< Only valid for human players in LAN/WOL
-	FirewallHelperClass::FirewallBehaviorType m_NATBehavior;	///< The NAT behavior for this slot's player.
 	UnsignedInt m_lastFrameInGame;	// only valid for human players
 	Bool m_disconnected;						// only valid for human players
 	AsciiString m_createAHeroConfig;

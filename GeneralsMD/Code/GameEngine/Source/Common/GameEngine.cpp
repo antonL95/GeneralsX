@@ -114,9 +114,6 @@
 #include "GameClient/FXList.h"
 #include "GameClient/GameClient.h"
 
-#ifdef SAGE_USE_NGMP
-#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
-#endif
 #include "GameClient/Keyboard.h"
 #include "GameClient/Shell.h"
 #include "GameClient/GameText.h"
@@ -133,9 +130,7 @@
 
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameInfo.h"
-#include "GameNetwork/WOLBrowser/WebBrowser.h"
 #include "GameNetwork/LANAPI.h"
-#include "GameNetwork/GameSpy/GameResultsThread.h"
 
 #include "Common/version.h"
 #include <cstdio>
@@ -439,11 +434,7 @@ GameEngine::~GameEngine()
 //	delete TheShell;
 //	TheShell = nullptr;
 
-	TheGameResultsQueue->endThreads();
 
-#ifdef SAGE_USE_NGMP
-	NGMP_OnlineServicesManager::getInstance().shutdown();
-#endif
 
 	// TheSuperHackers @fix helmutbuhler 03/06/2025
 	// Reset all subsystems before deletion to prevent crashing due to cross dependencies.
@@ -937,12 +928,6 @@ void GameEngine::init()
 		initSubsystem(TheGameClient,"TheGameClient", createGameClient(), nullptr);
 		TheNameKeyGenerator->dumpIfRequested("gameClient");
 
-#ifdef SAGE_USE_NGMP
-		if (!TheGlobalData->m_headless)
-		{
-			NGMP_OnlineServicesManager::getInstance().init();
-		}
-#endif
 
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
@@ -1015,8 +1000,6 @@ void GameEngine::init()
 		initSubsystem(TheGameStateMap,"TheGameStateMap", MSGNEW("GameEngineSubsystem") GameStateMap, nullptr );
 		initSubsystem(TheGameState,"TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr );
 
-		// Create the interface for sending game results
-		initSubsystem(TheGameResultsQueue,"TheGameResultsQueue", GameResultsInterface::createNewGameResultsInterface(), nullptr);
 		RetailINIStartup::preprocessSubsystem("TheLivingWorldBuildingTemplateStore");
 		CreateAHeroSystem::load();
 		for (const char* name : {
@@ -1029,7 +1012,6 @@ void GameEngine::init()
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
-	snprintf(Buf, ARRAY_SIZE(Buf), "----------------------------------------------------------------------------After TheGameResultsQueue = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64)));
   startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
 	DEBUG_LOG(("%s", Buf));////////////////////////////////////////////////////////////////////////////
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
@@ -1394,12 +1376,6 @@ void GameEngine::update()
 					TheNetwork->UPDATE();
 				}
 
-#ifdef SAGE_USE_NGMP
-				if (!TheGlobalData->m_headless)
-				{
-					NGMP_OnlineServicesManager::getInstance().update();
-				}
-#endif
 			}
 		}
 

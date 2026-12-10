@@ -56,18 +56,10 @@ if(SAGE_USE_SDL3)
 endif()
 
 include(cmake/config.cmake)
-include(cmake/gamespy.cmake)
 include(cmake/lzhl.cmake)
 include(cmake/stb.cmake)
 
 include(cmake/miniaudio.cmake)
-
-# GeneralsX @feature BenderAI 21/04/2026 libcurl for in-game update checker (SAGE_UPDATE_CHECK builds)
-# curl.cmake is self-guarded with if(SAGE_UPDATE_CHECK), so always safe to include.
-include(cmake/curl.cmake)
-
-# GeneralsX @feature GeneralsOnline NGMP protocol dependency setup
-include(cmake/ngmp.cmake)
 
 # GeneralsX @feature fbraz 03/05/2026 Phase 4: Deterministic math library integration
 # gamemath.cmake integrates fdlibm-based GameMath for cross-platform replay validation.

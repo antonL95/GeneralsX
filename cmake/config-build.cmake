@@ -11,13 +11,6 @@ option(RTS_BUILD_OPTION_RT_ACCESS_RECORDER "Enable render-thread logic/draw acce
 option(SAGE_USE_SDL3 "Use SDL3 for windowing/input (Linux/macOS)" OFF)
 option(SAGE_USE_MINIAUDIO "Use MiniAudio for audio backend (Linux/macOS)" ON)
 
-# GeneralsX @feature BenderAI 21/04/2026 In-game update checker via GitHub Releases API (SDL3+libcurl builds only)
-# Default ON when SDL3 is enabled, but only if the user has not explicitly set SAGE_UPDATE_CHECK.
-# An explicit -DSAGE_UPDATE_CHECK=OFF on the cmake command line is always respected.
-if(NOT DEFINED CACHE{SAGE_UPDATE_CHECK})
-    set(SAGE_UPDATE_CHECK "${SAGE_USE_SDL3}" CACHE BOOL "Enable in-game update check via GitHub Releases API")
-endif()
-
 option(RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS/Linux, requires SDL3)" ON)
 option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF)
 option(RTS_BUILD_OPTION_BENCHMARKS "Build the benchmarks." OFF)
@@ -36,7 +29,6 @@ add_feature_info(DeepCRC RTS_BUILD_OPTION_DEEP_CRC "Enable deep CRC snapshots on
 add_feature_info(RTAccessRecorder RTS_BUILD_OPTION_RT_ACCESS_RECORDER "Enable render-thread logic/draw access recorder")
 add_feature_info(SDL3Windowing SAGE_USE_SDL3 "Using SDL3 for windowing (Linux/macOS)")
 add_feature_info(MiniAudioAudio SAGE_USE_MINIAUDIO "Using MiniAudio for audio (Linux/macOS - Primary)")
-add_feature_info(UpdateCheck SAGE_UPDATE_CHECK "In-game update check via GitHub Releases API")
 add_feature_info(SagePatch RTS_BUILD_OPTION_SAGE_PATCH "Build SagePatch QoL extras (macOS)")
 add_feature_info(Tests RTS_BUILD_OPTION_TESTS "Building the unit tests")
 add_feature_info(Benchmarks RTS_BUILD_OPTION_BENCHMARKS "Building the benchmarks")
@@ -83,20 +75,6 @@ endif()
 if(SAGE_USE_MINIAUDIO)
     target_compile_definitions(core_config INTERFACE SAGE_USE_MINIAUDIO)
     message(STATUS "MiniAudio audio backend enabled")
-endif()
-
-# GeneralsX @feature BenderAI 21/04/2026 Update check compile definition
-if(SAGE_UPDATE_CHECK)
-    target_compile_definitions(core_config INTERFACE SAGE_UPDATE_CHECK)
-    message(STATUS "In-game update checker enabled")
-endif()
-
-# GeneralsX @feature GeneralsOnline NGMP protocol option
-option(SAGE_USE_NGMP "Use NGMP (GeneralsOnline) multiplayer protocol" ON)
-add_feature_info(NGMPProtocol SAGE_USE_NGMP "Using NGMP multiplayer protocol (GeneralsOnline)")
-
-if(SAGE_USE_NGMP)
-    target_compile_definitions(core_config INTERFACE SAGE_USE_NGMP)
 endif()
 
 if(SAGE_USE_GLM)

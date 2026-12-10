@@ -96,8 +96,6 @@
 
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameInfo.h"
-#include "GameNetwork/GameSpyOverlay.h"
-#include "GameNetwork/GameSpy/BuddyThread.h"
 
 #include "WW3D2/ww3d.h"
 
@@ -3309,8 +3307,6 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			{
 				ToggleDiplomacy( FALSE );
 			}
-			else if( TheShell && TheShell->isShellActive() && TheGameSpyBuddyMessageQueue)
-				GameSpyToggleOverlay(GSOVERLAY_BUDDY);
 			disp = DESTROY_MESSAGE;
 			break;
 

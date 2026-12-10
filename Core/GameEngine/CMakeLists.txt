@@ -25,7 +25,6 @@ set(GAMEENGINE_SRC
     Include/Common/crc.h
     Include/Common/CRCDebug.h
 #    Include/Common/CriticalSection.h
-#    Include/Common/CustomMatchPreferences.h
     Include/Common/DamageFX.h
 #    Include/Common/DataChunk.h
     Include/Common/Debug.h
@@ -54,7 +53,6 @@ set(GAMEENGINE_SRC
     Include/Common/GameMemoryNull.inl
     Include/Common/GameMusic.h
     Include/Common/GameSounds.h
-#    Include/Common/GameSpyMiscPreferences.h
 #    Include/Common/GameState.h
 #    Include/Common/GameStateMap.h
     Include/Common/GameType.h
@@ -62,7 +60,6 @@ set(GAMEENGINE_SRC
 #    Include/Common/Geometry.h
 #    Include/Common/GlobalData.h
 #    Include/Common/Handicap.h
-#    Include/Common/IgnorePreferences.h
     Include/Common/INI.h
     Include/Common/SpecialPowerINI.h
     Include/GameLogic/RetailGuardSave.h
@@ -154,7 +151,6 @@ set(GAMEENGINE_SRC
     Include/Common/ScriptedModelConditions.inc
 #    Include/Common/INIException.h
 #    Include/Common/KindOf.h
-#    Include/Common/LadderPreferences.h
     Include/Common/Language.h
 #    Include/Common/LatchRestore.h
 #    Include/Common/List.h
@@ -186,7 +182,6 @@ set(GAMEENGINE_SRC
 #    Include/Common/PlayerTemplate.h
     Include/Common/PlayerTemplateRules.h
 #    Include/Common/ProductionPrerequisite.h
-#    Include/Common/QuickmatchPreferences.h
 #    Include/Common/QuotedPrintable.h
     Include/Common/Radar.h
     Include/Common/RAMFile.h
@@ -252,7 +247,6 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Drawable.h
 #    Include/GameClient/DrawableInfo.h
     Include/GameClient/DrawGroupInfo.h
-    Include/GameClient/EstablishConnectionsMenu.h
 #    Include/GameClient/Eva.h
     Include/GameClient/ExtendedMessageBox.h
 #    Include/GameClient/FontDesc.h
@@ -517,31 +511,12 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/Connection.h
     Include/GameNetwork/ConnectionManager.h
     Include/GameNetwork/DisconnectManager.h
-    Include/GameNetwork/DownloadManager.h
     Include/GameNetwork/FileTransfer.h
-    Include/GameNetwork/FirewallHelper.h
     Include/GameNetwork/FrameData.h
     Include/GameNetwork/FrameDataManager.h
     Include/GameNetwork/FrameMetrics.h
     Include/GameNetwork/GameInfo.h
     Include/GameNetwork/GameMessageParser.h
-    Include/GameNetwork/GameSpy/BuddyDefs.h
-    Include/GameNetwork/GameSpy/BuddyThread.h
-    Include/GameNetwork/GameSpy/GameResultsThread.h
-    Include/GameNetwork/GameSpy/GSConfig.h
-    Include/GameNetwork/GameSpy/LadderDefs.h
-    Include/GameNetwork/GameSpy/LobbyUtils.h
-    Include/GameNetwork/GameSpy/MainMenuUtils.h
-    Include/GameNetwork/GameSpy/PeerDefs.h
-    Include/GameNetwork/GameSpy/PeerDefsImplementation.h
-    Include/GameNetwork/GameSpy/PeerThread.h
-    Include/GameNetwork/GameSpy/PersistentStorageDefs.h
-    Include/GameNetwork/GameSpy/PersistentStorageThread.h
-    Include/GameNetwork/GameSpy/PingThread.h
-    Include/GameNetwork/GameSpy/StagingRoomGameInfo.h
-    Include/GameNetwork/GameSpy/ThreadUtils.h
-    Include/GameNetwork/GameSpyOverlay.h
-    Include/GameNetwork/GameSpyThread.h
 #    Include/GameNetwork/GUIUtil.h
     Include/GameNetwork/IPEnumeration.h
     Include/GameNetwork/LANAPI.h
@@ -549,7 +524,6 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/LANGameInfo.h
     Include/GameNetwork/LANInterfaceDevice.h
     Include/GameNetwork/LANPlayer.h
-    Include/GameNetwork/NAT.h
     Include/GameNetwork/NetCommandList.h
     Include/GameNetwork/NetCommandMsg.h
     Include/GameNetwork/NetCommandRef.h
@@ -559,12 +533,9 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetworkDefs.h
     Include/GameNetwork/NetworkInterface.h
     Include/GameNetwork/networkutil.h
-    Include/GameNetwork/RankPointValue.h
     Include/GameNetwork/Transport.h
     Include/GameNetwork/udp.h
     Include/GameNetwork/User.h
-    Include/GameNetwork/WOLBrowser/FEBDispatch.h
-    Include/GameNetwork/WOLBrowser/WebBrowser.h
     Include/Precompiled/PreRTS.h
     Source/Common/AddonCompat.cpp
     Source/Common/Audio/AudioEventRTS.cpp
@@ -809,7 +780,6 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarRetailPowers.cpp
     Source/GameClient/GUI/ControlBar/ControlBarRetailRadial.cpp
 #    Source/GameClient/GUI/DisconnectMenu/DisconnectMenu.cpp
-    Source/GameClient/GUI/EstablishConnectionsMenu/EstablishConnectionsMenu.cpp
     Source/GameClient/GUI/Gadget/GadgetCheckBox.cpp
     Source/GameClient/GUI/Gadget/GadgetComboBox.cpp
     Source/GameClient/GUI/Gadget/GadgetHorizontalSlider.cpp
@@ -838,8 +808,6 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/GUICallbacks/Menus/CreditsMenu.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/DifficultySelect.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/DisconnectWindow.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/DownloadMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/EstablishConnectionsWindow.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/GameInfoWindow.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/KeyboardOptionsMenu.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/LanGameOptionsMenu.cpp
@@ -849,11 +817,6 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/GUICallbacks/Menus/MapSelectMenu.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/NetworkDirectConnect.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/OptionsMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/PopupCommunicator.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/PopupHostGame.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/PopupJoinGame.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/PopupLadderSelect.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/PopupPlayerInfo.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/PopupReplay.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/PopupSaveLoad.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/QuitMenu.cpp
@@ -862,19 +825,6 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/GUICallbacks/Menus/SinglePlayerMenu.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/SkirmishGameOptionsMenu.cpp
 #    Source/GameClient/GUI/GUICallbacks/Menus/SkirmishMapSelectMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLBuddyOverlay.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLCustomScoreScreen.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLGameSetupMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLLadderScreen.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLLobbyMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLLocaleSelectPopup.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLLoginMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLMapSelectMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLMessageWindow.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLQMScoreScreen.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLQuickMatchMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLStatusMenu.cpp
-#    Source/GameClient/GUI/GUICallbacks/Menus/WOLWelcomeMenu.cpp
     Source/GameClient/GUI/GUICallbacks/MessageBox.cpp
     Source/GameClient/GUI/GUICallbacks/ReplayControls.cpp
     Source/GameClient/GUI/GUICallbacks/SaveLoadFeedback.cpp
@@ -1093,35 +1043,18 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Connection.cpp
     Source/GameNetwork/ConnectionManager.cpp
     Source/GameNetwork/DisconnectManager.cpp
-    Source/GameNetwork/DownloadManager.cpp
     Source/GameNetwork/FileTransfer.cpp
-    Source/GameNetwork/FirewallHelper.cpp
     Source/GameNetwork/FrameData.cpp
     Source/GameNetwork/FrameDataManager.cpp
     Source/GameNetwork/FrameMetrics.cpp
     Source/GameNetwork/GameInfo.cpp
     Source/GameNetwork/GameMessageParser.cpp
-    Source/GameNetwork/GameSpy/Chat.cpp
-    Source/GameNetwork/GameSpy/GSConfig.cpp
-    Source/GameNetwork/GameSpy/LadderDefs.cpp
-    Source/GameNetwork/GameSpy/LobbyUtils.cpp
-    Source/GameNetwork/GameSpy/MainMenuUtils.cpp
-    Source/GameNetwork/GameSpy/PeerDefs.cpp
-    Source/GameNetwork/GameSpy/StagingRoomGameInfo.cpp
-    Source/GameNetwork/GameSpy/Thread/BuddyThread.cpp
-    Source/GameNetwork/GameSpy/Thread/GameResultsThread.cpp
-    Source/GameNetwork/GameSpy/Thread/PeerThread.cpp
-    Source/GameNetwork/GameSpy/Thread/PersistentStorageThread.cpp
-    Source/GameNetwork/GameSpy/Thread/PingThread.cpp
-    Source/GameNetwork/GameSpy/Thread/ThreadUtils.cpp
-    Source/GameNetwork/GameSpyOverlay.cpp
 #    Source/GameNetwork/GUIUtil.cpp
     Source/GameNetwork/IPEnumeration.cpp
     Source/GameNetwork/LANAPI.cpp
     Source/GameNetwork/LANAPICallbacks.cpp
     Source/GameNetwork/LANAPIhandlers.cpp
     Source/GameNetwork/LANGameInfo.cpp
-    Source/GameNetwork/NAT.cpp
     Source/GameNetwork/NetCommandList.cpp
     Source/GameNetwork/NetCommandMsg.cpp
     Source/GameNetwork/NetCommandRef.cpp
@@ -1134,7 +1067,6 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Transport.cpp
     Source/GameNetwork/udp.cpp
     Source/GameNetwork/User.cpp
-    Source/GameNetwork/WOLBrowser/WebBrowser.cpp
     Source/Precompiled/PreRTS.cpp
 )
 
@@ -1201,16 +1133,5 @@ target_link_libraries(corei_gameengine_public INTERFACE
     corei_platform
     d3d8lib
     deps_dbghelp
-    gamespy::gamespy
 )
 
-# GeneralsX @feature BenderAI 21/04/2026 UpdateChecker shared implementation (SAGE_UPDATE_CHECK builds only)
-# Compiled into both g_gameengine and z_gameengine via INTERFACE source propagation.
-# SDL3::SDL3 is added as a public dependency so that MainMenu.cpp (which calls SDL_OpenURL)
-# can find SDL3/SDL.h even though gameengine does not otherwise depend on the device layer.
-if(SAGE_UPDATE_CHECK)
-    target_sources(corei_gameengine_private INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Source/Common/UpdateChecker.cpp
-    )
-    target_link_libraries(corei_gameengine_public INTERFACE CURL::libcurl SDL3::SDL3)
-endif()

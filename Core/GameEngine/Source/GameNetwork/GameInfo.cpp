@@ -46,12 +46,66 @@
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameLogic/CreateAHeroSystem.h"
-#include "GameNetwork/GameSpy/ThreadUtils.h"
-#include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
 #include "GameNetwork/LANAPI.h"						// for testing packet size
 #include "GameNetwork/LANAPICallbacks.h"	// for testing packet size
 #include "WWLib/strtok_r.h"
 #include "WWLib/utf8.h"
+#include "WWLib/utf8.h"
+
+static std::wstring MultiByteToWideCharSingleLine( const char *orig )
+{
+	const size_t srcLen = strlen(orig);
+	const size_t dstLen = Utf8_To_Wide_Len(orig, srcLen);
+	if (dstLen == 0)
+		return std::wstring();
+	std::wstring ret;
+	if (dstLen == UTF8_INVALID)
+	{
+		ret.resize(srcLen);
+		for (size_t i = 0; i < srcLen; ++i)
+		{
+			ret[i] = (WideChar)(unsigned char)orig[i];
+		}
+	}
+	else
+	{
+		ret.resize(dstLen);
+		Utf8_To_Wide(&ret[0], dstLen, orig, srcLen);
+	}
+	WideChar *c = nullptr;
+	do
+	{
+		c = wcschr(&ret[0], L'\n');
+		if (c)
+		{
+			*c = L' ';
+		}
+	}
+	while ( c != nullptr );
+	do
+	{
+		c = wcschr(&ret[0], L'\r');
+		if (c)
+		{
+			*c = L' ';
+		}
+	}
+	while ( c != nullptr );
+
+	return ret;
+}
+
+static std::string WideCharStringToMultiByte( const WideChar *orig )
+{
+	const size_t srcLen = wcslen(orig);
+	const size_t dstLen = Wide_To_Utf8_Len(orig, srcLen);
+	if (dstLen == 0)
+		return std::string();
+	std::string ret;
+	ret.resize(dstLen);
+	Wide_To_Utf8(&ret[0], dstLen, orig, srcLen);
+	return ret;
+}
 
 
 
@@ -78,7 +132,6 @@ void GameSlot::reset()
 	m_startPos = -1;
 	m_playerTemplate = -1;
 	m_teamNumber = -1;
-	m_NATBehavior = FirewallHelperClass::FIREWALL_TYPE_SIMPLE;
 	m_lastFrameInGame = 0;
 	m_disconnected = FALSE;
 	m_IP = 0;
@@ -219,11 +272,6 @@ void GameSlot::setState( SlotState state, UnicodeString name, UnsignedInt IP )
 		m_startPos = -1;
 		m_playerTemplate = -1;
 		m_teamNumber = -1;
-
-		if (state == SLOT_OPEN && TheGameSpyGame && TheGameSpyGame->getConstSlot(0) == this)
-		{
-			DEBUG_CRASH(("Game Is Hosed!"));
-		}
 	}
 	if (state == SLOT_PLAYER)
 	{
@@ -1055,13 +1103,12 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		if (slot && slot->isHuman())
 		{
 			AsciiString tmp;  //all this data goes after name
-			tmp.format( ",%X,%d,%c%c,%d,%d,%d,%d,%d:",
+			tmp.format( ",%X,%d,%c%c,%d,%d,%d,%d:",
 				slot->getIP(), slot->getPort(),
 				(slot->isAccepted()?'T':'F'),
 				(slot->hasMap()?'T':'F'),
 				slot->getColor(), slot->getPlayerTemplate(),
-				slot->getStartPos(), slot->getTeamNumber(),
-				slot->getNATBehavior() );
+				slot->getStartPos(), slot->getTeamNumber() );
 
 			str.format( "H%s%s", playerNames[i].str(), tmp.str() );
 		}
@@ -1546,24 +1593,6 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 							}
 							newSlot[i].setTeamNumber(team);
 							//DEBUG_LOG(("ParseAsciiStringToGameInfo - team number is %d", team));
-
-							// Read the NAT behavior
-							slotValue = strtok_r(nullptr, ",",&slotPos);
-							if (slotValue.isEmpty())
-							{
-								optionsOk = false;
-								DEBUG_LOG(("ParseAsciiStringToGameInfo - NAT behavior is empty, quitting"));
-								break;
-							}
-							FirewallHelperClass::FirewallBehaviorType NATType = (FirewallHelperClass::FirewallBehaviorType)atoi(slotValue.str());
-							if ((NATType < FirewallHelperClass::FIREWALL_MIN) ||
-									(NATType > FirewallHelperClass::FIREWALL_MAX)) {
-								optionsOk = false;
-								DEBUG_LOG(("ParseAsciiStringToGameInfo - NAT behavior is invalid, quitting"));
-								break;
-							}
-							newSlot[i].setNATBehavior(NATType);
-							DEBUG_LOG(("ParseAsciiStringToGameInfo - NAT behavior is %X", NATType));
 						}
 						break;
 						case 'C':

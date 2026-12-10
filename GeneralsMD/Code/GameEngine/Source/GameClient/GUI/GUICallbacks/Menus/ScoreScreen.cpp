@@ -59,7 +59,6 @@
 #include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
-#include "Common/GameSpyMiscPreferences.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
@@ -92,25 +91,10 @@
 #include "GameClient/CampaignManager.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/VideoPlayer.h"
-#include "GameNetwork/GameSpy/PeerDefs.h"
-#include "GameNetwork/GameSpy/GameResultsThread.h"
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/LANAPICallbacks.h"
-#include "GameNetwork/GameSpyOverlay.h"
-#include "GameNetwork/GameSpy/BuddyThread.h"
-#include "GameNetwork/GameSpy/PersistentStorageThread.h"
 #include "GameClient/InGameUI.h"
 
-#if defined(SAGE_USE_NGMP)
-#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_LobbyInterface.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_StatsInterface.h"
-#include "GameNetwork/GeneralsOnline/NGMPGame.h"
-#include "GameNetwork/GeneralsOnline/NGMP_interfaces.h"
-#include "GameNetwork/GeneralsOnline/NGMP_Helpers.h"
-#include <cinttypes>
-extern NGMPGame* TheNGMPGame;
-#endif
 
 
 //-----------------------------------------------------------------------------
@@ -162,7 +146,6 @@ static WindowLayout *s_blankLayout = nullptr;
 
 void initSkirmish();
 void initLANMultiPlayer();
-void initInternetMultiPlayer();
 void initReplayMultiPlayer();
 void initReplaySinglePlayer();
 void grabMultiPlayerInfo();
@@ -174,7 +157,6 @@ enum {
 	SCORESCREEN_SINGLEPLAYER = 0,
 	SCORESCREEN_SKIRMISH,
 	SCORESCREEN_LAN,
-	SCORESCREEN_INTERNET,
 	SCORESCREEN_REPLAY
 	};
 static Int screenType;
@@ -250,10 +232,6 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 	//Play music after subsystems get reset including the audio...
 	g_playMusic = TRUE;
 
-	if (TheGameSpyInfo)
-	{
-		DEBUG_LOG(("ScoreScreenInit(): TheGameSpyInfo->stuff(%s/%s/%s)", TheGameSpyInfo->getLocalBaseName().str(), TheGameSpyInfo->getLocalEmail().str(), TheGameSpyInfo->getLocalPassword().str()));
-	}
 
 	DontShowMainMenu = TRUE; //KRIS
 	buttonIsFinishCampaign = FALSE;
@@ -322,12 +300,7 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 	}
 	else
 	{
-		if(TheGameLogic->isInInternetGame())
-		{
-			initInternetMultiPlayer();
-			TheTransitionHandler->setGroup("ScoreScreenShow");
-		}
-		else if( TheGameLogic->isInLanGame())
+		if( TheGameLogic->isInLanGame())
 		{
 			initLANMultiPlayer();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
@@ -556,27 +529,7 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 							startNextCampaignGame();
 						}
 					}
-					else if (screenType == SCORESCREEN_INTERNET)
-					{
-#if defined(SAGE_USE_NGMP)
-						NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
-						if (pLobbyInterface != nullptr)
-						{
-							uint64_t currentMatchID = pLobbyInterface->GetCurrentMatchID();
-
-							if (currentMatchID != 0)
-							{
-								std::string strMatchURL = NGMP::GetMatchViewURL(currentMatchID);
-								NGMP::OpenURL(strMatchURL);
-							}
-						}
-#endif
-					}
 				}
-			}
-			else if ( controlID == buttonBuddiesID )
-			{
-				GameSpyToggleOverlay( GSOVERLAY_BUDDY );
 			}
 			else if ( controlID == buttonSaveReplayID )
 			{
@@ -603,38 +556,6 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 						TheLAN->RequestPlayerChat(txtInput);
 					}
 					//add the gamespy chat request here
-			}
-			for(Int i = 0; i < MAX_SLOTS; ++i)
-			{
-				AsciiString name;
-				name.format("ScoreScreen.wnd:ButtonAdd%d", i);
-				if( controlID == TheNameKeyGenerator->nameToKey(name))
-				{
-					Bool notBuddy = TRUE;
-					// GeneralsX @build BenderAI 12/02/2026 64-bit safe pointer cast
-					Int playerID = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetButtonGetData(TheWindowManager->winGetWindowFromId(nullptr,controlID))));
-											// request to add a buddy
-					BuddyInfoMap *buddies = TheGameSpyInfo->getBuddyMap();
-					BuddyInfoMap::iterator bIt;
-					if( playerID > 0)
-					{
-						bIt = buddies->find(playerID);
-						if (bIt != buddies->end())
-						{
-							notBuddy = FALSE;
-						}
-					}
-					if(notBuddy)
-					{
-						BuddyRequest req;
-						req.buddyRequestType = BuddyRequest::BUDDYREQUEST_ADDBUDDY;
-						req.arg.addbuddy.id = playerID;
-						UnicodeString buddyAddstr;
-						buddyAddstr = TheGameText->fetch("GUI:BuddyAddReq");
-						wcslcpy(req.arg.addbuddy.text, buddyAddstr.str(), MAX_BUDDY_CHAT_LEN);
-						TheGameSpyBuddyMessageQueue->addRequest(req);
-					}
-				}
 			}
 
 			break;
@@ -990,103 +911,7 @@ void initLANMultiPlayer()
 		buttonBuddies->winHide(TRUE);
 }
 
-/** Special Init path for making this a Multiplayer Score Screen(Internet) */
 //-------------------------------------------------------------------------------------------------
-void initInternetMultiPlayer()
-{
-	screenType = SCORESCREEN_INTERNET;
-	grabMultiPlayerInfo();
-	GadgetTextEntrySetText(textEntryChat, UnicodeString::TheEmptyString);
-	TheWindowManager->winSetFocus( textEntryChat );
-	if(staticTextGameSaved)
-		staticTextGameSaved->winHide(TRUE);
-	if (buttonContinue)
-#if defined(SAGE_USE_NGMP)
-		buttonContinue->winHide(FALSE);
-#else
-		buttonContinue->winHide(TRUE);
-#endif
-	if (textEntryChat)
-		textEntryChat->winHide(TRUE);
-	if (buttonChat)
-		buttonChat->winHide(TRUE);
-	if (listboxChatWindowScoreScreen)
-		listboxChatWindowScoreScreen->winHide(FALSE);
-
-#if defined(SAGE_USE_NGMP)
-	// attempt to register our outcome
-	NGMP_OnlineServices_StatsInterface* pStatsInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_StatsInterface>();
-	if (pStatsInterface != nullptr)
-	{
-		Player* localPlayer = ThePlayerList->getLocalPlayer();
-
-		if (localPlayer != nullptr && TheNGMPGame)
-		{
-			if (!TheNGMPGame->HasCommittedOutcome() && !TheNGMPGame->IsCommittingOutcome())
-			{
-				TheNGMPGame->SetCommittingOutcome(true);
-				pStatsInterface->CommitMyOutcome(localPlayer->getScoreKeeper(), TheVictoryConditions->isLocalAlliedVictory());
-			}
-		}
-	}
-
-	// Leave the lobby / populate match info
-	NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
-	if (pLobbyInterface != nullptr)
-	{
-		if (pLobbyInterface->IsInLobby())
-		{
-			LobbyEntry& lobby = pLobbyInterface->GetCurrentLobby();
-
-			UnicodeString strMatchID;
-			strMatchID.format(L"\nMatch ID: %" PRIu64, lobby.match_id);
-
-			UnicodeString strMatchURL;
-
-			if (lobby.match_id == 0)
-			{
-				buttonContinue->winHide(TRUE);
-				GadgetListBoxAddEntryText(listboxAcademyWindowScoreScreen, UnicodeString(L"\nMatch data is not available online because the match had AI present OR less than 2 human players."), GameSpyColor[GSCOLOR_DEFAULT], -1);
-			}
-			else
-			{
-				buttonContinue->winHide(FALSE);
-				std::string matchUrl = NGMP::GetMatchViewURL(lobby.match_id);
-				strMatchURL = UnicodeString(L"\nView match data, participants, replays, anti-cheat data: ");
-				strMatchURL.concat(NGMP::UTF8ToUnicode(matchUrl));
-
-				buttonContinue->winSetText(UnicodeString(L"VIEW MATCH ONLINE"));
-
-				GadgetListBoxAddEntryText(listboxAcademyWindowScoreScreen, strMatchID, GameSpyColor[GSCOLOR_DEFAULT], -1);
-				GadgetListBoxAddEntryText(listboxAcademyWindowScoreScreen, strMatchURL, GameSpyColor[GSCOLOR_DEFAULT], -1);
-			}
-		}
-	}
-#endif
-
-	//Provide academy advice in internet games.
-	if( listboxAcademyWindowScoreScreen )
-		listboxAcademyWindowScoreScreen->winHide( FALSE );
-	if( staticTextAcademyTitle )
-		staticTextAcademyTitle->winHide( FALSE );
-
-	if (chatBoxBorder)
-		chatBoxBorder->winHide(FALSE);
-
-	if(TheGameSpyInfo && TheGameSpyInfo->getLocalProfileID() ==0)
-		buttonBuddies->winHide(TRUE);
-	else
-		buttonBuddies->winHide(FALSE);
-
-	if (!TheGameSpyBuddyMessageQueue)
-		return;
-	BuddyRequest req;
-	req.buddyRequestType = BuddyRequest::BUDDYREQUEST_SETSTATUS;
-	req.arg.status.status = GP_ONLINE;
-	strlcpy_t(req.arg.status.statusString, "Online");
-	strlcpy_t(req.arg.status.locationString, "");
-	TheGameSpyBuddyMessageQueue->addRequest(req);
-}
 
 /** Special Init path for making this a Multiplayer Score Screen(Replay) */
 //-------------------------------------------------------------------------------------------------
@@ -1266,84 +1091,6 @@ static void updateSkirmishBattleHonors(SkirmishBattleHonors& stats)
 	}
 }
 
-static void updateMPBattleHonors(Int& honors, PSPlayerStats& stats)
-{
-	DEBUG_LOG(("Updating MP battle honors"));
-	Player *localPlayer = ThePlayerList->getLocalPlayer();
-	ScoreKeeper *s = localPlayer->getScoreKeeper();
-
-	//	BATTLE_HONOR_STREAK 				= 0x0000002,
-	if (stats.winsInARow >= 5)
-		honors |= BATTLE_HONOR_STREAK;
-
-	//	BATTLE_HONOR_LOYALTY_USA		= 0x0000020,
-	if (stats.gamesInRowWithLastGeneral >= 20 && 	localPlayer->getSide() == "America")
-		honors |= BATTLE_HONOR_LOYALTY_USA;
-
-	//	BATTLE_HONOR_LOYALTY_CHINA	= 0x0000040,
-	if (stats.gamesInRowWithLastGeneral >= 20 && 	localPlayer->getSide() == "China")
-		honors |= BATTLE_HONOR_LOYALTY_CHINA;
-
-	//	BATTLE_HONOR_LOYALTY_GLA		= 0x0000060,
-	if (stats.gamesInRowWithLastGeneral >= 20 && 	localPlayer->getSide() == "GLA")
-		honors |= BATTLE_HONOR_LOYALTY_GLA;
-
-	//	BATTLE_HONOR_BATTLE_TANK		= 0x0000080,
-	KindOfMaskType validMask, invalidMask;
-	validMask.set(KINDOF_VEHICLE);
-	invalidMask.set(KINDOF_AIRCRAFT);
-	if (/*TheGameInfo->isSkirmish() &&*/ s->getTotalUnitsBuilt(validMask, invalidMask) >= 50)
-		honors |= BATTLE_HONOR_BATTLE_TANK;
-
-	//	BATTLE_HONOR_AIR_WING				= 0x0000100,
-	validMask.clear();
-	validMask.set(KINDOF_AIRCRAFT);
-	invalidMask.clear();
-	if (/*TheGameInfo->isSkirmish() &&*/ s->getTotalUnitsBuilt(validMask, invalidMask) >= 20)
-		honors |= BATTLE_HONOR_AIR_WING;
-
-	if (stats.builtNuke && stats.builtParticleCannon && stats.builtSCUD)
-		honors |= BATTLE_HONOR_APOCALYPSE;
-
-	//	BATTLE_HONOR_BLITZ5					= 0x0008000,
-	if (/*TheGameInfo->isSkirmish() &&*/ (TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND / 60) < 5)
-	{
-		honors |= BATTLE_HONOR_BLITZ5;
-	}
-
-	//	BATTLE_HONOR_BLITZ10				= 0x0008000,
-	if (/*TheGameInfo->isSkirmish() &&*/ (TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND / 60) < 10)
-	{
-		honors |= BATTLE_HONOR_BLITZ10;
-	}
-
-	//	BATTLE_HONOR_GLOBAL_GENERAL
-	Int numGlobalChallengeWins = 0;
-	for (int i = GLOBAL_GENERAL_BEGIN; i <= GLOBAL_GENERAL_END; ++i)
-	{
-		PerGeneralMap::const_iterator pit = stats.wins.find(i);
-		if (pit != stats.wins.end())
-		{
-			if (pit->second > 0)
-			{
-				++numGlobalChallengeWins;
-			}
-		}
-	}
-
-	if (numGlobalChallengeWins >= MAX_GLOBAL_GENERAL_TYPES)
-	{
-		honors |= BATTLE_HONOR_GLOBAL_GENERAL;
-	}
-
-	/*  NOT IMPLEMENTED YET */
-	//	BATTLE_HONOR_LADDER_CHAMP		= 0x0000001, (IGNORED HERE)
-	//	BATTLE_HONOR_SPECIAL_FORCES	= 0x0000200, (Not Valid)
-	//	BATTLE_HONOR_ENDURANCE			= 0x0000400,
-	//	BATTLE_HONOR_CAMPAIGN_USA		= 0x0000800,
-	//	BATTLE_HONOR_CAMPAIGN_CHINA	= 0x0001000,
-	//	BATTLE_HONOR_CAMPAIGN_GLA  	= 0x0002000,
-}
 
 // challenge medals are beating 1-7 Brutal AIs
 static void updateChallengeMedals(Int& medals)
@@ -1620,412 +1367,6 @@ winName.format("ScoreScreen.wnd:StaticTextScore%d", pos);
 		stats.write();
 	}
 
-	if ( screenType == SCORESCREEN_INTERNET )
-	{
-		DEBUG_LOG(("populatePlayerInfo() - SCORESCREEN_INTERNET"));
-#if defined(SAGE_USE_NGMP)
-		if (TheNGMPGame && !TheNGMPGame->getUseStats()
-			&& !TheNGMPGame->isQMGame())  //QuickMatch games always record stats
-			return;	//the host has requested not to record stats for this game.
-#else
-		if (TheGameSpyGame && !TheGameSpyGame->getUseStats() &&
-		 !TheGameSpyGame->isQMGame() )  //QuickMatch games always record stats
-			return;	//the host has requested not to record stats for this game.
-
-		Int localID = TheGameSpyInfo->getLocalProfileID();
-		if (localID)
-#endif
-		{
-#if defined(SAGE_USE_NGMP)
-			Int localSlotNum = TheNGMPGame ? TheNGMPGame->getLocalSlotNum() : -1;
-#else
-			Int localSlotNum = TheGameSpyGame ? TheGameSpyGame->getLocalSlotNum() : -1;
-#endif
-			if (player->isLocalPlayer())
-			{
-#if defined(SAGE_USE_NGMP)
-				GameSlot *localSlot = TheNGMPGame ? TheNGMPGame->getGameSpySlot(localSlotNum) : nullptr;
-#else
-				GameSpyGameSlot *localSlot = TheGameSpyGame ? TheGameSpyGame->getGameSpySlot(localSlotNum) : nullptr;
-#endif
-				if (localSlot)
-				{
-					if (TheVictoryConditions->amIObserver())
-					{
-						// nothing to track
-						DEBUG_LOG(("populatePlayerInfo() - not tracking stats for observer"));
-						return;
-					}
-
-#if defined(SAGE_USE_NGMP)
-					NGMP_OnlineServices_StatsInterface* pStatsInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_StatsInterface>();
-					if (pStatsInterface != nullptr)
-					{
-						// Tracked via CommitMyOutcome
-					}
-#else
-					PSPlayerStats stats = TheGameSpyPSMessageQueue->findPlayerStatsByID(localID);
-
-					UnsignedInt latestHumanInGame = 0;
-					UnsignedInt lastFrameOfGame = 0;
-					Bool gameEndedInDisconnect = TRUE;
-					Bool sawAnyDisconnects = FALSE;
-					Bool anyNonAI = FALSE;
-					Bool anyAI = FALSE;
-					Int i=0;
-					for (; i<MAX_SLOTS; ++i)
-					{
-						const GameSlot *slot = TheGameInfo->getConstSlot(i);
-						if (slot->isOccupied() && i != localSlotNum )
-						{
-							if( slot->isAI() )
-								anyAI = TRUE;
-							else
-								anyNonAI = TRUE;
-						}
-						if (slot->isOccupied())
-						{
-							lastFrameOfGame = max(lastFrameOfGame, slot->lastFrameInGame());
-						}
-						if (slot->isHuman())
-						{
-							if (i != localSlotNum)
-							{
-								latestHumanInGame = max(latestHumanInGame, slot->lastFrameInGame());
-							}
-						}
-					}
-					DEBUG_LOG(("Game ended on frame %d - TheGameLogic->getFrame()=%d", lastFrameOfGame-1, TheGameLogic->getFrame()-1));
-					for (i=0; i<MAX_SLOTS; ++i)
-					{
-						const GameSlot *slot = TheGameInfo->getConstSlot(i);
-						DEBUG_LOG(("latestHumanInGame=%d, slot->isOccupied()=%d, slot->disconnected()=%d, slot->isAI()=%d, slot->lastFrameInGame()=%d",
-							latestHumanInGame, slot->isOccupied(), slot->disconnected(), slot->isAI(), slot->lastFrameInGame()));
-						if (slot->isOccupied() && slot->disconnected())
-						{
-							DEBUG_LOG(("Marking game as a possible disconnect game"));
-							sawAnyDisconnects = TRUE;
-						}
-						if (slot->isOccupied() && !slot->disconnected() && i != localSlotNum &&
-							(slot->isAI() || (slot->lastFrameInGame() >= lastFrameOfGame/*TheGameLogic->getFrame()*/-1)))
-						{
-							DEBUG_LOG(("Marking game as not ending in disconnect"));
-							gameEndedInDisconnect = FALSE;
-						}
-					}
-
-					if (!sawAnyDisconnects)
-					{
-						DEBUG_LOG(("Didn't see any disconnects - making gameEndedInDisconnect == FALSE"));
-						gameEndedInDisconnect = FALSE;
-					}
-
-					if (gameEndedInDisconnect)
-					{
-						if (latestHumanInGame == TheNetwork->getPingFrame())
-						{
-							// we pinged on the last frame someone was there - i.e. game ended in a disconnect.
-							// check if we were to blame.
-							if (TheNetwork->getPingsReceived() < max(1, TheNetwork->getPingsSent()/2)) /// @todo: what's a good percent of pings to have gotten?
-							{
-								DEBUG_LOG(("We were to blame.  Leaving gameEndedInDisconnect = true"));
-							}
-							else
-							{
-								DEBUG_LOG(("We were not to blame.  Changing gameEndedInDisconnect = false"));
-								gameEndedInDisconnect = FALSE;
-							}
-						}
-						else
-						{
-							DEBUG_LOG(("gameEndedInDisconnect, and we didn't ping on last frame.  What's up with that?"));
-						}
-					}
-
-					if (!anyNonAI)
-					{
-						// play against all ai players -- no stats to gather.
-						return;
-					}
-
-					if( anyAI )
-					{
-						// Holy mis-implemented, Batman, You get no stats for _any_ AI, not _all_ AI.
-						// No wonder we fired the whole department.
-						return;
-					}
-
- 					//Remove the extra disconnection we add to all games when they start.
-					DEBUG_LOG(("populatePlayerInfo() - removing extra disconnect"));
- 					if (TheGameSpyInfo)
-						TheGameSpyInfo->updateAdditionalGameSpyDisconnections(-1);
-
-					Bool sawEndOfGame = FALSE;
-					if (TheVictoryConditions->isLocalAlliedDefeat() || TheVictoryConditions->isLocalAlliedVictory())
-					{
-						sawEndOfGame = TRUE;
-					}
-					if (TheVictoryConditions->isLocalDefeat())
-					{
-						sawEndOfGame = TRUE;
-					}
-					if (TheNetwork->sawCRCMismatch() || gameEndedInDisconnect)
-					{
-						sawEndOfGame = TRUE;
-					}
-					if (!sawEndOfGame)
-					{
-						DEBUG_LOG(("Not sending results - we didn't finish a game. %d", TheVictoryConditions->getEndFrame() ));
-						return;
-					}
-
-					// send ladder results (even if we end the game in the first N seconds)
-					if (TheGameSpyGame->getLadderPort() && TheGameSpyGame->getLadderIP().isNotEmpty())
-					{
-						GameResultsRequest gameResReq;
-						gameResReq.hostname = TheGameSpyGame->getLadderIP().str();
-						gameResReq.port = TheGameSpyGame->getLadderPort();
-						gameResReq.results = TheGameSpyGame->generateLadderGameResultsPacket().str();
-						DEBUG_ASSERTCRASH(TheGameResultsQueue, ("No Game Results queue!"));
-						if (TheGameResultsQueue)
-						{
-							TheGameResultsQueue->addRequest(gameResReq);
-						}
-					}
-					if (TheVictoryConditions->getEndFrame() < LOGICFRAMES_PER_SECOND * 25 && TheVictoryConditions->getEndFrame())
-					{
- 						return;
-					}
-					// generate and send a gameres packet
-					AsciiString resultsPacket = TheGameSpyGame->generateGameSpyGameResultsPacket();
-					DEBUG_LOG(("About to send results packet: %s", resultsPacket.str()));
-					PSRequest grReq;
-					grReq.requestType = PSRequest::PSREQUEST_SENDGAMERESTOGAMESPY;
-					grReq.results = resultsPacket.str();
-					TheGameSpyPSMessageQueue->addRequest(grReq);
-
-					Int ptIdx;
-					const PlayerTemplate *myTemplate = player->getPlayerTemplate();
-					DEBUG_LOG(("myTemplate = %X(%s)", myTemplate, myTemplate->getName().str()));
-					for (ptIdx = 0; ptIdx < ThePlayerTemplateStore->getPlayerTemplateCount(); ++ptIdx)
-					{
-						const PlayerTemplate *nthTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(ptIdx);
-						DEBUG_LOG(("nthTemplate = %X(%s)", nthTemplate, nthTemplate->getName().str()));
-						if (nthTemplate == myTemplate)
-						{
-							break;
-						}
-					}
-
-					if (stats.id == 0)
-					{
-						// we haven't gotten stats for ourselves yet.  Bummer.
-						// what we'll do is just update our disconnects in the registry if we disconnected.
-						// other than that, there's not much we can do.  :P
-						if (gameEndedInDisconnect || TheNetwork->sawCRCMismatch())
-						{
-							/* @todo: this the right way
-							UnsignedInt discons = 0;
-							UnsignedInt syncs = 0;
-							GetUnsignedIntFromRegistry("", "dc", discons);
-							GetUnsignedIntFromRegistry("", "se", sync);
-							++discons;
-							++syncs;
-							SetUnsignedIntInRegistry("", "dc", discons);
-							SetUnsignedIntInRegistry("", "se", syncs);
-							*/
-							DEBUG_LOG(("populatePlayerInfo() - need to save off info for disconnect games!"));
-
-							PSRequest req;
-							req.requestType = PSRequest::PSREQUEST_UPDATEPLAYERSTATS;
-							req.email = TheGameSpyInfo->getLocalEmail().str();
-							req.nick = TheGameSpyInfo->getLocalBaseName().str();
-							req.password = "";
-							req.player = stats;
-							req.addDesync = TheNetwork->sawCRCMismatch();
- 							req.addDiscon = gameEndedInDisconnect;
-							req.lastHouse = ptIdx;
-							TheGameSpyPSMessageQueue->addRequest(req);
-						}
-						DEBUG_CRASH(("populatePlayerInfo() - not tracking stats - we haven't gotten the original stuff yet"));
-						return;
-					}
-
-					if (TheNetwork->sawCRCMismatch())
-					{
-						++stats.desyncs[ptIdx];
-
-						stats.lossesInARow = 0;
-						stats.desyncsInARow++;
-						stats.disconsInARow = 0;
-						stats.winsInARow = 0;
-						stats.maxDesyncsInARow = max(stats.desyncsInARow, stats.maxDesyncsInARow);
-					}
-					else if (gameEndedInDisconnect)
-					{
-						++stats.discons[ptIdx];
-
-						stats.lossesInARow = 0;
-						stats.desyncsInARow = 0;
-						stats.disconsInARow++;
-						stats.winsInARow = 0;
-						stats.maxDisconsInARow = max(stats.disconsInARow, stats.maxDisconsInARow);
-					}
-					else if (TheVictoryConditions->isLocalAlliedVictory())
-					{
-						++stats.wins[ptIdx];
-
-						stats.lossesInARow = 0;
-						stats.desyncsInARow = 0;
-						stats.disconsInARow = 0;
-						stats.winsInARow++;
-						stats.maxWinsInARow = max(stats.winsInARow, stats.maxWinsInARow);
-					}
-					else
-					{
-						++stats.losses[ptIdx];
-
-						stats.lossesInARow++;
-						stats.desyncsInARow = 0;
-						stats.disconsInARow = 0;
-						stats.winsInARow = 0;
-						stats.maxLossesInARow = max(stats.lossesInARow, stats.maxLossesInARow);
-					}
-
-					ScoreKeeper *s = player->getScoreKeeper();
-					stats.buildingsBuilt[ptIdx] += s->getTotalBuildingsBuilt();
-					stats.buildingsKilled[ptIdx] += s->getTotalBuildingsDestroyed();
-					stats.buildingsLost[ptIdx] += s->getTotalBuildingsLost();
-
-					if (TheGameSpyGame->isQMGame())
-					{
-						stats.QMGames[ptIdx]++;
-					}
-					else
-					{
-						stats.customGames[ptIdx]++;
-					}
-
-					stats.earnings[ptIdx] += s->getTotalMoneyEarned();
-					stats.duration[ptIdx] += TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND / 60; // in minutes
-					stats.games[ptIdx]++;
- 					//since we raise this number when game starts, we need to lower it back on completion
- 					Int disCons;
- 					disCons = stats.discons[ptIdx];
- 					disCons -= 1;
- 					if (disCons >= 0)
- 						stats.discons[ptIdx] = disCons;
-
-					stats.gamesAsRandom += (localSlot->getOriginalPlayerTemplate() == PLAYERTEMPLATE_RANDOM);
-
-					if (stats.lastGeneral != ptIdx)
-						stats.gamesInRowWithLastGeneral = 0;
-					stats.gamesInRowWithLastGeneral++;
-					stats.lastGeneral = ptIdx;
-
-					Int gameSize = 0;
-					for (i=0; i<MAX_SLOTS; ++i)
-					{
-						if (TheGameSpyGame->getConstSlot(i)->isOccupied() && TheGameSpyGame->getConstSlot(i)->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
-							++gameSize;
-					}
-					switch (gameSize)
-					{
-					case 2:
-						stats.gamesOf2p[ptIdx]++;
-						break;
-					case 3:
-						stats.gamesOf3p[ptIdx]++;
-						break;
-					case 4:
-						stats.gamesOf4p[ptIdx]++;
-						break;
-					case 5:
-						stats.gamesOf5p[ptIdx]++;
-						break;
-					case 6:
-						stats.gamesOf6p[ptIdx]++;
-						break;
-					case 7:
-						stats.gamesOf7p[ptIdx]++;
-						break;
-					case 8:
-						stats.gamesOf8p[ptIdx]++;
-						break;
-					default:
-						return; // nothing to track.
-					}
-
-					stats.lastFPS = TheDisplay->getAverageFPS(); ///@todo: need something more than this, really. :(
-
-					stats.surrenders[ptIdx] += TheGameInfo->haveWeSurrendered()  || !TheVictoryConditions->getEndFrame();
-
-					AsciiString systemSpec;
-					systemSpec.format("LOD%d", TheGameLODManager->getRecommendedStaticLODLevel());
-					stats.systemSpec = systemSpec.str();
-
-					stats.techCaptured[ptIdx] += s->getTotalTechBuildingsCaptured();
-
-					stats.unitsBuilt[ptIdx] += s->getTotalUnitsBuilt();
-					stats.unitsKilled[ptIdx] += s->getTotalUnitsDestroyed();
-					stats.unitsLost[ptIdx] += s->getTotalUnitsLost();
-
-					DEBUG_LOG(("Before game built scud:%d, cannon:%d, nuke:%d", stats.builtSCUD, stats.builtParticleCannon, stats.builtNuke ));
-					stats.builtSCUD += CheckForApocalypse( s, "GLAScudStorm" );
-					stats.builtSCUD += CheckForApocalypse( s, "Chem_GLAScudStorm" );
-					stats.builtSCUD += CheckForApocalypse( s, "Demo_GLAScudStorm" );
-					stats.builtSCUD += CheckForApocalypse( s, "Slth_GLAScudStorm" );
-					stats.builtParticleCannon += CheckForApocalypse( s, "AmericaParticleCannonUplink" );
-					stats.builtParticleCannon += CheckForApocalypse( s, "AirF_AmericaParticleCannonUplink" );
-					stats.builtParticleCannon += CheckForApocalypse( s, "Lazr_AmericaParticleCannonUplink" );
-					stats.builtParticleCannon += CheckForApocalypse( s, "SupW_AmericaParticleCannonUplink" );
-					stats.builtNuke += CheckForApocalypse( s, "ChinaNuclearMissileLauncher" );
-					stats.builtNuke += CheckForApocalypse( s, "Nuke_ChinaNuclearMissileLauncher" );
-					stats.builtNuke += CheckForApocalypse( s, "Infa_ChinaNuclearMissileLauncher" );
-					stats.builtNuke += CheckForApocalypse( s, "Tank_ChinaNuclearMissileLauncher" );
-					DEBUG_LOG(("After game built scud:%d, cannon:%d, nuke:%d", stats.builtSCUD, stats.builtParticleCannon, stats.builtNuke ));
-
-					if (TheGameSpyGame->getLadderPort() && TheGameSpyGame->getLadderIP().isNotEmpty())
-					{
-						stats.lastLadderPort = TheGameSpyGame->getLadderPort();
-						stats.lastLadderHost = TheGameSpyGame->getLadderIP().str();
-					}
-
-					if (!TheNetwork->sawCRCMismatch() && !gameEndedInDisconnect && !TheVictoryConditions->isLocalAlliedDefeat() && TheVictoryConditions->getEndFrame())
-					{
-						updateMPBattleHonors(stats.battleHonors, stats);
-						updateChallengeMedals(stats.challengeMedals);
-					}
-
-					DEBUG_LOG(("populatePlayerInfo() - tracking stats for %s/%s/%s", TheGameSpyInfo->getLocalBaseName().str(), TheGameSpyInfo->getLocalEmail().str(), TheGameSpyInfo->getLocalPassword().str()));
-
-					PSRequest req;
-					req.requestType = PSRequest::PSREQUEST_UPDATEPLAYERSTATS;
-					req.email = TheGameSpyInfo->getLocalEmail().str();
-					req.nick = TheGameSpyInfo->getLocalBaseName().str();
-					req.password = TheGameSpyInfo->getLocalPassword().str();
-					req.player = stats;
-					req.addDesync = TheNetwork->sawCRCMismatch();
- 					req.addDiscon = gameEndedInDisconnect;
-					req.lastHouse = ptIdx;
-					TheGameSpyPSMessageQueue->addRequest(req);
-					TheGameSpyPSMessageQueue->trackPlayerStats(stats);
-
-					// force an update of our shtuff
-					PSResponse newResp;
-					newResp.responseType = PSResponse::PSRESPONSE_PLAYERSTATS;
-					newResp.player = stats;
-					TheGameSpyPSMessageQueue->addResponse(newResp);
-
-					// cache our stuff for easy reading next time
-					GameSpyMiscPreferences mPref;
-					mPref.setCachedStats(GameSpyPSMessageQueueInterface::formatPlayerKVPairs(stats).c_str());
-					mPref.write();
-#endif
-				}
-			}
-		}
-	}
 }
 
 /** We Grab information about the players differently in Multiplayer.  We only want the players
@@ -2399,46 +1740,6 @@ winName.format("ScoreScreen.wnd:StaticTextScore%d", i);
 		win->winSetEnabledImage(0, fact->getSideIconImage());
 	}
 
-//	// set the Buttons
-//	winName.format("ScoreScreen.wnd:ButtonAdd%d", i);
-//	win =  TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( winName ) );
-//	DEBUG_ASSERTCRASH(win,("Could not find window %s on the score screen", winName.str()));
-////	if(screenType ==	SCORESCREEN_INTERNET)
-////		win->winHide(FALSE);
-////	else
-////		win->winHide(TRUE);
-//	if(screenType ==	SCORESCREEN_INTERNET && TheGameSpyInfo && TheGameSpyInfo->getLocalProfileID() != 0)
-//	{
-//		// Get the stats for the player
-//
-//		AsciiString aName;
-//		aName.translate(player->getPlayerDisplayName());
-//
-//		PlayerInfoMap::iterator blah = TheGameSpyInfo->getPlayerInfoMap()->find(aName);
-//		if(blah->second.m_profileID != 0)
-//		{
-//
-//			BuddyInfoMap::iterator bIt = TheGameSpyInfo->getBuddyMap()->find(blah->second.m_profileID);
-//			if(bIt !=  TheGameSpyInfo->getBuddyMap()->end()  || (TheGameSpyInfo->getLocalProfileID() == blah->second.m_profileID))
-//			{
-//				// already our buddy
-//				win->winHide(TRUE);
-//			}
-//			else
-//			{
-//
-//				GadgetButtonSetData(win, (void *) blah->second.m_profileID);
-//				win->winEnable(TRUE);
-//				win->winHide(FALSE);
-//			}
-//		}
-//		else
-//			win->winHide(TRUE);
-//	}
-//	else
-//	{
-//		win->winHide(TRUE);
-//	}
 
 
 }

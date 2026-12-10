@@ -95,7 +95,6 @@
 #include "Common/Xfer.h"
 #include "Common/XferCRC.h"
 #include "Common/XferDeepCRC.h"
-#include "Common/GameSpyMiscPreferences.h"
 
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
@@ -154,18 +153,8 @@
 #include "Common/DataChunk.h"
 #include "GameLogic/Scripts.h"
 
-#include "GameNetwork/GameSpy/BuddyThread.h"
-#include "GameNetwork/GameSpy/PeerDefs.h"
-#include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/NetworkInterface.h"
-#include "GameNetwork/GameSpy/PersistentStorageThread.h"
-#if defined(SAGE_USE_NGMP)
-#include "GameNetwork/GeneralsOnline/NGMPGame.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_StatsInterface.h"
-#include "GameNetwork/GeneralsOnline/NetworkMesh.h"
-#endif
 
 #include "Lib/Profile.h"
 #ifdef __APPLE__
@@ -776,9 +765,6 @@ LoadScreen *GameLogic::getLoadScreen( Bool loadingSaveGame )
 		break;
 	case GAME_REPLAY:
 		return NEW ShellGameLoadScreen;
-		break;
-	case GAME_INTERNET:
-		return NEW GameSpyLoadScreen;
 		break;
 	case GAME_NONE:
 	default:
@@ -1401,18 +1387,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			DEBUG_LOG(("Starting network game"));
 			TheGameInfo = TheLAN->GetMyGame();
 		}
-#if defined(SAGE_USE_NGMP)
-		else if (TheNGMPGame)
-		{
-			DEBUG_LOG(("Starting NGMP game"));
-			TheGameInfo = TheNGMPGame;
-		}
-#endif
-		else
-		{
-			DEBUG_LOG(("Starting gamespy game"));
-			TheGameInfo = TheGameSpyGame;	/// @todo: MDC add back in after demo
-		}
 	}
 	else
 	{
@@ -1494,17 +1468,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			TheMouse->setVisibility(FALSE);
 			m_loadScreen->init(TheGameInfo);
 
-#if defined(SAGE_USE_NGMP)
-			// GeneralsX @feature fbraz3 09/09/2026 Keep ICE signaling alive during long map loading
-			if (TheNGMPGame)
-			{
-				NetworkMesh* pMesh = NGMP_OnlineServicesManager::GetNetworkMesh();
-				if (pMesh)
-				{
-					pMesh->StartLoadingKeepalive();
-				}
-			}
-#endif
 
 			updateLoadProgress( LOAD_PROGRESS_START );
 		}
@@ -2495,24 +2458,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		//
 		if( loadingSaveGame == FALSE )
 */
-#if defined(SAGE_USE_NGMP)
-			// GeneralsX @feature fbraz3 09/09/2026 Stop background ICE keepalive now that loading completed
-			if (TheNGMPGame)
-			{
-				NetworkMesh* pMesh = NGMP_OnlineServicesManager::GetNetworkMesh();
-				if (pMesh)
-				{
-					pMesh->StopLoadingKeepalive();
-				}
-
-				// GeneralsX @feature fbraz3 03/10/2026 Send initial match progress to resolve Random faction immediately
-				NGMP_OnlineServices_StatsInterface* pStats = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_StatsInterface>();
-				if (pStats)
-				{
-					pStats->SendMatchProgress(true);
-				}
-			}
-#endif
 			deleteLoadScreen();
 
 	}
@@ -2634,18 +2579,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 #endif
 	TheWritableGlobalData->m_loadScreenRender = FALSE;	///< mark to resume rendering as normal
 
-	// if we're in a gamespy game, mark us as playing
-	if (TheGameSpyBuddyMessageQueue && TheGameSpyGame && isInInternetGame())
-	{
-		BuddyRequest req;
-		req.buddyRequestType = BuddyRequest::BUDDYREQUEST_SETSTATUS;
-		req.arg.status.status = GP_PLAYING;
-		strlcpy_t(req.arg.status.statusString, "Playing");
-		strlcpy(req.arg.status.locationString, WideCharStringToMultiByte(TheGameSpyGame->getGameName().str()).c_str(),
-			ARRAY_SIZE(req.arg.status.locationString));
-		TheGameSpyBuddyMessageQueue->addRequest(req);
-	}
-
   if( loadingSaveGame == FALSE )
   {
     // Drawables need to do some work on level start; give them a chance to do it
@@ -2667,12 +2600,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	snprintf(Buf, ARRAY_SIZE(Buf), "Total startnewgame=%f", ((double)(endTime64-startTime64)/(double)(freq64)*1000.0));
 	DEBUG_LOG(("%s", Buf));
 #endif
-
-	//Assume that getting this far means we've successfully entered an online game.
-	//Add an additional disconnection to player stats in case he doesn't complete this game. -MW
-	if (TheGameSpyInfo)
-		TheGameSpyInfo->updateAdditionalGameSpyDisconnections(1);
-
 
   if ( isInReplayGame() && TheInGameUI && TheGameText )
   {

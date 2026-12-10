@@ -444,20 +444,6 @@ void LANAPI::OnGameOptions( UnsignedInt playerIP, Int playerSlot, AsciiString op
 						DEBUG_LOG(("Rejecting invalid team %d", val));
 					}
 				}
-				else if (key == "NAT")
-				{
-					if ((val >= FirewallHelperClass::FIREWALL_TYPE_SIMPLE) &&
-							(val <= FirewallHelperClass::FIREWALL_TYPE_DESTINATION_PORT_DELTA))
-					{
-						slot->setNATBehavior((FirewallHelperClass::FirewallBehaviorType)val);
-						DEBUG_LOG(("NAT behavior set to %d for player %d", val, playerSlot));
-						change = true;
-					}
-					else
-					{
-						DEBUG_LOG(("Rejecting invalid NAT behavior %d", (Int)val));
-					}
-				}
 
 				if (change)
 				{
@@ -532,8 +518,6 @@ void LANAPI::OnGameJoin( ReturnType ret, LANGameInfo *theGame )
 		options.format("User=%s", m_userName.str());
 		RequestGameOptions( options, true );
 		options.format("Host=%s", m_hostName.str());
-		RequestGameOptions( options, true );
-		options.format("NAT=%d", FirewallHelperClass::FIREWALL_TYPE_SIMPLE); // BGC: This is a LAN game, so there is no firewall.
 		RequestGameOptions( options, true );
 	}
 	else if (ret != RET_BUSY)

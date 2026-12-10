@@ -40,6 +40,7 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
+#include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h" // SUPERWEAPON_RESTRICT_COUNT
 #include "GameNetwork/GameInfo.h"
 #include "Common/PlayerTemplate.h"
@@ -519,3 +520,51 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 }
 
 // -----------------------------------------------------------------------------
+
+void playerTemplateComboBoxTooltip(GameWindow *wndComboBox, WinInstanceData *instData, UnsignedInt mouse)
+{
+	Int index = 0;
+	GadgetComboBoxGetSelectedPos(wndComboBox, &index);
+	Int templateNum = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(wndComboBox, index)));
+	UnicodeString ustringTooltip;
+	if (templateNum == -1)
+	{
+			ustringTooltip = TheGameText->fetch("TOOLTIP:BioStrategyLong_Random");
+	}
+	else
+	{
+		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
+		if (playerTemplate)
+		{
+			ustringTooltip = TheGameText->fetch(playerTemplate->getTooltip());
+		}
+	}
+	TheMouse->setCursorTooltip(ustringTooltip);
+}
+
+void playerTemplateListBoxTooltip(GameWindow *wndListBox, WinInstanceData *instData, UnsignedInt mouse)
+{
+	Int x, y, row, col;
+	x = LOLONGTOSHORT(mouse);
+	y = HILONGTOSHORT(mouse);
+	GadgetListBoxGetEntryBasedOnXY(wndListBox, x, y, row, col);
+	if (row == -1 || col == -1)
+		return;
+
+	Int templateNum = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetListBoxGetItemData(wndListBox, row, col)));
+	UnicodeString ustringTooltip;
+	if (templateNum == -1)
+	{
+			ustringTooltip = TheGameText->fetch("TOOLTIP:BioStrategyLong_Random");
+	}
+	else
+	{
+		const PlayerTemplate *playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(templateNum);
+		if (playerTemplate)
+		{
+			ustringTooltip = TheGameText->fetch(playerTemplate->getTooltip());
+		}
+	}
+
+	TheMouse->setCursorTooltip(ustringTooltip, 0);
+}

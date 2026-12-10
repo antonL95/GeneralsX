@@ -21,12 +21,6 @@
 #include "GameLogic/Object.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/LANAPICallbacks.h"
-#if defined(SAGE_USE_NGMP)
-#include "GameNetwork/GeneralsOnline/NGMPGame.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_LobbyInterface.h"
-#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
-#include "GameNetwork/GeneralsOnline/ngmp_curl_utils.h"
-#endif
 
 static Bool checkLanStartRoster(SkirmishGameInfo& source, const AsciiString& setup)
 {
@@ -58,50 +52,6 @@ static Bool checkLanStartRoster(SkirmishGameInfo& source, const AsciiString& set
 	TheLAN = nullptr;
 	return rejected;
 }
-
-#if defined(SAGE_USE_NGMP)
-bool checkPackage18LobbyDetails(const AsciiString& selection)
-{
-	NGMP_OnlineServices_LobbyInterface lobby;
-	NGMP_OnlineServicesManager manager;
-	manager.m_pLobbyInterface = &lobby;
-	manager.m_userId = 1;
-	const std::string hero = std::string(R"JSON(,"CreateAHeroConfig":")JSON") + selection.str() + '"';
-	const std::string host = R"JSON({"Owner":1,"MapName":"Before","Members":[{"UserID":1,"SlotIndex":0,"SlotState":5})JSON";
-	const std::string oldGuest = R"JSON(,{"UserID":2,"SlotIndex":1,"SlotState":5)JSON";
-	const std::string movedGuest = R"JSON(,{"UserID":3,"SlotIndex":2,"SlotState":5}])JSON";
-	if (!manager.applyLobbyDetails(31, host + oldGuest + hero + "}]}"))
-		return false;
-	const auto& published = lobby.GetCurrentLobby();
-	if (published.owner != 1 || published.map_name != "Before" ||
-		lobby.GetRoomMemberFromIndex(1).createAHeroConfig != selection)
-		return false;
-	const std::string duplicate = host + oldGuest + hero + hero + "}]}";
-	const std::string badCount = R"JSON({"Owner":2,"MapName":"After","NumCurrentPlayers":"wrong","Members":[{"UserID":1,"SlotIndex":0,"SlotState":5}]})JSON";
-	const std::string badSlotIndex = R"JSON({"Owner":2,"MapName":"After","Members":[{"UserID":1,"SlotIndex":4294967296,"SlotState":5}]})JSON";
-	const std::string badSlotState = host + R"JSON(,{"UserID":2,"SlotIndex":1,"SlotState":5.5)JSON" + hero + "}]}";
-	if (manager.applyLobbyDetails(31, duplicate) || manager.applyLobbyDetails(31, badCount) ||
-		manager.applyLobbyDetails(31, badSlotIndex) || manager.applyLobbyDetails(31, badSlotState) ||
-		manager.applyLobbyDetails(31, std::string(64 * 1024 + 1, ' ')) ||
-		manager.m_hostUserId != 1 || published.owner != 1 || published.map_name != "Before" ||
-		lobby.GetRoomMemberFromIndex(1).createAHeroConfig != selection)
-		return false;
-	auto& globalManager = NGMP_OnlineServicesManager::getInstance();
-	auto* original = globalManager.m_pLobbyInterface;
-	globalManager.m_pLobbyInterface = &lobby;
-	NGMPGame game;
-	const bool updated = manager.applyLobbyDetails(31, host + movedGuest + "}");
-	game.UpdateSlotsFromCurrentLobby();
-	globalManager.m_pLobbyInterface = original;
-	NGMP::Internal::CurlResponse response{{}, 3};
-	char chunk[] = "1234";
-	return updated && !game.getConstSlot(1)->isOccupied() &&
-		game.getConstSlot(1)->getCreateAHeroConfig().isEmpty() && game.getConstSlot(2)->isHuman() &&
-		game.getGameSpySlot(1)->m_userID == -1 &&
-		NGMP::Internal::WriteCallback(chunk, 1, 3, &response) == 3 &&
-		NGMP::Internal::WriteCallback(chunk, 1, 1, &response) == 0 && response.text == "123";
-}
-#endif
 
 static Bool checkReplaySetup(const AsciiString& setup)
 {
@@ -278,13 +228,9 @@ void runRetailPackage18TestCommand(std::string_view action, Player* player, Obje
 		}
 		const AsciiString oversized(std::string(kRetailLanSetupBudget + 1, 'x').c_str());
 		const Bool lanRoster = checkLanStartRoster(worst, retail);
-		Bool ngmpLobby = TRUE;
-#if defined(SAGE_USE_NGMP)
-		ngmpLobby = checkPackage18LobbyDetails(selected->getCreateAHeroConfig());
-#endif
-		std::fprintf(stderr, "TEST pkg18 budget normal=%d full=%d retail=%d budget=%d legacyBudget=%d accepted=%d rejected=%d oversize=%d replay=%d lanRoster=%d ngmpLobby=%d\n",
+		std::fprintf(stderr, "TEST pkg18 budget normal=%d full=%d retail=%d budget=%d legacyBudget=%d accepted=%d rejected=%d oversize=%d replay=%d lanRoster=%d\n",
 			normal.getLength(), fullSetup.getLength(), retail.getLength(), kRetailLanSetupBudget, m_lanMaxOptionsLength,
-			accepted, rejected, !ParseAsciiStringToGameInfo(&received, oversized), checkReplaySetup(retail), lanRoster, ngmpLobby);
+			accepted, rejected, !ParseAsciiStringToGameInfo(&received, oversized), checkReplaySetup(retail), lanRoster);
 		return;
 	}
 

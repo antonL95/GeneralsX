@@ -31,7 +31,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "gamespy/peer/peer.h"
 
 #include "Common/QuotedPrintable.h"
 #include "Common/OptionPreferences.h"

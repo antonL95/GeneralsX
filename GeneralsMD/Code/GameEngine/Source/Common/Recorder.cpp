@@ -43,7 +43,6 @@
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/GameMessageParser.h"
-#include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/networkutil.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/RandomValue.h"
@@ -52,18 +51,6 @@
 #include "Common/version.h"
 #include "Lib/PathUtil.h"
 
-// GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
-#if defined(SAGE_USE_NGMP)
-#if defined(min)
-#undef min
-#endif
-#if defined(max)
-#undef max
-#endif
-#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
-class NGMPGame;
-extern NGMPGame* TheNGMPGame;
-#endif
 
 
 constexpr const char s_genrep[] = "GENREP";
@@ -533,25 +520,17 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	REPLAY_CRC_INTERVAL = std::max(1, (100 * LOGICFRAMES_PER_SECOND) / BaseFps);
 	if (TheNetwork)
 	{
-		if (TheLAN)
-		{
-			GameInfo *game = TheLAN->GetMyGame();
-			DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
-			theSlotList = GameInfoToAsciiString(game, replaySetupLimit());
+		GameInfo *game = TheLAN->GetMyGame();
+		DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
+		theSlotList = GameInfoToAsciiString(game, replaySetupLimit());
 
-			for (Int i=0; i<MAX_SLOTS; ++i)
-			{
-				if (game->getLocalIP() == game->getSlot(i)->getIP())
-				{
-					localIndex = i;
-					break;
-				}
-			}
-		}
-		else
+		for (Int i=0; i<MAX_SLOTS; ++i)
 		{
-			theSlotList = GameInfoToAsciiString(TheGameSpyGame, replaySetupLimit());
-			localIndex = TheGameSpyGame->getLocalSlotNum();
+			if (game->getLocalIP() == game->getSlot(i)->getIP())
+			{
+				localIndex = i;
+				break;
+			}
 		}
 	}
 	else
@@ -631,19 +610,6 @@ void RecorderClass::stopRecording() {
 		if (m_archiveReplays)
 			archiveReplay(m_fileName);
 
-		// GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
-#if defined(SAGE_USE_NGMP)
-		if (TheNGMPGame != nullptr)
-		{
-			AsciiString absoluteReplayPath = getReplayDir();
-			absoluteReplayPath.concat(m_fileName);
-			if (!absoluteReplayPath.endsWith(getReplayExtention())) {
-				absoluteReplayPath.concat(getReplayExtention());
-			}
-
-			NGMP_OnlineServicesManager::getInstance().commitReplay(absoluteReplayPath.str());
-		}
-#endif
 	}
 	m_fileName.clear();
 }
@@ -1762,8 +1728,6 @@ AsciiString RecorderClass::getLastReplayFileName()
 		GameInfo *game = nullptr;
 		if (TheLAN)
 			game = TheLAN->GetMyGame();
-		else if (TheGameSpyInfo)
-			game = TheGameSpyGame;
 		if (game)
 		{
 			AsciiString players;

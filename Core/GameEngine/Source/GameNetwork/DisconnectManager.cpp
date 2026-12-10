@@ -32,8 +32,6 @@
 #include "GameNetwork/DisconnectManager.h"
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/networkutil.h"
-#include "GameNetwork/GameSpy/PingThread.h"
-#include "GameNetwork/GameSpy/GSConfig.h"
 
 
 DisconnectManager::DisconnectManager()
@@ -125,57 +123,6 @@ void DisconnectManager::update(ConnectionManager *conMgr) {
 				m_pingFrame = TheGameLogic->getFrame();
 				m_pingsSent = 0;
 				m_pingsReceived = 0;
-
-				// Send the pings
-				if (ThePinger)
-				{
-					//use next ping server
-					static size_t serverIndex = 0;
-					serverIndex++;
-
-					AsciiStringList pingServers = TheGameSpyConfig->getPingServers();
-
-					if( serverIndex >= pingServers.size() )
-						serverIndex = 0;  //wrap back to first ping server
-
-					std::list<AsciiString>::iterator it = pingServers.begin();
-					for( size_t i = 0;  i < serverIndex;  i++ )
-						it++;
-
-					PingRequest req;
-					req.hostname = it->str();
-					req.repetitions = 5;
-					req.timeout = 2000;
-					m_pingsSent = req.repetitions;
-					ThePinger->addRequest(req);
-					DEBUG_LOG(("DisconnectManager::update() - requesting %d pings of %d from %s",
-						req.repetitions, req.timeout, req.hostname.c_str()));
-				}
-			}
-		}
-
-		// update the ping thread, tracking pings if we are on the same frame
-		if (ThePinger)
-		{
-			PingResponse resp;
-			while (ThePinger->getResponse(resp))
-			{
-				if (m_pingFrame != TheGameLogic->getFrame())
-				{
-					// wrong frame - we're not pinging yet
-					DEBUG_LOG(("DisconnectManager::update() - discarding ping of %d from %s (%d reps)",
-						resp.avgPing, resp.hostname.c_str(), resp.repetitions));
-				}
-				else
-				{
-					// right frame
-					DEBUG_LOG(("DisconnectManager::update() - keeping ping of %d from %s (%d reps)",
-						resp.avgPing, resp.hostname.c_str(), resp.repetitions));
-					if (resp.avgPing < 2000)
-					{
-						m_pingsReceived += resp.repetitions;
-					}
-				}
 			}
 		}
 	}

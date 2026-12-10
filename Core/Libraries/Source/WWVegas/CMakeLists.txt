@@ -18,7 +18,6 @@ target_include_directories(core_wwcommon INTERFACE
 
 add_subdirectory(WW3D2)
 add_subdirectory(WWDebug)
-add_subdirectory(WWDownload)
 add_subdirectory(WWLib)
 add_subdirectory(WWMath)
 add_subdirectory(WWSaveLoad)
@@ -33,7 +32,6 @@ target_include_directories(core_wwvegas INTERFACE
 target_link_libraries(core_wwvegas INTERFACE
     # core_ww3d2
     core_wwdebug
-    # core_wwdownload
     core_wwlib
     core_wwmath
     core_wwsaveload

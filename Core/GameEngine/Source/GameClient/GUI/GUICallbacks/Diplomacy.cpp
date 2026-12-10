@@ -54,8 +54,6 @@
 #include "GameLogic/VictoryConditions.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkInterface.h"
-#include "GameNetwork/GameSpy/BuddyDefs.h"
-#include "GameNetwork/GameSpy/PeerDefs.h"
 
 
 //-------------------------------------------------------------------------------------------------
@@ -89,10 +87,6 @@ static Int slotNumInRow[MAX_SLOTS];
 static WindowLayout *theLayout = nullptr;
 static GameWindow *theWindow = nullptr;
 static AnimateWindowManager *theAnimateWindowManager = nullptr;
-WindowMsgHandledType BuddyControlSystem( GameWindow *window, UnsignedInt msg,
-														 WindowMsgData mData1, WindowMsgData mData2);
-void InitBuddyControls(Int type);
-void updateBuddyInfo();
 static void grabWindowPointers()
 {
 	for (Int i=0; i<MAX_SLOTS; ++i)
@@ -268,15 +262,6 @@ void ShowDiplomacy( Bool immediate )
 	grabWindowPointers();
 	PopulateInGameDiplomacyPopup();
 
-	if(TheGameSpyInfo && TheGameSpyInfo->getLocalProfileID() != 0)
-	{
-		radioButtonInGame->winHide(FALSE);
-		radioButtonBuddies->winHide(FALSE);
-		InitBuddyControls(1);
-		PopulateOldBuddyMessages();
-		updateBuddyInfo();
-	}
-
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -288,7 +273,6 @@ void ResetDiplomacy()
 		TheInGameUI->unregisterWindowLayout(theLayout);
 		theLayout->destroyWindows();
 		deleteInstance(theLayout);
-		InitBuddyControls(-1);
 		theLayout = nullptr;
 	}
 	theWindow = nullptr;
@@ -381,10 +365,6 @@ WindowMsgHandledType DiplomacyInput( GameWindow *window, UnsignedInt msg,
 WindowMsgHandledType DiplomacySystem( GameWindow *window, UnsignedInt msg,
 																			 WindowMsgData mData1, WindowMsgData mData2 )
 {
-	if(BuddyControlSystem(window, msg, mData1, mData2) == MSG_HANDLED)
-	{
-		return MSG_HANDLED;
-	}
 	switch( msg )
 	{
 		//---------------------------------------------------------------------------------------------

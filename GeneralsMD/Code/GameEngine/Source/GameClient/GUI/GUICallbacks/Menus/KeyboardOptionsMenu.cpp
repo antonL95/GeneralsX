@@ -65,7 +65,6 @@
 #include "GameClient/GameText.h"
 #include "GameClient/MetaEvent.h"
 
-#include "GameNetwork/FirewallHelper.h"
 #include "GameNetwork/IPEnumeration.h"
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////

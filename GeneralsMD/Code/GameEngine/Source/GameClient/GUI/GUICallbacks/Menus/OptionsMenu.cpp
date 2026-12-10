@@ -30,7 +30,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "gamespy/ghttp/ghttp.h"
 
 #include "Common/AudioAffect.h"
 #include "Common/AudioSettings.h"
@@ -65,13 +64,9 @@
 #include "GameClient/ShellHooks.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GlobalLanguage.h"
-#include "GameNetwork/FirewallHelper.h"
 #include "GameNetwork/IPEnumeration.h"
-#include "GameNetwork/GameSpyOverlay.h"
-#include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
-#include "WWDownload/Registry.h"
 #include "GameClient/MessageBox.h"
 
 #include "WW3D2/ww3d.h"
@@ -124,8 +119,6 @@ static GameWindow *		checkDrawAnchor			= nullptr;
 static NameKeyType		checkMoveAnchorID		= NAMEKEY_INVALID;
 static GameWindow *		checkMoveAnchor			= nullptr;
 
-static NameKeyType		buttonFirewallRefreshID	= NAMEKEY_INVALID;
-static GameWindow *		buttonFirewallRefresh		= nullptr;
 //
 //static NameKeyType    checkAudioHardwareID = NAMEKEY_INVALID;
 //static GameWindow *   checkAudioHardware   = nullptr;
@@ -243,7 +236,7 @@ static void setDefaults()
 	//-------------------------------------------------------------------------------------------------
 	// Resolution
 	//Find index of 800x600 mode.
-	if ((TheGameLogic->isInGame() == FALSE || TheGameLogic->isInShellGame() == TRUE) && !TheGameSpyInfo) {
+	if ((TheGameLogic->isInGame() == FALSE || TheGameLogic->isInShellGame() == TRUE)) {
 		Int numResolutions = TheDisplay->getDisplayModeCount();
 		Int defaultResIndex=0;
 		for( Int i = 0; i < numResolutions; ++i )
@@ -503,24 +496,6 @@ static void saveOptions()
 			// GeneralsX @bugfix BenderAI 12/02/2026 - Cast via uintptr_t for 64-bit
 			ip = static_cast<UnsignedInt>(reinterpret_cast<uintptr_t>(GadgetComboBoxGetItemData(comboBoxOnlineIP, index)));
 			pref->setOnlineIPAddress(ip);
-		}
-	}
-
-	//-------------------------------------------------------------------------------------------------
-	// Firewall Port Override
-	GameWindow *textEntryFirewallPortOverride = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("OptionsMenu.wnd:TextEntryFirewallPortOverride"));
-	if (textEntryFirewallPortOverride && textEntryFirewallPortOverride->winGetEnabled())
-	{
-		UnicodeString uStr = GadgetTextEntryGetText(textEntryFirewallPortOverride);
-		AsciiString aStr;
-		aStr.translate(uStr);
-		Int portOverride = atoi(aStr.str());
-		if (portOverride < 0 || portOverride > 65535)
-			portOverride = 0;
-		if (TheGlobalData->m_firewallPortOverride != portOverride)
-		{	TheWritableGlobalData->m_firewallPortOverride = portOverride;
-		    aStr.format("%d", portOverride);
-			(*pref)["FirewallPortOverride"] = aStr;
 		}
 	}
 
@@ -977,8 +952,6 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	checkLanguageFilterID  = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:CheckLanguageFilter" );
 	checkLanguageFilter    = TheWindowManager->winGetWindowFromId( nullptr, checkLanguageFilterID );
-	buttonFirewallRefreshID	= TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:ButtonFirewallRefresh" );
-	buttonFirewallRefresh		= TheWindowManager->winGetWindowFromId( nullptr, buttonFirewallRefreshID);
 
 #if ENABLE_GUI_HACKS
 	// TheSuperHackers @tweak 26/07/2026 The Send Delay feature was obsoleted because it only worked around
@@ -1157,19 +1130,6 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	if (staticTextHTTPProxy)
 		staticTextHTTPProxy->winHide(TRUE);
 #endif
-
-	// Firewall Port Override
-	GameWindow *textEntryFirewallPortOverride = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("OptionsMenu.wnd:TextEntryFirewallPortOverride"));
-	if (textEntryFirewallPortOverride)
-	{
-			UnicodeString uStr;
-			if (TheGlobalData->m_firewallPortOverride != 0)
-			{	AsciiString aStr;
-				aStr.format("%d",TheGlobalData->m_firewallPortOverride);
-				uStr.translate(aStr);
-			}
-			GadgetTextEntrySetText(textEntryFirewallPortOverride,uStr);
-	}
 
 	// populate anti aliasing modes
 	AsciiString selectedAliasingMode = (*pref)["AntiAliasing"];
@@ -1405,13 +1365,9 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
 	TheWindowManager->winSetFocus( parent );
 
-	// GeneralsX @bugfix fbraz3 12/09/2026 TheGameSpyInfo is a persistent singleton in GeneralsX,
-	// so checking '|| TheGameSpyInfo' previously caused resolution and detail options to always
-	// be disabled, even in the main menu. Only disable them when actually in-game or in an online staging room.
 	Bool inGame = (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL);
-	Bool inOnlineStaging = (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom() != nullptr);
 
-	if( inGame || inOnlineStaging )
+	if( inGame )
 	{
 		// disable controls that you can't change the options for in game
 		comboBoxLANIP->winEnable(FALSE);
@@ -1419,16 +1375,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		if (comboBoxOnlineIP)
 			comboBoxOnlineIP->winEnable(FALSE);
 
-		buttonFirewallRefresh->winEnable(FALSE);
 
 		if (comboBoxDetail)
 			comboBoxDetail->winEnable(FALSE);
 
 		if (comboBoxResolution)
 			comboBoxResolution->winEnable(FALSE);
-
-		if (textEntryFirewallPortOverride)
-			textEntryFirewallPortOverride->winEnable(FALSE);
 
 //		if (checkAudioSurround)
 //			checkAudioSurround->winEnable(FALSE);
@@ -1614,12 +1566,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				comboBoxLANIP = nullptr;
 				comboBoxOnlineIP = nullptr;
 
-				if(GameSpyIsOverlayOpen(GSOVERLAY_OPTIONS))
-					GameSpyCloseOverlay(GSOVERLAY_OPTIONS);
-				else
-				{
-					DestroyOptionsLayout();
-				}
+				DestroyOptionsLayout();
 
 			}
 			else if (controlID == buttonAccept )
@@ -1640,15 +1587,10 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 					destroyQuitMenu(); // if we're in a game, the change res then enter the same kind of game, we nee the quit menu to be gone.
 
 
-				if(GameSpyIsOverlayOpen(GSOVERLAY_OPTIONS))
-					GameSpyCloseOverlay(GSOVERLAY_OPTIONS);
-				else
+				DestroyOptionsLayout();
+				if (dispChanged)
 				{
-					DestroyOptionsLayout();
-					if (dispChanged)
-					{
-						DoResolutionDialog();
-					}
+					DoResolutionDialog();
 				}
 
 			}
@@ -1721,18 +1663,6 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
           	(*pref)["UseCameraInReplays"] = "no";
         }
       }
-			else if (controlID == buttonFirewallRefreshID)
-			{
-				// setting the behavior to unknown will force the firewall helper to detect the firewall behavior
-				// the next time we log into gamespy/WOL/whatever.
-				char num[16];
-				num[0] = 0;
-				TheWritableGlobalData->m_firewallBehavior = FirewallHelperClass::FIREWALL_TYPE_UNKNOWN;
-				itoa(TheGlobalData->m_firewallBehavior, num, 10);
-				AsciiString numstr;
-				numstr = num;
-				(*pref)["FirewallBehavior"] = numstr;
-			}
 			break;
 
 		}

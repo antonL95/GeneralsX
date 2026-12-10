@@ -14,14 +14,6 @@
       "name": "fontconfig",
       "platform": "!windows"
     },
-    {
-      "name": "curl",
-      "features": ["ssl", "websockets"]
-    },
-    {
-      "name": "gamenetworkingsockets",
-      "platform": "!osx"
-    },
     "stb",
     "spirv-cross"
   ],
