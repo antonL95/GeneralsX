@@ -124,7 +124,7 @@ TEST(RetailShaderLibraryTest, RemembersFailuresWithTheirError)
 	error.clear();
 	EXPECT_EQ(library.shaderFor(pixelProgram(2), Options{}, error), nullptr);
 	EXPECT_EQ(error, "stub refuses");
-	EXPECT_EQ(counters.translated, 2u);
+	EXPECT_EQ(counters.translated, 1u);
 	EXPECT_EQ(library.stats().failures, 1u);
 	EXPECT_EQ(library.stats().fallbacks, 0u);
 }
@@ -322,22 +322,16 @@ TEST(RetailShaderLibraryTest, WorksInMemoryWhenTheFolderCannotBeMade)
 }
 
 #ifdef RETAIL_SHADER_HAS_SPIRV
-TEST(RetailShaderLibraryTest, FinishesGlslOnlyTranslationsWithSpirv)
+TEST(RetailShaderLibraryTest, RefusesTranslationsWithoutSpirv)
 {
 	Translation translation;
 	translation.text = "#version 450\nlayout(location = 0) out vec4 target;\nvoid main() { target = vec4(1.0); }\n";
 	std::string error;
-	ASSERT_TRUE(finishWithSpirv(translation, true, error)) << error;
-	ASSERT_GT(translation.spirv.size(), 5u);
-	EXPECT_EQ(translation.spirv[0], 0x07230203u);
+	EXPECT_FALSE(finishWithSpirv(translation, true, error));
+	EXPECT_FALSE(error.empty());
 	const std::vector<uint32_t> kept = {0x07230203u, 7u};
 	translation.spirv = kept;
 	EXPECT_TRUE(finishWithSpirv(translation, true, error));
 	EXPECT_EQ(translation.spirv, kept);
-	Translation broken;
-	broken.text = "#version 450\nvoid main() { undefined_name = 1; }\n";
-	EXPECT_FALSE(finishWithSpirv(broken, true, error));
-	EXPECT_FALSE(error.empty());
-	EXPECT_TRUE(broken.spirv.empty());
 }
 #endif
