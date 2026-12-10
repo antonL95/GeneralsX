@@ -51,6 +51,8 @@ const std::vector<SceneEntry>& manifest()
 		std::fflush(stderr);
 		std::exit(EXIT_FAILURE);
 	}
+	if (!s_scenes.empty())
+		RetailStepCrcLog::queueScene(0, s_scenes[0].id.c_str());
 	return s_scenes;
 }
 
@@ -143,6 +145,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 	}
 
 	resetSceneState(next);
+	RetailStepCrcLog::queueScene(s_sceneIndex, next.id.c_str());
 
 	TheWritableGlobalData->m_initialFile.clear();
 	TheGameLogic->exitGame();
@@ -232,6 +235,11 @@ void runSceneLoad()
 	delete TheSkirmishGameInfo;
 	TheSkirmishGameInfo = nullptr;
 	TheGameInfo = nullptr;
+	while (GameMessage* stale = TheMessageStream->getFirstMessage())
+	{
+		TheMessageStream->removeMessage(stale);
+		deleteInstance(stale);
+	}
 	TheWritableGlobalData->m_loadSaveGame = scene.loadSave.c_str();
 	TheGameState->loadQueuedSaveGame();
 }
@@ -246,7 +254,6 @@ void beginScene(unsigned int frame)
 		return;
 	s_sceneAnnounced = true;
 	s_sceneSwitchPending = false;
-	RetailStepCrcLog::beginScene(s_sceneIndex, scene->id.c_str());
 	const UnsignedInt crc = TheGameLogic ? TheGameLogic->getCRC(CRC_RECALC) : 0;
 	std::fprintf(stderr, "TEST scene-begin %s crc=%08X\n", scene->id.c_str(), crc);
 	std::fflush(stderr);

@@ -16,6 +16,7 @@ inline bool enabled()
 
 bool open(const char* path);
 void write(UnsignedInt frame, UnsignedInt crc);
-void beginScene(std::size_t index, const char* id);
+void queueScene(std::size_t index, const char* id);
+void beginGame();
 void close();
 }

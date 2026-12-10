@@ -3634,6 +3634,8 @@ void logHordeDeath(const Object* object, const DamageInfo* damage)
 
 void loadCommandFile(const char* path)
 {
+	s_sweepCases.clear();
+	s_rematched = false;
 	s_commands.clear();
 	s_tracked.clear();
 	s_fortressWalker = INVALID_ID;

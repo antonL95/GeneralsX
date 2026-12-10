@@ -1300,6 +1300,7 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 		}
 	} loadTimeTrace;
 	RenderThreadQuiesceScope quiesce(TheDisplay);
+	RetailStepCrcLog::beginGame();
 	try
 	{
 		tryStartNewGame(loadingSaveGame);

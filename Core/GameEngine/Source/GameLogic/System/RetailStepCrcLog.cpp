@@ -1,9 +1,16 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailStepCrcLog.h"
 
+#include <string>
+
 namespace RetailStepCrcLog
 {
 std::FILE* g_file = nullptr;
+
+namespace
+{
+std::string s_queuedScene;
+}
 
 bool open(const char* path)
 {
@@ -22,12 +29,18 @@ void write(UnsignedInt frame, UnsignedInt crc)
 	std::fflush(g_file);
 }
 
-void beginScene(std::size_t index, const char* id)
+void queueScene(std::size_t index, const char* id)
 {
-	if (g_file == nullptr)
+	s_queuedScene = "S " + std::to_string(index) + " " + id;
+}
+
+void beginGame()
+{
+	if (g_file == nullptr || s_queuedScene.empty())
 		return;
-	std::fprintf(g_file, "S %zu %s\n", index, id);
+	std::fprintf(g_file, "%s\n", s_queuedScene.c_str());
 	std::fflush(g_file);
+	s_queuedScene.clear();
 }
 
 void close()
