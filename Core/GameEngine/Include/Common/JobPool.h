@@ -7,21 +7,22 @@
 #include <thread>
 #include <vector>
 
-class ClientJobs
+class JobPool
 {
 public:
 	using Job = std::function<void(std::size_t begin, std::size_t end)>;
 
-	explicit ClientJobs(unsigned workers);
-	~ClientJobs();
-	ClientJobs(const ClientJobs &) = delete;
-	ClientJobs &operator=(const ClientJobs &) = delete;
+	explicit JobPool(unsigned workers);
+	~JobPool();
+	JobPool(const JobPool &) = delete;
+	JobPool &operator=(const JobPool &) = delete;
 
+	static unsigned slot();
 	unsigned workers() const;
 	void parallelFor(std::size_t count, std::size_t grain, const Job &job);
 
 private:
-	void workerLoop();
+	void workerLoop(unsigned slot);
 	std::size_t runChunks();
 
 	std::vector<std::thread> m_threads;
@@ -40,4 +41,5 @@ private:
 	bool m_stop = false;
 };
 
-ClientJobs &TheClientJobs();
+JobPool &TheClientJobs();
+JobPool &TheLogicJobs();

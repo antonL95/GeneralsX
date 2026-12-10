@@ -29,6 +29,7 @@
 #endif
 
 #include "Common/GameMemory.h"
+#include "GameLogic/LogicPhase.h"
 
 static Bool theMainInitFlag = false;
 
@@ -52,6 +53,7 @@ DynamicMemoryAllocator *TheDynamicMemoryAllocator = nullptr;
 */
 void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes)
 {
+	LogicPhase::requireSerial("dynamic allocate");
 	void *p = malloc(numBytes);
 	if (p == nullptr)
 		throw ERROR_OUT_OF_MEMORY;
@@ -75,6 +77,7 @@ void *DynamicMemoryAllocator::allocateBytesImplementation(Int numBytes)
 */
 void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 {
+	LogicPhase::requireSerial("dynamic free");
 	free(pBlockPtr);
 }
 

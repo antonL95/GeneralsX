@@ -37,6 +37,7 @@
 #include "Common/RetailFileLayers.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
+#include "GameLogic/LogicPhase.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/TerrainVisual.h" // for TERRAIN_LOD_MIN definition
 #include "GameClient/GameText.h"
@@ -1190,6 +1191,17 @@ static Int parseBfme2(char* args[], Int num)
 	return 2;
 }
 
+static Int parseLogicWorkers(char* args[], Int num)
+{
+	if (num < 2)
+	{
+		fprintf(stderr, "-logicWorkers requires a count\n");
+		return 1;
+	}
+	LogicPhase::requestWorkers(args[1]);
+	return 2;
+}
+
 static Int parseRenderThread(char*[], Int)
 {
 	TheWritableGlobalData->m_renderThread = TRUE;
@@ -1244,6 +1256,7 @@ static CommandLineParam paramsForStartup[] =
 {
 	{ "-bfme2", parseBfme2 },
 	{ "-renderthread", parseRenderThread },
+	{ "-logicWorkers", parseLogicWorkers },
 	{ "-norenderthread", parseNoRenderThread },
 	{ "-win", parseWin },
 	{ "-renderer", parseRenderer },

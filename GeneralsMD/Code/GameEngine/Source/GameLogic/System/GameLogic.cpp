@@ -120,6 +120,7 @@
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
+#include "GameLogic/LogicPhase.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
@@ -282,6 +283,13 @@ void setFPMode()
 	_mm_setcsr(mxcsr);
 	#endif
 	#endif
+}
+
+static void runLogicChunk(const LogicPhase::Job& job, std::size_t begin, std::size_t end)
+{
+	ScopedFPUGuard fpuGuard;
+	setFPMode();
+	job(begin, end);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -450,6 +458,7 @@ void GameLogic::init()
 {
 
 	setFPMode();
+	LogicPhase::setChunkRunner(runLogicChunk);
 
 	// create the partition manager
 	ThePartitionManager = NEW PartitionManager;
@@ -4494,6 +4503,7 @@ void GameLogic::removeObjectFromLookupTable( Object *obj )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::registerObject( Object *obj )
 {
+	LogicPhase::requireSerial("registerObject");
 
 	// add the object to the global list
 	obj->prependToList(&m_objList);
@@ -4567,6 +4577,7 @@ Object *GameLogic::friend_createObject( const ThingTemplate *thing, const Object
 // ------------------------------------------------------------------------------------------------
 void GameLogic::destroyObject( Object *obj )
 {
+	LogicPhase::requireSerial("destroyObject");
 	RT_ACCESS_WRITE("GameLogic.objectList");
 	DEBUG_ASSERTCRASH(obj != nullptr, ("destroying null object"));
 

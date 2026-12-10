@@ -1,0 +1,112 @@
+#include "GameLogic/LogicPhase.h"
+
+#include "Common/JobPool.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <thread>
+
+namespace
+{
+const char *s_requestedWorkers = nullptr;
+std::string s_requestedValue;
+LogicPhase::ChunkRunner s_chunkRunner = nullptr;
+
+constexpr long kDefaultWorkers = 4;
+constexpr long kReservedThreads = 2;
+
+const char *environment(const char *name)
+{
+	const char *value = std::getenv(name);
+	return value != nullptr && *value != '\0' ? value : nullptr;
+}
+
+class InPhase
+{
+public:
+	InPhase() : m_previous(LogicPhase::t_inPhase) { LogicPhase::t_inPhase = true; }
+	~InPhase() { LogicPhase::t_inPhase = m_previous; }
+
+private:
+	bool m_previous;
+};
+}
+
+constinit thread_local bool LogicPhase::t_inPhase = false;
+
+unsigned LogicPhase::resolveWorkers(const char *requested, unsigned hardwareThreads)
+{
+	const long fallback = std::min(kDefaultWorkers, static_cast<long>(hardwareThreads) - kReservedThreads);
+	const long wanted = requested != nullptr && *requested != '\0' ? std::strtol(requested, nullptr, 10) : fallback;
+	return static_cast<unsigned>(std::clamp(wanted, 0L, static_cast<long>(kMaxWorkers)));
+}
+
+std::uint32_t LogicPhase::serialMask(const char *list)
+{
+	if (list == nullptr)
+		return 0;
+	static constexpr const char *Names[] = {"prefetch", "gather", "narrow", "crc"};
+	std::uint32_t mask = 0;
+	for (unsigned phase = 0; phase < 4; ++phase)
+		if (std::strstr(list, Names[phase]) != nullptr)
+			mask |= 1u << phase;
+	return mask;
+}
+
+void LogicPhase::requestWorkers(const char *value)
+{
+	s_requestedValue = value;
+	s_requestedWorkers = s_requestedValue.c_str();
+}
+
+unsigned LogicPhase::workers()
+{
+	const char *override = environment("GENERALSX_TEST_LOGIC_WORKERS");
+	return resolveWorkers(override != nullptr ? override : s_requestedWorkers, std::thread::hardware_concurrency());
+}
+
+bool LogicPhase::serial(Phase phase)
+{
+	static const std::uint32_t mask = serialMask(environment("GENERALSX_TEST_LOGIC_SERIAL"));
+	return (mask & (1u << static_cast<unsigned>(phase))) != 0;
+}
+
+bool LogicPhase::verify()
+{
+	static const bool enabled = environment("GENERALSX_TEST_LOGIC_VERIFY") != nullptr;
+	return enabled;
+}
+
+void LogicPhase::setChunkRunner(ChunkRunner runner)
+{
+	s_chunkRunner = runner;
+}
+
+void LogicPhase::parallelFor(std::size_t count, std::size_t grain, const Job &job)
+{
+	TheLogicJobs().parallelFor(count, grain, [&job](std::size_t begin, std::size_t end)
+	{
+		InPhase inPhase;
+		if (s_chunkRunner != nullptr)
+			s_chunkRunner(job, begin, end);
+		else
+			job(begin, end);
+	});
+}
+
+void LogicPhase::phaseViolation(const char *name)
+{
+	t_inPhase = false;
+	std::fprintf(stderr, "LOGIC PHASE VIOLATION %s\n", name);
+	std::fflush(stderr);
+	std::abort();
+}
+
+JobPool &TheLogicJobs()
+{
+	static JobPool jobs(LogicPhase::workers());
+	return jobs;
+}

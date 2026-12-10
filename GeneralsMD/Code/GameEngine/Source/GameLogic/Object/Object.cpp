@@ -89,6 +89,7 @@
 #include "GameLogic/FiringTracker.h"
 #include "GameLogic/FeatureFence.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicPhase.h"
 #include "GameLogic/HeroRoster.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/LogicEvents.h"
@@ -1152,6 +1153,7 @@ Bool Object::checkAndDetonateBoobyTrap(const Object *victim)
 //=============================================================================
 void Object::setStatus( ObjectStatusMaskType objectStatus, Bool set )
 {
+	LogicPhase::requireSerial("setStatus");
 	RT_ACCESS_WRITE("Object.statusBits");
 	ObjectStatusMaskType oldStatus = m_status;
 

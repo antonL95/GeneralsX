@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Common/AudioEventRTS.h"
+#include "GameLogic/LogicPhase.h"
 #include "Common/ModelState.h"
 #include "Common/UnicodeString.h"
 #include "GameLogic/Damage.h"
@@ -844,8 +845,8 @@ using LogicEvent = std::variant<
 class LogicEventBuffer
 {
 public:
-	void append(const LogicEvent& event) { m_events.push_back(event); }
-	void appendShroudDelta(const ShroudCellDelta& delta) { m_shroudDeltas.push_back(delta); }
+	void append(const LogicEvent& event) { LogicPhase::requireSerial("logic event"); m_events.push_back(event); }
+	void appendShroudDelta(const ShroudCellDelta& delta) { LogicPhase::requireSerial("logic event"); m_shroudDeltas.push_back(delta); }
 	~LogicEventBuffer() { clear(); }
 	void clear();
 	Bool empty() const { return m_events.empty() && m_shroudDeltas.empty(); }

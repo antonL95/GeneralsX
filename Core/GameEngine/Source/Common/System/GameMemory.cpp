@@ -50,6 +50,7 @@
 
 // USER INCLUDES
 #include "Common/GameMemory.h"
+#include "GameLogic/LogicPhase.h"
 #include "Common/CriticalSection.h"
 #include "Common/Errors.h"
 #include "Common/GlobalData.h"
@@ -1653,6 +1654,7 @@ Int MemoryPool::freeBlob(MemoryPoolBlob* blob)
 */
 void* MemoryPool::allocateBlockDoNotZeroImplementation(DECLARE_LITERALSTRING_ARG1)
 {
+	LogicPhase::requireSerial("pool allocate");
 	ScopedCriticalSection scopedCriticalSection(TheMemoryPoolCriticalSection);
 
 	if (m_firstBlobWithFreeBlocks != nullptr && !m_firstBlobWithFreeBlocks->hasAnyFreeBlocks())
@@ -1736,6 +1738,7 @@ void* MemoryPool::allocateBlockImplementation(DECLARE_LITERALSTRING_ARG1)
 */
 void MemoryPool::freeBlock(void* pBlockPtr)
 {
+	LogicPhase::requireSerial("pool free");
 	if (!pBlockPtr)
 		return;	// my, that was easy
 
@@ -2190,6 +2193,7 @@ void DynamicMemoryAllocator::debugIgnoreLeaksForThisBlock(void* pBlockPtr)
 */
 void *DynamicMemoryAllocator::allocateBytesDoNotZeroImplementation(Int numBytes DECLARE_LITERALSTRING_ARG2)
 {
+	LogicPhase::requireSerial("dynamic allocate");
 	ScopedCriticalSection scopedCriticalSection(TheDmaCriticalSection);
 
 	void *result = nullptr;
@@ -2306,6 +2310,7 @@ void *DynamicMemoryAllocator::allocateBytesImplementation(Int numBytes DECLARE_L
 */
 void DynamicMemoryAllocator::freeBytes(void* pBlockPtr) noexcept
 {
+	LogicPhase::requireSerial("dynamic free");
 	if (!pBlockPtr)
 		return;
 

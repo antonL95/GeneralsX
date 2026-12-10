@@ -1,0 +1,53 @@
+#include <gtest/gtest.h>
+
+#include "GameLogic/LogicPhase.h"
+
+#include <atomic>
+
+TEST(LogicPhaseTest, RequireSerialPassesOutsidePhase)
+{
+	LogicPhase::requireSerial("outside");
+	LogicPhase::parallelFor(4, 1, [](std::size_t, std::size_t) {});
+	LogicPhase::requireSerial("after");
+}
+
+TEST(LogicPhaseDeathTest, RequireSerialCrashesInsidePhase)
+{
+	testing::GTEST_FLAG(death_test_style) = "threadsafe";
+	EXPECT_DEATH(
+		LogicPhase::parallelFor(1, 1, [](std::size_t, std::size_t) { LogicPhase::requireSerial("draw"); }),
+		"LOGIC PHASE VIOLATION draw");
+}
+
+TEST(LogicPhaseTest, InPhaseOnlyWhileAChunkRuns)
+{
+	EXPECT_FALSE(LogicPhase::inPhase());
+	std::atomic<int> inside{0};
+	LogicPhase::parallelFor(16, 1, [&](std::size_t, std::size_t)
+	{
+		if (LogicPhase::inPhase())
+			++inside;
+	});
+	EXPECT_EQ(inside.load(), 16);
+	EXPECT_FALSE(LogicPhase::inPhase());
+}
+
+TEST(LogicPhaseTest, WorkerCountClamp)
+{
+	EXPECT_EQ(LogicPhase::resolveWorkers("99", 16), 8u);
+	EXPECT_EQ(LogicPhase::resolveWorkers("-1", 16), 0u);
+	EXPECT_EQ(LogicPhase::resolveWorkers("3", 2), 3u);
+	EXPECT_EQ(LogicPhase::resolveWorkers(nullptr, 16), 4u);
+	EXPECT_EQ(LogicPhase::resolveWorkers("", 5), 3u);
+	EXPECT_EQ(LogicPhase::resolveWorkers(nullptr, 2), 0u);
+	EXPECT_EQ(LogicPhase::resolveWorkers(nullptr, 0), 0u);
+}
+
+TEST(LogicPhaseTest, SerialListNamesPhases)
+{
+	using LogicPhase::Phase;
+	EXPECT_EQ(LogicPhase::serialMask(nullptr), 0u);
+	EXPECT_EQ(LogicPhase::serialMask("prefetch"), 1u << unsigned(Phase::Prefetch));
+	EXPECT_EQ(LogicPhase::serialMask("gather,crc"), (1u << unsigned(Phase::Gather)) | (1u << unsigned(Phase::Crc)));
+	EXPECT_EQ(LogicPhase::serialMask("narrow gather"), (1u << unsigned(Phase::Narrow)) | (1u << unsigned(Phase::Gather)));
+}

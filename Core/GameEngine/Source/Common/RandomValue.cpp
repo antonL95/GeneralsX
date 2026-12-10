@@ -27,6 +27,7 @@
 // Author: Michael S. Booth, January 1998
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/LogicPhase.h"
 
 #include "WWLib/rtaccessrecorder.h"
 #include "Common/RandomValue.h"
@@ -393,6 +394,7 @@ Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, int line 
 //
 Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 {
+	LogicPhase::requireSerial("logic random");
 	if (lo >= hi)
 	{
 		LogicRngTrace::record("int", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);
@@ -418,6 +420,7 @@ Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 //
 Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 {
+	LogicPhase::requireSerial("logic random real");
 	if (lo >= hi)
 	{
 		LogicRngTrace::record("real", file, line, lo, hi, hi, 0, false, LOGIC_RNG_CALLER);

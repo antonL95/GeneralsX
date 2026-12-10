@@ -1,4 +1,4 @@
-#include "Common/ClientJobs.h"
+#include "Common/JobPool.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -6,6 +6,7 @@
 namespace
 {
 thread_local bool t_insideJob = false;
+thread_local unsigned t_slot = 0;
 
 class InsideJob
 {
@@ -27,14 +28,14 @@ unsigned configuredWorkers()
 }
 }
 
-ClientJobs::ClientJobs(unsigned workers)
+JobPool::JobPool(unsigned workers)
 {
 	m_threads.reserve(workers);
 	for (unsigned i = 0; i < workers; ++i)
-		m_threads.emplace_back([this] { workerLoop(); });
+		m_threads.emplace_back([this, i] { workerLoop(i + 1); });
 }
 
-ClientJobs::~ClientJobs()
+JobPool::~JobPool()
 {
 	{
 		std::lock_guard<std::mutex> guard(m_lock);
@@ -45,12 +46,12 @@ ClientJobs::~ClientJobs()
 		thread.join();
 }
 
-unsigned ClientJobs::workers() const
+unsigned JobPool::workers() const
 {
 	return static_cast<unsigned>(m_threads.size());
 }
 
-std::size_t ClientJobs::runChunks()
+std::size_t JobPool::runChunks()
 {
 	InsideJob inside;
 	std::size_t finished = 0;
@@ -66,8 +67,14 @@ std::size_t ClientJobs::runChunks()
 	return finished;
 }
 
-void ClientJobs::workerLoop()
+unsigned JobPool::slot()
 {
+	return t_slot;
+}
+
+void JobPool::workerLoop(unsigned slot)
+{
+	t_slot = slot;
 	unsigned long long seen = 0;
 	for (;;)
 	{
@@ -89,7 +96,7 @@ void ClientJobs::workerLoop()
 	}
 }
 
-void ClientJobs::parallelFor(std::size_t count, std::size_t grain, const Job &job)
+void JobPool::parallelFor(std::size_t count, std::size_t grain, const Job &job)
 {
 	if (count == 0)
 		return;
@@ -123,8 +130,8 @@ void ClientJobs::parallelFor(std::size_t count, std::size_t grain, const Job &jo
 	m_job = nullptr;
 }
 
-ClientJobs &TheClientJobs()
+JobPool &TheClientJobs()
 {
-	static ClientJobs jobs(configuredWorkers());
+	static JobPool jobs(configuredWorkers());
 	return jobs;
 }

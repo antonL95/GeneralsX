@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+
+namespace LogicPhase
+{
+enum class Phase { Prefetch, Gather, Narrow, Crc };
+
+inline constexpr unsigned kMaxWorkers = 8;
+inline constexpr unsigned kMaxSlots = kMaxWorkers + 1;
+
+using Job = std::function<void(std::size_t begin, std::size_t end)>;
+using ChunkRunner = void (*)(const Job &job, std::size_t begin, std::size_t end);
+
+unsigned resolveWorkers(const char *requested, unsigned hardwareThreads);
+std::uint32_t serialMask(const char *list);
+
+void requestWorkers(const char *value);
+unsigned workers();
+bool serial(Phase phase);
+bool verify();
+
+void setChunkRunner(ChunkRunner runner);
+void parallelFor(std::size_t count, std::size_t grain, const Job &job);
+
+extern constinit thread_local bool t_inPhase;
+
+[[noreturn]] void phaseViolation(const char *name);
+
+inline bool inPhase()
+{
+	return t_inPhase;
+}
+
+inline void requireSerial(const char *name)
+{
+	if (t_inPhase)
+		phaseViolation(name);
+}
+}
