@@ -49,6 +49,8 @@
 //-----------------------------------------------------------------------------
 //           Includes
 //-----------------------------------------------------------------------------
+#include "GameLogic/TargetScanSlot.h"
+#include "GameLogic/VersionGrid.h"
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "GameLogic/ObjectIter.h"
 #include "Common/ObjectStatusTypes.h"
@@ -82,6 +84,20 @@ struct Coord3D;
 class CellAndObjectIntersection;
 class Object;
 class PartitionManager;
+
+struct PartitionScanCandidate
+{
+	Object *object;
+	Int ring;
+
+	bool operator==(const PartitionScanCandidate &) const = default;
+};
+
+struct PartitionScanCandidates
+{
+	const PartitionScanCandidate *first;
+	Int count;
+};
 class PartitionData;
 class PartitionFilter;
 class PartitionCell;
@@ -436,6 +452,8 @@ private:
 			marks self as touching no cells. (and any previous cells as not touching self!)
 	*/
 	void removeAllTouchedCells();
+
+	void bumpTouchedCells();
 
 	/**
 		this discards all current 'touch' information (via removeAllTouchedCells) and recalculates
@@ -1282,8 +1300,18 @@ protected:
 		PartitionFilter **filters,
 		SimpleObjectIterator *iter,	// if nonnull, append ALL satisfactory objects to the iterator (not just the single closest)
 		Real *closestDistArg,
-		Coord3D *closestVecArg
+		Coord3D *closestVecArg,
+		const PartitionScanCandidates *prefetched = nullptr
 	);
+
+	Int gcoRadiusFor(Real maxDist);
+
+	template <typename Visit>
+	void walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit);
+
+	void verifyScanCandidates(const Object *obj, Real maxDist, const PartitionScanCandidates &prefetched);
+
+	VersionGrid m_cellVersions;
 
 	void shutdown();
 
@@ -1321,6 +1349,12 @@ protected:
 	void resetPendingUndoShroudRevealQueue();					///< Just delete everything in the queue without doing anything with them
 
 public:
+	VersionGrid &cellVersions() { return m_cellVersions; }
+	TargetScanKey scanKey(const Object &obj, Real maxDist);
+	CellBox scanCellBox(const TargetScanKey &key) const;
+	bool collectScanCandidates(const Object *obj, Real maxDist,
+		std::vector<PartitionScanCandidate> &out, std::vector<std::uint32_t> &visited, std::uint32_t stamp);
+
 
 	PartitionManager();
 	virtual ~PartitionManager() override;
@@ -1389,7 +1423,7 @@ public:
 		DistanceCalculationType dc,
 		PartitionFilter **filters = nullptr,
 		Real *closestDist = nullptr,
-		Coord3D *closestDistVec = nullptr
+		Coord3D *closestDistVec = nullptr, const PartitionScanCandidates *prefetched = nullptr
 	);
 	Object *getClosestObject(
 		const Coord3D *pos,
@@ -1430,7 +1464,7 @@ public:
 		Real maxDist,
 		DistanceCalculationType dc,
 		PartitionFilter **filters = nullptr,
-		IterOrderType order = ITER_FASTEST
+		IterOrderType order = ITER_FASTEST, const PartitionScanCandidates *prefetched = nullptr
 	);
 
 	SimpleObjectIterator *iterateObjectsInRange(

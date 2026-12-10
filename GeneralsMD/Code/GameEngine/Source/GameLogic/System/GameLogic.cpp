@@ -121,6 +121,7 @@
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/LogicPhase.h"
+#include "GameLogic/TargetScanPrefetch.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
@@ -4112,6 +4113,7 @@ void GameLogic::update()
 	}
 #endif
 
+	TargetScanPrefetch::run(now);
 	{
 		PROFILER_SECTION_NAME("GameLogic::sleepyUpdates");
 		while (!m_sleepyUpdates.empty())
@@ -4188,6 +4190,7 @@ void GameLogic::update()
 		}
 	}
 
+	TargetScanPrefetch::endStep();
 	validateSleepyUpdate();
 
 	{

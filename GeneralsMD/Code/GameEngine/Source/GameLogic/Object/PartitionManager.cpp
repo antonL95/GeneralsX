@@ -72,6 +72,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicPhase.h"
+#include "GameLogic/TargetScanPrefetch.h"
 #include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -1701,8 +1702,18 @@ ObjectShroudStatus PartitionData::getShroudedStatus(Int playerIndex)
 }
 
 //-----------------------------------------------------------------------------
+void PartitionData::bumpTouchedCells()
+{
+	CellAndObjectIntersection *coi = m_coiArray;
+	for (Int i = m_coiArrayCount; i > 0; --i, ++coi)
+		if (const PartitionCell *cell = coi->getModule() ? coi->getCell() : nullptr)
+			ThePartitionManager->cellVersions().bumpCell(cell->getCellX(), cell->getCellY());
+}
+
+//-----------------------------------------------------------------------------
 void PartitionData::removeAllTouchedCells()
 {
+	bumpTouchedCells();
 	CellAndObjectIntersection *coi = m_coiArray;
 	for (Int i = m_coiArrayCount; i > 0; --i, ++coi)
 	{
@@ -2147,6 +2158,8 @@ void PartitionData::updateCellsTouched()
 			}
 		};
 	}
+
+	bumpTouchedCells();
 
 	Int currentCellIndexX, currentCellIndexY;
 	ThePartitionManager->worldToCell( pos.x, pos.y, &currentCellIndexX, &currentCellIndexY );
@@ -2796,6 +2809,9 @@ void PartitionManager::init()
 		m_worldExtents.lo.zero();
 		m_worldExtents.hi.zero();
 	}
+
+	m_cellVersions.reset(m_cellCountX, m_cellCountY);
+	TargetScanPrefetch::reset();
 }
 
 //-----------------------------------------------------------------------------
@@ -2832,6 +2848,8 @@ void PartitionManager::reset()
 //-----------------------------------------------------------------------------
 void PartitionManager::shutdown()
 {
+	m_cellVersions.reset(0, 0);
+	TargetScanPrefetch::reset();
 	m_updatedSinceLastReset = false;
 	removeAllDirtyModules();
 	m_loadedCollisionChecks.clear();
@@ -3464,6 +3482,104 @@ void PartitionManager::calcRadiusVec()
 #endif
 
 //-----------------------------------------------------------------------------
+Int PartitionManager::gcoRadiusFor(Real maxDist)
+{
+	// don't go outwards any farther than necessary.
+	return maxDist < HUGE_DIST ? min(m_maxGcoRadius, worldToCellDist(maxDist)) : m_maxGcoRadius;
+}
+
+//-----------------------------------------------------------------------------
+/*
+	m_radiusVec[curRadius] contains a list of the cells (foo) that could
+	contain objects that are <= (curRadius * cellSize) distance away from cell (0,0).
+*/
+template <typename Visit>
+void PartitionManager::walkGcoCells(Int cellCenterX, Int cellCenterY, const Int &maxRadiusLimit, Visit &&visit)
+{
+	for (Int curRadius = 0; curRadius <= maxRadiusLimit; ++curRadius)
+	{
+		for (const ICoord2D &offset : m_radiusVec[curRadius])
+		{
+			PartitionCell *thisCell = getCellAt(cellCenterX + offset.x, cellCenterY + offset.y);
+			if (thisCell == nullptr)
+				continue;
+
+			for (CellAndObjectIntersection *thisCoi = thisCell->getFirstCoiInCell(); thisCoi; thisCoi = thisCoi->getNextCoi())
+				visit(thisCoi->getModule(), curRadius);
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+TargetScanKey PartitionManager::scanKey(const Object &obj, Real maxDist)
+{
+	Int x, y;
+	worldToCell(obj.getPosition()->x, obj.getPosition()->y, &x, &y);
+	return TargetScanKey{static_cast<std::uint32_t>(obj.getID()), x, y, gcoRadiusFor(maxDist)};
+}
+
+//-----------------------------------------------------------------------------
+CellBox PartitionManager::scanCellBox(const TargetScanKey &key) const
+{
+	const Int span = key.reach + 2;
+	return CellBox{key.cellX - span, key.cellY - span, key.cellX + span, key.cellY + span};
+}
+
+//-----------------------------------------------------------------------------
+bool PartitionManager::collectScanCandidates(const Object *obj, Real maxDist,
+	std::vector<PartitionScanCandidate> &out, std::vector<std::uint32_t> &visited, std::uint32_t stamp)
+{
+	Int cellCenterX, cellCenterY;
+	worldToCell(obj->getPosition()->x, obj->getPosition()->y, &cellCenterX, &cellCenterY);
+
+	const Int maxRadius = gcoRadiusFor(maxDist);
+	bool complete = true;
+
+	walkGcoCells(cellCenterX, cellCenterY, maxRadius, [&](PartitionData *thisMod, Int curRadius)
+	{
+		Object *thisObj = thisMod->getObject();
+		if (thisObj == obj || thisObj == nullptr)
+			return;
+
+		const std::size_t id = static_cast<std::size_t>(thisObj->getID());
+		if (id >= visited.size())
+		{
+			complete = false;
+			return;
+		}
+		if (visited[id] == stamp)
+			return;
+		visited[id] = stamp;
+
+		if (out.size() == out.capacity())
+		{
+			complete = false;
+			return;
+		}
+		out.push_back(PartitionScanCandidate{thisObj, curRadius});
+	});
+
+	return complete;
+}
+
+//-----------------------------------------------------------------------------
+void PartitionManager::verifyScanCandidates(const Object *obj, Real maxDist, const PartitionScanCandidates &prefetched)
+{
+	std::vector<std::uint32_t> visited(static_cast<std::size_t>(TheGameLogic->getObjectIDCounter()) + 1, 0u);
+	std::vector<PartitionScanCandidate> serial;
+	serial.reserve(visited.size());
+	const bool complete = collectScanCandidates(obj, maxDist, serial, visited, 1u);
+
+	if (!complete || !std::equal(serial.begin(), serial.end(), prefetched.first, prefetched.first + prefetched.count))
+	{
+		fprintf(stderr, "LOGIC VERIFY MISMATCH prefetch frame=%u object=%u prefetched=%d serial=%d\n",
+			TheGameLogic->getFrame(), static_cast<unsigned>(obj->getID()), prefetched.count, static_cast<Int>(serial.size()));
+		fflush(stderr);
+		RELEASE_CRASH("LOGIC VERIFY MISMATCH prefetch");
+	}
+}
+
+//-----------------------------------------------------------------------------
 //DECLARE_PERF_TIMER(getClosestObjects)
 Object *PartitionManager::getClosestObjects(
 	const Object *obj,
@@ -3473,7 +3589,8 @@ Object *PartitionManager::getClosestObjects(
 	PartitionFilter **filters,
 	SimpleObjectIterator *iterArg,	// if nonnull, append ALL satisfactory objects to the iterator (not just the single closest)
 	Real *closestDistArg,
-	Coord3D *closestVecArg
+	Coord3D *closestVecArg,
+	const PartitionScanCandidates *prefetched
 )
 {
 	//USE_PERF_TIMER(getClosestObjects)
@@ -3526,12 +3643,7 @@ Object *PartitionManager::getClosestObjects(
 
 #ifdef FASTER_GCO
 
-	Int maxRadius = m_maxGcoRadius;
-	if (maxDist < HUGE_DIST)
-	{
-		// don't go outwards any farther than necessary.
-		maxRadius = min(m_maxGcoRadius, worldToCellDist(maxDist));
-	}
+	Int maxRadius = gcoRadiusFor(maxDist);
 #if defined(INTENSE_DEBUG)
 	/*
 		Note, if you ever enable this code, be forewarned that it can give
@@ -3545,73 +3657,70 @@ Object *PartitionManager::getClosestObjects(
 
 	Bool foundAny = false;
 
-	static Int theIterFlag = 1;	// nonzero, thanks
-	++theIterFlag;
+	auto consider = [&](Object *thisObj, Int curRadius)
+	{
+		Real thisDistSqr;
+		Coord3D distVec;
+		if (!(*distProc)(objPos, objToUse, thisObj->getPosition(), thisObj, thisDistSqr, distVec, closestDistSqr))
+			return;
 
-	/*
-		m_radiusVec[curRadius] contains a list of the cells (foo) that could
-		contain objects that are <= (curRadius * cellSize) distance away from cell (0,0).
-	*/
-  for (Int curRadius = 0; curRadius <= maxRadiusLimit; ++curRadius)
-  {
-    const OffsetVec& offsets = m_radiusVec[curRadius];
-		if (offsets.empty())
-			continue;
-    for (OffsetVec::const_iterator it = offsets.begin(); it != offsets.end(); ++it)
+		if (!filtersAllow(filters, thisObj))
+			return;
+
+		// ok, this is within the range, and the filters allow it.
+		// add it to the iter, if we have one....
+		if (iterArg)
 		{
-			PartitionCell* thisCell = getCellAt(cellCenterX + it->x, cellCenterY + it->y);
-			if (thisCell == nullptr)
-				continue;
-
-			for (CellAndObjectIntersection *thisCoi = thisCell->getFirstCoiInCell(); thisCoi; thisCoi = thisCoi->getNextCoi())
-			{
-				PartitionData *thisMod = thisCoi->getModule();
-				Object *thisObj = thisMod->getObject();
-
-				// never compare against ourself.
-				if (thisObj == obj || thisObj == nullptr)
-					continue;
-
-				// since an object can exist in multiple COIs, we use this to avoid processing
-				// the same one more than once.
-				if (thisMod->friend_getDoneFlag() == theIterFlag)
-					continue;
-				thisMod->friend_setDoneFlag(theIterFlag);
-
-				Real thisDistSqr;
-				Coord3D distVec;
-				if (!(*distProc)(objPos, objToUse, thisObj->getPosition(), thisObj, thisDistSqr, distVec, closestDistSqr))
-					continue;
-
-				if (!filtersAllow(filters, thisObj))
-					continue;
-
-				// ok, this is within the range, and the filters allow it.
-				// add it to the iter, if we have one....
-				if (iterArg)
-				{
-					iterArg->insert(thisObj, thisDistSqr);
-				}
-				else
-				{
-					// hey, this is the new closest object! cool.
-					// (note that we can't break out now 'cuz we have to finish examining the
-					// rest of curRadius)
-					closestObj = thisObj;
-					closestDistSqr = thisDistSqr;
-					closestVec = distVec;
-
-					if (!foundAny)
-					{
-						// if not adding to iterArg, we want to stop once we have the closest object.
-						maxRadiusLimit = curRadius;
-					}
-					foundAny = true;
-				}
-
-			}
+			iterArg->insert(thisObj, thisDistSqr);
 		}
-  }
+		else
+		{
+			// hey, this is the new closest object! cool.
+			// (note that we can't break out now 'cuz we have to finish examining the
+			// rest of curRadius)
+			closestObj = thisObj;
+			closestDistSqr = thisDistSqr;
+			closestVec = distVec;
+
+			if (!foundAny)
+			{
+				// if not adding to iterArg, we want to stop once we have the closest object.
+				maxRadiusLimit = curRadius;
+			}
+			foundAny = true;
+		}
+	};
+
+	if (prefetched)
+	{
+		if (LogicPhase::verify())
+			verifyScanCandidates(obj, maxDist, *prefetched);
+
+		for (Int i = 0; i < prefetched->count && prefetched->first[i].ring <= maxRadiusLimit; ++i)
+			consider(prefetched->first[i].object, prefetched->first[i].ring);
+	}
+	else
+	{
+		static Int theIterFlag = 1;	// nonzero, thanks
+		++theIterFlag;
+
+		walkGcoCells(cellCenterX, cellCenterY, maxRadiusLimit, [&](PartitionData *thisMod, Int curRadius)
+		{
+			Object *thisObj = thisMod->getObject();
+
+			// never compare against ourself.
+			if (thisObj == obj || thisObj == nullptr)
+				return;
+
+			// since an object can exist in multiple COIs, we use this to avoid processing
+			// the same one more than once.
+			if (thisMod->friend_getDoneFlag() == theIterFlag)
+				return;
+			thisMod->friend_setDoneFlag(theIterFlag);
+
+			consider(thisObj, curRadius);
+		});
+	}
 
 #else // not FASTER_GCO
 
@@ -3720,11 +3829,12 @@ Object *PartitionManager::getClosestObject(
 	DistanceCalculationType dc,
 	PartitionFilter **filters,
 	Real *closestDist,
-	Coord3D *closestDistVec
+	Coord3D *closestDistVec,
+	const PartitionScanCandidates *prefetched
 )
 {
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::ClosestQueries);
-	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec);
+	return getClosestObjects(obj, nullptr, maxDist, dc, filters, nullptr, closestDist, closestDistVec, prefetched);
 }
 
 //-----------------------------------------------------------------------------
@@ -3868,7 +3978,8 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	Real maxDist,
 	DistanceCalculationType dc,
 	PartitionFilter **filters,
-	IterOrderType order
+	IterOrderType order,
+	const PartitionScanCandidates *prefetched
 )
 {
 	RT_ACCESS_WRITE("PartitionManager.iterFlag");
@@ -3876,7 +3987,7 @@ SimpleObjectIterator *PartitionManager::iterateObjectsInRange(
 	SimpleObjectIterator *iter = newInstance(SimpleObjectIterator);
 	iterHolder.hold(iter);
 
-	getClosestObjects(obj, nullptr, maxDist, dc, filters, iter, nullptr, nullptr);
+	getClosestObjects(obj, nullptr, maxDist, dc, filters, iter, nullptr, nullptr, prefetched);
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeQueries);
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::RangeResults, static_cast<std::uint32_t>(iter->getCount()));
 

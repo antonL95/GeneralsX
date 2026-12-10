@@ -63,6 +63,7 @@ set(GAMEENGINE_SRC
     Include/Common/INI.h
     Include/Common/SpecialPowerINI.h
     Include/GameLogic/LogicPhase.h
+    Include/GameLogic/TargetScanPrefetch.h
     Include/GameLogic/TargetScanSlot.h
     Include/GameLogic/VersionGrid.h
     Include/GameLogic/RetailGuardSave.h
@@ -630,6 +631,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/TransformBlend.cpp
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp
+    Source/GameLogic/AI/TargetScanPrefetch.cpp
     Source/GameLogic/System/RetailTestCommands.cpp
     Source/GameLogic/System/RetailTestSelection.cpp
     Source/GameLogic/System/RetailTestSwitches.cpp
