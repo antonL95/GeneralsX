@@ -1338,8 +1338,12 @@ void LogicEventPlayer::play(const InGameUIFeedback& feedback)
 		TheInGameUI->preserveSelection(feedback.objectID);
 		break;
 	case InGameUIFeedback::Kind::RestoreSelection:
-		TheInGameUI->restorePreservedSelection(feedback.objectID, TheGameClient->findDrawableByID(feedback.drawableID));
+	{
+		const Object* owner = TheGameLogic->findObjectByID(feedback.objectID);
+		Drawable* current = owner ? owner->getDrawable() : nullptr;
+		TheInGameUI->restorePreservedSelection(feedback.objectID, current ? current : TheGameClient->findDrawableByID(feedback.drawableID));
 		break;
+	}
 	case InGameUIFeedback::Kind::SetClientQuiet:
 		TheInGameUI->setClientQuiet(feedback.value != 0);
 		break;

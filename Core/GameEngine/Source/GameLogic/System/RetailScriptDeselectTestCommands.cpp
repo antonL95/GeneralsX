@@ -4,8 +4,10 @@
 #if RTS_ZEROHOUR
 #include <cstdio>
 
+#include "GameClient/Drawable.h"
 #include "GameClient/InGameUI.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/LogicEvents.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptConditions.h"
 #include "GameLogic/ScriptEngine.h"
@@ -31,6 +33,24 @@ void deselect(const RetailTestCommands::Context &ctx)
 	{
 		std::fprintf(stderr, "TEST script-deselect frame=%u before=%d after=%d\n",
 			frame, before, TheInGameUI->getSelectCount());
+	});
+}
+
+void restoreTwice(const RetailTestCommands::Context &ctx)
+{
+	Object *unit = ctx.requireObject();
+	if (!unit || !unit->getDrawable())
+		return;
+	ctx.selectObject(unit);
+	TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::PreserveSelection, unit->getID()});
+	TheInGameUI->deselectDrawable(unit->getDrawable());
+	TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, unit->getID(), 0, INVALID_DRAWABLE_ID});
+	TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, unit->getID(), 0, INVALID_DRAWABLE_ID});
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame, id = unit->getID()]()
+	{
+		const Object *current = TheGameLogic->findObjectByID(id);
+		const Drawable *draw = current ? current->getDrawable() : nullptr;
+		std::fprintf(stderr, "TEST selection-restore-twice frame=%u selected=%d\n", frame, draw && draw->isSelected() ? 1 : 0);
 	});
 }
 
@@ -77,6 +97,7 @@ void registerRetailScriptDeselectTestCommands()
 #if RTS_ZEROHOUR
 	registerAction("script-deselect", deselect);
 	registerAction("script-deselect-condition", deselectCondition);
+	registerAction("selection-restore-twice", restoreTwice);
 #endif
 }
 }
