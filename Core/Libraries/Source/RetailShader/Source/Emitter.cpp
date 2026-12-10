@@ -172,6 +172,10 @@ private:
 				"#define CONSTANTS int unusedConstants\n#define PASS_CONSTANTS 0\n"
 				"#define dfdx_ dFdx\n#define dfdy_ dFdy\n#define float4_cast(x) vec4(x)\n") +
 			Glsl::uniformBlock(m_shader.pixel, m_interface.floatConstantsUsed, m_interface.intConstantsUsed, clipPlanes());
+		if (m_interface.instanceSlots)
+			result += Glsl::instanceBlock(m_shader.pixel, m_options.instance.blockRegisters);
+		if (m_interface.instanceIndex && !m_shader.pixel)
+			result += "uint gx_instance;\n";
 		result +=
 			"float d_mul1(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }\n"
 			"float4 d_mul(float4 a, float4 b) { return float4(d_mul1(a.x, b.x), d_mul1(a.y, b.y), d_mul1(a.z, b.z),"
@@ -211,6 +215,12 @@ private:
 				") return float4(0.0);\n";
 			for (const auto &[index, values] : m_floatDefs)
 				result += "\tif (i == " + text(index) + ") return " + literal4(values) + ";\n";
+			for (const auto &[first, last] : m_interface.instanceRanges())
+			{
+				const int offset = static_cast<int>(m_interface.instanceSlot(first)) - static_cast<int>(first);
+				result += "\tif (i >= " + text(first) + " && i <= " + text(last) + ") return I.regs[gx_instance * " +
+					text(m_interface.instanceSlots) + "u + uint(i + " + std::to_string(offset) + ")];\n";
+			}
 			result += "\treturn U.c[i];\n}\n";
 		}
 		if (m_shader.pixel)
@@ -341,6 +351,11 @@ private:
 		const std::string position = positionValue();
 		const std::string fix = "\tfloat4 p = " + position + ";\n";
 		std::string result = vertexInputs();
+		if (m_interface.instanceIndex)
+			result += "layout(location = " + text(instanceIndexLocation) + ") in vec4 in_v" + text(instanceIndexLocation) +
+				";\n";
+		if (m_interface.instanceIndex && m_options.instance.forwardIndex)
+			result += "layout(location = " + text(instanceVaryingLocation) + ") flat out uint out_instance;\n";
 		result += "invariant gl_Position;\n" + glslSamplers(glslVertexTextureBinding);
 		if (clipPlanes())
 			result += Glsl::clipDistanceOutput();
@@ -349,6 +364,10 @@ private:
 		result += "void main()\n{\n";
 		for (const auto &[reg, slot] : m_inputs)
 			result += "\tvec4 v" + text(reg) + " = in_v" + text(reg) + ";\n";
+		if (m_interface.instanceIndex)
+			result += "\tgx_instance = uint(in_v" + text(instanceIndexLocation) + ".x);\n";
+		if (m_interface.instanceIndex && m_options.instance.forwardIndex)
+			result += "\tout_instance = gx_instance;\n";
 		result += declarations() + body + fix + "\tgl_Position = p;\n";
 		if (clipPlanes())
 			result += Glsl::clipDistances("p");
@@ -406,6 +425,8 @@ private:
 		const bool fragCoord = m_misc.count(0) || m_shader.major < 3;
 		for (const auto &[location, name] : inputs)
 			result += "layout(location = " + text(location) + ") in vec4 in_l" + text(location) + ";\n";
+		if (m_interface.instanceIndex)
+			result += "layout(location = " + text(instanceVaryingLocation) + ") flat in uint gx_instance;\n";
 		result += glslSamplers(glslPixelTextureBinding);
 		for (unsigned i = 0; i < 4; ++i)
 			if (m_colorOutputs.count(i) || i == 0)
@@ -450,7 +471,11 @@ private:
 			case RegConst:
 			{
 				const auto def = m_floatDefs.find(index);
-				std::string value = def != m_floatDefs.end() ? literal4(def->second) : "U.c[" + n + "]";
+				std::string value = def != m_floatDefs.end() ? literal4(def->second) :
+					index < floatConstantCount && m_interface.instanceRegisters.test(index) ?
+						"I.regs[gx_instance * " + text(m_interface.instanceSlots) + "u + " +
+							text(m_interface.instanceSlot(index)) + "u]" :
+						"U.c[" + n + "]";
 				if (legacyPixel())
 					value = "clamp(" + value + ", -1.0, 1.0)";
 				return value;

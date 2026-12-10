@@ -19,6 +19,13 @@ std::string uniformBlock(bool pixel, uint32_t floatRegisters, uint32_t intRegist
 		(clipPlanes ? " vec4 clipPlanes[" + std::to_string(clipPlaneSlots) + "];" : std::string()) + " } U;\n";
 }
 
+std::string instanceBlock(bool pixel, uint32_t registers)
+{
+	return "layout(std140, set = 0, binding = " +
+		std::to_string(pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding) + ") uniform Instances { vec4 regs[" +
+		std::to_string(registers) + "]; } I;\n";
+}
+
 std::string clipDistanceOutput()
 {
 	return "out float gl_ClipDistance[" + std::to_string(clipPlaneSlots) + "];\n";

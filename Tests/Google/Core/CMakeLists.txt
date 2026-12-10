@@ -90,6 +90,7 @@ set(COREI_GOOGLETEST_SRC
     Libraries/RetailShader/RetailShaderFixedDrawTest.cpp
     Libraries/RetailShader/RetailShaderFixedFunctionTest.cpp
     Libraries/RetailShader/RetailShaderHandWrittenTest.cpp
+    Libraries/RetailShader/RetailShaderInstanceRegistersTest.cpp
     Libraries/RetailShader/RetailShadowLayerSpecTest.cpp
     Libraries/RetailShader/RetailShaderLibraryTest.cpp
     Libraries/RetailShader/RetailShaderSpirvBuilderTest.cpp

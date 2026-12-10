@@ -45,6 +45,14 @@ uint64_t optionsHash(const Options &options)
 	hash = mix(hash, options.clipPlanes ? 1 : 0);
 	if (options.spirvWriter != SpirvWriter::Glslang)
 		hash = mix(hash, static_cast<uint8_t>(options.spirvWriter));
+	if (options.instance.requested())
+	{
+		for (unsigned i = 0; i < floatConstantCount; ++i)
+			hash = mix(hash, options.instance.floats.test(i) ? 1 : 0);
+		for (unsigned i = 0; i < 4; ++i)
+			hash = mix(hash, static_cast<uint8_t>(options.instance.blockRegisters >> (i * 8)));
+		hash = mix(hash, options.instance.forwardIndex ? 2 : 3);
+	}
 	return hash;
 }
 
@@ -180,6 +188,16 @@ void writeInterface(Writer &writer, const Interface &interface)
 	writer.u8(interface.writesDepth);
 	writer.u8(interface.discards);
 	writer.u8(interface.usesBumpMatrices);
+	for (unsigned i = 0; i < floatConstantCount; i += 8)
+	{
+		uint8_t byte = 0;
+		for (unsigned bit = 0; bit < 8; ++bit)
+			byte |= static_cast<uint8_t>(interface.instanceRegisters.test(i + bit) ? 1u << bit : 0u);
+		writer.u8(byte);
+	}
+	writer.u32(interface.instanceSlots);
+	writer.u8(interface.instanceIndex);
+	writer.text(interface.instanceRefusal);
 }
 
 TextureKind readKind(uint8_t value)
@@ -227,6 +245,15 @@ Interface readInterface(Reader &reader)
 	interface.writesDepth = reader.u8();
 	interface.discards = reader.u8();
 	interface.usesBumpMatrices = reader.u8();
+	for (unsigned i = 0; i < floatConstantCount; i += 8)
+	{
+		const uint8_t byte = reader.u8();
+		for (unsigned bit = 0; bit < 8; ++bit)
+			interface.instanceRegisters.set(i + bit, (byte >> bit) & 1u);
+	}
+	interface.instanceSlots = reader.u32();
+	interface.instanceIndex = reader.u8();
+	interface.instanceRefusal = reader.text();
 	return interface;
 }
 

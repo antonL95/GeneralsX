@@ -53,9 +53,11 @@ public:
 		}
 		else
 			vertexInterface();
+		instanceInterface();
 		const Id voidType = m_module.typeVoid();
 		const Id main = m_module.beginFunction(voidType, m_module.typeFunction(voidType, {}));
 		m_module.label();
+		loadInstance();
 		if (m_shader.pixel)
 			pixelLocals();
 		else
@@ -187,6 +189,46 @@ private:
 		m_colourOutput = m_module.globalVariable(m_module.typePointer(StorageClass::Output, m_vec4), StorageClass::Output);
 		m_module.decorate(m_colourOutput, Decoration::Location, {0});
 		m_interfaceIds.push_back(m_colourOutput);
+	}
+
+	void instanceInterface()
+	{
+		if (!m_interface.instanceIndex)
+			return;
+		const bool input = m_shader.pixel;
+		const Id type = input ? m_uint : m_vec4;
+		const StorageClass storage = StorageClass::Input;
+		m_instanceInput = m_module.globalVariable(m_module.typePointer(storage, type), storage);
+		m_module.decorate(m_instanceInput, Decoration::Location,
+			{input ? instanceVaryingLocation : instanceIndexLocation});
+		if (input)
+			m_module.decorate(m_instanceInput, Decoration::Flat);
+		m_interfaceIds.push_back(m_instanceInput);
+		if (!input && m_options.instance.forwardIndex)
+		{
+			m_instanceOutput =
+				m_module.globalVariable(m_module.typePointer(StorageClass::Output, m_uint), StorageClass::Output);
+			m_module.decorate(m_instanceOutput, Decoration::Location, {instanceVaryingLocation});
+			m_module.decorate(m_instanceOutput, Decoration::Flat);
+			m_interfaceIds.push_back(m_instanceOutput);
+		}
+		if (m_interface.instanceSlots)
+			instanceBlock(m_shader.pixel, m_options.instance.blockRegisters);
+	}
+
+	void loadInstance()
+	{
+		if (!m_instanceInput)
+			return;
+		if (m_shader.pixel)
+		{
+			m_instanceIndex = load(m_instanceInput, m_uint);
+			return;
+		}
+		m_instanceIndex =
+			m_module.op(Op::ConvertFToU, m_uint, {component(load(m_instanceInput, m_vec4), 0)});
+		if (m_instanceOutput)
+			store(m_instanceOutput, m_instanceIndex);
 	}
 
 	void pixelLocals()
@@ -331,8 +373,28 @@ private:
 		returnWhen(m_module.op(Op::LogicalOr, m_bool, {below, above}), splatConstant(0.0f));
 		for (const auto &[reg, values] : m_floatDefs)
 			returnWhen(m_module.op(Op::IEqual, m_bool, {index, intConstant(static_cast<int32_t>(reg))}), literal(values));
+		for (const auto &range : m_interface.instanceRanges())
+			returnInstanced(index, range.first, range.second);
 		m_module.opVoid(Op::ReturnValue, {uniformRegister(m_memberC, index)});
 		m_module.endFunction();
+	}
+
+	void returnInstanced(Id index, uint32_t first, uint32_t last)
+	{
+		const Id from = m_module.op(Op::SGreaterThanEqual, m_bool, {index, intConstant(static_cast<int32_t>(first))});
+		const Id to = m_module.op(Op::SLessThanEqual, m_bool, {index, intConstant(static_cast<int32_t>(last))});
+		const Id taken = m_module.newId(), next = m_module.newId();
+		m_module.selection(m_module.op(Op::LogicalAnd, m_bool, {from, to}), taken, next, next);
+		m_module.label(taken);
+		const Id offset = m_module.op(Op::IAdd, m_int,
+			{index, intConstant(static_cast<int32_t>(m_interface.instanceSlot(first)) - static_cast<int32_t>(first))});
+		const Id instance =
+			m_module.op(Op::ConvertFToU, m_uint, {component(load(m_instanceInput, m_vec4), 0)});
+		const Id start = m_module.op(Op::IMul, m_uint, {instance, m_module.constantUint(m_interface.instanceSlots)});
+		const Id element = m_module.op(Op::IAdd, m_uint, {start, m_module.op(Op::Bitcast, m_uint, {offset})});
+		m_module.opVoid(Op::ReturnValue,
+			{load(m_module.op(Op::AccessChain, m_uniformVec4, {m_instance, intConstant(0), element}), m_vec4)});
+		m_module.label(next);
 	}
 
 	Id literal(const std::array<uint32_t, 4> &values)
@@ -350,8 +412,13 @@ private:
 			case RegConst:
 			{
 				const auto def = m_floatDefs.find(index);
-				const Id value = def != m_floatDefs.end() ? literal(def->second) :
-					uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
+				Id value;
+				if (def != m_floatDefs.end())
+					value = literal(def->second);
+				else if (index < floatConstantCount && m_interface.instanceRegisters.test(index))
+					value = instanceRegister(m_instanceIndex, m_interface.instanceSlots, m_interface.instanceSlot(index));
+				else
+					value = uniformRegister(m_memberC, intConstant(static_cast<int32_t>(index)));
 				if (legacyPixel())
 					return ext(Glsl450::FClamp, m_vec4, {value, splatConstant(-1.0f), splatConstant(1.0f)});
 				return value;
@@ -923,6 +990,7 @@ private:
 	uint32_t m_positionRegister = 0;
 	std::array<Id, 8> m_oT{};
 	Id m_crel = 0, m_crelType = 0;
+	Id m_instanceInput = 0, m_instanceOutput = 0, m_instanceIndex = 0;
 };
 
 }

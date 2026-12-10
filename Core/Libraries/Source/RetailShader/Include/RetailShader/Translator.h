@@ -3,10 +3,12 @@
 #include "RetailShader/Bytecode.h"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace RetailShader
@@ -32,6 +34,13 @@ constexpr unsigned glslVertexConstantBinding = 0;
 constexpr unsigned glslPixelConstantBinding = 1;
 constexpr unsigned glslPixelTextureBinding = 2;
 constexpr unsigned glslVertexTextureBinding = glslPixelTextureBinding + textureSlotCount;
+constexpr unsigned instanceIndexLocation = 15;
+constexpr unsigned instanceVaryingLocation = 23;
+constexpr unsigned mslVertexInstanceBuffer = 2;
+constexpr unsigned mslPixelInstanceBuffer = 1;
+constexpr unsigned glslVertexInstanceBinding = 34;
+constexpr unsigned glslPixelInstanceBinding = 35;
+constexpr uint32_t defaultInstanceBlockRegisters = 1024;
 
 enum class CompareFunction : int32_t
 {
@@ -108,12 +117,24 @@ enum class SpirvWriter : uint8_t
 	Own
 };
 
+static_assert(instanceVaryingLocation > varyingOther + 11);
+
+struct InstanceRegisters
+{
+	std::bitset<floatConstantCount> floats;
+	uint32_t blockRegisters = defaultInstanceBlockRegisters;
+	bool forwardIndex = false;
+
+	bool requested() const { return floats.any() || forwardIndex; }
+};
+
 struct Options
 {
 	std::array<TextureKind, textureSlotCount> textureKinds{};
 	uint32_t projectedTextures = 0;
 	bool clipPlanes = false;
 	SpirvWriter spirvWriter = SpirvWriter::Own;
+	InstanceRegisters instance;
 };
 
 struct VertexInput
@@ -153,6 +174,29 @@ struct Interface
 	bool writesDepth = false;
 	bool discards = false;
 	bool usesBumpMatrices = false;
+	std::bitset<floatConstantCount> instanceRegisters;
+	uint32_t instanceSlots = 0;
+	bool instanceIndex = false;
+	std::string instanceRefusal;
+
+	uint32_t instanceSlot(uint32_t reg) const
+	{
+		return static_cast<uint32_t>((instanceRegisters << (floatConstantCount - reg)).count());
+	}
+
+	std::vector<std::pair<uint32_t, uint32_t>> instanceRanges() const
+	{
+		std::vector<std::pair<uint32_t, uint32_t>> ranges;
+		for (uint32_t reg = 0; reg < floatConstantCount; ++reg)
+			if (instanceRegisters.test(reg))
+			{
+				if (ranges.empty() || ranges.back().second + 1 != reg)
+					ranges.emplace_back(reg, reg);
+				else
+					ranges.back().second = reg;
+			}
+		return ranges;
+	}
 };
 
 uint32_t textureSlotMask(const Interface &shaderInterface);

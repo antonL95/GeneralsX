@@ -113,6 +113,28 @@ protected:
 		m_uniformVec4 = m_module.typePointer(StorageClass::Uniform, m_vec4);
 	}
 
+	void instanceBlock(bool pixel, uint32_t registers)
+	{
+		const Id type = m_module.typeArray(m_vec4, registers);
+		if (m_strided.insert(type).second)
+			m_module.decorate(type, Decoration::ArrayStride, {uniformRegisterBytes});
+		const Id block = m_module.typeStruct({type});
+		m_module.decorate(block, Decoration::Block);
+		m_module.memberDecorate(block, 0, Decoration::Offset, {0});
+		m_instance = m_module.globalVariable(m_module.typePointer(StorageClass::Uniform, block), StorageClass::Uniform);
+		m_module.decorate(m_instance, Decoration::DescriptorSet, {0});
+		m_module.decorate(m_instance, Decoration::Binding,
+			{pixel ? glslPixelInstanceBinding : glslVertexInstanceBinding});
+		m_uniformVec4 = m_module.typePointer(StorageClass::Uniform, m_vec4);
+	}
+
+	Id instanceRegister(Id instance, uint32_t slots, uint32_t slot)
+	{
+		const Id first = m_module.op(Op::IMul, m_uint, {instance, m_module.constantUint(slots)});
+		const Id index = m_module.op(Op::IAdd, m_uint, {first, m_module.constantUint(slot)});
+		return load(m_module.op(Op::AccessChain, m_uniformVec4, {m_instance, intConstant(0), index}), m_vec4);
+	}
+
 	Id uniformRegister(uint32_t member, Id index)
 	{
 		return load(m_module.op(Op::AccessChain, m_uniformVec4, {m_uniform, intConstant(static_cast<int32_t>(member)), index}),
@@ -259,6 +281,7 @@ protected:
 	Id m_float = 0, m_int = 0, m_uint = 0, m_bool = 0, m_vec4 = 0, m_ivec4 = 0, m_bvec4 = 0;
 	Id m_functionVec4 = 0, m_functionFloat = 0, m_functionIvec4 = 0, m_uniformVec4 = 0;
 	Id m_uniform = 0;
+	Id m_instance = 0;
 	uint32_t m_memberC = 0, m_memberI = 0, m_memberB = 0, m_memberFixed = 0;
 	uint32_t m_memberBumpMatrix = 0, m_memberBumpLuminance = 0, m_memberClip = 0;
 	std::set<Id> m_strided;

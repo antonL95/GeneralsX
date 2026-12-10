@@ -65,6 +65,7 @@ void Analysis::collect()
 			noteDestination(instruction);
 		for (const auto &source : instruction.sources)
 			noteSource(source);
+		noteMatrixRows(instruction);
 		if (legacyPixel())
 			noteLegacyTexture(instruction);
 		if (m_shader.pixel && m_shader.major >= 2 && (instruction.opcode == OpTex || instruction.opcode == OpTexldl ||
@@ -80,6 +81,61 @@ void Analysis::collect()
 		m_interface.inputs.push_back({reg, slot.usage, slot.index, m_shader.major >= 2 || m_declaredInputs});
 	for (const auto &[location, slot] : m_varyings)
 		m_interface.varyings.push_back({location, slot.usage, slot.index});
+	selectInstanceRegisters();
+}
+
+void Analysis::noteMatrixRows(const Instruction &instruction)
+{
+	uint32_t rows = 0;
+	switch (instruction.opcode)
+	{
+		case OpM4x4: case OpM3x4: rows = 4; break;
+		case OpM4x3: case OpM3x3: rows = 3; break;
+		case OpM3x2: rows = 2; break;
+		default: return;
+	}
+	Source row = instruction.sources.at(1);
+	for (uint32_t i = 1; i < rows; ++i)
+	{
+		++row.index;
+		noteSource(row);
+	}
+}
+
+void Analysis::selectInstanceRegisters()
+{
+	const InstanceRegisters &requested = m_options.instance;
+	if (!requested.requested())
+		return;
+	if (!m_shader.pixel && m_inputs.count(instanceIndexLocation))
+	{
+		m_interface.instanceRefusal = "the program declares v15";
+		return;
+	}
+	if (requested.floats.any() && (m_relativeBases & ~requested.floats).any())
+		m_interface.instanceRefusal = "the program reads constants through relative addressing outside the instanced set";
+	else
+	{
+		std::bitset<floatConstantCount> reads = m_floatReads;
+		for (uint32_t base = 0; base < floatConstantCount; ++base)
+			if (m_relativeBases.test(base) && requested.floats.test(base))
+			{
+				for (uint32_t reg = base; reg < floatConstantCount && requested.floats.test(reg); ++reg)
+					reads.set(reg);
+				for (uint32_t reg = base; requested.floats.test(reg); --reg)
+				{
+					reads.set(reg);
+					if (!reg)
+						break;
+				}
+			}
+		m_interface.instanceRegisters = requested.floats & reads;
+		for (const auto &[reg, value] : m_floatDefs)
+			if (reg < floatConstantCount)
+				m_interface.instanceRegisters.reset(reg);
+		m_interface.instanceSlots = static_cast<uint32_t>(m_interface.instanceRegisters.count());
+	}
+	m_interface.instanceIndex = m_interface.instanceSlots != 0 || (!m_shader.pixel && requested.forwardIndex);
 }
 
 void Analysis::declare(const Instruction &instruction)
@@ -150,10 +206,14 @@ void Analysis::noteSource(const Source &source)
 	{
 		case RegTemp: m_temps = std::max(m_temps, source.index + 1); break;
 		case RegConst:
+			if (source.index < floatConstantCount)
+				m_floatReads.set(source.index);
 			m_interface.floatConstantsUsed = std::max(m_interface.floatConstantsUsed, source.index + 1);
 			if (source.relative)
 			{
 				m_interface.relativeConstants = true;
+				if (source.index < floatConstantCount)
+					m_relativeBases.set(source.index);
 				m_interface.floatConstantsUsed = m_shader.pixel ? pixelFloatConstantCount : floatConstantCount;
 			}
 			break;

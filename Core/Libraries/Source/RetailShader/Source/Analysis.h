@@ -3,6 +3,7 @@
 #include "RetailShader/Translator.h"
 
 #include <array>
+#include <bitset>
 #include <map>
 #include <set>
 
@@ -46,6 +47,8 @@ public:
 	bool m_address = false;
 	bool m_predicate = false;
 	bool m_declaredInputs = false;
+	std::bitset<floatConstantCount> m_floatReads;
+	std::bitset<floatConstantCount> m_relativeBases;
 
 private:
 	void declare(const Instruction &instruction);
@@ -53,6 +56,8 @@ private:
 	void noteSource(const Source &source);
 	void noteLegacyTexture(const Instruction &instruction);
 	void addLegacySampler(uint32_t slot);
+	void noteMatrixRows(const Instruction &instruction);
+	void selectInstanceRegisters();
 };
 
 }
