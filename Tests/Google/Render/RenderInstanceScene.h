@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -106,6 +107,12 @@ inline std::array<Position, 3> Triangle()
 	return {{{-1.0f, -1.0f, 0.25f}, {-1.0f, 1.0f, 0.25f}, {-1.0f + 2.0f / DrawCount, -1.0f, 0.25f}}};
 }
 
+struct PipelineStates
+{
+	bool additive = false;
+	std::optional<DepthStencilState> depth;
+};
+
 class Scene
 {
 public:
@@ -120,6 +127,12 @@ public:
 		desc.height = Height;
 		desc.usage = TextureUsage::Sampled | TextureUsage::ColorTarget | TextureUsage::CopySource;
 		target = device->Create_Texture(desc);
+		TextureDesc depthDesc;
+		depthDesc.format = PixelFormat::Depth32Float;
+		depthDesc.width = Width;
+		depthDesc.height = Height;
+		depthDesc.usage = TextureUsage::DepthTarget;
+		depth = device->Create_Texture(depthDesc);
 	}
 
 	Program Create(const std::vector<std::uint32_t> &tokens, const RetailShader::Options &options, Route route)
@@ -149,7 +162,7 @@ public:
 		return {shader, translation->shaderInterface};
 	}
 
-	PipelineId Pipeline(const Program &vertex, const Program &pixel)
+	PipelineId Pipeline(const Program &vertex, const Program &pixel, const PipelineStates &states = {})
 	{
 		VertexLayoutDesc layout;
 		layout.attributes[0] = {0, 0, 0, AttributeFormat::Float3};
@@ -172,6 +185,16 @@ public:
 		desc.raster.cull = CullMode::None;
 		desc.depthStencil.depthTest = false;
 		desc.depthStencil.depthWrite = false;
+		if (states.depth)
+		{
+			desc.depthStencil = *states.depth;
+			desc.targets.depth = PixelFormat::Depth32Float;
+		}
+		if (states.additive)
+		{
+			desc.blend[0].enabled = true;
+			desc.blend[0].destinationColor = BlendFactor::One;
+		}
 		std::string error;
 		const PipelineId pipeline = device->Create_Pipeline(desc, &error);
 		EXPECT_TRUE(pipeline) << error;
@@ -209,13 +232,19 @@ public:
 		device->Set_Instance_Uniforms(stage, {allocation.buffer, allocation.offset, bound});
 	}
 
-	void Begin()
+	void Begin(bool useDepth = false)
 	{
 		device->Begin_Frame();
 		PassDesc pass;
 		pass.colorCount = 1;
 		pass.color[0].texture = target;
 		pass.color[0].load = LoadAction::Clear;
+		if (useDepth)
+		{
+			pass.depth.texture = depth;
+			pass.depth.depthLoad = LoadAction::Clear;
+			pass.depth.depthStore = StoreAction::DontCare;
+		}
 		device->Begin_Pass(pass);
 		device->Set_Viewport({0, 0, float(Width), float(Height)});
 		device->Set_Scissor({0, 0, Width, Height});
@@ -240,6 +269,7 @@ public:
 
 	std::unique_ptr<Device> device;
 	TextureId target;
+	TextureId depth;
 };
 
 inline bool Anything_Drawn(const std::vector<std::uint8_t> &pixels, std::uint32_t column)

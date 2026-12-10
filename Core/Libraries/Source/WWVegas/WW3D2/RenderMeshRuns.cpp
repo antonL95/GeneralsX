@@ -46,6 +46,20 @@ std::uint32_t Instance_Bytes(std::span<const float> vertex, std::span<const floa
 }
 }
 
+bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite)
+{
+	const DepthStencilState &writes = shadowed.depthStencil;
+	const DepthStencilState &tests = composite.depthStencil;
+	for (std::uint32_t target = 0; target < shadowed.targets.colorCount; ++target)
+		if (shadowed.blend[target].enabled)
+			return false;
+	return !shadowed.alphaToCoverage && writes.depthTest && writes.depthWrite &&
+		(writes.depthCompare == CompareFunction::Less || writes.depthCompare == CompareFunction::LessEqual) &&
+		tests.depthTest && !tests.depthWrite &&
+		(tests.depthCompare == CompareFunction::Equal || tests.depthCompare == CompareFunction::LessEqual) &&
+		!writes.stencilTest && !tests.stencilTest;
+}
+
 void MeshRuns::Begin_Frame(Device &device, const MeshRunLimits &limits)
 {
 	m_device = &device;
@@ -82,36 +96,55 @@ std::span<std::uint8_t> MeshRuns::Vertex_Target(std::uint32_t count, std::uint32
 	return {m_vertices.Cursor(), bytes};
 }
 
-bool MeshRuns::Joins(const MeshRunDraw &draw, std::uint32_t stride) const
+bool MeshRuns::Joins_Pass(const Run &run, const MeshRunDraw &draw) const
 {
 	const std::uint32_t instanceBytes = Instance_Bytes(draw.vertexInstance, draw.pixelInstance);
-	if (m_run.draws >= m_limits.maxInstances || m_run.stride != stride || !Equal_State(m_run.state, draw.state))
+	if (!Equal_State(run.state, draw.state))
 		return false;
 	if (instanceBytes && (!draw.state.instancedPipeline ||
 			std::uint64_t(m_run.draws + 1) * instanceBytes > m_limits.instanceRunBytes))
 		return false;
-	return Equal_Shared(m_run.vertexUniforms, draw.vertexUniforms, draw.vertexInstanced) &&
-		Equal_Shared(m_run.pixelUniforms, draw.pixelUniforms, draw.pixelInstanced);
+	return Equal_Shared(run.vertexUniforms, draw.vertexUniforms, draw.vertexInstanced) &&
+		Equal_Shared(run.pixelUniforms, draw.pixelUniforms, draw.pixelInstanced);
 }
 
-void MeshRuns::Start(const MeshRunDraw &draw, std::uint32_t stride)
+bool MeshRuns::Joins(const MeshRunDraw &draw, std::uint32_t stride) const
 {
-	m_run.state = draw.state;
-	m_run.vertexUniforms.assign(draw.vertexUniforms.begin(), draw.vertexUniforms.end());
-	m_run.pixelUniforms.assign(draw.pixelUniforms.begin(), draw.pixelUniforms.end());
-	m_run.sequence = m_device->Draw_Sequence();
-	m_run.stride = stride;
+	return m_run.draws < m_limits.maxInstances && m_run.stride == stride && Joins_Pass(m_run, draw);
 }
 
-void MeshRuns::Add_Instance(const MeshRunDraw &draw)
+void MeshRuns::Start(Run &run, const MeshRunDraw &draw, std::uint32_t stride)
 {
-	m_run.vertexInstance.insert(m_run.vertexInstance.end(), draw.vertexInstance.begin(), draw.vertexInstance.end());
-	m_run.pixelInstance.insert(m_run.pixelInstance.end(), draw.pixelInstance.begin(), draw.pixelInstance.end());
-	++m_run.draws;
-	++m_counters.draws;
+	run.state = draw.state;
+	run.vertexUniforms.assign(draw.vertexUniforms.begin(), draw.vertexUniforms.end());
+	run.pixelUniforms.assign(draw.pixelUniforms.begin(), draw.pixelUniforms.end());
+	run.sequence = m_device->Draw_Sequence();
+	run.stride = stride;
+}
+
+void MeshRuns::Add_Instance(Run &run, const MeshRunDraw &draw)
+{
+	run.vertexInstance.insert(run.vertexInstance.end(), draw.vertexInstance.begin(), draw.vertexInstance.end());
+	run.pixelInstance.insert(run.pixelInstance.end(), draw.pixelInstance.begin(), draw.pixelInstance.end());
 }
 
 bool MeshRuns::Append(const MeshRunDraw &draw)
+{
+	return Append_Arena(draw, nullptr);
+}
+
+bool MeshRuns::Append_Pair(const MeshRunDraw &shadowed, const MeshRunDraw &composite, bool mergeable)
+{
+	if (!mergeable)
+		Flush();
+	if (!Append_Arena(shadowed, &composite))
+		return false;
+	if (!mergeable)
+		Flush();
+	return true;
+}
+
+bool MeshRuns::Append_Arena(const MeshRunDraw &draw, const MeshRunDraw *composite)
 {
 	const std::uint32_t count = m_targetCount;
 	if (!count || draw.indices.empty())
@@ -128,12 +161,16 @@ bool MeshRuns::Append(const MeshRunDraw &draw)
 	if (!m_instances.Fits(static_cast<std::uint32_t>(instanceBytes)) && !Renew(m_instances, BufferUsage::Vertex,
 			m_limits.instanceArenaBytes, static_cast<std::uint32_t>(instanceBytes)))
 		return false;
-	if (m_run.draws && !Joins(draw, m_targetStride))
+	if (m_run.draws && (m_run.paired != (composite != nullptr) || !Joins(draw, m_targetStride) ||
+			(composite && !Joins_Pass(m_composite, *composite))))
 		Flush();
 	if (!m_run.draws)
 	{
-		Start(draw, m_targetStride);
+		Start(m_run, draw, m_targetStride);
+		if (composite)
+			Start(m_composite, *composite, m_targetStride);
 		m_run.shared = false;
+		m_run.paired = composite != nullptr;
 		m_run.vertexStart = m_vertices.used;
 		m_run.indexStart = m_indices.used;
 		m_run.instanceStart = m_instances.used;
@@ -154,7 +191,15 @@ bool MeshRuns::Append(const MeshRunDraw &draw)
 	m_instances.used += static_cast<std::uint32_t>(instanceBytes);
 	m_run.vertices += count;
 	m_run.indices += static_cast<std::uint32_t>(draw.indices.size());
-	Add_Instance(draw);
+	Add_Instance(m_run, draw);
+	++m_run.draws;
+	++m_counters.draws;
+	if (composite)
+	{
+		Add_Instance(m_composite, *composite);
+		++m_counters.draws;
+		++m_counters.pairs;
+	}
 	m_targetCount = 0;
 	return true;
 }
@@ -193,8 +238,9 @@ bool MeshRuns::Append_Shared(const MeshRunDraw &draw, const MeshRunShared &share
 		if (!m_instances.Fits(static_cast<std::uint32_t>(instanceBytes)) && !Renew(m_instances, BufferUsage::Vertex,
 				m_limits.instanceArenaBytes, static_cast<std::uint32_t>(instanceBytes)))
 			return false;
-		Start(draw, shared.stride);
+		Start(m_run, draw, shared.stride);
 		m_run.shared = true;
+		m_run.paired = false;
 		m_run.binding = shared.vertices;
 		m_run.lowest = first;
 		m_run.highest = first + shared.count;
@@ -204,7 +250,9 @@ bool MeshRuns::Append_Shared(const MeshRunDraw &draw, const MeshRunShared &share
 	m_run.vertexRanges.emplace_back(first, shared.count);
 	m_run.lowest = std::min(m_run.lowest, first);
 	m_run.highest = std::max(m_run.highest, first + shared.count);
-	Add_Instance(draw);
+	Add_Instance(m_run, draw);
+	++m_run.draws;
+	++m_counters.draws;
 	return true;
 }
 
@@ -311,15 +359,24 @@ void MeshRuns::Flush()
 		VertexBufferBinding{m_run.binding.buffer, m_run.binding.offset + m_run.lowest * m_run.stride} :
 		VertexBufferBinding{m_vertices.memory.buffer, m_vertices.memory.offset + m_run.vertexStart};
 	const MeshRunGeometry geometry{vertices, m_indices.memory.buffer, m_indices.memory.offset + m_run.indexStart};
+	const std::uint32_t passes = m_run.paired ? 2 : 1;
 	if (!Draw(m_run, geometry, m_run.indices, merged))
 		++m_counters.failed;
+	if (m_run.paired)
+	{
+		m_composite.instanceStart = m_run.instanceStart;
+		if (!Draw(m_composite, geometry, m_run.indices, merged))
+			++m_counters.failed;
+	}
 	if (merged)
 	{
-		++m_counters.runs;
-		m_counters.mergedDraws += m_run.draws;
+		m_counters.runs += passes;
+		m_counters.mergedDraws += passes * m_run.draws;
 	}
 	else
-		++m_counters.single;
+		m_counters.single += passes;
+	m_composite.vertexInstance.clear();
+	m_composite.pixelInstance.clear();
 	m_run.vertexInstance.clear();
 	m_run.pixelInstance.clear();
 	m_run.pendingIndices.clear();

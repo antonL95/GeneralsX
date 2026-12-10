@@ -110,6 +110,21 @@ private:
 		bool held = false;
 	};
 
+	struct PairDraw
+	{
+		Render::MeshRunDraw run;
+		std::vector<std::uint8_t> vertexUniforms;
+		std::vector<std::uint8_t> pixelUniforms;
+		std::vector<float> vertexInstance;
+		std::vector<float> pixelInstance;
+		std::span<const RetailFX::NormalMappedVertex> vertices;
+		const EffectRecipe *recipe = nullptr;
+		Geometry geometry;
+		bool held = false;
+		bool defaultMesh = false;
+	};
+
+	bool Submit_Pair();
 	EffectRecipe *Effect_Recipe(const RetailFX::LayerMeshDraw &draw, const RetailShader::FixedDrawState &fixed,
 		const std::array<Render::TextureId, Render::MaxPixelTextures> &textures, unsigned maxAnisotropy);
 	void Create_Instanced_Effect(EffectRecipe &recipe, const RetailFX::LayerMeshDraw &draw);
@@ -146,6 +161,7 @@ private:
 	std::unordered_map<std::vector<std::uint32_t>, std::unique_ptr<EffectRecipe>, RecipeHash> Recipes;
 	std::vector<std::uint32_t> RecipeKey;
 	Render::MeshRuns Runs;
+	std::vector<PairDraw> Pair;
 	std::unordered_map<std::uint64_t, FixedInstanced> FixedRuns;
 	unsigned RecipeMisses = 0;
 	unsigned AuditFrame = 0;

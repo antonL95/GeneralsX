@@ -74,7 +74,10 @@ struct MeshRunCounters
 	std::uint32_t single = 0;
 	std::uint32_t foreign = 0;
 	std::uint32_t failed = 0;
+	std::uint32_t pairs = 0;
 };
+
+bool Pair_Order_Safe(const PipelineDesc &shadowed, const PipelineDesc &composite);
 
 class MeshRuns
 {
@@ -83,6 +86,7 @@ public:
 	std::span<std::uint8_t> Vertex_Target(std::uint32_t count, std::uint32_t stride);
 	bool Append(const MeshRunDraw &draw);
 	bool Append_Shared(const MeshRunDraw &draw, const MeshRunShared &shared);
+	bool Append_Pair(const MeshRunDraw &shadowed, const MeshRunDraw &composite, bool mergeable);
 	bool Submit(const MeshRunDraw &draw, const MeshRunGeometry &geometry);
 	void Flush();
 	MeshRunCounters Take_Counters();
@@ -114,6 +118,7 @@ private:
 		std::uint32_t indices = 0;
 		std::uint32_t draws = 0;
 		bool shared = false;
+		bool paired = false;
 		VertexBufferBinding binding;
 		std::vector<std::uint32_t> pendingIndices;
 		std::vector<std::pair<std::uint32_t, std::uint32_t>> vertexRanges;
@@ -123,9 +128,11 @@ private:
 
 	bool Renew(Arena &arena, BufferUsage usage, std::uint32_t bytes, std::uint32_t needed);
 	bool Joins(const MeshRunDraw &draw, std::uint32_t stride) const;
+	bool Joins_Pass(const Run &run, const MeshRunDraw &draw) const;
+	bool Append_Arena(const MeshRunDraw &draw, const MeshRunDraw *composite);
 	bool Joins_Shared(const MeshRunDraw &draw, const MeshRunShared &shared) const;
-	void Start(const MeshRunDraw &draw, std::uint32_t stride);
-	void Add_Instance(const MeshRunDraw &draw);
+	void Start(Run &run, const MeshRunDraw &draw, std::uint32_t stride);
+	static void Add_Instance(Run &run, const MeshRunDraw &draw);
 	void Place_Shared();
 	bool Draw(const Run &run, const MeshRunGeometry &geometry, std::uint32_t indexCount, bool instanced);
 	bool Bind_Uniforms(ShaderStage stage, const std::vector<std::uint8_t> &bytes);
@@ -137,6 +144,7 @@ private:
 	Arena m_indices;
 	Arena m_instances;
 	Run m_run;
+	Run m_composite;
 	Run m_alone;
 	MeshRunCounters m_counters;
 	std::uint32_t m_targetCount = 0;

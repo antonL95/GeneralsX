@@ -541,8 +541,8 @@ void W3DLayerMeshDraw::End(unsigned frame)
 		Refusals["mesh-run-submit"] += runs.failed;
 	if (Skin_Batch_Logging_Enabled())
 		std::fprintf(stderr,
-			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
-			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.foreign,
+			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u pairs=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
+			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.pairs, runs.foreign,
 			runs.failed, Recipes.size(), RecipeMisses);
 	RecipeMisses = 0;
 	Active = false;
@@ -999,14 +999,17 @@ void W3DLayerMeshDraw::Live_Fixed_Mesh_Result(bool sorted, bool submitted)
 
 void W3DLayerMeshDraw::Begin_Effect_Batch()
 {
-	Runs.Flush();
 	EffectBatch.clear();
+	Pair.clear();
 	PreparingEffectBatch = true;
 }
 
 bool W3DLayerMeshDraw::End_Effect_Batch(bool prepared)
 {
 	PreparingEffectBatch = false;
+	if (prepared && !Pair.empty())
+		prepared = Submit_Pair();
+	Pair.clear();
 	if (prepared)
 		for (auto &effect : EffectBatch)
 			if (!Submit_Effect(effect))
@@ -1024,6 +1027,50 @@ std::span<RetailFX::NormalMappedVertex> W3DLayerMeshDraw::Effect_Vertex_Target(s
 		return {};
 	const auto bytes = Runs.Vertex_Target(static_cast<std::uint32_t>(count), sizeof(RetailFX::NormalMappedVertex));
 	return {reinterpret_cast<RetailFX::NormalMappedVertex *>(bytes.data()), bytes.size() / sizeof(RetailFX::NormalMappedVertex)};
+}
+
+bool W3DLayerMeshDraw::Submit_Pair()
+{
+	if (Pair.size() != 2)
+		return false;
+	for (PairDraw &draw : Pair)
+	{
+		draw.run.vertexUniforms = draw.vertexUniforms;
+		draw.run.pixelUniforms = draw.pixelUniforms;
+		draw.run.vertexInstance = draw.vertexInstance;
+		draw.run.pixelInstance = draw.pixelInstance;
+	}
+	PairDraw &shadowed = Pair[0];
+	PairDraw &composite = Pair[1];
+	const auto append = [&](const PairDraw &draw) {
+		if (draw.held)
+			return Runs.Submit(draw.run, {draw.geometry.vertices, draw.geometry.indices, draw.geometry.indexOffset});
+		const auto target = Runs.Vertex_Target(static_cast<std::uint32_t>(draw.vertices.size()),
+			sizeof(RetailFX::NormalMappedVertex));
+		if (target.empty())
+			return false;
+		std::memcpy(target.data(), draw.vertices.data(), draw.vertices.size_bytes());
+		return true;
+	};
+	const bool together = !shadowed.held && !composite.held && shadowed.vertices.data() == composite.vertices.data() &&
+		shadowed.vertices.size() == composite.vertices.size() && shadowed.run.indices.data() == composite.run.indices.data() &&
+		shadowed.run.indices.size() == composite.run.indices.size();
+	bool submitted;
+	if (together)
+		submitted = append(shadowed) && Runs.Append_Pair(shadowed.run, composite.run,
+			Render::Pair_Order_Safe(shadowed.recipe->desc, composite.recipe->desc));
+	else
+		submitted = append(shadowed) && (shadowed.held || Runs.Append(shadowed.run)) && append(composite) &&
+			(composite.held || Runs.Append(composite.run));
+	if (!submitted)
+		return Refuse("retail-mesh-submit");
+	for (const PairDraw &draw : Pair)
+	{
+		++Submitted;
+		if (!draw.defaultMesh)
+			++EffectSubmitted;
+	}
+	return true;
 }
 
 W3DLayerMeshDraw::EffectRecipe *W3DLayerMeshDraw::Effect_Recipe(const RetailFX::LayerMeshDraw &draw,
@@ -1314,7 +1361,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	}
 	const bool held = geometry.vertices.buffer && geometry.indices;
 
-	if (Replaces_Retail_Mesh() && !PreparingEffectBatch && !Wants_Picture())
+	if (Replaces_Retail_Mesh() && !Wants_Picture())
 	{
 		if (!recipe->instancedTried && !held)
 			Create_Instanced_Effect(*recipe, draw);
@@ -1341,6 +1388,12 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		run.pixelInstanced = recipe->pixelRanges;
 		run.vertexInstance = vertexInstance;
 		run.pixelInstance = pixelInstance;
+		if (PreparingEffectBatch)
+		{
+			Pair.push_back({run, vertexUniforms, pixelUniforms, std::move(vertexInstance), std::move(pixelInstance),
+				draw.vertices, recipe, geometry, held, draw.defaultMesh});
+			return true;
+		}
 		if (held)
 		{
 			if (!Runs.Submit(run, {geometry.vertices, geometry.indices, geometry.indexOffset}))

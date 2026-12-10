@@ -17,13 +17,22 @@ struct Skin
 	float x = 0.0f;
 	float shared = 0.1f;
 	bool otherState = false;
+	bool composite = false;
+	float z = 0.25f;
+};
+
+struct PairStates
+{
+	PipelineStates shadowed;
+	PipelineStates composite;
+	bool useDepth = false;
 };
 
 class Runs
 {
 public:
-	explicit Runs(Route route = Route::SpirvWriter)
-		: vertex(scene.Create(VertexTokens, {}, route)), pixel(scene.Create(PixelTokens, {}, route))
+	explicit Runs(Route route = Route::SpirvWriter, const PairStates &states = {})
+		: useDepth(states.useDepth), vertex(scene.Create(VertexTokens, {}, route)), pixel(scene.Create(PixelTokens, {}, route))
 	{
 		RetailShader::Options vertexOptions;
 		vertexOptions.instance.floats.set(4).set(5).set(6);
@@ -32,14 +41,16 @@ public:
 		pixelOptions.instance.floats.set(1);
 		instancedVertex = scene.Create(VertexTokens, vertexOptions, route);
 		instancedPixel = scene.Create(PixelTokens, pixelOptions, route);
-		plain = scene.Pipeline(vertex, pixel);
-		other = scene.Pipeline(vertex, pixel);
-		instanced = scene.Pipeline(instancedVertex, instancedPixel);
+		plain = scene.Pipeline(vertex, pixel, states.shadowed);
+		other = scene.Pipeline(vertex, pixel, states.shadowed);
+		instanced = scene.Pipeline(instancedVertex, instancedPixel, states.shadowed);
+		composite = scene.Pipeline(vertex, pixel, states.composite);
+		compositeInstanced = scene.Pipeline(instancedVertex, instancedPixel, states.composite);
 	}
 
 	void Begin(const MeshRunLimits &limits = {})
 	{
-		scene.Begin();
+		scene.Begin(useDepth);
 		builder.Begin_Frame(*scene.device, limits);
 	}
 
@@ -51,8 +62,8 @@ public:
 		vertexUniforms = vertexConstants.pack(RetailShader::uniformLayout(vertex.shaderInterface));
 		pixelUniforms = pixelConstants.pack(RetailShader::uniformLayout(pixel.shaderInterface));
 		MeshRunDraw draw;
-		draw.state.pipeline = skin.otherState ? other : plain;
-		draw.state.instancedPipeline = instanced;
+		draw.state.pipeline = skin.composite ? composite : skin.otherState ? other : plain;
+		draw.state.instancedPipeline = skin.composite ? compositeInstanced : instanced;
 		draw.state.viewport = {0, 0, float(Width), float(Height)};
 		draw.vertexUniforms = vertexUniforms;
 		draw.pixelUniforms = pixelUniforms;
@@ -89,7 +100,10 @@ public:
 			return false;
 		auto triangle = Triangle();
 		for (Position &position : triangle)
+		{
 			position.x += skin.x;
+			position.z = skin.z;
+		}
 		std::memcpy(target.data(), triangle.data(), target.size());
 		return true;
 	}
@@ -104,6 +118,29 @@ public:
 		return builder.Append(draw);
 	}
 
+	bool Draw_Pair(const Skin &skin, bool mergeable = true)
+	{
+		if (!Write(skin))
+			return false;
+		const std::array<std::uint32_t, 3> indices{0, 1, 2};
+		Skin second = skin;
+		second.composite = true;
+		second.shared = 0.4f;
+		MeshRunDraw shadowed = State(skin);
+		const auto shadowedVertexConstants = vertexConstants;
+		const auto shadowedPixelConstants = pixelConstants;
+		const auto shadowedVertexUniforms = vertexUniforms;
+		const auto shadowedPixelUniforms = pixelUniforms;
+		shadowed.vertexUniforms = shadowedVertexUniforms;
+		shadowed.pixelUniforms = shadowedPixelUniforms;
+		shadowed.vertexInstance = {&shadowedVertexConstants.c[4][0], 12};
+		shadowed.pixelInstance = {&shadowedPixelConstants.c[1][0], 4};
+		shadowed.indices = indices;
+		MeshRunDraw composited = State(second);
+		composited.indices = indices;
+		return builder.Append_Pair(shadowed, composited, mergeable);
+	}
+
 	std::vector<std::uint8_t> End()
 	{
 		builder.Flush();
@@ -111,18 +148,20 @@ public:
 		return scene.End();
 	}
 
+	bool useDepth = false;
 	Scene scene;
 	Program vertex, pixel, instancedVertex, instancedPixel;
-	PipelineId plain, other, instanced;
+	PipelineId plain, other, instanced, composite, compositeInstanced;
 	MeshRuns builder;
 	MeshRunCounters counters;
 	RetailShader::Constants vertexConstants, pixelConstants;
 	std::vector<std::uint8_t> vertexUniforms, pixelUniforms;
 };
 
-std::vector<std::uint8_t> Separately(const std::vector<Skin> &skins, Route route = Route::SpirvWriter)
+std::vector<std::uint8_t> Separately(const std::vector<Skin> &skins, Route route = Route::SpirvWriter,
+	const PairStates &states = {})
 {
-	Runs runs(route);
+	Runs runs(route, states);
 	MeshRunLimits limits;
 	limits.maxInstances = 1;
 	runs.Begin(limits);
@@ -486,5 +525,95 @@ TEST(RenderMeshRuns, FixedFunctionMergedMatchesSeparate)
 	EXPECT_LT(red(0), red(1));
 	EXPECT_LT(red(1), red(2));
 	EXPECT_EQ(merged, separate);
+}
+
+Skin Composite(Skin skin)
+{
+	skin.composite = true;
+	skin.shared = 0.4f;
+	return skin;
+}
+
+PairStates Additive_Composite()
+{
+	PairStates states;
+	states.composite.additive = true;
+	return states;
+}
+
+TEST(RenderMeshRuns, PairsFlushShadowedThenComposite)
+{
+	const PairStates states = Additive_Composite();
+	const Skin a{0, 0.0f}, b{1, -0.5f};
+	Runs runs(Route::SpirvWriter, states);
+	runs.Begin();
+	EXPECT_TRUE(runs.Draw_Pair(a));
+	EXPECT_TRUE(runs.Draw_Pair(b));
+	const auto actual = runs.End();
+	EXPECT_EQ(runs.counters.pairs, 2u);
+	Expect_Counters(runs.counters, 4, 2, 4, 0);
+	EXPECT_EQ(actual, Separately({a, b, Composite(a), Composite(b)}, Route::SpirvWriter, states));
+	EXPECT_NE(actual, Separately({a, Composite(a), b, Composite(b)}, Route::SpirvWriter, states));
+}
+
+TEST(RenderMeshRuns, PairStateGateKeepsTodaysOrder)
+{
+	PipelineDesc shadowed;
+	shadowed.targets.colorCount = 1;
+	shadowed.depthStencil.depthCompare = CompareFunction::LessEqual;
+	PipelineDesc composite = shadowed;
+	composite.depthStencil.depthWrite = false;
+	composite.depthStencil.depthCompare = CompareFunction::Equal;
+	EXPECT_TRUE(Pair_Order_Safe(shadowed, composite));
+	PipelineDesc writing = composite;
+	writing.depthStencil.depthWrite = true;
+	EXPECT_FALSE(Pair_Order_Safe(shadowed, writing));
+	PipelineDesc always = composite;
+	always.depthStencil.depthCompare = CompareFunction::Always;
+	EXPECT_FALSE(Pair_Order_Safe(shadowed, always));
+	PipelineDesc blended = shadowed;
+	blended.blend[0].enabled = true;
+	EXPECT_FALSE(Pair_Order_Safe(blended, composite));
+	PipelineDesc unwritten = shadowed;
+	unwritten.depthStencil.depthWrite = false;
+	EXPECT_FALSE(Pair_Order_Safe(unwritten, composite));
+	PipelineDesc stencilled = composite;
+	stencilled.depthStencil.stencilTest = true;
+	EXPECT_FALSE(Pair_Order_Safe(shadowed, stencilled));
+
+	const PairStates states = Additive_Composite();
+	const Skin a{0, 0.0f}, b{1, -0.5f};
+	Runs runs(Route::SpirvWriter, states);
+	runs.Begin();
+	EXPECT_TRUE(runs.Draw_Pair(a, false));
+	EXPECT_TRUE(runs.Draw_Pair(b, false));
+	const auto actual = runs.End();
+	EXPECT_EQ(runs.counters.pairs, 2u);
+	Expect_Counters(runs.counters, 4, 0, 0, 4);
+	EXPECT_EQ(actual, Separately({a, Composite(a), b, Composite(b)}, Route::SpirvWriter, states));
+}
+
+TEST(RenderMeshRuns, PairMergedEqualsSeparateWithoutTies)
+{
+	PairStates states = Additive_Composite();
+	states.useDepth = true;
+	DepthStencilState writes;
+	writes.depthCompare = CompareFunction::LessEqual;
+	DepthStencilState equal;
+	equal.depthWrite = false;
+	equal.depthCompare = CompareFunction::Equal;
+	states.shadowed.depth = writes;
+	states.composite.depth = equal;
+	for (const float secondDepth : {0.5f, 0.125f})
+	{
+		const Skin a{0, 0.0f}, b{1, -0.5f, 0.1f, false, false, secondDepth};
+		Runs runs(Route::SpirvWriter, states);
+		runs.Begin();
+		EXPECT_TRUE(runs.Draw_Pair(a));
+		EXPECT_TRUE(runs.Draw_Pair(b));
+		const auto actual = runs.End();
+		Expect_Counters(runs.counters, 4, 2, 4, 0);
+		EXPECT_EQ(actual, Separately({a, Composite(a), b, Composite(b)}, Route::SpirvWriter, states)) << secondDepth;
+	}
 }
 }
