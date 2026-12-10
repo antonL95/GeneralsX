@@ -15,6 +15,7 @@
 
 #include "Common/Player.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/Object.h"
 #include "Lib/Coord3D.h"
 
@@ -42,11 +43,6 @@ struct FenceState
 	UnsignedInt frame = 0;
 	ObjectID actor = INVALID_ID;
 };
-
-const std::string rowsPath = [] {
-	const char* value = std::getenv("GENERALSX_FEATURE_ROWS");
-	return value ? std::string(value) : std::string();
-}();
 
 FenceState s_fence;
 
@@ -149,7 +145,8 @@ void report(FenceState& fence, FenceEvent kind, size_t from, size_t to)
 {
 	if (!fence.reported.emplace(kind, from, to).second)
 		return;
-	if (FILE* output = std::fopen(rowsPath.c_str(), "a"))
+	const char* rows = RetailTestCommands::sceneRowsPath();
+	if (FILE* output = rows ? std::fopen(rows, "a") : nullptr)
 	{
 		std::fprintf(output, "FENCE %s %s %s %u\n", fence.cases[from].id.c_str(), fence.cases[to].id.c_str(),
 			eventName(kind), static_cast<unsigned>(fence.frame));
@@ -160,7 +157,7 @@ void report(FenceState& fence, FenceEvent kind, size_t from, size_t to)
 
 bool enabled()
 {
-	return !rowsPath.empty();
+	return RetailTestCommands::sceneRowsPath() != nullptr;
 }
 
 void registerCase(std::string_view id, Int playerIndex, const Coord3D& position, Real radius)

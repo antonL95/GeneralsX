@@ -1486,6 +1486,7 @@ struct SweepCase
 };
 
 std::map<Int, SweepCase> s_sweepCases;
+bool s_rematched = false;
 
 void sweepButtonRequirements(Int id, const CommandButton* button, Object* source)
 {
@@ -2553,10 +2554,9 @@ void dispatch(const Command& command, unsigned int frame)
 	}
 	if (command.action == "rematch")
 	{
-		static bool restarted = false;
-		if (restarted || !TheSkirmishGameInfo)
+		if (s_rematched || !TheSkirmishGameInfo)
 			return;
-		restarted = true;
+		s_rematched = true;
 		std::fprintf(stderr, "TEST frame %u: rematch\n", frame);
 		TheWritableGlobalData->m_initialFile.clear();
 		TheGameLogic->exitGame();
@@ -3578,6 +3578,23 @@ void registerAction(std::string_view action, Handler handler)
 		std::fflush(stderr);
 		std::abort();
 	}
+}
+
+std::vector<void (*)()>& sceneResets()
+{
+	static std::vector<void (*)()> resets;
+	return resets;
+}
+
+void registerSceneReset(void (*reset)())
+{
+	sceneResets().push_back(reset);
+}
+
+void runSceneResets()
+{
+	for (void (*reset)() : sceneResets())
+		reset();
 }
 
 void registerPrefix(std::string_view prefix, Handler handler)

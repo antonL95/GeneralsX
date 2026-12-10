@@ -60,16 +60,6 @@ struct FeatureCase
 
 std::map<std::string, FeatureCase> cases;
 
-const char* rowsPath()
-{
-	static const char* const path = [] {
-		const char* commands = std::getenv("GENERALSX_TEST_COMMANDS");
-		const char* rows = std::getenv("GENERALSX_FEATURE_ROWS");
-		return commands && *commands && rows && *rows ? rows : nullptr;
-	}();
-	return path;
-}
-
 struct Rows
 {
 	FILE* out;
@@ -260,7 +250,7 @@ void queueButton(const RetailTestCommands::Context& ctx)
 
 void registerCase(const RetailTestCommands::Context& ctx)
 {
-	if (!rowsPath())
+	if (!RetailTestCommands::sceneRowsPath())
 		return;
 	if (!ctx.player || !*ctx.argument || !ctx.hasPosition || !std::isfinite(ctx.position.x) ||
 		!std::isfinite(ctx.position.y) || !std::isfinite(ctx.angle) || ctx.angle <= 0.0f)
@@ -293,10 +283,10 @@ void reportCase(const RetailTestCommands::Context& ctx)
 		return;
 	}
 
-	FILE* out = std::fopen(rowsPath(), "a");
+	FILE* out = std::fopen(RetailTestCommands::sceneRowsPath(), "a");
 	if (!out)
 	{
-		std::fprintf(stderr, "TEST frame %u: feature-row cannot open %s\n", ctx.frame, rowsPath());
+		std::fprintf(stderr, "TEST frame %u: feature-row cannot open %s\n", ctx.frame, RetailTestCommands::sceneRowsPath());
 		return;
 	}
 
@@ -325,7 +315,7 @@ void reportCase(const RetailTestCommands::Context& ctx)
 		rows.name("object", feature.unit.c_str(), "max_health", "missing");
 
 	if (std::fclose(out) != 0)
-		std::fprintf(stderr, "TEST frame %u: feature-row cannot write %s\n", ctx.frame, rowsPath());
+		std::fprintf(stderr, "TEST frame %u: feature-row cannot write %s\n", ctx.frame, RetailTestCommands::sceneRowsPath());
 	else
 		FeatureFence::finishCase(ctx.argument);
 	feature.reported = true;
@@ -333,13 +323,13 @@ void reportCase(const RetailTestCommands::Context& ctx)
 
 void reportUpgrade(const RetailTestCommands::Context& ctx)
 {
-	if (!rowsPath() || !*ctx.targetName || !*ctx.argument || !TheUpgradeCenter)
+	if (!RetailTestCommands::sceneRowsPath() || !*ctx.targetName || !*ctx.argument || !TheUpgradeCenter)
 		return;
 
-	FILE* out = std::fopen(rowsPath(), "a");
+	FILE* out = std::fopen(RetailTestCommands::sceneRowsPath(), "a");
 	if (!out)
 	{
-		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot open %s\n", ctx.frame, rowsPath());
+		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot open %s\n", ctx.frame, RetailTestCommands::sceneRowsPath());
 		return;
 	}
 
@@ -355,13 +345,13 @@ void reportUpgrade(const RetailTestCommands::Context& ctx)
 		rows.name("upgrade", ctx.targetName, "build_time", "missing");
 	}
 	if (std::fclose(out) != 0)
-		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot write %s\n", ctx.frame, rowsPath());
+		std::fprintf(stderr, "TEST frame %u: feature-upgrade cannot write %s\n", ctx.frame, RetailTestCommands::sceneRowsPath());
 }
 }
 
 void RetailFeatureTestCommands::recordUnitPurchase(const Object& producer, const ThingTemplate& unit, UnsignedInt withdrawn)
 {
-	if (!rowsPath())
+	if (!RetailTestCommands::sceneRowsPath())
 		return;
 
 	for (auto& entry : cases)
@@ -375,6 +365,11 @@ void RetailFeatureTestCommands::recordUnitPurchase(const Object& producer, const
 
 namespace RetailTestCommands
 {
+void resetFeatureCases()
+{
+	cases.clear();
+}
+
 void registerRetailFeatureTestCommands()
 {
 	registerAction("feature-neutral", neutral);

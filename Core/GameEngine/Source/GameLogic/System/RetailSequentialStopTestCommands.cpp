@@ -114,6 +114,12 @@ namespace RetailTestCommands
 {
 void registerRetailSequentialStopTestCommands()
 {
+	registerSceneReset([] {
+		s_stopScript = nullptr;
+		s_countScript = nullptr;
+		s_otherID = INVALID_ID;
+		s_team = nullptr;
+	});
 	registerAction("sequential-stop-unit", startUnit);
 	registerAction("sequential-stop-team", startTeam);
 	registerAction("sequential-stop-probe", probe);

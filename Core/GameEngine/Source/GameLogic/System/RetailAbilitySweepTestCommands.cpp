@@ -936,6 +936,12 @@ namespace RetailTestCommands
 {
 void registerRetailAbilitySweepTestCommands()
 {
+	registerSceneReset([] {
+		s_case = Case();
+		s_sessionObjects.clear();
+		s_sessionUpgrades.clear();
+		s_sessionRecorded = FALSE;
+	});
 	registerAction("ability-setup", setup);
 	registerAction("ability-prepare", prepare);
 	registerAction("ability-click", click);

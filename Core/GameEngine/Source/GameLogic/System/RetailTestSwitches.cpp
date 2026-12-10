@@ -142,6 +142,7 @@ Bool s_replayCleared = FALSE;
 Bool s_setupApplied = FALSE;
 Bool s_hasSceneSetup = FALSE;
 std::string s_sceneSetup;
+UnsignedInt s_sceneMaxBuildFrames = 0;
 Bool s_hasBaseGame = FALSE;
 std::array<GameSlot, MAX_SLOTS> s_baseSlots;
 UnsignedInt s_baseLocalIP = 0;
@@ -540,7 +541,23 @@ void RetailTestSwitches::removeSpellBook()
 		static_cast<UnsignedInt>(TheGameLogic->getObjectIDCounter()));
 }
 
-void RetailTestSwitches::resetForScene(const char* setup)
+UnsignedInt RetailTestSwitches::featureMaxBuildFrames()
+{
+	if (s_hasSceneSetup)
+		return s_sceneMaxBuildFrames;
+	static const UnsignedInt launch = [] {
+		if (RetailTestCommands::scenesActive())
+			return RetailTestCommands::initialSceneMaxBuildFrames();
+		const char* text = std::getenv("GENERALSX_FEATURE_MAX_BUILD_FRAMES");
+		const std::string_view value(text ? text : "");
+		UnsignedInt cap = 0;
+		const auto parsed = std::from_chars(value.data(), value.data() + value.size(), cap);
+		return parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() ? cap : 0u;
+	}();
+	return launch;
+}
+
+void RetailTestSwitches::resetForScene(const char* setup, UnsignedInt maxBuildFrames)
 {
 	s_setupApplied = FALSE;
 	s_mapIniParticlesLoaded = FALSE;
@@ -551,6 +568,7 @@ void RetailTestSwitches::resetForScene(const char* setup)
 	s_rngOrdinal = 0;
 	s_hasSceneSetup = TRUE;
 	s_sceneSetup = setup ? setup : "";
+	s_sceneMaxBuildFrames = maxBuildFrames;
 }
 
 void RetailTestSwitches::restoreSceneBaseGame(GameInfo& game)

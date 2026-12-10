@@ -84,6 +84,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/HeroRoster.h
     Include/GameLogic/LogicEvents.h
     Include/GameLogic/LogicSnapshot.h
+    Include/GameLogic/SceneManifest.h
     Include/GameClient/TransformBlend.h
     Include/Common/HeroRules.h
     Include/Common/AbilityRules.h
@@ -630,6 +631,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/LogicPhase.cpp
     Source/GameLogic/System/VersionGrid.cpp
     Source/GameLogic/System/LogicSnapshot.cpp
+    Source/GameLogic/System/SceneManifest.cpp
     Source/GameClient/TransformBlend.cpp
     Source/GameLogic/System/RetailWallMesh.cpp
     Source/GameLogic/AI/FormationAssistant.cpp

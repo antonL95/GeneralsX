@@ -93,23 +93,24 @@ void sampleRetiredProducerHorde(const RetailTestCommands::Context& ctx)
 		!horde->testStatus(OBJECT_STATUS_NO_COLLISIONS), members ? members->size() : 0);
 }
 
+ObjectID s_testedMember = INVALID_ID;
+
 void killProductionMember(const RetailTestCommands::Context& ctx)
 {
-	static ObjectID tested = INVALID_ID;
 	Object* horde = ctx.findObject();
 	const auto* members = horde && horde->getContain() ? horde->getContain()->getContainedItemsList() : nullptr;
 	if (!members)
 		return;
 	Bool removed = FALSE;
-	if (tested == INVALID_ID && !members->empty())
+	if (s_testedMember == INVALID_ID && !members->empty())
 	{
 		Object* member = members->front();
 		horde->getContain()->removeFromContain(member);
 		member->kill();
-		tested = horde->getID();
+		s_testedMember = horde->getID();
 		removed = TRUE;
 	}
-	if (tested == horde->getID())
+	if (s_testedMember == horde->getID())
 		std::fprintf(stderr, "TEST production-exit-casualty %u removed=%d members=%zu\n", ctx.frame, removed, members->size());
 }
 
@@ -160,6 +161,7 @@ namespace RetailTestCommands
 {
 void registerRetailProductionExitTestCommands()
 {
+	registerSceneReset([] { s_testedMember = INVALID_ID; });
 	registerAction("production-exit-queue", queueProductionExit);
 	registerAction("production-exit-sample", sampleProductionExit);
 	registerAction("production-exit-cavalry", sampleProductionCavalry);

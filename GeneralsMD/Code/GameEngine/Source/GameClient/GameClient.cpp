@@ -612,6 +612,8 @@ void GameClient::update()
 		}
 	}
 
+	RetailTestCommands::runSceneLoad();
+
 	//Update snow particles.
 	if (TheSnowManager)
 		TheSnowManager->UPDATE();

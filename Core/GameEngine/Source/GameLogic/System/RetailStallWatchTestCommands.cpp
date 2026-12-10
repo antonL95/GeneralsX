@@ -94,7 +94,10 @@ void report(UnsignedInt frame, const Object* object, const Object* anchor, const
 
 namespace RetailTestCommands
 {
-void registerRetailStallWatchTestCommands() {}
+void registerRetailStallWatchTestCommands()
+{
+	registerSceneReset([] { s_watches.clear(); });
+}
 
 void runStallWatch(unsigned int frame)
 {

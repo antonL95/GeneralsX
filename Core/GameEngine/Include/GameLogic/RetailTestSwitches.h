@@ -31,6 +31,7 @@ public:
 	static void replayCleared(UnsignedInt frame);
 	static void returnMenuDrawn(GameWindow* window);
 	static void removeSpellBook();
-	static void resetForScene(const char* setup);
+	static UnsignedInt featureMaxBuildFrames();
+	static void resetForScene(const char* setup, UnsignedInt maxBuildFrames);
 	static void restoreSceneBaseGame(GameInfo& game);
 };

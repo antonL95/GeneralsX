@@ -18,6 +18,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/RotwkLocomotorRulesTest.cpp
     GameEngine/Common/LogicRateTest.cpp
     GameEngine/Common/LogicSnapshotTest.cpp
+    GameEngine/Common/SceneManifestTest.cpp
     GameEngine/Common/TransformBlendTest.cpp
     GameEngine/Common/JobPoolTest.cpp
     GameEngine/Common/LogicPhaseTest.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdio>
 
 #include "Lib/BaseType.h"
@@ -15,5 +16,6 @@ inline bool enabled()
 
 bool open(const char* path);
 void write(UnsignedInt frame, UnsignedInt crc);
+void beginScene(std::size_t index, const char* id);
 void close();
 }

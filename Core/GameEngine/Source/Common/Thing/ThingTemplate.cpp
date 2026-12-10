@@ -46,6 +46,7 @@
 #include "GameClient/RetailClientAudio.h"
 #include "Common/INIAudit.h"
 #include "GameLogic/RetailSkirmishSpending.h"
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "Common/LatchRestore.h"
 #include "Common/MessageStream.h"
@@ -2037,13 +2038,9 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 
 	if (buildTime > 0)
 		buildTime = std::max<Int>(1, static_cast<Int>(buildTime * RetailSkirmishSpending::brutalFactor(*player, TRUE)));
-	if (const char* capText = std::getenv("GENERALSX_FEATURE_MAX_BUILD_FRAMES"))
-	{
-		char* end = nullptr;
-		const long cap = std::strtol(capText, &end, 10);
-		if (end && end != capText && *end == '\0' && cap > 0 && buildTime > cap)
-			buildTime = static_cast<Int>(cap);
-	}
+	const Int cap = static_cast<Int>(RetailTestSwitches::featureMaxBuildFrames());
+	if (cap > 0 && buildTime > cap)
+		buildTime = cap;
 	return(buildTime);
 }
 

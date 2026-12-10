@@ -72,6 +72,8 @@ struct Level
 };
 
 std::vector<Level> s_levels;
+std::vector<Level> s_baseLevels;
+Bool s_levelsModified = FALSE;
 std::unordered_map<std::string, std::vector<std::size_t>> s_levelsByTarget;
 std::unordered_map<std::string, std::vector<Real>> s_scalars;
 std::unordered_map<std::string, std::vector<Real>> s_baseScalars;
@@ -283,6 +285,8 @@ void load()
 		std::fprintf(stderr, "Experience levels: Data\\INI\\ExperienceLevels.ini could not be read\n");
 	}
 	s_baseScalars = s_scalars;
+	s_baseLevels = s_levels;
+	s_levelsModified = FALSE;
 	buildIndex();
 }
 
@@ -294,6 +298,12 @@ Bool scalarsOverridden()
 void resetMapScalars()
 {
 	s_scalars = s_baseScalars;
+	if (s_levelsModified)
+	{
+		s_levels = s_baseLevels;
+		s_levelsModified = FALSE;
+		s_indexed = FALSE;
+	}
 }
 
 void parseDefinition(INI* ini)
@@ -311,6 +321,7 @@ void parseDefinition(INI* ini)
 	else
 		s_levels[index] = std::move(level);
 	s_indexed = FALSE;
+	s_levelsModified = TRUE;
 }
 
 void parseScalarTable(INI* ini)

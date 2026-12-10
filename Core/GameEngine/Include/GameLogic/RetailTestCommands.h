@@ -40,6 +40,8 @@ using Handler = void (*)(const Context&);
 
 void registerAction(std::string_view action, Handler handler);
 void registerPrefix(std::string_view prefix, Handler handler);
+void registerSceneReset(void (*reset)());
+void runSceneResets();
 void registerAllCommands();
 void keepSelection();
 void loadCommandFile(const char* path);
@@ -49,6 +51,10 @@ bool scenesActive();
 bool sceneSwitchPending();
 const char* initialSceneSetup();
 Int initialSceneSeed();
+UnsignedInt initialSceneMaxBuildFrames();
+const char* sceneRowsPath();
+void runSceneLoad();
+void resetFeatureCases();
 
 bool configurePackage18Match(GameInfo& game);
 void runFrame(unsigned int frame);
