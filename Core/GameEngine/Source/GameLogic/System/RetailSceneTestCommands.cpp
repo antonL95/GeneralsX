@@ -122,6 +122,7 @@ void sceneEnd(const RetailTestCommands::Context& ctx)
 	const UnsignedInt crc = TheGameLogic ? TheGameLogic->getCRC(CRC_RECALC) : 0;
 	std::fprintf(stderr, "TEST scene-end %s frame=%u crc=%08X\n", scenes[s_sceneIndex].id.c_str(), ctx.frame, crc);
 	std::fflush(nullptr);
+	RetailStepCrcLog::endScene(ctx.frame);
 
 	if (s_sceneIndex + 1 >= scenes.size())
 	{

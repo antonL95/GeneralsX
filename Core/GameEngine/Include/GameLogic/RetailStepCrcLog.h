@@ -18,5 +18,6 @@ bool open(const char* path);
 void write(UnsignedInt frame, UnsignedInt crc);
 void queueScene(std::size_t index, const char* id);
 void beginGame();
+void endScene(UnsignedInt frame);
 void close();
 }

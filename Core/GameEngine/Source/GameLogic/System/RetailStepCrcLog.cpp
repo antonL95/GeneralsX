@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailStepCrcLog.h"
 
+#include <climits>
 #include <string>
 
 namespace RetailStepCrcLog
@@ -10,6 +11,7 @@ std::FILE* g_file = nullptr;
 namespace
 {
 std::string s_queuedScene;
+UnsignedInt s_lastSceneFrame = UINT_MAX;
 }
 
 bool open(const char* path)
@@ -23,7 +25,7 @@ bool open(const char* path)
 
 void write(UnsignedInt frame, UnsignedInt crc)
 {
-	if (g_file == nullptr)
+	if (g_file == nullptr || frame > s_lastSceneFrame)
 		return;
 	std::fprintf(g_file, "%u %08X\n", frame, crc);
 	std::fflush(g_file);
@@ -36,11 +38,17 @@ void queueScene(std::size_t index, const char* id)
 
 void beginGame()
 {
+	s_lastSceneFrame = UINT_MAX;
 	if (g_file == nullptr || s_queuedScene.empty())
 		return;
 	std::fprintf(g_file, "%s\n", s_queuedScene.c_str());
 	std::fflush(g_file);
 	s_queuedScene.clear();
+}
+
+void endScene(UnsignedInt frame)
+{
+	s_lastSceneFrame = frame;
 }
 
 void close()
