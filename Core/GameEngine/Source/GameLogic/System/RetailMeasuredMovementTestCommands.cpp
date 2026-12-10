@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -78,11 +79,61 @@ struct SwoopState
 	std::vector<SwoopHitRecord> hits;
 };
 
+constexpr UnsignedInt CHOKE_ORDER_FRAME = 40;
+constexpr Real TRACE_GROUP_RADIUS = 150.0f;
+constexpr Real TRACE_MOVING_STEP = 0.05f;
+constexpr Real TRACE_TURNING_STEP = 0.01f;
+constexpr Real CHOKE_ARRIVE_RADIUS = 60.0f;
+constexpr Real SPREAD_SETTLED_BAND = 3.0f;
+
+struct TraceSample
+{
+	UnsignedInt frame = 0;
+	Real x = 0.0f;
+	Real y = 0.0f;
+	Real heading = 0.0f;
+};
+
+struct TraceSpread
+{
+	Real maximum = 0.0f;
+	Real mean = 0.0f;
+};
+
+struct TraceLeg
+{
+	UnsignedInt orderFrame = 0;
+	Coord3D target = {0.0f, 0.0f, 0.0f};
+};
+
+struct TraceUnit
+{
+	std::string templateName;
+	Int slot = 0;
+	Coord3D anchor = {0.0f, 0.0f, 0.0f};
+	ObjectID objectId = INVALID_ID;
+	std::vector<TraceSample> samples;
+	std::vector<ObjectID> members;
+	std::map<UnsignedInt, TraceSpread> spreads;
+	std::vector<TraceLeg> legs;
+};
+
+struct TraceState
+{
+	bool active = false;
+	std::string sceneId;
+	std::string kind;
+	Real wallY = 0.0f;
+	std::string keySuffix;
+	std::vector<TraceUnit> units;
+};
+
 bool s_moveWatching = false;
 std::string s_moveSceneId;
 std::vector<MoveSlot> s_moveSlots;
 ChargeState s_charge;
 SwoopState s_swoop;
+TraceState s_trace;
 
 const char* measuredRowsPath()
 {
@@ -133,6 +184,7 @@ void clearAllState()
 	s_moveSlots.clear();
 	s_charge = ChargeState{};
 	s_swoop = SwoopState{};
+	s_trace = TraceState{};
 }
 
 void moveWatchCommand(const RetailTestCommands::Context& ctx)
@@ -429,6 +481,429 @@ void swoopReportCommand(const RetailTestCommands::Context& ctx)
 	}
 	s_swoop.active = false;
 }
+
+TraceUnit* findTraceUnit(Int slot)
+{
+	for (TraceUnit& unit : s_trace.units)
+	{
+		if (unit.slot == slot)
+			return &unit;
+	}
+	return nullptr;
+}
+
+bool skippedFromGroups(const AsciiString& name)
+{
+	static const char* const parts[] = {"Porter", "SpellBook", "Fortress", "Pad", "Beacon", "Dove",
+		"CommandPoint", "global", "Retreat", "Creep", "Sworn", "PvPMode", "Citadel", "WorkerNoSelect"};
+	if (name.compare("Bat") == 0)
+		return true;
+	for (const char* part : parts)
+	{
+		if (std::strstr(name.str(), part))
+			return true;
+	}
+	return false;
+}
+
+bool traceSpreadOf(const TraceUnit& unit, TraceSpread& spread)
+{
+	std::vector<Coord3D> points;
+	for (ObjectID id : unit.members)
+	{
+		const Object* member = TheGameLogic->findObjectByID(id);
+		if (member && !member->isEffectivelyDead())
+			points.push_back(*member->getPosition());
+	}
+	if (points.size() < 2)
+		return false;
+	Coord3D centre = {0.0f, 0.0f, 0.0f};
+	for (const Coord3D& point : points)
+	{
+		centre.x += point.x;
+		centre.y += point.y;
+	}
+	centre.x /= static_cast<Real>(points.size());
+	centre.y /= static_cast<Real>(points.size());
+	Real total = 0.0f;
+	spread.maximum = 0.0f;
+	for (const Coord3D& point : points)
+	{
+		const Real d = dist2D(point, centre);
+		total += d;
+		spread.maximum = std::max(spread.maximum, d);
+	}
+	spread.mean = total / static_cast<Real>(points.size());
+	return true;
+}
+
+void sampleTrace(UnsignedInt frame)
+{
+	for (TraceUnit& unit : s_trace.units)
+	{
+		const Object* object = TheGameLogic->findObjectByID(unit.objectId);
+		if (!object || object->isEffectivelyDead())
+			continue;
+		const Coord3D* position = object->getPosition();
+		unit.samples.push_back({frame, position->x, position->y, object->getOrientation()});
+		TraceSpread spread;
+		if (traceSpreadOf(unit, spread))
+			unit.spreads[frame] = spread;
+	}
+}
+
+void traceWatchCommand(const RetailTestCommands::Context& ctx)
+{
+	s_trace = TraceState{};
+	const std::vector<std::string> parts = splitPipe(ctx.argument);
+	if (parts.size() < 2)
+		return;
+	s_trace.active = true;
+	s_trace.sceneId = parts[0];
+	s_trace.kind = parts[1];
+	if (parts.size() > 2)
+		s_trace.wallY = static_cast<Real>(std::atof(parts[2].c_str()));
+	if (parts.size() > 3)
+		s_trace.keySuffix = parts[3];
+}
+
+void traceUnitCommand(const RetailTestCommands::Context& ctx)
+{
+	if (!s_trace.active || !TheGameLogic || !ctx.player || !ctx.targetName || !ctx.argument)
+		return;
+	float x = 0.0f;
+	float y = 0.0f;
+	if (std::sscanf(ctx.argument, "%f,%f", &x, &y) != 2)
+		return;
+	TraceUnit unit;
+	unit.templateName = ctx.targetName;
+	unit.slot = ctx.ordinal;
+	unit.anchor.set(x, y, 0.0f);
+	Real bestDist = TRACE_GROUP_RADIUS * 2.0f;
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->isEffectivelyDead() || obj->getControllingPlayer() != ctx.player ||
+			obj->getTemplate()->getName().compareNoCase(ctx.targetName) != 0)
+			continue;
+		const Real d = dist2D(*obj->getPosition(), unit.anchor);
+		if (d < bestDist)
+		{
+			bestDist = d;
+			unit.objectId = obj->getID();
+		}
+	}
+	s_trace.units.push_back(std::move(unit));
+}
+
+void traceGroupCommand(const RetailTestCommands::Context& ctx)
+{
+	if (!s_trace.active || !TheGameLogic || !ctx.player)
+		return;
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (obj->isEffectivelyDead() || obj->getControllingPlayer() != ctx.player ||
+			skippedFromGroups(obj->getTemplate()->getName()))
+			continue;
+		TraceUnit* nearest = nullptr;
+		Real bestDist = TRACE_GROUP_RADIUS;
+		for (TraceUnit& unit : s_trace.units)
+		{
+			const Real d = dist2D(*obj->getPosition(), unit.anchor);
+			if (d < bestDist)
+			{
+				bestDist = d;
+				nearest = &unit;
+			}
+		}
+		if (nearest)
+			nearest->members.push_back(obj->getID());
+	}
+}
+
+void traceLegCommand(const RetailTestCommands::Context& ctx)
+{
+	TraceUnit* unit = s_trace.active ? findTraceUnit(ctx.ordinal) : nullptr;
+	if (!unit || !TheGameLogic || !ctx.player || !TheMessageStream)
+		return;
+	Coord3D destination = ctx.position;
+	if (TheTerrainLogic)
+		destination.z = TheTerrainLogic->getGroundHeight(destination.x, destination.y);
+	unit->legs.push_back({ctx.frame, destination});
+	const Object* object = TheGameLogic->findObjectByID(unit->objectId);
+	if (!object || object->isEffectivelyDead())
+		return;
+	const PlayerIndex playerIndex = ctx.player->getPlayerIndex();
+	GameMessage* select = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP);
+	select->friend_setPlayerIndex(playerIndex);
+	select->appendBooleanArgument(TRUE);
+	select->appendObjectIDArgument(unit->objectId);
+	GameMessage* move = TheMessageStream->appendMessage(GameMessage::MSG_DO_MOVETO);
+	move->friend_setPlayerIndex(playerIndex);
+	move->appendLocationArgument(destination);
+}
+
+Real turnedBy(Real from, Real to)
+{
+	Real delta = to - from;
+	while (delta > PI)
+		delta -= 2.0f * PI;
+	while (delta < -PI)
+		delta += 2.0f * PI;
+	return std::fabs(delta);
+}
+
+struct TraceStep
+{
+	UnsignedInt frame = 0;
+	Real distance = 0.0f;
+	Real turn = 0.0f;
+};
+
+class TraceRows
+{
+public:
+	explicit TraceRows(const char* path) : m_file(path ? std::fopen(path, "a") : nullptr) {}
+	~TraceRows()
+	{
+		if (m_file)
+			std::fclose(m_file);
+	}
+	TraceRows(const TraceRows&) = delete;
+	TraceRows& operator=(const TraceRows&) = delete;
+
+	void text(const std::string& key, const std::string& field, const char* value)
+	{
+		if (m_file)
+			std::fprintf(m_file, "%s\t%s\t%s\t%s\t%s\n", s_trace.sceneId.c_str(), s_trace.kind.c_str(),
+				key.c_str(), field.c_str(), value);
+	}
+
+	void count(const std::string& key, const std::string& field, long value)
+	{
+		text(key, field, std::to_string(value).c_str());
+	}
+
+	void real(const std::string& key, const std::string& field, Real value, int digits)
+	{
+		char buffer[32];
+		std::snprintf(buffer, sizeof(buffer), "%.*f", digits, value);
+		text(key, field, buffer);
+	}
+
+private:
+	FILE* m_file;
+};
+
+void reportTurnLeg(TraceRows& rows, const TraceUnit& unit, std::size_t legIndex)
+{
+	const TraceLeg& leg = unit.legs[legIndex];
+	const UnsignedInt limit = legIndex + 1 < unit.legs.size() ? unit.legs[legIndex + 1].orderFrame : ~0u;
+	std::vector<TraceStep> steps;
+	const TraceSample* last = nullptr;
+	const TraceSample* previous = nullptr;
+	for (const TraceSample& sample : unit.samples)
+	{
+		if (sample.frame < leg.orderFrame)
+			continue;
+		if (previous)
+		{
+			const Real dx = sample.x - previous->x;
+			const Real dy = sample.y - previous->y;
+			const Real elapsed = static_cast<Real>(sample.frame - previous->frame);
+			steps.push_back({sample.frame, std::sqrt(dx * dx + dy * dy) / elapsed,
+				turnedBy(previous->heading, sample.heading) / elapsed});
+		}
+		previous = &sample;
+		if (sample.frame < limit)
+			last = &sample;
+	}
+	if (!last)
+		return;
+
+	UnsignedInt start = 0;
+	UnsignedInt accel = 0;
+	UnsignedInt arrive = 0;
+	UnsignedInt lastFull = 0;
+	UnsignedInt turnFirst = 0;
+	UnsignedInt turnDone = 0;
+	Real top = 0.0f;
+	Real maxTurn = 0.0f;
+	for (const TraceStep& step : steps)
+	{
+		if (!start && step.distance > TRACE_MOVING_STEP)
+			start = step.frame;
+		if (step.frame >= limit)
+			continue;
+		top = std::max(top, step.distance);
+		maxTurn = std::max(maxTurn, step.turn);
+	}
+	for (const TraceStep& step : steps)
+	{
+		if (step.frame >= limit)
+			continue;
+		if (top > TRACE_MOVING_STEP && step.distance >= 0.95f * top)
+		{
+			if (!accel)
+				accel = step.frame;
+			lastFull = step.frame;
+		}
+		if (step.distance > TRACE_MOVING_STEP)
+			arrive = step.frame;
+		if (step.turn > TRACE_TURNING_STEP)
+		{
+			if (!turnFirst)
+				turnFirst = step.frame;
+			turnDone = step.frame;
+		}
+	}
+
+	const std::string prefix = "leg" + std::to_string(legIndex + 1) + ".";
+	const std::string& key = unit.templateName;
+	const long order = static_cast<long>(leg.orderFrame);
+	if (start)
+		rows.count(key, prefix + "start_delay", static_cast<long>(start) - order);
+	if (turnFirst)
+	{
+		rows.count(key, prefix + "turn_delay", static_cast<long>(turnFirst) - order);
+		rows.count(key, prefix + "turn_frames", static_cast<long>(turnDone - turnFirst) + 1);
+	}
+	rows.real(key, prefix + "max_turn", maxTurn, 4);
+	rows.real(key, prefix + "max_step", top, 3);
+	if (accel)
+		rows.count(key, prefix + "accel_frames", static_cast<long>(accel) - order);
+	if (arrive)
+	{
+		rows.count(key, prefix + "arrive_delay", static_cast<long>(arrive) - order);
+		if (accel)
+			rows.count(key, prefix + "decel_frames", static_cast<long>(arrive) - static_cast<long>(lastFull));
+	}
+	Coord3D end = {last->x, last->y, 0.0f};
+	rows.real(key, prefix + "end_error", dist2D(end, leg.target), 1);
+}
+
+void reportSpread(TraceRows& rows, const TraceUnit& unit, const std::string& field, UnsignedInt frame)
+{
+	const auto found = unit.spreads.find(frame);
+	if (found == unit.spreads.end())
+		return;
+	rows.real(unit.templateName, field + "_max", found->second.maximum, 1);
+	rows.real(unit.templateName, field + "_mean", found->second.mean, 1);
+}
+
+void reportFormation(TraceRows& rows, const TraceUnit& unit)
+{
+	rows.count(unit.templateName, "members", static_cast<long>(unit.members.size()));
+	if (unit.members.size() < 3 || unit.spreads.empty())
+		return;
+	for (std::size_t i = 0; i < unit.legs.size(); ++i)
+	{
+		const UnsignedInt order = unit.legs[i].orderFrame;
+		const UnsignedInt next = i + 1 < unit.legs.size() ? unit.legs[i + 1].orderFrame : order + 100;
+		const std::string prefix = "leg" + std::to_string(i + 1) + ".";
+		reportSpread(rows, unit, prefix + "spread_before", order - 1);
+		reportSpread(rows, unit, prefix + "spread_moving", order + (next - order) / 3);
+
+		const auto first = unit.spreads.lower_bound(order + 10);
+		const auto end = unit.spreads.lower_bound(next);
+		if (first == end)
+			continue;
+		auto stopped = end;
+		--stopped;
+		reportSpread(rows, unit, prefix + "spread_stopped", stopped->first);
+		auto settled = end;
+		while (settled != first)
+		{
+			auto earlier = settled;
+			--earlier;
+			if (std::fabs(earlier->second.maximum - stopped->second.maximum) >= SPREAD_SETTLED_BAND)
+				break;
+			settled = earlier;
+		}
+		if (settled != end)
+			rows.count(unit.templateName, prefix + "settle_frames", static_cast<long>(settled->first - order));
+	}
+}
+
+struct ChokeOutcome
+{
+	bool crossed = false;
+	UnsignedInt arriveFrame = 0;
+};
+
+ChokeOutcome reportChokeUnit(TraceRows& rows, const TraceUnit& unit)
+{
+	ChokeOutcome outcome;
+	if (unit.samples.empty() || unit.legs.empty())
+		return outcome;
+	const std::string key = unit.templateName + s_trace.keySuffix;
+	const TraceSample& first = unit.samples.front();
+	const Coord3D target = unit.legs.front().target;
+	UnsignedInt move = 0;
+	UnsignedInt cross = 0;
+	for (const TraceSample& sample : unit.samples)
+	{
+		if (!move && sample.frame >= CHOKE_ORDER_FRAME &&
+			std::fabs(sample.x - first.x) + std::fabs(sample.y - first.y) > 1.0f)
+			move = sample.frame;
+		if (!cross && sample.y > s_trace.wallY)
+			cross = sample.frame;
+		const Coord3D here = {sample.x, sample.y, 0.0f};
+		if (!outcome.arriveFrame && dist2D(here, target) <= CHOKE_ARRIVE_RADIUS)
+			outcome.arriveFrame = sample.frame;
+	}
+	outcome.crossed = cross != 0;
+	const TraceSample& last = unit.samples.back();
+	if (move)
+		rows.count(key, "first_move_frame", move);
+	if (cross)
+		rows.count(key, "cross_wall_frame", cross);
+	if (outcome.arriveFrame)
+		rows.count(key, "arrive_frame", outcome.arriveFrame);
+	rows.real(key, "end_x", last.x, 2);
+	rows.real(key, "end_y", last.y, 2);
+	rows.text(key, "status", outcome.arriveFrame ? "arrived" : (outcome.crossed ? "crossed" : "stuck"));
+	return outcome;
+}
+
+void traceReportCommand(const RetailTestCommands::Context&)
+{
+	if (!s_trace.active)
+		return;
+	TraceRows rows(measuredRowsPath());
+	long arrived = 0;
+	long through = 0;
+	UnsignedInt lastArrival = 0;
+	for (const TraceUnit& unit : s_trace.units)
+	{
+		if (s_trace.kind == "turn")
+		{
+			for (std::size_t i = 0; i < unit.legs.size(); ++i)
+				reportTurnLeg(rows, unit, i);
+		}
+		else if (s_trace.kind == "formation")
+			reportFormation(rows, unit);
+		else if (s_trace.kind == "choke")
+		{
+			const ChokeOutcome outcome = reportChokeUnit(rows, unit);
+			if (outcome.arriveFrame)
+			{
+				++arrived;
+				lastArrival = std::max(lastArrival, outcome.arriveFrame);
+			}
+			if (outcome.arriveFrame || outcome.crossed)
+				++through;
+		}
+	}
+	if (s_trace.kind == "choke")
+	{
+		const std::string key = "run" + s_trace.keySuffix;
+		rows.count(key, "arrived", arrived);
+		rows.count(key, "through", through);
+		if (lastArrival)
+			rows.count(key, "last_arrival_frame", lastArrival);
+	}
+	s_trace.active = false;
+}
 }
 
 namespace RetailTestCommands
@@ -437,6 +912,9 @@ void runMeasuredMovementWatch(unsigned int frame)
 {
 	if (!TheGameLogic)
 		return;
+	if (s_trace.active)
+		sampleTrace(frame);
+
 
 	if (s_moveWatching && !s_moveSlots.empty())
 	{
@@ -562,5 +1040,10 @@ void registerRetailMeasuredMovementTestCommands()
 	registerAction("measured-charge-report", chargeReportCommand);
 	registerAction("measured-swoop-watch", swoopWatchCommand);
 	registerAction("measured-swoop-report", swoopReportCommand);
+	registerAction("measured-trace-watch", traceWatchCommand);
+	registerAction("measured-trace-unit", traceUnitCommand);
+	registerAction("measured-trace-group", traceGroupCommand);
+	registerAction("measured-trace-leg", traceLegCommand);
+	registerAction("measured-trace-report", traceReportCommand);
 }
 }
