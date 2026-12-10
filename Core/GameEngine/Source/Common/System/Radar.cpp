@@ -1337,6 +1337,12 @@ static void xferRadarObjectList( Xfer *xfer, RadarObject **head )
 			DEBUG_CRASH(( "xferRadarObjectList - List head should be null, but isn't" ));
 			throw SC_INVALID_DATA;
 #endif
+			while (*head)
+			{
+				RadarObject* next = (*head)->friend_getNext();
+				deleteInstance(*head);
+				*head = next;
+			}
 		}
 
 		// read each element
