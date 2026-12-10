@@ -58,6 +58,7 @@
 #include "Common/Snapshot.h"
 #include "Common/Geometry.h"
 #include "GameClient/Display.h"	// for ShroudLevel
+#include "GameLogic/ShroudQueue.h"
 
 //-----------------------------------------------------------------------------
 //           defines
@@ -424,6 +425,9 @@ private:
 	ObjectShroudStatus					m_shroudednessPrevious[MAX_PLAYER_COUNT];	///<previous frames value of m_shroudedness
 	Bool												m_everSeenByPlayer[MAX_PLAYER_COUNT];		///<whether this object has ever been seen by a given player.
 	const PartitionCell					*m_lastCell;							///< The last cell I thought my center was in.
+	Coord3D											m_cellsPosition;
+	UnsignedInt									m_farMoverStamp;
+	ShroudQueue::State					m_shroudQueueState[MAX_PLAYER_COUNT];
 
 	/**
 		Given a shape's geometry and size parameters, calculate the maximum number of COIs
@@ -582,6 +586,12 @@ public:
 	Bool friend_collidesWith(const PartitionData *that, CollideLocAndNormal *cinfo, Bool includeNonColliding = FALSE) const
 	{
 		return collidesWith(that, cinfo, includeNonColliding);
+	}
+
+	ShroudQueue::State& friend_shroudQueueState(Int playerIndex) { return m_shroudQueueState[playerIndex]; }
+	Bool isShroudInvalid(Int playerIndex) const
+	{
+		return m_shroudedness[playerIndex] == OBJECTSHROUD_INVALID || m_shroudedness[playerIndex] == OBJECTSHROUD_INVALID_BUT_PREVIOUS_VALID;
 	}
 
 	// these are only for use by getClosestObjects.
@@ -1313,6 +1323,16 @@ protected:
 
 	VersionGrid m_cellVersions;
 
+	ShroudQueue m_shroudQueues[MAX_PLAYER_COUNT];
+	UnsignedInt m_shroudTrackedPlayers = 0;
+	std::vector<Object*> m_uncelled;
+	std::vector<ObjectID> m_farMovers;
+	UnsignedInt m_farMoverStamp = 1;
+
+	void trackShroud(Int playerIndex);
+	ShroudQueue::State* findShroudQueueState(ObjectID id, Int playerIndex);
+	void queueShroud(PartitionData &data, ObjectID id, Int playerIndex);
+
 	void shutdown();
 
 	/// used to validate the positions for findPositionAround family of methods
@@ -1371,6 +1391,25 @@ public:
 	virtual void loadPostProcess() override;
 
 	Bool getUpdatedSinceLastReset() const { return m_updatedSinceLastReset; }
+
+	void gatherPowerScanCandidates(Object &source, Real range, std::vector<Object*> &out);
+	Bool isOnPartitionGrid(const Coord3D &position) const;
+
+	void flushShroud(Int playerIndex, Bool heal);
+	void forgetShroudQueues();
+	void shroudInvalidated(PartitionData &data)
+	{
+		for (Int i = 0; m_shroudTrackedPlayers >> i; ++i)
+			if (m_shroudTrackedPlayers & (1u << i))
+				shroudInvalidated(data, i);
+	}
+	void shroudInvalidated(PartitionData &data, Int playerIndex);
+	void unparkShroud(Object &object);
+
+	UnsignedInt farMoverStamp() const { return m_farMoverStamp; }
+	void addUncelled(Object &object);
+	void removeUncelled(Object &object);
+	void noteMovedSinceCells(const Object &object);
 
 	void registerObject( Object *object );				///< add thing to system
 	void unRegisterObject( Object *object );			///< remove thing from system
@@ -1650,3 +1689,5 @@ public:
 //           Externals
 //-----------------------------------------------------------------------------
 extern PartitionManager *ThePartitionManager;  ///< object manager singleton
+
+Bool powerScanSees(const Object &object, Bool heal);

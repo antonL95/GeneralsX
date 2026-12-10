@@ -74,6 +74,7 @@
 
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/LogicPhase.h"
 #include "GameLogic/PartitionGatherPlan.h"
 #include "Common/JobPool.h"
@@ -1567,8 +1568,11 @@ PartitionData::PartitionData()
 	m_doneFlag = 0;
 	m_dirtyStatus = NOT_DIRTY;
 	m_lastCell = nullptr;
+	m_cellsPosition.zero();
+	m_farMoverStamp = 0;
 	for (int i = 0; i < MAX_PLAYER_COUNT; ++i)
 	{
+		m_shroudQueueState[i] = ShroudQueue::State::None;
 		m_everSeenByPlayer[i] = false;
 		m_shroudedness[i] = OBJECTSHROUD_INVALID;
 		m_shroudednessPrevious[i] = OBJECTSHROUD_INVALID;
@@ -1751,6 +1755,7 @@ ObjectShroudStatus PartitionData::getShroudedStatus(Int playerIndex)
 			//only remember the previous state of objects actually on the map.
  			m_shroudednessPrevious[playerIndex] = m_shroudedness[playerIndex];
 		}
+		m_shroudQueueState[playerIndex] = ShroudQueue::State::None;
 	}
 
 	return m_shroudedness[playerIndex];
@@ -2235,6 +2240,15 @@ void PartitionData::updateCellsTouched()
 		m_lastCell = currentCell;
 	}
 
+	m_cellsPosition = pos;
+	if (obj)
+	{
+		if (m_coiInUseCount && currentCell)
+			ThePartitionManager->removeUncelled(*obj);
+		else
+			ThePartitionManager->addUncelled(*obj);
+	}
+
 	// if we have moved, our shroudedness status might be different for all players,
 	// so it must all be invalidated.
 	invalidateShroudedStatusForAllPlayers();
@@ -2258,9 +2272,13 @@ void PartitionData::updateCellsTouched()
 void PartitionData::invalidateShroudedStatusForPlayer(Int playerIndex)
 {
 #ifndef DISABLE_INVALID_PREVENTION
-	if (m_shroudedness[playerIndex] != OBJECTSHROUD_INVALID && m_shroudedness[playerIndex] != OBJECTSHROUD_INVALID_BUT_PREVIOUS_VALID)
+	if (!isShroudInvalid(playerIndex))
 #endif
+	{
 		m_shroudedness[playerIndex] = OBJECTSHROUD_INVALID;
+		if (m_object)
+			ThePartitionManager->shroudInvalidated(*this, playerIndex);
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2356,6 +2374,19 @@ void PartitionData::makeDirty(Bool needToUpdateCells)
 		// If I am in the list already, I may be in there for a half update, so if my
 		// needs have increased I'll upgrade what I want.
 		m_dirtyStatus = NEED_CELL_UPDATE_AND_COLLISION_CHECK;
+	}
+
+	if (needToUpdateCells && m_object && m_coiInUseCount && m_farMoverStamp != ThePartitionManager->farMoverStamp())
+	{
+		const Coord3D *pos = m_object->getPosition();
+		const Real dx = pos->x - m_cellsPosition.x;
+		const Real dy = pos->y - m_cellsPosition.y;
+		const Real reach = ThePartitionManager->getCellSize();
+		if (dx * dx + dy * dy > reach * reach)
+		{
+			m_farMoverStamp = ThePartitionManager->farMoverStamp();
+			ThePartitionManager->noteMovedSinceCells(*m_object);
+		}
 	}
 }
 
@@ -3198,6 +3229,9 @@ void PartitionManager::shutdown()
 	m_updatedSinceLastReset = false;
 	removeAllDirtyModules();
 	m_loadedCollisionChecks.clear();
+	forgetShroudQueues();
+	m_farMovers.clear();
+	++m_farMoverStamp;
 	m_triggerReveals.clear();
 	m_logicFogEnabled = TRUE;
 
@@ -3307,6 +3341,8 @@ void PartitionManager::update()
 				dirty->addPossibleCollisions(&ctList);
 			}
 		}
+		m_farMovers.clear();
+		++m_farMoverStamp;
 
 		if (plannedGather)
 		{
@@ -3401,6 +3437,156 @@ void PartitionManager::update()
 #endif // defined(RTS_DEBUG)
 }
 
+Bool powerScanSees(const Object &object, Bool heal)
+{
+	if (object.isEffectivelyDead() || object.isKindOf(KINDOF_INERT))
+		return FALSE;
+	const Object *container = object.getContainedBy();
+	return !container || (heal && HordeContain::get(container));
+}
+
+Bool PartitionManager::isOnPartitionGrid(const Coord3D &position) const
+{
+	Int x, y;
+	const_cast<PartitionManager*>(this)->worldToCell(position.x, position.y, &x, &y);
+	return x >= 0 && y >= 0 && x < m_cellCountX && y < m_cellCountY;
+}
+
+void PartitionManager::addUncelled(Object &object)
+{
+	if (object.friend_getUncelledSlot() >= 0)
+		return;
+	object.friend_setUncelledSlot(static_cast<Int>(m_uncelled.size()));
+	m_uncelled.push_back(&object);
+}
+
+void PartitionManager::removeUncelled(Object &object)
+{
+	const Int slot = object.friend_getUncelledSlot();
+	if (slot < 0)
+		return;
+	Object *last = m_uncelled.back();
+	m_uncelled[slot] = last;
+	last->friend_setUncelledSlot(slot);
+	m_uncelled.pop_back();
+	object.friend_setUncelledSlot(-1);
+}
+
+void PartitionManager::noteMovedSinceCells(const Object &object)
+{
+	m_farMovers.push_back(object.getID());
+}
+
+void PartitionManager::gatherPowerScanCandidates(Object &source, Real range, std::vector<Object*> &out)
+{
+	out.clear();
+	{
+		SimpleObjectIterator *inRange = iterateObjectsInRange(&source, range + 2.0f * m_cellSize, FROM_CENTER_2D);
+		MemoryPoolObjectHolder hold(inRange);
+		for (Object *object = inRange->first(); object; object = inRange->next())
+			out.push_back(object);
+	}
+	out.push_back(&source);
+	out.insert(out.end(), m_uncelled.begin(), m_uncelled.end());
+	for (const ObjectID id : m_farMovers)
+		if (Object *object = TheGameLogic->findObjectByID(id))
+			out.push_back(object);
+
+	std::sort(out.begin(), out.end(), [](const Object *a, const Object *b) { return a->getListSequence() > b->getListSequence(); });
+	out.erase(std::unique(out.begin(), out.end()), out.end());
+}
+
+ShroudQueue::State *PartitionManager::findShroudQueueState(ObjectID id, Int playerIndex)
+{
+	Object *object = TheGameLogic->findObjectByID(id);
+	PartitionData *data = object ? object->friend_getPartitionData() : nullptr;
+	return data ? &data->friend_shroudQueueState(playerIndex) : nullptr;
+}
+
+void PartitionManager::queueShroud(PartitionData &data, ObjectID id, Int playerIndex)
+{
+	ShroudQueue &queue = m_shroudQueues[playerIndex];
+	queue.invalidated(static_cast<std::uint32_t>(id), data.friend_shroudQueueState(playerIndex));
+	if (queue.needsCompaction())
+		queue.compact([this, playerIndex](std::uint32_t queued) { return findShroudQueueState(static_cast<ObjectID>(queued), playerIndex); });
+}
+
+void PartitionManager::shroudInvalidated(PartitionData &data, Int playerIndex)
+{
+	if (m_shroudTrackedPlayers & (1u << playerIndex))
+		queueShroud(data, data.getObject()->getID(), playerIndex);
+}
+
+void PartitionManager::unparkShroud(Object &object)
+{
+	PartitionData *data = object.friend_getPartitionData();
+	if (!data)
+		return;
+	for (Int i = 0; m_shroudTrackedPlayers >> i; ++i)
+		if (m_shroudTrackedPlayers & (1u << i))
+			m_shroudQueues[i].unpark(static_cast<std::uint32_t>(object.getID()), data->friend_shroudQueueState(i));
+}
+
+void PartitionManager::forgetShroudQueues()
+{
+	for (ShroudQueue &queue : m_shroudQueues)
+		queue.reset();
+	m_shroudTrackedPlayers = 0;
+}
+
+void PartitionManager::trackShroud(Int playerIndex)
+{
+	m_shroudQueues[playerIndex].track();
+	m_shroudTrackedPlayers |= 1u << playerIndex;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		PartitionData *data = object->friend_getPartitionData();
+		if (!data)
+			continue;
+		data->friend_shroudQueueState(playerIndex) = ShroudQueue::State::None;
+		if (data->isShroudInvalid(playerIndex))
+			queueShroud(*data, object->getID(), playerIndex);
+	}
+}
+
+void PartitionManager::flushShroud(Int playerIndex, Bool heal)
+{
+	LogicPhase::requireSerial("flushShroud");
+	if (!(m_shroudTrackedPlayers & (1u << playerIndex)))
+		trackShroud(playerIndex);
+
+	ShroudQueue &queue = m_shroudQueues[playerIndex];
+	static std::vector<std::uint32_t> taken;
+	static std::vector<Object*> stale;
+	taken.clear();
+	stale.clear();
+	queue.take(heal, [this, playerIndex](std::uint32_t id) { return findShroudQueueState(static_cast<ObjectID>(id), playerIndex); }, taken);
+
+	for (const std::uint32_t id : taken)
+	{
+		Object *object = TheGameLogic->findObjectByID(static_cast<ObjectID>(id));
+		PartitionData *data = object->friend_getPartitionData();
+		if (!data->isShroudInvalid(playerIndex))
+			continue;
+		if (!powerScanSees(*object, heal) || object->isKindOf(KINDOF_ALWAYS_VISIBLE))
+		{
+			const Bool hordeMember = !heal && powerScanSees(*object, TRUE) && object->getContainedBy();
+			queue.park(id, data->friend_shroudQueueState(playerIndex), hordeMember);
+			continue;
+		}
+		stale.push_back(object);
+	}
+
+	std::sort(stale.begin(), stale.end(), [](const Object *a, const Object *b) { return a->getListSequence() > b->getListSequence(); });
+	for (Object *object : stale)
+	{
+		object->getShroudedStatus(playerIndex);
+		PartitionData *data = object->friend_getPartitionData();
+		if (data->isShroudInvalid(playerIndex))
+			queueShroud(*data, object->getID(), playerIndex);
+	}
+}
+
 //------------------------------------------------------------------------------
 void PartitionManager::registerObject( Object* object )
 {
@@ -3428,6 +3614,9 @@ void PartitionManager::registerObject( Object* object )
 
 	// add module to object
 	mod->attachToObject( object );
+
+	addUncelled(*object);
+	shroudInvalidated(*mod);
 
 }
 
@@ -3459,6 +3648,7 @@ void PartitionManager::unRegisterObject( Object* object )
 		mod->bumpTouchedCells();
 		object->friend_setPartitionData(nullptr);
 		mod->friend_setObject(nullptr);
+		addUncelled(*object);
 		//Tell the ghost object that its parent is dead.
 		ghost->updateParentObject(nullptr, mod);
 		return;
@@ -3466,6 +3656,7 @@ void PartitionManager::unRegisterObject( Object* object )
 
 	// detach the module from the object
 	mod->detachFromObject();
+	addUncelled(*object);
 
 	// remove module from master list
 	PartitionData *next = mod->getNext();

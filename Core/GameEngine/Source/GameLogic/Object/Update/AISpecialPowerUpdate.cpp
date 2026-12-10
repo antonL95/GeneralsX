@@ -19,6 +19,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/RetailLogicBenchmark.h"
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "Common/Team.h"
@@ -40,6 +41,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <optional>
 #include <vector>
 
@@ -373,6 +377,177 @@ Real specialPowerSearchRange(const Object& source, const SpecialPowerTemplate& p
 			return range;
 	}
 	return 0.0f;
+}
+
+struct PowerScan
+{
+	Object& source;
+	Player& player;
+	const CommandButton& button;
+	const SpecialPowerTemplate& power;
+	const SpecialPowerModuleInterface& module;
+	const AISpecialPowerUpdateModuleData& data;
+	Bool book = FALSE;
+	Bool heal = FALSE;
+	Bool repair = FALSE;
+	Bool allyBattle = FALSE;
+	Bool allyEconomy = FALSE;
+	Bool enemyStructure = FALSE;
+	Bool enemyArmy = FALSE;
+	Bool enemyTypeKiller = FALSE;
+	Bool reveal = FALSE;
+	Bool captureCreep = FALSE;
+	Bool objectTarget = FALSE;
+	Bool positionTarget = FALSE;
+	Real range = 0.0f;
+	Object* best = nullptr;
+	ObjectShroudStatus bestShroud = OBJECTSHROUD_INVALID;
+	Real bestScore = 0.0f;
+	std::vector<ObjectID>* validated = nullptr;
+
+	Bool limitedByRange() const { return (!book || captureCreep) && range > 0.0f; }
+
+	Bool isInRange(const Object& target) const
+	{
+		return !limitedByRange() || &target == &source ||
+			!(ThePartitionManager->getDistanceSquared(&source, &target, FROM_CENTER_2D) > range * range);
+	}
+};
+
+void scanTarget(PowerScan& scan, Object* target)
+{
+	if (!powerScanSees(*target, scan.heal))
+		return;
+	const Relationship relationship = scan.source.getRelationship(target);
+	const auto shroud = target->getShroudedStatus(scan.player.getPlayerIndex());
+	if (shroud != OBJECTSHROUD_CLEAR && shroud != OBJECTSHROUD_PARTIAL_CLEAR)
+		return;
+	if (relationship == ENEMIES && target->testStatus(OBJECT_STATUS_STEALTHED) && !target->testStatus(OBJECT_STATUS_DETECTED))
+		return;
+	const Bool building = target->isKindOf(KINDOF_STRUCTURE);
+	AIUpdateInterface* ai = target->getAI();
+	Real score = 0.0f;
+	if (scan.enemyTypeKiller)
+	{
+		if (relationship == ENEMIES && (target->isKindOf(KINDOF_HERO) || target->isKindOf(KINDOF_MONSTER) ||
+			target->isKindOf(KINDOF_BIG_MONSTER) || target->isKindOf(KINDOF_CREATE_A_HERO)))
+			score = 2.0f - bodyHealthFraction(*target);
+	}
+	else if (scan.captureCreep)
+	{
+		if (building && relationship == ENEMIES && !target->getControllingPlayer()->isPlayableSide() &&
+			scan.module.isValidPowerTarget(target))
+			score = 1.0f;
+	}
+	else if (relationship == ALLIES)
+	{
+		if ((scan.heal && !building) || (scan.repair && building))
+		{
+			const auto* body = target->getBodyModule();
+			if (body->getMaxHealth() > 0.0f)
+				score = 1.0f - body->getHealth() / body->getMaxHealth() - 0.25f;
+		}
+		else if (scan.allyBattle && !building && ai)
+		{
+			const auto* horde = static_cast<const HordeAIUpdate*>(target->findUpdateModule(NAMEKEY("HordeAIUpdate")));
+			if (ai->isAttacking() || (horde && horde->isEngaging()))
+				score = 1.0f + target->getTemplate()->getThreatValue();
+		}
+		else if (scan.allyEconomy && target->isKindOf(KINDOF_ECONOMY_STRUCTURE))
+			score = 1.0f;
+	}
+	else if (relationship == ENEMIES &&
+		((building && (scan.enemyStructure || scan.reveal)) || (!building && scan.enemyArmy)))
+	{
+		score = 1.0f + target->getTemplate()->getThreatValue();
+	}
+	if (score <= 0.0f || !scan.isInRange(*target))
+		return;
+	if (scan.best && (score < scan.bestScore || (score == scan.bestScore && target->getID() > scan.best->getID())))
+		return;
+	if (scan.validated)
+		scan.validated->push_back(target->getID());
+	const Coord3D* location = scan.positionTarget ? target->getPosition() : nullptr;
+	if (!scan.button.isValidToUseOn(&scan.source, scan.objectTarget ? target : nullptr, location, CMD_FROM_AI) ||
+		!scan.power.isValidRetailTarget(&scan.source, scan.objectTarget ? target : nullptr, location, CMD_FROM_AI))
+		return;
+	if (scan.data.m_spellMakesAStructure && scan.positionTarget && target->isKindOf(KINDOF_IMMOBILE))
+		return;
+	scan.best = target;
+	scan.bestShroud = shroud;
+	scan.bestScore = score;
+}
+
+void walkPowerTargets(PowerScan& scan)
+{
+	for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
+		scanTarget(scan, target);
+}
+
+[[noreturn]] void stopPowerScanVerify(const char* kind, const Object& source, ObjectID target)
+{
+	std::fprintf(stderr, "POWER SCAN VERIFY MISMATCH %s frame=%u source=%u target=%u\n", kind,
+		TheGameLogic->getFrame(), static_cast<unsigned>(source.getID()), static_cast<unsigned>(target));
+	std::fflush(stderr);
+	RELEASE_CRASH("POWER SCAN VERIFY MISMATCH");
+	std::abort();
+}
+
+void verifyPowerScan(const PowerScan& scan, const std::vector<Object*>& candidates,
+	const std::vector<ObjectID>& validated, PowerScan walk)
+{
+	const Int playerIndex = scan.player.getPlayerIndex();
+	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (!powerScanSees(*object, scan.heal))
+			continue;
+		if (scan.isInRange(*object) && std::find(candidates.begin(), candidates.end(), object) == candidates.end())
+			stopPowerScanVerify("missing", scan.source, object->getID());
+		PartitionData* partition = object->friend_getPartitionData();
+		if (partition && !object->isKindOf(KINDOF_ALWAYS_VISIBLE) && partition->isShroudInvalid(playerIndex))
+			stopPowerScanVerify("shroud", scan.source, object->getID());
+	}
+
+	std::vector<ObjectID> walkValidated;
+	walk.validated = &walkValidated;
+	walkPowerTargets(walk);
+	const ObjectID chosen = scan.best ? scan.best->getID() : INVALID_ID;
+	const ObjectID walked = walk.best ? walk.best->getID() : INVALID_ID;
+	if (chosen != walked || scan.bestShroud != walk.bestShroud ||
+		std::memcmp(&scan.bestScore, &walk.bestScore, sizeof(Real)) != 0 || validated != walkValidated)
+		stopPowerScanVerify("choice", scan.source, walked);
+}
+
+void runPowerScan(PowerScan& scan)
+{
+	if (!scan.limitedByRange() || !std::isfinite(scan.range) ||
+		!ThePartitionManager->isOnPartitionGrid(*scan.source.getPosition()))
+	{
+		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanWalks);
+		for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
+		{
+			RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanObjects);
+			scanTarget(scan, target);
+		}
+		return;
+	}
+
+	ThePartitionManager->flushShroud(scan.player.getPlayerIndex(), scan.heal);
+	static std::vector<Object*> candidates;
+	ThePartitionManager->gatherPowerScanCandidates(scan.source, scan.range, candidates);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanQueries);
+	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanCandidates,
+		static_cast<std::uint32_t>(candidates.size()));
+
+	const Bool verify = RetailTestSwitches::verifyPowerScan();
+	const PowerScan untouched = scan;
+	std::vector<ObjectID> validated;
+	if (verify)
+		scan.validated = &validated;
+	for (Object* target : candidates)
+		scanTarget(scan, target);
+	if (verify)
+		verifyPowerScan(scan, candidates, validated, untouched);
 }
 
 void tracePowerTarget(const Object& source, const SpecialPowerTemplate& power, const Object& target, ObjectShroudStatus shroud)
@@ -1392,74 +1567,23 @@ UpdateSleepTime AISpecialPowerUpdate::update()
 		return checkAgain;
 	}
 
-	Object* best = nullptr;
-	ObjectShroudStatus bestShroud = OBJECTSHROUD_INVALID;
-	Real bestScore = 0.0f;
-	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanWalks);
-	for (Object* target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
-	{
-		RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::PowerScanObjects);
-		if (target->isEffectivelyDead() || target->isKindOf(KINDOF_INERT) ||
-			(target->getContainedBy() && !(heal && HordeContain::get(target->getContainedBy()))))
-			continue;
-		const Relationship relationship = source->getRelationship(target);
-		const auto shroud = target->getShroudedStatus(player->getPlayerIndex());
-		if (shroud != OBJECTSHROUD_CLEAR && shroud != OBJECTSHROUD_PARTIAL_CLEAR)
-			continue;
-		if (relationship == ENEMIES && target->testStatus(OBJECT_STATUS_STEALTHED) && !target->testStatus(OBJECT_STATUS_DETECTED))
-			continue;
-		const Bool building = target->isKindOf(KINDOF_STRUCTURE);
-		AIUpdateInterface* ai = target->getAI();
-		Real score = 0.0f;
-		if (enemyTypeKiller)
-		{
-			if (relationship == ENEMIES && (target->isKindOf(KINDOF_HERO) || target->isKindOf(KINDOF_MONSTER) ||
-				target->isKindOf(KINDOF_BIG_MONSTER) || target->isKindOf(KINDOF_CREATE_A_HERO)))
-				score = 2.0f - bodyHealthFraction(*target);
-		}
-		else if (captureCreep)
-		{
-			if (building && relationship == ENEMIES && !target->getControllingPlayer()->isPlayableSide() &&
-				module->isValidPowerTarget(target))
-				score = 1.0f;
-		}
-		else if (relationship == ALLIES)
-		{
-			if ((heal && !building) || (repair && building))
-			{
-				const auto* body = target->getBodyModule();
-				if (body->getMaxHealth() > 0.0f)
-					score = 1.0f - body->getHealth() / body->getMaxHealth() - 0.25f;
-			}
-			else if (allyBattle && !building && ai)
-			{
-				const auto* horde = static_cast<const HordeAIUpdate*>(target->findUpdateModule(NAMEKEY("HordeAIUpdate")));
-				if (ai->isAttacking() || (horde && horde->isEngaging()))
-					score = 1.0f + target->getTemplate()->getThreatValue();
-			}
-			else if (allyEconomy && target->isKindOf(KINDOF_ECONOMY_STRUCTURE))
-				score = 1.0f;
-		}
-		else if (relationship == ENEMIES &&
-			((building && (enemyStructure || reveal)) || (!building && enemyArmy)))
-		{
-			score = 1.0f + target->getTemplate()->getThreatValue();
-		}
-		if (score <= 0.0f || ((!book || captureCreep) && range > 0.0f && target != source &&
-			ThePartitionManager->getDistanceSquared(source, target, FROM_CENTER_2D) > range * range))
-			continue;
-		if (best && (score < bestScore || (score == bestScore && target->getID() > best->getID())))
-			continue;
-		const Coord3D* location = positionTarget ? target->getPosition() : nullptr;
-		if (!button->isValidToUseOn(source, objectTarget ? target : nullptr, location, CMD_FROM_AI) ||
-			!power->isValidRetailTarget(source, objectTarget ? target : nullptr, location, CMD_FROM_AI))
-			continue;
-		if (data->m_spellMakesAStructure && positionTarget && target->isKindOf(KINDOF_IMMOBILE))
-			continue;
-		best = target;
-		bestShroud = shroud;
-		bestScore = score;
-	}
+	PowerScan scan{*source, *player, *button, *power, *module, *data};
+	scan.book = book;
+	scan.heal = heal;
+	scan.repair = repair;
+	scan.allyBattle = allyBattle;
+	scan.allyEconomy = allyEconomy;
+	scan.enemyStructure = enemyStructure;
+	scan.enemyArmy = enemyArmy;
+	scan.enemyTypeKiller = enemyTypeKiller;
+	scan.reveal = reveal;
+	scan.captureCreep = captureCreep;
+	scan.objectTarget = objectTarget;
+	scan.positionTarget = positionTarget;
+	scan.range = range;
+	runPowerScan(scan);
+	Object* const best = scan.best;
+	const ObjectShroudStatus bestShroud = scan.bestShroud;
 	if (best && AISkirmishPlayer::rollRetailSpecialPowerActivation(*player))
 	{
 		if (objectTarget || positionTarget)

@@ -67,6 +67,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/TargetScanPrefetch.h
     Include/GameLogic/TargetScanSlot.h
     Include/GameLogic/VersionGrid.h
+    Include/GameLogic/ShroudQueue.h
     Include/GameLogic/RetailGuardSave.h
     Include/GameLogic/Module/AISpecialPowerUpdate.h
     Include/GameLogic/Module/RotwkParseOnlyModules.h
@@ -630,6 +631,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/LogicEvents.cpp
     Source/GameLogic/System/LogicPhase.cpp
     Source/GameLogic/System/VersionGrid.cpp
+    Source/GameLogic/Object/ShroudQueue.cpp
     Source/GameLogic/System/LogicSnapshot.cpp
     Source/GameLogic/System/SceneManifest.cpp
     Source/GameClient/TransformBlend.cpp

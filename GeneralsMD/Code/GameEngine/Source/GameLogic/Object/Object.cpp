@@ -787,6 +787,8 @@ Object::~Object()
 	// remove the object from the partition system if present
 	if( m_partitionData )
 		ThePartitionManager->unRegisterObject( this );
+	if (ThePartitionManager)
+		ThePartitionManager->removeUncelled(*this);
 
 	// if we are in a group, remove us
 	leaveGroup();
@@ -849,6 +851,7 @@ void Object::onContainedBy( Object *containedBy )
 	DEBUG_ASSERTCRASH(containedBy == nullptr || !containedBy->isDestroyed(),
 		("Object::onContainedBy - Adding to a destroyed container"));
 
+	ThePartitionManager->unparkShroud(*this);
   handlePartitionCellMaintenance(); // which should unlook me now that I am contained
 
 }
@@ -867,6 +870,7 @@ void Object::onRemovedFrom( Object *removedFrom )
 	if( m_attributeModifierHelper )
 		m_attributeModifierHelper->refreshDerived();
 
+	ThePartitionManager->unparkShroud(*this);
   handlePartitionCellMaintenance(); // get a clean look, now that I am outdoors, again
 
 }
@@ -895,6 +899,7 @@ Int Object::getTransportSlotCount() const
 void Object::friend_setContainedBy(Object* containedBy)
 {
 	m_containedBy = containedBy;
+	ThePartitionManager->unparkShroud(*this);
 
 	const Bool restoring = containedBy && containedBy->getID() == m_xferContainedByID && TheGameState && TheGameState->isInLoadGame();
 	if (!restoring)
@@ -2609,6 +2614,7 @@ void Object::setEffectivelyDead(Bool dead)
 			TheGameLogic->removeRadarObject(getID());
 		}
 	}
+	ThePartitionManager->unparkShroud(*this);
 }
 
 //-------------------------------------------------------------------------------------------------

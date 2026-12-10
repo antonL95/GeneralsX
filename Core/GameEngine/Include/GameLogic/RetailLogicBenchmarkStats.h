@@ -22,6 +22,8 @@ enum class Counter : std::uint8_t
 	PathCells,
 	PowerScanWalks,
 	PowerScanObjects,
+	PowerScanQueries,
+	PowerScanCandidates,
 	Count
 };
 

@@ -32,6 +32,7 @@ public:
 	static void returnMenuDrawn(GameWindow* window);
 	static void removeSpellBook();
 	static UnsignedInt featureMaxBuildFrames();
+	static Bool verifyPowerScan();
 	static void resetForScene(const char* setup, UnsignedInt maxBuildFrames);
 	static void restoreSceneBaseGame(GameInfo& game);
 };

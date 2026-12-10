@@ -466,6 +466,10 @@ public:
 
 	/// cache the partition module (should be called only by PartitionData)
 	void friend_setPartitionData(PartitionData *pd) { m_partitionData = pd; }
+	UnsignedInt getListSequence() const { return m_listSequence; }
+	void friend_setListSequence(UnsignedInt sequence) { m_listSequence = sequence; }
+	Int friend_getUncelledSlot() const { return m_uncelledSlot; }
+	void friend_setUncelledSlot(Int slot) { m_uncelledSlot = slot; }
 	PartitionData *friend_getPartitionData() const { return m_partitionData; }
 	const PartitionData *friend_getConstPartitionData() const { return m_partitionData; }
 	Bool hasGhostObject() const; ///< This object has a ghost object. This does not imply that a ghost snapshot is taken or active.
@@ -941,6 +945,8 @@ private:
 	Bool													m_hasDiedAlready;
 #endif
 	UnsignedByte									m_scriptStatus;					///< status as set by scripting, corresponds to ORed ObjectScriptStatusBits
+	UnsignedInt										m_listSequence = 0;
+	Int														m_uncelledSlot = -1;
 	UnsignedByte									m_privateStatus;					///< status bits that are never directly accessible to outside world
 	Byte													m_numTriggerAreasActive;
 	Bool													m_singleUseCommandUsed;

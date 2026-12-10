@@ -41,6 +41,8 @@ const char* counterName(Counter counter)
 		"path_cells",
 		"power_scan_walks",
 		"power_scan_objects",
+		"power_scan_queries",
+		"power_scan_candidates",
 	};
 	const std::size_t index = static_cast<std::size_t>(counter);
 	return index < names.size() ? names[index] : "unknown";

@@ -77,6 +77,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/GameLogic/MoodAttackRandomTest.cpp
     GameEngine/GameLogic/RetailLogicBenchmarkStatsTest.cpp
     GameEngine/GameLogic/SleepyHeapOrderTest.cpp
+    GameEngine/GameLogic/ShroudQueueTest.cpp
     GameEngine/GameLogic/SquadCrcTest.cpp
     GameEngine/GameLogic/XferRecordTest.cpp
     GameEngine/GameLogic/ThreatValueKernelTest.cpp

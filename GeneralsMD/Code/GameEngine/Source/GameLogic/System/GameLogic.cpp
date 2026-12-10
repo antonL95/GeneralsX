@@ -4117,6 +4117,10 @@ void GameLogic::update()
 	}
 #endif
 
+#if defined(RTS_DEBUG)
+	for (const Object* listed = m_objList; listed && listed->getNextObject(); listed = listed->getNextObject())
+		DEBUG_ASSERTCRASH(listed->getListSequence() > listed->getNextObject()->getListSequence(), ("object list sequence out of order"));
+#endif
 	TargetScanPrefetch::run(now);
 	{
 		PROFILER_SECTION_NAME("GameLogic::sleepyUpdates");
@@ -4508,12 +4512,26 @@ void GameLogic::removeObjectFromLookupTable( Object *obj )
 // ------------------------------------------------------------------------------------------------
 /** Given an object, register it with the GameLogic and give it a unique ID. */
 // ------------------------------------------------------------------------------------------------
+void GameLogic::renumberObjectList()
+{
+	UnsignedInt count = 0;
+	for (const Object *obj = m_objList; obj; obj = obj->getNextObject())
+		++count;
+	UnsignedInt sequence = m_nextListSequence + count;
+	m_nextListSequence = sequence;
+	for (Object *obj = m_objList; obj; obj = obj->getNextObject())
+		obj->friend_setListSequence(--sequence);
+}
+
 void GameLogic::registerObject( Object *obj )
 {
 	LogicPhase::requireSerial("registerObject");
 
 	// add the object to the global list
 	obj->prependToList(&m_objList);
+	obj->friend_setListSequence(m_nextListSequence++);
+	if (!obj->friend_getPartitionData())
+		ThePartitionManager->addUncelled(*obj);
 
 	// add object to lookup table
 	addObjectToLookupTable( obj );
@@ -5833,6 +5851,8 @@ void GameLogic::xfer( Xfer *xfer )
 			m_objList = prev;
 		}
 
+		renumberObjectList();
+		ThePartitionManager->forgetShroudQueues();
 	}
 
 	// campaign info

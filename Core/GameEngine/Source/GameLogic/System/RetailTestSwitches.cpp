@@ -582,3 +582,9 @@ void RetailTestSwitches::restoreSceneBaseGame(GameInfo& game)
 	}
 	game.setLocalIP(s_baseLocalIP);
 }
+
+Bool RetailTestSwitches::verifyPowerScan()
+{
+	static const TestSwitch setting("GENERALSX_TEST_POWER_SCAN_VERIFY");
+	return setting.get() && std::string_view(setting.get()) == "1";
+}

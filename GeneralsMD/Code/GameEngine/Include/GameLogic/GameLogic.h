@@ -282,6 +282,7 @@ public:
 																			 void *userData );	///< Logic command list processing
 
 	void registerObject( Object *obj );							///< Given an object, register it with the GameLogic and give it a unique ID
+	void renumberObjectList();
 
 	void addObjectToLookupTable( Object *obj );			///< add object ID to hash lookup table
 	void removeObjectFromLookupTable( Object *obj );///< remove object ID from hash lookup table
@@ -652,6 +653,7 @@ public:
 	void processMountedTemplateSwaps();
 
 	ObjectID m_nextObjID;																		///< For allocating object id's
+	UnsignedInt m_nextListSequence = 1;
 
 	void processDestroyList();												///< Destroy all pending objects on the destroy list
 
