@@ -5,6 +5,7 @@
 #include "MetalShaders.h"
 #include "RenderDrawRecording.h"
 #include "RenderTransientChunks.h"
+#include "RetailShader/Translator.h"
 
 #include <algorithm>
 #include <array>
@@ -24,6 +25,8 @@ namespace
 constexpr std::uint32_t BackbufferTextureValue = 1;
 constexpr NSUInteger VertexUniformBufferIndex = 1;
 constexpr NSUInteger PixelUniformBufferIndex = 0;
+constexpr NSUInteger VertexInstanceBufferIndex = RetailShader::mslVertexInstanceBuffer;
+constexpr NSUInteger PixelInstanceBufferIndex = RetailShader::mslPixelInstanceBuffer;
 constexpr NSUInteger VertexStreamBufferBase = 16;
 constexpr NSUInteger PresentRampEntries = 256;
 
@@ -264,6 +267,7 @@ public:
 			if ([Gpu supportsTextureSampleCount:1u << bit])
 				Capability.sampleCountMask |= 1u << bit;
 		Capability.uniformAlignment = 256;
+		Capability.maxInstanceUniformBytes = MaxInstanceUniformBytes;
 		if (Layer != nil)
 		{
 			Layer.device = Gpu;
@@ -886,6 +890,18 @@ public:
 		RecordedUniforms[stage == ShaderStage::Vertex ? 0 : 1] = buffer ? binding : UniformBinding{};
 	}
 
+	void Set_Instance_Uniforms(ShaderStage stage, const UniformBinding &binding) override
+	{
+		if (Encoder == nil)
+			return;
+		const auto found = Buffers.find(binding.buffer.value);
+		id<MTLBuffer> buffer = found == Buffers.end() ? nil : found->second;
+		if (stage == ShaderStage::Vertex)
+			[Encoder setVertexBuffer:buffer offset:binding.offset atIndex:VertexInstanceBufferIndex];
+		else
+			[Encoder setFragmentBuffer:buffer offset:binding.offset atIndex:PixelInstanceBufferIndex];
+	}
+
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
 	{
 		if (Encoder == nil)
@@ -926,6 +942,7 @@ public:
 		[Encoder drawPrimitives:pipeline->second.primitive vertexStart:arguments.firstVertex vertexCount:arguments.vertexCount
 			instanceCount:arguments.instanceCount baseInstance:arguments.firstInstance];
 		++Stats.draws;
+		++DrawSequence;
 		if (Recorder)
 		{
 			DrawRecord record;
@@ -951,6 +968,7 @@ public:
 			indexBufferOffset:IndexOffset + arguments.firstIndex * (wide ? 4 : 2) instanceCount:arguments.instanceCount
 			baseVertex:arguments.baseVertex baseInstance:arguments.firstInstance];
 		++Stats.draws;
+		++DrawSequence;
 		if (Recorder)
 		{
 			DrawRecord record;

@@ -22,6 +22,7 @@ constexpr std::uint32_t MaxColorTargets = 4;
 constexpr std::uint32_t MaxPixelTextures = 16;
 constexpr std::uint32_t MaxVertexTextures = 4;
 constexpr std::uint32_t MaxClipPlanes = 6;
+constexpr std::uint32_t MaxInstanceUniformBytes = 65536;
 constexpr std::uint32_t FramesInFlight = 2;
 constexpr std::uint32_t MaxFloatRegistersVertex = 256;
 constexpr std::uint32_t MaxFloatRegistersPixel = 224;
@@ -594,6 +595,7 @@ struct Capabilities
 	std::uint32_t maxAnisotropy = 1;
 	std::uint32_t sampleCountMask = 1;
 	std::uint32_t uniformAlignment = 256;
+	std::uint32_t maxInstanceUniformBytes = 0;
 };
 
 constexpr bool Is_Float32_Color(PixelFormat format)
@@ -742,6 +744,8 @@ public:
 	virtual void Set_Vertex_Buffers(std::uint32_t firstStream, const VertexBufferBinding *bindings, std::uint32_t count) = 0;
 	virtual void Set_Index_Buffer(BufferId buffer, std::uint32_t offset, IndexFormat format) = 0;
 	virtual void Set_Uniforms(ShaderStage stage, const UniformBinding &binding) = 0;
+	virtual void Set_Instance_Uniforms(ShaderStage stage, const UniformBinding &binding) = 0;
+	std::uint64_t Draw_Sequence() const { return DrawSequence; }
 	virtual bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) = 0;
 
 	virtual void Draw(const DrawArguments &arguments) = 0;
@@ -770,6 +774,7 @@ protected:
 	bool Window_Minimized() const { return WindowMinimized.load(std::memory_order_relaxed); }
 
 	std::uint32_t DrawAuditFrame = 0;
+	std::uint64_t DrawSequence = 0;
 	std::atomic<bool> WindowMinimized{false};
 };
 

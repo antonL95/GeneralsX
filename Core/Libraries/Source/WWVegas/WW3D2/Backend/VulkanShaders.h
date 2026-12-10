@@ -19,7 +19,10 @@ constexpr std::uint32_t PixelUniformBinding = 1;
 constexpr std::uint32_t PixelTextureBinding = 2;
 constexpr std::uint32_t VertexTextureBinding = 18;
 constexpr std::uint32_t TextureSlotCount = 16;
-constexpr std::uint32_t BindingCount = VertexTextureBinding + TextureSlotCount;
+constexpr std::uint32_t VertexInstanceBinding = 34;
+constexpr std::uint32_t PixelInstanceBinding = 35;
+constexpr std::uint32_t BindingCount = PixelInstanceBinding + 1;
+static_assert(VertexInstanceBinding == VertexTextureBinding + TextureSlotCount);
 constexpr std::uint32_t MissingAttributeBinding = MaxVertexStreams;
 extern const float MissingAttribute[4];
 
@@ -27,6 +30,7 @@ enum class BindingKind : std::uint8_t
 {
 	Unused,
 	Uniforms,
+	InstanceUniforms,
 	Texture2D,
 	Cube,
 	Volume

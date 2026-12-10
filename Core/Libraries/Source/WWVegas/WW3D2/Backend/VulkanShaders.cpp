@@ -367,7 +367,9 @@ SpirvInterface Reflect(const std::uint32_t *words, std::size_t count)
 		const std::uint32_t type = pointee[resource];
 		if (binding[resource] >= BindingCount || type >= bound || resourceKind[type] == BindingKind::Unused)
 			return result;
-		result.bindings[binding[resource]] = resourceKind[type];
+		const bool instance = binding[resource] == VertexInstanceBinding || binding[resource] == PixelInstanceBinding;
+		result.bindings[binding[resource]] = instance && resourceKind[type] == BindingKind::Uniforms
+			? BindingKind::InstanceUniforms : resourceKind[type];
 	}
 	result.valid = true;
 	return result;
@@ -415,10 +417,11 @@ VkDescriptorSetLayout Make_Set_Layout(VkDevice device)
 		VkDescriptorSetLayoutBinding &binding = bindings[i];
 		binding.binding = i;
 		binding.descriptorCount = 1;
-		if (i == VertexUniformBinding || i == PixelUniformBinding)
+		const bool vertexBlock = i == VertexUniformBinding || i == VertexInstanceBinding;
+		if (vertexBlock || i == PixelUniformBinding || i == PixelInstanceBinding)
 		{
 			binding.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-			binding.stageFlags = i == VertexUniformBinding ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
+			binding.stageFlags = vertexBlock ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
 		}
 		else
 		{
@@ -626,7 +629,9 @@ ShaderId ShaderSet::create(VkDevice device, const ShaderDesc &desc, bool clipDis
 			const bool uniforms = binding == (vertexStage ? VertexUniformBinding : PixelUniformBinding);
 			const std::uint32_t firstTexture = vertexStage ? VertexTextureBinding : PixelTextureBinding;
 			const bool textures = binding >= firstTexture && binding < firstTexture + TextureSlotCount;
-			if (uniforms != (kind == BindingKind::Uniforms) || (!uniforms && !textures))
+			const bool instance = binding == (vertexStage ? VertexInstanceBinding : PixelInstanceBinding);
+			if (uniforms != (kind == BindingKind::Uniforms) || instance != (kind == BindingKind::InstanceUniforms) ||
+				(!uniforms && !instance && !textures))
 			{
 				fail(error, "the shader uses binding " + std::to_string(binding) + " outside its stage's layout");
 				return {};

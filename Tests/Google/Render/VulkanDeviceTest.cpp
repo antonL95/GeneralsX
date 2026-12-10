@@ -316,4 +316,13 @@ TEST(VulkanDevice, TransientBufferReadbackPassesValidation)
 	EXPECT_EQ(actual, expected);
 	EXPECT_EQ(Vulkan_Validation_Error_Count(), 0u);
 }
+
+TEST(VulkanDevice, InstanceBlockRangeCapped)
+{
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::Vulkan, &error);
+	ASSERT_TRUE(device) << error;
+	EXPECT_GE(device->Caps().maxInstanceUniformBytes, 16384u);
+	EXPECT_LE(device->Caps().maxInstanceUniformBytes, 65536u);
+}
 }

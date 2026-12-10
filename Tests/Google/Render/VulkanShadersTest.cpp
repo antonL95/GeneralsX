@@ -148,6 +148,27 @@ TEST(VulkanShaders, ReflectsTextureDimensionsAndClipDistances)
 	EXPECT_EQ(clipped.inputs, 1u);
 }
 
+TEST(VulkanShaders, InstanceBindingsInSetLayout)
+{
+	EXPECT_EQ(VulkanShaders::BindingCount, VulkanShaders::PixelInstanceBinding + 1);
+	const auto vertex = Compile(R"(#version 450
+layout(std140, set = 0, binding = 34) uniform Instances { vec4 regs[4]; } instances;
+void main() { gl_Position = instances.regs[gl_VertexIndex]; }
+)", false);
+	const auto pixel = Compile(R"(#version 450
+layout(std140, set = 0, binding = 35) uniform Instances { vec4 regs[4]; } instances;
+layout(location = 0) out vec4 result;
+void main() { result = instances.regs[int(gl_FragCoord.x)]; }
+)", true);
+	const auto reflectedVertex = VulkanShaders::Reflect(vertex.data(), vertex.size());
+	const auto reflectedPixel = VulkanShaders::Reflect(pixel.data(), pixel.size());
+	ASSERT_TRUE(reflectedVertex.valid);
+	ASSERT_TRUE(reflectedPixel.valid);
+	EXPECT_EQ(reflectedVertex.bindings[VulkanShaders::VertexInstanceBinding],
+		VulkanShaders::BindingKind::InstanceUniforms);
+	EXPECT_EQ(reflectedPixel.bindings[VulkanShaders::PixelInstanceBinding], VulkanShaders::BindingKind::InstanceUniforms);
+}
+
 TEST(VulkanShaders, RefusesWordsThatAreNotSpirv)
 {
 	const std::vector<std::uint32_t> words{0x12345678u, 0, 0, 8, 0};

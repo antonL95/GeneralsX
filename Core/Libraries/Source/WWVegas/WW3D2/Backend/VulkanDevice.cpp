@@ -445,6 +445,7 @@ public:
 			Vk.features.samplerAnisotropy == VK_TRUE ? std::max<std::uint32_t>(1, std::uint32_t(Limits.maxSamplerAnisotropy)) : 1;
 		Capability.uniformAlignment =
 			std::max<std::uint32_t>(256, std::uint32_t(Limits.minUniformBufferOffsetAlignment));
+		Capability.maxInstanceUniformBytes = std::min<std::uint32_t>(Limits.maxUniformBufferRange, MaxInstanceUniformBytes);
 		std::uint32_t families = 0;
 		vkGetPhysicalDeviceQueueFamilyProperties(Vk.physical, &families, nullptr);
 		std::vector<VkQueueFamilyProperties> familyProperties(families);
@@ -1152,6 +1153,14 @@ public:
 		DrawSetDirty = true;
 	}
 
+	void Set_Instance_Uniforms(ShaderStage stage, const UniformBinding &binding) override
+	{
+		if (!Rendering)
+			return;
+		BoundInstanceUniforms[stage == ShaderStage::Vertex ? 0 : 1] = binding;
+		DrawSetDirty = true;
+	}
+
 	bool Set_Textures(ShaderStage stage, std::uint32_t firstSlot, const TextureBinding *bindings, std::uint32_t count) override
 	{
 		if (!Rendering)
@@ -1179,6 +1188,7 @@ public:
 			return;
 		vkCmdDraw(Commands, arguments.vertexCount, arguments.instanceCount, arguments.firstVertex, arguments.firstInstance);
 		++Stats.draws;
+		++DrawSequence;
 		if (Recorder || State_Audit_Active())
 		{
 			DrawRecord record;
@@ -1202,6 +1212,7 @@ public:
 		vkCmdDrawIndexed(Commands, arguments.indexCount, arguments.instanceCount, arguments.firstIndex, arguments.baseVertex,
 			arguments.firstInstance);
 		++Stats.draws;
+		++DrawSequence;
 		if (Recorder || State_Audit_Active())
 		{
 			DrawRecord record;
@@ -1731,9 +1742,9 @@ private:
 			if (fresh)
 			{
 				const std::array<VkDescriptorPoolSize, 2> sizes{
-					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, DrawSetsPerPool * 2},
+					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, DrawSetsPerPool * 4},
 					VkDescriptorPoolSize{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-						DrawSetsPerPool * (VulkanShaders::BindingCount - VulkanShaders::PixelTextureBinding)}};
+						DrawSetsPerPool * (VulkanShaders::VertexInstanceBinding - VulkanShaders::PixelTextureBinding)}};
 				VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
 				info.maxSets = DrawSetsPerPool;
 				info.poolSizeCount = std::uint32_t(sizes.size());
@@ -1794,7 +1805,7 @@ private:
 		VkDescriptorSet set = Allocate_Draw_Set();
 		if (set == VK_NULL_HANDLE)
 			return false;
-		std::array<VkDescriptorBufferInfo, 2> buffers{};
+		std::array<VkDescriptorBufferInfo, 4> buffers{};
 		std::array<VkDescriptorImageInfo, VulkanShaders::BindingCount> images{};
 		std::array<VkWriteDescriptorSet, VulkanShaders::BindingCount> writes{};
 		std::uint32_t count = 0;
@@ -1814,6 +1825,13 @@ private:
 				buffers[stage] = Uniform_Info(BoundUniforms[stage]);
 				write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 				write.pBufferInfo = &buffers[stage];
+			}
+			else if (kind == VulkanShaders::BindingKind::InstanceUniforms)
+			{
+				const std::size_t stage = binding == VulkanShaders::VertexInstanceBinding ? 0 : 1;
+				buffers[2 + stage] = Uniform_Info(BoundInstanceUniforms[stage]);
+				write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+				write.pBufferInfo = &buffers[2 + stage];
 			}
 			else
 			{
@@ -1841,6 +1859,7 @@ private:
 		const float blendConstant[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		vkCmdSetBlendConstants(Commands, blendConstant);
 		BoundUniforms = {};
+		BoundInstanceUniforms = {};
 		BoundVertexTextures = {};
 		BoundPixelTextures = {};
 		DrawSetDirty = true;
@@ -2900,6 +2919,7 @@ private:
 	bool ClipDistances = false;
 	bool DrawSetDirty = true;
 	std::array<UniformBinding, 2> BoundUniforms{};
+	std::array<UniformBinding, 2> BoundInstanceUniforms{};
 	std::array<TextureBinding, MaxVertexTextures> BoundVertexTextures{};
 	std::array<TextureBinding, MaxPixelTextures> BoundPixelTextures{};
 	std::vector<bool> LabelOnCommands;
