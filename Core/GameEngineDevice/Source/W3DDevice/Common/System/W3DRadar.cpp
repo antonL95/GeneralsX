@@ -37,7 +37,6 @@
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 
 #include "GameLogic/TerrainLogic.h"
@@ -285,36 +284,6 @@ void W3DRadar::radarToPixel( const ICoord2D *radar, ICoord2D *pixel,
 
 }
 
-
-//-------------------------------------------------------------------------------------------------
-/** Draw a hero icon at a position, given radar box upper left location and dimensions.  */
-//-------------------------------------------------------------------------------------------------
-void W3DRadar::drawHeroIcon( Int pixelX, Int pixelY, Int width, Int height, const Coord3D *pos )
-{
-	// get the hero icon image
-	static const Image *image = (Image *)TheMappedImageCollection->findImageByName("HeroReticle");
-	if (image != nullptr)
-	{
-		// convert world to radar coords
-		ICoord2D ulRadar;
-		ulRadar.x = pos->x / (m_mapExtent.width() / static_cast<float>(RADAR_CELL_WIDTH));
-		ulRadar.y = pos->y / (m_mapExtent.height() / static_cast<float>(RADAR_CELL_HEIGHT));
-
-		// convert radar to screen coords
-		ICoord2D offsetScreen;
-		radarToPixel( &ulRadar, &offsetScreen, pixelX, pixelY, width, height );
-
-		// shift from an upper left to a center focus for the icon
-		int iconWidth = image->getImageWidth();
-		int iconHeight = image->getImageHeight();
-		offsetScreen.x -= (iconWidth / 2) - 1;
-		offsetScreen.y -= iconHeight / 2;
-
-		// draw the icon
-		TheDisplay->drawImage( image, offsetScreen.x , offsetScreen.y, offsetScreen.x + iconWidth, offsetScreen.y + iconHeight );
-	}
-}
-
 //-------------------------------------------------------------------------------------------------
 /** Draw a "box" into the texture passed in that represents the viewable area for
 	* the tactical display into the game world */
@@ -330,7 +299,6 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 	Real lineWidth = 1.0f;
 	Color topColor = GameMakeColor( 225, 225, 0, 255 );
 	Color bottomColor = GameMakeColor( 158, 158, 0, 255 );
-	const Bool retail = RetailFileLayers::enabled();
 
 	//
 	// setup the clipping region ... note that this clipping region is not over just the
@@ -351,12 +319,7 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 	{
 		if (!ClipLine2D(&pixelStart, &pixelEnd, &clipStart, &clipEnd, &clipRegion))
 			return;
-		if (retail)
-			TheDisplay->drawLine(clipStart.x, clipStart.y, clipEnd.x, clipEnd.y, 2.0f, GameMakeColor(255, 225, 64, 255));
-		else if (first == last)
-			TheDisplay->drawLine(clipStart.x, clipStart.y, clipEnd.x, clipEnd.y, lineWidth, first);
-		else
-			TheDisplay->drawLine(clipStart.x, clipStart.y, clipEnd.x, clipEnd.y, lineWidth, first, last);
+		TheDisplay->drawLine(clipStart.x, clipStart.y, clipEnd.x, clipEnd.y, 2.0f, GameMakeColor(255, 225, 64, 255));
 	};
 
 	// convert top left of screen into world position
@@ -655,7 +618,7 @@ static const char *retailAlertExport(RadarEventType type)
 void W3DRadar::logNewRetailAlerts() const
 {
 	static const Bool enabled = std::getenv("GENERALSX_RETAIL_RADAR_LOG") != nullptr;
-	if (!enabled || !RetailFileLayers::enabled() || !rts::localPlayerHasRadar())
+	if (!enabled || !rts::localPlayerHasRadar())
 		return;
 
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -674,9 +637,6 @@ void W3DRadar::logNewRetailAlerts() const
 
 Bool W3DRadar::drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, const RadarEvent &event)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
-
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (now < event.createFrame || now >= event.dieFrame)
 		return TRUE;
@@ -711,26 +671,6 @@ void W3DRadar::drawRetailPing(Int pixelX, Int pixelY, Int width, Int height, con
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Draw all the radar icons */
-//-------------------------------------------------------------------------------------------------
-void W3DRadar::drawIcons( Int pixelX, Int pixelY, Int width, Int height )
-{
-	Player *player = rts::getObservedOrLocalPlayer();
-	for (RadarObject *heroObj = m_localObjectList; heroObj; heroObj = heroObj->friend_getNext())
-	{
-		const Object *obj = heroObj->getObject();
-
-		if (!obj || !obj->isHero())
-			continue;
-
-		if (!canRenderObject(heroObj, player))
-			continue;
-
-		drawHeroIcon(pixelX, pixelY, width, height, obj->getPosition());
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::updateShroudStatus()
 {
@@ -747,7 +687,7 @@ void W3DRadar::prepareDraw()
 	if (!rts::localPlayerHasRadar())
 		return;
 	const Bool refreshOverlay = TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0;
-	if (!RetailFileLayers::enabled() || refreshOverlay)
+	if (refreshOverlay)
 		updateShroudStatus();
 	if (refreshOverlay && m_overlayTexture)
 		buildOverlayStaging();
@@ -836,11 +776,8 @@ void W3DRadar::buildOverlayStaging()
 
 	renderObjectList(m_objectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel);
 	renderObjectList(m_localObjectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel);
-	if (RetailFileLayers::enabled())
-	{
-		renderObjectList(m_objectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
-		renderObjectList(m_localObjectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
-	}
+	renderObjectList(m_objectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
+	renderObjectList(m_localObjectList, m_overlayStagingPixels.data(), m_overlayStagingPitch, m_overlayTextureFormat, bytesPerPixel, TRUE);
 	captureLayerPixels(RetailFX::RadarLayer::Objects, m_overlayTextureFormat, m_overlayStagingPixels.data(), m_overlayStagingPitch,
 		0, 0, m_textureWidth - 1, m_textureHeight - 1);
 	m_overlayStagingDirty = TRUE;
@@ -1060,7 +997,6 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, void *pBits, Int p
 
 	ICoord2D radarPoint;
 	Player *player = rts::getObservedOrLocalPlayer();
-	const Bool retail = RetailFileLayers::enabled();
 	const Bool logMarks = heroesOnly && std::getenv("GENERALSX_RETAIL_RADAR_LOG");
 
 	for( const RadarObject *rObj = listHead; rObj; rObj = rObj->friend_getNext() )
@@ -1068,9 +1004,8 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, void *pBits, Int p
 		const Object *obj = rObj->getObject();
 		if (!obj)
 			continue;
-		StealthUpdate* stealth = retail ? obj->getStealth() : nullptr;
+		StealthUpdate* stealth = obj->getStealth();
 		const ThingTemplate* disguise = stealth ? stealth->getDisguisedTemplate() : nullptr;
-		if (retail)
 		{
 			const ThingTemplate* radarTemplate = disguise && obj->getControllingPlayer() != player
 				? disguise : obj->getTemplate();
@@ -1453,8 +1388,6 @@ void W3DRadar::newMap( TerrainLogic *terrain )
 
 void W3DRadar::loadMapRadarImage()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	AsciiString base = TheGlobalData->m_mapName;
 	if (!base.endsWithNoCase(".map"))
 		return;
@@ -1746,8 +1679,7 @@ void W3DRadar::clearShroud()
 	if (m_shroudStagingPixels.empty() || bytesPerPixel == 0)
 		return;
 
-	const Color color = RetailFileLayers::enabled() ? GameMakeColor(255, 255, 255, 255) :
-		GameMakeColor(0, 0, 0, 0);
+	const Color color = GameMakeColor(255, 255, 255, 255);
 	const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(m_shroudTextureFormat, color);
 
 	for (Int y = 0; y < m_textureHeight; ++y)
@@ -1812,7 +1744,6 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 		alpha = 0;
 
 	Color argbColor = GameMakeColor(0, 0, 0, alpha);
-	if (RetailFileLayers::enabled())
 	{
 		const Int light = setting == CELLSHROUD_SHROUDED ? TheGlobalData->m_shroudAlpha :
 			setting == CELLSHROUD_FOGGED ? TheGlobalData->m_fogAlpha : TheGlobalData->m_clearAlpha;
@@ -1925,17 +1856,13 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	if (true)
 #endif
 	{
-		const auto mode = RetailFileLayers::enabled() ? Display::DRAW_IMAGE_MULTIPLY : Display::DRAW_IMAGE_ALPHA;
+		const auto mode = Display::DRAW_IMAGE_MULTIPLY;
 		TheDisplay->drawImage(m_shroudImage, ul.x, ul.y, lr.x, lr.y, 0xFFFFFFFF, mode);
 	}
-
-	if (!RetailFileLayers::enabled())
-		drawIcons( ul.x, ul.y, scaledWidth, scaledHeight );
 
 	// draw any radar events
 	drawEvents( ul.x, ul.y, scaledWidth, scaledHeight );
 
-	if (RetailFileLayers::enabled())
 	{
 		const UnsignedInt now = TheGameLogic->getFrame();
 		for (const auto* marker : RadarMarkerClientUpdate::activeMarkers())

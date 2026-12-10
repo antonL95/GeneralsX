@@ -49,7 +49,6 @@
 #include "d3dx8math.h"
 #include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"

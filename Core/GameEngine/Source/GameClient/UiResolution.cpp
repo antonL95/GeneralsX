@@ -4,7 +4,6 @@
 #include "GameClient/UiResolution.h"
 
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Display.h"
 #include "GameClient/HeaderTemplate.h"
 #include "GameClient/InGameUI.h"
@@ -33,11 +32,6 @@ void UiResolution::displayModeChanged( Int width, Int height )
 	std::fprintf( stderr, "UI: display is now %d x %d\n", width, height );
 }
 
-Bool UiResolution::followsWindow()
-{
-	return RetailFileLayers::enabled() || UiTest::isActive();
-}
-
 Bool UiResolution::changeDisplayMode( Int width, Int height )
 {
 	if( TheDisplay == nullptr ||
@@ -49,7 +43,7 @@ Bool UiResolution::changeDisplayMode( Int width, Int height )
 
 Bool UiResolution::followWindowPixels( Int pixelWidth, Int pixelHeight )
 {
-	if( TheDisplay == nullptr || TheGlobalData == nullptr || TheGlobalData->m_headless || !followsWindow() )
+	if( TheDisplay == nullptr || TheGlobalData == nullptr || TheGlobalData->m_headless )
 		return FALSE;
 	if( TheDisplay->getWindowed() == FALSE )
 	{

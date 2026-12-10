@@ -32,7 +32,6 @@
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RankInfo.h"
 
 RankInfoStore* TheRankInfoStore = nullptr;
@@ -127,11 +126,7 @@ void RankInfoStore::friend_parseRankDefinition( INI* ini )
 			{ "SkillPointsNeededCampaign", INI::parseInt, nullptr, offsetof(RankInfo, m_skillPointsNeededCampaign) },
 			{ nullptr, nullptr, nullptr, 0 }
 		};
-		static const FieldParse legacyFieldParse[] =
-		{
-			myFieldParse[0], myFieldParse[1], myFieldParse[2], myFieldParse[3], myFieldParse[6]
-		};
-		const FieldParse* fields = RetailFileLayers::enabled() || INIAudit::isEnabled() ? myFieldParse : legacyFieldParse;
+		const FieldParse* fields = myFieldParse;
 
 		if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES)
 		{

@@ -34,7 +34,6 @@
 #include "Common/GameState.h"
 #include "Common/Player.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingTemplate.h"
@@ -150,26 +149,18 @@ Bool TunnelContain::isExitBusy() const
 
 Bool TunnelContain::getNaturalRallyPoint(Coord3D& position, Bool offset) const
 {
-	if (!RetailFileLayers::enabled())
-		return OpenContain::getNaturalRallyPoint(position, offset);
 	position = toWorld(getTunnelContainModuleData()->m_exitOffset);
 	return TRUE;
 }
 
 void TunnelContain::exitObjectViaDoor(Object* obj, ExitDoorType exitDoor)
 {
-	if (RetailFileLayers::enabled())
-		exitToOffset(obj, FALSE);
-	else
-		OpenContain::exitObjectViaDoor(obj, exitDoor);
+	exitToOffset(obj, FALSE);
 }
 
 void TunnelContain::exitObjectInAHurry(Object* obj)
 {
-	if (RetailFileLayers::enabled())
-		exitToOffset(obj, TRUE);
-	else
-		OpenContain::exitObjectInAHurry(obj);
+	exitToOffset(obj, TRUE);
 }
 
 void TunnelContain::exitToOffset(Object* obj, Bool quick)
@@ -235,15 +226,12 @@ Bool TunnelContain::getContainerPipsToShow(Int& numTotal, Int& numFull)
 
 Bool TunnelContain::isEnclosingContainerFor(const Object*) const
 {
-	return !RetailFileLayers::enabled() ||
-		getTunnelContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_ENCLOSED);
+	return getTunnelContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_ENCLOSED);
 }
 
 void TunnelContain::addToContain(Object* obj)
 {
-	if (!RetailFileLayers::enabled())
-		OpenContain::addToContain(obj);
-	else if (isValidContainerFor(obj, TRUE))
+	if (isValidContainerFor(obj, TRUE))
 		OpenContain::addToContain(obj, FALSE);
 }
 
@@ -264,7 +252,6 @@ void TunnelContain::addToContainList( Object *obj )
 //-------------------------------------------------------------------------------------------------
 void TunnelContain::removeFromContain( Object *obj, Bool exposeStealthUnits )
 {
-	if (RetailFileLayers::enabled())
 	{
 		const TunnelContain* source = obj ? find(obj->getContainedBy()) : nullptr;
 		Player* owner = getObject()->getControllingPlayer();
@@ -415,8 +402,7 @@ void TunnelContain::onContaining( Object *obj, Bool wasSelected )
 {
 	OpenContain::onContaining( obj, wasSelected );
 
-	if (RetailFileLayers::enabled())
-		obj->setPosition(getObject()->getPosition());
+	obj->setPosition(getObject()->getPosition());
 
 	// objects inside a building are held
 	obj->setDisabled( DISABLED_HELD );
@@ -434,7 +420,6 @@ void TunnelContain::onContaining( Object *obj, Bool wasSelected )
 //-------------------------------------------------------------------------------------------------
 void TunnelContain::onRemoving( Object *obj )
 {
-	if (RetailFileLayers::enabled())
 	{
 		const TunnelContain* source = find(obj->getContainedBy());
 		const Bool enclosed = source && source->isEnclosingContainerFor(obj);
@@ -509,7 +494,7 @@ Bool TunnelContain::isValidContainerFor(const Object* obj, Bool checkCapacity) c
 	Player *owningPlayer = getObject()->getControllingPlayer();
 	if (!owningPlayer || !owningPlayer->getTunnelSystem())
 		return FALSE;
-	if (RetailFileLayers::enabled() && (!m_isCurrentlyRegistered || getObject()->isEffectivelyDead() ||
+	if ((!m_isCurrentlyRegistered || getObject()->isEffectivelyDead() ||
 		!OpenContain::isValidContainerFor(obj, checkCapacity)))
 		return FALSE;
 	return owningPlayer->getTunnelSystem()->isValidContainerFor(obj, checkCapacity);
@@ -636,7 +621,7 @@ void TunnelContain::rebindPassenger(Object* passenger, const Object* former, Obj
 {
 	const TunnelContain* previous = find(former);
 	auto* next = const_cast<TunnelContain*>(find(replacement));
-	if (RetailFileLayers::enabled() && previous && next)
+	if (previous && next)
 	{
 		const auto& incoming = next->getTunnelContainModuleData()->m_objectStatusOfContained;
 		ObjectStatusMaskType outgoing = previous->getTunnelContainModuleData()->m_objectStatusOfContained;
@@ -672,7 +657,7 @@ void TunnelContain::unregisterTunnel(Bool died)
 
 	m_isCurrentlyRegistered = FALSE;
 	ContainedItemsList passengers;
-	if (RetailFileLayers::enabled() && tracker->friend_getTunnelCount() == 1)
+	if (tracker->friend_getTunnelCount() == 1)
 		tracker->swapContainedItemsList(passengers);
 	tracker->onTunnelDestroyed(getObject());
 
@@ -815,8 +800,7 @@ UpdateSleepTime TunnelContain::update()
 {
 	// extending functionality to heal the units within the tunnel system
 	OpenContain::update();
-	if (RetailFileLayers::enabled())
-		updatePassengerBones();
+	updatePassengerBones();
 
 	Object *obj = getObject();
 	Player *controllingPlayer = nullptr;
@@ -988,8 +972,7 @@ void TunnelContain::updatePassengerBones()
 void TunnelContain::crc( Xfer *xfer )
 {
 	OpenContain::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void TunnelContain::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -1025,8 +1008,7 @@ void TunnelContain::xferRetailBlocks(Xfer* xfer, Bool present)
 void TunnelContain::xfer( Xfer *xfer )
 {
 
-	const Bool retail = RetailFileLayers::enabled();
-	XferVersion currentVersion = retail ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1039,8 +1021,7 @@ void TunnelContain::xfer( Xfer *xfer )
 	// Currently registered with owning player
 	xfer->xferBool( &m_isCurrentlyRegistered );
 
-	if (retail)
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 // ------------------------------------------------------------------------------------------------

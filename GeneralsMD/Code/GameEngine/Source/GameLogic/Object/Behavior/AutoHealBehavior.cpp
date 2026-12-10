@@ -368,7 +368,7 @@ void AutoHealBehavior::pulseHealObject( Object *obj, Bool contained )
 
 	const Real adjusted = data->m_healingAmount + AttributeModifiers::value(getObject(), AttributeModifierRules::AUTO_HEAL);
 	const Int amount = !(adjusted > 0.0f) ? 0 : adjusted >= static_cast<Real>(INT_MAX) ? INT_MAX : static_cast<Int>(adjusted);
-	if ( (!contained || RetailFileLayers::enabled()) && data->m_radius == 0.0f )
+	if ( data->m_radius == 0.0f )
 		obj->attemptHealing(amount, getObject());
 	else
 		obj->attemptHealingFromSoleBenefactor(amount, getObject(), data->m_healingDelay);

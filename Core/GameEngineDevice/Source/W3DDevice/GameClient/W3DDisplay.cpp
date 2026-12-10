@@ -78,7 +78,6 @@ static void drawFramerateBar();
 #include "Common/Radar.h"
 #include "Common/HordeFormation.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/BfmeAssetPath.h"
 #include "WW3D2/ddsfile.h"
 #include "WW3D2/fixedfunctioncapture.h"
@@ -434,7 +433,7 @@ static Bool retailAutomaticVolumeShadows = FALSE;
 
 Bool W3DDisplay::useVolumeShadows()
 {
-	if (RetailFileLayers::enabled() && retailAutomaticLOD != STATIC_GAME_LOD_UNKNOWN &&
+	if (retailAutomaticLOD != STATIC_GAME_LOD_UNKNOWN &&
 		TheGameLODManager && TheGameLODManager->getStaticLODLevel() == retailAutomaticLOD)
 		return retailAutomaticVolumeShadows;
 	return TheGlobalData->m_useShadowVolumes;
@@ -1424,7 +1423,6 @@ void W3DDisplay::init()
 		retailAutomaticLOD = STATIC_GAME_LOD_UNKNOWN;
 		if (TheGameLODManager->getStaticLODLevel() == STATIC_GAME_LOD_UNKNOWN)
 		{
-			if (RetailFileLayers::enabled())
 			{
 				OptionPreferences preferences;
 				retailAutomaticVolumeShadows = preferences.get3DShadowsEnabled();
@@ -2522,7 +2520,7 @@ void W3DDisplay::prepareDraw()
 		return;
 
 #ifdef DIRTY_CONDITION_FLAGS
-	if (RetailFileLayers::enabled() && TheTacticalView->getTimeMultiplier() <= 1)
+	if (TheTacticalView->getTimeMultiplier() <= 1)
 	{
 		const StDrawableDirtyStuffLocker applyPendingModelStates;
 	}
@@ -2534,7 +2532,7 @@ void W3DDisplay::prepareDraw()
 		W3DView *primaryW3DView = static_cast<W3DView *>(TheTacticalView);
 		m_3DScene->prepareDraw(TheTacticalView ? static_cast<UnsignedInt>(TheTacticalView->getCameraLock()) : 0u,
 			primaryW3DView ? primaryW3DView->get3DCamera() : nullptr);
-		if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
+		if (TheGlobalData->m_retailShadowMapping &&
 			TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_hasPreparedShadowCameraPos)
 		{
 			if (!TheRetailTerrainShadow)
@@ -2835,7 +2833,7 @@ Bool W3DDisplay::prepareFrozenCameraPass()
 		TheRetailTerrainShadow->setPreparedFrame(m_preparedLogicFrame);
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->snapshotRenderCamera();
-	if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
+	if (TheGlobalData->m_retailShadowMapping &&
 		TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_3DScene && m_hasPreparedShadowCameraPos)
 	{
 		if (!TheRetailTerrainShadow)
@@ -2906,8 +2904,6 @@ static Bool poseAssetSmokeModel(WW3DAssetManager& assets, RenderObjClass& model,
 		return FALSE;
 
 	std::string name = animation;
-	if (!RetailFileLayers::enabled() && name.find('.') == std::string::npos)
-		name = std::string(tree->Get_Name()) + "." + name;
 
 	HAnimClass* motion = assets.Get_HAnim(name.c_str());
 	if (!motion)
@@ -3102,7 +3098,7 @@ static Bool drawAssetSmokeParts(W3DAssetManager& assets, const std::vector<Asset
 static Bool drawAssetSmokeTerrain(AsciiString filename, W3DLayerFrame* layer, Int width, Int height)
 {
 	const Real aspect = static_cast<Real>(width) / height;
-	const char* vegetation = RetailFileLayers::enabled() ? std::getenv("GENERALSX_ASSET_SMOKE_VEGETATION") : nullptr;
+	const char* vegetation = std::getenv("GENERALSX_ASSET_SMOKE_VEGETATION");
 	if (vegetation)
 	{
 		CachedFileInputStream stream;
@@ -3364,7 +3360,7 @@ void W3DDisplay::drawFrame()
 
 	static const char* smokeModel = std::getenv("GENERALSX_ASSET_SMOKE")
 		? std::getenv("GENERALSX_ASSET_SMOKE_MODEL") : nullptr;
-	if (smokeModel && *smokeModel && TheGlobalData->m_initialFile.isEmpty() && RetailFileLayers::enabled())
+	if (smokeModel && *smokeModel && TheGlobalData->m_initialFile.isEmpty())
 	{
 		const char* original = std::getenv("GENERALSX_ASSET_SMOKE_TEXTURE_FROM");
 		const char* replacement = std::getenv("GENERALSX_ASSET_SMOKE_TEXTURE_TO");
@@ -3567,7 +3563,7 @@ AGAIN:
 #endif
 	static const bool traceRenderTime = std::getenv("GENERALSX_TEST_RENDER_TIME") != nullptr;
 	using RenderClock = std::chrono::steady_clock;
-	const bool timeRender = traceRenderTime && RetailFileLayers::enabled();
+	const bool timeRender = traceRenderTime;
 	static const bool countSkinWork = [&]
 	{
 		MeshClass::Count_Skin_Work(timeRender);
@@ -3631,7 +3627,7 @@ AGAIN:
 					Debug_Statistics::Record_DX8_Polys_And_Vertices(numRenderTargetPolygons,numRenderTargetVertices,ShaderClass::_PresetOpaqueShader);
 
 				// GeneralsX @feature fbraz3 08/10/2026 Redirect 3D world rendering to post-processing pipeline
-				if (RetailFileLayers::enabled() && TheGlobalData->m_retailShadowMapping &&
+				if (TheGlobalData->m_retailShadowMapping &&
 					TheTerrainRenderObject && TheTerrainRenderObject->getMap() && m_3DScene && m_hasPreparedShadowCameraPos)
 				{
 					if (!TheRetailTerrainShadow)

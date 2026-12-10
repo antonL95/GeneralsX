@@ -198,7 +198,6 @@ public:
 	void postUIMessage(const UnicodeString& text);
 	void postUIMessageLabel(const AsciiString& label);
 	void createRadarEvent(const Coord3D& position, RadarEventType type);
-	void tryRadarEvent(RadarEventType type, const Coord3D& position);
 	void postScriptUiCommand(const ScriptUiCommand& command);
 	void postScriptCameraCommand(const ScriptCameraCommand& command);
 	void postStealthDetectionFeedback(const StealthDetectionFeedback& feedback);

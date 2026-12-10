@@ -34,7 +34,6 @@
 #include "Common/Player.h"
 #include "Common/ThingTemplate.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
@@ -398,7 +397,6 @@ void DumbProjectileBehavior::projectileFireAtObjectOrPosition( const Object *vic
 		Real minRange = speedWeap->getMinimumAttackRange();
 		Real maxRange = speedWeap->getUnmodifiedAttackRange();
 		Real distanceSquared = ThePartitionManager->getDistanceSquared(projectile, &victimPosToUse, FROM_CENTER_2D);
-		if (RetailFileLayers::enabled())
 		{
 			Real rangeRatio = WWMath::Div_FixNaN(distanceSquared - minRange, maxRange - minRange, 1.0f);
 			Real nominalSpeed = std::max(weaponSpeed, minWeaponSpeed);
@@ -408,12 +406,6 @@ void DumbProjectileBehavior::projectileFireAtObjectOrPosition( const Object *vic
 				std::fprintf(stderr, "TEST speed frame=%u weapon=%s projectile=%u scaled=%.2f capped=%.2f\n",
 					TheGameLogic->getFrame(), speedWeap->getName().str(), static_cast<UnsignedInt>(projectile->getID()),
 					scaledSpeed, m_flightPathSpeed);
-		}
-		else
-		{
-			Real range = WWMath::SqrtOrigin(distanceSquared);
-			Real rangeRatio = (range - minRange) / (maxRange - minRange);
-			m_flightPathSpeed = (rangeRatio * (weaponSpeed - minWeaponSpeed)) + minWeaponSpeed;
 		}
 	}
 	else
@@ -512,7 +504,7 @@ Bool DumbProjectileBehavior::calcFlightPath(Bool recalcNumSegments)
 //-------------------------------------------------------------------------------------------------
 Bool DumbProjectileBehavior::projectileHandleCollision( Object *other )
 {
-	if (RetailFileLayers::enabled() && !getObject()->isKindOf(KINDOF_PROJECTILE) &&
+	if (!getObject()->isKindOf(KINDOF_PROJECTILE) &&
 		(!hasLaunched() || isSelfFlight()))
 		return FALSE;
 
@@ -664,12 +656,12 @@ Bool DumbProjectileBehavior::isWithinLandingTime(UnsignedInt lead) const
 
 Bool DumbProjectileBehavior::isSelfFlight() const
 {
-	return RetailFileLayers::enabled() && m_launcherID != INVALID_ID && m_launcherID == getObject()->getID();
+	return m_launcherID != INVALID_ID && m_launcherID == getObject()->getID();
 }
 
 Bool DumbProjectileBehavior::isPassengerFlight() const
 {
-	return RetailFileLayers::enabled() && m_launcherID != INVALID_ID && !getObject()->isKindOf(KINDOF_PROJECTILE) &&
+	return m_launcherID != INVALID_ID && !getObject()->isKindOf(KINDOF_PROJECTILE) &&
 		m_launchWeaponTmpl && m_launchWeaponTmpl->usesContainedProjectile();
 }
 
@@ -696,7 +688,7 @@ void DumbProjectileBehavior::clearFlight()
  */
 UpdateSleepTime DumbProjectileBehavior::update()
 {
-	if (RetailFileLayers::enabled() && !getObject()->isKindOf(KINDOF_PROJECTILE) && !hasLaunched())
+	if (!getObject()->isKindOf(KINDOF_PROJECTILE) && !hasLaunched())
 		return UPDATE_SLEEP_FOREVER;
 	if ((isSelfFlight() || isPassengerFlight()) && getObject()->isEffectivelyDead())
 	{
@@ -895,7 +887,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 1;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -950,7 +942,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 	{
 		xfer->xferInt( &m_currentFlightPathStep );
 	}
-	if (RetailFileLayers::enabled() && version >= 3)
+	if (version >= 3)
 	{
 		AsciiString launchName;
 		if (m_launchWeaponTmpl)

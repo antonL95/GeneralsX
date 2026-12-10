@@ -11,7 +11,6 @@
 #include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -203,7 +202,7 @@ Object* FoundationAIUpdate::construct(const ThingTemplate* what, Player* player,
 		body->internalChangeHealth(body->getMaxHealth() - body->getHealth());
 		advanceConstruction(*structure, foundation);
 	}
-	else if (RetailFileLayers::enabled())
+	else
 		GettingBuiltBehavior::beginConstruction(*structure);
 	setWakeFrame(foundation, UPDATE_SLEEP_NONE);
 	return structure;
@@ -247,15 +246,13 @@ void FoundationAIUpdate::advanceConstruction(Object& structure, Object* builder,
 	if (structure.getConstructionPercent() < 100.0f)
 		return;
 
-	const Bool reconstructing = RetailFileLayers::enabled() && structure.testStatus(OBJECT_STATUS_RECONSTRUCTING);
+	const Bool reconstructing = structure.testStatus(OBJECT_STATUS_RECONSTRUCTING);
 	structure.clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNDER_CONSTRUCTION));
 	if (reconstructing)
 		structure.clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_RECONSTRUCTING));
 	structure.clearModelConditionFlags(MAKE_MODELCONDITION_MASK3(MODELCONDITION_AWAITING_CONSTRUCTION,
 		MODELCONDITION_PARTIALLY_CONSTRUCTED, MODELCONDITION_ACTIVELY_BEING_CONSTRUCTED));
 	structure.setConstructionPercent(CONSTRUCTION_COMPLETE);
-	if (!RetailFileLayers::enabled())
-		body->evaluateVisualCondition();
 
 	if (player)
 	{
@@ -287,7 +284,6 @@ UpdateSleepTime FoundationAIUpdate::update()
 
 	if (structure->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !structure->isEffectivelyDead())
 	{
-		if (RetailFileLayers::enabled())
 		{
 			const auto* behavior = GettingBuiltBehavior::find(*structure);
 			if (behavior && behavior->managesConstruction())

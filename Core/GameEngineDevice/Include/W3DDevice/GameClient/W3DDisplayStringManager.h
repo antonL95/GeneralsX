@@ -61,10 +61,7 @@ public:
 	// This is used to save us a few FPS and storage space. There's no reason to
 	// duplicate the DisplayString on every drawable when 1 copy will suffice.
 	virtual DisplayString *getGroupNumeralString( Int numeral ) override;
-	virtual DisplayString *getFormationLetterString() override { return m_formationLetterDisplayString; };
 
 protected:
 	DisplayString *m_groupNumeralStrings[ MAX_GROUPS ];
-	DisplayString *m_formationLetterDisplayString;
-
 };

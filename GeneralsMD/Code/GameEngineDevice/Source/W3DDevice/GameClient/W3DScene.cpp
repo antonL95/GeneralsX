@@ -41,7 +41,6 @@
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
@@ -918,9 +917,6 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 
 void RTS3DScene::renderGlow(CameraClass &camera)
 {
-	if (!RetailFileLayers::enabled())
-		return;
-
 	RenderInfoClass rinfo(camera);
 	TheDX8MeshRenderer.Set_Camera(&camera);
 	const Int localPlayerIndex = m_preparedLocalPlayerIndex;
@@ -1356,7 +1352,7 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 					snap.hasTintColor = TRUE;
 					snap.tintColor = *tint;
 				}
-				if (!RetailFileLayers::enabled() || !obj || !obj->isKindOf(KINDOF_STRUCTURE))
+				if (!obj || !obj->isKindOf(KINDOF_STRUCTURE))
 				{
 					if (const Vector3 *sel = draw->getSelectionColor())
 					{
@@ -1400,7 +1396,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	RenderObjClass *terrainObject=nullptr,*robj;
 	m_translucentObjectsCount = 0;	//start of new frame so no translucent objects
 	m_occludedObjectsCount = 0;
-	const Bool recordGlow = m_customPassMode == SCENE_PASS_DEFAULT && RetailFileLayers::enabled();
+	const Bool recordGlow = m_customPassMode == SCENE_PASS_DEFAULT;
 	if (recordGlow)
 		m_hasVisibleGlowObjects = FALSE;
 

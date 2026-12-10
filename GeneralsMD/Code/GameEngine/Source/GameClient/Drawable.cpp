@@ -47,7 +47,6 @@
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameClient/RetailWorldUI.h"
 #include "GameClient/RetailClientAudio.h"
@@ -792,7 +791,7 @@ void Drawable::showSubObject(const AsciiString& name, Bool show, Real fadeFrames
 	for (DrawModule** dm = getDrawModules(); *dm; ++dm)
 		(*dm)->showDrawableSubObject(name, show);
 
-	if (!RetailFileLayers::enabled() || !TheGameLogic || name.isEmpty())
+	if (!TheGameLogic || name.isEmpty())
 		return;
 
 	const auto fade = std::find_if(m_retailSubObjectFades.begin(), m_retailSubObjectFades.end(),
@@ -1332,8 +1331,7 @@ Real Drawable::getScale () const
 //-------------------------------------------------------------------------------------------------
 void Drawable::reactToBodyDamageStateChange(BodyDamageType newState)
 {
-	if (RetailFileLayers::enabled())
-		updateSubObjects();
+	updateSubObjects();
 
   // When loading map, ambient sound starting is handled by onLevelStart(), so that we can
   // correctly react to customizations
@@ -1440,13 +1438,10 @@ void Drawable::updateDrawable(Real timeScale)
 	if (obj)
 		RetailClientAudio::cullAnimationEntries(*this);
 
-	if (RetailFileLayers::enabled())
-	{
-		if (!m_retailConditionAudio && RetailClientAudio::Loops::hasLoops(*this))
-			m_retailConditionAudio = std::make_unique<RetailClientAudio::Loops>();
-		if (m_retailConditionAudio)
-			m_retailConditionAudio->update(*this);
-	}
+	if (!m_retailConditionAudio && RetailClientAudio::Loops::hasLoops(*this))
+		m_retailConditionAudio = std::make_unique<RetailClientAudio::Loops>();
+	if (m_retailConditionAudio)
+		m_retailConditionAudio->update(*this);
 
 	{
 		for (ClientUpdateModule** cu = getClientUpdateModules(); cu && *cu; ++cu)
@@ -2397,7 +2392,7 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 	Real curSpeed = ClientTime::perClientFrame(physics->getVelocityMagnitude(), step.clientFrames);
 #if 1
 	Real maxSpeed = ai->getCurLocomotorSpeed();
-	if (!airborne && (!RetailFileLayers::enabled() || maxSpeed > 0.0f) && curSpeed > maxSpeed/10)
+	if (!airborne && (maxSpeed > 0.0f) && curSpeed > maxSpeed/10)
 	{
 		Real factor = curSpeed/maxSpeed;
 		if (fabs(m_locoInfo->m_pitchRate)<factor*BOUNCE_ANGLE_KICK/4 && fabs(m_locoInfo->m_rollRate)<factor*BOUNCE_ANGLE_KICK/8)
@@ -3089,7 +3084,7 @@ void Drawable::draw()
 	// call the database defined draw action method
 	Matrix3D transformMtx = *getTransformMatrix();
 	auto& movement = m_retailPositionInterpolation;
-	if (movement.duration && RetailFileLayers::enabled())
+	if (movement.duration)
 	{
 		const UnsignedInt elapsed = TheGameLogic->getFrame() - movement.start;
 		if (elapsed > movement.duration || transformMtx.Get_Translation() != movement.destination)
@@ -3116,8 +3111,7 @@ void Drawable::draw()
 	}
 	if (!movement.duration)
 		transformMtx = getInterpolatedTransform();
-	if (RetailFileLayers::enabled())
-		applyRetailPassengerTransform(transformMtx);
+	applyRetailPassengerTransform(transformMtx);
 	if (!isInstanceIdentity())
 	{
 #ifdef ALLOW_TEMPORARIES
@@ -3212,9 +3206,6 @@ Bool Drawable::drawsAnyUIText()
 	else
 		m_groupNumber = nullptr;
 
-	if ( obj->getFormationID() != NO_FORMATION_ID && !RetailFileLayers::enabled() )
-		return TRUE;
-
 	return FALSE;
 }
 
@@ -3241,14 +3232,9 @@ void Drawable::drawIconUI()
 			return;
 
 		//Icons that can be drawn on dead things
-		if (RetailFileLayers::enabled())
-		{
-			if (HordeContain::get(obj))
-				return;
-			RetailWorldUI::drawUnitStatus(*this);
-		}
-		else
-			drawHealthBar( healthBarRegion );
+		if (HordeContain::get(obj))
+			return;
+		RetailWorldUI::drawUnitStatus(*this);
 		drawEmoticon( healthBarRegion );
 
 		drawCaption( healthBarRegion );
@@ -3274,8 +3260,6 @@ void Drawable::drawIconUI()
 		drawContained( healthBarRegion );
 
 		//Moved this to last so that it shows up over contained and ammo icons.
-		if (!RetailFileLayers::enabled())
-			drawVeterancy( healthBarRegion );
 	}
 }
 
@@ -3628,34 +3612,6 @@ void Drawable::drawUIText()
 												TheDrawGroupInfo->m_dropShadowOffsetX,
 												TheDrawGroupInfo->m_dropShadowOffsetY);
 	}
-
-
-	if ( obj->getFormationID() != NO_FORMATION_ID && !RetailFileLayers::enabled() )
-	{
-		//draw an F, here
-		Coord3D p;
-		ICoord2D screenCenter;
-		obj->getHealthBoxPosition(p);
-		if( ! TheTacticalView->worldToScreen( &p, &screenCenter ) )
-			return;
-
-		Real healthBoxWidth, healthBoxHeight;
-		if ( ! obj->getHealthBoxDimensions(healthBoxHeight, healthBoxWidth))
-			return;
-
-		Real scale = 1.3f/CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
-		screenCenter.x += (healthBoxWidth * scale * 0.5f) + 10 ;
-
-
-		DisplayString *formationMarker = TheDisplayStringManager->getFormationLetterString();
-		//static DisplayString *formationMarker = TheDisplayStringManager->getGroupNumeralString( 5 );
-		if ( formationMarker )
-			formationMarker->draw(screenCenter.x, screenCenter.y, color,
-													TheDrawGroupInfo->m_colorForTextDropShadow,
-													TheDrawGroupInfo->m_dropShadowOffsetX,
-													TheDrawGroupInfo->m_dropShadowOffsetY);
-
-	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3972,8 +3928,7 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 		return;
 	}
 
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail && (obj->isEffectivelyDead() || !obj->isLogicallyVisible() ||
+	if ((obj->isEffectivelyDead() || !obj->isLogicallyVisible() ||
 		isDrawableEffectivelyHidden() || getFullyObscuredByShroud() || obj->getConstructionPercent() < 0.0f))
 		return;
 
@@ -3987,13 +3942,10 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	if( m_constructDisplayString == nullptr )
 	{
 		m_constructDisplayString = TheDisplayStringManager->newDisplayString();
-		if (m_constructDisplayString && !retail)
-			m_constructDisplayString->setFont(ResolveDrawableCaptionFont());
 	}
 	if (!m_constructDisplayString)
 		return;
 
-	if (retail)
 	{
 		const AsciiString fontName = TheInGameUI->getDrawableCaptionFontName();
 		const Int pixels = MAX(1, static_cast<Int>(TheDisplay->getHeight() *
@@ -4010,11 +3962,8 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	{
 		UnicodeString buffer;
 
-		if (retail)
-			buffer.format(TheGameText->fetchOrSubstitute("CONTROLBAR:UnderConstructionDesc", L"Building: %.0f%%"),
-				static_cast<double>(static_cast<Int>(obj->getConstructionPercent())));
-		else
-			buffer.format(TheGameText->fetch("CONTROLBAR:UnderConstructionDesc"), obj->getConstructionPercent());
+		buffer.format(TheGameText->fetchOrSubstitute("CONTROLBAR:UnderConstructionDesc", L"Building: %.0f%%"),
+			static_cast<double>(static_cast<Int>(obj->getConstructionPercent())));
 		m_constructDisplayString->setText( buffer );
 
 		// record this percent as our last displayed so we don't un-necessarily rebuild the string
@@ -4024,18 +3973,13 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	// get center position in drawable
 	ICoord2D screen;
 	Coord3D pos;
-	if (retail)
-	{
-		pos = *obj->getPosition();
-		pos.z += obj->getGeometryInfo().getMaxHeightAbovePosition() * 0.5f;
-	}
-	else
-		getDrawableGeometryInfo().getCenterPosition(*getPosition(), pos);
+	pos = *obj->getPosition();
+	pos.z += obj->getGeometryInfo().getMaxHeightAbovePosition() * 0.5f;
 
 	// convert drawable center position to screen coords
 	const Bool visible = TheTacticalView->worldToScreen(&pos, &screen);
 
-	if ((retail && !visible) || screen.x < 1)
+	if ((!visible) || screen.x < 1)
 		return;
 
 	// draw the text
@@ -4043,7 +3987,6 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	Color dropColor = GameMakeColor( 0, 0, 0, 255 );
 	Int tw = m_constructDisplayString->getWidth();
 	screen.x -= (tw / 2);
-	if (retail)
 	{
 		const double scale = UiScale::scale(TheDisplay->getWidth(), TheDisplay->getHeight());
 		const double buttonSize = UiRadialRing::ButtonDesignSize * scale;
@@ -4089,182 +4032,6 @@ void Drawable::drawCaption( const IRegion2D *healthBarRegion )
 	Color color = TheInGameUI->getDrawableCaptionColor();
 	Color dropColor = GameMakeColor( 0, 0, 0, 255 );
 	m_captionDisplayString->draw( screen.x, screen.y, color, dropColor );
-
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Draw any veterency markers that should be displayed */
-// ------------------------------------------------------------------------------------------------
-void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
-{
-	// get object from drawable
-	Object* obj = getObject();
-
-	if( obj->getExperienceTracker() == nullptr )
-	{
-		//Only objects with experience trackers can possibly have veterancy.
-		return;
-	}
-
-	VeterancyLevel level = obj->getVeterancyLevel();
-	const Image* image = s_veterancyImage[level];
-	if (!image)
-		return;
-
-	Real scale = 1.3f/CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
-#ifdef SCALE_ICONS_WITH_ZOOM_ML
-	Real objScale = scale * 1.55f;
-#else
-	Real objScale = 1.0f;
-#endif
-
-
-	Real vetBoxWidth  = image->getImageWidth()*objScale;
-	Real vetBoxHeight = image->getImageHeight()*objScale;
-
-	//
-	// take the center position of the object, go down to it's bottom extent, and project
-	// that point to the screen, that will be the "center" of our veterancy box
-	//
-
-	Coord3D p;
-	ICoord2D screenCenter;
-	obj->getHealthBoxPosition(p);
-	if( !TheTacticalView->worldToScreen( &p, &screenCenter ) )
-		return;
-
-	Real healthBoxWidth, healthBoxHeight;
-	if (!obj->getHealthBoxDimensions(healthBoxHeight, healthBoxWidth))
-		return;
-
-	screenCenter.x += healthBoxWidth * scale * 0.5f;
-
-	// draw the image
-	TheDisplay->drawImage(image, screenCenter.x + 1, screenCenter.y + 1, screenCenter.x + 1 + vetBoxWidth, screenCenter.y + 1 + vetBoxHeight);
-
-}
-
-// ------------------------------------------------------------------------------------------------
-/** Draw health bar information for drawable */
-// ------------------------------------------------------------------------------------------------
-void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
-{
-	if (!healthBarRegion)
-		return;
-
-	//
-	// only draw health for selected drawables and drawables that have been moused over
-	// by the cursor
-	//
-	if( TheGlobalData->m_showObjectHealth &&
-			(isSelected() || (TheInGameUI && (TheInGameUI->getMousedOverDrawableID() == getID()))) )
-	{
-		Object *obj = getObject();
-
-		// if no object, nothing to do
-		if( obj == nullptr )
-			return;
-
-		if( obj->isKindOf( KINDOF_FORCEATTACKABLE ) )
-		{
-			//Currently (Nov 2002), everything that is forceattackable are civ fences, and they all have a
-			//single hit point and they aren't selectable. However, a bug is when you force attack it, it shows
-			//the healthbar. Well, this stops it, however, should force attackable kindofs change, then this
-			//will require reevaluation.
-			return;
-		}
-
-		// get body module of object
-		BodyModuleInterface *body = obj->getBodyModule();
-
-		// get the health and max health
-		Real health = body->getHealth();
-		Real maxHealth = body->getMaxHealth();
-
-		// if no max health or health at all we will draw nothing
-		if( maxHealth == 0.0f || health == 0.0f )
-			return;
-
-		// what is our health ratio
-		Real healthRatio = health / maxHealth;
-
-		//
-		// what color will we use for the health bar based on our ratio, this makes it
-		// slowly go from green to red, (or from blue to cyan if under construction, or disabled)
-		//
-
-		Color color, outlineColor;
-		DisabledMaskType mask = obj->getDisabledFlags();
-		mask.clear(MAKE_DISABLED_MASK(DISABLED_HELD));
-
-		if (obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) || DISABLEDMASK_ANY_SET(mask))
-		{
-			color = GameMakeColor( 0, healthRatio * 255.0f, 255, 255 );//blue to cyan
-			outlineColor = GameMakeColor( 0, healthRatio * 128.0f, 128, 255 );//dark blue to dark cyan
-
-		}
-		else //red to green
-		{
-
-			RGBColor inColor, outColor;
-			inColor.blue = 0; // health bars do not display blue...
-			outColor.blue = 0; // health bars do not display blue...
-
-			if( healthRatio >= 0.5f )
-			{
-				inColor.red = 1.0f - ((healthRatio - 0.5f) / 0.5f);
-				inColor.green = 1.0f;
-//				color = GameMakeColor       (  255 - ((healthRatio - 0.5f) / 0.5f) * 255, 255, 0, 255 );
-//				outlineColor = GameMakeColor( (255 - ((healthRatio - 0.5f) / 0.5f) * 255) * 0.5, 255 * 0.5, 0, 255 );
-			}
-			else
-			{
-				inColor.red = 1.0f;
-				inColor.green = 1.0f - ((0.5f - healthRatio) / 0.5f);
-//				color = GameMakeColor( 255, 255 - ((0.5f - healthRatio) / 0.5f) * 255, 0, 255 );
-//				outlineColor = GameMakeColor( 255 * 0.5, (255 - ((0.5f - healthRatio) / 0.5f) * 255) * 0.5, 0, 255 );
-			}
-
-			outColor.red = inColor.red * 0.5f;
-			outColor.green =inColor.green * 0.5f;
-
-			if( m_conditionState.test( MODELCONDITION_REALLY_DAMAGED ) == TRUE )
-			{
-				//average the above color with red
-				inColor.red = (1.0f + inColor.red) * 0.5f;
-				inColor.green *= 0.5f;
-			}
-			else if ( m_conditionState.test( MODELCONDITION_DAMAGED ) == FALSE )
-			{
-				//average the above color with green
-				inColor.green = (1.0f + inColor.green) * 0.5f;
-				inColor.red *= 0.5f;
-			}
-
-			color =        GameMakeColor( 255.0 * inColor.red, 255.0 * inColor.green, 255.0 * inColor.blue, 255);
-			outlineColor = GameMakeColor( 255.0 * outColor.red, 255.0 * outColor.green, 255.0 * outColor.blue, 255);
-
-
-		}
-
-
-
-
-///		Real scale = 1.3f / TheTacticalView->getZoom();
-		Real healthBoxWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
-
-		Real healthBoxHeight = max(3, healthBarRegion->hi.y - healthBarRegion->lo.y);
-		Real healthBoxOutlineSize = 1.0f;
-
-		// draw the health box outline
-		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBoxWidth, healthBoxHeight,
-															healthBoxOutlineSize, outlineColor );
-
-		// draw a filled bar for the health
-		TheDisplay->drawFillRect( healthBarRegion->lo.x + 1, healthBarRegion->lo.y + 1,
-															(healthBoxWidth - 2) * healthRatio, healthBoxHeight - 2,
-															color );
-	}
 
 }
 
@@ -5417,7 +5184,7 @@ void Drawable::xfer( Xfer *xfer )
 
 	// version
 	const XferVersion stockVersion = 7;
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 11 : stockVersion;
+	const XferVersion currentVersion = 11;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -5658,7 +5425,7 @@ void Drawable::xfer( Xfer *xfer )
 		xfer->xferReal( &m_locoInfo->m_wheelInfo.m_wheelAngle );
 		xfer->xferInt( &m_locoInfo->m_wheelInfo.m_framesAirborneCounter );
 		xfer->xferInt( &m_locoInfo->m_wheelInfo.m_framesAirborne );
-		if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD &&
+		if (xfer->getXferMode() == XFER_LOAD &&
 			(!WWMath::Is_Valid_Float(m_locoInfo->m_pitch) || !WWMath::Is_Valid_Float(m_locoInfo->m_pitchRate) ||
 			 !WWMath::Is_Valid_Float(m_locoInfo->m_roll) || !WWMath::Is_Valid_Float(m_locoInfo->m_rollRate)))
 		{
@@ -5946,8 +5713,7 @@ void Drawable::xfer( Xfer *xfer )
 		m_fxTintEnvelope = nullptr;
 	}
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 11);
+	xferRetailBlocks(xfer, version >= 11);
 }
 
 void Drawable::xferRetailBlocks(Xfer* xfer, Bool present)

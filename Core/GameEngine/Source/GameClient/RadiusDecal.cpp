@@ -33,7 +33,6 @@
 
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/Display.h"
@@ -79,12 +78,6 @@ Int namedCursorIndex(const char* name)
 
 void RadiusDecalTemplate::parseCursorType(INI* ini, void *instance, void *store, const void *userData)
 {
-	if (!RetailFileLayers::enabled())
-	{
-		INI::parseIndexList(ini, instance, store, userData);
-		return;
-	}
-
 	const char* name = ini->getNextToken();
 	const auto names = static_cast<ConstCharPtrArray>(userData);
 	for (Int index = 0; names[index]; ++index)

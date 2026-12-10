@@ -1,6 +1,5 @@
 #include "PreRTS.h"
 
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
 
@@ -237,7 +236,7 @@ void ScriptEngine::initRotwkTemplates()
 
 Int ScriptEngine::getActionTemplateCount()
 {
-	return RetailFileLayers::enabled() ? ScriptAction::NUM_ITEMS : ScriptAction::SET_PLAYER_COMMAND_POINTS_AVAILABLE_TO_COUNTER;
+	return ScriptAction::NUM_ITEMS;
 }
 
 Bool ScriptEngine::isRotwkImplemented(Bool condition, Int type)
@@ -248,8 +247,6 @@ Bool ScriptEngine::isRotwkImplemented(Bool condition, Int type)
 
 Int ScriptEngine::findRotwkActionByRetailIndex(Int retailIndex)
 {
-	if (!RetailFileLayers::enabled())
-		return -1;
 	for (const RotwkTemplate &entry : s_actions)
 		if (entry.retailIndex == retailIndex)
 			return entry.type;

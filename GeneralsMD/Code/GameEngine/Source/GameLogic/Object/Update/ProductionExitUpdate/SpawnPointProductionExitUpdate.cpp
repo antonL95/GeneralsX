@@ -30,7 +30,6 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/AI.h"
@@ -91,7 +90,7 @@ void SpawnPointProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoor
 		createPoint = m_worldCoordSpawnPoints[positionIndex];
 
 		const Real ground = TheTerrainLogic ? TheTerrainLogic->getLayerHeight(createPoint.x, createPoint.y, creationObject->getLayer()) : 0.0f;
-		createPoint.z = RetailFileLayers::enabled() ? MAX(createPoint.z, ground) : ground;
+		createPoint.z = MAX(createPoint.z, ground);
 
 		// get the angle
 		createAngle = m_worldAngleSpawnPoints[positionIndex];
@@ -118,7 +117,7 @@ void SpawnPointProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoor
 //-------------------------------------------------------------------------------------------------
 ExitDoorType SpawnPointProductionExitUpdate::reserveDoorForExit( const ThingTemplate* objType, Object *specificObject )
 {
-	if (RetailFileLayers::enabled() && getObject()->getLogicModelConditions().test(MODELCONDITION_JUST_BUILT))
+	if (getObject()->getLogicModelConditions().test(MODELCONDITION_JUST_BUILT))
 		return DOOR_NONE_AVAILABLE;
 
 	if( !m_bonesInitialized )
@@ -161,8 +160,7 @@ void SpawnPointProductionExitUpdate::initializeBonePositions()
 
 	// Get all the bones of the right name
 	const SpawnPointProductionExitUpdateModuleData* md = getSpawnPointProductionExitUpdateModuleData();
-	const Bool retail = RetailFileLayers::enabled();
-	const Int capacity = retail ? MAX_SPAWN_POINTS : STOCK_SPAWN_POINTS;
+	const Int capacity = MAX_SPAWN_POINTS;
 	m_spawnPointCount = me->getPristineBonePositions(md->m_spawnPointBoneNameData.str(), 1, nullptr, boneTransforms, capacity);
 
 	for( matrixIndex = 0; matrixIndex < m_spawnPointCount; matrixIndex++ )
@@ -179,7 +177,7 @@ void SpawnPointProductionExitUpdate::initializeBonePositions()
 		m_worldAngleSpawnPoints[matrixIndex] = currentTransform->Get_Z_Rotation();
 	}
 
-	m_bonesInitialized = !retail || m_spawnPointCount != 0;
+	m_bonesInitialized = m_spawnPointCount != 0;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -203,9 +201,8 @@ void SpawnPointProductionExitUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		for (ObjectID& occupier : m_spawnPointOccupier)
-			xfer->xferObjectID(&occupier);
+	for (ObjectID& occupier : m_spawnPointOccupier)
+		xfer->xferObjectID(&occupier);
 
 }
 
@@ -218,7 +215,7 @@ void SpawnPointProductionExitUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

@@ -11,7 +11,6 @@
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -1034,7 +1033,7 @@ void WeaponTemplate::dealNuggetsAtImpact(ObjectID sourceID, ObjectID victimID, c
 			continue;
 		if (nugget.m_delayFrames == 0 || nugget.dealsDamage())
 			dealNuggetDamage(static_cast<Int>(index), nuggetSourceID, victimID, pos, bonus, FALSE, contactHit, &velocity, launchTrigger, launchWeapon);
-		else if (RetailFileLayers::enabled() && TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
+		else if (TheWeaponStore && nugget.m_type == WEAPON_NUGGET_META_IMPACT)
 		{
 			const RetailDamageFXTrigger warheadTrigger = damageFXTrigger(m_fxTrigger);
 			applyMetaImpactNugget(static_cast<Int>(index), attacker, TheGameLogic->findObjectByID(victimID), *pos,
@@ -1134,7 +1133,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	Object* source = TheGameLogic->findObjectByID(sourceID);
 	if (nugget.m_type == WEAPON_NUGGET_FIRE_LOGIC)
 	{
-		if (RetailFileLayers::enabled() && TheTerrainLogic && pos)
+		if (TheTerrainLogic && pos)
 		{
 			auto edit = nugget.m_fireEdit;
 			edit.amount = nugget.m_damage;
@@ -1186,7 +1185,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 
 	if (nugget.m_type == WEAPON_NUGGET_GRAB)
 	{
-		if (!RetailFileLayers::enabled() || !source || source->isEffectivelyDead() || !primaryVictim ||
+		if (!source || source->isEffectivelyDead() || !primaryVictim ||
 			primaryVictim == source || primaryVictim->isDestroyed() || !nugget.affects(source, primaryVictim))
 			return;
 
@@ -1233,7 +1232,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	if (nugget.m_type == WEAPON_NUGGET_DAMAGE_FIELD)
 	{
 		Player* owner = source ? source->getControllingPlayer() : nullptr;
-		if (!RetailFileLayers::enabled() || !owner || !nugget.m_fieldWeapon || !nugget.affects(source, primaryVictim))
+		if (!owner || !nugget.m_fieldWeapon || !nugget.affects(source, primaryVictim))
 			return;
 		const ThingTemplate* fieldTemplate = TheThingFactory->findTemplate(TheGlobalData->m_genericDamageFieldName, FALSE);
 		if (!fieldTemplate)
@@ -1305,8 +1304,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 		damageInfo.in.m_amount = hit.amount;
 		damageInfo.in.m_kill = hit.forceKill;
 		damageInfo.retailFXTrigger = trigger;
-		if (RetailFileLayers::enabled())
-			damageInfo.retailWeaponName = launchWeapon ? launchWeapon->m_name : m_name;
+		damageInfo.retailWeaponName = launchWeapon ? launchWeapon->m_name : m_name;
 		damageInfo.retailDamageSubType = nugget.m_damageSubType;
 		damageInfo.shouldPlayUnderAttackEvaEvent = m_shouldPlayUnderAttackEvaEvent;
 		if (impactVelocity)

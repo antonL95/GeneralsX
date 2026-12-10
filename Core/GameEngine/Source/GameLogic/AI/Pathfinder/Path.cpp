@@ -17,7 +17,6 @@
 */
 
 #include "Common/CRCDebug.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -77,8 +76,7 @@ Path::~Path()
 // ------------------------------------------------------------------------------------------------
 void Path::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void Path::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -122,7 +120,7 @@ void Path::xferRetailBlocks(Xfer* xfer, Bool present)
 void Path::xfer( Xfer *xfer )
 {
   // version
-  const XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+  const XferVersion currentVersion = 3;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -224,8 +222,7 @@ void Path::xfer( Xfer *xfer )
 		}
 	}
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 3);
+	xferRetailBlocks(xfer, version >= 3);
 
 #if defined(RTS_DEBUG)
 	if (TheGlobalData->m_debugAI == AI_DEBUG_PATHS)

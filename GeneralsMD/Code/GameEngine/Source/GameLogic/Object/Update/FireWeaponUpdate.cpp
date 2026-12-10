@@ -30,7 +30,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Common/RetailFileLayers.h"
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
 #include "Common/RetailSaveBlocks.h"
@@ -89,7 +88,6 @@ FireWeaponUpdateModuleData::FireWeaponUpdateModuleData()
 	};
   p.add(dataFieldParse);
 
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -134,7 +132,7 @@ FireWeaponUpdate::FireWeaponUpdate( Thing *thing, const ModuleData* moduleData )
 
   m_initialDelayFrame = TheGameLogic->getFrame() + getFireWeaponUpdateModuleData()->m_initialDelayFrames;
 
-	if (RetailFileLayers::enabled() && !m_weapon)
+	if (!m_weapon)
 	{
 		for (const auto& nugget : getFireWeaponUpdateModuleData()->m_nuggets)
 		{
@@ -145,8 +143,7 @@ FireWeaponUpdate::FireWeaponUpdate( Thing *thing, const ModuleData* moduleData )
 			m_payloads.push_back({weapon, TheGameLogic->getFrame() + nugget.delay});
 		}
 	}
-	if (RetailFileLayers::enabled())
-		setWakeFrame(getObject(), UPDATE_SLEEP(1));
+	setWakeFrame(getObject(), UPDATE_SLEEP(1));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -171,17 +168,7 @@ void FireWeaponUpdate::setRetailDamageFieldWeapon(const WeaponTemplate* weapon)
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime FireWeaponUpdate::update()
 {
-	if (RetailFileLayers::enabled())
-		return updateRetail();
-
-  if ( TheGameLogic->getFrame() < m_initialDelayFrame )
-    return UPDATE_SLEEP_NONE;
-
-	if( isOkayToFire() )
-	{
-		m_weapon->forceFireWeapon( getObject(), getObject()->getPosition(), TRUE );
-	}
-	return UPDATE_SLEEP_NONE;
+	return updateRetail();
 }
 
 UpdateSleepTime FireWeaponUpdate::updateRetail()
@@ -280,10 +267,9 @@ void FireWeaponUpdate::xfer( Xfer *xfer )
 	constexpr XferVersion weaponVersion = 2;
 	constexpr XferVersion emptyVersion = 3;
 	constexpr XferVersion payloadVersion = 4;
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? payloadVersion : weaponVersion;
+	const XferVersion currentVersion = payloadVersion;
 	const Bool hasOverride = m_weapon && !getFireWeaponUpdateModuleData()->m_weaponTemplate;
-	XferVersion version = !m_payloads.empty() || hasOverride ? payloadVersion : retail && !m_weapon ? emptyVersion : weaponVersion;
+	XferVersion version = !m_payloads.empty() || hasOverride ? payloadVersion : !m_weapon ? emptyVersion : weaponVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// extend base class
@@ -360,7 +346,7 @@ UpdateSleepTime DamageFieldUpdate::update()
 {
 	Object* self = getObject();
 	const auto* data = getDamageFieldUpdateModuleData();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead() || self->isDestroyed() || data->m_radius <= 0.0f)
+	if (self->isEffectivelyDead() || self->isDestroyed() || data->m_radius <= 0.0f)
 		return UPDATE_SLEEP_FOREVER;
 
 	if (data->m_requiredUpgrade.isNotEmpty())
@@ -420,8 +406,7 @@ void DamageFieldUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 void DamageFieldUpdate::crc(Xfer* xfer)
 {
 	FireWeaponUpdate::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void DamageFieldUpdate::xfer(Xfer* xfer)
@@ -429,8 +414,7 @@ void DamageFieldUpdate::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	FireWeaponUpdate::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void DamageFieldUpdate::loadPostProcess()
@@ -455,8 +439,6 @@ OilSpillUpdate::~OilSpillUpdate() = default;
 
 UpdateSleepTime OilSpillUpdate::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	FireWeaponUpdate::updateRetail();
 	Object* self = getObject();
 	const auto* data = getOilSpillUpdateModuleData();
@@ -476,7 +458,7 @@ UpdateSleepTime OilSpillUpdate::update()
 	{
 		Object* drop = TheThingFactory->newObject(breadcrumb, self->getTeam());
 		drop->setPosition(&pos);
-		const ScopedVisualRandom random(TRUE);
+		const ScopedVisualRandom random;
 		TheGameLogic->playFXPos(data->m_spillFX, &pos);
 	}
 	m_lastBreadcrumb = pos;
@@ -500,8 +482,7 @@ void OilSpillUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 void OilSpillUpdate::crc(Xfer* xfer)
 {
 	FireWeaponUpdate::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void OilSpillUpdate::xfer(Xfer* xfer)
@@ -509,8 +490,7 @@ void OilSpillUpdate::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	FireWeaponUpdate::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void OilSpillUpdate::loadPostProcess()

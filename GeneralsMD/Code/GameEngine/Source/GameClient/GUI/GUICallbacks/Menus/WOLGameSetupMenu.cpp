@@ -32,7 +32,6 @@
 
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/OptionPreferences.h"
 #include "GameClient/GameText.h"
@@ -1073,16 +1072,7 @@ static void StartPressed()
 				fprintf(stderr, "[NGMP] Host sent START_GAME broadcast (msg_id=13)\n");
 				fflush(stderr);
 			}
-			if (RetailFileLayers::enabled())
-				return;
-
-			if (buttonBack) buttonBack->winEnable(FALSE);
-			GameWindow* buttonBuddy = TheWindowManager->winGetWindowFromId(
-				nullptr, NAMEKEY("GameSpyGameOptionsMenu.wnd:ButtonCommunicator"));
-			if (buttonBuddy) buttonBuddy->winEnable(FALSE);
-			GameSpyCloseOverlay(GSOVERLAY_BUDDY);
-
-			TheNGMPGame->startGame(0);
+			return;
 		}
 		else if (allHaveMap)
 		{

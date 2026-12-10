@@ -36,7 +36,6 @@
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingFactory.h"
@@ -965,8 +964,8 @@ void logBuildChecks(Object* builder, const ThingTemplate* what, const Command& c
 	}
 	const UnsignedInt basic = BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::CLEAR_PATH |
 		BuildAssistant::NO_OBJECT_OVERLAP;
-	const UnsignedInt retail = RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS : 0;
-	const UnsignedInt remembered = RetailFileLayers::enabled() ? BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0;
+	const UnsignedInt retail = BuildAssistant::IGNORE_HIDDEN_OBJECTS;
+	const UnsignedInt remembered = BuildAssistant::BLOCK_REMEMBERED_OBJECTS;
 	const LegalBuildCode legal = TheBuildAssistant->isLocationLegalToBuild(&location, what, command.angle,
 		basic | BuildAssistant::USE_QUICK_PATHFIND | BuildAssistant::SHROUD_REVEALED |
 			BuildAssistant::IGNORE_STEALTHED | BuildAssistant::FAIL_STEALTHED_WITHOUT_FEEDBACK | retail | remembered,
@@ -3594,7 +3593,7 @@ void registerPrefix(std::string_view prefix, Handler handler)
 
 bool tracesCombat()
 {
-	static const bool traces = RetailFileLayers::enabled() && std::getenv("GENERALSX_TEST_COMMANDS") &&
+	static const bool traces = std::getenv("GENERALSX_TEST_COMMANDS") &&
 		*std::getenv("GENERALSX_TEST_COMMANDS");
 	return traces;
 }
@@ -3680,21 +3679,14 @@ void runFrame(unsigned int frame)
 	beginScene(frame);
 	if (sceneSwitchPending())
 		return;
-	const bool retail = RetailFileLayers::enabled();
 	const unsigned int generation = s_commandGeneration;
 	for (std::size_t index = 0; index < s_commands.size(); ++index)
 	{
 		const Command& command = s_commands[index];
 		if (command.frame != frame)
 			continue;
-		if (retail)
-		{
-			if (command.action != "snapshot-share" && command.action != "snapshot-overlap" &&
-				command.action != "snapshot-path-queue")
-				execute(command, frame);
-		}
-		else if (command.action == "xpcrc" || command.action == "snapshot-crc" ||
-			command.action == "logall" || command.action == "quit")
+		if (command.action != "snapshot-share" && command.action != "snapshot-overlap" &&
+			command.action != "snapshot-path-queue")
 			execute(command, frame);
 		if (s_commandGeneration != generation)
 			break;
@@ -3775,7 +3767,7 @@ void saveCheckpoint(unsigned int frame)
 			const UnsignedInt after = TheGameLogic->getCRC(CRC_RECALC);
 			std::fprintf(stderr, "TEST snapshot-save-crc frame=%u before=%08X after=%08X\n", frame, before, after);
 		}
-		else if (RetailFileLayers::enabled() && (command.action == "snapshot-share" || command.action == "snapshot-overlap" ||
+		else if ((command.action == "snapshot-share" || command.action == "snapshot-overlap" ||
 			command.action == "snapshot-path-queue"))
 			execute(command, frame);
 	}

@@ -1,7 +1,6 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/Snow.h"
 #include "GameLogic/TerrainLogic.h"
@@ -165,7 +164,7 @@ void HeightMapRenderObjClass::prepareDraw()
 	if (TheGameClient)
 		m_preparedLightScale *= TheGameClient->getScriptWorldLight(TheGameClient->getFrame());
 	m_preparedLightningIntensity = weather.lightningIntensity;
-	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup)
+	if (!m_map || !m_vertexBufferBackup)
 		return;
 	if (auto *device = DX8Wrapper::Get_Effect_Device9())
 		loadRetailTerrainPass(device);
@@ -175,7 +174,7 @@ void HeightMapRenderObjClass::prepareDraw()
 
 bool HeightMapRenderObjClass::drawRetailTerrain(CameraClass &camera, bool &authoredShadow)
 {
-	if (!RetailFileLayers::enabled() || !m_map || !m_vertexBufferBackup || !TheTerrainLogic)
+	if (!m_map || !m_vertexBufferBackup || !TheTerrainLogic)
 		return false;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)

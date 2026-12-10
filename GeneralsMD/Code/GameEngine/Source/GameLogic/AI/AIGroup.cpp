@@ -47,7 +47,6 @@
 #include "GameLogic/FormationAssistant.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/AIPathfind.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
@@ -2009,12 +2008,9 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 	Bool tightenGroup = FALSE;
 
 	Bool isFormation = getMinMaxAndCenter( &min, &max, &center );
-	if (addWaypoint || RetailFileLayers::enabled())
-  {
     isFormation = false;
-  }
 
-	const Bool retailMove = !addWaypoint && !isFormation && RetailFileLayers::enabled();
+	const Bool retailMove = !addWaypoint && !isFormation;
 	if (retailMove)
 	{
 		clampWaypointPosition( position, STD_WAYPOINT_CLAMP_MARGIN );
@@ -2652,7 +2648,7 @@ void AIGroup::groupAttackObjectPrivate( Bool forced, Object *victim, Int maxShot
 				for( ContainedItemsList::const_iterator it = items->begin(); it != items->end(); ++it )
 				{
 					Object* garrisonedMember = *it;
-					if (RetailFileLayers::enabled() && !garrisonedMember->isAbleToAttack())
+					if (!garrisonedMember->isAbleToAttack())
 						continue;
 					CanAttackResult result = garrisonedMember->getAbleToAttackSpecificObject( forced ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET, victim, cmdSource );
 					if( result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING )
@@ -2742,7 +2738,7 @@ void AIGroup::groupAttackPosition( const Coord3D *pos, Int maxShotsToFire, Comma
 				for( ContainedItemsList::const_iterator it = items->begin(); it != items->end(); ++it )
 				{
 					Object* garrisonedMember = *it;
-					if (RetailFileLayers::enabled() && !garrisonedMember->isAbleToAttack())
+					if (!garrisonedMember->isAbleToAttack())
 						continue;
 					CanAttackResult result = garrisonedMember->getAbleToUseWeaponAgainstTarget( ATTACK_NEW_TARGET, nullptr, &attackPos, cmdSource ) ;
 					if( result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING )
@@ -2779,7 +2775,7 @@ void AIGroup::groupAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire,
 {
 	const TAiData* aiData = TheAI->getAiData();
 	Bool inFormation = FALSE;
-	if (RetailFileLayers::enabled() && aiData->m_useFormations && aiData->m_attackMoveUsesFormations)
+	if (aiData->m_useFormations && aiData->m_attackMoveUsesFormations)
 	{
 		Coord3D position = *pos;
 		clampWaypointPosition(position, STD_WAYPOINT_CLAMP_MARGIN);
@@ -2940,7 +2936,7 @@ void AIGroup::groupEvacuate( CommandSourceType cmdSource )
 	std::list<Object *>::iterator i;
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
-		if (RetailFileLayers::enabled() && !CommandButton::hasValidRetailContainer(*i))
+		if (!CommandButton::hasValidRetailContainer(*i))
 			continue;
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
 		if (ai)
@@ -3134,132 +3130,6 @@ void AIGroup::groupCreateFormation( CommandSourceType cmdSource )				///< Create
 			offset.y = pos.y - center.y;
 			obj->setFormationID(id);
 			obj->setFormationOffset(offset);
-		}
-	}
-}
-
-/**
- * The unit(s)/structure will perform it's special power -- special powers triggered by buildings
- * don't use AIUpdateInterfaces!!! No special power uses an AIUpdateInterface immediately, but special
- * abilities, which are derived from special powers do... and are unit triggered. Those do have AI.
- */
-void AIGroup::groupDoSpecialPower( UnsignedInt specialPowerID, UnsignedInt commandOptions )
-{
-	//This is the no target, no position version.
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-		//Special powers do a lot of different things, but the top level stuff doesn't use
-		//ai interface code. It finds the special power module and calls it directly for each object.
-		Object *object = (*i);
-		const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID( specialPowerID );
-		if( spTemplate )
-		{
-			// Have to justify the execution in case someone changed their button
-			if( spTemplate->getRequiredScience() != SCIENCE_INVALID )
-			{
-				if( !object->getControllingPlayer()->hasScience(spTemplate->getRequiredScience()) )
-					continue;// Nice try, smacktard.
-			}
-
-			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
-			if( mod )
-			{
-				if( TheActionManager->canDoSpecialPower( object, spTemplate, CMD_FROM_PLAYER, commandOptions ) )
-				{
-					mod->doSpecialPower( commandOptions );
-
-					object->friend_setUndetectedDefector( FALSE );// My secret is out
-				}
-			}
-		}
-	}
-}
-
-/**
- * The unit(s)/structure will perform it's special power -- special powers triggered by buildings
- * don't use AIUpdateInterfaces!!! No special power uses an AIUpdateInterface immediately, but special
- * abilities, which are derived from special powers do... and are unit triggered. Those do have AI.
- */
-void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const Coord3D *location, Real angle, const Object *objectInWay, UnsignedInt commandOptions )
-{
-
-
-	//This one requires a position
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); )
-	{
-		//Special powers do a lot of different things, but the top level stuff doesn't use
-		//ai interface code. It finds the special power module and calls it directly for each object.
-
-		Object *object = (*i);
-
-    ++i; // just in case the act of specialpowering changes this list,
-         // like when the rebelambush happens over the ocean, and all the rebels drown
-         // and, of course, their slowdeath behavior calls deselect(), which naturally
-         // destroys the AIGroup list, in order to keep the selection sync'ed with the group.
-         // M Lorenzen... 8/23/03
-
-    const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID( specialPowerID );
-		if( spTemplate )
-		{
-			// Have to justify the execution in case someone changed their button
-			if( spTemplate->getRequiredScience() != SCIENCE_INVALID )
-			{
-				if( !object->getControllingPlayer()->hasScience(spTemplate->getRequiredScience()) )
-					continue;// Nice try, smacktard.
-			}
-
-			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
-			if( mod )
-			{
-				if( TheActionManager->canDoSpecialPowerAtLocation( object, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions ) )
-				{
-					mod->doSpecialPowerAtLocation( location, angle, commandOptions );
-
-					object->friend_setUndetectedDefector( FALSE );// My secret is out
-				}
-			}
-		}
-
-	}
-}
-
-/**
- * The unit(s)/structure will perform it's special power -- special powers triggered by buildings
- * don't use AIUpdateInterfaces!!! No special power uses an AIUpdateInterface immediately, but special
- * abilities, which are derived from special powers do... and are unit triggered. Those do have AI.
- */
-void AIGroup::groupDoSpecialPowerAtObject( UnsignedInt specialPowerID, Object *target, UnsignedInt commandOptions )
-{
-	//This one requires a target
-	std::list<Object *>::iterator i;
-	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
-	{
-		//Special powers do a lot of different things, but the top level stuff doesn't use
-		//ai interface code. It finds the special power module and calls it directly for each object.
-
-		Object *object = (*i);
-		const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID( specialPowerID );
-		if( spTemplate )
-		{
-			// Have to justify the execution in case someone changed their button
-			if( spTemplate->getRequiredScience() != SCIENCE_INVALID )
-			{
-				if( !object->getControllingPlayer()->hasScience(spTemplate->getRequiredScience()) )
-					continue;// Nice try, smacktard.
-			}
-
-			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
-			if( mod )
-			{
-				if( TheActionManager->canDoSpecialPowerAtObject( object, target, CMD_FROM_PLAYER, spTemplate, commandOptions ) )
-				{
-					mod->doSpecialPowerAtObject( target, commandOptions );
-
-					object->friend_setUndetectedDefector( FALSE );// My secret is out
-				}
-			}
 		}
 	}
 }

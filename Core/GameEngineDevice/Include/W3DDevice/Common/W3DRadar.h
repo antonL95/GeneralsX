@@ -103,10 +103,8 @@ protected:
 	void initializeTextureFormats();				///< find format to use for the radar texture
 	void deleteResources();									///< delete resources used
 	void drawEvents( Int pixelX, Int pixelY, Int width, Int height);		///< draw all of the radar events
-	void drawHeroIcon( Int pixelX, Int pixelY, Int width, Int height, const Coord3D *pos );	//< draw a hero icon
 	void drawViewBox( Int pixelX, Int pixelY, Int width, Int height );  ///< draw view box
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
-	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
 	void buildOverlayStaging();
 	void uploadOverlayStaging(TextureClass *texture);
 	void ensureShroudStaging();

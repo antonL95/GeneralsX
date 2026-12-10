@@ -9,7 +9,6 @@
 #include "Common/GameAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingFactory.h"
@@ -264,7 +263,7 @@ EnragedBehavior::~EnragedBehavior() = default;
 void EnragedBehavior::setEnraged(Bool enabled)
 {
 	Object* self = getObject();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead())
+	if (self->isEffectivelyDead())
 		return;
 	const UnsignedInt life = getEnragedBehaviorModuleData()->m_life;
 	m_end = enabled && life ? TheGameLogic->getFrame() + life : 0;
@@ -286,7 +285,7 @@ void EnragedBehavior::setScriptEnraged(Object& object, Bool enabled)
 UpdateSleepTime EnragedBehavior::update()
 {
 	const Object* self = getObject();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead())
+	if (self->isEffectivelyDead())
 		return UPDATE_SLEEP_FOREVER;
 	if (m_end && TheGameLogic->getFrame() >= m_end)
 		setEnraged(FALSE);
@@ -344,7 +343,7 @@ EntEnragedUpdate::~EntEnragedUpdate() = default;
 UpdateSleepTime EntEnragedUpdate::update()
 {
 	Object* self = getObject();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead())
+	if (self->isEffectivelyDead())
 		return UPDATE_SLEEP_FOREVER;
 	const auto* data = getEntEnragedUpdateModuleData();
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -479,7 +478,7 @@ UpdateSleepTime OneRingPenaltyUpdate::update()
 	Object* self = getObject();
 	StealthUpdate* stealth = self->getStealth();
 	const auto* data = getOneRingPenaltyUpdateModuleData();
-	if (!RetailFileLayers::enabled() || !stealth || self->isEffectivelyDead() || self->isDestroyed() ||
+	if (!stealth || self->isEffectivelyDead() || self->isDestroyed() ||
 		!data->m_beforeSpawn || !data->m_roaming)
 	{
 		clearEye();
@@ -588,7 +587,7 @@ BloodthirstyUpdate::~BloodthirstyUpdate() = default;
 
 BloodthirstyUpdate* BloodthirstyUpdate::find(const Object* source)
 {
-	if (!source || !RetailFileLayers::enabled())
+	if (!source)
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("BloodthirstyUpdate");
 	for (BehaviorModule** module = source->getBehaviorModules(); *module; ++module)
@@ -791,7 +790,7 @@ UpdateSleepTime EmotionTrackerUpdate::update()
 	Object* self = getObject();
 	const auto* data = getEmotionTrackerUpdateModuleData();
 	const UnsignedInt promotionEmotions = std::exchange(m_promotionEmotions, 0);
-	if (!RetailFileLayers::enabled() || data->m_emotions.empty() || emotionNuggets.empty() || self->isDestroyed())
+	if (data->m_emotions.empty() || emotionNuggets.empty() || self->isDestroyed())
 		return UPDATE_SLEEP_FOREVER;
 
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -921,7 +920,7 @@ UpdateSleepTime EmotionTrackerUpdate::update()
 
 Bool EmotionTrackerUpdate::signal(Object* victim, EmotionType type, const Object* source)
 {
-	if (!RetailFileLayers::enabled() || !victim || victim->isEffectivelyDead() || victim->isDestroyed())
+	if (!victim || victim->isEffectivelyDead() || victim->isDestroyed())
 		return FALSE;
 	auto* tracker = static_cast<EmotionTrackerUpdate*>(victim->findUpdateModule(NAMEKEY("EmotionTrackerUpdate")));
 	if (!tracker || (tracker->m_forced && TheGameLogic->getFrame() < tracker->m_endFrame) ||
@@ -1210,13 +1209,12 @@ void EmotionTrackerUpdate::crc(Xfer* xfer)
 
 void EmotionTrackerUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	UpdateModule::xfer(xfer);
 	xferEmotionState(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void EmotionTrackerUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -1274,7 +1272,7 @@ UpdateSleepTime LargeGroupBonusUpdate::update()
 {
 	Object* self = getObject();
 	const auto* data = getLargeGroupBonusUpdateModuleData();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead() || self->isDestroyed() ||
+	if (self->isEffectivelyDead() || self->isDestroyed() ||
 		data->m_count <= 0 || AttributeModifiers::findList(data->m_modifier) < 0)
 		return UPDATE_SLEEP_FOREVER;
 

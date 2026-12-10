@@ -34,7 +34,6 @@
 #include "Common/GameState.h"
 #include "Common/Registry.h"
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/QuotedPrintable.h"
 #include "Common/UserPreferences.h"
 #include "GameNetwork/LANAPI.h"
@@ -361,18 +360,15 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			int player;
 			Bool canJoin = true;
 
-			if (RetailFileLayers::enabled())
+			if (!LogicRate::matchesBuild(msg->GameToJoin.logicRate))
 			{
-				if (!LogicRate::matchesBuild(msg->GameToJoin.logicRate))
-				{
-					std::fprintf(stderr, "Refusing LAN join: the peer runs an older build; both players need a 5 Hz build\n");
-					std::fflush(stderr);
-					reply.messageType = LANMessage::MSG_JOIN_DENY;
-					reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;
-					reply.GameNotJoined.gameIP = replyGameIP;
-					reply.GameNotJoined.playerIP = senderIP;
-					canJoin = false;
-				}
+				std::fprintf(stderr, "Refusing LAN join: the peer runs an older build; both players need a 5 Hz build\n");
+				std::fflush(stderr);
+				reply.messageType = LANMessage::MSG_JOIN_DENY;
+				reply.GameNotJoined.reason = LANAPIInterface::RET_CRC_MISMATCH;
+				reply.GameNotJoined.gameIP = replyGameIP;
+				reply.GameNotJoined.playerIP = senderIP;
+				canJoin = false;
 			}
 
 // TheSuperHackers @tweak Disables the duplicate serial check
@@ -786,10 +782,6 @@ void LANAPI::handleRetailGameStart(const RetailLanGameStart& packet, UnsignedInt
 
 void LANAPI::handleGameStart(LANMessage*, UnsignedInt senderIP)
 {
-	if (!RetailFileLayers::enabled() && !m_inLobby && m_currentGame && m_currentGame->getIP(0) == senderIP && !m_currentGame->isGameInProgress())
-	{
-		OnGameStart();
-	}
 }
 
 void LANAPI::handleGameStartTimer( LANMessage *msg, UnsignedInt senderIP )

@@ -30,7 +30,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
@@ -374,7 +373,6 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 
 					pos = getLocalEffectPos( &modData->m_OCL[ newState ][ i ].locInfo, getObject() );
 					getObject()->convertBonePosToWorldPos( &pos, nullptr, &pos, nullptr );
-					if (RetailFileLayers::enabled())
 					{
 						Coord3D velocity = damageInfo->impactVelocity;
 						const auto& hit = damageInfo->in;
@@ -390,10 +388,6 @@ void TransitionDamageFX::onBodyDamageStateChange( const DamageInfo* damageInfo,
 						ObjectCreationList::createFromImpact(modData->m_OCL[newState][i].ocl, getObject(),
 							&pos, damageSource->getPosition(), velocity);
 					}
-					else
-						ObjectCreationList::create( modData->m_OCL[ newState ][ i ].ocl,
-																			getObject(), &pos, damageSource->getPosition(), INVALID_ANGLE );
-
 				}
 
 			}

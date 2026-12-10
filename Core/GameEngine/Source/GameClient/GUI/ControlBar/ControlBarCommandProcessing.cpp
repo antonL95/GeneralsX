@@ -35,7 +35,6 @@
 #include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -125,14 +124,14 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 	const CommandButton *commandButton = control ? static_cast<const CommandButton *>(GadgetButtonGetData(control)) : nullptr;
 	if (commandButton && !commandButton->isRetailButtonUsable())
 		return CBC_COMMAND_USED;
-	if (RetailFileLayers::enabled() && commandButton && m_currentSelectedDrawable && m_currentSelectedDrawable->getObject())
+	if (commandButton && m_currentSelectedDrawable && m_currentSelectedDrawable->getObject())
 	{
 		const Object* selectedObj = m_currentSelectedDrawable->getObject();
 		if (!commandButton->isModelConditionAllowed(selectedObj) || !commandButton->isValidContainerForCommand(selectedObj))
 			return CBC_COMMAND_USED;
 	}
 
-	if (RetailFileLayers::enabled() && commandButton && commandButton->isDoubleClick() && gadgetMessage != GBM_SELECTED_RIGHT)
+	if (commandButton && commandButton->isDoubleClick() && gadgetMessage != GBM_SELECTED_RIGHT)
 	{
 		if (!checkRetailDoubleClick(commandButton))
 			return CBC_COMMAND_USED;
@@ -617,7 +616,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			}
 
 			ProductionUpdateInterface* pu = obj ? obj->getProductionUpdateInterface() : nullptr;
-			if (RetailFileLayers::enabled() && !pu)
+			if (!pu)
 				break;
 			if (pu != nullptr)
 			{
@@ -750,7 +749,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			for (i = 0; i < MAX_COMMANDS_PER_SET; i++)
 			{
 				if (m_containData[i].control == control ||
-					(RetailFileLayers::enabled() && m_containData[i].control &&
+					(m_containData[i].control &&
 					 (m_commandWindows[i] == control || m_commandWindows[i] == retailRadialSource(control))))
 				{
 					objID = m_containData[ i ].objectID;
@@ -976,7 +975,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 Bool ControlBar::checkRetailDoubleClick(const CommandButton *commandButton)
 {
-	if (!RetailFileLayers::enabled() || !commandButton || !commandButton->isDoubleClick() ||
+	if (!commandButton || !commandButton->isDoubleClick() ||
 		commandButton->getCommandType() == GUI_COMMAND_HORDE_TOGGLE_FORMATION)
 		return TRUE;
 	const UnsignedInt now = TheGameLogic ? TheGameLogic->getFrame() : 0;

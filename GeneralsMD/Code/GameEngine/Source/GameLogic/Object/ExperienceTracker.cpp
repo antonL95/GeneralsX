@@ -29,7 +29,6 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "Common/RetailSaveBlocks.h"
@@ -64,18 +63,13 @@ Int ExperienceTracker::getExperienceValue( const Object* killer ) const
 	if( killer->getRelationship( m_parent ) == ALLIES )
 		return 0;
 
-	if (RetailFileLayers::enabled())
-		return ExperienceLevelStore::award(m_parent, m_retailThreshold);
-
-	return m_parent->getTemplate()->getExperienceValue(m_currentLevel);
+	return ExperienceLevelStore::award(m_parent, m_retailThreshold);
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool ExperienceTracker::isTrainable() const
 {
-	if (RetailFileLayers::enabled())
-		return m_isTrainable && ExperienceLevelStore::nextThreshold(m_parent, 0) != 0;
-	return m_isTrainable;
+	return m_isTrainable && ExperienceLevelStore::nextThreshold(m_parent, 0) != 0;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -88,12 +82,6 @@ void ExperienceTracker::setTrainable(Bool trainable)
 void ExperienceTracker::resetTrainable()
 {
 	m_isTrainable = m_parent->getTemplate()->isTrainable();
-}
-
-//-------------------------------------------------------------------------------------------------
-Bool ExperienceTracker::isAcceptingExperiencePoints() const
-{
-	return isTrainable() || (m_experienceSink != INVALID_ID);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -112,67 +100,26 @@ ObjectID ExperienceTracker::getExperienceSink() const
 // Set Level to AT LEAST this... if we are already >= this level, do nothing.
 void ExperienceTracker::setMinVeterancyLevel( VeterancyLevel newLevel, Bool provideFeedback )
 {
-	if (RetailFileLayers::enabled())
-	{
-		setMinRetailRank(static_cast<Int>(newLevel) + 1, provideFeedback);
-		return;
-	}
-	// This does not check for IsTrainable, because this function is for explicit setting,
-	// so the setter is assumed to know what they are doing.  The game function
-	// of addExperiencePoints cares about Trainability.
-	if (m_currentLevel < newLevel)
-	{
-		VeterancyLevel oldLevel = m_currentLevel;
-		m_currentLevel = newLevel;
-		m_currentExperience = m_parent->getTemplate()->getExperienceRequired(m_currentLevel); //Minimum for this level
-		if (m_parent)
-			m_parent->onVeterancyLevelChanged( oldLevel, newLevel, provideFeedback );
-	}
+	setMinRetailRank(static_cast<Int>(newLevel) + 1, provideFeedback);
+	return;
 }
 
 //-------------------------------------------------------------------------------------------------
 void ExperienceTracker::setVeterancyLevel( VeterancyLevel newLevel, Bool provideFeedback )
 {
-	if (RetailFileLayers::enabled())
-	{
-		setMinRetailRank(static_cast<Int>(newLevel) + 1, provideFeedback);
-		return;
-	}
-	// This does not check for IsTrainable, because this function is for explicit setting,
-	// so the setter is assumed to know what they are doing.  The game function
-	// of addExperiencePoints cares about Trainability, if flagged thus.
-	if (m_currentLevel != newLevel)
-	{
-		VeterancyLevel oldLevel = m_currentLevel;
-		m_currentLevel = newLevel;
-		m_currentExperience = m_parent->getTemplate()->getExperienceRequired(m_currentLevel); //Minimum for this level
-		if (m_parent)
-			m_parent->onVeterancyLevelChanged( oldLevel, newLevel, provideFeedback );
-	}
+	setMinRetailRank(static_cast<Int>(newLevel) + 1, provideFeedback);
+	return;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool ExperienceTracker::gainExpForLevel(Int levelsToGain, Bool canScaleForBonus)
 {
-	if (RetailFileLayers::enabled())
-		return gainRetailLevels(levelsToGain);
-	Int newLevel = (Int)m_currentLevel + levelsToGain;
-	if (newLevel > LEVEL_LAST)
-		newLevel = LEVEL_LAST;
-	// gain what levels we can, even if we can't use 'em all
-	if (newLevel > m_currentLevel)
-	{
-		Int experienceNeeded = m_parent->getTemplate()->getExperienceRequired(newLevel) - m_currentExperience;
-		addExperiencePoints( experienceNeeded, canScaleForBonus );
-		return true;
-	}
-	return false;
+	return gainRetailLevels(levelsToGain);
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool ExperienceTracker::canGainExpForLevel(Int levelsToGain) const
 {
-	if (RetailFileLayers::enabled())
 	{
 		const Int current = m_retailThreshold ? m_retailThreshold : ExperienceLevelStore::nextThreshold(m_parent, 0);
 		return levelsToGain > 0 && isTrainable() && ExperienceLevelStore::nextThreshold(m_parent, current) != 0;
@@ -187,112 +134,26 @@ Bool ExperienceTracker::canGainExpForLevel(Int levelsToGain) const
 //-------------------------------------------------------------------------------------------------
 void ExperienceTracker::addExperiencePoints( Int experienceGain, Bool canScaleForBonus)
 {
-	if (RetailFileLayers::enabled())
-	{
-		if (Object* recipient = ExperienceLevelStore::recipientFor(m_parent))
-			recipient->getExperienceTracker()->addRetailExperience(experienceGain, canScaleForBonus);
-		return;
-	}
-	if( m_experienceSink != INVALID_ID )
-	{
-		// I have been set up to give my experience to someone else
-		Object *sinkPointer = TheGameLogic->findObjectByID( m_experienceSink );
-		if( sinkPointer )
-		{
-			// Not a fatal failure if not valid, he died when I was in the air.
-			sinkPointer->getExperienceTracker()->addExperiencePoints( experienceGain * m_experienceScalar, canScaleForBonus );
-			return;
-		}
-	}
-
-	if( !isTrainable() )
-		return; //safety
-
-	VeterancyLevel oldLevel = m_currentLevel;
-
-	Int amountToGain = experienceGain;
-	if ( canScaleForBonus )
-		amountToGain *= m_experienceScalar;
-	if ( canScaleForBonus && m_parent->getAttributeModifierHelper() )
-		amountToGain *= AttributeModifiers::experienceFactor( m_parent );
-
-
-	m_currentExperience += amountToGain;
-
-	Int levelIndex = 0;
-	while( ( (levelIndex + 1) < LEVEL_COUNT) &&
-		m_currentExperience >= m_parent->getTemplate()->getExperienceRequired(levelIndex + 1)
-		)
-	{
-		// If there is a higher level to qualify for, and I qualify for it, advance the index
-		levelIndex++;
-	}
-
-	m_currentLevel = (VeterancyLevel)levelIndex;
-
-	if( oldLevel != m_currentLevel )
-	{
-		// Edge trigger special level gain effects.
-		m_parent->onVeterancyLevelChanged( oldLevel, m_currentLevel );
-	}
+	if (Object* recipient = ExperienceLevelStore::recipientFor(m_parent))
+		recipient->getExperienceTracker()->addRetailExperience(experienceGain, canScaleForBonus);
+	return;
 
 }
 //-------------------------------------------------------------------------------------------------
 void ExperienceTracker::setExperienceAndLevel( Int experienceIn, Bool provideFeedback )
 {
-	if (RetailFileLayers::enabled())
-	{
-		advanceRetailLevel(experienceIn, provideFeedback);
-		return;
-	}
-	if( m_experienceSink != INVALID_ID )
-	{
-		// I have been set up to give my experience to someone else
-		Object *sinkPointer = TheGameLogic->findObjectByID( m_experienceSink );
-		if( sinkPointer )
-		{
-			// Not a fatal failure if not valid, he died when I was in the air.
-			sinkPointer->getExperienceTracker()->setExperienceAndLevel( experienceIn, provideFeedback );
-			return;
-		}
-	}
-
-	if( !isTrainable() )
-		return; //safety
-
-	VeterancyLevel oldLevel = m_currentLevel;
-
-	m_currentExperience = experienceIn;
-
-	Int levelIndex = 0;
-	while( ( (levelIndex + 1) < LEVEL_COUNT) &&
-		m_currentExperience >= m_parent->getTemplate()->getExperienceRequired(levelIndex + 1)
-		)
-	{
-		// If there is a level to qualify for, and I qualify for it, advance the index
-		levelIndex++;
-	}
-
-	m_currentLevel = (VeterancyLevel)levelIndex;
-
-	if( oldLevel != m_currentLevel )
-	{
-		// Edge trigger special level gain effects.
-		m_parent->onVeterancyLevelChanged( oldLevel, m_currentLevel, provideFeedback ); //<<== paradox! this may be a level lost!
-	}
+	advanceRetailLevel(experienceIn, provideFeedback);
+	return;
 
 }
 
 //-----------------------------------------------------------------------------
 void ExperienceTracker::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-	{
-		xfer->xferInt(&m_retailThreshold);
-		xfer->xferInt(&m_retailStartingRank);
-		xfer->xferReal(&m_retailExperience);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xfer->xferInt(&m_retailThreshold);
+	xfer->xferInt(&m_retailStartingRank);
+	xfer->xferReal(&m_retailExperience);
+	xferRetailBlocks(xfer, TRUE);
 	xfer->xferInt( &m_currentExperience );
 	xfer->xferUser( &m_currentLevel, sizeof( VeterancyLevel ) );
 	xfer->xferBool(&m_isTrainable);
@@ -310,8 +171,7 @@ void ExperienceTracker::xfer( Xfer *xfer )
 
 	// version
 	XferVersion currentVersion = 1;
-	if (RetailFileLayers::enabled())
-		currentVersion = 4;
+	currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -338,8 +198,7 @@ void ExperienceTracker::xfer( Xfer *xfer )
 		xfer->xferInt(&m_retailStartingRank);
 		xfer->xferReal(&m_retailExperience);
 	}
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void ExperienceTracker::xferRetailBlocks(Xfer* xfer, Bool present)

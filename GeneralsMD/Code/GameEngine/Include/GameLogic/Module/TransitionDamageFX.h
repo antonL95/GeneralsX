@@ -31,7 +31,6 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "GameClient/ParticleSys.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Module/DamageModule.h"
 #include "GameLogic/Module/BodyModule.h"
 
@@ -222,7 +221,6 @@ public:
 		};
     p.add(dataFieldParse);
 
-		if (RetailFileLayers::enabled())
 		{
 			static const FieldParse retailFields[] = {
 				{ "PristineHideSubObject", INI::parseAsciiStringVector, nullptr, offsetof(TransitionDamageFXModuleData, m_hideSubObjects[BODY_PRISTINE]) },

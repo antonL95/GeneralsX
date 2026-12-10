@@ -43,7 +43,6 @@
 #include "Common/INIAudit.h"
 #include "Common/PreloadReferences.h"
 #include "Common/INIBlockStructure.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/RetailTerrainFire.h"
 #include "Common/Team.h"
@@ -114,7 +113,7 @@ class RetailLoadScope
 {
 public:
 	explicit RetailLoadScope(const AsciiString& path)
-		: m_path(path), m_active(retailStartupLoadFinished && RetailFileLayers::enabled() && !INIAudit::isEnabled())
+		: m_path(path), m_active(retailStartupLoadFinished && !INIAudit::isEnabled())
 	{
 		if (m_active)
 			++retailLoadDepth;
@@ -170,11 +169,6 @@ bool isINIParseError()
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 static Xfer *s_xfer = nullptr;
-
-static Bool hashesPreprocessedLines()
-{
-	return RetailFileLayers::enabled() || INIAudit::isEnabled();
-}
 
 //-------------------------------------------------------------------------------------------------
 /** This is the table of data types we can have in INI files.  To add a new data type
@@ -345,7 +339,7 @@ UnsignedInt INI::loadFileDirectory( AsciiString fileDirName, INILoadType loadTyp
 	const Bool expectFileFound = (loadFlags & LoadFlags_ExpectFileFound) != 0;
 	if (expectFileFound && filesRead == 0)
 	{
-		if (RetailFileLayers::enabled() && !INIAudit::isEnabled() && INIRetailTolerance::isOptionalRetailINI(fileDirName.str()))
+		if (!INIAudit::isEnabled() && INIRetailTolerance::isOptionalRetailINI(fileDirName.str()))
 		{
 			recordSkipped("missing", fileDirName.str());
 			return 0;
@@ -453,7 +447,7 @@ static std::string preprocessINI(const char* filename, const std::string& text)
 	INIPreprocessor& preprocessor = getPreprocessor();
 	const char* tracedDefine = traceDefine();
 	const bool definedBefore = tracedDefine && preprocessor.hasDefine(tracedDefine);
-	std::string expanded = preprocessor.process(filename, text, RetailFileLayers::enabled() || INIAudit::isEnabled());
+	std::string expanded = preprocessor.process(filename, text);
 	if (tracedDefine)
 		fprintf(stderr, "[INI define] %d %d %s\n", definedBefore, preprocessor.hasDefine(tracedDefine), filename);
 	for (const std::string& warning : preprocessor.getWarnings())
@@ -502,12 +496,6 @@ void INI::prepFile( AsciiString filename, INILoadType loadType )
 	const Int size = file->size();
 	char* raw = file->readEntireAndClose();
 	const std::string text(raw, size);
-	if (s_xfer != nullptr && !hashesPreprocessedLines())
-	{
-		INILegacyLines::forEach(std::string_view(text), [](std::string_view line) {
-			s_xfer->xferUser(const_cast<char*>(line.data()), static_cast<Int>(line.size()));
-		});
-	}
 	delete[] raw;
 	prepText(filename, text, loadType);
 }
@@ -560,56 +548,50 @@ static INIBlockParse findBlockParse(const char* token)
 {
 	if (strcmp(token, "MissionObjectiveList") == 0)
 		return RetailObjectives::parse;
-	if (RetailFileLayers::enabled())
-	{
-		if (strcmp(token, "FireLogicSystem") == 0)
-			return RetailTerrainFire::parseLogicSettings;
-		if (strcmp(token, "Fire") == 0)
-			return RetailTerrainFire::parseVisualSettings;
-	}
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-	{
-		if (strcmp(token, "NewEvaEvent") == 0 || strcmp(token, "PredefinedEvaEvent") == 0)
-			return RetailEva::parseEvent;
-		if (strcmp(token, "MiscEvaData") == 0)
-			return RetailEva::parseSettings;
-		if (strcmp(token, "ScoredKillEvaAnnouncer") == 0)
-			return RetailEva::parseScoredKillAnnouncer;
-		if (strcmp(token, "AnimationSoundClientBehaviorGlobalSetting") == 0)
-			return RetailClientAudio::parseAnimationSoundSettings;
-		if (strcmp(token, "LargeGroupAudioMap") == 0)
-			return RetailLargeGroupAudio::parseMap;
-		if (stricmp(token, "Multisound") == 0)
-			return RetailLargeGroupAudio::parseMultiSound;
-		if (strcmp(token, "LargeGroupAudioUnusedKnownKeys") == 0)
-			return RetailLargeGroupAudio::parseUnusedKeys;
-		if (strcmp(token, "InGameNotificationBox") == 0)
-			return RetailNotification::parse;
-	}
-	if (RetailFileLayers::enabled() && strcmp(token, "ExperienceScalarTable") == 0)
+	if (strcmp(token, "FireLogicSystem") == 0)
+		return RetailTerrainFire::parseLogicSettings;
+	if (strcmp(token, "Fire") == 0)
+		return RetailTerrainFire::parseVisualSettings;
+	if (strcmp(token, "NewEvaEvent") == 0 || strcmp(token, "PredefinedEvaEvent") == 0)
+		return RetailEva::parseEvent;
+	if (strcmp(token, "MiscEvaData") == 0)
+		return RetailEva::parseSettings;
+	if (strcmp(token, "ScoredKillEvaAnnouncer") == 0)
+		return RetailEva::parseScoredKillAnnouncer;
+	if (strcmp(token, "AnimationSoundClientBehaviorGlobalSetting") == 0)
+		return RetailClientAudio::parseAnimationSoundSettings;
+	if (strcmp(token, "LargeGroupAudioMap") == 0)
+		return RetailLargeGroupAudio::parseMap;
+	if (stricmp(token, "Multisound") == 0)
+		return RetailLargeGroupAudio::parseMultiSound;
+	if (strcmp(token, "LargeGroupAudioUnusedKnownKeys") == 0)
+		return RetailLargeGroupAudio::parseUnusedKeys;
+	if (strcmp(token, "InGameNotificationBox") == 0)
+		return RetailNotification::parse;
+	if (strcmp(token, "ExperienceScalarTable") == 0)
 		return ExperienceLevelStore::parseScalarTable;
-	if (RetailFileLayers::enabled() && strcmp(token, "PlayerAIType") == 0 &&
+	if (strcmp(token, "PlayerAIType") == 0 &&
 		!RetailINIStartup::hasSubsystem("ThePlayerAITypeSet"))
 		return BfmeMapScripts::parsePlayerAIType;
-	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "FXParticleSystem") == 0)
+	if (strcmp(token, "FXParticleSystem") == 0)
 		return INI::parseFXParticleSystemDefinition;
 	if (stricmp(token, "VictorySystemData") == 0)
 		return RetailVictorySystem::parseSettings;
 	if (stricmp(token, "FactionVictoryData") == 0)
 		return RetailVictorySystem::parseFaction;
-	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "ModifierList") == 0)
+	if (strcmp(token, "ModifierList") == 0)
 		return AttributeModifierStore::parseModifierListDefinition;
-	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "EmotionNugget") == 0)
+	if (strcmp(token, "EmotionNugget") == 0)
 		return EmotionTrackerUpdate::parseEmotionNugget;
-	if (RetailFileLayers::enabled() && strcmp(token, "ArmyDefinition") == 0)
+	if (strcmp(token, "ArmyDefinition") == 0)
 		return AISkirmishPlayer::parseRetailArmy;
-	if (RetailFileLayers::enabled() && strcmp(token, "SkirmishAIData") == 0)
+	if (strcmp(token, "SkirmishAIData") == 0)
 		return AISkirmishPlayer::parseRetailTuning;
-	if (RetailFileLayers::enabled() && strcmp(token, "AIBase") == 0)
+	if (strcmp(token, "AIBase") == 0)
 		return AISkirmishPlayer::parseRetailBase;
-	if (RetailFileLayers::enabled() && strcmp(token, "AIDozerAssignment") == 0)
+	if (strcmp(token, "AIDozerAssignment") == 0)
 		return AI::parseRetailDozerAssignment;
-	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) && strcmp(token, "StanceTemplate") == 0)
+	if (strcmp(token, "StanceTemplate") == 0)
 		return AttributeModifierStore::parseStanceTemplateDefinition;
 	for (size_t i = 0; i < ARRAY_SIZE(theTypeTable); ++i)
 	{
@@ -697,7 +679,7 @@ UnsignedInt INI::parsePreparedFile( AsciiString filename )
 		UnsignedInt lineCount = 0;
 		Bool resync = FALSE;
 		const Bool audit = INIAudit::isEnabled();
-		const Bool retail = RetailFileLayers::enabled() && !audit;
+		const Bool retail = !audit;
 		const Bool traceRanges = audit && auditBlockRanges();
 		while( m_endOfFile == FALSE )
 		{
@@ -822,7 +804,7 @@ void INI::recordSkipped(const char* kind, const char* detail) const
 {
 	if (INIAudit::isEnabled())
 		INIAudit::record(kind, detail, m_filename.str(), getLineNum());
-	else if (RetailFileLayers::enabled())
+	else
 	{
 		++retailSkips[{kind, detail}];
 		if (traceDefine())
@@ -838,7 +820,7 @@ void INI::finishRetailStartupLoad()
 
 Bool INI::skipBlockWithoutOwner(const void* owner, const char* blockType)
 {
-	if (owner != nullptr || (!INIAudit::isEnabled() && !RetailFileLayers::enabled()))
+	if (owner != nullptr)
 		return FALSE;
 	if (INIAudit::isEnabled())
 		INIAudit::record("order", std::string(blockType) + " parsed before the subsystem that owns it exists", m_filename.str(), getLineNum());
@@ -1011,7 +993,7 @@ void INI::readLine()
 		}
 	}
 
-	if (s_xfer && hashesPreprocessedLines())
+	if (s_xfer)
 	{
 		s_xfer->xferUser( m_buffer, sizeof( char ) * strlen( m_buffer ) );
 		//DEBUG_LOG(("Xfer val is now 0x%8.8X in %s, line %s", ((XferCRC *)s_xfer)->getCRC(), m_filename.str(), m_buffer));
@@ -1712,36 +1694,6 @@ void INI::parseAudioEventRTS( INI *ini, void * /*instance*/, void *store, const 
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Parse an ThingTemplate and assign to the 'ThingTemplate *' at store */
-//-------------------------------------------------------------------------------------------------
-void INI::parseThingTemplate( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
-{
-	const char *token = ini->getNextToken();
-
-	if (!TheThingFactory)
-	{
-		DEBUG_CRASH(("TheThingFactory not inited yet"));
-		throw ERROR_BUG;
-	}
-
-	typedef const ThingTemplate *ConstThingTemplatePtr;
-	ConstThingTemplatePtr* theThingTemplate = (ConstThingTemplatePtr*)store;
-
-	if (stricmp(token, "None") == 0)
-	{
-		*theThingTemplate = nullptr;
-	}
-	else
-	{
-		const ThingTemplate *tt = TheThingFactory->findTemplate(token);	// could be null!
-		DEBUG_ASSERTCRASH(tt, ("ThingTemplate %s not found!",token));
-		// assign it, even if null!
-		*theThingTemplate = tt;
-	}
-
-}
-
-//-------------------------------------------------------------------------------------------------
 /** Parse an ArmorTemplate and assign to the 'ArmorTemplate *' at store */
 //-------------------------------------------------------------------------------------------------
 void INI::parseArmorTemplate( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
@@ -2012,7 +1964,7 @@ void INI::initFromINIMulti( void *what, const MultiIniFieldParse& parseTableList
 {
 	Bool done = FALSE;
 	const Bool audit = INIAudit::isEnabled();
-	const Bool retail = RetailFileLayers::enabled() && !audit;
+	const Bool retail = !audit;
 	INIBlockStructure::LineHead enclosing{};
 	if (audit || retail)
 		INIBlockStructure::parseLineHead(currentRawLineView(), enclosing);
@@ -2547,7 +2499,6 @@ void INI::parseDurationReal( INI *ini, void * /*instance*/, void *store, const v
 // parse a duration in msec and convert to duration in integral number of frames, (unsignedint) rounding UP
 void INI::parseDurationUnsignedInt( INI *ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		const UnsignedInt val = scanUnsignedInt(ini->getNextToken());
 		*(UnsignedInt *)store = RotwkDuration::retailFrames(val);

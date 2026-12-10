@@ -56,7 +56,6 @@
 #include "Common/Radar.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include <cmath>
 #include <limits>
@@ -313,11 +312,8 @@ void GameClient::init()
 	TheMappedImageCollection = MSGNEW("GameClientSubsystem") ImageCollection;
 	TheMappedImageCollection->load( 512 );
 
-	if (RetailFileLayers::enabled() || UiTest::isActive())
-	{
-		TheUiFrameCollection = MSGNEW("GameClientSubsystem") UiFrameCollection;
-		TheUiFrameCollection->load();
-	}
+	TheUiFrameCollection = MSGNEW("GameClientSubsystem") UiFrameCollection;
+	TheUiFrameCollection->load();
 
 	// now that we have all the images loaded ... load any animation definitions from those images
 	TheAnim2DCollection = MSGNEW("GameClientSubsystem") Anim2DCollection;
@@ -489,7 +485,7 @@ void GameClient::init()
 		TheSnowManager->setName("TheSnowManager");
 	}
 
-	if (!RetailFileLayers::enabled() || !TheGlobalData->m_initialFile.endsWithNoCase(".map"))
+	if (!TheGlobalData->m_initialFile.endsWithNoCase(".map"))
 		m_intro = NEW Intro;
 
 #ifdef PERF_TIMERS
@@ -508,8 +504,7 @@ void GameClient::reset()
 	flushDeferredDestroyDrawables();
 	m_scriptWorldLight = {};
 	m_clientLuaEvents.reset();
-	if (RetailFileLayers::enabled())
-		RetailLargeGroupAudio::reset();
+	RetailLargeGroupAudio::reset();
 	m_drawableHash.clear();
 #if USING_STLPORT
 	m_drawableHash.resize(DRAWABLE_HASH_SIZE);
@@ -775,7 +770,6 @@ void GameClient::update()
 			draw->updateDrawable(timeScale);
 			draw = next;
 		}
-		if (RetailFileLayers::enabled())
 		{
 			RetailLogicBenchmark::GroupAudioCpuScope benchmarkGroupAudioCpu;
 			RetailLargeGroupAudio::update();
@@ -1808,7 +1802,7 @@ void GameClient::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 5 : 3;
+	const XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1918,7 +1912,7 @@ void GameClient::xfer( Xfer *xfer )
 
 			}
 
-			if (RetailFileLayers::enabled() && thingTemplate->isKindOf(KINDOF_DRAWABLE_ONLY) &&
+			if (thingTemplate->isKindOf(KINDOF_DRAWABLE_ONLY) &&
 				(tocEntry->name.compareNoCase("MoveHint") == 0 || tocEntry->name.compareNoCase("AttackHint") == 0))
 			{
 				xfer->skip(dataSize);
@@ -2035,20 +2029,17 @@ void GameClient::xfer( Xfer *xfer )
 			}
 		}
 	}
-	if (RetailFileLayers::enabled())
-	{
-		RetailEva::xfer(xfer, version >= 4);
-		RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 5, {
-			{"script-world-light",
-				[this](Xfer *block) {
-					block->xferRGBColor(&m_scriptWorldLight.source);
-					block->xferRGBColor(&m_scriptWorldLight.target);
-					block->xferUnsignedInt(&m_scriptWorldLight.startFrame);
-					block->xferUnsignedInt(&m_scriptWorldLight.duration);
-				},
-				[this] { m_scriptWorldLight = {}; }},
-		});
-	}
+	RetailEva::xfer(xfer, version >= 4);
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 5, {
+		{"script-world-light",
+			[this](Xfer *block) {
+				block->xferRGBColor(&m_scriptWorldLight.source);
+				block->xferRGBColor(&m_scriptWorldLight.target);
+				block->xferUnsignedInt(&m_scriptWorldLight.startFrame);
+				block->xferUnsignedInt(&m_scriptWorldLight.duration);
+			},
+			[this] { m_scriptWorldLight = {}; }},
+	});
 }
 
 // ------------------------------------------------------------------------------------------------

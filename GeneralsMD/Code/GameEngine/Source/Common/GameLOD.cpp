@@ -38,7 +38,6 @@
 #include "GameClient/GameClient.h"
 #include "Common/OptionPreferences.h"
 #include "Common/RetailGraphicsOptions.h"
-#include "Common/RetailFileLayers.h"
 #include <algorithm>
 
 #define DEFINE_PARTICLE_SYSTEM_NAMES
@@ -265,19 +264,11 @@ void INI::parseLODPreset( INI* ini )
 			LODPresetInfo settings;
 			INI::parseIndexList(ini, nullptr, &settings.m_cpuType, CPUNames);
 			INI::parseInt(ini, nullptr, &settings.m_mhz, nullptr);
-			if (RetailFileLayers::enabled())
-			{
-				settings.m_videoType = retailPresetChipset(ini->getNextToken());
-				ini->scanInt(ini->getNextToken());
-				INI::parseInt(ini, nullptr, &settings.m_memory, nullptr);
-				ini->scanInt(ini->getNextToken());
-				ini->scanInt(ini->getNextToken());
-			}
-			else
-			{
-				INI::parseIndexList(ini, nullptr, &settings.m_videoType, VideoNames);
-				INI::parseInt(ini, nullptr, &settings.m_memory, nullptr);
-			}
+			settings.m_videoType = retailPresetChipset(ini->getNextToken());
+			ini->scanInt(ini->getNextToken());
+			INI::parseInt(ini, nullptr, &settings.m_memory, nullptr);
+			ini->scanInt(ini->getNextToken());
+			ini->scanInt(ini->getNextToken());
 
 			if (LODPresetInfo *preset = TheGameLODManager->newLODPreset(index))
 				*preset = settings;
@@ -330,8 +321,6 @@ void GameLODManager::initStaticLODLevels()
 	veryhigh.m_sampleCount2D = 6;
 	veryhigh.m_sampleCount3D = 24;
 	veryhigh.m_streamCount = 2;
-	if (!RetailFileLayers::enabled())
-		veryhigh.m_maxParticleCount = 5000;
 	veryhigh.m_useShadowVolumes = TRUE;
 	veryhigh.m_useShadowDecals = TRUE;
 	veryhigh.m_useCloudMap = TRUE;
@@ -381,11 +370,8 @@ LODPresetInfo *GameLODManager::newLODPreset(StaticGameLODLevel index)
 void GameLODManager::init()
 {
 	INI ini;
-	if (RetailFileLayers::enabled())
-	{
-		for (auto& preset : m_staticGameLODInfo)
-			preset.m_maxParticleCount = TheGlobalData->m_maxParticleCount;
-	}
+	for (auto& preset : m_staticGameLODInfo)
+		preset.m_maxParticleCount = TheGlobalData->m_maxParticleCount;
 	//Get Presets for each LOD level.
 	ini.loadFileDirectory( "Data\\INI\\GameLOD", INI_LOAD_OVERWRITE, nullptr );
 
@@ -403,7 +389,7 @@ void GameLODManager::init()
 
 	m_idealDetailLevel=(StaticGameLODLevel)optionPref.getIdealStaticGameDetail();
 #if defined(__APPLE__) && (defined(__aarch64__) || defined(__arm64__))
-	if (RetailFileLayers::enabled() && userSetDetail == STATIC_GAME_LOD_UNKNOWN)
+	if (userSetDetail == STATIC_GAME_LOD_UNKNOWN)
 	{
 		userSetDetail = STATIC_GAME_LOD_VERY_HIGH;
 		m_idealDetailLevel = STATIC_GAME_LOD_VERY_HIGH;
@@ -536,7 +522,7 @@ void GameLODManager::refreshCustomStaticLODLevel()
 /**Convert LOD name to an index*/
 Int GameLODManager::getStaticGameLODIndex(AsciiString name)
 {
-	if (RetailFileLayers::enabled() && name.compareNoCase("UltraHigh") == 0)
+	if (name.compareNoCase("UltraHigh") == 0)
 		return STATIC_GAME_LOD_VERY_HIGH;
 	for (Int i=0; i<STATIC_GAME_LOD_COUNT; ++i)
 	{
@@ -551,14 +537,14 @@ Int GameLODManager::getStaticGameLODIndex(AsciiString name)
 ParticlePriorityType GameLODManager::getMinDynamicParticlePriority()
 {
 	const auto *settings = getStaticRenderSettings();
-	return RetailFileLayers::enabled() && settings
+	return settings
 		? settings->m_minParticlePriority : m_minDynamicParticlePriority;
 }
 
 ParticlePriorityType GameLODManager::getMinDynamicParticleSkipPriority()
 {
 	const auto *settings = getStaticRenderSettings();
-	return RetailFileLayers::enabled() && settings
+	return settings
 		? settings->m_minParticleSkipPriority : m_minDynamicParticleSkipPriority;
 }
 
@@ -580,15 +566,12 @@ void INI::parseStaticGameLODDefinition( INI* ini )
 			StaticGameLODInfo *lodInfo = &(TheGameLODManager->m_staticGameLODInfo[index]);
 
 			// parse the ini definition
-			if (RetailFileLayers::enabled())
 			{
 				MultiIniFieldParse fields;
 				fields.add(TheStaticGameLODFieldParseTable, 0);
 				fields.add(RetailStaticLODFields, 0);
 				ini->initFromINIMulti(lodInfo, fields);
 			}
-			else
-				ini->initFromINI(lodInfo, TheStaticGameLODFieldParseTable);
 		}
 	}
 }
@@ -597,7 +580,7 @@ void INI::parseStaticGameLODDefinition( INI* ini )
 void INI::parseStaticGameLODLevel( INI* ini, void * , void *store, const void*)
 {
 	const char *tok=ini->getNextToken();
-	if (RetailFileLayers::enabled() && stricmp(tok, "UltraHigh") == 0)
+	if (stricmp(tok, "UltraHigh") == 0)
 	{
 		*static_cast<StaticGameLODLevel *>(store) = STATIC_GAME_LOD_VERY_HIGH;
 		return;
@@ -614,7 +597,7 @@ void INI::parseStaticGameLODLevel( INI* ini, void * , void *store, const void*)
 
 const char *GameLODManager::getStaticGameLODLevelName(StaticGameLODLevel level)
 {
-	if (RetailFileLayers::enabled() && level == STATIC_GAME_LOD_VERY_HIGH)
+	if (level == STATIC_GAME_LOD_VERY_HIGH)
 		return "UltraHigh";
 	return StaticGameLODNames[level];
 }
@@ -659,9 +642,7 @@ StaticGameLODLevel GameLODManager::getRecommendedStaticLODLevel()
 		}
 		//Save ideal detail level for future usage
 		OptionPreferences optionPref;
-		optionPref[RetailFileLayers::enabled() ? "RetailIdealStaticGameLOD" : "IdealStaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
-		if (getStaticLODLevel() == STATIC_GAME_LOD_UNKNOWN && !RetailFileLayers::enabled())
-			optionPref["StaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
+		optionPref["RetailIdealStaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
 		optionPref.write();
 	}
 
@@ -711,29 +692,14 @@ void GameLODManager::applyStaticLODLevel(StaticGameLODLevel level, const StaticG
 
 	Int requestedTextureReduction;
 	Bool requestedTrees;
-	if (level == STATIC_GAME_LOD_CUSTOM || RetailFileLayers::enabled())
-	{
-		requestedTextureReduction = lodInfo->m_textureReduction;
-		requestedTrees = lodInfo->m_useTrees;
-	}
-	else
-	{
-		//normal non-custom level gets texture reduction based on recommendation
-		StaticGameLODLevel textureLevel = getRecommendedTextureLODLevel();
-		if (textureLevel == STATIC_GAME_LOD_UNKNOWN)
-			textureLevel = level;
-		requestedTextureReduction = getLevelTextureReduction(textureLevel);
-
-		//only use trees if memory requirement passed.
-		requestedTrees = m_memPassed;
-	}
+	requestedTextureReduction = lodInfo->m_textureReduction;
+	requestedTrees = lodInfo->m_useTrees;
 
 	if (TheGlobalData)
 	{
 		TheWritableGlobalData->m_maxParticleCount=lodInfo->m_maxParticleCount;
 		TheWritableGlobalData->m_useShadowVolumes=lodInfo->m_useShadowVolumes;
 		TheWritableGlobalData->m_useShadowDecals=lodInfo->m_useShadowDecals;
-		if (RetailFileLayers::enabled())
 		{
 			const Bool useRetailShadowMapping = level == STATIC_GAME_LOD_CUSTOM && !custom
 				? lodInfo->m_useShadowVolumes : lodInfo->m_useShadowMapping;
@@ -777,7 +743,7 @@ void GameLODManager::applyStaticLODLevel(StaticGameLODLevel level, const StaticG
 		TheWritableGlobalData->m_maxTankTrackOpaqueEdges=lodInfo->m_maxTankTrackOpaqueEdges;
 		TheWritableGlobalData->m_maxTankTrackFadeDelay=lodInfo->m_maxTankTrackFadeDelay;
 		TheWritableGlobalData->m_useTreeSway=lodInfo->m_useTreeSway;
-		TheWritableGlobalData->m_useDrawModuleLOD = RetailFileLayers::enabled() && (level != STATIC_GAME_LOD_CUSTOM || custom)
+		TheWritableGlobalData->m_useDrawModuleLOD = (level != STATIC_GAME_LOD_CUSTOM || custom)
 			? lodInfo->m_animationDetail < 4 : !lodInfo->m_useBuildupScaffolds;
 		TheWritableGlobalData->m_useHeatEffects=lodInfo->m_useHeatEffects;
 		TheWritableGlobalData->m_enableDynamicLOD = lodInfo->m_enableDynamicLOD;

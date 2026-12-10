@@ -34,7 +34,6 @@
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/INIAudit.h"
 #include "GameClient/Drawable.h"
@@ -83,7 +82,6 @@ void SpawnBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 	p.add(dataFieldParse);
 	p.add(DieMuxData::getFieldParse(), offsetof(SpawnBehaviorModuleData, m_dieMuxData));
 	p.add(UpgradeMuxData::getFieldParse(), offsetof(SpawnBehaviorModuleData, m_spawnUpgradeGate));
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -188,8 +186,7 @@ void SpawnBehavior::onDie( const DamageInfo *damageInfo )
 		Object *currentSpawn = TheGameLogic->findObjectByID( (*iter) );
 		if( currentSpawn )
 		{
-			if (RetailFileLayers::enabled())
-				currentSpawn->setProducer(nullptr);
+			currentSpawn->setProducer(nullptr);
 			// Go through all my spawns and see if they have a SlavedUpdate I can tell I was killed to
 			for (BehaviorModule** update = currentSpawn->getBehaviorModules(); *update; ++update)
 			{
@@ -200,10 +197,6 @@ void SpawnBehavior::onDie( const DamageInfo *damageInfo )
 					break;
 				}
 			}
-
-			if (!RetailFileLayers::enabled())
-				currentSpawn->setProducer(nullptr);
-
 		}
 	}
 
@@ -243,7 +236,7 @@ UpdateSleepTime SpawnBehavior::update()
 	}
 
 	const SpawnBehaviorModuleData* md = getSpawnBehaviorModuleData();
-	if (RetailFileLayers::enabled() && md->m_shareUpgrades && !m_spawnIDs.empty())
+	if (md->m_shareUpgrades && !m_spawnIDs.empty())
 	{
 		Object* parent = getObject();
 		const UpgradeMaskType parentMask = parent->getObjectCompletedUpgradeMask();
@@ -317,7 +310,7 @@ UpdateSleepTime SpawnBehavior::update()
 
 		if( md->m_isOneShotData  &&  (m_oneShotCountdown <= 0) )
 			stopSpawning();
-		if (RetailFileLayers::enabled() && md->m_killSpawnsBasedOnModelConditionState)
+		if (md->m_killSpawnsBasedOnModelConditionState)
 			stopSpawning();
 	}
 	return UPDATE_SLEEP_NONE;
@@ -656,7 +649,6 @@ Bool SpawnBehavior::createSpawn()
 {
 	Object *parent = getObject();
 	const SpawnBehaviorModuleData *md = getSpawnBehaviorModuleData();
-	const Bool retail = RetailFileLayers::enabled();
 
 	ExitInterface* exitInterface = parent->getObjectExitInterface();
 	if( exitInterface == nullptr )
@@ -689,7 +681,7 @@ Bool SpawnBehavior::createSpawn()
 			return FALSE;
 		}
 		m_spawnTemplate = TheThingFactory->findTemplate( *m_templateNameIterator );
-		if (retail && !m_spawnTemplate)
+		if (!m_spawnTemplate)
 		{
 			exitInterface->unreserveDoorForExit(exitDoor);
 			return FALSE;
@@ -717,7 +709,7 @@ Bool SpawnBehavior::createSpawn()
 
 	newSpawn->setProducer(parent);
 
-	if (retail && md->m_shareUpgrades)
+	if (md->m_shareUpgrades)
 	{
 		const UpgradeMaskType parentMask = parent->getObjectCompletedUpgradeMask();
 		if (parentMask.any())
@@ -796,7 +788,7 @@ Bool SpawnBehavior::createSpawn()
 		else
 		{
 			exitInterface->exitObjectViaDoor( newSpawn, exitDoor );
-			if (retail && !md->m_spawnInsideBuilding && newSpawn->getAI())
+			if (!md->m_spawnInsideBuilding && newSpawn->getAI())
 			{
 				Coord3D worldPoint;
 				if (exitInterface->getNaturalRallyPoint(worldPoint))
@@ -811,7 +803,7 @@ Bool SpawnBehavior::createSpawn()
 	else
 		exitInterface->unreserveDoorForExit( exitDoor );
 
-	if (retail && !reclaimedOrphan && md->m_fadeInTime)
+	if (!reclaimedOrphan && md->m_fadeInTime)
 	{
 		TheGameLogic->fadeDrawableIn(newSpawn->getID(), md->m_fadeInTime);
 	}
@@ -910,7 +902,7 @@ Bool SpawnBehavior::shouldTryToSpawn()
 {
 	const SpawnBehaviorModuleData *modData = getSpawnBehaviorModuleData();
 
-	if (RetailFileLayers::enabled() && (!modData->m_spawnUpgradeGate.m_activationUpgradeNames.empty() ||
+	if ((!modData->m_spawnUpgradeGate.m_activationUpgradeNames.empty() ||
 		modData->m_spawnUpgradeGate.m_activationMask.any()))
 	{
 		const auto& gate = modData->m_spawnUpgradeGate;
@@ -1121,8 +1113,7 @@ void SpawnBehavior::crc( Xfer *xfer )
 
 	// extend base class
 	BehaviorModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 
 }
 
@@ -1140,8 +1131,7 @@ void SpawnBehavior::xfer( Xfer *xfer )
 
 	// version
 	XferVersion currentVersion = 2;
-	if (RetailFileLayers::enabled())
-		currentVersion = 4;
+	currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1209,8 +1199,7 @@ void SpawnBehavior::xfer( Xfer *xfer )
 	// self tasking spawn count
 	xfer->xferUnsignedInt( &m_selfTaskingSpawnCount );
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void SpawnBehavior::xferRetailBlocks(Xfer* xfer, Bool present)

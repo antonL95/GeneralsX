@@ -30,7 +30,6 @@
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "GameClient/GameWindow.h"
@@ -64,7 +63,6 @@ void W3DCameoMovieDraw( GameWindow *window, WinInstanceData *instData )
 //-------------------------------------------------------------------------------------------------
 void W3DLeftHUDDraw( GameWindow *window, WinInstanceData *instData )
 {
-	if (RetailFileLayers::enabled())
 	{
 		Int x, y, width, height;
 		window->winGetScreenPosition(&x, &y);

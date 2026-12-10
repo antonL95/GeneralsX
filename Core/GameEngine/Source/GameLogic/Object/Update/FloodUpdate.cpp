@@ -7,7 +7,6 @@
 
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingFactory.h"
@@ -122,8 +121,6 @@ void FloodUpdate::spawnMembers()
 
 UpdateSleepTime FloodUpdate::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	if (m_sample == 0)
 		spawnMembers();
 

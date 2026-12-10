@@ -39,7 +39,6 @@
 #include "Common/ThingFactory.h"
 #include "Common/PlayerList.h"
 #include "Common/BuildAssistant.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -1410,7 +1409,7 @@ static UnsignedInt factoryUnitCost(Object* factory, const ThingTemplate* thing)
 // ------------------------------------------------------------------------------------------------
 Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamName)
 {
-	Object *factory = findFactory(order->m_thing, busyOK, RetailFileLayers::enabled());
+	Object *factory = findFactory(order->m_thing, busyOK, true);
 	if( factory )
 	{
 		ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
@@ -1488,7 +1487,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		const TCreateUnitsInfo *unitInfo = &proto->getTemplateInfo()->m_unitsInfo[0];
 		const ThingTemplate *thing = TheThingFactory->findTemplate( unitInfo[i].unitThingName );
 		if (thing) {
-			Object* factory = RetailFileLayers::enabled() ? findFactory(thing, true, TRUE) : nullptr;
+			Object* factory = findFactory(thing, true, TRUE);
 			if (!factory)
 				factory = findFactory(thing, true);
 			if (!factory)
@@ -3777,8 +3776,7 @@ void WorkOrder::validateFactory( Player *thisPlayer )
 // ------------------------------------------------------------------------------------------------
 void WorkOrder::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void WorkOrder::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -3803,7 +3801,7 @@ void WorkOrder::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3828,8 +3826,7 @@ void WorkOrder::xfer( Xfer *xfer )
 	// is resource gatherer
 	xfer->xferBool( &m_isResourceGatherer );
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 
 }
 

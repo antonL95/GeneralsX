@@ -34,7 +34,6 @@
 #include "W3DDevice/GameClient/W3DLayerFrame.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "Common/GameMemory.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/View.h"
 #include "GameClient/Display.h"
 #include "WW3D2/texture.h"
@@ -134,196 +133,11 @@ void W3DSmudgeManager::ReAcquireResources()
 	}
 }
 
-/*Copies a portion of the current render target into a specified buffer*/
-Int copyRect(unsigned char *buf, Int bufSize, int oX, int oY, int width, int height)
-{
- 	IDirect3DSurface8 *surface=nullptr;	///<previous render target
- 	IDirect3DSurface8 *tempSurface=nullptr;
-	Int result = 0;
-	HRESULT hr = S_OK;
-
- 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	if (!m_pDev)
-		goto error;
-
- 	m_pDev->GetRenderTarget(&surface);
-
-	if (!surface)
-		goto error;
-
- 	D3DSURFACE_DESC desc;
-
- 	surface->GetDesc(&desc);
-
-	RECT srcRect;
-	srcRect.left=oX;
-	srcRect.top=oY;
-	srcRect.right=oX+width;
-	srcRect.bottom=oY+height;
-
-	POINT dstPoint;
-	dstPoint.x=0;
-	dstPoint.y=0;
-
- 	hr=m_pDev->CreateImageSurface(  width, height, desc.Format, &tempSurface);
-
-	if (hr != S_OK)
-		goto error;
-
- 	hr=m_pDev->CopyRects(surface,&srcRect,1,tempSurface,&dstPoint);
-
-	if (hr != S_OK)
-		goto error;
-
- 	D3DLOCKED_RECT lrect;
-
- 	hr=tempSurface->LockRect(&lrect,nullptr,D3DLOCK_READONLY);
-
-	if (hr != S_OK)
-		goto error;
-
- 	tempSurface->GetDesc(&desc);
-
-	if (desc.Size < bufSize)
-		bufSize = desc.Size;
-
-	memcpy(buf,lrect.pBits,bufSize);
-	result = bufSize;
-
-	tempSurface->UnlockRect();
-
-error:
-	if (surface)
-		surface->Release();
-	if (tempSurface)
-		tempSurface->Release();
-
-	return result;
-}
-
-#define UNIQUE_COLOR	(0x12345678)
 #define BLOCK_SIZE	(8)
-
-Bool W3DSmudgeManager::testHardwareSupport()
-{
-	if (m_hardwareSupportStatus == SMUDGE_SUPPORT_UNKNOWN)
-	{
-		//we have not done the test yet.
-
-		IDirect3DTexture8 *backTexture=W3DShaderManager::getRenderTexture();
-		if (!backTexture || !W3DShaderManager::isRenderingToTexture())
-		{
-			// TheSuperHackers @bugfix When Render-To-Texture is disabled globally, we fallback
-			// to copying the backbuffer to a texture.
-			if (m_backgroundTexture)
-			{
-				m_hardwareSupportStatus = SMUDGE_SUPPORT_YES;
-				return TRUE;
-			}
-
-			m_hardwareSupportStatus = SMUDGE_SUPPORT_NO;
-			return FALSE;
-		}
-
-		VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-		DX8Wrapper::Set_Material(vmat);
-		REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
-
-		ShaderClass shader=ShaderClass::_PresetOpaqueShader;
-		shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
-		shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
-		DX8Wrapper::Set_Shader(shader);
-		DX8Wrapper::Set_Texture(0,nullptr);
-		DX8Wrapper::Apply_Render_State_Changes();	//force update of view and projection matrices
-
-		struct _TRANS_LIT_TEX_VERTEX {
-			Vector4 p;
-			DWORD color;   // diffuse color
-			float	u;
-			float	v;
-		} v[4];
-
-		//bottom right
-		v[0].p = Vector4( BLOCK_SIZE-0.5f, BLOCK_SIZE-0.5f, 0.0f, 1.0f );
-		v[0].u = BLOCK_SIZE/(Real)TheDisplay->getWidth();
-		v[0].v = BLOCK_SIZE/(Real)TheDisplay->getHeight();
-		//top right
-		v[1].p = Vector4( BLOCK_SIZE-0.5f, 0-0.5f, 0.0f, 1.0f );
-		v[1].u = BLOCK_SIZE/(Real)TheDisplay->getWidth();
-		v[1].v = 0;
-		//bottom left
-		v[2].p = Vector4(  0-0.5f, BLOCK_SIZE-0.5f, 0.0f, 1.0f );
-		v[2].u = 0;
-		v[2].v = BLOCK_SIZE/(Real)TheDisplay->getHeight();
-		//top left
-		v[3].p = Vector4(  0-0.5f,  0-0.5f, 0.0f, 1.0f );
-		v[3].u = 0;
-		v[3].v = 0;
-
-		v[0].color = UNIQUE_COLOR;
-		v[1].color = UNIQUE_COLOR;
-		v[2].color = UNIQUE_COLOR;
-		v[3].color = UNIQUE_COLOR;
-
-		LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-		//draw polygons like this is very inefficient but for only 2 triangles, it's
-		//not worth bothering with index/vertex buffers.
-		pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-		if (FixedFunctionCapture::Enabled())
-			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX), 4);
-		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-
-		DWORD refData[BLOCK_SIZE*BLOCK_SIZE];
-		memset(refData,0,sizeof(refData));
-		Int bufSize=copyRect((unsigned char *)refData,sizeof(refData),0,0,BLOCK_SIZE,BLOCK_SIZE);	//copy area we just rendered using solid color
-		if (!bufSize)
-		{
-			m_hardwareSupportStatus = SMUDGE_SUPPORT_NO;
-			return FALSE;
-		}
-
-		DX8Wrapper::Set_DX8_Texture(0,backTexture);
-
-		DWORD testData[BLOCK_SIZE*BLOCK_SIZE];
-		memset(testData,0xff,sizeof(testData));
-
-		v[0].color = 0xffffffff;
-		v[1].color = 0xffffffff;
-		v[2].color = 0xffffffff;
-		v[3].color = 0xffffffff;
-
-		if (FixedFunctionCapture::Enabled())
-			FixedFunctionCapture::Capture_Up_Draw(pDev, D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX), 4);
-		pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
-		bufSize=copyRect((unsigned char *)testData,sizeof(testData),0,0,BLOCK_SIZE,BLOCK_SIZE);
-
-		if (!bufSize)
-		{
-			m_hardwareSupportStatus = SMUDGE_SUPPORT_NO;
-			return FALSE;
-		}
-
-		//compare the 2 buffers to see if they match.
-		if (memcmp(testData,refData,bufSize) == 0)
-		{
-			m_hardwareSupportStatus = SMUDGE_SUPPORT_YES;
-			return TRUE;
-		}
-		m_hardwareSupportStatus = SMUDGE_SUPPORT_NO;
-	}
-
-	return (SMUDGE_SUPPORT_YES == m_hardwareSupportStatus);
-}
 
 void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 {
 	RT_ACCESS_READ("SmudgeManager.list");
-	const Bool retail = RetailFileLayers::enabled();
-	if (!retail && !testHardwareSupport())
-		return;
 
 	// TheSuperHackers @performance stephanmeesters 14/08/2026 Early return when we have no smudge sets
 	// or if the global smudge set is the only set and contains no smudges.
@@ -339,7 +153,6 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	RefCountPtr<SurfaceClass> renderTarget;
 	D3DVIEWPORT8 viewport{};
-	if (retail)
 	{
 		IDirect3DSurface8 *activeTarget = nullptr;
 		if (FAILED(device->GetViewport(&viewport)) ||
@@ -348,19 +161,13 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		renderTarget.Assign_No_Add_Ref(NEW_REF(SurfaceClass, (activeTarget)));
 		activeTarget->Release();
 	}
-	else
-	{
-		renderTarget.Assign_No_Add_Ref(DX8Wrapper::_Get_DX8_Back_Buffer());
-		viewport.Width = TheTacticalView->getWidth();
-		viewport.Height = TheTacticalView->getHeight();
-	}
 	if (!renderTarget.Peek())
 		return;
 
 	SurfaceClass::SurfaceDescription surface_desc;
 	renderTarget->Get_Description(surface_desc);
 
-	if (retail && (!m_backgroundTexture || m_backgroundTexture->Get_Width() != surface_desc.Width ||
+	if ((!m_backgroundTexture || m_backgroundTexture->Get_Width() != surface_desc.Width ||
 		m_backgroundTexture->Get_Height() != surface_desc.Height ||
 		m_backgroundTexture->Get_Texture_Format() != surface_desc.Format))
 	{
@@ -509,13 +316,8 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 	background.Assign_No_Add_Ref(m_backgroundTexture->Get_Surface_Level());
 	if (!background.Peek())
 		return;
-	if (retail)
-	{
-		if (FAILED(device->CopyRects(renderTarget->Peek_D3D_Surface(), nullptr, 0, background->Peek_D3D_Surface(), nullptr)))
-			return;
-	}
-	else
-		background->Copy(0, 0, 0, 0, surface_desc.Width, surface_desc.Height, renderTarget.Peek());
+	if (FAILED(device->CopyRects(renderTarget->Peek_D3D_Surface(), nullptr, 0, background->Peek_D3D_Surface(), nullptr)))
+		return;
 
 	Matrix4x4 identity(true);
 	DX8Wrapper::Set_Transform(D3DTS_WORLD,identity);
@@ -539,12 +341,9 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 	REF_PTR_RELEASE(vmat);
 	DX8Wrapper::Apply_Render_State_Changes();
 
-	if (retail)
-	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-	}
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 	//Disable reading texture alpha since it's undefined.
 	//DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
@@ -635,11 +434,8 @@ flushSmudges:
 		smudgesRemaining -= smudgesInRenderBatch;
 	}
 
-	if (retail)
-	{
-		DX8Wrapper::Set_Texture(0, nullptr);
-		DX8Wrapper::Set_DX8_Texture(0, nullptr);
-	}
+	DX8Wrapper::Set_Texture(0, nullptr);
+	DX8Wrapper::Set_DX8_Texture(0, nullptr);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_COLOROP,D3DTOP_MODULATE);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_ALPHAOP,D3DTOP_MODULATE);
 

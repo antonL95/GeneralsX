@@ -9,7 +9,6 @@
 #include "Common/GameCommon.h"
 #include "Common/GameState.h"
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingTemplate.h"
@@ -78,9 +77,6 @@ RetailTerrainFire::Cell defaultCell(UnsignedByte type)
 
 void RetailTerrainFire::loadSettings(Xfer* xfer)
 {
-	if (!RetailFileLayers::enabled())
-		return;
-
 	loadVisualSettings(xfer);
 	loadLogicSettings(xfer);
 }
@@ -106,11 +102,8 @@ void RetailTerrainFire::loadLogicSettings(Xfer* xfer)
 
 void RetailTerrainFire::restoreSettings()
 {
-	if (RetailFileLayers::enabled())
-	{
-		logicSettings = defaultLogicSettings;
-		visualSettings = defaultVisualSettings;
-	}
+	logicSettings = defaultLogicSettings;
+	visualSettings = defaultVisualSettings;
 }
 
 void RetailTerrainFire::parseLogicSettings(INI* ini)

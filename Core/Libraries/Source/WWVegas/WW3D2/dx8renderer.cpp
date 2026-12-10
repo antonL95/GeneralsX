@@ -55,7 +55,6 @@
 #include "dx8fvf.h"
 #include "dx8caps.h"
 #include "dx8rendererdebugger.h"
-#include "Common/RetailFileLayers.h"
 #include "WWDebug/wwdebug.h"
 #include "WWDebug/wwprofile.h"
 #include "WWDebug/wwmemlog.h"
@@ -1890,7 +1889,7 @@ void DX8TextureCategoryClass::Render()
 	SNAPSHOT_SAY(("Set_Shader(%x)",Get_Shader().Get_Bits()));
 	ShaderClass theShader = Get_Shader();
 	const bool retailAdditiveMaterial = theShader.Get_Src_Blend_Func() == ShaderClass::SRCBLEND_ONE &&
-		theShader.Get_Dst_Blend_Func() == ShaderClass::DSTBLEND_ONE && RetailFileLayers::enabled();
+		theShader.Get_Dst_Blend_Func() == ShaderClass::DSTBLEND_ONE;
 
 	//Setup an alpha blend version of this shader just in case it's needed. -MW
 	ShaderClass theAlphaShader = theShader;

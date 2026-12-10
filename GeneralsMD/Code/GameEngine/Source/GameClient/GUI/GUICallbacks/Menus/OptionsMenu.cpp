@@ -40,7 +40,6 @@
 #include "Common/GameLOD.h"
 #include "Common/Recorder.h"
 #include "Common/Registry.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/version.h"
 
 #include "GameClient/ClientInstance.h"
@@ -476,7 +475,7 @@ static void saveOptions()
 			TheGameLODManager->setStaticLODLevel(StaticGameLODLevel(index + STATIC_GAME_LOD_LOW));
 
 		if (levelChanged)
-			(*pref)[RetailFileLayers::enabled() ? "RetailStaticGameLOD" : "StaticGameLOD"] =
+			(*pref)["RetailStaticGameLOD"] =
 				TheGameLODManager->getStaticGameLODLevelName(TheGameLODManager->getStaticLODLevel());
 	}
 

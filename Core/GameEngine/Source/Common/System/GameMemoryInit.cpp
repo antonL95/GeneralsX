@@ -49,7 +49,6 @@
 
 // USER INCLUDES
 #include "Common/GameMemory.h"
-#include "Common/RetailFileLayers.h"
 
 struct PoolSizeRec
 {
@@ -151,16 +150,13 @@ void userMemoryAdjustPoolSize(const char *poolName, Int& initialAllocationCount,
 	if (initialAllocationCount > 0)
 		return;
 
-	if (RetailFileLayers::enabled())
+	for (const PoolSizeRec& pool : RetailPoolSizes)
 	{
-		for (const PoolSizeRec& pool : RetailPoolSizes)
+		if (strcmp(pool.name, poolName) == 0)
 		{
-			if (strcmp(pool.name, poolName) == 0)
-			{
-				initialAllocationCount = pool.initial;
-				overflowAllocationCount = pool.overflow;
-				return;
-			}
+			initialAllocationCount = pool.initial;
+			overflowAllocationCount = pool.overflow;
+			return;
 		}
 	}
 
@@ -174,17 +170,12 @@ void userMemoryAdjustPoolSize(const char *poolName, Int& initialAllocationCount,
 		}
 	}
 
-	if (RetailFileLayers::enabled())
-	{
-		initialAllocationCount = 32;
-		overflowAllocationCount = 16;
-		fprintf(stderr, "[MemoryPool] %s has no retail size entry. Using %d initial and %d overflow blocks.\n",
-			poolName, initialAllocationCount, overflowAllocationCount);
-		fflush(stderr);
-		return;
-	}
-
-	DEBUG_CRASH(("Initial size for pool %s not found -- you should add it to MemoryInit.cpp",poolName));
+	initialAllocationCount = 32;
+	overflowAllocationCount = 16;
+	fprintf(stderr, "[MemoryPool] %s has no retail size entry. Using %d initial and %d overflow blocks.\n",
+		poolName, initialAllocationCount, overflowAllocationCount);
+	fflush(stderr);
+	return;
 }
 
 //-----------------------------------------------------------------------------

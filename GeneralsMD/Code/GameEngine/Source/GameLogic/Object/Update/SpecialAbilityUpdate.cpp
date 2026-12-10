@@ -68,7 +68,6 @@
 #include "GameLogic/Module/RotwkAbilityModules.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "Common/AbilityRules.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -83,7 +82,7 @@
 static void traceRetailWeaponAbility(const SpecialAbilityUpdate& ability, const Object* caster,
 	const SpecialPowerTemplate* power, const char* phase, UnsignedInt duration)
 {
-	static const Bool enabled = RetailFileLayers::enabled() && std::getenv("GENERALSX_TRACE_ABILITY_TIMING") != nullptr;
+	static const Bool enabled = std::getenv("GENERALSX_TRACE_ABILITY_TIMING") != nullptr;
 	if (!enabled || ability.getModuleNameKey() != NAMEKEY("WeaponFireSpecialAbilityUpdate"))
 		return;
 	std::fprintf(stderr, "TEST ability-phase frame=%u id=%u hero=%s power=%s phase=%s duration=%u\n",
@@ -544,7 +543,7 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
     return FALSE;
   }
 
-  if( usesRotwkRules() && !acceptsIntent( targetObj, targetPos ) )
+  if( !acceptsIntent( targetObj, targetPos ) )
     return FALSE;
 
   //Clear target values
@@ -594,8 +593,6 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
 
   m_active = true;
 
-  if( usesRotwkRules() )
-  {
     m_rotwkTriggers = 0;
     if( m_holdFrames > 0 && continuesPreparationWhileHolding() )
       getObject()->clearModelConditionState( MODELCONDITION_PREPARING );
@@ -604,7 +601,6 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
     m_rotwkConditions.clear();
     if( data->m_instant )
       m_withinStartAbilityRange = true;
-  }
 
   //Prevent other mutually exclusive specials from running (kill them now if we're starting something else)
   SpecialAbilityUpdate *disableSA;
@@ -676,7 +672,6 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
 	if (m_active)
 	{
 		traceRetailWeaponAbility(*this, getObject(), getTemplate(), "exit", 0);
-		if (usesRotwkRules())
 		{
 			onAbilityExit();
 			const auto& animation = getSpecialAbilityUpdateModuleData()->m_customAnimAndDuration;
@@ -685,7 +680,7 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
 		}
 	}
 	m_customAnimationStartFrame = 0;
-	if (m_active && RetailFileLayers::enabled() &&
+	if (m_active &&
 		getSpecialAbilityUpdateModuleData()->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING)
 	{
 		Object* flag = TheGameLogic->findObjectByID(m_targetID);
@@ -700,7 +695,7 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
 
   const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();
 
-  if( usesRotwkRules() && data->m_killAttributeModifierOnExit && data->m_triggerAttributeModifier.isNotEmpty() )
+  if( data->m_killAttributeModifierOnExit && data->m_triggerAttributeModifier.isNotEmpty() )
     AttributeModifiers::remove( getObject(), data->m_triggerAttributeModifier, AttributeModifiers::ownerOf(getObject(), getModuleTagNameKey()) );
 
   getObject()->clearModelConditionFlags(
@@ -726,7 +721,7 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
     getObject()->clearModelConditionFlags( m_rotwkConditions );
     m_rotwkConditions.clear();
   }
-  if( usesRotwkRules() && data->m_specialPowerTemplate && getObject()->getTeam() )
+  if( data->m_specialPowerTemplate && getObject()->getTeam() )
   {
     const UnsignedInt effectFrames = data->m_effectDuration;
     getObject()->getTeam()->startPowerReservation( getObject()->getID(), data->m_specialPowerTemplate->getSpecialPowerType(),
@@ -914,8 +909,7 @@ void SpecialAbilityUpdate::startUnpacking()
         MAKE_MODELCONDITION_MASK( MODELCONDITION_PACKING ),
         MAKE_MODELCONDITION_MASK( MODELCONDITION_UNPACKING ) );
 
-  if (usesRotwkRules())
-    applyAbilityConditions(FALSE);
+  applyAbilityConditions(FALSE);
 
   AudioEventRTS sound = data->m_unpackSound;
   sound.setObjectID( getObject()->getID() );
@@ -925,7 +919,6 @@ void SpecialAbilityUpdate::startUnpacking()
   AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
   if (ai)
     ai->aiBusy(CMD_FROM_AI);
-  if (usesRotwkRules())
   {
     applyAbilityConditions(TRUE);
     onStartWindup();
@@ -1020,7 +1013,7 @@ Bool SpecialAbilityUpdate::isWithinStartAbilityRange() const
 
     if( data->m_approachRequiresLOS )
     {
-      if( usesRotwkRules() && hasAbilityTargetPos() )
+      if( hasAbilityTargetPos() )
         return ThePartitionManager->isClearLineOfSightTerrain( self, *self->getPosition(), nullptr, m_targetPos );
       //Make sure we can see the target!
       PartitionFilterLineOfSight  filterLOS( self );
@@ -1160,7 +1153,7 @@ void SpecialAbilityUpdate::startPreparation()
     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
     {
       Object *target = TheGameLogic->findObjectByID( m_targetID );
-			if (target && RetailFileLayers::enabled() && target->isKindOf(KINDOF_CAPTUREFLAG))
+			if (target && target->isKindOf(KINDOF_CAPTUREFLAG))
 			{
 				target->clearAndSetModelConditionState(MODELCONDITION_CANCEL_CAPTURE, MODELCONDITION_START_CAPTURE);
 				target->setRetailCaptorID(getObject()->getID());
@@ -1191,9 +1184,6 @@ void SpecialAbilityUpdate::startPreparation()
       {
         TheGameLogic->setEvaShouldPlay( EVA_BuildingBeingStolen );
       }
-      if (!RetailFileLayers::enabled())
-        if (target)
-          TheGameLogic->tryRadarInfiltrationEvent(target->getID());
 
       break;
     }
@@ -1245,15 +1235,12 @@ void SpecialAbilityUpdate::startPreparation()
     getObject()->getAI()->aiIdle( CMD_FROM_AI ); // just in case.  jba.
   }
   getObject()->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_USING_ABILITY ) );
-  if( usesRotwkRules() )
-  {
     getObject()->setModelConditionState( MODELCONDITION_PREPARING );
     if (data->m_unpackTime == 0 || (m_noTargetCommand && data->m_skipPackingWithNoTarget))
     {
       applyAbilityConditions(TRUE);
       onStartWindup();
     }
-  }
 
   startPreparationSound();
 }
@@ -1460,8 +1447,7 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
   Object *object = getObject();
 
   traceRetailWeaponAbility(*this, object, spTemplate, "trigger", 0);
-  if( usesRotwkRules() )
-    applyRotwkTrigger();
+  applyRotwkTrigger();
 
   //Award experience to units for triggering the ability (optional and ini specified).
   //NOTE: Be aware of persistent abilities that call trigger over and over again!
@@ -1630,7 +1616,7 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
       }
 
 			Team* newTeam = object->getControllingPlayer()->getDefaultTeam();
-			const Bool retailFlag = RetailFileLayers::enabled() && target->isKindOf(KINDOF_CAPTUREFLAG);
+			const Bool retailFlag = target->isKindOf(KINDOF_CAPTUREFLAG);
 			if (retailFlag)
 			{
 				target->setRetailCaptorID(INVALID_ID);
@@ -2073,7 +2059,7 @@ Bool SpecialAbilityUpdate::needToFace() const
   if ( !data->m_needToFaceTarget )
     return false;
 
-  if( usesRotwkRules() && ( data->m_ignoreFacingCheck || data->m_instant ) )
+  if( ( data->m_ignoreFacingCheck || data->m_instant ) )
     return false;
 
 	//Return true if we haven't initiated facing or if we haven't completed it.
@@ -2155,8 +2141,7 @@ Object* SpecialAbilityUpdate::findSpecialObjectWithProducerID( const Object *tar
 void SpecialAbilityUpdate::endPreparation()
 {
 	getObject()->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_USING_ABILITY ) );
-	if( usesRotwkRules() )
-		getObject()->clearModelConditionState( MODELCONDITION_PREPARING );
+	getObject()->clearModelConditionState( MODELCONDITION_PREPARING );
 	TheGameLogic->stopLoopingSound( m_prepSoundLoop.getPlayingHandle() );
 
 	// Based on the special that we just finished preparing (either by failure or success),
@@ -2199,8 +2184,7 @@ void SpecialAbilityUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (usesRotwkRules())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void SpecialAbilityUpdate::crcRetailAbilityPhase(Xfer* xfer)
@@ -2243,7 +2227,7 @@ void SpecialAbilityUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 void SpecialAbilityUpdate::xfer( Xfer *xfer )
 {
 
-	const XferVersion currentVersion = usesRotwkRules() ? 3 : 1;
+	const XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2303,8 +2287,7 @@ void SpecialAbilityUpdate::xfer( Xfer *xfer )
 		xfer->xferInt(&m_timedCondition);
 		xfer->xferUnsignedInt(&m_timedConditionEndFrame);
 	}
-	if (usesRotwkRules())
-		xferRetailBlocks(xfer, version >= 3);
+	xferRetailBlocks(xfer, version >= 3);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2316,16 +2299,11 @@ void SpecialAbilityUpdate::loadPostProcess()
 	// extend base class
 	UpdateModule::loadPostProcess();
 
-	if (usesRotwkRules() && m_active && !m_withinStartAbilityRange && m_rotwkConditions.any())
+	if (m_active && !m_withinStartAbilityRange && m_rotwkConditions.any())
 	{
 		getObject()->clearModelConditionFlags(m_rotwkConditions);
 		m_rotwkConditions.clear();
 	}
-}
-
-Bool SpecialAbilityUpdate::usesRotwkRules()
-{
-	return RetailFileLayers::enabled();
 }
 
 UnsignedInt SpecialAbilityUpdate::abilityConditionsOf( const Object *obj )
@@ -2345,8 +2323,6 @@ Bool SpecialAbilityUpdate::isPersistentAbility(Bool afterZeroPreparation) const
 		return FALSE;
 	if( data->m_persistentPrepFrames == 0 )
 		return FALSE;
-	if( !usesRotwkRules() )
-		return TRUE;
 	return AbilityRules::repeatsTrigger( TRUE, m_rotwkTriggers, data->m_persistentCount );
 }
 
@@ -2404,8 +2380,6 @@ void SpecialAbilityUpdate::updateTimedCondition()
 
 Bool SpecialAbilityUpdate::beginHold()
 {
-	if( !usesRotwkRules() )
-		return FALSE;
 	m_holdFrames = holdFramesAfterTrigger();
 	traceRetailWeaponAbility(*this, getObject(), getTemplate(), "hold", m_holdFrames);
 	if( m_holdFrames == 0 )
@@ -2508,7 +2482,5 @@ UnsignedInt SpecialAbilityUpdate::secondsToFrames( Real seconds )
 
 DisabledMaskType SpecialAbilityUpdate::getDisabledTypesToProcess() const
 {
-	return RetailFileLayers::enabled()
-		? MAKE_DISABLED_MASK( DISABLED_HELD )
-		: SpecialPowerUpdateModule::getDisabledTypesToProcess();
+	return MAKE_DISABLED_MASK( DISABLED_HELD );
 }

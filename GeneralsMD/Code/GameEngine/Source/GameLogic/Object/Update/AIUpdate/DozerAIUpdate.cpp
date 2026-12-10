@@ -39,7 +39,6 @@
 #include "Common/Player.h"
 #include "Common/Money.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RandomValue.h"
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
@@ -70,7 +69,7 @@ static const Real MIN_ACTION_TOLERANCE = 70.0f;
 
 static Bool usesRetailBuilder(const AIUpdateInterface* ai)
 {
-	return RetailFileLayers::enabled() && !ai->getWorkerAIInterface();
+	return !ai->getWorkerAIInterface();
 }
 
 static Bool isAtDozerActionPosition(const Object* dozer, const Coord3D* goal)
@@ -257,7 +256,7 @@ StateReturnType DozerActionPickActionPosState::update()
 	machine->setGoalObject( goalObject );
 	machine->setGoalPosition( &goalPos );
 	ai->ignoreObstacle(goalObject);
-	if (RetailFileLayers::enabled() && m_task == DOZER_TASK_REPAIR && isAtDozerActionPosition(dozer, &goalPos))
+	if (m_task == DOZER_TASK_REPAIR && isAtDozerActionPosition(dozer, &goalPos))
 	{
 		const AICommandParms idle(AICMD_IDLE, CMD_FROM_AI);
 		ai->AIUpdateInterface::aiDoCommand(&idle);
@@ -325,7 +324,7 @@ void DozerActionMoveToActionPosState::loadPostProcess()
 
 static Bool claimConstructionSite( Object *dozer, Object *site )
 {
-	if( !RetailFileLayers::enabled() || site->getConstructionPercent() > 0.0f )
+	if( site->getConstructionPercent() > 0.0f )
 		return TRUE;
 
 	Player *owner = site->getControllingPlayer();
@@ -495,7 +494,7 @@ void DozerActionDoActionState::crc( Xfer *xfer )
 void DozerActionDoActionState::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -680,7 +679,7 @@ StateReturnType DozerActionDoActionState::update()
 		//---------------------------------------------------------------------------------------------
 		case DOZER_TASK_BUILD:
 		{
-			if( RetailFileLayers::enabled() && goalObject->isEffectivelyDead() )
+			if( goalObject->isEffectivelyDead() )
 				return STATE_FAILURE;
 
 			//GS Moved this inside Build, since you are allowed to Repair things that are not your player (canRepairObject handles it)
@@ -704,7 +703,7 @@ StateReturnType DozerActionDoActionState::update()
 			{
 				if( ai->isIdle() )
 				{
-					const Bool delegated = RetailFileLayers::enabled() && GettingBuiltBehavior::takeOverConstruction(*goalObject);
+					const Bool delegated = GettingBuiltBehavior::takeOverConstruction(*goalObject);
 					if (delegated && !usesRetailBuilder(ai))
 						return STATE_SUCCESS;
 					dozerAI->setBuildSubTask( DOZER_DO_BUILD_AT_DOCK );
@@ -720,7 +719,7 @@ StateReturnType DozerActionDoActionState::update()
 			// only do the build if we've moved into the dock position
 			if( dozerAI->getBuildSubTask() == DOZER_DO_BUILD_AT_DOCK )
 			{
-				if (m_builderInside && RetailFileLayers::enabled())
+				if (m_builderInside)
 				{
 					if (!goalObject->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 					{
@@ -759,7 +758,7 @@ StateReturnType DozerActionDoActionState::update()
 				// since we've just actually contributed a "piece" to this building, we'll say that
 				// we are now the producer and the builder
 				//
-				if (!RetailFileLayers::enabled() || !GettingBuiltBehavior::isAuthoredWorker(*goalObject, *dozer))
+				if (!GettingBuiltBehavior::isAuthoredWorker(*goalObject, *dozer))
 					goalObject->setProducer(dozer);
 				goalObject->setBuilder( dozer );
 
@@ -781,9 +780,6 @@ StateReturnType DozerActionDoActionState::update()
 
 					// set the construction at the 100% enum value
 					goalObject->setConstructionPercent( CONSTRUCTION_COMPLETE );
-
-					if( !RetailFileLayers::enabled() )
-						body->evaluateVisualCondition();
 
 					// this object now has energy influence in the player
 					Player *player = goalObject->getControllingPlayer();
@@ -840,10 +836,6 @@ StateReturnType DozerActionDoActionState::update()
 						AudioEventRTS audio = *dozer->getTemplate()->getVoiceTaskComplete();
 						audio.setObjectID(dozer->getID());
 						TheGameLogic->playSound(audio);
-
-						if (!RetailFileLayers::enabled())
-							TheGameLogic->createRadarEvent(*goalObject->getPosition(), RADAR_EVENT_CONSTRUCTION);
-
 					}
 
 					// this will allow us to exit the state machine with success
@@ -1067,7 +1059,7 @@ void DozerActionStateMachine::crc( Xfer *xfer )
 void DozerActionStateMachine::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -1672,7 +1664,6 @@ void DozerAIUpdateModuleData::buildFieldParse( MultiIniFieldParse& p)
 	};
 
   p.add( dataFieldParse );
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] = {
 			{ "SpecialContactPoints", ThingTemplate::parseContactPointFlags, nullptr,
@@ -1840,7 +1831,7 @@ UpdateSleepTime DozerAIUpdate::update()
 	if( getObject()->isEffectivelyDead() )
 	{
 		releaseConstructionQueue();
-		if( RetailFileLayers::enabled() && getCurrentTask() != DOZER_TASK_INVALID )
+		if( getCurrentTask() != DOZER_TASK_INVALID )
 			m_dozerMachine->resetToDefaultState();
 		return UPDATE_SLEEP_NONE;
 	}
@@ -1864,7 +1855,7 @@ UpdateSleepTime DozerAIUpdate::update()
 			invalidTask = TRUE;
 		else if (currentTask == DOZER_TASK_BUILD && targetObject == nullptr)
 			invalidTask = TRUE;
-		else if( currentTask == DOZER_TASK_BUILD && RetailFileLayers::enabled() &&
+		else if( currentTask == DOZER_TASK_BUILD &&
 				( !targetObject || targetObject->isEffectivelyDead() ||
 				  targetObject->getControllingPlayer() != getObject()->getControllingPlayer() ) )
 			invalidTask = TRUE;
@@ -1934,7 +1925,7 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 		Bool dozerIsAI = owningPlayer->getPlayerType() == PLAYER_COMPUTER;
 		if( dozerIsAI )
 		{
-			if (RetailFileLayers::enabled() && TheBuildAssistant->canMakeUnit(getObject(), what, allowReplacement) != CANMAKE_OK)
+			if (TheBuildAssistant->canMakeUnit(getObject(), what, allowReplacement) != CANMAKE_OK)
 				return nullptr;
 		}
 		else
@@ -1950,7 +1941,7 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 																										 BuildAssistant::CLEAR_PATH |
 																										 BuildAssistant::NO_OBJECT_OVERLAP |
 																										 BuildAssistant::SHROUD_REVEALED |
-																										 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS : 0 ),
+																										 ( BuildAssistant::IGNORE_HIDDEN_OBJECTS ),
 											 getObject(), nullptr, replacedSite ) != LBC_OK )
 				return nullptr;
 
@@ -1986,8 +1977,7 @@ Object* DozerAIUpdate::placeConstruction(const ThingTemplate* what, const Coord3
 		Money *money = owningPlayer->getMoney();
 
 		const UnsignedInt paid = money->withdraw(what->calcCostToBuild(owningPlayer));
-		if (RetailFileLayers::enabled())
-			obj->setConstructionCostPaid(paid);
+		obj->setConstructionCostPaid(paid);
 
 	}
 
@@ -2196,7 +2186,7 @@ void DozerAIUpdate::privateResumeConstruction( Object *obj, CommandSourceType cm
 //-------------------------------------------------------------------------------------------------
 /*static*/ Bool DozerAIUpdate::findGoodBuildOrRepairPosition(const Object* me, const Object* target, Coord3D& positionOut)
 {
-	if (RetailFileLayers::enabled() && findRetailBuildContact(*me, *target, positionOut))
+	if (findRetailBuildContact(*me, *target, positionOut))
 		return TRUE;
 
 	// The place we go to build or repair is the closest spot from us to them
@@ -2812,11 +2802,11 @@ void DozerAIUpdate::aiDoCommand(const AICommandParms* parms)
 		// --------------------------------------------------------------------------------------------
 		case AICMD_REPAIR:
 		{
-			const Bool powerOrder = RetailFileLayers::enabled() && parms->m_intValue != 0;
+			const Bool powerOrder = parms->m_intValue != 0;
 			const Bool allowed = powerOrder
 				? RepairSpecialPower::canRepairTarget(getObject(), parms->m_obj, parms->m_cmdSource)
 				: TheActionManager->canRepairObject(getObject(), parms->m_obj, parms->m_cmdSource);
-			if( RetailFileLayers::enabled() && !allowed )
+			if( !allowed )
 				break;
 
 			// if we have no task right now, go idle so we can immediately respond to this

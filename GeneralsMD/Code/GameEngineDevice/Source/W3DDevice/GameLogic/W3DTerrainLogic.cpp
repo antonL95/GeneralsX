@@ -28,7 +28,6 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "Common/GameMemory.h"
-#include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameLogic/W3DTerrainLogic.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
@@ -169,7 +168,7 @@ Bool W3DTerrainLogic::loadMap( AsciiString filename , Bool query )
 		m_boundaries = terrainHeightMap->getAllBoundaries();
 		m_activeBoundary = 0;
 
-		if (!query && RetailFileLayers::enabled())
+		if (!query)
 		{
 			Region3D extent{};
 			getMaximumPathfindExtent(&extent);

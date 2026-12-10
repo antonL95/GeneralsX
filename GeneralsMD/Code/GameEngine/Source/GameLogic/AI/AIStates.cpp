@@ -39,7 +39,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameClient/RetailClientAudio.h"
 #include "Common/Team.h"
@@ -764,9 +763,9 @@ void AIStateMachine::crc( Xfer *xfer )
 	const AIUpdateInterface* ai = getOwner()->getAI();
 	if (ai && ai->isFollowingRetailGroupRoute())
 		this->xfer(xfer);
-	else if (RetailFileLayers::enabled() && getCurrentStateID() == AI_GUARD_RETALIATE)
+	else if (getCurrentStateID() == AI_GUARD_RETALIATE)
 		xfer->xferSnapshot(internalGetState(AI_GUARD_RETALIATE));
-	else if (RetailFileLayers::enabled() && getCurrentStateID() == AI_GUARD_TUNNEL_NETWORK)
+	else if (getCurrentStateID() == AI_GUARD_TUNNEL_NETWORK)
 		xfer->xferSnapshot(internalGetState(AI_GUARD_TUNNEL_NETWORK));
 	else
 		StateMachine::crc(xfer);
@@ -777,7 +776,7 @@ void AIStateMachine::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void AIStateMachine::xfer( Xfer *xfer )
 {
-  XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -834,21 +833,18 @@ void AIStateMachine::xfer( Xfer *xfer )
 	}
 
 	xfer->xferUnsignedInt(&m_temporaryStateFramEnd);
-	if (RetailFileLayers::enabled())
-	{
-		RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
-			{ "temp-state-locked", [this](Xfer* block) { block->xferBool(&m_temporaryStateLocked); },
-				[this] { m_temporaryStateLocked = FALSE; } },
-			{ "temp-state-primary-goal", [this](Xfer* block) {
-					block->xferBool(&m_primaryGoalSaved);
-					block->xferObjectID(&m_primaryGoalObjectID);
-					block->xferCoord3D(&m_primaryGoalPosition);
-				},
-				[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } },
-			{ "temp-state-held", [this](Xfer* block) { block->xferUnsignedInt(&m_temporaryStateHeldUntil); },
-				[this] { m_temporaryStateHeldUntil = 0; } }
-		});
-	}
+	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
+		{ "temp-state-locked", [this](Xfer* block) { block->xferBool(&m_temporaryStateLocked); },
+			[this] { m_temporaryStateLocked = FALSE; } },
+		{ "temp-state-primary-goal", [this](Xfer* block) {
+				block->xferBool(&m_primaryGoalSaved);
+				block->xferObjectID(&m_primaryGoalObjectID);
+				block->xferCoord3D(&m_primaryGoalPosition);
+			},
+			[this] { m_primaryGoalSaved = FALSE; m_primaryGoalObjectID = INVALID_ID; m_primaryGoalPosition.zero(); } },
+		{ "temp-state-held", [this](Xfer* block) { block->xferUnsignedInt(&m_temporaryStateHeldUntil); },
+			[this] { m_temporaryStateHeldUntil = 0; } }
+	});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -939,7 +935,7 @@ StateReturnType AIStateMachine::updateStateMachine()
 			m_temporaryStateLocked = FALSE;
 			m_temporaryStateHeldUntil = 0;
 			resumePrimaryAfter(temporaryState->getID());
-			if (RetailFileLayers::enabled() && temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
+			if (temporaryState->getID() == AI_MOVE_OUT_OF_THE_WAY &&
 				getCurrentStateID() == AI_MOVE_TO)
 			{
 				static_cast<AIMoveToState*>(internalGetState(AI_MOVE_TO))->resumeAfterYield();
@@ -1508,7 +1504,7 @@ StateReturnType AIIdleState::onEnter()
 
 	m_inited = true;
 
-	if (RetailFileLayers::enabled() && obj->getTemplate()->shouldClearShotsOnIdle())
+	if (obj->getTemplate()->shouldClearShotsOnIdle())
 		obj->clearFiringTrackerConsecutiveShots();
 
 	// reset the idle countdown so that we don't do expensive checks too often,
@@ -1777,7 +1773,7 @@ Bool AIInternalMoveToState::getAdjustsDestination() const
 	if (ai && !ai->isAllowedToAdjustDestination())
 		return false;
 
-	if (RetailFileLayers::enabled() && HordeContain::get(obj->getContainedBy()))
+	if (HordeContain::get(obj->getContainedBy()))
 		return false;
 
 	return m_adjustDestinations;
@@ -2910,7 +2906,7 @@ Bool AIAttackApproachTargetState::computePath()
 		m_waitingForPath = true;
 
 		Coord3D pos;
-		if (RetailFileLayers::enabled() && weapon->isContactWeapon() &&
+		if (weapon->isContactWeapon() &&
 			source->getLayer() == LAYER_WALL && victim->getLayer() == LAYER_GROUND)
 		{
 			const auto* siege = SiegeAIUpdate::find(victim);
@@ -3038,7 +3034,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 		}
 		if (weapon->isWithinAttackRange(source, victim))
 		{
-			if (RetailFileLayers::enabled() && weapon->isContactWeapon() &&
+			if (weapon->isContactWeapon() &&
 				source->getLayer() == LAYER_WALL && victim->getLayer() == LAYER_GROUND)
 			{
 				updateMeleeAttacking(source, weapon, TRUE);
@@ -3069,7 +3065,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 			{
 				if (ai->getLastCommandSource() == CMD_FROM_AI && !ai->isAllowedToChase() && !stances)
 				{
-					if (!weapon->isContactWeapon() && !(RetailFileLayers::enabled() && weapon->isChaseWeapon()))
+					if (!weapon->isContactWeapon() && !(weapon->isChaseWeapon()))
 					{
 						return STATE_FAILURE;
 					}
@@ -3776,7 +3772,7 @@ void AIFollowPathState::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void AIFollowPathState::xfer( Xfer *xfer )
 {
-  XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -3787,13 +3783,10 @@ void AIFollowPathState::xfer( Xfer *xfer )
 	xfer->xferBool(&m_adjustFinalOverride);
 	if (getID() == AI_FOLLOW_FORMATION_PATH && xfer->getXferMode() == XFER_LOAD)
 		getMachineOwner()->getAI()->friend_setCurrentGoalPathIndex(m_index);
-	if (RetailFileLayers::enabled())
-	{
-		RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
-			{ "group-route-retries", [this](Xfer* x) { x->xferInt(&m_retryCount); },
-				[this] { m_retryCount = 10; } }
-		});
-	}
+	RetailSaveBlocks::transferSection<Xfer>(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
+		{ "group-route-retries", [this](Xfer* x) { x->xferInt(&m_retryCount); },
+			[this] { m_retryCount = 10; } }
+	});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4163,8 +4156,7 @@ AIAttackMoveToState::~AIAttackMoveToState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackMoveToState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_attackMoveMachine);
+	xfer->xferSnapshot(m_attackMoveMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4298,7 +4290,7 @@ StateReturnType AIAttackMoveToState::update()
 			sqr(owner->getPosition()->y - m_pathGoalPosition.y) : 0.0f;
 		if (m_retryCount < 1 || distSqr < sqr(static_cast<float>(ATTACK_CLOSE_ENOUGH_CELLS) * PATHFIND_CELL_SIZE_F))
 		{
-			if (RetailFileLayers::enabled() && ai->hasRetailPlannerAdvance())
+			if (ai->hasRetailPlannerAdvance())
 			{
 				const Coord3D delta = *getMachineGoalPosition() - *owner->getPosition();
 				if (ret == STATE_FAILURE || sqr(delta.x) + sqr(delta.y) > sqr(3 * PATHFIND_CELL_SIZE_F))
@@ -4702,7 +4694,7 @@ StateReturnType AIFollowWaypointPathState::onEnter()
 				m_groupOffset.y *= scale;
 			}
 		}
-		if (RetailFileLayers::enabled() && obj->getFormationID() != NO_FORMATION_ID)
+		if (obj->getFormationID() != NO_FORMATION_ID)
 			obj->getFormationOffset(&m_groupOffset);
 	}
 	if (m_currentWaypoint==nullptr && m_moveAsGroup) {
@@ -5034,8 +5026,7 @@ AIAttackFollowWaypointPathState::~AIAttackFollowWaypointPathState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackFollowWaypointPathState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_attackFollowMachine);
+	xfer->xferSnapshot(m_attackFollowMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5323,7 +5314,7 @@ void AIWanderInPlaceState::loadPostProcess()
 static Coord3D chooseWanderGoal(const AIUpdateInterface* ai, const Coord3D& origin)
 {
 	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
-	const Bool burning = locomotor && RetailFileLayers::enabled() &&
+	const Bool burning = locomotor &&
 		ai->getCurLocomotorSetType() == LOCOMOTORSET_BURNINGDEATH;
 	const Real radius = locomotor ? (burning ? locomotor->getBurningDeathRadius() :
 		locomotor->getWanderAboutPointRadius()) : 3 * PATHFIND_CELL_SIZE_F;
@@ -5999,10 +5990,9 @@ void AIAttackFireWeaponState::onExit( StateExitType status )
 	// leaving us thinking we're still "pre attacking". cancel this state
 	// to avoid confusion. (srj)
 	Weapon* weapon = obj->getCurrentWeapon();
-	if (weapon && (RetailFileLayers::enabled() || weapon->getStatus() == PRE_ATTACK))
+	if (weapon)
 		weapon->setPreAttackFinishedFrame(0);
-	if (RetailFileLayers::enabled())
-		obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_AIMING_WEAPON));
+	obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_AIMING_WEAPON));
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -6065,7 +6055,6 @@ AIAttackState::~AIAttackState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
 	{
 		xfer->xferObjectID(&m_targetHordeID);
 		Int slot = getEntryWeaponLockSlot();
@@ -6089,7 +6078,7 @@ Int AIAttackState::getEntryWeaponLockSlot() const
 
 void AIAttackState::xfer( Xfer *xfer )
 {
-  XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+  XferVersion currentVersion = 3;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -6172,8 +6161,7 @@ Bool AIAttackState::chooseWeapon()
 	AIUpdateInterface *ai = source->getAI();
 
 	WeaponChoiceCriteria criteria = PREFER_MOST_DAMAGE;
-	if (RetailFileLayers::enabled())
-		criteria = dynamic_cast<const GiantBirdAIUpdate*>(ai) ? PREFER_GRAB_OVER_DAMAGE : USE_WEAPONSET_DEFAULT_CRITERIA;
+	criteria = dynamic_cast<const GiantBirdAIUpdate*>(ai) ? PREFER_GRAB_OVER_DAMAGE : USE_WEAPONSET_DEFAULT_CRITERIA;
 	const Bool found = source->chooseBestWeaponForTarget(victim, criteria, ai->getLastCommandSource());
 
 	// Check if we need to update because of the weapon choice switch.
@@ -6288,7 +6276,7 @@ StateReturnType AIAttackState::onEnter()
 	{
 		source->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_IS_ATTACKING ) );
 		source->setModelConditionState( MODELCONDITION_ATTACKING );
-		if (RetailFileLayers::enabled() && curWeapon)
+		if (curWeapon)
 		{
 			AudioEventRTS voice = curWeapon->getTemplate()->getOverrideVoiceEnterStateAttackSound();
 			if (!TheAudio->isValidAudioEvent(&voice))
@@ -6501,7 +6489,7 @@ void AIAttackState::onExit( StateExitType status )
 	obj->clearModelConditionState( MODELCONDITION_ATTACKING );
 
 	const Weapon* weapon = obj->getCurrentWeapon();
-	if (RetailFileLayers::enabled() && weapon && weapon->getTemplate()->shouldLockWhenUsing())
+	if (weapon && weapon->getTemplate()->shouldLockWhenUsing())
 		obj->releaseWeaponLock(LOCKED_TEMPORARILY);
 
 	obj->clearLeechRangeModeForAllWeapons();
@@ -6596,8 +6584,7 @@ AIAttackSquadState::~AIAttackSquadState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackSquadState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_attackSquadMachine);
+	xfer->xferSnapshot(m_attackSquadMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -7025,7 +7012,7 @@ StateReturnType AIEnterState::onEnter()
 			return STATE_FAILURE;
 
 		ContainModuleInterface* contain = goal->getContain();
-		if (const auto* tunnel = RetailFileLayers::enabled() ? TunnelContain::find(goal) : nullptr)
+		if (const auto* tunnel = TunnelContain::find(goal))
 			m_goalPosition = tunnel->getEntryPosition();
 		else
 		{
@@ -7130,7 +7117,7 @@ StateReturnType AIEnterState::update()
 	if (const UnsignedInt waitUntil = obj->getAI()->getApproachWaitUntil(); waitUntil != 0)
 		return TheGameLogic->getFrame() > waitUntil ? STATE_FAILURE : STATE_CONTINUE;
 	Object* goal = getMachineGoalObject();
-	const auto* tunnel = RetailFileLayers::enabled() ? TunnelContain::find(goal) : nullptr;
+	const auto* tunnel = TunnelContain::find(goal);
 	if (goal)
 	{
 		// if our goal is contained by something else, give up. this is for the following bug:
@@ -7487,8 +7474,7 @@ AsciiString AIGuardState::getName(  ) const
 // ------------------------------------------------------------------------------------------------
 void AIGuardState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_guardMachine);
+	xfer->xferSnapshot(m_guardMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -7640,8 +7626,7 @@ AsciiString AIGuardRetaliateState::getName(  ) const
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_guardRetaliateMachine);
+	xfer->xferSnapshot(m_guardRetaliateMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -7772,8 +7757,7 @@ AsciiString AITunnelNetworkGuardState::getName(  ) const
 // ------------------------------------------------------------------------------------------------
 void AITunnelNetworkGuardState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_guardMachine);
+	xfer->xferSnapshot(m_guardMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -7900,8 +7884,7 @@ AIHuntState::~AIHuntState()
 // ------------------------------------------------------------------------------------------------
 void AIHuntState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_huntMachine);
+	xfer->xferSnapshot(m_huntMachine);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -8109,8 +8092,7 @@ AIAttackAreaState::~AIAttackAreaState()
 // ------------------------------------------------------------------------------------------------
 void AIAttackAreaState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xfer->xferSnapshot(m_attackMachine);
+	xfer->xferSnapshot(m_attackMachine);
 }
 
 // ------------------------------------------------------------------------------------------------

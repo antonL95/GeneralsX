@@ -6,7 +6,6 @@
 
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
@@ -161,7 +160,7 @@ void W3DStreakDraw::updateLine()
 
 void W3DStreakDraw::reactToTransformChange(const Matrix3D*, const Coord3D*, Real)
 {
-	if (m_points.empty() || !RetailFileLayers::enabled())
+	if (m_points.empty())
 		return;
 
 	const Drawable* draw = getDrawable();

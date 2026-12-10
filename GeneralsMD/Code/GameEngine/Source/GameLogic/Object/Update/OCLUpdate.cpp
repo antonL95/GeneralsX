@@ -32,7 +32,6 @@
 
 #include "Common/RandomValue.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
@@ -100,7 +99,6 @@ OCLUpdateModuleData::OCLUpdateModuleData()
 	};
   p.add(dataFieldParse);
 
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -132,7 +130,7 @@ OCLUpdate::~OCLUpdate()
 UpdateSleepTime OCLUpdate::update()
 {
 	const OCLUpdateModuleData* data = getOCLUpdateModuleData();
-	const Int amount = RetailFileLayers::enabled() ? data->m_amount : 0;
+	const Int amount = data->m_amount;
 	if (amount > 0 && m_creationCount >= amount)
 		return UPDATE_SLEEP_FOREVER;
 
@@ -308,7 +306,7 @@ void OCLUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

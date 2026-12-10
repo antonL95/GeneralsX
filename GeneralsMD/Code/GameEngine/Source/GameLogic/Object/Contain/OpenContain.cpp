@@ -54,7 +54,6 @@
 #include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Module/OpenContain.h"
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -200,7 +199,6 @@ void OpenContain::assignPassengerBone(const Object* passenger)
 	};
   p.add(dataFieldParse);
 	p.add(DieMuxData::getFieldParse(), offsetof( OpenContainModuleData, m_dieMuxData ));
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -419,7 +417,7 @@ void OpenContain::addToContain(Object* rider, [[maybe_unused]] Bool validateAdmi
 		return;
 	}
 
-	if (RetailFileLayers::enabled() && validateAdmission && !isHordeContain() &&
+	if (validateAdmission && !isHordeContain() &&
 		getOpenContainModuleData()->m_hasPassengerFilter && !isValidContainerFor(rider, TRUE))
 		return;
 
@@ -495,7 +493,7 @@ void OpenContain::addToContainList( Object *rider )
 {
 	m_containList.push_back(rider);
 	m_containListSize++;
-	if (RetailFileLayers::enabled() && !isHordeContain())
+	if (!isHordeContain())
 		assignPassengerBone(rider);
 	if( rider->isKindOf( KINDOF_STEALTH_GARRISON ) )
 	{
@@ -938,7 +936,7 @@ void OpenContain::onContaining( Object *rider, Bool wasSelected )
 		enterSound.setObjectID(getObject()->getID());
 		TheGameLogic->playSound(enterSound);
 	}
-	if (RetailFileLayers::enabled() && rider && !isHordeContain())
+	if (rider && !isHordeContain())
 	{
 		const ObjectStatusMaskType& status = getOpenContainModuleData()->m_objectStatusOfContained;
 		if (status.any())
@@ -955,7 +953,7 @@ void OpenContain::onContaining( Object *rider, Bool wasSelected )
 
 void OpenContain::onRemoving( Object *rider)
 {
-	if (RetailFileLayers::enabled() && rider && !isHordeContain())
+	if (rider && !isHordeContain())
 	{
 		std::erase_if(m_passengerBones, [rider](const PassengerBone& attachment) {
 			return attachment.passenger == rider->getID();
@@ -1095,7 +1093,7 @@ void OpenContain::onDie( const DamageInfo * damageInfo )
 		return;
 	}
 
-	if (RetailFileLayers::enabled() && data->m_killPassengersOnDeath && getDamagePercentageToUnits() > 0)
+	if (data->m_killPassengersOnDeath && getDamagePercentageToUnits() > 0)
 	{
 		const ContainedItemsList passengers = m_containList;
 		for (Object* passenger : passengers)
@@ -1140,8 +1138,6 @@ Bool OpenContain::isValidContainerFor(const Object* obj, Bool checkCapacity) con
 {
 	if (!obj)
 		return FALSE;
-	if (!RetailFileLayers::enabled())
-		return allowsPassenger(*obj->getTemplate(), obj->getRelationship(getObject()));
 
 	const OpenContainModuleData* data = getOpenContainModuleData();
 	if (!obj->isAnyKindOf(data->m_allowInsideKindOf) || obj->isAnyKindOf(data->m_forbidInsideKindOf))
@@ -1311,7 +1307,7 @@ void OpenContain::exitObjectViaDoor( Object *exitObj, ExitDoorType exitDoor )
 			physics->setAllowToFall(canFall);
 		}
 	}
-	else if (!RetailFileLayers::enabled() || !exitShipPassengerToShore(exitObj, FALSE))
+	else if (!exitShipPassengerToShore(exitObj, FALSE))
 	{
 		TheAI->pathfinder()->addObjectToPathfindMap( exitObj );
 	}
@@ -1320,7 +1316,7 @@ void OpenContain::exitObjectViaDoor( Object *exitObj, ExitDoorType exitDoor )
 Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 {
 	Object* me = getObject();
-	if (!RetailFileLayers::enabled() || !me || !exitObj || !me->isKindOf(KINDOF_SHIP) || !TheTerrainLogic ||
+	if (!me || !exitObj || !me->isKindOf(KINDOF_SHIP) || !TheTerrainLogic ||
 		!TheTerrainLogic->isUnderwater(me->getPosition()->x, me->getPosition()->y))
 	{
 		return FALSE;
@@ -1496,7 +1492,7 @@ Bool OpenContain::exitShipPassengerToShore(Object* exitObj, Bool quickExit)
 
 Bool OpenContain::findShipLandingPoint(const Object* rider, Coord3D* landPos) const
 {
-	if (!RetailFileLayers::enabled() || !landPos)
+	if (!landPos)
 		return FALSE;
 	const Object* me = getObject();
 	if (!me || !me->isKindOf(KINDOF_SHIP) || !TheTerrainLogic || !TheAI || !TheAI->pathfinder())
@@ -1682,7 +1678,7 @@ void OpenContain::exitObjectInAHurry( Object *exitObj )
 			TheAI->pathfinder()->updateGoal(exitObj, &endPosition, TheTerrainLogic->getLayerForDestination(&endPosition));
 		}
 	}
-	else if (!RetailFileLayers::enabled() || !exitShipPassengerToShore(exitObj, TRUE))
+	else if (!exitShipPassengerToShore(exitObj, TRUE))
 	{
 		TheAI->pathfinder()->addObjectToPathfindMap( exitObj );
 	}
@@ -1760,26 +1756,23 @@ void OpenContain::redeployOccupants()
 //-------------------------------------------------------------------------------------------------
 void OpenContain::putObjAtNextFirePoint( Object *obj )
 {
-	if (RetailFileLayers::enabled())
+	if (!getOpenContainModuleData()->m_passengerBonePrefixes.empty())
+		assignPassengerBone(obj);
+	if (const AsciiString* name = getPassengerBone(obj->getID()))
 	{
-		if (!getOpenContainModuleData()->m_passengerBonePrefixes.empty())
-			assignPassengerBone(obj);
-		if (const AsciiString* name = getPassengerBone(obj->getID()))
+		Coord3D position;
+		Matrix3D bone;
+		getObject()->getSingleLogicalBonePosition(name->str(), &position, &bone);
+		applyBoneSpecificConditionState(obj, getPassengerSeatNumber(*name));
+		if (forcePassengerOrientation() && !isEnclosingContainerFor(obj))
 		{
-			Coord3D position;
-			Matrix3D bone;
-			getObject()->getSingleLogicalBonePosition(name->str(), &position, &bone);
-			applyBoneSpecificConditionState(obj, getPassengerSeatNumber(*name));
-			if (forcePassengerOrientation() && !isEnclosingContainerFor(obj))
-			{
-				obj->setTransformMatrix(&bone);
-				return;
-			}
-			Matrix3D transform = *obj->getTransformMatrix();
-			transform.Set_Translation(Vector3(position.x, position.y, position.z));
-			obj->setTransformMatrix(&transform);
+			obj->setTransformMatrix(&bone);
 			return;
 		}
+		Matrix3D transform = *obj->getTransformMatrix();
+		transform.Set_Translation(Vector3(position.x, position.y, position.z));
+		obj->setTransformMatrix(&transform);
+		return;
 	}
 
 	//
@@ -1807,7 +1800,7 @@ void OpenContain::putObjAtNextFirePoint( Object *obj )
 	//
 	if( m_noFirePointsInArt == TRUE )
 	{
-		if (RetailFileLayers::enabled() && !isEnclosingContainerFor(obj) && forcePassengerOrientation())
+		if (!isEnclosingContainerFor(obj) && forcePassengerOrientation())
 		{
 			obj->setTransformMatrix(getObject()->getTransformMatrix());
 			return;
@@ -1852,7 +1845,7 @@ void OpenContain::putObjAtNextFirePoint( Object *obj )
 	pos.set( vectorPos.X, vectorPos.Y, vectorPos.Z );
 
 	// set the object position
-	if (isEnclosingContainerFor(obj) || (RetailFileLayers::enabled() && !forcePassengerOrientation()))
+	if (isEnclosingContainerFor(obj) || (!forcePassengerOrientation()))
 		obj->setPosition( &pos );
 	else
 		obj->setTransformMatrix(&matrix);
@@ -2193,7 +2186,7 @@ void OpenContain::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled() && !getOpenContainModuleData()->m_passengerBonePrefixes.empty())
+	if (!getOpenContainModuleData()->m_passengerBonePrefixes.empty())
 		xferRetailBlocks(xfer, TRUE);
 
 }
@@ -2232,8 +2225,7 @@ void OpenContain::xfer( Xfer *xfer )
 {
 
 	// version
-	const Bool retail = RetailFileLayers::enabled();
-	XferVersion currentVersion = retail ? 3 : 2;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2398,8 +2390,7 @@ void OpenContain::xfer( Xfer *xfer )
     xfer->xferBool( &m_passengerAllowedToFire );
   }
 
-	if (retail)
-		xferRetailBlocks(xfer, version >= 3);
+	xferRetailBlocks(xfer, version >= 3);
 
 }
 
@@ -2448,14 +2439,14 @@ void OpenContain::loadPostProcess()
 
 		// remove this object from the world if we need to
 		const Bool enclosing = isEnclosingContainerFor(obj) ||
-			(RetailFileLayers::enabled() && us->getEnclosingContainedBy());
+			(us->getEnclosingContainedBy());
 		if (enclosing)
 			addOrRemoveObjFromWorld( obj, FALSE );
 
 		// record in the object who we are contained by
 		obj->friend_setContainedBy( us );
 
-		if (!enclosing && RetailFileLayers::enabled() &&
+		if (!enclosing &&
 			!getOpenContainModuleData()->m_passengerBonePrefixes.empty() && obj->testStatus(OBJECT_STATUS_MASKED))
 		{
 			obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_MASKED));

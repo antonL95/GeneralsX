@@ -6,7 +6,6 @@
 #include <cstdio>
 
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/SpecialPowerINI.h"
@@ -158,7 +157,7 @@ ApplyResult AttributeModifierHelper::apply( Int list, UnsignedInt durationFrames
 		added.push_back(list);
 	if (!added.empty() || !removed.empty())
 		changed(added, std::vector<Int>(removed.begin(), removed.end()));
-	if (result == REFRESHED && RetailFileLayers::enabled() && !TheGlobalData->m_headless)
+	if (result == REFRESHED && !TheGlobalData->m_headless)
 		TheAttributeModifierStore->get(list)->playFX(getObject(), FALSE, TRUE);
 	scheduleWake();
 	return result;
@@ -393,7 +392,7 @@ UpdateSleepTime AttributeModifierHelper::update()
 
 DisabledMaskType AttributeModifierHelper::getDisabledTypesToProcess() const
 {
-	return RetailFileLayers::enabled() ? MAKE_DISABLED_MASK(DISABLED_PARALYZED) : ObjectHelper::getDisabledTypesToProcess();
+	return MAKE_DISABLED_MASK(DISABLED_PARALYZED);
 }
 
 void AttributeModifierHelper::crc( Xfer *xfer )

@@ -52,7 +52,6 @@
 #include "Common/Debug.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
-#include "Common/RetailFileLayers.h"
 
 /**
  * AnimatedCursor - Helper struct for cursor animation (fighter19 pattern)
@@ -511,19 +510,16 @@ void SDL3Mouse::initCursorResources(void)
 					name.resize(dot);
 				if (m_cursorInfo[cursor].numDirections > 1)
 					name += std::to_string(direction);
-				const char* directory = RetailFileLayers::enabled() ? "data/cursors/" : "Data/Cursors/";
+				const char* directory = "data/cursors/";
 				std::string resourcePath = directory + name + extension;
 				if (!explicitExtension && !TheFileSystem->doesFileExist(resourcePath.c_str()))
 					resourcePath.replace(resourcePath.size() - 4, 4, ".cur");
 				CursorTint tint = CursorTint::None;
-				if (RetailFileLayers::enabled())
-				{
-					if (cursor == MOVETO)
-						tint = CursorTint::Green;
-					else if (cursor == ATTACK_OBJECT || cursor == FORCE_ATTACK_OBJECT ||
-						cursor == FORCE_ATTACK_GROUND || cursor == OUTRANGE)
-						tint = CursorTint::Gold;
-				}
+				if (cursor == MOVETO)
+					tint = CursorTint::Green;
+				else if (cursor == ATTACK_OBJECT || cursor == FORCE_ATTACK_OBJECT ||
+					cursor == FORCE_ATTACK_GROUND || cursor == OUTRANGE)
+					tint = CursorTint::Gold;
 				cursorResources[cursor][direction] = loadCursorFromFile(resourcePath.c_str(), tint);
 				DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s\n", resourcePath.c_str()));
 			}
@@ -573,7 +569,7 @@ void SDL3Mouse::setCursor(MouseCursor cursor)
 	else
 	{
 		MouseCursor resourceCursor = cursor;
-		if (RetailFileLayers::enabled() && !cursorResources[cursor][m_directionFrame])
+		if (!cursorResources[cursor][m_directionFrame])
 		{
 			if (cursor == BUILD_PLACEMENT)
 				resourceCursor = MOVETO;
@@ -626,7 +622,7 @@ bool SDL3Mouse::Capture_Layer_Cursor(RetailFX::LayerCursorState &state)
 	if (m_currentCursor != NONE)
 	{
 		auto resource = m_currentCursor;
-		if (RetailFileLayers::enabled() && !cursorResources[resource][m_directionFrame])
+		if (!cursorResources[resource][m_directionFrame])
 		{
 			if (resource == BUILD_PLACEMENT)
 				resource = MOVETO;

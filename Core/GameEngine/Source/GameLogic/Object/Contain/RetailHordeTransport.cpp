@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <vector>
 
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameLogic/AI.h"
@@ -110,7 +109,7 @@ Coord3D transformOffsetToWorld(const Object* container, const Coord3D& offset)
 
 Bool damageRetailHordePassengers(Object* passenger, ObjectID source, Real fraction, DeathType deathType)
 {
-	const HordeContain* horde = RetailFileLayers::enabled() ? HordeContain::get(passenger) : nullptr;
+	const HordeContain* horde = HordeContain::get(passenger);
 	if (!horde)
 		return FALSE;
 
@@ -144,7 +143,7 @@ HordeTransportContain::~HordeTransportContain() = default;
 
 Bool HordeTransportContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
-	if (!RetailFileLayers::enabled() || !rider)
+	if (!rider)
 		return FALSE;
 	return TransportContain::isValidContainerFor(rider, checkCapacity);
 }
@@ -186,22 +185,20 @@ void HordeTransportContain::releaseHordeMembers(Object* rider)
 void HordeTransportContain::containReactToTransformChange()
 {
 	TransportContain::containReactToTransformChange();
-	if (RetailFileLayers::enabled())
-		positionContainedHordes();
+	positionContainedHordes();
 }
 
 UpdateSleepTime HordeTransportContain::update()
 {
 	const UpdateSleepTime result = TransportContain::update();
-	if (RetailFileLayers::enabled())
-		positionContainedHordes();
+	positionContainedHordes();
 	return result;
 }
 
 void HordeTransportContain::onContaining(Object* rider, Bool wasSelected)
 {
 	TransportContain::onContaining(rider, wasSelected);
-	if (!RetailFileLayers::enabled() || !rider)
+	if (!rider)
 		return;
 	if (const HordeContain* horde = HordeContain::get(rider))
 	{
@@ -218,7 +215,7 @@ void HordeTransportContain::onContaining(Object* rider, Bool wasSelected)
 void HordeTransportContain::onRemoving(Object* rider)
 {
 	TransportContain::onRemoving(rider);
-	if (!RetailFileLayers::enabled() || !rider)
+	if (!rider)
 		return;
 	releaseHordeMembers(rider);
 }
@@ -226,7 +223,7 @@ void HordeTransportContain::onRemoving(Object* rider)
 void HordeTransportContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor)
 {
 	TransportContain::exitObjectViaDoor(exitObj, exitDoor);
-	if (!RetailFileLayers::enabled() || !exitObj)
+	if (!exitObj)
 		return;
 	const HordeContain* horde = HordeContain::get(exitObj);
 	if (!horde)
@@ -255,8 +252,7 @@ void HordeTransportContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exit
 
 Bool HordeTransportContain::isPassengerAllowedToFire(ObjectID id) const
 {
-	if (RetailFileLayers::enabled() &&
-		getHordeTransportContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_CAN_ATTACK))
+	if (getHordeTransportContainModuleData()->m_objectStatusOfContained.test(OBJECT_STATUS_CAN_ATTACK))
 		return TRUE;
 	return TransportContain::isPassengerAllowedToFire(id);
 }
@@ -300,7 +296,7 @@ HordeGarrisonContain::~HordeGarrisonContain() = default;
 
 Bool HordeGarrisonContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const
 {
-	if (!RetailFileLayers::enabled() || !obj)
+	if (!obj)
 		return FALSE;
 	const auto* data = getHordeGarrisonContainModuleData();
 	if (checkCapacity && data->m_maxHordeCapacity > 0 && HordeContain::get(obj))
@@ -358,7 +354,7 @@ void HordeGarrisonContain::releaseHordeMembers(Object* obj)
 void HordeGarrisonContain::onContaining(Object* obj, Bool wasSelected)
 {
 	GarrisonContain::onContaining(obj, wasSelected);
-	if (!RetailFileLayers::enabled() || !obj)
+	if (!obj)
 		return;
 	positionHordeAtContainer(obj);
 }
@@ -366,7 +362,7 @@ void HordeGarrisonContain::onContaining(Object* obj, Bool wasSelected)
 void HordeGarrisonContain::onRemoving(Object* obj)
 {
 	GarrisonContain::onRemoving(obj);
-	if (!RetailFileLayers::enabled() || !obj)
+	if (!obj)
 		return;
 	const auto* data = getHordeGarrisonContainModuleData();
 	m_frameExitNotBusy = TheGameLogic->getFrame() + data->m_exitDelay;
@@ -377,11 +373,6 @@ void HordeGarrisonContain::onRemoving(Object* obj)
 
 void HordeGarrisonContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor)
 {
-	if (!RetailFileLayers::enabled())
-	{
-		GarrisonContain::exitObjectViaDoor(exitObj, exitDoor);
-		return;
-	}
 	if (!exitObj || exitObj->getContainedBy() != getObject())
 		return;
 	removeFromContain(exitObj);
@@ -412,8 +403,7 @@ void HordeGarrisonContain::xferRetailBlocks(Xfer* xfer, Bool present)
 void HordeGarrisonContain::crc(Xfer* xfer)
 {
 	GarrisonContain::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void HordeGarrisonContain::xfer(Xfer* xfer)
@@ -421,8 +411,7 @@ void HordeGarrisonContain::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	GarrisonContain::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void HordeGarrisonContain::loadPostProcess()
@@ -459,7 +448,7 @@ void EvacuateDamage::evacuateContainer()
 
 void EvacuateDamage::onDamage(DamageInfo* damageInfo)
 {
-	if (!RetailFileLayers::enabled() || !damageInfo)
+	if (!damageInfo)
 		return;
 	const auto* data = getEvacuateDamageModuleData();
 	if (!data->m_weaponThatCausesEvacuation.isEmpty())
@@ -517,8 +506,7 @@ void EvacuateDamage::xferRetailBlocks(Xfer* xfer, Bool present)
 void EvacuateDamage::crc(Xfer* xfer)
 {
 	DamageModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void EvacuateDamage::xfer(Xfer* xfer)
@@ -526,8 +514,7 @@ void EvacuateDamage::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	DamageModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void EvacuateDamage::loadPostProcess()
@@ -548,7 +535,7 @@ HordeTransportContainDamage::~HordeTransportContainDamage() = default;
 
 void HordeTransportContainDamage::onDamage(DamageInfo* damageInfo)
 {
-	if (!RetailFileLayers::enabled() || !damageInfo || damageInfo->out.m_actualDamageDealt <= 0.0f)
+	if (!damageInfo || damageInfo->out.m_actualDamageDealt <= 0.0f)
 		return;
 	Object* self = getObject();
 	const BodyModuleInterface* body = self ? self->getBodyModule() : nullptr;

@@ -42,7 +42,6 @@
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
 #include "Common/OptionPreferences.h"
-#include "Common/RetailFileLayers.h"
 
 #include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
@@ -589,7 +588,7 @@ void Mouse::parseIni()
 {
 	INI ini;
 	const char* retailMouseIni = "Data\\INI\\Mouse.ini";
-	if (RetailFileLayers::enabled() && TheFileSystem->doesFileExist(retailMouseIni))
+	if (TheFileSystem->doesFileExist(retailMouseIni))
 		ini.load(retailMouseIni, INI_LOAD_OVERWRITE, nullptr);
 	else
 		ini.loadFileDirectory("Data\\INI\\Mouse", INI_LOAD_OVERWRITE, nullptr);
@@ -1672,7 +1671,7 @@ Int Mouse::getCursorIndex(const AsciiString& name)
 		"Patrol",
 	};
 
-	const Int cursorCount = RetailFileLayers::enabled() ? NUM_MOUSE_CURSORS : AXE;
+	const Int cursorCount = NUM_MOUSE_CURSORS;
 	for (Int i = 0; i < cursorCount; ++i)
 	{
 		if (name.compareNoCase(CursorININames[i]) == 0)

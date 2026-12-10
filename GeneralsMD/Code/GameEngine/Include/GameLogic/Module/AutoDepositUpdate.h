@@ -52,7 +52,6 @@
 //-----------------------------------------------------------------------------
 // USER INCLUDES //////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailEconomyRules.h"
 #include "GameLogic/Module/UpdateModule.h"
 //-----------------------------------------------------------------------------
@@ -110,7 +109,6 @@ public:
 			{ nullptr, nullptr, nullptr, 0 }
 		};
     p.add(dataFieldParse);
-		if (RetailFileLayers::enabled())
 		{
 			static const FieldParse retailFields[] =
 			{

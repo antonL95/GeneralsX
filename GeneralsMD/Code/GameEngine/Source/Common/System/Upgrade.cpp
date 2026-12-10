@@ -35,7 +35,6 @@
 #include "Common/ZeroHourUpgradeMaskLayout.h"
 #include <cstdio>
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "Common/SpecialPowerINI.h"
@@ -180,8 +179,7 @@ void UpgradeTemplate::parseDefinition(INI* ini)
 
 	MultiIniFieldParse fields;
 	fields.add(getFieldParse());
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-		fields.add(retailFields);
+	fields.add(retailFields);
 	ini->initFromINIMulti(this, fields);
 }
 
@@ -218,7 +216,7 @@ Int UpgradeTemplate::calcTimeToBuild( Player *player ) const
 #endif
 
 	const Real frames = m_buildTime * static_cast<Real>(LOGICFRAMES_PER_SECOND);
-	if (RetailFileLayers::enabled() && player && frames > 0.0f)
+	if (player && frames > 0.0f)
 		return std::max<Int>(1, static_cast<Int>(frames * RetailSkirmishSpending::brutalFactor(*player, TRUE)));
 	return frames;
 
@@ -229,7 +227,7 @@ Int UpgradeTemplate::calcTimeToBuild( Player *player ) const
 //-------------------------------------------------------------------------------------------------
 Int UpgradeTemplate::calcCostToBuild( Player *player ) const
 {
-	if (RetailFileLayers::enabled() && player)
+	if (player)
 	{
 		const Int cost = static_cast<Int>(m_cost * CostModifierUpgrade::retailUpgradeFactor(*player, *this));
 		return static_cast<Int>(cost * RetailSkirmishSpending::brutalFactor(*player, FALSE));
@@ -558,8 +556,7 @@ void UpgradeCenter::parseUpgradeDefinition( INI *ini )
 	UpgradeTemplate* upgrade = TheUpgradeCenter->findNonConstUpgradeByKey( NAMEKEY(name) );
 	if( upgrade == nullptr )
 	{
-		if ((RetailFileLayers::enabled() || INIAudit::isEnabled()) &&
-			TheUpgradeCenter->m_nextTemplateMaskBit >= UPGRADE_MAX_COUNT)
+		if (TheUpgradeCenter->m_nextTemplateMaskBit >= UPGRADE_MAX_COUNT)
 		{
 			ini->recordSkipped("capacity", "Upgrade");
 			UpgradeTemplate overflow;

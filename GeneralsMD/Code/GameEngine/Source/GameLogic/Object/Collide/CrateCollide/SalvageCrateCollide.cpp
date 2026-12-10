@@ -36,7 +36,6 @@
 #include "Common/MiscAudio.h"
 #include "Common/KindOf.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Player.h"
 #include "Common/Upgrade.h"
 #include "Common/ThingTemplate.h"
@@ -70,58 +69,13 @@ Bool SalvageCrateCollide::isValidToExecute( const Object *other ) const
 	if( ! CrateCollide::isValidToExecute( other ) )
 		return FALSE;
 
-	if (RetailFileLayers::enabled())
-		return !other->isKindOf(KINDOF_STRUCTURE);
-
-	if( ! other->getTemplate()->isKindOf( KINDOF_SALVAGER ) )
-		return FALSE;
-
-	return TRUE;
+	return !other->isKindOf(KINDOF_STRUCTURE);
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 {
-	if (RetailFileLayers::enabled())
-		return executeRetailPickup(other);
-
-	if( eligibleForArmorSet(other) )// No percent chance on this one, if you can get it, you get it.
-	{
-		doArmorSet(other);
-
-		//Play the salvage installation crate pickup sound.
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateSalvage;
-		soundToPlay.setObjectID( other->getID() );
-		TheGameLogic->playSound(soundToPlay);
-	}
-	else if( eligibleForWeaponSet( other ) && testWeaponChance() )
-	{
-		doWeaponSet( other );
-
-		//Play the salvage installation crate pickup sound.
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateSalvage;
-		soundToPlay.setObjectID( other->getID() );
-		TheGameLogic->playSound(soundToPlay);
-
-	}
-	else if( eligibleForLevel( other ) && testLevelChance() )
-	{
-		doLevelGain( other );
-	}
-	else // just assume the testMoneyChance
-	{
-		const auto* data = getSalvageCrateCollideModuleData();
-		const Int money = data->m_minimumMoney == data->m_maximumMoney ? data->m_minimumMoney :
-			GameLogicRandomValue(data->m_minimumMoney, data->m_maximumMoney);
-		doMoney(other, money);
-		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateMoney;
-		soundToPlay.setObjectID( other->getID() );
-		TheGameLogic->playSound(soundToPlay);
-	}
-
-	other->getControllingPlayer()->getAcademyStats()->recordSalvageCollected();
-
-	return TRUE;
+	return executeRetailPickup(other);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -163,118 +117,6 @@ Bool SalvageCrateCollide::executeRetailPickup(Object* other)
 			TheGameLogic->getFrame(), getObject()->getTemplate()->getName().str(), static_cast<unsigned>(getObject()->getID()),
 			other->getTemplate()->getName().str(), static_cast<unsigned>(other->getID()), reward ? reward : "none", money, levels);
 	return TRUE;
-}
-
-Bool SalvageCrateCollide::eligibleForWeaponSet( Object *other )
-{
-	if( other == nullptr )
-		return FALSE;
-
-	// A kindof marks eligibility, and you must not be fully upgraded
-	if( !other->isKindOf(KINDOF_WEAPON_SALVAGER) )
-		return FALSE;
-	if( other->testWeaponSetFlag(WEAPONSET_CRATEUPGRADE_TWO) )
-		return FALSE;
-
-	return TRUE;
-}
-
-// ------------------------------------------------------------------------------------------------
-Bool SalvageCrateCollide::eligibleForArmorSet( Object *other )
-{
-	if( other == nullptr )
-		return FALSE;
-
-	// A kindof marks eligibility, and you must not be fully upgraded
-	if( !other->isKindOf(KINDOF_ARMOR_SALVAGER) )
-		return FALSE;
-	if( other->testArmorSetFlag(ARMORSET_CRATE_UPGRADE_TWO) )
-		return FALSE;
-
-	return TRUE;
-}
-
-// ------------------------------------------------------------------------------------------------
-Bool SalvageCrateCollide::eligibleForLevel( Object *other )
-{
-	if( other == nullptr )
-		return FALSE;
-
-	// Sorry, you are max level
-	if( other->getExperienceTracker()->getVeterancyLevel() == LEVEL_HEROIC )
-		return FALSE;
-
-	// Sorry, you can't gain levels
-	if( !other->getExperienceTracker()->isTrainable() )
-		return FALSE;
-
-	return TRUE;
-}
-
-// ------------------------------------------------------------------------------------------------
-Bool SalvageCrateCollide::testWeaponChance()
-{
-	const SalvageCrateCollideModuleData *md = getSalvageCrateCollideModuleData();
-	if( md->m_weaponChance == 1.0f )
-		return TRUE; // don't waste a random number for a 100%
-
-	Real randomNumber = GameLogicRandomValueReal( 0, 1 );
-	if( randomNumber < md->m_weaponChance )
-		return TRUE;
-
-	return FALSE;
-}
-
-// ------------------------------------------------------------------------------------------------
-Bool SalvageCrateCollide::testLevelChance()
-{
-	const SalvageCrateCollideModuleData *md = getSalvageCrateCollideModuleData();
-	if( md->m_levelChance == 1.0f )
-		return TRUE; // don't waste a random number for a 100%
-
-	Real randomNumber = GameLogicRandomValueReal( 0, 1 );
-	if( randomNumber < md->m_levelChance )
-		return TRUE;
-
-	return FALSE;
-}
-
-// ------------------------------------------------------------------------------------------------
-void SalvageCrateCollide::doWeaponSet( Object *other )
-{
-	if( other->testWeaponSetFlag( WEAPONSET_CRATEUPGRADE_ONE ) )
-	{
-		other->clearWeaponSetFlag( WEAPONSET_CRATEUPGRADE_ONE );
-		other->setWeaponSetFlag( WEAPONSET_CRATEUPGRADE_TWO );
-	}
-	else
-	{
-		other->setWeaponSetFlag( WEAPONSET_CRATEUPGRADE_ONE );
-	}
-}
-
-// ------------------------------------------------------------------------------------------------
-void SalvageCrateCollide::doArmorSet( Object *other )
-{
-	if( other->testArmorSetFlag( ARMORSET_CRATE_UPGRADE_ONE ) )
-	{
-		other->clearArmorSetFlag( ARMORSET_CRATE_UPGRADE_ONE );
-		other->setArmorSetFlag( ARMORSET_CRATE_UPGRADE_TWO );
-
-		other->clearAndSetModelConditionState(MODELCONDITION_ARMORSET_CRATEUPGRADE_ONE, MODELCONDITION_ARMORSET_CRATEUPGRADE_TWO);
-	}
-	else
-	{
-		other->setArmorSetFlag( ARMORSET_CRATE_UPGRADE_ONE );
-
-		other->setModelConditionState(MODELCONDITION_ARMORSET_CRATEUPGRADE_ONE);
-	}
-}
-
-// ------------------------------------------------------------------------------------------------
-void SalvageCrateCollide::doLevelGain( Object *other )
-{
-	other->getExperienceTracker()->gainExpForLevel( 1 );
 }
 
 // ------------------------------------------------------------------------------------------------

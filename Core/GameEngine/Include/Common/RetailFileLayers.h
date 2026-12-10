@@ -9,8 +9,6 @@ class AsciiString;
 
 namespace RetailFileLayers
 {
-	bool enabled();
-	void enable();
 	void setBaseDirectory(const char* path);
 	const AsciiString& baseDirectory();
 	const AsciiString& languageDirectory();

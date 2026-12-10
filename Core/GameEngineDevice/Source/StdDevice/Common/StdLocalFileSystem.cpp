@@ -179,7 +179,7 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 			}
 		}
 		// Traverse path to try and match case-insensitively
-		if (RetailFileLayers::enabled() && path.is_relative())
+		if (path.is_relative())
 			path = "." / path;
 		std::filesystem::path parent = path.parent_path();
 
@@ -372,7 +372,7 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 
 	auto iter = std::filesystem::directory_iterator(fixedDirectory.c_str(), ec);
 
-	if (ec && RetailFileLayers::enabled())
+	if (ec)
 	{
 		fixedDirectory = fixFilenameFromWindowsPath(fixedDirectory.c_str(), File::READ).string();
 		iter = std::filesystem::directory_iterator(fixedDirectory, ec);
@@ -402,8 +402,7 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 			if (existing == filenameList.end()) {
 				filenameList.insert(newFilename);
 			}
-			else if (RetailFileLayers::enabled() &&
-				RetailFileLayers::archiveNameLess(newFilename.str(), existing->str()))
+			else if (RetailFileLayers::archiveNameLess(newFilename.str(), existing->str()))
 			{
 				filenameList.erase(existing);
 				filenameList.insert(newFilename);

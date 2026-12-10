@@ -1,6 +1,5 @@
 #include "W3DDevice/GameClient/RetailEffectInput.h"
 
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/DrawableInfo.h"
@@ -600,7 +599,7 @@ bool drawSortedRetailMesh(void *device, const SortedRetailEffectRun &run,
 	const auto &state = run.state;
 	const auto &effect = run.effect;
 	const auto &range = run.range;
-	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject ||
+	if (!TheTerrainRenderObject ||
 		range.vertexCount == 0 || range.polygonCount == 0 || !state.material || !state.Textures[0])
 		return false;
 
@@ -718,7 +717,7 @@ std::size_t drawSortedRetailMeshes(std::span<const SortedRetailEffectRun> runs)
 bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *secondary,
 	VertexMaterialClass *vertexMaterial, const ShaderClass &shader, const Matrix4x4 &world, DX8PolygonRendererClass &renderer)
 {
-	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject || !diffuse ||
+	if (!TheTerrainRenderObject || !diffuse ||
 		ShaderClass::Is_Backface_Culling_Inverted() || isSkyboxMesh(mesh))
 		return false;
 	auto &model = *mesh.Peek_Model();
@@ -986,8 +985,6 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 
 void prepareRetailMeshPasses()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return;

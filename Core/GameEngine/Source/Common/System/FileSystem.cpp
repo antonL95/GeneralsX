@@ -70,7 +70,7 @@ namespace
 
 	std::array<AsciiString, 2> retailLooseRoots(const char* filename)
 	{
-		if (!RetailFileLayers::enabled() || !filename || filename[0] == '/' ||
+		if (!filename || filename[0] == '/' ||
 			filename[0] == '\\' || strchr(filename, ':'))
 			return {};
 
@@ -214,7 +214,7 @@ void		FileSystem::reset()
 
 void FileSystem::mountRetailMod()
 {
-	if (!RetailFileLayers::enabled() || RetailFileLayers::modMounted())
+	if (RetailFileLayers::modMounted())
 		return;
 	RetailFileLayers::mountMod();
 	if (TheArchiveFileSystem)
@@ -251,27 +251,14 @@ File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize
 	RT_ACCESS_READ("FileSystem.openFile");
 	USE_PERF_TIMER(FileSystem)
 	DrawFileCheck::noteOpen(filename);
-	if (RetailFileLayers::enabled() && instance != 0)
+	if (instance != 0)
 		return nullptr;
 	File *file = nullptr;
 
 	// GeneralsX @bugfix felipebraz 02/10/2026 Allow mod archives (e.g. !*.big, custom SkirmishScripts)
 	// to override stock loose files that otherwise shadow mod contents.
-	const Bool hasModOverride = !RetailFileLayers::enabled() && (TheArchiveFileSystem != nullptr) &&
-	                            !(access & File::WRITE) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename);
 
 	FileInstance remainingInstance = instance;
-
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
-			return TheArchiveFileSystem->openFile( filename, access, remainingInstance, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY );
-		}
-		remainingInstance -= modArchiveCount;
-	}
 
 	if ( TheLocalFileSystem != nullptr )
 	{
@@ -320,7 +307,7 @@ File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize
 	if ( (TheArchiveFileSystem != nullptr) && (file == nullptr) )
 	{
 		// Non-mod (ordinary) archives fallback if mod overrides were active, or all archives if not.
-		ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+		ArchiveFileSystem::ArchiveFilter filter = ArchiveFileSystem::ARCHIVE_FILTER_ALL;
 		file = TheArchiveFileSystem->openFile( filename, 0, remainingInstance, filter );
 	}
 
@@ -334,7 +321,7 @@ File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize
 Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) const
 {
 	USE_PERF_TIMER(FileSystem)
-	if (RetailFileLayers::enabled() && instance != 0)
+	if (instance != 0)
 		return FALSE;
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
@@ -356,25 +343,6 @@ Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) cons
 	FileInstance remainingInstance = instance;
 
 	// GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive existence if an override is active.
-	const Bool hasModOverride = !RetailFileLayers::enabled() && (TheArchiveFileSystem != nullptr) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename);
-
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
-#if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-			{
-				FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-				FileExistMap::mapped_type& value = m_fileExist[filename];
-				value.instanceExists = max(value.instanceExists, requestedInstance);
-			}
-#endif
-			return TRUE;
-		}
-		remainingInstance -= modArchiveCount;
-	}
 
 	if (RetailFileLayers::hasLooseOverride(filename))
 	{
@@ -405,7 +373,7 @@ Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) cons
 		--remainingInstance;
 	}
 
-	ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+	ArchiveFileSystem::ArchiveFilter filter = ArchiveFileSystem::ARCHIVE_FILTER_ALL;
 	if (TheArchiveFileSystem->doesFileExist(filename, remainingInstance, filter))
 	{
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
@@ -434,7 +402,6 @@ Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) cons
 void FileSystem::getFileListInDirectory(const AsciiString& directory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const
 {
 	USE_PERF_TIMER(FileSystem)
-	if (RetailFileLayers::enabled())
 	{
 		for (const auto& root : retailLooseRoots(directory.str()))
 		{
@@ -469,24 +436,12 @@ Bool FileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileInfo, Fi
 		return FALSE;
 	}
 	memset(fileInfo, 0, sizeof(*fileInfo));
-	if (RetailFileLayers::enabled() && instance != 0)
+	if (instance != 0)
 		return FALSE;
 
 	FileInstance remainingInstance = instance;
 
 	// GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive metadata if an override is active.
-	const Bool hasModOverride = !RetailFileLayers::enabled() && (TheArchiveFileSystem != nullptr) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename.str());
-
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename.str(), ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
-			return TheArchiveFileSystem->getFileInfo(filename, fileInfo, remainingInstance, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		}
-		remainingInstance -= modArchiveCount;
-	}
 
 	for (auto path : retailLooseRoots(filename.str()))
 	{
@@ -505,7 +460,7 @@ Bool FileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileInfo, Fi
 		--remainingInstance;
 	}
 
-	ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+	ArchiveFileSystem::ArchiveFilter filter = ArchiveFileSystem::ARCHIVE_FILTER_ALL;
 	if (TheArchiveFileSystem->getFileInfo(filename, fileInfo, remainingInstance, filter)) {
 		return TRUE;
 	}

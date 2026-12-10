@@ -31,7 +31,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/GameLogic.h"
@@ -148,7 +147,7 @@ UpdateSleepTime FireSpreadUpdate::update()
 // but the first (closest).
 //
 			Object* objectToLight = ThePartitionManager->getClosestObject(getObject(), d->m_spreadTryRange, FROM_CENTER_3D, filters);
-			if (!objectToLight && d->m_spreadTryRange > 0.0f && RetailFileLayers::enabled() && TheTerrainLogic && TheAI && TheAI->getAiData()->m_allowForestFires)
+			if (!objectToLight && d->m_spreadTryRange > 0.0f && TheTerrainLogic && TheAI && TheAI->getAiData()->m_allowForestFires)
 				objectToLight = TheTerrainLogic->materializeFlammableMapTree(*me->getPosition(), d->m_spreadTryRange);
 			if( objectToLight )
 			{

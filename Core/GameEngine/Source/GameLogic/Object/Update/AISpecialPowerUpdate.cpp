@@ -9,7 +9,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -1002,8 +1001,6 @@ AISpecialPowerUpdate::~AISpecialPowerUpdate() = default;
 UpdateSleepTime AISpecialPowerUpdate::update()
 {
 	PROFILER_SECTION_NAME("AISpecialPowerUpdate::update");
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	Object* source = getObject();
 	const UpdateSleepTime checkAgain = UPDATE_SLEEP(LOGICFRAMES_PER_SECOND * 2);
 	Player* player = source->getControllingPlayer();

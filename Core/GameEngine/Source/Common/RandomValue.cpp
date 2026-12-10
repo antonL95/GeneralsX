@@ -32,7 +32,6 @@
 #include "Common/RandomValue.h"
 #include "Common/crc.h"
 #include "Common/Debug.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameLogic/GameLogic.h"
@@ -110,21 +109,17 @@ static UnsignedInt (&activeClientRandomSeed())[6]
 	return theVisualSeeds[static_cast<size_t>(activeVisualStream)];
 }
 
-ScopedVisualRandom::ScopedVisualRandom(Bool enabled) : m_previous(activeVisualStream)
+ScopedVisualRandom::ScopedVisualRandom() : m_previous(activeVisualStream)
 {
-	if (enabled)
-		RT_ACCESS_WRITE("RandomValue.visualStream");
-	if (enabled && activeVisualStream == VisualRandomStream::None)
+	RT_ACCESS_WRITE("RandomValue.visualStream");
+	if (activeVisualStream == VisualRandomStream::None)
 		activeVisualStream = VisualRandomStream::General;
 }
 
-ScopedVisualRandom::ScopedVisualRandom(VisualRandomStream stream, Bool enabled) : m_previous(activeVisualStream)
+ScopedVisualRandom::ScopedVisualRandom(VisualRandomStream stream) : m_previous(activeVisualStream)
 {
-	if (enabled)
-	{
-		RT_ACCESS_WRITE("RandomValue.visualStream");
-		activeVisualStream = stream;
-	}
+	RT_ACCESS_WRITE("RandomValue.visualStream");
+	activeVisualStream = stream;
 }
 
 ScopedVisualRandom::~ScopedVisualRandom()
@@ -321,7 +316,7 @@ static UnsignedInt randomValue(UnsignedInt (&seed)[6])
 //
 Int GetGameAudioRandomValue( int lo, int hi, const char *file, int line )
 {
-	if (RetailFileLayers::enabled() && hi >= lo)
+	if (hi >= lo)
 	{
 		const UnsignedInt range = static_cast<UnsignedInt>(hi) - static_cast<UnsignedInt>(lo) + 1u;
 		return range ? static_cast<Int>(static_cast<UnsignedInt>(lo) + retailAudioRandom() % range) : hi;
@@ -349,20 +344,8 @@ Real GetGameAudioRandomValueReal( Real lo, Real hi, const char *file, int line )
 	if (lo >= hi)
 		return hi;
 
-	if (RetailFileLayers::enabled())
-		return static_cast<Real>(static_cast<double>(retailAudioRandom()) *
-			(static_cast<double>(theMultFactor) * (hi - lo)) + lo);
-
-	const Real delta = hi - lo;
-	const Real rval = ((Real)(randomValue(theGameAudioSeed)) * theMultFactor) * delta + lo;
-
-#ifdef DEBUG_RANDOM_AUDIO
-	DEBUG_LOG(( "%d: GetGameAudioRandomValueReal = %f, %s line %d",
-		TheGameLogic->getFrame(), rval, file, line ));
-#endif
-
-	DEBUG_ASSERTCRASH(rval >= lo && rval <= hi, ("Bad random val"));
-	return rval;
+	return static_cast<Real>(static_cast<double>(retailAudioRandom()) *
+		(static_cast<double>(theMultFactor) * (hi - lo)) + lo);
 }
 
 //

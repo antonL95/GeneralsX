@@ -33,7 +33,6 @@
 #include <cmath>
 #include "Common/ModuleFactory.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -61,7 +60,6 @@ void QueueProductionExitUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -113,7 +111,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 		const QueueProductionExitUpdateModuleData* md = getQueueProductionExitUpdateModuleData();
 
 		Real exitAngle = creationObject->getOrientation();
-		if (RetailFileLayers::enabled() && std::isfinite(md->m_placementViewAngle))
+		if (std::isfinite(md->m_placementViewAngle))
 		{
 			Real combined = exitAngle + md->m_placementViewAngle;
 			if (std::isfinite(combined))
@@ -228,7 +226,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType 
 			// Double the destination to keep redguards from stacking.
 			exitPath.push_back(tmp);
 		}
-		if (RetailFileLayers::enabled() && md->m_noExitPath && !m_rallyPointExists)
+		if (md->m_noExitPath && !m_rallyPointExists)
 		{
 			newObj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_IS_LEAVING_FACTORY));
 			if (ai)
@@ -482,8 +480,7 @@ void QueueProductionExitUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 
 }
 
@@ -496,7 +493,7 @@ void QueueProductionExitUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -517,8 +514,7 @@ void QueueProductionExitUpdate::xfer( Xfer *xfer )
 
 	// current burst count
 	xfer->xferUnsignedInt( &m_currentBurstCount );
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 
 }
 

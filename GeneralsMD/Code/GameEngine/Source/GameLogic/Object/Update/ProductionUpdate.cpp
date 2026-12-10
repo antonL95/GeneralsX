@@ -35,7 +35,6 @@
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "GameClient/RetailClientAudio.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
@@ -117,7 +116,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData()
 	m_doorClosingTime = 0;
 	m_constructionCompleteDuration = 0;
 	m_quantityModifiers.clear();
-	m_maxQueueEntries = RetailFileLayers::enabled() ? 20 : 9;
+	m_maxQueueEntries = 20;
 	m_disabledTypesToProcess = MAKE_DISABLED_MASK(DISABLED_HELD);
 }
 
@@ -188,7 +187,6 @@ Bool hasSpeedBonus(const Object& producer, const ProductionUpdateModuleData& dat
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -326,8 +324,7 @@ Bool ProductionUpdate::queueUpgrade( const UpgradeTemplate *upgrade )
 	Player *player = getObject()->getControllingPlayer();
 
 	// sanity check to make sure we can build this upgrade
-	if( (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER || RetailFileLayers::enabled()) &&
-			TheUpgradeCenter->canAffordUpgrade( player, upgrade ) == FALSE )
+	if( TheUpgradeCenter->canAffordUpgrade( player, upgrade ) == FALSE )
 		return FALSE;
 	else if( upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT &&
 					 (getObject()->hasUpgrade( upgrade ) == TRUE ||
@@ -368,11 +365,8 @@ Bool ProductionUpdate::queueUpgrade( const UpgradeTemplate *upgrade )
 	// assign production entry data
 	production->m_type = PRODUCTION_UPGRADE;
 	production->m_upgradeToResearch = upgrade;
-	if (RetailFileLayers::enabled())
-	{
-		production->m_costPaid = cost;
-		getObject()->recordRetailThreatUpgrade(cost, upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT);
-	}
+	production->m_costPaid = cost;
+	getObject()->recordRetailThreatUpgrade(cost, upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT);
 	production->m_productionID = PRODUCTIONID_INVALID;  // not needed for upgrades, you can only have one of
 																	 // this type in the queue
 
@@ -458,8 +452,7 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 	{
 		const Int cost = unitType->calcCostToBuild(player);
 		withdrawn = money->withdraw(cost);
-		if (RetailFileLayers::enabled())
-			costPaid = cost;
+		costPaid = cost;
 	}
 	RetailFeatureTestCommands::recordUnitPurchase(*getObject(), *unitType, withdrawn);
 
@@ -499,9 +492,6 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 
 Bool ProductionUpdate::getUnitPriceOverride(const ThingTemplate* unit, HeroRules::Price& price, const HeroRules::Price* rosterPrice) const
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
-
 	const Object* producer = getObject();
 	const Player* player = producer->getControllingPlayer();
 	const Int hero = HeroRoster::findIndex(player, unit);
@@ -677,9 +667,6 @@ void ProductionUpdate::updateDoors()
 //-------------------------------------------------------------------------------------------------
 const AsciiString* ProductionUpdate::getRetailSpeedBonusLoop(const Object& object, Bool activeOnly)
 {
-	if (!RetailFileLayers::enabled())
-		return nullptr;
-
 	static const NameKeyType key = NAMEKEY("ProductionUpdate");
 	const auto* production = static_cast<const ProductionUpdate*>(object.findUpdateModule(key));
 	if (!production)
@@ -703,7 +690,7 @@ UpdateSleepTime ProductionUpdate::update()
 	UnsignedInt now = TheGameLogic->getFrame();
 	Object *us = getObject();
 
-	if (RetailFileLayers::enabled() && d->m_setBonusModelConditionOnSpeedBonus)
+	if (d->m_setBonusModelConditionOnSpeedBonus)
 	{
 		const Bool hasBonus = hasSpeedBonus(*us, *d);
 		const Bool hadBonus = us->getLogicModelConditions().test(MODELCONDITION_UPGRADE_ECONOMY_BONUS);
@@ -781,13 +768,6 @@ UpdateSleepTime ProductionUpdate::update()
 
 	}
 
-	if (!RetailFileLayers::enabled())
-	{
-		if (advanceProduction(production, player))
-			finishProduction(production, player, now);
-		return UPDATE_SLEEP_NONE;
-	}
-
 	const auto isHero = [player](const ProductionEntry *entry) {
 		return entry->m_type == PRODUCTION_UNIT && HeroRoster::findIndex(player, entry->m_objectToProduce) >= 0;
 	};
@@ -851,7 +831,7 @@ Bool ProductionUpdate::advanceProduction(ProductionEntry *production, Player *pl
 
 	}
 
-	if (RetailFileLayers::enabled() && production->m_type == PRODUCTION_UNIT &&
+	if (production->m_type == PRODUCTION_UNIT &&
 		!player->hasEnoughCommandPoints(production->m_objectToProduce))
 	{
 		return FALSE;
@@ -866,7 +846,6 @@ Bool ProductionUpdate::advanceProduction(ProductionEntry *production, Player *pl
 	else if( production->m_type == PRODUCTION_UNIT )
 	{
 		totalProductionFrames = production->m_objectToProduce->calcTimeToBuild( player );
-		if (RetailFileLayers::enabled())
 		{
 			const Real speed = player->getPowerProductionSpeed(production->m_objectToProduce->getName());
 			if (speed != 1.0f)
@@ -995,19 +974,16 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 																creationBuilding->getControllingPlayer()->getDefaultTeam() );
 
 						newObj->setProducer(creationBuilding);
-						if (RetailFileLayers::enabled())
+						if (production->m_costPaid >= 0)
 						{
-							if (production->m_costPaid >= 0)
-							{
-								const Int quantity = production->getProductionQuantity();
-								const Int index = quantity - production->getProductionQuantityRemaining();
-								newObj->setConstructionCostPaid(production->m_costPaid / quantity +
-									(index < production->m_costPaid % quantity ? 1 : 0));
-							}
-							if (d->m_unitInvulnerableTime > 0)
-								newObj->setTempInvulnerable(d->m_unitInvulnerableTime);
-							HeroRoster::onHeroProduced(newObj);
+							const Int quantity = production->getProductionQuantity();
+							const Int index = quantity - production->getProductionQuantityRemaining();
+							newObj->setConstructionCostPaid(production->m_costPaid / quantity +
+								(index < production->m_costPaid % quantity ? 1 : 0));
 						}
+						if (d->m_unitInvulnerableTime > 0)
+							newObj->setTempInvulnerable(d->m_unitInvulnerableTime);
+						HeroRoster::onHeroProduced(newObj);
 
 						// call the exit interface to do the rally point and position stuff
 						exitInterface->exitObjectViaDoor( newObj, exitDoor );
@@ -1042,7 +1018,7 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 							TheGameLogic->playSound(sound);
 						}
 
-						if (RetailFileLayers::enabled() && !d->m_giveNoXP)
+						if (!d->m_giveNoXP)
 							ExperienceLevelStore::awardProductionExperience(creationBuilding, newObj->getTemplate()->friend_getBuildCost());
 
 						creationBuilding->getControllingPlayer()->getAcademyStats()->recordProduction( newObj, creationBuilding );
@@ -1087,17 +1063,17 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 	else if( production->m_type == PRODUCTION_UPGRADE )
 	{
 		const UpgradeTemplate *upgrade = production->m_upgradeToResearch;
-		if (RetailFileLayers::enabled() && ReplaceSelfUpgrade::isBlocked(us, upgrade))
+		if (ReplaceSelfUpgrade::isBlocked(us, upgrade))
 		{
 			cancelUpgrade(production);
 			return;
 		}
-		if (RetailFileLayers::enabled() && !getProductionUpdateModuleData()->m_giveNoXP)
+		if (!getProductionUpdateModuleData()->m_giveNoXP)
 			ExperienceLevelStore::awardProductionExperience(us, upgrade->calcCostToBuild(nullptr));
 
 		const Int spent = production->m_costPaid >= 0 ? production->m_costPaid : upgrade->calcCostToBuild(player);
 		player->getScoreKeeper()->addMoneySpent(spent);
-		if (RetailFileLayers::enabled() && upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT && spent > 0)
+		if (upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT && spent > 0)
 			CastleMemberBehavior::recordUpgradePrice(*us, static_cast<UnsignedInt>(spent));
 
 		// notify the script engine
@@ -1106,43 +1082,10 @@ void ProductionUpdate::finishProduction(ProductionEntry *production, Player *pla
 			upgrade->getUpgradeName(),
 			us->getID());
 
-		if (RetailFileLayers::enabled())
 		{
 			const AsciiString &name = upgrade->getResearchCompleteEvaEvent();
 			RetailEva::queue(us->getControllingPlayer(), name.isEmpty() ? AsciiString("GenericBuildingUpgraded") : name,
 				us->getPosition(), RetailEva::Ping::Upgrade);
-		}
-		else if( us->isLocallyViewed() && !upgrade->getDisplayNameLabel().isEmpty() )
-		{
-			UnicodeString msg;
-			UnicodeString format = TheGameText->fetch( "UPGRADE:UpgradeComplete" );
-			UnicodeString upgradeName = TheGameText->fetch( upgrade->getDisplayNameLabel().str() );
-
-			msg.format( format.str(), upgradeName.str() );
-			TheGameLogic->postUIMessage( msg );
-
-			// upgrades are a more rare event, play a nifty radar event thingy
-			TheGameLogic->createRadarEvent( *us->getPosition(), RADAR_EVENT_UPGRADE );
-
-			//Play the sound for the upgrade, because we just built it!
-			AudioEventRTS sound = *upgrade->getResearchCompleteSound();
-			if( TheAudio->isValidAudioEvent( &sound ) )
-			{
-				//We have a custom upgrade complete sound.
-				sound.setObjectID( us->getID() );
-				TheGameLogic->playSound(sound);
-			}
-			else
-			{
-				//Use a generic EVA event.
-				TheEva->setShouldPlay(EVA_UpgradeComplete);
-			}
-
-			//Play any available unit specific sound for upgrade.
-			sound = *upgrade->getUnitSpecificSound();
-			sound.setObjectID( us->getID() );
-			TheGameLogic->playSound(sound);
-
 		}
 
 		// update the upgrade status in the player or give the upgrade to the object
@@ -1470,15 +1413,12 @@ void ProductionUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
+	for (ProductionEntry* entry = m_productionQueue; entry; entry = entry->m_next)
 	{
-		for (ProductionEntry* entry = m_productionQueue; entry; entry = entry->m_next)
-		{
-			xfer->xferReal(&entry->m_powerBonusFrames);
-			xfer->xferInt(&entry->m_costPaid);
-			xfer->xferInt(&entry->m_framesOverride);
-			xfer->xferInt(&entry->m_framesUnderConstruction);
-		}
+		xfer->xferReal(&entry->m_powerBonusFrames);
+		xfer->xferInt(&entry->m_costPaid);
+		xfer->xferInt(&entry->m_framesOverride);
+		xfer->xferInt(&entry->m_framesUnderConstruction);
 	}
 
 }
@@ -1492,7 +1432,7 @@ void ProductionUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+	const XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

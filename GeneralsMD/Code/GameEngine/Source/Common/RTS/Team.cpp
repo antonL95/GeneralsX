@@ -36,7 +36,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/SpecialPowerINI.h"
@@ -2024,8 +2023,7 @@ void Team::updateState()
 		}
 		m_wasIdle = isIdle;
 	}
-	if (RetailFileLayers::enabled())
-		updateHealRequests();
+	updateHealRequests();
 }
 
 // ------------------------------------------------------------------------
@@ -2672,8 +2670,7 @@ void Team::updateGenericScripts()
 // ------------------------------------------------------------------------------------------------
 void Team::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void Team::expirePowerReservations()
@@ -2968,7 +2965,7 @@ void Team::setNeedsOpenGate(ObjectID gateID, Bool needsOpen)
 void Team::xfer( Xfer *xfer )
 {
 
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 1;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3114,8 +3111,7 @@ void Team::xfer( Xfer *xfer )
 		for (ObjectID& gateID : m_neededOpenGates)
 			xfer->xferObjectID(&gateID);
 	}
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 // ------------------------------------------------------------------------------------------------

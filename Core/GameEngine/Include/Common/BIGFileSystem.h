@@ -55,13 +55,6 @@ public:
 	// roots so their Patch*.big can't outrank content already loaded from the primary root.
 	Bool loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite, Bool allowPatchPrecedence);
 
-	Bool loadBigFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite = FALSE) {
-		return loadArchiveFilesFromDirectory(dir, fileMask, overwrite);
-	}
-	Bool loadBigFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite, Bool allowPatchPrecedence) {
-		return loadArchiveFilesFromDirectory(dir, fileMask, overwrite, allowPatchPrecedence);
-	}
-
 	virtual void loadMods() override;
 	virtual void loadModArchives() override;
 protected:

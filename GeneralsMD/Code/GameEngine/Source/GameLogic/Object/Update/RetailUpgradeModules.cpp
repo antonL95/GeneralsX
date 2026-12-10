@@ -8,7 +8,6 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingFactory.h"
 #include "Common/Upgrade.h"
@@ -48,8 +47,6 @@ AudioLoopUpgrade::~AudioLoopUpgrade() = default;
 
 void AudioLoopUpgrade::upgradeImplementation()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	const auto* data = getAudioLoopUpgradeModuleData();
 	if (data->m_sound.isEmpty())
 		return;
@@ -61,7 +58,7 @@ void AudioLoopUpgrade::upgradeImplementation()
 
 UpdateSleepTime AudioLoopUpgrade::update()
 {
-	if (!RetailFileLayers::enabled() || m_playUntil == 0)
+	if (m_playUntil == 0)
 		return UPDATE_SLEEP_FOREVER;
 	const auto* data = getAudioLoopUpgradeModuleData();
 	if (TheGameLogic->getFrame() >= m_playUntil || (data->m_killOnDeath && getObject()->isEffectivelyDead()))
@@ -128,8 +125,7 @@ void AudioLoopUpgrade::crc(Xfer* xfer)
 {
 	UpdateModule::crc(xfer);
 	upgradeMuxCRC(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void AudioLoopUpgrade::xfer(Xfer* xfer)
@@ -138,8 +134,7 @@ void AudioLoopUpgrade::xfer(Xfer* xfer)
 	xfer->xferVersion(&version, 1);
 	UpdateModule::xfer(xfer);
 	upgradeMuxXfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void AudioLoopUpgrade::loadPostProcess()

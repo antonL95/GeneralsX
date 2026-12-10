@@ -63,11 +63,8 @@ void W3DModuleFactory::init()
 	addModule( W3DDefaultDraw );
 	addModule( W3DDebrisDraw );
 	addModule( W3DModelDraw );
-	if (registersRotwkModules())
-	{
-		addModule( W3DScriptedModelDraw );
-		addModule( W3DHordeModelDraw );
-	}
+	addModule( W3DScriptedModelDraw );
+	addModule( W3DHordeModelDraw );
 	addModule( W3DLaserDraw );
 	addModule( W3DProjectileStreamDraw );
 	addModule( W3DRopeDraw );
@@ -76,15 +73,12 @@ void W3DModuleFactory::init()
 	addModule( W3DTruckDraw );
 	addModule( W3DTreeDraw );
 	addModule( W3DPropDraw );
-	if (registersRotwkModules())
-	{
-		addModule( W3DBuffDraw );
-		addModule( W3DFloorDraw );
-		addModule( W3DLightDraw );
-		addModule( W3DQuadrupedDraw );
-		addModule( W3DSailModelDraw );
-		addModule( W3DStreakDraw );
-		addModule( W3DTornadoDraw );
-	}
+	addModule( W3DBuffDraw );
+	addModule( W3DFloorDraw );
+	addModule( W3DLightDraw );
+	addModule( W3DQuadrupedDraw );
+	addModule( W3DSailModelDraw );
+	addModule( W3DStreakDraw );
+	addModule( W3DTornadoDraw );
 
 }

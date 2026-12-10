@@ -13,7 +13,6 @@
 #include "GameClient/MapUtil.h"
 #include "Common/Money.h"
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "Common/PlayerList.h"
 #include <cstdio>
@@ -86,7 +85,7 @@ void NGMP_OnlineServicesManager::update() {
         switch (ev.type) {
             case NGMPEvent::EVENT_LOBBY_DETAILS:
                 if (ev.lobbyId != m_currentLobbyId ||
-                    (RetailFileLayers::enabled() && TheNGMPGame && TheNGMPGame->isGameInProgress()))
+                    (TheNGMPGame && TheNGMPGame->isGameInProgress()))
                     continue;
                 if (ev.lobbyDetailsRequest > m_appliedLobbyDetailsRequest && applyLobbyDetails(ev.lobbyId, ev.payload)) {
                     m_appliedLobbyDetailsRequest = ev.lobbyDetailsRequest;
@@ -263,13 +262,7 @@ void NGMP_OnlineServicesManager::update() {
                                 fprintf(stderr, "[NGMP] WS msg_id=13 (START_GAME): received, dispatching game start event\n");
                                 fflush(stderr);
 
-                                if (RetailFileLayers::enabled()) {
                                     requestLobbyDetailsAsync(m_currentLobbyId, true);
-                                } else {
-                                    NGMPEvent startEv;
-                                    startEv.type = NGMPEvent::EVENT_GAME_START;
-                                    uiEvents.push_back(startEv);
-                                }
                             }
                             else if (msgId == 12 || msgId == 16) { // NETWORK_SIGNAL
                                 if (m_pNetworkMesh) {
@@ -363,13 +356,7 @@ void NGMP_OnlineServicesManager::update() {
                                 fprintf(stderr, "[NGMP] WS msg_id=21 (MATCHMAKING_ACTION_START_GAME): starting matchmaking game\n");
                                 fflush(stderr);
 
-                                if (RetailFileLayers::enabled()) {
                                     requestLobbyDetailsAsync(m_currentLobbyId, true);
-                                } else {
-                                    NGMPEvent startEv;
-                                    startEv.type = NGMPEvent::EVENT_GAME_START;
-                                    uiEvents.push_back(startEv);
-                                }
                             }
                             else if (msgId == 22) { // MATCHMAKING_MESSAGE
                                 std::string msgText = "";
@@ -904,7 +891,7 @@ bool NGMP_OnlineServicesManager::applyLobbyDetails(int64_t targetId, const std::
                 lme.m_bIsReady = isReady;
                 lme.m_SlotState = static_cast<uint16_t>(slotState);
                 lme.m_SlotIndex = (slotIdx >= 0) ? static_cast<uint16_t>(slotIdx) : static_cast<uint16_t>(9999);
-                if (RetailFileLayers::enabled() && slotIdx >= 0 && slotIdx < MAX_SLOTS &&
+                if (slotIdx >= 0 && slotIdx < MAX_SLOTS &&
                     slotState == SLOT_PLAYER && memberUserId > 0) {
                     auto selection = member.find("CreateAHeroConfig");
                     const auto snakeCase = member.find("create_a_hero_config");

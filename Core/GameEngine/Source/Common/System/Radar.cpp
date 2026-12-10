@@ -35,7 +35,6 @@
 #include "Common/GameUtility.h"
 #include "Common/MiscAudio.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
@@ -888,12 +887,6 @@ static RadarColorLookup radarColorLookupTable[] =
 
 void Radar::createScriptEvent(const Coord3D* world, Int type)
 {
-	if (!RetailFileLayers::enabled())
-	{
-		createEvent(world, static_cast<RadarEventType>(type));
-		return;
-	}
-
 	constexpr RadarEventType retailTypes[] = {
 		RADAR_EVENT_RETAIL_INFORMATION,
 		RADAR_EVENT_CONSTRUCTION,
@@ -1200,7 +1193,7 @@ Bool Radar::tryEvent( RadarEventType event, const Coord3D *pos, Bool jumpTo )
 
 	// see if there was an event of this type within the given range within the given time
 	UnsignedInt currentFrame = TheGameLogic->getFrame();
-	const Bool retailAttack = RetailFileLayers::enabled() && event == RADAR_EVENT_UNDER_ATTACK;
+	const Bool retailAttack = event == RADAR_EVENT_UNDER_ATTACK;
 	const Real closeEnoughDistanceSq = retailAttack ? 600.0f * 600.0f : 250.0f * 250.0f;
 	const UnsignedInt framesBetweenEvents = LOGICFRAMES_PER_SECOND * 10;
 	//

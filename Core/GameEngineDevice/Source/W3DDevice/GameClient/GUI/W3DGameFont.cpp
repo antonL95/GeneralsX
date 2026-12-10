@@ -59,7 +59,6 @@
 #include "Common/FileSystem.h"
 #include "Common/GlobalData.h"
 #include "Common/Registry.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/FontSubstitution.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/UiTest.h"
@@ -280,9 +279,6 @@ void W3DFontLibrary::init()
 {
 	FontLibrary::init();
 	FailedFontLookups.clear();
-
-	if (!RetailFileLayers::enabled() && !UiTest::isActive())
-		return;
 
 	FontRegistryClass::Add_Strict_Family("Albertus MT");
 	FontRegistryClass::Add_Strict_Family("Omnia LT Std");

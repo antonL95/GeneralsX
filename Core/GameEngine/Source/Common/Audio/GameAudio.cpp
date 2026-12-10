@@ -55,7 +55,6 @@
 #include "Common/AudioRandomValue.h"
 #include "Common/AudioSettings.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
@@ -623,8 +622,6 @@ AudioHandle AudioManager::addAudioEvent(const AudioEventRTS *eventToAdd)
 	if (!eventToAdd->getAudioEventInfo()) {
 		getInfoForAudioEvent(eventToAdd);
 		if (!eventToAdd->getAudioEventInfo()) {
-			if (!RetailFileLayers::enabled())
-				DEBUG_CRASH(("No info for requested audio event '%s'", eventToAdd->getEventName().str()));
 			return AHSV_Error;
 		}
 	}
@@ -1249,7 +1246,7 @@ MiscAudio *AudioManager::friend_getMiscAudio()
 //-------------------------------------------------------------------------------------------------
 const FieldParse *AudioManager::getFieldParseTable() const
 {
-	return audioSettingsFieldParseTable + (RetailFileLayers::enabled() && !INIAudit::isEnabled() ? 0 : 1);
+	return audioSettingsFieldParseTable + (!INIAudit::isEnabled() ? 0 : 1);
 }
 
 //-------------------------------------------------------------------------------------------------

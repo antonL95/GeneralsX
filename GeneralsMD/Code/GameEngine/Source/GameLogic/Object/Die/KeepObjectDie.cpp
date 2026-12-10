@@ -35,7 +35,6 @@
 
 #include "Common/Xfer.h"
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/KeepObjectDie.h"
@@ -45,7 +44,6 @@
 void KeepObjectDieModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	DieModuleData::buildFieldParse(p);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse fields[] =
 		{
@@ -74,7 +72,7 @@ KeepObjectDie::~KeepObjectDie()
 //-------------------------------------------------------------------------------------------------
 void KeepObjectDie::onDie( const DamageInfo *damageInfo )
 {
-	if (RetailFileLayers::enabled() && isDieApplicable(damageInfo))
+	if (isDieApplicable(damageInfo))
 	{
 		getObject()->setPowerModelCondition(MODELCONDITION_COLLAPSING, getKeepObjectDieModuleData()->m_collapsingTime);
 		GettingBuiltBehavior::onRubbleEntered(*getObject());
@@ -83,7 +81,7 @@ void KeepObjectDie::onDie( const DamageInfo *damageInfo )
 
 Bool KeepObjectDie::keepsRadarOnDeath(const DamageInfo* damageInfo) const
 {
-	return RetailFileLayers::enabled() && getKeepObjectDieModuleData()->m_stayOnRadar && isDieApplicable(damageInfo);
+	return getKeepObjectDieModuleData()->m_stayOnRadar && isDieApplicable(damageInfo);
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -160,9 +160,6 @@ public:
 	ObjectID getCurrentOverlap() const;					///< return object(s) being overlapped
 	ObjectID getPreviousOverlap() const;					///< return object(s) that were overlapped last frame
 	ObjectID getLastCollidee() const;					///< return object that was last collided with... can be quite old
-	Bool isCurrentlyOverlapped(Object *obj) const;
-	Bool wasPreviouslyOverlapped(Object *obj) const;
-	void addOverlap(Object *obj);
 
 	Bool isMotive() const;
 
@@ -253,7 +250,6 @@ protected:
 
 	void doBounceSound(const Coord3D& prevPos);
 
-	Bool checkForOverlapCollision(Object *other);
 	Bool checkRetailCrushCollision(Object* victim);
 
 	void testStunnedUnitForDestruction(const Coord3D& landing);

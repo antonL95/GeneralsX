@@ -5,7 +5,6 @@
 #include <algorithm>
 
 #include "Common/ModelState.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/FXList.h"
@@ -188,7 +187,7 @@ void RespawnUpdate::onDie(const DamageInfo *)
 {
 	const Object* source = getObject();
 	TheGameLogic->playFXPos(getRespawnUpdateModuleData()->m_deathFX, source->getPosition(), nullptr, 0.0f,
-		nullptr, 0.0f, RetailFileLayers::enabled() ? source : nullptr);
+		nullptr, 0.0f, source);
 }
 
 void RespawnUpdate::crc(Xfer *xfer)

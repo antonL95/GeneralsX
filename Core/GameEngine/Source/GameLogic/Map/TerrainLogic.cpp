@@ -40,7 +40,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/SpecialPowerINI.h"
 #include "Common/ThingFactory.h"
@@ -1018,8 +1017,7 @@ void TerrainLogic::reset()
 //-------------------------------------------------------------------------------------------------
 void TerrainLogic::update()
 {
-	if (RetailFileLayers::enabled())
-		m_retailFire.update(TheGameLogic->getFrame());
+	m_retailFire.update(TheGameLogic->getFrame());
 
 	// bridge damage states have not changed this frame now
 	m_bridgeDamageStatesChanged = false;
@@ -2727,217 +2725,7 @@ void TerrainLogic::setActiveBoundary(Int newActiveBoundary)
 // ------------------------------------------------------------------------------------------------
 void TerrainLogic::flattenTerrain(Object *obj)
 {
-	if (RetailFileLayers::enabled())
-		return;
-
-	if (obj->getGeometryInfo().getIsSmall()) {
-		return;
-	}
-
-	const Coord3D *pos = obj->getPosition();
-	switch(obj->getGeometryInfo().getGeomType())
-	{
-		case GEOMETRY_BOX:
-		{
-			Real angle = obj->getOrientation();
-
-			Real halfsizeX = obj->getGeometryInfo().getMajorRadius();
-			Real halfsizeY = obj->getGeometryInfo().getMinorRadius();
-
-
-			Real c = (Real)Cos(angle);
-			Real s = (Real)Sin(angle);
-
-			Vector3 topLeft(pos->x-halfsizeX*c-halfsizeY*s, pos->y + halfsizeY*c - halfsizeX*s, 0);
-			Vector3 topRight(pos->x+halfsizeX*c-halfsizeY*s, pos->y + halfsizeY*c + halfsizeX*s, 0);
-			Vector3 bottomRight(pos->x+halfsizeX*c+halfsizeY*s, pos->y - halfsizeY*c + halfsizeX*s, 0);
-			Vector3 bottomLeft(pos->x-halfsizeX*c+halfsizeY*s, pos->y - halfsizeY*c - halfsizeX*s, 0);
-
-			Real minX = topLeft.X;
-			if (minX>topRight.X) minX = topRight.X;
-			if (minX>bottomRight.X) minX = bottomRight.X;
-			if (minX>bottomLeft.X) minX = bottomLeft.X;
-			Real maxX = topLeft.X;
-			if (maxX<topRight.X) maxX = topRight.X;
-			if (maxX<bottomRight.X) maxX = bottomRight.X;
-			if (maxX<bottomLeft.X) maxX = bottomLeft.X;
-
-			Real minY = topLeft.Y;
-			if (minY>topRight.Y) minY = topRight.Y;
-			if (minY>bottomRight.Y) minY = bottomRight.Y;
-			if (minY>bottomLeft.Y) minY = bottomLeft.Y;
-			Real maxY = topLeft.Y;
-			if (maxY<topRight.Y) maxY = topRight.Y;
-			if (maxY<bottomRight.Y) maxY = bottomRight.Y;
-			if (maxY<bottomLeft.Y) maxY = bottomLeft.Y;
-
-			ICoord2D iMin, iMax;
-			iMin.x = REAL_TO_INT_FLOOR(minX/MAP_XY_FACTOR);
-			iMin.y = REAL_TO_INT_FLOOR(minY/MAP_XY_FACTOR);
-			iMax.x = REAL_TO_INT_FLOOR(maxX/MAP_XY_FACTOR);
-			iMax.y = REAL_TO_INT_FLOOR(maxY/MAP_XY_FACTOR);
-
-			Int i, j;
-			Real totalHeight = 0;
-			Int numSamples = 0;
-			for (i=iMin.x; i<=iMax.x; i++) {
-				for (j=iMin.y; j<=iMax.y; ++j) {
-					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
-					Bool match = false;
-					unsigned char flags;
-					if (Point_In_Triangle_2D(topLeft, topRight, bottomLeft, testPt, 0, 1, flags)) {
-						match = true;
-					}
-					if (Point_In_Triangle_2D(topRight, bottomRight, bottomLeft, testPt, 0, 1, flags)) {
-						match = true;
-					}
-					if (match) {
-						totalHeight += getGroundHeight(testPt.X, testPt.Y);
-						numSamples++;
-					}
-				}
-			}
-			if (numSamples == 0) return;
-			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
-
-			// Compare to the height at the building's origin, because setRawMapHeight will only lower,
-			// not raise.  jba
-			Int centerHeight = REAL_TO_INT_FLOOR(getGroundHeight(pos->x, pos->y)/getRawMapHeightScale());
-			if (rawDataHeight>centerHeight) rawDataHeight = centerHeight;
-
-			for (i=iMin.x; i<=iMax.x; i++) {
-				for (j=iMin.y; j<=iMax.y; ++j) {
-					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
-					Bool match = false;
-					unsigned char flags;
-					if (Point_In_Triangle_2D(topLeft, topRight, bottomLeft, testPt, 0, 1, flags)) {
-						match = true;
-					}
-					if (Point_In_Triangle_2D(topRight, bottomRight, bottomLeft, testPt, 0, 1, flags)) {
-						match = true;
-					}
-					if (match) {
-						ICoord2D gridPos;
-						gridPos.x = i;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i-1;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-
-						//Added the corners so it does a whole 3X3 square... ML
-						gridPos.x = i-1;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i-1;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-
-					}
-				}
-			}
-
-
-		break;
-		}
-		case GEOMETRY_SPHERE:	// not quite right, but close enough
-		case GEOMETRY_CYLINDER:
-		{
-			// fill in all cells that overlap as obstacle cells
-			Real radius = obj->getGeometryInfo().getMajorRadius();
-			Real radiusSqr = sqr(radius);
-			ICoord2D iMin, iMax;
-			iMin.x = REAL_TO_INT_FLOOR((pos->x-radius)/MAP_XY_FACTOR);
-			iMin.y = REAL_TO_INT_FLOOR((pos->y-radius)/MAP_XY_FACTOR);
-			iMax.x = REAL_TO_INT_FLOOR((pos->x+radius)/MAP_XY_FACTOR);
-			iMax.y = REAL_TO_INT_FLOOR((pos->y+radius)/MAP_XY_FACTOR);
-
-			Int i, j;
-			Real totalHeight = 0;
-			Int numSamples = 0;
-			for (i=iMin.x; i<=iMax.x; i++) {
-				for (j=iMin.y; j<=iMax.y; ++j) {
-					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
-					Bool match = false;
-					Real dx = testPt.X - pos->x;
-					Real dy = testPt.Y - pos->y;
-					if ( dx*dx+dy*dy<radiusSqr) {
-						match = true;
-					}
-					if (match) {
-						totalHeight += getGroundHeight(testPt.X, testPt.Y);
-						numSamples++;
-					}
-				}
-			}
-			if (numSamples == 0) return;
-			Real avgHeight = totalHeight/numSamples;
-			Int rawDataHeight = REAL_TO_INT_FLOOR(0.5f + avgHeight/getRawMapHeightScale());
-			for (i=iMin.x; i<=iMax.x; i++) {
-				for (j=iMin.y; j<=iMax.y; ++j) {
-					Vector3	testPt(i*MAP_XY_FACTOR, j*MAP_XY_FACTOR, 0);
-					Bool match = false;
-					Real dx = testPt.X - pos->x;
-					Real dy = testPt.Y - pos->y;
-					if ( dx*dx+dy*dy<radiusSqr) {
-						match = true;
-					}
-					if (match) {
-						ICoord2D gridPos;
-						gridPos.x = i;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i-1;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-
-						//Added the corners so it does a whole 3X3 square... ML
-						gridPos.x = i-1;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i+1;
-						gridPos.y = j-1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-						gridPos.x = i-1;
-						gridPos.y = j+1;
-						setRawMapHeight(&gridPos, rawDataHeight);
-
-
-					}
-				}
-			}
-
-		}
-		break;
-	}
+	return;
 
 }
 
@@ -3043,8 +2831,7 @@ void adjustTargetedTreePowerGroups(std::vector<UnsignedInt>& targeted, size_t er
 
 Bool TerrainLogic::isMapVegetation(const ThingTemplate& thing)
 {
-	if (!RetailFileLayers::enabled() ||
-		(!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
+	if ((!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
 		return FALSE;
 
 	const ModuleInfo& modules = thing.getDrawModuleInfo();
@@ -3487,11 +3274,8 @@ std::uint64_t TerrainLogic::harvestMapTrees(const Coord3D& origin, Real radius, 
 
 void TerrainLogic::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-	{
-		xferMapTrees(xfer);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xferMapTrees(xfer);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void TerrainLogic::paintRetailTaint(const Coord3D& position, Real radius, ObjectID owner)
@@ -3911,8 +3695,7 @@ void TerrainLogic::xfer( Xfer *xfer )
 {
 
 	// version
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 5 : 2;
+	const XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3925,7 +3708,7 @@ void TerrainLogic::xfer( Xfer *xfer )
 	if (version >= 2)
 		xferWaterUpdates(xfer, FALSE);
 
-	if (retail && version <= 3 && xfer->getXferMode() == XFER_LOAD)
+	if (version <= 3 && xfer->getXferMode() == XFER_LOAD)
 	{
 		clearTreePowerGroups();
 		m_legacyMapTreesHaveLedger = version == 3;
@@ -3933,13 +3716,7 @@ void TerrainLogic::xfer( Xfer *xfer )
 	}
 	if (version >= 3)
 		xferMapTrees(xfer);
-	else if (!retail && xfer->getXferMode() == XFER_LOAD)
-	{
-		m_mapTrees.clear();
-		clearTreePowerGroups();
-	}
-	if (retail)
-		xferRetailBlocks(xfer, version >= 5);
+	xferRetailBlocks(xfer, version >= 5);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3948,12 +3725,9 @@ void TerrainLogic::xfer( Xfer *xfer )
 void TerrainLogic::loadPostProcess()
 {
 	m_loadedAuthoredRampLayers.clear();
-	if (RetailFileLayers::enabled())
-	{
-		restoreLegacyMapTrees({});
-		populateMapTreeMetadata();
-		m_retailFire.restoreLegacySlice(TheGameLogic->getFrame());
-	}
+	restoreLegacyMapTrees({});
+	populateMapTreeMetadata();
+	m_retailFire.restoreLegacySlice(TheGameLogic->getFrame());
 
 	Bridge* pBridge = getFirstBridge();
 	Bridge* pNext;

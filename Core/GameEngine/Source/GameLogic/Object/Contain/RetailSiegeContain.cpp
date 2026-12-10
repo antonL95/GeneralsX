@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 #include "GameLogic/Module/RetailSiegeContain.h"
 
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -57,7 +56,7 @@ HordeSiegeEngineContain::~HordeSiegeEngineContain() = default;
 
 SiegeEngineContain* SiegeEngineContain::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	if (auto* module = object->findUpdateModule(NAMEKEY("SiegeEngineContain")))
 		return static_cast<SiegeEngineContain*>(module);
@@ -86,7 +85,7 @@ Int SiegeEngineContain::getContainMax() const
 
 Bool SiegeEngineContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
-	if (!RetailFileLayers::enabled() || !rider)
+	if (!rider)
 		return FALSE;
 	const auto* data = getSiegeEngineContainModuleData();
 	if (isCrew(rider))
@@ -250,7 +249,7 @@ void SiegeEngineContain::releasePassengersOnWall()
 
 void SiegeEngineContain::exitObjectViaDoor(Object* rider, ExitDoorType door)
 {
-	if (RetailFileLayers::enabled() && rider && rider->getContainedBy() == getObject() && !getObject()->isEffectivelyDead())
+	if (rider && rider->getContainedBy() == getObject() && !getObject()->isEffectivelyDead())
 	{
 		if (isCrew(rider))
 			return;
@@ -500,14 +499,12 @@ void SiegeEngineContain::xferRetailBlocks(Xfer* xfer, Bool present)
 void SiegeEngineContain::crc(Xfer* xfer)
 {
 	HordeTransportContain::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void SiegeEngineContain::xfer(Xfer* xfer)
 {
 	HordeTransportContain::xfer(xfer);
-	if (RetailFileLayers::enabled())
 	{
 		XferVersion version = 1;
 		xfer->xferVersion(&version, 1);

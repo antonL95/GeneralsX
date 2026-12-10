@@ -43,7 +43,6 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
@@ -187,7 +186,7 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 
 			if (startsReady())
 				m_availableOnFrame = TheGameLogic->getFrame();
-			else if (RetailFileLayers::enabled() && static_cast<const SpecialPowerModuleData*>(moduleData)->m_availableAtStart)
+			else if (static_cast<const SpecialPowerModuleData*>(moduleData)->m_availableAtStart)
 				m_availableOnFrame = TheGameLogic->getFrame();
 		}
 	}
@@ -347,8 +346,6 @@ Int SpecialPowerModule::getRequiredRank() const
 
 Bool SpecialPowerModule::meetsRequiredRank() const
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	const Int requiredRank = getRequiredRank();
 	return requiredRank <= 0 || getObject()->getExperienceTracker()->getRank() >= requiredRank;
 }
@@ -519,7 +516,7 @@ void SpecialPowerModule::startPowerRecharge()
 static Bool startsAttackInUpdate(const SpecialPowerModule& module, const Object* source)
 {
 	return module.getPowerModuleData()->m_updateModuleStartsAttack ||
-		(RetailFileLayers::enabled() && ReplaceObjectUpdate::find(source, module.getSpecialPowerTemplate()));
+		(ReplaceObjectUpdate::find(source, module.getSpecialPowerTemplate()));
 }
 
 Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj, const Coord3D *targetPos, const Waypoint *way, UnsignedInt commandOptions )
@@ -559,8 +556,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 		return false;
 	}
 
-	if (!valid && startsAttackInUpdate(*this, getObject()) &&
-		ModuleFactory::registersRotwkModules() && getModuleNameKey() == NAMEKEY("SpecialPowerModule"))
+	if (!valid && startsAttackInUpdate(*this, getObject()) && getModuleNameKey() == NAMEKEY("SpecialPowerModule"))
 		return FALSE;
 
 	getObject()->getControllingPlayer()->getAcademyStats()->recordSpecialPowerUsed( getSpecialPowerModuleData()->m_specialPowerTemplate );
@@ -605,7 +601,7 @@ void SpecialPowerModule::inheritMountRecharge(const MountRecharge& recharge)
 
 void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 {
-	if (RetailFileLayers::enabled() && getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_HARVEST)
+	if (getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType() == SPECIAL_HARVEST)
 	{
 		Object* object = getObject();
 		auto* worker = static_cast<WorkerAIUpdate*>(object->findUpdateModule(NAMEKEY("WorkerAIUpdate")));
@@ -615,12 +611,11 @@ void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 
 	aboutToDoSpecialPower( location );	// do BEFORE recharge
 
-	if( RetailFileLayers::enabled() )
-		applyRotwkTrigger( location );
+	applyRotwkTrigger( location );
 
 	applyPowerEffect(location);
 	const SpecialPowerType power = getSpecialPowerTemplate()->getSpecialPowerType();
-	if (RetailFileLayers::enabled() && (power == SPECIAL_ATHELAS || power == SPECIAL_ELVEN_GRACE))
+	if ((power == SPECIAL_ATHELAS || power == SPECIAL_ELVEN_GRACE))
 		AutoHealBehavior::triggerRetailButtonHealing(getObject());
 	createViewObject(location);
 
@@ -807,8 +802,6 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 //-------------------------------------------------------------------------------------------------
 const SpecialPowerObjectFilter* SpecialPowerModule::activeRequirementsFilter() const
 {
-	if (!RetailFileLayers::enabled())
-		return nullptr;
 	const Object* self = getObject();
 	const Player* player = self ? self->getControllingPlayer() : nullptr;
 	if (!player || !player->usesRetailMultiplayerPowers())
@@ -818,8 +811,7 @@ const SpecialPowerObjectFilter* SpecialPowerModule::activeRequirementsFilter() c
 
 Bool SpecialPowerModule::hasActiveRequirementsFilter() const
 {
-	return RetailFileLayers::enabled() &&
-		getSpecialPowerModuleData()->m_requirementsFilterMPSkirmish.isActive();
+	return getSpecialPowerModuleData()->m_requirementsFilterMPSkirmish.isActive();
 }
 
 Bool SpecialPowerModule::meetsRequirementsFilter() const
@@ -887,7 +879,7 @@ Bool SpecialPowerModule::canExecuteSpecialPower(UnsignedInt commandOptions) cons
 }
 Bool SpecialPowerModule::isRetailCastAllowed(UnsignedInt commandOptions) const
 {
-	if (isScriptCast(commandOptions) || !RetailFileLayers::enabled() || !TheRetailCommandCatalog)
+	if (isScriptCast(commandOptions) || !TheRetailCommandCatalog)
 		return TRUE;
 	if (!meetsRequirementsFilter())
 		return FALSE;
@@ -1050,8 +1042,7 @@ void SpecialPowerModule::crc( Xfer *xfer )
 	// extend base class
 	BehaviorModule::crc( xfer );
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks( xfer, TRUE );
+	xferRetailBlocks( xfer, TRUE );
 
 }
 
@@ -1075,7 +1066,7 @@ void SpecialPowerModule::xferRetailBlocks( Xfer* xfer, Bool present )
 void SpecialPowerModule::xfer( Xfer *xfer )
 {
 
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1094,8 +1085,7 @@ void SpecialPowerModule::xfer( Xfer *xfer )
 	// paused percent
 	xfer->xferReal( &m_pausedPercent );
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks( xfer, version >= 2 );
+	xferRetailBlocks( xfer, version >= 2 );
 
 }
 

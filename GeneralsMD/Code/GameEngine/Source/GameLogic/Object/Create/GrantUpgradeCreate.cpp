@@ -33,7 +33,6 @@
 #define DEFINE_OBJECT_STATUS_NAMES
 #include "Common/Player.h"
 #include "Common/GameState.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
 #include "GameLogic/Module/GrantUpgradeCreate.h"
@@ -59,7 +58,6 @@ void GrantUpgradeCreateModuleData::buildFieldParse(MultiIniFieldParse& p)
 	};
 
   p.add(dataFieldParse);
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -92,7 +90,6 @@ GrantUpgradeCreate::~GrantUpgradeCreate()
 //-------------------------------------------------------------------------------------------------
 void GrantUpgradeCreate::onCreate()
 {
-	if (RetailFileLayers::enabled())
 	{
 		const auto* data = getGrantUpgradeCreateModuleData();
 		if ((!TheGameState || !TheGameState->isInLoadGame()) && !data->m_giveOnBuildComplete &&
@@ -141,29 +138,8 @@ void GrantUpgradeCreate::onBuildComplete()
 
 	CreateModule::onBuildComplete(); // extend
 
-	if (RetailFileLayers::enabled())
-	{
-		grantRetailUpgrade(FALSE);
-		return;
-	}
-
-	const UpgradeTemplate *upgradeTemplate = TheUpgradeCenter->findUpgrade( getGrantUpgradeCreateModuleData()->m_upgradeName );
-	if( !upgradeTemplate )
-	{
-		DEBUG_CRASH( ("GrantUpdateCreate for %s can't find upgrade template %s.", getObject()->getName().str(), getGrantUpgradeCreateModuleData()->m_upgradeName.str() ) );
-		return;
-	}
-
-	if( upgradeTemplate->getUpgradeType() == UPGRADE_TYPE_PLAYER )
-	{
-		// get the player
-		Player *player = getObject()->getControllingPlayer();
-		player->addUpgrade( upgradeTemplate, UPGRADE_STATUS_COMPLETE );
-	}
-	else
-	{
-		getObject()->giveUpgrade( upgradeTemplate );
-	}
+	grantRetailUpgrade(FALSE);
+	return;
 }
 
 void GrantUpgradeCreate::completeInstantBuild(Object& object)

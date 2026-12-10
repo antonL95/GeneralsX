@@ -4,7 +4,6 @@
 #include "GameLogic/Module/AODCrushCollide.h"
 
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
@@ -69,7 +68,7 @@ void dealContactDamage(Object* source, Object* victim, Real amount, DamageType t
 void AODCrushCollide::onCollide(Object* other, const Coord3D*, const Coord3D*)
 {
 	Object* self = getObject();
-	if (!RetailFileLayers::enabled() || !other || other == self || other->isEffectivelyDead() ||
+	if (!other || other == self || other->isEffectivelyDead() ||
 		self->isEffectivelyDead() || self->getRelationship(other) == ALLIES || other->isKindOf(KINDOF_ARMY_OF_DEAD) ||
 		other->isKindOf(KINDOF_HORDE) || other->isKindOf(KINDOF_CRATE) ||
 		!other->getBodyModule() || other->getBodyModule()->isIndestructible())

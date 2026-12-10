@@ -34,7 +34,6 @@
 
 #include "Common/INI.h"
 #include "Common/GameType.h"
-#include "Common/RetailFileLayers.h"
 
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/Water.h"
@@ -94,7 +93,7 @@ void INI::parseWaterTransparencyDefinition( INI *ini )
 	} else if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {
 		WaterTransparencySetting* wt = (WaterTransparencySetting*) (TheWaterTransparency.getNonOverloadedPointer());
 		WaterTransparencySetting* wtOverride = newInstance(WaterTransparencySetting);
-		*wtOverride = RetailFileLayers::enabled() ? *static_cast<WaterTransparencySetting *>(wt->friend_getFinalOverride()) : *wt;
+		*wtOverride = *static_cast<WaterTransparencySetting *>(wt->friend_getFinalOverride());
 		wtOverride->setNextOverride(nullptr);
 		wtOverride->markAsOverride();
 		wt->friend_getFinalOverride()->setNextOverride(wtOverride);

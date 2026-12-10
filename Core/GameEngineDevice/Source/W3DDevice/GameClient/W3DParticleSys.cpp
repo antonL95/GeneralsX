@@ -27,7 +27,6 @@
 // Author: Michael S. Booth, November 2001
 
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Color.h"
 #include "GameClient/GameClient.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -305,12 +304,8 @@ void W3DParticleSystemManager::prepareDraw()
 	m_renderSnapshot->clear();
 	m_renderSnapshot->clientFrame = TheGameClient ? getClientFrame() : 0u;
 
-	const bool retail = RetailFileLayers::enabled();
-	if (retail)
-	{
-		if (auto *device = DX8Wrapper::Get_Effect_Device9())
-			loadGpuParticlePass(device);
-	}
+	if (auto *device = DX8Wrapper::Get_Effect_Device9())
+		loadGpuParticlePass(device);
 	if (!W3DDisplay::m_assetManager)
 		return;
 
@@ -323,10 +318,10 @@ void W3DParticleSystemManager::prepareDraw()
 			continue;
 
 		const auto *definition = system->getTemplate();
-		const bool usesGpu = retail && !system->isUsingSmudge() && definition && definition->usesGpuDraw();
+		const bool usesGpu = !system->isUsingSmudge() && definition && definition->usesGpuDraw();
 		const bool usesModel = system->isUsingDrawables() && !usesGpu;
 
-		if (retail && !system->getParticleTypeName().isEmpty() && !system->isUsingSmudge())
+		if (!system->getParticleTypeName().isEmpty() && !system->isUsingSmudge())
 		{
 			bool shouldPrewarm = !usesModel;
 			if (usesModel)
@@ -359,7 +354,7 @@ void W3DParticleSystemManager::prepareDraw()
 
 		if (usesModel)
 		{
-			if (!retail || system->getParticleTypeName().isEmpty())
+			if (system->getParticleTypeName().isEmpty())
 				continue;
 			const auto materialMode = definition ? definition->getModelMaterialMode() : MaterialMode::Authored;
 			const bool overridesMaterial = materialMode != MaterialMode::Authored;
@@ -688,8 +683,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	if (m_renderSnapshot)
 	{
 		const auto &snapshot = *m_renderSnapshot;
-		if (RetailFileLayers::enabled())
-			renderModelParticles(rinfo, snapshot, bbox);
+		renderModelParticles(rinfo, snapshot, bbox);
 		for (const auto &gpuSys : snapshot.gpuSystems)
 		{
 			flushParticleBatch(rinfo, pointCount);

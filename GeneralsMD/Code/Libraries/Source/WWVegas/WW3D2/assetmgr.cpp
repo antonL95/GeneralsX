@@ -80,7 +80,6 @@
 #include "LoadTimeStats.h"
 #include "assetmgr.h"
 #include "renderspikelog.h"
-#include "Common/RetailFileLayers.h"
 #include <assert.h>
 
 #include "WWLib/bittype.h"
@@ -682,7 +681,7 @@ bool WW3DAssetManager::Load_3D_Assets(FileClass& w3dfile, StringClass* resolvedA
 	++Counters.W3DFileLoads;
 	RenderSpikeLog::note("w3d", w3dfile.File_Name());
 
-	ChunkLoadClass cload(&w3dfile, RetailFileLayers::enabled());
+	ChunkLoadClass cload(&w3dfile, true);
 	bool auditPassed = true;
 	bool loadedAsset = false;
 	const int start = w3dfile.Seek(0, SEEK_CUR);
@@ -1080,7 +1079,7 @@ HAnimClass *	WW3DAssetManager::Get_HAnim(const char * name)
 	const auto lock = Lock_Assets();
 	WWPROFILE( "WW3DAssetManager::Get_HAnim" );
 
-	if (RetailFileLayers::enabled() && name && *name && !strchr(name, '.'))
+	if (name && *name && !strchr(name, '.'))
 		return Get_Bare_HAnim(name);
 
 	// Try to find the hanim

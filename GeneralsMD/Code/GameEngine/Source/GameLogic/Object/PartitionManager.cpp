@@ -57,7 +57,6 @@
 #include "Common/DiscreteCircle.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/ShroudGeometry.h"
 #include "Common/GameUtility.h"
 #include "Common/MessageStream.h"
@@ -1998,7 +1997,6 @@ Bool PartitionData::collidesWith(const PartitionData *that, CollideLocAndNormal 
 	CollideInfo thisInfo(thisObj->getPosition(), thisObj->getGeometryInfo(), thisObj->getOrientation());
 	CollideInfo thatInfo(thatObj->getPosition(), thatObj->getGeometryInfo(), thatObj->getOrientation());
 
-	if (RetailFileLayers::enabled())
 	{
 		std::vector<GeometryUpgrade::CollisionPart> thisParts, thatParts;
 		const Bool thisUpgraded = GeometryUpgrade::collectCollisionParts(*thisObj, thisParts);
@@ -2113,7 +2111,7 @@ void PartitionData::updateCellsTouched()
 	}
 
 	removeAllTouchedCells();
-	if (obj && RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame())
+	if (obj && TheGameState && TheGameState->isInLoadGame())
 	{
 		const Int count = calcMaxCoiForShape(geom, majorRadius, minorRadius, isSmall);
 		if (count != m_coiArrayCount)
@@ -2445,7 +2443,7 @@ void PartitionContactList::addToContactList( PartitionData *obj, PartitionData *
 	if (obj_obj == nullptr || other_obj == nullptr)
 		return;
 	RetailLogicBenchmark::count(RetailLogicBenchmark::Counter::CandidatePairs);
-	if (RetailFileLayers::enabled() && obj_obj->getID() > other_obj->getID())
+	if (obj_obj->getID() > other_obj->getID())
 	{
 		std::swap(obj, other);
 		std::swap(obj_obj, other_obj);
@@ -2561,7 +2559,7 @@ void PartitionContactList::resetContactList()
 //-----------------------------------------------------------------------------
 void PartitionContactList::processContactList()
 {
-	if (RetailFileLayers::enabled() && m_contactList && m_contactList->m_next)
+	if (m_contactList && m_contactList->m_next)
 	{
 		std::vector<std::pair<UnsignedInt64, PartitionContactListNode*>> contacts;
 		for (PartitionContactListNode* contact = m_contactList; contact; contact = contact->m_next)
@@ -2580,13 +2578,10 @@ void PartitionContactList::processContactList()
 		Object* obj = cd->m_obj->getObject();
 		Object* other = cd->m_other->getObject();
 		Object* deflected = nullptr;
-		if (RetailFileLayers::enabled())
-		{
-			if (DeflectSpecialPower::canDeflect(obj, other))
-				deflected = other;
-			else if (DeflectSpecialPower::canDeflect(other, obj))
-				deflected = obj;
-		}
+		if (DeflectSpecialPower::canDeflect(obj, other))
+			deflected = other;
+		else if (DeflectSpecialPower::canDeflect(other, obj))
+			deflected = obj;
 
 		// we know that their partitions overlap; determine if they REALLY collide
 		// before proceeding...
@@ -2876,7 +2871,7 @@ void PartitionManager::update()
 {
 	RT_ACCESS_WRITE("PartitionManager.cells");
 	PROFILER_SECTION_NAME("PartitionManager::update");
-	const Bool restoring = RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame();
+	const Bool restoring = TheGameState && TheGameState->isInLoadGame();
 	if (!restoring && !m_loadedCollisionChecks.empty())
 	{
 		for (ObjectID id : m_loadedCollisionChecks)
@@ -4973,8 +4968,7 @@ void PartitionManager::crc( Xfer *xfer )
 	{
 		m_cells[i].crc(xfer);
 	}
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 
 }
 
@@ -4989,7 +4983,7 @@ void PartitionManager::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 2;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -5064,8 +5058,7 @@ void PartitionManager::xfer( Xfer *xfer )
 //			DEBUG_ASSERTCRASH(m_pendingUndoShroudReveals.empty(), ("At load, we appear to not be in a reset state.") );
 
 			// I have to split this up though, since on Load I need to make new instances.
-			if (RetailFileLayers::enabled())
-				resetPendingUndoShroudRevealQueue();
+			resetPendingUndoShroudRevealQueue();
 			for( Int infoIndex = 0; infoIndex < queueSize; infoIndex++ )
 			{
 				SightingInfo *newInfo = newInstance(SightingInfo);
@@ -5124,8 +5117,7 @@ void PartitionManager::xfer( Xfer *xfer )
 		}
 	}
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void PartitionManager::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -5662,7 +5654,6 @@ Bool PartitionFilterWouldCollide::allow(Object *objOther)
 	CollideInfo thisInfo(&m_position, m_geom, m_angle);
 	CollideInfo thatInfo(objOther->getPosition(), objOther->getGeometryInfo(), objOther->getOrientation());
 
-	if (RetailFileLayers::enabled())
 	{
 		std::vector<GeometryUpgrade::CollisionPart> parts;
 		if (GeometryUpgrade::collectCollisionParts(*objOther, parts))
@@ -6291,7 +6282,7 @@ Bool SightingInfo::isInvalid() const
 
 void SightingInfo::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled() && m_sideRange >= 0.0f)
+	if (m_sideRange >= 0.0f)
 	{
 		xfer->xferReal(&m_sideRange);
 		xfer->xferReal(&m_rearRange);
@@ -6301,7 +6292,7 @@ void SightingInfo::crc( Xfer *xfer )
 
 void SightingInfo::xfer( Xfer *xfer )
 {
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

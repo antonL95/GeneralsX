@@ -50,8 +50,6 @@
 #include "Common/ArchiveFileSystem.h"
 #include "Common/AsciiString.h"
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
-
 
 //----------------------------------------------------------------------------
 //         Externals
@@ -163,68 +161,13 @@ void ArchiveFileSystem::loadIntoDirectoryTree(ArchiveFile *archiveFile, Bool ove
 		}
 
 		ArchivedFileLocationMap::iterator fileIt;
-		if (RetailFileLayers::enabled())
-		{
-			fileIt = dirInfo->m_files.find(token);
-			if (fileIt == dirInfo->m_files.end())
-				dirInfo->m_files.emplace(token, archiveFile);
-			else if (overwrite)
-				fileIt->second = archiveFile;
-			++it;
-			continue;
-		}
-		if (overwrite)
-		{
-			// When overwriting, try place the new value at the beginning of the key list.
-			fileIt = dirInfo->m_files.find(token);
-		}
-		else
-		{
-			// Append to the end of the key list.
-			fileIt = dirInfo->m_files.end();
-		}
-
-		dirInfo->m_files.insert(fileIt, std::make_pair(token, archiveFile));
-
-#if defined(DEBUG_LOGGING) && ENABLE_FILESYSTEM_LOGGING
-		{
-			const stl::const_range<ArchivedFileLocationMap> range = stl::get_range(dirInfo->m_files, token, 0);
-			if (range.distance() >= 2)
-			{
-				ArchivedFileLocationMap::const_iterator rangeIt0;
-				ArchivedFileLocationMap::const_iterator rangeIt1;
-
-				if (overwrite)
-				{
-					rangeIt0 = range.begin;
-					rangeIt1 = std::next(rangeIt0);
-
-					DEBUG_LOG(("ArchiveFileSystem::loadIntoDirectoryTree - adding file %s, archived in %s, overwriting same file in %s",
-						it->str(),
-						rangeIt0->second->getName().str(),
-						rangeIt1->second->getName().str()
-					));
-				}
-				else
-				{
-					rangeIt1 = std::prev(range.end);
-					rangeIt0 = std::prev(rangeIt1);
-
-					DEBUG_LOG(("ArchiveFileSystem::loadIntoDirectoryTree - adding file %s, archived in %s, overwritten by same file in %s",
-						it->str(),
-						rangeIt1->second->getName().str(),
-						rangeIt0->second->getName().str()
-					));
-				}
-			}
-			else
-			{
-				DEBUG_LOG(("ArchiveFileSystem::loadIntoDirectoryTree - adding file %s, archived in %s", it->str(), archiveFile->getName().str()));
-			}
-		}
-#endif
-
-		it++;
+		fileIt = dirInfo->m_files.find(token);
+		if (fileIt == dirInfo->m_files.end())
+			dirInfo->m_files.emplace(token, archiveFile);
+		else if (overwrite)
+			fileIt->second = archiveFile;
+		++it;
+		continue;
 	}
 }
 
@@ -450,50 +393,3 @@ Bool ArchiveFileSystem::isModArchive(ArchiveFile *archive, const Char *filename)
 
 	return FALSE;
 }
-
-Bool ArchiveFileSystem::hasModArchiveOverride(const Char *filename) const
-{
-	return getFileCount(filename, ARCHIVE_FILTER_MOD_ONLY) > 0;
-}
-
-FileInstance ArchiveFileSystem::getFileCount(const Char *filename, ArchiveFilter filter) const
-{
-	if (filename == nullptr || filename[0] == '\0')
-	{
-		return 0;
-	}
-
-	ArchivedDirectoryInfoResult result = const_cast<ArchiveFileSystem*>(this)->getArchivedDirectoryInfo(filename);
-	if (!result.valid())
-	{
-		return 0;
-	}
-
-	if (filter == ARCHIVE_FILTER_ALL)
-	{
-		return static_cast<FileInstance>(result.dirInfo->m_files.count(result.lastToken));
-	}
-
-	std::pair<ArchivedFileLocationMap::const_iterator, ArchivedFileLocationMap::const_iterator> range =
-		result.dirInfo->m_files.equal_range(result.lastToken);
-
-	FileInstance count = 0;
-	for (ArchivedFileLocationMap::const_iterator it = range.first; it != range.second; ++it)
-	{
-		ArchiveFile* archive = it->second;
-		if (filter == ARCHIVE_FILTER_MOD_ONLY && !isModArchive(archive, filename))
-		{
-			continue;
-		}
-		if (filter == ARCHIVE_FILTER_NON_MOD_ONLY && isModArchive(archive, filename))
-		{
-			continue;
-		}
-		++count;
-	}
-
-	return count;
-}
-
-
-

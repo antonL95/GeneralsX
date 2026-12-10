@@ -44,7 +44,6 @@
 #include "Common/INI.h"
 #include "Common/Player.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
@@ -547,7 +546,7 @@ private:
 				//Vast majority of OCL's don't care about the angle, so if it comes in invalid, default the angle to 0.
 				angle = 0.0f;
 			}
-			if (RetailFileLayers::enabled() && m_nameAreObjects && primaryObj)
+			if (m_nameAreObjects && primaryObj)
 			{
 				if (m_offsetInLocalSpace)
 					xfrm = primaryObj->getTransformMatrix();
@@ -646,8 +645,7 @@ public:
 		MultiIniFieldParse p;
 		p.add(getCommonFieldParse());
 		p.add(myFieldParse);
-		if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-			p.add(retailFieldParse);
+		p.add(retailFieldParse);
 
 		GenericObjectCreationNugget* nugget = newInstance(GenericObjectCreationNugget);
 		nugget->m_nameAreObjects = true;
@@ -681,8 +679,7 @@ public:
 		MultiIniFieldParse p;
 		p.add(getCommonFieldParse());
 		p.add(myFieldParse);
-		if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-			p.add(retailFieldParse);
+		p.add(retailFieldParse);
 
 		GenericObjectCreationNugget* nugget = newInstance(GenericObjectCreationNugget);
 		nugget->m_nameAreObjects = false;
@@ -761,13 +758,12 @@ protected:
 		chunkPos.y = pos->y + offset.y;
 		chunkPos.z = pos->z + offset.z;
 
-		const Bool retail = RetailFileLayers::enabled();
-		const Bool retailObject = retail && m_nameAreObjects;
-		const Real launchIntensity = retail ? ConvertVelocityInSecsToFrames(m_dispositionIntensity) : m_dispositionIntensity;
+		const Bool retailObject = m_nameAreObjects;
+		const Real launchIntensity = ConvertVelocityInSecsToFrames(m_dispositionIntensity);
 		const Bool deferFootprint = retailObject &&
 			(obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL));
 		const GeometryUpgrade::ScopedPathfindDeferral placementFootprint(deferFootprint ? obj : nullptr);
-		const Bool hasDispositionAngle = retail && BitIsSet(m_disposition, ABSOLUTE_ANGLE | RELATIVE_ANGLE);
+		const Bool hasDispositionAngle = BitIsSet(m_disposition, ABSOLUTE_ANGLE | RELATIVE_ANGLE);
 		const Bool applyObjectAngle = hasDispositionAngle && retailObject && !BitIsSet(m_disposition, LIKE_EXISTING);
 		if (applyObjectAngle)
 		{
@@ -776,7 +772,7 @@ protected:
 				orientation += sourceObj->getOrientation();
 		}
 
-		if (retail && BitIsSet(m_disposition, SPAWN_AROUND) &&
+		if (BitIsSet(m_disposition, SPAWN_AROUND) &&
 			!BitIsSet(m_disposition, LIKE_EXISTING | ABSOLUTE_ANGLE | RELATIVE_ANGLE))
 		{
 			const Real angle = static_cast<Real>(spawnIndex) * m_dispositionAngle;
@@ -970,8 +966,7 @@ protected:
 				force.y = GameLogicRandomValueReal( -horizForce, horizForce );
 				force.z = 0;
 
-				if (retail)
-					force.scale(objUp->getMass());
+				force.scale(objUp->getMass());
 				objUp->applyForce(&force);
 				if (m_orientInForceDirection)
 					orientation = WWMath::Atan2Origin(force.y, force.x);
@@ -1059,7 +1054,7 @@ protected:
 					DUMPREAL(m_maxPitch);
 					DUMPCOORD3D(&force);
 				}
-				if (retail && BitIsSet(m_disposition, SEND_IT_FLYING | SEND_IT_UP))
+				if (BitIsSet(m_disposition, SEND_IT_FLYING | SEND_IT_UP))
 					force.scale(objUp->getMass());
 				objUp->applyForce(&force);
 				if (m_orientInForceDirection)
@@ -1193,7 +1188,7 @@ protected:
 		if (m_names.size() <= 0)
 			return nullptr;
 
-		if (RetailFileLayers::enabled() && sourceObj && (!m_requiredUpgrades.empty() || !m_forbiddenUpgrades.empty()))
+		if (sourceObj && (!m_requiredUpgrades.empty() || !m_forbiddenUpgrades.empty()))
 		{
 			const Player* owner = sourceObj->getControllingPlayer();
 			const auto hasUpgrade = [&](const AsciiString &name) {
@@ -1209,7 +1204,7 @@ protected:
 		if (m_requiresLivePlayer && (!sourceObj || !sourceObj->getControllingPlayer() || !sourceObj->getControllingPlayer()->isPlayerActive()))
 			return nullptr; // don't spawn useful objects for dead players.  Avoid the zombie units from Yuri's.
 
-		const Bool retailObject = RetailFileLayers::enabled() && m_nameAreObjects;
+		const Bool retailObject = m_nameAreObjects;
 		std::vector<const Waypoint*> spawnPoints;
 		if (retailObject && !m_waypointSpawnPoints.isEmpty())
 		{

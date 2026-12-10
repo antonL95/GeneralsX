@@ -68,8 +68,6 @@
 #include "Common/PerfTimer.h"
 #include "Common/GlobalData.h"
 #include "Common/GameCommon.h"
-#include "Common/RetailFileLayers.h"
-
 
 //---------------------------------------------------------------------
 // Constants
@@ -1099,8 +1097,7 @@ void W3DAssetManager::Make_Mesh_Unique(RenderObjClass *robj, Bool geometry, Bool
 		//mesh has some house color applied so make those components unique to mesh.
 
 		//Create unique data for this mesh
-		if (!geometry || RetailFileLayers::enabled())
-			mesh->Make_Unique();
+		mesh->Make_Unique();
 
 		MeshModelClass * model = mesh->Get_Model();
 

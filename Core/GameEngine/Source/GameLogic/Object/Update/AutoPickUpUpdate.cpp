@@ -8,7 +8,6 @@
 #include "Common/INI.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -63,7 +62,7 @@ void AutoPickUpUpdateModuleData::parseEatEntry(INI* ini, void*, void* store, con
 
 AutoPickUpUpdate* AutoPickUpUpdate::findButtonModule(const Object* object, const CommandButton* button)
 {
-	if (!RetailFileLayers::enabled() || !object || !button || button->getCommandType() != GUI_COMMAND_WAKE_AUTO_PICKUP ||
+	if (!object || !button || button->getCommandType() != GUI_COMMAND_WAKE_AUTO_PICKUP ||
 		object->isEffectivelyDead() || object->isDisabled() || object->getEnclosingContainedBy())
 		return nullptr;
 	if (object->testWeaponSetFlag(WEAPONSET_TOGGLE_1) ||

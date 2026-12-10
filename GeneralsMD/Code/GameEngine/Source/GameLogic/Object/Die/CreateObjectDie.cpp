@@ -34,7 +34,6 @@
 #include "Common/ThingFactory.h"
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
@@ -69,7 +68,6 @@ CreateObjectDieModuleData::CreateObjectDieModuleData()
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -108,7 +106,6 @@ void CreateObjectDie::onDie( const DamageInfo * damageInfo )
 	if (!isDieApplicable(damageInfo))
 		return;
 
-	if (RetailFileLayers::enabled())
 	{
 		const Object* object = getObject();
 		const Player* owner = object->getControllingPlayer();
@@ -125,7 +122,7 @@ void CreateObjectDie::onDie( const DamageInfo * damageInfo )
 
 	Object *newObject = ObjectCreationList::create( data->m_ocl, getObject(), damageDealer );
 	static const Bool trace = std::getenv("GENERALSX_TEST_BUILDING_DEATH") != nullptr;
-	if (trace && RetailFileLayers::enabled() && getObject()->isKindOf(KINDOF_STRUCTURE))
+	if (trace && getObject()->isKindOf(KINDOF_STRUCTURE))
 		std::fprintf(stderr, "TEST create-object-die frame=%u parent=%s tag=%s ocl=%d created=%s\n",
 			TheGameLogic->getFrame(), getObject()->getTemplate()->getName().str(),
 			TheNameKeyGenerator->keyToName(getModuleTagNameKey()).str(), data->m_ocl != nullptr,

@@ -4,7 +4,6 @@
 
 #include "Common/ActionManager.h"
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -29,14 +28,14 @@ HordeWorkerAIUpdate::~HordeWorkerAIUpdate() = default;
 
 const HordeWorkerAIUpdate* HordeWorkerAIUpdate::find(const Object* object)
 {
-	return RetailFileLayers::enabled() && object
+	return object
 		? static_cast<const HordeWorkerAIUpdate*>(object->findUpdateModule(NAMEKEY("HordeWorkerAIUpdate")))
 		: nullptr;
 }
 
 void HordeWorkerAIUpdate::aiDoCommand(const AICommandParms* parms)
 {
-	if (!RetailFileLayers::enabled() || parms->m_cmd != AICMD_REPAIR)
+	if (parms->m_cmd != AICMD_REPAIR)
 	{
 		HordeAIUpdate::aiDoCommand(parms);
 		return;

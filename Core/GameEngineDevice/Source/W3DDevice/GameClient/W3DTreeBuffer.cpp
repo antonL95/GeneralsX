@@ -75,7 +75,6 @@ enum
 #include "Common/FramePacer.h"
 #include "Common/BfmeAssetPath.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/GameUtility.h"
 #include "Common/MapReaderWriterInfo.h"
 #include "Common/FileSystem.h"
@@ -388,7 +387,7 @@ Int W3DTreeBuffer::getPartitionBucket(const Coord3D &pos) const
 //=============================================================================
 void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 {
-	const ScopedVisualRandom random(VisualRandomStream::TreeSway, TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::TreeSway);
 	Int i;
 	for	(i=0; i<NUM_SWAY_ENTRIES; i++) {
 		Real factor = Cos(i*2.0f*PI/(static_cast<float>(NUM_SWAY_ENTRIES)+1.0f));
@@ -494,13 +493,13 @@ static Int readRetailTreeTiles(const AsciiString& texture, TileData** tiles, Int
 
 void W3DTreeBuffer::prepareDraw()
 {
-	if (!RetailFileLayers::enabled() || TheGlobalData->m_useTrees)
+	if (TheGlobalData->m_useTrees)
 	{
 		loadPendingTexture();
 		if (m_anythingChanged && m_initialized && m_indexTree[0] && m_vertexTree[0])
 			createTreeShadow();
 	}
-	if (RetailFileLayers::enabled() && m_numTrees > 0)
+	if (m_numTrees > 0)
 		if (auto *device = DX8Wrapper::Get_Effect_Device9())
 			loadVegetationPass(device);
 }
@@ -561,12 +560,10 @@ void W3DTreeBuffer::updateTexture()
 	}
 	m_numTiles = 0;
 	File *theFile = nullptr;
-	const Bool retail = RetailFileLayers::enabled();
-	const Int tileCapacity = retail ? maxTilesPerRow * maxTilesPerRow : MAX_TILES;
+	const Int tileCapacity = maxTilesPerRow * maxTilesPerRow;
 	for (i=0; i<m_numTreeTypes; i++) {
 		char texturePath[ _MAX_PATH ];
 		m_treeTypes[i].m_numTiles = 0;
-		if (retail)
 		{
 			TTreeType& type = m_treeTypes[i];
 			type.m_halfTile = FALSE;
@@ -640,7 +637,7 @@ void W3DTreeBuffer::updateTexture()
 			}
 			theFile->close();
 		} else {
-			if (retail && INIAudit::isEnabled())
+			if (INIAudit::isEnabled())
 				INIAudit::record("error", "Missing tree texture", m_treeTypes[i].m_data->m_textureName.str(), 0);
 			else
 				DEBUG_CRASH(("Could not find texture %s", m_treeTypes[i].m_data->m_textureName.str()));
@@ -709,7 +706,7 @@ void W3DTreeBuffer::updateTexture()
 						}
 						if (open)
 							found = true;
-						if (open || !retail)
+						if (open)
 							break;
 					}
 				}
@@ -852,14 +849,6 @@ UnsignedInt W3DTreeBuffer::doLighting(const Vector3 *normal,
 
 }
 
-namespace
-{
-bool Retain_Reflection_Vertices()
-{
-	return RetailFileLayers::enabled();
-}
-}
-
 //=============================================================================
 // W3DTreeBuffer::loadTreesInVertexAndIndexBuffers
 //=============================================================================
@@ -883,8 +872,6 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 	m_anythingChanged = false;
 	Int curTree=0;
 	Int bNdx;
-	const Bool retail = RetailFileLayers::enabled();
-	const bool retainReflection = Retain_Reflection_Vertices();
 	const GlobalData::TerrainLighting *objectLighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
 	for (bNdx=0; bNdx<MAX_BUFFERS && m_vertexTree[bNdx]; bNdx++) {
 		auto &retailVertices = m_retailVertices[bNdx];
@@ -928,7 +915,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 			if (type<0 || type>=m_numTreeTypes || m_treeTypes[type].m_mesh == nullptr || m_treeTypes[type].m_data == nullptr) {
 				continue; // Deleted tree, invalid type, missing mesh or missing data. [6/9/2003]
 			}
-			if (retail && m_treeTypes[type].m_tileWidth == 0)
+			if (m_treeTypes[type].m_tileWidth == 0)
 				continue;
 			if (!m_trees[curTree].visible) continue;
 			Real scale = m_trees[curTree].scale;
@@ -1051,7 +1038,7 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 				} else {
 					curVb->diffuse = diffuse;
 				}
-				if (retail) {
+				{
 					const bool upright = m_trees[curTree].m_toppleState == TOPPLE_UPRIGHT;
 					if (!upright && normals)
 						Matrix3D::Rotate_Vector(m_trees[curTree].m_mtx, normals[i], &normal);
@@ -1071,10 +1058,8 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 				m_curNumTreeIndices[bNdx]+=3;
 			}
 		}
-		if (retail)
-			retailIndices.assign(ib, curIb);
-		if (retainReflection)
-			reflectionVertices.assign(vb, curVb);
+		retailIndices.assign(ib, curIb);
+		reflectionVertices.assign(vb, curVb);
 	}
 
 }
@@ -1088,7 +1073,6 @@ void W3DTreeBuffer::updateVertexBuffer()
 	if (!m_indexTree[0] || !m_vertexTree[0] || !m_initialized) {
 		return;
 	}
-	const bool retail = RetailFileLayers::enabled();
 	Int bNdx;
 	for	(bNdx = 0; bNdx<MAX_BUFFERS; bNdx++) {
 		if (m_curNumTreeIndices[bNdx]==0) {
@@ -1135,7 +1119,7 @@ void W3DTreeBuffer::updateVertexBuffer()
 			Int numVertex = m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Count();
 			Vector3 *pVert = m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Array();
 			const bool toppled = m_trees[curTree].m_toppleState != TOPPLE_UPRIGHT;
-			const Vector3 *normals = retail && toppled ? m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Normal_Array() : nullptr;
+			const Vector3 *normals = toppled ? m_treeTypes[type].m_mesh->Peek_Model()->Get_Vertex_Normal_Array() : nullptr;
 
 			for (i=0; i<numVertex; i++) {
 				Real x = pVert[i].X;
@@ -1166,7 +1150,7 @@ void W3DTreeBuffer::updateVertexBuffer()
 				curVb->y = vLoc.Y;
 				curVb->z = vLoc.Z;
 				curVb->ny = 1.0f - m_treeTypes[type].m_data->m_darkening*m_trees[curTree].pushAside;
-				if (retail) {
+				{
 					auto &retailVertices = m_retailVertices[bNdx];
 					const auto index = static_cast<size_t>(startVertex + i);
 					if (index < retailVertices.size()) {
@@ -1361,15 +1345,7 @@ void W3DTreeBuffer::unitMoved(Object *unit)
 				delta.set(m_trees[treeNdx].location.X, m_trees[treeNdx].location.Y, m_trees[treeNdx].location.Z );
 				delta.sub(pos);
 				if (radius*radius>delta.lengthSqr()) {
-					bool canTopple = !RetailFileLayers::enabled() && unit->getCrusherLevel() > 1;
-					if (canTopple && treeData->m_doTopple) {
-						// Give a vector with direction to thing.
-						Coord3D toppleVector;
-						toppleVector.set(m_trees[treeNdx].location.X, m_trees[treeNdx].location.Y, 0);
-						toppleVector.x -= unit->getPosition()->x;
-						toppleVector.y -= unit->getPosition()->y;
-						applyTopplingForce(m_trees+treeNdx, &toppleVector, 0, W3D_TOPPLE_OPTIONS_NONE);
-					} else if (treeData->m_framesToMoveOutward>1) {
+					if (treeData->m_framesToMoveOutward>1) {
 						pushAsideTree(m_trees[treeNdx].drawableID, &pos, unit->getUnitDirectionVector2D(), unit->getID());
 					}
 				}
@@ -1389,7 +1365,7 @@ void W3DTreeBuffer::unitMoved(Object *unit)
 void W3DTreeBuffer::allocateTreeBuffers()
 {
 	Int i;
-	const Int bufferCount = RetailFileLayers::enabled() ? MAX_BUFFERS : 1;
+	const Int bufferCount = MAX_BUFFERS;
 	for	(i=0; i<bufferCount; i++) {
 	#ifdef USE_STATIC
 		m_vertexTree[i]=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZNDUV1,MAX_TREE_VERTEX+4,DX8VertexBufferClass::USAGE_DEFAULT));
@@ -1751,7 +1727,7 @@ Bool W3DTreeBuffer::addTree(DrawableID id, Coord3D location, Real scale, Real an
 		m_trees[m_numTrees].nextInPartition = END_OF_PARTITION;
 	}
 
-	const ScopedVisualRandom random(VisualRandomStream::TreeSway, TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::TreeSway);
 	Real randomScale = GameClientRandomValueReal( 1.0f - randomScaleAmount, 1.0f+ randomScaleAmount );
 	m_trees[m_numTrees].sin = WWMath::Sin(angle);
 	m_trees[m_numTrees].cos = WWMath::Cos(angle);
@@ -1865,7 +1841,7 @@ DECLARE_PERF_TIMER(Tree_Render)
 
 bool W3DTreeBuffer::drawRetailVegetation(Int batch, const Vector3 *sway, CameraClass *camera)
 {
-	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject || ShaderClass::Is_Backface_Culling_Inverted() ||
+	if (!TheTerrainRenderObject || ShaderClass::Is_Backface_Culling_Inverted() ||
 		m_retailVertices[batch].size() != static_cast<size_t>(m_curNumTreeVertices[batch]) ||
 		m_retailIndices[batch].size() != static_cast<size_t>(m_curNumTreeIndices[batch]))
 		return false;
@@ -2055,7 +2031,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	if (!m_isTerrainPass) {
 		return;
 	}
-	const Bool showTrees = !RetailFileLayers::enabled() || TheGlobalData->m_useTrees;
+	const Bool showTrees = TheGlobalData->m_useTrees;
 
 	m_isTerrainPass = false;
 
@@ -2450,17 +2426,13 @@ void W3DTreeBuffer::xfer( Xfer *xfer )
 	Int i;
 	Int numTrees = m_numTrees;
 	xfer->xferInt(&numTrees);
-	const Bool retail = RetailFileLayers::enabled();
-	const Bool restoreLegacyCover = retail && xfer->getXferMode() == XFER_LOAD &&
+	const Bool restoreLegacyCover = xfer->getXferMode() == XFER_LOAD &&
 		TheTerrainLogic && TheTerrainLogic->hasLegacyMapTreesToRestore();
 	std::vector<Coord3D> deletedTrees;
 	if (xfer->getXferMode() == XFER_LOAD)	{
 		m_numTrees = 0;
-		if (retail)
-		{
-			m_updateAllKeys = true;
-			m_anythingChanged = true;
-		}
+		m_updateAllKeys = true;
+		m_anythingChanged = true;
 		for (i=0; i<PARTITION_WIDTH_HEIGHT*PARTITION_WIDTH_HEIGHT; i++) {
 			m_areaPartition[i] = END_OF_PARTITION;
 		}
@@ -2533,14 +2505,11 @@ void W3DTreeBuffer::xfer( Xfer *xfer )
 			Coord3D pos;
 			pos.set(tree.location.X, tree.location.Y, tree.location.Z);
 			const Bool added = addTree(tree.drawableID, pos, tree.scale, 0.0f, 0.0f, m_treeTypes[treeType].m_data);
-			if (retail ? added : m_numTrees != 0) {
+			if (added) {
 				TTree *curTree = &m_trees[m_numTrees-1];
-				if (retail)
-				{
-					curTree->sin = tree.sin;
-					curTree->cos = tree.cos;
-					curTree->m_angularAccumulation = tree.m_angularAccumulation;
-				}
+				curTree->sin = tree.sin;
+				curTree->cos = tree.cos;
+				curTree->m_angularAccumulation = tree.m_angularAccumulation;
 				curTree->m_angularAcceleration = tree.m_angularAcceleration;
 				curTree->m_angularVelocity = tree.m_angularVelocity;
 				curTree->m_toppleDirection = tree.m_toppleDirection;

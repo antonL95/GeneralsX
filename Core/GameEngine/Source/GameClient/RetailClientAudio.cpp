@@ -14,7 +14,6 @@
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -323,8 +322,6 @@ std::shared_ptr<const Data> parse(INI* ini, const AsciiString& name)
 
 const AudioEventRTS* select(const Object& owner, AsciiString response, const AudioEventRTS* fallback)
 {
-	if (!RetailFileLayers::enabled())
-		return fallback;
 	response.toLower();
 	const auto& entries = owner.getTemplate()->getRotWKObjectData().clientBehaviors;
 	for (const auto& entry : entries)

@@ -63,7 +63,6 @@ public:
 	Bool isTrainable() const;																						///< Can I gain experience?
 	void setTrainable(Bool trainable);																	///< Set whether I can gain experience
 	void resetTrainable();																							///< Set to default trainable state from template
-	Bool isAcceptingExperiencePoints() const;														///< Either I am trainable, or I have a Sink set up
 
 	void setVeterancyLevel( VeterancyLevel newLevel, Bool provideFeedback = TRUE );						///< Set Level to this
 	void setMinVeterancyLevel( VeterancyLevel newLevel, Bool provideFeedback = TRUE );					///< Set Level to AT LEAST this... if we are already >= this level, do nothing.

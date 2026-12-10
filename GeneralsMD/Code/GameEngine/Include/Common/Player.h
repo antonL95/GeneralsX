@@ -729,9 +729,6 @@ public:
 	/// returns TRUE if the player gained/lost levels as a result.
 	Bool addSkillPoints(Int delta);
 
-	/// returns TRUE if the player gained/lost levels as a result.
-	Bool addSkillPointsForKill(const Object* killer, const Object* victim);
-
 	void addSciencePurchasePoints(Int delta);
 
 	void setSkillPointsModifier(Real expMod) { m_skillPointsModifier = expMod; }

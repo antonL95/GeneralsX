@@ -63,7 +63,6 @@
 #include "Common/GameAudio.h"
 #include "Common/GlobalData.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include <algorithm>
 #include <limits>
 #include <memory>
@@ -429,18 +428,16 @@ TransitionWindow::~TransitionWindow()
 
 Bool TransitionWindow::init()
 {
-	const Bool retail = RetailFileLayers::enabled();
-	if(retail && m_win)
+	if(m_win)
 		m_win->unlinkTransitionWindow(this);
 
-	m_winID = retail && m_winName.isEmpty() ? NAMEKEY_INVALID : TheNameKeyGenerator->nameToKey(m_winName);
-	m_win = retail && m_winID == NAMEKEY_INVALID ? nullptr : TheWindowManager->winGetWindowFromId(nullptr, m_winID);
+	m_winID = m_winName.isEmpty() ? NAMEKEY_INVALID : TheNameKeyGenerator->nameToKey(m_winName);
+	m_win = m_winID == NAMEKEY_INVALID ? nullptr : TheWindowManager->winGetWindowFromId(nullptr, m_winID);
 
 	delete m_transition;
 	m_transition = nullptr;
 	m_currentFrameDelay = m_frameDelay;
 	m_lastStyleFrame = 0;
-	if (retail)
 	{
 		const AsciiString companion = requiredCompanion(m_style, m_winName);
 		const char *missing = nullptr;
@@ -471,7 +468,7 @@ Bool TransitionWindow::init()
 
 	const Int64 end = (Int64)m_frameDelay + m_startFrame +
 		std::max(explicitDuration, m_transition->getFrameLength());
-	if (retail && end >= std::numeric_limits<Int>::max())
+	if (end >= std::numeric_limits<Int>::max())
 	{
 		if (INIAudit::isEnabled())
 			INIAudit::recordWithContext("window-transition", "TransitionWindow::init",
@@ -553,7 +550,7 @@ void TransitionWindow::unlinkGameWindow(GameWindow* win)
 
 	m_transition->unlinkGameWindow(win);
 	m_win = nullptr;
-	if (RetailFileLayers::enabled() && requiresWindow(m_style))
+	if (requiresWindow(m_style))
 	{
 		delete m_transition;
 		m_transition = nullptr;
@@ -568,7 +565,7 @@ Int TransitionWindow::getTotalFrames()
 		return m_currentFrameDelay + duration;
 	}
 
-	return RetailFileLayers::enabled() ? 0 : m_frameDelay;
+	return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -938,7 +935,6 @@ TransitionGroup *GameWindowTransitionsHandler::findGroup( AsciiString groupName 
 
 void GameWindowTransitionsHandler::parseWindow( INI* ini, void *instance, void *store, const void *userData )
 {
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse fields[] = {
 			{ "WinName", INI::parseAsciiString, nullptr, offsetof(RetailTransitionWindow, name) },

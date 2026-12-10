@@ -4,7 +4,6 @@
 
 #include "Common/Xfer.h"
 #include "Common/AttributeModifierRules.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -171,7 +170,7 @@ void HordeAIUpdate::crcReformState(Xfer* xfer)
 void HordeAIUpdate::memberCollided(Object* member, Object* target)
 {
 	Object* anchor = HordeContain::getAnchor(member);
-	if (!RetailFileLayers::enabled() || !anchor || !target || target->isEffectivelyDead())
+	if (!anchor || !target || target->isEffectivelyDead())
 		return;
 	auto* ai = anchor->getAI();
 	if (!ai || ai->getModuleNameKey() != NAMEKEY("HordeAIUpdate"))
@@ -217,14 +216,12 @@ Bool HordeAIUpdate::hasRecentContactWith(const Object* other) const
 
 Bool HordeAIUpdate::hasRecentContact() const
 {
-	return RetailFileLayers::enabled() && m_contactTarget != INVALID_ID && m_contactTarget == m_attackTarget &&
+	return m_contactTarget != INVALID_ID && m_contactTarget == m_attackTarget &&
 		m_contactUntil > TheGameLogic->getFrame();
 }
 
 Object* HordeAIUpdate::getAttackTarget() const
 {
-	if (!RetailFileLayers::enabled())
-		return nullptr;
 	return liveTarget(m_attackTarget);
 }
 
@@ -592,7 +589,7 @@ UpdateSleepTime HordeAIUpdate::update()
 		target = nullptr;
 	}
 	const HordeAIUpdateModuleData* moveData = getHordeAIUpdateModuleData();
-	const Bool comboEnabled = RetailFileLayers::enabled() && moveData->m_comboLocomotorSet.compareNoCase("SET_COMBO") == 0;
+	const Bool comboEnabled = moveData->m_comboLocomotorSet.compareNoCase("SET_COMBO") == 0;
 	const Real comboAttackDistance = moveData->m_comboLocoAttackDistance;
 	const auto useComboForTarget = [&](const Object* enemy) {
 		return !enemy || horde->getRelationship(enemy) != ENEMIES ||
@@ -607,8 +604,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool reachingOrderEnd = m_order == AICMD_ATTACKMOVE_TO_POSITION && m_attackTarget == INVALID_ID &&
 		end && locomotor && distanceSquared(*getGoalPosition(), m_orderPosition) <= 16.0f &&
 		distanceSquared(*horde->getPosition(), *end->getPosition()) < sqr(locomotor->getCloseEnoughDist());
-	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() &&
-		RetailFileLayers::enabled() && horde->isKindOf(KINDOF_CAVALRY))
+	if (const HordeContain* reformed = HordeContain::get(horde); reformed && m_cavalryReforming && isMoving() && horde->isKindOf(KINDOF_CAVALRY))
 	{
 		const Real heading = m_cavalryStartupHeading.value_or(facingBefore);
 		const Bool anchorAligned = !m_cavalryStartupHeading || !locomotor ||
@@ -632,10 +628,10 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 
 	const HordeContain* contain = HordeContain::get(horde);
-	if (!contain || horde->isEffectivelyDead() || (RetailFileLayers::enabled() && horde->getContainedBy() != nullptr))
+	if (!contain || horde->isEffectivelyDead() || (horde->getContainedBy() != nullptr))
 		return UPDATE_SLEEP_NONE;
 	const Real turn = stdAngleDiff(horde->getOrientation(), facingBefore);
-	const Bool cavalry = RetailFileLayers::enabled() && horde->isKindOf(KINDOF_CAVALRY);
+	const Bool cavalry = horde->isKindOf(KINDOF_CAVALRY);
 	if (cavalry)
 	{
 		m_cavalryTurn = turn;
@@ -682,7 +678,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const Bool autonomous = stances && m_order == NO_ORDER && m_attackSource == CMD_FROM_AI;
 	const auto* formation = contain->getActiveFormation();
 	const auto* melee = &formation->m_meleeBehavior;
-	if (stances && RetailFileLayers::enabled())
+	if (stances)
 	{
 		const Int stance = formation->m_isPorcupineFormation ? AttributeModifierRules::STANCE_PORCUPINE : stances->getStance();
 		if (const auto* rule = stances->getMeleeBehavior(stance))
@@ -739,7 +735,7 @@ UpdateSleepTime HordeAIUpdate::update()
 				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member))
 			{
 				approachRange = std::max(approachRange, weapon->getAttackRange(member));
-				if (RetailFileLayers::enabled() && contain->rankStopsAdvance(member))
+				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
 					rankReached |= target ? weapon->isWithinAttackRange(member, target) :
@@ -761,7 +757,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	const auto attackType = m_forceAttack ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET;
 	Bool groundAttackInProgress = FALSE;
 	Bool amoebaMelee = FALSE;
-	if (RetailFileLayers::enabled() && m_engaging && target && !attackGround && !hold &&
+	if (m_engaging && target && !attackGround && !hold &&
 		melee->name.compareNoCase("Amoeba") == 0)
 	{
 		for (const Object* member : members)
@@ -777,7 +773,7 @@ UpdateSleepTime HordeAIUpdate::update()
 	}
 	if (amoebaMelee)
 		const_cast<HordeContain*>(contain)->updateAmoebaMelee(target, *melee);
-	else if (RetailFileLayers::enabled())
+	else
 		const_cast<HordeContain*>(contain)->stopAmoebaMelee();
 	const Bool comboPursuit = comboEnabled && useComboForTarget(target);
 	const Real anchorRadius = horde->getGeometryInfo().getBoundingCircleRadius();
@@ -795,8 +791,7 @@ UpdateSleepTime HordeAIUpdate::update()
 			ai->setRetailComboLocomotor(target ? comboPursuit : following);
 		}
 
-		const auto backing = RetailFileLayers::enabled() ? const_cast<HordeContain*>(contain)->updateBacking(member)
-			: HordeContain::BackingPhase::Available;
+		const auto backing = const_cast<HordeContain*>(contain)->updateBacking(member);
 		if (backing == HordeContain::BackingPhase::Backing)
 		{
 			groundAttackInProgress |= contain->rankCanAttack(member);
@@ -948,24 +943,21 @@ void HordeAIUpdate::crc(Xfer* xfer)
 	xfer->xferUnsignedInt(&m_advanceRouteRevision);
 	xfer->xferUnsignedInt(&m_plannerOrderFrame);
 	xfer->xferUnsignedInt(&m_blockedPlannerRevision);
-	if (RetailFileLayers::enabled())
+	xfer->xferObjectID(&m_contactTarget);
+	xfer->xferUnsignedInt(&m_contactUntil);
+	if (getObject()->isKindOf(KINDOF_CAVALRY))
 	{
-		xfer->xferObjectID(&m_contactTarget);
-		xfer->xferUnsignedInt(&m_contactUntil);
-		if (getObject()->isKindOf(KINDOF_CAVALRY))
-		{
-			xfer->xferReal(&m_cavalryTurn);
-			Real legacyAccumulatedTurn = 0.0f;
-			xfer->xferReal(&legacyAccumulatedTurn);
-		}
-		crcReformState(xfer);
-		xferRetailBlocks(xfer, TRUE);
+		xfer->xferReal(&m_cavalryTurn);
+		Real legacyAccumulatedTurn = 0.0f;
+		xfer->xferReal(&legacyAccumulatedTurn);
 	}
+	crcReformState(xfer);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void HordeAIUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 9 : 5;
+	const XferVersion currentVersion = 9;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	AIUpdateInterface::xfer(xfer);
@@ -1008,8 +1000,7 @@ void HordeAIUpdate::xfer(Xfer* xfer)
 		xfer->xferUnsignedInt(&m_reformUntil);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_reformUntil = 0;
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 9);
+	xferRetailBlocks(xfer, version >= 9);
 }
 
 void HordeAIUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

@@ -505,15 +505,6 @@ void GameLogic::createRadarEvent(const Coord3D& position, RadarEventType type)
 		LogicEventPlayer::play(radar);
 }
 
-void GameLogic::tryRadarEvent(RadarEventType type, const Coord3D& position)
-{
-	const RadarCreateEvent radar{position, type, TRUE};
-	if (buffersClientEvents())
-		m_clientEvents->append(radar);
-	else
-		LogicEventPlayer::play(radar);
-}
-
 void GameLogic::tryRadarUnderAttackEvent(ObjectID id)
 {
 	const RadarObjectEvent radar{id, FALSE};

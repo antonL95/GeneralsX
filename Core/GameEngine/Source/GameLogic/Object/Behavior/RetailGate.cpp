@@ -12,7 +12,6 @@
 #include "Common/GameAudio.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -67,7 +66,7 @@ GateOpenAndCloseBehavior::~GateOpenAndCloseBehavior() = default;
 
 GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("GateOpenAndCloseBehavior");
 	return static_cast<GateOpenAndCloseBehavior*>(object->findUpdateModule(key));
@@ -75,7 +74,7 @@ GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::find(const Object* object)
 
 GateOpenAndCloseBehavior* GateOpenAndCloseBehavior::resolveForControl(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	if (GateOpenAndCloseBehavior* gate = find(object))
 		return gate;
@@ -86,7 +85,7 @@ Bool GateOpenAndCloseBehavior::canPass(const Object* obstacle, const Object* uni
 {
 	if (!obstacle || !obstacle->hasGateModule())
 		return FALSE;
-	if (!RetailFileLayers::enabled() || !unit || !unit->getAIUpdateInterface() || unit->isKindOf(KINDOF_PROJECTILE))
+	if (!unit || !unit->getAIUpdateInterface() || unit->isKindOf(KINDOF_PROJECTILE))
 		return FALSE;
 	if (const auto* gate = find(obstacle))
 		return gate->permits(*unit, planning);
@@ -104,7 +103,7 @@ Bool GateOpenAndCloseBehavior::canPass(const Object* obstacle, const Object* uni
 
 Bool GateOpenAndCloseBehavior::couldConnect(const Object* unit)
 {
-	if (!unit || !RetailFileLayers::enabled())
+	if (!unit)
 		return FALSE;
 	for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 	{
@@ -221,7 +220,7 @@ UpdateSleepTime GateOpenAndCloseBehavior::update()
 	if (frame >= m_pathFrame && m_passable != m_wantsOpen)
 	{
 		m_passable = m_wantsOpen;
-		if (m_passable && RetailFileLayers::enabled())
+		if (m_passable)
 			TheAI->pathfinder()->noteRetailRouteOpening();
 	}
 	if (m_soundPending && frame >= m_soundFrame)
@@ -269,8 +268,7 @@ void GateOpenAndCloseBehavior::crc(Xfer* xfer)
 	xfer->xferBool(&m_wantsOpen);
 	xfer->xferBool(&m_passable);
 	xfer->xferUnsignedInt(&m_pathFrame);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void GateOpenAndCloseBehavior::xfer(Xfer* xfer)
@@ -286,8 +284,7 @@ void GateOpenAndCloseBehavior::xfer(Xfer* xfer)
 	xfer->xferBool(&m_moving);
 	xfer->xferBool(&m_soundPending);
 	xfer->xferBool(&m_geometryReady);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void GateOpenAndCloseBehavior::loadPostProcess()
@@ -418,7 +415,7 @@ GateProxyBehavior::~GateProxyBehavior() = default;
 
 GateProxyBehavior* GateProxyBehavior::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("GateProxyBehavior");
 	for (BehaviorModule** module = object->getBehaviorModules(); *module; ++module)
@@ -469,8 +466,7 @@ void GateProxyBehavior::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	BehaviorModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, TRUE, {});
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, TRUE, {});
 }
 
 void GateProxyBehavior::loadPostProcess()
@@ -549,7 +545,7 @@ DynamicPortalBehaviour::~DynamicPortalBehaviour() = default;
 
 DynamicPortalBehaviour* DynamicPortalBehaviour::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("DynamicPortalBehaviour");
 	return static_cast<DynamicPortalBehaviour*>(object->findUpdateModule(key));
@@ -590,8 +586,6 @@ Bool DynamicPortalBehaviour::shouldActivate() const
 
 UpdateSleepTime DynamicPortalBehaviour::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	Object* self = getObject();
 	if (self->isEffectivelyDead())
 	{
@@ -633,7 +627,7 @@ UpdateSleepTime DynamicPortalBehaviour::update()
 
 Bool DynamicPortalBehaviour::permits(const Object& unit) const
 {
-	if (!m_active || !RetailFileLayers::enabled())
+	if (!m_active)
 		return FALSE;
 	const Object* self = getObject();
 	if (const auto* upgrade = WallUpgradeUpdate::find(self); upgrade && upgrade->isWaitingForWall())
@@ -853,8 +847,7 @@ void DynamicPortalBehaviour::xferRetailBlocks(Xfer* xfer, Bool present)
 void DynamicPortalBehaviour::crc(Xfer* xfer)
 {
 	UpdateModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void DynamicPortalBehaviour::xfer(Xfer* xfer)
@@ -862,8 +855,7 @@ void DynamicPortalBehaviour::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	UpdateModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void DynamicPortalBehaviour::loadPostProcess()

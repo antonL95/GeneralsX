@@ -17,7 +17,6 @@
 */
 
 #include "GameLogic/Object.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
@@ -436,10 +435,9 @@ Bool PathfindCell::setTypeAsObstacle( Object *obstacle, Bool isFence, const ICoo
 {
 	const Bool isRubble = obstacle->getBodyModule() && obstacle->getBodyModule()->getDamageState() == BODY_RUBBLE &&
 		!obstacle->testStatus(OBJECT_STATUS_BOOKENDING);
-	const Bool replacesRubble = RetailFileLayers::enabled() && m_type == CELL_RUBBLE && !isRubble;
+	const Bool replacesRubble = m_type == CELL_RUBBLE && !isRubble;
 	if (m_type != CELL_CLEAR && m_type != CELL_IMPASSABLE && !replacesRubble) {
-		if (m_type == CELL_OBSTACLE && m_obstacleID != INVALID_ID && m_obstacleID != obstacle->getID() &&
-			RetailFileLayers::enabled() && !isRubble)
+		if (m_type == CELL_OBSTACLE && m_obstacleID != INVALID_ID && m_obstacleID != obstacle->getID() && !isRubble)
 		{
 			auto& others = sharedObstacles()[this];
 			CellObstacle added{obstacle->getID(), isFence, obstacle->isKindOf(KINDOF_CAN_SEE_THROUGH_STRUCTURE)};
@@ -761,7 +759,7 @@ Bool PathfindCell::isPassableGate(const Object* unit) const
 	{
 		return GateOpenAndCloseBehavior::canPass(TheGameLogic->findObjectByID(id), unit, TRUE);
 	};
-	if (!unit || getType() != CELL_OBSTACLE || !RetailFileLayers::enabled() || !canPass(getObstacleID()))
+	if (!unit || getType() != CELL_OBSTACLE || !canPass(getObstacleID()))
 		return false;
 	if (!m_hasSharedObstacles)
 		return true;

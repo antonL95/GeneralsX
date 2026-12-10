@@ -7,7 +7,6 @@
 #include <limits>
 
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingFactory.h"
@@ -110,8 +109,6 @@ void GiantBirdAIUpdate::setSwooping(Bool swooping)
 
 Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	if (!bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")))
 		return FALSE;
 	const Weapon* weapon = bird.getCurrentWeapon();
@@ -124,8 +121,6 @@ Bool GiantBirdAIUpdate::endsApproachInRange(const Object& bird)
 
 Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	const auto* ai = static_cast<const GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate")));
 	if (!ai)
 		return TRUE;
@@ -149,17 +144,16 @@ Bool GiantBirdAIUpdate::canStrike(const Object& bird, const Coord3D& target)
 
 void GiantBirdAIUpdate::trackGrabbedPassenger(Object& bird, const Object& passenger)
 {
-	if (RetailFileLayers::enabled())
-		if (auto* ai = static_cast<GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate"))))
-		{
-			ai->m_grabbedPassenger = passenger.getID();
-			ai->m_killPassengerOnLanding = passenger.isKindOf(KINDOF_GRAB_AND_DROP);
-		}
+	if (auto* ai = static_cast<GiantBirdAIUpdate*>(bird.findUpdateModule(NAMEKEY("GiantBirdAIUpdate"))))
+	{
+		ai->m_grabbedPassenger = passenger.getID();
+		ai->m_killPassengerOnLanding = passenger.isKindOf(KINDOF_GRAB_AND_DROP);
+	}
 }
 
 void GiantBirdAIUpdate::releaseGrabbedPassenger()
 {
-	if (!RetailFileLayers::enabled() || m_grabbedPassenger == INVALID_ID)
+	if (m_grabbedPassenger == INVALID_ID)
 		return;
 	Object* bird = getObject();
 	Object* passenger = TheGameLogic->findObjectByID(m_grabbedPassenger);
@@ -224,7 +218,7 @@ void GiantBirdAIUpdate::releaseGrabbedPassenger()
 
 void GiantBirdAIUpdate::tryGrabDebrisPortion(Object* victim)
 {
-	if (!RetailFileLayers::enabled() || m_grabbedPassenger != INVALID_ID || !victim ||
+	if (m_grabbedPassenger != INVALID_ID || !victim ||
 		!victim->isEffectivelyDead() || !victim->isKindOf(KINDOF_MACHINE))
 		return;
 	Object* bird = getObject();
@@ -762,7 +756,7 @@ UpdateSleepTime GiantBirdAIUpdate::doLocomotor()
 		!physics || physics->getIsStunned() || bird->isDisabledByType(DISABLED_HELD))
 		return AIUpdateInterface::doLocomotor();
 
-	if (RetailFileLayers::enabled() && getCurLocomotorSetType() == LOCOMOTORSET_SUPERSONIC &&
+	if (getCurLocomotorSetType() == LOCOMOTORSET_SUPERSONIC &&
 		bird->findUpdateModule(NAMEKEY("StrafeAreaUpdate")))
 		return AIUpdateInterface::doLocomotor();
 
@@ -845,19 +839,17 @@ void GiantBirdAIUpdate::crc(Xfer* xfer)
 {
 	AIUpdateInterface::crc(xfer);
 	xferFlightState(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void GiantBirdAIUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	AIUpdateInterface::xfer(xfer);
 	xferFlightState(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void GiantBirdAIUpdate::loadPostProcess()

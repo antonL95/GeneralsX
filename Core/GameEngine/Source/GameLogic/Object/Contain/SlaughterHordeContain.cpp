@@ -6,7 +6,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/GameAudio.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
@@ -59,7 +58,7 @@ Bool SlaughterHordeContain::canSlaughter(const Object* passenger) const
 
 Bool SlaughterHordeContain::canAcceptEntry(const Object* passenger) const
 {
-	return RetailFileLayers::enabled() && passenger && passenger != getObject() &&
+	return passenger && passenger != getObject() &&
 		!passenger->isEffectivelyDead() && !passenger->isDestroyed() &&
 		!getObject()->isEffectivelyDead() && !getObject()->isDestroyed() &&
 		!getObject()->testStatus(OBJECT_STATUS_SOLD) && !getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
@@ -373,7 +372,7 @@ UpdateSleepTime AttachUpdate::update()
 {
 	Object* self = getObject();
 	const auto* data = getAttachUpdateModuleData();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead() || self->isDestroyed() || data->m_scanRange < 0.0f)
+	if (self->isEffectivelyDead() || self->isDestroyed() || data->m_scanRange < 0.0f)
 		return UPDATE_SLEEP_FOREVER;
 
 	const Bool ring = self->isKindOf(KINDOF_ONE_RING);
@@ -409,7 +408,7 @@ UpdateSleepTime AttachUpdate::update()
 		self->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_ATTACHED));
 		if (data->m_attachFX)
 		{
-			const ScopedVisualRandom random(TRUE);
+			const ScopedVisualRandom random;
 			TheGameLogic->playFXObj(data->m_attachFX, self, parent);
 		}
 		const Player* owner = parent->getControllingPlayer();
@@ -455,6 +454,6 @@ void AttachUpdate::xfer(Xfer* xfer)
 void AttachUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
-	if (RetailFileLayers::enabled() && !getObject()->isEffectivelyDead() && !getObject()->isDestroyed())
+	if (!getObject()->isEffectivelyDead() && !getObject()->isDestroyed())
 		reconcileParent();
 }

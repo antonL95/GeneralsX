@@ -8,7 +8,6 @@
 #include "Common/Money.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/RetailWorldUI.h"
 #include "Common/ScoreKeeper.h"
 #include "Common/ThingTemplate.h"
@@ -102,8 +101,6 @@ TerrainResourceBehavior::~TerrainResourceBehavior() = default;
 
 UpdateSleepTime TerrainResourceBehavior::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	Object* object = getObject();
 	if (!isComplete(*object))
 		return object->isEffectivelyDead() || object->isDestroyed() ? UPDATE_SLEEP_FOREVER : UPDATE_SLEEP_NONE;

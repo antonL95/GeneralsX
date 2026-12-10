@@ -4,7 +4,6 @@
 
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
@@ -78,9 +77,6 @@ Real costFactor(const std::vector<Discount>& discounts)
 
 void CostModifierUpgradeModuleData::addRetailFields(MultiIniFieldParse& p)
 {
-	if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-		return;
-
 	static const FieldParse fields[] = {
 		{ "StartsActive", INI::parseBool, nullptr, offsetof(CostModifierUpgradeModuleData, m_retailStartsActive) },
 		{ "Slaughter", INI::parseBool, nullptr, offsetof(CostModifierUpgradeModuleData, m_retailSlaughter) },
@@ -97,13 +93,12 @@ void CostModifierUpgradeModuleData::parsePercentage(INI* ini, void* instance, vo
 {
 	auto& data = *static_cast<CostModifierUpgradeModuleData*>(instance);
 	INI::parsePercentToReal(ini, nullptr, &data.m_percentage, nullptr);
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-		data.m_retailPercentages.push_back(data.m_percentage);
+	data.m_retailPercentages.push_back(data.m_percentage);
 }
 
 Bool CostModifierUpgradeModuleData::usesRetailDiscount() const
 {
-	return RetailFileLayers::enabled() && (m_retailSlaughter || (!m_retailPercentages.empty() &&
+	return (m_retailSlaughter || (!m_retailPercentages.empty() &&
 		(m_retailStartsActive || m_retailUpgradeDiscount || m_retailFilter.m_rules ||
 		m_retailFilter.m_includeKinds.any() || m_retailFilter.m_excludeKinds.any() ||
 		!m_retailFilter.m_includeObjects.empty() || !m_retailFilter.m_excludeObjects.empty())));

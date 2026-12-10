@@ -51,7 +51,6 @@ public:
 	virtual void freeDisplayString( DisplayString *string ) = 0;  ///< free string
 
 	virtual DisplayString *getGroupNumeralString( Int numeral ) = 0;
-	virtual DisplayString *getFormationLetterString() = 0;
 
 	void collectFonts( std::vector<const GameFont *>& fonts ) const;
 protected:

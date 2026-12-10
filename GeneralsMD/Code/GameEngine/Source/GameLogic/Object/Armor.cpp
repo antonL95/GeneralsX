@@ -33,7 +33,6 @@
 
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/Damage.h"
@@ -166,7 +165,6 @@ const ArmorTemplate* ArmorStore::findArmorTemplate(const char* name) const
 	NameKeyType key = TheNameKeyGenerator->nameToKey(c);
 	ArmorTemplate& armorTmpl = TheArmorStore->m_armorTemplates[key];
 	armorTmpl.clear();
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse rotwkFieldParse[] =
 		{
@@ -179,8 +177,6 @@ const ArmorTemplate* ArmorStore::findArmorTemplate(const char* name) const
 		fields.add(rotwkFieldParse);
 		ini->initFromINIMulti(&armorTmpl, fields);
 	}
-	else
-		ini->initFromINI(&armorTmpl, myFieldParse);
 }
 
 //-------------------------------------------------------------------------------------------------

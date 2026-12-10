@@ -2,7 +2,6 @@
 
 #include "GameLogic/Module/RotWKBodyModules.h"
 
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/FXList.h"
 #include "GameLogic/Damage.h"
@@ -32,7 +31,7 @@ DelayedDeathBody::~DelayedDeathBody() = default;
 
 void DelayedDeathBody::attemptDamage(DamageInfo* damageInfo)
 {
-	if (damageInfo && RetailFileLayers::enabled() &&
+	if (damageInfo &&
 		getDelayedDeathBodyModuleData()->m_immortalUntilDeathTime &&
 		getObject()->testStatus(OBJECT_STATUS_RAMPAGING))
 	{

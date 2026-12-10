@@ -45,7 +45,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPowerINI.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
@@ -196,7 +195,7 @@ static Bool matchesSourceConditions(const Object* source, const ModelConditionFl
 static Bool traceRetailFXLists()
 {
 	static const Bool trace = std::getenv("GENERALSX_TRACE_RETAIL_FX_LISTS") != nullptr;
-	return trace && RetailFileLayers::enabled();
+	return trace;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -220,7 +219,7 @@ public:
 	void doFXPosWithObjects(const Coord3D* primary, const Matrix3D*, Real, const Coord3D*, Real,
 		const Object* source, const Object*) const override
 	{
-		play(primary, RetailFileLayers::enabled() ? source : nullptr);
+		play(primary, source);
 	}
 
 	void playRetail(const Coord3D* position, const Object* source, const Object* target, Bool& played) const
@@ -263,8 +262,7 @@ public:
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 		MultiIniFieldParse fields;
-		if (RetailFileLayers::enabled())
-			fields.add(retailFields);
+		fields.add(retailFields);
 		fields.add(myFieldParse);
 		ini->initFromINIMulti(nugget, fields);
 		((FXList*)instance)->addFXNugget(nugget);
@@ -302,7 +300,7 @@ private:
 
 	Bool playFrom(const Coord3D* position, Bool hasSource, ObjectID sourceID, Int playerIndex) const
 	{
-		if (RetailFileLayers::enabled() && (!TheAudio || m_soundName.isEmpty() ||
+		if ((!TheAudio || m_soundName.isEmpty() ||
 			m_soundName.isNone() || m_soundName.compareNoCase("NoSound") == 0))
 			return FALSE;
 		AudioEventRTS sound(m_soundName);
@@ -694,7 +692,7 @@ public:
 				std::fprintf(stderr, "[Retail FXList] ViewShake type=%d\n", static_cast<Int>(m_shake));
 			if (TheTacticalView)
 			{
-				const ScopedVisualRandom random(RetailFileLayers::enabled());
+				const ScopedVisualRandom random;
 				TheTacticalView->shake(primary, m_shake);
 			}
 		}
@@ -718,8 +716,7 @@ public:
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 		MultiIniFieldParse fields;
-		if (RetailFileLayers::enabled())
-			fields.add(retailFields);
+		fields.add(retailFields);
 		fields.add(myFieldParse);
 		ini->initFromINIMulti(nugget, fields);
 		((FXList*)instance)->addFXNugget(nugget);
@@ -1227,7 +1224,7 @@ public:
 		{
 			if (m_weather >= 0 && m_weather != TheGlobalData->m_weather)
 				return;
-			const ScopedVisualRandom random(RetailFileLayers::enabled());
+			const ScopedVisualRandom random;
 			Int scorch = m_scorch;
 			if (scorch < 0)
 			{
@@ -1262,8 +1259,7 @@ public:
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 		MultiIniFieldParse fields;
-		if (RetailFileLayers::enabled())
-			fields.add(retailFields);
+		fields.add(retailFields);
 		fields.add(myFieldParse);
 		ini->initFromINIMulti(nugget, fields);
 		((FXList*)instance)->addFXNugget(nugget);
@@ -1457,9 +1453,9 @@ public:
 	void doFXPosWithObjects(const Coord3D* primary, const Matrix3D* primaryMtx, Real primarySpeed,
 		const Coord3D* secondary, Real overrideRadius, const Object* source, const Object* target) const override
 	{
-		if (primary && source && RetailFileLayers::enabled())
+		if (primary && source)
 			doFXFromObject(primary, primaryMtx, source, target, overrideRadius, secondary);
-		else if (primary && target && !m_requireCreationBone && RetailFileLayers::enabled())
+		else if (primary && target && !m_requireCreationBone)
 		{
 			if (!acceptsObjects(nullptr, target, FALSE))
 				return;
@@ -1508,8 +1504,7 @@ public:
 
 		ParticleSystemFXNugget* nugget = newInstance( ParticleSystemFXNugget );
 		MultiIniFieldParse fields;
-		if (RetailFileLayers::enabled())
-			fields.add(retailOnlyFieldParse);
+		fields.add(retailOnlyFieldParse);
 		fields.add(myFieldParse);
 		ini->initFromINIMulti(nugget, fields);
 		((FXList*)instance)->addFXNugget(nugget);
@@ -1599,7 +1594,7 @@ protected:
 		Real overrideRadius, const AsciiString* attachmentBone, const FXSubject* target, const Coord3D* secondary,
 		const Matrix3D* attachmentTransform = nullptr, const BoneFinder& targetBones = {}) const
 	{
-		const ScopedVisualRandom random(RetailFileLayers::enabled());
+		const ScopedVisualRandom random;
 		if (m_retailWeather >= 0 && m_retailWeather != (TheGlobalData ? TheGlobalData->m_weather : WEATHER_NORMAL))
 			return;
 		Coord3D offset = m_offset;
@@ -1688,7 +1683,6 @@ protected:
 					}
 					else if (m_attachToObject && thingToAttachTo)
 					{
-						if (RetailFileLayers::enabled())
 						{
 							const Vector3 worldPosition(newPos.x, newPos.y, newPos.z);
 							Vector3 objectPosition;
@@ -1793,7 +1787,7 @@ public:
 	{
 		if (m_weather >= 0 && m_weather != TheGlobalData->m_weather)
 			return;
-		const ScopedVisualRandom random(RetailFileLayers::enabled());
+		const ScopedVisualRandom random;
 		if (primary)
 		{
       // first, try the unadorned name.
@@ -1811,7 +1805,7 @@ public:
 	void doFXPosWithObjects(const Coord3D*, const Matrix3D*, Real, const Coord3D*, Real,
 		const Object* source, const Object*) const override
 	{
-		if (source && RetailFileLayers::enabled())
+		if (source)
 			doFXObj(source, nullptr);
 	}
 
@@ -1831,8 +1825,7 @@ public:
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 		MultiIniFieldParse fields;
-		if (RetailFileLayers::enabled())
-			fields.add(retailFields);
+		fields.add(retailFields);
 		fields.add(myFieldParse);
 		ini->initFromINIMulti(nugget, fields);
 		((FXList*)instance)->addFXNugget(nugget);
@@ -1857,7 +1850,7 @@ protected:
 				obj->convertBonePosToWorldPos(&bonePos[i], &boneMtx[i], &p, &m);
 				if (traceRetailFXLists())
 					std::fprintf(stderr, "[Retail FXList] BoneFX bone=%s weather=%d\n", m_boneName.str(), m_weather);
-				FXList::doFXPos(m_fx, &p, m_orientToBone || !RetailFileLayers::enabled() ? &m : nullptr, 0.0f, nullptr, 0.0f);
+				FXList::doFXPos(m_fx, &p, m_orientToBone ? &m : nullptr, 0.0f, nullptr, 0.0f);
 			}
 		}
 	}
@@ -1966,7 +1959,7 @@ Bool FXList::allowRetailPlayback() const
 //-------------------------------------------------------------------------------------------------
 void FXList::doFXFromDrawable(const FXList* fx, const Drawable& drawable)
 {
-	const ScopedVisualRandom random(RetailFileLayers::enabled());
+	const ScopedVisualRandom random;
 	if (const Object* object = drawable.getObject())
 		doFXObj(fx, object);
 	else
@@ -1984,15 +1977,13 @@ Bool FXList::isObjectHidden(const Object* primary) const
 	const Int playerIndex = rts::getObservedOrLocalPlayer()->getPlayerIndex();
 	if (m_playEvenIfShrouded || !primary)
 		return FALSE;
-	if (!RetailFileLayers::enabled())
-		return primary->getShroudedStatus(playerIndex) > OBJECTSHROUD_PARTIAL_CLEAR;
 	const PartitionData* partition = primary->friend_getPartitionData();
 	return !primary->isKindOf(KINDOF_ALWAYS_VISIBLE) && partition && !partition->hasClearCell(playerIndex);
 }
 
 Bool FXList::canRecord() const
 {
-	return m_canRecord && RetailFileLayers::enabled();
+	return m_canRecord;
 }
 
 Bool FXList::recordObj(FXPlayback& record, const Object* primary, const Object* secondary) const
@@ -2092,10 +2083,9 @@ void FXList::doFXPos(const Coord3D* primary, const Matrix3D* primaryMtx, Real pr
 		return;
 
 	Bool playedSound = FALSE;
-	const Bool retail = RetailFileLayers::enabled();
 	for (FXNuggetList::const_iterator it = m_nuggets.begin(); it != m_nuggets.end(); ++it)
 	{
-		if (const SoundFXNugget* sound = retail ? (*it)->asSoundNugget() : nullptr)
+		if (const SoundFXNugget* sound = (*it)->asSoundNugget())
 		{
 			sound->playRetail(primary, source, target, playedSound);
 			continue;
@@ -2117,7 +2107,6 @@ void FXList::doFXObj(const Object* primary, const Object* secondary, Bool buffsO
 		return;
 
 	Bool playedSound = FALSE;
-	const Bool retail = RetailFileLayers::enabled();
 	for (FXNuggetList::const_iterator it = m_nuggets.begin(); it != m_nuggets.end(); ++it)
 	{
 
@@ -2129,7 +2118,7 @@ void FXList::doFXObj(const Object* primary, const Object* secondary, Bool buffsO
 				(*it)->refreshObj(primary);
 			continue;
 		}
-		if (const SoundFXNugget* sound = retail ? (*it)->asSoundNugget() : nullptr)
+		if (const SoundFXNugget* sound = (*it)->asSoundNugget())
 			sound->playRetail(primary ? primary->getPosition() : nullptr, primary, primary, playedSound);
 		else
 			(*it)->doFXObj(primary, secondary);
@@ -2194,8 +2183,7 @@ const FXList *FXListStore::findFXList(const char* name) const
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	MultiIniFieldParse fields;
-	if (RetailFileLayers::enabled())
-		fields.add(retailFields);
+	fields.add(retailFields);
 	fields.add(TheFXListFieldParse);
 	ini->initFromINIMulti(&fxl, fields);
 }

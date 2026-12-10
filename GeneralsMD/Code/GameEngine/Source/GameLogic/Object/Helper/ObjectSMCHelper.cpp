@@ -29,7 +29,6 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ObjectSMCHelper.h"
@@ -50,7 +49,7 @@ UpdateSleepTime ObjectSMCHelper::update()
 
 DisabledMaskType ObjectSMCHelper::getDisabledTypesToProcess() const
 {
-	return RetailFileLayers::enabled() ? DISABLEDMASK_ALL : ObjectHelper::getDisabledTypesToProcess();
+	return DISABLEDMASK_ALL;
 }
 
 // ------------------------------------------------------------------------------------------------

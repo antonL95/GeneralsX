@@ -15,7 +15,6 @@
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -404,7 +403,7 @@ Bool drawDragPreview(Drawable* draw, void* userData)
 
 Real RetailWorldUI::remainingLifetime(const Object& object)
 {
-	if (RetailFileLayers::enabled() && object.isSelectable() &&
+	if (object.isSelectable() &&
 		!object.isKindOf(KINDOF_MINE) && !object.isKindOf(KINDOF_DEPLOYED_MINE))
 	{
 		static const NameKeyType lifetimeKey = NAMEKEY("LifetimeUpdate");

@@ -7,7 +7,6 @@
 #include "Common/GameCommon.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
@@ -302,7 +301,7 @@ Bool DominateEnemySpecialPower::matchesDominateFilter(const Object* victim) cons
 
 Bool DominateEnemySpecialPower::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	if (target)
 	{
@@ -320,8 +319,6 @@ Bool DominateEnemySpecialPower::acceptsIntent(const Object* target, const Coord3
 void DominateEnemySpecialPower::onDelete()
 {
 	SpecialAbilityUpdate::onDelete();
-	if (!RetailFileLayers::enabled())
-		return;
 	for (Object* victim = TheGameLogic->getFirstObject(); victim; victim = victim->getNextObject())
 		if (auto* defection = TemporarilyDefectUpdate::find(victim))
 			defection->invalidateCaster(getObject()->getID());
@@ -426,8 +423,6 @@ void DominateEnemySpecialPower::xfer(Xfer* xfer)
 void DominateEnemySpecialPower::loadPostProcess()
 {
 	SpecialAbilityUpdate::loadPostProcess();
-	if (!RetailFileLayers::enabled())
-		return;
 	for (const auto& entry : m_legacyDominated)
 		if (Object* victim = TheGameLogic->findObjectByID(entry.objectID))
 			if (auto* defection = TemporarilyDefectUpdate::find(victim))
@@ -450,7 +445,7 @@ FlingPassengerSpecialAbilityUpdate::~FlingPassengerSpecialAbilityUpdate() = defa
 
 Bool FlingPassengerSpecialAbilityUpdate::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	const ContainModuleInterface* contain = getObject()->getContain();
 	return contain != nullptr && contain->getContainCount() > 0;
@@ -564,7 +559,7 @@ StoreObjectsSpecialPower* StoreObjectsSpecialPower::findForCaster(Object* caster
 
 Bool StoreObjectsSpecialPower::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	return target != nullptr || position != nullptr;
 }
@@ -669,7 +664,7 @@ TeleportSpecialAbilityUpdate::~TeleportSpecialAbilityUpdate() = default;
 
 Bool TeleportSpecialAbilityUpdate::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	const Coord3D* pos = position ? position : (target ? target->getPosition() : nullptr);
 	if (!pos)
@@ -753,7 +748,7 @@ TeleportToCasterSpecialPower::~TeleportToCasterSpecialPower() = default;
 
 Bool TeleportToCasterSpecialPower::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	const Coord3D* pos = position ? position : (target ? target->getPosition() : nullptr);
 	if (!pos)

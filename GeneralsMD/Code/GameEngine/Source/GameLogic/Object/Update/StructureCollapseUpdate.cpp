@@ -34,7 +34,6 @@
 #include "Common/ThingTemplate.h"
 #include "Common/INI.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/GlobalData.h"
@@ -128,7 +127,6 @@ static void parseOCL( INI* ini, void *instance, void * /*store*/, const void* /*
 	};
   p.add(dataFieldParse);
 	p.add(DieMuxData::getFieldParse(), offsetof( StructureCollapseUpdateModuleData, m_dieMuxData ));
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse rotwkFields[] =
 		{
@@ -149,8 +147,7 @@ void StructureCollapseUpdate::beginStructureCollapse(const DamageInfo *damageInf
 
 	Object *building = getObject();
 	UnsignedInt now = TheGameLogic->getFrame();
-	if (RetailFileLayers::enabled())
-		m_retailCollapseBaseZ = building->getPosition()->z;
+	m_retailCollapseBaseZ = building->getPosition()->z;
 	// This has to use a game logic random value since the bursts can spawn debris, and debris is sync'd.
 	m_collapseFrame = now + GameLogicRandomValue(d->m_minCollapseDelay, d->m_maxCollapseDelay);
 
@@ -186,9 +183,8 @@ UpdateSleepTime StructureCollapseUpdate::update()
 {
 	static const Real COLLAPSE_ACCELERATION_FACTOR = 0.02f;
 	const StructureCollapseUpdateModuleData *d = getStructureCollapseUpdateModuleData();
-	const Bool retail = RetailFileLayers::enabled();
 	static const Bool trace = std::getenv("GENERALSX_TEST_BUILDING_DEATH") != nullptr;
-	if (trace && RetailFileLayers::enabled() && getObject()->isKindOf(KINDOF_STRUCTURE))
+	if (trace && getObject()->isKindOf(KINDOF_STRUCTURE))
 	{
 		Drawable* draw = getObject()->getDrawable();
 		std::fprintf(stderr, "TEST structure-collapse frame=%u id=%u actor=%s state=%d collapse=%u burst=%u height=%.3f velocity=%.3f hidden=%d shroud=%d opacity=%.3f\n",
@@ -237,13 +233,12 @@ UpdateSleepTime StructureCollapseUpdate::update()
 		m_currentHeight -= m_collapseVelocity;
 		m_collapseVelocity -= TheGlobalData->m_gravity * (1.0 - d->m_collapseDamping);
 
-		if (retail)
-			building->setPositionZ(m_retailCollapseBaseZ + m_currentHeight);
+		building->setPositionZ(m_retailCollapseBaseZ + m_currentHeight);
 		const Coord3D *currentPosition = building->getPosition();
 		const Coord3D shudder{
 			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
 			GameClientRandomValueReal(-(d->m_maxShudder), d->m_maxShudder),
-			retail ? 0.0f : m_currentHeight
+			0.0f
 		};
 		TheGameLogic->setDrawableInstanceTranslation(building->getID(), shudder);
 
@@ -263,7 +258,7 @@ UpdateSleepTime StructureCollapseUpdate::update()
 
 		const Real geometryHeight = building->getTemplate()->getTemplateGeometryInfo().getMaxHeightAbovePosition();
 		Real collapseHeight = geometryHeight;
-		if (retail && d->m_collapseHeight >= 0.0f)
+		if (d->m_collapseHeight >= 0.0f)
 			collapseHeight = d->m_destroyObjectWhenDone ? max(d->m_collapseHeight, geometryHeight) : d->m_collapseHeight;
 		if ((m_currentHeight + collapseHeight) <= 0)
 		{
@@ -271,13 +266,13 @@ UpdateSleepTime StructureCollapseUpdate::update()
 			doPhaseStuff(SCPHASE_FINAL, building->getPosition());
 			doCollapseDoneStuff();
 
-			if (retail && d->m_destroyObjectWhenDone)
+			if (d->m_destroyObjectWhenDone)
 			{
 				TheGameLogic->destroyObject(building);
 				return UPDATE_SLEEP_FOREVER;
 			}
 
-			if (retail && building->findUpdateModule(NAMEKEY("RubbleRiseUpdate")) != nullptr)
+			if (building->findUpdateModule(NAMEKEY("RubbleRiseUpdate")) != nullptr)
 			{
 				building->clearAndSetModelConditionState(MODELCONDITION_RUBBLE, MODELCONDITION_POST_RUBBLE);
 			}
@@ -299,7 +294,7 @@ UpdateSleepTime StructureCollapseUpdate::update()
 			return UPDATE_SLEEP_FOREVER;
 		}
 
-		if (retail && m_currentHeight + collapseHeight * 0.7f <= 0.0f)
+		if (m_currentHeight + collapseHeight * 0.7f <= 0.0f)
 		{
 			doPhaseStuff(SCPHASE_ALMOST_FINAL, currentPosition);
 			building->getBodyModule()->updateBodyParticleSystems();
@@ -347,7 +342,7 @@ void StructureCollapseUpdate::doPhaseStuff(StructureCollapsePhaseType scphase, c
 	Int i, idx, count, listSize;
 	Int idxList[MAX_IDX];
 	static const Bool trace = std::getenv("GENERALSX_TEST_BUILDING_DEATH") != nullptr;
-	if (trace && RetailFileLayers::enabled() && getObject()->isKindOf(KINDOF_STRUCTURE))
+	if (trace && getObject()->isKindOf(KINDOF_STRUCTURE))
 		std::fprintf(stderr, "TEST collapse-phase frame=%u id=%u actor=%s phase=%s fx=%zu ocl=%zu world=%.2f,%.2f,%.2f\n",
 			TheGameLogic->getFrame(), static_cast<UnsignedInt>(getObject()->getID()), getObject()->getTemplate()->getName().str(),
 			TheStructureCollapsePhaseNames[scphase], d->m_fxs[scphase].size(), d->m_ocls[scphase].size(),
@@ -404,8 +399,7 @@ void StructureCollapseUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 
 }
 
@@ -418,8 +412,7 @@ void StructureCollapseUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -441,8 +434,7 @@ void StructureCollapseUpdate::xfer( Xfer *xfer )
 	// current height
 	xfer->xferReal( &m_currentHeight );
 
-	if (retail)
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void StructureCollapseUpdate::xferRetailBlocks(Xfer* xfer, Bool present)

@@ -31,8 +31,6 @@
 
 #include "GameClient/ChallengeGenerals.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
-
 
 ChallengeGenerals *TheChallengeGenerals = nullptr;
 
@@ -61,8 +59,6 @@ void ChallengeGenerals::init()
 {
 	INI ini;
 	INI::LoadFlags flags = INI::LoadFlags_SearchSubDirs;
-	if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-		flags |= INI::LoadFlags_ExpectFileFound;
 	ini.loadFileDirectory( "Data\\INI\\ChallengeMode", INI_LOAD_OVERWRITE, nullptr, flags );
 }
 

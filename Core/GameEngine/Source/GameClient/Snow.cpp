@@ -35,7 +35,6 @@
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/GameAudio.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/GameLogic.h"
@@ -55,7 +54,6 @@ SnowManager *TheSnowManager=nullptr;
 
 SnowManager::SnowManager()
 {
-	m_retailWeather = FALSE;
 	m_time = 0;
 	m_velocity = 1;
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
@@ -248,14 +246,13 @@ static void createWeatherOverride(WeatherSetting& source)
 
 void SnowManager::updateIniSettings()
 {
-	m_retailWeather = RetailFileLayers::enabled();
-	if (m_retailWeather && TheWeatherSetting != nullptr)
+	if (TheWeatherSetting != nullptr)
 	{
 		WeatherSetting *weatherSet = (WeatherSetting *)(TheWeatherSetting.getNonOverloadedPointer());
 		weatherSet = (WeatherSetting *)(weatherSet->friend_getFinalOverride());
 		loadRetailCloudEffect(*weatherSet);
 	}
-	m_boxDimensions = m_retailWeather ? TheWeatherSetting->m_snowBoxHeight : TheWeatherSetting->m_snowBoxDimensions;
+	m_boxDimensions = TheWeatherSetting->m_snowBoxHeight;
 
 	Real *dst=m_startingHeights;
 	//initialize a table of random starting positions for each particle.
@@ -265,15 +262,8 @@ void SnowManager::updateIniSettings()
 	{
 		for (Int x=0; x<SNOW_NOISE_X; x++)
 		{
-			if (m_retailWeather)
-			{
-				noise = noise * 1664525u + 1013904223u;
-				*dst = (Real)((noise >> 8) % boxDimensions);
-			}
-			else
-			{
-				*dst = (Real)(rand() % boxDimensions);
-			}
+			noise = noise * 1664525u + 1013904223u;
+			*dst = (Real)((noise >> 8) % boxDimensions);
 			dst++;
 		}
 	}
@@ -287,25 +277,16 @@ void SnowManager::updateIniSettings()
 	m_minPointSize = TheWeatherSetting->m_snowMinPointSize;
 
 	//Time for snow flake to make it from top to bottom of rendered cube around camera.
-	if (m_retailWeather)
-	{
-		m_time = 0.0f;
-		resetRetailSpellRain();
-	}
-	else
-	{
-		m_velocity = TheWeatherSetting->m_snowVelocity;
-		m_emitterSpacing = 1.0f / TheWeatherSetting->m_snowBoxDensity;
-		m_fullTimePeriod = m_boxDimensions / m_velocity;
-	}
+	m_time = 0.0f;
+	resetRetailSpellRain();
 }
 
 Bool SnowManager::isPrecipitationEnabled() const
 {
-	if (m_retailWeather && TheGameLogic && TheGameLogic->getRetailWeather() == GameLogic::WEATHER_SUNNY)
+	if (TheGameLogic && TheGameLogic->getRetailWeather() == GameLogic::WEATHER_SUNNY)
 		return FALSE;
 	return TheWeatherSetting->m_snowEnabled &&
-		(!m_retailWeather || TheWeatherSetting->m_isSnowing || isRetailSpellRainActive());
+		(TheWeatherSetting->m_isSnowing || isRetailSpellRainActive());
 }
 
 void SnowManager::setRetailFallParameters(Real spacing, Real velocity)
@@ -360,7 +341,7 @@ void SnowManager::updateRetailWeatherPresentation(Int state, UnsignedInt frame)
 	if (frame == m_lastWeatherPresentationFrame)
 		return;
 	m_lastWeatherPresentationFrame = frame;
-	ScopedVisualRandom random(TRUE);
+	ScopedVisualRandom random;
 	const Real retailLightningIntensityCap = 0.9f;
 	if (m_lightningTicks > 0)
 	{
@@ -425,7 +406,7 @@ void SnowManager::updateRetailWeatherPresentation(Int state, UnsignedInt frame)
 RGBColor SnowManager::getRetailCloudyLightScale() const
 {
 	RGBColor scale = { 1.0f, 1.0f, 1.0f };
-	if (!m_retailWeather || !TheWeatherSetting)
+	if (!TheWeatherSetting)
 		return scale;
 	const RGBColor &factor = TheWeatherSetting->m_cloudDarkeningFactor;
 	scale.red = std::clamp(1.0f - m_cloudyDarkness * factor.red, 0.0f, 1.0f);
@@ -573,8 +554,7 @@ void SnowManager::reset()
 	m_lastWeatherPresentationFrame = 0;
 	endRetailLightning();
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
-	if (m_retailWeather)
-		resetRetailSpellRain();
+	resetRetailSpellRain();
 	resetDrawSnapshot();
 }
 
@@ -664,12 +644,11 @@ static const FieldParse retailWeatherFields[] =
 //-------------------------------------------------------------------------------------------------
 void INI::parseWeatherDefinition( INI *ini )
 {
-	const Bool retail = RetailFileLayers::enabled() || INIAudit::isEnabled();
 	if (TheWeatherSetting == nullptr) {
 		TheWeatherSetting = newInstance(WeatherSetting);
 	} else if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {
 		WeatherSetting* ws = (WeatherSetting*) (TheWeatherSetting.getNonOverloadedPointer());
-		createWeatherOverride(retail ? *static_cast<WeatherSetting *>(ws->friend_getFinalOverride()) : *ws);
+		createWeatherOverride(*static_cast<WeatherSetting *>(ws->friend_getFinalOverride()));
 	} else {
 		throw INI_INVALID_DATA;
 	}
@@ -678,8 +657,7 @@ void INI::parseWeatherDefinition( INI *ini )
 	weatherSet = (WeatherSetting*) (weatherSet->friend_getFinalOverride());
 	MultiIniFieldParse fields;
 	fields.add(weatherSet->getFieldParse());
-	if (retail)
-		fields.add(retailWeatherFields);
+	fields.add(retailWeatherFields);
 	ini->initFromINIMulti(weatherSet, fields);
 
 	if (TheSnowManager)

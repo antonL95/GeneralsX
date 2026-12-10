@@ -55,7 +55,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/Module/RetailEconomy.h"
 #include "GameClient/RetailEva.h"
@@ -208,8 +207,7 @@ static ModelConditionFlags weaponFireFlags(Int slot)
 		MAKE_MODELCONDITION_MASK2(MODELCONDITION_FIRING_OR_PREATTACK_E, MODELCONDITION_FIRING_OR_RELOADING_E)
 	};
 	ModelConditionFlags flags = s_allWeaponFireFlags[slot];
-	if (RetailFileLayers::enabled())
-		flags.set(s_retailWeaponFireFlags[slot]);
+	flags.set(s_retailWeaponFireFlags[slot]);
 	return flags;
 }
 
@@ -418,15 +416,14 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// this at or near the end of the drawable construction so that we have
 	// all the valid data about the thing when we create the module
 	//
-	const Bool retailLayers = RetailFileLayers::enabled();
-	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS + retailLayers;
+	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS + 1;
 
 	// allocate the publicModule arrays
 // pool[]ify
 	m_behaviors = MSGNEW("ModulePtrs") BehaviorModule*[totalModules + 1];
 	BehaviorModule** curB = m_behaviors;
 	const ModuleInfo& mi = tt->getBehaviorModuleInfo();
-	const Bool hasSiegeAI = RetailFileLayers::enabled() && SiegeAIUpdate::hasSpecializedAI(mi);
+	const Bool hasSiegeAI = SiegeAIUpdate::hasSpecializedAI(mi);
 
 	// set m_team to null before the first call, to avoid naughtiness...
 	// If no team is specified in the constructor, then assign the object
@@ -520,7 +517,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		*curB++ = m_tempWeaponBonusHelper;
 	}
 
-	if (RetailFileLayers::enabled() && TheAttributeModifierStore && !tt->isKindOf(KINDOF_SHRUBBERY))
+	if (TheAttributeModifierStore && !tt->isKindOf(KINDOF_SHRUBBERY))
 	{
 		static const NameKeyType attributeModifierHelperModuleDataTagNameKey = NAMEKEY( "ModuleTag_AttributeModifierHelper" );
 		static AttributeModifierHelperModuleData attributeModifierModuleData;
@@ -540,7 +537,6 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		BehaviorModule* newMod = (BehaviorModule*)TheModuleFactory->newModule(this, modName, mi.getNthData(modIdx), MODULETYPE_BEHAVIOR);
 		*curB++ = newMod;
 
-		if (retailLayers)
 		{
 			static const NameKeyType temporaryDefectionKey = NAMEKEY("TemporarilyDefectUpdate");
 			if (newMod->getModuleNameKey() == temporaryDefectionKey)
@@ -591,7 +587,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		}
 	}
 
-	if (retailLayers && !m_temporaryDefection)
+	if (!m_temporaryDefection)
 	{
 		static TemporarilyDefectUpdateModuleData temporaryDefectionData;
 		temporaryDefectionData.setModuleTagNameKey(NAMEKEY("ModuleTag_RetailTemporaryDefectionFallback"));
@@ -615,7 +611,6 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// allocate experience tracker
 	m_experienceTracker = newInstance(ExperienceTracker)(this);
 
-	if (RetailFileLayers::enabled())
 	{
 		static const NameKeyType weaponModeKey = NAMEKEY("WeaponModeSpecialPowerUpdate");
 		static const NameKeyType gateKey = NAMEKEY("GateOpenAndCloseBehavior");
@@ -628,12 +623,6 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 			else if (key == gateKey || key == portalKey)
 				m_hasGateModule = true;
 		}
-	}
-
-	if (!retailLayers)
-	{
-		const Player* controller = getControllingPlayer();
-		m_experienceTracker->setVeterancyLevel(controller->getProductionVeterancyLevel(getTemplate()->getName()));
 	}
 
 	/// allow for inter-Module resolution
@@ -694,8 +683,7 @@ void Object::initObject()
 		m_lastWeaponCondition[i] = WSF_INVALID;
 
 	// If I have a valid team assigned, I can run through my Upgrade modules with his flags
-	if (RetailFileLayers::enabled())
-		refreshRetailAIDifficultyUpgrade(nullptr);
+	refreshRetailAIDifficultyUpgrade(nullptr);
 	updateUpgradeModules();
 
 	//If the player has battle plans (America Strategy Center), then apply those bonuses
@@ -865,11 +853,8 @@ void Object::onContainedBy( Object *containedBy )
 	m_containedBy = containedBy;
 	m_containedByFrame = TheGameLogic->getFrame();
 	markPlacementJump();
-	if (RetailFileLayers::enabled())
-	{
-		if (auto* ai = getAI())
-			ai->refreshRetailContainedLocomotor();
-	}
+	if (auto* ai = getAI())
+		ai->refreshRetailContainedLocomotor();
 
 	DEBUG_ASSERTCRASH(containedBy == nullptr || !containedBy->isDestroyed(),
 		("Object::onContainedBy - Adding to a destroyed container"));
@@ -887,11 +872,8 @@ void Object::onRemovedFrom( Object *removedFrom )
 	m_containedBy = nullptr;
 	m_containedByFrame = 0;
 	markPlacementJump();
-	if (RetailFileLayers::enabled())
-	{
-		if (auto* ai = getAI())
-			ai->refreshRetailContainedLocomotor();
-	}
+	if (auto* ai = getAI())
+		ai->refreshRetailContainedLocomotor();
 	if( m_attributeModifierHelper )
 		m_attributeModifierHelper->refreshDerived();
 
@@ -924,8 +906,7 @@ void Object::friend_setContainedBy(Object* containedBy)
 {
 	m_containedBy = containedBy;
 
-	const Bool restoring = containedBy && containedBy->getID() == m_xferContainedByID &&
-		RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame();
+	const Bool restoring = containedBy && containedBy->getID() == m_xferContainedByID && TheGameState && TheGameState->isInLoadGame();
 	if (!restoring)
 		m_containedByFrame = containedBy ? TheGameLogic->getFrame() : 0;
 }
@@ -1085,7 +1066,7 @@ void Object::setTeam( Team *team )
 
 	setTemporaryTeam(team);
 	m_originalTeamName = m_team ? m_team->getName() : AsciiString::TheEmptyString;
-	if (RetailFileLayers::enabled() && m_team)
+	if (m_team)
 		CastleBehavior::onObjectTeamChanged(this, m_team);
 }
 
@@ -1115,8 +1096,7 @@ void Object::setOrRestoreTeam( Team* team, Bool restoring )
 			m_team->removeFrom_TeamMemberList(this);
 			m_team->getControllingPlayer()->becomingTeamMember(this, false);
 		}
-		if (RetailFileLayers::enabled())
-			m_team->removePowerReservations(getID());
+		m_team->removePowerReservations(getID());
 	}
 
 	// Switch //////////////////////////
@@ -1324,7 +1304,6 @@ Bool Object::canCrushOrSquish(Object *otherObj, CrushSquishTestType testType ) c
 
 	UnsignedByte crusherLevel = getCrusherLevel();
 
-	if (RetailFileLayers::enabled())
 	{
 		const auto& data = getTemplate()->getRotWKObjectData();
 		if (isEffectivelyDead() || otherObj->isEffectivelyDead() || isAirborneTarget() ||
@@ -1413,7 +1392,7 @@ Bool Object::canCrushOrSquish(Object *otherObj, CrushSquishTestType testType ) c
 UnsignedByte Object::getCrusherLevel() const
 {
 	const Int mountedLevel = getTemplate()->getRotWKObjectData().mountedCrusherLevel;
-	if (RetailFileLayers::enabled() && mountedLevel >= 0 && mountedLevel < 0xff &&
+	if (mountedLevel >= 0 && mountedLevel < 0xff &&
 		ToggleMountedSpecialAbilityUpdate::isMounted(this))
 		return static_cast<UnsignedByte>(mountedLevel);
 	return getTemplate()->getCrusherLevel();
@@ -1423,7 +1402,7 @@ UnsignedByte Object::getCrusherLevel() const
 UnsignedByte Object::getCrushableLevel() const
 {
 	const Int mountedLevel = getTemplate()->getRotWKObjectData().mountedCrushableLevel;
-	if (RetailFileLayers::enabled() && mountedLevel >= 0 && mountedLevel < 0xff &&
+	if (mountedLevel >= 0 && mountedLevel < 0xff &&
 		ToggleMountedSpecialAbilityUpdate::isMounted(this))
 		return static_cast<UnsignedByte>(mountedLevel);
 	return getTemplate()->getCrushableLevel();
@@ -1535,7 +1514,6 @@ void Object::holdForWeaponUntil(UnsignedInt frame) const
 void Object::setFiringConditionForCurrentWeapon()
 {
 	WeaponSlotType wslot = m_weaponSet.getCurWeaponSlot();
-	if (RetailFileLayers::enabled())
 	{
 		ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot(wslot, WSF_FIRING);
 		clearAndSetModelConditionFlags(weaponFireFlags(wslot), c);
@@ -1556,7 +1534,7 @@ void Object::setFiringConditionForCurrentWeapon()
 void Object::setModelConditionState( ModelConditionFlagType a )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled() && a != MODELCONDITION_INVALID)
+	if (a != MODELCONDITION_INVALID)
 		m_logicModelConditions.set(a);
 	if (a != MODELCONDITION_INVALID)
 		m_visualModelConditions.set(a);
@@ -1574,7 +1552,7 @@ void Object::setModelConditionState( ModelConditionFlagType a )
 void Object::clearModelConditionState( ModelConditionFlagType a )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled() && a != MODELCONDITION_INVALID)
+	if (a != MODELCONDITION_INVALID)
 		m_logicModelConditions.set(a, FALSE);
 	if (a != MODELCONDITION_INVALID)
 		m_visualModelConditions.set(a, FALSE);
@@ -1592,13 +1570,10 @@ void Object::clearModelConditionState( ModelConditionFlagType a )
 void Object::clearAndSetModelConditionState( ModelConditionFlagType clr, ModelConditionFlagType set )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled())
-	{
-		if (clr != MODELCONDITION_INVALID)
-			m_logicModelConditions.set(clr, FALSE);
-		if (set != MODELCONDITION_INVALID)
-			m_logicModelConditions.set(set);
-	}
+	if (clr != MODELCONDITION_INVALID)
+		m_logicModelConditions.set(clr, FALSE);
+	if (set != MODELCONDITION_INVALID)
+		m_logicModelConditions.set(set);
 	if (clr != MODELCONDITION_INVALID)
 		m_visualModelConditions.set(clr, FALSE);
 	if (set != MODELCONDITION_INVALID)
@@ -1642,8 +1617,7 @@ void Object::clearAndSetVisualModelConditions(const ModelConditionFlags& clr, co
 void Object::setGarrisonedModelCondition(Bool garrisoned, Bool shownToViewer)
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled())
-		m_logicModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
+	m_logicModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
 	m_visualModelConditions.set(MODELCONDITION_GARRISONED, garrisoned);
 	if (m_drawable)
 	{
@@ -1686,8 +1660,7 @@ void Object::clearModelConditionFlags( const ModelConditionFlags& clr )
 {
 	RT_ACCESS_WRITE("Object.modelCondition");
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled())
-		m_logicModelConditions.clear(clr);
+	m_logicModelConditions.clear(clr);
 	m_visualModelConditions.clear(clr);
 	if (m_drawable)
 	{
@@ -1704,8 +1677,7 @@ void Object::setModelConditionFlags( const ModelConditionFlags& set )
 {
 	RT_ACCESS_WRITE("Object.modelCondition");
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled())
-		m_logicModelConditions.set(set);
+	m_logicModelConditions.set(set);
 	m_visualModelConditions.set(set);
 	if (m_drawable)
 	{
@@ -1721,8 +1693,7 @@ void Object::setModelConditionFlags( const ModelConditionFlags& set )
 void Object::clearAndSetModelConditionFlags( const ModelConditionFlags& clr, const ModelConditionFlags& set )
 {
 	const ModelConditionFlags previousConditions = m_logicModelConditions;
-	if (RetailFileLayers::enabled())
-		m_logicModelConditions.clearAndSet(clr, set);
+	m_logicModelConditions.clearAndSet(clr, set);
 	m_visualModelConditions.clearAndSet(clr, set);
 	if (m_drawable)
 	{
@@ -1745,7 +1716,7 @@ void Object::clearAndSetModelConditionFlags( const ModelConditionFlags& clr, con
 UnsignedInt Object::nextSpecialModelConditionFrame() const
 {
 	UnsignedInt nextFrame = m_smcUntil;
-	if (RetailFileLayers::enabled() && m_invulnerableUntil != NEVER &&
+	if (m_invulnerableUntil != NEVER &&
 		(nextFrame == NEVER || m_invulnerableUntil < nextFrame))
 		nextFrame = m_invulnerableUntil;
 	for (const auto& entry : m_timedModelConditions)
@@ -1782,14 +1753,11 @@ void Object::clearSpecialModelConditionStates()
 {
 	clearModelConditionFlags(MAKE_MODELCONDITION_MASK(MODELCONDITION_SPECIAL_CHEERING));
 	m_smcUntil = NEVER;
-	if (RetailFileLayers::enabled())
-		scheduleSMCHelper();
+	scheduleSMCHelper();
 }
 
 void Object::setTempInvulnerable(UnsignedInt frames)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	if (frames == 0)
 		frames = 1;
 	const UnsignedInt expiry = TheGameLogic->getFrame() + frames;
@@ -1801,7 +1769,7 @@ void Object::setTempInvulnerable(UnsignedInt frames)
 
 void Object::setTimedModelCondition(ModelConditionFlagType condition, UnsignedInt frames)
 {
-	if (!RetailFileLayers::enabled() || condition == MODELCONDITION_INVALID)
+	if (condition == MODELCONDITION_INVALID)
 		return;
 	const UnsignedInt expiry = TheGameLogic->getFrame() + std::max(frames, 1u);
 	const auto existing = std::find_if(m_timedModelConditions.begin(), m_timedModelConditions.end(),
@@ -1818,11 +1786,6 @@ void Object::setTimedModelCondition(ModelConditionFlagType condition, UnsignedIn
 
 UpdateSleepTime Object::updateSpecialModelConditions()
 {
-	if (!RetailFileLayers::enabled())
-	{
-		clearSpecialModelConditionStates();
-		return UPDATE_SLEEP_FOREVER;
-	}
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (m_smcUntil != NEVER && now >= m_smcUntil)
 	{
@@ -1916,7 +1879,7 @@ Bool Object::getAmmoPipShowingInfo(Int& numTotal, Int& numFull) const
 */
 CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const Object* target, CommandSourceType commandSource, WeaponSlotType specificSlot ) const
 {
-	if (target && m_slavedUpdate && RetailFileLayers::enabled() && commandSource == CMD_FROM_AI &&
+	if (target && m_slavedUpdate && commandSource == CMD_FROM_AI &&
 		!m_slavedUpdate->isWithinCreepLeash())
 		return ATTACKRESULT_NOT_POSSIBLE;
 
@@ -1983,7 +1946,7 @@ void Object::fireCurrentWeapon(Object *target)
 	Weapon* weapon = m_weaponSet.getCurWeapon();
 	if (weapon && (weapon->getStatus() == READY_TO_FIRE))
 	{
-		if (RetailFileLayers::enabled() && weapon->getTemplate()->shouldLockWhenUsing())
+		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
 		const WeaponFiringScope firing(this, weapon);
 		Bool reloaded = weapon->fireWeapon(this, target);
@@ -2008,7 +1971,7 @@ void Object::fireCurrentWeapon(const Coord3D* pos)
 	Weapon* weapon = m_weaponSet.getCurWeapon();
 	if (weapon && (weapon->getStatus() == READY_TO_FIRE))
 	{
-		if (RetailFileLayers::enabled() && weapon->getTemplate()->shouldLockWhenUsing())
+		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
 		const WeaponFiringScope firing(this, weapon);
 		Bool reloaded = weapon->fireWeapon(this, pos);
@@ -2046,7 +2009,7 @@ void Object::preFireCurrentWeapon( const Object *victim )
 	//next frame.
 	if (weapon && TheGameLogic->getFrame() + 1 >= weapon->getPossibleNextShotFrame() )
 	{
-		if (RetailFileLayers::enabled() && weapon->getTemplate()->shouldLockWhenUsing())
+		if (weapon->getTemplate()->shouldLockWhenUsing())
 			setWeaponLock(m_weaponSet.getCurWeaponSlot(), LOCKED_TEMPORARILY);
 		weapon->preFireWeapon( this, victim );
 		friend_setUndetectedDefector( FALSE );// My secret is out
@@ -2335,7 +2298,7 @@ void Object::reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPo
 			getContain()->containReactToTransformChange();
 	}
 
-	if (RetailFileLayers::enabled() && m_partitionLastLook && !m_partitionLastLook->isInvalid())
+	if (m_partitionLastLook && !m_partitionLastLook->isInvalid())
 	{
 		Bool refreshShroud = FALSE;
 		if (m_partitionLastLook->m_sideRange >= 0.0f)
@@ -2421,8 +2384,7 @@ ObjectShroudStatus Object::getShroudedStatus(Int playerIndex) const
 void Object::attemptDamage( DamageInfo *damageInfo )
 {
 	BodyModuleInterface* body = getBodyModule();
-	const Bool retail = RetailFileLayers::enabled();
-	const Object* anchor = retail && body ? HordeContain::getAnchor(this) : nullptr;
+	const Object* anchor = body ? HordeContain::getAnchor(this) : nullptr;
 	const ObjectID anchorID = anchor ? anchor->getID() : INVALID_ID;
 	if (body)
 		body->attemptDamage( damageInfo );
@@ -2431,10 +2393,10 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 		(damageInfo->out.m_actualDamageDealt > 0.0f || damageInfo->out.m_actualDamageClipped > 0.0f))
 		FeatureFence::note(FeatureFence::FenceEvent::Damage, damageInfo->in.m_sourceID, getID(), nullptr);
 
-	if (retail && damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING)
+	if (damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING)
 		RetailEva::damaged(*this, *damageInfo);
 
-	if (retail && body && damageInfo->out.m_actualDamageClipped > 0.0f)
+	if (body && damageInfo->out.m_actualDamageClipped > 0.0f)
 	{
 		const Object* source = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
 		if (source)
@@ -2452,7 +2414,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 	if (RetailSkirmishProbe::enabled() && body && isKindOf(KINDOF_STRUCTURE))
 		RetailSkirmishProbe::structureDamage(*this, *damageInfo);
 
-	const Bool impactDrawable = retail && getDrawable();
+	const Bool impactDrawable = getDrawable();
 	if (impactDrawable)
 		TheGameLogic->setDrawableImpactFXTrigger(getID(), RETAIL_DAMAGE_FX_NONE);
 
@@ -2513,7 +2475,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			!BitIsSet(damageInfo->in.m_sourcePlayerMask, getControllingPlayer()->getPlayerMask()) &&
 			!isKindOf( KINDOF_NO_ATTACK_WARNING ) )
 	{
-		if (RetailFileLayers::enabled() && !isKindOf(KINDOF_INERT))
+		if (!isKindOf(KINDOF_INERT))
 		{
 			RetailTestSwitches::traceUnderAttack(*this, *damageInfo);
 			RetailEva::underAttack(*this, *damageInfo);
@@ -2522,7 +2484,7 @@ void Object::attemptDamage( DamageInfo *damageInfo )
 			TheGameLogic->tryRadarUnderAttackEvent(getID());
 	}
 
-	if (retail && body && damageInfo->out.m_actualDamageClipped > 0.0f)
+	if (body && damageInfo->out.m_actualDamageClipped > 0.0f)
 		if (auto* lua = LuaScriptEngine::active())
 			lua->dispatch(*this, "OnDamaged", TheGameLogic->findObjectByID(damageInfo->in.m_sourceID));
 }
@@ -2643,15 +2605,13 @@ void Object::setEffectivelyDead(Bool dead)
 	{
 		BitClear(m_privateStatus, EFFECTIVELY_DEAD);
 #if defined(RTS_DEBUG)
-		if (RetailFileLayers::enabled())
-			m_hasDiedAlready = false;
+		m_hasDiedAlready = false;
 #endif
 	}
 
 	if (dead)
 	{
-		if (RetailFileLayers::enabled())
-			m_domination = {};
+		m_domination = {};
 		if (m_onRadar)
 		{
 			m_onRadar = FALSE;
@@ -3077,20 +3037,6 @@ void Object::onCollide( Object *other, const Coord3D *loc, const Coord3D *normal
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool Object::isSalvageCrate() const
-{
-	for( BehaviorModule** m = m_behaviors; *m; ++m )
-	{
-		CollideModuleInterface* collide = (*m)->getCollide();
-		if( collide && collide->isSalvageCrateCollide() )
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-//-------------------------------------------------------------------------------------------------
 /**
 	Our owning player is telling us to recheck our UpgradeModules, as an upgrade has completed
  */
@@ -3260,11 +3206,11 @@ void Object::setTriggerAreaFlagsForChangeInPosition(Bool refresh)
 	}
 
 	if (!refresh && !isKindOf(KINDOF_IMMOBILE)) {
-		if (RetailFileLayers::enabled() && TheTerrainLogic) {
+		if (TheTerrainLogic) {
 			TheTerrainLogic->notifyObjectMoved(this);
 		}
 		if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE) ||
-			(RetailFileLayers::enabled() && (isKindOf(KINDOF_CAVALRY) || isKindOf(KINDOF_MONSTER) || isKindOf(KINDOF_MACHINE)))) {
+			((isKindOf(KINDOF_CAVALRY) || isKindOf(KINDOF_MONSTER) || isKindOf(KINDOF_MACHINE)))) {
 			TheGameLogic->postGameClientCommand({GameClientCommand::Kind::TerrainObjectMoved, 0, getID()});
 		}
 	}
@@ -3591,7 +3537,6 @@ Bool Object::isMobile() const
 //-------------------------------------------------------------------------------------------------
 void Object::scoreTheKill( const Object *victim )
 {
-	if (RetailFileLayers::enabled())
 	{
 		ExperienceLevelStore::scoreKill(this, victim);
 		RetailEva::scoredKill(*this, *victim);
@@ -3635,21 +3580,10 @@ void Object::scoreTheKill( const Object *victim )
 	if (controller)
 	{
 		controller->getScoreKeeper()->addObjectDestroyed(victim);
-		if (!RetailFileLayers::enabled())
-			controller->addSkillPointsForKill(this, victim);
 		controller->doBountyForKill(this, victim);
 	}
 
 	// Now handle experience, if we can gain any
-	if (!RetailFileLayers::enabled() && m_experienceTracker && m_experienceTracker->isAcceptingExperiencePoints())
-	{
-		// srj sez: per dustin, no experience (et al) for killing things under construction.
-		if (!victim->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
-		{
-			Int experienceValue = victim->getExperienceTracker()->getExperienceValue( this );
-			getExperienceTracker()->addExperiencePoints( experienceValue );
-		}
-	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3668,8 +3602,7 @@ void Object::friend_bindToDrawable( Drawable *draw )
 	{
 		ModelConditionFlags set;
 		ModelConditionFlags clr;
-		if (RetailFileLayers::enabled())
-			set = m_logicModelConditions;
+		set = m_logicModelConditions;
 		for (int i = 0; i < WEAPONSET_COUNT; ++i)
 		{
 			ModelConditionFlagType mcs = TheWeaponSetTypeToModelConditionTypeMap[i];
@@ -3693,7 +3626,6 @@ void Object::friend_bindToDrawable( Drawable *draw )
 				set.set(MODELCONDITION_SNOW, (TheGlobalData->m_weather == WEATHER_SNOWY) ? 1 : 0);
 			}
 		}
-		if (RetailFileLayers::enabled())
 		{
 			const ModelConditionFlags previousConditions = m_logicModelConditions;
 			m_logicModelConditions.clearAndSet(clr, set);
@@ -3701,8 +3633,6 @@ void Object::friend_bindToDrawable( Drawable *draw )
 			m_drawable->clearAndSetModelConditionFlags(clr, set);
 			notifyLuaModelConditionChange(previousConditions);
 		}
-		else
-			m_drawable->clearAndSetModelConditionFlags(clr, set);
 	}
 
 	for (BehaviorModule** b = m_behaviors; *b; ++b)
@@ -3737,13 +3667,13 @@ Bool Object::isSelectable() const
 		return FALSE;
 
 	return !isEffectivelyDead() ||
-		(RetailFileLayers::enabled() && getTemplate()->getRotWKObjectData().keepSelectableWhenDead);
+		(getTemplate()->getRotWKObjectData().keepSelectableWhenDead);
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool Object::isSelectableAsSpecialPowerWallTarget() const
 {
-	return RetailFileLayers::enabled() && isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) && !StrafeAreaUpdate::isFlying(*this) &&
+	return isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) && !StrafeAreaUpdate::isFlying(*this) &&
 		!testStatus(OBJECT_STATUS_UNSELECTABLE) && !isKindOf(KINDOF_DRONE) &&
 		(!isEffectivelyDead() || getTemplate()->getRotWKObjectData().keepSelectableWhenDead);
 }
@@ -3795,8 +3725,6 @@ void Object::setWeaponSetFlags(const WeaponSetFlags& flags, Bool enabled)
 ModelConditionFlags CommandButton::getRetailCommandModelConditions(const Object* source)
 {
 	ModelConditionFlags conditions = source->getLogicModelConditions();
-	if (!RetailFileLayers::enabled())
-		return conditions;
 	for (Int i = 0; i < WEAPONSET_COUNT; ++i)
 	{
 		const ModelConditionFlagType condition = TheWeaponSetTypeToModelConditionTypeMap[i];
@@ -3935,7 +3863,7 @@ void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newL
  */
 Bool Object::isAbleToAttack() const
 {
-	if (RetailFileLayers::enabled() && m_physics && m_physics->isInRetailImpact())
+	if (m_physics && m_physics->isInRetailImpact())
 		return FALSE;
 
 	//******************************************************
@@ -3953,7 +3881,7 @@ Bool Object::isAbleToAttack() const
 	{
 		if (!container->isPassengerAllowedToFire(getID()))
 			return FALSE;
-		if (RetailFileLayers::enabled() && container->isGarrisonable() && getAIUpdateInterface() &&
+		if (container->isGarrisonable() && getAIUpdateInterface() &&
 			!getAIUpdateInterface()->canAttackFromGarrison())
 			return FALSE;
 	}
@@ -4644,7 +4572,6 @@ void Object::onDisabledEdge(Bool becomingDisabled)
 //-------------------------------------------------------------------------------------------------
 void Object::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
 	{
 		UnsignedByte deathStatus = 0;
 		for (Int bit = OBJECT_STATUS_DEATH_1; bit <= OBJECT_STATUS_DEATH_5; ++bit)
@@ -4945,11 +4872,9 @@ void Object::xfer( Xfer *xfer )
 	const XferVersion legacyVersion = 9;
 	const Bool extendedSlots = m_weaponSet.getWeaponInWeaponSlot(QUATERNARY_WEAPON) ||
 		m_weaponSet.getWeaponInWeaponSlot(QUINARY_WEAPON);
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion maxVersion = retail ? 19 : 10;
+	const XferVersion maxVersion = 19;
 	XferVersion version = extendedSlots ? 10 : legacyVersion;
-	if (retail)
-		version = maxVersion;
+	version = maxVersion;
 	xfer->xferVersion(&version, maxVersion);
 
 	// object ID
@@ -4963,7 +4888,7 @@ void Object::xfer( Xfer *xfer )
 	{
 		Matrix3D mtx = *getTransformMatrix();
 		xfer->xferMatrix3D(&mtx);
-		if (!retail || xfer->getXferMode() == XFER_LOAD)
+		if (xfer->getXferMode() == XFER_LOAD)
 			setTransformMatrix(&mtx);
 	}
 	else
@@ -4971,13 +4896,13 @@ void Object::xfer( Xfer *xfer )
 		// object position
 		Coord3D pos = *getPosition();
 		xfer->xferCoord3D( &pos );
-		if (!retail || xfer->getXferMode() == XFER_LOAD)
+		if (xfer->getXferMode() == XFER_LOAD)
 			setPosition(&pos);
 
 		// orientation
 		Real orientation = getOrientation();
 		xfer->xferReal( &orientation );
-		if (!retail || xfer->getXferMode() == XFER_LOAD)
+		if (xfer->getXferMode() == XFER_LOAD)
 			setOrientation(orientation);
 	}
 
@@ -5328,7 +5253,7 @@ void Object::xfer( Xfer *xfer )
 			{
 
 				constexpr Int legacyBannerSnapshotSize = 5 * sizeof(XferVersion) + sizeof(UnsignedInt);
-				if (RetailFileLayers::enabled() && dataSize == legacyBannerSnapshotSize &&
+				if (dataSize == legacyBannerSnapshotSize &&
 					module->getModuleNameKey() == NAMEKEY("BannerCarrierUpdate"))
 				{
 					XferVersion bannerVersion = 1;
@@ -5424,14 +5349,12 @@ void Object::xfer( Xfer *xfer )
 		for (Color& color : m_createAHeroColors)
 			xfer->xferInt(&color);
 	}
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 19);
+	xferRetailBlocks(xfer, version >= 19);
 }
 
 void Object::inheritDomination(const Object& source)
 {
-	if (RetailFileLayers::enabled())
-		setDominationState(source.m_domination);
+	setDominationState(source.m_domination);
 }
 
 void Object::setDominationState(const DominationState& state)
@@ -5688,8 +5611,7 @@ void Object::loadPostProcess()
 		m_containedBy = TheGameLogic->findObjectByID(m_xferContainedByID);
 	else
 		m_containedBy = nullptr;
-	if (RetailFileLayers::enabled() &&
-		(m_smcUntil != NEVER || m_invulnerableUntil != NEVER || !m_timedModelConditions.empty()))
+	if ((m_smcUntil != NEVER || m_invulnerableUntil != NEVER || !m_timedModelConditions.empty()))
 		scheduleSMCHelper();
 	if (m_drawable)
 		m_modelScale = m_drawable->getInstanceScale();
@@ -5757,7 +5679,7 @@ Bool Object::hasUpgrade( const UpgradeTemplate *upgradeT ) const
 //-------------------------------------------------------------------------------------------------
 Bool Object::affectedByUpgrade( const UpgradeTemplate *upgradeT ) const
 {
-	if (RetailFileLayers::enabled() && ReplaceSelfUpgrade::isBlocked(this, upgradeT))
+	if (ReplaceSelfUpgrade::isBlocked(this, upgradeT))
 		return FALSE;
 
 	const UpgradeMaskType& objectMask = getObjectCompletedUpgradeMask();
@@ -5781,16 +5703,13 @@ Bool Object::affectedByUpgrade( const UpgradeTemplate *upgradeT ) const
 			return TRUE;
 		}
 	}
-	if (RetailFileLayers::enabled())
+	if (const HordeContain* horde = HordeContain::get(this))
 	{
-		if (const HordeContain* horde = HordeContain::get(this))
+		for (const Object* member : *horde->getContainedItemsList())
 		{
-			for (const Object* member : *horde->getContainedItemsList())
-			{
-				if (member && !member->isEffectivelyDead() && !member->isDestroyed() && !HordeContain::get(member) &&
-					!member->hasUpgrade(upgradeT) && member->affectedByUpgrade(upgradeT))
-					return TRUE;
-			}
+			if (member && !member->isEffectivelyDead() && !member->isDestroyed() && !HordeContain::get(member) &&
+				!member->hasUpgrade(upgradeT) && member->affectedByUpgrade(upgradeT))
+				return TRUE;
 		}
 	}
 	return FALSE;
@@ -5882,8 +5801,7 @@ void Object::removeUpgrade( const UpgradeTemplate *upgradeT )
 //-------------------------------------------------------------------------------------------------
 void Object::onCapture( Player *oldOwner, Player *newOwner )
 {
-	if (RetailFileLayers::enabled())
-		refreshRetailAIDifficultyUpgrade(oldOwner);
+	refreshRetailAIDifficultyUpgrade(oldOwner);
 	if (m_attributeModifierHelper && oldOwner != newOwner)
 		m_attributeModifierHelper->removeTimed();
 
@@ -5909,7 +5827,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	// rip through the behavior modules and call the onCapture for any modules that care
 	for( BehaviorModule **module = m_behaviors; *module; ++module )
 		(*module)->onCapture( oldOwner, newOwner );
-	if (RetailFileLayers::enabled() && oldOwner != newOwner)
+	if (oldOwner != newOwner)
 		updateUpgradeModules();
 
 	//
@@ -5928,13 +5846,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	if (TheControlBar)
 		TheGameLogic->markControlBarDirty();
 
-	if (!RetailFileLayers::enabled() && oldOwner!=newOwner && newOwner->isSkirmishAIPlayer()) {
-		// The skirmish ai doesn't know what to do with captured faction buildings except sell them.
-		if (isFactionStructure()) {
-			TheBuildAssistant->sellObject( this );
-		}
-	}
-	if (RetailFileLayers::enabled() && oldOwner != newOwner)
+	if (oldOwner != newOwner)
 		AttachUpdate::reconcileOwnershipChange(this);
 
 }
@@ -5943,7 +5855,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 /// Object level events that need to happen upon game death
 void Object::onDie( DamageInfo *damageInfo )
 {
-	if (RetailFileLayers::enabled() && !testStatus(OBJECT_STATUS_BOOKENDING) &&
+	if (!testStatus(OBJECT_STATUS_BOOKENDING) &&
 		(isKindOf(KINDOF_WALL_SEGMENT) || isKindOf(KINDOF_WALL_GATE) || isKindOf(KINDOF_WALL_HUB) ||
 		 isKindOf(KINDOF_DEFENSIVE_WALL) || isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 	{
@@ -5952,7 +5864,6 @@ void Object::onDie( DamageInfo *damageInfo )
 	}
 
 	RetailTestCommands::logHordeDeath(this, damageInfo);
-	if (RetailFileLayers::enabled())
 	{
 		Object* killer = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
 		if (damageInfo->in.m_deathType == DEATH_SLAUGHTERED && killer)
@@ -6029,20 +5940,8 @@ void Object::onDie( DamageInfo *damageInfo )
 	if(m_team)
 		m_team->notifyTeamOfObjectDeath();
 
-	if (RetailFileLayers::enabled() && !selfInflicted && !isKindOf(KINDOF_INERT))
+	if (!selfInflicted && !isKindOf(KINDOF_INERT))
 		RetailEva::destroyed(*this);
-	else if (!RetailFileLayers::enabled() && isLocallyViewed() && !selfInflicted)
-	{
-		if (isKindOf(KINDOF_STRUCTURE) && isKindOf(KINDOF_MP_COUNT_FOR_VICTORY))
-		{
-			TheGameLogic->setEvaShouldPlay(EVA_BuldingLost);
-		}
-		else if (isKindOf(KINDOF_INFANTRY) || isKindOf(KINDOF_VEHICLE))
-		{
-			TheGameLogic->setEvaShouldPlay(EVA_UnitLost);
-			TheGameLogic->tryRadarEvent( RADAR_EVENT_FAKE, *getPosition() );
-		}
-	}
 
 	// This call won't do anything if we aren't actually in the list.
 	//Kris: Added nullptr check to prevent crash with combat bikes & their riders getting deleted on exit.
@@ -6121,7 +6020,6 @@ void Object::clearWeaponBonusCondition(WeaponBonusConditionType wst)
 void Object::adjustModelConditionForWeaponStatus()
 {
 	UnsignedInt now = TheGameLogic->getFrame();
-	const Bool retail = RetailFileLayers::enabled();
 
 	for (int i = 0; i < WEAPONSLOT_COUNT; ++i)
 	{
@@ -6133,57 +6031,9 @@ void Object::adjustModelConditionForWeaponStatus()
 		}
 
 		WeaponSetConditionType conditionToSet = WSF_INVALID;
-		if (retail)
-		{
-			conditionToSet = retailWeaponCondition(this, w, now, m_lastWeaponCondition[i], i == m_weaponSet.getCurWeaponSlot());
-		}
-		else if (i != m_weaponSet.getCurWeaponSlot())
-		{
-			// if this isn't the current weapon, then we never set ANYTHING for it.
-			conditionToSet = WSF_NONE;
-		}
-		else if (w->getLastShotFrame() == now)
-		{
-			// yep, this overrides any weapon-status condition!
-			conditionToSet = WSF_FIRING;
-		}
-		else if (!testStatus( OBJECT_STATUS_IS_ATTACKING ))
-		{
-			// srj sez: not 100% sure about this one, but the problem is: say we were attacking,
-			// then issue a move command. if we didn't do this here, we might still have a 'firing'
-			// pose, because his weapon might be in 'reloading' mode. since we're not attacking, however,
-			// we really don't care, so we just force the issue here. (This might still need tweaking for the pursue state.)
-			conditionToSet = WSF_NONE;
-		}
-		else
-		{
-			WeaponStatus newStatus = w->getStatus();
+		conditionToSet = retailWeaponCondition(this, w, now, m_lastWeaponCondition[i], i == m_weaponSet.getCurWeaponSlot());
 
-			const static WeaponSetConditionType s_wsfLookup[WEAPON_STATUS_COUNT] =
-			{
-				WSF_NONE,				// READY_TO_FIRE,
-				WSF_NONE,				// OUT_OF_AMMO,
-				WSF_BETWEEN,		// BETWEEN_FIRING_SHOTS,
-				WSF_RELOADING,	// RELOADING_CLIP,
-				WSF_PREATTACK		// PRE_ATTACK,
-			};
-			conditionToSet = s_wsfLookup[newStatus];
-
-			// special case this: say we are firing in bursts: pow-pow-pow-pause, etc.
-			// then we might have a frame where we have reloaded and are ready-to-fire,
-			// but haven't fired yet this frame. in that case, use 'between' so we still have
-			// a firing pose, 'cuz if we use 'none' we will 'pop' back to idle for a frame. (srj)
-			// additional note: only do if aiming or firing, since we could also be in this state if
-			// we are approaching or pursuing a target! (srj)
-			if (newStatus == READY_TO_FIRE && conditionToSet == WSF_NONE && testStatus( OBJECT_STATUS_IS_ATTACKING ) &&
-					(testStatus( OBJECT_STATUS_IS_AIMING_WEAPON ) || testStatus( OBJECT_STATUS_IS_FIRING_WEAPON )))
-			{
-				conditionToSet = WSF_BETWEEN;
-			}
-
-		}
-
-		if (retail && conditionToSet != WSF_INVALID && conditionToSet != m_lastWeaponCondition[i])
+		if (conditionToSet != WSF_INVALID && conditionToSet != m_lastWeaponCondition[i])
 		{
 			m_lastWeaponCondition[i] = conditionToSet;
 			ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot((WeaponSlotType)i, conditionToSet);
@@ -6210,26 +6060,9 @@ void Object::adjustModelConditionForWeaponStatus()
 		else if (m_drawable)
 		{
 			m_drawable->updateDrawableClipStatus( w->getRemainingAmmo(), w->getClipSize(), w->getWeaponSlot() );
-			if (retail && conditionToSet == WSF_FIRING && i == m_weaponSet.getCurWeaponSlot() && w->getLastShotFrame() == now)
+			if (conditionToSet == WSF_FIRING && i == m_weaponSet.getCurWeaponSlot() && w->getLastShotFrame() == now)
 			{
 				TheGameLogic->setDrawableWeaponTiming(getID(), weaponTimingFrames(w, conditionToSet, now));
-			}
-			else if (!retail && conditionToSet != WSF_INVALID && conditionToSet != m_lastWeaponCondition[i])
-			{
-				m_lastWeaponCondition[i] = conditionToSet;
-				ModelConditionFlags c = m_weaponSet.getModelConditionForWeaponSlot((WeaponSlotType)i, conditionToSet);
-				DrawableModelConditions change;
-				change.kind = DrawableModelConditions::Kind::ClearAndSetFlags;
-				change.objectID = getID();
-				change.clear = weaponFireFlags(i);
-				change.set = c;
-				TheGameLogic->setDrawableModelConditions(change);
-				if (conditionToSet == WSF_PREATTACK)
-				{
-					UnsignedInt preAttackDone = w->getPreAttackFinishedFrame();
-					if (preAttackDone > now)
-						TheGameLogic->setDrawableAnimationLoopDuration(getID(), preAttackDone - now);
-				}
 			}
 		}
 	}
@@ -6248,7 +6081,7 @@ Bool Object::hasGhostObject() const
 /// We have moved a 'significant' amount, so do maintenance that can be considered 'cell-based'
 void Object::onPartitionCellChange()
 {
-	if (RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame())
+	if (TheGameState && TheGameState->isInLoadGame())
 	{
 		handleValueMap();
 		handleThreatMap();
@@ -6456,7 +6289,6 @@ void Object::look()
 				Real sideRange = -1.0f;
 				Real rearRange = -1.0f;
 				Real orientation = getOrientation();
-				if (RetailFileLayers::enabled())
 				{
 					const auto& rotwk = getTemplate()->getRotWKObjectData();
 					Real sideMult = rotwk.visionSide;
@@ -6694,7 +6526,6 @@ Real Object::getVisionRange() const
 	Real visionRange = m_visionRange;
 	if (m_attributeModifierHelper)
 		visionRange *= AttributeModifiers::visionFactor(this);
-	if (RetailFileLayers::enabled())
 	{
 		const auto& rotwk = getTemplate()->getRotWKObjectData();
 		if (rotwk.visionBonusPercentPerFoot > 0.0f)
@@ -6734,7 +6565,6 @@ Real Object::getShroudClearingRange() const
 		{
 			shroudClearingRange *= AttributeModifiers::shroudFactor(this);
 		}
-		if (RetailFileLayers::enabled())
 		{
 			const auto& rotwk = getTemplate()->getRotWKObjectData();
 			if (rotwk.visionBonusPercentPerFoot > 0.0f)
@@ -7017,8 +6847,7 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 	AIUpdateInterface *ai = getAIUpdateInterface();
 	if( commandButton )
 	{
-		if (RetailFileLayers::enabled() &&
-			(!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this)))
+		if ((!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this)))
 			return;
 		switch( commandButton->getCommandType() )
 		{
@@ -7173,14 +7002,11 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 	AIUpdateInterface *ai = getAIUpdateInterface();
 	if( commandButton )
 	{
-		if (RetailFileLayers::enabled())
-		{
-			if (!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this))
-				return;
-			if (BitIsSet(commandButton->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET) && obj &&
-				!commandButton->isValidObjectTarget(this, obj))
-				return;
-		}
+		if (!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this))
+			return;
+		if (BitIsSet(commandButton->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET) && obj &&
+			!commandButton->isValidObjectTarget(this, obj))
+			return;
 		switch( commandButton->getCommandType() )
 		{
 			case GUI_COMMAND_COMBATDROP:
@@ -7293,8 +7119,7 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 	AIUpdateInterface *ai = getAIUpdateInterface();
 	if( commandButton )
 	{
-		if (RetailFileLayers::enabled() &&
-			(!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this)))
+		if ((!commandButton->isModelConditionAllowed(this) || !commandButton->isValidContainerForCommand(this)))
 			return;
 		switch( commandButton->getCommandType() )
 		{
@@ -7785,9 +7610,8 @@ Int Object::getMultiLogicalBonePositionForConditions(const char* boneNamePrefix,
 //=============================================================================
 UnicodeString Object::getDisplayName() const
 {
-	if (RetailFileLayers::enabled())
-		if (const ThingTemplate* disguise = SpecialDisguiseUpdate::enemyDisplayTemplate(this, rts::getObservedOrLocalPlayer_Safe()))
-			return disguise->getDisplayName();
+	if (const ThingTemplate* disguise = SpecialDisguiseUpdate::enemyDisplayTemplate(this, rts::getObservedOrLocalPlayer_Safe()))
+		return disguise->getDisplayName();
 
 	if (const auto* labels = TooltipUpgrade::activeLabels(*this);
 		labels && labels->displayName.isNotEmpty() && TheGameText)
@@ -7810,7 +7634,7 @@ void Object::setCreateAHeroAppearance(const AsciiString& name, Color primary, Co
 
 const AsciiString& Object::getCommandSetString() const
 {
-	if (RetailFileLayers::enabled() && areModulesReady())
+	if (areModulesReady())
 	{
 		static const NameKeyType monitorKey = NAMEKEY("MonitorConditionUpdate");
 		for (BehaviorModule** module = getBehaviorModules(); *module; ++module)
@@ -7841,7 +7665,6 @@ Bool Object::canProduceUpgrade( const UpgradeTemplate *upgrade )
 	// TheControlBar belongs to the client, we shouldn't depend on that to check this.
 
 	// We need to have the button to make the upgrade.  CommandSets are a weird Logic/Client hybrid.
-	if (RetailFileLayers::enabled())
 	{
 		const CommandSet *set = TheRetailCommandCatalog ? TheRetailCommandCatalog->findCommandSet(getCommandSetString()) : nullptr;
 		if (!set || !upgrade)
@@ -8064,7 +7887,7 @@ Real Object::getCarrierDeckHeight() const
 	Object *producer = TheGameLogic->findObjectByID( getProducerID() );
 	if( producer )
 	{
-		if (RetailFileLayers::enabled() && testStatus(OBJECT_STATUS_DECK_HEIGHT_OFFSET))
+		if (testStatus(OBJECT_STATUS_DECK_HEIGHT_OFFSET))
 		{
 			static const NameKeyType creation = NAMEKEY("RetailObjectCreationUpgrade");
 			for (BehaviorModule** module = producer->getBehaviorModules(); *module; ++module)

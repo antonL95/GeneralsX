@@ -3,7 +3,6 @@
 #include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
@@ -31,7 +30,7 @@ BuildingBehavior::~BuildingBehavior() = default;
 UpdateSleepTime BuildingBehavior::update()
 {
 	Object* object = getObject();
-	if (!RetailFileLayers::enabled() || object->isEffectivelyDead())
+	if (object->isEffectivelyDead())
 		return UPDATE_SLEEP_FOREVER;
 	if (object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || object->testStatus(OBJECT_STATUS_SOLD))
 		return UPDATE_SLEEP_NONE;
@@ -82,8 +81,6 @@ BaseUpgrade::~BaseUpgrade() = default;
 
 void BaseUpgrade::upgradeImplementation()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	Object* base = getObject();
 	const auto* data = getBaseUpgradeModuleData();
 	const ThingTemplate* type = TheThingFactory->findTemplate(data->m_building, FALSE);

@@ -19,7 +19,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/SpecialPower.h"
@@ -65,7 +64,7 @@ DeflectSpecialPower::DeflectSpecialPower(Thing* thing, const ModuleData* data) :
 
 void DeflectSpecialPower::applyPowerEffect(const Coord3D*)
 {
-	if (!RetailFileLayers::enabled() || m_active || m_arming)
+	if (m_active || m_arming)
 		return;
 	m_arming = TRUE;
 	setWakeFrame(getObject(), UPDATE_SLEEP(1));
@@ -73,7 +72,7 @@ void DeflectSpecialPower::applyPowerEffect(const Coord3D*)
 
 UpdateSleepTime DeflectSpecialPower::update()
 {
-	if (!RetailFileLayers::enabled() || (!m_active && !m_arming))
+	if ((!m_active && !m_arming))
 		return UPDATE_SLEEP_FOREVER;
 
 	Object* self = getObject();
@@ -122,21 +121,19 @@ void DeflectSpecialPower::xferRetailBlocks(Xfer* xfer)
 void DeflectSpecialPower::crc(Xfer* xfer)
 {
 	SpecialPowerModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void DeflectSpecialPower::xfer(Xfer* xfer)
 {
 	SpecialPowerModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void DeflectSpecialPower::loadPostProcess()
 {
 	SpecialPowerModule::loadPostProcess();
-	if (RetailFileLayers::enabled() && m_active)
+	if (m_active)
 		getObject()->setModelConditionState(MODELCONDITION_DEFLECT_SPECIAL_POWER);
 }
 
@@ -158,7 +155,7 @@ void SpecialDisguiseUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 
 Bool SpecialDisguiseUpdate::acceptsIntent(const Object* target, const Coord3D* location) const
 {
-	return usesRotwkRules() && !target && !location && !isActive() &&
+	return !target && !location && !isActive() &&
 		TheThingFactory->findTemplate(getSpecialDisguiseUpdateModuleData()->m_disguiseTemplate, FALSE) &&
 		SpecialAbilityUpdate::acceptsIntent(target, location);
 }
@@ -180,8 +177,6 @@ Bool SpecialDisguiseUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTem
 void SpecialDisguiseUpdate::triggerAbilityEffect()
 {
 	SpecialAbilityUpdate::triggerAbilityEffect();
-	if (!usesRotwkRules())
-		return;
 	if (!m_disguised && getSpecialDisguiseUpdateModuleData()->m_forceMounted)
 		ToggleMountedSpecialAbilityUpdate::setMounted(getObject(), TRUE);
 	setDisguised(!m_disguised);
@@ -202,8 +197,7 @@ Real SpecialDisguiseUpdate::opacity() const
 UpdateSleepTime SpecialDisguiseUpdate::update()
 {
 	const auto sleep = SpecialAbilityUpdate::update();
-	if (usesRotwkRules())
-		TheGameLogic->setDrawableOpacity(getObject()->getID(), opacity());
+	TheGameLogic->setDrawableOpacity(getObject()->getID(), opacity());
 	return sleep;
 }
 
@@ -255,7 +249,7 @@ void SpecialDisguiseUpdate::syncDrawable()
 
 void SpecialDisguiseUpdate::reveal(Object* self, Bool playFX)
 {
-	if (!usesRotwkRules() || !self->getLogicModelConditions().test(MODELCONDITION_DISGUISED))
+	if (!self->getLogicModelConditions().test(MODELCONDITION_DISGUISED))
 		return;
 	auto* disguise = static_cast<SpecialDisguiseUpdate*>(self->findUpdateModule(NAMEKEY("SpecialDisguiseUpdate")));
 	if (disguise && disguise->m_disguised)
@@ -268,7 +262,7 @@ void SpecialDisguiseUpdate::reveal(Object* self, Bool playFX)
 
 const ThingTemplate* SpecialDisguiseUpdate::enemyDisplayTemplate(const Object* object, const Player* viewer)
 {
-	if (!usesRotwkRules() || !viewer || !viewer->isPlayerActive() || viewer->getRelationship(object->getTeam()) != ENEMIES ||
+	if (!viewer || !viewer->isPlayerActive() || viewer->getRelationship(object->getTeam()) != ENEMIES ||
 		!object->getLogicModelConditions().test(MODELCONDITION_DISGUISED))
 		return nullptr;
 	const auto* disguise = static_cast<const SpecialDisguiseUpdate*>(object->findUpdateModule(NAMEKEY("SpecialDisguiseUpdate")));
@@ -287,24 +281,20 @@ void SpecialDisguiseUpdate::xferRetailBlocks(Xfer* xfer)
 void SpecialDisguiseUpdate::crc(Xfer* xfer)
 {
 	SpecialAbilityUpdate::crc(xfer);
-	if (usesRotwkRules())
-	{
-		crcRetailAbilityPhase(xfer);
-		xferRetailBlocks(xfer);
-	}
+	crcRetailAbilityPhase(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void SpecialDisguiseUpdate::xfer(Xfer* xfer)
 {
 	SpecialAbilityUpdate::xfer(xfer);
-	if (usesRotwkRules())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void SpecialDisguiseUpdate::loadPostProcess()
 {
 	SpecialAbilityUpdate::loadPostProcess();
-	if (usesRotwkRules() && (m_disguised || isActive()))
+	if ((m_disguised || isActive()))
 		syncDrawable();
 }
 
@@ -332,7 +322,7 @@ StrafeAreaUpdate::StrafeAreaUpdate(Thing* thing, const ModuleData* data) : Updat
 
 Bool StrafeAreaUpdate::startForObject(Object* object, const Coord3D& center)
 {
-	if (!RetailFileLayers::enabled() || !object->getAI())
+	if (!object->getAI())
 		return FALSE;
 	auto* module = static_cast<StrafeAreaUpdate*>(object->findUpdateModule(NAMEKEY("StrafeAreaUpdate")));
 	if (!module)
@@ -420,7 +410,7 @@ UpdateSleepTime StrafeAreaUpdate::update()
 {
 	Object* self = getObject();
 	AIUpdateInterface* ai = self->getAI();
-	if (!RetailFileLayers::enabled() || m_phase == IDLE || !ai || self->isEffectivelyDead())
+	if (m_phase == IDLE || !ai || self->isEffectivelyDead())
 		return UPDATE_SLEEP_FOREVER;
 
 	const auto* data = getStrafeAreaUpdateModuleData();
@@ -491,15 +481,13 @@ void StrafeAreaUpdate::xferRetailBlocks(Xfer* xfer)
 void StrafeAreaUpdate::crc(Xfer* xfer)
 {
 	UpdateModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void StrafeAreaUpdate::xfer(Xfer* xfer)
 {
 	UpdateModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void StrafeAreaUpdate::loadPostProcess()
@@ -539,7 +527,7 @@ Bool ArrowStormUpdate::allowsLocation(const Object* source, const SpecialPowerTe
 Bool ArrowStormUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTemplate* power, const Object* target,
 	const Coord3D* location, const Waypoint* waypoint, UnsignedInt options)
 {
-	if (!usesRotwkRules() || power != getTemplate() || !location || target)
+	if (power != getTemplate() || !location || target)
 		return FALSE;
 	const auto* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(getObject(), power) : nullptr;
 	if (button && !button->isMountStateAllowed(getObject()))
@@ -703,24 +691,20 @@ void ArrowStormUpdate::xferRetailBlocks(Xfer* xfer)
 void ArrowStormUpdate::crc(Xfer* xfer)
 {
 	SpecialAbilityUpdate::crc(xfer);
-	if (usesRotwkRules())
-	{
-		crcRetailAbilityPhase(xfer);
-		xferRetailBlocks(xfer);
-	}
+	crcRetailAbilityPhase(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void ArrowStormUpdate::xfer(Xfer* xfer)
 {
 	SpecialAbilityUpdate::xfer(xfer);
-	if (usesRotwkRules())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void ArrowStormUpdate::loadPostProcess()
 {
 	SpecialAbilityUpdate::loadPostProcess();
-	if (usesRotwkRules() && isActive() && getObject()->getLogicModelConditions().test(MODELCONDITION_PREPARING))
+	if (isActive() && getObject()->getLogicModelConditions().test(MODELCONDITION_PREPARING))
 		startPreparationSound();
 }
 
@@ -772,7 +756,7 @@ Bool ReplaceObjectUpdate::acceptsIntent(const Object* target, const Coord3D* loc
 Bool ReplaceObjectUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTemplate* power, const Object* target,
 	const Coord3D* location, const Waypoint* waypoint, UnsignedInt options)
 {
-	if (!usesRotwkRules() || power != getTemplate() || !acceptsIntent(target, location))
+	if (power != getTemplate() || !acceptsIntent(target, location))
 		return FALSE;
 	const CommandSourceType source = options & COMMAND_FIRED_BY_SCRIPT ? CMD_FROM_SCRIPT :
 		options & COMMAND_OPTION_INTERNAL_AUTO ? CMD_FROM_AI : CMD_FROM_PLAYER;
@@ -848,8 +832,7 @@ void ReplaceObjectUpdate::triggerAbilityEffect()
 void ReplaceObjectUpdate::crc(Xfer* xfer)
 {
 	SpecialAbilityUpdate::crc(xfer);
-	if (usesRotwkRules())
-		crcRetailAbilityPhase(xfer);
+	crcRetailAbilityPhase(xfer);
 }
 
 void ReplaceObjectUpdate::xfer(Xfer* xfer)
@@ -892,7 +875,7 @@ Bool FellBeastSwoopPower::acceptsIntent(const Object* target, const Coord3D* loc
 Bool FellBeastSwoopPower::initiateIntentToDoSpecialPower(const SpecialPowerTemplate* power, const Object* target,
 	const Coord3D* location, const Waypoint* waypoint, UnsignedInt options)
 {
-	if (!usesRotwkRules() || power != getTemplate() || !acceptsIntent(target, location))
+	if (power != getTemplate() || !acceptsIntent(target, location))
 		return FALSE;
 	const CommandSourceType source = options & COMMAND_FIRED_BY_SCRIPT ? CMD_FROM_SCRIPT : CMD_FROM_AI;
 	const auto* starter = getMySPM();
@@ -940,18 +923,14 @@ void FellBeastSwoopPower::xferRetailBlocks(Xfer* xfer)
 void FellBeastSwoopPower::crc(Xfer* xfer)
 {
 	SpecialAbilityUpdate::crc(xfer);
-	if (usesRotwkRules())
-	{
-		crcRetailAbilityPhase(xfer);
-		xferRetailBlocks(xfer);
-	}
+	crcRetailAbilityPhase(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void FellBeastSwoopPower::xfer(Xfer* xfer)
 {
 	SpecialAbilityUpdate::xfer(xfer);
-	if (usesRotwkRules())
-		xferRetailBlocks(xfer);
+	xferRetailBlocks(xfer);
 }
 
 void FellBeastSwoopPower::loadPostProcess()
@@ -975,7 +954,7 @@ CurseSpecialPower::~CurseSpecialPower() = default;
 
 Bool CurseSpecialPower::acceptsIntent(const Object* target, const Coord3D* position) const
 {
-	if (!usesRotwkRules() || !SpecialAbilityUpdate::acceptsIntent(target, position))
+	if (!SpecialAbilityUpdate::acceptsIntent(target, position))
 		return FALSE;
 	return target ? !target->isEffectivelyDead() && getObject()->getRelationship(target) == ENEMIES :
 		position && getTemplate()->getRadiusCursorRadius() > 0.0f;
@@ -1229,8 +1208,6 @@ RousingSpeechUpdate::~RousingSpeechUpdate() = default;
 void RousingSpeechUpdate::triggerAbilityEffect()
 {
 	SpecialAbilityUpdate::triggerAbilityEffect();
-	if (!usesRotwkRules())
-		return;
 
 	const auto* data = getRousingSpeechUpdateModuleData();
 	m_nextPulse = TheGameLogic->getFrame();
@@ -1505,7 +1482,7 @@ void ToggleMountedSpecialAbilityUpdate::onObjectCreated()
 {
 	SpecialAbilityUpdate::onObjectCreated();
 	const ToggleMountedSpecialAbilityUpdateModuleData* data = getToggleMountedSpecialAbilityUpdateModuleData();
-	if (usesRotwkRules() && data->m_triggerInstantlyOnCreate && data->m_mountedTemplate.isEmpty())
+	if (data->m_triggerInstantlyOnCreate && data->m_mountedTemplate.isEmpty())
 		setMounted(getObject(), TRUE);
 }
 
@@ -1520,7 +1497,7 @@ void ToggleMountedSpecialAbilityUpdate::triggerAbilityEffect()
 		if (!mounting && data->m_cancelDisguiseWhenDismounting)
 			SpecialDisguiseUpdate::reveal(getObject(), FALSE);
 	}
-	else if (usesRotwkRules())
+	else
 		TheGameLogic->queueMountedTemplateSwap(getObject()->getID(), data,
 			hasAbilityTargetPos() ? std::optional<Coord3D>(getAbilityTargetPos()) : std::nullopt);
 }
@@ -1867,7 +1844,7 @@ void HeroModeSpecialAbilityUpdate::triggerAbilityEffect()
 {
 	SpecialAbilityUpdate::triggerAbilityEffect();
 	const HeroModeSpecialAbilityUpdateModuleData* data = getHeroModeSpecialAbilityUpdateModuleData();
-	if (RetailFileLayers::enabled() && data->m_heroEffectDuration > 0)
+	if (data->m_heroEffectDuration > 0)
 		startTimedCondition(MODELCONDITION_HERO, data->m_heroEffectDuration);
 	if (data->m_heroAttributeModifier.isNotEmpty())
 		AttributeModifiers::apply(getObject(), data->m_heroAttributeModifier,
@@ -2769,7 +2746,7 @@ void PlayerHealSpecialPower::crc(Xfer* xfer)
 
 void PlayerHealSpecialPower::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	SpecialPowerModule::xfer(xfer);

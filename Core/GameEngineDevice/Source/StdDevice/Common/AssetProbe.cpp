@@ -984,12 +984,9 @@ int RunAssetProbe(const char *reportPath, bool mapSidesOnly)
 	Inventory inventory;
 	inventoryArchives(big, inventory);
 	inventoryLoose(fs::current_path(), inventory);
-	if (RetailFileLayers::enabled())
-	{
-		inventoryLoose(RetailFileLayers::languageDirectory().str(), inventory, true);
-		if (TheGlobalData->m_modDir.isNotEmpty())
-			inventoryLoose(TheGlobalData->m_modDir.str(), inventory);
-	}
+	inventoryLoose(RetailFileLayers::languageDirectory().str(), inventory, true);
+	if (TheGlobalData->m_modDir.isNotEmpty())
+		inventoryLoose(TheGlobalData->m_modDir.str(), inventory);
 	if (mapSidesOnly)
 		return probeMapSides(inventory);
 	ProbeFileFactory factory(inventory);

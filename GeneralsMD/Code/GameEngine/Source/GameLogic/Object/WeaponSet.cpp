@@ -40,7 +40,6 @@
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/BitFlagsIO.h"
@@ -290,7 +289,6 @@ void WeaponTemplateSet::parseWeaponTemplateSet( INI* ini, const ThingTemplate* t
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -304,10 +302,6 @@ void WeaponTemplateSet::parseWeaponTemplateSet( INI* ini, const ThingTemplate* t
 		fieldParse.add(myFieldParse);
 		fieldParse.add(retailFields);
 		ini->initFromINIMulti(this, fieldParse);
-	}
-	else
-	{
-		ini->initFromINI(this, myFieldParse);
 	}
 	this->m_thingTemplate = tt;
 }
@@ -413,7 +407,7 @@ void WeaponSet::xfer( Xfer *xfer )
 	}
 
 	const Int slotCount = version >= 4 ? WEAPONSLOT_COUNT : QUATERNARY_WEAPON;
-	const Bool retailLoad = xfer->getXferMode() == XFER_LOAD && RetailFileLayers::enabled();
+	const Bool retailLoad = xfer->getXferMode() == XFER_LOAD;
 	const Int slotsToVisit = retailLoad ? WEAPONSLOT_COUNT : slotCount;
 	for (Int i = 0; i < slotsToVisit; ++i)
 	{
@@ -459,13 +453,10 @@ void WeaponSet::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void WeaponSet::loadPostProcess()
 {
-	if (RetailFileLayers::enabled())
-	{
-		m_totalAntiMask = 0;
-		for (const Weapon* weapon : m_weapons)
-			if (weapon)
-				m_totalAntiMask |= weapon->getAntiMask();
-	}
+	m_totalAntiMask = 0;
+	for (const Weapon* weapon : m_weapons)
+		if (weapon)
+			m_totalAntiMask |= weapon->getAntiMask();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -495,10 +486,7 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 			if (set->getNth((WeaponSlotType)i))
 			{
 				m_weapons[i] = TheWeaponStore->allocateNewWeapon(set->getNth((WeaponSlotType)i), (WeaponSlotType)i);
-				if (RetailFileLayers::enabled())
-					m_weapons[i]->activate(obj);
-				else
-					m_weapons[i]->loadAmmoNow(obj);
+				m_weapons[i]->activate(obj);
 				m_filledWeaponSlotMask |= (1 << i);
 				m_totalAntiMask |= m_weapons[i]->getAntiMask();
 				m_totalDamageTypeMask.set(m_weapons[i]->getDamageType());
@@ -577,7 +565,6 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 	if (a != WSF_NONE)
 		flags.set(Using[wslot]);
 
-	if (RetailFileLayers::enabled())
 	{
 		static const ModelConditionFlagType FiringOrPreAttack[WEAPONSLOT_COUNT] = {
 			MODELCONDITION_FIRING_OR_PREATTACK_A,
@@ -636,7 +623,7 @@ static Int getVictimAntiMask(const Object* victim)
 		{
 			return WEAPON_ANTI_PARACHUTE;
 		}
-		else if (RetailFileLayers::enabled() && victim->isKindOf(KINDOF_MONSTER))
+		else if (victim->isKindOf(KINDOF_MONSTER))
 		{
 			return WEAPON_ANTI_AIRBORNE_MONSTER;
 		}
@@ -648,7 +635,7 @@ static Int getVictimAntiMask(const Object* victim)
 	}
 	else
 	{
-		return RetailFileLayers::enabled() && victim->isKindOf(KINDOF_STRUCTURE)
+		return victim->isKindOf(KINDOF_STRUCTURE)
 			? WEAPON_ANTI_STRUCTURE : WEAPON_ANTI_GROUND;
 	}
 }
@@ -792,12 +779,12 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 	// if none of the above is true, we can't attack. sorry!
 	//
 	Relationship r = source->getRelationship(victim);
-	if (RetailFileLayers::enabled() && victim->isKindOf(KINDOF_TREE) &&
+	if (victim->isKindOf(KINDOF_TREE) &&
 		TheAI && TheAI->getAiData()->m_allowForestFires)
 	{
 		r = ENEMIES;
 	}
-	if (RetailFileLayers::enabled() && commandSource == CMD_FROM_AI && !isForcedAttack(attackType))
+	if (commandSource == CMD_FROM_AI && !isForcedAttack(attackType))
 	{
 		if (victim->isKindOf(KINDOF_INERT))
 			return ATTACKRESULT_NOT_POSSIBLE;
@@ -876,13 +863,10 @@ CanAttackResult WeaponSet::getAbleToUseWeaponAgainstTarget( AbleToAttackType att
 		targetAntiMask = WEAPON_ANTI_GROUND;
 	}
 
-	const Bool retail = RetailFileLayers::enabled();
-	const Bool retailPositionAttack = retail && !victim;
+	const Bool retailPositionAttack = !victim;
 	const WeaponSlotType lockedSlot = isCurWeaponLocked() ? m_curWeapon : specificSlot;
 	const auto permitsWeapon = [&](WeaponSlotType slot, const Weapon* weapon)
 	{
-		if (!retail)
-			return true;
 		if (retailPositionAttack)
 			return lockedSlot == static_cast<WeaponSlotType>(-1) ? canUsePositionWeapon(weapon) : slot == lockedSlot;
 		if (lockedSlot == static_cast<WeaponSlotType>(-1))
@@ -922,10 +906,10 @@ CanAttackResult WeaponSet::getAbleToUseWeaponAgainstTarget( AbleToAttackType att
 	const Object *containedBy = source->getContainedBy();
 	Bool hasAWeaponInRange = FALSE;
 	Bool hasAWeapon				 = FALSE;
-	const Int rangeSlotCount = retail ? WEAPONSLOT_COUNT : WEAPONSLOT_COUNT - 1;
+	const Int rangeSlotCount = WEAPONSLOT_COUNT;
 	for (Int slot = 0; slot < rangeSlotCount; ++slot)
 	{
-		const WeaponSlotType rangeSlot = retail ? static_cast<WeaponSlotType>(slot) : m_curWeapon;
+		const WeaponSlotType rangeSlot = static_cast<WeaponSlotType>(slot);
 		Weapon *weaponToTestForRange = m_weapons[rangeSlot];
 		if (weaponToTestForRange && permitsWeapon(rangeSlot, weaponToTestForRange))
 		{
@@ -1094,48 +1078,37 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 	if( isCurWeaponLocked() )
 		return TRUE;
 
-	const Bool retail = RetailFileLayers::enabled();
 	Bool sharedBusy = FALSE;
-	if (retail)
+	if (criteria == USE_WEAPONSET_DEFAULT_CRITERIA)
 	{
-		if (criteria == USE_WEAPONSET_DEFAULT_CRITERIA)
+		criteria = m_curWeaponTemplateSet
+			? m_curWeaponTemplateSet->getDefaultWeaponChoiceCriteria()
+			: PREFER_MOST_DAMAGE;
+	}
+	if (m_curWeaponTemplateSet && m_curWeaponTemplateSet->isReadyStatusSharedWithinSet())
+	{
+		Bool anyNotReady = FALSE;
+		for (Int i = PRIMARY_WEAPON; i < WEAPONSLOT_COUNT; ++i)
 		{
-			criteria = m_curWeaponTemplateSet
-				? m_curWeaponTemplateSet->getDefaultWeaponChoiceCriteria()
-				: PREFER_MOST_DAMAGE;
-		}
-		if (m_curWeaponTemplateSet && m_curWeaponTemplateSet->isReadyStatusSharedWithinSet())
-		{
-			Bool anyNotReady = FALSE;
-			for (Int i = PRIMARY_WEAPON; i < WEAPONSLOT_COUNT; ++i)
+			if (m_weapons[i] && m_weapons[i]->getStatus() != READY_TO_FIRE)
 			{
-				if (m_weapons[i] && m_weapons[i]->getStatus() != READY_TO_FIRE)
-				{
-					anyNotReady = TRUE;
-					break;
-				}
+				anyNotReady = TRUE;
+				break;
 			}
-			sharedBusy = WeaponSlotSelectionRules::shouldHoldWeaponSetForSharedReadyStatus(true, anyNotReady != FALSE);
 		}
+		sharedBusy = WeaponSlotSelectionRules::shouldHoldWeaponSetForSharedReadyStatus(true, anyNotReady != FALSE);
 	}
 	if (victim == nullptr)
 	{
-		if (retail)
+		for (Int i = PRIMARY_WEAPON; i < WEAPONSLOT_COUNT; ++i)
 		{
-			for (Int i = PRIMARY_WEAPON; i < WEAPONSLOT_COUNT; ++i)
+			if (canUsePositionWeapon(m_weapons[i]))
 			{
-				if (canUsePositionWeapon(m_weapons[i]))
-				{
-					m_curWeapon = static_cast<WeaponSlotType>(i);
-					return TRUE;
-				}
+				m_curWeapon = static_cast<WeaponSlotType>(i);
+				return TRUE;
 			}
-			return FALSE;
 		}
-		// Weapon lock is checked first for specific attack- ground powers.  Otherwise, we will reproduce the old behavior
-		// and make only Primary attack the ground.
-		m_curWeapon = PRIMARY_WEAPON;
-		return TRUE;
+		return FALSE;
 	}
 
 	Bool found = FALSE;				// A Ready weapon has been found
@@ -1146,13 +1119,12 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 	Real longestRangeBackup = 0.0f;
 	Real bestDamageBackup = 0.0f;
 	std::vector<WeaponSlotSelectionRules::SlotEvaluation> retailCandidates;
-	if (retail)
-		retailCandidates.reserve(WEAPONSLOT_COUNT);
+	retailCandidates.reserve(WEAPONSLOT_COUNT);
 
 	WeaponSlotType currentDecision = PRIMARY_WEAPON;
 	WeaponSlotType currentDecisionBackup = PRIMARY_WEAPON;
 
-	const Bool useTargetReach = retail && std::any_of(m_weapons, m_weapons + WEAPONSLOT_COUNT, [](const Weapon* weapon) {
+	const Bool useTargetReach = std::any_of(m_weapons, m_weapons + WEAPONSLOT_COUNT, [](const Weapon* weapon) {
 		return weapon && weapon->getTemplate()->hasHeightRangeBonus();
 	});
 	const auto targetReach = useTargetReach ? WeaponTemplate::getTargetReach(obj, victim) : WeaponTemplate::TargetReach{};
@@ -1170,13 +1142,13 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 
 		// weapon not allowed to be specified via this command source.
 		CommandSourceMask okSrcs = m_curWeaponTemplateSet->getNthCommandSourceMask((WeaponSlotType)i);
-		if ((okSrcs & (1u << cmdSource)) == 0 && (retail || !(okSrcs & CMD_DEFAULT_SWITCH_WEAPON)))
+		if ((okSrcs & (1u << cmdSource)) == 0)
 			continue;
 
 		Weapon* weapon = m_weapons[i];
 		if (weapon == nullptr)
 			continue;
-		if (retail && (weapon->getTemplate()->isBombardType()
+		if ((weapon->getTemplate()->isBombardType()
 			|| !m_curWeaponTemplateSet->canTargetObject(static_cast<WeaponSlotType>(i), victim)))
 			continue;
 
@@ -1196,13 +1168,13 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		if (!weapon->isWithinTargetPitch(obj, victim))
 			continue;
 
-		if (retail && !weapon->getTemplate()->hasRequiredProjectile(obj))
+		if (!weapon->getTemplate()->hasRequiredProjectile(obj))
 			continue;
 
 		Real damage = weapon->estimateWeaponDamage(obj, victim);
 		Real attackRange = weapon->getAttackRange(obj, useTargetReach ? &targetReach.position : victim->getPosition());
 		const WeaponStatus status = weapon->getStatus();
-		Bool weaponIsReady = status == READY_TO_FIRE || (retail && status == PRE_ATTACK);
+		Bool weaponIsReady = status == READY_TO_FIRE || (status == PRE_ATTACK);
 
 		const AIUpdateInterface* ai = obj->getAI();
 		if (ai && ai->isWeaponSlotOnTurretAndAimingAtTarget((WeaponSlotType)i, victim))
@@ -1210,7 +1182,6 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 
 		if (damage <= 0.0f && weapon->getDamageType() != DAMAGE_UNRESISTABLE)
 			continue;
-		if (retail)
 		{
 			const Real randomRoll = GameLogicRandomValueReal(0.0f, 1.0f);
 			const Coord3D* objPos = obj->getPosition();
@@ -1312,7 +1283,6 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		}
 	}
 
-	if (retail)
 	{
 		const Int selected = WeaponSlotSelectionRules::selectBestSlotWithSharedReady(
 			retailCandidates,
@@ -1328,21 +1298,6 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		{
 			found = FALSE;
 		}
-	}
-	else if ( found )
-	{
-		// If we found a good best one, then just use it
-		m_curWeapon = currentDecision;
-	}
-	else if ( foundBackup )
-	{
-		// No ready weapon was found, so return the most suitable unready one.
-		m_curWeapon = currentDecisionBackup;
-		found = TRUE;
-	}
-	else if (!retail)
-	{
-		m_curWeapon = PRIMARY_WEAPON;
 	}
 
 	//DEBUG_LOG(("WeaponSet::chooseBestWeaponForTarget -- changed curweapon to %s",getCurWeapon()->getName().str()));
@@ -1457,7 +1412,7 @@ Bool WeaponSet::setWeaponLock( WeaponSlotType weaponSlot, WeaponLockType lockTyp
 	{
 		if( lockType == LOCKED_PERMANENTLY )
 		{
-			if (RetailFileLayers::enabled() && weaponSlot != m_curWeapon && getCurWeapon())
+			if (weaponSlot != m_curWeapon && getCurWeapon())
 				m_weapons[weaponSlot]->inheritSharedTimer(*getCurWeapon());
 			m_curWeapon = weaponSlot;
 			m_curWeaponLockedStatus = lockType;

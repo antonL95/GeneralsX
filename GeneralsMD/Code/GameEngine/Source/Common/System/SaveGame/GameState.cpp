@@ -46,7 +46,6 @@
 #include "Common/MapObject.h"
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Radar.h"
 #include "Common/Team.h"
@@ -705,10 +704,9 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 		return SC_FILE_NOT_FOUND;
 
 	const AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
-	if (RetailFileLayers::enabled() && TheGameLogic->isInGame() && !hasCompleteRetailSaveBlocks(filepath))
+	if (TheGameLogic->isInGame() && !hasCompleteRetailSaveBlocks(filepath))
 		return SC_INVALID_DATA;
 
-	if (RetailFileLayers::enabled())
 	{
 		SaveGameInfo probedInfo;
 		getSaveGameInfoFromFile(gameInfo.filename, &probedInfo);
@@ -777,7 +775,7 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 		{
 			ObjectID nextID = *m_loadedObjectIDCounter;
 			for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
-				if ((!RetailFileLayers::enabled() || object->getID() != TerrainLogic::GRABBABLE_TREE_PROXY_ID) && object->getID() >= nextID)
+				if ((object->getID() != TerrainLogic::GRABBABLE_TREE_PROXY_ID) && object->getID() >= nextID)
 					nextID = static_cast<ObjectID>(static_cast<UnsignedInt>(object->getID()) + 1);
 			TheGameLogic->setObjectIDCounter(nextID);
 			m_loadedObjectIDCounter.reset();
@@ -787,7 +785,7 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 			setGameLogicRandomState(*m_loadedRandomState);
 			m_loadedRandomState.reset();
 		}
-		if (!error && RetailFileLayers::enabled() && !hasHordeConditions && getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION)
+		if (!error && !hasHordeConditions && getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION)
 			if (auto* lua = LuaScriptEngine::active())
 				lua->restoreHordeConditions();
 	}
@@ -1656,7 +1654,7 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which, Bool* hasHordeCond
 
 		}
 
-		if (which == SNAPSHOT_SAVELOAD && RetailFileLayers::enabled() && getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION)
+		if (which == SNAPSHOT_SAVELOAD && getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION)
 		{
 			AsciiString blockName = simulationBlockName;
 			xfer->xferAsciiString(&blockName);
@@ -1704,7 +1702,7 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which, Bool* hasHordeCond
 			else
 			{
 
-				if (which == SNAPSHOT_SAVELOAD && RetailFileLayers::enabled() && token.compareNoCase(hordeConditionsBlockName) == 0)
+				if (which == SNAPSHOT_SAVELOAD && token.compareNoCase(hordeConditionsBlockName) == 0)
 				{
 					xfer->skip(xfer->beginBlock());
 					xfer->endBlock();
@@ -1713,7 +1711,7 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which, Bool* hasHordeCond
 					continue;
 				}
 
-				if (which == SNAPSHOT_SAVELOAD && RetailFileLayers::enabled() && token.compareNoCase(simulationBlockName) == 0)
+				if (which == SNAPSHOT_SAVELOAD && token.compareNoCase(simulationBlockName) == 0)
 				{
 					xfer->beginBlock();
 					xferSimulationState(xfer);
@@ -1860,7 +1858,7 @@ void GameState::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion maxVersion = RetailFileLayers::enabled() ? RETAIL_SAVE_VERSION : 2;
+	const XferVersion maxVersion = RETAIL_SAVE_VERSION;
 	const XferVersion currentVersion = m_gameInfo.saveFileType == SAVE_FILE_TYPE_MISSION ? 2 : maxVersion;
 	XferVersion version = currentVersion;
 	if (xfer->getXferMode() == XFER_SAVE)
@@ -1965,8 +1963,7 @@ void GameState::xfer( Xfer *xfer )
 			m_loadedRandomState = state;
 	}
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 5);
+	xferRetailBlocks(xfer, version >= 5);
 }
 
 void GameState::xferRetailBlocks(Xfer *xfer, Bool present)

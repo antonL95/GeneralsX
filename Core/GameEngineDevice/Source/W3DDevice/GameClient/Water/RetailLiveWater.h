@@ -29,7 +29,6 @@ public:
 	void Begin_Frame(unsigned frame);
 	void Finish_Frame();
 	void Invalidate_Reflection();
-	bool Wants_Reflection() const;
 	bool Has_Reflection_Source() const { return static_cast<bool>(m_pendingWorld); }
 	void Reflect(const ReflectionCamera &camera, float plane, const std::array<float, 4> &bounds, int size,
 		const std::function<bool(const ReflectedSceneView &)> &drawWorld);

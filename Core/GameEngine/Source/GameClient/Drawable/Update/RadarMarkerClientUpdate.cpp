@@ -2,7 +2,6 @@
 
 #include "GameClient/Module/RadarMarkerClientUpdate.h"
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -37,7 +36,7 @@ RadarMarkerClientUpdate::~RadarMarkerClientUpdate()
 
 void RadarMarkerClientUpdate::clientUpdate()
 {
-	if (m_active || !RetailFileLayers::enabled() || getMarkerType().isEmpty() ||
+	if (m_active || getMarkerType().isEmpty() ||
 		getMarkerType().isNone() || !getMarkerPosition())
 		return;
 

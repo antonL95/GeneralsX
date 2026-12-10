@@ -32,7 +32,6 @@
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Science.h"
 
 ScienceStore* TheScienceStore = nullptr;
@@ -201,7 +200,6 @@ const ScienceInfo* ScienceStore::findScienceInfo(ScienceType st) const
 			{ "SciencePurchasePointCostMP", INI::parseInt, nullptr, offsetof(ScienceInfo, m_sciencePurchasePointCostMP) },
 			myFieldParse[1], myFieldParse[2], myFieldParse[3], myFieldParse[4], myFieldParse[5]
 		};
-		const Bool retail = RetailFileLayers::enabled() || INIAudit::isEnabled();
 
 		ScienceInfo* info = nullptr;
 
@@ -252,7 +250,7 @@ const ScienceInfo* ScienceStore::findScienceInfo(ScienceType st) const
 			TheScienceStore->m_sciences.push_back(info);
 		}
 
-		ini->initFromINI(info, retail ? retailFieldParse : myFieldParse);
+		ini->initFromINI(info, retailFieldParse);
 		info->m_science = st;
 		info->addRootSciences(info->m_rootSciences);
 	}

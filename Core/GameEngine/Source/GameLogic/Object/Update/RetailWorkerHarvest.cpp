@@ -6,7 +6,6 @@
 
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
@@ -55,8 +54,6 @@ Bool harvestDropPoint(const Object* depot, const Player* player, const std::vect
 
 void WorkerAIUpdateModuleData::addRetailHarvestFields(MultiIniFieldParse& p)
 {
-	if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-		return;
 	static const FieldParse fields[] = {
 		{ "HarvestTrees", INI::parseBool, nullptr, offsetof(WorkerAIUpdateModuleData, m_harvestTrees) },
 		{ "HarvestActivationRange", INI::parseReal, nullptr, offsetof(WorkerAIUpdateModuleData, m_harvestRange) },

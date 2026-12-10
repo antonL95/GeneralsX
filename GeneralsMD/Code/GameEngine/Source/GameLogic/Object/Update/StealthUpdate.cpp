@@ -61,7 +61,6 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/RingStealthTiming.h"
 #include "GameLogic/Module/RetailDetectionModules.h"
-#include "Common/RetailFileLayers.h"
 #include <cstdio>
 #include <cstdlib>
 #include "GameLogic/Module/PhysicsUpdate.h"
@@ -128,7 +127,6 @@ void StealthUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse ringFields[] = {
 			{ "DetectedByAnyoneRange", INI::parseReal, nullptr, offsetof(StealthUpdateModuleData, m_detectedByAnyoneRange) },
@@ -235,9 +233,7 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
 	}
 
 	m_enabled = active;
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail)
-		m_retailStealthed = active;
+	m_retailStealthed = active;
 
 	if( m_enabled )
 	{
@@ -249,22 +245,18 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
 	}
 	else
 	{
-		const Bool powerInvisible = retail && obj->hasPowerInvisibility();
+		const Bool powerInvisible = obj->hasPowerInvisibility();
 		obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_CAN_STEALTH));
 		if (!powerInvisible)
 			obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_STEALTHED));
-		if (retail)
-		{
-			m_detectionExpiresFrame = 0;
-			if (!obj->isPowerInvisibilityDetected(TheGameLogic->getFrame()))
-				obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_DETECTED));
-		}
+		m_detectionExpiresFrame = 0;
+		if (!obj->isPowerInvisibilityDetected(TheGameLogic->getFrame()))
+			obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_DETECTED));
 		m_stealthAllowedFrame = FOREVER;
 		m_framesGranted = 0;
 		if (!powerInvisible)
 		{
-			if (retail)
-				TheGameLogic->setDrawableStealthLook(obj->getID(), STEALTHLOOK_NONE);
+			TheGameLogic->setDrawableStealthLook(obj->getID(), STEALTHLOOK_NONE);
 			TheGameLogic->setDrawableEffectiveOpacity(obj->getID(), 1.0f);
 		}
 	}
@@ -306,7 +298,6 @@ Bool StealthUpdate::allowedToStealth( Object *stealthOwner ) const
 		}
 	}
 
-	if (RetailFileLayers::enabled())
 	{
 		const auto hasUpgrade = [self](const AsciiString& name) { return RetailDetection::hasUpgrade(self, name); };
 		if (!std::all_of(data->m_requiredUpgrades.begin(), data->m_requiredUpgrades.end(), hasUpgrade) ||
@@ -439,7 +430,7 @@ Bool StealthUpdate::allowedToStealth( Object *stealthOwner ) const
 	{
 		ContainModuleInterface *contain = containedBy->getContain();
 		if (contain && !contain->isGarrisonable() &&
-			(!RetailFileLayers::enabled() || !containedBy->isKindOf(KINDOF_HORDE)))
+			(!containedBy->isKindOf(KINDOF_HORDE)))
 		{
 			return FALSE;
 		}
@@ -500,7 +491,7 @@ void StealthUpdate::hintDetectableWhileUnstealthed()
 Real StealthUpdate::getFriendlyOpacity() const
 {
 	const auto* data = getStealthUpdateModuleData();
-	if (!RetailFileLayers::enabled() || !data->m_pulseFrames || data->m_friendlyOpacityMin == data->m_friendlyOpacityMax)
+	if (!data->m_pulseFrames || data->m_friendlyOpacityMin == data->m_friendlyOpacityMax)
 		return data->m_friendlyOpacityMin;
 	const auto frame = TheGameLogic->getFrame() % data->m_pulseFrames;
 	const Real phase = static_cast<Real>(frame) / data->m_pulseFrames;
@@ -564,7 +555,7 @@ StealthLookType StealthUpdate::calcStealthedStatusForPlayer(const Object* obj, c
 
 // srj sez: disguised stuff doesn't work well when combined with the normal "detected" stuff.
 // so special case it here.
-		if (canDisguise() && (!RetailFileLayers::enabled() || !obj->hasPowerInvisibility() || isDisguised()))
+		if (canDisguise() && (!obj->hasPowerInvisibility() || isDisguised()))
 		{
 			if (r != ALLIES && isDisguised())
 				return STEALTHLOOK_DISGUISED_ENEMY;
@@ -659,7 +650,7 @@ static RingStealthTiming::Config buildRingConfig(const StealthUpdateModuleData* 
 Bool StealthUpdate::canToggleRing() const
 {
 	const Object* self = getObject();
-	if (!RetailFileLayers::enabled() || self->isEffectivelyDead() || self->isDisabled())
+	if (self->isEffectivelyDead() || self->isDisabled())
 		return FALSE;
 	const auto* data = getStealthUpdateModuleData();
 	RingStealthTiming::State state{m_ringToggleFrame, m_ringAnimEnd, m_ringBlockedUntil, m_ringToggleOn != FALSE, m_ringAnimOn != FALSE};
@@ -720,7 +711,7 @@ void StealthUpdate::setRingWorn(Bool worn)
 void StealthUpdate::cancelOneRingEffect()
 {
 	Object* self = getObject();
-	if (!RetailFileLayers::enabled() || !self || self->isEffectivelyDead())
+	if (!self || self->isEffectivelyDead())
 		return;
 	if (!self->testWeaponSetFlag(WEAPONSET_ONE_RING_MODE))
 		return;
@@ -849,11 +840,8 @@ UpdateSleepTime StealthUpdate::update()
 			{
 				//We're finished removing disguise so turn off stealth update.
 				m_enabled = false;
-				if (RetailFileLayers::enabled())
-				{
-					m_retailStealthed = FALSE;
-					m_detectionExpiresFrame = 0;
-				}
+				m_retailStealthed = FALSE;
+				m_detectionExpiresFrame = 0;
 				if (!self->hasPowerInvisibility())
 					self->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_STEALTHED));
 				if (!self->isPowerInvisibilityDetected(now))
@@ -928,8 +916,7 @@ UpdateSleepTime StealthUpdate::update()
 			TheGameLogic->playSound(soundEvent);
 		}
 
-		if (RetailFileLayers::enabled())
-			m_retailStealthed = TRUE;
+		m_retailStealthed = TRUE;
 
 		// The timer is zero, so if we aren't stealthed, do so now!
 		self->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_STEALTHED ) );
@@ -946,8 +933,7 @@ UpdateSleepTime StealthUpdate::update()
 			TheGameLogic->playSound(soundEvent);
 		}
 
-		if (RetailFileLayers::enabled())
-			m_retailStealthed = FALSE;
+		m_retailStealthed = FALSE;
 		if (!self->hasPowerInvisibility())
 		{
 			self->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_STEALTHED));
@@ -955,7 +941,7 @@ UpdateSleepTime StealthUpdate::update()
 		}
 	}
 
-	if (RetailFileLayers::enabled() && self->testStatus(OBJECT_STATUS_STEALTHED))
+	if (self->testStatus(OBJECT_STATUS_STEALTHED))
 	{
 		const auto* data = getStealthUpdateModuleData();
 		if (data->m_detectedByAnyoneRange > 0.0f &&
@@ -970,7 +956,7 @@ UpdateSleepTime StealthUpdate::update()
 	}
 
 	Bool detectedStatusChangedThisFrame = FALSE;
-	if (m_detectionExpiresFrame > now || (RetailFileLayers::enabled() && self->isPowerInvisibilityDetected(now)))
+	if (m_detectionExpiresFrame > now || (self->isPowerInvisibilityDetected(now)))
 	{
 		// if this is the first time being detected, play stealth off sound
 		if( !self->getStatusBits().test( OBJECT_STATUS_DETECTED ) )
@@ -1025,7 +1011,7 @@ UpdateSleepTime StealthUpdate::update()
 	if (draw)
 	{
 		StealthLookType stealthLook = calcStealthedStatusForPlayer( self, rts::getObservedOrLocalPlayer() );
-		if (RetailFileLayers::enabled() && !isDisguised() && !self->isKindOf(KINDOF_MINE))
+		if (!isDisguised() && !self->isKindOf(KINDOF_MINE))
 		{
 			const StealthUpdateModuleData* data = getStealthUpdateModuleData();
 			if (self->hasPowerInvisibility())
@@ -1144,7 +1130,7 @@ void StealthUpdate::disguiseAsObject( const Object *target )
 {
 	Object *self = getObject();
 	const StealthUpdateModuleData *data = getStealthUpdateModuleData();
-	if (target && RetailFileLayers::enabled() &&
+	if (target &&
 		!std::all_of(data->m_requiredUpgrades.begin(), data->m_requiredUpgrades.end(),
 			[self](const AsciiString& name) { return RetailDetection::hasUpgrade(self, name); }))
 		return;
@@ -1320,12 +1306,9 @@ void StealthUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-	{
-		xferRingState(xfer);
-		xfer->xferBool(&m_retailStealthed);
-		xfer->xferBool(&m_ringAnimOn);
-	}
+	xferRingState(xfer);
+	xfer->xferBool(&m_retailStealthed);
+	xfer->xferBool(&m_ringAnimOn);
 
 }
 
@@ -1338,7 +1321,7 @@ void StealthUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 5 : 2;
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1445,7 +1428,7 @@ void StealthUpdate::loadPostProcess()
 	//
 	if( isDisguised() )
 		m_xferRestoreDisguise = TRUE;
-	if (RetailFileLayers::enabled() && m_ringAnimEnd)
+	if (m_ringAnimEnd)
 		getObject()->setModelConditionState(m_ringAnimOn ? MODELCONDITION_PUTTING_ON_RING : MODELCONDITION_TAKING_OFF_RING);
 
 }

@@ -85,7 +85,6 @@
 #include "GameClient/Shadow.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/UiTest.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameClient/RetailWorldUI.h"
 
@@ -375,7 +374,7 @@ void InGameUI::crc( Xfer *xfer )
 void InGameUI::xfer( Xfer *xfer )
 {
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 3;
+	const XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -536,14 +535,11 @@ void InGameUI::xfer( Xfer *xfer )
 		}
 	}
 
-	if (RetailFileLayers::enabled())
-	{
-		RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 4, {
-			{"script-ui-hidden",
-				[this](Xfer *block) { block->xferBool(&m_scriptUiHidden); },
-				[this] { m_scriptUiHidden = FALSE; }},
-		});
-	}
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 4, {
+		{"script-ui-hidden",
+			[this](Xfer *block) { block->xferBool(&m_scriptUiHidden); },
+			[this] { m_scriptUiHidden = FALSE; }},
+	});
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -571,7 +567,7 @@ void InGameUI::setMouseCursor(Mouse::MouseCursor c)
 	if (!TheMouse)
 		return;
 
-	if (RetailFileLayers::enabled() && m_mouseMode == MOUSEMODE_DEFAULT &&
+	if (m_mouseMode == MOUSEMODE_DEFAULT &&
 		(c == Mouse::SELECTING || c == Mouse::ARROW || c == Mouse::MOVETO) &&
 		m_mousedOverDrawableID != INVALID_DRAWABLE_ID && TheGameClient && TheControlBar && ThePlayerList)
 	{
@@ -979,7 +975,6 @@ void InGameUI::buildFieldParse( MultiIniFieldParse &fields ) const
 {
 	fields.add( getFieldParse() );
 	fields.add( RetailHudSettings::getFieldParse(), offsetof( InGameUI, m_retailHudSettings ) );
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -1479,7 +1474,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 		return;
 
 	Object* obj = nullptr;
-	if (RetailFileLayers::enabled() && m_pendingGUICommand &&
+	if (m_pendingGUICommand &&
 		m_pendingGUICommand->getCommandType() == GUI_COMMAND_SPELL_BOOK)
 	{
 		Player* player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
@@ -1511,7 +1506,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 	if (controller == nullptr)
 		return;
 
-	if (RetailFileLayers::enabled() && cursorType >= RADIUSCURSOR_COUNT)
+	if (cursorType >= RADIUSCURSOR_COUNT)
 	{
 		const RadiusDecalTemplate* decal = RadiusDecalTemplate::findNamedCursor(cursorType);
 		Real radius = specPowTempl ? specPowTempl->getRadiusCursorRadius() : 0.0f;
@@ -1732,7 +1727,7 @@ void InGameUI::createCastlePreview(const ThingTemplate* build, const Object* sou
 {
 	destroyCastlePreview();
 	const Player* player = source ? source->getControllingPlayer() : ThePlayerList->getLocalPlayer();
-	if (!build || !player || !RetailFileLayers::enabled())
+	if (!build || !player)
 		return;
 	UnsignedInt drawableStatus = DRAWABLE_STATUS_NO_STATE_PARTICLES;
 	drawableStatus |= TheGlobalData->m_objectPlacementShadows ? DRAWABLE_STATUS_SHADOWS : 0;
@@ -1888,7 +1883,7 @@ void InGameUI::handleBuildPlacements()
 				BuildAssistant::NO_OBJECT_OVERLAP |
 				BuildAssistant::SHROUD_REVEALED |
 				BuildAssistant::IGNORE_STEALTHED |
-				( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 );
+				( BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS );
 			if( TheGameClient->getFrame() & 0x1 )
 			{
 				TheTerrainVisual->removeAllBibs();
@@ -1906,7 +1901,6 @@ void InGameUI::handleBuildPlacements()
 																												 builderObject,
 											 nullptr, replacedSite );
 
-				if (RetailFileLayers::enabled())
 				{
 					static const RGBColor invalidTint = {1.0f, -1.0f, -1.0f};
 					m_retailPlacementValid = lbc == LBC_OK;
@@ -1915,10 +1909,6 @@ void InGameUI::handleBuildPlacements()
 						TheGlobalData->m_objectPlacementOpacity : 0.82f);
 					setMouseCursor(m_retailPlacementValid ? Mouse::BUILD_PLACEMENT : Mouse::INVALID_BUILD_PLACEMENT);
 				}
-				else if( lbc != LBC_OK )
-					m_placeIcon[ 0 ]->colorTint( &IllegalBuildColor );
-				else
-					m_placeIcon[ 0 ]->colorTint( nullptr );
 
 				// Add the bibs around the structure.
 				if (lbc != LBC_OK)
@@ -2040,7 +2030,7 @@ void InGameUI::destroyPlannedBuildGhosts()
 
 void InGameUI::updatePlannedBuildGhosts()
 {
-	if (!RetailFileLayers::enabled() || !TheGameLogic || !ThePlayerList || !TheGameClient || !TheThingFactory)
+	if (!TheGameLogic || !ThePlayerList || !TheGameClient || !TheThingFactory)
 	{
 		destroyPlannedBuildGhosts();
 		return;
@@ -2859,7 +2849,7 @@ void InGameUI::endAreaSelectHint( const GameMessage *msg )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::createMoveHint( const GameMessage *msg )
 {
-	if (RetailFileLayers::enabled() && (msg->getArgumentCount() == 0 ||
+	if ((msg->getArgumentCount() == 0 ||
 		msg->getArgumentDataType(0) != ARGUMENTDATATYPE_LOCATION))
 		return;
 	Int i;
@@ -2897,7 +2887,7 @@ void InGameUI::createMoveHint( const GameMessage *msg )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::createAttackHint( const GameMessage *msg )
 {
-	if (!RetailFileLayers::enabled() || !RetailWorldUI::getOrderPosition(*msg, m_retailAttackPosition))
+	if (!RetailWorldUI::getOrderPosition(*msg, m_retailAttackPosition))
 		return;
 	m_retailAttackFrame = TheGameClient->getFrame();
 	m_retailAttackActive = TRUE;
@@ -2968,8 +2958,7 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 	}
 	if (underWindow)
 	{
-		if (RetailFileLayers::enabled())
-			m_mousedOverDrawableID = INVALID_DRAWABLE_ID;
+		m_mousedOverDrawableID = INVALID_DRAWABLE_ID;
 		setMouseCursor(Mouse::ARROW); // regardless of m_mouseMode
 		return;
 	}
@@ -3165,9 +3154,9 @@ void InGameUI::createMouseoverHint( const GameMessage *msg )
 					//Object:Prop is a blank string... but we don't want to show
 					//any popup box at all if that is the case!
 					const Bool shown = displayName.compare(TheGameText->fetch("OBJECT:Prop")) != 0;
-					const Bool boxed = shown && RetailFileLayers::enabled() && !disguised && RetailWorldHover::showHelpBox(*obj, displayName,
+					const Bool boxed = shown && !disguised && RetailWorldHover::showHelpBox(*obj, displayName,
 						tooltipLabels ? tooltipLabels->description : AsciiString::TheEmptyString);
-					if (!boxed && RetailFileLayers::enabled() && player->getRelationship(rts::getObservedOrLocalPlayer()->getDefaultTeam()) == ENEMIES)
+					if (!boxed && player->getRelationship(rts::getObservedOrLocalPlayer()->getDefaultTeam()) == ENEMIES)
 						TheMouse->setRetailWorldTooltip(str);
 					else if( !boxed && shown )
 					{
@@ -3252,7 +3241,7 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 //#endif
 
 
-	const Bool retailTargetingHint = RetailFileLayers::enabled() && m_mouseMode == MOUSEMODE_GUI_COMMAND &&
+	const Bool retailTargetingHint = m_mouseMode == MOUSEMODE_GUI_COMMAND &&
 		m_pendingGUICommand && (t == GameMessage::MSG_VALID_GUICOMMAND_HINT || t == GameMessage::MSG_INVALID_GUICOMMAND_HINT);
 	if (!retailTargetingHint)
 		setRadiusCursorNone();
@@ -3350,7 +3339,7 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 						setMouseCursor( Mouse::ATTACK_OBJECT );
 						break;
 					case GameMessage::MSG_DO_ATTACK_OBJECT_AFTER_MOVING_HINT:
-						setMouseCursor(RetailFileLayers::enabled() ? Mouse::ATTACK_OBJECT : Mouse::OUTRANGE);
+						setMouseCursor(Mouse::ATTACK_OBJECT);
 						break;
 					case GameMessage::MSG_DO_FORCE_ATTACK_OBJECT_HINT:
 						setMouseCursor( Mouse::FORCE_ATTACK_OBJECT );
@@ -3423,7 +3412,7 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_DO_MOVETO_HINT:
 					case GameMessage::MSG_DO_ATTACKMOVETO_HINT:
 					case GameMessage::MSG_ADD_WAYPOINT:
-						setMouseCursor(RetailFileLayers::enabled() && !m_retailPlacementValid ? Mouse::INVALID_BUILD_PLACEMENT : Mouse::BUILD_PLACEMENT);
+						setMouseCursor(!m_retailPlacementValid ? Mouse::INVALID_BUILD_PLACEMENT : Mouse::BUILD_PLACEMENT);
 						break;
 					case GameMessage::MSG_DO_ATTACK_OBJECT_HINT:
 					case GameMessage::MSG_DO_ATTACK_OBJECT_AFTER_MOVING_HINT:
@@ -3625,7 +3614,7 @@ void InGameUI::setGUICommand( const CommandButton *command )
 		m_mouseMode = MOUSEMODE_DEFAULT;
 	}
 
-	if (RetailFileLayers::enabled() && command != m_pendingGUICommand)
+	if (command != m_pendingGUICommand)
 		setRadiusCursorNone();
 
 	// set the command
@@ -3781,8 +3770,7 @@ void InGameUI::placeBuildAvailable( const ThingTemplate *build, Drawable *buildD
 
 			// set the build icon attached to the cursor to be "see-thru"
 			draw->setDrawableOpacity( TheGlobalData->m_objectPlacementOpacity );
-			if (RetailFileLayers::enabled())
-				draw->setModelConditionState(MODELCONDITION_BUILD_PLACEMENT_CURSOR);
+			draw->setModelConditionState(MODELCONDITION_BUILD_PLACEMENT_CURSOR);
 
 			// set the "icon" in the icon array at the first index
 			DEBUG_ASSERTCRASH( m_placeIcon[ 0 ] == nullptr, ("placeBuildAvailable, build icon array is not empty!") );
@@ -4683,7 +4671,7 @@ void InGameUI::expireHint( HintType type, UnsignedInt hintIndex )
 void InGameUI::createControlBar()
 {
 
-	if (RetailFileLayers::enabled() && !UiTest::isActive() && !TheGlobalData->m_headless)
+	if (!UiTest::isActive() && !TheGlobalData->m_headless)
 	{
 		m_controlBarWindow = TheWindowManager->winCreateFromScript("Data\\Window\\RetailHud.wnd");
 		if (m_controlBarWindow == nullptr)
@@ -4941,12 +4929,6 @@ void InGameUI::displayCantBuildMessage( LegalBuildCode lbc )
 void InGameUI::parseMilitaryCaptionPosition(INI *ini, void *instance, void *store, const void *data)
 {
 	INI::parseCoord2D(ini, instance, store, data);
-	if (!RetailFileLayers::enabled())
-	{
-		auto &position = *static_cast<Coord2D *>(store);
-		position.x /= DEFAULT_DISPLAY_WIDTH;
-		position.y /= DEFAULT_DISPLAY_HEIGHT;
-	}
 }
 
 Int InGameUI::getMilitaryCaptionDelayMS() const
@@ -5271,7 +5253,7 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 				break;
 			case ACTIONTYPE_ENTER_OBJECT:
 				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, additionalChecking ? CHECK_CAPACITY : DONT_CHECK_CAPACITY );
-				if (success && RetailFileLayers::enabled())
+				if (success)
 				{
 					if (const auto* tunnel = TunnelContain::find(objectToInteractWith))
 						success = tunnel->canReachEntrance(other->getObject());
@@ -5381,8 +5363,7 @@ Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, c
 		// get this drawable
 		Drawable* other = *it;
 		count++;
-		if (RetailFileLayers::enabled() &&
-			(!command->isModelConditionAllowed(other->getObject()) || !command->isValidContainerForCommand(other->getObject()) ||
+		if ((!command->isModelConditionAllowed(other->getObject()) || !command->isValidContainerForCommand(other->getObject()) ||
 			(doAtObject && !command->isValidObjectTarget(other->getObject(), objectToInteractWith))))
 			continue;
 
@@ -5503,8 +5484,7 @@ Bool InGameUI::canSelectedObjectsEffectivelyUseWeapon( const CommandButton *comm
 		// get this drawable
 		Drawable *other = *it;
 		count++;
-		if (RetailFileLayers::enabled() &&
-			(!command->isModelConditionAllowed(other->getObject()) || !command->isValidContainerForCommand(other->getObject()) ||
+		if ((!command->isModelConditionAllowed(other->getObject()) || !command->isValidContainerForCommand(other->getObject()) ||
 			(doAtObject && !command->isValidObjectTarget(other->getObject(), objectToInteractWith))))
 			continue;
 
@@ -6511,8 +6491,6 @@ void InGameUI::showIdleWorkerLayout()
 	if (!m_idleWorkerWin)
 	{
 		m_idleWorkerWin = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("ControlBar.wnd:ButtonIdleWorker"));
-		if (!RetailFileLayers::enabled())
-			DEBUG_ASSERTCRASH(m_idleWorkerWin, ("InGameUI::showIdleWorkerLayout could not find IdleWorker.wnd to load"));
 		return;
 	}
 

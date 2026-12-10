@@ -56,7 +56,6 @@
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/version.h"
 #include "GameClient/RetailGameText.h"
 
@@ -84,8 +83,6 @@ Bool g_useStringFile = TRUE;
 #define CSF_STRINGWITHWAVE ( ('S'<<24) | ('T'<<16) | ('R'<<8) | ('W') )
 #define CSF_VERSION 3
 
-#define STRING_FILE 0
-#define CSF_FILE 1
 #define MAX_UITEXT_LENGTH (10*1024)
 //----------------------------------------------------------------------------
 //         Private Types
@@ -167,8 +164,6 @@ class GameTextManager : public GameTextInterface
 		Int							m_textCount;
 		Int							m_maxLabelLen;
 		Char						m_buffer[MAX_UITEXT_LENGTH];
-		Char						m_buffer2[MAX_UITEXT_LENGTH];
-		Char						m_buffer3[MAX_UITEXT_LENGTH];
 		WideChar				m_tbuffer[MAX_UITEXT_LENGTH*2];
 
 		StringInfo			*m_stringInfo;
@@ -187,7 +182,6 @@ class GameTextManager : public GameTextInterface
 #endif
 		NoString				*m_noStringList;
 		Int							m_useStringFile;
-		LanguageID			m_language;
 		UnicodeString		m_failed;
 
 		StringInfo			*m_mapStringInfo;
@@ -199,16 +193,7 @@ class GameTextManager : public GameTextInterface
 		AsciiStringVec			m_asciiStringVec;
 
 		void						stripSpaces ( WideChar *string );
-		void						removeLeadingAndTrailing ( Char *m_buffer );
-		void						readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen );
-		void						reverseWord ( Char *file, Char *lp );
-		void						translateCopy( WideChar *outbuf, size_t outSize, Char *inbuf );
-		Bool						getStringCount( const Char *filename, Int& textCount );
-		Bool						getCSFInfo ( const Char *filename, Int& textCount, LanguageID& language, FileInstance instance = 0 );
 		Bool						parseCSF(  const Char *filename, StringInfo *stringInfo, Int textCount, Int& maxLabelLen, FileInstance instance = 0 );
-		Bool						parseStringFile( const char *filename, StringInfo *outStringInfo = nullptr, Int *outTextCount = nullptr );
-		Bool						parseMapStringFile( const char *filename );
-		Bool						readLine( char *buffer, Int max, File *file );
 		Char						readChar( File *file );
 		void						initRetailText();
 		void						loadRetailText(const Char *filename, Bool compiled, StringInfo *&info,
@@ -291,8 +276,6 @@ GameTextManager::GameTextManager()
 	for(Int i=0; i < MAX_UITEXT_LENGTH; i++)
 	{
 		m_buffer[i] = 0;
-		m_buffer2[i] = 0;
-		m_buffer3[i] = 0;
 	}
 }
 
@@ -302,8 +285,7 @@ GameTextManager::GameTextManager()
 
 GameTextManager::~GameTextManager()
 {
-	if (RetailFileLayers::enabled())
-		reset();
+	reset();
 	deinit();
 }
 
@@ -311,15 +293,8 @@ GameTextManager::~GameTextManager()
 // GameTextManager::init
 //============================================================================
 
-extern const Char *g_strFile;
-extern const Char *g_csfFile;
-
 void GameTextManager::init()
 {
-	AsciiString csfFile;
-	csfFile.format(g_csfFile, GetRegistryLanguage().str());
-	Int format;
-
 	// GeneralsX @bugfix BenderAI 16/02/2026 - Debug CSF init
 	fprintf(stderr, "[CSF] init() - START\n");
 
@@ -339,165 +314,8 @@ void GameTextManager::init()
 	}
 #endif
 
-	if (RetailFileLayers::enabled())
-	{
-		initRetailText();
-		return;
-	}
-
-	if ( m_useStringFile && getStringCount( g_strFile, m_textCount ) )
-	{
-		format = STRING_FILE;
-	}
-	else if ( getCSFInfo ( csfFile.str(), m_textCount, m_language ) )
-	{
-		fprintf(stderr, "[CSF] init() - getCSFInfo OK, textCount=%d\n", m_textCount);
-		format = CSF_FILE;
-	}
-	else
-	{
-		fprintf(stderr, "[CSF] init() - getCSFInfo FAILED\n");
-		return;
-	}
-
-	if( m_textCount == 0 )
-	{
-		return;
-	}
-
-	//Allocate StringInfo Array
-
-	m_stringInfo = NEW StringInfo[m_textCount];
-
-	if( m_stringInfo == nullptr )
-	{
-		deinit();
-		return;
-	}
-
-	if ( format == STRING_FILE )
-	{
-		if( parseStringFile( g_strFile ) == FALSE )
-		{
-			deinit();
-			return;
-		}
-	}
-	else
-	{
-		fprintf(stderr, "[CSF] init() - Calling parseCSF()...\n");
-		if ( !parseCSF ( csfFile.str(), m_stringInfo, m_textCount, m_maxLabelLen ) )
-		{
-			fprintf(stderr, "[CSF] init() - parseCSF FAILED\n");
-			deinit();
-			return;
-		}
-		fprintf(stderr, "[CSF] init() - parseCSF SUCCESS\n");
-	}
-
-	m_stringLUT = NEW StringLookUp[m_textCount];
-
-	StringLookUp *lut = m_stringLUT;
-	StringInfo *info = m_stringInfo;
-
-	for ( Int i = 0; i < m_textCount; i++ )
-	{
-		lut->info = info;
-		lut->label = &info->label;
-		lut++;
-		info++;
-	}
-
-	qsort( m_stringLUT, m_textCount, sizeof(StringLookUp), compareLUT  );
-
-	// GeneralsX @bugfix BenderAI 22/05/2026 Load fallback CSF instance when a mod provides an incomplete table.
-	if ( format == CSF_FILE )
-	{
-		Int fallbackCount = 0;
-		LanguageID originalLanguage = m_language;
-
-		if ( getCSFInfo(csfFile.str(), fallbackCount, m_language, 1) && fallbackCount > 0 )
-		{
-			m_fallbackStringInfo = NEW StringInfo[fallbackCount];
-
-			if ( m_fallbackStringInfo != nullptr )
-			{
-				Int fallbackMaxLabelLen = m_maxLabelLen;
-				if ( parseCSF(csfFile.str(), m_fallbackStringInfo, fallbackCount, fallbackMaxLabelLen, 1) )
-				{
-					m_fallbackTextCount = fallbackCount;
-					m_maxLabelLen = max(m_maxLabelLen, fallbackMaxLabelLen);
-
-					m_fallbackStringLUT = NEW StringLookUp[m_fallbackTextCount];
-
-					if ( m_fallbackStringLUT != nullptr )
-					{
-						StringLookUp *fallbackLut = m_fallbackStringLUT;
-						StringInfo *fallbackInfo = m_fallbackStringInfo;
-
-						for ( Int i = 0; i < m_fallbackTextCount; i++ )
-						{
-							fallbackLut->info = fallbackInfo;
-							fallbackLut->label = &fallbackInfo->label;
-							fallbackLut++;
-							fallbackInfo++;
-						}
-
-						qsort( m_fallbackStringLUT, m_fallbackTextCount, sizeof(StringLookUp), compareLUT );
-					}
-					else
-					{
-						delete [] m_fallbackStringInfo;
-						m_fallbackStringInfo = nullptr;
-						m_fallbackTextCount = 0;
-					}
-				}
-				else
-				{
-					delete [] m_fallbackStringInfo;
-					m_fallbackStringInfo = nullptr;
-				}
-			}
-		}
-
-		m_language = originalLanguage;
-	}
-
-	// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 Merge data/patch.str, the retail patch's plain-text
-	// string overlay (e.g. Custom Missions, v1.05) that never got folded into generals.csf. Missing on
-	// unpatched installs, and expected to be absent then.
-	{
-		const Char *PATCH_STR_FILE = "data/patch.str";
-
-		// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 getStringCount() pads by 500; actualPatchCount below is the real check.
-		Int patchCount = 0;
-		if ( getStringCount( PATCH_STR_FILE, patchCount ) )
-		{
-			m_patchStringInfo = NEW StringInfo[patchCount];
-
-			if ( m_patchStringInfo != nullptr )
-			{
-				Int actualPatchCount = 0;
-				if ( parseStringFile( PATCH_STR_FILE, m_patchStringInfo, &actualPatchCount ) && actualPatchCount > 0 )
-				{
-					m_patchTextCount = actualPatchCount;
-					m_patchStringLUT = buildSortedLUT( m_patchStringInfo, m_patchTextCount );
-
-					if ( m_patchStringLUT == nullptr )
-					{
-						delete [] m_patchStringInfo;
-						m_patchStringInfo = nullptr;
-						m_patchTextCount = 0;
-					}
-				}
-				else
-				{
-					delete [] m_patchStringInfo;
-					m_patchStringInfo = nullptr;
-				}
-			}
-		}
-	}
+	initRetailText();
+	return;
 
 }
 
@@ -673,416 +491,12 @@ void GameTextManager::stripSpaces ( WideChar *string )
 }
 
 //============================================================================
-// GameTextManager::removeLeadingAndTrailing
-//============================================================================
-
-void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
-{
-	Char *first, *ptr;
-	Char ch;
-
-	ptr = first = buffer;
-
-	while ( (ch = *first) != 0 && iswspace ( ch ))
-	{
-			first++;
-	}
-
-	while ( (*ptr++ = *first++) != 0 );
-
-	ptr -= 2;
-
-	while ( (ptr > buffer) && (ch = *ptr) != 0 && iswspace ( ch ) )
-	{
-		ptr--;
-	}
-
-	ptr++;
-	*ptr = 0;
-}
-
-//============================================================================
-// GameTextManager::readToEndOfQuote
-//============================================================================
-
-void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen )
-{
-	Int slash = FALSE;
-	Int state = 0;
-	Int line_start = FALSE;
-	Char ch;
-	Int ccount = 0;
-	Int len = 0;
-	Int done = FALSE;
-
-	while ( maxBufLen )
-	{
-		// get next Char
-
-		if ( in )
-		{
-			if ( (ch = *in++) == 0 )
-			{
-				in = nullptr; // have exhausted the input m_buffer
-				ch = readChar ( file );
-			}
-		}
-		else
-		{
-			ch = readChar ( file );
-		}
-
-		if ( ch == EOF )
-		{
-			return ;
-		}
-
-		if ( ch == '\n' )
-		{
-			line_start = TRUE;
-			slash = FALSE;
-			ccount = 0;
-			ch = ' ';
-		}
-		else if ( ch == '\\' && !slash)
-		{
-			slash = TRUE;
-		}
-		else if ( ch == '\\' && slash)
-		{
-			slash = FALSE;
-		}
-		else if ( ch == '"' && !slash )
-		{
-			break; // done
-		}
-		else
-		{
-			slash = FALSE;
-		}
-
-		if ( iswspace ( ch ))
-		{
-			ch = ' ';
-		}
-
-		*out++ = ch;
-		maxBufLen--;
-	}
-
-	*out = 0;
-
-	while ( !done )
-	{
-		// get next Char
-
-		if ( in )
-		{
-			if ( (ch = *in++) == 0 )
-			{
-				in = nullptr; // have exhausted the input m_buffer
-				ch = readChar ( file );
-			}
-		}
-		else
-		{
-			ch = readChar ( file );
-		}
-
-		if ( ch == '\n' || ch == EOF )
-		{
-			break;
-		}
-
-		switch ( state )
-		{
-
-			case 0:
-				if ( iswspace ( ch ) || ch == '=' )
-				{
-					break;
-				}
-
-				state = 1;
-				FALLTHROUGH;
-			case 1:
-				if ( ( ch >= 'a' && ch <= 'z') || ( ch >= 'A' && ch <='Z') || (ch >= '0' && ch <= '9') || ch == '_' )
-				{
-					*wavefile++ = ch;
-					len++;
-					break;
-				}
-				state = 2;
-				FALLTHROUGH;
-			case 2:
-				break;
-		}
-	}
-
-	*wavefile = 0;
-
-	if ( len )
-	{
-		if ( ( ch = *(wavefile-1)) >= '0' && ch <= '9' )
-		{
-			*wavefile++ = 'e';
-			*wavefile = 0;
-		}
-	}
-
-}
-
-
-//============================================================================
-// GameTextManager::reverseWord
-//============================================================================
-
-void GameTextManager::reverseWord ( Char *file, Char *lp )
-{
-	Int first = TRUE;
-	Char f, l;
-	Bool ok = TRUE;
-
-	while ( ok )
-	{
-		if ( file >= lp )
-		{
-			return;
-		}
-
-		f = *file;
-		l = *lp;
-
-		if ( first )
-		{
-			if ( f >= 'A' && f <= 'Z' )
-			{
-				if ( l >= 'a' && l <= 'z' )
-				{
-					f = (f - 'A') + 'a';
-					l = (l - 'a') + 'A';
-				}
-			}
-
-			first = FALSE;
-		}
-
-		*lp-- = f;
-		*file++ = l;
-
-	}
-
-}
-
-//============================================================================
-// GameTextManager::translateCopy
-//============================================================================
-
-void GameTextManager::translateCopy( WideChar *outbuf, size_t outSize, Char *inbuf )
-{
-	Int slash = FALSE;
-
-#if defined(RTS_DEBUG)
-	if ( m_jabberWockie )
-	{
-		static Char buffer[MAX_UITEXT_LENGTH*2];
-		Char *firstLetter = nullptr, *lastLetter;
-		Char *b = buffer;
-		Int formatWord = FALSE;
-		Char ch;
-
-		while ( (ch = *inbuf++) != 0 )
-		{
-			if ( ! (( ch >= 'a' && ch <= 'z') || ( ch >= 'A' && ch <= 'Z' )))
-			{
-				if ( firstLetter )
-				{
-					if ( !formatWord )
-					{
-						lastLetter = b-1;
-						reverseWord ( firstLetter, lastLetter );
-					}
-					firstLetter = nullptr;
-					formatWord = FALSE;
-				}
-				*b++ = ch;
-				if ( ch == '\\' )
-				{
-					*b++ = *inbuf++;
-				}
-				if ( ch == '%' )
-				{
-					while ( (ch = *inbuf++) != 0 && !( (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')))
-					{
-						*b++ = ch;
-					}
-					*b++ = ch;
-				}
-			}
-			else
-			{
-				if ( !firstLetter )
-				{
-					firstLetter = b;
-				}
-
-				*b++ = ch;
-
-			}
-		}
-
-		if ( firstLetter )
-		{
-			lastLetter = b-1;
-			reverseWord ( firstLetter, lastLetter );
-		}
-
-		*b++ = 0;
-		inbuf = buffer;
-	}
-	else if( m_munkee )
-	{
-		wcslcpy(outbuf, L"Munkee", outSize);
-		return;
-	}
-#endif
-
-	while( *inbuf != '\0' )
-	{
-		if( slash == TRUE )
-		{
-			slash = FALSE;
-
-			switch( *inbuf )
-			{
-				// in case end of string is reached
-				// should never happen!!!
-				case '\0':
-					return;
-
-				case '\\':
-					*outbuf++ = '\\';
-					break;
-
-				case '\'':
-					*outbuf++ = '\'';
-					break;
-
-				case '\"':
-					*outbuf++ = '\"';
-					break;
-
-				case '\?':
-					*outbuf++ = '\?';
-					break;
-
-				case 't':
-					*outbuf++ = '\t';
-					break;
-
-				case 'n':
-					*outbuf++ = '\n';
-					break;
-
-				default:
-					*outbuf++ = *inbuf & 0x00FF;
-					break;
-			}
-		}
-		else if( *inbuf != '\\' )
-		{
-			*outbuf++ = *inbuf & 0x00FF;
-		}
-		else
-			slash = TRUE;
-
-		inbuf++;
-	}
-	*outbuf= 0;
-}
-
-//============================================================================
 // GameTextManager::getStringCount
 //============================================================================
-
-Bool GameTextManager::getStringCount( const char *filename, Int& textCount )
-{
-	Bool ok = TRUE;
-
-	textCount = 0;
-
-	File *file;
-	file = TheFileSystem->openFile(filename, File::READ | File::TEXT);
-	DEBUG_LOG(("Looking in %s for string file", filename));
-
-	if ( file == nullptr )
-	{
-		return FALSE;
-	}
-
-	while(ok)
-	{
-		if( !readLine( m_buffer, sizeof( m_buffer) -1, file ) )
-			break;
-		removeLeadingAndTrailing ( m_buffer );
-
-		if( m_buffer[0] == '"' )
-		{
-				Int len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-			readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
-		}
-		else if( stricmp( m_buffer, "END") == 0 )
-		{
-			textCount++;
-		}
-	}
-
-	textCount += 500;
-	file->close();
-	file = nullptr;
-	return TRUE;
-}
 
 //============================================================================
 // GameTextManager::getCSFInfo
 //============================================================================
-
-Bool GameTextManager::getCSFInfo ( const Char *filename, Int& textCount, LanguageID& language, FileInstance instance )
-{
-	CSFHeader header;
-	Bool ok = FALSE;
-	File *file = TheFileSystem->openFile(filename, File::READ | File::BINARY, File::BUFFERSIZE, instance);
-	DEBUG_LOG(("Looking in %s for compiled string file", filename));
-
-	if ( file != nullptr )
-	{
-		if ( file->read( &header, sizeof ( header )) == sizeof ( header ) )
-		{
-			if ( header.id == CSF_ID )
-			{
-				textCount = header.num_labels;
-
-				if ( header.version >= 2 )
-				{
-					language = (LanguageID) header.langid;
-				}
-				else
-				{
-					language = LANGUAGE_ID_US;
-				}
-
-				ok = TRUE;
-			}
-		}
-
-		file->close();
-		file = nullptr;
-	}
-
-	return ok;
-}
 
 //============================================================================
 // GameTextManager::parseCSF
@@ -1259,116 +673,6 @@ quit:
 	return ok;
 }
 
-
-//============================================================================
-// GameTextManager::parseStringFile
-//============================================================================
-
-Bool GameTextManager::parseStringFile( const char *filename, StringInfo *outStringInfo, Int *outTextCount )
-{
-	// GeneralsX @bugfix UnicodeApocalypse 10/09/2026 Allow parsing into a caller-supplied array (e.g. the Data\Patch.str overlay) instead of always writing to m_stringInfo.
-	StringInfo *dest = outStringInfo ? outStringInfo : m_stringInfo;
-
-	Int listCount = 0;
-	Bool ok = TRUE;
-
-	File *file = TheFileSystem->openFile(filename, File::READ | File::TEXT);
-
-	if ( file == nullptr )
-	{
-		return FALSE;
-	}
-
-	while( ok )
-	{
-		Int len;
-		if( !readLine( m_buffer, MAX_UITEXT_LENGTH, file ))
-		{
-			break;
-		}
-
-		removeLeadingAndTrailing ( m_buffer );
-
-		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
-			continue;
-
-		// make sure label is unique
-
-		for ( Int i = 0; i < listCount; i++ )
-		{
-			if ( stricmp ( dest[i].label.str(), m_buffer ) == 0)
-			{
-				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
-			}
-		}
-
-		dest[listCount].label = m_buffer;
-		len = strlen ( m_buffer );
-
-
-		if ( len > m_maxLabelLen )
-		{
-			m_maxLabelLen = len;
-		}
-
-		Bool readString = FALSE;
-		while( ok )
-		{
-			if (!readLine ( m_buffer, sizeof(m_buffer)-1, file ))
-			{
-				DEBUG_CRASH (("Unexpected end of string file"));
-				ok = FALSE;
-				goto quit;
-			}
-
-			removeLeadingAndTrailing ( m_buffer );
-
-			if( m_buffer[0] == '"' )
-			{
-				len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
-
-
-				if ( readString )
-				{
-					// only one string per label allows
-						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", dest[listCount].label.str()));
-				}
-				else
-				{
-					// Copy string into new home
-					translateCopy( m_tbuffer, ARRAY_SIZE(m_tbuffer), m_buffer2 );
-					stripSpaces ( m_tbuffer );
-
-					dest[listCount].text = m_tbuffer ;
-					dest[listCount].speech = m_buffer3;
-					readString = TRUE;
-				}
-			}
-			else if ( stricmp ( m_buffer, "END" ) == 0)
-			{
-				break;
-			}
-		}
-
-		listCount++;
-	}
-
-quit:
-
-	if ( outTextCount )
-	{
-		*outTextCount = listCount;
-	}
-
-	file->close();
-	file = nullptr;
-
-	return ok;
-}
-
 UnicodeString GameTextManager::fetchFromStringFile( const AsciiString& filename, const Char *label, Bool *exists )
 {
 	StringInfo *const currentInfo = m_mapStringInfo;
@@ -1393,142 +697,15 @@ UnicodeString GameTextManager::fetchFromStringFile( const AsciiString& filename,
 
 void GameTextManager::initMapStringFile( const AsciiString& filename )
 {
-	if (RetailFileLayers::enabled())
-	{
-		reset();
-		m_mapTextCount = 0;
-		loadRetailText(filename.str(), FALSE, m_mapStringInfo, m_mapStringLUT, m_mapTextCount);
-		return;
-	}
-
+	reset();
 	m_mapTextCount = 0;
-	getStringCount( filename.str(), m_mapTextCount );
-
-	m_mapStringInfo = NEW StringInfo[m_mapTextCount];
-
-	parseMapStringFile( filename.str() );
-
-	m_mapStringLUT = NEW StringLookUp[m_mapTextCount];
-
-	StringLookUp *lut = m_mapStringLUT;
-	StringInfo *info = m_mapStringInfo;
-
-	for ( Int i = 0; i < m_mapTextCount; i++ )
-	{
-		lut->info = info;
-		lut->label = &info->label;
-		lut++;
-		info++;
-	}
-
-	qsort( m_mapStringLUT, m_mapTextCount, sizeof(StringLookUp), compareLUT  );
+	loadRetailText(filename.str(), FALSE, m_mapStringInfo, m_mapStringLUT, m_mapTextCount);
+	return;
 }
 
 //============================================================================
 // GameTextManager::parseMapStringFile
 //============================================================================
-
-Bool GameTextManager::parseMapStringFile( const char *filename )
-{
-	Int listCount = 0;
-	Bool ok = TRUE;
-
-	File *file;
-
-	file = TheFileSystem->openFile(filename, File::READ | File::TEXT);
-	if ( file == nullptr )
-	{
-		return FALSE;
-	}
-
-	while( ok )
-	{
-		Int len;
-		if( !readLine( m_buffer, MAX_UITEXT_LENGTH, file ))
-		{
-			break;
-		}
-
-		removeLeadingAndTrailing ( m_buffer );
-
-		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
-			continue;
-
-		// make sure label is unique
-
-		for ( Int i = 0; i < listCount; i++ )
-		{
-			if ( stricmp ( m_mapStringInfo[i].label.str(), m_buffer ) == 0)
-			{
-				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
-			}
-		}
-
-		m_mapStringInfo[listCount].label = m_buffer;
-		len = strlen ( m_buffer );
-
-
-		if ( len > m_maxLabelLen )
-		{
-			m_maxLabelLen = len;
-		}
-
-		Bool readString = FALSE;
-		while( ok )
-		{
-			if (!readLine ( m_buffer, sizeof(m_buffer)-1, file ))
-			{
-				DEBUG_CRASH (("Unexpected end of string file"));
-				ok = FALSE;
-				goto quit;
-			}
-
-			removeLeadingAndTrailing ( m_buffer );
-
-			if( m_buffer[0] == '"' )
-			{
-				len = strlen(m_buffer);
-				m_buffer[ len ] = '\n';
-				m_buffer[ len+1] = 0;
-				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
-
-
-				if ( readString )
-				{
-					// only one string per label allowed
-						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", m_stringInfo[listCount].label.str()));
-				}
-				else
-				{
-					// Copy string into new home
-					translateCopy( m_tbuffer, ARRAY_SIZE(m_tbuffer), m_buffer2 );
-					stripSpaces ( m_tbuffer );
-
-					UnicodeString text = UnicodeString(m_tbuffer);
-					if (TheLanguageFilter)
-						TheLanguageFilter->filterLine(text);
-
-					m_mapStringInfo[listCount].text = text;
-					m_mapStringInfo[listCount].speech = m_buffer3;
-					readString = TRUE;
-				}
-			}
-			else if ( stricmp ( m_buffer, "END" ) == 0)
-			{
-				break;
-			}
-		}
-
-		listCount++;
-	}
-
-quit:
-
-	file->close();
-	file = nullptr;
-
-	return ok;
-}
 
 //============================================================================
 // *GameTextManager::fetch
@@ -1538,7 +715,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 {
 	DEBUG_ASSERTCRASH ( m_initialized, ("String Manager has not been m_initialized") );
 
-	if (m_stringInfo == nullptr && (!RetailFileLayers::enabled() || m_mapStringLUT == nullptr))
+	if (m_stringInfo == nullptr && (m_mapStringLUT == nullptr))
 	{
 		if( exists )
 			*exists = FALSE;
@@ -1727,32 +904,6 @@ AsciiStringVec& GameTextManager::getStringsWithLabelPrefix(AsciiString label)
 		}
 	}
 	return m_asciiStringVec;
-}
-
-//============================================================================
-// GameTextManager::readLine
-//============================================================================
-
-Bool	GameTextManager::readLine( char *buffer, Int max, File *file )
-{
-	Bool ok = FALSE;
-
-	while ( max && file->read( buffer, 1 ) == 1 )
-	{
-		ok = TRUE;
-
-		if ( *buffer == '\n' )
-		{
-			break;
-		}
-
-		buffer++;
-		max--;
-	}
-
-	*buffer = 0;
-
-	return ok;
 }
 
 //============================================================================

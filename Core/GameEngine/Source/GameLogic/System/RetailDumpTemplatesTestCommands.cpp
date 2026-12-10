@@ -1,6 +1,5 @@
 #include "PreRTS.h"
 #include "Common/NameKeyGenerator.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/Armor.h"
@@ -98,7 +97,7 @@ void writeLocoBool(FILE* out, const char* name, const char* field, Bool value)
 	std::fprintf(out, "locomotor\t%s\t%s\t%d\n", name, field, value ? 1 : 0);
 }
 
-std::size_t dumpLocomotorTemplate(FILE* out, const LocomotorTemplate& loco, Bool retail)
+std::size_t dumpLocomotorTemplate(FILE* out, const LocomotorTemplate& loco)
 {
 	const char* name = loco.getName().str();
 	const RotwkLocomotorRules::Authored& rotwk = loco.getRotwkAuthored();
@@ -107,23 +106,13 @@ std::size_t dumpLocomotorTemplate(FILE* out, const LocomotorTemplate& loco, Bool
 	const Real speedLimitZ = loco.getSpeedLimitZ() == FAST_AS_POSSIBLE
 		? loco.getSpeedLimitZ()
 		: loco.getSpeedLimitZ();
-	const Real speedDamaged = retail
-		? (rotwk.speedDamagedFraction >= 0.0f ? rotwk.speedDamagedFraction : 1.0f)
-		: loco.getMaxSpeedDamaged();
-	const Real minSpeed = retail
-		? rotwk.minSpeedFraction
-		: loco.getMinSpeed();
-	const Real minTurnSpeed = retail
-		? (rotwk.minTurnSpeedFraction >= 0.0f ? rotwk.minTurnSpeedFraction : loco.getMinTurnSpeed())
-		: loco.getMinTurnSpeed();
-	const Real lift = retail
-		? (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLift())
-		: loco.getLift();
-	const Real liftDamaged = retail
-		? (rotwk.liftDamagedFraction >= 0.0f
+	const Real speedDamaged = (rotwk.speedDamagedFraction >= 0.0f ? rotwk.speedDamagedFraction : 1.0f);
+	const Real minSpeed = rotwk.minSpeedFraction;
+	const Real minTurnSpeed = (rotwk.minTurnSpeedFraction >= 0.0f ? rotwk.minTurnSpeedFraction : loco.getMinTurnSpeed());
+	const Real lift = (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLift());
+	const Real liftDamaged = (rotwk.liftDamagedFraction >= 0.0f
 			? rotwk.liftDamagedFraction
-			: (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLiftDamaged()))
-		: loco.getLiftDamaged();
+			: (rotwk.liftFraction >= 0.0f ? rotwk.liftFraction : loco.getLiftDamaged()));
 	const UnsignedInt turnTime = rotwk.turnFrames;
 	const UnsignedInt turnTimeDamaged = (rotwk.turnFramesDamaged > 0 ? rotwk.turnFramesDamaged : rotwk.turnFrames);
 	const UnsignedInt acceleration = rotwk.accelerationFrames;
@@ -467,10 +456,9 @@ void dumpTemplates(const RetailTestCommands::Context& ctx)
 		return std::strcmp(a->getName().str(), b->getName().str()) < 0;
 	});
 
-	const Bool retail = RetailFileLayers::enabled();
 	std::size_t locomotorRows = 0;
 	for (const LocomotorTemplate* loco : locomotors)
-		locomotorRows += dumpLocomotorTemplate(out, *loco, retail);
+		locomotorRows += dumpLocomotorTemplate(out, *loco);
 
 	std::fclose(out);
 	std::fprintf(stderr,

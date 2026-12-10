@@ -54,7 +54,6 @@
 
 #include "Common/Xfer.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Upgrade.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -77,7 +76,6 @@
 void ArmorUpgradeModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	UpgradeModuleData::buildFieldParse(p);
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse fields[] =
 		{
@@ -114,7 +112,7 @@ void ArmorUpgrade::upgradeImplementation()
 
 	BodyModuleInterface* body = obj->getBodyModule();
 	const auto* data = getArmorUpgradeModuleData();
-	if (RetailFileLayers::enabled() && !data->m_ignoreArmorUpgrade)
+	if (!data->m_ignoreArmorUpgrade)
 	{
 		obj->applyUpgradeAnimation(data->m_animation);
 		if (body)
@@ -145,8 +143,6 @@ void ArmorUpgrade::upgradeImplementation()
 			}
 		}
 	}
-	else if (body && !RetailFileLayers::enabled())
-		body->setArmorSetFlag(ARMORSET_PLAYER_UPGRADE);
 
 	if(isTriggeredBy("Upgrade_AmericaChemicalSuits"))
 	{

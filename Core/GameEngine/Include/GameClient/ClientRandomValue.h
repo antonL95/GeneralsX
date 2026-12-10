@@ -72,8 +72,8 @@ private:
 class ScopedVisualRandom
 {
 public:
-	explicit ScopedVisualRandom(Bool enabled);
-	explicit ScopedVisualRandom(VisualRandomStream stream, Bool enabled = TRUE);
+	ScopedVisualRandom();
+	explicit ScopedVisualRandom(VisualRandomStream stream);
 	~ScopedVisualRandom();
 	ScopedVisualRandom(const ScopedVisualRandom&) = delete;
 	ScopedVisualRandom& operator=(const ScopedVisualRandom&) = delete;
@@ -120,7 +120,6 @@ public:
 	Real getValue() const;														///< return a value from the random distribution
 	Real getMinimumValue() const { return m_low; }
 	Real getMaximumValue() const { return m_high; }
-	DistributionType getDistributionType() const { return m_type; }
 protected:
 	DistributionType m_type;																		///< the kind of random distribution
 	Real m_low, m_high;																					///< the range of random values

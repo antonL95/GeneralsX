@@ -6,7 +6,6 @@
 
 #include "Common/BezierSegment.h"
 #include "Common/INI.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
@@ -76,25 +75,22 @@ void BezierProjectileBehavior::xferRetailBlocks(Xfer* xfer, Bool present)
 void BezierProjectileBehavior::crc(Xfer* xfer)
 {
 	DumbProjectileBehavior::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void BezierProjectileBehavior::crcSelfFlight(Xfer* xfer)
 {
 	DumbProjectileBehavior::crcSelfFlight(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void BezierProjectileBehavior::xfer(Xfer* xfer)
 {
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	DumbProjectileBehavior::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void BezierProjectileBehavior::loadPostProcess()
@@ -107,7 +103,7 @@ UpdateSleepTime BezierProjectileBehavior::update()
 	if (!hasLaunched())
 		return UPDATE_SLEEP_FOREVER;
 	const auto* data = getBezierProjectileBehaviorModuleData();
-	if (RetailFileLayers::enabled() && data->m_preLandingEmotion.compareNoCase("DOOM") == 0 &&
+	if (data->m_preLandingEmotion.compareNoCase("DOOM") == 0 &&
 		data->m_preLandingEmotionRadius > 0.0f && isApproachingLanding(data->m_preLandingStateTime))
 	{
 		SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(&landingPosition(), data->m_preLandingEmotionRadius, FROM_CENTER_2D);

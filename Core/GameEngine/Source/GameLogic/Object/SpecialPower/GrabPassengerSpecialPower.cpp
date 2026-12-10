@@ -4,7 +4,6 @@
 
 #include "Common/INI.h"
 #include "Common/INIException.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/SpecialPower.h"
 #include "Common/Xfer.h"
@@ -52,8 +51,7 @@ GrabPassengerSpecialPower::~GrabPassengerSpecialPower() = default;
 
 static Bool isGrabVendor(const Object* target, SpecialPowerType power)
 {
-	return RetailFileLayers::enabled() &&
-		((power == SPECIAL_GRAB_CHUNK && target->isKindOf(KINDOF_CHUNK_VENDOR)) ||
+	return ((power == SPECIAL_GRAB_CHUNK && target->isKindOf(KINDOF_CHUNK_VENDOR)) ||
 		 (power == SPECIAL_GRAB_PASSENGER && target->isKindOf(KINDOF_ROCK_VENDOR)));
 }
 
@@ -201,11 +199,8 @@ Bool GrabPassengerSpecialPower::requestGrab(Object* requested, UnsignedInt comma
 	if (accepted && TheFXListStore)
 	{
 		const FXList* fx = TheFXListStore->findFXList(getPowerModuleData()->m_initiateFX.str());
-		if (RetailFileLayers::enabled())
-			TheGameLogic->playFXPos(fx, caster->getPosition(), caster->getTransformMatrix(), 0.0f,
-				target->getPosition(), 0.0f, caster, target);
-		else
-			TheGameLogic->playFXObj(fx, caster);
+		TheGameLogic->playFXPos(fx, caster->getPosition(), caster->getTransformMatrix(), 0.0f,
+			target->getPosition(), 0.0f, caster, target);
 	}
 	m_lastCastAccepted = accepted || !getPowerModuleData()->m_updateModuleStartsAttack;
 	return m_lastCastAccepted;
@@ -304,7 +299,7 @@ void GrabPassengerSpecialPower::applyPowerEffect(const Coord3D*)
 	caster->getContain()->addToContain(target);
 	if (target->getContainedBy() != caster || target->isKindOf(KINDOF_CLUB))
 		return;
-	if (RetailFileLayers::enabled() && target->isKindOf(KINDOF_ROCK))
+	if (target->isKindOf(KINDOF_ROCK))
 		return;
 
 	const SpecialAbilityUpdate* update = caster->findSpecialAbilityUpdate(getSpecialPowerTemplate()->getSpecialPowerType());
@@ -316,8 +311,7 @@ void GrabPassengerSpecialPower::crc(Xfer* xfer)
 {
 	SpecialPowerModule::crc(xfer);
 	xfer->xferObjectID(&m_target);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void GrabPassengerSpecialPower::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -329,13 +323,12 @@ void GrabPassengerSpecialPower::xferRetailBlocks(Xfer* xfer, Bool present)
 
 void GrabPassengerSpecialPower::xfer(Xfer* xfer)
 {
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	SpecialPowerModule::xfer(xfer);
 	xfer->xferObjectID(&m_target);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void GrabPassengerSpecialPower::loadPostProcess()

@@ -35,7 +35,6 @@
 
 #include <Utility/intrin_compat.h>	// For _isnan compatibility
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -205,7 +204,6 @@ static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, con
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -466,8 +464,7 @@ void PhysicsBehavior::resetDynamicPhysics()
 //-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::applyGravitationalForces()
 {
-	m_accel.z += RetailFileLayers::enabled() ?
-		TheGlobalData->m_gravity * getPhysicsBehaviorModuleData()->m_gravityMult : TheGlobalData->m_gravity;
+	m_accel.z += TheGlobalData->m_gravity * getPhysicsBehaviorModuleData()->m_gravityMult;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -660,8 +657,7 @@ UpdateSleepTime PhysicsBehavior::update()
 
 	Object*														obj = getObject();
 	const PhysicsBehaviorModuleData*	d = getPhysicsBehaviorModuleData();
-	const Bool retail = RetailFileLayers::enabled();
-	const Bool impactFlight = retail && m_impactFlightFrames != 0;
+	const Bool impactFlight = m_impactFlightFrames != 0;
 	const Bool pathFlight = !impactFlight && !getIsStunned() && !obj->isEffectivelyDead() &&
 		m_flightPathFrame != 0 && m_flightPathFrame == TheGameLogic->getFrame();
 	const AIUpdateInterface* scalingAI = obj->getAI();
@@ -683,7 +679,7 @@ UpdateSleepTime PhysicsBehavior::update()
 
 	Coord3D prevPos = *obj->getPosition();
 	m_prevAccel = m_accel;
-	if (retail && m_impactEndFrame != 0)
+	if (m_impactEndFrame != 0)
 		updateImpactRecovery();
 
 	if (!obj->isDisabledByType(DISABLED_HELD) && !pathFlight)
@@ -875,7 +871,7 @@ UpdateSleepTime PhysicsBehavior::update()
 			}
 		}
 
-		if (retail && d->m_orientToFlightPath && mtx.Get_Z_Translation() > groundZ &&
+		if (d->m_orientToFlightPath && mtx.Get_Z_Translation() > groundZ &&
 			(m_vel.x != 0.0f || m_vel.y != 0.0f || m_vel.z != 0.0f))
 		{
 			const Vector3 position = mtx.Get_Translation();
@@ -912,11 +908,8 @@ UpdateSleepTime PhysicsBehavior::update()
 	// clear overlap object, which will be set by PhysicsCollide later
 	m_previousOverlap = m_currentOverlap;
 	m_currentOverlap = INVALID_ID;
-	if (RetailFileLayers::enabled())
-	{
-		m_previousCrushContacts.swap(m_crushContacts);
-		m_crushContacts.clear();
-	}
+	m_previousCrushContacts.swap(m_crushContacts);
+	m_crushContacts.clear();
 
 	if (gotBounceForce && getFlag(ALLOW_BOUNCE))
 	{
@@ -1091,18 +1084,6 @@ Real PhysicsBehavior::getForwardSpeed3D() const
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool PhysicsBehavior::isCurrentlyOverlapped(Object *obj) const
-{
-	return obj != nullptr && obj->getID() == m_currentOverlap;
-}
-
-//-------------------------------------------------------------------------------------------------
-Bool PhysicsBehavior::wasPreviouslyOverlapped(Object *obj) const
-{
-	return obj != nullptr && obj->getID() == m_previousOverlap;
-}
-
-//-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::scrubVelocityZ( Real desiredVelocity )
 {
 	if (fabs(desiredVelocity) < 0.001f)
@@ -1142,15 +1123,6 @@ void PhysicsBehavior::scrubVelocity2D( Real desiredVelocity )
 }
 
 //-------------------------------------------------------------------------------------------------
-void PhysicsBehavior::addOverlap(Object *obj)
-{
-	if (obj && !isCurrentlyOverlapped(obj))
-	{
-		m_currentOverlap = obj->getID();
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
 void PhysicsBehavior::transferVelocityTo(PhysicsBehavior* that) const
 {
 	if (that != nullptr)
@@ -1169,8 +1141,6 @@ void PhysicsBehavior::addVelocityTo( const Coord3D *vel)
 
 Bool PhysicsBehavior::launchFromImpact(const Coord3D& direction, Real amount, Real zFactor, Bool ram)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	Object* victim = getObject();
 	amount *= std::clamp(1.0f - AttributeModifiers::value(victim, AttributeModifierRules::RESIST_KNOCKBACK), 0.0f, 2.0f);
 	if (!(amount > 0.0f) || victim->isKindOf(KINDOF_IMMOBILE) || victim->isAirborneTarget())
@@ -1543,7 +1513,7 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 	}
 
 
-	if (RetailFileLayers::enabled() ? checkRetailCrushCollision(other) : checkForOverlapCollision(other))
+	if (checkRetailCrushCollision(other))
 	{
 		// we should overlap them, rather than bounce them, so punt here.
 		// (note that we do this prior to checking for Physics update,
@@ -1706,14 +1676,6 @@ void PhysicsBehavior::onCollide( Object *other, const Coord3D *loc, const Coord3
 }
 
 //-------------------------------------------------------------------------------------------------
-static Bool perpsLogicallyEqual( Real perpOne, Real perpTwo )
-{
-	// Equality with a wiggle fudge.
-  const Real PERP_RANGE = 0.15f;
-	return fabs( perpOne - perpTwo ) <= PERP_RANGE;
-}
-
-//-------------------------------------------------------------------------------------------------
 /** Do the collision
  *  Cases:
  *  * The crusheeOther is !OVERLAPPABLE or !CRUSHABLE.								Result: return false
@@ -1818,332 +1780,6 @@ Bool PhysicsBehavior::checkRetailCrushCollision(Object* victim)
 	return TRUE;
 }
 
-Bool PhysicsBehavior::checkForOverlapCollision(Object *other)
-{
-	//This is the most Supreme Truth... that unless I am moving right now, I may not crush anything!
-	if ( isVerySmall3D( *getVelocity() ) )
-		return false;
-
-
-  Object* crusherMe = getObject();
-  Object* crusheeOther = other;
-
-	//Determine if we can crush the other object.
-	Bool selfCrushingOther = crusherMe->canCrushOrSquish( crusheeOther, TEST_CRUSH_ONLY );
-	Bool selfBeingCrushed = crusheeOther->canCrushOrSquish( crusherMe, TEST_CRUSH_ONLY );
-
-	if( selfCrushingOther && selfBeingCrushed )
-	{
-		//Is it possible to crush and be crushed at the same time?
-		DEBUG_CRASH( ("%s (Crusher:%d, Crushable:%d) is attempting to crush %s (Crusher:%d, Crushable:%d) but it is reciprocating -- shouldn't be possible!",
-			crusherMe->getTemplate()->getName().str(), crusherMe->getCrusherLevel(), crusherMe->getCrushableLevel(),
-			crusheeOther->getTemplate()->getName().str(), crusheeOther->getCrusherLevel(), crusheeOther->getCrushableLevel() ) );
-		return false;
-	}
-
-	// if we are being crushed, then skip all this and return true;
-	// this allows us to NOT react in the normal way and just be passive to the overlap...
-	if( selfBeingCrushed )
-	{
-		return true;
-	}
-
-	// grab physics modules if there
-	PhysicsBehavior *crusherPhysics = this;
-	if( crusherPhysics == nullptr )
-	{
-		return false;
-	}
-
-	if( !selfCrushingOther )
-	{
-		return false;
-	}
-
-	// ok, add this to our list-of-overlapped-things.
-	crusherPhysics->addOverlap(crusheeOther);
-	if (!crusherPhysics->wasPreviouslyOverlapped(crusheeOther))
-	{
-		DamageInfo damageInfo;
-		damageInfo.in.m_damageType = DAMAGE_CRUSH;
-		damageInfo.in.m_deathType = DEATH_CRUSHED;
-		damageInfo.in.m_sourceID = crusherMe->getID();
-		damageInfo.in.m_amount = 0.0f;	// yes, that's right -- we don't want to do damage, just to trigger the minor DamageFX, if any
-		crusheeOther->attemptDamage( &damageInfo );
-	}
-
-  const Coord3D *crusheePos = crusheeOther->getPosition();
-  const Coord3D *crusherPos = crusherMe->getPosition();
-
-	BodyModuleInterface* crusheeBody = crusheeOther->getBodyModule();
-	Bool frontCrushed = crusheeBody->getFrontCrushed();
-	Bool backCrushed = crusheeBody->getBackCrushed();
-	if( !(frontCrushed && backCrushed) )
-	{
-		Bool crushIt = FALSE;
-
-		const Coord3D *dir = crusherMe->getUnitDirectionVector2D();
-		const Coord3D *crusheeDir = crusheeOther->getUnitDirectionVector2D();
-		Real crushPointOffsetDistance = crusheeOther->getGeometryInfo().getMajorRadius() / 2;
-
-		Coord3D crushPointOffset;
-		crushPointOffset.x = crusheeDir->x * crushPointOffsetDistance;
-		crushPointOffset.y = crusheeDir->y * crushPointOffsetDistance;
-		crushPointOffset.z = 0;
-
-		Coord3D comparisonCoord;
-		Real dx, dy;
-
-		/// @todo GS To account for different sized crushers, this should be redone as a box or circle test, not a point
-		// First decide which crush point has the shortest perp to our direction ray.
-//		Real bestPerp = 9999;
-		CrushEnum crushTarget = NO_CRUSH;
-		if( frontCrushed || backCrushed )
-		{
-			// Degenerate case; there is only one point to consider.
-			if( frontCrushed )
-				crushTarget = BACK_END_CRUSH;
-			else
-				crushTarget = FRONT_END_CRUSH;
-		}
-		else
-		{
-			// Else, there are three points.
-			Real frontPerpLength, backPerpLength, centerPerpLength;
-			Coord3D frontVector, backVector, centerVector;
-			{
-				comparisonCoord = *crusheePos;
-				comparisonCoord.x += crushPointOffset.x;
-				comparisonCoord.y += crushPointOffset.y;
-				frontVector = comparisonCoord;
-				frontVector.x -= crusherPos->x;
-				frontVector.y -= crusherPos->y; //vector from me to the front crush point
-				frontVector.z = 0;
-
-				Real rayLength = frontVector.x * dir->x + frontVector.y * dir->y;
-				Coord3D dirVector;
-				dirVector.x = rayLength * dir->x;
-				dirVector.y = rayLength * dir->y; //vector from me to point of perp along direction ray
-				dirVector.z = 0;
-
-				Coord3D perpVector;
-				perpVector.x = dirVector.x - frontVector.x;
-				perpVector.y = dirVector.y - frontVector.y; //vector from the front point perp to my direction
-				perpVector.z = 0;
-
-				frontPerpLength = perpVector.length();
-			}
-			{
-				comparisonCoord = *crusheePos;
-				comparisonCoord.x -= crushPointOffset.x;
-				comparisonCoord.y -= crushPointOffset.y;
-				backVector = comparisonCoord;
-				backVector.x -= crusherPos->x;
-				backVector.y -= crusherPos->y; //vector from me to the front crush point
-				backVector.z = 0;
-
-				Real rayLength = backVector.x * dir->x + backVector.y * dir->y;
-				Coord3D dirVector;
-				dirVector.x = rayLength * dir->x;
-				dirVector.y = rayLength * dir->y; //vector from me to point of perp along direction ray
-				dirVector.z = 0;
-
-				Coord3D perpVector;
-				perpVector.x = dirVector.x - backVector.x;
-				perpVector.y = dirVector.y - backVector.y; //vector from the front point perp to my direction
-				perpVector.z = 0;
-
-				backPerpLength = perpVector.length();
-			}
-			{
-				comparisonCoord = *crusheePos;
-				centerVector = comparisonCoord;
-				centerVector.x -= crusherPos->x;
-				centerVector.y -= crusherPos->y; //vector from me to the front crush point
-				centerVector.z = 0;
-
-				Real rayLength = centerVector.x * dir->x + centerVector.y * dir->y;
-				Coord3D dirVector;
-				dirVector.x = rayLength * dir->x;
-				dirVector.y = rayLength * dir->y; //vector from me to point of perp along direction ray
-				dirVector.z = 0;
-
-				Coord3D perpVector;
-				perpVector.x = dirVector.x - centerVector.x;
-				perpVector.y = dirVector.y - centerVector.y; //vector from the front point perp to my direction
-				perpVector.z = 0;
-
-				centerPerpLength = perpVector.length();
-			}
-
-			// Now find the shortest.  Use the straightline distance to crush point as tie breaker
-			if( (frontPerpLength <= centerPerpLength)  && (frontPerpLength <= backPerpLength) )
-			{
-				if( perpsLogicallyEqual(frontPerpLength, centerPerpLength) ||
-					perpsLogicallyEqual(frontPerpLength, backPerpLength)
-					)
-				{
-					Real frontVectorLength = frontVector.length();
-					if( perpsLogicallyEqual(frontPerpLength, centerPerpLength) )
-					{
-						Real centerVectorLength = centerVector.length();
-						if( frontVectorLength < centerVectorLength )
-							crushTarget = FRONT_END_CRUSH;
-						else
-							crushTarget = TOTAL_CRUSH;
-					}
-					else if( perpsLogicallyEqual(frontPerpLength, backPerpLength) )
-					{
-						Real backVectorLength = backVector.length();
-						if( frontVectorLength < backVectorLength )
-							crushTarget = FRONT_END_CRUSH;
-						else
-							crushTarget = BACK_END_CRUSH;
-					}
-				}
-				else
-				{
-					crushTarget = FRONT_END_CRUSH;
-				}
-			}
-			else if( (backPerpLength <= centerPerpLength)  && (backPerpLength <= frontPerpLength) )
-			{
-				if( perpsLogicallyEqual(backPerpLength, centerPerpLength) ||
-					perpsLogicallyEqual(backPerpLength, frontPerpLength)
-					)
-				{
-					Real backVectorLength = backVector.length();
-					if( perpsLogicallyEqual(backPerpLength, centerPerpLength) )
-					{
-						Real centerVectorLength = centerVector.length();
-						if( backVectorLength < centerVectorLength )
-							crushTarget = BACK_END_CRUSH;
-						else
-							crushTarget = TOTAL_CRUSH;
-					}
-					else if( perpsLogicallyEqual(backPerpLength, frontPerpLength) )
-					{
-						Real frontVectorLength = frontVector.length();
-						if( backVectorLength < frontVectorLength )
-							crushTarget = BACK_END_CRUSH;
-						else
-							crushTarget = FRONT_END_CRUSH;
-					}
-				}
-				else
-				{
-					crushTarget = BACK_END_CRUSH;
-				}
-			}
-			else // centerperp is shortest
-			{
-				if( perpsLogicallyEqual(centerPerpLength, backPerpLength) ||
-					perpsLogicallyEqual(centerPerpLength, frontPerpLength)
-					)
-				{
-					Real centerVectorLength = centerVector.length();
-					if( perpsLogicallyEqual(centerPerpLength, frontPerpLength) )
-					{
-						Real frontVectorLength = frontVector.length();
-						if( centerVectorLength < frontVectorLength )
-							crushTarget = TOTAL_CRUSH;
-						else
-							crushTarget = FRONT_END_CRUSH;
-					}
-					else if( perpsLogicallyEqual(centerPerpLength, backPerpLength) )
-					{
-						Real backVectorLength = backVector.length();
-						if( centerVectorLength < backVectorLength )
-							crushTarget = TOTAL_CRUSH;
-						else
-							crushTarget = BACK_END_CRUSH;
-					}
-				}
-				else
-				{
-					crushTarget = TOTAL_CRUSH;
-				}
-			}
-		}
-
-		Real distanceTooFarSquared = 2.25 * crushPointOffsetDistance * crushPointOffsetDistance;
-		// And just because there is only one crush point left doesn't
-		// mean we automatically get it. (1.5x)^2 means if we are outside the crushed
-		//front point, we will not auto get the back point (only 3/8 car spread)
-
-		// Then ask ourselves if we have passed the correct crush point (dot < 0).
-		if( crushTarget == TOTAL_CRUSH )
-		{
-			// Check the middle crush point
-			comparisonCoord = *crusheePos; //copy so can move to each crush point
-
-			dx = comparisonCoord.x - crusherPos->x;
-			dy = comparisonCoord.y - crusherPos->y;
-
-			Real dot = dir->x * dx + dir->y * dy;
-			Real distanceSquared = (dx * dx) + (dy * dy);
-
-			if( (dot < 0)  &&  (distanceSquared < distanceTooFarSquared) )
-			{
-				// Past target point, but not too far in distance or angle.
-				crushIt = TRUE;
-			}
-		}
-		else if( crushTarget == FRONT_END_CRUSH )
-		{
-			// Check the front point.
-			comparisonCoord = *crusheePos;
-			comparisonCoord.x += crushPointOffset.x;
-			comparisonCoord.y += crushPointOffset.y;
-
-			dx = comparisonCoord.x - crusherPos->x;
-			dy = comparisonCoord.y - crusherPos->y;
-
-			Real dot = dir->x * dx + dir->y * dy;
-			Real distanceSquared = (dx * dx) + (dy * dy);
-
-			if( (dot < 0)  &&  (distanceSquared < distanceTooFarSquared) )
-			{
-				// Past target point, but not too far in distance or angle.
-				crushIt = TRUE;
-			}
-		}
-		else if( crushTarget == BACK_END_CRUSH )
-		{
-			// Check back point
-			comparisonCoord = *crusheePos;
-			comparisonCoord.x -= crushPointOffset.x;
-			comparisonCoord.y -= crushPointOffset.y;
-
-			dx = comparisonCoord.x - crusherPos->x;
-			dy = comparisonCoord.y - crusherPos->y;
-
-			Real dot = dir->x * dx + dir->y * dy;
-			Real distanceSquared = (dx * dx) + (dy * dy);
-
-			if( (dot < 0)  &&  (distanceSquared < distanceTooFarSquared) )
-			{
-				// Past target point, but not too far in distance or angle.
-				crushIt = TRUE;
-			}
-		}
-
-		if( crushIt )
-		{
-			// do a boat load of crush damage, and the onDie will handle cases like crushed car object
-			DamageInfo damageInfo;
-			damageInfo.in.m_damageType = DAMAGE_CRUSH;
-			damageInfo.in.m_deathType = DEATH_CRUSHED;
-			damageInfo.in.m_sourceID = crusherMe->getID();
-			damageInfo.in.m_amount = HUGE_DAMAGE_AMOUNT;			// make sure they die
-			crusheeOther->attemptDamage( &damageInfo );
-		}
-
-	}
-
-	return true;
-}
-
 // ------------------------------------------------------------------------------------------------
 /** Test whether unit needs to die because of being on illegal cell, upside down, outside legal bounds **/
 // ------------------------------------------------------------------------------------------------
@@ -2202,12 +1838,9 @@ void PhysicsBehavior::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-	{
-		xfer->xferSTLObjectIDVector(&m_crushContacts);
-		xfer->xferSTLObjectIDVector(&m_previousCrushContacts);
-		xferImpact(xfer);
-	}
+	xfer->xferSTLObjectIDVector(&m_crushContacts);
+	xfer->xferSTLObjectIDVector(&m_previousCrushContacts);
+	xferImpact(xfer);
 
 }
 
@@ -2220,7 +1853,7 @@ void PhysicsBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 2;
+	const XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

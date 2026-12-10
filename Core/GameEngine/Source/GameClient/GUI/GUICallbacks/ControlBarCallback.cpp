@@ -50,7 +50,6 @@
 #include "GameClient/ControlBar.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/LanguageFilter.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/CommandXlat.h"
 
 #include "GameLogic/GameLogic.h"
@@ -111,7 +110,7 @@ WindowMsgHandledType LeftHUDInput( GameWindow *window, UnsignedInt msg,
 	if( !rts::localPlayerHasRadar() )
 		return MSG_HANDLED;
 
-	if (RetailFileLayers::enabled() && outsideRetailRadar(window, msg, mData1))
+	if (outsideRetailRadar(window, msg, mData1))
 		return MSG_IGNORED;
 
 	// If the middle mouse button is depressed, then just let the message fall all the
@@ -259,8 +258,6 @@ WindowMsgHandledType LeftHUDInput( GameWindow *window, UnsignedInt msg,
 		case GWM_LEFT_DRAG:
 		case GWM_RIGHT_DRAG:
 		{
-			if (!RetailFileLayers::enabled())
-				return MSG_IGNORED;
 			const Bool lookButton = TheGlobalData->m_useAlternateMouse ? msg == GWM_LEFT_DRAG : msg == GWM_RIGHT_DRAG;
 			if (!lookButton && !TheInGameUI->getAllSelectedLocalDrawables()->empty())
 				break;
@@ -353,7 +350,7 @@ WindowMsgHandledType LeftHUDInput( GameWindow *window, UnsignedInt msg,
 					// Play the unit voice response
 					pickAndPlayUnitVoiceResponse(TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_ATTACKMOVETO);
 				}
-				else if (!RetailFileLayers::enabled() || !setRetailRallyPoints(drawableList, world))
+				else if (!setRetailRallyPoints(drawableList, world))
 				{
 					GameMessage *newMsg = nullptr;
 
@@ -634,10 +631,7 @@ void HideControlBar( Bool immediate )
 #else
 		TheControlBar->setFullViewportHeight();
 #endif
-		if (immediate || RetailFileLayers::enabled())
-		{
-			window->winHide(TRUE);
-		}
+		window->winHide(TRUE);
 	}
 
 	if (TheControlBar->m_animateWindowManager && !immediate)

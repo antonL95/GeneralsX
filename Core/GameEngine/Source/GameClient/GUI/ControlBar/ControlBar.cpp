@@ -43,7 +43,6 @@
 #include "Common/FramePacer.h"
 #include "Common/INIException.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/GameType.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/NameKeyGenerator.h"
@@ -119,11 +118,6 @@ const Image* ControlBar::m_rankHeroicIcon		= nullptr;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-static Bool parsesRotwkButtons()
-{
-	return RetailFileLayers::enabled() || INIAudit::isEnabled();
-}
-
 const FieldParse CommandButton::s_commandButtonFieldParseTable[] =
 {
 
@@ -613,13 +607,12 @@ void CommandButton::parseCommand( INI* ini, void *instance, void *store, const v
 
 	}
 
-	if (RetailFileLayers::enabled() && stricmp(token, "FOUNDATION_CONSTRUCT_CANCEL") == 0)
+	if (stricmp(token, "FOUNDATION_CONSTRUCT_CANCEL") == 0)
 	{
 		*(GUICommandType *)store = GUI_COMMAND_DOZER_CONSTRUCT_CANCEL;
 		return;
 	}
 
-	if (parsesRotwkButtons())
 	{
 		const Int rotwk = CommandButtonRules::nameIndex(CommandButtonRules::rotwkCommandNames(), token);
 		if (rotwk >= 0)
@@ -636,12 +629,6 @@ void CommandButton::parseCommand( INI* ini, void *instance, void *store, const v
 
 void CommandButton::parseOptions( INI* ini, void *instance, void *store, const void *userData )
 {
-	if (!parsesRotwkButtons())
-	{
-		INI::parseBitString32(ini, instance, store, userData);
-		return;
-	}
-
 	std::vector<std::string> tokens;
 	for (const char *token = ini->getNextTokenOrNull(); token; token = ini->getNextTokenOrNull())
 	{
@@ -734,7 +721,7 @@ Bool CommandButton::isMountStateAllowed(const Object* source) const
 
 Bool CommandButton::isModelConditionAllowed(const Object* source) const
 {
-	if (!RetailFileLayers::enabled() || !source)
+	if (!source)
 		return TRUE;
 	if (!m_disableOnModelCondition.any() && !m_enableOnModelCondition.any())
 		return TRUE;
@@ -753,8 +740,6 @@ Bool CommandButton::isValidContainerForCommand(const Object* source) const
 
 Bool CommandButton::hasValidRetailContainer(const Object* source)
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	const ContainModuleInterface* contain = source ? source->getContain() : nullptr;
 	if (!contain || contain->getContainMax() == 0)
 		return FALSE;
@@ -768,15 +753,13 @@ Bool CommandButton::hasValidRetailContainer(const Object* source)
 
 Bool CommandButton::matchesRetailObjectTarget(const Object* target) const
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	return (!m_affectsKindOf.any() || (target && target->isAnyKindOf(m_affectsKindOf))) &&
 		isDamagedTargetValid(target);
 }
 
 Bool CommandButton::isRetailPowerObjectTargetAllowed(const Object* source, const SpecialPowerTemplate* power, const Object* target)
 {
-	if (!RetailFileLayers::enabled() || !TheRetailCommandCatalog || !source || !power)
+	if (!TheRetailCommandCatalog || !source || !power)
 		return TRUE;
 	const CommandButton* button = TheRetailCommandCatalog->findPowerButton(source, power);
 	return !button || !BitIsSet(button->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET) ||
@@ -785,7 +768,7 @@ Bool CommandButton::isRetailPowerObjectTargetAllowed(const Object* source, const
 
 Bool CommandButton::isDamagedTargetValid(const Object* targetObj) const
 {
-	if (!RetailFileLayers::enabled() || !m_needDamagedTarget)
+	if (!m_needDamagedTarget)
 		return TRUE;
 	if (!targetObj)
 		return FALSE;
@@ -813,15 +796,12 @@ Bool CommandButton::isValidObjectTarget(const Object* sourceObj, const Object* t
 
 Bool CommandButton::isValidToUseOn(const Object *sourceObj, const Object *targetObj, const Coord3D *targetLocation, CommandSourceType commandSource) const
 {
-	if (RetailFileLayers::enabled())
-	{
-		if (m_requiredRank > 0 && (!sourceObj || sourceObj->getExperienceTracker()->getRank() < m_requiredRank))
-			return FALSE;
-		if (!isModelConditionAllowed(sourceObj) || !isValidContainerForCommand(sourceObj))
-			return FALSE;
-		if (BitIsSet(m_options, COMMAND_OPTION_NEED_OBJECT_TARGET) && targetObj && !isValidObjectTarget(sourceObj, targetObj))
-			return FALSE;
-	}
+	if (m_requiredRank > 0 && (!sourceObj || sourceObj->getExperienceTracker()->getRank() < m_requiredRank))
+		return FALSE;
+	if (!isModelConditionAllowed(sourceObj) || !isValidContainerForCommand(sourceObj))
+		return FALSE;
+	if (BitIsSet(m_options, COMMAND_OPTION_NEED_OBJECT_TARGET) && targetObj && !isValidObjectTarget(sourceObj, targetObj))
+		return FALSE;
 	if (m_upgradeTemplate) {
 		// @todo: Make a const version of pui. We're not altering the production queue, so this const-cast
 		// is okay.
@@ -895,11 +875,6 @@ Bool CommandButton::canCastRetailSpell(const Object* book, const Object* target,
 
 void CommandButton::parseObject(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (!RetailFileLayers::enabled())
-	{
-		INI::parseThingTemplate(ini, instance, store, userData);
-		return;
-	}
 	CommandButton* self = static_cast<CommandButton*>(instance);
 	const char* token = ini->getNextToken();
 	if (!token || stricmp(token, "None") == 0)
@@ -914,7 +889,7 @@ void CommandButton::parseObject(INI* ini, void* instance, void* store, const voi
 
 OVERRIDE<ThingTemplate> CommandButton::getThingTemplate() const
 {
-	if (!m_thingTemplate && RetailFileLayers::enabled() && !m_thingTemplateName.isEmpty() && TheThingFactory)
+	if (!m_thingTemplate && !m_thingTemplateName.isEmpty() && TheThingFactory)
 		m_thingTemplate = TheThingFactory->findTemplate(m_thingTemplateName);
 	return m_thingTemplate;
 }
@@ -923,15 +898,13 @@ const ThingTemplate* CommandButton::resolveUpgradeTargetTemplate(const Object* s
 {
 	if (const ThingTemplate* direct = getThingTemplate())
 		return direct;
-	if (RetailFileLayers::enabled() && m_upgradeTemplate && source)
+	if (m_upgradeTemplate && source)
 		return ReplaceSelfUpgrade::findReplacementTemplate(source, m_upgradeTemplate);
 	return nullptr;
 }
 
 Bool CommandButton::isRetailPassive() const
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	if (!m_isClickable || m_command == GUI_COMMAND_NONE || hasRotwkOption(CommandButtonRules::ROTWK_NONPRESSABLE))
 		return TRUE;
 	if (m_specialPower && m_specialPower->getSpecialPowerType() == SPECIAL_FAKE_LEADERSHIP_BUTTON)
@@ -970,8 +943,6 @@ WeaponSlotType CommandButton::getNextWeaponToggleSlot(const Object* object) cons
 
 Bool CommandButton::isRetailButtonUsable() const
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	return m_showButton && !isRetailPassive();
 }
 
@@ -1109,12 +1080,6 @@ void CommandButton::copyButtonTextFrom( const CommandButton *button, Bool shortc
 //-------------------------------------------------------------------------------------------------
 void CommandSet::parseCommandButton( INI* ini, void *instance, void *store, const void *userData )
 {
-	if (static_cast<Int>(reinterpret_cast<intptr_t>(userData)) >= MAX_COMMANDS_PER_SET && !parsesRotwkButtons())
-	{
-		DEBUG_CRASH(("[LINE: %d - FILE: '%s'] Unknown field in command set", ini->getLineNum(), ini->getFilename().str()));
-		return;
-	}
-
 	const char *token = ini->getNextToken();
 
 	// get find the command button from this name
@@ -1388,7 +1353,7 @@ void ControlBar::init()
 		m_commandCatalog.init();
 	getCommandCatalog().cacheImages();
 
-	if (TheWindowManager && RetailFileLayers::enabled() && !TheGlobalData->m_headless && !UiTest::isActive())
+	if (TheWindowManager && !TheGlobalData->m_headless && !UiTest::isActive())
 	{
 		m_contextParent[CP_MASTER] = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("ControlBar.wnd:ControlBarParent"));
 		if (!m_contextParent[CP_MASTER])
@@ -1415,9 +1380,6 @@ void ControlBar::init()
 		m_contextParent[ CP_MASTER ] = TheWindowManager->winGetWindowFromId( nullptr, id );
 		if (!m_contextParent[ CP_MASTER ])
 		{
-			if (TheGlobalData && !TheGlobalData->m_headless && !RetailFileLayers::enabled() && !UiTest::isActive() &&
-				TheFileSystem->doesFileExist("Window\\ControlBar.wnd"))
-				throw INIException("ControlBar.wnd is missing ControlBarParent");
 			return;
 		}
 		m_contextParent[ CP_MASTER ]->winGetPosition(&m_defaultControlBarPosition.x, &m_defaultControlBarPosition.y);
@@ -2505,7 +2467,7 @@ const CommandButton *CommandCatalog::findCommandButton( const AsciiString& name 
 //-------------------------------------------------------------------------------------------------
 const CommandSet *CommandCatalog::findCommandSet( const AsciiString& name )
 {
-	if (RetailFileLayers::enabled() && std::string_view(name.str()).starts_with(CreateAHeroSystem::COMMAND_SET_PREFIX))
+	if (std::string_view(name.str()).starts_with(CreateAHeroSystem::COMMAND_SET_PREFIX))
 	{
 		for (CommandSet* set = m_createAHeroCommandSets; set; set = set->friend_getNext())
 			if (set->getName() == name)
@@ -3068,8 +3030,6 @@ void CommandButton::cacheButtonImage()
 	if( m_buttonImageName.isNotEmpty() )
 	{
 		m_buttonImage = TheMappedImageCollection->findImageByName( m_buttonImageName );
-		if (!RetailFileLayers::enabled())
-			DEBUG_ASSERTCRASH( m_buttonImage, ("CommandButton: %s is looking for button image %s but can't find it. Skipping...", m_name.str(), m_buttonImageName.str() ) );
 		m_buttonImageName.clear();	// we're done with this, so nuke it
 	}
 	if( m_toggleButtonImageName.isNotEmpty() )
@@ -4453,11 +4413,6 @@ GameFont *ControlBar::overrideTooltipGadgetFont( GameWindow *win )
 
 void CommandButton::parseButtonImages( INI *ini, void *instance, void *store, const void *userData )
 {
-	if( !RetailFileLayers::enabled() )
-	{
-		INI::parseAsciiString( ini, instance, store, userData );
-		return;
-	}
 	CommandButton *button = static_cast<CommandButton*>( instance );
 	*static_cast<AsciiString*>( store ) = ini->getNextToken();
 	button->m_stateImageNames.assign( 1, *static_cast<AsciiString*>( store ) );
@@ -4473,8 +4428,6 @@ void CommandButton::parseButtonImages( INI *ini, void *instance, void *store, co
 void CommandButton::parseRetailLabels(INI *ini, void *instance, void *store, const void *userData)
 {
 	INI::parseAsciiString(ini, instance, store, userData);
-	if (!RetailFileLayers::enabled())
-		return;
 
 	auto* button = static_cast<CommandButton*>(instance);
 	AsciiString& alternate = store == &button->m_textLabel ? button->m_toggleTextLabel : button->m_toggleDescriptionLabel;

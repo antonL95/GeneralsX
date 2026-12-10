@@ -656,8 +656,7 @@ void MapCache::loadMapsFromMapCacheINI( const AsciiString &mapDir )
 Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps )
 {
 	prepareUnseenMaps(mapDir);
-	const Bool retail = RetailFileLayers::enabled();
-	const Bool localOnly = retail && mapDir != getMapDir();
+	const Bool localOnly = mapDir != getMapDir();
 	const auto scanRoot = localOnly ? canonicalLocalPath(mapDir) : std::filesystem::path();
 
 	FilenameList filepathList;
@@ -704,19 +703,16 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 		}
 
 		AsciiString fileName = *filepathIt;
-		if (retail)
+		if (!localOnly)
 		{
-			if (!localOnly)
-			{
-				std::string spelling(fileName.str());
-				std::replace(spelling.begin(), spelling.end(), '\\', '/');
-				fileName = spelling.c_str();
-				if (!resolveRetailMapPath(*this, fileName))
-					continue;
-			}
-			else if (!isBelowMapRoot(canonicalLocalPath(fileName), scanRoot))
+			std::string spelling(fileName.str());
+			std::replace(spelling.begin(), spelling.end(), '\\', '/');
+			fileName = spelling.c_str();
+			if (!resolveRetailMapPath(*this, fileName))
 				continue;
 		}
+		else if (!isBelowMapRoot(canonicalLocalPath(fileName), scanRoot))
+			continue;
 
 		if (!TheFileSystem->getFileInfo(fileName, &fileInfo))
 		{
@@ -779,7 +775,7 @@ Bool MapCache::addMap(
 	Bool isOfficial,
 	Bool refresh)
 {
-	const Bool keepLocalPath = RetailFileLayers::enabled() && mapDir != getMapDir();
+	const Bool keepLocalPath = mapDir != getMapDir();
 	MapCache::iterator it = find(lowerFname);
 	if (!refresh && it != end())
 	{

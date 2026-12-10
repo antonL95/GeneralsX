@@ -54,7 +54,6 @@
 #include "htree.h"
 
 #include <cmath>
-#include "Common/RetailFileLayers.h"
 #include "hanim.h"
 #include "hcanim.h"
 #include <assert.h>
@@ -241,7 +240,7 @@ int HTreeClass::Load_W3D(ChunkLoadClass & cload)
 		cload.Close_Chunk();
 	}
 
-	if (RetailFileLayers::enabled() && !pivotsLoaded && !(pre30 && NumPivots == 1 && read_pivots(cload,pre30)))
+	if (!pivotsLoaded && !(pre30 && NumPivots == 1 && read_pivots(cload,pre30)))
 		goto Error;
 
 	return OK;

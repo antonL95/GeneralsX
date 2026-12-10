@@ -180,42 +180,23 @@ void W3DSnowManager::updateIniSettings()
 	//Call base class
 	SnowManager::updateIniSettings();
 
-	if (m_retailWeather)
-	{
-		m_heightTraveled = 0.0f;
-		ReleaseResources();
-		return;
-	}
-
-	if (m_snowTexture && stricmp(m_snowTexture->Get_Texture_Name(),TheWeatherSetting->m_snowTexture.str()) != 0)
-	{
-		REF_PTR_RELEASE(m_snowTexture);
-		m_snowTexture = WW3DAssetManager::Get_Instance()->Get_Texture(TheWeatherSetting->m_snowTexture.str());
-	}
+	m_heightTraveled = 0.0f;
+	ReleaseResources();
+	return;
 }
 
 void W3DSnowManager::reset()
 {
 	SnowManager::reset();
-	if (m_retailWeather)
-		m_heightTraveled = 0.0f;
+	m_heightTraveled = 0.0f;
 }
 
 void W3DSnowManager::update()
 {
-	if (m_retailWeather)
-	{
-		updateRetailSpellRain();
-		if (isPrecipitationEnabled())
-			m_heightTraveled = std::fmod(m_heightTraveled + WW3D::Get_Logic_Frame_Time_Seconds() * m_velocity, m_boxDimensions);
-		return;
-	}
-
-	// TheSuperHackers @tweak The snow render update is now decoupled from the logic step.
-	m_time += WW3D::Get_Logic_Frame_Time_Seconds();
-
-	//find current time offset, adjusting for overflow
-	m_time=fmod(m_time,m_fullTimePeriod);
+	updateRetailSpellRain();
+	if (isPrecipitationEnabled())
+		m_heightTraveled = std::fmod(m_heightTraveled + WW3D::Get_Logic_Frame_Time_Seconds() * m_velocity, m_boxDimensions);
+	return;
 }
 
 #define MAXIMUM_CAMERA_DISTANCE 100000	//maximum distance of camera position from world origin.
@@ -338,21 +319,7 @@ void W3DSnowManager::renderSubBox(RenderInfoClass &rinfo, Int originX, Int origi
 					goto flush_particles;
 				}
 
-				if (m_retailWeather)
-				{
-					*(Vector3 *)verts = retailParticleCenter(m_tileOrigin, x, y);
-				}
-				else
-				{
-					Int noiseOffset = MODPOW2(x + MAXIMUM_CAMERA_DISTANCE, SNOW_NOISE_X) + MODPOW2(y + MAXIMUM_CAMERA_DISTANCE, SNOW_NOISE_Y) * SNOW_NOISE_X;
-					if (noiseOffset > SNOW_NOISE_X * SNOW_NOISE_Y)
-						noiseOffset = 0;
-					const Real h0 = m_snowCeiling - fmod(m_heightTraveled + m_startingHeights[noiseOffset], m_boxDimensions);
-					snowCenter.Set(x * m_emitterSpacing, y * m_emitterSpacing, h0);
-					snowCenter.X += m_amplitude * WWMath::Fast_Sin(h0 * m_frequencyScaleX + (Real)x);
-					snowCenter.Y += m_amplitude * WWMath::Fast_Sin(h0 * m_frequencyScaleY + (Real)y);
-					*(Vector3 *)verts = snowCenter;
-				}
+				*(Vector3 *)verts = retailParticleCenter(m_tileOrigin, x, y);
 				verts++;
 
 				numberInBatch++;
@@ -379,7 +346,7 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	m_totalRendered = 0;
 	renderPrecipitation(rinfo);
 	static const Bool traceWeather = std::getenv("GENERALSX_TEST_WEATHER_DRAW") != nullptr;
-	if (traceWeather && m_retailWeather && TheGameLogic)
+	if (traceWeather && TheGameLogic)
 	{
 		std::fprintf(stderr, "TEST weather-draw frame=%u state=%d end=%u enabled=%d visible=%d map=%d spell=%d system=snow-manager count=%d texture=%s authored=%s spacing=%.1f speed=%.1f\n",
 			TheGameLogic->getFrame(), TheGameLogic->getRetailWeather(), TheGameLogic->getRetailWeatherEndFrame(),
@@ -413,38 +380,7 @@ void W3DSnowManager::renderPrecipitation(RenderInfoClass &rinfo)
 	Int cubeOriginY = 0;
 	Int cubeDimX = 0;
 	Int cubeDimY = 0;
-	if (!m_retailWeather)
-	{
-		const Coord3D &cPos = TheTacticalView->get3DCameraPosition();
-		const Int halfEmitters = (Int)floor(m_boxDimensions / m_emitterSpacing * 0.5f);
-		const Int cubeCenterX = (Int)floor(cPos.x / m_emitterSpacing);
-		const Int cubeCenterY = (Int)floor(cPos.y / m_emitterSpacing);
-		cubeOriginX = cubeCenterX - halfEmitters;
-		cubeOriginY = cubeCenterY - halfEmitters;
-		cubeDimX = cubeCenterX + halfEmitters;
-		cubeDimY = cubeCenterY + halfEmitters;
-
-		bbox.Extent.X += m_amplitude + m_quadSize;
-		bbox.Extent.Y += m_amplitude + m_quadSize;
-		if (cubeOriginX * m_emitterSpacing < bbox.Center.X - bbox.Extent.X)
-			cubeOriginX = (Int)floor((bbox.Center.X - bbox.Extent.X) / m_emitterSpacing);
-		if (cubeOriginY * m_emitterSpacing < bbox.Center.Y - bbox.Extent.Y)
-			cubeOriginY = (Int)floor((bbox.Center.Y - bbox.Extent.Y) / m_emitterSpacing);
-		if (cubeDimX * m_emitterSpacing > bbox.Center.X + bbox.Extent.X)
-			cubeDimX = (Int)floor((bbox.Center.X + bbox.Extent.X) / m_emitterSpacing);
-		if (cubeDimY * m_emitterSpacing > bbox.Center.Y + bbox.Extent.Y)
-			cubeDimY = (Int)floor((bbox.Center.Y + bbox.Extent.Y) / m_emitterSpacing);
-
-		if (cubeDimX <= cubeOriginX || cubeDimY <= cubeOriginY)
-			return;
-
-		m_snowCeiling = cPos.z + m_boxDimensions / 2.0f;
-		m_heightTraveled = m_time * m_velocity + fmod(cPos.z, m_boxDimensions);
-	}
-	else
-	{
-		m_snowCeiling = m_boxDimensions;
-	}
+	m_snowCeiling = m_boxDimensions;
 
 	Matrix4x4 identity(true);
 	DX8Wrapper::Set_Transform(D3DTS_WORLD,identity);
@@ -463,10 +399,7 @@ void W3DSnowManager::renderPrecipitation(RenderInfoClass &rinfo)
 
 	if (!usePointSprites)
 	{
-		if (m_retailWeather)
-			renderRetailTiles(rinfo, bbox, FALSE);
-		else
-			renderAsQuads(rinfo, cubeOriginX, cubeOriginY, cubeDimX, cubeDimY);
+		renderRetailTiles(rinfo, bbox, FALSE);
 		return;
 	}
 
@@ -488,15 +421,12 @@ void W3DSnowManager::renderPrecipitation(RenderInfoClass &rinfo)
     DX8Wrapper::_Get_D3D_Device8()->SetVertexShader( D3DFVF_POINTVERTEX );
 	m_dwBase = SNOW_BUFFER_SIZE;	//start with a new vertex buffer each frame.
 
-	m_leafDim = m_retailWeather ? std::numeric_limits<Int>::max() : 45;
+	m_leafDim = std::numeric_limits<Int>::max();
 
 	//Particle centers can deviate from center by by amplitude of sine offset.  They also have radius m_quadSize.
 	//Enlarge culling bounds to compensate.
 	m_cullOverscan = m_amplitude+m_quadSize;
-	if (m_retailWeather)
-		renderRetailTiles(rinfo, bbox, TRUE);
-	else
-		renderSubBox(rinfo, cubeOriginX, cubeOriginY, cubeDimX, cubeDimY);
+	renderRetailTiles(rinfo, bbox, TRUE);
 
 	// Reset render states
     DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSPRITEENABLE, FALSE );
@@ -600,143 +530,6 @@ Vector3 W3DSnowManager::retailParticleCenter(const Vector3 &origin, Int x, Int y
 		origin.X + worldX + wind.x * driftTime + m_amplitude * WWMath::Fast_Sin(z * m_frequencyScaleX + worldX),
 		origin.Y + worldY + wind.y * driftTime + m_amplitude * WWMath::Fast_Sin(z * m_frequencyScaleY + worldY),
 		z);
-}
-
-/**For hardware that doesn't support point sprites*/
-void W3DSnowManager::renderAsQuads(RenderInfoClass &rinfo, Int cubeOriginX, Int cubeOriginY, Int cubeDimX, Int cubeDimY)
-{
-
-	Matrix4x4 proj;
-	Matrix3D view;
-	Vector3 snowCenter;
-	Vector3 snowCenterVS;
-
-	CameraClass &camera=rinfo.Camera;
-
-	camera.Get_View_Matrix(&view);
-	camera.Get_Projection_Matrix(&proj);
-
-	Vector3 vertex_offsets[4] = {
-		Vector3(-0.5f, 0.5f, 0.0f),
-		Vector3(-0.5f, -0.5f, 0.0f),
-		Vector3(0.5f, -0.5f, 0.0f),
-		Vector3(0.5f, 0.5f, 0.0f)
-	};
-
-	Vector2 quad_uvs[4] = {
-		Vector2(0.0f, 0.0f),
-		Vector2(0.0f, 1.0f),
-		Vector2(1.0f, 1.0f),
-		Vector2(1.0f, 0.0f)
-	};
-
-
-	//pre-multiple the offsets by particle size
-	for (Int i=0; i<4; i++)
-	{
-		vertex_offsets[i] *= m_quadSize;
-	}
-
-	Matrix4x4 identity(true);
-	DX8Wrapper::Set_Transform(D3DTS_VIEW,identity);
-
-	DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
-
-	Int y=cubeOriginY;	//loop counter.
-	Int cubeOriginXRemainder = cubeOriginX;	//loop counter - adjusted when not all particles fit into render buffer.
-
-	//Find total number of particles that need rendering.
-	Int totalPart=(cubeDimY-cubeOriginY)*(cubeDimX-cubeOriginX);
-
-	m_totalRendered += totalPart;
-
-	std::vector<VertexFormatXYZNDUV2> layerVerts;
-	std::vector<std::uint16_t> layerIndices;
-
-	while (totalPart)
-	{
-		Int batchSize=totalPart;
-
-		if (batchSize > SNOW_BATCH_SIZE)
-			batchSize = SNOW_BATCH_SIZE;
-
-		Int numberInBatch=0;
-
-		DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,batchSize*4);
-		{
-			DynamicVBAccessClass::WriteLockClass lock(&vb_access);
-			VertexFormatXYZNDUV2* verts=lock.Get_Formatted_Vertex_Array();
-			VertexFormatXYZNDUV2* batchStart = verts;
-
-			for (;y<cubeDimY; y++)
-			{
-				for (Int x=cubeOriginXRemainder; x<cubeDimX; x++)
-				{
-					if (numberInBatch >= batchSize)
-					{	cubeOriginXRemainder = x;
-						goto flush_particles;
-					}
-
-					Int noiseOffset = MODPOW2(x + MAXIMUM_CAMERA_DISTANCE, SNOW_NOISE_X) + MODPOW2(y + MAXIMUM_CAMERA_DISTANCE, SNOW_NOISE_Y) * SNOW_NOISE_X;
-					if (noiseOffset > SNOW_NOISE_X * SNOW_NOISE_Y)
-						noiseOffset = 0;
-					const Real h0 = m_snowCeiling - fmod(m_heightTraveled + m_startingHeights[noiseOffset], m_boxDimensions);
-					snowCenter.Set(x * m_emitterSpacing, y * m_emitterSpacing, h0);
-					Matrix3D::Transform_Vector(view, snowCenter, &snowCenterVS);
-					snowCenterVS.X += m_amplitude * WWMath::Fast_Sin(h0 * m_frequencyScaleX + (Real)x);
-					snowCenterVS.Y += m_amplitude * WWMath::Fast_Sin(h0 * m_frequencyScaleY + (Real)y);
-
-					for (Int i=0; i<4; i++)
-					{
-						*(Vector3 *)verts=snowCenterVS + vertex_offsets[i];
-						verts->nx=0;
-						verts->ny=0;
-						verts->nz=0;
-						verts->diffuse=0xffffffff;
-						verts->u1=quad_uvs[i].X;
-						verts->v1=quad_uvs[i].Y;
-						verts->u2=0;
-						verts->v2=0;
-						verts++;
-					}
-
-					numberInBatch++;
-				}
-				cubeOriginXRemainder = cubeOriginX;
-			}
-flush_particles:
-			if (numberInBatch && DX8Wrapper::Mesh_Draw_Tracked())
-			{
-				layerVerts.resize(static_cast<std::size_t>(numberInBatch * 4));
-				std::memcpy(layerVerts.data(), batchStart, layerVerts.size() * sizeof(VertexFormatXYZNDUV2));
-			}
-		}
-
-		if (numberInBatch)
-		{
-			DX8Wrapper::Set_Vertex_Buffer(vb_access);
-			if (DX8Wrapper::Mesh_Draw_Tracked())
-			{
-				DX8Wrapper::Apply_Render_State_Changes();
-				layerIndices.resize(static_cast<std::size_t>(numberInBatch * 6));
-				for (Int i = 0; i < numberInBatch; ++i)
-				{
-					const auto base = static_cast<std::uint16_t>(i * 4);
-					const auto dst = static_cast<std::size_t>(i * 6);
-					layerIndices[dst + 0] = static_cast<std::uint16_t>(base + 3);
-					layerIndices[dst + 1] = base;
-					layerIndices[dst + 2] = static_cast<std::uint16_t>(base + 2);
-					layerIndices[dst + 3] = static_cast<std::uint16_t>(base + 2);
-					layerIndices[dst + 4] = base;
-					layerIndices[dst + 5] = static_cast<std::uint16_t>(base + 1);
-				}
-				DX8Wrapper::Observe_Transient_Triangles(static_cast<unsigned>(numberInBatch * 4),
-					std::as_bytes(std::span(layerVerts)), layerIndices, 0, nullptr);
-			}
-			DX8Wrapper::Draw_Triangles(	0,numberInBatch*2, 0, numberInBatch*4);
-			totalPart -= numberInBatch;
-		}
-	}
 }
 
 void W3DSnowManager::renderRetailQuads(RenderInfoClass &rinfo)

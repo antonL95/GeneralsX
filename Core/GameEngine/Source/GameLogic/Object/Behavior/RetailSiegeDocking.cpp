@@ -6,7 +6,6 @@
 
 #include "Common/ActionManager.h"
 #include "Common/GameAudio.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -57,7 +56,7 @@ ObjectID SiegeDockingBehavior::getWallID() const
 
 SiegeDockingBehavior* SiegeDockingBehavior::find(const Object* wall)
 {
-	if (!RetailFileLayers::enabled() || !wall || !wall->areModulesReady() || wall->isEffectivelyDead())
+	if (!wall || !wall->areModulesReady() || wall->isEffectivelyDead())
 		return nullptr;
 	const NameKeyType name = NAMEKEY("SiegeDockingBehavior");
 	for (auto** module = wall->getBehaviorModules(); *module; ++module)
@@ -142,15 +141,13 @@ void SiegeDockingBehavior::transferSockets(Xfer* xfer)
 void SiegeDockingBehavior::crc(Xfer* xfer)
 {
 	BehaviorModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		transferSockets(xfer);
+	transferSockets(xfer);
 }
 
 void SiegeDockingBehavior::xfer(Xfer* xfer)
 {
 	BehaviorModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		transferSockets(xfer);
+	transferSockets(xfer);
 }
 
 void SiegeDockingBehavior::loadPostProcess()
@@ -187,7 +184,7 @@ const AsciiString& SiegeAIUpdate::getRetailLuaEventList() const
 
 SiegeAIUpdate* SiegeAIUpdate::find(const Object* carrier)
 {
-	if (!RetailFileLayers::enabled() || !carrier || !carrier->areModulesReady())
+	if (!carrier || !carrier->areModulesReady())
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("SiegeAIUpdate");
 	return static_cast<SiegeAIUpdate*>(carrier->findUpdateModule(key));
@@ -372,7 +369,7 @@ void SiegeAIUpdate::onDelete()
 
 void SiegeAIUpdate::aiDoCommand(const AICommandParms* parms)
 {
-	if (RetailFileLayers::enabled() && m_phase == Idle && parms->m_cmd == AICMD_ATTACK_OBJECT &&
+	if (m_phase == Idle && parms->m_cmd == AICMD_ATTACK_OBJECT &&
 		parms->m_cmdSource != CMD_FROM_PLAYER && SiegeDockingBehavior::find(parms->m_obj))
 	{
 		if (auto* power = getObject()->findSpecialPowerModuleInterface(SPECIAL_SIEGEDEPLOY))
@@ -458,7 +455,7 @@ Bool SiegeAIUpdate::isDockedAt(const Object* wall) const
 UpdateSleepTime SiegeAIUpdate::update()
 {
 	const UpdateSleepTime sleep = AIUpdateInterface::update();
-	if (!RetailFileLayers::enabled() || m_phase == Idle)
+	if (m_phase == Idle)
 		return sleep;
 	Object* carrier = getObject();
 	Object* target = TheGameLogic->findObjectByID(m_wall);
@@ -551,15 +548,13 @@ void SiegeAIUpdate::transferDock(Xfer* xfer)
 void SiegeAIUpdate::crc(Xfer* xfer)
 {
 	AIUpdateInterface::crc(xfer);
-	if (RetailFileLayers::enabled())
-		transferDock(xfer);
+	transferDock(xfer);
 }
 
 void SiegeAIUpdate::xfer(Xfer* xfer)
 {
 	AIUpdateInterface::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		transferDock(xfer);
+	transferDock(xfer);
 }
 
 void SiegeAIUpdate::loadPostProcess()
@@ -753,7 +748,7 @@ Object* SiegeDeployHordeSpecialPower::findMemberCarrier(const Object* target) co
 void SiegeDeployHordeSpecialPower::doSpecialPowerAtObject(Object* target, UnsignedInt options)
 {
 	m_lastCastAccepted = FALSE;
-	if (!RetailFileLayers::enabled() || !isReady() || !isRetailCastAllowed(options) || getObject()->isDisabled() ||
+	if (!isReady() || !isRetailCastAllowed(options) || getObject()->isDisabled() ||
 		!CommandButton::isRetailPowerObjectTargetAllowed(getObject(), getSpecialPowerTemplate(), target))
 		return;
 	if (getSiegeDeployHordeSpecialPowerModuleData()->m_hordeDeploy)
@@ -830,7 +825,7 @@ ManTheWallsSpecialPower::~ManTheWallsSpecialPower() = default;
 
 Bool ManTheWallsSpecialPower::isValidPowerTarget(const Object* target) const
 {
-	if (!RetailFileLayers::enabled() || !target || target->isEffectivelyDead() || target->getContainedBy())
+	if (!target || target->isEffectivelyDead() || target->getContainedBy())
 		return FALSE;
 	const auto* contain = getObject()->getContain();
 	return contain && contain->isGarrisonable() && contain->isValidContainerFor(target, TRUE);

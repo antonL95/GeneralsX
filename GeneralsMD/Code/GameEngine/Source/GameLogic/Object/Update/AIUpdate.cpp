@@ -39,7 +39,6 @@
 #include "Common/CRCDebug.h"
 #include "Common/GlobalData.h"
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/Player.h"
@@ -151,7 +150,6 @@ const LocomotorTemplateVector* AIUpdateModuleData::findLocomotorTemplateVector(L
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse rotwkFields[] =
 		{
@@ -537,7 +535,7 @@ void AIUpdateInterface::requestAttackPath( ObjectID victimID, const Coord3D* vic
 	m_isApproachPath = FALSE;
 	m_isSafePath = FALSE;
 	m_waitingForPath = TRUE;
-	const Bool usesRetailFlightPath = RetailFileLayers::enabled() && getObject()->isAboveTerrain() && canComputeQuickPath();
+	const Bool usesRetailFlightPath = getObject()->isAboveTerrain() && canComputeQuickPath();
 	if (usesRetailFlightPath && m_queueForPathFrame != 0)
 		setQueueForPathTime(0);
 	const UnsignedInt repathGuard = std::max(1u, static_cast<UnsignedInt>(LOGICFRAMES_PER_SECOND / 10));
@@ -824,7 +822,7 @@ void AIUpdateInterface::setLocomotorUpgrade(Bool set)
 void AIUpdateInterface::refreshRetailContainedLocomotor()
 {
 	const auto* tmpl = getObject()->getTemplate();
-	if (!RetailFileLayers::enabled() || (!tmpl->findRotWKLocomotor(LOCOMOTORSET_CONTAINED) &&
+	if ((!tmpl->findRotWKLocomotor(LOCOMOTORSET_CONTAINED) &&
 		m_curLocomotorSet != LOCOMOTORSET_COMBO))
 		return;
 
@@ -845,8 +843,7 @@ void AIUpdateInterface::refreshRetailContainedLocomotor()
 
 void AIUpdateInterface::setRetailComboLocomotor(Bool enabled)
 {
-	if (!RetailFileLayers::enabled() ||
-		!getObject()->getTemplate()->findRotWKLocomotor(LOCOMOTORSET_COMBO))
+	if (!getObject()->getTemplate()->findRotWKLocomotor(LOCOMOTORSET_COMBO))
 		return;
 
 	if (enabled && (m_curLocomotorSet == LOCOMOTORSET_NORMAL || m_curLocomotorSet == LOCOMOTORSET_NORMAL_UPGRADED ||
@@ -861,14 +858,14 @@ void AIUpdateInterface::setRetailComboLocomotor(Bool enabled)
 
 Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 {
-	if (wst == LOCOMOTORSET_NORMAL && m_fearUntil && RetailFileLayers::enabled())
+	if (wst == LOCOMOTORSET_NORMAL && m_fearUntil)
 	{
 		if (m_emotionFearAction && m_curLocomotorSet == LOCOMOTORSET_PANIC)
 			wst = LOCOMOTORSET_PANIC;
 		else if (!m_emotionFearAction && getObject()->getTemplate()->findRotWKLocomotor(LOCOMOTORSET_SCARED))
 			wst = LOCOMOTORSET_SCARED;
 	}
-	if (wst == LOCOMOTORSET_NORMAL && RetailFileLayers::enabled() && getObject()->testStatus(OBJECT_STATUS_ENRAGED))
+	if (wst == LOCOMOTORSET_NORMAL && getObject()->testStatus(OBJECT_STATUS_ENRAGED))
 	{
 		const auto* tmpl = getObject()->getTemplate();
 		if (tmpl->findRotWKLocomotor(LOCOMOTORSET_ENRAGED))
@@ -877,7 +874,7 @@ Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 			wst = LOCOMOTORSET_PANIC;
 	}
 	DEBUG_ASSERTCRASH(wst != LOCOMOTORSET_NORMAL_UPGRADED, ("never pass LOCOMOTORSET_NORMAL_UPGRADED here"));
-	if (wst == LOCOMOTORSET_NORMAL && RetailFileLayers::enabled())
+	if (wst == LOCOMOTORSET_NORMAL)
 	{
 		const Object* object = getObject();
 		const Object* container = object->getContainedBy();
@@ -889,7 +886,7 @@ Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 			tmpl->findRotWKLocomotor(LOCOMOTORSET_CONTAINED))
 			wst = LOCOMOTORSET_CONTAINED;
 	}
-	if (wst == LOCOMOTORSET_NORMAL && RetailFileLayers::enabled() && getObject()->testWeaponSetFlag(WEAPONSET_MOUNTED) &&
+	if (wst == LOCOMOTORSET_NORMAL && getObject()->testWeaponSetFlag(WEAPONSET_MOUNTED) &&
 		getObject()->getTemplate()->findRotWKLocomotor(LOCOMOTORSET_MOUNTED))
 		wst = LOCOMOTORSET_MOUNTED;
 	if (wst == LOCOMOTORSET_NORMAL && m_upgradedLocomotors)
@@ -900,13 +897,10 @@ Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 
 	if (chooseLocomotorSetExplicit(wst))
 	{
-		if (RetailFileLayers::enabled())
-		{
-			if (wst == LOCOMOTORSET_COMBO)
-				getObject()->setModelConditionState(MODELCONDITION_USING_COMBO_LOCOMOTOR);
-			else if (getObject()->getLogicModelConditions().test(MODELCONDITION_USING_COMBO_LOCOMOTOR))
-				getObject()->clearModelConditionState(MODELCONDITION_USING_COMBO_LOCOMOTOR);
-		}
+		if (wst == LOCOMOTORSET_COMBO)
+			getObject()->setModelConditionState(MODELCONDITION_USING_COMBO_LOCOMOTOR);
+		else if (getObject()->getLogicModelConditions().test(MODELCONDITION_USING_COMBO_LOCOMOTOR))
+			getObject()->clearModelConditionState(MODELCONDITION_USING_COMBO_LOCOMOTOR);
 		chooseGoodLocomotorFromCurrentSet();
 		return TRUE;
 	}
@@ -1174,7 +1168,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
 	checkLuaModelConditions();
-	if (RetailFileLayers::enabled() && getAIUpdateModuleData()->m_fadeOnPortals)
+	if (getAIUpdateModuleData()->m_fadeOnPortals)
 	{
 		Object* unit = getObject();
 		if (Drawable* draw = unit->getDrawable())
@@ -1206,7 +1200,7 @@ UpdateSleepTime AIUpdateInterface::update()
 		}
 		subMachineSleep = UPDATE_SLEEP_NONE;
 	}
-	if (RetailFileLayers::enabled() && m_rampageUntil)
+	if (m_rampageUntil)
 	{
 		Object* object = getObject();
 		const UnsignedInt frame = TheGameLogic->getFrame();
@@ -1378,8 +1372,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	UpdateSleepTime tmp = doLocomotor();
 	if (tmp < subMachineSleep)
 		subMachineSleep = tmp;
-	if (RetailFileLayers::enabled())
-		subMachineSleep = std::min(subMachineSleep, updateRetailEngaged());
+	subMachineSleep = std::min(subMachineSleep, updateRetailEngaged());
 
 	if (const auto pendingTeam = std::exchange(m_luaPendingTeam, TEAM_ID_INVALID); pendingTeam != TEAM_ID_INVALID)
 		if (Team* team = TheTeamFactory->findTeamByID(pendingTeam))
@@ -1706,7 +1699,7 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	AIUpdateInterface* aiOther = other->getAI();
 	if (aiOther == nullptr)
 		return FALSE;
-	if (RetailFileLayers::enabled() && self->isKindOf(KINDOF_SHIP) != other->isKindOf(KINDOF_SHIP) && TheTerrainLogic)
+	if (self->isKindOf(KINDOF_SHIP) != other->isKindOf(KINDOF_SHIP) && TheTerrainLogic)
 	{
 		const Object* ship = self->isKindOf(KINDOF_SHIP) ? self : other;
 		const Object* landUnit = self->isKindOf(KINDOF_SHIP) ? other : self;
@@ -2433,7 +2426,7 @@ Bool AIUpdateInterface::stepMoveOrientation()
 
 Bool AIUpdateInterface::steerInFormation()
 {
-	if (!RetailFileLayers::enabled() || !isIdle())
+	if (!isIdle())
 		return FALSE;
 	Object* obj = getObject();
 	const Object* anchor = obj->getContainedBy();
@@ -2528,7 +2521,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 			// now it's over, I'm dead, and I haven't done anything that I want,
 			// or, I'm still alive, and there's nothing I want to do
 		}
-		else if (RetailFileLayers::enabled() && !m_burningDeathUntil &&
+		else if (!m_burningDeathUntil &&
 			(now < m_weaponMovementHoldUntil || getObject()->isHoldingMovementForReload(now)))
 		{
 			m_curLocomotor->locoUpdate_maintainCurrentPosition(getObject());
@@ -2598,7 +2591,7 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 							goalPos = info.posOnPath;
 							shortTurnSegment = info.shortTurnSegment;
 							wallScaleTargetLayer = info.wallScaleTargetLayer;
-							if (RetailFileLayers::enabled() && getObject()->isKindOf(KINDOF_HORDE))
+							if (getObject()->isKindOf(KINDOF_HORDE))
 							{
 								const Coord3D delta = goalPos - *getObject()->getPosition();
 								const Real steeringDistanceSquared = sqr(delta.x) + sqr(delta.y);
@@ -3011,7 +3004,7 @@ void AIUpdateInterface::joinTeam()
 //-------------------------------------------------------------------------------------------------
 Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* parms) const
 {
-	if (RetailFileLayers::enabled() && parms->m_cmdSource == CMD_FROM_PLAYER &&
+	if (parms->m_cmdSource == CMD_FROM_PLAYER &&
 		EmotionTrackerUpdate::blocksPlayerCommands(getObject()))
 		return FALSE;
 	if ((!m_emotionFearAction && m_fearUntil > TheGameLogic->getFrame()) ||
@@ -3019,7 +3012,7 @@ Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* par
 		return FALSE;
 	if (m_rampageUntil)
 		return FALSE;
-	if (RetailFileLayers::enabled() && parms->m_cmdSource != CMD_FROM_SCRIPT)
+	if (parms->m_cmdSource != CMD_FROM_SCRIPT)
 		if (const auto* runOff = RunOffMapBehavior::find(getObject()); runOff && runOff->isRunning())
 			return FALSE;
 
@@ -3089,7 +3082,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_MOVE_TO_POSITION:
 		case AICMD_MOVE_TO_POSITION_EVEN_IF_SLEEPING:
 			privateMoveToPosition(&parms->m_pos, parms->m_cmdSource);
-			if (RetailFileLayers::enabled() && parms->m_obj && getAIStateType() == AI_MOVE_TO)
+			if (parms->m_obj && getAIStateType() == AI_MOVE_TO)
 			{
 				m_retailGroupRouteLeader = parms->m_obj->getID();
 				m_retailGroupRouteFrame = TheGameLogic->getFrame();
@@ -3133,7 +3126,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_FOLLOW_PATH:
 		{
 			std::vector<Coord3D> coords = parms->m_coords;
-			if (RetailFileLayers::enabled() && parms->m_intValue && parms->m_obj)
+			if (parms->m_intValue && parms->m_obj)
 				startFollowPath(&coords, nullptr, parms->m_cmdSource, FALSE, parms->m_obj->getID());
 			else
 				privateFollowPath(&coords, parms->m_obj, parms->m_cmdSource, FALSE);
@@ -3579,7 +3572,7 @@ void AIUpdateInterface::privateIdle(CommandSourceType cmdSource)
 Bool AIUpdateInterface::isIdle() const
 {
 	const AIStateMachine *state = getStateMachine();
-	if (RetailFileLayers::enabled() && state->getTemporaryState() == AI_BUSY)
+	if (state->getTemporaryState() == AI_BUSY)
 		return FALSE;
 	if( state->getCurrentStateID() == AI_IDLE )
 	{
@@ -3600,7 +3593,7 @@ Bool AIUpdateInterface::isAttacking() const
 Bool AIUpdateInterface::isBusy() const
 {
 	const AIStateMachine *state = getStateMachine();
-	return state->isInBusyState() || (RetailFileLayers::enabled() && state->getTemporaryState() == AI_BUSY);
+	return state->isInBusyState() || (state->getTemporaryState() == AI_BUSY);
 }
 
 //----------------------------------------------------------------------------------------
@@ -3711,7 +3704,7 @@ void AIUpdateInterface::privateMoveAwayFromUnit( Object *unit, CommandSourceType
 	{
 		return;
 	}
-	if (RetailFileLayers::enabled() && unit && unit->isKindOf(KINDOF_SHIP) && !getObject()->isKindOf(KINDOF_SHIP) &&
+	if (unit && unit->isKindOf(KINDOF_SHIP) && !getObject()->isKindOf(KINDOF_SHIP) &&
 		TheTerrainLogic && TheTerrainLogic->isUnderwater(unit->getPosition()->x, unit->getPosition()->y) &&
 		!TheTerrainLogic->isUnderwater(getObject()->getPosition()->x, getObject()->getPosition()->y))
 	{
@@ -4075,7 +4068,7 @@ void AIUpdateInterface::privateAttackObject( Object *victim, Int maxShotsToFire,
 	getStateMachine()->clear();
 	getStateMachine()->setGoalObject( victim );
 	setLastCommandSource( cmdSource );
-	if (RetailFileLayers::enabled() && cmdSource == CMD_FROM_AI)
+	if (cmdSource == CMD_FROM_AI)
 		m_autoAttackOrigin = *getObject()->getPosition();
 	getStateMachine()->setState( AI_ATTACK_OBJECT );
 
@@ -4125,7 +4118,7 @@ void AIUpdateInterface::aiAttackWithRetailHordeWeapon(Object* victim, const Coor
 void AIUpdateInterface::privateRetailHordeAttack(const AICommandParms& parms)
 {
 	AIStateMachine* state = getStateMachine();
-	if (!RetailFileLayers::enabled() || state->isLocked() ||
+	if (state->isLocked() ||
 		parms.m_intValue < PRIMARY_WEAPON || parms.m_intValue >= WEAPONSLOT_COUNT)
 		return;
 	Object* source = getObject();
@@ -4189,7 +4182,7 @@ void AIUpdateInterface::privateGuardRetaliate( Object *victim, const Coord3D *po
 	getStateMachine()->setGoalObject( victim );
 	setGoalPositionClipped( pos, cmdSource );
 	setLastCommandSource( cmdSource );
-	if (RetailFileLayers::enabled() && cmdSource == CMD_FROM_AI)
+	if (cmdSource == CMD_FROM_AI)
 		m_autoAttackOrigin = *getGoalPosition();
 	getStateMachine()->setState( AI_GUARD_RETALIATE );
 
@@ -5237,9 +5230,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		return nullptr;
 
 	Object *obj = getObject();
-	if (RetailFileLayers::enabled())
-		if (const auto* runOff = RunOffMapBehavior::find(obj); runOff && runOff->isRunning())
-			return nullptr;
+	if (const auto* runOff = RunOffMapBehavior::find(obj); runOff && runOff->isRunning())
+		return nullptr;
 	const Object* horde = obj->getContainedBy();
 	if (horde && horde->getContain()->isHordeContain())
 		return nullptr;
@@ -5350,7 +5342,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		if( bmi->getLastDamageInfo()->in.m_damageType != DAMAGE_HEALING )
 		{
 			Object* attacker = TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
-			if (!attacker || !RetailFileLayers::enabled())
+			if (!attacker)
 				return attacker;
 			CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI);
 			if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
@@ -5377,7 +5369,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// if we're called by AI, and are human controlled, then our AI will not
 	// allow us to pursue the target. therefore, we should ensure that we only
 	// look for targets that are already within attack range (as opposed to vision range).
-	const auto* stances = RetailFileLayers::enabled() ? StancesBehavior::findForUnit(obj) : nullptr;
+	const auto* stances = StancesBehavior::findForUnit(obj);
 	const Bool holdsGround = stances && StancesBehavior::holdsGround(stances->getStance());
 	if (holdsGround ||
 		(!stances && calledByAI && !pursueBeyondWeaponRange && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN))
@@ -5416,7 +5408,7 @@ DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %
 
 	if (newVictim)
 	{
-		if (RetailFileLayers::enabled() && obj->isKindOf(KINDOF_CREEP) && std::getenv("GENERALSX_TEST_COMMANDS"))
+		if (obj->isKindOf(KINDOF_CREEP) && std::getenv("GENERALSX_TEST_COMMANDS"))
 			fprintf(stderr, "TEST creep acquire frame=%u creep=%u victim=%u distanceSq=%.2f vision=%.2f\n",
 				now, static_cast<unsigned>(obj->getID()), static_cast<unsigned>(newVictim->getID()),
 				ThePartitionManager->getDistanceSquared(obj, newVictim, FROM_CENTER_2D), rangeToFindWithin);
@@ -5747,7 +5739,7 @@ void AIUpdateInterface::crcRetailLocomotion(Xfer* xfer)
 void AIUpdateInterface::xfer( Xfer *xfer )
 {
   // version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 16 : 4;
+	const XferVersion currentVersion = 16;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -6004,8 +5996,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		m_preFearLocomotorSet = LOCOMOTORSET_INVALID;
 
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 16);
+	xferRetailBlocks(xfer, version >= 16);
 }
 
 void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -6135,7 +6126,7 @@ void AIUpdateInterface::xferRetailBlocks(Xfer* xfer, Bool present)
 
 const AttackPriorityInfo* AIUpdateInterface::getAttackInfo()
 {
-	if (m_attackInfo || !RetailFileLayers::enabled() || getAIUpdateModuleData()->m_attackPriority.isEmpty())
+	if (m_attackInfo || getAIUpdateModuleData()->m_attackPriority.isEmpty())
 		return m_attackInfo;
 	return TheScriptEngine->getAttackInfo(getAIUpdateModuleData()->m_attackPriority);
 }
@@ -6176,7 +6167,7 @@ void AIUpdateInterface::enterRetailRampage()
 	Object* object = getObject();
 	const auto* data = getAIUpdateModuleData();
 	const UnsignedInt duration = data->m_rampageTime;
-	if (!RetailFileLayers::enabled() || !duration || m_rampageUntil ||
+	if (!duration || m_rampageUntil ||
 		object->isEffectivelyDead() || object->getBodyModule()->getHealth() <= 0.0f ||
 		object->getEnclosingContainedBy())
 		return;
@@ -6301,7 +6292,7 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 	if (m_fearUntil > now)
 		return FALSE;
 
-	if (RetailFileLayers::enabled() && condition == MODELCONDITION_EMOTION_AFRAID)
+	if (condition == MODELCONDITION_EMOTION_AFRAID)
 	{
 		const auto* data = getAIUpdateModuleData();
 		const UnsignedInt low = data->m_minCowerTime;
@@ -6315,19 +6306,17 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 	if (!duration)
 		return FALSE;
 
-	const Bool retail = RetailFileLayers::enabled();
 	const auto previous = m_curLocomotorSet == LOCOMOTORSET_SCARED ? m_preFearLocomotorSet : m_curLocomotorSet;
 	const auto beginFear = [&]() {
 		m_fearUntil = now + duration;
-		if (retail)
-			self->clearModelConditionState(MODELCONDITION_ENGAGED);
-		if (retail && chooseLocomotorSet(LOCOMOTORSET_SCARED))
+		self->clearModelConditionState(MODELCONDITION_ENGAGED);
+		if (chooseLocomotorSet(LOCOMOTORSET_SCARED))
 			m_preFearLocomotorSet = previous;
 		self->setModelConditionState(condition);
 		wakeUpNow();
 	};
 
-	if (RetailFileLayers::enabled() && backAway)
+	if (backAway)
 	{
 		auto* horde = const_cast<HordeContain*>(HordeContain::get(self));
 		if (horde && horde->beginBacking(source, condition == MODELCONDITION_EMOTION_UNCONTROLLABLY_AFRAID))
@@ -6338,7 +6327,7 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 		}
 	}
 
-	if (retail && HordeContain::get(self))
+	if (HordeContain::get(self))
 	{
 		beginFear();
 		getStateMachine()->savePrimaryGoal();
@@ -6363,19 +6352,13 @@ Bool AIUpdateInterface::fleeFromFear(const Object* source, UnsignedInt duration,
 		dx = self->getUnitDirectionVector2D()->x;
 		dy = self->getUnitDirectionVector2D()->y;
 	}
-	if (retail)
-		chooseLocomotorSet(LOCOMOTORSET_SCARED);
+	chooseLocomotorSet(LOCOMOTORSET_SCARED);
 	const Real travel = std::max(12.0f, getCurLocomotorSpeed() * duration);
 	goal.x += dx * travel;
 	goal.y += dy * travel;
-	if (retail)
-	{
-		getStateMachine()->savePrimaryGoal();
-		setGoalPositionClipped(&goal, CMD_FROM_SCRIPT);
-		getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO, static_cast<Int>(duration));
-	}
-	else
-		aiMoveToPositionEvenIfSleeping(&goal, CMD_FROM_SCRIPT);
+	getStateMachine()->savePrimaryGoal();
+	setGoalPositionClipped(&goal, CMD_FROM_SCRIPT);
+	getStateMachine()->setTemporaryStateOverPrimary(AI_MOVE_TO, static_cast<Int>(duration));
 	beginFear();
 	return TRUE;
 }
@@ -6468,13 +6451,13 @@ Bool AIUpdateInterface::hasRetailPlannerAttack(const Object* target) const
 Bool AIUpdateInterface::isWithinHoldGroundCloseRange(const Object* target) const
 {
 	const Real distance = getAIUpdateModuleData()->m_holdGroundCloseRangeDistance;
-	return RetailFileLayers::enabled() && distance > 0.0f &&
+	return distance > 0.0f &&
 		ThePartitionManager->getDistanceSquared(getObject(), target, FROM_CENTER_3D) <= distance * distance;
 }
 
 Bool AIUpdateInterface::stanceAllowsChase(const Object* target) const
 {
-	if (!RetailFileLayers::enabled() || getLastCommandSource() != CMD_FROM_AI || hasRetailPlannerAttack(target))
+	if (getLastCommandSource() != CMD_FROM_AI || hasRetailPlannerAttack(target))
 		return TRUE;
 	const Weapon* weapon = getObject()->getCurrentWeapon();
 	if (weapon && weapon->isChaseWeapon())
@@ -6537,7 +6520,7 @@ void AIUpdateInterface::loadPostProcess()
 	if (TheAI->pathfinder()->hasLoadedReservations())
 		return;
 
-	if (RetailFileLayers::enabled() && m_waitingForPath && m_queueForPathFrame == 0)
+	if (m_waitingForPath && m_queueForPathFrame == 0)
 		TheAI->pathfinder()->queueForPath(getObject()->getID());
 
 	if (!isMoving()) {

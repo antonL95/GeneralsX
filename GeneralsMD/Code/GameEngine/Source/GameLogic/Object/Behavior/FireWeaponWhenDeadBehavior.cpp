@@ -37,7 +37,6 @@
 #include "Common/RandomValue.h"
 #include "Common/Xfer.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
 #include "GameClient/InGameUI.h"
@@ -98,8 +97,7 @@ UpdateModuleInterface* FireWeaponWhenDeadBehavior::getUpdate()
 
 Bool FireWeaponWhenDeadBehavior::hasDelayedFire(const ModuleData* data)
 {
-	return RetailFileLayers::enabled() &&
-		static_cast<const FireWeaponWhenDeadBehaviorModuleData*>(data)->m_delay != 0;
+	return static_cast<const FireWeaponWhenDeadBehaviorModuleData*>(data)->m_delay != 0;
 }
 
 UpdateSleepTime FireWeaponWhenDeadBehavior::update()
@@ -131,7 +129,7 @@ void FireWeaponWhenDeadBehavior::fireDeathWeapon(const DamageInfo* damageInfo)
 		return;
 
 	if (obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) &&
-		(!RetailFileLayers::enabled() || !d->m_activeDuringConstruction))
+		(!d->m_activeDuringConstruction))
 		return;
 
 
@@ -150,17 +148,12 @@ void FireWeaponWhenDeadBehavior::fireDeathWeapon(const DamageInfo* damageInfo)
 	if (d->m_deathWeapon)
 	{
 		// fire the default weapon
-		if (RetailFileLayers::enabled())
 		{
 			const Coord3D& offset = d->m_weaponOffset;
 			Vector3 target;
 			Matrix3D::Transform_Vector(*obj->getTransformMatrix(), Vector3(offset.x, offset.y, offset.z), &target);
 			Coord3D position{target.X, target.Y, target.Z};
 			TheWeaponStore->createAndFireTempWeapon(d->m_deathWeapon, obj, &position);
-		}
-		else
-		{
-			TheWeaponStore->createAndFireTempWeapon(d->m_deathWeapon, obj, obj->getPosition());
 		}
 	}
 }

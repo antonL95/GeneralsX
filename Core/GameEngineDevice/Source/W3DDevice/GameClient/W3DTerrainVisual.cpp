@@ -36,7 +36,6 @@
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
 #include "Common/MapReaderWriterInfo.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/TerrainTypes.h"
@@ -1408,8 +1407,7 @@ void W3DTerrainVisual::xfer( Xfer *xfer )
 
 	// version
 	XferVersion currentVersion = 3;
-	if (RetailFileLayers::enabled())
-		currentVersion = 4;
+	currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 

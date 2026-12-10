@@ -5,7 +5,6 @@
 #include "Common/AttributeModifierRules.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
@@ -116,7 +115,7 @@ void PickupStuffUpdate::xfer(Xfer* xfer) { UpdateModule::xfer(xfer); }
 void PickupStuffUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
-	if (RetailFileLayers::enabled() && getObject()->getAIUpdateInterface() &&
+	if (getObject()->getAIUpdateInterface() &&
 		getPickupStuffUpdateModuleData()->m_scanRange > 0.0f && friend_getNextCallFrame() == UPDATE_SLEEP_FOREVER)
 		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 }
@@ -132,7 +131,7 @@ UpdateSleepTime PickupStuffUpdate::update()
 	Object* self = getObject();
 	auto* ai = self->getAIUpdateInterface();
 	const auto* data = getPickupStuffUpdateModuleData();
-	if (!RetailFileLayers::enabled() || !ai || data->m_scanRange <= 0.0f)
+	if (!ai || data->m_scanRange <= 0.0f)
 		return UPDATE_SLEEP_FOREVER;
 
 	const auto interval = UPDATE_SLEEP(static_cast<UnsignedInt>(MAX(1.0f,
@@ -215,7 +214,7 @@ void CastleMemberBehavior::onModelConditionChanged(const ModelConditionFlags& pr
 
 CastleMemberBehavior* CastleMemberBehavior::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	static const NameKeyType key = NAMEKEY("CastleMemberBehavior");
 	for (BehaviorModule** module = object->getBehaviorModules(); *module; ++module)
@@ -273,8 +272,7 @@ void CastleMemberBehavior::xferRetailBlocks(Xfer* xfer, Bool present)
 void CastleMemberBehavior::crc(Xfer* xfer)
 {
 	BehaviorModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void CastleMemberBehavior::xfer(Xfer* xfer)
@@ -282,8 +280,7 @@ void CastleMemberBehavior::xfer(Xfer* xfer)
 	XferVersion version = 2;
 	xfer->xferVersion(&version, 2);
 	BehaviorModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void CastleMemberBehavior::loadPostProcess()
@@ -334,7 +331,7 @@ UpdateSleepTime HitReactionBehavior::update()
 		m_remaining = durations[index];
 		object->setModelConditionState(MODELCONDITION_HIT_REACTION);
 		object->setModelConditionState(levels[index]);
-		if (wasReacting && RetailFileLayers::enabled())
+		if (wasReacting)
 			if (Drawable* drawable = object->getDrawable())
 				drawable->requestRetailHitReactionRestart(TheGameLogic->getFrame());
 		if (data->m_hitsParalyze)
@@ -518,8 +515,6 @@ Bool warnCrushTargets(const Object* crusher, const CrushWarningModuleData& data,
 
 UpdateSleepTime HordeNotifyTargetsOfImminentProbableCrushingUpdate::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	const HordeContain* horde = HordeContain::get(getObject());
 	if (!horde)
 		return UPDATE_SLEEP_FOREVER;
@@ -543,8 +538,6 @@ UpdateSleepTime HordeNotifyTargetsOfImminentProbableCrushingUpdate::update()
 
 UpdateSleepTime NotifyTargetsOfImminentProbableCrushingUpdate::update()
 {
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 	CrushWarningTarget nearest;
 	UpdateSleepTime sleep;
 	warnCrushTargets(getObject(), *getCrushWarningModuleData(), nearest, sleep);
@@ -623,8 +616,6 @@ const StancesBehavior* StancesBehavior::findForUnit(const Object* obj)
 
 void StancesBehavior::onExplicitOrder(const Object* obj)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	if (StancesBehavior* stance = find(obj); stance && stance->getStance() == AttributeModifierRules::STANCE_HOLD_GROUND)
 		stance->setStance(AttributeModifierRules::STANCE_HOLD_GROUND_MOVING);
 }

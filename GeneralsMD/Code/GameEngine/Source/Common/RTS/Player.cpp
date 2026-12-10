@@ -67,7 +67,6 @@
 #include "Common/CommandPointRules.h"
 #include "GameLogic/LuaScriptEngine.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameClient/RetailEva.h"
@@ -457,7 +456,7 @@ void Player::init(const PlayerTemplate* pt)
 
 		m_handicap = *pt->getHandicap();
 
-		if (RetailFileLayers::enabled() && TheGameInfo && pt->isPlayableSide() &&
+		if (TheGameInfo && pt->isPlayableSide() &&
 			TheGameInfo->getRetailSkirmishRules().commandPointFactor > 0)
 			m_money.setStartingCash(TheGameInfo->getStartingCash().countMoney());
 		else if( m_money.countMoney() == 0 )
@@ -511,7 +510,7 @@ void Player::init(const PlayerTemplate* pt)
 	// reset rank info
 	resetRank();
 	m_heroRoster = HeroRoster::Roster();
-	if (PlayerTemplateRules::grantsInitialUpgrades(RetailFileLayers::enabled()) && pt && TheUpgradeCenter)
+	if (pt && TheUpgradeCenter)
 	{
 		for (const AsciiString& upgradeName : pt->getInitialUpgrades())
 		{
@@ -759,7 +758,6 @@ void Player::update()
 		}
 	}
 
-	if (RetailFileLayers::enabled())
 	{
 		std::vector<Object*> books;
 		collectRetailSpellBooks(books);
@@ -1707,11 +1705,11 @@ void Player::onStructureCreated( Object *builder, Object *structure )
 //-------------------------------------------------------------------------------------------------
 void Player::onStructureConstructionComplete( Object *builder, Object *structure, Bool isRebuild )
 {
-	if (RetailFileLayers::enabled() && !isRebuild)
+	if (!isRebuild)
 		if (auto* lua = LuaScriptEngine::active())
 			lua->dispatch(*structure, "OnBuildingComplete");
 
-	if (RetailFileLayers::enabled() && !isRebuild)
+	if (!isRebuild)
 		RetailEva::queue(this, "GenericBuildingComplete-Builder", structure->getPosition(),
 			builder ? RetailEva::Ping::Generic : RetailEva::Ping::None);
 
@@ -2578,20 +2576,8 @@ void Player::doBountyForKill(const Object* killer, const Object* victim)
 		getMoney()->deposit( bounty );
 		m_scoreKeeper.addMoneyEarned( bounty );
 
-		if (RetailFileLayers::enabled())
-		{
-			RetailWorldUI::showPayout(*victim, bounty, TRUE);
-			return;
-		}
-
-		//Display cash income floating over the recipient.
-		UnicodeString moneyString;
-		moneyString.format( TheGameText->fetch( "GUI:AddCash" ), bounty );
-		Coord3D pos;
-		pos.zero();
-		pos.add( *killer->getPosition() );
-		pos.z += 10.0f; //add a little z to make it show up above the unit.
-		TheGameLogic->addFloatingText( moneyString, pos, GameMakeColor( 255, 255, 0, 255 ) );
+		RetailWorldUI::showPayout(*victim, bounty, TRUE);
+		return;
 	}
 }
 
@@ -2603,7 +2589,7 @@ Bool Player::hasPrereqsForScience(ScienceType t) const
 
 Bool Player::usesRetailMultiplayerPowers() const
 {
-	return RetailFileLayers::enabled() && (TheGameInfo ||
+	return (TheGameInfo ||
 		(TheGameLogic && (TheGameLogic->isInMultiplayerGame() || TheGameLogic->isSimulatingSkirmishGame())));
 }
 
@@ -2614,7 +2600,7 @@ Int Player::getSciencePurchaseCost(ScienceType science) const
 
 Object* Player::getRetailSpellBook() const
 {
-	if (!RetailFileLayers::enabled() || !TheGameLogic || !getPlayerTemplate())
+	if (!TheGameLogic || !getPlayerTemplate())
 		return nullptr;
 	const AsciiString name = getPlayerTemplate()->getSpellBook(usesRetailMultiplayerPowers());
 	const auto matches = [this, &name](const Object* object)
@@ -2646,7 +2632,7 @@ Object* Player::getRetailSpellBook() const
 void Player::collectRetailSpellBooks(std::vector<Object*>& books) const
 {
 	books.clear();
-	if (!RetailFileLayers::enabled() || !getPlayerTemplate())
+	if (!getPlayerTemplate())
 		return;
 	const AsciiString name = getPlayerTemplate()->getSpellBook(usesRetailMultiplayerPowers());
 	for (PlayerTeamList::const_iterator it = m_playerTeamPrototypes.begin(); it != m_playerTeamPrototypes.end(); ++it)
@@ -2668,13 +2654,13 @@ void Player::collectRetailSpellBooks(std::vector<Object*>& books) const
 
 const CommandSet* Player::getRetailSpellStore() const
 {
-	return RetailFileLayers::enabled() && TheControlBar && getPlayerTemplate() ?
+	return TheControlBar && getPlayerTemplate() ?
 		TheControlBar->findCommandSet(getPlayerTemplate()->getPurchaseScienceCommandSet(usesRetailMultiplayerPowers())) : nullptr;
 }
 
 void Player::ensureRetailSpellBook(Bool restoringSave)
 {
-	if (!RetailFileLayers::enabled() || !isPlayableSide() || !m_defaultTeam || getRetailSpellBook())
+	if (!isPlayableSide() || !m_defaultTeam || getRetailSpellBook())
 		return;
 	const AsciiString name = getPlayerTemplate()->getSpellBook(usesRetailMultiplayerPowers());
 	const ThingTemplate* book = name.isNotEmpty() ? TheThingFactory->findTemplate(name, FALSE) : nullptr;
@@ -2700,7 +2686,7 @@ void Player::ensureRetailSpellBook(Bool restoringSave)
 
 static Bool usesCampaignRankThreshold()
 {
-	return RetailFileLayers::enabled() && TheGameLogic && !TheGameInfo &&
+	return TheGameLogic && !TheGameInfo &&
 		TheGameLogic->getGameMode() == GAME_SINGLE_PLAYER;
 }
 
@@ -2723,23 +2709,7 @@ static Int getRankCap(const Player* player)
 /// returns TRUE if the player gained/lost levels as a result.
 Bool Player::addSkillPoints(Int delta)
 {
-	if (RetailFileLayers::enabled())
-		return addAdjustedSkillPoints(static_cast<Int>(m_skillPointsModifier * INT_TO_REAL(delta)));
-
-	delta = REAL_TO_INT_CEIL(m_skillPointsModifier * INT_TO_REAL(delta));
-	if (delta == 0)
-		return FALSE;
-	const Int levelCap = min(TheGameLogic->getRankLevelLimit(), TheRankInfoStore->getRankLevelCount());
-	const Int pointCap = TheRankInfoStore->getRankInfo(levelCap)->m_skillPointsNeeded;
-	Bool levelGained = FALSE;
-	m_skillPoints = min( pointCap, (m_skillPoints + delta) );
-	while( m_skillPoints >= m_levelUp )
-	{
-		setRankLevel( m_rankLevel + 1 );
-		levelGained = TRUE;
-	}
-
-	return levelGained;
+	return addAdjustedSkillPoints(static_cast<Int>(m_skillPointsModifier * INT_TO_REAL(delta)));
 }
 
 Bool Player::addAdjustedSkillPoints(Int delta)
@@ -2788,23 +2758,6 @@ void Player::addRetailSkillPointsForDamage(const Object* source, const Object* v
 		FeatureFence::ScopedActor fenceActor(source ? source->getID() : INVALID_ID);
 		addAdjustedSkillPoints(points >= static_cast<Real>(INT_MAX) ? INT_MAX : static_cast<Int>(points));
 	}
-}
-
-//=============================================================================
-/// returns TRUE if the player gained/lost levels as a result.
-Bool Player::addSkillPointsForKill(const Object* killer, const Object* victim)
-{
-	if (!killer || !victim)
-		return false;
-
-	// srj sez: per dustin, no experience (et al) for killing things under construction.
-	if (victim->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
-		return false;
-
-	Int victimLevel = victim->getVeterancyLevel();
-	Int skillValue = victim->getTemplate()->getSkillPointValue(victimLevel);
-
-	return addSkillPoints(skillValue);
 }
 
 //=============================================================================
@@ -2985,8 +2938,7 @@ void Player::resetRank()
 	m_rankLevel = 1;
 	m_skillPoints = 0;
 	const RankInfo* nextRank = TheRankInfoStore->getRankInfo(m_rankLevel+1);
-	m_levelUp = !nextRank ? INT_MAX : RetailFileLayers::enabled() ?
-		nextRank->getSkillPointsNeeded(usesCampaignRankThreshold()) : nextRank->m_skillPointsNeeded;
+	m_levelUp = !nextRank ? INT_MAX : nextRank->getSkillPointsNeeded(usesCampaignRankThreshold());
 	m_levelDown = 0;
 	m_sciences.clear();
 	m_sciencePurchasePoints = getPlayerTemplate() ? getPlayerTemplate()->getIntrinsicSciencePurchasePoints() : 0;
@@ -3000,20 +2952,14 @@ void Player::resetRank()
 /// returns TRUE if rank level really changed.
 Bool Player::setRankLevel(Int newLevel)
 {
-	const Bool retail = RetailFileLayers::enabled();
 	if (newLevel < 1)
 		newLevel = 1;
 	else if (newLevel > TheRankInfoStore->getRankLevelCount())
 		newLevel = TheRankInfoStore->getRankLevelCount();
 
-	if (retail)
-	{
-		newLevel = min(newLevel, getRankCap(this));
-		if (newLevel < 1)
-			return FALSE;
-	}
-	else if (newLevel > TheGameLogic->getRankLevelLimit())
-		newLevel = TheGameLogic->getRankLevelLimit();
+	newLevel = min(newLevel, getRankCap(this));
+	if (newLevel < 1)
+		return FALSE;
 
 	if (newLevel == m_rankLevel)
 		return false;
@@ -3040,7 +2986,7 @@ Bool Player::setRankLevel(Int newLevel)
 			if (m_sciencePurchasePoints < 0)
 				m_sciencePurchasePoints = 0;
 
-			const Int threshold = retail ? rank->getSkillPointsNeeded(usesCampaignRankThreshold()) : rank->m_skillPointsNeeded;
+			const Int threshold = rank->getSkillPointsNeeded(usesCampaignRankThreshold());
 			if (m_skillPoints < threshold)
 				m_skillPoints = threshold;
 
@@ -3054,11 +3000,11 @@ Bool Player::setRankLevel(Int newLevel)
 	}
 
 	const RankInfo* nextRank = TheRankInfoStore->getRankInfo(newLevel + 1);
-	m_levelUp = !nextRank ? INT_MAX : retail ? nextRank->getSkillPointsNeeded(usesCampaignRankThreshold()) : nextRank->m_skillPointsNeeded;
+	m_levelUp = !nextRank ? INT_MAX : nextRank->getSkillPointsNeeded(usesCampaignRankThreshold());
 	m_rankLevel = newLevel;
 
 	DEBUG_ASSERTCRASH(m_skillPoints >= m_levelDown &&
-		((retail && m_levelUp == INT_MAX) || m_skillPoints < m_levelUp), ("hmm, wrong"));
+		((m_levelUp == INT_MAX) || m_skillPoints < m_levelUp), ("hmm, wrong"));
 	//DEBUG_LOG(("Rank %d, Skill %d, down %d, up %d",m_rankLevel,m_skillPoints, m_levelDown, m_levelUp));
 
 	if (TheControlBar != nullptr)
@@ -3401,7 +3347,7 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 
 	}
 
-	if (RetailFileLayers::enabled() && status == UPGRADE_STATUS_COMPLETE && !hasUpgradeComplete(upgradeTemplate))
+	if (status == UPGRADE_STATUS_COMPLETE && !hasUpgradeComplete(upgradeTemplate))
 		announceRetailUpgradeGain(*this, *upgradeTemplate);
 
 	// set the new status for the upgrade
@@ -4342,7 +4288,6 @@ void Player::crc( Xfer *xfer )
 
 	xfer->xferInt( &m_skillPoints );
 	xfer->xferInt( &m_sciencePurchasePoints );
-	if (RetailFileLayers::enabled())
 	{
 		HeroRoster::xferPlayer(this, xfer);
 		CreateAHeroSystem::xferPlayer(this, xfer);
@@ -4380,7 +4325,7 @@ void Player::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 15 : 8;
+	const XferVersion currentVersion = 15;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4916,7 +4861,7 @@ void Player::xfer( Xfer *xfer )
 
 	if (version >= 9)
 		HeroRoster::xferPlayer(this, xfer);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		m_heroRoster = HeroRoster::Roster();
 	if (version >= 10)
 		xferPowerProductionBonuses(xfer);
@@ -4945,14 +4890,13 @@ void Player::xfer( Xfer *xfer )
 	}
 	if (version >= 13)
 		CreateAHeroSystem::xferPlayer(this, xfer);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		CreateAHeroSystem::resetPlayer(m_playerIndex);
 	if (version >= 14)
 		xfer->xferBool(&m_logicalRetaliationModeEnabled);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		m_logicalRetaliationModeEnabled = FALSE;
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 15);
+	xferRetailBlocks(xfer, version >= 15);
 
 }
 
@@ -5017,7 +4961,6 @@ void Player::xferRetailBlocks(Xfer* xfer, Bool present)
 // ------------------------------------------------------------------------------------------------
 void Player::loadPostProcess()
 {
-	if (RetailFileLayers::enabled())
 	{
 		const RankInfo* next = m_rankLevel < TheRankInfoStore->getRankLevelCount() ?
 			TheRankInfoStore->getRankInfo(m_rankLevel + 1) : nullptr;
@@ -5053,7 +4996,7 @@ void Player::removeCommandPointUpgradeBonus(const void *source)
 
 Int Player::getCommandPointsUsed() const
 {
-	if (!RetailFileLayers::enabled() || !TheGameLogic)
+	if (!TheGameLogic)
 		return 0;
 	Int used = 0;
 	for (const Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
@@ -5085,8 +5028,6 @@ Int Player::getCommandPointsTotal(Int *maximum) const
 {
 	if (maximum)
 		*maximum = 0;
-	if (!RetailFileLayers::enabled())
-		return 0;
 	if (m_hasCommandPointOverride)
 	{
 		if (maximum)
@@ -5170,7 +5111,7 @@ Int Player::getCommandPointsTotal(Int *maximum) const
 
 Bool Player::hasEnoughCommandPoints(const ThingTemplate *whatToBuild) const
 {
-	if (!RetailFileLayers::enabled() || !whatToBuild)
+	if (!whatToBuild)
 		return TRUE;
 	const Int cost = whatToBuild->getRotWKObjectData().commandPoints;
 	return CommandPointRules::canAffordCommandPoints(

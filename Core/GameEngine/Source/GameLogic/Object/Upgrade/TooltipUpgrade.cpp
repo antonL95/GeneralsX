@@ -3,7 +3,6 @@
 #include "GameLogic/Module/TooltipUpgrade.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Object.h"
 
 void TooltipUpgradeModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -22,7 +21,7 @@ TooltipUpgrade::~TooltipUpgrade() = default;
 
 const TooltipUpgradeModuleData* TooltipUpgrade::activeLabels(const Object& object)
 {
-	if (!RetailFileLayers::enabled() || !object.areModulesReady())
+	if (!object.areModulesReady())
 		return nullptr;
 
 	static const NameKeyType key = NAMEKEY("TooltipUpgrade");

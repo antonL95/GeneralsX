@@ -33,7 +33,6 @@
 
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPower.h"
 #include "GameClient/ControlBar.h"
 
@@ -47,16 +46,11 @@ void INI::parseCommandButtonDefinition( INI *ini )
 
 static void parseCommandButtonFields(INI* ini, CommandButton* button)
 {
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		MultiIniFieldParse fields;
 		fields.add(button->getFieldParse());
 		fields.add(CommandButton::getRetailFieldParse());
 		ini->initFromINIMulti(button, fields);
-	}
-	else
-	{
-		ini->initFromINI(button, button->getFieldParse());
 	}
 }
 

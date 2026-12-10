@@ -47,7 +47,6 @@
 #include <d3dx8core.h>
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
 
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/TerrainVisual.h"
@@ -107,9 +106,7 @@ const Vector3 AXIS_ROTATION	= Vector3(DEG_TO_RADF(7.5f),DEG_TO_RADF(15.0f),DEG_T
 ************************************************************************************************/
 static float cameraShakeRandom(float lo, float hi)
 {
-	if (!RetailFileLayers::enabled())
-		return WWMath::Random_Float(lo, hi);
-	const ScopedVisualRandom random(TRUE);
+	const ScopedVisualRandom random;
 	return GameClientRandomValueReal(lo, hi);
 }
 

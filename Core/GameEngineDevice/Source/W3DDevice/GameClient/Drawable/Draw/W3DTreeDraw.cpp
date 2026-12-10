@@ -36,7 +36,6 @@
 #include "Common/Thing.h"
 #include "Common/INIAudit.h"
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "Common/GameLOD.h"
@@ -111,7 +110,6 @@ void W3DTreeDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -142,14 +140,11 @@ W3DTreeDraw::W3DTreeDraw( Thing *thing, const ModuleData* moduleData ) : DrawMod
 //-------------------------------------------------------------------------------------------------
 W3DTreeDraw::~W3DTreeDraw()
 {
-	if (!RetailFileLayers::enabled())
-		addToTreeBuffer();
 }
 
 const W3DTreeDrawModuleData* W3DTreeDraw::getMapDrawData(const ThingTemplate& thing)
 {
-	if (!RetailFileLayers::enabled() ||
-		(!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
+	if ((!thing.isKindOf(KINDOF_TREE) && !thing.isKindOf(KINDOF_SHRUB) && !thing.isKindOf(KINDOF_OPTIMIZED_PROP)))
 		return nullptr;
 
 	const ModuleInfo& modules = thing.getDrawModuleInfo();

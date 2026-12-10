@@ -36,7 +36,6 @@
 #include "Common/BuildAssistant.h"
 #include "Common/GlobalData.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailEconomyRules.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "Common/ThingTemplate.h"
@@ -256,7 +255,7 @@ void BuildAssistant::update()
 				// 0 is the init, and means you have no override.  We would be marked unsellable if someone wanted us to not sell
 				if( obj->getTemplate()->getRefundValue() != 0 )
 					sellValue = obj->getTemplate()->getRefundValue();
-				else if (RetailFileLayers::enabled() && obj->getConstructionCostPaid() >= 0)
+				else if (obj->getConstructionCostPaid() >= 0)
 					sellValue = RetailEconomy::scaleMoney(obj->getConstructionCostPaid(),
 						RetailEconomy::fixedRate(TheGlobalData->m_sellPercentage), RetailEconomy::Rounding::Down);
 				else
@@ -331,7 +330,7 @@ void BuildAssistant::xferTheSellList( Xfer *xfer )
 
 static Bool clearsSiteOnArrival( Object *constructorObject, const ThingTemplate *what )
 {
-	if( !RetailFileLayers::enabled() || !isDozer( constructorObject ) || TheBuildAssistant->isLineBuildTemplate( what ) )
+	if( !isDozer( constructorObject ) || TheBuildAssistant->isLineBuildTemplate( what ) )
 		return FALSE;
 
 	const AIUpdateInterface *ai = constructorObject->getAIUpdateInterface();
@@ -415,7 +414,7 @@ Object *BuildAssistant::buildObjectNow( Object *constructorObject, const ThingTe
 
 		if( ai )
 		{
-			if (queued && RetailFileLayers::enabled() && !ai->getWorkerAIInterface())
+			if (queued && !ai->getWorkerAIInterface())
 				if (auto* dozer = static_cast<DozerAIUpdate*>(constructorObject->findUpdateModule(NAMEKEY("DozerAIUpdate"))))
 					return dozer->queueConstruction(what, pos, angle, owningPlayer);
 			ai->aiIdle(CMD_FROM_AI); // stop any current behavior.
@@ -751,7 +750,7 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 				builderObject->getControllingPlayer()->getPlayerIndex() ) )
 		return LBC_OBJECTS_IN_THE_WAY;
 
-	if (RetailFileLayers::enabled() && BitIsSet(options, NO_OBJECT_OVERLAP) &&
+	if (BitIsSet(options, NO_OBJECT_OVERLAP) &&
 		(!constructionSite || constructionSite->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION)))
 	{
 		SimpleObjectIterator* nearby = nullptr;
@@ -840,9 +839,6 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 			if (onlyCheckEnemies && builderObject && rel != ENEMIES)
 				continue;
 		}
-
-		if (!RetailFileLayers::enabled() && builderObject && them->getShroudedStatus(builderObject->getControllingPlayer()->getPlayerIndex()) >= OBJECTSHROUD_FOGGED)
-			return LBC_SHROUD;
 
 		// an immobile object may obstruct our building depending on flags.
 		if( them->isKindOf( KINDOF_IMMOBILE ) )
@@ -997,13 +993,9 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 
 		// an immobile object will obstruct our building no matter what team it's on
 		if ( them->isKindOf( KINDOF_IMMOBILE ) )	{
-			Bool shrouded = !RetailFileLayers::enabled() && builderObject && them->getShroudedStatus(builderObject->getControllingPlayer()->getPlayerIndex()) >= OBJECTSHROUD_FOGGED;
 			/* Check for overlap of my exit rectangle to his geom info. */
 			if (checkMyExit && ThePartitionManager->geomCollidesWithGeom(them->getPosition(), hisBounds, them->getOrientation(),
 				&myExitPos, myGeom, angle)) {
-				if (shrouded)
-					return LBC_SHROUD;
-				
 				if( !BitIsSet( options, SUPPRESS_BUILD_BIBS ) )
 					TheTerrainVisual->addFactionBib(them, true);
 				return LBC_OBJECTS_IN_THE_WAY;
@@ -1011,9 +1003,6 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 			// Check for overlap of his exit rectangle with my geom info
 			if (checkHisExit && ThePartitionManager->geomCollidesWithGeom(&hisExitPos, hisGeom, them->getOrientation(),
 					worldPos, myBounds, angle)) {
-				if (shrouded)
-					return LBC_SHROUD;
-				
 				if( !BitIsSet( options, SUPPRESS_BUILD_BIBS ) )
 					TheTerrainVisual->addFactionBib(them, true);
 				return LBC_OBJECTS_IN_THE_WAY;
@@ -1021,9 +1010,6 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 			// Check both exit rectangles together.
 			if (checkMyExit&&checkHisExit&&ThePartitionManager->geomCollidesWithGeom(&hisExitPos, hisGeom, them->getOrientation(),
 					&myExitPos, myGeom, angle)) {
-				if (shrouded)
-					return LBC_SHROUD;
-				
 				if( !BitIsSet( options, SUPPRESS_BUILD_BIBS ) )
 					TheTerrainVisual->addFactionBib(them, true);
 				return LBC_OBJECTS_IN_THE_WAY;
@@ -1057,21 +1043,6 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 
 	// check shroud level
 	// This should be the first check, since returning other errors for shrouded areas could be used to game the system
-	if( !RetailFileLayers::enabled() && BitIsSet( options, SHROUD_REVEALED ) )
-	{
-		{
-			Int x, y;
-			ThePartitionManager->worldToCell(worldPos->x, worldPos->y, &x, &y);
-			Int playerIndex = -1;
-			if (builderObject && builderObject->getControllingPlayer())
-				playerIndex = builderObject->getControllingPlayer()->getPlayerIndex();
-			DEBUG_ASSERTCRASH(playerIndex >= 0, ("isLocationLegalToBuild() needs a builderObject with a team to check for shroud"));
-			if( ThePartitionManager->getShroudStatusForPlayer(playerIndex, x, y) != CELLSHROUD_CLEAR )
-			{
-				return LBC_SHROUD;
-			}
-		}
-	}
 
 	//
 	// if NO_OBJECT_OVERLAP is set, we are not allowed to construct 'build' if it would overlap
@@ -1133,7 +1104,7 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 	if( BitIsSet( options, CLEAR_PATH ) && builderObject && !builderObject->isKindOf( KINDOF_IMMOBILE ) )
 	{
 		Bool checkPath = TRUE;
-		if( RetailFileLayers::enabled() && builderObject->getControllingPlayer() )
+		if( builderObject->getControllingPlayer() )
 		{
 			Int x, y;
 			ThePartitionManager->worldToCell(worldPos->x, worldPos->y, &x, &y);
@@ -1387,10 +1358,7 @@ Bool BuildAssistant::isPossibleToMakeUnit( Object *builder, const ThingTemplate 
 		return FALSE;
 
 	// get the command set for the producer object
-	const Bool retail = RetailFileLayers::enabled();
-	const CommandSet *commandSet = retail
-		? (TheRetailCommandCatalog ? TheRetailCommandCatalog->findCommandSet(builder->getCommandSetString()) : nullptr)
-		: TheControlBar->findCommandSet(builder->getCommandSetString());
+	const CommandSet *commandSet = (TheRetailCommandCatalog ? TheRetailCommandCatalog->findCommandSet(builder->getCommandSetString()) : nullptr);
 
 	// if no command set we cannot build anything
 	if( commandSet == nullptr )
@@ -1411,7 +1379,7 @@ Bool BuildAssistant::isPossibleToMakeUnit( Object *builder, const ThingTemplate 
 	//
 	const CommandButton *commandButton;
 	const CommandButton *foundCommand = nullptr;
-	const Int commandCount = retail ? (Int)CommandButtonRules::RETAIL_COMMANDS_PER_SET : (Int)MAX_COMMANDS_PER_SET;
+	const Int commandCount = (Int)CommandButtonRules::RETAIL_COMMANDS_PER_SET;
 	Int i;
 	for( i = 0; i < commandCount; i++ )
 	{
@@ -1421,12 +1389,12 @@ Bool BuildAssistant::isPossibleToMakeUnit( Object *builder, const ThingTemplate 
 		if( commandButton &&
 				(commandButton->getCommandType() == GUI_COMMAND_UNIT_BUILD || commandButton->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT) &&
 				commandButton->getThingTemplate() && commandButton->getThingTemplate()->isEquivalentTo(whatToBuild) &&
-				(!retail || (commandButton->getRequiredRank() <= builder->getExperienceTracker()->getRank() &&
+				((commandButton->getRequiredRank() <= builder->getExperienceTracker()->getRank() &&
 					HeroRoster::buttonUpgradesMet(commandButton, builder->getControllingPlayer(), builder))) )
 			foundCommand = commandButton;
 
 	}
-	if( foundCommand == nullptr && retail &&
+	if( foundCommand == nullptr &&
 			HeroRoster::isReviveTemplateInSet( commandSet, builder->getControllingPlayer(), builder, whatToBuild ) )
 		return builder->getControllingPlayer()->canBuild( whatToBuild );
 
@@ -1436,7 +1404,7 @@ Bool BuildAssistant::isPossibleToMakeUnit( Object *builder, const ThingTemplate 
 	// make sure that the player can actually make this unit by checking prereqs and such
 	Player *player = builder->getControllingPlayer();
 	const ThingTemplate* commandTemplate = foundCommand->getThingTemplate();
-	if( player->canBuild( retail ? whatToBuild : commandTemplate ) == FALSE )
+	if( player->canBuild( whatToBuild ) == FALSE )
 		return FALSE;
 
 	// all is well
@@ -1477,7 +1445,7 @@ CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *w
   if ( player && !player->canBuildMoreOfType( whatToBuild ) )
     return CANMAKE_MAXED_OUT_FOR_PLAYER;
 
-	const Bool rosterHero = RetailFileLayers::enabled() && HeroRoster::findIndex( player, whatToBuild ) >= 0;
+	const Bool rosterHero = HeroRoster::findIndex( player, whatToBuild ) >= 0;
 	if( rosterHero )
 	{
 		const Int heroIndex = HeroRoster::findIndex( player, whatToBuild );
@@ -1513,7 +1481,7 @@ CanMakeType BuildAssistant::canMakeUnit( Object *builder, const ThingTemplate *w
 	else if( !canAffordConstruction( builder, whatToBuild, whatToBuild->calcCostToBuild( player ), allowReplacement ) )
 		return CANMAKE_NO_MONEY;
 
-	if (RetailFileLayers::enabled() && !player->hasEnoughCommandPoints(whatToBuild))
+	if (!player->hasEnoughCommandPoints(whatToBuild))
 		return CANMAKE_NO_COMMAND_POINTS;
 
 	// get the command set for the producer object
@@ -1562,12 +1530,6 @@ template<typename Visit>
 static void visitClearanceGeometry(const ThingTemplate& definition, const Coord3D& position, Real angle,
 	const Object* site, const GeometryInfo& legacyShape, const Visit& visit)
 {
-	if (!RetailFileLayers::enabled())
-	{
-		visit(position, legacyShape);
-		return;
-	}
-
 	std::vector<GeometryUpgrade::CollisionPart> parts;
 	if (site && GeometryUpgrade::collectCollisionParts(*site, parts))
 	{
@@ -1599,7 +1561,6 @@ static void visitClearanceGeometry(const ThingTemplate& definition, const Coord3
 void BuildAssistant::clearRemovableForConstruction( const ThingTemplate *whatToBuild,
 	const Coord3D *pos, Real angle, const Object* constructionSite )
 {
-	const Bool retail = RetailFileLayers::enabled();
 	visitClearanceGeometry(*whatToBuild, *pos, angle, constructionSite, whatToBuild->getTemplateGeometryInfo(),
 		[&](const Coord3D& center, const GeometryInfo& shape)
 	{
@@ -1607,13 +1568,12 @@ void BuildAssistant::clearRemovableForConstruction( const ThingTemplate *whatToB
 		MemoryPoolObjectHolder hold(iter);
 		for (Object* them = iter->first(); them; them = iter->next())
 		{
-			if (them == constructionSite || (retail && (them->isDestroyed() || them->isKindOf(KINDOF_INERT) || isPartOfConstructionSite(them, constructionSite))))
+			if (them == constructionSite || ((them->isDestroyed() || them->isKindOf(KINDOF_INERT) || isPartOfConstructionSite(them, constructionSite))))
 				continue;
 			if (isRemovableForConstruction(them) && !them->isKindOf(KINDOF_ALWAYS_SELECTABLE))
 				TheGameLogic->destroyObject(them);
 		}
-		if (retail)
-			TheTerrainLogic->clearMapTreesForConstruction(center, shape, angle);
+		TheTerrainLogic->clearMapTreesForConstruction(center, shape, angle);
 		TheTerrainVisual->removeTreesAndPropsForConstruction(&center, shape, angle);
 	});
 }
@@ -1653,14 +1613,11 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 		gi = whatToBuild->getTemplateGeometryInfo();
 	}
 	Bool anyUnmovables = false;
-	const Bool retail = RetailFileLayers::enabled();
-	Real radius = retail ? 0.0f :
-		WWMath::SqrtOrigin(WWMath::PowOrigin(gi.getMajorRadius(), 2) + WWMath::PowOrigin(gi.getMinorRadius(), 2)) * 1.4f;
+	Real radius = 0.0f;
 	std::vector<Object*> obstacles;
 	std::set<ObjectID> seen;
 	visitClearanceGeometry(*whatToBuild, *pos, angle, constructionSite, gi, [&](const Coord3D& center, const GeometryInfo& shape)
 	{
-		if (retail)
 		{
 			const Real dx = center.x - pos->x;
 			const Real dy = center.y - pos->y;
@@ -1669,12 +1626,11 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 		ObjectIterator* iter = ThePartitionManager->iteratePotentialCollisions(&center, shape, angle);
 		MemoryPoolObjectHolder hold(iter);
 		for (Object* them = iter->first(); them; them = iter->next())
-			if (!retail || seen.insert(them->getID()).second)
+			if (seen.insert(them->getID()).second)
 				obstacles.push_back(them);
 	});
 
-	if (retail)
-		std::sort(obstacles.begin(), obstacles.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
+	std::sort(obstacles.begin(), obstacles.end(), [](const Object* a, const Object* b) { return a->getID() < b->getID(); });
 	for (Object* them : obstacles)
 	{
 		//ignore land mines, cluster mines and demo traps, since you can build on them
@@ -1706,9 +1662,7 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 				{
 					// Vary the distance to move between one half the diameter of the building (roughly)
 					// and 1.5 times the diameter of the building
-					Real variedRadius = retail
-						? GameLogicRandomValueReal(1.0f, 1.5f) * radius + them->getGeometryInfo().getBoundingCircleRadius()
-						: GameLogicRandomValueReal(0.5f, 1.5f) * radius;
+					Real variedRadius = GameLogicRandomValueReal(1.0f, 1.5f) * radius + them->getGeometryInfo().getBoundingCircleRadius();
 
 					Coord3D destPos;
 					Real dir = GameLogicRandomValueReal(-PI, PI);

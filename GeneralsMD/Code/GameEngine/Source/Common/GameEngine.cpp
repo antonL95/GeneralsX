@@ -340,7 +340,7 @@ void initSubsystem(
 	const char* path2 = nullptr)
 {
 	sysref = sys;
-	if (sys && (path1 || path2) && RetailFileLayers::enabled() && RetailINIStartup::hasSubsystem(name.str()))
+	if (sys && (path1 || path2) && RetailINIStartup::hasSubsystem(name.str()))
 	{
 		TheSubsystemList->initSubsystem(sys, nullptr, nullptr, pXfer, name);
 		RetailINIStartup::loadSubsystem(name.str(), pXfer);
@@ -547,6 +547,12 @@ Bool GameEngine::isGameHalted()
  */
 void GameEngine::init()
 {
+	if (RetailFileLayers::baseDirectory().isEmpty())
+	{
+		fprintf(stderr, "-bfme2 <install folder> is required\n");
+		exit(1);
+	}
+
 	try {
 		//create an INI object to use for loading stuff
 		INI ini;
@@ -649,9 +655,7 @@ void GameEngine::init()
 
 		CommandLine::parseCommandLineForModInit();
 		TheArchiveFileSystem->loadMods();
-		const Bool retailINI = RetailFileLayers::enabled();
-		if (retailINI)
-			RetailINIStartup::loadLegend();
+		RetailINIStartup::loadLegend();
 
 		DEBUG_ASSERTCRASH(TheWritableGlobalData,("TheWritableGlobalData expected to be created"));
 
@@ -731,9 +735,8 @@ void GameEngine::init()
 	};
 
 	const char* const gameDataPath = "Data\\INI\\GameData.ini";
-	const bool hasLooseGameData = retailINI ? TheFileSystem->doesFileExist(gameDataPath) :
-		TheLocalFileSystem->doesFileExist(gameDataPath) || RetailFileLayers::hasLooseOverride(gameDataPath);
-	if (retailINI && RetailINIStartup::hasSubsystem("TheWritableGlobalData"))
+	const bool hasLooseGameData = TheFileSystem->doesFileExist(gameDataPath);
+	if (RetailINIStartup::hasSubsystem("TheWritableGlobalData"))
 	{
 		initSubsystem(TheWritableGlobalData, "TheWritableGlobalData", TheWritableGlobalData, nullptr);
 		bool appliedSagePatch = false;
@@ -759,13 +762,10 @@ void GameEngine::init()
 			ini.load(gameDataPath, INI_LOAD_OVERWRITE, nullptr);
 	}
 	TheFileSystem->mountRetailMod();
-	if (retailINI)
-	{
-		RetailINIStartup::loadFile("Data\\INI\\Default\\Water.ini", &xferCRC);
-		RetailINIStartup::loadFile("Data\\INI\\Water.ini", &xferCRC);
-		RetailTerrainFire::loadVisualSettings(&xferCRC);
-		RetailINIStartup::loadEnvironment();
-	}
+	RetailINIStartup::loadFile("Data\\INI\\Default\\Water.ini", &xferCRC);
+	RetailINIStartup::loadFile("Data\\INI\\Water.ini", &xferCRC);
+	RetailTerrainFire::loadVisualSettings(&xferCRC);
+	RetailINIStartup::loadEnvironment();
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -784,8 +784,7 @@ void GameEngine::init()
 
 		// special-case: parse command-line parameters after loading global data
 		CommandLine::parseCommandLineForEngineInit();
-		if (RetailFileLayers::enabled())
-			TheWritableGlobalData->m_viewportHeightScale = 1.0f;
+		TheWritableGlobalData->m_viewportHeightScale = 1.0f;
 
 		// doesn't require resets so just create a single instance here.
 		TheGameLODManager = MSGNEW("GameEngineSubsystem") GameLODManager;
@@ -798,15 +797,6 @@ void GameEngine::init()
 		}
 
 		// read the water settings from INI (must do prior to initing GameClient, apparently)
-		if (!retailINI)
-		{
-			ini.loadFileDirectory("Data\\INI\\Default\\Water", INI_LOAD_OVERWRITE, &xferCRC);
-			ini.loadFileDirectory("Data\\INI\\Water", INI_LOAD_OVERWRITE, &xferCRC);
-			ini.loadFileDirectory("Data\\INI\\Default\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
-			ini.loadFileDirectory("Data\\INI\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
-		}
-
-
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -828,17 +818,13 @@ void GameEngine::init()
 			if (!TheAudio->isMusicAlreadyLoaded())
 				setQuitting(TRUE);
 		};
-		if (retailINI)
-			initLanguage();
+		initLanguage();
 		initSubsystem(TheGameText, "TheGameText", CreateGameTextInterface(), nullptr);
 		updateWindowTitle();
-		if (retailINI)
-		{
-			RetailINIStartup::loadSubsystem("TheGameText");
-			initAudio();
-			RetailEva::load();
-			RetailLargeGroupAudio::load();
-		}
+		RetailINIStartup::loadSubsystem("TheGameText");
+		initAudio();
+		RetailEva::load();
+		RetailLargeGroupAudio::load();
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -848,26 +834,21 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
 		initSubsystem(TheScienceStore,"TheScienceStore", MSGNEW("GameEngineSubsystem") ScienceStore(), &xferCRC, "Data\\INI\\Default\\Science", "Data\\INI\\Science");
-		if (retailINI)
-			initSubsystem(TheUpgradeCenter,"TheUpgradeCenter", MSGNEW("GameEngineSubsystem") UpgradeCenter, &xferCRC, "Data\\INI\\Default\\Upgrade", "Data\\INI\\Upgrade");
+		initSubsystem(TheUpgradeCenter,"TheUpgradeCenter", MSGNEW("GameEngineSubsystem") UpgradeCenter, &xferCRC, "Data\\INI\\Default\\Upgrade", "Data\\INI\\Upgrade");
 		initSubsystem(TheMultiplayerSettings,"TheMultiplayerSettings", MSGNEW("GameEngineSubsystem") MultiplayerSettings(), &xferCRC, "Data\\INI\\Default\\Multiplayer", "Data\\INI\\Multiplayer");
 		initSubsystem(TheTerrainTypes,"TheTerrainTypes", MSGNEW("GameEngineSubsystem") TerrainTypeCollection(), &xferCRC, "Data\\INI\\Default\\Terrain", "Data\\INI\\Terrain");
 		initSubsystem(TheTerrainRoads,"TheTerrainRoads", MSGNEW("GameEngineSubsystem") TerrainRoadCollection(), &xferCRC, "Data\\INI\\Default\\Roads", "Data\\INI\\Roads");
-		if (retailINI && !RetailINIStartup::loadSubsystem("TheGlobalWeatherSystem", &xferCRC))
+		if (!RetailINIStartup::loadSubsystem("TheGlobalWeatherSystem", &xferCRC))
 		{
 			ini.loadFileDirectory("Data\\INI\\Default\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
 			ini.loadFileDirectory("Data\\INI\\Weather", INI_LOAD_OVERWRITE, &xferCRC);
 		}
-		if (!retailINI)
-			initLanguage();
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
 	snprintf(Buf, ARRAY_SIZE(Buf), "----------------------------------------------------------------------------After TheGlobalLanguageData = %f seconds", ((double)(endTime64-startTime64)/(double)(freq64)));
   startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
 	DEBUG_LOG(("%s", Buf));////////////////////////////////////////////////////////////////////////////
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
-		if (!retailINI)
-			initAudio();
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -884,8 +865,7 @@ void GameEngine::init()
 		initSubsystem(TheSidesList,"TheSidesList", MSGNEW("GameEngineSubsystem") SidesList(), nullptr);
 		initSubsystem(TheCaveSystem,"TheCaveSystem", MSGNEW("GameEngineSubsystem") CaveSystem(), nullptr);
 		initSubsystem(TheRankInfoStore,"TheRankInfoStore", MSGNEW("GameEngineSubsystem") RankInfoStore(), &xferCRC, nullptr, "Data\\INI\\Rank");
-		if (retailINI)
-			RetailINIStartup::loadSubsystem("ThePlayerAITypeSet", &xferCRC, "PlayerAIType", BfmeMapScripts::parsePlayerAIType);
+		RetailINIStartup::loadSubsystem("ThePlayerAITypeSet", &xferCRC, "PlayerAIType", BfmeMapScripts::parsePlayerAIType);
 		initSubsystem(ThePlayerTemplateStore,"ThePlayerTemplateStore", MSGNEW("GameEngineSubsystem") PlayerTemplateStore(), &xferCRC, "Data\\INI\\Default\\PlayerTemplate", "Data\\INI\\PlayerTemplate");
 		initSubsystem(TheParticleSystemManager,"TheParticleSystemManager", createParticleSystemManager(TheGlobalData->m_headless), nullptr);
 
@@ -935,38 +915,32 @@ void GameEngine::init()
 
 
 
-		if (retailINI)
-		{
-			RetailClientAudio::loadCrowdResponses();
-			for (const char* name : {
-				"TheLivingWorldAutoResolveArmorStore",
-				"TheLivingWorldAutoResolveWeaponStore",
-				"TheLivingWorldAutoResolveBodyStore",
-				"TheLivingWorldAutoResolveLeadershipStore",
-				"TheLivingWorldAutoResolveCombatChainStore",
-				"TheLivingWorldAutoResolveHandicapStore",
-				"TheMissionObjectiveTracker"})
-				RetailINIStartup::preprocessSubsystem(name);
-			EmotionTrackerUpdate::clearEmotionNuggets();
-			if (!RetailINIStartup::loadSubsystem("TheEmotionSystem", &xferCRC))
-				RetailINIStartup::loadFile("Data\\INI\\Emotions.ini", &xferCRC);
-		}
+		RetailClientAudio::loadCrowdResponses();
+		for (const char* name : {
+			"TheLivingWorldAutoResolveArmorStore",
+			"TheLivingWorldAutoResolveWeaponStore",
+			"TheLivingWorldAutoResolveBodyStore",
+			"TheLivingWorldAutoResolveLeadershipStore",
+			"TheLivingWorldAutoResolveCombatChainStore",
+			"TheLivingWorldAutoResolveHandicapStore",
+			"TheMissionObjectiveTracker"})
+			RetailINIStartup::preprocessSubsystem(name);
+		EmotionTrackerUpdate::clearEmotionNuggets();
+		if (!RetailINIStartup::loadSubsystem("TheEmotionSystem", &xferCRC))
+			RetailINIStartup::loadFile("Data\\INI\\Emotions.ini", &xferCRC);
 		initSubsystem(TheThingFactory,"TheThingFactory", createThingFactory(), &xferCRC, "Data\\INI\\Default\\Object", "Data\\INI\\Object");
-		if (retailINI)
-		{
-			initSubsystem(TheAttributeModifierStore, "TheAttributeModifierStore", MSGNEW("GameEngineSubsystem") AttributeModifierStore(), nullptr);
-			RetailINIStartup::loadFile("Data\\INI\\Stances.ini", &xferCRC);
-			RetailINIStartup::loadFile("Data\\INI\\FormationAssistant.ini", &xferCRC);
-			RetailINIStartup::preprocessSubsystem("TheLightPointSystem");
-			ExperienceLevelStore::load();
-			for (const char* name : {
-				"TheLivingWorldPlayerTemplateStore",
-				"TheLivingWorldAITemplateStore",
-				"TheLivingWorldRegionEffectsManagerStore",
-				"TheLivingWorldManager",
-				"TheLivingWorldLogic"})
-				RetailINIStartup::preprocessSubsystem(name);
-		}
+		initSubsystem(TheAttributeModifierStore, "TheAttributeModifierStore", MSGNEW("GameEngineSubsystem") AttributeModifierStore(), nullptr);
+		RetailINIStartup::loadFile("Data\\INI\\Stances.ini", &xferCRC);
+		RetailINIStartup::loadFile("Data\\INI\\FormationAssistant.ini", &xferCRC);
+		RetailINIStartup::preprocessSubsystem("TheLightPointSystem");
+		ExperienceLevelStore::load();
+		for (const char* name : {
+			"TheLivingWorldPlayerTemplateStore",
+			"TheLivingWorldAITemplateStore",
+			"TheLivingWorldRegionEffectsManagerStore",
+			"TheLivingWorldManager",
+			"TheLivingWorldLogic"})
+			RetailINIStartup::preprocessSubsystem(name);
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
 	GetPrecisionTimer(&endTime64);//////////////////////////////////////////////////////////////////
@@ -976,22 +950,10 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
 		TheNameKeyGenerator->dumpIfRequested("thingFactory");
-		if (!retailINI)
-			initSubsystem(TheUpgradeCenter,"TheUpgradeCenter", MSGNEW("GameEngineSubsystem") UpgradeCenter, &xferCRC, "Data\\INI\\Default\\Upgrade", "Data\\INI\\Upgrade");
 		if (m_luaScriptEngine && !m_luaScriptEngine->load(xferCRC))
 			m_luaScriptEngine.reset();
-		if (retailINI || INIAudit::isEnabled())
-		{
-			if (!retailINI)
-			{
-				RetailEva::load();
-				RetailLargeGroupAudio::load();
-				CreateAHeroSystem::load();
-			}
-			RetailNotification::load();
-		}
-		if (RetailFileLayers::enabled())
-			initSubsystem(TheRetailCommandCatalog, "TheRetailCommandCatalog", NEW CommandCatalog, nullptr);
+		RetailNotification::load();
+		initSubsystem(TheRetailCommandCatalog, "TheRetailCommandCatalog", NEW CommandCatalog, nullptr);
 		initSubsystem(TheGameClient,"TheGameClient", createGameClient(), nullptr);
 		TheNameKeyGenerator->dumpIfRequested("gameClient");
 
@@ -1011,18 +973,13 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
 
-		if (retailINI)
-			RetailINIStartup::preprocessSubsystem("TheLinearCampaignManager");
+		RetailINIStartup::preprocessSubsystem("TheLinearCampaignManager");
 		initSubsystem(TheAI,"TheAI", MSGNEW("GameEngineSubsystem") AI(), &xferCRC, "Data\\INI\\Default\\AIData", "Data\\INI\\AIData");
-		if (retailINI)
-		{
-			if (!RetailINIStartup::loadSubsystem("TheAttributeModifierStore", &xferCRC))
-				ini.loadFileDirectory("Data\\INI\\AttributeModifier", INI_LOAD_OVERWRITE, &xferCRC);
-			TheAttributeModifierStore->markDefaults();
-		}
+		if (!RetailINIStartup::loadSubsystem("TheAttributeModifierStore", &xferCRC))
+			ini.loadFileDirectory("Data\\INI\\AttributeModifier", INI_LOAD_OVERWRITE, &xferCRC);
+		TheAttributeModifierStore->markDefaults();
 		initSubsystem(TheGameLogic,"TheGameLogic", createGameLogic(), nullptr);
-		if (retailINI)
-			RetailINIStartup::loadSubsystem("TheScriptEngine", &xferCRC);
+		RetailINIStartup::loadSubsystem("TheScriptEngine", &xferCRC);
 		initSubsystem(TheTeamFactory,"TheTeamFactory", MSGNEW("GameEngineSubsystem") TeamFactory(), nullptr);
 		initSubsystem(TheCrateSystem,"TheCrateSystem", MSGNEW("GameEngineSubsystem") CrateSystem(), &xferCRC, "Data\\INI\\Default\\Crate", "Data\\INI\\Crate");
 		initSubsystem(ThePlayerList,"ThePlayerList", MSGNEW("GameEngineSubsystem") PlayerList(), nullptr);
@@ -1040,7 +997,7 @@ void GameEngine::init()
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 
 
-		if (retailINI && RetailINIStartup::hasSubsystem("TheMetaMap"))
+		if (RetailINIStartup::hasSubsystem("TheMetaMap"))
 		{
 			initSubsystem(TheMetaMap,"TheMetaMap", MSGNEW("GameEngineSubsystem") MetaMap(), nullptr);
 			RetailINIStartup::loadFile("CommandMap.ini");
@@ -1049,8 +1006,6 @@ void GameEngine::init()
 		else
 		{
 			AsciiString fname = "CommandMap";
-			if (!retailINI)
-				fname.format("Data\\%s\\CommandMap", GetRegistryLanguage().str());
 			initSubsystem(TheMetaMap,"TheMetaMap", MSGNEW("GameEngineSubsystem") MetaMap(), nullptr, fname.str(), "Data\\INI\\CommandMap");
 		}
 
@@ -1066,17 +1021,14 @@ void GameEngine::init()
 		TheMetaMap->generateMetaMap();
 		TheMetaMap->verifyMetaMap();
 
-		if (retailINI)
-		{
-			CreateAHeroSystem::loadHouseColors();
-			for (const char* name : {
-				"TheMeshInstancingManager",
-				"TheLivingWorldCampaignManager"})
-				RetailINIStartup::preprocessSubsystem(name);
-			TheGameLogic->getRetailVictorySystem().loadSettings(&xferCRC);
-			RetailTerrainFire::loadLogicSettings(&xferCRC);
-			AISkirmishPlayer::loadRetailData();
-		}
+		CreateAHeroSystem::loadHouseColors();
+		for (const char* name : {
+			"TheMeshInstancingManager",
+			"TheLivingWorldCampaignManager"})
+			RetailINIStartup::preprocessSubsystem(name);
+		TheGameLogic->getRetailVictorySystem().loadSettings(&xferCRC);
+		RetailTerrainFire::loadLogicSettings(&xferCRC);
+		AISkirmishPlayer::loadRetailData();
 
 		initSubsystem(TheActionManager,"TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
 		//initSubsystem((CComObject<WebBrowser> *)TheWebBrowser,"(CComObject<WebBrowser> *)TheWebBrowser", (CComObject<WebBrowser> *)createWebBrowser(), nullptr);
@@ -1085,17 +1037,14 @@ void GameEngine::init()
 
 		// Create the interface for sending game results
 		initSubsystem(TheGameResultsQueue,"TheGameResultsQueue", GameResultsInterface::createNewGameResultsInterface(), nullptr);
-		if (retailINI)
-		{
-			RetailINIStartup::preprocessSubsystem("TheLivingWorldBuildingTemplateStore");
-			CreateAHeroSystem::load();
-			for (const char* name : {
-				"TheScoredKillEvaAnnouncerController",
-				"TheLivingWorldAutoResolveReinforcementScheduleStore",
-				"TheLivingWorldAutoResolveResourceBonusScheduleStore",
-				"TheLivingWorldAutoResolveSciencePurchasePointBonusScheduleStore"})
-				RetailINIStartup::preprocessSubsystem(name);
-		}
+		RetailINIStartup::preprocessSubsystem("TheLivingWorldBuildingTemplateStore");
+		CreateAHeroSystem::load();
+		for (const char* name : {
+			"TheScoredKillEvaAnnouncerController",
+			"TheLivingWorldAutoResolveReinforcementScheduleStore",
+			"TheLivingWorldAutoResolveResourceBonusScheduleStore",
+			"TheLivingWorldAutoResolveSciencePurchasePointBonusScheduleStore"})
+			RetailINIStartup::preprocessSubsystem(name);
 
 
 	#ifdef DUMP_PERF_STATS///////////////////////////////////////////////////////////////////////////
@@ -1134,7 +1083,7 @@ void GameEngine::init()
 			std::_Exit(0);
 		runCrcHarnessIfRequested();
 
-		if (RetailFileLayers::enabled() && TheGlobalData->m_headless && !INIAudit::isEnabled() && !UiTest::isActive() &&
+		if (TheGlobalData->m_headless && !INIAudit::isEnabled() && !UiTest::isActive() &&
 			!TheGlobalData->m_buildMapCache && TheGlobalData->m_initialFile.isEmpty() &&
 			TheGlobalData->m_loadSaveGame.isEmpty() && TheGlobalData->m_loadReplayGame.isEmpty() &&
 			TheGlobalData->m_simulateReplays.empty())
@@ -1148,7 +1097,7 @@ void GameEngine::init()
 		{
 			TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
 		}
-		if (RetailFileLayers::enabled() && !TheGlobalData->m_headless &&
+		if (!TheGlobalData->m_headless &&
 			TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= BaseFps)
 		{
 			const Int displayHz = TheDisplay ? TheDisplay->getDisplayRefreshRate() : 0;
@@ -1214,9 +1163,8 @@ void GameEngine::init()
 
 			if (fname.endsWithNoCase(".map"))
 			{
-				const Bool retail = RetailFileLayers::enabled();
-				const MapMetaData* map = retail ? TheMapCache->ensureRetailLaunchMap(TheGlobalData->m_initialFile) : nullptr;
-				if (retail && !map)
+				const MapMetaData* map = TheMapCache->ensureRetailLaunchMap(TheGlobalData->m_initialFile);
+				if (!map)
 				{
 					std::fputs("Rejected retail map path. Choose a map in the user or install Maps folder.\n", stderr);
 					TheWritableGlobalData->m_initialFile.clear();

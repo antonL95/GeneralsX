@@ -15,7 +15,6 @@
 #include "Common/GameUtility.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/LargeGroupAudioKey.h"
@@ -696,7 +695,7 @@ void parseUnusedKeys(INI* ini)
 
 void update()
 {
-	if (!RetailFileLayers::enabled() || maps.empty() || !TheGameClient || !TheGameLogic || !TheTerrainLogic)
+	if (maps.empty() || !TheGameClient || !TheGameLogic || !TheTerrainLogic)
 		return;
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	if (frame == lastFrame)

@@ -43,7 +43,6 @@
 #include "Common/RandomValue.h"
 #include "Common/GlobalData.h"
 #include "Common/ResourceGatheringManager.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Upgrade.h"
 
 #include "GameClient/Drawable.h"
@@ -258,7 +257,7 @@ UpdateSleepTime WorkerAIUpdate::update()
 	// extend the normal AI system
 	AIUpdateInterface::update();
 
-	if (RetailFileLayers::enabled() && getWorkerAIUpdateModuleData()->m_harvestTrees && updateRetailHarvest())
+	if (getWorkerAIUpdateModuleData()->m_harvestTrees && updateRetailHarvest())
 		return UPDATE_SLEEP_NONE;
 
 	// do nothing if we're dead
@@ -357,7 +356,7 @@ Object *WorkerAIUpdate::construct( const ThingTemplate *what,
 		Bool dozerIsAI = owningPlayer->getPlayerType() == PLAYER_COMPUTER;
 		if( dozerIsAI )
 		{
-			if (RetailFileLayers::enabled() && TheBuildAssistant->canMakeUnit(getObject(), what) != CANMAKE_OK)
+			if (TheBuildAssistant->canMakeUnit(getObject(), what) != CANMAKE_OK)
 				return nullptr;
 
 			// validate the the position to build at is valid
@@ -409,8 +408,7 @@ Object *WorkerAIUpdate::construct( const ThingTemplate *what,
 		Money *money = owningPlayer->getMoney();
 
 		const UnsignedInt paid = money->withdraw(what->calcCostToBuild(owningPlayer));
-		if (RetailFileLayers::enabled())
-			obj->setConstructionCostPaid(paid);
+		obj->setConstructionCostPaid(paid);
 
 	}
 
@@ -1049,7 +1047,7 @@ void WorkerAIUpdate::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
-	if (RetailFileLayers::enabled() && getWorkerAIUpdateModuleData()->m_harvestTrees && parms->m_cmdSource == CMD_FROM_PLAYER)
+	if (getWorkerAIUpdateModuleData()->m_harvestTrees && parms->m_cmdSource == CMD_FROM_PLAYER)
 		stopRetailHarvest();
 
 	// create our machines if they don't yet exist
@@ -1066,7 +1064,7 @@ void WorkerAIUpdate::aiDoCommand(const AICommandParms* parms)
 			if( getCurrentTask() == DOZER_TASK_INVALID )
 				aiIdle( CMD_FROM_AI );
 
-			const Bool powerOrder = RetailFileLayers::enabled() && parms->m_intValue != 0;
+			const Bool powerOrder = parms->m_intValue != 0;
 			const Bool allowed = powerOrder
 				? RepairSpecialPower::canRepairTarget(getObject(), parms->m_obj, parms->m_cmdSource)
 				: TheActionManager->canRepairObject(getObject(), parms->m_obj, parms->m_cmdSource);
@@ -1488,7 +1486,7 @@ void WorkerAIUpdate::crc( Xfer *xfer )
 {
 	// extend base class
 	AIUpdateInterface::crc(xfer);
-	if (RetailFileLayers::enabled() && getWorkerAIUpdateModuleData()->m_harvestTrees)
+	if (getWorkerAIUpdateModuleData()->m_harvestTrees)
 	{
 		xfer->xferInt(&m_numberBoxes);
 		xferRetailHarvest(xfer, TRUE);
@@ -1505,7 +1503,7 @@ void WorkerAIUpdate::crc( Xfer *xfer )
 void WorkerAIUpdate::xfer( Xfer *xfer )
 {
 	XferVersion currentVersion = 1;
-	if (RetailFileLayers::enabled() && getWorkerAIUpdateModuleData()->m_harvestTrees)
+	if (getWorkerAIUpdateModuleData()->m_harvestTrees)
 		currentVersion = 4;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );

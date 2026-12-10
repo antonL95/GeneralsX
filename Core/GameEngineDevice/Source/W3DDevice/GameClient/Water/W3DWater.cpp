@@ -58,7 +58,6 @@
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "Common/GameLOD.h"
 
@@ -1442,7 +1441,7 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		renderMirror(cam, m_level);	//generate texture containing reflected scene
 	}
 
-	const Bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
+	const Bool retailReflectionEnabled = !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
 	if (m_waterType != WATER_TYPE_0_TRANSLUCENT || !m_pReflectionTexture || !m_pReflectionZTexture ||
 		(TheGlobalData && !TheGlobalData->isWaterReflections()) || !retailReflectionEnabled)
 	{
@@ -1453,7 +1452,7 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		return;
 	}
 
-	const Real expectedLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+	const Real expectedLevel = (TheWaterTransparency)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
@@ -1485,7 +1484,7 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 			continue;
 
 		if (!waterInView)
-			m_reflectionLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+			m_reflectionLevel = (TheWaterTransparency)
 				? TheWaterTransparency->m_reflectionPlaneZ
 				: pTrig->getPoint(0)->z;
 		waterInView = TRUE;
@@ -1591,12 +1590,12 @@ void WaterRenderObjClass::prepareReflectionObjects(CameraClass *cam)
 		return;
 	}
 
-	const Bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
+	const Bool retailReflectionEnabled = !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
 	if (m_waterType != WATER_TYPE_0_TRANSLUCENT || !m_pReflectionTexture || !m_pReflectionZTexture ||
 		(TheGlobalData && !TheGlobalData->isWaterReflections()) || !retailReflectionEnabled)
 		return;
 
-	const Real expectedLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+	const Real expectedLevel = (TheWaterTransparency)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
@@ -1619,7 +1618,7 @@ void WaterRenderObjClass::prepareReflectionObjects(CameraClass *cam)
 			continue;
 
 		if (!waterInView)
-			reflectionLevel = (RetailFileLayers::enabled() && TheWaterTransparency)
+			reflectionLevel = (TheWaterTransparency)
 				? TheWaterTransparency->m_reflectionPlaneZ
 				: pTrig->getPoint(0)->z;
 		waterInView = TRUE;
@@ -1676,7 +1675,7 @@ void WaterRenderObjClass::renderMirror(CameraClass *cam, Real level)
 		return;
 	}
 	Matrix3D	OldCameraMatrix=cam->Get_Transform();
-	const bool layerReflection = m_layerWater && m_layerWater->Wants_Reflection() &&
+	const bool layerReflection = m_layerWater &&
 		m_waterType == WATER_TYPE_0_TRANSLUCENT && cam->Get_Projection_Type() == CameraClass::PERSPECTIVE;
 	RetailFX::ReflectionCamera layerCamera{};
 	if (layerReflection)
@@ -3280,7 +3279,7 @@ void WaterRenderObjClass::drawReflection(Int triangleCount, Int vertexCount,
 	const std::uint16_t *layerIndices, std::size_t layerIndexCount)
 {
 	if ((TheGlobalData && !TheGlobalData->isWaterReflections()) ||
-		(RetailFileLayers::enabled() && TheWaterTransparency && !TheWaterTransparency->m_reflectionOn))
+		(TheWaterTransparency && !TheWaterTransparency->m_reflectionOn))
 		return;
 
 	// GeneralsX @bugfix fbraz3 09/10/2026 Translucent water reflections are only computed for WATER_TYPE_0_TRANSLUCENT.
@@ -3334,7 +3333,7 @@ void WaterRenderObjClass::drawReflection(Int triangleCount, Int vertexCount,
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT3 | D3DTTFF_PROJECTED);
 
-	const Real darkening = RetailFileLayers::enabled() ? WATER_REFLECTION_STRENGTH * 0.25f : WATER_REFLECTION_STRENGTH;
+	const Real darkening = WATER_REFLECTION_STRENGTH * 0.25f;
 	Vector4 strength(darkening, darkening, darkening, WATER_REFLECTION_STRENGTH);
 	if (m_layerWater && m_layerWater->Has_Reflection_Source() &&
 		layerPositions && layerPositionCount > 0 && layerIndices && layerIndexCount > 0)

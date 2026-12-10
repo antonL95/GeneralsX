@@ -40,7 +40,6 @@
 #include "Common/MapObject.h"
 #include "Common/ModuleFactory.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -385,7 +384,6 @@ Object *ThingFactory::newObjectFromExactTemplate( const ThingTemplate *tmplate, 
 	auto* lua = LuaScriptEngine::active();
 	if (!TheGameState || !TheGameState->isInLoadGame())
 	{
-		if (RetailFileLayers::enabled())
 		{
 			const Player* controller = obj->getControllingPlayer();
 			obj->getExperienceTracker()->setVeterancyLevel(controller->getProductionVeterancyLevel(obj->getTemplate()->getName()), FALSE);

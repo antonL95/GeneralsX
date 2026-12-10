@@ -58,7 +58,6 @@
 #include "Common/Upgrade.h"
 #include "Common/StatsCollector.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/FileSystem.h"
 #include "GameClient/RetailEva.h"
 
@@ -163,7 +162,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 	// to see the never-finished code to check all locomotor sets, see past revs of GUICommandTranslator.cpp -MDC
 
 	const LocomotorTemplate* rallyLocomotor = TheLocomotorStore->findLocomotorTemplate(
-		NAMEKEY( RetailFileLayers::enabled() ? "HumanLocomotor" : "BasicHumanLocomotor" ) );
+		NAMEKEY( "HumanLocomotor" ) );
 	LocomotorSet locomotorSet;
 	if( rallyLocomotor )
 		locomotorSet.addLocomotor( rallyLocomotor );
@@ -271,10 +270,9 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 	}
 
 	const Bool showEndScreen = !isInShellGame() && showScoreScreen && !TheGlobalData->m_headless;
-	const Bool retail = RetailFileLayers::enabled();
 	const Bool showScore = showEndScreen &&
-		(!retail || TheFileSystem->doesFileExist("Window\\Menus\\ScoreScreen.wnd"));
-	const Bool showRetailResults = showEndScreen && retail && !showScore &&
+		(TheFileSystem->doesFileExist("Window\\Menus\\ScoreScreen.wnd"));
+	const Bool showRetailResults = showEndScreen && !showScore &&
 		(isInSkirmishGame() || isInMultiplayerGame()) &&
 		TheGlobalData->m_initialFile.isEmpty() && !m_quitToDesktopAfterMatch;
 	RetailMatchResults retailResults;
@@ -331,7 +329,7 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 
 	setClearingGameData( FALSE );
 
-	if (showEndScreen && retail && !showScore && !TheGameEngine->getQuitting() &&
+	if (showEndScreen && !showScore && !TheGameEngine->getQuitting() &&
 		(!showRetailResults || !showRetailMatchResults(std::move(retailResults))))
 		TheShell->showShell(TRUE);
 }
@@ -511,7 +509,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 		case GameMessage::MSG_RETAIL_BLOODTHIRSTY:
 		{
-			if (!RetailFileLayers::enabled() || !TheRetailCommandCatalog || msg->getArgumentCount() != 3 ||
+			if (!TheRetailCommandCatalog || msg->getArgumentCount() != 3 ||
 				msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID ||
 				msg->getArgumentDataType(1) != ARGUMENTDATATYPE_OBJECTID ||
 				msg->getArgumentDataType(2) != ARGUMENTDATATYPE_INTEGER)
@@ -590,7 +588,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 		case GameMessage::MSG_DO_SPELLBOOK_SPECIAL_POWER:
 		{
-			if (!RetailFileLayers::enabled() || !TheControlBar || !msgPlayer ||
+			if (!TheControlBar || !msgPlayer ||
 				msg->getArgumentCount() != 3 ||
 				msg->getArgumentDataType(0) != ARGUMENTDATATYPE_INTEGER ||
 				msg->getArgumentDataType(1) != ARGUMENTDATATYPE_LOCATION ||
@@ -619,7 +617,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 		case GameMessage::MSG_RETAIL_HORDE_COMMAND:
 		{
-			if (!RetailFileLayers::enabled() || !currentlySelectedGroup || !TheRetailCommandCatalog ||
+			if (!currentlySelectedGroup || !TheRetailCommandCatalog ||
 				msg->getArgumentCount() != 3 ||
 				msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID ||
 				msg->getArgumentDataType(1) != ARGUMENTDATATYPE_INTEGER ||
@@ -927,7 +925,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 		case GameMessage::MSG_RETAIL_WALL_SPAN:
 		{
-			if (!RetailFileLayers::enabled() || msg->getArgumentCount() != 4)
+			if (msg->getArgumentCount() != 4)
 				break;
 			Object* source = findObjectByID(msg->getArgument(0)->objectID);
 			const WallHubBehavior* hub = WallHubBehavior::find(source, msg->getArgument(2)->integer);
@@ -938,13 +936,13 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		}
 		case GameMessage::MSG_RETAIL_CANCEL_WALL_SPAN:
 		{
-			if (RetailFileLayers::enabled() && msg->getArgumentCount() == 1)
+			if (msg->getArgumentCount() == 1)
 				WallHubBehavior::cancelSpan(findObjectByID(msg->getArgument(0)->objectID), getMessagePlayer(msg));
 			break;
 		}
 		case GameMessage::MSG_RETAIL_CASTLE_UNPACK:
 		{
-			if (RetailFileLayers::enabled() && msg->getArgumentCount() == 1)
+			if (msg->getArgumentCount() == 1)
 			{
 				if (auto* castle = CastleBehavior::find(findObjectByID(msg->getArgument(0)->objectID)))
 					castle->orderUnpack(getMessagePlayer(msg));
@@ -954,7 +952,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 
 		case GameMessage::MSG_RETAIL_GATE:
 		{
-			if (!RetailFileLayers::enabled() || msg->getArgumentCount() != 2)
+			if (msg->getArgumentCount() != 2)
 				break;
 			Object* source = findObjectByID(msg->getArgument(0)->objectID);
 			if (!source || source->getControllingPlayer() != getMessagePlayer(msg) ||
@@ -1213,7 +1211,7 @@ bool GameLogic::onClearGameData(GameMessage *msg, AIGroupPtr &currentlySelectedG
 		currentlySelectedGroup->removeAll();
 	}
 	currentlySelectedGroup = nullptr;
-	const Bool leaveRetailMatch = RetailFileLayers::enabled() && msg->getArgumentCount() == 1 &&
+	const Bool leaveRetailMatch = msg->getArgumentCount() == 1 &&
 		msg->getArgumentDataType(0) == ARGUMENTDATATYPE_BOOLEAN && msg->getArgument(0)->boolean;
 	if (leaveRetailMatch)
 	{
@@ -1494,7 +1492,6 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-		if (RetailFileLayers::enabled())
 		{
 			const Player* owner = getMessagePlayer(msg);
 			const UnsignedInt castOptions = owner && source == owner->getRetailSpellBook()
@@ -1504,19 +1501,11 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 			if (button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER)
 				runRetailButtonTriggers({source->getID()}, button, RETAIL_POWER_NONE, nullptr, nullptr);
 		}
-		else
-		{
-			AIGroupPtr theGroup = TheAI->createGroup();
-			theGroup->add(source);
-			theGroup->groupDoSpecialPower( specialPowerID, options );
-			theGroup->removeAll();
-		}
 	}
 	else
 	{
 		if( currentlySelectedGroup )
 		{
-			if (RetailFileLayers::enabled())
 			{
 				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
 				const std::vector<ObjectID> casters(memberIDs.begin(), memberIDs.end());
@@ -1531,10 +1520,6 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 				if (button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER)
 					runRetailButtonTriggers(casters, button, RETAIL_POWER_NONE, nullptr, nullptr);
 			}
-			else
-			{
-				currentlySelectedGroup->groupDoSpecialPower( specialPowerID, options );
-			}
 		}
 	}
 
@@ -1543,14 +1528,13 @@ bool GameLogic::onDoSpecialPower(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 
 bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
-	const Bool retail = RetailFileLayers::enabled();
 	const Int argumentCount = msg->getArgumentCount();
-	if (retail && (argumentCount < 5 || argumentCount > 7))
+	if ((argumentCount < 5 || argumentCount > 7))
 		return false;
-	const Bool hasAngle = retail ? msg->getArgumentDataType(2) == ARGUMENTDATATYPE_REAL : argumentCount >= 6;
+	const Bool hasAngle = msg->getArgumentDataType(2) == ARGUMENTDATATYPE_REAL;
 	const Int baseArguments = hasAngle ? 6 : 5;
-	const Bool hasSlot = retail && argumentCount == baseArguments + 1;
-	if (retail && argumentCount != baseArguments &&
+	const Bool hasSlot = argumentCount == baseArguments + 1;
+	if (argumentCount != baseArguments &&
 		(!hasSlot || msg->getArgumentDataType(baseArguments) != ARGUMENTDATATYPE_INTEGER))
 		return false;
 	Int argumentIndex = 0;
@@ -1606,33 +1590,18 @@ bool GameLogic::onDoSpecialPowerAtLocation(MAYBE_UNUSED GameMessage *msg, AIGrou
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-		if (retail)
-		{
-			castRetail(source);
-			runTriggers();
-		}
-		else
-		{
-			AIGroupPtr theGroup = TheAI->createGroup();
-			theGroup->add(source);
-			theGroup->groupDoSpecialPowerAtLocation( specialPowerID, &targetCoord, angle, objectInWay, options );
-			theGroup->removeAll();
-		}
+		castRetail(source);
+		runTriggers();
 	}
 	else
 	{
 		if( currentlySelectedGroup )
 		{
-			if (retail)
 			{
 				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
 				for (const ObjectID id : memberIDs)
 					castRetail(findObjectByID(id));
 				runTriggers();
-			}
-			else
-			{
-				currentlySelectedGroup->groupDoSpecialPowerAtLocation( specialPowerID, &targetCoord, angle, objectInWay, options );
 			}
 		}
 	}
@@ -1703,33 +1672,18 @@ bool GameLogic::onDoSpecialPowerAtObject(MAYBE_UNUSED GameMessage *msg, AIGroupP
 					source->getControllingPlayer()->getPlayerDisplayName().str()) );
 			return false;
 		}
-		if (RetailFileLayers::enabled())
-		{
-			executeRetailPower(source, specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
-		}
-		else
-		{
-			AIGroupPtr theGroup = TheAI->createGroup();
-			theGroup->add(source);
-			theGroup->groupDoSpecialPowerAtObject( specialPowerID, target, options );
-			theGroup->removeAll();
-		}
+		executeRetailPower(source, specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
 	}
 	else
 	{
 		if( currentlySelectedGroup )
 		{
-			if (RetailFileLayers::enabled())
 			{
 				const VecObjectID memberIDs = currentlySelectedGroup->getAllIDs();
 				for (const ObjectID id : memberIDs)
 				{
 					executeRetailPower(findObjectByID(id), specialPowerID, RETAIL_POWER_OBJECT, target, target->getPosition(), INVALID_ANGLE, nullptr, options);
 				}
-			}
-			else
-			{
-				currentlySelectedGroup->groupDoSpecialPowerAtObject( specialPowerID, target, options );
 			}
 		}
 	}
@@ -1948,7 +1902,7 @@ bool GameLogic::onExit(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelec
 	if( objectContainingExiter == nullptr )
 		return false;
 
-	if (RetailFileLayers::enabled() && !CommandButton::hasValidRetailContainer(objectContainingExiter))
+	if (!CommandButton::hasValidRetailContainer(objectContainingExiter))
 		return false;
 
 	// sanity, the player must actually control this object
@@ -2063,7 +2017,7 @@ bool GameLogic::onDoRepair(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlyS
 	if (msg->getArgumentCount() < 1 || msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID)
 		return false;
 	Object *repairTarget = findObjectByID( msg->getArgument( 0 )->objectID );
-	if (RetailFileLayers::enabled() && msg->getArgumentCount() == 2 &&
+	if (msg->getArgumentCount() == 2 &&
 		msg->getArgumentDataType(1) == ARGUMENTDATATYPE_INTEGER &&
 		msg->getArgument(1)->integer == GUI_COMMAND_START_SELF_REPAIR)
 	{
@@ -2221,7 +2175,7 @@ bool GameLogic::onQueueUpgrade(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curren
 
 	if (currentlySelectedGroup)
 	{
-		if (RetailFileLayers::enabled() && TheRetailCommandCatalog)
+		if (TheRetailCommandCatalog)
 		{
 			Bool anyAllowed = FALSE;
 			AIGroupPtr allowedGroup = TheAI->createGroup();
@@ -2361,7 +2315,7 @@ bool GameLogic::onDozerConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curr
 	Player *builderPlayer = constructorObject->getControllingPlayer();
 	const UnsignedInt cost = static_cast<UnsignedInt>( std::max( 0, place->calcCostToBuild( builderPlayer ) ) );
 	const Bool single = msg->getType() == GameMessage::MSG_DOZER_CONSTRUCT;
-	const Bool queued = single && RetailFileLayers::enabled() && msg->getArgumentCount() == 4 &&
+	const Bool queued = single && msg->getArgumentCount() == 4 &&
 		msg->getArgumentDataType(3) == ARGUMENTDATATYPE_BOOLEAN && msg->getArgument(3)->boolean;
 	const Bool affordable = TheBuildAssistant->canAffordConstruction( constructorObject, place, cost, single && !queued );
 
@@ -2422,7 +2376,7 @@ bool GameLogic::onDozerCancelConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr
 
 	// get the building to cancel construction on
 	Object *building = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
-	if( building == nullptr || (RetailFileLayers::enabled() && building->isDestroyed()) )
+	if( building == nullptr || (building->isDestroyed()) )
 		return false;
 
 	// the player sending this message must actually control this building
@@ -2437,15 +2391,11 @@ bool GameLogic::onDozerCancelConstruct(MAYBE_UNUSED GameMessage *msg, AIGroupPtr
 	if( !building->testStatus(OBJECT_STATUS_RECONSTRUCTING))
 	{
 		Money *money = msgPlayer->getMoney();
-		UnsignedInt amount = RetailFileLayers::enabled() ? GettingBuiltBehavior::constructionRefund(*building, *msgPlayer) :
-			building->getTemplate()->calcCostToBuild(msgPlayer);
+		UnsignedInt amount = GettingBuiltBehavior::constructionRefund(*building, *msgPlayer);
 		money->deposit( amount, TRUE, FALSE );
 	}
 
-	if (RetailFileLayers::enabled())
-		TheGameLogic->destroyObject(building);
-	else
-		building->kill();
+	TheGameLogic->destroyObject(building);
 
 	return true;
 }
@@ -2475,7 +2425,7 @@ bool GameLogic::onCreateSelectedGroup(MAYBE_UNUSED GameMessage *msg)
 	Bool firstObject = TRUE;
 	Bool isPointClick = FALSE;
 	Int argEnd = msg->getArgumentCount();
-	if (RetailFileLayers::enabled() && msg->getType() == GameMessage::MSG_CREATE_SELECTED_GROUP &&
+	if (msg->getType() == GameMessage::MSG_CREATE_SELECTED_GROUP &&
 		argEnd >= 3 && msg->getArgumentDataType(argEnd - 1) == ARGUMENTDATATYPE_BOOLEAN)
 	{
 		isPointClick = msg->getArgument(argEnd - 1)->boolean;
@@ -2580,17 +2530,8 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 			sound.setPosition(&pos);
 			TheGameLogic->playSound(sound);
 
-			if (RetailFileLayers::enabled())
-			{
-				TheGameLogic->createRadarEvent(*object->getPosition(), RADAR_EVENT_RETAIL_INFORMATION);
-				RetailEva::queue(ThePlayerList->getLocalPlayer(), "BeaconDetected", object->getPosition());
-			}
-			else
-			{
-				TheGameLogic->createRadarEvent(*object->getPosition(), RADAR_EVENT_INFORMATION);
-				if (ThePlayerList->getLocalPlayer()->getRelationship(msgPlayer->getDefaultTeam()) == ALLIES)
-					TheGameLogic->setEvaShouldPlay(EVA_BeaconDetected);
-			}
+			TheGameLogic->createRadarEvent(*object->getPosition(), RADAR_EVENT_RETAIL_INFORMATION);
+			RetailEva::queue(ThePlayerList->getLocalPlayer(), "BeaconDetected", object->getPosition());
 
 			TheGameLogic->markControlBarDirty();
 		}
@@ -2913,7 +2854,6 @@ bool GameLogic::onPurchaseScience(MAYBE_UNUSED GameMessage *msg)
 	if( science == SCIENCE_INVALID )
 		return false;
 
-	if (RetailFileLayers::enabled())
 	{
 		const CommandSet* store = msgPlayer->getRetailSpellStore();
 		if (!store || !msgPlayer->isCapableOfPurchasingScience(science))

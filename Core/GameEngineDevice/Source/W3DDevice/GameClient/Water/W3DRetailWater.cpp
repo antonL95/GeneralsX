@@ -4,7 +4,6 @@
 
 #include "Common/GlobalData.h"
 #include "Common/GameLOD.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Water.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -350,7 +349,7 @@ void RetailFX::LiveWater::Prepare_Standing(int polygonId, StandingVariant varian
 	if (needsReflection)
 	{
 		Ensure_Reflection_Copy();
-		reflection = RetailFileLayers::enabled() ? m_reflection.Current() : m_reflection.For_Plane(plane);
+		reflection = m_reflection.Current();
 		if (!reflection || reflection.value == scene.color.value || reflection.value == scene.resolved.value)
 			return refuse("reflection-unavailable");
 	}
@@ -519,11 +518,6 @@ void RetailFX::LiveWater::Draw_Reflection_Overlay(std::span<const std::array<flo
 			m_frame, error.empty() ? "draw" : error.c_str());
 }
 
-bool RetailFX::LiveWater::Wants_Reflection() const
-{
-	return RetailFileLayers::enabled();
-}
-
 void RetailFX::LiveWater::Reflect(const ReflectionCamera &camera, float plane, const std::array<float, 4> &bounds, int size,
 	const std::function<bool(const ReflectedSceneView &)> &drawWorld)
 {
@@ -673,8 +667,6 @@ void WaterRenderObjClass::loadRetailStandingWater(void *device)
 
 void WaterRenderObjClass::prepareRetailWater()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return;
@@ -732,13 +724,13 @@ void WaterRenderObjClass::prepareRetailWater()
 
 void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
 {
-	if (!m_layerWater || !m_layerWater->Wants_Reflection() || !TheTerrainRenderObject)
+	if (!m_layerWater || !TheTerrainRenderObject)
 		return;
 	auto *shroud = TheTerrainRenderObject->getShroud();
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!TheTerrainRenderObject->getMap() || !shroud || !device)
 		return;
-	const bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
+	const bool retailReflectionEnabled = !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
 	const bool reflectionAvailable = m_retailReflectionSourceValid && m_layerWater->Has_Reflection_Source() &&
 		retailReflectionEnabled && TheGlobalData && TheGlobalData->isWaterReflections();
 	for (const auto *polygon = PolygonTrigger::getFirstPolygonTrigger(); polygon; polygon = polygon->getNext())
@@ -752,8 +744,7 @@ void WaterRenderObjClass::prepareLayerStandingWater(const W3DLayerScene &scene)
 				continue;
 			const bool usePca = runtime.pcaPass && material->pca && useUltraWater();
 			const bool useFull = runtime.fullPass && material->material.technique == 1;
-			const bool reflectionPlaneMatches = RetailFileLayers::enabled() || m_reflectionLevel == static_cast<Real>(polygon->getPoint(0)->z);
-			const bool hasReflection = reflectionAvailable && reflectionPlaneMatches;
+			const bool hasReflection = reflectionAvailable;
 			const RetailFX::NativePass *chosenPass = nullptr;
 			RetailFX::LiveWater::StandingVariant variant = RetailFX::LiveWater::StandingVariant::Plain;
 			bool needsReflection = false;
@@ -933,7 +924,7 @@ bool WaterRenderObjClass::drawRetailRiverWater(const PolygonTrigger &polygon, Re
 
 bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 {
-	if (!RetailFileLayers::enabled() || !TheTerrainRenderObject)
+	if (!TheTerrainRenderObject)
 		return false;
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
@@ -951,13 +942,12 @@ bool WaterRenderObjClass::drawRetailStandingWater(const PolygonTrigger &polygon)
 	auto &water = *material;
 	const bool usePca = runtime.pcaPass && water.pca && useUltraWater();
 	const bool useFull = runtime.fullPass && water.material.technique == 1;
-	const bool retailReflectionEnabled = !RetailFileLayers::enabled() || !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
-	const bool reflectionPlaneMatches = RetailFileLayers::enabled() || m_reflectionLevel == static_cast<Real>(polygon.getPoint(0)->z);
+	const bool retailReflectionEnabled = !TheWaterTransparency || TheWaterTransparency->m_reflectionOn;
 	const bool useLayerPca = RetailFX::Standing_Water_Uses_Pca(usePca,
 		m_layerWater && m_layerWater->Has_Reflection_Source(), m_retailReflectionSourceValid,
-		reflectionPlaneMatches, retailReflectionEnabled, TheGlobalData && TheGlobalData->isWaterReflections());
+		retailReflectionEnabled, TheGlobalData && TheGlobalData->isWaterReflections());
 	void *reflection = nullptr;
-	if ((useFull || usePca) && m_retailReflectionSourceValid && reflectionPlaneMatches &&
+	if ((useFull || usePca) && m_retailReflectionSourceValid &&
 		retailReflectionEnabled && TheGlobalData && TheGlobalData->isWaterReflections())
 	{
 		if (runtime.reflectionRevision != m_reflectionRevision)

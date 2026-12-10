@@ -50,7 +50,6 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/MessageStream.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/WindowXlat.h"
@@ -96,7 +95,7 @@ static GameWindowMessage rawMouseToWindowMessage( const GameMessage *msg )
 
 		// ------------------------------------------------------------------------
 		case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK:
-			gwm = RetailFileLayers::enabled() ? GWM_LEFT_DOUBLE_CLICK : GWM_LEFT_DOWN;
+			gwm = GWM_LEFT_DOUBLE_CLICK;
 			break;
 
 		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN:
@@ -177,8 +176,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 	Bool forceKeepMessage = FALSE;
 	WinInputReturnCode returnCode = WIN_INPUT_NOT_USED;
 	const Bool retailEscape = (msg->getType() == GameMessage::MSG_RAW_KEY_DOWN ||
-		msg->getType() == GameMessage::MSG_RAW_KEY_UP) && msg->getArgument(0)->integer == KEY_ESC &&
-		RetailFileLayers::enabled();
+		msg->getType() == GameMessage::MSG_RAW_KEY_UP) && msg->getArgument(0)->integer == KEY_ESC;
 
 	if (TheTacticalView && TheTacticalView->isMouseLocked() && !retailEscape)
 	{
@@ -222,7 +220,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP:
 		{
 			if (TheInGameUI && TheInGameUI->isPlacementAnchored() &&
-				(!RetailFileLayers::enabled() || !TheInGameUI->isQuitMenuVisible()))
+				(!TheInGameUI->isQuitMenuVisible()))
 			{
 				//If we release the button outside
 				forceKeepMessage = TRUE;

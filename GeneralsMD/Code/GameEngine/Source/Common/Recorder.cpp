@@ -42,7 +42,6 @@
 
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LANAPI.h"
-#include "Common/RetailFileLayers.h"
 #include "GameNetwork/GameMessageParser.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/networkutil.h"
@@ -72,7 +71,7 @@ constexpr const UnsignedInt replayBufferBytes = 8192;
 
 static Int replaySetupLimit()
 {
-	return RetailFileLayers::enabled() ? kRetailLanSetupBudget : 1023;
+	return kRetailLanSetupBudget;
 }
 
 Int REPLAY_CRC_INTERVAL = 100;
@@ -538,7 +537,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 		{
 			GameInfo *game = TheLAN->GetMyGame();
 			DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
-			theSlotList = GameInfoToAsciiString(game, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
+			theSlotList = GameInfoToAsciiString(game, replaySetupLimit());
 
 			for (Int i=0; i<MAX_SLOTS; ++i)
 			{
@@ -551,7 +550,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 		}
 		else
 		{
-			theSlotList = GameInfoToAsciiString(TheGameSpyGame, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
+			theSlotList = GameInfoToAsciiString(TheGameSpyGame, replaySetupLimit());
 			localIndex = TheGameSpyGame->getLocalSlotNum();
 		}
 	}
@@ -560,14 +559,14 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
     if(TheSkirmishGameInfo)
     {
 			TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
-      theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
+      theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo, replaySetupLimit());
       DEBUG_LOG(("GameInfo String: %s",theSlotList.str()));
 			localIndex = 0;
     }
     else
     {
 			m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
-		  theSlotList = GameInfoToAsciiString(&m_gameInfo, RetailFileLayers::enabled() ? replaySetupLimit() : 0);
+		  theSlotList = GameInfoToAsciiString(&m_gameInfo, replaySetupLimit());
     }
 	}
 	if (!writeReplayHeader(theSlotList, localIndex, diff, originalGameMode, rankPoints, maxFPS))
@@ -1190,7 +1189,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 		return FALSE;
 	}
 
-	if (RetailFileLayers::enabled() && !LogicRate::matchesBuild(m_gameInfo.getLogicFramesPerSecond()))
+	if (!LogicRate::matchesBuild(m_gameInfo.getLogicFramesPerSecond()))
 	{
 		std::fprintf(stderr, "Refusing to play replay '%s': recorded by an older build; this build plays only 5 Hz replays\n",
 			filename.str());

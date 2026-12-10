@@ -36,7 +36,6 @@
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
-#include "Common/RetailFileLayers.h"
 
 #include "GameClient/ClientInstance.h"
 #include "GameClient/Display.h"
@@ -273,8 +272,6 @@ Real OptionPreferences::getScrollFactor()
 void OptionPreferences::applyScrollFactor()
 {
 	TheWritableGlobalData->m_keyboardScrollFactor = getScrollFactor();
-	if (!RetailFileLayers::enabled())
-		return;
 
 	const auto setting = find("ScrollFactor");
 	Real factor = TheGlobalData->m_retailDefaultScrollFactor;
@@ -452,7 +449,7 @@ Bool OptionPreferences::getPlayerObserverEnabled() const
 
 Int OptionPreferences::getIdealStaticGameDetail()
 {
-	OptionPreferences::const_iterator it = find(RetailFileLayers::enabled() ? "RetailIdealStaticGameLOD" : "IdealStaticGameLOD");
+	OptionPreferences::const_iterator it = find("RetailIdealStaticGameLOD");
 	if (it == end())
 		return STATIC_GAME_LOD_UNKNOWN;
 
@@ -461,7 +458,7 @@ Int OptionPreferences::getIdealStaticGameDetail()
 
 Int OptionPreferences::getStaticGameDetail()
 {
-	OptionPreferences::const_iterator it = find(RetailFileLayers::enabled() ? "RetailStaticGameLOD" : "StaticGameLOD");
+	OptionPreferences::const_iterator it = find("RetailStaticGameLOD");
 	if (it == end())
 		return TheGameLODManager->getStaticLODLevel();
 
@@ -827,7 +824,7 @@ Int OptionPreferences::getRenderFpsFontSize()
 {
 	OptionPreferences::const_iterator it = find("RenderFpsFontSize");
 	if (it == end())
-		return RetailFileLayers::enabled() ? 0 : 8;
+		return 0;
 
 	Int fontSize = atoi(it->second.str());
 	if (fontSize < 0)
@@ -841,7 +838,7 @@ Int OptionPreferences::getSystemTimeFontSize()
 {
 	OptionPreferences::const_iterator it = find("SystemTimeFontSize");
 	if (it == end())
-		return RetailFileLayers::enabled() ? 0 : 8;
+		return 0;
 
 	Int fontSize = atoi(it->second.str());
 	if (fontSize < 0)
@@ -855,7 +852,7 @@ Int OptionPreferences::getGameTimeFontSize()
 {
 	OptionPreferences::const_iterator it = find("GameTimeFontSize");
 	if (it == end())
-		return RetailFileLayers::enabled() ? 0 : 8;
+		return 0;
 
 	Int fontSize = atoi(it->second.str());
 	if (fontSize < 0)

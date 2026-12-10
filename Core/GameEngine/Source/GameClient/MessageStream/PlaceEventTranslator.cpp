@@ -32,7 +32,6 @@
 #include "Common/MiscAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 
@@ -218,7 +217,7 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 					break;
 
 				Object *builderObj = TheGameLogic->findObjectByID( TheInGameUI->getPendingPlaceSourceObjectID() );
-				const Bool retailBuilder = RetailFileLayers::enabled() && builderObj && builderObj->isKindOf(KINDOF_DOZER);
+				const Bool retailBuilder = builderObj && builderObj->isKindOf(KINDOF_DOZER);
 				const Bool queueConstruction = retailBuilder && (msg->getArgument(1)->integer & KEY_STATE_SHIFT);
 				const Bool allowReplacement = !isLineBuild && !queueConstruction;
 				const Object *replacedSite = allowReplacement ? TheBuildAssistant->getReplaceableConstruction( builderObj, build ) : nullptr;
@@ -275,7 +274,7 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 																												 BuildAssistant::SHROUD_REVEALED |
 																												 BuildAssistant::IGNORE_STEALTHED |
 																												 BuildAssistant::FAIL_STEALTHED_WITHOUT_FEEDBACK |
-																												 ( RetailFileLayers::enabled() ? BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS : 0 ),
+																												 ( BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS ),
 											 builderObj, nullptr, replacedSite );
 				if( lbc == LBC_OK )
 				{

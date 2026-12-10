@@ -40,7 +40,6 @@
 #include "Common/Module.h"
 #include "Common/ModuleFactory.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/NameKeyGenerator.h"
 
 // behavior includes
@@ -292,40 +291,34 @@ void ModuleFactory::init()
 	addModule( PhysicsBehavior );
 	addModule( InstantDeathBehavior );
 	addModule( SlowDeathBehavior );
-	if (registersRotwkModules())
-	{
-		addModule( ClearanceTestingSlowDeathBehavior );
-		addModule( GiantBirdSlowDeathBehavior );
-		addModule( ShipSlowDeathBehavior );
-	}
+	addModule( ClearanceTestingSlowDeathBehavior );
+	addModule( GiantBirdSlowDeathBehavior );
+	addModule( ShipSlowDeathBehavior );
 	addModule( CaveContain );
 	addModule( OpenContain );
 	addModule( HealContain );
 	addModule( GarrisonContain );
 	addModule( TransportContain );
-	if (registersRotwkModules())
-	{
-		addModule( HordeContain );
-		addModule( HordeTransportContain );
-		addModule( SiegeEngineContain );
-		addModule( HordeSiegeEngineContain );
-		addModule( ToggleDeploySpecialAbilityUpdate );
-		addModule( SiegeDockingBehavior );
-		addModule( SiegeAIUpdate );
-		addModule( SiegeDeploySpecialPower );
-		addModule( StopSpecialPower );
-		addModule( SiegeDeployHordeSpecialPower );
-		addModule( ManTheWallsSpecialPower );
-		addModule( HordeGarrisonContain );
-		addModule( EvacuateDamage );
-		addModule( HordeTransportContainDamage );
-		addModule( SlaughterHordeContain );
-		addModule( CitadelSlaughterHordeContain );
-		addModule( SlaveWatcherBehavior );
-		addModule( BannerCarrierUpdate );
-		addModule( HorseHordeContain );
-		addModule( AODHordeContain );
-	}
+	addModule( HordeContain );
+	addModule( HordeTransportContain );
+	addModule( SiegeEngineContain );
+	addModule( HordeSiegeEngineContain );
+	addModule( ToggleDeploySpecialAbilityUpdate );
+	addModule( SiegeDockingBehavior );
+	addModule( SiegeAIUpdate );
+	addModule( SiegeDeploySpecialPower );
+	addModule( StopSpecialPower );
+	addModule( SiegeDeployHordeSpecialPower );
+	addModule( ManTheWallsSpecialPower );
+	addModule( HordeGarrisonContain );
+	addModule( EvacuateDamage );
+	addModule( HordeTransportContainDamage );
+	addModule( SlaughterHordeContain );
+	addModule( CitadelSlaughterHordeContain );
+	addModule( SlaveWatcherBehavior );
+	addModule( BannerCarrierUpdate );
+	addModule( HorseHordeContain );
+	addModule( AODHordeContain );
 	addModule( RiderChangeContain );
 	addModule( TunnelContain );
 	addModule( PropagandaTowerBehavior );
@@ -362,12 +355,9 @@ void ModuleFactory::init()
 	addModule( AutoDepositUpdate );
 	addModule( FireSpreadUpdate );
 	addModule( FireWeaponUpdate );
-	if (registersRotwkModules())
-	{
-		addModule( DamageFieldUpdate );
-		addModule( OilSpillUpdate );
-		addModule( DamageFilteredCreateObjectDie );
-	}
+	addModule( DamageFieldUpdate );
+	addModule( OilSpillUpdate );
+	addModule( DamageFilteredCreateObjectDie );
 	addModule( FlammableUpdate );
 	addModule( FloatUpdate );
 	addModule( HeightDieUpdate );
@@ -385,104 +375,101 @@ void ModuleFactory::init()
 	addModule( SlavedUpdate );
 	addModule( OCLUpdate );
 	addModule( SpecialAbilityUpdate );
-	if (registersRotwkModules())
-	{
-		addModule( StancesBehavior );
-		addModule( HordeNotifyTargetsOfImminentProbableCrushingUpdate );
-		addModule( NotifyTargetsOfImminentProbableCrushingUpdate );
-		addModule( AODCrushCollide );
-		addModule( RadiateFearUpdate );
-		addModule( EmotionTrackerUpdate );
-		addModule( LargeGroupBonusUpdate );
-		addModule( BloodthirstyUpdate );
-		addModule( OneRingPenaltyUpdate );
-		addModule( EnragedBehavior );
-		addModule( EntEnragedUpdate );
-		addModule( SpecialEnemySenseUpdate );
-		addModule( AimWeaponBehavior );
-		addModule( DualWeaponBehavior );
-		addModule( ClickReactionBehavior );
-		addModule( InvisibilityUpdate );
-		addModule( ToggleHiddenSpecialAbilityUpdate );
+	addModule( StancesBehavior );
+	addModule( HordeNotifyTargetsOfImminentProbableCrushingUpdate );
+	addModule( NotifyTargetsOfImminentProbableCrushingUpdate );
+	addModule( AODCrushCollide );
+	addModule( RadiateFearUpdate );
+	addModule( EmotionTrackerUpdate );
+	addModule( LargeGroupBonusUpdate );
+	addModule( BloodthirstyUpdate );
+	addModule( OneRingPenaltyUpdate );
+	addModule( EnragedBehavior );
+	addModule( EntEnragedUpdate );
+	addModule( SpecialEnemySenseUpdate );
+	addModule( AimWeaponBehavior );
+	addModule( DualWeaponBehavior );
+	addModule( ClickReactionBehavior );
+	addModule( InvisibilityUpdate );
+	addModule( ToggleHiddenSpecialAbilityUpdate );
 
 
-		addModule( AttributeModifierAuraUpdate );
-		addModule( PassiveAreaEffectBehavior );
-		addModule( AttributeModifierUpgrade );
-		addModule( AllowBannerSpawnUpgrade );
+	addModule( AttributeModifierAuraUpdate );
+	addModule( PassiveAreaEffectBehavior );
+	addModule( AttributeModifierUpgrade );
+	addModule( AllowBannerSpawnUpgrade );
 
-		addModule( LargeGroupAudioUpdate );
-		addModule( PickupStuffUpdate );
-		addModule( RunOffMapBehavior );
-		addModule( BoredUpdate );
-		addModule( AttachUpdate );
-		addModule( AutoPickUpUpdate );
-		addModule( HitReactionBehavior );
-		addModule( OathbreakersFadeAwayBehavior );
-		addModule( FloodUpdate );
-		addModule( HordeMemberCollide );
-		addModule( ExperienceLevelCreate );
-		addModule( LevelUpUpgrade );
-		addModule( LevelGrantSpecialPower );
-		addModule( ShareExperienceBehavior );
-		addModule( CastleMemberBehavior );
-		addModule( CastleBehavior );
-		addModule( CastleUpgrade );
-		addModule( BaseUpgrade );
-		addModule( BuildingBehavior );
-		addModule( ReplaceSelfUpgrade );
-		addModule( DoCommandUpgrade );
-		addModule( GeometryUpgrade );
-		addModule( TooltipUpgrade );
-		addModule( InheritUpgradeCreate );
-		addModule( BuildableHeroListUpgrade );
-		addModule( AudioLoopUpgrade );
-		addModule( AnnounceBirthAndDeathBehavior );
-		addModule( GiveUpgradeUpdate );
-		addModule( FoundationAIUpdate );
-		addModule( GateOpenAndCloseBehavior );
-		addModule( GateProxyBehavior );
-		addModule( AIGateUpdate );
-		addModule( WallHubBehavior );
-		addModule( WallUpgradeUpdate );
-		addModule( GettingBuiltBehavior );
-		addModule( FakePathfindPortalBehaviour );
-		addModule( DynamicPortalBehaviour );
-		addModule( TerrainResourceBehavior );
-		addModule( PillageModule );
-		addModule( RefundDie );
-		addModule( BezierProjectileBehavior );
-		addModule( RespawnUpdate );
-		addModule( HordeAIUpdate );
-		addModule( HordeWorkerAIUpdate );
-		addModule( RubbleRiseUpdate );
-		addModule( AnimalAIUpdate );
-		addModule( CritterEmitterUpdate );
-		addModule( GiantBirdAIUpdate );
-		addModule( CommandPointsUpgrade );
-		addModule( ArrowStormUpdate );
-		addModule( SpecialDisguiseUpdate );
-		addModule( StrafeAreaUpdate );
-		addModule( ReplaceObjectUpdate );
-		addModule( FellBeastSwoopPower );
-		addModule( WeaponFireSpecialAbilityUpdate );
-		addModule( ModelConditionSpecialAbilityUpdate );
-		addModule( CurseSpecialPower );
-		addModule( DominateEnemySpecialPower );
-		addModule( TemporarilyDefectUpdate );
-		addModule( FlingPassengerSpecialAbilityUpdate );
-		addModule( StoreObjectsSpecialPower );
-		addModule( TeleportSpecialAbilityUpdate );
-		addModule( TeleportToCasterSpecialPower );
-		addModule( RousingSpeechUpdate );
-		addModule( ToggleMountedSpecialAbilityUpdate );
-		addModule( SummonReplacementSpecialAbilityUpdate );
-		addModule( ActivateModuleSpecialPower );
-		addModule( HeroModeSpecialAbilityUpdate );
-		addModule( WeaponModeSpecialPowerUpdate );
-		addModule( MonitorConditionUpdate );
-		addModule( AutoAbilityBehavior );
-	}
+	addModule( LargeGroupAudioUpdate );
+	addModule( PickupStuffUpdate );
+	addModule( RunOffMapBehavior );
+	addModule( BoredUpdate );
+	addModule( AttachUpdate );
+	addModule( AutoPickUpUpdate );
+	addModule( HitReactionBehavior );
+	addModule( OathbreakersFadeAwayBehavior );
+	addModule( FloodUpdate );
+	addModule( HordeMemberCollide );
+	addModule( ExperienceLevelCreate );
+	addModule( LevelUpUpgrade );
+	addModule( LevelGrantSpecialPower );
+	addModule( ShareExperienceBehavior );
+	addModule( CastleMemberBehavior );
+	addModule( CastleBehavior );
+	addModule( CastleUpgrade );
+	addModule( BaseUpgrade );
+	addModule( BuildingBehavior );
+	addModule( ReplaceSelfUpgrade );
+	addModule( DoCommandUpgrade );
+	addModule( GeometryUpgrade );
+	addModule( TooltipUpgrade );
+	addModule( InheritUpgradeCreate );
+	addModule( BuildableHeroListUpgrade );
+	addModule( AudioLoopUpgrade );
+	addModule( AnnounceBirthAndDeathBehavior );
+	addModule( GiveUpgradeUpdate );
+	addModule( FoundationAIUpdate );
+	addModule( GateOpenAndCloseBehavior );
+	addModule( GateProxyBehavior );
+	addModule( AIGateUpdate );
+	addModule( WallHubBehavior );
+	addModule( WallUpgradeUpdate );
+	addModule( GettingBuiltBehavior );
+	addModule( FakePathfindPortalBehaviour );
+	addModule( DynamicPortalBehaviour );
+	addModule( TerrainResourceBehavior );
+	addModule( PillageModule );
+	addModule( RefundDie );
+	addModule( BezierProjectileBehavior );
+	addModule( RespawnUpdate );
+	addModule( HordeAIUpdate );
+	addModule( HordeWorkerAIUpdate );
+	addModule( RubbleRiseUpdate );
+	addModule( AnimalAIUpdate );
+	addModule( CritterEmitterUpdate );
+	addModule( GiantBirdAIUpdate );
+	addModule( CommandPointsUpgrade );
+	addModule( ArrowStormUpdate );
+	addModule( SpecialDisguiseUpdate );
+	addModule( StrafeAreaUpdate );
+	addModule( ReplaceObjectUpdate );
+	addModule( FellBeastSwoopPower );
+	addModule( WeaponFireSpecialAbilityUpdate );
+	addModule( ModelConditionSpecialAbilityUpdate );
+	addModule( CurseSpecialPower );
+	addModule( DominateEnemySpecialPower );
+	addModule( TemporarilyDefectUpdate );
+	addModule( FlingPassengerSpecialAbilityUpdate );
+	addModule( StoreObjectsSpecialPower );
+	addModule( TeleportSpecialAbilityUpdate );
+	addModule( TeleportToCasterSpecialPower );
+	addModule( RousingSpeechUpdate );
+	addModule( ToggleMountedSpecialAbilityUpdate );
+	addModule( SummonReplacementSpecialAbilityUpdate );
+	addModule( ActivateModuleSpecialPower );
+	addModule( HeroModeSpecialAbilityUpdate );
+	addModule( WeaponModeSpecialPowerUpdate );
+	addModule( MonitorConditionUpdate );
+	addModule( AutoAbilityBehavior );
 	addModule( SupplyCenterProductionExitUpdate );
 	addModule( SupplyCenterDockUpdate );
 	addModule( SupplyWarehouseDockUpdate );
@@ -507,11 +494,8 @@ void ModuleFactory::init()
 	addModule( StealthUpgrade );
 	addModule( RadarUpgrade );
 	addModule( LocomotorSetUpgrade );
-	if (RetailFileLayers::enabled())
-		addModuleInternal(RetailObjectCreationUpgrade::friend_newModuleInstance, RetailObjectCreationUpgrade::friend_newModuleData,
-			RetailObjectCreationUpgrade::getModuleType(), "ObjectCreationUpgrade", RetailObjectCreationUpgrade::getInterfaceMask());
-	else
-		addModule( ObjectCreationUpgrade );
+	addModuleInternal(RetailObjectCreationUpgrade::friend_newModuleInstance, RetailObjectCreationUpgrade::friend_newModuleData,
+		RetailObjectCreationUpgrade::getModuleType(), "ObjectCreationUpgrade", RetailObjectCreationUpgrade::getInterfaceMask());
 	addModule( ModelConditionUpgrade );
 	addModule(RemoveUpgradeUpgrade);
 	addModule( UnpauseSpecialPowerUpgrade );
@@ -550,14 +534,11 @@ void ModuleFactory::init()
 	addModule( HighlanderBody );
 	addModule( ImmortalBody );
 	addModule( StructureBody );
-	if (registersRotwkModules())
-	{
-		addModule( RespawnBody );
-		addModule( DelayedDeathBody );
-		addModule( PorcupineFormationBodyModule );
-		addModule( SymbioticStructuresBody );
-		addModule( DetachableRiderBody );
-	}
+	addModule( RespawnBody );
+	addModule( DelayedDeathBody );
+	addModule( PorcupineFormationBodyModule );
+	addModule( SymbioticStructuresBody );
+	addModule( DetachableRiderBody );
 
 	// contain modules
 	// (none)
@@ -566,27 +547,23 @@ void ModuleFactory::init()
 	addModule( CashHackSpecialPower );
 	addModule( DefectorSpecialPower );
 	addModule( OCLSpecialPower );
-	if (registersRotwkModules())
-	{
-		addModule( SpecialPowerModule );
-		addModule( HordeDispatchSpecialPower );
-		addModule( SpecialPowerTimerRefreshSpecialPower );
-		addModule( ProductionSpeedBonus );
-		addModule( DevastateSpecialPower );
-		addModule( InvisibilitySpecialPower );
-		addModule( WeaponChangeSpecialPowerModule );
-		addModule( PlayerUpgradeSpecialPower );
-		addModule( CloudBreakSpecialPower );
-		addModule( TaintSpecialPower );
-		addModule( UntamedAllegianceSpecialPower );
-		addModule( GrabPassengerSpecialPower );
-		addModule( AISpecialPowerUpdate );
-		addModule( PlayerHealSpecialPower );
-		addModule( RepairSpecialPower );
-		addModule( DeflectSpecialPower );
-		addModule( SplitHordeSpecialPower );
-
-	}
+	addModule( SpecialPowerModule );
+	addModule( HordeDispatchSpecialPower );
+	addModule( SpecialPowerTimerRefreshSpecialPower );
+	addModule( ProductionSpeedBonus );
+	addModule( DevastateSpecialPower );
+	addModule( InvisibilitySpecialPower );
+	addModule( WeaponChangeSpecialPowerModule );
+	addModule( PlayerUpgradeSpecialPower );
+	addModule( CloudBreakSpecialPower );
+	addModule( TaintSpecialPower );
+	addModule( UntamedAllegianceSpecialPower );
+	addModule( GrabPassengerSpecialPower );
+	addModule( AISpecialPowerUpdate );
+	addModule( PlayerHealSpecialPower );
+	addModule( RepairSpecialPower );
+	addModule( DeflectSpecialPower );
+	addModule( SplitHordeSpecialPower );
 	addModule( SpecialAbility );
 
 	// destroy modules
@@ -596,17 +573,8 @@ void ModuleFactory::init()
 	addModule( AnimatedParticleSysBoneClientUpdate );
 	addModule( SwayClientUpdate );
 	addModule( BeaconClientUpdate );
-	if (RetailFileLayers::enabled())
-	{
-		addModule( EvaAnnounceClientCreate );
-		addModule( RadarMarkerClientUpdate );
-	}
-
-}
-
-Bool ModuleFactory::registersRotwkModules()
-{
-	return RetailFileLayers::enabled() || INIAudit::isEnabled();
+	addModule( EvaAnnounceClientCreate );
+	addModule( RadarMarkerClientUpdate );
 }
 
 //-------------------------------------------------------------------------------------------------

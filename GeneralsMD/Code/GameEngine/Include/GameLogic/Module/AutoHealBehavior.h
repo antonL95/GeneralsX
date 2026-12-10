@@ -41,7 +41,6 @@
 #include "GameLogic/Module/DamageModule.h"
 #include "Common/BitFlagsIO.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 
 class ParticleSystem;
 class ParticleSystemTemplate;
@@ -114,7 +113,6 @@ public:
 		UpdateModuleData::buildFieldParse(p);
 		p.add(dataFieldParse);
 		p.add(UpgradeMuxData::getFieldParse(), offsetof( AutoHealBehaviorModuleData, m_upgradeMuxData ));
-		if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 		{
 			static const FieldParse retailFields[] =
 			{

@@ -5,28 +5,6 @@
 
 #include "Common/PlayerTemplateRules.h"
 
-TEST(PlayerTemplateRulesTest, ParsesRotwkFieldsOnlyInRetailOrAudit)
-{
-	EXPECT_FALSE(PlayerTemplateRules::parsesRotwkFields(false, false));
-	EXPECT_TRUE(PlayerTemplateRules::parsesRotwkFields(true, false));
-	EXPECT_TRUE(PlayerTemplateRules::parsesRotwkFields(false, true));
-	EXPECT_TRUE(PlayerTemplateRules::parsesRotwkFields(true, true));
-}
-
-TEST(PlayerTemplateRulesTest, UsesMpVariantOnlyInRetailMultiplayerOrSkirmish)
-{
-	EXPECT_FALSE(PlayerTemplateRules::usesMpVariant(false, false));
-	EXPECT_FALSE(PlayerTemplateRules::usesMpVariant(false, true));
-	EXPECT_FALSE(PlayerTemplateRules::usesMpVariant(true, false));
-	EXPECT_TRUE(PlayerTemplateRules::usesMpVariant(true, true));
-}
-
-TEST(PlayerTemplateRulesTest, GrantsInitialUpgradesOnlyInRetail)
-{
-	EXPECT_FALSE(PlayerTemplateRules::grantsInitialUpgrades(false));
-	EXPECT_TRUE(PlayerTemplateRules::grantsInitialUpgrades(true));
-}
-
 TEST(PlayerTemplateRulesTest, SelectsMpVariantWithSpFallback)
 {
 	const std::string sp = "GoodSpellBook";

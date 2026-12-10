@@ -45,7 +45,6 @@
 #include "Common/INI.h"
 #include "GameClient/RetailClientAudio.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "Common/LatchRestore.h"
@@ -342,8 +341,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "DisplayRangedDamage", INI::parseInt, nullptr, offsetof(ThingTemplate, m_rotwk.displayRangedDamage) },
 	{ "EmotionRange", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.emotionRange) },
 	{ "EngagedStateTimeout", [](INI* ini, void*, void* store, const void*) {
-		if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-			throw INI_UNKNOWN_TOKEN;
 		INI::parseDurationUnsignedInt(ini, nullptr, store, nullptr);
 	}, nullptr, offsetof(ThingTemplate, m_rotwk.engagedStateTimeout) },
 	{ "EquivalentTo", INI::parseAsciiStringVector, nullptr, offsetof(ThingTemplate, m_rotwk.equivalentTo) },
@@ -391,8 +388,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "LiveCameraPitch", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.liveCameraPitch) },
 	{ "LocomotorSet", parseRotWKLocomotorSet, nullptr, offsetof(ThingTemplate, m_rotwk.locomotorSets) },
 	{ "MaxDistanceForEngaged", [](INI* ini, void*, void* store, const void*) {
-		if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-			throw INI_UNKNOWN_TOKEN;
 		INI::parseReal(ini, nullptr, store, nullptr);
 	}, nullptr, offsetof(ThingTemplate, m_rotwk.maxDistanceForEngaged) },
 	{ "MaxVisionBonusPercent", INI::parsePercentToReal, nullptr, offsetof(ThingTemplate, m_rotwk.maxVisionBonusPercent) },
@@ -418,8 +413,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "ShadowSunAngle", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.shadowSunAngle) },
 	{ "ShockwaveResistance", INI::parseReal, nullptr, offsetof(ThingTemplate, m_rotwk.shockwaveResistance) },
 	{ "ShouldClearShotsOnIdle", [](INI* ini, void*, void* store, const void*) {
-		if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-			throw INI_UNKNOWN_TOKEN;
 		INI::parseBool(ini, nullptr, store, nullptr);
 	}, nullptr, offsetof(ThingTemplate, m_rotwk.shouldClearShotsOnIdle) },
 	{ "ShowHealthInSelectionDecal", INI::parseBool, nullptr, offsetof(ThingTemplate, m_rotwk.showHealthInSelectionDecal) },
@@ -497,7 +490,7 @@ void ThingTemplate::parseGeometrySize(INI* ini, void* instance, void* store, con
 	auto& self = *static_cast<ThingTemplate*>(instance);
 	const auto parse = *static_cast<const INIFieldParseProc*>(userData);
 	auto* shape = static_cast<GeometryInfo*>(store);
-	if (self.m_parsingAdditionalGeometry && (parse != geometryIsSmall || !RetailFileLayers::enabled()))
+	if (self.m_parsingAdditionalGeometry && (parse != geometryIsSmall))
 		shape = &self.m_rotwk.additionalGeometries.back().shape;
 	parse(ini, instance, shape, nullptr);
 }
@@ -613,9 +606,8 @@ void ThingTemplate::parseClientBehavior(INI* ini, void* instance, void*, const v
 	entry.name = ini->getNextToken();
 	entry.tag = ini->getNextToken();
 	const UnsignedInt line = ini->getLineNum();
-	if (RetailFileLayers::enabled())
-		entry.audio = RetailClientAudio::parse(ini, entry.name);
-	if (!entry.audio && (INIAudit::isEnabled() || RetailFileLayers::enabled()))
+	entry.audio = RetailClientAudio::parse(ini, entry.name);
+	if (!entry.audio)
 		entry.iniBody = ini->readStructuredBlock("ClientBehavior");
 	else if (!entry.audio)
 	{
@@ -900,9 +892,6 @@ void ModuleInfo::clearBodyModuleInfo()
 
 static Bool skipInvalidModule(INI* ini, const char* detail)
 {
-	if (!INIAudit::isEnabled() && !RetailFileLayers::enabled())
-		return FALSE;
-
 	ini->recordSkipped("field-error", detail);
 	ini->skipBlock(nullptr);
 	return TRUE;
@@ -934,8 +923,7 @@ void ThingTemplate::parseModuleName(INI* ini, void *instance, void* store, const
 
 	}
 
-	if ((INIAudit::isEnabled() || RetailFileLayers::enabled()) &&
-		!TheModuleFactory->isModuleKnown(tokenStr, type == 999 ? MODULETYPE_BEHAVIOR : type))
+	if (!TheModuleFactory->isModuleKnown(tokenStr, type == 999 ? MODULETYPE_BEHAVIOR : type))
 	{
 		ini->recordSkipped("module", tokenStr.str());
 		ini->skipBlock(nullptr);
@@ -1034,8 +1022,7 @@ void ThingTemplate::parseModuleName(INI* ini, void *instance, void* store, const
 
 	ModuleData* data = TheModuleFactory->newModuleDataFromINI(ini, tokenStr, type, moduleTagStr);
 
-	const Bool supplementalSiegeAI = RetailFileLayers::enabled() &&
-		tokenStr == "AIUpdateInterface" && SiegeAIUpdate::hasSpecializedAI(*mi);
+	const Bool supplementalSiegeAI = tokenStr == "AIUpdateInterface" && SiegeAIUpdate::hasSpecializedAI(*mi);
 	if (data->isAiModuleData() && !supplementalSiegeAI)
 	{
 		Bool replaced = mi->clearAiModuleInfo();
@@ -1218,13 +1205,8 @@ void ThingTemplate::parseRemoveModule(INI *ini, void *instance, void *store, con
 			INIAudit::record("field-error", std::string("RemoveModule target not found: ") + modToRemove, ini->getFilename().str(), ini->getLineNum());
 			return;
 		}
-		if (RetailFileLayers::enabled())
-		{
-			ini->recordSkipped("field-error", "RemoveModule target not found");
-			return;
-		}
-		DEBUG_ASSERTCRASH(removed, ("RemoveModule %s was not found for %s. The game will crash now!",modToRemove, self->getName().str()));
-		throw INI_INVALID_DATA;
+		ini->recordSkipped("field-error", "RemoveModule target not found");
+		return;
 	}
 }
 
@@ -1247,12 +1229,6 @@ void ThingTemplate::parseReplaceModule(INI *ini, void *instance, void *store, co
 	Bool removed = self->removeModuleInfo(modToRemove, removedModuleName);
 	if (!removed)
 	{
-		if (!INIAudit::isEnabled() && !RetailFileLayers::enabled())
-		{
-			DEBUG_CRASH(("[LINE: %d - FILE: '%s'] ReplaceModule %s was not found for %s; cannot continue.",
-				ini->getLineNum(), ini->getFilename().str(), modToRemove.str(), self->getName().str()));
-			throw INI_INVALID_DATA;
-		}
 		if (INIAudit::isEnabled())
 			INIAudit::record("field-error", std::string("ReplaceModule target not found: ") + modToRemove.str(), ini->getFilename().str(), ini->getLineNum());
 		else
@@ -1482,7 +1458,7 @@ ThingTemplate::ThingTemplate() :
 		// -1 means "same value as experienceValues for that level"
 		m_skillPointValues[levelIndex] = USE_EXP_VALUE_FOR_SKILL_VALUE;
 	}
-	m_isTrainable = RetailFileLayers::enabled();
+	m_isTrainable = true;
 	m_enterGuard = FALSE;
 	m_hijackGuard = FALSE;
 
@@ -1505,12 +1481,9 @@ ThingTemplate::ThingTemplate() :
 	m_shadowOffsetY = 0.0f;
 	m_occlusionDelay = TheGlobalData->m_defaultOcclusionDelay;
 
-	if (RetailFileLayers::enabled())
-	{
-		m_rotwk.maxDistanceForEngaged = TheGlobalData->m_defaultMaxDistanceForEngaged;
-		m_rotwk.engagedStateTimeout = TheGlobalData->m_defaultEngagedStateTimeout;
-		m_rotwk.voiceAttackChargeTimeout = TheGlobalData->m_defaultVoiceAttackChargeTimeout;
-	}
+	m_rotwk.maxDistanceForEngaged = TheGlobalData->m_defaultMaxDistanceForEngaged;
+	m_rotwk.engagedStateTimeout = TheGlobalData->m_defaultEngagedStateTimeout;
+	m_rotwk.voiceAttackChargeTimeout = TheGlobalData->m_defaultVoiceAttackChargeTimeout;
 
 	m_structureRubbleHeight = 0;
 	m_instanceScaleFuzziness = 0;
@@ -1784,15 +1757,11 @@ void ThingTemplate::resolveNames()
 		if( m_selectedPortraitImageName.isNotEmpty() )
 		{
 			m_selectedPortraitImage = TheMappedImageCollection->findImageByName( m_selectedPortraitImageName );
-			if (!RetailFileLayers::enabled())
-				DEBUG_ASSERTCRASH( m_selectedPortraitImage, ("%s is looking for Portrait %s but can't find it. Skipping...", getName().str(), m_selectedPortraitImageName.str() ) );
 			m_selectedPortraitImageName.clear();	// we're done with this, so nuke it
 		}
 		if( m_buttonImageName.isNotEmpty() )
 		{
 			m_buttonImage = TheMappedImageCollection->findImageByName( m_buttonImageName );
-			if (!RetailFileLayers::enabled())
-				DEBUG_ASSERTCRASH( m_buttonImage, ("%s is looking for ButtonImage %s but can't find it. Skipping...", getName().str(), m_buttonImageName.str() ) );
 			m_buttonImageName.clear();	// we're done with this, so nuke it
 		}
 	}
@@ -1872,17 +1841,6 @@ Bool ThingTemplate::canPossiblyHaveAnyWeapon() const
 			return true;
 	}
 	return false;
-}
-
-//-----------------------------------------------------------------------------
-Int ThingTemplate::getSkillPointValue(Int level) const
-{
-	Int value = m_skillPointValues[level];
-
-	if (value == USE_EXP_VALUE_FOR_SKILL_VALUE)
-		value = getExperienceValue(level);
-
-	return value;
 }
 
 //-----------------------------------------------------------------------------
@@ -2035,15 +1993,12 @@ Int ThingTemplate::calcCostToBuild( const Player* player) const
 	// changePercent format is "-.2 equals 20% cheaper"
 	Real factionModifier = 1 + player->getProductionCostChangePercent( getName() );
 	factionModifier *= player->getProductionCostChangeBasedOnKindOf( m_kindof );
-	if (RetailFileLayers::enabled())
-		factionModifier *= CostModifierUpgrade::retailBuildFactor(*player, *this);
+	factionModifier *= CostModifierUpgrade::retailBuildFactor(*player, *this);
 	Real baseCost = getBuildCost();
 	if (const auto *hero = CreateAHeroSystem::getTemplateSelection(player, this))
 		baseCost += CreateAHeroSystem::selectionPowerCost(*hero);
 	const Real cost = baseCost * factionModifier * player->getHandicap()->getHandicap(Handicap::BUILDCOST, this);
-	if (RetailFileLayers::enabled())
-		return static_cast<Int>(static_cast<Int>(cost) * RetailSkirmishSpending::brutalFactor(*player, FALSE));
-	return cost;
+	return static_cast<Int>(static_cast<Int>(cost) * RetailSkirmishSpending::brutalFactor(*player, FALSE));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2082,9 +2037,6 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 	if (penaltyRate <= 0.0f)
 		penaltyRate = 0.01f;	// Design won't make the minimum 0, they promise
 
-	if (!RetailFileLayers::enabled())
-		buildTime /= penaltyRate;
-
 	//	Multiple build facilities can have an added production bonus.
 
 	if (getBuildCompletion() == BC_APPEARS_AT_RALLY_POINT)
@@ -2103,7 +2055,7 @@ Int ThingTemplate::calcTimeToBuild( const Player* player) const
 		}
 	}
 
-	if (RetailFileLayers::enabled() && buildTime > 0)
+	if (buildTime > 0)
 		buildTime = std::max<Int>(1, static_cast<Int>(buildTime * RetailSkirmishSpending::brutalFactor(*player, TRUE)));
 	if (const char* capText = std::getenv("GENERALSX_FEATURE_MAX_BUILD_FRAMES"))
 	{

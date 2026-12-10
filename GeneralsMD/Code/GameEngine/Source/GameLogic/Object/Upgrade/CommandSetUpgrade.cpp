@@ -30,7 +30,6 @@
 
 #include "Common/Xfer.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/ControlBar.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CommandSetUpgrade.h"
@@ -70,7 +69,7 @@ Bool CommandSetUpgrade::resetUpgrade(const UpgradeMaskType& mask)
 {
 	if (UpgradeModule::resetUpgrade(mask))
 		return TRUE;
-	if (!RetailFileLayers::enabled() || !isAlreadyUpgraded())
+	if (!isAlreadyUpgraded())
 		return FALSE;
 	UpgradeMaskType activation, conflicting;
 	getUpgradeActivationMasks(activation, conflicting);

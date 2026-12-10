@@ -2,7 +2,6 @@
 
 #include "Common/BuildAssistant.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -78,7 +77,7 @@ Bool ReplaceSelfUpgrade::findSites(std::vector<Site>& sites) const
 	}
 
 	if (sites.size() == 1 && isWallPiece(source))
-		return !RetailFileLayers::enabled() || !sites.front().type->isKindOf(KINDOF_BLOCKING_GATE) || fitsWallGate(*source, *sites.front().type);
+		return !sites.front().type->isKindOf(KINDOF_BLOCKING_GATE) || fitsWallGate(*source, *sites.front().type);
 
 	const Object* plot = FoundationAIUpdate::findPlotFor(*source);
 	const Vector3 axis = source->getTransformMatrix()->Get_Y_Vector();

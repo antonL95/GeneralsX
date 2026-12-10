@@ -52,7 +52,6 @@
 //-----------------------------------------------------------------------------
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include <limits>
-#include "Common/RetailFileLayers.h"
 #include "GameClient/RetailWorldUI.h"
 
 #include "Common/BuildAssistant.h"
@@ -178,11 +177,9 @@ UpdateSleepTime AutoDepositUpdate::update()
 			return UPDATE_SLEEP_NONE;
 
 		int moneyAmount = modData->m_depositAmount + getUpgradedSupplyBoost();
-		const Bool retail = RetailFileLayers::enabled();
 		Player* owner = getObject()->getControllingPlayer();
-		if (retail)
-			moneyAmount = RetailEconomy::applyDepositUpgrade(*owner, modData->m_retailUpgrade,
-				modData->m_retailUpgradeMultiplier, moneyAmount);
+		moneyAmount = RetailEconomy::applyDepositUpgrade(*owner, modData->m_retailUpgrade,
+			modData->m_retailUpgradeMultiplier, moneyAmount);
 
 		const Real production = AttributeModifiers::productionFactor(building);
 		const Real scaledAmount = static_cast<Real>(moneyAmount) * production;
@@ -197,14 +194,14 @@ UpdateSleepTime AutoDepositUpdate::update()
 		if( modData->m_isActualMoney )
 		{
 			owner->getMoney()->deposit( moneyAmount );
-			owner->getScoreKeeper()->addMoneyEarned( retail ? moneyAmount : modData->m_depositAmount );
+			owner->getScoreKeeper()->addMoneyEarned( moneyAmount );
 		}
 
 		if (!modData->m_giveNoXP)
 			if (ExperienceTracker* tracker = building->getExperienceTracker())
 				tracker->addRetailExperience(scaledAmount);
 
-		if (retail && modData->m_isActualMoney)
+		if (modData->m_isActualMoney)
 			RetailWorldUI::showPayout(*getObject(), moneyAmount, FALSE);
 		else if (moneyAmount > 0 && getObject()->isLogicallyVisible())
 		{
@@ -264,9 +261,8 @@ Bool AutoDepositUpdate::getMeasuredState(const Object& object, MeasuredDepositSt
 		return FALSE;
 	const Int baseAmount = modData->m_depositAmount + found->getUpgradedSupplyBoost();
 	Int moneyAmount = baseAmount;
-	if (RetailFileLayers::enabled())
-		moneyAmount = RetailEconomy::applyDepositUpgrade(*owner, modData->m_retailUpgrade,
-			modData->m_retailUpgradeMultiplier, moneyAmount);
+	moneyAmount = RetailEconomy::applyDepositUpgrade(*owner, modData->m_retailUpgrade,
+		modData->m_retailUpgradeMultiplier, moneyAmount);
 	const Real upgradeMult = baseAmount > 0 ? static_cast<Real>(moneyAmount) / static_cast<Real>(baseAmount) : 1.0f;
 	const Real prodMult = AttributeModifiers::productionFactor(&object);
 	Int payoutAmount = moneyAmount;

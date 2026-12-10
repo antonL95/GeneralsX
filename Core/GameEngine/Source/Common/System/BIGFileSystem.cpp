@@ -60,18 +60,6 @@ static const char *BIGFileIdentifier = "BIGF";
 
 namespace RetailFileLayers
 {
-	static bool s_enabled = false;
-
-	bool enabled()
-	{
-		return s_enabled;
-	}
-
-	void enable()
-	{
-		s_enabled = true;
-	}
-
 	static bool s_modMounted = false;
 
 	bool modMounted()
@@ -93,7 +81,6 @@ namespace RetailFileLayers
 	void setBaseDirectory(const char* path)
 	{
 		baseDirectoryStorage() = path;
-		enable();
 	}
 
 	const AsciiString& baseDirectory()
@@ -113,15 +100,6 @@ namespace RetailFileLayers
 }
 
 namespace {
-
-static const char* kPrimaryAssetEnvGenerals = "CNC_GENERALS_PATH";
-static const char* kPrimaryAssetEnvZH = "CNC_GENERALS_ZH_PATH";
-static const char* kPrimaryAssetIniKey = "AssetPath";
-static const char* kAssetPathSection = "Paths";
-
-static const char* kBaseGeneralsAssetEnv = "CNC_GENERALS_PATH";
-static const char* kBaseGeneralsAssetIniKey = "GeneralsAssetPath";
-
 // GeneralsX @bugfix UnicodeApocalypse 11/09/2026 True if the basename starts with "Patch" (e.g. PatchINI.big).
 static Bool isPatchArchiveFilename(const AsciiString& archivePath)
 {
@@ -141,405 +119,6 @@ static Bool isPatchArchiveFilename(const AsciiString& archivePath)
 	return strncasecmp(baseName, "Patch", 5) == 0;
 #endif
 }
-
-static Bool equalsIgnoreCase(const char* lhs, const char* rhs)
-{
-	if (lhs == nullptr || rhs == nullptr) {
-		return FALSE;
-	}
-
-#ifdef _WIN32
-	return _stricmp(lhs, rhs) == 0;
-#else
-	return strcasecmp(lhs, rhs) == 0;
-#endif
-}
-
-static const char* trimLeft(const char* text)
-{
-	while (*text != '\0' && (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n')) {
-		++text;
-	}
-
-	return text;
-}
-
-static void trimRight(char* text)
-{
-	Int len = static_cast<Int>(strlen(text));
-
-	while (len > 0) {
-		const char c = text[len - 1];
-		if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-			text[len - 1] = '\0';
-			--len;
-			continue;
-		}
-
-		break;
-	}
-}
-
-static Bool extractIniValue(const char* iniPath, const char* sectionName, const char* keyName, AsciiString& value)
-{
-	FILE* fp = fopen(iniPath, "r");
-	if (fp == nullptr) {
-		return FALSE;
-	}
-
-	Bool inSection = FALSE;
-	char line[2048] = { 0 };
-
-	while (fgets(line, sizeof(line), fp) != nullptr) {
-		trimRight(line);
-
-		const char* leftTrimmed = trimLeft(line);
-		if (*leftTrimmed == '\0' || *leftTrimmed == ';' || *leftTrimmed == '#') {
-			continue;
-		}
-
-		if (*leftTrimmed == '[') {
-			const char* sectionEnd = strchr(leftTrimmed, ']');
-			if (sectionEnd != nullptr) {
-				char sectionBuffer[256] = { 0 };
-				const size_t sectionLen = static_cast<size_t>(sectionEnd - (leftTrimmed + 1));
-				if (sectionLen < sizeof(sectionBuffer)) {
-					strlcpy(sectionBuffer, leftTrimmed + 1, sectionLen + 1);
-					trimRight(sectionBuffer);
-					const char* sectionNameTrimmed = trimLeft(sectionBuffer);
-					inSection = equalsIgnoreCase(sectionNameTrimmed, sectionName);
-				}
-				else {
-					inSection = FALSE;
-				}
-			}
-			else {
-				inSection = FALSE;
-			}
-
-			continue;
-		}
-
-		if (!inSection) {
-			continue;
-		}
-
-		const char* equalsPos = strchr(leftTrimmed, '=');
-		if (equalsPos == nullptr) {
-			continue;
-		}
-
-		char keyBuffer[256] = { 0 };
-		const size_t keyLen = static_cast<size_t>(equalsPos - leftTrimmed);
-		if (keyLen >= sizeof(keyBuffer)) {
-			continue;
-		}
-
-		strlcpy(keyBuffer, leftTrimmed, keyLen + 1);
-		trimRight(keyBuffer);
-		const char* keyTrimmed = trimLeft(keyBuffer);
-		if (!equalsIgnoreCase(keyTrimmed, keyName)) {
-			continue;
-		}
-
-		char valueBuffer[2048] = { 0 };
-		strlcpy_t(valueBuffer, equalsPos + 1);
-		trimRight(valueBuffer);
-		const char* valueTrimmed = trimLeft(valueBuffer);
-		if (*valueTrimmed == '\0') {
-			continue;
-		}
-
-		size_t valueLen = strlen(valueTrimmed);
-		if (valueLen >= 2 && ((valueTrimmed[0] == '"' && valueTrimmed[valueLen - 1] == '"') || (valueTrimmed[0] == '\'' && valueTrimmed[valueLen - 1] == '\''))) {
-			char unquotedValue[2048] = { 0 };
-			const size_t copyLen = valueLen - 2;
-			if (copyLen >= sizeof(unquotedValue)) {
-				continue;
-			}
-
-			strlcpy(unquotedValue, valueTrimmed + 1, copyLen + 1);
-			value = unquotedValue;
-		}
-		else {
-			value = valueTrimmed;
-		}
-		fclose(fp);
-		return TRUE;
-	}
-
-	fclose(fp);
-	return FALSE;
-}
-
-static Bool getExecutableDirectory(AsciiString& exeDirectory)
-{
-	char pathBuffer[4096] = { 0 };
-
-#ifdef _WIN32
-	DWORD len = GetModuleFileNameA(nullptr, pathBuffer, sizeof(pathBuffer));
-	if (len == 0 || len >= sizeof(pathBuffer)) {
-		return FALSE;
-	}
-#elif defined(__APPLE__)
-	uint32_t bufferSize = static_cast<uint32_t>(sizeof(pathBuffer));
-	if (_NSGetExecutablePath(pathBuffer, &bufferSize) != 0) {
-		return FALSE;
-	}
-#else
-	ssize_t len = readlink("/proc/self/exe", pathBuffer, sizeof(pathBuffer) - 1);
-	if (len <= 0) {
-		return FALSE;
-	}
-	pathBuffer[len] = '\0';
-#endif
-
-	char* lastSlash = strrchr(pathBuffer, '/');
-	char* lastBackslash = strrchr(pathBuffer, '\\');
-	char* split = lastSlash;
-	if (split == nullptr || (lastBackslash != nullptr && lastBackslash > split)) {
-		split = lastBackslash;
-	}
-
-	if (split == nullptr) {
-		return FALSE;
-	}
-
-	*split = '\0';
-	exeDirectory = pathBuffer;
-	return exeDirectory.isNotEmpty();
-}
-
-static Bool sanitizeConfiguredPath(const char* rawValue, AsciiString& sanitizedPath)
-{
-	if (rawValue == nullptr) {
-		return FALSE;
-	}
-
-	char pathBuffer[4096] = { 0 };
-	strlcpy_t(pathBuffer, rawValue);
-	trimRight(pathBuffer);
-
-	const char* trimmedPath = trimLeft(pathBuffer);
-	if (*trimmedPath == '\0') {
-		return FALSE;
-	}
-
-	const size_t trimmedLen = strlen(trimmedPath);
-	if (trimmedLen >= 2 && ((trimmedPath[0] == '"' && trimmedPath[trimmedLen - 1] == '"') || (trimmedPath[0] == '\'' && trimmedPath[trimmedLen - 1] == '\''))) {
-		char unquotedPath[4096] = { 0 };
-		const size_t copyLen = trimmedLen - 2;
-		if (copyLen >= sizeof(unquotedPath)) {
-			return FALSE;
-		}
-
-		strlcpy(unquotedPath, trimmedPath + 1, copyLen + 1);
-		sanitizedPath = unquotedPath;
-	}
-	else {
-		sanitizedPath = trimmedPath;
-	}
-
-	return sanitizedPath.isNotEmpty();
-}
-
-// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 allowPatchPrecedence must be FALSE for fallback
-// roots so their Patch*.big can't outrank content already loaded from the primary root.
-template <typename TBigFileSystem>
-static Bool tryLoadBigFiles(TBigFileSystem* fileSystem, const AsciiString& directory, const char* sourceTag, Bool overwrite = FALSE, Bool allowPatchPrecedence = TRUE)
-{
-	if (directory.isEmpty()) {
-		return FALSE;
-	}
-
-	DEBUG_LOG(("Win32BIGFileSystem::init - trying '%s' assets directory: %s", sourceTag, directory.str()));
-	const Bool loaded = fileSystem->loadBigFilesFromDirectory(directory, "*.big", overwrite, allowPatchPrecedence);
-	if (loaded) {
-		DEBUG_LOG(("Win32BIGFileSystem::init - loaded BIG files from %s (%s)", directory.str(), sourceTag));
-	}
-
-	return loaded;
-}
-
-static Bool tryResolveFromIni(const AsciiString& exeDirectory, const char* keyName, AsciiString& resolvedPath)
-{
-	static const char* iniCandidates[] = {
-		"Options.ini"
-	};
-
-	for (UnsignedInt i = 0; i < ARRAY_SIZE(iniCandidates); ++i) {
-		if (extractIniValue(iniCandidates[i], kAssetPathSection, keyName, resolvedPath)) {
-			return TRUE;
-		}
-
-		if (exeDirectory.isNotEmpty()) {
-			AsciiString iniPath = exeDirectory;
-			iniPath.concat('/');
-			iniPath.concat(iniCandidates[i]);
-			if (extractIniValue(iniPath.str(), kAssetPathSection, keyName, resolvedPath)) {
-				return TRUE;
-			}
-		}
-	}
-
-	return FALSE;
-}
-
-template <typename TBigFileSystem>
-static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loadedDirectory)
-{
-	AsciiString exeDirectory;
-	getExecutableDirectory(exeDirectory);
-
-	// GeneralsX @feature GitHubCopilot 16/03/2026 Resolve primary asset directory by ENV > INI > default > current.
-	const char* primaryEnvName = kPrimaryAssetEnvZH;
-	const char* primaryEnvValue = getenv(kPrimaryAssetEnvZH);
-	AsciiString sanitizedPrimaryEnvPath;
-	if (sanitizeConfiguredPath(primaryEnvValue, sanitizedPrimaryEnvPath)) {
-		fprintf(stderr, "[ASSET_ROOT] Trying env %s='%s'\n", primaryEnvName, sanitizedPrimaryEnvPath.str());
-		if (tryLoadBigFiles(fileSystem, sanitizedPrimaryEnvPath, "env")) {
-			fprintf(stderr, "[ASSET_ROOT] Selected source=env path='%s'\n", sanitizedPrimaryEnvPath.str());
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = sanitizedPrimaryEnvPath;
-			}
-			return TRUE;
-		}
-		fprintf(stderr, "[ASSET_ROOT] Env path '%s' did not provide BIG files\n", sanitizedPrimaryEnvPath.str());
-	}
-
-	// Backward compatibility with previous env naming.
-	const char* compatibilityEnvValue = getenv("GENERALSX_ASSET_PATH");
-	AsciiString sanitizedCompatibilityEnvPath;
-	if (sanitizeConfiguredPath(compatibilityEnvValue, sanitizedCompatibilityEnvPath)) {
-		if (tryLoadBigFiles(fileSystem, sanitizedCompatibilityEnvPath, "env-compat")) {
-			fprintf(stderr, "[ASSET_ROOT] Selected source=env-compat path='%s'\n", sanitizedCompatibilityEnvPath.str());
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = sanitizedCompatibilityEnvPath;
-			}
-			return TRUE;
-		}
-	}
-
-	const char* legacyEnvValue = getenv("CNC_ZH_INSTALLPATH");
-	if (legacyEnvValue != nullptr && legacyEnvValue[0] != '\0') {
-		if (tryLoadBigFiles(fileSystem, AsciiString(legacyEnvValue), "legacy-env")) {
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = legacyEnvValue;
-			}
-			return TRUE;
-		}
-	}
-
-	AsciiString iniPath;
-	if (tryResolveFromIni(exeDirectory, kPrimaryAssetIniKey, iniPath)) {
-		fprintf(stderr, "[ASSET_ROOT] Trying ini [Paths]%s='%s'\n", kPrimaryAssetIniKey, iniPath.str());
-		if (tryLoadBigFiles(fileSystem, iniPath, "ini")) {
-			fprintf(stderr, "[ASSET_ROOT] Selected source=ini path='%s'\n", iniPath.str());
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = iniPath;
-			}
-			return TRUE;
-		}
-	}
-
-	AsciiString defaultPath;
-	if (GetStringFromRegistry("", "InstallPath", defaultPath)) {
-		if (tryLoadBigFiles(fileSystem, defaultPath, "default-registry")) {
-			fprintf(stderr, "[ASSET_ROOT] Selected source=default path='%s'\n", defaultPath.str());
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = defaultPath;
-			}
-			return TRUE;
-		}
-	}
-
-	if (exeDirectory.isNotEmpty()) {
-		AsciiString resourcesPath = exeDirectory;
-		resourcesPath.concat("/../Resources");
-		if (tryLoadBigFiles(fileSystem, resourcesPath, "default-resources")) {
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = resourcesPath;
-			}
-			return TRUE;
-		}
-	}
-
-	if (exeDirectory.isNotEmpty()) {
-		if (tryLoadBigFiles(fileSystem, exeDirectory, "default-exedir")) {
-			if (loadedDirectory != nullptr) {
-				*loadedDirectory = exeDirectory;
-			}
-			return TRUE;
-		}
-	}
-
-	DEBUG_LOG(("Win32BIGFileSystem::init - trying current working directory as last-resort assets path"));
-	if (fileSystem->loadBigFilesFromDirectory("", "*.big")) {
-		fprintf(stderr, "[ASSET_ROOT] Selected source=current-working-directory\n");
-		if (loadedDirectory != nullptr) {
-			*loadedDirectory = AsciiString::TheEmptyString;
-		}
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-template <typename TBigFileSystem>
-static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiString& zhAssetDirectory)
-{
-	// GeneralsX @feature GitHubCopilot 16/03/2026 Resolve base Generals asset directory for ZH by ENV > INI > default.
-	const char* baseEnvValue = getenv(kBaseGeneralsAssetEnv);
-	if (baseEnvValue != nullptr && baseEnvValue[0] != '\0') {
-		if (tryLoadBigFiles(fileSystem, AsciiString(baseEnvValue), "env-generals", FALSE, FALSE)) {
-			return;
-		}
-	}
-
-	const char* compatibilityBaseEnvValue = getenv("GENERALSX_GENERALS_ASSET_PATH");
-	if (compatibilityBaseEnvValue != nullptr && compatibilityBaseEnvValue[0] != '\0') {
-		if (tryLoadBigFiles(fileSystem, AsciiString(compatibilityBaseEnvValue), "env-generals-compat", FALSE, FALSE)) {
-			return;
-		}
-	}
-
-	const char* legacyGeneralsEnvValue = getenv("CNC_GENERALS_INSTALLPATH");
-	if (legacyGeneralsEnvValue != nullptr && legacyGeneralsEnvValue[0] != '\0') {
-		if (tryLoadBigFiles(fileSystem, AsciiString(legacyGeneralsEnvValue), "legacy-env-generals", FALSE, FALSE)) {
-			return;
-		}
-	}
-
-	AsciiString exeDirectory;
-	getExecutableDirectory(exeDirectory);
-
-	AsciiString iniPath;
-	if (tryResolveFromIni(exeDirectory, kBaseGeneralsAssetIniKey, iniPath)) {
-		if (tryLoadBigFiles(fileSystem, iniPath, "ini-generals", FALSE, FALSE)) {
-			return;
-		}
-	}
-
-	AsciiString installPath;
-	GetStringFromGeneralsRegistry("", "InstallPath", installPath);
-	if (tryLoadBigFiles(fileSystem, installPath, "default-registry-generals", FALSE, FALSE)) {
-		return;
-	}
-
-	if (zhAssetDirectory.isNotEmpty()) {
-		AsciiString siblingGenerals = zhAssetDirectory;
-		siblingGenerals.concat("/../Generals");
-		if (tryLoadBigFiles(fileSystem, siblingGenerals, "default-sibling-generals", FALSE, FALSE)) {
-			return;
-		}
-
-		AsciiString steamGenerals = zhAssetDirectory;
-		steamGenerals.concat("/ZH_Generals");
-		if (tryLoadBigFiles(fileSystem, steamGenerals, "default-zh-generals", FALSE, FALSE)) {
-			return;
-		}
-	}
-}
 }
 
 BIGFileSystem::BIGFileSystem() : ArchiveFileSystem() {
@@ -554,25 +133,7 @@ void BIGFileSystem::init() {
 		return;
 	}
 
-	if (RetailFileLayers::enabled())
-	{
-		TheLocalFileSystem->setAssetRootPath(AsciiString::TheEmptyString);
-		return;
-	}
-
-	AsciiString primaryAssetsDirectory;
-	const Bool loadedPrimaryAssets = loadPrimaryGameAssets(this, &primaryAssetsDirectory);
-	DEBUG_ASSERTCRASH(loadedPrimaryAssets, ("No BIG files were loaded for the primary game assets."));
-	(void)loadedPrimaryAssets;
-
-	// GeneralsX @bugfix felipebraz 16/10/2026 Propagate the resolved asset root to the local file system.
-	// On Linux/macOS the binary cwd and the game data directory (asset root) are separate. Loose files like
-	// Data/Cursors/*.ani and Data/Scripts/*.scb must be resolvable from the asset root, not just from cwd.
-	// When BIG loading succeeds from cwd, primaryAssetsDirectory is empty; passing it clears any stale
-	// fallback root previously set during initialization so the working directory remains authoritative.
-	TheLocalFileSystem->setAssetRootPath(primaryAssetsDirectory);
-
-    loadBaseGeneralsAssetsForZH(this, primaryAssetsDirectory);
+	TheLocalFileSystem->setAssetRootPath(AsciiString::TheEmptyString);
 }
 
 void BIGFileSystem::reset() {
@@ -797,7 +358,7 @@ void BIGFileSystem::loadRetailArchives(const AsciiString& directory, const Ascii
 
 void BIGFileSystem::loadModArchives()
 {
-	if (!RetailFileLayers::enabled() || !RetailFileLayers::isVisible(RetailFileLayers::Layer::ModArchives, RetailFileLayers::modMounted()))
+	if (!RetailFileLayers::isVisible(RetailFileLayers::Layer::ModArchives, RetailFileLayers::modMounted()))
 		return;
 	if (TheGlobalData->m_modDir.isNotEmpty())
 		loadRetailArchives(TheGlobalData->m_modDir, "", TRUE);
@@ -807,46 +368,19 @@ void BIGFileSystem::loadModArchives()
 
 void BIGFileSystem::loadMods()
 {
-	if (RetailFileLayers::enabled())
+	const AsciiString language = GetRegistryLanguage();
+	loadRetailArchives("./lang/", language, FALSE);
+	loadRetailArchives("./", "", FALSE);
+	loadRetailArchives("./apt/", "", FALSE);
+
+	if (RetailFileLayers::baseDirectory().isNotEmpty())
 	{
-		const AsciiString language = GetRegistryLanguage();
-		loadRetailArchives("./lang/", language, FALSE);
-		loadRetailArchives("./", "", FALSE);
-		loadRetailArchives("./apt/", "", FALSE);
-
-		if (RetailFileLayers::baseDirectory().isNotEmpty())
-		{
-			AsciiString root = RetailFileLayers::baseDirectory();
-			if (!root.endsWith("/") && !root.endsWith("\\"))
-				root.concat('/');
-			AsciiString localized = root;
-			localized.concat("lang/");
-			loadRetailArchives(localized, language, FALSE);
-			loadRetailArchives(root, "", FALSE);
-		}
-		return;
-	}
-
-	if (TheGlobalData->m_modBIG.isNotEmpty())
-	{
-		ArchiveFile *archiveFile = openArchiveFile(TheGlobalData->m_modBIG.str());
-
-		if (archiveFile != nullptr) {
-			DEBUG_LOG(("BIGFileSystem::loadMods - loading %s into the directory tree.", TheGlobalData->m_modBIG.str()));
-			loadIntoDirectoryTree(archiveFile, TRUE);
-			m_archiveFileMap[TheGlobalData->m_modBIG] = archiveFile;
-			DEBUG_LOG(("BIGFileSystem::loadMods - %s inserted into the archive file map.", TheGlobalData->m_modBIG.str()));
-		}
-		else
-		{
-			DEBUG_LOG(("BIGFileSystem::loadMods - could not openArchiveFile(%s)", TheGlobalData->m_modBIG.str()));
-		}
-	}
-
-	if (TheGlobalData->m_modDir.isNotEmpty())
-	{
-		MAYBE_UNUSED Bool ret = loadArchiveFilesFromDirectory(TheGlobalData->m_modDir, "*.big", TRUE);
-		(void)ret;
-		DEBUG_ASSERTLOG(ret, ("loadArchiveFilesFromDirectory(%s) returned FALSE!", TheGlobalData->m_modDir.str()));
+		AsciiString root = RetailFileLayers::baseDirectory();
+		if (!root.endsWith("/") && !root.endsWith("\\"))
+			root.concat('/');
+		AsciiString localized = root;
+		localized.concat("lang/");
+		loadRetailArchives(localized, language, FALSE);
+		loadRetailArchives(root, "", FALSE);
 	}
 }

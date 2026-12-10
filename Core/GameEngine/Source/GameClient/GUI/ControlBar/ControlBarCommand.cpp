@@ -31,7 +31,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/NameKeyGenerator.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
 #include "Common/Player.h"
@@ -996,7 +995,7 @@ static Int getRappellerCount(Object* obj)
 static Bool buysItsOwnUpgrade( const CommandButton *command )
 {
 	const GUICommandType type = command->getCommandType();
-	return RetailFileLayers::enabled() && ( type == GUI_COMMAND_OBJECT_UPGRADE || type == GUI_COMMAND_PLAYER_UPGRADE );
+	return ( type == GUI_COMMAND_OBJECT_UPGRADE || type == GUI_COMMAND_PLAYER_UPGRADE );
 }
 
 CommandAvailability ControlBar::getCommandAvailability( const CommandButton *command,
@@ -1005,7 +1004,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 																												GameWindow *applyToWin,
 																												Bool forceDisabledEvaluation ) const
 {
-	if (RetailFileLayers::enabled() && !command->isShowButton())
+	if (!command->isShowButton())
 		return COMMAND_HIDDEN;
 
 	const Bool passive = command->isRetailPassive();
@@ -1028,16 +1027,13 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 	if (obj == nullptr)
 		return COMMAND_HIDDEN;	// probably better than crashing....
 
-	if (RetailFileLayers::enabled())
-	{
-		if (std::max(command->getRequiredRank(), CreateAHeroSystem::selectedPowerRank(obj, command)) >
-			obj->getExperienceTracker()->getRank())
-			return COMMAND_RESTRICTED;
-		if (!command->isValidContainerForCommand(obj))
-			return COMMAND_HIDDEN;
-		if (!command->isModelConditionAllowed(obj))
-			return COMMAND_RESTRICTED;
-	}
+	if (std::max(command->getRequiredRank(), CreateAHeroSystem::selectedPowerRank(obj, command)) >
+		obj->getExperienceTracker()->getRank())
+		return COMMAND_RESTRICTED;
+	if (!command->isValidContainerForCommand(obj))
+		return COMMAND_HIDDEN;
+	if (!command->isModelConditionAllowed(obj))
+		return COMMAND_RESTRICTED;
 
 	Player *player = obj->getControllingPlayer();
 
@@ -1273,8 +1269,6 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			// no production update, can't possibly do this command
 			if( pu == nullptr )
 			{
-				if (!RetailFileLayers::enabled())
-					DEBUG_CRASH(("Objects that have Object-Level Upgrades must also have ProductionUpdate. Just cuz."));
 				return COMMAND_RESTRICTED;
 			}
 
@@ -1320,7 +1314,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			UnsignedInt now = TheGameLogic->getFrame();
 
 			/// @Kris -- We need to show the button as always available for anything with a 0 clip reload time.
-			const Bool forceDisplay = RetailFileLayers::enabled() && w && w->getTemplate()->forcesDisplayPercentReady();
+			const Bool forceDisplay = w && w->getTemplate()->forcesDisplayPercentReady();
 			if( w && !forceDisplay && w->getClipReloadTime( obj ) == 0 )
 			{
 				return COMMAND_AVAILABLE;
@@ -1428,7 +1422,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			// sanity
 			DEBUG_ASSERTCRASH( command->getSpecialPowerTemplate() != nullptr,
 												 ("The special power in the command '%s' is null", command->getName().str()) );
-			if (RetailFileLayers::enabled() && !command->isMountStateAllowed(obj))
+			if (!command->isMountStateAllowed(obj))
 				return COMMAND_RESTRICTED;
 			// get special power module from the object to execute it
 			SpecialPowerModuleInterface *mod = obj->getSpecialPowerModule( command->getSpecialPowerTemplate() );

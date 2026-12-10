@@ -48,9 +48,6 @@ W3DDisplayStringManager::W3DDisplayStringManager()
 	{
 		m_groupNumeralStrings[i] = nullptr;
 	}
-
-	m_formationLetterDisplayString = nullptr;
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -62,12 +59,6 @@ W3DDisplayStringManager::~W3DDisplayStringManager()
 			freeDisplayString(m_groupNumeralStrings[i]);
 		m_groupNumeralStrings[i] = nullptr;
 	}
-
-	if (m_formationLetterDisplayString)
-		freeDisplayString( m_formationLetterDisplayString );
-	m_formationLetterDisplayString = nullptr;
-
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -87,14 +78,6 @@ void W3DDisplayStringManager::postProcessLoad()
  		displayNumber.format("NUMBER:%d", i);
  		m_groupNumeralStrings[i]->setText(TheGameText->fetch(displayNumber));
 	}
-
-	m_formationLetterDisplayString = newDisplayString();
-	m_formationLetterDisplayString->setFont(font);
-	AsciiString displayLetter;
-	displayLetter.format("LABEL:FORMATION");
-	m_formationLetterDisplayString->setText(TheGameText->fetch(displayLetter));
-
-
 }
 
 //-------------------------------------------------------------------------------------------------

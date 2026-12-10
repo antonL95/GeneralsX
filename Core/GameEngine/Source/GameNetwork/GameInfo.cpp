@@ -45,7 +45,6 @@
 #include "Common/Xfer.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
@@ -214,7 +213,7 @@ void GameSlot::setMapAvailability( Bool hasMap )
 void GameSlot::setState( SlotState state, UnicodeString name, UnsignedInt IP )
 {
 	if (!(isAI() && (state == SLOT_EASY_AI || state == SLOT_MED_AI || state == SLOT_BRUTAL_AI ||
-		(RetailFileLayers::enabled() && state == SLOT_RETAIL_BRUTAL_AI))))
+		(state == SLOT_RETAIL_BRUTAL_AI))))
 	{
 		m_color = -1;
 		m_startPos = -1;
@@ -278,7 +277,7 @@ Bool GameSlot::isOccupied() const
 Bool GameSlot::isAI() const
 {
 	return m_state == SLOT_EASY_AI || m_state == SLOT_MED_AI || m_state == SLOT_BRUTAL_AI ||
-		(RetailFileLayers::enabled() && m_state == SLOT_RETAIL_BRUTAL_AI);
+		(m_state == SLOT_RETAIL_BRUTAL_AI);
 }
 
 Bool GameSlot::isPlayer( AsciiString userName ) const
@@ -1022,7 +1021,6 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getMapCRC(), game.getMapSize(), game.getSeed(), game.getCRCInterval(), game.getSuperweaponRestriction(),
 		game.getStartingCash().countMoney(), game.oldFactionsOnly() ? 'Y' : 'N' );
 
-	if (RetailFileLayers::enabled())
 	{
 		const auto &rules = game.getRetailSkirmishRules();
 		if (rules.commandPointFactor > 0)
@@ -1108,8 +1106,6 @@ AsciiString GameInfoToAsciiString(const GameInfo* game, Int budget, Bool include
 	{
 		return AsciiString::TheEmptyString;
 	}
-	if (budget == 0 && TheLAN && !RetailFileLayers::enabled())
-		budget = m_lanMaxOptionsLength;
 
 	AsciiString playerNames[MAX_SLOTS];
 	Int playerNamesLength = 0;
@@ -1209,7 +1205,7 @@ static Int grabHexInt(const char *s)
 }
 Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 {
-	if (options.getLength() > (RetailFileLayers::enabled() ? kRetailLanSetupBudget : AsciiString::MAX_FORMAT_BUF_LEN))
+	if (options.getLength() > (kRetailLanSetupBudget))
 		return FALSE;
 	std::string buffer(options.str(), options.getLength());
 	char *bufPtr = buffer.data();
@@ -1254,7 +1250,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 		char *pos = nullptr;
 		char *keyPtr, *valPtr;
 		keyPtr = strtok_r(keyValPair, "=", &pos);
-		if (RetailFileLayers::enabled() && keyPtr && strlen(keyPtr) == 3 &&
+		if (keyPtr && strlen(keyPtr) == 3 &&
 			keyPtr[0] == 'C' && keyPtr[1] == 'H' && keyPtr[2] >= '0' && keyPtr[2] < '0' + MAX_SLOTS)
 		{
 			const Int slot = keyPtr[2] - '0';
@@ -1377,17 +1373,17 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
       oldFactionsOnly = ( val.compareNoCase( "Y" ) == 0 );
       sawOldFactions = TRUE;
     }
-		else if (RetailFileLayers::enabled() && key == "RF")
+		else if (key == "RF")
 		{
 			const long factor = std::strtol(val.str(), nullptr, 10);
 			if (factor >= 1 && factor <= 10000)
 				retailRules.commandPointFactor = Int(factor);
 		}
-		else if (RetailFileLayers::enabled() && key == "RR")
+		else if (key == "RR")
 			retailRules.ringHeroes = val == "1";
-		else if (RetailFileLayers::enabled() && key == "RH")
+		else if (key == "RH")
 			retailRules.customHeroes = val == "1";
-		else if (RetailFileLayers::enabled() && key == "LR")
+		else if (key == "LR")
 		{
 			logicRate = Int(std::strtol(val.str(), nullptr, 10));
 		}
@@ -1604,10 +1600,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, const AsciiString& options)
 								}
 								break;
 								case 'B':
-									if (RetailFileLayers::enabled())
-										newSlot[i].setState(SLOT_RETAIL_BRUTAL_AI);
-									else
-										optionsOk = false;
+									newSlot[i].setState(SLOT_RETAIL_BRUTAL_AI);
 									break;
 								default:
 								{
@@ -1849,7 +1842,7 @@ void SkirmishGameInfo::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void SkirmishGameInfo::xfer( Xfer *xfer )
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 6 : 4;
+	const XferVersion currentVersion = 6;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1916,7 +1909,7 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 			m_slot[slot]->setTeamNumber(teamNumber);
 			m_slot[slot]->setColor(color);
 			m_slot[slot]->setStartPos(startPos);
-			m_slot[slot]->setPlayerTemplate(RetailFileLayers::enabled() && origPlayerTemplate == PLAYERTEMPLATE_OBSERVER
+			m_slot[slot]->setPlayerTemplate(origPlayerTemplate == PLAYERTEMPLATE_OBSERVER
 				? PLAYERTEMPLATE_OBSERVER : playerTemplate);
 		}
 	}

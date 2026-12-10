@@ -46,7 +46,6 @@
 #include "Common/INIAudit.h"
 #include "Common/PerfTimer.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/Player.h"
@@ -428,9 +427,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_dieOnDetonate						= FALSE;
 	m_hitPercentage = 100.0f;
 	m_firingDuration = 0;
-	m_maxWeaponSpeed = RetailFileLayers::enabled() || INIAudit::isEnabled()
-		? 999999.0f
-		: 0.0f;
+	m_maxWeaponSpeed = 999999.0f;
 	m_meleeWeapon = FALSE;
 	m_hitStoredTarget = FALSE;
 	m_bombardType = FALSE;
@@ -511,54 +508,15 @@ static void parseRetailWeaponDelay(INI* ini, Int& minFrames, Int& maxFrames)
 void WeaponTemplate::parseClipReloadTime(INI* ini, void* instance, void* store, const void* userData)
 {
 	WeaponTemplate* self = static_cast<WeaponTemplate*>(instance);
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-	{
-		parseRetailWeaponDelay(ini, self->m_clipReloadTime, self->m_maxClipReloadTime);
-	}
-	else
-	{
-		INI::parseDurationUnsignedInt(ini, instance, store, userData);
-		self->m_maxClipReloadTime = self->m_clipReloadTime;
-	}
+	parseRetailWeaponDelay(ini, self->m_clipReloadTime, self->m_maxClipReloadTime);
 }
 
 /*static*/ void WeaponTemplate::parseShotDelay( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ )
 {
 	// This smart parser allows both a single number for traditional delay, and a labeled pair of numbers for a delay range
 	WeaponTemplate* self = (WeaponTemplate*)instance;
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
-	{
-		parseRetailWeaponDelay(ini, self->m_minDelayBetweenShots, self->m_maxDelayBetweenShots);
-		return;
-	}
-	static const char *MIN_LABEL = "Min";
-	static const char *MAX_LABEL = "Max";
-
-	const char* token = ini->getNextToken(ini->getSepsColon());
-	if( stricmp(token, MIN_LABEL) == 0 )
-	{
-		// Two entry min/max
-		self->m_minDelayBetweenShots = INI::scanInt(ini->getNextToken(ini->getSepsColon()));
-		token = ini->getNextToken(ini->getSepsColon());
-		if( stricmp(token, MAX_LABEL) != 0 )
-		{
-			// Messed up double entry
-			self->m_maxDelayBetweenShots = self->m_minDelayBetweenShots;
-		}
-		else
-			self->m_maxDelayBetweenShots = INI::scanInt(ini->getNextToken(ini->getSepsColon()));
-	}
-	else
-	{
-		// single entry, as in no label so the first token is just a number
-		self->m_minDelayBetweenShots = INI::scanInt(token);
-		self->m_maxDelayBetweenShots = self->m_minDelayBetweenShots;
-	}
-
-	// No matter what we have now, we want to convert it to frames from msec.
-	// ShotDelay used to use parseDurationUnsignedInt, and we are expanding on that.
-	self->m_minDelayBetweenShots = WWMath::Ceil(ConvertDurationFromMsecsToFrames((Real)self->m_minDelayBetweenShots));
-	self->m_maxDelayBetweenShots = WWMath::Ceil(ConvertDurationFromMsecsToFrames((Real)self->m_maxDelayBetweenShots));
+	parseRetailWeaponDelay(ini, self->m_minDelayBetweenShots, self->m_maxDelayBetweenShots);
+	return;
 
 }
 
@@ -755,9 +713,7 @@ Int WeaponTemplate::getDelayBetweenShots(const WeaponBonus& bonus) const
 	//CRCDEBUG_LOG(("WeaponTemplate::getDelayBetweenShots() - min:%d max:%d val:%d, bonusROF=%g/%8.8X",
 		//m_minDelayBetweenShots, m_maxDelayBetweenShots, delayToUse, bonusROF, AS_INT(bonusROF)));
 
-	if (RetailFileLayers::enabled())
-		return retailWeaponDelayInEngineFrames(delayToUse, bonusROF);
-	return REAL_TO_INT_FLOOR(delayToUse / bonusROF);
+	return retailWeaponDelayInEngineFrames(delayToUse, bonusROF);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -767,9 +723,7 @@ Int WeaponTemplate::getClipReloadTime(const WeaponBonus& bonus, Bool rollRange) 
 	if (rollRange && m_clipReloadTime < m_maxClipReloadTime)
 		delay = GameLogicRandomValue(m_clipReloadTime, m_maxClipReloadTime);
 	const Real bonusROF = bonus.getField(WeaponBonus::RATE_OF_FIRE);
-	if (RetailFileLayers::enabled())
-		return retailWeaponDelayInEngineFrames(RotwkDuration::clipReloadFrames(delay), bonusROF);
-	return REAL_TO_INT_FLOOR(delay / bonusROF);
+	return retailWeaponDelayInEngineFrames(RotwkDuration::clipReloadFrames(delay), bonusROF);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1149,7 +1103,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		Coord3D targetPos;
 		if( victimObj )
 		{
-			if (!RetailFileLayers::enabled() || !getPreferredTargetPosition(victimObj, targetPos))
+			if (!getPreferredTargetPosition(victimObj, targetPos))
 				victimObj->getGeometryInfo().getCenterPosition(*victimObj->getPosition(), targetPos);
 			else if (RetailTestCommands::tracesCombat())
 				std::fprintf(stderr, "TEST weapon-aim frame=%u weapon=%s target=%.2f,%.2f,%.2f\n",
@@ -1184,7 +1138,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		else
 		{
 			const AIUpdateInterface* ai = sourceObj->getAIUpdateInterface();
-			const Bool rotatingFX = RetailFileLayers::enabled() && m_rotatingTurret && fx && !isProjectileDetonation &&
+			const Bool rotatingFX = m_rotatingTurret && fx && !isProjectileDetonation &&
 				ai && ai->getWhichTurretForWeaponSlot(wslot, nullptr, nullptr) != TURRET_INVALID;
 			if (rotatingFX)
 			{
@@ -1202,7 +1156,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 																															reDir,
 																															&targetPos,
 																															getPrimaryDamageRadius(bonus),
-																															RetailFileLayers::enabled() ? victimObj : nullptr
+																															victimObj
 																															);
 			handled = handled || rotatingFX;
 		}
@@ -1213,7 +1167,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			//DEBUG_LOG(("*** WeaponFireFX not fully handled by the client"));
 			const Coord3D* where = isContactWeapon() ? &targetPos : sourceObj->getDrawable()->getPosition();
 			TheGameLogic->playFXPos(fx, where, sourceObj->getDrawable()->getTransformMatrix(), getWeaponSpeed(), &targetPos, getPrimaryDamageRadius(bonus),
-				RetailFileLayers::enabled() ? sourceObj : nullptr, RetailFileLayers::enabled() ? victimObj : nullptr);
+				sourceObj, victimObj);
 		}
 	}
 
@@ -1241,7 +1195,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 
 	Bool nuggetHit = hasNuggets() && (isProjectileDetonation || !WeaponNuggetRules::needsHitRoll(m_hitPercentage) ||
 		WeaponNuggetRules::rollHits(GameLogicRandomValue(0, 99), m_hitPercentage));
-	if (hasNuggets() && !isProjectileDetonation && m_canBeDodged && victimObj && RetailFileLayers::enabled())
+	if (hasNuggets() && !isProjectileDetonation && m_canBeDodged && victimObj)
 	{
 		const auto* body = dynamic_cast<const ActiveBody*>(victimObj->getBodyModule());
 		const Real dodge = body ? body->getRetailBodyData()->m_dodgePercent : 0.0f;
@@ -1249,9 +1203,9 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			nuggetHit = FALSE;
 	}
 	const Bool infantryScatter = m_infantryInaccuracyDist > 0.0f && victimObj && victimObj->isKindOf(KINDOF_INFANTRY);
-	const Bool forceScatter = RetailFileLayers::enabled() && hasNuggets() && !isProjectileDetonation && infantryScatter &&
+	const Bool forceScatter = hasNuggets() && !isProjectileDetonation && infantryScatter &&
 		(!m_disableScatterForTargetsOnWall || victimObj->getLayer() != LAYER_WALL);
-	if (RetailFileLayers::enabled() && !isProjectileDetonation && inflictDamage && victimObj && m_hitPassengerPercentage > 0.0f &&
+	if (!isProjectileDetonation && inflictDamage && victimObj && m_hitPassengerPercentage > 0.0f &&
 		(!hasNuggets() || (nuggetHit && !forceScatter)))
 	{
 		if (Object* passenger = selectWeaponPassenger(victimObj, m_hitPassengerPercentage))
@@ -1592,7 +1546,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 	DamageType damageType = getDamageType();
 	DeathType deathType = getDeathType();
 	ObjectStatusTypes damageStatusType = getDamageStatusType();
-	const PhysicsBehavior* impactPhysics = RetailFileLayers::enabled() && source ? source->getPhysics() : nullptr;
+	const PhysicsBehavior* impactPhysics = source ? source->getPhysics() : nullptr;
 	const Coord3D impactVelocity = impactPhysics ? *impactPhysics->getVelocity() : Coord3D{};
 	if (getProjectileTemplate() == nullptr || isProjectileDetonation)
 	{
@@ -1651,8 +1605,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 
 			DamageInfo damageInfo;
 			damageInfo.shouldPlayUnderAttackEvaEvent = m_shouldPlayUnderAttackEvaEvent;
-			if (RetailFileLayers::enabled())
-				damageInfo.retailWeaponName = m_name;
+			damageInfo.retailWeaponName = m_name;
 			damageInfo.in.m_damageType = damageType;
 			damageInfo.in.m_deathType = deathType;
 			damageInfo.in.m_sourceID = sourceID;
@@ -1890,7 +1843,7 @@ void WeaponStore::update()
 		{
 			// we never do projectile-detonation-damage via this code path.
 			const Bool isProjectileDetonation = false;
-			if (RetailFileLayers::enabled() && ddi->m_metaImpactAmount > 0.0f)
+			if (ddi->m_metaImpactAmount > 0.0f)
 			{
 				const WeaponNugget& nugget = ddi->m_delayedWeapon->m_nuggets[ddi->m_nuggetIndex];
 				Object* victim = TheGameLogic->findObjectByID(ddi->m_delayIntendedVictimID);
@@ -2179,18 +2132,13 @@ void WeaponStore::postProcessLoad()
 		weapon = TheWeaponStore->newWeaponTemplate(name);
 	}
 
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail || INIAudit::isEnabled())
 	{
 		MultiIniFieldParse fields;
 		fields.add(weapon->getFieldParse());
 		fields.add(WeaponTemplate::TheRotwkWeaponFieldParseTable);
 		ini->initFromINIMulti(weapon, fields);
 	}
-	else
-		ini->initFromINI(weapon, weapon->getFieldParse());
 
-	if (retail)
 	{
 		const Bool antiStructure = weapon->m_antiStructure < 0
 			? (weapon->m_antiMask & WEAPON_ANTI_GROUND) != 0 : weapon->m_antiStructure;
@@ -2339,7 +2287,7 @@ void Weapon::computeBonus(const Object *source, WeaponBonusConditionFlags extraB
 	if (extra)
 		extra->appendBonuses(flags, bonus);
 
-	if (RetailFileLayers::enabled() && m_template->m_passengerProportionalAttack)
+	if (m_template->m_passengerProportionalAttack)
 	{
 		const ContainModuleInterface* contain = source->getContain();
 		const ContainedItemsList* passengers = contain ? contain->getContainedItemsList() : nullptr;
@@ -2727,7 +2675,7 @@ static Bool meleeCannotReachWallLayer(const WeaponTemplate* weapon, const Object
 
 Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) const
 {
-	if (RetailFileLayers::enabled() && isContactWeapon() && source && target)
+	if (isContactWeapon() && source && target)
 	{
 		const PathfindLayerEnum sourceLayer = source->getLayer();
 		const PathfindLayerEnum targetLayer = target->getLayer();
@@ -3167,8 +3115,7 @@ Bool Weapon::privateFireWeapon(
 	const WeaponFiringScope firing(sourceObj, this);
 	WeaponBonus bonus;
 	computeBonus(sourceObj, extraBonusFlags, bonus);
-	if (RetailFileLayers::enabled() &&
-		((!isProjectileDetonation && !m_template->hasRequiredProjectile(sourceObj)) ||
+	if (((!isProjectileDetonation && !m_template->hasRequiredProjectile(sourceObj)) ||
 			(m_template->m_passengerProportionalAttack && bonus.getField(WeaponBonus::DAMAGE) <= 0.0f)))
 		return FALSE;
 
@@ -3191,7 +3138,7 @@ Bool Weapon::privateFireWeapon(
 			m_numShotsForCurBarrel = m_template->getShotsPerBarrel();
 		}
 
-		if (RetailFileLayers::enabled() && !isProjectileDetonation && !m_template->m_linearTargets.empty())
+		if (!isProjectileDetonation && !m_template->m_linearTargets.empty())
 		{
 			const auto& targets = m_template->m_linearTargets;
 			const Coord3D& origin = *sourceObj->getPosition();
@@ -3328,9 +3275,9 @@ void Weapon::inheritSharedTimer(const Weapon& previous)
 //-------------------------------------------------------------------------------------------------
 void WeaponTemplate::playPreAttackFX(const Object& source, const Object* target, const Coord3D* targetPosition) const
 {
-	if (!RetailFileLayers::enabled() || !m_preAttackFX)
+	if (!m_preAttackFX)
 		return;
-	const ScopedVisualRandom random(TRUE);
+	const ScopedVisualRandom random;
 	if (targetPosition && !target)
 		TheGameLogic->playFXPos(m_preAttackFX, source.getPosition(), source.getTransformMatrix(), 0.0f,
 			targetPosition, 0.0f, &source);
@@ -3341,7 +3288,7 @@ void WeaponTemplate::playPreAttackFX(const Object& source, const Object* target,
 void Weapon::preFireWeapon( const Object *source, const Object *victim )
 {
 	Int randomDelay = 0;
-	if (RetailFileLayers::enabled() && m_template->m_preAttackRandomAmount)
+	if (m_template->m_preAttackRandomAmount)
 	{
 		randomDelay = GameLogicRandomValue(0, m_template->m_preAttackRandomAmount);
 	}
@@ -3352,7 +3299,7 @@ void Weapon::preFireWeapon( const Object *source, const Object *victim )
 		if (!isHoldingMovementForReload(frame))
 			setStatus(PRE_ATTACK);
 		setPreAttackFinishedFrame(frame + delay);
-		if (RetailFileLayers::enabled() && m_template->m_requireFollowThru && m_template->getFiringDuration())
+		if (m_template->m_requireFollowThru && m_template->getFiringDuration())
 			m_whenFollowThroughFinished = m_whenPreAttackFinished + m_template->getFiringDuration();
 		m_template->playPreAttackFX(*source, victim);
 		if( m_template->isLeechRangeWeapon() )
@@ -3402,7 +3349,7 @@ Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, Bool 
 	//Fire the weapon at the position. Internally, it'll store the weapon projectile ID if so created.
 	ObjectID projectileID = INVALID_ID;
 	const Bool ignoreRange = true;
-	const Bool playFireFX = !retailTimedFX || !RetailFileLayers::enabled() || !m_lastFireFrame ||
+	const Bool playFireFX = !retailTimedFX || !m_lastFireFrame ||
 		m_lastFireFrame != TheGameLogic->getFrame();
 	privateFireWeapon(source, nullptr, pos, false, ignoreRange, 0, &projectileID, TRUE, INVALID_ID, playFireFX);
 	return TheGameLogic->findObjectByID( projectileID );
@@ -3411,8 +3358,7 @@ Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos, Bool 
 //-------------------------------------------------------------------------------------------------
 void Weapon::fireRetailFieldWeapon(const Object* source, Object* target)
 {
-	if (RetailFileLayers::enabled())
-		privateFireWeapon(source, target, nullptr, FALSE, TRUE, 0, nullptr, TRUE);
+	privateFireWeapon(source, target, nullptr, FALSE, TRUE, 0, nullptr, TRUE);
 }
 
 UnsignedInt Weapon::getPossibleNextShotFrame() const
@@ -3424,7 +3370,7 @@ UnsignedInt Weapon::getPossibleNextShotFrame() const
 
 Bool Weapon::canFireInCurrentMovement(const Object* source) const
 {
-	if (!RetailFileLayers::enabled() || source->isKindOf(KINDOF_PROJECTILE))
+	if (source->isKindOf(KINDOF_PROJECTILE))
 		return TRUE;
 
 	const auto& conditions = source->getLogicModelConditions();
@@ -3449,7 +3395,7 @@ Bool Weapon::isWaitingToIdle() const
 
 Bool Weapon::isInFollowThrough(UnsignedInt frame) const
 {
-	return RetailFileLayers::enabled() && m_template->m_requireFollowThru &&
+	return m_template->m_requireFollowThru &&
 		frame < m_whenFollowThroughFinished && frame > m_whenFollowThroughFinished - m_template->getFiringDuration();
 }
 
@@ -3461,7 +3407,7 @@ Bool Weapon::isHoldingMovementForReload(UnsignedInt frame) const
 
 Bool Weapon::hasCommittedAttack() const
 {
-	return RetailFileLayers::enabled() && m_template->finishesAttackOnceStarted() &&
+	return m_template->finishesAttackOnceStarted() &&
 		m_whenPreAttackFinished > m_lastFireFrame;
 }
 
@@ -3873,11 +3819,8 @@ void Weapon::transferNextShotStatsFrom( const Weapon &weapon )
 // ------------------------------------------------------------------------------------------------
 void Weapon::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-	{
-		crcLinearTarget(xfer);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	crcLinearTarget(xfer);
+	xferRetailBlocks(xfer, TRUE);
 #ifdef DEBUG_CRC
 	AsciiString logString;
 	AsciiString tmp;
@@ -4092,7 +4035,7 @@ void Weapon::crcLinearTarget(Xfer* xfer) const
 void Weapon::xfer( Xfer *xfer )
 {
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 5 : 3;
+	const XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4194,8 +4137,7 @@ void Weapon::xfer( Xfer *xfer )
 		xfer->xferUnsignedInt(&m_linearTargetIndex);
 	if (version < 4 || m_linearTargetIndex >= m_template->m_linearTargets.size())
 		m_linearTargetIndex = 0;
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 5);
+	xferRetailBlocks(xfer, version >= 5);
 }
 
 void Weapon::xferRetailBlocks(Xfer* xfer, Bool present)

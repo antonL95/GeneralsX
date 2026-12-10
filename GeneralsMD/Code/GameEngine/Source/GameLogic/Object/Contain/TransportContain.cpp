@@ -32,7 +32,6 @@
 
 #include "Common/INIException.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
@@ -143,7 +142,6 @@ void TransportContainModuleData::buildFieldParse(MultiIniFieldParse& p)
     { nullptr, nullptr, nullptr, 0 }
   };
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -849,7 +847,7 @@ Bool TransportContain::isSpecificRiderFreeToExit(Object* specificObject)
 	if( hisLocomotor == nullptr )
    	return FALSE;
 
-	if (RetailFileLayers::enabled() && me->isKindOf(KINDOF_SHIP) && TheTerrainLogic &&
+	if (me->isKindOf(KINDOF_SHIP) && TheTerrainLogic &&
 		TheTerrainLogic->isUnderwater(myPosition->x, myPosition->y))
 	{
 		Coord3D landPos;
@@ -942,7 +940,7 @@ void TransportContain::crc( Xfer *xfer )
 	// extend base class
 	OpenContain::crc( xfer );
 	const auto* data = getTransportContainModuleData();
-	if (RetailFileLayers::enabled() && (data->m_shouldThrowOutPassengers || !data->m_upgradePayloads.empty()))
+	if ((data->m_shouldThrowOutPassengers || !data->m_upgradePayloads.empty()))
 		xferRetailTransportBlocks(xfer, TRUE);
 
 }
@@ -968,8 +966,7 @@ void TransportContain::xfer( Xfer *xfer )
 {
 
 	// version
-	const Bool retail = RetailFileLayers::enabled();
-	XferVersion currentVersion = retail ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -985,8 +982,7 @@ void TransportContain::xfer( Xfer *xfer )
 	// frame exit not busy
 	xfer->xferUnsignedInt( &m_frameExitNotBusy );
 
-	if (retail)
-		xferRetailTransportBlocks(xfer, version >= 2);
+	xferRetailTransportBlocks(xfer, version >= 2);
 
 }
 

@@ -1,7 +1,6 @@
 #include "PreRTS.h"
 
 #include "Common/NameKeyGenerator.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/ControlBar.h"
 #include "GameLogic/Module/DoCommandUpgrade.h"
 #include "GameLogic/Object.h"
@@ -31,7 +30,7 @@ void DoCommandUpgrade::issueCommand(const AsciiString& name)
 {
 	if (name.isEmpty() || getObject()->isDestroyed())
 		return;
-	const CommandButton* button = RetailFileLayers::enabled() && TheRetailCommandCatalog
+	const CommandButton* button = TheRetailCommandCatalog
 		? TheRetailCommandCatalog->findCommandButton(name)
 		: (TheControlBar ? TheControlBar->findCommandButton(name) : nullptr);
 	if (button)

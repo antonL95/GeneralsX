@@ -35,7 +35,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Recorder.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/StatsCollector.h"
 #include "Common/OptionPreferences.h"
 #include "GameLogic/Object.h"
@@ -492,7 +491,7 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 				TheTacticalView->scrollBy(&offset);
 				stopScrolling();
 			}
-			else if (m_isScrolling && m_scrollType == SCROLL_SCREENEDGE && RetailFileLayers::enabled())
+			else if (m_isScrolling && m_scrollType == SCROLL_SCREENEDGE)
 			{
 				scrollRetailScreenEdge(edgeDirection);
 			}

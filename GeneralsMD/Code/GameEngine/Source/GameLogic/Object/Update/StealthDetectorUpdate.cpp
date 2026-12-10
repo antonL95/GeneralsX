@@ -35,7 +35,6 @@
 #include "Common/GameUtility.h"
 #include "Common/MiscAudio.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/LogicEvents.h"
 
 #include "Common/ThingTemplate.h"
@@ -137,7 +136,7 @@ Bool PartitionFilterStealthedOrStealthGarrisoned::allow( Object *objOther)
 	if( objOther->getStatusBits().test( OBJECT_STATUS_STEALTHED ) )
 		return TRUE;
 
-	if (RetailFileLayers::enabled() && objOther->getLogicModelConditions().test(MODELCONDITION_DISGUISED))
+	if (objOther->getLogicModelConditions().test(MODELCONDITION_DISGUISED))
 		return TRUE;
 
 	ContainModuleInterface *contain = objOther->getContain();
@@ -234,7 +233,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 
 		SpecialDisguiseUpdate::reveal(them, FALSE);
 		StealthUpdate* stealth = them->getStealth();
-		const Bool powerInvisible = RetailFileLayers::enabled() && them->hasPowerInvisibility();
+		const Bool powerInvisible = them->hasPowerInvisibility();
 		if (stealth && (!powerInvisible || stealth->isLegacyStealthed()))
 		{
 
@@ -279,7 +278,7 @@ UpdateSleepTime StealthDetectorUpdate::update()
 
 			// updateRate PLUS 1 is necessary to ensure it stays detected 'till we are called again...
 			stealth->markAsDetected(data->m_updateRate + 1);
-			if (RetailFileLayers::enabled() && data->m_cancelOneRingEffect &&
+			if (data->m_cancelOneRingEffect &&
 				them->testWeaponSetFlag(WEAPONSET_ONE_RING_MODE))
 			{
 				stealth->cancelOneRingEffect();

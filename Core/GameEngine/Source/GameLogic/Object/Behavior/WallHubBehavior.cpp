@@ -13,7 +13,6 @@
 #include "Common/INI.h"
 #include "Common/Money.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -103,7 +102,7 @@ WallHubBehavior::~WallHubBehavior() = default;
 WallHubBehavior* WallHubBehavior::find(const Object* object, UnsignedInt options)
 {
 	options &= WALL_OPTIONS;
-	if (!object || !options || !RetailFileLayers::enabled())
+	if (!object || !options)
 		return nullptr;
 
 	const NameKeyType key = NAMEKEY("WallHubBehavior");
@@ -328,7 +327,7 @@ const GettingBuiltBehavior* spanPiece(const Object& piece, const Object& hub, Ob
 
 Bool WallHubBehavior::canCancelSpan(const Object* hub)
 {
-	if (!RetailFileLayers::enabled() || !hub || hub->isDestroyed() || hub->isEffectivelyDead() ||
+	if (!hub || hub->isDestroyed() || hub->isEffectivelyDead() ||
 		!hub->isKindOf(KINDOF_WALL_HUB))
 		return FALSE;
 	const ObjectID sourceSpan = placedSpan(*hub);
@@ -508,8 +507,6 @@ Bool GettingBuiltBehavior::canRebuildNow() const
 
 void GettingBuiltBehavior::onRubbleEntered(Object& structure)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	GettingBuiltBehavior* behavior = findMutable(structure);
 	if (!behavior)
 		return;
@@ -531,7 +528,7 @@ void GettingBuiltBehavior::onRubbleEntered(Object& structure)
 
 Bool GettingBuiltBehavior::canOrderRebuild(const Object* structure, const Player* owner)
 {
-	if (!RetailFileLayers::enabled() || !structure || !owner || structure->getControllingPlayer() != owner ||
+	if (!structure || !owner || structure->getControllingPlayer() != owner ||
 		structure->isDestroyed() || !structure->isEffectivelyDead() ||
 		!structure->getTemplate()->getRotWKObjectData().keepSelectableWhenDead)
 		return FALSE;
@@ -541,7 +538,7 @@ Bool GettingBuiltBehavior::canOrderRebuild(const Object* structure, const Player
 
 Bool GettingBuiltBehavior::startRebuild(Object& structure)
 {
-	if (!RetailFileLayers::enabled() || structure.isDestroyed() || !structure.isEffectivelyDead())
+	if (structure.isDestroyed() || !structure.isEffectivelyDead())
 		return FALSE;
 	GettingBuiltBehavior* behavior = findMutable(structure);
 	if (!behavior || !behavior->m_keptAsRubble || !behavior->canRebuildNow())
@@ -584,8 +581,6 @@ UnsignedInt GettingBuiltBehavior::constructionRefund(const Object& structure, co
 
 Bool GettingBuiltBehavior::beginConstruction(Object& structure)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	auto* behavior = findMutable(structure);
 	if (!behavior)
 		return FALSE;
@@ -597,8 +592,6 @@ Bool GettingBuiltBehavior::beginConstruction(Object& structure)
 
 Bool GettingBuiltBehavior::takeOverConstruction(Object& structure)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	auto* behavior = findMutable(structure);
 	if (!behavior)
 		return FALSE;
@@ -615,8 +608,6 @@ Bool GettingBuiltBehavior::takeOverConstruction(Object& structure)
 
 Bool GettingBuiltBehavior::hasDelegatedConstruction(ObjectID builder)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	for (const Object* site = TheGameLogic->getFirstObject(); site; site = site->getNextObject())
 	{
 		if (site->getProducerID() == builder && site->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) &&
@@ -632,15 +623,13 @@ Bool GettingBuiltBehavior::hasDelegatedConstruction(ObjectID builder)
 
 Bool GettingBuiltBehavior::isAuthoredWorker(const Object& structure, const Object& worker)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	const auto* behavior = find(structure);
 	return behavior && behavior->m_workerID == worker.getID();
 }
 
 Int GettingBuiltBehavior::getConstructionFrames(const Object& structure, Int fallback)
 {
-	if (!RetailFileLayers::enabled() || !structure.testStatus(OBJECT_STATUS_RECONSTRUCTING))
+	if (!structure.testStatus(OBJECT_STATUS_RECONSTRUCTING))
 		return fallback;
 	const auto* behavior = find(structure);
 	const UnsignedInt frames = behavior ? behavior->getRebuildFrames() : 0;
@@ -649,8 +638,6 @@ Int GettingBuiltBehavior::getConstructionFrames(const Object& structure, Int fal
 
 void GettingBuiltBehavior::onObjectCreated()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	const auto* data = getGettingBuiltBehaviorModuleData();
 	if (getSpawnDelayFrames() != UPDATE_SLEEP_FOREVER && (data->m_timerWithoutWorker || data->m_worker.isNotEmpty()))
 		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
@@ -658,8 +645,6 @@ void GettingBuiltBehavior::onObjectCreated()
 
 Object* GettingBuiltBehavior::spawnBuilder(Bool repair)
 {
-	if (!RetailFileLayers::enabled())
-		return nullptr;
 	Object* structure = getObject();
 	const AsciiString& workerName = getGettingBuiltBehaviorModuleData()->m_worker;
 	if (workerName.isEmpty())
@@ -699,8 +684,7 @@ void GettingBuiltBehavior::releaseBuilder()
 
 void GettingBuiltBehavior::onDelete()
 {
-	if (RetailFileLayers::enabled())
-		releaseBuilder();
+	releaseBuilder();
 	stopLoop();
 }
 
@@ -730,8 +714,6 @@ void GettingBuiltBehavior::stopLoop()
 UpdateSleepTime GettingBuiltBehavior::update()
 {
 	Object* structure = getObject();
-	if (!RetailFileLayers::enabled())
-		return UPDATE_SLEEP_FOREVER;
 
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	if (m_waitingToRebuild && structure->isEffectivelyDead())
@@ -894,8 +876,7 @@ void GettingBuiltBehavior::crc(Xfer* xfer)
 	xfer->xferBool(&m_running);
 	xfer->xferInt(&m_paidCost);
 	xfer->xferObjectID(&m_span);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void GettingBuiltBehavior::xfer(Xfer* xfer)
@@ -909,8 +890,7 @@ void GettingBuiltBehavior::xfer(Xfer* xfer)
 		xfer->xferInt(&m_paidCost);
 	if (version >= 3)
 		xfer->xferObjectID(&m_span);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void GettingBuiltBehavior::loadPostProcess() { UpdateModule::loadPostProcess(); }
@@ -929,14 +909,14 @@ WallUpgradeUpdate::~WallUpgradeUpdate() = default;
 
 WallUpgradeUpdate* WallUpgradeUpdate::find(const Object* object)
 {
-	if (!object || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !object->areModulesReady())
 		return nullptr;
 	return static_cast<WallUpgradeUpdate*>(object->findUpdateModule(NAMEKEY("WallUpgradeUpdate")));
 }
 
 UpdateSleepTime WallUpgradeUpdate::update()
 {
-	if (!RetailFileLayers::enabled() || getObject()->isEffectivelyDead())
+	if (getObject()->isEffectivelyDead())
 		return UPDATE_SLEEP_FOREVER;
 
 	Object* self = getObject();
@@ -1008,8 +988,7 @@ void WallUpgradeUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 void WallUpgradeUpdate::crc(Xfer* xfer)
 {
 	UpdateModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void WallUpgradeUpdate::xfer(Xfer* xfer)
@@ -1017,8 +996,7 @@ void WallUpgradeUpdate::xfer(Xfer* xfer)
 	XferVersion version = 1;
 	xfer->xferVersion(&version, 1);
 	UpdateModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 1);
+	xferRetailBlocks(xfer, version >= 1);
 }
 
 void WallUpgradeUpdate::loadPostProcess()
@@ -1028,8 +1006,6 @@ void WallUpgradeUpdate::loadPostProcess()
 
 Bool DozerAIUpdate::findRetailBuildContact(const Object& builder, const Object& target, Coord3D& position)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	const auto* ai = builder.getAIUpdateInterface();
 	const auto* dozer = ai ? ai->getDozerAIInterface() : nullptr;
 	UnsignedInt mask = dozer ? dozer->getSpecialContactPoints() : 0;

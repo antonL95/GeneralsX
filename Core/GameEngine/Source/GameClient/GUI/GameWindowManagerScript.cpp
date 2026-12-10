@@ -71,7 +71,6 @@
 #include "GameClient/GadgetSlider.h"
 #include "GameClient/GameText.h"
 #include "GameClient/HeaderTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/UiAnchor.h"
 #include "GameClient/UiRelayout.h"
 #include "GameClient/UiTest.h"
@@ -2682,8 +2681,7 @@ static GameWindow *parseWindow( File *inFile, char *buffer )
 				}
 
 			}
-			else if( ( RetailFileLayers::enabled() || UiTest::isActive() ) &&
-					 ( anchorKeyword = UiAnchor::keywordOf( asciibuf.str() ) ) != UiAnchor::Keyword::None )
+			else if( ( anchorKeyword = UiAnchor::keywordOf( asciibuf.str() ) ) != UiAnchor::Keyword::None )
 			{
 
 				if( window )

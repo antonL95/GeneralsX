@@ -46,7 +46,6 @@ public:
 	virtual void ReAcquireResources() override;
 
 private:
-	Bool testHardwareSupport();		///<test if video card supports the effect.
 
 	enum { MAX_POINTS_PER_GROUP = 512 };
 

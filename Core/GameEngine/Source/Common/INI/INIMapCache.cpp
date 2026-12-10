@@ -38,7 +38,6 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/QuotedPrintable.h"
-#include "Common/RetailFileLayers.h"
 
 // GeneralsX @bugfix Copilot 27/04/2026 Support both POSIX and Windows separators when deriving map display names.
 static const char *findLastPathSeparator(const AsciiString& path)
@@ -166,8 +165,7 @@ void INI::parseMapCacheDefinition( INI* ini )
 
 	MultiIniFieldParse fields;
 	fields.add(mdr.getFieldParse());
-	if (INIAudit::isEnabled() || RetailFileLayers::enabled())
-		fields.add(retailMapFields);
+	fields.add(retailMapFields);
 	ini->initFromINIMulti(&mdr, fields);
 
 	md.m_extent = mdr.m_extent;

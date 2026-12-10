@@ -11,7 +11,6 @@
 #include "Common/LatchRestore.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/RetailEva.h"
@@ -46,7 +45,7 @@ State& state()
 
 Bool activeForClient()
 {
-	return RetailFileLayers::enabled() && !TheGlobalData->m_headless && TheAudio && TheAudio->isOn(AudioAffect_Music);
+	return !TheGlobalData->m_headless && TheAudio && TheAudio->isOn(AudioAffect_Music);
 }
 
 Track* currentTrack()

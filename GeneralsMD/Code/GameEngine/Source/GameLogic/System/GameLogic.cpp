@@ -77,7 +77,6 @@
 #include "Common/Radar.h"
 #include "Common/RandomValue.h"
 #include "Common/Recorder.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailSkirmishSpending.h"
 #include "GameLogic/RetailLogicBenchmark.h"
@@ -593,7 +592,7 @@ void GameLogic::reset()
 
 	// Clean up any weather overrides that were generated for this map.
 	WeatherSetting *ws = (WeatherSetting*) TheWeatherSetting.getNonOverloadedPointer();
-	const Bool refreshWeather = RetailFileLayers::enabled() && ws && ws->getNextOverride();
+	const Bool refreshWeather = ws && ws->getNextOverride();
 	TheWeatherSetting = (WeatherSetting*) ws->deleteOverrides();
 	if (refreshWeather && TheSnowManager)
 		TheSnowManager->updateIniSettings();
@@ -699,10 +698,8 @@ static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, P
 		pos.z = TheTerrainLogic->getGroundHeight( pos.x, pos.y );
 	}
 
-	const Bool retailStart = RetailFileLayers::enabled();
 	const Coord3D buildingPos = *conYard->getPosition();
 	Real retailRadius = 0.0f;
-	if (retailStart)
 	{
 		const CastleBehavior* castle = static_cast<const CastleBehavior*>(conYard->findUpdateModule(NAMEKEY("CastleBehavior")));
 		retailRadius = CastleRules::startingUnitSearchRadius(TRUE, conYard->getGeometryInfo().getBoundingCircleRadius(),
@@ -718,16 +715,13 @@ static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, P
 			FindPositionOptions options;
 			options.minRadius = conYard->getGeometryInfo().getBoundingSphereRadius() * 0.7f;
 			options.maxRadius = conYard->getGeometryInfo().getBoundingSphereRadius() * 1.3f;
-			if (retailStart)
-			{
-				options.minRadius = retailRadius;
-				options.maxRadius = retailRadius * CastleRules::START_UNIT_RADIUS_SPREAD;
-			}
+			options.minRadius = retailRadius;
+			options.maxRadius = retailRadius * CastleRules::START_UNIT_RADIUS_SPREAD;
 			DEBUG_LOG(("Placing starting object %d (%s)", i, objName.str()));
 			ThePartitionManager->update();
 			const Coord3D offset = pTemplate->getStartingUnitOffset(i);
 			Bool foundPos;
-			const Bool authoredOffset = retailStart && !CastleRules::isZeroOffset(offset.x, offset.y, offset.z);
+			const Bool authoredOffset = !CastleRules::isZeroOffset(offset.x, offset.y, offset.z);
 			if (authoredOffset)
 			{
 				const CastleRules::Offset placed = CastleRules::startingUnitOffset(offset.x, offset.y, offset.z);
@@ -1471,7 +1465,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	checkForDuplicateColors( TheGameInfo );
 
-	Bool isSkirmishOrSkirmishReplay = RetailFileLayers::enabled() && isSimulatingSkirmishGame();
+	Bool isSkirmishOrSkirmishReplay = isSimulatingSkirmishGame();
 	if (TheGameInfo)
 	{
 		for (Int i=0; i<MAX_SLOTS; ++i)
@@ -1704,8 +1698,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 					case SLOT_MED_AI : d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_NORMAL); break;
 					case SLOT_BRUTAL_AI : d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_HARD); break;
 					case SLOT_RETAIL_BRUTAL_AI :
-						if (RetailFileLayers::enabled())
-							d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_BRUTAL);
+						d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_BRUTAL);
 						break;
 					default: break;	 // no setting.
 				}
@@ -1934,9 +1927,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	updateLoadProgress(LOAD_PROGRESS_POST_VICTORY_CONDITION_SETUP);
 
 	Player *localPlayer = ThePlayerList->getLocalPlayer();
-	if (!loadingSaveGame && RetailFileLayers::enabled())
+	if (!loadingSaveGame)
 		CreateAHeroSystem::ingestGameInfo(TheGameInfo);
-	if (!loadingSaveGame && RetailFileLayers::enabled() && isSkirmishOrSkirmishReplay && TheGameInfo &&
+	if (!loadingSaveGame && isSkirmishOrSkirmishReplay && TheGameInfo &&
 		TheGameInfo->getRetailSkirmishRules().customHeroes && TheUpgradeCenter)
 	{
 		Player *player = ThePlayerList->getPlayerFromSlotIndex(0);
@@ -2099,21 +2092,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
-	const Bool retail = RetailFileLayers::enabled();
-	Bool useTrees = retail ? TRUE : TheGlobalData->m_useTrees;
-
-	// If forceFluffToProp == true, removable objects get created on client only. [7/14/2003]
-	// If static lod is HIGH, we don't do force fluff to client side only (create logic side props, more expensive. jba)
-	Bool forceFluffToProp = retail || TheGameLODManager->getStaticLODLevel() < STATIC_GAME_LOD_HIGH;
-	if (!retail && TheGameLODManager->getStaticLODLevel() == STATIC_GAME_LOD_CUSTOM &&
-			TheGlobalData->m_useShadowVolumes) {
-		// Custom LOD, and volumetric shadows turned on - very high detail.  So use logic props too. jba. [7/14/2003]
-		forceFluffToProp = false;
-	}
+	Bool useTrees = TRUE;
 
 	if (TheRecorder && TheRecorder->isMultiplayer()) {
 		useTrees = TRUE; // Always use trees in multiplayer, cause we want it to sync properly. jba.
-		forceFluffToProp = TRUE; // Always do client side fluff - faster, and syncs properly. jba.
 	}
 
 	if( loadingSaveGame ) {
@@ -2126,7 +2108,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 				continue;
 			// don't create trees and shrubs if this is one and we have that option off
 			if( thingTemplate->isKindOf( KINDOF_SHRUBBERY ) && !useTrees &&
-				!( RetailFileLayers::enabled() && thingTemplate->getRotWKObjectData().isHarvestable ) )
+				!( thingTemplate->getRotWKObjectData().isHarvestable ) )
 				continue;
 
 			Coord3D pos = *pMapObj->getLocation();
@@ -2187,7 +2169,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 			// don't create trees and shrubs if this is one and we have that option off
 			if( thingTemplate->isKindOf( KINDOF_SHRUBBERY ) && !useTrees &&
-				!( RetailFileLayers::enabled() && thingTemplate->getRotWKObjectData().isHarvestable ) )
+				!( thingTemplate->getRotWKObjectData().isHarvestable ) )
 				continue;
 
 			Coord3D pos = *pMapObj->getLocation();
@@ -2225,7 +2207,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 					isFluff = true;
 				}
 			}
-			if (isProp || (isFluff && forceFluffToProp)) {
+			if (isProp || isFluff) {
 				{
 					ImmediateClientEvents immediate;
 					TerrainVisualCommand command = TerrainVisualCommand::at(TerrainVisualCommand::Kind::AddProp, pos);
@@ -2296,7 +2278,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	DEBUG_LOG(("%s", Buf));
 	#endif
 
-	if (retail && !loadingSaveGame)
+	if (!loadingSaveGame)
 		TheTerrainLogic->ensureGrabbableTreeProxy();
 
 	// place initial network buildings/units
@@ -2446,7 +2428,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		postScriptCameraCommand({ScriptCameraCommand::Kind::PitchToDefault});
 		postScriptCameraCommand({ScriptCameraCommand::Kind::ZoomToDefault});
 
-		if (!loadingSaveGame && RetailFileLayers::enabled() && TheGlobalData->m_initialFile.isNotEmpty())
+		if (!loadingSaveGame && TheGlobalData->m_initialFile.isNotEmpty())
 		{
 			const Coord3D& position = TheTacticalView->getPosition();
 			fprintf(stderr, "[Retail camera] Startup waypoint=%s found=%d position=(%.3f, %.3f, %.3f) pitch=%.3f\n",
@@ -2562,28 +2544,22 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		if (std::getenv("GENERALSX_TEST_COMMANDS"))
 			fprintf(stderr, "TEST new-game-fade pending=%d\n", m_clientEvents->empty() ? 0 : 1);
 		TheFramePacer->reset();
-		const Bool retailFade = RetailFileLayers::enabled();
-		if (retailFade)
-			TheTransitionHandler->reset();
+		TheTransitionHandler->reset();
 		TheTransitionHandler->setGroup("FadeWholeScreen");
 		LatchRestore<Bool> immediate(m_clientEventsImmediate, TRUE);
 		while(!TheTransitionHandler->isFinished())
 		{
 			postGameWindowCommand({GameWindowCommand::Kind::UpdateWindows});
 			const Bool finished = TheTransitionHandler->isFinished();
-			if(!finished || retailFade)
-			{
-				if (retailFade && TheAudio)
-					updateAudio();
-				postDisplayCommand({DisplayCommand::Kind::DrawNow});
-				setFPMode();
-				if (!finished)
-					TheFramePacer->update();
-			}
+			if (TheAudio)
+				updateAudio();
+			postDisplayCommand({DisplayCommand::Kind::DrawNow});
+			setFPMode();
+			if (!finished)
+				TheFramePacer->update();
 
 		}
-		if (retailFade)
-			TheTransitionHandler->reset();
+		TheTransitionHandler->reset();
 	}
 
 	if(m_loadScreen)
@@ -2830,11 +2806,8 @@ void GameLogic::loadMapINI( AsciiString mapName )
 	RetailINIStartup::resetMapShadowSettings();
 	RetailTerrainFire::restoreSettings();
 	m_retailVictorySystem->restoreSettings();
-	if (RetailFileLayers::enabled())
-	{
-		RetailSkirmishSpending::resetMapPolicies();
-		ExperienceLevelStore::resetMapScalars();
-	}
+	RetailSkirmishSpending::resetMapPolicies();
+	ExperienceLevelStore::resetMapScalars();
 
 	if (!TheMapCache) {
 		// Need the map cache to get the map and user map directories.
@@ -2970,7 +2943,7 @@ void GameLogic::processDestroyList()
 		}
 
 
-		if (RetailFileLayers::enabled() && currentObject->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
+		if (currentObject->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
 			TheAI->pathfinder()->dropUnsupportedWallOccupants(*currentObject);
 
 		currentObject->removeFromList(&m_objList);//remove from object list
@@ -3338,7 +3311,7 @@ void GameLogic::eraseSleepyUpdate(Int i)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
 	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
-	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.setTieBreak(true);
 	m_sleepyUpdates.erase(i);
 }
 
@@ -3346,14 +3319,14 @@ void GameLogic::rebalanceSleepyUpdate(Int i)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
 	DEBUG_ASSERTCRASH(i >= 0 && i < m_sleepyUpdates.size(), ("bad sleepy idx"));
-	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.setTieBreak(true);
 	m_sleepyUpdates.rebalance(i);
 }
 
 void GameLogic::remakeSleepyUpdate()
 {
 	USE_PERF_TIMER(SleepyMaintenance)
-	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.setTieBreak(true);
 	m_sleepyUpdates.remake();
 	validateSleepyUpdate();
 }
@@ -3362,7 +3335,7 @@ void GameLogic::pushSleepyUpdate(UpdateModulePtr u)
 {
 	USE_PERF_TIMER(SleepyMaintenance)
 	DEBUG_ASSERTCRASH(u != nullptr, ("You may not pass null for sleepy update info"));
-	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.setTieBreak(true);
 	m_sleepyUpdates.push(u, sleepyKeyOf(u));
 }
 
@@ -3382,7 +3355,7 @@ void GameLogic::popSleepyUpdate()
 		DEBUG_CRASH(("should not happen"));
 		return;
 	}
-	m_sleepyUpdates.setTieBreak(RetailFileLayers::enabled());
+	m_sleepyUpdates.setTieBreak(true);
 	m_sleepyUpdates.popTop();
 }
 
@@ -4284,7 +4257,6 @@ void GameLogic::update()
 
 	{
 		PROFILER_SECTION_NAME("GameLogic::sleepyUpdates");
-		const Bool retail = RetailFileLayers::enabled();
 		while (!m_sleepyUpdates.empty())
 		{
 			UpdateModulePtr u = peekSleepyUpdate();
@@ -4355,7 +4327,7 @@ void GameLogic::update()
 
 			// else defer it till next frame and re-push it
 			u->friend_setNextCallFrame(now + sleepLen);
-			rebalanceSleepyUpdate(retail ? u->friend_getIndexInLogic() : 0);
+			rebalanceSleepyUpdate(u->friend_getIndexInLogic());
 		}
 	}
 
@@ -4626,9 +4598,9 @@ Object *GameLogic::getFirstObject()
 // ------------------------------------------------------------------------------------------------
 ObjectID GameLogic::allocateObjectID()
 {
-	if (RetailFileLayers::enabled() && m_nextObjID == TerrainLogic::GRABBABLE_TREE_PROXY_ID)
+	if (m_nextObjID == TerrainLogic::GRABBABLE_TREE_PROXY_ID)
 		m_nextObjID = static_cast<ObjectID>(static_cast<UnsignedInt>(m_nextObjID) + 1);
-	if (RetailFileLayers::enabled() && TheGameState && TheGameState->isInLoadGame())
+	if (TheGameState && TheGameState->isInLoadGame())
 	{
 		while (findObjectByID(m_nextObjID))
 			m_nextObjID = static_cast<ObjectID>(static_cast<UnsignedInt>(m_nextObjID) + 1);
@@ -4869,12 +4841,9 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	{
 		xferCRC->xferSnapshot( obj );
 	}
-	if (RetailFileLayers::enabled())
-	{
-		TheWeaponStore->xferRetailDelayedDamage(xferCRC);
-		TheWeaponStore->xferRetailBlocks(xferCRC, TRUE);
-		PolygonTrigger::xferCastleAreas(xferCRC, TRUE);
-	}
+	TheWeaponStore->xferRetailDelayedDamage(xferCRC);
+	TheWeaponStore->xferRetailBlocks(xferCRC, TRUE);
+	PolygonTrigger::xferCastleAreas(xferCRC, TRUE);
 	UnsignedInt seed = GetGameLogicRandomSeedCRC();
 	if (isInGameLogicUpdate())
 	{
@@ -4892,8 +4861,7 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	marker = "MARKER:ThePartitionManager";
 	xferCRC->xferAsciiString(&marker);
 	xferCRC->xferSnapshot( ThePartitionManager );
-	if (RetailFileLayers::enabled())
-		xferCRC->xferSnapshot(TheTerrainLogic);
+	xferCRC->xferSnapshot(TheTerrainLogic);
 	if (isInGameLogicUpdate())
 	{
 		CRCGEN_LOG(("CRC after partition manager for frame %d is 0x%8.8X", m_frame, xferCRC->getCRC()));
@@ -4916,7 +4884,6 @@ UnsignedInt GameLogic::getCRC( Int mode, AsciiString deepCRCFileName )
 	marker = "MARKER:ThePlayerList";
 	xferCRC->xferAsciiString(&marker);
 	xferCRC->xferSnapshot( ThePlayerList );
-	if (RetailFileLayers::enabled())
 	{
 		ExperienceLevelStore::xferPendingLevels(xferCRC);
 		Int weather = getRetailWeather();
@@ -5071,7 +5038,7 @@ void GameLogic::quit(Bool toDesktop)
 				}
 			}
 		}
-		else if (RetailFileLayers::enabled() && !isInMultiplayerGame() && TheInGameUI && TheInGameUI->isQuitMenuVisible())
+		else if (!isInMultiplayerGame() && TheInGameUI && TheInGameUI->isQuitMenuVisible())
 		{
 			GameMessage *clear = TheMessageStream->appendMessage(GameMessage::MSG_CLEAR_GAME_DATA);
 			clear->appendBooleanArgument(TRUE);
@@ -5741,7 +5708,7 @@ void GameLogic::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 18 : 10;
+	const XferVersion currentVersion = 18;
 	XferVersion version = currentVersion;
 	if (xfer->getXferMode() == XFER_SAVE)
 		version = RetailTestSwitches::logicSaveVersion(version);
@@ -5858,9 +5825,7 @@ void GameLogic::xfer( Xfer *xfer )
 			}
 
 			// create new object
-			obj = RetailFileLayers::enabled()
-				? TheThingFactory->newObjectFromExactTemplate(thingTemplate, defaultTeam, OBJECT_STATUS_MASK_NONE)
-				: TheThingFactory->newObject(thingTemplate, defaultTeam);
+			obj = TheThingFactory->newObjectFromExactTemplate(thingTemplate, defaultTeam, OBJECT_STATUS_MASK_NONE);
 
 			// xfer the rest of the object data
 			xfer->xferSnapshot( obj );
@@ -6110,7 +6075,7 @@ void GameLogic::xfer( Xfer *xfer )
   }
 	if (version >= 12)
 		ExperienceLevelStore::xferPendingLevels(xfer);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		ExperienceLevelStore::reset();
 
 	if (version >= 14)
@@ -6136,15 +6101,12 @@ void GameLogic::xfer( Xfer *xfer )
 		xfer->xferObjectID(&m_nextObjID);
 		xfer->xferSnapshot(TheAI->pathfinder());
 	}
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		m_nextObjID = static_cast<ObjectID>(1);
-	if (RetailFileLayers::enabled())
-	{
-		if (version >= 16)
-			TheWeaponStore->xferRetailDelayedDamage(xfer);
-		TheWeaponStore->xferRetailBlocks(xfer, version >= 17);
-		xferRetailBlocks(xfer, version >= 18);
-	}
+	if (version >= 16)
+		TheWeaponStore->xferRetailDelayedDamage(xfer);
+	TheWeaponStore->xferRetailBlocks(xfer, version >= 17);
+	xferRetailBlocks(xfer, version >= 18);
 }
 
 static Bool isSavedCommandMessage(const GameMessage* message)
@@ -6458,14 +6420,11 @@ void GameLogic::loadPostProcess()
 	// m_nextObjID from getting un-necessarily high we will set it to the next available
 	// id from the objects that are now in the world and actually in use
 	//
-	if (!RetailFileLayers::enabled())
-		m_nextObjID = INVALID_ID;
 	Object *obj;
 	for( obj = getFirstObject(); obj; obj = obj->getNextObject() )
-		if( (!RetailFileLayers::enabled() || obj->getID() != TerrainLogic::GRABBABLE_TREE_PROXY_ID) && obj->getID() >= m_nextObjID )
+		if( (obj->getID() != TerrainLogic::GRABBABLE_TREE_PROXY_ID) && obj->getID() >= m_nextObjID )
 			m_nextObjID = (ObjectID)((UnsignedInt)obj->getID() + 1);
-	if (RetailFileLayers::enabled())
-		TheTerrainLogic->ensureGrabbableTreeProxy();
+	TheTerrainLogic->ensureGrabbableTreeProxy();
 
 	// blow away the sleepy update and normal update module lists
 	discardSleepyUpdates();
@@ -6520,9 +6479,8 @@ void GameLogic::loadPostProcess()
 	// re-sort the priority queue all at once now that all modules are on it
 	remakeSleepyUpdate();
 
-	if (RetailFileLayers::enabled())
-		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
-			ThePlayerList->getNthPlayer(i)->ensureRetailSpellBook(TRUE);
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		ThePlayerList->getNthPlayer(i)->ensureRetailSpellBook(TRUE);
 
 	rebuildLogicSnapshot();
 }

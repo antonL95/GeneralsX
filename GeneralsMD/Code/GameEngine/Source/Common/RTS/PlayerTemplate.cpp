@@ -53,7 +53,6 @@
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/Overridable.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Science.h"
 #include "GameClient/Image.h"
 
@@ -69,7 +68,6 @@
 //-------------------------------------------------------------------------------------------------
 /*static*/ const FieldParse* PlayerTemplate::getFieldParse()
 {
-	static constexpr Int ROTWK_FIELD_COUNT = 21;
 	static const FieldParse TheFieldParseTable[] =
 	{
 		{ "DefaultPlayerAIType", INI::parseAsciiString, nullptr, offsetof(PlayerTemplate, m_defaultPlayerAIType) },
@@ -157,7 +155,7 @@
 		{ nullptr,											nullptr,																				nullptr, 0 },
 	};
 
-	return TheFieldParseTable + (PlayerTemplateRules::parsesRotwkFields(RetailFileLayers::enabled(), INIAudit::isEnabled()) ? 0 : ROTWK_FIELD_COUNT);
+	return TheFieldParseTable;
 }
 
 const ScienceVec& PlayerTemplate::getIntrinsicSciences(Bool isMultiplayerOrSkirmish) const

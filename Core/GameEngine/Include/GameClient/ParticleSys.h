@@ -853,7 +853,6 @@ public:
 	ParticleSystem *getSlave() { return m_slaveSystem; }
 	void setMaster( ParticleSystem *master );  ///< make this a slave with a master
 	ParticleSystem *getMaster() { return m_masterSystem; }
-	const Coord3D *getSlavePositionOffset() { return &m_slavePosOffset; }
 
 	void setSystemLifetime( UnsignedInt frames ) { m_systemLifetimeLeft = frames; }; ///< not the particle life, the system!... Lorenzen
 	void setRetailSystemLifetime(UnsignedInt frames)
@@ -872,10 +871,6 @@ public:
 
 	/// called when the particle this system is controlled by dies
 	void detachControlParticle( Particle *p ) { m_controlParticle = nullptr; }
-
-	/// called to merge two systems info. If slaveNeedsFullPromotion is true, then the slave needs to be aware of how many particles
-	/// to generate as well.
-	static ParticleInfo mergeRelatedParticleSystems( ParticleSystem *masterParticleSystem, ParticleSystem *slaveParticleSystem, Bool slaveNeedsFullPromotion);
 
 	/// @todo Const this (MSB)
 	const ParticleSystemTemplate *getTemplate() { return m_template; }	///< get the template used to create this system
@@ -918,7 +913,7 @@ protected:
 																		Bool forceCreate = FALSE );	///< factory method for particles
 
 	void updateTransform();
-	void updateEmission(Int localPlayerIndex, ParticlePriorityType priority, Bool retail);
+	void updateEmission(Int localPlayerIndex, ParticlePriorityType priority);
 	void updateRetailSlaveEmission(Int localPlayerIndex, ParticlePriorityType priority);
 	void applyParentTransform(const Matrix3D &parentXfrm);
 	void applyLocalTransform();

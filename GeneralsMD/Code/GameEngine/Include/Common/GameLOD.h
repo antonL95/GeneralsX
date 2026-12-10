@@ -199,14 +199,12 @@ public:
 	void init();	///<initialize tables of preset LOD's.
 	Int getStaticGameLODIndex(AsciiString name);
 	Int getDynamicGameLODIndex(AsciiString name);
-	inline Bool isParticleSkipped();
 	Bool isParticleGenerationSkipped(UnsignedInt generation) const
 	{
 		const auto mask = static_cast<UnsignedInt>(m_dynamicParticleSkipMask);
 		return (generation & mask) != mask;
 	}
 	inline Bool isDebrisSkipped();
-	inline Real getSlowDeathScale();
 	ParticlePriorityType getMinDynamicParticlePriority();
 	ParticlePriorityType getMinDynamicParticleSkipPriority();
 	Int getRecommendedTextureReduction();	///<return the optimal texture reduction for the system.
@@ -257,19 +255,9 @@ protected:
 	Int m_reallyLowMHz;
 };
 
-Bool GameLODManager::isParticleSkipped()
-{
-	return (++m_numParticleGenerations & m_dynamicParticleSkipMask) != m_dynamicParticleSkipMask;
-}
-
 Bool GameLODManager::isDebrisSkipped()
 {
 	return (++m_numDebrisGenerations & m_dynamicDebrisSkipMask) != m_dynamicDebrisSkipMask;
-}
-
-Real GameLODManager::getSlowDeathScale()
-{
-	return m_slowDeathScale;
 }
 
 extern GameLODManager *TheGameLODManager;

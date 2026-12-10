@@ -42,7 +42,6 @@
 
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/GarrisonContain.h"
@@ -196,8 +195,6 @@ void GarrisonContain::putObjectAtGarrisonPoint( Object *obj,
 	// garrison point ready to shoot
 	//
 	static const ThingTemplate *muzzle = TheThingFactory->findTemplate( "GarrisonGun" );
-	if( !RetailFileLayers::enabled() )
-		DEBUG_ASSERTCRASH( muzzle, ("Warning, Object 'GarrisonGun' not found and is need for Garrison gun effects") );
 	if( muzzle && isEnclosingContainerFor( obj ) )// If we are showing the contained, we need no gun barrel drawable added
 	{
 		Drawable *draw = TheThingFactory->newDrawable( muzzle );
@@ -1589,15 +1586,12 @@ void GarrisonContain::onContaining( Object *obj, Bool wasSelected )
 	obj->setWeaponBonusCondition( WEAPONBONUSCONDITION_GARRISONED );
 	setContainedWeaponSet(obj, TRUE);
 
-	if (RetailFileLayers::enabled())
+	if (const HordeContain* horde = HordeContain::get(obj))
 	{
-		if (const HordeContain* horde = HordeContain::get(obj))
+		for (Object* member : *horde->getContainedItemsList())
 		{
-			for (Object* member : *horde->getContainedItemsList())
-			{
-				member->setDisabled(DISABLED_HELD);
-				member->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
-			}
+			member->setDisabled(DISABLED_HELD);
+			member->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
 		}
 	}
 
@@ -1641,15 +1635,12 @@ void GarrisonContain::onRemoving( Object *obj )
 
 	obj->clearDisabled( DISABLED_HELD );
 
-	if (RetailFileLayers::enabled())
+	if (const HordeContain* horde = HordeContain::get(obj))
 	{
-		if (const HordeContain* horde = HordeContain::get(obj))
+		for (Object* member : *horde->getContainedItemsList())
 		{
-			for (Object* member : *horde->getContainedItemsList())
-			{
-				member->clearWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
-				member->clearDisabled(DISABLED_HELD);
-			}
+			member->clearWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
+			member->clearDisabled(DISABLED_HELD);
 		}
 	}
 

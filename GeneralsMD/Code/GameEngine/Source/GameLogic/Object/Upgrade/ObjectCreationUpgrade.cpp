@@ -35,7 +35,6 @@
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/Module/ObjectCreationUpgrade.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingFactory.h"
@@ -70,7 +69,6 @@ ObjectCreationUpgradeModuleData::ObjectCreationUpgradeModuleData()
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] =
 		{

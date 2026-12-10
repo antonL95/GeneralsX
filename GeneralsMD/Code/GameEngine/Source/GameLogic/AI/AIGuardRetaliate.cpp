@@ -39,7 +39,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailGuardSave.h"
 #include "Common/Team.h"
@@ -313,8 +312,7 @@ Bool AIGuardRetaliateMachine::lookForInnerTarget()
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateMachine::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		this->xfer(xfer);
+	this->xfer(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -349,8 +347,7 @@ void AIGuardRetaliateMachine::loadPostProcess()
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateInnerState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		this->xfer(xfer);
+	this->xfer(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -358,12 +355,10 @@ void AIGuardRetaliateInnerState::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateInnerState::xfer( Xfer *xfer )
 {
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
-	if (retail)
-		RetailGuardSave::transferAttack(xfer, version >= 2, getMachine(), m_attackState, m_exitConditions, FALSE, &m_reenterOnLoad, &m_enterState);
+	RetailGuardSave::transferAttack(xfer, version >= 2, getMachine(), m_attackState, m_exitConditions, FALSE, &m_reenterOnLoad, &m_enterState);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -371,7 +366,7 @@ void AIGuardRetaliateInnerState::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateInnerState::loadPostProcess()
 {
-	if (!RetailFileLayers::enabled() || m_reenterOnLoad)
+	if (m_reenterOnLoad)
 		onEnter();
 }
 
@@ -476,8 +471,7 @@ void AIGuardRetaliateInnerState::onExit( StateExitType status )
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateOuterState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		this->xfer(xfer);
+	this->xfer(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -485,12 +479,10 @@ void AIGuardRetaliateOuterState::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateOuterState::xfer( Xfer *xfer )
 {
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
-	if (retail)
-		RetailGuardSave::transferAttack(xfer, version >= 2, getMachine(), m_attackState, m_exitConditions, FALSE);
+	RetailGuardSave::transferAttack(xfer, version >= 2, getMachine(), m_attackState, m_exitConditions, FALSE);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -586,20 +578,17 @@ void AIGuardRetaliateOuterState::onExit( StateExitType status )
 // ------------------------------------------------------------------------------------------------
 void AIGuardRetaliateReturnState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void AIGuardRetaliateReturnState::xfer( Xfer *xfer )
 {
-	const Bool retail = RetailFileLayers::enabled();
-	XferVersion currentVersion = retail ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 
 	xfer->xferUnsignedInt(&m_nextReturnScanTime);
-	if (retail)
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void AIGuardRetaliateReturnState::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -887,19 +876,16 @@ void AIGuardRetaliateAttackAggressorState::onExit( StateExitType status )
 //-------------------------------------------------------------------------------------------------
 void AIGuardRetaliateAttackAggressorState::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 //-------------------------------------------------------------------------------------------------
 void AIGuardRetaliateAttackAggressorState::xfer( Xfer *xfer )
 {
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
-	if (retail)
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void AIGuardRetaliateAttackAggressorState::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -929,7 +915,7 @@ void AIGuardRetaliateAttackAggressorState::xferRetailBlocks(Xfer* xfer, Bool pre
 //-------------------------------------------------------------------------------------------------
 void AIGuardRetaliateAttackAggressorState::loadPostProcess()
 {
-	if (!RetailFileLayers::enabled() || m_reenterOnLoad)
+	if (m_reenterOnLoad)
 		onEnter();
 }
 

@@ -65,7 +65,6 @@ W3DTruckDrawModuleData::~W3DTruckDrawModuleData()
 void W3DTruckDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   W3DScriptedModelDrawModuleData::buildFieldParse(p);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse fields[] =
 		{

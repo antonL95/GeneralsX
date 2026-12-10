@@ -22,7 +22,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/UserPreferences.h"
 #include "GameClient/AptScene.h"
 #include "GameClient/CampaignManager.h"
@@ -2336,8 +2335,6 @@ void showRetailResultsDestination(Bool skirmishLobby)
 
 Bool createRetailReturnMenu(WindowLayout &layout)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	auto menu = std::make_unique<ReturnMenu>();
 	if (!menu->scene.valid())
 		return FALSE;

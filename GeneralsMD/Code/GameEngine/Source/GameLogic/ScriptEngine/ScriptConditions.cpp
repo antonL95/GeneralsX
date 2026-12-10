@@ -34,7 +34,6 @@
 #include "Common/MapObject.h"
 #include "Common/PlayerList.h"
 #include "Common/Recorder.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Player.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -516,7 +515,6 @@ Bool ScriptConditions::evaluatePlayerHasUnitTypeInArea(Condition *pCondition, Pa
 	PolygonTrigger *pTrig = TheScriptEngine->getQualifiedTriggerAreaByName(pTriggerParm->getString());
 	if (pTrig == nullptr) return false;
 
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 		if (!players)
@@ -638,7 +636,6 @@ Bool ScriptConditions::evaluatePlayerHasUnitKindInArea(Condition *pCondition, Pa
 	if (pTrig == nullptr) return false;
 
 	const Int kindIndex = pKindParm->getInt();
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 		if (!players || kindIndex < 0 || kindIndex >= KINDOF_COUNT)
@@ -937,7 +934,6 @@ Bool ScriptConditions::evaluateNamedAttackedByPlayer(Parameter *pUnitParm, Param
 
 	ObjectID id = lastDamageInfo->in.m_sourceID;
 	Object* pAttacker = TheGameLogic->findObjectByID(id);
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 		const Player* owner = pAttacker ? pAttacker->getControllingPlayer() : nullptr;
@@ -967,8 +963,7 @@ Bool ScriptConditions::evaluateTeamAttackedByPlayer(Parameter *pTeamParm, Parame
 	if (!theTeam) {
 		return false;
 	}
-	const Bool retail = RetailFileLayers::enabled();
-	const PlayerMaskType players = retail ? TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString()) : 0;
+	const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 
 	for (DLINK_ITERATOR<Object> iter = theTeam->iterate_TeamMemberList(); !iter.done(); iter.advance()) {
 		Object *pCur = iter.cur();
@@ -988,7 +983,6 @@ Bool ScriptConditions::evaluateTeamAttackedByPlayer(Parameter *pTeamParm, Parame
 
 		ObjectID id = lastDamageInfo->in.m_sourceID;
 		Object* pAttacker = TheGameLogic->findObjectByID(id);
-		if (retail)
 		{
 			const Player* owner = pAttacker ? pAttacker->getControllingPlayer() : nullptr;
 			if ((players & lastDamageInfo->in.m_sourcePlayerMask) || (owner && (players & owner->getPlayerMask())))
@@ -1012,7 +1006,6 @@ Bool ScriptConditions::evaluateTeamAttackedByPlayer(Parameter *pTeamParm, Parame
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateBuiltByPlayer(Condition *pCondition, Parameter* pTypeParm, Parameter* pPlayerParm)
 {
-	if (RetailFileLayers::enabled())
 	{
 		ObjectTypesTemp types;
 		objectTypesFromParam(pTypeParm, types.m_types);
@@ -1438,7 +1431,6 @@ Bool ScriptConditions::evaluateTeamOwnedByPlayer(Parameter *pTeamParm, Parameter
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluatePlayerHasNOrFewerBuildings(Parameter *pBuildingCountParm, Parameter *pPlayerParm)
 {
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 		if (!players)
@@ -1656,15 +1648,9 @@ Bool ScriptConditions::evaluatePlayerSpecialPowerFromUnitTriggered(Parameter *pP
 		sourceID = pUnit->getID();
 	}
 
-	if (RetailFileLayers::enabled())
-		return anyRetailScriptPlayer(pPlayerParm->getString(), [&](const Player& player) {
-			return TheScriptEngine->isSpecialPowerTriggered(player.getPlayerIndex(), pSpecialPowerParm->getString(), TRUE, sourceID);
-		});
-	if (Player* pPlayer = playerFromParam(pPlayerParm))
-	{
-		return TheScriptEngine->isSpecialPowerTriggered(pPlayer->getPlayerIndex(), pSpecialPowerParm->getString(), TRUE, sourceID);
-	}
-	return FALSE;
+	return anyRetailScriptPlayer(pPlayerParm->getString(), [&](const Player& player) {
+		return TheScriptEngine->isSpecialPowerTriggered(player.getPlayerIndex(), pSpecialPowerParm->getString(), TRUE, sourceID);
+	});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1747,7 +1733,6 @@ Bool ScriptConditions::evaluateUpgradeFromUnitComplete(Parameter *pPlayerParm, P
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateScienceAcquired(Parameter *pPlayerParm, Parameter *pScienceParm)
 {
-	if (RetailFileLayers::enabled())
 	{
 		const ScienceType science = TheScienceStore->getScienceFromInternalName(pScienceParm->getString());
 		if (science == SCIENCE_INVALID)
@@ -1972,7 +1957,6 @@ Bool ScriptConditions::evaluateMultiplayerPlayerDefeat()
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluatePlayerUnitCondition(Condition *pCondition, Parameter *pPlayerParm, Parameter *pComparisonParm, Parameter *pCountParm, Parameter *pUnitTypeParm)
 {
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 		if (!players)
@@ -2420,16 +2404,9 @@ Bool ScriptConditions::evaluateSkirmishValueInArea(Condition *pCondition, Parame
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishPlayerIsFaction(Parameter *pSkirmishPlayerParm, Parameter *pFactionParm)
 {
-	if (RetailFileLayers::enabled())
-		return anyRetailScriptPlayer(pSkirmishPlayerParm->getString(), [&](const Player& player) {
-			return player.getSide() == pFactionParm->getString();
-		});
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return false;
-	}
-
-	return (player->getSide() == pFactionParm->getString());
+	return anyRetailScriptPlayer(pSkirmishPlayerParm->getString(), [&](const Player& player) {
+		return player.getSide() == pFactionParm->getString();
+	});
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2735,7 +2712,6 @@ Bool ScriptConditions::evaluateSkirmishPlayerHasUnitsInArea(Condition *pConditio
 {
 	PolygonTrigger *pTrig = TheScriptEngine->getQualifiedTriggerAreaByName(pTriggerParm->getString());
 	if (pTrig == nullptr) return false;
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pSkirmishPlayerParm->getString());
 		return players && retailScriptPlayersHaveUnitsInArea(players, pTrig);
@@ -2856,29 +2832,16 @@ Bool ScriptConditions::evaluateSkirmishStartPosition(Parameter *pSkirmishPlayerP
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishPlayerHasBeenAttackedByPlayer(Parameter *pSkirmishPlayerParm, Parameter *pAttackedByParm )
 {
-	if (RetailFileLayers::enabled())
-		return anyRetailScriptPlayer(pSkirmishPlayerParm->getString(), [&](Player& victim) {
-			return anyRetailScriptPlayer(pAttackedByParm->getString(), [&](const Player& attacker) {
-				return victim.getAttackedBy(attacker.getPlayerIndex());
-			});
+	return anyRetailScriptPlayer(pSkirmishPlayerParm->getString(), [&](Player& victim) {
+		return anyRetailScriptPlayer(pAttackedByParm->getString(), [&](const Player& attacker) {
+			return victim.getAttackedBy(attacker.getPlayerIndex());
 		});
-	Player *player = playerFromParam(pSkirmishPlayerParm);
-	if (!player) {
-		return FALSE;
-	}
-
-	Player *srcPlayer = playerFromParam(pAttackedByParm);
-	if (!srcPlayer ) {
-		return FALSE;
-	}
-
-	return player->getAttackedBy(srcPlayer->getPlayerIndex());
+	});
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluateSkirmishPlayerIsOutsideArea(Condition *pCondition, Parameter *pSkirmishPlayerParm, Parameter *pTriggerParm )
 {
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pSkirmishPlayerParm->getString());
 		PolygonTrigger* trigger = TheScriptEngine->getQualifiedTriggerAreaByName(pTriggerParm->getString());
@@ -2947,9 +2910,8 @@ Bool ScriptConditions::evaluateMusicHasCompleted(Parameter *, Parameter *)
 //-------------------------------------------------------------------------------------------------
 Bool ScriptConditions::evaluatePlayerLostObjectType(Parameter *pPlayerParm, Parameter *pTypeParm)
 {
-	const Bool retail = RetailFileLayers::enabled();
-	Player* player = retail ? nullptr : playerFromParam(pPlayerParm);
-	const PlayerMaskType players = retail ? TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString()) : 0;
+	Player* player = nullptr;
+	const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pPlayerParm->getString());
 	if (!player && !players)
 		return FALSE;
 
@@ -3324,8 +3286,6 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		}
 		case Condition::PLAYER_HAS_NUMBER_OBJECTS_WITH_MODELCONDITION:
 		{
-			if (!RetailFileLayers::enabled())
-				return FALSE;
 			const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(pCondition->getParameter(0)->getString());
 			const Int flag = ModelConditionFlags::getSingleBitFromName(pCondition->getParameter(1)->getString().str());
 			if (!players || flag < 0 || flag >= MODELCONDITION_COUNT)
@@ -3336,7 +3296,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			return BfmeScriptRules::compare(pCondition->getParameter(2)->getInt(), count, pCondition->getParameter(3)->getInt());
 		}
 		case Condition::PLAYER_HAS_NUMBER_UNITS_DISTANCE_FROM_OBJECT:
-			return RetailFileLayers::enabled() && evaluateRetailUnitsFarFromObject(*pCondition,
+			return evaluateRetailUnitsFarFromObject(*pCondition,
 				TheScriptEngine->getUnitNamed(pCondition->getParameter(4)->getString()));
 		case Condition::HAS_EVA_EVENT_PLAYED_IN_LAST_N_SECONDS:
 		case Condition::IS_NUM_OF_UNITS_BELONGING_TO_PLAYER_NEAR_EVA_EVENT_LAST_PLAYED_LOCATION_COMPARISON_INT:
@@ -3377,7 +3337,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 			return area && area->pointInTrigger(TheScriptEngine->getSampledCameraPosition());
 		}
 		case Condition::IS_GAME_MODE_ACTIVE:
-			return RetailFileLayers::enabled() && TheGameInfo &&
+			return TheGameInfo &&
 				TheGameInfo->getRetailSkirmishRules().commandPointFactor > 0 && TheGameInfo->getRetailSkirmishRules().ringHeroes &&
 				pCondition->getParameter(0)->getString().compareNoCase("ringheroes") == 0;
 		case Condition::REGION_CAMPS_SHOULD_UNPACK:
@@ -3571,7 +3531,7 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		}
 		case Condition::PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA_WITH_UPGRADE:
 		case Condition::PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA_COMPLETELY_BUILT:
-			return RetailFileLayers::enabled() && evaluatePlayerHasUnitTypeInArea(pCondition, pCondition->getParameter(0),
+			return evaluatePlayerHasUnitTypeInArea(pCondition, pCondition->getParameter(0),
 				pCondition->getParameter(1), pCondition->getParameter(2), pCondition->getParameter(3), pCondition->getParameter(4));
 		case Condition::PLAYER_HAS_COMPARISON_UNIT_KIND_IN_TRIGGER_AREA:
 		{

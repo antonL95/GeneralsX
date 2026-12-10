@@ -9,7 +9,6 @@
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
@@ -153,18 +152,16 @@ UpdateSleepTime RubbleRiseUpdate::update()
 void RubbleRiseUpdate::crc(Xfer* xfer)
 {
 	UpdateModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void RubbleRiseUpdate::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	UpdateModule::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void RubbleRiseUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -194,6 +191,6 @@ void RubbleRiseUpdate::xferRetailBlocks(Xfer* xfer, Bool present)
 void RubbleRiseUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
-	if (RetailFileLayers::enabled() && m_rising)
+	if (m_rising)
 		setVisualOffset(0.0f, 0.0f);
 }

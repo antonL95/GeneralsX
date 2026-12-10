@@ -41,7 +41,6 @@
 
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "GameLogic/GameLogic.h"
@@ -313,12 +312,6 @@ static void calcDirectionToApplyThrust(
 
 }
 
-static Bool isRetailLocomotorINI()
-{
-	return RetailFileLayers::enabled() || INIAudit::isEnabled();
-}
-
-
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -341,7 +334,7 @@ LocomotorTemplate::LocomotorTemplate()
 	m_minSpeed = 0.0f;
 	m_minTurnSpeed = BIGNUM;
 	m_behaviorZ = Z_NO_Z_MOTIVE_FORCE;
-	m_appearance = isRetailLocomotorINI() ? LOCO_WHEELS_FOUR : LOCO_OTHER;
+	m_appearance = LOCO_WHEELS_FOUR;
 	m_movePriority = LOCO_MOVES_MIDDLE;
 	m_preferredHeight = 0;
 	m_preferredHeightDamping = 1.0f;
@@ -518,19 +511,10 @@ static void parseFrictionPerSec( INI* ini, void * /*instance*/, void *store, con
 	*(Real *)store = fricPerFrame;
 }
 
-static void skipNonRotwkField(INI* ini)
-{
-	DEBUG_CRASH(("[LINE: %d - FILE: '%s'] Unknown field in Locomotor", ini->getLineNum(), ini->getFilename().str()));
-	ini->getNextTokenOrNull();
-}
-
 template <INIFieldParseProc parse>
 static void parseRotwkField(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		parse(ini, instance, store, userData);
-	else
-		skipNonRotwkField(ini);
+	parse(ini, instance, store, userData);
 }
 
 static UnsignedInt scanRotwkDurationFrames(INI* ini)
@@ -542,80 +526,52 @@ static UnsignedInt scanRotwkDurationFrames(INI* ini)
 
 void LocomotorTemplate::parseRotwkSpeedDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.speedDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
-	else
-		INI::parseVelocityReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.speedDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
 }
 
 void LocomotorTemplate::parseRotwkMinSpeed(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.minSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
-	else
-		INI::parseVelocityReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.minSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
 }
 
 void LocomotorTemplate::parseRotwkMinTurnSpeed(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.minTurnSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
-	else
-		INI::parseVelocityReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.minTurnSpeedFraction = INI::scanPercentToReal(ini->getNextToken());
 }
 
 void LocomotorTemplate::parseRotwkLift(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftFraction = INI::scanPercentToReal(ini->getNextToken());
-	else
-		INI::parseAccelerationReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftFraction = INI::scanPercentToReal(ini->getNextToken());
 }
 
 void LocomotorTemplate::parseRotwkLiftDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
-	else
-		INI::parseAccelerationReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.liftDamagedFraction = INI::scanPercentToReal(ini->getNextToken());
 }
 
 void LocomotorTemplate::parseRotwkAcceleration(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.accelerationFrames = scanRotwkDurationFrames(ini);
-	else
-		INI::parseAccelerationReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.accelerationFrames = scanRotwkDurationFrames(ini);
 }
 
 void LocomotorTemplate::parseRotwkBraking(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.brakingFrames = scanRotwkDurationFrames(ini);
-	else
-		INI::parseAccelerationReal(ini, instance, store, userData);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.brakingFrames = scanRotwkDurationFrames(ini);
 }
 
 void LocomotorTemplate::parseRotwkTurnTime(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFrames = scanRotwkDurationFrames(ini);
-	else
-		skipNonRotwkField(ini);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFrames = scanRotwkDurationFrames(ini);
 }
 
 void LocomotorTemplate::parseRotwkTurnTimeDamaged(INI* ini, void* instance, void* store, const void* userData)
 {
-	if (isRetailLocomotorINI())
-		static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFramesDamaged = scanRotwkDurationFrames(ini);
-	else
-		skipNonRotwkField(ini);
+	static_cast<LocomotorTemplate*>(instance)->m_rotwk.turnFramesDamaged = scanRotwkDurationFrames(ini);
 }
 
 void LocomotorTemplate::parseCanMoveBackwards(INI* ini, void*, void* store, const void*)
 {
 	const char* token = ini->getNextToken();
-	if (isRetailLocomotorINI())
 	{
 		char* end = nullptr;
 		const long value = std::strtol(token, &end, 10);
@@ -1066,16 +1022,13 @@ void Locomotor::xferRetailBlocks(Xfer* xfer, Bool present)
 
 void Locomotor::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-	{
-		xfer->xferBool(&m_retailWasRunning);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xfer->xferBool(&m_retailWasRunning);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void Locomotor::xfer( Xfer *xfer )
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 2;
+	const XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1103,8 +1056,7 @@ void Locomotor::xfer( Xfer *xfer )
 		xfer->xferBool(&m_retailWasRunning);
 	else if (xfer->getXferMode() == XFER_LOAD)
 		m_retailWasRunning = FALSE;
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void Locomotor::loadPostProcess()
@@ -1122,7 +1074,7 @@ void Locomotor::startMove(const Object* obj)
 //-------------------------------------------------------------------------------------------------
 Bool Locomotor::hasRetailChargeSpeed(BodyDamageType condition, const Object* object) const
 {
-	if (!object || !RetailFileLayers::enabled() || m_template->m_rotwk.chargeSpeedFraction <= 0.0f ||
+	if (!object || m_template->m_rotwk.chargeSpeedFraction <= 0.0f ||
 		(!m_template->m_rotwk.chargeIgnoresCondition &&
 			!IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState)))
 		return FALSE;
@@ -1157,7 +1109,7 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition, const Object* 
 	Real speed;
 
 	if (IS_CONDITION_BETTER(condition, TheGlobalData->m_movementPenaltyDamageState) ||
-		(RetailFileLayers::enabled() && m_template->m_rotwk.chargeIgnoresCondition))
+		(m_template->m_rotwk.chargeIgnoresCondition))
 		speed = m_template->getActualMaxSpeed();
 	else
 		speed = m_template->getActualMaxSpeedDamaged();
@@ -1278,9 +1230,6 @@ Real Locomotor::getMaxLift(BodyDamageType condition) const
 //-------------------------------------------------------------------------------------------------
 void Locomotor::updateRetailTurnConditions(Object* obj, Real requestedTurn) const
 {
-	if (!RetailFileLayers::enabled())
-		return;
-
 	static const ModelConditionFlags turnMask = MAKE_MODELCONDITION_MASK4(MODELCONDITION_TURN_LEFT,
 		MODELCONDITION_TURN_RIGHT, MODELCONDITION_TURN_LEFT_HIGH_SPEED, MODELCONDITION_TURN_RIGHT_HIGH_SPEED);
 
@@ -1313,7 +1262,7 @@ void Locomotor::updateRetailTurnConditions(Object* obj, Real requestedTurn) cons
 
 Bool Locomotor::usesCavalrySteering(const Object* obj) const
 {
-	return RetailFileLayers::enabled() && obj->isKindOf(KINDOF_CAVALRY) && !m_template->m_canMoveBackward &&
+	return obj->isKindOf(KINDOF_CAVALRY) && !m_template->m_canMoveBackward &&
 		((m_template->m_appearance == LOCO_HORDE && m_template->m_turnWhileMoving && HordeContain::get(obj)) ||
 			(m_template->m_appearance == LOCO_WHEELS_FOUR && HordeContain::get(obj->getContainedBy())));
 }
@@ -1427,8 +1376,6 @@ void Locomotor::advanceRetailScalarSpeed(Object* object, Real goalSpeed)
 
 void Locomotor::clearRetailGait(Object* object)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	m_retailWasRunning = FALSE;
 	object->clearModelConditionState(MODELCONDITION_WALKING);
 	object->clearModelConditionState(MODELCONDITION_ACCELERATE);
@@ -1438,8 +1385,6 @@ void Locomotor::clearRetailGait(Object* object)
 void Locomotor::updateRetailGait(Object* object, Real distance, Bool braking, Real scalarBefore)
 {
 	const auto& data = m_template->m_rotwk;
-	if (!RetailFileLayers::enabled())
-		return;
 
 	const auto damage = object->getBodyModule()->getDamageState();
 	const Real threshold = getMaxSpeedForCondition(damage, object) * std::max(0.0f, data.accelDecelTrigger);
@@ -1616,15 +1561,12 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 
 	physics->setTurning(TURN_NONE);
 	if (getAllowMotiveForceWhileAirborne() || !treatAsAirborne ||
-		(RetailFileLayers::enabled() && getAppearance() == LOCO_HOVER &&
+		(getAppearance() == LOCO_HOVER &&
 			getLegalSurfaces() == LOCOMOTORSURFACE_AIR && StrafeAreaUpdate::controlsAttackFlight(*obj)))
 	{
 		LocomotorAppearance appearance = authoredAppearance;
-		const Bool retailIndependent = RetailFileLayers::enabled() && !obj->getContainedBy();
+		const Bool retailIndependent = !obj->getContainedBy();
 		const Bool retailHero = retailIndependent && obj->isKindOf(KINDOF_HERO);
-		if ((appearance == LOCO_HORDE || appearance == LOCO_FOUR_LEGS_HUGE || appearance == LOCO_HUGE_TWO_LEGS) &&
-			!RetailFileLayers::enabled())
-			appearance = LOCO_OTHER;
 		switch (appearance)
 		{
 			case LOCO_LEGS_TWO:
@@ -2442,8 +2384,7 @@ void Locomotor::moveTowardsPositionLegs(Object* obj, PhysicsBehavior *physics, c
 	Real angleCoeff = (Real)fabs( relAngle ) / (QUARTERPI);
 	if (angleCoeff > 1.0f)
 		angleCoeff = 1.0;
-	if (RetailFileLayers::enabled())
-		angleCoeff = rotwkLegsTurnSlowdown(obj, goalPos, angleCoeff, maxSpeed);
+	angleCoeff = rotwkLegsTurnSlowdown(obj, goalPos, angleCoeff, maxSpeed);
 
 	Real goalSpeed = (1.0f - angleCoeff) * desiredSpeed;
 
@@ -2839,7 +2780,7 @@ Real Locomotor::calcLiftToUseAtPt(Object* obj, PhysicsBehavior *physics, Real cu
 	*/
 	BodyDamageType bdt = obj->getBodyModule()->getDamageState();
 	Real maxGrossLift = getMaxLift(bdt);
-	if (RetailFileLayers::enabled() && (getAppearance() == LOCO_WINGS || getAppearance() == LOCO_GIANT_BIRD) &&
+	if ((getAppearance() == LOCO_WINGS || getAppearance() == LOCO_GIANT_BIRD) &&
 		maxGrossLift > 0.0f && !obj->isEffectivelyDead())
 	{
 		const Real maxVerticalSpeed = min(m_template->m_speedLimitZ, maxGrossLift);
@@ -3207,7 +3148,7 @@ void Locomotor::moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, 
 	{
 		PhysicsTurningType rotating = rotateTowardsPosition(obj, goalPos);
 		physics->setTurning(rotating);
-		if (RetailFileLayers::enabled() && (getAppearance() == LOCO_WINGS || getAppearance() == LOCO_GIANT_BIRD))
+		if ((getAppearance() == LOCO_WINGS || getAppearance() == LOCO_GIANT_BIRD))
 			dirToApplyForce = *obj->getUnitDirectionVector2D();
 	}
 
@@ -3258,7 +3199,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	const Real SLIDE_IN_PLACE_DISTANCE = 0.1f;
 
 	BodyDamageType bdt = obj->getBodyModule()->getDamageState();
-	Real maxSpeed = getMaxSpeedForCondition(bdt, RetailFileLayers::enabled() ? obj : nullptr);
+	Real maxSpeed = getMaxSpeedForCondition(bdt, obj);
 	if (desiredSpeed > maxSpeed)
 		desiredSpeed = maxSpeed;
 
@@ -3273,7 +3214,7 @@ void Locomotor::moveTowardsPositionHorde(Object* obj, PhysicsBehavior *physics, 
 	const Real relAngle = stdAngleDiff(desiredAngle, obj->getOrientation());
 	const Bool cavalrySteering = usesCavalrySteering(obj);
 	Bool startupTurn = FALSE;
-	if (RetailFileLayers::enabled() && m_retailScalarSpeed <= 0.25f * maxSpeed && obj->isKindOf(KINDOF_CAVALRY))
+	if (m_retailScalarSpeed <= 0.25f * maxSpeed && obj->isKindOf(KINDOF_CAVALRY))
 	{
 		AIUpdateInterface* ai = obj->getAI();
 		HordeAIUpdate* cavalryAI = ai && ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
@@ -3415,7 +3356,7 @@ void Locomotor::locoUpdate_moveTowardsFormationSlot(Object* obj, const Coord3D& 
 	setFlag(IS_BRAKING, false);
 	obj->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_BRAKING));
 	const Real maxSpeed = backing ? getBackingUpSpeed() : getMaxSpeedForCondition(
-		obj->getBodyModule()->getDamageState(), RetailFileLayers::enabled() ? obj : nullptr);
+		obj->getBodyModule()->getDamageState(), obj);
 	if (desiredSpeed > maxSpeed)
 		desiredSpeed = maxSpeed;
 	Coord3D dir;
@@ -3548,7 +3489,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 		return TRUE;
 	}
 	const Bool maintainingFlight = m_template->m_appearance == LOCO_WINGS &&
-		((RetailFileLayers::enabled() && obj->isKindOf(KINDOF_INERT) && !obj->isEffectivelyDead() &&
+		((obj->isKindOf(KINDOF_INERT) && !obj->isEffectivelyDead() &&
 			getMinSpeed() > 0.0f && getPreferredHeight() > 0.0f) || (physics->isMotive() && obj->isAboveTerrain()));
 	if (m_template->m_appearance != LOCO_THRUST && !maintainingFlight)
 		m_retailScalarSpeed = std::max(0.0f, m_retailScalarSpeed - getBraking());
@@ -3605,24 +3546,21 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 			break;
 	}
 
-	if (RetailFileLayers::enabled())
+	if (m_retailWasRunning && m_retailScalarSpeed > MIN_GAIT_SPEED &&
+		(m_template->m_appearance == LOCO_WHEELS_FOUR ||
+			m_template->m_appearance == LOCO_MOTORCYCLE ||
+			m_template->m_appearance == LOCO_HORDE))
 	{
-		if (m_retailWasRunning && m_retailScalarSpeed > MIN_GAIT_SPEED &&
-			(m_template->m_appearance == LOCO_WHEELS_FOUR ||
-				m_template->m_appearance == LOCO_MOTORCYCLE ||
-				m_template->m_appearance == LOCO_HORDE))
-		{
-			updateRetailGait(obj, 0.0f, TRUE, scalarBefore);
-			obj->setModelConditionState(MODELCONDITION_MOVING);
-			requiresConstantCalling = TRUE;
-		}
-		else
-		{
-			const AIUpdateInterface* ai = obj->getAI();
-			if (m_retailWasRunning && (!ai || !ai->isMoving() || obj->getLogicModelConditions().test(MODELCONDITION_DECELERATE)))
-				obj->clearModelConditionState(MODELCONDITION_MOVING);
-			clearRetailGait(obj);
-		}
+		updateRetailGait(obj, 0.0f, TRUE, scalarBefore);
+		obj->setModelConditionState(MODELCONDITION_MOVING);
+		requiresConstantCalling = TRUE;
+	}
+	else
+	{
+		const AIUpdateInterface* ai = obj->getAI();
+		if (m_retailWasRunning && (!ai || !ai->isMoving() || obj->getLogicModelConditions().test(MODELCONDITION_DECELERATE)))
+			obj->clearModelConditionState(MODELCONDITION_MOVING);
+		clearRetailGait(obj);
 	}
 	if (m_retailScalarSpeed > 0.0f)
 		requiresConstantCalling = TRUE;
@@ -3647,7 +3585,7 @@ void Locomotor::maintainCurrentPositionWings(Object* obj, PhysicsBehavior *physi
 {
 	DEBUG_ASSERTCRASH(getFlag(MAINTAIN_POS_IS_VALID), ("invalid maintain pos"));
 	physics->setTurning(TURN_NONE);
-	const Bool ambientFlight = RetailFileLayers::enabled() && obj->isKindOf(KINDOF_INERT) &&
+	const Bool ambientFlight = obj->isKindOf(KINDOF_INERT) &&
 		!obj->isEffectivelyDead() && getMinSpeed() > 0.0f && getPreferredHeight() > 0.0f;
 	if (ambientFlight || (physics->isMotive() && obj->isAboveTerrain()))
 	{

@@ -8,7 +8,6 @@
 #include "Common/GameUtility.h"
 #include "Common/INI.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/RetailEva.h"
@@ -48,7 +47,7 @@ EvaAnnounceClientCreate::~EvaAnnounceClientCreate() = default;
 
 void EvaAnnounceClientCreate::clientUpdate()
 {
-	if (!RetailFileLayers::enabled() || !m_pending || !TheGameLogic || TheGameLogic->getFrame() < m_due)
+	if (!m_pending || !TheGameLogic || TheGameLogic->getFrame() < m_due)
 		return;
 	m_pending = FALSE;
 	const auto* data = getEvaAnnounceClientCreateModuleData();

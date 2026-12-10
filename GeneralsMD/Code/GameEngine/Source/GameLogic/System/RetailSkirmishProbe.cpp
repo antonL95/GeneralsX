@@ -8,7 +8,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Science.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -495,7 +494,7 @@ Bool fastPacing()
 Bool configure(SkirmishGameInfo& game)
 {
 	const char* frames = std::getenv("GENERALSX_SKIRMISH_PROBE_FRAMES");
-	if (!frames || !probeModeAllowed() || !RetailFileLayers::enabled())
+	if (!frames || !probeModeAllowed())
 		return FALSE;
 
 	const char* factionA = std::getenv("GENERALSX_SKIRMISH_PROBE_A");
@@ -561,7 +560,7 @@ Bool configure(SkirmishGameInfo& game)
 void configureResume()
 {
 	const char* frames = std::getenv("GENERALSX_SKIRMISH_PROBE_FRAMES");
-	if (frames && probeModeAllowed() && RetailFileLayers::enabled())
+	if (frames && probeModeAllowed())
 		activate(parseFrame(frames));
 }
 

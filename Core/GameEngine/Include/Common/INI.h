@@ -334,7 +334,6 @@ public:
 	static void parseByteSizedIndexList( INI *ini, void *instance, void *store, const void* userData );
 	static void parseIndexList( INI *ini, void *instance, void *store, const void* userData );
 	static void parseLookupList( INI *ini, void *instance, void *store, const void* userData );
-	static void parseThingTemplate( INI *ini, void *instance, void *store, const void* userData );
 	static void parseArmorTemplate( INI *ini, void *instance, void *store, const void* userData );
 	static void parseDamageFX( INI *ini, void *instance, void *store, const void* userData );
 	static void parseWeaponTemplate( INI *ini, void *instance, void *store, const void* userData );

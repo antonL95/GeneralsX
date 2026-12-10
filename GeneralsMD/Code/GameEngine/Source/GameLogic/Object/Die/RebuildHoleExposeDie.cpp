@@ -33,7 +33,6 @@
 
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/Xfer.h"
 #include "GameLogic/AI.h"
@@ -73,7 +72,6 @@ RebuildHoleExposeDieModuleData::RebuildHoleExposeDieModuleData()
 	};
 
 	p.add( dataFieldParse );
-	if (RetailFileLayers::enabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -148,7 +146,6 @@ void RebuildHoleExposeDie::onDie( const DamageInfo *damageInfo )
 		// put the hole at our position and angle
 		hole->setPosition( us->getPosition() );
 		hole->setOrientation( us->getOrientation() );
-		if (RetailFileLayers::enabled())
 		{
 			const Real frames = modData->m_fadeInTimeSeconds * LOGICFRAMES_PER_SECOND;
 			if (frames >= 1.0f && frames < 0x1p31f)

@@ -30,7 +30,6 @@
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "Common/BfmeAssetPath.h"
 #include "Common/RetailINIStartup.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
 #include "GameClient/Water.h"
@@ -363,7 +362,7 @@ bool W3DPostProcess::prepareRetailLookup()
 {
 	m_retailLookupBlend = 0.0f;
 	const auto *map = TheTerrainRenderObject ? TheTerrainRenderObject->getMap() : nullptr;
-	if (!RetailFileLayers::enabled() || !map || map->getRetailLookupTexture().isEmpty())
+	if (!map || map->getRetailLookupTexture().isEmpty())
 		return false;
 
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
@@ -465,7 +464,7 @@ bool W3DPostProcess::prepareRetailLookup()
 
 bool W3DPostProcess::beginScene()
 {
-	if (!TheGlobalData || (!RetailFileLayers::enabled() && !TheGlobalData->isEnablePostProcessing()))
+	if (!TheGlobalData)
 		return false;
 
 	if (!TheDisplay || !TheDisplay->getFirstView())
@@ -1124,8 +1123,6 @@ bool W3DPostProcess::renderGlowBlurPass(IDirect3DTexture8 *srcTex, IDirect3DSurf
 
 void W3DPostProcess::applyRetailGlow(RTS3DScene &scene, CameraClass &camera)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	auto *device = DX8Wrapper::_Get_D3D_Device8();
 	if (!device || device->TestCooperativeLevel() != D3D_OK)
 		return;

@@ -33,7 +33,6 @@
 #define DEFINE_DEATH_NAMES
 #include "Common/ModuleFactory.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
@@ -50,7 +49,6 @@ void LifetimeUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -106,8 +104,7 @@ UnsignedInt LifetimeUpdate::calcSleepDelay(UnsignedInt minFrames, UnsignedInt ma
 	UnsignedInt delay = GameLogicRandomValue( minFrames, maxFrames );
 	if (delay < 1) delay = 1;
 	m_dieFrame = TheGameLogic->getFrame() + delay;
-	if (RetailFileLayers::enabled())
-		m_lifetimeFrames = maxFrames > 0 ? delay : 0;
+	m_lifetimeFrames = maxFrames > 0 ? delay : 0;
 	return delay;
 }
 
@@ -115,7 +112,7 @@ UnsignedInt LifetimeUpdate::calcSleepDelay(UnsignedInt minFrames, UnsignedInt ma
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime LifetimeUpdate::update()
 {
-	if (RetailFileLayers::enabled() && OathbreakersFadeAwayBehavior::begin(getObject()))
+	if (OathbreakersFadeAwayBehavior::begin(getObject()))
 		return UPDATE_SLEEP_FOREVER;
 	getObject()->kill(DAMAGE_UNRESISTABLE, getLifetimeUpdateModuleData()->m_deathType);
 	return UPDATE_SLEEP_FOREVER;
@@ -141,7 +138,7 @@ void LifetimeUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -152,7 +149,7 @@ void LifetimeUpdate::xfer( Xfer *xfer )
 	xfer->xferUnsignedInt( &m_dieFrame );
 	if (version >= 2)
 		xfer->xferUnsignedInt(&m_lifetimeFrames);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 		m_lifetimeFrames = getLifetimeUpdateModuleData()->m_maxFrames;
 
 }

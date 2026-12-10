@@ -46,7 +46,6 @@
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Module.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Radar.h"
@@ -376,11 +375,6 @@ void W3DView::buildCameraTransform( Matrix3D *transform, const Vector3 &sourcePo
 	//WST 11/12/2002 New camera shaker system
 	// TheSuperHackers @tweak The camera shaker is now decoupled from the render update.
 	// TheSuperHackers @todo Move Update_Camera_Shaker to the W3DView::update function.
-	if (!RetailFileLayers::enabled())
-	{
-		CameraShakerSystem.Timestep(TheFramePacer->getLogicTimeStepMilliseconds());
-		CameraShakerSystem.Update_Camera_Shaker(sourcePos, &m_shakerAngles);
-	}
 	transform->Rotate_X(m_shakerAngles.X);
 	transform->Rotate_Y(m_shakerAngles.Y);
 	transform->Rotate_Z(m_shakerAngles.Z);
@@ -723,11 +717,8 @@ void W3DView::updateCameraTransform()
 		}
 	}
 
-	if (RetailFileLayers::enabled())
-	{
-		CameraShakerSystem.Timestep(TheFramePacer->getLogicTimeStepMilliseconds() * 0.001f);
-		CameraShakerSystem.Update_Camera_Shaker(targetPos, &m_shakerAngles);
-	}
+	CameraShakerSystem.Timestep(TheFramePacer->getLogicTimeStepMilliseconds() * 0.001f);
+	CameraShakerSystem.Update_Camera_Shaker(targetPos, &m_shakerAngles);
 
 	Matrix3D cameraTransform;
 	buildCameraTransform(&cameraTransform, sourcePos, targetPos);
@@ -741,7 +732,7 @@ void W3DView::updateCameraTransform()
 //-------------------------------------------------------------------------------------------------
 void W3DView::updateCameraClipPlanes(const Matrix3D &transform)
 {
-	if (RetailFileLayers::enabled() && !TheGlobalData->m_drawEntireTerrain)
+	if (!TheGlobalData->m_drawEntireTerrain)
 	{
 		m_3DCamera->Set_Clip_Planes(NearZ, BfmeScriptRules::retailFarClip(getClipDepthMultiplier()));
 		return;
@@ -2069,8 +2060,7 @@ void W3DView::draw()
 		if (wireFrameEnabled)
 			W3DDisplay::m_3DScene->Set_Extra_Pass_Polygon_Mode(SceneClass::EXTRA_PASS_CLEAR_LINE);
 		W3DDisplay::m_3DScene->doRender( renderCamera );
-		if (customScenePassMode == SCENE_PASS_DEFAULT && !wireFrameEnabled &&
-			RetailFileLayers::enabled() && TheW3DPostProcess &&
+		if (customScenePassMode == SCENE_PASS_DEFAULT && !wireFrameEnabled && TheW3DPostProcess &&
 			W3DDisplay::m_3DScene->hasVisibleGlowObjects())
 		{
 			TheW3DPostProcess->applyRetailGlow(*W3DDisplay::m_3DScene, *renderCamera);
@@ -2302,16 +2292,13 @@ void W3DView::setCameraHeightAboveGroundLimitsToDefault(Real heightScale)
 	}
 
 	Real maxHeight = TheGlobalData->m_maxCameraHeight;
-	if (RetailFileLayers::enabled())
+	aspectRatioScale = 1.0f;
+	if (TheGameLogic && TheGameLogic->getGameMode() == GAME_SKIRMISH)
 	{
-		aspectRatioScale = 1.0f;
-		if (TheGameLogic && TheGameLogic->getGameMode() == GAME_SKIRMISH)
-		{
-			Bool exists = false;
-			const Real authored = MapObject::getWorldDict()->getReal(NAMEKEY("cameraMaxHeight"), &exists);
-			if (exists && authored > 0.0f && std::isfinite(authored))
-				maxHeight = authored;
-		}
+		Bool exists = false;
+		const Real authored = MapObject::getWorldDict()->getReal(NAMEKEY("cameraMaxHeight"), &exists);
+		if (exists && authored > 0.0f && std::isfinite(authored))
+			maxHeight = authored;
 	}
 
 	m_maxHeightAboveGround = maxHeight * aspectRatioScale * heightScale;
@@ -2817,7 +2804,6 @@ void W3DView::lookAt( const Coord3D *o )
 //-------------------------------------------------------------------------------------------------
 void W3DView::initHeightForMap()
 {
-	if (RetailFileLayers::enabled())
 	{
 		m_retailCameraScrollSpeedScalar = TheGlobalData->m_retailDefaultCameraScrollSpeedScalar;
 		Bool hasScrollSpeed = false;
@@ -3856,7 +3842,7 @@ void W3DView::cameraDisableRealZoomMode() //WST added 10/18/2002
 
 void W3DView::Add_Camera_Shake(const Coord3D &position, float radius, float duration, float power)
 {
-	if (RetailFileLayers::enabled() && TheGlobalData->m_headless)
+	if (TheGlobalData->m_headless)
 		return;
 	CameraShakerSystem.Add_Camera_Shake(Vector3(position.x, position.y, position.z), radius, duration, power);
 }

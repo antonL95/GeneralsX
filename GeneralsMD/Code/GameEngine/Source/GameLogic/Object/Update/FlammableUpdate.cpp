@@ -33,7 +33,6 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "Common/INIAudit.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/ThingTemplate.h"
@@ -94,7 +93,7 @@ FlammableUpdateModuleData::FlammableUpdateModuleData()
 	m_aflameDamageAmount = 0;
 	m_burningSoundName.clear();
 	m_flameDamageLimitData = 20.0f;
-	m_flameDamageExpirationDelay = LOGICFRAMES_PER_SECOND * (RetailFileLayers::enabled() ? 5 : 2);
+	m_flameDamageExpirationDelay = LOGICFRAMES_PER_SECOND * (5);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -114,7 +113,6 @@ FlammableUpdateModuleData::FlammableUpdateModuleData()
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (RetailFileLayers::enabled() || INIAudit::isEnabled())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -166,85 +164,15 @@ FlammableUpdate::~FlammableUpdate()
 //-------------------------------------------------------------------------------------------------
 void FlammableUpdate::onDamage( DamageInfo *damageInfo )
 {
-	if (RetailFileLayers::enabled())
-	{
-		onRetailDamage(damageInfo);
-		return;
-	}
-
-	if( damageInfo->in.m_damageType == DAMAGE_FLAME || damageInfo->in.m_damageType == DAMAGE_PARTICLE_BEAM )
-	{
-		UnsignedInt now = TheGameLogic->getFrame();
-		if( now - getFlammableUpdateModuleData()->m_flameDamageExpirationDelay > m_lastFlameDamageDealt )
-		{
-			// If it has been a long time since our last flame damage, reset the threshold
-			m_flameDamageLimit = getFlammableUpdateModuleData()->m_flameDamageLimitData;
-		}
-		m_lastFlameDamageDealt = now;
-		// TheSuperHackers @bugfix Stubbjax 03/09/2025 Allow flame damage to award xp to the flame source.
-		m_flameSource = damageInfo->in.m_sourceID;
-
-		Object *me = getObject();
-		if( !me->getStatusBits().test( OBJECT_STATUS_AFLAME ) && !me->getStatusBits().test( OBJECT_STATUS_BURNED ) )
-		{
-			// If I'm not on fire, and I haven't burned up, see if I should try to catch fire.
-			m_flameDamageLimit -= damageInfo->out.m_actualDamageDealt;
-			if( m_flameDamageLimit <= 0 )
-			{
-				tryToIgnite();
-			}
-		}
-	}
+	onRetailDamage(damageInfo);
+	return;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime FlammableUpdate::update()
 {
-	if (RetailFileLayers::enabled())
-		return updateRetailBurn();
-
-	Object *me = getObject();
-	DEBUG_ASSERTCRASH(m_status == FS_AFLAME, ("hmm, should be aflame"));
-
-	UnsignedInt now = TheGameLogic->getFrame();
-	const FlammableUpdateModuleData *data = getFlammableUpdateModuleData();
-
-	if( m_damageEndFrame != 0 && now >= m_damageEndFrame )
-	{
-		m_damageEndFrame = now + data->m_aflameDamageDelay;
-		doAflameDamage();
-	}
-
-	if( m_burnedEndFrame != 0 && now >= m_burnedEndFrame )
-	{
-		// So this status is set, but I am still aflame on an independent timer.
-		me->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_BURNED ) );
-		me->setModelConditionState( MODELCONDITION_SMOLDERING );
-	}
-
-	if( m_aflameEndFrame != 0 && now >= m_aflameEndFrame )
-	{
-		// This is the important one.  I am no longer on fire.
-		if( me->getStatusBits().test( OBJECT_STATUS_BURNED ) )
-		{
-			// If I am burned, then I will never catch fire again.
-			m_status = FS_BURNED;
-		}
-		else
-		{
-			// otherwise I am free to burn again
-			m_status = FS_NORMAL;
-		}
-		stopBurningSound();
-		me->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_AFLAME ) );
-		me->getBodyModule()->setAflame( FALSE );
-		me->clearModelConditionState( MODELCONDITION_AFLAME );
-		if (auto* lua = LuaScriptEngine::active())
-			lua->dispatch(*me, "OnQuenched");
-	}
-
-	return calcSleepTime();
+	return updateRetailBurn();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -271,8 +199,7 @@ UpdateSleepTime FlammableUpdate::calcSleepTime()
 //-------------------------------------------------------------------------------------------------
 void FlammableUpdate::tryToIgnite()
 {
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail ? wouldIgnite() : m_status == FS_NORMAL)
+	if (wouldIgnite())
 	{
 		Object *me = getObject();
 		me->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_AFLAME ) );
@@ -292,19 +219,14 @@ void FlammableUpdate::tryToIgnite()
 
 		const FlammableUpdateModuleData *data = getFlammableUpdateModuleData();
 		UnsignedInt now = TheGameLogic->getFrame();
-		m_aflameEndFrame = retail && !data->m_aflameDuration ? UPDATE_SLEEP_FOREVER : now + data->m_aflameDuration;
+		m_aflameEndFrame = !data->m_aflameDuration ? UPDATE_SLEEP_FOREVER : now + data->m_aflameDuration;
 		m_burnedEndFrame = data->m_burnedDelay ? now + data->m_burnedDelay : 0;
 		m_damageEndFrame = data->m_aflameDamageDelay ? now + data->m_aflameDamageDelay : 0;
 
-		if (retail)
-		{
-			startRetailBurn();
-			setWakeFrame(me, UPDATE_SLEEP(1));
-			if (auto* lua = LuaScriptEngine::active())
-				lua->dispatch(*me, "OnAflame");
-		}
-		else
-			setWakeFrame(me, calcSleepTime());
+		startRetailBurn();
+		setWakeFrame(me, UPDATE_SLEEP(1));
+		if (auto* lua = LuaScriptEngine::active())
+			lua->dispatch(*me, "OnAflame");
 	}
 }
 
@@ -348,7 +270,6 @@ void FlammableUpdate::stopBurningSound()
 //-------------------------------------------------------------------------------------------------
 Bool FlammableUpdate::wouldIgnite()
 {
-	if (RetailFileLayers::enabled())
 	{
 		const Object* me = getObject();
 		return m_status == FS_NORMAL && !me->isEffectivelyDead() &&
@@ -363,7 +284,7 @@ Bool FlammableUpdate::wouldIgnite()
 
 DisabledMaskType FlammableUpdate::getDisabledTypesToProcess() const
 {
-	return RetailFileLayers::enabled() ? MAKE_DISABLED_MASK(DISABLED_PARALYZED) : DISABLEDMASK_NONE;
+	return MAKE_DISABLED_MASK(DISABLED_PARALYZED);
 }
 
 void FlammableUpdate::onRetailDamage(DamageInfo* damageInfo)
@@ -394,7 +315,7 @@ void FlammableUpdate::onRetailDamage(DamageInfo* damageInfo)
 
 void FlammableUpdate::onHealing(DamageInfo* damageInfo)
 {
-	if (!RetailFileLayers::enabled() || m_status != FS_AFLAME)
+	if (m_status != FS_AFLAME)
 		return;
 	const Real threshold = getFlammableUpdateModuleData()->m_flameDamageLimitData;
 	if (m_flameDamageLimit >= threshold)
@@ -422,7 +343,7 @@ void FlammableUpdate::startRetailBurn()
 			std::fprintf(stderr, "TEST flammable fx frame=%u source=%s effect=%s bone=%s\n",
 				TheGameLogic->getFrame(), me->getTemplate()->getName().str(), entry.effect.str(), entry.bone.str());
 
-		const ScopedVisualRandom random(TRUE);
+		const ScopedVisualRandom random;
 		Coord3D origin;
 		Matrix3D transform;
 		if (entry.bone.isNotEmpty() &&
@@ -651,17 +572,14 @@ void FlammableUpdate::crc( Xfer *xfer )
 	// extend base class
 	UpdateModule::crc( xfer );
 
-	if (RetailFileLayers::enabled())
-	{
-		xfer->xferUser(&m_status, sizeof(m_status));
-		xfer->xferUnsignedInt(&m_aflameEndFrame);
-		xfer->xferUnsignedInt(&m_burnedEndFrame);
-		xfer->xferUnsignedInt(&m_damageEndFrame);
-		xfer->xferReal(&m_flameDamageLimit);
-		xfer->xferUnsignedInt(&m_lastFlameDamageDealt);
-		xfer->xferObjectID(&m_flameSource);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xfer->xferUser(&m_status, sizeof(m_status));
+	xfer->xferUnsignedInt(&m_aflameEndFrame);
+	xfer->xferUnsignedInt(&m_burnedEndFrame);
+	xfer->xferUnsignedInt(&m_damageEndFrame);
+	xfer->xferReal(&m_flameDamageLimit);
+	xfer->xferUnsignedInt(&m_lastFlameDamageDealt);
+	xfer->xferObjectID(&m_flameSource);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -677,8 +595,7 @@ void FlammableUpdate::xfer( Xfer *xfer )
 	// version
 	constexpr XferVersion classicVersion = 1;
 	constexpr XferVersion retailVersion = 3;
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? retailVersion : classicVersion;
+	const XferVersion currentVersion = retailVersion;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -708,8 +625,7 @@ void FlammableUpdate::xfer( Xfer *xfer )
 		xfer->xferObjectID(&m_flameSource);
 	}
 
-	if (retail)
-		xferRetailBlocks(xfer, version >= retailVersion);
+	xferRetailBlocks(xfer, version >= retailVersion);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -721,6 +637,6 @@ void FlammableUpdate::loadPostProcess()
 	// extend base class
 	UpdateModule::loadPostProcess();
 
-	if (RetailFileLayers::enabled() && m_status == FS_AFLAME && !getObject()->isEffectivelyDead())
+	if (m_status == FS_AFLAME && !getObject()->isEffectivelyDead())
 		startBurningSound();
 }

@@ -107,7 +107,6 @@ public:
 	void recordVehicleDisguised() { m_vehiclesDisguised++; }
 	void recordFirestormCreated() { m_firestormsCreated++; }
 	void recordGuardAbilityUsed() { m_guardAbilityUsedCount++; }
-	void recordSalvageCollected() { m_salvageCollected++;}
 	void recordDoubleClickAttackMoveOrderGiven() { m_doubleClickAttackMoveOrdersGiven++; }
 	void recordMineCleared() { m_minesCleared++; }
 

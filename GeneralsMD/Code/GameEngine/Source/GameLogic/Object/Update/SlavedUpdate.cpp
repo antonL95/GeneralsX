@@ -49,7 +49,6 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/SlavedUpdate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Player.h"
 
 #include <cstdlib>
@@ -99,7 +98,7 @@ void SlavedUpdate::onEnslave( const Object *slaver )
 void SlavedUpdate::onSlaverDie( const DamageInfo *info )
 {
 	stopSlavedEffects();
-	if (RetailFileLayers::enabled() && getSlavedUpdateModuleData()->m_dieOnMastersDeath)
+	if (getSlavedUpdateModuleData()->m_dieOnMastersDeath)
 		getObject()->kill();
 }
 
@@ -217,10 +216,9 @@ UpdateSleepTime SlavedUpdate::update()
 	{
 		return UPDATE_SLEEP_NONE;
 	}
-	const Bool retail = RetailFileLayers::enabled();
 	Object* master = TheGameLogic->findObjectByID(m_slaver);
 	const Bool masterLost = !master || master->isEffectivelyDead() || master->isDisabledByType(DISABLED_UNMANNED);
-	if (retail && masterLost)
+	if (masterLost)
 	{
 		onSlaverDie(nullptr);
 		return UPDATE_SLEEP_NONE;
@@ -270,7 +268,7 @@ UpdateSleepTime SlavedUpdate::update()
 	if (data->m_stayOnSameLayerAsMaster)
 		me->setLayer(master->getLayer());
 
-	if (retail && isMapCreep() && (data->m_leashRange > 0.0f || data->m_guardMaxRange > 0))
+	if (isMapCreep() && (data->m_leashRange > 0.0f || data->m_guardMaxRange > 0))
 	{
 		const Real leash = data->m_leashRange;
 		const Real guard = static_cast<Real>(data->m_guardMaxRange);
@@ -320,13 +318,10 @@ UpdateSleepTime SlavedUpdate::update()
 	}
 
 	Coord3D retailPinned{};
-	if (retail)
-	{
-		retailPinned = getPinnedPosition(*master);
-		updateGuardFade(retailPinned);
-		if (returnToSlaver(*master, *myAI, retailPinned))
-			return UPDATE_SLEEP_NONE;
-	}
+	retailPinned = getPinnedPosition(*master);
+	updateGuardFade(retailPinned);
+	if (returnToSlaver(*master, *myAI, retailPinned))
+		return UPDATE_SLEEP_NONE;
 
 	//Clear the drone spotting bonus to the master. Up to the drone
 	//to satisfy the conditions to set it again for the next update.
@@ -406,7 +401,6 @@ UpdateSleepTime SlavedUpdate::update()
 		return UPDATE_SLEEP_NONE;
 	}
 
-	if (retail)
 	{
 		const Real guardRange = data->m_guardMaxRange;
 		const Bool hasOffset = data->m_guardPositionOffset.x != 0.0f ||
@@ -584,10 +578,8 @@ void SlavedUpdate::doGuardLogic( Coord3D *pinnedPosition )
 
 	if( data->m_guardWanderRange )
 	{
-		const Bool retail = RetailFileLayers::enabled();
-		const Real radius = retail ? data->m_guardWanderRange : data->m_guardMaxRange;
-		const Real randomDirection = retail ? GameLogicRandomValueReal(0.0f, 2 * PI) :
-			static_cast<Real>(GameLogicRandomValue(0, 2 * PI));
+		const Real radius = data->m_guardWanderRange;
+		const Real randomDirection = GameLogicRandomValueReal(0.0f, 2 * PI);
 		m_guardPointOffset.zero();
 		m_guardPointOffset.x += radius * Cos( randomDirection );
 		m_guardPointOffset.y += radius * Sin( randomDirection );
@@ -883,7 +875,7 @@ void SlavedUpdate::startSlavedEffects( const Object *slaver )
 	m_guardPointOffset.y += data->m_guardMaxRange * Sin( randomDirection );
 
 	// mark selves as not selectable
-	if (!RetailFileLayers::enabled() || data->m_markUnselectable)
+	if (data->m_markUnselectable)
 	{
 		m_appliedUnselectable = m_appliedUnselectable || !getObject()->testStatus(OBJECT_STATUS_UNSELECTABLE);
 		getObject()->setStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
@@ -913,7 +905,7 @@ void SlavedUpdate::stopSlavedEffects()
 	m_guardPointOffset.zero();
 
 	/// @todo Just a thought.  Our Status bits on objects really need to be reference counts so you don't clear someone else's flag
-	if (!RetailFileLayers::enabled() || m_appliedUnselectable)
+	if (m_appliedUnselectable)
 		getObject()->clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNSELECTABLE));
 	m_appliedUnselectable = FALSE;
 	if (m_fadedAtGuardPoint)
@@ -936,8 +928,7 @@ void SlavedUpdate::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		xfer->xferBool(&m_creepNeedsReturn);
+	xfer->xferBool(&m_creepNeedsReturn);
 
 }
 
@@ -963,7 +954,7 @@ void SlavedUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -991,7 +982,7 @@ void SlavedUpdate::xfer( Xfer *xfer )
 		xfer->xferBool(&m_appliedUnselectable);
 		xfer->xferBool(&m_fadedAtGuardPoint);
 	}
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD)
+	else if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_appliedUnselectable = m_slaver != INVALID_ID && getSlavedUpdateModuleData()->m_markUnselectable;
 		m_fadedAtGuardPoint = FALSE;

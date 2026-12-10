@@ -38,7 +38,6 @@
 #include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
 #include "Common/RetailAIKindOf.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
@@ -1355,8 +1354,6 @@ void RetailSkirmishSpending::resetMapPolicies()
 
 Bool AISkirmishPlayer::rollRetailSpecialPowerActivation(const Player& player)
 {
-	if (!RetailFileLayers::enabled())
-		return TRUE;
 	const RetailDifficulty* difficulty = retailPolicy(player).difficulty;
 	if (!difficulty)
 		return TRUE;
@@ -1489,8 +1486,6 @@ Bool AISkirmishPlayer::controlsHumanSkirmishSides()
 
 Bool AISkirmishPlayer::hasRetailCombatChain(const ThingTemplate& attacker)
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	const Int kind = combatKind(attacker);
 	return kind >= 0 && static_cast<size_t>(kind) < retailTuning.combatChains.size() &&
 		retailTuning.combatChains[kind].unit >= 0;
@@ -1513,7 +1508,7 @@ Real AISkirmishPlayer::getRetailCombatChainModifier(const ThingTemplate& attacke
 
 Real RetailSkirmishSpending::brutalFactor(const Player& player, Bool time)
 {
-	if (!RetailFileLayers::enabled() || player.getPlayerType() != PLAYER_COMPUTER ||
+	if (player.getPlayerType() != PLAYER_COMPUTER ||
 		!player.isPlayableSide() || player.getPlayerDifficulty() != DIFFICULTY_BRUTAL)
 		return 1.0f;
 	const Real reduction = time ? retailTuning.brutal.timeReduction : retailTuning.brutal.costReduction;
@@ -2201,7 +2196,7 @@ Bool AISkirmishPlayer::checkBridges(Object *unit, Waypoint *way)
 	*/
 void AISkirmishPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild)
 {
-	if (RetailFileLayers::enabled() && retailTuning.disableTeamBuilding)
+	if (retailTuning.disableTeamBuilding)
 		return;
 	AIPlayer::buildSpecificAITeam(teamProto, priorityBuild);
 }
@@ -2212,7 +2207,7 @@ void AISkirmishPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool prior
 	*/
 void AISkirmishPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recruitRadius)
 {
-	if (RetailFileLayers::enabled() && retailTuning.disableTeamBuilding)
+	if (retailTuning.disableTeamBuilding)
 		return;
 	if (recruitRadius < 1) recruitRadius = 99999.0f;
 	//
@@ -2419,7 +2414,6 @@ void AISkirmishPlayer::doTeamBuilding()
  */
 void AISkirmishPlayer::update()
 {
-	if (RetailFileLayers::enabled())
 	{
 		const UnsignedInt frame = TheGameLogic->getFrame();
 		{
@@ -5393,11 +5387,8 @@ Bool AISkirmishPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *powe
 // ------------------------------------------------------------------------------------------------
 void AISkirmishPlayer::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-	{
-		xferRetailObjectives(xfer, TRUE);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xferRetailObjectives(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5409,7 +5400,7 @@ void AISkirmishPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 4 : 1;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -5442,8 +5433,7 @@ void AISkirmishPlayer::xfer( Xfer *xfer )
 
 	if (version >= 2)
 		xferRetailObjectives(xfer, version >= 3);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 4);
+	xferRetailBlocks(xfer, version >= 4);
 }
 
 void AISkirmishPlayer::xferRetailBlocks(Xfer* xfer, Bool present)

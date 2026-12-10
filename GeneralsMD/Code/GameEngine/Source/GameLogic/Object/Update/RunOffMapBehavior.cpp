@@ -2,7 +2,6 @@
 
 #include "GameLogic/Module/RunOffMapBehavior.h"
 
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -45,7 +44,7 @@ void RunOffMapBehavior::trigger()
 
 UpdateSleepTime RunOffMapBehavior::update()
 {
-	if (!RetailFileLayers::enabled() || m_phase == Phase::Waiting || m_phase == Phase::Finished)
+	if (m_phase == Phase::Waiting || m_phase == Phase::Finished)
 		return UPDATE_SLEEP_FOREVER;
 	Object* self = getObject();
 	auto* ai = self->getAIUpdateInterface();

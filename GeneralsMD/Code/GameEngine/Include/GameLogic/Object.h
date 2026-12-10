@@ -336,8 +336,6 @@ public:
 	UpdateModule* findUpdateModule(NameKeyType key) const { return (UpdateModule*)findModule(key); }
 	DamageModule* findDamageModule(NameKeyType key) const { return (DamageModule*)findModule(key); }
 
-	Bool isSalvageCrate() const;
-
 	//
 	// Find us our production update interface if we have one.  This method exists simply
 	// because we do this in a lot of places in the code and I want a convenient way to get this (CBD)

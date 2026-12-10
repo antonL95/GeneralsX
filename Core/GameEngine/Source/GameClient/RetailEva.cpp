@@ -23,7 +23,6 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/SpecialPower.h"
 #include "Common/Radar.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/SpecialPowerINI.h"
 #include "Common/ThingTemplate.h"
@@ -792,7 +791,7 @@ void xfer(Xfer* xfer, Bool present)
 
 void playRecorded(const RetailEvaEvent& record)
 {
-	if (!RetailFileLayers::enabled() || !ThePlayerList || !TheGameLogic)
+	if (!ThePlayerList || !TheGameLogic)
 		return;
 	if (record.recipientPlayerIndex < 0 || record.recipientPlayerIndex >= ThePlayerList->getPlayerCount())
 		return;
@@ -841,7 +840,7 @@ void playRecorded(const RetailEvaEvent& record)
 void queue(const Player *recipient, const AsciiString &name, const Coord3D *position, Ping ping,
 	const Coord3D *radarPosition)
 {
-	if (!RetailFileLayers::enabled() || !recipient || !ThePlayerList || !TheGameLogic)
+	if (!recipient || !ThePlayerList || !TheGameLogic)
 		return;
 	RetailEvaEvent record;
 	record.recipientPlayerIndex = recipient->getPlayerIndex();
@@ -873,7 +872,7 @@ void markFirstSighted(const Object& object)
 
 void watchRecharge(const Object &object, const SpecialPowerTemplate &power)
 {
-	if (RetailFileLayers::enabled() && object.getControllingPlayer() == rts::getObservedOrLocalPlayer_Safe())
+	if (object.getControllingPlayer() == rts::getObservedOrLocalPlayer_Safe())
 		s_recharging[{object.getID(), power.getID()}] = &power;
 }
 
@@ -902,7 +901,7 @@ static void updateWorldEvents(Player &player, UnsignedInt frame)
 			object->getShroudedStatus(player.getPlayerIndex()) <= OBJECTSHROUD_PARTIAL_CLEAR &&
 			s_seenRings.insert(object->getID()).second)
 			queue(&player, "DiscoveredRing", object->getPosition(), Ping::OneRing);
-		if (!RetailFileLayers::enabled() || object->isEffectivelyDead() || object->getEnclosingContainedBy() ||
+		if (object->isEffectivelyDead() || object->getEnclosingContainedBy() ||
 			(object->testStatus(OBJECT_STATUS_STEALTHED) && !object->testStatus(OBJECT_STATUS_DETECTED)))
 			continue;
 		const Object* control = SlavedUpdate::getEvaSightedControl(object);

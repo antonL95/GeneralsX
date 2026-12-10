@@ -148,8 +148,8 @@ class SnowManager : public SubsystemInterface
 	virtual void reset() override;
 	virtual void updateIniSettings ();
 	void setVisible(Bool showWeather);
-	Bool isRetailCloudyActive() const { return m_retailWeather && m_cloudyDarkness > 0.0f; }
-	Real getRetailCloudyDarkness() const { return m_retailWeather ? m_cloudyDarkness : 0.0f; }
+	Bool isRetailCloudyActive() const { return m_cloudyDarkness > 0.0f; }
+	Real getRetailCloudyDarkness() const { return m_cloudyDarkness; }
 	RGBColor getRetailCloudyLightScale() const;
 	Real getRetailLightningIntensity() const { return m_lightningTicks > 0 ? m_lightningIntensity : 0.0f; }
 	Bool getRetailLightningShadowRay(Vector3 &ray) const;
@@ -178,7 +178,6 @@ class SnowManager : public SubsystemInterface
 	void updateRetailSpellRain();
 	void updateRetailCloudy();
 
-	Bool				m_retailWeather;
 	Real				*m_startingHeights;
 	Real				m_time;	///<time elapsed since it started snowing.
 	Real				m_velocity;	///<positive velocity of falling snow

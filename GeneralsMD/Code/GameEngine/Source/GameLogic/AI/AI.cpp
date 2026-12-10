@@ -29,8 +29,6 @@
 
 #include <limits>
 
-#include "Common/RetailFileLayers.h"
-
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
 #include "Common/INI.h"
@@ -757,7 +755,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		const HordeContain* m_horde;
 		Real m_radius;
 	};
-	const HordeContain* horde = (qualifiers & USE_HORDE_VISION) && RetailFileLayers::enabled() ? HordeContain::get(me) : nullptr;
+	const HordeContain* horde = (qualifiers & USE_HORDE_VISION) ? HordeContain::get(me) : nullptr;
 	HordeVisionFilter hordeVision(me, horde, range);
 	if (horde)
 		range *= horde->maximumVisionScale();
@@ -809,7 +807,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 	filters[numFilters] = nullptr;
 
-	const Bool useCombatChain = RetailFileLayers::enabled() && (qualifiers & CAN_ATTACK) &&
+	const Bool useCombatChain = (qualifiers & CAN_ATTACK) &&
 		AISkirmishPlayer::hasRetailCombatChain(*me->getTemplate());
 	if (useCombatChain)
 		return findRetailCombatTarget(me, range, filters, info, getAiData()->m_attackPriorityDistanceModifier);
@@ -946,7 +944,7 @@ Object *AI::findClosestRepulsor( const Object *me, Real range)
 Real AI::getAdjustedVisionRangeForObject(const Object *object, Int factorsToConsider)
 {
 	Real originalRange = object->getVisionRange();
-	if (RetailFileLayers::enabled() && object->isKindOf(KINDOF_CREEP))
+	if (object->isKindOf(KINDOF_CREEP))
 		return originalRange;
 	const AIUpdateInterface *ai = object->getAI();
 	const TAiData *aiData = TheAI->getAiData();
@@ -1117,7 +1115,6 @@ void TAiData::crc( Xfer *xfer )
 	xfer->xferReal( &m_skirmishBaseDefenseExtraDistance );
 	xfer->xferReal( &m_repulsedDistance );
 	xfer->xferBool( &m_enableRepulsors );
-	if (RetailFileLayers::enabled())
 	{
 		xfer->xferBool(&m_useFormations);
 		xfer->xferReal(&m_formationEnemyDistance);

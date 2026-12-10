@@ -29,7 +29,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 
@@ -115,7 +114,7 @@ UpdateSleepTime DeployStyleAIUpdate::update()
 	Bool isInGuardIdleState = getStateMachine()->isInGuardIdleState();
 
 	AIUpdateInterface *ai = self->getAI();
-	const Bool requiresDeployment = !RetailFileLayers::enabled() || data->m_mustDeployToAttack;
+	const Bool requiresDeployment = data->m_mustDeployToAttack;
 
 	if( requiresDeployment && isTryingToAttack && weapon )
 	{
@@ -320,7 +319,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 			//twitching on deploy. Make sure we clear it now so when it goes into that state, it'll
 			//actually move.
 			self->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DEPLOYED ) );
-			if (RetailFileLayers::enabled() && !data->m_deployedAttributeModifier.isEmpty())
+			if (!data->m_deployedAttributeModifier.isEmpty())
 				AttributeModifiers::remove(self, data->m_deployedAttributeModifier,
 					AttributeModifiers::ownerOf(self, getModuleTagNameKey()));
 
@@ -378,7 +377,7 @@ void DeployStyleAIUpdate::setMyState( DeployStateTypes stateID, Bool reverseDepl
 			//twitching on deploy.
 			const Bool wasDeployed = self->testStatus(OBJECT_STATUS_DEPLOYED);
 			self->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DEPLOYED ) );
-			if (RetailFileLayers::enabled() && !wasDeployed && !data->m_deployedAttributeModifier.isEmpty())
+			if (!wasDeployed && !data->m_deployedAttributeModifier.isEmpty())
 				AttributeModifiers::apply(self, data->m_deployedAttributeModifier, 0, 0,
 					AttributeModifiers::ownerOf(self, getModuleTagNameKey()));
 

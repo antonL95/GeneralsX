@@ -36,7 +36,6 @@
 #include "Common/INI.h"
 #include "Common/INIAudit.h"
 #include "Common/PerfTimer.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/PartitionManager.h"
@@ -135,7 +134,7 @@ void ParticleInfo::xfer( Xfer *xfer )
 	Int i;
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -306,7 +305,7 @@ void Particle::computeColorRate()
 	}
 
 	UnsignedInt time = m_colorKey[ m_colorTargetKey ].frame - m_colorKey[ m_colorTargetKey-1 ].frame;
-	const RGBColor &start = RetailFileLayers::enabled() ? m_color : m_colorKey[ m_colorTargetKey-1 ].color;
+	const RGBColor &start = m_color;
 	Real delta = m_colorKey[ m_colorTargetKey ].color.red - start.red;
 	m_colorRate.red = delta/time;
 
@@ -492,7 +491,7 @@ Bool Particle::update()
 	m_modelAngularRateY *= m_angularDamping;
 
 	m_sizeRate *= m_sizeRateDamping;
-	const Bool usesModel = RetailFileLayers::enabled() && m_system->isUsingDrawables();
+	const Bool usesModel = m_system->isUsingDrawables();
 	if (usesModel)
 	{
 		m_modelSizeRate.x *= m_modelSizeDamping.x;
@@ -538,7 +537,7 @@ Bool Particle::update()
 	if ((m_colorTargetKey < MAX_KEYFRAMES && m_colorKey[ m_colorTargetKey ].frame != 0) || m_colorTargetKey == 0)
 	{
 		const UnsignedInt targetFrame = m_colorKey[ m_colorTargetKey ].frame;
-		if (frameCount > targetFrame || (RetailFileLayers::enabled() && m_colorTargetKey > 0 && frameCount == targetFrame))
+		if (frameCount > targetFrame || (m_colorTargetKey > 0 && frameCount == targetFrame))
 		{
 			m_colorTargetKey++;
 			computeColorRate();
@@ -616,7 +615,7 @@ void Particle::draw(Real timeScale)
 
 	// update size
 	m_size += m_sizeRate * timeScale;
-	const Bool usesModel = RetailFileLayers::enabled() && m_system->isUsingDrawables();
+	const Bool usesModel = m_system->isUsingDrawables();
 	if (usesModel)
 	{
 		m_modelSize.x += m_modelSizeRate.x * timeScale;
@@ -637,9 +636,6 @@ void Particle::draw(Real timeScale)
 	// Update color
 	//
 	m_color += m_colorRate * timeScale;
-
-	if (!RetailFileLayers::enabled())
-		m_color += m_colorScale * timeScale;
 
 	m_color.red = clamp(0.0f, m_color.red, 1.0f);
 	m_color.green = clamp(0.0f, m_color.green, 1.0f);
@@ -815,8 +811,7 @@ void Particle::xfer( Xfer *xfer )
 
 	// version
 	XferVersion currentVersion = 1;
-	if (RetailFileLayers::enabled())
-		currentVersion = 4;
+	currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -879,25 +874,24 @@ void Particle::xfer( Xfer *xfer )
 			xfer->xferReal(&m_gpuSeed);
 		}
 	}
-	if (RetailFileLayers::enabled())
-		RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 4, {
-			{"particle-xy-rotation", [this](Xfer *block) {
-				block->xferReal(&m_angleXY);
-				block->xferReal(&m_angularRateXY);
-				block->xferReal(&m_angularDampingXY);
-			}, [this] { m_angleXY = 0.0f; m_angularRateXY = 0.0f; m_angularDampingXY = 1.0f; }},
-			{"particle-model-xy-rotation", [this](Xfer *block) {
-				block->xferReal(&m_modelAngleX);
-				block->xferReal(&m_modelAngleY);
-				block->xferReal(&m_modelAngularRateX);
-				block->xferReal(&m_modelAngularRateY);
-			}, [this] {
-				m_modelAngleX = 0.0f;
-				m_modelAngleY = 0.0f;
-				m_modelAngularRateX = 0.0f;
-				m_modelAngularRateY = 0.0f;
-			}}
-		});
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 4, {
+		{"particle-xy-rotation", [this](Xfer *block) {
+			block->xferReal(&m_angleXY);
+			block->xferReal(&m_angularRateXY);
+			block->xferReal(&m_angularDampingXY);
+		}, [this] { m_angleXY = 0.0f; m_angularRateXY = 0.0f; m_angularDampingXY = 1.0f; }},
+		{"particle-model-xy-rotation", [this](Xfer *block) {
+			block->xferReal(&m_modelAngleX);
+			block->xferReal(&m_modelAngleY);
+			block->xferReal(&m_modelAngularRateX);
+			block->xferReal(&m_modelAngularRateY);
+		}, [this] {
+			m_modelAngleX = 0.0f;
+			m_modelAngleY = 0.0f;
+			m_modelAngularRateX = 0.0f;
+			m_modelAngularRateY = 0.0f;
+		}}
+	});
 	if (xfer->getXferMode() == XFER_LOAD && usesGpuDraw())
 	{
 		if (m_lifetime == 0)
@@ -1289,7 +1283,7 @@ void ParticleSystemInfo::validate()
 	{
 		m_particleType = ParticleSystemInfo::SMUDGE;
 	}
-	if (RetailFileLayers::enabled() && m_particleType == ParticleSystemInfo::SMUDGE)
+	if (m_particleType == ParticleSystemInfo::SMUDGE)
 		m_shaderType = ParticleSystemInfo::ALPHA;
 
 	validateAlphaKeyframes(m_alphaKey, ARRAY_SIZE(m_alphaKey));
@@ -1479,8 +1473,7 @@ ParticleSystem::~ParticleSystem()
 	{
 
 		DEBUG_ASSERTCRASH( m_slaveSystem->getMaster() == this, ("~ParticleSystem: Our slave doesn't have us as a master!") );
-		if (RetailFileLayers::enabled())
-			m_slaveSystem->destroy();
+		m_slaveSystem->destroy();
 		m_slaveSystem->setMaster( nullptr );
 		setSlave( nullptr );
 
@@ -2029,9 +2022,7 @@ Particle *ParticleSystem::createParticle( const ParticleInfo *info,
 
 		if (priority < TheGameLODManager->getMinDynamicParticleSkipPriority())
 		{
-			const Bool skipped = RetailFileLayers::enabled()
-				? TheGameLODManager->isParticleGenerationSkipped(++m_retailParticleGenerations)
-				: TheGameLODManager->isParticleSkipped();
+			const Bool skipped = TheGameLODManager->isParticleGenerationSkipped(++m_retailParticleGenerations);
 			if (skipped)
 				return nullptr;
 		}
@@ -2237,8 +2228,7 @@ const ParticleInfo *ParticleSystem::generateParticleInfo(Int particleNum, Int pa
 		info.m_alphaKey[i].frame = m_alphaKey[i].frame;
 		info.m_colorKey[i] = m_colorKey[i];
 	}
-	if (RetailFileLayers::enabled() &&
-		(m_colorScale.getMinimumValue() != 0.0f || m_colorScale.getMaximumValue() != 0.0f))
+	if ((m_colorScale.getMinimumValue() != 0.0f || m_colorScale.getMaximumValue() != 0.0f))
 	{
 		const auto vary = [this](Real &channel)
 		{
@@ -2256,7 +2246,7 @@ const ParticleInfo *ParticleSystem::generateParticleInfo(Int particleNum, Int pa
 	info.m_modelSize.set(1.0f, 1.0f, 1.0f);
 	info.m_modelSizeRate.set(0.0f, 0.0f, 0.0f);
 	info.m_modelSizeDamping.set(1.0f, 1.0f, 1.0f);
-	if (RetailFileLayers::enabled() && isUsingDrawables())
+	if (isUsingDrawables())
 	{
 		const Real scale = m_sizeCoeff * TheGlobalData->m_particleScale;
 		const auto* data = getTemplate();
@@ -2324,7 +2314,7 @@ void ParticleSystem::emitRetailTerrainFire(Int passes, Int localPlayerIndex)
 	}
 }
 
-void ParticleSystem::updateEmission(Int localPlayerIndex, ParticlePriorityType priority, Bool retail)
+void ParticleSystem::updateEmission(Int localPlayerIndex, ParticlePriorityType priority)
 {
 	if (m_burstDelayLeft != 0)
 	{
@@ -2334,7 +2324,7 @@ void ParticleSystem::updateEmission(Int localPlayerIndex, ParticlePriorityType p
 
 	const Real burstCount = m_burstCount.getValue();
 	const Bool gpu = m_template && m_template->usesGpuDraw();
-	const Bool lightning = !gpu && m_template && m_template->m_hasLightningEmission && retail;
+	const Bool lightning = !gpu && m_template && m_template->m_hasLightningEmission;
 	Int count;
 	if (gpu)
 	{
@@ -2358,7 +2348,7 @@ void ParticleSystem::updateEmission(Int localPlayerIndex, ParticlePriorityType p
 	std::array<Coord3D, maxLightningPoints> lightningPoints;
 	if (lightning && count > 0)
 		generateRetailLightningBurst(std::span(lightningPoints).first(static_cast<std::size_t>(count)));
-	const Bool terrainFire = gpu && retail && m_template->usesTerrainFire();
+	const Bool terrainFire = gpu && m_template->usesTerrainFire();
 	if (terrainFire)
 		emitRetailTerrainFire(count, localPlayerIndex);
 	for (Int i = 0; !terrainFire && i < count; ++i)
@@ -2384,12 +2374,6 @@ void ParticleSystem::updateEmission(Int localPlayerIndex, ParticlePriorityType p
 				particle->controlParticleSystem(attached);
 			}
 		}
-
-		if (!retail && m_slaveSystem)
-		{
-			const ParticleInfo merged = mergeRelatedParticleSystems(this, m_slaveSystem, false);
-			m_slaveSystem->createParticle(&merged, priority);
-		}
 	}
 
 	m_burstDelayLeft = static_cast<UnsignedInt>(m_burstDelay.getValue());
@@ -2412,7 +2396,7 @@ void ParticleSystem::updateRetailSlaveEmission(Int localPlayerIndex, ParticlePri
 
 		if (!slave->m_isDestroyed && !slave->m_isStopped &&
 			(slave->m_isForever || slave->m_systemLifetimeLeft > 0))
-			slave->updateEmission(localPlayerIndex, priority, TRUE);
+			slave->updateEmission(localPlayerIndex, priority);
 
 		parent = slave;
 	}
@@ -2452,14 +2436,12 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 	//
 	updateTransform();
 
-	const Bool retail = RetailFileLayers::enabled();
 	if (!visibilityState.blocksEmission && !m_isStopped && !m_masterSystem && !m_isDestroyed &&
 		(m_isForever || m_systemLifetimeLeft > 0))
 	{
 		const ParticlePriorityType priority = getPriority();
-		updateEmission(localPlayerIndex, priority, retail);
-		if (retail)
-			updateRetailSlaveEmission(localPlayerIndex, priority);
+		updateEmission(localPlayerIndex, priority);
+		updateRetailSlaveEmission(localPlayerIndex, priority);
 	}
 
 	//
@@ -2520,8 +2502,6 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 		{
 			if (m_slaveSystem && !m_slaveSystem->isSystemForever())
 			{
-				if (!retail)
-					m_isDestroyed = true;
 			}
 			else
 				return false;
@@ -2669,14 +2649,11 @@ ParticleSystem::VisibilityState ParticleSystem::updateVisibility( Int localPlaye
 	{
 		if (Object *objectAttachedTo = TheGameLogic->findObjectByID( m_attachedToObjectID ))
 		{
-			if (RetailFileLayers::enabled())
 			{
 				const PartitionData* partition = objectAttachedTo->friend_getPartitionData();
 				visibilityState.blocksEmission = !objectAttachedTo->isKindOf(KINDOF_ALWAYS_VISIBLE) && partition && !partition->hasClearCell(localPlayerIndex);
 				drawable = objectAttachedTo->getDrawable();
 			}
-			else
-				visibilityState.blocksEmission = objectAttachedTo->getShroudedStatus(localPlayerIndex) >= OBJECTSHROUD_FOGGED;
 		}
 		else
 		{
@@ -2688,7 +2665,7 @@ ParticleSystem::VisibilityState ParticleSystem::updateVisibility( Int localPlaye
 		}
 	}
 
-	if (RetailFileLayers::enabled() && drawable && !visibilityState.blocksEmission)
+	if (drawable && !visibilityState.blocksEmission)
 	{
 		visibilityState.blocksEmission = drawable->isDrawableEffectivelyHidden() ||
 			(TheTacticalView && !TheTacticalView->isParticleAttachmentInView(*drawable));
@@ -2908,90 +2885,6 @@ void ParticleSystem::removeParticle( Particle *particleToRemove )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-ParticleInfo ParticleSystem::mergeRelatedParticleSystems( ParticleSystem *masterParticleSystem, ParticleSystem *slaveParticleSystem, Bool slaveNeedsFullPromotion)
-{
-	if (!masterParticleSystem || !slaveParticleSystem) {
-		DEBUG_CRASH(("masterParticleSystem or slaveParticleSystem was null. Should not happen. JKMCD"));
-		ParticleInfo bogus;
-		return bogus;
-	}
-
-	// copy info
-	ParticleInfo mergeInfo = *masterParticleSystem->generateParticleInfo(1, 1);
-
-	// generate one from the slave system
-	const ParticleInfo *info = slaveParticleSystem->generateParticleInfo(1, 1);
-
-	// override unique attributes of slave particle
-	mergeInfo.m_lifetime = info->m_lifetime;
-
-	// size becomes a scale factor of master's particles
-	mergeInfo.m_size *= info->m_size;
-	mergeInfo.m_sizeRate *= info->m_sizeRate;
-	mergeInfo.m_sizeRateDamping *= info->m_sizeRateDamping;
-
-#if PARTICLE_USE_XY_ROTATION
-	mergeInfo.m_angleX = info->m_angleX;
-	mergeInfo.m_angleY = info->m_angleY;
-#endif
-	mergeInfo.m_angleZ = info->m_angleZ;
-#if PARTICLE_USE_XY_ROTATION
-	mergeInfo.m_angularRateX = info->m_angularRateX;
-	mergeInfo.m_angularRateY = info->m_angularRateY;
-#endif
-	mergeInfo.m_angularRateZ = info->m_angularRateZ;
-	mergeInfo.m_angularDamping = info->m_angularDamping;
-
-	int i=0;
-	for( ; i<MAX_KEYFRAMES; i++ )
-		mergeInfo.m_alphaKey[i] = info->m_alphaKey[i];
-
-	for( i=0; i<MAX_KEYFRAMES; i++ )
-		mergeInfo.m_colorKey[i] = info->m_colorKey[i];
-
-	mergeInfo.m_colorScale = info->m_colorScale;
-
-	// offset slave's position relative to master's
-	const Coord3D *offset = slaveParticleSystem->getSlavePositionOffset();
-	mergeInfo.m_pos.x += offset->x;
-	mergeInfo.m_pos.y += offset->y;
-	mergeInfo.m_pos.z += offset->z;
-
-	if (slaveNeedsFullPromotion) {
-		slaveParticleSystem->m_burstCount = masterParticleSystem->m_burstCount;
-		slaveParticleSystem->m_burstDelay = masterParticleSystem->m_burstDelay;
-
-		slaveParticleSystem->m_priority = masterParticleSystem->m_priority;
-		slaveParticleSystem->m_emissionVelocity = masterParticleSystem->m_emissionVelocity;
-		slaveParticleSystem->m_emissionVelocityType = masterParticleSystem->m_emissionVelocityType;
-		slaveParticleSystem->m_emissionVolume = masterParticleSystem->m_emissionVolume;
-		slaveParticleSystem->m_emissionVolumeType = masterParticleSystem->m_emissionVolumeType;
-		slaveParticleSystem->m_isEmissionVolumeHollow = masterParticleSystem->m_isEmissionVolumeHollow;
-
-
-		slaveParticleSystem->m_startSize.setRange(masterParticleSystem->m_startSize.getMinimumValue() * slaveParticleSystem->m_startSize.getMinimumValue(),
-																							masterParticleSystem->m_startSize.getMaximumValue() * slaveParticleSystem->m_startSize.getMaximumValue(),
-																							masterParticleSystem->m_startSize.getDistributionType());
-
-		slaveParticleSystem->m_sizeRate.setRange(masterParticleSystem->m_sizeRate.getMinimumValue() * slaveParticleSystem->m_sizeRate.getMinimumValue(),
-																							masterParticleSystem->m_sizeRate.getMaximumValue() * slaveParticleSystem->m_sizeRate.getMaximumValue(),
-																							masterParticleSystem->m_sizeRate.getDistributionType());
-
-		slaveParticleSystem->m_sizeRateDamping.setRange(masterParticleSystem->m_sizeRateDamping.getMinimumValue() * slaveParticleSystem->m_sizeRateDamping.getMinimumValue(),
-																							masterParticleSystem->m_sizeRateDamping.getMaximumValue() * slaveParticleSystem->m_sizeRateDamping.getMaximumValue(),
-																							masterParticleSystem->m_sizeRateDamping.getDistributionType());
-
-//		slaveParticleSystem->m_burstCount.setRange(masterParticleSystem->m_burstCount.getMinimumValue() / 2,
-//																							 masterParticleSystem->m_burstCount.getMaximumValue() / 2,
-//																							 masterParticleSystem->m_burstCount.getDistributionType());
-
-	}
-
-	return mergeInfo;
-}
-
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
 void ParticleSystem::setLifetimeRange( Real min, Real max )
 {
 	m_lifetime.setRange( min, max );
@@ -3021,7 +2914,7 @@ void ParticleSystem::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 1;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3468,7 +3361,7 @@ ParticleSystemTemplate::~ParticleSystemTemplate()
 void ParticleSystemTemplate::validate()
 {
 	ParticleSystemInfo::validate();
-	if (RetailFileLayers::enabled() && m_particleType == ParticleSystemInfo::SMUDGE)
+	if (m_particleType == ParticleSystemInfo::SMUDGE)
 	{
 		m_isGpuParticle = FALSE;
 		m_hasGpuDraw = FALSE;
@@ -3542,10 +3435,7 @@ void ParticleSystemManager::init()
 {
 	/// Read INI data and build templates
 	INI ini;
-	if (!RetailFileLayers::enabled())
-		ini.loadFileDirectory( "Data\\INI\\ParticleSystem", INI_LOAD_OVERWRITE, nullptr );
-	if ((RetailFileLayers::enabled() && !RetailINIStartup::loadSubsystem("TheFXParticleSystemManager")) ||
-		(!RetailFileLayers::enabled() && INIAudit::isEnabled()))
+	if ((!RetailINIStartup::loadSubsystem("TheFXParticleSystemManager")))
 		ini.loadFileDirectory( "Data\\INI\\FXParticleSystem", INI_LOAD_OVERWRITE, nullptr );
 
 	// sanity, our lists must be empty!!
@@ -3611,7 +3501,7 @@ void ParticleSystemManager::reset()
 
 void ParticleSystemManager::ensureRetailTerrainFireSystems()
 {
-	if (!RetailFileLayers::enabled() || TheGlobalData->m_headless || !TheGlobalData->m_useFX ||
+	if (TheGlobalData->m_headless || !TheGlobalData->m_useFX ||
 		!TheTerrainLogic || TheTerrainLogic->retailFire().burning().empty())
 		return;
 
@@ -3632,7 +3522,7 @@ void ParticleSystemManager::ensureRetailTerrainFireSystems()
 void ParticleSystemManager::update()
 {
 	RT_ACCESS_WRITE("Particles.list");
-	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles);
 	//USE_PERF_TIMER(ParticleSystemManager)
 
 	// TheSuperHackers @tweak Complete the render update of the previous logic frame before the logic update
@@ -3647,7 +3537,7 @@ void ParticleSystemManager::update()
 
 void ParticleSystemManager::tickClientFrame(Int subFrame)
 {
-	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles);
 	m_clientFrame = m_stepClientFrame + static_cast<UnsignedInt>(subFrame);
 	tickSystems();
 }
@@ -3666,8 +3556,6 @@ void ParticleSystemManager::finishLogicFrame(UnsignedInt nextLogicFrame)
 
 void ParticleSystemManager::tickSystems()
 {
-	const Bool retail = RetailFileLayers::enabled();
-
 	std::vector<ParticleSystem*> expired;
 	ParticleSystemListIt it = m_allParticleSystemList.begin();
 	while( it != m_allParticleSystemList.end() )
@@ -3680,12 +3568,6 @@ void ParticleSystemManager::tickSystems()
 			continue;
 		}
 
-		if (!retail)
-		{
-			if (!sys->update(m_localPlayerIndex))
-				deleteInstance(sys);
-			continue;
-		}
 		if (sys->getMaster())
 			continue;
 
@@ -3765,7 +3647,7 @@ void ParticleSystemManager::completeLogicFrameDrawUpdate()
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::drawSystems(Real timeScale)
 {
-	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles);
 	DEBUG_ASSERTCRASH(timeScale > 0.0f, ("ParticleSystemManager::drawSystems: timeScale %f is not greater than zero", timeScale));
 
 	ParticleSystemListIt it = m_allParticleSystemList.begin();
@@ -3811,7 +3693,7 @@ ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSyste
 {
 	RT_ACCESS_WRITE("Particles.list");
 	playPendingLogicEvents();
-	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles);
 	// sanity
 	if (sysTemplate == nullptr)
 		return nullptr;
@@ -3819,7 +3701,7 @@ ParticleSystem *ParticleSystemManager::createParticleSystem( const ParticleSyste
 	m_uniqueSystemID = (ParticleSystemID)((UnsignedInt)m_uniqueSystemID + 1);
 	ParticleSystem *sys = newInstance(ParticleSystem)( sysTemplate, m_uniqueSystemID, createSlaves );
 	static const bool traceSpawns = std::getenv("GENERALSX_TRACE_RETAIL_PARTICLE_SPAWNS") != nullptr;
-	if (traceSpawns && RetailFileLayers::enabled())
+	if (traceSpawns)
 	{
 		std::fprintf(stderr, "[Retail Particle] frame=%u id=%u name=%s type=%d asset=%s shader=%d material=%d",
 			TheGameLogic ? TheGameLogic->getFrame() : 0, static_cast<UnsignedInt>(sys->getSystemID()),
@@ -4173,7 +4055,7 @@ void ParticleSystemManager::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::xfer( Xfer *xfer )
 {
-	const ScopedVisualRandom random(VisualRandomStream::Particles, RetailFileLayers::enabled());
+	const ScopedVisualRandom random(VisualRandomStream::Particles);
 
 	// version
 	XferVersion currentVersion = 1;
@@ -4372,6 +4254,6 @@ void ParticleSystemManagerDummy::init()
 {
 	if (INIAudit::isEnabled())
 		ParticleSystemManager::init();
-	else if (RetailFileLayers::enabled())
+	else
 		RetailINIStartup::preprocessSubsystem("TheFXParticleSystemManager");
 }

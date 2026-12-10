@@ -129,51 +129,13 @@ public:
 };
 EMPTY_DTOR(EvaCheckInfo)
 
-//---------------------------------------------------------------------------------------- EvaCheck
-struct EvaCheck
-{
-	enum { TRIGGEREDON_NOT = (UnsignedInt)-1 };
-	enum { NEXT_CHECK_NOW = 0 };
-
-	const EvaCheckInfo *m_evaInfo;
-	UnsignedInt m_triggeredOnFrame;
-	UnsignedInt m_timeForNextCheck;
-	Bool m_alreadyPlayed;
-
-		EvaCheck();
-};
-
-//-------------------------------------------------------------------------------- ShouldPlayStruct
-typedef Bool (*ShouldPlayFunc)( Player *localPlayer );
-
 //--------------------------------------------------------------------------------------------- Eva
 class Eva : public SubsystemInterface
 {
 	private:
-		static const ShouldPlayFunc s_shouldPlayFuncs[];
-
 		typedef std::vector<EvaCheckInfo *> EvaCheckInfoPtrVec;
 		typedef EvaCheckInfoPtrVec::iterator EvaCheckInfoPtrVecIt;
 		EvaCheckInfoPtrVec m_allCheckInfos;
-
-		typedef std::vector<EvaCheck> EvaCheckVec;
-		typedef EvaCheckVec::iterator EvaCheckVecIt;
-
-		// This list contains things that either want to play,
-		// or have played and are waiting till they are allowed to check again to play.
-		EvaCheckVec m_checks;
-
-		// This is the one speech we're allowed to be playing. If its playing, it always has priority
-		AudioEventRTS m_evaSpeech;
-
-		Player *m_localPlayer;
-
-		// Variables for condition checks go here.
-		Int m_previousBuildingCount;
-		Int m_previousUnitCount;
-		mutable EvaMessage m_messageBeingTested;	// Used by the generic hooks so they can figure out which flag to test.
-		Bool m_shouldPlay[EVA_COUNT];	// These aren't all used, but some of them are.
-
 		Bool m_enabled;
 
 	public:
@@ -186,10 +148,8 @@ class Eva : public SubsystemInterface
 		virtual void update() override;
 
 		static EvaMessage nameToMessage(const AsciiString& name);
-		static AsciiString messageToName(EvaMessage message);
 
 		EvaCheckInfo *newEvaCheckInfo(AsciiString name);
-		const EvaCheckInfo *getEvaCheckInfo(AsciiString name);
 
 		void setShouldPlay(EvaMessage messageToPlay);
 
@@ -197,19 +157,6 @@ class Eva : public SubsystemInterface
 
     // Parse EvaMessage enum name in INI
     static void parseEvaMessageFromIni( INI * ini, void *instance, void *store, const void* userData );
-
-	protected: 	// Note: These are all protected. They should *NEVER* be made public. They are for internal use only
-		Bool isTimeForCheck(EvaMessage messageToTest, UnsignedInt currentFrame) const;
-		Bool messageShouldPlay(EvaMessage messageToTest, UnsignedInt currentFrame) const;
-
-		// As soon as you want the logic of these to be public, make a logical representation and have these call that instead.
-		static Bool shouldPlayLowPower( Player *localPlayer );
-		static Bool shouldPlayGenericHandler( Player * );
-
-		void playMessage(EvaMessage messageToTest, UnsignedInt currentFrame);
-		void processPlayingMessages(UnsignedInt currentFrame);
-
-
 };
 
 extern Eva *TheEva;

@@ -8,7 +8,6 @@
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/RetailHudExtras.h"
 #include "GameLogic/GameLogic.h"
@@ -18,7 +17,7 @@ namespace
 {
 void announce(const Object& object, RetailNotification::HeroEvent event, const char* label)
 {
-	if (!RetailFileLayers::enabled() || !object.isKindOf(KINDOF_HERO) ||
+	if (!object.isKindOf(KINDOF_HERO) ||
 		(TheGameState && TheGameState->isInLoadGame()))
 		return;
 	const Player* viewer = rts::getObservedOrLocalPlayer_Safe();

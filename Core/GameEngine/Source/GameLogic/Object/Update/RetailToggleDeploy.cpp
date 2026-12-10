@@ -3,7 +3,6 @@
 
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Object.h"
@@ -30,7 +29,7 @@ ToggleDeploySpecialAbilityUpdate::~ToggleDeploySpecialAbilityUpdate() = default;
 Bool ToggleDeploySpecialAbilityUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTemplate* power,
 	const Object*, const Coord3D*, const Waypoint*, UnsignedInt)
 {
-	if (!RetailFileLayers::enabled() || !power || power != getTemplate())
+	if (!power || power != getTemplate())
 		return FALSE;
 
 	Object* self = getObject();

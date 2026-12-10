@@ -115,15 +115,7 @@ protected:
 	virtual Bool executeCrateBehavior( Object *other ) override;
 
 private:
-	Bool eligibleForWeaponSet( Object *other );
-	Bool eligibleForArmorSet( Object *other );
-	Bool eligibleForLevel( Object *other );
-	Bool testWeaponChance();
-	Bool testLevelChance();
 
-	void doWeaponSet( Object *other );
-	void doArmorSet( Object *other );
-	void doLevelGain( Object *other );
 	void doMoney( Object *other, Int money );
 	Bool executeRetailPickup( Object *other );
 

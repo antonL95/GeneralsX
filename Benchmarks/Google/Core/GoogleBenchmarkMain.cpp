@@ -32,8 +32,6 @@
 HINSTANCE ApplicationHInstance = nullptr;
 HWND ApplicationHWnd = nullptr;
 const char *gAppPrefix = "GoogleBenchmark_";
-const Char *g_strFile = "data\\Generals.str";
-const Char *g_csfFile = "data\\%s\\Generals.csf";
 
 static void printCrash(const char *message)
 {

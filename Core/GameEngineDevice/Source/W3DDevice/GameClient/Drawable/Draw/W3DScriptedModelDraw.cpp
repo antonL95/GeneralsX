@@ -13,7 +13,6 @@
 #include "Common/INIAudit.h"
 #include "Common/KindOf.h"
 #include "Common/RetailConditionMatch.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/ClientLuaEvents.h"
 #include "GameClient/Drawable.h"
@@ -297,8 +296,7 @@ void W3DScriptedModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 
-	if (ModuleFactory::registersRotwkModules())
-		p.add(fields);
+	p.add(fields);
 	W3DModelDrawModuleData::buildFieldParse(p);
 }
 
@@ -403,7 +401,7 @@ void W3DScriptedModelDrawModuleData::parseAnimationState(INI* ini, void* instanc
 		state.stateName = transition;
 	}
 	ModelConditionFlags flags;
-	if (type == StateType::Animation || !ModuleFactory::registersRotwkModules())
+	if (type == StateType::Animation)
 		readConditions(ini, flags);
 	state.draw.m_conditionsYesVec.push_back(flags);
 
@@ -429,7 +427,7 @@ void W3DScriptedModelDrawModuleData::parseAnimationState(INI* ini, void* instanc
 		state.draw.m_transitionSig = buildTransitionSig(key, key);
 		self->m_namedTransitions.emplace(key, std::move(state));
 	}
-	else if (state.idle && RetailFileLayers::enabled())
+	else if (state.idle)
 		self->m_animationStates.insert(self->m_animationStates.begin(), std::move(state));
 	else
 		self->m_animationStates.push_back(std::move(state));
@@ -454,7 +452,7 @@ void W3DScriptedModelDrawModuleData::parseAnimation(INI* ini, void* instance, vo
 	};
 
 	Animation animation;
-	if (RetailFileLayers::enabled() && !static_cast<const AnimationState*>(instance)->idle)
+	if (!static_cast<const AnimationState*>(instance)->idle)
 		animation.mode = RenderObjClass::ANIM_MODE_LOOP;
 	animation.label = ini->getNextAsciiString();
 	ini->initFromINI(&animation, fields);
@@ -580,8 +578,7 @@ void W3DScriptedModelDrawModuleData::parseLuaEvent(INI* ini, void*, void* store,
 
 void W3DScriptedModelDrawModuleData::parseScript(INI* ini, void*, void* store, const void*)
 {
-	*static_cast<std::string*>(store) = ModuleFactory::registersRotwkModules() ?
-		ini->readStructuredBlock("BeginScript") : ini->readRawBlock("EndScript");
+	*static_cast<std::string*>(store) = ini->readStructuredBlock("BeginScript");
 }
 
 void W3DScriptedModelDrawModuleData::parseRandomTexture(INI* ini, void*, void* store, const void*)
@@ -595,13 +592,10 @@ void W3DScriptedModelDrawModuleData::parseRandomTexture(INI* ini, void*, void* s
 
 void W3DScriptedModelDrawModuleData::finishParsing()
 {
-	if (RetailFileLayers::enabled())
-	{
-		for (AnimationState& state : m_animationStates)
-			addScriptedState(state);
-		for (auto& [key, state] : m_namedTransitions)
-			addScriptedState(state);
-	}
+	for (AnimationState& state : m_animationStates)
+		addScriptedState(state);
+	for (auto& [key, state] : m_namedTransitions)
+		addScriptedState(state);
 
 	for (const ModelConditionInfo& model : m_conditionStates)
 	{
@@ -634,30 +628,8 @@ const ModelConditionInfo* W3DScriptedModelDrawModuleData::findBestInfo(const Mod
 	ModelConditionFlags conditions = flags;
 	conditions.clear(m_ignoreConditionStates);
 	const AnimationState* best = nullptr;
-	if (RetailFileLayers::enabled())
-	{
-		best = findRetailConditionMatchIf(m_animationStates, conditions,
-			[](const AnimationState& state) { return state.idle; }, &AnimationState::draw);
-	}
-	else
-	{
-		Int bestMatches = 0;
-		Int bestExtra = MODELCONDITION_COUNT + 1;
-		for (const AnimationState& state : m_animationStates)
-		{
-			const ModelConditionFlags& required = state.draw.m_conditionsYesVec.front();
-			const Int matches = conditions.countIntersection(required);
-			const Int extra = conditions.countInverseIntersection(required);
-			if (matches > bestMatches || (matches == bestMatches && extra < bestExtra))
-			{
-				best = &state;
-				bestMatches = matches;
-				bestExtra = extra;
-			}
-		}
-		if (bestMatches == 0 && bestExtra != 0)
-			best = nullptr;
-	}
+	best = findRetailConditionMatchIf(m_animationStates, conditions,
+		[](const AnimationState& state) { return state.idle; }, &AnimationState::draw);
 
 	if (!best)
 		return model;

@@ -66,7 +66,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
@@ -1293,7 +1292,7 @@ void MultiPlayerLoadScreen::init( GameInfo *game )
 {
 	// create the layout of the load screen
 	m_loadScreen = TheWindowManager->winCreateFromScript( "Menus/MultiplayerLoadScreen.wnd" );
-	if (!m_loadScreen && RetailFileLayers::enabled())
+	if (!m_loadScreen)
 	{
 		INIAudit::recordWithContext("map-load-screen", "MultiPlayerLoadScreen::init", "missing window",
 			"Menus/MultiplayerLoadScreen.wnd", 0);
@@ -1549,7 +1548,7 @@ void MultiPlayerLoadScreen::processProgress(Int playerId, Int percentage)
 {
 	if (m_retailLoading && percentage >= 0 && percentage <= 100)
 		m_retailLoading->update(playerId, percentage);
-	if (m_retailProgress >= 0 || (!m_loadScreen && RetailFileLayers::enabled()))
+	if (m_retailProgress >= 0 || (!m_loadScreen))
 		return;
 	if( percentage < 0 || percentage > 100 || playerId >= MAX_SLOTS || playerId < 0 || m_playerLookup[playerId] == -1)
 	{

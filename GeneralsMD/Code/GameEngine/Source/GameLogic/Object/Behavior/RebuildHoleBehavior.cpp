@@ -31,7 +31,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "Common/BuildAssistant.h"
 #include "Common/GameState.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -208,7 +207,7 @@ UpdateSleepTime RebuildHoleBehavior::update()
 		// decrement counter and respawn if it's time
 		if( --m_workerWaitCounter == 0 )
 		{
-			if (RetailFileLayers::enabled() && modData->m_workerTemplateName.isEmpty() && m_rebuildTemplate)
+			if (modData->m_workerTemplateName.isEmpty() && m_rebuildTemplate)
 			{
 				TheAI->pathfinder()->removeObjectFromPathfindMap(hole);
 				Object* replacement = TheBuildAssistant->buildObjectNow(nullptr, m_rebuildTemplate, hole->getPosition(),

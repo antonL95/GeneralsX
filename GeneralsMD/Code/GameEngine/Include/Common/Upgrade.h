@@ -191,12 +191,10 @@ public:
 	const AsciiString& getUpgradeName() const { return m_name; }
 	void setUpgradeNameKey( NameKeyType key ) { m_nameKey = key; }
 	NameKeyType getUpgradeNameKey() const { return m_nameKey; }
-	const AsciiString& getDisplayNameLabel() const { return m_displayNameLabel; }
 	const AsciiString& getTooltipLabel() const { return m_tooltip; }
 	const UpgradeMaskType& getUpgradeMask() const { return m_upgradeMask; }
 	UpgradeType getUpgradeType() const { return m_type; }
 	SkirmishUpgradeHeuristic getSkirmishAIHeuristic() const { return static_cast<SkirmishUpgradeHeuristic>(m_skirmishAIHeuristic); }
-	const AudioEventRTS* getResearchCompleteSound() const { return &m_researchSound; }
 	const AsciiString &getResearchCompleteEvaEvent() const { return m_researchCompleteEvaEvent; }
 	const AsciiString& getGroupName() const { return m_groupName; }
 	const AsciiString& getLocalPlayerGainsUpgradeEvaEvent() const { return m_localPlayerGainsUpgradeEvaEvent; }

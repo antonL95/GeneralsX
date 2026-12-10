@@ -38,7 +38,6 @@
 #include "Common/ActionManager.h"
 #include "Common/BuildAssistant.h"
 #include "Common/GlobalData.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Module/WallHubBehavior.h"
 #include "GameLogic/Module/HordeWorkerAIUpdate.h"
 #include "GameLogic/Module/GrabPassengerSpecialPower.h"
@@ -378,7 +377,7 @@ static Bool canRepairStructure(const Object* obj, const Object* objectToRepair, 
 	if( obj == nullptr || objectToRepair == nullptr )
 		return FALSE;
 
-	if (RetailFileLayers::enabled() && !powerOrder && !GettingBuiltBehavior::isAuthoredWorker(*objectToRepair, *obj))
+	if (!powerOrder && !GettingBuiltBehavior::isAuthoredWorker(*objectToRepair, *obj))
 	{
 		const Object* source = HordeWorkerAIUpdate::find(obj->getContainedBy()) ? obj->getContainedBy() : obj;
 		const CommandSet* commands = TheControlBar ? TheControlBar->findCommandSet(source->getCommandSetString()) : nullptr;
@@ -464,7 +463,7 @@ Bool ActionManager::canRepairObject(const Object* obj, const Object* target, Com
 
 Bool RepairSpecialPower::canRepairTarget(const Object* repairer, const Object* target, CommandSourceType source)
 {
-	return RetailFileLayers::enabled() && repairer && !repairer->isEffectivelyDead() && !repairer->isDestroyed() &&
+	return repairer && !repairer->isEffectivelyDead() && !repairer->isDestroyed() &&
 		target && !target->isDestroyed() &&
 		canRepairStructure(repairer, target, source, TRUE);
 }
@@ -561,7 +560,7 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 	if( objectToEnter->isEffectivelyDead() )
 		return FALSE;
 
-	if (RetailFileLayers::enabled() && objectToEnter->isKindOf(KINDOF_NO_FREEWILL_ENTER))
+	if (objectToEnter->isKindOf(KINDOF_NO_FREEWILL_ENTER))
 		return FALSE;
 
 	// if the target is in the shroud, we can't do anything
@@ -636,7 +635,7 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 		return FALSE;
 	}
 
-	if (RetailFileLayers::enabled() && (objectToEnter->findUpdateModule(NAMEKEY("SlaughterHordeContain")) ||
+	if ((objectToEnter->findUpdateModule(NAMEKEY("SlaughterHordeContain")) ||
 		objectToEnter->findUpdateModule(NAMEKEY("CitadelSlaughterHordeContain"))))
 		return mode != COMBATDROP_INTO && contain->isValidContainerFor(obj, mode == CHECK_CAPACITY);
 
@@ -651,7 +650,7 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 		}
 	}
 
-	if (RetailFileLayers::enabled() && mode != COMBATDROP_INTO)
+	if (mode != COMBATDROP_INTO)
 	{
 		const OpenContain* open = contain->asOpenContain();
 		if (open && open->getRetailOpenContainData()->m_hasPassengerFilter)
@@ -1501,10 +1500,10 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 			}
 		}
 
-		if (RetailFileLayers::enabled() && !mod->isRetailCastAllowed(commandOptions))
+		if (!mod->isRetailCastAllowed(commandOptions))
 			return false;
 
-		if( RetailFileLayers::enabled() && spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
+		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
 		{
 			const CommandButton* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(obj, spTemplate) : nullptr;
 			const UnsignedInt options = button ? button->getOptions() : commandOptions;
@@ -1669,7 +1668,7 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 		}
 
 		// if the target is in the shroud, we can't do anything
-		const Bool retailAI = RetailFileLayers::enabled() && commandSource == CMD_FROM_AI;
+		const Bool retailAI = commandSource == CMD_FROM_AI;
 		if (isObjectShroudedForAction(obj, target, commandSource))
 			return FALSE;
 		if (retailAI)
@@ -1679,20 +1678,17 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 				return FALSE;
 		}
 
-		if (RetailFileLayers::enabled())
+		if (!mod->isRetailCastAllowed(commandOptions))
+			return FALSE;
+		if (const auto* grab = dynamic_cast<const GrabPassengerSpecialPower*>(mod))
 		{
-			if (!mod->isRetailCastAllowed(commandOptions))
-				return FALSE;
-			if (const auto* grab = dynamic_cast<const GrabPassengerSpecialPower*>(mod))
-			{
-				if (!grab->isValidPowerTarget(target, commandOptions))
-					return FALSE;
-			}
-			else if (!mod->isValidPowerTarget(target))
+			if (!grab->isValidPowerTarget(target, commandOptions))
 				return FALSE;
 		}
+		else if (!mod->isValidPowerTarget(target))
+			return FALSE;
 
-		if( RetailFileLayers::enabled() && spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
+		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
 		{
 			const CommandButton* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(obj, spTemplate) : nullptr;
 			const auto* swoop = FellBeastSwoopPower::find(obj, spTemplate);
@@ -1943,10 +1939,10 @@ Bool ActionManager::canDoSpecialPower( const Object *obj, const SpecialPowerTemp
 			}
 		}
 
-		if (RetailFileLayers::enabled() && !mod->isRetailCastAllowed(commandOptions))
+		if (!mod->isRetailCastAllowed(commandOptions))
 			return false;
 
-		if( RetailFileLayers::enabled() && spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
+		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
 		{
 			const CommandButton* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(obj, spTemplate) : nullptr;
 			const UnsignedInt options = button ? button->getOptions() : commandOptions;

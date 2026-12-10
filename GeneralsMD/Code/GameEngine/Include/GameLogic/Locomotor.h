@@ -163,7 +163,6 @@ public:
 	const RotwkLocomotorRules::Authored& getRotwkAuthored() const { return m_rotwk; }
 	LocomotorSurfaceTypeMask getSurfaces() const { return m_surfaces; }
 	Real getMaxSpeed() const { return m_maxSpeed; }
-	Real getMaxSpeedDamaged() const { return m_maxSpeedDamaged; }
 	Real getMinSpeed() const { return m_minSpeed; }
 	Real getAcceleration() const { return m_acceleration; }
 	Real getLift() const { return m_lift; }

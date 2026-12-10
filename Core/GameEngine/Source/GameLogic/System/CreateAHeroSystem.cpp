@@ -16,7 +16,6 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
@@ -442,8 +441,6 @@ void loadHouseColors()
 
 void load()
 {
-	if (!RetailFileLayers::enabled() && !INIAudit::isEnabled())
-		return;
 	s_data = SystemData{};
 	const char* path = "Data\\INI\\CreateAHeroSystem.ini";
 	if (!TheFileSystem || !TheFileSystem->doesFileExist(path))
@@ -900,7 +897,7 @@ static Bool decodeValidatedSelection(std::string_view encoded, const AsciiString
 AsciiString validateSetupSelection(std::string_view encoded, const GameSlot& slot)
 {
 	const Int side = slot.getPlayerTemplate();
-	if (!RetailFileLayers::enabled() || !slot.isOccupied() || side < PLAYERTEMPLATE_RANDOM ||
+	if (!slot.isOccupied() || side < PLAYERTEMPLATE_RANDOM ||
 		!ThePlayerTemplateStore || side >= ThePlayerTemplateStore->getPlayerTemplateCount())
 		return AsciiString::TheEmptyString;
 	const PlayerTemplate* faction = side >= 0 ? ThePlayerTemplateStore->getNthPlayerTemplate(side) : nullptr;
@@ -947,8 +944,6 @@ AsciiString getPlayerSelectionEncoded(Int playerIndex)
 
 void ingestGameInfo(const GameInfo* gameInfo)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	resetAllPlayers();
 	if (!gameInfo || !ThePlayerList)
 		return;
@@ -966,7 +961,7 @@ void ingestGameInfo(const GameInfo* gameInfo)
 
 Bool applyToHero(Object* hero)
 {
-	if (!RetailFileLayers::enabled() || !s_data.loaded || !hero || !hero->getTemplate())
+	if (!s_data.loaded || !hero || !hero->getTemplate())
 		return FALSE;
 	if (hero->getTemplate()->getName().compareNoCase("CreateAHero") != 0)
 		return FALSE;

@@ -679,10 +679,7 @@ public:
 	//Code renderer handles these states now.
 	//const AsciiString& getInventoryImageName( InventoryImageType type ) const { return m_inventoryImage[ type ]; }
 
-	Int getSkillPointValue(Int level) const;
-
 	Int getExperienceValue(Int level) const { return m_experienceValues[level]; }
-	Int getExperienceRequired(Int level) const {return m_experienceRequired[level]; }
 	Bool isTrainable() const{return m_isTrainable; }
 	Bool isEnterGuard() const{return m_enterGuard; }
 	Bool isHijackGuard() const{return m_hijackGuard; }

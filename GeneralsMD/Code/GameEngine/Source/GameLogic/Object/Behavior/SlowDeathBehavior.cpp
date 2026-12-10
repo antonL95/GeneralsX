@@ -37,7 +37,6 @@
 #include "Common/INI.h"
 #include "Common/ModuleFactory.h"
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/Thing.h"
 #include "Common/ThingTemplate.h"
@@ -162,7 +161,6 @@ static void parseSound( INI* ini, void *instance, void *, const void* )
 	};
   p.add(dataFieldParse);
 	p.add(DieMuxData::getFieldParse(), offsetof( SlowDeathBehaviorModuleData, m_dieMuxData ));
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse rotwkFields[] =
 		{
@@ -260,7 +258,7 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 
 
 		// Ask game detail manager if we need to speedup all deaths to improve performance
-		Real timeScale = RetailFileLayers::enabled() ? 1.0f : TheGameLODManager->getSlowDeathScale();
+		Real timeScale = 1.0f;
 		m_acceleratedTimeScale = 1.0f;	// assume normal death speed.
 
 		if (timeScale == 0.0f && !d->hasNonLodEffects())
@@ -370,7 +368,6 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 		if (d->m_deathFlags.any())
 		{
 			obj->setModelConditionFlags(d->m_deathFlags);
-			if (RetailFileLayers::enabled())
 			{
 				static const ModelConditionFlagType deathConditions[] = {
 					MODELCONDITION_DEATH_1, MODELCONDITION_DEATH_2, MODELCONDITION_DEATH_3,
@@ -409,7 +406,7 @@ void SlowDeathBehavior::playPhaseSound(SlowDeathPhaseType sdphase)
 //-------------------------------------------------------------------------------------------------
 void SlowDeathBehavior::doPhaseStuff(SlowDeathPhaseType sdphase)
 {
-	if (sdphase == SDPHASE_HIT_GROUND && RetailFileLayers::enabled())
+	if (sdphase == SDPHASE_HIT_GROUND)
 	{
 		if (m_flags & (1 << GROUND_PHASE_EXECUTED))
 			return;
@@ -467,7 +464,7 @@ UpdateSleepTime SlowDeathBehavior::update()
 	const SlowDeathBehaviorModuleData* d = getSlowDeathBehaviorModuleData();
 	Object* obj = getObject();
 
-	Real timeScale = RetailFileLayers::enabled() ? 1.0f : TheGameLODManager->getSlowDeathScale();
+	Real timeScale = 1.0f;
 
 	// Check if we have normal time scale but LODManager is requesting acceleration
 	if (timeScale != 1.0f && m_acceleratedTimeScale == 1.0f && !d->hasNonLodEffects())
@@ -507,10 +504,7 @@ UpdateSleepTime SlowDeathBehavior::update()
 				obj->clearAndSetModelConditionFlags(MAKE_MODELCONDITION_MASK(MODELCONDITION_EXPLODED_FLAILING),
 																						MAKE_MODELCONDITION_MASK(MODELCONDITION_EXPLODED_BOUNCING));
 				m_flags |= (1<<BOUNCED);
-				if (RetailFileLayers::enabled())
-					doPhaseStuff(SDPHASE_HIT_GROUND);
-				else
-					playPhaseSound(SDPHASE_HIT_GROUND);
+				doPhaseStuff(SDPHASE_HIT_GROUND);
 			}
 
 			// Here we want to make sure we die if we collide with a tree on the way down
@@ -541,7 +535,7 @@ UpdateSleepTime SlowDeathBehavior::update()
 	}
 
 	static const Bool trace = std::getenv("GENERALSX_TEST_BUILDING_DEATH") != nullptr;
-	if (trace && RetailFileLayers::enabled() && obj->isKindOf(KINDOF_STRUCTURE))
+	if (trace && obj->isKindOf(KINDOF_STRUCTURE))
 	{
 		Drawable* draw = obj->getDrawable();
 		std::fprintf(stderr, "TEST slow-death frame=%u id=%u actor=%s flags=%u sink=%u midpoint=%u fade=%u fadetime=%u destroy=%u scale=%.3f hidden=%d shroud=%d opacity=%.3f\n",
@@ -598,7 +592,7 @@ void SlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 		ai->markAsDead();
 	}
 
-	else if (RetailFileLayers::enabled())
+	else
 	{
 		for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
 			if (const auto* death = dynamic_cast<const SlowDeathBehavior*>(*module))
@@ -650,8 +644,7 @@ void SlowDeathBehavior::crc( Xfer *xfer )
 
 	// extend base class
 	UpdateModule::crc( xfer );
-	if (RetailFileLayers::enabled())
-		xferDeathState(xfer, getSlowDeathBehaviorModuleData()->m_fadeTime > 0);
+	xferDeathState(xfer, getSlowDeathBehaviorModuleData()->m_fadeTime > 0);
 
 }
 

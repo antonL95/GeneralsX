@@ -35,7 +35,6 @@
 #include "Common/GameAudio.h"
 #include "Common/RetailScriptAudio.h"
 #include "Common/GameUtility.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameClient/RetailHudExtras.h"
 #include "Common/MapObject.h"							// For MAP_XY_FACTOR
@@ -216,22 +215,8 @@ void ScriptActions::doVictory()
 	closeWindows(FALSE);
 	TheGameLogic->closeWindows();
 	doDisableInput();
-	if (RetailFileLayers::enabled())
-	{
-		if (!m_suppressNewWindows && !TheVictoryConditions->amIObserver())
-			RetailNotification::showType("Generic", TheGameText->fetch("GUI:Victory"));
-	}
-	else if (!m_suppressNewWindows)
-	{
-		const Player *localPlayer = ThePlayerList->getLocalPlayer();
-		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
-		if(showObserverWindow)
-			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/ObserverQuit.wnd"});
-		else
-		{
-			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/Victorious.wnd"});
-		}
-	}
+	if (!m_suppressNewWindows && !TheVictoryConditions->amIObserver())
+		RetailNotification::showType("Generic", TheGameText->fetch("GUI:Victory"));
 	if(TheCampaignManager)
 		TheCampaignManager->SetVictorious(TRUE);
 	TheScriptEngine->startEndGameTimer();
@@ -245,22 +230,8 @@ void ScriptActions::doDefeat()
 	closeWindows(FALSE);
 	TheGameLogic->closeWindows();
 	doDisableInput();
-	if (RetailFileLayers::enabled())
-	{
-		if (!m_suppressNewWindows && !TheVictoryConditions->amIObserver())
-			RetailNotification::showType("Generic", TheGameText->fetch("GUI:Defeat"));
-	}
-	else if (!m_suppressNewWindows)
-	{
-		const Player *localPlayer = ThePlayerList->getLocalPlayer();
-		Bool showObserverWindow = localPlayer->isPlayerObserver() || TheScriptEngine->hasShownMPLocalDefeatWindow();
-		if(showObserverWindow)
-			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/ObserverQuit.wnd"});
-		else
-		{
-			TheGameLogic->postGameWindowCommand({GameWindowCommand::Kind::ShowScriptMessage, "Menus/Defeat.wnd"});
-		}
-	}
+	if (!m_suppressNewWindows && !TheVictoryConditions->amIObserver())
+		RetailNotification::showType("Generic", TheGameText->fetch("GUI:Defeat"));
 	if(TheCampaignManager)
 		TheCampaignManager->SetVictorious(FALSE);
 	TheScriptEngine->startEndGameTimer();
@@ -540,12 +511,11 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 	if (theTeam==nullptr) {
 		return;
 	}
-	const Bool retail = RetailFileLayers::enabled();
 	std::vector<ObjectID> newObstacles;
 	const auto createMember = [&](const ThingTemplate* type)
 	{
 		Object* member = TheThingFactory->newObject(type, theTeam);
-		if (retail && member &&
+		if (member &&
 			(member->isKindOf(KINDOF_STRUCTURE) || member->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 			newObstacles.push_back(member->getID());
 		return member;
@@ -1068,8 +1038,7 @@ void ScriptActions::doCreateObject(const AsciiString& objectName, const AsciiStr
         TheTerrainLogic->createCraterInTerrain( obj );
         TheAI->pathfinder()->addObjectToPathfindMap( obj );
       }
-			else if (RetailFileLayers::enabled() &&
-				(obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
+			else if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 				TheAI->pathfinder()->addObjectToPathfindMap(obj);
 
 
@@ -1256,8 +1225,7 @@ void ScriptActions::createUnitOnTeamAt(const AsciiString& unitName, const AsciiS
 				Coord3D destination = *way->getLocation();
 				obj->setPosition(&destination);
 				obj->markPlacementJump();
-				if (RetailFileLayers::enabled() &&
-					(obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
+				if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 					TheAI->pathfinder()->addObjectToPathfindMap(obj);
 			}
 		}
@@ -3101,7 +3069,7 @@ void ScriptActions::doRevealMapEntire(const AsciiString& playerName)
 
 void ScriptActions::doRevealMapEntirePermanently( Bool reveal, const AsciiString& playerName )
 {
-	if (RetailFileLayers::enabled() && playerName.isNotEmpty())
+	if (playerName.isNotEmpty())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(playerName);
 		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -3145,7 +3113,7 @@ void ScriptActions::doRevealMapEntirePermanently( Bool reveal, const AsciiString
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doShroudMapEntire(const AsciiString& playerName)
 {
-	if (RetailFileLayers::enabled() && playerName.isNotEmpty())
+	if (playerName.isNotEmpty())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(playerName);
 		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -3988,7 +3956,6 @@ void ScriptActions::doSetMoney(const AsciiString& playerName, Int money)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doGiveMoney(const AsciiString& playerName, Int money)
 {
-	if (RetailFileLayers::enabled())
 	{
 		const PlayerMaskType players = TheScriptEngine->getRetailScriptPlayers(playerName);
 		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -6010,7 +5977,7 @@ void ScriptActions::doMapSetRankLevelLimit(Int level)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerGrantScience(const AsciiString& playerName, const AsciiString& scienceName)
 {
-	if (RetailFileLayers::enabled() && playerName.compareNoCase("<All Players>") == 0)
+	if (playerName.compareNoCase("<All Players>") == 0)
 	{
 		const ScienceType science = TheScienceStore->getScienceFromInternalName(scienceName);
 		if (TheScienceStore->isScienceGrantable(science))
@@ -6043,7 +6010,7 @@ void ScriptActions::doPlayerPurchaseScience(const AsciiString& playerName, const
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doPlayerSetScienceAvailability( const AsciiString& playerName, const AsciiString& scienceName, const AsciiString& scienceAvailability )
 {
-	if (RetailFileLayers::enabled() && playerName.compareNoCase("<All Players>") == 0)
+	if (playerName.compareNoCase("<All Players>") == 0)
 	{
 		const ScienceType science = TheScienceStore->getScienceFromInternalName(scienceName);
 		if (TheScienceStore->isValidScience(science))
@@ -6982,15 +6949,12 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 						player->addUpgrade(upgrade, UPGRADE_STATUS_COMPLETE);
 			return;
 		case ScriptAction::OVERRIDE_PLAYER_COMMAND_POINTS:
-			if (RetailFileLayers::enabled())
-				if (Player* player = TheScriptEngine->getRetailSynchronizedScriptPlayer(pAction->getParameter(0)->getString()))
-					player->overrideCommandPoints(pAction->getParameter(1)->getInt(), pAction->getParameter(2)->getInt());
+			if (Player* player = TheScriptEngine->getRetailSynchronizedScriptPlayer(pAction->getParameter(0)->getString()))
+				player->overrideCommandPoints(pAction->getParameter(1)->getInt(), pAction->getParameter(2)->getInt());
 			return;
 		case ScriptAction::SET_PLAYER_COMMAND_POINTS_AVAILABLE_TO_COUNTER:
 		case ScriptAction::SET_PLAYER_COMMAND_POINTS_TOTAL_TO_COUNTER:
 		{
-			if (!RetailFileLayers::enabled())
-				return;
 			const Player* player = TheScriptEngine->getRetailSynchronizedScriptPlayer(pAction->getParameter(0)->getString());
 			if (!player)
 				return;

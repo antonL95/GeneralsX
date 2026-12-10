@@ -719,21 +719,9 @@ Int parsePreload( char *args[], int num )
 
 Int parseFile(char *args[], int num)
 {
-	if (std::getenv("GENERALSX_MAP_AUDIT"))
-	{
-		if (num > 1)
-			TheWritableGlobalData->m_initialFile = args[1];
-		return 2;
-	}
-#if !defined(RTS_DEBUG)
-	if (!RetailFileLayers::enabled() && !std::getenv("GENERALSX_ASSET_SMOKE"))
-		return 1;
-#endif
 	if (num > 1)
 	{
 		TheWritableGlobalData->m_initialFile = args[1];
-		if (!RetailFileLayers::enabled())
-			ConvertShortMapPathToLongMapPath(TheWritableGlobalData->m_initialFile);
 	}
 	return 2;
 }
@@ -1176,7 +1164,7 @@ Int parseMod(char *args[], Int num)
 		if (statBuf.st_mode & _S_IFDIR)
 		{
 			if (!modPath.endsWith("\\") && !modPath.endsWith("/"))
-				modPath.concat(RetailFileLayers::enabled() ? '/' : '\\');
+				modPath.concat('/');
 			DEBUG_LOG(("Mod dir is '%s'.", modPath.str()));
 			TheWritableGlobalData->m_modDir = modPath;
 		}
@@ -1188,12 +1176,6 @@ Int parseMod(char *args[], Int num)
 
 		return 2;
 	}
-	return 1;
-}
-
-static Int parseRetailFileLayers(char*[], Int)
-{
-	RetailFileLayers::enable();
 	return 1;
 }
 
@@ -1260,7 +1242,6 @@ Int parseClearDebugLevel(char *args[], int num)
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 static CommandLineParam paramsForStartup[] =
 {
-	{ "-retailFileLayers", parseRetailFileLayers },
 	{ "-bfme2", parseBfme2 },
 	{ "-renderthread", parseRenderThread },
 	{ "-norenderthread", parseNoRenderThread },

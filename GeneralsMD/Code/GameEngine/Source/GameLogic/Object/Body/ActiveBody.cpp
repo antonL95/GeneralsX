@@ -37,7 +37,6 @@
 #include "Common/GlobalData.h"
 #include "Common/PlayerList.h"
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Team.h"
 #include "Common/Thing.h"
 #include "Common/ThingTemplate.h"
@@ -118,33 +117,11 @@ static BodyDamageType calcDamageState(Real health, Real maxHealth, const ActiveB
 	if (!TheGlobalData)
 		return BODY_PRISTINE;
 
-	if (RetailFileLayers::enabled())
-	{
-		if (health <= 0.0f)
-			return BODY_RUBBLE;
-		if (health <= maxHealth * data->getReallyDamagedRatio())
-			return BODY_REALLYDAMAGED;
-		return health <= maxHealth * data->getDamagedRatio() ? BODY_DAMAGED : BODY_PRISTINE;
-	}
-
-	Real ratio = maxHealth > 0.0f ? health / maxHealth : 0.0f;
-
-	if (ratio > data->getDamagedRatio())
-	{
-		return BODY_PRISTINE;
-	}
-	else if (ratio > data->getReallyDamagedRatio())
-	{
-		return BODY_DAMAGED;
-	}
-	else if (ratio > 0.0f)
-	{
-		return BODY_REALLYDAMAGED;
-	}
-	else
-	{
+	if (health <= 0.0f)
 		return BODY_RUBBLE;
-	}
+	if (health <= maxHealth * data->getReallyDamagedRatio())
+		return BODY_REALLYDAMAGED;
+	return health <= maxHealth * data->getDamagedRatio() ? BODY_DAMAGED : BODY_PRISTINE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -195,7 +172,7 @@ static void parseDamageCreationList(INI* ini, void* instance, void*, const void*
 
 Real ActiveBodyModuleData::getStartingHealth() const
 {
-	if (RetailFileLayers::enabled() && !m_initialHealthSet)
+	if (!m_initialHealthSet)
 		return m_maxHealth;
 	return m_initialHealth;
 }
@@ -217,7 +194,6 @@ void ActiveBodyModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse rotwkFields[] =
 		{
@@ -479,8 +455,7 @@ Real ActiveBody::estimateDamage( DamageInfoInput& damageInfo ) const
 {
 	validateArmorAndDamageFX();
 
-	if (RetailFileLayers::enabled() &&
-		getObject()->getLogicModelConditions().test(MODELCONDITION_INVULNERABLE))
+	if (getObject()->getLogicModelConditions().test(MODELCONDITION_INVULNERABLE))
 		return 0.0f;
 
 	//Subdual damage can't affect you if you can't be subdued
@@ -505,7 +480,7 @@ Real ActiveBody::estimateDamage( DamageInfoInput& damageInfo ) const
 		}
 	}
 
-	const Bool flanked = RetailFileLayers::enabled() && damageInfo.m_damageType != DAMAGE_HEALING &&
+	const Bool flanked = damageInfo.m_damageType != DAMAGE_HEALING &&
 		damageInfo.m_damageType != DAMAGE_UNRESISTABLE &&
 		HordeContain::isFlanked(getObject(), TheGameLogic->findObjectByID(damageInfo.m_sourceID), FALSE);
 	Real amount = m_curArmor.adjustDamage(damageInfo.m_damageType, damageInfo.m_amount, flanked);
@@ -563,7 +538,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	if (obj->testStatus(OBJECT_STATUS_UNATTACKABLE) && damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE)
 		return;
 
-	if (RetailFileLayers::enabled() && !damageInfo->in.m_kill &&
+	if (!damageInfo->in.m_kill &&
 		obj->getLogicModelConditions().test(MODELCONDITION_INVULNERABLE))
 		return;
 
@@ -577,7 +552,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 	Bool alreadyHandled = FALSE;
 	Bool allowModifier = TRUE;
-	const Bool flanked = RetailFileLayers::enabled() && damageInfo->in.m_damageType != DAMAGE_HEALING &&
+	const Bool flanked = damageInfo->in.m_damageType != DAMAGE_HEALING &&
 		damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE && HordeContain::isFlanked(obj, damager);
 	Real amount = m_curArmor.adjustDamage(damageInfo->in.m_damageType, damageInfo->in.m_amount, flanked);
 	amount *= applyArmorAttributeModifier(obj, m_curArmor, damageInfo->in.m_damageType, flanked);
@@ -761,11 +736,11 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		if (!alreadyHandled)
 		{
-			if (RetailFileLayers::enabled() && damageInfo->in.m_damageType == DAMAGE_SIEGE && damager &&
+			if (damageInfo->in.m_damageType == DAMAGE_SIEGE && damager &&
 				!getActiveBodyModuleData()->m_damageCreationLists.empty())
 				distributeSiegeDamage(amount, damager->getPosition());
 			internalChangeHealth( -amount );
-			if (RetailFileLayers::enabled() && !getActiveBodyModuleData()->m_damageCreationLists.empty())
+			if (!getActiveBodyModuleData()->m_damageCreationLists.empty())
 				updateDestroyedSide(oldState);
 		}
 
@@ -773,7 +748,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 		damageInfo->out.m_actualDamageDealt = amount;
 		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
 
-		if (RetailFileLayers::enabled() && m_maxHealth > 0.0f && damageInfo->out.m_actualDamageClipped > 0.0f)
+		if (m_maxHealth > 0.0f && damageInfo->out.m_actualDamageClipped > 0.0f)
 		{
 			if (Object* horde = HordeContain::getAnchor(obj))
 				static_cast<HordeContain*>(horde->getContain())->recordMemberDamage(TheGameLogic->getFrame());
@@ -913,8 +888,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	}
 
 	doDamageFX(damageInfo);
-	if (RetailFileLayers::enabled())
-		createDamageDebris(damageInfo->retailFXTrigger, RETAIL_SIDE_NONE, damageInfo, damager);
+	createDamageDebris(damageInfo->retailFXTrigger, RETAIL_SIDE_NONE, damageInfo, damager);
 
 	// Damaged repulsable civilians scare (repulse) other civs.	jba.
 	if( TheAI->getAiData()->m_enableRepulsors )
@@ -1165,7 +1139,7 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 		BodyDamageType oldState = m_curDamageState;
 
 		internalChangeHealth( amount );
-		if (RetailFileLayers::enabled() && !getActiveBodyModuleData()->m_damageCreationLists.empty() &&
+		if (!getActiveBodyModuleData()->m_damageCreationLists.empty() &&
 			m_curDamageState != oldState)
 			updateDestroyedSide(oldState);
 
@@ -1190,7 +1164,7 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 
 				d->onHealing( damageInfo );
 			}
-			if (RetailFileLayers::enabled() && !obj->getEnclosingContainedBy() && !obj->isKindOf(KINDOF_STRUCTURE))
+			if (!obj->getEnclosingContainedBy() && !obj->isKindOf(KINDOF_STRUCTURE))
 				TheGameLogic->playFXObj(getActiveBodyModuleData()->m_healingBuffFX, obj);
 		}
 
@@ -1915,7 +1889,7 @@ void ActiveBody::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2020,7 +1994,7 @@ void ActiveBody::xfer( Xfer *xfer )
 
 	// armor set flags
 	m_curArmorSetFlags.xfer( xfer );
-	if (RetailFileLayers::enabled() && version >= 2)
+	if (version >= 2)
 		xferRetailSideDamage(xfer);
 
 }

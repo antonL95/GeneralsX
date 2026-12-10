@@ -49,7 +49,6 @@
 #define DEFINE_OBJECT_STATUS_NAMES
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/RotwkDuration.h"
 #include "Common/Xfer.h"
@@ -82,7 +81,6 @@ void SubObjectsUpgradeModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
-	if (ModuleFactory::registersRotwkModules())
 	{
 		static const FieldParse retailFields[] =
 		{
@@ -116,8 +114,6 @@ SubObjectsUpgrade::~SubObjectsUpgrade()
 
 void SubObjectsUpgrade::onDrawableBoundToObject()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	Drawable* draw = getObject()->getDrawable();
 	if (!draw)
 		return;
@@ -138,7 +134,7 @@ void SubObjectsUpgrade::onDrawableBoundToObject()
 Bool SubObjectsUpgrade::canFade() const
 {
 	const UnsignedInt creationFrames = 3;
-	return RetailFileLayers::enabled() && TheGameLogic &&
+	return TheGameLogic &&
 		!getSubObjectsUpgradeModuleData()->m_skipFadeOnCreate &&
 		(getObject()->getProducerID() != INVALID_ID ||
 			TheGameLogic->getFrame() - m_creationFrame >= creationFrames);
@@ -239,19 +235,16 @@ Bool SubObjectsUpgrade::resetUpgrade(const UpgradeMaskType& keyMask)
 void SubObjectsUpgrade::crc( Xfer *xfer )
 {
 	UpgradeModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void SubObjectsUpgrade::xfer( Xfer *xfer )
 {
-	const Bool retail = RetailFileLayers::enabled();
-	const XferVersion currentVersion = retail ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	UpgradeModule::xfer(xfer);
-	if (retail)
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void SubObjectsUpgrade::xferRetailBlocks(Xfer* xfer, Bool present)

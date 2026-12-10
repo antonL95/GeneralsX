@@ -11,7 +11,6 @@
 #include "Common/LatchRestore.h"
 #include "Common/MapReaderWriterInfo.h"
 #include "Common/PlayerTemplate.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/WellKnownKeys.h"
@@ -297,7 +296,7 @@ Int BfmeMapScripts::readOpcode(DataChunkInput &file, BfmeScriptOpcode &opcode, P
 		const Int actionCount = ScriptEngine::getActionTemplateCount();
 		const Int limit = condition ? static_cast<Int>(Condition::NUM_ITEMS) : actionCount;
 		Int mappedType = authoredType;
-		if (RetailFileLayers::enabled() && !named && !condition && authoredType >= ScriptAction::FIRST_ROTWK)
+		if (!named && !condition && authoredType >= ScriptAction::FIRST_ROTWK)
 			mappedType = ScriptEngine::findRotwkActionByRetailIndex(authoredType);
 		if (!named && condition)
 		{
@@ -854,7 +853,7 @@ void BfmeMapScripts::loadLibraries(SidesList &sides, Bool multiplayer)
 		sides.m_musicCompatibilityList = neutral->getScriptList();
 		sides.m_musicOrderEnd = sides.m_musicCompatibilityList ? sides.m_musicCompatibilityList->m_bfmeNextOrder + 1 : 1;
 	}
-	if (!multiplayer || !RetailFileLayers::enabled() || INIAudit::isEnabled())
+	if (!multiplayer || INIAudit::isEnabled())
 		return;
 
 	if (!RetailINIStartup::hasSubsystem("ThePlayerAITypeSet"))

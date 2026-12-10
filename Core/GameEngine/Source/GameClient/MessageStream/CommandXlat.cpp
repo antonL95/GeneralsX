@@ -27,7 +27,6 @@
 // Author: Michael S. Booth, February 2001
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
-#include "Common/RetailFileLayers.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RetailClientAudio.h"
 #include "GameLogic/Module/RotwkModifierModules.h"
@@ -300,8 +299,7 @@ static Bool canSelectionSalvage( const Object *targetObj)
 		return FALSE;
 	}
 
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail ? !targetObj->isKindOf(KINDOF_CRATE) : !targetObj->isSalvageCrate()) {
+	if (!targetObj->isKindOf(KINDOF_CRATE)) {
 		return FALSE;
 	}
 
@@ -322,19 +320,13 @@ static Bool canSelectionSalvage( const Object *targetObj)
 			continue;
 		}
 
-		if (retail)
-		{
-			if (canAttachToSelected(*targetObj, *obj))
-				return TRUE;
-			for (BehaviorModule** module = targetObj->getBehaviorModules(); *module; ++module)
-			{
-				const CollideModuleInterface* collider = (*module)->getCollide();
-				if (collider && collider->wouldLikeToCollideWith(obj))
-					return TRUE;
-			}
-		}
-		else if (obj->isKindOf(KINDOF_SALVAGER)) {
+		if (canAttachToSelected(*targetObj, *obj))
 			return TRUE;
+		for (BehaviorModule** module = targetObj->getBehaviorModules(); *module; ++module)
+		{
+			const CollideModuleInterface* collider = (*module)->getCollide();
+			if (collider && collider->wouldLikeToCollideWith(obj))
+				return TRUE;
 		}
 	}
 
@@ -491,10 +483,9 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 		target = info->m_drawTarget->getObject();
 	}
 
-	const Bool retail = RetailFileLayers::enabled();
 	const DrawableList* originalSelection = list;
 	DrawableList ordered;
-	if (retail && list->size() > 1)
+	if (list->size() > 1)
 	{
 		ordered = *list;
 		ordered.sort([](const Drawable* lhs, const Drawable* rhs)
@@ -528,14 +519,14 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 
 		const auto voice = [&](const char* key, const AudioEventRTS* fallback)
 		{
-			return retail ? RetailClientAudio::select(*obj, key, fallback) : fallback;
+			return RetailClientAudio::select(*obj, key, fallback);
 		};
 		const auto attackVoice = [&]()
 		{
 			if (info && info->m_air)
 				return voice("VoiceAttackAir", templ->getVoiceAttackAir());
 			const AudioEventRTS* selected = voice("VoiceAttack", templ->getVoiceAttack());
-			if (retail && target && target->isKindOf(KINDOF_STRUCTURE))
+			if (target && target->isKindOf(KINDOF_STRUCTURE))
 				selected = voice("VoiceAttackStructure", selected);
 			return selected;
 		};
@@ -559,7 +550,7 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 			case GameMessage::MSG_SELECT_TEAM9:
 			case GameMessage::MSG_CREATE_SELECTED_GROUP:
 				soundToPlayPtr = voice("VoiceSelect", templ->getVoiceSelect());
-				if (retail && (*it)->getModelConditionFlags().test(MODELCONDITION_ENGAGED))
+				if ((*it)->getModelConditionFlags().test(MODELCONDITION_ENGAGED))
 					soundToPlayPtr = voice("VoiceSelectBattle", soundToPlayPtr);
 				objectWithSound = obj;
 				skip = true;
@@ -748,7 +739,7 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				if( weapon )
 				{
 					const AudioEventRTS* overrideVoice = &weapon->getTemplate()->getOverrideVoiceAttackSound();
-					if (RetailFileLayers::enabled() && TheAudio->isValidAudioEvent(overrideVoice))
+					if (TheAudio->isValidAudioEvent(overrideVoice))
 					{
 						soundToPlayPtr = overrideVoice;
 						objectWithSound = obj;
@@ -819,7 +810,7 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 				if( weapon )
 				{
 					const AudioEventRTS* overrideVoice = &weapon->getTemplate()->getOverrideVoiceAttackSound();
-					if (RetailFileLayers::enabled() && TheAudio->isValidAudioEvent(overrideVoice))
+					if (TheAudio->isValidAudioEvent(overrideVoice))
 					{
 						soundToPlayPtr = overrideVoice;
 						objectWithSound = obj;
@@ -912,8 +903,7 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 	{
 		AudioEventRTS soundToPlay = *soundToPlayPtr;
 		soundToPlay.setObjectID( objectWithSound->getID() );
-		if (retail)
-			RetailClientAudio::trace("start", objectWithSound->getID(), soundToPlay.getEventName());
+		RetailClientAudio::trace("start", objectWithSound->getID(), soundToPlay.getEventName());
 		TheAudio->addAudioEvent(&soundToPlay);
 
 		// This seems really hacky, and MarkL admits that it is. However, we do this so that we
@@ -1339,7 +1329,7 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg->appendObjectIDArgument( targetID );
 			msg->appendIntegerArgument( command->getOptions() );
 			msg->appendObjectIDArgument( specificSource );
-			if (RetailFileLayers::enabled() && !command->getCommandTriggers().empty() &&
+			if (!command->getCommandTriggers().empty() &&
 				TheRetailCommandCatalog && sourceDraw && sourceDraw->getObject())
 			{
 				const CommandSet* set = TheRetailCommandCatalog->findCommandSet(sourceDraw->getObject()->getCommandSetString());
@@ -1962,7 +1952,7 @@ GameMessage::Type CommandTranslator::handleResumeConstructionCommand( Object *ob
 
 			pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_RESUME_CONSTRUCTION );
 
-			if (RetailFileLayers::enabled() && !TheKeyboard->isShift() && !TheInGameUI->isInWaypointMode())
+			if (!TheKeyboard->isShift() && !TheInGameUI->isInWaypointMode())
 			{
 				const DrawableList* selected = TheInGameUI->getAllSelectedDrawables();
 				GameMessage* deselect = nullptr;
@@ -2513,7 +2503,7 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	resolveContextTarget( draw, obj, drawableInWay );
 
 	const CommandButton* spell = TheInGameUI->getGUICommand();
-	const Bool contextTreeGrab = !spell && RetailFileLayers::enabled() && !TheInGameUI->isInForceAttackMode() &&
+	const Bool contextTreeGrab = !spell && !TheInGameUI->isInForceAttackMode() &&
 		!TheInGameUI->isInForceMoveToMode() && !TheInGameUI->isInWaypointMode();
 	if (!draw && pos && (contextTreeGrab || isTreeGrabButton(spell)) && TheInGameUI->areSelectedObjectsControllable())
 	{
@@ -2560,7 +2550,7 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 			return GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT;
 		}
 	}
-	if (spell && spell->getCommandType() == GUI_COMMAND_BLOODTHIRSTY && RetailFileLayers::enabled())
+	if (spell && spell->getCommandType() == GUI_COMMAND_BLOODTHIRSTY)
 	{
 		const Drawable* selected = TheInGameUI->getFirstSelectedDrawable();
 		const Object* source = selected ? selected->getObject() : nullptr;
@@ -2605,7 +2595,7 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 		return valid ? GameMessage::MSG_DO_SPELLBOOK_SPECIAL_POWER : GameMessage::MSG_INVALID;
 	}
 
-	if (RetailFileLayers::enabled() && !spell && draw &&
+	if (!spell && draw &&
 		(TheKeyboard->isShift() || TheInGameUI->isInWaypointMode()) &&
 		!TheInGameUI->isInForceAttackMode() && TheInGameUI->areSelectedObjectsControllable() &&
 		TheInGameUI->canSelectedObjectsDoAction(InGameUI::ACTIONTYPE_RESUME_CONSTRUCTION, obj, InGameUI::SELECTION_ANY))
@@ -2639,7 +2629,7 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 		return handleWaypointModeCommand( pos, draw, type );
 	}
 
-	if (RetailFileLayers::enabled() && !command && obj && TheRetailCommandCatalog &&
+	if (!command && obj && TheRetailCommandCatalog &&
 		obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) && !TheInGameUI->isInForceAttackMode())
 	{
 		Bool issued = FALSE;
@@ -4169,7 +4159,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 					//
 					if (TheInGameUI->isInForceAttackMode()) {
 						evaluateForceAttack(draw, draw->getPosition(), DO_HINT );
-					} else if (RetailFileLayers::enabled() && command && command->getSpecialPowerTemplate() &&
+					} else if (command && command->getSpecialPowerTemplate() &&
 						BitIsSet(command->getOptions(), COMMAND_OPTION_NEED_TARGET)) {
 						const ICoord2D& pixel = TheMouse->getMouseStatus()->pos;
 						Coord3D position;

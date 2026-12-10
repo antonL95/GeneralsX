@@ -38,7 +38,6 @@
 #include "Common/GlobalData.h"
 #include "Common/INIAudit.h"
 #include "Common/MapReaderWriterInfo.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/TerrainTypes.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -607,7 +606,7 @@ WorldHeightMap::WorldHeightMap(ChunkInputStream *pStrm, Bool logicalDataOnly, Bo
 		file.registerVersionedParser("FUNKY_TILING", root, ParseFunkyTilingDataChunk, 1);
 #endif
 		file.registerVersionedParser("GlobalLighting", root, ParseLightingDataChunk, K_LIGHTING_VERSION_8, true);
-		if (!legacyBlendOnly && RetailFileLayers::enabled())
+		if (!legacyBlendOnly)
 		{
 			file.registerVersionedParser("PostEffectsChunk", root, ParseRetailPostEffects, 1);
 			file.registerVersionedParser("EnvironmentData", root, ParseRetailEnvironment, 3);
@@ -1120,7 +1119,7 @@ RGBColor WorldHeightMap::getRetailNoCloudFactor() const
 
 Bool WorldHeightMap::usesRetailOverbright() const
 {
-	return RetailFileLayers::enabled() && m_bfmeLighting && m_bfmeLighting->overbright > 1.0f;
+	return m_bfmeLighting && m_bfmeLighting->overbright > 1.0f;
 }
 
 void WorldHeightMap::applyBfmeLighting() const
@@ -1987,10 +1986,9 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 	if (info->version >= 15) readLayer(m_extraPassable, packedSize);
 	if (info->version >= 16) readLayer(m_flammability, m_dataSize);
 	if (info->version >= 17) readLayer(m_visibility, packedSize);
-	const Bool retail = RetailFileLayers::enabled();
-	const Int sourceTileLimit = retail ? ROTWK_TERRAIN_TILE_LIMIT : 16384;
-	const Int edgeTileLimit = retail ? ROTWK_TERRAIN_TILE_LIMIT : NUM_SOURCE_TILES;
-	const Int textureClassLimit = retail ? ROTWK_TERRAIN_CLASS_LIMIT : NUM_TEXTURE_CLASSES;
+	const Int sourceTileLimit = ROTWK_TERRAIN_TILE_LIMIT;
+	const Int edgeTileLimit = ROTWK_TERRAIN_TILE_LIMIT;
+	const Int textureClassLimit = ROTWK_TERRAIN_CLASS_LIMIT;
 	m_numBitmapTiles = file.readInt();
 	if (m_numBitmapTiles < 0 || m_numBitmapTiles > sourceTileLimit)
 		throw ERROR_CORRUPT_FILE_FORMAT;
@@ -2046,12 +2044,12 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput &file, DataChunkInfo *inf
 			if (texture.firstTile < 0 || texture.numTiles < 0 || texture.firstTile > edgeTileLimit ||
 				texture.numTiles > edgeTileLimit - texture.firstTile)
 				throw ERROR_CORRUPT_FILE_FORMAT;
-			if (retail && (texture.firstTile > m_numEdgeTiles ||
+			if ((texture.firstTile > m_numEdgeTiles ||
 				texture.numTiles > m_numEdgeTiles - texture.firstTile || texture.width < 0 ||
 				static_cast<long long>(texture.width) * texture.width > texture.numTiles))
 				throw ERROR_CORRUPT_FILE_FORMAT;
 			if (loadTextures && texture.numTiles)
-				readTexClass(&m_edgeTextureClasses[i], m_edgeTiles, retail && info->version > K_BLEND_TILE_VERSION_8);
+				readTexClass(&m_edgeTextureClasses[i], m_edgeTiles, info->version > K_BLEND_TILE_VERSION_8);
 		}
 	}
 	const unsigned blendBytes = 13 + (info->version >= K_BLEND_TILE_VERSION_3) +
@@ -2542,7 +2540,7 @@ Int WorldHeightMap::updateTileTexturePositions(Int *edgeHeight)
 	}
 
 	Int maxEdgeHeight = 0;
-	m_edgeTilePixelExtent = RetailFileLayers::enabled() ? TILE_PIXEL_EXTENT_MIP2 : TILE_PIXEL_EXTENT;
+	m_edgeTilePixelExtent = TILE_PIXEL_EXTENT_MIP2;
 	const Int edgeStride = m_edgeTilePixelExtent + TILE_OFFSET;
 	const Int edgeTilesPerRow = TEXTURE_WIDTH / edgeStride;
 	std::vector<UnsignedByte> edgeGrid(edgeTilesPerRow * edgeTilesPerRow, 1);

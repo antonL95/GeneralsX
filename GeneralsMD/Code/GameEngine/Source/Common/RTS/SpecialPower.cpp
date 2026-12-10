@@ -35,7 +35,6 @@
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "GameClient/ControlBar.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/CreateAHeroSystem.h"
@@ -328,13 +327,8 @@ const char* const specialPowerFlags[] =
 
 static void parseRequiredSciences( INI *ini, void *instance, void *store, const void *userData )
 {
-	if( RetailFileLayers::enabled() )
-	{
-		INI::parseScienceVector( ini, instance, store, userData );
-		return;
-	}
-	while( ini->getNextTokenOrNull() )
-		;
+	INI::parseScienceVector( ini, instance, store, userData );
+	return;
 }
 
 /* static */ const FieldParse SpecialPowerTemplate::m_specialPowerFieldParse[] =
@@ -510,7 +504,7 @@ Bool SpecialPowerStore::canUseSpecialPower( Object *obj, const SpecialPowerTempl
 		if (CreateAHeroSystem::selectedPowerRank(obj, button) > obj->getExperienceTracker()->getRank())
 			return FALSE;
 		if (button && (!button->isMountStateAllowed(obj) ||
-			(RetailFileLayers::enabled() && ((!BitIsSet(commandOptions, COMMAND_OPTION_INTERNAL_AUTO) && !button->isRetailButtonUsable()) || !button->isModelConditionAllowed(obj) || !button->isValidContainerForCommand(obj)))))
+			(((!BitIsSet(commandOptions, COMMAND_OPTION_INTERNAL_AUTO) && !button->isRetailButtonUsable()) || !button->isModelConditionAllowed(obj) || !button->isValidContainerForCommand(obj)))))
 			return FALSE;
 	}
 

@@ -65,7 +65,6 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "GameClient/Snow.h"
-#include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
 #include "W3DDevice/GameClient/W3DSmudge.h"
 #include "GameClient/View.h"
@@ -2746,8 +2745,7 @@ W3DShaderManager::W3DShaderManager()
 //=============================================================================
 void W3DShaderManager::init()
 {
-	if (RetailFileLayers::enabled())
-		RetailFX::installRetailMeshDraw();
+	RetailFX::installRetailMeshDraw();
 	int i,j;
 
 	D3DSURFACE_DESC desc;
@@ -2807,7 +2805,7 @@ void W3DShaderManager::init()
 	for (i=0; MasterShaderList[i] != nullptr; i++)
 	{
 		shaders=MasterShaderList[i];
-		if (RetailFileLayers::enabled() && shaders == TerrainShaderList)
+		if (shaders == TerrainShaderList)
 		{
 			terrainShader2Stage.init();
 			continue;

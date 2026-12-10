@@ -32,7 +32,6 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #define DEFINE_ANIM_2D_MODE_NAMES
 #include "Common/RandomValue.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/Xfer.h"
 #include "GameClient/Anim2D.h"
 #include "GameClient/Display.h"
@@ -617,7 +616,7 @@ void Anim2D::draw( Int x, Int y )
 	DEBUG_ASSERTCRASH( image != nullptr, ("Anim2D::draw - Image not found for frame '%d' on animation '%s'",
 										 m_currentFrame, m_template->getName().str()) );
 
-	if (!RetailFileLayers::enabled() || TheDisplay->hasImageTexture(image))
+	if (TheDisplay->hasImageTexture(image))
 	{
 		const ICoord2D *imageSize = image->getImageSize();
 		Color color = GameMakeColor( 255, 255, 255, 255 * m_alpha );
@@ -648,7 +647,7 @@ void Anim2D::draw( Int x, Int y, Int width, Int height )
 										 m_currentFrame, m_template->getName().str()) );
 
 
-	if (!RetailFileLayers::enabled() || TheDisplay->hasImageTexture(image))
+	if (TheDisplay->hasImageTexture(image))
 	{
 		Color color = GameMakeColor( 255, 255, 255, 255 * m_alpha );
 		TheDisplay->drawImage( image, x, y, x + width, y + height, color );

@@ -318,7 +318,6 @@ protected:
 	Bool needToFace() const;
 	void startFacing();
 
-	static Bool usesRotwkRules();
 	static UnsignedInt abilityConditionsOf( const Object *obj );
 	virtual Bool skipsContinue() const { return FALSE; }
 	virtual void onStartWindup() {}

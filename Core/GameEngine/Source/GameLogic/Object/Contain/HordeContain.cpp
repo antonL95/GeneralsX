@@ -29,7 +29,6 @@
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "Common/GameState.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
@@ -439,13 +438,12 @@ AODHordeContain::~AODHordeContain() = default;
 void AODHordeContain::crc(Xfer* xfer)
 {
 	HordeContain::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void AODHordeContain::xfer(Xfer* xfer)
 {
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 3 : 2;
+	const XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	m_legacySnapshot = version == 1;
@@ -453,8 +451,7 @@ void AODHordeContain::xfer(Xfer* xfer)
 		ObjectModule::xfer(xfer);
 	else
 		HordeContain::xfer(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 3);
+	xferRetailBlocks(xfer, version >= 3);
 }
 
 void AODHordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -531,13 +528,12 @@ void AODHordeContain::loadPostProcess()
 void AODHordeContain::createPayload()
 {
 	HordeContain::createPayload();
-	if (RetailFileLayers::enabled())
-		ensureAodInitialized();
+	ensureAodInitialized();
 }
 
 void AODHordeContain::ensureAodInitialized()
 {
-	if (!RetailFileLayers::enabled() || m_aodInitialized || !m_payloadCreated || m_initialPayloadPending)
+	if (m_aodInitialized || !m_payloadCreated || m_initialPayloadPending)
 		return;
 	const Object* anchor = getObject();
 	if (!anchor)
@@ -598,8 +594,6 @@ void AODHordeContain::ensureAodInitialized()
 
 void AODHordeContain::pushTrailNode(const Coord3D& pos, Real orientation)
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	constexpr std::size_t MAX_TRAIL_NODES = 60;
 	if (m_trail.size() < MAX_TRAIL_NODES)
 		m_trail.resize(m_trail.size() + 1);
@@ -610,8 +604,6 @@ void AODHordeContain::pushTrailNode(const Coord3D& pos, Real orientation)
 
 void AODHordeContain::updateTrailLanes()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	const Object* anchor = getObject();
 	if (!anchor || m_lanes.empty())
 		return;
@@ -707,8 +699,6 @@ void AODHordeContain::updateTrailLanes()
 
 void AODHordeContain::refreshLargeUnit()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	const Object* other = m_largeUnitID != INVALID_ID ? TheGameLogic->findObjectByID(m_largeUnitID) : nullptr;
 	if (!other)
 		return;
@@ -719,7 +709,7 @@ void AODHordeContain::refreshLargeUnit()
 
 void AODHordeContain::notifyLargeUnit(const Object* other)
 {
-	if (!RetailFileLayers::enabled() || !other || other->isDestroyed())
+	if (!other || other->isDestroyed())
 		return;
 	if (other->getTemplate()->getRotWKObjectData().deadCollideSize != 2)
 		return;
@@ -733,19 +723,19 @@ void AODHordeContain::notifyLargeUnit(const Object* other)
 
 Bool AODHordeContain::isAodFormation() const
 {
-	return RetailFileLayers::enabled() && m_aodInitialized && !isAlternateFormation();
+	return m_aodInitialized && !isAlternateFormation();
 }
 
 Bool AODHordeContain::getFormationGoal(const Object* member, FormationGoal& goal) const
 {
-	if (RetailFileLayers::enabled() && isAodFormation() && !m_backingMoves.contains(member->getID()))
+	if (isAodFormation() && !m_backingMoves.contains(member->getID()))
 		return FALSE;
 	return HordeContain::getFormationGoal(member, goal);
 }
 
 Coord3D AODHordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 {
-	if (RetailFileLayers::enabled() && isAodFormation())
+	if (isAodFormation())
 	{
 		const Int slot = getMemberSlot(id);
 		if (slot >= 0)
@@ -759,8 +749,6 @@ Coord3D AODHordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 
 Coord3D AODHordeContain::computeTargetPosition(ObjectID id, Int slot, Real& outOrientation) const
 {
-	if (!RetailFileLayers::enabled())
-		return HordeContain::getMemberPosition(id, FALSE);
 	const Object* anchor = getObject();
 	const auto* d = getAODHordeContainModuleData();
 	const auto& slots = d->m_layout.slots();
@@ -871,7 +859,7 @@ Coord3D AODHordeContain::computeTargetPosition(ObjectID id, Int slot, Real& outO
 
 void AODHordeContain::moveAodMember(Object* member, const Coord3D& targetPos, Real laneOrientation)
 {
-	if (!RetailFileLayers::enabled() || !member || member->isEffectivelyDead())
+	if (!member || member->isEffectivelyDead())
 		return;
 	if (member->getLogicModelConditions().test(MODELCONDITION_JUST_BUILT))
 		return;
@@ -933,8 +921,6 @@ void AODHordeContain::moveAodMember(Object* member, const Coord3D& targetPos, Re
 
 Bool AODHordeContain::updateAodFormation()
 {
-	if (!RetailFileLayers::enabled())
-		return FALSE;
 	ensureAodInitialized();
 	if (!m_aodInitialized || isAlternateFormation())
 		return FALSE;
@@ -980,7 +966,7 @@ Bool AODHordeContain::updateAodFormation()
 UpdateSleepTime AODHordeContain::update()
 {
 	const UpdateSleepTime sleep = HordeContain::update();
-	if (RetailFileLayers::enabled() && !getObject()->isEffectivelyDead())
+	if (!getObject()->isEffectivelyDead())
 		updateAodFormation();
 	return sleep;
 }
@@ -1059,14 +1045,11 @@ void HordeContain::createPayload()
 	enableLoadSounds( TRUE );
 
 	m_payloadCreated = TRUE;
-	if (RetailFileLayers::enabled())
-	{
-		onRankAdvanced(horde->getExperienceTracker()->getRank());
-		if (horde->getDrawable())
-			for (Object* member : getContainList())
-				if (member->getDrawable())
-					TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
-	}
+	onRankAdvanced(horde->getExperienceTracker()->getRank());
+	if (horde->getDrawable())
+		for (Object* member : getContainList())
+			if (member->getDrawable())
+				TheGameLogic->inheritDrawableOclFadeIn(member->getID(), horde->getID());
 }
 
 void HordeContain::suppressInitialPayload()
@@ -1160,30 +1143,27 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 	if( AttributeModifierHelper* helper = rider->getAttributeModifierHelper() )
 		helper->refreshDerived();
 	rider->setStatus( getHordeContainModuleData()->m_objectStatusOfContained );
-	if (RetailFileLayers::enabled())
+	if (Object* outer = getObject()->getContainedBy())
 	{
-		if (Object* outer = getObject()->getContainedBy())
+		if (ContainModuleInterface* outerContain = outer->getContain())
 		{
-			if (ContainModuleInterface* outerContain = outer->getContain())
+			if (const OpenContain* outerOpen = outerContain->asOpenContain())
 			{
-				if (const OpenContain* outerOpen = outerContain->asOpenContain())
-				{
-					const ObjectStatusMaskType& outerStatus = outerOpen->getRetailOpenContainData()->m_objectStatusOfContained;
-					if (outerStatus.any())
-						rider->setStatus(outerStatus);
-				}
-				if (getObject()->isDisabledByType(DISABLED_HELD))
-					rider->setDisabled(DISABLED_HELD);
-				if (outerContain->isGarrisonable())
-					rider->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
-				if (outerContain->isEnclosingContainerFor(getObject()))
-				{
-					TheGameLogic->setDrawableHidden(rider->getID(), TRUE);
-					ThePartitionManager->unRegisterObject(rider);
-					TheAI->pathfinder()->removeObjectFromPathfindMap(rider);
-				}
-				rider->setPosition(outer->getPosition());
+				const ObjectStatusMaskType& outerStatus = outerOpen->getRetailOpenContainData()->m_objectStatusOfContained;
+				if (outerStatus.any())
+					rider->setStatus(outerStatus);
 			}
+			if (getObject()->isDisabledByType(DISABLED_HELD))
+				rider->setDisabled(DISABLED_HELD);
+			if (outerContain->isGarrisonable())
+				rider->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
+			if (outerContain->isEnclosingContainerFor(getObject()))
+			{
+				TheGameLogic->setDrawableHidden(rider->getID(), TRUE);
+				ThePartitionManager->unRegisterObject(rider);
+				TheAI->pathfinder()->removeObjectFromPathfindMap(rider);
+			}
+			rider->setPosition(outer->getPosition());
 		}
 	}
 	if (isBannerCarrier(rider))
@@ -1202,7 +1182,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 	if (toggles.any())
 		rider->setWeaponSetFlags(toggles, TRUE);
 	updateRankWeaponConditions(rider);
-	if (RetailFileLayers::enabled() && (!TheGameState || !TheGameState->isInLoadGame()))
+	if ((!TheGameState || !TheGameState->isInLoadGame()))
 		rider->getExperienceTracker()->setMinRetailRank(getObject()->getExperienceTracker()->getRank());
 	const UpgradeMaskType hordeUpgrades = getObject()->getObjectCompletedUpgradeMask();
 	if (hordeUpgrades.any() && TheUpgradeCenter)
@@ -1219,7 +1199,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 
 Bool HordeContain::isPassengerAllowedToFire(ObjectID) const
 {
-	const Object* outer = RetailFileLayers::enabled() ? getObject()->getContainedBy() : nullptr;
+	const Object* outer = getObject()->getContainedBy();
 	return !outer || outer->getContain()->isPassengerAllowedToFire();
 }
 
@@ -1302,16 +1282,13 @@ void HordeContain::crc( Xfer *xfer )
 		xfer->xferObjectID(&m_slotMembers[index]);
 		xfer->xferCoord2D(&m_slotOffsets[index]);
 	}
-	if (RetailFileLayers::enabled())
-	{
-		xfer->xferAsciiString(&m_replenishmentBanner);
-		xfer->xferUnsignedInt(&m_bannerRespawnFrame);
-		xfer->xferUnsignedInt(&m_unitSpawnFrame);
-		xfer->xferUnsignedInt(&m_lastMeleeFrame);
-		xfer->xferUnsignedInt(&m_lastMemberDamageFrame);
-		xferRetailFormationCombat(xfer);
-		xferRetailBlocks(xfer, TRUE);
-	}
+	xfer->xferAsciiString(&m_replenishmentBanner);
+	xfer->xferUnsignedInt(&m_bannerRespawnFrame);
+	xfer->xferUnsignedInt(&m_unitSpawnFrame);
+	xfer->xferUnsignedInt(&m_lastMeleeFrame);
+	xfer->xferUnsignedInt(&m_lastMemberDamageFrame);
+	xferRetailFormationCombat(xfer);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void HordeContain::xferRetailBlocks(Xfer* xfer, Bool present)
@@ -1465,7 +1442,7 @@ void HordeContain::xferRetailFormationCombat(Xfer* xfer, Bool includeBackingSour
 
 void HordeContain::xfer( Xfer *xfer )
 {
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 8 : 3;
+	XferVersion currentVersion = 8;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1504,8 +1481,7 @@ void HordeContain::xfer( Xfer *xfer )
 		m_lastMemberDamageFrame = 0;
 	if (version >= 6)
 		xferRetailFormationCombat(xfer, version >= 7);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 8);
+	xferRetailBlocks(xfer, version >= 8);
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_formationOverride = switched ? findAlternateFormation() : nullptr;
@@ -1592,7 +1568,7 @@ Object* HordeContain::getAnchor(Object* member)
 
 Bool HordeContain::isFlanked(const Object* victim, const Object* attacker, Bool record)
 {
-	if (!RetailFileLayers::enabled() || !victim || !attacker)
+	if (!victim || !attacker)
 		return FALSE;
 	const Object* defender = get(victim) ? victim : victim->getContainedBy();
 	const Object* source = get(attacker) ? attacker : attacker->getContainedBy();
@@ -1739,7 +1715,7 @@ HordeContain::BackingPhase HordeContain::updateBacking(Object* member)
 
 void HordeContain::applyWeaponDamage(Object* victim, DamageInfo& damage, Bool contactHit)
 {
-	Object* anchor = contactHit && RetailFileLayers::enabled() ? getAnchor(victim) : nullptr;
+	Object* anchor = contactHit ? getAnchor(victim) : nullptr;
 	const ObjectID anchorID = anchor ? anchor->getID() : INVALID_ID;
 	victim->attemptDamage(&damage);
 	if (anchorID != INVALID_ID && damage.out.m_actualDamageClipped > 0.0f)
@@ -1749,7 +1725,7 @@ void HordeContain::applyWeaponDamage(Object* victim, DamageInfo& damage, Bool co
 
 Bool HordeContain::isBannerCarrier(const Object* member) const
 {
-	if (!RetailFileLayers::enabled() || !member || !member->isKindOf(KINDOF_BANNER))
+	if (!member || !member->isKindOf(KINDOF_BANNER))
 		return FALSE;
 	const auto& carriers = getHordeContainModuleData()->m_bannerCarriersAllowed;
 	const AsciiString name = member->getTemplate()->getName();
@@ -1769,7 +1745,7 @@ const Object* HordeContain::getBannerCarrier() const
 void HordeContain::onRankAdvanced(Int rank, Bool feedback)
 {
 	const auto* data = getHordeContainModuleData();
-	if (RetailFileLayers::enabled() && m_payloadCreated && getContainCount() > 0 && !m_bannerRespawnFrame &&
+	if (m_payloadCreated && getContainCount() > 0 && !m_bannerRespawnFrame &&
 		rank > data->m_bannerCarrierMinLevel)
 		addBannerCarrier(feedback);
 }
@@ -1777,7 +1753,7 @@ void HordeContain::onRankAdvanced(Int rank, Bool feedback)
 Bool HordeContain::addBannerCarrier(Bool feedback)
 {
 	Object* anchor = getObject();
-	if (!RetailFileLayers::enabled() || anchor->isEffectivelyDead() || getBannerCarrier())
+	if (anchor->isEffectivelyDead() || getBannerCarrier())
 		return FALSE;
 	if (!allowsBannerSpawn(anchor))
 		return FALSE;
@@ -2100,7 +2076,7 @@ Coord3D HordeContain::getMemberPosition(ObjectID id, Bool followLeader) const
 		position.x += worldOffset.x;
 		position.y += worldOffset.y;
 	}
-	else if (RetailFileLayers::enabled())
+	else
 	{
 		const Object* member = TheGameLogic->findObjectByID(id);
 		if (member && member->getContainedBy() == horde && isBannerCarrier(member))
@@ -2214,7 +2190,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	goal.hordeMoving = hordeAI && hordeAI->isMoving() && physics;
 	const AIUpdateInterface* memberAI = member->getAI();
 	const Bool routed = memberAI && memberAI->hasMemberRoute();
-	const HordeAIUpdate* cavalryAI = goal.hordeMoving && !routed && RetailFileLayers::enabled() &&
+	const HordeAIUpdate* cavalryAI = goal.hordeMoving && !routed &&
 		horde->isKindOf(KINDOF_CAVALRY) && hordeAI->getModuleNameKey() == NAMEKEY("HordeAIUpdate")
 		? static_cast<const HordeAIUpdate*>(hordeAI) : nullptr;
 	if (cavalryAI)
@@ -2251,7 +2227,7 @@ Bool HordeContain::getFormationGoal(const Object* member, FormationGoal& goal) c
 	{
 		goal.speed = FAST_AS_POSSIBLE;
 		goal.distance = goal.error;
-		if (RetailFileLayers::enabled() && horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
+		if (horde->isKindOf(KINDOF_CAVALRY) && isBannerCarrier(member))
 			avoidBlockingRanks(*this, *horde, *member, goal);
 		return TRUE;
 	}
@@ -2339,7 +2315,7 @@ Bool HordeContain::canSteerToFormationGoal(const Object* member, const Formation
 	const auto layer = member->getLayer();
 	const Coord3D& position = *member->getPosition();
 	Pathfinder* pathfinder = TheAI->pathfinder();
-	if (!goal.backing && RetailFileLayers::enabled() && member->isKindOf(KINDOF_CAVALRY) &&
+	if (!goal.backing && member->isKindOf(KINDOF_CAVALRY) &&
 		locomotor->getAppearance() == LOCO_WHEELS_FOUR &&
 		pathfinder->validMovementTerrain(layer, locomotor, &position) &&
 		!pathfinder->isMovementSegmentPassable(member, surfaces, layer, position, goal.position, TRUE))
@@ -2367,7 +2343,7 @@ Bool HordeContain::isFormationLineOpen(const Object* member, const Coord3D& targ
 
 void HordeContain::constrainGroundMovement(const Object* member, Coord3D& movement)
 {
-	if (!RetailFileLayers::enabled() || (movement.x == 0.0f && movement.y == 0.0f) ||
+	if ((movement.x == 0.0f && movement.y == 0.0f) ||
 		!std::isfinite(movement.x) || !std::isfinite(movement.y) ||
 		member->isEffectivelyDead() || member->isSignificantlyAboveTerrain())
 		return;
@@ -2484,7 +2460,7 @@ void HordeContain::reassignSlotsByPosition()
 void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleData::MeleeBehavior&)
 {
 	Object* horde = getObject();
-	if (!RetailFileLayers::enabled() || !horde || !target)
+	if (!horde || !target)
 		return;
 	const Object* facingTarget = target->getContainedBy() ? target->getContainedBy() : target;
 	const Coord3D* hordePos = horde->getPosition();
@@ -2507,7 +2483,7 @@ void HordeContain::updateAmoebaMelee(Object* target, const HordeContainModuleDat
 
 void HordeContain::stopAmoebaMelee()
 {
-	if (!RetailFileLayers::enabled() || m_meleeTargetID == INVALID_ID)
+	if (m_meleeTargetID == INVALID_ID)
 		return;
 	m_meleeTargetID = INVALID_ID;
 	m_amoebaHistory.clear();
@@ -2517,7 +2493,7 @@ Bool HordeContain::chooseAmoebaStep(Object* member, const Object* target,
 	const HordeContainModuleData::MeleeBehavior& melee, Coord3D& outPos)
 {
 	const Object* horde = getObject();
-	if (!RetailFileLayers::enabled() || !horde || !member || !target)
+	if (!horde || !member || !target)
 		return FALSE;
 
 	const Coord3D& anchorPos = *horde->getPosition();
@@ -2767,11 +2743,7 @@ void HordeContain::setAlternateFormation(Bool alternate)
 	m_slotMembers.swap(members);
 	m_slotOffsets.swap(offsets);
 	rebuildMemberSlots();
-	if (RetailFileLayers::enabled())
-		reassignSlotsByPosition();
-	else
-		for (Object* member : getContainList())
-			updateRankWeaponConditions(member);
+	reassignSlotsByPosition();
 	if (Object* anchor = getObject())
 	{
 		const Coord3D* pos = anchor->getPosition();
@@ -2782,7 +2754,7 @@ void HordeContain::setAlternateFormation(Bool alternate)
 
 void HordeContain::updateRankWeaponConditions(Object* member) const
 {
-	if (!RetailFileLayers::enabled() || isBannerCarrier(member) || member->isEffectivelyDead())
+	if (isBannerCarrier(member) || member->isEffectivelyDead())
 		return;
 	const auto collect = [](const HordeContainModuleData* formation, WeaponSetFlags& flags)
 	{
@@ -2837,7 +2809,7 @@ Bool HordeContain::splitHorde(std::vector<Object*>* results)
 	const auto* formation = getActiveFormation();
 	const auto& definitions = formation->m_splitHordes.empty() ?
 		getHordeContainModuleData()->m_splitHordes : formation->m_splitHordes;
-	if (!RetailFileLayers::enabled() || anchor->isEffectivelyDead() || !m_payloadCreated || definitions.empty() ||
+	if (anchor->isEffectivelyDead() || !m_payloadCreated || definitions.empty() ||
 		anchor->getContainedBy())
 		return FALSE;
 
@@ -3007,7 +2979,7 @@ Bool HordeContain::splitHorde(std::vector<Object*>* results)
 
 DisabledMaskType HordeContain::getDisabledTypesToProcess() const
 {
-	return RetailFileLayers::enabled() ? MAKE_DISABLED_MASK(DISABLED_HELD) : TransportContain::getDisabledTypesToProcess();
+	return MAKE_DISABLED_MASK(DISABLED_HELD);
 }
 
 UpdateSleepTime HordeContain::update()
@@ -3033,7 +3005,7 @@ UpdateSleepTime HordeContain::update()
 		horde->onDie(&damage);
 		TheGameLogic->destroyObject(horde);
 	}
-	else if (RetailFileLayers::enabled())
+	else
 	{
 		updateFlankState();
 		updateReplenishment();
@@ -3105,7 +3077,7 @@ void BannerCarrierUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
 	const auto* data = getBannerCarrierUpdateModuleData();
-	if (RetailFileLayers::enabled() && data->m_replenishNearbyHorde && data->m_idleSpawnRate &&
+	if (data->m_replenishNearbyHorde && data->m_idleSpawnRate &&
 		!getObject()->isEffectivelyDead() && friend_getNextCallFrame() == UPDATE_SLEEP_FOREVER)
 		friend_setNextCallFrame(TheGameLogic->getFrame());
 }

@@ -43,7 +43,6 @@
 #include "Common/PerfTimer.h"
 #include "Common/RandomValue.h"
 #include "Common/RetailConditionMatch.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 
 #include <limits>
@@ -1827,7 +1826,6 @@ const ModelConditionInfo* W3DModelDrawModuleData::findBestInfo(const ModelCondit
 {
 	ModelConditionFlags bits = c;
 	bits.clear(m_ignoreConditionStates);
-	if (RetailFileLayers::enabled())
 	{
 		const ModelConditionInfo* defaultState =
 			static_cast<std::size_t>(m_defaultState) < m_conditionStates.size() ? &m_conditionStates[m_defaultState] : nullptr;
@@ -1911,8 +1909,7 @@ void W3DModelDraw::onDrawableBoundToObject()
 	getW3DModelDrawModuleData()->validateStuffForTimeAndWeather(getDrawable(),
 											TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT,
 											TheGlobalData->m_weather == WEATHER_SNOWY);
-	if (RetailFileLayers::enabled())
-		updateSubObjects();
+	updateSubObjects();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2445,31 +2442,9 @@ void W3DModelDraw::adjustAnimSpeedToMovementSpeed()
 	// if the cur animation has a "distance covered" number, try to throttle
 	// the animation rate to match our actual speed.
 	Real dist = getCurAnimDistanceCovered();
-	if (RetailFileLayers::enabled())
-	{
-		if (dist > 0.0f)
-			adjustRetailDistanceAnimation(dist);
-		return;
-	}
 	if (dist > 0.0f)
-	{
-		const Object *obj = getDrawable()->getObject();
-		if (obj)
-		{
-			const PhysicsBehavior* physics = obj->getPhysics();
-			if (physics)
-			{
-				Real speed = physics->getVelocityMagnitude();	// in dist/frame
-				if (speed > 0.0f)
-				{
-					// if distance-covered is specified for this anim, adjust the frame rate
-					// so it appears to sync with our unit speed
-					Real desiredDurationInMsec = dist / speed * MSEC_PER_LOGICFRAME_REAL;
-					setCurAnimDurationInMsec(desiredDurationInMsec);
-				}
-			}
-		}
-	}
+		adjustRetailDistanceAnimation(dist);
+	return;
 }
 
 void W3DModelDraw::adjustRetailDistanceAnimation(Real distance)
@@ -2551,7 +2526,7 @@ void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 
 void W3DModelDraw::driveBuildUpAnimation()
 {
-	if (!RetailFileLayers::enabled() || m_renderObject == nullptr || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
+	if (m_renderObject == nullptr || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
 		return;
 	const Object* obj = getDrawable()->getObject();
 	if (obj == nullptr || !obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || obj->getConstructionPercent() < 0.0f)
@@ -2576,7 +2551,7 @@ void W3DModelDraw::driveBuildUpAnimation()
 void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 {
 	RT_ACCESS_WRITE("W3DModelDraw.renderObject");
-	if (m_curState && RetailFileLayers::enabled())
+	if (m_curState)
 	{
 		const Object* object = getDrawable()->getObject();
 		const Color* colors = object ? object->getCreateAHeroColors() : nullptr;
@@ -2598,7 +2573,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 				animationState->m_conditionsYesVec.front().test(MODELCONDITION_HIT_REACTION) &&
 				getDrawable()->getModelConditionFlags().test(MODELCONDITION_HIT_REACTION))
 			{
-				const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
+				const ScopedVisualRandom random(VisualRandomStream::ModelAnim);
 				adjustAnimation(nullptr, -1.0f, TRUE);
 			}
 		}
@@ -2667,7 +2642,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 	recalcBonesForClientParticleSystems();
 
   const W3DModelDrawModuleData *modData = getW3DModelDrawModuleData();
-  if (modData->m_particlesAttachedToAnimatedBones || (!m_particleSystemIDs.empty() && RetailFileLayers::enabled()))
+  if (modData->m_particlesAttachedToAnimatedBones || (!m_particleSystemIDs.empty()))
     updateBonesForClientParticleSystems();
 
   handleClientRecoil();
@@ -2730,7 +2705,7 @@ static Int pickRetailAnimation(const W3DAnimationVector& animations, Int previou
 	if (total == 0)
 		return 0;
 
-	const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::ModelAnim);
 	long long roll = total <= INT_MAX ? GameClientRandomValue(0, static_cast<Int>(total - 1)) :
 		std::min(total - 1, static_cast<long long>(GameClientRandomValueReal(0.0f, 1.0f) * static_cast<double>(total)));
 	for (Int i = 0; i < count; ++i)
@@ -2758,7 +2733,7 @@ VisualRandomSeed& W3DModelDraw::animationSeed()
 void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real prevAnimFraction, Bool restartCurrent, Int forcedAnimIndex)
 {
 	const ScopedVisualRandomSeed seed(animationSeed());
-	const ScopedVisualRandom random(VisualRandomStream::ModelAnim, TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::ModelAnim);
 	static const bool disableBlend = std::getenv("GENERALSX_TEST_DISABLE_ANIMATION_BLEND") != nullptr;
 
 	if (!m_curState)
@@ -2780,21 +2755,10 @@ void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real pre
 		{
 			m_whichAnimInCurState = 0;
 		}
-		else if (RetailFileLayers::enabled())
+		else
 		{
 			m_whichAnimInCurState = pickRetailAnimation(m_curState->m_animations,
 				prevState == m_curState ? m_whichAnimInCurState : -1);
-		}
-		else if (prevState == m_curState)
-		{
-			// select an idle anim different than the currently playing one
-			Int animToAvoid = m_whichAnimInCurState;
-			while (m_whichAnimInCurState == animToAvoid)
-				m_whichAnimInCurState = GameClientRandomValue(0, numAnims-1);
-		}
-		else
-		{
-			m_whichAnimInCurState = GameClientRandomValue(0, numAnims-1);
 		}
 
 		const W3DAnimationInfo& animInfo = m_curState->m_animations[m_whichAnimInCurState];
@@ -2845,7 +2809,7 @@ void W3DModelDraw::adjustAnimation(const ModelConditionInfo* prevState, Real pre
 					else
 						m_renderObject->Set_Animation(animHandle, startFrame, RenderObjClass::ANIM_MODE_MANUAL);
 				}
-				else if (RetailFileLayers::enabled() && !disableBlend && !restartCurrent && !m_pauseAnimation &&
+				else if (!disableBlend && !restartCurrent && !m_pauseAnimation &&
 					animInfo.getBlendFrames() > 0.0f && hlod &&
 					!(TheGameState && TheGameState->isInLoadGame()))
 				{
@@ -2929,7 +2893,7 @@ void W3DModelDraw::dispatchAnimationEvents()
 			if (event.onStateEnter)
 				dispatchDrawScriptEvent(event.data);
 
-	if (!RetailFileLayers::enabled() || !m_renderObject || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
+	if (!m_renderObject || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
 		return;
 
 	Real frame = 0.0f;
@@ -3090,7 +3054,7 @@ Real W3DModelDraw::getCurAnimDistanceCovered() const
 static void doHideShowBoneSubObjs(Bool state, Int numSubObjects, Int boneIdx, RenderObjClass *fullObject, const HTreeClass *htree,
 	Real opacity = -1.0f)
 {
-	if (boneIdx == 0 && RetailFileLayers::enabled())
+	if (boneIdx == 0)
 		return;
 
 #if 1	//(gth) fixed and tested this version
@@ -3171,20 +3135,14 @@ void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideS
 	{
 		for (std::vector<ModelConditionInfo::HideShowSubObjInfo>::const_iterator it = vec->begin(); it != vec->end(); ++it)
 		{
-			if (!setSubObjectHidden(it->subObjName, it->hide) && !RetailFileLayers::enabled())
-			{
-				DEBUG_CRASH(("*** ASSET ERROR: SubObject %s not found (%s)!",it->subObjName.str(),getDrawable()->getTemplate()->getName().str()));
-			}
+			setSubObjectHidden(it->subObjName, it->hide);
 		}
 	}
 
 	//Kris (added Aug 2002)
 	//This is really important as it allows a person to override modelcondition show/hide objects. Used by the A10 strike
 	//September 2002 -- now used by the UpgradeSubObject system.
-	if (RetailFileLayers::enabled() || !m_subObjectVec.empty())
-	{
-		updateSubObjects();
-	}
+	updateSubObjects();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3495,7 +3453,7 @@ void W3DModelDraw::recalcBonesForClientParticleSystems()
 						ParticleSysTrackerType tracker;
 						tracker.id = sys->getSystemID();
 						const Bool followsBone = getW3DModelDrawModuleData()->m_particlesAttachedToAnimatedBones ||
-							(RetailFileLayers::enabled() && it->followBone);
+							(it->followBone);
 						tracker.boneIndex = followsBone ? boneIndex : 0;
 						tracker.persistId = it->persistId;
 
@@ -4323,7 +4281,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 	// or a few other things...)
 	if (m_curState == nullptr ||
 			newState->m_modelName != m_curState->m_modelName ||
-			(RetailFileLayers::enabled() && newState->m_textureSwaps != m_curState->m_textureSwaps) ||
+			(newState->m_textureSwaps != m_curState->m_textureSwaps) ||
 			turretNamesDiffer(newState, m_curState)
 			// srj sez: I'm not sure why we want to do the "hard stuff" if we have projectile bones; I think
 			// it is a holdover from days gone by when bones were handled quite differently, rather than being cached.
@@ -4334,7 +4292,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 		const auto releaseModel = [](HLodClass* model) { model->Release_Ref(); };
 		std::unique_ptr<HLodClass, decltype(releaseModel)> previousModel(nullptr, releaseModel);
 		const Bool wasPaused = m_pauseAnimation;
-		if (RetailFileLayers::enabled() && !(TheGameState && TheGameState->isInLoadGame()) &&
+		if (!(TheGameState && TheGameState->isInLoadGame()) &&
 			!newState->m_animations.empty() &&
 			m_renderObject && m_renderObject->Class_ID() == RenderObjClass::CLASSID_HLOD)
 		{
@@ -4354,7 +4312,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 		{
 			m_renderObjectScale = draw->getScale();
 			m_renderObject = W3DDisplay::m_assetManager->Create_Render_Obj(newState->m_modelName.str(), m_renderObjectScale, m_hexColor);
-			if (m_renderObject && RetailFileLayers::enabled())
+			if (m_renderObject)
 			{
 				auto* assets = W3DDisplay::m_assetManager;
 				m_textureUpgrades = getSubObjectTextureUpgrades(*draw);
@@ -4448,7 +4406,7 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 
 		if( m_renderObject )
 		{
-			if (RetailFileLayers::enabled() && getW3DModelDrawModuleData()->isGlowEnabled())
+			if (getW3DModelDrawModuleData()->isGlowEnabled())
 				m_renderObject->Enable_Glow(getW3DModelDrawModuleData()->isGlowEmissive());
 			// set collision type for render object.  Used by WW3D2 collision code.
 			// @fix Accumulate pick types instead of replacing sequentially,
@@ -4887,7 +4845,7 @@ Bool W3DModelDraw::getCurrentWorldspaceClientBonePositions(const char* boneName,
 		return false;
 
 	Int boneIndex = m_renderObject->Get_Bone_Index(boneName);
-	if (boneIndex == 0 && RetailFileLayers::enabled() && stricmp(boneName, "ROOTDUMMY") == 0)
+	if (boneIndex == 0 && stricmp(boneName, "ROOTDUMMY") == 0)
 		boneIndex = m_renderObject->Get_Bone_Index("ROOT DUMMY");
 	if (boneIndex == 0)
 		return false;
@@ -5134,7 +5092,7 @@ Bool W3DModelDraw::handleWeaponFireFX(WeaponSlotType wslot, Int specificBarrelTo
 		if (info.m_fxBone && m_renderObject)
 		{
 			const Object *logicObject = getDrawable()->getObject();// This is slow, so store it
-			const Object* source = RetailFileLayers::enabled() ? logicObject : nullptr;
+			const Object* source = logicObject;
 			if( ! m_renderObject->Is_Hidden() || (logicObject == nullptr) )
 			{
 				Matrix3D mtx;
@@ -5651,7 +5609,7 @@ void W3DModelDraw::updateSubObjects()
 	if (!m_renderObject)
 		return;
 
-	if (RetailFileLayers::enabled() && m_curState &&
+	if (m_curState &&
 		m_textureUpgrades != getSubObjectTextureUpgrades(*getDrawable()))
 	{
 		const ModelConditionInfo* state = m_curState;
@@ -5675,7 +5633,7 @@ void W3DModelDraw::updateSubObjects()
 		setSubObjectHidden(entry.subObjName, entry.hide);
 	applyRetailSubObjectFades();
 	const Object* object = getDrawable()->getObject();
-	if (!RetailFileLayers::enabled() || !object || !object->getBodyModule())
+	if (!object || !object->getBodyModule())
 		return;
 	const BodyDamageType state = object->getBodyModule()->getDamageState();
 	static const NameKeyType key = NAMEKEY("TransitionDamageFX");
@@ -5715,9 +5673,8 @@ void W3DModelDraw::xfer( Xfer *xfer )
 	// version
 	const Bool extendedSlots = !m_weaponRecoilInfoVec[QUATERNARY_WEAPON].empty() ||
 		!m_weaponRecoilInfoVec[QUINARY_WEAPON].empty();
-	const Bool retail = RetailFileLayers::enabled();
-	XferVersion version = retail ? 5 : (extendedSlots ? 3 : 2);
-	xfer->xferVersion(&version, retail ? 5 : 3);
+	XferVersion version = 5;
+	xfer->xferVersion(&version, 5);
 
 	// extend base class
 	DrawModule::xfer( xfer );
@@ -5903,11 +5860,8 @@ void W3DModelDraw::xfer( Xfer *xfer )
 						hlod->Set_Animation( anim, frame, curMode );
 						if (version >= 4)
 							hlod->Set_Animation_Frame_Rate_Multiplier(rate);
-						if (retail)
-						{
-							m_previousAnimationFXFrame = frame;
-							m_animationFXFirstSample = FALSE;
-						}
+						m_previousAnimationFXFrame = frame;
+						m_animationFXFirstSample = FALSE;
 
 					}
 
@@ -5919,7 +5873,6 @@ void W3DModelDraw::xfer( Xfer *xfer )
 
 	}
 
-	if (retail)
 	{
 		const auto transferSubObjects = [&](Xfer* x, std::vector<ModelConditionInfo::HideShowSubObjInfo>& entries, std::size_t start)
 		{

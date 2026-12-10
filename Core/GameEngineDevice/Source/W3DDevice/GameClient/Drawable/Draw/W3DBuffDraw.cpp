@@ -178,7 +178,7 @@ void W3DBuffDraw::prepareDraw(Int viewer)
 	clearPreparedBuffs();
 	if (activeBuffs.empty() || !W3DDisplay::m_assetManager)
 		return;
-	const ScopedVisualRandom random(VisualRandomStream::BuffDraw, TRUE);
+	const ScopedVisualRandom random(VisualRandomStream::BuffDraw);
 	const UnsignedInt now = TheGameLogic->getFrame();
 	for (auto it = activeBuffs.begin(); it != activeBuffs.end();)
 	{

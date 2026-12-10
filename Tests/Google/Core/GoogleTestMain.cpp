@@ -36,8 +36,6 @@
 HINSTANCE ApplicationHInstance = nullptr;
 HWND ApplicationHWnd = nullptr;
 const char *gAppPrefix = "GoogleTest_";
-const Char *g_strFile = "data\\Generals.str";
-const Char *g_csfFile = "data\\%s\\Generals.csf";
 
 #ifndef _WIN32
 int __argc = 0;

@@ -2,7 +2,6 @@
 
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RotwkDuration.h"
 #include "Common/RetailSaveBlocks.h"
 #include "Common/ThingTemplate.h"
@@ -147,20 +146,18 @@ void DamageFilteredCreateObjectDie::xferRetailBlocks(Xfer* xfer, Bool present)
 void DamageFilteredCreateObjectDie::crc(Xfer* xfer)
 {
 	DieModule::crc(xfer);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, TRUE);
+	xferRetailBlocks(xfer, TRUE);
 }
 
 void DamageFilteredCreateObjectDie::xfer(Xfer* xfer)
 {
-	XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 	DieModule::xfer(xfer);
 	UnsignedInt legacyTriggeredUntil = 0;
 	xfer->xferUnsignedInt(&legacyTriggeredUntil);
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 2);
+	xferRetailBlocks(xfer, version >= 2);
 }
 
 void DamageFilteredCreateObjectDie::loadPostProcess()

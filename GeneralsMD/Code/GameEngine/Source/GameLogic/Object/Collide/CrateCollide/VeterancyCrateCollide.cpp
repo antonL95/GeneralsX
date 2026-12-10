@@ -30,7 +30,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "Common/Xfer.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -91,7 +90,7 @@ Bool VeterancyCrateCollide::isValidToExecute( const Object *other ) const
 	if (levelsToGain <= 0)
 		return false;
 
-	if (RetailFileLayers::enabled() && !d->m_isPilot && HordeContain::get(other->getContainedBy()))
+	if (!d->m_isPilot && HordeContain::get(other->getContainedBy()))
 		other = other->getContainedBy();
 	const ExperienceTracker *et = other->getExperienceTracker();
 	if( !et || !et->isTrainable() )
@@ -103,7 +102,7 @@ Bool VeterancyCrateCollide::isValidToExecute( const Object *other ) const
 	if (!et || !et->canGainExpForLevel(levelsToGain))
 		return false;
 
-	if (RetailFileLayers::enabled() && d->m_affectsUpToLevel > 0 &&
+	if (d->m_affectsUpToLevel > 0 &&
 		et->getRank() >= d->m_affectsUpToLevel)
 		return FALSE;
 
@@ -137,12 +136,12 @@ Bool VeterancyCrateCollide::executeCrateBehavior( Object *other )
  	AIUpdateInterface *ai = (AIUpdateInterface*)getObject()->getAIUpdateInterface();
 	const VeterancyCrateCollideModuleData *md = getVeterancyCrateCollideModuleData();
 
-	if ((!RetailFileLayers::enabled() || md->m_isPilot) && (!ai || ai->getGoalObject() != other))
+	if ((md->m_isPilot) && (!ai || ai->getGoalObject() != other))
  	{
  		return false;
  	}
 
-	if (RetailFileLayers::enabled() && !md->m_isPilot)
+	if (!md->m_isPilot)
 	{
 		Object* horde = HordeContain::getAnchor(other);
 		Object* recipient = horde ? horde : other;

@@ -27,7 +27,6 @@
 #include "Common/crc.h"
 #include "Common/GameState.h"
 #include "Common/Registry.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/CreateAHeroSystem.h"
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/networkutil.h"
@@ -88,7 +87,7 @@ LANAPI::LANAPI() : m_transport(nullptr)
 	m_directConnectRemoteIP = 0;
 	m_actionTimeout = 5000; // ms
 	m_lastUpdate = 0;
-	m_transport = new Transport(RetailFileLayers::enabled());
+	m_transport = new Transport(true);
 	m_isActive = TRUE;
 }
 
@@ -441,7 +440,7 @@ void LANAPI::update()
 			auto& received = m_transport->m_inBuffer[i];
 			if (received.length != sizeof(LANMessage))
 			{
-				if (RetailFileLayers::enabled() && received.length == sizeof(RetailLanGameStart))
+				if (received.length == sizeof(RetailLanGameStart))
 				{
 					RetailLanGameStart packet;
 					memcpy(&packet, received.data, sizeof(packet));
@@ -761,7 +760,7 @@ void LANAPI::RequestGameJoin( LANGameInfo *game, UnsignedInt ip /* = 0 */ )
 		return;
 	}
 
-	if (RetailFileLayers::enabled() && !LogicRate::matchesBuild(game->getLogicFramesPerSecond()))
+	if (!LogicRate::matchesBuild(game->getLogicFramesPerSecond()))
 	{
 		std::fprintf(stderr, "Refusing to join '%ls': the host runs an older build; both players need a 5 Hz build\n",
 			game->getName().str());
@@ -955,7 +954,6 @@ void LANAPI::RequestGameStart()
 	if (m_inLobby || !AmIHost())
 		return;
 
-	if (RetailFileLayers::enabled())
 	{
 		for (Int i = 0; i < MAX_SLOTS; ++i)
 		{
@@ -976,13 +974,6 @@ void LANAPI::RequestGameStart()
 			if (i != m_currentGame->getLocalSlotNum() && slot && slot->isHuman())
 				m_transport->queueSend(slot->getIP(), lobbyPort, reinterpret_cast<const UnsignedByte*>(&packet), sizeof(packet));
 		}
-	}
-	else
-	{
-		LANMessage msg;
-		msg.messageType = LANMessage::MSG_GAME_START;
-		fillInLANMessage(&msg);
-		sendMessage(&msg);
 	}
 	m_transport->update(); // force a send
 

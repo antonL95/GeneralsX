@@ -19,7 +19,6 @@
 #include "Common/ModelState.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailINIStartup.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -181,7 +180,7 @@ void applyPendingLevel(Object* obj, const PendingLevel& pending)
 
 const std::vector<std::size_t>* levelsFor(const Object* obj)
 {
-	if (!RetailFileLayers::enabled() || !obj)
+	if (!obj)
 		return nullptr;
 	if (!s_indexed)
 		buildIndex();
@@ -271,8 +270,6 @@ namespace ExperienceLevelStore
 {
 void load()
 {
-	if (!RetailFileLayers::enabled())
-		return;
 	try
 	{
 		if (!RetailINIStartup::loadSubsystem("TheExperienceLevelSystem", nullptr, "ExperienceLevel", parseDefinition))
@@ -639,7 +636,7 @@ const SelectionDecal* findSelectionDecal(const Object& object)
 }
 Int ExperienceTracker::getRank() const
 {
-	return RetailFileLayers::enabled() ? ExperienceLevelStore::rank(m_parent, m_retailThreshold) : static_cast<Int>(m_currentLevel) + 1;
+	return ExperienceLevelStore::rank(m_parent, m_retailThreshold);
 }
 
 Real ExperienceTracker::getLevelProgress() const
@@ -847,7 +844,7 @@ void ExperienceLevelCreate::loadPostProcess() { CreateModule::loadPostProcess();
 
 void ExperienceLevelCreate::onCreate()
 {
-	if (!RetailFileLayers::enabled() || (TheGameState && TheGameState->isInLoadGame()))
+	if ((TheGameState && TheGameState->isInLoadGame()))
 		return;
 	const auto* data = getExperienceLevelCreateModuleData();
 	if (!data->m_multiplayerOnly || isMultiplayer())
@@ -873,7 +870,7 @@ void LevelUpUpgrade::loadPostProcess() { UpgradeModule::loadPostProcess(); }
 
 void LevelUpUpgrade::upgradeImplementation()
 {
-	if (isAlreadyUpgraded() || !RetailFileLayers::enabled() || (TheGameState && TheGameState->isInLoadGame()))
+	if (isAlreadyUpgraded() || (TheGameState && TheGameState->isInLoadGame()))
 		return;
 	setUpgradeExecuted(TRUE);
 	if (s_grantingLevelUpgrades == getObject())
@@ -951,8 +948,6 @@ void LevelGrantSpecialPower::loadPostProcess() { SpecialAbilityUpdate::loadPostP
 void LevelGrantSpecialPower::triggerAbilityEffect()
 {
 	SpecialAbilityUpdate::triggerAbilityEffect();
-	if (!RetailFileLayers::enabled())
-		return;
 
 	const auto* data = getLevelGrantSpecialPowerModuleData();
 	Object* source = getObject();

@@ -8,7 +8,6 @@
 #include "Common/INIException.h"
 #include "Common/BuildAssistant.h"
 #include "Common/MessageStream.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/SpecialPower.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
@@ -1943,7 +1942,7 @@ Bool CommandButton::canUseRetailToggle(const Object* object, Int state) const
 
 const CommandButton* CommandButton::resolveRetailToggleButton(const Object* obj) const
 {
-	if (!RetailFileLayers::enabled() || m_command != GUI_COMMAND_SPECIAL_POWER_TOGGLE ||
+	if (m_command != GUI_COMMAND_SPECIAL_POWER_TOGGLE ||
 		m_toggleButtonName.isEmpty() || !obj)
 		return this;
 	const CommandButton* toggleBtn = TheRetailCommandCatalog

@@ -31,7 +31,6 @@
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
 #include "Common/KindOf.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/TunnelTracker.h"
 #include "Common/Xfer.h"
 
@@ -460,7 +459,7 @@ void TunnelTracker::loadPostProcess()
 		// push on the back of the contain list
 		addToContainList( obj );
 
-		if (RetailFileLayers::enabled() && !obj->testStatus(OBJECT_STATUS_ENCLOSED))
+		if (!obj->testStatus(OBJECT_STATUS_ENCLOSED))
 			continue;
 
 		// Crap.  This is in OpenContain as a fix, but not here.

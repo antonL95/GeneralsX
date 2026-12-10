@@ -50,7 +50,6 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeContain.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 
 #include <limits>
@@ -269,7 +268,6 @@ Pathfinder::WallRemovalBatch::~WallRemovalBatch()
 
 void Pathfinder::addWallPiece(Object *wallPiece)
 {
-	if (RetailFileLayers::enabled())
 	{
 		if (!isRetailWalkableWall(wallPiece))
 			return;
@@ -298,7 +296,6 @@ void Pathfinder::removeWallPiece(Object *wallPiece)
   if( wallPiece == nullptr )
 		return;
 
-	if (RetailFileLayers::enabled())
 	{
 		const ObjectID id = wallPiece->getID();
 		const auto pos = std::lower_bound(m_retailWallPieces.begin(), m_retailWallPieces.end(), id);
@@ -368,7 +365,6 @@ Real Pathfinder::getWallHeightAt(const Coord3D& position)
 {
 	Bool found = FALSE;
 	Real height = m_wallHeight;
-	if (RetailFileLayers::enabled())
 	{
 		ICoord2D cellIndex;
 		if (!m_layers[LAYER_WALL].isUnused() && !worldToCell(&position, &cellIndex))
@@ -422,16 +418,13 @@ Bool Pathfinder::getScalableWallHeightAt(const Coord3D& position, Real& height)
 
 Bool Pathfinder::isPointOnWall(const Coord3D *pos)
 {
-	if (RetailFileLayers::enabled() ? m_retailWallPieces.empty() : m_numWallPieces == 0) return false;
-	if (RetailFileLayers::enabled())
+	if (m_retailWallPieces.empty()) return false;
+	for (ObjectID id : m_retailWallPieces)
 	{
-		for (ObjectID id : m_retailWallPieces)
-		{
-			const Object* wall = TheGameLogic->findObjectByID(id);
-			const auto* authored = wall ? RetailWallMesh::forObject(*wall) : nullptr;
-			if (authored && !authored->wall.empty() && RetailWallMesh::contains(*authored, *pos))
-				return true;
-		}
+		const Object* wall = TheGameLogic->findObjectByID(id);
+		const auto* authored = wall ? RetailWallMesh::forObject(*wall) : nullptr;
+		if (authored && !authored->wall.empty() && RetailWallMesh::contains(*authored, *pos))
+			return true;
 	}
 	if (m_layers[LAYER_WALL].isUnused()) return false;
 	PathfindLayerEnum layer = (PathfindLayerEnum)LAYER_WALL;
@@ -673,7 +666,7 @@ void Pathfinder::classifyFence( Object *obj, Bool insert )
 
 Object* Pathfinder::detachRetailFootprintForTransform(Thing* thing)
 {
-	if (!RetailFileLayers::enabled() || !TheAI || (TheGameState && TheGameState->isInLoadGame()))
+	if (!TheAI || (TheGameState && TheGameState->isInLoadGame()))
 		return nullptr;
 	Object* obj = AsObject(thing);
 	Pathfinder* pathfinder = TheAI->pathfinder();
@@ -786,29 +779,28 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 {
 	if (m_map == nullptr)
 		return;
-	const Bool retail = RetailFileLayers::enabled();
-	if (retail && !insert)
+	if (!insert)
 		m_retailTrackedFootprints.erase(obj->getID());
-	if (insert && obj->getStatusBits().test(OBJECT_STATUS_MASKED) && ModuleFactory::registersRotwkModules())
+	if (insert && obj->getStatusBits().test(OBJECT_STATUS_MASKED))
 	{
 		const auto* castle = static_cast<const CastleBehavior*>(obj->findUpdateModule(NAMEKEY("CastleBehavior")));
 		if (castle && castle->isUnpacked())
 			return;
 	}
-	if (updateWalls && retail && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
+	if (updateWalls && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL))
 	{
 		if (insert)
 			addWallPiece(obj);
 		else if (obj->isDestroyed() || obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_CAN_NOT_WALK_ON))
 			removeWallPiece(obj);
 	}
-	if (insert && retail && obj->isEffectivelyDead() && !isInactiveAuthoredWall(obj) &&
+	if (insert && obj->isEffectivelyDead() && !isInactiveAuthoredWall(obj) &&
 		!obj->testStatus(OBJECT_STATUS_BOOKENDING) &&
 		(obj->isKindOf(KINDOF_WALL_SEGMENT) || obj->isKindOf(KINDOF_WALL_GATE) ||
 		 obj->isKindOf(KINDOF_WALL_HUB) || obj->isKindOf(KINDOF_DEFENSIVE_WALL) ||
 		 obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 		return;
-	const auto* authored = retail && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) &&
+	const auto* authored = obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) &&
 		!obj->testStatus(OBJECT_STATUS_BOOKENDING) ? RetailWallMesh::forObject(*obj) : nullptr;
 	if (authored && !authored->wall.empty())
 	{
@@ -861,7 +853,7 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 	{
 		if (!obj->isKindOf(KINDOF_DEFENSIVE_WALL))
 		{
-			if (retail && insert)
+			if (insert)
 				m_retailTrackedFootprints.insert(obj->getID());
 			classifyFence(obj, insert);
 			return;
@@ -878,23 +870,15 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 
 		removeUnitFromPathfindMap(obj);
 		if (updateWalls && obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)) {
-			const Bool checkFalling = retail
-				? !obj->isDestroyed() && obj->isEffectivelyDead() && !isInactiveAuthoredWall(obj) && !(TheGameState && TheGameState->isInLoadGame())
-				: !m_layers[LAYER_WALL].isUnused();
+			const Bool checkFalling = !obj->isDestroyed() && obj->isEffectivelyDead() && !isInactiveAuthoredWall(obj) && !(TheGameState && TheGameState->isInLoadGame());
 			if (checkFalling) {
-				Int i;
 				ObjectID curID = obj->getID();
-				for (i=0; !retail && i<m_numWallPieces; i++) {
-					if (curID == m_wallPieces[i]) {
-						m_wallPieces[i]=INVALID_ID;
-					}
-				}
 				// Kill anybody on the wall.
 				Object *obj;
 				for (obj = TheGameLogic->getFirstObject(); obj; obj=obj->getNextObject()) {
 					if (obj->getLayer() == LAYER_WALL) {
 						if (m_layers[LAYER_WALL].isPointOnWall(&curID, 1, obj->getPosition()) &&
-							(!retail || !isPointOnWall(obj->getPosition())))
+							(!isPointOnWall(obj->getPosition())))
 						{
 							// The object fell off the wall.
 							// Destroy it.
@@ -908,8 +892,6 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 					}
 				}
 				// recalc the wall.
-				if (!retail)
-					m_layers[LAYER_WALL].classifyWallCells(m_wallPieces, m_numWallPieces);
 			}
 		}
 	}
@@ -922,11 +904,11 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 	if (obj->getGeometryInfo().getIsSmall())
 	{
 		const ThingTemplate* definition = obj->getTemplate();
-		if (!retail || definition->getRotWKObjectData().additionalGeometries.empty() ||
+		if (definition->getRotWKObjectData().additionalGeometries.empty() ||
 			definition->getTemplateGeometryInfo().getIsSmall())
 			return;
 	}
-	if (retail && insert)
+	if (insert)
 		m_retailTrackedFootprints.insert(obj->getID());
 
 	if (obj->getHeightAboveTerrain() > PATHFIND_CELL_SIZE_F && ( ! obj->isKindOf( KINDOF_BLAST_CRATER ) ) )
@@ -934,7 +916,7 @@ void Pathfinder::classifyObjectFootprint( Object *obj, Bool insert, Bool updateW
 		return; // Don't add bounds that are up in the air.... unless a blast crater wants to do just that
 	}
 	internal_classifyObjectFootprint(obj, insert);
-	if (!insert && obj->isEffectivelyDead() && RetailFileLayers::enabled())
+	if (!insert && obj->isEffectivelyDead())
 		noteRetailRouteOpening();
 }
 
@@ -966,7 +948,7 @@ void Pathfinder::internal_classifyObjectFootprint( Object *obj, Bool insert )
 	cellBounds.hi = cellBounds.lo;
 
 	std::vector<GeometryUpgrade::CollisionPart> parts;
-	if (RetailFileLayers::enabled() && GeometryUpgrade::collectCollisionParts(*obj, parts, TRUE))
+	if (GeometryUpgrade::collectCollisionParts(*obj, parts, TRUE))
 	{
 		m_zoneManager.markZonesDirty();
 		const Real angle = obj->getOrientation();
@@ -1256,20 +1238,13 @@ void Pathfinder::newMap()
 				m_layers[i].allocateCells(&m_extent);
 			}
 		}
-		if (!RetailFileLayers::enabled() && m_numWallPieces > 0) {
-			m_layers[LAYER_WALL].init(nullptr, LAYER_WALL);
-			m_layers[LAYER_WALL].allocateCellsForWallLayer(&m_extent, m_wallPieces, m_numWallPieces);
-		}
 	}
-	if (RetailFileLayers::enabled())
-	{
-		m_retailWallPieces.clear();
-		for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-			if (isRetailWalkableWall(obj))
-				m_retailWallPieces.push_back(obj->getID());
-		std::sort(m_retailWallPieces.begin(), m_retailWallPieces.end());
-		m_layers[LAYER_WALL].rebuildWallCells(m_extent, m_retailWallPieces);
-	}
+	m_retailWallPieces.clear();
+	for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		if (isRetailWalkableWall(obj))
+			m_retailWallPieces.push_back(obj->getID());
+	std::sort(m_retailWallPieces.begin(), m_retailWallPieces.end());
+	m_layers[LAYER_WALL].rebuildWallCells(m_extent, m_retailWallPieces);
 	classifyMap();
 	// Add existing objects.
 	Object *obj;
@@ -1289,14 +1264,13 @@ void Pathfinder::classifyMap()
 	m_retailTrackedFootprints.clear();
 
 	Int i, j;
-	const Bool retail = RetailFileLayers::enabled();
 	// for now, sample cell corners and classify cell accordingly
 	for( j=m_extent.lo.y; j<=m_extent.hi.y; j++ )
 	{
 		for( i=m_extent.lo.x; i<=m_extent.hi.x; i++ )
 		{
 			PathfindCell& cell = m_map[i][j];
-			if (retail && cell.getType() == PathfindCell::CELL_OBSTACLE)
+			if (cell.getType() == PathfindCell::CELL_OBSTACLE)
 				cell.clearObstruction();
 			classifyMapCell(i, j, &cell);
 		}
@@ -1357,9 +1331,6 @@ void Pathfinder::classifyMap()
 			m_layers[i].classifyCells();
 		}
 	}
-	if (!retail && !m_layers[LAYER_WALL].isUnused()) {
-		m_layers[LAYER_WALL].classifyWallCells(m_wallPieces, m_numWallPieces);
-	}
 	m_zoneManager.calculateZones(m_map, m_layers, m_extent);
 }
 
@@ -1370,12 +1341,9 @@ void Pathfinder::classifyMap()
 void Pathfinder::forceMapRecalculation()
 {
 	classifyMap();
-	if (RetailFileLayers::enabled())
-	{
-		for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-			classifyObjectFootprint(obj, TRUE);
-		m_zoneManager.calculateZones(m_map, m_layers, m_extent);
-	}
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		classifyObjectFootprint(obj, TRUE);
+	m_zoneManager.calculateZones(m_map, m_layers, m_extent);
 }
 
 /**
@@ -1674,7 +1642,7 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
 
 static Bool isSameHorde(const Object* obj, const Object* unit)
 {
-	if (!obj || !unit || !RetailFileLayers::enabled())
+	if (!obj || !unit)
 		return FALSE;
 	const Object* horde = HordeContain::get(obj) ? obj : obj->getContainedBy();
 	return horde && HordeContain::get(horde) && (unit == horde || unit->getContainedBy() == horde);
@@ -4973,7 +4941,7 @@ Bool Pathfinder::clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet,
 Bool Pathfinder::canReachZoneThroughPortals(const LocomotorSet& locomotorSet,
 	const Object* obj, const Coord3D* from, const Coord3D* to)
 {
-	if (!obj || !from || !to || !RetailFileLayers::enabled())
+	if (!obj || !from || !to)
 		return FALSE;
 
 	const PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(to);
@@ -6684,7 +6652,7 @@ void Pathfinder::changeBridgeState( PathfindLayerEnum layer, Bool repaired)
 	if (m_layers[layer].isUnused()) return;
 	if (m_layers[layer].setDestroyed(!repaired)) {
 		m_zoneManager.markZonesDirty();
-		if (repaired && RetailFileLayers::enabled())
+		if (repaired)
 			noteRetailRouteOpening();
 	}
 }
@@ -6782,7 +6750,7 @@ void Pathfinder::updateGoal( Object *obj, const Coord3D *newGoalPos, PathfindLay
 		if (!cell)
 			return;
 		const ObjectID owner = cell->getGoalUnit();
-		if (RetailFileLayers::enabled() && owner != INVALID_ID && owner != obj->getID() &&
+		if (owner != INVALID_ID && owner != obj->getID() &&
 			isSameHorde(obj, TheGameLogic->findObjectByID(owner)))
 			cell->shareGoalUnit(obj->getID());
 		else
@@ -8100,8 +8068,6 @@ void Pathfinder::crc( Xfer *xfer )
 	Int obsolete1 = 0;
 	xfer->xferInt( &obsolete1 );
 
-	if (!RetailFileLayers::enabled())
-		xfer->xferUser(&m_ignoreObstacleID, sizeof(ObjectID));
 	CRCDEBUG_LOG(("m_ignoreObstacleID: %8.8X", ((XferCRC *)xfer)->getCRC()));
 
 	xfer->xferUser(m_queuedPathfindRequests, sizeof(ObjectID)*PATHFIND_QUEUE_LEN);
@@ -8111,29 +8077,18 @@ void Pathfinder::crc( Xfer *xfer )
 	xfer->xferInt(&m_queuePRTail);
 	CRCDEBUG_LOG(("m_queuePRTail: %8.8X", ((XferCRC *)xfer)->getCRC()));
 
-	if (RetailFileLayers::enabled())
 	{
 		UnsignedInt count = static_cast<UnsignedInt>(m_retailWallPieces.size());
 		xfer->xferUnsignedInt(&count);
 		for (ObjectID id : m_retailWallPieces)
 			xfer->xferObjectID(&id);
 	}
-	else
-	{
-		xfer->xferInt(&m_numWallPieces);
-		CRCDEBUG_LOG(("m_numWallPieces: %8.8X", ((XferCRC *)xfer)->getCRC()));
-
-		xfer->xferUser(m_wallPieces, sizeof(m_wallPieces));
-
-		CRCDEBUG_LOG(("m_wallPieces: %8.8X", ((XferCRC *)xfer)->getCRC()));
-	}
 
 	xfer->xferReal(&m_wallHeight);
 	CRCDEBUG_LOG(("m_wallHeight: %8.8X", ((XferCRC *)xfer)->getCRC()));
-	Int cellsAllocated = RetailFileLayers::enabled() ? 0 : m_cumulativeCellsAllocated;
+	Int cellsAllocated = 0;
 	xfer->xferInt(&cellsAllocated);
 	CRCDEBUG_LOG(("m_cumulativeCellsAllocated: %8.8X", ((XferCRC *)xfer)->getCRC()));
-	if (RetailFileLayers::enabled())
 	{
 		xfer->xferUnsignedInt(&m_retailRouteRevision);
 		xfer->xferIRegion2D(&m_logicalExtent);
@@ -8154,7 +8109,7 @@ void Pathfinder::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 9 : 1;
+	const XferVersion currentVersion = 9;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -8267,10 +8222,9 @@ void Pathfinder::xfer( Xfer *xfer )
 	}
 	if (version >= 6)
 		xfer->xferIRegion2D(&m_logicalExtent);
-	else if (RetailFileLayers::enabled() && xfer->getXferMode() == XFER_LOAD && m_isMapReady)
+	else if (xfer->getXferMode() == XFER_LOAD && m_isMapReady)
 		m_logicalExtent = currentLogicalPathfindExtent();
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 9);
+	xferRetailBlocks(xfer, version >= 9);
 }
 
 void Pathfinder::setHumanImpassable(const PolygonTrigger& area, Bool blocked)

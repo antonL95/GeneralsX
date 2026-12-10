@@ -32,7 +32,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 
 #include "Common/ModuleFactory.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/Module/DieModule.h"
@@ -69,7 +68,6 @@ public:
 
 		BehaviorModuleData::buildFieldParse(p);
 		p.add(dataFieldParse);
-		if (ModuleFactory::registersRotwkModules())
 		{
 			static const FieldParse retailFields[] =
 			{
@@ -104,7 +102,7 @@ public:
 	static Int getInterfaceMask()
 	{
 		return MODULEINTERFACE_UPGRADE | MODULEINTERFACE_DIE |
-			(RetailFileLayers::enabled() ? MODULEINTERFACE_UPDATE : 0);
+			(MODULEINTERFACE_UPDATE);
 	}
 	static Bool hasDelayedFire(const ModuleData* data);
 

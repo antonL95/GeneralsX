@@ -36,7 +36,6 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/Line2D.h"
 #include "GameClient/View.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -125,7 +124,7 @@ void View::init()
 
 	m_defaultAngle = DEG_TO_RADF(TheGlobalData->m_cameraYaw);
 	const Real cameraPitch = TheGlobalData->m_cameraPitch;
-	m_defaultPitch = RetailFileLayers::enabled() && cameraPitch == 0.0f
+	m_defaultPitch = cameraPitch == 0.0f
 		? ViewDefaultPitchRadians
 		: DEG_TO_RADF(cameraPitch);
 	m_angle = m_defaultAngle;
@@ -570,7 +569,7 @@ void View::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 2 : 1;
+	const XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -586,17 +585,14 @@ void View::xfer( Xfer *xfer )
 	xfer->xferReal( &viewPos.z );
 	lookAt( &viewPos );
 
-	if (RetailFileLayers::enabled())
+	RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
+		{"camera-area-restriction",
+			[this](Xfer *block) { block->xferAsciiString(&m_scriptCameraArea); },
+			[this] { m_scriptCameraArea.clear(); }},
+	});
+	if (xfer->getXferMode() == XFER_LOAD)
 	{
-		RetailSaveBlocks::transferSection(xfer, xfer->getXferMode() == XFER_LOAD, version >= 2, {
-			{"camera-area-restriction",
-				[this](Xfer *block) { block->xferAsciiString(&m_scriptCameraArea); },
-				[this] { m_scriptCameraArea.clear(); }},
-		});
-		if (xfer->getXferMode() == XFER_LOAD)
-		{
-			m_scriptCameraAreaPoints.clear();
-			m_scriptCameraAnchor = getPosition();
-		}
+		m_scriptCameraAreaPoints.clear();
+		m_scriptCameraAnchor = getPosition();
 	}
 }

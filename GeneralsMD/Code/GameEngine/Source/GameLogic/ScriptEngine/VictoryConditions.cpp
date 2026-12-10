@@ -42,7 +42,6 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/Radar.h"
 #include "Common/Recorder.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 
@@ -273,15 +272,10 @@ void VictoryConditions::update()
 				UnicodeString defeatedMessage;
 				defeatedMessage.format(TheGameText->fetch("GUI:PlayerHasBeenDefeated"), p->getPlayerDisplayName().str());
 				TheGameLogic->postUIMessage(defeatedMessage);
-				if (RetailFileLayers::enabled())
 				{
 					Player *viewer = rts::getObservedOrLocalPlayer_Safe();
 					if (viewer && viewer != p)
 						RetailEva::queue(viewer, areAllies(viewer, p) ? "AllyDefeated" : "EnemyDefeated");
-				}
-				else
-				{
-					TheGameLogic->playSound(AudioEventRTS("GUIMessageReceived"));
 				}
 			}
 
@@ -303,7 +297,7 @@ void VictoryConditions::update()
 		}
 	}
 
-	if (RetailFileLayers::enabled() && !TheScriptEngine->isGameEnding() &&
+	if (!TheScriptEngine->isGameEnding() &&
 		m_singleAllianceRemaining && m_endFrame == TheGameLogic->getFrame())
 	{
 		if (TheGlobalData->m_headless)
@@ -410,35 +404,7 @@ Bool VictoryConditions::hasSinglePlayerBeenDefeated(Player *player)
 	if (!player)
 		return false;
 
-	if (RetailFileLayers::enabled())
-		return player->isPlayerDead() || !hasRetailVictoryObject(player);
-
-	KindOfMaskType mask;
-	mask.set(KINDOF_MP_COUNT_FOR_VICTORY);
-
-	if ( ISSET(NOUNITS) && ISSET(NOBUILDINGS) )
-	{
-		if ( !player->hasAnyObjects() )
-		{
-			return true;
-		}
-	}
-	else if ( ISSET(NOUNITS) )
-	{
-		if ( !player->hasAnyUnits() )
-		{
-			return true;
-		}
-	}
-	else if ( ISSET(NOBUILDINGS) )
-	{
-		if ( !player->hasAnyBuildings(mask) )
-		{
-			return true;
-		}
-	}
-
-	return false;
+	return player->isPlayerDead() || !hasRetailVictoryObject(player);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -448,7 +414,7 @@ void VictoryConditions::cachePlayerPtrs()
 		return;
 
 	m_retailSandbox = false;
-	if (RetailFileLayers::enabled() && TheGameLogic->isSimulatingSkirmishGame() && TheGameInfo)
+	if (TheGameLogic->isSimulatingSkirmishGame() && TheGameInfo)
 	{
 		const Int localSlot = TheGameInfo->getLocalSlotNum();
 		Bool solo = localSlot >= 0 && localSlot < MAX_SLOTS;

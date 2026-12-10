@@ -48,7 +48,6 @@
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
 #include "Common/Registry.h"
-#include "Common/RetailFileLayers.h"
 #include "W3DDevice/GameClient/W3DFileSystem.h"
 
 // GeneralsX @bugfix BenderAI 13/02/2026AI - io.h is Windows-specific, use unistd.h on Linux
@@ -175,7 +174,7 @@ char const * GameFileClass::Set_Name( char const *filename )
 
 
 	const char* extension = strrchr(filename, '.');
-	if (RetailFileLayers::enabled() && extension && (stricmp(extension, ".jpg") == 0 || stricmp(extension, ".png") == 0))
+	if (extension && (stricmp(extension, ".jpg") == 0 || stricmp(extension, ".png") == 0))
 	{
 		auto path = makeBfmeJpegPath(filename);
 		m_fileExists = !path.empty() && path.size() < ARRAY_SIZE(m_filePath) &&
@@ -186,7 +185,7 @@ char const * GameFileClass::Set_Name( char const *filename )
 	}
 
 	GameFileType fileType = getFileType(filename);
-	if (RetailFileLayers::enabled() && isImageFileType(fileType) && strpbrk(filename, "/\\") && TheFileSystem->doesFileExist(filename))
+	if (isImageFileType(fileType) && strpbrk(filename, "/\\") && TheFileSystem->doesFileExist(filename))
 	{
 		strlcpy(m_filePath, filename, ARRAY_SIZE(m_filePath));
 		m_fileExists = TRUE;
@@ -489,8 +488,6 @@ int GameFileClass::Size()
 //-------------------------------------------------------------------------------------------------
 int GameFileClass::Write(void const *buffer, Int len)
 {
-#ifdef RTS_DEBUG
-#endif
 	return(0);
 }
 

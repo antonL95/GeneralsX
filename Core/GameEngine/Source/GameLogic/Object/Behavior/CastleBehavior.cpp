@@ -14,7 +14,6 @@
 #include "Common/Money.h"
 #include "Common/INIAudit.h"
 #include "Common/Player.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/PlayerList.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -309,7 +308,7 @@ Bool CastleBehavior::isOwnedMemberTemplate(const ThingTemplate& type) const
 
 void CastleBehavior::onObjectTeamChanged(Object* object, Team* team)
 {
-	if (!object || !team || !RetailFileLayers::enabled() || !object->areModulesReady())
+	if (!object || !team || !object->areModulesReady())
 		return;
 	if (CastleBehavior* castle = find(object))
 	{

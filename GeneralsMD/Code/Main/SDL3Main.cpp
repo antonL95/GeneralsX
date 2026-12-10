@@ -48,7 +48,6 @@
 #include "Common/GameEngine.h"
 #include "Common/GameMemory.h"
 #include "Common/Debug.h"
-#include "Common/RetailFileLayers.h"
 #include "GameLogic/LuaScriptEngine.h"
 #include "Common/version.h"  // GeneralsX @bugfix BenderAI 14/02/2026 Version class + TheVersion extern
 #include "SDL3GameEngine.h"
@@ -83,8 +82,6 @@ SDL_MetalView TheSDL3MetalView = nullptr;
 // GameText.cpp uses these paths to load CSF and STR files (game localization)
 // Format %s is replaced with language code in GameTextManager::init()
 // GeneralsX @bugfix BenderAI 13/02/2026 - Fix case-sensitivity on Linux (generals.csf vs Generals.csf)
-const Char *g_csfFile = "data/%s/generals.csf";  ///< CSF file path (lowercase for Linux compatibility)
-const Char *g_strFile = "data/Generals.str";     ///< STR file path
 
 // Extern declarations (from GameMain.cpp)
 extern Int GameMain();
@@ -315,9 +312,7 @@ int main(int argc, char* argv[])
 #else
 		const bool layerWindow = false;
 #endif
-		const char *title = RetailFileLayers::enabled()
-			? "The Lord of the Rings(tm), The Battle for Middle-earth(tm) II, The Rise of the Witch-king(tm)"
-			: "Command & Conquer Generals: Zero Hour";
+		const char *title = "The Lord of the Rings(tm), The Battle for Middle-earth(tm) II, The Rise of the Witch-king(tm)";
 		TheSDL3Window = SDL_CreateWindow(
 			title,
 			1024, 768,  // Default resolution

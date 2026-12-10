@@ -37,7 +37,6 @@
 #include "Common/GameUtility.h"
 #include "Common/LatchRestore.h"
 #include "Common/MessageStream.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "Common/PerfTimer.h"
@@ -6077,8 +6076,6 @@ Int ScriptEngine::getRetailUnitReferenceScope() const
 
 const NamedRequest* ScriptEngine::findRetailUnitReference(const AsciiString& name) const
 {
-	if (!RetailFileLayers::enabled())
-		return nullptr;
 	const auto& references = m_retailUnitReferences[getRetailUnitReferenceScope()];
 	for (const auto& entry : references)
 	{
@@ -6091,7 +6088,7 @@ const NamedRequest* ScriptEngine::findRetailUnitReference(const AsciiString& nam
 void ScriptEngine::setRetailUnitReference(const AsciiString& name, Object* object)
 {
 	const ObjectID objectID = object ? object->getID() : INVALID_ID;
-	if (!RetailFileLayers::enabled() || name.isEmpty())
+	if (name.isEmpty())
 		return;
 
 	auto& references = m_retailUnitReferences[getRetailUnitReferenceScope()];
@@ -6136,7 +6133,7 @@ void ScriptEngine::runScript(const AsciiString& scriptName, Team *pThisTeam)
 	LatchRestore<TeamID> latch(m_callingTeamID, teamIDOf(pThisTeam));
 
 	m_conditionTeamID = TEAM_ID_INVALID;
-	m_currentPlayer = RetailFileLayers::enabled() ? savPlayer : nullptr;
+	m_currentPlayer = savPlayer;
 	if (pThisTeam) {
 		m_currentPlayer = pThisTeam->getControllingPlayer();
 	}
@@ -6643,7 +6640,7 @@ const AttackPriorityInfo *ScriptEngine::getAttackInfo(const AsciiString& name)
 {
 	if (const AttackPriorityInfo* info = findAttackInfo(name, FALSE))
 		return info;
-	if (RetailFileLayers::enabled() && TheAI)
+	if (TheAI)
 	{
 		const auto& definitions = TheAI->getAiData()->m_attackPriorityDefinitions;
 		const auto found = definitions.find(name);
@@ -7217,7 +7214,7 @@ void ScriptEngine::friend_executeAction( ScriptAction *pActionHead, Team *pThisT
 {
 	LatchRestore<TeamID> latch(m_callingTeamID, teamIDOf(pThisTeam));
 	Player *pSavPlayer = m_currentPlayer;
-	m_currentPlayer = RetailFileLayers::enabled() ? pSavPlayer : nullptr;
+	m_currentPlayer = pSavPlayer;
 	if (pThisTeam) {
 		m_currentPlayer = pThisTeam->getControllingPlayer();
 	}
@@ -7285,8 +7282,6 @@ void ScriptEngine::removeObjectIDFromCache( ObjectID deadID )
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
 		if (deadID == it->second) {
 			it->second = INVALID_ID;
-			if (!RetailFileLayers::enabled())
-				break;
 		}
 	}
 }
@@ -7344,21 +7339,15 @@ void ScriptEngine::transferObjectName( const AsciiString& unitName, Object *pNew
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::notifyOfObjectDestruction( Object *pDeadObject, ObjectID deadID )
 {
-	if (RetailFileLayers::enabled())
+	for (auto& references : m_retailUnitReferences)
 	{
-		for (auto& references : m_retailUnitReferences)
+		for (auto& entry : references)
 		{
-			for (auto& entry : references)
-			{
-				if (entry.second == deadID)
-					entry.second = INVALID_ID;
-			}
+			if (entry.second == deadID)
+				entry.second = INVALID_ID;
 		}
 	}
-	if (RetailFileLayers::enabled() || !pDeadObject->getName().isEmpty())
-	{
-		removeObjectIDFromCache(deadID);
-	}
+	removeObjectIDFromCache(deadID);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -8101,9 +8090,6 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 		} else if (team) {
 			m_currentPlayer = team->getControllingPlayer();
 		}
-		if (m_currentPlayer && !m_currentPlayer->isSkirmishAIPlayer() && !RetailFileLayers::enabled()) {
-			m_currentPlayer = nullptr;
-		}
 
 		AIUpdateInterface *ai = obj ? obj->getAIUpdateInterface() : nullptr;
 		AIGroupPtr aigroup = (team ? TheAI->createGroup() : nullptr);
@@ -8629,8 +8615,7 @@ void ScriptEngine::AdjustDebugVariableData(const AsciiString& variableName, Int 
 // ------------------------------------------------------------------------------------------------
 void ScriptEngine::crc( Xfer *xfer )
 {
-	if (RetailFileLayers::enabled())
-		xferRetailUnitReferences(xfer);
+	xferRetailUnitReferences(xfer);
 	if (TheScriptConditions->hasTransportStatuses())
 		TheScriptConditions->xferTransportStatuses(xfer);
 }
@@ -8977,7 +8962,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 
 	// version
 	const XferVersion stockVersion = 5;
-	const XferVersion currentVersion = RetailFileLayers::enabled() ? 9 : stockVersion;
+	const XferVersion currentVersion = 9;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -9466,8 +9451,7 @@ void ScriptEngine::xfer( Xfer *xfer )
 		m_sampledCameraPosition.zero();
 	}
 
-	if (RetailFileLayers::enabled())
-		xferRetailBlocks(xfer, version >= 9);
+	xferRetailBlocks(xfer, version >= 9);
 
 	if( xfer->getXferMode() == XFER_LOAD ) {
 		// We are doing a load.  If there is no fade active, do a black fade in to start.

@@ -36,7 +36,6 @@
 #include "Common/MiscAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/RetailFileLayers.h"
 #include "Common/ThingTemplate.h"
 
 #include "GameLogic/Damage.h"
@@ -711,7 +710,7 @@ GameMessageDisposition SelectionTranslator::onMouseLeftDoubleClick(MAYBE_UNUSED 
 GameMessageDisposition SelectionTranslator::onMouseoverDrawableHint(MAYBE_UNUSED const GameMessage *msg)
 {
 	const CommandButton *command = TheInGameUI->getGUICommand();
-	if (RetailFileLayers::enabled() && command && command->getSpecialPowerTemplate() &&
+	if (command && command->getSpecialPowerTemplate() &&
 		BitIsSet(command->getOptions(), COMMAND_OPTION_NEED_TARGET))
 		return KEEP_MESSAGE;
 
@@ -735,33 +734,6 @@ GameMessageDisposition SelectionTranslator::onMouseoverDrawableHint(MAYBE_UNUSED
 	}
 
 	TheInGameUI->createMouseoverHint(msg);
-	if (RetailFileLayers::enabled())
-		return DESTROY_MESSAGE;
-	Bool ignoreCommand = FALSE;
-	if( command )
-	{
-		if( command->getCommandType() == GUI_COMMAND_ATTACK_MOVE ||
-				command->getCommandType() == GUI_COMMAND_GUARD ||
-				command->getCommandType() == GUI_COMMAND_GUARD_WITHOUT_PURSUIT ||
-				command->getCommandType() == GUI_COMMAND_GUARD_FLYING_UNITS_ONLY )
-		{
-			//These GUI commands can take care of themselves -- don't let
-			//the selection translator meddle.
-			ignoreCommand = TRUE;
-		}
-	}
-	if( !ignoreCommand && !draw->getTemplate()->isKindOf( KINDOF_SHRUBBERY ) )
-	{
-		if( CanSelectDrawable( draw, FALSE ) )
-		{
-			TheMouse->setCursor(Mouse::SELECTING);
-		}
-		else
-		{
-			TheMouse->setCursor( Mouse::ARROW );
-		}
-	}
-
 	return DESTROY_MESSAGE;
 }
 
@@ -996,7 +968,7 @@ GameMessageDisposition SelectionTranslator::onMouseLeftClick(MAYBE_UNUSED const 
 			}
 		}
 
-		if (RetailFileLayers::enabled() && isPoint && newDrawablesSelected == 1)
+		if (isPoint && newDrawablesSelected == 1)
 		{
 			newMsg->appendBooleanArgument(TRUE);
 		}
@@ -1151,11 +1123,7 @@ GameMessageDisposition SelectionTranslator::onRawMouseRightButtonUp(MAYBE_UNUSED
 			TheInGameUI->setGUICommand( nullptr );
 			TheInGameUI->setScrolling( FALSE );
 
-			if (RetailFileLayers::enabled())
-				return KEEP_MESSAGE;
-
-			//With a GUI command cancel, we want no other behavior.
-			return DESTROY_MESSAGE;
+			return KEEP_MESSAGE;
 		}
 		else
 		{
@@ -1209,9 +1177,8 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 	{
 		DEBUG_LOG(("META: select team %d",group));
 
-		const Bool retail = RetailFileLayers::enabled();
-		const UnsignedInt now = retail ? TheGameLogic->getFrame() : timeGetTime();
-		const UnsignedInt doubleTapTime = retail ? LOGICFRAMES_PER_SECOND : TheGlobalData->m_doubleClickTimeMS;
+		const UnsignedInt now = TheGameLogic->getFrame();
+		const UnsignedInt doubleTapTime = LOGICFRAMES_PER_SECOND;
 		if ( m_lastGroupSelTime == 0 )
 		{
 			m_lastGroupSelTime = now;
@@ -1238,7 +1205,7 @@ GameMessageDisposition SelectionTranslator::onMetaSelectTeam(MAYBE_UNUSED const 
 					{
 						// if there's someone in the group, center the camera on them.
 						performSelection = !TheInGameUI->areAllObjectsSelected( objlist );
-						if (!retail || !performSelection)
+						if (!performSelection)
 						{
 							if (const Drawable* drawable = objlist.back()->getDrawable())
 								TheTacticalView->userLookAt(drawable->getPosition());
@@ -1286,9 +1253,8 @@ GameMessageDisposition SelectionTranslator::onMetaAddTeam(MAYBE_UNUSED const Gam
 	{
 		DEBUG_LOG(("META: select team %d",group));
 
-		const Bool retail = RetailFileLayers::enabled();
-		const UnsignedInt now = retail ? TheGameLogic->getFrame() : timeGetTime();
-		const UnsignedInt doubleTapTime = retail ? LOGICFRAMES_PER_SECOND : TheGlobalData->m_doubleClickTimeMS;
+		const UnsignedInt now = TheGameLogic->getFrame();
+		const UnsignedInt doubleTapTime = LOGICFRAMES_PER_SECOND;
 		if ( m_lastGroupSelTime == 0 )
 		{
 			m_lastGroupSelTime = now;

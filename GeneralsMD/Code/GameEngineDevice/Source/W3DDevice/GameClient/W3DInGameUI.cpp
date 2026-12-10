@@ -42,7 +42,6 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetSlider.h"
-#include "Common/RetailFileLayers.h"
 #include "GameClient/RetailWorldUI.h"
 #include "W3DDevice/GameClient/Module/W3DScriptedModelDraw.h"
 #include "GameClient/ControlBar.h"
@@ -425,9 +424,8 @@ void W3DInGameUI::update()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::reset()
 {
-	if (RetailFileLayers::enabled())
-		for (RenderObjClass*& model : m_moveHintRenderObj)
-			releaseRetailOrderModel(model);
+	for (RenderObjClass*& model : m_moveHintRenderObj)
+		releaseRetailOrderModel(model);
 	releaseRetailOrderModel(m_retailAttackModel);
 	m_retailAttackModelChecked = FALSE;
 	m_terrainResourceIndicator = {};
@@ -452,27 +450,21 @@ void W3DInGameUI::prepareDraw()
 	if (TheGlobalData->m_headless)
 		return;
 
-	if (RetailFileLayers::enabled())
-	{
-		createMoveHintModels();
-		createAttackHintModel();
-		m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
-			getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
-	}
+	createMoveHintModels();
+	createAttackHintModel();
+	m_terrainResourceIndicator = findTerrainResourceIndicator(*TheTacticalView, m_pendingPlaceType,
+		getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr);
 
 	updateMoveHints();
 	updateAttackHint();
 	updatePlaceAngle();
-	if (RetailFileLayers::enabled())
-	{
-		if (TheGameLogic->getDrawIconUI())
-			RetailWorldUI::updateSelection(m_selectionDecals);
-		else
-			m_selectionDecals.clear();
-		RetailWorldUI::updateFormationPreview(m_formationPreviewDecals, m_formationRelease);
-		W3DScriptedModelDraw::updatePlacementDecal(m_pendingPlaceType ? m_placeIcon[0] : nullptr, m_placementDecal);
-		updateTerrainResourceDecal(m_terrainResourceIndicator, m_terrainResourceDecal);
-	}
+	if (TheGameLogic->getDrawIconUI())
+		RetailWorldUI::updateSelection(m_selectionDecals);
+	else
+		m_selectionDecals.clear();
+	RetailWorldUI::updateFormationPreview(m_formationPreviewDecals, m_formationRelease);
+	W3DScriptedModelDraw::updatePlacementDecal(m_pendingPlaceType ? m_placeIcon[0] : nullptr, m_placementDecal);
+	updateTerrainResourceDecal(m_terrainResourceIndicator, m_terrainResourceDecal);
 }
 
 void W3DInGameUI::finishDraw()
@@ -506,7 +498,7 @@ void W3DInGameUI::draw()
 			// draw attack hints
 			drawAttackHints( view );
 
-			if (view == TheTacticalView && RetailFileLayers::enabled())
+			if (view == TheTacticalView)
 			{
 				if (TheGameLogic->getDrawIconUI() && m_isDragSelecting)
 					RetailWorldUI::drawDragSelection(*view, m_dragSelectRegion);
@@ -548,8 +540,8 @@ void W3DInGameUI::draw()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::drawSelectionRegion()
 {
-	const Real width = RetailFileLayers::enabled() ? 1.0f : 2.0f;
-	const Color color = RetailFileLayers::enabled() ? GameMakeColor(204, 178, 87, 180) : 0x9933FF33;
+	const Real width = 1.0f;
+	const Color color = GameMakeColor(204, 178, 87, 180);
 
 	TheDisplay->drawOpenRect( m_dragSelectRegion.lo.x,
 														m_dragSelectRegion.lo.y,
@@ -566,27 +558,20 @@ void W3DInGameUI::drawSelectionRegion()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::createMoveHintModels()
 {
-	if (RetailFileLayers::enabled())
+	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
 	{
-		for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
+		RenderObjClass*& model = m_moveHintRenderObj[i];
+		if (!isMoveHintShown(i))
 		{
-			RenderObjClass*& model = m_moveHintRenderObj[i];
-			if (!isMoveHintShown(i))
-			{
-				continue;
-			}
-			if (!model)
-				model = createRetailOrderModel("MoveHint");
+			continue;
 		}
-		return;
+		if (!model)
+			model = createRetailOrderModel("MoveHint");
 	}
 }
 
 void W3DInGameUI::drawMoveHints( View *view )
 {
-	if (!RetailFileLayers::enabled())
-		return;
-
 	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
 	{
 		const auto& hint = m_moveHint[i];
@@ -610,135 +595,17 @@ Bool W3DInGameUI::isAttackHintOnGround() const
 
 void W3DInGameUI::updateMoveHints()
 {
-	if (RetailFileLayers::enabled())
+	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
 	{
-		for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
-		{
-			RenderObjClass* model = m_moveHintRenderObj[i];
-			if (!model)
-				continue;
-			if (isMoveHintShown(i))
-				showRetailOrderModel(*model, m_moveHint[i].pos);
-			else
-				model->Remove();
-		}
-		return;
-	}
-
-	Int i;
-//	Real width = 1.0f;
-//	UnsignedInt color = 0x9933FF33;  //0xAARRGGBB
-
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-		Int elapsed = TheGameClient->getFrame() - m_moveHint[i].frame;
-
-		if( elapsed <= 40 )
-		{
-			RectClass rect;
-
-			// if this hint is not in this view ignore it
-			/// @todo write this to check if point is visible in view
-//			if( view->pointInView( &m_moveHint[ i ].pos == FALSE )
-//				continue;
-
-			// create render object and add to scene of needed
-			if( m_moveHintRenderObj[ i ] == nullptr )
-			{
-				RenderObjClass *hint;
-				HAnimClass *anim;
-
-				// create hint object
-				hint = W3DDisplay::m_assetManager->Create_Render_Obj(TheGlobalData->m_moveHintName.str());
-
-				AsciiString animName;
-				animName.format("%s.%s", TheGlobalData->m_moveHintName.str(), TheGlobalData->m_moveHintName.str());
-				anim = W3DDisplay::m_assetManager->Get_HAnim(animName.str());
-
-				// sanity
-				if( hint == nullptr )
-				{
-
-					DEBUG_CRASH(("unable to create hint"));
-					return;
-
-				}
-
-				// assign render objects to GUI data
-				m_moveHintRenderObj[ i ] = hint;
-
-				// note that 'anim' is returned from Get_HAnim with an AddRef, so we don't need to addref it again.
-				// however, we do need to release the contents of moveHintAnim (if any)
-				REF_PTR_RELEASE(m_moveHintAnim[i]);
-				m_moveHintAnim[i] = anim;
-
-			}
-
-			// show the render object if hidden
-			if( m_moveHintRenderObj[ i ]->Is_Hidden() == 1 ) {
-				m_moveHintRenderObj[ i ]->Set_Hidden( 0 );
-				// add to scene
-				W3DDisplay::m_3DScene->Add_Render_Object( m_moveHintRenderObj[ i ] );
-				if (m_moveHintAnim[i])
-					m_moveHintRenderObj[i]->Set_Animation(m_moveHintAnim[i], 0, RenderObjClass::ANIM_MODE_ONCE);
-			}
-
-			// move this hint render object to the position and align with terrain
-			Matrix3D transform;
-			PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain( 0, m_moveHint[ i ].pos, true, transform );
-
-			Real waterZ;
-			if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(m_moveHint[ i ].pos.x, m_moveHint[ i ].pos.y, &waterZ))
-			{
-				Coord3D tmp = m_moveHint[ i ].pos;
-				tmp.z = waterZ;
-				Coord3D normal;
-				normal.x = 0;
-				normal.y = 0;
-				normal.z = 1;
-				makeAlignToNormalMatrix(0, tmp, normal, transform);
-			}
-
-			m_moveHintRenderObj[ i ]->Set_Transform( transform );
-
-#if 0
-			// if there is a source then draw line from source to destination
-			Object *obj = TheGameLogic->getObject( m_moveHint[ i ].sourceID );
-			if( obj )
-			{
-				Drawable *source = obj->getDrawable();
-
-				if( source )
-				{
-					Coord3D pos;
-					ICoord2D start, end;
-
-					// project start and end point to screen point
-					source->getPosition( &pos );
-					view->worldToScreen( &pos, &start );
-					view->worldToScreen( &hintPos, &end );
-
-					// draw the line
-					TheDisplay->drawLine( start.x, start.y, end.x, end.y, width, color );
-
-				}
-			}
-#endif
-
-		}
+		RenderObjClass* model = m_moveHintRenderObj[i];
+		if (!model)
+			continue;
+		if (isMoveHintShown(i))
+			showRetailOrderModel(*model, m_moveHint[i].pos);
 		else
-		{
-
-			// hide hint marker
-			if( m_moveHintRenderObj[ i ] )
-				if( m_moveHintRenderObj[ i ]->Is_Hidden() == 0 ) {
-					m_moveHintRenderObj[ i ]->Set_Hidden( 1 );
-					W3DDisplay::m_3DScene->Remove_Render_Object( m_moveHintRenderObj[ i ] );
-				}
-
-		}
-
+			model->Remove();
 	}
+	return;
 
 }
 
@@ -747,7 +614,7 @@ void W3DInGameUI::updateMoveHints()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::drawAttackHints( View *view )
 {
-	if (!RetailFileLayers::enabled() || !m_retailAttackActive)
+	if (!m_retailAttackActive)
 		return;
 	const UnsignedInt age = TheGameClient->getFrame() - m_retailAttackFrame;
 	if (age <= 32 && !(m_retailAttackModel && isAttackHintOnGround()))
@@ -768,7 +635,7 @@ void W3DInGameUI::createAttackHintModel()
 
 void W3DInGameUI::updateAttackHint()
 {
-	if (!RetailFileLayers::enabled() || !m_retailAttackActive || !m_retailAttackModel)
+	if (!m_retailAttackActive || !m_retailAttackModel)
 		return;
 	if (isAttackHintOnGround())
 		showRetailOrderModel(*m_retailAttackModel, m_retailAttackPosition);
@@ -784,7 +651,7 @@ void W3DInGameUI::updatePlaceAngle()
 //	Coord2D v, p, o;
 	//Real size = 15.0f;
 
-	if( !m_buildingPlacementAnchor && RetailFileLayers::enabled() && !isPlacementAnchored() )
+	if( !m_buildingPlacementAnchor && !isPlacementAnchored() )
 		return;
 
 	//Create the anchor & arrow if not already created!
@@ -795,8 +662,6 @@ void W3DInGameUI::updatePlaceAngle()
 		// sanity
 		if( !m_buildingPlacementAnchor )
 		{
-			if( !RetailFileLayers::enabled() )
-				DEBUG_CRASH( ("Unable to create BuildingPlacementAnchor (Locator01.w3d) -- cursor for placing buildings") );
 			return;
 		}
 	}
@@ -807,8 +672,6 @@ void W3DInGameUI::updatePlaceAngle()
 		// sanity
 		if( !m_buildingPlacementArrow )
 		{
-			if( !RetailFileLayers::enabled() )
-				DEBUG_CRASH( ("Unable to create BuildingPlacementArrow (Locator02.w3d) -- cursor for placing buildings") );
 			return;
 		}
 	}
