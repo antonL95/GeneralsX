@@ -50,7 +50,7 @@ for rate in 5; do
     printf '15 logic-audio - - 0 handle\n30 quit - - 0\n' > "$out/load$rate.txt"
     run_engine "$out/cont$rate.log" "$out/cont$rate.txt" "$out/cont$rate.crc" -file "$map"
     grep -Fx 'TEST snapshot-save frame=10 code=0' "$out/cont$rate.log"
-    grep -Fx 'TEST logic-audio shared written=1' "$out/cont$rate.log"
+    grep -E '^TEST logic-audio shared written=1 index=' "$out/cont$rate.log"
     grep -Fx 'TEST frame 30: quit' "$out/cont$rate.log"
     run_engine "$out/load$rate.log" "$out/load$rate.txt" "$out/load$rate.crc" -loadSave "audio$rate.sav"
     handle=$(grep -E '^TEST logic-audio handle=(real|logic|none)$' "$out/load$rate.log" | head -n 1 | sed 's/.*handle=//')
