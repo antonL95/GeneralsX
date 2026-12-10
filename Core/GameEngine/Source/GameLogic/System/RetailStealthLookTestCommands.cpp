@@ -3,6 +3,7 @@
 
 #if !RTS_GENERALS
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
 
 #include "Common/Player.h"
@@ -10,6 +11,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/StealthDetectorUpdate.h"
 #include "GameLogic/Object.h"
 
 namespace
@@ -54,6 +56,46 @@ void probeStealthLook(const RetailTestCommands::Context& ctx)
 		printLook("stealth-look", ctx.frame, object);
 }
 
+void scanStealthDetectors(const RetailTestCommands::Context& ctx)
+{
+	const Object* source = ctx.requireObject();
+	if (!source)
+		return;
+	const Real radius = static_cast<Real>(std::atof(ctx.argument));
+	const Coord3D* origin = source->getPosition();
+	Int scanned = 0;
+	Int found = 0;
+	for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->isDestroyed() || !object->getBehaviorModules())
+			continue;
+		const Coord3D* position = object->getPosition();
+		const Real dx = position->x - origin->x;
+		const Real dy = position->y - origin->y;
+		const Real distance = std::sqrt(dx * dx + dy * dy);
+		if (distance > radius)
+			continue;
+		++scanned;
+		if (source->getRelationship(object) == ENEMIES && !object->isEffectivelyDead() && object->isKindOf(KINDOF_SELECTABLE))
+			std::fprintf(stderr, "TEST stealth-observer %u %s id=%u owner=%d distance=%.1f camo-multiplier=%.2f\n", ctx.frame,
+				object->getTemplate()->getName().str(), object->getID(),
+				object->getControllingPlayer() ? static_cast<Int>(object->getControllingPlayer()->getPlayerIndex()) : -1,
+				distance, object->getTemplate()->getRotWKObjectData().camouflageDetectionMultiplier);
+		for (BehaviorModule** module = object->getBehaviorModules(); *module; ++module)
+		{
+			const StealthDetectorUpdate* detector = dynamic_cast<const StealthDetectorUpdate*>(*module);
+			if (!detector)
+				continue;
+			++found;
+			std::fprintf(stderr, "TEST stealth-detectors %u %s id=%u owner=%d range=%.1f distance=%.1f enabled=%d\n",
+				ctx.frame, object->getTemplate()->getName().str(), object->getID(),
+				object->getControllingPlayer() ? static_cast<Int>(object->getControllingPlayer()->getPlayerIndex()) : -1,
+				detector->getDetectionRange(), distance, detector->isSDEnabled() ? 1 : 0);
+		}
+	}
+	std::fprintf(stderr, "TEST stealth-detectors-summary %u scanned=%d detectors=%d\n", ctx.frame, scanned, found);
+}
+
 void scanStealthLook(const RetailTestCommands::Context& ctx)
 {
 	const Real radius = static_cast<Real>(std::atof(ctx.argument));
@@ -79,6 +121,7 @@ void registerRetailStealthLookTestCommands()
 #if !RTS_GENERALS
 	registerAction("stealth-look", probeStealthLook);
 	registerAction("stealth-look-scan", scanStealthLook);
+	registerAction("stealth-detectors", scanStealthDetectors);
 	registerAction("stealth-conceal", concealForPower);
 #endif
 }

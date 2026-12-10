@@ -3780,6 +3780,7 @@ AGAIN:
 					if (TheW3DPostProcess)
 					{
 						postSettings.lookupBlend = TheW3DPostProcess->lookupBlend();
+						postSettings.lookupName = TheW3DPostProcess->lookupName();
 						if (postSettings.lookupBlend > 0.0f && !TheW3DPostProcess->lookupVolumePixels().empty())
 							postSettings.lookupVolume = m_layerFrame->Ensure_Lookup_Volume(
 								TheW3DPostProcess->lookupVolumeRevision(),

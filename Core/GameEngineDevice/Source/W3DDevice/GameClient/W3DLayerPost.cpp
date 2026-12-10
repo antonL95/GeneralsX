@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
@@ -994,6 +995,12 @@ Render::TextureId W3DLayerPost::Apply(Render::TextureId scene, const W3DLayerPos
 		if (!Draw_Lookup(current, settings.lookupVolume, destination, Width, Height, settings.lookupBlend))
 			return scene;
 		current = destination;
+		static bool traced = false;
+		if (!traced && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS"))
+		{
+			std::fprintf(stderr, "[RetailFX] Drew PostFX_LookupTable Default (%s)\n", settings.lookupName ? settings.lookupName : "");
+			traced = true;
+		}
 	}
 
 	if (doBloom && Targets[Bloom0] && Targets[Bloom1])

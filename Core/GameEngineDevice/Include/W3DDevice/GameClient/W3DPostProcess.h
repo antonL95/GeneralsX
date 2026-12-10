@@ -68,6 +68,7 @@ public:
 
 	bool isPostProcessActive() const { return m_isSceneActive; }
 	Real lookupBlend() const { return m_retailLookupBlend; }
+	const char *lookupName() const { return m_retailLookupName.str(); }
 	const void *lookupVolume() const;
 	const std::vector<std::uint8_t> &lookupVolumePixels() const { return m_lookupVolumePixels; }
 	std::uint64_t lookupVolumeRevision() const { return m_lookupVolumeRevision; }

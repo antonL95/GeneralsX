@@ -616,11 +616,6 @@ bool W3DPostProcess::endSceneAndApply()
 				auto *native = DX8Wrapper::Get_Effect_Device9();
 				lookupApplied = m_nativeRetailLookup->draw(native, DX8Wrapper::Get_Effect_Texture9(m_sceneTexture),
 					m_sceneWidth, m_sceneHeight, m_retailLookupBlend);
-				if (lookupApplied && !m_tracedRetailLookup && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS"))
-				{
-					std::fprintf(stderr, "[RetailFX] Drew PostFX_LookupTable Default (%s)\n", m_retailLookupName.str());
-					m_tracedRetailLookup = true;
-				}
 			}
 			if (!lookupApplied && m_retailLookup && m_psRetailLookup)
 			{

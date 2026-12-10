@@ -37,6 +37,7 @@ struct W3DLayerPostSettings
 	bool fxaa = false;
 	bool glow = false;
 	float lookupBlend = 0.0f;
+	const char *lookupName = nullptr;
 	Render::TextureId lookupVolume;
 };
 
