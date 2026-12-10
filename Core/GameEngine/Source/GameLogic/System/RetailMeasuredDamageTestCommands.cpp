@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 #include "GameLogic/RetailTestCommands.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,12 +12,28 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
+#include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Object.h"
 
 namespace
 {
+struct HitSample
+{
+	UnsignedInt frame = 0;
+	Real amount = 0.0f;
+	Real distance = 0.0f;
+};
+
+struct ExperienceSample
+{
+	ObjectID id = INVALID_ID;
+	std::string templateName;
+	Real before = 0.0f;
+	Real after = 0.0f;
+};
+
 struct DamageSlot
 {
 	std::string targetTemplate;
@@ -30,6 +47,11 @@ struct DamageSlot
 	UnsignedInt firstHitFrame = 0;
 	Real distanceAtFirstHit = 0.0f;
 	Real hit1After = 0.0f;
+	std::vector<HitSample> hits;
+	std::string reportKey;
+	UnsignedInt orderFrame = 0;
+	std::vector<ExperienceSample> experience;
+	UnsignedInt deathFrame = 0;
 };
 
 bool s_watching = false;
@@ -136,6 +158,13 @@ void registerSlot(const RetailTestCommands::Context& ctx, bool issueAttackOrder)
 			attack->appendObjectIDArgument(bestTarget->getID());
 		}
 	}
+	for (ObjectID attackerId : slot.attackerIds)
+	{
+		const Object* attacker = TheGameLogic->findObjectByID(attackerId);
+		if (attacker && attacker->getExperienceTracker())
+			slot.experience.push_back({attackerId, attacker->getTemplate()->getName().str(),
+				attacker->getExperienceTracker()->getRetailExperience(), 0.0f});
+	}
 	s_slots.push_back(std::move(slot));
 }
 
@@ -147,6 +176,134 @@ void slotCommand(const RetailTestCommands::Context& ctx)
 void slotAttackCommand(const RetailTestCommands::Context& ctx)
 {
 	registerSlot(ctx, true);
+}
+
+void slotKeyCommand(const RetailTestCommands::Context& ctx)
+{
+	if (s_slots.empty() || !ctx.argument)
+		return;
+	s_slots.back().reportKey = ctx.argument;
+	s_slots.back().orderFrame = static_cast<UnsignedInt>(ctx.ordinal);
+}
+
+Real median(std::vector<Real> values)
+{
+	std::sort(values.begin(), values.end());
+	const std::size_t half = values.size() / 2;
+	return values.size() % 2 ? values[half] : (values[half - 1] + values[half]) * 0.5f;
+}
+
+std::string reportKeyOf(const DamageSlot& slot)
+{
+	return slot.reportKey.empty() ? slot.targetTemplate + ":" + slot.attackerTemplate : slot.reportKey;
+}
+
+template<typename Writer>
+void writeRows(const RetailTestCommands::Context& ctx, const char* label, Writer writer)
+{
+	const char* path = measuredRowsPath();
+	const std::string sid = (ctx.argument && *ctx.argument) ? std::string(ctx.argument) : s_sceneId;
+	if (path)
+	{
+		if (FILE* out = std::fopen(path, "a"))
+		{
+			writer(out, sid.c_str());
+			std::fclose(out);
+		}
+	}
+	std::fprintf(stderr, "TEST measured-%s %s slots=%zu\n", label, sid.c_str(), s_slots.size());
+	std::fflush(stderr);
+}
+
+void weaponReportCommand(const RetailTestCommands::Context& ctx)
+{
+	writeRows(ctx, "weapon", [](FILE* out, const char* sid)
+	{
+		for (const DamageSlot& slot : s_slots)
+		{
+			const std::string key = reportKeyOf(slot);
+			std::fprintf(out, "%s\tweapon-timing\t%s\thits\t%zu\n", sid, key.c_str(), slot.hits.size());
+			if (slot.hits.empty())
+				continue;
+			std::vector<Real> amounts;
+			std::vector<Real> intervals;
+			Real maxDistance = 0.0f;
+			for (std::size_t i = 0; i < slot.hits.size(); ++i)
+			{
+				amounts.push_back(slot.hits[i].amount);
+				maxDistance = std::max(maxDistance, slot.hits[i].distance);
+				if (i > 0)
+					intervals.push_back(static_cast<Real>(slot.hits[i].frame - slot.hits[i - 1].frame));
+			}
+			std::fprintf(out, "%s\tweapon-timing\t%s\tfirst_hit_frame\t%u\n", sid, key.c_str(), slot.hits.front().frame);
+			std::fprintf(out, "%s\tweapon-timing\t%s\tmax_hit_distance\t%.4g\n", sid, key.c_str(), maxDistance);
+			std::fprintf(out, "%s\tweapon-timing\t%s\tdamage_per_hit_median\t%.6g\n", sid, key.c_str(), median(amounts));
+			std::fprintf(out, "%s\tweapon-timing\t%s\tdamage_per_hit_max\t%.6g\n", sid, key.c_str(), *std::max_element(amounts.begin(), amounts.end()));
+			if (intervals.empty())
+				continue;
+			std::fprintf(out, "%s\tweapon-timing\t%s\tinterval_frames_median\t%.6g\n", sid, key.c_str(), median(intervals));
+			std::fprintf(out, "%s\tweapon-timing\t%s\tinterval_frames_min\t%.6g\n", sid, key.c_str(), *std::min_element(intervals.begin(), intervals.end()));
+		}
+	});
+}
+
+void crushReportCommand(const RetailTestCommands::Context& ctx)
+{
+	writeRows(ctx, "crush", [](FILE* out, const char* sid)
+	{
+		for (const DamageSlot& slot : s_slots)
+		{
+			const std::string key = reportKeyOf(slot);
+			const char* result = "no damage while passing";
+			if (slot.hitCount > 0)
+				result = slot.firstHitFrame < slot.orderFrame ? "not testable (attacked before the order)" : "crushed or hit while passing";
+			std::fprintf(out, "%s\tcrush\t%s\tresult\t%s\n", sid, key.c_str(), result);
+			std::fprintf(out, "%s\tcrush\t%s\ttotal_damage\t%.6g\n", sid, key.c_str(), slot.totalDamage);
+			if (slot.hitCount > 0)
+				std::fprintf(out, "%s\tcrush\t%s\tframes_after_order\t%d\n", sid, key.c_str(),
+					static_cast<Int>(slot.firstHitFrame) - static_cast<Int>(slot.orderFrame));
+		}
+	});
+}
+
+void experienceReportCommand(const RetailTestCommands::Context& ctx)
+{
+	writeRows(ctx, "xp", [](FILE* out, const char* sid)
+	{
+		for (const DamageSlot& slot : s_slots)
+		{
+			std::vector<std::string> names;
+			for (const ExperienceSample& sample : slot.experience)
+				if (std::find(names.begin(), names.end(), sample.templateName) == names.end())
+					names.push_back(sample.templateName);
+			for (const std::string& name : names)
+			{
+				const ExperienceSample* shown = nullptr;
+				std::size_t credited = 0;
+				for (const ExperienceSample& sample : slot.experience)
+				{
+					if (sample.templateName != name || slot.deathFrame == 0)
+						continue;
+					if (sample.after != sample.before)
+					{
+						++credited;
+						if (!shown || shown->after == shown->before)
+							shown = &sample;
+					}
+					else if (!shown)
+						shown = &sample;
+				}
+				if (!shown)
+					continue;
+				const std::string key = slot.targetTemplate + ":" + name;
+				std::fprintf(out, "%s\txp\t%s\txp_before\t%.6g\n", sid, key.c_str(), shown->before);
+				std::fprintf(out, "%s\txp\t%s\txp_after\t%.6g\n", sid, key.c_str(), shown->after);
+				std::fprintf(out, "%s\txp\t%s\txp_gain\t%.6g\n", sid, key.c_str(), shown->after - shown->before);
+				std::fprintf(out, "%s\txp\t%s\tobjects_credited\t%zu\n", sid, key.c_str(), credited);
+				std::fprintf(out, "%s\txp\t%s\tframe\t%u\n", sid, key.c_str(), slot.deathFrame);
+			}
+		}
+	});
 }
 
 void reportCommand(const RetailTestCommands::Context& ctx)
@@ -205,6 +362,18 @@ void runMeasuredDamageWatch(unsigned int frame)
 		if (slot.targetId == INVALID_ID)
 			continue;
 		Object* target = TheGameLogic->findObjectByID(slot.targetId);
+		const Bool dead = !target || target->isEffectivelyDead();
+		if (slot.deathFrame != 0 && frame == slot.deathFrame + 1)
+		{
+			for (ExperienceSample& sample : slot.experience)
+			{
+				const Object* attacker = TheGameLogic->findObjectByID(sample.id);
+				sample.after = attacker && attacker->getExperienceTracker()
+					? attacker->getExperienceTracker()->getRetailExperience() : sample.before;
+			}
+		}
+		if (dead && slot.deathFrame == 0)
+			slot.deathFrame = frame;
 		Real curHealth = 0.0f;
 		if (target && !target->isEffectivelyDead() && target->getBodyModule())
 		{
@@ -214,25 +383,27 @@ void runMeasuredDamageWatch(unsigned int frame)
 		}
 		if (curHealth < slot.prevHealth - 1e-4f)
 		{
-			slot.totalDamage += (slot.prevHealth - curHealth);
+			const Real amount = slot.prevHealth - curHealth;
+			slot.totalDamage += amount;
 			++slot.hitCount;
+			Real nearest = -1.0f;
+			for (ObjectID aid : slot.attackerIds)
+			{
+				Object* attacker = TheGameLogic->findObjectByID(aid);
+				if (attacker && !attacker->isEffectivelyDead() && attacker->getPosition())
+				{
+					const Real d = dist2D(*attacker->getPosition(), slot.targetPos);
+					if (nearest < 0.0f || d < nearest)
+						nearest = d;
+				}
+			}
+			slot.hits.push_back({frame, amount, std::max(nearest, 0.0f)});
 			if (slot.firstHitFrame == 0)
 			{
 				slot.firstHitFrame = frame;
 				slot.hit1After = curHealth;
-				Real bestDist = -1.0f;
-				for (ObjectID aid : slot.attackerIds)
-				{
-					Object* attacker = TheGameLogic->findObjectByID(aid);
-					if (attacker && !attacker->isEffectivelyDead() && attacker->getPosition())
-					{
-						const Real d = dist2D(*attacker->getPosition(), slot.targetPos);
-						if (bestDist < 0.0f || d < bestDist)
-							bestDist = d;
-					}
-				}
-				if (bestDist >= 0.0f)
-					slot.distanceAtFirstHit = bestDist;
+				if (nearest >= 0.0f)
+					slot.distanceAtFirstHit = nearest;
 			}
 			slot.prevHealth = curHealth;
 		}
@@ -249,5 +420,9 @@ void registerRetailMeasuredDamageTestCommands()
 	registerAction("measured-damage-slot", slotCommand);
 	registerAction("measured-damage-slot-attack", slotAttackCommand);
 	registerAction("measured-damage-report", reportCommand);
+	registerAction("measured-slot-key", slotKeyCommand);
+	registerAction("measured-weapon-report", weaponReportCommand);
+	registerAction("measured-crush-report", crushReportCommand);
+	registerAction("measured-xp-report", experienceReportCommand);
 }
 }
