@@ -41,19 +41,22 @@ void showVictory(const RetailTestCommands::Context &ctx)
 		TheScriptEngine->friend_executeAction(action);
 		deleteInstance(action);
 	}
-	GameWindow *notification = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("ControlBar.wnd:Notification"));
-	const Bool shown = !TheGlobalData->m_headless && notification &&
-		!notification->winIsHidden() && !notification->winGetParent();
-	const Bool disabled = TheInGameUI && !TheInGameUI->getInputEnabled();
-	const Bool deselected = beforeSelect > 0 && TheInGameUI && TheInGameUI->getSelectCount() == 0;
-	if (hadInput && TheInGameUI)
+	RetailTestCommands::deferAfterDrain([frame = ctx.frame, hadInput, beforeSelect, handled = type >= 0]()
 	{
-		TheInGameUI->setInputEnabled(TRUE);
-		if (TheMouse)
-			TheMouse->setVisibility(TRUE);
-	}
-	std::fprintf(stderr, "TEST script-victory frame=%u handled=%d shown=%d ending=%d disabled=%d deselected=%d\n",
-		ctx.frame, type >= 0, shown, TheScriptEngine->isGameEnding(), disabled, deselected);
+		GameWindow *notification = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("ControlBar.wnd:Notification"));
+		const Bool shown = !TheGlobalData->m_headless && notification &&
+			!notification->winIsHidden() && !notification->winGetParent();
+		const Bool disabled = TheInGameUI && !TheInGameUI->getInputEnabled();
+		const Bool deselected = beforeSelect > 0 && TheInGameUI && TheInGameUI->getSelectCount() == 0;
+		if (hadInput && TheInGameUI)
+		{
+			TheInGameUI->setInputEnabled(TRUE);
+			if (TheMouse)
+				TheMouse->setVisibility(TRUE);
+		}
+		std::fprintf(stderr, "TEST script-victory frame=%u handled=%d shown=%d ending=%d disabled=%d deselected=%d\n",
+			frame, handled, shown, TheScriptEngine->isGameEnding(), disabled, deselected);
+	});
 }
 }
 #endif
