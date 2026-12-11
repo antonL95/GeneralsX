@@ -201,6 +201,8 @@ std::string press(const char* objectName, const char* buttonName)
 	Object* object = TheScriptEngine->getUnitNamed(AsciiString(objectName));
 	if (!object || object->isEffectivelyDead())
 		return "refused:no-object";
+	if (!object->getControllingPlayer())
+		return "refused:no-player";
 	const Int slot = slotOf(TheControlBar->findCommandSet(object->getCommandSetString()), buttonName);
 	const CommandButton* button = TheControlBar->findCommandButton(AsciiString(buttonName));
 	if (!button || (slot < 0 && !(button->getCommandType() == GUI_COMMAND_SET_STANCE && StancesBehavior::find(object))))

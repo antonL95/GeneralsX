@@ -744,8 +744,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 		// record the actual damage done from this, and when it happened
 		damageInfo->out.m_actualDamageDealt = amount;
 		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
-		if (RetailTestCommands::damageObserver)
-			RetailTestCommands::damageObserver(obj, *damageInfo, alreadyHandled ? m_currentHealth : m_prevHealth);
+		if (RetailTestCommands::damageObserver && !alreadyHandled)
+			RetailTestCommands::damageObserver(obj, *damageInfo, m_prevHealth);
 
 		if (m_maxHealth > 0.0f && damageInfo->out.m_actualDamageClipped > 0.0f)
 		{
