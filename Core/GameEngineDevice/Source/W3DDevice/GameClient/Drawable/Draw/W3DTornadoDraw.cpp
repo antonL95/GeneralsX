@@ -2,6 +2,7 @@
 
 #include "Common/FramePacer.h"
 #include "GameClient/ClientTime.h"
+#include "GameClient/TornadoSpiral.h"
 #include "W3DDevice/GameClient/Module/W3DTornadoDraw.h"
 
 #include "Common/GameState.h"
@@ -111,6 +112,7 @@ void W3DTornadoDraw::doDrawModule(const Matrix3D* transformMtx)
 		return;
 
 	const UnsignedInt frame = TheGameLogic->getFrame();
+	const double renderFrame = TheFramePacer->getRenderFrame(frame);
 	const Real maxDiameter = 2.0f * radius;
 	if (m_layers.size() != count - 1)
 	{
@@ -118,12 +120,11 @@ void W3DTornadoDraw::doDrawModule(const Matrix3D* transformMtx)
 		m_layers.assign(count - 1, Layer{});
 		for (UnsignedInt i = 1; i < count; ++i)
 			m_layers[i - 1].spiralPosition = maxDiameter * static_cast<Real>(i) / static_cast<Real>(count);
-		m_lastFrame = frame;
+		m_lastRenderFrame = renderFrame;
 	}
 
-	const UnsignedInt elapsed = frame >= m_lastFrame ? frame - m_lastFrame : 0;
-	m_lastFrame = frame;
-	const double renderFrame = TheFramePacer->getRenderFrame(frame);
+	const Real elapsed = static_cast<Real>(std::clamp(renderFrame - m_lastRenderFrame, 0.0, 120.0));
+	m_lastRenderFrame = renderFrame;
 	const Real period = static_cast<Real>(std::max(decal.opacityThrobTime, 1u));
 	const Real pulse = 0.5f + 0.5f * WWMath::Sin(WWMATH_TWO_PI * ClientTime::cyclePhase(renderFrame, period));
 	const Real opacity = WWMath::Lerp(decal.opacityMin, decal.opacityMax, pulse);
@@ -150,13 +151,10 @@ void W3DTornadoDraw::doDrawModule(const Matrix3D* transformMtx)
 		Real alpha = opacity;
 		if (decal.rotationsPerMinute > 0.0f && decal.spiralAcceleration > 0.0f)
 		{
-			for (UnsignedInt step = 0; step < std::min(elapsed, 120u); ++step)
-			{
-				const Real diameter = layer.spiralPosition - decal.spiralAcceleration;
-				layer.spiralPosition = diameter - spiralDiameter * WWMath::Floor(diameter / spiralDiameter);
-				const Real phase = 1.0f - layer.spiralPosition / spiralDiameter;
-				layer.angle = WWMath::Normalize_Angle(layer.angle + decal.rotationsPerMinute * phase * phase);
-			}
+			const TornadoSpiral::State moved = TornadoSpiral::advance({layer.spiralPosition, layer.angle}, elapsed,
+				decal.spiralAcceleration, decal.rotationsPerMinute, spiralDiameter);
+			layer.spiralPosition = moved.position;
+			layer.angle = WWMath::Normalize_Angle(moved.angle);
 			const Real phase = 1.0f - layer.spiralPosition / spiralDiameter;
 			alpha = phase * phase;
 			const auto grey = static_cast<UnsignedInt>(alpha * 255.0f);
@@ -182,7 +180,7 @@ void W3DTornadoDraw::xfer(Xfer* xfer)
 	DrawModule::xfer(xfer);
 	if (version >= 2)
 	{
-		xfer->xferUnsignedInt(&m_lastFrame);
+		xfer->xferDouble(&m_lastRenderFrame);
 		UnsignedInt count = static_cast<UnsignedInt>(m_layers.size());
 		xfer->xferUnsignedInt(&count);
 		if (xfer->getXferMode() == XFER_LOAD)

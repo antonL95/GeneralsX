@@ -54,6 +54,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameClient/ClientTime.h"
 #include "GameClient/Display.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/Drawable.h"
@@ -820,7 +821,7 @@ public:
 	{
 		if (!draw || !(m_attack || m_decay || m_hold))
 			return;
-		draw->playFXTint(m_color, m_attack, m_hold, m_decay);
+		draw->playFXTint(m_color, ClientTime::clientFramesFromMs(m_attack), ClientTime::clientFramesFromMs(m_hold), ClientTime::clientFramesFromMs(m_decay));
 		if (traceRetailFXLists())
 			std::fprintf(stderr, "[Retail FXList] TintDrawable attack=%u hold=%u decay=%u rgb=(%.3f,%.3f,%.3f)\n",
 				m_attack, m_hold, m_decay, m_color.red, m_color.green, m_color.blue);

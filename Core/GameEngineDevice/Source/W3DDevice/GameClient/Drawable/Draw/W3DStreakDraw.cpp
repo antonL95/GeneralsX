@@ -158,18 +158,6 @@ void W3DStreakDraw::updateLine()
 		W3DDisplay::m_3DScene->Add_Render_Object(m_line);
 }
 
-void W3DStreakDraw::reactToTransformChange(const Matrix3D*, const Coord3D*, Real)
-{
-	if (m_points.empty())
-		return;
-
-	const Drawable* draw = getDrawable();
-	Matrix3D transform = *draw->getTransformMatrix();
-	if (!draw->isInstanceIdentity())
-		transform.postMul(*draw->getInstanceMatrix());
-	updateTrail(transform.Get_Translation());
-}
-
 void W3DStreakDraw::doDrawModule(const Matrix3D* transformMtx)
 {
 	updateTrail(transformMtx->Get_Translation());

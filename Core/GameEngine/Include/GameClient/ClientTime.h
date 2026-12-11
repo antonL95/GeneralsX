@@ -70,6 +70,31 @@ inline int periodsCrossed(double clientFrame, long long& lastPeriod, int periodC
 	return crossed;
 }
 
+struct TimedFlash
+{
+	struct Result
+	{
+		int toggles;
+		bool finished;
+	};
+
+	double start = 0.0;
+	long long period = -1;
+
+	void begin(double clientFrame)
+	{
+		start = clientFrame;
+		period = -1;
+	}
+
+	Result update(double clientFrame, int durationClientFrames, int periodClientFrames)
+	{
+		if (clientFrame - start >= static_cast<double>(durationClientFrames))
+			return {0, true};
+		return {periodsCrossed(clientFrame - start, period, periodClientFrames), false};
+	}
+};
+
 inline int flashCountForSeconds(int seconds, int clientFramesPerFlash)
 {
 	return seconds * FRAMES_PER_SECOND / std::max(1, clientFramesPerFlash);
@@ -91,6 +116,11 @@ inline float cyclePhase(double frame, float periodFrames)
 		return 0.0f;
 	const double cycles = frame / static_cast<double>(periodFrames);
 	return static_cast<float>(cycles - std::floor(cycles));
+}
+
+inline unsigned int clientFramesFromMs(unsigned int milliseconds)
+{
+	return (milliseconds * static_cast<unsigned int>(FRAMES_PER_SECOND) + 500u) / 1000u;
 }
 
 inline float logicFramesFromMs(float milliseconds)

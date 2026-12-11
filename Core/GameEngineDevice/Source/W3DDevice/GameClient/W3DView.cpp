@@ -2542,8 +2542,7 @@ Int W3DView::iterateDrawablesInRegion( IRegion2D *screenRegion,
 			{
 
 				// project the center of the drawable to the screen
-				/// @todo use a real 3D position in the drawable
-				pos = *draw->getPosition();
+				pos = draw->getRenderPosition();
 				world.X = pos.x;
 				world.Y = pos.y;
 				world.Z = pos.z;

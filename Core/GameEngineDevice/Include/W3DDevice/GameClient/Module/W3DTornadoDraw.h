@@ -58,7 +58,7 @@ private:
 		Real angle = 0.0f;
 	};
 	std::vector<Layer> m_layers;
-	UnsignedInt m_lastFrame = 0;
+	double m_lastRenderFrame = 0.0;
 	Bool m_obscured = FALSE;
 	Bool m_shadowsEnabled = TRUE;
 };

@@ -7,6 +7,7 @@
 
 #include "GameClient/ClientTime.h"
 #include "GameClient/ScriptFadeCurve.h"
+#include "GameClient/TornadoSpiral.h"
 
 namespace
 {
@@ -279,5 +280,56 @@ TEST(VisualRateTest, BushPushAsideMovesOutwardInItsFrames)
 			return pushed >= 1.0f;
 		});
 		EXPECT_NEAR(seconds, 2.0 / LOGIC_FPS, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, TintTimesInMillisecondsBecomeClientFrames)
+{
+	EXPECT_EQ(ClientTime::clientFramesFromMs(0), 0u);
+	EXPECT_EQ(ClientTime::clientFramesFromMs(100), 3u);
+	EXPECT_EQ(ClientTime::clientFramesFromMs(700), 21u);
+	EXPECT_EQ(ClientTime::clientFramesFromMs(1000), static_cast<unsigned int>(ClientTime::FRAMES_PER_SECOND));
+	EXPECT_EQ(ClientTime::clientFramesFromMs(10), 0u);
+}
+
+TEST(VisualRateTest, TornadoSpiralMovesTheSameAtAnyRenderRate)
+{
+	const float acceleration = 3.0f;
+	const float diameter = 120.0f;
+	const float rotations = 2.0f;
+	const double perRender5 = static_cast<double>(LOGIC_FPS);
+	TornadoSpiral::State reference{70.0f, 0.0f};
+	for (int i = 0; i < LOGIC_FPS * 4; ++i)
+		reference = TornadoSpiral::advance(reference, 1.0f, acceleration, rotations, diameter);
+	for (const int fps : RENDER_RATES)
+	{
+		TornadoSpiral::State state{70.0f, 0.0f};
+		const float step = static_cast<float>(perRender5 / fps);
+		for (int i = 0; i < fps * 4; ++i)
+			state = TornadoSpiral::advance(state, step, acceleration, rotations, diameter);
+		EXPECT_NEAR(state.position, reference.position, 0.05f) << fps;
+		EXPECT_NEAR(state.angle, reference.angle, std::fabs(reference.angle) * 0.1f + 0.01f) << fps;
+	}
+}
+
+TEST(VisualRateTest, RadarAttackGlowLastsFiveSecondsAtAnyRenderRate)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		ClientTime::TimedFlash glow;
+		double frame = 0.0;
+		glow.begin(ClientTime::clientFrames(frame));
+		int toggles = 0;
+		int steps = 0;
+		for (; steps < fps * 10; ++steps)
+		{
+			frame += logicRatio(fps);
+			const ClientTime::TimedFlash::Result result = glow.update(ClientTime::clientFrames(frame), 5 * ClientTime::FRAMES_PER_SECOND, 15);
+			toggles += result.toggles;
+			if (result.finished)
+				break;
+		}
+		EXPECT_NEAR(static_cast<double>(steps) / fps, 5.0, 2.0 / fps) << fps;
+		EXPECT_NEAR(toggles, 10, 1) << fps;
 	}
 }

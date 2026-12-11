@@ -1270,7 +1270,7 @@ ControlBar::ControlBar()
 		GAME_COLOR_UNDEFINED, GAME_COLOR_UNDEFINED);
 
 	m_radarAttackGlowOn = FALSE;
-	m_remainingRadarAttackGlowFrames = 0;
+	m_radarAttackGlow = ClientTime::TimedFlash();
 	m_radarAttackGlowWindow = nullptr;
 
 #if defined(RTS_DEBUG)
@@ -1605,7 +1605,7 @@ void ControlBar::reset()
 	if(m_radarAttackGlowWindow)
 		m_radarAttackGlowWindow->winEnable(TRUE);
 	m_radarAttackGlowOn = FALSE;
-	m_remainingRadarAttackGlowFrames = 0;
+	m_radarAttackGlow = ClientTime::TimedFlash();
 
 	m_displayedConstructPercent = -1.0f;
 	m_displayedOCLTimerSeconds = 0;
@@ -3766,7 +3766,7 @@ void ControlBar::triggerRadarAttackGlow()
 	if(!m_radarAttackGlowWindow)
 		return;
 	m_radarAttackGlowOn = TRUE;
-	m_remainingRadarAttackGlowFrames = 5 * BaseFps;
+	m_radarAttackGlow.begin(ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame())));
 	if(BitIsSet(m_radarAttackGlowWindow->winGetStatus(),WIN_STATUS_ENABLED) == TRUE)
 		m_radarAttackGlowWindow->winEnable(FALSE);
 }
@@ -3775,21 +3775,19 @@ void ControlBar::updateRadarAttackGlow ()
 {
 	if(!m_radarAttackGlowOn || !m_radarAttackGlowWindow)
 		return;
-	m_remainingRadarAttackGlowFrames--;
-	if(m_remainingRadarAttackGlowFrames <= 0)
+	const ClientTime::TimedFlash::Result glow = m_radarAttackGlow.update(
+		ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame())), 5 * BaseFps, RADAR_ATTACK_GLOW_NUM_TIMES);
+	if (glow.finished)
 	{
 		m_radarAttackGlowOn = FALSE;
 		m_radarAttackGlowWindow->winEnable(TRUE);
 		return;
 	}
 
-	if(m_remainingRadarAttackGlowFrames % RADAR_ATTACK_GLOW_NUM_TIMES == 0)
-	{
+	if (glow.toggles > 0)
 		m_radarAttackGlowWindow->winEnable(!BitIsSet(m_radarAttackGlowWindow->winGetStatus(),WIN_STATUS_ENABLED));
-	}
-
-
 }
+
 void ControlBar::initSpecialPowershortcutBar( Player *player)
 {
 	if (m_retailSelectionName)

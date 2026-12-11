@@ -30,6 +30,7 @@
 #pragma once
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
+#include "GameClient/ClientTime.h"
 #include "Common/AudioEventRTS.h"
 #include "Common/GameType.h"
 #include "Common/KindOf.h"
@@ -1319,7 +1320,7 @@ private:
 	ICoord2D m_controlBarBackgroundMarkerPos;
 
 	Bool m_radarAttackGlowOn;
-	Int m_remainingRadarAttackGlowFrames;
+	ClientTime::TimedFlash m_radarAttackGlow;
 	GameWindow *m_radarAttackGlowWindow;
 	const CommandButton *m_lastRetailClickButton = nullptr;
 	UnsignedInt m_lastRetailClickFrame = 0;
