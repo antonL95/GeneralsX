@@ -226,17 +226,6 @@ UnsignedInt startedCooldown(UnsignedInt readyBefore, UnsignedInt ready, Unsigned
 	return ready != readyBefore && ready > pressFrame ? ready - pressFrame : 0;
 }
 
-UnsignedInt reportedCooldown(const CooldownRecord& rec)
-{
-	if (rec.cooldown || rec.heroId == INVALID_ID || !TheGameLogic)
-		return rec.cooldown;
-	Object* hero = TheGameLogic->findObjectByID(rec.heroId);
-	if (!hero || hero->isEffectivelyDead())
-		return rec.cooldown;
-	const SpecialPowerModuleInterface* mod = hero->getSpecialPowerModule(rec.power);
-	return mod ? startedCooldown(rec.readyBefore, mod->getReadyFrame(), rec.pressFrame) : rec.cooldown;
-}
-
 void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 {
 	if (!ctx.player || !ctx.targetName || !*ctx.targetName || !ctx.argument || !*ctx.argument)
@@ -318,6 +307,22 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 	s_cooldownRecords.push_back(std::move(rec));
 }
 
+void cooldownSampleCommand(const RetailTestCommands::Context& ctx)
+{
+	if (!TheGameLogic || !ctx.targetName || !ctx.argument)
+		return;
+	for (auto& rec : s_cooldownRecords)
+	{
+		if (rec.cooldown || rec.heroId == INVALID_ID || rec.hero != ctx.targetName || rec.button != ctx.argument)
+			continue;
+		Object* hero = TheGameLogic->findObjectByID(rec.heroId);
+		if (!hero || hero->isEffectivelyDead())
+			continue;
+		if (const SpecialPowerModuleInterface* mod = hero->getSpecialPowerModule(rec.power))
+			rec.cooldown = startedCooldown(rec.readyBefore, mod->getReadyFrame(), rec.pressFrame);
+	}
+}
+
 void cooldownReportCommand(const RetailTestCommands::Context& ctx)
 {
 	const char* path = measuredRowsPath();
@@ -329,10 +334,9 @@ void cooldownReportCommand(const RetailTestCommands::Context& ctx)
 		return;
 	for (const auto& rec : s_cooldownRecords)
 	{
-		const UnsignedInt cooldown = reportedCooldown(rec);
 		std::fprintf(out, "%s\tcooldowns\t%s:%s\tcooldown\t%u\n",
-			sid.c_str(), rec.hero.c_str(), rec.button.c_str(), cooldown);
-		if (!cooldown && !rec.press.empty())
+			sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.cooldown);
+		if (!rec.cooldown && !rec.press.empty())
 			std::fprintf(out, "%s\tcooldowns\t%s:%s\tpress\t%s\n",
 				sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.press.c_str());
 	}
@@ -770,6 +774,7 @@ void registerRetailMeasuredHeroTestCommands()
 	registerAction("measured-spellbook-report", spellbookReportCommand);
 	registerAction("measured-cooldown-watch", cooldownWatchCommand);
 	registerAction("measured-cooldown-press", cooldownPressCommand);
+	registerAction("measured-cooldown-sample", cooldownSampleCommand);
 	registerAction("measured-cooldown-report", cooldownReportCommand);
 	registerAction("measured-ring-watch", ringWatchCommand);
 	registerAction("measured-ring-probe", ringProbeCommand);
