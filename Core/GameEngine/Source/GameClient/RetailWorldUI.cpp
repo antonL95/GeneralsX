@@ -2,6 +2,9 @@
 
 #include "GameClient/RetailWorldUI.h"
 
+#include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
+
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -302,12 +305,11 @@ Real singleSelectionWidth(const ExperienceLevelStore::SelectionDecal& decal)
 	return std::min(decal.minRadius, decal.maxRadius);
 }
 
-Int throbbingSelectionAlpha(const ExperienceLevelStore::SelectionDecal& decal, UnsignedInt clientFrame)
+Int throbbingSelectionAlpha(const ExperienceLevelStore::SelectionDecal& decal, double clientFrame)
 {
 	constexpr Real ClientFramesPerMillisecond = 0.03f;
-	const UnsignedInt period = std::max<UnsignedInt>(1,
-		static_cast<UnsignedInt>(std::ceil(ClientFramesPerMillisecond * decal.opacityThrobTime)));
-	const Real phase = static_cast<Real>(clientFrame % period) * WWMATH_TWO_PI / static_cast<Real>(period);
+	const Real period = std::max(1.0f, std::ceil(ClientFramesPerMillisecond * decal.opacityThrobTime));
+	const Real phase = ClientTime::cyclePhase(clientFrame, period) * WWMATH_TWO_PI;
 	const Real pulse = (std::sin(phase) + 1.0f) * 0.5f;
 	const Real opacity = decal.opacityMin + pulse * (decal.opacityMax - decal.opacityMin);
 	return std::clamp(static_cast<Int>(opacity * 255.0f), 0, 255);
@@ -568,7 +570,7 @@ void RetailWorldUI::updateSelection(std::map<DrawableID, WorldGroundDecal>& deca
 		{
 			const Real width = singleSelectionWidth(*decal);
 			const UnsignedInt frame = TheGameClient->getFrame();
-			const UnsignedInt throbFrame = frame > 0 ? frame - 1 : 0;
+			const double throbFrame = TheFramePacer->getRenderFrame(frame > 0 ? frame - 1 : 0) * ClientTime::FRAMES_PER_LOGIC_STEP;
 			decals[id].set(decal->texture, draw->getRenderPosition(), width, width,
 				throbbingSelectionAlpha(*decal, throbFrame), selectionTint(*object));
 			active.insert(id);

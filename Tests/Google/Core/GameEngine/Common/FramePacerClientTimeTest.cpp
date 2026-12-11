@@ -157,3 +157,95 @@ TEST(FramePacerClientTimeTest, BreezePeriodAdvancesByLogicFramesNotClientFrames)
 	EXPECT_NEAR(periodUnitsAfterOneSecond(120, true), 5.0f, 1e-3f);
 	EXPECT_NEAR(periodUnitsAfterOneSecond(60, false), 30.0f, 1e-3f);
 }
+
+namespace
+{
+double renderFrameAfter(int renderFps, int seconds, std::vector<double>& samples)
+{
+	const float ratio = logicTimeScaleOverFpsRatio(static_cast<float>(renderFps));
+	unsigned int logicFrame = 0;
+	float phase = 0.0f;
+	for (int render = 0; render < renderFps * seconds; ++render)
+	{
+		if (render % (renderFps / LOGIC_FPS) == 0)
+		{
+			++logicFrame;
+			phase = ratio;
+		}
+		else
+			phase = std::min(1.0f, phase + ratio);
+		samples.push_back(ClientTime::renderFrame(logicFrame, phase));
+	}
+	return samples.back();
+}
+}
+
+TEST(FramePacerClientTimeTest, RenderFrameAdvancesSmoothlyAtEveryRenderRate)
+{
+	for (const int fps : {30, 60, 120})
+	{
+		std::vector<double> samples;
+		const double end = renderFrameAfter(fps, 2, samples);
+		EXPECT_NEAR(end, 10.0 + 1.0, 0.01) << fps;
+		double biggest = 0.0;
+		for (size_t i = 1; i < samples.size(); ++i)
+		{
+			EXPECT_GT(samples[i], samples[i - 1]) << fps;
+			biggest = std::max(biggest, samples[i] - samples[i - 1]);
+		}
+		EXPECT_LT(biggest, 1.0 / (fps / LOGIC_FPS) + 0.01) << fps;
+	}
+}
+
+TEST(FramePacerClientTimeTest, LogicFramesFromMillisecondsUsesTheLogicRate)
+{
+	EXPECT_FLOAT_EQ(ClientTime::logicFramesFromMs(200), 1.0f);
+	EXPECT_FLOAT_EQ(ClientTime::logicFramesFromMs(1000), static_cast<float>(LOGIC_FPS));
+}
+
+TEST(FramePacerClientTimeTest, DampingOverFramesGivesTheSameResultAtAnyRenderRate)
+{
+	const float perClientFrame = 0.2f;
+	auto settle = [&](int renderFps)
+	{
+		float angle = 0.0f;
+		const float framesPerRender = static_cast<float>(ClientTime::FRAMES_PER_SECOND) / static_cast<float>(renderFps);
+		for (int i = 0; i < renderFps; ++i)
+			angle += (1.0f - angle) * ClientTime::dampingOverFrames(perClientFrame, framesPerRender);
+		return angle;
+	};
+	EXPECT_NEAR(settle(30), settle(60), 1e-4f);
+	EXPECT_NEAR(settle(60), settle(120), 1e-4f);
+	EXPECT_NEAR(settle(30), 1.0f - std::pow(1.0f - perClientFrame, 30.0f), 1e-4f);
+}
+
+namespace
+{
+int stepsOverOneSecond(int renderFps, float delayMs)
+{
+	const float delayFrames = ClientTime::logicFramesFromMs(delayMs);
+	const double perRender = static_cast<double>(LOGIC_FPS) / renderFps;
+	double last = 0.0;
+	int steps = 0;
+	for (int render = 1; render <= renderFps; ++render)
+		steps += ClientTime::stepsDue(perRender * render, last, delayFrames);
+	return steps;
+}
+}
+
+TEST(FramePacerClientTimeTest, AnimationStepsFollowTheAuthoredDelayAtAnyRenderRate)
+{
+	for (const int fps : {60, 120})
+	{
+		EXPECT_NEAR(stepsOverOneSecond(fps, 100.0f), 10, 1) << fps;
+		EXPECT_NEAR(stepsOverOneSecond(fps, 66.0f), 15, 1) << fps;
+		EXPECT_NEAR(stepsOverOneSecond(fps, 30.0f), 33, 1) << fps;
+	}
+}
+
+TEST(FramePacerClientTimeTest, ZeroDelayStepsOncePerCall)
+{
+	double last = 0.0;
+	EXPECT_EQ(ClientTime::stepsDue(0.5, last, 0.0f), 1);
+	EXPECT_EQ(ClientTime::stepsDue(0.6, last, 0.0f), 1);
+}

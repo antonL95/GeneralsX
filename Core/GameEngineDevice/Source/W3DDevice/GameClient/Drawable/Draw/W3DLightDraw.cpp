@@ -1,3 +1,5 @@
+#include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "W3DDevice/GameClient/Module/W3DLightDraw.h"
 
 #include "Common/INI.h"
@@ -82,7 +84,7 @@ void W3DLightDraw::doDrawModule(const Matrix3D* transformMtx)
 		return;
 
 	Real intensity = data->m_intensity;
-	const Real elapsed = TheGameLogic ? static_cast<Real>(TheGameLogic->getFrame()) / static_cast<Real>(LOGICFRAMES_PER_SECOND) : 0.0f;
+	const Real elapsed = TheGameLogic ? ClientTime::renderSeconds(TheFramePacer->getRenderFrame(TheGameLogic->getFrame())) : 0.0f;
 	if (data->m_flickerAmplitude > 0.0f && data->m_flickerFrequency > 0.0f)
 	{
 		Real progress = (elapsed - m_flickerStartTime) * data->m_flickerFrequency;
@@ -98,7 +100,7 @@ void W3DLightDraw::doDrawModule(const Matrix3D* transformMtx)
 	}
 	if (data->m_pulseAmplitude > 0.0f)
 		intensity += data->m_pulseAmplitude * WWMath::Sin((elapsed + m_pulsePhase) * data->m_pulseFrequency * WWMATH_TWO_PI);
-	intensity = WWMath::Max(0.0f, intensity) * getDrawable()->getEffectiveOpacity();
+	intensity = WWMath::Max(0.0f, intensity) * getDrawable()->getRenderOpacity();
 	Vector3 position = transformMtx->Get_Translation();
 	Matrix3D boneTransform;
 	if (data->m_attachBone.isNotEmpty() && data->m_attachBone.compareNoCase("None") != 0 &&

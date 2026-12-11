@@ -48,6 +48,7 @@
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "d3dx8math.h"
 #include "Common/GameCommon.h"
+#include "Common/FramePacer.h"
 #include "Common/GlobalData.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/W3DLayerTerrainScene.h"
@@ -1556,31 +1557,31 @@ void W3DProjectedShadowManager::prepareShadows()
 
 namespace
 {
-std::uint64_t fadeDuration(Int durationMs)
+double fadeDuration(Int durationMs)
 {
-	return static_cast<std::uint64_t>(std::max(0, durationMs)) * LOGICFRAMES_PER_SECOND;
+	return static_cast<double>(std::max(0, durationMs)) * LOGICFRAMES_PER_SECOND;
 }
 
-std::uint64_t fadeElapsed(UnsignedInt startFrame, UnsignedInt frame)
+double fadeElapsed(UnsignedInt startFrame, double frame)
 {
-	return frame >= startFrame ? static_cast<std::uint64_t>(frame - startFrame) * MSEC_PER_SECOND : 0;
+	return frame >= startFrame ? (frame - static_cast<double>(startFrame)) * MSEC_PER_SECOND : 0.0;
 }
 }
 
-Bool W3DProjectedShadowManager::DecalFade::isComplete(UnsignedInt frame) const
+Bool W3DProjectedShadowManager::DecalFade::isComplete(double frame) const
 {
 	return fadeElapsed(startFrame, frame) >= fadeDuration(durationMs);
 }
 
-Int W3DProjectedShadowManager::DecalFade::opacityAt(UnsignedInt frame) const
+Int W3DProjectedShadowManager::DecalFade::opacityAt(double frame) const
 {
 	const Int end = std::clamp(endOpacity, 0, 255);
-	const std::uint64_t duration = fadeDuration(durationMs);
-	const std::uint64_t elapsed = fadeElapsed(startFrame, frame);
+	const double duration = fadeDuration(durationMs);
+	const double elapsed = fadeElapsed(startFrame, frame);
 	if (elapsed >= duration)
 		return end;
 	const Int start = std::clamp(startOpacity, 0, 255);
-	return static_cast<Int>((start * (duration - elapsed) + end * elapsed + duration - 1) / duration);
+	return static_cast<Int>(std::ceil((start * (duration - elapsed) + end * elapsed) / duration));
 }
 
 void W3DProjectedShadowManager::fadeDynamicDecal(Shadow* decal, UnsignedInt objectId, const DecalFade& fade)
@@ -1603,13 +1604,14 @@ void W3DProjectedShadowManager::updateDynamicDecalFades()
 {
 	if (m_fadingDecals.empty() || !TheGameLogic)
 		return;
-	const UnsignedInt frame = TheGameLogic->getFrame();
-	std::erase_if(m_fadingDecals, [this, frame](const FadingDecal& entry)
+	const UnsignedInt logicFrame = TheGameLogic->getFrame();
+	const double frame = TheFramePacer->getRenderFrame(logicFrame);
+	std::erase_if(m_fadingDecals, [this, frame, logicFrame](const FadingDecal& entry)
 	{
 		const Int opacity = entry.fade.opacityAt(frame);
 		const Bool done = entry.fade.isComplete(frame);
 		entry.decal->setOpacity(opacity);
-		traceDynamicDecal(entry.decal, entry.objectId, frame, opacity, done ? "released" : "fading");
+		traceDynamicDecal(entry.decal, entry.objectId, logicFrame, opacity, done ? "released" : "fading");
 		if (done)
 			entry.decal->release();
 		return done;

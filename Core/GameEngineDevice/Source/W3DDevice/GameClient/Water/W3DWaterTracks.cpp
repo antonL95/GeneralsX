@@ -324,7 +324,7 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	Real scroll = 0.0f;
 	if (m_retailWave)
 	{
-		const auto elapsed = uint64_t(TheGameLogic->getFrame()) * 1000 / LOGICFRAMES_PER_SECOND;
+		const auto elapsed = static_cast<uint64_t>(TheFramePacer->getRenderFrame(TheGameLogic->getFrame()) * 1000.0 / LOGICFRAMES_PER_SECOND);
 		m_elapsedMs = static_cast<Int>((elapsed + m_initTimeOffset) % m_totalMs);
 		scroll = static_cast<Real>(std::fmod(elapsed * 0.001 * m_retailWave->uvScroll, 1.0));
 	}

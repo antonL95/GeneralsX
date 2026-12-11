@@ -2,6 +2,7 @@
 #include "W3DRetailWaterReflection.h"
 #include "RetailLiveWater.h"
 
+#include "Common/FramePacer.h"
 #include "Common/GlobalData.h"
 #include "Common/GameLOD.h"
 #include "GameClient/Water.h"
@@ -66,9 +67,9 @@ struct PcaWater
 	std::vector<PcaFrame> frames;
 	std::array<Reference<TextureClass>, pcaTextureNames.size()> textures;
 
-	PcaFrame sample(UnsignedInt elapsedFrames) const
+	PcaFrame sample(double elapsedFrames) const
 	{
-		const auto phase = std::fmod(static_cast<double>(elapsedFrames) * speed, static_cast<double>(frames.size()));
+		const auto phase = std::fmod(elapsedFrames * speed, static_cast<double>(frames.size()));
 		const auto first = static_cast<size_t>(phase);
 		const auto next = (first + 1) % frames.size();
 		const auto fraction = static_cast<float>(phase - static_cast<double>(first));
@@ -593,7 +594,7 @@ class RetailStandingWater
 public:
 	std::map<Int, HeldWaterGeometry> held;
 	std::map<Int, PreparedWaterGeometry> preparedGeometry;
-	UnsignedInt preparedFrame = 0;
+	double preparedFrame = 0.0;
 	bool hasPreparedFrame = false;
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::unique_ptr<RetailFX::NativePass> fullPass;
@@ -623,7 +624,7 @@ public:
 class RetailRiverWater
 {
 public:
-	UnsignedInt preparedFrame = 0;
+	double preparedFrame = 0.0;
 	bool hasPreparedFrame = false;
 	std::unique_ptr<RetailFX::NativePass> pass;
 	std::map<std::string, Reference<TextureClass>> textures;
@@ -670,7 +671,7 @@ void WaterRenderObjClass::prepareRetailWater()
 	auto *device = DX8Wrapper::Get_Effect_Device9();
 	if (!device)
 		return;
-	const UnsignedInt frame = TheGameLogic ? TheGameLogic->getFrame() : 0;
+	const double frame = TheGameLogic ? TheFramePacer->getRenderFrame(TheGameLogic->getFrame()) : 0.0;
 	const bool hasFrame = TheGameLogic != nullptr;
 	if (m_retailRiverWater)
 	{

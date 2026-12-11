@@ -293,6 +293,11 @@ Real FramePacer::getLogicTimeStepMilliseconds(LogicTimeQueryFlags flags) const
 	return MSEC_PER_LOGICFRAME_REAL * getActualLogicTimeScaleOverFpsRatio(flags);
 }
 
+double FramePacer::getRenderFrame(UnsignedInt logicFrame) const
+{
+	return ClientTime::renderFrame(logicFrame, getLogicFramePhase());
+}
+
 Real FramePacer::getLogicFramePhase() const
 {
 	if (const char* phase = testLogicPhase())

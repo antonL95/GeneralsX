@@ -6131,12 +6131,12 @@ void InGameUI::drawWorldAnimations()
 		{
 
 			// see if we should be setting the translucency value
-			UnsignedInt framesTillExpire = wad->m_expireFrame - TheGameLogic->getFrame();
+			const double framesTillExpire = std::max( 0.0, wad->m_expireFrame - TheFramePacer->getRenderFrame( TheGameLogic->getFrame() ) );
 			if( framesTillExpire < FRAMES_BEFORE_EXPIRE_TO_FADE )
 			{
 
 				// compute alpha level so that we're totally gone by the expire frame
-				Real alpha = INT_TO_REAL( framesTillExpire ) / INT_TO_REAL( FRAMES_BEFORE_EXPIRE_TO_FADE );
+				Real alpha = static_cast<Real>( framesTillExpire / INT_TO_REAL( FRAMES_BEFORE_EXPIRE_TO_FADE ) );
 				wad->m_anim->setAlpha( alpha );
 
 			}

@@ -46,6 +46,7 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameClient/ClientTime.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/Module/W3DTruckDraw.h"
 #include "Common/ModuleFactory.h"
@@ -372,9 +373,9 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 	if (moduleData==nullptr)
 		return; // shouldn't ever happen.
 
-	// TheSuperHackers @tweak Update the draw on every WW Sync only.
-	// All calculations are originally catered to a 30 fps logic step.
-	if (WW3D::Get_Sync_Frame_Time() == 0)
+	const Bool logicStep = WW3D::Get_Step_Frame_Time() != 0;
+	const Real logicFramesElapsed = ClientTime::logicFramesFromMs(static_cast<Real>(WW3D::Get_Sync_Frame_Time()));
+	if (!logicStep && WW3D::Get_Sync_Frame_Time() == 0)
 		return;
 
 	const Real ACCEL_THRESHOLD = 0.01f;
@@ -422,8 +423,9 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 			//DEBUG_LOG(("final desired %f ", 180*desiredAngle/PI));
 		}
 
+		const Real damping = ClientTime::dampingOverFrames(moduleData->m_rotationDampingFactor, logicFramesElapsed * ClientTime::FRAMES_PER_LOGIC_STEP);
 		Real deltaAngle = desiredAngle - m_curCabRotation;
-		deltaAngle *= moduleData->m_rotationDampingFactor;
+		deltaAngle *= damping;
 		m_curCabRotation += deltaAngle;
 		cabXfrm.Rotate_Z(m_curCabRotation);
 		getRenderObject()->Capture_Bone( m_cabBone );
@@ -431,7 +433,7 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 		if (m_trailerBone && wheelInfo) {
 			desiredAngle = -wheelInfo->m_wheelAngle*moduleData->m_trailerRotationFactor;
 			Real deltaAngle = desiredAngle - m_curTrailerRotation;
-			deltaAngle *= moduleData->m_rotationDampingFactor;
+			deltaAngle *= damping;
 			m_curTrailerRotation += deltaAngle;
 			cabXfrm.Make_Identity();
 			cabXfrm.Rotate_Z(m_curTrailerRotation);
@@ -455,8 +457,8 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 			}
 		}
 
-		m_frontWheelRotation += rotationFactor*speed;
-		m_rearWheelRotation += rotationFactor*(speed + powerslideRotationAddition);
+		m_frontWheelRotation += rotationFactor*speed*logicFramesElapsed;
+		m_rearWheelRotation += rotationFactor*(speed + powerslideRotationAddition)*logicFramesElapsed;
 		m_frontWheelRotation = WWMath::Normalize_Angle(m_frontWheelRotation);
 		m_rearWheelRotation = WWMath::Normalize_Angle(m_rearWheelRotation);
 
@@ -547,6 +549,9 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 			getRenderObject()->Control_Bone( m_midMidRightTireBone, wheelXfrm );
 		}
 	}
+
+	if (!logicStep)
+		return;
 
 	m_isPowersliding = false;
 	if (physics->isMotive() && !obj->isSignificantlyAboveTerrain()) {

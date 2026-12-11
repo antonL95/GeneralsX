@@ -111,6 +111,7 @@ set(WWLIB_SRC
     widestring.h
     win.h
     WWCommon.h
+    WWSyncRate.h
     WWDefines.h
     wwfile.cpp
     WWFILE.h

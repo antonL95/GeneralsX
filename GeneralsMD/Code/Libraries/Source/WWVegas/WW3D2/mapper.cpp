@@ -36,6 +36,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "mapper.h"
+#include "mapperoffset.h"
 #include "ww3d.h"
 #include "WWLib/INI.h"
 #include "WWLib/chunkio.h"
@@ -154,35 +155,16 @@ void LinearOffsetTextureMapperClass::Reset()
 void LinearOffsetTextureMapperClass::Calculate_Texture_Matrix(Matrix4x4 &tex_matrix)
 {
 	unsigned int delta = WW3D::Get_Sync_Time() - LastUsedSyncTime;
-	float del = (float)delta;
-	float offset_u = CurrentUVOffset.X + UVOffsetDeltaPerMS.X * del;
-	float offset_v = CurrentUVOffset.Y + UVOffsetDeltaPerMS.Y * del;
+	float offset_u = MapperOffset::linear(CurrentUVOffset.X, UVOffsetDeltaPerMS.X, delta, ClampFix, Scale.X);
+	float offset_v = MapperOffset::linear(CurrentUVOffset.Y, UVOffsetDeltaPerMS.Y, delta, ClampFix, Scale.Y);
 
-	// We need to clamp these texture coordinates to a reasonable range so the hardware doesn't
-	// choke on them. We do this in one of two ways:
-	// If ClampFix is not TRUE we use the fractional part of the offset, restricting it between
-	// 0 and 1 with wraparound. This works well for tiled textures.
-	// If ClampFix is TRUE we clamp the offsets between -Scale and +Scale with no wraparound.
-	// This works well for clamped textures.
-	if (!ClampFix) {
-		offset_u = offset_u - WWMath::Floor(offset_u);
-		offset_v = offset_v - WWMath::Floor(offset_v);
-	} else {
-		offset_u = WWMath::Clamp(offset_u, -Scale.X, Scale.X);
-		offset_v = WWMath::Clamp(offset_v, -Scale.Y, Scale.Y);
-	}
-
-	// Set up the offset matrix
 	tex_matrix.Make_Identity();
 
-	// According to the docs this should work since its 2D
-	// otherwise change to translate
 	tex_matrix[0].Z=offset_u;
 	tex_matrix[0].X=Scale.X;
 	tex_matrix[1].Z=offset_v;
 	tex_matrix[1].Y=Scale.Y;
 
-	// Update state
 	CurrentUVOffset.X = offset_u;
 	CurrentUVOffset.Y = offset_v;
 	LastUsedSyncTime = WW3D::Get_Sync_Time();

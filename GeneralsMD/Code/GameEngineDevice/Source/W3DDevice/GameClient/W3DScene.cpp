@@ -1299,7 +1299,7 @@ void RTS3DScene::prepareDraw(UnsignedInt cameraLockObjectID, CameraClass *camera
 				snap.renderHidden = draw->isRenderHidden();
 				snap.isSkybox = isSkyboxDrawable(draw);
 				snap.fullyObscuredByShroud = draw->getFullyObscuredByShroud();
-				snap.effectiveOpacity = draw->getEffectiveOpacity();
+				snap.effectiveOpacity = draw->getRenderOpacity();
 				snap.isStructure = draw->isKindOf(KINDOF_STRUCTURE);
 				snap.isScoreOrVictory = draw->isKindOf(KINDOF_SCORE) || draw->isKindOf(KINDOF_SCORE_CREATE) ||
 					draw->isKindOf(KINDOF_SCORE_DESTROY) || draw->isKindOf(KINDOF_MP_COUNT_FOR_VICTORY);

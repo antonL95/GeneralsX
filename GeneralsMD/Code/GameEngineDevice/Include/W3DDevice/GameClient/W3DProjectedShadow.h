@@ -61,8 +61,8 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 			Int startOpacity;
 			Int endOpacity;
 
-			Bool isComplete(UnsignedInt frame) const;
-			Int opacityAt(UnsignedInt frame) const;
+			Bool isComplete(double frame) const;
+			Int opacityAt(double frame) const;
 		};
 
 		W3DProjectedShadowManager();

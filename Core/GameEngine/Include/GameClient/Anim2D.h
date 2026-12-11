@@ -82,7 +82,7 @@ public:
 	AsciiString getName() const { return m_name; }
 	const Image *getFrame( UnsignedShort frameNumber ) const;
 	UnsignedShort getNumFrames() const { return m_numFrames; }
-	UnsignedShort getNumFramesBetweenUpdates() const { return m_framesBetweenUpdates; }
+	Real getNumFramesBetweenUpdates() const { return m_framesBetweenUpdates; }
 	Anim2DMode getAnimMode() const { return m_animMode; }
 	Bool isRandomizedStartFrame() const { return m_randomizeStartFrame; }
 
@@ -108,7 +108,7 @@ protected:
 	AsciiString			m_name;										///< name of this 2D animation
 	const Image**		m_images;											///< array of image pointers that make up this animation
 	UnsignedShort		m_numFrames;						///< total number of frames in this animation
-	UnsignedShort		m_framesBetweenUpdates;	///< frames between frame updates
+	Real		m_framesBetweenUpdates;
 	Anim2DMode			m_animMode;								///< the animation mode
 	Bool						m_randomizeStartFrame;						///< randomize animation instance start frames
 
@@ -172,14 +172,15 @@ protected:
 	virtual void loadPostProcess() override { }
 
 	void tryNextFrame();						///< we've just drawn ... try to update our frame if necessary
+	void advanceFrame();
 
 	UnsignedShort m_currentFrame;					///< current frame of our animation
-	UnsignedInt m_lastUpdateFrame;				///< last frame we updated on
+	double m_lastUpdateFrame;
 	Anim2DTemplate *m_template;						///< pointer back to the template that defines this animation
 	UnsignedByte m_status;								///< status bits (see Anim2DStatus)
 	UnsignedShort m_minFrame;							///< min animation frame used inclusively.
 	UnsignedShort m_maxFrame;							///< max animation frame used inclusively.
-	UnsignedInt m_framesBetweenUpdates;		///< duration between each frame.
+	Real m_framesBetweenUpdates;
 	Real m_alpha;
 
 	Anim2DCollection *m_collectionSystem;	///< system collection (if any) we're registered with

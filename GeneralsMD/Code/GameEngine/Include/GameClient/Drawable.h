@@ -568,7 +568,7 @@ public:
 		Real delay = 0.0f;
 		Bool show = FALSE;
 
-		Real progress(UnsignedInt frame) const;
+		Real progress(double frame) const;
 	};
 
 	void showSubObject(const AsciiString& name, Bool show, Real fadeFrames = 0.0f, Real waitFrames = 0.0f);
@@ -609,8 +609,12 @@ public:
 
 	// note that this is not the 'get' inverse of setDrawableOpacity, since stealthing can also affect the effective opacity!
 	Real getEffectiveOpacity() const;
+	Real getRenderOpacity() const;
 	Real getRetailOclFadeOpacity() const;
 	Real getStealthWaveOpacity() const;
+	Real getEffectiveOpacityAt(double frame) const;
+	Real getRetailOclFadeOpacityAt(double frame) const;
+	Real getStealthWaveOpacityAt(double frame) const;
 	void setEffectiveOpacity( Real pulseFactor, Real explicitOpacity = -1.0f );
 
 	// this is for the add'l pass fx which operates completely independently of the stealth opacity effects. Draw() does the fading every frame.

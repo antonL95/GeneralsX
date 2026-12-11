@@ -38,6 +38,7 @@
 #include "Common/AudioEventInfo.h"
 #include "Common/DrawModule.h"
 #include "Common/GameAudio.h"
+#include "Common/FramePacer.h"
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
@@ -894,7 +895,7 @@ struct TimedDecal
 			color.blue >= 0.0f && color.blue <= 1.0f;
 	}
 
-	Int opacityAt(UnsignedInt age) const
+	Int opacityAt(double age) const
 	{
 		if (age < fadeIn)
 			return start + static_cast<Int>((static_cast<Real>(age) / fadeIn) * (peak - start));
@@ -974,10 +975,11 @@ void updateRetailFXDecals()
 	if (retailFXDecals.empty())
 		return;
 	const UnsignedInt frame = TheGameLogic->getFrame();
+	const double renderFrame = TheFramePacer->getRenderFrame(frame);
 	for (auto it = retailFXDecals.begin(); it != retailFXDecals.end();)
 	{
 		auto& decal = *it;
-		const UnsignedInt elapsed = frame - decal.issued;
+		const double elapsed = renderFrame - static_cast<double>(decal.issued);
 		const auto& data = decal.data;
 		if (frame < decal.issued || elapsed < data.delay)
 		{

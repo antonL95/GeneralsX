@@ -15,6 +15,7 @@
 #include "Common/RetailConditionMatch.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/ClientLuaEvents.h"
+#include "Common/FramePacer.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/RadiusDecal.h"
 #include "GameClient/ParticleSys.h"
@@ -807,7 +808,7 @@ void W3DScriptedModelDraw::updateDynamicDecal(const Matrix3D& transform)
 	const auto& active = *m_dynamicDecalState;
 	const W3DProjectedShadowManager::DecalFade rise{
 		m_dynamicDecalStartFrame, active.shadowOpacityFadeInTime, active.shadowOpacityStart, active.shadowOpacityPeak};
-	const Int opacity = rise.opacityAt(frame);
+	const Int opacity = rise.opacityAt(TheFramePacer->getRenderFrame(frame));
 	const Vector3 position = transform.Get_Translation();
 	m_dynamicDecal->setPosition(position.X, position.Y, position.Z);
 	m_dynamicDecal->setAngle(drawable->getOrientation());

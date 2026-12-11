@@ -96,7 +96,7 @@ protected:
 	void logNewRetailAlerts() const;
 	Bool drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, const RadarEvent &event);
 	void drawRetailPing(Int pixelX, Int pixelY, Int width, Int height, const Coord3D& position,
-		const char* name, UnsignedInt elapsed, UnsignedInt duration);
+		const char* name, double elapsed, UnsignedInt duration);
 	std::map<std::string, std::unique_ptr<AptScene>> m_retailPings;
 	void loadMapRadarImage();
 

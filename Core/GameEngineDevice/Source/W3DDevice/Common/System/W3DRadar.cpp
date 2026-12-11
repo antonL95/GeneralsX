@@ -30,6 +30,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/AudioEventRTS.h"
+#include "Common/FramePacer.h"
 #include "Common/Debug.h"
 #include "Common/Errors.h"
 #include "Common/FileSystem.h"
@@ -385,8 +386,8 @@ void W3DRadar::drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int hei
 	Real angle, addAngle;
 	Color startColor, endColor;
 	Real lineWidth = 1.0f;
-	UnsignedInt currentFrame = TheGameLogic->getFrame();
-	UnsignedInt frameDiff;							// frames the event has been alive for
+	const double currentFrame = TheFramePacer->getRenderFrame(TheGameLogic->getFrame());
+	double frameDiff;
 	Real maxEventSize = width / 10.0f;   // max size of the event marker
 	Int minEventSize = 6;     // min size of the event marker
 	Int eventSize;									 // current size of a marker to draw
@@ -484,8 +485,8 @@ void W3DRadar::drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int he
 	Real angle, addAngle;
 	Color startColor, endColor;
 	Real lineWidth = 1.0f;
-	UnsignedInt currentFrame = TheGameLogic->getFrame();
-	UnsignedInt frameDiff;							// frames the event has been alive for
+	const double currentFrame = TheFramePacer->getRenderFrame(TheGameLogic->getFrame());
+	double frameDiff;
 	Real maxEventSize = width / 2.0f;   // max size of the event marker
 	Int minEventSize = 6;     // min size of the event marker
 	Int eventSize;									 // current size of a marker to draw
@@ -640,18 +641,19 @@ Bool W3DRadar::drawRetailAlert(Int pixelX, Int pixelY, Int width, Int height, co
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (now < event.createFrame || now >= event.dieFrame)
 		return TRUE;
+	const double renderNow = std::min(TheFramePacer->getRenderFrame(now), static_cast<double>(event.dieFrame));
 
 	const char *name = retailAlertExport(event.type);
 	if (!name)
 		return TRUE;
 
-	drawRetailPing(pixelX, pixelY, width, height, event.worldLoc, name, now - event.createFrame,
+	drawRetailPing(pixelX, pixelY, width, height, event.worldLoc, name, renderNow - event.createFrame,
 		event.dieFrame - event.createFrame);
 	return TRUE;
 }
 
 void W3DRadar::drawRetailPing(Int pixelX, Int pixelY, Int width, Int height, const Coord3D& position,
-	const char* name, UnsignedInt elapsed, UnsignedInt duration)
+	const char* name, double elapsed, UnsignedInt duration)
 {
 	auto &scene = m_retailPings[name];
 	if (!scene)
@@ -660,7 +662,7 @@ void W3DRadar::drawRetailPing(Int pixelX, Int pixelY, Int width, Int height, con
 	if (frames == 0)
 		return;
 
-	const Int frame = duration ? static_cast<Int>(static_cast<uint64_t>(frames) * elapsed / duration) : elapsed % frames;
+	const Int frame = duration ? std::min(frames - 1, static_cast<Int>(frames * elapsed / duration)) : static_cast<Int>(elapsed) % frames;
 	ICoord2D radar;
 	if (!worldToRadar(&position, &radar))
 		return;

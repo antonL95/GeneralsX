@@ -167,6 +167,7 @@ public:
 	static unsigned int		Get_Sync_Time() { return SyncClock::Get_Sync_Time(); }
 	static unsigned int		Get_Previous_Sync_Time() { return SyncClock::Get_Previous_Sync_Time(); }
 	static unsigned int		Get_Sync_Frame_Time() { return SyncClock::Get_Sync_Frame_Time(); }
+	static unsigned int		Get_Step_Frame_Time() { return SyncClock::Get_Step_Frame_Time(); }
 	static unsigned int		Get_Fractional_Sync_Milliseconds() { return SyncClock::Get_Fractional_Sync_Milliseconds(); }
 	static unsigned int		Get_Logic_Time_Milliseconds() { return SyncClock::Get_Logic_Time_Milliseconds(); }
 	static float					Get_Logic_Frame_Time_Milliseconds() { return SyncClock::Get_Logic_Frame_Time_Milliseconds(); }

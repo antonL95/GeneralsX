@@ -36,6 +36,7 @@
 
 #include <windows.h>
 
+#include "Common/FramePacer.h"
 #include "Common/crc.h"
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
@@ -5593,7 +5594,7 @@ void W3DModelDraw::applyRetailSubObjectFades()
 {
 	if (!m_renderObject || !TheGameLogic)
 		return;
-	const UnsignedInt frame = TheGameLogic->getFrame();
+	const double frame = TheFramePacer->getRenderFrame(TheGameLogic->getFrame());
 	for (const auto& fade : getDrawable()->getRetailSubObjectFades())
 	{
 		const Real progress = fade.progress(frame);

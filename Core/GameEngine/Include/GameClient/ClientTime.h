@@ -21,6 +21,49 @@ inline float logicTimeScale(float logicTimeScaleOverFpsRatio)
 	return logicTimeScaleOverFpsRatio;
 }
 
+inline double renderFrame(unsigned int logicFrame, float logicFramePhase)
+{
+	return static_cast<double>(logicFrame) + static_cast<double>(logicFramePhase);
+}
+
+inline float renderSeconds(double renderFrameValue)
+{
+	return static_cast<float>(renderFrameValue / static_cast<double>(LogicRate::FRAMES_PER_SECOND));
+}
+
+inline float cyclePhase(double frame, float periodFrames)
+{
+	if (periodFrames <= 0.0f)
+		return 0.0f;
+	const double cycles = frame / static_cast<double>(periodFrames);
+	return static_cast<float>(cycles - std::floor(cycles));
+}
+
+inline float logicFramesFromMs(float milliseconds)
+{
+	return milliseconds * 0.001f * static_cast<float>(LogicRate::FRAMES_PER_SECOND);
+}
+
+inline float dampingOverFrames(float perFrame, float frames)
+{
+	return 1.0f - std::pow(1.0f - perFrame, frames);
+}
+
+inline int stepsDue(double now, double& last, float delayFrames)
+{
+	if (delayFrames <= 0.0f)
+	{
+		last = now;
+		return 1;
+	}
+	const double elapsed = now - last;
+	if (elapsed < static_cast<double>(delayFrames))
+		return 0;
+	const int steps = static_cast<int>(elapsed / static_cast<double>(delayFrames));
+	last += static_cast<double>(steps) * static_cast<double>(delayFrames);
+	return steps;
+}
+
 inline float perClientFrame(float perLogicStep, int clientFrames)
 {
 	return perLogicStep / static_cast<float>(clientFrames);

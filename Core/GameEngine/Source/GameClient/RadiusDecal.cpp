@@ -31,10 +31,12 @@
 
 #define DEFINE_SHADOW_NAMES
 
+#include "Common/FramePacer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
+#include "GameClient/ClientTime.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/Drawable.h"
@@ -201,7 +203,7 @@ RadiusDecalTemplate::RadiusDecalTemplate() :
 	m_shadowType(SHADOW_ALPHA_DECAL),
 	m_minOpacity(1.0f),
 	m_maxOpacity(1.0f),
-	m_opacityThrobTime(LOGICFRAMES_PER_SECOND),
+	m_opacityThrobTime(static_cast<Real>(LOGICFRAMES_PER_SECOND)),
 	m_color(0),
 	m_onlyVisibleToOwningPlayer(true),
 	m_name(AsciiString::TheEmptyString)
@@ -264,7 +266,7 @@ void RadiusDecalTemplate::xferRadiusDecalTemplate( Xfer *xfer )
 	xfer->xferUser(&m_shadowType, sizeof(m_shadowType));
 	xfer->xferReal(&m_minOpacity);
   xfer->xferReal(&m_maxOpacity);
-	xfer->xferUnsignedInt(&m_opacityThrobTime);
+	xfer->xferReal(&m_opacityThrobTime);
 	xfer->xferColor(&m_color);
 	xfer->xferBool(&m_onlyVisibleToOwningPlayer);
 }
@@ -278,7 +280,7 @@ void RadiusDecalTemplate::xferRadiusDecalTemplate( Xfer *xfer )
 		{ "Style",											INI::parseBitString32,				TheShadowNames,		offsetof( RadiusDecalTemplate, m_shadowType ) },
 		{ "OpacityMin",									INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_minOpacity ) },
 		{ "OpacityMax",									INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_maxOpacity) },
-		{ "OpacityThrobTime",						INI::parseEngineDurationUnsignedInt, nullptr,				offsetof( RadiusDecalTemplate, m_opacityThrobTime ) },
+		{ "OpacityThrobTime",						INI::parseDurationReal, nullptr,				offsetof( RadiusDecalTemplate, m_opacityThrobTime ) },
 		{ "Color",											INI::parseColorInt,						nullptr,							offsetof( RadiusDecalTemplate, m_color ), true },
 		{ "OnlyVisibleToOwningPlayer",	INI::parseBool,								nullptr,							offsetof( RadiusDecalTemplate, m_onlyVisibleToOwningPlayer ) },
 		{ nullptr, nullptr, nullptr, 0 }
@@ -352,8 +354,8 @@ void RadiusDecal::update()
 {
 	if (m_decal && m_template)
 	{
-		UnsignedInt now = TheGameLogic->getFrame();
-		Real theta = (2*PI) * (Real)(now % m_template->m_opacityThrobTime) / (Real)m_template->m_opacityThrobTime;
+		const double now = TheFramePacer->getRenderFrame(TheGameLogic->getFrame());
+		Real theta = (2*PI) * ClientTime::cyclePhase(now, m_template->m_opacityThrobTime);
 		Real percent = 0.5f * (Sin(theta) + 1.0f);
 		Int opac;
 		if( TheGameLogic->getDrawIconUI() )

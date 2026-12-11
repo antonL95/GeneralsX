@@ -142,7 +142,7 @@ void W3DStreakDraw::updateLine()
 	}
 
 	const W3DStreakDrawModuleData* data = getW3DStreakDrawModuleData();
-	const Real opacity = getDrawable()->getEffectiveOpacity();
+	const Real opacity = getDrawable()->getRenderOpacity();
 	const Vector3 color(data->m_color.red, data->m_color.green, data->m_color.blue);
 	if (data->m_additive)
 	{

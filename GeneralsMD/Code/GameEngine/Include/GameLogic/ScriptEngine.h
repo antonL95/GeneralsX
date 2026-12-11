@@ -30,6 +30,7 @@
 #pragma once
 
 #include "Common/GameType.h"
+#include "GameClient/ScriptFadeCurve.h"
 #include "GameClient/RetailMusicScripts.h"
 #include "Common/GameMemory.h"
 #include "Common/STLTypedefs.h"
@@ -335,6 +336,8 @@ public:
 
 	TFade getFade() {return m_fade;}
 	Real	getFadeValue() {return m_curFadeValue;}
+	Real	getRenderFadeValue(Real logicFramePhase) const;
+	ScriptFadeCurve::Spec fadeSpec() const;
 
 	AsciiString getCurrentTrackName() const { return m_currentTrackName; }
 	void setCurrentTrackName(AsciiString a) { m_currentTrackName = a; }

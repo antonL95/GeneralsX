@@ -556,6 +556,9 @@ void ParticleEmitterClass::Create_New_Particles(const Quaternion & curr_quat, co
 	// the size of the current frame to yield the time currently available
 	// for emitting particles.
 	unsigned int frametime = WW3D::Get_Sync_Frame_Time();
+	if (frametime == 0) {
+		return;
+	}
 	// Since the particles are written into a wraparound buffer, we can take the time modulo a time
 	// constant which represents the time it takes to fill up the entire buffer with new particles.
 	// We will do this so we don't run into performance problems with very large frame times.

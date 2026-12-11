@@ -22,6 +22,7 @@
 //																																						//
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "Common/FramePacer.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 
@@ -76,7 +77,7 @@ void W3DStatusCircle::prepareDraw()
 {
 	s_preparedInGame = TheGameLogic && TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL;
 	s_preparedFade = TheScriptEngine ? static_cast<Int>(TheScriptEngine->getFade()) : static_cast<Int>(ScriptEngine::FADE_NONE);
-	s_preparedFadeValue = TheScriptEngine ? TheScriptEngine->getFadeValue() : 0.0f;
+	s_preparedFadeValue = TheScriptEngine ? TheScriptEngine->getRenderFadeValue(TheFramePacer->getLogicFramePhase()) : 0.0f;
 }
 
 W3DStatusCircle::~W3DStatusCircle()

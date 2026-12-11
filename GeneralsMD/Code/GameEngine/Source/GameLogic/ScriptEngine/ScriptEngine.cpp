@@ -5289,28 +5289,25 @@ void ScriptEngine::startCloseWindowTimer()
 void ScriptEngine::updateFades()
 {
 	m_curFadeFrame++;
-	Int fade = m_curFadeFrame;
-	Real factor;
-	if (fade<=m_fadeFramesIncrease) {
-		factor = (Real)m_curFadeFrame/m_fadeFramesIncrease;
-		m_curFadeValue = m_minFade + factor*(m_maxFade-m_minFade);
+	if (m_curFadeFrame > m_fadeFramesIncrease + m_fadeFramesHold + m_fadeFramesDecrease) {
+		m_fade = FADE_NONE;
 		return;
 	}
-	fade -= m_fadeFramesIncrease;
-	if (fade<=m_fadeFramesHold) {
-		m_curFadeValue = m_maxFade;
-		return;
+	m_curFadeValue = ScriptFadeCurve::valueAt(fadeSpec(), m_curFadeFrame);
+}
+
+ScriptFadeCurve::Spec ScriptEngine::fadeSpec() const
+{
+	return {m_fadeFramesIncrease, m_fadeFramesHold, m_fadeFramesDecrease, m_minFade, m_maxFade};
+}
+
+Real ScriptEngine::getRenderFadeValue(Real logicFramePhase) const
+{
+	if (m_fade==FADE_NONE) {
+		return m_curFadeValue;
 	}
-	fade -= m_fadeFramesHold;
-	if (fade<=m_fadeFramesDecrease) {
-		Int divisor = m_fadeFramesDecrease+1;
-		if (divisor==0) divisor = 1;
-		factor = (Real)fade/divisor;
-		m_curFadeValue = m_maxFade + factor*(m_minFade-m_maxFade);
-		return;
-	}
-	// time is up.
-	m_fade = FADE_NONE;
+	const double fadeFrame = std::max(0.0, static_cast<double>(m_curFadeFrame) - 1.0 + static_cast<double>(logicFramePhase));
+	return ScriptFadeCurve::valueAt(fadeSpec(), fadeFrame);
 }
 
 //-------------------------------------------------------------------------------------------------

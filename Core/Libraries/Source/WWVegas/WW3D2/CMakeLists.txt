@@ -1,6 +1,7 @@
 set(WW3D2_SRC
     aabtree.cpp
     aabtree.h
+    mapperoffset.h
     #aabtreebuilder.cpp
     #aabtreebuilder.h
     agg_def.cpp

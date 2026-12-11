@@ -33,7 +33,9 @@
 #define DEFINE_ANIM_2D_MODE_NAMES
 #include "Common/RandomValue.h"
 #include "Common/Xfer.h"
+#include "Common/FramePacer.h"
 #include "GameClient/Anim2D.h"
+#include "GameClient/ClientTime.h"
 #include "GameClient/Display.h"
 #include "GameClient/Image.h"
 #include "GameLogic/GameLogic.h"
@@ -80,7 +82,7 @@ const FieldParse Anim2DTemplate::s_anim2DFieldParseTable[] =
 	{ "Image",								Anim2DTemplate::parseImage,					nullptr,							0 },
 	{ "ImageSequence",				Anim2DTemplate::parseImageSequence, nullptr,							0 },
 	{ "AnimationMode",				INI::parseIndexList,								Anim2DModeNames,	offsetof( Anim2DTemplate, m_animMode ) },
-	{ "AnimationDelay",				INI::parseDurationUnsignedShort,		nullptr,							offsetof( Anim2DTemplate, m_framesBetweenUpdates ) },
+	{ "AnimationDelay",				INI::parseDurationReal,		nullptr,							offsetof( Anim2DTemplate, m_framesBetweenUpdates ) },
 	{ "RandomizeStartFrame",	INI::parseBool,											nullptr,							offsetof( Anim2DTemplate, m_randomizeStartFrame ) },
 	{ nullptr,										nullptr,																nullptr,							0 }
 
@@ -363,7 +365,7 @@ void Anim2D::setCurrentFrame( UnsignedShort frame )
 	m_currentFrame = frame;
 
 	// record the frame of this update to our current frame
-	m_lastUpdateFrame = TheGameLogic->getFrame();
+	m_lastUpdateFrame = TheFramePacer->getRenderFrame(TheGameLogic->getFrame());
 
 }
 
@@ -423,17 +425,29 @@ void Anim2D::reset()
 // ------------------------------------------------------------------------------------------------
 void Anim2D::tryNextFrame()
 {
-
-	// sanity
 	DEBUG_ASSERTCRASH( TheGameLogic != nullptr,
 										 ("Anim2D::tryNextFrame - TheGameLogic must exist to use animation instances (%s)",
 										  m_template->getName().str()) );
 
-	// how many frames have passed since our last update
-	if( TheGameLogic->getFrame() - m_lastUpdateFrame >= m_framesBetweenUpdates )
+	const double now = TheFramePacer->getRenderFrame( TheGameLogic->getFrame() );
+	double last = m_lastUpdateFrame;
+	const int steps = ClientTime::stepsDue( now, last, m_framesBetweenUpdates );
+	const int maxSteps = 2 * ( m_maxFrame - m_minFrame + 1 );
+	if( steps > maxSteps )
+		last = now;
+	for( int step = 0; step < std::min( steps, maxSteps ); ++step )
 	{
+		advanceFrame();
+		if( BitIsSet( m_status, ANIM_2D_STATUS_COMPLETE ) )
+			break;
+	}
+	if( steps > 0 )
+		m_lastUpdateFrame = last;
+}
 
-		switch( m_template->getAnimMode() )
+void Anim2D::advanceFrame()
+{
+	switch( m_template->getAnimMode() )
 		{
 
 			// ------------------------------------------------------------------------------------------
@@ -548,8 +562,6 @@ void Anim2D::tryNextFrame()
 			}
 
 		}
-
-	}
 
 }
 
@@ -680,7 +692,7 @@ void Anim2D::xfer( Xfer *xfer )
 	xfer->xferUnsignedShort( &m_currentFrame );
 
 	// last update frame
-	xfer->xferUnsignedInt( &m_lastUpdateFrame );
+	xfer->xferDouble( &m_lastUpdateFrame );
 
 	// status
 	xfer->xferUnsignedByte( &m_status );
@@ -692,7 +704,7 @@ void Anim2D::xfer( Xfer *xfer )
 	xfer->xferUnsignedShort( &m_maxFrame );
 
 	// frames between updates
-	xfer->xferUnsignedInt( &m_framesBetweenUpdates );
+	xfer->xferReal( &m_framesBetweenUpdates );
 
 	// alpha
 	xfer->xferReal( &m_alpha );

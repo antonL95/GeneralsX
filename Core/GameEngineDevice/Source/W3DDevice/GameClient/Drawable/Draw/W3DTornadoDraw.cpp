@@ -1,5 +1,7 @@
 #define DEFINE_SHADOW_NAMES
 
+#include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "W3DDevice/GameClient/Module/W3DTornadoDraw.h"
 
 #include "Common/GameState.h"
@@ -121,11 +123,12 @@ void W3DTornadoDraw::doDrawModule(const Matrix3D* transformMtx)
 
 	const UnsignedInt elapsed = frame >= m_lastFrame ? frame - m_lastFrame : 0;
 	m_lastFrame = frame;
-	const UnsignedInt period = std::max(decal.opacityThrobTime, 1u);
-	const Real pulse = 0.5f + 0.5f * WWMath::Sin(WWMATH_TWO_PI * static_cast<Real>(frame % period) / static_cast<Real>(period));
+	const double renderFrame = TheFramePacer->getRenderFrame(frame);
+	const Real period = static_cast<Real>(std::max(decal.opacityThrobTime, 1u));
+	const Real pulse = 0.5f + 0.5f * WWMath::Sin(WWMATH_TWO_PI * ClientTime::cyclePhase(renderFrame, period));
 	const Real opacity = WWMath::Lerp(decal.opacityMin, decal.opacityMax, pulse);
 	const Real spiralDiameter = 2.0f * decal.maxRadius;
-	const Real transparency = getDrawable()->getEffectiveOpacity();
+	const Real transparency = getDrawable()->getRenderOpacity();
 	const Vector3 position = transformMtx->Get_Translation();
 	for (Layer& layer : m_layers)
 	{
@@ -143,7 +146,7 @@ void W3DTornadoDraw::doDrawModule(const Matrix3D* transformMtx)
 			layer.shadow->setColor(decal.color ? decal.color : owner->getPlayerColor());
 			layer.shadow->enableShadowRender(m_shadowsEnabled);
 		}
-		Real angle = DEG_TO_RADF(decal.rotationsPerMinute * 60.0f) * static_cast<Real>(frame) / LOGICFRAMES_PER_SECOND;
+		Real angle = DEG_TO_RADF(decal.rotationsPerMinute * 60.0f) * ClientTime::renderSeconds(renderFrame);
 		Real alpha = opacity;
 		if (decal.rotationsPerMinute > 0.0f && decal.spiralAcceleration > 0.0f)
 		{

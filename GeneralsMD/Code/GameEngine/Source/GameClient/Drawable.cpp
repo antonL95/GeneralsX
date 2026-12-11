@@ -772,9 +772,9 @@ void Drawable::updateSubObjects()
 }
 
 //-------------------------------------------------------------------------------------------------
-Real Drawable::RetailSubObjectFade::progress(UnsignedInt frame) const
+Real Drawable::RetailSubObjectFade::progress(double frame) const
 {
-	const Real elapsed = static_cast<Real>(frame - startFrame) - delay;
+	const Real elapsed = static_cast<Real>(frame - static_cast<double>(startFrame)) - delay;
 	if (elapsed < 0.0f)
 		return 0.0f;
 	return elapsed >= duration ? 1.0f : elapsed / duration;
@@ -1280,16 +1280,21 @@ void Drawable::inheritRetailOclFadeIn(const Drawable& parent)
 
 Real Drawable::getStealthWaveOpacity() const
 {
+	return getStealthWaveOpacityAt(TheGameClient ? static_cast<double>(TheGameClient->getFrame()) : 0.0);
+}
+
+Real Drawable::getStealthWaveOpacityAt(double frame) const
+{
 	if (m_stealthWaveFrames == 0 || TheGameClient == nullptr)
 		return m_stealthWaveActive ? std::clamp(m_stealthWaveMinimum, 0.0f, 1.0f) : m_effectiveStealthOpacity;
-	const UnsignedInt elapsed = TheGameClient->getFrame() - m_stealthBlendStartFrame;
-	const Real cycles = static_cast<Real>(elapsed) / m_stealthWaveFrames;
+	const double elapsed = std::max(0.0, frame - static_cast<double>(m_stealthBlendStartFrame));
+	const Real cycles = static_cast<Real>(elapsed / m_stealthWaveFrames);
 	Real target = m_effectiveStealthOpacity;
 	if (m_stealthWaveActive)
 	{
 		const Real middle = (m_stealthWaveMinimum + m_stealthWaveMaximum) * 0.5f;
 		const Real amplitude = (m_stealthWaveMaximum - m_stealthWaveMinimum) * 0.5f;
-		const Real wave = middle + amplitude * WWMath::SinTrig(m_stealthWavePhase + 2.0f * WWMATH_PI * (elapsed % m_stealthWaveFrames) / m_stealthWaveFrames);
+		const Real wave = middle + amplitude * WWMath::SinTrig(m_stealthWavePhase + 2.0f * WWMATH_PI * ClientTime::cyclePhase(elapsed, static_cast<Real>(m_stealthWaveFrames)));
 		target = std::clamp(wave, 0.0f, 1.0f);
 	}
 	if (cycles >= 1.0f)
@@ -1299,17 +1304,32 @@ Real Drawable::getStealthWaveOpacity() const
 
 Real Drawable::getEffectiveOpacity() const
 {
+	return getEffectiveOpacityAt(TheGameClient ? static_cast<double>(TheGameClient->getFrame()) : 0.0);
+}
+
+Real Drawable::getRenderOpacity() const
+{
+	return getEffectiveOpacityAt(TheFramePacer->getRenderFrame(TheGameClient ? TheGameClient->getFrame() : 0));
+}
+
+Real Drawable::getEffectiveOpacityAt(double frame) const
+{
 	RT_ACCESS_READ("Drawable.opacity");
-	const Real opacity = m_explicitOpacity * getStealthWaveOpacity();
-	return m_oclFadeIn || m_oclFadeOut ? opacity * getRetailOclFadeOpacity() : opacity;
+	const Real opacity = m_explicitOpacity * getStealthWaveOpacityAt(frame);
+	return m_oclFadeIn || m_oclFadeOut ? opacity * getRetailOclFadeOpacityAt(frame) : opacity;
 }
 
 Real Drawable::getRetailOclFadeOpacity() const
 {
+	return getRetailOclFadeOpacityAt(static_cast<double>(TheGameLogic->getFrame()));
+}
+
+Real Drawable::getRetailOclFadeOpacityAt(double frame) const
+{
 	if (!m_oclFadeIn && !m_oclFadeOut)
 		return 1.0f;
-	const UnsignedInt elapsed = TheGameLogic->getFrame() - m_oclFadeStartFrame;
-	const Real progress = elapsed >= m_oclFadeFrames ? 1.0f : static_cast<Real>(elapsed) / m_oclFadeFrames;
+	const double elapsed = std::max(0.0, frame - static_cast<double>(m_oclFadeStartFrame));
+	const Real progress = elapsed >= m_oclFadeFrames ? 1.0f : static_cast<Real>(elapsed / m_oclFadeFrames);
 	return m_oclFadeOut ? 1.0f - progress : progress;
 }
 
@@ -1748,9 +1768,9 @@ Bool Drawable::getPhysicsXformTotals(Real& pitch, Real& roll, Real& yaw, Real& z
 Real Drawable::stepPhysicsXformOnClientFrames(PhysicsXformInfo& info, Int clientFrames)
 {
 	constexpr Real PHASE_EPSILON = 1.0e-4f;
-	if (SyncClock::Get_Sync_Frame_Time() != 0)
+	if (SyncClock::Get_Step_Frame_Time() != 0)
 	{
-		const Bool fresh = info.m_syncTime != SyncClock::Get_Previous_Sync_Time();
+		const Bool fresh = info.m_syncTime != SyncClock::Get_Previous_Step_Time();
 		while (!fresh && info.m_clientFrames < clientFrames)
 		{
 			info.setPrevTotals();
@@ -1759,7 +1779,7 @@ Real Drawable::stepPhysicsXformOnClientFrames(PhysicsXformInfo& info, Int client
 		}
 		info.m_clientFrames = 0;
 		info.m_freshStep = fresh;
-		info.m_syncTime = SyncClock::Get_Sync_Time();
+		info.m_syncTime = SyncClock::Get_Step_Time();
 	}
 
 	const Real scaled = TheFramePacer->getLogicFramePhase() * static_cast<Real>(clientFrames);
