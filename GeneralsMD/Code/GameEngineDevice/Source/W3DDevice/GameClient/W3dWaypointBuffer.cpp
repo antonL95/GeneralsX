@@ -177,8 +177,8 @@ void W3DWaypointBuffer::prepareDraw()
 				Int gpIdx = ai ? ai->friend_getCurrentGoalPathIndex() : 0;
 				if (ai && gpIdx >= 0 && gpIdx < goalSize)
 				{
-					const Coord3D *pos = obj->getPosition();
-					points[0].Set(Vector3(pos->x, pos->y, pos->z));
+					const Coord3D pos = draw->getRenderPosition();
+					points[0].Set(Vector3(pos.x, pos.y, pos.z));
 
 					for (int i = gpIdx; i < goalSize; i++)
 					{
@@ -231,8 +231,8 @@ void W3DWaypointBuffer::prepareDraw()
 						if (ai)
 						{
 							Bool lineExists = FALSE;
-							const Coord3D *pos = enemy->getPosition();
-							points[numPoints++].Set(Vector3(pos->x, pos->y, pos->z));
+							const Coord3D pos = enemyDraw->getRenderPosition();
+							points[numPoints++].Set(Vector3(pos.x, pos.y, pos.z));
 
 							if (gpIdx >= 0 && gpIdx < goalSize)
 							{

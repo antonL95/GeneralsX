@@ -648,7 +648,8 @@ void GameClient::update()
     Drawable *draw = TheInGameUI->getFirstSelectedDrawable();
     if ( draw )
     {
-      TheTacticalView->userLookAt( draw->getPosition() );
+      const Coord3D followed = draw->getRenderPosition();
+      TheTacticalView->userLookAt( &followed );
     }
     else
       TheInGameUI->setCameraTrackingDrawable( FALSE );

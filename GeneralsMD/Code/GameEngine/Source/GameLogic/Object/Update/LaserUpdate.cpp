@@ -151,7 +151,7 @@ void LaserUpdate::updateStartPos()
 	else
 	{
 		// Just use parent position
-		m_startPos = *parentDrawable->getPosition();
+		m_startPos = parentDrawable->getRenderPosition();
 	}
 
 	if( !(m_startPos == oldStartPos) ) // No != operator.  Heh.
@@ -191,7 +191,7 @@ void LaserUpdate::updateEndPos()
 	}
 	else
 	{
-		m_endPos = *targetDrawable->getPosition();
+		m_endPos = targetDrawable->getRenderPosition();
 	}
 
 	if( !(m_endPos == oldEndPos) ) // No != operator.  Heh.

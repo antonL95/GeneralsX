@@ -2602,7 +2602,6 @@ void InGameUI::reset()
 	clearFloatingText();
 	m_displayedMoney = ~0u;
 	m_displayedIncome = ~0u;
-	m_floatingTextFrame = ~0u;
 	clearWorldAnimations();
 	resetIdleWorker();
 	// clear hint lists
@@ -5808,19 +5807,17 @@ void InGameUI::addFloatingText(const UnicodeString& text,const Coord3D *pos, Col
 	if( TheGameLogic->getDrawIconUI() )
 	{
 		FloatingTextData *newFTD = newInstance( FloatingTextData );
-		newFTD->m_frameCount = 0;
 		newFTD->m_color = color;
+		{
+			UnsignedByte r, g, b, a;
+			GameGetColorComponents(color, &r, &g, &b, &a);
+			newFTD->m_baseAlpha = a;
+		}
 		newFTD->m_pos3D.x = pos->x;
 		newFTD->m_pos3D.z = pos->z;
 		newFTD->m_pos3D.y = pos->y;
 		newFTD->m_text = text;
 		newFTD->m_dString->setText(text);
-
-
-		if(m_floatingTextTimeOut <= 0)
-			newFTD->m_frameTimeOut = TheGameLogic->getFrame() +  DEFAULT_FLOATING_TEXT_TIMEOUT;
-		else
-			newFTD->m_frameTimeOut = TheGameLogic->getFrame() +  m_floatingTextTimeOut;
 
 		m_floatingTextList.push_front( newFTD ); // add to the list
 	}
@@ -5855,6 +5852,11 @@ try_again:
 
 	FloatingTextData *newFTD = newInstance( FloatingTextData );
 	newFTD->m_color = color;
+	{
+		UnsignedByte r, g, b, a;
+		GameGetColorComponents(color, &r, &g, &b, &a);
+		newFTD->m_baseAlpha = a;
+	}
 	newFTD->m_pos3D.x = posToUse.x;
 	newFTD->m_pos3D.y = posToUse.y;
 	newFTD->m_pos3D.z = posToUse.z;
@@ -5863,11 +5865,6 @@ try_again:
 	newFTD->m_text = translate;
 	newFTD->m_dString->setText(translate);
 	newFTD->m_dString->setFont(TheWindowManager->winFindFont( "Arial", POINTSIZE, FALSE ));
-
-	if(m_floatingTextTimeOut <= 0)
-		newFTD->m_frameTimeOut = TheGameLogic->getFrame() +  DEFAULT_FLOATING_TEXT_TIMEOUT;
-	else
-		newFTD->m_frameTimeOut = TheGameLogic->getFrame() +  m_floatingTextTimeOut;
 
 	m_floatingTextList.push_front( newFTD ); // add to the list
 
@@ -5880,50 +5877,27 @@ try_again:
 //-------------------------------------------------------------------------------------------------
 void InGameUI::updateFloatingText()
 {
-	FloatingTextData *ftd;		// pointer to our floating point data
-	UnsignedInt currLogicFrame = TheGameLogic->getFrame();			// the current logic frame
-	UnsignedByte r, g, b, a;	// we'll need to break apart our color so we can modify the alpha
-	Int amount;								// The amount we'll change the alpha
+	const Real elapsed = TheFramePacer->getLogicTimeStepSeconds();
+	const UnsignedInt timeOutTicks = m_floatingTextTimeOut <= 0 ? DEFAULT_FLOATING_TEXT_TIMEOUT : m_floatingTextTimeOut;
+	const Real timeOutSeconds = static_cast<Real>(timeOutTicks) / LOGICFRAMES_PER_SECOND;
 
-	// only update the position if we're incrementing frames
-	if(m_floatingTextFrame == currLogicFrame)
-		return;
-
-	m_floatingTextFrame = currLogicFrame;
-
-	// Loop through our floating text list
 	for(FloatingTextListIt it = m_floatingTextList.begin(); it != m_floatingTextList.end();)
 	{
-		ftd = *it;
+		FloatingTextData *ftd = *it;
+		FloatingTextClock::advance(ftd->m_clock, elapsed);
 
-		// move it up
-		++ftd->m_frameCount;
-
-		// fade the text
-		if( currLogicFrame > ftd->m_frameTimeOut)
+		UnsignedByte r, g, b, a;
+		GameGetColorComponents(ftd->m_color, &r, &g, &b, &a);
+		const Real alpha = FloatingTextClock::alpha(ftd->m_clock, ftd->m_baseAlpha, m_floatingTextMoveVanishRate, timeOutSeconds);
+		if (alpha <= 0.0f)
 		{
-			// modify the color
-			GameGetColorComponents(ftd->m_color, &r, &g, &b, &a);
-			amount = REAL_TO_INT( (currLogicFrame - ftd->m_frameTimeOut) * m_floatingTextMoveVanishRate);
-			if(a - amount < 0)
-				a = 0;
-			else
-				a -= amount;
-			ftd->m_color = GameMakeColor(r, g, b, a);
-			// if we have 0 alpha delete it
-			if( a <= 0)
-			{
-				it = m_floatingTextList.erase(it);
-				deleteInstance(ftd);
-				continue; // don't do the ++it below
-			}
-
+			it = m_floatingTextList.erase(it);
+			deleteInstance(ftd);
+			continue;
 		}
-		// increase our iterator
+		ftd->m_color = GameMakeColor(r, g, b, static_cast<UnsignedByte>(alpha));
 		++it;
-
 	}
-
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5948,7 +5922,7 @@ void InGameUI::drawFloatingText()
 			ftd->m_dString &&
 			ThePartitionManager->getShroudStatusForPlayer(playerIndex, pCX, pCY) == CELLSHROUD_CLEAR )
 		{
-			pos.y -= ftd->m_frameCount * m_floatingTextMoveUpSpeed;
+			pos.y -= REAL_TO_INT(FloatingTextClock::rise(ftd->m_clock, m_floatingTextMoveUpSpeed));
 			Color dropColor;
 			UnsignedByte r, g, b, a;
 			Int width;
@@ -5994,8 +5968,7 @@ void InGameUI::clearFloatingText()
 FloatingTextData::FloatingTextData()
 {
 	m_color = 0;
-	m_frameCount = 0;
-	m_frameTimeOut = 0;
+	m_baseAlpha = 255;
 	m_pos3D.zero();
 	m_text.clear();
 	m_dString = TheDisplayStringManager->newDisplayString();

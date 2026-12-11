@@ -200,9 +200,10 @@ void W3DBuffDraw::prepareDraw(Int viewer)
 		if (active.model)
 		{
 			active.model->Add_Ref();
-			active.model->Set_Transform(*draw->getTransformMatrix());
+			const Matrix3D drawn = draw->getInterpolatedTransform();
+			active.model->Set_Transform(drawn);
 			active.model->Prepare_Render();
-			preparedBuffs.push_back({active.model, *draw->getTransformMatrix(), active.art->m_preDraw});
+			preparedBuffs.push_back({active.model, drawn, active.art->m_preDraw});
 		}
 	}
 }

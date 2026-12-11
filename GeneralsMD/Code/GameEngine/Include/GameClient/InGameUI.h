@@ -42,6 +42,7 @@
 #include "Common/STLTypedefs.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/UnicodeString.h"
+#include "GameClient/FloatingTextClock.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/RadiusDecal.h"
@@ -260,8 +261,8 @@ public:
 	UnicodeString		m_text;											///< the text we're displaying
 	DisplayString*	m_dString;									///< The display string
 	Coord3D					m_pos3D;													///< the 3d position in game coords
-	Int							m_frameTimeOut;												///< when we want this thing to disappear
-	Int							m_frameCount;													///< how many frames have we been displaying text?
+	FloatingTextClock::State	m_clock;
+	UnsignedByte		m_baseAlpha;
 };
 
 typedef std::list<FloatingTextData *> FloatingTextList;
@@ -1026,7 +1027,6 @@ protected:
 	Int													m_currentIdleWorkerDisplay;
 	UnsignedInt									m_displayedMoney = ~0u;
 	UnsignedInt									m_displayedIncome = ~0u;
-	UnsignedInt									m_floatingTextFrame = ~0u;
 
 	DrawableID									m_soloNexusSelectedDrawableID;
 	std::map<ObjectID, Drawable *>				m_plannedBuildGhosts;

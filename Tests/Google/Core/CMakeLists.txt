@@ -20,6 +20,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/LogicSnapshotTest.cpp
     GameEngine/Common/SceneManifestTest.cpp
     GameEngine/Common/TransformBlendTest.cpp
+    GameEngine/Common/RenderOverlayTest.cpp
     GameEngine/Common/JobPoolTest.cpp
     GameEngine/Common/LogicPhaseTest.cpp
     GameEngine/Common/VersionGridTest.cpp

@@ -69,6 +69,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LogicSnapshot.h"
 #include "GameClient/TransformBlend.h"
+#include "GameClient/RenderPosition.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/TerrainLogic.h"
@@ -3145,7 +3146,7 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 		return FALSE;
 
 	Coord3D p;
-	obj->getHealthBoxPosition(p);
+	obj->getHealthBoxPosition(draw->getRenderPosition(), p);
 	ICoord2D screenCenter;
 	if( !TheTacticalView->worldToScreen( &p, &screenCenter ) )
 		return FALSE;
@@ -3356,7 +3357,7 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
-	Coord3D pos = *obj->getPosition();
+	Coord3D pos = getRenderPosition();
 	pos.x += TheGlobalData->m_ammoPipWorldOffset.x;
 	pos.y += TheGlobalData->m_ammoPipWorldOffset.y;
 	pos.z += TheGlobalData->m_ammoPipWorldOffset.z + obj->getGeometryInfo().getMaxHeightAbovePosition();
@@ -3425,7 +3426,7 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
-	Coord3D pos = *obj->getPosition();
+	Coord3D pos = getRenderPosition();
 	pos.x += TheGlobalData->m_containerPipWorldOffset.x;
 	pos.y += TheGlobalData->m_containerPipWorldOffset.y;
 	pos.z += TheGlobalData->m_containerPipWorldOffset.z + obj->getGeometryInfo().getMaxHeightAbovePosition();
@@ -3862,7 +3863,7 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	// get center position in drawable
 	ICoord2D screen;
 	Coord3D pos;
-	pos = *obj->getPosition();
+	pos = getRenderPosition();
 	pos.z += obj->getGeometryInfo().getMaxHeightAbovePosition() * 0.5f;
 
 	// convert drawable center position to screen coords
@@ -3899,7 +3900,7 @@ void Drawable::drawCaption( const IRegion2D *healthBarRegion )
 	// get center position in drawable
 	ICoord2D screen;
 	Coord3D pos;
-	getDrawableGeometryInfo().getCenterPosition(*getPosition(), pos);
+	getDrawableGeometryInfo().getCenterPosition(getRenderPosition(), pos);
 
 	// convert drawable center position to screen coords
 	TheTacticalView->worldToScreen( &pos, &screen );
@@ -4358,6 +4359,22 @@ Matrix3D Drawable::getInterpolatedTransform(Real phase) const
 		for (Int column = 0; column < 4; ++column)
 			result[row][column] = values[row * 4 + column];
 	return result;
+}
+
+Coord3D Drawable::getRenderPosition() const
+{
+	const Matrix3D transform = getInterpolatedTransform();
+	float values[12];
+	for (Int row = 0; row < 3; ++row)
+		for (Int column = 0; column < 4; ++column)
+			values[row * 4 + column] = transform[row][column];
+	float translation[3];
+	RenderPosition::translation(values, translation);
+	Coord3D position;
+	position.x = translation[0];
+	position.y = translation[1];
+	position.z = translation[2];
+	return position;
 }
 
 Bool Drawable::getInterpolatedTurret(WhichTurretType slot, Real& angle, Real& pitch) const

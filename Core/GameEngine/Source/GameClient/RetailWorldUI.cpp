@@ -152,7 +152,7 @@ Coord3D onCircle(const Circle& circle, Real angle, Real offset = 0.0f)
 Circle unitCircle(const Drawable& draw, Bool hordeMember)
 {
 	const Real radius = draw.getDrawableGeometryInfo().getMajorRadius();
-	return {*draw.getPosition(), hordeMember ? std::max(14.0f, radius + 6.0f) :
+	return {draw.getRenderPosition(), hordeMember ? std::max(14.0f, radius + 6.0f) :
 		std::max(10.0f, radius + 3.0f)};
 }
 
@@ -467,7 +467,7 @@ void RetailWorldUI::drawUnitStatus(Drawable& drawable)
 	if (!showBar && !showRank && lifetime <= 0.0f)
 		return;
 
-	Coord3D position = *obj->getPosition();
+	Coord3D position = drawable.getRenderPosition();
 	const auto& data = obj->getTemplate()->getRotWKObjectData();
 	Real top = data.primaryGeometry.usedForHealthBox ?
 		data.primaryGeometry.offset.z + obj->getGeometryInfo().getMaxHeightAbovePosition() : 0.0f;
@@ -569,7 +569,7 @@ void RetailWorldUI::updateSelection(std::map<DrawableID, WorldGroundDecal>& deca
 			const Real width = singleSelectionWidth(*decal);
 			const UnsignedInt frame = TheGameClient->getFrame();
 			const UnsignedInt throbFrame = frame > 0 ? frame - 1 : 0;
-			decals[id].set(decal->texture, *draw->getPosition(), width, width,
+			decals[id].set(decal->texture, draw->getRenderPosition(), width, width,
 				throbbingSelectionAlpha(*decal, throbFrame), selectionTint(*object));
 			active.insert(id);
 		}

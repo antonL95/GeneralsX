@@ -4069,9 +4069,9 @@ Bool Object::isUsingAirborneLocomotor() const
 //(ANGRY MOB) WHICH NEEDS LOGIC-SIDE POSITION CALC'S...
 //IT WOULD PROBABLY BE WISE TO MOVE ALL THE HARD-CODED DEFAULTS BELOW
 //INTO A NEW Drawable::getHealthBox..() WHICH USES GEOM0INFO, MODEL DATA, INI DATA, ETC.
-void Object::getHealthBoxPosition(Coord3D& pos) const
+void Object::getHealthBoxPosition(const Coord3D& base, Coord3D& pos) const
 {
-	pos = *getPosition();
+	pos = base;
 	pos.z += getGeometryInfo().getMaxHeightAbovePosition() + 10;
 	pos.add(m_healthBoxOffset);
 
