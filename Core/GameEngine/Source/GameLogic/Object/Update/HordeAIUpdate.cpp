@@ -76,8 +76,9 @@ Bool withinReachOf(const Coord3D& from, const Object* target, const Coord3D& des
 {
 	Coord3D nearest;
 	Real distance = 0.0f;
-	if (target && target->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance, contact))
-		return distance <= reach + slack;
+	if (target && target->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance, contact) &&
+		distance <= reach + slack)
+		return TRUE;
 	const Real range = reach + (target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f) + slack;
 	return distanceSquared(from, destination) <= range * range;
 }
