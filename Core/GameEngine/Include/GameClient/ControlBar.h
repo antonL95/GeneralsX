@@ -1243,6 +1243,7 @@ protected:
 
 	//cameo flash
 	Bool m_flash;                                       ///< tells update whether or not to check for flash
+	long long m_flashPeriod = -1;
 
 	Bool m_sideSelectAnimateDown;
 	ICoord2D m_animateDownWin1Size;

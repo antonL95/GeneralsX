@@ -28,6 +28,8 @@
 #include <stdlib.h>
 
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
+#include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 
 W3DDynamicLight::W3DDynamicLight():
 LightClass(LightClass::POINT)
@@ -48,16 +50,17 @@ void W3DDynamicLight::On_Frame_Update()
 		return;
 	}
 	Real factor = 1.0f;
+	const Real logicScale = ClientTime::logicTimeScale(TheFramePacer->getActualLogicTimeScaleOverFpsRatio(FramePacer::IgnoreFrozenTime));
 	if (m_curIncreaseFrameCount>0 && m_increaseFrameCount>0) {
 		// increasing
-		m_curIncreaseFrameCount--;
+		m_curIncreaseFrameCount = ClientTime::countdown(m_curIncreaseFrameCount, logicScale);
 		factor = (m_increaseFrameCount-m_curIncreaseFrameCount)/(Real)m_increaseFrameCount;
 
 	}	else if (m_decayFrameCount==0) {
 		factor = 1.0;  // never decays,
 	}	else {
-		m_curDecayFrameCount--;
-		if (m_curDecayFrameCount == 0) {
+		m_curDecayFrameCount = ClientTime::countdown(m_curDecayFrameCount, logicScale);
+		if (m_curDecayFrameCount <= 0.0f) {
 			m_enabled = false;
 			return;
 		}
@@ -77,10 +80,10 @@ void W3DDynamicLight::On_Frame_Update()
 
 void W3DDynamicLight::setFrameFade(UnsignedInt frameIncreaseTime, UnsignedInt decayFrameTime)
 {
-	m_decayFrameCount = decayFrameTime;
-	m_curDecayFrameCount = decayFrameTime;
-	m_curIncreaseFrameCount = frameIncreaseTime;
-	m_increaseFrameCount = frameIncreaseTime;
+	m_decayFrameCount = static_cast<Real>(decayFrameTime);
+	m_curDecayFrameCount = static_cast<Real>(decayFrameTime);
+	m_curIncreaseFrameCount = static_cast<Real>(frameIncreaseTime);
+	m_increaseFrameCount = static_cast<Real>(frameIncreaseTime);
 	m_targetAmbient = Ambient;
 	m_targetDiffuse = Diffuse;
 	m_targetRange = FarAttenEnd;

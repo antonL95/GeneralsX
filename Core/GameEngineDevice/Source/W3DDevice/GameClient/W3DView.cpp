@@ -43,6 +43,7 @@
 
 #include "Common/BuildAssistant.h"
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
@@ -1317,24 +1318,20 @@ void W3DView::updateView()
 	UPDATE();
 }
 
-// TheSuperHackers @tweak xezon 12/08/2025 The camera shaker is no longer tied to the render
-// update. The shake does sharp shakes on every fixed time step, and is not intended to have
-// linear interpolation during the render update.
 void W3DView::stepView()
 {
-	//
-	// Process camera shake
-	//
+}
+
+void W3DView::stepShake()
+{
 	if (m_shakeIntensity > 0.01f)
 	{
 		m_shakeOffset.x = m_shakeIntensity * m_shakeAngleCos;
 		m_shakeOffset.y = m_shakeIntensity * m_shakeAngleSin;
 
-		// fake a stiff spring/damper
 		const Real dampingCoeff = 0.75f;
 		m_shakeIntensity *= dampingCoeff;
 
-		// spring is so "stiff", it pulls 180 degrees opposite each frame
 		m_shakeAngleCos = -m_shakeAngleCos;
 		m_shakeAngleSin = -m_shakeAngleSin;
 	}
@@ -1560,9 +1557,20 @@ void W3DView::update()
 		didScriptedMovement = true;
 	}
 
-	//
-	// Process camera shake
-	//
+	const double shakeClientFrame = ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame()));
+	if (m_shakeIntensity > 0.01f || m_shakeOffset.x != 0.0f || m_shakeOffset.y != 0.0f)
+	{
+		const int shakeSteps = ClientTime::stepsDue(shakeClientFrame, m_shakeLastClientFrame, 1.0f);
+		for (int i = 0; i < shakeSteps; ++i)
+			stepShake();
+		if (shakeSteps > 0)
+			m_recalcCamera = true;
+	}
+	else
+	{
+		m_shakeLastClientFrame = shakeClientFrame;
+	}
+
 	if (m_shakeIntensity > 0.01f)
 	{
 		m_recalcCamera = true;
@@ -2877,7 +2885,7 @@ void W3DView::rotateCamera(Real rotations, Int milliseconds, Real easeIn, Real e
 	m_rcInfo.trackObject = FALSE;
 
 	if (milliseconds<1) milliseconds = 1;
-	m_rcInfo.numFrames = milliseconds/TheW3DFrameLengthInMsec;
+	m_rcInfo.numFrames = ClientTime::logicFramesFromMs(milliseconds);
 	if (m_rcInfo.numFrames < 1) {
 		m_rcInfo.numFrames = 1;
 	}
@@ -2900,13 +2908,13 @@ void W3DView::rotateCameraTowardObject(ObjectID id, Int milliseconds, Int holdMi
 {
 	m_rcInfo.trackObject = TRUE;
 	if (holdMilliseconds<1) holdMilliseconds = 0;
-	m_rcInfo.numHoldFrames = holdMilliseconds/TheW3DFrameLengthInMsec;
+	m_rcInfo.numHoldFrames = ClientTime::logicFramesFromMs(holdMilliseconds);
 	if (m_rcInfo.numHoldFrames < 1) {
 		m_rcInfo.numHoldFrames = 0;
 	}
 
 	if (milliseconds<1) milliseconds = 1;
-	m_rcInfo.numFrames = milliseconds/TheW3DFrameLengthInMsec;
+	m_rcInfo.numFrames = ClientTime::logicFramesFromMs(milliseconds);
 	if (m_rcInfo.numFrames < 1) {
 		m_rcInfo.numFrames = 1;
 	}
@@ -2930,7 +2938,7 @@ void W3DView::rotateCameraTowardPosition(const Coord3D *pLoc, Int milliseconds, 
 	m_rcInfo.trackObject = FALSE;
 
 	if (milliseconds<1) milliseconds = 1;
-	m_rcInfo.numFrames = milliseconds/TheW3DFrameLengthInMsec;
+	m_rcInfo.numFrames = ClientTime::logicFramesFromMs(milliseconds);
 	if (m_rcInfo.numFrames < 1) {
 		m_rcInfo.numFrames = 1;
 	}
@@ -2973,7 +2981,7 @@ void W3DView::rotateCameraTowardPosition(const Coord3D *pLoc, Int milliseconds, 
 void W3DView::zoomCamera( Real finalZoom, Int milliseconds, Real easeIn, Real easeOut )
 {
 	if (milliseconds<1) milliseconds = 1;
-	m_zcInfo.numFrames = milliseconds/TheW3DFrameLengthInMsec;
+	m_zcInfo.numFrames = ClientTime::logicFramesFromMs(milliseconds);
 	if (m_zcInfo.numFrames < 1) {
 		m_zcInfo.numFrames = 1;
 	}
@@ -2989,7 +2997,7 @@ void W3DView::zoomCamera( Real finalZoom, Int milliseconds, Real easeIn, Real ea
 void W3DView::pitchCamera( Real finalPitch, Int milliseconds, Real easeIn, Real easeOut )
 {
 	if (milliseconds<1) milliseconds = 1;
-	m_pcInfo.numFrames = milliseconds/TheW3DFrameLengthInMsec;
+	m_pcInfo.numFrames = ClientTime::logicFramesFromMs(milliseconds);
 	if (m_pcInfo.numFrames < 1) {
 		m_pcInfo.numFrames = 1;
 	}
@@ -3384,9 +3392,14 @@ static Real makeQuadraticS(Real t)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+static Real scriptedFrameStep()
+{
+	return ClientTime::logicTimeScale(TheFramePacer->getActualLogicTimeScaleOverFpsRatio(FramePacer::IgnoreFrozenTime));
+}
+
 void W3DView::rotateCameraOneFrame()
 {
-	m_rcInfo.curFrame++;
+	m_rcInfo.curFrame += scriptedFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_rcInfo.curFrame >= m_rcInfo.numFrames + m_rcInfo.numHoldFrames) {
 			removeScriptedState(Scripted_Rotate);
@@ -3457,7 +3470,7 @@ void W3DView::rotateCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::zoomCameraOneFrame()
 {
-	m_zcInfo.curFrame++;
+	m_zcInfo.curFrame += scriptedFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_zcInfo.curFrame >= m_zcInfo.numFrames) {
 			removeScriptedState(Scripted_Zoom);
@@ -3483,7 +3496,7 @@ void W3DView::zoomCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::pitchCameraOneFrame()
 {
-	m_pcInfo.curFrame++;
+	m_pcInfo.curFrame += scriptedFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_pcInfo.curFrame >= m_pcInfo.numFrames) {
 			removeScriptedState(Scripted_Pitch);

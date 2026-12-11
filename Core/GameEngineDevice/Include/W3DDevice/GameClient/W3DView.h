@@ -76,11 +76,11 @@ typedef struct
 // ------------------------------------------------------------------------------------------------
 typedef struct
 {
-	Int			numFrames;						///< Number of frames to rotate.
-	Int			curFrame;							///< Current frame.
+	Real		numFrames;
+	Real		curFrame;
 	Int			startTimeMultiplier;
 	Int			endTimeMultiplier;
-	Int			numHoldFrames;				///< Number of frames to hold the camera before finishing the movement
+	Real		numHoldFrames;
 	ParabolicEase ease;
 	Bool		trackObject;					///< Are we tracking an object or just rotating?
 	struct Target {
@@ -101,8 +101,8 @@ typedef struct
 // ------------------------------------------------------------------------------------------------
 typedef struct
 {
-	Int			numFrames;						///< Number of frames to pitch.
-	Int			curFrame;							///< Current frame.
+	Real		numFrames;
+	Real		curFrame;
 	Real		angle;
 	Real		startPitch;
 	Real		endPitch;
@@ -115,8 +115,8 @@ typedef struct
 // ------------------------------------------------------------------------------------------------
 typedef struct
 {
-	Int			numFrames;						///< Number of frames to zoom.
-	Int			curFrame;							///< Current frame.
+	Real		numFrames;
+	Real		curFrame;
 	Real		startZoom;
 	Real		endZoom;
 	Int			startTimeMultiplier;
@@ -149,6 +149,7 @@ public:
 	virtual void reset() override;
 	virtual void drawView() override;  ///< draw this view
 	virtual void updateView() override;	///<called once per frame to determine the final camera and object transforms
+	void stepShake();
 	virtual void stepView() override; ///< Update view for every fixed time step
 
 	virtual void draw() override;  ///< draw this view
@@ -280,6 +281,7 @@ private:
 	Coord2D m_shakeOffset;													///< the offset to add to the camera position
 	Real m_shakeAngleCos;														///< the cosine of the orientation of the oscillation
 	Real m_shakeAngleSin;														///< the sine of the orientation of the oscillation
+	double m_shakeLastClientFrame = -1.0;
 	Real m_shakeIntensity;													///< the intensity of the oscillation
 	Vector3 m_shakerAngles;													//WST 11/12/2002 new multiple instance camera shaker system
 

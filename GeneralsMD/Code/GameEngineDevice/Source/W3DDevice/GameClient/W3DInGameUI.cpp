@@ -29,7 +29,9 @@
 
 #include <stdlib.h>
 
+#include "Common/FramePacer.h"
 #include "Common/GlobalData.h"
+#include "GameClient/ClientTime.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
 #include "GameLogic/TerrainLogic.h"
@@ -556,6 +558,11 @@ void W3DInGameUI::drawSelectionRegion()
 /** Draw the visual feedback for clicking in the world and telling units
 	* to move there */
 //-------------------------------------------------------------------------------------------------
+static double clientFramesSinceHint(UnsignedInt startFrame)
+{
+	return ClientTime::clientFramesSince(TheFramePacer->getRenderFrame(TheGameClient->getFrame()), startFrame);
+}
+
 void W3DInGameUI::createMoveHintModels()
 {
 	for (Int i = 0; i < MAX_MOVE_HINTS; ++i)
@@ -576,20 +583,20 @@ void W3DInGameUI::drawMoveHints( View *view )
 	{
 		const auto& hint = m_moveHint[i];
 		if (isMoveHintShown(i) && !m_moveHintRenderObj[i])
-			RetailWorldUI::drawOrder(*view, hint.pos, FALSE, TheGameClient->getFrame() - hint.frame);
+			RetailWorldUI::drawOrder(*view, hint.pos, FALSE, clientFramesSinceHint(hint.frame));
 	}
 }
 
 Bool W3DInGameUI::isMoveHintShown( Int index ) const
 {
 	const auto& hint = m_moveHint[index];
-	return hint.frame != 0 && TheGameClient->getFrame() - hint.frame <= 40;
+	return hint.frame != 0 && clientFramesSinceHint(hint.frame) <= 40.0;
 }
 
 Bool W3DInGameUI::isAttackHintOnGround() const
 {
 	const auto& position = m_retailAttackPosition;
-	return TheGameClient->getFrame() - m_retailAttackFrame <= 32 &&
+	return clientFramesSinceHint(m_retailAttackFrame) <= 32.0 &&
 		position.z <= TheTerrainLogic->getGroundHeight(position.x, position.y) + 2.0f;
 }
 
@@ -616,8 +623,8 @@ void W3DInGameUI::drawAttackHints( View *view )
 {
 	if (!m_retailAttackActive)
 		return;
-	const UnsignedInt age = TheGameClient->getFrame() - m_retailAttackFrame;
-	if (age <= 32 && !(m_retailAttackModel && isAttackHintOnGround()))
+	const Real age = static_cast<Real>(clientFramesSinceHint(m_retailAttackFrame));
+	if (age <= 32.0f && !(m_retailAttackModel && isAttackHintOnGround()))
 		RetailWorldUI::drawOrder(*view, m_retailAttackPosition, TRUE, age);
 }
 

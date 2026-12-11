@@ -41,6 +41,7 @@
 #include "Common/AbilityRules.h"
 #include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "Common/INIException.h"
 #include "Common/INIAudit.h"
 #include "Common/GameType.h"
@@ -1756,6 +1757,7 @@ void ControlBar::update()
 	// check flashing
 	if( m_flash )
 	{
+		const Bool flashDue = ClientTime::periodsCrossed(ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame())), m_flashPeriod, BaseFps / 3) > 0;
 		// go through all the command buttons to see which one needs to flash
 		for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
 		{
@@ -1765,7 +1767,7 @@ void ControlBar::update()
 				const CommandButton *commandButton = (const CommandButton *)GadgetButtonGetData(button);
 				if( commandButton != nullptr )
 				{
-					if( commandButton->getFlashCount() > 0 && TheGameClient->getFrame() % (BaseFps / 3) == 0 )
+					if( commandButton->getFlashCount() > 0 && flashDue )
 					{
 						if( commandButton->getFlashCount() % 2 == 0 )
 						{

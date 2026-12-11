@@ -37,6 +37,7 @@
 #include "Common/GameUtility.h"
 #include "GameLogic/RetailSkirmishProbe.h"
 #include "GameClient/RetailHudExtras.h"
+#include "GameClient/ClientTime.h"
 #include "Common/MapObject.h"							// For MAP_XY_FACTOR
 #include "Common/PartitionSolver.h"
 #include "Common/Player.h"
@@ -2423,8 +2424,7 @@ void ScriptActions::doDisplayCinematicText(const AsciiString& displayText, const
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doCameoFlash(const AsciiString& name, Int timeInSeconds)
 {
-	Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
-	Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
+	Int count = ClientTime::flashCountForSeconds(timeInSeconds, DRAWABLE_FRAMES_PER_FLASH);
 	if (count % 2 == 1)
 		count++;
 
@@ -2475,9 +2475,7 @@ void ScriptActions::doNamedFlash(const AsciiString& unitName, Int timeInSeconds,
 
 		/* The designer specifies how long he wants the unit to flash for.  We will
 		convert this number into a count of how many times to call the doNamedFlash method */
-		Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
-		// every time the framecount % 20 == 0, drawable::update will call doNamedFlash
-		Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
+		Int count = ClientTime::flashCountForSeconds(timeInSeconds, DRAWABLE_FRAMES_PER_FLASH);
 		Color flashy = (color == nullptr) ? obj->getIndicatorColor() : color->getAsInt();
 		TheGameLogic->flashDrawable( obj->getID(), flashy, count );
 		return;
@@ -2505,9 +2503,7 @@ void ScriptActions::doTeamFlash(const AsciiString& teamName, Int timeInSeconds, 
 		iter.advance();
 		if( !obj->getDrawable() )
 			break;
-		Int frames = LOGICFRAMES_PER_SECOND * timeInSeconds;
-
-		Int count = frames / DRAWABLE_FRAMES_PER_FLASH;
+		Int count = ClientTime::flashCountForSeconds(timeInSeconds, DRAWABLE_FRAMES_PER_FLASH);
 		Color flashy = (color == nullptr) ? obj->getIndicatorColor() : color->getAsInt();
 		TheGameLogic->flashDrawable( obj->getID(), flashy, count );
 	}

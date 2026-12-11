@@ -44,6 +44,6 @@ struct FormationRelease
 };
 void updateFormationPreview(std::deque<WorldGroundDecal>& decals, FormationRelease& release);
 void drawTerrainClaims(View& view, const Player& player, const Object* site = nullptr, Real siteRadius = 0.0f);
-void drawOrder(View& view, const Coord3D& position, Bool attack, UnsignedInt age);
+void drawOrder(View& view, const Coord3D& position, Bool attack, Real age);
 Bool getOrderPosition(const GameMessage& message, Coord3D& position);
 }

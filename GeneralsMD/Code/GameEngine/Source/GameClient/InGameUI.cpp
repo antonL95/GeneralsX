@@ -38,6 +38,7 @@
 
 #include "Common/ActionManager.h"
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "Common/GameAudio.h"
 #include "Common/GameType.h"
 #include "Common/GameUtility.h"
@@ -1881,7 +1882,7 @@ void InGameUI::handleBuildPlacements()
 				BuildAssistant::SHROUD_REVEALED |
 				BuildAssistant::IGNORE_STEALTHED |
 				( BuildAssistant::IGNORE_HIDDEN_OBJECTS | BuildAssistant::BLOCK_REMEMBERED_OBJECTS );
-			if( TheGameClient->getFrame() & 0x1 )
+			if( ClientTime::periodsCrossed(ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame())), m_placementRefreshPeriod, 2) > 0 )
 			{
 				TheTerrainVisual->removeAllBibs();
 
@@ -6099,7 +6100,7 @@ void InGameUI::updateWorldAnimations()
 		// update the Z value
 		if( wad->m_zRisePerSecond )
 		{
-			wad->m_worldPos.z += wad->m_zRisePerSecond / LOGICFRAMES_PER_SECOND * zRiseTimeScale;
+			wad->m_worldPos.z += ClientTime::perSecondStep(wad->m_zRisePerSecond, zRiseTimeScale);
 		}
 
 		++it;

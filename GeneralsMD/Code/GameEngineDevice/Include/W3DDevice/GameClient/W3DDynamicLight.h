@@ -51,10 +51,10 @@ protected:
 
 	Bool		m_decayRange;
 	Bool		m_decayColor;
-	UnsignedInt m_curDecayFrameCount;
-	UnsignedInt m_curIncreaseFrameCount;
-	UnsignedInt m_decayFrameCount;
-	UnsignedInt m_increaseFrameCount;
+	Real m_curDecayFrameCount;
+	Real m_curIncreaseFrameCount;
+	Real m_decayFrameCount;
+	Real m_increaseFrameCount;
 	Real		m_targetRange;
 	Vector3 m_targetAmbient;
 	Vector3 m_targetDiffuse;

@@ -31,6 +31,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/AudioEventRTS.h"
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "Common/Debug.h"
 #include "Common/Errors.h"
 #include "Common/FileSystem.h"
@@ -688,7 +689,10 @@ void W3DRadar::prepareDraw()
 	flushShroudStagingToPrepared();
 	if (!rts::localPlayerHasRadar())
 		return;
-	const Bool refreshOverlay = TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0;
+	const UnsignedInt frame = TheGameClient->getFrame();
+	const Bool refreshOverlay = ClientTime::refreshDue(frame, m_lastOverlayRefreshFrame, OVERLAY_REFRESH_RATE);
+	if (refreshOverlay)
+		m_lastOverlayRefreshFrame = frame;
 	if (refreshOverlay)
 		updateShroudStatus();
 	if (refreshOverlay && m_overlayTexture)

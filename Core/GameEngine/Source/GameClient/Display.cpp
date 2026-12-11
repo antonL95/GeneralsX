@@ -29,6 +29,8 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/Display.h"
+#include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/DisplayStringManager.h"
@@ -271,7 +273,7 @@ void Display::update()
 {
 	m_drawCinematicText = (m_cinematicText != AsciiString::TheEmptyString && m_cinematicTextFrames > 0);
 	if (m_drawCinematicText)
-		--m_cinematicTextFrames;
+		m_cinematicTextFrames = ClientTime::countdown(m_cinematicTextFrames, ClientTime::logicTimeScale(TheFramePacer->getActualLogicTimeScaleOverFpsRatio(FramePacer::IgnoreFrozenTime)));
 
 	if ( m_videoStream && m_videoBuffer )
 	{

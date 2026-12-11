@@ -55,3 +55,229 @@ TEST(VisualRateTest, ScriptFadeWithoutIncreaseStartsAtMaximum)
 	const ScriptFadeCurve::Spec spec{0, 5, 10, 0.0f, 1.0f};
 	EXPECT_FLOAT_EQ(ScriptFadeCurve::valueAt(spec, 0.0), 1.0f);
 }
+
+namespace
+{
+constexpr int RENDER_RATES[] = {30, 60, 120};
+
+float logicRatio(int renderFps)
+{
+	return std::min(1.0f, static_cast<float>(LOGIC_FPS) / static_cast<float>(renderFps));
+}
+
+template <class Step>
+double secondsUntilDone(int renderFps, Step&& step)
+{
+	const double dt = 1.0 / renderFps;
+	for (int i = 1; i <= renderFps * 60; ++i)
+		if (step(logicRatio(renderFps)))
+			return i * dt;
+	return -1.0;
+}
+}
+
+TEST(VisualRateTest, DrawableFadeOfTicksLastsTicksOverLogicRate)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float elapsed = 0.0f;
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			elapsed += ClientTime::logicFramesFromClientScale(ClientTime::timeScale(ratio));
+			return elapsed >= 10.0f;
+		});
+		EXPECT_NEAR(seconds, 2.0, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, TreeSinkOfTicksLastsTicksOverLogicRate)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float left = 50.0f;
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			left = ClientTime::countdown(left, ClientTime::logicTimeScale(ratio));
+			return left <= 0.0f;
+		});
+		EXPECT_NEAR(seconds, 10.0, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, WorldAnimationRisesItsPerSecondValueInOneSecond)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float z = 0.0f;
+		for (int i = 0; i < fps; ++i)
+			z += ClientTime::perSecondStep(25.0f, ClientTime::timeScale(logicRatio(fps)));
+		EXPECT_NEAR(z, 25.0f, 0.01f) << fps;
+	}
+}
+
+TEST(VisualRateTest, OrderMarkerLastsFortyClientFrames)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		const unsigned int start = 3;
+		const double seconds = secondsUntilDone(fps, [&, frame = static_cast<double>(start)](float ratio) mutable {
+			frame += ratio;
+			return ClientTime::clientFramesSince(frame, start) > 40.0;
+		});
+		EXPECT_NEAR(seconds, 40.0 / ClientTime::FRAMES_PER_SECOND, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, AttackMarkerAndFormationFadeUseClientFrames)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		double attack = 0.0;
+		const double a = secondsUntilDone(fps, [&](float ratio) {
+			attack += ratio;
+			return ClientTime::clientFramesSince(attack, 0) > 32.0;
+		});
+		EXPECT_NEAR(a, 32.0 / ClientTime::FRAMES_PER_SECOND, 1.5 / fps + 1e-6) << fps;
+		double fade = 0.0;
+		const double f = secondsUntilDone(fps, [&](float ratio) {
+			fade += ratio;
+			return ClientTime::clientFramesSince(fade, 0) >= 15.0;
+		});
+		EXPECT_NEAR(f, 0.5, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, MinimapOverlayRefreshesOncePerLogicFrame)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		unsigned int last = 0xFFFFFFFFu;
+		int refreshes = 0;
+		double frame = 0.0;
+		for (int i = 0; i < fps * 10; ++i)
+		{
+			frame += logicRatio(fps);
+			const unsigned int logicFrame = static_cast<unsigned int>(frame);
+			if (ClientTime::refreshDue(logicFrame, last, 6))
+			{
+				last = logicFrame;
+				++refreshes;
+			}
+		}
+		EXPECT_NEAR(refreshes, 10 * LOGIC_FPS, 1) << fps;
+	}
+}
+
+TEST(VisualRateTest, FlashFiresOncePerPeriodAtAnyRenderRate)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		long long last = -1;
+		int flashes = 0;
+		double frame = 0.0;
+		for (int i = 0; i < fps * 6; ++i)
+		{
+			frame += logicRatio(fps);
+			if (ClientTime::periodsCrossed(ClientTime::clientFrames(frame), last, 15) > 0)
+				++flashes;
+		}
+		EXPECT_EQ(flashes, 12) << fps;
+	}
+	EXPECT_EQ(ClientTime::flashCountForSeconds(3, 15), 6);
+}
+
+TEST(VisualRateTest, PlacementRefreshRunsEveryTwoClientFrames)
+{
+	for (const int fps : {60, 120})
+	{
+		long long last = -1;
+		int refreshes = 0;
+		double frame = 0.0;
+		for (int i = 0; i < fps * 4; ++i)
+		{
+			frame += logicRatio(fps);
+			if (ClientTime::periodsCrossed(ClientTime::clientFrames(frame), last, 2) > 0)
+				++refreshes;
+		}
+		EXPECT_NEAR(refreshes, 4 * ClientTime::FRAMES_PER_SECOND / 2, 2) << fps;
+	}
+}
+
+TEST(VisualRateTest, ViewShakeStepsThirtyTimesPerSecond)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		double last = 0.0;
+		double frame = 0.0;
+		int steps = 0;
+		for (int i = 0; i < fps; ++i)
+		{
+			frame += logicRatio(fps);
+			steps += ClientTime::stepsDue(ClientTime::clientFrames(frame), last, 1.0f);
+		}
+		EXPECT_NEAR(steps, ClientTime::FRAMES_PER_SECOND, 1) << fps;
+	}
+}
+
+TEST(VisualRateTest, PushAsideGuardIsOneLogicFrame)
+{
+	EXPECT_EQ(ClientTime::logicFramesFromClientFrames(3), 1);
+	EXPECT_EQ(ClientTime::logicFramesFromClientFrames(6), 1);
+	EXPECT_EQ(ClientTime::logicFramesFromClientFrames(7), 2);
+}
+
+TEST(VisualRateTest, ScriptedCameraMoveLastsItsMilliseconds)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		const float total = ClientTime::logicFramesFromMs(4000.0f);
+		float current = 0.0f;
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			current += ClientTime::logicTimeScale(ratio);
+			return current >= total;
+		});
+		EXPECT_NEAR(seconds, 4.0, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, CinematicTextLastsItsSeconds)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float left = static_cast<float>(LOGIC_FPS * 3);
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			left = ClientTime::countdown(left, ClientTime::logicTimeScale(ratio));
+			return left <= 0.0f;
+		});
+		EXPECT_NEAR(seconds, 3.0, 1.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, LightPulseLastsItsTicksOverLogicRate)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float increase = 2.0f;
+		float decay = 5.0f;
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			if (increase > 0.0f)
+				increase = ClientTime::countdown(increase, ClientTime::logicTimeScale(ratio));
+			else
+				decay = ClientTime::countdown(decay, ClientTime::logicTimeScale(ratio));
+			return decay <= 0.0f;
+		});
+		EXPECT_NEAR(seconds, 7.0 / LOGIC_FPS, 2.5 / fps + 1e-6) << fps;
+	}
+}
+
+TEST(VisualRateTest, BushPushAsideMovesOutwardInItsFrames)
+{
+	for (const int fps : RENDER_RATES)
+	{
+		float pushed = 0.0f;
+		const float perFrame = 1.0f / 2.0f;
+		const double seconds = secondsUntilDone(fps, [&](float ratio) {
+			pushed += perFrame * ClientTime::logicTimeScale(ratio);
+			return pushed >= 1.0f;
+		});
+		EXPECT_NEAR(seconds, 2.0 / LOGIC_FPS, 1.5 / fps + 1e-6) << fps;
+	}
+}

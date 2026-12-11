@@ -837,6 +837,7 @@ private:
 	StealthLookType m_stealthLook;
 
 	Int m_flashCount;           ///< number of times to flash the drawable
+	long long m_flashPeriod = -1;
 	Color m_flashColor;					///< color to flash the drawable
 
 	Matrix3D m_instance;				///< The instance matrix that holds the initial/default position & orientation

@@ -21,6 +21,60 @@ inline float logicTimeScale(float logicTimeScaleOverFpsRatio)
 	return logicTimeScaleOverFpsRatio;
 }
 
+inline float logicFramesFromClientScale(float clientTimeScale)
+{
+	return clientTimeScale / static_cast<float>(FRAMES_PER_LOGIC_STEP);
+}
+
+inline float perSecondStep(float perSecond, float clientTimeScale)
+{
+	return perSecond * clientTimeScale / static_cast<float>(FRAMES_PER_SECOND);
+}
+
+inline float countdown(float remainingLogicFrames, float logicTimeScale)
+{
+	return std::max(0.0f, remainingLogicFrames - logicTimeScale);
+}
+
+inline double clientFrames(double renderFrameValue)
+{
+	return renderFrameValue * static_cast<double>(FRAMES_PER_LOGIC_STEP);
+}
+
+inline double clientFramesSince(double renderFrameValue, unsigned int startLogicFrame)
+{
+	return clientFrames(renderFrameValue - static_cast<double>(startLogicFrame));
+}
+
+inline int logicFramesFromClientFrames(int clientFrameCount)
+{
+	return std::max(1, (clientFrameCount + FRAMES_PER_LOGIC_STEP - 1) / FRAMES_PER_LOGIC_STEP);
+}
+
+inline bool refreshDue(unsigned int logicFrame, unsigned int lastRefreshFrame, int intervalClientFrames)
+{
+	return logicFrame < lastRefreshFrame ||
+		logicFrame - lastRefreshFrame >= static_cast<unsigned int>(logicFramesFromClientFrames(intervalClientFrames));
+}
+
+inline int periodsCrossed(double clientFrame, long long& lastPeriod, int periodClientFrames)
+{
+	const long long period = static_cast<long long>(std::floor(clientFrame / static_cast<double>(std::max(1, periodClientFrames))));
+	if (lastPeriod < 0 || period < lastPeriod)
+	{
+		lastPeriod = period;
+		return 0;
+	}
+	const int crossed = static_cast<int>(period - lastPeriod);
+	lastPeriod = period;
+	return crossed;
+}
+
+inline int flashCountForSeconds(int seconds, int clientFramesPerFlash)
+{
+	return seconds * FRAMES_PER_SECOND / std::max(1, clientFramesPerFlash);
+}
+
 inline double renderFrame(unsigned int logicFrame, float logicFramePhase)
 {
 	return static_cast<double>(logicFrame) + static_cast<double>(logicFramePhase);

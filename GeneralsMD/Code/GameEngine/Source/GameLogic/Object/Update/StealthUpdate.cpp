@@ -1197,7 +1197,7 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			draw->setPosition( self->getPosition() );
 			draw->setOrientation( self->getOrientation() );
 			draw->setModelConditionFlags( flags );
-			draw->updateDrawable(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
+			draw->updateDrawable(TheFramePacer->getClientTimeScale());
 			self->getPhysics()->resetDynamicPhysics();
 			TheGameLogic->postInGameUIFeedback({InGameUIFeedback::Kind::RestoreSelection, self->getID(), 0, draw ? draw->getID() : INVALID_DRAWABLE_ID});
 			Player *clientPlayer = ThePlayerList->getLocalPlayer();
@@ -1244,7 +1244,7 @@ void StealthUpdate::changeVisualDisguise(Bool preserveHidden)
 			draw->setPosition( self->getPosition() );
 			draw->setOrientation( self->getOrientation() );
 			draw->setModelConditionFlags( flags );
-			draw->updateDrawable(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
+			draw->updateDrawable(TheFramePacer->getClientTimeScale());
 			self->getPhysics()->resetDynamicPhysics();
 			TheGameLogic->setDrawableIndicatorColor(self->getID(),
 				TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT ?

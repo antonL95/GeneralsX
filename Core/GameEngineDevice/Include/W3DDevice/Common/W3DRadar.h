@@ -132,6 +132,7 @@ protected:
 	WW3DFormat m_overlayTextureFormat;
 	Image *m_overlayImage;
 	TextureClass *m_overlayTexture;
+	UnsignedInt m_lastOverlayRefreshFrame = 0xFFFFFFFFu;
 	std::vector<UnsignedByte> m_overlayStagingPixels;
 	Int m_overlayStagingPitch = 0;
 	Bool m_overlayStagingDirty = FALSE;

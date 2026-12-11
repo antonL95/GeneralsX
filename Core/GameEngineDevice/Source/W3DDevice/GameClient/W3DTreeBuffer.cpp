@@ -57,6 +57,7 @@ enum
 //         Includes
 //-----------------------------------------------------------------------------
 
+#include "GameClient/ClientTime.h"
 #include "W3DDevice/GameClient/W3DTreeBuffer.h"
 #include "W3DDevice/GameClient/RetailTerrainShadow.h"
 #include "W3DDevice/GameClient/RetailEffectInput.h"
@@ -1812,7 +1813,7 @@ void W3DTreeBuffer::pushAsideTree(DrawableID id, const Coord3D *pusherPos,
 			UnsignedInt lastFrame = m_trees[i].lastFrameUpdated;
 			m_trees[i].lastFrameUpdated = TheGameLogic->getFrame();
 			if(m_trees[i].pushAsideSource == pusherID) {
-				if (m_trees[i].lastFrameUpdated - lastFrame < 3)
+				if (m_trees[i].lastFrameUpdated - lastFrame < static_cast<UnsignedInt>(ClientTime::logicFramesFromClientFrames(3)))
 					return; // already pushing. [5/28/2003]
 			}
 
@@ -1996,7 +1997,7 @@ void W3DTreeBuffer::update(Real timeScale)
 		}
 		if(m_trees[curTree].m_toppleState == TOPPLE_FALLING ||
 			 m_trees[curTree].m_toppleState == TOPPLE_FOGGED) {
-			updateTopplingTree(m_trees+curTree, timeScale);
+			updateTopplingTree(m_trees+curTree, ClientTime::timeScale(timeScale));
 			m_anyPushChanged = true;
 		} else if(m_trees[curTree].m_toppleState == TOPPLE_DOWN) {
 			if (!BitIsSet(m_trees[curTree].m_options, W3D_TOPPLE_OPTIONS_EMPTIED) &&
@@ -2005,8 +2006,9 @@ void W3DTreeBuffer::update(Real timeScale)
 			}
 		} else if (m_trees[curTree].pushAsideDelta!=0.0f) {
 			m_anyPushChanged = true;
-			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta;
+			m_trees[curTree].pushAside += m_trees[curTree].pushAsideDelta * timeScale;
 			if (m_trees[curTree].pushAside>=1.0f) {
+				m_trees[curTree].pushAside = 1.0f;
 				m_trees[curTree].pushAsideDelta = (moduleData->m_framesToMoveInward > 0) ? (-1.0f/(Real)moduleData->m_framesToMoveInward) : 0.0f;
 			} else if (m_trees[curTree].pushAside<=0.0f) {
 				m_trees[curTree].pushAsideDelta = 0.0f;

@@ -586,9 +586,9 @@ void RetailWorldUI::drawDragSelection(View& view, IRegion2D region)
 	view.iterateDrawablesInRegion(&region, drawDragPreview, &view);
 }
 
-void RetailWorldUI::drawOrder(View& view, const Coord3D& position, Bool attack, UnsignedInt age)
+void RetailWorldUI::drawOrder(View& view, const Coord3D& position, Bool attack, Real age)
 {
-	const Int alpha = 255 - static_cast<Int>(std::min(age, 40u)) * 4;
+	const Int alpha = 255 - static_cast<Int>(std::min(std::max(age, 0.0f), 40.0f) * 4.0f);
 	if (attack)
 	{
 		ICoord2D screen;
@@ -867,7 +867,8 @@ void fadeReleasedFormationPreview(std::deque<WorldGroundDecal>& decals, RetailWo
 {
 	const Real fadeFrames = BaseFps * 0.5f;
 	const UnsignedInt now = TheGameClient ? TheGameClient->getFrame() : release.frame;
-	const Real opacity = 1.0f - static_cast<Real>(now - release.frame) / fadeFrames;
+	const double age = TheGameClient ? ClientTime::clientFramesSince(TheFramePacer->getRenderFrame(now), release.frame) : 0.0;
+	const Real opacity = 1.0f - static_cast<Real>(age) / fadeFrames;
 	if (release.stamps.empty() || now < release.frame || opacity <= 0.0f)
 	{
 		release.stamps.clear();

@@ -756,6 +756,7 @@ protected:
 	Int													m_nextMoveHint;
 	Coord3D m_retailAttackPosition{};
 	UnsignedInt m_retailAttackFrame = 0;
+	long long m_placementRefreshPeriod = -1;
 	Bool m_retailAttackActive = FALSE;
 	Bool m_retailPlacementValid = FALSE;
 	struct CastlePreviewIcon

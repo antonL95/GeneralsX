@@ -1476,7 +1476,7 @@ void Drawable::updateDrawable(Real timeScale)
 		}
 		if (m_fadeMode != FADING_NONE)
 		{
-			m_timeElapsedFade += timeScale;
+			m_timeElapsedFade += ClientTime::logicFramesFromClientScale(timeScale);
 
 			Real opacity;
 			if (m_timeElapsedFade >= m_timeToFade)
@@ -1543,7 +1543,8 @@ void Drawable::updateDrawable(Real timeScale)
 
 	{
 
-		if (m_flashCount > 0  && (TheGameClient->getFrame() % DRAWABLE_FRAMES_PER_FLASH) == 0)
+		if (m_flashCount > 0 &&
+			ClientTime::periodsCrossed(ClientTime::clientFrames(TheFramePacer->getRenderFrame(TheGameClient->getFrame())), m_flashPeriod, DRAWABLE_FRAMES_PER_FLASH) > 0)
 		{
 			RGBColor tmp;
 			tmp.setFromInt(m_flashColor);

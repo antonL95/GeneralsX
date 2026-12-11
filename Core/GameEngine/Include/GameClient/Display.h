@@ -224,7 +224,7 @@ public:
 
 	virtual void setCinematicText( AsciiString string ) { m_cinematicText = string; }
 	virtual void setCinematicFont( GameFont *font ) { m_cinematicFont = font; }
-	virtual void setCinematicTextFrames( Int frames ) { m_cinematicTextFrames = frames; }
+	virtual void setCinematicTextFrames( Int frames ) { m_cinematicTextFrames = static_cast<Real>(frames); }
 
 	virtual Real getAverageFPS() = 0;	///< returns the average FPS.
 	virtual Real getCurrentFPS() = 0;	///< returns the current FPS.
@@ -246,7 +246,7 @@ protected:
 	// Cinematic text data
 	AsciiString m_cinematicText;        ///< string of the cinematic text that should be displayed
 	GameFont *m_cinematicFont;           ///< font for cinematic text
-	Int m_cinematicTextFrames;          ///< count of how long the cinematic text should be displayed
+	Real m_cinematicTextFrames;
 	Bool m_drawCinematicText = FALSE;
 
 	// Video playback data
