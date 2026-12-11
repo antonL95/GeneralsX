@@ -48,13 +48,18 @@ struct FeatureCase
 	std::optional<UnsignedInt> cost;
 	bool reported = false;
 
-	bool contains(const Object& object) const
+	bool inRange(const Object& object) const
 	{
-		const Player* player = object.getControllingPlayer();
 		const Coord3D* location = object.getPosition();
 		const Real dx = location->x - position.x;
 		const Real dy = location->y - position.y;
-		return player && player->getPlayerIndex() == playerIndex && dx * dx + dy * dy <= radius * radius;
+		return dx * dx + dy * dy <= radius * radius;
+	}
+
+	bool contains(const Object& object) const
+	{
+		const Player* player = object.getControllingPlayer();
+		return player && player->getPlayerIndex() == playerIndex && inRange(object);
 	}
 };
 
@@ -305,7 +310,8 @@ void reportCase(const RetailTestCommands::Context& ctx)
 	{
 		const char* name = object->getTemplate()->getName().str();
 		if (object->isEffectivelyDead() || (!feature.unit.empty() && feature.unit != name) ||
-			!feature.contains(*object) || !reported.insert(name).second)
+			!(feature.action == "spawn" ? feature.inRange(*object) : feature.contains(*object)) ||
+			!reported.insert(name).second)
 			continue;
 
 		writeObject(rows, *object);
