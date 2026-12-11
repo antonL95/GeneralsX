@@ -49,10 +49,6 @@ struct CooldownRecord
 {
 	std::string hero;
 	std::string button;
-	ObjectID heroId = INVALID_ID;
-	const SpecialPowerTemplate* power = nullptr;
-	UnsignedInt pressFrame = 0;
-	UnsignedInt readyBefore = 0;
 	UnsignedInt cooldown = 0;
 	std::string press;
 };
@@ -221,11 +217,6 @@ std::string describePress(const SpecialPowerModuleInterface& mod, const Object& 
 	return line;
 }
 
-UnsignedInt startedCooldown(UnsignedInt readyBefore, UnsignedInt ready, UnsignedInt pressFrame)
-{
-	return ready != readyBefore && ready > pressFrame ? ready - pressFrame : 0;
-}
-
 void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 {
 	if (!ctx.player || !ctx.targetName || !*ctx.targetName || !ctx.argument || !*ctx.argument)
@@ -243,6 +234,7 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 	CooldownRecord rec;
 	rec.hero = ctx.targetName;
 	rec.button = buttonName;
+	rec.cooldown = 0;
 
 	Object* hero = RetailTestCommands::findLivingByTemplate(ctx.player, ctx.targetName);
 	if (!hero)
@@ -265,7 +257,6 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 	const UnsignedInt options = btn->getOptions();
 	const char* refusal = nullptr;
 	bool allowed = false;
-	const UnsignedInt readyBefore = mod->getReadyFrame();
 	if (BitIsSet(options, NEED_TARGET_POS))
 	{
 		Coord3D pt = *hero->getPosition();
@@ -294,33 +285,11 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 			hero->doSpecialPower(power, options);
 	}
 
-	if (allowed)
-	{
-		rec.heroId = hero->getID();
-		rec.power = power;
-		rec.pressFrame = ctx.frame;
-		rec.readyBefore = readyBefore;
-		rec.cooldown = startedCooldown(readyBefore, mod->getReadyFrame(), ctx.frame);
-	}
+	const UnsignedInt readyAfter = mod->getReadyFrame();
+	rec.cooldown = readyAfter > ctx.frame ? readyAfter - ctx.frame : 0;
 	if (!rec.cooldown)
 		rec.press = describePress(*mod, *hero, *btn, allowed, refusal, ctx.frame);
 	s_cooldownRecords.push_back(std::move(rec));
-}
-
-void cooldownSampleCommand(const RetailTestCommands::Context& ctx)
-{
-	if (!TheGameLogic || !ctx.targetName || !ctx.argument)
-		return;
-	for (auto& rec : s_cooldownRecords)
-	{
-		if (rec.cooldown || rec.heroId == INVALID_ID || rec.hero != ctx.targetName || rec.button != ctx.argument)
-			continue;
-		Object* hero = TheGameLogic->findObjectByID(rec.heroId);
-		if (!hero || hero->isEffectivelyDead())
-			continue;
-		if (const SpecialPowerModuleInterface* mod = hero->getSpecialPowerModule(rec.power))
-			rec.cooldown = startedCooldown(rec.readyBefore, mod->getReadyFrame(), rec.pressFrame);
-	}
 }
 
 void cooldownReportCommand(const RetailTestCommands::Context& ctx)
@@ -336,7 +305,7 @@ void cooldownReportCommand(const RetailTestCommands::Context& ctx)
 	{
 		std::fprintf(out, "%s\tcooldowns\t%s:%s\tcooldown\t%u\n",
 			sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.cooldown);
-		if (!rec.cooldown && !rec.press.empty())
+		if (!rec.press.empty())
 			std::fprintf(out, "%s\tcooldowns\t%s:%s\tpress\t%s\n",
 				sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.press.c_str());
 	}
@@ -774,7 +743,6 @@ void registerRetailMeasuredHeroTestCommands()
 	registerAction("measured-spellbook-report", spellbookReportCommand);
 	registerAction("measured-cooldown-watch", cooldownWatchCommand);
 	registerAction("measured-cooldown-press", cooldownPressCommand);
-	registerAction("measured-cooldown-sample", cooldownSampleCommand);
 	registerAction("measured-cooldown-report", cooldownReportCommand);
 	registerAction("measured-ring-watch", ringWatchCommand);
 	registerAction("measured-ring-probe", ringProbeCommand);
