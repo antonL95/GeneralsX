@@ -427,7 +427,7 @@ public:
 		Real distanceSquared;
 		Bool targetsPosition;
 	};
-	static TargetReach getTargetReach(const Object* source, const Object* target);
+	static TargetReach getTargetReach(const Object* source, const Object* target, Bool contact = FALSE);
 	Bool canSwoop() const { return m_canSwoop; }
 	Bool getPreferredTargetPosition(const Object* target, Coord3D& position) const;
 	Bool hasRequiredProjectile(const Object* source) const;

@@ -55,7 +55,8 @@ void probeStructureReach(const RetailTestCommands::Context& ctx)
 		const Real centre = planarDistance(*source->getPosition(), *target->getPosition());
 		Coord3D nearest;
 		Real part = 0.0f;
-		const Bool parts = GeometryUpgrade::nearestActivePart2D(*target, *source->getPosition(), nearest, part);
+		const Bool parts = GeometryUpgrade::nearestActivePart2D(*target, *source->getPosition(), nearest, part,
+			weapon->isContactWeapon());
 		if (!parts)
 			part = std::max(centre - target->getGeometryInfo().getBoundingCircleRadius(), 0.0f);
 		const Real radius = source->getGeometryInfo().getBoundingCircleRadius();

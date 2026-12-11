@@ -107,3 +107,23 @@ TEST(StructureReach, EdgeDistanceNeverGoesBelowZero)
 	EXPECT_FLOAT_EQ(StructureReach::edgeDistance(5.0f, ATTACKER_RADIUS), 0.0f);
 	EXPECT_FLOAT_EQ(StructureReach::edgeDistance(20.0f, ATTACKER_RADIUS), 12.0f);
 }
+
+TEST(StructureReach, ContactReachEndsAtTheLongFaceOfAThinBox)
+{
+	StructureReach::Part wall;
+	wall.box = true;
+	wall.majorRadius = 60.0f;
+	wall.minorRadius = 5.0f;
+	wall.centerX = 10.0f;
+	wall.centerY = 20.0f;
+	wall.cosAngle = std::cos(ANGLE);
+	wall.sinAngle = std::sin(ANGLE);
+	const float boundingCircle = std::sqrt(60.0f * 60.0f + 5.0f * 5.0f);
+	const StructureReach::Nearest offFace = fromLocal(wall, 0.0f, 25.0f);
+	EXPECT_NEAR(offFace.distance, 20.0f, TOLERANCE);
+	EXPECT_FALSE(inReach(offFace, RANGE - UNDERSIZE));
+	EXPECT_TRUE(StructureReach::edgeDistance(25.0f - boundingCircle, ATTACKER_RADIUS) <= RANGE - UNDERSIZE);
+	EXPECT_TRUE(inReach(fromLocal(wall, 0.0f, 21.5f), RANGE - UNDERSIZE));
+	EXPECT_FALSE(inReach(fromLocal(wall, 0.0f, 22.5f), RANGE - UNDERSIZE));
+	EXPECT_TRUE(inReach(fromLocal(wall, 55.0f, -21.5f), RANGE - UNDERSIZE));
+}

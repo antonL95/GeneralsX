@@ -72,11 +72,11 @@ Real distanceSquared(const Coord3D& a, const Coord3D& b)
 	return x * x + y * y;
 }
 
-Bool withinReachOf(const Coord3D& from, const Object* target, const Coord3D& destination, Real reach, Real slack)
+Bool withinReachOf(const Coord3D& from, const Object* target, const Coord3D& destination, Bool contact, Real reach, Real slack)
 {
 	Coord3D nearest;
 	Real distance = 0.0f;
-	if (target && target->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance))
+	if (target && target->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance, contact))
 		return distance <= reach + slack;
 	const Real range = reach + (target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f) + slack;
 	return distanceSquared(from, destination) <= range * range;
@@ -737,6 +737,8 @@ UpdateSleepTime HordeAIUpdate::update()
 	else if ((target || attackGround) && (!m_engaging || autonomous) && (refresh || isIdle()))
 	{
 		Real approachRange = 0.0f;
+		Bool anyContact = FALSE;
+		Bool anyRanged = FALSE;
 		Bool rankedAdvance = FALSE;
 		Bool rankReached = FALSE;
 		const Coord3D& destination = target ? *target->getPosition() : m_orderPosition;
@@ -746,6 +748,8 @@ UpdateSleepTime HordeAIUpdate::update()
 				weapon && !member->isEffectivelyDead() && contain->rankCanAttack(member))
 			{
 				approachRange = std::max(approachRange, weapon->getAttackRange(member));
+				anyContact = anyContact || weapon->isContactWeapon();
+				anyRanged = anyRanged || !weapon->isContactWeapon();
 				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
@@ -757,7 +761,7 @@ UpdateSleepTime HordeAIUpdate::update()
 
 		const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
 		approach(destination, rankedAdvance ? rankReached :
-			withinReachOf(*horde->getPosition(), target, destination, std::max(approachRange, contactDistance), 0.0f));
+			withinReachOf(*horde->getPosition(), target, destination, anyContact && !anyRanged, std::max(approachRange, contactDistance), 0.0f));
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
@@ -851,7 +855,7 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Bool victimOutside = outer > 0.0f &&
 							distanceSquared(*horde->getPosition(), *victim->getPosition()) > outer * outer;
 						const Bool closeEnough = !memberOutside && !victimOutside &&
-							withinReachOf(*member->getPosition(), victim, *victim->getPosition(), closeReach, 10.0f);
+							withinReachOf(*member->getPosition(), victim, *victim->getPosition(), weapon && weapon->isContactWeapon(), closeReach, 10.0f);
 						if (!inContactReach && (memberOutside || !closeEnough))
 						{
 							Coord3D stepPos;

@@ -15,6 +15,8 @@
 
 namespace
 {
+Real s_largestPartExtent = -1.0f;
+
 NameKeyType geometryUpgradeKey()
 {
 	static const NameKeyType key = NAMEKEY("GeometryUpgrade");
@@ -286,7 +288,8 @@ Bool GeometryUpgrade::collectLocalShapes(const Object& object, std::vector<Local
 	return TRUE;
 }
 
-Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& from, Coord3D& nearest, Real& distance)
+Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& from, Coord3D& nearest, Real& distance,
+	Bool boxFaces)
 {
 	const ThingTemplate* definition = object.getTemplate();
 	const auto& data = definition->getRotWKObjectData();
@@ -327,13 +330,15 @@ Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& f
 		return affected;
 	};
 
-	const Bool primaryActive = isActiveNow(primary);
-	if (data.additionalGeometries.empty() && primaryActive && primary.offset.x == 0.0f && primary.offset.y == 0.0f)
-		return FALSE;
-
 	Bool adjusted = bookending || object.hasLuaGeometryOverrides() || upgradeAffects(primary);
 	for (const auto& geometry : data.additionalGeometries)
 		adjusted = adjusted || upgradeAffects(geometry.details);
+	const GeometryInfo& primaryShape = adjusted ? definition->getTemplateGeometryInfo() : object.getGeometryInfo();
+
+	const Bool primaryActive = isActiveNow(primary);
+	if (data.additionalGeometries.empty() && primaryActive && primary.offset.x == 0.0f && primary.offset.y == 0.0f &&
+		!(boxFaces && primaryShape.getGeomType() == GEOMETRY_BOX))
+		return FALSE;
 
 	const Coord3D& position = *object.getPosition();
 	const Real angle = object.getOrientation();
@@ -359,7 +364,7 @@ Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& f
 		nearest.set(candidate.x, candidate.y, position.z);
 	};
 	if (primaryActive)
-		consider(adjusted ? definition->getTemplateGeometryInfo() : object.getGeometryInfo(), primary);
+		consider(primaryShape, primary);
 	for (const auto& geometry : data.additionalGeometries)
 	{
 		if (isActiveNow(geometry.details))
@@ -368,9 +373,14 @@ Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& f
 	return found;
 }
 
+void GeometryUpgrade::resetPartExtent()
+{
+	s_largestPartExtent = -1.0f;
+}
+
 Real GeometryUpgrade::largestPartExtent()
 {
-	static Real largest = -1.0f;
+	Real& largest = s_largestPartExtent;
 	if (largest >= 0.0f)
 		return largest;
 	largest = 0.0f;

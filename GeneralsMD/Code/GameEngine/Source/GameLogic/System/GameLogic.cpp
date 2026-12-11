@@ -136,6 +136,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/DestroyModule.h"
@@ -1500,6 +1501,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// before loading the map, load the map.ini file in the same directory.
 	loadMapINI( TheGlobalData->m_mapName );
+	GeometryUpgrade::resetPartExtent();
 
 	// load a map
 	TheTerrainLogic->loadMap( TheGlobalData->m_mapName, false );
