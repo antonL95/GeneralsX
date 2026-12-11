@@ -5,6 +5,7 @@
 #include <cstring>
 #include <initializer_list>
 
+#include "GameClient/ConstructionBlend.h"
 #include "GameClient/FloatingTextClock.h"
 #include "GameClient/RenderPosition.h"
 #include "GameClient/TransformBlend.h"
@@ -105,4 +106,59 @@ TEST(RenderOverlayTest, FloatingTextKeepsFullAlphaUntilTheTimeout)
 	EXPECT_FLOAT_EQ(alpha, 255.0f);
 	simulate(60.0f, spec.timeOutSeconds + 0.5f, spec, alpha);
 	EXPECT_LT(alpha, 255.0f);
+}
+
+namespace
+{
+float constructionAt(float renderFps, float seconds, float percentPerLogicFrame, bool blended)
+{
+	ConstructionBlend::State state;
+	const float logicFps = 5.0f;
+	const int steps = static_cast<int>(std::lround(seconds * renderFps));
+	float shown = 0.0f;
+	for (int i = 0; i < steps; ++i)
+	{
+		const float t = static_cast<float>(i + 1) / renderFps;
+		const unsigned logicFrame = static_cast<unsigned>(t * logicFps);
+		const float phase = t * logicFps - static_cast<float>(logicFrame);
+		const float logicPercent = percentPerLogicFrame * static_cast<float>(logicFrame);
+		shown = blended ? ConstructionBlend::advance(state, logicPercent, logicFrame, phase) : logicPercent;
+	}
+	return shown;
+}
+}
+
+TEST(RenderOverlayTest, ConstructionProgressFollowsRenderTimeBetweenLogicFrames)
+{
+	for (float fps : {30.0f, 60.0f, 120.0f})
+	{
+		const float at = constructionAt(fps, 1.5f, 2.0f, true);
+		EXPECT_NEAR(at, 2.0f * 5.0f * 1.5f - 2.0f, 0.01f) << fps;
+	}
+}
+
+TEST(RenderOverlayTest, ConstructionProgressMovesOnEveryRenderFrame)
+{
+	ConstructionBlend::State state;
+	float previous = ConstructionBlend::advance(state, 0.0f, 0, 0.0f);
+	int moved = 0;
+	for (int i = 1; i <= 24; ++i)
+	{
+		const float t = static_cast<float>(i) / 60.0f;
+		const unsigned logicFrame = static_cast<unsigned>(t * 5.0f);
+		const float phase = t * 5.0f - static_cast<float>(logicFrame);
+		const float shown = ConstructionBlend::advance(state, 2.0f * static_cast<float>(logicFrame), logicFrame, phase);
+		if (i >= 13 && shown > previous)
+			++moved;
+		previous = shown;
+	}
+	EXPECT_EQ(moved, 12);
+}
+
+TEST(RenderOverlayTest, ConstructionProgressStaysPutWhenLogicDoesNotChangeIt)
+{
+	ConstructionBlend::State state;
+	ConstructionBlend::advance(state, 40.0f, 7, 0.0f);
+	EXPECT_FLOAT_EQ(ConstructionBlend::advance(state, 40.0f, 8, 0.0f), 40.0f);
+	EXPECT_FLOAT_EQ(ConstructionBlend::advance(state, 40.0f, 8, 0.7f), 40.0f);
 }

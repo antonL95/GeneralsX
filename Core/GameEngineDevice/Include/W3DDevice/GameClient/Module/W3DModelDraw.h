@@ -29,6 +29,8 @@
 
 #pragma once
 
+#include "GameClient/ConstructionBlend.h"
+
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include <string>
 #include <unordered_set>
@@ -715,6 +717,7 @@ protected:
 	};
 	std::vector<TimedAnimationParticle> m_timedAnimationParticles;
 	UnsignedInt m_lastRetailHitReactionRestart = 0;
+	ConstructionBlend::State m_constructionBlend;
 	UnsignedInt m_distanceSampleFrame = FOREVER;
 	Coord2D m_distanceSamplePosition{};
 	Real m_distancePerFrame = 0.0f;
@@ -740,6 +743,7 @@ protected:
 	void adjustAnimSpeedToMovementSpeed();
 	void adjustRetailDistanceAnimation(Real distance);
 	void driveBuildUpAnimation();
+	Real renderConstructionPercent(const Object* obj);
 	static void hideAllMuzzleFlashes(const ModelConditionInfo* state, RenderObjClass* renderObject, W3DModelDraw* draw = nullptr);
 	void hideAllHeadlights(Bool hide);
 	Bool headlightBeam(Vector3& origin, Vector3& direction, Real& reach) const;

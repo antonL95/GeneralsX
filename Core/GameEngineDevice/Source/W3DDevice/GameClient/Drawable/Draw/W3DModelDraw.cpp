@@ -37,6 +37,7 @@
 #include <windows.h>
 
 #include "Common/FramePacer.h"
+#include "GameClient/ConstructionBlend.h"
 #include "Common/crc.h"
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
@@ -2525,6 +2526,19 @@ void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const
 	}
 }
 
+Real W3DModelDraw::renderConstructionPercent(const Object* obj)
+{
+	const Real logicPercent = obj->getConstructionPercent();
+	if (logicPercent < 0.0f || logicPercent >= 100.0f)
+	{
+		m_constructionBlend.valid = false;
+		return logicPercent;
+	}
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	const Real phase = TheFramePacer->getLogicFramePhase();
+	return ConstructionBlend::advance(m_constructionBlend, logicPercent, frame, phase);
+}
+
 void W3DModelDraw::driveBuildUpAnimation()
 {
 	if (m_renderObject == nullptr || m_renderObject->Class_ID() != RenderObjClass::CLASSID_HLOD)
@@ -2540,7 +2554,7 @@ void W3DModelDraw::driveBuildUpAnimation()
 	HAnimClass* anim = hlod->Peek_Animation_And_Info(frame, numFrames, mode, mult);
 	if (anim == nullptr || mode != RenderObjClass::ANIM_MODE_MANUAL || numFrames < 2)
 		return;
-	const Real progress = min(obj->getConstructionPercent(), 100.0f) / 100.0f;
+	const Real progress = min(renderConstructionPercent(obj), 100.0f) / 100.0f;
 	const Real targetFrame = progress * (Real)(numFrames - 1);
 	if (m_renderObject->Is_In_Scene() && shouldDeferRenderMutation())
 		queuePendingRenderAnimation(anim, targetFrame, RenderObjClass::ANIM_MODE_MANUAL, FALSE, 0.0f, FALSE);
