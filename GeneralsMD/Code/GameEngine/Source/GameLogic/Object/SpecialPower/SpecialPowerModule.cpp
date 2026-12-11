@@ -43,6 +43,7 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/Refusal.h"
 #include "Common/RetailSaveBlocks.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/RotwkAbilityModules.h"
@@ -813,7 +814,7 @@ Bool SpecialPowerModule::hasActiveRequirementsFilter() const
 	return getSpecialPowerModuleData()->m_requirementsFilterMPSkirmish.isActive();
 }
 
-Bool SpecialPowerModule::meetsRequirementsFilter() const
+Bool SpecialPowerModule::meetsRequirementsFilter(const char** refusal) const
 {
 	const SpecialPowerObjectFilter* filter = activeRequirementsFilter();
 	if (!filter || !filter->isActive())
@@ -821,8 +822,8 @@ Bool SpecialPowerModule::meetsRequirementsFilter() const
 	const Object* self = getObject();
 	const Player* player = self ? self->getControllingPlayer() : nullptr;
 	if (!player)
-		return FALSE;
-	return player->hasAnyBuildings(*filter, self, TRUE);
+		return refuseWith(refusal, "requirements-no-player");
+	return player->hasAnyBuildings(*filter, self, TRUE) || refuseWith(refusal, "requirements-no-matching-building");
 }
 
 void SpecialPowerModule::refreshRequirementsPause()
@@ -876,11 +877,11 @@ Bool SpecialPowerModule::canExecuteSpecialPower(UnsignedInt commandOptions) cons
 		return TRUE;
 	return m_pausedCount == 0 && !getObject()->isDisabled() && meetsRequiredRank() && isRetailCastAllowed(commandOptions);
 }
-Bool SpecialPowerModule::isRetailCastAllowed(UnsignedInt commandOptions) const
+Bool SpecialPowerModule::isRetailCastAllowed(UnsignedInt commandOptions, const char** refusal) const
 {
 	if (isScriptCast(commandOptions) || !TheRetailCommandCatalog)
 		return TRUE;
-	if (!meetsRequirementsFilter())
+	if (!meetsRequirementsFilter(refusal))
 		return FALSE;
 	const Object* obj = getObject();
 	const SpecialPowerTemplate* power = getSpecialPowerTemplate();
@@ -889,8 +890,12 @@ Bool SpecialPowerModule::isRetailCastAllowed(UnsignedInt commandOptions) const
 	const CommandButton* button = TheRetailCommandCatalog->findPowerButton(obj, power);
 	if (!button)
 		return TRUE;
-	return button->isModelConditionAllowed(obj) && button->isValidContainerForCommand(obj) &&
-		((commandOptions & COMMAND_OPTION_INTERNAL_AUTO) != 0 || button->isRetailButtonUsable());
+	if (!button->isModelConditionAllowed(obj))
+		return refuseWith(refusal, "model-condition");
+	if (!button->isValidContainerForCommand(obj))
+		return refuseWith(refusal, "container");
+	return (commandOptions & COMMAND_OPTION_INTERNAL_AUTO) != 0 || button->isRetailButtonUsable() ||
+		refuseWith(refusal, "button-unusable");
 }
 
 void SpecialPowerModule::doSpecialPower( UnsignedInt commandOptions )

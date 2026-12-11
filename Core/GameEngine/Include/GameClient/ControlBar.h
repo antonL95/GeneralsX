@@ -334,11 +334,11 @@ public:
 	Bool isValidObjectTarget(const Player* sourcePlayer, const Object* targetObj) const;
 	Bool isValidObjectTarget(const Object* sourceObj, const Object* targetObj) const;
 	Bool isValidObjectTarget(const Drawable* source, const Drawable* target) const;
-	Bool canCastRetailSpell(const Object* book, const Object* target, const Coord3D* position) const;
+	Bool canCastRetailSpell(const Object* book, const Object* target, const Coord3D* position, const char** refusal = nullptr) const;
 
 	// Note: It is perfectly valid for either (or both!) of targetObj and targetLocation to be nullptr.
 	// This is a convenience function to make several calls to other functions.
-	Bool isValidToUseOn(const Object *sourceObj, const Object *targetObj, const Coord3D *targetLocation, CommandSourceType commandSource) const;
+	Bool isValidToUseOn(const Object *sourceObj, const Object *targetObj, const Coord3D *targetLocation, CommandSourceType commandSource, const char** refusal = nullptr) const;
 	Bool isReady(const Object *sourceObj) const;
 
 	const AsciiString& getName() const { return m_name; }

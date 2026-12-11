@@ -66,8 +66,8 @@ public:
 	virtual void pauseCountdown( Bool pause ) = 0;
 	virtual void doSpecialPower( UnsignedInt commandOptions ) = 0;
 	virtual Bool isValidPowerTarget(const Object*) const { return TRUE; }
-	virtual Bool isRetailCastAllowed(UnsignedInt commandOptions = 0) const { return TRUE; }
-	virtual Bool meetsRequirementsFilter() const { return TRUE; }
+	virtual Bool isRetailCastAllowed(UnsignedInt commandOptions = 0, const char** refusal = nullptr) const { return TRUE; }
+	virtual Bool meetsRequirementsFilter(const char** refusal = nullptr) const { return TRUE; }
 	virtual void refreshRequirementsPause() {}
 	virtual void refreshRequirementsPause(SpecialPowerRequirementsMemo&) {}
 	virtual Bool wasLastCastAccepted() const { return FALSE; }
@@ -189,8 +189,8 @@ public:
 	// and carry out the special power executions
 	//
 	virtual void doSpecialPower( UnsignedInt commandOptions ) override;
-	Bool isRetailCastAllowed(UnsignedInt commandOptions = 0) const override;
-	Bool meetsRequirementsFilter() const override;
+	Bool isRetailCastAllowed(UnsignedInt commandOptions = 0, const char** refusal = nullptr) const override;
+	Bool meetsRequirementsFilter(const char** refusal = nullptr) const override;
 	void refreshRequirementsPause() override;
 	void refreshRequirementsPause(SpecialPowerRequirementsMemo& memo) override;
 	Bool isPaused() const { return m_pausedCount > 0; }

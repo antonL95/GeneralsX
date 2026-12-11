@@ -1,4 +1,5 @@
 #include "PreRTS.h"
+#include "GameLogic/RetailSpellReason.h"
 #include "GameLogic/RetailTestCommands.h"
 
 #include <algorithm>
@@ -41,6 +42,7 @@ struct SpellbookRecord
 	std::string result;
 	UnsignedInt cooldown = 0;
 	std::string reason;
+	std::string check;
 };
 
 struct CooldownRecord
@@ -48,6 +50,7 @@ struct CooldownRecord
 	std::string hero;
 	std::string button;
 	UnsignedInt cooldown = 0;
+	std::string press;
 };
 
 std::string s_spellbookSceneId;
@@ -88,47 +91,7 @@ const CommandButton* findButtonOnObject(const Object* obj, const char* buttonNam
 	return TheControlBar->findCommandButton(buttonName);
 }
 
-const CommandButton* findSpellButton(const Object* book, const SpecialPowerTemplate* power)
-{
-	if (!book || !power || !TheControlBar)
-		return nullptr;
-	const CommandSet* set = TheControlBar->findCommandSet(book->getCommandSetString());
-	for (Int slot = 0; set && slot < CommandButtonRules::RETAIL_COMMANDS_PER_SET; ++slot)
-	{
-		const CommandButton* btn = set->getCommandButton(slot);
-		if (btn && btn->getSpecialPowerTemplate() == power)
-			return btn;
-	}
-	return nullptr;
-}
-
-Object* findLivingByTemplate(const Player* player, const char* templateName)
-{
-	if (!TheGameLogic || !player || !templateName || !*templateName)
-		return nullptr;
-	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-	{
-		if (obj->isEffectivelyDead() || obj->getControllingPlayer() != player || !obj->getTemplate())
-			continue;
-		if (obj->getTemplate()->getName().compareNoCase(templateName) == 0)
-			return obj;
-	}
-	return nullptr;
-}
-
-bool parseXY(const char* text, Coord3D& out)
-{
-	if (!text || !*text)
-		return false;
-	Real x = 0.0f;
-	Real y = 0.0f;
-	if (std::sscanf(text, "%f,%f", &x, &y) != 2)
-		return false;
-	out.x = x;
-	out.y = y;
-	out.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(x, y) : 0.0f;
-	return true;
-}
+using RetailTestCommands::findLivingByTemplate;
 
 void levelsReportCommand(const RetailTestCommands::Context& ctx)
 {
@@ -173,91 +136,44 @@ void spellbookCastCommand(const RetailTestCommands::Context& ctx)
 		return;
 	SpellbookRecord rec;
 	rec.power = ctx.targetName;
-	Object* book = ctx.player->getRetailSpellBook();
-	const SpecialPowerTemplate* power = TheSpecialPowerStore->findSpecialPowerTemplate(ctx.targetName);
-	SpecialPowerModuleInterface* mod = (book && power) ? book->getSpecialPowerModule(power) : nullptr;
-	if (!book || !power || !mod)
+	const RetailTestCommands::SpellCast cast =
+		RetailTestCommands::resolveSpellCast(*ctx.player, ctx.targetName, ctx.argument ? ctx.argument : "");
+	const char* refusal = nullptr;
+	const auto reject = [&](const char* reason, bool allowed)
 	{
 		rec.result = "rejected";
-		rec.reason = "retail rejected the special power or its target";
+		rec.reason = reason;
+		rec.check = RetailTestCommands::describeSpellCheck(cast, ctx.frame, allowed, refusal);
 		s_spellbookRecords.push_back(std::move(rec));
+	};
+	if (!cast.module)
+	{
+		reject("retail rejected the special power or its target", false);
 		return;
 	}
 
-	const CommandButton* btn = findSpellButton(book, power);
-	const UnsignedInt options = btn ? btn->getOptions() : 0;
-	const UnsignedInt readyBefore = mod->getReadyFrame();
-	const std::string arg = ctx.argument ? ctx.argument : "";
-
+	const UnsignedInt readyBefore = cast.module->getReadyFrame();
 	if (readyBefore > ctx.frame)
 	{
-		rec.result = "rejected";
-		rec.reason = "special power is recharging";
-		s_spellbookRecords.push_back(std::move(rec));
+		const bool allowed = RetailTestCommands::checkSpellCast(cast, &refusal);
+		reject("special power is recharging", allowed);
+		return;
+	}
+	if (cast.aim == RetailTestCommands::SpellAim::MissingOwnObject)
+	{
+		reject("no required object within the special power radius", false);
+		return;
+	}
+	if (!RetailTestCommands::checkSpellCast(cast, &refusal))
+	{
+		reject("retail rejected the special power or its target", false);
 		return;
 	}
 
-	Bool allowed = FALSE;
-	if (arg == "none" || arg.empty())
-	{
-		Coord3D origin = *book->getPosition();
-		allowed = btn ? btn->canCastRetailSpell(book, nullptr, &origin) :
-			(TheActionManager && TheActionManager->canDoSpecialPower(book, power, CMD_FROM_PLAYER, options));
-		if (allowed)
-			book->doSpecialPower(power, options);
-	}
-	else if (arg.rfind("own:", 0) == 0)
-	{
-		Object* ownObj = findLivingByTemplate(ctx.player, arg.c_str() + 4);
-		if (!ownObj)
-		{
-			rec.result = "rejected";
-			rec.reason = "no required object within the special power radius";
-			s_spellbookRecords.push_back(std::move(rec));
-			return;
-		}
-		Coord3D pt = *ownObj->getPosition();
-		if (BitIsSet(options, COMMAND_OPTION_NEED_OBJECT_TARGET))
-		{
-			allowed = btn ? btn->canCastRetailSpell(book, ownObj, &pt) :
-				(TheActionManager && TheActionManager->canDoSpecialPowerAtObject(book, ownObj, CMD_FROM_PLAYER, power, options));
-			if (allowed)
-				book->doSpecialPowerAtObject(power, ownObj, options);
-		}
-		else
-		{
-			allowed = btn ? btn->canCastRetailSpell(book, nullptr, &pt) :
-				(TheActionManager && TheActionManager->canDoSpecialPowerAtLocation(book, &pt, CMD_FROM_PLAYER, power, nullptr, options));
-			if (allowed)
-				book->doSpecialPowerAtLocation(power, &pt, INVALID_ANGLE, options);
-		}
-	}
-	else if (arg.rfind("pos:", 0) == 0)
-	{
-		Coord3D pt = {150.0f, 1230.0f, 0.0f};
-		parseXY(arg.c_str() + 4, pt);
-		allowed = btn ? btn->canCastRetailSpell(book, nullptr, &pt) :
-			(TheActionManager && TheActionManager->canDoSpecialPowerAtLocation(book, &pt, CMD_FROM_PLAYER, power, nullptr, options));
-		if (allowed)
-			book->doSpecialPowerAtLocation(power, &pt, INVALID_ANGLE, options);
-	}
-
-	const UnsignedInt readyAfter = mod->getReadyFrame();
-	if (allowed && (readyAfter > readyBefore || readyAfter > ctx.frame))
-	{
-		rec.result = "ok";
-		rec.cooldown = readyAfter > ctx.frame ? readyAfter - ctx.frame : 0;
-	}
-	else if (allowed)
-	{
-		rec.result = "ok";
-		rec.cooldown = 0;
-	}
-	else
-	{
-		rec.result = "rejected";
-		rec.reason = "retail rejected the special power or its target";
-	}
+	RetailTestCommands::fireSpellCast(cast);
+	const UnsignedInt readyAfter = cast.module->getReadyFrame();
+	rec.result = "ok";
+	rec.cooldown = readyAfter > ctx.frame ? readyAfter - ctx.frame : 0;
 	s_spellbookRecords.push_back(std::move(rec));
 }
 
@@ -277,6 +193,8 @@ void spellbookReportCommand(const RetailTestCommands::Context& ctx)
 			std::fprintf(out, "%s\tspellbook\t%s\tcooldown\t%u\n", sid.c_str(), rec.power.c_str(), rec.cooldown);
 		else if (!rec.reason.empty())
 			std::fprintf(out, "%s\tspellbook\t%s\trejection_reason\t%s\n", sid.c_str(), rec.power.c_str(), rec.reason.c_str());
+		if (!rec.check.empty())
+			std::fprintf(out, "%s\tspellbook\t%s\tcheck\t%s\n", sid.c_str(), rec.power.c_str(), rec.check.c_str());
 	}
 	std::fclose(out);
 }
@@ -286,6 +204,17 @@ void cooldownWatchCommand(const RetailTestCommands::Context& ctx)
 	s_cooldownSceneId = (ctx.argument && *ctx.argument) ? ctx.argument : "cooldowns";
 	s_cooldownPlayerIndex = ctx.player ? ctx.player->getPlayerIndex() : -1;
 	s_cooldownRecords.clear();
+}
+
+std::string describePress(const SpecialPowerModuleInterface& mod, const Object& hero, const CommandButton& button,
+	bool allowed, const char* refusal, UnsignedInt frame)
+{
+	const char* outcome = !allowed ? "refused" : mod.wasLastCastAccepted() ? "accepted" : "not-accepted";
+	char line[256];
+	std::snprintf(line, sizeof(line), "press=%s check=%s detail=ready=%u,frame=%u,rank=%d,required_rank=%d,options=0x%x",
+		outcome, allowed ? "none" : refusal ? refusal : "unnamed", mod.getReadyFrame(), frame,
+		hero.getExperienceTracker()->getRank(), mod.getRequiredRank(), button.getOptions());
+	return line;
 }
 
 void cooldownPressCommand(const RetailTestCommands::Context& ctx)
@@ -307,9 +236,10 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 	rec.button = buttonName;
 	rec.cooldown = 0;
 
-	Object* hero = findLivingByTemplate(ctx.player, ctx.targetName);
+	Object* hero = RetailTestCommands::findLivingByTemplate(ctx.player, ctx.targetName);
 	if (!hero)
 	{
+		rec.press = "press=no-hero";
 		s_cooldownRecords.push_back(std::move(rec));
 		return;
 	}
@@ -319,38 +249,46 @@ void cooldownPressCommand(const RetailTestCommands::Context& ctx)
 	SpecialPowerModuleInterface* mod = power ? hero->getSpecialPowerModule(power) : nullptr;
 	if (!btn || !power || !mod)
 	{
+		rec.press = !btn ? "press=no-button" : !power ? "press=button-without-power" : "press=no-module";
 		s_cooldownRecords.push_back(std::move(rec));
 		return;
 	}
 
 	const UnsignedInt options = btn->getOptions();
+	const char* refusal = nullptr;
+	bool allowed = false;
 	if (!worldSpec.empty() || BitIsSet(options, NEED_TARGET_POS))
 	{
 		Coord3D pt = *hero->getPosition();
 		if (!worldSpec.empty())
-			parseXY(worldSpec.c_str(), pt);
+			RetailTestCommands::parseWorldPoint(worldSpec.c_str(), pt);
 		else
 		{
 			pt.x += 30.0f;
 			if (TheTerrainLogic)
 				pt.z = TheTerrainLogic->getGroundHeight(pt.x, pt.y);
 		}
-		if (TheActionManager && TheActionManager->canDoSpecialPowerAtLocation(hero, &pt, CMD_FROM_PLAYER, power, nullptr, options))
+		allowed = TheActionManager && TheActionManager->canDoSpecialPowerAtLocation(hero, &pt, CMD_FROM_PLAYER, power, nullptr, options, true, &refusal);
+		if (allowed)
 			hero->doSpecialPowerAtLocation(power, &pt, INVALID_ANGLE, options);
 	}
 	else if (BitIsSet(options, COMMAND_OPTION_NEED_OBJECT_TARGET))
 	{
-		if (TheActionManager && TheActionManager->canDoSpecialPowerAtObject(hero, hero, CMD_FROM_PLAYER, power, options))
+		allowed = TheActionManager && TheActionManager->canDoSpecialPowerAtObject(hero, hero, CMD_FROM_PLAYER, power, options, true, &refusal);
+		if (allowed)
 			hero->doSpecialPowerAtObject(power, hero, options);
 	}
 	else
 	{
-		if (TheActionManager && TheActionManager->canDoSpecialPower(hero, power, CMD_FROM_PLAYER, options))
+		allowed = TheActionManager && TheActionManager->canDoSpecialPower(hero, power, CMD_FROM_PLAYER, options, true, &refusal);
+		if (allowed)
 			hero->doSpecialPower(power, options);
 	}
 
 	const UnsignedInt readyAfter = mod->getReadyFrame();
 	rec.cooldown = readyAfter > ctx.frame ? readyAfter - ctx.frame : 0;
+	if (!rec.cooldown)
+		rec.press = describePress(*mod, *hero, *btn, allowed, refusal, ctx.frame);
 	s_cooldownRecords.push_back(std::move(rec));
 }
 
@@ -367,6 +305,9 @@ void cooldownReportCommand(const RetailTestCommands::Context& ctx)
 	{
 		std::fprintf(out, "%s\tcooldowns\t%s:%s\tcooldown\t%u\n",
 			sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.cooldown);
+		if (!rec.press.empty())
+			std::fprintf(out, "%s\tcooldowns\t%s:%s\tpress\t%s\n",
+				sid.c_str(), rec.hero.c_str(), rec.button.c_str(), rec.press.c_str());
 	}
 	std::fclose(out);
 }

@@ -365,6 +365,8 @@ public:
 	UnsignedInt getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate *temp);
 	void expressSpecialPowerReadyFrame( const SpecialPowerTemplate *temp, UnsignedInt frame );
 	void addNewSharedSpecialPowerTimer( const SpecialPowerTemplate *temp, UnsignedInt frame );
+	Bool hasSharedSpecialPowerTimer( const SpecialPowerTemplate *temp ) const;
+	void dropSharedSpecialPowerTimer( const SpecialPowerTemplate *temp );
 
 
 	Bool hasRadar() const;///< A positive number of radar producers, plus my radar is not disabled

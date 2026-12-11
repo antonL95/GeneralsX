@@ -100,7 +100,7 @@ class SiegeDeploySpecialPower final : public SpecialPowerModule
 public:
 	SiegeDeploySpecialPower(Thing* thing, const ModuleData* data);
 	Bool isValidPowerTarget(const Object* target) const override;
-	Bool isRetailCastAllowed(UnsignedInt options = 0) const override;
+	Bool isRetailCastAllowed(UnsignedInt options = 0, const char** refusal = nullptr) const override;
 	Real getPercentReady() const override;
 	void doSpecialPowerAtObject(Object* target, UnsignedInt options) override;
 };
@@ -119,7 +119,7 @@ class StopSpecialPower final : public SpecialPowerModule
 
 public:
 	StopSpecialPower(Thing* thing, const ModuleData* data);
-	Bool isRetailCastAllowed(UnsignedInt options = 0) const override;
+	Bool isRetailCastAllowed(UnsignedInt options = 0, const char** refusal = nullptr) const override;
 	Real getPercentReady() const override;
 	void doSpecialPower(UnsignedInt options) override;
 };

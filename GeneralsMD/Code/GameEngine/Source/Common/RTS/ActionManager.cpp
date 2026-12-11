@@ -43,6 +43,7 @@
 #include "GameLogic/Module/GrabPassengerSpecialPower.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/Refusal.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
@@ -910,18 +911,32 @@ inline Bool isPointOnMap( const Coord3D  *testPos )
 
 }
 
-static Bool retailPowerLocationAllowed(const Object* source, const Coord3D* location, const SpecialPowerTemplate* power)
+static const char* retailPowerButtonRefusal(const Object* source, const CommandButton* button)
+{
+	if (!button)
+		return nullptr;
+	if (!button->isMountStateAllowed(source))
+		return "mount-state";
+	if (!button->isModelConditionAllowed(source))
+		return "model-condition";
+	if (!button->isValidContainerForCommand(source))
+		return "container";
+	return nullptr;
+}
+
+static Bool retailPowerLocationAllowed(const Object* source, const Coord3D* location, const SpecialPowerTemplate* power,
+	const char** refusal)
 {
 	if (!location || !isPointOnMap(location))
-		return FALSE;
+		return refuseWith(refusal, "location-off-map");
 	if (!power->hasRetailFlag(SpecialPowerTemplate::RETAIL_WATER_OK) && TheTerrainLogic->isUnderwater(location->x, location->y))
-		return FALSE;
+		return refuseWith(refusal, "location-underwater");
 	if (power->hasRetailFlag(SpecialPowerTemplate::RETAIL_PATHABLE_ONLY) && TheTerrainLogic->isCliffCell(location->x, location->y))
-		return FALSE;
+		return refuseWith(refusal, "location-cliff");
 	const Real maxRange = power->getMaxCastRange();
 	if (power->hasRetailFlag(SpecialPowerTemplate::RETAIL_LIMIT_DISTANCE) && maxRange > 0 &&
 		ThePartitionManager->getDistanceSquared(source, location, FROM_CENTER_2D) > maxRange * maxRange)
-		return FALSE;
+		return refuseWith(refusal, "location-out-of-range");
 	switch (power->getSpecialPowerType())
 	{
 		case SPECIAL_REVEAL_MAP_AREA:
@@ -932,47 +947,48 @@ static Bool retailPowerLocationAllowed(const Object* source, const Coord3D* loca
 			break;
 	}
 	const Player* player = source->getControllingPlayer();
-	return player && ThePartitionManager->getShroudStatusForPlayer(player->getPlayerIndex(), location) != CELLSHROUD_SHROUDED;
+	return (player && ThePartitionManager->getShroudStatusForPlayer(player->getPlayerIndex(), location) != CELLSHROUD_SHROUDED) ||
+		refuseWith(refusal, "location-shrouded");
 }
 
 static Bool retailPowerObjectAllowed(const Object* source, const Object* target,
-	const SpecialPowerTemplate* power, const CommandButton* button, UnsignedInt options)
+	const SpecialPowerTemplate* power, const CommandButton* button, UnsignedInt options, const char** refusal)
 {
 	const Relationship relationship = source->getRelationship(target);
 	const UnsignedInt relationshipOption = relationship == ENEMIES ? NEED_TARGET_ENEMY_OBJECT :
 		relationship == ALLIES ? NEED_TARGET_ALLY_OBJECT : NEED_TARGET_NEUTRAL_OBJECT;
 	if ((options & COMMAND_OPTION_NEED_OBJECT_TARGET) && !(options & relationshipOption))
-		return FALSE;
+		return refuseWith(refusal, "target-relationship");
 	if (button && !(options & COMMAND_OPTION_NEED_OBJECT_TARGET))
-		return FALSE;
+		return refuseWith(refusal, "button-takes-no-object");
 	if (target->isKindOf(KINDOF_SHRUBBERY) && !(options & ALLOW_SHRUBBERY_TARGET))
-		return FALSE;
+		return refuseWith(refusal, "target-shrubbery");
 	if (target->isKindOf(KINDOF_ROCK) &&
 		(!button || !button->hasRotwkOption(CommandButtonRules::ROTWK_ALLOW_ROCK_TARGET)))
-		return FALSE;
+		return refuseWith(refusal, "target-rock");
 	if (relationship != ALLIES && target->testStatus(OBJECT_STATUS_STEALTHED) &&
 		!target->testStatus(OBJECT_STATUS_DETECTED) && !target->testStatus(OBJECT_STATUS_DISGUISED))
-		return FALSE;
+		return refuseWith(refusal, "target-stealthed");
 	if (button && !button->matchesRetailObjectTarget(target))
-		return FALSE;
+		return refuseWith(refusal, "target-button-kind");
 	if ((power->getSpecialPowerType() == SPECIAL_AT_VISIBLE_GROUNDED_OBJECT ||
 		power->hasRetailFlag(SpecialPowerTemplate::RETAIL_NEEDS_OBJECT_FILTER)) &&
 		!power->getObjectFilter().matchesTemplate(*target->getTemplate()))
-		return FALSE;
+		return refuseWith(refusal, "target-object-filter");
 	const Real maxRange = power->getMaxCastRange();
 	if (power->hasRetailFlag(SpecialPowerTemplate::RETAIL_LIMIT_DISTANCE) && maxRange > 0 &&
 		ThePartitionManager->getDistanceSquared(source, target, FROM_CENTER_2D) > maxRange * maxRange)
-		return FALSE;
+		return refuseWith(refusal, "target-out-of-range");
 	switch (power->getSpecialPowerType())
 	{
 		case SPECIAL_AT_VISIBLE_GROUNDED_OBJECT:
-			return !target->isAirborneTarget();
+			return !target->isAirborneTarget() || refuseWith(refusal, "target-airborne");
 		case SPECIAL_REPAIR_STRUCTURE:
-			return relationship == ALLIES && target->isKindOf(KINDOF_STRUCTURE);
+			return (relationship == ALLIES && target->isKindOf(KINDOF_STRUCTURE)) || refuseWith(refusal, "target-not-allied-structure");
 		case SPECIAL_DOMINATE_ENEMY:
-			return relationship != ALLIES;
+			return relationship != ALLIES || refuseWith(refusal, "target-allied");
 		case SPECIAL_CURSE_ENEMY:
-			return relationship == ENEMIES;
+			return relationship == ENEMIES || refuseWith(refusal, "target-not-enemy");
 		default:
 			return TRUE;
 	}
@@ -981,14 +997,14 @@ static Bool retailPowerObjectAllowed(const Object* source, const Object* target,
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3D *loc, CommandSourceType commandSource, const SpecialPowerTemplate *spTemplate, const Object *objectInWay, UnsignedInt commandOptions, Bool checkSourceRequirements )
+Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3D *loc, CommandSourceType commandSource, const SpecialPowerTemplate *spTemplate, const Object *objectInWay, UnsignedInt commandOptions, Bool checkSourceRequirements, const char** refusal )
 {
 	if (checkSourceRequirements)
 	{
 		//First check, if our object can do this special power.
 		if( !obj->hasSpecialPower( spTemplate->getSpecialPowerType() ) )
 		{
-			return false;
+			return refuseWith(refusal, "no-special-power");
 		}
 	}
 
@@ -1000,11 +1016,11 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 			if( mod->getPercentReady() < 1.0f )
 			{
 				//Not fully ready
-				return false;
+				return refuseWith(refusal, "not-ready");
 			}
 		}
 
-		if (!mod->isRetailCastAllowed(commandOptions))
+		if (!mod->isRetailCastAllowed(commandOptions, refusal))
 			return false;
 
 		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
@@ -1013,14 +1029,21 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 			const UnsignedInt options = button ? button->getOptions() : commandOptions;
 			const auto* replacement = ReplaceObjectUpdate::find(obj, spTemplate);
 			const auto* swoop = FellBeastSwoopPower::find(obj, spTemplate);
-			return (!button || (button->isMountStateAllowed(obj) && button->isModelConditionAllowed(obj) &&
-				button->isValidContainerForCommand(obj) && (options & NEED_TARGET_POS))) &&
-				retailPowerLocationAllowed(obj, loc, spTemplate) &&
-				(!replacement || replacement->allowsLocation(loc)) &&
-				(!swoop || swoop->allowsTarget(nullptr, loc)) &&
-				(spTemplate->getSpecialPowerType() != SPECIAL_ARROW_STORM || ArrowStormUpdate::allowsLocation(obj, spTemplate, loc)) &&
-				(commandSource == CMD_FROM_AI ? !spTemplate->hasForbiddenRetailObjects(obj, loc, objectInWay) :
-					spTemplate->isValidRetailTarget(obj, nullptr, loc, commandSource));
+			if (const char* failed = retailPowerButtonRefusal(obj, button))
+				return refuseWith(refusal, failed);
+			if (button && !(options & NEED_TARGET_POS))
+				return refuseWith(refusal, "button-takes-no-position");
+			if (!retailPowerLocationAllowed(obj, loc, spTemplate, refusal))
+				return FALSE;
+			if (replacement && !replacement->allowsLocation(loc))
+				return refuseWith(refusal, "replace-object-location");
+			if (swoop && !swoop->allowsTarget(nullptr, loc))
+				return refuseWith(refusal, "swoop-target");
+			if (spTemplate->getSpecialPowerType() == SPECIAL_ARROW_STORM && !ArrowStormUpdate::allowsLocation(obj, spTemplate, loc))
+				return refuseWith(refusal, "arrow-storm-location");
+			if (commandSource == CMD_FROM_AI)
+				return !spTemplate->hasForbiddenRetailObjects(obj, loc, objectInWay) || refuseWith(refusal, "target-forbidden-object");
+			return spTemplate->isValidRetailTarget(obj, nullptr, loc, commandSource, refusal);
 		}
 
 		switch( spTemplate->getSpecialPowerType() )
@@ -1141,20 +1164,20 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *target, CommandSourceType commandSource, const SpecialPowerTemplate *spTemplate, UnsignedInt commandOptions, Bool checkSourceRequirements )
+Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *target, CommandSourceType commandSource, const SpecialPowerTemplate *spTemplate, UnsignedInt commandOptions, Bool checkSourceRequirements, const char** refusal )
 {
 	if (checkSourceRequirements)
 	{
 		//First check, if our object can do this special power.
 		if( !obj->hasSpecialPower( spTemplate->getSpecialPowerType() ) )
 		{
-			return false;
+			return refuseWith(refusal, "no-special-power");
 		}
 	}
 
 	if( target->isEffectivelyDead() )
 	{
-		return FALSE;
+		return refuseWith(refusal, "target-dead");
 	}
 
 	Relationship r = obj->getRelationship(target);
@@ -1167,40 +1190,42 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 			if( mod->getPercentReady() < 1.0f )
 			{
 				//Not fully ready
-				return false;
+				return refuseWith(refusal, "not-ready");
 			}
 		}
 
 		// if the target is in the shroud, we can't do anything
 		const Bool retailAI = commandSource == CMD_FROM_AI;
 		if (isObjectShroudedForAction(obj, target, commandSource))
-			return FALSE;
+			return refuseWith(refusal, "target-shrouded");
 		if (retailAI)
 		{
 			const auto shroud = target->getShroudedStatus(obj->getControllingPlayer()->getPlayerIndex());
 			if (shroud != OBJECTSHROUD_CLEAR && shroud != OBJECTSHROUD_PARTIAL_CLEAR)
-				return FALSE;
+				return refuseWith(refusal, "target-shrouded");
 		}
 
-		if (!mod->isRetailCastAllowed(commandOptions))
+		if (!mod->isRetailCastAllowed(commandOptions, refusal))
 			return FALSE;
 		if (const auto* grab = dynamic_cast<const GrabPassengerSpecialPower*>(mod))
 		{
 			if (!grab->isValidPowerTarget(target, commandOptions))
-				return FALSE;
+				return refuseWith(refusal, "target-invalid-for-module");
 		}
 		else if (!mod->isValidPowerTarget(target))
-			return FALSE;
+			return refuseWith(refusal, "target-invalid-for-module");
 
 		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
 		{
 			const CommandButton* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(obj, spTemplate) : nullptr;
 			const auto* swoop = FellBeastSwoopPower::find(obj, spTemplate);
-			return (!button || (button->isMountStateAllowed(obj) && button->isModelConditionAllowed(obj) &&
-				button->isValidContainerForCommand(obj))) &&
-				(!swoop || swoop->allowsTarget(target, nullptr)) &&
-				retailPowerObjectAllowed(obj, target, spTemplate, button, button ? button->getOptions() : commandOptions) &&
-				(commandSource == CMD_FROM_AI || spTemplate->isValidRetailTarget(obj, target, nullptr, commandSource));
+			if (const char* failed = retailPowerButtonRefusal(obj, button))
+				return refuseWith(refusal, failed);
+			if (swoop && !swoop->allowsTarget(target, nullptr))
+				return refuseWith(refusal, "swoop-target");
+			if (!retailPowerObjectAllowed(obj, target, spTemplate, button, button ? button->getOptions() : commandOptions, refusal))
+				return FALSE;
+			return commandSource == CMD_FROM_AI || spTemplate->isValidRetailTarget(obj, target, nullptr, commandSource, refusal);
 		}
 
 		switch( spTemplate->getSpecialPowerType() )
@@ -1395,14 +1420,14 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-Bool ActionManager::canDoSpecialPower( const Object *obj, const SpecialPowerTemplate *spTemplate, CommandSourceType commandSource, UnsignedInt commandOptions, Bool checkSourceRequirements )
+Bool ActionManager::canDoSpecialPower( const Object *obj, const SpecialPowerTemplate *spTemplate, CommandSourceType commandSource, UnsignedInt commandOptions, Bool checkSourceRequirements, const char** refusal )
 {
 	if (checkSourceRequirements)
 	{
 		//First check, if our object can do this special power.
 		if( !obj->hasSpecialPower( spTemplate->getSpecialPowerType() ) )
 		{
-			return false;
+			return refuseWith(refusal, "no-special-power");
 		}
 	}
 
@@ -1414,22 +1439,26 @@ Bool ActionManager::canDoSpecialPower( const Object *obj, const SpecialPowerTemp
 			if( mod->getPercentReady() < 1.0f )
 			{
 				//Not fully ready
-				return false;
+				return refuseWith(refusal, "not-ready");
 			}
 		}
 
-		if (!mod->isRetailCastAllowed(commandOptions))
+		if (!mod->isRetailCastAllowed(commandOptions, refusal))
 			return false;
 
 		if( spTemplate->getSpecialPowerType() >= SPECIAL_UP_FOR_GRABS_2 )
 		{
 			const CommandButton* button = TheRetailCommandCatalog ? TheRetailCommandCatalog->findPowerButton(obj, spTemplate) : nullptr;
 			const UnsignedInt options = button ? button->getOptions() : commandOptions;
-			return (!button || (button->isMountStateAllowed(obj) && button->isModelConditionAllowed(obj) &&
-				button->isValidContainerForCommand(obj))) && !(options & (COMMAND_OPTION_NEED_OBJECT_TARGET | NEED_TARGET_POS)) &&
-				!spTemplate->hasRetailFlag(SpecialPowerTemplate::RETAIL_NEEDS_TARGET) &&
-				!FellBeastSwoopPower::find(obj, spTemplate) &&
-				spTemplate->isValidRetailTarget(obj, nullptr, nullptr, commandSource);
+			if (const char* failed = retailPowerButtonRefusal(obj, button))
+				return refuseWith(refusal, failed);
+			if (options & (COMMAND_OPTION_NEED_OBJECT_TARGET | NEED_TARGET_POS))
+				return refuseWith(refusal, "button-needs-target");
+			if (spTemplate->hasRetailFlag(SpecialPowerTemplate::RETAIL_NEEDS_TARGET))
+				return refuseWith(refusal, "power-needs-target");
+			if (FellBeastSwoopPower::find(obj, spTemplate))
+				return refuseWith(refusal, "swoop-needs-target");
+			return spTemplate->isValidRetailTarget(obj, nullptr, nullptr, commandSource, refusal);
 		}
 
 		switch( spTemplate->getSpecialPowerType() )

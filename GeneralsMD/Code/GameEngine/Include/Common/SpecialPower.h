@@ -133,7 +133,7 @@ public:
 	Bool isUnlockedFor(const Player* player, ScienceType excluded = SCIENCE_INVALID) const;
 	Bool hasForbiddenRetailObjects(const Object* source, const Coord3D* position, const Object* objectInWay = nullptr) const;
 	Bool isValidRetailTarget(const Object* source, const Object* target, const Coord3D* position,
-		CommandSourceType commandSource) const;
+		CommandSourceType commandSource, const char** refusal = nullptr) const;
 	const AudioEventRTS *getInitiateSound() const { return &getFO()->m_initiateSound; }
 	const AudioEventRTS *getInitiateAtTargetSound() const { return &getFO()->m_initiateAtLocationSound; }
 	Bool hasPublicTimer() const { return getFO()->m_publicTimer; }

@@ -6,6 +6,7 @@
 
 #include "Common/ActionManager.h"
 #include "Common/GameAudio.h"
+#include "Common/Refusal.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -597,11 +598,12 @@ Bool SiegeDeploySpecialPower::isValidPowerTarget(const Object* target) const
 	return count > 0 && getSiegeDeploySpecialPowerModuleData()->m_wallSearchDistance > 0;
 }
 
-Bool SiegeDeploySpecialPower::isRetailCastAllowed(UnsignedInt options) const
+Bool SiegeDeploySpecialPower::isRetailCastAllowed(UnsignedInt options, const char** refusal) const
 {
 	const auto* ai = SiegeAIUpdate::find(getObject());
-	return ai && ai->canBeginDock() && !getObject()->isDisabled() &&
-		SpecialPowerModule::isRetailCastAllowed(options);
+	if (!ai || !ai->canBeginDock() || getObject()->isDisabled())
+		return refuseWith(refusal, "siege-deploy-state");
+	return SpecialPowerModule::isRetailCastAllowed(options, refusal);
 }
 
 Real SiegeDeploySpecialPower::getPercentReady() const
@@ -646,14 +648,15 @@ StopSpecialPower::StopSpecialPower(Thing* thing, const ModuleData* data)
 
 StopSpecialPower::~StopSpecialPower() = default;
 
-Bool StopSpecialPower::isRetailCastAllowed(UnsignedInt options) const
+Bool StopSpecialPower::isRetailCastAllowed(UnsignedInt options, const char** refusal) const
 {
 	const auto* ai = SiegeAIUpdate::find(getObject());
 	const auto& stoppedPower = getStopSpecialPowerModuleData()->m_stoppedPower;
 	const auto* power = TheSpecialPowerStore->findSpecialPowerTemplate(stoppedPower);
-	return ai && ai->isUsingDock() && power &&
-		getObject()->findSpecialPowerModuleInterface(power->getSpecialPowerType()) &&
-		SpecialPowerModule::isRetailCastAllowed(options);
+	if (!ai || !ai->isUsingDock() || !power ||
+		!getObject()->findSpecialPowerModuleInterface(power->getSpecialPowerType()))
+		return refuseWith(refusal, "stop-power-state");
+	return SpecialPowerModule::isRetailCastAllowed(options, refusal);
 }
 
 Real StopSpecialPower::getPercentReady() const

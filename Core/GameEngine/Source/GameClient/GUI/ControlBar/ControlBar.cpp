@@ -51,6 +51,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ProductionPrerequisite.h"
+#include "Common/Refusal.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
@@ -794,34 +795,34 @@ Bool CommandButton::isValidObjectTarget(const Object* sourceObj, const Object* t
 	return isValidRelationshipTarget(r) && matchesRetailObjectTarget(targetObj);
 }
 
-Bool CommandButton::isValidToUseOn(const Object *sourceObj, const Object *targetObj, const Coord3D *targetLocation, CommandSourceType commandSource) const
+Bool CommandButton::isValidToUseOn(const Object *sourceObj, const Object *targetObj, const Coord3D *targetLocation, CommandSourceType commandSource, const char** refusal) const
 {
 	if (m_requiredRank > 0 && (!sourceObj || sourceObj->getExperienceTracker()->getRank() < m_requiredRank))
-		return FALSE;
-	if (!isModelConditionAllowed(sourceObj) || !isValidContainerForCommand(sourceObj))
-		return FALSE;
+		return refuseWith(refusal, "button-required-rank");
+	if (!isModelConditionAllowed(sourceObj))
+		return refuseWith(refusal, "button-model-condition");
+	if (!isValidContainerForCommand(sourceObj))
+		return refuseWith(refusal, "button-container");
 	if (BitIsSet(m_options, COMMAND_OPTION_NEED_OBJECT_TARGET) && targetObj && !isValidObjectTarget(sourceObj, targetObj))
-		return FALSE;
+		return refuseWith(refusal, "use-on-object-target");
 	if (m_upgradeTemplate) {
-		// @todo: Make a const version of pui. We're not altering the production queue, so this const-cast
-		// is okay.
 		ProductionUpdateInterface *pui = const_cast<Object*>(sourceObj)->getProductionUpdateInterface();
 		if (pui) {
 			const ProductionEntry *pe = pui->firstProduction();
 			while (pe) {
 				if (pe->getProductionUpgrade() != nullptr)
-					return false;
+					return refuseWith(refusal, "upgrade-queued");
 				pe = pui->nextProduction(pe);
 			}
-			return sourceObj->affectedByUpgrade(m_upgradeTemplate) && !sourceObj->hasUpgrade(m_upgradeTemplate);
+			return (sourceObj->affectedByUpgrade(m_upgradeTemplate) && !sourceObj->hasUpgrade(m_upgradeTemplate)) ||
+				refuseWith(refusal, "upgrade-unavailable");
 		}
-		// No ProductionUpdateInterface means we can't do this.
-		return false;
+		return refuseWith(refusal, "upgrade-no-production");
 	}
 
 	if( BitIsSet( m_options, COMMAND_OPTION_NEED_OBJECT_TARGET ) && !targetObj )
 	{
-		return false;
+		return refuseWith(refusal, "need-target-object");
 	}
 
 	Coord3D pos;
@@ -838,39 +839,49 @@ Bool CommandButton::isValidToUseOn(const Object *sourceObj, const Object *target
 		}
 		else
 		{
-			return false;
+			return refuseWith(refusal, "need-target-position");
 		}
 	}
 
 	if( BitIsSet( m_options, COMMAND_OPTION_NEED_OBJECT_TARGET ) )
 	{
-		return TheActionManager->canDoSpecialPowerAtObject( sourceObj, targetObj, commandSource, m_specialPower, m_options, false );
+		return TheActionManager->canDoSpecialPowerAtObject( sourceObj, targetObj, commandSource, m_specialPower, m_options, false, refusal );
 	}
 
 	if( BitIsSet( m_options, NEED_TARGET_POS ) )
 	{
-		return TheActionManager->canDoSpecialPowerAtLocation( sourceObj, &pos, commandSource, m_specialPower, nullptr, m_options, false );
+		return TheActionManager->canDoSpecialPowerAtLocation( sourceObj, &pos, commandSource, m_specialPower, nullptr, m_options, false, refusal );
 	}
 
-	return TheActionManager->canDoSpecialPower( sourceObj, m_specialPower, commandSource, m_options, false );
+	return TheActionManager->canDoSpecialPower( sourceObj, m_specialPower, commandSource, m_options, false, refusal );
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool CommandButton::canCastRetailSpell(const Object* book, const Object* target, const Coord3D* position) const
+Bool CommandButton::canCastRetailSpell(const Object* book, const Object* target, const Coord3D* position, const char** refusal) const
 {
-	if (!book || m_command != GUI_COMMAND_SPELL_BOOK || !m_specialPower ||
-		!isRetailButtonUsable() ||
-		!m_specialPower->isUnlockedFor(book->getControllingPlayer()))
-		return FALSE;
+	if (!book)
+		return refuseWith(refusal, "no-book");
+	if (m_command != GUI_COMMAND_SPELL_BOOK)
+		return refuseWith(refusal, "not-spell-button");
+	if (!m_specialPower)
+		return refuseWith(refusal, "no-power");
+	if (!isRetailButtonUsable())
+		return refuseWith(refusal, "button-unusable");
+	if (!m_specialPower->isUnlockedFor(book->getControllingPlayer()))
+		return refuseWith(refusal, "science");
 	const SpecialPowerModuleInterface* module = book->getSpecialPowerModule(m_specialPower);
-	if (!module || !module->isRetailCastAllowed(m_options) || module->getPercentReady() < 1.0f)
+	if (!module)
+		return refuseWith(refusal, "no-module");
+	if (!module->isRetailCastAllowed(m_options, refusal))
 		return FALSE;
+	if (module->getPercentReady() < 1.0f)
+		return refuseWith(refusal, "not-ready");
 	if (BitIsSet(m_options, COMMAND_OPTION_NEED_OBJECT_TARGET) && !isValidObjectTarget(book, target))
-		return FALSE;
+		return refuseWith(refusal, target ? "object-target" : "object-target-missing");
 	if (BitIsSet(m_options, NEED_TARGET_POS) && (!position || !std::isfinite(position->x) ||
 		!std::isfinite(position->y) || !std::isfinite(position->z)))
-		return FALSE;
-	return isValidToUseOn(book, target, position, CMD_FROM_PLAYER);
+		return refuseWith(refusal, "position");
+	return isValidToUseOn(book, target, position, CMD_FROM_PLAYER, refusal);
 }
 
 void CommandButton::parseObject(INI* ini, void* instance, void* store, const void* userData)

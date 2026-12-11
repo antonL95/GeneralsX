@@ -3376,6 +3376,22 @@ void Player::addNewSharedSpecialPowerTimer( const SpecialPowerTemplate *temp, Un
 
 }
 
+Bool Player::hasSharedSpecialPowerTimer( const SpecialPowerTemplate *temp ) const
+{
+	for (const SpecialPowerReadyTimerType& timer : m_specialPowerReadyTimerList)
+		if (timer.m_templateID == temp->getID())
+			return TRUE;
+	return FALSE;
+}
+
+void Player::dropSharedSpecialPowerTimer( const SpecialPowerTemplate *temp )
+{
+	m_specialPowerReadyTimerList.remove_if([temp](const SpecialPowerReadyTimerType& timer)
+	{
+		return timer.m_templateID == temp->getID();
+	});
+}
+
 void Player::resetOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate *temp )
 {
 
