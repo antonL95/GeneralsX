@@ -167,9 +167,11 @@ void reportCommand(const RetailTestCommands::Context& ctx)
 				std::fprintf(out, "%s\tfortress\t%s\tbuild_time\t%u\n", sid.c_str(), name.c_str(), dur);
 				std::fprintf(out, "%s\tfortress\t%s\tcost\t%d\n", sid.c_str(), name.c_str(), rec.cost);
 			}
+			std::map<std::string, UnsignedInt> producedCounts;
 			for (const ProducedRecord& made : s_produced)
 			{
-				const std::string key = made.producerName + ":" + made.unit;
+				const std::string pair = made.producerName + ":" + made.unit;
+				const std::string key = pair + ":" + std::to_string(++producedCounts[pair]);
 				std::fprintf(out, "%s\tproduced\t%s\tqueued_frame\t%u\n", sid.c_str(), key.c_str(), made.queuedFrame);
 				std::fprintf(out, "%s\tproduced\t%s\tfirst_frame\t%u\n", sid.c_str(), key.c_str(), made.firstFrame);
 				std::fprintf(out, "%s\tproduced\t%s\tx\t%.2f\n", sid.c_str(), key.c_str(), made.position.x);

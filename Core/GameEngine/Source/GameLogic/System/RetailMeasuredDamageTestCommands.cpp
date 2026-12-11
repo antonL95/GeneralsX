@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -121,7 +122,6 @@ struct Tracked
 	ObjectID id = INVALID_ID;
 	std::string templateName;
 	std::string lane;
-	Real speed = 0.0f;
 	Real experience = 0.0f;
 	Bool dead = FALSE;
 	ModifierState modifiers;
@@ -142,7 +142,8 @@ struct Hit
 	Real dealt = 0.0f;
 	Real healthBefore = 0.0f;
 	Real healthAfter = 0.0f;
-	Real attackerSpeed = 0.0f;
+	std::optional<Real> attackerSpeed;
+	std::optional<Real> distance;
 	std::string bearingBin;
 	std::string facingBin;
 	ModifierState victimModifiers;
@@ -181,6 +182,7 @@ struct HitWatch
 	std::string sceneId;
 	std::vector<Tracked> tracked;
 	std::map<ObjectID, std::size_t> indexById;
+	std::map<ObjectID, Real> speeds;
 	std::vector<Hit> hits;
 	std::vector<std::pair<std::string, ObjectID>> hitLanes;
 	std::vector<StateSample> states;
@@ -270,9 +272,8 @@ const Tracked* track(Object* obj, UnsignedInt frame)
 		return known;
 	if (!obj->getTemplate() || !obj->getBodyModule())
 		return nullptr;
-	const std::string lane = laneOf(obj);
-	if (lane.empty())
-		return nullptr;
+	const std::string name = laneOf(obj);
+	const std::string lane = name.empty() ? "-" : name;
 	Tracked tracked;
 	tracked.id = obj->getID();
 	tracked.templateName = obj->getTemplate()->getName().str();
@@ -289,7 +290,19 @@ const Tracked* track(Object* obj, UnsignedInt frame)
 void discoverObjects(UnsignedInt frame)
 {
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-		track(obj, frame);
+	{
+		if (obj->getPhysics())
+			s_hitWatch.speeds[obj->getID()] = planarSpeed(obj);
+		if (!findTracked(obj->getID()) && !laneOf(obj).empty())
+			track(obj, frame);
+	}
+}
+
+Bool hasLane(Object* obj, ObjectID id)
+{
+	if (const Tracked* known = findTracked(id))
+		return known->lane != "-";
+	return obj && !laneOf(obj).empty();
 }
 
 void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Real healthBefore)
@@ -318,30 +331,40 @@ void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Re
 		hit.attacker = attacker->templateName;
 		hit.attackerLane = attacker->lane;
 		hit.attackerState = attacker->modifiers.label();
-		hit.attackerSpeed = attacker->speed;
 	}
 	else if (const Object* source = TheGameLogic->findObjectByID(hit.attackerId))
 	{
 		hit.attacker = source->getTemplate()->getName().str();
 	}
+	const auto speed = s_hitWatch.speeds.find(hit.attackerId);
+	if (speed != s_hitWatch.speeds.end())
+		hit.attackerSpeed = speed->second;
 	const Object* source = TheGameLogic->findObjectByID(hit.attackerId);
 	if (source && source->getPosition() && target->getPosition())
 	{
 		const Real bearing = std::atan2(source->getPosition()->y - target->getPosition()->y,
 			source->getPosition()->x - target->getPosition()->x);
+		hit.distance = dist2D(*source->getPosition(), *target->getPosition());
 		hit.bearingBin = angleBin(bearing);
 		hit.facingBin = angleBin(bearing - target->getOrientation());
 	}
 	const Object* anchor = HordeContain::getAnchor(target);
 	const std::pair<std::string, ObjectID> lane{victim.lane, anchor ? anchor->getID() : victim.id};
-	if (std::find(s_hitWatch.hitLanes.begin(), s_hitWatch.hitLanes.end(), lane) == s_hitWatch.hitLanes.end())
+	if (victim.lane != "-" && std::find(s_hitWatch.hitLanes.begin(), s_hitWatch.hitLanes.end(), lane) == s_hitWatch.hitLanes.end())
 		s_hitWatch.hitLanes.push_back(lane);
 	s_hitWatch.hits.push_back(std::move(hit));
 }
 
 void observeDamage(Object* target, const DamageInfo& info, Real healthBefore)
 {
-	if (const Tracked* victim = track(target, TheGameLogic->getFrame()))
+	const ObjectID sourceId = info.in.m_sourceID;
+	Object* source = TheGameLogic->findObjectByID(sourceId);
+	if (!hasLane(target, target->getID()) && !hasLane(source, sourceId))
+		return;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (source)
+		track(source, frame);
+	if (const Tracked* victim = track(target, frame))
 		recordHit(*victim, target, info, healthBefore);
 }
 
@@ -372,7 +395,6 @@ void sampleTracked(UnsignedInt frame)
 			s_hitWatch.experienceChanges.push_back({frame, tracked.id, tracked.templateName, tracked.lane,
 				experienceRole(obj), tracked.experience, experience});
 		tracked.experience = experience;
-		tracked.speed = planarSpeed(obj);
 		tracked.modifiers = modifiersOf(obj);
 	}
 }
@@ -461,6 +483,14 @@ struct RowWriter
 		(*this)(field, std::string(text));
 	}
 
+	void operator()(const char* field, const std::optional<Real>& value) const
+	{
+		if (value)
+			(*this)(field, *value);
+		else
+			(*this)(field, std::string("-"));
+	}
+
 	void count(const char* field, UnsignedInt value) const
 	{
 		(*this)(field, std::to_string(value));
@@ -501,6 +531,7 @@ void writeHits(FILE* out, const char* sid)
 		row("attacker_state", hit.attackerState);
 		row("bearing_bin", hit.bearingBin);
 		row("facing_bin", hit.facingBin);
+		row("distance", hit.distance);
 	}
 }
 
@@ -511,10 +542,14 @@ void writeContacts(FILE* out, const char* sid)
 	{
 		if (hit.damageType != DAMAGE_CRUSH)
 			continue;
-		Real revenge = 0.0f;
-		for (const Hit& other : s_hitWatch.hits)
-			if (other.frame == hit.frame && other.attackerId == hit.victimId && other.victimId == hit.attackerId)
-				revenge += other.dealt;
+		std::optional<Real> revenge;
+		if (hit.attackerId != INVALID_ID)
+		{
+			revenge = 0.0f;
+			for (const Hit& other : s_hitWatch.hits)
+				if (other.frame == hit.frame && other.attackerId == hit.victimId && other.victimId == hit.attackerId)
+					*revenge += other.dealt;
+		}
 		const RowWriter row{out, sid, "contact", numbered(index++)};
 		row.count("frame", hit.frame);
 		row("crusher_lane", hit.attackerLane);

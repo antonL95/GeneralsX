@@ -147,14 +147,14 @@ std::string issue(Object* object, const CommandButton* button, Int slot)
 			GameMessage* message = appendFor(object, GameMessage::MSG_QUEUE_UNIT_CREATE);
 			message->appendIntegerArgument(button->getThingTemplate()->getTemplateID());
 			message->appendIntegerArgument(production->requestUniqueUnitID());
-			return "accepted";
+			return "issued";
 		}
 		case GUI_COMMAND_START_SELF_REPAIR:
 		{
 			GameMessage* message = appendFor(object, GameMessage::MSG_DO_REPAIR);
 			message->appendObjectIDArgument(object->getID());
 			message->appendIntegerArgument(button->getCommandType());
-			return "accepted";
+			return "issued";
 		}
 		case GUI_COMMAND_SPECIAL_POWER:
 		case GUI_COMMAND_SPECIAL_POWER_TOGGLE:
@@ -168,7 +168,7 @@ std::string issue(Object* object, const CommandButton* button, Int slot)
 			message->appendIntegerArgument(power->getID());
 			message->appendIntegerArgument(effective->getOptions());
 			message->appendObjectIDArgument(object->getID());
-			return "accepted";
+			return "issued";
 		}
 		case GUI_COMMAND_HORDE_TOGGLE_FORMATION:
 		{
@@ -178,7 +178,7 @@ std::string issue(Object* object, const CommandButton* button, Int slot)
 			message->appendObjectIDArgument(object->getID());
 			message->appendIntegerArgument(slot);
 			message->appendIntegerArgument(-1);
-			return "accepted";
+			return "issued";
 		}
 		case GUI_COMMAND_SET_STANCE:
 		{
@@ -186,7 +186,7 @@ std::string issue(Object* object, const CommandButton* button, Int slot)
 				return "unsupported";
 			select(object);
 			appendFor(object, GameMessage::MSG_SET_STANCE)->appendIntegerArgument(button->getStances().front());
-			return "accepted";
+			return "issued";
 		}
 		default:
 			return "unsupported";
