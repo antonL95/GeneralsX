@@ -51,7 +51,7 @@ void awardVictoryExperience(Object* obj);
 void scoreKill(Object* killer, const Object* victim);
 void awardProductionExperience(Object* producer, Int cost);
 void onObjectCreated(const Object* obj);
-Int levelGrantedBeforeContain(const Object* obj);
+Int rankBeforeContain(const Object* obj);
 void applyPendingLevels(Object* obj);
 void update();
 void reset();

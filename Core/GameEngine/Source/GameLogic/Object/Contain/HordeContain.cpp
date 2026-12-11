@@ -1024,14 +1024,14 @@ void HordeContain::createPayload()
 	const HordeContainModuleData* data = getHordeContainModuleData();
 	const HordeLayout& layout = data->m_layout;
 	Object* horde = getObject();
-	const Int grantedLevel = ExperienceLevelStore::levelGrantedBeforeContain(horde);
-	if (grantedLevel > 0)
-		ExperienceLevelStore::applyPendingLevels(horde);
+	const Int payloadRank = ExperienceLevelStore::rankBeforeContain(horde);
+	if (payloadRank > 1)
+		horde->getExperienceTracker()->setMinRetailRank(payloadRank);
 	RotwkModifierModules::applyHordeFormationModifiers( horde );
 	const Int availableSlots = std::max(0, getContainMax()) - static_cast<Int>(getContainCount());
 
 	enableLoadSounds( FALSE );
-	m_initialPayloadRank = grantedLevel;
+	m_initialPayloadRank = payloadRank;
 	for (const HordeMemberSlot& entry : layout.initialMembers(availableSlots))
 	{
 		const HordePayload& payload = layout.payloads()[entry.payload];
@@ -1189,7 +1189,8 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 		rider->setWeaponSetFlags(toggles, TRUE);
 	updateRankWeaponConditions(rider);
 	if ((!TheGameState || !TheGameState->isInLoadGame()))
-		rider->getExperienceTracker()->setMinRetailRank(m_initialPayloadRank);
+		rider->getExperienceTracker()->setMinRetailRank(isBannerCarrier(rider) ?
+			getObject()->getExperienceTracker()->getRank() : m_initialPayloadRank);
 	const UpgradeMaskType hordeUpgrades = getObject()->getObjectCompletedUpgradeMask();
 	if (hordeUpgrades.any() && TheUpgradeCenter)
 	{
