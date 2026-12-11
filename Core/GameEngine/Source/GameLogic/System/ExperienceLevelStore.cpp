@@ -866,7 +866,7 @@ void LevelUpUpgrade::upgradeImplementation()
 	if (s_grantingLevelUpgrades == getObject())
 		return;
 	const auto* data = getLevelUpUpgradeModuleData();
-	getObject()->getExperienceTracker()->gainRetailLevels(data->m_levelsToGain, data->m_levelCap, FALSE);
+	getObject()->getExperienceTracker()->gainRetailLevels(data->m_levelsToGain, data->m_levelCap);
 }
 
 void ShareExperienceBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
