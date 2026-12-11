@@ -37,6 +37,8 @@ struct Context
 };
 
 using Handler = void (*)(const Context&);
+using DamageObserver = void (*)(Object* victim, const DamageInfo& damage, Real healthBefore);
+inline DamageObserver damageObserver = nullptr;
 
 void registerAction(std::string_view action, Handler handler);
 void registerPrefix(std::string_view prefix, Handler handler);

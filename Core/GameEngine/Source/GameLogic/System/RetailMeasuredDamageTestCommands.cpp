@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -120,11 +121,8 @@ struct Tracked
 	ObjectID id = INVALID_ID;
 	std::string templateName;
 	std::string lane;
-	Real health = 0.0f;
 	Real speed = 0.0f;
 	Real experience = 0.0f;
-	UnsignedInt damageStamp = 0;
-	Bool damaged = FALSE;
 	Bool dead = FALSE;
 	ModifierState modifiers;
 };
@@ -147,7 +145,6 @@ struct Hit
 	Real attackerSpeed = 0.0f;
 	std::string bearingBin;
 	std::string facingBin;
-	Bool complete = FALSE;
 	ModifierState victimModifiers;
 	std::string attackerState;
 };
@@ -190,10 +187,9 @@ struct HitWatch
 	std::vector<Death> deaths;
 	std::vector<ExperienceEvent> experienceStarts;
 	std::vector<ExperienceEvent> experienceChanges;
-	UnsignedInt unrecordedDrops = 0;
 };
 
-HitWatch s_hitWatch;
+HitWatch& s_hitWatch = *new HitWatch;
 
 std::string laneOf(Object* obj)
 {
@@ -262,39 +258,44 @@ std::string angleBin(Real radians)
 	return std::to_string((static_cast<Int>(degrees / STEP) % (360 / STEP)) * STEP);
 }
 
-void discoverObjects(UnsignedInt frame)
-{
-	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
-	{
-		if (!obj->getTemplate() || !obj->getBodyModule() || s_hitWatch.indexById.count(obj->getID()))
-			continue;
-		const std::string lane = laneOf(obj);
-		if (lane.empty())
-			continue;
-		Tracked tracked;
-		tracked.id = obj->getID();
-		tracked.templateName = obj->getTemplate()->getName().str();
-		tracked.lane = lane;
-		tracked.health = obj->getBodyModule()->getHealth();
-		tracked.experience = experienceOf(obj);
-		tracked.modifiers = modifiersOf(obj);
-		s_hitWatch.experienceStarts.push_back({frame, tracked.id, tracked.templateName, lane, experienceRole(obj),
-			tracked.experience, tracked.experience});
-		s_hitWatch.indexById.emplace(tracked.id, s_hitWatch.tracked.size());
-		s_hitWatch.tracked.push_back(std::move(tracked));
-	}
-}
-
 const Tracked* findTracked(ObjectID id)
 {
 	const auto found = s_hitWatch.indexById.find(id);
 	return found == s_hitWatch.indexById.end() ? nullptr : &s_hitWatch.tracked[found->second];
 }
 
-void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, UnsignedInt stamp)
+const Tracked* track(Object* obj, UnsignedInt frame)
+{
+	if (const Tracked* known = findTracked(obj->getID()))
+		return known;
+	if (!obj->getTemplate() || !obj->getBodyModule())
+		return nullptr;
+	const std::string lane = laneOf(obj);
+	if (lane.empty())
+		return nullptr;
+	Tracked tracked;
+	tracked.id = obj->getID();
+	tracked.templateName = obj->getTemplate()->getName().str();
+	tracked.lane = lane;
+	tracked.experience = experienceOf(obj);
+	tracked.modifiers = modifiersOf(obj);
+	s_hitWatch.experienceStarts.push_back({frame, tracked.id, tracked.templateName, lane, experienceRole(obj),
+		tracked.experience, tracked.experience});
+	s_hitWatch.indexById.emplace(tracked.id, s_hitWatch.tracked.size());
+	s_hitWatch.tracked.push_back(std::move(tracked));
+	return &s_hitWatch.tracked.back();
+}
+
+void discoverObjects(UnsignedInt frame)
+{
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+		track(obj, frame);
+}
+
+void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Real healthBefore)
 {
 	Hit hit;
-	hit.frame = stamp;
+	hit.frame = TheGameLogic->getFrame();
 	hit.attackerId = info.in.m_sourceID;
 	hit.victimId = victim.id;
 	hit.victim = victim.templateName;
@@ -304,9 +305,8 @@ void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Un
 	hit.damageName = name ? name : "-";
 	hit.amount = info.in.m_amount;
 	hit.dealt = info.out.m_actualDamageDealt;
-	hit.healthBefore = victim.health;
+	hit.healthBefore = healthBefore;
 	hit.healthAfter = target->getBodyModule()->getHealth();
-	hit.complete = std::fabs(victim.health - hit.healthAfter - info.out.m_actualDamageClipped) < 0.01f;
 	hit.victimModifiers = victim.modifiers;
 	hit.attacker = "-";
 	hit.attackerLane = "-";
@@ -339,35 +339,20 @@ void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Un
 	s_hitWatch.hits.push_back(std::move(hit));
 }
 
-void observeDamage(UnsignedInt frame)
+void observeDamage(Object* target, const DamageInfo& info, Real healthBefore)
+{
+	if (const Tracked* victim = track(target, TheGameLogic->getFrame()))
+		recordHit(*victim, target, info, healthBefore);
+}
+
+void observeDeaths(UnsignedInt frame)
 {
 	for (Tracked& tracked : s_hitWatch.tracked)
 	{
 		if (tracked.dead)
 			continue;
-		Object* obj = TheGameLogic->findObjectByID(tracked.id);
-		if (!obj || !obj->getBodyModule())
-		{
-			tracked.dead = TRUE;
-			s_hitWatch.deaths.push_back({frame, tracked.id, tracked.templateName, tracked.lane});
-			continue;
-		}
-		const BodyModuleInterface* body = obj->getBodyModule();
-		const Real health = body->getHealth();
-		const UnsignedInt* stamp = body->getLastDamageTimestamp();
-		const DamageInfo* info = body->getLastDamageInfo();
-		const Bool fresh = stamp && info && *stamp + 1 >= frame && (!tracked.damaged || *stamp != tracked.damageStamp);
-		if (fresh && info->in.m_damageType != DAMAGE_HEALING && info->in.m_amount > 0.0f)
-		{
-			tracked.damaged = TRUE;
-			tracked.damageStamp = *stamp;
-			recordHit(tracked, obj, *info, *stamp);
-		}
-		else if (health < tracked.health - 0.01f)
-		{
-			++s_hitWatch.unrecordedDrops;
-		}
-		if (obj->isEffectivelyDead())
+		const Object* obj = TheGameLogic->findObjectByID(tracked.id);
+		if (!obj || !obj->getBodyModule() || obj->isEffectivelyDead())
 		{
 			tracked.dead = TRUE;
 			s_hitWatch.deaths.push_back({frame, tracked.id, tracked.templateName, tracked.lane});
@@ -387,7 +372,6 @@ void sampleTracked(UnsignedInt frame)
 			s_hitWatch.experienceChanges.push_back({frame, tracked.id, tracked.templateName, tracked.lane,
 				experienceRole(obj), tracked.experience, experience});
 		tracked.experience = experience;
-		tracked.health = obj->getBodyModule()->getHealth();
 		tracked.speed = planarSpeed(obj);
 		tracked.modifiers = modifiersOf(obj);
 	}
@@ -417,17 +401,26 @@ void runHitWatch(UnsignedInt frame)
 {
 	if (!s_hitWatch.watching)
 		return;
-	observeDamage(frame);
+	observeDeaths(frame);
 	discoverObjects(frame);
 	sampleTracked(frame);
 	sampleHitLanes(frame);
 }
 
+void endHitWatch()
+{
+	RetailTestCommands::damageObserver = nullptr;
+	s_hitWatch = HitWatch();
+}
+
 void hitWatchCommand(const RetailTestCommands::Context& ctx)
 {
-	s_hitWatch = HitWatch();
+	endHitWatch();
 	s_hitWatch.watching = true;
 	s_hitWatch.sceneId = (ctx.argument && *ctx.argument) ? ctx.argument : "scene";
+	RetailTestCommands::damageObserver = observeDamage;
+	const std::shared_ptr<void> endOnGameReset(nullptr, [](void*) { endHitWatch(); });
+	RetailTestCommands::watchClientFrames([endOnGameReset] { return true; });
 }
 
 std::string joined(const std::set<std::string>& names)
@@ -508,7 +501,6 @@ void writeHits(FILE* out, const char* sid)
 		row("attacker_state", hit.attackerState);
 		row("bearing_bin", hit.bearingBin);
 		row("facing_bin", hit.facingBin);
-		row("complete", std::string(hit.complete ? "yes" : "no"));
 	}
 }
 
@@ -588,14 +580,11 @@ void hitReportCommand(const RetailTestCommands::Context& ctx)
 		writeExperience(out, sid.c_str(), "xp-sample", s_hitWatch.experienceChanges, true);
 		const RowWriter total{out, sid.c_str(), "hit-total", "all"};
 		total.count("hits", static_cast<UnsignedInt>(s_hitWatch.hits.size()));
-		total.count("incomplete", static_cast<UnsignedInt>(std::count_if(s_hitWatch.hits.begin(), s_hitWatch.hits.end(),
-			[](const Hit& hit) { return !hit.complete; })));
-		total.count("unrecorded_drops", s_hitWatch.unrecordedDrops);
 		std::fclose(out);
 	}
-	std::fprintf(stderr, "TEST measured-hit %s hits=%zu unrecorded=%u\n", sid.c_str(), s_hitWatch.hits.size(),
-		s_hitWatch.unrecordedDrops);
+	std::fprintf(stderr, "TEST measured-hit %s hits=%zu\n", sid.c_str(), s_hitWatch.hits.size());
 	std::fflush(stderr);
+	endHitWatch();
 }
 
 void watchCommand(const RetailTestCommands::Context& ctx)
@@ -869,7 +858,7 @@ namespace RetailTestCommands
 void resetMeasuredDamageWatch()
 {
 	clearState();
-	s_hitWatch = HitWatch();
+	endHitWatch();
 }
 
 void runMeasuredDamageWatch(unsigned int frame)
