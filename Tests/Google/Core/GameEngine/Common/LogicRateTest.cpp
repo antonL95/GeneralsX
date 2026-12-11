@@ -137,6 +137,15 @@ TEST(LogicRateTest, HordeAnchorStopsShortOnlyAtAPlainMoveDestination)
 	EXPECT_FLOAT_EQ(LogicRate::hordeAnchorStopShort(false), 0.0f);
 }
 
+TEST(LogicRateTest, HordeAnchorMoveEndsOnceItHasStoppedShortOfAPlainDestination)
+{
+	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedShort(true, 14.94f, 1.0f, 0.0f));
+	EXPECT_TRUE(LogicRate::hordeAnchorHasStoppedShort(true, 15.0000004f, 1.0f, 0.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(true, 14.94f, 1.0f, 3.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(true, 40.0f, 1.0f, 0.0f));
+	EXPECT_FALSE(LogicRate::hordeAnchorHasStoppedShort(false, 14.94f, 1.0f, 0.0f));
+}
+
 TEST(LogicRateTest, SwoopStrikeWindowIsTwoSteps)
 {
 	EXPECT_FLOAT_EQ(LogicRate::SWOOP_STRIKE_REMAINING_STEPS, 2.0f);

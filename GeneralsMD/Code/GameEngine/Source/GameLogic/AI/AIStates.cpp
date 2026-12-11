@@ -57,6 +57,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/Module/HordeAIUpdate.h"
+#include "Common/LogicRate.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
@@ -2101,7 +2102,13 @@ StateReturnType AIInternalMoveToState::update()
 	//
 	Real onPathDistToGoal = ai->getLocomotorDistanceToGoal();
 	//DEBUG_LOG(("onPathDistToGoal = %f %s",onPathDistToGoal, obj->getTemplate()->getName().str()));
-	if (ai->getCurLocomotor() && (onPathDistToGoal < ai->getCurLocomotor()->getCloseEnoughDist()))
+	Bool hordeAnchorStoppedShort = FALSE;
+	if (ai->getModuleNameKey() == NAMEKEY("HordeAIUpdate") && obj->getPhysics())
+	{
+		const HordeAIUpdate* hordeAI = static_cast<const HordeAIUpdate*>(ai);
+		hordeAnchorStoppedShort = LogicRate::hordeAnchorHasStoppedShort(hordeAI->isMovingToPlainDestination(), onPathDistToGoal, ai->getCurLocomotor() ? ai->getCurLocomotor()->getCloseEnoughDist() : 0.0f, obj->getPhysics()->getVelocityMagnitude());
+	}
+	if (ai->getCurLocomotor() && (hordeAnchorStoppedShort || onPathDistToGoal < ai->getCurLocomotor()->getCloseEnoughDist()))
 	{
 		if (ai->isDoingGroundMovement()) {
 			// sanity check

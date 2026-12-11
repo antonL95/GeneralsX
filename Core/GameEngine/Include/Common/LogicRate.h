@@ -29,6 +29,11 @@ inline constexpr float hordeAnchorStopShort(bool plainMoveDestination)
 	return plainMoveDestination ? HORDE_ANCHOR_STOP_SHORT : 0.0f;
 }
 
+inline constexpr bool hordeAnchorHasStoppedShort(bool plainMoveDestination, float distanceToGoal, float closeEnough, float speed)
+{
+	return plainMoveDestination && distanceToGoal <= HORDE_ANCHOR_STOP_SHORT + closeEnough && speed <= 0.0f;
+}
+
 inline float hordeAnchorBrakeSpeed(float distanceToStop, float braking)
 {
 	if (distanceToStop <= 0.0f || braking <= 0.0f)
