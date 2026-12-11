@@ -41,6 +41,23 @@ struct CompletedRecord
 
 using ProductionKey = std::tuple<ObjectID, int, UnsignedInt, std::string>;
 
+struct QueuedUnit
+{
+	ObjectID producer = INVALID_ID;
+	std::string producerName;
+	std::string unit;
+	UnsignedInt queuedFrame = 0;
+};
+
+struct ProducedRecord
+{
+	std::string producerName;
+	std::string unit;
+	UnsignedInt queuedFrame = 0;
+	UnsignedInt firstFrame = 0;
+	Coord3D position = {0.0f, 0.0f, 0.0f};
+};
+
 bool s_watching = false;
 std::string s_sceneId;
 Int s_playerIndex = -1;
@@ -49,6 +66,9 @@ std::map<ProductionKey, ActiveBuild> s_producing;
 std::map<std::string, CompletedRecord> s_completedStructures;
 std::map<std::string, CompletedRecord> s_completedUnits;
 std::map<std::string, CompletedRecord> s_completedUpgrades;
+std::vector<QueuedUnit> s_queuedUnits;
+std::vector<ProducedRecord> s_produced;
+std::set<ObjectID> s_matchedProducts;
 
 const char* measuredRowsPath()
 {
@@ -66,6 +86,27 @@ void clearState()
 	s_completedStructures.clear();
 	s_completedUnits.clear();
 	s_completedUpgrades.clear();
+	s_queuedUnits.clear();
+	s_produced.clear();
+	s_matchedProducts.clear();
+}
+
+void matchProducts(UnsignedInt frame)
+{
+	for (const Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (!obj->getTemplate() || obj->getProducerID() == INVALID_ID || s_matchedProducts.count(obj->getID()))
+			continue;
+		for (auto queued = s_queuedUnits.begin(); queued != s_queuedUnits.end(); ++queued)
+		{
+			if (queued->producer != obj->getProducerID() || queued->unit != obj->getTemplate()->getName().str())
+				continue;
+			s_produced.push_back({queued->producerName, queued->unit, queued->queuedFrame, frame, *obj->getPosition()});
+			s_matchedProducts.insert(obj->getID());
+			s_queuedUnits.erase(queued);
+			break;
+		}
+	}
 }
 
 void watchCommand(const RetailTestCommands::Context& ctx)
@@ -125,6 +166,14 @@ void reportCommand(const RetailTestCommands::Context& ctx)
 				const UnsignedInt dur = rec.completeFrame >= rec.startFrame ? rec.completeFrame - rec.startFrame : 0;
 				std::fprintf(out, "%s\tfortress\t%s\tbuild_time\t%u\n", sid.c_str(), name.c_str(), dur);
 				std::fprintf(out, "%s\tfortress\t%s\tcost\t%d\n", sid.c_str(), name.c_str(), rec.cost);
+			}
+			for (const ProducedRecord& made : s_produced)
+			{
+				const std::string key = made.producerName + ":" + made.unit;
+				std::fprintf(out, "%s\tproduced\t%s\tqueued_frame\t%u\n", sid.c_str(), key.c_str(), made.queuedFrame);
+				std::fprintf(out, "%s\tproduced\t%s\tfirst_frame\t%u\n", sid.c_str(), key.c_str(), made.firstFrame);
+				std::fprintf(out, "%s\tproduced\t%s\tx\t%.2f\n", sid.c_str(), key.c_str(), made.position.x);
+				std::fprintf(out, "%s\tproduced\t%s\ty\t%.2f\n", sid.c_str(), key.c_str(), made.position.y);
 			}
 			for (const std::string& uname : presentUpgrades)
 				std::fprintf(out, "%s\tfortress\t%s\tpresent\t1\n", sid.c_str(), uname.c_str());
@@ -233,6 +282,9 @@ void runMeasuredTimesWatch(unsigned int frame)
 				rec.isUpgrade = isUpgrade;
 				rec.upgradeTemplate = upg;
 				s_producing.emplace(key, std::move(rec));
+				if (!isUpgrade)
+					s_queuedUnits.push_back({oid, obj->getName().isNotEmpty() ? obj->getName().str() : obj->getTemplate()->getName().str(),
+						itemName, frame});
 			}
 			else
 			{
@@ -269,6 +321,7 @@ void runMeasuredTimesWatch(unsigned int frame)
 		}
 		it = s_producing.erase(it);
 	}
+	matchProducts(frame);
 }
 
 void registerRetailMeasuredTimesTestCommands()

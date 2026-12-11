@@ -5,17 +5,31 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "Common/AttributeModifierRules.h"
 #include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
+#include "GameLogic/AttributeModifierStore.h"
+#include "GameLogic/Damage.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/HordeContain.h"
+#include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Object.h"
+
+namespace RetailTestCommands
+{
+void runMeasuredStructureWatch(unsigned int frame);
+}
 
 namespace
 {
@@ -78,6 +92,510 @@ Real dist2D(const Coord3D& a, const Coord3D& b)
 	const Real dx = a.x - b.x;
 	const Real dy = a.y - b.y;
 	return std::sqrt(dx * dx + dy * dy);
+}
+
+struct ModifierState
+{
+	std::set<std::string> all;
+	std::set<std::string> armor;
+	std::set<std::string> stance;
+	std::set<std::string> formation;
+
+	Bool aggressive() const
+	{
+		return std::any_of(stance.begin(), stance.end(),
+			[](const std::string& name) { return name.find("Aggressive") != std::string::npos; });
+	}
+
+	const char* label() const
+	{
+		if (aggressive())
+			return formation.empty() ? "aggressive" : "both";
+		return formation.empty() ? "none" : "block";
+	}
+};
+
+struct Tracked
+{
+	ObjectID id = INVALID_ID;
+	std::string templateName;
+	std::string lane;
+	Real health = 0.0f;
+	Real speed = 0.0f;
+	Real experience = 0.0f;
+	UnsignedInt damageStamp = 0;
+	Bool damaged = FALSE;
+	Bool dead = FALSE;
+	ModifierState modifiers;
+};
+
+struct Hit
+{
+	UnsignedInt frame = 0;
+	ObjectID attackerId = INVALID_ID;
+	ObjectID victimId = INVALID_ID;
+	std::string attacker;
+	std::string attackerLane;
+	std::string victim;
+	std::string victimLane;
+	Int damageType = 0;
+	std::string damageName;
+	Real amount = 0.0f;
+	Real dealt = 0.0f;
+	Real healthBefore = 0.0f;
+	Real healthAfter = 0.0f;
+	Real attackerSpeed = 0.0f;
+	std::string bearingBin;
+	std::string facingBin;
+	Bool complete = FALSE;
+	ModifierState victimModifiers;
+	std::string attackerState;
+};
+
+struct StateSample
+{
+	UnsignedInt frame = 0;
+	std::string lane;
+	ModifierState modifiers;
+};
+
+struct Death
+{
+	UnsignedInt frame = 0;
+	ObjectID id = INVALID_ID;
+	std::string templateName;
+	std::string lane;
+};
+
+struct ExperienceEvent
+{
+	UnsignedInt frame = 0;
+	ObjectID id = INVALID_ID;
+	std::string templateName;
+	std::string lane;
+	std::string role;
+	Real before = 0.0f;
+	Real after = 0.0f;
+};
+
+struct HitWatch
+{
+	bool watching = false;
+	std::string sceneId;
+	std::vector<Tracked> tracked;
+	std::map<ObjectID, std::size_t> indexById;
+	std::vector<Hit> hits;
+	std::vector<std::pair<std::string, ObjectID>> hitLanes;
+	std::vector<StateSample> states;
+	std::vector<Death> deaths;
+	std::vector<ExperienceEvent> experienceStarts;
+	std::vector<ExperienceEvent> experienceChanges;
+	UnsignedInt unrecordedDrops = 0;
+};
+
+HitWatch s_hitWatch;
+
+std::string laneOf(Object* obj)
+{
+	if (obj->getName().isNotEmpty())
+		return obj->getName().str();
+	const Object* anchor = HordeContain::getAnchor(obj);
+	return anchor ? anchor->getName().str() : "";
+}
+
+void addModifiers(const Object* obj, ModifierState& state)
+{
+	const AttributeModifierHelper* helper = obj ? obj->getAttributeModifierHelper() : nullptr;
+	if (!helper || !TheAttributeModifierStore)
+		return;
+	for (const AttributeModifierRules::Active& active : helper->getStack().active())
+	{
+		const ModifierListTemplate* list = TheAttributeModifierStore->get(active.list);
+		if (!list)
+			continue;
+		const std::string name = list->m_name.str();
+		const AttributeModifierRules::ListDef& def = TheAttributeModifierStore->def(active.list);
+		state.all.insert(name);
+		if (name.find("Stance") != std::string::npos)
+			state.stance.insert(name);
+		if (def.category == AttributeModifierRules::FORMATION)
+			state.formation.insert(name);
+		if (std::any_of(def.entries.begin(), def.entries.end(),
+			[](const AttributeModifierRules::Entry& entry) { return entry.kind == AttributeModifierRules::ARMOR; }))
+			state.armor.insert(name);
+	}
+}
+
+ModifierState modifiersOf(Object* obj)
+{
+	ModifierState state;
+	addModifiers(obj, state);
+	addModifiers(HordeContain::getAnchor(obj), state);
+	return state;
+}
+
+Real planarSpeed(const Object* obj)
+{
+	const PhysicsBehavior* physics = obj->getPhysics();
+	if (!physics)
+		return 0.0f;
+	const Coord3D* velocity = physics->getVelocity();
+	return std::sqrt(velocity->x * velocity->x + velocity->y * velocity->y);
+}
+
+Real experienceOf(const Object* obj)
+{
+	return obj->getExperienceTracker() ? obj->getExperienceTracker()->getRetailExperience() : 0.0f;
+}
+
+std::string experienceRole(Object* obj)
+{
+	return HordeContain::getAnchor(obj) ? "member" : "anchor";
+}
+
+std::string angleBin(Real radians)
+{
+	constexpr Int STEP = 30;
+	double degrees = std::fmod(radians * 180.0 / 3.14159265358979323846, 360.0);
+	if (degrees < 0.0)
+		degrees += 360.0;
+	return std::to_string((static_cast<Int>(degrees / STEP) % (360 / STEP)) * STEP);
+}
+
+void discoverObjects(UnsignedInt frame)
+{
+	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
+	{
+		if (!obj->getTemplate() || !obj->getBodyModule() || s_hitWatch.indexById.count(obj->getID()))
+			continue;
+		const std::string lane = laneOf(obj);
+		if (lane.empty())
+			continue;
+		Tracked tracked;
+		tracked.id = obj->getID();
+		tracked.templateName = obj->getTemplate()->getName().str();
+		tracked.lane = lane;
+		tracked.health = obj->getBodyModule()->getHealth();
+		tracked.experience = experienceOf(obj);
+		tracked.modifiers = modifiersOf(obj);
+		s_hitWatch.experienceStarts.push_back({frame, tracked.id, tracked.templateName, lane, experienceRole(obj),
+			tracked.experience, tracked.experience});
+		s_hitWatch.indexById.emplace(tracked.id, s_hitWatch.tracked.size());
+		s_hitWatch.tracked.push_back(std::move(tracked));
+	}
+}
+
+const Tracked* findTracked(ObjectID id)
+{
+	const auto found = s_hitWatch.indexById.find(id);
+	return found == s_hitWatch.indexById.end() ? nullptr : &s_hitWatch.tracked[found->second];
+}
+
+void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, UnsignedInt stamp)
+{
+	Hit hit;
+	hit.frame = stamp;
+	hit.attackerId = info.in.m_sourceID;
+	hit.victimId = victim.id;
+	hit.victim = victim.templateName;
+	hit.victimLane = victim.lane;
+	hit.damageType = static_cast<Int>(info.in.m_damageType);
+	const char* name = DamageTypeFlags::getNameFromSingleBit(info.in.m_damageType);
+	hit.damageName = name ? name : "-";
+	hit.amount = info.in.m_amount;
+	hit.dealt = info.out.m_actualDamageDealt;
+	hit.healthBefore = victim.health;
+	hit.healthAfter = target->getBodyModule()->getHealth();
+	hit.complete = std::fabs(victim.health - hit.healthAfter - info.out.m_actualDamageClipped) < 0.01f;
+	hit.victimModifiers = victim.modifiers;
+	hit.attacker = "-";
+	hit.attackerLane = "-";
+	hit.attackerState = "-";
+	hit.bearingBin = "-";
+	hit.facingBin = "-";
+	if (const Tracked* attacker = findTracked(hit.attackerId))
+	{
+		hit.attacker = attacker->templateName;
+		hit.attackerLane = attacker->lane;
+		hit.attackerState = attacker->modifiers.label();
+		hit.attackerSpeed = attacker->speed;
+	}
+	else if (const Object* source = TheGameLogic->findObjectByID(hit.attackerId))
+	{
+		hit.attacker = source->getTemplate()->getName().str();
+	}
+	const Object* source = TheGameLogic->findObjectByID(hit.attackerId);
+	if (source && source->getPosition() && target->getPosition())
+	{
+		const Real bearing = std::atan2(source->getPosition()->y - target->getPosition()->y,
+			source->getPosition()->x - target->getPosition()->x);
+		hit.bearingBin = angleBin(bearing);
+		hit.facingBin = angleBin(bearing - target->getOrientation());
+	}
+	const Object* anchor = HordeContain::getAnchor(target);
+	const std::pair<std::string, ObjectID> lane{victim.lane, anchor ? anchor->getID() : victim.id};
+	if (std::find(s_hitWatch.hitLanes.begin(), s_hitWatch.hitLanes.end(), lane) == s_hitWatch.hitLanes.end())
+		s_hitWatch.hitLanes.push_back(lane);
+	s_hitWatch.hits.push_back(std::move(hit));
+}
+
+void observeDamage(UnsignedInt frame)
+{
+	for (Tracked& tracked : s_hitWatch.tracked)
+	{
+		if (tracked.dead)
+			continue;
+		Object* obj = TheGameLogic->findObjectByID(tracked.id);
+		if (!obj || !obj->getBodyModule())
+		{
+			tracked.dead = TRUE;
+			s_hitWatch.deaths.push_back({frame, tracked.id, tracked.templateName, tracked.lane});
+			continue;
+		}
+		const BodyModuleInterface* body = obj->getBodyModule();
+		const Real health = body->getHealth();
+		const UnsignedInt* stamp = body->getLastDamageTimestamp();
+		const DamageInfo* info = body->getLastDamageInfo();
+		const Bool fresh = stamp && info && *stamp + 1 >= frame && (!tracked.damaged || *stamp != tracked.damageStamp);
+		if (fresh && info->in.m_damageType != DAMAGE_HEALING && info->in.m_amount > 0.0f)
+		{
+			tracked.damaged = TRUE;
+			tracked.damageStamp = *stamp;
+			recordHit(tracked, obj, *info, *stamp);
+		}
+		else if (health < tracked.health - 0.01f)
+		{
+			++s_hitWatch.unrecordedDrops;
+		}
+		if (obj->isEffectivelyDead())
+		{
+			tracked.dead = TRUE;
+			s_hitWatch.deaths.push_back({frame, tracked.id, tracked.templateName, tracked.lane});
+		}
+	}
+}
+
+void sampleTracked(UnsignedInt frame)
+{
+	for (Tracked& tracked : s_hitWatch.tracked)
+	{
+		Object* obj = TheGameLogic->findObjectByID(tracked.id);
+		if (!obj || !obj->getBodyModule())
+			continue;
+		const Real experience = experienceOf(obj);
+		if (experience != tracked.experience)
+			s_hitWatch.experienceChanges.push_back({frame, tracked.id, tracked.templateName, tracked.lane,
+				experienceRole(obj), tracked.experience, experience});
+		tracked.experience = experience;
+		tracked.health = obj->getBodyModule()->getHealth();
+		tracked.speed = planarSpeed(obj);
+		tracked.modifiers = modifiersOf(obj);
+	}
+}
+
+void sampleHitLanes(UnsignedInt frame)
+{
+	for (const auto& [lane, anchorId] : s_hitWatch.hitLanes)
+	{
+		const Object* anchor = TheGameLogic->findObjectByID(anchorId);
+		if (!anchor || anchor->isEffectivelyDead())
+			continue;
+		StateSample sample{frame, lane, {}};
+		addModifiers(anchor, sample.modifiers);
+		const ContainModuleInterface* contain = HordeContain::get(anchor) ? anchor->getContain() : nullptr;
+		if (const ContainedItemsList* members = contain ? contain->getContainedItemsList() : nullptr)
+		{
+			for (const Object* member : *members)
+				if (!member->isEffectivelyDead())
+					addModifiers(member, sample.modifiers);
+		}
+		s_hitWatch.states.push_back(std::move(sample));
+	}
+}
+
+void runHitWatch(UnsignedInt frame)
+{
+	if (!s_hitWatch.watching)
+		return;
+	observeDamage(frame);
+	discoverObjects(frame);
+	sampleTracked(frame);
+	sampleHitLanes(frame);
+}
+
+void hitWatchCommand(const RetailTestCommands::Context& ctx)
+{
+	s_hitWatch = HitWatch();
+	s_hitWatch.watching = true;
+	s_hitWatch.sceneId = (ctx.argument && *ctx.argument) ? ctx.argument : "scene";
+}
+
+std::string joined(const std::set<std::string>& names)
+{
+	std::string out;
+	for (const std::string& name : names)
+	{
+		if (!out.empty())
+			out += '+';
+		out += name;
+	}
+	return out.empty() ? "-" : out;
+}
+
+std::string numbered(std::size_t index)
+{
+	char text[16];
+	std::snprintf(text, sizeof(text), "%06zu", index + 1);
+	return text;
+}
+
+struct RowWriter
+{
+	FILE* out;
+	const char* sceneId;
+	const char* kind;
+	std::string key;
+
+	void operator()(const char* field, const std::string& value) const
+	{
+		std::fprintf(out, "%s\t%s\t%s\t%s\t%s\n", sceneId, kind, key.c_str(), field, value.c_str());
+	}
+
+	void operator()(const char* field, Real value) const
+	{
+		char text[32];
+		std::snprintf(text, sizeof(text), "%.6g", value);
+		(*this)(field, std::string(text));
+	}
+
+	void count(const char* field, UnsignedInt value) const
+	{
+		(*this)(field, std::to_string(value));
+	}
+};
+
+void writeState(const RowWriter& row, const ModifierState& state)
+{
+	row("aggressive", std::string(state.aggressive() ? "yes" : "no"));
+	row("formation_on", std::string(state.formation.empty() ? "no" : "yes"));
+	row("stance", joined(state.stance));
+	row("formation", joined(state.formation));
+	row("state", std::string(state.label()));
+}
+
+void writeHits(FILE* out, const char* sid)
+{
+	for (std::size_t i = 0; i < s_hitWatch.hits.size(); ++i)
+	{
+		const Hit& hit = s_hitWatch.hits[i];
+		const RowWriter row{out, sid, "hit", numbered(i)};
+		row.count("frame", hit.frame);
+		row("attacker_lane", hit.attackerLane);
+		row("attacker_template", hit.attacker);
+		row.count("attacker_id", hit.attackerId);
+		row("victim_lane", hit.victimLane);
+		row("victim_template", hit.victim);
+		row.count("victim_id", hit.victimId);
+		row.count("damage_type", static_cast<UnsignedInt>(hit.damageType));
+		row("damage_name", hit.damageName);
+		row("amount", hit.amount);
+		row("dealt", hit.dealt);
+		row("health_before", hit.healthBefore);
+		row("health_after", hit.healthAfter);
+		writeState(row, hit.victimModifiers);
+		row("victim_modifiers", joined(hit.victimModifiers.armor));
+		row("victim_all_modifiers", joined(hit.victimModifiers.all));
+		row("attacker_state", hit.attackerState);
+		row("bearing_bin", hit.bearingBin);
+		row("facing_bin", hit.facingBin);
+		row("complete", std::string(hit.complete ? "yes" : "no"));
+	}
+}
+
+void writeContacts(FILE* out, const char* sid)
+{
+	std::size_t index = 0;
+	for (const Hit& hit : s_hitWatch.hits)
+	{
+		if (hit.damageType != DAMAGE_CRUSH)
+			continue;
+		Real revenge = 0.0f;
+		for (const Hit& other : s_hitWatch.hits)
+			if (other.frame == hit.frame && other.attackerId == hit.victimId && other.victimId == hit.attackerId)
+				revenge += other.dealt;
+		const RowWriter row{out, sid, "contact", numbered(index++)};
+		row.count("frame", hit.frame);
+		row("crusher_lane", hit.attackerLane);
+		row("crusher_template", hit.attacker);
+		row.count("crusher_id", hit.attackerId);
+		row("victim_lane", hit.victimLane);
+		row("victim_template", hit.victim);
+		row.count("victim_id", hit.victimId);
+		row("speed", hit.attackerSpeed);
+		row("amount", hit.amount);
+		row("dealt", hit.dealt);
+		row("health_before", hit.healthBefore);
+		row("health_after", hit.healthAfter);
+		row("revenge", revenge);
+		writeState(row, hit.victimModifiers);
+	}
+}
+
+void writeExperience(FILE* out, const char* sid, const char* kind, const std::vector<ExperienceEvent>& events, bool changes)
+{
+	for (std::size_t i = 0; i < events.size(); ++i)
+	{
+		const ExperienceEvent& event = events[i];
+		const RowWriter row{out, sid, kind, numbered(i)};
+		row.count("frame", event.frame);
+		row("lane", event.lane);
+		row("template", event.templateName);
+		row.count("object_id", event.id);
+		row("role", event.role);
+		if (changes)
+		{
+			row("xp_before", event.before);
+			row("xp_after", event.after);
+		}
+		else
+			row("xp", event.before);
+	}
+}
+
+void hitReportCommand(const RetailTestCommands::Context& ctx)
+{
+	const char* path = measuredRowsPath();
+	const std::string sid = (ctx.argument && *ctx.argument) ? std::string(ctx.argument) : s_hitWatch.sceneId;
+	if (FILE* out = path ? std::fopen(path, "a") : nullptr)
+	{
+		writeHits(out, sid.c_str());
+		writeContacts(out, sid.c_str());
+		for (const StateSample& sample : s_hitWatch.states)
+		{
+			const RowWriter row{out, sid.c_str(), "state", sample.lane + ":" + std::to_string(sample.frame)};
+			writeState(row, sample.modifiers);
+		}
+		for (std::size_t i = 0; i < s_hitWatch.deaths.size(); ++i)
+		{
+			const Death& death = s_hitWatch.deaths[i];
+			const RowWriter row{out, sid.c_str(), "death", numbered(i)};
+			row.count("frame", death.frame);
+			row("lane", death.lane);
+			row("template", death.templateName);
+			row.count("object_id", death.id);
+		}
+		writeExperience(out, sid.c_str(), "xp-start", s_hitWatch.experienceStarts, false);
+		writeExperience(out, sid.c_str(), "xp-sample", s_hitWatch.experienceChanges, true);
+		const RowWriter total{out, sid.c_str(), "hit-total", "all"};
+		total.count("hits", static_cast<UnsignedInt>(s_hitWatch.hits.size()));
+		total.count("incomplete", static_cast<UnsignedInt>(std::count_if(s_hitWatch.hits.begin(), s_hitWatch.hits.end(),
+			[](const Hit& hit) { return !hit.complete; })));
+		total.count("unrecorded_drops", s_hitWatch.unrecordedDrops);
+		std::fclose(out);
+	}
+	std::fprintf(stderr, "TEST measured-hit %s hits=%zu unrecorded=%u\n", sid.c_str(), s_hitWatch.hits.size(),
+		s_hitWatch.unrecordedDrops);
+	std::fflush(stderr);
 }
 
 void watchCommand(const RetailTestCommands::Context& ctx)
@@ -351,11 +869,16 @@ namespace RetailTestCommands
 void resetMeasuredDamageWatch()
 {
 	clearState();
+	s_hitWatch = HitWatch();
 }
 
 void runMeasuredDamageWatch(unsigned int frame)
 {
-	if (!s_watching || !TheGameLogic)
+	if (!TheGameLogic)
+		return;
+	runHitWatch(frame);
+	runMeasuredStructureWatch(frame);
+	if (!s_watching)
 		return;
 	for (DamageSlot& slot : s_slots)
 	{
@@ -416,6 +939,8 @@ void runMeasuredDamageWatch(unsigned int frame)
 
 void registerRetailMeasuredDamageTestCommands()
 {
+	registerAction("measured-hit-watch", hitWatchCommand);
+	registerAction("measured-hit-report", hitReportCommand);
 	registerAction("measured-damage-watch", watchCommand);
 	registerAction("measured-damage-slot", slotCommand);
 	registerAction("measured-damage-slot-attack", slotAttackCommand);
