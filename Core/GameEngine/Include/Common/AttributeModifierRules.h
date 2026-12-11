@@ -483,7 +483,8 @@ struct Totals
 };
 
 template <class Lookup>
-Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf)
+Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf,
+	const Stack* filtered = nullptr, int skippedCategory = CATEGORY_NONE)
 {
 	Totals totals;
 	std::vector<int> seen;
@@ -494,7 +495,8 @@ Totals totalsOf(const std::vector<const Stack*>& stacks, const Lookup& defOf)
 		for (const Active& active : stack->active())
 		{
 			const ListDef& def = defOf(active.list);
-			if (stack->isWeatherSuppressed(def) || std::find(seen.begin(), seen.end(), active.list) != seen.end())
+			if ((stack == filtered && def.category == skippedCategory) || stack->isWeatherSuppressed(def) ||
+				std::find(seen.begin(), seen.end(), active.list) != seen.end())
 				continue;
 			seen.push_back(active.list);
 			totals.add(def);

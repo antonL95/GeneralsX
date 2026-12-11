@@ -21,6 +21,7 @@ class ExperienceLevelCreate final : public CreateModule
 public:
 	ExperienceLevelCreate(Thing* thing, const ModuleData* data) : CreateModule(thing, data) {}
 	void onCreate() override;
+	Int getGrantedLevel() const;
 };
 
 struct LevelUpUpgradeModuleData : UpgradeModuleData

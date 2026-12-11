@@ -125,7 +125,8 @@ const Totals& AttributeModifierHelper::getTotals() const
 	const UnsignedInt hordeVersion = horde ? horde->m_version : 0;
 	if (!m_cacheValid || m_cachedVersion != m_version || m_cachedHordeID != hordeID || m_cachedHordeVersion != hordeVersion)
 	{
-		m_cachedTotals = TheAttributeModifierStore ? totalsOf({&m_stack, horde ? &horde->m_stack : nullptr}, DefLookup()) : Totals();
+		const Stack* const inherited = horde ? &horde->m_stack : nullptr;
+		m_cachedTotals = TheAttributeModifierStore ? totalsOf({&m_stack, inherited}, DefLookup(), inherited, LEVEL) : Totals();
 		m_cachedVersion = m_version;
 		m_cachedHordeID = hordeID;
 		m_cachedHordeVersion = hordeVersion;
@@ -139,7 +140,8 @@ Bool AttributeModifierHelper::hasAnyModifier() const
 	if (!m_stack.active().empty())
 		return TRUE;
 	const AttributeModifierHelper* horde = hordeHelper();
-	return horde && !horde->m_stack.active().empty();
+	return horde && std::any_of(horde->m_stack.active().begin(), horde->m_stack.active().end(),
+		[](const Active& active) { return defOf(active.list).category != LEVEL; });
 }
 
 ApplyResult AttributeModifierHelper::apply( Int list, UnsignedInt durationFrames, UnsignedInt antiMask, Owner owner )

@@ -12,6 +12,7 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/ExperienceLevelStore.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/LogicRandomValue.h"
@@ -1023,10 +1024,14 @@ void HordeContain::createPayload()
 	const HordeContainModuleData* data = getHordeContainModuleData();
 	const HordeLayout& layout = data->m_layout;
 	Object* horde = getObject();
+	const Int grantedLevel = ExperienceLevelStore::levelGrantedBeforeContain(horde);
+	if (grantedLevel > 0)
+		ExperienceLevelStore::applyPendingLevels(horde);
 	RotwkModifierModules::applyHordeFormationModifiers( horde );
 	const Int availableSlots = std::max(0, getContainMax()) - static_cast<Int>(getContainCount());
 
 	enableLoadSounds( FALSE );
+	m_initialPayloadRank = grantedLevel;
 	for (const HordeMemberSlot& entry : layout.initialMembers(availableSlots))
 	{
 		const HordePayload& payload = layout.payloads()[entry.payload];
@@ -1042,6 +1047,7 @@ void HordeContain::createPayload()
 		member->setPosition(&position);
 		member->setOrientation(horde->getOrientation());
 	}
+	m_initialPayloadRank = 0;
 	enableLoadSounds( TRUE );
 
 	m_payloadCreated = TRUE;
@@ -1183,7 +1189,7 @@ void HordeContain::onContaining(Object* rider, Bool wasSelected)
 		rider->setWeaponSetFlags(toggles, TRUE);
 	updateRankWeaponConditions(rider);
 	if ((!TheGameState || !TheGameState->isInLoadGame()))
-		rider->getExperienceTracker()->setMinRetailRank(getObject()->getExperienceTracker()->getRank());
+		rider->getExperienceTracker()->setMinRetailRank(m_initialPayloadRank);
 	const UpgradeMaskType hordeUpgrades = getObject()->getObjectCompletedUpgradeMask();
 	if (hordeUpgrades.any() && TheUpgradeCenter)
 	{

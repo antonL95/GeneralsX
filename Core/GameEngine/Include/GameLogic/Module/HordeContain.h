@@ -228,6 +228,7 @@ private:
 	const HordeContainModuleData* m_formationOverride = nullptr;
 	Bool m_hadMembers = FALSE;
 	Bool m_initialPayloadPending = FALSE;
+	Int m_initialPayloadRank = 0;
 	std::vector<ObjectID> m_pendingMembers;
 	Bool m_restoreHadMembers = FALSE;
 	Bool m_restoreBaseFormation = FALSE;

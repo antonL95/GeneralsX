@@ -567,6 +567,20 @@ void onObjectCreated(const Object* obj)
 		TheGameLogic->pendingExperienceLevels().push_back({obj->getID(), 1, FALSE});
 }
 
+Int levelGrantedBeforeContain(const Object* obj)
+{
+	static const NameKeyType levelCreate = NAMEKEY("ExperienceLevelCreate");
+	Int level = 0;
+	for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
+	{
+		if ((*module)->getContain())
+			return level;
+		if ((*module)->getModuleNameKey() == levelCreate)
+			level = std::max(level, static_cast<const ExperienceLevelCreate*>(*module)->getGrantedLevel());
+	}
+	return 0;
+}
+
 void applyPendingLevels(Object* obj)
 {
 	std::vector<PendingLevel> pending;
@@ -671,11 +685,6 @@ void ExperienceTracker::initializeRetailLevel()
 
 void ExperienceTracker::advanceRetailLevel(Real experience, Bool feedback)
 {
-	advanceRetailLevel(experience, feedback, TRUE);
-}
-
-void ExperienceTracker::advanceRetailLevel(Real experience, Bool feedback, Bool shareHordeRank)
-{
 	initializeRetailLevel();
 	if (!m_retailThreshold || !std::isfinite(experience))
 		return;
@@ -688,10 +697,6 @@ void ExperienceTracker::advanceRetailLevel(Real experience, Bool feedback, Bool 
 		m_retailThreshold = next;
 		ExperienceLevelStore::applyLevel(m_parent, next, feedback != FALSE);
 		CreateAHeroSystem::grantPowerUpgrades(m_parent, previousRank, getRank());
-		if (const HordeContain* horde = shareHordeRank ? HordeContain::get(m_parent) : nullptr)
-			for (Object* member : *horde->getContainedItemsList())
-				if (!member->isEffectivelyDead())
-					member->getExperienceTracker()->setMinRetailRank(getRank());
 	}
 }
 
@@ -779,11 +784,6 @@ void ExperienceTracker::setMinRetailRank(Int rank, Bool feedback)
 
 Bool ExperienceTracker::gainRetailLevels(Int count, Int rankCap, Bool trainableOnly, Bool feedback)
 {
-	return gainRetailLevels(count, rankCap, trainableOnly, feedback, TRUE);
-}
-
-Bool ExperienceTracker::gainRetailLevels(Int count, Int rankCap, Bool trainableOnly, Bool feedback, Bool shareHordeRank)
-{
 	if ((trainableOnly && !isTrainable()) || count <= 0)
 		return FALSE;
 	initializeRetailLevel();
@@ -797,43 +797,15 @@ Bool ExperienceTracker::gainRetailLevels(Int count, Int rankCap, Bool trainableO
 	}
 	if (threshold == m_retailThreshold)
 		return FALSE;
-	advanceRetailLevel(static_cast<Real>(threshold), feedback, shareHordeRank);
+	advanceRetailLevel(static_cast<Real>(threshold), feedback);
 	return TRUE;
 }
 
 void ExperienceTracker::applyRetailTeamRank(Int rank)
 {
-	const Int currentRank = getRank();
-	if (rank <= currentRank)
+	if (!HordeContain::get(m_parent) && HordeContain::get(m_parent->getContainedBy()))
 		return;
-
-	const HordeContain* horde = HordeContain::get(m_parent);
-	if (!horde)
-		horde = HordeContain::get(m_parent->getContainedBy());
-	if (!horde)
-	{
-		setMinRetailRank(rank);
-		return;
-	}
-
-	const Int steps = rank - currentRank;
-	gainRetailLevels(steps, 0, FALSE, FALSE, FALSE);
-	for (Int step = 0; step < steps; ++step)
-	{
-		std::vector<ObjectID> members;
-		for (const Object* member : *horde->getContainedItemsList())
-			members.push_back(member->getID());
-
-		Bool gained = FALSE;
-		for (ObjectID id : members)
-		{
-			Object* member = TheGameLogic->findObjectByID(id);
-			if (member && !member->isEffectivelyDead())
-				gained |= member->getExperienceTracker()->gainRetailLevels(1, 0, FALSE, FALSE, FALSE);
-		}
-		if (!gained)
-			break;
-	}
+	setMinRetailRank(rank);
 }
 
 void ExperienceLevelCreateModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -852,6 +824,12 @@ ExperienceLevelCreate::~ExperienceLevelCreate() = default;
 void ExperienceLevelCreate::crc(Xfer* xfer) { CreateModule::crc(xfer); }
 void ExperienceLevelCreate::xfer(Xfer* xfer) { CreateModule::xfer(xfer); }
 void ExperienceLevelCreate::loadPostProcess() { CreateModule::loadPostProcess(); }
+
+Int ExperienceLevelCreate::getGrantedLevel() const
+{
+	const auto* data = getExperienceLevelCreateModuleData();
+	return !data->m_multiplayerOnly || isMultiplayer() ? data->m_levelToGrant : 0;
+}
 
 void ExperienceLevelCreate::onCreate()
 {

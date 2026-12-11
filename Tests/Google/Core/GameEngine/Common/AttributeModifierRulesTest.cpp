@@ -197,6 +197,30 @@ TEST(AttributeModifierRules, TypedArmorAndInvulnerabilityOnlyCoverTheirDamageTyp
 	EXPECT_FLOAT_EQ(totals.damageTakenFactor(2, 0.75f), 0.0f);
 }
 
+TEST(AttributeModifierRules, SkippedCategoryOfTheFilteredStackDoesNotReachTotals)
+{
+	Defs defs;
+	const int level = defs.add(LEVEL, {entry(HEALTH_MULT, 1.2864f)});
+	const int formation = defs.add(FORMATION, {entry(VISION, 1.0f)});
+	Stack container;
+	container.apply(level, 0, 0, defs, nullptr);
+	container.apply(formation, 0, 0, defs, nullptr);
+	Stack member;
+	const Totals inherited = totalsOf({&member, &container}, defs, &container, LEVEL);
+	EXPECT_FLOAT_EQ(inherited.value[HEALTH_MULT], 1.0f);
+	EXPECT_FLOAT_EQ(inherited.value[VISION], 1.0f);
+	EXPECT_EQ(inherited.lists, 1);
+
+	member.apply(level, 0, 0, defs, nullptr);
+	for (const Totals& own : {totalsOf({&member, &container}, defs, &container, LEVEL),
+		totalsOf({&container, &member}, defs, &container, LEVEL)})
+	{
+		EXPECT_FLOAT_EQ(own.value[HEALTH_MULT], 1.2864f);
+		EXPECT_FLOAT_EQ(own.value[VISION], 1.0f);
+		EXPECT_EQ(own.lists, 2);
+	}
+}
+
 TEST(AttributeModifierRules, ExpiryRemovesInApplicationOrder)
 {
 	Defs defs;

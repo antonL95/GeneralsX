@@ -82,8 +82,6 @@ public:
 	virtual void loadPostProcess() override;
 
 private:
-	void advanceRetailLevel(Real experience, Bool feedback, Bool shareHordeRank);
-	Bool gainRetailLevels(Int count, Int rankCap, Bool trainableOnly, Bool feedback, Bool shareHordeRank);
 	Bool isBelowRetailRankCap() const;
 	ExperienceTracker* resolveScriptExperienceSink(Real* scaledPoints);
 	void xferRetailBlocks(Xfer* xfer, Bool present);
