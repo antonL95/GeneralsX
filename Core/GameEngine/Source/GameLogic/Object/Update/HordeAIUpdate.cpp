@@ -10,6 +10,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/RetailSiegeDocking.h"
@@ -69,6 +70,16 @@ Real distanceSquared(const Coord3D& a, const Coord3D& b)
 	const Real x = a.x - b.x;
 	const Real y = a.y - b.y;
 	return x * x + y * y;
+}
+
+Bool withinReachOf(const Coord3D& from, const Object* target, const Coord3D& destination, Real reach, Real slack)
+{
+	Coord3D nearest;
+	Real distance = 0.0f;
+	if (target && target->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance))
+		return distance <= reach + slack;
+	const Real range = reach + (target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f) + slack;
+	return distanceSquared(from, destination) <= range * range;
 }
 
 Object* liveTarget(ObjectID id)
@@ -745,10 +756,8 @@ UpdateSleepTime HordeAIUpdate::update()
 		}
 
 		const Real contactDistance = std::max(8.0f, formation->m_meleeAttackLeashDistance);
-		const Real targetRadius = target ? target->getGeometryInfo().getBoundingCircleRadius() : 0.0f;
-		const Real range = std::max(approachRange, contactDistance) + targetRadius;
 		approach(destination, rankedAdvance ? rankReached :
-			distanceSquared(*horde->getPosition(), destination) <= range * range);
+			withinReachOf(*horde->getPosition(), target, destination, std::max(approachRange, contactDistance), 0.0f));
 		if (target && m_attackTarget == INVALID_ID)
 			target = nullptr;
 	}
@@ -837,13 +846,12 @@ UpdateSleepTime HordeAIUpdate::update()
 						const Bool memberOutside = outer > 0.0f &&
 							distanceSquared(*horde->getPosition(), *member->getPosition()) > outer * outer;
 						const Bool inContactReach = weapon && weapon->isWithinAttackRange(member, victim);
-						const Real closeRange = (weapon ? weapon->getAttackRange(member) : 0.0f) +
-							member->getGeometryInfo().getBoundingCircleRadius() +
-							victim->getGeometryInfo().getBoundingCircleRadius() + 10.0f;
+						const Real closeReach = (weapon ? weapon->getAttackRange(member) : 0.0f) +
+							member->getGeometryInfo().getBoundingCircleRadius();
 						const Bool victimOutside = outer > 0.0f &&
 							distanceSquared(*horde->getPosition(), *victim->getPosition()) > outer * outer;
 						const Bool closeEnough = !memberOutside && !victimOutside &&
-							distanceSquared(*member->getPosition(), *victim->getPosition()) <= closeRange * closeRange;
+							withinReachOf(*member->getPosition(), victim, *victim->getPosition(), closeReach, 10.0f);
 						if (!inContactReach && (memberOutside || !closeEnough))
 						{
 							Coord3D stepPos;

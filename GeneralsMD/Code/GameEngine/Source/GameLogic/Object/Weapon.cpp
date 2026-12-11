@@ -68,6 +68,7 @@
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/RetailGate.h"
@@ -75,6 +76,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/StructureReach.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AttributeModifierHelper.h"
 #include "GameLogic/WeaponNuggetRules.h"
@@ -111,6 +113,41 @@ static Bool isWithinRunningDownRange(const WeaponTemplate& weapon, const Object*
 
 	const Real limit = TheAI->getAiData()->m_chaseFromBehindLimit;
 	return limit > 0.0f && ThePartitionManager->getDistanceSquared(source, target, FROM_BOUNDINGSPHERE_2D) < sqr(limit);
+}
+
+static Bool nearestStructurePart(const Object* target, const Coord3D& from, Coord3D& nearest, Real& distance)
+{
+	return target && target->isKindOf(KINDOF_STRUCTURE) &&
+		GeometryUpgrade::nearestActivePart2D(*target, from, nearest, distance);
+}
+
+static Bool structurePartDistanceSquared(const Object* source, const Coord3D& from, const Object* target, Real& distSqr)
+{
+	Coord3D nearest;
+	Real distance = 0.0f;
+	if (!nearestStructurePart(target, from, nearest, distance))
+		return FALSE;
+	distSqr = sqr(StructureReach::edgeDistance(distance, source->getGeometryInfo().getBoundingCircleRadius()));
+	return TRUE;
+}
+
+static Bool nearestStructurePoint(const Object* source, const Object* target, Bool contact, Coord3D& nearest, Real& distance)
+{
+	const Coord3D& from = *source->getPosition();
+	if (nearestStructurePart(target, from, nearest, distance))
+		return TRUE;
+	if (!contact || !target || !target->isKindOf(KINDOF_STRUCTURE))
+		return FALSE;
+	const Coord3D& centre = *target->getPosition();
+	StructureReach::Part circle;
+	circle.majorRadius = target->getGeometryInfo().getBoundingCircleRadius();
+	circle.centerX = centre.x;
+	circle.centerY = centre.y;
+	const StructureReach::Nearest found = StructureReach::nearestPoint(circle, from.x, from.y,
+		[](float value) { return WWMath::SqrtfOrigin(value); });
+	nearest.set(found.x, found.y, centre.z);
+	distance = found.distance;
+	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -661,7 +698,7 @@ WeaponTemplate::TargetReach WeaponTemplate::getTargetReach(const Object* source,
 		reach.position = second < first ? info.attackPoint2 : info.attackPoint1;
 		reach.distanceSquared = second < first ? second : first;
 	}
-	else
+	else if (!structurePartDistanceSquared(source, *source->getPosition(), target, reach.distanceSquared))
 	{
 		reach.distanceSquared = ThePartitionManager->getDistanceSquared(source, target, ATTACK_RANGE_CALC_TYPE);
 	}
@@ -2486,6 +2523,11 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 	}
 
 	Real dist = dir.length();
+	Coord3D nearestPoint;
+	Real nearestDistance = 0.0f;
+	const Bool partApproach = nearestStructurePoint(source, target, isContactWeapon(), nearestPoint, nearestDistance);
+	if (partApproach)
+		dist = StructureReach::edgeDistance(nearestDistance, source->getGeometryInfo().getBoundingCircleRadius());
 	Real minAttackRange = m_template->getMinimumAttackRange();
 	if (minAttackRange > PATHFIND_CELL_SIZE_F && dist < minAttackRange)
 	{
@@ -2552,6 +2594,27 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 	}
 	else
 	{
+		const Real ATTACK_RANGE_APPROACH_FUDGE = 0.9f;
+		if (partApproach)
+		{
+			const Coord3D& from = *source->getPosition();
+			const Real dx = from.x - nearestPoint.x;
+			const Real dy = from.y - nearestPoint.y;
+			const Real length = WWMath::SqrtfOrigin(dx * dx + dy * dy);
+			const Real stand = source->getGeometryInfo().getBoundingCircleRadius() +
+				getAttackRange(source, targetPos) * ATTACK_RANGE_APPROACH_FUDGE;
+			if (length <= stand)
+			{
+				approachTargetPos = from;
+				return true;
+			}
+			const Real scale = stand / length;
+			approachTargetPos.x = nearestPoint.x + dx * scale;
+			approachTargetPos.y = nearestPoint.y + dy * scale;
+			approachTargetPos.z = targetPos->z;
+			return false;
+		}
+
 		if (isContactWeapon())
 		{
 			// Weapon is basically a contact weapon, like a car bomb.  The approach target logic
@@ -2571,8 +2634,6 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 			dir.y = (Real)Sin(angle + angleOffset);
 		}
 
-		// select a spot along the line between us, in range of our weapon
-		const Real ATTACK_RANGE_APPROACH_FUDGE = 0.9f;
 		Real attackRange = getAttackRange(source, targetPos) * ATTACK_RANGE_APPROACH_FUDGE;
 		approachTargetPos.x = attackRange * dir.x + targetPos->x;
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
@@ -2597,7 +2658,10 @@ Bool Weapon::isSourceObjectWithGoalPositionWithinAttackRange( const Object *sour
 
 	Real distSqr;
 	if( target )
-		distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, target, ATTACK_RANGE_CALC_TYPE );
+	{
+		if (!structurePartDistanceSquared(source, *goalPos, target, distSqr))
+			distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, target, ATTACK_RANGE_CALC_TYPE );
+	}
 	else if( targetPos )
 		distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, targetPos, ATTACK_RANGE_CALC_TYPE );
 	else
@@ -2674,7 +2738,8 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		attackRangeSqr = sqr(getAttackRange(source));
 		if (!target->isKindOf(KINDOF_BRIDGE))
 		{
-			distSqr = ThePartitionManager->getDistanceSquared(source, target, ATTACK_RANGE_CALC_TYPE);
+			if (!structurePartDistanceSquared(source, *source->getPosition(), target, distSqr))
+				distSqr = ThePartitionManager->getDistanceSquared(source, target, ATTACK_RANGE_CALC_TYPE);
 		}
 		else
 		{
@@ -2697,29 +2762,7 @@ Bool Weapon::isWithinAttackRange(const Object *source, const Object *target) con
 		return false;
 	}
 
-	if( distSqr <= attackRangeSqr )
-	{
-		// Note - only compare contact weapons with structures.  If you do the collision check
-		// against vehicles, the attacker may get close enough to the vehicle to get crushed
-		// before it fires its weapon.  jba.
-		if( isContactWeapon() && target->isKindOf(KINDOF_STRUCTURE))
-		{
-			//We're close enough to fire off ranged weapons -- but in the case of contact weapons
-			//we want to do a more detailed check to see if we're actually colliding with the target.
-			ObjectIterator *iter = ThePartitionManager->iteratePotentialCollisions( source->getPosition(), source->getGeometryInfo(), 0.0f );
-			MemoryPoolObjectHolder hold( iter );
-			for( Object *them = iter->first(); them; them = iter->next() )
-			{
-				if( target == them )
-				{
-					return true;
-				}
-			}
-			return false;
-		}
-		return true;
-	}
-	return false;
+	return distSqr <= attackRangeSqr;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2729,7 +2772,9 @@ Bool Weapon::isTooClose(const Object *source, const Object *target) const
 	if (minAttackRange == 0.0f)
 		return false;
 
-	Real distSqr = ThePartitionManager->getDistanceSquared( source, target, ATTACK_RANGE_CALC_TYPE );
+	Real distSqr = 0.0f;
+	if (!structurePartDistanceSquared(source, *source->getPosition(), target, distSqr))
+		distSqr = ThePartitionManager->getDistanceSquared( source, target, ATTACK_RANGE_CALC_TYPE );
 	if (distSqr < sqr(minAttackRange))
 	{
 		return true;
@@ -2780,7 +2825,7 @@ Bool Weapon::isGoalPosWithinAttackRange(const Object *source, const Coord3D* goa
 				distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, &info.attackPoint2, ATTACK_RANGE_CALC_TYPE );
 			}
 		}
-		else
+		else if (!structurePartDistanceSquared(source, *goalPos, target, distSqr))
 		{
 			distSqr = ThePartitionManager->getGoalDistanceSquared( source, goalPos, target, ATTACK_RANGE_CALC_TYPE );
 		}
@@ -2872,6 +2917,16 @@ Real Weapon::getAttackRange(const Object* source, const Coord3D* target, const C
 Real Weapon::getAttackDistance(const Object *source, const Object *victimObj, const Coord3D* victimPos) const
 {
 	Real range = getAttackRange(source, victimObj ? victimObj->getPosition() : victimPos);
+
+	Coord3D nearest;
+	Real nearestDistance = 0.0f;
+	if (nearestStructurePart(victimObj, *source->getPosition(), nearest, nearestDistance))
+	{
+		const Coord3D& centre = *victimObj->getPosition();
+		const Real dx = nearest.x - centre.x;
+		const Real dy = nearest.y - centre.y;
+		return range + source->getGeometryInfo().getBoundingCircleRadius() + WWMath::SqrtfOrigin(dx * dx + dy * dy);
+	}
 
 	if (victimObj != nullptr)
 	{

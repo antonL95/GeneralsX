@@ -9,10 +9,17 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/StructureReach.h"
 #include "WWMath/wwmath.h"
 
 namespace
 {
+NameKeyType geometryUpgradeKey()
+{
+	static const NameKeyType key = NAMEKEY("GeometryUpgrade");
+	return key;
+}
+
 Bool containsGeometry(const std::vector<AsciiString>& list, const AsciiString& name)
 {
 	return name.isNotEmpty() && std::any_of(list.begin(), list.end(), [&](const AsciiString& entry)
@@ -175,11 +182,10 @@ GeometryUpgrade::~GeometryUpgrade() = default;
 
 std::vector<const GeometryUpgradeModuleData*> GeometryUpgrade::activeUpgrades(const Object& object, const GeometryUpgrade* applying)
 {
-	static const NameKeyType key = NAMEKEY("GeometryUpgrade");
 	std::vector<const GeometryUpgradeModuleData*> upgrades;
 	for (BehaviorModule** module = object.getBehaviorModules(); *module; ++module)
 	{
-		if ((*module)->getModuleNameKey() != key)
+		if ((*module)->getModuleNameKey() != geometryUpgradeKey())
 			continue;
 		const auto* upgrade = static_cast<const GeometryUpgrade*>(*module);
 		if (upgrade == applying || upgrade->isAlreadyUpgraded())
@@ -277,6 +283,88 @@ Bool GeometryUpgrade::collectLocalShapes(const Object& object, std::vector<Local
 	if (shapes.empty())
 		shapes.push_back({&currentShape, {0.0f, 0.0f, 0.0f}});
 	return TRUE;
+}
+
+Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& from, Coord3D& nearest, Real& distance)
+{
+	const ThingTemplate* definition = object.getTemplate();
+	const auto& data = definition->getRotWKObjectData();
+	const auto& primary = data.primaryGeometry;
+	const Bool bookending = object.testStatus(OBJECT_STATUS_BOOKENDING);
+	const auto forEachApplied = [&](const auto& visit)
+	{
+		for (BehaviorModule** module = object.getBehaviorModules(); *module; ++module)
+		{
+			if ((*module)->getModuleNameKey() != geometryUpgradeKey())
+				continue;
+			const auto* upgrade = static_cast<const GeometryUpgrade*>(*module);
+			if (upgrade->isAlreadyUpgraded())
+				visit(*upgrade->getGeometryUpgradeModuleData());
+		}
+	};
+	const auto isActiveNow = [&](const ThingTemplate::GeometryDetails& details) -> Bool
+	{
+		if (bookending)
+			return details.name.compareNoCase("Bookend") == 0;
+		Bool active = object.getLuaGeometryActive(details.name, details.active);
+		forEachApplied([&](const GeometryUpgradeModuleData& applied)
+		{
+			if (containsGeometry(applied.m_showGeometry, details.name))
+				active = TRUE;
+			if (containsGeometry(applied.m_hideGeometry, details.name))
+				active = FALSE;
+		});
+		return active;
+	};
+	const auto upgradeAffects = [&](const ThingTemplate::GeometryDetails& details) -> Bool
+	{
+		Bool affected = FALSE;
+		forEachApplied([&](const GeometryUpgradeModuleData& applied)
+		{
+			affected = affected || affectsGeometry(applied, details.name);
+		});
+		return affected;
+	};
+
+	const Bool primaryActive = isActiveNow(primary);
+	if (data.additionalGeometries.empty() && primaryActive && primary.offset.x == 0.0f && primary.offset.y == 0.0f)
+		return FALSE;
+
+	Bool adjusted = bookending || object.hasLuaGeometryOverrides() || upgradeAffects(primary);
+	for (const auto& geometry : data.additionalGeometries)
+		adjusted = adjusted || upgradeAffects(geometry.details);
+
+	const Coord3D& position = *object.getPosition();
+	const Real angle = object.getOrientation();
+	const Real cosAngle = WWMath::CosTrig(angle);
+	const Real sinAngle = WWMath::SinTrig(angle);
+	const auto root = [](float value) { return WWMath::SqrtfOrigin(value); };
+	Bool found = FALSE;
+	const auto consider = [&](const GeometryInfo& shape, const ThingTemplate::GeometryDetails& details)
+	{
+		StructureReach::Part part;
+		part.box = shape.getGeomType() == GEOMETRY_BOX;
+		part.majorRadius = shape.getMajorRadius();
+		part.minorRadius = shape.getMinorRadius();
+		part.centerX = position.x + details.offset.x * cosAngle - details.offset.y * sinAngle;
+		part.centerY = position.y + details.offset.x * sinAngle + details.offset.y * cosAngle;
+		part.cosAngle = cosAngle;
+		part.sinAngle = sinAngle;
+		const StructureReach::Nearest candidate = StructureReach::nearestPoint(part, from.x, from.y, root);
+		if (found && candidate.distance >= distance)
+			return;
+		found = TRUE;
+		distance = candidate.distance;
+		nearest.set(candidate.x, candidate.y, position.z);
+	};
+	if (primaryActive)
+		consider(adjusted ? definition->getTemplateGeometryInfo() : object.getGeometryInfo(), primary);
+	for (const auto& geometry : data.additionalGeometries)
+	{
+		if (isActiveNow(geometry.details))
+			consider(geometry.shape, geometry.details);
+	}
+	return found;
 }
 
 void GeometryUpgrade::refreshLuaBounds(Object& object)
