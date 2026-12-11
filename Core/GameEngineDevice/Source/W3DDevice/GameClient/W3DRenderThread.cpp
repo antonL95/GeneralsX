@@ -1,10 +1,12 @@
 #include "W3DDevice/GameClient/W3DRenderThread.h"
 
 #include "WW3D2/dx8wrapper.h"
+#include "Common/PacingProbe.h"
 #include "WWLib/refcount.h"
 #include "WWLib/rtaccessrecorder.h"
 #include "WWLib/thread.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <mutex>
@@ -92,7 +94,17 @@ void W3DRenderThread::run()
 		DX8Wrapper::Set_Render_Thread_ID(tid);
 		DX8Wrapper::Set_Observer_Thread_Current();
 		if (m_drawFrame)
-			m_drawFrame();
+		{
+			RenderSamples &samples = PacingProbe::renderSamples();
+			if (samples.enabled())
+			{
+				const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+				m_drawFrame();
+				samples.add(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+			}
+			else
+				m_drawFrame();
+		}
 		m_slot.finish(frame);
 	}
 }

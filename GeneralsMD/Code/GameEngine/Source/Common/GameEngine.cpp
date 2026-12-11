@@ -33,6 +33,11 @@
 #include "Common/BuildAssistant.h"
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
+#include "Common/PacingProbe.h"
+#include "WWLib/syncclock.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
 #include "Common/Radar.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/Team.h"
@@ -1337,6 +1342,58 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 	return false;
 }
 
+namespace
+{
+PacingProbe *s_pacingProbe = nullptr;
+PacingProbe::Iteration s_pacingIteration;
+
+double pacingNowMs()
+{
+	return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+class PacingTimer
+{
+public:
+	PacingTimer() : m_start(s_pacingProbe != nullptr ? pacingNowMs() : 0.0) {}
+	double elapsedMs() const { return s_pacingProbe != nullptr ? pacingNowMs() - m_start : 0.0; }
+
+private:
+	double m_start;
+};
+
+void beginPacingProbe()
+{
+	const char *value = getenv("GENERALSX_PACING_PROBE");
+	if (value == nullptr || value[0] != '1')
+		return;
+	static PacingProbe probe;
+	s_pacingProbe = &probe;
+	PacingProbe::renderSamples().setEnabled(true);
+	probe.begin(pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time());
+}
+
+void beginPacingIteration()
+{
+	s_pacingIteration = PacingProbe::Iteration();
+}
+
+void endPacingIteration(double totalMs)
+{
+	s_pacingIteration.totalMs = totalMs;
+	s_pacingIteration.updateTime = TheFramePacer->getUpdateTime();
+	s_pacingIteration.phase = TheFramePacer->getLogicFramePhase();
+	if (s_pacingProbe->record(s_pacingIteration, pacingNowMs() / 1000.0, SyncClock::Get_Sync_Time()))
+	{
+		s_pacingProbe->setRender(PacingProbe::renderSamples().take());
+		char line[384];
+		s_pacingProbe->format(line, sizeof(line));
+		fprintf(stderr, "%s\n", line);
+		fflush(stderr);
+	}
+}
+}
+
 /// -----------------------------------------------------------------------------------------------
 DECLARE_PERF_TIMER(GameEngine_update)
 
@@ -1364,7 +1421,10 @@ void GameEngine::update()
 			}
 			{
 				RetailLogicBenchmark::ClientCpuScope benchmarkClientCpu;
+				const PacingTimer drawTimer;
 				TheGameClient->UPDATE();
+				if (s_pacingProbe != nullptr)
+					s_pacingIteration.drawMs += drawTimer.elapsedMs();
 			}
 			{
 				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::PostDraw);
@@ -1394,11 +1454,18 @@ void GameEngine::update()
 			RetailTestCommands::saveCheckpoint(TheGameLogic->getFrame());
 			{
 				RT_ACCESS_PHASE_SCOPE(RTAccessPhase::LogicUpdate);
+				const PacingTimer logicTimer;
+				const UnsignedInt frameBefore = s_pacingProbe != nullptr ? TheGameLogic->getFrame() : 0;
 				TheGameLogic->UPDATE();
 
 				if (!TheFramePacer->isTimeFrozen())
 				{
 					TheGameClient->step();
+				}
+				if (s_pacingProbe != nullptr)
+				{
+					s_pacingIteration.logicMs += logicTimer.elapsedMs();
+					s_pacingIteration.logicFrames += TheGameLogic->getFrame() - frameBefore;
 				}
 			}
 		}
@@ -1416,9 +1483,14 @@ void GameEngine::execute()
 	DWORD startTime = timeGetTime() / 1000;
 #endif
 
+	beginPacingProbe();
+
 	// pretty basic for now
 	while( !m_quitting )
 	{
+		const PacingTimer iterationTimer;
+		if (s_pacingProbe != nullptr)
+			beginPacingIteration();
 
 		//if (TheGlobalData->m_vTune)
 		{
@@ -1486,6 +1558,8 @@ void GameEngine::execute()
 			// also throttles the input sampling rate. A low FPS cap therefore makes the mouse feel
 			// laggy (hard to click moving units) even though the fixed 30 Hz simulation is unchanged.
 			// See RenderFpsPreset::s_fpsValues in FrameRateLimit.cpp for the full explanation.
+			if (s_pacingProbe != nullptr)
+				endPacingIteration(iterationTimer.elapsedMs());
 			TheFramePacer->update();
 
 			// NOTE: TheDisplay->draw() is called via TheGameClient->UPDATE() above.
