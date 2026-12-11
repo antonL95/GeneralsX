@@ -33,6 +33,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/Module/SwayClientUpdate.h"
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingFactory.h"
@@ -116,7 +117,7 @@ void SwayClientUpdate::clientUpdate()
 	}
 
 	// TheSuperHackers @tweak The tree sway time step is now decoupled from the render update.
-	const Real timeScale = TheFramePacer->getClientTimeScale();
+	const Real timeScale = ClientTime::logicTimeScale(TheFramePacer->getActualLogicTimeScaleOverFpsRatio());
 
 	m_curValue += m_curDelta * timeScale;
 	if (m_curValue > 2*PI)

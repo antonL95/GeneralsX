@@ -71,6 +71,7 @@ static void drawFramerateBar();
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/FramePacer.h"
+#include "GameClient/ClientTime.h"
 #include "fixed_clock_compat.h"
 #include "Common/GameEngine.h"
 #include "Common/ThingFactory.h"
@@ -2511,7 +2512,7 @@ void W3DDisplay::prepareDraw()
 	}
 
 	if (TheGlobalData->m_loadScreenRender != TRUE && TheTerrainRenderObject)
-		TheTerrainRenderObject->updateTrees(TheFramePacer->getClientTimeScale());
+		TheTerrainRenderObject->updateTrees(ClientTime::logicTimeScale(TheFramePacer->getActualLogicTimeScaleOverFpsRatio()));
 
 	for (View *view = m_viewList; view; view = getNextView(view))
 		view->snapshotRenderCamera();

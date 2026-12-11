@@ -16,6 +16,11 @@ inline float timeScale(float logicTimeScaleOverFpsRatio)
 	return logicTimeScaleOverFpsRatio * static_cast<float>(FRAMES_PER_LOGIC_STEP);
 }
 
+inline float logicTimeScale(float logicTimeScaleOverFpsRatio)
+{
+	return logicTimeScaleOverFpsRatio;
+}
+
 inline float perClientFrame(float perLogicStep, int clientFrames)
 {
 	return perLogicStep / static_cast<float>(clientFrames);

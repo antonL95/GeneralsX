@@ -136,3 +136,24 @@ TEST(FramePacerClientTimeTest, AccelerationPerClientFrameIsAThirtyHzAcceleration
 	const float stepVelocityChange = velocityChangePerThirtyHzFrame * 36.0f;
 	EXPECT_FLOAT_EQ(ClientTime::perClientFrameSquared(stepVelocityChange, CLIENT_FRAMES), velocityChangePerThirtyHzFrame);
 }
+
+namespace
+{
+float periodUnitsAfterOneSecond(int renderFps, bool logicTime)
+{
+	const float ratio = logicTimeScaleOverFpsRatio(static_cast<float>(renderFps));
+	const float scale = logicTime ? ClientTime::logicTimeScale(ratio) : ClientTime::timeScale(ratio);
+	float units = 0.0f;
+	for (int render = 0; render < renderFps; ++render)
+		units += scale;
+	return units;
+}
+}
+
+TEST(FramePacerClientTimeTest, BreezePeriodAdvancesByLogicFramesNotClientFrames)
+{
+	EXPECT_NEAR(periodUnitsAfterOneSecond(30, true), 5.0f, 1e-3f);
+	EXPECT_NEAR(periodUnitsAfterOneSecond(60, true), 5.0f, 1e-3f);
+	EXPECT_NEAR(periodUnitsAfterOneSecond(120, true), 5.0f, 1e-3f);
+	EXPECT_NEAR(periodUnitsAfterOneSecond(60, false), 30.0f, 1e-3f);
+}
