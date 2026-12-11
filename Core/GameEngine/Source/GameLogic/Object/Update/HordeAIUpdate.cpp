@@ -72,6 +72,12 @@ Real distanceSquared(const Coord3D& a, const Coord3D& b)
 	return x * x + y * y;
 }
 
+Bool withinStructureCircle(const Object* member, const Object* target, Real range)
+{
+	return target->isKindOf(KINDOF_STRUCTURE) && distanceSquared(*member->getPosition(), *target->getPosition()) <=
+		sqr(range + member->getGeometryInfo().getBoundingCircleRadius() + target->getGeometryInfo().getBoundingCircleRadius());
+}
+
 Bool withinReachOf(const Coord3D& from, const Object* target, const Coord3D& destination, Bool contact, Real reach, Real slack)
 {
 	Coord3D nearest;
@@ -754,7 +760,8 @@ UpdateSleepTime HordeAIUpdate::update()
 				if (contain->rankStopsAdvance(member))
 				{
 					rankedAdvance = TRUE;
-					rankReached |= target ? weapon->isWithinAttackRange(member, target) :
+					rankReached |= target ? weapon->isWithinAttackRange(member, target) ||
+						(!weapon->isContactWeapon() && withinStructureCircle(member, target, weapon->getAttackRange(member))) :
 						weapon->isWithinAttackRange(member, &destination);
 				}
 			}
