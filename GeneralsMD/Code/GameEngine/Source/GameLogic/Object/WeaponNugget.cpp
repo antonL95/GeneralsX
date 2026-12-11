@@ -58,7 +58,8 @@ struct RadiusVictim
 Bool structurePartDistance(const Object* object, const Coord3D& pos, Real& distance)
 {
 	Coord3D nearest;
-	return object->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*object, pos, nearest, distance);
+	return object->isKindOf(KINDOF_STRUCTURE) && !object->isKindOf(KINDOF_BASE_FOUNDATION) &&
+		GeometryUpgrade::nearestActivePart2D(*object, pos, nearest, distance);
 }
 
 std::vector<RadiusVictim> collectRadiusVictims(const Coord3D& pos, Real radius)
