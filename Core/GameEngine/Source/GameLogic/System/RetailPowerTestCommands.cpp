@@ -25,6 +25,8 @@
 #include "GameLogic/RetailTestCommands.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
+#include "Common/ThingFactory.h"
+#include "GameLogic/Module/ContainModule.h"
 
 namespace
 {
@@ -171,6 +173,60 @@ void runPowerCommand(std::string_view action, Player* player, Object* object, co
 }
 }
 
+namespace
+{
+namespace AodPayload
+{
+namespace
+{
+void handleAodPayload(const RetailTestCommands::Context& ctx)
+{
+	if (ctx.action == "aod-payload-count")
+	{
+		const Player* player = ctx.findPlayer();
+		const ThingTemplate* expected = TheThingFactory->findTemplate(ctx.argument);
+		Int count = 0;
+		Int contained = 0;
+		for (const Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		{
+			if (object->getControllingPlayer() != player || object->isDestroyed() || object->isEffectivelyDead())
+				continue;
+			const Bool matches = expected
+				? object->getTemplate()->isEquivalentTo(expected)
+				: object->getTemplate()->getName().compare(ctx.argument) == 0;
+			if (!matches)
+				continue;
+			++count;
+			if (object->getContainedBy())
+				++contained;
+		}
+		std::fprintf(stderr, "TEST aod-payload count frame=%u object=%s count=%d contained=%d\n",
+			ctx.frame, ctx.argument, count, contained);
+		return;
+	}
+
+	if (ctx.action == "aod-payload-horde")
+	{
+		const Object* horde = ctx.requireObject();
+		if (!horde)
+			return;
+		const ContainModuleInterface* contain = horde->getContain();
+		std::fprintf(stderr, "TEST aod-payload horde frame=%u object=%s count=%u max=%d\n",
+			ctx.frame, ctx.targetName,
+			contain ? contain->getContainCount() : 0u,
+			contain ? contain->getContainMax() : 0);
+	}
+}
+}
+
+void registerActions()
+{
+	using namespace RetailTestCommands;
+	registerPrefix("aod-payload-", handleAodPayload);
+}
+}
+}
+
 namespace RetailTestCommands
 {
 void registerRetailPowerTestCommands()
@@ -179,5 +235,6 @@ void registerRetailPowerTestCommands()
 		runPowerCommand(ctx.action, ctx.player, ctx.action == "pw-rank" || ctx.action == "pw-sleep" ? ctx.source : nullptr,
 			ctx.argument, ctx.frame);
 	});
+	AodPayload::registerActions();
 }
 }

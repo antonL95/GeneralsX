@@ -16,6 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "GameLogic/RetailTestSwitches.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -302,6 +303,7 @@ void PathfindLayer::allocateCellsForWallLayer(const IRegion2D *extent, const Obj
 
 void PathfindLayer::rebuildWallCells(const IRegion2D &extent, const std::vector<ObjectID>& wallPieces)
 {
+	RetailTestSwitches::wallCellsRebuilt();
 	PathfindLayer previous;
 	m_wallHeights.clear();
 	std::swap(previous.m_blockOfMapCells, m_blockOfMapCells);

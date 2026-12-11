@@ -573,6 +573,11 @@ void reset()
 	keyMemo.clear();
 }
 
+void traceGroup(const char* name)
+{
+	traceMap = std::string_view(name) == "off" ? AsciiString() : lower(name);
+}
+
 void parseMap(INI* ini)
 {
 	static const FieldParse fields[] = {
