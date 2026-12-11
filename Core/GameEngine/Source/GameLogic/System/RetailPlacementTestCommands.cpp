@@ -101,7 +101,6 @@ namespace
 {
 namespace RampCells
 {
-#if RTS_ZEROHOUR
 
 namespace
 {
@@ -152,20 +151,16 @@ void probeCells(const RetailTestCommands::Context& ctx)
 		std::fprintf(stderr, "TEST ramp-cells-marked frame=%u name=%s%s\n", ctx.frame, ctx.targetName, list.c_str());
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("ramp-cells", probeCells);
-#endif
 }
 }
 
 namespace WallBatch
 {
-#if RTS_ZEROHOUR
 
 namespace
 {
@@ -211,21 +206,17 @@ void sampleWalls(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST wall-batch-state frame=%u clear=%d hash=%08x\n", ctx.frame, clear, hash);
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("wall-batch-delete", deleteWalls);
 	registerAction("wall-batch-state", sampleWalls);
-#endif
 }
 }
 
 namespace WallRamp
 {
-#if RTS_ZEROHOUR
 
 namespace
 {
@@ -445,12 +436,10 @@ void probeWallRamp(const RetailTestCommands::Context& ctx)
 	std::fprintf(stderr, "TEST wall-ramp-links frame=%u first=%d second=%d\n", ctx.frame, linked[0], linked[1]);
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("wall-ramp-probe", probeWallRamp);
 	registerAction("wall-ramp-move", moveToWall);
 	registerAction("wall-ramp-unit", probeUnit);
@@ -459,7 +448,6 @@ void registerActions()
 	registerAction("wall-ramp-revoke", revokeUpgrade);
 	registerAction("wall-ramp-pinched", probePinched);
 	registerAction("wall-ramp-weapon", fireWeaponAt);
-#endif
 }
 }
 }

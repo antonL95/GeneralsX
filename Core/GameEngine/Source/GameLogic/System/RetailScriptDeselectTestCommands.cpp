@@ -108,7 +108,6 @@ namespace
 {
 namespace CameraEnteredArea
 {
-#if RTS_ZEROHOUR
 
 
 namespace
@@ -159,20 +158,16 @@ void checkCameraEnteredArea(const RetailTestCommands::Context &ctx)
 		ctx.frame, inside, outside, multiplayer, replay, unsampled);
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("camera-entered-area-check", checkCameraEnteredArea);
-#endif
 }
 }
 
 namespace CameraRestriction
 {
-#if RTS_ZEROHOUR
 
 
 namespace
@@ -284,23 +279,19 @@ void slideCamera(const RetailTestCommands::Context &ctx)
 		ctx.frame, clamp, slide, probe);
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("camera-restriction-arm", restrictCamera);
 	registerAction("camera-restriction-check", checkCamera);
 	registerAction("camera-restriction-release", releaseCamera);
 	registerAction("camera-restriction-slide", slideCamera);
-#endif
 }
 }
 
 namespace PlayMovieInGame
 {
-#if RTS_ZEROHOUR
 
 
 namespace
@@ -334,20 +325,16 @@ void checkPlayMovieInGame(const RetailTestCommands::Context &ctx)
 		ctx.frame, registered, streamOk, executed);
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("play-movie-in-game-check", checkPlayMovieInGame);
-#endif
 }
 }
 
 namespace MapScriptShroud
 {
-#if RTS_ZEROHOUR
 
 
 namespace
@@ -457,19 +444,16 @@ void cleanup(const RetailTestCommands::Context&)
 	}
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("map-script-shroud-areas", areas);
 	registerAction("map-script-shroud-reveal", reveal);
 	registerAction("map-script-shroud-undo-first", undoFirst);
 	registerAction("map-script-shroud-undo-second", undoSecond);
 	registerAction("map-script-shroud-probe", probe);
 	registerAction("map-script-shroud-cleanup", cleanup);
-#endif
 }
 }
 

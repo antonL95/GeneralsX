@@ -286,7 +286,6 @@ void registerActions()
 
 namespace ControlBarOverride
 {
-#if RTS_ZEROHOUR
 
 
 namespace
@@ -306,14 +305,11 @@ void setOverride(const RetailTestCommands::Context &ctx)
 		ctx.frame, ctx.targetName, ctx.ordinal, valid, stored, found ? found->getName().str() : "-");
 }
 }
-#endif
 
 void registerActions()
 {
 	using namespace RetailTestCommands;
-#if RTS_ZEROHOUR
 	registerAction("controlbar-override", setOverride);
-#endif
 }
 }
 }
