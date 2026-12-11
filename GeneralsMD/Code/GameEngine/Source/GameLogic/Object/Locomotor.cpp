@@ -132,7 +132,7 @@ static Real slowDownTestDistance(Real onPathDistToGoal, Real speed)
 
 static Real clampStepToGoal(Real goalSpeed, Real onPathDistToGoal)
 {
-	return (goalSpeed > onPathDistToGoal && onPathDistToGoal >= 0.0f) ? onPathDistToGoal : goalSpeed;
+	return RotwkLocomotorRules::goalStepSpeed(goalSpeed, onPathDistToGoal);
 }
 
 //-----------------------------------------------------------------------------
@@ -3617,7 +3617,7 @@ void Locomotor::maintainCurrentPositionWings(Object* obj, PhysicsBehavior *physi
 		Coord3D desiredPos = m_maintainPos;
 		desiredPos.x += Cos(angleTowardMaintainPos) * turnRadius;
 		desiredPos.y += Sin(angleTowardMaintainPos) * turnRadius;
-		moveTowardsPositionWings(obj, physics, desiredPos, 0, getMinSpeed());
+		moveTowardsPositionWings(obj, physics, desiredPos, RotwkLocomotorRules::NO_GOAL_DISTANCE, getMinSpeed());
 	}
 }
 

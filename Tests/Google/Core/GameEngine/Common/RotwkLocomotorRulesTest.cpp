@@ -112,3 +112,12 @@ TEST(RotwkLocomotorRulesTest, UnauthoredAccelDecelTriggerDefaultsToHalf)
 	RotwkLocomotorRules::Authored authored;
 	EXPECT_FLOAT_EQ(authored.accelDecelTrigger, 0.5f);
 }
+
+TEST(RotwkLocomotorRulesTest, CirclingWingsKeepTheirSpeedBecauseTheyHaveNoGoalDistance)
+{
+	const float minSpeed = 15.0f;
+	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, RotwkLocomotorRules::NO_GOAL_DISTANCE), minSpeed);
+	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, 0.0f), 0.0f);
+	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, 4.0f), 4.0f);
+	EXPECT_FLOAT_EQ(RotwkLocomotorRules::goalStepSpeed(minSpeed, 40.0f), minSpeed);
+}
