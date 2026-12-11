@@ -328,10 +328,10 @@ private:
 	RotwkLocomotorRules::Authored	m_rotwk;
 	const LocomotorTemplate* m_rotwkVariantBase = nullptr;
 	Real m_rotwkVariantSpeed = 0.0f;
-	Real m_swoopStandoffRadius = 0.0f;
-	Real m_swoopStandoffHeight = 0.0f;
-	Real m_swoopTerminalVelocity = 0.0f;
-	Real m_swoopAccelerationRate = 0.0f;
+	Real m_swoopStandoffRadius = 200.0f;
+	Real m_swoopStandoffHeight = 200.0f;
+	Real m_swoopTerminalVelocity = 0.07f;
+	Real m_swoopAccelerationRate = 0.003f;
 	Real m_lookAheadMult = 1.0f;
 	Bool m_nonDirtyTransform = FALSE;
 	Real m_slowTurnRadius = 0.0f;
