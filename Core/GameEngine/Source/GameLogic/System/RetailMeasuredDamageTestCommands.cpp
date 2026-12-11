@@ -193,12 +193,28 @@ struct HitWatch
 
 HitWatch& s_hitWatch = *new HitWatch;
 
-std::string laneOf(Object* obj)
+const Object* namedContainer(const Object* obj)
 {
-	if (obj->getName().isNotEmpty())
-		return obj->getName().str();
-	const Object* anchor = HordeContain::getAnchor(obj);
-	return anchor ? anchor->getName().str() : "";
+	constexpr Int MAX_CONTAINER_DEPTH = 4;
+	for (Int depth = 0; obj && depth <= MAX_CONTAINER_DEPTH; ++depth, obj = obj->getContainedBy())
+		if (obj->getName().isNotEmpty())
+			return obj;
+	return nullptr;
+}
+
+const Object* namedHolder(const Object* obj)
+{
+	if (const Object* container = namedContainer(obj))
+		return container;
+	if (obj->isKindOf(KINDOF_PROJECTILE))
+		return nullptr;
+	return namedContainer(TheGameLogic->findObjectByID(obj->getProducerID()));
+}
+
+std::string laneOf(const Object* obj)
+{
+	const Object* holder = namedHolder(obj);
+	return holder ? holder->getName().str() : "";
 }
 
 void addModifiers(const Object* obj, ModifierState& state)
@@ -268,8 +284,18 @@ const Tracked* findTracked(ObjectID id)
 
 const Tracked* track(Object* obj, UnsignedInt frame)
 {
-	if (const Tracked* known = findTracked(obj->getID()))
-		return known;
+	const auto found = s_hitWatch.indexById.find(obj->getID());
+	if (found != s_hitWatch.indexById.end())
+	{
+		Tracked& known = s_hitWatch.tracked[found->second];
+		if (known.lane == "-")
+		{
+			const std::string name = laneOf(obj);
+			if (!name.empty())
+				known.lane = name;
+		}
+		return &known;
+	}
 	if (!obj->getTemplate() || !obj->getBodyModule())
 		return nullptr;
 	const std::string name = laneOf(obj);
@@ -293,16 +319,16 @@ void discoverObjects(UnsignedInt frame)
 	{
 		if (obj->getPhysics())
 			s_hitWatch.speeds[obj->getID()] = planarSpeed(obj);
-		if (!findTracked(obj->getID()) && !laneOf(obj).empty())
+		const Tracked* known = findTracked(obj->getID());
+		if ((!known || known->lane == "-") && !laneOf(obj).empty())
 			track(obj, frame);
 	}
 }
 
 Bool hasLane(Object* obj, ObjectID id)
 {
-	if (const Tracked* known = findTracked(id))
-		return known->lane != "-";
-	return obj && !laneOf(obj).empty();
+	const Tracked* known = findTracked(id);
+	return (known && known->lane != "-") || (obj && !laneOf(obj).empty());
 }
 
 void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Real healthBefore)
@@ -348,8 +374,8 @@ void recordHit(const Tracked& victim, Object* target, const DamageInfo& info, Re
 		hit.bearingBin = angleBin(bearing);
 		hit.facingBin = angleBin(bearing - target->getOrientation());
 	}
-	const Object* anchor = HordeContain::getAnchor(target);
-	const std::pair<std::string, ObjectID> lane{victim.lane, anchor ? anchor->getID() : victim.id};
+	const Object* holder = namedHolder(target);
+	const std::pair<std::string, ObjectID> lane{victim.lane, holder ? holder->getID() : victim.id};
 	if (victim.lane != "-" && std::find(s_hitWatch.hitLanes.begin(), s_hitWatch.hitLanes.end(), lane) == s_hitWatch.hitLanes.end())
 		s_hitWatch.hitLanes.push_back(lane);
 	s_hitWatch.hits.push_back(std::move(hit));
