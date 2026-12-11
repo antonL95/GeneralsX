@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "Common/Player.h"
+#include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -365,6 +366,30 @@ Bool GeometryUpgrade::nearestActivePart2D(const Object& object, const Coord3D& f
 			consider(geometry.shape, geometry.details);
 	}
 	return found;
+}
+
+Real GeometryUpgrade::largestPartExtent()
+{
+	static Real largest = -1.0f;
+	if (largest >= 0.0f)
+		return largest;
+	largest = 0.0f;
+	const auto extent = [](const GeometryInfo& shape, const ThingTemplate::GeometryDetails& details)
+	{
+		return WWMath::SqrtfOrigin(details.offset.x * details.offset.x + details.offset.y * details.offset.y) +
+			shape.getBoundingCircleRadius();
+	};
+	for (const ThingTemplate* type = TheThingFactory->firstTemplate(); type; type = type->friend_getNextTemplate())
+	{
+		const auto& data = type->getRotWKObjectData();
+		const auto& primary = data.primaryGeometry;
+		if (data.additionalGeometries.empty() && primary.offset.x == 0.0f && primary.offset.y == 0.0f)
+			continue;
+		largest = std::max(largest, extent(type->getTemplateGeometryInfo(), primary));
+		for (const auto& geometry : data.additionalGeometries)
+			largest = std::max(largest, extent(geometry.shape, geometry.details));
+	}
+	return largest;
 }
 
 void GeometryUpgrade::refreshLuaBounds(Object& object)

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <set>
+#include <vector>
 
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
@@ -23,6 +25,7 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DeletionUpdate.h"
 #include "GameLogic/Module/FireWeaponUpdate.h"
+#include "GameLogic/Module/GeometryUpgrade.h"
 #include "GameLogic/Module/GiantBirdAIUpdate.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -45,6 +48,54 @@ namespace
 {
 constexpr UnsignedInt FILTER_ALL = 1u << 10;
 constexpr Int MAX_WARHEAD_DEPTH = 2;
+
+struct RadiusVictim
+{
+	Object* object;
+	Real partDistance;
+};
+
+Bool structurePartDistance(const Object* object, const Coord3D& pos, Real& distance)
+{
+	Coord3D nearest;
+	return object->isKindOf(KINDOF_STRUCTURE) && GeometryUpgrade::nearestActivePart2D(*object, pos, nearest, distance);
+}
+
+std::vector<RadiusVictim> collectRadiusVictims(const Coord3D& pos, Real radius)
+{
+	std::vector<RadiusVictim> nearby;
+	SimpleObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(&pos, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
+		ITER_SORTED_BY_ID);
+	MemoryPoolObjectHolder hold(iter);
+	for (Object* object = iter->first(); object; object = iter->next())
+	{
+		Real distance = 0.0f;
+		if (!structurePartDistance(object, pos, distance))
+			nearby.push_back({object, -1.0f});
+	}
+
+	const Real margin = GeometryUpgrade::largestPartExtent();
+	if (margin <= 0.0f)
+		return nearby;
+	std::vector<RadiusVictim> parts;
+	SimpleObjectIterator* wide = ThePartitionManager->iterateObjectsInRange(&pos, radius + margin, FROM_CENTER_2D, nullptr,
+		ITER_SORTED_BY_ID);
+	MemoryPoolObjectHolder holdWide(wide);
+	for (Object* object = wide->first(); object; object = wide->next())
+	{
+		Real distance = 0.0f;
+		if (structurePartDistance(object, pos, distance) && distance < radius)
+			parts.push_back({object, distance});
+	}
+	if (parts.empty())
+		return nearby;
+
+	std::vector<RadiusVictim> merged;
+	merged.reserve(nearby.size() + parts.size());
+	std::merge(nearby.begin(), nearby.end(), parts.begin(), parts.end(), std::back_inserter(merged),
+		[](const RadiusVictim& a, const RadiusVictim& b) { return a.object->getID() < b.object->getID(); });
+	return merged;
+}
 
 RetailDamageFXTrigger damageFXTrigger(const AsciiString& name)
 {
@@ -1342,22 +1393,19 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 	const std::vector<UnsignedInt> dotTicks = nugget.m_type == WEAPON_NUGGET_DOT ?
 		WeaponNuggetRules::dotTickOffsets(0, nugget.m_damageIntervalFrames, nugget.m_damageDurationFrames) : std::vector<UnsignedInt>();
 
-	SimpleObjectIterator* iter = nullptr;
-	Object* curVictim = primaryVictim;
-	Real curVictimDistSqr = 0.0f;
-	if (radius > 0.0f)
-	{
-		iter = ThePartitionManager->iterateObjectsInRange(pos, radius, FROM_BOUNDINGSPHERE_3D, nullptr,
-			ITER_SORTED_BY_ID);
-		curVictim = iter->firstWithNumeric(&curVictimDistSqr);
-	}
-	else if (!curVictim && source && (m_affectsMask & WEAPON_AFFECTS_SELF) &&
+	const Bool splash = radius > 0.0f;
+	std::vector<RadiusVictim> victims;
+	if (splash)
+		victims = collectRadiusVictims(*pos, radius);
+	else if (primaryVictim)
+		victims.push_back({primaryVictim, -1.0f});
+	else if (source && (m_affectsMask & WEAPON_AFFECTS_SELF) &&
 		source->getPosition()->x == pos->x && source->getPosition()->y == pos->y)
-		curVictim = source;
-	MemoryPoolObjectHolder hold(iter);
+		victims.push_back({source, -1.0f});
 
-	for (; curVictim != nullptr; curVictim = iter ? iter->nextWithNumeric(&curVictimDistSqr) : nullptr)
+	for (const RadiusVictim& candidate : victims)
 	{
+		Object* curVictim = candidate.object;
 		if (HordeContain::get(curVictim))
 			continue;
 		if (curVictim != primaryVictim && curVictim->isKindOf(KINDOF_PROJECTILE))
@@ -1381,7 +1429,13 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 		if (WeaponNuggetRules::aboveDamageHeightLimit(nugget.m_damageMaxHeightAboveTerrain, curVictim->getHeightAboveTerrain()))
 			continue;
 		Real impactDistance = 0.0f;
-		if (iter)
+		if (splash && candidate.partDistance >= 0.0f)
+		{
+			if (WeaponNuggetRules::insideMinimumRadius(nugget.m_minRadius, candidate.partDistance * candidate.partDistance))
+				continue;
+			impactDistance = candidate.partDistance;
+		}
+		else if (splash)
 		{
 			const Real dx = curVictim->getPosition()->x - pos->x;
 			const Real dy = curVictim->getPosition()->y - pos->y;
@@ -1390,7 +1444,7 @@ void WeaponTemplate::dealNuggetDamage(Int nuggetIndex, ObjectID sourceID, Object
 				continue;
 			impactDistance = WWMath::SqrtfOrigin(distanceSquared);
 		}
-		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, iter ? &impactDistance : nullptr);
+		const WeaponNuggetDamage hit = capture(curVictim, verdict == RADIUS_DAMAGE_KILL_SELF, splash ? &impactDistance : nullptr);
 		const UnsignedInt delay = fromQueue ? 0 : nugget.m_delayFrames;
 		const UnsignedInt damageFrame = TheGameLogic->getFrame() + delay;
 		Bool damaged = FALSE;

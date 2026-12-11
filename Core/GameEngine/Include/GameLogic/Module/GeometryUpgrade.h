@@ -63,6 +63,7 @@ public:
 		Bool includeAuthored = FALSE);
 	static Bool collectLocalShapes(const Object& object, std::vector<LocalShape>& shapes);
 	static Bool nearestActivePart2D(const Object& object, const Coord3D& from, Coord3D& nearest, Real& distance);
+	static Real largestPartExtent();
 	const GeometryUpgradeModuleData* getWallRampData() const { return getGeometryUpgradeModuleData(); }
 	static void refreshLuaBounds(Object& object);
 
