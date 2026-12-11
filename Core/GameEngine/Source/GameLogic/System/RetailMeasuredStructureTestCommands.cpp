@@ -174,6 +174,7 @@ std::string issue(Object* object, const CommandButton* button, Int slot)
 		{
 			if (slot < 0)
 				return "refused:no-button";
+			select(object);
 			GameMessage* message = appendFor(object, GameMessage::MSG_RETAIL_HORDE_COMMAND);
 			message->appendObjectIDArgument(object->getID());
 			message->appendIntegerArgument(slot);
