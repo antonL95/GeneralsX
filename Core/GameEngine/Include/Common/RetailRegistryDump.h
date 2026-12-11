@@ -2,12 +2,21 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
+
+class MultiIniFieldParse;
 
 namespace RetailRegistryDump
 {
 const char* environmentVariable();
+void enterBlock(const char* keyword, const char* line);
+void leaveBlock();
+bool enterFields();
+void leaveFields();
+void captureFields(const void* object, const MultiIniFieldParse& tables);
 bool isRequested();
 void noteModuleFieldProc(const void* data, const void* proc);
 const void* moduleFieldProc(const void* data);
@@ -34,9 +43,12 @@ class Writer
 {
 public:
 	Writer(std::FILE* out, const ParserInfo* parsers, std::size_t parserCount);
+	Writer(std::string* sink, const ParserInfo* parsers, std::size_t parserCount);
+
 
 	void writeHeader();
 	void row(const std::string& store, const std::string& entry, const std::string& path, const std::string& field, const std::string& kind, const std::string& value, const std::string& flags);
+	void scriptTemplate(const std::string& store, const std::string& internalName, const std::string& uiName, const std::string& uiName2, const std::string& helpText);
 	std::size_t rows() const { return m_rows; }
 
 	template <class Field>
@@ -56,9 +68,35 @@ private:
 	static std::string clean(const std::string& text);
 
 	std::FILE* m_out;
+	std::string* m_sink;
 	const ParserInfo* m_parsers;
 	std::size_t m_parserCount;
 	std::size_t m_rows;
+};
+
+class CapturedBlocks
+{
+public:
+	void begin(const std::string& store, const std::string& entry, bool append = false);
+	bool isOpen() const { return m_open; }
+
+	template <class Field>
+	void finish(const ParserInfo* parsers, std::size_t parserCount, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize);
+
+	std::size_t flush(std::FILE* out) const;
+	std::size_t flushMissing(std::FILE* out, const std::vector<std::string>& wanted) const;
+	std::size_t rowCount() const;
+
+private:
+	struct Block
+	{
+		std::string rows;
+		std::size_t count = 0;
+	};
+
+	std::map<std::pair<std::string, std::string>, Block> m_blocks;
+	std::pair<std::string, std::string> m_current;
+	bool m_open = false;
 };
 
 template <class Field>
@@ -79,5 +117,18 @@ void Writer::dumpChain(const std::string& store, const std::string& entry, const
 		}
 	}
 	dumpSlots(store, entry, path, slots, static_cast<const unsigned char*>(object), objectSize);
+}
+
+template <class Field>
+void CapturedBlocks::finish(const ParserInfo* parsers, std::size_t parserCount, const std::vector<TableAt<Field>>& chain, const void* object, std::size_t objectSize)
+{
+	if (!m_open)
+		return;
+	Block& block = m_blocks[m_current];
+	std::string rows;
+	Writer writer(&rows, parsers, parserCount);
+	writer.dumpChain(m_current.first, m_current.second, "", chain, object, objectSize);
+	block.rows += rows;
+	block.count += writer.rows();
 }
 }

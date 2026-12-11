@@ -42,7 +42,12 @@ const void* moduleFieldProc(const void* data)
 }
 
 Writer::Writer(std::FILE* out, const ParserInfo* parsers, std::size_t parserCount)
-	: m_out(out), m_parsers(parsers), m_parserCount(parserCount), m_rows(0)
+	: m_out(out), m_sink(nullptr), m_parsers(parsers), m_parserCount(parserCount), m_rows(0)
+{
+}
+
+Writer::Writer(std::string* sink, const ParserInfo* parsers, std::size_t parserCount)
+	: m_out(nullptr), m_sink(sink), m_parsers(parsers), m_parserCount(parserCount), m_rows(0)
 {
 }
 
@@ -63,8 +68,19 @@ std::string Writer::clean(const std::string& text)
 void Writer::row(const std::string& store, const std::string& entry, const std::string& path, const std::string& field, const std::string& kind, const std::string& value, const std::string& flags)
 {
 	const std::string line = clean(store) + '\t' + clean(entry) + '\t' + clean(path) + '\t' + clean(field) + '\t' + clean(kind) + '\t' + clean(value) + "\tours\t\t" + clean(flags) + '\n';
-	std::fwrite(line.data(), 1, line.size(), m_out);
+	if (m_sink)
+		*m_sink += line;
+	else
+		std::fwrite(line.data(), 1, line.size(), m_out);
 	++m_rows;
+}
+
+void Writer::scriptTemplate(const std::string& store, const std::string& internalName, const std::string& uiName, const std::string& uiName2, const std::string& helpText)
+{
+	row(store, internalName, "", "InternalName", "astr", internalName, "");
+	row(store, internalName, "", "UIName", "astr", uiName, "");
+	row(store, internalName, "", "UIName2", "astr", uiName2, "");
+	row(store, internalName, "", "HelpText", "astr", helpText, "");
 }
 
 const ParserInfo* Writer::findParser(const void* proc) const
@@ -104,5 +120,50 @@ void Writer::dumpSlots(const std::string& store, const std::string& entry, const
 		}
 		row(store, entry, path, slot.token, "unmapped", bytes, "");
 	}
+}
+
+void CapturedBlocks::begin(const std::string& store, const std::string& entry, bool append)
+{
+	m_current = std::make_pair(store, entry);
+	if (!append)
+		m_blocks[m_current] = Block();
+	m_open = true;
+}
+
+std::size_t CapturedBlocks::flush(std::FILE* out) const
+{
+	std::size_t rows = 0;
+	for (const auto& entry : m_blocks)
+	{
+		std::fwrite(entry.second.rows.data(), 1, entry.second.rows.size(), out);
+		rows += entry.second.count;
+	}
+	return rows;
+}
+
+std::size_t CapturedBlocks::rowCount() const
+{
+	std::size_t rows = 0;
+	for (const auto& entry : m_blocks)
+		rows += entry.second.count;
+	return rows;
+}
+
+std::size_t CapturedBlocks::flushMissing(std::FILE* out, const std::vector<std::string>& wanted) const
+{
+	std::size_t written = 0;
+	for (const std::string& store : wanted)
+	{
+		bool present = false;
+		for (const auto& entry : m_blocks)
+			if (entry.first.first == store && entry.second.count > 0)
+				present = true;
+		if (present)
+			continue;
+		const std::string line = store + "\t\t\t\tmissing\t\tours\t\tmissing\n";
+		std::fwrite(line.data(), 1, line.size(), out);
+		++written;
+	}
+	return written;
 }
 }

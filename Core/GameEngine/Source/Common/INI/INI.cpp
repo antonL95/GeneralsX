@@ -714,6 +714,7 @@ UnsignedInt INI::parsePreparedFile( AsciiString filename )
 					strlcpy_t(m_curBlockStart, m_buffer);
 					#endif
 					const std::string blockName = retail ? token : "";
+					RetailRegistryDump::enterBlock(token, currentLine.str());
 					try {
 						INIAudit::Scope auditScope(currentLine.str());
 						(*parse)( this );
@@ -746,6 +747,7 @@ UnsignedInt INI::parsePreparedFile( AsciiString filename )
 							throw INIException(buff);
 						}
 					}
+					RetailRegistryDump::leaveBlock();
 					if ((audit || retail) && blockLine == getLineNum())
 					{
 						INIBlockStructure::LineHead head;
@@ -1974,6 +1976,13 @@ void INI::initFromINIMulti( void *what, const MultiIniFieldParse& parseTableList
 		throw INI_INVALID_PARAMS;
 	}
 
+	struct FieldCapture
+	{
+		Bool top;
+		FieldCapture() : top(RetailRegistryDump::enterFields()) { }
+		~FieldCapture() { RetailRegistryDump::leaveFields(); }
+	} fieldCapture;
+
 	// read each of the data fields
 	while( !done )
 	{
@@ -2077,6 +2086,8 @@ void INI::initFromINIMulti( void *what, const MultiIniFieldParse& parseTableList
 
 	}
 
+	if (fieldCapture.top)
+		RetailRegistryDump::captureFields(what, parseTableList);
 }
 
 //-------------------------------------------------------------------------------------------------

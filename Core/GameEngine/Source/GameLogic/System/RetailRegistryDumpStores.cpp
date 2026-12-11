@@ -14,6 +14,8 @@
 #include "GameClient/ControlBar.h"
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/ScriptEngine.h"
+#include "GameLogic/Scripts.h"
 #include "GameLogic/Weapon.h"
 #include "Lib/RGBColor.h"
 
@@ -122,6 +124,8 @@ std::string decodeScienceVector(const unsigned char* field, const void*)
 	std::string text;
 	for (ScienceType science : sciences)
 	{
+		if (!TheScienceStore)
+			break;
 		if (!text.empty())
 			text += ';';
 		text += TheScienceStore->getInternalNameForScience(science).str();
@@ -132,6 +136,8 @@ std::string decodeScienceVector(const unsigned char* field, const void*)
 std::string decodeScience(const unsigned char* field, const void*)
 {
 	const ScienceType science = load<ScienceType>(field);
+	if (!TheScienceStore)
+		return "<null>";
 	return science == SCIENCE_INVALID ? "<null>" : std::string(TheScienceStore->getInternalNameForScience(science).str());
 }
 
@@ -277,6 +283,8 @@ void dumpLocomotors(Writer& writer)
 	for (const auto& entry : TheLocomotorStore->getLocomotorTemplates())
 	{
 		const LocomotorTemplate* t = entry.second;
+		if (t->getRotwkVariantBase())
+			continue;
 		writer.dumpChain("Locomotor", t->getName().str(), "", singleTable(t->getFieldParse()), t, sizeof(LocomotorTemplate));
 	}
 }
@@ -317,11 +325,128 @@ void dumpPlayerTemplates(Writer& writer)
 	}
 }
 
+const char* const kCapturedStores[] = {
+	"AIBase", "AIData", "Armor", "ArmyDefinition", "AudioSettings", "AutoResolveHandicapLevel", "AwardSystem", "BannerType",
+	"Bridge", "CreateAHeroSystem", "CrowdResponse", "DamageFX", "DrawGroupInfo", "EmotionNugget", "ExperienceScalarTable",
+	"FXList", "FactionVictoryData", "Fire", "FireLogicSystem", "FormationAssistant", "LinearCampaign", "LivingWorldAITemplate",
+	"LivingWorldAutoResolveResourceBonus", "LivingWorldAutoResolveSciencePurchasePointBonus", "LivingWorldBuilding",
+	"LivingWorldCampaign", "LivingWorldPlayerArmy", "LivingWorldPlayerTemplate", "LivingWorldRegionCampaign",
+	"LivingWorldRegionEffects", "MiscEvaData", "ModifierList", "Mouse", "ObjectCreationList", "PlayerAIType", "Rank", "Road",
+	"Science", "SkirmishAIData", "StanceTemplate", "Terrain", "VictorySystemData", "WaterTransparency", "Weather",
+};
+
+const char* const kUncapturedStores[] = {
+	"AutoResolveArmor", "AutoResolveBody", "AutoResolveCombatChain", "AutoResolveLeadership", "AutoResolveWeapon",
+};
+
+CapturedBlocks& captured()
+{
+	static CapturedBlocks blocks;
+	return blocks;
+}
+
+struct BlockState
+{
+	bool active = false;
+	int depth = 0;
+};
+
+BlockState& blockState()
+{
+	static BlockState state;
+	return state;
+}
+
+bool isCapturedStore(const char* keyword)
+{
+	for (const char* store : kCapturedStores)
+		if (std::strcmp(store, keyword) == 0)
+			return true;
+	return false;
+}
+
+std::string entryOfLine(const char* keyword, const char* line)
+{
+	std::string text = line ? line : "";
+	std::size_t at = 0;
+	auto skipSeparators = [&]() { while (at < text.size() && (text[at] == ' ' || text[at] == '\t' || text[at] == '=')) ++at; };
+	auto takeWord = [&]() {
+		const std::size_t start = at;
+		while (at < text.size() && text[at] != ' ' && text[at] != '\t' && text[at] != '=' && text[at] != '\r' && text[at] != '\n' && text[at] != ';')
+			++at;
+		return text.substr(start, at - start);
+	};
+	skipSeparators();
+	takeWord();
+	skipSeparators();
+	const std::string name = takeWord();
+	return name.empty() ? std::string(keyword) : name;
+}
+
+void dumpScriptTemplates(Writer& writer)
+{
+	if (!TheScriptEngine)
+		return;
+	for (Int i = 0; i < ScriptAction::NUM_ITEMS; ++i)
+	{
+		const ActionTemplate* t = TheScriptEngine->getActionTemplate(i);
+		if (t && t->m_internalName.isNotEmpty())
+			writer.scriptTemplate("ScriptAction", t->m_internalName.str(), t->m_uiName.str(), t->m_uiName2.str(), t->m_helpText.str());
+	}
+	for (Int i = 0; i < Condition::NUM_ITEMS; ++i)
+	{
+		const ConditionTemplate* t = TheScriptEngine->getConditionTemplate(i);
+		if (t && t->m_internalName.isNotEmpty())
+			writer.scriptTemplate("ScriptCondition", t->m_internalName.str(), t->m_uiName.str(), t->m_uiName2.str(), t->m_helpText.str());
+	}
+}
+
 void dumpSingletons(Writer& writer)
 {
 	writer.dumpChain("GameData", "GameData", "", singleTable(GlobalData::getFieldParseTable()), TheWritableGlobalData, sizeof(GlobalData));
 	writer.dumpChain("MultiplayerSettings", "MultiplayerSettings", "", singleTable(TheMultiplayerSettings->getFieldParse()), TheMultiplayerSettings, 0);
 }
+}
+
+void enterBlock(const char* keyword, const char* line)
+{
+	BlockState& state = blockState();
+	state.active = false;
+	state.depth = 0;
+	if (!isRequested() || !keyword || !isCapturedStore(keyword))
+		return;
+	captured().begin(keyword, entryOfLine(keyword, line), std::strcmp(keyword, "AIBase") == 0);
+	state.active = true;
+}
+
+void leaveBlock()
+{
+	blockState().active = false;
+	blockState().depth = 0;
+}
+
+bool enterFields()
+{
+	BlockState& state = blockState();
+	if (!state.active)
+		return false;
+	return state.depth++ == 0;
+}
+
+void leaveFields()
+{
+	BlockState& state = blockState();
+	if (state.depth > 0)
+		--state.depth;
+}
+
+void captureFields(const void* object, const MultiIniFieldParse& tables)
+{
+	std::vector<Table> chain;
+	for (Int t = 0; t < tables.getCount(); ++t)
+		chain.push_back({ tables.getNthFieldParse(t), tables.getNthExtraOffset(t) });
+	const std::vector<ParserInfo>& table = parsers();
+	captured().finish(table.data(), table.size(), chain, object, 0);
 }
 
 void writeRegistryDump(const char* path)
@@ -344,6 +469,15 @@ void writeRegistryDump(const char* path)
 	dumpCommands(writer);
 	dumpPlayerTemplates(writer);
 	dumpSingletons(writer);
+	dumpScriptTemplates(writer);
+	const std::size_t capturedRows = captured().flush(out);
+	std::vector<std::string> wanted;
+	for (const char* store : kCapturedStores)
+		wanted.push_back(store);
+	for (const char* store : kUncapturedStores)
+		wanted.push_back(store);
+	const std::size_t missingRows = captured().flushMissing(out, wanted);
+	std::fprintf(stderr, "registry dump: %zu captured block rows, %zu stores without rows\n", capturedRows, missingRows);
 	std::fclose(out);
 	std::fprintf(stderr, "registry dump: %zu rows to %s\n", writer.rows(), path);
 }

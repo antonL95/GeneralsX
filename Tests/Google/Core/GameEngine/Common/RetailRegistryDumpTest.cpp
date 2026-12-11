@@ -179,3 +179,120 @@ TEST(RetailRegistryDump, TextWithTabsAndNewlinesCannotBreakTheRowFormat)
 	EXPECT_EQ(dumpToString(writer, file), "Thing\tA B\t\tName\tastr\tx y\tours\t\t\n");
 	std::fclose(file);
 }
+
+namespace
+{
+void parseNugget(void*) {}
+
+const FakeField kNuggetTable[] = {
+	{ "Sound", parseNugget, nullptr, 0 },
+	{ "Count", parseInt, nullptr, static_cast<int>(offsetof(FakeObject, count)) },
+	{ "Blob", parseUnknown, nullptr, static_cast<int>(offsetof(FakeObject, raw)) },
+	{ nullptr, nullptr, nullptr, 0 },
+};
+
+std::string flushToString(const RetailRegistryDump::CapturedBlocks& blocks)
+{
+	std::FILE* file = std::tmpfile();
+	blocks.flush(file);
+	std::fflush(file);
+	std::rewind(file);
+	std::string text;
+	char buffer[256];
+	while (std::fgets(buffer, sizeof buffer, file))
+		text += buffer;
+	std::fclose(file);
+	return text;
+}
+}
+
+TEST(RetailRegistryDump, CapturedBlockWritesOneRowPerTableField)
+{
+	FakeObject object = {};
+	object.count = 2;
+	object.raw[0] = 0x0a;
+	RetailRegistryDump::CapturedBlocks blocks;
+	blocks.begin("Armor", "Plate");
+	std::vector<RetailRegistryDump::TableAt<FakeField>> chain = { { kNuggetTable, 0 } };
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &object, sizeof object);
+
+	const std::string text = flushToString(blocks);
+	EXPECT_NE(text.find("Armor\tPlate\t\tCount\tint\t2\tours\t\t\n"), std::string::npos);
+	EXPECT_NE(text.find("Armor\tPlate\t\tSound\tunmapped\t"), std::string::npos);
+	EXPECT_NE(text.find("Armor\tPlate\t\tBlob\tunmapped\tbytes=0a000000\t"), std::string::npos);
+	EXPECT_EQ(blocks.rowCount(), 3u);
+}
+
+TEST(RetailRegistryDump, CapturedBlockDefinedTwiceKeepsOnlyTheLastDefinition)
+{
+	FakeObject first = {};
+	first.count = 1;
+	FakeObject second = {};
+	second.count = 9;
+	RetailRegistryDump::CapturedBlocks blocks;
+	std::vector<RetailRegistryDump::TableAt<FakeField>> chain = { { kObjectTable, 0 } };
+	blocks.begin("Rank", "R1");
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &first, sizeof first);
+	blocks.begin("Rank", "R1");
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &second, sizeof second);
+
+	const std::string text = flushToString(blocks);
+	EXPECT_NE(text.find("Rank\tR1\t\tCount\tint\t9\t"), std::string::npos);
+	EXPECT_EQ(text.find("Rank\tR1\t\tCount\tint\t1\t"), std::string::npos);
+}
+
+TEST(RetailRegistryDump, MissingStoresGetOneRowEachAndStoresWithRowsGetNone)
+{
+	RetailRegistryDump::CapturedBlocks blocks;
+	FakeObject object = {};
+	std::vector<RetailRegistryDump::TableAt<FakeField>> chain = { { kObjectTable, 0 } };
+	blocks.begin("Armor", "Plate");
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &object, sizeof object);
+
+	const std::vector<std::string> wanted = { "Armor", "BannerType" };
+	std::FILE* file = std::tmpfile();
+	blocks.flushMissing(file, wanted);
+	std::fflush(file);
+	std::rewind(file);
+	char buffer[256];
+	std::string text;
+	while (std::fgets(buffer, sizeof buffer, file))
+		text += buffer;
+	std::fclose(file);
+	EXPECT_EQ(text, "BannerType\t\t\t\tmissing\t\tours\t\tmissing\n");
+}
+
+TEST(RetailRegistryDump, AppendedBlockKeepsEveryDefinitionOfTheSameEntry)
+{
+	FakeObject first = {};
+	first.count = 1;
+	FakeObject second = {};
+	second.count = 9;
+	RetailRegistryDump::CapturedBlocks blocks;
+	std::vector<RetailRegistryDump::TableAt<FakeField>> chain = { { kObjectTable, 0 } };
+	blocks.begin("AIBase", "Dwarves", true);
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &first, sizeof first);
+	blocks.begin("AIBase", "Dwarves", true);
+	blocks.finish(kParsers, sizeof kParsers / sizeof kParsers[0], chain, &second, sizeof second);
+
+	const std::string text = flushToString(blocks);
+	EXPECT_NE(text.find("AIBase\tDwarves\t\tCount\tint\t9\t"), std::string::npos);
+	EXPECT_NE(text.find("AIBase\tDwarves\t\tCount\tint\t1\t"), std::string::npos);
+	EXPECT_EQ(blocks.rowCount(), 10u);
+}
+
+TEST(RetailRegistryDump, ScriptTemplateWritesTheFourNameRowsOfTheOriginal)
+{
+	std::FILE* file = std::tmpfile();
+	ASSERT_NE(file, nullptr);
+	RetailRegistryDump::Writer writer(file, kParsers, sizeof kParsers / sizeof kParsers[0]);
+	writer.scriptTemplate("ScriptAction", "SET_FLAG", "Scripting/Flags", "", "No Help.");
+	const std::string expected =
+		"ScriptAction\tSET_FLAG\t\tInternalName\tastr\tSET_FLAG\tours\t\t\n"
+		"ScriptAction\tSET_FLAG\t\tUIName\tastr\tScripting/Flags\tours\t\t\n"
+		"ScriptAction\tSET_FLAG\t\tUIName2\tastr\t\tours\t\t\n"
+		"ScriptAction\tSET_FLAG\t\tHelpText\tastr\tNo Help.\tours\t\t\n";
+	EXPECT_EQ(dumpToString(writer, file), expected);
+	EXPECT_EQ(writer.rows(), 4u);
+	std::fclose(file);
+}
