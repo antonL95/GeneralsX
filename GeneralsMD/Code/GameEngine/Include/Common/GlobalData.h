@@ -92,6 +92,7 @@ class GlobalData : public SubsystemInterface
 {
 
 public:
+	static const FieldParse* getFieldParseTable() { return s_GlobalDataFieldParseTable; }
 
 	GlobalData();
 	virtual ~GlobalData() override;

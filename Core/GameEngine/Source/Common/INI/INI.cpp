@@ -41,6 +41,7 @@
 #include "GameClient/Snow.h"
 #include "GameLogic/BfmeMapScripts.h"
 #include "Common/INIAudit.h"
+#include "Common/RetailRegistryDump.h"
 #include "Common/PreloadReferences.h"
 #include "Common/INIBlockStructure.h"
 #include "GameLogic/ExperienceLevelStore.h"
@@ -1953,6 +1954,7 @@ void INI::initFromINIMultiProc( void *what, BuildMultiIniFieldProc proc )
 {
 	MultiIniFieldParse p;
 	(*proc)(p);
+	RetailRegistryDump::noteModuleFieldProc(what, reinterpret_cast<const void*>(proc));
 	initFromINIMulti(what, p);
 }
 

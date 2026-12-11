@@ -7,6 +7,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/ParticleWindTest.cpp
     GameEngine/Common/INITest.cpp
     GameEngine/Common/INIAuditTest.cpp
+    GameEngine/Common/RetailRegistryDumpTest.cpp
     GameEngine/Common/INIBlockStructureTest.cpp
     GameEngine/Common/INIRetailToleranceTest.cpp
     GameEngine/Common/HeightMapSamplesTest.cpp

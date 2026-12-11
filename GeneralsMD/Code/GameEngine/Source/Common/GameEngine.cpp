@@ -55,6 +55,7 @@
 #include "GameLogic/RetailTerrainFire.h"
 #include "GameLogic/RetailVictorySystem.h"
 #include "Common/INIAudit.h"
+#include "Common/RetailRegistryDump.h"
 #include "Common/INIException.h"
 #include "Common/MessageStream.h"
 #include "Common/ThingFactory.h"
@@ -1033,6 +1034,8 @@ void GameEngine::init()
 		TheNameKeyGenerator->dumpIfRequested("init");
 		if (INIAudit::isEnabled())
 		{
+			if (RetailRegistryDump::isRequested())
+				RetailRegistryDump::writeRegistryDump(std::getenv(RetailRegistryDump::environmentVariable()));
 			INIAudit::recordWithContext("done", "GameEngine::init", "all subsystems initialized", "", 0);
 			if (!std::getenv("GENERALSX_ASSET_SMOKE") && !UiTest::isActive())
 				std::_Exit(0);

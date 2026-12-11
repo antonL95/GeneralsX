@@ -545,6 +545,7 @@ public:
 
 	// only for the control bar.
 	CommandSet* friend_getNext() { return m_next; }
+	const CommandSet* getNext() const { return m_next; }
 	const FieldParse* friend_getFieldParse() const { return m_commandSetFieldParseTable; }
 	void friend_addToList(CommandSet** listHead);
 
@@ -781,6 +782,7 @@ public:
 	CommandSet* newCommandSet(const AsciiString& name);
 	CommandSet* newCommandSetOverride(CommandSet* setToOverride);
 	const CommandButton* getCommandButtons() const { return m_commandButtons; }
+	const CommandSet* getCommandSets() const { return m_commandSets; }
 
 private:
 	CommandButton* m_commandButtons = nullptr;
