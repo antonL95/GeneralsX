@@ -944,7 +944,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	{
 		if (skinned)
 			gpuInstances = prepareEffectSkin(mesh, model, geometry);
-		else if (useSorting)
+		else
 		{
 			if (!geometry.rigidStorage)
 				geometry.rigidStorage = std::make_shared<const std::uint8_t>(0);
@@ -977,7 +977,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		shader.Get_Cull_Mode() == ShaderClass::CULL_MODE_DISABLE;
 
 	const char *writer = skinned ? "effect-mesh-skinned" : cacheable ? "effect-mesh-rigid" : "effect-mesh-rigid-temporary";
-	auto *observer = skinned ? nullptr : drawObserver();
+	auto *observer = skinned || gpuInstances ? nullptr : drawObserver();
 	RigidMeshDraw rigid;
 	bool held = false;
 	const auto render = [&](const EffectInstanceSource *instances) {

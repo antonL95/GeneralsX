@@ -60,6 +60,7 @@
 #include <mutex>
 #include <map>
 #include "dx8wrapper.h"
+#include "meshmdl.h"
 #include "renderstats.h"
 #include "DynamicBufferLimits.h"
 #include "NativeEffectStub.h"
@@ -790,7 +791,8 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 		(Native_World_Active() || (draw.instanceMesh && !draw.sortedInstance && Instance_World_Active()));
 	draw.skinRound = SkinRound && draw.bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8;
 	const bool submitted = MeshDrawObserver->Mesh_Draw(draw);
-	if (draw.requireSubmission)
+	const bool leftToRenderer = !submitted && draw.instanceMesh && !const_cast<MeshModelClass *>(draw.model)->Get_Flag(MeshGeometryClass::SKIN);
+	if (draw.requireSubmission && !leftToRenderer)
 		MeshDrawObserver->Live_Fixed_Mesh_Result(draw.insertSnapshot != nullptr || draw.sortedInstance, submitted);
 	return draw.requireSubmission && submitted;
 }

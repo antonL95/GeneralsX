@@ -2208,7 +2208,14 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
 	const auto registration = DX8MeshRendererClass::Mesh_Registration(model);
 	if (!registration || draw.firstIndex < registration->firstIndex)
-		return Refuse("fixed-instance-geometry");
+		return skinned ? Refuse("fixed-instance-geometry") : false;
+	if (!skinned)
+	{
+		fvf = registration->fvf;
+		if (!fvf)
+			return false;
+		stride = FVFInfoClass(fvf).Get_FVF_Size();
+	}
 	auto &key = MemberFixedKey;
 	key.clear();
 	key.push_back(DX8Wrapper::Mesh_Group_State_Version());
@@ -2229,7 +2236,7 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 	{
 		const auto *mesh = Fixed_Static_Mesh(model, skinned, draw.sortedInstance);
 		if (!mesh || registration->indexCount != mesh->indexCount)
-			return Refuse("fixed-instance-geometry");
+			return skinned ? Refuse("fixed-instance-geometry") : false;
 		fixed.points = false;
 		fixed.textures = {};
 		fixed.unboundTextures = 0;
@@ -2386,12 +2393,14 @@ const Render::StaticMesh *W3DLayerMeshDraw::Fixed_Static_Mesh(MeshModelClass &mo
 		return found->second.second;
 	W3DMeshGeometry geometry;
 	if (!DX8MeshRendererClass::Pack_Mesh_Geometry(model, geometry, sorted) || model.Get_Vertex_Count() <= 0)
+	{
+		if (!skinned)
+			FixedStaticMeshes.emplace(lifetime, std::pair{std::shared_ptr<const void>{}, nullptr});
 		return nullptr;
+	}
 	const std::vector<std::uint32_t> indices(geometry.indices.begin(), geometry.indices.end());
 	if (!skinned)
 	{
-		if (geometry.fvf != dynamic_fvf_type)
-			return nullptr;
 		auto storage = std::make_shared<const std::uint8_t>(0);
 		const auto *mesh = SkinMeshes.Find_Rigid(storage, std::as_bytes(std::span(geometry.vertices)), indices);
 		if (mesh)

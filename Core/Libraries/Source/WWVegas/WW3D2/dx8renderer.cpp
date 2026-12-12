@@ -2084,8 +2084,7 @@ void DX8TextureCategoryClass::Render()
 			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer, false);
 		}
 		if (!drawn && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
-			!mesh->Has_Skin_Decal() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
-			(sorted || mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN)))
+			!mesh->Has_Skin_Decal() && mesh->Peek_Model()->Get_Pass_Count() == 1)
 		{
 			drawn = DX8Wrapper::Observe_Instance_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
 				renderer->Get_Index_Offset(), renderer->Get_Index_Count(), sorted);
