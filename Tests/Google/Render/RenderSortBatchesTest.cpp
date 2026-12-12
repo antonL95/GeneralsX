@@ -132,4 +132,70 @@ TEST(RenderSortBatches, JoinedRectanglesBlendLikeStrictOrder)
 	EXPECT_EQ(joined, strict);
 }
 
+using Render::Slice_Sorted_Triangles;
+using Render::SortRun;
+using Render::SortRunKind;
+using Render::SortTriangle;
+
+TEST(RenderSortBatches, SlicesOneParticleSourceAtEveryMeshDepth)
+{
+	const std::array meshes{
+		SortNode{-8, 1, {}, 0},
+		SortNode{-4, 1, {}, 1},
+	};
+	const std::array triangles{
+		SortTriangle{-10, 7},
+		SortTriangle{-9, 7},
+		SortTriangle{-6, 7},
+		SortTriangle{-2, 7},
+		SortTriangle{-1, 7},
+	};
+	const std::vector<SortRun> expected{
+		{SortRunKind::Triangles, 0, 2},
+		{SortRunKind::Mesh, 0, 1},
+		{SortRunKind::Triangles, 2, 1},
+		{SortRunKind::Mesh, 1, 1},
+		{SortRunKind::Triangles, 3, 2},
+	};
+	EXPECT_EQ(Slice_Sorted_Triangles(meshes, triangles), expected);
+}
+
+TEST(RenderSortBatches, MeshTiesKeepSubmissionOrderBeforeTriangles)
+{
+	const std::array meshes{
+		SortNode{-8, 3, {}, 2},
+		SortNode{-8, 1, {}, 0},
+		SortNode{-2, 2, {}, 1},
+	};
+	const std::array triangles{
+		SortTriangle{-8, 9},
+		SortTriangle{-8, 7},
+		SortTriangle{-8, 9},
+		SortTriangle{-4, 9},
+	};
+	const std::vector<SortRun> expected{
+		{SortRunKind::Mesh, 0, 1},
+		{SortRunKind::Mesh, 1, 1},
+		{SortRunKind::Triangles, 0, 1},
+		{SortRunKind::Triangles, 1, 1},
+		{SortRunKind::Triangles, 2, 2},
+		{SortRunKind::Mesh, 2, 1},
+	};
+	EXPECT_EQ(Slice_Sorted_Triangles(meshes, triangles), expected);
+}
+
+TEST(RenderSortBatches, KeepsRunsWhenOneStreamIsEmpty)
+{
+	const std::array meshes{SortNode{-2, 1, {}, 0}};
+	const std::array triangles{
+		SortTriangle{-2, 4},
+		SortTriangle{-1, 4},
+		SortTriangle{-1, 5},
+	};
+	EXPECT_TRUE(Slice_Sorted_Triangles({}, {}).empty());
+	EXPECT_EQ(Slice_Sorted_Triangles(meshes, {}), (std::vector<SortRun>{{SortRunKind::Mesh, 0, 1}}));
+	EXPECT_EQ(Slice_Sorted_Triangles({}, triangles),
+		(std::vector<SortRun>{{SortRunKind::Triangles, 0, 2}, {SortRunKind::Triangles, 2, 1}}));
+}
+
 }
