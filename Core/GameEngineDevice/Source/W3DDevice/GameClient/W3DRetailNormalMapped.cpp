@@ -1125,7 +1125,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	}
 	bool drawn = render(gpuInstances ? &*gpuInstances : nullptr);
 	if (skinned && layer && (!gpuInstances || !drawn))
-		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Decal() ? "decal" : "effect");
+		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Decal() ? "skin-decal-pass" : "skin-effect-pass");
 	if (!drawn && gpuInstances)
 	{
 		vertices = poseMesh(mesh, geometry, {});
