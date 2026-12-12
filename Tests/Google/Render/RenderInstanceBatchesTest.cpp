@@ -259,6 +259,63 @@ TEST(RenderInstanceBatches, TwoPassesOfASkinnedMeshHaveEqualDepth)
 	EXPECT_EQ(twice.counters.draws, 3u);
 }
 
+TEST(RenderInstanceBatches, RigidMembersWithDifferentWorldsAreOneDraw)
+{
+	Scene scene;
+	const auto createShader = [&](const char *source, ShaderStage stage) {
+		std::string error;
+		const auto words = RetailShader::spirvFromGlsl(source, stage == ShaderStage::Pixel, error);
+		EXPECT_TRUE(words) << error;
+		if (!words)
+			return Program{};
+		ShaderDesc desc;
+		desc.stage = stage;
+		desc.spirv = words->data();
+		desc.spirvWords = words->size();
+		const auto shader = scene.device->Create_Shader(desc, &error);
+		EXPECT_TRUE(shader) << error;
+		return Program{shader, {}};
+	};
+	const auto vertex = createShader(R"(#version 450
+layout(location = 0) in vec3 point;
+layout(std430, set = 0, binding = 37) readonly buffer InstanceRecords { vec4 worlds[]; };
+void main() { gl_Position = vec4(point.xy * worlds[gl_InstanceIndex].zw + worlds[gl_InstanceIndex].xy, 0.25, 1.0); }
+)", ShaderStage::Vertex);
+	const auto pixel = createShader(R"(#version 450
+layout(location = 0) out vec4 color;
+void main() { color = vec4(1); }
+)", ShaderStage::Pixel);
+	const auto pipeline = scene.Pipeline(vertex, pixel, {false, {}, true});
+	ASSERT_TRUE(pipeline);
+	const std::array<Position, 4> corners{{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}};
+	const std::array<std::uint16_t, 6> indices{0, 1, 2, 0, 2, 3};
+	StaticMesh geometry;
+	geometry.vertices = scene.device->Create_Buffer({BufferUsage::Vertex, sizeof(corners), corners.data()});
+	geometry.indices = scene.device->Create_Buffer({BufferUsage::Index, sizeof(indices), indices.data()});
+	geometry.indexCount = indices.size();
+	const std::array<std::array<float, 4>, 2> worlds{{{-1.0f, -1.0f, 0.5f, 2.0f}, {0.5f, -1.0f, 0.5f, 2.0f}}};
+
+	InstanceBatches batches;
+	scene.Begin();
+	for (const auto &world : worlds)
+	{
+		InstanceDraw instance;
+		instance.state.pipeline = pipeline;
+		instance.state.viewport = {0, 0, float(Width), float(Height)};
+		instance.mesh = &geometry;
+		instance.indexCount = geometry.indexCount;
+		instance.vertexInstance = world;
+		EXPECT_TRUE(batches.Append(instance));
+	}
+	EXPECT_TRUE(batches.Flush(*scene.device, {}));
+	const auto pixels = scene.End();
+	EXPECT_EQ(batches.Counters().instances, 2u);
+	EXPECT_EQ(batches.Counters().draws, 1u);
+	EXPECT_TRUE(Anything_Drawn(pixels, 1));
+	EXPECT_FALSE(Anything_Drawn(pixels, Width / 2));
+	EXPECT_TRUE(Anything_Drawn(pixels, Width * 7 / 8));
+}
+
 TEST(RenderSortBatchesDevice, JoinedPictureEqualsTheStrictPicture)
 {
 	Scene scene;

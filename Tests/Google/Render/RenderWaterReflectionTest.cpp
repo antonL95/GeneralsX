@@ -2,6 +2,8 @@
 #include "RetailWaterReflectionScene.h"
 #include "RetailShader/Spirv.h"
 
+#include "RenderInstanceBatches.h"
+
 #include <gtest/gtest.h>
 
 #include <array>
@@ -234,6 +236,103 @@ void main() { colour = vec4(1, 0, 0, 1); }
 	for (std::uint32_t y = 0; y < size; ++y)
 		for (std::uint32_t x = size / 2; x < size; ++x)
 			EXPECT_EQ(pixels[y * size + x], white) << x << "," << y;
+}
+
+Chart Draw_Instanced_Reflection(bool flipFrontFace, std::uint32_t &instances, std::uint32_t &draws)
+{
+	constexpr const char *vertexSource = R"(#version 450
+layout(std430, set = 0, binding = 37) readonly buffer InstanceRecords { vec4 records[]; };
+void main() { gl_Position = records[3 * gl_InstanceIndex + gl_VertexIndex]; }
+)";
+	constexpr const char *pixelSource = R"(#version 450
+layout(location = 0) out vec4 colour;
+void main() { colour = vec4(1, 0, 0, 1); }
+)";
+	constexpr std::array<std::array<float, 4>, 6> world{{
+		{-1.35f, -1.95f, 2, 1}, {-0.9f, 1.95f, 2, 1}, {-0.45f, -1.95f, 2, 1},
+		{0.15f, -0.65f, 0, 1}, {0.3f, 0.65f, 0, 1}, {0.45f, -0.65f, 0, 1}}};
+
+	Chart pixels{};
+	std::string error;
+	auto device = Create_Offscreen_Device(Backend::RENDER_TEST_BACKEND, &error);
+	EXPECT_TRUE(device) << error;
+	const ShaderId vertex = Make_Chart_Shader(*device, vertexSource, ShaderStage::Vertex);
+	const ShaderId pixel = Make_Chart_Shader(*device, pixelSource, ShaderStage::Pixel);
+	const VertexLayoutId layout = device->Create_Vertex_Layout({});
+	const std::array<float, 3> corners{};
+	const std::array<std::uint16_t, 3> indices{0, 1, 2};
+	StaticMesh mesh;
+	mesh.vertices = device->Create_Buffer({BufferUsage::Vertex, sizeof(corners), corners.data()});
+	mesh.indices = device->Create_Buffer({BufferUsage::Index, sizeof(indices), indices.data()});
+	mesh.indexCount = indices.size();
+	EXPECT_TRUE(vertex && pixel && layout && mesh.vertices && mesh.indices);
+
+	RetailFX::RetailWaterReflectionScene scene(*device);
+	InstanceBatches batches;
+	device->Begin_Frame();
+	const TextureId reflection = scene.Draw(camera, 1.0f, sceneBounds, FrontFace::CounterClockwise, size, size,
+		[&](const RetailFX::ReflectedSceneView &view, PixelFormat depthFormat) {
+			PipelineDesc desc;
+			desc.vertexShader = vertex;
+			desc.pixelShader = pixel;
+			desc.vertexLayout = layout;
+			desc.raster.cull = CullMode::Back;
+			desc.raster.frontFace = flipFrontFace ? view.frontFace : FrontFace::CounterClockwise;
+			desc.targets.colorCount = 1;
+			desc.targets.color[0] = PixelFormat::BGRA8;
+			desc.targets.depth = depthFormat;
+			InstanceDraw draw;
+			draw.state.pipeline = device->Create_Pipeline(desc, &error);
+			draw.state.viewport = {0, 0, float(size), float(size)};
+			draw.mesh = &mesh;
+			draw.indexCount = mesh.indexCount;
+			for (std::size_t first = 0; first < world.size(); first += 3)
+			{
+				std::array<std::array<float, 4>, 3> clip{};
+				for (std::size_t corner = 0; corner < 3; ++corner)
+					clip[corner] = Project(view, world[first + corner]);
+				draw.vertexInstance = {clip[0].data(), 12};
+				EXPECT_TRUE(batches.Append(draw));
+			}
+			return batches.Flush(*device, {});
+		});
+	device->End_Frame();
+	EXPECT_TRUE(reflection) << error;
+	instances = batches.Counters().instances;
+	draws = batches.Counters().draws;
+	Read_Chart(*device, reflection, pixels);
+	return pixels;
+}
+
+TEST(RenderWaterReflectionScene, MirrorReplayClipsBelowTheWater)
+{
+	std::uint32_t instances = 0, draws = 0;
+	const Chart pixels = Draw_Instanced_Reflection(true, instances, draws);
+	EXPECT_EQ(instances, 2u);
+	EXPECT_EQ(draws, 1u);
+	EXPECT_EQ(pixels[4 * size + 2], (Pixel{0, 0, 255, 255}));
+	for (std::uint32_t y = 0; y < size; ++y)
+		for (std::uint32_t x = size / 2; x < size; ++x)
+			EXPECT_EQ(pixels[y * size + x], white) << x << "," << y;
+}
+
+TEST(RenderWaterReflectionScene, MirrorReplayFlipsTheFrontFace)
+{
+	std::uint32_t instances = 0, draws = 0;
+	const Chart pixels = Draw_Instanced_Reflection(false, instances, draws);
+	EXPECT_EQ(draws, 1u);
+	for (const Pixel &pixel : pixels)
+		EXPECT_EQ(pixel, white);
+}
+
+TEST(RenderWaterReflectionScene, TheMirrorFollowsTheCameraInTheSameFrame)
+{
+	EXPECT_FALSE(RetailFX::Mirror_Can_Be_Reused(true, false, true, false));
+	EXPECT_FALSE(RetailFX::Mirror_Can_Be_Reused(true, true, true, false));
+	EXPECT_TRUE(RetailFX::Mirror_Can_Be_Reused(false, false, true, false));
+	EXPECT_FALSE(RetailFX::Mirror_Can_Be_Reused(false, true, true, false));
+	EXPECT_FALSE(RetailFX::Mirror_Can_Be_Reused(false, false, false, false));
+	EXPECT_FALSE(RetailFX::Mirror_Can_Be_Reused(false, false, true, true));
 }
 
 TEST(RenderWaterReflectionOverlay, SceneClearAlphaFeedsDestAlphaWaterBlend)

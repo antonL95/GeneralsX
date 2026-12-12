@@ -50,6 +50,11 @@ constexpr bool Standing_Water_Uses_Pca(bool usePca, bool hasLayerReflection, boo
 		retailReflectionEnabled && waterReflectionsEnabled;
 }
 
+constexpr bool Mirror_Can_Be_Reused(bool cameraMoved, bool reusedLastTime, bool textureValid, bool levelChanged)
+{
+	return !cameraMoved && !reusedLastTime && textureValid && !levelChanged;
+}
+
 class RetailWaterReflectionScene
 {
 public:

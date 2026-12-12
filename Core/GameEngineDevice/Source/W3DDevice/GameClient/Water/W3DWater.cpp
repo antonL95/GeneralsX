@@ -79,6 +79,7 @@
 #include <cstring>
 #include <span>
 #include <vector>
+#include "RetailWaterReflectionScene.h"
 
 
 
@@ -1460,7 +1461,8 @@ void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
-	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
+	if (RetailFX::Mirror_Can_Be_Reused(cameraMoved, m_reflectionReused, m_reflectionTextureValid,
+		m_reflectionLevel != expectedLevel))
 	{
 		m_reflectionReused = TRUE;
 		RenderStats::add(RenderStats::instance().waterMirrorReuses);
@@ -1615,7 +1617,8 @@ void WaterRenderObjClass::prepareReflectionObjects(CameraClass *cam)
 		? TheWaterTransparency->m_reflectionPlaneZ
 		: m_reflectionLevel;
 	const Bool cameraMoved = memcmp(&cam->Get_Transform(), &m_reflectionCameraTransform, sizeof(Matrix3D)) != 0;
-	if (!cameraMoved && !m_reflectionReused && m_reflectionTextureValid && m_reflectionLevel == expectedLevel)
+	if (RetailFX::Mirror_Can_Be_Reused(cameraMoved, m_reflectionReused, m_reflectionTextureValid,
+		m_reflectionLevel != expectedLevel))
 		return;
 
 	Real reflectionLevel = m_reflectionLevel;
