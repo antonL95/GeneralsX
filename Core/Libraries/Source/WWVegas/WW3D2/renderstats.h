@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -26,6 +27,7 @@ struct RenderStats
 	std::atomic<std::uint64_t> terrainNormals{0};
 	std::atomic<std::uint64_t> posesInline{0};
 	std::atomic<std::uint64_t> posesPrepared{0};
+	std::array<std::atomic<std::uint64_t>, 8> poseJobs{};
 	std::atomic<std::uint64_t> allocations{0};
 	std::atomic<std::uint64_t> frames{0};
 	std::atomic<bool> keysEnabled{false};

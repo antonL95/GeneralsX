@@ -1023,7 +1023,7 @@ void prepareSkinPoses(std::vector<MeshClass *> &skins, bool needNormals)
 	});
 	for (MeshClass *mesh : skins)
 		mesh->Peek_Model()->Get_Vertex_Normal_Array();
-	RenderStats::instance().posesPrepared.fetch_add(preparePoses(TheClientJobs(), skins, needNormals), std::memory_order_relaxed);
+	RenderStats::instance().posesPrepared.fetch_add(preparePoses(TheClientJobs(), skins, needNormals, RenderStats::instance().poseJobs), std::memory_order_relaxed);
 }
 
 void installRetailMeshDraw()
