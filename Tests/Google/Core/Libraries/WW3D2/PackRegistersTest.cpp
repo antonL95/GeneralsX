@@ -80,3 +80,16 @@ TEST(PackRegisters, PlanExtentCoversBindingsAndPreshaderOutputs)
 	EXPECT_EQ(plan.registerExtent, 21u);
 	EXPECT_EQ(plan.inputExtent, 5u);
 }
+
+TEST(PackRegisters, ConstantsResetEqualsAFreshBlock)
+{
+	static RetailShader::Constants used;
+	used.c[200][3] = 4.0f;
+	used.i[5][1] = 9;
+	used.setBool(3, true);
+	used.fixed.fog[1] = 2.0f;
+	used.fixed.bumpMatrix[1][2] = 3.0f;
+	used.reset();
+	static const RetailShader::Constants fresh;
+	EXPECT_EQ(std::memcmp(&used, &fresh, sizeof(fresh)), 0);
+}

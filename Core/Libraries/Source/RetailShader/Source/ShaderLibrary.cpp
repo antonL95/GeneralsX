@@ -169,12 +169,17 @@ std::optional<FixedProgram> ShaderLibrary::fixedFor(const FixedDrawState &state,
 void ShaderLibrary::fixedConstants(const FixedDrawState &state, bool pixelShaderBound, Constants &vertex, Constants &pixel)
 {
 	fixedVertexConstants(state, vertex);
-	Constants fixedPixel{};
-	fixedPixelConstants(state, fixedPixel);
 	if (pixelShaderBound)
+	{
+		Constants fixedPixel{};
+		fixedPixelConstants(state, fixedPixel);
 		pixel.fixed = fixedPixel.fixed;
+	}
 	else
-		pixel = fixedPixel;
+	{
+		pixel.reset();
+		fixedPixelConstants(state, pixel);
+	}
 }
 
 bool ShaderLibrary::save(std::string &error)

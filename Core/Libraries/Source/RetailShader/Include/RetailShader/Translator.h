@@ -3,6 +3,7 @@
 #include "RetailShader/Bytecode.h"
 
 #include <array>
+#include <cstring>
 #include <bitset>
 #include <cstdint>
 #include <optional>
@@ -98,6 +99,13 @@ struct Constants
 	uint32_t boolMask = 0;
 	FixedState fixed;
 
+	void reset()
+	{
+		std::memset(c, 0, sizeof(c));
+		std::memset(i, 0, sizeof(i));
+		boolMask = 0;
+		fixed = FixedState{};
+	}
 	void setBool(unsigned index, bool value)
 	{
 		boolMask = value ? boolMask | 1u << index : boolMask & ~(1u << index);
