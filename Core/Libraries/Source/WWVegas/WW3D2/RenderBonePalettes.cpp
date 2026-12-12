@@ -1,7 +1,5 @@
 #include "RenderBonePalettes.h"
 
-#include "htree.h"
-
 #include <cstring>
 
 namespace Render
@@ -17,20 +15,6 @@ void BonePalettes::Begin_Frame(std::uint64_t frame)
 	Poses.clear();
 	Latest.clear();
 	Upload = {};
-}
-
-std::optional<std::uint32_t> BonePalettes::Add(const HTreeClass &tree)
-{
-	if (tree.Num_Pivots() <= 0)
-		return std::nullopt;
-	Scratch.resize(tree.Num_Pivots());
-	for (int bone = 0; bone < tree.Num_Pivots(); ++bone)
-	{
-		const auto &matrix = tree.Get_Transform(bone);
-		for (int row = 0; row < 3; ++row)
-			std::memcpy(Scratch[bone].data() + row * 4, &matrix[row][0], 4 * sizeof(float));
-	}
-	return Add(&tree, Scratch);
 }
 
 std::optional<std::uint32_t> BonePalettes::Add(const void *tree, std::span<const BoneRows> rows)

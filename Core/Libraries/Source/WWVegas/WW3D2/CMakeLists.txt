@@ -202,6 +202,7 @@ set(WW3D2_SRC
     RenderSkinGeometry.h
     RenderStaticMeshes.cpp
     RenderStaticMeshes.h
+    RenderBonePaletteTree.cpp
     RenderBonePalettes.cpp
     RenderBonePalettes.h
     RenderEffectLayouts.cpp
