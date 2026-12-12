@@ -558,7 +558,7 @@ Bool Particle::update()
 }
 
 // ------------------------------------------------------------------------------------------------
-void Particle::draw(Real timeScale)
+void Particle::draw(Real timeScale, const ParticleWindPass *wind)
 {
 	// integrate velocity into position
 	const Coord3D *driftVel = m_system->getDriftVelocity();
@@ -566,12 +566,8 @@ void Particle::draw(Real timeScale)
 	m_pos.y += (m_vel.y + driftVel->y) * timeScale;
 	m_pos.z += (m_vel.z + driftVel->z) * timeScale;
 
-	// integrate the wind (if specified) into position
-	ParticleSystemInfo::WindMotion windMotion = m_system->getWindMotion();
-
-	// see if we should even do anything
-	if( windMotion != ParticleSystemInfo::WIND_MOTION_NOT_USED )
-		doWindMotion(timeScale);
+	if( wind )
+		doWindMotion(timeScale, *wind);
 	const ParticleSystemTemplate *definition = m_system->getTemplate();
 	if (definition && definition->isSwirly())
 	{
@@ -645,90 +641,20 @@ void Particle::draw(Real timeScale)
 // ------------------------------------------------------------------------------------------------
 /** Do wind motion as specified by the particle system template, if present */
 // ------------------------------------------------------------------------------------------------
-void Particle::doWindMotion(Real timeScale)
+void Particle::doWindMotion(Real timeScale, const ParticleWindPass &wind)
 {
-
-	// get the angle of the wind
-	Real windAngle = m_system->getWindAngle();
-
-	// get the system position
-	Coord3D systemPos;
-	m_system->getPosition( &systemPos );
-
-	// when we're attached objects and drawables we offset by that position as well
-	if( ObjectID attachedObj = m_system->getAttachedObject() )
+	Real windForceStrength;
+	if( particleWindForce( wind, m_pos.x, m_pos.y, m_pos.z, m_windRandomness, timeScale, windForceStrength ) )
 	{
-		Object *obj = TheGameLogic->findObjectByID( attachedObj );
-
-		if( obj )
-		{
-			const Coord3D *objPos = obj->getPosition();
-
-			systemPos.x += objPos->x;
-			systemPos.y += objPos->y;
-			systemPos.z += objPos->z;
-
-		}
-
-	}
-	else if( DrawableID attachedDraw = m_system->getAttachedDrawable() )
-	{
-		Drawable *draw = TheGameClient->findDrawableByID( attachedDraw );
-
-		if( draw )
-		{
-			const Coord3D *drawPos = draw->getPosition();
-
-			systemPos.x += drawPos->x;
-			systemPos.y += drawPos->y;
-			systemPos.z += drawPos->z;
-
-		}
-
-	}
-
-	//
-	// compute a vector from the system position in the world to the particle ... we will use
-	// this to compute how much force we apply
-	//
-	Coord3D v;
-	v.x = m_pos.x - systemPos.x;
-	v.y = m_pos.y - systemPos.y;
-	v.z = m_pos.z - systemPos.z;
-
-	// distance amounts for full force from wind and no force at all
-	const ParticleSystemTemplate *windTemplate = m_system->getTemplate();
-	Real fullForceDistance = windTemplate ? windTemplate->getWindFullStrengthDistance() : DEFAULT_WIND_FULL_STRENGTH_DISTANCE;
-	Real noForceDistance = windTemplate ? windTemplate->getWindZeroStrengthDistance() : DEFAULT_WIND_ZERO_STRENGTH_DISTANCE;
-	const Real windStrength = windTemplate ? windTemplate->getWindStrength() : DEFAULT_WIND_STRENGTH;
-
-	//
-	// given the distance from the wind position to the particle ... figure out how much
-	// force we're going to apply to it.  When it's further away (outside of the full force
-	// distance) we will apply only a fraction of the force
-	//
-
-	Real distFromWind = v.length();
-	if( distFromWind < noForceDistance )
-	{
-		Real windForceStrength = windStrength * m_windRandomness * timeScale;
-
-		// only apply force if still within the circle of influence
-		if( distFromWind > fullForceDistance )
-			windForceStrength *= (1.0f - ((distFromWind - fullForceDistance) /
-																		(noForceDistance - fullForceDistance)));
-
-		// integrate the wind motion into the position
-		m_pos.x += (Cos( windAngle ) * windForceStrength);
-		m_pos.y += (Sin( windAngle ) * windForceStrength);
+		m_pos.x += (wind.cosAngle * windForceStrength);
+		m_pos.y += (wind.sinAngle * windForceStrength);
+		const ParticleSystemTemplate *windTemplate = m_system->getTemplate();
 		if (windTemplate && windTemplate->getTurbulenceAmplitude() > 0.0f)
 		{
 			const Real phase = static_cast<Real>(m_personality) + m_pos.z * windTemplate->getTurbulenceFrequency();
 			m_pos.x += (Cos(phase) + Sin(phase)) * windTemplate->getTurbulenceAmplitude() * m_size * timeScale;
 		}
-
 	}
-
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2683,10 +2609,52 @@ void ParticleSystem::draw(Real timeScale)
 	if (m_delayLeft != 0)
 		return;
 
+	ParticleWindPass windPass;
+	const ParticleWindPass *wind = nullptr;
+	if (m_windMotion != ParticleSystemInfo::WIND_MOTION_NOT_USED && m_systemParticlesHead != nullptr)
+	{
+		Coord3D systemPos;
+		getPosition( &systemPos );
+
+		if( ObjectID attachedObj = getAttachedObject() )
+		{
+			Object *obj = TheGameLogic->findObjectByID( attachedObj );
+			if( obj )
+			{
+				const Coord3D *objPos = obj->getPosition();
+				systemPos.x += objPos->x;
+				systemPos.y += objPos->y;
+				systemPos.z += objPos->z;
+			}
+		}
+		else if( DrawableID attachedDraw = getAttachedDrawable() )
+		{
+			Drawable *draw = TheGameClient->findDrawableByID( attachedDraw );
+			if( draw )
+			{
+				const Coord3D *drawPos = draw->getPosition();
+				systemPos.x += drawPos->x;
+				systemPos.y += drawPos->y;
+				systemPos.z += drawPos->z;
+			}
+		}
+
+		const ParticleSystemTemplate *windTemplate = getTemplate();
+		windPass.originX = systemPos.x;
+		windPass.originY = systemPos.y;
+		windPass.originZ = systemPos.z;
+		windPass.cosAngle = Cos( m_windAngle );
+		windPass.sinAngle = Sin( m_windAngle );
+		windPass.fullForceDistance = windTemplate ? windTemplate->getWindFullStrengthDistance() : DEFAULT_WIND_FULL_STRENGTH_DISTANCE;
+		windPass.noForceDistance = windTemplate ? windTemplate->getWindZeroStrengthDistance() : DEFAULT_WIND_ZERO_STRENGTH_DISTANCE;
+		windPass.strength = windTemplate ? windTemplate->getWindStrength() : DEFAULT_WIND_STRENGTH;
+		wind = &windPass;
+	}
+
 	Particle *p = m_systemParticlesHead;
 	while (p)
 	{
-		p->draw(timeScale);
+		p->draw(timeScale, wind);
 		p = p->m_systemNext;
 	}
 }

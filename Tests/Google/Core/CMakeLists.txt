@@ -4,6 +4,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/AsciiStringTest.cpp
     GameEngine/Common/StableTextHashTest.cpp
     GameEngine/Common/ThreadAllocationCountTest.cpp
+    GameEngine/Common/ParticleWindTest.cpp
     GameEngine/Common/INITest.cpp
     GameEngine/Common/INIAuditTest.cpp
     GameEngine/Common/INIBlockStructureTest.cpp
