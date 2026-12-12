@@ -8,6 +8,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
+#include "Common/LogicRate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/HordeContain.h"
@@ -356,6 +357,16 @@ void HordeAIUpdate::aiDoCommand(const AICommandParms* parms)
 	}
 
 	AIUpdateInterface::aiDoCommand(parms);
+}
+
+Bool HordeAIUpdate::hasStoppedShortOfPlainDestination()
+{
+	const Locomotor* locomotor = getCurLocomotor();
+	const PhysicsBehavior* physics = getObject()->getPhysics();
+	if (!isMoving() || !locomotor || !physics || !getPath())
+		return FALSE;
+	return LogicRate::hordeAnchorHasStoppedShort(isMovingToPlainDestination(), getLocomotorDistanceToGoal(FALSE),
+		locomotor->getCloseEnoughDist(), physics->getVelocityMagnitude());
 }
 
 Bool HordeAIUpdate::hasGuardOrder() const

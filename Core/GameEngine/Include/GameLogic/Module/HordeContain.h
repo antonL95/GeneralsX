@@ -147,6 +147,7 @@ public:
 		Real error;
 		Real facing;
 		Bool hordeMoving;
+		Bool anchorStoppedShort = FALSE;
 		Bool turnInPlace;
 		Bool riderAdvancing;
 		Bool backing;
