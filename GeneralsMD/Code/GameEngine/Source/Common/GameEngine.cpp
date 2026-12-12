@@ -1426,6 +1426,9 @@ void endPacingIteration(double totalMs)
 			snprintf(line + used, sizeof(line) - used, "%s%.1f", slot == 0 ? " posejobs=" : "/",
 				static_cast<double>(stats.poseJobs[slot].exchange(0)) / frames);
 		}
+		const size_t used = strlen(line);
+		snprintf(line + used, sizeof(line) - used, " skinvertsinline=%.0f/f skinvertsprepared=%.0f/f",
+			static_cast<double>(stats.verticesInline.exchange(0)) / frames, static_cast<double>(stats.verticesPrepared.exchange(0)) / frames);
 		fprintf(stderr, "%s\n", line);
 		fflush(stderr);
 	}

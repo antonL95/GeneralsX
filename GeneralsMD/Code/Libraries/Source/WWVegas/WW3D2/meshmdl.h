@@ -260,6 +260,7 @@ public:
 	const GapFillerClass*	Get_Gap_Filler() const { return GapFiller; }
 
 	bool							Has_Polygon_Renderers() { return !PolygonRendererList.Is_Empty(); }
+	DX8PolygonRendererList &		Peek_Polygon_Renderers() { return PolygonRendererList; }
 
 protected:
 
