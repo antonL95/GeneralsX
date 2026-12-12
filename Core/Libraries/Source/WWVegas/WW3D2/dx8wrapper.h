@@ -244,6 +244,7 @@ struct RenderStateStruct
 struct IDirect3DBaseTexture9;
 class MeshModelClass;
 class MeshClass;
+namespace Render { struct InstanceDraw; }
 struct SortedRetailEffectData;
 
 struct DX8SortSnapshot
@@ -273,7 +274,8 @@ struct DX8MeshDraw
 	std::span<const Matrix4x4> textureTransforms = {};
 	bool pointParticles = false;
 	bool skinRound = false;
-	const MeshClass *gpuSkin = nullptr;
+	const MeshClass *instanceMesh = nullptr;
+	bool sortedInstance = false;
 };
 
 class DX8MeshDrawObserver
@@ -283,6 +285,7 @@ public:
 	virtual bool Mesh_Draw(const DX8MeshDraw &draw) = 0;
 	virtual void Live_Fixed_Mesh_Result(bool sorted, bool submitted) = 0;
 	virtual void Skin_Fallback(unsigned pass, const char *reason) = 0;
+	virtual bool Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws) = 0;
 	virtual bool Scene_Active() const = 0;
 	virtual bool Native_World_Active() const = 0;
 	virtual void Sorted_Default_Mesh_Result(bool submitted) = 0;
@@ -758,8 +761,9 @@ public:
 	static bool Observe_Sorted_Effect(const RenderStateStruct &state, const SortedRetailEffectData &effect,
 		unsigned firstIndex, unsigned polygonCount, unsigned minVertex, unsigned vertexCount,
 		const DX8SortSnapshot &insertSnapshot, bool replace = false);
-	static bool Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClass &model, bool strip,
-		unsigned firstIndex, unsigned indexCount);
+	static bool Observe_Instance_Mesh(const MeshClass &mesh, const MeshModelClass &model, bool strip,
+		unsigned firstIndex, unsigned indexCount, bool sorted);
+	static bool Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws);
 	static void Note_Skin_Fallback(unsigned pass, const char *reason)
 	{
 		if (Native_World_Active())

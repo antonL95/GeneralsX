@@ -72,6 +72,7 @@ struct PackedMesh
 		std::shared_ptr<const Render::SkinGeometry> geometry;
 	};
 	std::vector<Skin> skins;
+	std::shared_ptr<const void> rigidStorage;
 	std::uint64_t serial = 0;
 	std::uint64_t generation = 0;
 };
@@ -224,6 +225,7 @@ bool fillMesh(MeshModelClass &model, const W3dFx::Mesh *fx, PackedMesh &geometry
 		return true;
 	geometry.source = {};
 	geometry.skins.clear();
+	geometry.rigidStorage.reset();
 	geometry.vertices.clear();
 	geometry.vertices.reserve(vertexCount);
 	for (Int i = 0; i < vertexCount; ++i)
@@ -258,7 +260,7 @@ bool fillMesh(MeshModelClass &model, const W3dFx::Mesh *fx, PackedMesh &geometry
 	return true;
 }
 
-std::optional<EffectSkinSource> prepareEffectSkin(const MeshClass &mesh, MeshModelClass &model, PackedMesh &geometry)
+std::optional<EffectInstanceSource> prepareEffectSkin(const MeshClass &mesh, MeshModelClass &model, PackedMesh &geometry)
 {
 	const auto *container = mesh.Get_Container();
 	const auto *tree = container ? container->Get_HTree() : nullptr;
@@ -276,7 +278,7 @@ std::optional<EffectSkinSource> prepareEffectSkin(const MeshClass &mesh, MeshMod
 	};
 	for (const auto &cached : geometry.skins)
 		if (sameBind(cached))
-			return EffectSkinSource{tree, cached.geometry};
+			return EffectInstanceSource{tree, cached.geometry, {}, nullptr};
 
 	const auto array = [count]<typename T>(const T *data) {
 		return data ? std::span(data, count) : std::span<const T>{};
@@ -308,7 +310,7 @@ std::optional<EffectSkinSource> prepareEffectSkin(const MeshClass &mesh, MeshMod
 		return std::nullopt;
 	auto owned = std::make_shared<const Render::SkinGeometry>(std::move(*skin));
 	geometry.skins.push_back({bind ? bind->Transforms : std::vector<Matrix3D>{}, owned});
-	return EffectSkinSource{tree, std::move(owned)};
+	return EffectInstanceSource{tree, std::move(owned), {}, nullptr};
 }
 
 std::optional<unsigned> selectMaterial(MeshModelClass &model, const W3dFx::Mesh &fx, unsigned pass,
@@ -488,7 +490,7 @@ bool drawEffectPass(
 	RigidMeshObserver *heldObserver = nullptr,
 	const RigidMeshDraw *heldDraw = nullptr,
 	std::shared_ptr<const NativePass::PreparedSortedDraw> *preparedSorted = nullptr,
-	const EffectSkinSource *skin = nullptr)
+	const EffectInstanceSource *instances = nullptr)
 {
 	const char *label = normalMapped ? "NormalMapped Default_M" : "DefaultW3D Default";
 	NativePass *pass = ensureRetailPass(device, normalMapped, label);
@@ -626,7 +628,7 @@ bool drawEffectPass(
 					name == "ShroudTexture" ? layerTextures->shroud :
 					name == "CloudTexture" ? layerTextures->cloud : nullptr;
 				return texture ? texture->Peek_D3D_Base_Texture() : nullptr;
-			}, &params, skin};
+			}, &params, instances};
 	}
 	const bool layerShadowReady = !layer || !useShadows || layer->Effect_Shadow_Ready(shadow);
 	const auto draw = [&](NativePass &effectPass, bool shadowPass = false, bool layerOnly = false) {
@@ -646,7 +648,7 @@ bool drawEffectPass(
 	const bool shadowPair = useShadows && shadowedPass && runtime->composite;
 	bool drewShadows = false;
 	bool drawn = false;
-	if (skin && !replace)
+	if (instances && !replace)
 		return false;
 	if (replace)
 	{
@@ -658,11 +660,11 @@ bool drawEffectPass(
 		}
 		drawn = shadowPair ? drewShadows : draw(*pass, false, true);
 		const unsigned passCount = shadowPair ? 2 : 1;
-		layer->Retail_Mesh_Result(drawn ? passCount : 0, drawn ? 0 : passCount);
+		layer->Retail_Mesh_Result(drawn ? passCount : 0, drawn ? 0 : passCount, instances && instances->sortedBounds);
 	}
 	if (!drawn)
 	{
-		if (skin)
+		if (instances)
 			return false;
 		drewShadows = shadowPair && draw(*shadowedPass, true) && draw(*runtime->composite, true);
 		drawn = drewShadows || draw(*pass);
@@ -882,32 +884,31 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		return false;
 	auto *device8 = DX8Wrapper::_Get_D3D_Device8();
 	const auto fog = fogBindings(device8);
-	RenderStateStruct previous;
-	if (useSorting)
-	{
-		if (!shaderBlend && opacity <= 0.0f)
-			return true;
-		if (geometry.vertices.size() >= 65536u || geometry.indices.size() >= 65536u)
-			return false;
-		DX8Wrapper::Get_Render_State(previous);
-		SortingRendererClass::Ensure_Dynamic_Sorting_Capacity(
-			static_cast<unsigned>(geometry.vertices.size()), static_cast<unsigned>(geometry.indices.size()));
-	}
+	if (useSorting && !shaderBlend && opacity <= 0.0f)
+		return true;
 	auto *layer = Layer_Mesh_Observer_For_Draw();
 	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
-	const auto gpuSkin = skinned && cacheable && !useSorting && model.Get_Pass_Count() == 1 &&
-		!mesh.Has_Skin_Overlay() && layer && layer->Replaces_Retail_Mesh()
-		? prepareEffectSkin(mesh, model, geometry) : std::nullopt;
-	const bool shadowPass = normalMapped && !alphaBlend && material.technique == 2 && TheRetailTerrainShadow;
-	const auto target = layer && !gpuSkin && !useSorting && !shadowPass && skinned
-		? layer->Effect_Vertex_Target(geometry.vertices.size()) : std::span<NormalMappedVertex>{};
-	auto vertices = gpuSkin ? std::span<const NormalMappedVertex>(geometry.vertices) : poseMesh(mesh, geometry, target);
-	if (vertices.empty())
+	std::optional<EffectInstanceSource> gpuInstances;
+	if (cacheable && model.Get_Pass_Count() == 1 && !mesh.Has_Skin_Overlay() &&
+		layer && layer->Replaces_Retail_Mesh())
 	{
-		if (useSorting)
-			DX8Wrapper::Set_Render_State(previous);
-		return false;
+		if (skinned)
+			gpuInstances = prepareEffectSkin(mesh, model, geometry);
+		else if (useSorting)
+		{
+			if (!geometry.rigidStorage)
+				geometry.rigidStorage = std::make_shared<const std::uint8_t>(0);
+			gpuInstances = EffectInstanceSource{nullptr, {}, geometry.rigidStorage, nullptr};
+		}
+		if (gpuInstances && useSorting)
+			gpuInstances->sortedBounds = &mesh.Get_Bounding_Sphere();
 	}
+	const bool shadowPass = normalMapped && !alphaBlend && material.technique == 2 && TheRetailTerrainShadow;
+	const auto target = layer && !gpuInstances && !useSorting && !shadowPass && skinned
+		? layer->Effect_Vertex_Target(geometry.vertices.size()) : std::span<NormalMappedVertex>{};
+	auto vertices = gpuInstances ? std::span<const NormalMappedVertex>(geometry.vertices) : poseMesh(mesh, geometry, target);
+	if (vertices.empty())
+		return false;
 
 	std::array<Register, 6> directional{};
 	std::array<Register, 3> point{{{}, {}, {1.0f, 0.0f, 0.0f, 0.0f}}};
@@ -953,10 +954,62 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	const bool twoSided = model.Get_Flag(MeshGeometryClass::TWO_SIDED) ||
 		shader.Get_Cull_Mode() == ShaderClass::CULL_MODE_DISABLE;
 
+	const char *writer = skinned ? "effect-mesh-skinned" : cacheable ? "effect-mesh-rigid" : "effect-mesh-rigid-temporary";
+	auto *observer = skinned ? nullptr : drawObserver();
+	RigidMeshDraw rigid;
+	bool held = false;
+	const auto render = [&](const EffectInstanceSource *instances) {
+		return drawEffectPass(
+		device,
+		normalMapped,
+		&material,
+		meshPass,
+		*materialId,
+		mesh.Get_Name(),
+		diffuse,
+		normalTexture,
+		vertexMaterial,
+		world,
+		fog,
+		directional,
+		point,
+		ambientLight,
+		havePoint,
+		vertexOpacity,
+		opacity,
+		alphaTest,
+		alphaRef,
+		alphaBlend,
+		depthWrite,
+		twoSided,
+		srcBlend,
+		dstBlend,
+		vertices,
+		geometry.indices,
+		nullptr,
+		writer,
+		nullptr,
+		held ? observer : nullptr,
+		held ? &rigid : nullptr,
+		nullptr,
+		instances);
+	};
 	if (useSorting)
 	{
+		if (gpuInstances && render(&*gpuInstances))
+			return true;
+		if (geometry.vertices.size() >= 65536u || geometry.indices.size() >= 65536u)
+			return false;
 		if (skinned && layer)
 			layer->Skin_Fallback(meshPass, "sorted");
+		if (gpuInstances && skinned)
+			vertices = poseMesh(mesh, geometry, {});
+		if (vertices.empty())
+			return false;
+		RenderStateStruct previous;
+		DX8Wrapper::Get_Render_State(previous);
+		SortingRendererClass::Ensure_Dynamic_Sorting_Capacity(
+			static_cast<unsigned>(vertices.size()), static_cast<unsigned>(geometry.indices.size()));
 		DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_SORTING, dynamic_fvf_type, static_cast<unsigned short>(vertices.size()));
 		{
 			DynamicVBAccessClass::WriteLockClass lock(&vb);
@@ -1041,55 +1094,15 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 		return true;
 	}
 
-	const char *writer = skinned ? "effect-mesh-skinned" : cacheable ? "effect-mesh-rigid" : "effect-mesh-rigid-temporary";
-	auto *observer = skinned ? nullptr : drawObserver();
-	RigidMeshDraw rigid;
-	bool held = false;
 	if (observer && cacheable)
 	{
 		rigid = {geometry.serial, geometry.generation, mesh.Get_Name(), vertices, geometry.indices};
 		held = observer->Rigid_Prepare(rigid);
 	}
-	const auto render = [&](const EffectSkinSource *skin) {
-		return drawEffectPass(
-		device,
-		normalMapped,
-		&material,
-		meshPass,
-		*materialId,
-		mesh.Get_Name(),
-		diffuse,
-		normalTexture,
-		vertexMaterial,
-		world,
-		fog,
-		directional,
-		point,
-		ambientLight,
-		havePoint,
-		vertexOpacity,
-		opacity,
-		alphaTest,
-		alphaRef,
-		alphaBlend,
-		depthWrite,
-		twoSided,
-		srcBlend,
-		dstBlend,
-		vertices,
-		geometry.indices,
-		nullptr,
-		writer,
-		nullptr,
-		held ? observer : nullptr,
-		held ? &rigid : nullptr,
-		nullptr,
-		skin);
-	};
-	bool drawn = render(gpuSkin ? &*gpuSkin : nullptr);
-	if (skinned && layer && (!gpuSkin || !drawn))
+	bool drawn = render(gpuInstances ? &*gpuInstances : nullptr);
+	if (skinned && layer && (!gpuInstances || !drawn))
 		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Overlay() ? "overlay" : "effect");
-	if (!drawn && gpuSkin)
+	if (!drawn && gpuInstances)
 	{
 		vertices = poseMesh(mesh, geometry, {});
 		drawn = !vertices.empty() && render(nullptr);

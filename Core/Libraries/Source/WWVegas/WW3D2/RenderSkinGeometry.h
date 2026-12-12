@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -32,7 +33,13 @@ struct SkinSource
 
 struct SkinGeometry
 {
+	struct BoneBound
+	{
+		std::uint32_t bone;
+		std::array<float, 3> minimum, maximum;
+	};
 	std::vector<SkinVertex> vertices;
+	std::vector<BoneBound> bounds;
 	std::uint32_t highestBone = 0;
 	bool blended = false;
 };

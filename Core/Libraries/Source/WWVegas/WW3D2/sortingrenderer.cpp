@@ -39,6 +39,8 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "sortingrenderer.h"
+#include "RenderInstanceBatches.h"
+#include "RenderSortBatches.h"
 #include "renderstats.h"
 #include "polygonsortorder.h"
 #include "sortprobe.h"
@@ -54,6 +56,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <list>
+#include <unordered_map>
 #include <vector>
 
 
@@ -326,6 +329,128 @@ static unsigned overlapping_vertex_count;
 static const unsigned MAX_OVERLAPPING_NODES=4096;
 static SortingNodeStruct* overlapping_nodes[MAX_OVERLAPPING_NODES];
 
+namespace
+{
+
+struct SortedMeshState
+{
+	Render::InstanceDraw draw;
+	std::vector<std::uint8_t> vertexUniforms, pixelUniforms;
+	std::size_t vertexSize, pixelSize;
+};
+
+struct SortedInstance
+{
+	std::size_t recordOffset;
+	std::optional<std::uint32_t> palette;
+};
+
+std::vector<SortedMeshState> sortedMeshStates;
+std::vector<SortedInstance> sortedInstances;
+std::vector<float> sortedRecords;
+std::vector<Render::SortNode> sortedMeshNodes;
+std::unordered_map<const Render::StaticMesh *, std::vector<std::uint32_t>> sortedMeshKeys;
+
+bool Same_Mesh_Batch(const SortedMeshState &state, const Render::InstanceDraw &draw)
+{
+	const auto &a = state.draw;
+	return a.firstIndex == draw.firstIndex && a.indexCount == draw.indexCount &&
+		a.palette.has_value() == draw.palette.has_value() && state.vertexSize == draw.vertexInstance.size() &&
+		state.pixelSize == draw.pixelInstance.size() && Render::Same_Mesh_Run_State(a.state, draw.state) &&
+		std::ranges::equal(a.vertexUniforms, draw.vertexUniforms) &&
+		std::ranges::equal(a.pixelUniforms, draw.pixelUniforms);
+}
+
+Render::InstanceDraw Sorted_Draw(std::uint32_t key, std::uint32_t payload)
+{
+	const auto &state = sortedMeshStates[key];
+	const auto &instance = sortedInstances[payload];
+	auto draw = state.draw;
+	draw.palette = instance.palette;
+	const auto records = std::span(sortedRecords).subspan(instance.recordOffset);
+	draw.vertexInstance = records.first(state.vertexSize);
+	draw.pixelInstance = records.subspan(state.vertexSize, state.pixelSize);
+	return draw;
+}
+
+void Draw_Sorted_Meshes(std::span<const Render::SortNode> nodes)
+{
+	if (nodes.empty() || !DX8Wrapper::_Is_Triangle_Draw_Enabled())
+		return;
+	static const bool strict = std::getenv("GENERALSX_TEST_STRICT_SORT_MESHES") != nullptr;
+	if (strict)
+	{
+		for (const auto &node : nodes)
+		{
+			const auto draw = Sorted_Draw(node.key, node.payload);
+			DX8Wrapper::Draw_Sorted_Instances(std::span(&draw, 1));
+		}
+		return;
+	}
+
+	D3DVIEWPORT8 viewport{};
+	DX8Wrapper::_Get_D3D_Device8()->GetViewport(&viewport);
+	const auto batches = Render::Join_Sorted(nodes, viewport.X + viewport.Width, viewport.Y + viewport.Height);
+	std::vector<Render::InstanceDraw> draws;
+	for (const auto &batch : batches)
+	{
+		draws.clear();
+		for (const auto payload : batch.payloads)
+			draws.push_back(Sorted_Draw(batch.key, payload));
+		DX8Wrapper::Draw_Sorted_Instances(draws);
+	}
+}
+
+void Clear_Sorted_Meshes()
+{
+	sortedMeshStates.clear();
+	sortedInstances.clear();
+	sortedRecords.clear();
+	sortedMeshNodes.clear();
+	sortedMeshKeys.clear();
+}
+
+}
+
+bool SortingRendererClass::Insert_Mesh(const Render::InstanceDraw &draw, const SphereClass &bounds,
+	const Render::ScissorRect &screen)
+{
+	if (!WW3D::Is_Sorting_Enabled() || !draw.mesh || !draw.state.pipeline || !draw.indexCount ||
+		draw.firstIndex > draw.mesh->indexCount || draw.indexCount > draw.mesh->indexCount - draw.firstIndex)
+		return false;
+
+	Matrix4x4 view;
+	DX8Wrapper::Get_Transform(D3DTS_VIEW, view);
+	Vector4 center;
+	Matrix4x4::Transform_Vector(view, bounds.Center, &center);
+	const float depth = bounds.Is_Valid() ? finitePolygonDepth(center.Z) : 0.0f;
+	auto &keys = sortedMeshKeys[draw.mesh];
+	const auto match = std::find_if(keys.begin(), keys.end(), [&](std::uint32_t key) {
+		return Same_Mesh_Batch(sortedMeshStates[key], draw);
+	});
+	const auto key = match == keys.end() ? static_cast<std::uint32_t>(sortedMeshStates.size()) : *match;
+	if (match == keys.end())
+	{
+		keys.push_back(key);
+		auto &state = sortedMeshStates.emplace_back(SortedMeshState{draw,
+			{draw.vertexUniforms.begin(), draw.vertexUniforms.end()}, {draw.pixelUniforms.begin(), draw.pixelUniforms.end()},
+			draw.vertexInstance.size(), draw.pixelInstance.size()});
+		state.draw.vertexUniforms = state.vertexUniforms;
+		state.draw.pixelUniforms = state.pixelUniforms;
+		state.draw.vertexInstance = {};
+		state.draw.pixelInstance = {};
+		state.draw.ordered = false;
+	}
+
+	const auto payload = static_cast<std::uint32_t>(sortedInstances.size());
+	sortedInstances.push_back({sortedRecords.size(), draw.palette});
+	sortedRecords.insert(sortedRecords.end(), draw.vertexInstance.begin(), draw.vertexInstance.end());
+	sortedRecords.insert(sortedRecords.end(), draw.pixelInstance.begin(), draw.pixelInstance.end());
+
+	sortedMeshNodes.push_back({depth, key, screen, payload});
+	return true;
+}
+
 // ----------------------------------------------------------------------------
 
 void SortingRendererClass::Insert_To_Sorted_List(SortingNodeStruct *state)
@@ -414,7 +539,14 @@ void SortingRendererClass::Flush_Sorting_Pool()
 {
 	if (SortProbe::enabled())
 		SortProbe::flush();
-	if (!overlapping_node_count) return;
+	std::stable_sort(sortedMeshNodes.begin(), sortedMeshNodes.end(),
+		[](const auto &a, const auto &b) { return a.depth < b.depth; });
+	if (!overlapping_node_count)
+	{
+		Draw_Sorted_Meshes(sortedMeshNodes);
+		Clear_Sorted_Meshes();
+		return;
+	}
 
 	SNAPSHOT_SAY(("SortingSystem - Flush"));
 
@@ -528,6 +660,18 @@ void SortingRendererClass::Flush_Sorting_Pool()
 	const bool batchEffects = !captureEffects && std::getenv("GENERALSX_TRACE_RETAIL_EFFECTS") == nullptr;
 	std::vector<std::uint32_t> captureIndices;
 	std::vector<SortedRetailEffectRun> effectRuns;
+	std::vector<Render::SortRun> mixed;
+	if (!sortedMeshNodes.empty())
+	{
+		std::vector<Render::SortTriangle> triangles;
+		triangles.reserve(overlapping_polygon_count);
+		for (unsigned i = 0; i < overlapping_polygon_count; ++i)
+			triangles.push_back({tis[i].group, tis[i].idx});
+		mixed = Render::Slice_Sorted_Triangles(sortedMeshNodes, triangles);
+	}
+	if (!overlapping_polygon_count)
+		Draw_Sorted_Meshes(sortedMeshNodes);
+	std::size_t nextRun = 0;
 
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
@@ -608,6 +752,35 @@ void SortingRendererClass::Flush_Sorting_Pool()
 			renderLegacy(state->sorting_state, range, state->insert_snapshot);
 		};
 
+		if (!mixed.empty())
+		{
+			while (nextRun < mixed.size())
+			{
+				const auto &run = mixed[nextRun];
+				if (run.kind == Render::SortRunKind::Mesh)
+				{
+					const auto first = run.first;
+					while (nextRun < mixed.size() && mixed[nextRun].kind == Render::SortRunKind::Mesh)
+						++nextRun;
+					const auto end = mixed[nextRun - 1].first + 1;
+					flushEffectRuns();
+					Draw_Sorted_Meshes(std::span(sortedMeshNodes).subspan(first, end - first));
+					continue;
+				}
+				if (run.first >= chunkEnd)
+					break;
+				const auto first = std::max<std::size_t>(run.first, chunkOffset);
+				const auto end = std::min<std::size_t>(run.first + run.count, chunkEnd);
+				renderNodeRun(static_cast<unsigned>(first - chunkOffset), static_cast<unsigned>(end - first), tis[first].idx);
+				if (end < run.first + run.count)
+					break;
+				++nextRun;
+			}
+			flushEffectRuns();
+			chunkOffset = chunkEnd;
+			continue;
+		}
+
 		unsigned count_to_render=1;
 		unsigned start_index=0;
 		unsigned node_id=tis[chunkOffset].idx;
@@ -627,6 +800,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 		chunkOffset += chunkCount;
 	}
+	Clear_Sorted_Meshes();
 
 	// Release all references and return nodes back to the clean list for the frame...
 	for (unsigned node_id=0;node_id<overlapping_node_count;++node_id) {
@@ -701,6 +875,7 @@ void SortingRendererClass::Flush()
 
 void SortingRendererClass::Deinit()
 {
+	Clear_Sorted_Meshes();
 	//
 	//	Flush the sorted list
 	//

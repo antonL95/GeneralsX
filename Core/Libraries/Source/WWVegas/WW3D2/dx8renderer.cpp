@@ -1338,6 +1338,7 @@ void DX8SkinFVFCategoryContainer::Render()
 	}
 	bool deferredRound = false;
 	const bool mirrored = ShaderClass::Is_Backface_Culling_Inverted();
+	const bool canDefer = !mirrored && (!sorting || DX8Wrapper::Native_World_Active());
 	const auto roundVertexCount = [&](MeshClass *start, bool deferred) {
 		unsigned int total = 0;
 		for (MeshClass *candidate = start; candidate; candidate = candidate->Peek_Next_Visible_Skin())
@@ -1347,7 +1348,7 @@ void DX8SkinFVFCategoryContainer::Render()
 				(offset != VERTEX_BUFFER_DEFERRED && offset != VERTEX_BUFFER_OVERFLOW)))
 				continue;
 			const bool faded = candidate->Get_Alpha_Override() != 1.0f || candidate->Get_Animation_Opacity() != 1.0f;
-			if (!deferred && !sorting && !mirrored && !faded && !candidate->Has_Skin_Overlay())
+			if (!deferred && canDefer && !faded && !candidate->Has_Skin_Overlay())
 				continue;
 			total += candidate->Peek_Model()->Get_Vertex_Count();
 		}
@@ -1386,7 +1387,7 @@ void DX8SkinFVFCategoryContainer::Render()
 					continue;
 				}
 				const bool faded = mesh->Get_Alpha_Override() != 1.0f || mesh->Get_Animation_Opacity() != 1.0f;
-				if (!deferredRound && !remainingMesh && !sorting && !mirrored && !faded && !mesh->Has_Skin_Overlay())
+				if (!deferredRound && !remainingMesh && canDefer && !faded && !mesh->Has_Skin_Overlay())
 				{
 					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
 					renderedVertexCount += mesh_vertex_count;
@@ -2074,12 +2075,12 @@ void DX8TextureCategoryClass::Render()
 			DX8Wrapper::Get_Transform(D3DTS_WORLD, queuedWorld);
 			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer);
 		}
-		if (!drawn && !sorted && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
+		if (!drawn && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
 			!mesh->Has_Skin_Overlay() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
-			mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+			(sorted || mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN)))
 		{
-			drawn = DX8Wrapper::Observe_Skinned_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
-				renderer->Get_Index_Offset(), renderer->Get_Index_Count());
+			drawn = DX8Wrapper::Observe_Instance_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
+				renderer->Get_Index_Offset(), renderer->Get_Index_Count(), sorted);
 		}
 		if (!drawn)
 			mesh->Set_Used_Skin_Vertices(true);
@@ -2312,7 +2313,7 @@ std::optional<W3DMeshRegistration> DX8MeshRendererClass::Mesh_Registration(MeshM
 	return registration;
 }
 
-bool DX8MeshRendererClass::Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry)
+bool DX8MeshRendererClass::Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry, bool allowSorting)
 {
 #ifdef ENABLE_STRIPING
 	return false;
@@ -2323,7 +2324,7 @@ bool DX8MeshRendererClass::Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeom
 	const bool sorting = model.Get_Flag(MeshGeometryClass::SORT) && WW3D::Is_Sorting_Enabled() &&
 		model.Get_Sort_Level() == SORT_LEVEL_NONE;
 	const int vertexCount = model.Get_Vertex_Count();
-	if (sorting || gapFilling || model.Get_Gap_Filler() || vertexCount <= 0 ||
+	if ((sorting && !allowSorting) || gapFilling || model.Get_Gap_Filler() || vertexCount <= 0 ||
 		vertexCount > 65536 || !model.Get_Vertex_Array() || model.Get_Polygon_Count() <= 0 || !model.Get_Polygon_Array())
 		return false;
 

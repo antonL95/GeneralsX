@@ -14,6 +14,7 @@ namespace RetailShader { struct PassRecord; }
 
 class MeshClass;
 class HTreeClass;
+class SphereClass;
 namespace Render { struct SkinGeometry; }
 
 namespace RetailFX
@@ -96,13 +97,15 @@ struct LayerMeshSource
 	unsigned material = 0;
 	std::function<const void *(std::string_view)> texture;
 	const MeshEffectParams *params = nullptr;
-	const struct EffectSkinSource *skin = nullptr;
+	const struct EffectInstanceSource *instances = nullptr;
 };
 
-struct EffectSkinSource
+struct EffectInstanceSource
 {
-	const HTreeClass *tree;
+	const HTreeClass *tree = nullptr;
 	std::shared_ptr<const Render::SkinGeometry> geometry;
+	std::shared_ptr<const void> rigid;
+	const SphereClass *sortedBounds = nullptr;
 };
 
 struct LayerMeshSampler
@@ -146,7 +149,7 @@ class LayerMeshObserver
 public:
 	virtual bool Effect_Scene_Active() const = 0;
 	virtual bool Replaces_Retail_Mesh() const = 0;
-	virtual void Retail_Mesh_Result(unsigned submitted, unsigned fallback) = 0;
+	virtual void Retail_Mesh_Result(unsigned submitted, unsigned fallback, bool sorted = false) = 0;
 	virtual void Begin_Effect_Batch() = 0;
 	virtual bool End_Effect_Batch(bool prepared) = 0;
 	virtual bool Effect_Shadow_Ready(const void *texture) = 0;

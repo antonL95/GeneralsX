@@ -24,6 +24,7 @@
 
 class SortingNodeStruct;
 class SphereClass;
+namespace Render { struct InstanceDraw; struct ScissorRect; }
 struct RenderStateStruct;
 struct VertexFormatXYZNDUV2;
 
@@ -89,6 +90,7 @@ class SortingRendererClass
 
 public:
 	static void Set_Effect_Draw(SortedEffectDraw draw);
+	static bool Insert_Mesh(const Render::InstanceDraw &draw, const SphereClass &bounds, const Render::ScissorRect &screen);
 	static void Ensure_Dynamic_Sorting_Capacity(unsigned vertexCount, unsigned indexCount);
 
 	static void Insert_Triangles(
