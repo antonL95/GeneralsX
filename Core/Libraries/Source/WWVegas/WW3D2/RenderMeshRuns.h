@@ -27,6 +27,8 @@ struct MeshRunState
 	const char *label = nullptr;
 };
 
+bool Same_Mesh_Run_State(const MeshRunState &a, const MeshRunState &b);
+
 struct MeshRunDraw
 {
 	MeshRunState state;

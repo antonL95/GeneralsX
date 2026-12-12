@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RenderDevice.h"
+#include "RenderInstanceBatches.h"
 #include "RetailShader/Spirv.h"
 #include "RetailShader/Translator.h"
 
@@ -169,7 +170,11 @@ public:
 		layout.attributeCount = 1;
 		layout.streams[0].stride = sizeof(Position);
 		layout.streamCount = 1;
-		if (vertex.shaderInterface.instanceIndex)
+		if (vertex.shaderInterface.skinned)
+		{
+			EXPECT_TRUE(Add_Skin_Stream(layout));
+		}
+		else if (vertex.shaderInterface.instanceIndex && !vertex.shaderInterface.instanceStorage)
 		{
 			layout.attributes[1] = {RetailShader::instanceIndexLocation, 1, 0, AttributeFormat::UByte4};
 			layout.attributeCount = 2;
