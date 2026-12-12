@@ -97,21 +97,6 @@ void UnpauseSpecialPowerUpgrade::upgradeImplementation()
 	}
 }
 
-Bool UnpauseSpecialPowerUpgrade::resetUpgrade(const UpgradeMaskType& keyMask)
-{
-	if (!UpgradeModule::resetUpgrade(keyMask))
-		return FALSE;
-
-	const UnpauseSpecialPowerUpgradeModuleData* data = getUnpauseSpecialPowerUpgradeModuleData();
-	for (BehaviorModule** m = getObject()->getBehaviorModules(); *m; ++m)
-	{
-		SpecialPowerModuleInterface* sp = (*m)->getSpecialPower();
-		if (sp && sp->getSpecialPowerTemplate() == data->m_specialPower)
-			sp->pauseCountdown(TRUE);
-	}
-	return TRUE;
-}
-
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------

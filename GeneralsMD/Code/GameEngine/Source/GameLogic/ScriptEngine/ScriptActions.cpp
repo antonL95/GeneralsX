@@ -83,6 +83,7 @@
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/CastleBehavior.h"
 #include "GameLogic/Module/FoundationAIUpdate.h"
+#include "GameLogic/Module/GrantUpgradeCreate.h"
 #include "GameLogic/Module/HordeContain.h"
 #include "GameLogic/Module/RetailGate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -506,6 +507,8 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 	const auto createMember = [&](const ThingTemplate* type)
 	{
 		Object* member = TheThingFactory->newObject(type, theTeam);
+		if (member && !member->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			GrantUpgradeCreate::completeInstantBuild(*member);
 		if (member &&
 			(member->isKindOf(KINDOF_STRUCTURE) || member->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 			newObstacles.push_back(member->getID());
@@ -1011,6 +1014,8 @@ void ScriptActions::doCreateObject(const AsciiString& objectName, const AsciiStr
       }
 			else if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 				TheAI->pathfinder()->addObjectToPathfindMap(obj);
+			if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				GrantUpgradeCreate::completeInstantBuild(*obj);
 
 
 		}
@@ -1155,6 +1160,8 @@ void ScriptActions::createUnitOnTeamAt(const AsciiString& unitName, const AsciiS
 				if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL)))
 					TheAI->pathfinder()->addObjectToPathfindMap(obj);
 			}
+			if (!obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				GrantUpgradeCreate::completeInstantBuild(*obj);
 		}
 	} else {
 		DEBUG_LOG(("WARNING - ThingTemplate '%s' not found.", objType.str()));
