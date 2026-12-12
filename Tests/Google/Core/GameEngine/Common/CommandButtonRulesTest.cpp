@@ -121,3 +121,16 @@ TEST(CommandButtonRules, ClickReactionEscalatesAndRespectsActiveCountdown)
 	EXPECT_EQ(capped.triggeredLevel, 5);
 	EXPECT_EQ(capped.nextCountdown, 20);
 }
+
+TEST(CommandButtonRules, ChainedPowerDoesNotBypassPausedSourceModule)
+{
+	EXPECT_FALSE(CommandButtonRules::shouldUseChainedPowerModule(true, false));
+	EXPECT_TRUE(CommandButtonRules::shouldUseChainedPowerModule(true, true));
+	EXPECT_TRUE(CommandButtonRules::shouldUseChainedPowerModule(false, false));
+}
+
+TEST(CommandButtonRules, SideColumnRequiresRadialOption)
+{
+	EXPECT_TRUE(CommandButtonRules::isSideColumnEligible(true));
+	EXPECT_FALSE(CommandButtonRules::isSideColumnEligible(false));
+}

@@ -150,6 +150,16 @@ inline bool inSideColumn(int entry, const VisibleRange& range, int initialVisibl
 	return initialVisible <= 0 || entry < initialVisible;
 }
 
+inline bool isSideColumnEligible(bool radial)
+{
+	return radial;
+}
+
+inline bool shouldUseChainedPowerModule(bool hasSourceModule, bool sourceReady)
+{
+	return !hasSourceModule || sourceReady;
+}
+
 inline VisibleRange pushRange(int start, int count)
 {
 	VisibleRange range;

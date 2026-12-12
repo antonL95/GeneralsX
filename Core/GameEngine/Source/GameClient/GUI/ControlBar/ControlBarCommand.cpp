@@ -1393,11 +1393,14 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 				return COMMAND_RESTRICTED;
 			// get special power module from the object to execute it
 			SpecialPowerModuleInterface *mod = obj->getSpecialPowerModule( command->getSpecialPowerTemplate() );
-			if( const SpecialAbilityUpdate *chainSource = SpecialAbilityUpdate::findChainSource( obj, command->getSpecialPowerTemplate() ) )
+			if( CommandButtonRules::shouldUseChainedPowerModule( mod != nullptr, mod != nullptr && mod->isReady() ) )
 			{
-				const CommandButton *chained = chainSource->findChainedButton();
-				if( SpecialPowerModuleInterface *chainedMod = chained ? obj->getSpecialPowerModule( chained->getSpecialPowerTemplate() ) : nullptr )
-					mod = chainedMod;
+				if( const SpecialAbilityUpdate *chainSource = SpecialAbilityUpdate::findChainSource( obj, command->getSpecialPowerTemplate() ) )
+				{
+					const CommandButton *chained = chainSource->findChainedButton();
+					if( SpecialPowerModuleInterface *chainedMod = chained ? obj->getSpecialPowerModule( chained->getSpecialPowerTemplate() ) : nullptr )
+						mod = chainedMod;
+				}
 			}
 
 			if( mod == nullptr )
