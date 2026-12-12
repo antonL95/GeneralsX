@@ -81,14 +81,20 @@ void FixedMeshRecipe::Rebuild(const RetailShader::FixedDrawState &state, const R
 
 void FixedMeshRecipe::Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const
 {
+	record.resize(Record_Size());
+	Pack(member, std::span(record));
+}
+
+void FixedMeshRecipe::Pack(const RetailShader::FixedDrawState &member, std::span<float> record) const
+{
 	static thread_local RetailShader::Constants vertex;
 	for (unsigned row = 0; row < 3; ++row)
 		std::fill(std::begin(vertex.c[RetailShader::FixedRegister::normalMatrix + row]),
 			std::end(vertex.c[RetailShader::FixedRegister::normalMatrix + row]), 0.0f);
 	RetailShader::fixedVertexMemberConstants(member, vertex);
-	record.clear();
+	auto out = record.begin();
 	for (const unsigned reg : memberSlots)
-		record.insert(record.end(), std::begin(vertex.c[reg]), std::end(vertex.c[reg]));
+		out = std::copy(std::begin(vertex.c[reg]), std::end(vertex.c[reg]), out);
 }
 
 }

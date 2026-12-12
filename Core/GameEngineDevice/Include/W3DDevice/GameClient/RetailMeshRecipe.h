@@ -51,6 +51,8 @@ public:
 		const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots);
 	void Rebuild(const RetailShader::FixedDrawState &state, const RetailShader::UniformLayout &vertexLayout,
 		const RetailShader::UniformLayout &pixelLayout, std::span<const unsigned> slots);
+	std::size_t Record_Size() const { return memberSlots.size() * 4; }
+	void Pack(const RetailShader::FixedDrawState &member, std::span<float> record) const;
 	void Pack(const RetailShader::FixedDrawState &member, std::vector<float> &record) const;
 	std::span<const std::uint8_t> Vertex_Uniforms() const { return vertexUniforms; }
 	std::span<const std::uint8_t> Pixel_Uniforms() const { return pixelUniforms; }

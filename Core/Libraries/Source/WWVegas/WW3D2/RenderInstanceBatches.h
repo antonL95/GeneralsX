@@ -30,10 +30,16 @@ struct InstanceBatchCounters
 
 bool Add_Skin_Stream(VertexLayoutDesc &layout);
 
+struct InstanceRecords
+{
+	std::span<float> vertex, pixel;
+};
+
 class InstanceBatches
 {
 public:
 	bool Append(const InstanceDraw &draw);
+	std::optional<InstanceRecords> Open_Record(const InstanceDraw &draw, std::size_t vertexFloats, std::size_t pixelFloats);
 	bool Flush(Device &device, const StorageBinding &palettes);
 	void Clear();
 	const InstanceBatchCounters &Counters() const { return Stats; }
@@ -58,7 +64,7 @@ private:
 		std::vector<std::size_t> indices;
 	};
 
-	Batch &Add_Batch(const InstanceDraw &draw);
+	Batch &Add_Batch(const InstanceDraw &draw, std::size_t vertexFloats, std::size_t pixelFloats);
 
 	std::vector<Batch> Pending;
 	std::size_t Used = 0;

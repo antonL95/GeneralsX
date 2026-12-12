@@ -58,7 +58,7 @@ struct BatchScene
 		EXPECT_TRUE(mesh.indices);
 	}
 
-	void Add(unsigned member, TextureBinding texture = {}, PipelineId pipelineOverride = {}, bool ordered = false)
+	void Add(unsigned member, TextureBinding texture = {}, PipelineId pipelineOverride = {}, bool ordered = false, bool inPlace = false)
 	{
 		const auto vs = Vertex_Constants(member);
 		auto ps = Pixel_Constants(member);
@@ -77,7 +77,15 @@ struct BatchScene
 		draw.pixelInstance = {&ps.c[1][0], 4};
 		draw.palette = member % 2 * 2;
 		draw.ordered = ordered;
-		EXPECT_TRUE(batches.Append(draw));
+		if (!inPlace)
+		{
+			EXPECT_TRUE(batches.Append(draw));
+			return;
+		}
+		const auto records = batches.Open_Record(draw, draw.vertexInstance.size(), draw.pixelInstance.size());
+		ASSERT_TRUE(records);
+		std::ranges::copy(draw.vertexInstance, records->vertex.begin());
+		std::ranges::copy(draw.pixelInstance, records->pixel.begin());
 	}
 
 	Result Finish()
@@ -108,6 +116,22 @@ TEST(RenderInstanceBatches, TwoEqualMembersAreOneDraw)
 	EXPECT_EQ(result.counters.instances, 2u);
 	EXPECT_EQ(result.counters.draws, 1u);
 	EXPECT_TRUE(Anything_Drawn(result.pixels, 2));
+}
+
+TEST(RenderInstanceBatches, RecordsWrittenInPlaceDrawTheSameAsCopiedRecords)
+{
+	const auto render = [](bool inPlace) {
+		BatchScene fixture(Route::SpirvWriter);
+		fixture.scene.Begin();
+		for (unsigned member = 0; member < 4; ++member)
+			fixture.Add(member % 2, {}, {}, false, inPlace);
+		return fixture.Finish();
+	};
+	const auto copied = render(false);
+	const auto written = render(true);
+	EXPECT_EQ(written.counters.instances, 4u);
+	EXPECT_EQ(written.counters.draws, 1u);
+	EXPECT_EQ(written.pixels, copied.pixels);
 }
 
 TEST(RenderInstanceBatches, ReusedStorageCarriesNoMemberIntoTheNextFlush)

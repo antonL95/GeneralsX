@@ -45,7 +45,7 @@ bool Add_Skin_Stream(VertexLayoutDesc &layout)
 	return true;
 }
 
-InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw)
+InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw, std::size_t vertexFloats, std::size_t pixelFloats)
 {
 	if (Used == Pending.size())
 		Pending.emplace_back();
@@ -58,8 +58,8 @@ InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw)
 	batch.pixelUniforms.assign(draw.pixelUniforms.begin(), draw.pixelUniforms.end());
 	batch.vertexRecords.clear();
 	batch.pixelRecords.clear();
-	batch.vertexSize = draw.vertexInstance.size();
-	batch.pixelSize = draw.pixelInstance.size();
+	batch.vertexSize = vertexFloats;
+	batch.pixelSize = pixelFloats;
 	batch.skinned = draw.palette.has_value();
 	batch.members = 0;
 	return batch;
@@ -67,13 +67,24 @@ InstanceBatches::Batch &InstanceBatches::Add_Batch(const InstanceDraw &draw)
 
 bool InstanceBatches::Append(const InstanceDraw &draw)
 {
+	const auto records = Open_Record(draw, draw.vertexInstance.size(), draw.pixelInstance.size());
+	if (!records)
+		return false;
+	std::ranges::copy(draw.vertexInstance, records->vertex.begin());
+	std::ranges::copy(draw.pixelInstance, records->pixel.begin());
+	return true;
+}
+
+std::optional<InstanceRecords> InstanceBatches::Open_Record(const InstanceDraw &draw, std::size_t vertexFloats,
+	std::size_t pixelFloats)
+{
 	if (!draw.mesh || !draw.mesh->vertices || !draw.mesh->indices || !draw.state.pipeline ||
 		!draw.indexCount || draw.firstIndex > draw.mesh->indexCount ||
 		draw.indexCount > draw.mesh->indexCount - draw.firstIndex ||
-		(draw.palette && !draw.mesh->skin) || draw.vertexInstance.size() % 4 || draw.pixelInstance.size() % 4)
+		(draw.palette && !draw.mesh->skin) || vertexFloats % 4 || pixelFloats % 4)
 	{
 		++Stats.refused;
-		return false;
+		return std::nullopt;
 	}
 
 	if (draw.ordered)
@@ -87,8 +98,8 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 	const auto match = std::find_if(open.indices.begin(), open.indices.end(), [&](std::size_t index) {
 		const Batch &batch = Pending[index];
 		return batch.firstIndex == draw.firstIndex && batch.indexCount == draw.indexCount &&
-			batch.skinned == draw.palette.has_value() && batch.vertexSize == draw.vertexInstance.size() &&
-			batch.pixelSize == draw.pixelInstance.size() && Same_Mesh_Run_State(batch.state, draw.state) &&
+			batch.skinned == draw.palette.has_value() && batch.vertexSize == vertexFloats &&
+			batch.pixelSize == pixelFloats && Same_Mesh_Run_State(batch.state, draw.state) &&
 			std::ranges::equal(batch.vertexUniforms, draw.vertexUniforms) &&
 			std::ranges::equal(batch.pixelUniforms, draw.pixelUniforms);
 	});
@@ -96,7 +107,7 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 	if (match == open.indices.end())
 	{
 		open.indices.push_back(Used);
-		batch = &Add_Batch(draw);
+		batch = &Add_Batch(draw, vertexFloats, pixelFloats);
 	}
 	else
 	{
@@ -104,13 +115,16 @@ bool InstanceBatches::Append(const InstanceDraw &draw)
 	}
 	if (draw.palette)
 		batch->vertexRecords.insert(batch->vertexRecords.end(), {std::bit_cast<float>(*draw.palette), 0.0f, 0.0f, 0.0f});
-	batch->vertexRecords.insert(batch->vertexRecords.end(), draw.vertexInstance.begin(), draw.vertexInstance.end());
-	batch->pixelRecords.insert(batch->pixelRecords.end(), draw.pixelInstance.begin(), draw.pixelInstance.end());
+	const std::size_t vertexStart = batch->vertexRecords.size();
+	const std::size_t pixelStart = batch->pixelRecords.size();
+	batch->vertexRecords.resize(vertexStart + vertexFloats);
+	batch->pixelRecords.resize(pixelStart + pixelFloats);
 	++batch->members;
 	if (draw.ordered)
 		++Generation;
 	++Stats.instances;
-	return true;
+	return InstanceRecords{std::span(batch->vertexRecords).subspan(vertexStart, vertexFloats),
+		std::span(batch->pixelRecords).subspan(pixelStart, pixelFloats)};
 }
 
 bool InstanceBatches::Flush(Device &device, const StorageBinding &palettes)

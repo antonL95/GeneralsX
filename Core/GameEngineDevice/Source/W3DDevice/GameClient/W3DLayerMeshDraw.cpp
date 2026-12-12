@@ -2269,8 +2269,6 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 		if (!palette)
 			return Refuse("fixed-skin-palette");
 	}
-	auto &values = InstanceScratch[0];
-	recipe.constants.Pack(fixed, values);
 	Render::InstanceDraw instance;
 	instance.state = recipe.state;
 	instance.mesh = recipe.mesh;
@@ -2279,17 +2277,22 @@ bool W3DLayerMeshDraw::Draw_Fixed_Instance(const DX8MeshDraw &draw, unsigned ind
 	instance.palette = palette;
 	instance.vertexUniforms = recipe.constants.Vertex_Uniforms();
 	instance.pixelUniforms = recipe.constants.Pixel_Uniforms();
-	instance.vertexInstance = values;
 	instance.ordered = recipe.ordered;
 	++MemberFixedDraws;
 	if (draw.sortedInstance)
 	{
+		recipe.constants.Pack(fixed, InstanceScratch[0]);
+		instance.vertexInstance = InstanceScratch[0];
 		const auto &bounds = draw.instanceMesh->Get_Bounding_Sphere();
 		return SortingRendererClass::Insert_Mesh(instance, bounds, Sorted_Coverage(instance, bounds))
 			|| Refuse("fixed-sorted-record");
 	}
 	Runs.Flush();
-	return Instances.Append(instance) || Refuse("fixed-skin-record");
+	const auto records = Instances.Open_Record(instance, recipe.constants.Record_Size(), 0);
+	if (!records)
+		return Refuse("fixed-skin-record");
+	recipe.constants.Pack(fixed, records->vertex);
+	return true;
 }
 
 bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
