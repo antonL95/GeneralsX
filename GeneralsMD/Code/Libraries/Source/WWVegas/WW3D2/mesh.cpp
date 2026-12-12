@@ -1016,8 +1016,9 @@ void MeshClass::Render(RenderInfoClass & rinfo)
  * HISTORY:                                                                                    *
  *   3/4/2001   gth : Created.                                                                 *
  *=============================================================================================*/
-void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass * ib)
+bool MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass * ib,bool instanced)
 {
+	bool drawn = true;
 	//Added to allow dynamic opacity on additional render passed
 	//without having to create a new material pass per object instance. -MW
 	float oldOpacity=-1.0f;
@@ -1056,8 +1057,18 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 
 		DX8PolygonRendererListIterator it(&Model->PolygonRendererList);
 		while (!it.Is_Done()) {
-			if (it.Peek_Obj()->Get_Pass() == 0)
-				it.Peek_Obj()->Render(BaseVertexOffset);
+			DX8PolygonRendererClass *renderer = it.Peek_Obj();
+			if (renderer->Get_Pass() == 0)
+			{
+				if (!instanced)
+					renderer->Render(BaseVertexOffset);
+				else if (!DX8Wrapper::Observe_Instance_Mesh(*this, *Model, renderer->Is_Strip(),
+					renderer->Get_Index_Offset(), renderer->Get_Index_Count(), false))
+				{
+					drawn = false;
+					break;
+				}
+			}
 			it.Next();
 		}
 
@@ -1209,6 +1220,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 		//MW: Need uninstall custom materials in case they leave D3D in unknown state
 		pass->UnInstall_Materials();
 	}
+	return drawn;
 }
 
 

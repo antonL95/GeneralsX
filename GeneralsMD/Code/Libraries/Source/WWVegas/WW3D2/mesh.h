@@ -114,7 +114,7 @@ public:
 	virtual void					Set_Name(const char * name) override;
 	virtual int						Get_Num_Polys() const override;
 	virtual void					Render(RenderInfoClass & rinfo) override;
-	void								Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass * ib);
+	bool								Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass * ib,bool instanced = false);
 	virtual void					Special_Render(SpecialRenderInfoClass & rinfo) override;
 
 	/////////////////////////////////////////////////////////////////////////////
@@ -194,6 +194,7 @@ public:
 	void								Set_Used_Skin_Vertices(bool used) { UsedSkinVertices = used; }
 	bool								Used_Skin_Vertices() const { return UsedSkinVertices; }
 	bool								Has_Skin_Overlay() const { return HasSkinMaterialPass || DecalMesh; }
+	bool								Has_Skin_Decal() const { return DecalMesh != nullptr; }
 
 	// Do old .w3d mesh files get fog turned on or off?
 	static bool						Legacy_Meshes_Fogged;

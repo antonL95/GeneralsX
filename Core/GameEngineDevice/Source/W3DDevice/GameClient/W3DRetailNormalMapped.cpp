@@ -889,7 +889,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	auto *layer = Layer_Mesh_Observer_For_Draw();
 	const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
 	std::optional<EffectInstanceSource> gpuInstances;
-	if (cacheable && model.Get_Pass_Count() == 1 && !mesh.Has_Skin_Overlay() &&
+	if (cacheable && model.Get_Pass_Count() == 1 && !mesh.Has_Skin_Decal() &&
 		layer && layer->Replaces_Retail_Mesh())
 	{
 		if (skinned)
@@ -1101,7 +1101,7 @@ bool drawRetailMesh(MeshClass &mesh, TextureClass *diffuse, TextureClass *second
 	}
 	bool drawn = render(gpuInstances ? &*gpuInstances : nullptr);
 	if (skinned && layer && (!gpuInstances || !drawn))
-		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Overlay() ? "overlay" : "effect");
+		layer->Skin_Fallback(meshPass, mesh.Has_Skin_Decal() ? "decal" : "effect");
 	if (!drawn && gpuInstances)
 	{
 		vertices = poseMesh(mesh, geometry, {});

@@ -316,8 +316,12 @@ void DX8FVFCategoryContainer::Render_Procedural_Material_Passes()
    			continue;
    		}
 
-		mesh->Set_Used_Skin_Vertices(true);
-		if (mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED)
+		const bool instanced = mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN) && !mesh->Used_Skin_Vertices() &&
+			!mesh->Has_Skin_Decal() && mesh->Peek_Model()->Get_Pass_Count() == 1 && DX8Wrapper::Instance_World_Active() &&
+			mesh->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer,true);
+		if (!instanced)
+			mesh->Set_Used_Skin_Vertices(true);
+		if (!instanced && mesh->Get_Base_Vertex_Offset() == VERTEX_BUFFER_DEFERRED)
 		{
 			mesh->Set_Needs_Skin_Vertices(true);
 			last_mpr = mpr;
@@ -326,9 +330,12 @@ void DX8FVFCategoryContainer::Render_Procedural_Material_Passes()
 			continue;
 		}
 
-		if (mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
-			DX8Wrapper::Note_Skin_Fallback(0, "fixed-material-pass");
-		mesh->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer);
+		if (!instanced)
+		{
+			if (mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+				DX8Wrapper::Note_Skin_Fallback(0, "fixed-material-pass");
+			mesh->Render_Material_Pass(mpr->Peek_Material_Pass(),index_buffer);
+		}
 		MatPassTaskClass * next_mpr = mpr->Get_Next_Visible();
 
 		// remove from list, then delete
@@ -1346,7 +1353,7 @@ void DX8SkinFVFCategoryContainer::Render()
 			if (deferred && (!candidate->Needs_Skin_Vertices() ||
 				(offset != VERTEX_BUFFER_DEFERRED && offset != VERTEX_BUFFER_OVERFLOW)))
 				continue;
-			if (!deferred && canDefer && !candidate->Has_Skin_Overlay())
+			if (!deferred && canDefer && !candidate->Has_Skin_Decal())
 				continue;
 			total += candidate->Peek_Model()->Get_Vertex_Count();
 		}
@@ -1384,7 +1391,7 @@ void DX8SkinFVFCategoryContainer::Render()
 					mesh = mesh->Peek_Next_Visible_Skin();
 					continue;
 				}
-				if (!deferredRound && !remainingMesh && canDefer && !mesh->Has_Skin_Overlay())
+				if (!deferredRound && !remainingMesh && canDefer && !mesh->Has_Skin_Decal())
 				{
 					mesh->Set_Base_Vertex_Offset(VERTEX_BUFFER_DEFERRED);
 					renderedVertexCount += mesh_vertex_count;
@@ -2073,7 +2080,7 @@ void DX8TextureCategoryClass::Render()
 			drawn = meshEffectDraw(*mesh, Peek_Texture(0), Peek_Texture(1), vmaterial, theShader, queuedWorld, *renderer);
 		}
 		if (!drawn && !particle && !opacityOverride && !materialOverride && !m_gForceMultiply &&
-			!mesh->Has_Skin_Overlay() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
+			!mesh->Has_Skin_Decal() && mesh->Peek_Model()->Get_Pass_Count() == 1 &&
 			(sorted || mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN)))
 		{
 			drawn = DX8Wrapper::Observe_Instance_Mesh(*mesh, *mesh->Peek_Model(), renderer->Is_Strip(),
@@ -2092,7 +2099,7 @@ void DX8TextureCategoryClass::Render()
 		}
 		if (!drawn && mesh->Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
 			DX8Wrapper::Note_Skin_Fallback(renderer->Get_Pass(), sorted ? "fixed-sorted" :
-				mesh->Has_Skin_Overlay() ? "fixed-overlay" : "fixed-base");
+				mesh->Has_Skin_Decal() ? "fixed-decal" : "fixed-base");
 		if (!drawn && sorted) {
 			renderer->Render_Sorted(mesh->Get_Base_Vertex_Offset(),mesh->Get_Bounding_Sphere());
 		} else if (!drawn) {
