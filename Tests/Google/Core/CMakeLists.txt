@@ -37,6 +37,7 @@ set(COREI_GOOGLETEST_SRC
     GameEngine/Common/TerrainResourceRulesTest.cpp
     GameEngine/Common/TerrainTrackLimitsTest.cpp
     GameEngine/Common/TerrainNormalCacheTest.cpp
+    GameEngine/Common/PosePrepassTest.cpp
     GameEngine/Common/PathfindCycleGuardTest.cpp
     GameEngine/Common/RetailEconomyRulesTest.cpp
     GameEngine/Common/CommandButtonRulesTest.cpp

@@ -213,6 +213,7 @@ protected:
 public:
 
 	DX8FVFCategoryContainer(unsigned FVF,bool sorting);
+	virtual void Collect_Visible_Skins(std::vector<MeshClass *> &) const {}
 	virtual ~DX8FVFCategoryContainer() override;
 
 	static unsigned Define_FVF(MeshModelClass* mmc,bool enable_lighting);
@@ -321,6 +322,7 @@ public:
 	virtual bool Check_If_Mesh_Fits(MeshModelClass* mmc) override;
 
 	void Add_Visible_Skin(MeshClass * mesh);
+	virtual void Collect_Visible_Skins(std::vector<MeshClass *> &skins) const override;
 
 	/*
 	** Since skins are already rendered after the rigid meshes, the Add_Delayed_Material_Pass function simply
@@ -367,6 +369,8 @@ public:
 	void						Shutdown();
 
 	void						Flush();
+	typedef void (*PosePrepare)(std::vector<MeshClass *> &skins, bool need_normals);
+	static void				Set_Pose_Prepare(PosePrepare prepare);
 	void						Clear_Pending_Delete_Lists();
 
 	void						Log_Statistics_String(bool only_visible);
@@ -396,6 +400,7 @@ protected:
 	FVFCategoryList *									texture_category_container_list_skin;
 
 	DecalMeshClass *									visible_decal_meshes;
+	std::vector<MeshClass *>						visible_skins;
 
 
 };

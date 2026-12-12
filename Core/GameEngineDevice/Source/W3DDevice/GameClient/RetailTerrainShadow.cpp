@@ -8,6 +8,7 @@
 #include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/RetailEffectCapture.h"
+#include "W3DDevice/GameClient/RetailEffectDraw.h"
 #include "W3DDevice/GameClient/W3DLayerShadows.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -546,6 +547,30 @@ void RetailTerrainShadow::castObject(RenderObjClass &object)
 	}
 }
 
+static void collectCasterSkins(RenderObjClass &object, std::vector<MeshClass *> &skins)
+{
+	if (object.Is_Hidden() || object.Is_Animation_Hidden())
+		return;
+	if (object.Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		auto &mesh = static_cast<MeshClass &>(object);
+		if (!mesh.Is_Translucent() || mesh.Is_Alpha())
+		{
+			(void)mesh.Get_Transform();
+			skins.push_back(&mesh);
+		}
+		return;
+	}
+	for (Int i = 0; i < object.Get_Num_Sub_Objects(); ++i)
+	{
+		RenderObjClass *child = object.Get_Sub_Object(i);
+		if (!child)
+			continue;
+		collectCasterSkins(*child, skins);
+		child->Release_Ref();
+	}
+}
+
 static void prepareCasterTransforms(RenderObjClass &object)
 {
 	if (object.Is_Hidden() || object.Is_Animation_Hidden())
@@ -695,6 +720,8 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 		m_layerCasters = layerCasters;
 
 		const auto *rtsScene = dynamic_cast<const RTS3DScene *>(&scene);
+		m_casterObjects.clear();
+		m_casterSkins.clear();
 		SceneIterator *it = scene.Create_Iterator();
 		for (it->First(); !it->Is_Done(); it->Next())
 		{
@@ -705,9 +732,15 @@ void RetailTerrainShadow::render(SceneClass &scene, const CameraClass *camera, c
 				continue;
 			const auto &sphere = object->Get_Bounding_Sphere();
 			if (contains(sphere.Center, sphere.Radius))
-				castObject(*object);
+			{
+				m_casterObjects.push_back(object);
+				collectCasterSkins(*object, m_casterSkins);
+			}
 		}
 		scene.Destroy_Iterator(it);
+		RetailFX::prepareSkinPoses(m_casterSkins, false);
+		for (RenderObjClass *object : m_casterObjects)
+			castObject(*object);
 		if (TheTerrainRenderObject)
 			TheTerrainRenderObject->castRetailTreeShadows(*this);
 		flushAllBatches(device);

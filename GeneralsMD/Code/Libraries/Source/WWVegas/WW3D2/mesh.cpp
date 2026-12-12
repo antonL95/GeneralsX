@@ -87,6 +87,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "mesh.h"
+#include "renderstats.h"
 #include "DynamicBufferLimits.h"
 #include <assert.h>
 #include "w3d_file.h"
@@ -636,7 +637,38 @@ std::span<const Vector3> MeshClass::Peek_Deformed_Positions()
 	return pose.Positions;
 }
 
+bool MeshClass::Counting_Skin_Work()
+{
+	return SkinWorkEnabled;
+}
+
+bool MeshClass::Prepare_Pose(bool need_normals)
+{
+	const HTreeClass *tree = Container ? Container->Get_HTree() : nullptr;
+	const uint16 *links = Model->Get_Vertex_Bone_Links();
+	if (!tree || !links || !Model->Get_Flag(MeshGeometryClass::SKIN))
+		return false;
+	for (int vertex = 0; vertex < Model->Get_Vertex_Count(); ++vertex)
+		if (links[vertex] >= tree->Num_Pivots())
+			return false;
+	return Deform_Pose(need_normals);
+}
+
 const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
+{
+	if (Deform_Pose(need_normals))
+	{
+		RenderStats::instance().posesInline.fetch_add(1, std::memory_order_relaxed);
+		if (SkinWorkEnabled)
+		{
+			SkinWork.deforms += 1;
+			DeformedThisFrame.insert(this);
+		}
+	}
+	return *PoseCache;
+}
+
+bool MeshClass::Deform_Pose(bool need_normals)
 {
 	const HTreeClass *tree = Container->Get_HTree();
 	if (!PoseCache)
@@ -651,14 +683,9 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 		current = memcmp(&cache.Pose[pivot], &tree->Get_Transform(static_cast<int>(pivot)), sizeof(Matrix3D)) == 0;
 	if (current && (cache.HasNormals || !need_normals)) {
 		cache.NormalsRequested = cache.NormalsRequested || need_normals;
-		return cache;
+		return false;
 	}
 
-	if (SkinWorkEnabled)
-	{
-		SkinWork.deforms += 1;
-		DeformedThisFrame.insert(this);
-	}
 	const bool normals = need_normals || cache.NormalsRequested;
 	cache.NormalsRequested = need_normals;
 	cache.Model = Model;
@@ -674,7 +701,7 @@ const MeshPoseCache &MeshClass::Update_Pose_Cache(bool need_normals)
 	} else {
 		Model->get_deformed_vertices(cache.Positions.data(), tree);
 	}
-	return cache;
+	return true;
 }
 
 /***********************************************************************************************

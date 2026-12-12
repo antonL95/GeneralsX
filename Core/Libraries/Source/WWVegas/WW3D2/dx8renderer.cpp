@@ -2493,6 +2493,19 @@ static void Render_FVF_Category_Container_List_Delayed_Passes(FVFCategoryList& l
 	}
 }
 
+static DX8MeshRendererClass::PosePrepare posePrepare = nullptr;
+
+void DX8MeshRendererClass::Set_Pose_Prepare(PosePrepare prepare)
+{
+	posePrepare = prepare;
+}
+
+void DX8SkinFVFCategoryContainer::Collect_Visible_Skins(std::vector<MeshClass *> &skins) const
+{
+	for (MeshClass *mesh = VisibleSkinHead; mesh; mesh = mesh->Peek_Next_Visible_Skin())
+		skins.push_back(mesh);
+}
+
 void DX8MeshRendererClass::Flush()
 {
 	int i;
@@ -2500,6 +2513,15 @@ void DX8MeshRendererClass::Flush()
 	WWPROFILE("DX8MeshRenderer::Flush");
 	if (!camera) return;
 	Log_Statistics_String(true);
+
+	if (posePrepare && texture_category_container_list_skin)
+	{
+		visible_skins.clear();
+		FVFCategoryListIterator skin_containers(texture_category_container_list_skin);
+		for (; !skin_containers.Is_Done(); skin_containers.Next())
+			skin_containers.Peek_Obj()->Collect_Visible_Skins(visible_skins);
+		posePrepare(visible_skins, true);
+	}
 
 	/*
 	** Render the FVF categories.  Note that it is critical that skins be

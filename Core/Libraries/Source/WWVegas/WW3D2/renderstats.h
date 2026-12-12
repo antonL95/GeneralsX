@@ -24,6 +24,8 @@ struct RenderStats
 	std::atomic<std::uint64_t> meshDraws{0};
 	std::atomic<std::uint64_t> meshKeys{0};
 	std::atomic<std::uint64_t> terrainNormals{0};
+	std::atomic<std::uint64_t> posesInline{0};
+	std::atomic<std::uint64_t> posesPrepared{0};
 	std::atomic<std::uint64_t> allocations{0};
 	std::atomic<std::uint64_t> frames{0};
 	std::atomic<bool> keysEnabled{false};
