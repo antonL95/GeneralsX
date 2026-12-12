@@ -42,7 +42,7 @@ public:
 	bool Effect_Scene_Active() const override { return Active; }
 	bool Native_World_Active() const override;
 	bool Replaces_Retail_Mesh() const override { return LiveDefaultMesh && Native_World_Active(); }
-	void Retail_Mesh_Result(unsigned submitted, unsigned fallback) override;
+	void Retail_Mesh_Result(unsigned submitted, unsigned fallback, bool sorted = false) override;
 	void Sorted_Default_Mesh_Result(bool submitted) override;
 	void Live_Fixed_Mesh_Result(bool sorted, bool submitted) override;
 	void Begin_Effect_Batch() override;
@@ -50,6 +50,7 @@ public:
 	bool Effect_Shadow_Ready(const void *texture) override;
 	bool Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw) override;
 	void Skin_Fallback(unsigned pass, const char *reason) override;
+	bool Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws) override;
 	std::span<RetailFX::NormalMappedVertex> Effect_Vertex_Target(std::size_t count) override;
 	bool Wants_Legacy_Registers() const override { return Wants_Picture(); }
 	void Flush_Mesh_Runs() override;
@@ -151,6 +152,7 @@ private:
 	void Create_Instanced_Effect(EffectRecipe &recipe, const RetailFX::LayerMeshDraw &draw);
 	bool Submit_Effect(PreparedEffect &prepared);
 	void Flush_Instances();
+	Render::ScissorRect Sorted_Coverage(const Render::InstanceDraw &draw, const SphereClass &bounds) const;
 	bool Refuse(const char *reason, const std::string &detail = {});
 	std::optional<Geometry> Resolve_Geometry(const DX8MeshDraw &draw, unsigned indexCount, unsigned stride);
 	void Record_Audit(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride);
@@ -159,8 +161,8 @@ private:
 		Render::PipelineId pipeline, Render::UniformBinding vertexUniforms, Render::UniformBinding pixelUniforms,
 		std::uint8_t stencilReference);
 	const FixedInstanced &Fixed_Instanced(Render::PipelineId plain, const Render::PipelineDesc &desc,
-		const RetailShader::FixedDrawState &fixed, unsigned fvf, bool skinned = false);
-	const Render::StaticMesh *Fixed_Skin_Mesh(MeshModelClass &model);
+		const RetailShader::FixedDrawState &fixed, unsigned fvf, bool skinned = false, bool storage = false);
+	const Render::StaticMesh *Fixed_Static_Mesh(MeshModelClass &model, bool skinned, bool sorted);
 	bool Append_Skin_Run(const DX8MeshDraw &draw, const Geometry &geometry, unsigned indexCount, unsigned stride,
 		const FixedInstanced &instanced, Render::MeshRunDraw &run, const RetailShader::Constants &vertexConstants);
 	Render::ShaderId Shader(Render::ShaderStage stage, std::uint64_t key, const RetailShader::CacheEntry &source,
@@ -178,6 +180,7 @@ private:
 	std::map<std::uint32_t, Render::VertexLayoutId> GpuParticleLayouts;
 	std::map<std::pair<Render::ShaderStage, std::uint64_t>, Render::ShaderId> Shaders;
 	std::map<std::string, unsigned> Refusals;
+	unsigned SortedInstanceMembers = 0, SortedInstanceDraws = 0;
 	std::map<std::pair<unsigned, const char *>, unsigned> SkinFallbacks;
 	std::unique_ptr<SortedProgram> SortProgram;
 	Render::TextureId SortedWhite;
@@ -193,7 +196,7 @@ private:
 	Render::InstanceBatches Instances;
 	Render::InstanceBatches InstancePair;
 	std::map<std::weak_ptr<const StaticGeometryLifetime>,
-		std::pair<std::shared_ptr<const Render::SkinGeometry>, const Render::StaticMesh *>, std::owner_less<>> FixedSkinMeshes;
+		std::pair<std::shared_ptr<const void>, const Render::StaticMesh *>, std::owner_less<>> FixedStaticMeshes;
 	std::vector<PairDraw> Pair;
 	std::array<std::vector<std::uint8_t>, 2> UniformScratch;
 	std::array<std::vector<float>, 2> InstanceScratch;

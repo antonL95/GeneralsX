@@ -4,6 +4,8 @@
 #include "w3dbfmechunks.h"
 
 #include <algorithm>
+#include <cmath>
+#include <map>
 
 namespace Render
 {
@@ -40,16 +42,35 @@ std::optional<SkinGeometry> Build_Skin_Geometry(const SkinSource &source)
 
 	SkinGeometry result;
 	result.vertices.resize(count);
+	std::map<std::uint32_t, SkinGeometry::BoneBound> bounds;
+	bool conservative = true;
+	const auto addBound = [&](std::uint32_t bone, const Vector3 &point) {
+		const std::array axes{point.X, point.Y, point.Z};
+		if (!std::ranges::all_of(axes, [](float value) { return std::isfinite(value); }))
+		{
+			conservative = false;
+			return;
+		}
+		auto &box = bounds.try_emplace(bone, SkinGeometry::BoneBound{bone, axes, axes}).first->second;
+		for (std::size_t axis = 0; axis < axes.size(); ++axis)
+		{
+			box.minimum[axis] = std::min(box.minimum[axis], axes[axis]);
+			box.maximum[axis] = std::max(box.maximum[axis], axes[axis]);
+		}
+	};
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		const auto influence = source.influences.empty() ? W3dBfme::Influence{} : source.influences[i];
 		const auto first = source.boneLinks.empty() ? influence.Bone0 : source.boneLinks[i];
 		auto &vertex = result.vertices[i];
 		vertex.bones[0] = static_cast<float>(first);
+		addBound(first, source.positions[i]);
 		result.highestBone = std::max(result.highestBone, std::uint32_t(first));
 		if (influence.Weight1 == 0 || source.positions1.empty())
 			continue;
 		const auto second = influence.Bone1;
+		addBound(second, source.positions1[i]);
+		conservative = conservative && influence.Weight0 + influence.Weight1 == 100;
 		vertex.bones[1] = static_cast<float>(second);
 		vertex.weights[0] = influence.Weight0 / 100.0f;
 		vertex.weights[1] = influence.Weight1 / 100.0f;
@@ -67,6 +88,9 @@ std::optional<SkinGeometry> Build_Skin_Geometry(const SkinSource &source)
 		if (!source.binormals.empty())
 			Store_Second_Direction(vertex.binormal1, source.binormals[i], source.bindTransforms[first], source.bindInverses[second]);
 	}
+	if (conservative)
+		for (const auto &bound : bounds)
+			result.bounds.push_back(bound.second);
 	return result;
 }
 

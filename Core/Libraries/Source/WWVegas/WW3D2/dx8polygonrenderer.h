@@ -84,7 +84,7 @@ public:
 	virtual ~DX8PolygonRendererClass() override;
 
 	void								Render(/*const Matrix3D & tm,*/int base_vertex_offset);
-	void								Render_Sorted(/*const Matrix3D & tm,*/int base_vertex_offset,const SphereClass & bounding_sphere);
+	void								Render_Sorted(int base_vertex_offset,const SphereClass & bounding_sphere);
 	void								Set_Vertex_Index_Range(unsigned min_vertex_index_,unsigned vertex_index_range_);
 
 	unsigned							Get_Vertex_Offset()	{ return vertex_offset; }
@@ -145,16 +145,14 @@ inline void DX8PolygonRendererClass::Render(/*const Matrix3D & tm,*/int base_ver
 	}
 }
 
-inline void DX8PolygonRendererClass::Render_Sorted(/*const Matrix3D & tm,*/int base_vertex_offset,const SphereClass & bounding_sphere)
+inline void DX8PolygonRendererClass::Render_Sorted(int base_vertex_offset,const SphereClass & bounding_sphere)
 {
-	WWASSERT(!strip);	// Strips can't be sorted for now
-//	DX8Wrapper::Set_Transform(D3DTS_WORLD,tm);
-//	SNAPSHOT_SAY(("Set_Transform"));
+	WWASSERT(!strip);
 	SNAPSHOT_SAY(("Set_Index_Buffer_Index_Offset(%d)",base_vertex_offset));
 	SNAPSHOT_SAY(("Insert_Sorting_Triangles(%d,%d,%d,%d)",index_offset,index_count-2,min_vertex_index,vertex_index_range));
 
 	DX8Wrapper::Set_Index_Buffer_Index_Offset(base_vertex_offset);
-	SortingRendererClass::Insert_Triangles(
+	SortingRendererClass::Insert_Mesh_Triangles(
 		bounding_sphere,
 		index_offset,
 		index_count/3,

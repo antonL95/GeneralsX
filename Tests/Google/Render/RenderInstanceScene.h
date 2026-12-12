@@ -112,6 +112,7 @@ struct PipelineStates
 {
 	bool additive = false;
 	std::optional<DepthStencilState> depth;
+	bool alphaBlend = false;
 };
 
 class Scene
@@ -199,6 +200,12 @@ public:
 		{
 			desc.blend[0].enabled = true;
 			desc.blend[0].destinationColor = BlendFactor::One;
+		}
+		if (states.alphaBlend)
+		{
+			desc.blend[0].enabled = true;
+			desc.blend[0].sourceColor = BlendFactor::SourceAlpha;
+			desc.blend[0].destinationColor = BlendFactor::InverseSourceAlpha;
 		}
 		std::string error;
 		const PipelineId pipeline = device->Create_Pipeline(desc, &error);

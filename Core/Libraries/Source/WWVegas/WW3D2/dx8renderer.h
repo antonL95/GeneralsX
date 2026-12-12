@@ -354,7 +354,7 @@ class DX8MeshRendererClass
 public:
 	DX8MeshRendererClass();
 	~DX8MeshRendererClass();
-	static bool Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry);
+	static bool Pack_Mesh_Geometry(MeshModelClass& model, W3DMeshGeometry& geometry, bool allowSorting = false);
 	static std::optional<W3DMeshRegistration> Mesh_Registration(MeshModelClass& model);
 	void Set_Mesh_Observer(W3DMeshObserver* observer) { meshObserver = observer; }
 	void Notify_Mesh_Registered(MeshModelClass& model)

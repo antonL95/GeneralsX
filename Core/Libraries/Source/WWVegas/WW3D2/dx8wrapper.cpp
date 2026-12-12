@@ -790,12 +790,12 @@ bool DX8Wrapper::Observe_Fixed_Mesh(DX8MeshDraw draw, bool programmableVertex)
 	draw.skinRound = SkinRound && draw.bindings.vertex_buffer_types[0] == BUFFER_TYPE_DYNAMIC_DX8;
 	const bool submitted = MeshDrawObserver->Mesh_Draw(draw);
 	if (draw.requireSubmission)
-		MeshDrawObserver->Live_Fixed_Mesh_Result(draw.insertSnapshot != nullptr, submitted);
+		MeshDrawObserver->Live_Fixed_Mesh_Result(draw.insertSnapshot != nullptr || draw.sortedInstance, submitted);
 	return draw.requireSubmission && submitted;
 }
 
-bool DX8Wrapper::Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClass &model, bool strip,
-	unsigned firstIndex, unsigned indexCount)
+bool DX8Wrapper::Observe_Instance_Mesh(const MeshClass &mesh, const MeshModelClass &model, bool strip,
+	unsigned firstIndex, unsigned indexCount, bool sorted)
 {
 	if (!Native_World_Active() || indexCount < 3)
 		return false;
@@ -804,8 +804,14 @@ bool DX8Wrapper::Observe_Skinned_Mesh(const MeshClass &skin, const MeshModelClas
 	DX8MeshDraw draw{&model, Tracked_State(), render_state, Textures,
 		strip ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST, firstIndex + render_state.iba_offset, primitives, 0, 0,
 		Pixel_Shader != 0};
-	draw.gpuSkin = &skin;
+	draw.instanceMesh = &mesh;
+	draw.sortedInstance = sorted;
 	return !draw.programmablePixel && Observe_Fixed_Mesh(draw, false);
+}
+
+bool DX8Wrapper::Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws)
+{
+	return Native_World_Active() && MeshDrawObserver->Draw_Sorted_Instances(draws);
 }
 
 void DX8Wrapper::Observe_Transient_Triangles(unsigned vertexCount, std::span<const std::byte> vertices,

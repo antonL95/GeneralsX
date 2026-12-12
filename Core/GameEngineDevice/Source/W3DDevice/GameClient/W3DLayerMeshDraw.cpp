@@ -39,6 +39,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <cmath>
 #include <limits>
 #include <string_view>
 #include <thread>
@@ -592,7 +593,7 @@ void W3DLayerMeshDraw::Begin(const Render::TargetFormats &formats, unsigned fram
 	Frame = frame;
 	Reflection = reflection;
 	Active = true;
-	std::erase_if(FixedSkinMeshes, [](const auto &mesh) { return mesh.first.expired(); });
+	std::erase_if(FixedStaticMeshes, [](const auto &mesh) { return mesh.first.expired(); });
 	SkinMeshes.Begin_Frame();
 	Palettes.Begin_Frame(Device.Frame_Index());
 	Instances.Reset_Counters();
@@ -632,10 +633,14 @@ void W3DLayerMeshDraw::End(unsigned frame)
 			"TEST skin-batch frame=%u pass=%s draws=%u runs=%u merged_draws=%u single=%u pairs=%u foreign=%u rollback_errors=%u recipes=%zu recipe_misses=%u\n",
 			frame, Reflection ? "reflection" : "main", runs.draws, runs.runs, runs.mergedDraws, runs.single, runs.pairs, runs.foreign,
 			runs.failed, Recipes.size(), RecipeMisses);
+		if (SortedInstanceMembers)
+			std::fprintf(stderr, "TEST sorted-instances frame=%u pass=%s members=%u draws=%u\n",
+				frame, Reflection ? "reflection" : "main", SortedInstanceMembers, SortedInstanceDraws);
 		for (const auto &[key, count] : SkinFallbacks)
 			std::fprintf(stderr, "TEST skin-fallback frame=%u pass=%u reason=%s count=%u\n", frame, key.first, key.second, count);
 	}
 	SkinFallbacks.clear();
+	SortedInstanceMembers = SortedInstanceDraws = 0;
 	RecipeMisses = 0;
 	Active = false;
 	if (Wants_Picture())
@@ -1070,10 +1075,15 @@ bool W3DLayerMeshDraw::Effect_Shadow_Ready(const void *texture)
 	return false;
 }
 
-void W3DLayerMeshDraw::Retail_Mesh_Result(unsigned submitted, unsigned fallback)
+void W3DLayerMeshDraw::Retail_Mesh_Result(unsigned submitted, unsigned fallback, bool sorted)
 {
-	DefaultMeshSubmitted += submitted;
-	DefaultMeshFallbacks += fallback;
+	if (sorted)
+		DefaultMeshSortedSubmitted += submitted;
+	else
+	{
+		DefaultMeshSubmitted += submitted;
+		DefaultMeshFallbacks += fallback;
+	}
 }
 
 void W3DLayerMeshDraw::Sorted_Default_Mesh_Result(bool submitted)
@@ -1136,6 +1146,98 @@ void W3DLayerMeshDraw::Flush_Mesh_Runs()
 {
 	Runs.Flush();
 	Flush_Instances();
+}
+
+bool W3DLayerMeshDraw::Draw_Sorted_Instances(std::span<const Render::InstanceDraw> draws)
+{
+	Flush_Mesh_Runs();
+	for (const auto &draw : draws)
+	{
+		if (!Instances.Append(draw))
+		{
+			Instances.Clear();
+			return Refuse("sorted-instance-record");
+		}
+	}
+	const auto drawsBefore = Instances.Counters().draws;
+	const bool submitted = Instances.Flush(Device, Palettes.Binding());
+	SortedInstanceMembers += static_cast<unsigned>(draws.size());
+	SortedInstanceDraws += Instances.Counters().draws - drawsBefore;
+	return submitted || Refuse("sorted-instance-submit");
+}
+
+Render::ScissorRect W3DLayerMeshDraw::Sorted_Coverage(const Render::InstanceDraw &draw, const SphereClass &bounds) const
+{
+	const auto &area = draw.state.viewport;
+	const Render::ScissorRect full{static_cast<std::int32_t>(area.x), static_cast<std::int32_t>(area.y),
+		static_cast<std::uint32_t>(area.width), static_cast<std::uint32_t>(area.height)};
+	Vector3 minimum, maximum;
+	if (draw.palette)
+	{
+		const auto *skin = draw.mesh->geometry;
+		const auto rows = Palettes.Rows();
+		if (!skin || skin->bounds.empty() || *draw.palette >= rows.size() || draw.mesh->highestBone >= rows.size() - *draw.palette)
+			return full;
+		const float limit = std::numeric_limits<float>::max();
+		minimum.Set(limit, limit, limit);
+		maximum.Set(-limit, -limit, -limit);
+		for (const auto &box : skin->bounds)
+		{
+			const auto &bone = rows[*draw.palette + box.bone];
+			for (unsigned axis = 0; axis < 3; ++axis)
+			{
+				float low = bone[axis * 4 + 3];
+				float high = low;
+				for (unsigned part = 0; part < 3; ++part)
+				{
+					const float a = bone[axis * 4 + part] * box.minimum[part];
+					const float b = bone[axis * 4 + part] * box.maximum[part];
+					low += std::min(a, b);
+					high += std::max(a, b);
+				}
+				if (!std::isfinite(low) || !std::isfinite(high))
+					return full;
+				minimum[axis] = std::min(minimum[axis], low);
+				maximum[axis] = std::max(maximum[axis], high);
+			}
+		}
+	}
+	else
+	{
+		if (!bounds.Is_Valid())
+			return full;
+		const Vector3 radius(bounds.Radius, bounds.Radius, bounds.Radius);
+		minimum = bounds.Center - radius;
+		maximum = bounds.Center + radius;
+	}
+
+	const auto worldToView = view.Transpose();
+	const auto viewToClip = projection.Transpose();
+	float left = 1.0f, top = 1.0f, right = -1.0f, bottom = -1.0f;
+	for (unsigned corner = 0; corner < 8; ++corner)
+	{
+		const Vector3 point(corner & 1 ? maximum.X : minimum.X, corner & 2 ? maximum.Y : minimum.Y,
+			corner & 4 ? maximum.Z : minimum.Z);
+		Vector4 eye, clip;
+		Matrix4x4::Transform_Vector(worldToView, point, &eye);
+		Matrix4x4::Transform_Vector(viewToClip, eye, &clip);
+		if (clip.W <= 0.0f || !std::isfinite(clip.W))
+			return full;
+		const float x = clip.X / clip.W;
+		const float y = -clip.Y / clip.W;
+		if (!std::isfinite(x) || !std::isfinite(y))
+			return full;
+		left = std::min(left, x);
+		right = std::max(right, x);
+		top = std::min(top, y);
+		bottom = std::max(bottom, y);
+	}
+	const auto pixel = [](float edge, float size) { return (std::clamp(edge, -1.0f, 1.0f) + 1.0f) * size * 0.5f; };
+	const auto l = static_cast<std::int32_t>(std::max(0.0f, std::floor(pixel(left, area.width)) - 1.0f));
+	const auto t = static_cast<std::int32_t>(std::max(0.0f, std::floor(pixel(top, area.height)) - 1.0f));
+	const auto r = static_cast<std::int32_t>(std::min(area.width, std::ceil(pixel(right, area.width)) + 1.0f));
+	const auto b = static_cast<std::int32_t>(std::min(area.height, std::ceil(pixel(bottom, area.height)) + 1.0f));
+	return {full.x + l, full.y + t, static_cast<std::uint32_t>(r - l), static_cast<std::uint32_t>(b - t)};
 }
 
 std::span<RetailFX::NormalMappedVertex> W3DLayerMeshDraw::Effect_Vertex_Target(std::size_t count)
@@ -1205,7 +1307,7 @@ W3DLayerMeshDraw::EffectRecipe *W3DLayerMeshDraw::Effect_Recipe(const RetailFX::
 	add(vertexHash);
 	add(pixelHash);
 	RecipeKey.push_back(draw.defaultMesh);
-	RecipeKey.push_back(draw.source.skin != nullptr);
+	RecipeKey.push_back(draw.source.instances ? (draw.source.instances->tree ? 1 : 2) : 0);
 	RecipeKey.push_back(Targets.colorCount);
 	for (unsigned i = 0; i < Targets.colorCount; ++i)
 		RecipeKey.push_back(static_cast<std::uint32_t>(Targets.color[i]));
@@ -1344,10 +1446,11 @@ void W3DLayerMeshDraw::Create_Instanced_Effect(EffectRecipe &recipe, const Retai
 		return;
 	RetailShader::Options vertexOptions;
 	vertexOptions.instance.floats = RetailFX::instancedRegisters(draw.vertex, recipe.vertexPlan);
-	vertexOptions.instance.skinned = draw.source.skin != nullptr;
+	vertexOptions.instance.skinned = draw.source.instances && draw.source.instances->tree;
+	vertexOptions.instance.storage = draw.source.instances != nullptr;
 	RetailShader::Options pixelOptions = RetailPass::optionsFor(recipe.state, recipe.bound, true);
 	pixelOptions.instance.floats = RetailFX::instancedRegisters(draw.pixel, recipe.pixelPlan);
-	pixelOptions.instance.storage = vertexOptions.instance.skinned;
+	pixelOptions.instance.storage = vertexOptions.instance.storage;
 	std::string error;
 	const auto *pixel = library->shaderFor(draw.pixel.tokens, draw.pixel.hashes, pixelOptions, error);
 	if (!pixel)
@@ -1387,7 +1490,7 @@ void W3DLayerMeshDraw::Create_Instanced_Effect(EffectRecipe &recipe, const Retai
 			if (!Render::Add_Skin_Stream(layout))
 				return;
 		}
-		else
+		else if (!vertexInterface.instanceStorage)
 		{
 			layout.attributes[layout.attributeCount++] =
 				{RetailShader::instanceIndexLocation, 1, 0, Render::AttributeFormat::UByte4};
@@ -1438,7 +1541,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 {
 	if (!Active)
 		return false;
-	if (!draw.source.skin)
+	if (!draw.source.instances)
 		Flush_Instances();
 	if (!viewport.Width || !viewport.Height)
 		return Refuse("normalmapped-viewport");
@@ -1461,7 +1564,7 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.vertex));
 	GroupKey.push_back(reinterpret_cast<std::uintptr_t>(&draw.pixel));
 	GroupKey.push_back(draw.defaultMesh);
-	GroupKey.push_back(draw.source.skin != nullptr);
+	GroupKey.push_back(draw.source.instances ? (draw.source.instances->tree ? 1 : 2) : 0);
 	GroupKey.push_back(inherited.Version());
 	GroupKey.push_back(draw.states.size());
 	for (const auto &[slot, value] : draw.states)
@@ -1541,14 +1644,22 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 
 	const auto &textures = groupState.textures;
 
-	if (const auto *skin = draw.source.skin)
+	if (const auto *source = draw.source.instances)
 	{
-		const auto *mesh = SkinMeshes.Find_Detailed(skin->geometry, std::as_bytes(draw.vertices), draw.indices);
-		if (!mesh || !skin->tree || mesh->highestBone >= static_cast<unsigned>(skin->tree->Num_Pivots()))
-			return Refuse("skin-instance-geometry");
-		const auto palette = Palettes.Add(*skin->tree);
-		if (!palette)
-			return Refuse("skin-instance-palette");
+		const auto *mesh = source->tree
+			? SkinMeshes.Find_Detailed(source->geometry, std::as_bytes(draw.vertices), draw.indices)
+			: SkinMeshes.Find_Rigid(source->rigid, std::as_bytes(draw.vertices), draw.indices);
+		if (!mesh)
+			return Refuse("mesh-instance-geometry");
+		std::optional<std::uint32_t> palette;
+		if (source->tree)
+		{
+			if (mesh->highestBone >= static_cast<unsigned>(source->tree->Num_Pivots()))
+				return Refuse("skin-instance-bone");
+			palette = Palettes.Add(*source->tree);
+			if (!palette)
+				return Refuse("skin-instance-palette");
+		}
 		if (!recipe->instancedTried)
 			Create_Instanced_Effect(*recipe, draw);
 		if (!recipe->instancedPipeline)
@@ -1581,8 +1692,12 @@ bool W3DLayerMeshDraw::Effect_Mesh_Draw(const RetailFX::LayerMeshDraw &draw)
 		instance.pixelInstance = InstanceScratch[1];
 		instance.ordered = PreparingEffectBatch || !recipe->desc.depthStencil.depthWrite ||
 			recipe->desc.depthStencil.stencilTest || recipe->desc.blend[0].enabled;
-		Runs.Flush();
-		if (!(PreparingEffectBatch ? InstancePair : Instances).Append(instance))
+		if (!source->sortedBounds)
+			Runs.Flush();
+		const bool queued = source->sortedBounds
+			? SortingRendererClass::Insert_Mesh(instance, *source->sortedBounds, Sorted_Coverage(instance, *source->sortedBounds))
+			: (PreparingEffectBatch ? InstancePair : Instances).Append(instance);
+		if (!queued)
 			return Refuse("skin-instance-record");
 		++Submitted;
 		if (!draw.defaultMesh)
@@ -1900,7 +2015,7 @@ bool W3DLayerMeshDraw::Effect_Gpu_Particle_Draw(const RetailFX::LayerGpuParticle
 
 bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 {
-	if (!draw.gpuSkin)
+	if (!draw.instanceMesh)
 		Flush_Instances();
 	if (!Active)
 		return false;
@@ -1914,17 +2029,17 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 		return Refuse("voodoo3");
 	if (draw.programmablePixel)
 		return Refuse("programmable-pixel");
-	if (!draw.gpuSkin && !draw.bindings.vertex_buffers[0])
+	if (!draw.instanceMesh && !draw.bindings.vertex_buffers[0])
 		return Refuse(draw.insertSnapshot ? "sorted-geometry" : "mesh-geometry");
 	const bool strip = draw.topology == D3DPT_TRIANGLESTRIP;
 	const unsigned indexCount = strip ? draw.primitiveCount + 2 : draw.primitiveCount * 3;
 	const auto *vertexBuffer = draw.bindings.vertex_buffers[0];
-	const unsigned fvf = draw.gpuSkin ? dynamic_fvf_type : vertexBuffer->FVF_Info().Get_FVF();
-	const unsigned stride = draw.gpuSkin ? sizeof(VertexFormatXYZNDUV2) : vertexBuffer->FVF_Info().Get_FVF_Size();
+	const unsigned fvf = draw.instanceMesh ? dynamic_fvf_type : vertexBuffer->FVF_Info().Get_FVF();
+	const unsigned stride = draw.instanceMesh ? sizeof(VertexFormatXYZNDUV2) : vertexBuffer->FVF_Info().Get_FVF_Size();
 	if (!stride)
 		return Refuse("vertex-layout");
-	const auto geometry = draw.gpuSkin ? std::nullopt : Resolve_Geometry(draw, indexCount, stride);
-	if (!draw.gpuSkin && !geometry)
+	const auto geometry = draw.instanceMesh ? std::nullopt : Resolve_Geometry(draw, indexCount, stride);
+	if (!draw.instanceMesh && !geometry)
 		return Refuse(draw.insertSnapshot ? "sorted-geometry" : "mesh-geometry");
 	if (draw.effect)
 	{
@@ -2009,23 +2124,29 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	static thread_local RetailShader::Constants ps;
 	vs.reset();
 	RetailShader::ShaderLibrary::fixedConstants(fixed, false, vs, ps);
-	if (draw.gpuSkin)
+	if (draw.instanceMesh)
 	{
 		auto &model = *const_cast<MeshModelClass *>(draw.model);
-		const auto *mesh = Fixed_Skin_Mesh(model);
+		const bool skinned = model.Get_Flag(MeshGeometryClass::SKIN);
+		const auto *mesh = Fixed_Static_Mesh(model, skinned, draw.sortedInstance);
 		const auto registration = DX8MeshRendererClass::Mesh_Registration(model);
-		const auto *container = draw.gpuSkin->Get_Container();
-		const auto *tree = container ? container->Get_HTree() : nullptr;
-		if (!mesh || !registration || registration->indexCount != mesh->indexCount || !tree ||
-			mesh->highestBone >= static_cast<unsigned>(tree->Num_Pivots()) ||
+		if (!mesh || !registration || registration->indexCount != mesh->indexCount ||
 			draw.firstIndex < registration->firstIndex)
-			return Refuse("fixed-skin-geometry");
-		const auto palette = Palettes.Add(*tree);
-		if (!palette)
-			return Refuse("fixed-skin-palette");
-		const FixedInstanced &instanced = Fixed_Instanced(pipeline, desc, fixed, fvf, true);
+			return Refuse("fixed-instance-geometry");
+		std::optional<std::uint32_t> palette;
+		if (skinned)
+		{
+			const auto *container = draw.instanceMesh->Get_Container();
+			const auto *tree = container ? container->Get_HTree() : nullptr;
+			if (!tree || mesh->highestBone >= static_cast<unsigned>(tree->Num_Pivots()))
+				return Refuse("fixed-skin-geometry");
+			palette = Palettes.Add(*tree);
+			if (!palette)
+				return Refuse("fixed-skin-palette");
+		}
+		const FixedInstanced &instanced = Fixed_Instanced(pipeline, desc, fixed, fvf, skinned, true);
 		if (!instanced.pipeline)
-			return Refuse("fixed-skin-pipeline");
+			return Refuse("fixed-instance-pipeline");
 
 		auto &values = InstanceScratch[0];
 		values.clear();
@@ -2050,6 +2171,12 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 		instance.pixelUniforms = UniformScratch[1];
 		instance.vertexInstance = values;
 		instance.ordered = !desc.depthStencil.depthWrite || desc.depthStencil.stencilTest || desc.blend[0].enabled;
+		if (draw.sortedInstance)
+		{
+			const auto &bounds = draw.instanceMesh->Get_Bounding_Sphere();
+			return SortingRendererClass::Insert_Mesh(instance, bounds, Sorted_Coverage(instance, bounds))
+				|| Refuse("fixed-sorted-record");
+		}
 		Runs.Flush();
 		return Instances.Append(instance) || Refuse("fixed-skin-record");
 	}
@@ -2088,14 +2215,25 @@ bool W3DLayerMeshDraw::Mesh_Draw(const DX8MeshDraw &draw)
 	return Submit(draw, *geometry, indexCount, stride, pipeline, vertexUniforms, pixelUniforms, state->stencilReference.value_or(0));
 }
 
-const Render::StaticMesh *W3DLayerMeshDraw::Fixed_Skin_Mesh(MeshModelClass &model)
+const Render::StaticMesh *W3DLayerMeshDraw::Fixed_Static_Mesh(MeshModelClass &model, bool skinned, bool sorted)
 {
 	const auto lifetime = model.Static_Geometry_Lifetime();
-	if (const auto found = FixedSkinMeshes.find(lifetime); found != FixedSkinMeshes.end())
+	if (const auto found = FixedStaticMeshes.find(lifetime); found != FixedStaticMeshes.end())
 		return found->second.second;
 	W3DMeshGeometry geometry;
-	if (!DX8MeshRendererClass::Pack_Mesh_Geometry(model, geometry) || model.Get_Vertex_Count() <= 0)
+	if (!DX8MeshRendererClass::Pack_Mesh_Geometry(model, geometry, sorted) || model.Get_Vertex_Count() <= 0)
 		return nullptr;
+	const std::vector<std::uint32_t> indices(geometry.indices.begin(), geometry.indices.end());
+	if (!skinned)
+	{
+		if (geometry.fvf != dynamic_fvf_type)
+			return nullptr;
+		auto storage = std::make_shared<const std::uint8_t>(0);
+		const auto *mesh = SkinMeshes.Find_Rigid(storage, std::as_bytes(std::span(geometry.vertices)), indices);
+		if (mesh)
+			FixedStaticMeshes.emplace(lifetime, std::pair{std::move(storage), mesh});
+		return mesh;
+	}
 	const auto count = static_cast<std::size_t>(model.Get_Vertex_Count());
 	const auto span = [count]<typename T>(const T *data) {
 		return data ? std::span(data, count) : std::span<const T>{};
@@ -2129,25 +2267,26 @@ const Render::StaticMesh *W3DLayerMeshDraw::Fixed_Skin_Mesh(MeshModelClass &mode
 		vertex.u2 = uv1.empty() ? 0.0f : uv1[i].X;
 		vertex.v2 = uv1.empty() ? 0.0f : uv1[i].Y;
 	}
-	const std::vector<std::uint32_t> indices(geometry.indices.begin(), geometry.indices.end());
 	auto skin = std::make_shared<const Render::SkinGeometry>(std::move(*geometrySkin));
 	const Render::StaticMesh *mesh = SkinMeshes.Find_Detailed(skin, std::as_bytes(std::span(vertices)), indices);
 	if (mesh)
-		FixedSkinMeshes.emplace(lifetime, std::pair{std::move(skin), mesh});
+		FixedStaticMeshes.emplace(lifetime, std::pair{std::move(skin), mesh});
 	return mesh;
 }
 
 const W3DLayerMeshDraw::FixedInstanced &W3DLayerMeshDraw::Fixed_Instanced(Render::PipelineId plain,
-	const Render::PipelineDesc &desc, const RetailShader::FixedDrawState &fixed, unsigned fvf, bool skinned)
+	const Render::PipelineDesc &desc, const RetailShader::FixedDrawState &fixed, unsigned fvf, bool skinned, bool storage)
 {
 	const std::uint64_t lights = std::min<std::size_t>(fixed.lights.size(), RetailShader::fixedLightCount);
-	auto [found, inserted] = FixedRuns.try_emplace(plain.value | lights << 32 | std::uint64_t{skinned} << 40);
+	auto [found, inserted] = FixedRuns.try_emplace(plain.value | lights << 32 | std::uint64_t{skinned} << 40 |
+		std::uint64_t{storage} << 41);
 	FixedInstanced &instanced = found->second;
 	if (!inserted)
 		return instanced;
 	RetailShader::InstanceRegisters registers;
 	registers.floats = RetailShader::fixedInstanceRegisters(fixed);
 	registers.skinned = skinned;
+	registers.storage = storage;
 	std::string error;
 	auto *library = W3DShaderLibrary::Get();
 	const auto program = library ? library->fixedFor(fixed, false, error, registers) : std::nullopt;
@@ -2166,7 +2305,7 @@ const W3DLayerMeshDraw::FixedInstanced &W3DLayerMeshDraw::Fixed_Instanced(Render
 			return instanced;
 		}
 	}
-	else
+	else if (!storage)
 	{
 		layout.attributes[layout.attributeCount++] =
 			{RetailShader::instanceIndexLocation, 1, 0, Render::AttributeFormat::UByte4};

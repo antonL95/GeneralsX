@@ -65,23 +65,39 @@ void StaticMeshes::Begin_Frame()
 const StaticMesh *StaticMeshes::Find_Detailed(const std::shared_ptr<const SkinGeometry> &skin,
 	std::span<const std::byte> vertices, std::span<const std::uint32_t> indices)
 {
-	if (!skin || skin->vertices.empty() || indices.empty() || indices.size_bytes() > UINT32_MAX)
+	return skin && !skin->vertices.empty() ? Find_Detailed(skin, skin.get(), vertices, indices) : nullptr;
+}
+
+const StaticMesh *StaticMeshes::Find_Rigid(const std::shared_ptr<const void> &lifetime,
+	std::span<const std::byte> vertices, std::span<const std::uint32_t> indices)
+{
+	return lifetime ? Find_Detailed(lifetime, nullptr, vertices, indices) : nullptr;
+}
+
+const StaticMesh *StaticMeshes::Find_Detailed(const std::shared_ptr<const void> &lifetime, const SkinGeometry *skin,
+	std::span<const std::byte> vertices, std::span<const std::uint32_t> indices)
+{
+	if (indices.empty() || indices.size_bytes() > UINT32_MAX)
 		return nullptr;
-	if (const auto found = Detailed.find(skin); found != Detailed.end())
+	if (const auto found = Detailed.find(lifetime); found != Detailed.end())
 		return &found->second;
 	StaticMesh mesh;
 	mesh.indexCount = static_cast<std::uint32_t>(indices.size());
 	mesh.format = IndexFormat::UInt32;
-	mesh.highestBone = skin->highestBone;
+	mesh.geometry = skin;
 	mesh.vertices = Upload(Layer, BufferUsage::Vertex, vertices);
-	mesh.skin = Upload(Layer, BufferUsage::Vertex, std::as_bytes(std::span(skin->vertices)));
+	if (skin)
+	{
+		mesh.highestBone = skin->highestBone;
+		mesh.skin = Upload(Layer, BufferUsage::Vertex, std::as_bytes(std::span(skin->vertices)));
+	}
 	mesh.indices = Upload(Layer, BufferUsage::Index, std::as_bytes(indices));
-	if (!mesh.vertices || !mesh.skin || !mesh.indices)
+	if (!mesh.vertices || (skin && !mesh.skin) || !mesh.indices)
 	{
 		Release(mesh);
 		return nullptr;
 	}
-	return &Detailed.emplace(skin, mesh).first->second;
+	return &Detailed.emplace(lifetime, mesh).first->second;
 }
 
 const StaticMesh *StaticMeshes::Find(const MeshModelClass &model)
