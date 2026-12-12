@@ -72,4 +72,28 @@ std::vector<SortBatch> Join_Sorted(std::span<const SortNode> backToFront, std::u
 	return batches;
 }
 
+std::vector<SortRun> Slice_Sorted_Triangles(std::span<const SortNode> meshes, std::span<const SortTriangle> triangles)
+{
+	std::vector<SortRun> runs;
+	std::size_t mesh = 0;
+	std::size_t triangle = 0;
+	const auto triangleBeforeMesh = [&] {
+		return triangle < triangles.size() && (mesh == meshes.size() || triangles[triangle].depth < meshes[mesh].depth);
+	};
+	while (mesh < meshes.size() || triangle < triangles.size())
+	{
+		if (!triangleBeforeMesh())
+		{
+			runs.push_back({SortRunKind::Mesh, mesh++, 1});
+			continue;
+		}
+
+		const std::size_t first = triangle++;
+		while (triangleBeforeMesh() && triangles[triangle].source == triangles[first].source)
+			++triangle;
+		runs.push_back({SortRunKind::Triangles, first, triangle - first});
+	}
+	return runs;
+}
+
 }
